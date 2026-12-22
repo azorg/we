@@ -336,7 +336,7 @@ func (s *session) fullFooterLines(cols int) []string {
 		}
 		segs = append(segs, footerSegment{rest, s.theme.Text})
 		abortSeg := footerSegment{"  [Esc abort]", s.theme.Text}
-		total := len(s.subagentOrder)
+		total := s.activeSubagentCount()
 		if total > 0 {
 			badge := subBadgeSegs(s.subagentRunningCount(), total)
 			bw := footerSegmentsWidth(badge)
@@ -374,7 +374,7 @@ func (s *session) fullFooterLines(cols int) []string {
 			footerSegment{"  think:", s.theme.Muted}, footerSegment{s.thinking, s.footerThinkingFG()},
 			footerSegment{"  rules:", s.theme.Muted}, footerSegment{fmt.Sprintf("%d", rules), rulesFG},
 		)
-		total := len(s.subagentOrder)
+		total := s.activeSubagentCount()
 		if total > 0 {
 			valueFG := s.theme.Text
 			if s.subagentRunningCount() > 0 {

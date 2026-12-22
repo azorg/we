@@ -171,6 +171,7 @@ type session struct {
 	treeLabelTimes        map[int]string
 	subagents             map[string]*subagentState
 	subagentOrder         []string
+	subClosedSeq          uint64
 	observing             string
 	subBadgeRow           int
 	subBadgeCol           int
@@ -2370,7 +2371,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// stays 0 (the block is already accounted for by footerHeight).
 	tabLine := ""
 	var tabZones []tabHitZone
-	if len(s.subagentOrder) > 0 || s.observing != "" {
+	if s.hasSubagentTabs() {
 		tabLine, tabZones = s.buildSubagentTabBar(cols)
 	}
 	tabHeight := 0
@@ -2378,7 +2379,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// Footer: 80x24+ keeps the two-line pi-style footer; smaller terminals
 	// adaptively reduce extra info down to a shortened dir + model name.
 	var footerLines []string
-	hasSubagents := len(s.subagentOrder) > 0 || s.observing != ""
+	hasSubagents := s.hasSubagentTabs()
 	if observing {
 		footerLines = s.observationFooterLines(cols, rows)
 	} else if fullLayout {

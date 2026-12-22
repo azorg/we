@@ -3690,14 +3690,23 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 "finished s1 tab closed and main restored",
             )
             check(all(visible_len(l) <= 80 for l in lines), "UI-058 closed layout wider than 80")
-            # A running tab must not close.
+            # A running tab must not close: the picker also lists the closed
+            # s1 history entry now (REQ-TUI-036).
             tmux.send(session, key="M-a")
             tmux.wait_until(
                 session,
-                lambda ls: any(l.strip().startswith("subagents>") for l in ls)
-                and any("s2 reviewer" in l for l in ls),
+                lambda ls: any(l.strip().startswith("subagents> 1/2") for l in ls)
+                and any("s1 helper  closed" in strip_ansi(l) for l in ls)
+                and any("s2 reviewer" in strip_ansi(l) for l in ls),
                 5,
-                "picker for running subagent",
+                "picker with closed s1 history and running s2",
+            )
+            tmux.send(session, text="2")
+            tmux.wait_until(
+                session,
+                lambda ls: any("subagents> 2/2" in l for l in ls),
+                5,
+                "select running subagent s2 in the picker",
             )
             tmux.send(session, key="Enter")
             tmux.wait_until(

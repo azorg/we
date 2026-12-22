@@ -21,6 +21,10 @@ const (
 	// flushed into the bounded transcript, so a subagent cannot grow memory
 	// without limit before turn_end.
 	maxSubagentStreamBytes = 256 * 1024
+	// maxClosedSubagentHistory bounds the in-session closed-tab history kept
+	// for the current turn (option C', D-160); the oldest closed entries are
+	// dropped first.
+	maxClosedSubagentHistory = 32
 )
 
 // subagentViewLine is one logical transcript line shown on a subagent tab.
@@ -43,6 +47,8 @@ type subagentState struct {
 	startedAt      time.Time
 	finishedAt     time.Time
 	tps            tokenRateTracker
+	closed         bool
+	closedSeq      uint64
 }
 
 // tabHitZone is one clickable tab item on the subagent tab bar.
@@ -67,6 +73,7 @@ func (s *session) resetSubagents() {
 	}
 	s.subagents = nil
 	s.subagentOrder = nil
+	s.subClosedSeq = 0
 	s.observing = ""
 	s.subPrompt = promptPanel{}
 	s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth = 0, 0, 0
@@ -78,7 +85,53 @@ func (s *session) resetSubagents() {
 		s.pickerSubagentIDs = nil
 		s.pickerItems = nil
 		s.pickerIdx = 0
+		s.pickerNotice = ""
 	}
+}
+
+// activeSubagentIDs returns the open (not closed) subagent ids in stable order.
+func (s *session) activeSubagentIDs() []string {
+	out := make([]string, 0, len(s.subagentOrder))
+	for _, id := range s.subagentOrder {
+		if st := s.subagentByID(id); st != nil && !st.closed {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+// activeSubagentCount returns the number of open subagent tabs.
+func (s *session) activeSubagentCount() int {
+	n := 0
+	for _, id := range s.subagentOrder {
+		if st := s.subagentByID(id); st != nil && !st.closed {
+			n++
+		}
+	}
+	return n
+}
+
+// hasSubagentTabs reports whether an open subagent tab or an observation view
+// exists. Closed history entries alone do not show the tab bar or badge
+// (option C', D-160).
+func (s *session) hasSubagentTabs() bool {
+	return s.observing != "" || s.activeSubagentCount() > 0
+}
+
+// closedSubagentCount returns the number of closed history entries.
+func (s *session) closedSubagentCount() int {
+	n := 0
+	for _, id := range s.subagentOrder {
+		if st := s.subagentByID(id); st != nil && st.closed {
+			n++
+		}
+	}
+	return n
+}
+
+// subagentIDWithin reports whether id is root or a nested subagent of root.
+func subagentIDWithin(id, root string) bool {
+	return id == root || strings.HasPrefix(id, root+".")
 }
 
 func (s *session) ensureSubagent(id string) *subagentState {
@@ -363,7 +416,7 @@ func subagentTerminalStatus(status string) bool {
 // descendants are all in a terminal status.
 func (s *session) subagentTabClosable(id string) bool {
 	st := s.subagentByID(id)
-	if st == nil || !subagentTerminalStatus(subagentStatus(st)) {
+	if st == nil || st.closed || !subagentTerminalStatus(subagentStatus(st)) {
 		return false
 	}
 	for _, other := range s.subagentOrder {
@@ -378,27 +431,31 @@ func (s *session) subagentTabClosable(id string) bool {
 	return true
 }
 
-// closeSubagentTab removes one finished subagent (and its finished nested
-// descendants) from the observation tabs and picker (REQ-TUI-036).
+// closeSubagentTab closes one finished subagent tab (and its finished nested
+// descendants) and keeps it as closed in-session history for the picker
+// instead of deleting it (REQ-TUI-036, option C', D-160).
 func (s *session) closeSubagentTab(id string) bool {
 	if id == "" || !s.subagentTabClosable(id) {
 		return false
 	}
-	removed := false
-	kept := make([]string, 0, len(s.subagentOrder))
+	marked := false
 	for _, existing := range s.subagentOrder {
-		if existing == id || strings.HasPrefix(existing, id+".") {
-			delete(s.subagents, existing)
-			removed = true
+		if existing != id && !strings.HasPrefix(existing, id+".") {
 			continue
 		}
-		kept = append(kept, existing)
+		st := s.subagentByID(existing)
+		if st == nil || st.closed {
+			continue
+		}
+		s.subClosedSeq++
+		st.closed = true
+		st.closedSeq = s.subClosedSeq
+		marked = true
 	}
-	if !removed {
+	if !marked {
 		return false
 	}
-	s.subagentOrder = kept
-	if s.observing == id || strings.HasPrefix(s.observing, id+".") {
+	if s.observing != "" && subagentIDWithin(s.observing, id) {
 		s.observing = ""
 		s.resetScrollFollow()
 		if s.searchOpen {
@@ -406,7 +463,55 @@ func (s *session) closeSubagentTab(id string) bool {
 			s.updateSearchMatches()
 		}
 	}
-	if len(s.subagentOrder) == 0 {
+	if s.activeSubagentCount() == 0 {
+		s.subPrompt = promptPanel{}
+	}
+	s.trimClosedSubagentHistory()
+	if s.picker == "subagents" {
+		s.refreshSubagentPicker("")
+	}
+	return true
+}
+
+// removeSubagentIDs deletes subagent ids (and, with descendants, their nested
+// entries) from the observation state and keeps the order of the rest.
+func (s *session) removeSubagentIDs(ids map[string]bool, descendants bool) bool {
+	kept := make([]string, 0, len(s.subagentOrder))
+	removed := false
+	droppedObserved := false
+	for _, existing := range s.subagentOrder {
+		drop := ids[existing]
+		if !drop && descendants {
+			for root := range ids {
+				if subagentIDWithin(existing, root) {
+					drop = true
+					break
+				}
+			}
+		}
+		if !drop {
+			kept = append(kept, existing)
+			continue
+		}
+		delete(s.subagents, existing)
+		if s.observing != "" && subagentIDWithin(s.observing, existing) {
+			droppedObserved = true
+		}
+		removed = true
+	}
+	if !removed {
+		return false
+	}
+	s.subagentOrder = kept
+	if droppedObserved {
+		s.observing = ""
+		s.resetScrollFollow()
+		if s.searchOpen {
+			s.searchIdx = 0
+			s.updateSearchMatches()
+		}
+	}
+	if s.activeSubagentCount() == 0 {
 		s.subPrompt = promptPanel{}
 	}
 	if s.picker == "subagents" {
@@ -415,23 +520,96 @@ func (s *session) closeSubagentTab(id string) bool {
 	return true
 }
 
-// closeActiveSubagentTab closes the observed finished subagent tab, or (on
-// the main tab) every finished subagent tab (REQ-TUI-036).
+// dropClosedSubagent permanently drops a closed history entry and its closed
+// nested entries from the in-session list (REQ-TUI-036, option C', D-160).
+func (s *session) dropClosedSubagent(id string) bool {
+	st := s.subagentByID(id)
+	if st == nil || !st.closed {
+		return false
+	}
+	return s.removeSubagentIDs(map[string]bool{id: true}, true)
+}
+
+// trimClosedSubagentHistory enforces the closed history cap, dropping the
+// oldest closed entries first (bounded memory).
+func (s *session) trimClosedSubagentHistory() {
+	for s.closedSubagentCount() > maxClosedSubagentHistory {
+		oldestID := ""
+		var oldestSeq uint64
+		for _, id := range s.subagentOrder {
+			st := s.subagentByID(id)
+			if st == nil || !st.closed {
+				continue
+			}
+			if oldestID == "" || st.closedSeq < oldestSeq {
+				oldestID = id
+				oldestSeq = st.closedSeq
+			}
+		}
+		if oldestID == "" || !s.dropClosedSubagent(oldestID) {
+			return
+		}
+	}
+}
+
+// closeActiveSubagentTab closes the observed finished subagent tab (a closed
+// history entry is dropped permanently), or, on the main tab, every finished
+// open subagent tab (REQ-TUI-036, option C', D-160).
 func (s *session) closeActiveSubagentTab() bool {
 	if s.observing != "" {
+		if st := s.subagentByID(s.observing); st != nil && st.closed {
+			return s.dropClosedSubagent(s.observing)
+		}
 		return s.closeSubagentTab(s.observing)
 	}
 	closed := false
-	ids := append([]string(nil), s.subagentOrder...)
-	for _, id := range ids {
-		if s.subagentByID(id) == nil {
-			continue
-		}
+	for _, id := range s.activeSubagentIDs() {
 		if s.closeSubagentTab(id) {
 			closed = true
 		}
 	}
 	return closed
+}
+
+// copyPromptTarget returns the subagent whose task prompt is copied: the
+// picker selection when the picker is open, otherwise the observed tab
+// (REQ-TUI-043, option C', D-160).
+func (s *session) copyPromptTarget() *subagentState {
+	if s.picker == "subagents" {
+		if s.pickerIdx >= 0 && s.pickerIdx < len(s.pickerSubagentIDs) {
+			return s.subagentByID(s.pickerSubagentIDs[s.pickerIdx])
+		}
+		return nil
+	}
+	if s.observing != "" {
+		return s.subagentByID(s.observing)
+	}
+	return nil
+}
+
+// handleCopySubagentPrompt copies the masked subagent task prompt through the
+// shared clipboard chain (native utility or OSC 52) and returns the user
+// confirmation message (REQ-TUI-043, option C', D-160).
+func (s *session) handleCopySubagentPrompt() string {
+	st := s.copyPromptTarget()
+	if st == nil {
+		return "copy: no subagent selected"
+	}
+	prompt := st.info.Prompt
+	if strings.TrimSpace(prompt) == "" {
+		return "copy: subagent prompt is empty"
+	}
+	if !s.rawMode {
+		return "copy: clipboard copy is available in TUI raw mode; use /export in line mode"
+	}
+	res, err := s.copyToClipboardResult(prompt)
+	if err != nil {
+		return "copy: " + err.Error()
+	}
+	if res.Native {
+		return "copied subagent prompt"
+	}
+	return "copied subagent prompt (OSC 52)"
 }
 
 // subagentPromptContentLines renders the subagent task prompt for the prompt
@@ -468,6 +646,15 @@ func subagentStatus(st *subagentState) string {
 	return status
 }
 
+// subagentDisplayStatus returns the status rendered in the picker and the
+// observation footer: closed history entries show closed (option C', D-160).
+func subagentDisplayStatus(st *subagentState) string {
+	if st != nil && st.closed {
+		return "closed"
+	}
+	return subagentStatus(st)
+}
+
 func subagentRole(st *subagentState) string {
 	role := strings.TrimSpace(st.info.Role)
 	if role == "" {
@@ -497,6 +684,8 @@ func (s *session) subagentStatusColor(status string) string {
 		return s.theme.Success
 	case "error", "timeout":
 		return s.theme.Error
+	case "closed":
+		return s.theme.Muted
 	default:
 		return s.theme.Muted
 	}
@@ -538,7 +727,7 @@ func (s *session) subagentRateText(st *subagentState, now time.Time) string {
 
 // subagentPickerItem formats one fixed-order picker entry (REQ-TUI-031).
 func (s *session) subagentPickerItem(st *subagentState, now time.Time) string {
-	status := subagentStatus(st)
+	status := subagentDisplayStatus(st)
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s %s  %s  step:%d/%d  %s",
 		st.info.ID, subagentRole(st), status,
@@ -616,6 +805,7 @@ func (s *session) openSubagentPicker() string {
 	s.pickerItems = nil
 	s.pickerSubagentIDs = nil
 	s.pickerIdx = 0
+	s.pickerNotice = ""
 	s.refreshSubagentPicker("")
 	return ""
 }
@@ -637,13 +827,15 @@ func (s *session) selectSubagentTab(id string) {
 		s.pickerSubagentIDs = nil
 		s.pickerItems = nil
 		s.pickerIdx = 0
+		s.pickerNotice = ""
 	}
 }
 
 func (s *session) cycleSubagentTab(dir int) {
-	tabs := make([]string, 0, len(s.subagentOrder)+1)
+	active := s.activeSubagentIDs()
+	tabs := make([]string, 0, len(active)+1)
 	tabs = append(tabs, "")
-	tabs = append(tabs, s.subagentOrder...)
+	tabs = append(tabs, active...)
 	if len(tabs) <= 1 {
 		return
 	}
@@ -663,11 +855,12 @@ func (s *session) selectSubagentTabNumber(n int) {
 		s.selectSubagentTab("")
 		return
 	}
+	active := s.activeSubagentIDs()
 	idx := n - 2
-	if idx < 0 || idx >= len(s.subagentOrder) {
+	if idx < 0 || idx >= len(active) {
 		return
 	}
-	s.selectSubagentTab(s.subagentOrder[idx])
+	s.selectSubagentTab(active[idx])
 }
 
 func (s *session) openSubagentObservation() bool {
@@ -734,7 +927,7 @@ func (s *session) observationFooterLines(cols, rows int) []string {
 }
 
 func (s *session) fullObservationFooterLine1(st *subagentState, cols int) string {
-	status := subagentStatus(st)
+	status := subagentDisplayStatus(st)
 	fields := map[string][]footerSegment{
 		"sub":    {{"sub:", s.theme.Muted}, {st.info.ID, s.theme.Header}},
 		"role":   {{"  role:", s.theme.Muted}, {subagentRole(st), s.theme.Prompt}},
@@ -872,7 +1065,7 @@ func (s *session) fullObservationFooterLine2(st *subagentState, cols int) string
 }
 
 func (s *session) compactObservationFooterLine(st *subagentState, cols int) string {
-	status := subagentStatus(st)
+	status := subagentDisplayStatus(st)
 	prefix := []footerSegment{
 		{"sub:", s.theme.Muted}, {st.info.ID, s.theme.Header},
 		{" " + subagentRole(st) + " ", s.theme.Prompt},
@@ -919,7 +1112,8 @@ func truncateWithEllipsis(s string, width int) string {
 // buildSubagentTabBar renders the tab bar and returns clickable item zones
 // (column relative to the line, 1-based).
 func (s *session) buildSubagentTabBar(cols int) (string, []tabHitZone) {
-	n := len(s.subagentOrder) + 1
+	activeIDs := s.activeSubagentIDs()
+	n := len(activeIDs) + 1
 	if n <= 1 && s.observing == "" {
 		return "", nil
 	}
@@ -931,7 +1125,7 @@ func (s *session) buildSubagentTabBar(cols int) (string, []tabHitZone) {
 	}
 	items := make([]tabItem, 0, n)
 	items = append(items, tabItem{id: "", prefix: "1 main"})
-	for i, id := range s.subagentOrder {
+	for i, id := range activeIDs {
 		st := s.subagentByID(id)
 		if st == nil {
 			continue

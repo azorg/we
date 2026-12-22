@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 5 (ОТКРЫТ 4, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
-Не активный: 24 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 24, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-020, TD-024, TD-026, TD-013, TD-021
-Красный флаг: ДА — TD-024 заблокирован; активный долг 5 > 3
+Активный долг: 4 (ОТКРЫТ 3, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
+Не активный: 25 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 25, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-024, TD-026, TD-013, TD-021
+Красный флаг: ДА — TD-024 заблокирован; активный долг 4 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -307,7 +307,7 @@
 
 ### TD-020
 - Приоритет: P3
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-23
 - Тема: Не реализованы остаточные возможности представления субагентов: редактирование/копирование промпта, история закрытых вкладок, закрытие running-вкладок (остаток плана 0078)
 - Пакеты: `internal/tui` (subagent view/вкладки), `doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/manual`
 - Источник: `doc/ai/plans/0078.plan-subagent-prompt-view.md` §4; `D-113`, ADR-0026 §7
@@ -315,7 +315,8 @@
 - Риск: неполный UX наблюдения за субагентами; функциональность «вне объёма» без решения `D-*` может потеряться (нарушение §5.7.7)
 - Решение/объём: решение Автора по объёму (включить/принять `D-*`); при включении — реализовать копирование/редактирование промпта, историю закрытых вкладок, безопасное закрытие running-вкладок с подтверждением/отменой; unit/tmux-тесты, SPEC/руководства
 - Пересмотр: 2027-01-20
-- Обновлено: 2026-12-21
+- Обновлено: 2026-12-23
+- Доказательство: `D-167` (решение Автора: вариант C', только TUI); `REQ-TUI-036` (обновлён) и `REQ-TUI-043` (новый) — PASS в `doc/SPEC/TRACE-MAP.tsv`; `SPEC-T` §2.1.9 а/б/в/е/з, `AC-TUI-04`; реализация `internal/tui/subagent.go`/`editor.go`/`tui.go`/`footer.go`, `internal/config/keybindings.go` (`app.subagent.copyPrompt`, умолч. `Alt+C`); unit `TestSubagentCopyPromptAction`/`TestSubagentClosedTabHistory`/`TestSubagentClosedHistoryCap`/`TestSubagentCloseFinishedTabs`/`TestSubagentObservationTabKeyHintAndMouseClose`/`TestSubagentKeybindingDefaults` PASS (`go test ./internal/tui ./internal/config -count=1`); tmux `UI-090` PASS, `UI-058` обновлён под закрытую историю и PASS (`python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux`); протокол `doc/ai/qa/0069.subagent-copy-closed-history.md`, `doc/ai/qa/TUI-CHECKS.tsv` (`UI-090`, `UI-058`); руководства RU/EN. Вне объёма TD-020 (не долг, `D-167`): «редактирование»/follow-up промпта субагенту и отмена running-субагента — отдельные решения/ADR при необходимости (`doc/ai/research/0025.subagent-observation-compare.md` §4)
 - Ссылки: `doc/ai/plans/0078.plan-subagent-prompt-view.md`, `doc/ai/adr/0026-subagent-observation.md`, `doc/ai/research/0025.subagent-observation-compare.md` (сравнение аналогов; указатель, статус TD-020 не меняет)
 
 ### TD-021

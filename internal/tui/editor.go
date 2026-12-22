@@ -1068,6 +1068,24 @@ func (s *session) backslashLineContinuation() bool {
 	return true
 }
 
+// keyAction resolves the configured action for a normalized key name,
+// falling back to defaults when bindings were not initialized (e.g. tests).
+func (s *session) keyAction(key string) string {
+	if s.bindings != nil {
+		if action := s.bindings.Action(key); action != "" {
+			return action
+		}
+	}
+	for action, keys := range defaultKeybindings {
+		for _, k := range keys {
+			if k == key {
+				return action
+			}
+		}
+	}
+	return ""
+}
+
 func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
 	key = normalizeKeyName(key)
 	if s.cfgMenu != nil {
@@ -1171,20 +1189,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.suspendTerminal()
 		return
 	}
-	action := ""
-	if s.bindings != nil {
-		action = s.bindings.Action(key)
-	}
-	if action == "" {
-		// Fallback defaults if bindings were not initialized (e.g. tests).
-		for a, keys := range defaultKeybindings {
-			for _, k := range keys {
-				if k == key {
-					action = a
-				}
-			}
-		}
-	}
+	action := s.keyAction(key)
 	if s.observing != "" && s.scrollPromptPanelAction(action) {
 		// Expanded task prompt panel on the observation tab: scroll keys
 		// scroll the prompt panel instead of the transcript (REQ-TUI-035).
@@ -1196,7 +1201,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			"app.subagent.tab1", "app.subagent.tab2", "app.subagent.tab3",
 			"app.subagent.tab4", "app.subagent.tab5", "app.subagent.tab6",
 			"app.subagent.tab7", "app.subagent.tab8", "app.subagent.tab9",
-			"app.subagent.prompt", "app.subagent.close",
+			"app.subagent.prompt", "app.subagent.close", "app.subagent.copyPrompt",
 			"app.tool.toggle", "app.thinking.toggle", "app.search",
 			"app.scroll.top", "app.scroll.bottom",
 			"tui.altScreen.pageUp", "tui.altScreen.pageDown",
@@ -1461,6 +1466,8 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.togglePromptPanel()
 	case "app.subagent.close":
 		s.closeActiveSubagentTab()
+	case "app.subagent.copyPrompt":
+		s.sayService(s.handleCopySubagentPrompt())
 	default:
 		if key != "up" && key != "down" {
 			s.resetPreferredCol()
@@ -2219,6 +2226,9 @@ func (s *session) subagentPickerPanelLines(cols, rows int) []string {
 		if itemRows >= 1 {
 			lines = append(lines, truncateWithEllipsis("no subagents", wrap))
 		}
+		if s.pickerNotice != "" && len(lines) < maxHeight {
+			lines = append(lines, truncateWithEllipsis(s.pickerNotice, wrap))
+		}
 		if len(lines) < maxHeight {
 			lines = append(lines, truncateWithEllipsis(hint, wrap))
 		}
@@ -2226,6 +2236,9 @@ func (s *session) subagentPickerPanelLines(cols, rows int) []string {
 	}
 	if len(lines) < maxHeight {
 		lines = append(lines, truncateWithEllipsis(hint, wrap))
+	}
+	if s.pickerNotice != "" && len(lines) < maxHeight {
+		lines = append(lines, truncateWithEllipsis(s.pickerNotice, wrap))
 	}
 	itemRows = maxHeight - len(lines)
 	if itemRows < 1 {
@@ -2261,6 +2274,7 @@ func (s *session) handlePickerInput(line string) string {
 			s.picker = ""
 			s.pickerSubagentIDs = nil
 			s.pickerItems = nil
+			s.pickerNotice = ""
 			s.selectSubagentTab("")
 			return ""
 		}
@@ -2268,6 +2282,7 @@ func (s *session) handlePickerInput(line string) string {
 			s.picker = ""
 			s.pickerSubagentIDs = nil
 			s.pickerItems = nil
+			s.pickerNotice = ""
 			if s.observing != "" {
 				s.selectSubagentTab("")
 			}
@@ -2281,6 +2296,7 @@ func (s *session) handlePickerInput(line string) string {
 		s.picker = ""
 		s.pickerSubagentIDs = nil
 		s.pickerItems = nil
+		s.pickerNotice = ""
 		return "error: invalid subagent selection (use number or 0 cancel)"
 	}
 	if line == "" || line == "0" || strings.EqualFold(line, "q") || strings.EqualFold(line, "cancel") {
@@ -2330,6 +2346,9 @@ func (s *session) closePicker() {
 	}
 	if kind == "tree" {
 		s.treeQuery = ""
+	}
+	if kind == "subagents" {
+		s.pickerNotice = ""
 	}
 	if kind == "subagents" && s.observing != "" {
 		s.selectSubagentTab("")
@@ -2389,6 +2408,12 @@ func (s *session) handlePickerRawKeySeq(key string) bool {
 		return true
 	}
 	if s.picker == "tree" && s.handleTreePickerKey(key) {
+		return true
+	}
+	if s.picker == "subagents" && s.keyAction(key) == "app.subagent.copyPrompt" {
+		msg := s.handleCopySubagentPrompt()
+		s.pickerNotice = msg
+		s.sayService(msg)
 		return true
 	}
 	switch key {

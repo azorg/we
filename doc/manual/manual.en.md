@@ -890,7 +890,18 @@ rule (`expand`/`hide`); the hints on the `expand`/`hide` rules reflect the assig
 (`app.subagent.close`): on a subagent tab it closes that tab and returns to
 main, on main it closes all finished tabs; a running subagent tab is not
 closed. The full observation footer shows the `Alt+W:close` hint; clicking
-that hint with the left mouse button closes the tab like `Alt+W`. Transcripts
+that hint with the left mouse button closes the tab like `Alt+W`. A closed
+tab stays as a closed history entry in the TUI memory of the current turn
+(at most 32 entries, the oldest dropped first): it is absent from the tab
+bar and from the `sub:` badge counter, but the "Subagents" picker lists it
+with status `closed`, `Enter` opens it read-only (the transcript and task
+prompt are kept, footer `status:closed`), and `Alt+W` on that open entry
+drops it permanently; a new main turn clears the history. The subagent task
+prompt can be copied to the clipboard with `app.subagent.copyPrompt`
+(default `Alt+C`): on the observation tab or for the selected picker item;
+the confirmation `copied subagent prompt` (or `copied subagent prompt
+(OSC 52)`) is written to the main transcript, and the picker shows it as a
+panel notice. Transcripts
 are kept in memory only (up to
 2000 lines per subagent) and cleared when the turn ends; the session keeps
 the final text and usage. Multiple subagents can run in parallel
@@ -911,7 +922,8 @@ by the list for the duration of the selection (`REQ-TUI-031`).
   `no subagents` row;
 - hint `select subagent (type number or 0 cancel):`;
 - items in a fixed order: `<id> <role>  <status>  <step:N/M>  <time>  <rate>tok/s  RXtok:<out>  TXtok:<in>  TX:<..>  RX:<..>  cost:<..>  tool:<name>  depth:<d>`
-  (optional parts are omitted when there is no value); the list refreshes
+  (optional parts are omitted when there is no value; status `closed` is a
+  closed history entry, see above); the list refreshes
   live, the selected item is marked `→`, and the selection stays on the
   same subagent.
 
@@ -924,13 +936,16 @@ Picker keys:
 | `Enter` | open the read-only observation tab of the selected subagent |
 | `0` | cancel the selection and close the picker |
 | `Esc`, `Ctrl+C` | close the picker without side effects and return to the editor |
+| `Alt+C` (`app.subagent.copyPrompt`) | copy the prompt of the selected subagent to the clipboard |
 
 Every item occupies exactly one row: on a narrow terminal the row is
 truncated with `…`, there is no wrapping inside the list, so the dock list
 never splits. The picker also opens from an observation tab; `Esc`, `0`,
 `Ctrl+C` (or a click on the `1 main` tab in the tab bar) return to the main
 tab. The picker never changes how a subagent works: it only shows the live
-state and opens the observation tab. When the current turn has no
+state and opens the observation tab. `Alt+C` copies the prompt of the
+selected item (including a closed history entry) and shows a notice in the
+picker panel. When the current turn has no
 subagents, the list shows `no subagents` and closes with the same keys
 (`0`, `Enter`, `Esc`, `Ctrl+C`).
 
