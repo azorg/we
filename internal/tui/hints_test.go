@@ -386,4 +386,162 @@ func TestHelpCommandsHighlightedWithThemeColor(t *testing.T) {
 	}
 }
 
+func repro0069TestSession(t *testing.T) *session {
+	t.Helper()
+	cfg := config.Default()
+	theme, _ := LookupTheme("dark")
+	return &session{
+		cfg: cfg, rawMode: true, colors: true, theme: theme,
+		opts: Options{WorkDir: t.TempDir(), Config: cfg},
+	}
+}
+
+func repro0069Render(s *session) string {
+	lines, _, _, _ := s.buildTranscriptData(120, false)
+	return strings.Join(lines, "\n")
+}
+
+// TestTranscriptHighlightOnlyHintRows verifies that arbitrary transcript text
+// (assistant, user, thinking, tool and service rows) is never command-painted,
+// including standalone command words and path-like substrings (BUG 0069).
+func TestTranscriptHighlightOnlyHintRows(t *testing.T) {
+	theme, _ := LookupTheme("dark")
+	text := "path foo/config/bar, x/models, /configs, we modelsX, we models, we auth; see /redaction and foo/help/bar"
+	elements := []struct {
+		name string
+		el   transcriptElement
+	}{
+		{"assistant", transcriptElement{Kind: entryAssistant, Group: "assistant", Lines: []string{text}}},
+		{"user", transcriptElement{Kind: entryUser, Group: "user", Lines: []string{"You:", "> " + text}}},
+		{"service", transcriptElement{Kind: entryService, Lines: []string{"$ ls -> " + text}}},
+		{"thinking", transcriptElement{Kind: entryThinking, Thinking: text}},
+	}
+	for _, tc := range elements {
+		s := repro0069TestSession(t)
+		s.cfg.Output.Thinking = "full"
+		s.appendElement(tc.el)
+		out := repro0069Render(s)
+		if strings.Contains(out, "\x1b[") {
+			t.Errorf("%s row painted with SGR: %q", tc.name, out)
+		}
+		for _, code := range []string{theme.Prompt, theme.Accent} {
+			if strings.Contains(out, "\x1b["+code+"m") {
+				t.Errorf("%s row contains highlight color %q: %q", tc.name, code, out)
+			}
+		}
+	}
+
+	s := repro0069TestSession(t)
+	s.appendToolElement(toolEntry{
+		Name:    "bash",
+		Input:   `{"command":"ls"}`,
+		Output:  text + "\n",
+		Running: false,
+	})
+	out := repro0069Render(s)
+	if strings.Contains(out, "\x1b[38;5;45;1m") {
+		t.Errorf("tool output painted with command highlight: %q", out)
+	}
+	if strings.Contains(out, "\x1b["+theme.Prompt+"m") || strings.Contains(out, "\x1b["+theme.Accent+"m") {
+		t.Errorf("tool output contains highlight color: %q", out)
+	}
+}
+
+// TestHighlightHintLineTokenBoundaries verifies token-boundary matching in
+// hint rows: paths and longer identifiers stay plain, standalone commands stay
+// highlighted (BUG 0069).
+func TestHighlightHintLineTokenBoundaries(t *testing.T) {
+	theme, _ := LookupTheme("dark")
+	s := &session{colors: true, theme: theme}
+	plainCases := []string{
+		"foo/config/bar",
+		"x/models",
+		"/configs",
+		"we modelsX",
+		"/config/bar",
+		"prefix /help/bar",
+		"see we models/add",
+		"configs/models",
+	}
+	for _, line := range plainCases {
+		if got := s.highlightHintLine(line); got != line {
+			t.Errorf("highlightHintLine(%q) = %q, want unchanged", line, got)
+		}
+	}
+	highlighted := []struct {
+		line  string
+		token string
+		code  string
+	}{
+		{"Type /help for commands, /config for settings", "/help", theme.Prompt},
+		{"Type /help for commands, /config for settings", "/config", theme.Prompt},
+		{"  TUI: /models — connect a provider and model (cancel to skip)", "/models", theme.Prompt},
+		{"  CLI: we models add --provider <name> --model <id> --api-key-stdin", "we models", theme.Accent},
+		{"Type /models to start, or /help for all commands.", "/help", theme.Prompt},
+		{"See /redaction status before sending.", "/redaction", theme.Prompt},
+		{"/config", "/config", theme.Prompt},
+		{"we models", "we models", theme.Accent},
+	}
+	for _, tc := range highlighted {
+		got := s.highlightHintLine(tc.line)
+		if !strings.Contains(got, Paint(tc.token, tc.code, true)) {
+			t.Errorf("highlightHintLine(%q) = %q, want highlighted %q", tc.line, got, tc.token)
+		}
+	}
+	mixed := s.highlightHintLine("foo/config/bar then /help")
+	if strings.Contains(mixed, Paint("/config", theme.Prompt, true)) {
+		t.Errorf("path substring highlighted in mixed hint: %q", mixed)
+	}
+	if !strings.Contains(mixed, Paint("/help", theme.Prompt, true)) {
+		t.Errorf("standalone command not highlighted in mixed hint: %q", mixed)
+	}
+}
+
+// TestTranscriptHintAndHelpRowsKeepHighlight checks that /help, the startup
+// brief, setup hints and trust/redaction/approval help stay highlighted after
+// limiting highlighting to hint rows (BUG 0069).
+func TestTranscriptHintAndHelpRowsKeepHighlight(t *testing.T) {
+	theme, _ := LookupTheme("dark")
+
+	s := repro0069TestSession(t)
+	s.sayHighlightedCommands(s.helpText())
+	out := repro0069Render(s)
+	for _, cmd := range []string{"/help", "/config", "/model", "/preview-request"} {
+		if !strings.Contains(out, Paint(cmd, theme.Accent, true)) {
+			t.Errorf("rendered /help missing highlighted %s: %q", cmd, out)
+		}
+	}
+
+	s = repro0069TestSession(t)
+	s.transcript = startupWelcomeLines(false)
+	out = repro0069Render(s)
+	for _, cmd := range []string{"/help", "/config"} {
+		if !strings.Contains(out, Paint(cmd, theme.Prompt, true)) {
+			t.Errorf("rendered startup brief missing highlighted %s: %q", cmd, out)
+		}
+	}
+
+	s = repro0069TestSession(t)
+	s.sayHint("  TUI: /models — connect a provider and model (cancel to skip)")
+	s.sayHint("  CLI: we models add --provider <name> --model <id> --api-key-stdin")
+	out = repro0069Render(s)
+	if !strings.Contains(out, Paint("/models", theme.Prompt, true)) {
+		t.Errorf("rendered setup hint missing highlighted /models: %q", out)
+	}
+	if !strings.Contains(out, Paint("we models", theme.Accent, true)) {
+		t.Errorf("rendered setup hint missing highlighted we models: %q", out)
+	}
+
+	s = repro0069TestSession(t)
+	s.sayHighlightedTrustHelp(redactionHelpText())
+	s.sayHighlightedTrustHelp(approvalHelpText(core.ApprovalRequest{Tool: "bash", Resource: "git status"}))
+	out = repro0069Render(s)
+	code := s.trustHelpKeyCode()
+	for _, cmd := range []string{"/redaction", "/permissions", "/config", "/help"} {
+		if !strings.Contains(out, Paint(cmd, code, true)) {
+			t.Errorf("rendered trust help missing highlighted %s: %q", cmd, out)
+		}
+	}
+}
+
 // EOF: "hints_test.go"

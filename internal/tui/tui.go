@@ -377,10 +377,10 @@ func (app) Run(ctx context.Context, opts Options) error {
 					s.say(line)
 				}
 			}
-			s.say("  TUI: /models — connect a provider and model (cancel to skip)")
-			s.say("  CLI: we models add --provider <name> --model <id> --api-key-stdin")
-			s.say("  CLI: we auth set --provider <name> --api-key-stdin")
-			s.say("Type /models to start, or /help for all commands.")
+			s.sayHint("  TUI: /models — connect a provider and model (cancel to skip)")
+			s.sayHint("  CLI: we models add --provider <name> --model <id> --api-key-stdin")
+			s.sayHint("  CLI: we auth set --provider <name> --api-key-stdin")
+			s.sayHint("Type /models to start, or /help for all commands.")
 		}
 	}
 	// LLM access comes first: do not mix the project trust question into
@@ -426,27 +426,67 @@ func prependWelcome(welcome, existing []string) []string {
 }
 
 // highlightHintLine colors key actions in startup hints so they stand out
-// from surrounding text without changing the plain-text transcript.
+// from surrounding text without changing the plain-text transcript. Commands
+// match only at token boundaries so path parts such as foo/config/bar stay
+// plain; callers apply it only to hint/help rows (REQ-TUI-025).
 func (s *session) highlightHintLine(line string) string {
 	if !s.colors || strings.Contains(line, "\x1b[") {
 		return line
 	}
-	if strings.Contains(line, "Trust this project?") {
-		line = strings.ReplaceAll(line,
+	var b strings.Builder
+	for i := 0; i < len(line); {
+		if line[i] == '/' && (i == 0 || isSlashCommandBoundary(line[i-1])) &&
+			i+1 < len(line) && (line[i+1] == '?' || (line[i+1] >= 'a' && line[i+1] <= 'z') || (line[i+1] >= 'A' && line[i+1] <= 'Z') || line[i+1] == '<') {
+			j := i + 1
+			for j < len(line) && isSlashCommandChar(line[j]) {
+				j++
+			}
+			if token := line[i:j]; isHintSlashCommand(token) &&
+				(j >= len(line) || (!isSlashCommandChar(line[j]) && line[j] != '/')) {
+				b.WriteString(Paint(token, s.theme.Prompt, true))
+				i = j
+				continue
+			}
+		}
+		if (i == 0 || isSlashCommandBoundary(line[i-1])) && strings.HasPrefix(line[i:], "we ") {
+			matched := false
+			for _, cmd := range []string{"we models", "we auth", "we config"} {
+				if !strings.HasPrefix(line[i:], cmd) {
+					continue
+				}
+				end := i + len(cmd)
+				if end < len(line) && (isSlashCommandChar(line[end]) || line[end] == '/') {
+					continue
+				}
+				b.WriteString(Paint(cmd, s.theme.Accent, true))
+				i = end
+				matched = true
+				break
+			}
+			if matched {
+				continue
+			}
+		}
+		b.WriteByte(line[i])
+		i++
+	}
+	out := b.String()
+	if strings.Contains(out, "Trust this project?") {
+		out = strings.ReplaceAll(out,
 			"Type y to allow, or n to deny.",
 			"Type "+Paint("y", s.theme.Success, true)+" to allow, or "+Paint("n", s.theme.Error, true)+" to deny.")
 	}
-	for _, cmd := range []string{"/config", "/help", "/models", "/keys", "/mcp", "/permissions", "/trust", "/auth", "/redaction"} {
-		if strings.Contains(line, cmd) {
-			line = strings.ReplaceAll(line, cmd, Paint(cmd, s.theme.Prompt, true))
-		}
+	return out
+}
+
+// isHintSlashCommand reports whether token is a slash command highlighted in
+// hint/help rows.
+func isHintSlashCommand(token string) bool {
+	switch token {
+	case "/config", "/help", "/models", "/keys", "/mcp", "/permissions", "/trust", "/auth", "/redaction":
+		return true
 	}
-	for _, cmd := range []string{"we models", "we auth", "we config"} {
-		if strings.Contains(line, cmd) {
-			line = strings.ReplaceAll(line, cmd, Paint(cmd, s.theme.Accent, true))
-		}
-	}
-	return line
+	return false
 }
 
 func isHelpInvocation(line string) bool {
@@ -1794,6 +1834,12 @@ func startupBrief(lang i18n.Lang) string {
 		return "Введите /help для команд, /config для настроек; Enter — отправить, Ctrl+J — новая строка, Esc — очистить, Ctrl+C/Ctrl+D — выход."
 	}
 	return "Type /help for commands, /config for settings; Enter submit, Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit."
+}
+
+// isStartupBriefLine reports whether line is the startup brief help line
+// (English or Russian) that may highlight slash commands (REQ-TUI-025).
+func isStartupBriefLine(line string) bool {
+	return line == startupBrief(i18n.EN) || line == startupBrief(i18n.RU)
 }
 
 func buildStartupWelcomeLang(colors bool, sections []string, lang i18n.Lang) []string {

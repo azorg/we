@@ -2,6 +2,36 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <subagent> — TD-029 закрыт: подсветка команд TUI только в справке/подсказках и по границе токена (BUG 0069)
+
+- Задача: закрыть `TD-029`/BUG `0069` — автоподсветка ключевых слов в
+  транскрипте TUI красила любой текст (LLM, пользователь, инструменты,
+  сервис), включая `foo/config/bar`.
+- Код: `internal/tui/transcript.go` — добавлены `transcriptElement.Hint`/
+  `viewRow.hint`, `sayHint`, пометка стартового брифа
+  (`isStartupBriefLine`); `appendTranscriptRow` вызывает
+  `highlightHintLine` только для `vr.hint`; `internal/tui/tui.go` —
+  настроечные подсказки через `sayHint`, `highlightHintLine` матчит
+  `/config|/help|/models|/keys|/mcp|/permissions|/trust|/auth|/redaction`
+  и `we models|auth|config` только по границе токена
+  (`isHintSlashCommand`, проверка конца токена); `/help` и
+  trust/redaction/approval подсказки сохранены.
+- Регресс-тесты (`internal/tui/hints_test.go`):
+  `TestTranscriptHighlightOnlyHintRows`,
+  `TestHighlightHintLineTokenBoundaries`,
+  `TestTranscriptHintAndHelpRowsKeepHighlight`; проверено ДО фикса в
+  worktree `90603b0` (первые два FAIL) → ПОСЛЕ PASS.
+- Гейты: `go test ./internal/tui -count=1` PASS; `gofmt -l -s internal
+  pkg cmd tools` пусто; `make blanklines-check` `ok (572 files)`;
+  `make commands-check command-map-check docs-i18n-check trace-check
+  confdocs-check code-docrefs man-check readme-check parity` PASS;
+  `debt_check.py --update --root .` — active=8, остаётся `DB-04`
+  (`TD-024` заблокирован; 8 > 3).
+- Документы: `doc/ai/bugs/0069` (ИСПРАВЛЕН, §5/§6/§12),
+  `doc/ai/debt/TECH-DEBT.md` (`TD-029` ЗАКРЫТ + журнал),
+  `doc/ai/STATE.md`, `TODO.md`.
+- Push не выполнялся (субагент; коммит/пуш — оркестратор).
+
 ## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — TD-023 закрыт: 53 error-находки `safe-go-scan` исправлены, храповик в 0
 
 - Запрос/задача: закрыть `TD-023` (внутренний аудит 2026-12 §4) — разобрать

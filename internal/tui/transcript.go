@@ -80,6 +80,10 @@ type transcriptElement struct {
 	// Intermediate marks assistant text that is not the final answer.
 	Intermediate bool
 
+	// Hint marks a help/hint block whose slash commands and keys may be
+	// highlighted when rendered (REQ-TUI-025).
+	Hint bool
+
 	// Printed records that a regular-mode scrollback block was already emitted.
 	Printed bool
 }
@@ -155,6 +159,9 @@ func elementsFromLegacyLines(lines []string) []transcriptElement {
 			}
 		}
 		el.Roles = []string{role}
+		if el.Kind == entryService && isStartupBriefLine(trimmed) {
+			el.Hint = true
+		}
 		out = append(out, el)
 	}
 	return out
@@ -248,6 +255,16 @@ func (s *session) renderElementsFlat() []string {
 
 // say appends service/text lines to the typed transcript.
 func (s *session) say(text string) {
+	s.appendServiceLines(text, false)
+}
+
+// sayHint appends service lines that present commands or keys (setup hints,
+// brief help); only hint rows may be command-highlighted (REQ-TUI-025).
+func (s *session) sayHint(text string) {
+	s.appendServiceLines(text, true)
+}
+
+func (s *session) appendServiceLines(text string, hint bool) {
 	s.separateWelcome()
 	lines := strings.Split(text, "\n")
 	roles := make([]string, len(lines))
@@ -261,6 +278,7 @@ func (s *session) say(text string) {
 		Lines: clean,
 		Roles: roles,
 		Level: levelsFromLines(clean),
+		Hint:  hint,
 	})
 }
 
@@ -398,6 +416,7 @@ type viewRow struct {
 	role         string
 	kind         transcriptKind
 	intermediate bool
+	hint         bool
 }
 
 // policy helpers
@@ -578,7 +597,7 @@ func (s *session) elementViewRows(el transcriptElement, regular bool) []viewRow 
 			if i < len(el.Roles) {
 				role = el.Roles[i]
 			}
-			rows = append(rows, viewRow{text: line, group: el.Group, role: role, kind: entryService})
+			rows = append(rows, viewRow{text: line, group: el.Group, role: role, kind: entryService, hint: el.Hint})
 		}
 		return rows
 	}
@@ -1051,7 +1070,9 @@ func (s *session) appendTranscriptRow(out *transcriptRenderData, width int, vr v
 			out.views = append(out.views, viewRow{text: "", group: "", role: rolePlain})
 			continue
 		}
-		part = s.highlightHintLine(part)
+		if vr.hint {
+			part = s.highlightHintLine(part)
+		}
 		for _, wl := range markdown.Wrap(part, width) {
 			if wl == "" {
 				out.lines = append(out.lines, "")

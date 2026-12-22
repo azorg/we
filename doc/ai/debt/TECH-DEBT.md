@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 9 (ОТКРЫТ 8, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
-Не активный: 20 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 20, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
-Красный флаг: ДА — TD-024 заблокирован; активный долг 9 > 3
+Активный долг: 8 (ОТКРЫТ 7, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
+Не активный: 21 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 21, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-013, TD-021
+Красный флаг: ДА — TD-024 заблокирован; активный долг 8 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -430,7 +430,7 @@
 
 ### TD-029
 - Приоритет: P3
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-22
 - Тема: Автоподсветка команд в рендере транскрипта TUI красит любой текст (LLM, инструменты, пользователь, сервис), включая подстроки путей (`foo/config/bar`)
 - Пакеты: `internal/tui/transcript.go`, `internal/tui/tui.go`, `internal/tui/hints_test.go`, `internal/tui/trust_menu.go`, `internal/tui/redaction_prompt.go`, `internal/tui/editor.go`, `doc/SPEC/SPEC-T-tui-pi-parity.md`
 - Источник: `doc/ai/bugs/0069.transcript-keyword-highlight-all-output.md`; сообщение Автора 2026-12-21: «При отображении текста в окне журнала комнды (типа /config или /redaction) подсвечиваются. Даже, если это вывод утилит… Подсвечивать нужно команды в тех сообщениях, кторые выводят комнады (например справка или подсказки TUI, но не вывод LLM)… Заоди BUG с подтверждением, запишем пока в техдолг»; уточнение «автоматическая подкраска ключевых слов - плохая идея»; `REQ-TUI-025`
@@ -439,8 +439,9 @@
 - Решение/объём: выполнить фикс BUG 0069: ограничить подсветку команд сообщениями-справкой/подсказками (не применять к произвольному тексту LLM/пользователя/инструментов/сервиса), матчинг по границе токена (`foo/config/bar` — не команда), сохранить подсветку `/help` и подсказок (стартовый бриф, настройка, trust/redaction/approval); добавить регресс-тесты (негативные + позитивные, граница токена), при необходимости tmux-чек; минимальный дифф без смены контрактов/архитектуры; закрыть BUG 0069 и `TD-029` с доказательством
 - План/баг: `doc/ai/bugs/0069.transcript-keyword-highlight-all-output.md`
 - Пересмотр: 2027-01-20
-- Обновлено: 2026-12-21
-- Ссылки: `doc/ai/bugs/0069.transcript-keyword-highlight-all-output.md`, `doc/SPEC/SPEC.md` (`REQ-TUI-025`), `doc/SPEC/SPEC-T-tui-pi-parity.md` (`REQ-TUI-025`), `internal/tui/transcript.go:1052`, `internal/tui/tui.go:424-444`
+- Обновлено: 2026-12-22
+- Доказательство: BUG 0069 ИСПРАВЛЕН (2026-12-22): подсветка команд ограничена `Hint`-элементами/строками (`transcriptElement.Hint`/`viewRow.hint`, `sayHint`, `isStartupBriefLine`) и матчингом по границе токена (`highlightHintLine`, `isHintSlashCommand`); регресс-тесты `TestTranscriptHighlightOnlyHintRows`, `TestHighlightHintLineTokenBoundaries`, `TestTranscriptHintAndHelpRowsKeepHighlight` (ДО фикса FAIL в worktree `90603b0` → ПОСЛЕ PASS); `go test ./internal/tui -count=1` PASS, `gofmt -l -s internal pkg cmd tools` пусто, `make blanklines-check` `ok (572 files)`, doc-гейты (`commands-check command-map-check docs-i18n-check trace-check confdocs-check code-docrefs man-check readme-check parity`) PASS
+- Ссылки: `doc/ai/bugs/0069.transcript-keyword-highlight-all-output.md`, `doc/SPEC/SPEC.md` (`REQ-TUI-025`), `doc/SPEC/SPEC-T-tui-pi-parity.md` (`REQ-TUI-025`), `internal/tui/transcript.go`, `internal/tui/tui.go`, `internal/tui/hints_test.go`
 
 ## Журнал изменений состояний (append-only)
 
@@ -473,3 +474,5 @@
 2026-12-22: TD-019 — ЗАКРЫТ: план 0089 S4–S5 выполнен — руководство RU/EN (подключение opencode/pi/codewhale и шаблон «Навигация по репозиторию»), шаблон `ai-rnd/templates/NAVIGATION.md` (+ Makefile/REGULATION/DOCS-INVENTORY), разделы «Навигация по репозиторию» в `AGENTS.md` пилотов cterm/cnet/clear-ssh/xlog/aurora-ns220; adoption 3/3 (pi/opencode/codewhale — ≥1 вызов индекса через MCP, ответы верны), A/B на pi (3 вопроса × 3 варианта): с индексом меньше шагов и точнее, но больше токенов (n=1, зафиксировано как вывод); протокол `doc/ai/qa/0057.index-other-agents.md`, артефакты `build/debt/td019-live/`.
 2026-12-22: TD-017 — ЗАКРЫТ по итогам redaction-сессии 3b и Фазы 4 плана 0087 (протокол qa/0043 §9; 45 прогонов send/mask/ask; найдены ложные срабатывания redaction — BUG 0075).
 2026-12-22: TD-023 — ЗАКРЫТ: 53 error-находки `safe-go-scan` разобраны и исправлены в коде (`D-001` 7 — `O_NOFOLLOW`, `D-014` 10 — `CommandContext`, `D-022` 36 — обработка либо документированный best-effort), регресс-тесты на симлинки и quiet-write, `SAFE-GO-BASELINE.tsv` перегенерирован (0 error), `make safe-go-scan` — `errors=0` exit 0; гейт не ослаблен; красный флаг `DB-04` остаётся (`TD-024` заблокирован).
+
+2026-12-22: TD-029 — ЗАКРЫТ: BUG 0069 исправлен — подсветка команд ограничена `Hint`-элементами/строками (`transcriptElement.Hint`/`viewRow.hint`, `sayHint`, `isStartupBriefLine`) и матчингом по границе токена (`highlightHintLine`, `isHintSlashCommand`); регресс-тесты `TestTranscriptHighlightOnlyHintRows`, `TestHighlightHintLineTokenBoundaries`, `TestTranscriptHintAndHelpRowsKeepHighlight` (ДО фикса FAIL в worktree `90603b0` → ПОСЛЕ PASS); `go test ./internal/tui -count=1` PASS, `gofmt -l -s internal pkg cmd tools` пусто, `make blanklines-check` `ok (572 files)`, doc-гейты PASS; красный флаг `DB-04` остаётся (`TD-024` заблокирован, активный долг 8 > 3).
