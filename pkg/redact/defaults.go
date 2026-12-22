@@ -18,6 +18,16 @@ const (
 	PlaceholderStyle = "placeholder"
 	// SurrogateStyle is the format-preserving style.
 	SurrogateStyle = "surrogate"
+	// SurrogateGuardOff disables the surrogate-shaped value guard.
+	SurrogateGuardOff = "off"
+	// SurrogateGuardWarn warns on surrogate-shaped values missing from the
+	// vault and still executes the tool.
+	SurrogateGuardWarn = "warn"
+	// SurrogateGuardReject rejects tool calls with surrogate-shaped values
+	// missing from the vault.
+	SurrogateGuardReject = "reject"
+	// DefaultSurrogateGuard is the default guard mode.
+	DefaultSurrogateGuard = SurrogateGuardWarn
 )
 
 // EOF: "defaults.go"

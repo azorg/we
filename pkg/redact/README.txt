@@ -48,12 +48,28 @@ const (
 	PlaceholderStyle = "placeholder"
 	// SurrogateStyle is the format-preserving style.
 	SurrogateStyle = "surrogate"
+	// SurrogateGuardOff disables the surrogate-shaped value guard.
+	SurrogateGuardOff = "off"
+	// SurrogateGuardWarn warns on surrogate-shaped values missing from the
+	// vault and still executes the tool.
+	SurrogateGuardWarn = "warn"
+	// SurrogateGuardReject rejects tool calls with surrogate-shaped values
+	// missing from the vault.
+	SurrogateGuardReject = "reject"
+	// DefaultSurrogateGuard is the default guard mode.
+	DefaultSurrogateGuard = SurrogateGuardWarn
 )
     Default values used when Options omits a field.
 
 
 FUNCTIONS
 
+func FormatSurrogateFindings(findings []string) string
+    FormatSurrogateFindings renders surrogate findings for a tool result warning
+    or error: bounded count and per-value length, so a long invented path cannot
+    bloat the transcript.
+
+func NormalizeSurrogateGuard(guard string) string
 func PreviewValue(value string) string
     PreviewValue returns a masked hint for value: the first and last rune
     with the middle replaced by "***"; short values keep only the first rune.
@@ -193,6 +209,9 @@ func (e *Engine) StreamDecoder() *StreamDecoder
 func (e *Engine) Style() string
     Style returns the configured substitution style.
 
+func (e *Engine) SurrogateGuard() string
+    SurrogateGuard returns the configured surrogate guard mode.
+
 func (e *Engine) Unmask(text string) string
     Unmask restores substitutions back to their original values.
 
@@ -205,6 +224,14 @@ func (e *Engine) Unresolved(text string) []string
     so callers can check for leftovers after Unmask (for example placeholders
     from a resumed session whose in-memory vault was not persisted, or invented
     by the model).
+
+func (e *Engine) UnresolvedSurrogates(text string) []string
+    UnresolvedSurrogates returns high-confidence surrogate-shaped values
+    in text that are not present in the vault (for example an invented
+    /redacted-1-abcd/file path or an address in the reserved .invalid zone).
+    Known substitutions produced by this engine, allowlisted values and
+    placeholder tokens are not reported. The result preserves document order and
+    contains unique values.
 
 type Entity struct {
 	Type  string `json:"type"`
@@ -275,6 +302,11 @@ type Options struct {
 	// DisableEmbedded disables the built-in zero-config template library
 	// (useful for tests and fully external configurations).
 	DisableEmbedded bool
+
+	// SurrogateGuard selects handling of surrogate-shaped values in tool
+	// arguments that are not present in the vault: "off", "warn" (default) or
+	// "reject". The engine reports them through UnresolvedSurrogates.
+	SurrogateGuard string
 }
     Options configures the sensitive-data masking engine.
 

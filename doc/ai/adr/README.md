@@ -67,6 +67,7 @@
 | ADR-0046 | [0046-lua-tool-call-decisions.md](0046-lua-tool-call-decisions.md) | Решение Lua перед вызовом инструмента | ПРИНЯТО | D-159 |
 | ADR-0047 | [0047-lua-context-hooks.md](0047-lua-context-hooks.md) | Дополнения Lua к запросу и компакции | ПРИНЯТО | D-161 |
 | ADR-0048 | [0048-lua-extension-settings.md](0048-lua-extension-settings.md) | Параметры Lua-расширений | ПРЕДЛОЖЕНО | План 0101 |
+| ADR-0049 | `0049-surrogate-guard.md` | guard «изобретённых» surrogate-значений в изменяющих инструментах: высокоспецифичные пути `redacted-<n>-<hex>` и `.invalid`-домены не из vault; `redaction.surrogate-guard: off|warn|reject` (default `warn`), `reject` fail-closed, vault-aware/allowlist, placeholder-`Unresolved` без изменений | ПРИНЯТО 2026-12-22 | `D-162` |
 
 ## Правила
 

@@ -75,7 +75,9 @@
 - **Подстановки:** default `surrogate` — формат-сохраняющая обратимая подмена
   (телефон/email/путь/URL/карта/ИНН/СНИЛС/IBAN и др.) с валидными
   контрольными суммами и проверкой коллизий; `redaction.style: placeholder`
-  — аварийный fallback (opaque обратимые токены).
+  — аварийный fallback (opaque обратимые токены); `redaction.surrogate-guard`
+  (`off|warn|reject`, default `warn`) предупреждает/отклоняет выдуманные
+  синтетические пути и `.invalid`-домены в `write`/`edit`/`bash`.
 - **Vault только локально/в памяти**; сессии/логи/аудит хранят
   маскированный текст; allowlist/теги/политика (`redaction.policy:
   ask|mask|send`, `we config redaction.policy send`,

@@ -817,8 +817,8 @@ func TestConfigNestedLeafCompletionDottedPath(t *testing.T) {
 			t.Errorf("/config completion missing nested leaf dotted path %q", rel)
 		}
 	}
-	if nested != 85 {
-		t.Errorf("nested config leaves = %d, want 85", nested)
+	if nested != 86 {
+		t.Errorf("nested config leaves = %d, want 86", nested)
 	}
 	assertNoLiteralTemplateTokens(t, "/config completion", completionList(setupTestSession(t), "/config "))
 }
@@ -859,8 +859,8 @@ func TestConfigUnsetNestedLeafCompletion(t *testing.T) {
 			nested++
 		}
 	}
-	if nested != 85 {
-		t.Errorf("/config unset nested leaves = %d, want 85", nested)
+	if nested != 86 {
+		t.Errorf("/config unset nested leaves = %d, want 86", nested)
 	}
 	items := completionList(s, "/config unset ")
 	assertNoLiteralTemplateTokens(t, "/config unset completion", items)

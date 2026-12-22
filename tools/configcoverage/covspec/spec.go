@@ -24,11 +24,11 @@ const (
 	AuthProvider = "p1"
 )
 
-// LeafCount is the number of option leaves of the live matrix: 269 leaves of
-// config.BuildMenuTree() (config 135, models 33, keys 65, mcp 13,
+// LeafCount is the number of option leaves of the live matrix: 271 leaves of
+// config.BuildMenuTree() (config 136, models 33, keys 66, mcp 13,
 // permissions 17, trust 3, auth 3) plus the redaction.yaml leaf
 // projects.<workspace>.policy.
-const LeafCount = 270
+const LeafCount = 272
 
 // TemplateLeafCount is the number of schema leaves with template segments
 // (<name>, <id>, <provider>, <workspace>, rules[]).

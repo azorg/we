@@ -1829,6 +1829,7 @@ func (s *session) configRedactionOperation(args []string) string {
 			fmt.Sprintf("allowlist: %d", len(cfg.Redaction.Allowlist)),
 			fmt.Sprintf("tags: %d", len(cfg.Redaction.Tags)),
 			"style: " + style,
+			"surrogate-guard: " + redact.NormalizeSurrogateGuard(cfg.Redaction.SurrogateGuard),
 			fmt.Sprintf("markers: %s prefix=%q close=%q escape=%q",
 				enabledWord(markersEnabled), prefix, closeSeq, escape),
 		}

@@ -104,6 +104,7 @@ func runRedactionStatus(streams IO, args []string) int {
 		"allowlist":        len(cfg.Redaction.Allowlist),
 		"tags":             len(cfg.Redaction.Tags),
 		"style":            cfg.Redaction.Style,
+		"surrogate-guard":  redact.NormalizeSurrogateGuard(cfg.Redaction.SurrogateGuard),
 		"markers": map[string]any{
 			"enabled": markersEnabled,
 			"prefix":  prefix,
@@ -125,6 +126,7 @@ func runRedactionStatus(streams IO, args []string) int {
 	fmt.Fprintf(streams.Stdout, "allowlist: %d\n", len(cfg.Redaction.Allowlist))
 	fmt.Fprintf(streams.Stdout, "tags: %d\n", len(cfg.Redaction.Tags))
 	fmt.Fprintf(streams.Stdout, "style: %s\n", effectiveStyle(cfg.Redaction.Style))
+	fmt.Fprintf(streams.Stdout, "surrogate-guard: %s\n", redact.NormalizeSurrogateGuard(cfg.Redaction.SurrogateGuard))
 	fmt.Fprintf(streams.Stdout, "markers: %s prefix=%q close=%q escape=%q\n",
 		enabledWord(markersEnabled), prefix, closeSeq, escape)
 	return 0

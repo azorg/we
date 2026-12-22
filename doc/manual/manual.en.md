@@ -796,6 +796,7 @@ Configuration keys:
 redaction:
   policy: ask          # ask (default) | mask | send
   style: surrogate     # or placeholder (emergency fallback)
+  surrogate-guard: warn  # off|warn|reject: guard of synthetic surrogate values
   libraries: []        # external template libraries (YAML primary, JSON reserved, TXT)
   dictionaries: {}     # dictionaries for dictionary rules (none built in)
   entities: []         # empty = all default candidate types

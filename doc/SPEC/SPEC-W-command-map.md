@@ -463,6 +463,7 @@ we
 | `redaction.allowlist` | `config.yaml:RedactionConfig.Allowlist — []string` |
 | `redaction.tags` | `config.yaml:RedactionConfig.Tags — map[string]string` |
 | `redaction.style` | `config.yaml:RedactionConfig.Style — string` |
+| `redaction.surrogate-guard` | `config.yaml:RedactionConfig.SurrogateGuard — string` |
 | `redaction.libraries` | `config.yaml:RedactionConfig.Libraries — []string` |
 | `redaction.dictionaries` | `config.yaml:RedactionConfig.Dictionaries — map[string][]string` |
 | `redaction.markers.enabled` | `config.yaml:RedactionMarkersConfig.Enabled — *bool` |

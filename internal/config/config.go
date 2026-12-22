@@ -355,6 +355,10 @@ type RedactionConfig struct {
 	// (emergency fallback).
 	Style string `yaml:"style,omitempty" json:"style,omitempty"`
 
+	// SurrogateGuard selects handling of surrogate-shaped values missing from
+	// the vault: off, warn (default) or reject.
+	SurrogateGuard string `yaml:"surrogate-guard,omitempty" json:"surrogate-guard,omitempty"`
+
 	// Libraries lists external redaction template library files (YAML primary,
 	// JSON reserved, TXT) merged over the embedded library.
 	Libraries []string `yaml:"libraries,omitempty" json:"libraries,omitempty"`
@@ -912,6 +916,11 @@ func (c Config) Validate() error {
 	default:
 		return fmt.Errorf("config: invalid redaction.policy %q (ask|mask|send)", c.Redaction.Policy)
 	}
+	switch strings.ToLower(strings.TrimSpace(c.Redaction.SurrogateGuard)) {
+	case "", "off", "warn", "reject":
+	default:
+		return fmt.Errorf("config: invalid redaction.surrogate-guard %q (off|warn|reject)", c.Redaction.SurrogateGuard)
+	}
 	for _, lib := range c.Redaction.Libraries {
 		lib = strings.TrimSpace(lib)
 		if lib == "" || strings.ContainsRune(lib, 0) {
@@ -1131,6 +1140,9 @@ func saveSettingsFile(path string, cfg Config, noComments bool) error {
 		}
 		if strings.TrimSpace(cfg.Redaction.Style) == "" {
 			clearPaths = append(clearPaths, "redaction.style")
+		}
+		if strings.TrimSpace(cfg.Redaction.SurrogateGuard) == "" {
+			clearPaths = append(clearPaths, "redaction.surrogate-guard")
 		}
 		if strings.TrimSpace(cfg.HTTPProxy) == "" {
 			clearPaths = append(clearPaths, "http-proxy")

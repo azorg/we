@@ -77,7 +77,12 @@
   (упрочнение суррогатов: канадский индекс, лимит попыток/fallback для
   `keep`, запрет суррогата, содержащего исходник; фаззинг и стресс);
   встроенная библиотека расширена до 56 шаблонов (`address-uk`,
-  `address-eu`, `address-ru-region`).
+  `address-eu`, `address-ru-region`); ADR-0049/`D-162`: guard
+  «изобретённых» surrogate-значений (`redaction.surrogate-guard:
+  off|warn|reject`, default `warn`) для `write`/`edit`/`bash` —
+  `UnresolvedSurrogates` (пути `redacted-<n>-<hex>`, `.invalid`-домены
+  вне vault), warn/reject в tool args, статус/конфиг/руководство;
+  вопрос 4.4 плана `0098` решён.
 - `OPEN-16` S2 ВЫПОЛНЕНО (2026-12-22; `D-148`, план `0099`): Unicode-рендер
   LaTeX — `pkg/latex` (полный порт `pi-tui/dist/latex.js`, MIT-атрибуция,
   `Render(source, Options) (string, bool)`, границы входа/вывода/глубины/

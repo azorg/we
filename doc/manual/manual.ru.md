@@ -880,6 +880,7 @@ we run --redaction-policy mask "проверь @README.md"  # политика r
 redaction:
   policy: ask          # ask (default) | mask | send
   style: surrogate     # или placeholder (аварийный fallback)
+  surrogate-guard: warn  # off|warn|reject: guard синтетических surrogate-значений
   libraries: []        # внешние библиотеки шаблонов (YAML основной, JSON резервный, TXT)
   dictionaries: {}     # словари для правил dictionary (встроенных нет)
   entities: []         # пусто = все типы кандидатов

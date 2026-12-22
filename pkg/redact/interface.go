@@ -96,6 +96,11 @@ type Options struct {
 	// DisableEmbedded disables the built-in zero-config template library
 	// (useful for tests and fully external configurations).
 	DisableEmbedded bool
+
+	// SurrogateGuard selects handling of surrogate-shaped values in tool
+	// arguments that are not present in the vault: "off", "warn" (default) or
+	// "reject". The engine reports them through UnresolvedSurrogates.
+	SurrogateGuard string
 }
 
 // Entity describes one masked occurrence.

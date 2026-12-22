@@ -95,14 +95,15 @@ func generatedDocs() yconf.DocComments {
 		},
 		"github.com/azorg/we/internal/config.RedactionConfig": {
 			Fields: map[string][]string{
-				"Allowlist":    {"Allowlist lists literal values that must never be masked."},
-				"Dictionaries": {"Dictionaries maps dictionary names to word lists used by template", "dictionary rules; no word lists are built in."},
-				"Entities":     {"Entities limits auto-detected entity types (empty: all defaults)."},
-				"Libraries":    {"Libraries lists external redaction template library files (YAML primary,", "JSON reserved, TXT) merged over the embedded library."},
-				"Markers":      {"Markers configures explicit inline masking markers."},
-				"Policy":       {"Policy selects how redaction candidates are handled: ask (default), mask or send."},
-				"Style":        {"Style selects replacement style: surrogate (default) or placeholder", "(emergency fallback)."},
-				"Tags":         {"Tags maps literal values to custom entity tags."},
+				"Allowlist":      {"Allowlist lists literal values that must never be masked."},
+				"Dictionaries":   {"Dictionaries maps dictionary names to word lists used by template", "dictionary rules; no word lists are built in."},
+				"Entities":       {"Entities limits auto-detected entity types (empty: all defaults)."},
+				"Libraries":      {"Libraries lists external redaction template library files (YAML primary,", "JSON reserved, TXT) merged over the embedded library."},
+				"Markers":        {"Markers configures explicit inline masking markers."},
+				"Policy":         {"Policy selects how redaction candidates are handled: ask (default), mask or send."},
+				"Style":          {"Style selects replacement style: surrogate (default) or placeholder", "(emergency fallback)."},
+				"SurrogateGuard": {"SurrogateGuard selects handling of surrogate-shaped values missing from", "the vault: off, warn (default) or reject."},
+				"Tags":           {"Tags maps literal values to custom entity tags."},
 			},
 		},
 		"github.com/azorg/we/internal/config.CompactionConfig": {

@@ -703,7 +703,7 @@ func ApplyDefaultPermissions(perms map[string]any, defaults []string) map[string
 ```
 
 <a name="ApplySetupKey"></a>
-## func [ApplySetupKey](<setup_flow.go#L461-L757>)
+## func [ApplySetupKey](<setup_flow.go#L462-L764>)
 
 ApplySetupKey validates and applies one canonical configuration key.
 
@@ -712,7 +712,7 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error
 ```
 
 <a name="AreaNames"></a>
-## func [AreaNames](<setup_flow.go#L226-L232>)
+## func [AreaNames](<setup_flow.go#L227-L233>)
 
 AreaNames returns all area names in display order.
 
@@ -721,7 +721,7 @@ func AreaNames() []string
 ```
 
 <a name="AreaOverview"></a>
-## func [AreaOverview](<setup_flow.go#L242-L250>)
+## func [AreaOverview](<setup_flow.go#L243-L251>)
 
 AreaOverview renders the area selection overview text.
 
@@ -730,7 +730,7 @@ func AreaOverview() string
 ```
 
 <a name="AreaPromptChoices"></a>
-## func [AreaPromptChoices](<setup_flow.go#L235-L239>)
+## func [AreaPromptChoices](<setup_flow.go#L236-L240>)
 
 AreaPromptChoices returns the area names plus show/reload/cancel actions.
 
@@ -739,7 +739,7 @@ func AreaPromptChoices() []string
 ```
 
 <a name="AreaSuggestionSuffix"></a>
-## func [AreaSuggestionSuffix](<setup_flow.go#L253-L283>)
+## func [AreaSuggestionSuffix](<setup_flow.go#L254-L284>)
 
 AreaSuggestionSuffix returns a "Did you mean" hint for an unknown area.
 
@@ -767,7 +767,7 @@ func BranchFile(branch string) (string, bool)
 ```
 
 <a name="BuildMenuTree"></a>
-## func [BuildMenuTree](<tree.go#L65-L409>)
+## func [BuildMenuTree](<tree.go#L65-L410>)
 
 BuildMenuTree constructs the schema-addressed configuration menu tree.
 
@@ -776,7 +776,7 @@ func BuildMenuTree() *menu.Tree
 ```
 
 <a name="BuildRedactionMenuTree"></a>
-## func [BuildRedactionMenuTree](<tree.go#L414-L450>)
+## func [BuildRedactionMenuTree](<tree.go#L415-L451>)
 
 BuildRedactionMenuTree constructs the schema-addressed menu tree of
 redaction.yaml: the command operations plus one projects.<workspace>.policy
@@ -797,7 +797,7 @@ func CapabilityPermissionNames() []string
 ```
 
 <a name="ConfigOptionKeys"></a>
-## func [ConfigOptionKeys](<source.go#L355-L362>)
+## func [ConfigOptionKeys](<source.go#L356-L363>)
 
 ConfigOptionKeys returns the sorted list of config.yaml option keys the
 menu source can read, set and unset. Keys are branch-relative (for example
@@ -808,7 +808,7 @@ func ConfigOptionKeys() []string
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<config.go#L528-L537>)
+## func [DefaultDir](<config.go#L532-L541>)
 
 DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
@@ -817,7 +817,7 @@ func DefaultDir() string
 ```
 
 <a name="DefaultKeybindings"></a>
-## func [DefaultKeybindings](<keybindings.go#L525-L527>)
+## func [DefaultKeybindings](<keybindings.go#L528-L530>)
 
 DefaultKeybindings returns a copy of the built-in default key bindings for
 the current platform.
@@ -827,7 +827,7 @@ func DefaultKeybindings() map[string][]string
 ```
 
 <a name="DefaultPath"></a>
-## func [DefaultPath](<config.go#L551-L556>)
+## func [DefaultPath](<config.go#L555-L560>)
 
 DefaultPath returns the default config file path in dir.
 
@@ -854,7 +854,7 @@ func DeleteAPIKey(dir, provider string) error
 ```
 
 <a name="Docs"></a>
-## func [Docs](<config.go#L987-L989>)
+## func [Docs](<config.go#L996-L998>)
 
 Docs returns English YAML key comments generated from Go doc comments.
 
@@ -895,7 +895,7 @@ func ExpandUserPath(raw string) string
 ```
 
 <a name="Find"></a>
-## func [Find](<config.go#L540-L548>)
+## func [Find](<config.go#L544-L552>)
 
 Find returns the first existing config file in dir or "".
 
@@ -913,7 +913,7 @@ func FormatIntMap(values map[string]int) string
 ```
 
 <a name="FormatRedactionTags"></a>
-## func [FormatRedactionTags](<setup_flow.go#L1134-L1148>)
+## func [FormatRedactionTags](<setup_flow.go#L1148-L1162>)
 
 FormatRedactionTags formats a redaction tag map in stable order.
 
@@ -940,7 +940,7 @@ func IsDefaultModelSpecial(ref string) bool
 ```
 
 <a name="IsKeyAction"></a>
-## func [IsKeyAction](<keybindings.go#L519-L521>)
+## func [IsKeyAction](<keybindings.go#L522-L524>)
 
 IsKeyAction reports whether action is a known configurable action id.
 
@@ -961,7 +961,7 @@ func IsWSL(goos string, getenv func(string) string, procVersion func() ([]byte, 
 ```
 
 <a name="KeyActionDesc"></a>
-## func [KeyActionDesc](<keybindings.go#L505-L507>)
+## func [KeyActionDesc](<keybindings.go#L508-L510>)
 
 KeyActionDesc returns the human description of a keybinding action.
 
@@ -970,7 +970,7 @@ func KeyActionDesc(action string) string
 ```
 
 <a name="KeyActionDescriptions"></a>
-## func [KeyActionDescriptions](<keybindings.go#L510-L516>)
+## func [KeyActionDescriptions](<keybindings.go#L513-L519>)
 
 KeyActionDescriptions returns a copy of the action description map.
 
@@ -979,7 +979,7 @@ func KeyActionDescriptions() map[string]string
 ```
 
 <a name="KeyActions"></a>
-## func [KeyActions](<keybindings.go#L500-L502>)
+## func [KeyActions](<keybindings.go#L503-L505>)
 
 KeyActions returns the ordered configurable keybinding actions.
 
@@ -988,7 +988,7 @@ func KeyActions() []string
 ```
 
 <a name="KeybindingsPath"></a>
-## func [KeybindingsPath](<keybindings.go#L621-L623>)
+## func [KeybindingsPath](<keybindings.go#L624-L626>)
 
 KeybindingsPath returns the effective keybindings file path.
 
@@ -997,7 +997,7 @@ func KeybindingsPath() string
 ```
 
 <a name="KeybindingsPathForDir"></a>
-## func [KeybindingsPathForDir](<keybindings.go#L241-L246>)
+## func [KeybindingsPathForDir](<keybindings.go#L244-L249>)
 
 KeybindingsPathForDir returns the effective keybindings file path in dir.
 
@@ -1047,7 +1047,7 @@ func MCPTargetPath(dir, path, scope, workspace string) string
 ```
 
 <a name="ManagedModeError"></a>
-## func [ManagedModeError](<setup_flow.go#L1023-L1034>)
+## func [ManagedModeError](<setup_flow.go#L1037-L1048>)
 
 ManagedModeError reports a managed-policy cap conflict for a mode.
 
@@ -1079,7 +1079,7 @@ func MergeDefaultTools(base, overrides []string) []string
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L1159-L1204>)
+## func [Migrate](<config.go#L1171-L1216>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -1089,7 +1089,7 @@ func Migrate(path string, backup, noComments bool) error
 ```
 
 <a name="ModelsPath"></a>
-## func [ModelsPath](<config.go#L761-L772>)
+## func [ModelsPath](<config.go#L765-L776>)
 
 ModelsPath returns the models configuration file path in dir (YAML default,
 JSON second/legacy).
@@ -1099,7 +1099,7 @@ func ModelsPath(dir string) string
 ```
 
 <a name="ModelsPathFor"></a>
-## func [ModelsPathFor](<config.go#L775-L790>)
+## func [ModelsPathFor](<config.go#L779-L794>)
 
 ModelsPathFor returns the models file sibling to configPath.
 
@@ -1108,7 +1108,7 @@ func ModelsPathFor(configPath string) string
 ```
 
 <a name="NormalizeCurrency"></a>
-## func [NormalizeCurrency](<config.go#L962-L967>)
+## func [NormalizeCurrency](<config.go#L971-L976>)
 
 NormalizeCurrency validates and upper-cases an optional ASCII currency code.
 
@@ -1137,7 +1137,7 @@ func NormalizeDefaultPermissions(raw []string) ([]string, []string)
 ```
 
 <a name="NormalizeKeyName"></a>
-## func [NormalizeKeyName](<keybindings.go#L294-L348>)
+## func [NormalizeKeyName](<keybindings.go#L297-L351>)
 
 NormalizeKeyName canonicalizes a key combo: lowercase, aliases (esc/return)
 and modifier order (ctrl, alt, shift, super). This lets users write
@@ -1148,7 +1148,7 @@ func NormalizeKeyName(key string) string
 ```
 
 <a name="NormalizeSetupValue"></a>
-## func [NormalizeSetupValue](<setup_flow.go#L449-L458>)
+## func [NormalizeSetupValue](<setup_flow.go#L450-L459>)
 
 NormalizeSetupValue validates and canonicalizes a value for a config key.
 
@@ -1157,7 +1157,7 @@ func NormalizeSetupValue(key, raw string, st SetupState) (string, error)
 ```
 
 <a name="ParamMatches"></a>
-## func [ParamMatches](<setup_flow.go#L317-L320>)
+## func [ParamMatches](<setup_flow.go#L318-L321>)
 
 ParamMatches reports whether raw names the parameter by name or key.
 
@@ -1166,7 +1166,7 @@ func ParamMatches(param SetupParamDef, raw string) bool
 ```
 
 <a name="ParamNames"></a>
-## func [ParamNames](<setup_flow.go#L333-L339>)
+## func [ParamNames](<setup_flow.go#L334-L340>)
 
 ParamNames returns the comma-separated parameter names of an area.
 
@@ -1175,14 +1175,14 @@ func ParamNames(area SetupAreaDef) string
 ```
 
 <a name="ParseBool"></a>
-## func [ParseBool](<setup_flow.go#L1045-L1054>)
+## func [ParseBool](<setup_flow.go#L1059-L1068>)
 
 ```go
 func ParseBool(key, raw string) (bool, error)
 ```
 
 <a name="ParseEnum"></a>
-## func [ParseEnum](<setup_flow.go#L1078-L1086>)
+## func [ParseEnum](<setup_flow.go#L1092-L1100>)
 
 ParseEnum normalizes raw to one of allowed (case-insensitive).
 
@@ -1191,7 +1191,7 @@ func ParseEnum(key, raw string, allowed []string) (string, error)
 ```
 
 <a name="ParseFloat"></a>
-## func [ParseFloat](<setup_flow.go#L1069-L1075>)
+## func [ParseFloat](<setup_flow.go#L1083-L1089>)
 
 ParseFloat parses a non-negative float.
 
@@ -1200,7 +1200,7 @@ func ParseFloat(key, raw string) (float64, error)
 ```
 
 <a name="ParseInt"></a>
-## func [ParseInt](<setup_flow.go#L1057-L1066>)
+## func [ParseInt](<setup_flow.go#L1071-L1080>)
 
 ParseInt parses a signed integer with a lower bound.
 
@@ -1218,7 +1218,7 @@ func ParseIntMap(key, raw string) (map[string]int, error)
 ```
 
 <a name="ParseKeybindingList"></a>
-## func [ParseKeybindingList](<keybindings.go#L544-L578>)
+## func [ParseKeybindingList](<keybindings.go#L547-L581>)
 
 ParseKeybindingList parses and normalizes a keybinding list for an action.
 
@@ -1246,7 +1246,7 @@ func ParseModelRef(ref string) (provider, model, thinking string, err error)
 ```
 
 <a name="ParseRedactionTags"></a>
-## func [ParseRedactionTags](<setup_flow.go#L1104-L1131>)
+## func [ParseRedactionTags](<setup_flow.go#L1118-L1145>)
 
 ParseRedactionTags parses literal:TAG or key=value lists into a tag map.
 
@@ -1305,7 +1305,7 @@ func RedactionPolicyPath(dir string) string
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L1224-L1241>)
+## func [Render](<config.go#L1236-L1253>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -1314,7 +1314,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L1207-L1221>)
+## func [Reset](<config.go#L1219-L1233>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -1343,7 +1343,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L993-L1004>)
+## func [Save](<config.go#L1002-L1013>)
 
 Save writes cfg atomically: settings go to path (config.yaml|json), while
 providers/models/default-model are stored in the sibling models.yaml|json.
@@ -1373,7 +1373,7 @@ func SaveAuthEntry(dir, provider, typ, secret string) error
 ```
 
 <a name="SaveModels"></a>
-## func [SaveModels](<config.go#L1008-L1016>)
+## func [SaveModels](<config.go#L1017-L1025>)
 
 SaveModels writes only the models file (providers, default-model/default-ref,
 last-model) sibling to path; the settings file is not created or touched.
@@ -1393,7 +1393,7 @@ func SaveOAuthToken(dir, name, accessToken string) error
 ```
 
 <a name="SaveSettings"></a>
-## func [SaveSettings](<config.go#L1020-L1028>)
+## func [SaveSettings](<config.go#L1029-L1037>)
 
 SaveSettings writes only the settings file at path (config.yaml/json); the
 sibling models file is not created or touched.
@@ -1403,7 +1403,7 @@ func SaveSettings(path string, cfg Config, noComments bool) error
 ```
 
 <a name="ScrollLineChoices"></a>
-## func [ScrollLineChoices](<setup_flow.go#L1037-L1043>)
+## func [ScrollLineChoices](<setup_flow.go#L1051-L1057>)
 
 ScrollLineChoices returns the allowed scroll-lines values as strings.
 
@@ -1421,7 +1421,7 @@ func SetProjectRedactionPolicy(dir, workspace, policy string) error
 ```
 
 <a name="SetupChoices"></a>
-## func [SetupChoices](<setup_flow.go#L342-L367>)
+## func [SetupChoices](<setup_flow.go#L343-L368>)
 
 SetupChoices returns completion choices for one parameter.
 
@@ -1430,7 +1430,7 @@ func SetupChoices(param SetupParamDef, st SetupState) []string
 ```
 
 <a name="SetupConfigValue"></a>
-## func [SetupConfigValue](<setup_flow.go#L760-L874>)
+## func [SetupConfigValue](<setup_flow.go#L767-L886>)
 
 SetupConfigValue returns a canonical string representation of a config key.
 
@@ -1439,7 +1439,7 @@ func SetupConfigValue(cfg Config, key string) string
 ```
 
 <a name="SetupCurrentValue"></a>
-## func [SetupCurrentValue](<setup_flow.go#L370-L393>)
+## func [SetupCurrentValue](<setup_flow.go#L371-L394>)
 
 SetupCurrentValue returns the effective value shown as the default answer.
 
@@ -1448,7 +1448,7 @@ func SetupCurrentValue(key string, st SetupState) string
 ```
 
 <a name="SetupStepEcho"></a>
-## func [SetupStepEcho](<setup_flow.go#L435-L446>)
+## func [SetupStepEcho](<setup_flow.go#L436-L447>)
 
 SetupStepEcho formats an answered area wizard line.
 
@@ -1457,7 +1457,7 @@ func SetupStepEcho(step SetupStep, val string) string
 ```
 
 <a name="SetupStepPrompt"></a>
-## func [SetupStepPrompt](<setup_flow.go#L413-L432>)
+## func [SetupStepPrompt](<setup_flow.go#L414-L433>)
 
 SetupStepPrompt renders the prompt for one area wizard step.
 
@@ -1466,7 +1466,7 @@ func SetupStepPrompt(step SetupStep) string
 ```
 
 <a name="SplitList"></a>
-## func [SplitList](<setup_flow.go#L1089-L1101>)
+## func [SplitList](<setup_flow.go#L1103-L1115>)
 
 SplitList splits a comma-separated list; none/-/empty yield nil.
 
@@ -1475,7 +1475,7 @@ func SplitList(raw string) []string
 ```
 
 <a name="UnsetSetupKey"></a>
-## func [UnsetSetupKey](<setup_flow.go#L877-L1001>)
+## func [UnsetSetupKey](<setup_flow.go#L889-L1015>)
 
 UnsetSetupKey resets one canonical configuration key to its default value.
 
@@ -1503,7 +1503,7 @@ func ValidateDefaultTools(entries []string) error
 ```
 
 <a name="ValidateKeybindingCombo"></a>
-## func [ValidateKeybindingCombo](<keybindings.go#L581-L601>)
+## func [ValidateKeybindingCombo](<keybindings.go#L584-L604>)
 
 ValidateKeybindingCombo validates a normalized key combination.
 
@@ -1857,7 +1857,7 @@ type Config struct {
 ```
 
 <a name="Default"></a>
-### func [Default](<config.go#L434-L525>)
+### func [Default](<config.go#L438-L529>)
 
 Default returns zero-config defaults.
 
@@ -1866,7 +1866,7 @@ func Default() Config
 ```
 
 <a name="Load"></a>
-### func [Load](<config.go#L560-L562>)
+### func [Load](<config.go#L564-L566>)
 
 Load reads effective configuration: defaults + config file + env overrides.
 A missing file is not an error (zero-config).
@@ -1876,7 +1876,7 @@ func Load(path string) (Config, error)
 ```
 
 <a name="LoadFile"></a>
-### func [LoadFile](<config.go#L566-L568>)
+### func [LoadFile](<config.go#L570-L572>)
 
 LoadFile reads configuration without applying environment overrides.
 It is used by the configuration service so env values are never persisted.
@@ -1886,7 +1886,7 @@ func LoadFile(path string) (Config, error)
 ```
 
 <a name="LoadWorkspace"></a>
-### func [LoadWorkspace](<config.go#L575-L577>)
+### func [LoadWorkspace](<config.go#L579-L581>)
 
 LoadWorkspace reads effective configuration for a workspace with the
 precedence flags > env > project > user > defaults (D-34). Project overlay
@@ -2156,7 +2156,7 @@ func (c *Config) UpdateProvider(name string, p Provider) error
 ```
 
 <a name="Config.Validate"></a>
-### func (Config) [Validate](<config.go#L822-L954>)
+### func (Config) [Validate](<config.go#L826-L963>)
 
 Validate checks configuration values.
 
@@ -2230,7 +2230,7 @@ type ImagesConfig struct {
 ```
 
 <a name="Keybindings"></a>
-## type [Keybindings](<keybindings.go#L225-L228>)
+## type [Keybindings](<keybindings.go#L228-L231>)
 
 Keybindings maps action ids to key combinations.
 
@@ -2242,7 +2242,7 @@ type Keybindings struct {
 ```
 
 <a name="LoadKeybindings"></a>
-### func [LoadKeybindings](<keybindings.go#L250-L289>)
+### func [LoadKeybindings](<keybindings.go#L253-L292>)
 
 LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
 second format) merged over defaults.
@@ -2252,7 +2252,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Keybindings.Action"></a>
-### func (*Keybindings) [Action](<keybindings.go#L445-L460>)
+### func (*Keybindings) [Action](<keybindings.go#L448-L463>)
 
 Action returns the action bound to a normalized key name, or "".
 
@@ -2261,7 +2261,7 @@ func (kb *Keybindings) Action(key string) string
 ```
 
 <a name="Keybindings.KeysText"></a>
-### func (*Keybindings) [KeysText](<keybindings.go#L478-L484>)
+### func (*Keybindings) [KeysText](<keybindings.go#L481-L487>)
 
 KeysText returns the display form of an action's keys.
 
@@ -2270,7 +2270,7 @@ func (kb *Keybindings) KeysText(action string) string
 ```
 
 <a name="Keybindings.Save"></a>
-### func (*Keybindings) [Save](<keybindings.go#L391-L442>)
+### func (*Keybindings) [Save](<keybindings.go#L394-L445>)
 
 Save writes bindings to the configured path (YAML by default; JSON if path
 ends with .json), creating parent directories with 0700/0600 permissions.
@@ -2280,7 +2280,7 @@ func (kb *Keybindings) Save() error
 ```
 
 <a name="Keybindings.Set"></a>
-### func (*Keybindings) [Set](<keybindings.go#L463-L475>)
+### func (*Keybindings) [Set](<keybindings.go#L466-L478>)
 
 Set replaces the key list for an action and saves the file.
 
@@ -2775,7 +2775,7 @@ type ProviderInfo struct {
 ```
 
 <a name="RedactionConfig"></a>
-## type [RedactionConfig](<config.go#L338-L365>)
+## type [RedactionConfig](<config.go#L338-L369>)
 
 ```go
 type RedactionConfig struct {
@@ -2798,6 +2798,10 @@ type RedactionConfig struct {
 	// (emergency fallback).
 	Style string `yaml:"style,omitempty" json:"style,omitempty"`
 
+	// SurrogateGuard selects handling of surrogate-shaped values missing from
+	// the vault: off, warn (default) or reject.
+	SurrogateGuard string `yaml:"surrogate-guard,omitempty" json:"surrogate-guard,omitempty"`
+
 	// Libraries lists external redaction template library files (YAML primary,
 	// JSON reserved, TXT) merged over the embedded library.
 	Libraries []string `yaml:"libraries,omitempty" json:"libraries,omitempty"`
@@ -2809,7 +2813,7 @@ type RedactionConfig struct {
 ```
 
 <a name="RedactionConfig.EffectivePolicy"></a>
-### func (RedactionConfig) [EffectivePolicy](<config.go#L408-L417>)
+### func (RedactionConfig) [EffectivePolicy](<config.go#L412-L421>)
 
 EffectivePolicy returns the normalized redaction policy (empty defaults to
 ask).
@@ -2819,7 +2823,7 @@ func (r RedactionConfig) EffectivePolicy() string
 ```
 
 <a name="RedactionConfig.EffectiveRedactionMarkers"></a>
-### func (RedactionConfig) [EffectiveRedactionMarkers](<config.go#L383-L404>)
+### func (RedactionConfig) [EffectiveRedactionMarkers](<config.go#L387-L408>)
 
 EffectiveRedactionMarkers returns effective inline marker settings.
 
@@ -2828,7 +2832,7 @@ func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, clos
 ```
 
 <a name="RedactionMarkersConfig"></a>
-## type [RedactionMarkersConfig](<config.go#L368-L380>)
+## type [RedactionMarkersConfig](<config.go#L372-L384>)
 
 RedactionMarkersConfig configures explicit inline masking markers.
 
@@ -3123,7 +3127,7 @@ type SetupAreaDef struct {
 ```
 
 <a name="AreaDefs"></a>
-### func [AreaDefs](<setup_flow.go#L195-L207>)
+### func [AreaDefs](<setup_flow.go#L196-L208>)
 
 AreaDefs returns a copy of the configured settings areas.
 
@@ -3132,7 +3136,7 @@ func AreaDefs() []SetupAreaDef
 ```
 
 <a name="LookupArea"></a>
-### func [LookupArea](<setup_flow.go#L210-L223>)
+### func [LookupArea](<setup_flow.go#L211-L224>)
 
 LookupArea resolves an area name or alias.
 
@@ -3190,7 +3194,7 @@ type SetupParamDef struct {
 ```
 
 <a name="LookupParam"></a>
-### func [LookupParam](<setup_flow.go#L323-L330>)
+### func [LookupParam](<setup_flow.go#L324-L331>)
 
 LookupParam resolves a parameter in an area by name or key.
 
@@ -3232,7 +3236,7 @@ type SetupStep struct {
 ```
 
 <a name="PrepareSetupArea"></a>
-### func [PrepareSetupArea](<setup_flow.go#L396-L410>)
+### func [PrepareSetupArea](<setup_flow.go#L397-L411>)
 
 PrepareSetupArea builds the wizard steps for one area from the state.
 
@@ -3241,7 +3245,7 @@ func PrepareSetupArea(area SetupAreaDef, st SetupState) []SetupStep
 ```
 
 <a name="Store"></a>
-## type [Store](<config.go#L420-L423>)
+## type [Store](<config.go#L424-L427>)
 
 Store is a file-backed configuration helper bound to an agent directory.
 
@@ -3253,7 +3257,7 @@ type Store struct {
 ```
 
 <a name="NewStore"></a>
-### func [NewStore](<config.go#L426-L431>)
+### func [NewStore](<config.go#L430-L435>)
 
 NewStore returns a Store for dir (DefaultDir when empty).
 
@@ -3262,7 +3266,7 @@ func NewStore(dir string) *Store
 ```
 
 <a name="Store.Load"></a>
-### func (*Store) [Load](<config.go#L808-L819>)
+### func (*Store) [Load](<config.go#L812-L823>)
 
 LoadStore loads configuration for the store's directory.
 
@@ -3271,7 +3275,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L1149-L1155>)
+### func (*Store) [Save](<config.go#L1161-L1167>)
 
 SaveStore saves cfg into the store directory.
 

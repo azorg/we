@@ -293,6 +293,7 @@ var configScalarKeys = map[string]bool{
 	"ui.lang": true, "permission-mode": true, "theme": true,
 	"redaction.policy": true, "redaction.entities": true, "redaction.allowlist": true,
 	"redaction.tags": true, "redaction.style": true,
+	"redaction.surrogate-guard": true,
 	"redaction.markers.enabled": true, "redaction.markers.prefix": true,
 	"redaction.markers.close": true, "redaction.markers.escape": true,
 	"mouse": true, "fullscreen-scrollbar": true, "double-escape-action": true,
@@ -435,6 +436,8 @@ func (s *MenuSource) configChoiceValues(key string) ([]string, error) {
 		return []string{"ask", "mask", "send"}, nil
 	case "redaction.style":
 		return []string{"placeholder", "surrogate"}, nil
+	case "redaction.surrogate-guard":
+		return []string{"off", "warn", "reject"}, nil
 	case "defaultThinkingLevel":
 		return []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}, nil
 	case "output.level":

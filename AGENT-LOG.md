@@ -2,6 +2,26 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <redaction-surrogate-guard> — ADR-0049 / D-162: guard «изобретённых» surrogate-значений
+
+- Решение Автора «Давай сделаем как рекомендуешь ты»: выбран узкий guard
+  (вариант C) + усиленный контракт промпта; варианты B/E отклонены.
+- `pkg/redact`: `Options.SurrogateGuard` (`off|warn|reject`, default
+  `warn`), `Engine.SurrogateGuard()`, `Engine.UnresolvedSurrogates`
+  (пути `redacted-<n>-<hex>`, email/домены `.invalid` вне vault,
+  vault-aware/allowlist, документационные IP не проверяются),
+  `FormatSurrogateFindings`.
+- `internal/core`: `surrogate_guard.go` — guard только для
+  `write`/`edit`/`bash`; `warn` добавляет предупреждение в tool result и
+  исполняет; `reject` fail-closed; placeholder-`Unresolved` без изменений.
+- `internal/config`: `redaction.surrogate-guard` (валидация, дерево,
+  `we redaction status`/JSON, TUI-статус, `SPEC-W` W-BIND,
+  `CONFIG-INVARIANT-AUDIT.tsv` 279 строк, `covspec.LeafCount=272`).
+- Документы: ADR-0049, `D-162`, план `0098` вопрос 4.4, протокол `0066`
+  §9, `SPEC-F/D/W`, руководство RU/EN, FAQ/FEATURES; тесты
+  `pkg/redact`/`internal/core`/`internal/config`; `go test` relevant
+  PASS, `config-coverage-check` PASS.
+
 ## 2026-12-22 [Вт] (AI-ассистент) <redaction-addresses> — расширение встроенной библиотеки: международные и региональные адреса
 
 - В `pkg/redact/detect/embedded.yaml` добавлены `address-uk` (почтовый

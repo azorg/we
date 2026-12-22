@@ -18,8 +18,9 @@ func redactionOptionsFromConfig(cfg config.Config) redact.Options {
 		Style:     cfg.Redaction.Style,
 		Policy:    redact.NormalizePolicy(cfg.Redaction.EffectivePolicy()),
 
-		Libraries:    cfg.Redaction.Libraries,
-		Dictionaries: cfg.Redaction.Dictionaries,
+		Libraries:      cfg.Redaction.Libraries,
+		Dictionaries:   cfg.Redaction.Dictionaries,
+		SurrogateGuard: cfg.Redaction.SurrogateGuard,
 	}
 }
 

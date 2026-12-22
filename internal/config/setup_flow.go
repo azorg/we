@@ -80,6 +80,7 @@ var setupAreaDefs = []SetupAreaDef{
 			{Name: "entities", Key: "redaction.entities", Label: "Redaction entities (comma-separated, none to clear)", Kind: "list"},
 			{Name: "allowlist", Key: "redaction.allowlist", Label: "Redaction allowlist (comma-separated, none to clear)", Kind: "list"},
 			{Name: "tags", Key: "redaction.tags", Label: "Redaction tags (literal:TAG, comma-separated, none to clear)", Kind: "tags"},
+			{Name: "surrogate-guard", Key: "redaction.surrogate-guard", Label: "Surrogate guard", Choices: []string{"off", "warn", "reject"}, Kind: "enum"},
 		},
 	},
 	{
@@ -501,6 +502,12 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error {
 			return err
 		}
 		c.Redaction.Style = v
+	case "redaction.surrogate-guard":
+		v, err := ParseEnum(key, raw, []string{"off", "warn", "reject"})
+		if err != nil {
+			return err
+		}
+		c.Redaction.SurrogateGuard = v
 	case "redaction.markers.enabled":
 		b, err := ParseBool(key, raw)
 		if err != nil {
@@ -780,6 +787,11 @@ func SetupConfigValue(cfg Config, key string) string {
 			return "surrogate"
 		}
 		return cfg.Redaction.Style
+	case "redaction.surrogate-guard":
+		if strings.TrimSpace(cfg.Redaction.SurrogateGuard) == "" {
+			return "warn"
+		}
+		return cfg.Redaction.SurrogateGuard
 	case "redaction.markers.enabled":
 		enabled, _, _, _ := cfg.Redaction.EffectiveRedactionMarkers()
 		return strconv.FormatBool(enabled)
@@ -899,6 +911,8 @@ func UnsetSetupKey(c *Config, key string) error {
 		c.Redaction.Tags = nil
 	case "redaction.style":
 		c.Redaction.Style = ""
+	case "redaction.surrogate-guard":
+		c.Redaction.SurrogateGuard = ""
 	case "redaction.markers":
 		c.Redaction.Markers = nil
 	case "redaction.markers.enabled":

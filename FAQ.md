@@ -169,6 +169,10 @@ tool call подставляется исходное значение. `#hide[.
   или `placeholder` (аварийный fallback — opaque обратимые токены, старые
   сессии); переключается в файле конфигурации или
   `we config redaction.style placeholder|surrogate`.
+- Guard «изобретённых» surrogate-значений: `redaction.surrogate-guard: off|warn|reject`
+  (по умолчанию `warn`); для `write`/`edit`/`bash` синтетические пути
+  `redacted-...` и `.invalid`-домены не из vault дают предупреждение в
+  tool result, `reject` отклоняет вызов, `off` отключает guard.
 - Своя библиотека шаблонов: `we redaction templates > my.yaml` печатает
   встроенную библиотеку (YAML с комментариями), файл можно править
   (добавить шаблон, `disabled: true`, удалить) и подключить через

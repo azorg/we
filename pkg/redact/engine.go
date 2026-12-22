@@ -31,29 +31,30 @@ type markerSettings struct {
 // The vault mapping never leaves the process unless explicitly exported by the
 // caller; masked text contains only reversible substitutions.
 type Engine struct {
-	mu            sync.Mutex
-	enabled       bool
-	style         string
-	markers       markerSettings
-	nonce         string
-	nonceRaw      []byte
-	valueTo       map[string]string
-	tokenTo       map[string]string
-	kindFor       map[string]string
-	counter       map[string]int
-	allowlist     map[string]bool
-	tags          map[string]string
-	entities      map[string]bool
-	active        string
-	policy        Policy
-	sessionPolicy Policy
-	workspace     string
-	decisions     map[string]string
-	lib           detect.Library
-	compiled      *detect.Compiled
-	dicts         *dict.Set
-	ruleCache     map[string]*transform.Compiled
-	loadErr       error
+	mu             sync.Mutex
+	enabled        bool
+	style          string
+	surrogateGuard string
+	markers        markerSettings
+	nonce          string
+	nonceRaw       []byte
+	valueTo        map[string]string
+	tokenTo        map[string]string
+	kindFor        map[string]string
+	counter        map[string]int
+	allowlist      map[string]bool
+	tags           map[string]string
+	entities       map[string]bool
+	active         string
+	policy         Policy
+	sessionPolicy  Policy
+	workspace      string
+	decisions      map[string]string
+	lib            detect.Library
+	compiled       *detect.Compiled
+	dicts          *dict.Set
+	ruleCache      map[string]*transform.Compiled
+	loadErr        error
 }
 
 // New creates an Engine with options. External library load errors do not
@@ -72,19 +73,20 @@ func New(opts Options) *Engine {
 	e, err2 := NewChecked(fallback)
 	if err2 != nil {
 		disabled := &Engine{
-			enabled:   false,
-			style:     DefaultStyle,
-			markers:   resolveMarkers(opts.Markers),
-			valueTo:   map[string]string{},
-			tokenTo:   map[string]string{},
-			kindFor:   map[string]string{},
-			counter:   map[string]int{},
-			allowlist: map[string]bool{},
-			tags:      map[string]string{},
-			entities:  map[string]bool{},
-			policy:    NormalizePolicy(string(opts.Policy)),
-			decisions: map[string]string{},
-			ruleCache: map[string]*transform.Compiled{},
+			enabled:        false,
+			style:          DefaultStyle,
+			surrogateGuard: NormalizeSurrogateGuard(opts.SurrogateGuard),
+			markers:        resolveMarkers(opts.Markers),
+			valueTo:        map[string]string{},
+			tokenTo:        map[string]string{},
+			kindFor:        map[string]string{},
+			counter:        map[string]int{},
+			allowlist:      map[string]bool{},
+			tags:           map[string]string{},
+			entities:       map[string]bool{},
+			policy:         NormalizePolicy(string(opts.Policy)),
+			decisions:      map[string]string{},
+			ruleCache:      map[string]*transform.Compiled{},
 		}
 		disabled.loadErr = err2
 		return disabled
@@ -97,21 +99,22 @@ func New(opts Options) *Engine {
 // or template compilation error.
 func NewChecked(opts Options) (*Engine, error) {
 	e := &Engine{
-		enabled:   opts.Enabled,
-		style:     normalizeStyle(opts.Style),
-		markers:   resolveMarkers(opts.Markers),
-		valueTo:   map[string]string{},
-		tokenTo:   map[string]string{},
-		kindFor:   map[string]string{},
-		counter:   map[string]int{},
-		allowlist: map[string]bool{},
-		tags:      map[string]string{},
-		entities:  map[string]bool{},
-		policy:    NormalizePolicy(string(opts.Policy)),
-		workspace: strings.TrimSpace(opts.Workspace),
-		decisions: map[string]string{},
-		dicts:     dict.New(),
-		ruleCache: map[string]*transform.Compiled{},
+		enabled:        opts.Enabled,
+		style:          normalizeStyle(opts.Style),
+		surrogateGuard: NormalizeSurrogateGuard(opts.SurrogateGuard),
+		markers:        resolveMarkers(opts.Markers),
+		valueTo:        map[string]string{},
+		tokenTo:        map[string]string{},
+		kindFor:        map[string]string{},
+		counter:        map[string]int{},
+		allowlist:      map[string]bool{},
+		tags:           map[string]string{},
+		entities:       map[string]bool{},
+		policy:         NormalizePolicy(string(opts.Policy)),
+		workspace:      strings.TrimSpace(opts.Workspace),
+		decisions:      map[string]string{},
+		dicts:          dict.New(),
+		ruleCache:      map[string]*transform.Compiled{},
 	}
 	e.setOptionsLocked(opts)
 	if err := e.buildLibraryLocked(opts); err != nil {
@@ -246,6 +249,7 @@ func (e *Engine) SetOptions(opts Options) {
 	defer e.mu.Unlock()
 	e.enabled = opts.Enabled
 	e.style = normalizeStyle(opts.Style)
+	e.surrogateGuard = NormalizeSurrogateGuard(opts.SurrogateGuard)
 	e.markers = resolveMarkers(opts.Markers)
 	e.policy = NormalizePolicy(string(opts.Policy))
 	if strings.TrimSpace(opts.Workspace) != "" || e.workspace == "" {
@@ -303,6 +307,27 @@ func normalizeStyle(style string) string {
 	default:
 		return SurrogateStyle
 	}
+}
+
+func NormalizeSurrogateGuard(guard string) string {
+	switch strings.ToLower(strings.TrimSpace(guard)) {
+	case SurrogateGuardOff:
+		return SurrogateGuardOff
+	case SurrogateGuardReject:
+		return SurrogateGuardReject
+	default:
+		return DefaultSurrogateGuard
+	}
+}
+
+// SurrogateGuard returns the configured surrogate guard mode.
+func (e *Engine) SurrogateGuard() string {
+	if e == nil {
+		return DefaultSurrogateGuard
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return NormalizeSurrogateGuard(e.surrogateGuard)
 }
 
 // Style returns the configured substitution style.
