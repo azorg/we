@@ -15,7 +15,31 @@
 
 ## Русский
 
-### 1. Что такое `we`?
+### 1. Как начать работать?
+
+Установите `we` (вопрос 3), затем откройте доступ к облачной
+или локальной модели одним из трёх способов и опишите задачу в TUI или
+через `we run "<промпт>"`:
+
+- **TUI-мастер:** запустите `we` и выполните `/models` — мастер спросит
+  провайдера, API, base URL, модель, ключ (скрыто), цены и способности,
+  проверит доступность и сохранит модель по умолчанию (`Enter` принимает
+  предложенное значение, `Esc` отменяет шаг без записи).
+- **CLI-команды:** `we models provider add <имя> --api <тип> --base-url
+  <URL>`, `we models model add <провайдер> <модель> --tools`, ключ —
+  `echo "$KEY" | we auth set --provider <имя> --api-key-stdin` (или
+  переменная окружения), затем `we models default-model
+  <провайдер>/<модель>`.
+- **Правка файлов:** добавьте провайдера и модель в `~/.we/models.yaml`,
+  ключ — в `~/.we/auth.yaml` (0600) или переменную окружения
+  (`api-key-env`), проверьте `we config validate`.
+
+Подробные примеры для `deepseek.com`, `opencode.ai` и локального сервера
+(`bigpc`/`backpc`, адреса условные) — в руководстве по эксплуатации:
+[`doc/manual/manual.ru.md`](doc/manual/manual.ru.md), раздел «Провайдеры и
+модели».
+
+### 2. Что такое `we`?
 
 `We Extend (we)` — лёгкий локальный ИИ-агент для терминала на Go:
 один статический исполняемый файл (`CGO_ENABLED=0`), работа без
@@ -24,7 +48,7 @@ LLM, инструменты с правами и защитными механи
 секретов и персональных данных, CLI и TUI, расширения
 (prompt/MCP/skill, Go, Lua, Python — по этапам).
 
-### 2. Как установить `we` и сделать первый запуск?
+### 3. Как установить `we` и сделать первый запуск?
 
 Установка — скопировать собранный исполняемый файл `bin/we` в каталог
 из `PATH`:
@@ -41,7 +65,7 @@ we tui
 дерево `/models` (команда `models`) или `we models add ...` создаёт их
 по желанию.
 
-### 3. Где хранятся и в каком формате записываются файлы конфигурации?
+### 4. Где хранятся и в каком формате записываются файлы конфигурации?
 
 По умолчанию — в `~/.we/` (`config.yaml`, `auth.yaml`,
 `permissions.yaml`, `models.yaml`, `mcp.yaml`, `trust.yaml` и другие).
@@ -49,7 +73,7 @@ we tui
 ресурсы `.we/` требуют отдельного доверия. Комментарии ключей
 сохраняются.
 
-### 4. Как управлять конфигурацией без ручной правки?
+### 5. Как управлять конфигурацией без ручной правки?
 
 CLI: команды по файлам `we config|models|keys|mcp|permissions|trust|auth|redaction` — на TTY открывают дерево своего файла; `we <команда> <путь>` читает, `we <команда> <путь> <значение>` пишет, `we <команда> unset <путь>` сбрасывает; `we config show|validate|reload` (например, `we models add|edit|remove|list|energy|calibrate`). TUI: `/config`, `/models`, `/keys`, `/mcp`, `/permissions`, `/trust`, `/auth`, `/redaction`;
 в TUI операции, требующие значение, не заводят в тупик: без аргументов
@@ -62,7 +86,7 @@ CLI: команды по файлам `we config|models|keys|mcp|permissions|tru
 Ручная правка файла конфигурации также поддерживается; изменения
 применяются командами или перезагрузкой (`/reload`).
 
-### 5. Как подключить облачную и локальную модель?
+### 6. Как подключить облачную и локальную модель?
 
 Облачные ключи задаются через
 `we auth set --provider <имя> --api-key-stdin` или переменные
@@ -74,7 +98,7 @@ OpenAI-совместимый сервер) в `we models` (или
 задайте значение по умолчанию
 `we models default-model <ссылка>`.
 
-### 6. Почему команда или инструмент не выполняется?
+### 7. Почему команда или инструмент не выполняется?
 
 По умолчанию действует режим прав `chat`: без явного разрешения ничего
 не запускается. Подтвердите действие (`once`/`session`/`project`) или
@@ -83,7 +107,7 @@ OpenAI-совместимый сервер) в `we models` (или
 TUI — `/config permission-mode full-access` (с предупреждением),
 но защитные ограничения и внешняя политика сохраняются.
 
-### 7. Что такое директивы `read-all` и `all`?
+### 8. Что такое директивы `read-all` и `all`?
 
 Короткие имена для выдачи прав: `read-all` разрешает чтение
 (`read`/`grep`/`find`/`ls`/`idx`) на файлы и подкаталоги `**`, `all` — все
@@ -93,7 +117,7 @@ TUI — `/config permission-mode full-access` (с предупреждением
 теми же командами. Режимы-алиасы: `read-all` → `ask`, `all` →
 `full-access`.
 
-### 8. Как замаскировать чувствительную информацию (телефон, логин, пароль, токен)?
+### 9. Как замаскировать чувствительную информацию (телефон, логин, пароль, токен)?
 
 По умолчанию действует политика `redaction.policy: ask`: перед отправкой
 запроса в LLM проверяются кандидаты, и если они найдены, запрос не
@@ -158,14 +182,14 @@ tool call подставляется исходное значение. `#hide[.
   `redaction.entities`, `redaction.allowlist` (в дереве —
   `redaction.*`); `we redaction status`.
 
-### 9. Как сохраняются и продолжаются сессии?
+### 10. Как сохраняются и продолжаются сессии?
 
 История хранится в JSONL. `-c`/`--continue` продолжает последнюю
 сессию, `--session <id>` выбирает сессию, `--no-session` отключает
 сохранение; `we session` и TUI-селектор позволяют работать с деревом
 сессий, форками и сжатием контекста.
 
-### 10. Как работают расширения?
+### 11. Как работают расширения?
 
 Поддерживаются prompt-шаблоны, MCP-серверы, навыки `SKILL.md` и
 процессные рантаймы Go/Lua/Python с манифестом и правами
@@ -173,7 +197,7 @@ tool call подставляется исходное значение. `#hide[.
 подробности — в руководстве автора расширений RU/EN
 [`doc/manual/extensions.ru.md`](doc/manual/extensions.ru.md).
 
-### 11. Как диагностировать проблему?
+### 12. Как диагностировать проблему?
 
 Запустите `we doctor` — проверка конфигурации, провайдеров, прав и
 расширений без вывода секретов. Проверьте коды возврата CLI (`0` —
@@ -181,13 +205,13 @@ tool call подставляется исходное значение. `#hide[.
 `we --help`. Для воспроизведения без отправки запроса используйте
 `--preview-request`.
 
-### 12. Есть ли телеметрия, платные барьеры или обязательные сервисы?
+### 13. Есть ли телеметрия, платные барьеры или обязательные сервисы?
 
 Нет. `we` не собирает и не отправляет телеметрию, не требует
 аккаунта/регистрации и платного доступа; лицензия MIT. Облачные
 провайдеры используются только по вашему выбору и с вашими ключами.
 
-### 13. Где искать подробную документацию?
+### 14. Где искать подробную документацию?
 
 - Руководство по эксплуатации: [`doc/manual/manual.ru.md`](doc/manual/manual.ru.md)
 - Руководство автора расширений: [`doc/manual/extensions.ru.md`](doc/manual/extensions.ru.md)
@@ -196,7 +220,7 @@ tool call подставляется исходное значение. `#hide[.
 - Спецификация: [`doc/SPEC/README.md`](doc/SPEC/README.md)
 - Обзор проекта: [`README.md`](README.md)
 
-### 14. Как настроить HTTP или SOCKS5 прокси?
+### 15. Как настроить HTTP или SOCKS5 прокси?
 
 Прокси задаются глобально (`http-proxy` в `config.yaml`), для провайдера
 (`proxy` у `providers.<name>`) или для отдельной модели (`proxy` у модели);
@@ -210,7 +234,7 @@ tool call подставляется исходное значение. `#hide[.
 `we models model edit ... --proxy` и TUI `/config`/`/models`
 или `config`) с подсказками форматов.
 
-### 15. Как включить веб-поиск?
+### 16. Как включить веб-поиск?
 
 В `we` веб-поиск встроен в базовый Go-код (это не отдельное расширение) и
 по умолчанию при старте выключен, чтобы не расходовать токены на
@@ -227,7 +251,7 @@ tool call подставляется исходное значение. `#hide[.
 приватные и служебные адреса запрещены по умолчанию. В CLI инструменты
 можно явно включить флагом `--tools +web_search,+web_fetch`.
 
-### 16. Как искать по репозиторию без grep?
+### 17. Как искать по репозиторию без grep?
 
 Используйте встроенный индекс рабочего пространства: `we idx search <текст>`,
 `we idx sym <имя>`, `we idx refs <имя>`, `we idx file <путь>`, `we idx map`,
@@ -240,7 +264,30 @@ tool call подставляется исходное значение. `#hide[.
 
 ## English
 
-### 1. What is `we`?
+### 1. How do I get started?
+
+Install `we` (question 3), then give it access to a cloud or
+local model in one of three ways and describe the task in the TUI or via
+`we run "<prompt>"`:
+
+- **TUI wizard:** start `we` and run `/models` — the wizard asks for the
+  provider, API, base URL, model, key (hidden), pricing and capabilities,
+  probes reachability and saves the default model (`Enter` accepts the
+  suggested value, `Esc` cancels the step without writing).
+- **CLI commands:** `we models provider add <name> --api <type> --base-url
+  <URL>`, `we models model add <provider> <model> --tools`, the key via
+  `echo "$KEY" | we auth set --provider <name> --api-key-stdin` (or an
+  environment variable), then `we models default-model <provider>/<model>`.
+- **Editing files:** add the provider and model to `~/.we/models.yaml` and
+  the key to `~/.we/auth.yaml` (0600) or an environment variable
+  (`api-key-env`); check with `we config validate`.
+
+Detailed examples for `deepseek.com`, `opencode.ai` and a local server
+(`bigpc`/`backpc`, addresses are placeholders) are in the operating manual:
+[`doc/manual/manual.en.md`](doc/manual/manual.en.md), section "Providers and
+models".
+
+### 2. What is `we`?
 
 `We Extend (we)` is a lightweight local AI agent for the terminal written
 in Go: a single static executable file (`CGO_ENABLED=0`), zero-config
@@ -248,7 +295,7 @@ operation, cloud and local LLMs, tools with permissions and guardrails,
 masking of secrets and personal data, CLI and TUI, and extensions
 (prompt/MCP/skill, Go, Lua, Python — by stages).
 
-### 2. How do I install and start `we`?
+### 3. How do I install and start `we`?
 
 Install by copying the built executable file `bin/we` into a directory on
 `PATH`:
@@ -265,14 +312,14 @@ we tui
 when needed with the interactive `/models` tree or
 `we models add ...`.
 
-### 3. Where and in which format are configuration files stored?
+### 4. Where and in which format are configuration files stored?
 
 By default in `~/.we/` (`config.yaml`, `auth.yaml`, `permissions.yaml`,
 `models.yaml`, `mcp.yaml`, `trust.yaml`, and others). YAML is the primary
 format, JSON is the second format; project `.we/` resources require
 explicit trust. Key comments are preserved.
 
-### 4. How do I manage configuration without editing files by hand?
+### 5. How do I manage configuration without editing files by hand?
 
 CLI: per-file commands `we config|models|keys|mcp|permissions|trust|auth|redaction`
 (on a TTY the tree of the file opens; `we <command> <path>` reads,
@@ -290,7 +337,7 @@ existing rules; `Esc` cancels without writing;
 of the configuration file are also supported; changes apply via commands or
 `/reload`.
 
-### 5. How do I connect a cloud or local model?
+### 6. How do I connect a cloud or local model?
 
 Set cloud keys with
 `we auth set --provider <name> --api-key-stdin` or environment
@@ -301,7 +348,7 @@ OpenAI-compatible server) in `we models` (or
 `provider/model[:thinking]` through `/model` (active session model) or set
 the default with `we models default-model <ref>`.
 
-### 6. Why is a command or tool not running?
+### 7. Why is a command or tool not running?
 
 The default permission mode is `chat`: nothing runs without explicit
 approval. Approve a call (`once`/`session`/`project`) or configure rules
@@ -310,7 +357,7 @@ full access is available via `--full-access`/`--yolo` (CLI) or in the TUI
 with `/config permission-mode full-access` (with a warning),
 while guardrails and managed policy still apply.
 
-### 7. What are the `read-all` and `all` directives?
+### 8. What are the `read-all` and `all` directives?
 
 Short permission names: `read-all` grants read tools
 (`read`/`grep`/`find`/`ls`/`idx`) on files and subdirectories `**`, `all`
@@ -320,7 +367,7 @@ grants all built-in tools on `**`. Use them in
 revoke with the same commands. Mode aliases: `read-all` → `ask`, `all` →
 `full-access`.
 
-### 8. How do I mask sensitive information (phone, login, password, token)?
+### 9. How do I mask sensitive information (phone, login, password, token)?
 
 The default policy is `redaction.policy: ask`: before an LLM request,
 candidates are checked, and when any are found the request is not sent until
@@ -385,34 +432,34 @@ recognized sensitive types.
   `redaction.allowlist` (tree leaves `redaction.*`);
   `we redaction status`.
 
-### 9. How are sessions saved and continued?
+### 10. How are sessions saved and continued?
 
 History is stored as JSONL. `-c`/`--continue` continues the latest
 session, `--session <id>` selects a session, `--no-session` disables
 saving; `we session` and the TUI selector support the session tree,
 forks, and context compaction.
 
-### 10. How do extensions work?
+### 11. How do extensions work?
 
 Supported: prompt templates, MCP servers, `SKILL.md` skills, and
 process runtimes Go/Lua/Python with a manifest and capabilities. Install,
 lint, and package with `we ext ...`; see the extension author guide
 RU/EN [`doc/manual/extensions.en.md`](doc/manual/extensions.en.md).
 
-### 11. How do I diagnose a problem?
+### 12. How do I diagnose a problem?
 
 Run `we doctor` to check configuration, providers, permissions, and
 extensions without printing secrets. Check CLI exit codes (`0` — success,
 `1` — runtime error, `2` — usage error), logs, and `we --help`. Use
 `--preview-request` to reproduce without sending a request.
 
-### 12. Is there telemetry, a paywall, or a mandatory service?
+### 13. Is there telemetry, a paywall, or a mandatory service?
 
 No. `we` collects and sends no telemetry, requires no account or paid
 access, and is MIT-licensed. Cloud providers are used only by your
 choice and with your keys.
 
-### 13. Where can I find detailed documentation?
+### 14. Where can I find detailed documentation?
 
 - Operating manual: [`doc/manual/manual.en.md`](doc/manual/manual.en.md)
 - Extension author guide: [`doc/manual/extensions.en.md`](doc/manual/extensions.en.md)
@@ -421,7 +468,7 @@ choice and with your keys.
 - Specification: [`doc/SPEC/README.md`](doc/SPEC/README.md)
 - Project overview: [`README.en.md`](README.en.md)
 
-### 14. How do I configure an HTTP or SOCKS5 proxy?
+### 15. How do I configure an HTTP or SOCKS5 proxy?
 
 Proxies can be set globally (`http-proxy` in `config.yaml`), per provider
 (`proxy` under `providers.<name>`) or per model (`proxy` on the model);
@@ -435,7 +482,7 @@ priority: model > provider > global. Formats:
 `we models model edit ... --proxy`, or the TUI `/config`/`/models` trees
 with format hints.
 
-### 15. How do I enable web search?
+### 16. How do I enable web search?
 
 In `we`, web search is built into the core Go code (not a separate extension)
 and is off by default at startup so unused tools do not consume tokens. In
@@ -451,7 +498,7 @@ only http/https and textual content; private and service addresses are
 refused by default. In the CLI you can enable the tools explicitly with
 `--tools +web_search,+web_fetch`.
 
-### 16. How do I search the repository without grep?
+### 17. How do I search the repository without grep?
 
 Use the built-in workspace index: `we idx search <text>`, `we idx sym <name>`,
 `we idx refs <name>`, `we idx file <path>`, `we idx map`, `we idx docs`; the

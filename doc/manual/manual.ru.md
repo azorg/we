@@ -248,6 +248,124 @@ OAuth остаётся по `D-35`.
 (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`
 или собственной `api-key-env`).
 
+### Подключение облачной и локальной модели: три способа
+
+Доступ к модели добавляется любым из трёх способов; результат одинаков —
+провайдер и модель в `~/.we/models.yaml`, ключ в `~/.we/auth.yaml` (0600)
+или переменной окружения.
+
+#### Мастер в TUI
+
+Запустите `we` и выполните `/models` (или `/models add`): интерактивный
+мастер `Setup wizard` последовательно спрашивает `provider` (имя
+провайдера; `TAB` подставляет настроенные), `api` (`anthropic-messages`,
+`openai-completions`, `google-generative-ai`, `ollama`), `base-url`,
+`provider-proxy`, `model`, `proxy`, `name`, `context-window`,
+`max-tokens`, `thinking`, `tools`, `api-key` (скрытый ввод; пусто —
+сохранить существующий ключ), `pricing` (1 — облачный тариф, 2 —
+локальная энергия, 3 — пропустить), затем `save` (`Y`/`last`/`default`/
+`auto`/`n`). `Enter` принимает предложенное значение в скобках, `Esc`
+отменяет шаг без записи; после сохранения мастер проверяет достижимость
+(`probe`) и печатает итог в транскрипте.
+
+#### Команды CLI
+
+```bash
+# opencode.ai — API Anthropic Messages
+echo "$OPENCODE_GO_API_KEY" | we auth set --provider opencode-go --api-key-stdin
+we models provider add opencode-go --api anthropic-messages \
+  --base-url https://opencode.ai/inference/go/anthropic
+we models model add opencode-go deepseek-v4.1-flash --name "DeepSeek V4.1 Flash" \
+  --context-window 1M --max-tokens 32K --thinking --tools
+
+# deepseek.com — OpenAI-совместимый API
+echo "$DEEPSEEK_API_KEY" | we auth set --provider deepseek --api-key-stdin
+we models provider add deepseek --api openai-completions \
+  --base-url https://api.deepseek.com
+we models model add deepseek deepseek-chat --name "DeepSeek Chat" \
+  --context-window 128K --max-tokens 8K --tools
+
+# локальный OpenAI-совместимый сервер в локальной сети (пример: bigpc и backpc)
+we models provider add bigpc-q4 --api openai-completions \
+  --base-url http://[fd00::20]:18020/v1
+we models model add bigpc-q4 qwen4-35b-a3b --name "Qwen4-35B-A3B (bigpc)" \
+  --context-window 256K --max-tokens 32K --thinking --tools
+we models provider add backpc-q4 --api openai-completions \
+  --base-url http://[fd00::21]:18030/v1
+we models model add backpc-q4 qwen4-35b-a3b --name "Qwen4-35B-A3B (backpc)" \
+  --context-window 128K --max-tokens 32K --thinking --tools
+
+# модель по умолчанию и проверка
+we models default-model opencode-go/deepseek-v4.1-flash
+we models list
+we auth check
+```
+
+#### Правка models.yaml и auth.yaml
+
+Тот же результат достигается ручной правкой файлов (формат — по
+комментариям из go doc, `we config validate` проверит схему):
+
+```yaml
+default-model: deepseek/deepseek-chat
+providers:
+  opencode-go:
+    api: anthropic-messages
+    base-url: https://opencode.ai/inference/go/anthropic
+    models:
+      deepseek-v4.1-flash:
+        name: DeepSeek V4.1 Flash (opencode.ai)
+        context-window: 1000000
+        max-tokens: 32768
+        thinking: true
+        tools: true
+  deepseek:
+    api: openai-completions
+    base-url: https://api.deepseek.com
+    api-key-env: DEEPSEEK_API_KEY
+    models:
+      deepseek-chat:
+        name: DeepSeek Chat (deepseek.com)
+        context-window: 128000
+        max-tokens: 8192
+        tools: true
+  bigpc-q4:
+    api: openai-completions
+    base-url: http://[fd00::20]:18020/v1
+    models:
+      qwen4-35b-a3b:
+        name: Qwen4-35B-A3B (bigpc, локальная сеть)
+        context-window: 262144
+        max-tokens: 32768
+        thinking: true
+        tools: true
+  backpc-q4:
+    api: openai-completions
+    base-url: http://[fd00::21]:18030/v1
+    models:
+      qwen4-35b-a3b:
+        name: Qwen4-35B-A3B (backpc, локальная сеть)
+        context-window: 131072
+        max-tokens: 32768
+        thinking: true
+        tools: true
+```
+
+Ключи облачных провайдеров — в `~/.we/auth.yaml` (0600), по записи на
+провайдера (`opencode-go`, `deepseek`):
+
+```yaml
+deepseek:
+  type: api_key
+  key: <секрет>
+```
+
+Вместо `auth.yaml` можно задать переменную окружения (`api-key-env` или
+стандартную `DEEPSEEK_API_KEY`/`OPENCODE_GO_API_KEY`). Локальным
+OpenAI-совместимым серверам в локальной сети ключ обычно не нужен;
+адреса `[fd00::20]`/`[fd00::21]` и имена `bigpc`/`backpc` — условный
+пример. `we models list` и `we auth check` показывают итог без секретов.
+
 ### HTTP и SOCKS5 прокси
 
 Прокси можно задать глобально (`http-proxy` в `config.yaml`), для
@@ -975,16 +1093,20 @@ human-токенах (`K`/`M`) и `TX:`/`RX:` в human-байтах (`B`/`K`/`M`
 футере; накопленные итоги
 сессии — в футере с теми же подписями и в том же human-формате; ввод можно продолжать (Enter ставит сообщение в
 очередь), Esc прерывает. В полном футере (80x24+) первая строка содержит
-`dir:`/`git:`/`model:`; во время работы модели после `model:` выводится
+`dir:`/`git:`/`model:`/`ctx:`: заполненность контекста (`ctx:<использовано>%/<всего>`)
+всегда видна в одном и том же месте — сразу после `model:` — во всех
+состояниях (ввод, работа, выбор, подтверждение); во время работы модели
+после `ctx:` выводится
 `cost:` — только при настроенном тарифе и если вся строка вместе с полем
 помещается в ширину терминала (иначе поле отсутствует и не переносится).
 Вторая строка в работе — спиннер + `Working`/`Retrying`, необязательный
 `tok/s`, затем `RXtok:`/`TXtok:`/`TX:`/`RX:` и `[Esc abort]`; в режиме
-ввода — `sess:`/`ctx:`/`RXtok:`/`TXtok:`, при наличии трафика `TX:`/`RX:`,
+ввода — `sess:`/`RXtok:`/`TXtok:`, при наличии трафика `TX:`/`RX:`,
 при тарифе `cost:`, затем `mode:`/`think:`/`rules:`. В компактном футере
 одна строка: в работе — `Working`/`Retrying` + `tok/s` + `RXtok:`/`TXtok:`
 (без `model:`/`cost:`), в вводе — сокращённые `dir:`/`model:` и
-дополнительные поля по доступной ширине.
+дополнительные поля по доступной ширине; `ctx:` добавляется в конец строки
+в любом состоянии, если помещается в ширину.
 Если модель вернёт вызов инструмента текстом в конверте
 `<tool_calls>...</tool_calls>` вместо структурированного `tool_use`, ядро
 восстановит такие вызовы и выполнит их по обычным правилам/лимитам;

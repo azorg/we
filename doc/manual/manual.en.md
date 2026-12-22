@@ -241,6 +241,125 @@ Model reference: `provider/model[:thinking]`. Credentials live in
 (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`,
 or a custom `api-key-env`).
 
+### Connecting a cloud or local model: three ways
+
+There are three ways to give `we` access to a model; the result is the
+same — the provider and model in `~/.we/models.yaml`, the key in
+`~/.we/auth.yaml` (0600) or an environment variable.
+
+#### TUI wizard
+
+Start `we` and run `/models` (or `/models add`): the interactive
+`Setup wizard` asks in order for `provider` (provider name; `TAB`
+completes configured ones), `api` (`anthropic-messages`,
+`openai-completions`, `google-generative-ai`, `ollama`), `base-url`,
+`provider-proxy`, `model`, `proxy`, `name`, `context-window`,
+`max-tokens`, `thinking`, `tools`, `api-key` (hidden input; empty keeps
+the existing key), `pricing` (1 — cloud tariff, 2 — local energy, 3 —
+skip), then `save` (`Y`/`last`/`default`/`auto`/`n`). `Enter` accepts
+the suggested value in brackets, `Esc` cancels the step without writing;
+after saving the wizard probes reachability and prints the result in the
+transcript.
+
+#### CLI commands
+
+```bash
+# opencode.ai — Anthropic Messages API
+echo "$OPENCODE_GO_API_KEY" | we auth set --provider opencode-go --api-key-stdin
+we models provider add opencode-go --api anthropic-messages \
+  --base-url https://opencode.ai/inference/go/anthropic
+we models model add opencode-go deepseek-v4.1-flash --name "DeepSeek V4.1 Flash" \
+  --context-window 1M --max-tokens 32K --thinking --tools
+
+# deepseek.com — OpenAI-compatible API
+echo "$DEEPSEEK_API_KEY" | we auth set --provider deepseek --api-key-stdin
+we models provider add deepseek --api openai-completions \
+  --base-url https://api.deepseek.com
+we models model add deepseek deepseek-chat --name "DeepSeek Chat" \
+  --context-window 128K --max-tokens 8K --tools
+
+# local OpenAI-compatible server on the LAN (example: bigpc and backpc)
+we models provider add bigpc-q4 --api openai-completions \
+  --base-url http://[fd00::20]:18020/v1
+we models model add bigpc-q4 qwen4-35b-a3b --name "Qwen4-35B-A3B (bigpc)" \
+  --context-window 256K --max-tokens 32K --thinking --tools
+we models provider add backpc-q4 --api openai-completions \
+  --base-url http://[fd00::21]:18030/v1
+we models model add backpc-q4 qwen4-35b-a3b --name "Qwen4-35B-A3B (backpc)" \
+  --context-window 128K --max-tokens 32K --thinking --tools
+
+# default model and checks
+we models default-model opencode-go/deepseek-v4.1-flash
+we models list
+we auth check
+```
+
+#### Editing models.yaml and auth.yaml
+
+The same result is achieved by editing the files by hand (format follows
+the go doc comments; `we config validate` checks the schema):
+
+```yaml
+default-model: deepseek/deepseek-chat
+providers:
+  opencode-go:
+    api: anthropic-messages
+    base-url: https://opencode.ai/inference/go/anthropic
+    models:
+      deepseek-v4.1-flash:
+        name: DeepSeek V4.1 Flash (opencode.ai)
+        context-window: 1000000
+        max-tokens: 32768
+        thinking: true
+        tools: true
+  deepseek:
+    api: openai-completions
+    base-url: https://api.deepseek.com
+    api-key-env: DEEPSEEK_API_KEY
+    models:
+      deepseek-chat:
+        name: DeepSeek Chat (deepseek.com)
+        context-window: 128000
+        max-tokens: 8192
+        tools: true
+  bigpc-q4:
+    api: openai-completions
+    base-url: http://[fd00::20]:18020/v1
+    models:
+      qwen4-35b-a3b:
+        name: Qwen4-35B-A3B (bigpc, LAN)
+        context-window: 262144
+        max-tokens: 32768
+        thinking: true
+        tools: true
+  backpc-q4:
+    api: openai-completions
+    base-url: http://[fd00::21]:18030/v1
+    models:
+      qwen4-35b-a3b:
+        name: Qwen4-35B-A3B (backpc, LAN)
+        context-window: 131072
+        max-tokens: 32768
+        thinking: true
+        tools: true
+```
+
+Cloud provider keys live in `~/.we/auth.yaml` (0600), one entry per
+provider (`opencode-go`, `deepseek`):
+
+```yaml
+deepseek:
+  type: api_key
+  key: <secret>
+```
+
+Instead of `auth.yaml` you can set an environment variable (`api-key-env`
+or the standard `DEEPSEEK_API_KEY`/`OPENCODE_GO_API_KEY`). Local
+OpenAI-compatible servers on the LAN usually need no key; the addresses
+`[fd00::20]`/`[fd00::21]` and names `bigpc`/`backpc` are illustrative
+placeholders. `we models list` and `we auth check` show the result without
+secrets.
+
 ### HTTP and SOCKS5 proxies
 
 Proxies can be set globally (`http-proxy` in `config.yaml`), per provider
@@ -885,16 +1004,20 @@ default 5; `we config tps-window-seconds 5`, `/config tps-window-seconds 5`),
 in both full and compact footers; cumulative session totals
 stay in the footer using the same labels and human format; typing continues (Enter queues a message)
 and Esc aborts. In the full footer (80x24+) the first line shows
-`dir:`/`git:`/`model:`; while the model works, `cost:` is shown after
-`model:` only when a tariff is configured and the whole line with the field
-fits the terminal width (otherwise the field is omitted and not wrapped).
+`dir:`/`git:`/`model:`/`ctx:`: the context fill (`ctx:<used>%/<total>`) is
+always visible in the same place — right after `model:` — in every state
+(input, working, picker, approval); while the model works, `cost:` is shown
+after `ctx:` only when a tariff is configured and the whole line with the
+field fits the terminal width (otherwise the field is omitted and not
+wrapped).
 The second line while working is the spinner + `Working`/`Retrying`, optional
 `tok/s`, then `RXtok:`/`TXtok:`/`TX:`/`RX:` and `[Esc abort]`; in input mode
-it is `sess:`/`ctx:`/`RXtok:`/`TXtok:`, optional `TX:`/`RX:` for traffic,
+it is `sess:`/`RXtok:`/`TXtok:`, optional `TX:`/`RX:` for traffic,
 `cost:` with a tariff, then `mode:`/`think:`/`rules:`. The compact footer is
 one line: while working `Working`/`Retrying` + `tok/s` + `RXtok:`/`TXtok:`
 (no `model:`/`cost:`), in input mode shortened `dir:`/`model:` plus extra
-fields as width allows.
+fields as width allows; `ctx:` is appended to the end of the line in every
+state when it fits the width.
 If the model returns a tool call as text in a `<tool_calls>...</tool_calls>`
 envelope instead of a structured `tool_use`, core recovers those calls and
 runs them through the normal permission/limit checks; a malformed or
