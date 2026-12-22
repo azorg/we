@@ -33,6 +33,7 @@ MCP/Lua/Python, CLI и TUI.
 - Спецификация: [`doc/SPEC/README.md`](doc/SPEC/README.md)
 - Глоссарий: [`doc/GLOSSARY.md`](doc/GLOSSARY.md)
 - FAQ: [`FAQ.md`](FAQ.md)
+- Дорожная карта и история: [`ROADMAP.md`](ROADMAP.md)
 - Руководство по эксплуатации: [`doc/manual/manual.ru.md`](doc/manual/manual.ru.md)
 - Man-страницы: [`doc/man/we.ru.1`](doc/man/we.ru.1), [`doc/man/we.1`](doc/man/we.1)
 - Состояние: [`doc/ai/STATE.md`](doc/ai/STATE.md)
@@ -102,9 +103,11 @@ we tui
 
 Необязательная системная установка (только от root): `sudo make install`
 (префикс по умолчанию `/usr/local`, переопределяется `PREFIX=`/`DESTDIR=`) —
-устанавливает `we` и внешние MCP-серверы в `bin`, расширения и SKILL'ы в
-`share/we/{extensions,skills}`, man-страницы в `share/man/man1`,
-документацию в `share/doc/we`; удаление — `sudo make uninstall`.
+устанавливает `we` в `bin`, внешние MCP-серверы в `share/we/mcp` (имя
+команды без `/` ищется в `PATH`, затем в `~/.we/mcp` и `share/we/mcp`),
+расширения и SKILL'ы в `share/we/{extensions,skills}`,
+man-страницы в `share/man/man1`, документацию в `share/doc/we`;
+удаление — `sudo make uninstall`.
 
 Ключи провайдеров хранятся в `~/.we/auth.yaml` (0600) или переменных
 окружения; в файл конфигурации не пишутся.

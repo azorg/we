@@ -28,6 +28,7 @@ required=(
   README.md
   README.en.md
   FAQ.md
+  ROADMAP.md
   VERSION.txt
   doc/SPEC/README.md
   doc/ai/README.md

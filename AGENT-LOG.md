@@ -7939,3 +7939,31 @@
   fake` с `command: we-mcp-fake` из `<stage>/usr/local/share/we/mcp` —
   PASS, без файла в каталоге — FAIL `executable file not found in $PATH`
   (лог `build/d156/probe.log`). Push не выполнялся (`D-07`).
+## 2026-12-22 [Вт] (AI-ассистент) <coding-go> — D-157: корневой `ROADMAP.md` (план развития и хронологическая история)
+
+- Основание — указание Автора: «Зафиксируй данное исследованиям. Вероятный
+  план развития. 1. Расширяем lua API …, 2. Реализуем todo и plan-mode,
+  3. далее handoff/git-checkpoint/git-commit/guard/model-router. Этапы 1 и
+  2 обязательный. Этап 3 по мере возможности (не техдолг, а ROADMAP) …
+  новый документ ROADMAP.md в корне проекта. Нужно закрепить данный
+  документ спецификацией … полную историю развития всего проекта в одном
+  файле … краткость».
+- Сделано:
+  - `ROADMAP.md` в корне: формат Now/Next/Later + хронология по датам
+    (`DONE <дата>`); этап 1 — Lua API для всех популярных расширений
+    `0024` (NOW, обязательный), этап 2 — `todo` (DONE 2026-12-22) и
+    `plan-mode` (NEXT, обязательный), этап 3 — `handoff`, `git-checkpoint`,
+    `git-commit`, `guard`, `model-router` (LATER, ROADMAP, не техдолг);
+    история 2026-12-19…22 по основным вехам;
+  - `doc/ai/research/0024.lua-api-maturity-pilot.md` §4 — план закреплён
+    как «Вероятный план развития (D-157; ROADMAP.md)»;
+  - SPEC: `REQ-DOC-033` (`SPEC.md` §4.10), `AC-DOC-06` (`SPEC-Q`),
+    `SPEC-N` (строка `ROADMAP.md`), `SPEC-M` (корневой артефакт),
+    `TRACE-MAP.tsv`/`TRACE.tsv` (`make trace`);
+  - гейты/ссылки: `ROADMAP.md` в `scripts/check-scaffold.sh` (`required`)
+    и `scripts/check-glossary.py` (`DOC_FILES`), ссылки в `README.md`/
+    `README.en.md`.
+- Проверки: `make check` (scaffold/links/glossary/trace/index/…) — PASS;
+  `make trace`, `make index`.
+- Остаток: этапы 1–2 — обязательные (NEXT), этап 3 — LATER. Push не
+  выполнялся (`D-07`).
