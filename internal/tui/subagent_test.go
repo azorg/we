@@ -1386,4 +1386,93 @@ func TestFooterSubagentBadgeInputValueColorWhenAllDone(t *testing.T) {
 	}
 }
 
+func TestSubagentPickerPanelLinesFitEditorWrap(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "a-very-long-role-name-that-overflows-narrow-terminals"})
+	st := s.subagentByID("s2")
+	st.lastTool = "mcp__workspace__very_long_tool_name"
+	s.openSubagentPicker()
+	// Panel rows are rendered as editor input, which soft-wraps at
+	// editorWrapWidthFor(cols): a wider row becomes an orphan wrapped row and
+	// breaks the dock layout (REQ-TUI-031, REQ-TUI-015).
+	for _, cols := range []int{60, 80, 120} {
+		panel := s.pickerPanelLines(cols, 24)
+		joined := []rune(strings.Join(panel, "\n"))
+		rows, _, _ := wrapEditorInput(joined, len(joined), editorWrapWidthFor(cols))
+		if len(rows) != len(panel) {
+			t.Errorf("cols=%d: picker panel %d rows wrapped into %d editor rows: %q", cols, len(panel), len(rows), panel)
+		}
+		for _, line := range panel {
+			if w := markdown.VisibleWidth(line); w > editorWrapWidthFor(cols) {
+				t.Errorf("cols=%d: picker row wider than editor wrap (%d > %d): %q", cols, w, editorWrapWidthFor(cols), line)
+			}
+		}
+	}
+	// The header carries the position counter the "type number" hint refers to.
+	panel := s.pickerPanelLines(80, 24)
+	if panel[0] != "subagents> 1/2" {
+		t.Errorf("picker header = %q, want %q", panel[0], "subagents> 1/2")
+	}
+	// Empty list keeps the bare header (no counter) and the no-subagents row.
+	empty := newSubagentTestSession(t)
+	empty.openSubagentPicker()
+	if got := empty.pickerPanelLines(80, 24); got[0] != "subagents> " || got[1] != "no subagents" {
+		t.Errorf("empty picker panel = %q", got)
+	}
+}
+
+func TestSubagentPickerRawNumberAndCancelKeys(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer"})
+	// The hint promises "type number or 0 cancel" (REQ-TUI-031): digits move
+	// the selection, Enter opens the selected subagent tab.
+	s.openSubagentPicker()
+	s.handlePickerRawKey('2')
+	if s.pickerIdx != 1 {
+		t.Fatalf("digit 2 did not select the second item: idx=%d", s.pickerIdx)
+	}
+	if hdr := s.pickerPanelLines(80, 24)[0]; hdr != "subagents> 2/2" {
+		t.Errorf("header after digit = %q, want %q", hdr, "subagents> 2/2")
+	}
+	// Out-of-range digits are ignored, the selection stays.
+	s.handlePickerRawKey('9')
+	if s.pickerIdx != 1 {
+		t.Errorf("out-of-range digit changed selection: idx=%d", s.pickerIdx)
+	}
+	s.handlePickerRawKey('\r')
+	if s.picker != "" || s.observing != "s2" {
+		t.Errorf("Enter after digit: picker=%q observing=%q", s.picker, s.observing)
+	}
+	// Cancel from the observation tab returns to the main tab (SPEC-T
+	// §2.1.9 в): "0" and Ctrl+C both close the picker.
+	s.handleKeyName(context.Background(), "alt+a", 0, nil)
+	if s.picker != "subagents" {
+		t.Fatalf("picker did not open in observation: %q", s.picker)
+	}
+	s.handlePickerRawKey('0')
+	if s.picker != "" || s.observing != "" {
+		t.Errorf("0 cancel in observation: picker=%q observing=%q", s.picker, s.observing)
+	}
+	// Ctrl+C closes the picker without side effects (REQ-TUI-015).
+	s.openSubagentPicker()
+	s.handlePickerRawKey(3)
+	if s.picker != "" {
+		t.Errorf("Ctrl+C byte did not close the picker: %q", s.picker)
+	}
+	s.openSubagentPicker()
+	s.handleKeyName(context.Background(), "ctrl+c", 0, nil)
+	if s.picker != "" {
+		t.Errorf("ctrl+c key name did not close the picker: %q", s.picker)
+	}
+	// Esc closes the picker and keeps the current tab when it was opened
+	// from the main tab.
+	s.openSubagentPicker()
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if s.picker != "" || s.observing != "" {
+		t.Errorf("Esc on main-tab picker: picker=%q observing=%q", s.picker, s.observing)
+	}
+}
+
 // EOF: "subagent_test.go"

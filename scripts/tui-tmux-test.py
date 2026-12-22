@@ -2877,6 +2877,201 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             mock.close()
     record("UI-047", ui047)
 
+    # UI-071 subagent picker interaction: typed number, 0 cancel, Ctrl+C and
+    # a narrow (60x20) layout without wrapped panel rows (REQ-TUI-031/015).
+    def ui071():
+        def start(session_name, sub_agent, sessions_dir, cols, rows):
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(sub_agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session_name, cmd, ws, cols, rows)
+            tmux.wait_text(session_name, "dir:", 8)
+            tmux.send(session_name, text="delegate work")
+            tmux.send(session_name, key="Enter")
+            tmux.wait_until(
+                session_name,
+                lambda ls: any("1 main |" in l for l in ls),
+                10,
+                "subagent tab bar for picker check",
+            )
+
+        def picker_rows(lines, hint):
+            """Returns the picker block rows: header, hint, items, bottom rule."""
+            start = -1
+            for i, l in enumerate(lines):
+                if strip_ansi(l).strip().startswith("subagents>"):
+                    start = i
+                    break
+            if start < 0:
+                raise CheckFail("subagent picker header missing: " + "\n".join(lines))
+            block = [strip_ansi(l) for l in lines[start:]]
+            if len(block) < 3 or not block[1].startswith(hint):
+                raise CheckFail(f"subagent picker hint row wrong: {block[:3]!r}")
+            return block
+
+        def write_agent(sub_agent):
+            os.makedirs(os.path.join(sub_agent, "agents"), exist_ok=True)
+            with open(os.path.join(sub_agent, "agents", "helper.md"), "w") as f:
+                f.write("---\nname: helper\ndescription: helper role\n---\nBe brief.\n")
+            with open(os.path.join(sub_agent, "agents", "reviewer.md"), "w") as f:
+                f.write("---\nname: reviewer\ndescription: reviewer role\n---\nReview.\n")
+            with open(os.path.join(sub_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: full-access\ntheme: dark\nmax-steps: 5\n")
+
+        def write_models(sub_agent, port):
+            with open(os.path.join(sub_agent, "models.yaml"), "w") as f:
+                f.write(
+                    f"default-model: mock/m1\nproviders:\n  mock:\n"
+                    f"    api: anthropic-messages\n"
+                    f"    base-url: http://127.0.0.1:{port}\n"
+                    f"    api-key-env: MOCK_KEY\n"
+                    f"    models:\n      m1: {{}}\n"
+                )
+
+        hint = "select subagent (type number or 0 cancel):"
+        # 1) 80x24: number keys, 0 cancel, Ctrl+C, Enter opens the tab.
+        mock = MockSubagentLLM()
+        session = "wesub71"
+        sub_agent = os.path.join(work, "agent_sub71")
+        sessions_dir = os.path.join(work, "sessions_sub71")
+        os.makedirs(sessions_dir, exist_ok=True)
+        write_agent(sub_agent)
+        write_models(sub_agent, mock.port)
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            start(session, sub_agent, sessions_dir, 80, 24)
+            tmux.send(session, key="M-a")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("subagents>") for l in ls)
+                and any("s2 reviewer" in l for l in ls),
+                5,
+                "subagent picker opened",
+            )
+            block = picker_rows(lines, hint)
+            check(block[0].strip() == "subagents> 1/2",
+                  f"UI-071 picker header must show the position counter: {block[0]!r}")
+            check(block[2].startswith("→ s1 helper"), f"UI-071 first row must be selected: {block[2]!r}")
+            check(block[3].startswith("  s2 reviewer"), f"UI-071 second row wrong: {block[3]!r}")
+            check(block[4].startswith("─"), f"UI-071 picker block must end with the bottom rule: {block[4]!r}")
+            # Typed number selects the item ("type number or 0 cancel" hint).
+            tmux.send(session, text="2")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(l.strip() == "subagents> 2/2" for l in ls)
+                and any(strip_ansi(l).startswith("→ s2 reviewer") for l in ls),
+                5,
+                "typed number 2 selects the second subagent",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-071 picker layout wider than 80")
+            # "0" cancels the picker and returns the editor.
+            tmux.send(session, text="0")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: not any("subagents>" in l for l in ls)
+                and any(l.startswith("dir:") for l in ls)
+                and rule_rows(ls, 80) == [18, 20],
+                5,
+                "0 cancels the subagent picker",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-071 main layout wider than 80")
+            # Ctrl+C closes the picker without leaving the TUI.
+            tmux.send(session, key="M-a")
+            tmux.wait_until(session,
+                           lambda ls: any(l.strip().startswith("subagents>") for l in ls),
+                           5, "picker reopened for Ctrl+C")
+            tmux.send(session, key="C-c")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: not any("subagents>" in l for l in ls)
+                and any(l.startswith("dir:") for l in ls),
+                5,
+                "Ctrl+C closes the subagent picker",
+            )
+            check(any("sub:2/2" in l for l in lines),
+                  "UI-071 Ctrl+C must not abort the running turn: " + "\n".join(lines))
+            # Digit + Enter opens the read-only tab of that subagent.
+            tmux.send(session, key="M-a")
+            tmux.wait_until(session,
+                           lambda ls: any(l.strip().startswith("subagents>") for l in ls),
+                           5, "picker reopened for number select")
+            tmux.send(session, text="2")
+            tmux.wait_until(session,
+                           lambda ls: any(l.strip() == "subagents> 2/2" for l in ls),
+                           5, "number 2 selects s2")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("sub:s2  role:reviewer" in l for l in ls),
+                5,
+                "number + Enter opens the s2 observation tab",
+            )
+            check(not any("subagents>" in l for l in lines), "UI-071 Enter left the picker open")
+            tmux.send(session, key="Escape")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.startswith("dir:") for l in ls)
+                and not any("sub:s2" in l for l in ls),
+                5,
+                "Esc returns to the main tab",
+            )
+            save_artifact("UI-071", session)
+        finally:
+            mock.release_first.set()
+            mock.release_second.set()
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+
+        # 2) 60x20: the dock list must stay one row per item (no wrapped rows).
+        mock2 = MockSubagentLLM()
+        session2 = "wesub71n"
+        sub_agent2 = os.path.join(work, "agent_sub71n")
+        sessions_dir2 = os.path.join(work, "sessions_sub71n")
+        os.makedirs(sessions_dir2, exist_ok=True)
+        write_agent(sub_agent2)
+        write_models(sub_agent2, mock2.port)
+        if tmux.has_session(session2):
+            tmux.kill_session(session2)
+        try:
+            start(session2, sub_agent2, sessions_dir2, 60, 20)
+            tmux.send(session2, key="M-a")
+            lines = tmux.wait_until(
+                session2,
+                lambda ls: any(l.strip().startswith("subagents>") for l in ls)
+                and any("s2 reviewer" in l for l in ls),
+                5,
+                "narrow subagent picker opened",
+            )
+            check(all(visible_len(l) <= 60 for l in lines), "UI-071 narrow picker layout wider than 60")
+            block = picker_rows(lines, hint)
+            check(block[2].startswith("→ s1 helper"), f"UI-071 narrow first item row wrong: {block[2]!r}")
+            check(block[3].startswith("  s2 reviewer"), f"UI-071 narrow second item row wrong: {block[3]!r}")
+            check(block[2].rstrip().endswith("…"), f"UI-071 narrow item row must be truncated with …: {block[2]!r}")
+            check(block[4].startswith("─"),
+                  f"UI-071 narrow picker rows wrapped (orphan row after the items): {block[:6]!r}")
+            tmux.send(session2, key="Escape")
+            tmux.wait_until(
+                session2,
+                lambda ls: not any("subagents>" in l for l in ls)
+                and len(rule_rows(ls, 60)) == 2,
+                5,
+                "Esc closes the narrow picker",
+            )
+            save_artifact("UI-071", session2)
+        finally:
+            mock2.release_first.set()
+            mock2.release_second.set()
+            if tmux.has_session(session2):
+                tmux.kill_session(session2)
+            mock2.close()
+        return ("picker header subagents> 1/2, typed 2 selects s2, 0 cancels, Ctrl+C closes without aborting, "
+                "2+Enter opens the s2 tab; 60x20 keeps one row per item with … truncation")
+    record("UI-071", ui071)
+
     # UI-057 subagent task prompt panel: expand/collapse above the tab bar
     def ui057():
         mock = MockSubagentLLM()

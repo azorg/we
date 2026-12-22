@@ -81,6 +81,19 @@
 - Футер TUI: `ctx:<used>%/<total>` на строке 1 после `model:` во всех
   состояниях, в компактном — в конец строки (fit-or-drop) (`D-137`);
   `TestFooterCtxAlwaysVisibleAndUnified`, чек `UI-070`.
+- Пикер субагентов (`Alt+A`): BUG 0077 (строки панели переносились
+  редактором — ширина строки панели теперь равна ширине области
+  редактора, `pickerPanelWrap`/`pickerPanelItemWidth`, sweep для
+  `subagents`/`session`/`tree`/общего пикера) и BUG 0078 (в TUI не
+  работали цифры/`0` из подсказки, `Ctrl+C` не закрывал пикер, в
+  заголовке не было счётчика — теперь `subagents> <i>/<N>`, цифры
+  `1..9` выбирают элемент, `0` отменяет, `Esc`/`Ctrl+C` закрывают);
+  тесты `TestSubagentPickerPanelLinesFitEditorWrap`,
+  `TestSubagentPickerRawNumberAndCancelKeys`, tmux `UI-071` (80x24 и
+  60x20); глоссарий — термины «пикер (picker)», «пикер субагентов
+  (subagent picker)»; руководство RU/EN — раздел «Пикер субагентов»;
+  `FAQ.md` вопрос 18; `REQ-TUI-015`/`REQ-TUI-031`/`SPEC-T` §2.1.9 в;
+  протокол `qa/0058`.
 
 ### Техдолг сейчас: активно 8 (ОТКРЫТ 7, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
 Очередь FIFO: `TD-028, TD-014, TD-020, TD-024, TD-026, TD-027,

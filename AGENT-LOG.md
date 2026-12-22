@@ -2,6 +2,65 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — пикер субагентов: раскладка панели и клавиатура в TUI (BUG 0077, BUG 0078); глоссарий, руководство, SPEC
+
+- Повод — сообщение Автора: «Что такое Picker для субагентов? Предлагаю
+  внести в Глоссарий ... При открытии Пикера субагентов я не могу его
+  закрыть, не могу ничего ввести, вижу не корректную раскладку TUI».
+- Аномалии воспроизведены в tmux (80x24 и 60x20, mock Anthropic LLM,
+  два параллельных субагента): (1) на 60x20 элемент пикера переносился
+  редактором — `→ s1 helper ... TXtok:0` + осиротевшая строка `dep…`;
+  (2) заголовок `subagents> ` без счётчика, ввод цифр/`0` игнорировался
+  (подсказка обещает `type number or 0 cancel`), `Ctrl+C` не закрывал
+  пикер (MUST `REQ-TUI-015`).
+- Исправления (минимальный дифф, контракты/DTO не менялись):
+  - `internal/tui/editor.go`: `pickerPanelWrap`/`pickerPanelItemWidth`
+    (ширина строки панели = ширина переноса редактора `cols-1`),
+    `subagentPickerPanelLines` (усечение до ширины области редактора +
+    заголовок `subagents> <i>/<N>`), `pickerNumberKey` (цифры `1..9` —
+    выбор по номеру, `0` — отмена), `handlePickerRawKey` (`Esc`/`Ctrl+C`
+    закрывают, `0`..`9`), `handlePickerRawKeySeq` (`escape`/`ctrl+c`);
+  - `internal/tui/session_picker.go`, `internal/tui/tree_picker.go`: те же
+    границы ширины строк панели (sweep класса).
+- Тесты: `TestSubagentPickerPanelLinesFitEditorWrap`,
+  `TestSubagentPickerRawNumberAndCancelKeys`
+  (`internal/tui/subagent_test.go`) — падали ДО (worktree HEAD `1e88335`),
+  проходят ПОСЛЕ; tmux `UI-071` (`scripts/tui-tmux-test.py`,
+  `doc/ai/qa/TUI-CHECKS.tsv`) — 80x24 (счётчик, цифра `2`, `0`, `Ctrl+C`,
+  `2`+`Enter`, `Esc`) и 60x20 (одна строка на элемент, без переносов);
+  на сборке до исправления `UI-071` FAIL.
+- Прогоны: `go test ./internal/tui -count=1` PASS;
+  `python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux
+  --no-compare-pi` — `ok (60 checks)`, `UI-047`/`UI-057`/`UI-058`/`UI-071`
+  PASS; `make scripts-check scaffold-check man-check confdocs-check
+  commands-check command-map-check docs-i18n-check glossary-check parity
+  trace-check arch-check code-docrefs blanklines-check sast-gate
+  secdev-check safe-go-scan index-test go-check idea-check
+  config-matrix-check textual-toolcall-check fuzz-smoke` PASS.
+- Документы: `doc/SPEC/SPEC.md` (`REQ-TUI-015`, `REQ-TUI-031`),
+  `SPEC-T` §2.1.9 в, `TRACE-MAP.tsv` + `TRACE.tsv` (`make trace`),
+  `doc/manual/manual.{ru,en}.md` (раздел «Пикер субагентов» / «The
+  subagents picker»), `doc/GLOSSARY.md` («пикер (picker)», «пикер
+  субагентов (subagent picker)»), `FAQ.md` (вопрос 18 RU/EN),
+  `.agents/skills/we-tui-testing/SKILL.md` (диапазон `UI-001..071`),
+  протокол `doc/ai/qa/0058.subagent-picker.md`, дефекты
+  `doc/ai/bugs/0077.subagent-picker-panel-wrap.md`,
+  `doc/ai/bugs/0078.subagent-picker-tui-keys.md`.
+- Наблюдения по стенду (вне дефектов):
+  - `make check` в этом дереве падает на `debt-check` ДО правок:
+    `DB-04: RED FLAG: TD-024 заблокирован`, `активный долг 8 > 3`
+    (реестр долга, `ai-rnd/tools/debt_check.py`) — не связано с задачей;
+  - `make tui-pty-check` падает из длинного рабочего каталога
+    (`/mnt/data/.../work/we`): строка 1 футера переносится, область
+    транскрипта на строку меньше и `Commands:` уходит из кадра; те же
+    сборки (и ДО, и ПОСЛЕ) из `/tmp` проходят — гейт зависит от длины
+    пути cwd, отдельный дефект не заводился (сообщено Автору);
+  - в `build/metric-order/stage/` оставался `.go`-файл прошлой сессии
+    (каталог в `.gitignore`), из-за которого падали `go vet`/`go test
+    ./...`; перенесён в `/tmp/we-leftover-metric-order-stage`
+    (не удалён, `build/` вне git).
+- Push не выполнялся (`D-07`).
+
 ## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — TD-028 S1: TUI-автодополнение вложенных и шаблонных листьев конфигурации (план 0090)
 
 - Срез S1 плана 0090 (`TD-028`, `INV-CFG-002`, `REQ-TUI-037`).

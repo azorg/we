@@ -76,6 +76,8 @@
 | skill (`SKILL.md`) | Переносимый навык-инструкция с frontmatter. | — | — |
 | шаблон промпта (prompt template) | Шаблон команды/промпта в Markdown. | prompt template | — |
 | субагент / оркестрация (subagent/orchestration) | Дочерний агент/роль и управление несколькими LLM (облако и локально). | — | — |
+| пикер (picker) | Dock-список выбора в области редактора TUI: заголовок со счётчиком `<i>/<N>`, подсказка и элементы с выбранным `→`; строки панели усекаются по ширине области редактора с `…` без переноса, `Esc`/`Ctrl+C` закрывают без побочных эффектов (`REQ-TUI-015`). | селектор | — |
+| пикер субагентов (subagent picker) | Dock-список субагентов текущего хода в области редактора TUI (`subagents> <i>/<N>`, подсказка `select subagent (type number or 0 cancel):`, элементы `<id> <роль> <статус> step:N/M …`); открывается действием `app.subagent.picker` (умолч. `Alt+A`) или кликом по бейджу `sub:`; `Up/Down`/цифры — выбор, `Enter` — read-only вкладка наблюдения, `0`/`Esc`/`Ctrl+C` — закрыть (`REQ-TUI-031`, `SPEC-T` §2.1.9 в). | пикер агентов | — |
 | режим прав (permission mode) | `chat` / `ask` (алиас `read-all`) / `accept-edits` / `full-access` (алиас `all`) в MVP; `plan`/`auto-review` — `OPEN`. | permission-режим | — |
 | директива прав (permission directive) | Короткое имя `read-all` (все read-инструменты `read`/`grep`/`find`/`ls` на файлы и подкаталоги `**`) или `all` (все встроенные инструменты на `**`), раскрываемое в правила `allow`/`deny`/`revoke` в области session/project/user (`REQ-SEC-048`, ADR-0015). | директивы `read-all`/`all` | — |
 | доверие проекту (project trust) | Решение о доверии проектным ресурсам `.we/`. | trust | — |

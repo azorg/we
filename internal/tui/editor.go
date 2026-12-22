@@ -2050,6 +2050,26 @@ func (s *session) pickerPrompt() string {
 	return "select item (type number or 0 cancel):"
 }
 
+// pickerPanelWrap returns the maximum visible width of one picker panel row.
+// A panel is rendered as editor input, which soft-wraps at
+// editorWrapWidthFor(cols); a wider row would be split into an orphan second
+// row and break the dock layout (REQ-TUI-015, REQ-TUI-031).
+func pickerPanelWrap(cols int) int {
+	if w := editorWrapWidthFor(cols); w > 0 {
+		return w
+	}
+	return 1
+}
+
+// pickerPanelItemWidth returns the room left for item text after the
+// two-column selection marker on a picker panel row.
+func pickerPanelItemWidth(wrap int) int {
+	if w := wrap - 2; w > 0 {
+		return w
+	}
+	return 1
+}
+
 // pickerPanelLines renders a readable picker list in the editor area: the
 // header shows the prompt and position, and up to half the terminal height is
 // used for visible items so model selection shows a fuller list at once.
@@ -2073,6 +2093,7 @@ func (s *session) pickerPanelLines(cols, rows int) []string {
 	if len(s.pickerItems) == 0 {
 		return []string{label}
 	}
+	wrap := pickerPanelWrap(cols)
 	idx := s.pickerIdx
 	if idx < 0 {
 		idx = 0
@@ -2081,7 +2102,7 @@ func (s *session) pickerPanelLines(cols, rows int) []string {
 		idx = len(s.pickerItems) - 1
 	}
 	header := fmt.Sprintf("%s%d/%d %s", label, idx+1, len(s.pickerItems), s.pickerItems[idx])
-	header = markdownTruncatePlain(header, cols)
+	header = markdownTruncatePlain(header, wrap)
 	maxHeight := rows / maxPopupHeightDivisor
 	if maxHeight < minPopupHeight {
 		maxHeight = minPopupHeight
@@ -2104,7 +2125,7 @@ func (s *session) pickerPanelLines(cols, rows int) []string {
 		if i == idx {
 			mark = "→ "
 		}
-		lines = append(lines, mark+s.pickerItems[i])
+		lines = append(lines, mark+truncateWithEllipsis(s.pickerItems[i], pickerPanelItemWidth(wrap)))
 	}
 	return lines
 }
@@ -2159,10 +2180,14 @@ func (s *session) selectPickerIndex(idx int) string {
 }
 
 // subagentPickerPanelLines renders the subagent picker dock list with its
-// header, hint and live items (REQ-TUI-031, SPEC-T §2.1.9 в).
+// header, hint and live items (REQ-TUI-031, SPEC-T §2.1.9 в). The header
+// carries the position counter that the "type number" hint refers to
+// (REQ-TUI-015), and every row fits the editor wrap width so the dock list is
+// never split into wrapped orphan rows.
 func (s *session) subagentPickerPanelLines(cols, rows int) []string {
 	label := "subagents> "
 	hint := s.pickerPrompt()
+	wrap := pickerPanelWrap(cols)
 	maxHeight := rows / maxPopupHeightDivisor
 	if maxHeight < minPopupHeight {
 		maxHeight = minPopupHeight
@@ -2171,16 +2196,6 @@ func (s *session) subagentPickerPanelLines(cols, rows int) []string {
 	if itemRows < 1 {
 		itemRows = 1
 	}
-	lines := []string{truncateWithEllipsis(label, cols)}
-	if len(s.pickerItems) == 0 {
-		if itemRows >= 1 {
-			lines = append(lines, truncateWithEllipsis("no subagents", cols))
-		}
-		if len(lines) < maxHeight {
-			lines = append(lines, truncateWithEllipsis(hint, cols))
-		}
-		return lines
-	}
 	idx := s.pickerIdx
 	if idx < 0 {
 		idx = 0
@@ -2188,8 +2203,22 @@ func (s *session) subagentPickerPanelLines(cols, rows int) []string {
 	if idx >= len(s.pickerItems) {
 		idx = len(s.pickerItems) - 1
 	}
+	header := label
+	if len(s.pickerItems) > 0 {
+		header = fmt.Sprintf("%s%d/%d", label, idx+1, len(s.pickerItems))
+	}
+	lines := []string{truncateWithEllipsis(header, wrap)}
+	if len(s.pickerItems) == 0 {
+		if itemRows >= 1 {
+			lines = append(lines, truncateWithEllipsis("no subagents", wrap))
+		}
+		if len(lines) < maxHeight {
+			lines = append(lines, truncateWithEllipsis(hint, wrap))
+		}
+		return lines
+	}
 	if len(lines) < maxHeight {
-		lines = append(lines, truncateWithEllipsis(hint, cols))
+		lines = append(lines, truncateWithEllipsis(hint, wrap))
 	}
 	itemRows = maxHeight - len(lines)
 	if itemRows < 1 {
@@ -2208,11 +2237,7 @@ func (s *session) subagentPickerPanelLines(cols, rows int) []string {
 		if i == idx {
 			mark = "→ "
 		}
-		width := cols - 2
-		if width < 0 {
-			width = 0
-		}
-		lines = append(lines, mark+truncateWithEllipsis(s.pickerItems[i], width))
+		lines = append(lines, mark+truncateWithEllipsis(s.pickerItems[i], pickerPanelItemWidth(wrap)))
 	}
 	return lines
 }
@@ -2304,6 +2329,19 @@ func (s *session) closePicker() {
 	}
 }
 
+// pickerNumberKey handles the number keys promised by the picker hint
+// "type number or 0 cancel" (REQ-TUI-031): a digit selects the item with that
+// 1-based position (the counter shown in the panel header) and "0" cancels.
+func (s *session) pickerNumberKey(b byte) {
+	if b == '0' {
+		s.closePicker()
+		return
+	}
+	if n := int(b - '0'); n >= 1 && n <= len(s.pickerItems) {
+		s.pickerIdx = n - 1
+	}
+}
+
 func (s *session) handlePickerRawKey(b byte) {
 	if s.picker == "session" && s.handleSessionPickerByte(b) {
 		return
@@ -2312,7 +2350,9 @@ func (s *session) handlePickerRawKey(b byte) {
 		return
 	}
 	switch b {
-	case 27:
+	case 27, 3:
+		// Esc and Ctrl+C close the picker without side effects and return
+		// the editor (REQ-TUI-015).
 		s.closePicker()
 	case 13:
 		if len(s.pickerItems) > 0 {
@@ -2321,6 +2361,8 @@ func (s *session) handlePickerRawKey(b byte) {
 			}
 		}
 		s.closePicker()
+	case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+		s.pickerNumberKey(b)
 	case 'k':
 		if s.pickerIdx > 0 {
 			s.pickerIdx--
@@ -2358,7 +2400,8 @@ func (s *session) handlePickerRawKeySeq(key string) bool {
 			}
 		}
 		s.closePicker()
-	case "escape":
+	case "escape", "ctrl+c":
+		// Esc and Ctrl+C close the picker without side effects (REQ-TUI-015).
 		s.closePicker()
 	}
 	return true

@@ -850,6 +850,41 @@ sequentially before launch, and the tabs/badge then show the concurrently
 running subagents. In `--mode json`/`rpc`, subagent events carry
 `subagent_start`/`subagent_end`, `agent_id` and `agent_role`.
 
+### The subagents picker
+
+`Alt+A` (`app.subagent.picker`) or a left click on the `sub:` badge in the
+footer opens the picker — a dock list of the current turn subagents inside
+the editor area: the transcript stays on screen and the editor is replaced
+by the list for the duration of the selection (`REQ-TUI-031`).
+
+- header `subagents> <i>/<N>` — the selected position and the number of
+  subagents of the turn; with no subagents it is `subagents> ` plus the
+  `no subagents` row;
+- hint `select subagent (type number or 0 cancel):`;
+- items in a fixed order: `<id> <role>  <status>  <step:N/M>  <time>  <rate>tok/s  RXtok:<out>  TXtok:<in>  TX:<..>  RX:<..>  cost:<..>  tool:<name>  depth:<d>`
+  (optional parts are omitted when there is no value); the list refreshes
+  live, the selected item is marked `→`, and the selection stays on the
+  same subagent.
+
+Picker keys:
+
+| Key | Action |
+|---|---|
+| `Up`/`Down` (or `k`/`j`) | move the selection through the list |
+| `1..9` | select the item with that number (the position from the `i/N` counter) |
+| `Enter` | open the read-only observation tab of the selected subagent |
+| `0` | cancel the selection and close the picker |
+| `Esc`, `Ctrl+C` | close the picker without side effects and return to the editor |
+
+Every item occupies exactly one row: on a narrow terminal the row is
+truncated with `…`, there is no wrapping inside the list, so the dock list
+never splits. The picker also opens from an observation tab; `Esc`, `0`,
+`Ctrl+C` (or a click on the `1 main` tab in the tab bar) return to the main
+tab. The picker never changes how a subagent works: it only shows the live
+state and opens the observation tab. When the current turn has no
+subagents, the list shows `no subagents` and closes with the same keys
+(`0`, `Enter`, `Esc`, `Ctrl+C`).
+
 ### Recommendations for effective use of subagents
 
 A subagent is a separate agent with its own context and role: the main

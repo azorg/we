@@ -262,6 +262,20 @@ tool call подставляется исходное значение. `#hide[.
 статические карты `doc/ai/index/`. Симлинки, двоичные файлы и секретные файлы не
 индексируются; секретоподобные значения редактируются в выводе.
 
+### 18. Что такое пикер субагентов и как им пользоваться?
+
+Пикер субагентов — dock-список субагентов текущего хода в области
+редактора TUI. Открывается `Alt+A` (`app.subagent.picker`) или кликом по
+бейджу `sub:` в футере; заголовок `subagents> <i>/<N>` показывает позицию
+и число субагентов, подсказка `select subagent (type number or 0 cancel):`
+— доступные клавиши. `Up/Down` (или `k`/`j`) и цифры `1..9` выбирают
+элемент, `Enter` открывает read-only вкладку наблюдения, `0`, `Esc` и
+`Ctrl+C` закрывают пикер. Список живой: статусы и метрики обновляются на
+месте, а на узком терминале строки усекаются с `…`, не переносясь.
+Подробности — в руководстве по эксплуатации,
+[`doc/manual/manual.ru.md`](doc/manual/manual.ru.md), раздел «Пикер
+субагентов».
+
 ## English
 
 ### 1. How do I get started?
@@ -508,3 +522,16 @@ the stdio MCP bridge `we idx mcp`. The JSON cache lives outside git (mode
 every query — no `make index` step is needed, and `make index` only rebuilds
 the static `doc/ai/index/` maps. Symlinks, non-text files and secret files are not
 indexed; secret-like values are redacted in output.
+
+### 18. What is the subagents picker and how do I use it?
+
+The subagents picker is a dock list of the current turn subagents inside the
+TUI editor area. Open it with `Alt+A` (`app.subagent.picker`) or by clicking
+the `sub:` badge in the footer; the `subagents> <i>/<N>` header shows the
+position and the number of subagents, and the `select subagent (type number
+or 0 cancel):` hint lists the keys. `Up/Down` (or `k`/`j`) and the digits
+`1..9` select an item, `Enter` opens the read-only observation tab, and `0`,
+`Esc`, `Ctrl+C` close the picker. The list is live: statuses and metrics
+update in place, and on a narrow terminal rows are truncated with `…`
+instead of wrapping. Details: [`doc/manual/manual.en.md`](doc/manual/manual.en.md),
+section "The subagents picker".

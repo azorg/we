@@ -1,1 +1,1 @@
-DONE we-docs-subagents 2026-12-22T08:20:55Z glossary: add transcript, editor, footer terms; glossary-check/docs-i18n/scaffold PASS; no push
+DONE session-tui 2026-12-22T11:18:05Z subagent picker: panel wrap + TUI keys fixed (BUG 0077, BUG 0078); UI-071; glossary/manual/SPEC/FAQ; 60 tmux checks PASS; no push
