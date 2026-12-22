@@ -321,9 +321,37 @@ not required. A third-party server connects the same way, for example
 
 ### Lua API
 
+#### Lua coding standard
+
+Lua extensions follow the profile [CODING-STANDARD-LUA.md](../CODING-STANDARD-LUA.md)
+(revision 0.2, `D-150`); it extends the project standard and is recommended
+for extension authors. Key requirements:
+
+- directory layout: `manifest.yaml`, entry point, optional `doc.lua`,
+  `<name>_test.lua` and generated `README.txt`/`README.md`; every Lua file is
+  framed by `-- File: "name.lua"` and `-- EOF: "name.lua"` separated by a
+  blank line;
+- documentation: `--` explains implementation, `---` starts documentation
+  text, `---@` introduces LuaLS annotations (`@class`, `@field`, `@param`,
+  `@return`, `@type`); a blank line precedes the block and none separates the
+  block from its declaration;
+- `doc.lua` is the `doc.go` analogue and contains only comments with the
+  module overview; the overview may use `---` lines or a multiline
+  `--[[ ... ]]` comment (`--[=[ ... ]=]`), and `luadoc` supports both;
+- names: `snake_case` for functions and variables, `UpperCamelCase` for
+  types, `UPPER_SNAKE_CASE` for constants; declare with `local`, keep no
+  mutable global state and validate inputs and permissions;
+- tests: `function Test_Topic_Case()` in `<name>_test.lua`, each in a fresh
+  VM; `we ext test` checks loading and registration only.
+
+Full rules, examples and the review checklist are in
+[CODING-STANDARD-LUA.md](../CODING-STANDARD-LUA.md). README generation is
+`luadoc`, test execution is `luatest` (see below).
+
 `we ext new --runtime lua` also creates `doc.lua`, `main_test.lua` and both
-READMEs. Edit the `---` comments in `doc.lua` and the script annotations,
-not the READMEs. From the `we` repository root, run:
+READMEs. Edit the overview in `doc.lua` (`---` lines or a multiline
+`--[[ ... ]]` comment) and the script annotations, not the READMEs. From the
+`we` repository root, run:
 
 ```sh
 go run ./tools/luadoc PATH

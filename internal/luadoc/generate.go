@@ -189,6 +189,58 @@ func docLines(lines []string) map[int]string {
 	return out
 }
 
+// overviewOf extracts the doc.lua overview from --- documentation lines and
+// Lua long comments (--[[ ... ]], including leveled --[=[ ... ]=]) in source
+// order; every other content line must be blank.
+func overviewOf(lines []string) (string, error) {
+	var parts []string
+	longEnd := ""
+	for i, line := range lines {
+		if longEnd != "" {
+			if idx := strings.Index(line, longEnd); idx >= 0 {
+				parts = append(parts, line[:idx])
+				tail := strings.TrimSpace(line[idx+len(longEnd):])
+				longEnd = ""
+				if tail != "" && !strings.HasPrefix(tail, "--") {
+					return "", fmt.Errorf("%d: only comments allowed", i+1)
+				}
+				continue
+			}
+			parts = append(parts, line)
+			continue
+		}
+		switch {
+		case strings.TrimSpace(line) == "":
+		case strings.HasPrefix(line, "---"):
+			parts = append(parts, line[3:])
+		case strings.HasPrefix(line, "--"):
+			rest := line[2:]
+			m := longOpen.FindStringSubmatch(rest)
+			if m == nil {
+				continue
+			}
+			end := "]" + m[1] + "]"
+			rest = rest[len(m[0]):]
+			if idx := strings.Index(rest, end); idx >= 0 {
+				parts = append(parts, rest[:idx])
+				tail := strings.TrimSpace(rest[idx+len(end):])
+				if tail != "" && !strings.HasPrefix(tail, "--") {
+					return "", fmt.Errorf("%d: only comments allowed", i+1)
+				}
+				continue
+			}
+			parts = append(parts, rest)
+			longEnd = end
+		default:
+			return "", fmt.Errorf("%d: only comments allowed", i+1)
+		}
+	}
+	if longEnd != "" {
+		return "", errors.New("unterminated long comment in overview")
+	}
+	return strings.TrimSpace(strings.Join(parts, "\n")), nil
+}
+
 func (d *document) parse(name, src string) error {
 	lines := strings.Split(strings.TrimSuffix(src, "\n"), "\n")
 	if len(lines) < 5 || lines[0] != fmt.Sprintf("-- File: %q", name) || lines[len(lines)-1] != fmt.Sprintf("-- EOF: %q", name) || lines[1] != "" || lines[len(lines)-2] != "" {
@@ -202,16 +254,11 @@ func (d *document) parse(name, src string) error {
 		if len(stmts) != 0 {
 			return fmt.Errorf("%d: executable statement in overview", stmts[0].Line())
 		}
-		var overview []string
-		for i, line := range lines {
-			if line != "" && !strings.HasPrefix(line, "--") {
-				return fmt.Errorf("%d: only comments allowed", i+1)
-			}
-			if strings.HasPrefix(line, "---") {
-				overview = append(overview, line[3:])
-			}
+		overview, err := overviewOf(lines)
+		if err != nil {
+			return err
 		}
-		d.overview = strings.TrimSpace(strings.Join(overview, "\n"))
+		d.overview = overview
 		return nil
 	}
 	decls := map[int]ast.Stmt{}

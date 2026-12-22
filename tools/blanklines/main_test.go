@@ -62,6 +62,19 @@ func Second() {}
 	if len(findings) != 0 {
 		t.Fatalf("findings = %v, want none", findings)
 	}
+	glued := []byte(`// File: "sample.go"
+
+package sample
+// Glued does work.
+func Glued() {}
+`)
+	findings, err = checkFile(token.NewFileSet(), "sample.go", glued)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(findings) != 1 || !strings.Contains(findings[0], "sample.go:4") {
+		t.Fatalf("glued package-clause findings = %v, want one at sample.go:4", findings)
+	}
 }
 
 // EOF: "main_test.go"

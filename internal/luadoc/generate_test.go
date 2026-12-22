@@ -79,4 +79,69 @@ error("never execute")
 	}
 }
 
+func TestGenerateMultilineDocOverview(t *testing.T) {
+	d, err := ext.New(t.TempDir(), "example", "lua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := `-- File: "doc.lua"
+
+--[[
+Line one of the overview.
+
+Line two.
+]]
+
+--[=[Second block.]=]
+
+-- EOF: "doc.lua"
+`
+	if err := os.WriteFile(filepath.Join(d, "doc.lua"), []byte(doc), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := luadoc.Generate(d, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"README.txt", "README.md"} {
+		b, err := os.ReadFile(filepath.Join(d, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := string(b)
+		for _, want := range []string{"Line one of the overview.", "Line two.", "Second block."} {
+			if !strings.Contains(s, want) {
+				t.Errorf("%s missing %q:\n%s", name, want, s)
+			}
+		}
+		if strings.Contains(s, "--[[") || strings.Contains(s, "]=]") {
+			t.Errorf("%s leaks long comment delimiters:\n%s", name, s)
+		}
+	}
+	if err := luadoc.Generate(d, true); err != nil {
+		t.Fatalf("check after generate: %v", err)
+	}
+	bad := `-- File: "doc.lua"
+
+--[[
+Overview
+]]
+local x = 1
+
+-- EOF: "doc.lua"
+`
+	if err := os.WriteFile(filepath.Join(d, "doc.lua"), []byte(bad), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := luadoc.Generate(d, false); err == nil {
+		t.Error("accepted executable doc.lua after long comment")
+	}
+	badTail := "-- File: \"doc.lua\"\n\n--[[Overview]] local x = 1\n\n-- EOF: \"doc.lua\"\n"
+	if err := os.WriteFile(filepath.Join(d, "doc.lua"), []byte(badTail), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := luadoc.Generate(d, false); err == nil {
+		t.Error("accepted code after closing long comment delimiter")
+	}
+}
+
 // EOF: "generate_test.go"
