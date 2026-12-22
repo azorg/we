@@ -270,3 +270,38 @@ main закрывает все завершившиеся вкладки; на �
 `TestMetricOrderUniformAcrossFootersAndPicker`,
 `TestSubagentTabBarAndObservationFooter`,
 `TestSubagentObservationFooterMandatoryFieldsAndOptionalFit`.
+
+## 9. Дополнение 2026-12-22: `ctx:` субагента в футере наблюдения (`D-138`)
+
+По вопросу и указанию Автора («Не нужно ли на вкладке субагента ТОЖЕ
+показывать его ctx:? Субагент имеет свой Агент ведь?»; «Предлагаю после
+model: всегда отображать ctx: Давай зафиксируем такую форму футера в
+спецификации и реализуем») футер наблюдения показывает заполненность
+контекста **субагента**: у него собственный агент, своя история, свой
+`context-window` модели субагента и своя компакция.
+
+- полный футер (80x24+), строка 1:
+  `sub:<id>  role:<роль>  model:<модель>  ctx:<used>%/<total>  status:<статус>  step:<N>/<M>  time:<время>`
+  — `ctx:` MUST идти сразу после `model:` и присутствовать всегда (как
+  `sub:`, `model:`, `status:`); порядок опускания необязательных полей
+  (`time:` → `step:` → `role:`) и усечение значения `model:` не меняются;
+- компактный футер:
+  `sub:<id> <роль> <статус> ctx:<used>%/<total> <rate>tok/s RXtok:<out> TXtok:<in>`
+  — `ctx:` после `<статус>` присутствует всегда, метрики опускаются с
+  конца (`TXtok:` → `RXtok:` → `<rate>`).
+
+`used` — токены последнего запроса субагента (вход и выход этого вызова,
+без суммирования по шагам): значение ведётся по событиям `usage`
+субагента (`AgentID`) тем же `contextFillTokens`, что и в футере main
+(`REQ-TUI-029`), после завершения (`done`/`error`/`timeout`/`aborted`)
+показывается значение последнего вызова; `total` — `context-window`
+модели субагента (`cfg.Resolve(SubagentInfo.Model)`), fallback `128K`.
+Футер main, пикер субагентов и порядок метрик не меняются. Затрагивает
+`SPEC-T` §2.1.9 (словарь форматов, б), `REQ-TUI-032` п.2, `AC-TUI-04`,
+`D-138`, `internal/tui/subagent.go` (`subagentState.liveUsage`/
+`liveContext`, `noteUsage`, `subagentContextWindow`,
+`subagentContextText`, `fullObservationFooterLine1`,
+`compactObservationFooterLine`), тесты
+`TestSubagentTabBarAndObservationFooter`,
+`TestSubagentObservationFooterCtxLiveAndFinal`, tmux `UI-047`,
+руководства RU/EN.

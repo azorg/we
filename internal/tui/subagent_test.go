@@ -195,18 +195,19 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 		}
 	}
 
-	// Full observation footer line 1 has the fixed order and all fields.
+	// Full observation footer line 1 has the fixed order and all fields; the
+	// subagent ctx: follows model: and is always present (REQ-TUI-032).
 	line1 := s.fullObservationFooterLine1(st1, 200)
-	want1 := "sub:s1  role:helper  model:p/m  status:running  step:2/5  time:1:05"
+	want1 := "sub:s1  role:helper  model:p/m  ctx:0.0%/128K  status:running  step:2/5  time:1:05"
 	if line1 != want1 {
 		t.Errorf("observation footer line1 = %q, want %q", line1, want1)
 	}
-	// Dropping order time -> step -> role; sub/model/status stay.
-	baseNoExtra := "sub:s1  model:p/m  status:running"
+	// Dropping order time -> step -> role; sub/model/ctx/status stay.
+	baseNoExtra := "sub:s1  model:p/m  ctx:0.0%/128K  status:running"
 	if got := s.fullObservationFooterLine1(st1, markdown.VisibleWidth(baseNoExtra)); got != baseNoExtra {
 		t.Errorf("observation footer line1 drop-all = %q, want %q", got, baseNoExtra)
 	}
-	withoutTime := "sub:s1  role:helper  model:p/m  status:running  step:2/5"
+	withoutTime := "sub:s1  role:helper  model:p/m  ctx:0.0%/128K  status:running  step:2/5"
 	if got := s.fullObservationFooterLine1(st1, markdown.VisibleWidth(withoutTime)); got != withoutTime {
 		t.Errorf("observation footer line1 drop-time = %q, want %q", got, withoutTime)
 	}
@@ -234,22 +235,23 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 	if got := s.fullObservationFooterLine2(st1, markdown.VisibleWidth(minWithTokens)); got != minWithTokens {
 		t.Errorf("narrow observation line2 = %q, want %q", got, minWithTokens)
 	}
-	// Compact footer keeps identity and the ordered metrics (tok/s, RXtok,
-	// TXtok), drops from the tail by width, never shows the hint.
-	compact := s.observationFooterLines(60, 20)
-	if len(compact) != 1 || !strings.Contains(compact[0], "sub:s1 helper running") {
+	// Compact footer keeps identity, the subagent ctx: and the ordered
+	// metrics (tok/s, RXtok, TXtok), drops metrics from the tail by width,
+	// never shows the hint.
+	compact := s.observationFooterLines(80, 20)
+	if len(compact) != 1 || !strings.Contains(compact[0], "sub:s1 helper running ctx:0.0%/128K") {
 		t.Errorf("compact observation footer = %q", compact)
 	}
 	if strings.Contains(compact[0], "read-only") || !strings.Contains(compact[0], "tok/s") ||
 		!strings.Contains(compact[0], "RXtok:567") || !strings.Contains(compact[0], "TXtok:1.2K") {
 		t.Errorf("compact observation footer content wrong: %q", compact[0])
 	}
-	compactNarrow := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running RXtok:567"))
-	if compactNarrow != "sub:s1 helper running 10.0tok/s" {
+	compactNarrow := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running ctx:0.0%/128K 10.0tok/s"))
+	if compactNarrow != "sub:s1 helper running ctx:0.0%/128K 10.0tok/s" {
 		t.Errorf("compact drop TXtok and RXtok = %q", compactNarrow)
 	}
-	compactTiny := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running"))
-	if compactTiny != "sub:s1 helper running" {
+	compactTiny := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running ctx:0.0%/128K"))
+	if compactTiny != "sub:s1 helper running ctx:0.0%/128K" {
 		t.Errorf("compact drop all metrics = %q", compactTiny)
 	}
 	// Finished subagent: status/time final and no rate.

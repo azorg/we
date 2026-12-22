@@ -2,6 +2,124 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — футер наблюдения субагента: `ctx:` сразу после `model:` (D-138)
+
+- Повод — вопрос и указание Автора: «Не нужно ли на вкладке субагента
+  ТОЖЕ показывать его ctx:? Субагент имеет свой Агент ведь?»;
+  «Предлагаю после model: всегда отображать ctx: Давай зафиксируем такую
+  форму футера в спецификации и реализуем».
+- Факт: у субагента собственный агент (`internal/cmd/subagent.go` — свой
+  `core.Run`, своя история, свой `context-window` модели субагента, своя
+  компакция), его события `usage` приходят с `AgentID` и уже попадали в
+  `handleSubagentEvent` (`internal/tui/subagent.go`), но футер наблюдения
+  `ctx:` не показывал — заполненность контекста субагента не была видна
+  нигде (в футере main `ctx:` — контекст main-агента).
+- SPEC (сначала контракт): `SPEC-T` §2.1.9 — в общий словарь форматов
+  добавлен `ctx:<used>%/<total>` (контекст **этого** агента, `total` —
+  `context-window` модели субагента, fallback `128K`, `used` — последний
+  запрос субагента без суммирования по шагам); §2.1.9 б — полный футер,
+  строка 1: `sub:<id>  role:<роль>  model:<модель>  ctx:<used>%/<total>  status:<статус>  step:<N>/<M>  time:<время>`
+  (`ctx:` MUST идти сразу после `model:` и присутствовать всегда; порядок
+  опускания `time:` → `step:` → `role:` не изменён); компактный футер:
+  `sub:<id> <роль> <статус> ctx:<used>%/<total> <rate>tok/s RXtok:<out> TXtok:<in>`
+  (`ctx:` после `<статус>` всегда, метрики опускаются с конца);
+  `REQ-TUI-032` п.2 и `AC-TUI-04` обновлены; ADR-0026 §9, `D-138`.
+- Код (`internal/tui/subagent.go`, минимальный дифф): `subagentState`
+  получил `liveUsage`/`liveContext`; `noteUsage` считает заполненность тем
+  же `contextFillTokens` (дельта кумулятивного usage = один вызов), что и
+  футер main (`REQ-TUI-029`); `subagentContextWindow` резолвит
+  `SubagentInfo.Model` (`cfg.Resolve`, fallback `DefaultContextWindow`);
+  `subagentContextText` форматирует `formatContextUsage`; `ctx:` вставлен
+  в `fullObservationFooterLine1` (после `model:`, в обязательный набор и в
+  ветку усечения `model:`) и в `compactObservationFooterLine` (после
+  статуса). Футер main, пикер и порядок метрик не тронуты.
+- Тесты: ДО правки ожидания `TestSubagentTabBarAndObservationFooter`
+  падали на новой строке 1 (`sub:s1  role:helper  model:p/m  ctx:0.0%/128K  status:running  step:2/5  time:1:05`
+  против прежней без `ctx:`), компактный футер 60 колонок не вмещал
+  `TXtok:` — ожидания обновлены под новый контракт (ширина 80, `ctx:` в
+  компактных кейсах); новый регресс-тест
+  `internal/tui/subagent_ctx_test.go`
+  (`TestSubagentObservationFooterCtxLiveAndFinal`): `ctx:` до первого
+  usage, обновление по событиям `usage` (2.5%/200K → 4.5%/200K — дельта
+  вызова, не сумма), независимость `ctx:` main (0.0%/128K), финальное
+  значение после `subagent_end`, обязательность `ctx:` при узкой ширине,
+  fallback `128K` для модели без `context-window`. ПОСЛЕ:
+  `go test ./internal/tui/ -run 'TestSubagent|TestMetricOrder'` — ok,
+  `go test ./internal/... ./pkg/...` — ok.
+- tmux: `UI-047` дополнен проверкой `  model:mock/m1  ctx:` на строке 1
+  футера наблюдения; `scripts/tui-tmux-test.py` (60 checks) — `ok`
+  (`build/tui-tmux/UI-047.txt`).
+- Документация: руководства RU/EN (`doc/manual/manual.ru.md`,
+  `manual.en.md`) — `ctx:` в описании футера наблюдения; `doc/ai/STATE.md`,
+  `doc/ai/quality/DECISIONS.md` (`D-138`), ADR-0026 §9.
+- Гейты: `make trace-check`, `arch-check`, `code-docrefs`,
+  `blanklines-check` (575 files), `sast-gate`, `secdev-check`,
+  `safe-go-scan` (errors=0), `index-test`, `idea-check`,
+  `config-matrix-check`, `textual-toolcall-check`, `docs-i18n-check`,
+  `man-check`, `glossary-check`, `commands-check`, `parity`,
+  `scaffold-check`, `scripts-check`, `confdocs-check` — PASS; `make check`
+  целиком — код 2 на предсуществующем красном флаге `DB-04` в
+  `debt-check` (`TD-024` заблокирован, активный долг 8 > 3; к правке
+  отношения не имеет); `trace-check` — 1 предсуществующий `FAIL`
+  (`INV-CFG-002`, `TD-028`).
+- Вне области правки (зафиксировано, не исправлялось):
+  `make tui-pty-check` в рабочем дереве падает (`FAIL: /help not
+  rendered`) из-за чужих незакоммиченных правок (`internal/cmd/help.go`,
+  `internal/tui/command_registry.go` и др.); проверено на чистом
+  `git worktree` HEAD `65a62f7` + только эта правка (`internal/tui/subagent*.go`)
+  — `tui-pty-check: ok`.
+- Коммит: только файлы этой правки; в общих файлах (`TUI-CHECKS.tsv`,
+  `scripts/tui-tmux-test.py`) закоммичен только мой хунк, остальные
+  незакоммиченные правки (TD-028 S2, 69→68) оставлены в дереве как есть.
+  Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-s2> — TD-028 / план 0090, срез S2: командные поверхности (D-130 §5.1, §5.2, §5.5)
+
+- Объём (только S2; S3–S6 не затрагивались; коммит/пуш — оркестратор):
+  - `config:models` снят с дерева, `configScalarKeys`, листьев и
+    авто-дополнения (pi-алиас `enabledModels`, `D-130` §5.1): `Config.Normalize`
+    сливает `models` в `enabledModels` при загрузке и нормализует при записи
+    (файл больше не хранит оба ключа); `we config models` / `/config models`
+    остаются retired-hint без исполнения (`D-99`); дерево `config` — 68
+    дочерних узлов (было 69, обновлены тесты и PTY/tmux-проверки).
+  - `redaction.yaml` адресуется путём `projects.<workspace>.policy`
+    (`D-130` §5.2, вариант A): ветка `redaction` в `config.BranchFiles` +
+    `MenuSource.Get/Set/Unset/Choices`; `Unset` удаляет запись и удаляет
+    файл при пустом store; `BuildRedactionMenuTree` (существующие workspace
+    + текущий) и корень команды открывает дерево на TTY/TUI (`W-REQ-02`);
+    операции `status|policy|reset|preview` сохранены; `we redaction markers`
+    и `style` — ошибка с подсказкой `use: we config redaction.markers.*`;
+    9 листьев `config.yaml:redaction.*` остались за командой `config`.
+  - TUI/CLI-паритет операций (`D-130` §5.5): `mcp:enable|disable|expose|
+    probe|call|login|logout` и `permissions:mode` добавлены в
+    `BuildMenuTree`; TUI маршрутизирует их через `Options.AppletOperation`
+    в общую реализацию CLI-апплетов; `make command-map-check` сверяет
+    множества операций CLI ↔ дерево ↔ TUI и маршрутизацию.
+  - `doc/ai/qa/CONFIG-SURFACE.tsv` помечена исторической (строка-пометка),
+    живая матрица `CONFIG-INVARIANT-AUDIT.tsv` обновлена по трём строкам;
+    протокол `0050` — раздел 5a; `INV-CFG-002` в `TRACE-MAP.tsv` остаётся
+    `FAIL` до S4 (гейт покрытия и проектные аналоги).
+- Правки кода: `pkg/menu/tree.go` (идентификатор узла может быть
+  абсолютным путём — ключ workspace `redaction.yaml`), `internal/config`
+  (`tree.go`, `source.go`, `redaction_policy.go`, `models.go`),
+  `internal/cmd` (`config_files.go`, `config_branch.go`, `config_tree.go`,
+  `redaction.go`, `help.go`, `tui.go`), `internal/tui` (`config_menu.go`,
+  `command_registry.go`, `interface.go`), README `internal/config`.
+- Тесты: `internal/config` (`TestModelsAliasMergedOnLoadAndNormalizedOnWrite`,
+  `TestRedactionPathGrammarTreeAndStore`, `TestBuildMenuTreeSchemaSurface`),
+  `internal/cmd` (`TestRedactionFilePathGrammarCLI`,
+  `TestRedactionTreeInteractive`, `TestCommandMapOperationParity`),
+  `internal/tui` (`TestRedactionFilePathGrammarTUI`,
+  `TestConfigModelsAliasRetiredHint`, `TestCommandMapTUIOperationParity`),
+  `pkg/menu` (`TestTreeAllowsAbsolutePathSegmentIDs`).
+- Прогоны: `go test ./internal/config ./internal/cmd ./internal/tui -count=1`
+  PASS; `go test ./... -count=1` PASS (включая `e2e` `TestE2EMatrix`);
+  `make commands-check command-map-check docs-i18n-check trace-check
+  confdocs-check code-docrefs man-check readme-check parity
+  blanklines-check` PASS; `make secdev-check` PASS;
+  `debt_check.py --check` — `DB-04` red flag (активный долг 8 > 3) как и
+  ожидалось.
+
 ## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — пикер субагентов: раскладка панели и клавиатура в TUI (BUG 0077, BUG 0078); глоссарий, руководство, SPEC
 
 - Повод — сообщение Автора: «Что такое Picker для субагентов? Предлагаю

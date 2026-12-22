@@ -33,6 +33,8 @@ type subagentViewLine struct {
 type subagentState struct {
 	info           core.SubagentInfo
 	usage          core.Usage
+	liveUsage      core.Usage
+	liveContext    int
 	lines          []string
 	toolEntries    []toolEntry
 	streamText     string
@@ -341,6 +343,7 @@ func (s *session) handleSubagentEvent(ev core.Event) {
 	case core.EventUsage:
 		st.usage = ev.Usage
 		st.info.Usage = ev.Usage
+		st.noteUsage(ev.Usage)
 	}
 	if s.picker == "subagents" {
 		s.refreshSubagentPicker("")
@@ -738,6 +741,35 @@ func (s *session) observationSubagent() *subagentState {
 	return s.subagentByID(s.observing)
 }
 
+// noteUsage records the context fill of the subagent's latest provider call
+// from a cumulative usage snapshot, mirroring the main footer
+// (SPEC-T §2.1.9): the delta against the previous snapshot is exactly one
+// call, so multi-step runs never sum the context of earlier steps.
+func (st *subagentState) noteUsage(u core.Usage) {
+	if fill := contextFillTokens(st.liveUsage, u); fill > 0 {
+		st.liveContext = fill
+	}
+	st.liveUsage = u
+}
+
+// subagentContextWindow returns the context window of the subagent model;
+// without a resolvable model the footer falls back to the default window
+// (the same 128K fallback as the main footer).
+func (s *session) subagentContextWindow(st *subagentState) int {
+	if ref := strings.TrimSpace(st.info.Model); ref != "" {
+		if r, err := s.cfg.Resolve(ref); err == nil && r.ContextWindow > 0 {
+			return r.ContextWindow
+		}
+	}
+	return DefaultContextWindow
+}
+
+// subagentContextText formats the subagent context fill for its tab footer
+// (REQ-TUI-032, SPEC-T §2.1.9): the subagent has its own agent and context.
+func (s *session) subagentContextText(st *subagentState) string {
+	return formatContextUsage(st.liveContext, s.subagentContextWindow(st))
+}
+
 // observationFooterLines builds the read-only subagent footer (full or
 // compact per SPEC-T §2.1.9).
 func (s *session) observationFooterLines(cols, rows int) []string {
@@ -759,11 +791,12 @@ func (s *session) fullObservationFooterLine1(st *subagentState, cols int) string
 		"sub":    {{"sub:", s.theme.Muted}, {st.info.ID, s.theme.Header}},
 		"role":   {{"  role:", s.theme.Muted}, {subagentRole(st), s.theme.Prompt}},
 		"model":  {{"  model:", s.theme.Muted}, {displayOr(st.info.Model, "-"), s.theme.Prompt}},
+		"ctx":    {{"  ctx:", s.theme.Muted}, {s.subagentContextText(st), s.theme.Text}},
 		"status": {{"  status:", s.theme.Muted}, {status, s.subagentStatusColor(status)}},
 		"step":   {{"  step:", s.theme.Muted}, {fmt.Sprintf("%d/%d", st.info.Step, st.info.MaxSteps), s.theme.Text}},
 		"time":   {{"  time:", s.theme.Muted}, {formatSubagentElapsed(subagentElapsed(st, time.Now())), s.theme.Text}},
 	}
-	order := []string{"sub", "role", "model", "status", "step", "time"}
+	order := []string{"sub", "role", "model", "ctx", "status", "step", "time"}
 	dropped := map[string]bool{}
 	width := func() int {
 		n := 0
@@ -788,13 +821,14 @@ func (s *session) fullObservationFooterLine1(st *subagentState, cols int) string
 	}
 	line := s.renderFooterLine(segs)
 	if markdown.VisibleWidth(line) > cols {
-		// Keep the mandatory sub/model/status fields visible by truncating the
-		// model value first; only fall back to whole-line truncation when even
-		// the fixed labels do not fit.
+		// Keep the mandatory sub/model/ctx/status fields visible by truncating
+		// the model value first; only fall back to whole-line truncation when
+		// even the fixed labels do not fit.
 		model := displayOr(st.info.Model, "-")
 		base := []footerSegment{
 			{"sub:", s.theme.Muted}, {st.info.ID, s.theme.Header},
 			{"  model:", s.theme.Muted}, {model, s.theme.Prompt},
+			{"  ctx:", s.theme.Muted}, {s.subagentContextText(st), s.theme.Text},
 			{"  status:", s.theme.Muted}, {status, s.subagentStatusColor(status)},
 		}
 		fixed := footerSegmentsWidth(base[:3]) + footerSegmentsWidth(base[4:])
@@ -895,6 +929,7 @@ func (s *session) compactObservationFooterLine(st *subagentState, cols int) stri
 		{"sub:", s.theme.Muted}, {st.info.ID, s.theme.Header},
 		{" " + subagentRole(st) + " ", s.theme.Prompt},
 		{status, s.subagentStatusColor(status)},
+		{" ctx:", s.theme.Muted}, {s.subagentContextText(st), s.theme.Text},
 	}
 	// Metric order matches the full footers (SPEC-T §2.1.9): rate first,
 	// then RXtok, TXtok; fields beyond the width are dropped from the tail.

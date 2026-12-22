@@ -2826,6 +2826,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                   f"UI-047 observation tab bar must be the third row from the bottom: tab={tab_row}, rows={len(lines)}")
             check("sub:s2  role:reviewer" in strip_ansi(lines[tab_row + 1]),
                   f"UI-047 observation footer line 1 must directly follow the tab bar: {strip_ansi(lines[tab_row + 1])!r}")
+            check("  model:mock/m1  ctx:" in strip_ansi(lines[tab_row + 1]),
+                  f"UI-047 observation footer line 1 must show the subagent ctx: right after model: {strip_ansi(lines[tab_row + 1])!r}")
             check("read-only  Esc:back  Tab:next  Alt+W:close" in strip_ansi(lines[tab_row + 2]),
                   f"UI-047 observation footer line 2 must be the last row: {strip_ansi(lines[tab_row + 2])!r}")
             obs_tab_row = tab_row

@@ -831,7 +831,9 @@ subagent transcript, `Tab`/`Shift+Tab` (while observing) and
 `Alt+]`/`Alt+[` cycle tabs, `Alt+1..9` select a tab directly (`1` is
 main), and `Esc` returns to the main tab. On a subagent
 tab the editor is hidden and input is ignored (scrolling and `Ctrl+O` stay
-available); the observation footer shows `sub:`, role, model, status, step,
+available); the observation footer shows `sub:`, role, model, `ctx:` (the
+context fill of the subagent itself — it has its own agent and compaction;
+always shown right after `model:`), status, step,
 time and metrics in the uniform order `tok/s`, `RXtok:`, `TXtok:`, `TX:`,
 `RX:`, `cost:`. The subagent task prompt is shown in the editor
 area: collapsed it is a single `─ expand ─…` rule above the tab bar, expanded
