@@ -27,16 +27,6 @@
 мере работы возвращать обобщаемые уроки и улучшения в `ai-rnd`
 отдельными изменениями/отчётами.
 
-## Ключевые слова для поиска
-
-`we`, `We Extend`, `ИИ-агент`, `локальный ИИ-агент`, `AI agent`,
-`AI coding agent`, `LLM`, `LLM agent`, `Go`, `Golang`, `CLI`, `TUI`,
-`терминальный агент`, `static executable`, `zero-config`, `YAML`, `JSONL`,
-`OpenAI-compatible`, `Anthropic`, `Google Generative AI`, `Ollama`,
-`MCP`, `расширения`, `Lua`, `Python`, `prompt`, `skill`, `сессии`,
-`субагенты`, `permissions`, `redaction`, `маскирование данных`,
-`приватность`, `privacy`, `ai-rnd`.
-
 ## Возможности (0.0.1, текущее состояние)
 
 - Провайдеры: Anthropic Messages (включая OpenCode Go), OpenAI-compatible

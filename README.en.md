@@ -27,16 +27,6 @@ Python — by stages), and RU/EN documentation.
 mission is to feed generalized lessons and improvements back into
 `ai-rnd` as separate changes/reports.
 
-## Search keywords
-
-`we`, `We Extend`, `AI agent`, `AI coding agent`, `local AI agent`,
-`terminal agent`, `LLM`, `LLM agent`, `Go`, `Golang`, `CLI`, `TUI`,
-`static executable`, `zero-config`, `YAML`, `JSONL`, `OpenAI-compatible`,
-`Anthropic`, `Google Generative AI`, `Ollama`, `MCP`, `extensions`,
-`Lua`, `Python`, `prompt`, `skill`, `sessions`, `subagents`,
-`permissions`, `redaction`, `data masking`, `privacy`, `ai-rnd`,
-`ИИ-агент`, `локальный ИИ-агент`.
-
 ## Features (0.0.1, current state)
 
 - Providers: Anthropic Messages (including OpenCode Go), OpenAI-compatible
