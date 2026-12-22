@@ -21,7 +21,7 @@
 - Стандарт Lua ред. 0.2 (D-153): в `doc.lua` допустим многострочный обзор `--[[ ... ]]`/`--[=[ ... ]=]`, `luadoc` его поддерживает; раздел стандарта — в `doc/manual/extensions.{ru,en}.md`. Аудит Go (D-154): пустых `interface.go` нет; `tools/blanklines` ловит первое объявление после `package`; остаток долга — 76 файлов без `// EOF:` и пакеты без `doc.go`.
 - Зрелость Lua API и пилот сообщества (D-155, исследование `0024`): `extensions/todo` (`todo_write`, `/todo`, виджет, `storage` по `session_id`), 9 Lua-тестов; популярные категории pi/opencode и блокеры API (хуки без результата → guardrails невозможны; таймаут/`config` манифеста, `exec.run`, сеть, время, контекст сессии) — в `doc/ai/research/0024.lua-api-maturity-pilot.md`.
 - `ROADMAP.md` в корне (D-157, `REQ-DOC-033`, `AC-DOC-06`): Now/Next/Later + хронологическая история проекта; этап 1 — расширение Lua API для всех популярных расширений, этап 2 — `todo` (DONE) и `plan-mode` (NEXT), этап 3 — `handoff`/git/`guard`/`model-router` (LATER, ROADMAP, не техдолг); план также в `0024` §4.
-- Lua, этап 1 (план 0101): ADR-0046 утверждён, D-159 разрешает работу при DB-04. Реализован `tool_call_before`; таймауты манифеста и отмена реализованы (D-160). SQLite, HTTP(S) и WebSocket включены в этап 1. ADR-0047 принят, дополнения Lua реализованы (D-161). Далее — схема параметров.
+- Lua, этап 1 (план 0101): ADR-0046 утверждён, D-159 разрешает работу при DB-04. Реализован `tool_call_before`; таймауты манифеста и отмена реализованы (D-160). SQLite, HTTP(S) и WebSocket включены в этап 1. ADR-0047 принят, дополнения Lua реализованы (D-161). На согласовании — [ADR-0048](adr/0048-lua-extension-settings.md): параметры расширений и пилот beep.
 
 ### Где мы
 - Ветка `develop`, `origin/develop` синхронизирован (последние коммиты
@@ -56,20 +56,24 @@
   (`UI-043` — параллельная сессия redaction; `UI-085` PASS), гейты
   PASS кроме `readme-check` (stale `lua-readme-check` — параллельная
   Lua-сессия) и `debt_check` `DB-04` (храповик).
-- Redaction S1 ВЫПОЛНЕНО (2026-12-22; `D-151`, ADR-0043/0045, план
-  `0098` S0–S1): исследование `0023` (prior art 2026-12-22 + российские/
-  международные сценарии), `pkg/redact` — публичная stdlib-only
-  библиотека (`detect` с `embedded.json` на 53 шаблона без словарей и
-  внешними YAML/JSON/TXT, `transform` с правилами классов символов,
-  контрольными суммами ИНН/СНИЛС/ОГРН/ОГРНИП/Луна/IBAN/счёт и
-  структурными генераторами, `dict` только пользовательские словари,
-  движок с vault/маркерами/политикой/`StreamDecoder`, default `surrogate`),
-  приложение B в `doc/manual/manual.ru.md`/`manual.en.md`, `REQ-SEC-055`,
-  `TRACE-MAP.tsv`/`TRACE.tsv`, `ARCH-RULES.tsv`, `pkg/EXTERNAL.md`,
-  `doc/ARCHITECTURE.md`; проверки `go test ./pkg/redact/... -race`,
-  `make arch-check`/`blanklines-check`/`docs-i18n-check`/`trace-check` PASS;
-  S2 — интеграция в `we` (`internal/redact`→`pkg/redact`, default в
-  конфигурации, контракт промпта, CLI/TUI/manual) — впереди.
+- Redaction S1–S3 ВЫПОЛНЕНЫ (2026-12-22; `D-151`, ADR-0043/0045, план
+  `0098` ВЫПОЛНЕН): исследование `0023`; `pkg/redact` — публичная
+  stdlib-only библиотека (`detect` с `embedded.yaml` с комментариями на 53
+  шаблона без словарей и внешними YAML/JSON/TXT, `transform` с правилами
+  классов символов, контрольными суммами ИНН/СНИЛС/ОГРН/ОГРНИП/Луна/IBAN/
+  счёт и структурными генераторами, `dict` только пользовательские
+  словари, движок с vault/маркерами/политикой/`StreamDecoder`, default
+  `surrogate`), интеграция в `we` (`internal/redact` удалён, default
+  `surrogate` в CLI/TUI/config, контракт промпта surrogate/смешанный
+  режим, `redaction.libraries`/`dictionaries`, `we redaction templates` /
+  `/redaction templates`), приложение B и миграционные заметки в
+  `doc/manual/manual.ru.md`/`manual.en.md`, `FAQ.md`/`FEATURES.md`,
+  `REQ-SEC-053..055`, `TRACE-MAP.tsv`/`TRACE.tsv`, `ARCH-RULES.tsv`,
+  `pkg/EXTERNAL.md`, `doc/ARCHITECTURE.md`, протокол `0066` §6–§7;
+  проверки `go test ./...`, `make tui-tmux-check` 75/75, `arch-check`/
+  `docs-i18n-check`/`code-docrefs`/`glossary-check`/`scaffold-check`/
+  `config-coverage-check` PASS; открытый остаток — вопрос 4.4 плана
+  (детект «изобретённых» surrogate-значений).
 - `OPEN-16` S2 ВЫПОЛНЕНО (2026-12-22; `D-148`, план `0099`): Unicode-рендер
   LaTeX — `pkg/latex` (полный порт `pi-tui/dist/latex.js`, MIT-атрибуция,
   `Render(source, Options) (string, bool)`, границы входа/вывода/глубины/

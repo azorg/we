@@ -72,9 +72,10 @@
   маркер буквально без разбора; `prefix` (`#hide[`), `close` (`]`) и
   `escape` (`\`) настраиваются в файле конфигурации и команде
   `we config`/`/config` (путь `redaction.markers.*`).
-- **Подстановки:** default `placeholder` — opaque обратимые токены; опция
-  `redaction.style: surrogate` — формат-сохраняющая обратимая подмена
-  (телефон/email/путь/URL/карта и др.) с проверкой коллизий.
+- **Подстановки:** default `surrogate` — формат-сохраняющая обратимая подмена
+  (телефон/email/путь/URL/карта/ИНН/СНИЛС/IBAN и др.) с валидными
+  контрольными суммами и проверкой коллизий; `redaction.style: placeholder`
+  — аварийный fallback (opaque обратимые токены).
 - **Vault только локально/в памяти**; сессии/логи/аудит хранят
   маскированный текст; allowlist/теги/политика (`redaction.policy:
   ask|mask|send`, `we config redaction.policy send`,

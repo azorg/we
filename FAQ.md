@@ -164,10 +164,16 @@ tool call подставляется исходное значение. `#hide[.
   предпросмотр — `we redaction status|preview ...`.
   `#[...]` доступно через `prefix: "#["`, но конфликтует с атрибутами
   Rust — по умолчанию не используется.
-- Стиль подмены: `redaction.style: placeholder` (по умолчанию — opaque
-  обратимые токены) или `surrogate` (формат-сохраняющая обратимая подмена);
-  переключается в файле конфигурации или
+- Стиль подмены: `redaction.style: surrogate` (по умолчанию —
+  формат-сохраняющая обратимая подмена с валидными контрольными суммами)
+  или `placeholder` (аварийный fallback — opaque обратимые токены, старые
+  сессии); переключается в файле конфигурации или
   `we config redaction.style placeholder|surrogate`.
+- Своя библиотека шаблонов: `we redaction templates > my.yaml` печатает
+  встроенную библиотеку (YAML с комментариями), файл можно править
+  (добавить шаблон, `disabled: true`, удалить) и подключить через
+  `we config redaction.libraries <путь>`; словари —
+  `redaction.dictionaries`. Формат описан в руководстве (приложение B).
 - Политика: `we config redaction.policy ask|mask|send` (при
   `send` — предупреждение и запись в аудит);
   `we redaction reset --scope project|user` сбрасывает решение.

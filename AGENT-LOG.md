@@ -2,6 +2,38 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 — Lua: проект ADR-0048, план 0101
+
+- На 1f3880c после make build: we ext lint на фикстуре с default 11 и
+  maximum 10 принял манифест; ext invoke показал отсутствие we.settings;
+  we ext config settings-probe volume — неизвестная подкоманда, код 2.
+- Предложены изоляция от настроек хоста, единый сервис CLI/TUI и Lua,
+  проверка без исполнения кода и миграция громкости beep. До решения
+  Автора контракт и данные не меняются.
+
+## 2026-12-22 [Вт] (AI-ассистент) <redaction-s3> — redaction S3: миграция, приёмка, закрытие плана 0098
+
+- Миграционные заметки в руководстве RU/EN (раздел маскирования и
+  приложение B): старые placeholder-сессии при возобновлении сохраняют
+  токены в истории; неизвестные (vault в памяти) дают явную ошибку
+  инструмента `unresolved redaction placeholder` без угадывания; аварийный
+  откат — `redaction.style: placeholder`, `redaction.policy: send`,
+  `Enabled:false`.
+- Регресс миграции: `pkg/redact/unresolved_test.go`
+  (`Test_UnresolvedFindsLegacyPlaceholdersInResumedHistory`).
+- `we redaction preview --json` теперь возвращает `style`; `AC-SEC-03`
+  обновлён в `TRACE-MAP.tsv`/`TRACE.tsv`; `CONFIG-INVARIANT-AUDIT.tsv` —
+  строка `redaction.yaml (операции)` с `templates`; `FAQ.md`/`FEATURES.md`
+  отражают default `surrogate` и `we redaction templates`; план `0098`
+  переведён в ВЫПОЛНЕНО (S0–S3; открытый остаток — вопрос 4.4),
+  `plans/README.md`, `STATE`.
+- Проверки: `go test ./...` PASS; `make tui-tmux-check` 75/75; `make
+  arch-check`/`docs-i18n-check`/`code-docrefs`/`glossary-check`/
+  `scaffold-check`/`config-coverage-check` PASS; `make -k check` — только
+  `debt-check` (DB-04: TD-024/долг 5>3) и незавершённые правки
+  параллельной сессии; `tui-pty-check` `/help` — отдельный TUI-дефект
+  (не redaction, воспроизведён и описан в протоколе `0066` §7).
+
 ## 2026-12-22 — Lua: дополнения к запросу (ADR-0047, D-161)
 
 - `permissions.request-append`, глобальная `request_append`, только текст на

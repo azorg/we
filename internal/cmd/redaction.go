@@ -171,6 +171,7 @@ func runRedactionPreview(streams IO, args []string) int {
 	if asJSON {
 		return writeJSON(streams, map[string]any{
 			"enabled":  cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend,
+			"style":    engine.Style(),
 			"masked":   masked,
 			"entities": engine.Entities(),
 		})
