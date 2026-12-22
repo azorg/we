@@ -1,5 +1,16 @@
 # We Extend (`we`)
 
+```
+   ██╗    ██╗ ███████╗
+   ██║    ██║ ██╔════╝
+   ██║ █╗ ██║ █████╗
+   ██║███╗██║ ██╔══╝
+   ╚███╔███╔╝ ███████╗
+    ╚══╝╚══╝  ╚══════╝
+
+ We Extend the commons
+```
+
 > **PROJECT IS UNDER DEVELOPMENT (WIP).** APIs, configuration, CLI/TUI and
 > behavior may change without backward compatibility; this is not a stable
 > production-ready product — use with caution.

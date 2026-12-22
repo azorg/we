@@ -5873,3 +5873,15 @@
 - Гейты: `make docs-i18n-check scaffold-check blanklines-check` — PASS;
   `git diff --stat` — только два README (20 удалений).
 - Остаток: нет. Push не выполнялся (`D-07`).
+
+## 2026-12-21 — README: добавлен ASCII-баннер проекта со слоганом
+
+- Запрос Автора: поместить в README баннер (в т.ч. слоган).
+- Изменение (минимальный дифф): в `README.md` и `README.en.md` сразу после
+  заголовка добавлен блок кода с баннером `WE` и строкой слогана
+  `We Extend the commons`; содержимое блока побайтно совпадает с
+  `icon/we-ascii.txt` (plain-вариант баннера из `version.Banner(false)`,
+  `D-52`); остальной текст не менялся.
+- Гейты: `make docs-i18n-check scaffold-check glossary-check
+  blanklines-check` — PASS (fences=62, links=34, broken=0).
+- Остаток: нет. Push не выполнялся (`D-07`).
