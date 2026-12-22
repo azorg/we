@@ -320,7 +320,14 @@ func TestRenderRawAdaptsToResize(t *testing.T) {
 		t.Errorf("120x40 render did not adapt cursor row: %q", largeS)
 	}
 	if strings.Count(smallS, "─") != 160 || strings.Count(largeS, "─") != 240 {
-		t.Errorf("separator width did not adapt: 80x24=%d 120x40=%d", strings.Count(smallS, "─"), strings.Count(largeS, "─"))
+		// The lower editor rule carries the prompt panel label with the
+		// Alt+Down hint (REQ-TUI-042), so the full-width rule characters
+		// drop by the hint width on the bottom rule only.
+		smallHint := strings.Count(promptPanelRuleLine(80, promptPanelLabelExpand), "─")
+		largeHint := strings.Count(promptPanelRuleLine(120, promptPanelLabelExpand), "─")
+		if strings.Count(smallS, "─") != 80+smallHint || strings.Count(largeS, "─") != 120+largeHint {
+			t.Errorf("separator width did not adapt: 80x24=%d 120x40=%d", strings.Count(smallS, "─"), strings.Count(largeS, "─"))
+		}
 	}
 }
 
@@ -625,7 +632,7 @@ func TestLineModeProviderWizard(t *testing.T) {
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	var out bytes.Buffer
-	input := "/models add\nlocal\nollama\nhttp://127.0.0.1:11434\n\nllama3.1\n\nLlama 3.1\n\n\n\n\nwizard-secret\n3\nY\n/quit\n"
+	input := "/models add\nlocal\nollama\nhttp://127.0.0.1:11434\n\n\nllama3.1\n\n\nLlama 3.1\n\n\n\n\nwizard-secret\n3\nY\n/quit\n"
 	if err := New().Run(context.Background(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
 		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
@@ -983,6 +990,36 @@ func TestFinishExecErrorKeepsPartialHistoryAndSession(t *testing.T) {
 	list, err := store.List(context.Background())
 	if err != nil || len(list) != 1 || list[0].Messages != len(partial) {
 		t.Errorf("saved sessions = %+v err=%v, want 1 with %d messages", list, err, len(partial))
+	}
+}
+
+// TestAbortCommitsPartialAssistantText is the TD-009 TUI regression: streamed
+// text of an aborted turn stays in the transcript and in the saved history.
+func TestAbortCommitsPartialAssistantText(t *testing.T) {
+	s := setupTestSession(t)
+	ctx := context.Background()
+	s.handleStreamEvent(core.Event{Type: core.EventTextDelta, Delta: "Part"})
+	s.handleStreamEvent(core.Event{Type: core.EventTurnEnd, Delta: "Partial", Final: true})
+	s.finishExec(ctx, execOutcome{
+		err: context.Canceled,
+		res: core.Result{
+			Text: "Partial",
+			Messages: []llm.Message{
+				{Role: "user", Content: "hi"},
+				{Role: "assistant", Content: "Partial"},
+			},
+			Outcome: core.Outcome{Reason: core.FinishUserAborted},
+		},
+	})
+	joined := strings.Join(s.transcript, "\n")
+	if !strings.Contains(joined, "Partial") {
+		t.Errorf("transcript lost partial assistant text after abort:\n%s", joined)
+	}
+	if !strings.Contains(joined, "aborted") {
+		t.Errorf("transcript missing abort notice:\n%s", joined)
+	}
+	if len(s.history) != 2 {
+		t.Errorf("history = %d messages, want user + partial assistant", len(s.history))
 	}
 }
 
@@ -1821,8 +1858,17 @@ func TestApprovalTrustMenuFlowAndManageMenu(t *testing.T) {
 		t.Errorf("decision = %q", got)
 	}
 	entries, err := svc.List()
-	if err != nil || len(entries) != 6 {
+	if err != nil || len(entries) != 7 {
 		t.Fatalf("rules after grant = %+v err=%v", entries, err)
+	}
+	hasIdx := false
+	for _, e := range entries {
+		if e.Rule.Tool == "idx" {
+			hasIdx = true
+		}
+	}
+	if !hasIdx {
+		t.Errorf("read+write grant missing idx rule: %+v", entries)
 	}
 }
 
@@ -2258,7 +2304,7 @@ func TestCompactLayout40x10(t *testing.T) {
 		if markdown.VisibleWidth(row) > 40 {
 			t.Errorf("40x10 row %d wider than 40: %q", i, row)
 		}
-		if row == strings.Repeat("─", 40) {
+		if len(subagentRuleRows([]string{row}, 40)) > 0 {
 			ruleCount++
 		}
 	}

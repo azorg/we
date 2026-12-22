@@ -53,8 +53,9 @@ CLI и TUI с паритетом команд, документация RU/EN. �
 
 Не начинать с чтения всего репозитория и `grep` по `$HOME`. Сначала карта,
 потом диапазон `файл:строка`. Индекс кода и документации:
-`go run ./tools/weidx check` (устарел → `make index`), поиск
-`search/sym/refs/file/map/docs`; генерируемые карты —
+`we idx check` (устарел → `we idx build`), поиск
+`search/sym/refs/file/map/docs` (кэш обновляется автоматически; `make
+index` нужен только для статических карт); генерируемые карты —
 `doc/ai/index/{PACKAGES,DOCS,README}.txt` (руками не править, см.
 `.agents/skills/context-index/SKILL.md`). Внешний регламент:
 `ai-rnd/AGENTS.md`, `REGULATION.md` (нужные разделы),
@@ -160,7 +161,8 @@ make test-race   # go test -race -count=1 ./... (конкурентный код
 make lint        # golangci-lint (если установлен; обязателен в CI)
 make docs        # релизные TXT/ODT/PDF (если есть)
 make hooks       # git-хуки: формат коммита, лимит размера
-make index       # пересобрать индекс и doc/ai/index/*.txt (tools/weidx)
+make index       # пересобрать индекс и doc/ai/index/*.txt (we idx build --maps)
+make index-check # сверить карты doc/ai/index с деревом без записи (гейт, входит в make check)
 make secdev-check # требования безопасной разработки (SPEC-F/J, чек-лист, скилы)
 make safe-go-scan # детекторы безопасного Go с базой-храповиком
 ```

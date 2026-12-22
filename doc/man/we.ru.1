@@ -38,6 +38,15 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 логин/пароль необязательны, пароль прокси не попадает в логи и не
 эхоится. TUI \fB/config\fR (лист \fBhttp-proxy\fR) и \fB/models\fR показывают
 подсказки форматов и портов по умолчанию.
+.PP
+Проверка TLS-сертификата по умолчанию включена. Для самоподписанного
+шлюза её можно отключить явно для провайдера или модели булевым ключом
+\fBtls-insecure\fR (по умолчанию false) в \fImodels.yaml\fR
+(\fBproviders.<name>.tls-insecure\fR,
+\fBproviders.<name>.models.<id>.tls-insecure\fR); эффективное значение —
+провайдер ИЛИ модель, глобального ключа и переменных окружения нет, флаг
+действует только на LLM-запросы этого провайдера/модели. Включение даёт
+предупреждение в лог и в \fBwe doctor\fR.
 .SH КОМАНДЫ
 .TP
 .B run \fR[\fIфлаги\fR] \fIзапрос\fR...
@@ -67,11 +76,24 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 \fBpermissions list|allow|deny|revoke|reset|read-all|all|mode\fR;
 \fBtrust status|allow|deny|reset|list\fR;
 \fBauth status|set|login|logout|check|print-api-key|print-bearer-token\fR;
-\fBredaction status|policy|reset|preview\fR.
+\fBredaction status|policy|reset|preview\fR (пути \fBprojects.<workspace>.policy\fR файла \fIredaction.yaml\fR).
+Проектные файлы состояния адресуются общими опциями: \fB--path FILE\fR
+(\fBconfig\fR, \fBmodels\fR, \fBmcp\fR: чтение и запись указанного файла,
+включая корень дерева) и \fB--scope project [--project <ws>]\fR
+(\fBmcp\fR: проектный \fI.we/mcp.yaml\fR для операций, включая
+\fBedit\fR, путей \fBservers.<name>.*\fR и дерева; workspace по умолчанию
+— текущий каталог, \fB--scope global\fR — пользовательский файл по
+умолчанию, \fB--path\fR приоритетнее \fB--scope\fR). Проектный
+\fI.we/permissions.yaml\fR — только чтение: команды его не пишут, выдачи
+идут в пользовательский \fIpermissions.yaml\fR по workspace, а
+\fBwe permissions list --project <ws>\fR показывает правила из
+проектного файла.
 Файловые операции хоста остаются CLI-only на \fBwe config\fR: \fBinit\fR,
 \fBpath\fR, \fBmigrate\fR, \fBedit\fR, \fBreset\fR. Удалённые формы
 (\fBwe config <ветка>\fR, \fB<ветка>:<путь>\fR, глаголы \fBget\fR/\fBset\fR)
-возвращают подсказку канонической команды без исполнения. Секретные
+возвращают подсказку канонической команды без исполнения; снятый лист
+\fBconfig:models\fR — входной pi-алиас \fBenabledModels\fR (сливается
+при загрузке, записывается как \fBenabledModels\fR). Секретные
 листья скрыты в общем выводе; только явные операции \fBauth print-*\fR
 печатают credential.
 .TP
@@ -93,6 +115,15 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 .B diag \fR[\-\-output FILE]
 Явно создать диагностический пакет (.tar.gz) без секретов: версия,
 санитизированный отчёт и последние записи аудита; печатает предупреждение.
+.TP
+.B idx \fR<build|check|stats|search|sym|refs|file|map|docs|mcp> [опции]
+Построение и запросы индекса рабочего пространства (объявления Go и
+документы Markdown/текст). JSON-кэш (schema_version, режим 0600) лежит вне
+git в \fI${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json\fR и сам
+обновляется по размеру/mtime файлов и git HEAD перед запросами. Вывод —
+компактные диапазоны \fBpath:start\-end\fR; симлинки, двоичные файлы и секретные
+файлы не индексируются, секретоподобные значения редактируются.
+\fBwe idx mcp\fR запускает stdio JSON-RPC 2.0 MCP-сервер для других агентов.
 .TP
 .B version
 Вывод версии, git-хеша и времени сборки.
@@ -227,7 +258,7 @@ Append-only журнал аудита (режим 0600; переопределя
 we считает вывод модели недоверенным. Режим прав по умолчанию (zero-config) —
 chat: ни одно действие не выполняется без явного разрешения (разово, сессия,
 проект или отказ); --full-access/--yolo даёт любые полномочия на запуск.
-Короткие директивы read-all (алиас ask: read/grep/find/ls без подтверждения)
+Короткие директивы read-all (алиас ask: read/grep/find/ls/idx без подтверждения)
 и all (алиас full-access) принимаются CLI, TUI и ключом permission-mode;
 allow/deny/revoke read-all|all раскрываются в правила с ресурсом **. Файловые инструменты раскрывают symlink и отклоняют выход за пределы
 рабочего каталога, защищённые и секретные файлы. Команды оболочки проходят
@@ -267,11 +298,14 @@ we models calibrate local/q --power-watts 220 --runs 3
 we keys --defaults
 we keys app.model.select "Ctrl+L, Alt+X"
 we mcp list
+we mcp --scope project list
+we config --path .we/config.yaml theme gost
 we permissions read-all
 we permissions all --scope session
 we trust status
 we auth status --provider anthropic
 we redaction status --json
+we redaction projects./path/to/workspace.policy mask
 we redaction preview "alice@example.com"
 we config init
 we config edit
@@ -299,8 +333,8 @@ General: \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/ls\fR, \fB/pwd\fR, \fB/qu
 .PP
 Динамические (при включении): \fB/skill:<name>\fR и \fB/<prompt-template>\fR.
 .PP
-\fBauto-continue-at-usage-limit\fR (по умолчанию false) ожидает сброс лимита провайдера и автоматически повторяет тот же запрос (статусная строка показывает \fBRetrying (i/n) in Ns...\fR; Esc отменяет). Пока идут выходные токены, статусная строка показывает после \fBWorking\fR скорость \fB<rate>tok/s\fR (одно десятичное) по скользящему окну \fBtps-window-seconds\fR (1..60, по умолчанию 5; \fBwe config tps-window-seconds 5\fR, \fB/config tps-window-seconds 5\fR). У каждого файла состояния своя команда: \fB/config\fR (\fIconfig.yaml\fR), \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR и \fB/redaction\fR. \fB/config <путь>\fR печатает значение, \fB/config <путь> <значение>\fR записывает, \fB/config unset <путь>\fR сбрасывает, а \fB/config show|validate|reload [<цель>]\fR применяют напрямую; пути даются внутри команды без префикса (например \fBtheme\fR, \fBui.lang\fR, \fBpermission-mode\fR). \fBTAB\fR/\fBShift+Tab\fR циклически перебирают кандидатов с \fB(i/N)\fR, ввод фильтрует, \fBEnter\fR входит/применяет, \fBEsc\fR назад/отмена. \fB/models\fR покрывает провайдеров, модели, credential, default-model, энергию и калибровку; \fB/keys\fR показывает/правит привязки в \fB~/.we/keybindings.yaml\fR (создаётся при первом вызове; символические имена или захват комбинации), \fB/keys --defaults\fR записывает умолчания без мастера. \fB/model\fR выбирает активную модель сессии через общее меню выбора и не меняет \fBdefault-model\fR (сохранение через Ctrl+S удалено). Approval/trust-запросы сохраняются. Работа субагентов текущего хода видна в реальном времени: полный футер показывает \fBsub:<running>/<total>\fR в строке работы, над редактором появляется полоса вкладок \fB1 main | 2 <id> <role> <glyph>\fR, \fBAlt+A\fR (или клик по \fBsub:\fR) открывает живой пикер субагентов, \fBAlt+]\fR/\fBAlt+[\fR и \fBAlt+1..9\fR переключают вкладки, а вкладка субагента — read-only (редактор скрыт, ввод игнорируется, \fBEsc\fR возвращает в main) со своим футером наблюдения; промпт задания показывается в области редактора одной линией \fBexpand\fR (свёрнуто) или двумя линиями \fBprompt\fR/\fBhide\fR с текстом между ними (\fBAlt+Down\fR или клик по нижней линии), завершённые вкладки закрываются \fBAlt+W\fR. События JSON/RPC включают \fBsubagent_start\fR/\fBsubagent_end\fR и \fBagent_id\fR/\fBagent_role\fR. Несколько субагентов могут выполняться параллельно (\fBlimits.parallel-subagents\fR); подтверждения запрашиваются последовательно до запуска, а вкладки/бейдж показывают всех работающих субагентов.
-См. \fIdoc/SPEC/SPEC-V-tui-commands.md\fR и \fIdoc/manual/guide.ru.md\fR.
+\fBauto-continue-at-usage-limit\fR (по умолчанию false) ожидает сброс лимита провайдера и автоматически повторяет тот же запрос (статусная строка показывает \fBRetrying (i/n) in Ns...\fR; Esc отменяет). Пока идут выходные токены, статусная строка показывает после \fBWorking\fR скорость \fB<rate>tok/s\fR (одно десятичное) по скользящему окну \fBtps-window-seconds\fR (1..60, по умолчанию 5; \fBwe config tps-window-seconds 5\fR, \fB/config tps-window-seconds 5\fR). У каждого файла состояния своя команда: \fB/config\fR (\fIconfig.yaml\fR), \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR и \fB/redaction\fR. \fB/config <путь>\fR печатает значение, \fB/config <путь> <значение>\fR записывает, \fB/config unset <путь>\fR сбрасывает, а \fB/config show|validate|reload [<цель>]\fR применяют напрямую; пути даются внутри команды без префикса (например \fBtheme\fR, \fBui.lang\fR, \fBpermission-mode\fR). \fBTAB\fR/\fBShift+Tab\fR циклически перебирают кандидатов с \fB(i/N)\fR, ввод фильтрует, \fBEnter\fR входит/применяет, \fBEsc\fR назад/отмена. \fB/models\fR покрывает провайдеров, модели, credential, default-model, энергию и калибровку; \fB/keys\fR показывает/правит привязки в \fB~/.we/keybindings.yaml\fR (создаётся при первом вызове; символические имена или захват комбинации), \fB/keys --defaults\fR записывает умолчания без мастера. \fB/model\fR выбирает активную модель сессии через общее меню выбора и не меняет \fBdefault-model\fR (сохранение через Ctrl+S удалено). Approval/trust-запросы сохраняются. Работа субагентов текущего хода видна в реальном времени: полный футер показывает \fBsub:<running>/<total>\fR в строке работы, над редактором появляется полоса вкладок \fB1 main | 2 <id> <role> <glyph>\fR, \fBAlt+A\fR (или клик по \fBsub:\fR) открывает живой пикер субагентов, \fBAlt+]\fR/\fBAlt+[\fR и \fBAlt+1..9\fR переключают вкладки (в режиме наблюдения также \fBTab\fR/\fBShift+Tab\fR), а вкладка субагента — read-only (редактор скрыт, ввод игнорируется, \fBEsc\fR возвращает в main) со своим футером наблюдения; промпт задания показывается в области редактора одной линией \fBexpand  Alt+Down\fR (свёрнуто) или двумя линиями \fBprompt\fR/\fBhide  Alt+Down\fR с текстом между ними (\fBAlt+Down\fR или клик по нижней линии; текст прокручивается клавишами и колесом, единственный промпт без номера), на вкладке main та же панель показывает все промпты сессии (в обычном режиме ввода нижняя линейка редактора обычная, метка назначенной комбинации \fBapp.subagent.prompt\fR (\fBAlt+Down\fR по умолчанию) \fBexpand  Alt+Down\fR — только пока агент работает, \fBAlt+Down\fR/клик — скрытое «пасхальное яйцо»; развёрнуто — \fBprompt\fR/\fBhide  Alt+Down\fR с историей промптов между ними (подсказки на \fBhide\fR/\fBexpand\fR отражают назначенную комбинацию \fBapp.subagent.prompt\fR и опускаются при отключённом действии; подсказка на \fBhide\fR выводится всегда), нумерация \fB--- N ---\fR при количестве промптов больше одного, прокрутка с начала чата по всей истории; полоса прокрутки \fB│\fR/\fB┃\fR — только если не все строки помещаются в окно), завершённые вкладки закрываются \fBAlt+W\fR или кликом по подсказке \fBAlt+W:close\fR в полном футере наблюдения. События JSON/RPC включают \fBsubagent_start\fR/\fBsubagent_end\fR и \fBagent_id\fR/\fBagent_role\fR. Несколько субагентов могут выполняться параллельно (\fBlimits.parallel-subagents\fR); подтверждения запрашиваются последовательно до запуска, а вкладки/бейдж показывают всех работающих субагентов.
+См. \fIdoc/SPEC/SPEC-V-tui-commands.md\fR и \fIdoc/manual/manual.ru.md\fR.
 .SH СМ. ТАКЖЕ
 .BR we-config (1),
 .BR we-run (1),

@@ -65,7 +65,7 @@ func StartStdio(server Server) (*StdioClient, error) {
 	if strings.TrimSpace(server.Command) == "" {
 		return nil, errors.New("mcp: stdio server requires command")
 	}
-	cmd := exec.Command(server.Command, server.Args...)
+	cmd := exec.CommandContext(context.Background(), server.Command, server.Args...)
 	if server.Cwd != "" {
 		cmd.Dir = server.Cwd
 	}

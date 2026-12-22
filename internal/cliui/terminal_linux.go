@@ -40,9 +40,7 @@ func MakeRaw(f *os.File) (func(), error) {
 	if _, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCSETS, uintptr(unsafe.Pointer(&raw)), 0, 0, 0); errno != 0 {
 		return nil, errno
 	}
-	return func() {
-		_, _, _ = syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCSETS, uintptr(unsafe.Pointer(&old)), 0, 0, 0)
-	}, nil
+	return func() { restoreTermios(f, &old) }, nil
 }
 
 // disableEcho turns off terminal echo while keeping canonical line input.
@@ -56,9 +54,17 @@ func disableEcho(f *os.File) (func(), error) {
 	if _, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCSETS, uintptr(unsafe.Pointer(&noEcho)), 0, 0, 0); errno != 0 {
 		return nil, errno
 	}
-	return func() {
-		_, _, _ = syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCSETS, uintptr(unsafe.Pointer(&old)), 0, 0, 0)
-	}, nil
+	return func() { restoreTermios(f, &old) }, nil
+}
+
+// restoreTermios puts the saved terminal state back on f.
+func restoreTermios(f *os.File, old *syscall.Termios) {
+	_, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCSETS, uintptr(unsafe.Pointer(old)), 0, 0, 0)
+	if errno != 0 {
+		// Best-effort: the terminal may already be gone and the restore
+		// closure has no error channel.
+		return
+	}
 }
 
 // ReadByteTimeout waits up to timeout for one input byte; ok=false means timeout.

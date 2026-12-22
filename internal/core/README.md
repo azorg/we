@@ -20,6 +20,7 @@ on top of this core in later slices.
 - [Variables](#variables)
 - [func DirectoryCapability](#DirectoryCapability)
 - [func DirectoryGrantPlan](#DirectoryGrantPlan)
+- [func FormatRedactionCandidate](#FormatRedactionCandidate)
 - [func PreviewRequest](#PreviewRequest)
 - [type Agent](#Agent)
   - [func NewAgent](#NewAgent)
@@ -58,6 +59,7 @@ on top of this core in later slices.
 - [type RedactionScope](#RedactionScope)
 - [type Result](#Result)
   - [func Run](#Run)
+- [type SkillCatalogEntry](#SkillCatalogEntry)
 - [type SubagentInfo](#SubagentInfo)
 - [type SubagentRequest](#SubagentRequest)
 - [type SubagentRunner](#SubagentRunner)
@@ -93,8 +95,17 @@ at the redaction prompt. The provider is not called.
 var ErrRedactionCancelled = errors.New("core: redaction cancelled by user")
 ```
 
+<a name="ErrRedactionNoApprover"></a>
+ErrRedactionNoApprover is returned when policy ask has candidates but no
+interactive approver is configured (headless/CI run). The provider is not
+called; the caller must choose mask/send explicitly (BUG 0060).
+
+```go
+var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive approver")
+```
+
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L442-L451>)
+## func [DirectoryCapability](<loop.go#L433-L442>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -104,19 +115,29 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L457-L494>)
+## func [DirectoryGrantPlan](<loop.go#L448-L485>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
-sharing that capability. Read grants cover read/grep/find/ls; write grants
-cover write/edit. Other tools cannot receive directory grants.
+sharing that capability. Read grants cover read/grep/find/ls/idx; write
+grants cover write/edit. Other tools cannot receive directory grants.
 
 ```go
 func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTools []string, ok bool)
 ```
 
+<a name="FormatRedactionCandidate"></a>
+## func [FormatRedactionCandidate](<redaction_gate.go#L151-L165>)
+
+FormatRedactionCandidate renders one candidate summary for CLI/TUI prompts:
+kind, count when greater than one, and masked value previews (BUG 0063).
+
+```go
+func FormatRedactionCandidate(c RedactionCandidateSummary) string
+```
+
 <a name="PreviewRequest"></a>
-## func [PreviewRequest](<loop.go#L109-L177>)
+## func [PreviewRequest](<loop.go#L109-L168>)
 
 PreviewRequest builds the first provider request for prompt with the same
 system prompt, history, tools and redaction as Run, without sending it.
@@ -166,7 +187,7 @@ type Agent struct {
 ```
 
 <a name="NewAgent"></a>
-### func [NewAgent](<agent.go#L107-L173>)
+### func [NewAgent](<agent.go#L107-L164>)
 
 NewAgent validates options and creates a stateful agent with optional
 initial History. Call Run to execute a prompt.
@@ -187,7 +208,7 @@ func (a *Agent) DequeueQueues() (steering, followUps []string)
 ```
 
 <a name="Agent.FollowUp"></a>
-### func (*Agent) [FollowUp](<agent.go#L217-L219>)
+### func (*Agent) [FollowUp](<agent.go#L208-L210>)
 
 FollowUp queues a user message to run after the current turn would end.
 
@@ -196,7 +217,7 @@ func (a *Agent) FollowUp(prompt string, attachments []llm.ContentBlock) error
 ```
 
 <a name="Agent.Messages"></a>
-### func (*Agent) [Messages](<agent.go#L248-L252>)
+### func (*Agent) [Messages](<agent.go#L239-L243>)
 
 Messages returns a copy of the current masked conversation history.
 
@@ -205,7 +226,7 @@ func (a *Agent) Messages() []llm.Message
 ```
 
 <a name="Agent.QueuedPrompts"></a>
-### func (*Agent) [QueuedPrompts](<agent.go#L235-L245>)
+### func (*Agent) [QueuedPrompts](<agent.go#L226-L236>)
 
 QueuedPrompts returns the currently pending steering and follow-up prompts.
 
@@ -214,7 +235,7 @@ func (a *Agent) QueuedPrompts() (steering, followUps []string)
 ```
 
 <a name="Agent.Run"></a>
-### func (*Agent) [Run](<agent.go#L265-L315>)
+### func (*Agent) [Run](<agent.go#L256-L306>)
 
 Run executes one prompt through the stateful loop. Attachments are extra
 content blocks (for example images) for this prompt. Queued steering and
@@ -226,7 +247,7 @@ func (a *Agent) Run(ctx context.Context, prompt string, attachments []llm.Conten
 ```
 
 <a name="Agent.Steer"></a>
-### func (*Agent) [Steer](<agent.go#L212-L214>)
+### func (*Agent) [Steer](<agent.go#L203-L205>)
 
 Steer queues a user message to be delivered before the next model request
 while a Run is active (pi steering semantics).
@@ -236,7 +257,7 @@ func (a *Agent) Steer(prompt string, attachments []llm.ContentBlock) error
 ```
 
 <a name="Agent.Usage"></a>
-### func (*Agent) [Usage](<agent.go#L255-L259>)
+### func (*Agent) [Usage](<agent.go#L246-L250>)
 
 Usage returns the cumulative usage across all Run calls on this Agent.
 
@@ -517,7 +538,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L500-L503>)
+## type [Loop](<interface.go#L520-L523>)
 
 Loop is the agent-loop component contract.
 
@@ -541,7 +562,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L352-L497>)
+## type [Options](<interface.go#L367-L517>)
 
 Options configures one agent loop run.
 
@@ -570,6 +591,10 @@ type Options struct {
 	// AppendSystemPrompt is appended to the effective system prompt.
 	AppendSystemPrompt string
 
+	// Skills lists skills advertised in the system prompt catalog when a
+	// read tool is available.
+	Skills []SkillCatalogEntry
+
 	// NoContextFiles disables loading AGENTS.md/CLAUDE.md context files.
 	NoContextFiles bool
 
@@ -590,7 +615,8 @@ type Options struct {
 
 	// ExtensionEvent receives extension lifecycle/agent/tool events per
 	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
-	// context*, provider_*, tool_*); nil disables extension dispatch.
+	// context*, provider_*, tool_*, subagent_start/end); nil disables
+	// extension dispatch.
 	ExtensionEvent func(name string, payload map[string]any)
 
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
@@ -848,7 +874,7 @@ const (
 ```
 
 <a name="RedactionApprover"></a>
-## type [RedactionApprover](<interface.go#L273-L275>)
+## type [RedactionApprover](<interface.go#L275-L277>)
 
 RedactionApprover asks the user how to handle redaction candidates.
 
@@ -859,7 +885,7 @@ type RedactionApprover interface {
 ```
 
 <a name="RedactionApproverFunc"></a>
-## type [RedactionApproverFunc](<interface.go#L278>)
+## type [RedactionApproverFunc](<interface.go#L280>)
 
 RedactionApproverFunc adapts a function to RedactionApprover.
 
@@ -868,7 +894,7 @@ type RedactionApproverFunc func(ctx context.Context, req RedactionRequest) (Reda
 ```
 
 <a name="RedactionApproverFunc.ApproveRedaction"></a>
-### func (RedactionApproverFunc) [ApproveRedaction](<interface.go#L281-L283>)
+### func (RedactionApproverFunc) [ApproveRedaction](<interface.go#L283-L285>)
 
 ApproveRedaction implements RedactionApprover.
 
@@ -877,20 +903,22 @@ func (f RedactionApproverFunc) ApproveRedaction(ctx context.Context, req Redacti
 ```
 
 <a name="RedactionCandidateSummary"></a>
-## type [RedactionCandidateSummary](<interface.go#L254-L257>)
+## type [RedactionCandidateSummary](<interface.go#L255-L259>)
 
 RedactionCandidateSummary describes one kind of redaction candidate without
-exposing its raw value.
+exposing its raw value. Previews holds masked hints (first/last rune with
+"***" in the middle) so the user can tell which values matched.
 
 ```go
 type RedactionCandidateSummary struct {
-	Kind  string
-	Count int
+	Kind     string
+	Count    int
+	Previews []string
 }
 ```
 
 <a name="RedactionDecision"></a>
-## type [RedactionDecision](<interface.go#L267-L270>)
+## type [RedactionDecision](<interface.go#L269-L272>)
 
 RedactionDecision is the user's redaction menu answer.
 
@@ -902,7 +930,7 @@ type RedactionDecision struct {
 ```
 
 <a name="RedactionRequest"></a>
-## type [RedactionRequest](<interface.go#L261-L264>)
+## type [RedactionRequest](<interface.go#L263-L266>)
 
 RedactionRequest asks the user to decide how to handle redaction candidates
 before an outbound provider request.
@@ -969,8 +997,27 @@ Run executes one user prompt through the tool-using agent loop.
 func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 
+<a name="SkillCatalogEntry"></a>
+## type [SkillCatalogEntry](<interface.go#L355-L364>)
+
+SkillCatalogEntry describes one skill advertised to the model in the
+system prompt <available_skills> catalog.
+
+```go
+type SkillCatalogEntry struct {
+	// Name is the skill name.
+	Name string
+
+	// Description is the skill description.
+	Description string
+
+	// Location is the path to the skill file the model can read.
+	Location string
+}
+```
+
 <a name="SubagentInfo"></a>
-## type [SubagentInfo](<interface.go#L287-L318>)
+## type [SubagentInfo](<interface.go#L289-L320>)
 
 SubagentInfo is a state snapshot of one subagent run, carried by
 subagent_start and subagent_end events (REQ-AGENT-005).
@@ -1011,7 +1058,7 @@ type SubagentInfo struct {
 ```
 
 <a name="SubagentRequest"></a>
-## type [SubagentRequest](<interface.go#L321-L346>)
+## type [SubagentRequest](<interface.go#L323-L348>)
 
 SubagentRequest asks a frontend runner to execute a subagent task.
 
@@ -1045,7 +1092,7 @@ type SubagentRequest struct {
 ```
 
 <a name="SubagentRunner"></a>
-## type [SubagentRunner](<interface.go#L349>)
+## type [SubagentRunner](<interface.go#L351>)
 
 SubagentRunner executes a subagent task (frontend wiring, model resolution).
 

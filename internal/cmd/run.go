@@ -20,6 +20,7 @@ import (
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/internal/resources"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/version"
@@ -43,6 +44,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var provider, model, baseURL, apiKey, mode, permission, systemPrompt, thinkingFlag string
+	var redactionPolicy string
 	var appendPrompts stringListFlag
 	var sessionDir, modelsPatterns, tuiMode string
 	var sessSel sessionSelection
@@ -63,6 +65,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&thinkingFlag, "thinking", "", "thinking level: off, minimal, low, medium, high, xhigh, max")
 	fs.Var(&appendPrompts, "append-system-prompt", "append text or file path to the system prompt (repeatable)")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask|read-all, accept-edits, full-access|all")
+	fs.StringVar(&redactionPolicy, "redaction-policy", "", "redaction policy for this run: ask, mask, send (overrides config)")
 	fs.BoolVar(&auto, "auto", false, "allow all tools (same as --permission-mode full-access)")
 	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this run (same as --permission-mode full-access)")
 	fs.BoolVar(&yolo, "yolo", false, "alias for --full-access")
@@ -119,6 +122,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we run: invalid --tui-mode %q (fullscreen|regular)\n", tuiMode)
 		return 2
 	}
+	redactionPolicy = strings.ToLower(strings.TrimSpace(redactionPolicy))
+	if redactionPolicy != "" && redactionPolicy != string(redact.PolicyAsk) &&
+		redactionPolicy != string(redact.PolicyMask) && redactionPolicy != string(redact.PolicySend) {
+		fmt.Fprintf(streams.Stderr, "we run: invalid --redaction-policy %q (ask|mask|send)\n", redactionPolicy)
+		return 2
+	}
 	modelPatterns := config.ParseModelPatterns(modelsPatterns)
 	workDir, err := os.Getwd()
 	if err != nil {
@@ -136,6 +145,19 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	restoreOffline := applyConfigOffline(cfg)
 	defer restoreOffline()
+	agentDir := cfg.EffectiveAgentDir()
+	cmdRes := resources.Resolve(resources.Options{
+		Config:      cfg,
+		WorkDir:     workDir,
+		Trusted:     trustedProject,
+		SkillPaths:  []string(resFlags.skillPaths),
+		NoSkills:    resFlags.noSkills,
+		PromptPaths: []string(resFlags.promptPaths),
+		NoPrompts:   resFlags.noPrompts,
+		ThemePaths:  []string(resFlags.themePaths),
+		NoThemes:    resFlags.noThemes,
+	})
+	printWarnings(streams, "we run", cmdRes.Warnings)
 	if strings.TrimSpace(modelsPatterns) == "" {
 		modelPatterns = cfg.EffectiveModelPatterns()
 	}
@@ -182,13 +204,19 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 1
 	}
 	redaction := redact.New(redactionOptionsForWorkspace(cfg, workDir))
+	if redactionPolicy != "" {
+		redaction.SetPolicy(redact.Policy(redactionPolicy))
+		if redactionPolicy == string(redact.PolicySend) {
+			fmt.Fprintln(streams.Stderr, "we run: warning: redaction policy send for this run (candidates are sent to the provider unmasked)")
+		}
+	}
 	redApprover := newCLIRedactionApprover(streams)
-	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
+	permSvc, err := perm.NewService(agentDir, workDir)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: permissions: %v\n", err)
 		return 1
 	}
-	auditRec, auditErr := audit.Open("")
+	auditRec, auditErr := audit.Open(auditDirFor(agentDir))
 	if auditErr != nil {
 		fmt.Fprintf(streams.Stderr, "we run: audit: %v\n", auditErr)
 	} else {
@@ -295,6 +323,11 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			return 0
 		}
 	}
+	if mode != "rpc" {
+		if expanded, ok := resources.ExpandCommand(prompt, cmdRes.Skills, cmdRes.Prompts, cfg.EnableSkillCommands); ok {
+			prompt = expanded
+		}
+	}
 	if mode != "rpc" && strings.TrimSpace(prompt) == "" {
 		fmt.Fprintln(streams.Stderr, "we run: missing prompt (usage: we run [flags] <prompt...>)")
 		return 2
@@ -313,7 +346,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 2
 	}
 	if strings.TrimSpace(model) != "" || strings.TrimSpace(provider) != "" {
-		_ = config.RecordLastModel(config.DefaultDir(), resolved.Ref)
+		_ = config.RecordLastModel(agentDir, resolved.Ref)
 	}
 	if baseURL != "" {
 		resolved.BaseURL = baseURL
@@ -345,7 +378,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	key := apiKey
 	if !previewRequest {
 		if key == "" {
-			resolvedKey, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+			resolvedKey, err := config.ResolveAPIKey(resolved, agentDir)
 			if err != nil {
 				fmt.Fprintf(streams.Stderr, "we run: resolve credentials: %v\n", err)
 				return 1
@@ -449,6 +482,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			Redaction:          redaction,
 			SystemPrompt:       systemText,
 			AppendSystemPrompt: appendText,
+			Skills:             resources.SkillCatalog(cmdRes.Skills),
 			Subagents:          subagents,
 			NoContextFiles:     noContext,
 			Thinking:           thinking,
@@ -468,12 +502,13 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 0
 	}
 	client, err := newProviderClient(cfg, llm.ProviderSpec{
-		API:     resolved.API,
-		BaseURL: resolved.BaseURL,
-		APIKey:  key,
-		Headers: resolved.Headers,
-		Proxy:   resolved.Proxy,
-		Timeout: llmTimeoutFromConfig(cfg),
+		API:         resolved.API,
+		BaseURL:     resolved.BaseURL,
+		APIKey:      key,
+		Headers:     resolved.Headers,
+		Proxy:       resolved.Proxy,
+		TLSInsecure: resolved.TLSInsecure,
+		Timeout:     llmTimeoutFromConfig(cfg),
 	}, resolved.Model)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
@@ -506,6 +541,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			compactionEnabled: cfg.Compaction.Enabled, contextWindow: resolved.ContextWindow,
 			compactionReserveTokens: cfg.Compaction.ReserveTokens, compactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
 			autoContinueAtUsageLimit: cfg.AutoContinueAtUsageLimit,
+			skills:                   cmdRes.Skills, prompts: cmdRes.Prompts,
+			enableSkillCommands: cfg.EnableSkillCommands,
+			skillCatalog:        resources.SkillCatalog(cmdRes.Skills),
 		}
 		return rs.run()
 	}
@@ -558,6 +596,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		RedactionPolicyUpdate: redactionPolicyUpdate(workDir),
 		SystemPrompt:          systemText,
 		AppendSystemPrompt:    appendText,
+		Skills:                resources.SkillCatalog(cmdRes.Skills),
 		Subagents:             subagents,
 		SubagentEvents: func() func(core.Event) {
 			if jsonOut != nil {
@@ -601,7 +640,13 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			}
 		}
 		if jsonOut != nil {
+			if strings.TrimSpace(res.Text) != "" {
+				jsonOut.emit("message", map[string]any{"role": "assistant", "text": res.Text, "partial": true})
+			}
 			jsonOut.emit("error", map[string]any{"source": "run", "message": err.Error(), "outcome": res.Outcome})
+		} else if strings.TrimSpace(res.Text) != "" {
+			// Keep the streamed partial answer visible before the error (TD-009).
+			fmt.Fprintln(streams.Stdout, res.Text)
 		}
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		return 1

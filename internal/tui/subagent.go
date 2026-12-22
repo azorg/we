@@ -33,6 +33,8 @@ type subagentViewLine struct {
 type subagentState struct {
 	info           core.SubagentInfo
 	usage          core.Usage
+	liveUsage      core.Usage
+	liveContext    int
 	lines          []string
 	toolEntries    []toolEntry
 	streamText     string
@@ -66,8 +68,8 @@ func (s *session) resetSubagents() {
 	s.subagents = nil
 	s.subagentOrder = nil
 	s.observing = ""
-	s.subPromptExpanded = false
-	s.subPromptRuleRow = 0
+	s.subPrompt = promptPanel{}
+	s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth = 0, 0, 0
 	s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
 	s.subBadgeFooterLine = 0
 	s.tabHits = nil
@@ -340,6 +342,7 @@ func (s *session) handleSubagentEvent(ev core.Event) {
 	case core.EventUsage:
 		st.usage = ev.Usage
 		st.info.Usage = ev.Usage
+		st.noteUsage(ev.Usage)
 	}
 	if s.picker == "subagents" {
 		s.refreshSubagentPicker("")
@@ -404,7 +407,7 @@ func (s *session) closeSubagentTab(id string) bool {
 		}
 	}
 	if len(s.subagentOrder) == 0 {
-		s.subPromptExpanded = false
+		s.subPrompt = promptPanel{}
 	}
 	if s.picker == "subagents" {
 		s.refreshSubagentPicker("")
@@ -431,70 +434,19 @@ func (s *session) closeActiveSubagentTab() bool {
 	return closed
 }
 
-// toggleSubagentPrompt expands or collapses the task prompt panel on the
-// observed subagent tab (REQ-TUI-035).
-func (s *session) toggleSubagentPrompt() {
-	if s.observing == "" {
-		return
-	}
-	s.subPromptExpanded = !s.subPromptExpanded
-}
-
-// subagentPromptRuleLine builds a full-width horizontal rule with an optional
-// left label ("expand"/"hide"/"prompt").
-func subagentPromptRuleLine(cols int, label string) string {
-	if cols < 1 {
-		return ""
-	}
-	if label == "" {
-		return strings.Repeat("─", cols)
-	}
-	prefix := "─ " + label + " "
-	if markdown.VisibleWidth(prefix) >= cols {
-		return markdown.Truncate(prefix, cols)
-	}
-	return prefix + strings.Repeat("─", cols-markdown.VisibleWidth(prefix))
-}
-
-// subagentPromptContentLines wraps the task prompt into visual lines bounded
-// by cols and maxLines (REQ-TUI-035).
-func (s *session) subagentPromptContentLines(st *subagentState, cols, maxLines int) []string {
+// subagentPromptContentLines renders the subagent task prompt for the prompt
+// panel (REQ-TUI-035), sharing the history renderer with the main panel
+// (REQ-TUI-042). A single task prompt has no numbering and the full text is
+// returned (scrolling happens in the panel window).
+func (s *session) subagentPromptContentLines(st *subagentState, cols int) []string {
 	prompt := ""
 	if st != nil {
 		prompt = st.info.Prompt
 	}
-	if cols < 1 {
-		cols = 1
+	if strings.TrimSpace(prompt) == "" {
+		return []string{"(no prompt)"}
 	}
-	var lines []string
-	for _, part := range strings.Split(strings.TrimRight(prompt, "\n"), "\n") {
-		part = sanitize(part)
-		if part == "" {
-			lines = append(lines, "")
-			continue
-		}
-		wrapped := markdown.Wrap(part, cols)
-		if len(wrapped) == 0 {
-			lines = append(lines, "")
-			continue
-		}
-		for _, wl := range wrapped {
-			lines = append(lines, markdown.Truncate(wl, cols))
-		}
-	}
-	if len(lines) == 0 || (len(lines) == 1 && strings.TrimSpace(prompt) == "") {
-		lines = []string{"(no prompt)"}
-	}
-	if maxLines > 0 && len(lines) > maxLines {
-		if maxLines == 1 {
-			return []string{fmt.Sprintf("… +%d more lines", len(lines))}
-		}
-		keep := maxLines - 1
-		out := append([]string(nil), lines[:keep]...)
-		out = append(out, fmt.Sprintf("… +%d more lines", len(lines)-keep))
-		return out
-	}
-	return lines
+	return promptPanelHistoryLines([]string{prompt}, cols)
 }
 
 func (s *session) subagentRunningCount() int {
@@ -588,16 +540,20 @@ func (s *session) subagentRateText(st *subagentState, now time.Time) string {
 func (s *session) subagentPickerItem(st *subagentState, now time.Time) string {
 	status := subagentStatus(st)
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s %s  %s  step:%d/%d  %s  RXtok:%s  TXtok:%s",
+	fmt.Fprintf(&b, "%s %s  %s  step:%d/%d  %s",
 		st.info.ID, subagentRole(st), status,
 		st.info.Step, st.info.MaxSteps,
 		formatSubagentElapsed(subagentElapsed(st, now)),
-		formatTokenCount(st.usage.OutputTokens),
-		formatTokenCount(st.usage.InputTokens),
 	)
+	// Metric order matches the main footer and observation footer
+	// (SPEC-T §2.1.9): rate first, then RXtok, TXtok, TX, RX, cost.
 	if rate := s.subagentRateText(st, now); rate != "" {
 		b.WriteString("  " + rate)
 	}
+	fmt.Fprintf(&b, "  RXtok:%s  TXtok:%s",
+		formatTokenCount(st.usage.OutputTokens),
+		formatTokenCount(st.usage.InputTokens),
+	)
 	if st.usage.RequestBytes > 0 || st.usage.ResponseBytes > 0 {
 		b.WriteString("  TX:" + bytesize.Format(int64(st.usage.RequestBytes)))
 		b.WriteString("  RX:" + bytesize.Format(int64(st.usage.ResponseBytes)))
@@ -670,6 +626,7 @@ func (s *session) selectSubagentTab(id string) {
 		return
 	}
 	s.observing = id
+	s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth = 0, 0, 0
 	s.resetScrollFollow()
 	if s.searchOpen {
 		s.searchIdx = 0
@@ -732,10 +689,40 @@ func (s *session) observationSubagent() *subagentState {
 	return s.subagentByID(s.observing)
 }
 
+// noteUsage records the context fill of the subagent's latest provider call
+// from a cumulative usage snapshot, mirroring the main footer
+// (SPEC-T §2.1.9): the delta against the previous snapshot is exactly one
+// call, so multi-step runs never sum the context of earlier steps.
+func (st *subagentState) noteUsage(u core.Usage) {
+	if fill := contextFillTokens(st.liveUsage, u); fill > 0 {
+		st.liveContext = fill
+	}
+	st.liveUsage = u
+}
+
+// subagentContextWindow returns the context window of the subagent model;
+// without a resolvable model the footer falls back to the default window
+// (the same 128K fallback as the main footer).
+func (s *session) subagentContextWindow(st *subagentState) int {
+	if ref := strings.TrimSpace(st.info.Model); ref != "" {
+		if r, err := s.cfg.Resolve(ref); err == nil && r.ContextWindow > 0 {
+			return r.ContextWindow
+		}
+	}
+	return DefaultContextWindow
+}
+
+// subagentContextText formats the subagent context fill for its tab footer
+// (REQ-TUI-032, SPEC-T §2.1.9): the subagent has its own agent and context.
+func (s *session) subagentContextText(st *subagentState) string {
+	return formatContextUsage(st.liveContext, s.subagentContextWindow(st))
+}
+
 // observationFooterLines builds the read-only subagent footer (full or
 // compact per SPEC-T §2.1.9).
 func (s *session) observationFooterLines(cols, rows int) []string {
 	s.subBadgeWidth = 0
+	s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth = 0, 0, 0
 	st := s.observationSubagent()
 	if st == nil {
 		return nil
@@ -752,11 +739,12 @@ func (s *session) fullObservationFooterLine1(st *subagentState, cols int) string
 		"sub":    {{"sub:", s.theme.Muted}, {st.info.ID, s.theme.Header}},
 		"role":   {{"  role:", s.theme.Muted}, {subagentRole(st), s.theme.Prompt}},
 		"model":  {{"  model:", s.theme.Muted}, {displayOr(st.info.Model, "-"), s.theme.Prompt}},
+		"ctx":    {{"  ctx:", s.theme.Muted}, {s.subagentContextText(st), s.theme.Text}},
 		"status": {{"  status:", s.theme.Muted}, {status, s.subagentStatusColor(status)}},
 		"step":   {{"  step:", s.theme.Muted}, {fmt.Sprintf("%d/%d", st.info.Step, st.info.MaxSteps), s.theme.Text}},
 		"time":   {{"  time:", s.theme.Muted}, {formatSubagentElapsed(subagentElapsed(st, time.Now())), s.theme.Text}},
 	}
-	order := []string{"sub", "role", "model", "status", "step", "time"}
+	order := []string{"sub", "role", "model", "ctx", "status", "step", "time"}
 	dropped := map[string]bool{}
 	width := func() int {
 		n := 0
@@ -781,13 +769,14 @@ func (s *session) fullObservationFooterLine1(st *subagentState, cols int) string
 	}
 	line := s.renderFooterLine(segs)
 	if markdown.VisibleWidth(line) > cols {
-		// Keep the mandatory sub/model/status fields visible by truncating the
-		// model value first; only fall back to whole-line truncation when even
-		// the fixed labels do not fit.
+		// Keep the mandatory sub/model/ctx/status fields visible by truncating
+		// the model value first; only fall back to whole-line truncation when
+		// even the fixed labels do not fit.
 		model := displayOr(st.info.Model, "-")
 		base := []footerSegment{
 			{"sub:", s.theme.Muted}, {st.info.ID, s.theme.Header},
 			{"  model:", s.theme.Muted}, {model, s.theme.Prompt},
+			{"  ctx:", s.theme.Muted}, {s.subagentContextText(st), s.theme.Text},
 			{"  status:", s.theme.Muted}, {status, s.subagentStatusColor(status)},
 		}
 		fixed := footerSegmentsWidth(base[:3]) + footerSegmentsWidth(base[4:])
@@ -804,11 +793,16 @@ func (s *session) fullObservationFooterLine1(st *subagentState, cols int) string
 
 func (s *session) fullObservationFooterLine2(st *subagentState, cols int) string {
 	now := time.Now()
+	s.subCloseHintCol, s.subCloseHintWidth = 0, 0
+	// Metric order matches the main footer and picker (SPEC-T §2.1.9,
+	// REQ-TUI-027/032): rate first, then RXtok, TXtok, TX, RX, cost.
 	required := []footerSegment{
 		{"RXtok:", s.theme.Muted}, {formatTokenCount(st.usage.OutputTokens), s.theme.Text},
 		{"  TXtok:", s.theme.Muted}, {formatTokenCount(st.usage.InputTokens), s.theme.Text},
 	}
-	hint := []footerSegment{{"  read-only  Esc:back  Alt+[/] tab", s.theme.Prompt}}
+	hintPrefix := []footerSegment{{"  read-only  Esc:back  Tab:next  ", s.theme.Prompt}}
+	hintLabel := []footerSegment{{"Alt+W:close", s.theme.Prompt}}
+	hint := append(append([]footerSegment(nil), hintPrefix...), hintLabel...)
 	type optionalGroup []footerSegment
 	var optional []optionalGroup
 	if st.usage.RequestBytes > 0 || st.usage.ResponseBytes > 0 {
@@ -817,28 +811,59 @@ func (s *session) fullObservationFooterLine2(st *subagentState, cols int) string
 			{"  RX:", s.theme.Muted}, {bytesize.Format(int64(st.usage.ResponseBytes)), s.theme.Text},
 		})
 	}
-	if rate := s.subagentRateText(st, now); rate != "" {
-		optional = append(optional, optionalGroup{{"  " + rate, s.theme.Text}})
-	}
 	if st.usage.CostKnown {
 		optional = append(optional, optionalGroup{
 			{"  cost:", s.theme.Muted}, {formatCost(st.usage), s.theme.Success},
 		})
 	}
-	used := footerSegmentsWidth(required) + footerSegmentsWidth(hint)
+	requiredWidth := footerSegmentsWidth(required)
+	hintWidth := footerSegmentsWidth(hint)
+	used := requiredWidth + hintWidth
+	rate := s.subagentRateText(st, now)
+	rateWidth := 0
+	if rate != "" {
+		// The rate is prepended before RXtok: two extra separator columns.
+		rateWidth = markdown.VisibleWidth(rate) + 2
+	}
+	rateChosen := false
+	if rateWidth > 0 && used+rateWidth <= cols {
+		rateChosen = true
+		used += rateWidth
+	}
 	var accepted []optionalGroup
+	acceptedWidth := 0
 	for _, g := range optional {
 		gw := footerSegmentsWidth(g)
 		if used+gw <= cols {
 			accepted = append(accepted, g)
 			used += gw
+			acceptedWidth += gw
 		}
 	}
-	segs := append([]footerSegment(nil), required...)
+	var segs []footerSegment
+	if rateChosen {
+		segs = append(segs, footerSegment{rate, s.theme.Text})
+		segs = append(segs, footerSegment{"  " + required[0].text, required[0].fg})
+		segs = append(segs, required[1:]...)
+		acceptedWidth += rateWidth
+	} else {
+		segs = append(segs, required...)
+	}
 	for _, g := range accepted {
 		segs = append(segs, g...)
 	}
 	segs = append(segs, hint...)
+	closeCol := requiredWidth + acceptedWidth + footerSegmentsWidth(hintPrefix) + 1
+	if closeCol <= cols {
+		width := footerSegmentsWidth(hintLabel)
+		if avail := cols - closeCol + 1; width > avail {
+			width = avail
+		}
+		if width > 0 {
+			s.subCloseHintCol = closeCol
+			s.subCloseHintWidth = width
+		}
+	}
 	line := s.renderFooterLine(segs)
 	if markdown.VisibleWidth(line) > cols {
 		line = truncateWithEllipsis(line, cols)
@@ -852,15 +877,24 @@ func (s *session) compactObservationFooterLine(st *subagentState, cols int) stri
 		{"sub:", s.theme.Muted}, {st.info.ID, s.theme.Header},
 		{" " + subagentRole(st) + " ", s.theme.Prompt},
 		{status, s.subagentStatusColor(status)},
+		{" ctx:", s.theme.Muted}, {s.subagentContextText(st), s.theme.Text},
 	}
-	rx := []footerSegment{{" RXtok:", s.theme.Muted}, {formatTokenCount(st.usage.OutputTokens), s.theme.Text}}
-	tx := []footerSegment{{" TXtok:", s.theme.Muted}, {formatTokenCount(st.usage.InputTokens), s.theme.Text}}
+	// Metric order matches the full footers (SPEC-T §2.1.9): rate first,
+	// then RXtok, TXtok; fields beyond the width are dropped from the tail.
+	var metrics [][]footerSegment
+	if rate := s.subagentRateText(st, time.Now()); rate != "" {
+		metrics = append(metrics, []footerSegment{{" " + rate, s.theme.Text}})
+	}
+	metrics = append(metrics,
+		[]footerSegment{{" RXtok:", s.theme.Muted}, {formatTokenCount(st.usage.OutputTokens), s.theme.Text}},
+		[]footerSegment{{" TXtok:", s.theme.Muted}, {formatTokenCount(st.usage.InputTokens), s.theme.Text}},
+	)
 	segs := append([]footerSegment(nil), prefix...)
-	if footerSegmentsWidth(segs)+footerSegmentsWidth(rx)+footerSegmentsWidth(tx) <= cols {
-		segs = append(segs, rx...)
-		segs = append(segs, tx...)
-	} else if footerSegmentsWidth(segs)+footerSegmentsWidth(rx) <= cols {
-		segs = append(segs, rx...)
+	for _, g := range metrics {
+		if footerSegmentsWidth(segs)+footerSegmentsWidth(g) > cols {
+			break
+		}
+		segs = append(segs, g...)
 	}
 	line := s.renderFooterLine(segs)
 	if markdown.VisibleWidth(line) > cols {

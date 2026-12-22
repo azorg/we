@@ -226,8 +226,11 @@ func TestCommandArgumentCompletions(t *testing.T) {
 		t.Errorf("/config config completions = %v, want none (removed token)", got)
 	}
 	hasValue(set("/redaction "), "status", "policy", "reset", "preview")
-	hasValue(set("/redaction policy "), "show", "set")
-	hasValue(set("/redaction policy set "), "ask", "mask", "send")
+	hasValue(set("/redaction policy "), "ask", "mask", "send")
+	hasValue(set("/redaction policy mask "), "session", "project", "global")
+	if got := hasValue(set("/redaction policy ")); got["show"] || got["set"] {
+		t.Errorf("/redaction policy completions must not offer show/set verbs: %v", got)
+	}
 	hasValue(set("/redaction reset "), "session", "project", "global", "all")
 	if got := set("/redaction status "); len(got) != 0 {
 		t.Errorf("/redaction status TUI completions = %v, want none (no --json in TUI)", got)

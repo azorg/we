@@ -99,7 +99,7 @@ streaming-декодер и идемпотентный `Mask`.
   `internal/tui` (`/redaction markers/style`, `/settings`/live reload).
 - SPEC: `REQ-SEC-044..047`, `AC-SEC-03`, `SPEC-B/C/D/F/H/Q`.
 - Документация: `IDEA.md` `I-20`, `FEATURES.md`, `FAQ.md` (раздел
-  «как маскировать чувствительную информацию»), `doc/manual/guide.ru/en`,
+  «как маскировать чувствительную информацию»), `doc/manual/manual.ru/en`,
   `doc/man/we.ru.1`/`we.1`, research 0008, план 0005, протокол
   `doc/ai/qa/0014.sensitive-data.md`.
 - Безопасность: vault не покидает процесс; экранирование не отключает

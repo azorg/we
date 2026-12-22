@@ -20,6 +20,6 @@
 → thinking  set thinking level
   auth  edit auth.yaml
 (1/2)
-dir:/tmp/we-golden-ws  git:-  model:m
-sess:memory  ctx:0.0%/128K  RXtok:0  TXtok:0  mode:chat  think:  rules:0
+dir:/tmp/we-golden-ws  git:-  model:m  ctx:0.0%/128K
+sess:memory  RXtok:0  TXtok:0  mode:chat  think:  rules:0
 cursor=18,4

@@ -1,0 +1,388 @@
+// File: "query.go"
+
+package idx
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// Stats returns the cache status for root.
+func Stats(root string) Status {
+	return Inspect(root)
+}
+
+// Text formats a status for CLI/tool/MCP output.
+func (s Status) Text() string {
+	built := "-"
+	if !s.Built.IsZero() {
+		built = s.Built.Format(timeLayout)
+	}
+	return fmt.Sprintf("root:     %s\nmodule:   %s\ncache:    %s (%d bytes)\nstate:    %s\nschema:   %d\ncommit:   %s\nbuilt:    %s\nfiles:    %d\ndecls:    %d\nsections: %d\ndocs:     %d\npackages: %d",
+		s.Root, s.Module, s.Cache, s.CacheBytes, s.State, s.SchemaVersion,
+		s.Commit, built, s.Files, s.Decls, s.Sections, s.Docs, s.Packages)
+}
+
+// NormalizeAction maps user/MCP action aliases to canonical actions.
+func NormalizeAction(action string) (string, error) {
+	a := strings.ToLower(strings.TrimSpace(action))
+	switch a {
+	case "search", "sym", "symbol", "refs", "file", "map", "docs", "stats":
+		if a == "symbol" {
+			a = "sym"
+		}
+		return a, nil
+	}
+	return "", fmt.Errorf("unknown idx action %q (search|sym|refs|file|map|docs|stats)", action)
+}
+
+// Run executes one index query against a fresh index.
+func Run(root, action, query string, limit int) (Response, error) {
+	act, err := NormalizeAction(action)
+	if err != nil {
+		return Response{}, err
+	}
+	if limit <= 0 {
+		limit = DefaultLimit
+	}
+	if limit > MaxLimit {
+		limit = MaxLimit
+	}
+	if act != "map" && act != "docs" && act != "stats" && strings.TrimSpace(query) == "" {
+		return Response{}, fmt.Errorf("idx %s requires a query", act)
+	}
+	idx, err := LoadFresh(root)
+	if err != nil {
+		return Response{}, err
+	}
+	resp := Response{Action: act, Query: strings.TrimSpace(query)}
+	switch act {
+	case "search":
+		resp.Hits = Search(idx, query, limit)
+	case "sym":
+		resp.Hits = Sym(idx, query, limit)
+	case "refs":
+		hits, rerr := Refs(idx.Root, idx, query, limit)
+		if rerr != nil {
+			return Response{}, rerr
+		}
+		resp.Hits = hits
+	case "file":
+		resp.Hits = File(idx, query, limit)
+	case "map":
+		resp.Hits = Map(idx, query, limit)
+	case "docs":
+		resp.Hits = Docs(idx, query, limit)
+	case "stats":
+		st := statusForIndex(idx)
+		resp.Stats = &st
+		return resp, nil
+	}
+	resp.Count = len(resp.Hits)
+	return resp, nil
+}
+
+// statusForIndex builds status metadata for a loaded index.
+func statusForIndex(idx *Index) Status {
+	st := Status{
+		Root: idx.Root, Module: idx.Module, State: "fresh",
+		SchemaVersion: idx.SchemaVersion, Commit: idx.Commit, Built: idx.Built,
+		Files: len(idx.Files), Decls: len(idx.Decls), Sections: len(idx.Sections),
+		Docs: len(idx.Docs), Packages: len(idx.Pkgs),
+	}
+	if cache, err := CachePath(idx.Root); err == nil {
+		st.Cache = cache
+		if info, serr := os.Stat(cache); serr == nil {
+			st.CacheBytes = info.Size()
+		}
+	}
+	return st
+}
+
+// Text formats a response for CLI/tool/MCP output.
+func (r Response) Text() string {
+	if r.Stats != nil {
+		return r.Stats.Text()
+	}
+	if len(r.Hits) == 0 {
+		return "no matches"
+	}
+	return FormatHits(r.Hits)
+}
+
+// TruncateOutput caps text at max bytes with an explicit marker.
+func TruncateOutput(text string, max int) string {
+	if max <= 0 || len(text) <= max {
+		return text
+	}
+	if max > len(text) {
+		max = len(text)
+	}
+	return text[:max] + "\n...[truncated]"
+}
+
+// declEnd returns the declaration end line (at least the start line).
+func declEnd(d Decl) int {
+	if d.End >= d.Line && d.End > 0 {
+		return d.End
+	}
+	return d.Line
+}
+
+// Search matches declarations and documents by case-insensitive substring.
+func Search(idx *Index, query string, limit int) []Hit {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" || idx == nil {
+		return nil
+	}
+	var out []Hit
+	for _, d := range idx.Decls {
+		if len(out) >= limit {
+			return out
+		}
+		if strings.Contains(strings.ToLower(d.Name), q) ||
+			strings.Contains(strings.ToLower(d.Doc), q) {
+			out = append(out, Hit{
+				Path: d.File, Start: d.Line, End: declEnd(d), Kind: d.Kind,
+				Name: RedactLine(d.Name), Recv: d.Recv, Doc: RedactLine(d.Doc),
+			})
+		}
+	}
+	for _, d := range idx.Docs {
+		if len(out) >= limit {
+			return out
+		}
+		if strings.Contains(strings.ToLower(d.Path), q) ||
+			strings.Contains(strings.ToLower(d.Title), q) {
+			out = append(out, Hit{
+				Path: d.Path, Start: 1, End: docEnd(d), Kind: "doc",
+				Title: RedactLine(d.Title), Lines: d.Lines,
+			})
+		}
+	}
+	return out
+}
+
+// Sym returns declarations of a symbol (exact name, else substring).
+func Sym(idx *Index, name string, limit int) []Hit {
+	name = strings.TrimSpace(name)
+	if name == "" || idx == nil {
+		return nil
+	}
+	exact := false
+	for _, d := range idx.Decls {
+		if d.Name == name {
+			exact = true
+			break
+		}
+	}
+	var out []Hit
+	for _, d := range idx.Decls {
+		if len(out) >= limit {
+			return out
+		}
+		if d.Name != name && (exact || !strings.Contains(d.Name, name)) {
+			continue
+		}
+		out = append(out, Hit{
+			Path: d.File, Start: d.Line, End: declEnd(d), Kind: d.Kind,
+			Name: RedactLine(d.Name), Recv: d.Recv, Doc: RedactLine(d.Doc),
+		})
+	}
+	return out
+}
+
+// Refs scans indexed files for lines mentioning name.
+func Refs(root string, idx *Index, name string, limit int) ([]Hit, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || idx == nil {
+		return nil, nil
+	}
+	var out []Hit
+	for _, f := range idx.Files {
+		if len(out) >= limit {
+			break
+		}
+		if f.Kind != "go" && f.Kind != "doc" {
+			continue
+		}
+		limitBytes := int64(MaxSourceBytes)
+		if f.Kind == "doc" {
+			limitBytes = MaxDocBytes
+		}
+		path := filepath.Join(root, filepath.FromSlash(f.Path))
+		data, err := readRegularFile(path, limitBytes)
+		if err != nil || len(data) == 0 {
+			continue
+		}
+		for i, line := range strings.Split(string(data), "\n") {
+			if !strings.Contains(line, name) {
+				continue
+			}
+			text := truncateText(strings.TrimSpace(line), maxRefLineBytes)
+			out = append(out, Hit{
+				Path: f.Path, Start: i + 1, End: i + 1, Line: i + 1,
+				Kind: "ref", Text: RedactLine(text),
+			})
+			if len(out) >= limit {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+// File returns declarations, sections and the document entry of matching files.
+func File(idx *Index, filter string, limit int) []Hit {
+	q := strings.ToLower(strings.TrimSpace(filter))
+	if q == "" || idx == nil {
+		return nil
+	}
+	var out []Hit
+	for _, d := range idx.Decls {
+		if len(out) >= limit {
+			return out
+		}
+		if !strings.Contains(strings.ToLower(d.File), q) {
+			continue
+		}
+		out = append(out, Hit{
+			Path: d.File, Start: d.Line, End: declEnd(d), Kind: d.Kind,
+			Name: RedactLine(d.Name), Recv: d.Recv, Doc: RedactLine(d.Doc),
+		})
+	}
+	for _, s := range idx.Sections {
+		if len(out) >= limit {
+			return out
+		}
+		if !strings.Contains(strings.ToLower(s.Path), q) {
+			continue
+		}
+		out = append(out, Hit{
+			Path: s.Path, Start: s.Start, End: s.End, Kind: "section",
+			Title: RedactLine(s.Title),
+		})
+	}
+	for _, d := range idx.Docs {
+		if len(out) >= limit {
+			return out
+		}
+		if !strings.Contains(strings.ToLower(d.Path), q) {
+			continue
+		}
+		out = append(out, Hit{
+			Path: d.Path, Start: 1, End: docEnd(d), Kind: "doc",
+			Title: RedactLine(d.Title), Lines: d.Lines,
+		})
+	}
+	return out
+}
+
+// Map returns the package map, optionally filtered by a package substring.
+func Map(idx *Index, filter string, limit int) []Hit {
+	q := strings.ToLower(strings.TrimSpace(filter))
+	if idx == nil {
+		return nil
+	}
+	var out []Hit
+	for _, p := range idx.Pkgs {
+		if len(out) >= limit {
+			break
+		}
+		short := shortPackage(p.Path, idx.Module)
+		if q != "" && !strings.Contains(strings.ToLower(short), q) &&
+			!strings.Contains(strings.ToLower(p.Path), q) {
+			continue
+		}
+		out = append(out, Hit{
+			Path: short, Package: p.Path, Kind: "package",
+			Files: p.Files, Tests: p.Tests, Lines: p.Lines,
+		})
+	}
+	return out
+}
+
+// Docs returns the document list filtered by path or title substring.
+func Docs(idx *Index, filter string, limit int) []Hit {
+	q := strings.ToLower(strings.TrimSpace(filter))
+	if idx == nil {
+		return nil
+	}
+	var out []Hit
+	for _, d := range idx.Docs {
+		if len(out) >= limit {
+			break
+		}
+		if q != "" && !strings.Contains(strings.ToLower(d.Path), q) &&
+			!strings.Contains(strings.ToLower(d.Title), q) {
+			continue
+		}
+		out = append(out, Hit{
+			Path: d.Path, Start: 1, End: docEnd(d), Kind: "doc",
+			Title: RedactLine(d.Title), Lines: d.Lines,
+		})
+	}
+	return out
+}
+
+// docEnd returns the last line of a document entry.
+func docEnd(d Doc) int {
+	if d.Lines > 0 {
+		return d.Lines
+	}
+	return 1
+}
+
+// FormatHits renders hits as compact text lines.
+func FormatHits(hits []Hit) string {
+	lines := make([]string, 0, len(hits))
+	for _, h := range hits {
+		var line string
+		switch h.Kind {
+		case "package":
+			line = fmt.Sprintf("%-40s files=%-3d tests=%-3d lines=%d",
+				h.Path, h.Files, h.Tests, h.Lines)
+		case "doc":
+			end := h.End
+			if end <= 0 {
+				end = docEnd(Doc{Lines: h.Lines})
+			}
+			line = fmt.Sprintf("%s:1-%d: doc %s", h.Path, end, h.Title)
+		case "section":
+			line = fmt.Sprintf("%s:%d-%d: section %s", h.Path, h.Start, h.End, h.Title)
+		case "ref":
+			lineNum := h.Line
+			if lineNum == 0 {
+				lineNum = h.Start
+			}
+			line = fmt.Sprintf("%s:%d: %s", h.Path, lineNum, h.Text)
+		default:
+			start := h.Start
+			if start == 0 {
+				start = h.Line
+			}
+			end := h.End
+			if end < start {
+				end = start
+			}
+			recv := ""
+			if h.Recv != "" {
+				recv = "(" + h.Recv + ")."
+			}
+			line = fmt.Sprintf("%s:%d-%d: %s %s%s",
+				h.Path, start, end, h.Kind, recv, h.Name)
+			if h.Doc != "" {
+				line += "  // " + truncateText(h.Doc, 70)
+				if len([]rune(h.Doc)) > 70 {
+					line += "..."
+				}
+			}
+		}
+		lines = append(lines, RedactLine(line))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// EOF: "query.go"

@@ -59,7 +59,10 @@ func TestPromptMarkersNavigationHalfPageAndSelection(t *testing.T) {
 	if s.scroll >= before {
 		t.Errorf("half page down did not decrease scroll: %d -> %d", before, s.scroll)
 	}
-	// Selection copy-on-select via screen coordinates.
+	// Selection copy-on-select via screen coordinates. The clipboard stays
+	// headless (no display, no clipboard utility), so copy emits OSC 52.
+	clipboardEnvIsolate(t)
+	t.Setenv("PATH", t.TempDir())
 	s.selection = textSelection{}
 	s.renderedAll = []string{"  hello world", "  second line"}
 	s.renderedStart = 0

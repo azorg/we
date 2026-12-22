@@ -250,10 +250,12 @@ const (
 )
 
 // RedactionCandidateSummary describes one kind of redaction candidate without
-// exposing its raw value.
+// exposing its raw value. Previews holds masked hints (first/last rune with
+// "***" in the middle) so the user can tell which values matched.
 type RedactionCandidateSummary struct {
-	Kind  string
-	Count int
+	Kind     string
+	Count    int
+	Previews []string
 }
 
 // RedactionRequest asks the user to decide how to handle redaction candidates
@@ -348,6 +350,19 @@ type SubagentRequest struct {
 // SubagentRunner executes a subagent task (frontend wiring, model resolution).
 type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, error)
 
+// SkillCatalogEntry describes one skill advertised to the model in the
+// system prompt <available_skills> catalog.
+type SkillCatalogEntry struct {
+	// Name is the skill name.
+	Name string
+
+	// Description is the skill description.
+	Description string
+
+	// Location is the path to the skill file the model can read.
+	Location string
+}
+
 // Options configures one agent loop run.
 type Options struct {
 	// WorkDir is the working directory for tools and context files.
@@ -373,6 +388,10 @@ type Options struct {
 	// AppendSystemPrompt is appended to the effective system prompt.
 	AppendSystemPrompt string
 
+	// Skills lists skills advertised in the system prompt catalog when a
+	// read tool is available.
+	Skills []SkillCatalogEntry
+
 	// NoContextFiles disables loading AGENTS.md/CLAUDE.md context files.
 	NoContextFiles bool
 
@@ -393,7 +412,8 @@ type Options struct {
 
 	// ExtensionEvent receives extension lifecycle/agent/tool events per
 	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
-	// context*, provider_*, tool_*); nil disables extension dispatch.
+	// context*, provider_*, tool_*, subagent_start/end); nil disables
+	// extension dispatch.
 	ExtensionEvent func(name string, payload map[string]any)
 
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;

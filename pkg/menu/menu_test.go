@@ -143,6 +143,34 @@ func TestTreePathsAliasesAndValidation(t *testing.T) {
 	}
 }
 
+// TestTreeAllowsAbsolutePathSegmentIDs pins workspace keys of redaction.yaml:
+// absolute paths are valid node IDs while ":" and whitespace stay rejected.
+func TestTreeAllowsAbsolutePathSegmentIDs(t *testing.T) {
+	tr := menu.NewTree()
+	if _, err := tr.AddBranch("redaction", "Redaction", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tr.AddSection("redaction", "projects", "Projects", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tr.AddSection("redaction:projects", "/tmp/we-ws", "/tmp/we-ws", ""); err != nil {
+		t.Fatalf("absolute path node id rejected: %v", err)
+	}
+	if _, err := tr.AddOption("redaction:projects./tmp/we-ws", "policy", "Policy", "", menu.ValueEnum); err != nil {
+		t.Fatal(err)
+	}
+	node, err := tr.Find("redaction:projects./tmp/we-ws.policy")
+	if err != nil || node == nil || node.Kind != menu.KindOption {
+		t.Fatalf("find absolute path leaf = %+v err=%v", node, err)
+	}
+	if _, err := tr.AddSection("redaction:projects", "bad:id", "Bad", ""); err == nil {
+		t.Fatal("colon in node id accepted")
+	}
+	if _, err := tr.AddSection("redaction:projects", "bad id", "Bad", ""); err == nil {
+		t.Fatal("space in node id accepted")
+	}
+}
+
 func TestSessionNavigationCycleEnterBackCancel(t *testing.T) {
 	tr := testTree(t)
 	src := &fakeSource{}

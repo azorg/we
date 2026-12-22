@@ -10,7 +10,6 @@ import (
 	"strings"
 
 	"github.com/azorg/we/internal/agent"
-	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/pkg/ext"
 )
 
@@ -39,7 +38,7 @@ func (s *session) resourceScope(path string) string {
 	if pathWithin(ws, path) {
 		return "project"
 	}
-	agentDir := config.DefaultDir()
+	agentDir := s.cfg.EffectiveAgentDir()
 	if agentDir != "" && pathWithin(agentDir, path) {
 		return "user"
 	}
@@ -103,7 +102,7 @@ func (s *session) contextResourceItems() []string {
 			dir = parent
 		}
 	}
-	agentDir := config.DefaultDir()
+	agentDir := s.cfg.EffectiveAgentDir()
 	var roleRoots []string
 	if s.projectTrusted() {
 		roleRoots = append(roleRoots, filepath.Join(ws, "agents"))
@@ -118,12 +117,41 @@ func (s *session) contextResourceItems() []string {
 	return items
 }
 
+// extensionInfosAt lists extensions at a manifest file, extension directory
+// or container directory.
+func extensionInfosAt(p string) []ext.Info {
+	info, err := os.Stat(p)
+	if err != nil {
+		return nil
+	}
+	if !info.IsDir() {
+		base := strings.ToLower(filepath.Base(p))
+		if base != "manifest.yaml" && base != "manifest.yml" && base != "manifest.json" {
+			return nil
+		}
+		p = filepath.Dir(p)
+	}
+	if _, err := os.Stat(ext.ManifestPath(p)); err == nil {
+		m, ds, err := ext.Lint(p)
+		if err != nil {
+			return nil
+		}
+		it := ext.Info{Name: m.Name, Version: m.Version, Runtime: m.Runtime, Path: p, Valid: len(ds) == 0, Entry: m.Entry}
+		if len(ds) > 0 {
+			it.ErrorText = ds[0].Message
+		}
+		return []ext.Info{it}
+	}
+	return ext.List(p)
+}
+
 // extensionResourceItems lists discovered/explicit extensions and MCP servers.
 func (s *session) extensionResourceItems() []string {
 	if s.opts.NoTools {
 		return nil
 	}
-	agentDir := config.DefaultDir()
+	cfgRes := s.cfg.ResolveResources()
+	agentDir := cfgRes.AgentDir
 	ws := s.opts.WorkDir
 	if ws == "" {
 		ws = "."
@@ -153,49 +181,37 @@ func (s *session) extensionResourceItems() []string {
 	if !s.opts.NoExtensions {
 		type rootSpec struct{ dir, scope string }
 		roots := []rootSpec{}
-		if agentDir != "" {
-			roots = append(roots, rootSpec{filepath.Join(agentDir, "ext"), "user"})
+		if cfgRes.ExtensionDir != "" {
+			roots = append(roots, rootSpec{cfgRes.ExtensionDir, "user"})
+		}
+		for _, dir := range cfgRes.ExtensionRoots {
+			roots = append(roots, rootSpec{dir, s.resourceScope(dir)})
 		}
 		if s.projectTrusted() {
 			roots = append(roots, rootSpec{filepath.Join(ws, ".we", "ext"), "project"})
 		}
 		for _, root := range roots {
 			for _, it := range ext.List(root.dir) {
-				if !it.Valid || !ext.IsEnabled(agentDir, it.Name) {
+				if !it.Valid || !ext.ExtensionEnabled(agentDir, it.Name, cfgRes.Enabled, cfgRes.Disabled) {
 					continue
 				}
 				add(root.scope, it.Name, it.Runtime, "ext")
 			}
 		}
+		for _, p := range cfgRes.ExtensionPaths {
+			for _, it := range extensionInfosAt(p) {
+				if !it.Valid || !ext.ExtensionEnabled(agentDir, it.Name, cfgRes.Enabled, cfgRes.Disabled) {
+					continue
+				}
+				add(s.resourceScope(it.Path), it.Name, it.Runtime, "ext")
+			}
+		}
 	}
-	for _, raw := range s.opts.ExtensionPaths {
-		p := strings.TrimSpace(raw)
-		if p == "" {
-			continue
-		}
-		info, err := os.Stat(p)
-		if err != nil {
-			continue
-		}
-		dir := p
-		if !info.IsDir() {
-			base := strings.ToLower(filepath.Base(p))
-			if base == "manifest.yaml" || base == "manifest.yml" || base == "manifest.json" {
-				dir = filepath.Dir(p)
-			} else {
-				continue
-			}
-		}
-		scope := s.resourceScope(dir)
-		if _, err := os.Stat(ext.ManifestPath(dir)); err == nil {
-			if m, err := ext.LoadManifest(ext.ManifestPath(dir)); err == nil {
-				add(scope, m.Name, m.Runtime, "ext")
-			}
-			continue
-		}
-		for _, it := range ext.List(dir) {
+	explicitPaths := append(append([]string(nil), cfgRes.DeclaredExtensionPaths...), s.opts.ExtensionPaths...)
+	for _, p := range explicitPaths {
+		for _, it := range extensionInfosAt(p) {
 			if it.Valid {
-				add(scope, it.Name, it.Runtime, "ext")
+				add(s.resourceScope(it.Path), it.Name, it.Runtime, "ext")
 			}
 		}
 	}

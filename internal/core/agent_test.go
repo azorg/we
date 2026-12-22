@@ -269,11 +269,14 @@ func TestAgentExtensionEventsCoverage(t *testing.T) {
 		"context_with_system", "before_provider_request", "after_provider_response",
 		"message_start", "message_end", "turn_end", "tool_call",
 		"tool_execution_start", "tool_execution_update", "tool_result",
-		"tool_execution_end", "agent_end",
+		"tool_execution_end", "agent_end", "agent_settled",
 	} {
 		if seen[want] == 0 {
 			t.Errorf("missing extension event %q (got %v)", want, names)
 		}
+	}
+	if len(names) < 2 || names[len(names)-2] != "agent_end" || names[len(names)-1] != "agent_settled" {
+		t.Errorf("final extension events = %v, want ... agent_end, agent_settled", names)
 	}
 }
 

@@ -16,6 +16,23 @@ GO           ?= go
 PY           ?= python3
 GO_FILES     := $(shell find . -name '*.go' -not -path './.git/*' -not -path './dist/*' 2>/dev/null)
 
+# Install layout (FHS, `make install`/`make uninstall`, root only).
+PREFIX           ?= /usr/local
+DESTDIR          ?=
+INSTALL          ?= install
+INSTALL_PROG     ?= $(INSTALL) -m 0755
+INSTALL_DATA     ?= $(INSTALL) -m 0644
+BINDIR           ?= $(DESTDIR)$(PREFIX)/bin
+DATADIR          ?= $(DESTDIR)$(PREFIX)/share/$(PROJECT)
+MANDIR           ?= $(DESTDIR)$(PREFIX)/share/man/man1
+DOCDIR           ?= $(DESTDIR)$(PREFIX)/share/doc/$(PROJECT)
+MCP_BINS         := $(PROJECT)-mcp-firefox $(PROJECT)-mcp-chromium
+EXTENSIONS       := $(sort $(patsubst %/,%,$(wildcard extensions/*/)))
+SKILLS           := $(sort $(patsubst %/,%,$(wildcard .agents/skills/*/)))
+MAN_PAGES        := $(sort $(wildcard doc/man/*.1))
+DOC_FILES        := README.md README.en.md FAQ.md FEATURES.md IDEA.md LICENSE
+MANUAL_FILES     := $(sort $(wildcard doc/manual/*.md))
+
 export LC_ALL = C
 .DEFAULT_GOAL := build
 
@@ -24,7 +41,8 @@ export LC_ALL = C
         clean idea-pdf idea-check features-pdf \
         build-mcp-firefox test-mcp-firefox build-mcp-chromium test-mcp-chromium \
         docs hooks check-external code-docrefs blanklines-check readme readme-check \
-        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check glossary-check index index-test secdev-check safe-go-scan fuzz-smoke config-matrix-check textual-toolcall-check
+        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check index index-check index-test secdev-check safe-go-scan fuzz-smoke config-matrix-check textual-toolcall-check \
+        install uninstall root-check
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -33,7 +51,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check commands-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-test go-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -57,6 +75,13 @@ parity: ## parity matrix gate (AC-COMPAT-001: classified rows, no open items)
 
 commands-check: ## TUI command registry vs SPEC-V/manual/man/help golden
 	@bash scripts/commands-check.sh .
+
+command-map-check: ## SPEC-W drift gate: command trees, W-BIND structs, get/set verb rejection
+	@$(GO) test ./internal/cmd ./internal/tui -run 'TestCommandMap|TestFileCommandsRejectGetSetVerbs|TestRedactionPolicyGrammarRejectsVerbs' -count=1
+
+config-coverage-check: ## config option accessibility gate (INV-CFG-002, W-REQ-14): leaves, completion, operations, live matrix
+	@$(GO) test ./internal/config ./internal/cmd ./internal/tui -run 'TestConfigCoverage' -count=1
+	@$(GO) run ./tools/configcoverage -root .
 
 docs-i18n-check: ## RU/EN docs pairs, structure, fences/tables/keys/links
 	@bash scripts/check-docs-i18n.sh --root .
@@ -208,13 +233,16 @@ arch-check: ## architecture boundary gate (doc/ai/quality/ARCH-RULES.tsv)
 sast-gate: ## secret scan and SAST baseline gate
 	@bash scripts/sast-gate.sh
 
-# index - code and documentation index for agents (tools/weidx):
+# index - code and documentation index for agents (internal/idx, we idx):
 # cache outside git, maps doc/ai/index/{PACKAGES,DOCS}.txt - in git.
-index: ## rebuild code/docs index (tools/weidx, doc/ai/index)
-	@$(GO) run ./tools/weidx index
+index: ## rebuild code/docs index (we idx build --maps, doc/ai/index)
+	@$(GO) run ./cmd/we idx build --maps
 
-index-test: ## weidx unit tests
-	@$(GO) test ./tools/weidx
+index-check: ## verify static index maps match the tree (no writes; indexmaps)
+	@$(GO) run ./tools/indexmaps -root .
+
+index-test: ## internal/idx unit tests
+	@$(GO) test ./internal/idx
 
 secdev-check: ## secure development artifacts, checklist and skills gate
 	@$(PY) scripts/secdev-check.py --root .
@@ -255,6 +283,54 @@ docs: ## release documents (TXT/ODT/PDF) and man pages RU/EN
 
 hooks: ## install git hooks (.githooks)
 	@bash scripts/install-hooks.sh
+
+root-check: ## require root (uid 0) for install/uninstall
+	@if [ "$$(id -u)" -ne 0 ]; then \
+		echo "root-check: root privileges required (uid 0); run with sudo" >&2; \
+		exit 1; \
+	fi
+
+install: root-check build build-mcp-firefox build-mcp-chromium ## install we, MCP servers, extensions, skills, man pages, docs (root)
+	@if [ "$$(id -u)" -ne 0 ]; then \
+		echo "install: root privileges required (uid 0); run with sudo" >&2; \
+		exit 1; \
+	fi
+	@$(INSTALL) -d "$(BINDIR)" "$(DATADIR)/extensions" "$(DATADIR)/skills" \
+		"$(MANDIR)" "$(DOCDIR)/manual"
+	@$(INSTALL_PROG) bin/$(PROJECT) "$(BINDIR)/$(PROJECT)"
+	@for b in $(MCP_BINS); do \
+		$(INSTALL) -m 0755 "bin/$$b" "$(BINDIR)/$$b"; \
+	done
+	@for d in $(EXTENSIONS); do \
+		rm -rf "$(DATADIR)/extensions/$$(basename $$d)"; \
+		cp -R "$$d" "$(DATADIR)/extensions/"; \
+		echo "installed extension: $$(basename $$d)"; \
+	done
+	@for d in $(SKILLS); do \
+		rm -rf "$(DATADIR)/skills/$$(basename $$d)"; \
+		cp -R "$$d" "$(DATADIR)/skills/"; \
+		echo "installed skill: $$(basename $$d)"; \
+	done
+	@$(INSTALL_DATA) $(MAN_PAGES) "$(MANDIR)/"
+	@$(INSTALL_DATA) $(DOC_FILES) "$(DOCDIR)/"
+	@$(INSTALL_DATA) $(MANUAL_FILES) "$(DOCDIR)/manual/"
+	@echo "install: ok (prefix $(PREFIX), destdir $(DESTDIR))"
+
+uninstall: root-check ## remove installed we files (root)
+	@if [ "$$(id -u)" -ne 0 ]; then \
+		echo "uninstall: root privileges required (uid 0); run with sudo" >&2; \
+		exit 1; \
+	fi
+	@rm -f "$(BINDIR)/$(PROJECT)"
+	@for b in $(MCP_BINS); do rm -f "$(BINDIR)/$$b"; done
+	@for d in $(EXTENSIONS); do rm -rf "$(DATADIR)/extensions/$$(basename $$d)"; done
+	@for d in $(SKILLS); do rm -rf "$(DATADIR)/skills/$$(basename $$d)"; done
+	@rmdir "$(DATADIR)/extensions" "$(DATADIR)/skills" 2>/dev/null || true
+	@rm -f $(addprefix $(MANDIR)/,$(notdir $(MAN_PAGES)))
+	@rm -f $(addprefix $(DOCDIR)/,$(notdir $(DOC_FILES)))
+	@rm -f $(addprefix $(DOCDIR)/manual/,$(notdir $(MANUAL_FILES)))
+	@rmdir "$(DOCDIR)/manual" "$(DOCDIR)" "$(DATADIR)" 2>/dev/null || true
+	@echo "uninstall: ok (prefix $(PREFIX), destdir $(DESTDIR))"
 
 clean: ## remove build artifacts
 	@rm -rf bin dist

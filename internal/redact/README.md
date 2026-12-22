@@ -9,6 +9,7 @@ import "github.com/azorg/we/internal/redact"
 ## Index
 
 - [Constants](#constants)
+- [func PreviewValue](#PreviewValue)
 - [type Candidate](#Candidate)
 - [type Engine](#Engine)
   - [func New](#New)
@@ -64,6 +65,18 @@ const (
 	// DefaultEnabled keeps masking enabled when Options is zero.
 	DefaultEnabled = true
 )
+```
+
+<a name="PreviewValue"></a>
+## func [PreviewValue](<preview.go#L15-L25>)
+
+PreviewValue returns a masked hint for value: the first and last rune with
+the middle replaced by "***"; short values keep only the first rune. The
+result never contains the full raw value and is meant for interactive
+redaction prompts (BUG 0063).
+
+```go
+func PreviewValue(value string) string
 ```
 
 <a name="Candidate"></a>

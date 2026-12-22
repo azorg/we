@@ -10,7 +10,9 @@ import (
 	"github.com/azorg/we/pkg/menu"
 )
 
-// Branch names are the seven top-level configuration/state files.
+// Branch names are the top-level configuration/state files; config.yaml,
+// models.yaml, keybindings.yaml, mcp.yaml, permissions.yaml, trust.yaml and
+// auth.yaml form the static menu tree, redaction.yaml has a dynamic tree.
 const (
 	// BranchConfig maps to config.yaml.
 	BranchConfig = "config"
@@ -26,6 +28,8 @@ const (
 	BranchTrust = "trust"
 	// BranchAuth maps to auth.yaml.
 	BranchAuth = "auth"
+	// BranchRedaction maps to redaction.yaml.
+	BranchRedaction = "redaction"
 )
 
 // BranchFiles maps each menu branch to its configuration/state file name.
@@ -37,6 +41,7 @@ var BranchFiles = map[string]string{
 	BranchPermissions: "permissions.yaml",
 	BranchTrust:       "trust.yaml",
 	BranchAuth:        "auth.yaml",
+	BranchRedaction:   RedactionPolicyFileName,
 }
 
 // BranchFile returns the configuration/state file name for a branch.
@@ -153,7 +158,6 @@ func BuildMenuTree() *menu.Tree {
 
 	addOption(BranchConfig, "defaultProvider", "Default provider", "fallback provider for bare model references", menu.ValueString, false, true, false)
 	addOption(BranchConfig, "defaultThinkingLevel", "Default thinking level", "default thinking level when no model suffix or flag is set", menu.ValueEnum, false, true, false)
-	addOption(BranchConfig, "models", "Model patterns", "model patterns (alias of enabledModels)", menu.ValueList, false, true, false)
 	addOption(BranchConfig, "thinkingBudgets", "Thinking budgets", "custom token budgets per thinking level (level=tokens)", menu.ValueMap, false, true, false)
 	addOption(BranchConfig, "modelThinkingLevels", "Model thinking levels", "per-model thinking levels (provider/model=level)", menu.ValueMap, false, true, false)
 	addOption(BranchConfig, "enabledModels", "Enabled models", "model patterns for CLI/TUI model cycling", menu.ValueList, false, true, false)
@@ -235,6 +239,7 @@ func BuildMenuTree() *menu.Tree {
 	addOption("config:timeout", "requestMs", "Request ms", "provider request timeout in milliseconds", menu.ValueInt, false, true, false)
 	addOption("config:timeout", "connectMs", "Connect ms", "connection timeout in milliseconds", menu.ValueInt, false, true, false)
 	addOption("config:timeout", "idleMs", "Idle ms", "HTTP idle timeout in milliseconds", menu.ValueInt, false, true, false)
+	addOption("config:timeout", "headerMaxMs", "Header max ms", "maximum streaming response-header timeout in milliseconds", menu.ValueInt, false, true, false)
 
 	addSection(BranchConfig, "images", "Images", "image attachment handling", false, true)
 	addOption("config:images", "autoResize", "Auto resize", "resize large images for model compatibility", menu.ValueBool, false, true, false)
@@ -286,6 +291,7 @@ func BuildMenuTree() *menu.Tree {
 		{"auth-ref", "Auth reference", "credential entry name in auth.yaml", menu.ValueString, false},
 		{"api-key-env", "API key env", "environment variable holding credential", menu.ValueString, false},
 		{"proxy", "Proxy", "provider HTTP/SOCKS5 proxy: http://user:password@host:port or socks5://user:password@host:port (anonymous omits credentials; default ports 3128/1080; empty inherits global http-proxy; not needed by default)", menu.ValueString, true},
+		{"tls-insecure", "TLS insecure", "disable TLS certificate verification for this provider LLM requests (explicit opt-in for a self-signed gateway; default false; inherited by models; no global switch)", menu.ValueBool, false},
 		{"headers", "Headers", "extra HTTP headers (sensitive values)", menu.ValueMap, true},
 	} {
 		addOption("models:providers.<name>", id.id, id.title, id.desc, id.kind, false, true, id.sensitive)
@@ -311,6 +317,13 @@ func BuildMenuTree() *menu.Tree {
 		{"add", "Add server", "add an MCP server"},
 		{"edit", "Edit server", "edit an MCP server"},
 		{"remove", "Remove server", "remove an MCP server"},
+		{"enable", "Enable server", "enable an MCP server entry"},
+		{"disable", "Disable server", "disable an MCP server entry"},
+		{"expose", "Expose tools", "set the tool exposure of an MCP server"},
+		{"probe", "Probe server", "initialize an MCP server and list its tools"},
+		{"call", "Call tool", "call one tool of an MCP server"},
+		{"login", "Login", "run the OAuth sign-in flow for a server"},
+		{"logout", "Logout", "remove stored OAuth credentials of a server"},
 	} {
 		addOperation(BranchMCP, op.id, op.title, op.desc)
 	}
@@ -332,6 +345,7 @@ func BuildMenuTree() *menu.Tree {
 		{"deny", "Deny", "grant a deny rule"},
 		{"revoke", "Revoke", "remove matching rules"},
 		{"reset", "Reset", "remove all rules in a scope"},
+		{"mode", "Mode", "show or set the permission mode"},
 		{"read-all", "Read-all directive", "grant the read-all directive"},
 		{"all", "All directive", "grant the all directive"},
 	} {
@@ -394,6 +408,46 @@ func BuildMenuTree() *menu.Tree {
 	return tr
 }
 
+// BuildRedactionMenuTree constructs the schema-addressed menu tree of
+// redaction.yaml: the command operations plus one projects.<workspace>.policy
+// leaf for every stored workspace and for the current workspace (D-130 §5.2).
+func BuildRedactionMenuTree(dir, workspace string) *menu.Tree {
+	tr := menu.NewTree()
+	must := func(node *menu.Node, err error) *menu.Node {
+		if err != nil {
+			panic(fmt.Sprintf("config: build redaction menu tree: %v", err))
+		}
+		return node
+	}
+	if _, err := tr.AddBranch(BranchRedaction, "Redaction", "redaction.yaml: workspace-scope policy decisions"); err != nil {
+		panic(fmt.Sprintf("config: build redaction menu tree: %v", err))
+	}
+	for _, op := range []struct{ id, title, desc string }{
+		{"status", "Status", "show effective redaction status"},
+		{"policy", "Policy", "show the effective redaction policy"},
+		{"reset", "Reset", "reset the workspace redaction policy"},
+		{"preview", "Preview", "mask text for the provider without sending it"},
+	} {
+		must(tr.Add(BranchRedaction, menu.Node{
+			ID: op.id, Kind: menu.KindOperation, Title: op.title, Description: op.desc, Live: true,
+		}))
+	}
+	must(tr.AddSection(BranchRedaction, "projects", "Projects", "workspace-scope redaction policies"))
+	for _, ws := range redactionPolicyWorkspaces(dir, workspace) {
+		must(tr.Add(BranchRedaction+":projects", menu.Node{
+			ID: ws, Kind: menu.KindSection, Title: ws, Description: "workspace redaction policy entry", Live: true,
+		}))
+		must(tr.Add(BranchRedaction+":projects."+ws, menu.Node{
+			ID: "policy", Kind: menu.KindOption, ValueKind: menu.ValueEnum, Title: "Policy",
+			Description: "redaction policy for this workspace: ask, mask or send", Live: true,
+		}))
+	}
+	if err := tr.Validate(); err != nil {
+		panic(fmt.Sprintf("config: invalid redaction menu tree: %v", err))
+	}
+	return tr
+}
+
 type optionSpec struct {
 	id        string
 	title     string
@@ -428,6 +482,7 @@ func modelTreeOptions() []optionSpec {
 		{"auth-ref", "Auth reference", "credential entry override", menu.ValueString, false},
 		{"api-key-env", "API key env", "credential env override", menu.ValueString, false},
 		{"proxy", "Proxy", "model HTTP/SOCKS5 proxy: http://user:password@host:port or socks5://user:password@host:port (anonymous omits credentials; default ports 3128/1080; empty inherits provider/global http-proxy; priority model > provider > global; not needed by default)", menu.ValueString, true},
+		{"tls-insecure", "TLS insecure", "disable TLS certificate verification for this model LLM requests (explicit opt-in for a self-signed gateway; default false; effective value is provider OR model)", menu.ValueBool, false},
 		{"headers", "Headers", "extra HTTP headers (sensitive values)", menu.ValueMap, true},
 		{"context-window", "Context window", "model context size in tokens", menu.ValueInt, false},
 		{"max-tokens", "Max tokens", "model output limit", menu.ValueInt, false},

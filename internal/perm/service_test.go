@@ -263,10 +263,10 @@ func Test_ParseDirectivesAndModeAliases(t *testing.T) {
 		}
 	}
 	dir, ok := ParseDirective("read-all")
-	if !ok || dir.Name != DirectiveReadAll || dir.Resource != DirectiveResource || len(dir.Tools) != 4 {
+	if !ok || dir.Name != DirectiveReadAll || dir.Resource != DirectiveResource || len(dir.Tools) != 5 {
 		t.Fatalf("read-all directive = %+v ok=%v", dir, ok)
 	}
-	for _, tool := range []string{"read", "grep", "find", "ls"} {
+	for _, tool := range []string{"read", "grep", "find", "ls", "idx"} {
 		found := false
 		for _, got := range dir.Tools {
 			if got == tool {
@@ -278,7 +278,7 @@ func Test_ParseDirectivesAndModeAliases(t *testing.T) {
 		}
 	}
 	allDir, ok := ParseDirective("all")
-	if !ok || allDir.Name != DirectiveAll || allDir.Resource != DirectiveResource || len(allDir.Tools) != 7 {
+	if !ok || allDir.Name != DirectiveAll || allDir.Resource != DirectiveResource || len(allDir.Tools) != 8 {
 		t.Fatalf("all directive = %+v ok=%v", allDir, ok)
 	}
 	if _, ok := ParseDirective("bogus"); ok {
@@ -294,7 +294,7 @@ func Test_ServiceGrantRevokeDirectives(t *testing.T) {
 		t.Fatal(err)
 	}
 	rules, err := svc.GrantDirective(Project, "read-all", "", Allow)
-	if err != nil || len(rules) != 4 {
+	if err != nil || len(rules) != 5 {
 		t.Fatalf("GrantDirective read-all = %d rules err=%v", len(rules), err)
 	}
 	for _, rule := range rules {
@@ -302,7 +302,7 @@ func Test_ServiceGrantRevokeDirectives(t *testing.T) {
 			t.Errorf("read-all rule = %+v", rule)
 		}
 	}
-	for _, tool := range []string{"read", "grep", "find", "ls"} {
+	for _, tool := range []string{"read", "grep", "find", "ls", "idx"} {
 		if eff, _, matched := svc.Decide(tool, "src/nested/file.txt"); !matched || eff != Allow {
 			t.Errorf("%s subtree decide = %q matched=%v", tool, eff, matched)
 		}
@@ -323,7 +323,7 @@ func Test_ServiceGrantRevokeDirectives(t *testing.T) {
 	}
 	// Custom resource restricts the expanded rules.
 	custom, err := svc2.GrantDirective(Session, "read-all", "src/**", Allow)
-	if err != nil || len(custom) != 4 || custom[0].Resource != "src/**" {
+	if err != nil || len(custom) != 5 || custom[0].Resource != "src/**" {
 		t.Fatalf("custom read-all = %+v err=%v", custom, err)
 	}
 	// Deny directive wins over allow rules and covers all built-in tools.
@@ -335,8 +335,8 @@ func Test_ServiceGrantRevokeDirectives(t *testing.T) {
 	}
 	// Revoke all removes project read-all and deny-all directive rules.
 	removed, err := svc2.RevokeDirective(Project, "all", "")
-	if err != nil || removed != 11 {
-		t.Errorf("RevokeDirective project all = %d err=%v, want 11", removed, err)
+	if err != nil || removed != 13 {
+		t.Errorf("RevokeDirective project all = %d err=%v, want 13", removed, err)
 	}
 	if _, _, matched := svc2.Decide("find", "deep/dir"); matched {
 		t.Errorf("revoked read-all still matches")
@@ -352,7 +352,7 @@ func Test_ServiceGrantRevokeDirectives(t *testing.T) {
 		t.Errorf("user all write decide = %q matched=%v", eff, matched)
 	}
 	removed, err = svc2.RevokeDirective(User, "all", "")
-	if err != nil || removed != 7 {
+	if err != nil || removed != 8 {
 		t.Errorf("RevokeDirective user all = %d err=%v", removed, err)
 	}
 	if _, _, matched := svc2.Decide("bash", "echo hi"); matched {

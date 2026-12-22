@@ -178,6 +178,8 @@ func (s *session) handleSessionPickerByte(b byte) bool {
 				if s.sess != nil && s.sess.Header.ID == id {
 					s.sess = nil
 					s.history = nil
+					s.syncPromptHistory()
+					s.resetMainPromptPanel()
 				}
 				s.refreshSessionPicker()
 			}
@@ -378,10 +380,13 @@ func (s *session) handleSessionPickerKey(key string) bool {
 
 func (s *session) sessionPickerPanelLines(cols, rows int) []string {
 	label := "session> "
+	// Panel rows are editor input: they must fit the editor wrap width
+	// (REQ-TUI-015) so no row is split into a wrapped orphan.
+	wrap := pickerPanelWrap(cols)
 	if len(s.pickerItems) == 0 {
-		lines := []string{truncateWithEllipsis(label+fmt.Sprintf("query=%q no matches", s.pickerSessionQuery), cols)}
+		lines := []string{truncateWithEllipsis(label+fmt.Sprintf("query=%q no matches", s.pickerSessionQuery), wrap)}
 		if s.pickerNotice != "" && len(lines) < len(lines)+1 {
-			lines = append(lines, truncateWithEllipsis(s.pickerNotice, cols))
+			lines = append(lines, truncateWithEllipsis(s.pickerNotice, wrap))
 		}
 		return lines
 	}
@@ -397,7 +402,7 @@ func (s *session) sessionPickerPanelLines(cols, rows int) []string {
 		scope = "current"
 	}
 	status := fmt.Sprintf("%s%d/%d %s query=%q scope=%s named=%v sort=%s", label, idx+1, len(s.pickerItems), s.pickerItems[idx], s.pickerSessionQuery, scope, s.pickerSessionNamed, s.pickerSessionSort)
-	header := truncateWithEllipsis(status, cols)
+	header := truncateWithEllipsis(status, wrap)
 	maxHeight := rows / maxPopupHeightDivisor
 	if maxHeight < minPopupHeight {
 		maxHeight = minPopupHeight
@@ -419,14 +424,14 @@ func (s *session) sessionPickerPanelLines(cols, rows int) []string {
 	}
 	lines := []string{header}
 	if s.pickerNotice != "" {
-		lines = append(lines, truncateWithEllipsis(s.pickerNotice, cols))
+		lines = append(lines, truncateWithEllipsis(s.pickerNotice, wrap))
 	}
 	for i := start; i < end; i++ {
 		mark := "  "
 		if i == idx {
 			mark = "→ "
 		}
-		lines = append(lines, mark+truncateWithEllipsis(s.pickerItems[i], cols-2))
+		lines = append(lines, mark+truncateWithEllipsis(s.pickerItems[i], pickerPanelItemWidth(wrap)))
 	}
 	return lines
 }

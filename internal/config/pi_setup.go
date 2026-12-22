@@ -236,6 +236,10 @@ func applyExtendedSetupKey(c *Config, key, raw string) (bool, error) {
 		if err := setInt(&c.Timeout.IdleMs, 0, true); err != nil {
 			return true, err
 		}
+	case "timeout.headerMaxMs":
+		if err := setInt(&c.Timeout.HeaderMaxMs, 0, true); err != nil {
+			return true, err
+		}
 	case "offline":
 		if err := setBool(&c.Offline); err != nil {
 			return true, err
@@ -501,6 +505,8 @@ func extendedSetupValue(cfg Config, key string) (string, bool) {
 		return intStr(cfg.Timeout.ConnectMs), true
 	case "timeout.idleMs":
 		return intStr(cfg.Timeout.IdleMs), true
+	case "timeout.headerMaxMs":
+		return intStr(cfg.Timeout.HeaderMaxMs), true
 	case "offline":
 		return boolStr(cfg.Offline), true
 	case "telemetry":
@@ -674,6 +680,8 @@ func unsetExtendedSetupKey(c *Config, key string) (bool, error) {
 		c.Timeout.ConnectMs = def.Timeout.ConnectMs
 	case "timeout.idleMs":
 		c.Timeout.IdleMs = def.Timeout.IdleMs
+	case "timeout.headerMaxMs":
+		c.Timeout.HeaderMaxMs = def.Timeout.HeaderMaxMs
 	case "offline":
 		c.Offline = def.Offline
 	case "telemetry":

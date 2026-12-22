@@ -91,6 +91,7 @@ var legacyBranchAliasTargets = map[string]string{
 	"models:model":               "models:default-model",
 	"models:default_model":       "models:default-model",
 	"config:redaction.markers":   "config:redaction.markers.prefix",
+	"config:models":              "config:enabledModels",
 }
 
 // canonicalPathSuggestion returns the canonical path for a removed alias.

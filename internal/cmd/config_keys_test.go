@@ -72,6 +72,8 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"config:limits.parallel-subagents", "3", "3"},
 		{"config:limits.bash-memory-mb", "256", "256"},
 		{"config:limits.bash-process-max", "64", "64"},
+		{"config:timeout.requestMs", "1500", "1500"},
+		{"config:timeout.headerMaxMs", "250000", "250000"},
 		{"config:limits.bash-file-size-mb", "10", "10"},
 	}
 
@@ -115,6 +117,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		"config:limits.bash-timeout-ms", "config:limits.bash-max-output-bytes", "config:limits.read-max-bytes",
 		"config:limits.search-max-lines", "config:limits.llm-timeout-seconds", "config:limits.extension-timeout-seconds",
 		"config:limits.session-max-tokens", "config:limits.session-max-cost", "config:limits.session-max-duration-seconds", "config:limits.parallel-subagents",
+		"config:timeout.requestMs", "config:timeout.headerMaxMs",
 		"config:limits.bash-memory-mb", "config:limits.bash-process-max", "config:limits.bash-file-size-mb"} {
 		code, out, errOut := runMainWithIO(t, "", fileCmdUnsetArgs(key)...)
 		if code != 0 || !strings.Contains(out, "reset: "+key) {

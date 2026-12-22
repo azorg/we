@@ -19,11 +19,7 @@ type redactionCall struct {
 func redactionCandidatesText(req core.RedactionRequest) string {
 	parts := make([]string, 0, len(req.Candidates))
 	for _, c := range req.Candidates {
-		if c.Count > 1 {
-			parts = append(parts, fmt.Sprintf("%s x%d", c.Kind, c.Count))
-		} else {
-			parts = append(parts, c.Kind)
-		}
+		parts = append(parts, core.FormatRedactionCandidate(c))
 	}
 	if len(parts) == 0 {
 		return "none"
@@ -62,6 +58,7 @@ func redactionHelpText() string {
 	return strings.Join([]string{
 		"Redaction approval help",
 		"Values that look sensitive are not sent to the provider until you decide.",
+		"Candidates show masked value hints, for example PASSWORD \"h***2\" or CARD \"4***7\".",
 		"  m = mask candidates in this request and send",
 		"  a = send candidates as is (no masking) and send",
 		"  d or Esc = cancel sending this request",

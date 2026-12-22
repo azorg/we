@@ -123,7 +123,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 		Thinking  map[string]any `json:"thinking,omitempty"`
 	}{
 		Model: req.Model, MaxTokens: req.MaxTokens, System: req.System,
-		Messages: convertAnthropicMessages(req.Messages), Tools: req.Tools, Stream: req.Stream,
+		Messages: convertAnthropicMessages(req.Messages), Tools: convertAnthropicTools(req.Tools), Stream: req.Stream,
 		Thinking: anthropicThinking(req.Thinking, req.MaxTokens),
 	}
 	body, err := json.Marshal(wire)
@@ -174,6 +174,21 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 		return textualToolCallErrorResponse(&out, err)
 	}
 	return &out, nil
+}
+
+// convertAnthropicTools normalizes tool input schemas for the Anthropic Messages
+// API: a schema that is not a JSON Schema object (an empty map, an array-valued
+// properties field) is replaced by a plain object schema.
+func convertAnthropicTools(tools []Tool) []Tool {
+	out := make([]Tool, 0, len(tools))
+	for _, tool := range tools {
+		out = append(out, Tool{
+			Name:        tool.Name,
+			Description: tool.Description,
+			InputSchema: normalizeToolSchema(tool),
+		})
+	}
+	return out
 }
 
 // convertAnthropicMessages converts provider-neutral image blocks into the
@@ -252,7 +267,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 		Thinking  map[string]any `json:"thinking,omitempty"`
 	}{
 		Model: req.Model, MaxTokens: req.MaxTokens, System: req.System,
-		Messages: convertAnthropicMessages(req.Messages), Tools: req.Tools, Stream: true,
+		Messages: convertAnthropicMessages(req.Messages), Tools: convertAnthropicTools(req.Tools), Stream: true,
 		Thinking: anthropicThinking(req.Thinking, req.MaxTokens),
 	}
 	body, err := json.Marshal(reqWire)

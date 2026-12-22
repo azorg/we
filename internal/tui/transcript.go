@@ -6,11 +6,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/pkg/diff"
+	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/markdown"
 )
 
@@ -79,6 +81,10 @@ type transcriptElement struct {
 	// Intermediate marks assistant text that is not the final answer.
 	Intermediate bool
 
+	// Hint marks a help/hint block whose slash commands and keys may be
+	// highlighted when rendered (REQ-TUI-025).
+	Hint bool
+
 	// Printed records that a regular-mode scrollback block was already emitted.
 	Printed bool
 }
@@ -93,16 +99,90 @@ type streamSegment struct {
 	Text string
 }
 
-func equalLines(a, b []string) bool {
-	if len(a) != len(b) {
+// flatMirrorView holds the view settings that shape unwrapped flat rows so
+// the incremental flat mirror can tell when its rows went stale (BUG 0082).
+type flatMirrorView struct {
+	// outputLevel is the effective output level.
+	outputLevel string
+
+	// thinkingMode is the effective thinking mode.
+	thinkingMode string
+
+	// toolsMode is the effective tools mode.
+	toolsMode string
+
+	// thinkingHead is the collapsed thinking preview length.
+	thinkingHead int
+
+	// previewHead is the collapsed tool preview length.
+	previewHead int
+
+	// outputTimings is the effective timings mode.
+	outputTimings string
+
+	// thinkingExpanded records the thinking expansion toggle.
+	thinkingExpanded bool
+
+	// toolExpanded records the tool expansion toggle.
+	toolExpanded bool
+
+	// expandAll records the output.expand-all setting.
+	expandAll bool
+}
+
+// mirrorView returns the view settings that affect flat element rows.
+func (s *session) mirrorView() flatMirrorView {
+	return flatMirrorView{
+		outputLevel:      s.outputLevel(),
+		thinkingMode:     s.effectiveThinkingMode(),
+		toolsMode:        s.effectiveToolsMode(),
+		thinkingHead:     s.thinkingHeadLines(),
+		previewHead:      s.previewHeadLines(),
+		outputTimings:    s.outputTimings(),
+		thinkingExpanded: s.thinkingExpanded,
+		toolExpanded:     s.toolExpanded,
+		expandAll:        s.cfg.Output.ExpandAll,
+	}
+}
+
+// mirrorMatches reports whether the flat transcript is still the one the
+// mirror was built from. flatMirror aliases the transcript slice after every
+// internal sync, so an external assignment or append shows up as a length or
+// backing-array difference in O(1); legacy callers replace the whole slice
+// instead of editing it in place.
+func (s *session) mirrorMatches() bool {
+	if len(s.transcript) != len(s.flatMirror) {
 		return false
 	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
+	if len(s.transcript) == 0 {
+		return true
 	}
-	return true
+	return &s.transcript[0] == &s.flatMirror[0]
+}
+
+// mirrorBase reports whether the incremental mirror prefix is reusable: the
+// transcript was not edited externally, the prefix covers a leading run of
+// elements and the view settings that shape flat rows did not change.
+func (s *session) mirrorBase() bool {
+	if s.flatElemCount < 0 || s.flatElemCount > len(s.elements) {
+		return false
+	}
+	if len(s.flatElemRowCount) != s.flatElemCount {
+		return false
+	}
+	if s.flatElemRows < 0 || s.flatElemRows > len(s.transcript) {
+		return false
+	}
+	return s.mirrorMatches() && s.flatView == s.mirrorView()
+}
+
+// resetFlatMirror drops the incremental mirror bookkeeping; the negative
+// element count marks the mirror as needing a full rebuild.
+func (s *session) resetFlatMirror() {
+	s.flatElemCount = -1
+	s.flatElemRows = 0
+	s.flatElemRowCount = nil
+	s.flatView = flatMirrorView{}
 }
 
 // ensureElements keeps the typed elements in sync with legacy flat transcript
@@ -110,11 +190,14 @@ func equalLines(a, b []string) bool {
 func (s *session) ensureElements() {
 	if len(s.elements) == 0 && len(s.transcript) == 0 {
 		s.flatMirror = nil
+		s.resetFlatMirror()
 		return
 	}
-	if len(s.elements) == 0 || !equalLines(s.transcript, s.flatMirror) {
+	if len(s.elements) == 0 || !s.mirrorMatches() {
 		s.elements = elementsFromLegacyLines(s.transcript)
-		s.flatMirror = append([]string(nil), s.transcript...)
+		s.flatMirror = s.transcript
+		s.resetFlatMirror()
+		s.invalidateTranscriptRender()
 	}
 }
 
@@ -153,6 +236,9 @@ func elementsFromLegacyLines(lines []string) []transcriptElement {
 			}
 		}
 		el.Roles = []string{role}
+		if el.Kind == entryService && isStartupBriefLine(trimmed) {
+			el.Hint = true
+		}
 		out = append(out, el)
 	}
 	return out
@@ -215,26 +301,93 @@ func levelsFromLines(lines []string) string {
 func (s *session) appendElement(el transcriptElement) {
 	s.ensureElements()
 	s.elements = append(s.elements, el)
+	s.invalidateTranscriptRender()
 	s.syncMirror()
 }
 
-// syncMirror rebuilds the flat transcript view from typed elements.
+// syncMirror brings the flat transcript view up to date with the typed
+// elements and the live stream segments. Rows of appended elements are added
+// incrementally (O(element length) per append, BUG 0082); the mirror is
+// rebuilt only when the transcript was edited externally, an element changed
+// in place or the view settings that shape flat rows changed.
 func (s *session) syncMirror() {
-	lines := s.renderElementsFlat()
-	s.transcript = lines
-	s.flatMirror = append([]string(nil), lines...)
+	if !s.mirrorBase() {
+		s.rebuildMirror()
+		return
+	}
+	// Drop the previous live tail; it is re-appended after the elements.
+	s.transcript = s.transcript[:s.flatElemRows]
+	for i := s.flatElemCount; i < len(s.elements); i++ {
+		rows := s.elementFlatRows(s.elements[i])
+		s.flatElemRowCount = append(s.flatElemRowCount, len(rows))
+		s.transcript = append(s.transcript, rows...)
+		s.flatElemRows += len(rows)
+	}
+	s.flatElemCount = len(s.elements)
+	s.transcript = append(s.transcript, s.liveFlatRows()...)
+	s.flatMirror = s.transcript
 }
 
-// renderElementsFlat renders all elements without wrapping for legacy
-// transcript consumers (search, copy, session snapshot, tests).
-func (s *session) renderElementsFlat() []string {
-	var out []string
-	for _, el := range s.elements {
-		for _, row := range s.elementViewRows(el, false) {
-			out = append(out, row.text)
-		}
+// rebuildMirror renders the whole flat transcript and resets the incremental
+// mirror bookkeeping.
+func (s *session) rebuildMirror() {
+	lines, counts := s.flatElementRows()
+	elemRows := len(lines)
+	lines = append(lines, s.liveFlatRows()...)
+	s.transcript = lines
+	s.flatMirror = lines
+	s.flatElemRows = elemRows
+	s.flatElemCount = len(s.elements)
+	s.flatElemRowCount = counts
+	s.flatView = s.mirrorView()
+}
+
+// refreshElementMirror re-renders the flat rows of one element mutated in
+// place (a tool call that finished) without rebuilding the whole mirror. The
+// mirror is synced first so the row offsets of the element are known.
+func (s *session) refreshElementMirror(idx int) {
+	s.syncMirror()
+	if !s.mirrorBase() || idx < 0 || idx >= s.flatElemCount || idx >= len(s.elements) {
+		return
 	}
-	// Live streaming segments are part of the flat transcript view too.
+	end := s.flatElemRows
+	for j := s.flatElemCount - 1; j > idx; j-- {
+		end -= s.flatElemRowCount[j]
+	}
+	start := end - s.flatElemRowCount[idx]
+	rows := s.elementFlatRows(s.elements[idx])
+	s.transcript = slices.Replace(s.transcript, start, end, rows...)
+	s.flatElemRowCount[idx] = len(rows)
+	s.flatElemRows += len(rows) - (end - start)
+	s.flatMirror = s.transcript
+}
+
+// elementFlatRows returns the unwrapped flat transcript rows of one element.
+func (s *session) elementFlatRows(el transcriptElement) []string {
+	rows := s.elementViewRows(el, false)
+	out := make([]string, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, row.text)
+	}
+	return out
+}
+
+// flatElementRows renders the unwrapped flat rows of all committed elements
+// together with the row count of each element.
+func (s *session) flatElementRows() ([]string, []int) {
+	var out []string
+	counts := make([]int, 0, len(s.elements))
+	for _, el := range s.elements {
+		rows := s.elementFlatRows(el)
+		counts = append(counts, len(rows))
+		out = append(out, rows...)
+	}
+	return out, counts
+}
+
+// liveFlatRows renders the unwrapped flat rows of the live stream segments.
+func (s *session) liveFlatRows() []string {
+	var out []string
 	for _, seg := range s.liveSegments() {
 		for _, row := range s.segmentViewRows(seg, false) {
 			out = append(out, row.text)
@@ -243,8 +396,26 @@ func (s *session) renderElementsFlat() []string {
 	return out
 }
 
+// renderElementsFlat renders all elements without wrapping for legacy
+// transcript consumers (search, copy, session snapshot) and as the reference
+// full render that pins the incremental flat mirror in tests (BUG 0082).
+func (s *session) renderElementsFlat() []string {
+	out, _ := s.flatElementRows()
+	return append(out, s.liveFlatRows()...)
+}
+
 // say appends service/text lines to the typed transcript.
 func (s *session) say(text string) {
+	s.appendServiceLines(text, false)
+}
+
+// sayHint appends service lines that present commands or keys (setup hints,
+// brief help); only hint rows may be command-highlighted (REQ-TUI-025).
+func (s *session) sayHint(text string) {
+	s.appendServiceLines(text, true)
+}
+
+func (s *session) appendServiceLines(text string, hint bool) {
 	s.separateWelcome()
 	lines := strings.Split(text, "\n")
 	roles := make([]string, len(lines))
@@ -258,6 +429,7 @@ func (s *session) say(text string) {
 		Lines: clean,
 		Roles: roles,
 		Level: levelsFromLines(clean),
+		Hint:  hint,
 	})
 }
 
@@ -374,9 +546,10 @@ func (s *session) ensureBlankLine() {
 
 func (s *session) lastFlatLineNonEmpty() bool {
 	s.ensureElements()
-	if s.flatMirror != nil && !equalLines(s.transcript, s.flatMirror) {
+	if !s.mirrorMatches() {
 		s.elements = elementsFromLegacyLines(s.transcript)
-		s.flatMirror = append([]string(nil), s.transcript...)
+		s.flatMirror = s.transcript
+		s.resetFlatMirror()
 	}
 	if len(s.transcript) == 0 {
 		return false
@@ -395,6 +568,7 @@ type viewRow struct {
 	role         string
 	kind         transcriptKind
 	intermediate bool
+	hint         bool
 }
 
 // policy helpers
@@ -575,7 +749,7 @@ func (s *session) elementViewRows(el transcriptElement, regular bool) []viewRow 
 			if i < len(el.Roles) {
 				role = el.Roles[i]
 			}
-			rows = append(rows, viewRow{text: line, group: el.Group, role: role, kind: entryService})
+			rows = append(rows, viewRow{text: line, group: el.Group, role: role, kind: entryService, hint: el.Hint})
 		}
 		return rows
 	}
@@ -608,7 +782,9 @@ func (s *session) thinkingViewRows(text string, expanded bool, mode string, regu
 	}
 	rows := make([]viewRow, 0, head+1)
 	for i := 0; i < head; i++ {
-		line := lines[i]
+		// Thinking text is model output: sanitize it like tool output and
+		// markdown rows so literal tabs never reach terminal rows (BUG 0050).
+		line := sanitize(lines[i])
 		if i == 0 {
 			line = "thinking: " + line
 		} else {
@@ -692,6 +868,7 @@ func (s *session) appendToolElement(e toolEntry) {
 		Level:    "status",
 		Expanded: s.cfg.Output.ExpandAll || s.toolExpanded,
 	})
+	s.invalidateTranscriptRender()
 }
 
 func (s *session) updateToolElement(e toolEntry) {
@@ -700,6 +877,8 @@ func (s *session) updateToolElement(e toolEntry) {
 		if el.Kind == entryTool && el.Tool != nil && el.Tool.Name == e.Name && el.Tool.Running {
 			cp := e
 			el.Tool = &cp
+			s.invalidateTranscriptRender()
+			s.refreshElementMirror(i)
 			return
 		}
 	}
@@ -976,63 +1155,140 @@ func (s *session) flushToolEntries() {
 	s.syncMirror()
 }
 
-// buildTranscriptData wraps typed elements for a viewport width.
+// transcriptRenderData is the wrapped transcript output for one width.
+type transcriptRenderData struct {
+	lines        []string
+	groups       []string
+	views        []viewRow
+	promptStarts []int
+}
+
+// transcriptRenderSignature identifies cached committed-transcript output.
+// Spinner ticks and live-stream frames reuse it until messages or view
+// settings change, avoiding a full markdown re-wrap on every redraw.
+type transcriptRenderSignature struct {
+	version          uint64
+	elementCount     int
+	regular          bool
+	colors           bool
+	theme            Theme
+	lang             i18n.Lang
+	outputLevel      string
+	thinkingMode     string
+	toolsMode        string
+	thinkingHead     int
+	previewHead      int
+	outputTimings    string
+	hideThinking     bool
+	thinkingExpanded bool
+	toolExpanded     bool
+	thinkingRevealed bool
+	toolsRevealed    bool
+	expandAll        bool
+}
+
+func (s *session) invalidateTranscriptRender() {
+	s.transcriptRenderVer++
+}
+
+func (s *session) transcriptSignature(regular bool) transcriptRenderSignature {
+	return transcriptRenderSignature{
+		version:          s.transcriptRenderVer,
+		elementCount:     len(s.elements),
+		regular:          regular,
+		colors:           s.colors,
+		theme:            s.theme,
+		lang:             s.lang,
+		outputLevel:      s.outputLevel(),
+		thinkingMode:     s.effectiveThinkingMode(),
+		toolsMode:        s.effectiveToolsMode(),
+		thinkingHead:     s.thinkingHeadLines(),
+		previewHead:      s.previewHeadLines(),
+		outputTimings:    s.outputTimings(),
+		hideThinking:     s.hideThinking,
+		thinkingExpanded: s.thinkingExpanded,
+		toolExpanded:     s.toolExpanded,
+		thinkingRevealed: s.thinkingRevealed,
+		toolsRevealed:    s.toolsRevealed,
+		expandAll:        s.cfg.Output.ExpandAll,
+	}
+}
+
+func (s *session) appendTranscriptRow(out *transcriptRenderData, width int, vr viewRow) {
+	startIdx := len(out.lines)
+	for _, part := range strings.Split(vr.text, "\n") {
+		if part == "" {
+			out.lines = append(out.lines, "")
+			out.groups = append(out.groups, "")
+			out.views = append(out.views, viewRow{text: "", group: "", role: rolePlain})
+			continue
+		}
+		if vr.hint {
+			part = s.highlightHintLine(part)
+		}
+		for _, wl := range markdown.Wrap(part, width) {
+			if wl == "" {
+				out.lines = append(out.lines, "")
+				out.groups = append(out.groups, "")
+				out.views = append(out.views, viewRow{text: "", group: "", role: rolePlain})
+				continue
+			}
+			line := " " + wl
+			first := len(out.lines) == startIdx
+			if first && s.colors {
+				switch vr.role {
+				case roleLabelUser:
+					line = markdown.OSC133A + markdown.OSC133B + line
+				case roleLabelAssistant, roleLabelIntermediate:
+					line = markdown.OSC133C + line
+				}
+			}
+			out.lines = append(out.lines, line)
+			out.groups = append(out.groups, vr.group)
+			out.views = append(out.views, vr)
+		}
+	}
+	if vr.role == roleLabelUser && len(out.lines) > startIdx {
+		out.promptStarts = append(out.promptStarts, startIdx)
+	}
+}
+
+// buildTranscriptData wraps typed elements for a viewport width. Committed
+// elements are cached per width and re-wrapped only when the transcript or
+// view settings change; live stream segments are wrapped separately.
 func (s *session) buildTranscriptData(width int, regular bool) ([]string, []string, []viewRow, []int) {
 	if width < 1 {
 		width = 1
 	}
 	s.ensureElements()
-	var all []string
-	var groups []string
-	var views []viewRow
-	var promptStarts []int
-	appendRow := func(vr viewRow) {
-		startIdx := len(all)
-		for _, part := range strings.Split(vr.text, "\n") {
-			if part == "" {
-				all = append(all, "")
-				groups = append(groups, "")
-				views = append(views, viewRow{text: "", group: "", role: rolePlain})
-				continue
-			}
-			part = s.highlightHintLine(part)
-			for _, wl := range markdown.Wrap(part, width) {
-				if wl == "" {
-					all = append(all, "")
-					groups = append(groups, "")
-					views = append(views, viewRow{text: "", group: "", role: rolePlain})
-					continue
-				}
-				line := " " + wl
-				first := len(all) == startIdx
-				if first && s.colors {
-					switch vr.role {
-					case roleLabelUser:
-						line = markdown.OSC133A + markdown.OSC133B + line
-					case roleLabelAssistant, roleLabelIntermediate:
-						line = markdown.OSC133C + line
-					}
-				}
-				all = append(all, line)
-				groups = append(groups, vr.group)
-				views = append(views, vr)
+	sig := s.transcriptSignature(regular)
+	if s.transcriptCache == nil || s.transcriptCacheSig != sig {
+		s.transcriptCacheSig = sig
+		s.transcriptCache = make(map[int]transcriptRenderData)
+	}
+	base, ok := s.transcriptCache[width]
+	if !ok {
+		for _, el := range s.elements {
+			for _, vr := range s.elementViewRows(el, regular) {
+				s.appendTranscriptRow(&base, width, vr)
 			}
 		}
-		if vr.role == roleLabelUser && len(all) > startIdx {
-			promptStarts = append(promptStarts, startIdx)
-		}
+		s.transcriptCache[width] = base
 	}
-	for _, el := range s.elements {
-		for _, vr := range s.elementViewRows(el, regular) {
-			appendRow(vr)
-		}
+	segments := s.liveSegments()
+	if len(segments) == 0 {
+		return base.lines, base.groups, base.views, base.promptStarts
 	}
-	for _, seg := range s.liveSegments() {
+	out := transcriptRenderData{
+		lines:        append([]string(nil), base.lines...),
+		groups:       append([]string(nil), base.groups...),
+		views:        append([]viewRow(nil), base.views...),
+		promptStarts: append([]int(nil), base.promptStarts...),
+	}
+	for _, seg := range segments {
 		for _, vr := range s.segmentViewRows(seg, regular) {
-			appendRow(vr)
+			s.appendTranscriptRow(&out, width, vr)
 		}
 	}
-	return all, groups, views, promptStarts
+	return out.lines, out.groups, out.views, out.promptStarts
 }
-
-// EOF: "transcript.go"

@@ -5,6 +5,7 @@ package tui
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -194,18 +195,19 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 		}
 	}
 
-	// Full observation footer line 1 has the fixed order and all fields.
+	// Full observation footer line 1 has the fixed order and all fields; the
+	// subagent ctx: follows model: and is always present (REQ-TUI-032).
 	line1 := s.fullObservationFooterLine1(st1, 200)
-	want1 := "sub:s1  role:helper  model:p/m  status:running  step:2/5  time:1:05"
+	want1 := "sub:s1  role:helper  model:p/m  ctx:0.0%/128K  status:running  step:2/5  time:1:05"
 	if line1 != want1 {
 		t.Errorf("observation footer line1 = %q, want %q", line1, want1)
 	}
-	// Dropping order time -> step -> role; sub/model/status stay.
-	baseNoExtra := "sub:s1  model:p/m  status:running"
+	// Dropping order time -> step -> role; sub/model/ctx/status stay.
+	baseNoExtra := "sub:s1  model:p/m  ctx:0.0%/128K  status:running"
 	if got := s.fullObservationFooterLine1(st1, markdown.VisibleWidth(baseNoExtra)); got != baseNoExtra {
 		t.Errorf("observation footer line1 drop-all = %q, want %q", got, baseNoExtra)
 	}
-	withoutTime := "sub:s1  role:helper  model:p/m  status:running  step:2/5"
+	withoutTime := "sub:s1  role:helper  model:p/m  ctx:0.0%/128K  status:running  step:2/5"
 	if got := s.fullObservationFooterLine1(st1, markdown.VisibleWidth(withoutTime)); got != withoutTime {
 		t.Errorf("observation footer line1 drop-time = %q, want %q", got, withoutTime)
 	}
@@ -213,38 +215,44 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 	line2 := s.fullObservationFooterLine2(st1, 200)
 	for _, want := range []string{
 		"RXtok:567", "TXtok:1.2K", "TX:" + bytesize.Format(2048), "RX:" + bytesize.Format(1024),
-		"tok/s", "cost:$0.0012", "read-only  Esc:back  Alt+[/] tab",
+		"tok/s", "cost:$0.0012", "read-only  Esc:back  Tab:next  Alt+W:close",
 	} {
 		if !strings.Contains(line2, want) {
 			t.Errorf("observation footer line2 missing %q: %q", want, line2)
 		}
 	}
 	idx := func(sub string) int { return strings.Index(line2, sub) }
-	if !(idx("RXtok:") < idx("TXtok:") && idx("TXtok:") < idx("TX:") && idx("TX:") < idx("RX:") &&
-		idx("RX:") < idx("tok/s") && idx("tok/s") < idx("cost:") && idx("cost:") < idx("read-only")) {
+	// Metric order matches the main footer and picker (SPEC-T §2.1.9):
+	// tok/s first, then RXtok, TXtok, TX, RX, cost.
+	if !(idx("tok/s") < idx("RXtok:") && idx("RXtok:") < idx("TXtok:") &&
+		idx("TXtok:") < idx("TX:") && idx("TX:") < idx("RX:") &&
+		idx("RX:") < idx("cost:") && idx("cost:") < idx("read-only")) {
 		t.Errorf("observation footer line2 field order wrong: %q", line2)
 	}
 	// Narrow full footer drops optional tail fields but keeps the hint.
-	hint := "  read-only  Esc:back  Alt+[/] tab"
+	hint := "  read-only  Esc:back  Tab:next  Alt+W:close"
 	minWithTokens := "RXtok:567  TXtok:1.2K" + hint
 	if got := s.fullObservationFooterLine2(st1, markdown.VisibleWidth(minWithTokens)); got != minWithTokens {
 		t.Errorf("narrow observation line2 = %q, want %q", got, minWithTokens)
 	}
-	// Compact footer keeps identity and tokens, drops TXtok then RXtok, no hint.
-	compact := s.observationFooterLines(60, 20)
-	if len(compact) != 1 || !strings.Contains(compact[0], "sub:s1 helper running") {
+	// Compact footer keeps identity, the subagent ctx: and the ordered
+	// metrics (tok/s, RXtok, TXtok), drops metrics from the tail by width,
+	// never shows the hint.
+	compact := s.observationFooterLines(80, 20)
+	if len(compact) != 1 || !strings.Contains(compact[0], "sub:s1 helper running ctx:0.0%/128K") {
 		t.Errorf("compact observation footer = %q", compact)
 	}
-	if strings.Contains(compact[0], "read-only") || !strings.Contains(compact[0], "RXtok:567") || !strings.Contains(compact[0], "TXtok:1.2K") {
+	if strings.Contains(compact[0], "read-only") || !strings.Contains(compact[0], "tok/s") ||
+		!strings.Contains(compact[0], "RXtok:567") || !strings.Contains(compact[0], "TXtok:1.2K") {
 		t.Errorf("compact observation footer content wrong: %q", compact[0])
 	}
-	compactNarrow := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running RXtok:567"))
-	if compactNarrow != "sub:s1 helper running RXtok:567" {
-		t.Errorf("compact drop TXtok = %q", compactNarrow)
+	compactNarrow := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running ctx:0.0%/128K 10.0tok/s"))
+	if compactNarrow != "sub:s1 helper running ctx:0.0%/128K 10.0tok/s" {
+		t.Errorf("compact drop TXtok and RXtok = %q", compactNarrow)
 	}
-	compactTiny := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running"))
-	if compactTiny != "sub:s1 helper running" {
-		t.Errorf("compact drop both tokens = %q", compactTiny)
+	compactTiny := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running ctx:0.0%/128K"))
+	if compactTiny != "sub:s1 helper running ctx:0.0%/128K" {
+		t.Errorf("compact drop all metrics = %q", compactTiny)
 	}
 	// Finished subagent: status/time final and no rate.
 	s.handleStreamEvent(core.Event{
@@ -260,6 +268,54 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 	if strings.Contains(line2, "tok/s") {
 		t.Errorf("finished observation line2 still shows rate: %q", line2)
 	}
+}
+
+func TestMetricOrderUniformAcrossFootersAndPicker(t *testing.T) {
+	s := newSubagentTestSession(t)
+	now := time.Now()
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Model: "p/m", Step: 1, MaxSteps: 5, Depth: 1})
+	st := s.subagentByID("s1")
+	st.usage = core.Usage{InputTokens: 1234, OutputTokens: 567, RequestBytes: 2048, ResponseBytes: 1024, Cost: 0.0012, CostKnown: true, Currency: "USD"}
+	st.tps.samples = []tokenRateSample{{at: now.Add(-2 * time.Second), tokens: 20}}
+
+	assertOrder := func(name, text string, fields []string) {
+		t.Helper()
+		prev := -1
+		for _, f := range fields {
+			at := strings.Index(text, f)
+			if at < 0 {
+				t.Fatalf("%s missing %q: %q", name, f, text)
+			}
+			if at <= prev {
+				t.Fatalf("%s order wrong at %q: %q", name, f, text)
+			}
+			prev = at
+		}
+	}
+
+	// Main busy footer (full and compact): rate precedes the counters.
+	s.busy = true
+	s.tps.AddBytes(now.Add(-2*time.Second), 16, s.tpsWindow())
+	s.tps.AddBytes(now.Add(-time.Second), 16, s.tpsWindow())
+	s.iterRXToks, s.iterTXToks, s.iterRXBytes, s.iterTXBytes = 1500, 2000, 1048576, 1536
+	fullMain := s.fullFooterLines(240)[1]
+	assertOrder("main busy full", fullMain, []string{"Working", "tok/s", "RXtok:", "TXtok:", "TX:", "RX:"})
+	compactMain := s.compactFooterLines(40, 10)[0]
+	assertOrder("main busy compact", compactMain, []string{"Working", "tok/s", "RXtok:", "TXtok:"})
+
+	// Subagent surfaces share the same metric order.
+	obsFull := s.fullObservationFooterLine2(st, 240)
+	assertOrder("observation full", obsFull, []string{"tok/s", "RXtok:", "TXtok:", "TX:", "RX:", "cost:", "read-only"})
+	obsCompact := s.compactObservationFooterLine(st, 200)
+	assertOrder("observation compact", obsCompact, []string{"sub:s1", "tok/s", "RXtok:", "TXtok:"})
+	picker := s.subagentPickerItem(st, time.Now())
+	assertOrder("picker", picker, []string{"s1 helper", "tok/s", "RXtok:", "TXtok:", "TX:", "RX:", "cost:", "depth:"})
+
+	// Main input footer uses the same counter order (without a rate).
+	s.busy = false
+	s.usage = core.Usage{InputTokens: 1234, OutputTokens: 567, RequestBytes: 2048, ResponseBytes: 1024}
+	inputFull := s.fullFooterLines(240)[1]
+	assertOrder("main input full", inputFull, []string{"RXtok:", "TXtok:", "TX:", "RX:", "mode:", "think:", "rules:"})
 }
 
 func TestSubagentTranscriptViewReadOnlyAndMouse(t *testing.T) {
@@ -299,7 +355,7 @@ func TestSubagentTranscriptViewReadOnlyAndMouse(t *testing.T) {
 		t.Fatal(err)
 	}
 	screen := string(data)
-	for _, want := range []string{"1 main | 2 s1 helper", "sub:s1  role:helper", "read-only  Esc:back  Alt+[/] tab", "sub text"} {
+	for _, want := range []string{"1 main | 2 s1 helper", "sub:s1  role:helper", "read-only  Esc:back  Tab:next  Alt+W:close", "sub text"} {
 		if !strings.Contains(screen, want) {
 			t.Errorf("observation render missing %q: %q", want, screen)
 		}
@@ -397,6 +453,15 @@ func TestSubagentTranscriptViewReadOnlyAndMouse(t *testing.T) {
 	s.handleKeyName(context.Background(), "alt+[", 0, nil)
 	if s.observing != "s1" {
 		t.Errorf("alt+[ observing=%q, want s1", s.observing)
+	}
+	// In read-only observation plain Tab/Shift+Tab cycle tabs (REQ-TUI-032).
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if s.observing != "s2" {
+		t.Errorf("tab observing=%q, want s2", s.observing)
+	}
+	s.handleKeyName(context.Background(), "shift+tab", 0, nil)
+	if s.observing != "s1" {
+		t.Errorf("shift+tab observing=%q, want s1", s.observing)
 	}
 	s.handleKeyName(context.Background(), "escape", 0, nil)
 	if s.observing != "" {
@@ -602,8 +667,8 @@ func TestSubagentObservationFooterSeparatorLine(t *testing.T) {
 }
 
 // subagentRuleRows returns frame rows that are full-width rules: plain editor
-// rules or the labeled observation rules ("─ expand ─…", "─ hide ─…",
-// "─ prompt ─…").
+// rules or the labeled prompt panel rules ("─ expand  Alt+Down ─…",
+// "─ hide  Alt+Down ─…", "─ prompt ─…").
 func subagentRuleRows(lines []string, cols int) []int {
 	var rows []int
 	plain := strings.Repeat("─", cols)
@@ -619,13 +684,20 @@ func subagentRuleRows(lines []string, cols int) []int {
 			continue
 		}
 		rest := ln[len("─ "):]
-		idx := strings.IndexByte(rest, ' ')
-		if idx < 0 {
-			continue
+		matched := false
+		for _, base := range []string{promptPanelLabelPrompt, promptPanelLabelExpand, promptPanelLabelHide} {
+			for _, label := range []string{base, promptPanelToggleLabel(base, "Alt+Down")} {
+				prefix := label + " "
+				if strings.HasPrefix(rest, prefix) && strings.Trim(rest[len(prefix):], "─") == "" {
+					matched = true
+					break
+				}
+			}
+			if matched {
+				break
+			}
 		}
-		label := rest[:idx]
-		tail := rest[idx+1:]
-		if (label == "expand" || label == "hide" || label == "prompt") && strings.Trim(tail, "─") == "" {
+		if matched {
 			rows = append(rows, i)
 		}
 	}
@@ -751,15 +823,15 @@ func TestSubagentPromptPanelToggleMouseAndLayout(t *testing.T) {
 	if !strings.HasPrefix(frame[tabIdx-1], "─ expand ") {
 		t.Errorf("collapsed prompt rule = %q, want labeled expand rule directly above tab bar", frame[tabIdx-1])
 	}
-	if s.subPromptRuleRow != tabIdx {
-		t.Errorf("prompt rule hit row = %d, want %d", s.subPromptRuleRow, tabIdx)
+	if s.subPrompt.ruleRow != tabIdx {
+		t.Errorf("prompt rule hit row = %d, want %d", s.subPrompt.ruleRow, tabIdx)
 	}
 	if joined := strings.Join(frame, "\n"); strings.Contains(joined, "inspect the repository") {
 		t.Errorf("collapsed prompt panel rendered prompt text: %q", frame)
 	}
 
 	s.handleKeyName(context.Background(), "alt+down", 0, nil)
-	if !s.subPromptExpanded {
+	if !s.subPrompt.expanded {
 		t.Fatal("Alt+Down did not expand the prompt panel")
 	}
 	frame = render("s1", 80, 24)
@@ -790,13 +862,13 @@ func TestSubagentPromptPanelToggleMouseAndLayout(t *testing.T) {
 			t.Errorf("expanded prompt missing %q between rules: %q", want, between)
 		}
 	}
-	if s.subPromptRuleRow != tabIdx {
-		t.Errorf("expanded prompt rule hit row = %d, want %d", s.subPromptRuleRow, tabIdx)
+	if s.subPrompt.ruleRow != tabIdx {
+		t.Errorf("expanded prompt rule hit row = %d, want %d", s.subPrompt.ruleRow, tabIdx)
 	}
 
 	// Mouse click on the lower rule collapses the prompt.
-	s.handleMouse(0, 1, s.subPromptRuleRow, true, nil)
-	if s.subPromptExpanded {
+	s.handleMouse(0, 1, s.subPrompt.ruleRow, true, nil)
+	if s.subPrompt.expanded {
 		t.Errorf("mouse click on lower rule did not collapse prompt")
 	}
 	frame = render("s1", 80, 24)
@@ -815,9 +887,120 @@ func TestSubagentPromptPanelToggleMouseAndLayout(t *testing.T) {
 	}
 
 	s.resetSubagents()
-	if s.subPromptExpanded {
+	if s.subPrompt.expanded {
 		t.Errorf("resetSubagents did not collapse prompt panel")
 	}
+}
+
+// TestSubagentSeparatorRuleUsesEditorRuleColor pins REQ-TUI-004: the
+// observation separator and prompt panel rules use the same rule theme token
+// as the main window editor rules, not the footer token.
+func TestSubagentSeparatorRuleUsesEditorRuleColor(t *testing.T) {
+	s := newSubagentTestSession(t)
+	th, _ := LookupTheme("dark")
+	th.Rule = "38;5;214;1"
+	th.Footer = "38;5;250;48;5;235"
+	th.Muted = "38;5;244"
+	s.theme = th
+	s.colors = true
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Prompt: "inspect the repository"})
+	render := func(tab string) []string {
+		t.Helper()
+		s.selectSubagentTab(tab)
+		f, err := os.CreateTemp(t.TempDir(), "rule-color-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		s.renderRawAt(f, s.editBuffer, 80, 24)
+		return append([]string(nil), s.lastFrame...)
+	}
+	findRow := func(frame []string, want string) string {
+		t.Helper()
+		for _, ln := range frame {
+			if strings.Contains(ln, want) {
+				return ln
+			}
+		}
+		t.Fatalf("row containing %q missing in frame: %q", want, frame)
+		return ""
+	}
+	rulePaint := "\x1b[" + th.Rule + "m"
+	footerPaint := "\x1b[" + th.Footer + "m"
+	mainRule := findRow(render(""), "────")
+	if !strings.Contains(mainRule, rulePaint) {
+		t.Errorf("main editor rule is not painted with rule color %q: %q", th.Rule, mainRule)
+	}
+	collapsed := findRow(render("s1"), "─ expand ")
+	if !strings.Contains(collapsed, rulePaint) {
+		t.Errorf("observation separator does not use rule color %q: %q", th.Rule, collapsed)
+	}
+	if strings.Contains(collapsed, footerPaint) {
+		t.Errorf("observation separator still uses footer color %q: %q", th.Footer, collapsed)
+	}
+	s.handleKeyName(context.Background(), "alt+down", 0, nil)
+	if !s.subPrompt.expanded {
+		t.Fatal("Alt+Down did not expand the prompt panel")
+	}
+	expanded := render("s1")
+	for _, label := range []string{"─ prompt ", "─ hide "} {
+		row := findRow(expanded, label)
+		if !strings.Contains(row, rulePaint) {
+			t.Errorf("prompt panel rule %q does not use rule color %q: %q", label, th.Rule, row)
+		}
+		if strings.Contains(row, footerPaint) {
+			t.Errorf("prompt panel rule %q still uses footer color %q: %q", label, th.Footer, row)
+		}
+	}
+}
+
+// TestSubagentRuleRowsRedrawnInDifferentialFrames pins BUG 0074: every rule
+// row of the frame — the editor rules, the observation separator and the
+// prompt panel rule — is rewritten in differential frames even when its text
+// is unchanged, so terminal-side residue (auto-wrap spill, reflow) cannot
+// stick to a rule row forever (BUG 0050 covered only the editor rules).
+func TestSubagentRuleRowsRedrawnInDifferentialFrames(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Prompt: "inspect the repository"})
+	s.colors = false
+	const cols, rows = 80, 24
+	render := func() (string, []string) {
+		t.Helper()
+		f, err := os.CreateTemp(t.TempDir(), "rule-rows-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.renderRawAt(f, s.editBuffer, cols, rows)
+		f.Close()
+		data, err := os.ReadFile(f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data), append([]string(nil), s.lastFrame...)
+	}
+	check := func(state string, wantRules int) {
+		t.Helper()
+		render() // first frame: full redraw, primes the differential cache
+		diff, frame := render()
+		rules := subagentRuleRows(frame, cols)
+		if len(rules) != wantRules {
+			t.Fatalf("%s: rule rows = %v, want %d: %q", state, rules, wantRules, frame)
+		}
+		for _, row := range rules {
+			marker := "\x1b[" + fmt.Sprint(row+1) + ";1H\x1b[2K"
+			if !strings.Contains(diff, marker) {
+				t.Errorf("%s: rule row %d (%q) was skipped in the differential frame: %q", state, row, frame[row], diff)
+			}
+		}
+	}
+	s.selectSubagentTab("")
+	check("main tab", 2)
+	s.selectSubagentTab("s1")
+	check("observation tab (collapsed prompt)", 1)
+	if !s.subPrompt.expanded {
+		s.togglePromptPanel()
+	}
+	check("observation tab (expanded prompt)", 2)
 }
 
 func TestSubagentCloseFinishedTabs(t *testing.T) {
@@ -859,7 +1042,7 @@ func TestSubagentCloseFinishedTabs(t *testing.T) {
 	if len(s.subagentOrder) != 0 || s.subagentByID("s2") != nil {
 		t.Errorf("main close finished left order=%v", s.subagentOrder)
 	}
-	if s.subPromptExpanded {
+	if s.subPrompt.expanded {
 		t.Errorf("closing all tabs did not collapse prompt panel")
 	}
 
@@ -875,6 +1058,61 @@ func TestSubagentCloseFinishedTabs(t *testing.T) {
 	s.handleKeyName(context.Background(), "alt+w", 0, nil)
 	if len(s.subagentOrder) != 0 {
 		t.Errorf("finished nested tabs not closed: order=%v", s.subagentOrder)
+	}
+}
+
+func TestSubagentObservationTabKeyHintAndMouseClose(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer"})
+	s.handleStreamEvent(core.Event{
+		Type: core.EventSubagentEnd, AgentID: "s1", AgentRole: "helper",
+		Subagent: &core.SubagentInfo{ID: "s1", Role: "helper", Model: "p/m", Depth: 1, Status: "done", MaxSteps: 5},
+	})
+	s.selectSubagentTab("s1")
+
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	if s.subCloseHintRow <= 0 || s.subCloseHintCol <= 0 || s.subCloseHintWidth <= 0 {
+		t.Fatalf("close hint hit zone not recorded: row=%d col=%d w=%d", s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth)
+	}
+	if !strings.Contains(s.lastFrame[s.subCloseHintRow-1], "Alt+W:close") {
+		t.Errorf("close hint row %d missing Alt+W:close: %q", s.subCloseHintRow, s.lastFrame[s.subCloseHintRow-1])
+	}
+
+	// Plain Tab/Shift+Tab cycle subagent tabs while observing.
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if s.observing != "s2" {
+		t.Errorf("tab observing=%q, want s2", s.observing)
+	}
+	s.handleKeyName(context.Background(), "shift+tab", 0, nil)
+	if s.observing != "s1" {
+		t.Errorf("shift+tab observing=%q, want s1", s.observing)
+	}
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+
+	// Clicking the Alt+W hint closes a finished tab and returns to main.
+	s.handleMouse(0, s.subCloseHintCol+s.subCloseHintWidth-1, s.subCloseHintRow, true, nil)
+	if s.observing != "" || s.subagentByID("s1") != nil {
+		t.Errorf("hint click did not close finished s1: observing=%q order=%v hit=(%d,%d,%d) frame=%q", s.observing, s.subagentOrder, s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth, s.lastFrame)
+	}
+	if len(s.subagentOrder) != 1 || s.subagentOrder[0] != "s2" {
+		t.Errorf("order after hint close = %v, want [s2]", s.subagentOrder)
+	}
+
+	// Clicking the hint on a running tab is a no-op, like Alt+W.
+	s.selectSubagentTab("s2")
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	if s.subCloseHintWidth <= 0 {
+		t.Fatalf("close hint hit zone missing on running tab")
+	}
+	s.handleMouse(0, s.subCloseHintCol, s.subCloseHintRow, true, nil)
+	if s.observing != "s2" || s.subagentByID("s2") == nil {
+		t.Errorf("running tab closed by hint click: observing=%q order=%v", s.observing, s.subagentOrder)
 	}
 }
 
@@ -896,13 +1134,13 @@ func TestSubagentObservationFooterMandatoryFieldsAndOptionalFit(t *testing.T) {
 	// Optional tail fields drop first, while the read-only hint stays.
 	st.usage = core.Usage{InputTokens: 1200, OutputTokens: 800, RequestBytes: 2048, ResponseBytes: 4096, Cost: 0.01, CostKnown: true, Currency: "USD"}
 	st.tps.samples = []tokenRateSample{{at: time.Now().Add(-time.Second), tokens: 20}}
-	requiredHint := "RXtok:800  TXtok:1.2K  read-only  Esc:back  Alt+[/] tab"
+	requiredHint := "RXtok:800  TXtok:1.2K  read-only  Esc:back  Tab:next  Alt+W:close"
 	minLine := s.fullObservationFooterLine2(st, markdown.VisibleWidth(requiredHint))
 	if minLine != requiredHint {
 		t.Errorf("minimal observation line2 = %q, want %q", minLine, requiredHint)
 	}
 	fullLine := s.fullObservationFooterLine2(st, 240)
-	for _, want := range []string{"  TX:", "  RX:", "tok/s", "  cost:$0.0100", "read-only  Esc:back  Alt+[/] tab"} {
+	for _, want := range []string{"  TX:", "  RX:", "tok/s", "  cost:$0.0100", "read-only  Esc:back  Tab:next  Alt+W:close"} {
 		if !strings.Contains(fullLine, want) {
 			t.Errorf("full observation line2 missing %q: %q", want, fullLine)
 		}
@@ -1154,6 +1392,95 @@ func TestFooterSubagentBadgeInputValueColorWhenAllDone(t *testing.T) {
 	}
 	if strings.Contains(line, th.Accent+"m1") {
 		t.Errorf("input badge must not use accent when no subagent is running: %q", line)
+	}
+}
+
+func TestSubagentPickerPanelLinesFitEditorWrap(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "a-very-long-role-name-that-overflows-narrow-terminals"})
+	st := s.subagentByID("s2")
+	st.lastTool = "mcp__workspace__very_long_tool_name"
+	s.openSubagentPicker()
+	// Panel rows are rendered as editor input, which soft-wraps at
+	// editorWrapWidthFor(cols): a wider row becomes an orphan wrapped row and
+	// breaks the dock layout (REQ-TUI-031, REQ-TUI-015).
+	for _, cols := range []int{60, 80, 120} {
+		panel := s.pickerPanelLines(cols, 24)
+		joined := []rune(strings.Join(panel, "\n"))
+		rows, _, _ := wrapEditorInput(joined, len(joined), editorWrapWidthFor(cols))
+		if len(rows) != len(panel) {
+			t.Errorf("cols=%d: picker panel %d rows wrapped into %d editor rows: %q", cols, len(panel), len(rows), panel)
+		}
+		for _, line := range panel {
+			if w := markdown.VisibleWidth(line); w > editorWrapWidthFor(cols) {
+				t.Errorf("cols=%d: picker row wider than editor wrap (%d > %d): %q", cols, w, editorWrapWidthFor(cols), line)
+			}
+		}
+	}
+	// The header carries the position counter the "type number" hint refers to.
+	panel := s.pickerPanelLines(80, 24)
+	if panel[0] != "subagents> 1/2" {
+		t.Errorf("picker header = %q, want %q", panel[0], "subagents> 1/2")
+	}
+	// Empty list keeps the bare header (no counter) and the no-subagents row.
+	empty := newSubagentTestSession(t)
+	empty.openSubagentPicker()
+	if got := empty.pickerPanelLines(80, 24); got[0] != "subagents> " || got[1] != "no subagents" {
+		t.Errorf("empty picker panel = %q", got)
+	}
+}
+
+func TestSubagentPickerRawNumberAndCancelKeys(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer"})
+	// The hint promises "type number or 0 cancel" (REQ-TUI-031): digits move
+	// the selection, Enter opens the selected subagent tab.
+	s.openSubagentPicker()
+	s.handlePickerRawKey('2')
+	if s.pickerIdx != 1 {
+		t.Fatalf("digit 2 did not select the second item: idx=%d", s.pickerIdx)
+	}
+	if hdr := s.pickerPanelLines(80, 24)[0]; hdr != "subagents> 2/2" {
+		t.Errorf("header after digit = %q, want %q", hdr, "subagents> 2/2")
+	}
+	// Out-of-range digits are ignored, the selection stays.
+	s.handlePickerRawKey('9')
+	if s.pickerIdx != 1 {
+		t.Errorf("out-of-range digit changed selection: idx=%d", s.pickerIdx)
+	}
+	s.handlePickerRawKey('\r')
+	if s.picker != "" || s.observing != "s2" {
+		t.Errorf("Enter after digit: picker=%q observing=%q", s.picker, s.observing)
+	}
+	// Cancel from the observation tab returns to the main tab (SPEC-T
+	// §2.1.9 в): "0" and Ctrl+C both close the picker.
+	s.handleKeyName(context.Background(), "alt+a", 0, nil)
+	if s.picker != "subagents" {
+		t.Fatalf("picker did not open in observation: %q", s.picker)
+	}
+	s.handlePickerRawKey('0')
+	if s.picker != "" || s.observing != "" {
+		t.Errorf("0 cancel in observation: picker=%q observing=%q", s.picker, s.observing)
+	}
+	// Ctrl+C closes the picker without side effects (REQ-TUI-015).
+	s.openSubagentPicker()
+	s.handlePickerRawKey(3)
+	if s.picker != "" {
+		t.Errorf("Ctrl+C byte did not close the picker: %q", s.picker)
+	}
+	s.openSubagentPicker()
+	s.handleKeyName(context.Background(), "ctrl+c", 0, nil)
+	if s.picker != "" {
+		t.Errorf("ctrl+c key name did not close the picker: %q", s.picker)
+	}
+	// Esc closes the picker and keeps the current tab when it was opened
+	// from the main tab.
+	s.openSubagentPicker()
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if s.picker != "" || s.observing != "" {
+		t.Errorf("Esc on main-tab picker: picker=%q observing=%q", s.picker, s.observing)
 	}
 }
 

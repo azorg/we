@@ -4,7 +4,6 @@ package tui
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
@@ -74,7 +73,7 @@ func (s *session) debugText() string {
 	if s.projectTrusted() {
 		trustState = "trusted"
 	} else if s.opts.WorkDir != "" {
-		if d, err := trust.Get(config.DefaultDir(), s.opts.WorkDir); err == nil && d == trust.Denied {
+		if d, err := trust.Get(s.agentDir(), s.opts.WorkDir); err == nil && d == trust.Denied {
 			trustState = "denied"
 		}
 	}
@@ -152,6 +151,8 @@ func (s *session) handleScopedModels() string {
 
 func (s *session) handleNewSession() string {
 	s.history = nil
+	s.syncPromptHistory()
+	s.resetMainPromptPanel()
 	s.resetScrollFollow()
 	s.webToolsEnabled = false
 	if s.store != nil {
@@ -313,7 +314,7 @@ func (s *session) handleExport(args []string) string {
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(s.opts.WorkDir, path)
 		}
-		w, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, configFilePerm)
+		w, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, configFilePerm)
 		if err != nil {
 			return "error: " + err.Error()
 		}
@@ -332,7 +333,7 @@ func (s *session) handleExport(args []string) string {
 	}
 	// Without a path export to a default file in the workspace.
 	path := filepath.Join(s.opts.WorkDir, "we-session-"+cur.Header.ID+".jsonl")
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, configFilePerm)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, configFilePerm)
 	if err != nil {
 		return "error: " + err.Error()
 	}
@@ -361,6 +362,8 @@ func (s *session) handleImport(args []string) string {
 	}
 	s.sess = sess
 	s.history = sess.Messages
+	s.syncPromptHistory()
+	s.resetMainPromptPanel()
 	s.modelRef = sess.Header.Model
 	s.webToolsEnabled = sess.WebToolsEnabled()
 	s.emitExtension("session_info_changed", map[string]any{
@@ -427,6 +430,8 @@ func (s *session) forkSessionPrefix(kind string, keep int) string {
 	}
 	s.sess = fork
 	s.history = fork.Messages
+	s.syncPromptHistory()
+	s.resetMainPromptPanel()
 	s.webToolsEnabled = fork.WebToolsEnabled()
 	s.emitExtension("session_tree", map[string]any{
 		"session_id": fork.Header.ID, "parent_id": cur.Header.ID, "kind": kind, "keep": keep,
@@ -479,6 +484,8 @@ func (s *session) handleResume(args []string) string {
 		if s.sess != nil && s.sess.Header.ID == id {
 			s.sess = nil
 			s.history = nil
+			s.syncPromptHistory()
+			s.resetMainPromptPanel()
 		}
 		return "deleted session: " + id
 	}
@@ -500,6 +507,8 @@ func (s *session) loadSessionRef(ref string) string {
 	}
 	s.sess = sess
 	s.history = sess.Messages
+	s.syncPromptHistory()
+	s.resetMainPromptPanel()
 	s.webToolsEnabled = sess.WebToolsEnabled()
 	if sess.Header.Model != "" {
 		s.modelRef = sess.Header.Model
@@ -518,13 +527,17 @@ func (s *session) handleCopy() string {
 	if s.lastResp == "" {
 		return "copy: no assistant message yet"
 	}
-	if s.rawMode {
-		// OSC 52 clipboard (supported by many terminals); silently ignored otherwise.
-		enc := base64.StdEncoding.EncodeToString([]byte(s.lastResp))
-		_, _ = fmt.Fprintf(s.out, "\x1b]52;c;%s\x07", enc)
-		return "copied last assistant message (OSC 52)"
+	if !s.rawMode {
+		return "copy: clipboard copy is available in TUI raw mode; use /export in line mode"
 	}
-	return "copy: OSC 52 clipboard is available in TUI raw mode; use /export in line mode"
+	res, err := s.copyToClipboardResult(s.lastResp)
+	if err != nil {
+		return "copy: " + err.Error()
+	}
+	if res.Native {
+		return "copied last assistant message"
+	}
+	return "copied last assistant message (OSC 52)"
 }
 
 func messageTreePreview(m llm.Message) string {
@@ -609,6 +622,7 @@ func (s *session) openTreePicker(filter string) string {
 	if len(s.history) == 0 {
 		return "tree: empty session"
 	}
+	s.resetMainPromptPanel()
 	s.emitExtension("session_before_tree", map[string]any{"filter": filter, "messages": len(s.history)})
 	effective := s.effectiveTreeFilter(filter)
 	s.treeFilterMode = effective
@@ -733,7 +747,7 @@ func (s *session) handleCompact(args []string) (result string) {
 			return "compact: save session: " + err.Error()
 		}
 		path := filepath.Join(s.store.Dir, cur.Header.ID+".archive-"+fmt.Sprint(time.Now().Unix())+".jsonl")
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, configFilePerm)
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, configFilePerm)
 		if err != nil {
 			return "compact: archive: " + err.Error()
 		}

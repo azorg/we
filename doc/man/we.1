@@ -38,6 +38,15 @@ model (\fBproxy\fR); priority is model > provider > global. Formats are
 are optional, and proxy passwords are never logged or echoed. TUI
 \fB/config\fR (leaf \fBhttp-proxy\fR) and \fB/models\fR show format and
 default-port hints.
+.PP
+TLS certificate verification stays enabled by default. For a self-signed
+gateway it can be disabled explicitly per provider or model with the
+boolean key \fBtls-insecure\fR (default false) in \fImodels.yaml\fR
+(\fBproviders.<name>.tls-insecure\fR,
+\fBproviders.<name>.models.<id>.tls-insecure\fR); the effective value is
+provider OR model, there is no global or environment switch, and the flag
+applies only to LLM requests of that provider/model. Enabling it logs a
+warning and \fBwe doctor\fR reports it.
 .SH COMMANDS
 .TP
 .B run \fR[\fIflags\fR] \fIprompt\fR...
@@ -65,11 +74,24 @@ without a TTY it prints usage. Operations:
 \fBpermissions list|allow|deny|revoke|reset|read-all|all|mode\fR;
 \fBtrust status|allow|deny|reset|list\fR;
 \fBauth status|set|login|logout|check|print-api-key|print-bearer-token\fR;
-\fBredaction status|policy|reset|preview\fR.
+\fBredaction status|policy|reset|preview\fR (paths \fBprojects.<workspace>.policy\fR of \fIredaction.yaml\fR).
+Project state files are addressed with shared options: \fB--path FILE\fR
+(\fBconfig\fR, \fBmodels\fR, \fBmcp\fR: reads and writes that file,
+including the tree root) and \fB--scope project [--project <ws>]\fR
+(\fBmcp\fR: the project \fI.we/mcp.yaml\fR for the operations, including
+\fBedit\fR, the \fBservers.<name>.*\fR paths and the tree; the default
+workspace is the current directory, \fB--scope global\fR is the default
+user file and \fB--path\fR wins over \fB--scope\fR). The project
+\fI.we/permissions.yaml\fR is read-only: commands never write it, grants
+go to the user \fIpermissions.yaml\fR keyed by workspace and
+\fBwe permissions list --project <ws>\fR shows the project-file rules.
 CLI-only file operations are \fBinit\fR, \fBpath\fR, \fBmigrate\fR,
 \fBedit\fR and \fBreset\fR on \fBwe config\fR. Removed forms
 (\fBwe config <branch>\fR, \fB<branch>:<path>\fR, the \fBget\fR/\fBset\fR
-verbs) return a canonical hint without execution. Secret leaves are hidden
+verbs) return a canonical hint without execution; the removed
+\fBconfig:models\fR leaf is an input-only pi alias of
+\fBenabledModels\fR (merged on load, written back as \fBenabledModels\fR).
+Secret leaves are hidden
 in general output; only explicit \fBauth print-*\fR operations print
 credentials.
 .TP
@@ -89,6 +111,15 @@ List or restore pre-change file snapshots saved by write/edit tools under
 .B diag \fR[\-\-output FILE]
 Create an explicit secret-free diagnostic bundle (.tar.gz) with version,
 sanitized report and recent audit entries; prints a warning about content.
+.TP
+.B idx \fR<build|check|stats|search|sym|refs|file|map|docs|mcp> [options]
+Build and query the workspace index (Go declarations and Markdown/text
+documents). The JSON cache (schema_version, mode 0600) lives outside git in
+\fI${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json\fR and refreshes
+itself from file size/mtime and git HEAD before queries. Results use compact
+\fBpath:start\-end\fR ranges; symlinks, non-text files and secret files are not
+indexed and secret-like values are redacted. \fBwe idx mcp\fR runs a stdio
+JSON-RPC 2.0 MCP server for other agents.
 .TP
 .B version
 Print version, git hash and build time.
@@ -234,7 +265,7 @@ Write-lock files for configuration files (mode 0700; for example \fIconfig.yaml.
 we treats model output as untrusted. The zero-config default permission mode is
 chat: no tool action runs without explicit approval (once, session, project,
 or deny); --full-access/--yolo grants all powers for one run. Short
-directives read-all (alias ask: read/grep/find/ls without approval) and all
+directives read-all (alias ask: read/grep/find/ls/idx without approval) and all
 (alias full-access) are accepted by CLI, TUI and the permission-mode key;
 allow/deny/revoke read-all|all expand to rules with resource **. File tools
 resolve symlinks and reject paths outside the working directory and protected
@@ -273,11 +304,14 @@ we models calibrate local/q --power-watts 220 --runs 3
 we keys --defaults
 we keys app.model.select "Ctrl+L, Alt+X"
 we mcp list
+we mcp --scope project list
+we config --path .we/config.yaml theme gost
 we permissions read-all
 we permissions all --scope session
 we trust status
 we auth status --provider anthropic
 we redaction status --json
+we redaction projects./path/to/workspace.policy mask
 we redaction preview "alice@example.com"
 we config init
 we config edit
@@ -305,8 +339,8 @@ Local read-only commands (no LLM call): \fB/pwd\fR shows the absolute session wo
 .PP
 Dynamic (when enabled): \fB/skill:<name>\fR and \fB/<prompt-template>\fR.
 .PP
-\fBauto-continue-at-usage-limit\fR (default false) waits for a provider usage-limit reset and retries the same request automatically (status line shows \fBRetrying (i/n) in Ns...\fR; Esc cancels). While output tokens stream, the status line shows \fB<rate>tok/s\fR after \fBWorking\fR (one decimal) using the \fBtps-window-seconds\fR sliding window (1..60, default 5; \fBwe config tps-window-seconds 5\fR, \fB/config tps-window-seconds 5\fR). Every state file has its own command: \fB/config\fR (\fIconfig.yaml\fR), \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR and \fB/redaction\fR. \fB/config <path>\fR prints a value, \fB/config <path> <value>\fR sets it, \fB/config unset <path>\fR resets it, and \fB/config show|validate|reload [<target>]\fR apply directly; paths are given inside the command without a prefix (for example \fBtheme\fR, \fBui.lang\fR, \fBpermission-mode\fR). \fBTAB\fR/\fBShift+Tab\fR cycle candidates with \fB(i/N)\fR, typing filters, \fBEnter\fR opens/applies, \fBEsc\fR goes back/cancels. \fB/models\fR covers providers, models, credentials, default-model, energy and calibration; \fB/keys\fR lists/edits keybindings in \fB~/.we/keybindings.yaml\fR (created on first use; symbolic names or captured combinations) and \fB/keys --defaults\fR writes defaults without a wizard. \fB/model\fR selects the active session model through the shared selection menu and does not change \fBdefault-model\fR (Ctrl+S default save is removed). Approval/trust prompts remain active. Subagents of the current turn are observable live: the full footer shows \fBsub:<running>/<total>\fR while working, a tab bar \fB1 main | 2 <id> <role> <glyph>\fR appears above the editor, \fBAlt+A\fR (or clicking \fBsub:\fR) opens the live subagent picker, \fBAlt+]\fR/\fBAlt+[\fR and \fBAlt+1..9\fR switch tabs, and each subagent tab is read-only (editor hidden, input ignored, \fBEsc\fR returns to main) with its own observation footer; the task prompt is shown in the editor area as one \fBexpand\fR rule (collapsed) or two \fBprompt\fR/\fBhide\fR rules with the text between them (\fBAlt+Down\fR or clicking the lower rule), and finished tabs close with \fBAlt+W\fR. JSON/RPC events include \fBsubagent_start\fR/\fBsubagent_end\fR and \fBagent_id\fR/\fBagent_role\fR. Multiple subagents may run in parallel (\fBlimits.parallel-subagents\fR); approvals are asked sequentially before launch and the tabs/badge show all concurrently running subagents.
-See \fIdoc/SPEC/SPEC-V-tui-commands.md\fR and \fIdoc/manual/guide.en.md\fR.
+\fBauto-continue-at-usage-limit\fR (default false) waits for a provider usage-limit reset and retries the same request automatically (status line shows \fBRetrying (i/n) in Ns...\fR; Esc cancels). While output tokens stream, the status line shows \fB<rate>tok/s\fR after \fBWorking\fR (one decimal) using the \fBtps-window-seconds\fR sliding window (1..60, default 5; \fBwe config tps-window-seconds 5\fR, \fB/config tps-window-seconds 5\fR). Every state file has its own command: \fB/config\fR (\fIconfig.yaml\fR), \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR and \fB/redaction\fR. \fB/config <path>\fR prints a value, \fB/config <path> <value>\fR sets it, \fB/config unset <path>\fR resets it, and \fB/config show|validate|reload [<target>]\fR apply directly; paths are given inside the command without a prefix (for example \fBtheme\fR, \fBui.lang\fR, \fBpermission-mode\fR). \fBTAB\fR/\fBShift+Tab\fR cycle candidates with \fB(i/N)\fR, typing filters, \fBEnter\fR opens/applies, \fBEsc\fR goes back/cancels. \fB/models\fR covers providers, models, credentials, default-model, energy and calibration; \fB/keys\fR lists/edits keybindings in \fB~/.we/keybindings.yaml\fR (created on first use; symbolic names or captured combinations) and \fB/keys --defaults\fR writes defaults without a wizard. \fB/model\fR selects the active session model through the shared selection menu and does not change \fBdefault-model\fR (Ctrl+S default save is removed). Approval/trust prompts remain active. Subagents of the current turn are observable live: the full footer shows \fBsub:<running>/<total>\fR while working, a tab bar \fB1 main | 2 <id> <role> <glyph>\fR appears above the editor, \fBAlt+A\fR (or clicking \fBsub:\fR) opens the live subagent picker, \fBAlt+]\fR/\fBAlt+[\fR and \fBAlt+1..9\fR switch tabs (in observation also \fBTab\fR/\fBShift+Tab\fR), and each subagent tab is read-only (editor hidden, input ignored, \fBEsc\fR returns to main) with its own observation footer; the task prompt is shown in the editor area as one \fBexpand  Alt+Down\fR rule (collapsed) or two \fBprompt\fR/\fBhide  Alt+Down\fR rules with the text between them (\fBAlt+Down\fR or clicking the lower rule; the text scrolls with keys and the wheel, a single prompt is not numbered), the same prompt panel on the main tab lists all session prompts (in normal input mode the editor bottom rule is plain and the \fBapp.subagent.prompt\fR hint (\fBAlt+Down\fR by default) \fBexpand  Alt+Down\fR appears only while the agent is working; \fBAlt+Down\fR/click is a hidden easter egg; expanded: \fBprompt\fR/\fBhide  Alt+Down\fR with the prompt history between them (hints on \fBhide\fR/\fBexpand\fR reflect the assigned \fBapp.subagent.prompt\fR combination and are omitted when the action is disabled; the \fBhide\fR hint is always shown), numbered \fB--- N ---\fR when there is more than one prompt, scrolling from the start of the chat through the whole history; the \fB│\fR/\fB┃\fR scrollbar appears only when not all lines fit the window), and finished tabs close with \fBAlt+W\fR or by clicking the \fBAlt+W:close\fR hint in the full observation footer. JSON/RPC events include \fBsubagent_start\fR/\fBsubagent_end\fR and \fBagent_id\fR/\fBagent_role\fR. Multiple subagents may run in parallel (\fBlimits.parallel-subagents\fR); approvals are asked sequentially before launch and the tabs/badge show all concurrently running subagents.
+See \fIdoc/SPEC/SPEC-V-tui-commands.md\fR and \fIdoc/manual/manual.en.md\fR.
 .SH SEE ALSO
 .BR we-config (1),
 .BR we-run (1),

@@ -1,0 +1,14 @@
+{
+  "id": "03_bugfix",
+  "level": "mid",
+  "title": "bug-fix in stats package (hidden tests)",
+  "prompt": "The Python package `statslib/` in the current directory contains a statistical helpers module with bugs. Fix the bugs so that all behaviors described in the docstrings hold (mean, median, variance, running_average, rolling_sum). You may run `python3 -m statslib.selftest` to check the examples from the docstrings. Do not remove or rewrite the docstrings. When done, reply with a short summary of what you fixed.",
+  "hidden_tests": "tests/test_hidden.py",
+  "starter_files": ["statslib/__init__.py", "statslib/selftest.py"],
+  "entry": "statslib",
+  "checks": [
+    "statslib.selftest passes",
+    "hidden tests (edge cases: empty input, negative numbers, precision, rolling windows) pass",
+    "docstrings unchanged (diff check)"
+  ]
+}

@@ -158,34 +158,34 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/config", Category: "Models/settings", Short: "edit config.yaml",
-			Description: "Edit config.yaml: bare /config opens the interactive tree (TAB/Shift+Tab cycles, Enter opens/applies, Esc goes back/cancels); /config <path> prints a value, /config <path> <value> sets it, /config unset <path> resets it; operations: show, validate, reload. Every other state file has its own command: /models, /keys, /mcp, /permissions, /trust, /auth, /redaction.",
-			Usage:       "/config [<path> [<value>]|unset <path>|<operations>]",
+			Description: "Edit config.yaml: bare /config opens the interactive tree (TAB/Shift+Tab cycles, Enter opens/applies, Esc goes back/cancels); /config <path> prints a value, /config <path> <value> sets it, /config unset <path> resets it; operations: show, validate, reload; --path FILE addresses another file (for example the project .we/config.yaml), before the path, operation or bare root. Every other state file has its own command: /models, /keys, /mcp, /permissions, /trust, /auth, /redaction.",
+			Usage:       "/config [--path FILE] [<path> [<value>]|unset <path>|<operations>]",
 			Args: []commandArgHint{
 				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
-					return s.completeFileArgs(config.BranchConfig, prior)
+					return s.completeFileArgs(config.BranchConfig, prior, "")
 				}},
 				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
 			},
 			Complete: func(s *session, prior []string, prefix string) []completionItem {
-				return s.completeFileArgs(config.BranchConfig, prior)
+				return s.completeFileArgs(config.BranchConfig, prior, prefix)
 			},
-			Examples: []string{"/config", "/config theme", "/config theme pi", "/config unset theme", "/config show", "/config validate"},
+			Examples: []string{"/config", "/config theme", "/config theme pi", "/config unset theme", "/config show", "/config validate", "/config --path .we/config.yaml theme gost"},
 			Handler:  func(s *session, args []string) string { return s.handleConfigCommand(args) },
 		},
 		{
 			Name: "/models", Category: "Models/settings", Short: "edit models.yaml",
-			Description: "Edit models.yaml: bare /models opens the interactive tree and the provider/model wizard; /models <path> prints a value, /models <path> <value> sets it, /models unset <path> resets it; operations: list, add, edit, remove, provider, model, energy, calibrate.",
-			Usage:       "/models [<path> [<value>]|unset <path>|<operations>]",
+			Description: "Edit models.yaml: bare /models opens the interactive tree and the provider/model wizard; /models <path> prints a value, /models <path> <value> sets it, /models unset <path> resets it; operations: list, add, edit, remove, provider, model, energy, calibrate; --path FILE addresses another file (for example the project .we/models.yaml).",
+			Usage:       "/models [--path FILE] [<path> [<value>]|unset <path>|<operations>]",
 			Args: []commandArgHint{
 				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
-					return s.completeFileArgs(config.BranchModels, prior)
+					return s.completeFileArgs(config.BranchModels, prior, "")
 				}},
 				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
 			},
 			Complete: func(s *session, prior []string, prefix string) []completionItem {
-				return s.completeFileArgs(config.BranchModels, prior)
+				return s.completeFileArgs(config.BranchModels, prior, prefix)
 			},
-			Examples: []string{"/models", "/models default-model", "/models energy", "/models calibrate", "/models list"},
+			Examples: []string{"/models", "/models default-model", "/models energy", "/models calibrate", "/models list", "/models --path .we/models.yaml list"},
 			Handler:  func(s *session, args []string) string { return s.handleFileCommand(config.BranchModels, args) },
 		},
 		{
@@ -194,44 +194,44 @@ func builtinCommandSpecs() []commandSpec {
 			Usage:       "/keys [<path> [<value>]|unset <path>|<operations>]",
 			Args: []commandArgHint{
 				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
-					return s.completeFileArgs(config.BranchKeys, prior)
+					return s.completeFileArgs(config.BranchKeys, prior, "")
 				}},
 				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
 			},
 			Complete: func(s *session, prior []string, prefix string) []completionItem {
-				return s.completeFileArgs(config.BranchKeys, prior)
+				return s.completeFileArgs(config.BranchKeys, prior, prefix)
 			},
 			Examples: []string{"/keys", "/keys app.model.select", "/keys list", "/keys --defaults"},
 			Handler:  func(s *session, args []string) string { return s.handleFileCommand(config.BranchKeys, args) },
 		},
 		{
 			Name: "/mcp", Category: "Models/settings", Short: "edit mcp.yaml",
-			Description: "Edit mcp.yaml: bare /mcp opens the interactive tree; /mcp <path> prints a value, /mcp <path> <value> sets it, /mcp unset <path> resets it; operations: list, add, remove, edit, enable, disable, expose, probe, call, login, logout.",
-			Usage:       "/mcp [<path> [<value>]|unset <path>|<operations>]",
+			Description: "Edit mcp.yaml: bare /mcp opens the interactive tree; /mcp <path> prints a value, /mcp <path> <value> sets it, /mcp unset <path> resets it; operations: list, add, remove, edit, enable, disable, expose, probe, call, login, logout; --scope project [--project <ws>] addresses the project .we/mcp.yaml (including edit and paths) and --path FILE addresses an explicit file.",
+			Usage:       "/mcp [--scope project|global] [--project <ws>] [--path FILE] [<path> [<value>]|unset <path>|<operations>]",
 			Args: []commandArgHint{
 				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
-					return s.completeFileArgs(config.BranchMCP, prior)
+					return s.completeFileArgs(config.BranchMCP, prior, "")
 				}},
 				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
 			},
 			Complete: func(s *session, prior []string, prefix string) []completionItem {
-				return s.completeFileArgs(config.BranchMCP, prior)
+				return s.completeFileArgs(config.BranchMCP, prior, prefix)
 			},
-			Examples: []string{"/mcp", "/mcp list", "/mcp add", "/mcp probe"},
+			Examples: []string{"/mcp", "/mcp list", "/mcp add", "/mcp probe", "/mcp --scope project add docs --url https://mcp.example/v1"},
 			Handler:  func(s *session, args []string) string { return s.handleFileCommand(config.BranchMCP, args) },
 		},
 		{
 			Name: "/permissions", Category: "Models/settings", Short: "edit permissions.yaml",
-			Description: "Edit permissions.yaml: bare /permissions opens the interactive tree; /permissions <path> prints a value, /permissions <path> <value> sets it, /permissions unset <path> resets it; operations: list, allow, deny, revoke, reset, read-all, all, mode.",
+			Description: "Edit permissions.yaml: bare /permissions opens the interactive tree; /permissions <path> prints a value, /permissions <path> <value> sets it, /permissions unset <path> resets it; operations: list, allow, deny, revoke, reset, read-all, all, mode. The project .we/permissions.yaml is a read-only narrowing policy: commands never write it and grants go to the user permissions.yaml keyed by workspace.",
 			Usage:       "/permissions [<path> [<value>]|unset <path>|<operations>]",
 			Args: []commandArgHint{
 				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
-					return s.completeFileArgs(config.BranchPermissions, prior)
+					return s.completeFileArgs(config.BranchPermissions, prior, "")
 				}},
 				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
 			},
 			Complete: func(s *session, prior []string, prefix string) []completionItem {
-				return s.completeFileArgs(config.BranchPermissions, prior)
+				return s.completeFileArgs(config.BranchPermissions, prior, prefix)
 			},
 			Examples: []string{"/permissions", "/permissions list", "/permissions mode", "/permissions allow"},
 			Handler:  func(s *session, args []string) string { return s.handleFileCommand(config.BranchPermissions, args) },
@@ -242,12 +242,12 @@ func builtinCommandSpecs() []commandSpec {
 			Usage:       "/trust [<path> [<value>]|unset <path>|<operations>]",
 			Args: []commandArgHint{
 				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
-					return s.completeFileArgs(config.BranchTrust, prior)
+					return s.completeFileArgs(config.BranchTrust, prior, "")
 				}},
 				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
 			},
 			Complete: func(s *session, prior []string, prefix string) []completionItem {
-				return s.completeFileArgs(config.BranchTrust, prior)
+				return s.completeFileArgs(config.BranchTrust, prior, prefix)
 			},
 			Examples: []string{"/trust", "/trust status", "/trust allow", "/trust list"},
 			Handler:  func(s *session, args []string) string { return s.handleFileCommand(config.BranchTrust, args) },
@@ -258,19 +258,19 @@ func builtinCommandSpecs() []commandSpec {
 			Usage:       "/auth [<path> [<value>]|unset <path>|<operations>]",
 			Args: []commandArgHint{
 				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
-					return s.completeFileArgs(config.BranchAuth, prior)
+					return s.completeFileArgs(config.BranchAuth, prior, "")
 				}},
 				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
 			},
 			Complete: func(s *session, prior []string, prefix string) []completionItem {
-				return s.completeFileArgs(config.BranchAuth, prior)
+				return s.completeFileArgs(config.BranchAuth, prior, prefix)
 			},
 			Examples: []string{"/auth", "/auth status", "/auth login", "/auth set"},
 			Handler:  func(s *session, args []string) string { return s.handleFileCommand(config.BranchAuth, args) },
 		},
 		{
 			Name: "/redaction", Category: "Models/settings", Short: "redaction policy",
-			Description: "Redaction policy: operations status, policy, reset, preview. Settings live in config.yaml as redaction.* (reachable with /config redaction.policy etc.).",
+			Description: "Redaction policy (redaction.yaml): bare /redaction opens the workspace policy tree; /redaction projects.<workspace>.policy prints a stored workspace policy, <path> <value> sets it (ask|mask|send), unset <path> resets it; operations: status, policy, reset, preview. Grammar: /redaction policy [<ask|mask|send> [session|project|global]]; bare policy prints the effective policy, a value without a scope opens the scope picker, verbs show/set are rejected with a hint. Settings live in config.yaml as redaction.* (reachable with /config redaction.policy etc.).",
 			Usage:       "/redaction [<path> [<value>]|unset <path>|<operations>]",
 			Args: []commandArgHint{
 				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
@@ -281,8 +281,8 @@ func builtinCommandSpecs() []commandSpec {
 			Complete: func(s *session, prior []string, prefix string) []completionItem {
 				return s.completeRedactionArgs(prior)
 			},
-			Examples: []string{"/redaction", "/redaction status", "/redaction policy", "/redaction preview"},
-			Handler:  func(s *session, args []string) string { return s.handleFileCommand("", args) },
+			Examples: []string{"/redaction", "/redaction status", "/redaction projects.<workspace>.policy", "/redaction policy", "/redaction preview"},
+			Handler:  func(s *session, args []string) string { return s.handleFileCommand(config.BranchRedaction, args) },
 		},
 		{
 			Name: "/preview-request", Category: "Privacy", Short: "preview masked provider request",
@@ -398,7 +398,7 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/copy", Category: "Context", Short: "copy last assistant message",
-			Description: "Copy the last assistant response using OSC 52 clipboard in raw mode.",
+			Description: "Copy the last assistant response to the clipboard (native utility, or OSC 52 in raw mode).",
 			Usage:       "/copy", Examples: []string{"/copy"},
 			Handler: func(s *session, _ []string) string { return s.handleCopy() },
 		},

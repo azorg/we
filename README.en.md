@@ -1,5 +1,23 @@
 # We Extend (`we`)
 
+```
+   ██╗    ██╗ ███████╗
+   ██║    ██║ ██╔════╝
+   ██║ █╗ ██║ █████╗
+   ██║███╗██║ ██╔══╝
+   ╚███╔███╔╝ ███████╗
+    ╚══╝╚══╝  ╚══════╝
+
+ We Extend the commons
+```
+
+![We Extend (we) — lightweight local AI agent in Go](icon/we-icon.svg)
+
+`we` is a lightweight local AI coding agent for the terminal written in Go: a
+single static executable, cloud and local LLMs (Anthropic, OpenAI-compatible,
+Google, Ollama), permissioned tools, data masking, MCP/Lua/Python extensions,
+CLI and TUI.
+
 > **PROJECT IS UNDER DEVELOPMENT (WIP).** APIs, configuration, CLI/TUI and
 > behavior may change without backward compatibility; this is not a stable
 > production-ready product — use with caution.
@@ -15,7 +33,7 @@ Python — by stages), and RU/EN documentation.
 - Specification: [`doc/SPEC/README.md`](doc/SPEC/README.md)
 - Glossary: [`doc/GLOSSARY.md`](doc/GLOSSARY.md)
 - FAQ: [`FAQ.md`](FAQ.md)
-- Operating manual: [`doc/manual/guide.en.md`](doc/manual/guide.en.md)
+- Operating manual: [`doc/manual/manual.en.md`](doc/manual/manual.en.md)
 - Man pages: [`doc/man/we.1`](doc/man/we.1), [`doc/man/we.ru.1`](doc/man/we.ru.1)
 - State: [`doc/ai/STATE.md`](doc/ai/STATE.md)
 - Agent rules: [`AGENTS.md`](AGENTS.md)
@@ -26,16 +44,6 @@ Python — by stages), and RU/EN documentation.
 `we` is a public pilot of the `ai-rnd` framework (`D-06`): the secondary
 mission is to feed generalized lessons and improvements back into
 `ai-rnd` as separate changes/reports.
-
-## Search keywords
-
-`we`, `We Extend`, `AI agent`, `AI coding agent`, `local AI agent`,
-`terminal agent`, `LLM`, `LLM agent`, `Go`, `Golang`, `CLI`, `TUI`,
-`static executable`, `zero-config`, `YAML`, `JSONL`, `OpenAI-compatible`,
-`Anthropic`, `Google Generative AI`, `Ollama`, `MCP`, `extensions`,
-`Lua`, `Python`, `prompt`, `skill`, `sessions`, `subagents`,
-`permissions`, `redaction`, `data masking`, `privacy`, `ai-rnd`,
-`ИИ-агент`, `локальный ИИ-агент`.
 
 ## Features (0.0.1, current state)
 
@@ -91,6 +99,12 @@ we models add --provider local --api ollama --base-url http://localhost:11434 --
 we run "explain the project structure"
 we tui
 ```
+
+Optional system-wide installation (root only): `sudo make install` (default
+prefix `/usr/local`, overridden by `PREFIX=`/`DESTDIR=`) installs `we`
+and the external MCP servers into `bin`, extensions and SKILLs into
+`share/we/{extensions,skills}`, man pages into `share/man/man1`, documentation
+into `share/doc/we`; removal is `sudo make uninstall`.
 
 Provider keys live in `~/.we/auth.yaml` (0600) or environment variables;
 they are never written to the configuration file.

@@ -40,6 +40,12 @@ type Provider struct {
 	// credentials). Empty inherits the global http-proxy.
 	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
 
+	// TLSInsecure disables TLS certificate verification for LLM requests of
+	// this provider (explicit opt-in for a self-signed gateway; default
+	// false). Inherited by the provider models; no global or environment
+	// switch exists.
+	TLSInsecure bool `yaml:"tls-insecure,omitempty" json:"tls-insecure,omitempty"`
+
 	// Headers are extra HTTP headers sent to the provider.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
 
@@ -101,6 +107,11 @@ type Model struct {
 	// socks5://[user:password@]host[:port] default port 1080; anonymous omits
 	// credentials). Empty inherits the provider proxy, then the global http-proxy.
 	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
+
+	// TLSInsecure disables TLS certificate verification for LLM requests of
+	// this model (explicit opt-in for a self-signed gateway; default false).
+	// The effective value is the provider OR model flag.
+	TLSInsecure bool `yaml:"tls-insecure,omitempty" json:"tls-insecure,omitempty"`
 
 	// Headers are extra HTTP headers merged over provider headers.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
@@ -203,6 +214,10 @@ type Resolved struct {
 	// behavior.
 	Proxy string
 
+	// TLSInsecure reports whether TLS certificate verification is disabled
+	// for this selection (provider OR model tls-insecure opt-in).
+	TLSInsecure bool
+
 	// ContextWindow and MaxTokens are effective model limits (0 = unset).
 	ContextWindow int
 	MaxTokens     int
@@ -223,6 +238,7 @@ type ModelEntry struct {
 	MaxTokens     int      `json:"max-tokens,omitempty"`
 	Thinking      bool     `json:"thinking,omitempty"`
 	Tools         bool     `json:"tools,omitempty"`
+	TLSInsecure   bool     `json:"tls-insecure,omitempty"`
 	Input         []string `json:"input,omitempty"`
 	Output        []string `json:"output,omitempty"`
 	Default       bool     `json:"default,omitempty"`
@@ -381,6 +397,24 @@ func ParseModelRef(ref string) (provider, model, thinking string, err error) {
 func (c *Config) Normalize() {
 	c.HTTPProxy = strings.TrimSpace(c.HTTPProxy)
 	c.NormalizeExtended()
+	// "models" is an input-only pi alias of "enabledModels" (D-130 §5.1):
+	// merge it into the effective list and drop it so reads see one list and
+	// writes normalize to the canonical "enabledModels" key.
+	if len(c.Models) > 0 {
+		seen := make(map[string]bool, len(c.EnabledModels)+len(c.Models))
+		merged := make([]string, 0, len(c.EnabledModels)+len(c.Models))
+		for _, list := range [][]string{c.EnabledModels, c.Models} {
+			for _, raw := range list {
+				if raw == "" || seen[raw] {
+					continue
+				}
+				seen[raw] = true
+				merged = append(merged, raw)
+			}
+		}
+		c.EnabledModels = merged
+		c.Models = nil
+	}
 	if strings.TrimSpace(c.PermissionMode) != "" {
 		if m, err := perm.ParseMode(c.PermissionMode); err == nil {
 			c.PermissionMode = string(m)
@@ -658,6 +692,7 @@ func (c Config) resolveConcreteRef(ref string) (Resolved, error) {
 			return Resolved{}, fmt.Errorf("config: provider %q model %q: invalid proxy: %w", providerName, modelID, perr)
 		}
 	}
+	effectiveTLSInsecure := prov.TLSInsecure || model.TLSInsecure
 	return Resolved{
 		Provider:      providerName,
 		Model:         modelID,
@@ -668,6 +703,7 @@ func (c Config) resolveConcreteRef(ref string) (Resolved, error) {
 		APIKeyEnv:     apiKeyEnv,
 		Headers:       headers,
 		Proxy:         effectiveProxy,
+		TLSInsecure:   effectiveTLSInsecure,
 		ContextWindow: model.ContextWindow,
 		MaxTokens:     model.MaxTokens,
 		ModelConfig:   model,
@@ -772,6 +808,7 @@ func (c Config) ListModels() []ModelEntry {
 				MaxTokens:       m.MaxTokens,
 				Thinking:        m.Thinking,
 				Tools:           m.Tools,
+				TLSInsecure:     p.TLSInsecure || m.TLSInsecure,
 				Input:           m.Input,
 				Output:          m.Output,
 				Default:         defaultRef == name+"/"+id,

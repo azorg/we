@@ -68,8 +68,8 @@ project.Disable`); проект не может отключить маскир�
   `internal/tui` (`/redaction`, live options).
 - SPEC: `SPEC-B` §2, `SPEC-D` §2.4b, `SPEC-C` §4.0a, `SPEC-F`
   `REQ-SEC-044/046`.
-- Документация: `FAQ.md`, `FEATURES.md`, `doc/manual/guide.ru.md`,
-  `doc/manual/guide.en.md`, справка CLI.
+- Документация: `FAQ.md`, `FEATURES.md`, `doc/manual/manual.ru.md`,
+  `doc/manual/manual.en.md`, справка CLI.
 - Тесты: default `disable=false`, round-trip `redaction.disable`,
   предупреждение при `true`, запрет проектного отключения, отклонение
   старого ключа.

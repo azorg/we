@@ -16,6 +16,15 @@ const (
     Default inline masking marker values.
 
 
+FUNCTIONS
+
+func PreviewValue(value string) string
+    PreviewValue returns a masked hint for value: the first and last rune
+    with the middle replaced by "***"; short values keep only the first rune.
+    The result never contains the full raw value and is meant for interactive
+    redaction prompts (BUG 0063).
+
+
 TYPES
 
 type Candidate struct {

@@ -1,5 +1,23 @@
 # We Extend (`we`)
 
+```
+   ██╗    ██╗ ███████╗
+   ██║    ██║ ██╔════╝
+   ██║ █╗ ██║ █████╗
+   ██║███╗██║ ██╔══╝
+   ╚███╔███╔╝ ███████╗
+    ╚══╝╚══╝  ╚══════╝
+
+ We Extend the commons
+```
+
+![We Extend (we) — лёгкий локальный ИИ-агент на Go](icon/we-icon.svg)
+
+`we` — лёгкий локальный ИИ-агент для терминала на Go: один статический
+исполняемый файл, облачные и локальные LLM (Anthropic, OpenAI-compatible,
+Google, Ollama), инструменты с правами, маскирование данных, расширения
+MCP/Lua/Python, CLI и TUI.
+
 > **ПРОЕКТ ПОКА В РАЗРАБОТКЕ (WIP).** API, конфигурация, CLI/TUI и поведение
 > могут меняться без обратной совместимости; проект не является готовым
 > стабильным продуктом — используйте с осторожностью.
@@ -15,7 +33,7 @@
 - Спецификация: [`doc/SPEC/README.md`](doc/SPEC/README.md)
 - Глоссарий: [`doc/GLOSSARY.md`](doc/GLOSSARY.md)
 - FAQ: [`FAQ.md`](FAQ.md)
-- Руководство по эксплуатации: [`doc/manual/guide.ru.md`](doc/manual/guide.ru.md)
+- Руководство по эксплуатации: [`doc/manual/manual.ru.md`](doc/manual/manual.ru.md)
 - Man-страницы: [`doc/man/we.ru.1`](doc/man/we.ru.1), [`doc/man/we.1`](doc/man/we.1)
 - Состояние: [`doc/ai/STATE.md`](doc/ai/STATE.md)
 - Правила агента: [`AGENTS.md`](AGENTS.md)
@@ -26,16 +44,6 @@
 `we` — публичный пилот каркаса `ai-rnd` (`D-06`): вторичная миссия — по
 мере работы возвращать обобщаемые уроки и улучшения в `ai-rnd`
 отдельными изменениями/отчётами.
-
-## Ключевые слова для поиска
-
-`we`, `We Extend`, `ИИ-агент`, `локальный ИИ-агент`, `AI agent`,
-`AI coding agent`, `LLM`, `LLM agent`, `Go`, `Golang`, `CLI`, `TUI`,
-`терминальный агент`, `static executable`, `zero-config`, `YAML`, `JSONL`,
-`OpenAI-compatible`, `Anthropic`, `Google Generative AI`, `Ollama`,
-`MCP`, `расширения`, `Lua`, `Python`, `prompt`, `skill`, `сессии`,
-`субагенты`, `permissions`, `redaction`, `маскирование данных`,
-`приватность`, `privacy`, `ai-rnd`.
 
 ## Возможности (0.0.1, текущее состояние)
 
@@ -91,6 +99,12 @@ we models add --provider local --api ollama --base-url http://localhost:11434 --
 we run "объясни структуру проекта"
 we tui
 ```
+
+Необязательная системная установка (только от root): `sudo make install`
+(префикс по умолчанию `/usr/local`, переопределяется `PREFIX=`/`DESTDIR=`) —
+устанавливает `we` и внешние MCP-серверы в `bin`, расширения и SKILL'ы в
+`share/we/{extensions,skills}`, man-страницы в `share/man/man1`,
+документацию в `share/doc/we`; удаление — `sudo make uninstall`.
 
 Ключи провайдеров хранятся в `~/.we/auth.yaml` (0600) или переменных
 окружения; в файл конфигурации не пишутся.

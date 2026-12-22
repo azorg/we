@@ -23,7 +23,7 @@ func redactionOptionsFromConfig(cfg config.Config) redact.Options {
 func redactionOptionsForWorkspace(cfg config.Config, workDir string) redact.Options {
 	opts := redactionOptionsFromConfig(cfg)
 	opts.Workspace = workDir
-	opts.Policy = redact.NormalizePolicy(config.EffectiveRedactionPolicy(cfg, config.DefaultDir(), workDir))
+	opts.Policy = redact.NormalizePolicy(config.EffectiveRedactionPolicy(cfg, cfg.EffectiveAgentDir(), workDir))
 	return opts
 }
 

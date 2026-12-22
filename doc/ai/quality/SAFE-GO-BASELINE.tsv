@@ -1,5 +1,1 @@
-# rule_id	count - safe-go-scan ratchet (errors), initial baseline 2026-12-20
-# Transfer of ai-rnd secure development detectors to we.
-D-001	7
-D-014	10
-D-022	39
+# rule_id	count - safe-go-scan ratchet (errors)

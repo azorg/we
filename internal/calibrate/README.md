@@ -171,7 +171,7 @@ type Result struct {
 ```
 
 <a name="Run"></a>
-### func [Run](<calibrate.go#L214-L381>)
+### func [Run](<calibrate.go#L214-L382>)
 
 Run executes the benchmark, saves energy-j-per-token into models.yaml, and
 returns the computed result.

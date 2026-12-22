@@ -110,6 +110,10 @@ type Options struct {
 	// NoThemes disables user theme discovery but still honors built-ins/explicit paths.
 	NoThemes bool
 
+	// SkillsChanged is called after resources load with the current model
+	// skill catalog entries for subsequent requests.
+	SkillsChanged func([]core.SkillCatalogEntry)
+
 	// InitialTheme overrides the initial theme for this run (--use-theme).
 	InitialTheme string
 
@@ -130,6 +134,11 @@ type Options struct {
 
 	// SkipSetupWizard disables auto-opening the setup wizard on missing config.
 	SkipSetupWizard bool
+
+	// AppletOperation runs a per-file command operation through the CLI
+	// applet implementation (mcp enable|disable|expose|probe|call|login|logout,
+	// permissions mode) so the TUI and CLI share one behavior (W-REQ-13).
+	AppletOperation func(command, op string, args []string) (string, error)
 }
 
 // App is the TUI component contract.

@@ -153,7 +153,7 @@ func runConfigProviderSet(streams IO, sub string, args []string) int {
 	fs := flag.NewFlagSet("config models provider "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var name, api, baseURL, authRef, apiKeyEnv, proxyURL, path string
-	var noComments bool
+	var noComments, tlsInsecure bool
 	headers := headerFlags{}
 	fs.StringVar(&name, "name", "", "provider name")
 	fs.StringVar(&api, "api", "", "API type: anthropic-messages, openai-completions, google-generative-ai, ollama")
@@ -161,6 +161,7 @@ func runConfigProviderSet(streams IO, sub string, args []string) int {
 	fs.StringVar(&authRef, "auth-ref", "", "auth.yaml/auth.json credential entry name")
 	fs.StringVar(&apiKeyEnv, "api-key-env", "", "credential environment variable name")
 	fs.StringVar(&proxyURL, "proxy", "", "provider HTTP/SOCKS5 proxy URL (http://[user:password@]host[:port] or socks5://[user:password@]host[:port]; empty clears)")
+	fs.BoolVar(&tlsInsecure, "tls-insecure", false, "disable TLS certificate verification for this provider LLM requests (explicit opt-in for a self-signed gateway; default false)")
 	fs.Var(&headers, "header", "extra HTTP header key=value (repeatable)")
 	fs.StringVar(&path, "path", "", "config file path")
 	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
@@ -201,6 +202,9 @@ func runConfigProviderSet(streams IO, sub string, args []string) int {
 		}
 		if visited["proxy"] {
 			p.Proxy = strings.TrimSpace(proxyURL)
+		}
+		if visited["tls-insecure"] {
+			p.TLSInsecure = tlsInsecure
 		}
 		if len(headers) > 0 {
 			if p.Headers == nil {
@@ -344,7 +348,7 @@ func runConfigModelSet(streams IO, sub string, args []string) int {
 	fs.SetOutput(io.Discard)
 	var provider, id, name, api, baseURL, authRef, apiKeyEnv, proxyURL, path, currency string
 	var contextWindow, maxTokens tokenSizeFlag
-	var thinking, tools, noComments bool
+	var thinking, tools, tlsInsecure, noComments bool
 	var inputCost, outputCost, cacheReadCost, cacheWriteCost float64
 	var powerWatts, energyPriceKWh, energyJPerToken float64
 	headers := headerFlags{}
@@ -360,6 +364,7 @@ func runConfigModelSet(streams IO, sub string, args []string) int {
 	fs.Var(&maxTokens, "max-tokens", "maximum output tokens (K/M suffixes accepted)")
 	fs.BoolVar(&thinking, "thinking", false, "model supports thinking/reasoning")
 	fs.BoolVar(&tools, "tools", false, "model supports tool calls")
+	fs.BoolVar(&tlsInsecure, "tls-insecure", false, "disable TLS certificate verification for this model LLM requests (explicit opt-in for a self-signed gateway; default false)")
 	fs.Float64Var(&inputCost, "input-cost", 0, "API price per 1M uncached input tokens")
 	fs.Float64Var(&outputCost, "output-cost", 0, "API price per 1M output tokens")
 	fs.Float64Var(&cacheReadCost, "cache-read-cost", 0, "API price per 1M cache-hit input tokens")
@@ -433,6 +438,9 @@ func runConfigModelSet(streams IO, sub string, args []string) int {
 		if visited["tools"] {
 			m.Tools = tools
 		}
+		if visited["tls-insecure"] {
+			m.TLSInsecure = tlsInsecure
+		}
 		if visited["input-cost"] {
 			m.InputCost = inputCost
 		}
@@ -485,6 +493,7 @@ func runConfigModelsSave(streams IO, cmd, op string, args []string) int {
 	var contextWindow, maxTokens tokenSizeFlag
 	var path string
 	var noComments, apiKeyStdin, noDefault, probe, interactive bool
+	var tlsInsecure, providerTLSInsecure bool
 	headers := headerFlags{}
 	fs.StringVar(&opts.Provider, "provider", "", "provider name")
 	fs.StringVar(&opts.API, "api", "", "API type (default for a new provider: anthropic-messages)")
@@ -493,6 +502,8 @@ func runConfigModelsSave(streams IO, cmd, op string, args []string) int {
 	fs.StringVar(&opts.APIKeyEnv, "api-key-env", "", "credential environment variable name")
 	fs.StringVar(&proxyURL, "proxy", "", "model HTTP/SOCKS5 proxy URL (http://[user:password@]host[:port] or socks5://[user:password@]host[:port]; empty clears)")
 	fs.StringVar(&providerProxyURL, "provider-proxy", "", "provider HTTP/SOCKS5 proxy URL (http://[user:password@]host[:port] or socks5://[user:password@]host[:port]; empty clears)")
+	fs.BoolVar(&tlsInsecure, "tls-insecure", false, "disable TLS certificate verification for this model LLM requests (explicit opt-in for a self-signed gateway; default false)")
+	fs.BoolVar(&providerTLSInsecure, "provider-tls-insecure", false, "disable TLS certificate verification for this provider LLM requests (explicit opt-in for a self-signed gateway; default false)")
 	fs.StringVar(&opts.Model, "model", "", "model identifier")
 	fs.StringVar(&opts.Name, "name", "", "human-readable model name")
 	fs.StringVar(&opts.ModelAPI, "model-api", "", "model-specific API override")
@@ -531,6 +542,10 @@ func runConfigModelsSave(streams IO, cmd, op string, args []string) int {
 	opts.Proxy = strings.TrimSpace(proxyURL)
 	opts.ProviderProxySet = visited["provider-proxy"]
 	opts.ProviderProxy = strings.TrimSpace(providerProxyURL)
+	opts.TLSInsecureSet = visited["tls-insecure"]
+	opts.TLSInsecure = tlsInsecure
+	opts.ProviderTLSInsecureSet = visited["provider-tls-insecure"]
+	opts.ProviderTLSInsecure = providerTLSInsecure
 	rest := fs.Args()
 	if opts.Provider == "" && len(rest) > 0 {
 		opts.Provider = rest[0]
@@ -663,7 +678,10 @@ func writeJSON(streams IO, v any) int {
 		return 1
 	}
 	data = append(data, '\n')
-	_, _ = streams.Stdout.Write(data)
+	if _, err := streams.Stdout.Write(data); err != nil {
+		fmt.Fprintf(streams.Stderr, "we: write JSON: %v\n", err)
+		return 1
+	}
 	return 0
 }
 

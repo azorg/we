@@ -1,39 +1,10 @@
 # TODO — только открытые/текущие задачи
 
-Формат: `[ ]`/`[~]`/`[x]` ID, суть; ссылка. `[x]` удалять при следующей
-правке. История — git, планы, `AGENT-LOG.md`.
+Формат: `[ ]`/`[~]` ID, суть; ссылка. `[x]` удалять при следующей правке.
+История — git, планы, `AGENT-LOG.md`. Отложенное и незавершённое —
+`doc/ai/debt/TECH-DEBT.md` (`TD-*`) — единственный источник состояния
+техдолга (очередь FIFO там же).
 
-- [ ] `WE-0086` (план `0083`, В РАБОТЕ) — интерактивная обнаруживаемость TUI (`REQ-TUI-037`): BUG `0053` ИСПРАВЛЕН (интерактивный выбор `/config redaction policy set` + scope, completion ask/mask/send, preview-ввод; unit + tmux `UI-061`, протокол `0036`); остаток класса — `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv` `DISC-12..17` (голые `/config get|set|unset`, `auth set|login`, `mcp add|edit|remove`, `permissions allow|deny|revoke`).
-- [ ] `WE-0085`/BUG `0054` ИСПРАВЛЕН (2026-12-21): ретрай транзиентных ошибок провайдера в потоке `event: error`/error-чанка до первой дельты (`streamError`/`Retryable`, Anthropic/OpenAI/Google/Ollama, тесты `internal/llm/stream_error_test.go`, протокол `doc/ai/qa/0035.provider-stream-error-retry.md`).
-- [ ] `WE-0087`/BUG `0055` ИСПРАВЛЕН (2026-12-21, ADR-0033/`D-121`, план `0084`): `max-steps` — мягкая контрольная точка с авто-продолжением продуктивных окон; типизированный `Outcome`/`FinishReason`, `step_checkpoint`/`agent_settled`, `run-outcome` в сессии; тесты `TestRun_StepCheckpointSurvivesManyProductiveSteps` и др., протокол `doc/ai/qa/0037.agent-run-controller.md`.
-- [ ] `WE-0084` (план `0082`) закрыт 2026-12-21 — второе браузерное
-  MCP-расширение Chromium/Google Chrome (`mcp/we-mcp-chromium`, CDP,
-  `extensions/chromium`) и условный паритет с Firefox: общий код серверов
-  вынесен в `pkg/mcpbrowser` (в сборку `we` не входит,
-  `TestNotLinkedIntoWeBinary`), `mcp/we-mcp-firefox` переведён на общий
-  пакет; `REQ-MCP-003`, `AC-MCP-02`, ADR-0031, `D-119`, протокол
-  `doc/ai/qa/0032.external-mcp-chromium-parity.md`; `bin/we` не
-  пересобирался; `make test-mcp-firefox`/`make test-mcp-chromium` (fake +
-  live Firefox 153.7.0 / Chromium 156.0.8078.79) PASS, `we mcp
-  probe/call chromium|firefox`, `we doctor --probe-mcp` — ok.
-- [ ] Ранее: `WE-0083` (план `0081`) закрыт 2026-12-21 — политика redaction `ASK` по умолчанию, безопасные кандидаты и исключения рабочего контекста, меню `m/a/d` + области (`maskAll`/`sendAll`), контракт placeholder-ов; ADR-0030, `D-118`, BUG `0051`, `REQ-SEC-044..047/050`, `AC-SEC-03/05`, протокол `doc/ai/qa/0033.redaction-ask-policy.md`.
-- [ ] Ранее: `WE-0082` (план `0080`) закрыт 2026-12-21 — руководство
-  автора расширений (внешний MCP-сервер и Lua), раздел API MCP в manual,
-  PDF `extensions.pdf`/`extensions.en.pdf` по `make docs` рядом с
-  `manual.pdf` (RU+EN); `REQ-DOC-011/012`, `AC-DOC-05`, `D-117`, протокол
-  `doc/ai/qa/0031.mcp-extensions-guide.md`.
-- [ ] Ранее: `WE-0075` (план `0073`, срезы S0–S7) закрыт
-  2026-12-21 — пробелы SPEC 0.0.1 по аудиту `0072` устранены,
-  повторный аудит `doc/ai/audit/0075.final-spec-compliance-audit.md`,
-  протокол `doc/ai/qa/0023.catchup-spec-gaps-s6.md`, срез S7 (`D-109`:
-  `/ls [ls-аргументы...]`/`/pwd`, рекурсивный `@`-поиск, `UI-056`),
-  локальный тег `v0.0.1`; push/MR — по указанию Автора (`D-07`, `D-10`).
-
-Ранее закрытые задачи `WE-0002..WE-0064` (включая `WE-0063` —
-автоматический коридорный прогон, протокол
-`doc/ai/qa/0016.corridor-0.0.1.md`) отражены в
-`doc/SPEC/TRACE-MAP.tsv`, `doc/ai/plans/0050..0059`, `doc/ai/STATE.md` и
-`AGENT-LOG.md`. Отложенные вопросы (`OPEN-01/05/08/16/18`, `D-50`)
-зафиксированы в `doc/SPEC/SPEC-I-open-issues.md`; релиз 0.0.1 подготовлен
-(`doc/ai/qa/0009.release-0.0.1.md`), локальный тег `v0.0.1` снят Автором до
-завершения коридорного тестирования.
+- [ ] `TD-026` (P3, иссл. `0012`) — tmux/PTY-e2e звука (`beep`, stub `paplay`), громкость/приёмник; API-кандидаты — решение Автора.
+- [ ] `TD-013` (P4, остаток BUG `0059`) — автопереносы в PDF-таблицах и ручная приёмка PDF протоколом (решение Автора).
+- [ ] Ждут решения Автора: `TD-014` (семантика `/web on` в `Working`), `TD-020` (объём остатков представления субагентов), `TD-021` (внешний отчёт провайдеру по текстовым tool-call), `TD-024` (блокер: внешний аудит 0.0.1 и дата квартального прохода), `OPEN-16` (объём inline-изображений и rich-рендера LaTeX/Mermaid; `D-143`, пересмотр 2027-01-22).

@@ -9,8 +9,8 @@
   We Extend the commons
   v0.0.1+abc1234
 
- Type /help for commands, /config for settings; Enter submit, Shift+Enter/Ctrl+J
- newline, Esc clear, Ctrl+C/Ctrl+D exit.
+ Type /help for commands, /config for settings; Enter submit, Ctrl+J newline,
+ Esc clear, Ctrl+C/Ctrl+D exit.
 
  [Context] none
 
@@ -20,6 +20,6 @@
 ────────────────────────────────────────────────────────────────────────────────
 
 ────────────────────────────────────────────────────────────────────────────────
-dir:/tmp/we-golden-ws  git:-  model:m
-sess:memory  ctx:0.0%/128K  RXtok:0  TXtok:0  mode:chat  think:  rules:0
+dir:/tmp/we-golden-ws  git:-  model:m  ctx:0.0%/128K
+sess:memory  RXtok:0  TXtok:0  mode:chat  think:  rules:0
 cursor=21,1

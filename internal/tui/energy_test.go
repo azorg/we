@@ -22,9 +22,9 @@ func TestTUIWizardPricingAndLocalEnergySteps(t *testing.T) {
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	input := strings.Join([]string{
-		"/models add", "cloud", "openai-completions", "https://example.invalid/v1", "", "m", "", "Cloud M", "1000000", "32768", "", "", "",
+		"/models add", "cloud", "openai-completions", "https://example.invalid/v1", "", "", "m", "", "", "Cloud M", "1000000", "32768", "", "", "",
 		"1", "0.30", "1.20", "0.006", "", "USD", "Y",
-		"/models add", "local", "openai-completions", "http://127.0.0.1:18030/v1", "", "q", "", "Local Q", "131072", "8192", "true", "true", "",
+		"/models add", "local", "openai-completions", "http://127.0.0.1:18030/v1", "", "", "q", "", "", "Local Q", "131072", "8192", "true", "true", "",
 		"2", "220", "0.15", "USD", "4.2", "n",
 		"/quit",
 	}, "\n") + "\n"
@@ -99,7 +99,7 @@ func TestTUIWizardUpdatesExistingModelOnEnterAndEdit(t *testing.T) {
 		}
 	}
 	// Enter on every step preserves all existing values.
-	for i := 0; i < 20 && s.wizard; i++ {
+	for i := 0; i < 30 && s.wizard; i++ {
 		s.handleWizardInput("")
 	}
 	if s.wizard {
@@ -116,7 +116,7 @@ func TestTUIWizardUpdatesExistingModelOnEnterAndEdit(t *testing.T) {
 	// Typing new values updates only those fields; Enter keeps the rest.
 	s = &session{cfg: cfg, mode: core.PermissionChat, modelRef: "opencode-go/deepseek-v4.1-flash", opts: Options{WorkDir: ws}}
 	s.startWizard()
-	answers := []string{"", "", "", "", "", "", "DeepSeek V4.1 Flash (updated)", "2m", "64K", "false", "false", "", "", "0.5", "", "", "", "", ""}
+	answers := []string{"", "", "", "", "", "", "", "", "DeepSeek V4.1 Flash (updated)", "2m", "64K", "false", "false", "", "", "0.5", "", "", "", "", ""}
 	for i, ans := range answers {
 		if !s.wizard {
 			t.Fatalf("wizard ended before answer %d", i)
@@ -307,7 +307,7 @@ func TestTUIWizardNewProviderResetsOldModelDefaults(t *testing.T) {
 		}
 	}
 	answers := []string{
-		"openai-completions", "http://127.0.0.1:1/v1", "", "qwen4-35b-a3b", "", "Qwen4 Bigpc",
+		"openai-completions", "http://127.0.0.1:1/v1", "", "", "qwen4-35b-a3b", "", "", "Qwen4 Bigpc",
 		"131072", "32768", "true", "true", "", "2", "350", "0.15", "USD", "", "n",
 	}
 	for i, ans := range answers {

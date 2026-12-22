@@ -106,8 +106,8 @@ def main():
             print(out[-3000:])
             return 1
         os.write(master, b"\t")
-        out += read_until(master, "(2/69)", 5)
-        if "(2/69)" not in out:
+        out += read_until(master, "(2/68)", 5)
+        if "(2/68)" not in out:
             print("tui-pty-check: FAIL: /config root TAB did not cycle branches")
             print(out[-3000:])
             return 1
@@ -148,6 +148,21 @@ def main():
             print("tui-pty-check: FAIL: /config redaction.policy not rendered")
             print(out[-2500:])
             return 1
+        os.write(master, b"/config redaction.markers.prefix >\r")
+        out += read_until(master, "applied: config:redaction.markers.prefix=>", 5)
+        if "applied: config:redaction.markers.prefix=>" not in out:
+            print("tui-pty-check: FAIL: /config redaction.markers.prefix write not applied")
+            return 1
+        os.write(master, b"/models provider list\r")
+        out += read_until(master, "local ollama", 5)
+        if "local ollama" not in out:
+            print("tui-pty-check: FAIL: /models provider list not routed in the TUI")
+            return 1
+        os.write(master, b"/config models\r")
+        out += read_until(master, "use /models", 5)
+        if "use /models" not in out:
+            print("tui-pty-check: FAIL: /config models retired hint missing")
+            return 1
         # Resize 80x24 -> 40x20 triggers SIGWINCH redraw.
         fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", 20, 40, 0, 0))
         os.killpg(os.getpgid(proc.pid), signal.SIGWINCH)
@@ -166,7 +181,11 @@ def main():
         if rc != 0:
             print(f"tui-pty-check: FAIL: exit code {rc}")
             return 1
-        print("tui-pty-check: ok (start/help/keys/config tree/model picker/redaction/resize/quit)")
+        slow = slow_reader_check(os.path.abspath(args.bin), tmp)
+        if slow is not None:
+            print(f"tui-pty-check: FAIL: {slow}")
+            return 1
+        print("tui-pty-check: ok (start/help/keys/config tree/model picker/redaction/option forms/resize/slow-reader/quit)")
         return 0
     finally:
         try:
@@ -179,6 +198,133 @@ def main():
         except OSError:
             pass
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def slow_reader_check(bin_path, tmp):
+    """TD-027: throttled terminal reader (slow SSH line).
+
+    The PTY master is drained in small chunks with a delay, so the TUI blocks
+    on a full pty buffer between chunks. The session must start, render
+    several frames, stay interruptible and exit cleanly (double Ctrl+C), and
+    the byte stream must keep every frame intact: each frame is one DEC 2026
+    synchronized-output block, so the 2026h/2026l markers must alternate and
+    the stream must close with the alt-screen teardown. Returns None on PASS
+    or a failure message.
+    """
+    import re
+
+    agent_dir = os.path.join(tmp, "agent-slow")
+    sessions_dir = os.path.join(tmp, "sessions-slow")
+    ws = os.path.join(tmp, "ws-slow")
+    for d in (agent_dir, sessions_dir, ws):
+        os.makedirs(d, exist_ok=True)
+    with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+        f.write("default-model: local/m\nproviders:\n  local:\n    api: ollama\n"
+                "    base-url: http://127.0.0.1:1\n    models:\n      m: {}\n")
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+    env = os.environ.copy()
+    env.update({
+        "TERM": "xterm-256color",
+        "WE_AGENT_DIR": agent_dir,
+        "WE_SESSION_DIR": sessions_dir,
+        "NO_COLOR": "",
+    })
+    env.pop("WE_PROVIDER", None)
+    env.pop("WE_MODEL", None)
+    proc = subprocess.Popen(
+        [bin_path, "tui", "--no-approve"],
+        stdin=slave, stdout=slave, stderr=slave, cwd=ws,
+        env=env, close_fds=True, preexec_fn=os.setsid,
+    )
+    os.close(slave)
+    buf = bytearray()
+
+    def pump(needle=None, timeout=25.0, chunk=512, delay=0.004):
+        """Drain the pty slowly until needle, EOF or timeout."""
+        end = time.time() + timeout
+        while time.time() < end:
+            r, _, _ = select.select([master], [], [], 0.05)
+            if not r:
+                if needle is not None and needle in buf:
+                    return True
+                if proc.poll() is not None:
+                    return needle is None or needle in buf
+                continue
+            try:
+                data = os.read(master, chunk)
+            except OSError:
+                return needle is None or needle in buf
+            if not data:
+                return needle is None or needle in buf
+            buf.extend(data)
+            if needle is not None and needle in buf:
+                return True
+            time.sleep(delay)
+        return needle is None or (needle in buf)
+
+    try:
+        # With colors on, SGR styling splits "Type /help"; the footer label
+        # stays contiguous, so it is the reliable startup needle here.
+        if not pump(b"dir:", 30):
+            return "slow reader: startup banner/footer not seen"
+        os.write(master, b"/help\r")
+        if not pump(b"Commands:", 30):
+            return "slow reader: /help not rendered"
+        for _ in range(3):
+            os.write(master, b"/help\r")
+        if not pump(b"Commands:", 30):
+            return "slow reader: repeated /help not rendered"
+        os.write(master, b"hello\r")
+        if not pump(b"\x1b]133;A", 30):
+            return "slow reader: OSC 133 prompt marker not emitted in color mode"
+        if not pump(timeout=1.0):
+            return "slow reader: frame stream stopped"
+        os.write(master, b"\x03")
+        time.sleep(0.1)
+        os.write(master, b"\x03")
+        pump(timeout=20)
+        try:
+            rc = proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            return "slow reader: process did not exit on double Ctrl+C"
+        if rc != 0:
+            return f"slow reader: exit code {rc}"
+        data = bytes(buf)
+        frames = len(re.findall(rb"\x1b\[\?2026h", data))
+        if frames < 3:
+            return f"slow reader: only {frames} frames rendered, want >=3"
+        state = 0
+        for m in re.finditer(rb"\x1b\[\?2026([hl])", data):
+            if m.group(1) == b"h":
+                if state != 0:
+                    return "slow reader: nested DEC 2026 frame start"
+                state = 1
+            else:
+                if state != 1:
+                    return "slow reader: DEC 2026 frame end without start"
+                state = 0
+        if state != 0:
+            return "slow reader: truncated frame (DEC 2026 start without end)"
+        if b"\x1b[?1049h" not in data or b"\x1b[?1049l" not in data:
+            return "slow reader: alt-screen enter/leave missing in the stream"
+        if b"dir:" not in data:
+            return "slow reader: footer never rendered"
+        if len(data) < 8192:
+            return f"slow reader: only {len(data)} bytes drained"
+        return None
+    finally:
+        try:
+            if proc.poll() is None:
+                proc.kill()
+        except Exception:
+            pass
+        try:
+            os.close(master)
+        except OSError:
+            pass
+
 
 
 if __name__ == "__main__":

@@ -82,6 +82,8 @@ func runConfigBranch(ctx context.Context, streams IO, branch string, args []stri
 		return runConfigTrustBranch(ctx, streams, rest)
 	case config.BranchAuth:
 		return runConfigAuthBranch(ctx, streams, rest)
+	case config.BranchRedaction:
+		return runConfigRedactionFileBranch(streams, rest)
 	default:
 		fmt.Fprintf(streams.Stderr, "we config: unknown branch %q\n", branch)
 		return 2
@@ -278,9 +280,14 @@ func runConfigKeysBranch(streams IO, args []string, path string) int {
 }
 
 func runConfigMCPBranch(ctx context.Context, streams IO, args []string, path string, noComments bool) int {
+	args, scope, err := extractMCPScopeFlags(args)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp: %v\n", err)
+		return 2
+	}
 	if len(args) == 0 {
 		if !streamIsTerminal(streams) {
-			return branchUsage(streams, config.BranchMCP, "we mcp <list|add|remove|enable|disable|expose|probe|call|login|logout> ...")
+			return branchUsage(streams, config.BranchMCP, "we mcp <list|add|remove|edit|enable|disable|expose|probe|call|login|logout> ...")
 		}
 		return runConfigTreeInteractive(streams, newConfigService(path, noComments), config.BranchMCP)
 	}
@@ -288,8 +295,10 @@ func runConfigMCPBranch(ctx context.Context, streams IO, args []string, path str
 	rest := args[1:]
 	switch op {
 	case "list", "add", "remove", "enable", "disable", "expose", "probe", "call", "login", "logout":
-		return mcpApp{}.Run(ctx, streams, append([]string{op}, rest...))
+		full := scope.appendTo(appendConfigPathFlag(append([]string{op}, rest...), path))
+		return mcpApp{}.Run(ctx, streams, full)
 	case "edit":
+		// --scope/--project were folded into the target file path (W-REQ-15).
 		src := config.NewMenuSource(newConfigService(path, noComments))
 		out, err := src.RunActionArgs("mcp:edit", rest)
 		if err != nil {
@@ -299,7 +308,7 @@ func runConfigMCPBranch(ctx context.Context, streams IO, args []string, path str
 		fmt.Fprintln(streams.Stdout, out)
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we mcp: unknown operation %q (operations: list, add, remove, enable, disable, expose, probe, call, login, logout)\n", args[0])
+		fmt.Fprintf(streams.Stderr, "we mcp: unknown operation %q (operations: list, add, remove, edit, enable, disable, expose, probe, call, login, logout)\n", args[0])
 		return 2
 	}
 }

@@ -1,0 +1,16 @@
+{
+  "id": "02_wordcount",
+  "level": "mid",
+  "title": "wordcount CLI with tests",
+  "prompt": "Create a Python CLI tool `wcx.py` in the current directory. It must read text files given as command-line arguments (or stdin when no file is given) and print, for each file, the number of lines, words and characters in the format: `<file>: <lines> lines, <words> words, <chars> chars`. For stdin use the name `<stdin>`. Add a `--json` flag that prints a single JSON object per input (keys: file, lines, words, chars). Words are whitespace-separated tokens. Also create `test_wcx.py` with at least four unit tests of the counting function (importable, e.g. `count(text) -> (lines, words, chars)`) and run them with `python3 -m unittest test_wcx -v`. Make sure your tool passes its own tests before finishing. Reply with a short summary.",
+  "hidden_tests": "tests/test_hidden.py",
+  "starter_files": [],
+  "entry": "wcx.py",
+  "checks": [
+    "python3 wcx.py sample1.txt sample2.txt prints per-file counts",
+    "stdin mode works (echo -n 'a b c' | python3 wcx.py)",
+    "--json mode emits valid JSON per input",
+    "agent-provided tests exist and pass",
+    "hidden tests on count()/CLI behavior pass"
+  ]
+}

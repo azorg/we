@@ -17,7 +17,7 @@ import (
 // branch operations. Configuration leaves use canonical config:redaction.* paths.
 func runConfigRedactionBranch(streams IO, args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we redaction <status|policy|reset|preview> [options]")
+		fmt.Fprintln(streams.Stderr, "usage: we redaction <status|policy|reset|preview> [options] | we redaction projects.<workspace>.policy [<value>]")
 		return 2
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
@@ -30,11 +30,35 @@ func runConfigRedactionBranch(streams IO, args []string) int {
 		return runRedactionReset(streams, args[1:])
 	case "preview":
 		return runRedactionPreview(streams, args[1:])
-	case "on", "off", "markers", "style":
-		fmt.Fprintf(streams.Stderr, "we redaction %s: command removed; use: we config redaction.* (for example we config redaction.policy ask)\n", sub)
+	case "markers":
+		fmt.Fprintln(streams.Stderr, "we redaction markers: command removed; use: we config redaction.markers.* (for example we config redaction.markers.prefix)")
+		return 2
+	case "on", "off", "style":
+		fmt.Fprintf(streams.Stderr, "we redaction %s: command removed; use: we config redaction.* (for example we config redaction.markers.enabled true)\n", sub)
 		return 2
 	default:
-		fmt.Fprintf(streams.Stderr, "we redaction: unknown operation %q (operations: status, policy, reset, preview)\n", args[0])
+		fmt.Fprintf(streams.Stderr, "we redaction: unknown operation %q (operations: status, policy, reset, preview; path: projects.<workspace>.policy)\n", args[0])
+		return 2
+	}
+}
+
+// runConfigRedactionFileBranch dispatches the redaction file command
+// (ADR-0034, D-130 5.2): a bare invocation opens the redaction.yaml tree on a
+// TTY (W-REQ-02) and operation tokens run the policy operations.
+func runConfigRedactionFileBranch(streams IO, args []string) int {
+	if len(args) == 0 {
+		if !streamIsTerminal(streams) {
+			fmt.Fprintln(streams.Stderr, "we redaction: interactive menu requires a TTY; use: we redaction <status|policy|reset|preview> ... or we redaction projects.<workspace>.policy [<value>]")
+			return 2
+		}
+		return runRedactionTreeInteractive(streams)
+	}
+	sub := strings.ToLower(strings.TrimSpace(args[0]))
+	switch sub {
+	case "status", "policy", "reset", "preview":
+		return runConfigRedactionBranch(streams, args)
+	default:
+		fmt.Fprintf(streams.Stderr, "we redaction: unknown operation %q (operations: status, policy, reset, preview; path: projects.<workspace>.policy)\n", args[0])
 		return 2
 	}
 }
@@ -55,12 +79,23 @@ func runRedactionStatus(streams IO, args []string) int {
 	}
 	markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
 	wd, _ := os.Getwd()
-	effective := config.EffectiveRedactionPolicy(cfg, config.DefaultDir(), wd)
+	wsCfg, err := config.LoadWorkspace("", wd, projectTrusted(wd))
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we redaction status: %v\n", err)
+		return 1
+	}
+	effective, effectiveSource := config.EffectiveRedactionPolicySource(wsCfg, config.DefaultDir(), wd)
+	if effectiveSource == "user" && wsCfg.Redaction.EffectivePolicy() != cfg.Redaction.EffectivePolicy() {
+		effectiveSource = "project"
+	}
 	projPolicy, _ := config.ProjectRedactionPolicy(config.DefaultDir(), wd)
+	// The redaction engine is always enabled (explicit markers/tags are
+	// always masked); redaction.policy only selects candidate handling.
 	payload := map[string]any{
-		"enabled":          cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend,
+		"enabled":          true,
 		"policy":           cfg.Redaction.EffectivePolicy(),
 		"effective-policy": effective,
+		"effective-source": effectiveSource,
 		"project-policy":   projPolicy,
 		"entities":         cfg.Redaction.Entities,
 		"allowlist":        len(cfg.Redaction.Allowlist),
@@ -76,9 +111,10 @@ func runRedactionStatus(streams IO, args []string) int {
 	if asJSON {
 		return writeJSON(streams, payload)
 	}
-	fmt.Fprintf(streams.Stdout, "redaction: %s\n", enabledWord(cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend))
+	fmt.Fprintf(streams.Stdout, "redaction: %s\n", enabledWord(true))
 	fmt.Fprintf(streams.Stdout, "policy: %s\n", cfg.Redaction.EffectivePolicy())
 	fmt.Fprintf(streams.Stdout, "effective-policy: %s\n", effective)
+	fmt.Fprintf(streams.Stdout, "effective-source: %s\n", effectiveSource)
 	if projPolicy != "" {
 		fmt.Fprintf(streams.Stdout, "project-policy: %s\n", projPolicy)
 	}
@@ -150,37 +186,33 @@ func runRedactionPolicy(streams IO, args []string) int {
 		return 2
 	}
 	rest := fs.Args()
+	const usage = "use: we redaction policy [ask|mask|send] [--scope user|project]"
 	action := "show"
 	value := ""
 	if len(rest) > 0 {
-		action = strings.ToLower(strings.TrimSpace(rest[0]))
-	}
-	if len(rest) > 1 {
-		value = strings.TrimSpace(rest[1])
-	}
-	if action == "set" && value == "" && len(rest) == 1 {
-		// allow: policy set <value>
-	}
-	if action != "show" && action != "set" {
-		// shorthand: policy mask|ask|send
-		if action == "ask" || action == "mask" || action == "send" {
-			value = action
+		token := strings.ToLower(strings.TrimSpace(rest[0]))
+		switch token {
+		case "get", "set", "show":
+			fmt.Fprintf(streams.Stderr, "we redaction policy %s: the %s verb is not supported (ADR-0034); %s\n", rest[0], token, usage)
+			return 2
+		case "ask", "mask", "send":
 			action = "set"
-		} else {
-			fmt.Fprintf(streams.Stderr, "we redaction policy: unknown action %q (show|set <ask|mask|send>)\n", action)
+			value = token
+		default:
+			fmt.Fprintf(streams.Stderr, "we redaction policy: invalid policy %q\n%s\n", rest[0], usage)
+			return 2
+		}
+		if len(rest) > 1 {
+			fmt.Fprintf(streams.Stderr, "we redaction policy: unexpected argument %q\n%s\n", rest[1], usage)
 			return 2
 		}
 	}
 	if action == "set" {
-		if value == "" {
-			fmt.Fprintln(streams.Stderr, "we redaction policy: value is required (ask|mask|send)")
-			return 2
-		}
 		switch strings.ToLower(strings.TrimSpace(scope)) {
 		case "", "user", "global":
 			svc := newConfigService(path, false)
 			if _, err := svc.Update(func(c *config.Config) error {
-				return config.ApplySetupKey(c, "redaction.policy", strings.ToLower(value), config.DefaultThemeChoices())
+				return config.ApplySetupKey(c, "redaction.policy", value, config.DefaultThemeChoices())
 			}); err != nil {
 				fmt.Fprintf(streams.Stderr, "we redaction policy: %v\n", err)
 				return 1
@@ -190,7 +222,7 @@ func runRedactionPolicy(streams IO, args []string) int {
 			if ws == "" {
 				ws, _ = os.Getwd()
 			}
-			if err := config.SetProjectRedactionPolicy(config.DefaultDir(), ws, strings.ToLower(value)); err != nil {
+			if err := config.SetProjectRedactionPolicy(config.DefaultDir(), ws, value); err != nil {
 				fmt.Fprintf(streams.Stderr, "we redaction policy: %v\n", err)
 				return 1
 			}
@@ -212,9 +244,11 @@ func runRedactionPolicy(streams IO, args []string) int {
 		wd, _ = os.Getwd()
 	}
 	projPolicy, _ := config.ProjectRedactionPolicy(config.DefaultDir(), wd)
+	effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, config.DefaultDir(), wd)
 	payload := map[string]any{
 		"policy":           cfg.Redaction.EffectivePolicy(),
-		"effective-policy": config.EffectiveRedactionPolicy(cfg, config.DefaultDir(), wd),
+		"effective-policy": effective,
+		"effective-source": effectiveSource,
 		"project-policy":   projPolicy,
 		"scope":            scope,
 	}
@@ -223,6 +257,7 @@ func runRedactionPolicy(streams IO, args []string) int {
 	}
 	fmt.Fprintf(streams.Stdout, "policy: %s\n", payload["policy"])
 	fmt.Fprintf(streams.Stdout, "effective-policy: %s\n", payload["effective-policy"])
+	fmt.Fprintf(streams.Stdout, "effective-source: %s\n", effectiveSource)
 	if projPolicy != "" {
 		fmt.Fprintf(streams.Stdout, "project-policy: %s\n", projPolicy)
 	}

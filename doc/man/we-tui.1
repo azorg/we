@@ -204,7 +204,17 @@ alias for output.thinking: hidden when inherit/unset.
 Hotkeys follow pi defaults (for example Ctrl+L opens \fB/model\fR, Ctrl+P
 cycles scoped models, Ctrl+O expands tool output, Ctrl+T toggles thinking,
 Shift+Tab cycles thinking, Escape cancels); they can be viewed and rebound
-through \fB/keys\fR and \fIkeybindings.yaml\fR. The UI language is
+through \fB/keys\fR and \fIkeybindings.yaml\fR. Ctrl+V (Alt+V is also bound
+on Windows/WSL) pastes from the clipboard in pi's order: file-drop paths
+(macOS osascript, Windows/WSL PowerShell GetFileDropList), then an image
+(Wayland wl-paste, X11 xclip, PowerShell GetImage, macOS pngpaste/osascript)
+saved as /tmp/we-clipboard-*.png (mode 0600) and inserted as an @path
+attachment, then plain text (Termux, wl-paste, xclip/xsel, PowerShell
+Get-Clipboard, pbpaste), then a terminal OSC 52 query, and finally the hint
+"clipboard unavailable: use terminal paste (Ctrl+Shift+V)". Copying
+(Ctrl+X, /copy, copy-on-select) writes to the native clipboard (pbcopy,
+PowerShell Set-Clipboard, termux-clipboard-set, wl-copy, xclip, xsel) and
+also emits OSC 52 for remote or headless sessions. The UI language is
 selected with \fBui.lang\fR (\fBauto\fR, \fBru\fR or \fBen\fR).
 .SH EXAMPLES
 .PP

@@ -1,7 +1,7 @@
 # Руководство по эксплуатации / Operating manual
 
-- Русский: [`guide.ru.md`](guide.ru.md)
-- English: [`guide.en.md`](guide.en.md)
+- Русский: [`manual.ru.md`](manual.ru.md)
+- English: [`manual.en.md`](manual.en.md)
 - Расширения (RU): [`extensions.ru.md`](extensions.ru.md)
 - Extensions (EN): [`extensions.en.md`](extensions.en.md)
 

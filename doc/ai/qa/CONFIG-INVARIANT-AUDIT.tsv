@@ -1,0 +1,278 @@
+Файл	Путь	Тип	CLI_путь	TUI_путь	TUI_автодополнение	Статус	Примечание
+auth.yaml	entries.<provider>.key	secret	OK	FULL	OK	PASS	
+auth.yaml	entries.<provider>.token	secret	OK	FULL	OK	PASS	
+auth.yaml	entries.<provider>.type	enum	OK	SET_RESTRICTED	OK	PASS-OP	W-REQ-14: запись ограничена валидацией/операциями (чтение и сброс доступны); set: config: auth credential type is managed by set/login with a secret
+config.yaml	auto-continue-at-usage-limit	bool	OK	FULL	OK	PASS	
+config.yaml	autocompleteMaxVisible	int	OK	FULL	OK	PASS	
+config.yaml	branchSummary.enabled	bool	OK	FULL	OK	PASS	
+config.yaml	branchSummary.keepRecentTokens	int	OK	FULL	OK	PASS	
+config.yaml	branchSummary.reserveTokens	int	OK	FULL	OK	PASS	
+config.yaml	branchSummary.skipPrompt	bool	OK	FULL	OK	PASS	
+config.yaml	clearOnShrink	bool	OK	FULL	OK	PASS	
+config.yaml	compaction.branch-summary	bool	OK	FULL	OK	PASS	
+config.yaml	compaction.branchSummary	bool	OK	FULL	OK	PASS	
+config.yaml	compaction.enabled	bool	OK	FULL	OK	PASS	
+config.yaml	compaction.keep-recent-tokens	int	OK	FULL	OK	PASS	
+config.yaml	compaction.keepRecentTokens	int	OK	FULL	OK	PASS	
+config.yaml	compaction.reserve-tokens	int	OK	FULL	OK	PASS	
+config.yaml	compaction.reserveTokens	int	OK	FULL	OK	PASS	
+config.yaml	default-project-trust	enum	OK	FULL	OK	PASS	
+config.yaml	defaultProvider	string	OK	FULL	OK	PASS	
+config.yaml	defaultThinkingLevel	enum	OK	FULL	OK	PASS	
+config.yaml	defaultTools	list	OK	FULL	OK	PASS	
+config.yaml	double-escape-action	enum	OK	FULL	OK	PASS	
+config.yaml	editorPaddingX	int	OK	FULL	OK	PASS	
+config.yaml	enable-skill-commands	bool	OK	FULL	OK	PASS	
+config.yaml	enabledModels	list	OK	FULL	OK	PASS	
+config.yaml	extensions.catalogs	list	OK	FULL	OK	PASS	
+config.yaml	extensions.defaultPermissions	list	OK	FULL	OK	PASS	
+config.yaml	extensions.dir	string	OK	FULL	OK	PASS	
+config.yaml	extensions.disabled	list	OK	FULL	OK	PASS	
+config.yaml	extensions.enabled	list	OK	FULL	OK	PASS	
+config.yaml	extensions.paths	list	OK	FULL	OK	PASS	
+config.yaml	extensions.sources	list	OK	FULL	OK	PASS	
+config.yaml	externalEditor	string	OK	FULL	OK	PASS	
+config.yaml	followUpMode	enum	OK	FULL	OK	PASS	
+config.yaml	fullscreen-scrollbar	enum	OK	FULL	OK	PASS	
+config.yaml	fullscreenCopyOnSelect	bool	OK	FULL	OK	PASS	
+config.yaml	fullscreenExitOutput	enum	OK	FULL	OK	PASS	
+config.yaml	fullscreenWheelScrollLines	string	OK	FULL	OK	PASS	
+config.yaml	hide-thinking-block	bool	OK	FULL	OK	PASS	
+config.yaml	http-proxy	string	OK	FULL	OK	PASS	
+config.yaml	httpIdleTimeoutMs	string	OK	FULL	OK	PASS	
+config.yaml	images.autoResize	bool	OK	FULL	OK	PASS	
+config.yaml	images.blockImages	bool	OK	FULL	OK	PASS	
+config.yaml	limits.bash-file-size-mb	int	OK	FULL	OK	PASS	
+config.yaml	limits.bash-max-output-bytes	int	OK	FULL	OK	PASS	
+config.yaml	limits.bash-memory-mb	int	OK	FULL	OK	PASS	
+config.yaml	limits.bash-process-max	int	OK	FULL	OK	PASS	
+config.yaml	limits.bash-timeout-ms	int	OK	FULL	OK	PASS	
+config.yaml	limits.extension-timeout-seconds	int	OK	FULL	OK	PASS	
+config.yaml	limits.llm-timeout-seconds	int	OK	FULL	OK	PASS	
+config.yaml	limits.parallel-subagents	int	OK	FULL	OK	PASS	
+config.yaml	limits.read-max-bytes	int	OK	FULL	OK	PASS	
+config.yaml	limits.search-max-lines	int	OK	FULL	OK	PASS	
+config.yaml	limits.session-max-cost	float	OK	FULL	OK	PASS	
+config.yaml	limits.session-max-duration-seconds	int	OK	FULL	OK	PASS	
+config.yaml	limits.session-max-tokens	int	OK	FULL	OK	PASS	
+config.yaml	log-level	enum	OK	FULL	OK	PASS	
+config.yaml	markdown.codeBlockIndent	string	OK	FULL	OK	PASS	
+config.yaml	markdown.mermaid	enum	OK	FULL	OK	PASS	
+config.yaml	max-steps	int	OK	FULL	OK	PASS	
+config.yaml	max-tokens	int	OK	FULL	OK	PASS	
+config.yaml	modelThinkingLevels	map	OK	FULL	OK	PASS	
+config.yaml	models	alias	ALIAS	ALIAS	OK	PASS	S2 (D-130 5.1): лист снят с дерева и configScalarKeys; models — входной YAML-алиас enabledModels, сливается при загрузке и нормализуется в enabledModels при записи; we config models / /config models — retired-hint без исполнения
+config.yaml	mouse	bool	OK	FULL	OK	PASS	
+config.yaml	offline	bool	OK	FULL	OK	PASS	
+config.yaml	output.expand-all	bool	OK	FULL	OK	PASS	
+config.yaml	output.level	enum	OK	FULL	OK	PASS	
+config.yaml	output.preview-lines	int	OK	FULL	OK	PASS	
+config.yaml	output.thinking	enum	OK	FULL	OK	PASS	
+config.yaml	output.thinking-lines	int	OK	FULL	OK	PASS	
+config.yaml	output.timings	enum	OK	FULL	OK	PASS	
+config.yaml	output.tools	enum	OK	FULL	OK	PASS	
+config.yaml	outputPad	int	OK	FULL	OK	PASS	
+config.yaml	packages	list	OK	FULL	OK	PASS	
+config.yaml	paths.agentDir	string	OK	FULL	OK	PASS	
+config.yaml	paths.extensionDir	string	OK	FULL	OK	PASS	
+config.yaml	paths.sessionDir	string	OK	FULL	OK	PASS	
+config.yaml	permission-mode	enum	OK	FULL	OK	PASS	
+config.yaml	prompts	list	OK	FULL	OK	PASS	
+config.yaml	quiet-startup	enum	OK	FULL	OK	PASS	
+config.yaml	redaction.allowlist	list	OK	FULL	OK	PASS	
+config.yaml	redaction.entities	list	OK	FULL	OK	PASS	
+config.yaml	redaction.markers.close	string	OK	FULL	OK	PASS	
+config.yaml	redaction.markers.enabled	bool	OK	FULL	OK	PASS	
+config.yaml	redaction.markers.escape	string	OK	FULL	OK	PASS	
+config.yaml	redaction.markers.prefix	string	OK	FULL	OK	PASS	
+config.yaml	redaction.policy	enum	OK	FULL	OK	PASS	
+config.yaml	redaction.style	enum	OK	FULL	OK	PASS	
+config.yaml	redaction.tags	map	OK	FULL	OK	PASS	
+config.yaml	retry.baseDelayMs	int	OK	FULL	OK	PASS	
+config.yaml	retry.enabled	bool	OK	FULL	OK	PASS	
+config.yaml	retry.maxAgentDelayMs	int	OK	FULL	OK	PASS	
+config.yaml	retry.maxDelayMs	int	OK	FULL	OK	PASS	
+config.yaml	retry.maxRetries	int	OK	FULL	OK	PASS	
+config.yaml	retry.provider.maxRetries	int	OK	FULL	OK	PASS	
+config.yaml	retry.provider.maxRetryDelayMs	int	OK	FULL	OK	PASS	
+config.yaml	retry.provider.timeoutMs	int	OK	FULL	OK	PASS	
+config.yaml	scroll-lines	int	OK	FULL	OK	PASS	
+config.yaml	session-dir	string	OK	FULL	OK	PASS	
+config.yaml	sessionDir	string	OK	FULL	OK	PASS	
+config.yaml	sessions.branchSummary.enabled	bool	OK	FULL	OK	PASS	
+config.yaml	sessions.branchSummary.keepRecentTokens	int	OK	FULL	OK	PASS	
+config.yaml	sessions.branchSummary.reserveTokens	int	OK	FULL	OK	PASS	
+config.yaml	sessions.branchSummary.skipPrompt	bool	OK	FULL	OK	PASS	
+config.yaml	sessions.compaction.enabled	bool	OK	FULL	OK	PASS	
+config.yaml	sessions.compaction.keepRecentTokens	int	OK	FULL	OK	PASS	
+config.yaml	sessions.compaction.reserveTokens	int	OK	FULL	OK	PASS	
+config.yaml	sessions.dir	string	OK	FULL	OK	PASS	
+config.yaml	shellCommandPrefix	string	OK	FULL	OK	PASS	
+config.yaml	shellPath	string	OK	FULL	OK	PASS	
+config.yaml	showHardwareCursor	bool	OK	FULL	OK	PASS	
+config.yaml	showImages	bool	OK	FULL	OK	PASS	
+config.yaml	showTerminalProgress	bool	OK	FULL	OK	PASS	
+config.yaml	skills	list	OK	FULL	OK	PASS	
+config.yaml	steeringMode	enum	OK	FULL	OK	PASS	
+config.yaml	strict-config	bool	OK	FULL	OK	PASS	
+config.yaml	subagent-max-depth	int	OK	FULL	OK	PASS	
+config.yaml	telemetry	bool	OK	SET_RESTRICTED	OK	PASS-OP	W-REQ-14: запись ограничена валидацией/операциями (чтение и сброс доступны); set: telemetry must remain disabled (telemetry is not supported)
+config.yaml	terminal.clearOnShrink	bool	OK	FULL	OK	PASS	
+config.yaml	terminal.hyperlinks	enum	OK	FULL	OK	PASS	
+config.yaml	terminal.imageWidthCells	int	OK	FULL	OK	PASS	
+config.yaml	terminal.images	enum	OK	FULL	OK	PASS	
+config.yaml	terminal.showImages	bool	OK	FULL	OK	PASS	
+config.yaml	terminal.showTerminalProgress	bool	OK	FULL	OK	PASS	
+config.yaml	terminal.trueColor	enum	OK	FULL	OK	PASS	
+config.yaml	theme	enum	OK	FULL	OK	PASS	
+config.yaml	themes	list	OK	FULL	OK	PASS	
+config.yaml	thinkingBudgets	map	OK	FULL	OK	PASS	
+config.yaml	timeout.connectMs	int	OK	FULL	OK	PASS	
+config.yaml	timeout.headerMaxMs	int	OK	FULL	OK	PASS	
+config.yaml	timeout.idleMs	int	OK	FULL	OK	PASS	
+config.yaml	timeout.requestMs	int	OK	FULL	OK	PASS	
+config.yaml	tools.allow	list	OK	FULL	OK	PASS	
+config.yaml	tools.defaultTools	list	OK	FULL	OK	PASS	
+config.yaml	tools.deny	list	OK	FULL	OK	PASS	
+config.yaml	tps-window-seconds	int	OK	FULL	OK	PASS	
+config.yaml	treeFilterMode	enum	OK	FULL	OK	PASS	
+config.yaml	tui-mode	enum	OK	FULL	OK	PASS	
+config.yaml	ui.lang	enum	OK	FULL	OK	PASS	
+keybindings.yaml	app.clear	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.editor.external	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.exit	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.input.paste	list	OK	FULL	OK	PASS	D-144: действие app.input.paste (ctrl+v; alt+v дополнительно на Windows/WSL), умолчания config.UseWindowsKeybindings/IsWSL, описание как в pi; тесты TestDefaultPasteBinding/TestDefaultPasteBindingWindowsAndWSL/TestClipboard*, tmux UI-082
+keybindings.yaml	app.interrupt	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.message.copy	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.message.dequeue	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.message.followUp	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.model.cycle	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.model.cycleBackward	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.model.select	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.scroll.bottom	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.scroll.top	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.search	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.session.fork	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.session.new	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.session.resume	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.session.tree	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.close	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.next	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.picker	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.prev	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.prompt	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab1	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab2	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab3	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab4	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab5	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab6	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab7	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab8	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab9	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.thinking.cycle	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.thinking.toggle	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.tool.toggle	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.halfPageDown	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.halfPageUp	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.lineDown	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.lineUp	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.pageDown	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.pageUp	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.promptDown	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.promptUp	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorDown	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorLeft	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorLineEnd	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorLineStart	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorRight	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorUp	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorWordLeft	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorWordRight	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.deleteCharBackward	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.deleteCharForward	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.deleteToLineEnd	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.deleteToLineStart	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.deleteWordBackward	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.deleteWordForward	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.redo	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.undo	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.yank	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.input.newLine	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.input.submit	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.input.tab	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.select.down	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.select.up	list	OK	FULL	OK	PASS	
+mcp.yaml	servers.<name>.args	list	OK	FULL	OK	PASS	
+mcp.yaml	servers.<name>.command	string	OK	VALIDATION	OK	PASS-OP	"W-REQ-14: обязательное поле транспорта (command|url взаимоисключающие; валидационное ограничение); set: server ""srv1"": specify either command or url, not both"
+mcp.yaml	servers.<name>.cwd	string	OK	FULL	OK	PASS	
+mcp.yaml	servers.<name>.enabled	bool	OK	FULL	OK	PASS	
+mcp.yaml	servers.<name>.env	map	OK	FULL	OK	PASS	
+mcp.yaml	servers.<name>.exposure	enum	OK	FULL	OK	PASS	
+mcp.yaml	servers.<name>.headers	map	OK	FULL	OK	PASS	
+mcp.yaml	servers.<name>.oauth.auth-server-metadata-url	string	OK	FULL	OK	PASS	
+mcp.yaml	servers.<name>.oauth.callback-port	int	OK	FULL	OK	PASS	
+mcp.yaml	servers.<name>.oauth.client-id	string	OK	FULL	OK	PASS	
+mcp.yaml	servers.<name>.oauth.client-secret	secret	OK	FULL	OK	PASS	
+mcp.yaml	servers.<name>.oauth.scope	string	OK	FULL	OK	PASS	
+mcp.yaml	servers.<name>.url	string	OK	VALIDATION	OK	PASS-OP	"W-REQ-14: обязательное поле транспорта (command|url взаимоисключающие; валидационное ограничение); unset: server ""srv1"": command (stdio) or url (http) is required"
+models.yaml	default-model	string	OK	FULL	OK	PASS	
+models.yaml	default-ref	string	OK	SET_RESTRICTED	OK	PASS-OP	W-REQ-14: запись ограничена валидацией/операциями (чтение и сброс доступны); set: config: default-ref is managed by default-model and model operations
+models.yaml	last-model	string	OK	OP_ONLY	OK	PASS-OP	W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: last-model is managed by /model selection; unset: config: last-model is managed by /model selection
+models.yaml	providers.<name>.api	enum	OK	UNSET_RESTRICTED	OK	PASS-OP	"W-REQ-14: обязательное поле (запись доступна, сброс отклоняется валидацией); unset: config: provider ""p1"": api is required"
+models.yaml	providers.<name>.api-key-env	string	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.auth-ref	string	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.base-url	string	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.headers	map	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.api	enum	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.api-key-env	string	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.auth-ref	string	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.base-url	string	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.cache-read-cost	float	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.cache-write-cost	float	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.compat	map	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.context-window	int	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.currency	string	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.energy-j-per-token	float	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.energy-price-kwh	float	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.headers	map	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.input	list	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.input-cost	float	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.max-tokens	int	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.name	string	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.output	list	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.output-cost	float	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.power-watts	float	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.proxy	string	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.thinking	bool	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.tls-insecure	bool	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.models.<id>.tools	bool	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.proxy	string	OK	FULL	OK	PASS	
+models.yaml	providers.<name>.tls-insecure	bool	OK	FULL	OK	PASS	
+permissions.yaml	projects.<workspace>.rules[].created	string	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""projects.<workspace>.rules[0].created"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""p"
+permissions.yaml	projects.<workspace>.rules[].effect	enum	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""projects.<workspace>.rules[0].effect"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""pr"
+permissions.yaml	projects.<workspace>.rules[].id	string	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""projects.<workspace>.rules[0].id"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""projec"
+permissions.yaml	projects.<workspace>.rules[].resource	string	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""projects.<workspace>.rules[0].resource"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path """
+permissions.yaml	projects.<workspace>.rules[].scope	enum	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""projects.<workspace>.rules[0].scope"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""pro"
+permissions.yaml	projects.<workspace>.rules[].source	string	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""projects.<workspace>.rules[0].source"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""pr"
+permissions.yaml	projects.<workspace>.rules[].tool	string	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""projects.<workspace>.rules[0].tool"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""proj"
+permissions.yaml	projects.<workspace>.rules[].workspace	string	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""projects.<workspace>.rules[0].workspace"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path"
+permissions.yaml	user.rules[].created	string	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""user.rules[0].created"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].created"" is managed by allow/"
+permissions.yaml	user.rules[].effect	enum	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""user.rules[0].effect"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].effect"" is managed by allow/de"
+permissions.yaml	user.rules[].id	string	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""user.rules[0].id"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].id"" is managed by allow/deny/revok"
+permissions.yaml	user.rules[].resource	string	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""user.rules[0].resource"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].resource"" is managed by allo"
+permissions.yaml	user.rules[].scope	enum	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""user.rules[0].scope"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].scope"" is managed by allow/deny"
+permissions.yaml	user.rules[].source	string	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""user.rules[0].source"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].source"" is managed by allow/de"
+permissions.yaml	user.rules[].tool	string	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""user.rules[0].tool"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].tool"" is managed by allow/deny/r"
+permissions.yaml	user.rules[].workspace	string	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""user.rules[0].workspace"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].workspace"" is managed by al"
+permissions.yaml	version	int	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: permissions path ""version"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""version"" is managed by allow/deny/revoke/reset operations"
+trust.yaml	decisions.<workspace>.decision	enum	OK	FULL	OK	PASS	
+trust.yaml	decisions.<workspace>.updated	string	OK	SET_RESTRICTED	OK	PASS-OP	W-REQ-14: запись ограничена валидацией/операциями (чтение и сброс доступны); set: config: trust updated timestamp is managed by allow/deny/reset
+trust.yaml	version	int	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: unknown or non-editable trust path ""version""; unset: config: unknown or non-editable trust path ""version"""
+redaction.yaml	projects.<workspace>.policy	enum	OK	FULL	OK	PASS	S2 (D-130 5.2): we redaction projects.<workspace>.policy [<value>] | /redaction ... | unset (файл удаляется при пустом store); дерево файла (существующие workspace + текущий, W-REQ-02); we redaction markers/style — ошибка с подсказкой use: we config redaction.markers.*
+config.yaml (project .we/config.yaml)	<все 135 листьев config.yaml>	-	CLI --path OK	FULL (--path)	OK (--path)	PASS	S3 (D-130 5.3, W-REQ-15): we config --path <ws>/.we/config.yaml [<path> [<value>]|unset|show|validate|reload] и /config --path <ws>/.we/config.yaml ... (включая корень/дерево); TAB предлагает --path и проектные файлы; S4: все 135 листьев (чтение/запись/сброс) проверяются гейтом make config-coverage-check в CLI и TUI
+models.yaml (project .we/models.yaml)	<33 лист models.yaml>	-	CLI --path OK	FULL (--path)	OK (--path)	PASS	S3 (D-130 5.3, W-REQ-15): we models --path <ws>/.we/models.yaml (или --path .we/config.yaml) и /models --path <ws>/.we/models.yaml ... (включая корень/дерево); TAB предлагает --path, проектные файлы и экземпляры шаблонов из адресованного файла; S4: все 33 листа проверяются гейтом make config-coverage-check в CLI и TUI
+mcp.yaml (project .we/mcp.yaml)	servers.<name>.* (13)	-	FULL	FULL (--scope project, --path)	OK (--scope/--project/--path)	PASS	S3 (D-130 5.3, W-REQ-15): we mcp --scope project [--project <ws>] [--path FILE] для операций (включая edit), путей servers.<name>.*, дерева и list; TUI /mcp --scope project ... и /mcp --path FILE ...; --path приоритетнее --scope; S4: все 13 листьев и шаблон servers.<name>.* (конкретные экземпляры из адресованного файла в TAB, включая unset) проверяются гейтом make config-coverage-check в CLI и TUI
+permissions.yaml (project .we/permissions.yaml)	projects.<ws>.rules[] (8)	-	READ-ONLY	READ-ONLY	-	PASS-RO	S3 (D-130 5.3, W-REQ-14): .we/permissions.yaml — документированное read-only исключение (политика сужения, только deny/ask); команды его не пишут, выдачи идут в пользовательский permissions.yaml по workspace; чтение — we permissions list --project <ws> (источник project-file)
+keybindings.yaml	<65 действия keyActions>	-	FULL	FULL	OK	PASS	we keys <action> / unset; /keys <action> / unset; операции list/reset/defaults; S4: 65 действий проверяются гейтом make config-coverage-check
+redaction.yaml (операции)	policy (операции status/policy/reset/preview)	-	FULL	FULL	OK	PASS	S2 (D-130 5.2): операции status/policy/reset/preview работают в CLI и TUI; листья файла (projects.<workspace>.policy) адресуемы путём и деревом (строка выше); S4: операции проверяются гейтом make config-coverage-check

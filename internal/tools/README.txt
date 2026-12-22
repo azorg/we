@@ -138,9 +138,9 @@ type Registry struct {
     Registry is the tool registry component used by the agent loop.
 
 func NewBuiltins() *Registry
-    NewBuiltins returns a registry with read, write, edit, bash, grep, find, ls,
-    web_search and web_fetch. Web tools are optional and inactive by default;
-    use NewDefaultBuiltins when only default-active tools are wanted.
+    NewBuiltins returns a registry with read, write, edit, bash, grep, find,
+    ls, idx, web_search and web_fetch. Web tools are optional and inactive by
+    default; use NewDefaultBuiltins when only default-active tools are wanted.
 
 func NewDefaultBuiltins() *Registry
     NewDefaultBuiltins returns the default-active built-in tools without

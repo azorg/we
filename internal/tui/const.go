@@ -91,7 +91,6 @@ const (
 	footerModeCols  = 50
 	footerThinkCols = 58
 	footerSessCols  = 66
-	footerCtxCols   = 74
 	footerCostCols  = 80
 	// notificationPollWait bounds a UI idle poll.
 	notificationPollWait = 100 * time.Millisecond

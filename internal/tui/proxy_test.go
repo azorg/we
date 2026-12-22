@@ -105,7 +105,7 @@ func TestTUIWizardProxyInvalidRetryClearAndSave(t *testing.T) {
 		t.Fatalf("invalid proxy submit error = %v", err)
 	}
 	// Supply valid provider proxy and remaining answers including model proxy.
-	rest := []string{proxyURL, "m1", modelProxy, "M1", "", "", "false", "false", "", "3", "Y"}
+	rest := []string{proxyURL, "", "m1", modelProxy, "", "M1", "", "", "false", "false", "", "3", "Y"}
 	var last string
 	for _, ans := range rest {
 		if !s.wizard {
@@ -140,7 +140,7 @@ func TestTUIWizardProxyInvalidRetryClearAndSave(t *testing.T) {
 	// Enter-only edit preserves proxies and prompts only redacted defaults.
 	s = &session{cfg: cfg, mode: core.PermissionChat, modelRef: "local/m1", opts: Options{WorkDir: ws}}
 	s.startWizard()
-	for i := 0; i < 20 && s.wizard; i++ {
+	for i := 0; i < 30 && s.wizard; i++ {
 		step, ok := s.wizardSteps[s.wizardStep], s.wizardStep < len(s.wizardSteps)
 		if ok && (step.Key == "provider-proxy" || step.Key == "proxy") && strings.Contains(step.Prompt, pass) {
 			t.Fatalf("%s prompt leaked password: %q", step.Key, step.Prompt)
@@ -158,7 +158,7 @@ func TestTUIWizardProxyInvalidRetryClearAndSave(t *testing.T) {
 	// Clear both proxies with "-" tokens in a fresh wizard session.
 	s = &session{cfg: cfg, mode: core.PermissionChat, modelRef: "local/m1", opts: Options{WorkDir: ws}}
 	s.startWizard()
-	clearAnswers := []string{"", "", "", "-", "", "none", "", "", "", "", "", "", "", ""}
+	clearAnswers := []string{"", "", "", "-", "", "", "none", "", "", "", "", "", "", "", "", ""}
 	for _, ans := range clearAnswers {
 		if !s.wizard {
 			break

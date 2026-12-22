@@ -103,6 +103,14 @@ const (
 )
 ```
 
+<a name="O_NOFOLLOW"></a>
+O_NOFOLLOW is the open(2) flag that rejects a final symlink component when a
+file is created or opened for writing (SPEC-F C-01, D-001).
+
+```go
+const O_NOFOLLOW = syscall.O_NOFOLLOW
+```
+
 <a name="variables"></a>
 ## Variables
 
@@ -289,7 +297,7 @@ func ThemeNames() []string
 ```
 
 <a name="VisibleWidthLine"></a>
-## func [VisibleWidthLine](<layout.go#L628>)
+## func [VisibleWidthLine](<layout.go#L680>)
 
 VisibleWidthLine returns visible width of one line (exported wrapper used by
 tests via markdown).
@@ -299,7 +307,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L136-L139>)
+## type [App](<interface.go#L145-L148>)
 
 App is the TUI component contract.
 
@@ -311,7 +319,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L264>)
+### func [New](<tui.go#L284>)
 
 New returns the default TUI App implementation.
 
@@ -423,7 +431,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L51-L133>)
+## type [Options](<interface.go#L51-L142>)
 
 Options configures one TUI session.
 
@@ -490,6 +498,10 @@ type Options struct {
 	// NoThemes disables user theme discovery but still honors built-ins/explicit paths.
 	NoThemes bool
 
+	// SkillsChanged is called after resources load with the current model
+	// skill catalog entries for subsequent requests.
+	SkillsChanged func([]core.SkillCatalogEntry)
+
 	// InitialTheme overrides the initial theme for this run (--use-theme).
 	InitialTheme string
 
@@ -510,6 +522,11 @@ type Options struct {
 
 	// SkipSetupWizard disables auto-opening the setup wizard on missing config.
 	SkipSetupWizard bool
+
+	// AppletOperation runs a per-file command operation through the CLI
+	// applet implementation (mcp enable|disable|expose|probe|call|login|logout,
+	// permissions mode) so the TUI and CLI share one behavior (W-REQ-13).
+	AppletOperation func(command, op string, args []string) (string, error)
 }
 ```
 

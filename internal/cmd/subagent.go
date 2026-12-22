@@ -34,7 +34,8 @@ func subagentDepth(ctx context.Context) int {
 }
 
 func projectTrusted(workspace string) bool {
-	decision, err := trust.Get(config.DefaultDir(), workspace)
+	cfg := loadDefaultConfig()
+	decision, err := trust.Get(cfg.EffectiveAgentDir(), workspace)
 	if err == nil && decision == trust.Trusted {
 		return true
 	}
@@ -71,7 +72,7 @@ func loadAgentRoles(workDir string) []agent.Role {
 }
 
 func loadAgentRolesWithTrust(workDir string, trusted bool) []agent.Role {
-	roots := []string{filepath.Join(config.DefaultDir(), "agents")}
+	roots := []string{filepath.Join(loadDefaultConfig().EffectiveAgentDir(), "agents")}
 	// Project roles can override system prompts; only load them from a trusted
 	// workspace (REQ-SEC-021).
 	if trusted {
@@ -142,7 +143,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 		if err != nil {
 			return "", err
 		}
-		key, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+		key, err := config.ResolveAPIKey(resolved, cfg.EffectiveAgentDir())
 		if err != nil {
 			return "", err
 		}
@@ -151,7 +152,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 		}
 		client, err := newProviderClient(cfg, llm.ProviderSpec{
 			API: resolved.API, BaseURL: resolved.BaseURL, APIKey: key, Headers: resolved.Headers,
-			Proxy: resolved.Proxy, Timeout: llmTimeoutFromConfig(cfg),
+			Proxy: resolved.Proxy, TLSInsecure: resolved.TLSInsecure, Timeout: llmTimeoutFromConfig(cfg),
 		}, resolved.Model)
 		if err != nil {
 			return "", err

@@ -193,9 +193,10 @@ func generatedDocs() yconf.DocComments {
 		"github.com/azorg/we/internal/config.TimeoutConfig": {
 			Doc: []string{"TimeoutConfig configures provider and tool timeout budgets."},
 			Fields: map[string][]string{
-				"ConnectMs": {"ConnectMs sets a connection timeout in milliseconds (0: default)."},
-				"IdleMs":    {"IdleMs sets an HTTP idle timeout in milliseconds (0: default)."},
-				"RequestMs": {"RequestMs overrides the provider request timeout in milliseconds (0: default)."},
+				"ConnectMs":   {"ConnectMs sets a connection timeout in milliseconds (0: default)."},
+				"HeaderMaxMs": {"HeaderMaxMs caps streaming response-header timeout escalation in milliseconds (0: default 300000)."},
+				"IdleMs":      {"IdleMs sets an HTTP idle timeout in milliseconds (0: default)."},
+				"RequestMs":   {"RequestMs overrides the provider request timeout in milliseconds (0: default)."},
 			},
 		},
 		"github.com/azorg/we/internal/config.ImagesConfig": {
@@ -247,13 +248,14 @@ func generatedDocs() yconf.DocComments {
 		"github.com/azorg/we/internal/config.Provider": {
 			Doc: []string{"Provider describes one configured LLM provider endpoint and its models."},
 			Fields: map[string][]string{
-				"API":       {"API is the provider API type (anthropic-messages, openai-completions,", "google-generative-ai, ollama)."},
-				"APIKeyEnv": {"APIKeyEnv names an environment variable holding the credential."},
-				"AuthRef":   {"AuthRef names an auth.json credential entry; empty uses the provider name."},
-				"BaseURL":   {"BaseURL overrides the API base URL; empty uses the API default."},
-				"Headers":   {"Headers are extra HTTP headers sent to the provider."},
-				"Models":    {"Models maps model identifiers to model metadata and overrides."},
-				"Proxy":     {"Proxy is the optional provider-level HTTP/SOCKS5 proxy URL", "(http://[user:password@]host[:port] default port 3128 or", "socks5://[user:password@]host[:port] default port 1080; anonymous omits", "credentials). Empty inherits the global http-proxy."},
+				"API":         {"API is the provider API type (anthropic-messages, openai-completions,", "google-generative-ai, ollama)."},
+				"APIKeyEnv":   {"APIKeyEnv names an environment variable holding the credential."},
+				"AuthRef":     {"AuthRef names an auth.json credential entry; empty uses the provider name."},
+				"BaseURL":     {"BaseURL overrides the API base URL; empty uses the API default."},
+				"Headers":     {"Headers are extra HTTP headers sent to the provider."},
+				"Models":      {"Models maps model identifiers to model metadata and overrides."},
+				"Proxy":       {"Proxy is the optional provider-level HTTP/SOCKS5 proxy URL", "(http://[user:password@]host[:port] default port 3128 or", "socks5://[user:password@]host[:port] default port 1080; anonymous omits", "credentials). Empty inherits the global http-proxy."},
+				"TLSInsecure": {"TLSInsecure disables TLS certificate verification for LLM requests of", "this provider (explicit opt-in for a self-signed gateway; default", "false). Inherited by the provider models; no global or environment", "switch exists."},
 			},
 		},
 		"github.com/azorg/we/internal/config.Model": {
@@ -279,6 +281,7 @@ func generatedDocs() yconf.DocComments {
 				"OutputCost":      {"OutputCost is the API price per 1M output tokens (currency units)."},
 				"PowerWatts":      {"PowerWatts is the local model power draw for kWh energy-cost accounting."},
 				"Proxy":           {"Proxy is the optional model-level HTTP/SOCKS5 proxy URL", "(http://[user:password@]host[:port] default port 3128 or", "socks5://[user:password@]host[:port] default port 1080; anonymous omits", "credentials). Empty inherits the provider proxy, then the global http-proxy."},
+				"TLSInsecure":     {"TLSInsecure disables TLS certificate verification for LLM requests of", "this model (explicit opt-in for a self-signed gateway; default false).", "The effective value is the provider OR model flag."},
 				"Thinking":        {"Thinking reports whether the model supports thinking/reasoning."},
 				"Tools":           {"Tools reports whether the model supports tool calls."},
 			},

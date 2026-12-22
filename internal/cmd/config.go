@@ -54,6 +54,23 @@ func (configApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		return runConfigTreeInteractive(streams, config.NewService(dir), config.BranchConfig)
 	}
+	// Addressing options before the first token select the configuration
+	// file: `we config --path FILE` opens the tree on that file (W-REQ-15).
+	if strings.HasPrefix(args[0], "-") {
+		rest, path, noComments, ferr := extractCommonConfigFlags(args)
+		if ferr != nil {
+			fmt.Fprintf(streams.Stderr, "we config: %v\n", ferr)
+			return 2
+		}
+		if len(rest) == 0 {
+			if !streamIsTerminal(streams) {
+				fmt.Fprintln(streams.Stderr, "we config: interactive menu requires a TTY; use: we config --path FILE <path> [<value>] or we config <show|validate|reload>")
+				return 2
+			}
+			return runConfigTreeInteractive(streams, newConfigService(path, noComments), config.BranchConfig)
+		}
+		args = appendConfigCommonFlags(rest, path, noComments)
+	}
 	sub := menu.NormalizeToken(args[0])
 	lower := strings.ToLower(sub)
 	if hint, ok := retiredBranchHints[lower]; ok {
@@ -245,7 +262,10 @@ func runConfigShowFull(streams IO, path, format string, noComments bool) int {
 	for _, warning := range cfg.Warnings {
 		fmt.Fprintf(streams.Stderr, "we config show: warning: %s\n", warning)
 	}
-	_, _ = streams.Stdout.Write(data)
+	if _, err := streams.Stdout.Write(data); err != nil {
+		fmt.Fprintf(streams.Stderr, "we config show: %v\n", err)
+		return 1
+	}
 	return 0
 }
 
@@ -435,7 +455,7 @@ func runConfigEdit(streams IO, args []string) int {
 		fmt.Fprintln(streams.Stderr, "we config edit: empty editor command")
 		return 1
 	}
-	cmd := exec.Command(parts[0], append(parts[1:], path)...)
+	cmd := exec.CommandContext(context.Background(), parts[0], append(parts[1:], path)...)
 	cmd.Stdin = streams.Stdin
 	cmd.Stdout = streams.Stdout
 	cmd.Stderr = streams.Stderr
@@ -551,7 +571,10 @@ func handleConfigFlags(streams IO, args []string) (bool, int) {
 			return true, 1
 		}
 		if target == "" {
-			_, _ = streams.Stdout.Write(data)
+			if _, err := streams.Stdout.Write(data); err != nil {
+				fmt.Fprintf(streams.Stderr, "we: %v\n", err)
+				return true, 1
+			}
 			return true, 0
 		}
 		if err := os.MkdirAll(filepath.Dir(target), config.ConfigDirPerm); err != nil {
@@ -579,7 +602,10 @@ func handleConfigFlags(streams IO, args []string) (bool, int) {
 			fmt.Fprintf(streams.Stderr, "we: %v\n", err)
 			return true, 1
 		}
-		_, _ = streams.Stdout.Write(data)
+		if _, err := streams.Stdout.Write(data); err != nil {
+			fmt.Fprintf(streams.Stderr, "we: %v\n", err)
+			return true, 1
+		}
 		return true, 0
 	case "mkconf":
 		path := config.DefaultPath(dir)

@@ -35,7 +35,7 @@ exit 0
 	}
 }
 
-func TestAgentEndSoundExtensionInvokesPaplay(t *testing.T) {
+func TestAgentSettledSoundExtensionInvokesPaplay(t *testing.T) {
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("sh unavailable")
 	}
@@ -59,6 +59,10 @@ func TestAgentEndSoundExtensionInvokesPaplay(t *testing.T) {
 	if err := os.WriteFile(beepWAV, []byte("RIFF....WAVE"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	pipWAV := filepath.Join(extDir, "pip.wav")
+	if err := os.WriteFile(pipWAV, []byte("RIFF....WAVE"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	runtimeDir := filepath.Join(home, "run")
 	logPath := filepath.Join(home, "paplay.log")
 	stubDir := filepath.Join(home, "bin")
@@ -79,13 +83,34 @@ func TestAgentEndSoundExtensionInvokesPaplay(t *testing.T) {
 	defer cleanup()
 
 	if _, statErr := os.Stat(logPath); !os.IsNotExist(statErr) {
-		t.Fatalf("paplay invoked before agent_end: stat err=%v", statErr)
+		t.Fatalf("paplay invoked before agent_settled: stat err=%v", statErr)
 	}
 	dispatch(context.Background(), "tool_result", map[string]any{"tool": "noop"})
 	if _, statErr := os.Stat(logPath); !os.IsNotExist(statErr) {
 		t.Fatalf("paplay invoked for unrelated event: stat err=%v", statErr)
 	}
+	// agent_end is the low-level run end; the completion beep must wait for
+	// agent_settled so work that continues after agent_end is not announced.
 	dispatch(context.Background(), "agent_end", map[string]any{"model": "mock/m1", "error": false})
+	if _, statErr := os.Stat(logPath); !os.IsNotExist(statErr) {
+		t.Fatalf("paplay invoked for agent_end: stat err=%v", statErr)
+	}
+	// subagent_end plays one short pip for the finished subagent.
+	dispatch(context.Background(), "subagent_end", map[string]any{"id": "s1", "role": "helper", "status": "done"})
+	pipData, err := os.ReadFile(logPath)
+	if err != nil {
+		t.Fatalf("paplay stub log after subagent_end: %v", err)
+	}
+	if got := strings.Count(string(pipData), "ARGS:"); got != 1 {
+		t.Fatalf("paplay called %d times on subagent_end, want 1: %s", got, pipData)
+	}
+	if !strings.Contains(string(pipData), "["+pipWAV+"]") {
+		t.Fatalf("subagent_end did not play pip.wav: %s", pipData)
+	}
+	if err := os.Remove(logPath); err != nil {
+		t.Fatalf("reset paplay log: %v", err)
+	}
+	dispatch(context.Background(), "agent_settled", map[string]any{"model": "mock/m1", "reason": "completed"})
 
 	data, err := os.ReadFile(logPath)
 	if err != nil {

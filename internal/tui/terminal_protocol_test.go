@@ -3,6 +3,7 @@
 package tui
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -39,6 +40,28 @@ func TestParseEscapeKeySequenceKittyEventTypes(t *testing.T) {
 	}
 	if got := parseEscapeKeySequence("27;5;97~"); got != "ctrl+a" {
 		t.Errorf("modifyOtherKeys = %q", got)
+	}
+	if got := parseEscapeKeySequence("13;5u"); got != "ctrl+enter" {
+		t.Errorf("kitty ctrl+enter = %q", got)
+	}
+	if got := parseEscapeKeySequence("27;5;13~"); got != "ctrl+enter" {
+		t.Errorf("modifyOtherKeys ctrl+enter = %q", got)
+	}
+}
+
+// TestLateKittyReplyEnablesKeyProtocol covers a capability reply that arrives
+// after the startup query window (slow ssh, multiplexer): the protocol must be
+// enabled then, so modified keys such as Ctrl+Enter still arrive, and a
+// non-Kitty reply (DA1) must not switch the protocol on.
+func TestLateKittyReplyEnablesKeyProtocol(t *testing.T) {
+	s := &session{}
+	s.dispatchEscape(context.Background(), "?62c", 0, nil)
+	if s.kittyKeys {
+		t.Fatal("DA1 reply must not enable the Kitty keyboard protocol")
+	}
+	s.dispatchEscape(context.Background(), "?7u", 0, nil)
+	if !s.kittyKeys {
+		t.Fatal("late Kitty reply must enable the keyboard protocol")
 	}
 }
 

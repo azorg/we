@@ -146,16 +146,7 @@ func NewAgent(opts Options) (*Agent, error) {
 		re = redact.NewDefault()
 	}
 	re.SetWorkspace(workDir)
-	system := opts.SystemPrompt
-	if system == "" {
-		system = buildSystemPrompt(workDir, opts.NoContextFiles)
-	}
-	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
-		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
-	}
-	if re != nil && re.Enabled() {
-		system = strings.TrimRight(system, "\n") + "\n" + redactionSystemContract
-	}
+	system := buildAgentSystemPrompt(workDir, opts, re, reg)
 	messages := make([]llm.Message, 0, len(opts.History))
 	for _, msg := range opts.History {
 		messages = append(messages, unmaskMessage(re, msg))
@@ -385,6 +376,27 @@ func (a *Agent) result(text string, usage Usage) Result {
 	return Result{Text: text, Messages: maskMessagesForOutput(a.re, a.messages), Usage: usage}
 }
 
+// partialResult keeps the streamed assistant text of an aborted provider call
+// (TD-009): the masked text is appended to the session history so `we run` and
+// the TUI persist completed work on abort, and the decoded text becomes
+// Result.Text (the caller still reports the error).
+func (a *Agent) partialResult(shown, raw string, usage Usage, emit func(Event)) Result {
+	if strings.TrimSpace(shown) == "" {
+		return a.result("", usage)
+	}
+	if strings.TrimSpace(raw) != "" && len(a.messages) > 0 {
+		a.messages = append(a.messages, llm.Message{
+			Role:    "assistant",
+			Content: []llm.ContentBlock{{Type: "text", Text: raw}},
+		})
+	}
+	if emit != nil {
+		emit(Event{Type: EventTurnEnd, Delta: shown, Final: true})
+	}
+	a.emitExtension("message_end", map[string]any{"role": "assistant", "text": shown, "tool_calls": 0, "partial": true})
+	return a.result(shown, usage)
+}
+
 func (a *Agent) emitExtension(name string, payload map[string]any) {
 	safeExtensionEvent(a.opts.ExtensionEvent, name, payload)
 }
@@ -493,8 +505,9 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		usageLimitWaits := 0
 		for {
 			var emitted bool
+			var rawText, shownText string
 			var err error
-			resp, callDur, emitted, err = a.callProvider(ctx, outbound, emit)
+			resp, callDur, emitted, rawText, shownText, err = a.callProvider(ctx, outbound, emit)
 			if err == nil {
 				break
 			}
@@ -530,7 +543,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				}
 			}
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) && a.opts.SessionMaxDuration > 0 {
-				return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
+				return a.partialResult(shownText, rawText, usage, emit), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
 			}
 			if resp != nil && resp.Usage != nil {
 				usage = addUsage(usage, resp.Usage)
@@ -539,7 +552,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
 				emit(Event{Type: EventUsage, Usage: usage})
 			}
-			return a.result("", usage), err
+			return a.partialResult(shownText, rawText, usage, emit), err
 		}
 		inTok, outTok, _, _ := usageCounts(resp.Usage)
 		a.emitExtension("after_provider_response", map[string]any{
@@ -896,7 +909,9 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 // nested run passes "<parent id>." and gets "s1.1", "s1.2", ...). The sink tags
 // each subagent event with that identifier unless the event already carries
 // one, then forwards it to Options.SubagentEvents (nil when subagent events are
-// disabled).
+// disabled) and emits the subagent_start/subagent_end extension hooks for
+// Options.ExtensionEvent (SPEC-D 5.6). The sink is nil only when both consumers
+// are disabled.
 func (a *Agent) subagentCall() (string, func(Event)) {
 	prefix := a.opts.SubagentIDPrefix
 	if prefix == "" {
@@ -904,17 +919,68 @@ func (a *Agent) subagentCall() (string, func(Event)) {
 	}
 	id := prefix + strconv.FormatInt(a.subagentSeq.Add(1), 10)
 	events := a.opts.SubagentEvents
-	if events == nil {
+	hooks := a.opts.ExtensionEvent
+	if events == nil && hooks == nil {
 		return id, nil
 	}
 	return id, func(ev Event) {
 		if ev.AgentID == "" {
 			ev.AgentID = id
 		}
-		a.subagentEmitMu.Lock()
-		events(ev)
-		a.subagentEmitMu.Unlock()
+		if events != nil {
+			a.subagentEmitMu.Lock()
+			events(ev)
+			a.subagentEmitMu.Unlock()
+		}
+		if hooks == nil {
+			return
+		}
+		switch ev.Type {
+		case EventSubagentStart:
+			a.emitExtension("subagent_start", subagentHookPayload(ev))
+		case EventSubagentEnd:
+			a.emitExtension("subagent_end", subagentHookPayload(ev))
+		}
 	}
+}
+
+// subagentHookPayload converts a subagent lifecycle event into the flat
+// payload of the subagent_start/subagent_end extension hooks (SPEC-D 5.6).
+func subagentHookPayload(ev Event) map[string]any {
+	payload := map[string]any{}
+	if ev.AgentID != "" {
+		payload["agent_id"] = ev.AgentID
+	}
+	if ev.AgentRole != "" {
+		payload["agent_role"] = ev.AgentRole
+	}
+	info := ev.Subagent
+	if info == nil {
+		return payload
+	}
+	payload["id"] = info.ID
+	payload["parent_id"] = info.ParentID
+	payload["role"] = info.Role
+	payload["model"] = info.Model
+	payload["depth"] = info.Depth
+	payload["status"] = info.Status
+	payload["step"] = info.Step
+	payload["max_steps"] = info.MaxSteps
+	if ev.Type == EventSubagentEnd {
+		payload["usage"] = map[string]any{
+			"input_tokens":   info.Usage.InputTokens,
+			"output_tokens":  info.Usage.OutputTokens,
+			"total_tokens":   info.Usage.TotalTokens,
+			"request_bytes":  info.Usage.RequestBytes,
+			"response_bytes": info.Usage.ResponseBytes,
+			"duration_ms":    info.Usage.DurationMs,
+			"energy_kwh":     info.Usage.EnergyKWh,
+			"cost":           info.Usage.Cost,
+			"cost_known":     info.Usage.CostKnown,
+			"currency":       info.Usage.Currency,
+		}
+	}
+	return payload
 }
 
 func (a *Agent) executeToolWithHooks(ctx context.Context, call llm.ContentBlock) llm.ContentBlock {

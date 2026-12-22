@@ -134,6 +134,8 @@ func (s *MenuSource) Get(path string) (string, error) {
 		return s.getTrust(rest)
 	case BranchAuth:
 		return s.getAuth(rest)
+	case BranchRedaction:
+		return s.getRedaction(rest)
 	default:
 		return "", fmt.Errorf("config: unknown branch %q", branch)
 	}
@@ -160,6 +162,8 @@ func (s *MenuSource) Set(path, value string) error {
 		return s.setTrust(rest, value)
 	case BranchAuth:
 		return s.setAuth(rest, value)
+	case BranchRedaction:
+		return s.setRedaction(rest, value)
 	default:
 		return fmt.Errorf("config: unknown branch %q", branch)
 	}
@@ -186,6 +190,8 @@ func (s *MenuSource) Unset(path string) error {
 		return s.unsetTrust(rest)
 	case BranchAuth:
 		return s.unsetAuth(rest)
+	case BranchRedaction:
+		return s.unsetRedaction(rest)
 	default:
 		return fmt.Errorf("config: unknown branch %q", branch)
 	}
@@ -212,6 +218,8 @@ func (s *MenuSource) Choices(path string) ([]menu.Choice, error) {
 		return s.trustChoices(rest)
 	case BranchAuth:
 		return s.authChoices(rest)
+	case BranchRedaction:
+		return s.redactionChoices(rest)
 	default:
 		return nil, fmt.Errorf("config: unknown branch %q", branch)
 	}
@@ -253,6 +261,8 @@ func (s *MenuSource) RunActionArgs(path string, args []string) (string, error) {
 		return s.runTrustAction(rest, args)
 	case BranchAuth:
 		return s.runAuthAction(rest, args)
+	case BranchRedaction:
+		return s.runRedactionAction(rest, args)
 	default:
 		return "", fmt.Errorf("config: unknown branch %q", branch)
 	}
@@ -312,7 +322,7 @@ var configScalarKeys = map[string]bool{
 	"limits.session-max-duration-seconds": true, "limits.parallel-subagents": true,
 	"limits.bash-memory-mb": true, "limits.bash-process-max": true,
 	"limits.bash-file-size-mb": true,
-	"defaultProvider":          true, "defaultThinkingLevel": true, "models": true,
+	"defaultProvider":          true, "defaultThinkingLevel": true,
 	"thinkingBudgets": true, "modelThinkingLevels": true, "enabledModels": true,
 	"tools.defaultTools": true, "tools.allow": true, "tools.deny": true, "defaultTools": true,
 	"extensions.dir": true, "extensions.paths": true, "extensions.sources": true,
@@ -324,7 +334,8 @@ var configScalarKeys = map[string]bool{
 	"retry.provider.timeoutMs": true, "retry.provider.maxRetries": true,
 	"retry.provider.maxRetryDelayMs": true,
 	"timeout.requestMs":              true, "timeout.connectMs": true, "timeout.idleMs": true,
-	"offline": true, "telemetry": true,
+	"timeout.headerMaxMs": true,
+	"offline":             true, "telemetry": true,
 	"steeringMode": true, "followUpMode": true, "externalEditor": true, "treeFilterMode": true,
 	"fullscreenExitOutput": true, "fullscreenCopyOnSelect": true, "fullscreenWheelScrollLines": true,
 	"editorPaddingX": true, "outputPad": true, "autocompleteMaxVisible": true,
@@ -336,6 +347,18 @@ var configScalarKeys = map[string]bool{
 	"terminal.clearOnShrink": true, "terminal.showTerminalProgress": true,
 	"terminal.hyperlinks": true, "terminal.images": true, "terminal.trueColor": true,
 	"packages": true, "skills": true, "prompts": true, "themes": true,
+}
+
+// ConfigOptionKeys returns the sorted list of config.yaml option keys the
+// menu source can read, set and unset. Keys are branch-relative (for example
+// "theme" or "ui.lang"), matching the "<path>" of /config and we config.
+func ConfigOptionKeys() []string {
+	out := make([]string, 0, len(configScalarKeys))
+	for key := range configScalarKeys {
+		out = append(out, key)
+	}
+	sort.Strings(out)
+	return out
 }
 
 func (s *MenuSource) getConfig(key string) (string, error) {
@@ -513,14 +536,15 @@ func (s *MenuSource) runConfigAction(op string, args []string) (string, error) {
 
 var providerFieldKinds = map[string]string{
 	"api": "string", "base-url": "string", "auth-ref": "string",
-	"api-key-env": "string", "proxy": "string", "headers": "map",
+	"api-key-env": "string", "proxy": "string", "tls-insecure": "bool",
+	"headers": "map",
 }
 
 var modelFieldKinds = map[string]string{
 	"name": "string", "api": "string", "base-url": "string", "auth-ref": "string",
 	"api-key-env": "string", "proxy": "string", "headers": "map", "context-window": "tokens",
 	"max-tokens": "tokens", "input": "list", "output": "list",
-	"thinking": "bool", "tools": "bool", "compat": "map",
+	"thinking": "bool", "tools": "bool", "tls-insecure": "bool", "compat": "map",
 	"input-cost": "float", "output-cost": "float", "cache-read-cost": "float",
 	"cache-write-cost": "float", "currency": "string", "power-watts": "float",
 	"energy-price-kwh": "float", "energy-j-per-token": "float",
@@ -646,6 +670,8 @@ func getProviderField(cfg Config, provider, field string) (string, error) {
 		return p.APIKeyEnv, nil
 	case "proxy":
 		return proxy.Redact(p.Proxy), nil
+	case "tls-insecure":
+		return strconv.FormatBool(p.TLSInsecure), nil
 	case "headers":
 		return "", nil
 	default:
@@ -716,6 +742,8 @@ func formatModelField(m Model, field string) (string, error) {
 		return m.APIKeyEnv, nil
 	case "proxy":
 		return proxy.Redact(m.Proxy), nil
+	case "tls-insecure":
+		return strconv.FormatBool(m.TLSInsecure), nil
 	case "headers":
 		return "", nil
 	case "context-window":
@@ -842,6 +870,12 @@ func (s *MenuSource) setProviderField(provider, field, value string) error {
 				}
 			}
 			p.Proxy = raw
+		case "tls-insecure":
+			b, berr := ParseBool(field, value)
+			if berr != nil {
+				return berr
+			}
+			p.TLSInsecure = b
 		case "headers":
 			m, err := parseStringMap(value)
 			if err != nil {
@@ -877,6 +911,8 @@ func providerFieldEmpty(p Provider, field string) bool {
 		return p.APIKeyEnv == ""
 	case "proxy":
 		return p.Proxy == ""
+	case "tls-insecure":
+		return !p.TLSInsecure
 	case "headers":
 		return len(p.Headers) == 0
 	default:
@@ -953,6 +989,8 @@ func modelFieldEmpty(m Model, field string) bool {
 		return !m.Thinking
 	case "tools":
 		return !m.Tools
+	case "tls-insecure":
+		return !m.TLSInsecure
 	case "input-cost":
 		return m.InputCost == 0
 	case "output-cost":
@@ -1025,6 +1063,12 @@ func applyModelField(m *Model, field, value string) error {
 			return err
 		}
 		m.Tools = b
+	case "tls-insecure":
+		b, err := ParseBool(field, value)
+		if err != nil {
+			return err
+		}
+		m.TLSInsecure = b
 	case "compat":
 		mm, err := parseStringMap(value)
 		if err != nil {
@@ -1100,6 +1144,8 @@ func resetModelField(m *Model, field string) error {
 		m.Thinking = false
 	case "tools":
 		m.Tools = false
+	case "tls-insecure":
+		m.TLSInsecure = false
 	case "input-cost":
 		m.InputCost = 0
 	case "output-cost":
@@ -1164,6 +1210,8 @@ func (s *MenuSource) unsetProviderField(provider, field string) error {
 			p.APIKeyEnv = ""
 		case "proxy":
 			p.Proxy = ""
+		case "tls-insecure":
+			p.TLSInsecure = false
 		case "headers":
 			p.Headers = nil
 		default:
@@ -1223,6 +1271,9 @@ func (s *MenuSource) modelChoices(rest string) ([]menu.Choice, error) {
 				}
 				return s.choiceList(menuAPIChoices(), current), nil
 			}
+			if field == "tls-insecure" {
+				return choiceValues([]string{"true", "false"}), nil
+			}
 			return nil, nil
 		}
 		switch field {
@@ -1240,7 +1291,7 @@ func (s *MenuSource) modelChoices(rest string) ([]menu.Choice, error) {
 			return choiceValues([]string{"text", "image", "audio"}), nil
 		case "output":
 			return choiceValues([]string{"text", "audio"}), nil
-		case "thinking", "tools":
+		case "thinking", "tools", "tls-insecure":
 			return choiceValues([]string{"true", "false"}), nil
 		}
 		return nil, nil
@@ -1506,6 +1557,22 @@ func (s *MenuSource) modelsMutation(op string, args []string) (string, error) {
 		if v, ok := values["provider-proxy"]; ok {
 			opts.ProviderProxy = strings.TrimSpace(v)
 			opts.ProviderProxySet = true
+		}
+		if v, ok := values["tls-insecure"]; ok {
+			b, berr := ParseBool("tls-insecure", v)
+			if berr != nil {
+				return "", berr
+			}
+			opts.TLSInsecure = b
+			opts.TLSInsecureSet = true
+		}
+		if v, ok := values["provider-tls-insecure"]; ok {
+			b, berr := ParseBool("provider-tls-insecure", v)
+			if berr != nil {
+				return "", berr
+			}
+			opts.ProviderTLSInsecure = b
+			opts.ProviderTLSInsecureSet = true
 		}
 		opts.SetDefault = values["set-default"] == "true" || op == "add" && len(values) == 0
 		if err := s.wizardUpdate(op, opts); err != nil {

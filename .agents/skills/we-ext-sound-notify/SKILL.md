@@ -1,6 +1,6 @@
 ---
 name: we-ext-sound-notify
-description: 'Звуковые уведомления в `we` через расширения (Lua/Python/Go): два коротких сигнала или иной звук по событию `agent_end` и другим хукам; выбор рантайма, права, PulseAudio (`paplay --server`), терминальный BEL, проверка без реального аудио. Использовать при создании/отладке расширений со звуком и уведомлениями о завершении агента.'
+description: 'Звуковые уведомления в `we` через расширения (Lua/Python/Go): два коротких сигнала по событию `agent_settled` (завершение работы), один короткий «пип» по `subagent_end` (завершение субагента) или иной звук по другим хукам; выбор рантайма, права, PulseAudio (`paplay --server`), терминальный BEL, проверка без реального аудио. Использовать при создании/отладке расширений со звуком и уведомлениями о завершении агента.'
 ---
 
 # Звуковые уведомления расширением `we`
@@ -12,7 +12,7 @@ API расширений: `doc/manual/extensions.ru.md`, `doc/manual/extensions.
 
 ## Когда использовать
 
-- нужен звук/сигнал при завершении агента (`agent_end`) или другом
+- нужен звук/сигнал при завершении работы агента (`agent_settled`; не `agent_end` — он лишь завершает один низкоуровневый run), при завершении субагента (`subagent_end`, один короткий «пип») или другом
   событии хука (`agent_start`, `tool_call`, `tool_result`, `error`);
 - выбор: Lua (`we.exec.run`) vs Python/Go (bwrap) vs терминальный BEL
   (`/dev/tty`) vs текстовое `we.ui.notify`;
@@ -23,9 +23,18 @@ API расширений: `doc/manual/extensions.ru.md`, `doc/manual/extensions.
 
 - События доставляются только расширениям, объявившим имя в `hooks`
   результата `register()`; `provides.hooks` в манифесте — информационно.
-- `agent_end` dispatch: `internal/cmd/run.go:476`, `internal/cmd/tui.go:403,409`;
-  `agent_start`: `run.go:440`, `tui.go:366`; прочие — `dispatchCoreEvent`
-  (`internal/cmd/ext_runtime.go:83`). Ошибки хука изолированы.
+- `agent_settled`/`agent_end` dispatch: `core.Agent.Run` (`internal/core/agent.go:307-313`)
+  через `Options.ExtensionEvent` (`internal/cmd/run.go`, `internal/cmd/tui.go`,
+  `internal/cmd/run_rpc.go`); `agent_start`: там же. Ошибки хука изолированы.
+  Для уведомлений о завершении использовать `agent_settled` (работа завершена,
+  есть `reason`/`error`), а не `agent_end` (низкоуровневый конец run).
+- `subagent_start`/`subagent_end` dispatch: `Agent.subagentCall`
+  (`internal/core/agent.go`, sink субагента) через тот же
+  `Options.ExtensionEvent`; доставляются и в `we run` без JSON-потока
+  (`Options.SubagentEvents == nil`); payload — `agent_id`/`agent_role`/`id`/
+  `parent_id`/`role`/`model`/`depth`/`status`/`step`/`max_steps` (+`usage` у
+  `subagent_end`). Один короткий «пип» на завершение субагента —
+  подписка на `subagent_end` (SPEC-D §5.6).
 - Таймауты: контекст dispatch — `DefaultLuaTimeout = 2s`
   (`internal/cmd/defaults.go:17`), но Lua `we.exec.run` его НЕ наследует:
   у него свой `context.Background()` с extension timeout (по умолчанию
@@ -79,13 +88,15 @@ API расширений: `doc/manual/extensions.ru.md`, `doc/manual/extensions.
      exec: [paplay]
      secrets: [HOME, XDG_RUNTIME_DIR]
    provides:
-     hooks: [agent_end]
+     hooks: [agent_settled, subagent_end]
    ```
 3. `main.lua`: `register()` возвращает
-   `{tools = {...}, commands = {}, hooks = {"agent_end"}}`;
-   `event(name, payload)` при `name == "agent_end"` вызывает
+   `{tools = {...}, commands = {}, hooks = {"agent_settled", "subagent_end"}}`;
+   `event(name, payload)` при `name == "agent_settled"` вызывает
    `we.exec.run("paplay", {"--server=unix:" .. we.secrets.get("XDG_RUNTIME_DIR") .. "/pulse/native", "--client-name=we-beep", we.secrets.get("HOME") .. "/.we/ext/beep/beep.wav"})`;
-   `invoke(other, args)` — для smoke-инструмента `beep_test`.
+   при `name == "subagent_end"` — короткий «пип» (один тон 880 Гц 0,16 с,
+   отдельный `pip.wav`); `invoke(other, args)` — для smoke-инструмента
+   `beep_test`.
 4. WAV: два тона 880 Гц по 0,16 с, пауза 0,18 с, 44,1 кГц моно 16 бит
    (~44 КБ, 0,5 с) — генерация python3 stdlib (`wave`, `math`, `struct`);
    см. листинг в research 0012 §4. Не делать сигнал короче 0,1 с.
@@ -100,14 +111,14 @@ API расширений: `doc/manual/extensions.ru.md`, `doc/manual/extensions.
    локального mock-сервера (`/v1/messages`, ответ
    `{"id":"msg_1","type":"message","role":"assistant","model":"m1","content":[{"type":"text","text":"ok"}]}`),
    `WE_OFFLINE=1`, изолированные `HOME`/`WE_AGENT_DIR`; в логе stub —
-   один вызов `paplay` после `agent_end`.
+   один вызов `paplay` после `agent_settled`.
 6. Артефакты — `build/research/NNNN/` (в git не входит); реальный звук
    подтверждает Автор на слух.
 
 Готовый пример в репозитории: фикстура `e2e/testdata/sound-notify/`
 (`manifest.yaml`, `main.lua`), e2e-кейс `E2E-017` (`e2e/sound_test.go`,
 реестр `doc/ai/qa/E2E-MATRIX.tsv`) и unit-регресс
-`internal/cmd/ext_sound_test.go` (stub `paplay` + `agent_end`, без
+`internal/cmd/ext_sound_test.go` (stub `paplay` + `agent_settled`, без
 реального аудио).
 
 ## Альтернатива: Python/Go (bwrap)
@@ -115,8 +126,8 @@ API расширений: `doc/manual/extensions.ru.md`, `doc/manual/extensions.
 - `server = "unix:/run/user/%d/pulse/native" % os.getuid()`;
   WAV рядом с расширением: `os.path.join(os.path.dirname(os.path.abspath(__file__)), "beep.wav")`;
 - `paplay` запускать с `--server=...`; без `--server` — `Connection refused`;
-- `register` возвращает `hooks: ["agent_end"]`; `event` приходит
-  JSON-RPC-уведомлением без `id` (`{"jsonrpc":"2.0","method":"event","params":{"event":"agent_end","payload":{...}}}`) —
+- `register` возвращает `hooks: ["agent_settled"]`; `event` приходит
+  JSON-RPC-уведомлением без `id` (`{"jsonrpc":"2.0","method":"event","params":{"event":"agent_settled","payload":{...}}}`) —
   не игнорировать строки без `id`;
 - `we ext test` требует `bwrap` и `python3`.
 
@@ -129,7 +140,7 @@ API расширений: `doc/manual/extensions.ru.md`, `doc/manual/extensions.
   research 0012 §6).
 - Не полагаться на `$XDG_RUNTIME_DIR`/`$PULSE_SERVER` внутри
   `we.exec.run` — их нет; передавать `--server`.
-- Не блокировать `agent_end` длинным звуком/сном (хук синхронный, до
+- Не блокировать `agent_settled` длинным звуком/сном (хук синхронный, до
   extension timeout 5 с; тест `sleep 3` задержал `we run` на 3 с).
 - Не менять ядро/контракты ради звука без `REQ`/`D-*`/SPEC; не добавлять
   расширение в комплект поставки.
@@ -142,8 +153,9 @@ API расширений: `doc/manual/extensions.ru.md`, `doc/manual/extensions.
 - [ ] `we ext invoke` со stub-`paplay`: аргументы содержат
       `--server=unix:...`, путь к WAV; env потомка без
       `XDG_RUNTIME_DIR`/`PULSE_SERVER` (подтверждено логом).
-- [ ] `we run` e2e с mock-LLM: ровно один вызов `paplay` на `agent_end`
-      (`e2e/testdata/sound-notify/`, `E2E-017`).
+- [ ] `we run` e2e с mock-LLM: ровно один вызов `paplay` на `agent_settled`
+      (`e2e/testdata/sound-notify/`, `E2E-017`); при субагенте — один
+      короткий «пип» на `subagent_end` до финального сигнала.
 - [ ] Реальный звук (короткий, ≤ 1 с) подтверждён Автором.
 - [ ] Права минимальны (`exec: [paplay]`, `secrets: [HOME,
       XDG_RUNTIME_DIR]`); секретов/путей вне нужды нет.

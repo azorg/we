@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -236,7 +237,16 @@ func renderConfigView(w io.Writer, v menu.View, clear bool) {
 	if v.Hint != "" {
 		fmt.Fprintf(&b, "hint: %s\n", v.Hint)
 	}
-	_, _ = io.WriteString(w, b.String())
+	writeViewQuiet(w, b.String())
+}
+
+// writeViewQuiet writes a rendered configuration view to w. The interactive
+// tree repaints on the next key press, so a failed write is intentionally not
+// reported; a vanished terminal surfaces as a read error in the input loop.
+func writeViewQuiet(w io.Writer, s string) {
+	if _, err := io.WriteString(w, s); err != nil {
+		return
+	}
 }
 
 // runConfigTreeInteractive opens the root configuration tree on a TTY.
@@ -250,10 +260,71 @@ func runConfigTreeInteractive(streams IO, svc *config.Service, startToken string
 	return runConfigTreeWithKeys(streams, svc, startToken, kr)
 }
 
+// runRedactionTreeInteractive opens the redaction.yaml tree on a TTY
+// (W-REQ-02): stored workspaces plus the current workspace.
+func runRedactionTreeInteractive(streams IO) int {
+	kr, err := newTTYConfigKeyReader(streams)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we redaction: %v\n", err)
+		return 1
+	}
+	defer kr.Close()
+	return runRedactionTreeWithKeys(streams, kr)
+}
+
+// runRedactionTreeWithKeys drives the redaction.yaml tree from key events.
+func runRedactionTreeWithKeys(streams IO, kr configKeyReader) int {
+	ws, _ := os.Getwd()
+	tree := config.BuildRedactionMenuTree(config.DefaultDir(), ws)
+	return runMenuTreeWithKeys(streams, tree, newConfigService("", false), config.BranchRedaction, kr)
+}
+
+// treeConfigSource binds MenuSource to the interactive tree and routes
+// redaction.yaml operations to the command handlers so the tree and the
+// command share one behavior (W-REQ-13, D-130 5.2).
+type treeConfigSource struct {
+	*config.MenuSource
+	streams IO
+}
+
+// newTreeConfigSource wraps a MenuSource for the interactive tree.
+func newTreeConfigSource(svc *config.Service, streams IO) *treeConfigSource {
+	return &treeConfigSource{MenuSource: config.NewMenuSource(svc), streams: streams}
+}
+
+func (s *treeConfigSource) RunAction(path string) (string, error) {
+	return s.RunActionArgs(path, nil)
+}
+
+func (s *treeConfigSource) RunActionArgs(path string, args []string) (string, error) {
+	branch, rest, ok := strings.Cut(menu.NormalizeToken(path), ":")
+	if !ok || branch != config.BranchRedaction {
+		return s.MenuSource.RunActionArgs(path, args)
+	}
+	switch rest {
+	case "status", "policy", "reset", "preview":
+		var out, errOut bytes.Buffer
+		io := IO{Stdin: s.streams.Stdin, Stdout: &out, Stderr: &errOut}
+		if code := runConfigRedactionBranch(io, append([]string{rest}, args...)); code != 0 {
+			msg := strings.TrimSpace(errOut.String())
+			if msg == "" {
+				msg = fmt.Sprintf("we redaction %s failed (code %d)", rest, code)
+			}
+			return "", errors.New(msg)
+		}
+		return strings.TrimRight(out.String(), "\n"), nil
+	}
+	return s.MenuSource.RunActionArgs(path, args)
+}
+
 // runConfigTreeWithKeys drives a menu.Session from key events.
 func runConfigTreeWithKeys(streams IO, svc *config.Service, startToken string, kr configKeyReader) int {
-	tree := config.BuildMenuTree()
-	src := config.NewMenuSource(svc)
+	return runMenuTreeWithKeys(streams, config.BuildMenuTree(), svc, startToken, kr)
+}
+
+// runMenuTreeWithKeys drives a menu.Session of tree from key events.
+func runMenuTreeWithKeys(streams IO, tree *menu.Tree, svc *config.Service, startToken string, kr configKeyReader) int {
+	src := newTreeConfigSource(svc, streams)
 	session, err := menu.NewSession(tree, src)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we config: %v\n", err)

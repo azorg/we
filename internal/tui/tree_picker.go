@@ -93,8 +93,11 @@ func timeNowRFC3339() string {
 
 func (s *session) treePickerPanelLines(cols, rows int) []string {
 	label := "tree> "
+	// Panel rows are editor input: they must fit the editor wrap width
+	// (REQ-TUI-015) so no row is split into a wrapped orphan.
+	wrap := pickerPanelWrap(cols)
 	if len(s.pickerItems) == 0 {
-		return []string{truncateWithEllipsis(label+"no matching messages", cols)}
+		return []string{truncateWithEllipsis(label+"no matching messages", wrap)}
 	}
 	idx := s.pickerIdx
 	if idx < 0 {
@@ -108,7 +111,7 @@ func (s *session) treePickerPanelLines(cols, rows int) []string {
 		filter = "default"
 	}
 	header := fmt.Sprintf("%s%d/%d filter=%s folded=%v time=%v query=%q", label, idx+1, len(s.pickerItems), filter, s.treeFold, s.treeShowTime, s.treeQuery)
-	lines := []string{truncateWithEllipsis(header, cols)}
+	lines := []string{truncateWithEllipsis(header, wrap)}
 	maxHeight := rows / maxPopupHeightDivisor
 	if maxHeight < minPopupHeight {
 		maxHeight = minPopupHeight
@@ -130,7 +133,7 @@ func (s *session) treePickerPanelLines(cols, rows int) []string {
 		if i == idx {
 			mark = "→ "
 		}
-		lines = append(lines, mark+truncateWithEllipsis(s.pickerItems[i], cols-2))
+		lines = append(lines, mark+truncateWithEllipsis(s.pickerItems[i], pickerPanelItemWidth(wrap)))
 	}
 	return lines
 }

@@ -56,19 +56,19 @@ func TestConfigBareOpensTreeAndTabNavigation(t *testing.T) {
 	if label, _ := s.inputModeIndicator(); !strings.Contains(label, "Config") || !strings.Contains(label, "TAB") {
 		t.Errorf("config mode indicator = %q", label)
 	}
-	if !strings.Contains(out, "(1/69)") {
+	if !strings.Contains(out, "(1/68)") {
 		t.Errorf("root view missing position counter: %q", out)
 	}
 	// Repeated TAB cycles config branch children and wraps; it never writes editor text.
 	s.handleKeyName(ctx, "tab", 0, nil)
-	if got := s.configMenuView(); got.Selected != 0 || got.Position != "(1/69)" {
+	if got := s.configMenuView(); got.Selected != 0 || got.Position != "(1/68)" {
 		t.Fatalf("first TAB selected=%d pos=%q", got.Selected, got.Position)
 	}
 	if len(s.editBuffer) != 0 {
 		t.Errorf("TAB in config tree changed editor buffer: %q", string(s.editBuffer))
 	}
 	s.handleKeyName(ctx, "tab", 0, nil)
-	if got := s.configMenuView(); got.Selected != 1 || got.Position != "(2/69)" {
+	if got := s.configMenuView(); got.Selected != 1 || got.Position != "(2/68)" {
 		t.Errorf("second TAB selected=%d pos=%q", got.Selected, got.Position)
 	}
 	s.handleKeyName(ctx, "shift+tab", 0, nil)
@@ -77,7 +77,7 @@ func TestConfigBareOpensTreeAndTabNavigation(t *testing.T) {
 	}
 	// Wrap backwards from the first child to the last.
 	s.handleKeyName(ctx, "shift+tab", 0, nil)
-	if got := s.configMenuView(); got.Selected != 68 || got.Position != "(69/69)" {
+	if got := s.configMenuView(); got.Selected != 67 || got.Position != "(68/68)" {
 		t.Errorf("Shift+Tab wrap selected=%d pos=%q", got.Selected, got.Position)
 	}
 	s.handleKeyName(ctx, "tab", 0, nil)
@@ -348,7 +348,7 @@ func TestConfigModelsBranchWizardAndDefault(t *testing.T) {
 		t.Fatalf("/models add did not start wizard: out=%q wizard=%v", out, s.wizard)
 	}
 	answers := []string{
-		"local", "ollama", "http://127.0.0.1:1", "", "m1", "", "Local M1",
+		"local", "ollama", "http://127.0.0.1:1", "", "", "m1", "", "", "Local M1",
 		"131072", "8192", "false", "false", "", "3", "Y",
 	}
 	for i, ans := range answers {
@@ -550,8 +550,13 @@ func TestConfigCommandArgsCompletion(t *testing.T) {
 		t.Errorf("/config config completions = %v, want none (removed token)", got)
 	}
 	has(set("/redaction "), "status", "policy", "reset", "preview")
-	has(set("/redaction policy "), "show", "set")
-	has(set("/redaction policy set "), "ask", "mask", "send")
+	has(set("/redaction policy "), "ask", "mask", "send")
+	has(set("/redaction policy mask "), "session", "project", "global")
+	for _, it := range set("/redaction policy ") {
+		if it.Value == "show" || it.Value == "set" {
+			t.Errorf("/redaction policy completions must not offer the %s verb: %v", it.Value, set("/redaction policy "))
+		}
+	}
 	has(set("/redaction reset "), "session", "project", "global", "all")
 	if got := set("/redaction status "); len(got) != 0 {
 		t.Errorf("/redaction status TUI completions = %v, want none (no --json in TUI)", got)

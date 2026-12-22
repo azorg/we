@@ -574,7 +574,7 @@ func (h *extHost) modelComplete(ctx context.Context, messages []any, opts map[st
 	if err != nil {
 		return nil, fmt.Errorf("model.complete: %w", err)
 	}
-	key, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+	key, err := config.ResolveAPIKey(resolved, cfg.EffectiveAgentDir())
 	if err != nil {
 		return nil, fmt.Errorf("model.complete: resolve credentials: %w", err)
 	}
@@ -583,7 +583,7 @@ func (h *extHost) modelComplete(ctx context.Context, messages []any, opts map[st
 	}
 	client, err := newProviderClient(cfg, llm.ProviderSpec{
 		API: resolved.API, BaseURL: resolved.BaseURL, APIKey: key, Headers: resolved.Headers,
-		Proxy: resolved.Proxy, Timeout: llmTimeoutFromConfig(cfg),
+		Proxy: resolved.Proxy, TLSInsecure: resolved.TLSInsecure, Timeout: llmTimeoutFromConfig(cfg),
 	}, resolved.Model)
 	if err != nil {
 		return nil, fmt.Errorf("model.complete: %w", err)
@@ -655,7 +655,7 @@ func (h *extHost) agentSpawn(ctx context.Context, role, prompt string, opts map[
 			return nil, fmt.Errorf("agent.spawn: %w", err)
 		}
 		roles := loadAgentRolesWithTrust(h.workspace, h.trusted)
-		perms, err := perm.NewService(config.DefaultDir(), h.workspace)
+		perms, err := perm.NewService(cfg.EffectiveAgentDir(), h.workspace)
 		if err != nil {
 			return nil, fmt.Errorf("agent.spawn: permissions: %w", err)
 		}
@@ -707,7 +707,11 @@ func (h *extHost) storagePath(extName string) (string, error) {
 	if err := ext.ValidateName(extName); err != nil {
 		return "", err
 	}
-	return filepath.Join(config.DefaultDir(), "ext-state", extName+".json"), nil
+	agentDir := config.DefaultDir()
+	if cfg, err := h.loadConfig(); err == nil {
+		agentDir = cfg.EffectiveAgentDir()
+	}
+	return filepath.Join(agentDir, "ext-state", extName+".json"), nil
 }
 
 func (h *extHost) loadStorage(extName string) (map[string]any, error) {

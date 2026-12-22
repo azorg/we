@@ -39,8 +39,10 @@ func BaseWizardSteps() []WizardStep {
 		{Key: "api", Prompt: "API (anthropic|openai|google|ollama) [ollama]:", Default: DefaultWizardAPI, Required: true},
 		{Key: "base-url", Prompt: "Base URL [http://localhost:11434]:", Default: DefaultWizardBaseURL, Required: true},
 		{Key: "provider-proxy", Prompt: "Provider proxy (optional; formats http://user:password@host:port or socks5://user:password@host:port; anonymous: omit user:password@; default ports 3128/1080; empty=none; not needed by default; inherits global http-proxy):"},
+		{Key: "provider-tls-insecure", Prompt: "Provider TLS insecure (true|false; disable certificate verification for a self-signed gateway; default false) [false]:", Default: "false"},
 		{Key: "model", Prompt: "Model id (e.g. llama3.1):", Required: true},
 		{Key: "proxy", Prompt: "Model proxy (optional; formats http://user:password@host:port or socks5://user:password@host:port; anonymous: omit user:password@; default ports 3128/1080; empty=none; not needed by default; inherits provider/global proxy):"},
+		{Key: "tls-insecure", Prompt: "Model TLS insecure (true|false; disable certificate verification for a self-signed gateway; default false) [false]:", Default: "false"},
 		{Key: "name", Prompt: "Model name (optional):"},
 		{Key: "context-window", Prompt: "Context window tokens (optional; empty=unset, e.g. 1000000):"},
 		{Key: "max-tokens", Prompt: "Max output tokens (optional; empty=unset, e.g. 32768):"},
@@ -75,28 +77,30 @@ func LocalEnergySteps() []WizardStep {
 
 func defaultWizardDefaults() map[string]string {
 	return map[string]string{
-		"provider":           DefaultWizardProvider,
-		"api":                DefaultWizardAPI,
-		"base-url":           DefaultWizardBaseURL,
-		"provider-proxy":     "",
-		"model":              "",
-		"proxy":              "",
-		"name":               "",
-		"context-window":     strconv.Itoa(DefaultWizardContextWindow),
-		"max-tokens":         strconv.Itoa(DefaultWizardMaxTokens),
-		"thinking":           "false",
-		"tools":              "false",
-		"api-key":            "",
-		"pricing":            DefaultWizardPricing,
-		"input-cost":         "",
-		"output-cost":        "",
-		"cache-read-cost":    "",
-		"cache-write-cost":   "",
-		"currency":           DefaultWizardCurrency,
-		"power-watts":        "",
-		"energy-price-kwh":   "",
-		"energy-j-per-token": "",
-		"save":               DefaultWizardSave,
+		"provider":              DefaultWizardProvider,
+		"api":                   DefaultWizardAPI,
+		"base-url":              DefaultWizardBaseURL,
+		"provider-proxy":        "",
+		"provider-tls-insecure": "false",
+		"model":                 "",
+		"proxy":                 "",
+		"tls-insecure":          "false",
+		"name":                  "",
+		"context-window":        strconv.Itoa(DefaultWizardContextWindow),
+		"max-tokens":            strconv.Itoa(DefaultWizardMaxTokens),
+		"thinking":              "false",
+		"tools":                 "false",
+		"api-key":               "",
+		"pricing":               DefaultWizardPricing,
+		"input-cost":            "",
+		"output-cost":           "",
+		"cache-read-cost":       "",
+		"cache-write-cost":      "",
+		"currency":              DefaultWizardCurrency,
+		"power-watts":           "",
+		"energy-price-kwh":      "",
+		"energy-j-per-token":    "",
+		"save":                  DefaultWizardSave,
 	}
 }
 
@@ -121,6 +125,7 @@ func WizardDefaults(cfg Config, modelRef string) map[string]string {
 		if v := strings.TrimSpace(p.Proxy); v != "" {
 			d["provider-proxy"] = v
 		}
+		d["provider-tls-insecure"] = strconv.FormatBool(p.TLSInsecure)
 		if m, ok := p.Models[r.Model]; ok && strings.TrimSpace(m.Proxy) != "" {
 			d["proxy"] = strings.TrimSpace(m.Proxy)
 		}
@@ -143,6 +148,7 @@ func WizardDefaults(cfg Config, modelRef string) map[string]string {
 	}
 	d["thinking"] = strconv.FormatBool(m.Thinking)
 	d["tools"] = strconv.FormatBool(m.Tools)
+	d["tls-insecure"] = strconv.FormatBool(m.TLSInsecure)
 	d["input-cost"] = wizardFloatString(m.InputCost)
 	d["output-cost"] = wizardFloatString(m.OutputCost)
 	d["cache-read-cost"] = wizardFloatString(m.CacheReadCost)
@@ -208,6 +214,16 @@ func WizardPrompt(key, def string) string {
 			return fmt.Sprintf("%s [%s]:", base, safe)
 		}
 		return base + ":"
+	case "provider-tls-insecure":
+		if def == "" {
+			def = "false"
+		}
+		return fmt.Sprintf("Provider TLS insecure (true|false; disable certificate verification for a self-signed gateway; default false) [%s]:", def)
+	case "tls-insecure":
+		if def == "" {
+			def = "false"
+		}
+		return fmt.Sprintf("Model TLS insecure (true|false; disable certificate verification for a self-signed gateway; default false) [%s]:", def)
 	case "model":
 		if def != "" {
 			return fmt.Sprintf("Model id [%s]:", def)
@@ -320,7 +336,7 @@ func WizardChoices(key string, providers ...string) []string {
 		return []string{"anthropic-messages", "openai-completions", "google-generative-ai", "ollama"}
 	case "pricing":
 		return []string{"1", "2", "3"}
-	case "thinking", "tools":
+	case "thinking", "tools", "tls-insecure", "provider-tls-insecure":
 		return []string{"true", "false"}
 	case "save":
 		return []string{DefaultWizardSave, "last", "default", "auto", "n"}
@@ -463,7 +479,7 @@ func (st *WizardState) Submit(line string) (echo string, done bool, err error) {
 		} else if _, ok := parseWizardPositiveInt(val); !ok {
 			return "", false, fmt.Errorf("%s must be a positive integer", step.Key)
 		}
-	case "thinking", "tools":
+	case "thinking", "tools", "tls-insecure", "provider-tls-insecure":
 		b, berr := ParseBool(step.Key, val)
 		if berr != nil {
 			return "", false, berr
@@ -573,6 +589,18 @@ func (st *WizardState) Options() WizardOptions {
 	}
 	if v, ok := parseWizardPositiveInt(st.Data["max-tokens"]); ok {
 		opts.MaxTokens = v
+	}
+	if raw, ok := st.Data["provider-tls-insecure"]; ok {
+		if b, berr := ParseBool("provider-tls-insecure", raw); berr == nil {
+			opts.ProviderTLSInsecure = b
+			opts.ProviderTLSInsecureSet = true
+		}
+	}
+	if raw, ok := st.Data["tls-insecure"]; ok {
+		if b, berr := ParseBool("tls-insecure", raw); berr == nil {
+			opts.TLSInsecure = b
+			opts.TLSInsecureSet = true
+		}
 	}
 	if raw, ok := st.Data["thinking"]; ok {
 		if b, berr := ParseBool("thinking", raw); berr == nil {

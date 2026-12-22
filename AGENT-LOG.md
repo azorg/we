@@ -2,6 +2,1476 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <bug-0082> — BUG 0082 / D-147: инкрементальный плоский mirror (`appendElement` без O(N) перестроения)
+
+- Основание — `BUG 0082`
+  (`doc/ai/bugs/0082.long-session-append-quadratic.md`), замеры протокола
+  `doc/ai/qa/0064.terminal-stand-checks.md` §4; решение Автора — «опция
+  B» (`D-147`): инкрементальный плоский mirror для `appendElement`, без
+  перестроения всего плоского транскрипта на каждый append.
+- Сделано:
+  - `internal/tui/transcript.go`: плоский слой разделён на префикс
+    строк зафиксированных элементов и хвост живых сегментов потока;
+    учёт префикса — `flatElemCount`/`flatElemRows`/`flatElemRowCount` и
+    `flatView` (настройки вида, влияющие на плоские строки:
+    `outputLevel`, `thinkingMode`, `toolsMode`, `thinkingHead`,
+    `previewHead`, `outputTimings`, `thinkingExpanded`, `toolExpanded`,
+    `expandAll`); `flatMirror` — алиас `transcript` после каждой
+    внутренней синхронизации, проверка внешней правки `mirrorMatches`
+    стоит O(1) (длина + указатель на первый элемент; `equalLines`
+    удалена); `mirrorBase`/`resetFlatMirror`; `syncMirror` —
+    инкрементальный (отбрасывает живой хвост, дописывает строки только
+    не отражённых элементов через `elementFlatRows`, заново дописывает
+    живой хвост через `liveFlatRows`, алиасит `flatMirror`);
+    `rebuildMirror` — полное перестроение для legacy-правок
+    `s.transcript`, смены настроек вида, welcome и сброса транскрипта;
+    `refreshElementMirror` — обновление строк одного элемента при
+    правке на месте (`updateToolElement`); `flatElementRows`/
+    `elementFlatRows`/`liveFlatRows`; `renderElementsFlat()` сохранён
+    как эталонный полный рендер с тем же содержимым;
+  - `internal/tui/tui.go`: поля `flatElemCount`/`flatElemRows`/
+    `flatElemRowCount`/`flatView`; сброс учёта mirror в `runLineLoop`
+    (после вывода транскрипта) и при welcome-вставке (`flatMirror` —
+    алиас `transcript`);
+  - тесты: `internal/tui/transcript_mirror_test.go`
+    (`TestFlatMirrorFollowsIncrementalAppends` — эквивалентность
+    mirror и `renderElementsFlat()` на последовательностях
+    append/tool/живые сегменты/смена настроек вида/внешние
+    правки `s.transcript` (append/insert/delete/замена)/пустая
+    строка; неизменность обёрнутого рендера и ролей после
+    `rebuildMirror`), `internal/tui/long_session_perf_test.go`
+    (`TestLongSessionAppendScaling` — постоянство аллокаций ≤ 24 и
+    отношение времён append 3202/402 ≤ 4; бюджет
+    `longSessionAppendBudget` ужесточён 60 с → 1 с);
+  - `internal/tui/README.md` перегенерирован (`make readme`: сдвиг
+    номера строки `New`).
+- Замеры (Linux, Go 1.27.4, AMD Ryzen 7 7730U; ДО — worktree
+  `/tmp/we-before` @ `ef55f82`, ПОСЛЕ — рабочее дерево `develop`):
+  `BenchmarkLongSessionAppend -benchtime=200x` 8 828 889 нс/op →
+  401,9 нс/op; `TestLongSessionAppendScaling` 402 элемента
+  821,337 µs → 203 нс/append, 3202 элемента 7,231522 мс → 206 нс/append
+  (ratio 8,80 → 1,01; аллокаций 10 398/83 184 → 4/4);
+  `TestLongSessionRenderBudget` append 600 ходов 2,374 с → 5 мс
+  (кадр 133 → 106 µs, прокрутка 123 → 89 µs, аллокаций/кадр 115 → 115);
+  разовое масштабирование «добавить N элементов в сессию из N»:
+  353 мс/1,514 с/6,001 с/24,418 с → 151 µs/323 µs/709 µs/2,522 мс.
+- Проверки: `gofmt -l -s internal pkg cmd tools` — пусто;
+  `go test ./internal/tui -count=1` — PASS; `go test -race
+  ./internal/tui -count=1` — PASS; `go test ./...` — PASS;
+  `go test ./internal/tui -run TestLongSession -count=1 -v` — PASS;
+  `make safe-go-scan` — `findings=281 errors=0 warnings=281`;
+  `make blanklines-check commands-check command-map-check
+  docs-i18n-check trace-check confdocs-check code-docrefs man-check
+  readme-check index-check config-coverage-check parity` — PASS;
+  `debt_check --check` — `active=6`, `findings=2` (`DB-04` RED FLAG —
+  известный, не заглушался).
+- Документы: `BUG 0082` ИСПРАВЛЕН (§5/§6/§9/§12), `D-147` в
+  `doc/ai/quality/DECISIONS.md`, протокол `0064` §13 и §10/§4,
+  `doc/ai/STATE.md`, `TODO.md` (строка `BUG 0082` убрана).
+- Остаток: правка элемента по индексу `s.transcript[i] = …` как
+  внешняя legacy-правка не детектируется (в коде/тестах не
+  используется); сессии >100 тыс. строк вне стенда.
+- Коммит/пуш — за оркестратором (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <bug-0081> — BUG 0081 / D-144: буфер обмена в TUI с паритетом pi 1.10.0 (`Ctrl+V`/`Alt+V`, копирование)
+
+- Основание — `BUG 0081` (`doc/ai/bugs/0081.clipboard-paste-ctrl-v-missing.md`)
+  и указания Автора: «для тестов установи все, что необходимо. Давай C»
+  (вариант C) и «Паритет функций с pi нарушать нельзя. Наш девиз: we -
+  лучше pi» (полный паритет возможностей буфера обмена pi 1.10.0 и
+  превосходство над ним); решение `D-144`.
+- Сделано:
+  - действие `app.input.paste` (описание как в pi «paste files on macOS,
+    images, or text from clipboard»; умолч. `ctrl+v` везде, `alt+v`
+    дополнительно на Windows/WSL) в `internal/config/keybindings.go`;
+    `internal/config/wsl.go` (`IsWSL` по `WSL_DISTRO_NAME`/`WSL_INTEROP`/
+    `WSLENV` и `/proc/version`, `UseWindowsKeybindings`), платформенные
+    `DefaultKeybindings`/`LoadKeybindings`/`ParseKeybindingList("default")`;
+  - `internal/tui/clipboard.go`: `clipboardPlatform` (инъекция GOOS/env/
+    tempdir/runner/procversion), `runClipboardCommand`
+    (`exec.CommandContext`, cwd `/`, таймауты 1–5 с, `WaitDelay` 100 мс,
+    `cappedBuffer`), приоритет **файлы → изображение → текст**:
+    файлы (macOS `osascript`, Windows/WSL PowerShell `GetFileDropList` +
+    `wslpath -u`, отклонение путей с управляющими символами, сырые пути
+    через `\n` + фикс окружающих пробелов); изображение (Wayland/WSL
+    `wl-paste --list-types` → `--type <M> --no-newline`, X11 `xclip -t
+    TARGETS -o` → `-t <M> -o`, WSL/Windows PowerShell `GetImage()` → PNG
+    через `wslpath -w`, macOS `pngpaste`/`osascript` `«class PNGf»`,
+    Termux — нет; MIME png/jpeg/webp/gif; пустой Wayland-буфер не
+    проваливается в X11) → `we-clipboard-<rand>.<ext>` (0600,
+    `llm.MaxImageBytes`) → `@<путь>` (вложение через `expandAtMentions`);
+    текст (Termux, `wl-paste --no-newline --type text`, `xclip`/`xsel`,
+    Windows/WSL PowerShell `Get-Clipboard -Raw`, `pbpaste`; 1 МиБ;
+    успешный пустой вывод останавливает цепочку) → OSC 52-запрос
+    `ESC ]52;c;? BEL` (~150 мс, ввод возвращается в очередь) → подсказка
+    `clipboard unavailable: use terminal paste (Ctrl+Shift+V)`;
+  - асинхронность: чтение в горутине, результат доставляется в цикл
+    событий (`clipboardPasteCh` в `internal/tui/tui.go`), цикл не
+    блокируется на секунды;
+  - копирование (`internal/tui/selection.go` `copyToClipboard`/
+    `copyToClipboardResult`, `internal/tui/commands.go` `/copy`): сначала
+    системная утилита (`pbcopy`, Windows/WSL PowerShell `Set-Clipboard`
+    через UTF-8 tmp-файл + фолбэк `clip`, `termux-clipboard-set`,
+    `wl-copy -t text/plain`, `xclip`, `xsel`), затем OSC 52 для удалённых
+    (`SSH_CONNECTION`/`SSH_CLIENT`/`MOSH_CONNECTION`/
+    `WE_CLIPBOARD_OSC52=1`) и headless-сессий, на WSL в Windows Terminal
+    (`WT_SESSION`) — OSC 52 вместо PowerShell; лимит base64 100 000;
+    ошибки pi-вида `Clipboard unavailable: ...`;
+  - тесты: `internal/config/keybindings_test.go`
+    `TestDefaultPasteBinding`, `TestDefaultPasteBindingWindowsAndWSL`;
+    `internal/tui/clipboard_test.go` (end-to-end stub-утилиты, 9 тестов);
+    `internal/tui/clipboard_parse_test.go` (кандидаты платформ, MIME,
+    пути, `At`-упоминание, PowerShell/AppleScript, OSC 52, `cappedBuffer`);
+    `internal/tui/clipboard_platform_test.go` (30 тестов: файлы/изображение/
+    текст, приоритет, контроль-символы, Wayland/X11/WSL/Windows/macOS/
+    Termux, 0600 и лимит размера, `@path` → вложение, асинхронная
+    доставка, копирование native/OSC 52/ошибки/WSL tmp-файл, сообщения
+    `/copy`); `internal/tui/selection_test.go` (headless-изоляция
+    copy-on-select);
+  - tmux `UI-082` (`scripts/tui-tmux-test.py`, `TUI-CHECKS.tsv`): stub
+    `xclip` → текст и `@/tmp/we-clipboard-*.png` (stub `TARGETS`/
+    `image/png`) с отправкой, пустой `PATH` → подсказка и живой ввод;
+    `make tui-tmux-check` — 71/71 PASS;
+  - стенд: `xsel` 1.2.1 и `wl-clipboard` 2.2.1 установлены без sudo
+    (`apt-get download` + `dpkg-deb -x` в `/tmp/we-tools/bin`); живой
+    прогон Xvfb `:98` + реальные `xclip`/`xsel`/`wl-paste`: `/copy` →
+    X11-буфер (`part1-part2`), вставка текста, Wayland→X11 фолбэк,
+    вставка изображения `@/tmp/we-clipboard-*.png` (0600), отправка;
+  - документы: `D-144` (переписано: паритет и отмена «без PowerShell»),
+    `doc/SPEC/SPEC.md` (`REQ-TUI-012`), `SPEC-T` §2.1.4/§3.1/§3.2/§3.3,
+    `doc/manual/manual.{ru,en}.md`, `doc/man/we-tui.{1,ru.1}`,
+    `pkg/i18n/i18n.go` + golden `help-80x24.txt` (`Ctrl+V=paste
+    (files/image/text)`), `command_registry.go` (описание `/copy`),
+    `TRACE-MAP.tsv`/`TRACE.tsv`, `CONFIG-INVARIANT-AUDIT.tsv`,
+    SKILL `we-tui-testing` (`UI-001..082`), `BUG 0081` закрыт,
+    `STATE.md`, `TODO.md`.
+- Проверки: ДО (worktree `/tmp/we-before`, `5e04b60`) — unit-тесты
+  цепочки 9 FAIL, `TestDefaultPasteBinding` FAIL, `tui-tmux-test.py` —
+  70 passed / 1 failed (`UI-082`); ПОСЛЕ — `go test ./internal/tui
+  ./internal/config ./internal/cmd -count=1` PASS (в т.ч. `-race` на
+  clipboard-тестах), `make tui-tmux-check` 71/71 PASS, живой
+  Xvfb+xclip/xsel/wl-paste PASS; `gofmt -l -s internal pkg cmd tools` —
+  пусто; `make safe-go-scan` — `errors=0`; `make blanklines-check
+  commands-check command-map-check docs-i18n-check trace-check
+  confdocs-check code-docrefs man-check readme-check index-check parity
+  config-coverage-check` — PASS; `make check` доходит до `debt-check` с
+  ожидаемым красным флагом `DB-04` (`active=6, findings=2`, не
+  заглушался).
+- Остаток: реальный Wayland-композитор, Windows/WSL-хост (PowerShell),
+  macOS (`osascript`/`pngpaste`) и терминал с OSC 52-ответом вне стенда
+  (stub-раннер с инъекцией платформы + живой X11); конвертация webp/bmp
+  не выполняется (неподдерживаемый MIME отклоняется); пересмотр
+  2027-01-22 (`D-143`/`D-144`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-debt> — TD-027 / план 0096: стендовые проверки терминальных возможностей TUI и длинных сессий
+
+- Основание — `TD-027` (P3, остаток исследования `0005` §6) и указание
+  Автора 2026-12-22 устранять техдолг по FIFO до конца; объём — план
+  проверок + живые прогоны/замеры, недостижимое — `D-*`/`OPEN-*` с датой
+  пересмотра.
+- Сделано:
+  - аудит 7 пунктов TD-027 (код/SPEC/`OPEN-*`): inline-изображения
+    (Kitty/iTerm2) не реализованы — ключи `terminal.showImages/
+    imageWidthCells/images` только схема конфигурации, метка `@path` +
+    LLM image-блок, графических escape нет; LaTeX/Mermaid — текстовый
+    fallback `[<lang> text fallback]` + исходный текст (`pkg/markdown/
+    render.go:74-80`); LLM OAuth отсутствует (`D-51`/`OPEN-04`), MCP
+    OAuth — браузерный CLI-апплет (fail-closed пути проверены живьём);
+    extension-диалоги/виджеты/оверлеи реализованы (`uihost.go`,
+    `custom_overlay.go`, Lua `we.ui.*`); Windows — только build-теги,
+    `GOOS=windows go build ./...`/`go vet` PASS; медленный терминал —
+    блокирующая запись кадра в DEC 2026-обёртке;
+  - `internal/tui/long_session_perf_test.go`:
+    `TestLongSessionRenderBudget` (600 ходов ≈ 10,8 тыс. строк; бюджеты
+    append ≤60 с, cold wrap ≤20 с, кадр ≤250 мс, аллокаций ≤4000; факт
+    2,35 с / 23 мс / 132 µs / 115), `TestLongSessionSlowTerminalNoHang`
+    (pipe 4 КиБ + 2 мс, затем EPIPE — без зависания),
+    `BenchmarkLongSession{WrapCold,Frame,Append,ScrollWheel}` (1200
+    ходов ≈ 21,6 тыс. строк: 49,9 мс / 170 µs / 8,31 мс / 175 µs, heap
+    5,9 МиБ);
+  - `scripts/tui-pty-test.py`: фаза `slow_reader_check` (512 Б / 4 мс ≈
+    128 КБ/с: 76 394 байта, 46 кадров, маркеры `\x1b[?2026h/l`
+    чередуются, `?1049h/?1049l`, OSC 133, двойной `Ctrl+C` — выход 0);
+  - `scripts/tui-tmux-test.py` + `TUI-CHECKS.tsv`: `UI-079`
+    (rich-fallback: `[latex text fallback]`/`[mermaid text fallback]` +
+    исходный текст, `@pic.png` — метка, SGR есть, Kitty `ESC _G`/iTerm2
+    `]1337;` нет), `UI-080` (Lua-расширение: notify/status/widgets/
+    footer из команды + блокирующий select-диалог из инструмента
+    расширения через mock-LLM, возврат фокуса), `UI-081` (оверлей
+    `we.ui.custom`/`removeCustom`: рамка, 24 строки, не блокирует ввод);
+    `make tui-tmux-check` — 70/70 PASS (ДО: 67/67 на `b5f0a3b` в
+    worktree `/tmp/we-before`); SKILL диапазон `UI-001..081`;
+  - найдены и заведены дефекты: `BUG 0081` (`Ctrl+V`/`Alt+V` вставка из
+    буфера не реализована вопреки `SPEC-T` §2.1.3/§3.2 — решение объёма
+    за Автором) и `BUG 0082` (`appendElement` → `syncMirror` перестраивает
+    весь плоский транскрипт: O(N²), 0,62 мс → 5,48 мс на append при
+    росте 402 → 3202 элементов);
+  - документы: план `doc/ai/plans/0096.plan-terminal-stand-checks.md`,
+    протокол `doc/ai/qa/0064.terminal-stand-checks.md`, `research/0005`
+    §6a, `SPEC-I` (`OPEN-16`/`OPEN-17`), `D-143`, `TECH-DEBT.md`
+    (`TD-027` ЗАКРЫТ 2026-12-22 + журнал, `debt_check.py --update`:
+    активно 6, красный флаг `DB-04` остаётся), `plans/README.md`,
+    `STATE.md`, `TODO.md`.
+- Проверки: `go test ./internal/tui ./pkg/markdown ./pkg/ext
+  ./internal/cmd -count=1` — PASS; `make tui-tmux-check` — 70/70;
+  `make tui-pty-check`/`make cli-pty-check` — PASS; `GOOS=windows
+  GOARCH=amd64 CGO_ENABLED=0 go build ./...` — exit 0.
+- Остаток: недостижимое живьём (реальные Kitty/iTerm2, rich-рендер,
+  внешний OAuth/браузер, Windows/WSL, реальная медленная SSH-линия,
+  буфер обмена ОС) — `D-143` (пересмотр 2027-01-22), `OPEN-16`,
+  `OPEN-14`; вопросы Автору — объём терминальных возможностей (`OPEN-16`)
+  и объём вставки из буфера (`BUG 0081`). Push не выполнялся (`D-07`).
+## 2026-12-22 [Вт] (AI-ассистент) <session-tls> — WE-0103 / план 0097: `tls-insecure` (явное отключение проверки TLS для самоподписанного шлюза) (D-145, ADR-0042)
+
+- Основание — указание Автора: «да, я хочу опцию вида tls-insecure (bool).
+  По умолчанию false конечно. Это как раз тот случай — самоподписанный
+  сертификат во внутренней VPN сети. Добавлять его в доверенные — нет
+  смысла»; ранее — вопрос «Как отключить TLS? У нас есть для этого опция в
+  models.yaml?». Проверка внешнего шлюза `https://192.168.194.183:8317/v1`
+  (OpenAI-совместимый «CLI Proxy API», самоподписанный сертификат,
+  модель `gpt-6.3-astra`).
+- Сделано:
+  - SPEC: `REQ-CFG-021` (новое), уточнения `REQ-LLM-015`/`REQ-SEC-024`,
+    `SPEC-B`/`SPEC-D`/`SPEC-W`, `AC-CFG-11`, `TRACE-MAP.tsv`/`TRACE.tsv`;
+  - ADR-0042, `D-145`, план `0097`, протокол `doc/ai/qa/0065.tls-insecure.md`;
+  - `internal/config`: `Provider.TLSInsecure`, `Model.TLSInsecure`,
+    `Resolved.TLSInsecure` (дизъюнкция провайдер ИЛИ модель),
+    `ModelEntry.TLSInsecure` (`we models list --json`),
+    `WizardOptions.ProviderTLSInsecure`/`TLSInsecure` (+`*Set`),
+    menu source (`providerFieldKinds`/`modelFieldKinds`, get/set/reset/unset,
+    choices), дерево `BuildMenuTree()`, мастер (`provider-tls-insecure`,
+    `tls-insecure`), `split.go` (удаление явного `false` из YAML/JSON);
+  - `internal/llm`: `ProviderSpec.TLSInsecure`, `NewClient` —
+    `insecureTLSTransport` (клон транспорта с `InsecureSkipVerify`,
+    сохраняет таймауты/прокси/`CheckRedirect`), `warnTLSInsecure`
+    (однократный `warn` на адрес); передача `resolved.TLSInsecure` в
+    `cmd/run.go`, `cmd/subagent.go`, `cmd/tui.go`, `cmd/ext_host.go`,
+    `calibrate`;
+  - `internal/cmd`: флаги `--tls-insecure`/`--provider-tls-insecure`
+    (`models add|edit`, `models provider|model add|edit`), warning в
+    `we doctor`, справка `help.go`;
+  - тесты: `internal/config/tls_insecure_test.go`,
+    `internal/llm/tls_insecure_test.go`,
+    `internal/cmd/tls_insecure_test.go`,
+    `internal/tui/tls_insecure_test.go`; адаптированы позиционные
+    сценарии мастера (`flow_test.go`, `proxy_test.go`, `energy_test.go`,
+    `setup_test.go`, `tui_test.go`, `write_scope_test.go`, `hints_test.go`,
+    `default_model_test.go`, `config_interactive_test.go`,
+    `internal/cmd/proxy_test.go`), счётчики листьев
+    (`covspec.LeafCount` 269, `TemplateLeafCount` 64),
+    `CONFIG-INVARIANT-AUDIT.tsv` (276 строк), tmux/PTY-скрипты
+    (`scripts/tui-tmux-test.py`, `scripts/cli-pty-test.py`);
+  - документация: `doc/manual/manual.ru.md`/`manual.en.md`,
+    `doc/man/we.1`/`we.ru.1`, `make confdocs`, `make index`.
+- Проверки: `go test ./...` — PASS; `make check` — все гейты PASS, кроме
+  предсуществующего красного флага `DB-04` (`debt-check`: `TD-024`
+  заблокирован, активный долг 7 > 3); `make tui-tmux-check` 67/67 PASS;
+  `make cli-pty-check`, `make tui-pty-check`, `make e2e-matrix-check` PASS.
+- Остаток: реальный `context-window` шлюза не определён (131072 по
+  умолчанию мастера); `we doctor` не проверяет срок сертификата.
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — WE-0100 / план 0095: динамическая подсказка `hide`/`expand` по назначенной комбинации (D-142, ADR-0041 §11)
+
+- Основание — указание Автора: «При отображении hide прошу добавить
+  подсказку Alt+Down (при условии, что назначена именно эта комбинация или
+  отображением назначенной комбинации)». Ранее подсказка была статической
+  (`Alt+Down`), а в обычном режиме линия `hide` выводилась без неё.
+- Сделано:
+  - `internal/tui/prompt_panel.go`: `promptPanelToggleLabel(label, hint)`,
+    `promptPanelToggleHintText` (активные привязки `app.subagent.prompt`,
+    fallback defaults), `formatKeyHint`/`keyHintToken` (`alt+down` →
+    `Alt+Down`, `ctrl+shift+p` → `Ctrl+Shift+P`, `f1` → `F1`,
+    `pageup` → `PageUp`; несколько — через `/`; пустой список —
+    подсказка опускается);
+  - `internal/tui/tui.go`: `hide` развёрнутой панели main несёт подсказку
+    назначенной комбинации ВСЕГДА (и в обычном режиме, и при работе);
+    `expand` нижней линейки редактора main — только при `busy` (обычный
+    режим — обычная линейка, «пасхальное яйцо»); разделитель вкладки
+    субагента — назначенная комбинация (если назначена);
+  - тесты: новый `TestPromptPanelHintFollowsBinding` (default
+    `Alt+Down`; переназначение `alt+g` → `Alt+G`, без stale `Alt+Down`;
+    несколько `alt+g`/`ctrl+shift+g` → `Alt+G/Ctrl+Shift+G`; вкладка
+    субагента; отключённое действие → пустая подсказка/голые метки, ключ
+    не переключает, клик работает; формат комбинаций); адаптированы
+    `TestMainPromptPanelToggleMouseAndLayout`, `TestSubagent*`,
+    `thinking_tab_width_test`;
+  - tmux `UI-072`: `─ hide  Alt+Down ─…` в обычном развёрнутом режиме и
+    при работе (ранее ожидалась bare `hide` в idle); `UI-057` без
+    изменений; прогон — 67/67 PASS (проверки параллельной сессии
+    `UI-079..081` не относятся к задаче);
+  - документация: `REQ-TUI-032/034/035/042` (уточнения), `SPEC-T`
+    §2.1.4/§2.1.9 д/ж/§3.2, `SPEC-Q` `AC-TUI-04`, `TRACE-MAP.tsv`/
+    `TRACE.tsv`, ADR-0041 §11, `D-142`, план `0095`, реестры,
+    `TUI-CHECKS.tsv`, руководства RU/EN, man RU/EN, протокол
+    `doc/ai/qa/0063.prompt-panel-dynamic-hint.md`.
+- Проверки: `go test ./internal/tui ./internal/config ./internal/cmd
+  -count=1` — PASS; `trace-check` — PASS (260 строк, `PASS=253`);
+  `make check` — PASS, кроме предсуществующего красного флага
+  `debt-check` (`TD-024`, `TECH-DEBT.md` не менялся).
+- Остаток: динамические подсказки прочих статических подсказок футера
+  (`Alt+W:close` и т.п.) — вне объёма. Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — WE-0099 / план 0094: полоса прокрутки панели промптов (D-141, ADR-0041 §10)
+
+- Основание — сообщение и уточнение Автора: «В окне промпта по
+  Alt+Down НЕ работает прокрутка (ни колесом мыши, ни Ctrl+Up/Down)…
+  Проверь историю чата, спецификацию. Реализуй»; «Точнее прокрутка
+  возможно работает, но вот scroll bar не отображается»; «Причем
+  отображение должно быть только в том случае, если не все сообщения
+  помещаются». Проверено в tmux: прокрутка панели колесом
+  (`\x1b[<64/65;x;yM`) и `Ctrl+Up/Down` (`\x1b[1;5A/B`) работает, но
+  не имела видимого индикатора.
+- Сделано:
+  - `internal/tui/prompt_panel.go`: `promptPanelScrollbarLines` —
+    трек `│` (`muted` темы) / бегунок `┃` (`accent`) в последнем
+    столбце строк содержимого, геометрия бегунка через
+    `scrollbarGlyph` (`REQ-TUI-041`), паддинг до `cols`, plain без ANSI;
+  - `internal/tui/tui.go`: `appendPromptContent` — при переполнении
+    (`total > viewport`) рендер содержимого шириной `cols−1` (текст не
+    обрезается индикатором), полоса рисуется только если не все строки
+    помещаются; пометка `promptStyled` для уже окрашенных строк; правило
+    и цвета — как у остальных строк панели;
+  - tests: `TestMainPromptPanelScrollbar` (полоса только при
+    переполнении; ширина строк = `cols`; последний столбец `│`/`┃`;
+    контигуальность бегунка; геометрия `REQ-TUI-041`; бегунок сверху при
+    `scroll=0`, внизу при `Ctrl+End`, сдвиг колесом и `Ctrl+Down`; цвета
+    `muted`/`accent`; plain без ANSI; исчезновение полосы после сокращения
+    истории), `TestSubagentPromptPanelScrollbar` (короткое задание без
+    полосы, длинное — с полосой и движением бегунка);
+  - tmux `UI-072`: проверки отсутствия полосы при 2 коротких промптах,
+    наличия полосы при длинном третьем, бегунок сверху/внизу, сдвиг
+    `Ctrl+Down` (`\x1b[1;5B`) и колесом (`\x1b[<65/64;…M`); 67/67 PASS;
+  - документация: `REQ-TUI-035`/`REQ-TUI-042` (уточнения), `SPEC-T`
+    §2.1.9 д/ж, `SPEC-Q` `AC-TUI-04`, `TRACE-MAP.tsv`/`TRACE.tsv`,
+    ADR-0041 §10, `D-141`, план `0094`, реестры, `TUI-CHECKS.tsv`,
+    руководства RU/EN, man RU/EN, протокол
+    `doc/ai/qa/0062.prompt-panel-scrollbar.md`.
+- Проверки: `go test ./internal/tui ./internal/config ./internal/cmd
+  -count=1` — PASS; `python3 scripts/tui-tmux-test.py --bin bin/we
+  --out build/tui-tmux --no-compare-pi` — 67/67 PASS; `trace-check` —
+  PASS (260 строк); `make check` — PASS, кроме предсуществующего
+  красного флага `debt-check` (`TD-024`, `TECH-DEBT.md` не менялся).
+- Остаток: перетаскивание/клик по полосе прокрутки панели, индикатор
+  позиции в заголовке, поиск/копирование — вне объёма. Push не
+  выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-bug0080> — BUG 0080: разбор сессии `20261222-094` — не дефект (локальная отмена хода `Esc` → `app.interrupt`); предложение по формулировкам
+
+- Основание — сообщение Автора: «Что случилось в этой сессии? Похоже мы
+  не прошли испытание и это BUG. Создай субагента и дай ему поручение
+  разобраться (завести BUG и закрыть)».
+- Разобраны: `~/.we/sessions/20261222-094904-293887f8cf3f.jsonl` (ход 1 —
+  `completed`, 336 шагов, 383 вызова, 4 окна, 1 ч 34 мин 35 с; ход 2 —
+  `user_aborted`, 76 шагов, 78 вызовов, 1 окно, 3 ч 21 мин 35 с),
+  `~/.we/audit/audit.jsonl`, снимки `~/.we/snapshots/*/meta.json`,
+  `git log`.
+- Факты: идентификатор сессии и `header.created` (`09:49:04Z`)
+  присваиваются при первом сохранении файла
+  (`internal/session/store.go:67-70`, `internal/tui/tui.go:366`), т.е. в
+  конце первого хода; арифметика `duration_ms` сходится с `git log`
+  (старт хода 1 — 08:14:29Z, перед ним `HEAD 3579238` 08:13:30Z) и с
+  аудитом (первый субагент хода 2 — 10:25:46Z, расчётный старт хода 2 —
+  10:25:18Z). Ход 2 — семь последовательных субагентских прогонов
+  (4 м 51 с … 34 м 9 с); последний — TD-027 (`agent` в строке 825,
+  аудит 13:41:56.520Z → 13:46:51.959Z `decision=error code=error`).
+  Зависания и таймаута нет: от последнего tool call субагента до отмены
+  10 с при бюджете 90 с, `TimeoutError` не возникал.
+- Вывод: `context.Canceled` мог прийти только от `s.execCancel()` из
+  `app.interrupt` (Esc) при `s.busy` (`internal/tui/editor.go:1351-1362`);
+  `execCtx` — дочерний от `context.Background()`
+  (`internal/cmd/cmd.go:150`), остальные вызовы `execCancel()`
+  (`tui.go:1482-1484`, `tui.go:1972-1974`) не сохраняют `run-outcome`.
+  `we` отработал по контракту: `user_aborted`
+  (`internal/core/outcome.go:70-72`),
+  `Retryable(context.Canceled)=false` (`internal/llm/retry.go:170-172`),
+  частичный результат и `run-outcome` сохранены (`tui.go:1619-1642`),
+  статус субагента `aborted` (`internal/cmd/subagent.go:305-313`).
+  **Не дефект**; код, тесты и SPEC не менялись.
+- Смежные расхождения (вынесены на решение Автора, §5.3 BUG 0080): сырой
+  текст `tool_result` отменённого субагента (`subagent error: llm: read
+  stream: context canceled`; в pi 1.10.0 — `Operation aborted`); аудит
+  отменённого субагента `decision=error code=error` вместо
+  `code=aborted`; `run-outcome.error` — транспортный текст, потому что
+  `runLoop` проверяет только `DeadlineExceeded`
+  (`internal/core/agent.go:460-465`) и делает лишний запрос с отменённым
+  контекстом (`steps` 76 вместо 75).
+- Проверки: `gofmt -l -s internal pkg cmd tools` — пусто; `go test
+  ./internal/llm ./internal/core ./internal/cmd ./internal/tui -count=1`
+  — PASS; `make blanklines-check commands-check command-map-check
+  docs-i18n-check trace-check confdocs-check code-docrefs man-check
+  readme-check index-check parity` — PASS; `debt_check.py` — прежний
+  красный флаг `DB-04` (`TD-024`), не замолчан. Артефакты:
+  `build/bugs/0080/*` (вне git). Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — WE-0098 / план 0093: подсказка `expand` только при работе, прокрутка и нумерация панели промптов (D-140, ADR-0041 §9)
+
+- Основание — уточнения Автора: `expand  Alt+Down` на вкладке main
+  показывать ТОЛЬКО пока агент работает (в обычном режиме — скрытое
+  «пасхальное яйцо», чтобы не шокировать pi-пользователей); окно промптов
+  во всех режимах должно прокручиваться (по умолчанию — «с чего начался
+  чат», до конца всей истории); нумерация `--- N ---` при количестве
+  промптов больше одного (единственный промпт — без номера); «покрой
+  функцию достаточным количеством тестов и условий».
+- Сделано:
+  - `internal/tui/prompt_panel.go`: метки `expand`/`hide`/`prompt` и
+    `promptPanelToggleLabel(label, working)` (подсказка `Alt+Down` только
+    при работе на main; субагент — всегда), `promptPanel` расширен полями
+    `scroll`/`viewport`/`total` (`maxScroll`/`scrollBy`/`window`),
+    `promptPanelHistoryLines` (нумерация `--- N ---` при >1 промптах,
+    маркер `> `, продолжения с отступом 2), `activePromptPanel`,
+    `scrollPromptPanelAction` (Up/Down, PageUp/PageDown,
+    Shift+PageUp/PageDown, Ctrl+Up/Down, Ctrl+Home/End), сброс прокрутки
+    при разворачивании; усечение `… +N more lines`/хвост удалено;
+  - `internal/tui/tui.go`: нижняя линейка редактора main — обычная в
+    обычном режиме ввода, `─ expand  Alt+Down ─…` только при `s.busy`;
+    развёрнутая панель `─ prompt ─…`/`─ hide ─…` (при работе
+    `─ hide  Alt+Down ─…`); окно прокрутки для main и вкладки субагента;
+  - `internal/tui/editor.go`: маршрутизация клавиш прокрутки и колеса
+    мыши в развёрнутую панель (main и наблюдение), при свёрнутой панели
+    поведение транскрипта сохранено; ввод/editing-действия при
+    развёрнутой панели по-прежнему игнорируются;
+  - `internal/tui/subagent.go`: `subagentPromptContentLines` через общий
+    рендерер истории (единственный промпт без нумерации, прокрутка);
+  - тесты: `TestMainPromptPanelToggleMouseAndLayout` (idle/busy-метки,
+    «пасхальное яйцо»), `TestMainPromptHistorySourceAndNumbering`
+    (извлечение, маска, `(no prompts)`, нумерация >1), новые
+    `TestMainPromptPanelScrolling` и `TestSubagentPromptPanelScrolling`
+    (вид по умолчанию с начала, все клавиши, зажимы сверху/снизу, колесо,
+    сброс при сворачивании/разворачивании, независимость от транскрипта,
+    черновик), адаптированы `TestSubagent*` и goldens (обычная нижняя
+    линейка в idle);
+  - tmux: `UI-072` переписан (обычные линейки в idle, «пасхальное яйцо»,
+    `expand  Alt+Down`/`hide  Alt+Down` только при работе, нумерация
+    `--- 1 ---`/`--- 2 ---`, прокрутка `Down`/`PageUp`/`PageDown`/
+    `Ctrl+Home`/`Ctrl+End`, третий длинный промпт), `is_rule_line`
+    принимает обычные и hinted-метки; `UI-057` без изменений;
+  - документация: `REQ-TUI-035`/`REQ-TUI-042` (уточнения), `SPEC-T`
+    §2.1.4/§2.1.9 д/ж/§3.2, `SPEC-Q` `AC-TUI-04`, `TRACE-MAP.tsv`/
+    `TRACE.tsv`, ADR-0041 §9, `D-140`, план 0093 (`WE-0098`), реестры,
+    руководства RU/EN и man RU/EN, `TUI-CHECKS.tsv`, протокол
+    `doc/ai/qa/0061.prompt-panel-scroll.md`.
+- Проверки: `go test ./internal/tui ./internal/config ./internal/cmd
+  -count=1` — PASS; tmux-харнесс — 67/67 PASS (`UI-072`, `UI-057` и
+  др.); `go run ./tools/spectrace -root . -check` — PASS (260 строк);
+  `make check` — PASS, кроме предсуществующего красного флага
+  `debt-check` (`TD-024`, `TECH-DEBT.md` не менялся).
+- Остаток: индикатор/полоса прокрутки внутри панели, копирование и поиск
+  по истории промптов, персистентность состояния, `regular`-режим — вне
+  объёма (план 0093 §4). Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-cfg> — WE-0094 / TD-028 / план 0090, срезы S5–S6: тесты/QA, документация, закрытие `INV-CFG-002`
+
+- Основание — решения Автора `D-130` (план 0090, §6.6 S5, §6.7 S6):
+  доказать и закрыть `INV-CFG-002` (доступность всех опций
+  конфигурации через CLI и TUI).
+- Сделано:
+  - `/models provider|model` в TUI: `appletOperations["models"]` и ветка
+    `runConfigBranch(BranchModels, …)` в `runAppletOperation`
+    (`internal/cmd/config_files.go`), `modelsAppletOperations` +
+    маршрутизация в `handleFileCommand`/`runTUIConfigAction`
+    (`internal/tui/config_menu.go`), общий `withAddressedPathFlag` для
+    `mcp`/`models` (`--path` адресованного файла), автодополнение групп
+    `provider`/`model` и под-команд (`list|add|edit|remove`, для `model`
+    также `default`); тесты `TestAppletOperationRouting`,
+    `TestCommandMapTUIOperationParity`, `TestConfigCoverageTUIOperations`;
+  - tmux `UI-073..UI-078` (`scripts/tui-tmux-test.py`,
+    `doc/ai/qa/TUI-CHECKS.tsv`): `/config redaction <TAB>` → `markers.prefix`
+    (запись/чтение/`unset`, сегментная форма), шаблоны `/models providers
+    <TAB>` и группы `provider|model`, `/redaction projects.<ws>.policy` и
+    дерево, retired-hint `/config models` без записи, проектные
+    `--path`/`--scope project`, `/mcp enable|disable|expose` и
+    `/permissions mode`; `make tui-tmux-check` — 67 PASS / 0 FAIL;
+  - PTY: `config_option_accessibility_check` (`scripts/cli-pty-test.py` —
+    retired-hint, `--path`, `redaction.markers.*`,
+    `projects.<ws>.policy`, `mcp --scope project`) и шаги
+    `scripts/tui-pty-test.py`; `make cli-pty-check tui-pty-check` — PASS;
+  - протокол `doc/ai/qa/0061.config-option-accessibility.md`;
+    `doc/ai/qa/0050.config-invariant-audit.md` — статус ВЫПОЛНЕНО, §5a.5;
+    `TUI-DISCOVERABILITY-MATRIX.tsv` — `DISC-19..23` (`DISC-12..17`
+    остаются PASS);
+  - документация RU/EN: `enabledModels` (входной pi-алиас `models`) в
+    руководствах и man, пример `we help models` (`internal/cmd/help.go`,
+    manual RU/EN);
+  - трассировка и реестр: `TRACE-MAP.tsv`/`TRACE.tsv`/`EVIDENCE.tsv`
+    (`INV-CFG-002` → PASS), план 0090 и `plans/README.md` — ВЫПОЛНЕНО,
+    `TD-028` ЗАКРЫТ 2026-12-22 с доказательством, `debt_check.py --update`
+    (активный долг 7, красный флаг `DB-04` остаётся: `TD-024`
+    заблокирован, 7 > 3), `STATE.md`, `TODO.md`.
+- Гейты: `make config-coverage-check` PASS (274 строки),
+  `make command-map-check` PASS, `make config-matrix-check` PASS,
+  `make trace-check` PASS, `make tui-tmux-check` 67/67 PASS,
+  `make cli-pty-check tui-pty-check` PASS, `make check` — PASS кроме
+  ожидаемого `debt-check` (`DB-04`).
+- Уроки для `ai-rnd` (обобщаемые): (1) инвариант «каждая опция доступна
+  командой» проверяется только живым гейтом-перебором схемы (листья ×
+  поверхности × автодополнение), ручной аудит устаревает за один срез;
+  (2) документация «CLI-only» под-команд и паритет операций должны быть
+  одним источником (гейт сверяет множества CLI ↔ дерево ↔ TUI, иначе
+  нормативное дерево расходится с реализацией); (3) tmux-чеки должны
+  снимать скроллбар-колонку (`┃│`) при сравнении строк — иначе проверки
+  ломаются на «широком» экране.
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — WE-0097 / план 0092, срезы S2–S4: панель промптов сессии на вкладке main и подсказка `Alt+Down` (D-139, ADR-0041)
+
+- Основание — указания Автора (см. `D-139`, ADR-0041): та же панель
+  промптов, что у вкладок субагентов, на вкладке main — все промпты,
+  введённые в текущей сессии; переключение `Alt+Down` или кликом по
+  `expand`/`hide`; `Alt+Down` отображать после `hide`/`expand` как
+  подсказку горячей клавиши; унифицировать код панели main и вкладок
+  субагентов.
+- Сделано:
+  - `internal/tui/prompt_panel.go` (новый): единый компонент панели
+    промптов — `promptPanel` (`expanded`/`ruleRow`), метки
+    `expand  Alt+Down`/`hide  Alt+Down`/`prompt`, `promptPanelRuleLine`,
+    `promptPanelWrapLines`, `mainPromptPanelContentLines` (хронологически,
+    маркер `> `, продолжения с отступом 2 пробела, `(no prompts)`, хвост +
+    `… +N more lines`), `extractUserPrompts` (пропуск `tool_result` и
+    синтетических промптов), `recordPrompt`/`syncPromptHistory`
+    (redaction-маска), `resetMainPromptPanel`, `togglePromptPanel`,
+    `mainPromptPanelActive`, `editorModalOpen`, `activePromptRuleRow`;
+  - `internal/tui/tui.go`: единый слот панели в области редактора
+    (main — история промптов, вкладка субагента — промпт задания),
+    нижняя линейка редактора main с меткой `─ expand  Alt+Down ─…` и
+    hit-row, нижняя линия развёрнутой панели `─ hide  Alt+Down ─…`,
+    подавление completion, запись промптов при отправке и при
+    `EventUserMessage` (очереди — только при фактической отправке),
+    `shell output`/`/template`-развёртки не записываются,
+    восстановление истории из `InitialSession`;
+  - `internal/tui/editor.go`: `app.subagent.prompt` →
+    `togglePromptPanel`, клик по активной линии-переключателю, при
+    развёрнутой панели main ввод текста и editing-действия игнорируются
+    (черновик сохраняется), app/scroll-действия работают;
+  - `internal/tui/commands.go`/`session_picker.go`: сброс панели и
+    пересинхронизация истории промптов при `/new`, `/resume`, `/import`,
+    `/fork`, `/tree` (и удалении текущей сессии);
+  - `internal/tui/subagent.go`: панель субагента переведена на общие
+    хелперы/метки с подсказкой `Alt+Down`;
+  - `internal/config/keybindings.go`: описание `app.subagent.prompt` —
+    `toggle prompt panel (alt+down)`;
+  - тесты: `TestMainPromptPanelToggleMouseAndLayout`,
+    `TestMainPromptHistorySourceAndOverflow` (`prompt_panel_test.go`),
+    адаптированы `TestSubagent*`, `TestGoldenFrames` (goldens),
+    `TestThinkingTabRowDoesNotSpillOntoRuleRow`,
+    `TestSubagentSeparatorSurvivesTabIndentedThinking`,
+    `TestRenderRawAdaptsToResize`, `TestCompactLayout40x10`;
+  - tmux: `UI-072` (новый, main-панель), `UI-057` (подсказка
+    `Alt+Down`), `scripts/tui-tmux-test.py` (`is_rule_line`/`rule_rows`),
+    `doc/ai/qa/TUI-CHECKS.tsv`, скил `we-tui-testing` (`UI-001..072`);
+  - документация: `doc/manual/manual.{ru,en}.md` (main-панель и метки с
+    `Alt+Down`), `doc/man/we.{1,ru.1}`; `TRACE-MAP.tsv`/`TRACE.tsv`
+    (`REQ-TUI-035`/`REQ-TUI-042` → PASS), ADR-0041 §8, `D-139`,
+    план 0092 (ВЫПОЛНЕНО), реестры, протокол
+    `doc/ai/qa/0060.main-prompt-panel.md`.
+- Проверки: `go test ./internal/tui ./internal/config ./internal/cmd
+  -count=1` — PASS; tmux-харнесс
+  `python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux
+  --no-compare-pi` — 61/61 PASS (`UI-072`, `UI-057`, `UI-010`, `UI-047`
+  и др.); `make check` — PASS.
+- Остаток: прокрутка/поиск/копирование внутри панели, персистентность
+  состояния панели, `regular`-режим — вне объёма (план 0092 §4). Push не
+  выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — WE-0097 / план 0092, срез S1: панель промптов сессии на вкладке main — спецификация и решение (D-139, ADR-0041)
+
+- Основание — указания Автора 2026-12-22: на вкладке main нужна та же
+  панель промптов, что у вкладок субагентов (`hide`/`expand`, мышь или
+  `Alt+Down`), показывающая все промпты, введённые в данной сессии;
+  унифицировать код отображения основной формы агента и вкладок
+  субагентов; `Alt+Down` отображать после `hide`/`show` как подсказку
+  горячей клавиши по аналогии с другими подсказками.
+- Сделано (только спецификация/решение; реализация — S2–S4 впереди):
+  - `doc/SPEC/SPEC.md`: новое `REQ-TUI-042 (MUST)` — панель промптов
+    сессии на вкладке main (история пользовательских промптов,
+    хронологически, маркер `> `, маскирование/санитизация, `(no prompts)`,
+    хвост + `… +N more lines`, `Alt+Down`/клик, состояние в пределах
+    TUI-сессии, сброс на `/new`/`/resume`/`/import`/`/fork`/`/tree`, ввод
+    при развёрнутой панели не принимается, оверлеи скрывают панель и
+    метку); уточнения `REQ-TUI-032/034/035` (подсказка `Alt+Down` в
+    метках `expand`/`hide`, единый компонент, main-панель);
+  - `doc/SPEC/SPEC-T-tui-pi-parity.md`: §1.4/§7 диапазон
+    `REQ-TUI-001..042`; §2.1.4 (нижняя линейка редактора main несёт
+    `expand  Alt+Down`); §2.1.9 а/д (метки `expand  Alt+Down`/
+    `hide  Alt+Down`, единый компонент), новый §2.1.9 ж (панель промптов
+    сессии на main); §3.2 (действие `app.subagent.prompt` на обеих
+    вкладках, клик по нижней линии);
+  - `doc/SPEC/SPEC-Q-acceptance.md`: `AC-TUI-04` дополнен панелью промптов
+    main и подсказкой `Alt+Down` (`TestMainPromptPanel*`, tmux `UI-072`),
+    `AC-TUI-01` — диапазон и упоминание панели; `SPEC-H` — диапазон;
+  - `doc/SPEC/TRACE-MAP.tsv`: `REQ-TUI-035` → `PARTIAL` (не реализована
+    подсказка `Alt+Down` и единый компонент), новая строка
+    `REQ-TUI-042` → `PLANNED`; `doc/SPEC/TRACE.tsv` пересобран
+    (`spectrace -write`, 260 строк);
+  - `doc/ai/adr/0041-unified-prompt-panel.md` (новый ADR: единый
+    компонент панели, слот «область редактора», `app.subagent.prompt`
+    без переименования, альтернативы/риски), `doc/ai/adr/README.md`;
+  - `doc/ai/quality/DECISIONS.md`: `D-139`;
+  - `doc/ai/plans/0092.plan-main-prompt-panel.md` (S1 выполнен, S2–S4 в
+    очереди), `doc/ai/plans/README.md`;
+  - `.agents/skills/we-tui-testing/SKILL.md`: диапазон
+    `REQ-TUI-001..042`; `doc/ai/index/{DOCS,PACKAGES}.txt` — `make index`.
+- Проверки: `make trace-check scaffold-check glossary-check
+  docs-i18n-check blanklines-check arch-check code-docrefs man-check
+  commands-check confdocs-check parity idea-check secdev-check sast-gate`
+  — PASS; `go run ./tools/indexmaps -root .` — ok.
+- Остаток: реализация S2–S4 (единый компонент, подсказка `Alt+Down`,
+  unit/tmux `UI-072`, руководства RU/EN/man, `AGENT-LOG`/`STATE` итог).
+  Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-s4> — TD-028 / план 0090, срез S4: гейт покрытия конфигурации и живая матрица (D-130 §5.4–5.5)
+
+- Объём (только S4; S5–S6 не затрагивались: tmux/PTY/QA-протокол,
+  `TRACE-MAP.tsv`/`TRACE.tsv`/`EVIDENCE.tsv` (`INV-CFG-002`), закрытие
+  `TD-028` и документация RU/EN — впереди; коммит/пуш — оркестратор):
+  - новый гейт `make config-coverage-check` (в `.PHONY`, в зависимостях
+    `check`, доступен отдельно): Go-тесты `TestConfigCoverage*` в
+    `internal/config`, `internal/cmd`, `internal/tui` + верификатор
+    `tools/configcoverage`; общая спецификация гейта — пакет
+    `tools/configcoverage/covspec` (whitelist `W-REQ-14`, экземпляры
+    шаблонов, список операций общего слоя CLI-апплетов, probe-значения
+    записи);
+  - что перебирает гейт: все 267 листьев (`BuildMenuTree` 266 +
+    `redaction.yaml:projects.<workspace>.policy`) — чтение/запись/сброс в
+    `MenuSource`, CLI (`we <branch> <path>`) и TUI (`/<branch> <path>`);
+    проектные аналоги `.we/config.yaml`/`.we/models.yaml`/`.we/mcp.yaml`
+    (все листья через `--path FILE`/`--scope project [--project <ws>]`,
+    `.we/permissions.yaml` — read-only, командами не пишется); все 46
+    операций дерева (включая `mcp:enable|disable|expose|probe|call|
+    login|logout`, `permissions:mode`; операции апплетов доходят в TUI до
+    `Options.AppletOperation`, redaction-операции — через живой flow);
+    TAB-цепочка root → … → исполняемый лист (древовидные сегменты и
+    точечные продолжения, без литеральных `<name>`/`<id>`/`<provider>`/
+    `<workspace>`/`rules[]`), исполняемость предложенных значений и
+    `unset <TAB>`; паритет множеств операций CLI ↔ дерево ↔
+    `fileCommandSpecs`/`configHostOps`/`builtinApplets`; реестр TUI-команд
+    содержит все 8 файловых команд и документирует операции дерева;
+  - whitelist — строго `W-REQ-14` (26 листьев: `models:last-model`,
+    `models:default-ref`, `models:providers.<name>.api`,
+    `mcp:servers.<name>.url|command`, `auth:entries.<provider>.type`,
+    `trust:decisions.<workspace>.updated`, `config:telemetry` (только
+    `false`/сброс), `permissions:version`, `trust:version`, 16 полей правил
+    permissions) + read-only строка `.we/permissions.yaml`; неизвестное
+    исключение/устаревшая запись/недостижимый лист/тупиковая подсказка —
+    FAIL;
+  - живая матрица `doc/ai/qa/CONFIG-INVARIANT-AUDIT.tsv` переснята
+    гейтом (перегенерация `tools/configcoverage -write` идемпотентна):
+    274 строки, все `PASS`/`PASS-OP`/`PASS-RO` (было 148 `FAIL`),
+    `TUI_автодополнение` = `OK`, ограниченные строки цитируют `W-REQ-14`,
+    агрегатные строки проектных аналогов обновлены (`config.yaml` — 135
+    листьев); `CONFIG-SURFACE.tsv` остаётся исторической;
+    `command-map-check` сохранён (отклонение `get`/`set`-глаголов);
+  - исправлены остатки S1–S3, найденные гейтом (`internal/tui/
+    config_menu.go`): `unsetLeafItems` строил `MenuSource` заново и читал
+    пользовательский файл вместо адресованного — `/mcp --scope project
+    unset <TAB>`, `/mcp --path FILE unset <TAB>`, `/models --path ...
+    unset <TAB>` не давали экземпляров шаблонов целевого файла (теперь
+    база адресованного файла передаётся; литеральный шаблон
+    `mcp:servers.<name>.*` в проектном файле закрыт, строка `mcp.yaml
+    (project .we/mcp.yaml)` — `PASS`); завершение значения ключевого
+    действия `/keys <action> <TAB>` предлагало имена действий (исполнение
+    — ошибка «unknown key», тупик `REQ-TUI-037`) — теперь `default|
+    disable` (`configChoiceItems`), оба исполняются;
+  - остаточная находка (не пробел доступности; S5–S6): `W-TREE-TUI`
+    перечисляет для `/models` CLI-only под-операции `provider | model`
+    (как `W-TREE-CLI` и таблица паритета §6), но TUI их не
+    маршрутизирует (существовало до S1–S3; листья и операции дерева
+    достижимы в обеих поверхностях) — решение «реализовать в TUI или
+    уточнить `W-TREE-TUI`» за Автором/S6; `unset <TAB>` по контракту S1
+    перечисляет и `W-REQ-14`-листья с отклоняемым сбросом (гейт допускает
+    только точный whitelist).
+- Правки кода: `internal/tui/config_menu.go`; `Makefile`
+  (`config-coverage-check`, `.PHONY`, `check`).
+- Новые файлы: `internal/config/coverage_test.go`,
+  `internal/cmd/config_coverage_test.go`,
+  `internal/tui/config_coverage_test.go`, `tools/configcoverage/`
+  (`main.go`, `covspec/{doc.go,spec.go}`, README сгенерированы
+  `make readme`).
+- Документы: `doc/ai/qa/CONFIG-INVARIANT-AUDIT.tsv` (переснята гейтом),
+  `doc/ai/qa/0050.config-invariant-audit.md` §5a.4, план `0090` (статус:
+  S1–S4 выполнены, S5–S6 впереди; §6.5 — сделано), `doc/ai/STATE.md`,
+  этот журнал; `doc/ai/index` перегенерирован (`make index`).
+- Прогоны: `gofmt -l -s internal pkg cmd tools` — пусто;
+  `go test ./internal/config ./internal/cmd ./internal/tui ./internal/perm
+  ./internal/idx ./tools/... -count=1` PASS;
+  `make config-coverage-check command-map-check commands-check
+  docs-i18n-check trace-check confdocs-check code-docrefs man-check
+  readme-check index-check parity blanklines-check` PASS;
+  `go vet ./internal/... ./pkg/... ./cmd/... ./tools/...` — чисто;
+  `debt_check.py --check --root .` — `DB-04` (активный долг 8 > 3), как и
+  ожидалось (не заглушалось).
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-s3> — TD-028 / план 0090, срез S3: проектные аналоги конфигурации (D-130 §5.3)
+
+- Объём (только S3; S4–S6 не затрагивались: гейта
+  `make config-coverage-check`, tmux/QA-протокола и закрытия `TD-028` нет;
+  коммит/пуш — оркестратор):
+  - общая опция `--path FILE` для `config`/`models`/`mcp` в CLI и TUI,
+    включая корень и интерактивное дерево (`we config --path
+    .we/config.yaml [<path> [<value>]|unset|show|validate|reload]`, `we
+    models --path .we/models.yaml ...`, `we mcp --path .we/mcp.yaml ...`;
+    в TUI — `/config --path .we/config.yaml theme gost`, `/config --path
+    .we/config.yaml` — дерево на этом файле); `we config --path FILE` без
+    аргументов больше не падает (usage вне TTY, дерево на TTY);
+    `MenuSource.mcpPath()` уважает `Service.Path` (ранее mcp-ветка всегда
+    читала/писала `~/.we/mcp.yaml`);
+  - `--scope project [--project <ws>]` для `mcp` (включая `edit`, пути
+    `servers.<name>.*`, `list`, `probe/call/login/logout` и дерево):
+    `we mcp --scope project add ...`, `we mcp --scope project
+    servers.<name>.<field> [<value>]`, `we mcp edit <name> --scope
+    project`; `--scope global` — пользовательский файл (по умолчанию),
+    `--project <ws>` — workspace (по умолчанию текущий каталог),
+    `--path FILE` приоритетнее `--scope`; разрешение файла —
+    `config.MCPTargetPath`/`config.MCPConfig` (общие для CLI и TUI);
+    mcp-апплет получил флаг `--path` во всех операциях;
+  - `.we/permissions.yaml` — документированное read-only исключение
+    (`W-REQ-14`): уточнено в SPEC-W, `we permissions --help`, man RU/EN,
+    руководствах RU/EN; поведение не менялось (команды пишут
+    пользовательский `permissions.yaml` по workspace, чтение —
+    `permissions list --project <ws>`), тест закрепляет неизменность
+    проектного файла;
+  - TUI-автодополнение: `--path`/`--scope`/`--project` предлагаются в
+    корне команд, значения дополняются (`--path` — проектные файлы и
+    пути, `--scope` — `global|project`), дальнейшее дополнение путей идёт
+    по адресованному файлу (`/mcp --scope project ` предлагает серверы
+    проектного `.we/mcp.yaml`);
+  - обновлены `W-REQ-14`/`W-REQ-15`, `W-TREE-CLI`/`W-TREE-TUI`,
+    `internal/cmd/help.go`, `internal/tui/command_registry.go`, man RU/EN,
+    руководства RU/EN; в `CONFIG-INVARIANT-AUDIT.tsv` обновлены строки
+    проектных аналогов (`config.yaml`/`models.yaml` — `PASS`,
+    `mcp.yaml` — `FAIL` из-за литерального шаблона `servers.<name>.*` (S4),
+    `permissions.yaml` — `PASS-RO`); протокол `0050` §5a.3; статус плана
+    0090 — S1–S3 выполнены.
+- Правки кода: `internal/config` (`source_branches.go`: `MCPTargetPath`,
+  `MCPConfig`, `mcpPath`, `mcpList` по адресованному файлу),
+  `internal/cmd` (`config_files.go`, `config_branch.go`, `config.go`,
+  `mcp.go`, `help.go`), `internal/tui` (`config_menu.go`, `tui.go`,
+  `command_registry.go`), README `internal/config` и `internal/tui`.
+- Тесты: `internal/config` (`TestMenuSourceMCPPathOverrideAndProjectScope`),
+  `internal/cmd` (`TestConfigPathFlagProjectFile`,
+  `TestModelsPathFlagProjectFile`, `TestMCPScopeProjectAndPathFlags`,
+  `TestConfigTreeAddressesProjectFile`,
+  `TestProjectPermissionsFileIsReadOnly`), `internal/tui`
+  (`TestConfigPathFlagWritesProjectConfigFile`,
+  `TestConfigPathFlagOpensTreeOnProjectFile`,
+  `TestConfigPathFlagTreeBoundToProjectFile`,
+  `TestModelsPathFlagWritesProjectModelsFile`,
+  `TestMCPScopeProjectWritesProjectFile`,
+  `TestMCPPathFlagWritesAddressedFile`,
+  `TestFileCommandTargetCompletion`).
+- Прогоны: `gofmt -l -s internal pkg cmd tools` — пусто;
+  `go test ./internal/config ./internal/cmd ./internal/tui ./internal/perm
+  -count=1` PASS; `make commands-check command-map-check docs-i18n-check
+  trace-check confdocs-check code-docrefs man-check parity
+  blanklines-check` PASS; `make index` (карты `doc/ai/index` сдвинулись
+  из-за правок SPEC-W/manual/README), `make index-check` PASS;
+  `debt_check.py --check` — `DB-04` (активный долг 8 > 3), как и
+  ожидалось.
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — футер наблюдения субагента: `ctx:` сразу после `model:` (D-138)
+
+- Повод — вопрос и указание Автора: «Не нужно ли на вкладке субагента
+  ТОЖЕ показывать его ctx:? Субагент имеет свой Агент ведь?»;
+  «Предлагаю после model: всегда отображать ctx: Давай зафиксируем такую
+  форму футера в спецификации и реализуем».
+- Факт: у субагента собственный агент (`internal/cmd/subagent.go` — свой
+  `core.Run`, своя история, свой `context-window` модели субагента, своя
+  компакция), его события `usage` приходят с `AgentID` и уже попадали в
+  `handleSubagentEvent` (`internal/tui/subagent.go`), но футер наблюдения
+  `ctx:` не показывал — заполненность контекста субагента не была видна
+  нигде (в футере main `ctx:` — контекст main-агента).
+- SPEC (сначала контракт): `SPEC-T` §2.1.9 — в общий словарь форматов
+  добавлен `ctx:<used>%/<total>` (контекст **этого** агента, `total` —
+  `context-window` модели субагента, fallback `128K`, `used` — последний
+  запрос субагента без суммирования по шагам); §2.1.9 б — полный футер,
+  строка 1: `sub:<id>  role:<роль>  model:<модель>  ctx:<used>%/<total>  status:<статус>  step:<N>/<M>  time:<время>`
+  (`ctx:` MUST идти сразу после `model:` и присутствовать всегда; порядок
+  опускания `time:` → `step:` → `role:` не изменён); компактный футер:
+  `sub:<id> <роль> <статус> ctx:<used>%/<total> <rate>tok/s RXtok:<out> TXtok:<in>`
+  (`ctx:` после `<статус>` всегда, метрики опускаются с конца);
+  `REQ-TUI-032` п.2 и `AC-TUI-04` обновлены; ADR-0026 §9, `D-138`.
+- Код (`internal/tui/subagent.go`, минимальный дифф): `subagentState`
+  получил `liveUsage`/`liveContext`; `noteUsage` считает заполненность тем
+  же `contextFillTokens` (дельта кумулятивного usage = один вызов), что и
+  футер main (`REQ-TUI-029`); `subagentContextWindow` резолвит
+  `SubagentInfo.Model` (`cfg.Resolve`, fallback `DefaultContextWindow`);
+  `subagentContextText` форматирует `formatContextUsage`; `ctx:` вставлен
+  в `fullObservationFooterLine1` (после `model:`, в обязательный набор и в
+  ветку усечения `model:`) и в `compactObservationFooterLine` (после
+  статуса). Футер main, пикер и порядок метрик не тронуты.
+- Тесты: ДО правки ожидания `TestSubagentTabBarAndObservationFooter`
+  падали на новой строке 1 (`sub:s1  role:helper  model:p/m  ctx:0.0%/128K  status:running  step:2/5  time:1:05`
+  против прежней без `ctx:`), компактный футер 60 колонок не вмещал
+  `TXtok:` — ожидания обновлены под новый контракт (ширина 80, `ctx:` в
+  компактных кейсах); новый регресс-тест
+  `internal/tui/subagent_ctx_test.go`
+  (`TestSubagentObservationFooterCtxLiveAndFinal`): `ctx:` до первого
+  usage, обновление по событиям `usage` (2.5%/200K → 4.5%/200K — дельта
+  вызова, не сумма), независимость `ctx:` main (0.0%/128K), финальное
+  значение после `subagent_end`, обязательность `ctx:` при узкой ширине,
+  fallback `128K` для модели без `context-window`. ПОСЛЕ:
+  `go test ./internal/tui/ -run 'TestSubagent|TestMetricOrder'` — ok,
+  `go test ./internal/... ./pkg/...` — ok.
+- tmux: `UI-047` дополнен проверкой `  model:mock/m1  ctx:` на строке 1
+  футера наблюдения; `scripts/tui-tmux-test.py` (60 checks) — `ok`
+  (`build/tui-tmux/UI-047.txt`).
+- Документация: руководства RU/EN (`doc/manual/manual.ru.md`,
+  `manual.en.md`) — `ctx:` в описании футера наблюдения; `doc/ai/STATE.md`,
+  `doc/ai/quality/DECISIONS.md` (`D-138`), ADR-0026 §9.
+- Гейты: `make trace-check`, `arch-check`, `code-docrefs`,
+  `blanklines-check` (575 files), `sast-gate`, `secdev-check`,
+  `safe-go-scan` (errors=0), `index-test`, `idea-check`,
+  `config-matrix-check`, `textual-toolcall-check`, `docs-i18n-check`,
+  `man-check`, `glossary-check`, `commands-check`, `parity`,
+  `scaffold-check`, `scripts-check`, `confdocs-check` — PASS; `make check`
+  целиком — код 2 на предсуществующем красном флаге `DB-04` в
+  `debt-check` (`TD-024` заблокирован, активный долг 8 > 3; к правке
+  отношения не имеет); `trace-check` — 1 предсуществующий `FAIL`
+  (`INV-CFG-002`, `TD-028`).
+- Вне области правки (зафиксировано, не исправлялось):
+  `make tui-pty-check` в рабочем дереве падает (`FAIL: /help not
+  rendered`) из-за чужих незакоммиченных правок (`internal/cmd/help.go`,
+  `internal/tui/command_registry.go` и др.); проверено на чистом
+  `git worktree` HEAD `65a62f7` + только эта правка (`internal/tui/subagent*.go`)
+  — `tui-pty-check: ok`.
+- Коммит: только файлы этой правки; в общих файлах (`TUI-CHECKS.tsv`,
+  `scripts/tui-tmux-test.py`) закоммичен только мой хунк, остальные
+  незакоммиченные правки (TD-028 S2, 69→68) оставлены в дереве как есть.
+  Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-s2> — TD-028 / план 0090, срез S2: командные поверхности (D-130 §5.1, §5.2, §5.5)
+
+- Объём (только S2; S3–S6 не затрагивались; коммит/пуш — оркестратор):
+  - `config:models` снят с дерева, `configScalarKeys`, листьев и
+    авто-дополнения (pi-алиас `enabledModels`, `D-130` §5.1): `Config.Normalize`
+    сливает `models` в `enabledModels` при загрузке и нормализует при записи
+    (файл больше не хранит оба ключа); `we config models` / `/config models`
+    остаются retired-hint без исполнения (`D-99`); дерево `config` — 68
+    дочерних узлов (было 69, обновлены тесты и PTY/tmux-проверки).
+  - `redaction.yaml` адресуется путём `projects.<workspace>.policy`
+    (`D-130` §5.2, вариант A): ветка `redaction` в `config.BranchFiles` +
+    `MenuSource.Get/Set/Unset/Choices`; `Unset` удаляет запись и удаляет
+    файл при пустом store; `BuildRedactionMenuTree` (существующие workspace
+    + текущий) и корень команды открывает дерево на TTY/TUI (`W-REQ-02`);
+    операции `status|policy|reset|preview` сохранены; `we redaction markers`
+    и `style` — ошибка с подсказкой `use: we config redaction.markers.*`;
+    9 листьев `config.yaml:redaction.*` остались за командой `config`.
+  - TUI/CLI-паритет операций (`D-130` §5.5): `mcp:enable|disable|expose|
+    probe|call|login|logout` и `permissions:mode` добавлены в
+    `BuildMenuTree`; TUI маршрутизирует их через `Options.AppletOperation`
+    в общую реализацию CLI-апплетов; `make command-map-check` сверяет
+    множества операций CLI ↔ дерево ↔ TUI и маршрутизацию.
+  - `doc/ai/qa/CONFIG-SURFACE.tsv` помечена исторической (строка-пометка),
+    живая матрица `CONFIG-INVARIANT-AUDIT.tsv` обновлена по трём строкам;
+    протокол `0050` — раздел 5a; `INV-CFG-002` в `TRACE-MAP.tsv` остаётся
+    `FAIL` до S4 (гейт покрытия и проектные аналоги).
+- Правки кода: `pkg/menu/tree.go` (идентификатор узла может быть
+  абсолютным путём — ключ workspace `redaction.yaml`), `internal/config`
+  (`tree.go`, `source.go`, `redaction_policy.go`, `models.go`),
+  `internal/cmd` (`config_files.go`, `config_branch.go`, `config_tree.go`,
+  `redaction.go`, `help.go`, `tui.go`), `internal/tui` (`config_menu.go`,
+  `command_registry.go`, `interface.go`), README `internal/config`.
+- Тесты: `internal/config` (`TestModelsAliasMergedOnLoadAndNormalizedOnWrite`,
+  `TestRedactionPathGrammarTreeAndStore`, `TestBuildMenuTreeSchemaSurface`),
+  `internal/cmd` (`TestRedactionFilePathGrammarCLI`,
+  `TestRedactionTreeInteractive`, `TestCommandMapOperationParity`),
+  `internal/tui` (`TestRedactionFilePathGrammarTUI`,
+  `TestConfigModelsAliasRetiredHint`, `TestCommandMapTUIOperationParity`),
+  `pkg/menu` (`TestTreeAllowsAbsolutePathSegmentIDs`).
+- Прогоны: `go test ./internal/config ./internal/cmd ./internal/tui -count=1`
+  PASS; `go test ./... -count=1` PASS (включая `e2e` `TestE2EMatrix`);
+  `make commands-check command-map-check docs-i18n-check trace-check
+  confdocs-check code-docrefs man-check readme-check parity
+  blanklines-check` PASS; `make secdev-check` PASS;
+  `debt_check.py --check` — `DB-04` red flag (активный долг 8 > 3) как и
+  ожидалось.
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — пикер субагентов: раскладка панели и клавиатура в TUI (BUG 0077, BUG 0078); глоссарий, руководство, SPEC
+
+- Повод — сообщение Автора: «Что такое Picker для субагентов? Предлагаю
+  внести в Глоссарий ... При открытии Пикера субагентов я не могу его
+  закрыть, не могу ничего ввести, вижу не корректную раскладку TUI».
+- Аномалии воспроизведены в tmux (80x24 и 60x20, mock Anthropic LLM,
+  два параллельных субагента): (1) на 60x20 элемент пикера переносился
+  редактором — `→ s1 helper ... TXtok:0` + осиротевшая строка `dep…`;
+  (2) заголовок `subagents> ` без счётчика, ввод цифр/`0` игнорировался
+  (подсказка обещает `type number or 0 cancel`), `Ctrl+C` не закрывал
+  пикер (MUST `REQ-TUI-015`).
+- Исправления (минимальный дифф, контракты/DTO не менялись):
+  - `internal/tui/editor.go`: `pickerPanelWrap`/`pickerPanelItemWidth`
+    (ширина строки панели = ширина переноса редактора `cols-1`),
+    `subagentPickerPanelLines` (усечение до ширины области редактора +
+    заголовок `subagents> <i>/<N>`), `pickerNumberKey` (цифры `1..9` —
+    выбор по номеру, `0` — отмена), `handlePickerRawKey` (`Esc`/`Ctrl+C`
+    закрывают, `0`..`9`), `handlePickerRawKeySeq` (`escape`/`ctrl+c`);
+  - `internal/tui/session_picker.go`, `internal/tui/tree_picker.go`: те же
+    границы ширины строк панели (sweep класса).
+- Тесты: `TestSubagentPickerPanelLinesFitEditorWrap`,
+  `TestSubagentPickerRawNumberAndCancelKeys`
+  (`internal/tui/subagent_test.go`) — падали ДО (worktree HEAD `1e88335`),
+  проходят ПОСЛЕ; tmux `UI-071` (`scripts/tui-tmux-test.py`,
+  `doc/ai/qa/TUI-CHECKS.tsv`) — 80x24 (счётчик, цифра `2`, `0`, `Ctrl+C`,
+  `2`+`Enter`, `Esc`) и 60x20 (одна строка на элемент, без переносов);
+  на сборке до исправления `UI-071` FAIL.
+- Прогоны: `go test ./internal/tui -count=1` PASS;
+  `python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux
+  --no-compare-pi` — `ok (60 checks)`, `UI-047`/`UI-057`/`UI-058`/`UI-071`
+  PASS; `make scripts-check scaffold-check man-check confdocs-check
+  commands-check command-map-check docs-i18n-check glossary-check parity
+  trace-check arch-check code-docrefs blanklines-check sast-gate
+  secdev-check safe-go-scan index-test go-check idea-check
+  config-matrix-check textual-toolcall-check fuzz-smoke` PASS.
+- Документы: `doc/SPEC/SPEC.md` (`REQ-TUI-015`, `REQ-TUI-031`),
+  `SPEC-T` §2.1.9 в, `TRACE-MAP.tsv` + `TRACE.tsv` (`make trace`),
+  `doc/manual/manual.{ru,en}.md` (раздел «Пикер субагентов» / «The
+  subagents picker»), `doc/GLOSSARY.md` («пикер (picker)», «пикер
+  субагентов (subagent picker)»), `FAQ.md` (вопрос 18 RU/EN),
+  `.agents/skills/we-tui-testing/SKILL.md` (диапазон `UI-001..071`),
+  протокол `doc/ai/qa/0058.subagent-picker.md`, дефекты
+  `doc/ai/bugs/0077.subagent-picker-panel-wrap.md`,
+  `doc/ai/bugs/0078.subagent-picker-tui-keys.md`.
+- Наблюдения по стенду (вне дефектов):
+  - `make check` в этом дереве падает на `debt-check` ДО правок:
+    `DB-04: RED FLAG: TD-024 заблокирован`, `активный долг 8 > 3`
+    (реестр долга, `ai-rnd/tools/debt_check.py`) — не связано с задачей;
+  - `make tui-pty-check` падает из длинного рабочего каталога
+    (`/mnt/data/.../work/we`): строка 1 футера переносится, область
+    транскрипта на строку меньше и `Commands:` уходит из кадра; те же
+    сборки (и ДО, и ПОСЛЕ) из `/tmp` проходят — гейт зависит от длины
+    пути cwd, отдельный дефект не заводился (сообщено Автору);
+  - в `build/metric-order/stage/` оставался `.go`-файл прошлой сессии
+    (каталог в `.gitignore`), из-за которого падали `go vet`/`go test
+    ./...`; перенесён в `/tmp/we-leftover-metric-order-stage`
+    (не удалён, `build/` вне git).
+- Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — TD-028 S1: TUI-автодополнение вложенных и шаблонных листьев конфигурации (план 0090)
+
+- Срез S1 плана 0090 (`TD-028`, `INV-CFG-002`, `REQ-TUI-037`).
+- `internal/tui/config_menu.go`: корневое автодополнение `/<branch>`
+  предлагает полные относительные точечные пути листьев (85 вложенных +
+  плоские), `unset <TAB>` покрывает вложенные; сегментная форма
+  нормализуется в точечную (`redaction markers prefix` →
+  `redaction.markers.prefix`) через `MenuSource.Get`; шаблонные листья
+  (62) раскрываются в конкретные экземпляры (провайдеры/модели, MCP-
+  серверы, провайдеры auth, trust-workspace, индексы правил), литеральные
+  `<name>`/`<id>`/`<provider>`/`<workspace>`/`rules[]` не предлагаются;
+  неизвестные model/mcp-экземпляры не дают полей-тупиков.
+- Тесты: `TestConfigNestedLeafCompletionDottedPath`,
+  `TestConfigNestedLeafSegmentSetAndUnset`,
+  `TestConfigUnsetNestedLeafCompletion`,
+  `TestTemplateCompletionConcreteInstancesNoLiterals`,
+  `TestTemplateSectionCompletionConcreteInstances`,
+  `TestConfigCompletionChainReachesWorkingLeaf`,
+  `TestAllOfferedLeafCompletionsAreExecutable`,
+  `TestUnknownTemplateInstancesDoNotOfferDeadEnds`
+  (`internal/tui/discoverability_test.go`).
+- Проверки: `go test ./internal/tui ./internal/config ./pkg/menu
+  -count=1` — PASS; гейты `blanklines-check commands-check
+  command-map-check docs-i18n-check trace-check confdocs-check
+  code-docrefs man-check readme-check parity` — PASS.
+- План 0090 — статус В РАБОТЕ (S1 выполнен); S2–S6 впереди. Push — не
+  выполнялся субагентом (оркестратор).
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — BUG 0076 исправлен: `ctx:` в футере обновляется во время работы агента
+
+- Указание Автора: «Я не вижу, что значение ctx: меняется на футере в
+  процессе работы» — заведён BUG `0076`
+  (`doc/ai/bugs/0076.footer-ctx-not-updated-live.md`), приоритет P2.
+- Первопричина: `contextEstimate()` (`internal/tui/tui.go:3072`) считал
+  только символы `s.history`, а `s.history` заменяется лишь по завершении
+  хода (`tui.go:1597,1607`); единственное live-событие о контексте
+  `core.EventUsage` (`tui.go:1334`) обновляло только `liveUsage`
+  (`cost:`), поэтому `ctx:` был заморожен на весь ход.
+- Исправление (`internal/tui/tui.go`, контракты/DTO не менялись):
+  поле `liveContext` — заполненность контекста последнего вызова
+  провайдера в текущем ходе; `noteLiveUsage`/`contextFillTokens` берут
+  дельту кумулятивного `core.EventUsage` (вход+выход одного вызова,
+  fallback — дельта `TotalTokens`), поэтому шаги хода не суммируются;
+  `contextEstimate()` в состоянии `busy` берёт `max(история, liveContext)`,
+  в покое/`picker`/approval/redaction — только закоммиченную историю
+  (поведение не изменилось); `liveContext` сбрасывается в `startExec` и
+  `finishExec`.
+- Регресс-тесты `internal/tui/footer_ctx_live_test.go`:
+  `TestFooterCtxUpdatesWhileBusyFromUsageEvents` (ход с фейковым
+  `Executor` и двумя `core.EventUsage`: `0.8%` → `3.9%` → `7.0%` в
+  полном/компактном футере, fit-or-drop в 40 колонок, итог `7.0%/128K`
+  после `finishExec`, `liveContext == 0`),
+  `TestContextFillTokensUsesLatestCallDelta`,
+  `TestFooterCtxIdleAndPromptStatesIgnoreLiveValue`. ДО фикса (worktree
+  HEAD `82d1197`, `TestPre0076` на существующем API):
+  `before=0.8%/128K step1=0.8%/128K step2=0.8%/128K`; ПОСЛЕ —
+  `0.8%` → `3.9%` → `7.0%`.
+- Документы: `REQ-TUI-029` (`doc/SPEC/SPEC.md`) и `SPEC-T` §2.1.6/§5.7 —
+  `ctx:` = контекст последнего запроса, MUST обновляться по мере
+  поступления usage во время работы; `TRACE-MAP.tsv`/`TRACE.tsv`
+  (`make trace`); руководство RU/EN (`manual.{ru,en}.md`).
+- Проверено: `go test ./internal/tui ./internal/core -count=1` PASS;
+  `gofmt -l -s internal pkg cmd tools` — пусто; док-гейты PASS.
+  Параллельные правки дерева (`internal/tui/config_menu.go`,
+  `internal/tui/discoverability_test.go`, `agents/STATUS`,
+  `doc/ai/index/PACKAGES.txt`, `doc/loop-prompt.md`) не тронуты.
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-docs> — FEATURES §7.2: колонка «Встроенный индекс кода/документов» (номинация `we idx`) в сравнении с другими агентами
+
+- Указание Автора: «Мне кажется нужно в таблицу сравнения we с другими
+  агентами в документе FEATURES.md/pdf добавить номинацию по функции
+  `we idx`».
+- `FEATURES.md` §7.2 (`возможности ядра`): добавлена колонка «Встроенный
+  индекс кода/документов» (8-я, перед `LSP/план-режим`) во все 34 строки:
+  `we` — `да` (`we idx`: AST-`sym`/`refs`, `docs`/`map`, автосвежий кэш;
+  CLI + инструмент `idx` + MCP `we idx mcp`); pi/opencode/codewhale —
+  `нет` (только ripgrep/fd/glob и LSP; по `doc/ai/research/0021.
+  we-idx-vs-analogs.md`, 2026-12-22); Aider — `частично` (карта
+  репозитория из его строки 7.2); остальные — `н/д` (в обзоре не
+  проверялось). Под таблицей — примечание об источнике и `н/д`.
+- §7.5 «Где `we` выделяется»: добавлен пункт о встроенном индексе
+  рабочего пространства `we idx` против живых `grep`/`find`/`glob` + LSP
+  у pi/opencode/codewhale. §7.6 п.3: `we idx` добавлен в перечень ниши
+  `we`.
+- `FEATURES.pdf` пересобран `make features-pdf` (20 стр., был 19);
+  `FEATURES-SHA256` совпадает, `scripts/check-scaffold.sh` — layout ok.
+- Проверки: `make scaffold-check docs-i18n-check glossary-check` PASS;
+  параллельные правки дерева (`internal/tui/config_menu.go`,
+  `doc/loop-prompt.md` в индексе) не тронуты и не коммитились.
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-docs> — переименование guide -> manual, `we idx` в FEATURES/глоссарии/FAQ, сравнение с аналогами, `ctx:` в футере
+
+- Указания Автора: «Нет прослеживаемости имен guide -> manual. Думаю
+  стоит все заменить на manual»; «Включает ли руководство пользователя
+  работу с инструментом `we idx`? Если нет - нужно включить. Кроме того,
+  включить этот инструмент в FEATURES.md/pdf т.к. это фактически
+  "изюминка"»; «Нужно сравнить возможности `we idx` с аналогичными в pi,
+  opencode, codewhale»; «"Индекс рабочего пространства" возможно стоит
+  добавить в глоссарий и даже FAQ»; «Еще в FAQ я думаю стоит добавить
+  первый вопрос: как начать работать... три варианта ответа как добавить
+  доступ к облачной или локальной модели: а) через TUI и "мастер",
+  б) через CLI команды, в) правкой models.yaml и т.п. ... с ссылкой на
+  руководство пользователя. В руководстве пользователя эти разделы нужно
+  раскрыть в достаточной мере с каждым из трех способов. Предлагаю
+  добавить (обезличенно для локальной сети) примеры настройки с
+  deepseek.com/opencode.ai провайдерами и локальным LLM как на bigpc и
+  backpc»; «При работе Агента хотелось бы всегда видеть состояние
+  контекста, а не только в режиме ввода. Положение ctx:... в футере
+  должно быть унифицировано для всех состояний».
+- `doc/manual/guide.{ru,en}.md` -> `doc/manual/manual.{ru,en}.md` и все
+  ссылки (SPEC-N/V/W/T, TRACE, man, release, scripts, tests, skills,
+  история) — `D-136`, коммит `e84cc1d`.
+- `we idx`: в руководстве раздел «Индекс рабочего пространства» уже был
+  (TD-018/TD-019) — проверено; добавлены §2.10 «Встроенный индекс
+  рабочего пространства» в `FEATURES.md` (+ строка §3) и пересобран
+  `FEATURES.pdf` (`make features-pdf`, отпечаток совпадает); термин
+  «индекс рабочего пространства (workspace index)» в `doc/GLOSSARY.md`;
+  исследование `doc/ai/research/0021.we-idx-vs-analogs.md` — сравнение с
+  pi/opencode/codewhale (у них только ripgrep/fd/glob и LSP без своего
+  индекса; у `we idx` — кэш + CLI + инструмент + MCP).
+- FAQ: новый первый вопрос «Как начать работать?» (RU/EN) — три способа
+  подключения модели (TUI-мастер, CLI, правка `models.yaml`/`auth.yaml`)
+  со ссылкой на руководство; прежние вопросы перенумерованы 2..17.
+  Руководство: новый раздел «Подключение облачной и локальной модели: три
+  способа» (RU/EN) с примерами `opencode.ai`, `deepseek.com`, локальных
+  `bigpc-q4`/`backpc-q4` (адреса условные).
+- `ctx:` в футере: перенесён на строку 1 после `model:` во всех
+  состояниях (ввод/busy/picker/approval/redaction), в компактном — в
+  конец строки во всех состояниях (fit-or-drop); `cost:` при busy после
+  `ctx:`. `D-137`, тест `TestFooterCtxAlwaysVisibleAndUnified`, golden,
+  tmux `UI-001/002/028/040`, чек `UI-070`, SPEC-T/SPEC, руководства.
+- Гейты: `make docs-i18n-check glossary-check trace-check blanklines-check
+  confdocs-check code-docrefs man-check commands-check command-map-check
+  scaffold-check parity scripts-check sast-gate secdev-check` PASS,
+  `go test ./internal/... ./pkg/... ./cmd/... -count=1` PASS,
+  `make index`/`make features-pdf` PASS. Push не выполнялся.
+
+## 2026-12-22 [Вт] (AI-ассистент) <subagent> — TD-029 закрыт: подсветка команд TUI только в справке/подсказках и по границе токена (BUG 0069)
+
+- Задача: закрыть `TD-029`/BUG `0069` — автоподсветка ключевых слов в
+  транскрипте TUI красила любой текст (LLM, пользователь, инструменты,
+  сервис), включая `foo/config/bar`.
+- Код: `internal/tui/transcript.go` — добавлены `transcriptElement.Hint`/
+  `viewRow.hint`, `sayHint`, пометка стартового брифа
+  (`isStartupBriefLine`); `appendTranscriptRow` вызывает
+  `highlightHintLine` только для `vr.hint`; `internal/tui/tui.go` —
+  настроечные подсказки через `sayHint`, `highlightHintLine` матчит
+  `/config|/help|/models|/keys|/mcp|/permissions|/trust|/auth|/redaction`
+  и `we models|auth|config` только по границе токена
+  (`isHintSlashCommand`, проверка конца токена); `/help` и
+  trust/redaction/approval подсказки сохранены.
+- Регресс-тесты (`internal/tui/hints_test.go`):
+  `TestTranscriptHighlightOnlyHintRows`,
+  `TestHighlightHintLineTokenBoundaries`,
+  `TestTranscriptHintAndHelpRowsKeepHighlight`; проверено ДО фикса в
+  worktree `90603b0` (первые два FAIL) → ПОСЛЕ PASS.
+- Гейты: `go test ./internal/tui -count=1` PASS; `gofmt -l -s internal
+  pkg cmd tools` пусто; `make blanklines-check` `ok (572 files)`;
+  `make commands-check command-map-check docs-i18n-check trace-check
+  confdocs-check code-docrefs man-check readme-check parity` PASS;
+  `debt_check.py --update --root .` — active=8, остаётся `DB-04`
+  (`TD-024` заблокирован; 8 > 3).
+- Документы: `doc/ai/bugs/0069` (ИСПРАВЛЕН, §5/§6/§12),
+  `doc/ai/debt/TECH-DEBT.md` (`TD-029` ЗАКРЫТ + журнал),
+  `doc/ai/STATE.md`, `TODO.md`.
+- Push не выполнялся (субагент; коммит/пуш — оркестратор).
+
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — TD-023 закрыт: 53 error-находки `safe-go-scan` исправлены, храповик в 0
+
+- Запрос/задача: закрыть `TD-023` (внутренний аудит 2026-12 §4) — разобрать
+  все error-находки гейта `make safe-go-scan`, не ослабляя гейт
+  `tools/safe_go_scan.py` и не удаляя записи храповика руками.
+- `D-001` (7 находок, `os.OpenFile` с `O_CREATE` без `O_NOFOLLOW`):
+  `internal/audit/audit.go`, `internal/cmd/{diag,export,session}.go`,
+  `internal/tui/commands.go` — добавлен `O_NOFOLLOW`; переносимость
+  (Windows-кросс-сборка) — константа `O_NOFOLLOW` в
+  `openflag_unix.go`/`openflag_other.go` пакетов `internal/audit`,
+  `internal/cmd`, `internal/tui` (по образцу `internal/idx`).
+- `D-014` (10 находок, `exec.Command` без контекста): заменено на
+  `exec.CommandContext(context.Background(), …)` — поведение то же
+  (`internal/cmd/{config,ext,mcp}.go`, `internal/tools/sandbox.go`,
+  `internal/tui/editor.go`, `pkg/ext/runtime.go`, `pkg/mcp/client.go`);
+  публичные сигнатуры `pkg/ext`, `pkg/mcp` не менялись.
+- `D-022` (36 находок, `_ = err`/`_, _ =`): возврат или диагностика
+  (`internal/cliui/input.go`, `internal/cmd/{audit,config,config_models}.go`,
+  `internal/tools/snapshot.go`); для путей, где ошибка не actionable, —
+  явно документированные helper'ы best-effort: `restoreTermios`
+  (`internal/cliui/terminal_linux.go`), `writeViewQuiet`
+  (`internal/cmd/config_tree.go`), `writeTerminalQuiet`/`restoreRawQuiet`
+  (`internal/tui/{tui,editor}.go`), `drainBody`/`writeCallbackQuiet`
+  (`pkg/mcp/{http,oauth}.go`); удалён мёртвый `_, _, _, _, _ = …` в
+  `internal/cmd/pack_surface.go`.
+- Регресс-тесты: `TestOpenRejectsSymlinkJournal` (`internal/audit`),
+  `TestSessionExportRejectsSymlinkTarget` (`internal/cmd`),
+  `TestHandleExportRejectsSymlinkTarget` + `TestWriteTerminalQuietIgnoresWriteError`
+  (`internal/tui/export_symlink_test.go`), `TestReadSecretReturnsPromptWriteError`
+  (`internal/cliui`), `TestDrainBodyIgnoresReadError`/`TestWriteCallbackQuietIgnoresWriteError`
+  (`pkg/mcp/quiet_io_test.go`); симлинк-тесты проверены на падение ДО фикса
+  (константа `O_NOFOLLOW=0` в копии дерева — FAIL) и PASS ПОСЛЕ.
+- Гейты: `python3 tools/safe_go_scan.py --root . --update-baseline` →
+  `doc/ai/quality/SAFE-GO-BASELINE.tsv` (0 правил, 0 error); `make
+  safe-go-scan` — `findings=275 errors=0 warnings=275`, exit 0 (warnings
+  276 → 275: на один `unsafe.Pointer` меньше после выноса `restoreTermios`);
+  `go build ./internal/... ./pkg/... ./cmd/...` и `GOOS=windows go build`
+  — ok; `gofmt -l -s internal pkg cmd tools` — пусто; `go vet` — ok;
+  `make blanklines-check` — ok (572 файла); `go test ./internal/...
+  ./pkg/... ./cmd/... -count=1` — PASS (все пакеты; в ходе работы
+  `TestBusyFooterShowsCostAfterModelOnlyWhenItFits` и `TestGoldenFrames`
+  в `internal/tui` временно падали из-за незакоммиченной правки
+  `internal/tui/footer.go` параллельной сессии — после её завершения
+  PASS); `make readme-check secdev-check sast-gate code-docrefs
+  arch-check commands-check command-map-check docs-i18n-check
+  glossary-check trace-check confdocs-check man-check parity` — PASS;
+  `make debt-check` — только ожидаемый `DB-04`.
+- Документы: `doc/ai/debt/TECH-DEBT.md` (TD-023 — ЗАКРЫТ 2026-12-22,
+  доказательство, журнал состояний; сводка пересчитана
+  `debt_check.py --update`: активный долг 9, `DB-04` красный флаг остаётся
+  — `TD-024` заблокирован), `doc/ai/STATE.md`, `TODO.md`; отдельный план
+  не заводился (в `doc/ai/plans/` плана по TD-023 нет); исключений
+  `SAST-EXCEPTIONS.tsv` не потребовалось.
+- Push: не выполнялся (оркестратор, D-07).
+
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — BUG 0075 исправлен: контекстные проверки USER/GEO/CARD/PATH в redaction
+
+- Найдено redaction-сессией 3b (`TD-017`, протокол `qa/0043` §9.3):
+  детекторы `internal/redact` давали ложных кандидатов на типовых
+  Python-задачах — `USER` (`@dataclass`), `GEO` (пары дробей в числовых
+  списках), `CARD` (digit-run в hex-дампе `.pyc`), backslash-`PATH`
+  (`\tb\nc\r\nd` в экранированном коде).
+- Фикс (`internal/redact/patterns.go`, `const.go`, минимальный дифф):
+  `validUserContext` (декоратор в начале строки, с нумерацией `read`
+  `  15\t...` и `grep` `path:15:...`), `validGeoContext` (дробная часть
+  > 8 знаков — не координата), `validNumericContext` (digit-run у
+  hex-буквы `a-fA-F` — не карта), `validBackslashPathContext`
+  (escape-сегменты `\n`/`\r`/`\t`/`\xNN`/`\uNNNN`/regex-классы —
+  не windows-путь); легитимные `@alice_handle`, `55.7558, 37.6173`,
+  `4111 1111 1111 1111`, `\Users\alice\secret.txt` остаются кандидатами.
+- Регресс-тесты `internal/redact/false_positive_test.go`:
+  `Test_DecoratorNotMaskedAsUser`, `Test_DecimalPairsNotMaskedAsGeo`,
+  `Test_HexDumpNotMaskedAsCard`, `Test_EscapedCodeNotMaskedAsPath` —
+  падали ДО (проверено в worktree `460dca7`), проходят ПОСЛЕ.
+- Проверка: `go test ./internal/redact ./internal/core ./internal/cmd
+  ./internal/tui ./internal/perm ./pkg/ext -count=1` — PASS; `gofmt -l -s
+  internal pkg cmd tools` — пусто; `go vet ./internal/redact/` — ok;
+  `make blanklines-check` — ok (564 файла); `make build` —
+  `bin/we 0.0.1+460dca7`; инвентаризация артефактов сессии 3b после
+  фикса — только `PATH` (абсолютные пути вне workspace); повторный
+  прогон задачи 04: `ask` 2/2 PASS (`rc=0`; до фикса 0/3), `mask`
+  5 и 9 шагов / 7 765 и 7 007 токенов (до фикса 13.7±6.4 шага /
+  14 520±11 755 токенов).
+- Документы: `doc/ai/bugs/0075` — ИСПРАВЛЕН (§5), протокол `qa/0043`
+  §9.3/§9.4, `doc/ai/STATE.md`, `TODO.md`; артефакты повторных прогонов
+  `build/bench-suite/20261222T09*-after-fix-04/` (не коммитятся).
+- Push: не выполнялся (оркестратор, D-07).
+
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — TD-017 закрыт: redaction-сессия 3b и отчёт бенчмарк-протокола (план 0087)
+
+- Запрос/задача: закрыть `TD-017` (план `0087`, Фаза 3b redaction-сессия и
+  Фаза 4 отчёт) по уже выполненной оркестратором серии; числа
+  авторитетные, не пересчитывались.
+- Харнесс `scripts/bench-agents-suite.py` расширен опциями
+  `--we-agent-dir` и `--we-redaction-policy` (пишутся в `meta.json`);
+  на вариант — изолированный `WE_AGENT_DIR` в `/tmp/we-redaction-bench/
+  {send,mask,ask}` (`config.yaml` с `redaction.policy`, копия
+  `models.yaml`, симлинк на `auth.yaml`).
+- Redaction-сессия 3b: 45 прогонов `we` (5 задач × 3 повтора × 3 политики
+  `send`/`mask`/`ask`); `send` 15/15 PASS, `mask` 15/15 PASS, `ask`
+  10/15 PASS (`rc=0` 8/15; 7 обрывов fail-closed: `PATH` 4, `USER` 3).
+- Находки: ложные срабатывания redaction — `USER` (`@dataclass`), `GEO`
+  (пары десятичных дробей), `CARD` (digit-run в hex-дампе `.pyc`),
+  backslash-`PATH` (экранированный код `\word\word`); заведён BUG `0075` (`doc/ai/bugs/0075.redaction-path-user-geo-false-positives.md`).
+- Остаток TD-018/S4 закрыт: A/B агента `we` (встроенный инструмент
+  `idx` с инструкцией `AGENTS.md` против grep-базы, пилот `cterm`,
+  3 вопроса × 3 повтора × 2 варианта = 18 прогонов): A 9/9 (по 1 вызову
+  `idx`), B 8/9 (q2 r2 — строка комментария вместо объявления); шаги
+  2.44±0.53 против 2.33±0.50, трафик 94 336 Б против 19 463 Б
+  (`AGENTS.md` 34 КБ) — выигрыш в точности, не в шагах/трафике; протокол
+  `doc/ai/qa/0055.workspace-index.md` §9, план `0088` S4 обновлён.
+- Документы: протокол `doc/ai/qa/0043.agent-benchmark-protocol.md` — §9
+  (redaction-сессия: методика, результаты, наблюдения, выводы), §4.8 и
+  §7.5 актуализированы, статус ГОТОВ; план `0087` — ВЫПОЛНЕНО;
+  `doc/ai/plans/README.md` — строка 0087; протокол
+  `doc/ai/qa/0055.workspace-index.md` §9 и план `0088`
+  (S4/README) — A/B агента `we`; `doc/ai/debt/TECH-DEBT.md` —
+  TD-017 ЗАКРЫТ (доказательство, журнал), сводка пересчитана
+  `debt_check.py --update` (активный 10: ОТКРЫТ 9, В РАБОТЕ 0,
+  ЗАБЛОКИРОВАН 1); `doc/ai/STATE.md` и `TODO.md` обновлены.
+- Проверки: `make blanklines-check docs-i18n-check trace-check
+  confdocs-check code-docrefs man-check readme-check commands-check
+  command-map-check parity` — PASS; `debt_check.py --check` — ожидаемый
+  красный флаг `DB-04` (`TD-024` заблокирован; активный долг 10 > 3).
+- Push: не выполнялся (оркестратор, D-07).
+
+## 2026-12-22 [Вт] (AI-ассистент) <glossary-tui-areas> — глоссарий: термины «транскрипт», «редактор», «футер»
+
+- Запрос Автора: проверить, входит ли «транскрипт» в глоссарий, и
+  добавить; затем «тоже самое и про редактор (область ввода) и футер».
+- `doc/GLOSSARY.md` §2: добавлены строки `транскрипт (transcript)`,
+  `редактор (editor)`, `футер (footer)` с определениями по SPEC-T/SPEC:
+  транскрипт — основная область TUI с хронологическим выводом хода
+  (сообщения, thinking, инструменты, сервисные строки); редактор — область
+  ввода между транскриптом и футером (многострочное поле, курсор,
+  автодополнение, две линейки `─`, скрывается на вкладке наблюдения);
+  футер — нижняя статусная область со справочными полями и подсказками
+  (полный 80x24+ две строки / компактный одна, на вкладке субагента —
+  футер наблюдения). Синонимы/жаргонизмы — `—`; новых сокращений нет.
+- Документы: `doc/GLOSSARY.md`, `doc/ai/STATE.md`; SPEC/код не менялись.
+- Проверки: `make glossary-check` PASS (docs=61, rules=9; self-test ok).
+- Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <manual-subagent-guidance> — руководство: раздел о рекомендациях по субагентам
+
+- Запрос Автора: добавить в руководство по эксплуатации раздел о том, как
+  рекомендуется использовать субагентов для эффективной работы.
+- Документы: `doc/manual/manual.ru.md`, `doc/manual/manual.en.md` — новый
+  подраздел «Рекомендации по эффективному использованию субагентов» /
+  «Recommendations for effective use of subagents» в разделе «Субагенты»
+  (9 правил, структура RU/EN зеркальная): когда делегировать
+  (независимые и хорошо ограниченные подзадачи, объёмное чтение с кратким
+  отчётом экономит контекст основной сессии) и когда нет (нужен контекст
+  сессии/участие пользователя, мелкая задача в один-два вызова
+  инструментов); роли `agents/*.md` для повторяющихся задач; выбор модели
+  (аргумент `model` → роль → родитель → `default-model`); бюджеты роли и
+  учёт расхода субагента в лимитах родительской сессии
+  (`limits.session-max-*`); параллельный запуск нескольких вызовов
+  `agent` в пределах `limits.parallel-subagents`; проверка результата в
+  основной сессии; наблюдаемость (`Alt+A`, вкладки, `Alt+W`,
+  `--verbose`, события `subagent_start`/`subagent_end`); наследование
+  прав/redaction/guardrails и запрет передачи секретов в промпт.
+- Поведение не менялось — только пользовательская документация RU/EN
+  (`REQ-DOC-001`, `REQ-DOC-005`); SPEC/REQ и код не менялись.
+- Проверки: `make docs-i18n-check` PASS (pairs=4, headings=130,
+  fences=70, tables=22, links=36, keys=358), `make glossary-check` PASS
+  (docs=61, rules=9), `make scaffold-check` PASS.
+- Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <tui-rule-rows-redraw> — BUG 0074: строки-линейки дока перерисовываются в differential-кадрах
+
+- Замечание Автора по скриншотам `~/we-bug` (10:15:05 и 10:17:49):
+  на вкладке наблюдения субагента строка разделителя
+  (`─ expand ─────…`) показывает «чип» — оранжевые `┃`-бары в столбцах
+  2/6 (и 2/6/10/14 на втором снимке), `─` начинается позже, метка
+  `expand` частично затёрта.
+- Разбор: сам кадр `renderRawAt` корректен (юнит-рендер даёт
+  `─ expand ─…` в цвете `rule`); в differential-кадре строка разделителя
+  вообще не переписывается, потому что forced-redraw из BUG 0050
+  (`ruleRows [2]int`) покрывал только верхнюю/нижнюю линейки редактора,
+  а на вкладке наблюдения редактор скрыт. Остаточные ячейки терминала
+  (перенос хвоста переполненной строки транскрипта / reflow cterm при
+  resize) поэтому «залипают» на строке-линейке до полной перерисовки.
+- Фикс (`internal/tui/tui.go`, `renderRawAt`): `ruleRows` стал срезом
+  (`paintRuleRow`), в набор принудительных строк добавлены линейка
+  панели промпта (`promptBlock[0]`) и строка разделителя наблюдения
+  (`footerStartRow-1+sepOffset`); текст/цвет/раскладка не менялись.
+- Тест: `TestSubagentRuleRowsRedrawnInDifferentialFrames`
+  (`internal/tui/subagent_test.go`) — main (2 линейки редактора),
+  наблюдение со свёрнутой панелью (разделитель) и с раскрытой
+  (`─ prompt ─…` + `─ hide ─…`); падал ДО фикса (проверено возвратом
+  `tui.go` к `HEAD`), проходит ПОСЛЕ.
+- Документы: `doc/ai/bugs/0074.subagent-rule-rows-stale-artifact.md`,
+  `doc/ai/STATE.md`.
+- Остаток закрыт (по вопросу Автора «Поясни что за остаток? Можем ли
+  закрыть?»): источник остаточных ячеек — literal TAB в thinking-тексте
+  субагента (класс BUG 0050): `we` считает таб за 4 ячейки, терминал
+  ведёт к 8-колоночной остановке; строка шире `cols` на Δ=3/7/11/15 →
+  хвост (пробелы + тумб скроллбара `┃`) переносится на строку
+  разделителя, `┃` в столбцах 2/6/10/14 — ровно как на снимках
+  (проверено эмулятором `terminalTabStops`). Снимки — со сборки старше
+  `9aa6044` (0050), `be24f03` (подсказка `Tab:next  Alt+W:close`) и
+  `2c6c2ce` (цвет `rule`): на них подсказка `Alt+[/] tab` и разделитель
+  цвета footer. Тест `TestSubagentSeparatorSurvivesTabIndentedThinking`
+  (`internal/tui/thinking_tab_width_test.go`): при tab-отступах в кадр не
+  уходит literal TAB, строка разделителя в эмуляторе чистая (падает при
+  отключённом развороте табов в `fitTerminalRow`).
+- Проверки: `go test ./internal/tui -count=1` PASS;
+  `go test ./internal/... ./pkg/... -count=1` PASS;
+  `make blanklines-check` PASS (564 файла).
+- Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <tui-metric-order> — единый порядок метрик в футерах и пикере (`D-132`)
+
+- Замечание Автора: `tok/s` в футере main и субагента стоял на разных
+  позициях; решение — «Главное однообразие. Давай по варианту 1. Поправь
+  спецификацию/ADR. Остальные метрики выведи тоже однообразно, насколько
+  это возможно». Первопричина — несогласованность `SPEC-T` §2.1.9 /
+  `ADR-0026` §3.5 / `D-105` (main — `Working  <rate>  RXtok:…`, футер
+  наблюдения — `RXtok:…  TX/RX  <rate>  cost:`, пикер —
+  `RXtok:  TXtok:  <rate>  TX/RX`).
+- Единый порядок метрик во всех поверхностях (`D-132`): `<rate>tok/s` →
+  `RXtok:<out>` → `TXtok:<in>` → `TX:<..>` → `RX:<..>` → `cost:<..>`;
+  `tok/s` — непосредственно перед `RXtok:`, поля опускаются без
+  изменения порядка (fit-or-drop).
+- Код: `internal/tui/subagent.go` — `subagentPickerItem` (rate перед
+  RXtok/TXtok), `fullObservationFooterLine2` (rate первым перед RXtok;
+  TX/RX и cost — хвостовые; hit-зона `Alt+W:close` пересчитана),
+  `compactObservationFooterLine` (rate + RXtok + TXtok, хвостовой дроп
+  `TXtok:` → `RXtok:` → `<rate>`).
+- Тесты: новый `TestMetricOrderUniformAcrossFootersAndPicker`
+  (`internal/tui/subagent_test.go`) сверяет порядок в main busy/input,
+  компактном main, полном/компактном футере наблюдения и пикере;
+  обновлены ожидания порядка/компактного футера в
+  `TestSubagentTabBarAndObservationFooter`;
+  `TestSubagentObservationFooterMandatoryFieldsAndOptionalFit` прошёл без
+  изменений ожиданий.
+- Документы: `SPEC.md` (`REQ-TUI-027/031/032`), `SPEC-T` §2.1.9 (общий
+  словарь форматов, б/в), `ADR-0026` (§3.4/§3.5 отметки, §8),
+  `DECISIONS.md` `D-132`, `manual.{ru,en}.md`,
+  `.agents/skills/we-tui-testing/SKILL.md`.
+- Проверки: `go test ./... -count=1` PASS; `make tui-tmux-check` PASS
+  (59/59, `build/tui-tmux/report.json`); `make trace-check arch-check
+  code-docrefs blanklines-check sast-gate go-check idea-check` PASS;
+  `make docs-i18n-check` PASS; полный `make check` остановлен на
+  `glossary-check` из-за параллельного WIP в `manual.en.md:777,790`
+  (дублированный абзац не из этого изменения).
+- Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <tui-subagent-hint> — наблюдение субагента: `Tab`/`Shift+Tab` и кликабельная подсказка `Alt+W:close`
+
+- `REQ-TUI-032`/`REQ-TUI-036` (SPEC-T §2.1.9): в read-only наблюдении
+  `Tab`/`Shift+Tab` циклически переключают вкладки (включая `main`);
+  полный футер показывает `read-only  Esc:back  Tab:next  Alt+W:close`;
+  клик левой кнопкой мыши по `Alt+W:close` закрывает завершённую вкладку
+  и возвращает на main (на `running` — no-op). Hit-зона
+  (`subCloseHintRow/Col/Width`) считается по фактической строке 2 полного
+  футера и сбрасывается на кадре/смене вкладки.
+- Код: `internal/tui/editor.go` (`handleKeyName`, `handleMouse`),
+  `internal/tui/subagent.go` (`fullObservationFooterLine2`),
+  `internal/tui/tui.go` (`renderRawAt`); тесты
+  `TestSubagentObservationTabKeyHintAndMouseClose` и обновлённые ожидания
+  подсказки в `subagent_test.go`; tmux-ожидания `UI-047`/`UI-057`/`UI-058`
+  (`scripts/tui-tmux-test.py`).
+- Документы: `SPEC.md`, `SPEC-T`, `SPEC-Q` (`AC-TUI-04`), `TRACE-MAP.tsv`,
+  `TRACE.tsv`, `manual.{ru,en}.md`, `man/we{,.ru}.1`,
+  `.agents/skills/we-tui-testing/SKILL.md`, протокол
+  `doc/ai/qa/0053.tui-subagent-tab-cycle-hint-close.md`.
+- Проверки: `go test ./internal/tui -run
+  'TestSubagentObservationTabKeyHintAndMouseClose|TestSubagentTabBarAndObservationFooter|TestSubagentTranscriptViewReadOnlyAndMouse|TestSubagentCloseFinishedTabs|TestSubagentObservationFooterMandatoryFieldsAndOptionalFit|TestSubagentKeybindingDefaults'`
+  PASS; `make tui-tmux-check` 58/58 PASS (`build/tui-tmux/report.json`,
+  01:28:53 MSK); `make man-check docs-i18n-check blanklines-check` PASS.
+- Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) BUG 0070
+
+- `BUG 0070` / `REQ-EXT-040`: инструмент Lua-расширения без параметров
+  (`schema = {type="object", properties={}}`, так в `extensions/beep`)
+  пропускался с warning `has invalid schema: schema.properties: must be
+  an object`. Первопричина: `luaToGo` (`pkg/ext/lua.go:1261-1269`)
+  кодирует пустую Lua-таблицу как `[]` (отдельного «пустого объекта» в
+  Lua нет), `parseExtTools` брал схему как есть, `validateToolSchema`
+  отклонял `properties: []`.
+- Фикс: `normalizeToolSchema`/`normalizeSchemaChildren`/`normalizeSchemaNode`
+  (`internal/cmd/tool_schema.go`) — пустой массив в позициях
+  schema-объекта (`properties`, `$defs`/`definitions`, значения схем,
+  `items`, `additionalProperties`, `not`, ветви `anyOf`/`allOf`/`oneOf`)
+  трактуется как пустой объект, нормализация на копии; вызовы в
+  `parseExtTools` (`internal/cmd/ext_runtime.go`) и при регистрации
+  MCP-инструментов (`internal/cmd/mcp_runtime.go`); `validateToolSchema`
+  и `luaToGo` не менялись.
+- Регресс: `TestRegisterExtensionEmptyTableProperties`,
+  `TestRegisterMCPNormalizesEmptyArrayProperties`
+  (`internal/cmd/tool_schema_load_test.go`) — ДО FAIL, ПОСЛЕ PASS; unit
+  `TestNormalizeToolSchemaEmptyTableArrays` (`tool_schema_test.go`);
+  `we run --preview-request` с `extensions/beep` — предупреждения нет,
+  `beep_test` в `tools` с `{"properties":{},"type":"object"}`.
+- Документы: `doc/ai/bugs/0070.lua-empty-table-tool-schema.md`,
+  `doc/ai/qa/0052.lua-empty-table-tool-schema.md`, `REQ-EXT-040`
+  (`SPEC.md` §4.8, `SPEC-D` §5.2, `SPEC-H`, `TRACE-MAP`, `TRACE.tsv`).
+  Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <agent>
+
+- `BUG 0050` (артефакт на строке верхней линейки редактора TUI) —
+  первопричина найдена и исправлена вне очереди техдолга по указанию
+  Автора. Механизм: `thinkingViewRows` (`internal/tui/transcript.go`)
+  не санитизировал thinking-текст модели (literal `\t`), а
+  `markdown.RuneWidth('\t')=4` против 8-колоночных tab stop терминала
+  давали фактическую ширину строки `cols+Δ` (Δ=1/5/7 на скриншотах
+  00:01/09:25/09:20); терминальный auto-wrap переносил хвост (`┃`) на
+  строку линейки, а differential-рендерер (`renderRawAt`) не переписывал
+  неизменённую строку линейки — артефакт оставался до полной
+  перерисовки. Репро подтверждено в эмуляторе `pkg/vt` (cterm, 121×30).
+- Фикс: `sanitize` строк в `thinkingViewRows`; `fitTerminalRow`
+  (`internal/tui/tui.go`: `\t`→4 пробела + кламп `VisibleWidth` до
+  `cols`) для всех строк кадра в `renderRawAt` и в `regular.go`
+  (history/нижний блок); принудительная перерисовка строк верхней и
+  нижней линеек в differential-кадрах. Регресс-тесты
+  `TestThinkingTabRowDoesNotSpillOntoRuleRow` (падал ДО: clean rule
+  rows=1; после PASS) и `TestFitTerminalRowExpandsTabsAndClamps`
+  (`internal/tui/thinking_tab_width_test.go`, мини-эмулятор tab stop 8).
+- Проверки: `go test ./internal/tui ./pkg/markdown -count=1` PASS;
+  `make blanklines-check` PASS (547 files); `gofmt` чистый. Документы:
+  `doc/ai/bugs/0050.tui-editor-rule-left-artifact.md` (первопричина,
+  фикс, регресс, журнал, статус ИСПРАВЛЕН). `TECH-DEBT.md`/`STATE.md`
+  не правились — в них незакоммиченные правки параллельных сессий;
+  закрытие TD-006/STATE — следующим коммитом владельца (или Автором).
+- Push не выполнялся (`D-07`); коммит в `develop`.
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- `BUG 0065` / `REQ-LLM-017`: схемы инструментов нормализуются на границе
+  `internal/llm` в корректный JSON Schema object перед отправкой провайдеру
+  (`internal/llm/tools_schemas.go`: `convertSchemas`, `normalizeToolSchema`,
+  `normalizeSchema` — нормализация на копии, исходная карта не мутируется).
+  Подключено во всех четырёх адаптерах и в обоих путях: `openai.go`
+  (`convertOpenAITools`), `ollama.go` (`convertOllamaTools`), `google.go`,
+  `anthropic.go` (`convertAnthropicTools`).
+- Симптом: инструмент без параметров уходил провайдеру со схемой
+  `"properties": []`; llama.cpp `b13026` (barepc/backpc/midipc, `qwen4-35b-a3b`)
+  отвечал `HTTP 500 JSON schema error at #: properties must be an object` и
+  прогон падал; vLLM-шлюз (bigpc) и Anthropic-совместимый путь тот же запрос
+  принимали, поэтому дефект маскировался.
+- Проверки: unit `TestConvertSchemasNormalizesToolParameters`
+  (`internal/llm/tools_schemas_test.go`), wire-тесты
+  `TestOpenAIMessagesSendsObjectProperties`/
+  `TestOpenAIMessagesStreamSendsObjectProperties`
+  (`tools_schemas_wire_test.go`) и `TestAnthropicMessagesSendsObjectSchema`
+  (`tools_schemas_anthropic_test.go`); живой прогон на `node-epc` после
+  фикса — barepc 391, midipc 437, backpc 529, bigpc 667 (с инструментами);
+  `make check` PASS, `trace-check` ok (246 rows).
+- SPEC: `REQ-LLM-017` в `doc/SPEC/SPEC.md` §4.5, пункт в
+  `doc/SPEC/SPEC-D-interfaces.md`, строка в `SPEC-H-traceability.md` и
+  `TRACE-MAP.tsv`/`TRACE.tsv`; документация `doc/ai/bugs/0065.*`,
+  протокол `doc/ai/qa/0042.tool-schema-properties.md`; артефакты
+  `build/bugs/0065/` (вне git).
+- Прочее: `internal/redact/cmd_probe/main.go` (правка Автора в рабочем
+  дереве) отформатирован `gofmt -w` — иначе падал гейт `fmt-check` в
+  `make check`; правка Автора сохранена.
+- Push не выполнялся (`D-07`); коммит в `develop`.
+
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
 - `REQ-TUI-020` / SPEC: зафиксирована адаптивность TUI — 80x24+ полноценный
@@ -29,7 +1499,7 @@
   init/register, Python initialize/register в bwrap, Go автоматически
   собирает `.go`-entry (`go build`, CGO=0) и запускает в bwrap с очисткой
   временного бинаря. Тест `Test_Main_ExtRuntimeScaffoldsSmoke`; обновлены
-  help/guide RU+EN/план 0053.
+  help/manual RU+EN/план 0053.
 - Проверки: targeted `go test ./internal/cmd` PASS, `make check` PASS
   (tmux 18/18, gates/debt/e2e/trace). Коммит в `develop`, без push (D-07).
 
@@ -56,7 +1526,7 @@
   запускает Go/Python, выполняет initialize/register и регистрирует их
   tools в `run`/TUI наравне с Lua. Тест
   `TestRegisterPythonExtensionToolSandboxed`; существующие runtime-тесты
-  проходят под bwrap. Обновлены help/guide RU+EN/план 0053.
+  проходят под bwrap. Обновлены help/manual RU+EN/план 0053.
 - Проверки: targeted `go test ./pkg/ext ./internal/cmd` PASS, `make check`
   PASS (tmux 18/18, gates/debt). Коммит в `develop`, без push (D-07).
 
@@ -95,7 +1565,7 @@
   умолчанию `~/.we/keys/we-signing.key`/`.pub` при отсутствии и сообщает
   пути/fingerprint; `--sign-key <missing>` также создаёт пару с
   информированием; `we ext keygen` по умолчанию пишет в `~/.we/keys/`.
-  Тест `Test_Main_ExtPackAutoGeneratesSigningKey`; help/guide RU+EN
+  Тест `Test_Main_ExtPackAutoGeneratesSigningKey`; help/manual RU+EN
   обновлены.
 - Проверки: targeted `go test ./pkg/mcp ./internal/cmd` PASS, `make check`
   PASS (tmux 17/17, gates/debt). Коммит в `develop`, без push (D-07).
@@ -111,7 +1581,7 @@
   invalid signature отклоняются; установка не исполняет код, режимы
   файлов сохраняются. Добавлены pkg/ext-тесты
   `TestPackSignedReviewHashAndTrustedKeys`, `TestPackTamperAndInvalidSignatureRejected`
-  и CLI `Test_Main_ExtKeygenSignReviewInstall`; обновлены help/guide RU+EN/
+  и CLI `Test_Main_ExtKeygenSignReviewInstall`; обновлены help/manual RU+EN/
   SPEC-D/план 0053.
 - Проверки: `go test ./pkg/ext ./internal/cmd` targeted PASS, `make check`
   PASS (tmux 17/17, gates arch/code-docrefs/sast/debt). Коммит `0fda927` в
@@ -1219,7 +2689,7 @@
   `SPEC-T`, `DECISIONS.md` (`D-55`), протокол `0001.tui-pi-parity.md`.
 - Эксплуатационная документация (`D-54`): `doc/release/release-docs.tsv`
   содержит `manual`/`manual.en` (руководство по эксплуатации RU/EN из
-  `doc/manual/guide.*.md`, справочник команд/опций — приложение A внутри);
+  `doc/manual/manual.*.md`, справочник команд/опций — приложение A внутри);
   `introduction`/`admin-guide`/`user-guide`/`reference` помечены DEPRECATED
   и исключены из релизной сборки; `dist/docs` пересобран (`make docs`,
   6 файлов: manual/manual.en TXT/ODT/PDF).
@@ -1284,7 +2754,7 @@
   полным перечнем файлов конфигурации/состояния и путём сессий.
 - Обновлены `SPEC.md` (`REQ-CFG-002`, `REQ-TUI-004`, `REQ-SES-001`),
   `SPEC-B/D/T/Q`, `TUI-CHECKS.tsv` (`UI-010`), SKILL, DECISIONS
-  (`D-56`, `D-57`), `doc/manual/guide.{ru,en}.md`, `scripts/tui-tmux-test.py`;
+  (`D-56`, `D-57`), `doc/manual/manual.{ru,en}.md`, `scripts/tui-tmux-test.py`;
   `make docs` пересобран.
 - Проверки: `go test ./...` PASS, `make tui-tmux-check` 20/20 PASS,
   `make check` PASS.
@@ -1301,7 +2771,7 @@
   версии; `NoMCP`/`NoTools`/`NoContextFiles` учитываются.
 - Тесты: `TestStartupResourceSections`, `TestQuietStartupConfigYAMLJSONAndEnv`,
   golden `startup-80x24` (`[Context]/[Extensions]/[Skill] none`), tmux
-  `UI-021` (21/21); `TUI-CHECKS.tsv`/SKILL/протокол/TRACE/STATE/guide RU+EN.
+  `UI-021` (21/21); `TUI-CHECKS.tsv`/SKILL/протокол/TRACE/STATE/manual RU+EN.
 - `D-56`: приоритет каталога сессий исправлен на `--session-dir` >
   `WE_SESSION_DIR` > `config.session-dir` > `~/.we/sessions`
   (`resolveSessionDir`), тест `TestResolveSessionDirPrecedence`.
@@ -1347,12 +2817,12 @@
 - Тесты: `command_registry_test.go` (`TestCommandRegistryCompleteAndSingleSource`,
   `TestCommandHelpUnknownAndNoExecution`, `TestCommandArgumentCompletions`,
   `TestDynamicCommandConflictWarningAndCompletion`), golden `help-80x24`,
-  tmux `UI-022`; `TUI-CHECKS.tsv`/SKILL/протокол/план 0058/TRACE/guide RU+EN.
+  tmux `UI-022`; `TUI-CHECKS.tsv`/SKILL/протокол/план 0058/TRACE/manual RU+EN.
 - Правки Автора (D-58/REQ-TUI-022, стоимость/контекст в футере, порядок
-  блоков приветствия, golden/SPEC/guide) включены как есть (`D-08`).
+  блоков приветствия, golden/SPEC/manual) включены как есть (`D-08`).
 - Правки Автора в этом коммите: `approval.go`/диалог подтверждений,
   футер `cost:` только при тарифе + `ctx:<p>/<total>` human-формат,
-  порядок блоков приветствия, D-58/SPEC/guide/golden/скрипты — включены
+  порядок блоков приветствия, D-58/SPEC/manual/golden/скрипты — включены
   как есть (`D-08`); `make check` PASS (tmux 22/22).
 
 ## 2026-12-20 [Вс] (AI-ассистент) <agent>
@@ -1364,7 +2834,7 @@
   `WE_ENABLE_SKILL_COMMANDS`), `we config get/set/unset enable-skill-commands`;
   отключение убирает `/skill:<name>` из реестра/исполнения, оставляя скил
   ресурсом; `we ext lint <skill-dir|SKILL.md>` валидирует standalone-скилы
-  (текст/JSON); guide RU/EN, TRACE/план 0053.
+  (текст/JSON); manual RU/EN, TRACE/план 0053.
 - Тесты: `TestValidateSkill`,
   `TestEnableSkillCommandsConfigYAMLJSONAndEnv`,
   `TestSkillValidationAndEnableSkillCommands`,
@@ -1379,10 +2849,10 @@
 - План 0058 (`REQ-TUI-022`) шаг 3.5: добавлено приложение
   `doc/SPEC/SPEC-V-tui-commands.md` (полный перечень встроенных
   TUI-команд по группам), обновлены `doc/SPEC/README.md`, `SPEC.md`
-  (`SPEC-A..V`), guide RU/EN и man-страницы RU/EN (секции TUI COMMANDS /
+  (`SPEC-A..V`), manual RU/EN и man-страницы RU/EN (секции TUI COMMANDS /
   КОМАНДЫ TUI); гейт `scripts/commands-check.sh`
   (`make commands-check` в `make check`) сверяет реестр
-  `internal/tui/command_registry.go` с SPEC-V, guide RU/EN, man RU/EN и
+  `internal/tui/command_registry.go` с SPEC-V, manual RU/EN, man RU/EN и
   golden `help-80x24.txt`. План 0058 закрыт.
 - Проверки: `make commands-check` (32 commands), `make scripts-check`,
   `make man-check`, `make check` PASS.
@@ -1392,25 +2862,25 @@
 - Правки Автора по приветствию (`v<Version>+<GitHash>`, отступ строки
   версии под слоганом, `icon/we-ascii.*`, golden/тесты) синхронизированы:
   обновлены `scripts/tui-tmux-test.py` (`UI-019`/`UI-021`), SPEC/SPEC-T,
-  guide RU/EN, TUI-CHECKS/протокол/STATE, уточнение в `DECISIONS` (`D-55`);
+  manual RU/EN, TUI-CHECKS/протокол/STATE, уточнение в `DECISIONS` (`D-55`);
   `go test ./e2e`, `make tui-tmux-check` (22/22) PASS.
 - Включены правки Автора: `scroll-lines` (1..3, default 3) для шага колеса
   мыши в TUI, конфиг/env/`we config`, тест `Test_ScrollLinesConfigValidation`,
-  guide RU/EN; включены как есть (`D-08`).
+  manual RU/EN; включены как есть (`D-08`).
 
 ## 2026-12-20 [Вс] (AI-ассистент) <agent>
 
 - `/settings` TUI: добавлены пункты `12 Skill commands` (переключение
   `enable-skill-commands` с сохранением в конфиг) и `13 Scroll lines`
   (выбор 1..3 для `scroll-lines`); тест
-  `TestSettingsMenuSkillCommandsAndScrollLines`, guide RU/EN.
+  `TestSettingsMenuSkillCommandsAndScrollLines`, manual RU/EN.
 
 ## 2026-12-20 [Вс] (AI-ассистент) <agent>
 
 - Правки Автора `D-62` (плавная прокрутка `Ctrl+Up/Down` на шаг
   `scroll-lines`, keybindings `tui.altScreen.lineUp/lineDown`,
   `TestCtrlUpDownSmoothScroll`, SPEC-B/SPEC-T/DECISIONS) включены как есть
-  (`D-08`); guide RU/EN дополнен; `make check` PASS.
+  (`D-08`); manual RU/EN дополнен; `make check` PASS.
 
 ## 2026-12-20 [Вс] (AI-ассистент) <agent>
 
@@ -1422,7 +2892,7 @@
   `we auth set/login` на TTY запрашивает API-ключ без эха (пайп —
   `--api-key-stdin`); тесты `internal/cliui/cliui_test.go`,
   PTY-смоук `scripts/cli-pty-test.py` (`make cli-pty-check` в `make check`);
-  guide RU/EN, TRACE/план 0054.
+  manual RU/EN, TRACE/план 0054.
 
 ## 2026-12-20 [Вс] (AI-ассистент) <agent>
 
@@ -1440,7 +2910,7 @@
   (`internal/tui/command_registry.go`) выводит отладочную диагностику без
   секретов (version/model/session/cwd/mode/theme/thinking/redaction/
   scroll-lines/trust/skills/prompts); тест
-  `TestDebugCommandShowsDiagnosticsWithoutSecrets`; SPEC-V, guide RU/EN,
+  `TestDebugCommandShowsDiagnosticsWithoutSecrets`; SPEC-V, manual RU/EN,
   man RU/EN, golden `help-80x24`, `commands-check` (33 команды).
 - Включены правки Автора: `REQ-TUI-023/024`/SPEC-T/SPEC-C/SKILL,
   подсветка строки версии `v...` в приветствии (`TestWelcomeVersionHighlight`)
@@ -1454,7 +2924,7 @@
   раскрытие нескольких текстовых `@path` при отправке (содержимое файла с
   лимитом 256K) и понятная ошибка для отсутствующего пути/кавычек
   (`internal/tui/attachments.go`); тесты `attachments_test.go`, tmux
-  `UI-024`; guide RU/EN, TUI-CHECKS/SKILL/протокол.
+  `UI-024`; manual RU/EN, TUI-CHECKS/SKILL/протокол.
 - Остаток `REQ-TUI-024`: вложение изображений требует расширения контракта
   LLM `ContentBlock`/`core.Options` (мультимодальные content blocks) —
   нужно решение Автора.
@@ -1473,7 +2943,7 @@
   (scanner 16 MiB), HTML-экспорт/compaction показывают `[image <media>]`;
   redaction не меняет base64.
 - Оформлено: ADR-0011, `D-63`, `REQ-LLM-013`/`REQ-TUI-024` (PASS),
-  `REQ-LLM-001` (обновлено), `SPEC-D` §6, guide RU/EN, TRACE.
+  `REQ-LLM-001` (обновлено), `SPEC-D` §6, manual RU/EN, TRACE.
 - Тесты: `internal/llm/image_test.go`, `internal/core/attachments_test.go`,
   `TestFileStore_SaveLoadImageMessage`, `TestExpandAtMentions`,
   `TestLineModeAtExpansionAndMissingError`, CLI `@pic.png`; включены
@@ -1496,7 +2966,7 @@
   через `Config.Resolve`.
 - Тесты: `internal/config/default_model_test.go`,
   `internal/cmd/default_model_test.go`, `internal/tui/default_model_test.go`;
-  SPEC-B/TRACE (`REQ-CFG-012` → PASS), guide RU/EN, man, help.
+  SPEC-B/TRACE (`REQ-CFG-012` → PASS), manual RU/EN, man, help.
 - Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make confdocs`,
   `make build`, `make readme`, `make check` PASS (tmux 23/23).
 
@@ -1509,7 +2979,7 @@
   mode использует его с `completeLine` (команды/аргументы/`@`-пути);
   тесты `lineedit_test.go`, `TestLineModeCompleteLine`, PTY-сценарий
   `scripts/cli-pty-test.py` (TAB → `/thinking`, история, Ctrl+C, `/quit`).
-- Обновлены TRACE, guide RU/EN, план 0054.
+- Обновлены TRACE, manual RU/EN, план 0054.
 - Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
   `make readme`, `make check` PASS (cli-pty-check, tmux 23/23).
 
@@ -1523,7 +2993,7 @@
   дефект `internal/log.New` (xlog fallback на stdout при `Pipe=""` — теперь
   `Pipe="null"`, только переданный writer); тесты `logging_test.go`,
   `internal/log/log_test.go`, протокол `doc/ai/qa/0003.observability.md`,
-  TRACE/guide/plan 0055.
+  TRACE/manual/plan 0055.
 - Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
   `make readme`, `make check` PASS (cli-pty, tmux 23/23).
 
@@ -1538,7 +3008,7 @@
   исправлена очистка omitempty-ключей при `config.Save` (`removeKeyPaths`
   для `last-model` и `redaction.*`, yconf Rewrite их не удалял).
 - Тесты: `internal/cmd/config_keys_test.go`,
-  `internal/tui/settings_all_test.go`; TRACE/guide/plan 0051.
+  `internal/tui/settings_all_test.go`; TRACE/manual/plan 0051.
 - Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
   `make readme`, `make check` PASS (cli-pty, tmux 23/23).
 
@@ -1550,7 +3020,7 @@
   сессию от префикса; `/fork [message-index]` (валидация диапазона),
   `/clone`; picker-состояние `tree` с навигацией/отменой/Enter; тесты
   `internal/session/store_test.go`, `internal/tui/tree_test.go`,
-  `command_registry_test.go`; TRACE/guide RU+EN/plan 0056.
+  `command_registry_test.go`; TRACE/manual RU+EN/plan 0056.
 - Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
   `make readme`, `make check` PASS (cli-pty, tmux 23/23).
 
@@ -1563,7 +3033,7 @@
   `/preview-request <prompt...>` через `tui.Options.Previewer` (с `@path`
   вложениями и маскированием); тесты `internal/core/preview_test.go`,
   `internal/cmd/preview_test.go`, `TestTUIPreviewRequestCommand`; SPEC-D,
-  SPEC-V, guide RU/EN, man, golden `help-80x24`, `commands-check` (34
+  SPEC-V, manual RU/EN, man, golden `help-80x24`, `commands-check` (34
   команды), TRACE/план 0055.
 - Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
   `make readme`, `make check` PASS (cli-pty, tmux 23/23).
@@ -1631,7 +3101,7 @@
     token+energy, `cost_known`/футер (`HasMonetaryTariff`).
   - `internal/calibrate`: needle-benchmark, проверка кода, usage,
     медиана, атомарная запись; live smoke на backpc PASS.
-  - `internal/cmd`: `we models energy|calibrate`, help/man/guide; `models
+  - `internal/cmd`: `we models energy|calibrate`, help/man/manual; `models
     energy --clear` пишет 0 (убраны omitempty у энергополей Model).
   - `internal/tui`: шаг Pricing/energy в `/wizard` (облако/локально/
     пропуск; `n` сохраняет без смены default), `/energy` show/set/clear/
@@ -1647,7 +3117,7 @@
 
 ## 2026-12-20 — руководство пользователя: введение, быстрый старт, права доступа (AI-ассистент)
 
-- `doc/manual/guide.ru.md` и `guide.en.md` дополнены по образцу структуры
+- `doc/manual/manual.ru.md` и `manual.en.md` дополнены по образцу структуры
   руководства cchat (не эталон): раздел «Введение» с явным паритетом
   TUI/CLI (TUI — основной интерфейс, CLI — для сценариев/пакетной
   работы; таблица соответствия команд), раздел «Быстрый старт» (TUI,
@@ -1829,7 +3299,7 @@
   CLI (`we config`, `we redaction markers|style`) и TUI
   (`/redaction markers|style`).
 - Документация: IDEA (`I-20`), SPEC-F/C/D/B/Q, TRACE, FEATURES.md/pdf,
-  FAQ.md (раздел как маскировать), guide/man RU+EN, ADR-0017, D-71,
+  FAQ.md (раздел как маскировать), manual/man RU+EN, ADR-0017, D-71,
   план/находки 0005, протокол `doc/ai/qa/0014.sensitive-data.md`.
 - Проверки: `go test ./...` PASS, `make check` PASS, `make glossary-check`
   PASS, `make readme`, `make confdocs`, `make trace`, `make index`.
@@ -1953,7 +3423,7 @@
   cancelled`, сообщения `usage: /config ...`), тесты `setup_test.go`,
   `tui_test.go`, `command_registry_test.go`, golden `help-80x24`,
   tmux `UI-002` (`/config` в `/help`).
-- Документы: SPEC B/C/D/Q/T/V/SPEC.md, man RU/EN, guide RU/EN,
+- Документы: SPEC B/C/D/Q/T/V/SPEC.md, man RU/EN, manual RU/EN,
   план 0064, `D-88`, TRACE-MAP/TRACE; исправлена категория
   `Models/settings`.
 - Проверки: `go test ./internal/tui ./internal/cmd` PASS;
@@ -3229,7 +4699,7 @@
 ## Сессия 2026-12-20: ADR-0022 этапы 4.2–4.6 — синхронизация SPEC/QA/плана/ADR (4.7 в работе)
 
 - По задаче оркестратора обновлены только разрешённые документы/записи
-  ADR-0022 (locked-файлы `doc/manual/guide.*`, `internal/**`,
+  ADR-0022 (locked-файлы `doc/manual/manual.*`, `internal/**`,
   `scripts/tui-tmux-test.py`, `doc/ai/qa/TUI-CHECKS.tsv`/`0001`, `e2e/**`
   не затрагивались; параллельные правки proxy/web-search/cost/lock/
   softwrap сохранены).
@@ -3660,7 +5130,7 @@
   `make scaffold-check`/`idea-check`/`blanklines-check`/`arch-check`/
   `code-docrefs` PASS. `make glossary-check` — FAIL от параллельных
   чужих правок (Firefox MCP: `бинарник`/`binary` в `SPEC-D` §331,
-  `guide.ru.md`/`guide.en.md`), не из этой сессии и не исправлялось.
+  `manual.ru.md`/`manual.en.md`), не из этой сессии и не исправлялось.
   Реализация S7 не начиналась; push/коммит не выполнялись (`D-07`).
 
 ## Сессия 2026-12-21: план 0073 S7 — `/ls`, `/pwd` и рекурсивный `@`-поиск
@@ -3684,7 +5154,7 @@
   `before` по рунам в `computeCompletions`.
 - Реестр/справка/док: `/ls` и `/pwd` в `command_registry.go` (26 команд),
   подсказки флагов/путей `/ls`, `completePathArg` с `~/`,
-  `testdata/golden/help-80x24.txt`, `doc/manual/guide.{ru,en}.md`,
+  `testdata/golden/help-80x24.txt`, `doc/manual/manual.{ru,en}.md`,
   `doc/man/we.1`/`we.ru.1`; `SPEC`/`SPEC-T` уточнены (label `@`+имя).
 - Тесты/протоколы: `fs_commands_test.go` (`TestPWDCommand`,
   `TestLSCommandSystemOrFallback`, `TestLSCommandFallbackFlags`,
@@ -4012,7 +5482,7 @@
   корня семи веток (`internal/cmd/config_tree.go`,
   `TestConfigImplicitBranchTreeAndEscCancelNoWrite`).
 - Документация: `man` (EN/RU), `FAQ.md`, `FEATURES.md` (+ `FEATURES.pdf`),
-  `doc/manual/guide.{ru,en}.md`, `.agents/skills/we-tui-testing/SKILL.md` —
+  `doc/manual/manual.{ru,en}.md`, `.agents/skills/we-tui-testing/SKILL.md` —
   примеры `we config config ...` заменены на `we config ...`.
 - BUG `0045`/`0046`/`0048`: закрыты в `doc/ai/bugs/`, решения `D-114`/`D-115`
   (0046), `REQ-SEC-038`, `REQ-LLM-010`, `REQ-SEC-046`, `SPEC-D` §5.6,
@@ -4038,7 +5508,7 @@
   `mcp.yaml`/`runtime: mcp`, минимальный stdio-сервер, `we-mcp-firefox`,
   безопасность/OAuth/rug-pull, диагностика) и расширен «Lua API» (манифест,
   permissions, `register`/`invoke`/`event`/`shutdown`, capability-API,
-  песочница/лимиты, полный пример); в `doc/manual/guide.{ru,en}.md` —
+  песочница/лимиты, полный пример); в `doc/manual/manual.{ru,en}.md` —
   подраздел «API MCP и способы расширения» со ссылкой на руководство
   автора расширений; обновлены `doc/manual/README.md`, упаковка, рецепты и
   диагностика.
@@ -4150,7 +5620,7 @@
   `internal/tui/redaction_prompt_test.go`, tmux `UI-059`, E2E-010
   (явная политика mask для non-interactive); протокол
   `doc/ai/qa/0033.redaction-ask-policy.md` (0032 занят Chromium MCP).
-- Документация/SPEC: обновлены `guide.{ru,en}.md`, `FAQ.md`,
+- Документация/SPEC: обновлены `manual.{ru,en}.md`, `FAQ.md`,
   `FEATURES.md` (+ `FEATURES.pdf`), man/help, `SPEC-F/C/B/D/Q/H/T`,
   `TRACE-MAP`/`TRACE` (240 rows, PASS=233), `EVIDENCE`; ADR-0030/`D-118`
   — ПРИНЯТО, план 0081 — ВЫПОЛНЕНО, BUG 0051 — ИСПРАВЛЕН.
@@ -4176,7 +5646,7 @@
   `scrollHalf*`, `promptJump`, `jumpScrollbar`), `commands.go` (`/new`,
   `/compact`), `subagent.go` (вкладки/наблюдение).
 - SPEC/доки: `REQ-TUI-014`, `SPEC-T` §2.1.1/2.1.3/5.9, `SPEC-Q`
-  (`AC-TUI-01/03`), `guide.{ru,en}.md`, `TRACE-MAP`/`TRACE`, `EVIDENCE`;
+  (`AC-TUI-01/03`), `manual.{ru,en}.md`, `TRACE-MAP`/`TRACE`, `EVIDENCE`;
   новый `UI-060` (`TUI-CHECKS.tsv`, `scripts/tui-tmux-test.py`), SKILL
   `we-tui-testing` (диапазон `UI-001..060`), BUG 0052, протокол QA 0034.
 - Проверки: unit `go test ./internal/tui -count=1` PASS
@@ -4308,7 +5778,7 @@
   `TUI-CHECKS.tsv`), SKILL `we-tui-testing` (`REQ-TUI-001..037`,
   `UI-001..061`); протокол `doc/ai/qa/0036.tui-discoverability.md`;
   матрица `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv` (redaction PASS,
-  `DISC-12..17` OPEN); документация guide RU/EN и FAQ.
+  `DISC-12..17` OPEN); документация manual RU/EN и FAQ.
 - Проверки: `make check` PASS (`we 0.0.1+45f690e`, tmux 52/52 с `UI-061`,
   лог `build/bugs/0053/check.log`), `go test ./internal/tui
   ./internal/config ./internal/cmd -count=1` PASS, `make trace-check`
@@ -4349,7 +5819,7 @@
   `Test_Main_RunStepCheckpointAutoContinuesAndSavesSession`; обновлены
   `loop_test.go`, `run_test.go`, `run_json_test.go`.
 - Документы: `REQ-SEC-038`, `REQ-LLM-010`, `SPEC-T` §2.1.7, `SPEC-D`
-  §5.6, `SPEC-A` `REQ-ARCH-006`, guide RU/EN, `TRACE-MAP.tsv`/`TRACE.tsv`
+  §5.6, `SPEC-A` `REQ-ARCH-006`, manual RU/EN, `TRACE-MAP.tsv`/`TRACE.tsv`
   (241 rows), `EVIDENCE.tsv`, ADR/планы README, `D-121`, `STATE`, `TODO`,
   BUG 0055 (ИСПРАВЛЕН), протокол QA `0037.agent-run-controller.md`.
 - Проверки: `go test ./internal/core ./internal/llm ./internal/session
@@ -4689,3 +6159,1330 @@
 - Проверки: `make features-pdf`, `scripts/check-scaffold.sh` (layout ok),
   `make check` PASS (лог `build/bugs/0059/check.log`). Push и merge в
   `main` — по явному указанию Автора.
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- По запросу Автора добавлены цели `Makefile` `install`, `uninstall` и
+  вспомогательная `root-check`: проверка UID (`id -u` = 0), при не-root
+  завершение с ошибкой до любых изменений (проверка дублируется в начале
+  рецептов `install`/`uninstall`).
+- Раскладка установки (FHS): `PREFIX ?= /usr/local` (переопределяется,
+  поддерживается `DESTDIR`); `bin/we` и внешние MCP-серверы
+  `we-mcp-firefox`/`we-mcp-chromium` → `bin`; расширения `extensions/*` →
+  `share/we/extensions`; скилы `.agents/skills/*` → `share/we/skills`;
+  man-страницы `doc/man/*.1` → `share/man/man1`; markdown-документация
+  (README RU/EN, FAQ, FEATURES, IDEA, LICENSE, `doc/manual/*.md`) →
+  `share/doc/we` и `share/doc/we/manual`. `install` зависит от `build`,
+  `build-mcp-firefox`, `build-mcp-chromium`; `uninstall` удаляет только
+  установленные файлы/каталоги и пустые `share/we`/`share/doc/we`.
+- Документация RU+EN: краткая заметка о `sudo make install`/`uninstall`
+  в `README.md`, `README.en.md`, `doc/manual/manual.ru.md`,
+  `doc/manual/manual.en.md`; `D-18` (zero-config) не меняется — установка
+  остаётся необязательной.
+- Проверки: `make root-check` и `make install` без root — ошибка (uid
+  1000); с подменённым `id` и `DESTDIR=<stage>` — `make install` и
+  `make uninstall` PASS (состав установленных файлов проверен, после
+  uninstall остались только пустые системные каталоги);
+  `docs-i18n-check`, `check-scaffold.sh`, `check-man.sh`,
+  `glossary-check` — PASS.
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent> — разбор redaction (серьёзная первопричина)
+
+- По указанию Автора проведён серьёзный разбор, а не «затыкание дыры».
+  Обнаружена первопричина сбоя бенчмарка и реального «redaction не
+  работает как надо»:
+  - 0062 (doc/ai/bugs/0062.redaction-card-false-positive-float.md) —
+    детектор CARD (internal/redact/patterns.go:33 + validLuhn)
+    классифицирует float 4.666666666666667 (это 14/3) как номер
+    карты: 15-значная дробная часть проходит Luhn, а у CARD нет ctxCheck
+    (в отличие от DOMAIN). Регресс-тест
+    internal/redact/false_positive_test.go добавлен и падает ДО
+    (доказательство: go test ./internal/redact/ -run
+    'Test_FloatNotMaskedAsCard|Test_CommonFloatsNotMasked' — FAIL).
+- Цепочка сбоя: float в tool-выводе → ложный CARD → политика ask +
+  неинтерактив (0060) → fail closed → run оборван. Сопутствующие:
+  - 0060 — ask в неинтерактиве без run-уровня политики
+    (internal/cmd/redaction_approver.go:18-22, redaction_gate.go:73);
+  - 0061 — we redaction status показывает redaction: disabled
+    при effective-policy: mask (internal/cmd/redaction.go:79).
+- Проверка движка напрямую (Go-пробник, удалён после проверки):
+  mask/send/ask работают; проблема — ложное срабатывание CARD и
+  UX/наблюдаемость вокруг политик.
+- Push — по указанию Автора (D-07). Исправления — отдельными задачами
+  после триажа владельцем.
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent> — redaction PASSWORD и наблюдаемость
+
+- По запросу Автора разобран механизм детекции PASSWORD и подтверждено,
+  что ask-промпт не показывает найденные значения.
+- PASSWORD (internal/redact/patterns.go:26) — keyword-основанный:
+  password|passwd|pwd|pass|пароль + [:=] + значение 3+ симв., БЕЗ
+  контентной проверки (в отличие от CARD/Luhn, INN). Демо через
+  ScanCandidates (временный тест, удалён):
+  "password: hunter2" -> PASSWORD="hunter2";
+  "passwd = s3cret-pass" -> PASSWORD="s3cret-pass";
+  "pwd: abc123" -> PASSWORD="abc123";
+  "пароль: секрет" -> PASSWORD="секрет";
+  "pwd = getcwd()" -> PASSWORD="getcwd()" (ложное срабатывание на shell pwd);
+  "pass = 1" и "password: " -> кандидатов нет.
+- Заведён ДЕФЕКТ 0063 (doc/ai/bugs/0063.redaction-ask-prompt-hides-values.md):
+  RedactionCandidateSummary{Kind, Count} (interface.go:252-256,
+  redaction_gate.go:139-161) сознательно отбрасывает значение; CLI
+  (redaction_approver.go) и TUI (redaction_prompt.go) показывают только
+  "PASSWORD x1, CARD x2", а не что именно найдено. Требуется маскированное
+  preview (например "h***2") без отправки raw-значения в логи/провайдера;
+  изменение контракта RedactionRequest — через D-*/ADR.
+- Push — по указанию Автора (D-07). Исправление — отдельной задачей.
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent> — BUG 0066: раздельная история ввода редактора
+
+- По сообщению Автора («в редакторе для запросов LLM/Агенты была своя
+  история, а для команд начинающихся с / - своя»): `BUG 0066`
+  (`doc/ai/bugs/0066.tui-editor-history-split.md`).
+- SPEC: `REQ-TUI-012` уточнён (две независимые ветви истории, выбор ветви
+  по текущему вводу, без смешения), `SPEC-T` §2.1.4 и §3.1, `SPEC-C` §3;
+  трассировка пересобрана (`make trace`: 246 rows), `TRACE-MAP.tsv`
+  дополнен тестами.
+- Код: `internal/tui/editor.go` — `historyStream`/`resetHistoryStream`/
+  `historyBrowsing`/`setHistoryBuffer`, поля `cmdHist`/`cmdHistIdx`/
+  `cmdDraft` (`internal/tui/tui.go`); `recordHistory` пишет в ветвь по
+  виду строки, `historyPrevious`/`historyNext` листают ветвь по текущему
+  вводу, смена ветви сбрасывает другую, при листании меню автодополнения
+  не перехватывает `Up/Down`; line-режим — `cliui.LineHistory` +
+  `cliui.SplitHistory` (`internal/cliui/history.go`), `runLineLoop`
+  передаёт `NewSplitHistory(0)`.
+- Тесты: `internal/tui/input_history_split_test.go` (4 теста),
+  `internal/cliui/split_history_test.go` (5 тестов); обновлён
+  `scripts/cli-pty-test.py` (`/` + `Up` для команды вместо пустого `Up`).
+- Проверки: `go test ./internal/tui ./internal/cliui -count=1` PASS;
+  `make cli-pty-check`, `make tui-pty-check`, `make tui-tmux-check` (54)
+  PASS; `make check` — все гейты PASS, `go test ./...` FAIL только в
+  `internal/redact` (незакоммиченный `false_positive_test.go` другого
+  агента, BUG 0062); `make readme` обновлены README `internal/cliui`,
+  `internal/tui`, `internal/llm`; протокол
+  `doc/ai/qa/0044.editor-history-split.md`, артефакты
+  `build/bugs/0066/`.
+- Документация RU/EN: `doc/manual/manual.ru.md`, `manual.en.md` (раздельная
+  история запросов и `/`-команд).
+- Push не выполнялся (`D-07`); коммит в `develop` только своих файлов
+  (STATE/TODO/AGENT-LOG и `doc/ai/index` оставлены в рабочем дереве из-за
+  незакоммиченных правок другого агента).
+## 2026-12-21 [Пн] (AI-ассистент) <agent> — BUG 0060/0061/0062/0063: наблюдаемость redaction и headless-управление
+
+- По указанию Автора закрыты четыре открытых BUG серии redaction
+  (`doc/ai/bugs/0060..0063`): `ADR-0037`, `D-126`, протокол
+  `doc/ai/qa/0045.redaction-observability.md`.
+- BUG 0061 (статус): `config.EffectiveRedactionPolicySource`; `we redaction
+  status`/`--json` и `/redaction status` печатают `redaction: enabled`
+  (движок включён всегда), `policy`, `effective-policy`,
+  `effective-source: user|project|session`, `project-policy`; эффективная
+  политика считается по workspace-конфигурации (`LoadWorkspace`).
+- BUG 0060 (headless): `core.ErrRedactionNoApprover` — явная ошибка без
+  вызова провайдера, с типами кандидатов и подсказкой `--redaction-policy
+  mask|send` (вместо «cancelled by user»; `ErrRedactionCancelled` — только
+  явная отмена); `we run --redaction-policy ask|mask|send` —
+  запуск-локальное переопределение (`SetPolicy`), `send` с предупреждением,
+  неверное значение — код 2, конфигурация не меняется; справка `we run`.
+- BUG 0062 (float→CARD): `validNumericContext` (`ctxCheck` у CARD, INN,
+  20-значного BANK) отклоняет digit-run в дробных/экспоненциальных/hex-
+  литералах до контрольной суммы; `Test_FloatNotMaskedAsCard` ДО FAIL →
+  ПОСЛЕ PASS.
+- BUG 0063 (превью в ask): `redact.PreviewValue` (первый/последний символ,
+  `***`), `RedactionCandidateSummary.Previews` (до 4 уникальных на тип),
+  `core.FormatRedactionCandidate`, рендер в CLI/TUI (включая строку
+  решения) и `previews` в RPC `redaction_ask`; сырые значения не пишутся в
+  превью/транскрипт/аудит/логи.
+- SPEC: `REQ-SEC-044` (числовые литералы), `REQ-SEC-050` (явная ошибка +
+  превью), новый `REQ-SEC-051`, `AC-SEC-06`, `SPEC-C` §4.0a, `SPEC-D`
+  §2.2/§2.4b, `SPEC-T` §5.3a, `SPEC-Q`, `TRACE-MAP.tsv`/`TRACE.tsv`
+  (248 rows), ADR-0037 + README ADR, `D-126`.
+- Документация RU/EN: `doc/manual/manual.{ru,en}.md` (статус, флаг, превью),
+  `doc/man/we-run.{1,ru.1}`; README пакетов (`make readme`).
+- Проверки: `go test ./...` PASS; `make check` PASS (все гейты, tmux 54/54),
+  логи `build/bugs/0060-0063/`; push не выполнялся (`D-07`).
+## 2026-12-21 [Пн] (AI-ассистент) <agent> — BUG 0063: остаток PASSWORD на выражениях кода
+
+- По указанию Автора («закрой BUG 0063 (устрани, проверь, покрой регресс
+  тестом)») закрыт остаток `BUG 0063` — ложное срабатывание PASSWORD на
+  `pwd = getcwd()`.
+- Воспроизведение (ДО, FAIL): `ScanCandidates("pwd = getcwd()")` →
+  `PASSWORD="getcwd()"`; также `password = os.environ["APP_PASSWORD"]` →
+  `PASSWORD="os.environ["`, `pwd=$PWD`, `password: ${DB_PASSWORD}`,
+  `login = current_user()` и др.
+- Исправление: `internal/redact/patterns.go` — `validCodeExpressionContext`
+  (`ctxCheck` у `PASSWORD`/`SECRET`/`LOGIN`): отклоняет значения-выражения
+  кода (скобки `()[]{}`, `$`, backtick) вне кавычек; regex понимает `:=`
+  наравне с `:`/`=`; кавычки-литералы (`password: "p@ss(word)"`) и обычные
+  литералы (`password: hunter2`) остаются кандидатами.
+- Регресс-тесты: `internal/redact/false_positive_test.go`
+  (`Test_CodeAssignmentNotPassword` — ДО FAIL/ПОСЛЕ PASS,
+  `Test_PasswordLiteralStillDetected`), `internal/core/redaction_ask_test.go`
+  (`TestRunRedactionAskIgnoresCodeAssignment` — ask не вызывается, запрос
+  уходит провайдеру).
+- Документы: BUG 0063 §5/§6/§9, ADR-0037 §2.6, `REQ-SEC-044`, `SPEC-C`
+  §4.0a, `TRACE-MAP.tsv`/`TRACE.tsv` (248 rows), протокол 0045 §5.
+- Проверки: `go test ./...` PASS; `make check` PASS; артефакты
+  `build/bugs/0060-0063/`; push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent> — аудит грамматики команд, BUG 0067, SPEC-W
+
+- По указанию Автора («Откуда set? Мы собирались это выпилить…», «Если
+  документация врёт — red flag. Стоп разработка») проведён аудит CLI+TUI
+  на глаголы get/set и заведён дефект 0067
+  (doc/ai/bugs/0067.command-grammar-set-verb-regression.md).
+- Нормативная база: ADR-0034 §2.4/§2.4b (формы get/set не вводятся),
+  D-122, SPEC-D §2.4c (путь/значение/unset).
+- Найдено: CLI we redaction policy set <v> и TUI /redaction policy set
+  принимаются и документированы; policy show тоже; TUI не принимает
+  каноническую позиционную форму /redaction policy mask; completion
+  предлагает show/set; manual RU/EN, help.go:466, SPEC.md:1052 (устаревшая
+  /config redaction policy set) — врут. Гейты: commands-check видит
+  только имена команд, config-matrix-check — структуру матрицы; тесты
+  get/set покрывают только config/models.
+- Не регресс: we auth set — операция auth по SPEC-D §2.4c/ADR-0034 §2.3.
+- Создано нормативное приложение doc/SPEC/SPEC-W-command-map.md — карта
+  команд/опций CLI+TUI в виде дерева (грамматика W-REQ-01..11, дерево CLI
+  §3, дерево TUI §4, инварианты W-INV-01..04, контроль дрейфа §6);
+  добавлено в индекс doc/SPEC/README.md, ссылки в SPEC.md (1.8, REQ-CFG-019)
+  и SPEC-D §2.4c. Индекс пересобран (weidx).
+- Проверки: commands-check, check-scaffold, check-docs-i18n, weidx check —
+  PASS. Исправление 0067 (убрать set/show из redaction policy в CLI/TUI,
+  обновить help/manual/man/тесты) — отдельной задачей после решения Автора.
+- По предложению Автора («включить параметры в файлах, к которым они
+  привязаны или имеют отношение `file:struct.attr - тип`») в SPEC-W
+  добавлен нормативный раздел `W-BIND` (§5.1): привязка листьев всех 8
+  файловых команд к Go-структурам в формате `<файл>:<Struct>.<Attr> —
+  <тип>` (config.yaml, models.yaml, keybindings.yaml, mcp.yaml,
+  permissions.yaml, trust.yaml, auth.yaml, redaction.yaml),
+  `W-REQ-12`, `W-INV-05` и сверка через `reflect` в целевом гейте (§7).
+  Проверки: commands-check PASS; таблицы выровнены (pipe-конфликты
+  устранены). Push не выполнялся (D-07).
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — технический долг по факту: TD-005..TD-027
+
+- По указанию Автора «Оформи ВСЕ недоделанные плана, баги, исследования,
+  аудиты как технический долг по факту. Будет закрывать поэтапно» реестр
+  `doc/ai/debt/TECH-DEBT.md` приведён к фактическому состоянию: заведены
+  `TD-005..TD-027` (23 активных, 4 ранее закрытых), сводка пересчитана
+  `../ai-rnd/tools/debt_check.py --update` (структура/поля/даты — без
+  находок DB-01/02/03/05).
+- Состав: BUG 0067 (P1, В РАБОТЕ) и BUG 0050 (P2, ЗАБЛОКИРОВАН — нужно
+  репро на стенде Автора); остатки закрытых багов — BUG 0065 §9.1/§10.2
+  (вложенные JSON Schema), BUG 0066 §7.3 (лимит 100 TUI-истории + tmux),
+  BUG 0046/0055 + план 0084 S4 (sweep вспомогательных HTTP-клиентов,
+  живой длинный прогон, частичный текст в `we run`), BUG 0054 §9
+  (header-timeout retry + ошибки хода в JSONL), BUG 0037 §9 (word-aware
+  перенос и ширина 80/79), BUG 0038/0056 §9 (tmux/PTY-сценарии),
+  BUG 0059 §9 (переносы в PDF), BUG 0040 §9 (`/web on` в `Working`),
+  BUG 0016 §9 (кэш пересборки длинного транскрипта).
+- Планы: 0083 (P2, В РАБОТЕ — `DISC-12..17`), 0087 (P2, В РАБОТЕ —
+  фазы 2–4), 0088 (P1, ОТКРЫТ — `internal/idx`/`we idx`/`idx`/`we idx mcp`,
+  S1–S5), 0089 (P1, ОТКРЫТ — доступ других агентов к индексу), остатки
+  0084 S4, 0078 §4 (представление субагентов), 0079 §10 (живой повтор и
+  отчёт провайдеру).
+- Аудиты: 0076 (P2, ЗАБЛОКИРОВАН — высокое CPU без воспроизведения),
+  внутренний аудит 2026-12 — SAFE-GO ratchet 56 error-находок (P2;
+  на 2026-12-21 сканирование даёт 53 error/271 warning), внешний аудит
+  не проводился и дата квартального повтора не зафиксирована (P3,
+  ЗАБЛОКИРОВАН решением Автора), аудит 0072 — статус «ОТКРЫТО» устарел
+  (пробелы закрыты 0075/планом 0073; P4).
+- Исследования: 0012 §8 (TUI-путь звукового уведомления не проверен
+  tmux/PTY; громкость/приёмник PulseAudio, звуки error/субагентов,
+  API-кандидаты без REQ/`D-*`), 0005 §6 (не проверялись живьём
+  inline-изображения/LaTeX/Mermaid/OAuth-диалоги/Windows-WSL/медленный
+  SSH; нет замеров длинных сессий).
+- Границы: незавершённые вопросы, уже ведущиеся в `SPEC-I`
+  (`OPEN-01/05/07/08/10/12/14/15/16/18`) и решениях `D-25`/`D-50`,
+  в TD не дублировались (§5.7.1); TODO очищен от закрытых пунктов и
+  ссылается на `TD-016/TD-018/TD-019`.
+- Красный флаг (§5.7.5): ДА — активный долг 23 > 3 и заблокированные
+  `TD-006`/`TD-022`/`TD-024`; новая функциональность не берётся, пока
+  очередь не сокращена (закрытие поэтапно по FIFO `P1→P4`, внутри
+  приоритета — по ID).
+- Проверки: `debt_check.py --check --root .` — находок структуры/полей/
+  сводки нет, только `DB-04` красного флага (4 строки; ожидаемо);
+  `make debt-check` возвращает 1 по той же причине; лог —
+  `build/debt/2026-12-21-check.log`. `make check` в текущем дереве
+  дополнительно зависит от незакоммиченных правок параллельной сессии
+  (SPEC-W/BUG 0067, bench/0087) и не пересобирался; push не выполнялся
+  (`D-07`).
+- Файлы: `doc/ai/debt/TECH-DEBT.md`, `TODO.md`, `doc/ai/STATE.md`,
+  `AGENT-LOG.md`; правки других сессий не включались.
+
+## 2026-12-21 [Пн] (AI-ассистент) <tui-cpu-fix> — остаток BUG 0016 §9 / TD-015: кэш пересборки транскрипта
+
+- По сообщению Автора «Процесс we утилизирует CPU довольно сильно. Разберись.
+  BUG уже заведен, найди его» найден остаток BUG 0016 §9 (`TD-015`, аудит
+  0076). Воспроизведено на живой TUI-сессии (`bin/we`, PID 638963, ~50% CPU,
+  горячий поток `pkg/markdown.wrapAtoms` по gdb/addr2line) и синтетическом
+  замере: 100 кадров транскрипта из 900 элементов — 2,44 с wall / 3,72 с
+  CPU-сэмплов до фикса.
+- Исправлено: в `internal/tui/transcript.go`/`tui.go` добавлен кэш
+  обёрнутого транскрипта по ширине (`transcriptRenderData`/
+  `transcriptRenderSignature`, `transcriptCache`), инвалидация по версии
+  мутаций `elements` и параметрам вида; живые `streamSegments` оборачиваются
+  отдельно поверх кэша. Замер после фикса — 0,04 с wall / 0,03 с CPU-сэмплов.
+- Регресс: `internal/tui/transcript_cache_test.go` (`TestTranscriptRenderCacheAvoidsFullRewrap`,
+  `TestTranscriptRenderCacheInvalidatesOnMutations`), `go test ./internal/tui
+  ./pkg/markdown -race -count=1` PASS, `make blanklines-check` PASS; полный
+  `go test ./...` — все пакеты PASS, кроме `e2e`/`E2E-015`/`UI-064`
+  (параллельная незавершённая работа BUG 0066).
+- Документы: BUG 0016 §10, аудит 0076 §10, `doc/ai/qa/0046.tui-transcript-cache.md`,
+  `TD-015` ЗАКРЫТ (сводка TECH-DEBT пересчитана; TD-025 параллельной сессии
+  оставлен как есть); артефакты `build/bugs/0016/`; коммит `b8501ef` (+STATE);
+  push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — закрытие долгов частями: TD-008, TD-022, TD-025 (+ TD-015)
+
+- Продолжение по указанию Автора «Продолжай» (закрытие долга частями,
+  от простого к сложному). Закрыты:
+  - `TD-025`: статус аудита 0072 актуализирован — «ЗАКРЫТО 2026-12-21» и
+    блок «ИСТОРИЧЕСКИЙ СНИМОК» со ссылками на 0075/план 0073/TRACE
+    (`doc/ai/audit/0072.interim-spec-compliance-audit.md`).
+  - `TD-008`: лимит 100 для TUI-истории — `recordHistory` в
+    `internal/tui/editor.go` обрезает `hist`/`cmdHist` до
+    `cliui.DefaultHistoryLimit`; unit-тест `TestEditorHistoryLimit`
+    (`internal/tui/input_history_split_test.go`, ДО FAIL — `prompt history
+    len = 105, want 100`, ПОСЛЕ PASS; лог `build/debt/td008-before-after.log`);
+    tmux-чек `UI-064` в `scripts/tui-tmux-test.py` (раздельная история
+    prompt/`/`-команд без смешения), строка в `doc/ai/qa/TUI-CHECKS.tsv`,
+    `make tui-tmux-check` — 55/55 PASS (`build/tui-tmux/report.json`);
+    `SPEC-T` §2.1.4 уже содержал лимит 100; журнал BUG 0066 §12; скил
+    `.agents/skills/we-tui-testing/SKILL.md` — диапазон `UI-001..064`.
+  - `TD-015`: закрыт параллельной сессией (`<tui-cpu-fix>`) — кэш
+    обёрнутого транскрипта, коммит `579dba6`; журнал/сводка долга дополнены
+    в этом коммите.
+  - `TD-022`: аудит 0076 воспроизведён (горячий поток
+    `pkg/markdown.wrapAtoms`, ~50% CPU) и исправлен вместе с `TD-015`
+    (коммит `579dba6`); статус аудита 0076 — ЗАКРЫТ (см. §10),
+    `TD-022` — ЗАКРЫТ с доказательством.
+- Сводка долга пересчитана `debt_check.py --update`: активный 19
+  (ОТКРЫТ 14, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2), не активный 8 (ЗАКРЫТ 8);
+  структура/поля/даты/сводка — без находок `DB-01..03/05`; красный флаг
+  `DB-04` — ДА (активный долг 19 > 3, `TD-006`/`TD-024` заблокированы);
+  лог — `build/debt/2026-12-21-check.log`.
+- Проверки: `go test ./internal/tui ./internal/cliui -count=1` PASS;
+  `make tui-tmux-check` (55 checks) PASS; `make scaffold-check`,
+  `make blanklines-check`, `make confdocs-check`, `make code-docrefs` PASS.
+  Правки других сессий (SPEC-W/BUG 0067, bench/0087) не включались;
+  push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — TD-007: валидация вложенных JSON Schema расширений/MCP
+
+- Продолжение закрытия долга частями (`TD-007`, остаток BUG 0065 §9.1/§10.2):
+  добавлен `validateToolSchema` (`internal/cmd/tool_schema.go`) — рекурсивная
+  проверка корневого `type: object`, `properties` (каждое значение —
+  schema-объект), `required` (массив непустых строк), `items`,
+  `additionalProperties`, `anyOf`/`allOf`/`oneOf`, `not`, `$defs`/
+  `definitions`, `enum`, допустимых типов JSON Schema; неизвестные
+  ключи игнорируются (совместимость с расширениями провайдеров).
+- Подключено при загрузке: `internal/cmd/ext_runtime.go` (инструменты
+  Lua/Go/Python-расширений) и `internal/cmd/mcp_runtime.go` (инструменты
+  MCP-серверов, включая deferred/tool_search) — невалидный инструмент
+  пропускается с предупреждением `invalid schema: ...; skipped`, валидные
+  инструменты того же расширения/сервера регистрируются.
+- Тесты: unit `TestValidateToolSchemaValid`/`TestValidateToolSchemaInvalid`
+  (`internal/cmd/tool_schema_test.go`), интеграционные
+  `TestRegisterExtensionRejectsInvalidToolSchema` (Lua: good_tool +
+  bad_tool) и `TestRegisterMCPRejectsInvalidToolSchema` (python mock MCP:
+  echo + broken) — PASS; `go test ./internal/cmd ./pkg/ext ./pkg/mcp
+  ./internal/llm ./internal/tools -count=1` PASS; `make blanklines-check`
+  PASS; `gofmt` чистый.
+- Документы: `TD-007` ЗАКРЫТ (доказательство, `debt_check.py --update`),
+  `doc/ai/quality/PARITY.tsv` `P-015` — `match` с пометкой о валидации
+  схем на загрузке; журнал `TECH-DEBT.md`; сводка долга: активный 18
+  (ОТКРЫТ 13, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2), закрыто 9; лог гейта —
+  `build/debt/2026-12-21-check.log` (только `DB-04` красного флага).
+- Push не выполнялся (`D-07`); правки других сессий (SPEC-W/BUG 0067,
+  bench/0087) не включались.
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — TD-012: tmux-чеки UI-065/UI-066 (редактор/модальная история)
+
+- Продолжение закрытия долга частями (`TD-012`, остатки BUG 0038 §9 и
+  BUG 0056 §9): добавлены tmux-чеки `UI-065` (окно прокрутки редактора:
+  25 строк через `Ctrl+J`, 19 видимых строк, `line8..line25` + пустая
+  строка `\n`, курсор `(0,bottom-1)`) и `UI-066` (ответ мастера
+  `/models add` не попадает в историю редактора; после отмены `Up`
+  оставляет редактор пустым) в `scripts/tui-tmux-test.py`; строки в
+  `doc/ai/qa/TUI-CHECKS.tsv`; SKILL `UI-001..066`; журналы BUG 0038 §12 /
+  BUG 0056 §12; `doc/ai/qa/0001.tui-pi-parity.md` — раздел проверок.
+- Проверки: `scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux` —
+  57/57 PASS (`build/tui-tmux/report.json`); `make blanklines-check`,
+  `make scaffold-check`, `make confdocs-check`, `make code-docrefs` PASS;
+  сводка долга пересчитана `debt_check.py --update`: активный 17
+  (ОТКРЫТ 12, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2), закрыто 10; красный флаг
+  `DB-04` — ДА (`TD-006`/`TD-024` заблокированы); лог —
+  `build/debt/2026-12-21-check.log`.
+- Push не выполнялся (`D-07`); правки других сессий (SPEC-W/BUG 0067,
+  bench/0087) не включались.
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — TD-011: word-aware перенос редактора и ширина 79 (паритет pi)
+
+- Продолжение закрытия долга частями (`TD-011`, остаток BUG 0037 §9):
+  `editorWrapLine`/`editorVisualRows` в `internal/tui/layout.go` переведены
+  на word-aware перенос как в pi `wordWrapLine` (разрыв после последнего
+  пробела перед словом, CJK-границы, принудительный разрыв длинного слова);
+  ширина мягкого переноса — `cols-1` (`editorWrapWidthFor`, 79 на 80
+  колонках: колонка резервируется под курсор конца строки), виртуальная
+  пустая строка для точной ширины снята; применено в `editor.go`
+  (`editorWrapWidth`/`moveUp`/`moveDown`), `tui.go` и `regular.go`.
+- Тесты: `internal/tui/editor_word_wrap_test.go`
+  (`TestEditorVisualRowsWordWrap` — 7 кейсов, эталон получен из pi
+  `wordWrapLine`; `TestEditorWrapWidthReservesCursorColumn`;
+  `TestSoftWrapWordAwareUpDown`), обновлены `TestSoftWrap*`/
+  `TestWrapEditorInputCursorPositions`; `go test ./internal/tui -count=1`
+  PASS; tmux `UI-067` PASS, обновлены `UI-003`/`UI-041` (79+21, курсор 21),
+  `UI-030` нормализует перенесённый промпт; `make tui-tmux-check` —
+  58/58 PASS (`build/tui-tmux/report.json`).
+- Документы: `TD-011` ЗАКРЫТ (доказательство, `debt_check.py --update`),
+  `SPEC-T` §2.1.4 (ширина `cols-1`/правила переноса), журнал BUG 0037 §12,
+  протокол `doc/ai/qa/0047.editor-word-wrap.md`, `TUI-CHECKS.tsv` (`UI-067`),
+  SKILL (`UI-001..067`), `0001.tui-pi-parity.md`.
+- Push не выполнялся (`D-07`); правки других сессий (SPEC-W/BUG 0067,
+  bench/0087) не включались.
+
+## 2026-12-21 [Пн] (AI-ассистент) <pi-bug0068> — BUG 0068: ретрай header-таймаута streaming-ответа (ADR-0040, D-129)
+
+- По указанию Автора: «Заведи BUG - почему сессия we 20261221-184
+  прервалась»; «Поясни еще про D-115. Какие варианты? Я думаю надо
+  увеличивать период и достигнув некоторого максимального значения
+  продолжать ретраить...»; «Компромис звучит логично. На всякий случай
+  изучи как это сделано в pi и opencode»; «С учетом анализа кода
+  opencode и pi, моих предложений и твоих выводов оформи ADR, закрой
+  BUG».
+- Разбор сессии `20261221-184611-93fee49c0663` (строка 437
+  `run-outcome`): `llm: request failed: stream response header timeout
+  after 1m30s` на 78-м шаге, 77 steps/89 tool_calls, причина —
+  `TimeoutError{Op:"stream response header"}` при `ResponseHeaderTimeout`
+  90 с и запрет повтора `Retryable` для `TimeoutError` по `D-115`;
+  `Retryable` также проверял `context.DeadlineExceeded` до `TimeoutError`
+  (у `TimeoutError` `Unwrap` = deadline).
+- Анализ аналогов: `pi 1.10.0` (`httpIdleTimeoutMs` 5 мин = header/body
+  idle и provider timeout; агентский retry до 3 повторов 2с→4с→8с cap 60с;
+  provider-level maxRetries=0), `opencode 2.6.6` (`headerTimeout` 5 мин,
+  `chunkTimeout` 15 мин, retry 2с→10с до 10 попыток, timeout до 3
+  повторов, `retryAfterMs` до 15 мин); оба не растят таймаут по попыткам.
+- Решение ADR-0040/`D-129` (уточняет `D-115`): ретраить только
+  `TimeoutError{Op:"stream response header"}` до первой дельты;
+  эскалация `min(2×предыдущий, timeout.headerMaxMs)`, по умолчанию
+  `timeout.headerMaxMs=300000` (90→180→300 с), лимит `retry.maxRetries`
+  (2 по умолчанию, 3 попытки ≈9,5 мин worst-case), backoff/context
+  сохранены; `stream idle` и ошибки после дельт — без повтора.
+- Реализация: `internal/llm/timeout.go` (per-attempt override через
+  `withHeaderTimeout`/`headerTimeoutOverride`, `ResponseHeaderTimeout` и
+  `TimeoutError.Budget`), `internal/llm/retry.go` (`HeaderMaxTimeout`,
+  `nextHeaderTimeout`, `Retryable`, `MessagesStream`), `internal/llm/defaults.go`
+  (`DefaultHeaderMaxTimeout`); `internal/config` (`TimeoutConfig.HeaderMaxMs`,
+  `DefaultLLMHeaderMaxMs`, валидация, `pi_setup.go`, `tree.go`, `source.go`,
+  `unknown.go`, `aliases.go`, `docs_gen.go`); `internal/cmd/limits.go`
+  (`llmHeaderMaxTimeoutFromConfig`, проводка в `newProviderClient`).
+- Тесты: `stream_timeout_test.go` — `TestHeaderTimeoutRetryable`,
+  `TestNextHeaderTimeout`, `TestRetryClientHeaderTimeoutEscalatesAndSucceeds`,
+  `TestRetryClientHeaderTimeoutCapsAndStops`,
+  `TestHeaderTimeoutRetryAllProviders`, `TestTimeoutErrorNotRetryable`;
+  обновлены config/cmd/tui тесты `timeout.headerMaxMs`; `go test
+  ./internal/llm ./internal/config ./internal/cmd ./internal/tui -count=1`
+  PASS; `go test ./internal/llm -race -count=1` PASS; артефакты
+  `build/bugs/0068/` (`session-20261221-184-excerpt.txt`,
+  `llm-timeout-behavior.txt`, `test-header-timeout.txt`,
+  `test-llm-race.txt`).
+- Документы: ADR-0040 + реестр ADR, `D-129` в `DECISIONS.md`,
+  `REQ-LLM-010`, `doc/manual/manual.{ru,en}.md`, `TRACE-MAP.tsv`/`TRACE.tsv`,
+  `EVIDENCE.tsv`, `CONFIG-SURFACE.tsv`, `doc/ai/qa/0048.llm-header-timeout-escalation.md`,
+  `TD-010` ЗАКРЫТ (сводка `debt_check.py --update`: активный 15,
+  закрыто 12), BUG 0068 ИСПРАВЛЕН; `AGENT-LOG.md`/`STATE.md`; README
+  пакетов `internal/config`/`internal/llm` перегенерированы `make readme`.
+- Push не выполнялся (`D-07`); правки других сессий (bench/0087,
+  SPEC-W/BUG 0067) не включались и не коммитились.
+
+## 2026-12-21 [Пн] (AI-ассистент) <config-invariant> — инвариант `INV-CFG-002`, TD-028, план 0090
+
+- По указанию Автора: «Все опции конфигурационных файлов для просмотра и
+  редактирования ДОЛЖНЫ быть доступны через команду TUI и CLI.
+  Доказательство от противного: markers раздела redaction не доступны.
+  Зафиксируй в спецификации. Запиши в тех.долг. Открой план устранения
+  замечания».
+- Зафиксировано в SPEC: `INV-CFG-002` (`doc/SPEC/SPEC.md` §3) — полная
+  достижимость каждого листа схемы каждого конфигурационного файла для
+  чтения/записи/сброса через CLI и TUI (путь/дерево/эквивалентная
+  операция), без тупиков автодополнения; ссылка в `REQ-CFG-009`; в
+  `SPEC-W` — `W-REQ-13` (точечная форма вложенных путей, дерево/`TAB` до
+  листа) и `W-INV-06`. `TRACE-MAP.tsv`/`TRACE.tsv`/`EVIDENCE.tsv`:
+  `INV-CFG-002` — `FAIL` с контрпримером.
+- Воспроизведённый контрпример: `we redaction markers`/`/redaction markers`
+  → ошибка (`unknown operation`); `/config redaction ` + TAB предлагает
+  `markers` → `prefix`, но `/config redaction markers prefix` падает
+  (нужен `redaction.markers.prefix`); тот же класс у `limits.*`/`output.*`/
+  `ui.*`; `redaction.yaml` (`projects.<workspace>.policy`) не адресуем
+  путём; ручные `we config redaction.markers.prefix` и дерево `/config`
+  работают; `CONFIG-SURFACE.tsv` устарела.
+- Заведены `TD-028` (ОТКРЫТ, P2; `debt_check.py --update`: активный 16,
+  красный флаг — существующие TD-006/TD-024 и >3) и план
+  `doc/ai/plans/0090.plan-config-option-accessibility.md` (ЧЕРНОВИК:
+  S0 — SPEC, S1 — TUI-автодополнение вложенных путей, S2 — доступ к
+  листьям `redaction.*`/`redaction.yaml` через команду `redaction`
+  (вариант A/B — решение Автора), S3 — гейт покрытия листьев, S4 —
+  тесты/QA, S5 — документация); обновлены `doc/ai/plans/README.md`,
+  `doc/ai/STATE.md`.
+- Проверки: `go run ./tools/spectrace -root . -check` PASS (249 строк,
+  FAIL=1 — `INV-CFG-002`); `debt_check.py --check` — только `DB-04`
+  (красный флаг существующего долга); `make blanklines-check` PASS.
+- Push не выполнялся (`D-07`); правки других сессий (bench/0087,
+  SPEC-W/BUG 0067, TD-005) не включались и не коммитились.
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — TD-005: канон грамматики `redaction policy`, гейт SPEC-W (BUG 0067)
+
+- Закрыт `TD-005` (P1, BUG 0067): восстановлена нормативная грамматика
+  без глаголов `get`/`set`/`show` (ADR-0034 §2.4/§2.4b, `D-122`,
+  `SPEC-W` `W-REQ-07`/`W-INV-01`):
+  - CLI `we redaction policy [ask|mask|send] [--scope user|project]`
+    (`internal/cmd/redaction.go`): без аргументов — показать; `set`/
+    `show`/`get`/`bogus` — код 2 с подсказкой
+    `use: we redaction policy [ask|mask|send] [--scope user|project]`,
+    без записи; лишний аргумент — код 2.
+  - TUI `/redaction policy [ask|mask|send] [session|project|global]`
+    (`internal/tui/config_menu.go`): без аргументов — показать; значение
+    без области открывает picker области (`session|project|global`, по
+    умолчанию `global`, `TAB`/стрелки/`Enter`, `Esc` — без записи); явная
+    область применяется сразу; глаголы отклоняются с подсказкой канона;
+    мёртвая ветка picker значения удалена; completion
+    `/redaction policy ` → `ask|mask|send`, после значения — области.
+  - Справка/реестр TUI/manual RU+EN/FAQ (RU+EN)/man/SPEC-D §2.4b/SPEC.md
+    `REQ-TUI-037`/TRACE/`UI-061`/`TUI-DISCOVERABILITY-MATRIX.tsv` —
+    приведены к канону.
+- Введён гейт дрейфа `make command-map-check` (`internal/cmd/command_map_test.go`,
+  цель добавлена в `make check`): сверка `W-TREE-CLI`/`W-TREE-TUI` с
+  `builtinApplets()`/`fileCommandSpecs` и `command_registry.go`, операции
+  файловых команд в дереве, `W-BIND` §5.1 с Go-структурами (`go/ast`:
+  поле/тип, динамические ключи как тип значения map), запрет форм с
+  глаголами у `redaction policy` в справке/реестре/руководствах/man/
+  SPEC-D/V/W, отказ `get`/`set` для 8 файловых команд (CLI код 2, TUI
+  отказ без исполнения; `auth set` — каноническая операция).
+- Проверки: `go test ./internal/cmd ./internal/tui -count=1` PASS;
+  `make command-map-check` PASS; `make tui-tmux-check` 58/58 PASS
+  (обновлённый `UI-061`); `make go-check` PASS (включая `e2e`/`E2E-015`);
+  `commands-check`/`confdocs-check`/`man-check`/`docs-i18n-check`/
+  `glossary-check`/`trace-check`/`arch-check`/`code-docrefs`/
+  `blanklines-check`/`scaffold-check`/`sast-gate`/`secdev-check`/
+  `safe-go-scan` (53/271 без ухудшения)/`fuzz-smoke`/`tui-pty-check`/
+  `cli-pty-check` PASS; `debt_check.py --update` — активный долг 15
+  (ОТКРЫТ 11, В РАБОТЕ 2, ЗАБЛОКИРОВАН 2) на момент закрытия, 16 после
+  регистрации `TD-029`; `DB-04` красный флаг остаётся
+  (`TD-006`, `TD-024` заблокированы, 16 > 3).
+- Протокол `doc/ai/qa/0049.command-grammar-canonical.md`; BUG 0067 —
+  ИСПРАВЛЕН; артефакты `build/debt/td005-go-test.log`,
+  `build/debt/td005-command-map.log`, `build/debt/td005-tui-tmux-report.json`.
+- Правки параллельной сессии `<config-invariant>` (`INV-CFG-002`, `TD-028`,
+  план 0090) включены в рабочий итог как есть (`D-08`), не откатывались.
+- Push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <config-invariant> — аудит `INV-CFG-002` по всем параметрам
+
+- По указанию Автора: «Замечание. ПРоверить инвариант для ВСЕХ
+  параметров».
+- Проверены все 267 листьев-опций `config.BuildMenuTree()` (config 136,
+  keys 64, models 31, mcp 13, permissions 17, trust 3, auth 3; из них 62
+  шаблонных) + `redaction.yaml` + проектные аналоги: `MenuSource.Get/Set/
+  Unset`, CLI `we <branch> <path>[/<value>]/unset`, TUI `/branch ...`,
+  цепочка TUI-автодополнения `TAB`, интерактивное дерево, проектные
+  `--path`/`--scope project`, операции redaction/mcp.
+- Результаты (артефакты: протокол `doc/ai/qa/0050.config-invariant-audit.md`,
+  матрица `doc/ai/qa/CONFIG-INVARIANT-AUDIT.tsv`, 274 строки):
+  - прямой путь CLI/TUI — 266/267 (отказ `config:models` — коллизия с
+    retired branch `models`; `unset`/`show config:models` работают),
+    `MenuSource.Get` 267/267, полная запись/сброс 240, `OP_ONLY` 19,
+    `SET_RESTRICTED` 5, `UNSET_RESTRICTED` 2;
+  - TUI-автодополнение: достижимы 119/267, тупики 148/267 — 85 вложенных
+    листьев config (сегменты через пробел vs точечный путь: `redaction.*`
+    9, `limits.*` 13, `sessions.*` 8, `retry.*` 8, `compaction.*` 7,
+    `extensions.*` 7, `output.*` 7, `terminal.*` 7, `timeout.*` 4,
+    `branchSummary.*` 4, `paths.*` 3, `tools.*` 3, `images.*` 2,
+    `markdown.*` 2, `ui.*` 1), 62 шаблонных (`models` 28, `permissions`
+    16, `mcp` 13, `auth` 3, `trust` 2; литеральные `<name>`/`<id>`/
+    `<provider>`/`<workspace>`/`rules[]`, дерево тоже не раскрывает
+    экземпляры), 1 коллизия;
+  - `redaction.*` (9 листьев) недоступны через `we redaction`/`/redaction`;
+    корень команды не открывает дерево; `redaction.yaml`
+    (`projects.<workspace>.policy`) не адресуем; операции покрывают только
+    текущий workspace; `Usage` TUI содержит неподдерживаемый `<path>`;
+  - проектные аналоги: `.we/config.yaml`/`.we/models.yaml` — CLI `--path`
+    работает, TUI не адресует; `.we/mcp.yaml` — CLI add/remove/enable/
+    disable/expose с `--scope project` работают, `edit` не знает `--scope`,
+    пути только глобальные; `.we/permissions.yaml` — только чтение
+    (`loadProjectLocal`), команды записи нет;
+  - сопутствующее: TUI `/mcp enable|disable|expose|probe|call|login|logout`
+    и `/permissions mode` отклоняются (нет узлов в дереве при наличии в
+    CLI/`W-TREE`); `CONFIG-SURFACE.tsv` устарела.
+- Документы: план `0090` обновлён (аудит §2, решения §5 — коллизия
+  `config:models`, вариант A/B redaction, статус проектных аналогов,
+  whitelist производных листьев; S1–S6 расширены), `TD-028` дополнен,
+  `TRACE-MAP.tsv`/`TRACE.tsv`/`EVIDENCE.tsv` (`INV-CFG-002` FAIL с
+  аудитом), `STATE.md`, `doc/ai/plans/README.md`.
+- Проверки: `go run ./tools/spectrace -root . -check`; `debt_check.py
+  --check`; `make blanklines-check`, `make scaffold-check`,
+  `make docs-i18n-check`, `make glossary-check` — см. ниже/прогон.
+- Push не выполнялся (`D-07`); правки параллельной сессии (TD-005/BUG 0067,
+  bench/0087) не откатывались и не смешивались с этим отчётом.
+
+## 2026-12-21 [Пн] (AI-ассистент) <config-invariant> — решения `D-130`, план 0090 готов
+
+- По указанию Автора: «Какие нужны решения автора? Давай решим, чтобы
+  план был готов».
+- Приняты решения `D-130` (`doc/ai/quality/DECISIONS.md`):
+  1) `config:models` — pi-алиас `enabledModels`: канонический путь
+     `config:enabledModels`/`/config enabledModels`, `models` — только
+     входной YAML-алиас (сливается в эффективный список, нормализуется
+     при записи), из дерева/`configScalarKeys`/листа `W-BIND`
+     удаляется; `we config models`/`/config models` сохраняют
+     retired-branch hint без исполнения;
+  2) `redaction` — вариант A (ADR-0034 без изменений): 9 листьев
+     `config.yaml:redaction.*` адресуются командой `config`
+     (`/config redaction.markers.prefix` с рабочим `TAB`), команда
+     `redaction` владеет `redaction.yaml`: путь
+     `projects.<workspace>.policy`, дерево файла (корень TTY/TUI,
+     `W-REQ-02`) и операции `status|policy|reset|preview`; `we redaction
+     markers` — ошибка с подсказкой `use: we config redaction.markers.*`;
+  3) проектные аналоги: `.we/config.yaml`/`.we/models.yaml`/`.we/mcp.yaml`
+     — общие опции `--path FILE` (`config`/`models`/`mcp`, включая
+     корень/дерево) и `--scope project [--project <ws>]` (`mcp`, включая
+     `edit`) в CLI и TUI; `.we/permissions.yaml` — read-only исключение
+     (`W-REQ-14`);
+  4) whitelist `W-REQ-14`: operation-only/read-only (`models:last-model`,
+     `models:default-ref`, 16 полей правил permissions, `trust...updated`,
+     `auth...type`, `permissions:version`, `trust:version`),
+     `config:telemetry` (только false/сброс), обязательные поля
+     (`providers.<name>.api`, `mcp...url|command` — валидация, не пробел);
+  5) TUI/CLI паритет операций: в дерево/TUI — `mcp:enable|disable|expose|
+     probe|call|login|logout`, `permissions:mode`; `command-map-check`
+     сверяет операции; `CONFIG-SURFACE.tsv` — историческая, живая матрица
+     `CONFIG-INVARIANT-AUDIT.tsv`. Новый ADR не требуется.
+- Документы: `SPEC.md` `INV-CFG-002` (исключения/`W-REQ-14/15`);
+  `SPEC-W` `W-REQ-13` (алиас `models`, шаблоны), `W-REQ-14` (whitelist),
+  `W-REQ-15` (проектные `--path`/`--scope`), W-INV-06, W-TREE `redaction`
+  путь, W-BIND-примечание `models`; `DECISIONS.md` `D-130`; план `0090`
+  — ГОТОВ К ИСПОЛНЕНИЮ (§5 решения, §6 S0–S6 без вариантов, критерий);
+  `TD-028` (решение/журнал), `doc/ai/plans/README.md`, протокол `0050`
+  (§5.2 решения), `STATE.md`, `EVIDENCE.tsv`/`TRACE-MAP.tsv`/`TRACE.tsv`.
+- Проверки: `go run ./tools/spectrace -root . -write/-check`;
+  `debt_check.py --update/--check`; `make blanklines-check`,
+  `scaffold-check`, `docs-i18n-check`, `glossary-check`, `commands-check`,
+  `command-map-check`, `idea-check`, `man-check`, `code-docrefs` — PASS
+  (см. прогон).
+- Push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <bug0069> — BUG 0069: автоподсветка команд в транскрипте TUI, отложено в `TD-029`
+
+- По указанию Автора 2026-12-21 («При отображении текста в окне журнала
+  комнды (типа /config или /redaction) подсвечиваются. Даже, если это
+  вывод утилит… Подсвечивать нужно команды в тех сообщениях, кторые
+  выводят комнады (например справка или подсказки TUI, но не вывод LLM).
+  Заоди BUG с подтверждением, запишем пока в техдолг»; уточнение
+  «То есть: автоматическая подкраска ключевых слов - плохая идея»)
+  заведён `doc/ai/bugs/0069.transcript-keyword-highlight-all-output.md`
+  (ОТКРЫТ, P3) и запись `TD-029` в `doc/ai/debt/TECH-DEBT.md`.
+- Первопричина: `internal/tui/transcript.go:1052` (`appendTranscriptRow`)
+  безусловно вызывает `highlightHintLine` для каждой строки транскрипта
+  (LLM/пользователь/инструмент/сервис), а `internal/tui/tui.go:424-444`
+  ищет `strings.Contains` без границы токена и без учёта вида элемента —
+  `foo/config/bar` получает подсветку `/config`, `/redaction`, `/help`,
+  `/models`, `we models|auth|config` красятся в произвольном тексте;
+  `/help` и подсказки должны подсвечиваться (`REQ-TUI-025`); происхождение
+  `b4bff65` (2026-12-20) → `8a1d653`, не апстрим.
+- Подтверждение: временный unit-тест `TestRepro0069` (исходник
+  `build/bugs/0069/repro-test.go.txt`, из дерева удалён), команда
+  `go test ./internal/tui -run TestRepro0069 -v -count=1` → FAIL:
+  SGR `\x1b[38;5;45;1m` в assistant/service/user/tool-выводе, контроль
+  `/help` подсвечен; артефакт `build/bugs/0069/repro-before.txt`.
+- Исправление не выполнялось (отложено в `TD-029` по указанию Автора);
+  обновлены `doc/ai/STATE.md`, `doc/ai/debt/TECH-DEBT.md` (запись +
+  журнал, сводка пересчитана `debt_check.py --update`: активно 16,
+  только существующие `DB-04`).
+- Push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — TD-009: S4 плана 0084 (HTTP-таймауты MCP, частичный текст, Outcome в HTML, живой прогон TUI)
+
+- Закрыт `TD-009` (P2, S4 плана 0084; остатки BUG 0046/0055). Короткие
+  подзадачи делегированы субагенту на модели `bigpc-q4/qwen4-35b-a3b`
+  (инвентаризация HTTP-клиентов/таймаутов, путей частичного текста и
+  `Outcome`); выводы проверены по коду и подтверждены тестами.
+- HTTP-клиенты: `pkg/mcp/http.go` — убран суммарный
+  `http.Client.Timeout` (резал SSE): заголовки ограничены
+  `Transport.ResponseHeaderTimeout`, JSON-тело — суммарным таймером,
+  поток — idle-таймаутом (`idleTimeoutReader`, сброс на каждый `Read`,
+  `mcp: http stream idle timeout after …`); внутренний конструктор
+  `startHTTPWithTimeout` для тестов; тесты `pkg/mcp/http_timeout_test.go`
+  (`TestHTTPClientSSELongerThanTimeout` — SSE с heartbeat дольше бюджета
+  клиента доставляется целиком; `TestHTTPClientSSEIdleTimeout`;
+  `TestHTTPClientJSONResponseTimeout`; `TestHTTPClientHeaderTimeout`).
+  probe/doctor/ext hosts — короткие запросы, без изменений; `pkg/mcp`
+  без ретраев (fail-closed).
+- Частичный текст при обрыве: `internal/core/agent_model.go`
+  (`callProvider` возвращает маскированный `rawText` и показанный
+  `shownText`, при ошибке декодер сбрасывается), `internal/core/agent.go`
+  (`partialResult` — маскированное сообщение ассистента в историю,
+  финальный `EventTurnEnd`, `Result.Text` = частичный текст, ошибка
+  возвращается), `internal/cmd/run.go` (stdout/JSON `message: partial`
+  перед ошибкой), `internal/tui/tui.go` (`onEvent` не теряет
+  `EventTurnEnd` после отмены контекста); регрессы
+  `TestRun_ProviderErrorKeepsPartialText`,
+  `TestMainRunStreamAbortKeepsPartialText`,
+  `TestAbortCommitsPartialAssistantText`.
+- `Outcome` в HTML-экспорте: `internal/session/html.go` (`outcome: <reason>
+  (steps=…, tool_calls=…, retries=…)[: error]`, без импорта `core`);
+  `we doctor` — намеренно без изменений; тест
+  `TestSessionExportHTMLIncludesOutcome`.
+- Живой длинный прогон TUI: tmux 100x30, реальный провайдер
+  `bigpc-q4/qwen4-35b-a3b`, 3 хода; на 2-м ходе `Esc` во время потока
+  (`Working 271.1tok/s`) — частичный текст (920 символов) остался в
+  транскрипте, в JSONL маскированное сообщение ассистента (запись 4) и
+  `run-outcome` `{"reason":"user_aborted","error":"llm: read stream:
+  context canceled"}` (запись 8), следующий ход `DONE` (запись 6/9);
+  HTML-экспорт содержит `outcome: completed (…)`; артефакты
+  `build/debt/td009-live/`.
+- Документация: `doc/manual/manual.{ru,en}.md` (частичный текст и `outcome`
+  в HTML), план 0084 (S4 ВЫПОЛНЕНО, статус ВЫПОЛНЕНО), BUG 0046/0055 §9,
+  протокол `doc/ai/qa/0051.http-partial-outcome-live.md`, `STATE`,
+  `TECH-DEBT` (сводка пересчитана: активный долг 15, `DB-04` — только
+  `TD-024` + 15 > 3).
+- Проверки: `go test ./internal/core ./internal/cmd ./internal/session
+  ./pkg/mcp -count=1` PASS; `go test ./internal/tui -run
+  'TestAbortCommitsPartialAssistantText|TestFinishExecError…'` PASS (в
+  общем дереве параллельная сессия ведёт WIP-тест
+  `thinking_tab_width_test.go`, к TD-009 не относится); `make build`
+  PASS; живой прогон PASS.
+- Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <ext-beep-pip> — хуки `subagent_start`/`subagent_end` и «пип» расширения `beep` (D-131, план 0091)
+
+- Указания Автора: «Да, хочу один короткий сигнал при завершении работы
+  субагента. Реализуй данное расширение (в репозитории проекта и в
+  домашнем каталоге we). Проведи тест, запусти пару субагентов и я хочу
+  услышать одиночные "пип"». До этого проверено (временный пробный тест,
+  удалён; артефакт `build/beep-probe/probe.log`): при 2 последовательных
+  и 2 параллельных субагентах `paplay` вызывался ровно один раз — на
+  `agent_settled` главного агента (события субагентов в расширения не
+  доставлялись), «два тона» — это один двойной `beep.wav`.
+- Контракт (`SPEC-D` §5.6, `D-131`): `Agent.subagentCall`
+  (`internal/core/agent.go`) возвращает sink субагента при
+  `SubagentEvents != nil || ExtensionEvent != nil` и эмитит
+  `subagent_start`/`subagent_end` в `Options.ExtensionEvent` вне
+  `subagentEmitMu`; payload `agent_id`/`agent_role`/`id`/`parent_id`/
+  `role`/`model`/`depth`/`status`/`step`/`max_steps`, у `subagent_end` —
+  `usage`; работает и в `we run` без JSON-потока (`SubagentEvents == nil`),
+  и для вложенных субагентов через основной sink; `Options.ExtensionEvent`
+  doc обновлён.
+- Расширение `extensions/beep` 0.2.0 (`main.lua`, `manifest.yaml`,
+  `README.md`): хуки `agent_settled` (прежний двойной тон, `beep.wav`) и
+  `subagent_end` (один тон 880 Гц 0,16 с — `pip.wav`, 14 156 байт, параметр
+  `pip_relpath`); `play(kind)`, `ensure_sound(kind, param, generator)`,
+  `beep_test` `{"sound":"subagent"}`; копия установлена в
+  `~/.we/ext/beep` (`we ext lint`/`test` PASS); `~/.we/ext-state/beep.json`
+  дополняется `pip_relpath` при следующем старте (fallback уже в defaults).
+- Тесты: `pkg/ext/beep_extension_test.go` (`TestBeepExtensionSubagentEndEvent`,
+  `TestBeepExtensionInvokeSubagentPip`, `pip.wav` размер/SHA-256
+  `7eb89e76…`, манифест/register/defaults с `subagent_end`/`pip_relpath`),
+  `internal/core/subagent_events_test.go` (`TestRun_SubagentExtensionHooks`),
+  `internal/cmd/ext_events_test.go` (`TestRunSubagentExtensionEvents` —
+  полный `we run` с mock-провайдером, ролью и субагентом; `testEventHookList`
+  дополнен), `internal/cmd/ext_sound_test.go` (`subagent_end` → `pip.wav`),
+  `e2e/sound_test.go` + фикстура `e2e/testdata/sound-notify` (`subagent_end`
+  → `pip.wav`, `E2E-017`: субагентный прогон — 2 вызова `paplay`:
+  `pip.wav` до `beep.wav`), `doc/ai/qa/E2E-MATRIX.tsv` (`E2E-017`).
+- Живой прогон: `build/ext-beep-pip/run_demo.sh` — `we run` (mock-провайдер,
+  роль `helper`, два последовательных субагента `agent`, расширение —
+  установленная копия `~/.we/ext/beep` через symlink, реальный `paplay`,
+  PulseAudio): вывод `[tool] agent` ×2 + `all done`, создан
+  `/run/user/1000/pip.wav` (14 156 байт); слышны два одиночных «пип» и
+  финальный двойной сигнал; лог `build/ext-beep-pip/live.log`.
+- Документы: `SPEC-D` §5.6 (события/payload/semantics), `doc/manual/extensions.{ru,en}.md`,
+  `.agents/skills/we-ext-sound-notify/SKILL.md`, `TRACE-MAP.tsv`/`TRACE.tsv`
+  (`REQ-EXT-001`, `REQ-AGENT-005`), `DECISIONS.md` `D-131`, план
+  `0091.plan-subagent-ext-events-beep.md`, `plans/README.md`, `STATE.md`.
+- Проверки: `go test ./pkg/ext ./internal/core ./internal/cmd ./e2e`
+  профильные PASS; `make blanklines-check` PASS; `spectrace -write`
+  (250 строк; FAIL=1/PARTIAL=1 — чужие WIP `INV-CFG-002`/`REQ-TUI-037`,
+  не наши); полный `make check` — см. ниже.
+- Остаток: коалесценции одновременных параллельных субагентов нет (в Lua
+  нет часов) — по одному «пипу» на субагента; звук для
+  `error`/`timeout` отдельно не выделен. Push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — TD-016: остаток `DISC-12..17` интерактивной обнаруживаемости TUI (план 0083 S1/S3, `REQ-TUI-037`)
+
+- Закрыт `TD-016` (P2, план 0083 S1/S3). Аудит до фикса: `DISC-12/13`
+  (`get`/`set`) уже отклоняются канонической подсказкой (`ADR-0034`,
+  `W-REQ-07`/`W-INV-01`) и в completion не предлагаются — строки матрицы
+  были просрочены; `DISC-14` голый `/config unset` давал
+  `error: usage: /config unset <path>`, а completion после `/config unset `
+  предлагал 69 токенов детей ветки (операции `show/validate/reload` и
+  секции) вместо 136 сбрасываемых листьев `configScalarKeys`; `DISC-15`
+  голый `/auth set|login` — usage-ошибку; `DISC-16` `/mcp add|edit|remove`
+  и `DISC-17` `/permissions allow|deny|revoke` — ошибки ядра
+  (`server name is required`, `tool name is required`, `rule id or tool name
+  is required`).
+- Код (TUI-слой, без изменений DTO/ядра/архитектуры, CLI не менялся):
+  `internal/tui/command_picker.go` — `pickerSource`/`openValuePicker` на
+  машинерии `configMenuState`/`pkg/menu` (`TAB`/`Shift+Tab` — цикл, ввод —
+  фильтр/свободное значение, `Enter` — применить, `Esc` — отмена без
+  записи), `openAuthProviderPicker` (провайдеры из `configProviderItems` +
+  свободное имя → существующий `startAuthHiddenInput`),
+  `openOperationPicker` (`/mcp add` — имя + endpoint → `mcp:add`;
+  `/mcp edit|remove` — выбор сервера из `Choices("mcp:servers")`;
+  `/permissions allow|deny` — `permissionToolChoices`; `/permissions
+  revoke` — правила из `perm.Service.List`, project-file исключены),
+  `unsetMenuTree`/`openUnsetMenu` — дерево `config.yaml`, обрезанное до
+  сбрасываемых листьев (`Enter` — сброс). `internal/tui/config_menu.go` —
+  поля `unsetMode`/`pickApply`/`pickCancel`/`pickHeader`, `configMenuEnter`
+  (сброс вместо редактирования в `unsetMode`), `configMenuInputValue`
+  (`pickApply`), `cancelMessage` (сообщения отмены picker'ов),
+  `configMenuPanelLines` (префикс/скрытие пути/подсказка `Enter unset`),
+  `handleFileCommand` (голые формы), `completeFileArgs`/`unsetLeafItems`
+  (после `<команда> unset ` — только сбрасываемые листья, без
+  операций/секций/шаблонов). `internal/config/source.go` — экспортирован
+  `ConfigOptionKeys()` (отсортированные ключи `configScalarKeys`).
+- Тесты (`internal/tui/discoverability_test.go`):
+  `TestFileCommandCompletionNeverOffersGetSetVerbs` (DISC-12/13: completion
+  всех файловых команд не предлагает `get`/`set`, голые глаголы падают
+  fail-closed с каноном без записи), `TestConfigUnsetPickerInteractive`,
+  `TestConfigUnsetPickerLineMode`,
+  `TestConfigUnsetCompletionOnlyUnsettableLeaves`,
+  `TestAuthProviderPickerInteractive`, `TestMCPOperationPickersInteractive`,
+  `TestPermissionOperationPickersInteractive`; 6 из 7 падают ДО фикса
+  (проверено временным откатом `config_menu.go` к `be24f03` и удалением
+  `command_picker.go`, затем файлы восстановлены) и проходят ПОСЛЕ.
+- tmux: `scripts/tui-tmux-test.py` — новый `UI-068` (следующий свободный
+  ID; существующие не перенумерованы): голые `/config unset` (фильтр +
+  `Enter`, `Esc` без записи), `/auth set` (`Esc`; `/auth set local` —
+  скрытый ввод, секрет не на экране), `/permissions allow` (9 инструментов,
+  `Tab`+`Enter`), `/permissions revoke` (существующее правило), `/mcp add`
+  (имя + endpoint), `/mcp remove` (выбор сервера); `doc/ai/qa/TUI-CHECKS.tsv`
+  (`UI-068`, `auto`), `.agents/skills/we-tui-testing/SKILL.md`
+  (`UI-001..068` + раздел «Интерактивная обнаруживаемость»);
+  `python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux
+  --no-compare-pi` — 59/59 PASS.
+- Документы: `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv` (`DISC-01..18` —
+  PASS, канонические команды, реальные тесты/чеки), `doc/SPEC/SPEC.md`
+  (`REQ-TUI-037` — строка «Проверка»), `SPEC-T` §5.3b (голые формы →
+  выбор/ввод), `TRACE-MAP.tsv`/`TRACE.tsv` (`REQ-TUI-037` — PASS,
+  `make trace`), `doc/ai/quality/EVIDENCE.tsv` (`REQ-TUI-037` — PASS),
+  `doc/manual/manual.{ru,en}.md` + `FAQ.md`, план 0083 (ВЫПОЛНЕНО, S1/S3,
+  §5.3), `TECH-DEBT` (TD-016 ЗАКРЫТ + журнал), `STATE`, протокол
+  `doc/ai/qa/0054.tui-discoverability-disc12-17.md`.
+- Проверки: `gofmt -l -s internal pkg cmd tools` — пусто;
+  `make blanklines-check commands-check command-map-check docs-i18n-check
+  trace-check confdocs-check code-docrefs` — PASS; `go test ./internal/tui
+  ./internal/config ./internal/cmd -count=1` — PASS; `make scaffold-check`
+  — PASS (`UI-001..068`); `make index` — индекс обновлён (1037 файлов);
+  `debt_check.py --check` — только `DB-04` (`TD-024` заблокирован;
+  активный долг 13 > 3), `DB-01/02/03` нет; `make glossary-check`
+  (RU/EN-абзац без разрыва код-спанов), `make arch-check`, `make sast-gate`,
+  `make secdev-check`, `make safe-go-scan` (храповик не ухудшен) — PASS;
+  README пакетов `internal/config`/`internal/tui` перегенерированы
+  (`make readme-check` — 3 чужих пакета `core/session/mcp` остаются
+  устаревшими из коммита `be24f03`, к TD-016 не относятся).
+- Остаток: `DISC-18` (`/trust`) без изменений; голые `/mcp unset`,
+  `/permissions unset`, `/models unset` по-прежнему требуют путь (листья
+  шаблонные — `INV-CFG-002`/TD-028, план 0090); `/mcp add` ведёт имя и
+  endpoint, остальные поля — явной формой. Push не выполнялся (`D-07`).
+
+- По сообщению Автора («BUG. Цвет вертикальных линий разделения истории и
+  футера (промпта) на вкладке субагентов не совпадает с цветом на главном
+  окне. Нужно выровнять.») исправлен BUG 0071: разделительная линейка
+  наблюдения (`─ expand ─…`/`─ hide ─…`) и верхняя линейка панели промпта
+  (`─ prompt ─…`) красились `footer`-токеном (общий цикл покраски
+  `footerLines` и явный `Paint(..., s.footerCode(), ...)`), тогда как
+  линейки редактора main красятся `rule`-токеном (`SPEC-T` §2.1.4,
+  `REQ-TUI-004`).
+- Код: `internal/tui/tui.go` (`renderRawAt`) — разделитель наблюдения
+  пакуется в `Paint(..., s.ruleCode(), s.colors)`, верхняя линейка панели
+  промпта красится `s.ruleCode()`; формат/позиция/hit-зоны/plain не
+  менялись.
+- SPEC/ADR: `doc/SPEC/SPEC.md` (`REQ-TUI-034`, `REQ-TUI-035`) и
+  `doc/SPEC/SPEC-T-tui-pi-parity.md` (§2.1.9 б/д) — цвет линеек `rule`
+  темы (как линейки редактора §2.1.4); `doc/ai/adr/0026-subagent-observation.md`
+  синхронизирован; `doc/ai/qa/TUI-CHECKS.tsv` (`UI-047`) дополнен
+  ожиданием цвета; `scripts/tui-tmux-test.py` (`UI-047`) сверяет
+  SGR разделителя с линейкой редактора main (`rule_fg_codes`,
+  `capture-pane -e`).
+- Регресс: `internal/tui/subagent_test.go`
+  `TestSubagentSeparatorRuleUsesEditorRuleColor` (main-линейка,
+  `expand`, `prompt`, `hide` на теме с `rule != footer`); до фикса FAIL
+  (проверено временным откатом `tui.go`), после PASS; `go test
+  ./internal/tui -count=1` — PASS.
+- Документы: `doc/ai/bugs/0071.subagent-separator-rule-color.md`.
+  Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <tui-newline-keys> — BUG 0072/0073: `Ctrl+Enter` и `\`+Enter дают новую строку в редакторе TUI
+
+- Вопрос Автора: «Почему в we не передается сочетание Ctrl+ENTER? Это
+  проблема we или эмулятора терминала?» → «У меня работает Alt+ENTER,
+  хотя в подсказке Ctrl+ENTER. Смущает только неверная подсказка».
+- BUG 0072 (`REQ-TUI-012`): `ctrl+enter` декодировался
+  (`parseEscapeKeySequence`: `13;5u`/`27;5;13~` → `ctrl+enter`), но не
+  был привязан (`defaultKeybindings["tui.input.newLine"]` =
+  `shift+enter`, `ctrl+j`) и молча терялся в `handleKeyName`; подсказки
+  не упоминали `Ctrl+Enter`; поздний ответ Kitty-протокола
+  (`CSI ? <flags> u`) отбрасывался, а `applyLatePaletteResponses` поднимал
+  `kittyKeys` без `KeyProtocolEnable`. Фикс: дефолт `tui.input.newLine`
+  дополнен `ctrl+enter`, подсказки/справка/golden/SPEC/руководства
+  обновлены (правка Автора в рабочем дереве, включена как есть),
+  добавлен `enableLateKeyProtocol` (`lifecycle.go:78-87`) и распознавание
+  позднего ответа в `dispatchEscape` (`editor.go:1661-1666`).
+- BUG 0073 (`REQ-TUI-012`): `\`+Enter (обход терминалов без
+  `Shift+Enter`) был заявлен в SPEC, но не реализован — `tui.input.submit`
+  отправлял ввод. Фикс: `backslashLineContinuation` (`editor.go:1066-1091`),
+  вызов в ветке `tui.input.submit` (`editor.go:1272-1276`): завершающая
+  обратная косая черта заменяется переносом с одним снимком undo,
+  отправки нет; `\` в середине строки сохраняет семантику `Enter`.
+- Тесты: `internal/config/keybindings_test.go` (`TestDefaultNewLineBindingIncludesCtrlEnter`,
+  `TestNormalizeKeyNameCtrlEnter`), `internal/tui/editor_semantics_test.go`
+  (`TestCtrlEnterInsertsNewline`, `TestBackslashEnterContinuesLine`),
+  `internal/tui/terminal_protocol_test.go` (`TestLateKittyReplyEnablesKeyProtocol`,
+  декодирование `13;5u`/`27;5;13~`). Падение ДО подтверждено временным
+  откатом (дефолт без `ctrl+enter`; отключённые `backslashLineContinuation`
+  и распознавание позднего ответа) — FAIL, после возврата PASS.
+- Документы: `doc/ai/bugs/0072.tui-ctrl-enter-newline.md`,
+  `doc/ai/bugs/0073.tui-backslash-enter-newline.md`;
+  `doc/SPEC/SPEC.md` (`REQ-TUI-012`), `SPEC-T` §2.1.4/§5.3,
+  `SPEC-C` (редактор) — `Ctrl+Enter` (правка Автора);
+  `doc/manual/manual.{ru,en}.md` — клавиши новой строки, `Alt+Enter`
+  (легаси ESC+CR против `app.message.followUp` в терминалах с
+  клавиатурным протоколом); `doc/ai/qa/TUI-CHECKS.tsv` (`UI-069`),
+  `.agents/skills/we-tui-testing/SKILL.md` (диапазон `UI-001..069`).
+- Проверки: `go test ./internal/config ./internal/tui -run
+  'TestDefaultNewLineBindingIncludesCtrlEnter|TestNormalizeKeyNameCtrlEnter|TestCtrlEnterInsertsNewline|TestBackslashEnterContinuesLine|TestLateKittyReplyEnablesKeyProtocol|TestParseEscapeKeySequenceKittyEventTypes'
+  -count=1` — PASS; `gofmt -l -s internal pkg cmd tools` — пусто;
+  `make blanklines-check` (563 файла), `make scaffold-check`,
+  `make docs-i18n-check`, `make glossary-check`, `make trace-check`
+  (250 строк), `make commands-check` (33 команды), `make index-test` —
+  PASS. `make index` пересобран (`doc/ai/index/*` оставлены в дереве: в
+  них попадает параллельный WIP `internal/idx`). В дереве есть чужой WIP
+  (инструмент `idx`: `internal/idx`, `internal/tools/idx.go`,
+  `internal/perm/service.go`, `internal/cmd/*`), из-за него падают
+  `make code-docrefs` (`internal/cmd/help.go` ссылается на `doc/ai/index`)
+  и `TestApprovalTrustMenuFlowAndManageMenu`/`TestPermissionOperationPickersInteractive`
+  (число правил/инструментов изменилось) — к этому изменению не относится
+  и не исправлялось. `make readme-check`: устарели `internal/core`,
+  `internal/session`, `internal/tools`, `pkg/mcp`, `internal/idx` — тоже
+  чужой WIP (`internal/tui`/`internal/config` в списке нет).
+- Внешнее ограничение (не дефект `we`): в терминале без клавиатурного
+  протокола (Kitty `CSI >7u`/`modifyOtherKeys`) `Ctrl+Enter` приходит тем
+  же байтом CR, что и `Enter`; `Alt+Enter` в таком терминале приходит как
+  `ESC+CR` и трактуется как `shift+enter` (новая строка, `editor.go:1489`),
+  а в терминале с протоколом — как `alt+enter` (`app.message.followUp`).
+  `Ctrl+J` работает всегда.
+- Остаток: живая проверка в терминале с Kitty-протоколом не выполнялась
+  (tmux 3.5 с `extended-keys off` модификатор не передаёт) — N/R,
+  unit-покрытие есть. `go test ./internal/tui -count=1` в дереве содержит
+  чужой WIP (новый инструмент `idx`, `internal/perm/service.go`) и падает
+  на `TestApprovalTrustMenuFlowAndManageMenu` — к этому изменению не
+  относится. Push не выполнялся (`D-07`).
+
+- По замечанию Автора («Работает только Alt+Enter. Справка вводит в
+  заблуждение: `Enter submit, Shift+Enter/Ctrl+J/Ctrl+Enter newline…`»)
+  бриф стартового экрана и `/help` сокращены до терминально-независимых
+  клавиш: `Enter submit, Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit`
+  (`internal/tui/tui.go:1879-1884`, `pkg/i18n/i18n.go` `welcome.brief`,
+  `help.editor_keys` EN/RU) и `Ctrl+J=newline (\+Enter too)` в `/help`;
+  `Shift+Enter`/`Ctrl+Enter` из брифа убраны — они работают только там,
+  где терминал передаёт модификатор (Kitty keyboard protocol или
+  `modifyOtherKeys`), и остаются в `/hotkeys` (фактические привязки),
+  SPEC и руководствах RU/EN с оговоркой; `Alt+Enter` в терминалах без
+  клавиатурного протокола приходит как `ESC+CR` и даёт новую строку, а в
+  терминалах с протоколом — `app.message.followUp`. Golden-кадры
+  пересобраны (`UPDATE_GOLDEN=1 go test ./internal/tui -run TestGoldenFrames`).
+  Проверено живьём (tmux 3.5a): `Ctrl+J` даёт новую строку, `Alt+Enter`
+  (`ESC+CR`) — тоже; `Shift+Enter`/`Ctrl+Enter` в tmux с
+  `extended-keys off` неотличимы от `Enter`. Заведён вопрос Автору:
+  если `Ctrl+J` не работает и в его терминале — клавишу перехватывает
+  терминал/IDE (например, VS Code), это внешнее ограничение; проверить
+  можно `\`+Enter (работает всегда) и `/hotkeys`. Push не выполнялся
+  (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <tui-exit-banner-blank> — пустая строка перед баннером в exit-транскрипте (`D-133`)
+
+- Замечание Автора: «При завершении работы и выводе банера, перед банером
+  не хватает пустой строки». Первопричина: `filterExitTranscriptLines`
+  отбрасывает ведущие пустые строки, а `formatFullscreenExitOutputMode`
+  печатал транскрипт сразу после выхода из alternate screen — баннер
+  прилипал к строке приглашения оболочки.
+- Код: `internal/tui/tui.go` — `formatFullscreenExitOutputMode` пишет
+  ведущий `"\r\n"` перед непустым exit-транскриптом (режим `transcript`);
+  режим `resume-hint` не изменён.
+- Тест: `TestFullscreenExitOutputLeadingBlankLineBeforeBanner`
+  (`internal/tui/components_test.go`) — проверяет ровно одну ведущую
+  пустую строку и неизменность `resume-hint`; до фикса FAIL (проверено
+  временным откатом), после PASS.
+- Документы: `doc/SPEC/SPEC-T-tui-pi-parity.md` §2.2,
+  `doc/ai/quality/DECISIONS.md` `D-133`.
+- Проверки: `go test ./internal/tui -run 'TestFullscreenExitOutput' -count=1`
+  и `-run 'TestFullscreenExitOutput|TestPI' -count=1` PASS;
+  `gofmt -l` пусто; `make blanklines-check` PASS (555 файлов).
+  Полный `go test ./internal/tui -count=1` падает только на чужом WIP
+  `TestApprovalTrustMenuFlowAndManageMenu` (новый инструмент `idx`) —
+  к этому изменению не относится.
+- Push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — TD-018: индекс рабочего пространства `we` (`internal/idx`, `we idx`, инструмент `idx`, `we idx mcp`; план 0088)
+
+- Закрыт `TD-018` (P1, план `0088` S1–S5 в объёме `we`). Сделано:
+  `internal/idx` (stdlib: Go AST-объявления `go/parser`/`go/ast`,
+  md/txt/man заголовки/секции, карта пакетов; JSON-кэш `schema_version=1`
+  вне git `${XDG_CACHE_HOME:-~/.cache}/we-idx/<hash>.json`, файл 0600,
+  каталог 0700, атомарная запись, `O_NOFOLLOW`, лимиты; симлинки,
+  двоичные файлы и секретные файлы не индексируются, редакция
+  PEM/токенов/`password|secret|token|api_key|authorization`/`Bearer`);
+  автосвежесть `LoadFresh` по размеру+`mtime`+git HEAD с инкрементальной
+  пересборкой; CLI `we idx build|check|stats|search|sym|refs|file|map|docs|mcp`
+  (`--root`/`--json`/`--limit`, `--maps` → `doc/ai/index`), справка и
+  дерево `SPEC-W`; read-only инструмент агента `idx` (схема, лимиты,
+  `IsError`, `no matches`, `read-all`/`all`/dir-гранты в `internal/perm`,
+  `internal/core`, TUI/config choices); stdio MCP `we idx mcp`
+  (JSON-RPC 2.0: `initialize` с эхом `protocolVersion`,
+  `notifications/initialized`, `ping`, `tools/list`, `tools/call`,
+  7 инструментов, `isError`, коды `-32700/-32600/-32601/-32602`); строка
+  и JSON-поле `we doctor` состояния кэша; удалён `tools/weidx`,
+  `make index` → `we idx build --maps`, `make index-test` →
+  `go test ./internal/idx`; скилы `context-index`/`index-search` и
+  `AGENTS.md` переписаны на `we idx`.
+- Спецификация: `REQ-IDX-001..006`, `REQ-SEC-052`, `AC-IDX-001`;
+  `SPEC.md` §4.7, `SPEC-D` §2.3/§2.4d, `SPEC-F` §2.3/§3, `SPEC-H`,
+  `SPEC-Q`, `SPEC-R`, `SPEC-W`, `TRACE-MAP.tsv`/`TRACE.tsv` (PASS),
+  `doc/ai/quality/EVIDENCE.tsv`; руководства RU/EN, FAQ, man `we.1`/
+  `we.ru.1`.
+- Тесты: `internal/idx` (фикстуры Go+md, симлинки, секреты, права кэша
+  0600/0700, `O_NOFOLLOW`, свежесть правка/добавление/удаление, git HEAD,
+  `TestPerformanceGuards` 201 080 строк, `TestServeMCPProtocol`,
+  `TestMCPWithClient` через `pkg/mcp`, `TestInspectStates`),
+  `internal/cmd` (`TestMain_IdxCLI/Help/MCP`, `TestMain_DoctorIdxState`),
+  `internal/tools` (`TestBuiltinIdxTool*`), `internal/perm`/`internal/core`
+  (read-only класс, обновлены счётчики read-all/all).
+- Замеры (протокол `doc/ai/qa/0055.workspace-index.md`): «до» (`weidx`)
+  0,257 с/826 903 Б/5100 decls/490 docs/34 pkgs, CLI p95 37,7 мс; «после»
+  (P1 `we`) 0,178 с/1 602 028 Б/1045 files/5172 decls/4632 sections/490
+  docs/36 pkgs, CLI медиана 23,7 мс p95 51,5 мс, in-process медиана
+  17,8 мс p95 45,45 мс (≤50 мс — PASS); стенд 200 тыс. строк: сборка
+  35 мс, кэш 125 881 Б, p95 7,96 мс; полнота `refs` ≥ grep-базы 5/5.
+- Гейты: `gofmt -l -s internal pkg cmd tools` — пусто;
+  `go test ./internal/idx ./internal/tools ./internal/perm ./internal/core
+  ./internal/config ./pkg/mcp -count=1` PASS;
+  `go test ./internal/cmd -run 'TestMain_Idx|TestMain_DoctorIdx'` PASS;
+  `go test -race ./internal/idx -count=1` PASS; `make blanklines-check`
+  (555 файлов), `trace-check`, `confdocs-check`, `docs-i18n-check`,
+  `glossary-check`, `man-check`, `commands-check`, `command-map-check`,
+  `code-docrefs`, `secdev-check`, `sast-gate`, `safe-go-scan`,
+  `readme-check`, `index-test` — PASS; `debt_check.py --check` — только
+  существующие DB-04 (TD-024, активный долг 12 > 3); `make check` доходит
+  до `debt-check` и останавливается на этих DB-04; `go vet`/`go test ./...`
+  по всему дереву упирается только в чужой WIP-артефакт другой сессии
+  `build/metric-order/stage` (`undefined: session`) — к TD-018 не
+  относится; `internal/tui`, `e2e`, `pkg/mcp`, `internal/idx`,
+  `internal/cmd`, `tui-tmux-check` (59/59) — PASS.
+- Остаток: S4/S5 вне репозитория `we` — A/B агента с индексом/без
+  (протокол плана 0087, `TD-017`), пилоты P2…P5 (удаление локальных
+  индексаторов, замеры, `AGENTS.md`/скилы, отчёт `ai-rnd`) и adoption
+  opencode/pi/codewhale — `TD-019` (в работе; честно, не выполнялось в
+  этом репозитории). Push не выполнялся (`D-07`).
+
+## 2026-12-21 — README: удалены списки «ключевых слов для поиска»
+
+- Запрос Автора: убрать из README ключевые слова для поиска — поисковые
+  системы расценивают такой список как спам.
+- Изменение (минимальный дифф): удалены разделы «Ключевые слова для поиска»
+  (`README.md`) и «Search keywords» (`README.en.md`); остальной текст не
+  менялся.
+- Гейты: `make docs-i18n-check scaffold-check blanklines-check` — PASS;
+  `git diff --stat` — только два README (20 удалений).
+- Остаток: нет. Push не выполнялся (`D-07`).
+
+## 2026-12-21 — README: добавлен ASCII-баннер проекта со слоганом
+
+- Запрос Автора: поместить в README баннер (в т.ч. слоган).
+- Изменение (минимальный дифф): в `README.md` и `README.en.md` сразу после
+  заголовка добавлен блок кода с баннером `WE` и строкой слогана
+  `We Extend the commons`; содержимое блока побайтно совпадает с
+  `icon/we-ascii.txt` (plain-вариант баннера из `version.Banner(false)`,
+  `D-52`); остальной текст не менялся.
+- Гейты: `make docs-i18n-check scaffold-check glossary-check
+  blanklines-check` — PASS (fences=62, links=34, broken=0).
+- Остаток: нет. Push не выполнялся (`D-07`).
+
+## 2026-12-21 — README: лёгкое SEO-описание и alt-текст эмблемы
+
+- Запрос Автора: добавить лёгкое SEO-описание в README (без списков ключевых
+  слов — поисковики читают такой список как спам).
+- Изменение (минимальный дифф): в `README.md`/`README.en.md` под баннером
+  добавлена одна строка естественного описания проекта (что, на чём,
+  провайдеры, ключевые возможности) и изображение эмблемы
+  `icon/we-icon.svg` с осмысленным alt-текстом (RU/EN); остальной текст не
+  менялся.
+- Гейты: `make docs-i18n-check scaffold-check glossary-check
+  blanklines-check` — PASS (links=36, broken=0).
+- Остаток: метаданные репозитория GitHub (About/Topics) — вне дерева,
+  `gh` в среде нет; выполняет Автор вручную. Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — критерий паритета с pi (`D-134`), аудит команд pi 1.10.0, синхронизация пилотов ai-rnd
+
+- По вопросу Автора «У нас нет полного паритета по командам с pi? Нужно
+  обсудить объем паритета…» проведён аудит по установленному pi 1.10.0
+  (`pi --help`, help подкоманд, `dist/core/slash-commands.js`, `dist/
+  extensions`, `docs/{settings,cli,rpc-commands}.md`) против `we`
+  (`--help`/подкоманды, реестр TUI, `SPEC-W`/`SPEC-T`/`SPEC-C` §5,
+  `PARITY.tsv`): `doc/ai/research/0020.parity-scope-pi-commands.md`.
+- Автор подтвердил формулу (ответ «1») — зафиксировано `D-134`:
+  паритет = паритет **возможностей**, не имён команд; паритет через
+  более единообразную форму (`/settings`→`/config`+команды файлов,
+  `/hotkeys`→`/keys list`, `/login|/logout`→`/auth`, `pi install`→
+  `we install` `.we-pack` по `D-48`) = `match`; отсутствие возможности
+  в принципе — `planned`/`accepted`/`out-of-scope`, но не `match`;
+  объявленный в схеме ключ/команда без реализации — дефект «форма без
+  возможности». Обновлены `SPEC-C` §5, `SPEC-T` §4.2.
+- Находки аудита: A — паритет (CLI-опции pi 42/42; `auth`/`mcp` шире;
+  `remove/uninstall/list`; 18 одноимённых TUI-команд; `/settings`,
+  `/hotkeys`, `/login|/logout`, `/mcp`; `mcp`/`tool_search`); B —
+  осознанно вне 0.0.1 (`/share`, `/bug`, `/llama` — `D-49`; расширенные
+  RPC — `D-108`; канал обновлений `we update` — `P-038 accepted`;
+  npm/git-пакеты — `D-48`; Windows-`powershell`; pi-специфичные
+  `notices.*`/`cacheWarming`/`transport=websocket`/
+  `compaction.modelOverrides`/`sessionShareDestination`); C — реальные
+  пробелы: мёртвые pi-совместимые ключи `config.yaml` (`packages`,
+  `extensions.paths/sources/catalogs/enabled/disabled/
+  defaultPermissions`, `paths.extensionDir` — принимаются/валидируются,
+  но рантайм их не использует; проверено `we config extensions.paths …`
+  → `we ext list` → `no extensions found`), `skills`/`prompts`/`themes`
+  и флаги `--skill/--prompt-template/--theme/--no-*` применяются только
+  в `we tui`, `we run` их игнорирует; skills не анонсируются модели;
+  `codemode` pi-расширения нет. Списки B/C и классификация строк
+  `PARITY.tsv` — на решении Автора (ответ ожидается).
+- Синхронизация пилотов ai-rnd (pull/commit/push по указанию Автора):
+  `we` — `284d72d` (TD-018) + поздний `43ddc2b`, push `origin/develop`;
+  `clear-ssh` — pull `409660f5..e16b5a27`, `make index` пересобран,
+  коммит `9fde8322`, push в `github` и `origin`; `aurora-ns220` —
+  коммит `d2fb847` (`doc/18`, ChangeLog/TODO/INDEX/17/bugs README), push;
+  `cnet` — pull подтянул новые коммиты; `xlog` — локальная `main`
+  разошлась с переписанным remote, backup-бранч `backup-local-20261221`
+  и `reset --hard origin/main` (60f9d1a); `ai-rnd`, `cterm`,
+  `hello-android` — актуально/чисто.
+- Push: `we` `develop` отправлен (`D-07` — по явному указанию Автора на
+  push после каждого закрытого пункта долга).
+
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — паритет с pi: класс B — `out-of-scope` (`D-135`), класс C — реализован
+
+- Ответы Автора: «п.2 Если мы пока что-то не берем, то не берем вообще.
+  Не копим тех.долг. п.3 твои предложения берем» — зафиксировано `D-135`
+  (`DECISIONS.md`): класс B фиксируется `out-of-scope` (не «вне 0.0.1»,
+  не `planned`, не тех.долг): `/share`, `/bug`, `/llama` (`D-49`),
+  расширенные RPC (`D-108`), канал обновлений (`P-038`), npm/git/URL
+  источники пакетов (`D-48`), Windows-`powershell`, pi-специфичные
+  `notices.*`/`cacheWarming`/`transport=websocket*`/
+  `compaction.modelOverrides`/`sessionShareDestination`, `codemode`
+  (нужен JS/TS-рантайм, у `we` нет Node по `D-48`; `tool_search` закрывает
+  отложенные MCP-инструменты).
+- Класс C реализован (субагент `opencode-go/deepseek-v4.1-flash` по
+  инвентаризации `bigpc-q4/qwen4-35b-a3b`, проверено гейтами):
+  - `internal/config/resources.go` — `EffectiveAgentDir`,
+    `EffectiveExtensionDir`, `ResolveResources` (локальные `packages` с
+    `package.json` `pi`-манифестом/глобами/фильтрами/`autoload`,
+    `extensions.paths/sources/catalogs`, предупреждения о нелокальных
+    источниках), `NormalizeDefaultPermissions`/`ApplyDefaultPermissions`.
+  - `internal/resources/resources.go` — общий резолвер ресурсов для
+    `we run` и `we tui` (config/пакеты/discovery/флаги/`--no-*`),
+    `ExpandCommand`, `SkillCatalog`.
+  - `pkg/ext`: `Skill.DisableModelInvocation` (`disable-model-invocation`),
+    `ExtensionEnabled` (config `extensions.enabled/disabled` + state),
+    boolean `fs` capability.
+  - `internal/core`: `Options.Skills`/`SkillCatalogEntry`, блок
+    `<available_skills>` в system prompt (`buildSystemPrompt`/`NewAgent`/
+    `PreviewRequest`), только при наличии `read`-инструмента.
+  - `internal/{cmd,tui}`: discovery/`ext list`/`ext_runtime`/MCP/TUI/
+    doctor используют разрешённые каталоги, пакеты и фильтры; `we run`
+    грузит skills/prompts/themes и разворачивает `/template args` и
+    `/skill:<name> args` в text/json/rpc; `we doctor` показывает
+    каталоги/пакеты/счётчики/предупреждения; тема — только интерактивный
+    TUI (справка уточнена).
+  - `PARITY.tsv`: `P-038` → `out-of-scope`; новые `P-040..P-049` —
+    `match` (P-040 CLI-поверхность pi, P-041 24 TUI slash-команды,
+    P-045 pi-совместимые ключи ресурсов, P-046 каталог skills),
+    `out-of-scope` (P-042 `/share`/`/bug`, P-043 `/llama`, P-044 RPC,
+    P-047 `codemode`, P-048 npm/git/URL источники, P-049 Windows
+    `powershell` и pi-специфичные настройки); `make parity` — ok
+    (rows=49 match=42 accepted=0 out=7).
+  - Документация: `SPEC-C` §5 (`D-134`/`D-135`), `SPEC-D`, `SPEC-T`,
+    `manual.{ru,en}.md`, README пакетов (`make readme`), протокол
+    `doc/ai/qa/0056.parity-gaps-class-c.md`; `STATE`, `AGENT-LOG`.
+  - Проверки: `go test ./internal/config ./internal/resources
+    ./internal/cmd ./internal/tui ./internal/core ./pkg/ext -count=1` —
+    PASS; `gofmt`, `make blanklines-check commands-check command-map-check
+    docs-i18n-check trace-check confdocs-check code-docrefs man-check
+    readme-check parity` — PASS.
+- Push: `we` `develop` отправлен (`D-07` по указанию Автора).
+
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — TD-019 закрыт: доступ других агентов к индексу `we` (план 0089 S4–S5)
+
+- Закрыт `TD-019` (P1): субагент `opencode-go/deepseek-v4.1-flash` по
+  инвентаризации `bigpc-q4/qwen4-35b-a3b` выполнил S4/S5 плана 0089,
+  проверено мной по файлам/артефактам/гейтам.
+- S4: `doc/manual/manual.{ru,en}.md` — подразделы «Подключение других
+  агентов (opencode, pi, codewhale)» (MCP-сниппеты: pi `mcp.json` с
+  `exposure: direct`, opencode `mcp.servers.weidx`, codewhale `mcp.json`)
+  и «Навигация по репозиторию (шаблон)»; `ai-rnd/templates/NAVIGATION.md`
+  (+ Makefile, REGULATION §7.5/таблица C, `doc/ai/DOCS-INVENTORY.txt`,
+  `templates/AGENTS.md`); разделы «Навигация по репозиторию» добавлены в
+  `AGENTS.md` пилотов cterm, cnet, clear-ssh, xlog, aurora-ns220
+  (+ ChangeLog.ai в aurora-ns220 по правилу репозитория).
+- S5 (живой замер, пилот `cterm`, модель `opencode-go/deepseek-v4.1-flash`):
+  adoption 3/3 — pi 1 вызов `mcp__weidx__symbol`, opencode 1 вызов
+  `weidx.symbol` (Code Mode), codewhale 1 успешный `mcp_weidx_symbol`
+  (после ошибки имени инструмента и `tool_search`), все ответили верно
+  `pkg/fyneterm/widget.go:294`; A/B на pi (3 вопроса × 3 варианта):
+  A (индекс+инструкция) — 3/3, шаги 2,00, tool calls 1,00, 21 448 токенов;
+  B (`--no-mcp --no-context-files`) — 3/3, 2,33, 1,33, 4 829; C (только
+  инструкция, `--no-mcp`) — 0 вызовов индекса, 2/3, 23 801. Вывод: индекс
+  уменьшает шаги и повышает точность, но при n=1 и малом репозитории
+  токенов больше (схемы MCP + AGENTS.md) — зафиксировано в протоколе как
+  вывод, не как долг; инструкция без MCP не переключает модель на CLI.
+  Артефакты `build/debt/td019-live/` (не коммитятся); пользовательские
+  конфиги агентов (~/.pi/agent/mcp.json, ~/.config/opencode/opencode.jsonc,
+  ~/.codewhale/mcp.json + `[extension_host] node` ≥22.19) вне git.
+- Протокол `doc/ai/qa/0057.index-other-agents.md`; план 0089 — ВЫПОЛНЕНО,
+  `plans/README.md`; `TECH-DEBT.md` TD-019 ЗАКРЫТ + журнал, сводка
+  пересчитана (`debt_check.py --update`: активный 11, `DB-04` — TD-024 и
+  11 > 3); `STATE.md`.
+- Доп. исправление: в коммит `d97bbff` (D-135) не попали файлы `pkg/ext`
+  (`skills.go`, `state.go`, `lua.go`, `state_filter_test.go`, README) —
+  добавлены отдельным коммитом; также включена правка `ChangeLog`
+  (опечатка, правка Автора) как есть (`D-08`).
+- Проверки: `make blanklines-check docs-i18n-check trace-check man-check
+  readme-check commands-check command-map-check parity glossary-check` —
+  PASS; коммиты и push в `origin/develop`, пилоты и `ai-rnd` — отдельными
+  коммитами и push (по указанию Автора).
+
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — передача контекста перед пересборкой/перезапуском `we`
+
+- По указанию Автора («Сохрани конткест, хочу передапустить we после
+  пересборки»; «После перезапуска мы должны продолжить устранять тех.долг
+  до конца с использованием субагентов») контекст сохранён в рабочих
+  документах:
+  - `doc/ai/STATE.md` — новый раздел «Текущий контекст (передача сессии
+    2026-12-22, перед пересборкой/перезапуском `we`)»: где мы (ветка/
+    коммиты/чистое дерево/`bin/we` пересобран), что сделано в сессии
+    (`TD-005`, `TD-009`, `TD-016`, `TD-018`, `TD-019`, `D-134`/`D-135`,
+    паритет класса C, синхронизация пилотов), текущий техдолг (активно 11,
+    FIFO, блокеры/решения Автора), договорённости «как работать дальше»
+    (продолжать закрывать техдолг до конца с субагентами
+    `opencode-go/deepseek-v4.1-flash` + локальная `bigpc-q4/qwen4-35b-a3b`
+    для мелких задач, по одному пункту, `commit && push` после каждого,
+    гейты, окружение агентов/MCP/моделей), обновлены шапка (`Стадия`,
+    `Push`).
+  - `TODO.md` — актуализирован под текущий техдолг (убраны закрытые
+    `TD-016`/`TD-019`, добавлены `TD-017`, `TD-023`, `TD-028`, `TD-029`,
+    `TD-026`/`TD-027`/`TD-013` и ждущие решения Автора `TD-014`/`TD-020`/
+    `TD-021`/`TD-024`).
+- `make build` — `bin/we` пересобран из `develop` (см. `./bin/we
+  version`); `make index`/гейты — PASS; сводка долга — активный 11
+  (`DB-04`: `TD-024` заблокирован, 11 > 3).
+- Push: `we` `develop` отправлен.
+
+## 2026-12-22 [Вт] (AI-ассистент) <docs-md01> — `make docs`: исправлено `MD-01` (ложное срабатывание чекера на переносе абзаца) в `manual.ru.md`; дефект 0079
+
+- Повод — сообщение Автора: `make docs` завершается с
+  `MD-01 /tmp/build-docs.XXXX/manual.md:469: list after paragraph without
+  blank line`, `build-docs.sh: WARN: failed: manual.* (MD-01)`,
+  `make: *** [Makefile:271: docs] Ошибка 2`.
+- Первопричина (подтверждена): `doc/manual/manual.ru.md:469-470` — абзац
+  таймаутов/ретраев перенесён по ~78 колонкам так, что строка 470
+  начинается с `2) с backoff/отменой; …` (продолжение фразы «…в пределах
+  `retry.maxRetries` (по умолчанию 2)»). `scripts/build-docs.sh` прогоняет
+  каждый собранный md через `../ai-rnd/tools/check-md-lists.py`, а его
+  эвристика (`^\d+[.)]\s+` после строки абзаца) видит здесь нумерованный
+  список без пустой строки перед ним. EN-руководство и остальные md
+  сборки чистые (`findings=0`).
+- ДО: `python3 ../ai-rnd/tools/check-md-lists.py --check
+  doc/manual/manual.ru.md` → `MD-01 doc/manual/manual.ru.md:469: list
+  after paragraph without blank line`, `md-list-check: files=1,
+  findings=1`, exit 1 (то же на извлечённом HEAD-блобе
+  `git show HEAD:doc/manual/manual.ru.md`).
+- Исправление (минимальный дифф, 2 строки одного абзаца; чекер, гейт и
+  Makefile не менялись): `2)` перенесено на строку 469
+  (`…пределах `retry.maxRetries` (по умолчанию 2)`), строка 470
+  начинается со `с backoff/отменой; …`; смысл, RU-формулировки и ширина
+  строк (76/66) сохранены, `manual.en.md` не правился.
+- ПОСЛЕ: чекер по `manual.{ru,en}.md`, `extensions.{ru,en}.md`,
+  `doc/release/*.md` → `md-list-check: files=8, findings=0`, exit 0;
+  `make docs` → exit 0, `build-docs.sh: done: 8 file(s) in
+  dist/docs/0.0.1`, `man pages copied: dist/docs/0.0.1/man`, строк
+  `WARN:`/`MD-01` в выводе нет (grep — 0).
+- Гейты: `make docs-i18n-check` — ok (pairs=4, markdown=3, man=1,
+  headings=140, fences=76, tables=24, links=36, keys=362, manifest=4),
+  `man-check` — ok (EN+RU), `blanklines-check` — ok (573 files),
+  `glossary-check` — PASS (docs=61, rules=9), `scaffold-check`,
+  `commands-check`, `parity-check`, `trace-check`, `code-docrefs`,
+  `secdev-check`, `sast-gate`, `safe-go-scan` (errors=0),
+  `arch-check`, `config-matrix-check`, `textual-toolcall-check`,
+  `idea-check` — PASS.
+- `make check` целиком — код 2, но не из-за правки: `debt-check` —
+  предсуществующий красный флаг `DB-04` (`TD-024` заблокирован, активный
+  долг 8 > 3; `doc/ai/debt/TECH-DEBT.md` в HEAD `b1178ed`, не менялся);
+  в первом прогоне был также транзиентный сбой `command-map-check`
+  (`TestCommandMapOperationParity`: `fileCommandSpecs "redaction"`,
+  `config host operation init/path/migrate/reset/edit`) от чужих
+  незакоммиченных правок в `internal/cmd`/`pkg/menu` — при повторном
+  прогоне и отдельно `make command-map-check` PASS.
+- Оформление: дефект
+  `doc/ai/bugs/0079.manual-ru-md01-list-false-positive.md` (статус
+  ИСПРАВЛЕН, регресс — штатный гейт `make docs` + чекер, ДО/ПОСЛЕ).
+- Обобщаемый урок (кандидат на возврат в `ai-rnd`, сам `ai-rnd` не
+  правился): эвристика `check-md-lists.py` даёт ложное срабатывание,
+  когда перенос абзаца ставит в начало строки `N)`/`N. ` как продолжение
+  фразы; предложено учитывать незавершённость предыдущей строки
+  (незакрытая скобка/отсутствие знака конца фразы) — отдельным изменением
+  по регламенту `ai-rnd`.
+- Push не выполнялся (по указанию Автора и `D-07`); `agents/STATUS` —
+  координация, `dist/` — в `.gitignore`.
+
+## 2026-12-22 [Вт] (AI-ассистент) <index-maps> — гейт `make index-check`: карты `doc/ai/index` соответствуют дереву (`REQ-IDX-007`), обновление карт, заголовки front matter (протокол QA 0059)
+
+- Повод — сообщения Автора: «Почему `DOCS.txt` устарел? Как этого
+  избежать в будущем?» → «Сделай. Исправь на будущее. Готовь передать
+  урок к ~/work/ai-rnd. Потом commit && push в оба проекта».
+- Причина устаревания: карты `doc/ai/index/{PACKAGES,DOCS,README}.txt`
+  пересобирались только вручную (`make index` = `we idx build --maps`),
+  гейта свежести не было (`index-test` — юнит-тесты `internal/idx`,
+  `we idx check` проверяет кэш вне git, `pre-commit` — только размер
+  пака), а строки `# commit:`/`built:` в шапке делали пересборку всегда
+  «грязной» → обновление батчем (`docs(index): …`) и забывалось.
+  Замер: 501 запись в `DOCS.txt` при 452 отслеживаемых md — отсутствовали
+  5 документов (`bugs/0076…0079`, `qa/0058`), 11 устаревших `LINES`
+  (`AGENT-LOG.md` 6375→6558, `manual.ru.md` 1523→1577, `SPEC.md`
+  2208→2234, `STATE.md` 3330→3370, …), `PACKAGES.txt` перегенерирован
+  (staged) без `DOCS.txt`; у 8 скилов `TITLE` = `---` (YAML front matter).
+- Сделано:
+  - `internal/idx/build.go`: `WriteMaps` разделён на `RenderMaps(idx) Maps`
+    (рендер в памяти) + запись; новый `CheckMaps(root, idx)` — сверка
+    карт с файлами `doc/ai/index` без записи, игнорируя `# commit:`/`built:`
+    (`normalizeMapHeader`), строки `doc/ai/index/<файл>: missing|out of date`.
+  - `internal/idx/build.go`: `parseDocFile` пропускает ведущий блок YAML
+    front matter (`---` … `---`) — заголовки скилов в `DOCS.txt` стали
+    осмысленными.
+  - `tools/indexmaps` (новый): `go run ./tools/indexmaps -root .` — код 0
+    (карты соответствуют дереву), 1 (дрейф + подсказка `make index`),
+    2 (ошибка); `main_test.go`, `README.md`/`README.txt` (godocmd /
+    `go doc -all`).
+  - `Makefile`: цель `index-check` (в `.PHONY` и в зависимостях `check`).
+  - `doc/SPEC/SPEC.md`: `REQ-IDX-007 (MUST)`; `doc/SPEC/TRACE-MAP.tsv`
+    (строка `REQ-IDX-007 PASS`) и `doc/SPEC/TRACE.tsv` (`spectrace -write`);
+    `doc/SPEC/SPEC-D-interfaces.md` (пункт «Карты `doc/ai/index/`»);
+    `doc/SPEC/README.md` (таблица проверок); `AGENTS.md` §5
+    (`make index-check`).
+  - Карты обновлены: `make index` — `1085 files, 5404 decls, 508 docs,
+    38 packages`.
+- Проверки: ДО — `go run ./tools/indexmaps -root .` → `PACKAGES.txt: out
+  of date`, `DOCS.txt: out of date`, код 1; ПОСЛЕ — `make index-check` →
+  `indexmaps-check: ok (static maps match the tree)`, код 0;
+  `go test ./internal/idx ./tools/indexmaps ./internal/cmd -run
+  'TestCheckMaps|TestFrontMatterTitle|TestMain_Idx|TestBuildAndQuery'
+  -count=1` — PASS; `make trace-check blanklines-check code-docrefs
+  scripts-check index-test` — PASS; `gofmt -l`/`go vet` — чисто.
+- Протокол: `doc/ai/qa/0059.index-maps-gate.md`.
+- Урок для `ai-rnd`: «генерируемый артефакт без гейта свежести
+  деградирует молча» — передан в `ai-rnd` отдельным изменением.
+- Push: `we` `develop` (по указанию Автора).

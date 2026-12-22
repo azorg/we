@@ -179,6 +179,8 @@ const (
 	DefaultSearchMaxLines = 200
 	// DefaultLLMTimeoutSeconds is the default provider HTTP timeout in seconds.
 	DefaultLLMTimeoutSeconds = 90
+	// DefaultLLMHeaderMaxMs is the default cap for escalated stream header timeout in milliseconds.
+	DefaultLLMHeaderMaxMs = 300000
 	// DefaultExtensionTimeoutSeconds is the default extension start/invoke timeout.
 	DefaultExtensionTimeoutSeconds = 5
 	// DefaultSessionMaxTokens means no per-session token cap.
@@ -285,8 +287,12 @@ const (
 	BranchTrust = "trust"
 	// BranchAuth maps to auth.yaml.
 	BranchAuth = "auth"
+	// BranchRedaction maps to redaction.yaml.
+	BranchRedaction = "redaction"
 )
-    Branch names are the seven top-level configuration/state files.
+    Branch names are the top-level configuration/state files; config.yaml,
+    models.yaml, keybindings.yaml, mcp.yaml, permissions.yaml, trust.yaml and
+    auth.yaml form the static menu tree, redaction.yaml has a dynamic tree.
 
 const RedactionPolicyFileName = "redaction.yaml"
     RedactionPolicyFileName stores user-owned project-scope redaction policies.
@@ -302,6 +308,7 @@ var BranchFiles = map[string]string{
 	BranchPermissions: "permissions.yaml",
 	BranchTrust:       "trust.yaml",
 	BranchAuth:        "auth.yaml",
+	BranchRedaction:   RedactionPolicyFileName,
 }
     BranchFiles maps each menu branch to its configuration/state file name.
 
@@ -311,6 +318,11 @@ var ErrFlowCancelled = errors.New("cancelled")
 
 
 FUNCTIONS
+
+func ApplyDefaultPermissions(perms map[string]any, defaults []string) map[string]any
+    ApplyDefaultPermissions merges configured default capability names into
+    manifest permissions. Manifest entries win; defaults only add absent
+    recognized capability keys and never widen to unknown names.
 
 func ApplySetupKey(c *Config, key, raw string, themes []string) error
     ApplySetupKey validates and applies one canonical configuration key.
@@ -337,11 +349,26 @@ func BranchFile(branch string) (string, bool)
 func BuildMenuTree() *menu.Tree
     BuildMenuTree constructs the schema-addressed configuration menu tree.
 
+func BuildRedactionMenuTree(dir, workspace string) *menu.Tree
+    BuildRedactionMenuTree constructs the schema-addressed menu tree of
+    redaction.yaml: the command operations plus one projects.<workspace>.policy
+    leaf for every stored workspace and for the current workspace (D-130 §5.2).
+
+func CapabilityPermissionNames() []string
+    CapabilityPermissionNames lists the capability names recognized by the
+    extension runtimes and host capability bridge.
+
+func ConfigOptionKeys() []string
+    ConfigOptionKeys returns the sorted list of config.yaml option keys the
+    menu source can read, set and unset. Keys are branch-relative (for example
+    "theme" or "ui.lang"), matching the "<path>" of /config and we config.
+
 func DefaultDir() string
     DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
 func DefaultKeybindings() map[string][]string
-    DefaultKeybindings returns a copy of the built-in default key bindings.
+    DefaultKeybindings returns a copy of the built-in default key bindings for
+    the current platform.
 
 func DefaultPath(dir string) string
     DefaultPath returns the default config file path in dir.
@@ -360,6 +387,15 @@ func EffectiveRedactionPolicy(cfg Config, dir, workspace string) string
     the user configuration is narrowed by the project config (already loaded)
     and then overridden by the user-owned project-scope decision, if present.
 
+func EffectiveRedactionPolicySource(cfg Config, dir, workspace string) (string, string)
+    EffectiveRedactionPolicySource resolves the effective policy for workspace
+    and reports the layer it came from: "project" when the user-owned project
+    store overrides the base policy, otherwise "user".
+
+func ExpandUserPath(raw string) string
+    ExpandUserPath expands a leading ~ or ~/ component to the user home
+    directory and trims surrounding whitespace.
+
 func Find(dir string) string
     Find returns the first existing config file in dir or "".
 
@@ -377,6 +413,12 @@ func IsDefaultModelSpecial(ref string) bool
 
 func IsKeyAction(action string) bool
     IsKeyAction reports whether action is a known configurable action id.
+
+func IsWSL(goos string, getenv func(string) string, procVersion func() ([]byte, error)) bool
+    IsWSL reports whether the process runs inside Windows Subsystem for Linux.
+    The WSL environment markers are only set in shells started through wsl.exe;
+    systemd services and other launchers lack them, so the kernel release is the
+    fallback (same rule as pi's isWSL()).
 
 func KeyActionDesc(action string) string
     KeyActionDesc returns the human description of a keybinding action.
@@ -398,6 +440,17 @@ func LoadAPIKey(dir, provider string) (string, error)
 
 func LoadOAuthToken(dir, name string) (string, bool, error)
     LoadOAuthToken returns a stored OAuth access token for name.
+
+func MCPConfig(dir, path, scope, workspace string) (mcp.Config, error)
+    MCPConfig loads the MCP configuration addressed by the --path/--scope/
+    --project options (W-REQ-15): an explicit path or a scope selects one file;
+    the default merges the user file with the project overlay.
+
+func MCPTargetPath(dir, path, scope, workspace string) string
+    MCPTargetPath resolves the MCP configuration file addressed by the
+    --path/--scope/--project options (W-REQ-15): an explicit path wins, then the
+    project scope overlay (.we/mcp.yaml of the workspace), then the user file in
+    dir.
 
 func ManagedModeError(mode string) string
     ManagedModeError reports a managed-policy cap conflict for a mode.
@@ -429,6 +482,11 @@ func NormalizeCurrency(raw string) (string, error)
 
 func NormalizeDefaultModelSpecial(ref string) (string, bool)
     NormalizeDefaultModelSpecial returns the canonical special selector value.
+
+func NormalizeDefaultPermissions(raw []string) ([]string, []string)
+    NormalizeDefaultPermissions validates configured default capability names,
+    returning the recognized lowercase names and a warning for each unknown
+    entry (unknown names are never granted).
 
 func NormalizeKeyName(key string) string
     NormalizeKeyName canonicalizes a key combo: lowercase, aliases (esc/return)
@@ -557,6 +615,10 @@ func SplitList(raw string) []string
 
 func UnsetSetupKey(c *Config, key string) error
     UnsetSetupKey resets one canonical configuration key to its default value.
+
+func UseWindowsKeybindings(goos string, getenv func(string) string, procVersion func() ([]byte, error)) bool
+    UseWindowsKeybindings reports whether the Windows default key bindings
+    apply: native Windows or WSL (pi useWindowsKeybindings()).
 
 func ValidateDefaultTools(entries []string) error
     ValidateDefaultTools validates pi-compatible defaultTools entries.
@@ -879,9 +941,18 @@ func (c Config) DefaultModelRef() (string, error)
     DefaultModelRef resolves default-model (including last/default/auto) into a
     concrete provider/model[:thinking] reference.
 
+func (c Config) EffectiveAgentDir() string
+    EffectiveAgentDir returns the effective agent directory: WE_AGENT_DIR (also
+    set by --agent-dir) wins, then paths.agentDir, then the default ~/.we.
+    The configuration file location itself is unchanged by paths.agentDir.
+
 func (c Config) EffectiveDefaultThinkingLevel(provider, model string) string
     EffectiveDefaultThinkingLevel returns the configured default or per-model
     thinking level for provider/model, normalized to a canonical value.
+
+func (c Config) EffectiveExtensionDir() string
+    EffectiveExtensionDir returns the effective user extension discovery
+    directory: extensions.dir > paths.extensionDir > <agentDir>/ext.
 
 func (c Config) EffectiveModelPatterns() []string
     EffectiveModelPatterns returns the configured model cycling patterns.
@@ -931,6 +1002,10 @@ func (c *Config) RemoveProvider(name string) error
 func (c Config) Resolve(ref string) (Resolved, error)
     Resolve resolves a model reference (empty uses default-model) into a full
     provider/model/API selection.
+
+func (c Config) ResolveResources() ResolvedResources
+    ResolveResources resolves the effective local resource locations from the
+    configuration. Non-local package/source specs are skipped with warnings.
 
 func (c Config) RetryClientPolicy() (enabled bool, maxRetries int, baseDelay time.Duration)
     RetryClientPolicy returns the configured provider retry policy.
@@ -1154,6 +1229,11 @@ type Model struct {
 	// credentials). Empty inherits the provider proxy, then the global http-proxy.
 	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
 
+	// TLSInsecure disables TLS certificate verification for LLM requests of
+	// this model (explicit opt-in for a self-signed gateway; default false).
+	// The effective value is the provider OR model flag.
+	TLSInsecure bool `yaml:"tls-insecure,omitempty" json:"tls-insecure,omitempty"`
+
 	// Headers are extra HTTP headers merged over provider headers.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
 
@@ -1216,6 +1296,7 @@ type ModelEntry struct {
 	MaxTokens     int      `json:"max-tokens,omitempty"`
 	Thinking      bool     `json:"thinking,omitempty"`
 	Tools         bool     `json:"tools,omitempty"`
+	TLSInsecure   bool     `json:"tls-insecure,omitempty"`
 	Input         []string `json:"input,omitempty"`
 	Output        []string `json:"output,omitempty"`
 	Default       bool     `json:"default,omitempty"`
@@ -1336,6 +1417,12 @@ type Provider struct {
 	// credentials). Empty inherits the global http-proxy.
 	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
 
+	// TLSInsecure disables TLS certificate verification for LLM requests of
+	// this provider (explicit opt-in for a self-signed gateway; default
+	// false). Inherited by the provider models; no global or environment
+	// switch exists.
+	TLSInsecure bool `yaml:"tls-insecure,omitempty" json:"tls-insecure,omitempty"`
+
 	// Headers are extra HTTP headers sent to the provider.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
 
@@ -1432,6 +1519,10 @@ type Resolved struct {
 	// behavior.
 	Proxy string
 
+	// TLSInsecure reports whether TLS certificate verification is disabled
+	// for this selection (provider OR model tls-insecure opt-in).
+	TLSInsecure bool
+
 	// ContextWindow and MaxTokens are effective model limits (0 = unset).
 	ContextWindow int
 	MaxTokens     int
@@ -1440,6 +1531,49 @@ type Resolved struct {
 	ModelConfig Model
 }
     Resolved is a fully resolved model selection.
+
+type ResolvedResources struct {
+	// AgentDir is the effective agent directory for state, sessions and resources.
+	AgentDir string
+
+	// ExtensionDir is the effective user extension discovery directory.
+	ExtensionDir string
+
+	// ExtensionRoots are additional local container directories scanned for extensions.
+	ExtensionRoots []string
+
+	// ExtensionPaths are additional local extension directories/manifests discovered from config sources, catalogs and packages.
+	ExtensionPaths []string
+
+	// DeclaredExtensionPaths are extensions.paths entries with explicit -e semantics.
+	DeclaredExtensionPaths []string
+
+	// Enabled and Disabled are the config-level extension enable/disable lists.
+	Enabled  []string
+	Disabled []string
+
+	// DefaultPermissions are the validated default capability names.
+	DefaultPermissions []string
+
+	// SkillPaths, PromptPaths and ThemePaths are explicit config resource paths.
+	SkillPaths  []string
+	PromptPaths []string
+	ThemePaths  []string
+
+	// PackageSkills, PackagePrompts and PackageThemes are package-discovered resource paths.
+	PackageSkills  []string
+	PackagePrompts []string
+	PackageThemes  []string
+
+	// PackageCount is the number of resolved local package directories.
+	PackageCount int
+
+	// Warnings lists skipped non-local sources, missing paths and unknown permissions.
+	Warnings []string
+}
+    ResolvedResources holds local resource locations derived from the
+    pi-compatible configuration keys (extensions, paths, packages and the
+    skills/prompts/themes lists).
 
 type RetryConfig struct {
 	// Enabled toggles automatic provider retries.
@@ -1652,6 +1786,9 @@ type TimeoutConfig struct {
 
 	// IdleMs sets an HTTP idle timeout in milliseconds (0: default).
 	IdleMs int `yaml:"idleMs" json:"idleMs"`
+
+	// HeaderMaxMs caps streaming response-header timeout escalation in milliseconds (0: default 300000).
+	HeaderMaxMs int `yaml:"headerMaxMs" json:"headerMaxMs"`
 }
     TimeoutConfig configures provider and tool timeout budgets.
 
@@ -1689,12 +1826,22 @@ type WizardOptions struct {
 	ProviderProxy    string
 	ProviderProxySet bool
 
+	// ProviderTLSInsecure sets providers.<name>.tls-insecure when
+	// ProviderTLSInsecureSet is true.
+	ProviderTLSInsecure    bool
+	ProviderTLSInsecureSet bool
+
 	Model string
 
 	// Proxy sets providers.<name>.models.<id>.proxy when ProxySet is true;
 	// an empty value clears the model proxy.
 	Proxy    string
 	ProxySet bool
+
+	// TLSInsecure sets providers.<name>.models.<id>.tls-insecure when
+	// TLSInsecureSet is true.
+	TLSInsecure    bool
+	TLSInsecureSet bool
 
 	Name            string
 	ModelAPI        string

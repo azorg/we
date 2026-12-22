@@ -6,9 +6,9 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 # Тестирование TUI `we` (tmux + pi parity)
 
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
-`REQ-TUI-001..041`, `REQ-LLM-016`, `REQ-TEST-006/009`, `AC-TUI-01/02/03/04`, `SPEC-G` §2/§3.
+`REQ-TUI-001..042`, `REQ-LLM-016`, `REQ-TEST-006/009`, `AC-TUI-01/02/03/04`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..063`; новые чеки добавляются по мере реализации без
+(`UI-001..082`; новые чеки добавляются по мере реализации без
 переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
@@ -109,6 +109,22 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   `/config permission-mode ask`, `/model` (TAB/Enter/Esc),
   `/keys list`, `/help`; футер/транскрипт обновляются; команды не
   ломают редактор.
+- **Интерактивная обнаруживаемость (`REQ-TUI-037`):** голая форма
+  операции, требующей значение, MUST открывать выбор/ввод, а не ошибку
+  usage: `/config unset` — дерево листьев, сбрасываемых в
+  `config.yaml` (`Enter` — сброс, `Esc` — отмена без записи);
+  `/auth set|login` — выбор провайдера + скрытый ввод секрета;
+  `/mcp add` — ввод имени и endpoint, `/mcp edit|remove` — выбор
+  существующего сервера; `/permissions allow|deny` — выбор инструмента
+  (`read..all`), `/permissions revoke` — выбор существующего правила;
+  `TAB`/`Shift+Tab` — цикл, `Enter` — применить, `Esc` — отмена без
+  записи; completion не предлагает глаголы `get`/`set` и операции в
+  позиции пути/листа. tmux `UI-068`, unit
+  `TestConfigUnsetPicker*`, `TestAuthProviderPickerInteractive`,
+  `TestMCPOperationPickersInteractive`,
+  `TestPermissionOperationPickersInteractive`,
+  `TestFileCommandCompletionNeverOffersGetSetVerbs`,
+  `TestConfigUnsetCompletionOnlyUnsettableLeaves`.
 - **Скроллбар:** при переполнении транскрипта справа видны `│` (трек) и
   `┃` (бегунок); PageUp/PageDown/колесо двигают бегунок и содержимое;
   при помещающемся тексте полосы нет; после resize пересчитывается.
@@ -131,13 +147,27 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   мерцания; смена fullscreen/regular сохраняет дерево и фокус.
 - **Редактор/semantics (`REQ-TUI-012`):** графемы и широкие символы,
   kill-ring/yank, история с черновиком, `\`+Enter, bracketed paste и
-  маркеры `[paste #N ...]`, аргументные подсказки `/model`/`/thinking`/`/config`,
+  маркеры `[paste #N ...]`, вставка из буфера обмена `Ctrl+V` (`Alt+V`
+  также на Windows/WSL; `app.input.paste`) с паритетом pi: файлы →
+  изображение (`@/tmp/we-clipboard-*.png`) → текст → OSC 52-запрос →
+  подсказка; копирование системной утилитой + OSC 52 (`UI-082`),
+  аргументные подсказки `/model`/`/thinking`/`/config`,
   `Ctrl+C` дважды/Esc, двойной Esc по `doubleEscapeAction`; `Ctrl+G`
   (внешний редактор) освобождает/восстанавливает терминал и полностью
   перерисовывает раскладку после выхода (`UI-028`); `Up/Down` в поле ввода
   ходят по визуальным строкам мягкого переноса с «липкой» колонкой и
   историей на первой/последней визуальной строке (`UI-041`), `Ctrl+J`
-  добавляет видимую пустую визуальную строку и курсор на неё (`UI-042`).
+  добавляет видимую пустую визуальную строку и курсор на неё (`UI-042`);
+  новая строка по `Ctrl+Enter` (Kitty `CSI 13;5u`/modifyOtherKeys
+  `CSI 27;5;13~`, только где терминал передаёт модификатор) и `\`+Enter
+  (обратная косая черта в конце строки заменяется переносом, отправки нет)
+  — `UI-069`, `TestCtrlEnterInsertsNewline`,
+  `TestBackslashEnterContinuesLine`;
+  история ввода разделена на ветви prompt/`/`-команд, лимит 100 на ветвь
+  (`UI-064`, `TestEditorHistoryLimit`); окно прокрутки редактора с
+  завершающим `\n` (`UI-065`), ответы модальных мастеров не пишутся в
+  историю (`UI-066`); перенос word-aware и ширина `cols-1` (79 на 80
+  колонках, как pi) — `UI-067`, `TestEditorVisualRowsWordWrap`.
 - **Типизированный вывод/политика (`REQ-TUI-038/039`, план 0086, research/0017):** thinking сохраняется в истории и раскрывается `Ctrl+T`; промежуточный текст не получает `Assistant:`; tool-элементы рендерятся per-tool (сводка/превью/ошибка/время/`Ctrl+O`), сырой JSON — не основной вывод; `regular` — append-only native scrollback (полная история в `capture-pane -S`); `output.*` уровни/override/`hide-thinking-block` совместимость, plain/`NO_COLOR` маркеры; tmux `UI-062` (normal preview/`Ctrl+O`/per-tool) и `UI-063` (regular append-only scrollback), unit `TestTranscript*`/`TestPerTool*`/`TestOutputPolicy*`/`TestRegularAppend*`.
 - **Порядок транскрипта (`REQ-TUI-023`, `UI-035`):** после запроса
   сначала идут промежуточные блоки (`Intermediate:`: tool-компоненты,
@@ -178,16 +208,18 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 - Горячие клавиши в меню Approval/`/permissions` и inline-вопросе Trust
   подсвечиваются цветами темы (`accent`/`success`/`error`), plain без ANSI
   (`UI-033`, `TestTrustMenuAndPromptHotkeysHighlightedByTheme`).
-- **Строки футера в работе/вводе (`REQ-TUI-029`, `UI-040`):**
-  полный футер 80x24+: строка 1 — `dir:/git:/model:`; во время работы
-  (busy, включая `Retrying`) после `model:` добавляется `cost:` только
+- **Строки футера в работе/вводе (`REQ-TUI-029`, `UI-040`, `UI-070`):**
+  полный футер 80x24+: строка 1 — `dir:/git:/model:/ctx:` (`ctx:` во
+  всех состояниях, всегда сразу после `model:`); во время работы
+  (busy, включая `Retrying`) после `ctx:` добавляется `cost:` только
   при настроенном тарифе и если вся строка помещается в `cols` (иначе
   поля нет, без переноса/усечения); строка 2 в работе — спиннер
   `Working`/`Retrying` + необязательный `tok/s` + `RXtok:/TXtok:/TX:/RX:`
-  + `[Esc abort]`, в вводе — `sess:/ctx:/RXtok:/TXtok:` + необязательные
+  + `[Esc abort]`, в вводе — `sess:/RXtok:/TXtok:` + необязательные
   `TX:/RX:`, `cost:`, затем `mode:/think:/rules:`; компактный футер —
   одна строка (в работе без `model:`/`cost:`; в вводе сокращённые
-  `dir:/model:` и дополнительные поля по ширине).
+  `dir:/model:` и дополнительные поля по ширине; `ctx:` в конец строки
+  в каждом состоянии, если помещается).
 - **Текстовый tool-call конверт (`REQ-LLM-016`, `UI-046`):** модель
   вернула `<tool_calls><tool_invoke name="..."><parameter ...>` текстом
   (стримом): ядро MUST восстановить структурированный `tool_use`,
@@ -209,20 +241,29 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   метрики, сохранение выбора по id, `Enter` — наблюдение, `Esc` — назад);
   read-only вкладка субагента (редактор скрыт, ввод игнорируется,
   `Ctrl+O`/прокрутка, `Esc` — main) с полным/компактным футером
-  наблюдения (`sub:/role:/model:/status:/step:/time:`, `RXtok:/TXtok:/
-  TX:/RX:/tok/s/cost:`, подсказка `read-only  Esc:back  Alt+[/] tab`);
-  промпт задания в области редактора (`REQ-TUI-035`): скрытый режим —
+  наблюдения (`sub:/role:/model:/status:/step:/time:`; метрики в едином
+  порядке `<rate>tok/s` → `RXtok:` → `TXtok:` → `TX:` → `RX:` → `cost:`,
+  `tok/s` перед `RXtok:` также в компактном футере наблюдения и пикере;
+  подсказка `read-only  Esc:back  Tab:next
+  Alt+W:close`); переключение вкладок `Tab`/`Shift+Tab` (в наблюдении,
+  включая main); промпт задания в области редактора (`REQ-TUI-035`):
+  скрытый режим —
   одна линия `─ expand ─…` над полосой вкладок, развёрнутый — две линии
   `─ prompt ─…` и `─ hide ─…` с текстом промпта между ними; переключение
   `Alt+Down` (`app.subagent.prompt`) или клик по нижней линии, полоса
   вкладок остаётся на месте; закрытие завершённых вкладок `Alt+W`
-  (`app.subagent.close`, `REQ-TUI-036`, running-вкладка не закрывается);
-  клавиши `alt+]`/`alt+[`/`alt+1..9`, клики по вкладкам/бейджу;
-  tmux `UI-047`/`UI-057`/`UI-058`.
+  (`app.subagent.close`, `REQ-TUI-036`, running-вкладка не закрывается)
+  или кликом по подсказке `Alt+W:close` в полном футере наблюдения;
+  клавиши `alt+]`/`alt+[`/`alt+1..9`, `Tab`/`Shift+Tab` в наблюдении,
+  клики по вкладкам/бейджу; unit
+  `TestSubagentObservationTabKeyHintAndMouseClose`, tmux
+  `UI-047`/`UI-057`/`UI-058`.
 
 - **Скорость вывода (`REQ-TUI-027`, `UI-034`):** во время стриминга после
   `Working` показывается `<rate>tok/s` (одно десятичное) до `RXtok:` в
-  полном и компактном футере; окно `tps-window-seconds` (1..60, умолч. 5)
+  полном и компактном футере (во всех поверхностях — футер main, футер
+  наблюдения, пикер — `tok/s` идёт перед `RXtok:`; `D-132`); окно
+  `tps-window-seconds` (1..60, умолч. 5)
   задаётся в конфиге/`/config tps-window-seconds <N>`/дереве `/config`.
 - **Скролл/поиск (`REQ-TUI-014`):** follow-end и `↓ Jump to latest
   message`; ручная прокрутка от хвоста прекращает follow-end и закрепляет

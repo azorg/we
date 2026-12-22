@@ -5,12 +5,16 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/pkg/menu"
+	"github.com/azorg/we/pkg/trust"
 )
 
 // configMenuState holds the active interactive /config tree session.
@@ -24,6 +28,10 @@ type configMenuState struct {
 	directEdit     bool
 	redactionFlow  string
 	redactionValue string
+	unsetMode      bool
+	pickApply      func(value string) string
+	pickCancel     string
+	pickHeader     string
 }
 
 // tuiConfigSource adapts config.MenuSource to the TUI session so mutations
@@ -38,7 +46,89 @@ func newTUIConfigBase(s *session) *config.MenuSource {
 	base := config.NewMenuSource(config.NewService(config.DefaultDir()))
 	base.SetThemes(s.themeNames())
 	base.Workspace = s.opts.WorkDir
+	if strings.TrimSpace(s.configFilePath) != "" {
+		// The per-file command addressed another file (--path FILE or
+		// --scope project; W-REQ-15).
+		base.Service().Path = s.configFilePath
+	}
 	return base
+}
+
+// configFileTarget holds the file addressing options of one per-file command
+// invocation (W-REQ-15): --path FILE for config/models/mcp and --scope
+// project [--project <ws>] for mcp.
+type configFileTarget struct {
+	path    string
+	scope   string
+	project string
+}
+
+// extractConfigFileTarget pulls the addressing options out of the arguments
+// of a per-file command so the path/operation forms and the interactive tree
+// address the same file. The options are recognised for config, models and
+// mcp only; other commands keep --scope/--project as operation flags.
+func extractConfigFileTarget(branch string, args []string) ([]string, configFileTarget, error) {
+	var target configFileTarget
+	if branch != config.BranchConfig && branch != config.BranchModels && branch != config.BranchMCP {
+		return args, target, nil
+	}
+	var rest []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--path":
+			if i+1 >= len(args) {
+				return nil, target, errors.New("--path requires a value")
+			}
+			i++
+			target.path = args[i]
+		case strings.HasPrefix(a, "--path="):
+			target.path = strings.TrimPrefix(a, "--path=")
+		case branch == config.BranchMCP && a == "--scope":
+			if i+1 >= len(args) {
+				return nil, target, errors.New("--scope requires a value (global|project)")
+			}
+			i++
+			target.scope = args[i]
+		case branch == config.BranchMCP && strings.HasPrefix(a, "--scope="):
+			target.scope = strings.TrimPrefix(a, "--scope=")
+		case branch == config.BranchMCP && a == "--project":
+			if i+1 >= len(args) {
+				return nil, target, errors.New("--project requires a workspace path")
+			}
+			i++
+			target.project = args[i]
+		case branch == config.BranchMCP && strings.HasPrefix(a, "--project="):
+			target.project = strings.TrimPrefix(a, "--project=")
+		default:
+			rest = append(rest, a)
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(target.scope)) {
+	case "", "global", "project":
+	default:
+		return nil, target, fmt.Errorf("invalid --scope %q (want global|project)", target.scope)
+	}
+	return rest, target, nil
+}
+
+// targetPath resolves the addressed configuration file ("" keeps the default
+// user file).
+func (s *session) configTargetPath(target configFileTarget) string {
+	if strings.TrimSpace(target.path) != "" {
+		return target.path
+	}
+	if strings.EqualFold(strings.TrimSpace(target.scope), "project") {
+		ws := strings.TrimSpace(target.project)
+		if ws == "" {
+			ws = strings.TrimSpace(s.opts.WorkDir)
+		}
+		if ws == "" {
+			ws, _ = os.Getwd()
+		}
+		return config.MCPTargetPath("", "", "project", ws)
+	}
+	return ""
 }
 
 func (a *tuiConfigSource) mapPath(path string) string {
@@ -101,21 +191,12 @@ type redactionMenuSource struct {
 	value string
 }
 
-func (r *redactionMenuSource) currentPolicy() string {
-	if r != nil && r.s != nil {
-		if p := r.s.cfg.Redaction.EffectivePolicy(); p != "" {
-			return p
-		}
-	}
-	return config.RedactionPolicyAsk
-}
-
 func (r *redactionMenuSource) currentScope() string {
 	if r != nil && r.s != nil {
 		if r.s.redaction != nil && r.s.redaction.SessionPolicy() != "" {
 			return "session"
 		}
-		if proj, err := config.ProjectRedactionPolicy(config.DefaultDir(), r.s.opts.WorkDir); err == nil && proj != "" {
+		if proj, err := config.ProjectRedactionPolicy(r.s.agentDir(), r.s.opts.WorkDir); err == nil && proj != "" {
 			return "project"
 		}
 	}
@@ -125,8 +206,6 @@ func (r *redactionMenuSource) currentScope() string {
 func (r *redactionMenuSource) Get(path string) (string, error) {
 	path = menu.NormalizeToken(path)
 	switch path {
-	case "config:redaction.policy":
-		return r.currentPolicy(), nil
 	case "config:redaction.scope":
 		return r.currentScope(), nil
 	case "config:redaction.preview":
@@ -140,17 +219,6 @@ func (r *redactionMenuSource) Set(path, value string) error {
 	path = menu.NormalizeToken(path)
 	value = strings.ToLower(strings.TrimSpace(value))
 	switch path {
-	case "config:redaction.policy":
-		if r.stage != "policy" {
-			return errors.New("config: redaction policy stage mismatch")
-		}
-		switch value {
-		case "ask", "mask", "send":
-			r.value = value
-			return nil
-		default:
-			return fmt.Errorf("config: invalid redaction policy %q (ask|mask|send)", value)
-		}
 	case "config:redaction.scope":
 		if r.stage != "scope" {
 			return errors.New("config: redaction scope stage mismatch")
@@ -181,9 +249,6 @@ func (r *redactionMenuSource) Choices(path string) ([]menu.Choice, error) {
 	var values []string
 	current := ""
 	switch path {
-	case "config:redaction.policy":
-		values = []string{"ask", "mask", "send"}
-		current = r.currentPolicy()
 	case "config:redaction.scope":
 		values = []string{"session", "project", "global"}
 		current = r.currentScope()
@@ -208,11 +273,6 @@ func redactionMenuTree(stage string) (*menu.Tree, string, error) {
 		return nil, "", err
 	}
 	switch stage {
-	case "policy":
-		if _, err := tr.AddOption("config:redaction", "policy", "Policy", "redaction policy: ask, mask or send", menu.ValueEnum); err != nil {
-			return nil, "", err
-		}
-		return tr, "config:redaction.policy", nil
 	case "scope":
 		if _, err := tr.AddOption("config:redaction", "scope", "Scope", "apply redaction policy to this session, workspace (project) or all workspaces (global)", menu.ValueEnum); err != nil {
 			return nil, "", err
@@ -260,25 +320,89 @@ func matchTemplateChild(id, seg string) bool {
 	return false
 }
 
-func matchNodeSegments(n *menu.Node, segs []string) *menu.Node {
+func isConfigTemplateID(id string) bool {
+	return (strings.HasPrefix(id, "<") && strings.HasSuffix(id, ">")) || strings.HasSuffix(id, "[]")
+}
+
+func templatePlaceholder(id string) string {
+	if strings.HasPrefix(id, "<") && strings.HasSuffix(id, ">") {
+		return strings.TrimSuffix(strings.TrimPrefix(id, "<"), ">")
+	}
+	return ""
+}
+
+func resolveConfigSegments(n *menu.Node, segs []string) (*menu.Node, map[string]string) {
 	if n == nil {
-		return nil
+		return nil, nil
 	}
 	if len(segs) == 0 {
-		return n
+		return n, map[string]string{}
 	}
 	for _, child := range n.Children {
-		if !matchTemplateChild(child.ID, segs[0]) {
+		if isConfigTemplateID(child.ID) {
+			for k := 1; k <= len(segs); k++ {
+				seg := strings.Join(segs[:k], ".")
+				if !matchTemplateChild(child.ID, seg) {
+					continue
+				}
+				if k == len(segs) {
+					ctx := map[string]string{}
+					if name := templatePlaceholder(child.ID); name != "" {
+						ctx[name] = seg
+					}
+					return child, ctx
+				}
+				if resolved, ctx := resolveConfigSegments(child, segs[k:]); resolved != nil {
+					if name := templatePlaceholder(child.ID); name != "" {
+						if ctx == nil {
+							ctx = map[string]string{}
+						}
+						ctx[name] = seg
+					}
+					return resolved, ctx
+				}
+			}
+			continue
+		}
+		if child.ID != segs[0] {
 			continue
 		}
 		if len(segs) == 1 {
-			return child
+			return child, map[string]string{}
 		}
-		if res := matchNodeSegments(child, segs[1:]); res != nil {
-			return res
+		if resolved, ctx := resolveConfigSegments(child, segs[1:]); resolved != nil {
+			return resolved, ctx
 		}
 	}
-	return nil
+	return nil, nil
+}
+
+func matchNodeSegments(n *menu.Node, segs []string) *menu.Node {
+	resolved, _ := resolveConfigSegments(n, segs)
+	return resolved
+}
+
+// resolveConfigNode resolves a branch-relative concrete path against the
+// schema tree and returns the matched template values by placeholder name.
+func resolveConfigNode(tree *menu.Tree, branch, rel string) (*menu.Node, map[string]string) {
+	if tree == nil {
+		return nil, nil
+	}
+	node, err := tree.Find(branch)
+	if err != nil || node == nil {
+		return nil, nil
+	}
+	rel = strings.TrimSpace(rel)
+	if rel == "" {
+		return node, map[string]string{}
+	}
+	segs := strings.Split(rel, ".")
+	for _, seg := range segs {
+		if seg == "" {
+			return nil, nil
+		}
+	}
+	return resolveConfigSegments(node, segs)
 }
 
 // nodeForConfigPath finds an exact tree node or matches a concrete path
@@ -295,11 +419,8 @@ func nodeForConfigPath(tree *menu.Tree, path string) *menu.Node {
 	if !ok {
 		return nil
 	}
-	node, err := tree.Find(branch)
-	if err != nil || node == nil {
-		return nil
-	}
-	return matchNodeSegments(node, strings.Split(rest, "."))
+	node, _ := resolveConfigNode(tree, branch, rest)
+	return node
 }
 
 // isSensitiveConfigPath reports whether a concrete path names a secret leaf.
@@ -420,8 +541,9 @@ func (s *session) openConfigMenu(path string, edit bool) (string, error) {
 	return s.configMenuText(view), nil
 }
 
-// openRedactionPicker opens the interactive policy or scope selector used by
-// ubiquitous /redaction policy set without a value.
+// openRedactionPicker opens the interactive scope or preview selector used by
+// /redaction policy <ask|mask|send> without a scope and /redaction preview
+// without text.
 func (s *session) openRedactionPicker(stage, value string) (string, error) {
 	tree, path, err := redactionMenuTree(stage)
 	if err != nil {
@@ -519,8 +641,12 @@ func (s *session) configMenuPanelLines(view menu.View, cols, rows int) []string 
 	if len(view.Items) > 0 && pos == "" {
 		pos = "(1/" + fmt.Sprintf("%d)", len(view.Items))
 	}
-	header := "[config] " + strings.Join(view.Breadcrumb, " / ")
-	if view.Path != "" {
+	prefix := "[config]"
+	if s.cfgMenu != nil && strings.TrimSpace(s.cfgMenu.pickHeader) != "" {
+		prefix = s.cfgMenu.pickHeader
+	}
+	header := prefix + " " + strings.Join(view.Breadcrumb, " / ")
+	if view.Path != "" && (s.cfgMenu == nil || s.cfgMenu.pickApply == nil) {
 		header += " (" + view.Path + ")"
 	}
 	if pos != "" {
@@ -606,6 +732,9 @@ func (s *session) configMenuPanelLines(view menu.View, cols, rows int) []string 
 		}
 	}
 	hint := "TAB/Shift+Tab cycle, Enter open, Esc back"
+	if s.cfgMenu != nil && s.cfgMenu.unsetMode && !view.Editing {
+		hint = "TAB/Shift+Tab cycle, Enter unset, Esc cancel"
+	}
 	if view.Editing {
 		if len(view.Items) > 0 {
 			hint = "TAB/Shift+Tab cycle, Enter apply, Esc cancel"
@@ -615,6 +744,15 @@ func (s *session) configMenuPanelLines(view menu.View, cols, rows int) []string 
 	}
 	lines = append(lines, configMenuClip("  "+hint, cols))
 	return lines
+}
+
+// cancelMessage returns the transcript message reported when the menu or
+// picker is cancelled with Esc or Ctrl+C.
+func (st *configMenuState) cancelMessage() string {
+	if st != nil && strings.TrimSpace(st.pickCancel) != "" {
+		return st.pickCancel
+	}
+	return "config cancelled"
 }
 
 // configMenuKey handles one special key in the interactive config tree. It
@@ -630,15 +768,15 @@ func (s *session) configMenuKey(key string) string {
 	switch key {
 	case "ctrl+c":
 		s.closeConfigMenu()
-		return "config cancelled"
+		return st.cancelMessage()
 	case "escape":
 		if st.directEdit {
 			s.closeConfigMenu()
-			return "config cancelled"
+			return st.cancelMessage()
 		}
 		if !view.Editing && (view.Path == "" || st.sess.Current() == st.tree.Root() || view.Path == st.top) {
 			s.closeConfigMenu()
-			return "config cancelled"
+			return st.cancelMessage()
 		}
 		v := st.sess.Back()
 		st.syncInput(v, true)
@@ -704,6 +842,9 @@ func (s *session) configMenuEnter() string {
 		return ""
 	}
 	view := st.sess.View()
+	if st.unsetMode && view.Kind == menu.KindOption {
+		return s.configMenuUnset(view.Path)
+	}
 	if view.Editing {
 		return s.configMenuInputValue(st, view)
 	}
@@ -728,6 +869,9 @@ func (s *session) configMenuEnter() string {
 	if v.Error != "" {
 		return "error: " + v.Error
 	}
+	if st.unsetMode && v.Editing && v.Kind == menu.KindOption {
+		return s.configMenuUnset(v.Path)
+	}
 	if v.Kind == menu.KindOperation && !v.Done {
 		v2, err2 := st.sess.Enter()
 		if err2 != nil && v2.Error == "" {
@@ -748,6 +892,18 @@ func (s *session) configMenuEnter() string {
 	return ""
 }
 
+// configMenuUnset applies the unset of the selected leaf and closes the menu.
+func (s *session) configMenuUnset(path string) string {
+	realPath := path
+	var src *tuiConfigSource
+	if s.cfgMenu != nil && s.cfgMenu.source != nil {
+		realPath = s.cfgMenu.source.mapPath(path)
+		src = s.cfgMenu.source
+	}
+	s.closeConfigMenu()
+	return s.configUnsetWith(src, realPath)
+}
+
 func (s *session) configMenuInputValue(st *configMenuState, view menu.View) string {
 	view, err := st.sess.Submit()
 	if err != nil || view.Error != "" {
@@ -757,22 +913,25 @@ func (s *session) configMenuInputValue(st *configMenuState, view menu.View) stri
 		}
 		return "error: " + msg
 	}
+	if st.pickApply != nil {
+		value := strings.TrimSpace(view.Input)
+		if value == "" {
+			value = strings.TrimSpace(string(st.input))
+		}
+		apply := st.pickApply
+		s.closeConfigMenu()
+		return apply(value)
+	}
 	if st.redactionFlow != "" {
 		chosen := strings.ToLower(strings.TrimSpace(view.Input))
 		if chosen == "" {
 			chosen = strings.ToLower(strings.TrimSpace(string(st.input)))
 		}
 		switch st.redactionFlow {
-		case "policy":
-			out, oerr := s.openRedactionPicker("scope", chosen)
-			if oerr != nil {
-				return "error: " + oerr.Error()
-			}
-			return out
 		case "scope":
 			value := st.redactionValue
 			s.closeConfigMenu()
-			return s.configRedactionPolicy([]string{"set", value, chosen})
+			return s.configRedactionPolicy([]string{value, chosen})
 		case "preview":
 			text := strings.TrimSpace(string(st.input))
 			if strings.TrimSpace(view.Input) != "" {
@@ -1028,6 +1187,121 @@ func (s *session) handleConfigCommand(args []string) string {
 	return s.handleFileCommand(config.BranchConfig, args)
 }
 
+// redactionRetiredHints maps removed /redaction marker spellings to the
+// config.yaml path that replaces them (D-130 5.2, ADR-0034).
+var redactionRetiredHints = map[string]string{
+	"markers": "/config redaction.markers.* (for example /config redaction.markers.prefix)",
+	"style":   "/config redaction.style",
+}
+
+// handleRedactionFileCommand implements /redaction for redaction.yaml: bare
+// /redaction opens the workspace policy tree (W-REQ-02), a path
+// projects.<workspace>.policy reads/writes/unsets a stored workspace policy
+// and status|policy|reset|preview run the policy operations (D-130 5.2).
+func (s *session) handleRedactionFileCommand(args []string) string {
+	if len(args) == 0 {
+		s.closeConfigMenu()
+		out, err := s.openRedactionMenu()
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return out
+	}
+	first := strings.ToLower(strings.TrimSpace(args[0]))
+	if hint, ok := redactionRetiredHints[first]; ok {
+		return fmt.Sprintf("error: /redaction %s: command removed; use: %s", args[0], hint)
+	}
+	switch first {
+	case "status", "policy", "reset", "preview":
+		return s.configRedactionOperation(args)
+	case "unset":
+		if len(args) < 2 {
+			return "error: usage: /redaction unset <path>"
+		}
+		rel, _ := s.normalizeRedactionPath(args[1:])
+		if rel == "" {
+			return fmt.Sprintf("error: unknown operation or path %q (operations: status, policy, reset, preview; path: projects.<workspace>.policy)", args[1])
+		}
+		return s.configUnset(config.BranchRedaction + ":" + rel)
+	case "get", "set":
+		return fmt.Sprintf("error: /redaction %s: the %s verb is not supported (ADR-0034); use /redaction <path> [<value>] (reset: /redaction unset <path>); operations: status, policy, reset, preview",
+			args[0], first)
+	}
+	rel, rest := s.normalizeRedactionPath(args)
+	if rel == "" {
+		return fmt.Sprintf("error: unknown operation or path %q (operations: status, policy, reset, preview; path: projects.<workspace>.policy)", args[0])
+	}
+	path := config.BranchRedaction + ":" + rel
+	if len(rest) == 0 {
+		return s.configGet(path)
+	}
+	return s.configSetDirect(path, strings.Join(rest, " "))
+}
+
+// redactionTree returns the redaction.yaml menu tree of the live session:
+// stored workspaces plus the current workspace.
+func (s *session) redactionTree() *menu.Tree {
+	return config.BuildRedactionMenuTree(s.agentDir(), s.opts.WorkDir)
+}
+
+// normalizeRedactionPath maps a dotted or space-separated redaction.yaml path
+// (projects.<workspace>.policy) to the canonical branch-relative path and
+// returns the remaining value arguments.
+func (s *session) normalizeRedactionPath(args []string) (string, []string) {
+	tree := s.redactionTree()
+	src := s.configSource()
+	for n := len(args); n >= 1; n-- {
+		candidate := strings.TrimSpace(strings.Join(args[:n], "."))
+		if candidate == "" {
+			continue
+		}
+		node, _ := resolveConfigNode(tree, config.BranchRedaction, candidate)
+		if node == nil || node.Kind != menu.KindOption {
+			if !redactionPathShape(candidate) {
+				continue
+			}
+		}
+		if _, err := src.base.Get(config.BranchRedaction + ":" + candidate); err != nil {
+			continue
+		}
+		return candidate, args[n:]
+	}
+	return "", args
+}
+
+// redactionPathShape reports whether candidate has the redaction.yaml leaf
+// shape projects.<workspace>.policy (workspaces outside the tree are still
+// addressable, like in the CLI).
+func redactionPathShape(candidate string) bool {
+	if !strings.HasPrefix(candidate, "projects.") || !strings.HasSuffix(candidate, ".policy") {
+		return false
+	}
+	ws := strings.TrimSuffix(strings.TrimPrefix(candidate, "projects."), ".policy")
+	return strings.TrimSpace(ws) != ""
+}
+
+// openRedactionMenu opens the interactive redaction.yaml tree (W-REQ-02).
+func (s *session) openRedactionMenu() (string, error) {
+	tree := s.redactionTree()
+	base := newTUIConfigBase(s)
+	src := &tuiConfigSource{base: base, s: s}
+	sess, err := menu.NewSession(tree, src)
+	if err != nil {
+		return "", err
+	}
+	view, err := sess.Goto(config.BranchRedaction)
+	if err != nil {
+		return "", err
+	}
+	st := &configMenuState{tree: tree, source: src, sess: sess, top: config.BranchRedaction}
+	s.cfgMenu = st
+	st.syncInput(view, true)
+	if view.Error != "" {
+		return s.configMenuText(view), errors.New(view.Error)
+	}
+	return s.configMenuText(view), nil
+}
+
 // handleFileCommand implements the per-file slash commands (ADR-0034):
 //
 //	/<cmd>                     open the tree of the state file
@@ -1037,13 +1311,19 @@ func (s *session) handleConfigCommand(args []string) string {
 //	/<cmd> <operation> [args]  run a command operation
 func (s *session) handleFileCommand(branch string, args []string) string {
 	name := branch
-	if name == "" {
-		name = "redaction"
+	if branch == config.BranchRedaction {
+		return s.handleRedactionFileCommand(args)
+	}
+	args, target, terr := extractConfigFileTarget(branch, args)
+	if terr != nil {
+		return fmt.Sprintf("error: /%s: %v", name, terr)
+	}
+	if targetPath := s.configTargetPath(target); targetPath != "" {
+		prev := s.configFilePath
+		s.configFilePath = targetPath
+		defer func() { s.configFilePath = prev }()
 	}
 	if len(args) == 0 {
-		if branch == "" {
-			return s.configRedactionOperation([]string{"status"})
-		}
 		s.closeConfigMenu()
 		if branch == config.BranchKeys {
 			kb, created, err := s.ensureKeybindingsFile()
@@ -1069,17 +1349,27 @@ func (s *session) handleFileCommand(branch string, args []string) string {
 		return out
 	}
 	first := strings.ToLower(strings.TrimSpace(args[0]))
-	if branch == "" {
-		return s.configRedactionOperation(args)
-	}
 	if first == "unset" {
 		if len(args) < 2 {
+			if branch == config.BranchConfig {
+				return s.openUnsetMenu()
+			}
 			return "error: usage: /" + name + " unset <path>"
 		}
-		return s.configUnset(branch + ":" + strings.TrimSpace(args[1]))
+		return s.configUnset(branch + ":" + strings.Join(args[1:], "."))
 	}
-	if branch == config.BranchConfig && (isConfigBranch(first) || first == "redaction") {
+	if branch == config.BranchConfig && (isConfigBranch(first) ||
+		(first == "redaction" && !configSegmentPathResolvable(config.BuildMenuTree(), config.BranchConfig, args))) {
 		return s.handleRetiredBranchCommand(first)
+	}
+	if branch == config.BranchModels && modelsAppletOperations[first] {
+		// /models provider|model are CLI applet sub-operations without a
+		// menu tree node (W-TREE-TUI, D-130 5.5).
+		out, err := s.runTUIConfigAction(s.configSource(), branch+":"+first, args[1:])
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return out
 	}
 	if branch == config.BranchConfig {
 		switch first {
@@ -1102,7 +1392,15 @@ func (s *session) handleFileCommand(branch string, args []string) string {
 			return s.configKeysOperation(args)
 		}
 		if branch == config.BranchAuth && (first == "set" || first == "login") {
+			if len(args) == 1 {
+				return s.openAuthProviderPicker(first)
+			}
 			return s.startAuthHiddenInput(args[1:])
+		}
+		if len(args) == 1 {
+			if out, handled := s.openOperationPicker(branch, first); handled {
+				return out
+			}
 		}
 		return s.configActionDirect(op, args[1:])
 	}
@@ -1110,11 +1408,60 @@ func (s *session) handleFileCommand(branch string, args []string) string {
 		return fmt.Sprintf("error: /%s %s: the %s verb is not supported (ADR-0034); use /%s <path> [<value>] (reset: /%s unset <path>)",
 			name, first, first, name, name)
 	}
-	path := branch + ":" + strings.TrimSpace(args[0])
-	if len(args) == 1 {
+	relPath, rest := s.normalizeFileCommandPath(branch, args)
+	path := branch + ":" + relPath
+	if len(rest) == 0 {
 		return s.configGet(path)
 	}
-	return s.configSetDirect(path, strings.Join(args[1:], " "))
+	return s.configSetDirect(path, strings.Join(rest, " "))
+}
+
+// configSegmentPathResolvable reports whether a space-separated segment
+// spelling names a concrete path in the branch schema (for example
+// "redaction markers prefix" -> "redaction.markers.prefix").
+func configSegmentPathResolvable(tree *menu.Tree, branch string, args []string) bool {
+	for n := len(args); n >= 2; n-- {
+		candidate := strings.Join(args[:n], ".")
+		if node, _ := resolveConfigNode(tree, branch, candidate); node != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// normalizeFileCommandPath maps the canonical dotted path or a space-separated
+// segment path to the concrete branch-relative path accepted by MenuSource,
+// preserving the remaining arguments as the value.
+func (s *session) normalizeFileCommandPath(branch string, args []string) (string, []string) {
+	if len(args) == 0 {
+		return "", nil
+	}
+	tree := config.BuildMenuTree()
+	src := s.configSource()
+	resolve := func(leafOnly bool) (string, []string, bool) {
+		for n := len(args); n >= 1; n-- {
+			candidate := strings.TrimSpace(strings.Join(args[:n], "."))
+			if candidate == "" {
+				continue
+			}
+			node, _ := resolveConfigNode(tree, branch, candidate)
+			if node == nil || (leafOnly && node.Kind != menu.KindOption) {
+				continue
+			}
+			if _, err := src.base.Get(branch + ":" + candidate); err != nil {
+				continue
+			}
+			return candidate, args[n:], true
+		}
+		return "", nil, false
+	}
+	if candidate, rest, ok := resolve(true); ok {
+		return candidate, rest
+	}
+	if candidate, rest, ok := resolve(false); ok {
+		return candidate, rest
+	}
+	return strings.TrimSpace(args[0]), args[1:]
 }
 
 // fileOperationNode reports whether the token names an operation node of the
@@ -1172,11 +1519,19 @@ func (s *session) configSetDirect(rawPath, value string) string {
 }
 
 func (s *session) configUnset(rawPath string) string {
+	return s.configUnsetWith(nil, rawPath)
+}
+
+// configUnsetWith resets a leaf through src (the source bound to the
+// addressed file) and reports the canonical path.
+func (s *session) configUnsetWith(src *tuiConfigSource, rawPath string) string {
 	path := menu.NormalizeToken(rawPath)
 	if path == "" {
 		return "error: empty config path"
 	}
-	src := s.configSource()
+	if src == nil {
+		src = s.configSource()
+	}
 	if err := src.Unset(path); err != nil {
 		return "error: " + err.Error()
 	}
@@ -1453,14 +1808,16 @@ func (s *session) configRedactionOperation(args []string) string {
 		if style != "surrogate" {
 			style = "placeholder"
 		}
-		effective := config.EffectiveRedactionPolicy(cfg, config.DefaultDir(), s.opts.WorkDir)
+		effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, s.agentDir(), s.opts.WorkDir)
 		if s.redaction != nil && s.redaction.SessionPolicy() != "" {
 			effective = string(s.redaction.SessionPolicy())
+			effectiveSource = "session"
 		}
 		lines := []string{
-			"redaction: " + enabledWord(cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend),
+			"redaction: " + enabledWord(true),
 			"policy: " + cfg.Redaction.EffectivePolicy(),
 			"effective-policy: " + effective,
+			"effective-source: " + effectiveSource,
 			"entities: " + strings.Join(cfg.Redaction.Entities, ","),
 			fmt.Sprintf("allowlist: %d", len(cfg.Redaction.Allowlist)),
 			fmt.Sprintf("tags: %d", len(cfg.Redaction.Tags)),
@@ -1468,7 +1825,7 @@ func (s *session) configRedactionOperation(args []string) string {
 			fmt.Sprintf("markers: %s prefix=%q close=%q escape=%q",
 				enabledWord(markersEnabled), prefix, closeSeq, escape),
 		}
-		if proj, err := config.ProjectRedactionPolicy(config.DefaultDir(), s.opts.WorkDir); err == nil && proj != "" {
+		if proj, err := config.ProjectRedactionPolicy(s.agentDir(), s.opts.WorkDir); err == nil && proj != "" {
 			lines = append(lines, "project-policy: "+proj)
 		}
 		if s.redaction != nil {
@@ -1507,18 +1864,24 @@ func (s *session) configRedactionOperation(args []string) string {
 	}
 }
 
+// configRedactionPolicy implements /redaction policy [<ask|mask|send> [<scope>]].
+// Without arguments it prints the effective policy; a value without a scope
+// opens the interactive scope picker; an explicit scope applies immediately.
 func (s *session) configRedactionPolicy(args []string) string {
+	const usage = "use: /redaction policy [ask|mask|send] [session|project|global]"
 	cfg := s.cfg
-	effective := config.EffectiveRedactionPolicy(cfg, config.DefaultDir(), s.opts.WorkDir)
+	effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, s.agentDir(), s.opts.WorkDir)
 	if s.redaction != nil && s.redaction.SessionPolicy() != "" {
 		effective = string(s.redaction.SessionPolicy())
+		effectiveSource = "session"
 	}
 	show := func(prefix string) string {
 		lines := []string{
 			prefix + "policy: " + cfg.Redaction.EffectivePolicy(),
 			prefix + "effective-policy: " + effective,
+			prefix + "effective-source: " + effectiveSource,
 		}
-		if proj, err := config.ProjectRedactionPolicy(config.DefaultDir(), s.opts.WorkDir); err == nil && proj != "" {
+		if proj, err := config.ProjectRedactionPolicy(s.agentDir(), s.opts.WorkDir); err == nil && proj != "" {
 			lines = append(lines, prefix+"project-policy: "+proj)
 		}
 		if s.redaction != nil {
@@ -1528,29 +1891,28 @@ func (s *session) configRedactionPolicy(args []string) string {
 		}
 		return strings.Join(lines, "\n")
 	}
-	if len(args) == 0 || strings.EqualFold(args[0], "show") {
+	if len(args) == 0 {
 		return show("")
 	}
-	if !strings.EqualFold(args[0], "set") {
-		return "error: usage: /redaction policy [show|set <ask|mask|send> [session|project|global]]"
+	first := strings.ToLower(strings.TrimSpace(args[0]))
+	switch first {
+	case "get", "set", "show":
+		return fmt.Sprintf("error: /redaction policy %s: the %s verb is not supported (ADR-0034); %s", args[0], first, usage)
 	}
-	if len(args) < 2 {
-		out, err := s.openRedactionPicker("policy", "")
+	value := first
+	switch value {
+	case "ask", "mask", "send":
+	default:
+		return fmt.Sprintf("error: invalid redaction policy %q (ask|mask|send); %s", args[0], usage)
+	}
+	if len(args) == 1 {
+		out, err := s.openRedactionPicker("scope", value)
 		if err != nil {
 			return "error: " + err.Error()
 		}
 		return out
 	}
-	value := strings.ToLower(strings.TrimSpace(args[1]))
-	switch value {
-	case "ask", "mask", "send":
-	default:
-		return fmt.Sprintf("error: invalid redaction policy %q (ask|mask|send)", args[1])
-	}
-	scope := "global"
-	if len(args) >= 3 {
-		scope = strings.ToLower(strings.TrimSpace(args[2]))
-	}
+	scope := strings.ToLower(strings.TrimSpace(args[1]))
 	switch scope {
 	case "session":
 		if s.redaction != nil {
@@ -1561,7 +1923,7 @@ func (s *session) configRedactionPolicy(args []string) string {
 			}
 		}
 	case "project":
-		if err := config.SetProjectRedactionPolicy(config.DefaultDir(), s.opts.WorkDir, value); err != nil {
+		if err := config.SetProjectRedactionPolicy(s.agentDir(), s.opts.WorkDir, value); err != nil {
 			return "error: " + err.Error()
 		}
 		if s.redaction != nil {
@@ -1600,7 +1962,7 @@ func (s *session) configRedactionReset(args []string) string {
 		s.redaction.SetSessionPolicy("")
 	}
 	if scope == "all" || scope == "project" {
-		if err := config.ResetProjectRedactionPolicy(config.DefaultDir(), s.opts.WorkDir); err != nil {
+		if err := config.ResetProjectRedactionPolicy(s.agentDir(), s.opts.WorkDir); err != nil {
 			return "error: " + err.Error()
 		}
 	}
@@ -1662,6 +2024,56 @@ func (s *session) configKeysOperation(args []string) string {
 	return s.configAppliedOutput("keys:"+first, src.base)
 }
 
+// mcpAppletOperations lists the mcp.yaml operations implemented by the CLI
+// applet and shared with the TUI through Options.AppletOperation so the tree
+// and the command behave identically (W-REQ-13, D-130 5.5).
+var mcpAppletOperations = map[string]bool{
+	"enable": true, "disable": true, "expose": true, "probe": true,
+	"call": true, "login": true, "logout": true,
+}
+
+// modelsAppletOperations lists the models.yaml sub-operations implemented by
+// the CLI applet (W-TREE-TUI `/models`) and routed through
+// Options.AppletOperation so both surfaces behave identically (W-REQ-13,
+// D-130 5.5).
+var modelsAppletOperations = map[string]bool{
+	"provider": true, "model": true,
+}
+
+// withAddressedPathFlag appends --path for the file addressed by the current
+// command (W-REQ-15) so CLI applet operations act on the same file as the
+// tree.
+func (s *session) withAddressedPathFlag(src *tuiConfigSource, args []string) []string {
+	if svc := src.base.Service(); svc != nil && strings.TrimSpace(svc.Path) != "" {
+		return append(append([]string(nil), args...), "--path="+svc.Path)
+	}
+	return args
+}
+
+// runAppletOperation runs one per-file command operation through the shared
+// CLI applet hook; without a hook the operation fails closed.
+func (s *session) runAppletOperation(command, op string, args []string) (string, error) {
+	if s == nil || s.opts.AppletOperation == nil {
+		return "", fmt.Errorf("%s %s: operation is not available in this session", command, op)
+	}
+	return s.opts.AppletOperation(command, op, args)
+}
+
+// runTUIRedactionOperation routes redaction tree operations to the live
+// session redaction flow (scope picker and preview input).
+func (s *session) runTUIRedactionOperation(op string, args []string) (string, error) {
+	switch op {
+	case "status", "policy", "reset", "preview":
+		out := s.configRedactionOperation(append([]string{op}, args...))
+		if strings.HasPrefix(out, "error: ") {
+			return "", errors.New(strings.TrimPrefix(out, "error: "))
+		}
+		return out, nil
+	default:
+		return "", fmt.Errorf("unknown redaction operation %q (operations: status, policy, reset, preview)", op)
+	}
+}
+
 // runTUIConfigAction executes a tree operation through MenuSource with TUI
 // hooks for the unified models/keys flows.
 func (s *session) runTUIConfigAction(src *tuiConfigSource, path string, args []string) (string, error) {
@@ -1677,6 +2089,11 @@ func (s *session) runTUIConfigAction(src *tuiConfigSource, path string, args []s
 		}
 		return s.reloadConfig(), nil
 	case branch == config.BranchModels:
+		if modelsAppletOperations[rest] {
+			// The CLI applet sub-operations address the same file as the
+			// tree (W-TREE-TUI, W-REQ-15).
+			return s.runAppletOperation("models", rest, s.withAddressedPathFlag(src, args))
+		}
 		switch rest {
 		case "add", "edit":
 			if len(args) == 0 {
@@ -1721,6 +2138,19 @@ func (s *session) runTUIConfigAction(src *tuiConfigSource, path string, args []s
 		return out, nil
 	case branch == config.BranchAuth && (rest == "set" || rest == "login") && len(args) == 0:
 		return "", errors.New("auth " + rest + ": provider is required (use /auth " + rest + " <provider>)")
+	case branch == config.BranchRedaction:
+		// Redaction operations keep the live session flow (scope picker,
+		// preview input) and share the redaction command grammar (D-130 5.2).
+		return s.runTUIRedactionOperation(rest, args)
+	case branch == config.BranchMCP && mcpAppletOperations[rest]:
+		// The CLI applet addresses the same file as the tree (W-REQ-15).
+		return s.runAppletOperation("mcp", rest, s.withAddressedPathFlag(src, args))
+	case branch == config.BranchPermissions && rest == "mode":
+		out, err := s.runAppletOperation("permissions", rest, args)
+		if err == nil {
+			s.applyAfterConfigAction("config:permission-mode")
+		}
+		return out, err
 	default:
 		out, err := src.base.RunActionArgs(norm, args)
 		if err != nil {
@@ -1733,29 +2163,406 @@ func (s *session) runTUIConfigAction(src *tuiConfigSource, path string, args []s
 	}
 }
 
+type configCompletionLeaf struct {
+	rel  string
+	node *menu.Node
+}
+
+// configCompletionData holds the concrete template instances known to the
+// current session, used to expand schema template paths (<name>, <id>,
+// <provider>, <workspace>, rules[]) into executable concrete paths.
+type configCompletionData struct {
+	providers               map[string][]string
+	providerNames           []string
+	mcpServers              []string
+	authProviders           []string
+	trustWorkspaces         []string
+	permissionWorkspaces    []string
+	permissionUserCount     int
+	permissionProjectCounts map[string]int
+}
+
+func uniqueSortedStrings(in []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(in))
+	for _, raw := range in {
+		v := strings.TrimSpace(raw)
+		if v == "" || seen[v] {
+			continue
+		}
+		seen[v] = true
+		out = append(out, v)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func newConfigCompletionData(s *session, base *config.MenuSource) *configCompletionData {
+	d := &configCompletionData{
+		providers:               map[string][]string{},
+		permissionProjectCounts: map[string]int{},
+	}
+	addProviders := func(cfg config.Config) {
+		for name, provider := range cfg.Providers {
+			models, ok := d.providers[name]
+			if !ok {
+				models = []string{}
+			}
+			seen := map[string]bool{}
+			for _, id := range models {
+				seen[id] = true
+			}
+			for id := range provider.Models {
+				if !seen[id] {
+					models = append(models, id)
+					seen[id] = true
+				}
+			}
+			sort.Strings(models)
+			d.providers[name] = models
+		}
+	}
+	if base != nil && base.Service() != nil {
+		if cfg, err := base.Service().Load(); err == nil {
+			addProviders(cfg)
+		}
+	}
+	if s != nil {
+		addProviders(s.cfg)
+	}
+	for name := range d.providers {
+		d.providerNames = append(d.providerNames, name)
+	}
+	d.providerNames = uniqueSortedStrings(d.providerNames)
+	if base != nil {
+		if choices, err := base.Choices("mcp:servers"); err == nil {
+			for _, ch := range choices {
+				d.mcpServers = append(d.mcpServers, ch.Value)
+			}
+		}
+	}
+	d.mcpServers = uniqueSortedStrings(d.mcpServers)
+	dir := config.DefaultDir()
+	if base != nil && base.Service() != nil && strings.TrimSpace(base.Service().Dir) != "" {
+		dir = base.Service().Dir
+	}
+	if rows, err := config.AuthStatus(dir); err == nil {
+		for _, row := range rows {
+			d.authProviders = append(d.authProviders, row.Provider)
+		}
+	}
+	d.authProviders = append(d.authProviders, d.providerNames...)
+	d.authProviders = uniqueSortedStrings(d.authProviders)
+	if entries, err := trust.List(dir); err == nil {
+		for _, entry := range entries {
+			d.trustWorkspaces = append(d.trustWorkspaces, entry.Path)
+		}
+	}
+	if s != nil && strings.TrimSpace(s.opts.WorkDir) != "" {
+		ws := strings.TrimSpace(s.opts.WorkDir)
+		if canon, err := trust.Canonical(ws); err == nil && canon != "" {
+			ws = canon
+		}
+		d.trustWorkspaces = append(d.trustWorkspaces, ws)
+	}
+	d.trustWorkspaces = uniqueSortedStrings(d.trustWorkspaces)
+	if s != nil {
+		if svc, err := perm.NewService(dir, s.opts.WorkDir); err == nil && svc != nil {
+			if entries, lerr := svc.List(); lerr == nil {
+				for _, entry := range entries {
+					if entry.Scope == perm.User {
+						d.permissionUserCount++
+					}
+					if entry.Scope == perm.Project && entry.Workspace == svc.Workspace {
+						d.permissionProjectCounts[svc.Workspace]++
+					}
+				}
+			}
+			if strings.TrimSpace(svc.Workspace) != "" {
+				d.permissionWorkspaces = append(d.permissionWorkspaces, svc.Workspace)
+			}
+		}
+	}
+	d.permissionWorkspaces = uniqueSortedStrings(d.permissionWorkspaces)
+	return d
+}
+
+func configContextValue(ctx map[string]string, key string) string {
+	if ctx == nil {
+		return ""
+	}
+	return ctx[key]
+}
+
+func configChildContext(ctx map[string]string, name *menu.Node, seg string) map[string]string {
+	placeholder := templatePlaceholder(name.ID)
+	if placeholder == "" {
+		return ctx
+	}
+	out := make(map[string]string, len(ctx)+1)
+	for k, v := range ctx {
+		out[k] = v
+	}
+	out[placeholder] = seg
+	return out
+}
+
+func validCompletionSegment(seg string) bool {
+	if seg == "" || strings.ContainsAny(seg, " \t\r\n") {
+		return false
+	}
+	return !strings.ContainsAny(seg, "<>") && !strings.Contains(seg, "[]")
+}
+
+func (d *configCompletionData) templateInstances(n *menu.Node, ctx map[string]string) []string {
+	if n == nil {
+		return nil
+	}
+	switch n.Path {
+	case "models:providers.<name>":
+		return append([]string(nil), d.providerNames...)
+	case "models:providers.<name>.models.<id>":
+		return append([]string(nil), d.providers[configContextValue(ctx, "name")]...)
+	case "mcp:servers.<name>":
+		return append([]string(nil), d.mcpServers...)
+	case "auth:entries.<provider>":
+		return append([]string(nil), d.authProviders...)
+	case "trust:decisions.<workspace>":
+		return append([]string(nil), d.trustWorkspaces...)
+	case "permissions:projects.<workspace>":
+		return append([]string(nil), d.permissionWorkspaces...)
+	default:
+		return nil
+	}
+}
+
+func (d *configCompletionData) childSegments(n *menu.Node, ctx map[string]string) []string {
+	if n == nil {
+		return nil
+	}
+	if strings.HasPrefix(n.ID, "<") && strings.HasSuffix(n.ID, ">") {
+		return d.templateInstances(n, ctx)
+	}
+	if strings.HasSuffix(n.ID, "[]") {
+		count := 0
+		switch n.Path {
+		case "permissions:user.rules[]":
+			count = d.permissionUserCount
+		case "permissions:projects.<workspace>.rules[]":
+			count = d.permissionProjectCounts[configContextValue(ctx, "workspace")]
+		}
+		prefix := strings.TrimSuffix(n.ID, "[]")
+		out := make([]string, 0, count)
+		for i := 0; i < count; i++ {
+			out = append(out, fmt.Sprintf("%s[%d]", prefix, i))
+		}
+		return out
+	}
+	return []string{n.ID}
+}
+
+func (d *configCompletionData) collectLeaves(node *menu.Node, rel string, ctx map[string]string, out *[]configCompletionLeaf) {
+	if node == nil {
+		return
+	}
+	for _, ch := range node.Children {
+		if ch.Kind == menu.KindOperation {
+			continue
+		}
+		for _, seg := range d.childSegments(ch, ctx) {
+			if !validCompletionSegment(seg) {
+				continue
+			}
+			nextRel := seg
+			if rel != "" {
+				nextRel = rel + "." + seg
+			}
+			nextCtx := configChildContext(ctx, ch, seg)
+			switch ch.Kind {
+			case menu.KindOption:
+				*out = append(*out, configCompletionLeaf{rel: nextRel, node: ch})
+			case menu.KindSection, menu.KindBranch, menu.KindCollection:
+				d.collectLeaves(ch, nextRel, nextCtx, out)
+			}
+		}
+	}
+}
+
+func configNodeCompletionDesc(n *menu.Node) string {
+	if n == nil {
+		return ""
+	}
+	if n.Description != "" {
+		return n.Description
+	}
+	return n.Title
+}
+
+func (d *configCompletionData) leafItems(node *menu.Node, rel string, ctx map[string]string) []completionItem {
+	var leaves []configCompletionLeaf
+	d.collectLeaves(node, rel, ctx, &leaves)
+	out := make([]completionItem, 0, len(leaves))
+	seen := map[string]bool{}
+	for _, leaf := range leaves {
+		value := leaf.rel
+		if rel != "" {
+			value = strings.TrimPrefix(leaf.rel, rel+".")
+		}
+		if value == "" || seen[value] {
+			continue
+		}
+		seen[value] = true
+		out = append(out, commandItem(value, configNodeCompletionDesc(leaf.node)))
+	}
+	return out
+}
+
+func (d *configCompletionData) sectionContextKnown(node *menu.Node, ctx map[string]string) bool {
+	if node == nil {
+		return true
+	}
+	switch {
+	case strings.HasPrefix(node.Path, "models:providers."):
+		name := configContextValue(ctx, "name")
+		models, ok := d.providers[name]
+		if !ok {
+			return false
+		}
+		if strings.Contains(node.Path, "<id>") {
+			id := configContextValue(ctx, "id")
+			for _, model := range models {
+				if model == id {
+					return true
+				}
+			}
+			return false
+		}
+	case strings.HasPrefix(node.Path, "mcp:servers."):
+		name := configContextValue(ctx, "name")
+		for _, server := range d.mcpServers {
+			if server == name {
+				return true
+			}
+		}
+		return false
+	}
+	return true
+}
+
+func (d *configCompletionData) sectionItems(base *config.MenuSource, branch string, node *menu.Node, rel string, ctx map[string]string) []completionItem {
+	if !d.sectionContextKnown(node, ctx) {
+		return nil
+	}
+	out := d.leafItems(node, rel, ctx)
+	seen := map[string]bool{}
+	for _, item := range out {
+		seen[item.Value] = true
+	}
+	for _, ch := range node.Children {
+		if ch.Kind == menu.KindOperation || ch.Kind == menu.KindOption {
+			continue
+		}
+		for _, seg := range d.childSegments(ch, ctx) {
+			if !validCompletionSegment(seg) || seen[seg] {
+				continue
+			}
+			nextRel := seg
+			if rel != "" {
+				nextRel = rel + "." + seg
+			}
+			nextCtx := configChildContext(ctx, ch, seg)
+			var leaves []configCompletionLeaf
+			d.collectLeaves(ch, nextRel, nextCtx, &leaves)
+			if len(leaves) == 0 || base == nil {
+				continue
+			}
+			if _, err := base.Get(branch + ":" + nextRel); err != nil {
+				continue
+			}
+			seen[seg] = true
+			out = append(out, commandItem(seg, configNodeCompletionDesc(ch)))
+		}
+	}
+	return out
+}
+
+func (s *session) configRootCompletionItems(tree *menu.Tree, base *config.MenuSource, branch string) []completionItem {
+	node, err := tree.Find(branch)
+	if err != nil || node == nil {
+		return nil
+	}
+	data := newConfigCompletionData(s, base)
+	var out []completionItem
+	seen := map[string]bool{}
+	add := func(item completionItem) {
+		if item.Value == "" || seen[item.Value] {
+			return
+		}
+		seen[item.Value] = true
+		out = append(out, item)
+	}
+	for _, ch := range node.Children {
+		if ch.Kind == menu.KindOperation {
+			add(commandItem(ch.ID, configNodeCompletionDesc(ch)))
+		}
+	}
+	var leaves []configCompletionLeaf
+	data.collectLeaves(node, "", map[string]string{}, &leaves)
+	for _, leaf := range leaves {
+		add(commandItem(leaf.rel, configNodeCompletionDesc(leaf.node)))
+	}
+	add(commandItem("unset", "reset an option to its default"))
+	// Addressing options of the project state files (W-REQ-15).
+	if branch == config.BranchConfig || branch == config.BranchModels || branch == config.BranchMCP {
+		file, _ := config.BranchFile(branch)
+		add(commandItem("--path", "edit FILE instead of the user file (for example .we/"+file+")"))
+	}
+	if branch == config.BranchMCP {
+		add(commandItem("--scope", "configuration scope: global or project (.we/mcp.yaml)"))
+		add(commandItem("--project", "workspace path for --scope project"))
+	}
+	if branch == config.BranchModels {
+		// CLI applet sub-operation groups documented by W-TREE-TUI.
+		add(commandItem("provider", "manage providers (list|add|edit|remove)"))
+		add(commandItem("model", "manage models (list|add|edit|remove|default)"))
+	}
+	return out
+}
+
 // completeConfigArgs returns live completions for /config arguments routed
 // through the schema tree and MenuSource choices.
 // completeFileArgs completes arguments of a per-file command (ADR-0034):
-// operations of the branch, branch-relative leaf paths and option values.
-func (s *session) completeFileArgs(branch string, prior []string) []completionItem {
+// operations of the branch, branch-relative concrete leaf paths and option
+// values.
+func (s *session) completeFileArgs(branch string, prior []string, prefix string) []completionItem {
 	tree := config.BuildMenuTree()
 	base := newTUIConfigBase(s)
-	if branch == "" {
+	if branch == "" || branch == config.BranchRedaction {
 		return s.completeRedactionArgs(prior)
 	}
 	node, err := tree.Find(branch)
 	if err != nil || node == nil {
 		return nil
 	}
+	// Addressing options (W-REQ-15) complete in place: --path takes a file,
+	// --scope/--project take their values; after them the command completes
+	// as if the options were not typed, on the addressed file.
+	if items, ok := s.fileTargetCompletionItems(branch, prior, prefix); ok {
+		return items
+	}
+	if targetPath := s.configTargetPath(fileTargetFromArgs(branch, prior)); targetPath != "" {
+		if svc := base.Service(); svc != nil {
+			svc.Path = targetPath
+		}
+	}
+	prior = stripFileTargetArgs(branch, prior)
 	if len(prior) == 0 {
-		out := configChildItems(node)
-		out = append(out, commandItem("unset", "reset an option to its default"))
-		return out
+		return s.configRootCompletionItems(tree, base, branch)
 	}
 	first := strings.ToLower(strings.TrimSpace(prior[0]))
 	if first == "unset" {
 		if len(prior) == 1 {
-			return configChildItems(node)
+			return s.unsetLeafItems(base, branch)
 		}
 		return nil
 	}
@@ -1766,13 +2573,14 @@ func (s *session) completeFileArgs(branch string, prior []string) []completionIt
 		}
 	}
 	if branch == config.BranchKeys {
+		if len(prior) == 1 && isKnownAction(prior[0]) {
+			// Value completion of a keybinding action: default|disable.
+			return s.configChoiceItems(base, "keys:"+prior[0])
+		}
 		if len(prior) == 1 {
 			out := configChildItems(node)
 			out = append(out, commandItem("--defaults", "write built-in keybinding defaults"))
 			return out
-		}
-		if len(prior) == 2 && isKnownAction(prior[1]) {
-			return s.configChoiceItems(base, "keys:"+prior[1])
 		}
 		return nil
 	}
@@ -1786,26 +2594,24 @@ func (s *session) completeFileArgs(branch string, prior []string) []completionIt
 			return nil
 		}
 	}
-	cur := node
-	for _, tok := range prior {
-		var child *menu.Node
-		for _, ch := range cur.Children {
-			if strings.EqualFold(ch.ID, tok) {
-				child = ch
-				break
-			}
+	if branch == config.BranchModels && modelsAppletOperations[first] {
+		if len(prior) == 1 {
+			return configModelsSubOperationItems(first)
 		}
-		if child == nil {
-			if len(prior) == 1 {
-				return s.configChoiceItems(base, cur.Path+":"+tok)
-			}
-			return nil
+		return nil
+	}
+	rel := strings.Join(prior, ".")
+	cur, ctx := resolveConfigNode(tree, branch, rel)
+	if cur == nil {
+		if len(prior) == 1 {
+			return s.configChoiceItems(base, branch+":"+prior[0])
 		}
-		cur = child
+		return nil
 	}
 	switch cur.Kind {
 	case menu.KindOption, menu.KindSelection, menu.KindCollection:
-		if choices, err := base.Choices(cur.Path); err == nil && len(choices) > 0 {
+		concrete := branch + ":" + rel
+		if choices, cerr := base.Choices(concrete); cerr == nil && len(choices) > 0 {
 			out := make([]completionItem, 0, len(choices))
 			for _, ch := range choices {
 				desc := ch.Description
@@ -1830,43 +2636,187 @@ func (s *session) completeFileArgs(branch string, prior []string) []completionIt
 	case menu.KindOperation:
 		return configOperationArgItems(branch, cur.ID, len(prior))
 	default:
-		return configChildItems(cur)
+		data := newConfigCompletionData(s, base)
+		return data.sectionItems(base, branch, cur, rel, ctx)
 	}
 }
 
-// completeRedactionArgs completes the /redaction operations and arguments.
+// fileTargetCompletionItems completes the values of the addressing options
+// --path FILE (config/models/mcp) and --scope/--project (mcp) and reports
+// whether the request addressed one of them (W-REQ-15).
+func (s *session) fileTargetCompletionItems(branch string, prior []string, prefix string) ([]completionItem, bool) {
+	flag := ""
+	value := prefix
+	if len(prior) > 0 {
+		flag = prior[len(prior)-1]
+	}
+	if strings.HasPrefix(prefix, "--") {
+		// The option and its value are one token (--path=FILE).
+		flag, value = prefix, ""
+		if name, rest, ok := strings.Cut(prefix, "="); ok {
+			flag, value = name+"=", rest
+		}
+	}
+	switch {
+	case flag == "--path" || flag == "--path=":
+		items := s.pathTargetItems(value)
+		if flag == "--path=" {
+			for i := range items {
+				items[i].Value = "--path=" + items[i].Value
+			}
+		}
+		return items, true
+	case branch == config.BranchMCP && (flag == "--scope" || flag == "--scope="):
+		items := []completionItem{
+			commandItem("global", "user mcp.yaml"),
+			commandItem("project", "project .we/mcp.yaml"),
+		}
+		if flag == "--scope=" {
+			for i := range items {
+				items[i].Value = "--scope=" + items[i].Value
+			}
+		}
+		return items, true
+	case branch == config.BranchMCP && (flag == "--project" || flag == "--project="):
+		items := s.completePathArg(value)
+		if flag == "--project=" {
+			for i := range items {
+				items[i].Value = "--project=" + items[i].Value
+			}
+		}
+		return items, true
+	}
+	return nil, false
+}
+
+// pathTargetItems completes the file addressed by --path: the project state
+// files of the workspace plus the directory entries.
+func (s *session) pathTargetItems(prefix string) []completionItem {
+	var out []completionItem
+	for _, name := range []string{"config.yaml", "models.yaml", "mcp.yaml"} {
+		rel := ".we/" + name
+		if _, err := os.Stat(filepath.Join(s.opts.WorkDir, filepath.FromSlash(rel))); err == nil {
+			out = append(out, commandItem(rel, "project state file"))
+		}
+	}
+	return append(out, s.completePathArg(prefix)...)
+}
+
+// fileTargetFromArgs collects the addressing options typed in the command
+// line (W-REQ-15) so completion reads the same file as the command. Missing
+// option values are ignored instead of reported: completion runs on partial
+// input.
+func fileTargetFromArgs(branch string, args []string) configFileTarget {
+	var target configFileTarget
+	if branch != config.BranchConfig && branch != config.BranchModels && branch != config.BranchMCP {
+		return target
+	}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--path" && i+1 < len(args):
+			i++
+			target.path = args[i]
+		case strings.HasPrefix(a, "--path="):
+			target.path = strings.TrimPrefix(a, "--path=")
+		case branch == config.BranchMCP && a == "--scope" && i+1 < len(args):
+			i++
+			target.scope = args[i]
+		case branch == config.BranchMCP && strings.HasPrefix(a, "--scope="):
+			target.scope = strings.TrimPrefix(a, "--scope=")
+		case branch == config.BranchMCP && a == "--project" && i+1 < len(args):
+			i++
+			target.project = args[i]
+		case branch == config.BranchMCP && strings.HasPrefix(a, "--project="):
+			target.project = strings.TrimPrefix(a, "--project=")
+		}
+	}
+	return target
+}
+
+// stripFileTargetArgs removes the addressing options and their values from
+// the completed command arguments (W-REQ-15).
+func stripFileTargetArgs(branch string, prior []string) []string {
+	if branch != config.BranchConfig && branch != config.BranchModels && branch != config.BranchMCP {
+		return prior
+	}
+	out := make([]string, 0, len(prior))
+	for i := 0; i < len(prior); i++ {
+		a := prior[i]
+		switch {
+		case a == "--path":
+			i++
+		case strings.HasPrefix(a, "--path="):
+		case branch == config.BranchMCP && (a == "--scope" || a == "--project"):
+			i++
+		case branch == config.BranchMCP && (strings.HasPrefix(a, "--scope=") || strings.HasPrefix(a, "--project=")):
+		default:
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// redactionPathItems returns the concrete redaction.yaml leaf paths
+// (projects.<workspace>.policy) for stored workspaces and the current one.
+func (s *session) redactionPathItems() []completionItem {
+	node, err := s.redactionTree().Find(config.BranchRedaction)
+	if err != nil || node == nil {
+		return nil
+	}
+	base := newTUIConfigBase(s)
+	data := newConfigCompletionData(s, base)
+	var leaves []configCompletionLeaf
+	data.collectLeaves(node, "", map[string]string{}, &leaves)
+	out := make([]completionItem, 0, len(leaves))
+	seen := map[string]bool{}
+	for _, leaf := range leaves {
+		if leaf.rel == "" || seen[leaf.rel] {
+			continue
+		}
+		seen[leaf.rel] = true
+		out = append(out, commandItem(leaf.rel, configNodeCompletionDesc(leaf.node)))
+	}
+	return out
+}
+
+// completeRedactionArgs completes the /redaction operations, the
+// projects.<workspace>.policy path leaf and its value choices.
 func (s *session) completeRedactionArgs(prior []string) []completionItem {
 	if len(prior) == 0 {
-		return []completionItem{
+		out := []completionItem{
 			commandItem("status", "show redaction status"),
 			commandItem("policy", "show or set redaction policy"),
 			commandItem("reset", "reset redaction policy in a scope"),
 			commandItem("preview", "mask text for the provider without sending it"),
 		}
+		out = append(out, s.redactionPathItems()...)
+		return append(out, commandItem("unset", "reset a workspace policy to its default"))
+	}
+	if strings.ToLower(strings.TrimSpace(prior[0])) == "unset" {
+		if len(prior) == 1 {
+			return s.redactionPathItems()
+		}
+		return nil
+	}
+	// projects.<workspace>.policy: complete the leaf path and its values.
+	if node, _ := resolveConfigNode(s.redactionTree(), config.BranchRedaction, strings.Join(prior, ".")); node != nil && node.Kind == menu.KindOption {
+		return s.configChoiceItems(newTUIConfigBase(s), config.BranchRedaction+":"+strings.Join(prior, "."))
 	}
 	switch strings.ToLower(prior[0]) {
 	case "policy":
 		switch len(prior) {
 		case 1:
 			return []completionItem{
-				commandItem("show", "show effective redaction policy"),
-				commandItem("set", "set redaction policy ask|mask|send"),
+				commandItem("ask", "ask before sending redaction candidates"),
+				commandItem("mask", "mask redaction candidates silently"),
+				commandItem("send", "send redaction candidates as is"),
 			}
 		case 2:
-			if strings.EqualFold(prior[1], "set") {
-				return []completionItem{
-					commandItem("ask", "ask before sending redaction candidates"),
-					commandItem("mask", "mask redaction candidates silently"),
-					commandItem("send", "send redaction candidates as is"),
-				}
-			}
-		case 3:
-			if strings.EqualFold(prior[1], "set") {
-				return []completionItem{
-					commandItem("session", "for this session"),
-					commandItem("project", "for this workspace"),
-					commandItem("global", "for all workspaces"),
-				}
+			return []completionItem{
+				commandItem("session", "for this session"),
+				commandItem("project", "for this workspace"),
+				commandItem("global", "for all workspaces"),
 			}
 		}
 	case "reset":
@@ -1880,6 +2830,53 @@ func (s *session) completeRedactionArgs(prior []string) []completionItem {
 		}
 	}
 	return nil
+}
+
+// unsetLeafItems returns the leaves that /<branch> unset accepts: the
+// config.yaml option keys for /config and the concrete option leaves of the
+// branch for the other per-file commands. Operations, sections and literal
+// template paths (<name>, <workspace>, rules[]) are never offered. base is
+// the menu source of the addressed file (--path/--scope), so the template
+// instances are expanded from that file (W-REQ-15).
+func (s *session) unsetLeafItems(base *config.MenuSource, branch string) []completionItem {
+	tree := config.BuildMenuTree()
+	if branch == config.BranchConfig {
+		keys := config.ConfigOptionKeys()
+		out := make([]completionItem, 0, len(keys))
+		for _, key := range keys {
+			desc := "reset to default"
+			if node := nodeForConfigPath(tree, config.BranchConfig+":"+key); node != nil {
+				switch {
+				case node.Description != "":
+					desc = node.Description
+				case node.Title != "":
+					desc = node.Title
+				}
+			}
+			out = append(out, commandItem(key, desc))
+		}
+		return out
+	}
+	node, err := tree.Find(branch)
+	if err != nil || node == nil {
+		return nil
+	}
+	if base == nil {
+		base = newTUIConfigBase(s)
+	}
+	data := newConfigCompletionData(s, base)
+	var leaves []configCompletionLeaf
+	data.collectLeaves(node, "", map[string]string{}, &leaves)
+	out := make([]completionItem, 0, len(leaves))
+	seen := map[string]bool{}
+	for _, leaf := range leaves {
+		if leaf.rel == "" || seen[leaf.rel] {
+			continue
+		}
+		seen[leaf.rel] = true
+		out = append(out, commandItem(leaf.rel, configNodeCompletionDesc(leaf.node)))
+	}
+	return out
 }
 
 func configPathItems(tree *menu.Tree, optionsOnly bool) []completionItem {
@@ -1949,12 +2946,27 @@ func (s *session) configProviderItems() []completionItem {
 	return out
 }
 
+// configModelsSubOperationItems completes the sub-commands of the /models
+// provider and /models model operation groups implemented by the CLI applet
+// (W-TREE-TUI, W-REQ-13).
+func configModelsSubOperationItems(op string) []completionItem {
+	subs := []string{"list", "add", "edit", "remove"}
+	if op == "model" {
+		subs = append(subs, "default")
+	}
+	out := make([]completionItem, 0, len(subs))
+	for _, sub := range subs {
+		out = append(out, commandItem(sub, "models "+op+" "+sub))
+	}
+	return out
+}
+
 func configOperationArgItems(branch, op string, priorLen int) []completionItem {
 	switch branch {
 	case config.BranchPermissions:
 		if priorLen <= 2 {
 			var out []completionItem
-			for _, tool := range []string{"read", "write", "edit", "bash", "grep", "find", "ls", "read-all", "all"} {
+			for _, tool := range permissionToolChoices() {
 				out = append(out, commandItem(tool, "tool or directive"))
 			}
 			return out
@@ -1967,6 +2979,9 @@ func configOperationArgItems(branch, op string, priorLen int) []completionItem {
 			return out
 		}
 	case config.BranchModels:
+		if op == "provider" || op == "model" {
+			return configModelsSubOperationItems(op)
+		}
 		if op == "add" || op == "edit" || op == "remove" || op == "energy" || op == "calibrate" {
 			var out []completionItem
 			for _, flag := range []string{"--provider", "--model", "--api", "--base-url", "--auth-ref", "--api-key-env", "--context-window", "--max-tokens", "--default-model"} {

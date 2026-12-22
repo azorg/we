@@ -26,6 +26,11 @@ var ErrRedactionCancelled = errors.New("core: redaction cancelled by user")
     ErrRedactionCancelled is returned when the user cancels an outbound request
     at the redaction prompt. The provider is not called.
 
+var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive approver")
+    ErrRedactionNoApprover is returned when policy ask has candidates but no
+    interactive approver is configured (headless/CI run). The provider is not
+    called; the caller must choose mask/send explicitly (BUG 0060).
+
 
 FUNCTIONS
 
@@ -36,8 +41,12 @@ func DirectoryCapability(tool string) string
 func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTools []string, ok bool)
     DirectoryGrantPlan normalizes a tool call resource into a directory glob
     pattern ("dir/**", or "*" for the workspace root) and the list of tools
-    sharing that capability. Read grants cover read/grep/find/ls; write grants
-    cover write/edit. Other tools cannot receive directory grants.
+    sharing that capability. Read grants cover read/grep/find/ls/idx; write
+    grants cover write/edit. Other tools cannot receive directory grants.
+
+func FormatRedactionCandidate(c RedactionCandidateSummary) string
+    FormatRedactionCandidate renders one candidate summary for CLI/TUI prompts:
+    kind, count when greater than one, and masked value previews (BUG 0063).
 
 func PreviewRequest(opts Options, prompt string) (llm.Request, error)
     PreviewRequest builds the first provider request for prompt with the same
@@ -308,6 +317,10 @@ type Options struct {
 	// AppendSystemPrompt is appended to the effective system prompt.
 	AppendSystemPrompt string
 
+	// Skills lists skills advertised in the system prompt catalog when a
+	// read tool is available.
+	Skills []SkillCatalogEntry
+
 	// NoContextFiles disables loading AGENTS.md/CLAUDE.md context files.
 	NoContextFiles bool
 
@@ -328,7 +341,8 @@ type Options struct {
 
 	// ExtensionEvent receives extension lifecycle/agent/tool events per
 	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
-	// context*, provider_*, tool_*); nil disables extension dispatch.
+	// context*, provider_*, tool_*, subagent_start/end); nil disables
+	// extension dispatch.
 	ExtensionEvent func(name string, payload map[string]any)
 
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
@@ -531,11 +545,13 @@ func (f RedactionApproverFunc) ApproveRedaction(ctx context.Context, req Redacti
     ApproveRedaction implements RedactionApprover.
 
 type RedactionCandidateSummary struct {
-	Kind  string
-	Count int
+	Kind     string
+	Count    int
+	Previews []string
 }
     RedactionCandidateSummary describes one kind of redaction candidate without
-    exposing its raw value.
+    exposing its raw value. Previews holds masked hints (first/last rune with
+    "***" in the middle) so the user can tell which values matched.
 
 type RedactionDecision struct {
 	Action RedactionAction
@@ -579,6 +595,19 @@ type Result struct {
 
 func Run(ctx context.Context, opts Options, prompt string) (Result, error)
     Run executes one user prompt through the tool-using agent loop.
+
+type SkillCatalogEntry struct {
+	// Name is the skill name.
+	Name string
+
+	// Description is the skill description.
+	Description string
+
+	// Location is the path to the skill file the model can read.
+	Location string
+}
+    SkillCatalogEntry describes one skill advertised to the model in the system
+    prompt <available_skills> catalog.
 
 type SubagentInfo struct {
 	// ID is the unique subagent identifier ("s1", "s1.1", ...).

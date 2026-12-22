@@ -34,7 +34,7 @@ we <command> [options] [args...]
 |---|---|
 | Режим/вывод | `-p/--print`, `--mode text|json|rpc`, `--export <file> [out]` |
 | Модель | `--provider <name>`, `--model <pattern>`, `--models <patterns>`, `--thinking <level>`, `--api-key <key>`, `--list-models [search]` |
-| Права/режим | `--permission-mode chat|ask|accept-edits|full-access`, `--full-access`, `--yolo`, `--auto` (алиас full-access), `we permissions ...` |
+| Права/режим | `--permission-mode chat|ask|accept-edits|full-access`, `--full-access`, `--yolo`, `--auto` (алиас full-access), `--redaction-policy ask|mask|send` (переопределение политики redaction на запуск, `REQ-SEC-051`, ADR-0037), `we permissions ...` |
 | Сессии | `-c/--continue`, `-r/--resume`, `--session <path|id>`, `--session-id <id>`, `--fork <path|id>`, `--session-dir <dir>`, `--agent-dir <dir>`, `--no-session`, `-n/--name <name>` |
 | Инструменты | `-t/--tools <list>`, `-xt/--exclude-tools <list>`, `-nt/--no-tools`, `-nbt/--no-builtin-tools` |
 | Ресурсы | `-e/--extension <path>`, `-ne/--no-extensions`, `--no-mcp`, `--skill <path>`, `-ns/--no-skills`, `--prompt-template <path>`, `-np/--no-prompt-templates`, `--theme <path>`, `--use-theme <name>`, `--no-themes`, `-nc/--no-context-files` |
@@ -50,6 +50,13 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 `web_search`/`web_fetch` по умолчанию в набор не входят (выключены при
 старте); в CLI их можно явно включить `--tools +web_search,+web_fetch`
 (или allowlist) — `REQ-TOOL-004`.
+Флаги ресурсов применяются и в `we run`, и в `we tui`: `--skill`/
+`--prompt-template` загружают явные скилы/шаблоны, `--no-skills`/
+`--no-prompt-templates` отключают обнаружение (явные и конфигурационные пути
+загружаются), а конфигурационные `skills`/`prompts`/`themes`, пакеты и
+обнаруженные корни учитываются общим резолвером ресурсов. Флаги `--theme`/
+`--use-theme`/`--no-themes` в `we run` принимаются для совместимости с pi и
+валидируются, но влияют только на интерактивную отрисовку `we tui`.
 
 ### 2.3. Подкоманды `we`
 
@@ -63,7 +70,8 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 | `update` | обновление `we`/расширений/каталога моделей (`--extensions`, `--models`, `--all`, `--force`, `--self`) |
 | `list` | список установленных источников/расширений |
 | `install/remove/uninstall` | алиасы управления расширениями/пакетами |
-| `doctor` | диагностика (`--json`, `--probe-local`, `--probe-api`, без секретов) |
+| `doctor` | диагностика (`--json`, `--probe-local`, `--probe-api`, без секретов; строка/поле `idx` — состояние кэша индекса) |
+| `idx` | индекс рабочего пространства: `build [--maps]`, `check`, `stats`, `search <text>`, `sym <name>`, `refs <name>`, `file <path>`, `map [filter]`, `docs [filter]`, `mcp` (stdio MCP-мост) |
 | `version` | вывод версии и метаданных сборки |
 | `help` | справка/`--help` |
 
@@ -191,7 +199,9 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   (`config:theme`, `models:default-model` и т.п.), `/config config ...`,
   а также формы `get`/`set` (`we config get theme`, `/config set theme ru`) —
   все возвращают ошибку с подсказкой канонической команды
-  (`/models`, `/keys`, `/config get theme`, ...) без исполнения.
+  (`/models`, `/keys`, `we config theme`, ...) без исполнения.
+  Полное нормативное дерево команд/опций CLI+TUI — приложение `W`
+  (`SPEC-W-command-map.md`); расхождение с ним — дефект (`W-INV-02`).
   Активная
   карта алиасов `pkg/menu` пуста; движок поддерживает явные алиасы
   (`Tree.AddAlias`/`ResolveAlias`) для возможного включения отдельным
@@ -207,35 +217,128 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 
 ### 2.4b. Маскирование данных (D-25/ADR-0010, ADR-0030)
 
+- Библиотека: redaction — публичная библиотека `pkg/redact` (stdlib-only,
+  без импортов `internal/*`): движок (`Engine`, `Options`, `Policy`,
+  `Markers`, `Entity`, `Candidate`, `StreamDecoder`, `Mask`/`Unmask`/
+  `Unresolved`/`Preview`), детекторы `pkg/redact/detect` (реестр видов:
+  регулярные выражения + валидаторы/контрольные суммы), преобразование
+  `pkg/redact/transform` (прямое и обратное), словари `pkg/redact/dict`
+  (имена/фамилии RU/EN, города/улицы, логины, домены), vault в памяти
+  (`REQ-SEC-053`, `REQ-ARCH-007`, ADR-0043).
+- Формат-сохраняющая маскировка (`REQ-SEC-054`): подстановка сохраняет
+  форму и категорию значения (путь — вложенность/расширение; URL — схема/
+  сегменты/имена query-параметров/порт/fragment; домен/email — `.invalid`/
+  `.example`; ФИО/имя — человеческое имя; телефон — формат; ИНН/СНИЛС/
+  карта/IBAN/паспорт — длина/разделители и валидная контрольная сумма;
+  UUID — та же версия; IP — документационные диапазоны; MAC; секрет/токен —
+  префикс/длина/алфавит/структура; пароль — длина/класс; приватный ключ —
+  PEM того же типа); при отсутствии правила — «аналогичная белеберда» того
+  же алфавита/длины/регистра/пунктуации; placeholder — крайний fallback;
+  контракт системного промпта для surrogate-режима — «значения заменены
+  синтетическими аналогами той же формы; используй как есть; не угадывай
+  оригинал».
+
 - Файл конфигурации: `redaction.policy` (`ask` default | `mask` | `send`),
   `redaction.entities`,
   `redaction.allowlist`, `redaction.tags`, `redaction.style`
-  (`placeholder` default | `surrogate`), `redaction.markers.{enabled,prefix,close,escape}`
+  (`surrogate` — формат-сохраняющая маскировка, основной режим по
+  `REQ-SEC-054`; `placeholder` — fallback/совместимость; до реализации
+  плана `0098` действует `placeholder` по умолчанию),
+  `redaction.markers.{enabled,prefix,close,escape}`
   (default `true`, `#hide[`, `]`, `\`); в командах — листья `config` (`redaction.*`)
   и операции команды `redaction`. Проектные политики — в пользовательском хранилище
   `~/.we/redaction.yaml` (0600, по каноническому workspace); проектный
   `.we/config.yaml` может только ужесточать (`ask`/`mask`), не `send`.
-- CLI: `we redaction status|policy|reset|preview` — статус,
+- CLI: `we redaction status|policy|reset|preview` — статус
+  (`redaction: enabled`, `policy`, `effective-policy`, `effective-source:
+  user|project`, `project-policy`; `--json` — те же поля),
   эффективная политика по областям, сброс и маскированный предпросмотр
   без отправки (provider-форма); настройки
   меняются через `we config redaction.*` / `... redaction.* <значение>` /
   `... unset redaction.*` (например,
   `redaction.policy`, `redaction.style`,
-  `redaction.markers.*`) и `we redaction policy|reset
-  [--scope ...]`. Отдельные команды переключения redaction/маркеров/
+  `redaction.markers.*`) и `we redaction policy [ask|mask|send]
+  [--scope user|project]` (без аргументов — показать; глаголы
+  `get`/`set`/`show` — ошибка код 2 с подсказкой канона, `SPEC-W`
+  `W-REQ-07`), `we redaction reset [--scope ...]`. Отдельные команды
+  переключения redaction/маркеров/
   стиля вне дерева удалены.
 - TUI: `/config` (листья `redaction.*`, подсказки и
   предупреждения), `/redaction status|policy|reset|preview
-  [<текст>]` и `/preview-request`; при `ask` и кандидатах показывается
+  [<текст>]` и `/preview-request`; `/redaction policy
+  [ask|mask|send] [session|project|global]` (без аргументов —
+  показать; значение без области открывает выбор области; явная
+  область применяется сразу; глаголы `set`/`show` отклоняются с
+  подсказкой); при `ask` и кандидатах показывается
   inline-меню в едином стиле approval/trust (`[redaction]`, действие
   `m`/`a`/`d`/Esc и область `1 once`/`2 session`/`3 project`/
   `4 global`, `?` — справка; `m`/`a` + `2/3/4` = `maskAll`/`sendAll`),
+  кандидаты показываются с маскированными превью значений (первый/последний
+  символ, `***`, до четырёх на тип, без сырых значений),
   один вопрос на исходящий запрос; при политике ≠ `ask` — индикатор в
   футере/статусе; `#[...]` при `prefix: "#["` — с предупреждением о
-  Rust. В неинтерактивном режиме без approver'а `ask` — отмена/ошибка
-  без вызова провайдера; в RPC/расширениях — событие запроса решения и
-  ответ `mask|send|cancel` + `scope` без сырых значений; маскирование
+  Rust. В неинтерактивном режиме без approver'а `ask` — ошибка с
+  указанием причины/типов и `--redaction-policy mask|send` без вызова
+  провайдера; в RPC/расширениях — событие запроса решения (кандидаты:
+  `kind`, `count`, `previews`) и ответ `mask|send|cancel` + `scope` без
+  сырых значений; маскирование
   действует для всех провайдеров/режимов.
+
+### 2.4d. Индекс рабочего пространства и MCP-мост (`we idx`, D-127/D-128)
+
+- **Хранилище.** Кэш индекса — JSON `schema_version` (1) вне
+  репозитория: `${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json`
+  (`WEIDX_CACHE` переопределяет каталог), файл 0600, каталог 0700,
+  атомарная запись через временный файл, чтение с `O_NOFOLLOW`.
+  Содержимое: `root`, `module`, `commit` (git HEAD), `built`, `files`
+  (путь/размер/`mtime_ns`/kind/строки/пакет/импорты), `decls`
+  (имя/вид `func|method|type|const|var`/получатель/файл/строка/конец/doc),
+  `sections` (путь/заголовок/уровень/начало/конец), `docs`
+  (путь/строки/заголовок), `pkgs` (импорт-путь/файлы/тесты/строки/импорты).
+  Формат открытый: другие агенты MAY читать кэш самостоятельно.
+- **Свежесть.** Перед запросом сверяются снимок файлов (размер+`mtime`)
+  и git `HEAD`; отсутствие/устаревание/другой `schema_version`
+  пересобирает индекс инкрементально автоматически (ручной `make index`
+  нужен только для статических карт `doc/ai/index/`).
+- **Карты `doc/ai/index/`.** Статические карты MUST соответствовать
+  дереву: гейт `make index-check` (`tools/indexmaps` → `idx.CheckMaps`)
+  рендерит карты в памяти и сверяет их с файлами без записи, игнорируя
+  изменчивую строку заголовка `# commit:`/`built:`; расхождение — код 1
+  со списком файлов; гейт входит в `make check` (`REQ-IDX-007`).
+- **CLI.** `we idx build [--maps] | check | stats | search <text> | sym
+  <name> | refs <name> | file <path> | map [filter] | docs [filter] | mcp`;
+  общие опции `--root DIR`, `--json`, `--limit N` (по умолчанию 200,
+  максимум 500); коды возврата: `0` — успех, `1` — нет попаданий /
+  кэш устарел/отсутствует / ошибка выполнения, `2` — ошибка
+  использования/аргументов. `build` печатает сводку (`files/decls/docs/
+  packages`, путь кэша), `--maps` пересобирает
+  `doc/ai/index/{PACKAGES,DOCS,README}.txt`. `check` проверяет без
+  пересборки; `stats` печатает состояние/`schema_version`/размеры.
+  Вывод попаданий: объявления/секции/документы — компактный
+  `path:start-end`, упоминания (`refs`) — `path:line` с текстом строки;
+  `map` — строка пакета (`files=`, `tests=`, `lines=`); `docs` — документ.
+  Секретоподобные значения редактируются; симлинки/двоичные файлы/секретные
+  файлы не индексируются; `we doctor` показывает состояние кэша.
+- **Инструмент агента `idx`.** Read-only инструмент по умолчанию (набор
+  `read`/`grep`/`find`/`ls`/`idx`/...), вход: `action`
+  (`search|sym|refs|file|map|docs|stats`), `query`, `limit`; вывод —
+  компактный текст `path:start-end`/`path:line` с лимитом размера;
+  ошибки валидации/действия — результат с `IsError=true`; нет
+  попаданий — `no matches`; права: `read-all`/`all`-директивы,
+  read-гранты каталогов, режимы `ask|accept-edits|full-access`.
+- **MCP-мост `we idx mcp`.** stdio, JSON-RPC 2.0, по одному JSON-объекту
+  на строку, без сетевых портов. Методы: `initialize` (результат:
+  `protocolVersion` — эхо версии протокола клиента или `2024-11-05`,
+  `capabilities.tools`, `serverInfo` `{name: "we-idx", version}`),
+  `notifications/initialized` (без ответа), `ping` (`{}`), `tools/list`,
+  `tools/call`. Инструменты: `search {query, limit?}`, `symbol {name,
+  limit?}`, `refs {name, limit?}`, `file {path, limit?}`, `map {filter?}`,
+  `docs {filter?}`, `stats {}`. Результат `tools/call`:
+  `{content:[{type:"text",text}], isError}`; неизвестный инструмент /
+  неверные аргументы — `isError=true`; ошибки протокола — JSON-RPC коды
+  (`-32700` разбор, `-32600` запрос, `-32601` метод, `-32602` параметры).
+  Ограничения: `limit` ≤500, размер текста ≤64 KiB (`...[truncated]`),
+  размер запроса ≤1 MiB.
 
 ### 2.5. Совместимость флагов/расширений
 
@@ -286,6 +389,54 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
   0600 или env; в файле конфигурации — только
   ссылки/имена; вывод `auth print-*` — только по явному запросу.
 
+### 4.1. pi-совместимые ключи ресурсов (D-134)
+
+- `extensions.dir` (string) и `paths.extensionDir` (string) переопределяют
+  каталог обнаружения пользовательских расширений (приоритет:
+  `extensions.dir` > `paths.extensionDir` > `<agentDir>/ext`); применяются в
+  обнаружении расширений, `we ext`, MCP-расширениях, TUI-ресурсах и `we doctor`.
+- `extensions.paths` ([]string) — дополнительные локальные файлы/каталоги
+  расширений с семантикой явных `-e/--extension` путей (объединяются с CLI,
+  CLI не переопределяется); `we ext list` и рантайм учитывают их.
+- `extensions.sources` и `extensions.catalogs` ([]string) — дополнительные
+  локальные корни обнаружения (каталоги или файлы манифестов). Нелокальные
+  спецификации (`npm:`, `git:`, `http(s)://`, `ssh://`) пропускаются с явным
+  предупреждением (без сети/Node, `D-48`), никогда не игнорируются молча.
+- `extensions.enabled`/`extensions.disabled` ([]string) объединяются с
+  состоянием `extensions.yaml`: запись в `disabled` побеждает всё; непустой
+  `enabled` включает только перечисленные расширения; иначе действует
+  сохранённое состояние (по умолчанию включено). Учитывается в загрузчике
+  расширений, MCP, TUI-ресурсах и `we ext list`.
+- `extensions.defaultPermissions` ([]string) — имена способностей, выдаваемых
+  расширениям дополнительно к манифесту: `fs`, `net`, `exec`, `secrets`,
+  `model`, `agent`, `session`, `storage`, `events`, `ui`, `config`. Записи
+  манифеста приоритетнее (значение манифеста не расширяется); неизвестные имена
+  дают предупреждение и игнорируются; способности вне явного списка не
+  выдаются (deny-by-default сохраняется).
+- `paths.agentDir` (string) — эффективный каталог агента для ресурсов,
+  состояния (extensions/MCP/auth/trust/permissions), сессий и `we doctor`,
+  когда не заданы `--agent-dir`/`WE_AGENT_DIR` (они приоритетнее).
+  Расположение загружаемого файла конфигурации при этом не меняется.
+- `packages` ([]PackageConfig{source, autoload, extensions, skills, prompts,
+  themes}) — локальные пакеты: `source` разрешается относительно каталога
+  агента (поддерживаются `~` и абсолютные пути); нелокальные источники
+  пропускаются с предупреждением. Пакет — каталог со стандартными
+  подкаталогами `extensions/`, `skills/`, `prompts/`, `themes/`; при наличии
+  `package.json` с объектом `pi` учитываются его массивы
+  `extensions`/`skills`/`prompts`/`themes` (пути относительно корня пакета,
+  простые шаблоны `*`). `autoload: false` пропускает автоматическую загрузку.
+  Списки пакета фильтруют/выбирают ресурсы этого пакета (пусто — все
+  стандартные). Пакеты участвуют в обнаружении расширений, загрузке
+  skills/prompts/themes в `we run` и `we tui`, а также в `we ext list` и
+  `we doctor`.
+- `skills`, `prompts`, `themes` ([]string) — явные локальные пути ресурсов,
+  загружаемые в `we run` и `we tui` наряду с обнаруженными корнями, пакетами
+  и явными флагами `--skill`/`--prompt-template`/`--theme`.
+- `we doctor` сообщает эффективный `agent-dir`, `extension-dir`, корни
+  расширений (`extension-roots`), число пакетов (`packages`), счётчики
+  `extensions-enabled`/`extensions-disabled` и предупреждения (включая
+  пропущенные нелокальные источники), не раскрывая секретов.
+
 ## 5. API РАСШИРЕНИЙ (основной раздел)
 
 ### 5.1. Манифест (`manifest.yaml|json`)
@@ -334,6 +485,17 @@ UIHost по виду (`message|entry|tool`) с именем и колбэком
 (`invoke("renderer:<kind>:<name>", input)`), дубли/неизвестные виды —
 warning/пропуск. UI-API (`ui.*`) доступен Lua, Go и Python рантаймам через
 общий мост UIHost.
+
+Схемы инструментов расширений и MCP-серверов нормализуются до валидации
+(`REQ-EXT-040`): пустой массив в позициях schema-объекта (`properties`,
+`$defs`/`definitions`, значения схем, `items`, `additionalProperties`,
+ветви `anyOf`/`allOf`/`oneOf`) трактуется как пустой объект — у Lua нет
+отдельной пустой таблицы, и `schema = {type="object", properties={}}`
+приходит как `"properties": []`; нормализация идёт на копии
+(`internal/cmd/tool_schema.go`: `normalizeToolSchema`), вызывается в
+`parseExtTools` и при регистрации MCP-инструментов; остающаяся
+некорректной схема отклоняется с warning `has invalid schema`
+(BUG 0070).
 
 ### 5.3. Prompt-расширения (декларативные)
 
@@ -409,9 +571,22 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 - Skill: каталог/файл `SKILL.md` с frontmatter (`name`, `description`,
   `version`?), Markdown-инструкции/ресурсы; обнаружение в
   `~/.we/skills`, `.we/skills`, пакетах; `/skill:<name>` (настройка
-  `enableSkillCommands`); валидация/шаринг.
+  `enableSkillCommands`); валидация/шаринг. Frontmatter
+  `disable-model-invocation: true` исключает скил из анонса модели, оставляя
+  его доступным как ресурс/команда.
+- Анонс модели: при наличии инструмента чтения файлов (`read`) системный
+  промпт включает блок `<available_skills>` с `name`, `description` и
+  `location` (путём к файлу скила) и указанием загрузить файл инструментом
+  чтения; тело скила в промпт не попадает. Блок присутствует во всех режимах
+  (`we run` text/json/rpc и `we tui`, включая `--system-prompt`/
+  `--append-system-prompt`), не выводится при отсутствии скилов или
+  инструмента чтения и обновляется после `/reload` в TUI.
 - Prompt templates: Markdown-файлы (`~/.we/prompts`, `.we/prompts`,
-  пакеты) с аргументами; доступны как `/name`; `/reload`.
+  пакеты) с аргументами; доступны как `/name`; `/reload`. В `we run` (text,
+  json, rpc) и в TUI ведущая команда `/name args` раскрывается через
+  подстановку аргументов (`$ARGUMENTS`/`$1..$N`), а `/skill:<name> args` —
+  в текст скила с добавленными аргументами (при `enableSkillCommands`);
+  обычные промпты без известной ведущей команды не меняются.
 
 ### 5.6. События (хуки)
 
@@ -423,11 +598,20 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 `agent_end`, `agent_settled`, `turn_start`, `turn_end`, `message_start`,
 `message_update`, `message_end`, `tool_execution_start`,
 `tool_execution_update`, `tool_execution_end`, `tool_call`, `tool_result`,
+`subagent_start`, `subagent_end`,
 `user_bash`, `input`, `context`, `context_with_system`,
 `before_provider_request`, `after_provider_response`,
 `provider_stream_event`, `model_select`, `thinking_level_select`,
-`step_checkpoint`, `finalization_fallback`. Обработчики получают
-`event` и `ctx`; могут
+`step_checkpoint`, `finalization_fallback`. Семантика: `agent_end` — конец
+одного низкоуровневого запуска агента; `agent_settled` — работа полностью
+завершена (после повторов, компакции, продолжений и очередей), и только по
+нему расширения-уведомления о завершении MUST подавать сигнал (например,
+звук). `subagent_start`/`subagent_end` — запуск и завершение одного
+субагента (`agent` tool, включая вложенных; `status` —
+`running`/`done`/`error`/`timeout`/`aborted`), доставляются расширениям и
+без JSON-потока событий (`Options.SubagentEvents`); уведомления о
+завершении субагента (например, короткий сигнал) подписываются на
+`subagent_end`. Обработчики получают `event` и `ctx`; могут
 изменять/дополнять контекст/результат в пределах контракта; ошибки не
 роняют ядро (лог + событие). Payload-контракт: `input.prompt`;
 `session_*.session_id`/`workdir`/`model`/`reason`; `project_trust.workdir`/
@@ -435,9 +619,12 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 `thinking_level_select.thinking`; `tool_*.tool`/`output`/`is_error`;
 `user_bash.command`/`send_to_model`; `step_checkpoint.window`/
 `checkpoint_steps`/`steps`/`tool_calls`/`text`;
-`agent_settled.model`/`reason`/`error`/`steps`/`windows`/`tool_calls`/
+`agent_end.model`/`error`; `agent_settled.model`/`reason`/`error`/`steps`/`windows`/`tool_calls`/
 `retries`/`compactions`/`token_continuations`/`duration_ms` (расширение
-`core.Outcome`); `finalization_fallback.reason`
+`core.Outcome`); `subagent_start`/`subagent_end.agent_id`/`agent_role`/`id`/
+`parent_id`/`role`/`model`/`depth`/`status`/`step`/`max_steps` (`subagent_end`
+дополнительно несёт `usage` — снимок расхода субагента);
+`finalization_fallback.reason`
 (`step_limit`|`progress_stall`)/`step`/`max_steps`/`text` (для застоя —
 `repeats`/`tools`; `message_end`/`turn_end` при финализации несут
 `reason`); `flag.name`/`value`.
@@ -552,6 +739,20 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   с
   подсказками форматов; некорректный URL/схема/порт отклоняются без
   вывода пароля.
+- TLS-проверка (`REQ-CFG-021`, `REQ-LLM-015`): `tls-insecure` (bool,
+  по умолчанию `false`) у провайдера `providers.<name>.tls-insecure` и
+  модели `providers.<name>.models.<id>.tls-insecure` в `models.yaml`
+  (JSON тот же ключ); эффективное значение — провайдер ИЛИ модель; при
+  `true` LLM-транспорт отключает проверку сертификата
+  (`InsecureSkipVerify`), при `false`/отсутствии — штатная проверка;
+  CLI `we models add|edit --tls-insecure`/`--provider-tls-insecure`,
+  `we models provider add|edit --tls-insecure`,
+  `we models model add|edit --tls-insecure`,
+  `we config models.providers.<name>.tls-insecure <true|false>`,
+  `we config models.providers.<name>.models.<id>.tls-insecure <true|false>`,
+  `we config unset ...`, TUI `/config` по тем же путям, `/models` и шаги
+  мастера; включённый флаг даёт warning в лог и `we doctor`;
+  `we models list --json` содержит `tls-insecure`.
 - Изображения (`REQ-LLM-013`, `D-63`): `@image.png` в CLI/TUI
   прикрепляет image content block (base64, MIME по расширению, ≤5 MiB);
   Anthropic — `image.source` (`base64`), OpenAI — `image_url` с data URL,
@@ -564,6 +765,14 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   ожидание сброса с повтором запроса и событием `retry` — в `core.Agent`
   (`REQ-LLM-010`).
 
+- Схемы инструментов (`REQ-LLM-017`): граница `internal/llm` нормализует
+  `Tool.InputSchema` в JSON Schema object (`type: object`, `properties` —
+  объект, `required` — массив) перед отправкой во всех 4 провайдерах и в
+  обоих путях (`internal/llm/tools_schemas.go`: `convertSchemas`,
+  `normalizeToolSchema`); пустая/некорректная схема (например
+  `"properties": []`) заменяется на корректную, исходная карта не
+  изменяется; llama.cpp `b13026` на некорректной схеме отвечает `HTTP 500
+  JSON schema error at #: properties must be an object` (BUG 0065).
 - Текстовая разметка tool-call (`REQ-LLM-016`, ADR-0029): граница
   `internal/llm` нормализует `text`-блок/`text_delta` с XML/DSML-конвертом
   в структурные `tool_use` (`ContentBlock.Textual=true`,

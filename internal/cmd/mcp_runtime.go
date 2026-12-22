@@ -52,14 +52,19 @@ func saveMCPHashes(dir string, hashes map[string]string) error {
 	return yconf.Write(mcpHashState{Hashes: hashes}, path)
 }
 
-// effectiveMCPForTools loads user MCP config and includes the project overlay
-// only when the workspace has an explicit trusted decision.
+// attachMCPTokens loads OAuth access tokens for MCP servers from the default
+// agent directory.
 func attachMCPTokens(cfg mcp.Config) mcp.Config {
+	return attachMCPTokensFor(config.DefaultDir(), cfg)
+}
+
+// attachMCPTokensFor loads OAuth access tokens for MCP servers from dir.
+func attachMCPTokensFor(dir string, cfg mcp.Config) mcp.Config {
 	for name, srv := range cfg.Servers {
 		if strings.TrimSpace(srv.URL) == "" || strings.TrimSpace(srv.AccessToken) != "" {
 			continue
 		}
-		if tok, ok, err := config.LoadOAuthToken(config.DefaultDir(), "mcp:"+name); err == nil && ok {
+		if tok, ok, err := config.LoadOAuthToken(dir, "mcp:"+name); err == nil && ok {
 			srv.AccessToken = tok
 			cfg.Servers[name] = srv
 		}
@@ -80,90 +85,106 @@ func effectiveMCPForToolsTrusted(workspace string, trusted bool) (mcp.Config, er
 // extensions. User extensions form the base; trusted project extensions
 // override them. Explicit mcp.yaml entries are merged later and win.
 func extensionMCPConfig(workspace string, trusted bool) (mcp.Config, []string) {
+	cfg, err := config.LoadWorkspace("", workspace, trusted)
+	if err != nil {
+		cfg = config.Default()
+	}
+	return extensionMCPConfigWithConfig(cfg, workspace, trusted)
+}
+
+// extensionMCPConfigWithConfig reads mcp.yaml entries of enabled runtime=mcp
+// extensions using the configured discovery inputs.
+func extensionMCPConfigWithConfig(cfg config.Config, workspace string, trusted bool) (mcp.Config, []string) {
 	out := mcp.Config{Servers: map[string]mcp.Server{}}
-	var warnings []string
-	agentDir := config.DefaultDir()
-	type root struct {
-		dir   string
-		scope string
+	infos, _, warnings, err := extensionDiscoveryInfosWithConfig(cfg, workspace, trusted, nil, false)
+	if err != nil {
+		warnings = append(warnings, fmt.Sprintf("extensions discovery: %v", err))
 	}
-	roots := []root{{dir: filepath.Join(agentDir, "ext"), scope: "user"}}
-	if trusted {
-		roots = append(roots, root{dir: filepath.Join(workspace, ".we", "ext"), scope: "project"})
-	}
-	for _, r := range roots {
-		for _, info := range ext.List(r.dir) {
-			if !info.Valid || strings.ToLower(strings.TrimSpace(info.Runtime)) != "mcp" {
+	for _, info := range infos {
+		if !info.Valid || strings.ToLower(strings.TrimSpace(info.Runtime)) != "mcp" {
+			continue
+		}
+		m, err := ext.LoadManifest(ext.ManifestPath(info.Path))
+		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("extension %q mcp manifest: %v", info.Name, err))
+			continue
+		}
+		entry := strings.TrimSpace(m.Entry)
+		if entry == "" {
+			warnings = append(warnings, fmt.Sprintf("extension %q mcp entry is empty", info.Name))
+			continue
+		}
+		path := filepath.Join(info.Path, filepath.FromSlash(entry))
+		rel, rerr := filepath.Rel(info.Path, path)
+		if rerr != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			warnings = append(warnings, fmt.Sprintf("extension %q mcp entry escapes extension directory", info.Name))
+			continue
+		}
+		if _, err := os.Stat(path); err != nil {
+			warnings = append(warnings, fmt.Sprintf("extension %q mcp entry: %v", info.Name, err))
+			continue
+		}
+		mcpCfg, err := mcp.Load(path)
+		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("extension %q mcp config: %v", info.Name, err))
+			continue
+		}
+		for _, name := range mcpCfg.Names() {
+			srv := mcpCfg.Servers[name]
+			if err := mcp.Validate(name, srv); err != nil {
+				warnings = append(warnings, fmt.Sprintf("extension %q mcp server %q skipped: %v", info.Name, name, err))
 				continue
 			}
-			if !ext.IsEnabled(agentDir, info.Name) {
-				continue
-			}
-			m, err := ext.LoadManifest(ext.ManifestPath(info.Path))
-			if err != nil {
-				warnings = append(warnings, fmt.Sprintf("extension %q mcp manifest: %v", info.Name, err))
-				continue
-			}
-			entry := strings.TrimSpace(m.Entry)
-			if entry == "" {
-				warnings = append(warnings, fmt.Sprintf("extension %q mcp entry is empty", info.Name))
-				continue
-			}
-			path := filepath.Join(info.Path, filepath.FromSlash(entry))
-			rel, rerr := filepath.Rel(info.Path, path)
-			if rerr != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-				warnings = append(warnings, fmt.Sprintf("extension %q mcp entry escapes extension directory", info.Name))
-				continue
-			}
-			if _, err := os.Stat(path); err != nil {
-				warnings = append(warnings, fmt.Sprintf("extension %q mcp entry: %v", info.Name, err))
-				continue
-			}
-			cfg, err := mcp.Load(path)
-			if err != nil {
-				warnings = append(warnings, fmt.Sprintf("extension %q mcp config: %v", info.Name, err))
-				continue
-			}
-			for _, name := range cfg.Names() {
-				srv := cfg.Servers[name]
-				if err := mcp.Validate(name, srv); err != nil {
-					warnings = append(warnings, fmt.Sprintf("extension %q mcp server %q skipped: %v", info.Name, name, err))
-					continue
-				}
-				out.Servers[name] = srv
-			}
+			out.Servers[name] = srv
 		}
 	}
 	return out, warnings
 }
 
 func effectiveMCPForToolsTrustedOptions(workspace string, trusted, noExtensions bool) (mcp.Config, []string, error) {
+	cfg, cfgErr := config.LoadWorkspace("", workspace, trusted)
+	if cfgErr != nil {
+		cfg = config.Default()
+	}
+	return effectiveMCPForToolsTrustedOptionsWithConfig(cfg, workspace, trusted, noExtensions)
+}
+
+// effectiveMCPForToolsTrustedOptionsWithConfig builds the effective MCP
+// configuration for a loaded config (extension MCP config, user mcp.yaml and
+// trusted project overlay).
+func effectiveMCPForToolsTrustedOptionsWithConfig(cfg config.Config, workspace string, trusted, noExtensions bool) (mcp.Config, []string, error) {
+	cfgRes := cfg.ResolveResources()
+	agentDir := cfgRes.AgentDir
 	var warnings []string
 	base := mcp.Config{Servers: map[string]mcp.Server{}}
 	if !noExtensions {
-		extCfg, extWarnings := extensionMCPConfig(workspace, trusted)
+		extCfg, extWarnings := extensionMCPConfigWithConfig(cfg, workspace, trusted)
 		base = mcp.Merge(base, extCfg)
 		warnings = append(warnings, extWarnings...)
 	}
-	user, err := mcp.Load(mcp.GlobalPath(config.DefaultDir()))
+	user, err := mcp.Load(mcp.GlobalPath(agentDir))
 	if err != nil {
 		return mcp.Config{}, warnings, err
 	}
-	cfg := mcp.Merge(base, user)
+	cfgMCP := mcp.Merge(base, user)
 	if trusted {
 		proj, err := mcp.Load(mcp.ProjectPath(workspace))
 		if err != nil {
 			return mcp.Config{}, warnings, err
 		}
-		cfg = mcp.Merge(cfg, proj)
+		cfgMCP = mcp.Merge(cfgMCP, proj)
 	}
-	return attachMCPTokens(cfg), warnings, nil
+	return attachMCPTokensFor(agentDir, cfgMCP), warnings, nil
 }
 
 // mcpResourceSummary lists configured enabled MCP servers with scope for the
 // TUI startup resource section.
 func mcpResourceSummary(workspace string, trusted bool) []string {
-	agentDir := config.DefaultDir()
+	cfg, err := config.LoadWorkspace("", workspace, trusted)
+	if err != nil {
+		cfg = config.Default()
+	}
+	agentDir := cfg.ResolveResources().AgentDir
 	userCfg, _ := mcp.Load(mcp.GlobalPath(agentDir))
 	var projCfg mcp.Config
 	if trusted {
@@ -262,6 +283,11 @@ func registerMCPToolsWithOptions(reg *tools.Registry, workspace string, trusted,
 	if err != nil {
 		return func() {}, warnings, err
 	}
+	cfgRes, cfgErr := config.LoadWorkspace("", workspace, trusted)
+	if cfgErr != nil {
+		cfgRes = config.Default()
+	}
+	agentDir := cfgRes.ResolveResources().AgentDir
 	var clients []mcp.Client
 	cleanup := func() {
 		for _, c := range clients {
@@ -271,7 +297,7 @@ func registerMCPToolsWithOptions(reg *tools.Registry, workspace string, trusted,
 	used := map[string]bool{}
 	registered := map[string]bool{}
 	var deferred []mcpToolEntry
-	hashes, hashErr := loadMCPHashes(config.DefaultDir())
+	hashes, hashErr := loadMCPHashes(agentDir)
 	if hashErr != nil {
 		warnings = append(warnings, fmt.Sprintf("mcp tool hash state: %v", hashErr))
 		hashes = map[string]string{}
@@ -332,11 +358,16 @@ func registerMCPToolsWithOptions(reg *tools.Registry, workspace string, trusted,
 				warnings = append(warnings, fmt.Sprintf("mcp server %q: duplicate tool name %q skipped", name, mt.Name))
 				continue
 			}
-			used[toolName] = true
 			schema := mt.InputSchema
 			if schema == nil {
 				schema = map[string]any{"type": "object", "properties": map[string]any{}}
 			}
+			schema = normalizeToolSchema(schema)
+			if err := validateToolSchema(schema); err != nil {
+				warnings = append(warnings, fmt.Sprintf("mcp server %q: tool %q has invalid schema: %v; skipped", name, mt.Name, err))
+				continue
+			}
+			used[toolName] = true
 			desc := strings.TrimSpace(mt.Description)
 			if desc == "" {
 				desc = "MCP tool " + mt.Name + " from server " + name
@@ -406,7 +437,7 @@ func registerMCPToolsWithOptions(reg *tools.Registry, workspace string, trusted,
 		}
 	}
 	if hashesChanged {
-		if err := saveMCPHashes(config.DefaultDir(), hashes); err != nil {
+		if err := saveMCPHashes(agentDir, hashes); err != nil {
 			warnings = append(warnings, fmt.Sprintf("mcp tool hash state: %v", err))
 		}
 	}

@@ -1189,6 +1189,9 @@ func permissionPathAllowed(perms map[string]any, kind, base, cand string) bool {
 	if !ok || v == nil {
 		return false
 	}
+	if b, ok := v.(bool); ok {
+		return b
+	}
 	m, ok := v.(map[string]any)
 	if !ok {
 		return false

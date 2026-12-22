@@ -116,7 +116,7 @@ func Test_Main_PermissionsDirectivesAndModeAliases(t *testing.T) {
 	t.Setenv("WE_MODEL", "")
 
 	code, out, errOut := runMainWithIO(t, "", "permissions", "read-all", "--project", ws)
-	if code != 0 || strings.Count(out, "rule added:") != 4 || !strings.Contains(out, `"**"`) {
+	if code != 0 || strings.Count(out, "rule added:") != 5 || !strings.Contains(out, `"**"`) {
 		t.Fatalf("read-all: code=%d out=%q err=%q", code, out, errOut)
 	}
 	decoded := func(raw string) []struct {
@@ -143,8 +143,8 @@ func Test_Main_PermissionsDirectivesAndModeAliases(t *testing.T) {
 		t.Fatalf("list: code=%d err=%q", code, errOut)
 	}
 	rules := decoded(raw)
-	if len(rules) != 4 {
-		t.Fatalf("read-all rules = %d, want 4: %+v", len(rules), rules)
+	if len(rules) != 5 {
+		t.Fatalf("read-all rules = %d, want 5: %+v", len(rules), rules)
 	}
 	for _, r := range rules {
 		if r.Resource != "**" || r.Effect != "allow" {
@@ -152,32 +152,32 @@ func Test_Main_PermissionsDirectivesAndModeAliases(t *testing.T) {
 		}
 	}
 	code, out, errOut = runMainWithIO(t, "", "permissions", "revoke", "read-all", "--project", ws)
-	if code != 0 || !strings.Contains(out, "rules removed: 4") {
+	if code != 0 || !strings.Contains(out, "rules removed: 5") {
 		t.Fatalf("revoke read-all: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, out, errOut = runMainWithIO(t, "", "permissions", "all", "--scope", "user", "--project", ws)
-	if code != 0 || strings.Count(out, "rule added:") != 7 {
+	if code != 0 || strings.Count(out, "rule added:") != 8 {
 		t.Fatalf("all: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, raw, errOut = runMainWithIO(t, "", "permissions", "list", "--project", ws, "--json")
-	if code != 0 || len(decoded(raw)) != 7 {
+	if code != 0 || len(decoded(raw)) != 8 {
 		t.Fatalf("list all: code=%d raw=%q err=%q", code, raw, errOut)
 	}
 	code, out, errOut = runMainWithIO(t, "", "permissions", "revoke", "all", "--project", ws)
-	if code != 0 || !strings.Contains(out, "rules removed: 7") {
+	if code != 0 || !strings.Contains(out, "rules removed: 8") {
 		t.Fatalf("revoke all: code=%d out=%q err=%q", code, out, errOut)
 	}
 	// allow/deny expand directives in the same service.
 	code, out, errOut = runMainWithIO(t, "", "permissions", "allow", "read-all", "--scope", "session", "--project", ws)
-	if code != 0 || strings.Count(out, "rule added:") != 4 {
+	if code != 0 || strings.Count(out, "rule added:") != 5 {
 		t.Fatalf("allow read-all: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, out, errOut = runMainWithIO(t, "", "permissions", "deny", "all", "--scope", "project", "--project", ws)
-	if code != 0 || strings.Count(out, "rule added:") != 7 || !strings.Contains(out, "deny") {
+	if code != 0 || strings.Count(out, "rule added:") != 8 || !strings.Contains(out, "deny") {
 		t.Fatalf("deny all: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, raw, errOut = runMainWithIO(t, "", "permissions", "list", "--project", ws, "--json")
-	if code != 0 || len(decoded(raw)) != 7 || decoded(raw)[0].Effect != "deny" {
+	if code != 0 || len(decoded(raw)) != 8 || decoded(raw)[0].Effect != "deny" {
 		t.Fatalf("list deny all: code=%d raw=%q err=%q", code, raw, errOut)
 	}
 	// Mode aliases normalize to canonical ask/full-access and persist.

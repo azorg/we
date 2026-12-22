@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/azorg/we/internal/audit"
@@ -25,6 +26,11 @@ const redactionSystemContract = "\n# Redaction placeholders\n" +
 // ErrRedactionCancelled is returned when the user cancels an outbound request
 // at the redaction prompt. The provider is not called.
 var ErrRedactionCancelled = errors.New("core: redaction cancelled by user")
+
+// ErrRedactionNoApprover is returned when policy ask has candidates but no
+// interactive approver is configured (headless/CI run). The provider is not
+// called; the caller must choose mask/send explicitly (BUG 0060).
+var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive approver")
 
 // prepareOutboundRequest applies explicit markers/tags and the active redaction
 // policy to one outbound provider request. With policy ask it asks the
@@ -70,7 +76,7 @@ func (a *Agent) prepareOutboundRequest(ctx context.Context, req llm.Request) (ll
 	}
 	if a.opts.RedactionApprover == nil {
 		kinds := candidateKinds(ask)
-		return llm.Request{}, fmt.Errorf("core: redaction cancelled by user: explicit decision required for %s (policy ask, no approver)", kinds)
+		return llm.Request{}, fmt.Errorf("%w for %s (policy ask, non-interactive); use --redaction-policy mask|send or set redaction.policy", ErrRedactionNoApprover, kinds)
 	}
 	decision, err := a.opts.RedactionApprover.ApproveRedaction(ctx, buildRedactionRequest(ask))
 	if err != nil {
@@ -137,12 +143,47 @@ func candidateKinds(cands []redact.Candidate) string {
 	return strings.Join(names, ", ")
 }
 
+// redactionPreviewMax caps masked value previews shown per candidate kind.
+const redactionPreviewMax = 4
+
+// FormatRedactionCandidate renders one candidate summary for CLI/TUI prompts:
+// kind, count when greater than one, and masked value previews (BUG 0063).
+func FormatRedactionCandidate(c RedactionCandidateSummary) string {
+	var b strings.Builder
+	b.WriteString(c.Kind)
+	if c.Count > 1 {
+		fmt.Fprintf(&b, " x%d", c.Count)
+	}
+	if len(c.Previews) > 0 {
+		quoted := make([]string, 0, len(c.Previews))
+		for _, p := range c.Previews {
+			quoted = append(quoted, strconv.Quote(p))
+		}
+		fmt.Fprintf(&b, " (%s)", strings.Join(quoted, ", "))
+	}
+	return b.String()
+}
+
 func buildRedactionRequest(cands []redact.Candidate) RedactionRequest {
 	counts := map[string]int{}
+	previews := map[string][]string{}
+	seenPreview := map[string]map[string]bool{}
 	total := 0
 	for _, c := range cands {
 		counts[c.Kind]++
 		total++
+		p := redact.PreviewValue(c.Value)
+		if p == "" {
+			continue
+		}
+		if seenPreview[c.Kind] == nil {
+			seenPreview[c.Kind] = map[string]bool{}
+		}
+		if seenPreview[c.Kind][p] {
+			continue
+		}
+		seenPreview[c.Kind][p] = true
+		previews[c.Kind] = append(previews[c.Kind], p)
 	}
 	kinds := make([]string, 0, len(counts))
 	for k := range counts {
@@ -151,7 +192,12 @@ func buildRedactionRequest(cands []redact.Candidate) RedactionRequest {
 	sort.Strings(kinds)
 	summaries := make([]RedactionCandidateSummary, 0, len(kinds))
 	for _, k := range kinds {
-		summaries = append(summaries, RedactionCandidateSummary{Kind: k, Count: counts[k]})
+		ps := previews[k]
+		sort.Strings(ps)
+		if len(ps) > redactionPreviewMax {
+			ps = ps[:redactionPreviewMax]
+		}
+		summaries = append(summaries, RedactionCandidateSummary{Kind: k, Count: counts[k], Previews: ps})
 	}
 	return RedactionRequest{Candidates: summaries, Total: total}
 }

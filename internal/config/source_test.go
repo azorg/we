@@ -460,6 +460,57 @@ func TestMenuSourceMCPFieldsSecretsChoicesAndOperations(t *testing.T) {
 	}
 }
 
+// TestMenuSourceMCPPathOverrideAndProjectScope pins W-REQ-15 at the source
+// layer: Service.Path addresses another mcp.yaml and MCPTargetPath/MCPConfig
+// resolve --path/--scope/--project.
+func TestMenuSourceMCPPathOverrideAndProjectScope(t *testing.T) {
+	src, dir := newTestMenuSource(t)
+	ws := t.TempDir()
+	projectFile := filepath.Join(ws, ".we", "mcp.yaml")
+	if got := MCPTargetPath(dir, "", "project", ws); got != projectFile {
+		t.Fatalf("MCPTargetPath project = %q, want %q", got, projectFile)
+	}
+	if got := MCPTargetPath(dir, "/tmp/explicit.yaml", "project", ws); got != "/tmp/explicit.yaml" {
+		t.Fatalf("MCPTargetPath explicit = %q", got)
+	}
+	if got := MCPTargetPath(dir, "", "", ws); got != filepath.Join(dir, "mcp.yaml") {
+		t.Fatalf("MCPTargetPath default = %q", got)
+	}
+	if _, err := src.RunActionArgs("mcp:add", []string{"--name", "proj", "--command", "/bin/echo"}); err != nil {
+		t.Fatalf("mcp add: %v", err)
+	}
+	// The project scope reads and writes the project overlay file only.
+	scoped := NewMenuSource(&Service{Dir: dir, Path: projectFile})
+	if _, err := scoped.RunActionArgs("mcp:add", []string{"--name", "proj2", "--command", "/bin/echo"}); err != nil {
+		t.Fatalf("mcp add project: %v", err)
+	}
+	if got, err := scoped.Get("mcp:servers.proj2.command"); err != nil || got != "/bin/echo" {
+		t.Fatalf("project mcp get = %q err=%v", got, err)
+	}
+	if _, err := scoped.Get("mcp:servers.proj.command"); err == nil {
+		t.Fatal("project scope read the user mcp.yaml server")
+	}
+	if err := scoped.Set("mcp:servers.proj2.exposure", "deferred"); err != nil {
+		t.Fatalf("project mcp set: %v", err)
+	}
+	if !strings.Contains(readTestFile(t, projectFile), "deferred") {
+		t.Fatalf("project mcp.yaml not updated: %q", readTestFile(t, projectFile))
+	}
+	if strings.Contains(readTestFile(t, filepath.Join(dir, "mcp.yaml")), "proj2") {
+		t.Fatal("project scope wrote the user mcp.yaml")
+	}
+	cfg, err := MCPConfig(dir, "", "project", ws)
+	if err != nil {
+		t.Fatalf("MCPConfig project: %v", err)
+	}
+	if _, ok := cfg.Servers["proj2"]; !ok {
+		t.Fatalf("MCPConfig project servers = %v", cfg.Names())
+	}
+	if _, ok := cfg.Servers["proj"]; ok {
+		t.Fatalf("MCPConfig project leaked the user file server: %v", cfg.Names())
+	}
+}
+
 func TestMenuSourcePermissionsTrustAndAuthSecrets(t *testing.T) {
 	src, dir := newTestMenuSource(t)
 	ws := t.TempDir()

@@ -54,9 +54,9 @@ func trustScopeLabel(scope perm.Scope) string {
 func trustAccessTools(access string) []string {
 	switch access {
 	case "read":
-		return []string{"read", "grep", "find", "ls"}
+		return []string{"read", "grep", "find", "ls", "idx"}
 	case "readwrite":
-		return []string{"read", "grep", "find", "ls", "write", "edit"}
+		return []string{"read", "grep", "find", "ls", "idx", "write", "edit"}
 	case "shell":
 		return []string{"bash"}
 	default:

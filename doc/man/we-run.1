@@ -77,6 +77,12 @@ Output mode: \fBtext\fR (default), \fBjson\fR (JSONL events) or \fBrpc\fR
 Permission mode: \fBchat\fR, \fBask\fR (alias \fBread\-all\fR),
 \fBaccept\-edits\fR or \fBfull\-access\fR (alias \fBall\fR).
 .TP
+.BI \-\-redaction\-policy " POLICY"
+Redaction policy for this run only: \fBask\fR, \fBmask\fR or \fBsend\fR;
+overrides the configuration without writing it (\fBsend\fR prints a
+warning; an invalid value exits with code 2). Non-interactive \fBask\fR
+without an approver fails closed without calling the provider.
+.TP
 .B \-\-full\-access, \-\-yolo, \-\-auto
 Grant all powers for this run (same as
 .BR "\-\-permission\-mode full\-access" );

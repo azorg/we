@@ -13,6 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/azorg/we/internal/cliui"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 )
@@ -318,11 +319,11 @@ func (s *session) editExternally() error {
 	}
 	released := false
 	if s.rawMode && s.rawOut != nil {
-		_, _ = s.rawOut.WriteString("\x1b[?2004l")
+		writeTerminalQuiet(s.rawOut, "\x1b[?2004l")
 		if s.mouse {
-			_, _ = s.rawOut.WriteString("\x1b[?1006l\x1b[?1000l")
+			writeTerminalQuiet(s.rawOut, "\x1b[?1006l\x1b[?1000l")
 		}
-		_, _ = s.rawOut.WriteString("\x1b[?25h\x1b[?1049l")
+		writeTerminalQuiet(s.rawOut, "\x1b[?25h\x1b[?1049l")
 		if s.restoreTerminal != nil {
 			s.restoreTerminal()
 		}
@@ -338,16 +339,16 @@ func (s *session) editExternally() error {
 		s.lastFrameCols = 0
 		s.lastFrameRows = 0
 		if s.rawIn != nil {
-			_, _ = makeRaw(s.rawIn)
+			restoreRawQuiet(s.rawIn)
 		}
 		if s.rawOut != nil {
-			_, _ = s.rawOut.WriteString("\x1b[?1049h\x1b[?25h\x1b[?2004h")
+			writeTerminalQuiet(s.rawOut, "\x1b[?1049h\x1b[?25h\x1b[?2004h")
 			if s.mouse {
-				_, _ = s.rawOut.WriteString("\x1b[?1000h\x1b[?1006h")
+				writeTerminalQuiet(s.rawOut, "\x1b[?1000h\x1b[?1006h")
 			}
 		}
 	}
-	cmd := exec.Command(parts[0], append(parts[1:], path)...)
+	cmd := exec.CommandContext(context.Background(), parts[0], append(parts[1:], path)...)
 	if s.rawIn != nil {
 		cmd.Stdin = s.rawIn
 	} else if f, ok := s.opts.Streams.Stdin.(*os.File); ok {
@@ -374,6 +375,15 @@ func (s *session) editExternally() error {
 	s.completionDismissed = false
 	s.resetYankCycle()
 	return nil
+}
+
+// restoreRawQuiet re-enters raw mode on f after the external editor exits and
+// drops the error: the TUI restores its own terminal state best-effort and the
+// next read surfaces a vanished terminal.
+func restoreRawQuiet(f *os.File) {
+	if _, err := makeRaw(f); err != nil {
+		return
+	}
 }
 
 func (s *session) pushUndo() {
@@ -625,19 +635,19 @@ func (s *session) resetPreferredCol() {
 // back to the live terminal size before the first frame.
 func (s *session) editorWrapWidth() int {
 	if s.lastFrameCols >= minTerminalCols {
-		return s.lastFrameCols
+		return editorWrapWidthFor(s.lastFrameCols)
 	}
 	if s.rawOut != nil {
 		if cols, _ := termSize(s.rawOut); cols >= minTerminalCols {
-			return cols
+			return editorWrapWidthFor(cols)
 		}
 	}
-	return fullTerminalCols
+	return editorWrapWidthFor(fullTerminalCols)
 }
 
 // editorVisualCursor returns the visual rows of the editor buffer together
 // with the cursor's visual position for the current wrap width.
-func (s *session) editorVisualCursor() (rows []editorVisualRow, row, col int, virtual bool) {
+func (s *session) editorVisualCursor() (rows []editorVisualRow, row, col int) {
 	return editorCursorLayout(s.editBuffer, s.cursor, s.editorWrapWidth())
 }
 
@@ -688,53 +698,96 @@ func (s *session) inputHistoryDisabled() bool {
 	return s.ui != nil && s.ui.hasDialog()
 }
 
-// historyPrevious loads the previous history entry into the editor.
+// historyStream returns the history entries, cursor and draft of the stream
+// selected by the editor content: slash commands (first non-space rune "/")
+// have their own history, all other lines share the LLM/agent prompt history.
+func (s *session) historyStream(text string) (*[]string, *int, *string) {
+	if cliui.IsCommandLine(text) {
+		return &s.cmdHist, &s.cmdHistIdx, &s.cmdDraft
+	}
+	return &s.hist, &s.histIdx, &s.draft
+}
+
+// resetHistoryStream ends browsing in one history stream.
+func resetHistoryStream(entries *[]string, idx *int, draft *string) {
+	*idx = len(*entries)
+	*draft = ""
+}
+
+// historyBrowsing reports whether the stream selected by the editor content
+// is currently being browsed.
+func (s *session) historyBrowsing() bool {
+	entries, idx, _ := s.historyStream(string(s.editBuffer))
+	return *idx < len(*entries)
+}
+
+// setHistoryBuffer replaces the editor content with a recalled history entry
+// and keeps the live completion menu closed so repeated Up/Down keep browsing
+// the history instead of moving the menu selection.
+func (s *session) setHistoryBuffer(text string) {
+	s.editBuffer = []rune(text)
+	s.cursor = len(s.editBuffer)
+	s.completionKey = fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer))
+	s.completionIdx = 0
+	s.completionDismissed = true
+	s.resetPreferredCol()
+}
+
+// historyPrevious loads the previous entry of the history stream selected by
+// the current editor content; the other stream is left and reset.
 func (s *session) historyPrevious() {
-	if s.inputHistoryDisabled() || len(s.hist) == 0 {
+	if s.inputHistoryDisabled() {
 		return
 	}
-	if s.histIdx == len(s.hist) {
-		s.draft = string(s.editBuffer)
+	text := string(s.editBuffer)
+	entries, idx, draft := s.historyStream(text)
+	if cliui.IsCommandLine(text) {
+		resetHistoryStream(&s.hist, &s.histIdx, &s.draft)
+	} else {
+		resetHistoryStream(&s.cmdHist, &s.cmdHistIdx, &s.cmdDraft)
 	}
-	if s.histIdx > 0 {
-		s.histIdx--
-		s.editBuffer = []rune(s.hist[s.histIdx])
-		s.cursor = len(s.editBuffer)
+	if len(*entries) == 0 {
+		return
+	}
+	if *idx == len(*entries) {
+		*draft = text
+	}
+	if *idx > 0 {
+		*idx--
+		s.setHistoryBuffer((*entries)[*idx])
 	}
 	s.resetPreferredCol()
 }
 
-// historyNext loads the next history entry or restores the draft.
+// historyNext loads the next entry of the history stream selected by the
+// current editor content or restores its draft.
 func (s *session) historyNext() {
 	if s.inputHistoryDisabled() {
 		return
 	}
-	if s.histIdx < len(s.hist)-1 {
-		s.histIdx++
-		s.editBuffer = []rune(s.hist[s.histIdx])
-		s.cursor = len(s.editBuffer)
-		s.resetPreferredCol()
+	entries, idx, draft := s.historyStream(string(s.editBuffer))
+	if *idx < len(*entries)-1 {
+		*idx++
+		s.setHistoryBuffer((*entries)[*idx])
 		return
 	}
-	if s.histIdx < len(s.hist) {
-		s.histIdx = len(s.hist)
-		s.editBuffer = []rune(s.draft)
-		s.cursor = len(s.editBuffer)
-		s.resetPreferredCol()
+	if *idx < len(*entries) {
+		*idx = len(*entries)
+		s.setHistoryBuffer(*draft)
 	}
 }
 
 func (s *session) moveUp() {
 	s.resetYankCycle()
-	rows, row, col, virtual := s.editorVisualCursor()
-	if virtual || row > 0 {
+	rows, row, col := s.editorVisualCursor()
+	if row > 0 {
 		s.moveToVisualRow(rows, row, col, row-1)
 		return
 	}
 	// First visual line: browse history when the cursor has no column left to
 	// move to (or history browsing is active), otherwise jump to the start of
 	// the logical line, as pi does.
-	if col == 0 || s.histIdx < len(s.hist) {
+	if col == 0 || s.historyBrowsing() {
 		s.historyPrevious()
 		return
 	}
@@ -744,16 +797,13 @@ func (s *session) moveUp() {
 
 func (s *session) moveDown() {
 	s.resetYankCycle()
-	rows, row, col, virtual := s.editorVisualCursor()
+	rows, row, col := s.editorVisualCursor()
 	lastRow := len(rows) - 1
-	if virtual {
-		lastRow = len(rows)
-	}
 	if row < lastRow {
 		s.moveToVisualRow(rows, row, col, row+1)
 		return
 	}
-	if s.histIdx < len(s.hist) {
+	if s.historyBrowsing() {
 		s.historyNext()
 		return
 	}
@@ -772,11 +822,20 @@ func (s *session) recordHistory(text string) {
 	if text == "" {
 		return
 	}
-	if len(s.hist) == 0 || s.hist[len(s.hist)-1] != text {
-		s.hist = append(s.hist, text)
+	entries, idx, draft := s.historyStream(text)
+	if cliui.IsCommandLine(text) {
+		resetHistoryStream(&s.hist, &s.histIdx, &s.draft)
+	} else {
+		resetHistoryStream(&s.cmdHist, &s.cmdHistIdx, &s.cmdDraft)
 	}
-	s.histIdx = len(s.hist)
-	s.draft = ""
+	if len(*entries) == 0 || (*entries)[len(*entries)-1] != text {
+		*entries = append(*entries, text)
+		if len(*entries) > cliui.DefaultHistoryLimit {
+			*entries = (*entries)[len(*entries)-cliui.DefaultHistoryLimit:]
+		}
+	}
+	*idx = len(*entries)
+	*draft = ""
 }
 
 func (s *session) cycleThinking(dir int) string {
@@ -975,6 +1034,20 @@ func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.
 		}
 		return
 	}
+	if s.mainPromptPanelActive() {
+		// Expanded session prompt panel on the main tab: the editor is hidden
+		// and typed text is not buffered (REQ-TUI-042); keys/actions are
+		// handled normally.
+		if key := byteKeyName(b); key != "" {
+			s.handleKeyName(ctx, key, fd, out)
+			return
+		}
+		if b == 27 {
+			s.handleRawEscape(ctx, fd, out)
+			return
+		}
+		return
+	}
 	if key := byteKeyName(b); key != "" {
 		s.handleKeyName(ctx, key, fd, out)
 		return
@@ -1013,6 +1086,33 @@ func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.
 	}
 }
 
+// backslashLineContinuation replaces a trailing backslash that ends the
+// current line with a newline and reports true. It implements the "\"+Enter
+// line continuation used by terminals that cannot report Shift+Enter.
+func (s *session) backslashLineContinuation() bool {
+	i := s.cursor
+	if i <= 0 || i > len(s.editBuffer) {
+		return false
+	}
+	if s.editBuffer[i-1] != '\\' {
+		return false
+	}
+	if i < len(s.editBuffer) && s.editBuffer[i] != '\n' {
+		return false
+	}
+	s.stopCompletionCycle()
+	s.pushUndo()
+	out := make([]rune, 0, len(s.editBuffer))
+	out = append(out, s.editBuffer[:i-1]...)
+	out = append(out, '\n')
+	out = append(out, s.editBuffer[i:]...)
+	s.editBuffer = out
+	s.cursor = i
+	s.resetYankCycle()
+	s.resetPreferredCol()
+	return true
+}
+
 func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
 	key = normalizeKeyName(key)
 	if s.cfgMenu != nil {
@@ -1032,6 +1132,19 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.selectSubagentTab("")
 		return
 	}
+	if s.observing != "" {
+		switch key {
+		case "tab":
+			s.cycleSubagentTab(1)
+			return
+		case "shift+tab":
+			s.cycleSubagentTab(-1)
+			return
+		}
+	}
+	// panelOpen reports whether the expanded session prompt panel owns the
+	// editor area on the main tab (REQ-TUI-042).
+	panelOpen := s.mainPromptPanelActive()
 	// Context-sensitive pi semantics: Ctrl+D exits when the editor is empty,
 	// otherwise deletes the character under the cursor (deleteCharForward).
 	if key == "ctrl+d" && len(s.editBuffer) == 0 {
@@ -1058,7 +1171,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	}
 	// Live completion menu (pi-style): Tab accepts the selected suggestion,
 	// Up/Down moves selection, Esc dismisses without clearing the editor.
-	if comps := s.syncCompletions(); s.observing == "" && len(comps) > 0 {
+	if comps := s.syncCompletions(); s.observing == "" && !panelOpen && len(comps) > 0 {
 		switch key {
 		case "tab":
 			s.cycleCompletion(true)
@@ -1117,6 +1230,11 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			}
 		}
 	}
+	if s.observing != "" && s.scrollPromptPanelAction(action) {
+		// Expanded task prompt panel on the observation tab: scroll keys
+		// scroll the prompt panel instead of the transcript (REQ-TUI-035).
+		return
+	}
 	if s.observing != "" {
 		switch action {
 		case "app.subagent.picker", "app.subagent.next", "app.subagent.prev",
@@ -1133,6 +1251,19 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.selectSubagentTab("")
 			return
 		default:
+			return
+		}
+	}
+	if panelOpen {
+		// Expanded session prompt panel on the main tab: scroll keys scroll
+		// the panel; editing/input actions and raw editing keys are ignored
+		// so the hidden editor draft is preserved; app actions keep working
+		// (REQ-TUI-042).
+		if s.scrollPromptPanelAction(action) {
+			return
+		}
+		if action == "" || action == "app.input.paste" || strings.HasPrefix(action, "tui.editor.") ||
+			strings.HasPrefix(action, "tui.input.") || strings.HasPrefix(action, "tui.select.") {
 			return
 		}
 	}
@@ -1183,6 +1314,11 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	case "app.scroll.bottom":
 		s.scrollBottom()
 	case "tui.input.submit":
+		// "\"+Enter continues the input on a new line instead of submitting:
+		// the fallback for terminals that cannot report Shift+Enter.
+		if s.backslashLineContinuation() {
+			return
+		}
 		line := string(s.editBuffer)
 		s.editBuffer = nil
 		s.cursor = 0
@@ -1278,6 +1414,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		} else {
 			s.recordHistory(line)
 			if s.rawMode && s.approvalCh != nil {
+				s.recordPrompt(line)
 				s.startExec(ctx, line)
 			} else {
 				s.submit(ctx, line)
@@ -1311,6 +1448,8 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		if out := s.handleCommand("/resume"); out != "" {
 			s.sayService(out)
 		}
+	case "app.input.paste":
+		s.pasteClipboard(ctx, fd)
 	case "app.editor.external":
 		if err := s.editExternally(); err != nil {
 			s.sayService("error: external editor: " + err.Error())
@@ -1364,7 +1503,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	case "app.subagent.tab9":
 		s.selectSubagentTabNumber(9)
 	case "app.subagent.prompt":
-		s.toggleSubagentPrompt()
+		s.togglePromptPanel()
 	case "app.subagent.close":
 		s.closeActiveSubagentTab()
 	default:
@@ -1566,6 +1705,12 @@ func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, ou
 		}
 		return
 	}
+	// Late reply to the Kitty keyboard protocol query (CSI ? <flags> u):
+	// enable the protocol so modified keys such as Ctrl+Enter arrive.
+	if strings.HasPrefix(seq, "?") && kittyFlagsRe.MatchString("\x1b["+seq) {
+		s.enableLateKeyProtocol()
+		return
+	}
 	key := ""
 	switch seq {
 	case "A":
@@ -1680,6 +1825,17 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 	// Wheel events: 64 = up, 65 = down; ignore motion bit (32). The step is
 	// configurable (scroll-lines bounds/default from config) so chat scrolling is gentle.
 	if button&scrollWheelUp != 0 {
+		// An expanded prompt panel scrolls its own content (REQ-TUI-035,
+		// REQ-TUI-042); otherwise the wheel scrolls the transcript.
+		if p := s.activePromptPanel(); p != nil {
+			switch button & 3 {
+			case 0:
+				p.scrollBy(-s.scrollStep())
+			case 1:
+				p.scrollBy(s.scrollStep())
+			}
+			return
+		}
 		switch button & 3 {
 		case 0:
 			s.scrollWheel(s.scrollStep())
@@ -1740,10 +1896,17 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 			}
 		}
 	}
-	// Left click on the lower observation rule toggles the subagent task
-	// prompt panel (REQ-TUI-035).
-	if button&3 == 0 && s.observing != "" && s.subPromptRuleRow > 0 && y == s.subPromptRuleRow {
-		s.toggleSubagentPrompt()
+	// Left click on the lower prompt panel rule toggles the unified prompt
+	// panel of the active tab: the session prompt history on main
+	// (REQ-TUI-042) or the task prompt on a subagent tab (REQ-TUI-035).
+	if button&3 == 0 && s.activePromptRuleRow() > 0 && y == s.activePromptRuleRow() {
+		s.togglePromptPanel()
+		return
+	}
+	// Left click on the Alt+W hint closes a finished observed subagent tab
+	// (REQ-TUI-036).
+	if button&3 == 0 && s.observing != "" && s.subCloseHintWidth > 0 && y == s.subCloseHintRow && x >= s.subCloseHintCol && x < s.subCloseHintCol+s.subCloseHintWidth {
+		s.closeActiveSubagentTab()
 		return
 	}
 	// Left click on the jump-to-latest indicator returns to the live tail
@@ -1877,7 +2040,7 @@ func (s *session) selectModel(ref string) string {
 			}
 			s.modelRef = norm
 			s.emitExtension("model_select", map[string]any{"model": s.modelRef})
-			if rerr := config.RecordLastModel(config.DefaultDir(), s.modelRef); rerr != nil {
+			if rerr := config.RecordLastModel(s.agentDir(), s.modelRef); rerr != nil {
 				return "model: " + s.modelRef + " (warning: " + rerr.Error() + ")"
 			}
 			return "model: " + s.modelRef
@@ -1886,7 +2049,7 @@ func (s *session) selectModel(ref string) string {
 	}
 	s.modelRef = resolved.Ref
 	s.emitExtension("model_select", map[string]any{"model": s.modelRef})
-	if err := config.RecordLastModel(config.DefaultDir(), resolved.Ref); err != nil {
+	if err := config.RecordLastModel(s.agentDir(), resolved.Ref); err != nil {
 		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
 	}
 	return "model: " + s.modelRef
@@ -1907,7 +2070,7 @@ func (s *session) cycleModel(dir int) string {
 	idx := (cur + dir + len(rows)) % len(rows)
 	s.modelRef = rows[idx].Ref
 	s.emitExtension("model_select", map[string]any{"model": s.modelRef})
-	if err := config.RecordLastModel(config.DefaultDir(), s.modelRef); err != nil {
+	if err := config.RecordLastModel(s.agentDir(), s.modelRef); err != nil {
 		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
 	}
 	return "model: " + s.modelRef
@@ -1937,6 +2100,26 @@ func (s *session) pickerPrompt() string {
 	return "select item (type number or 0 cancel):"
 }
 
+// pickerPanelWrap returns the maximum visible width of one picker panel row.
+// A panel is rendered as editor input, which soft-wraps at
+// editorWrapWidthFor(cols); a wider row would be split into an orphan second
+// row and break the dock layout (REQ-TUI-015, REQ-TUI-031).
+func pickerPanelWrap(cols int) int {
+	if w := editorWrapWidthFor(cols); w > 0 {
+		return w
+	}
+	return 1
+}
+
+// pickerPanelItemWidth returns the room left for item text after the
+// two-column selection marker on a picker panel row.
+func pickerPanelItemWidth(wrap int) int {
+	if w := wrap - 2; w > 0 {
+		return w
+	}
+	return 1
+}
+
 // pickerPanelLines renders a readable picker list in the editor area: the
 // header shows the prompt and position, and up to half the terminal height is
 // used for visible items so model selection shows a fuller list at once.
@@ -1960,6 +2143,7 @@ func (s *session) pickerPanelLines(cols, rows int) []string {
 	if len(s.pickerItems) == 0 {
 		return []string{label}
 	}
+	wrap := pickerPanelWrap(cols)
 	idx := s.pickerIdx
 	if idx < 0 {
 		idx = 0
@@ -1968,7 +2152,7 @@ func (s *session) pickerPanelLines(cols, rows int) []string {
 		idx = len(s.pickerItems) - 1
 	}
 	header := fmt.Sprintf("%s%d/%d %s", label, idx+1, len(s.pickerItems), s.pickerItems[idx])
-	header = markdownTruncatePlain(header, cols)
+	header = markdownTruncatePlain(header, wrap)
 	maxHeight := rows / maxPopupHeightDivisor
 	if maxHeight < minPopupHeight {
 		maxHeight = minPopupHeight
@@ -1991,7 +2175,7 @@ func (s *session) pickerPanelLines(cols, rows int) []string {
 		if i == idx {
 			mark = "→ "
 		}
-		lines = append(lines, mark+s.pickerItems[i])
+		lines = append(lines, mark+truncateWithEllipsis(s.pickerItems[i], pickerPanelItemWidth(wrap)))
 	}
 	return lines
 }
@@ -2046,10 +2230,14 @@ func (s *session) selectPickerIndex(idx int) string {
 }
 
 // subagentPickerPanelLines renders the subagent picker dock list with its
-// header, hint and live items (REQ-TUI-031, SPEC-T §2.1.9 в).
+// header, hint and live items (REQ-TUI-031, SPEC-T §2.1.9 в). The header
+// carries the position counter that the "type number" hint refers to
+// (REQ-TUI-015), and every row fits the editor wrap width so the dock list is
+// never split into wrapped orphan rows.
 func (s *session) subagentPickerPanelLines(cols, rows int) []string {
 	label := "subagents> "
 	hint := s.pickerPrompt()
+	wrap := pickerPanelWrap(cols)
 	maxHeight := rows / maxPopupHeightDivisor
 	if maxHeight < minPopupHeight {
 		maxHeight = minPopupHeight
@@ -2058,16 +2246,6 @@ func (s *session) subagentPickerPanelLines(cols, rows int) []string {
 	if itemRows < 1 {
 		itemRows = 1
 	}
-	lines := []string{truncateWithEllipsis(label, cols)}
-	if len(s.pickerItems) == 0 {
-		if itemRows >= 1 {
-			lines = append(lines, truncateWithEllipsis("no subagents", cols))
-		}
-		if len(lines) < maxHeight {
-			lines = append(lines, truncateWithEllipsis(hint, cols))
-		}
-		return lines
-	}
 	idx := s.pickerIdx
 	if idx < 0 {
 		idx = 0
@@ -2075,8 +2253,22 @@ func (s *session) subagentPickerPanelLines(cols, rows int) []string {
 	if idx >= len(s.pickerItems) {
 		idx = len(s.pickerItems) - 1
 	}
+	header := label
+	if len(s.pickerItems) > 0 {
+		header = fmt.Sprintf("%s%d/%d", label, idx+1, len(s.pickerItems))
+	}
+	lines := []string{truncateWithEllipsis(header, wrap)}
+	if len(s.pickerItems) == 0 {
+		if itemRows >= 1 {
+			lines = append(lines, truncateWithEllipsis("no subagents", wrap))
+		}
+		if len(lines) < maxHeight {
+			lines = append(lines, truncateWithEllipsis(hint, wrap))
+		}
+		return lines
+	}
 	if len(lines) < maxHeight {
-		lines = append(lines, truncateWithEllipsis(hint, cols))
+		lines = append(lines, truncateWithEllipsis(hint, wrap))
 	}
 	itemRows = maxHeight - len(lines)
 	if itemRows < 1 {
@@ -2095,11 +2287,7 @@ func (s *session) subagentPickerPanelLines(cols, rows int) []string {
 		if i == idx {
 			mark = "→ "
 		}
-		width := cols - 2
-		if width < 0 {
-			width = 0
-		}
-		lines = append(lines, mark+truncateWithEllipsis(s.pickerItems[i], width))
+		lines = append(lines, mark+truncateWithEllipsis(s.pickerItems[i], pickerPanelItemWidth(wrap)))
 	}
 	return lines
 }
@@ -2191,6 +2379,19 @@ func (s *session) closePicker() {
 	}
 }
 
+// pickerNumberKey handles the number keys promised by the picker hint
+// "type number or 0 cancel" (REQ-TUI-031): a digit selects the item with that
+// 1-based position (the counter shown in the panel header) and "0" cancels.
+func (s *session) pickerNumberKey(b byte) {
+	if b == '0' {
+		s.closePicker()
+		return
+	}
+	if n := int(b - '0'); n >= 1 && n <= len(s.pickerItems) {
+		s.pickerIdx = n - 1
+	}
+}
+
 func (s *session) handlePickerRawKey(b byte) {
 	if s.picker == "session" && s.handleSessionPickerByte(b) {
 		return
@@ -2199,7 +2400,9 @@ func (s *session) handlePickerRawKey(b byte) {
 		return
 	}
 	switch b {
-	case 27:
+	case 27, 3:
+		// Esc and Ctrl+C close the picker without side effects and return
+		// the editor (REQ-TUI-015).
 		s.closePicker()
 	case 13:
 		if len(s.pickerItems) > 0 {
@@ -2208,6 +2411,8 @@ func (s *session) handlePickerRawKey(b byte) {
 			}
 		}
 		s.closePicker()
+	case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+		s.pickerNumberKey(b)
 	case 'k':
 		if s.pickerIdx > 0 {
 			s.pickerIdx--
@@ -2245,7 +2450,8 @@ func (s *session) handlePickerRawKeySeq(key string) bool {
 			}
 		}
 		s.closePicker()
-	case "escape":
+	case "escape", "ctrl+c":
+		// Esc and Ctrl+C close the picker without side effects (REQ-TUI-015).
 		s.closePicker()
 	}
 	return true

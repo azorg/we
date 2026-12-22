@@ -77,7 +77,7 @@ permissions:
 provides:
   tools: [mytool_echo]
   commands: [mytool_info]
-  hooks: [agent_end]
+  hooks: [agent_settled]
   providers: []
   renderers: []
 flags: ["--mytool-mode"]
@@ -409,7 +409,7 @@ permissions:
 provides:
   tools: [mytool_note]
   commands: [mytool-info]
-  hooks: [agent_end]
+  hooks: [agent_settled]
 flags: ["--mytool-mode"]
 ```
 
@@ -422,6 +422,12 @@ flags: ["--mytool-mode"]
 `renderer:<kind>:<name>`; `event(name, payload)` и `on(event, handler)`
 получают события; `shutdown()` освобождает ресурсы. Схема инструмента
 задаётся полем `schema` (JSON Schema объекта аргументов).
+Инструмент без аргументов объявляет `schema = {type = "object", properties = {}}`:
+пустая таблица Lua в позициях schema-объекта (`properties`, `$defs`,
+`definitions`, `items`, `additionalProperties`, ветви `anyOf`/`allOf`/`oneOf`)
+читается как пустой объект. Схема, остающаяся некорректной (например,
+значение свойства — строка), отклоняется — инструмент пропускается с
+предупреждением `has invalid schema`.
 
 Полный пример `main.lua` с инструментом, командой, хуком и capability-API:
 
@@ -462,8 +468,8 @@ function invoke(name, args)
   return {name = name, args = args}
 end
 
-on("agent_end", function(payload)
-  we.log("event: " .. tostring(payload and payload.reason or "agent_end"))
+on("agent_settled", function(payload)
+  we.log("event: " .. tostring(payload and payload.reason or "agent_settled"))
 end)
 
 function shutdown()
@@ -532,12 +538,24 @@ Go-расширения должны предоставлять собранны
   `session_before_compact`, `session_compact`, `session_compact_failed`,
   `session_before_tree`, `session_tree`, `session_shutdown`.
 - Агент, сообщения и инструменты: `input`, `before_agent_start`,
-  `agent_start`, `agent_end`, `turn_start`, `turn_end`, `message_start`,
+  `agent_start`, `agent_end`, `agent_settled`, `turn_start`, `turn_end`, `message_start`,
   `message_update`, `message_end`, `tool_call`, `tool_result`,
   `tool_execution_start`, `tool_execution_update`, `tool_execution_end`,
+  `subagent_start`, `subagent_end`,
   `user_bash`, `context`, `context_with_system`,
   `before_provider_request`, `after_provider_response`,
-  `provider_stream_event`, `model_select`, `thinking_level_select`, `flag`.
+  `provider_stream_event`, `model_select`, `thinking_level_select`,
+  `step_checkpoint`, `finalization_fallback`, `flag`.
+
+`agent_end` — конец одного низкоуровневого запуска агента; `agent_settled`
+— работа полностью завершена (после повторов, компакции и продолжений).
+Уведомления о завершении (звук, системные сообщения) подписывайте на
+`agent_settled` и используйте его `payload.reason`/`payload.error`.
+`subagent_start`/`subagent_end` приходят при запуске и завершении каждого
+субагента (`agent` tool), в том числе в `we run` без JSON-потока; payload
+содержит `agent_id`/`agent_role`/`id`/`parent_id`/`role`/`model`/`depth`/
+`status`/`step`/`max_steps`, у `subagent_end` также `usage`; короткий
+сигнал на завершение субагента подписывайте на `subagent_end`.
 
 Обработчики получают `event` и `payload`; полезная нагрузка содержит только
 идентификаторы, счётчики и несекретные поля. События `before_*`
@@ -618,7 +636,7 @@ exposure `deferred` и `codemode`; явный `mcp.yaml` переопредел�
 конфигурация `runtime: mcp`, пример stdio-сервера, `we-mcp-firefox` и
 требования безопасности описаны в разделе «API MCP-сервера»; второй
 способ — Lua-расширение — в разделе «Lua API». Настройка MCP-клиента — в
-[руководстве по эксплуатации](guide.ru.md).
+[руководстве по эксплуатации](manual.ru.md).
 
 ## Упаковка, подпись и установка
 

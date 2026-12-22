@@ -119,7 +119,7 @@ prompt при старте/действии сохраняется и не яв�
 ## 4. Проверка
 
 `make commands-check` сверяет перечень команд реестра с этим приложением,
-руководством RU/EN (`doc/manual/guide.ru.md`, `guide.en.md`), man-страницами
+руководством RU/EN (`doc/manual/manual.ru.md`, `manual.en.md`), man-страницами
 RU/EN (`doc/man/we.1`, `doc/man/we.ru.1`) и golden `/help`
 (`internal/tui/testdata/golden/help-80x24.txt`). Тесты реестра —
 `internal/tui/command_registry_test.go`; tmux — `UI-022`.

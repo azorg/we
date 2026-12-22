@@ -22,6 +22,7 @@ import (
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/internal/resources"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
@@ -37,6 +38,10 @@ type session struct {
 	transcript            []string
 	elements              []transcriptElement
 	flatMirror            []string
+	flatElemCount         int
+	flatElemRows          int
+	flatElemRowCount      []int
+	flatView              flatMirrorView
 	streamSegments        []streamSegment
 	turnSteps             int
 	turnStart             time.Time
@@ -69,6 +74,9 @@ type session struct {
 	hist                  []string
 	histIdx               int
 	draft                 string
+	cmdHist               []string
+	cmdHistIdx            int
+	cmdDraft              string
 	scroll                int
 	followPaused          bool
 	scrollAnchor          int
@@ -92,6 +100,8 @@ type session struct {
 	yankActive            bool
 	pastes                map[int]string
 	pasteSeq              int
+	clipboard             clipboardPlatform
+	clipboardPasteCh      chan clipboardPaste
 	rawIn                 *os.File
 	rawOut                *os.File
 	restoreTerminal       func()
@@ -106,6 +116,7 @@ type session struct {
 	pendingKeyAction      string
 	usage                 core.Usage
 	liveUsage             core.Usage
+	liveContext           int
 	skills                []ext.Skill
 	prompts               []ext.Prompt
 	busy                  bool
@@ -160,8 +171,12 @@ type session struct {
 	subBadgeWidth         int
 	subBadgeFooterLine    int
 	tabHits               []tabHitZone
-	subPromptExpanded     bool
-	subPromptRuleRow      int
+	mainPrompt            promptPanel
+	subPrompt             promptPanel
+	promptHistory         []string
+	subCloseHintRow       int
+	subCloseHintCol       int
+	subCloseHintWidth     int
 	wizard                bool
 	wizardStep            int
 	wizardData            map[string]string
@@ -203,6 +218,7 @@ type session struct {
 	completionCycleItems  []completionItem
 	completionCycleAll    []completionItem
 	cfgMenu               *configMenuState
+	configFilePath        string
 	modelMenu             *modelMenuState
 	editorTop             int
 	undoStack             []editSnapshot
@@ -222,6 +238,9 @@ type session struct {
 	renderedVisible       int
 	renderedPromptLines   []int
 	renderedCols          int
+	transcriptRenderVer   uint64
+	transcriptCacheSig    transcriptRenderSignature
+	transcriptCache       map[int]transcriptRenderData
 	scrollbarShown        bool
 	selection             textSelection
 	modelPatterns         []string
@@ -232,6 +251,7 @@ type session struct {
 	themePaths            []string
 	noThemes              bool
 	extraThemes           map[string]Theme
+	skillsChanged         func([]core.SkillCatalogEntry)
 }
 
 type toolEntry struct {
@@ -312,6 +332,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 		noPrompts:          opts.NoPrompts,
 		themePaths:         append([]string(nil), opts.ThemePaths...),
 		noThemes:           opts.NoThemes,
+		skillsChanged:      opts.SkillsChanged,
 	}
 	if s.ui == nil {
 		s.ui = NewUIHost()
@@ -343,6 +364,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 		if opts.InitialSession != nil {
 			s.sess = opts.InitialSession
 			s.history = append([]llm.Message(nil), opts.InitialSession.Messages...)
+			s.syncPromptHistory()
 			if strings.TrimSpace(s.modelRef) == "" && s.sess.Header.Model != "" {
 				s.modelRef = s.sess.Header.Model
 			}
@@ -357,7 +379,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 		}
 	}
 	if opts.Executor != nil && !opts.SkipSetupWizard {
-		if issue := config.MissingSetup(s.cfg, config.DefaultDir()); issue != nil {
+		if issue := config.MissingSetup(s.cfg, s.agentDir()); issue != nil {
 			s.setupIncomplete = true
 			s.say("warning: LLM is not configured.")
 			if issue.Kind != "models" && issue.Reason != "" {
@@ -365,10 +387,10 @@ func (app) Run(ctx context.Context, opts Options) error {
 					s.say(line)
 				}
 			}
-			s.say("  TUI: /models — connect a provider and model (cancel to skip)")
-			s.say("  CLI: we models add --provider <name> --model <id> --api-key-stdin")
-			s.say("  CLI: we auth set --provider <name> --api-key-stdin")
-			s.say("Type /models to start, or /help for all commands.")
+			s.sayHint("  TUI: /models — connect a provider and model (cancel to skip)")
+			s.sayHint("  CLI: we models add --provider <name> --model <id> --api-key-stdin")
+			s.sayHint("  CLI: we auth set --provider <name> --api-key-stdin")
+			s.sayHint("Type /models to start, or /help for all commands.")
 		}
 	}
 	// LLM access comes first: do not mix the project trust question into
@@ -414,27 +436,67 @@ func prependWelcome(welcome, existing []string) []string {
 }
 
 // highlightHintLine colors key actions in startup hints so they stand out
-// from surrounding text without changing the plain-text transcript.
+// from surrounding text without changing the plain-text transcript. Commands
+// match only at token boundaries so path parts such as foo/config/bar stay
+// plain; callers apply it only to hint/help rows (REQ-TUI-025).
 func (s *session) highlightHintLine(line string) string {
 	if !s.colors || strings.Contains(line, "\x1b[") {
 		return line
 	}
-	if strings.Contains(line, "Trust this project?") {
-		line = strings.ReplaceAll(line,
+	var b strings.Builder
+	for i := 0; i < len(line); {
+		if line[i] == '/' && (i == 0 || isSlashCommandBoundary(line[i-1])) &&
+			i+1 < len(line) && (line[i+1] == '?' || (line[i+1] >= 'a' && line[i+1] <= 'z') || (line[i+1] >= 'A' && line[i+1] <= 'Z') || line[i+1] == '<') {
+			j := i + 1
+			for j < len(line) && isSlashCommandChar(line[j]) {
+				j++
+			}
+			if token := line[i:j]; isHintSlashCommand(token) &&
+				(j >= len(line) || (!isSlashCommandChar(line[j]) && line[j] != '/')) {
+				b.WriteString(Paint(token, s.theme.Prompt, true))
+				i = j
+				continue
+			}
+		}
+		if (i == 0 || isSlashCommandBoundary(line[i-1])) && strings.HasPrefix(line[i:], "we ") {
+			matched := false
+			for _, cmd := range []string{"we models", "we auth", "we config"} {
+				if !strings.HasPrefix(line[i:], cmd) {
+					continue
+				}
+				end := i + len(cmd)
+				if end < len(line) && (isSlashCommandChar(line[end]) || line[end] == '/') {
+					continue
+				}
+				b.WriteString(Paint(cmd, s.theme.Accent, true))
+				i = end
+				matched = true
+				break
+			}
+			if matched {
+				continue
+			}
+		}
+		b.WriteByte(line[i])
+		i++
+	}
+	out := b.String()
+	if strings.Contains(out, "Trust this project?") {
+		out = strings.ReplaceAll(out,
 			"Type y to allow, or n to deny.",
 			"Type "+Paint("y", s.theme.Success, true)+" to allow, or "+Paint("n", s.theme.Error, true)+" to deny.")
 	}
-	for _, cmd := range []string{"/config", "/help", "/models", "/keys", "/mcp", "/permissions", "/trust", "/auth", "/redaction"} {
-		if strings.Contains(line, cmd) {
-			line = strings.ReplaceAll(line, cmd, Paint(cmd, s.theme.Prompt, true))
-		}
+	return out
+}
+
+// isHintSlashCommand reports whether token is a slash command highlighted in
+// hint/help rows.
+func isHintSlashCommand(token string) bool {
+	switch token {
+	case "/config", "/help", "/models", "/keys", "/mcp", "/permissions", "/trust", "/auth", "/redaction":
+		return true
 	}
-	for _, cmd := range []string{"we models", "we auth", "we config"} {
-		if strings.Contains(line, cmd) {
-			line = strings.ReplaceAll(line, cmd, Paint(cmd, s.theme.Accent, true))
-		}
-	}
-	return line
+	return false
 }
 
 func isHelpInvocation(line string) bool {
@@ -713,6 +775,23 @@ func (s *session) fillMessageBackground(line, bg string, width int) string {
 	return line
 }
 
+// terminalTabWidth matches markdown.RuneWidth's tab cell width so expanding a
+// literal tab keeps the row width the transcript wrapper computed.
+const terminalTabWidth = 4
+
+// fitTerminalRow expands literal tabs and clamps a rendered row to cols
+// visible cells so the terminal cannot auto-wrap the row onto the next line
+// (BUG 0050).
+func fitTerminalRow(row string, cols int) string {
+	if strings.ContainsRune(row, '\t') {
+		row = strings.ReplaceAll(row, "\t", strings.Repeat(" ", terminalTabWidth))
+	}
+	if cols > 0 && markdown.VisibleWidth(row) > cols {
+		row = markdown.Truncate(row, cols)
+	}
+	return row
+}
+
 func insertSoftwareCursor(line string, col int) string {
 	rs := []rune(line)
 	if col < 0 {
@@ -832,7 +911,7 @@ func (s *session) answerTrust(line string) {
 	ans := strings.ToLower(strings.TrimSpace(line))
 	switch ans {
 	case "y", "yes", "allow", "trust":
-		if err := trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Trusted); err != nil {
+		if err := trust.Set(s.agentDir(), s.opts.WorkDir, trust.Trusted); err != nil {
 			s.sayService("error: trust: " + err.Error())
 			return
 		}
@@ -843,7 +922,7 @@ func (s *session) answerTrust(line string) {
 		s.sayService(s.reloadConfig())
 		s.sayService("trust: trusted " + s.opts.WorkDir)
 	case "n", "no", "deny":
-		_ = trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Denied)
+		_ = trust.Set(s.agentDir(), s.opts.WorkDir, trust.Denied)
 		v := false
 		s.opts.ProjectTrusted = &v
 		s.trustPrompt = false
@@ -920,7 +999,7 @@ func (s *session) submit(ctx context.Context, line string) {
 			}
 			if expanded, ok := s.expandCustomCommand(line); ok {
 				s.sayService("> " + line)
-				s.runPrompt(ctx, expanded)
+				s.runPromptMode(ctx, expanded, false)
 				return
 			}
 		}
@@ -979,11 +1058,20 @@ func (s *session) runUserBash(ctx context.Context, line string) {
 	s.appendToolElement(e)
 	s.flushToolEntries()
 	if sendToModel && !e.IsError {
-		s.runPrompt(ctx, "Shell output:\n"+e.Output)
+		s.runPromptMode(ctx, "Shell output:\n"+e.Output, false)
 	}
 }
 
+// runPrompt submits one user prompt: it is recorded in the session prompt
+// history (REQ-TUI-042) and executed.
 func (s *session) runPrompt(ctx context.Context, line string) {
+	s.runPromptMode(ctx, line, true)
+}
+
+// runPromptMode executes a prompt; record controls whether the line is added
+// to the session prompt history (false for expanded slash templates and `!!`
+// shell output, REQ-TUI-042).
+func (s *session) runPromptMode(ctx context.Context, line string, record bool) {
 	if s.opts.Executor == nil {
 		s.sayService("error: no executor configured")
 		return
@@ -992,6 +1080,9 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 		if s.busy {
 			s.queueInput(line, false)
 			return
+		}
+		if record {
+			s.recordPrompt(line)
 		}
 		s.startExec(ctx, line)
 		return
@@ -1003,6 +1094,9 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 		s.ensureIntermediateGroup()
 		s.say("error: " + err.Error())
 		return
+	}
+	if record {
+		s.recordPrompt(line)
 	}
 	s.beginUserGroup(line)
 	approver := &tuiApprover{session: s}
@@ -1029,7 +1123,7 @@ func (s *session) projectTrusted() bool {
 	if s.opts.ProjectTrusted != nil {
 		return *s.opts.ProjectTrusted
 	}
-	decision, err := trust.Get(config.DefaultDir(), ws)
+	decision, err := trust.Get(s.agentDir(), ws)
 	if err == nil && decision == trust.Trusted {
 		return true
 	}
@@ -1062,7 +1156,7 @@ func (s *session) maybeTrustPrompt() {
 	if s.opts.ProjectTrusted != nil || !projectHasResources(s.opts.WorkDir) {
 		return
 	}
-	decision, err := trust.Get(config.DefaultDir(), s.opts.WorkDir)
+	decision, err := trust.Get(s.agentDir(), s.opts.WorkDir)
 	if err != nil || decision != trust.Ask {
 		return
 	}
@@ -1071,38 +1165,6 @@ func (s *session) maybeTrustPrompt() {
 	}
 	s.trustPrompt = true
 	s.trustRetry = false
-}
-
-func mergeSkills(base, extra []ext.Skill) []ext.Skill {
-	byName := map[string]ext.Skill{}
-	for _, sk := range base {
-		byName[sk.Name] = sk
-	}
-	for _, sk := range extra {
-		byName[sk.Name] = sk
-	}
-	out := make([]ext.Skill, 0, len(byName))
-	for _, sk := range byName {
-		out = append(out, sk)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
-}
-
-func mergePrompts(base, extra []ext.Prompt) []ext.Prompt {
-	byName := map[string]ext.Prompt{}
-	for _, pr := range base {
-		byName[pr.Name] = pr
-	}
-	for _, pr := range extra {
-		byName[pr.Name] = pr
-	}
-	out := make([]ext.Prompt, 0, len(byName))
-	for _, pr := range byName {
-		out = append(out, pr)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
 }
 
 func (s *session) loadExtraThemes() {
@@ -1150,61 +1212,22 @@ func (s *session) themeNames() []string {
 }
 
 func (s *session) loadResources() {
-	agentDir := config.DefaultDir()
-	ws := s.opts.WorkDir
-	if ws == "" {
-		ws = "."
+	res := resources.Resolve(resources.Options{
+		Config:      s.cfg,
+		WorkDir:     s.opts.WorkDir,
+		Trusted:     s.projectTrusted(),
+		SkillPaths:  s.skillPaths,
+		NoSkills:    s.noSkills,
+		PromptPaths: s.promptPaths,
+		NoPrompts:   s.noPrompts,
+		ThemePaths:  s.opts.ThemePaths,
+		NoThemes:    s.noThemes,
+	})
+	for _, w := range res.Warnings {
+		s.say("warning: " + w)
 	}
-	var skillRoots []string
-	var promptRoots []string
-	if !s.noSkills {
-		skillRoots = append(skillRoots,
-			filepath.Join(agentDir, "skills"),
-			filepath.Join(agentDir, "ext"),
-		)
-		// Agent Skills (.agents/skills) are compatible with pi. User-level
-		// skills are always available; project-level only for trusted workspaces.
-		if home, err := os.UserHomeDir(); err == nil && home != "" {
-			skillRoots = append(skillRoots, filepath.Join(home, ".agents", "skills"))
-		}
-	}
-	if !s.noPrompts {
-		promptRoots = append(promptRoots, filepath.Join(agentDir, "prompts"))
-	}
-	if s.projectTrusted() {
-		if !s.noSkills {
-			skillRoots = append(skillRoots,
-				filepath.Join(ws, ".agents", "skills"),
-				filepath.Join(ws, ".we", "skills"),
-				filepath.Join(ws, ".we", "ext"),
-			)
-		}
-		if !s.noPrompts {
-			promptRoots = append(promptRoots, filepath.Join(ws, ".we", "prompts"))
-		}
-	}
-	baseSkills := ext.LoadSkills(skillRoots...)
-	basePrompts := ext.LoadPrompts(promptRoots...)
-	s.skills = mergeSkills(baseSkills, ext.LoadSkillPaths(s.skillPaths...))
-	s.prompts = mergePrompts(basePrompts, ext.LoadPromptPaths(s.promptPaths...))
-	validSkills := make([]ext.Skill, 0, len(s.skills))
-	for _, sk := range s.skills {
-		if strings.TrimSpace(sk.Path) != "" {
-			_, ds, err := ext.ValidateSkill(sk.Path)
-			if err != nil || len(ds) > 0 {
-				reason := ""
-				if err != nil {
-					reason = err.Error()
-				} else {
-					reason = ds[0].Field + ": " + ds[0].Message
-				}
-				s.say(fmt.Sprintf("warning: skill %q skipped: %s", sk.Name, reason))
-				continue
-			}
-		}
-		validSkills = append(validSkills, sk)
-	}
-	s.skills = validSkills
+	s.skills = res.Skills
+	s.prompts = res.Prompts
 	for _, sk := range s.skills {
 		if isBuiltinCommand("/skill:" + sk.Name) {
 			s.say("warning: custom command /skill:" + sk.Name + " conflicts with a built-in command; built-in wins")
@@ -1215,39 +1238,15 @@ func (s *session) loadResources() {
 			s.say("warning: custom command /" + pr.Name + " conflicts with a built-in command; built-in wins")
 		}
 	}
+	s.themePaths = res.ThemePaths
 	s.loadExtraThemes()
+	if s.skillsChanged != nil {
+		s.skillsChanged(resources.SkillCatalog(s.skills))
+	}
 }
 
 func (s *session) expandCustomCommand(line string) (string, bool) {
-	fields := strings.Fields(line)
-	if len(fields) == 0 {
-		return "", false
-	}
-	cmd := fields[0]
-	args := strings.TrimSpace(strings.TrimPrefix(line, cmd))
-	if strings.HasPrefix(cmd, "/skill:") {
-		if !s.cfg.EnableSkillCommands {
-			return "", false
-		}
-		name := strings.TrimPrefix(cmd, "/skill:")
-		for _, sk := range s.skills {
-			if sk.Name == name {
-				text := sk.Content
-				if args != "" {
-					text += "\n\n" + args
-				}
-				return text, true
-			}
-		}
-		return "", false
-	}
-	name := strings.TrimPrefix(cmd, "/")
-	for _, pr := range s.prompts {
-		if pr.Name == name {
-			return ext.ExpandPrompt(pr.Content, args), true
-		}
-	}
-	return "", false
+	return resources.ExpandCommand(line, s.skills, s.prompts, s.cfg.EnableSkillCommands)
 }
 
 func (s *session) startExec(ctx context.Context, line string) {
@@ -1273,6 +1272,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.iterTXToks = s.approxTokens(s.busySent)
 	s.iterRXToks = 0
 	s.liveUsage = core.Usage{}
+	s.liveContext = 0
 	s.tps.Reset()
 	execCtx, cancel := context.WithCancel(ctx)
 	execCtx = s.webContext(execCtx)
@@ -1293,6 +1293,21 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.retryTotal = 0
 	s.retryDelay = 0
 	onEvent := func(ev core.Event) {
+		// Fast path: never drop an event while the channel has room.
+		select {
+		case events <- ev:
+			return
+		default:
+		}
+		if ev.Type == core.EventTurnEnd {
+			// The partial turn_end of an aborted run must reach the transcript
+			// (TD-009); the main loop keeps draining execEvents until execDone.
+			select {
+			case events <- ev:
+			case <-time.After(2 * time.Second):
+			}
+			return
+		}
 		select {
 		case events <- ev:
 		case <-execCtx.Done():
@@ -1343,12 +1358,15 @@ func (s *session) handleStreamEvent(ev core.Event) {
 		s.streamThinking += ev.Delta
 		s.appendStreamDelta(entryThinking, ev.Delta)
 	case core.EventUsage:
-		s.liveUsage = ev.Usage
+		s.noteLiveUsage(ev.Usage)
 	case core.EventTurnEnd:
 		s.handleTurnEnd(ev)
 	case core.EventUserMessage:
 		s.flushToolEntries()
 		if strings.TrimSpace(ev.Delta) != "" {
+			// Queued steering/follow-up prompts are recorded when they are
+			// actually sent to the model (REQ-TUI-042).
+			s.recordPrompt(ev.Delta)
 			s.beginUserGroup(ev.Delta)
 		}
 	case core.EventToolStart:
@@ -1460,6 +1478,7 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 	}
 	s.busy = false
 	s.liveUsage = core.Usage{}
+	s.liveContext = 0
 	s.execEvents = nil
 	s.streamText = ""
 	s.streamThinking = ""
@@ -1629,6 +1648,11 @@ func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 	s.saveCurrentSession(ctx)
 }
 
+// agentDir returns the effective agent directory for state, sessions and resources.
+func (s *session) agentDir() string {
+	return s.cfg.EffectiveAgentDir()
+}
+
 func (s *session) language() i18n.Lang {
 	if s.lang == "" {
 		return i18n.EN
@@ -1659,7 +1683,7 @@ func (s *session) reloadConfig() string {
 	} else if cfg.DefaultModel != "" {
 		s.modelRef = cfg.DefaultModel
 	}
-	s.setupIncomplete = config.MissingSetup(cfg, config.DefaultDir()) != nil
+	s.setupIncomplete = config.MissingSetup(cfg, cfg.EffectiveAgentDir()) != nil
 	if m, err := perm.ParseMode(cfg.PermissionMode); err == nil {
 		s.mode = core.PermissionMode(m)
 	}
@@ -1766,9 +1790,11 @@ func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 		s.transcript = nil
 		s.elements = nil
 		s.flatMirror = nil
+		s.resetFlatMirror()
+		s.invalidateTranscriptRender()
 	}
 	flush()
-	history := cliui.NewHistory(0)
+	history := cliui.NewSplitHistory(0)
 	for !s.exited {
 		var (
 			line string
@@ -1779,7 +1805,7 @@ func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 			prompt = p
 		}
 		if inFile != nil {
-			hist := history
+			var hist cliui.LineHistory = history
 			if s.inputHistoryDisabled() {
 				hist = nil
 			}
@@ -1836,9 +1862,15 @@ func buildStartupWelcome(colors bool, sections []string) []string {
 
 func startupBrief(lang i18n.Lang) string {
 	if i18n.Resolve(string(lang)) == i18n.RU {
-		return "Введите /help для команд, /config для настроек; Enter — отправить, Shift+Enter/Ctrl+J — новая строка, Esc — очистить, Ctrl+C/Ctrl+D — выход."
+		return "Введите /help для команд, /config для настроек; Enter — отправить, Ctrl+J — новая строка, Esc — очистить, Ctrl+C/Ctrl+D — выход."
 	}
-	return "Type /help for commands, /config for settings; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit."
+	return "Type /help for commands, /config for settings; Enter submit, Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit."
+}
+
+// isStartupBriefLine reports whether line is the startup brief help line
+// (English or Russian) that may highlight slash commands (REQ-TUI-025).
+func isStartupBriefLine(line string) bool {
+	return line == startupBrief(i18n.EN) || line == startupBrief(i18n.RU)
 }
 
 func buildStartupWelcomeLang(colors bool, sections []string, lang i18n.Lang) []string {
@@ -1878,6 +1910,15 @@ func (s *session) advanceWorkingSpinner(now, lastTick time.Time) (time.Time, boo
 	return now, true
 }
 
+// writeTerminalQuiet writes s to a terminal stream and drops the error:
+// escape sequences, cursor control and teardown output are best-effort, and a
+// vanished terminal must not abort a render or teardown path.
+func writeTerminalQuiet(w io.Writer, s string) {
+	if _, err := io.WriteString(w, s); err != nil {
+		return
+	}
+}
+
 // runRaw runs the full-screen-ish raw mode (alternate screen, simple render).
 func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	return s.runRawMode(ctx, in, out, false)
@@ -1891,22 +1932,22 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	defer restore()
 	s.regularMode = regular
 	if !regular {
-		_, _ = out.WriteString("\x1b[?1049h\x1b[?25h\x1b[?2004h")
+		writeTerminalQuiet(out, "\x1b[?1049h\x1b[?25h\x1b[?2004h")
 		if s.mouse {
-			_, _ = out.WriteString("\x1b[?1000h\x1b[?1006h")
+			writeTerminalQuiet(out, "\x1b[?1000h\x1b[?1006h")
 		}
 	} else {
-		_, _ = out.WriteString("\x1b[?25h\x1b[?2004h")
+		writeTerminalQuiet(out, "\x1b[?25h\x1b[?2004h")
 	}
 	defer func() {
-		_, _ = out.WriteString(KeyProtocolDisable(s.kittyKeys))
-		_, _ = out.WriteString("\x1b[?2004l")
+		writeTerminalQuiet(out, KeyProtocolDisable(s.kittyKeys))
+		writeTerminalQuiet(out, "\x1b[?2004l")
 		if s.mouse && !regular {
-			_, _ = out.WriteString("\x1b[?1006l\x1b[?1000l")
+			writeTerminalQuiet(out, "\x1b[?1006l\x1b[?1000l")
 		}
-		_, _ = out.WriteString("\x1b[?25h")
+		writeTerminalQuiet(out, "\x1b[?25h")
 		if !regular {
-			_, _ = out.WriteString("\x1b[?1049l")
+			writeTerminalQuiet(out, "\x1b[?1049l")
 			// fullscreenExitOutput: leave a compact transcript tail and resume hint
 			// on the normal screen after leaving the alternate screen.
 			lines := s.transcript
@@ -1917,7 +1958,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 			if s.sess != nil && s.sess.Header.ID != "" {
 				sid = s.sess.Header.ID
 			}
-			_, _ = out.WriteString(formatFullscreenExitOutputMode(lines, sid, s.cfg.FullscreenExitOutput))
+			writeTerminalQuiet(out, formatFullscreenExitOutputMode(lines, sid, s.cfg.FullscreenExitOutput))
 		}
 	}()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
@@ -1933,6 +1974,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	}
 	s.approvalCh = make(chan approvalCall, 1)
 	s.redactionCh = make(chan redactionCall, 1)
+	s.clipboardPasteCh = make(chan clipboardPaste, 1)
 	s.execDone = make(chan execOutcome, 1)
 	defer func() {
 		if s.execCancel != nil {
@@ -1950,8 +1992,10 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		s.ensureElements()
 		s.transcript = prependWelcome(welcome, s.transcript)
 		s.elements = elementsFromLegacyLines(s.transcript)
-		s.flatMirror = append([]string(nil), s.transcript...)
+		s.flatMirror = s.transcript
+		s.resetFlatMirror()
 		s.regularElementIdx = 0
+		s.invalidateTranscriptRender()
 	}
 	s.welcomeSeparator = len(welcome) > 0
 	if s.opts.Resume {
@@ -2024,6 +2068,9 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 					backlog = true
 					break drain
 				}
+			case res := <-s.clipboardPasteCh:
+				s.applyClipboardPaste(in.Fd(), res)
+				renderDue(true)
 			case done := <-s.execDone:
 				s.finishExec(ctx, done)
 				renderDue(true)
@@ -2162,7 +2209,9 @@ func (s *session) renderRaw(out *os.File, input []rune) {
 func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.jumpRow, s.jumpCol, s.jumpWidth = 0, 0, 0
 	s.tabHits = nil
-	s.subPromptRuleRow = 0
+	s.mainPrompt.ruleRow = 0
+	s.subPrompt.ruleRow = 0
+	s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth = 0, 0, 0
 	if s.picker == "subagents" {
 		s.refreshSubagentPicker("")
 	}
@@ -2262,9 +2311,17 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 
 	obsState := s.observationSubagent()
 	observing := obsState != nil
+	// editorOverlay reports whether an overlay/modal owns the editor area;
+	// the prompt panels (REQ-TUI-035, REQ-TUI-042) are hidden while it is
+	// open.
+	editorOverlay := s.picker != "" || menuOverlay || s.cfgMenu != nil || s.modelMenu != nil ||
+		s.trustPrompt || s.wizard || s.energyWizard || s.searchOpen || uiSnap.dialog != nil || s.trustMenu != nil
+	// mainPanel shows the session prompt history in the editor area on the
+	// main tab (REQ-TUI-042).
+	mainPanel := !observing && s.mainPrompt.expanded && !editorOverlay
 	// Completion popup (pi-style live suggestions below the editor box).
 	compItems := s.syncCompletions()
-	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing {
+	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing || mainPanel {
 		compItems = nil
 	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
@@ -2311,6 +2368,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// tab has no such rule.
 	tabOffset := -1
 	sepOffset := -1
+	obsLine2Offset := -1
 	badgeShift := 0
 	if hasSubagents {
 		dockBelow := 2
@@ -2325,12 +2383,14 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		dock = append(dock, footerLines[:split]...)
 		inserted := 0
 		if observing {
-			label := "expand"
-			if s.subPromptExpanded {
-				label = "hide"
+			label := promptPanelLabelExpand
+			if s.subPrompt.expanded {
+				label = promptPanelLabelHide
 			}
 			sepOffset = len(dock)
-			dock = append(dock, subagentPromptRuleLine(cols, label))
+			// The observation separator uses the editor rule color so the
+			// line above the footer matches the main window (REQ-TUI-004).
+			dock = append(dock, Paint(promptPanelRuleLine(cols, promptPanelToggleLabel(label, s.promptPanelToggleHintText())), s.ruleCode(), s.colors))
 			inserted++
 		}
 		if tabLine != "" {
@@ -2341,6 +2401,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		dock = append(dock, footerLines[split:]...)
 		footerLines = dock
 		tabLine = "" // rendered as part of the bottom-docked block
+		if observing && len(footerLines) > 0 && fullLayout {
+			obsLine2Offset = inserted + 1
+		}
 		if s.subBadgeFooterLine >= split {
 			badgeShift = inserted
 		}
@@ -2357,23 +2420,70 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 
 	// Editor visual lines (soft-wrap, correct visual cursor position).
-	editorHidden := observing && s.picker == "" && !menuOverlay && s.cfgMenu == nil && s.modelMenu == nil &&
-		!s.trustPrompt && !s.wizard && !s.energyWizard && !s.searchOpen && uiSnap.dialog == nil
+	// The unified prompt panel occupies the editor area: on the observation
+	// tab it replaces the hidden editor (REQ-TUI-035), on the main tab it
+	// replaces the editor while expanded (REQ-TUI-042).
+	editorHidden := observing && !editorOverlay
 	var promptBlock []string
-	if editorHidden && observing && s.subPromptExpanded {
+	var promptRules map[int]bool
+	var promptStyled map[int]bool
+	appendPromptRule := func(label string) {
+		if promptRules == nil {
+			promptRules = map[int]bool{}
+		}
+		promptRules[len(promptBlock)] = true
+		promptBlock = append(promptBlock, promptPanelRuleLine(cols, label))
+	}
+	// appendPromptContent lays out the prompt panel content window and shows
+	// the scrollbar only when not all content fits (REQ-TUI-035,
+	// REQ-TUI-042): when the content overflows, the wrap width is reduced by
+	// one column so the scrollbar never truncates the text.
+	appendPromptContent := func(p *promptPanel, content func(width int) []string, maxPromptLines int) {
+		lines := content(cols)
+		if len(lines) > maxPromptLines && cols > 1 {
+			lines = content(cols - 1)
+		}
+		start, end := p.window(len(lines), maxPromptLines)
+		visible := lines[start:end]
+		if p.total > p.viewport {
+			visible = s.promptPanelScrollbarLines(visible, p.scroll, p.viewport, p.total, cols)
+			if promptStyled == nil {
+				promptStyled = map[int]bool{}
+			}
+			for _, ln := range visible {
+				promptStyled[len(promptBlock)] = true
+				promptBlock = append(promptBlock, ln)
+			}
+			return
+		}
+		promptBlock = append(promptBlock, visible...)
+	}
+	if mainPanel {
+		editorHidden = true
 		maxPromptLines := rows - footerHeight - 3
 		if maxPromptLines < 1 {
 			maxPromptLines = 1
 		}
-		promptBlock = append(promptBlock, subagentPromptRuleLine(cols, "prompt"))
-		promptBlock = append(promptBlock, s.subagentPromptContentLines(obsState, cols, maxPromptLines)...)
+		appendPromptRule(promptPanelLabelPrompt)
+		appendPromptContent(&s.mainPrompt, s.mainPromptPanelContentLines, maxPromptLines)
+		appendPromptRule(promptPanelToggleLabel(promptPanelLabelHide, s.promptPanelToggleHintText()))
+	}
+	if editorHidden && observing && s.subPrompt.expanded {
+		maxPromptLines := rows - footerHeight - 3
+		if maxPromptLines < 1 {
+			maxPromptLines = 1
+		}
+		appendPromptRule(promptPanelLabelPrompt)
+		appendPromptContent(&s.subPrompt, func(width int) []string {
+			return s.subagentPromptContentLines(obsState, width)
+		}, maxPromptLines)
 	}
 	editorWinStart := 0
 	editorHeight := 0
 	cursorRow, cursorCol := 0, 0
 	var editorLines []string
 	if !editorHidden {
-		editorLines, cursorRow, cursorCol = wrapEditorInput(inputRunes, cur, cols)
+		editorLines, cursorRow, cursorCol = wrapEditorInput(inputRunes, cur, editorWrapWidthFor(cols))
 		rulesHeight := 2
 		if s.regularMode {
 			rulesHeight = 0
@@ -2566,6 +2676,14 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 
 	var outRows []string
+	// Rule rows (editor rules, prompt panel rule, observation separator) are
+	// always rewritten in differential frames so a stale cell left there can
+	// never persist (BUG 0050, BUG 0074).
+	var ruleRows []int
+	paintRuleRow := func(row string) string {
+		ruleRows = append(ruleRows, len(outRows))
+		return row
+	}
 	showJump := s.scroll > 0 && visible >= 2
 	// The scrollbar track spans the whole transcript viewport, including the
 	// jump-to-latest row, so its geometry never depends on the indicator.
@@ -2652,8 +2770,17 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			if markdown.VisibleWidth(pl) > cols {
 				pl = markdown.Truncate(pl, cols)
 			}
-			if i == 0 {
-				outRows = append(outRows, Paint(pl, s.footerCode(), s.colors))
+			if promptRules[i] {
+				// Prompt panel rules share the editor rule color (REQ-TUI-004).
+				outRows = append(outRows, paintRuleRow(Paint(pl, s.ruleCode(), s.colors)))
+				if mainPanel && i == len(promptBlock)-1 {
+					s.mainPrompt.ruleRow = len(outRows)
+				}
+				continue
+			}
+			if promptStyled[i] {
+				// Scrollbar rows are already painted (text + track/thumb).
+				outRows = append(outRows, pl)
 				continue
 			}
 			if s.colors && pl != "" {
@@ -2696,7 +2823,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			editorColor = modeColor
 		}
 		if !s.regularMode {
-			outRows = append(outRows, Paint(topRule, ruleColor, s.colors))
+			outRows = append(outRows, paintRuleRow(Paint(topRule, ruleColor, s.colors)))
 		}
 		for i := 0; i < editorHeight; i++ {
 			idx := editorWinStart + i
@@ -2723,7 +2850,18 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			outRows = append(outRows, text)
 		}
 		if !s.regularMode {
-			outRows = append(outRows, Paint(strings.Repeat("─", cols), ruleColor, s.colors))
+			bottomRule := strings.Repeat("─", cols)
+			toggleShown := !observing && !editorOverlay
+			if toggleShown && s.busy {
+				// The expand hotkey hint is shown only while the agent is
+				// working; in normal input mode the bottom editor rule is
+				// plain and Alt+Down stays a hidden easter egg (REQ-TUI-042).
+				bottomRule = promptPanelRuleLine(cols, promptPanelToggleLabel(promptPanelLabelExpand, s.promptPanelToggleHintText()))
+			}
+			outRows = append(outRows, paintRuleRow(Paint(bottomRule, ruleColor, s.colors)))
+			if toggleShown {
+				s.mainPrompt.ruleRow = len(outRows)
+			}
 		}
 	}
 	if showWidgets && uiSnap.widgetBelow != "" {
@@ -2749,7 +2887,13 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	footerStartRow := len(outRows) + 1
 	if observing && sepOffset >= 0 {
-		s.subPromptRuleRow = footerStartRow + sepOffset
+		s.subPrompt.ruleRow = footerStartRow + sepOffset
+		// The observation separator is a docked rule row: rewrite it in every
+		// differential frame so terminal-side residue cannot stick to it.
+		ruleRows = append(ruleRows, footerStartRow-1+sepOffset)
+	}
+	if observing && obsLine2Offset >= 0 && s.subCloseHintWidth > 0 {
+		s.subCloseHintRow = footerStartRow + obsLine2Offset
 	}
 	if uiSnap.footer != "" && !observing {
 		s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
@@ -2794,7 +2938,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 	}
 	for i := range outRows {
-		outRows[i] = s.applyBaseBackground(outRows[i], cols)
+		outRows[i] = fitTerminalRow(s.applyBaseBackground(outRows[i], cols), cols)
 	}
 	var b strings.Builder
 	// Differential line renderer with DEC 2026 synchronized output when the
@@ -2806,7 +2950,14 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			if i < len(s.lastFrame) {
 				prev = s.lastFrame[i]
 			}
-			if row == prev {
+			forced := false
+			for _, rr := range ruleRows {
+				if rr == i {
+					forced = true
+					break
+				}
+			}
+			if row == prev && !forced {
 				continue
 			}
 			fmt.Fprintf(&b, "\x1b[%d;1H\x1b[2K%s", i+1, row)
@@ -2868,7 +3019,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		cursorShow = "\x1b[?25l"
 	}
 	fmt.Fprintf(&b, "\x1b[%d;%dH%s", cursorRowAbs, cursorColAbs, cursorShow)
-	_, _ = out.WriteString(b.String())
+	writeTerminalQuiet(out, b.String())
 }
 
 // filterExitTranscriptLines drops startup help/resource sections from the
@@ -2909,10 +3060,15 @@ func formatFullscreenExitOutput(lines []string, sid string) string {
 
 // formatFullscreenExitOutputMode renders transcript+resume hint (transcript)
 // or only the resume hint (resume-hint) after leaving fullscreen mode.
+// A leading blank line separates the exit transcript (banner) from the shell
+// prompt line the command was launched from.
 func formatFullscreenExitOutputMode(lines []string, sid, mode string) string {
 	var b strings.Builder
 	if !strings.EqualFold(strings.TrimSpace(mode), "resume-hint") {
 		lines = filterExitTranscriptLines(lines)
+		if len(lines) > 0 {
+			b.WriteString("\r\n")
+		}
 		for _, l := range lines {
 			b.WriteString(l)
 			b.WriteString("\r\n")
@@ -3024,7 +3180,53 @@ func (s *session) gitBranch() string {
 	}
 }
 
+// noteLiveUsage records the context fill of the current Run from a cumulative
+// core.EventUsage value. The delta against the previous event is exactly one
+// provider call, so multi-step runs never sum the context of earlier steps.
+func (s *session) noteLiveUsage(u core.Usage) {
+	if fill := contextFillTokens(s.liveUsage, u); fill > 0 {
+		s.liveContext = fill
+	}
+	s.liveUsage = u
+}
+
+// contextFillTokens returns the context tokens of a single provider call from
+// the previous and current cumulative Run usage: the latest request input
+// plus its output (pi-style context fill); total_tokens is the fallback for
+// providers that report only the total.
+func contextFillTokens(prev, cur core.Usage) int {
+	in := cur.InputTokens - prev.InputTokens
+	out := cur.OutputTokens - prev.OutputTokens
+	if in < 0 {
+		in = 0
+	}
+	if out < 0 {
+		out = 0
+	}
+	if fill := in + out; fill > 0 {
+		return fill
+	}
+	if total := cur.TotalTokens - prev.TotalTokens; total > 0 {
+		return total
+	}
+	return 0
+}
+
+// contextEstimate returns the context fill in tokens shown in the footer:
+// while a Run is busy the latest provider-reported call (input plus output)
+// wins over the committed-history estimate, so ctx: grows as usage events
+// arrive; in idle states the committed history is used.
 func (s *session) contextEstimate() int {
+	est := s.historyContextTokens()
+	if s.busy && s.liveContext > est {
+		return s.liveContext
+	}
+	return est
+}
+
+// historyContextTokens estimates the committed history size in tokens
+// (4 characters per token).
+func (s *session) historyContextTokens() int {
 	chars := 0
 	for _, m := range s.history {
 		switch c := m.Content.(type) {

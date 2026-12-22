@@ -132,7 +132,7 @@ func OptionalBuiltinNames() []string
 ```
 
 <a name="SandboxKind"></a>
-## func [SandboxKind](<sandbox.go#L20-L26>)
+## func [SandboxKind](<sandbox.go#L21-L27>)
 
 SandboxKind reports the active OS sandbox backend ("linux-bwrap" or "none").
 
@@ -300,10 +300,10 @@ type Registry struct {
 ```
 
 <a name="NewBuiltins"></a>
-### func [NewBuiltins](<builtins.go#L24-L120>)
+### func [NewBuiltins](<builtins.go#L24-L134>)
 
 NewBuiltins returns a registry with read, write, edit, bash, grep, find,
-ls, web_search and web_fetch. Web tools are optional and inactive by
+ls, idx, web_search and web_fetch. Web tools are optional and inactive by
 default; use NewDefaultBuiltins when only default-active tools are wanted.
 
 ```go
@@ -311,7 +311,7 @@ func NewBuiltins() *Registry
 ```
 
 <a name="NewDefaultBuiltins"></a>
-### func [NewDefaultBuiltins](<builtins.go#L124-L140>)
+### func [NewDefaultBuiltins](<builtins.go#L138-L154>)
 
 NewDefaultBuiltins returns the default-active built-in tools without
 optional tools such as web_search/web_fetch (off by default, REQ-TOOL-004).
@@ -414,7 +414,7 @@ type SnapshotMeta struct {
 ```
 
 <a name="ListSnapshots"></a>
-### func [ListSnapshots](<snapshot.go#L66-L93>)
+### func [ListSnapshots](<snapshot.go#L68-L95>)
 
 ListSnapshots returns snapshot metadata sorted newest-first.
 
@@ -423,7 +423,7 @@ func ListSnapshots(dir string) ([]SnapshotMeta, error)
 ```
 
 <a name="RestoreSnapshot"></a>
-### func [RestoreSnapshot](<snapshot.go#L97-L135>)
+### func [RestoreSnapshot](<snapshot.go#L99-L137>)
 
 RestoreSnapshot restores one snapshot by ID. Existing files are overwritten
 atomically; files created after a non-existing snapshot are removed.

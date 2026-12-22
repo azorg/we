@@ -268,7 +268,7 @@ func convertGoogleRequest(messages []Message, tools []Tool) ([]googleContent, []
 			t.FunctionDeclarations = append(t.FunctionDeclarations, googleFunctionDecl{
 				Name:        tool.Name,
 				Description: tool.Description,
-				Parameters:  tool.InputSchema,
+				Parameters:  normalizeToolSchema(tool),
 			})
 		}
 		gt = append(gt, t)

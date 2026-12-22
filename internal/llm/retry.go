@@ -88,11 +88,18 @@ type RetryClient struct {
 
 	// BaseDelay is the first backoff delay; subsequent delays double (or 3x).
 	BaseDelay time.Duration
+
+	// HeaderMaxTimeout caps escalated response-header timeouts for streaming
+	// retries (zero uses DefaultHeaderMaxTimeout).
+	HeaderMaxTimeout time.Duration
 }
 
 // NewRetryClient wraps inner with the default retry policy.
 func NewRetryClient(inner MessagesClient) *RetryClient {
-	return &RetryClient{Inner: inner, MaxRetries: DefaultMaxRetries, BaseDelay: DefaultRetryBaseDelay}
+	return &RetryClient{
+		Inner: inner, MaxRetries: DefaultMaxRetries, BaseDelay: DefaultRetryBaseDelay,
+		HeaderMaxTimeout: DefaultHeaderMaxTimeout,
+	}
 }
 
 func (c *RetryClient) retries() int {
@@ -100,6 +107,34 @@ func (c *RetryClient) retries() int {
 		return 0
 	}
 	return c.MaxRetries
+}
+
+func (c *RetryClient) headerMaxTimeout() time.Duration {
+	if c.HeaderMaxTimeout > 0 {
+		return c.HeaderMaxTimeout
+	}
+	return DefaultHeaderMaxTimeout
+}
+
+// nextHeaderTimeout doubles the previous response-header budget up to the cap.
+func nextHeaderTimeout(current, max time.Duration) time.Duration {
+	if current <= 0 {
+		return 0
+	}
+	if max <= 0 {
+		max = DefaultHeaderMaxTimeout
+	}
+	if max < current {
+		max = current
+	}
+	if current > max/2 {
+		return max
+	}
+	next := current * 2
+	if next > max {
+		return max
+	}
+	return next
 }
 
 func (c *RetryClient) delay(attempt int) time.Duration {
@@ -132,16 +167,19 @@ func Retryable(err error) bool {
 	if err == nil {
 		return false
 	}
-	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(err, context.Canceled) {
+		return false
+	}
+	var te *TimeoutError
+	if errors.As(err, &te) {
+		return te.Op == "stream response header"
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
 		return false
 	}
 	var se *streamError
 	if errors.As(err, &se) {
 		return se.transient()
-	}
-	var te *TimeoutError
-	if errors.As(err, &te) {
-		return false
 	}
 	var he *HTTPError
 	if errors.As(err, &he) {
@@ -196,6 +234,7 @@ func (c *RetryClient) MessagesStream(ctx context.Context, req Request, onDelta D
 		return c.Messages(ctx, req)
 	}
 	var lastErr error
+	var headerTimeout time.Duration
 	for attempt := 0; attempt <= c.retries(); attempt++ {
 		emitted := false
 		wrapped := func(d Delta) {
@@ -204,13 +243,21 @@ func (c *RetryClient) MessagesStream(ctx context.Context, req Request, onDelta D
 				onDelta(d)
 			}
 		}
-		resp, err := sc.MessagesStream(ctx, req, wrapped)
+		attemptCtx := ctx
+		if headerTimeout > 0 {
+			attemptCtx = withHeaderTimeout(ctx, headerTimeout)
+		}
+		resp, err := sc.MessagesStream(attemptCtx, req, wrapped)
 		if err == nil {
 			return resp, nil
 		}
 		lastErr = err
 		if emitted || !Retryable(err) || attempt == c.retries() {
 			return resp, err
+		}
+		var te *TimeoutError
+		if errors.As(err, &te) && te.Op == "stream response header" {
+			headerTimeout = nextHeaderTimeout(te.Budget, c.headerMaxTimeout())
 		}
 		delay := c.delay(attempt)
 		notifyRetry(ctx, RetryInfo{Attempt: attempt + 1, Total: c.retries() + 1, Delay: delay})

@@ -8,7 +8,7 @@
 #     variables, config/state files, .we paths, TUI slash commands);
 #   * local Markdown links in the checked documents resolve to files;
 #   * man pages RU/EN have the same roff section structure;
-#   * doc/release/release-docs.tsv sources exist and declare the guide and
+#   * doc/release/release-docs.tsv sources exist and declare the manual and
 #     extensions pairs.
 #
 # Usage: scripts/check-docs-i18n.sh [--root DIR] [--self-test]
@@ -63,7 +63,7 @@ def read_text(rel):
 
 PAIRS = [
     ("README.md", "README.en.md", "markdown"),
-    ("doc/manual/guide.ru.md", "doc/manual/guide.en.md", "markdown"),
+    ("doc/manual/manual.ru.md", "doc/manual/manual.en.md", "markdown"),
     ("doc/manual/extensions.ru.md", "doc/manual/extensions.en.md", "markdown"),
     ("doc/man/we.ru.1", "doc/man/we.1", "man"),
 ]
@@ -294,7 +294,7 @@ for ru, en, kind in PAIRS:
         if sr["TH"] != 1 or se["TH"] != 1:
             err(f"man page must have exactly one .TH: {ru}/{en}")
 
-# Release manifest: sources must exist and declare both guide languages.
+# Release manifest: sources must exist and declare both manual languages.
 manifest_rel = "doc/release/release-docs.tsv"
 manifest_path = os.path.join(root, manifest_rel)
 manifest_entries = 0
@@ -319,7 +319,7 @@ else:
             if not os.path.isfile(resolved) or os.path.getsize(resolved) == 0:
                 err(f"release manifest source missing or empty: {src}")
     for required in (
-        "../manual/guide.ru.md", "../manual/guide.en.md",
+        "../manual/manual.ru.md", "../manual/manual.en.md",
         "../manual/extensions.ru.md", "../manual/extensions.en.md",
     ):
         if os.path.normpath(required) not in sources:
@@ -362,7 +362,7 @@ we --help
 
 ## Links
 
-- [guide](doc/manual/guide.ru.md)
+- [manual](doc/manual/manual.ru.md)
 - [en](README.en.md)
 EOF
     cat >"$dir/README.en.md" <<'EOF'
@@ -378,11 +378,11 @@ we --help
 
 ## Links
 
-- [guide](doc/manual/guide.en.md)
+- [manual](doc/manual/manual.en.md)
 - [ru](README.md)
 EOF
-    cat >"$dir/doc/manual/guide.ru.md" <<'EOF'
-# Guide RU
+    cat >"$dir/doc/manual/manual.ru.md" <<'EOF'
+# Manual RU
 
 ## Setup
 
@@ -402,8 +402,8 @@ we --help
 
 - item
 EOF
-    cat >"$dir/doc/manual/guide.en.md" <<'EOF'
-# Guide EN
+    cat >"$dir/doc/manual/manual.en.md" <<'EOF'
+# Manual EN
 
 ## Setup
 
@@ -423,8 +423,8 @@ we --help
 
 - item
 EOF
-    cp "$dir/doc/manual/guide.ru.md" "$dir/doc/manual/extensions.ru.md"
-    cp "$dir/doc/manual/guide.en.md" "$dir/doc/manual/extensions.en.md"
+    cp "$dir/doc/manual/manual.ru.md" "$dir/doc/manual/extensions.ru.md"
+    cp "$dir/doc/manual/manual.en.md" "$dir/doc/manual/extensions.en.md"
     cat >"$dir/doc/man/we.ru.1" <<'EOF'
 .TH WE 1
 .SH NAME
@@ -439,7 +439,7 @@ we - tool
 .SH SYNOPSIS
 we --help
 EOF
-    printf '../manual/guide.ru.md\tmanual\tRU\n../manual/guide.en.md\tmanual.en\tEN\n../manual/extensions.ru.md\textensions\tRU\tpdf\n../manual/extensions.en.md\textensions.en\tEN\tpdf\n' \
+    printf '../manual/manual.ru.md\tmanual\tRU\n../manual/manual.en.md\tmanual.en\tEN\n../manual/extensions.ru.md\textensions\tRU\tpdf\n../manual/extensions.en.md\textensions.en\tEN\tpdf\n' \
       >"$dir/doc/release/release-docs.tsv"
   }
 
@@ -468,16 +468,16 @@ EOF
   d="$tmp/missing"; make_fixture "$d"; rm "$d/README.en.md"
   expect_case 1 "$d" "missing pair" "missing or empty: README.en.md"
 
-  d="$tmp/heading"; make_fixture "$d"; printf '\n## Extra\n' >>"$d/doc/manual/guide.en.md"
+  d="$tmp/heading"; make_fixture "$d"; printf '\n## Extra\n' >>"$d/doc/manual/manual.en.md"
   expect_case 1 "$d" "heading mismatch" "heading level sequence mismatch"
 
   d="$tmp/fence"; make_fixture "$d"
-  printf '\n```bash\nwe status\n```\n' >>"$d/doc/manual/guide.en.md"
+  printf '\n```bash\nwe status\n```\n' >>"$d/doc/manual/manual.en.md"
   expect_case 1 "$d" "fence mismatch" "fence"
 
   d="$tmp/table"; make_fixture "$d"
   sed -i '/^| `--help` | help |$/a | `--version` | version |' \
-    "$d/doc/manual/guide.en.md"
+    "$d/doc/manual/manual.en.md"
   expect_case 1 "$d" "table row mismatch" "tables mismatch"
 
   d="$tmp/link"; make_fixture "$d"
@@ -489,8 +489,8 @@ EOF
   expect_case 1 "$d" "key mismatch" "key parity mismatch"
 
   d="$tmp/manifest"; make_fixture "$d"
-  sed -i '/guide.en.md/d' "$d/doc/release/release-docs.tsv"
-  expect_case 1 "$d" "manifest pair" "must declare ../manual/guide.en.md"
+  sed -i '/manual.en.md/d' "$d/doc/release/release-docs.tsv"
+  expect_case 1 "$d" "manifest pair" "must declare ../manual/manual.en.md"
 
   d="$tmp/manifest-ext"; make_fixture "$d"
   sed -i '/extensions.en.md/d' "$d/doc/release/release-docs.tsv"

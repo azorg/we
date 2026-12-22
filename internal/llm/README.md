@@ -148,6 +148,7 @@ const (
 <a name="DefaultRetryBaseDelay"></a>
 <a name="DefaultUsageLimitWait"></a>
 <a name="DefaultHTTPTimeout"></a>
+<a name="DefaultHeaderMaxTimeout"></a>
 <a name="DefaultThinkingBudgetMinimal"></a>
 <a name="DefaultThinkingBudgetLow"></a>
 <a name="DefaultThinkingBudgetMedium"></a>
@@ -169,6 +170,8 @@ const (
 	DefaultUsageLimitWait = 60 * time.Second
 	// DefaultHTTPTimeout bounds provider HTTP calls when no client is supplied.
 	DefaultHTTPTimeout = 90 * time.Second
+	// DefaultHeaderMaxTimeout caps escalated streaming response-header timeouts.
+	DefaultHeaderMaxTimeout = 5 * time.Minute
 	// DefaultThinkingBudgetMinimal is the minimal thinking budget in tokens.
 	DefaultThinkingBudgetMinimal = 1024
 	// DefaultThinkingBudgetLow is the low thinking budget in tokens.
@@ -342,7 +345,7 @@ func NormalizeThinking(level string) string
 ```
 
 <a name="Retryable"></a>
-## func [Retryable](<retry.go#L131-L167>)
+## func [Retryable](<retry.go#L166-L205>)
 
 Retryable reports whether err is a transient provider/network failure that
 may be retried before response bytes are received.
@@ -447,7 +450,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 ```
 
 <a name="AnthropicClient.MessagesStream"></a>
-### func (*AnthropicClient) [MessagesStream](<anthropic.go#L230-L459>)
+### func (*AnthropicClient) [MessagesStream](<anthropic.go#L245-L474>)
 
 MessagesStream sends a streaming Messages API request and invokes onDelta
 for incremental text/thinking updates, returning the finalized response.
@@ -657,7 +660,7 @@ type Message struct {
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<client.go#L20-L23>)
+## type [MessagesClient](<client.go#L23-L26>)
 
 MessagesClient is the provider-neutral messages client contract.
 
@@ -669,7 +672,7 @@ type MessagesClient interface {
 ```
 
 <a name="NewClient"></a>
-### func [NewClient](<client.go#L223-L248>)
+### func [NewClient](<client.go#L231-L260>)
 
 NewClient constructs the provider client and wraps it with the bounded
 transient-retry policy (429/502/503/504 and network errors before output).
@@ -817,7 +820,7 @@ type Provider interface {
 ```
 
 <a name="ProviderSpec"></a>
-## type [ProviderSpec](<client.go#L26-L61>)
+## type [ProviderSpec](<client.go#L29-L69>)
 
 ProviderSpec configures one provider client created by NewClient.
 
@@ -857,6 +860,11 @@ type ProviderSpec struct {
 	// Proxy is the effective HTTP/SOCKS5 proxy URL (http:// or socks5://) from
 	// configuration; empty uses environment proxy behavior via DefaultTransport.
 	Proxy string
+
+	// TLSInsecure disables TLS certificate verification for this provider
+	// client (explicit opt-in from models.yaml tls-insecure, REQ-CFG-021);
+	// false keeps the default certificate verification.
+	TLSInsecure bool
 }
 ```
 
@@ -934,7 +942,7 @@ func (r *Response) Text() string
 ```
 
 <a name="RetryClient"></a>
-## type [RetryClient](<retry.go#L82-L91>)
+## type [RetryClient](<retry.go#L82-L95>)
 
 RetryClient wraps a MessagesClient/StreamingClient with bounded retries for
 transient failures before any response bytes are emitted.
@@ -949,11 +957,15 @@ type RetryClient struct {
 
 	// BaseDelay is the first backoff delay; subsequent delays double (or 3x).
 	BaseDelay time.Duration
+
+	// HeaderMaxTimeout caps escalated response-header timeouts for streaming
+	// retries (zero uses DefaultHeaderMaxTimeout).
+	HeaderMaxTimeout time.Duration
 }
 ```
 
 <a name="NewRetryClient"></a>
-### func [NewRetryClient](<retry.go#L94-L96>)
+### func [NewRetryClient](<retry.go#L98-L103>)
 
 NewRetryClient wraps inner with the default retry policy.
 
@@ -962,7 +974,7 @@ func NewRetryClient(inner MessagesClient) *RetryClient
 ```
 
 <a name="RetryClient.Messages"></a>
-### func (*RetryClient) [Messages](<retry.go#L170-L188>)
+### func (*RetryClient) [Messages](<retry.go#L208-L226>)
 
 Messages sends req with retries for transient errors.
 
@@ -971,7 +983,7 @@ func (c *RetryClient) Messages(ctx context.Context, req Request) (*Response, err
 ```
 
 <a name="RetryClient.MessagesStream"></a>
-### func (*RetryClient) [MessagesStream](<retry.go#L193-L222>)
+### func (*RetryClient) [MessagesStream](<retry.go#L231-L269>)
 
 MessagesStream streams req with retries only while no delta has been
 emitted. Once any text/thinking delta was delivered, errors are returned

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/azorg/we/internal/config"
@@ -34,8 +35,9 @@ func (sessionApp) Description() string {
 	return "manage saved sessions (list/show/export/import/delete/fork/rename)"
 }
 
-// resolveSessionDir applies the SPEC-B precedence: explicit --session-dir >
-// WE_SESSION_DIR > config session-dir > ~/.we/sessions.
+// resolveSessionDir applies the precedence: explicit --session-dir >
+// WE_SESSION_DIR > config session-dir/sessions.dir/paths.sessionDir >
+// <effective agent dir>/sessions (paths.agentDir aware).
 func resolveSessionDir(flagDir string, cfg config.Config) string {
 	if dir := strings.TrimSpace(flagDir); dir != "" {
 		return dir
@@ -45,6 +47,9 @@ func resolveSessionDir(flagDir string, cfg config.Config) string {
 	}
 	if dir := strings.TrimSpace(cfg.EffectiveSessionDir()); dir != "" {
 		return dir
+	}
+	if strings.TrimSpace(os.Getenv("WE_AGENT_DIR")) == "" && strings.TrimSpace(cfg.Paths.AgentDir) != "" {
+		return filepath.Join(cfg.EffectiveAgentDir(), session.DefaultSessionsDirName)
 	}
 	return session.DefaultDir()
 }
@@ -164,7 +169,7 @@ func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
 		var w io.Writer = streams.Stdout
 		var file *os.File
 		if len(rest) > 1 {
-			f, err := os.OpenFile(rest[1], os.O_CREATE|os.O_WRONLY|os.O_TRUNC, DefaultFilePerm)
+			f, err := os.OpenFile(rest[1], os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, DefaultFilePerm)
 			if err != nil {
 				fmt.Fprintf(streams.Stderr, "we session export: %v\n", err)
 				return 1

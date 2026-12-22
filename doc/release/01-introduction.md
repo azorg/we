@@ -29,4 +29,4 @@ Wine при наличии Wine (иначе SKIP). macOS — только в п�
 make check
 ```
 
-Подробности — в SPEC и руководстве по эксплуатации (`doc/manual/guide.*.md`).
+Подробности — в SPEC и руководстве по эксплуатации (`doc/manual/manual.*.md`).

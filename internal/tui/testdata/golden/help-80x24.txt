@@ -9,10 +9,10 @@
 
  Custom commands: none discovered (check ~/.we/skills, ~/.we/prompts, .we/)
 
- Editor keys: Enter=send, Shift+Enter/Ctrl+J=newline, Esc=clear/abort,
+ Editor keys: Enter=send, Ctrl+J=newline (\+Enter too), Esc=clear/abort,
  Ctrl+C=clear/exit, Ctrl+D=delete/exit,
    arrows/Home/End/Ctrl+A/E/B/F=move, Ctrl+W/Alt+Backspace=delete word,
- Ctrl+U/K=delete line, Ctrl+Y=yank,
+ Ctrl+U/K=delete line, Ctrl+Y=yank, Ctrl+V=paste (files/image/text),
    Up/Down=history, Tab=complete /commands and @files, PgUp/PgDn=scroll
  transcript, Shift+Tab=thinking.
  Use /help <command> or /<command> --help for command details without executing
@@ -20,6 +20,6 @@
 ────────────────────────────────────────────────────────────────────────────────
 
 ────────────────────────────────────────────────────────────────────────────────
-dir:/tmp/we-golden-ws  git:-  model:m
-sess:memory  ctx:0.0%/128K  RXtok:0  TXtok:0  mode:chat  think:  rules:0
+dir:/tmp/we-golden-ws  git:-  model:m  ctx:0.0%/128K
+sess:memory  RXtok:0  TXtok:0  mode:chat  think:  rules:0
 cursor=21,1

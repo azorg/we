@@ -1,0 +1,14 @@
+{
+  "id": "04_feature",
+  "level": "high",
+  "title": "CSV report feature in existing package (large context)",
+  "prompt": "The Python package `reportlib/` in the current directory implements a small sales-report library (reading sales records, totals per region/product, formatting a text table). Extend it with a CSV export feature: add a function `to_csv(records, path)` that writes all sales records as CSV with header `id,date,region,product,amount`, preserving record order, plus a CLI entry `python3 -m reportlib --csv out.csv` that exports the bundled sample data. Add unit tests in `tests/test_reportlib.py` covering the CSV export (header, order, rounding) and run them. Keep the existing public API and text-table output unchanged. When done, reply with a short summary.",
+  "hidden_tests": "tests/test_hidden.py",
+  "starter_files": ["reportlib/__init__.py", "reportlib/data.py", "reportlib/__main__.py", "reportlib/table.py"],
+  "entry": "reportlib",
+  "checks": [
+    "existing tests (if agent-written) pass and old behavior unchanged",
+    "hidden tests: CSV header, order, escaping, rounding, CLI --csv",
+    "public API preserved (import reportlib; reportlib.totals_by_region still works)"
+  ]
+}

@@ -17,8 +17,10 @@ import (
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/policy"
 	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/internal/resources"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/version"
 )
 
@@ -61,6 +63,10 @@ type rpcSession struct {
 	compactionReserveTokens    int
 	compactionKeepRecentTokens int
 	autoContinueAtUsageLimit   bool
+	skills                     []ext.Skill
+	prompts                    []ext.Prompt
+	enableSkillCommands        bool
+	skillCatalog               []core.SkillCatalogEntry
 
 	mu            sync.Mutex
 	history       []llm.Message
@@ -160,6 +166,9 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 		s.respondError(req.ID, "invalid_params", "prompt is required")
 		return
 	}
+	if expanded, ok := resources.ExpandCommand(prompt, s.skills, s.prompts, s.enableSkillCommands); ok {
+		prompt = expanded
+	}
 	s.mu.Lock()
 	if s.active {
 		s.mu.Unlock()
@@ -210,6 +219,7 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			RedactionPolicyUpdate:      redactionPolicyUpdate(s.workDir),
 			SystemPrompt:               s.systemPrompt,
 			AppendSystemPrompt:         s.appendSystem,
+			Skills:                     s.skillCatalog,
 			Subagents:                  s.subagents,
 			SubagentEvents:             onEvent,
 			NoContextFiles:             s.noContext,
@@ -285,7 +295,7 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 func (s *rpcSession) approveRedaction(ctx context.Context, req core.RedactionRequest) (core.RedactionDecision, error) {
 	cands := make([]map[string]any, 0, len(req.Candidates))
 	for _, c := range req.Candidates {
-		cands = append(cands, map[string]any{"kind": c.Kind, "count": c.Count})
+		cands = append(cands, map[string]any{"kind": c.Kind, "count": c.Count, "previews": c.Previews})
 	}
 	ch := make(chan core.RedactionDecision, 1)
 	s.mu.Lock()

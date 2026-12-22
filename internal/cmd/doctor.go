@@ -14,8 +14,8 @@ import (
 	"strings"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/idx"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/mcp"
 	"github.com/azorg/we/version"
@@ -68,10 +68,16 @@ type doctorReport struct {
 		Allowlist int  `json:"allowlist"`
 		Tags      int  `json:"tags"`
 	} `json:"redaction"`
-	SessionDir string      `json:"session-dir"`
-	Sandbox    string      `json:"sandbox"`
-	MCP        []doctorMCP `json:"mcp,omitempty"`
-	Warnings   []string    `json:"warnings,omitempty"`
+	SessionDir         string      `json:"session-dir"`
+	ExtensionDir       string      `json:"extension-dir"`
+	ExtensionRoots     []string    `json:"extension-roots,omitempty"`
+	Packages           int         `json:"packages"`
+	ExtensionsEnabled  int         `json:"extensions-enabled"`
+	ExtensionsDisabled int         `json:"extensions-disabled"`
+	Sandbox            string      `json:"sandbox"`
+	Idx                idx.Status  `json:"idx"`
+	MCP                []doctorMCP `json:"mcp,omitempty"`
+	Warnings           []string    `json:"warnings,omitempty"`
 }
 
 func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
@@ -107,24 +113,30 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 		OK:         true,
 		Version:    version.BuildInfo(),
 		Platform:   runtime.GOOS + "/" + runtime.GOARCH,
-		AgentDir:   config.DefaultDir(),
+		AgentDir:   cfg.EffectiveAgentDir(),
 		Mode:       cfg.PermissionMode,
 		Theme:      cfg.Theme,
-		SessionDir: cfg.SessionDir,
+		SessionDir: resolveSessionDir(sessionDirFlag, cfg),
 		Sandbox:    tools.SandboxKind(),
 	}
+	cfgRes := cfg.ResolveResources()
+	rep.SessionDir = resolveSessionDir(sessionDirFlag, cfg)
+	rep.ExtensionDir = cfgRes.ExtensionDir
+	rep.ExtensionRoots = appendUniqueStrings(rep.ExtensionRoots, cfgRes.ExtensionDir)
+	rep.ExtensionRoots = appendUniqueStrings(rep.ExtensionRoots, cfgRes.ExtensionRoots...)
+	rep.ExtensionRoots = appendUniqueStrings(rep.ExtensionRoots, cfgRes.ExtensionPaths...)
+	rep.ExtensionRoots = appendUniqueStrings(rep.ExtensionRoots, cfgRes.DeclaredExtensionPaths...)
+	rep.Packages = cfgRes.PackageCount
+	rep.ExtensionsEnabled = len(cfgRes.Enabled)
+	rep.ExtensionsDisabled = len(cfgRes.Disabled)
+	rep.Warnings = append(rep.Warnings, cfgRes.Warnings...)
+	agentDir := cfgRes.AgentDir
 	if cfgPath != "" {
 		rep.ConfigPath = cfgPath
 	} else if found := config.Find(config.DefaultDir()); found != "" {
 		rep.ConfigPath = found
 	} else {
 		rep.Warnings = append(rep.Warnings, "no configuration file (zero-config defaults in use)")
-	}
-	if strings.TrimSpace(rep.SessionDir) == "" {
-		rep.SessionDir = session.DefaultDir()
-	}
-	if sessionDirFlag != "" {
-		rep.SessionDir = sessionDirFlag
 	}
 	// Providers and credential presence (never values).
 	for _, row := range cfg.ListProviders() {
@@ -134,7 +146,7 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 			model = row.Models[0]
 		}
 		if resolved, err := cfg.Resolve(row.Name + "/" + model); err == nil {
-			if key, err := config.ResolveAPIKey(resolved, config.DefaultDir()); err == nil && key != "" {
+			if key, err := config.ResolveAPIKey(resolved, agentDir); err == nil && key != "" {
 				dp.Credential = true
 			}
 			if probeAPI || (probeLocal && isLocalURL(row.BaseURL)) {
@@ -153,21 +165,32 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 		if !dp.Credential && (row.API == "anthropic-messages" || row.API == "google-generative-ai") {
 			rep.Warnings = append(rep.Warnings, fmt.Sprintf("provider %s has no credential configured", row.Name))
 		}
+		if p, ok := cfg.Providers[row.Name]; ok {
+			if p.TLSInsecure {
+				rep.Warnings = append(rep.Warnings, fmt.Sprintf("provider %s has tls-insecure enabled: TLS certificate verification is disabled", row.Name))
+			}
+			for _, id := range row.Models {
+				if m, ok := p.Models[id]; ok && m.TLSInsecure {
+					rep.Warnings = append(rep.Warnings, fmt.Sprintf("model %s/%s has tls-insecure enabled: TLS certificate verification is disabled", row.Name, id))
+				}
+			}
+		}
 		rep.Providers = append(rep.Providers, dp)
 	}
 	// Permissions store/effective workspace.
-	permSvc, permErr := perm.NewService(config.DefaultDir(), wd)
+	permSvc, permErr := perm.NewService(agentDir, wd)
 	if permErr == nil {
-		rep.Permissions.Path = perm.StorePath(config.DefaultDir())
+		rep.Permissions.Path = perm.StorePath(agentDir)
 		rep.Permissions.Mode = string(rep.Mode)
 		if entries, err := permSvc.List(); err == nil {
 			rep.Permissions.Rules = len(entries)
 		}
 	}
 	// MCP servers (project overlay only for trusted workspaces).
-	if mcpCfg, err := effectiveMCPForToolsTrusted(wd, trustedProject); err != nil {
+	if mcpCfg, mcpWarnings, err := effectiveMCPForToolsTrustedOptionsWithConfig(cfg, wd, trustedProject, false); err != nil {
 		rep.Warnings = append(rep.Warnings, "mcp config: "+err.Error())
 	} else {
+		rep.Warnings = append(rep.Warnings, mcpWarnings...)
 		for _, name := range mcpCfg.Names() {
 			srv := mcpCfg.Servers[name]
 			entry := doctorMCP{Name: name, Enabled: srv.IsEnabled(), Exposure: srv.Exposure, Status: "configured"}
@@ -190,6 +213,12 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 			rep.MCP = append(rep.MCP, entry)
 		}
 	}
+	// Workspace index cache state (no rebuild).
+	idxRoot := wd
+	if resolved, rerr := idx.FindRoot(wd); rerr == nil {
+		idxRoot = resolved
+	}
+	rep.Idx = idx.Inspect(idxRoot)
 	// Redaction.
 	rep.Redaction.Enabled = cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend
 	rep.Redaction.Entities = len(cfg.Redaction.Entities)
@@ -219,10 +248,16 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 	fmt.Fprintf(streams.Stdout, "permission-mode: %s\n", rep.Mode)
 	fmt.Fprintf(streams.Stdout, "theme: %s\n", rep.Theme)
 	fmt.Fprintf(streams.Stdout, "session-dir: %s\n", rep.SessionDir)
+	fmt.Fprintf(streams.Stdout, "extension-dir: %s\n", rep.ExtensionDir)
+	fmt.Fprintf(streams.Stdout, "extension-roots: %s\n", strings.Join(rep.ExtensionRoots, ", "))
+	fmt.Fprintf(streams.Stdout, "packages: %d\n", rep.Packages)
+	fmt.Fprintf(streams.Stdout, "extensions: enabled=%d disabled=%d\n", rep.ExtensionsEnabled, rep.ExtensionsDisabled)
 	fmt.Fprintf(streams.Stdout, "redaction: enabled=%v entities=%d allowlist=%d tags=%d\n",
 		rep.Redaction.Enabled, rep.Redaction.Entities, rep.Redaction.Allowlist, rep.Redaction.Tags)
 	fmt.Fprintf(streams.Stdout, "permissions: path=%s rules=%d\n", rep.Permissions.Path, rep.Permissions.Rules)
 	fmt.Fprintf(streams.Stdout, "sandbox: %s\n", rep.Sandbox)
+	fmt.Fprintf(streams.Stdout, "idx: cache=%s state=%s files=%d decls=%d docs=%d packages=%d\n",
+		rep.Idx.Cache, rep.Idx.State, rep.Idx.Files, rep.Idx.Decls, rep.Idx.Docs, rep.Idx.Packages)
 	if len(rep.MCP) > 0 {
 		fmt.Fprintln(streams.Stdout, "mcp:")
 		for _, m := range rep.MCP {

@@ -23,7 +23,7 @@
 | pandoc/weasyprint/libreoffice | PDF/документы | для релизных доков |
 | creack/pty + PTY | тесты CLI/TUI | для тестов |
 | python3 `tools/safe_go_scan.py`, `scripts/secdev-check.py` | гейты безопасной разработки | для гейтов |
-| Go `tools/weidx` | индекс кода/документации (`make index`) | для навигации/гейтов |
+| Go `internal/idx` | встроенный индекс кода/документации (`we idx`, `make index` для карт) | для навигации/гейтов |
 
 ## 2. Сборка
 
@@ -41,7 +41,7 @@
   расширений, секрет-скан/SAST (по этапам), `plan_check.py`.
 - `make docs` (релизные документы), `make readme`/`readme-check` (после
   пакетов), `make parity`/`trace-check` (после кода), `make index`
-  (индекс `tools/weidx` и карты `doc/ai/index/`; кэш вне git).
+  (кэш `internal/idx` и карты `doc/ai/index/`; кэш вне git).
 
 ## 4. Окружение разработки/эксплуатации
 

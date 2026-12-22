@@ -33,6 +33,8 @@ const (
 	DefaultUsageLimitWait = 60 * time.Second
 	// DefaultHTTPTimeout bounds provider HTTP calls when no client is supplied.
 	DefaultHTTPTimeout = 90 * time.Second
+	// DefaultHeaderMaxTimeout caps escalated streaming response-header timeouts.
+	DefaultHeaderMaxTimeout = 5 * time.Minute
 	// DefaultThinkingBudgetMinimal is the minimal thinking budget in tokens.
 	DefaultThinkingBudgetMinimal = 1024
 	// DefaultThinkingBudgetLow is the low thinking budget in tokens.
@@ -442,6 +444,11 @@ type ProviderSpec struct {
 	// Proxy is the effective HTTP/SOCKS5 proxy URL (http:// or socks5://) from
 	// configuration; empty uses environment proxy behavior via DefaultTransport.
 	Proxy string
+
+	// TLSInsecure disables TLS certificate verification for this provider
+	// client (explicit opt-in from models.yaml tls-insecure, REQ-CFG-021);
+	// false keeps the default certificate verification.
+	TLSInsecure bool
 }
     ProviderSpec configures one provider client created by NewClient.
 
@@ -509,6 +516,10 @@ type RetryClient struct {
 
 	// BaseDelay is the first backoff delay; subsequent delays double (or 3x).
 	BaseDelay time.Duration
+
+	// HeaderMaxTimeout caps escalated response-header timeouts for streaming
+	// retries (zero uses DefaultHeaderMaxTimeout).
+	HeaderMaxTimeout time.Duration
 }
     RetryClient wraps a MessagesClient/StreamingClient with bounded retries for
     transient failures before any response bytes are emitted.

@@ -145,6 +145,31 @@ func IsEnabled(dir, name string) bool {
 	return v
 }
 
+// ExtensionEnabled reports the effective enabled state for name with
+// config-level enabled/disabled lists merged over persisted state: an entry
+// in disabled wins, a non-empty enabled list enables only listed extensions,
+// and otherwise the persisted state applies (default true).
+func ExtensionEnabled(dir, name string, enabled, disabled []string) bool {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return false
+	}
+	for _, raw := range disabled {
+		if strings.TrimSpace(raw) == name {
+			return false
+		}
+	}
+	if len(enabled) > 0 {
+		for _, raw := range enabled {
+			if strings.TrimSpace(raw) == name {
+				return true
+			}
+		}
+		return false
+	}
+	return IsEnabled(dir, name)
+}
+
 // Uninstall removes an installed extension directory under root after
 // validating its name and manifest. It refuses symlinks and paths outside root.
 func Uninstall(root, name string) error {

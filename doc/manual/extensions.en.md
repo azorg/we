@@ -75,7 +75,7 @@ permissions:
 provides:
   tools: [mytool_echo]
   commands: [mytool_info]
-  hooks: [agent_end]
+  hooks: [agent_settled]
   providers: []
   renderers: []
 flags: ["--mytool-mode"]
@@ -403,7 +403,7 @@ permissions:
 provides:
   tools: [mytool_note]
   commands: [mytool-info]
-  hooks: [agent_end]
+  hooks: [agent_settled]
 flags: ["--mytool-mode"]
 ```
 
@@ -415,6 +415,12 @@ global code. `invoke(name, args)` receives `tool:<name>`, `command:<name>`,
 `flag:<name>` or `renderer:<kind>:<name>`; `event(name, payload)` and
 `on(event, handler)` receive events; `shutdown()` releases resources. The
 tool schema is set by the `schema` field (JSON Schema of the argument object).
+A tool without arguments declares `schema = {type = "object", properties = {}}`:
+an empty Lua table in schema-object positions (`properties`, `$defs`,
+`definitions`, `items`, `additionalProperties`, `anyOf`/`allOf`/`oneOf`
+branches) is read as an empty object. A schema that stays invalid (for example
+a property whose value is a string) is rejected — the tool is skipped with a
+`has invalid schema` warning.
 
 Complete `main.lua` example with a tool, command, hook and capability API:
 
@@ -455,8 +461,8 @@ function invoke(name, args)
   return {name = name, args = args}
 end
 
-on("agent_end", function(payload)
-  we.log("event: " .. tostring(payload and payload.reason or "agent_end"))
+on("agent_settled", function(payload)
+  we.log("event: " .. tostring(payload and payload.reason or "agent_settled"))
 end)
 
 function shutdown()
@@ -524,12 +530,24 @@ manifest `provides.hooks`). Supported events are:
   `session_before_compact`, `session_compact`, `session_compact_failed`,
   `session_before_tree`, `session_tree`, `session_shutdown`.
 - Agent, messages and tools: `input`, `before_agent_start`, `agent_start`,
-  `agent_end`, `turn_start`, `turn_end`, `message_start`, `message_update`,
-  `message_end`, `tool_call`, `tool_result`, `tool_execution_start`,
-  `tool_execution_update`, `tool_execution_end`, `user_bash`, `context`,
+  `agent_end`, `agent_settled`, `turn_start`, `turn_end`, `message_start`,
+  `message_update`, `message_end`, `tool_call`, `tool_result`,
+  `tool_execution_start`, `tool_execution_update`, `tool_execution_end`,
+  `subagent_start`, `subagent_end`, `user_bash`, `context`,
   `context_with_system`, `before_provider_request`,
   `after_provider_response`, `provider_stream_event`, `model_select`,
-  `thinking_level_select`, `flag`.
+  `thinking_level_select`, `step_checkpoint`, `finalization_fallback`,
+  `flag`.
+
+`agent_end` marks the end of one low-level agent run; `agent_settled` means
+all work is finished (after retries, compaction and continuation). Subscribe
+completion notifications (sound, system messages) to `agent_settled` and use
+its `payload.reason`/`payload.error`. `subagent_start`/`subagent_end` fire
+when a subagent starts and finishes (`agent` tool), including in `we run`
+without a JSON event stream; the payload carries `agent_id`/`agent_role`/
+`id`/`parent_id`/`role`/`model`/`depth`/`status`/`step`/`max_steps` and
+`usage` on `subagent_end`; subscribe a short per-subagent signal to
+`subagent_end`.
 
 Handlers receive `event` and `payload`; payloads contain only identifiers,
 counts and non-secret fields. `before_*` events are dispatched before the
@@ -608,7 +626,7 @@ path in `we run` and the TUI. The external server protocol, `runtime: mcp`
 configuration, a minimal stdio server example, `we-mcp-firefox` and security
 requirements are described in "MCP server API"; the second method — a Lua
 extension — is described in "Lua API". MCP client configuration is in the
-[operating manual](guide.en.md).
+[operating manual](manual.en.md).
 
 ## Packaging, signing and installation
 

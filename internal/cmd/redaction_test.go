@@ -3,9 +3,12 @@
 package cmd
 
 import (
+	"bytes"
 	"encoding/json"
 	"strings"
 	"testing"
+
+	"github.com/azorg/we/internal/config"
 )
 
 func TestConfigRedactionStatusPreviewAndLeaves(t *testing.T) {
@@ -178,6 +181,49 @@ func TestConfigRedactionMarkersStyleAndEscaping(t *testing.T) {
 	code, _, errOut = runMainWithIO(t, "", "config", "redaction.style", "bogus")
 	if code == 0 || !strings.Contains(errOut, "placeholder, surrogate") {
 		t.Fatalf("style bogus: code=%d err=%q", code, errOut)
+	}
+}
+
+// TestRedactionTreeInteractive covers the redaction.yaml tree (W-REQ-02,
+// D-130 5.2): bare "we redaction" opens the tree on a TTY, Enter on the
+// workspace policy leaf applies a value and Enter on an operation runs it.
+func TestRedactionTreeInteractive(t *testing.T) {
+	dir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	t.Chdir(ws)
+
+	var out, errOut bytes.Buffer
+	// Root: operations then the projects section; typing filters to it, then
+	// Enter descends into the workspace and the policy leaf.
+	kr := &scriptConfigKeys{keys: []string{"p", "r", "o", "j", "enter", "enter", "enter", "tab", "tab", "enter", "ctrl+c"}}
+	code := runRedactionTreeWithKeys(IO{Stdout: &out, Stderr: &errOut}, kr)
+	if code != 0 {
+		t.Fatalf("redaction tree: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	text := out.String()
+	if !strings.Contains(text, "Redaction  [redaction]") {
+		t.Fatalf("redaction tree root missing: %q", text)
+	}
+	got, err := config.ProjectRedactionPolicy(dir, ws)
+	if err != nil || got != "mask" {
+		t.Fatalf("tree policy = %q err=%v, want mask", got, err)
+	}
+	if !strings.Contains(text, "applied: redaction:projects."+ws+".policy") {
+		t.Errorf("tree apply output missing: %q", text)
+	}
+
+	// Enter on the status operation runs the command operation.
+	out.Reset()
+	errOut.Reset()
+	kr = &scriptConfigKeys{keys: []string{"s", "t", "a", "t", "enter", "enter", "ctrl+c"}}
+	if code := runRedactionTreeWithKeys(IO{Stdout: &out, Stderr: &errOut}, kr); code != 0 {
+		t.Fatalf("redaction status operation: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if !strings.Contains(out.String(), "redaction: enabled") {
+		t.Errorf("tree status operation output = %q", out.String())
 	}
 }
 
