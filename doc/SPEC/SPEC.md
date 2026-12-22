@@ -352,8 +352,14 @@ pi/opencode/codewhale.
   `SPEC-T` §5.13) в тексте пользователя и ассистента Unicode-выводом с
   fallback на исходный LaTeX при ошибке/неподдерживаемой конструкции/
   превышении ширины; fenced-блоки остаются кодом, thinking — сырым.
+  MUST рендерить Mermaid-диаграммы (` ```mermaid `, `SPEC-T` §5.14) в
+  тексте пользователя, ассистента и итоговых сводок Unicode-артом по
+  режиму `markdown.mermaid` (`off|final|streaming`, умолч. `streaming`),
+  с fallback `[mermaid text fallback]` + исходник при ошибке/
+  неподдерживаемом типе/ширине; thinking не рендерится.
   Проверка: `AC-TUI-01/02/03`, PTY/tmux-снимки (`UI-079`, `UI-083`,
-  `UI-084`), `pkg/latex`/`pkg/markdown`/`internal/tui` тесты, ANSI-поток,
+  `UI-084`, `UI-085`), `pkg/latex`/`pkg/mermaid`/`pkg/markdown`/
+  `internal/tui` тесты, ANSI-поток,
   сценарии resize/suspend/exit.
 - `REQ-TUI-012 (MUST)` **Редактор pi-семантики и живое
   автодополнение.** Редактор MUST работать с графемами/широкими

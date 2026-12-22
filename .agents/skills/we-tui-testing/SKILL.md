@@ -8,7 +8,7 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
 `REQ-TUI-001..042`, `REQ-LLM-016`, `REQ-TEST-006/009`, `AC-TUI-01/02/03/04`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..084`; новые чеки добавляются по мере реализации без
+(`UI-001..085`; новые чеки добавляются по мере реализации без
 переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
@@ -150,6 +150,13 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   `ESC ]1337;File=`, запрос геометрии ячейки `CSI 16 t`, fallback-метка
   `[image <mime>]` без графических escape — tmux `UI-083`, PTY
   `inline-images`, `go test ./internal/tui -run TestInlineImage`.
+  LaTeX-математика (`SPEC-T` §5.13): `pkg/latex`, inline/display Unicode
+  с fallback исходником, thinking сырой — tmux `UI-084`. Mermaid
+  (`SPEC-T` §5.14): `pkg/mermaid` (порт `lovely-mermaid`, 9 семейств),
+  `markdown.mermaid` `off|final|streaming`, fallback `[mermaid text
+  fallback]` + исходник при ширине/ошибке/предупреждениях — tmux
+  `UI-085`, `pkg/mermaid`/`pkg/markdown/mermaid_test.go`/
+  `internal/tui/mermaid_test.go`.
 - **Редактор/semantics (`REQ-TUI-012`):** графемы и широкие символы,
   kill-ring/yank, история с черновиком, `\`+Enter, bracketed paste и
   маркеры `[paste #N ...]`, вставка из буфера обмена `Ctrl+V` (`Alt+V`

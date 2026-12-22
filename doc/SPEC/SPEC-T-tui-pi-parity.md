@@ -1167,7 +1167,7 @@ fallback; ручная прокрутка от хвоста прекращает
 `Assistant:`). Markdown пользователя/ассистента (заголовки, списки с
 маркерами, таблицы, цитаты, inline/fenced код с подсветкой, ссылки/OSC
 8, hr, bold/italic/strike, LaTeX — Unicode (§5.13), Mermaid —
-опционально с текстовым fallback); diff — added/removed/context; thinking-раны — сворачиваемый
+Unicode-диаграммы (§5.14) с текстовым fallback); diff — added/removed/context; thinking-раны — сворачиваемый
 блок с маркером; user/assistant/tool/bash/compaction/branch/custom/
 service-сообщения — отдельные компоненты; tool-блоки —
 заголовок/аргументы/результат/ошибка/длительность/фоновые состояния
@@ -1267,6 +1267,40 @@ tmux `UI-083` (в tmux — метка и отсутствие `ESC _G`/`]1337;`)
 `renderLatex !== false` у pi). Проверка: `pkg/latex/*_test.go`,
 `pkg/markdown/math_test.go`, `internal/tui/latex_test.go`, tmux `UI-084`.
 
+5.14. Rich-рендер Mermaid (`D-148`, план `0099` S3). TUI и `pkg/markdown`
+MUST рендерить fenced-блоки ` ```mermaid ` (в тексте пользователя,
+ассистента и итоговых сводок; thinking остаётся сырым и не рендерится
+как markdown) в Unicode box-drawing арт по всем девяти семействам
+`lovely-mermaid` (`pkg/mermaid`, полный порт `lovely-mermaid`
+1.10.0/0.3.3: flowchart/graph с `subgraph`, sequence, class, state, ER,
+pie, mindmap, timeline, gitGraph; общий слой statements, canvas, labels,
+таблица ширин, `sourceBox`, `classDef`-стили и ANSI-тема; Apache-2.0,
+копирайт в `pkg/mermaid/doc.go`; stdlib-only, без внешних зависимостей).
+Синтаксис рендерится best-effort: нечитаемые операторы пропускаются с
+предупреждением в `Art.Warnings`, при достижении лимитов (128 узлов,
+512 рёбер/событий/коммитов, 24 групп/глубина 6, 8 элементов класса/ER)
+рендерится префикс с предупреждением; пустой/неподдерживаемый ввод,
+превышение границ (64 KiB исходник, 4096 строк/2 MiB вывод) или ширины
+доступного пространства дают `ok=false`. Ключ `markdown.mermaid`
+(`off|final|streaming`, умолч. `streaming`, pi-совместимый) управляет
+моментом рендера: `off` — всегда `[mermaid text fallback]` + исходный
+текст; `final` — только закрытый блок в завершённом (не стриминговом)
+тексте; `streaming` — также незакрытый блок во время стриминга.
+Завершённая диаграмма с предупреждениями парсера MUST оставаться
+неотрендеренной (`[mermaid text fallback]` + исходник + строка
+`Mermaid diagram not rendered: <warning> (+N more)`), а во время
+стриминга предупреждения не блокируют частичный арт (семантика pi).
+Диаграмма шире доступной ширины или не прошедшая рендер MUST
+отображаться существующим fallback `[mermaid text fallback]` + исходный
+текст; вывод plain/`NO_COLOR`-безопасен, в цветном режиме роли
+(border/text/edge/edgeLabel/title) и `classDef`/`click`-ссылки красятся
+по теме транскрипта, строки не превышают ширину терминала. Проверка:
+`pkg/mermaid/*_test.go` (эталонные фикстуры `lovely-mermaid`,
+`testdata/oracle.json`/`ansi.json`, предупреждения/лимиты/fallback,
+`FuzzRender`), `pkg/markdown/mermaid_test.go`,
+`internal/tui/mermaid_test.go`, tmux `UI-085`, протокол
+`doc/ai/qa/0067.terminal-rich-render.md`.
+
 ## 6. Настройки TUI (pi-совместимый минимум)
 
 `permissionMode` (`chat` по умолчанию), `defaultProvider`, `defaultModel`,
@@ -1293,7 +1327,8 @@ tmux `UI-083` (в tmux — метка и отсутствие `ESC _G`/`]1337;`)
 (`showImages`/`imageWidthCells`/`images` управляют рантаймом inline-изображений,
 §5.12, `D-148`),
 `images.*`, `markdown.codeBlockIndent/mermaid` (ключа `markdown.latex`
-в pi 1.10.0 нет; LaTeX включён всегда, §5.13), `retry.*`, `httpProxy`
+в pi 1.10.0 нет; LaTeX включён всегда, §5.13; `markdown.mermaid`
+`off|final|streaming` управляет рендером диаграмм, §5.14), `retry.*`, `httpProxy`
 (в we — `http-proxy`, глобальный HTTP/SOCKS5 прокси; у провайдера/модели —
 `proxy` с приоритетом модель > провайдер > глобальный и подсказками
 форматов/портов 3128/1080, `REQ-CFG-020`), `httpIdleTimeoutMs`,
@@ -1562,7 +1597,7 @@ ANSI, значение окрашено семантически темой; п�
   решение Автора A (`D-148`): объём для 0.0.1 — три среза (план `0099`);
   S1 inline-изображения реализован (§5.12, tmux `UI-083`, PTY
   `inline-images`), S2 LaTeX реализован (§5.13, tmux `UI-084`), S3
-  Mermaid запланирован (`SPEC-I`).
+  Mermaid реализован (§5.14, tmux `UI-085`); `OPEN-16` закрыт (§5.12–5.14).
 - `OPEN-17`: подтвердить/сохранить отличия `we` от pi 1.10.0 по
   подписям футера (`D-42/D-44`), режиму полосы прокрутки по умолчанию
   (`always` по `D-42` против `auto` у pi) и `/help` как we-расширению

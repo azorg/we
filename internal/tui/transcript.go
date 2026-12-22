@@ -500,12 +500,22 @@ func (s *session) markdownWidth() int {
 }
 
 func (s *session) renderMarkdownLinesWidth(text, group string, width int) []string {
+	return markdown.Render(text, s.markdownStyle(group, width))
+}
+
+// markdownStyle builds the transcript markdown style for one chat group at
+// the given available width. The "user" group leaves the base text and
+// background to the transcript row styling.
+func (s *session) markdownStyle(group string, width int) markdown.Style {
 	style := markdown.DefaultStyle(s.colors && s.rawMode)
 	style.Width = width
-	if group == "intermediate" {
+	style.Mermaid = s.cfg.Markdown.Mermaid
+	switch group {
+	case "intermediate":
 		textCode, bg := s.intermediateMessageCodes()
 		style.Text, style.Background = textCode, bg
-	} else {
+	case "user":
+	default:
 		style.Text, style.Background = s.assistantMessageCodes()
 	}
 	style.Heading = firstNonEmpty(s.theme.MDHeading, s.theme.Header)
@@ -524,7 +534,7 @@ func (s *session) renderMarkdownLinesWidth(text, group string, width int) []stri
 	style.SyntaxComment = firstNonEmpty(s.theme.SyntaxComment, style.SyntaxComment)
 	style.SyntaxNumber = firstNonEmpty(s.theme.SyntaxNumber, style.SyntaxNumber)
 	style.Hyperlinks = s.colors && s.rawMode
-	return markdown.Render(text, style)
+	return style
 }
 
 func (s *session) beginUserGroup(line string) {
@@ -532,7 +542,7 @@ func (s *session) beginUserGroup(line string) {
 	s.appendElement(transcriptElement{
 		Kind:  entryUser,
 		Group: "user",
-		Lines: []string{"You:", "> " + markdown.RenderInlineMath(sanitize(line), s.markdownWidth())},
+		Lines: s.userPromptLines(line),
 		Roles: []string{roleLabelUser, rolePlain},
 	})
 	s.chatGroup = "user"
@@ -880,6 +890,16 @@ func (s *session) segmentViewRows(seg streamSegment, regular bool) []viewRow {
 	}
 	if regular {
 		return nil
+	}
+	if seg.Kind == entryAssistant && hasMermaidFence(seg.Text) {
+		style := s.markdownStyle("assistant", s.markdownWidth())
+		style.MermaidStreaming = true
+		lines := markdown.Render(seg.Text, style)
+		rows := make([]viewRow, 0, len(lines))
+		for _, line := range lines {
+			rows = append(rows, viewRow{text: line, group: "intermediate", role: rolePlain, kind: entryAssistant, intermediate: true})
+		}
+		return rows
 	}
 	rows := make([]viewRow, 0)
 	for _, line := range strings.Split(strings.TrimRight(seg.Text, "\n"), "\n") {

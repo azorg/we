@@ -7907,3 +7907,35 @@
 - Остаток: блокеры API для следующих пилотов (хуки без результата,
   таймаут/схема манифеста, exec, сеть, время, контекст сессии) — в
   `0024`/`D-155`; push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <coding-go> — D-156: `make install` кладёт MCP-серверы в `share/we/mcp`
+
+- По указанию Автора («при инсталяции MCP сервера нужно не помещать в
+  bin. они должны быть вероятно в share/we/mcp»; «я говорю про пути
+  инсталяции для `make install`») раскладка `make install` изменена:
+  `bin` — только `we`; `we-mcp-firefox`/`we-mcp-chromium` →
+  `share/we/mcp` (`MCPDIR ?= $(DATADIR)/mcp`), `uninstall` удаляет их
+  оттуда и снимает пустой каталог.
+- Чтобы серверы вне `PATH` подключались по имени (`command: we-mcp-firefox`
+  в `servers.yaml`/`mcp.yaml`), добавлено разрешение имени команды
+  stdio-сервера — `pkg/mcp.ResolveCommand` (`pkg/mcp/resolve.go`, вызов в
+  `StartStdio`): `command` с `/` как есть; имя без разделителя — `PATH` →
+  `<agent dir>/mcp` (`~/.we/mcp`) → `share/we/mcp` рядом с исполняемым
+  файлом `we`; только обычный файл с битом `x`; ненайденное имя не
+  меняется. Норма — `doc/SPEC/SPEC-D-interfaces.md` §5.4, решение `D-156`.
+- Документация RU+EN: `README.md`/`README.en.md`,
+  `doc/manual/manual.ru.md`/`manual.en.md` (раздел «Установка»),
+  `doc/manual/extensions.ru.md`/`extensions.en.md` (примеры
+  `we-mcp-firefox`/`we-mcp-chromium` и чек-лист), `extensions/firefox/README.md`
+  (установка в `~/.we/mcp` вместо `/usr/local/bin`),
+  `extensions/chromium/README.md`; README пакета `pkg/mcp` перегенерирован
+  (`make readme`).
+- Проверки: `go test ./pkg/mcp -count=1` PASS (`resolve_test.go`:
+  приоритет `PATH`, `~/.we/mcp`, неисполняемый файл, системный каталог от
+  `os.Executable`, `StartStdio` с сервером из `~/.we/mcp`);
+  `make install DESTDIR=<stage>` — в `bin` только `we`, серверы в
+  `share/we/mcp` (лог `build/d156/install.log`); `make uninstall
+  DESTDIR=<stage>` — серверы удалены; `<stage>/usr/local/bin/we mcp probe
+  fake` с `command: we-mcp-fake` из `<stage>/usr/local/share/we/mcp` —
+  PASS, без файла в каталоге — FAIL `executable file not found in $PATH`
+  (лог `build/d156/probe.log`). Push не выполнялся (`D-07`).

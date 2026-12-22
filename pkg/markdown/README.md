@@ -102,13 +102,13 @@ func HiddenRune(r rune) bool
 ```
 
 <a name="Render"></a>
-## func [Render](<render.go#L48-L150>)
+## func [Render](<render.go#L48-L156>)
 
 Render converts markdown text into sanitized display lines, applying ANSI
 styling when style.Colors is enabled. Fenced code blocks (including syntax
-highlighting and LaTeX/Mermaid text fallback), diff blocks, headings, lists,
-blockquotes, tables, links/OSC 8, hr, inline code and bold/italic/strike are
-supported.
+highlighting, Mermaid diagrams per style.Mermaid and LaTeX/Mermaid text
+fallback), diff blocks, headings, lists, blockquotes, tables, links/OSC 8,
+hr, inline code and bold/italic/strike are supported.
 
 ```go
 func Render(text string, style Style) []string
@@ -137,7 +137,7 @@ func RuneWidth(r rune) int
 ```
 
 <a name="Truncate"></a>
-## func [Truncate](<render.go#L492-L525>)
+## func [Truncate](<render.go#L498-L531>)
 
 Truncate cuts a styled line to at most width visible runes, preserving
 ANSI SGR/OSC sequences and appending a reset if any SGR escape was emitted.
@@ -147,7 +147,7 @@ func Truncate(s string, width int) string
 ```
 
 <a name="VisibleWidth"></a>
-## func [VisibleWidth](<render.go#L473-L488>)
+## func [VisibleWidth](<render.go#L479-L494>)
 
 VisibleWidth returns the display width of a line ignoring ANSI SGR and OSC
 escape sequences.
@@ -157,7 +157,7 @@ func VisibleWidth(s string) int
 ```
 
 <a name="Wrap"></a>
-## func [Wrap](<render.go#L529-L548>)
+## func [Wrap](<render.go#L535-L554>)
 
 Wrap splits a (possibly ANSI-styled) line into display lines no wider than
 width visible runes. Long words are broken to fit the width.
@@ -167,7 +167,7 @@ func Wrap(s string, width int) []string
 ```
 
 <a name="Style"></a>
-## type [Style](<interface.go#L6-L58>)
+## type [Style](<interface.go#L6-L70>)
 
 Style configures ANSI styling for markdown rendering.
 
@@ -209,9 +209,21 @@ type Style struct {
 	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
 
+	// Mermaid selects the fenced ```mermaid rendering mode: "off", "final" or
+	// "streaming" (empty means "streaming", the pi default). off keeps the
+	// text fallback, final renders closed blocks in completed text, and
+	// streaming also renders partial blocks while text is streaming.
+	Mermaid string
+
+	// MermaidStreaming marks the rendered text as still streaming, so the
+	// "final" mode keeps the fallback until the message completes and
+	// "streaming" mode tolerates incomplete diagrams with warnings.
+	MermaidStreaming bool
+
 	// Width is the available display width in cells for rendered LaTeX
-	// math; a rendered math line wider than Width falls back to raw source.
-	// Zero disables the width check (unbounded rendering).
+	// math and Mermaid diagrams; a rendered layout wider than Width falls
+	// back to raw source. Zero disables the width check (unbounded
+	// rendering).
 	Width int
 
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.
@@ -228,7 +240,7 @@ type Style struct {
 ````
 
 <a name="DefaultStyle"></a>
-### func [DefaultStyle](<interface.go#L61-L80>)
+### func [DefaultStyle](<interface.go#L73-L92>)
 
 DefaultStyle returns a readable style (colors can be disabled for line mode).
 

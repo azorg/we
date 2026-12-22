@@ -64,6 +64,9 @@ internal/tui/            full-screen TUI (уровень pi, SPEC-T)
 internal/tui/theme/      темы/цвета
 internal/diag/           doctor/--version/self-check/JSON-диагностика
 pkg/markdown/            markdown-рендеринг (ANSI-стили, code/diff, VisibleWidth/Truncate)
+pkg/mermaid/             Unicode-рендер Mermaid-диаграмм (порт lovely-mermaid,
+                         9 семейств, pkg/markdown markdown.mermaid; Apache-2.0,
+                         D-148); stdlib-only, без internal/*
 pkg/diff/                раскраска unified diff
 pkg/menu/                UI-независимое ядро меню: дерево/пути/навигация/
                          выбор/TAB-цикл/формы/структурированный View;

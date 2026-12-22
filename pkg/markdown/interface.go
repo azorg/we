@@ -40,9 +40,21 @@ type Style struct {
 	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
 
+	// Mermaid selects the fenced ```mermaid rendering mode: "off", "final" or
+	// "streaming" (empty means "streaming", the pi default). off keeps the
+	// text fallback, final renders closed blocks in completed text, and
+	// streaming also renders partial blocks while text is streaming.
+	Mermaid string
+
+	// MermaidStreaming marks the rendered text as still streaming, so the
+	// "final" mode keeps the fallback until the message completes and
+	// "streaming" mode tolerates incomplete diagrams with warnings.
+	MermaidStreaming bool
+
 	// Width is the available display width in cells for rendered LaTeX
-	// math; a rendered math line wider than Width falls back to raw source.
-	// Zero disables the width check (unbounded rendering).
+	// math and Mermaid diagrams; a rendered layout wider than Width falls
+	// back to raw source. Zero disables the width check (unbounded
+	// rendering).
 	Width int
 
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.

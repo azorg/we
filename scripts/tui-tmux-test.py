@@ -5168,6 +5168,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             f.write(
                 "permission-mode: full-access\ntheme: dark\nquiet-startup: true\n"
                 "terminal:\n  showImages: true\n  images: auto\n"
+                "markdown:\n  mermaid: off\n"
             )
         with open(os.path.join(agent79, "models.yaml"), "w") as f:
             f.write(
@@ -5713,6 +5714,83 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.kill_session(session)
 
     record("UI-084", ui084)
+
+    # UI-085 Mermaid Unicode rendering (D-148, plan 0099 S3): a fenced
+    # mermaid flowchart in assistant text renders as Unicode art at <=80
+    # columns, and markdown.mermaid off keeps the labelled text fallback.
+    def ui085():
+        mock = MockMermaidDiagramLLM()
+        out_info = []
+        for label, mermaid_cfg, want_art in (
+            ("on", "", True),
+            ("off", "markdown:\n  mermaid: off\n", False),
+        ):
+            session = "wemerm85" + label
+            agent85 = os.path.join(work, "agent_merm85_" + label)
+            sessions85 = os.path.join(work, "sessions_merm85_" + label)
+            ws85 = os.path.join(work, "ws_merm85_" + label)
+            for d in (agent85, sessions85, ws85):
+                os.makedirs(d, exist_ok=True)
+            with open(os.path.join(agent85, "config.yaml"), "w") as f:
+                f.write("permission-mode: full-access\ntheme: dark\nquiet-startup: true\n" + mermaid_cfg)
+            with open(os.path.join(agent85, "models.yaml"), "w") as f:
+                f.write(
+                    f"default-model: mock/m1\nproviders:\n  mock:\n"
+                    f"    api: anthropic-messages\n"
+                    f"    base-url: http://127.0.0.1:{mock.port}\n"
+                    f"    api-key-env: MOCK_KEY\n"
+                    f"    models:\n      m1: {{}}\n"
+                )
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            try:
+                cmd = (
+                    f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent85)} "
+                    f"WE_SESSION_DIR={shlex.quote(sessions85)} MOCK_KEY=test-key "
+                    f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+                )
+                tmux.new_session(session, cmd, ws85, 80, 24)
+                tmux.wait_text(session, "dir:", 8)
+                tmux.send(session, text="draw diagram")
+                tmux.send(session, key="Enter")
+                lines = tmux.wait_until(
+                    session,
+                    lambda ls: any("MERMAID-ART-DONE" in l for l in ls),
+                    10,
+                    "mermaid answer",
+                )
+                text = "\n".join(strip_ansi(l) for l in lines)
+                check("> draw diagram" in text, f"UI-085 user prompt missing:\n{text}")
+                if want_art:
+                    check("Start" in text and "Finish" in text,
+                          f"UI-085 mermaid node labels missing:\n{text}")
+                    check("┌" in text and "─" in text and "▶" in text,
+                          f"UI-085 mermaid Unicode art missing:\n{text}")
+                    check("graph LR" not in text and "[mermaid text fallback]" not in text,
+                          f"UI-085 raw mermaid source leaked:\n{text}")
+                    check("mermaid" not in text,
+                          f"UI-085 mermaid fence leaked:\n{text}")
+                else:
+                    check("[mermaid text fallback]" in text,
+                          f"UI-085 markdown.mermaid off fallback missing:\n{text}")
+                    check("graph LR" in text and "A[Start] --> B[Finish]" in text,
+                          f"UI-085 markdown.mermaid off source missing:\n{text}")
+                    check("▶" not in text,
+                          f"UI-085 markdown.mermaid off rendered art:\n{text}")
+                check(all(visible_len(l) <= 80 for l in lines), "UI-085 layout wider than 80")
+                save_artifact("UI-085" + ("" if want_art else "-off"), session)
+                out_info.append(label)
+            finally:
+                if tmux.has_session(session):
+                    tmux.kill_session(session)
+        mock.close()
+        return (
+            "assistant mermaid flowchart renders Unicode art (Start/Finish, box "
+            "and arrow, raw graph LR and mermaid fence absent, layout <=80); "
+            "markdown.mermaid off keeps [mermaid text fallback] with raw source"
+        )
+
+    record("UI-085", ui085)
 
     shutil.rmtree(work, ignore_errors=True)
     return results
@@ -6460,6 +6538,56 @@ class MockLatexMathLLM:
                     outer.requests += 1
                 payload = json.dumps({
                     "id": "msg_math_1", "type": "message", "role": "assistant", "model": "m1",
+                    "content": [{"type": "text", "text": outer.ANSWER}],
+                    "stop_reason": "end_turn",
+                })
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload.encode())
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class MockMermaidDiagramLLM:
+    """Anthropic JSON mock: one answer with a mermaid flowchart fence."""
+
+    ANSWER = (
+        "Diagram below:\n\n"
+        "```mermaid\n"
+        "graph LR\n"
+        "A[Start] --> B[Finish]\n"
+        "```\n\n"
+        "MERMAID-ART-DONE"
+    )
+
+    def __init__(self):
+        self.requests = 0
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                self.rfile.read(n)
+                with outer.lock:
+                    outer.requests += 1
+                payload = json.dumps({
+                    "id": "msg_mermaid_1", "type": "message", "role": "assistant", "model": "m1",
                     "content": [{"type": "text", "text": outer.ANSWER}],
                     "stop_reason": "end_turn",
                 })

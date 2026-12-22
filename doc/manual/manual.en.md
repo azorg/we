@@ -54,10 +54,11 @@ we --version
 ```
 
 Optional system-wide installation (root only): `sudo make install` (default
-prefix `/usr/local`, overridden by `PREFIX=`/`DESTDIR=`) installs `we`
-and the external MCP servers into `bin`, extensions and SKILLs into
-`share/we/{extensions,skills}`, man pages into `share/man/man1`, documentation
-into `share/doc/we`; removal is `sudo make uninstall`.
+prefix `/usr/local`, overridden by `PREFIX=`/`DESTDIR=`) installs `we` into
+`bin`, the external MCP servers into `share/we/mcp` (a bare command name is
+looked up in `PATH`, then `~/.we/mcp` and `share/we/mcp`), extensions and
+SKILLs into `share/we/{extensions,skills}`, man pages into `share/man/man1`,
+documentation into `share/doc/we`; removal is `sudo make uninstall`.
 
 ## Quick start
 
@@ -1248,6 +1249,22 @@ raw LaTeX; fenced code blocks stay code (for `latex|math|tex` the
 `[<lang> text fallback]` + source text fallback is kept); thinking stays
 raw; plain/`NO_COLOR` is safe and rows never exceed the terminal width.
 
+Mermaid diagrams in the transcript (`SPEC-T` §5.14, `D-148`): fenced
+`mermaid` blocks (flowchart/graph with `subgraph`, sequence, class,
+state, ER, pie, mindmap, timeline, gitGraph) in user messages, assistant
+answers and final summaries render as Unicode art (`pkg/mermaid`, a port
+of `lovely-mermaid` with no external dependencies; thinking is not
+rendered). The `markdown.mermaid` setting in `config.yaml` selects the
+mode (`off` — always the `[mermaid text fallback]` + source text,
+`final` — only completed blocks, `streaming` — the default, including
+during streaming when an unterminated block updates as it arrives). A
+diagram wider than the available width, a render error, or a completed
+diagram with parser warnings falls back to the text fallback (warnings
+add a `Mermaid diagram not rendered: <warning>` line); in color mode
+roles (borders, text, lines, edge labels, title) and `classDef`/`click`
+links are styled with the transcript theme; plain/`NO_COLOR` is safe and
+rows never exceed the terminal width.
+
 History is a structured human↔LLM dialogue (`REQ-TUI-023`, `D-66`):
 three groups separated by blank lines — your question (`You:` + `> `),
 intermediate output between question and answer (thinking, tools, approval,
@@ -1564,7 +1581,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 The template library describes what counts as a sensitive fragment and how
 to replace it. A template defines a complex expression, the sensitive part
 inside it (one or more captures), validators and a replacement rule. The
-embedded library (`pkg/redact/detect/embedded.json`, 53 templates) works
+embedded library (`pkg/redact/detect/embedded.yaml`, 53 templates) works
 without configuration; external YAML, JSON or TXT libraries are merged over
 it by template `id`.
 
@@ -1673,7 +1690,7 @@ form 2: `KIND<TAB>regex<TAB>[capture][<TAB>rule][<TAB>validators]`.
 
 ### B.4. Embedded library, dictionaries, style and disabling
 
-- The embedded library (`embedded.json`) covers Russian documents and
+- The embedded library (`embedded.yaml`) covers Russian documents and
   requisites (INN, SNILS, Russian passports, birth/marriage certificates,
   BIK, bank account, KPP, OGRN/OGRNIP, IBAN, postal index), international
   identifiers and contacts (cards, email, URLs and URL passwords, phones,

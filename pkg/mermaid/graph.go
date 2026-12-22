@@ -292,7 +292,7 @@ func (g *Graph) applyHrefs(hrefs []hrefTarget) {
 // drop records an unreadable statement unless the parse was truncated.
 func (g *Graph) drop(st string) {
 	if g.Truncated == "" {
-		g.Warnings = append(g.Warnings, fmt.Sprintf("dropped, unreadable statement: %q", st))
+		g.Warnings = append(g.Warnings, "dropped, unreadable statement: \""+st+"\"")
 	}
 }
 

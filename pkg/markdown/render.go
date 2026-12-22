@@ -42,9 +42,9 @@ var syntaxKeywords = map[string]bool{
 
 // Render converts markdown text into sanitized display lines, applying ANSI
 // styling when style.Colors is enabled. Fenced code blocks (including syntax
-// highlighting and LaTeX/Mermaid text fallback), diff blocks, headings, lists,
-// blockquotes, tables, links/OSC 8, hr, inline code and bold/italic/strike are
-// supported.
+// highlighting, Mermaid diagrams per style.Mermaid and LaTeX/Mermaid text
+// fallback), diff blocks, headings, lists, blockquotes, tables, links/OSC 8,
+// hr, inline code and bold/italic/strike are supported.
 func Render(text string, style Style) []string {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
@@ -61,7 +61,7 @@ func Render(text string, style Style) []string {
 	inFence := false
 	fenceLang := ""
 	var fenceLines []string
-	flushFence := func() {
+	flushFence := func(closed bool) {
 		lang := strings.ToLower(strings.TrimSpace(fenceLang))
 		if strings.HasPrefix(lang, "diff") {
 			ds := diff.Style{Colors: style.Colors, Plus: style.Plus, Minus: style.Minus, Hunk: style.Hunk}
@@ -71,8 +71,14 @@ func Render(text string, style Style) []string {
 			fenceLines = nil
 			return
 		}
-		if lang == "mermaid" || lang == "latex" || lang == "math" || lang == "tex" {
-			emit(wrapStyled("  ["+lang+" text fallback]", style.Muted, style))
+		if firstField(lang) == "mermaid" && renderMermaidFence(fenceLines, closed, style, emit) {
+			fenceLines = nil
+			return
+		}
+		if firstField(lang) == "mermaid" || lang == "latex" || lang == "math" || lang == "tex" {
+			emitFallbackFence(lang, fenceLines, style, emit)
+			fenceLines = nil
+			return
 		}
 		for _, fl := range fenceLines {
 			line := sanitize(fl)
@@ -89,7 +95,7 @@ func Render(text string, style Style) []string {
 		trim := strings.TrimSpace(clean)
 		if strings.HasPrefix(trim, "```") {
 			if inFence {
-				flushFence()
+				flushFence(true)
 				inFence = false
 				fenceLang = ""
 			} else {
@@ -144,7 +150,7 @@ func Render(text string, style Style) []string {
 		emit(inline(clean, style))
 	}
 	if inFence {
-		flushFence()
+		flushFence(false)
 	}
 	return out
 }
