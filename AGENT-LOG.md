@@ -2,6 +2,14 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 — Lua: проекты ADR-0052 и ADR-0053
+
+- На f503c46: make build, локальный we ext invoke с echo/false — строка
+  и исключение соответственно, we.log пишет только в буфер, stderr пуст.
+  go test ./pkg/ext ./internal/log -run 'TestLuaRuntimeLifecycle|TestLuaCapabilityAPIs|TestLuaRuntimeTimeoutAndReload|TestNew' -count=1 успешно.
+- В плане 0101 и ROADMAP журнал поставлен перед сервером. Контракты
+  структурированного запуска, времени и логирования ожидают решения Автора.
+
 ## 2026-12-23 (AI-ассистент) <redaction-templates-file> — ADR-0051 / D-165: файл шаблонов redaction в каталоге настроек
 
 - `pkg/redact/detect.WriteEmbeddedYAML` — атомарная запись embedded YAML
