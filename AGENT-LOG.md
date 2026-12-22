@@ -2,6 +2,21 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <redaction-hardening> — BUG 0089: упрочнение суррогатных подстановок
+
+- Стресс-проверка выявила и исправила: `validCAPostcode` (цифры 1/3/5,
+  канадский `K1A 0B1` теперь распознаётся), зацикливание `tokenFor` на
+  пользовательском правиле `keep` (лимит `maxTokenAttempts=64` +
+  аварийный placeholder-fallback), суррогат, содержащий исходное значение
+  (`Compiled.Apply` и `Engine.tokenFor` отклоняют `out`, содержащий
+  `value` при длине ≥2 — IPv6 `2001:db8::1` больше не «просвечивает»).
+- Регрессы `Test_EmbeddedCanadianPostcode`,
+  `Test_KeepRuleFallsBackToPlaceholder`,
+  `Test_SurrogateDoesNotContainSourceValue`; фаззинг
+  `pkg/redact/FuzzMaskRoundTrip` и `pkg/redact/detect/FuzzLoadLibrary`;
+  `doc/ai/bugs/0089.redaction-surrogate-edge-defects.md`, протокол `0066`
+  §8; `go test ./pkg/redact/... -count=10`/`-race` PASS, стресс 0 ошибок.
+
 ## 2026-12-22 — Lua: проект ADR-0048, план 0101
 
 - На 1f3880c после make build: we ext lint на фикстуре с default 11 и

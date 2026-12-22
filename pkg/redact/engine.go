@@ -717,7 +717,7 @@ func (e *Engine) tokenFor(value, kind string, rule *transform.Compiled, srcText 
 	if e.nonce == "" {
 		e.nonceRaw, e.nonce = randomNonce()
 	}
-	for {
+	for attempt := 0; attempt < maxTokenAttempts; attempt++ {
 		e.counter[kind]++
 		seq := e.counter[kind]
 		token := ""
@@ -736,28 +736,51 @@ func (e *Engine) tokenFor(value, kind string, rule *transform.Compiled, srcText 
 					Start: srcStart,
 				}
 				candidate := r.Apply(value, ctx)
-				if candidate != "" && candidate != value {
+				if candidate != "" && candidate != value &&
+					(len(value) < 2 || !strings.Contains(candidate, value)) {
 					token = candidate
 				}
 			}
 		}
-		if token == "" {
-			if e.nonce == "" {
-				e.nonceRaw, e.nonce = randomNonce()
-			}
-			token = "__WE_" + e.nonce + "_" + kind + "_" + itoa(seq) + "__"
+		if token != "" && e.usableTokenLocked(token, value) {
+			e.registerLocked(value, token, kind)
+			return token
 		}
-		if _, exists := e.tokenTo[token]; exists || token == value || strings.Contains(value, token) {
+	}
+	// Emergency fallback: an opaque placeholder token always works (for
+	// example a custom template with the "keep" rule cannot produce a
+	// surrogate that differs from the source value).
+	for {
+		e.counter[kind]++
+		seq := e.counter[kind]
+		token := "__WE_" + e.nonce + "_" + kind + "_" + itoa(seq) + "__"
+		if !e.usableTokenLocked(token, value) {
 			continue
 		}
-		if e.active != "" && strings.Contains(e.active, token) {
-			continue
-		}
-		e.valueTo[value] = token
-		e.tokenTo[token] = value
-		e.kindFor[token] = kind
+		e.registerLocked(value, token, kind)
 		return token
 	}
+}
+
+// usableTokenLocked reports whether token is free, differs from the source
+// value, is not contained in it and does not occur in the active text.
+func (e *Engine) usableTokenLocked(token, value string) bool {
+	if token == "" || token == value || strings.Contains(value, token) {
+		return false
+	}
+	if _, exists := e.tokenTo[token]; exists {
+		return false
+	}
+	if e.active != "" && strings.Contains(e.active, token) {
+		return false
+	}
+	return true
+}
+
+func (e *Engine) registerLocked(value, token, kind string) {
+	e.valueTo[value] = token
+	e.tokenTo[token] = value
+	e.kindFor[token] = kind
 }
 
 func randomNonce() ([]byte, string) {

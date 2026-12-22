@@ -340,7 +340,7 @@ func (c *Compiled) Apply(value string, ctx Context) string {
 			continue
 		}
 		last = out
-		if out != value {
+		if out != value && (len(value) < 2 || !strings.Contains(out, value)) {
 			return out
 		}
 	}

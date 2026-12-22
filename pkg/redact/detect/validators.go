@@ -700,7 +700,7 @@ func validCAPostcode(s string) bool {
 	const allowed = "ABCEGHJKLMNPRSTVWXYZ"
 	for i := 0; i < 6; i++ {
 		c := up[i]
-		if i == 1 || i == 4 {
+		if i == 1 || i == 3 || i == 5 {
 			if c < '0' || c > '9' {
 				return false
 			}

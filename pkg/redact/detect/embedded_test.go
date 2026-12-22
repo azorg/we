@@ -214,4 +214,19 @@ func Test_EmbeddedYAMLSourceIsUserEditable(t *testing.T) {
 	}
 }
 
+// Test_EmbeddedCanadianPostcode pins the Canadian postal code shape checker
+// (A1A 1A1: digits at positions 1, 3, 5) and its masking.
+func Test_EmbeddedCanadianPostcode(t *testing.T) {
+	if !validCAPostcode("K1A 0B1") || !validCAPostcode("K1A0B1") {
+		t.Errorf("validCAPostcode rejected a valid code")
+	}
+	if validCAPostcode("K1A 1B") || validCAPostcode("D1A 1B1") {
+		t.Errorf("validCAPostcode accepted an invalid code")
+	}
+	c := compiledEmbedded(t)
+	if got := c.Scan("office K1A 0B1, Ottawa", ScanOptions{}); len(got) == 0 {
+		t.Errorf("Canadian postcode was not detected")
+	}
+}
+
 // EOF: "embedded_test.go"

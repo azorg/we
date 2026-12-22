@@ -592,3 +592,59 @@ func Test_DetectKindForMarkers(t *testing.T) {
 		t.Errorf("explicit marker kind detection failed for %q", marked)
 	}
 }
+
+// Test_KeepRuleFallsBackToPlaceholder pins the bounded surrogate retry: a
+// custom template with the "keep" rule can never produce a value different
+// from the source, so the engine must fall back to an opaque placeholder
+// instead of looping forever.
+func Test_KeepRuleFallsBackToPlaceholder(t *testing.T) {
+	lib := detect.Library{Version: 1, Templates: []detect.Template{{
+		ID:      "keep-rule",
+		Kind:    "CUSTOM",
+		Pattern: "KEEP-([A-Za-z0-9]+)",
+		Capture: &detect.Capture{},
+		Replace: transform.Rule{Kind: "keep"},
+	}}}
+	capture := detect.Capture{}
+	if err := capture.UnmarshalJSON([]byte("1")); err != nil {
+		t.Fatal(err)
+	}
+	lib.Templates[0].Capture = &capture
+	e, err := NewChecked(Options{Enabled: true, Library: &lib})
+	if err != nil {
+		t.Fatalf("NewChecked: %v", err)
+	}
+	out := e.Mask("value KEEP-abc123 end")
+	if strings.Contains(out, "abc123") || !strings.Contains(out, "__WE_") {
+		t.Errorf("keep rule did not fall back to placeholder: %q", out)
+	}
+	if got := e.Unmask(out); got != "value KEEP-abc123 end" {
+		t.Errorf("keep rule unmask = %q", got)
+	}
+}
+
+// Test_SurrogateDoesNotContainSourceValue guards against a surrogate that
+// embeds the raw source value (for example an IPv6 address already inside the
+// documentation range sharing the reserved prefix).
+func Test_SurrogateDoesNotContainSourceValue(t *testing.T) {
+	e := NewDefault()
+	for _, in := range []string{
+		"2001:db8::1",
+		"192.0.2.10",
+		"K1A 0B1",
+	} {
+		out := e.Mask(in)
+		if out == in {
+			t.Errorf("value was not masked: %q", in)
+			continue
+		}
+		if strings.Contains(out, in) {
+			t.Errorf("surrogate %q contains the source value %q", out, in)
+		}
+		if got := e.Unmask(out); got != in {
+			t.Errorf("unmask(%q) = %q", out, got)
+		}
+	}
+}
+
+// EOF: "engine_test.go"
