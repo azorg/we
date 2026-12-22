@@ -68,9 +68,18 @@
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
 
-## 2026-12-23 (AI-ассистент) <lua56-session-state> — ADR-0054 утверждён (D-172); branch-aware состояние сессии (ADR-0056, D-173)
+## 2026-12-23 (AI-ассистент) <lua56-approve> — ADR-0056 утверждён (D-175)
 
-- Автор утвердил ADR-0054; зафиксировано `D-172`.
+- Автор утвердил ADR-0056 («ADR-0506 принят. Продолжай»; номер ADR — 0056):
+  branch-aware `we.session.state`, `index`/tombstone и `ForkPrefix` приняты.
+- Уточнена нумерация: утверждение ADR-0054 — `D-174` (`D-172` занят
+  параллельной правкой локального показа).
+- Обновлены ADR-0056/README, `ROADMAP`, план 0101, `STATE`, `D-175`.
+- Push не выполнялся (`D-07`).
+## 2026-12-23 (AI-ассистент) <lua56-session-state> — ADR-0054 утверждён (D-174); branch-aware состояние сессии (ADR-0056, D-173)
+
+- Автор утвердил ADR-0054; зафиксировано `D-174` (номер `D-172` занят
+  параллельной правкой локального показа).
 - `internal/session`: `CustomEntry.Index`/`Deleted`, `SetCustomState`,
   `CustomState`, `DeleteCustomState`, `CustomStateKeys`, `CopyCustomBranch`;
   `ForkPrefix(keep)` отфильтровывает записи с `index > keep`.
@@ -81,7 +90,7 @@
   методы сессии с сохранением файла).
 - Документация: ADR-0054 (ПРИНЯТО), ADR-0056, `SPEC-B`/`SPEC-D`
   (`REQ-EXT-058`)/`SPEC-Q` (`AC-EXT-10`), `TRACE`, manual RU/EN, ROADMAP,
-  план 0101, `D-172`/`D-173`, `STATE`.
+  план 0101, `D-173`/`D-174`, `STATE`.
 - Проверки: `TestCustomStateAndBranch`, `TestLuaSessionState`,
   `TestExtensionSessionStateHost`, `TestSessionExtensionStateBridge` PASS.
 - Остаток: полное дерево записей pi с `parentId` не вводится; статус
