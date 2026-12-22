@@ -195,4 +195,71 @@ func TestFitTerminalRowExpandsTabsAndClamps(t *testing.T) {
 	}
 }
 
+// TestSubagentSeparatorSurvivesTabIndentedThinking pins the BUG 0074 source:
+// tab-indented thinking lines of an observed subagent used to overflow the
+// terminal width (we counts a tab as 4 cells, the terminal advances to
+// 8-column tab stops) and the wrapped tail (spaces + scrollbar thumb ┃)
+// spilled onto the separator row. The emulated frame must show a clean
+// separator row on the subagent tab.
+func TestSubagentSeparatorSurvivesTabIndentedThinking(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "sub-tab-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	s := newSubagentTestSession(t)
+	s.out = f
+	s.rawMode = true
+	s.colors = false
+	s.cfg.ShowHardwareCursor = false
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Prompt: "do the refactor"})
+	s.handleStreamEvent(core.Event{
+		Type: core.EventThinkingDelta, AgentID: "s1",
+		Delta: "\tif len(args) == 0 {\n\t\ts.closeConfigMenu()\n\t\t\ts.x = 1\n\t\t\t\ts.y = 2\n",
+	})
+	s.selectSubagentTab("s1")
+	tabbed := false
+	for _, v := range s.subagentTranscriptLines(s.subagentByID("s1"), "") {
+		if strings.ContainsRune(v.text, '\t') {
+			tabbed = true
+		}
+	}
+	if !tabbed {
+		t.Fatal("test setup: subagent transcript has no tab-indented lines")
+	}
+	const cols, rows = 111, 25
+	s.renderRawAt(f, s.editBuffer, cols, rows)
+	data, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := newTerminalTabStops(cols, rows)
+	ts.feed(string(data))
+	// No literal tab may reach the terminal: the width model counts a tab as
+	// 4 cells while the terminal advances to 8-column stops, and the wrapped
+	// tail (spaces + scrollbar thumb) would spill onto the separator row.
+	if strings.ContainsRune(string(data), '\t') {
+		t.Fatal("frame sent a literal tab to the terminal")
+	}
+	want := "─ expand " + strings.Repeat("─", cols-len([]rune("─ expand ")))
+	sepRows := 0
+	for y := 0; y < rows; y++ {
+		line := ts.line(y)
+		if strings.ContainsRune(line, '┃') {
+			t.Errorf("row %d has a spilled scrollbar thumb: %q", y, line)
+		}
+		if line == want {
+			sepRows++
+		}
+	}
+	if sepRows != 1 {
+		for y := 0; y < rows; y++ {
+			if strings.ContainsRune(ts.line(y), '─') {
+				t.Errorf("row %d rule line = %q", y, ts.line(y))
+			}
+		}
+		t.Fatalf("clean observation separator rows = %d, want 1", sepRows)
+	}
+}
+
 // EOF: "thinking_tab_width_test.go"

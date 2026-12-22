@@ -121,9 +121,15 @@
   ячейки терминала — differential-рендерер (`internal/tui/tui.go`,
   `renderRawAt`) не переписывал строки-линейки дока (forced-redraw из
   BUG 0050 покрывал только две линейки редактора). Фикс: `ruleRows []int`
-  включает линейку панели промпта и разделитель наблюдения; регресс-тест
+  включает линейку панели промпта и разделитель наблюдения; регресс-тесты
   `TestSubagentRuleRowsRedrawnInDifferentialFrames`
-  (`internal/tui/subagent_test.go`); `doc/ai/bugs/0074.subagent-rule-rows-stale-artifact.md`.
+  (`internal/tui/subagent_test.go`) и
+  `TestSubagentSeparatorSurvivesTabIndentedThinking`
+  (`internal/tui/thinking_tab_width_test.go`); источник остаточных
+  ячеек — literal TAB в thinking-тексте субагента (Δ=3/7/11/15 →
+  `┃` в столбцах 2/6/10/14, класс BUG 0050; снимки со сборки старше
+  `9aa6044`/`be24f03`/`2c6c2ce`);
+  `doc/ai/bugs/0074.subagent-rule-rows-stale-artifact.md`.
 - Единый порядок метрик в футере/пикере (2026-12-22, `D-132`,
   `REQ-TUI-027/031/032`, `SPEC-T` §2.1.9, `ADR-0026` §8): `<rate>tok/s` →
   `RXtok:` → `TXtok:` → `TX:` → `RX:` → `cost:` во всех поверхностях
