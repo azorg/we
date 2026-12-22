@@ -356,7 +356,7 @@ func (s *FileStore) ForkPrefix(ctx context.Context, id, name string, keep int) (
 			Version: sessionVersion,
 		},
 		Messages: msgs,
-		Custom:   CopyCustom(sess.Custom),
+		Custom:   CopyCustomBranch(sess.Custom, keep),
 	}
 	if err := s.Save(ctx, fork); err != nil {
 		return nil, err

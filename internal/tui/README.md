@@ -57,6 +57,7 @@ import "github.com/azorg/we/internal/tui"
 - [type Previewer](#Previewer)
 - [type QueueController](#QueueController)
 - [type Renderer](#Renderer)
+- [type SessionState](#SessionState)
 - [type Streams](#Streams)
 - [type Summarizer](#Summarizer)
 - [type TerminalPalette](#TerminalPalette)
@@ -310,7 +311,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L152-L155>)
+## type [App](<interface.go#L163-L166>)
 
 App is the TUI component contract.
 
@@ -322,7 +323,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L291>)
+### func [New](<tui.go#L292>)
 
 New returns the default TUI App implementation.
 
@@ -493,7 +494,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L51-L149>)
+## type [Options](<interface.go#L59-L160>)
 
 Options configures one TUI session.
 
@@ -529,7 +530,10 @@ type Options struct {
 	// ExtensionEvent delivers lifecycle events (session_*, model_select,
 	// thinking_level_select, user_bash) to extension hooks.
 	ExtensionEvent func(name string, payload map[string]any)
-	SessionStore   *sessionpkg.FileStore
+
+	// ExtensionSessionState receives the active session state bridge once.
+	ExtensionSessionState func(SessionState)
+	SessionStore          *sessionpkg.FileStore
 
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
@@ -754,6 +758,20 @@ type Renderer struct {
 	Name        string
 	Description string
 	Render      func(ctx context.Context, input any) (string, error)
+}
+```
+
+<a name="SessionState"></a>
+## type [SessionState](<interface.go#L51-L56>)
+
+SessionState exposes branch-aware session state to extension host callbacks.
+
+```go
+type SessionState interface {
+	StateGet(extName, key string) (any, bool, error)
+	StateSet(extName, key string, value any) error
+	StateDelete(extName, key string) (bool, error)
+	StateList(extName string) ([]string, error)
 }
 ```
 

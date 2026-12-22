@@ -368,6 +368,7 @@ we.storage.set(key, {ok = true})
 we.storage.list()
 local ns = we.storage.namespace("todo")
 ns.set("item", 1)
+we.session.state.set("plan", {step = 1})
 ```
 
 `we.storage.delete(key)` returns `true` when the key existed, otherwise `false`.
@@ -377,6 +378,16 @@ ns.set("item", 1)
 without it. A name starts with a Latin letter or digit, continues with letters,
 digits, dots, hyphens or `_` and is at most 64 characters. Data lives in the
 same atomically written `~/.we/ext-state/<name>.json` (0600) file.
+
+Branch-aware session state is available through `we.session.state.get(key)`,
+`set(key, value)`, `delete(key)` and `list()` with
+`permissions.session-state: true`. A key is a non-empty string up to 128 bytes
+without control characters; a value is JSON up to 64 KiB; invalid input or
+missing permission raises a Lua error. Entries are stored in the session with
+the message count index; `/fork N` keeps the state at message N and deletion
+appends a tombstone. Without an active session the methods fail with
+`session state unavailable`. The older `we.storage` remains global to the
+extension.
 
 #### Extension settings
 

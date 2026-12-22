@@ -209,6 +209,7 @@ type session struct {
 	thinkingExpanded      bool
 	hideThinking          bool
 	atMu                  sync.Mutex
+	stateMu               sync.Mutex
 	atCache               *atCache
 	atForceSync           bool
 
@@ -343,6 +344,9 @@ func (app) Run(ctx context.Context, opts Options) error {
 		// The switch starts disabled and is published to runs in flight, so
 		// /web on|off during Working reaches the current Run (TD-014, D-158).
 		webSwitch: tools.NewWebToolsSwitch(false),
+	}
+	if opts.ExtensionSessionState != nil {
+		opts.ExtensionSessionState(s)
 	}
 	if s.ui == nil {
 		s.ui = NewUIHost()

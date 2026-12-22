@@ -236,6 +236,13 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	var sessionMu sync.RWMutex
 	var currentHistory []llm.Message
 	var currentSessionID string
+	var sessionStateMu sync.RWMutex
+	var sessionStateBridge extensionSessionState
+	host.sessionState = func() extensionSessionState {
+		sessionStateMu.RLock()
+		defer sessionStateMu.RUnlock()
+		return sessionStateBridge
+	}
 	host.session = func() *session.Session {
 		sessionMu.RLock()
 		h := append([]llm.Message(nil), currentHistory...)
@@ -664,6 +671,11 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		UIHost: uiHost,
 		ExtensionEvent: func(name string, payload map[string]any) {
 			extDispatch(ctx, name, payload)
+		},
+		ExtensionSessionState: func(st tui.SessionState) {
+			sessionStateMu.Lock()
+			sessionStateBridge = st
+			sessionStateMu.Unlock()
 		},
 		SessionStore:   store,
 		InitialSession: initialSess,

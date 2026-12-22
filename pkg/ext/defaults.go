@@ -20,6 +20,10 @@ const (
 	DefaultMaxLogFields          = 32
 	DefaultMaxLogFieldKeyBytes   = 64
 	DefaultMaxLogFieldValueBytes = 1024
+	// DefaultSessionStateKeyBytes and DefaultSessionStateValueBytes bound
+	// branch-aware session state entries.
+	DefaultSessionStateKeyBytes   = 128
+	DefaultSessionStateValueBytes = 64 << 10
 	// DefaultMaxLogs caps retained extension log lines.
 	DefaultMaxLogs = 200
 	// DefaultProcessTimeout bounds each process-runtime RPC call.

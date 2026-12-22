@@ -73,6 +73,12 @@ type LuaCapabilities struct {
 	// SessionMessages returns the current session messages read-only.
 	SessionMessages func() (any, error)
 
+	// SessionStateGet/Set/Delete/List access branch-aware session state.
+	SessionStateGet    func(key string) (any, bool, error)
+	SessionStateSet    func(key string, value any) error
+	SessionStateDelete func(key string) (bool, error)
+	SessionStateList   func() ([]string, error)
+
 	// Context returns the active session ID and workdir for ctx fields.
 	Context func() (sessionID, workdir string)
 
@@ -633,6 +639,108 @@ func (r *LuaRuntime) installAPI() {
 			return 1
 		}),
 	})
+	sessionState := L.NewTable()
+	sessionRequire := func(L *lua.LState, method string) bool {
+		if r.man.Permissions["session-state"] != true {
+			L.RaiseError("permission denied: session.state.%s", method)
+			return false
+		}
+		return true
+	}
+	sessionKey := func(L *lua.LState, method string) string {
+		key := strings.TrimSpace(L.CheckString(1))
+		if !validSessionStateKey(key) {
+			L.RaiseError("session.state.%s: invalid key", method)
+			return ""
+		}
+		return key
+	}
+	sessionState.RawSetString("get", L.NewFunction(func(L *lua.LState) int {
+		if !sessionRequire(L, "get") {
+			return 0
+		}
+		key := sessionKey(L, "get")
+		if r.opts.Capabilities.SessionStateGet == nil {
+			L.RaiseError("session.state.get: unavailable")
+			return 0
+		}
+		v, ok, err := r.opts.Capabilities.SessionStateGet(key)
+		if err != nil {
+			L.RaiseError("session.state.get: %v", err)
+			return 0
+		}
+		if !ok {
+			L.Push(lua.LNil)
+			return 1
+		}
+		L.Push(goToLua(L, v, 0))
+		return 1
+	}))
+	sessionState.RawSetString("set", L.NewFunction(func(L *lua.LState) int {
+		if !sessionRequire(L, "set") {
+			return 0
+		}
+		key := sessionKey(L, "set")
+		if L.GetTop() < 2 {
+			L.RaiseError("session.state.set: value is required")
+			return 0
+		}
+		val := luaToGo(L.Get(2), 0)
+		raw, err := json.Marshal(val)
+		if err != nil || len(raw) > DefaultSessionStateValueBytes {
+			L.RaiseError("session.state.set: value is too large")
+			return 0
+		}
+		if r.opts.Capabilities.SessionStateSet == nil {
+			L.RaiseError("session.state.set: unavailable")
+			return 0
+		}
+		if err := r.opts.Capabilities.SessionStateSet(key, val); err != nil {
+			L.RaiseError("session.state.set: %v", err)
+			return 0
+		}
+		L.Push(lua.LTrue)
+		return 1
+	}))
+	sessionState.RawSetString("delete", L.NewFunction(func(L *lua.LState) int {
+		if !sessionRequire(L, "delete") {
+			return 0
+		}
+		key := sessionKey(L, "delete")
+		if r.opts.Capabilities.SessionStateDelete == nil {
+			L.RaiseError("session.state.delete: unavailable")
+			return 0
+		}
+		deleted, err := r.opts.Capabilities.SessionStateDelete(key)
+		if err != nil {
+			L.RaiseError("session.state.delete: %v", err)
+			return 0
+		}
+		L.Push(lua.LBool(deleted))
+		return 1
+	}))
+	sessionState.RawSetString("list", L.NewFunction(func(L *lua.LState) int {
+		if !sessionRequire(L, "list") {
+			return 0
+		}
+		if r.opts.Capabilities.SessionStateList == nil {
+			L.RaiseError("session.state.list: unavailable")
+			return 0
+		}
+		keys, err := r.opts.Capabilities.SessionStateList()
+		if err != nil {
+			L.RaiseError("session.state.list: %v", err)
+			return 0
+		}
+		sort.Strings(keys)
+		out := L.NewTable()
+		for _, key := range keys {
+			out.Append(lua.LString(key))
+		}
+		L.Push(out)
+		return 1
+	}))
+	sessionTable.RawSetString("state", sessionState)
 
 	// Storage capability API: per-extension key/value store.
 	storageGet := func(key string) (any, bool, error) {
@@ -1263,6 +1371,18 @@ func (r *LuaRuntime) installAPI() {
 	L.SetGlobal("print", L.NewFunction(logFn))
 	L.SetGlobal("we", weTable)
 	L.SetGlobal("ctx", ctxTable)
+}
+
+func validSessionStateKey(key string) bool {
+	if key == "" || len(key) > DefaultSessionStateKeyBytes {
+		return false
+	}
+	for _, r := range key {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
 }
 
 func validStorageNamespace(name string) bool {

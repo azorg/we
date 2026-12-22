@@ -48,6 +48,12 @@ type CustomEntry struct {
 
 	// Data is the JSON-encoded state payload.
 	Data json.RawMessage `json:"data,omitempty"`
+
+	// Index is the message count when the entry was appended (0 = legacy global).
+	Index int `json:"index,omitempty"`
+
+	// Deleted marks a tombstone for branch-aware custom state.
+	Deleted bool `json:"deleted,omitempty"`
 }
 
 // Session is one stored conversation.

@@ -47,6 +47,14 @@ type ExtensionCommand struct {
 	Run         func(args []string) (string, error)
 }
 
+// SessionState exposes branch-aware session state to extension host callbacks.
+type SessionState interface {
+	StateGet(extName, key string) (any, bool, error)
+	StateSet(extName, key string, value any) error
+	StateDelete(extName, key string) (bool, error)
+	StateList(extName string) ([]string, error)
+}
+
 // Options configures one TUI session.
 type Options struct {
 	Streams     Streams
@@ -79,7 +87,10 @@ type Options struct {
 	// ExtensionEvent delivers lifecycle events (session_*, model_select,
 	// thinking_level_select, user_bash) to extension hooks.
 	ExtensionEvent func(name string, payload map[string]any)
-	SessionStore   *sessionpkg.FileStore
+
+	// ExtensionSessionState receives the active session state bridge once.
+	ExtensionSessionState func(SessionState)
+	SessionStore          *sessionpkg.FileStore
 
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session

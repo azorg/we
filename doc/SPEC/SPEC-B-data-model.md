@@ -264,7 +264,10 @@ credential (без эха) → выбор/проверка модели → яз
   хранится обратно совместимой записью `custom` с ключом
   `web-tools-state` и полем `enabled` (bool); отсутствие записи означает
   выключенное состояние (`REQ-TOOL-004`). Глобальные файлы конфигурации
-  `/web on|off` не изменяют.
+  `/web on|off` не изменяют. Записи `custom` могут нести необязательные
+  `index` (число сообщений при записи; 0 — legacy) и `deleted` (tombstone)
+  для branch-aware состояния расширений (`REQ-EXT-058`); `ForkPrefix(keep)`
+  сохраняет записи с `index <= keep`.
 - SQLite — опционально/после MVP (`OPEN-03`); экспорт/импорт JSONL
   обязателен.
 - Действия: continue/resume/session-id/fork/clone/name/import/export/

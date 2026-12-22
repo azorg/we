@@ -39,19 +39,20 @@ import (
 // the host (config schema, provider resolution, roles), and isolated so an
 // extension error cannot crash the core.
 type extHost struct {
-	workspace string
-	trusted   bool
-	timeout   time.Duration
-	ui        ext.UI
-	redaction *redact.Engine
-	modelRef  string
-	session   func() *session.Session
-	subagents core.SubagentRunner
-	roles     []agent.Role
-	mode      core.PermissionMode
-	perms     *perm.Service
-	logger    extLogger
-	audit     *audit.Recorder
+	workspace    string
+	trusted      bool
+	timeout      time.Duration
+	ui           ext.UI
+	redaction    *redact.Engine
+	modelRef     string
+	session      func() *session.Session
+	sessionState func() extensionSessionState
+	subagents    core.SubagentRunner
+	roles        []agent.Role
+	mode         core.PermissionMode
+	perms        *perm.Service
+	logger       extLogger
+	audit        *audit.Recorder
 
 	mu       sync.Mutex
 	dispatch func(context.Context, string, any)
@@ -253,6 +254,18 @@ func (h *extHost) capabilities(name string, man ext.Manifest, src extToolRuntime
 		},
 		SessionMessages: func() (any, error) {
 			return h.sessionMessages()
+		},
+		SessionStateGet: func(key string) (any, bool, error) {
+			return h.sessionStateGet(name, key)
+		},
+		SessionStateSet: func(key string, value any) error {
+			return h.sessionStateSet(name, key, value)
+		},
+		SessionStateDelete: func(key string) (bool, error) {
+			return h.sessionStateDelete(name, key)
+		},
+		SessionStateList: func() ([]string, error) {
+			return h.sessionStateList(name)
 		},
 		Context: func() (string, string) {
 			return h.sessionID(), h.workspace
@@ -699,6 +712,125 @@ func (h *extHost) sessionID() string {
 		return s.Header.ID
 	}
 	return ""
+}
+
+// extensionSessionState is implemented by the active session (or a frontend
+// bridge) to store branch-aware custom state entries.
+type extensionSessionState interface {
+	StateGet(extName, key string) (any, bool, error)
+	StateSet(extName, key string, value any) error
+	StateDelete(extName, key string) (bool, error)
+	StateList(extName string) ([]string, error)
+}
+
+type hostSessionState struct {
+	sess *session.Session
+}
+
+func (s hostSessionState) StateGet(extName, key string) (any, bool, error) {
+	raw, ok := s.sess.CustomState(session.ExtensionStateType(extName, key))
+	if !ok {
+		return nil, false, nil
+	}
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return nil, false, err
+	}
+	return value, true, nil
+}
+
+func (s hostSessionState) StateSet(extName, key string, value any) error {
+	return s.sess.SetCustomState(session.ExtensionStateType(extName, key), value)
+}
+
+func (s hostSessionState) StateDelete(extName, key string) (bool, error) {
+	return s.sess.DeleteCustomState(session.ExtensionStateType(extName, key))
+}
+
+func (s hostSessionState) StateList(extName string) ([]string, error) {
+	return s.sess.CustomStateKeys(session.ExtensionStateExtPrefix(extName)), nil
+}
+
+func (h *extHost) sessionStateAccess() (extensionSessionState, error) {
+	if h != nil && h.sessionState != nil {
+		if st := h.sessionState(); st != nil {
+			return st, nil
+		}
+	}
+	if h != nil {
+		if sess := h.session(); sess != nil {
+			return hostSessionState{sess: sess}, nil
+		}
+	}
+	return nil, errors.New("session state unavailable")
+}
+
+func validExtensionStateKey(key string) bool {
+	if key == "" || len(key) > ext.DefaultSessionStateKeyBytes {
+		return false
+	}
+	for _, r := range key {
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
+}
+
+func (h *extHost) sessionStateGet(extName, key string) (any, bool, error) {
+	key = strings.TrimSpace(key)
+	if !validExtensionStateKey(key) {
+		return nil, false, errors.New("session.state.get: invalid key")
+	}
+	st, err := h.sessionStateAccess()
+	if err != nil {
+		return nil, false, err
+	}
+	return st.StateGet(extName, key)
+}
+
+func (h *extHost) sessionStateSet(extName, key string, value any) error {
+	key = strings.TrimSpace(key)
+	if !validExtensionStateKey(key) {
+		return errors.New("session.state.set: invalid key")
+	}
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return err
+	}
+	if len(raw) > ext.DefaultSessionStateValueBytes {
+		return errors.New("session.state.set: value is too large")
+	}
+	st, err := h.sessionStateAccess()
+	if err != nil {
+		return err
+	}
+	return st.StateSet(extName, key, value)
+}
+
+func (h *extHost) sessionStateDelete(extName string, key string) (bool, error) {
+	key = strings.TrimSpace(key)
+	if !validExtensionStateKey(key) {
+		return false, errors.New("session.state.delete: invalid key")
+	}
+	st, err := h.sessionStateAccess()
+	if err != nil {
+		return false, err
+	}
+	return st.StateDelete(extName, key)
+}
+
+func (h *extHost) sessionStateList(extName string) ([]string, error) {
+	st, err := h.sessionStateAccess()
+	if err != nil {
+		return nil, err
+	}
+	keys, err := st.StateList(extName)
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(keys)
+	return keys, nil
 }
 
 func (h *extHost) sessionMessages() (any, error) {

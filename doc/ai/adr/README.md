@@ -70,8 +70,9 @@
 | ADR-0051 | `0051-redaction-templates-settings-file.md` | файл шаблонов redaction в каталоге настроек (`redaction-templates.yaml`): копия embedded через `we redaction templates --write`/`/redaction templates write`, при наличии заменяет embedded, при отсутствии — embedded (`go:embed`); правка только обычным редактором (`INV-CFG-002` не применяется) | ПРИНЯТО 2026-12-23 | `D-165` |
 | ADR-0052 | [0052-lua-exec-time.md](0052-lua-exec-time.md) | Структурированный запуск процессов и время в Lua | ПРИНЯТО | D-166 |
 | ADR-0053 | [0053-lua-logging.md](0053-lua-logging.md) | Журналы Lua через логгер хоста | ПРИНЯТО | D-169, план 0101 |
-| ADR-0054 | [0054-lua-context-storage.md](0054-lua-context-storage.md) | Контекст вызова и расширенное хранилище Lua | ПРОЕКТ РЕАЛИЗОВАН | D-170, план 0101 |
+| ADR-0054 | [0054-lua-context-storage.md](0054-lua-context-storage.md) | Контекст вызова и расширенное хранилище Lua | ПРИНЯТО | D-172, план 0101 |
 | ADR-0055 | [0055-system-prompt.md](0055-system-prompt.md) | Системный промпт: гибридная разметка, секции `# Tools`/`# Model`/`# Environment`, порядок «стабильные → изменчивые», сравнение с pi/opencode/codewhale | ПРОЕКТ РЕАЛИЗОВАН | D-171, план 0104 |
+| ADR-0056 | [0056-lua-session-state.md](0056-lua-session-state.md) | Branch-aware состояние сессии Lua | ПРОЕКТ РЕАЛИЗОВАН | D-173, план 0101 |
 
 ## Правила
 

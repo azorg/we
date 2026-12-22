@@ -41,6 +41,25 @@
   `internal/log/rotating.go` (ADR-0053, предыдущий коммит). Все они
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
+
+## 2026-12-23 (AI-ассистент) <lua56-session-state> — ADR-0054 утверждён (D-172); branch-aware состояние сессии (ADR-0056, D-173)
+
+- Автор утвердил ADR-0054; зафиксировано `D-172`.
+- `internal/session`: `CustomEntry.Index`/`Deleted`, `SetCustomState`,
+  `CustomState`, `DeleteCustomState`, `CustomStateKeys`, `CopyCustomBranch`;
+  `ForkPrefix(keep)` отфильтровывает записи с `index > keep`.
+- `pkg/ext`: `we.session.state.get/set/delete/list` с
+  `permissions.session-state: true`, лимиты ключа 128 байт и значения 64 КиБ.
+- `internal/cmd`: `SessionState*` в `LuaCapabilities`/`extHost`; CLI run
+  пишет в активную сессию, TUI — через мост `tui.SessionState` (Options +
+  методы сессии с сохранением файла).
+- Документация: ADR-0054 (ПРИНЯТО), ADR-0056, `SPEC-B`/`SPEC-D`
+  (`REQ-EXT-058`)/`SPEC-Q` (`AC-EXT-10`), `TRACE`, manual RU/EN, ROADMAP,
+  план 0101, `D-172`/`D-173`, `STATE`.
+- Проверки: `TestCustomStateAndBranch`, `TestLuaSessionState`,
+  `TestExtensionSessionStateHost`, `TestSessionExtensionStateBridge` PASS.
+- Остаток: полное дерево записей pi с `parentId` не вводится; статус
+  ADR-0056 — проект на согласовании. Push не выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua54-context-storage> — проект ADR-0054: контекст вызова и хранилище Lua
 
 - Основание: «ADR утвержда. Продолжай работать»; следующий пункт ROADMAP —

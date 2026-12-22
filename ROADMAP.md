@@ -91,9 +91,10 @@ OAuth-провайдеры).
 - [x] **DONE 2026-12-22** Дополнения `input`/`context`/`session_before_compact` (`ADR-0047`).
 - [x] **DONE 2026-12-23** Контекст и хранилище Lua: `ctx.session_id`/`ctx.workdir`
   в обработчиках, `we.storage.delete/list/namespace`
-  ([ADR-0054](doc/ai/adr/0054-lua-context-storage.md), `D-170`).
-- [ ] **NOW Состояние сессии.** Branch-aware session entries: записи сессии с
-  привязкой к ветви/fork и сохранение состояния расширений в сессии.
+  ([ADR-0054](doc/ai/adr/0054-lua-context-storage.md), `D-170`, принят `D-172`).
+- [x] **DONE 2026-12-23** Состояние сессии: branch-aware session entries,
+  `we.session.state.get/set/delete/list` и фильтрация `ForkPrefix`
+  ([ADR-0056](doc/ai/adr/0056-lua-session-state.md), `D-173`).
 - [ ] **NOW Модель и провайдеры.** Переключение/маршрут модели для
   model-router; OAuth/динамические провайдеры (класс Antigravity/Cursor
   Auth) с проверкой прав.

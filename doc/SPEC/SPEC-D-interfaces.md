@@ -482,7 +482,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Модель/агент | `model.complete(messages, opts)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
 | UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
 | Журналирование | `we.logger.flood/trace/debug/info/warn/error(message, fields?)` — Lua, `permissions.log: true`, `~/.we/logs/ext/<name>.log` |
-| Сервис | `we exec/argv` (если разрешено), `we.storage.get/set/delete/list/namespace` (per-extension), `events.emit` (внутренние) |
+| Сервис | `we exec/argv` (если разрешено), `we.storage.get/set/delete/list/namespace` (per-extension), `we.session.state.get/set/delete/list` (`permissions.session-state`), `events.emit` (внутренние) |
 | Контекст | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` — обновляются хостом перед вызовом tool/command/flag/renderer/event/filter/request_append |
 
 Ограничения: никаких прямых `os/exec`/`net`/`fs` вне API; вызовы
@@ -777,6 +777,15 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   имён возвращает имена без префикса. Пустой ключ и ошибка хоста — ошибка Lua;
   файл `~/.we/ext-state/<name>.json` (0600), запись атомарна, ошибка
   сохранения при удалении откатывается. Проверка: `AC-EXT-09`.
+- `REQ-EXT-058 (MUST)` Lua: `we.session.state.get/set/delete/list` при
+  `permissions.session-state: true` хранят branch-aware состояние в
+  `custom`-записях `ext-state:<extension>:<key>` с полем `index` (число
+  сообщений при записи) и tombstone `deleted`. Ключ — непустая строка до
+  128 байт без управляющих символов, значение — JSON до 64 КиБ; нарушение или
+  отсутствие права — ошибка Lua. `ForkPrefix(keep)` сохраняет записи с
+  `index <= keep` и legacy `index == 0`, поэтому ветвь видит состояние на
+  точке fork и откат удаления. Без активной сессии/моста — ошибка
+  `session state unavailable`. Проверка: `AC-EXT-10`.
 - REQ-EXT-052 (MUST) В Lua `permissions.limits.timeout-seconds` задаёт
   положительное целое число секунд, представимое в `time.Duration`.
   Некорректное значение отклоняется при проверке и запуске. Без параметра

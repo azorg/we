@@ -1976,3 +1976,16 @@ A/B-замер влияния на локальных Qwen.
 `TestToolEntriesDecodeCommandsAndOutputs`,
 `TestSubagentPromptDecodedForPanelAndCopy`,
 `TestMainPromptHistorySourceAndNumbering`; BUG `0095`.
+
+`D-172` ПРИНЯТО 2026-12-23 (решение Автора: «ADR-0054 утверждаю. Реализуй
+задуманное»). ADR-0054 утверждён целиком: `ctx.session_id`/`ctx.workdir` в
+обработчиках, `we.storage.delete/list/namespace`; branch-aware состояние
+вынесено в ADR-0056 (`D-173`).
+
+`D-173` ПРОЕКТ РЕАЛИЗОВАН 2026-12-23 (указание Автора: «Реализуй
+задуманное»). ADR-0056: `CustomEntry.Index`/`Deleted`, `Session` методы
+branch-aware custom state, фильтрация `ForkPrefix(keep)`, Lua
+`we.session.state.get/set/delete/list` с `permissions.session-state: true`
+(ключ до 128 байт, JSON до 64 КиБ), мост TUI и сохранение в сессии.
+Решения: `REQ-EXT-058`, `AC-EXT-10`, план 0101. Статус ADR-0056 — проект на
+согласовании.

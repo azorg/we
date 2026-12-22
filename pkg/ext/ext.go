@@ -141,6 +141,11 @@ func Validate(m Manifest) []Diagnostic {
 			ds = append(ds, Diagnostic{Field: "permissions.log", Message: "expected boolean"})
 		}
 	}
+	if v, ok := m.Permissions["session-state"]; ok {
+		if _, ok := v.(bool); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions.session-state", Message: "expected boolean"})
+		}
+	}
 	if rt == "lua" {
 		if err := m.Config.validate(); err != nil {
 			ds = append(ds, Diagnostic{Field: "config", Message: err.Error()})
