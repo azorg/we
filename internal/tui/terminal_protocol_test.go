@@ -106,13 +106,13 @@ func TestLateKittyReplyDisablesModifyOtherKeys(t *testing.T) {
 func TestKeyProtocolDisableCoversEveryEnabledProtocol(t *testing.T) {
 	cases := []struct {
 		name string
-		s    session
+		s    *session
 		want string
 	}{
-		{"none", session{}, ""},
-		{"kitty", session{kittyKeys: true}, KeyProtocolDisable(true)},
-		{"modifyOtherKeys", session{modifyOtherKeys: true}, KeyProtocolDisable(false)},
-		{"both", session{kittyKeys: true, modifyOtherKeys: true}, KeyProtocolDisable(true) + KeyProtocolDisable(false)},
+		{"none", &session{}, ""},
+		{"kitty", &session{kittyKeys: true}, KeyProtocolDisable(true)},
+		{"modifyOtherKeys", &session{modifyOtherKeys: true}, KeyProtocolDisable(false)},
+		{"both", &session{kittyKeys: true, modifyOtherKeys: true}, KeyProtocolDisable(true) + KeyProtocolDisable(false)},
 	}
 	for _, tc := range cases {
 		if got := tc.s.keyProtocolDisable(); got != tc.want {
