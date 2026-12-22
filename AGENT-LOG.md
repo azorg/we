@@ -8486,3 +8486,28 @@
   `make trace`, `make index`.
 - Остаток: этапы 1–2 — обязательные (NEXT), этап 3 — LATER. Push не
   выполнялся (`D-07`).
+## 2026-12-23 (AI-ассистент) <coding-go> — BUG 0096: guard отклонял `grep` с `\|shutdown` как пайп в шелл
+
+- Основание: сообщение Автора с логом `command rejected:
+  dynamic/obfuscated shell construct "|sh"` на штатном `grep -n "…\|shutdown\|…"`;
+  указания Автора: «Заводи BUG и исправляй», «Спецификацию сжато уточни».
+- Первопричина: `internal/tools/guard.go` `checkShellObfuscation` искал
+  подстроки `| sh`/`|sh`/`| bash`/`|bash`/`| zsh`/`|zsh` в сырой строке
+  команды до её разбора (`0808dcf`), поэтому `\|shutdown` в шаблоне `grep`
+  давал совпадение `|sh`.
+- Исправление: `shellPipeToShellConstruct` — скан с учётом `'…'`, `"…"`,
+  `\`; пайп (`|`, `||`, `|&`) в интерпретатор оболочки определяется по
+  оператору вне кавычек, токен приводится к basename и сверяется с
+  `shellCommands`; покрытие расширено (`| /bin/sh`, `| "zsh"`, `|& sh`).
+- SPEC: `REQ-SEC-032` (`SPEC-F`) — разбор синтаксиса оболочки MUST
+  учитывать кавычки и экранирование (`|` в кавычках/`\|` — литерал);
+  пайп в интерпретатор оболочки запрещён; подстановки и hex-экранирование
+  остаются запрещёнными всегда (fail-closed).
+- Тесты: `Test_GuardBashQuotedPipeIsNotShellPipe` (падал ДО, проходит
+  ПОСЛЕ) и 7 негативных кейсов в `Test_GuardBashCommandDenials`;
+  артефакты `build/bugs/0096/repro-before.txt`, `repro-after.txt`.
+- Отчёт: `doc/ai/bugs/0096.guard-pipe-to-shell-false-positive.md`
+  (номер `0095` занят параллельной работой по показу redaction в TUI,
+  `doc/ai/bugs/0095.redaction-masked-local-display.md`).
+- Проверки: `go test ./internal/tools -count=1` PASS;
+  `make blanklines-check` PASS; `make check` PASS. Push не выполнялся (`D-07`).

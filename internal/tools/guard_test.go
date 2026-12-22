@@ -42,6 +42,13 @@ func Test_GuardBashCommandDenials(t *testing.T) {
 		{"network-wget", "wget http://example.com", "network command"},
 		{"network-nc", "nc 127.0.0.1 80", "network command"},
 		{"obfuscated", "echo aGk= | base64 -d | sh", "obfuscated"},
+		{"pipe-sh", "echo aGk= | sh", "obfuscated"},
+		{"pipe-sh-nospace", "echo aGk=|sh", "obfuscated"},
+		{"pipe-shell-nospace", "cat script.txt |bash", "obfuscated"},
+		{"pipe-bin-sh", "echo aGk= | /bin/sh -s", "obfuscated"},
+		{"pipe-quoted-shell", `echo aGk= | "zsh"`, "obfuscated"},
+		{"pipe-stderr-shell", "echo aGk= |& sh", "obfuscated"},
+		{"pipe-or-shell", "false || sh", "obfuscated"},
 		{"eval", "eval echo hi", "destructive"},
 		{"package-install", "npm install left-pad", "package installation"},
 		{"git-push-net", "git push origin main", "network/full-access"},
@@ -150,6 +157,25 @@ func Test_GuardBashCommandSafeAndPolicies(t *testing.T) {
 	}
 	if err := checkBashCommand(dir, `eval "sudo ls"`, pol); err == nil {
 		t.Errorf("eval must not hide sudo")
+	}
+}
+
+// Test_GuardBashQuotedPipeIsNotShellPipe covers BUG 0096: a pipe character
+// inside a quoted or escaped argument (grep BRE alternation, awk program) is
+// literal text, not a pipe into a shell interpreter, and must be allowed.
+func Test_GuardBashQuotedPipeIsNotShellPipe(t *testing.T) {
+	dir := t.TempDir()
+	for _, cmd := range []string{
+		`grep -n "func .*ProcessRuntime\|StartProcess\|Persistent\|shutdown\|Close\|exec.Command" pkg/ext/runtime.go`,
+		`grep -n 'a|sh' README.md`,
+		`grep -n "a|bash|b" README.md`,
+		`grep -n a\|shutdown README.md`,
+		`grep -n -e "x|sh" -e "y|zsh" README.md`,
+		`grep -n "err|sh" README.md`,
+	} {
+		if err := checkBashCommand(dir, cmd, StrictPolicy()); err != nil {
+			t.Errorf("quoted pipe command %q rejected: %v", cmd, err)
+		}
 	}
 }
 
