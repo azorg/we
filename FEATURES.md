@@ -330,42 +330,48 @@ make features-pdf # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES-SHA
 
 ### 7.2. Открытый исходный код: возможности ядра
 
-| Агент | Провайдеры/локальные модели | Расширения (MCP/skills/hooks/плагины) | Субагенты/оркестрация | Сессии/память/компакция | Веб-поиск/чтение | LSP/план-режим |
-|---|---|---|---|---|---|---|
-| **we** | 4 адаптера (Anthropic Messages, OpenAI-compatible, Google GenAI, Ollama); облако+локально, без лимита моделей | prompt/MCP/skill + Go/Lua/Python (этап 3) | этап 4 (выбор модели субагентом) | JSONL, `we session`; fork/compact — далее | встроенные `web_search`/`web_fetch`, выкл. по умолчанию, `/web on\|off`, без API-ключей | нет в 0.0.1 |
-| pi | `pi-ai`: OpenAI, Anthropic, Google, Bedrock…, локальные | extensions (TS/JS), skills, prompt templates, темы, пакеты npm/git; MCP — встроенное расширение | нет встроенных (расширениями) | JSONL-дерево, fork/clone/compact/export | внешнее расширение `web.ts`, выкл. по умолчанию | LSP нет; план-режим расширением |
-| opencode | 75+ провайдеров, локальные | plugins, MCP, skills, агенты | да (`plan`/`general`) | SQLite | встроенные `websearch`/`webfetch` | LSP да; plan-агент да |
-| codewhale | 30+ (DeepSeek по умолчанию, OpenRouter, HF, Ollama, vLLM/SGLang) | MCP, skills, hooks, plugins, workflows | да (sub-agents, Fleets) | receipts, `/undo`/`/restore`, `/goal` | веб-доступ инструментами/MCP | LSP н/д; режим Accept Edits |
-| Codex CLI | OpenAI (вход ChatGPT/API-ключ), OSS-провайдеры через конфигурацию | MCP, `AGENTS.md` | н/д | н/д | н/д | н/д |
-| Gemini CLI | Google Gemini (вход по аккаунту/API-ключ) | расширения, MCP, `GEMINI.md` | н/д | checkpointing, token caching | встроенный поиск Google | н/д |
-| Crush | Anthropic, OpenAI, Gemini, OpenRouter, Bedrock, локальные | MCP (http/stdio/sse), Claude Channels | н/д | сессии по проектам | н/д | LSP да; план н/д |
-| Aider | почти любой LLM, локальные | команды, `.aider.conf.yml`; MCP н/д | нет | git-коммиты, `/undo`, карта репозитория | `/web <url>` | LSP да |
-| Goose | много провайдеров, локальные (Ollama) | MCP (ядро), extensions, recipes | н/д | сессии, компакция | н/д | н/д |
-| Cline CLI | model-agnostic | MCP, plugins, skills | н/д | checkpoints | браузер/веб | план-режим да |
-| Qwen Code | Qwen + сторонние | MCP, Skills, hooks | да (SubAgents, Agent Teams) | Auto-Memory, сессии | веб через MCP-инструменты | LSP да; план да |
-| OpenHands | любой LLM | MCP, skills(?) | да | сессии в песочнице | браузер в песочнице | н/д |
-| Continue CLI | много провайдеров, локальные | MCP, rules, prompts | н/д | н/д | н/д | н/д |
-| Open Interpreter | low-cost модели | MCP, ACP, `.agents/skills`, `AGENTS.md` | н/д | н/д | QA-skill с браузером | н/д |
-| Reasonix | DeepSeek/OpenRouter и др. | MCP, skills (`runAs: subagent`) | да (через skills) | сессии, память | встроенный веб-поиск | план да |
-| San | model-agnostic | personas, skills, tools | да (субагенты, cross-session messaging) | resume/continue | н/д | н/д |
-| hax | llama.cpp first-class + облачные | плагинов нет (по замыслу), MCP | нет | сессии | н/д | нет |
-| Plandex | много моделей | н/д | автономные циклы | plan-first, diff-песочница, 2M-контекст | отладка через Chrome | н/д |
-| SWE-agent | любой LLM | н/д | н/д | н/д | н/д | н/д |
-| Kilo Code CLI | 100+ моделей | MCP, skills, Marketplace | orchestrator-режим | checkpointing | браузер | н/д |
-| Roo Code CLI | н/д | MCP | режимы (architect/code/debug/orchestrator) | checkpoints | н/д | н/д |
-| Kimi Code CLI | Kimi + сторонние | MCP, skills, hooks | да (`coder`, `explore`, `plan`) | сессии | н/д | н/д |
-| Mistral Vibe | Mistral | н/д | н/д | н/д | н/д | н/д |
-| Forge | 300+ моделей | MCP, skills, hooks, custom agents | н/д | resume, компакция | веб-инструменты | н/д |
-| Nanocoder | BYO: Ollama, OpenRouter, OpenAI-compatible | MCP, skills (commands, subagents, tools, triggers), hooks | да (skills) | checkpointing, `/resume` | н/д | н/д |
-| Letta Code | model-agnostic | skills, hooks, mods | да (general-purpose, forked, recall) | память/идентичность (stateful) | н/д | н/д |
-| gptme | много провайдеров, local-first | plugins, skills, lessons, MCP, ACP | субагент-планировщик | git-backed память, сжатие контекста | встроенные веб-инструменты | н/д |
-| Tau | Anthropic, Google, Mistral, OpenAI-compatible | skills, проектные инструкции | н/д | JSONL-сессии, resume/branch, компакция | н/д | н/д |
-| Octomind | hub/свои модели | MCP, sub-agents | да | сессии, daemon | веб-инструменты | н/д |
-| Tura | н/д | skills | н/д | task-scoped компакция | н/д | н/д |
-| OpenSquilla | несколько провайдеров, tier-routing | MCP, skills, memory, cron, channels | да | persistent memory | встроенный веб-поиск | н/д |
-| Trae Agent | multi-LLM | MCP | н/д | н/д | н/д | н/д |
-| grok-cli | xAI Grok | skills; MCP н/д | да (sub-agents по умолчанию) | checkpoints | X search + веб-поиск | н/д |
-| jcode | 40+ провайдеров, OAuth | MCP, skills | swarm-режим | память | браузер-автоматизация | н/д |
+| Агент | Провайдеры/локальные модели | Расширения (MCP/skills/hooks/плагины) | Субагенты/оркестрация | Сессии/память/компакция | Веб-поиск/чтение | Встроенный индекс кода/документов | LSP/план-режим |
+|---|---|---|---|---|---|---|---|
+| **we** | 4 адаптера (Anthropic Messages, OpenAI-compatible, Google GenAI, Ollama); облако+локально, без лимита моделей | prompt/MCP/skill + Go/Lua/Python (этап 3) | этап 4 (выбор модели субагентом) | JSONL, `we session`; fork/compact — далее | встроенные `web_search`/`web_fetch`, выкл. по умолчанию, `/web on\|off`, без API-ключей | да: `we idx` (AST-`sym`/`refs`, `docs`/`map`, автосвежий кэш; CLI + инструмент `idx` + MCP `we idx mcp`) | нет в 0.0.1 |
+| pi | `pi-ai`: OpenAI, Anthropic, Google, Bedrock…, локальные | extensions (TS/JS), skills, prompt templates, темы, пакеты npm/git; MCP — встроенное расширение | нет встроенных (расширениями) | JSONL-дерево, fork/clone/compact/export | внешнее расширение `web.ts`, выкл. по умолчанию | нет (grep/ripgrep, find/fd; внешние индексы — MCP) | LSP нет; план-режим расширением |
+| opencode | 75+ провайдеров, локальные | plugins, MCP, skills, агенты | да (`plan`/`general`) | SQLite | встроенные `websearch`/`webfetch` | нет (grep/ripgrep, glob; LSP) | LSP да; plan-агент да |
+| codewhale | 30+ (DeepSeek по умолчанию, OpenRouter, HF, Ollama, vLLM/SGLang) | MCP, skills, hooks, plugins, workflows | да (sub-agents, Fleets) | receipts, `/undo`/`/restore`, `/goal` | веб-доступ инструментами/MCP | нет (grep_files/file_search; LSP) | LSP н/д; режим Accept Edits |
+| Codex CLI | OpenAI (вход ChatGPT/API-ключ), OSS-провайдеры через конфигурацию | MCP, `AGENTS.md` | н/д | н/д | н/д | н/д | н/д |
+| Gemini CLI | Google Gemini (вход по аккаунту/API-ключ) | расширения, MCP, `GEMINI.md` | н/д | checkpointing, token caching | встроенный поиск Google | н/д | н/д |
+| Crush | Anthropic, OpenAI, Gemini, OpenRouter, Bedrock, локальные | MCP (http/stdio/sse), Claude Channels | н/д | сессии по проектам | н/д | н/д | LSP да; план н/д |
+| Aider | почти любой LLM, локальные | команды, `.aider.conf.yml`; MCP н/д | нет | git-коммиты, `/undo`, карта репозитория | `/web <url>` | частично (карта репозитория в контексте) | LSP да |
+| Goose | много провайдеров, локальные (Ollama) | MCP (ядро), extensions, recipes | н/д | сессии, компакция | н/д | н/д | н/д |
+| Cline CLI | model-agnostic | MCP, plugins, skills | н/д | checkpoints | браузер/веб | н/д | план-режим да |
+| Qwen Code | Qwen + сторонние | MCP, Skills, hooks | да (SubAgents, Agent Teams) | Auto-Memory, сессии | веб через MCP-инструменты | н/д | LSP да; план да |
+| OpenHands | любой LLM | MCP, skills(?) | да | сессии в песочнице | браузер в песочнице | н/д | н/д |
+| Continue CLI | много провайдеров, локальные | MCP, rules, prompts | н/д | н/д | н/д | н/д | н/д |
+| Open Interpreter | low-cost модели | MCP, ACP, `.agents/skills`, `AGENTS.md` | н/д | н/д | QA-skill с браузером | н/д | н/д |
+| Reasonix | DeepSeek/OpenRouter и др. | MCP, skills (`runAs: subagent`) | да (через skills) | сессии, память | встроенный веб-поиск | н/д | план да |
+| San | model-agnostic | personas, skills, tools | да (субагенты, cross-session messaging) | resume/continue | н/д | н/д | н/д |
+| hax | llama.cpp first-class + облачные | плагинов нет (по замыслу), MCP | нет | сессии | н/д | н/д | нет |
+| Plandex | много моделей | н/д | автономные циклы | plan-first, diff-песочница, 2M-контекст | отладка через Chrome | н/д | н/д |
+| SWE-agent | любой LLM | н/д | н/д | н/д | н/д | н/д | н/д |
+| Kilo Code CLI | 100+ моделей | MCP, skills, Marketplace | orchestrator-режим | checkpointing | браузер | н/д | н/д |
+| Roo Code CLI | н/д | MCP | режимы (architect/code/debug/orchestrator) | checkpoints | н/д | н/д | н/д |
+| Kimi Code CLI | Kimi + сторонние | MCP, skills, hooks | да (`coder`, `explore`, `plan`) | сессии | н/д | н/д | н/д |
+| Mistral Vibe | Mistral | н/д | н/д | н/д | н/д | н/д | н/д |
+| Forge | 300+ моделей | MCP, skills, hooks, custom agents | н/д | resume, компакция | веб-инструменты | н/д | н/д |
+| Nanocoder | BYO: Ollama, OpenRouter, OpenAI-compatible | MCP, skills (commands, subagents, tools, triggers), hooks | да (skills) | checkpointing, `/resume` | н/д | н/д | н/д |
+| Letta Code | model-agnostic | skills, hooks, mods | да (general-purpose, forked, recall) | память/идентичность (stateful) | н/д | н/д | н/д |
+| gptme | много провайдеров, local-first | plugins, skills, lessons, MCP, ACP | субагент-планировщик | git-backed память, сжатие контекста | встроенные веб-инструменты | н/д | н/д |
+| Tau | Anthropic, Google, Mistral, OpenAI-compatible | skills, проектные инструкции | н/д | JSONL-сессии, resume/branch, компакция | н/д | н/д | н/д |
+| Octomind | hub/свои модели | MCP, sub-agents | да | сессии, daemon | веб-инструменты | н/д | н/д |
+| Tura | н/д | skills | н/д | task-scoped компакция | н/д | н/д | н/д |
+| OpenSquilla | несколько провайдеров, tier-routing | MCP, skills, memory, cron, channels | да | persistent memory | встроенный веб-поиск | н/д | н/д |
+| Trae Agent | multi-LLM | MCP | н/д | н/д | н/д | н/д | н/д |
+| grok-cli | xAI Grok | skills; MCP н/д | да (sub-agents по умолчанию) | checkpoints | X search + веб-поиск | н/д | н/д |
+| jcode | 40+ провайдеров, OAuth | MCP, skills | swarm-режим | память | браузер-автоматизация | н/д | н/д |
+
+> Колонка «Встроенный индекс кода/документов»: `we`, pi, opencode, codewhale —
+> по `doc/ai/research/0021.we-idx-vs-analogs.md` (2026-12-22, разбор pi 1.10.0,
+> opencode v2.2.7, codewhale 0.10.4; персистентного индекса символов/секций у
+> них нет); у Aider — «карта репозитория» из строки 7.2 (частично); `н/д` —
+> в этом обзоре не проверялось.
 
 ### 7.3. Открытый исходный код: права, приватность, телеметрия
 
@@ -451,6 +457,12 @@ make features-pdf # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES-SHA
 - **Встроенные `web_search`/`web_fetch` без API-ключей и без расширения**,
   выключенные по умолчанию: у pi это внешнее расширение, у opencode и
   Gemini CLI — встроено, у Aider — `/web <url>`.
+- **Встроенный индекс рабочего пространства `we idx`:** персистентный
+  автосвежий индекс объявлений Go и разделов документации с CLI,
+  инструментом агента `idx` и stdio MCP-мостом `we idx mcp`; у
+  pi/opencode/codewhale — только живой `grep`/`find`/`glob`
+  (ripgrep/fd) и LSP-навигация, собственного индекса нет
+  (`doc/ai/research/0021.we-idx-vs-analogs.md`).
 - **Телеметрия отсутствует полностью:** у codewhale, Mistral Vibe,
   Octomind она включена по умолчанию, у Forge — включаемая, у pi —
   пакет контрактов `pi-telemetry`, у Nanocoder и Continue — заявлено
@@ -482,8 +494,9 @@ make features-pdf # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES-SHA
 2. Лицензии открытых лидеров — MIT/Apache-2.0; исключения: Crush
    (FSL-1.1-MIT), Plandex и Tura (AGPL-3.0), архивная линия Reasonix.
 3. Ниша `we` (Go + статический исполняемый файл + YAML + права `chat` +
-   обратимое маскирование PII + встроенные веб-инструменты + отсутствие
-   телеметрии) в обзоре не занята целиком; ближайшие по духу — codewhale
+   обратимое маскирование PII + встроенные веб-инструменты + встроенный
+   индекс кода/документов `we idx` + отсутствие телеметрии) в обзоре не
+   занята целиком; ближайшие по духу — codewhale
    (права/маскирование, но Rust и телеметрия по умолчанию) и Crush (Go,
    secret redaction, FSL).
 4. Основные разрывы `we` — зрелость, расширения, субагенты, LSP,
