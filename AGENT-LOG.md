@@ -2,6 +2,17 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 — Lua: таймауты и дорожная карта (D-160, 69ccab2)
+
+- SQLite, HTTP(S), webhook, WebSocket — обязательный этап 1, не реализация.
+  ADR-0047 (дополнения к запросу и компакции) предложен Автору.
+- До: TestLuaManifestTimeout и TestLuaNetworkInheritsCancellation падали.
+  После: go test -race ./pkg/ext -count=1, make lua-check, trace-check,
+  docs-i18n-check, blanklines-check успешны. CLI: we ext invoke вернул 1000
+  для одной секунды, we ext lint отклонил ноль (код 1).
+- make check: в общем дереве устарел FEATURES.pdf, в изолированной проверке
+  на базе d7402d5 — три замечания glossary-check в SPEC-I/T. Гейты не менялись.
+
 ## 2026-12-22 — BUG 0084: перенос строк и таблиц
 
 - Вне очереди по решению Автора. Требования eb23265, общий перенос
