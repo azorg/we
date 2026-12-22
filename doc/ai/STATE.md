@@ -176,6 +176,33 @@ TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-024` заблок
   `ask` 2/2 PASS (до фикса 0/3), `mask` 7.0 шага / 7 386 токенов (n=2;
   до фикса 13.7±6.4 / 14 520±11 755); `doc/ai/bugs/0075` — ИСПРАВЛЕН,
   протокол `doc/ai/qa/0043` §9.3/§9.4 обновлены.
+- `TD-028` В РАБОТЕ (план 0090, `D-130`): **S1** выполнен 2026-12-22 —
+  TUI-автодополнение и грамматика путей (`internal/tui/config_menu.go`):
+  вложенные листья предлагаются полным относительным точечным путём
+  (`redaction.markers.prefix`, `limits.bash-timeout-ms`, `output.level`,
+  `ui.lang`; 85 листьев), сегментная форма нормализуется в точечную
+  (`redaction markers prefix` → `redaction.markers.prefix`),
+  `unset <TAB>` покрывает вложенные листья; шаблонные листья (62)
+  раскрываются в конкретные экземпляры (провайдеры/модели, MCP-серверы,
+  провайдеры auth, trust-workspace, индексы правил) без литеральных
+  `<name>`/`<id>`/`<provider>`/`<workspace>`/`rules[]`; тупиков нет;
+  тесты `internal/tui/discoverability_test.go` (8 новых); S2–S6 впереди.
+- BUG 0076 ИСПРАВЛЕН (2026-12-22, по сообщению Автора «Я не вижу, что
+  значение ctx: меняется на футере в процессе работы»): `ctx:` в футере
+  TUI обновляется во время хода по `core.EventUsage` — заполненность =
+  контекст последнего вызова провайдера (дельта кумулятивного usage:
+  вход+выход, без суммирования по шагам; `internal/tui/tui.go`
+  `liveContext`/`noteLiveUsage`/`contextFillTokens`/`contextEstimate`),
+  в покое/`picker`/approval/redaction — по закоммиченной истории как
+  раньше; регресс-тесты `internal/tui/footer_ctx_live_test.go`
+  (`TestFooterCtxUpdatesWhileBusyFromUsageEvents`,
+  `TestContextFillTokensUsesLatestCallDelta`,
+  `TestFooterCtxIdleAndPromptStatesIgnoreLiveValue`; ДО фикса в worktree
+  HEAD `82d1197` `ctx:` был заморожен `0.8%` → `0.8%`, ПОСЛЕ
+  `0.8%` → `3.9%` → `7.0%`); SPEC `REQ-TUI-029`/`SPEC-T` §2.1.6/5.7,
+  руководство RU/EN, `doc/ai/bugs/0076`; контракты/DTO ядра не менялись;
+  остаточный риск: кэшированные токены (`cache_read`) в `core.Usage` не
+  переносятся, итог после хода считается по истории (см. §7.3 BUG 0076).
 - `TD-017` ЗАКРЫТ (2026-12-22, план 0087 Фазы 3b–4; протокол
   `doc/ai/qa/0043` §9): redaction-сессия 3b — 45 прогонов `we` (5 задач ×
   3 повтора × 3 политики `send`/`mask`/`ask`) в изолированных

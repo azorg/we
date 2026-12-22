@@ -9,8 +9,10 @@ import (
 	"strings"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/pkg/menu"
+	"github.com/azorg/we/pkg/trust"
 )
 
 // configMenuState holds the active interactive /config tree session.
@@ -234,25 +236,89 @@ func matchTemplateChild(id, seg string) bool {
 	return false
 }
 
-func matchNodeSegments(n *menu.Node, segs []string) *menu.Node {
+func isConfigTemplateID(id string) bool {
+	return (strings.HasPrefix(id, "<") && strings.HasSuffix(id, ">")) || strings.HasSuffix(id, "[]")
+}
+
+func templatePlaceholder(id string) string {
+	if strings.HasPrefix(id, "<") && strings.HasSuffix(id, ">") {
+		return strings.TrimSuffix(strings.TrimPrefix(id, "<"), ">")
+	}
+	return ""
+}
+
+func resolveConfigSegments(n *menu.Node, segs []string) (*menu.Node, map[string]string) {
 	if n == nil {
-		return nil
+		return nil, nil
 	}
 	if len(segs) == 0 {
-		return n
+		return n, map[string]string{}
 	}
 	for _, child := range n.Children {
-		if !matchTemplateChild(child.ID, segs[0]) {
+		if isConfigTemplateID(child.ID) {
+			for k := 1; k <= len(segs); k++ {
+				seg := strings.Join(segs[:k], ".")
+				if !matchTemplateChild(child.ID, seg) {
+					continue
+				}
+				if k == len(segs) {
+					ctx := map[string]string{}
+					if name := templatePlaceholder(child.ID); name != "" {
+						ctx[name] = seg
+					}
+					return child, ctx
+				}
+				if resolved, ctx := resolveConfigSegments(child, segs[k:]); resolved != nil {
+					if name := templatePlaceholder(child.ID); name != "" {
+						if ctx == nil {
+							ctx = map[string]string{}
+						}
+						ctx[name] = seg
+					}
+					return resolved, ctx
+				}
+			}
+			continue
+		}
+		if child.ID != segs[0] {
 			continue
 		}
 		if len(segs) == 1 {
-			return child
+			return child, map[string]string{}
 		}
-		if res := matchNodeSegments(child, segs[1:]); res != nil {
-			return res
+		if resolved, ctx := resolveConfigSegments(child, segs[1:]); resolved != nil {
+			return resolved, ctx
 		}
 	}
-	return nil
+	return nil, nil
+}
+
+func matchNodeSegments(n *menu.Node, segs []string) *menu.Node {
+	resolved, _ := resolveConfigSegments(n, segs)
+	return resolved
+}
+
+// resolveConfigNode resolves a branch-relative concrete path against the
+// schema tree and returns the matched template values by placeholder name.
+func resolveConfigNode(tree *menu.Tree, branch, rel string) (*menu.Node, map[string]string) {
+	if tree == nil {
+		return nil, nil
+	}
+	node, err := tree.Find(branch)
+	if err != nil || node == nil {
+		return nil, nil
+	}
+	rel = strings.TrimSpace(rel)
+	if rel == "" {
+		return node, map[string]string{}
+	}
+	segs := strings.Split(rel, ".")
+	for _, seg := range segs {
+		if seg == "" {
+			return nil, nil
+		}
+	}
+	return resolveConfigSegments(node, segs)
 }
 
 // nodeForConfigPath finds an exact tree node or matches a concrete path
@@ -269,11 +335,8 @@ func nodeForConfigPath(tree *menu.Tree, path string) *menu.Node {
 	if !ok {
 		return nil
 	}
-	node, err := tree.Find(branch)
-	if err != nil || node == nil {
-		return nil
-	}
-	return matchNodeSegments(node, strings.Split(rest, "."))
+	node, _ := resolveConfigNode(tree, branch, rest)
+	return node
 }
 
 // isSensitiveConfigPath reports whether a concrete path names a secret leaf.
@@ -1089,9 +1152,10 @@ func (s *session) handleFileCommand(branch string, args []string) string {
 			}
 			return "error: usage: /" + name + " unset <path>"
 		}
-		return s.configUnset(branch + ":" + strings.TrimSpace(args[1]))
+		return s.configUnset(branch + ":" + strings.Join(args[1:], "."))
 	}
-	if branch == config.BranchConfig && (isConfigBranch(first) || first == "redaction") {
+	if branch == config.BranchConfig && (isConfigBranch(first) ||
+		(first == "redaction" && !configSegmentPathResolvable(config.BuildMenuTree(), config.BranchConfig, args))) {
 		return s.handleRetiredBranchCommand(first)
 	}
 	if branch == config.BranchConfig {
@@ -1131,11 +1195,60 @@ func (s *session) handleFileCommand(branch string, args []string) string {
 		return fmt.Sprintf("error: /%s %s: the %s verb is not supported (ADR-0034); use /%s <path> [<value>] (reset: /%s unset <path>)",
 			name, first, first, name, name)
 	}
-	path := branch + ":" + strings.TrimSpace(args[0])
-	if len(args) == 1 {
+	relPath, rest := s.normalizeFileCommandPath(branch, args)
+	path := branch + ":" + relPath
+	if len(rest) == 0 {
 		return s.configGet(path)
 	}
-	return s.configSetDirect(path, strings.Join(args[1:], " "))
+	return s.configSetDirect(path, strings.Join(rest, " "))
+}
+
+// configSegmentPathResolvable reports whether a space-separated segment
+// spelling names a concrete path in the branch schema (for example
+// "redaction markers prefix" -> "redaction.markers.prefix").
+func configSegmentPathResolvable(tree *menu.Tree, branch string, args []string) bool {
+	for n := len(args); n >= 2; n-- {
+		candidate := strings.Join(args[:n], ".")
+		if node, _ := resolveConfigNode(tree, branch, candidate); node != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// normalizeFileCommandPath maps the canonical dotted path or a space-separated
+// segment path to the concrete branch-relative path accepted by MenuSource,
+// preserving the remaining arguments as the value.
+func (s *session) normalizeFileCommandPath(branch string, args []string) (string, []string) {
+	if len(args) == 0 {
+		return "", nil
+	}
+	tree := config.BuildMenuTree()
+	src := s.configSource()
+	resolve := func(leafOnly bool) (string, []string, bool) {
+		for n := len(args); n >= 1; n-- {
+			candidate := strings.TrimSpace(strings.Join(args[:n], "."))
+			if candidate == "" {
+				continue
+			}
+			node, _ := resolveConfigNode(tree, branch, candidate)
+			if node == nil || (leafOnly && node.Kind != menu.KindOption) {
+				continue
+			}
+			if _, err := src.base.Get(branch + ":" + candidate); err != nil {
+				continue
+			}
+			return candidate, args[n:], true
+		}
+		return "", nil, false
+	}
+	if candidate, rest, ok := resolve(true); ok {
+		return candidate, rest
+	}
+	if candidate, rest, ok := resolve(false); ok {
+		return candidate, rest
+	}
+	return strings.TrimSpace(args[0]), args[1:]
 }
 
 // fileOperationNode reports whether the token names an operation node of the
@@ -1761,10 +1874,367 @@ func (s *session) runTUIConfigAction(src *tuiConfigSource, path string, args []s
 	}
 }
 
+type configCompletionLeaf struct {
+	rel  string
+	node *menu.Node
+}
+
+// configCompletionData holds the concrete template instances known to the
+// current session, used to expand schema template paths (<name>, <id>,
+// <provider>, <workspace>, rules[]) into executable concrete paths.
+type configCompletionData struct {
+	providers               map[string][]string
+	providerNames           []string
+	mcpServers              []string
+	authProviders           []string
+	trustWorkspaces         []string
+	permissionWorkspaces    []string
+	permissionUserCount     int
+	permissionProjectCounts map[string]int
+}
+
+func uniqueSortedStrings(in []string) []string {
+	seen := map[string]bool{}
+	out := make([]string, 0, len(in))
+	for _, raw := range in {
+		v := strings.TrimSpace(raw)
+		if v == "" || seen[v] {
+			continue
+		}
+		seen[v] = true
+		out = append(out, v)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func newConfigCompletionData(s *session, base *config.MenuSource) *configCompletionData {
+	d := &configCompletionData{
+		providers:               map[string][]string{},
+		permissionProjectCounts: map[string]int{},
+	}
+	addProviders := func(cfg config.Config) {
+		for name, provider := range cfg.Providers {
+			models, ok := d.providers[name]
+			if !ok {
+				models = []string{}
+			}
+			seen := map[string]bool{}
+			for _, id := range models {
+				seen[id] = true
+			}
+			for id := range provider.Models {
+				if !seen[id] {
+					models = append(models, id)
+					seen[id] = true
+				}
+			}
+			sort.Strings(models)
+			d.providers[name] = models
+		}
+	}
+	if base != nil && base.Service() != nil {
+		if cfg, err := base.Service().Load(); err == nil {
+			addProviders(cfg)
+		}
+	}
+	if s != nil {
+		addProviders(s.cfg)
+	}
+	for name := range d.providers {
+		d.providerNames = append(d.providerNames, name)
+	}
+	d.providerNames = uniqueSortedStrings(d.providerNames)
+	if base != nil {
+		if choices, err := base.Choices("mcp:servers"); err == nil {
+			for _, ch := range choices {
+				d.mcpServers = append(d.mcpServers, ch.Value)
+			}
+		}
+	}
+	d.mcpServers = uniqueSortedStrings(d.mcpServers)
+	dir := config.DefaultDir()
+	if base != nil && base.Service() != nil && strings.TrimSpace(base.Service().Dir) != "" {
+		dir = base.Service().Dir
+	}
+	if rows, err := config.AuthStatus(dir); err == nil {
+		for _, row := range rows {
+			d.authProviders = append(d.authProviders, row.Provider)
+		}
+	}
+	d.authProviders = append(d.authProviders, d.providerNames...)
+	d.authProviders = uniqueSortedStrings(d.authProviders)
+	if entries, err := trust.List(dir); err == nil {
+		for _, entry := range entries {
+			d.trustWorkspaces = append(d.trustWorkspaces, entry.Path)
+		}
+	}
+	if s != nil && strings.TrimSpace(s.opts.WorkDir) != "" {
+		ws := strings.TrimSpace(s.opts.WorkDir)
+		if canon, err := trust.Canonical(ws); err == nil && canon != "" {
+			ws = canon
+		}
+		d.trustWorkspaces = append(d.trustWorkspaces, ws)
+	}
+	d.trustWorkspaces = uniqueSortedStrings(d.trustWorkspaces)
+	if s != nil {
+		if svc, err := perm.NewService(dir, s.opts.WorkDir); err == nil && svc != nil {
+			if entries, lerr := svc.List(); lerr == nil {
+				for _, entry := range entries {
+					if entry.Scope == perm.User {
+						d.permissionUserCount++
+					}
+					if entry.Scope == perm.Project && entry.Workspace == svc.Workspace {
+						d.permissionProjectCounts[svc.Workspace]++
+					}
+				}
+			}
+			if strings.TrimSpace(svc.Workspace) != "" {
+				d.permissionWorkspaces = append(d.permissionWorkspaces, svc.Workspace)
+			}
+		}
+	}
+	d.permissionWorkspaces = uniqueSortedStrings(d.permissionWorkspaces)
+	return d
+}
+
+func configContextValue(ctx map[string]string, key string) string {
+	if ctx == nil {
+		return ""
+	}
+	return ctx[key]
+}
+
+func configChildContext(ctx map[string]string, name *menu.Node, seg string) map[string]string {
+	placeholder := templatePlaceholder(name.ID)
+	if placeholder == "" {
+		return ctx
+	}
+	out := make(map[string]string, len(ctx)+1)
+	for k, v := range ctx {
+		out[k] = v
+	}
+	out[placeholder] = seg
+	return out
+}
+
+func validCompletionSegment(seg string) bool {
+	if seg == "" || strings.ContainsAny(seg, " \t\r\n") {
+		return false
+	}
+	return !strings.ContainsAny(seg, "<>") && !strings.Contains(seg, "[]")
+}
+
+func (d *configCompletionData) templateInstances(n *menu.Node, ctx map[string]string) []string {
+	if n == nil {
+		return nil
+	}
+	switch n.Path {
+	case "models:providers.<name>":
+		return append([]string(nil), d.providerNames...)
+	case "models:providers.<name>.models.<id>":
+		return append([]string(nil), d.providers[configContextValue(ctx, "name")]...)
+	case "mcp:servers.<name>":
+		return append([]string(nil), d.mcpServers...)
+	case "auth:entries.<provider>":
+		return append([]string(nil), d.authProviders...)
+	case "trust:decisions.<workspace>":
+		return append([]string(nil), d.trustWorkspaces...)
+	case "permissions:projects.<workspace>":
+		return append([]string(nil), d.permissionWorkspaces...)
+	default:
+		return nil
+	}
+}
+
+func (d *configCompletionData) childSegments(n *menu.Node, ctx map[string]string) []string {
+	if n == nil {
+		return nil
+	}
+	if strings.HasPrefix(n.ID, "<") && strings.HasSuffix(n.ID, ">") {
+		return d.templateInstances(n, ctx)
+	}
+	if strings.HasSuffix(n.ID, "[]") {
+		count := 0
+		switch n.Path {
+		case "permissions:user.rules[]":
+			count = d.permissionUserCount
+		case "permissions:projects.<workspace>.rules[]":
+			count = d.permissionProjectCounts[configContextValue(ctx, "workspace")]
+		}
+		prefix := strings.TrimSuffix(n.ID, "[]")
+		out := make([]string, 0, count)
+		for i := 0; i < count; i++ {
+			out = append(out, fmt.Sprintf("%s[%d]", prefix, i))
+		}
+		return out
+	}
+	return []string{n.ID}
+}
+
+func (d *configCompletionData) collectLeaves(node *menu.Node, rel string, ctx map[string]string, out *[]configCompletionLeaf) {
+	if node == nil {
+		return
+	}
+	for _, ch := range node.Children {
+		if ch.Kind == menu.KindOperation {
+			continue
+		}
+		for _, seg := range d.childSegments(ch, ctx) {
+			if !validCompletionSegment(seg) {
+				continue
+			}
+			nextRel := seg
+			if rel != "" {
+				nextRel = rel + "." + seg
+			}
+			nextCtx := configChildContext(ctx, ch, seg)
+			switch ch.Kind {
+			case menu.KindOption:
+				*out = append(*out, configCompletionLeaf{rel: nextRel, node: ch})
+			case menu.KindSection, menu.KindBranch, menu.KindCollection:
+				d.collectLeaves(ch, nextRel, nextCtx, out)
+			}
+		}
+	}
+}
+
+func configNodeCompletionDesc(n *menu.Node) string {
+	if n == nil {
+		return ""
+	}
+	if n.Description != "" {
+		return n.Description
+	}
+	return n.Title
+}
+
+func (d *configCompletionData) leafItems(node *menu.Node, rel string, ctx map[string]string) []completionItem {
+	var leaves []configCompletionLeaf
+	d.collectLeaves(node, rel, ctx, &leaves)
+	out := make([]completionItem, 0, len(leaves))
+	seen := map[string]bool{}
+	for _, leaf := range leaves {
+		value := leaf.rel
+		if rel != "" {
+			value = strings.TrimPrefix(leaf.rel, rel+".")
+		}
+		if value == "" || seen[value] {
+			continue
+		}
+		seen[value] = true
+		out = append(out, commandItem(value, configNodeCompletionDesc(leaf.node)))
+	}
+	return out
+}
+
+func (d *configCompletionData) sectionContextKnown(node *menu.Node, ctx map[string]string) bool {
+	if node == nil {
+		return true
+	}
+	switch {
+	case strings.HasPrefix(node.Path, "models:providers."):
+		name := configContextValue(ctx, "name")
+		models, ok := d.providers[name]
+		if !ok {
+			return false
+		}
+		if strings.Contains(node.Path, "<id>") {
+			id := configContextValue(ctx, "id")
+			for _, model := range models {
+				if model == id {
+					return true
+				}
+			}
+			return false
+		}
+	case strings.HasPrefix(node.Path, "mcp:servers."):
+		name := configContextValue(ctx, "name")
+		for _, server := range d.mcpServers {
+			if server == name {
+				return true
+			}
+		}
+		return false
+	}
+	return true
+}
+
+func (d *configCompletionData) sectionItems(base *config.MenuSource, branch string, node *menu.Node, rel string, ctx map[string]string) []completionItem {
+	if !d.sectionContextKnown(node, ctx) {
+		return nil
+	}
+	out := d.leafItems(node, rel, ctx)
+	seen := map[string]bool{}
+	for _, item := range out {
+		seen[item.Value] = true
+	}
+	for _, ch := range node.Children {
+		if ch.Kind == menu.KindOperation || ch.Kind == menu.KindOption {
+			continue
+		}
+		for _, seg := range d.childSegments(ch, ctx) {
+			if !validCompletionSegment(seg) || seen[seg] {
+				continue
+			}
+			nextRel := seg
+			if rel != "" {
+				nextRel = rel + "." + seg
+			}
+			nextCtx := configChildContext(ctx, ch, seg)
+			var leaves []configCompletionLeaf
+			d.collectLeaves(ch, nextRel, nextCtx, &leaves)
+			if len(leaves) == 0 || base == nil {
+				continue
+			}
+			if _, err := base.Get(branch + ":" + nextRel); err != nil {
+				continue
+			}
+			seen[seg] = true
+			out = append(out, commandItem(seg, configNodeCompletionDesc(ch)))
+		}
+	}
+	return out
+}
+
+func (s *session) configRootCompletionItems(tree *menu.Tree, base *config.MenuSource, branch string) []completionItem {
+	node, err := tree.Find(branch)
+	if err != nil || node == nil {
+		return nil
+	}
+	data := newConfigCompletionData(s, base)
+	var out []completionItem
+	seen := map[string]bool{}
+	add := func(item completionItem) {
+		if item.Value == "" || seen[item.Value] {
+			return
+		}
+		seen[item.Value] = true
+		out = append(out, item)
+	}
+	for _, ch := range node.Children {
+		if ch.Kind == menu.KindOperation {
+			add(commandItem(ch.ID, configNodeCompletionDesc(ch)))
+		}
+	}
+	var leaves []configCompletionLeaf
+	data.collectLeaves(node, "", map[string]string{}, &leaves)
+	for _, leaf := range leaves {
+		if branch == config.BranchConfig && leaf.rel == "models" {
+			// config:models collides with the retired models branch hint (S2).
+			continue
+		}
+		add(commandItem(leaf.rel, configNodeCompletionDesc(leaf.node)))
+	}
+	add(commandItem("unset", "reset an option to its default"))
+	return out
+}
+
 // completeConfigArgs returns live completions for /config arguments routed
 // through the schema tree and MenuSource choices.
 // completeFileArgs completes arguments of a per-file command (ADR-0034):
-// operations of the branch, branch-relative leaf paths and option values.
+// operations of the branch, branch-relative concrete leaf paths and option
+// values.
 func (s *session) completeFileArgs(branch string, prior []string) []completionItem {
 	tree := config.BuildMenuTree()
 	base := newTUIConfigBase(s)
@@ -1776,14 +2246,12 @@ func (s *session) completeFileArgs(branch string, prior []string) []completionIt
 		return nil
 	}
 	if len(prior) == 0 {
-		out := configChildItems(node)
-		out = append(out, commandItem("unset", "reset an option to its default"))
-		return out
+		return s.configRootCompletionItems(tree, base, branch)
 	}
 	first := strings.ToLower(strings.TrimSpace(prior[0]))
 	if first == "unset" {
 		if len(prior) == 1 {
-			return unsetLeafItems(branch)
+			return s.unsetLeafItems(branch)
 		}
 		return nil
 	}
@@ -1814,26 +2282,18 @@ func (s *session) completeFileArgs(branch string, prior []string) []completionIt
 			return nil
 		}
 	}
-	cur := node
-	for _, tok := range prior {
-		var child *menu.Node
-		for _, ch := range cur.Children {
-			if strings.EqualFold(ch.ID, tok) {
-				child = ch
-				break
-			}
+	rel := strings.Join(prior, ".")
+	cur, ctx := resolveConfigNode(tree, branch, rel)
+	if cur == nil {
+		if len(prior) == 1 {
+			return s.configChoiceItems(base, branch+":"+prior[0])
 		}
-		if child == nil {
-			if len(prior) == 1 {
-				return s.configChoiceItems(base, cur.Path+":"+tok)
-			}
-			return nil
-		}
-		cur = child
+		return nil
 	}
 	switch cur.Kind {
 	case menu.KindOption, menu.KindSelection, menu.KindCollection:
-		if choices, err := base.Choices(cur.Path); err == nil && len(choices) > 0 {
+		concrete := branch + ":" + rel
+		if choices, cerr := base.Choices(concrete); cerr == nil && len(choices) > 0 {
 			out := make([]completionItem, 0, len(choices))
 			for _, ch := range choices {
 				desc := ch.Description
@@ -1858,7 +2318,8 @@ func (s *session) completeFileArgs(branch string, prior []string) []completionIt
 	case menu.KindOperation:
 		return configOperationArgItems(branch, cur.ID, len(prior))
 	default:
-		return configChildItems(cur)
+		data := newConfigCompletionData(s, base)
+		return data.sectionItems(base, branch, cur, rel, ctx)
 	}
 }
 
@@ -1901,11 +2362,11 @@ func (s *session) completeRedactionArgs(prior []string) []completionItem {
 	return nil
 }
 
-// unsetLeafItems returns the leaves that /<branch> unset accepts: the flat
+// unsetLeafItems returns the leaves that /<branch> unset accepts: the
 // config.yaml option keys for /config and the concrete option leaves of the
-// branch for the other per-file commands. Operations, sections and template
-// paths (<name>, <workspace>, rules[]) are never offered.
-func unsetLeafItems(branch string) []completionItem {
+// branch for the other per-file commands. Operations, sections and literal
+// template paths (<name>, <workspace>, rules[]) are never offered.
+func (s *session) unsetLeafItems(branch string) []completionItem {
 	tree := config.BuildMenuTree()
 	if branch == config.BranchConfig {
 		keys := config.ConfigOptionKeys()
@@ -1928,20 +2389,18 @@ func unsetLeafItems(branch string) []completionItem {
 	if err != nil || node == nil {
 		return nil
 	}
-	var out []completionItem
-	for _, path := range tree.Paths() {
-		if !strings.HasPrefix(path, branch+":") || strings.ContainsAny(path, "<>[]") {
+	base := newTUIConfigBase(s)
+	data := newConfigCompletionData(s, base)
+	var leaves []configCompletionLeaf
+	data.collectLeaves(node, "", map[string]string{}, &leaves)
+	out := make([]completionItem, 0, len(leaves))
+	seen := map[string]bool{}
+	for _, leaf := range leaves {
+		if leaf.rel == "" || seen[leaf.rel] {
 			continue
 		}
-		leaf, lerr := tree.Find(path)
-		if lerr != nil || leaf == nil || leaf.Kind != menu.KindOption {
-			continue
-		}
-		desc := leaf.Description
-		if desc == "" {
-			desc = leaf.Title
-		}
-		out = append(out, commandItem(strings.TrimPrefix(path, branch+":"), desc))
+		seen[leaf.rel] = true
+		out = append(out, commandItem(leaf.rel, configNodeCompletionDesc(leaf.node)))
 	}
 	return out
 }

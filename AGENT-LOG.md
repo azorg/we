@@ -2,6 +2,73 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — TD-028 S1: TUI-автодополнение вложенных и шаблонных листьев конфигурации (план 0090)
+
+- Срез S1 плана 0090 (`TD-028`, `INV-CFG-002`, `REQ-TUI-037`).
+- `internal/tui/config_menu.go`: корневое автодополнение `/<branch>`
+  предлагает полные относительные точечные пути листьев (85 вложенных +
+  плоские), `unset <TAB>` покрывает вложенные; сегментная форма
+  нормализуется в точечную (`redaction markers prefix` →
+  `redaction.markers.prefix`) через `MenuSource.Get`; шаблонные листья
+  (62) раскрываются в конкретные экземпляры (провайдеры/модели, MCP-
+  серверы, провайдеры auth, trust-workspace, индексы правил), литеральные
+  `<name>`/`<id>`/`<provider>`/`<workspace>`/`rules[]` не предлагаются;
+  неизвестные model/mcp-экземпляры не дают полей-тупиков.
+- Тесты: `TestConfigNestedLeafCompletionDottedPath`,
+  `TestConfigNestedLeafSegmentSetAndUnset`,
+  `TestConfigUnsetNestedLeafCompletion`,
+  `TestTemplateCompletionConcreteInstancesNoLiterals`,
+  `TestTemplateSectionCompletionConcreteInstances`,
+  `TestConfigCompletionChainReachesWorkingLeaf`,
+  `TestAllOfferedLeafCompletionsAreExecutable`,
+  `TestUnknownTemplateInstancesDoNotOfferDeadEnds`
+  (`internal/tui/discoverability_test.go`).
+- Проверки: `go test ./internal/tui ./internal/config ./pkg/menu
+  -count=1` — PASS; гейты `blanklines-check commands-check
+  command-map-check docs-i18n-check trace-check confdocs-check
+  code-docrefs man-check readme-check parity` — PASS.
+- План 0090 — статус В РАБОТЕ (S1 выполнен); S2–S6 впереди. Push — не
+  выполнялся субагентом (оркестратор).
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — BUG 0076 исправлен: `ctx:` в футере обновляется во время работы агента
+
+- Указание Автора: «Я не вижу, что значение ctx: меняется на футере в
+  процессе работы» — заведён BUG `0076`
+  (`doc/ai/bugs/0076.footer-ctx-not-updated-live.md`), приоритет P2.
+- Первопричина: `contextEstimate()` (`internal/tui/tui.go:3072`) считал
+  только символы `s.history`, а `s.history` заменяется лишь по завершении
+  хода (`tui.go:1597,1607`); единственное live-событие о контексте
+  `core.EventUsage` (`tui.go:1334`) обновляло только `liveUsage`
+  (`cost:`), поэтому `ctx:` был заморожен на весь ход.
+- Исправление (`internal/tui/tui.go`, контракты/DTO не менялись):
+  поле `liveContext` — заполненность контекста последнего вызова
+  провайдера в текущем ходе; `noteLiveUsage`/`contextFillTokens` берут
+  дельту кумулятивного `core.EventUsage` (вход+выход одного вызова,
+  fallback — дельта `TotalTokens`), поэтому шаги хода не суммируются;
+  `contextEstimate()` в состоянии `busy` берёт `max(история, liveContext)`,
+  в покое/`picker`/approval/redaction — только закоммиченную историю
+  (поведение не изменилось); `liveContext` сбрасывается в `startExec` и
+  `finishExec`.
+- Регресс-тесты `internal/tui/footer_ctx_live_test.go`:
+  `TestFooterCtxUpdatesWhileBusyFromUsageEvents` (ход с фейковым
+  `Executor` и двумя `core.EventUsage`: `0.8%` → `3.9%` → `7.0%` в
+  полном/компактном футере, fit-or-drop в 40 колонок, итог `7.0%/128K`
+  после `finishExec`, `liveContext == 0`),
+  `TestContextFillTokensUsesLatestCallDelta`,
+  `TestFooterCtxIdleAndPromptStatesIgnoreLiveValue`. ДО фикса (worktree
+  HEAD `82d1197`, `TestPre0076` на существующем API):
+  `before=0.8%/128K step1=0.8%/128K step2=0.8%/128K`; ПОСЛЕ —
+  `0.8%` → `3.9%` → `7.0%`.
+- Документы: `REQ-TUI-029` (`doc/SPEC/SPEC.md`) и `SPEC-T` §2.1.6/§5.7 —
+  `ctx:` = контекст последнего запроса, MUST обновляться по мере
+  поступления usage во время работы; `TRACE-MAP.tsv`/`TRACE.tsv`
+  (`make trace`); руководство RU/EN (`manual.{ru,en}.md`).
+- Проверено: `go test ./internal/tui ./internal/core -count=1` PASS;
+  `gofmt -l -s internal pkg cmd tools` — пусто; док-гейты PASS.
+  Параллельные правки дерева (`internal/tui/config_menu.go`,
+  `internal/tui/discoverability_test.go`, `agents/STATUS`,
+  `doc/ai/index/PACKAGES.txt`, `doc/loop-prompt.md`) не тронуты.
+
 ## 2026-12-22 [Вт] (AI-ассистент) <session-docs> — FEATURES §7.2: колонка «Встроенный индекс кода/документов» (номинация `we idx`) в сравнении с другими агентами
 
 - Указание Автора: «Мне кажется нужно в таблицу сравнения we с другими

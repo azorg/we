@@ -11,6 +11,8 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/menu"
+	"github.com/azorg/we/pkg/trust"
 )
 
 func completionValues(s *session, text string) map[string]bool {
@@ -623,6 +625,424 @@ func TestPermissionOperationPickersInteractive(t *testing.T) {
 	}
 	if out := s2.handleCommand("/permissions revoke write"); !strings.Contains(out, "rules removed: 1") {
 		t.Fatalf("explicit /permissions revoke = %q", out)
+	}
+}
+
+func completionList(s *session, text string) []completionItem {
+	s.editBuffer = []rune(text)
+	s.cursor = len(s.editBuffer)
+	s.stopCompletionCycle()
+	return s.computeCompletions()
+}
+
+func assertNoLiteralTemplateTokens(t *testing.T, label string, items []completionItem) {
+	t.Helper()
+	forbidden := map[string]bool{
+		"<name>": true, "<id>": true, "<provider>": true, "<workspace>": true, "rules[]": true,
+	}
+	for _, item := range items {
+		if forbidden[item.Value] {
+			t.Errorf("%s offers literal template token %q", label, item.Value)
+		}
+		if strings.ContainsAny(item.Value, "<>") || strings.Contains(item.Value, "[]") {
+			t.Errorf("%s offers placeholder-like completion %q", label, item.Value)
+		}
+	}
+}
+
+// TestConfigNestedLeafCompletionDottedPath covers S1/INV-CFG-002: every
+// nested config.yaml leaf is offered by /config completion as its full dotted
+// relative path and accepted by the handler, including space-separated
+// segment normalization. Representative roots cover all schema groups.
+func TestConfigNestedLeafCompletionDottedPath(t *testing.T) {
+	groups := map[string]string{
+		"redaction":     "redaction.markers.prefix",
+		"limits":        "limits.bash-timeout-ms",
+		"sessions":      "sessions.dir",
+		"retry":         "retry.enabled",
+		"compaction":    "compaction.reserve-tokens",
+		"extensions":    "extensions.dir",
+		"output":        "output.level",
+		"terminal":      "terminal.showImages",
+		"timeout":       "timeout.requestMs",
+		"branchSummary": "branchSummary.enabled",
+		"paths":         "paths.extensionDir",
+		"tools":         "tools.defaultTools",
+		"images":        "images.autoResize",
+		"markdown":      "markdown.mermaid",
+		"ui":            "ui.lang",
+	}
+	root := completionValues(setupTestSession(t), "/config ")
+	for group, path := range groups {
+		if !root[path] {
+			t.Errorf("config completion missing dotted path %q for group %q", path, group)
+		}
+		s := setupTestSession(t)
+		dotted := s.handleCommand("/config " + path)
+		if strings.Contains(dotted, "error:") || !strings.Contains(dotted, "config:"+path+"=") {
+			t.Errorf("/config %s = %q, want readable dotted leaf", path, dotted)
+		}
+		// Space-separated segment spelling is normalized to the same path.
+		segment := s.handleCommand("/config " + strings.ReplaceAll(path, ".", " "))
+		if strings.Contains(segment, "error:") || !strings.Contains(segment, "config:"+path+"=") {
+			t.Errorf("/config %s = %q, want normalized segment acceptance", strings.ReplaceAll(path, ".", " "), segment)
+		}
+	}
+	tree := config.BuildMenuTree()
+	nested := 0
+	for _, path := range tree.Paths() {
+		if !strings.HasPrefix(path, config.BranchConfig+":") {
+			continue
+		}
+		node, err := tree.Find(path)
+		if err != nil || node == nil || node.Kind != menu.KindOption {
+			continue
+		}
+		rel := strings.TrimPrefix(path, config.BranchConfig+":")
+		if !strings.Contains(rel, ".") {
+			continue
+		}
+		nested++
+		if !root[rel] {
+			t.Errorf("/config completion missing nested leaf dotted path %q", rel)
+		}
+	}
+	if nested != 85 {
+		t.Errorf("nested config leaves = %d, want 85", nested)
+	}
+	assertNoLiteralTemplateTokens(t, "/config completion", completionList(setupTestSession(t), "/config "))
+}
+
+func TestConfigNestedLeafSegmentSetAndUnset(t *testing.T) {
+	s := setupTestSession(t)
+	if out := s.handleCommand("/config limits bash-timeout-ms 45000"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "applied: config:limits.bash-timeout-ms=45000") {
+		t.Errorf("segment set limits.bash-timeout-ms = %q", out)
+	}
+	if out := s.handleCommand("/config redaction markers enabled false"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "applied: config:redaction.markers.enabled=false") {
+		t.Errorf("segment set redaction.markers.enabled = %q", out)
+	}
+	if out := s.handleCommand("/config unset limits bash-timeout-ms"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "unset: config:limits.bash-timeout-ms") {
+		t.Errorf("segment unset limits.bash-timeout-ms = %q", out)
+	}
+	if out := s.handleCommand("/config unset redaction markers enabled"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "unset: config:redaction.markers.enabled") {
+		t.Errorf("segment unset redaction.markers.enabled = %q", out)
+	}
+}
+
+func TestConfigUnsetNestedLeafCompletion(t *testing.T) {
+	s := setupTestSession(t)
+	values := completionValues(s, "/config unset ")
+	keys := config.ConfigOptionKeys()
+	if len(values) != len(keys) {
+		t.Fatalf("/config unset completions = %d, want %d", len(values), len(keys))
+	}
+	nested := 0
+	for _, key := range keys {
+		if !values[key] {
+			t.Errorf("/config unset completion missing leaf %q", key)
+		}
+		if strings.Contains(key, ".") {
+			nested++
+		}
+	}
+	if nested != 85 {
+		t.Errorf("/config unset nested leaves = %d, want 85", nested)
+	}
+	items := completionList(s, "/config unset ")
+	assertNoLiteralTemplateTokens(t, "/config unset completion", items)
+	for _, item := range items {
+		if item.Value == "show" || item.Value == "validate" || item.Value == "reload" || item.Value == "unset" {
+			t.Errorf("/config unset offers non-leaf/operation %q", item.Value)
+		}
+	}
+}
+
+func seededTemplateSession(t *testing.T) (*session, string) {
+	t.Helper()
+	s := setupTestSession(t)
+	providers := map[string]config.Provider{
+		"p1": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{
+			"m1": {Name: "M1"},
+		}},
+	}
+	s.cfg.Providers = providers
+	svc := config.NewService(config.DefaultDir())
+	if _, err := svc.Update(func(c *config.Config) error {
+		c.Providers = map[string]config.Provider{
+			"p1": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{
+				"m1": {Name: "M1"},
+			}},
+		}
+		return nil
+	}); err != nil {
+		t.Fatalf("seed models config: %v", err)
+	}
+	if out := s.handleCommand("/mcp add --name srv1 --url https://example.com/mcp"); strings.Contains(out, "error:") {
+		t.Fatalf("seed mcp server = %q", out)
+	}
+	if out := s.handleCommand("/auth entries.p1.key sk-test-secret"); strings.Contains(out, "error:") {
+		t.Fatalf("seed auth entry = %q", out)
+	}
+	// Clear the secret from any transcript output; only the completion path is tested.
+	s.transcript = nil
+	ws := s.opts.WorkDir
+	canon, err := trust.Canonical(ws)
+	if err != nil || canon == "" {
+		canon = ws
+	}
+	if out := s.handleCommand("/trust allow " + ws); strings.Contains(out, "error:") {
+		t.Fatalf("seed trust decision = %q", out)
+	}
+	if out := s.handleCommand("/permissions allow read README.md --scope user"); strings.Contains(out, "error:") {
+		t.Fatalf("seed user permission rule = %q", out)
+	}
+	if out := s.handleCommand("/permissions allow read README.md --scope project"); strings.Contains(out, "error:") {
+		t.Fatalf("seed project permission rule = %q", out)
+	}
+	return s, canon
+}
+
+func concreteTemplatePath(path, branch, workspace string) string {
+	rel := strings.TrimPrefix(path, branch+":")
+	switch branch {
+	case config.BranchModels:
+		rel = strings.ReplaceAll(rel, "<name>", "p1")
+		rel = strings.ReplaceAll(rel, "<id>", "m1")
+	case config.BranchMCP:
+		rel = strings.ReplaceAll(rel, "<name>", "srv1")
+	case config.BranchAuth:
+		rel = strings.ReplaceAll(rel, "<provider>", "p1")
+	case config.BranchTrust, config.BranchPermissions:
+		rel = strings.ReplaceAll(rel, "<workspace>", workspace)
+	}
+	rel = strings.ReplaceAll(rel, "rules[]", "rules[0]")
+	return rel
+}
+
+// TestTemplateCompletionConcreteInstancesNoLiterals covers the 62 template
+// leaves: completion expands them to concrete instances, never emits literal
+// <name>/<id>/<provider>/<workspace>/rules[] tokens, and the concrete results
+// are accepted by the handler.
+func TestTemplateCompletionConcreteInstancesNoLiterals(t *testing.T) {
+	s, workspace := seededTemplateSession(t)
+	tree := config.BuildMenuTree()
+	count := 0
+	for _, path := range tree.Paths() {
+		node, err := tree.Find(path)
+		if err != nil || node == nil || node.Kind != menu.KindOption {
+			continue
+		}
+		if !strings.Contains(path, "<") && !strings.Contains(path, "rules[]") {
+			continue
+		}
+		count++
+		branch, _, _ := strings.Cut(path, ":")
+		concrete := concreteTemplatePath(path, branch, workspace)
+		rootItems := completionList(s, "/"+branch+" ")
+		assertNoLiteralTemplateTokens(t, "/"+branch+" completion", rootItems)
+		if !completionValues(s, "/"+branch+" ")[concrete] {
+			t.Errorf("/%s completion missing concrete instance %q (from %q)", branch, concrete, path)
+		}
+		out := s.handleCommand("/" + branch + " " + concrete)
+		if strings.Contains(out, "error:") {
+			t.Errorf("/%s %s = %q, want readable concrete template leaf", branch, concrete, out)
+		}
+		unsetValues := completionValues(s, "/"+branch+" unset ")
+		if !unsetValues[concrete] {
+			t.Errorf("/%s unset completion missing concrete instance %q (from %q)", branch, concrete, path)
+		}
+	}
+	if count != 62 {
+		t.Errorf("template leaves = %d, want 62", count)
+	}
+	// Literal template tokens are never offered at any section level.
+	for _, text := range []string{
+		"/models providers ", "/models providers p1 ", "/models providers p1 models ",
+		"/mcp servers ", "/mcp servers srv1 ", "/mcp servers srv1 oauth ",
+		"/auth entries ", "/auth entries p1 ",
+		"/trust decisions ", "/trust decisions " + workspace + " ",
+		"/permissions user ", "/permissions projects ", "/permissions projects " + workspace + " ",
+	} {
+		assertNoLiteralTemplateTokens(t, text, completionList(s, text))
+	}
+}
+
+func TestTemplateSectionCompletionConcreteInstances(t *testing.T) {
+	s, workspace := seededTemplateSession(t)
+	cases := []struct {
+		text string
+		want string
+	}{
+		{"/models providers ", "p1"},
+		{"/models providers p1 ", "api"},
+		{"/models providers p1 models ", "m1"},
+		{"/mcp servers ", "srv1"},
+		{"/mcp servers srv1 ", "url"},
+		{"/mcp servers srv1 oauth ", "client-id"},
+		{"/auth entries ", "p1"},
+		{"/auth entries p1 ", "key"},
+		{"/trust decisions ", workspace + ".decision"},
+		{"/trust decisions " + workspace + " ", "decision"},
+		{"/permissions user ", "rules[0].tool"},
+		{"/permissions projects ", workspace + ".rules[0].tool"},
+		{"/permissions projects " + workspace + " ", "rules[0].tool"},
+		{"/config redaction ", "markers.prefix"},
+		{"/config redaction markers ", "prefix"},
+	}
+	for _, tc := range cases {
+		values := completionValues(s, tc.text)
+		if !values[tc.want] {
+			t.Errorf("completion after %q missing %q: %v", tc.text, tc.want, values)
+		}
+	}
+}
+
+func TestConfigCompletionChainReachesWorkingLeaf(t *testing.T) {
+	s, _ := seededTemplateSession(t)
+	// Root offers a dotted enum leaf; its value completion applies cleanly.
+	if values := completionValues(s, "/config "); !values["output.level"] {
+		t.Fatalf("/config completion missing output.level: %v", values)
+	}
+	s.editBuffer = []rune("/config output.level ")
+	s.cursor = len(s.editBuffer)
+	values := completionValues(s, "/config output.level ")
+	if !values["verbose"] {
+		t.Fatalf("/config output.level value completion missing verbose: %v", values)
+	}
+	if out := s.handleCommand("/config output.level verbose"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "applied: config:output.level=verbose") {
+		t.Fatalf("/config output.level verbose = %q", out)
+	}
+	// Hierarchical path completion through concrete template instances.
+	if out := s.handleCommand("/models providers p1 api"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "models:providers.p1.api=") {
+		t.Fatalf("/models providers p1 api = %q", out)
+	}
+	if out := s.handleCommand("/mcp servers srv1 url"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "mcp:servers.srv1.url=") {
+		t.Fatalf("/mcp servers srv1 url = %q", out)
+	}
+	if out := s.handleCommand("/auth entries p1 key"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "(hidden)") {
+		t.Fatalf("/auth entries p1 key = %q", out)
+	}
+	// Line and fullscreen completion share computeCompletions; the line-mode
+	// helper completes a nested dotted continuation and runs cleanly.
+	line, _, ok := s.completeLine("/config redaction markers.p", len([]rune("/config redaction markers.p")))
+	if !ok || line != "/config redaction markers.prefix" {
+		t.Fatalf("line-mode completion = %q ok=%v", line, ok)
+	}
+	if out := s.handleCommand(line); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "config:redaction.markers.prefix=") {
+		t.Fatalf("line-mode completed command %q = %q", line, out)
+	}
+	line2, _, ok := s.completeLine("/models providers p", len([]rune("/models providers p")))
+	if !ok || !strings.HasPrefix(line2, "/models providers p1") {
+		t.Fatalf("line-mode template completion = %q ok=%v", line2, ok)
+	}
+	if out := s.handleCommand(line2); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "models:providers.p1") {
+		t.Fatalf("line-mode template command %q = %q", line2, out)
+	}
+}
+
+// TestAllOfferedLeafCompletionsAreExecutable asserts the S1 no-dead-end
+// contract: every concrete leaf path or instance token offered by completion
+// on the seeded configuration is accepted by handleFileCommand without error.
+func TestAllOfferedLeafCompletionsAreExecutable(t *testing.T) {
+	s, workspace := seededTemplateSession(t)
+	branches := []string{
+		config.BranchConfig, config.BranchModels, config.BranchKeys,
+		config.BranchMCP, config.BranchPermissions, config.BranchTrust, config.BranchAuth,
+	}
+	checked := 0
+	for _, branch := range branches {
+		for _, item := range completionList(s, "/"+branch+" ") {
+			if item.Value == "unset" {
+				continue
+			}
+			node := nodeForConfigPath(config.BuildMenuTree(), branch+":"+item.Value)
+			if node == nil || node.Kind == menu.KindOperation {
+				continue
+			}
+			checked++
+			out := s.handleCommand("/" + branch + " " + item.Value)
+			if strings.Contains(out, "error:") {
+				t.Errorf("/%s %s offered by completion dead-ended: %q", branch, item.Value, out)
+			}
+		}
+	}
+	if checked < 260 {
+		t.Errorf("executable completion paths checked = %d, want >= 260", checked)
+	}
+	for _, text := range []string{
+		"/config redaction ", "/config limits ", "/config output ",
+		"/models providers ", "/models providers p1 ", "/models providers p1 models ",
+		"/mcp servers ", "/mcp servers srv1 ", "/mcp servers srv1 oauth ",
+		"/auth entries ", "/auth entries p1 ",
+		"/trust decisions ", "/trust decisions " + workspace + " ",
+		"/permissions user ", "/permissions projects ", "/permissions projects " + workspace + " ",
+	} {
+		for _, item := range completionList(s, text) {
+			out := s.handleCommand(text + item.Value)
+			if strings.Contains(out, "error:") {
+				t.Errorf("completion after %q offered %q which dead-ended: %q", text, item.Value, out)
+			}
+		}
+	}
+}
+
+// TestUnknownTemplateInstancesDoNotOfferDeadEnds: unknown model/mcp instance
+// names are not accepted by direct field paths, so completion offers nothing
+// there (the add/edit or set/login operation flows provide name input);
+// auth/trust providers/workspaces accept new names and still complete fields.
+func TestUnknownTemplateInstancesDoNotOfferDeadEnds(t *testing.T) {
+	s, _ := seededTemplateSession(t)
+	for _, text := range []string{
+		"/models providers unknown ",
+		"/models providers p1 models unknown ",
+		"/mcp servers unknown ",
+		"/mcp servers unknown oauth ",
+	} {
+		items := completionList(s, text)
+		assertNoLiteralTemplateTokens(t, text, items)
+		if len(items) != 0 {
+			t.Errorf("completion after %q for unknown instance = %v, want none", text, items)
+		}
+	}
+	for _, tc := range []struct {
+		text string
+		want string
+	}{
+		{"/auth entries newprovider ", "key"},
+		{"/trust decisions /tmp/new-workspace ", "decision"},
+	} {
+		items := completionList(s, tc.text)
+		assertNoLiteralTemplateTokens(t, tc.text, items)
+		found := false
+		for _, item := range items {
+			if item.Value == tc.want {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("completion after %q missing %q: %v", tc.text, tc.want, items)
+		}
+	}
+	// The operation name-input flows are always offered at the branch root.
+	for _, tc := range []struct{ branch, op string }{
+		{config.BranchModels, "add"},
+		{config.BranchMCP, "add"},
+		{config.BranchAuth, "set"},
+		{config.BranchPermissions, "allow"},
+	} {
+		if !completionValues(s, "/"+tc.branch+" ")[tc.op] {
+			t.Errorf("/%s completion missing name-input operation %q", tc.branch, tc.op)
+		}
 	}
 }
 
