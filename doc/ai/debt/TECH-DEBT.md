@@ -18,9 +18,9 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 2 (ОТКРЫТ 1, В РАБОТЕ 1, ЗАБЛОКИРОВАН 0)
-Не активный: 27 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 27, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-013, TD-021
+Активный долг: 1 (ОТКРЫТ 1, В РАБОТЕ 0, ЗАБЛОКИРОВАН 0)
+Не активный: 28 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 28, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-021
 Красный флаг: НЕТ
 <!-- DEBT-SUMMARY:END -->
 ```
@@ -203,7 +203,7 @@
 
 ### TD-013
 - Приоритет: P4
-- Статус: В РАБОТЕ 2026-12-23
+- Статус: ЗАКРЫТ 2026-12-23
 - Тема: Типографика переносов длинных слов в PDF-таблицах не автоматизирована; ручная приёмка PDF (остаток BUG 0059)
 - Пакеты: `tools/build_idea_pdf.py`, `scripts/check-scaffold.sh`, `dist/`, `doc/ai/qa`
 - Источник: `doc/ai/bugs/0059.pdf-features-table-overflow.md` §9
@@ -213,6 +213,7 @@
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-23
 - Сделано (2026-12-23): `D-177` — `tools/build_idea_pdf.py`: `hyphens: auto`, `hyphenate-character: "-"`, `hyphenate-limit-chars: 6 3 3`, код/`pre`/штамп `hyphens: manual`; словарь `tools/hyphen/hyph_ru_RU.dic` (LPPL-1.2, `tools/hyphen/LICENSE`/`README.md`, `PROVENANCE.md`) регистрируется в Pyphen in-process (переопределение `WE_HYPHEN_RU_DIC`); `FEATURES.pdf`/`IDEA.pdf` пересобраны (кириллических фрагментов с дефисом: 166/121 против 15/1 без словаря; отпечатки совпадают); гейт `scripts/check-scaffold.sh` — обязательный файл словаря + активная русская гифенация (≥30 фрагментов) при сохранении проверки правого поля; протокол `doc/ai/qa/0071.pdf-hyphenation.md`
+- Доказательство: `D-177`; `tools/build_idea_pdf.py` — `hyphens: auto`, `hyphenate-character: "-"`, `hyphenate-limit-chars: 6 3 3`, код/`pre`/штамп `hyphens: manual`; словарь `tools/hyphen/hyph_ru_RU.dic` (Debian `hyphen-ru` 20030310-1.2, LPPL-1.2, `tools/hyphen/LICENSE`/`README.md`, `doc/ai/quality/PROVENANCE.md`) регистрируется в Pyphen in-process (`WE_HYPHEN_RU_DIC`); `FEATURES.pdf`/`IDEA.pdf` пересобраны — 166/121 кириллических фрагментов с дефисом (15/1 без словаря), отпечатки `FEATURES-SHA256`/`IDEA-SHA256` совпадают; гейт `scripts/check-scaffold.sh`: `tools/hyphen/hyph_ru_RU.dic` в обязательных файлах, `pdftotext -bbox` — правый край (`layout check: ok`) и активная русская гифенация (≥30 фрагментов); протокол `doc/ai/qa/0071.pdf-hyphenation.md`; ручная визуальная приёмка PDF — Автор 2026-12-23 «PDF - ok»; основание — указание Автора 2026-12-23 «TD-013 закрывай, PDF - ok»
 - План/баг: `doc/ai/qa/0071.pdf-hyphenation.md`
 - Ссылки: `doc/ai/bugs/0059.pdf-features-table-overflow.md`
 
