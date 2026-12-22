@@ -211,6 +211,7 @@ type session struct {
 	completionCycleItems  []completionItem
 	completionCycleAll    []completionItem
 	cfgMenu               *configMenuState
+	configFilePath        string
 	modelMenu             *modelMenuState
 	editorTop             int
 	undoStack             []editSnapshot

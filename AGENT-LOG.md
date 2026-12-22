@@ -2,6 +2,73 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <session-s3> — TD-028 / план 0090, срез S3: проектные аналоги конфигурации (D-130 §5.3)
+
+- Объём (только S3; S4–S6 не затрагивались: гейта
+  `make config-coverage-check`, tmux/QA-протокола и закрытия `TD-028` нет;
+  коммит/пуш — оркестратор):
+  - общая опция `--path FILE` для `config`/`models`/`mcp` в CLI и TUI,
+    включая корень и интерактивное дерево (`we config --path
+    .we/config.yaml [<path> [<value>]|unset|show|validate|reload]`, `we
+    models --path .we/models.yaml ...`, `we mcp --path .we/mcp.yaml ...`;
+    в TUI — `/config --path .we/config.yaml theme gost`, `/config --path
+    .we/config.yaml` — дерево на этом файле); `we config --path FILE` без
+    аргументов больше не падает (usage вне TTY, дерево на TTY);
+    `MenuSource.mcpPath()` уважает `Service.Path` (ранее mcp-ветка всегда
+    читала/писала `~/.we/mcp.yaml`);
+  - `--scope project [--project <ws>]` для `mcp` (включая `edit`, пути
+    `servers.<name>.*`, `list`, `probe/call/login/logout` и дерево):
+    `we mcp --scope project add ...`, `we mcp --scope project
+    servers.<name>.<field> [<value>]`, `we mcp edit <name> --scope
+    project`; `--scope global` — пользовательский файл (по умолчанию),
+    `--project <ws>` — workspace (по умолчанию текущий каталог),
+    `--path FILE` приоритетнее `--scope`; разрешение файла —
+    `config.MCPTargetPath`/`config.MCPConfig` (общие для CLI и TUI);
+    mcp-апплет получил флаг `--path` во всех операциях;
+  - `.we/permissions.yaml` — документированное read-only исключение
+    (`W-REQ-14`): уточнено в SPEC-W, `we permissions --help`, man RU/EN,
+    руководствах RU/EN; поведение не менялось (команды пишут
+    пользовательский `permissions.yaml` по workspace, чтение —
+    `permissions list --project <ws>`), тест закрепляет неизменность
+    проектного файла;
+  - TUI-автодополнение: `--path`/`--scope`/`--project` предлагаются в
+    корне команд, значения дополняются (`--path` — проектные файлы и
+    пути, `--scope` — `global|project`), дальнейшее дополнение путей идёт
+    по адресованному файлу (`/mcp --scope project ` предлагает серверы
+    проектного `.we/mcp.yaml`);
+  - обновлены `W-REQ-14`/`W-REQ-15`, `W-TREE-CLI`/`W-TREE-TUI`,
+    `internal/cmd/help.go`, `internal/tui/command_registry.go`, man RU/EN,
+    руководства RU/EN; в `CONFIG-INVARIANT-AUDIT.tsv` обновлены строки
+    проектных аналогов (`config.yaml`/`models.yaml` — `PASS`,
+    `mcp.yaml` — `FAIL` из-за литерального шаблона `servers.<name>.*` (S4),
+    `permissions.yaml` — `PASS-RO`); протокол `0050` §5a.3; статус плана
+    0090 — S1–S3 выполнены.
+- Правки кода: `internal/config` (`source_branches.go`: `MCPTargetPath`,
+  `MCPConfig`, `mcpPath`, `mcpList` по адресованному файлу),
+  `internal/cmd` (`config_files.go`, `config_branch.go`, `config.go`,
+  `mcp.go`, `help.go`), `internal/tui` (`config_menu.go`, `tui.go`,
+  `command_registry.go`), README `internal/config` и `internal/tui`.
+- Тесты: `internal/config` (`TestMenuSourceMCPPathOverrideAndProjectScope`),
+  `internal/cmd` (`TestConfigPathFlagProjectFile`,
+  `TestModelsPathFlagProjectFile`, `TestMCPScopeProjectAndPathFlags`,
+  `TestConfigTreeAddressesProjectFile`,
+  `TestProjectPermissionsFileIsReadOnly`), `internal/tui`
+  (`TestConfigPathFlagWritesProjectConfigFile`,
+  `TestConfigPathFlagOpensTreeOnProjectFile`,
+  `TestConfigPathFlagTreeBoundToProjectFile`,
+  `TestModelsPathFlagWritesProjectModelsFile`,
+  `TestMCPScopeProjectWritesProjectFile`,
+  `TestMCPPathFlagWritesAddressedFile`,
+  `TestFileCommandTargetCompletion`).
+- Прогоны: `gofmt -l -s internal pkg cmd tools` — пусто;
+  `go test ./internal/config ./internal/cmd ./internal/tui ./internal/perm
+  -count=1` PASS; `make commands-check command-map-check docs-i18n-check
+  trace-check confdocs-check code-docrefs man-check parity
+  blanklines-check` PASS; `make index` (карты `doc/ai/index` сдвинулись
+  из-за правок SPEC-W/manual/README), `make index-check` PASS;
+  `debt_check.py --check` — `DB-04` (активный долг 8 > 3), как и
+  ожидалось.
+
 ## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — футер наблюдения субагента: `ctx:` сразу после `model:` (D-138)
 
 - Повод — вопрос и указание Автора: «Не нужно ли на вкладке субагента

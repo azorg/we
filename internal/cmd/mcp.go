@@ -47,15 +47,15 @@ type mcpListEntry struct {
 	HeaderKeys []string `json:"header-keys,omitempty"`
 }
 
-func mcpTargetPath(scope, projectFlag string) string {
-	if strings.EqualFold(scope, "project") {
-		ws := projectFlag
-		if ws == "" {
-			ws, _ = os.Getwd()
-		}
-		return mcp.ProjectPath(ws)
+// mcpTargetPath resolves the mcp.yaml file the --path, --scope and --project
+// options address (W-REQ-15): an explicit path wins, then the project overlay
+// of the workspace, then the user file.
+func mcpTargetPath(path, scope, projectFlag string) string {
+	ws := projectFlag
+	if ws == "" {
+		ws, _ = os.Getwd()
 	}
-	return mcp.GlobalPath("")
+	return config.MCPTargetPath("", path, scope, ws)
 }
 
 func (mcpApp) Run(_ context.Context, streams IO, args []string) int {
@@ -95,9 +95,11 @@ func (mcpApp) Run(_ context.Context, streams IO, args []string) int {
 func runMCPList(streams IO, args []string) int {
 	fs := flag.NewFlagSet("mcp list", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var project string
+	var project, scope, path string
 	var asJSON bool
 	fs.StringVar(&project, "project", "", "workspace path for project overlay")
+	fs.StringVar(&scope, "scope", "", "configuration scope: global|project")
+	fs.StringVar(&path, "path", "", "configuration file path")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp list: %v\n", err)
@@ -106,7 +108,7 @@ func runMCPList(streams IO, args []string) int {
 	if project == "" {
 		project, _ = os.Getwd()
 	}
-	cfg, err := mcp.Effective(loadDefaultConfig().EffectiveAgentDir(), project)
+	cfg, err := config.MCPConfig(loadDefaultConfig().EffectiveAgentDir(), path, scope, project)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp list: %v\n", err)
 		return 1
@@ -166,7 +168,7 @@ func runMCPList(streams IO, args []string) int {
 func runMCPAdd(streams IO, args []string) int {
 	fs := flag.NewFlagSet("mcp add", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var name, command, cwd, url, exposure, scope, project string
+	var name, command, cwd, url, exposure, scope, project, path string
 	var oauthClientID, oauthSecret, oauthMeta, oauthScope string
 	var oauthPort int
 	var argList, envList, headerList stringList
@@ -187,6 +189,7 @@ func runMCPAdd(streams IO, args []string) int {
 	fs.BoolVar(&disabled, "disabled", false, "create disabled")
 	fs.StringVar(&scope, "scope", "global", "configuration scope: global|project")
 	fs.StringVar(&project, "project", "", "workspace path for --scope project")
+	fs.StringVar(&path, "path", "", "configuration file path")
 	fs.StringVar(&name, "server", "", "server name (alias)")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
@@ -217,7 +220,7 @@ func runMCPAdd(streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
 		return 2
 	}
-	path := mcpTargetPath(scope, project)
+	path = mcpTargetPath(path, scope, project)
 	cfg, err := mcp.Load(path)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
@@ -232,12 +235,12 @@ func runMCPAdd(streams IO, args []string) int {
 	return 0
 }
 
-func loadMCPTarget(streams IO, cmd, name, scope, project string) (string, mcp.Config, int) {
+func loadMCPTarget(streams IO, cmd, name, filePath, scope, project string) (string, mcp.Config, int) {
 	if strings.TrimSpace(name) == "" {
 		fmt.Fprintf(streams.Stderr, "%s: server name is required\n", cmd)
 		return "", mcp.Config{}, 2
 	}
-	path := mcpTargetPath(scope, project)
+	path := mcpTargetPath(filePath, scope, project)
 	cfg, err := mcp.Load(path)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "%s: %v\n", cmd, err)
@@ -250,25 +253,26 @@ func loadMCPTarget(streams IO, cmd, name, scope, project string) (string, mcp.Co
 	return path, cfg, 0
 }
 
-func mcpNameAndScope(fs *flag.FlagSet, args []string) (string, string, string) {
-	var name, scope, project string
+func mcpNameAndScope(fs *flag.FlagSet, args []string) (string, string, string, string) {
+	var name, scope, project, path string
 	fs.StringVar(&name, "name", "", "server name")
 	fs.StringVar(&scope, "scope", "global", "configuration scope: global|project")
 	fs.StringVar(&project, "project", "", "workspace path for --scope project")
+	fs.StringVar(&path, "path", "", "configuration file path")
 	if err := parseInterspersed(fs, args); err != nil {
-		return "", "", err.Error()
+		return "", "", "", err.Error()
 	}
 	if name == "" && len(fs.Args()) > 0 {
 		name = fs.Args()[0]
 	}
-	return name, scope, project
+	return name, path, scope, project
 }
 
 func runMCPRemove(streams IO, args []string) int {
 	fs := flag.NewFlagSet("mcp remove", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	name, scope, project := mcpNameAndScope(fs, args)
-	path, cfg, code := loadMCPTarget(streams, "we mcp remove", name, scope, project)
+	name, filePath, scope, project := mcpNameAndScope(fs, args)
+	path, cfg, code := loadMCPTarget(streams, "we mcp remove", name, filePath, scope, project)
 	if code != 0 {
 		return code
 	}
@@ -284,8 +288,8 @@ func runMCPRemove(streams IO, args []string) int {
 func runMCPEnable(streams IO, sub string, args []string) int {
 	fs := flag.NewFlagSet("mcp "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	name, scope, project := mcpNameAndScope(fs, args)
-	path, cfg, code := loadMCPTarget(streams, "we mcp "+sub, name, scope, project)
+	name, filePath, scope, project := mcpNameAndScope(fs, args)
+	path, cfg, code := loadMCPTarget(streams, "we mcp "+sub, name, filePath, scope, project)
 	if code != 0 {
 		return code
 	}
@@ -304,14 +308,14 @@ func runMCPEnable(streams IO, sub string, args []string) int {
 func runMCPExpose(streams IO, args []string) int {
 	fs := flag.NewFlagSet("mcp expose", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	name, scope, project := mcpNameAndScope(fs, args)
+	name, filePath, scope, project := mcpNameAndScope(fs, args)
 	rest := fs.Args()
 	if name == "" || len(rest) < 2 {
 		fmt.Fprintln(streams.Stderr, "we mcp expose: usage: we mcp expose <name> <direct|codemode|deferred>")
 		return 2
 	}
 	exposure := strings.ToLower(strings.TrimSpace(rest[1]))
-	path, cfg, code := loadMCPTarget(streams, "we mcp expose", name, scope, project)
+	path, cfg, code := loadMCPTarget(streams, "we mcp expose", name, filePath, scope, project)
 	if code != 0 {
 		return code
 	}
@@ -348,9 +352,11 @@ func parsePairs(items []string) (map[string]string, error) {
 func runMCPProbe(streams IO, args []string) int {
 	fs := flag.NewFlagSet("mcp probe", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var project string
+	var project, scope, path string
 	var asJSON bool
 	fs.StringVar(&project, "project", "", "workspace path for project overlay")
+	fs.StringVar(&scope, "scope", "", "configuration scope: global|project")
+	fs.StringVar(&path, "path", "", "configuration file path")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp probe: %v\n", err)
@@ -365,7 +371,7 @@ func runMCPProbe(streams IO, args []string) int {
 	if project == "" {
 		project, _ = os.Getwd()
 	}
-	cfg, err := mcp.Effective(loadDefaultConfig().EffectiveAgentDir(), project)
+	cfg, err := config.MCPConfig(loadDefaultConfig().EffectiveAgentDir(), path, scope, project)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp probe: %v\n", err)
 		return 1
@@ -412,9 +418,11 @@ func runMCPProbe(streams IO, args []string) int {
 func runMCPCall(streams IO, args []string) int {
 	fs := flag.NewFlagSet("mcp call", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var project string
+	var project, scope, path string
 	var asJSON bool
 	fs.StringVar(&project, "project", "", "workspace path for project overlay")
+	fs.StringVar(&scope, "scope", "", "configuration scope: global|project")
+	fs.StringVar(&path, "path", "", "configuration file path")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp call: %v\n", err)
@@ -438,7 +446,7 @@ func runMCPCall(streams IO, args []string) int {
 	if project == "" {
 		project, _ = os.Getwd()
 	}
-	cfg, err := mcp.Effective(loadDefaultConfig().EffectiveAgentDir(), project)
+	cfg, err := config.MCPConfig(loadDefaultConfig().EffectiveAgentDir(), path, scope, project)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp call: %v\n", err)
 		return 1
@@ -503,9 +511,11 @@ func openBrowserURL(raw string) error {
 func runMCPLogin(streams IO, args []string) int {
 	fs := flag.NewFlagSet("mcp login", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var project string
+	var project, scope, path string
 	var timeout int
 	fs.StringVar(&project, "project", "", "workspace path for project overlay")
+	fs.StringVar(&scope, "scope", "", "configuration scope: global|project")
+	fs.StringVar(&path, "path", "", "configuration file path")
 	fs.IntVar(&timeout, "timeout", int(DefaultOAuthTimeout/time.Second), "OAuth sign-in timeout in seconds")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp login: %v\n", err)
@@ -520,7 +530,7 @@ func runMCPLogin(streams IO, args []string) int {
 	if project == "" {
 		project, _ = os.Getwd()
 	}
-	cfg, err := mcp.Effective(loadDefaultConfig().EffectiveAgentDir(), project)
+	cfg, err := config.MCPConfig(loadDefaultConfig().EffectiveAgentDir(), path, scope, project)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp login: %v\n", err)
 		return 1
@@ -556,6 +566,10 @@ func runMCPLogin(streams IO, args []string) int {
 func runMCPLogout(streams IO, args []string) int {
 	fs := flag.NewFlagSet("mcp logout", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
+	var project, scope, path string
+	fs.StringVar(&project, "project", "", "workspace path for project overlay")
+	fs.StringVar(&scope, "scope", "", "configuration scope: global|project")
+	fs.StringVar(&path, "path", "", "configuration file path")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp logout: %v\n", err)
 		return 2

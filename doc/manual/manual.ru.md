@@ -1513,7 +1513,19 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
   `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext/`,
   `.we/skills/`, `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`;
   проектные `permission-mode` и `redaction` могут только сужать
-  пользовательские настройки.
+  пользовательские настройки. Редактируемые проектные файлы адресуются
+  общими опциями `--path FILE` (`config`, `models`, `mcp`, включая корень
+  дерева: `we config --path .we/config.yaml ...`, `we models --path
+  .we/models.yaml ...`) и `--scope project [--project <ws>]` (`mcp`,
+  включая `edit`, пути `servers.<name>.*` и дерево: `we mcp --scope
+  project ...`); `--path FILE` приоритетнее `--scope`, `--scope global` —
+  пользовательский файл по умолчанию, workspace по умолчанию — текущий
+  каталог. В TUI те же опции ставятся после slash-команды (`/config --path
+  .we/config.yaml ...`, `/mcp --scope project ...`). Проектный
+  `.we/permissions.yaml` — политика сужения только для чтения: команды
+  его не пишут, выдачи идут в пользовательский `permissions.yaml` по
+  workspace, а `we permissions list --project <ws>` показывает правила из
+  проектного файла.
 
 ## Приложение A. Справочник по командам и опциям
 
@@ -1528,12 +1540,12 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `we run [опции] <prompt...>` | один запуск агента с инструментами; `-p` — печатный режим |
 | `we tui` | интерактивный TUI (`fullscreen`/`regular`) |
 | `we version` | версия, git-хеш и время сборки |
-| `we config ...` | дерево `config.yaml`: `we config <путь>` (чтение), `we config <путь> <значение>` (запись), `we config unset <путь>`, `show\|validate\|reload`; файловые `init/path/migrate/edit/reset`; без аргументов на TTY — интерактивное дерево |
+| `we config ...` | дерево `config.yaml`: `we config <путь>` (чтение), `we config <путь> <значение>` (запись), `we config unset <путь>`, `show\|validate\|reload`; файловые `init/path/migrate/edit/reset`; `--path FILE` адресует другой файл (`.we/config.yaml`); без аргументов на TTY — интерактивное дерево |
 | `we redaction ...` | `status\|policy\|reset\|preview` (настройки — листья `redaction.*` в `config.yaml`: `we config redaction.policy`) |
-| `we models ...` | мастер на TTY или с `--interactive`; `list/add/edit/remove/provider/model/energy/calibrate` |
+| `we models ...` | мастер на TTY или с `--interactive`; `list/add/edit/remove/provider/model/energy/calibrate`; `--path FILE` адресует другой файл (`.we/models.yaml`) |
 | `we keys ...` | `list/reset/--defaults/<action> <keys\|default\|disable>`; на TTY — интерактивный редактор |
-| `we mcp ...` | `list/add/edit/remove/enable/disable/expose/probe/call/login/logout` |
-| `we permissions ...` | `list/allow/deny/revoke/reset/mode/read-all/all` |
+| `we mcp ...` | `list/add/edit/remove/enable/disable/expose/probe/call/login/logout`; `--scope project [--project <ws>]` правит проектный `.we/mcp.yaml`, `--path FILE` — явный файл |
+| `we permissions ...` | `list/allow/deny/revoke/reset/mode/read-all/all` (проектный `.we/permissions.yaml` — только чтение) |
 | `we trust ...` | `status/allow/deny/reset/list` |
 | `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` (секреты скрыты) |
 | `we audit ...` | `list/export/path` (локальный журнал аудита) |

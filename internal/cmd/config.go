@@ -54,6 +54,23 @@ func (configApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		return runConfigTreeInteractive(streams, config.NewService(dir), config.BranchConfig)
 	}
+	// Addressing options before the first token select the configuration
+	// file: `we config --path FILE` opens the tree on that file (W-REQ-15).
+	if strings.HasPrefix(args[0], "-") {
+		rest, path, noComments, ferr := extractCommonConfigFlags(args)
+		if ferr != nil {
+			fmt.Fprintf(streams.Stderr, "we config: %v\n", ferr)
+			return 2
+		}
+		if len(rest) == 0 {
+			if !streamIsTerminal(streams) {
+				fmt.Fprintln(streams.Stderr, "we config: interactive menu requires a TTY; use: we config --path FILE <path> [<value>] or we config <show|validate|reload>")
+				return 2
+			}
+			return runConfigTreeInteractive(streams, newConfigService(path, noComments), config.BranchConfig)
+		}
+		args = appendConfigCommonFlags(rest, path, noComments)
+	}
 	sub := menu.NormalizeToken(args[0])
 	lower := strings.ToLower(sub)
 	if hint, ok := retiredBranchHints[lower]; ok {

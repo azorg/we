@@ -434,6 +434,17 @@ func LoadAPIKey(dir, provider string) (string, error)
 func LoadOAuthToken(dir, name string) (string, bool, error)
     LoadOAuthToken returns a stored OAuth access token for name.
 
+func MCPConfig(dir, path, scope, workspace string) (mcp.Config, error)
+    MCPConfig loads the MCP configuration addressed by the --path/--scope/
+    --project options (W-REQ-15): an explicit path or a scope selects one file;
+    the default merges the user file with the project overlay.
+
+func MCPTargetPath(dir, path, scope, workspace string) string
+    MCPTargetPath resolves the MCP configuration file addressed by the
+    --path/--scope/--project options (W-REQ-15): an explicit path wins, then the
+    project scope overlay (.we/mcp.yaml of the workspace), then the user file in
+    dir.
+
 func ManagedModeError(mode string) string
     ManagedModeError reports a managed-policy cap conflict for a mode.
 

@@ -35,8 +35,45 @@ func parseMCPFieldPath(rest string) (server, field string, ok bool) {
 	return matchKnownSuffix(tail, mcpFieldKinds)
 }
 
+// MCPTargetPath resolves the MCP configuration file addressed by the
+// --path/--scope/--project options (W-REQ-15): an explicit path wins, then
+// the project scope overlay (.we/mcp.yaml of the workspace), then the user
+// file in dir.
+func MCPTargetPath(dir, path, scope, workspace string) string {
+	if strings.TrimSpace(path) != "" {
+		return path
+	}
+	if strings.EqualFold(strings.TrimSpace(scope), "project") {
+		return mcp.ProjectPath(workspace)
+	}
+	return mcp.GlobalPath(dir)
+}
+
+// MCPConfig loads the MCP configuration addressed by the --path/--scope/
+// --project options (W-REQ-15): an explicit path or a scope selects one file;
+// the default merges the user file with the project overlay.
+func MCPConfig(dir, path, scope, workspace string) (mcp.Config, error) {
+	switch {
+	case strings.TrimSpace(path) != "":
+		return mcp.Load(path)
+	case strings.EqualFold(strings.TrimSpace(scope), "project"):
+		return mcp.Load(mcp.ProjectPath(workspace))
+	case strings.EqualFold(strings.TrimSpace(scope), "global"):
+		return mcp.Load(mcp.GlobalPath(dir))
+	default:
+		return mcp.Effective(dir, workspace)
+	}
+}
+
+// mcpPath returns the mcp.yaml file the source reads and writes: the
+// Service.Path override (--path FILE or a resolved --scope project) wins over
+// the user file in the agent directory (W-REQ-15).
+func (s *MenuSource) mcpPath() string {
+	return MCPTargetPath(s.dir(), s.service().Path, "", s.effectiveWorkspace())
+}
+
 func (s *MenuSource) mcpConfig() (mcp.Config, error) {
-	return mcp.Load(mcp.GlobalPath(s.dir()))
+	return mcp.Load(s.mcpPath())
 }
 
 func (s *MenuSource) getMCP(rest string) (string, error) {
@@ -160,7 +197,7 @@ func (s *MenuSource) setMCP(rest, value string) error {
 		return err
 	}
 	cfg.Servers[server] = srv
-	return mcp.Save(mcp.GlobalPath(s.dir()), cfg)
+	return mcp.Save(s.mcpPath(), cfg)
 }
 
 func applyMCPField(srv *mcp.Server, field, value string) error {
@@ -292,7 +329,7 @@ func (s *MenuSource) unsetMCP(rest string) error {
 		return err
 	}
 	cfg.Servers[server] = srv
-	return mcp.Save(mcp.GlobalPath(s.dir()), cfg)
+	return mcp.Save(s.mcpPath(), cfg)
 }
 
 func (s *MenuSource) mcpChoices(rest string) ([]menu.Choice, error) {
@@ -366,7 +403,7 @@ func (s *MenuSource) mcpList(args []string) (string, error) {
 	if ws == "" {
 		ws = s.effectiveWorkspace()
 	}
-	cfg, err := mcp.Effective(s.dir(), ws)
+	cfg, err := MCPConfig(s.dir(), s.service().Path, "", ws)
 	if err != nil {
 		return "", err
 	}
@@ -551,7 +588,7 @@ func (s *MenuSource) mcpAddEdit(op string, args []string) (string, error) {
 		return "", err
 	}
 	cfg.Servers[name] = srv
-	if err := mcp.Save(mcp.GlobalPath(s.dir()), cfg); err != nil {
+	if err := mcp.Save(s.mcpPath(), cfg); err != nil {
 		return "", err
 	}
 	if op == "add" {
@@ -584,7 +621,7 @@ func (s *MenuSource) mcpRemove(args []string) (string, error) {
 		return "", fmt.Errorf("mcp remove: unknown server %q", name)
 	}
 	delete(cfg.Servers, name)
-	if err := mcp.Save(mcp.GlobalPath(s.dir()), cfg); err != nil {
+	if err := mcp.Save(s.mcpPath(), cfg); err != nil {
 		return "", err
 	}
 	return "mcp server removed: " + name, nil

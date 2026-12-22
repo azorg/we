@@ -51,6 +51,8 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func KeybindingsPathForDir](#KeybindingsPathForDir)
 - [func LoadAPIKey](#LoadAPIKey)
 - [func LoadOAuthToken](#LoadOAuthToken)
+- [func MCPConfig](#MCPConfig)
+- [func MCPTargetPath](#MCPTargetPath)
 - [func ManagedModeError](#ManagedModeError)
 - [func MatchModelPattern](#MatchModelPattern)
 - [func MergeDefaultTools](#MergeDefaultTools)
@@ -1004,6 +1006,29 @@ LoadOAuthToken returns a stored OAuth access token for name.
 
 ```go
 func LoadOAuthToken(dir, name string) (string, bool, error)
+```
+
+<a name="MCPConfig"></a>
+## func [MCPConfig](<source_branches.go#L55-L66>)
+
+MCPConfig loads the MCP configuration addressed by the --path/--scope/
+\--project options (W-REQ-15): an explicit path or a scope selects one file;
+the default merges the user file with the project overlay.
+
+```go
+func MCPConfig(dir, path, scope, workspace string) (mcp.Config, error)
+```
+
+<a name="MCPTargetPath"></a>
+## func [MCPTargetPath](<source_branches.go#L42-L50>)
+
+MCPTargetPath resolves the MCP configuration file addressed by the
+\--path/--scope/--project options (W-REQ-15): an explicit path wins, then
+the project scope overlay (.we/mcp.yaml of the workspace), then the user
+file in dir.
+
+```go
+func MCPTargetPath(dir, path, scope, workspace string) string
 ```
 
 <a name="ManagedModeError"></a>

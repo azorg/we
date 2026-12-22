@@ -5,6 +5,8 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -44,7 +46,89 @@ func newTUIConfigBase(s *session) *config.MenuSource {
 	base := config.NewMenuSource(config.NewService(config.DefaultDir()))
 	base.SetThemes(s.themeNames())
 	base.Workspace = s.opts.WorkDir
+	if strings.TrimSpace(s.configFilePath) != "" {
+		// The per-file command addressed another file (--path FILE or
+		// --scope project; W-REQ-15).
+		base.Service().Path = s.configFilePath
+	}
 	return base
+}
+
+// configFileTarget holds the file addressing options of one per-file command
+// invocation (W-REQ-15): --path FILE for config/models/mcp and --scope
+// project [--project <ws>] for mcp.
+type configFileTarget struct {
+	path    string
+	scope   string
+	project string
+}
+
+// extractConfigFileTarget pulls the addressing options out of the arguments
+// of a per-file command so the path/operation forms and the interactive tree
+// address the same file. The options are recognised for config, models and
+// mcp only; other commands keep --scope/--project as operation flags.
+func extractConfigFileTarget(branch string, args []string) ([]string, configFileTarget, error) {
+	var target configFileTarget
+	if branch != config.BranchConfig && branch != config.BranchModels && branch != config.BranchMCP {
+		return args, target, nil
+	}
+	var rest []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--path":
+			if i+1 >= len(args) {
+				return nil, target, errors.New("--path requires a value")
+			}
+			i++
+			target.path = args[i]
+		case strings.HasPrefix(a, "--path="):
+			target.path = strings.TrimPrefix(a, "--path=")
+		case branch == config.BranchMCP && a == "--scope":
+			if i+1 >= len(args) {
+				return nil, target, errors.New("--scope requires a value (global|project)")
+			}
+			i++
+			target.scope = args[i]
+		case branch == config.BranchMCP && strings.HasPrefix(a, "--scope="):
+			target.scope = strings.TrimPrefix(a, "--scope=")
+		case branch == config.BranchMCP && a == "--project":
+			if i+1 >= len(args) {
+				return nil, target, errors.New("--project requires a workspace path")
+			}
+			i++
+			target.project = args[i]
+		case branch == config.BranchMCP && strings.HasPrefix(a, "--project="):
+			target.project = strings.TrimPrefix(a, "--project=")
+		default:
+			rest = append(rest, a)
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(target.scope)) {
+	case "", "global", "project":
+	default:
+		return nil, target, fmt.Errorf("invalid --scope %q (want global|project)", target.scope)
+	}
+	return rest, target, nil
+}
+
+// targetPath resolves the addressed configuration file ("" keeps the default
+// user file).
+func (s *session) configTargetPath(target configFileTarget) string {
+	if strings.TrimSpace(target.path) != "" {
+		return target.path
+	}
+	if strings.EqualFold(strings.TrimSpace(target.scope), "project") {
+		ws := strings.TrimSpace(target.project)
+		if ws == "" {
+			ws = strings.TrimSpace(s.opts.WorkDir)
+		}
+		if ws == "" {
+			ws, _ = os.Getwd()
+		}
+		return config.MCPTargetPath("", "", "project", ws)
+	}
+	return ""
 }
 
 func (a *tuiConfigSource) mapPath(path string) string {
@@ -811,11 +895,13 @@ func (s *session) configMenuEnter() string {
 // configMenuUnset applies the unset of the selected leaf and closes the menu.
 func (s *session) configMenuUnset(path string) string {
 	realPath := path
+	var src *tuiConfigSource
 	if s.cfgMenu != nil && s.cfgMenu.source != nil {
 		realPath = s.cfgMenu.source.mapPath(path)
+		src = s.cfgMenu.source
 	}
 	s.closeConfigMenu()
-	return s.configUnset(realPath)
+	return s.configUnsetWith(src, realPath)
 }
 
 func (s *session) configMenuInputValue(st *configMenuState, view menu.View) string {
@@ -1228,6 +1314,15 @@ func (s *session) handleFileCommand(branch string, args []string) string {
 	if branch == config.BranchRedaction {
 		return s.handleRedactionFileCommand(args)
 	}
+	args, target, terr := extractConfigFileTarget(branch, args)
+	if terr != nil {
+		return fmt.Sprintf("error: /%s: %v", name, terr)
+	}
+	if targetPath := s.configTargetPath(target); targetPath != "" {
+		prev := s.configFilePath
+		s.configFilePath = targetPath
+		defer func() { s.configFilePath = prev }()
+	}
 	if len(args) == 0 {
 		s.closeConfigMenu()
 		if branch == config.BranchKeys {
@@ -1415,11 +1510,19 @@ func (s *session) configSetDirect(rawPath, value string) string {
 }
 
 func (s *session) configUnset(rawPath string) string {
+	return s.configUnsetWith(nil, rawPath)
+}
+
+// configUnsetWith resets a leaf through src (the source bound to the
+// addressed file) and reports the canonical path.
+func (s *session) configUnsetWith(src *tuiConfigSource, rawPath string) string {
 	path := menu.NormalizeToken(rawPath)
 	if path == "" {
 		return "error: empty config path"
 	}
-	src := s.configSource()
+	if src == nil {
+		src = s.configSource()
+	}
 	if err := src.Unset(path); err != nil {
 		return "error: " + err.Error()
 	}
@@ -2008,6 +2111,10 @@ func (s *session) runTUIConfigAction(src *tuiConfigSource, path string, args []s
 		// preview input) and share the redaction command grammar (D-130 5.2).
 		return s.runTUIRedactionOperation(rest, args)
 	case branch == config.BranchMCP && mcpAppletOperations[rest]:
+		// The CLI applet addresses the same file as the tree (W-REQ-15).
+		if svc := src.base.Service(); svc != nil && strings.TrimSpace(svc.Path) != "" {
+			args = append(append([]string(nil), args...), "--path="+svc.Path)
+		}
 		return s.runAppletOperation("mcp", rest, args)
 	case branch == config.BranchPermissions && rest == "mode":
 		out, err := s.runAppletOperation("permissions", rest, args)
@@ -2376,6 +2483,15 @@ func (s *session) configRootCompletionItems(tree *menu.Tree, base *config.MenuSo
 		add(commandItem(leaf.rel, configNodeCompletionDesc(leaf.node)))
 	}
 	add(commandItem("unset", "reset an option to its default"))
+	// Addressing options of the project state files (W-REQ-15).
+	if branch == config.BranchConfig || branch == config.BranchModels || branch == config.BranchMCP {
+		file, _ := config.BranchFile(branch)
+		add(commandItem("--path", "edit FILE instead of the user file (for example .we/"+file+")"))
+	}
+	if branch == config.BranchMCP {
+		add(commandItem("--scope", "configuration scope: global or project (.we/mcp.yaml)"))
+		add(commandItem("--project", "workspace path for --scope project"))
+	}
 	return out
 }
 
@@ -2384,7 +2500,7 @@ func (s *session) configRootCompletionItems(tree *menu.Tree, base *config.MenuSo
 // completeFileArgs completes arguments of a per-file command (ADR-0034):
 // operations of the branch, branch-relative concrete leaf paths and option
 // values.
-func (s *session) completeFileArgs(branch string, prior []string) []completionItem {
+func (s *session) completeFileArgs(branch string, prior []string, prefix string) []completionItem {
 	tree := config.BuildMenuTree()
 	base := newTUIConfigBase(s)
 	if branch == "" || branch == config.BranchRedaction {
@@ -2394,6 +2510,18 @@ func (s *session) completeFileArgs(branch string, prior []string) []completionIt
 	if err != nil || node == nil {
 		return nil
 	}
+	// Addressing options (W-REQ-15) complete in place: --path takes a file,
+	// --scope/--project take their values; after them the command completes
+	// as if the options were not typed, on the addressed file.
+	if items, ok := s.fileTargetCompletionItems(branch, prior, prefix); ok {
+		return items
+	}
+	if targetPath := s.configTargetPath(fileTargetFromArgs(branch, prior)); targetPath != "" {
+		if svc := base.Service(); svc != nil {
+			svc.Path = targetPath
+		}
+	}
+	prior = stripFileTargetArgs(branch, prior)
 	if len(prior) == 0 {
 		return s.configRootCompletionItems(tree, base, branch)
 	}
@@ -2470,6 +2598,122 @@ func (s *session) completeFileArgs(branch string, prior []string) []completionIt
 		data := newConfigCompletionData(s, base)
 		return data.sectionItems(base, branch, cur, rel, ctx)
 	}
+}
+
+// fileTargetCompletionItems completes the values of the addressing options
+// --path FILE (config/models/mcp) and --scope/--project (mcp) and reports
+// whether the request addressed one of them (W-REQ-15).
+func (s *session) fileTargetCompletionItems(branch string, prior []string, prefix string) ([]completionItem, bool) {
+	flag := ""
+	value := prefix
+	if len(prior) > 0 {
+		flag = prior[len(prior)-1]
+	}
+	if strings.HasPrefix(prefix, "--") {
+		// The option and its value are one token (--path=FILE).
+		flag, value = prefix, ""
+		if name, rest, ok := strings.Cut(prefix, "="); ok {
+			flag, value = name+"=", rest
+		}
+	}
+	switch {
+	case flag == "--path" || flag == "--path=":
+		items := s.pathTargetItems(value)
+		if flag == "--path=" {
+			for i := range items {
+				items[i].Value = "--path=" + items[i].Value
+			}
+		}
+		return items, true
+	case branch == config.BranchMCP && (flag == "--scope" || flag == "--scope="):
+		items := []completionItem{
+			commandItem("global", "user mcp.yaml"),
+			commandItem("project", "project .we/mcp.yaml"),
+		}
+		if flag == "--scope=" {
+			for i := range items {
+				items[i].Value = "--scope=" + items[i].Value
+			}
+		}
+		return items, true
+	case branch == config.BranchMCP && (flag == "--project" || flag == "--project="):
+		items := s.completePathArg(value)
+		if flag == "--project=" {
+			for i := range items {
+				items[i].Value = "--project=" + items[i].Value
+			}
+		}
+		return items, true
+	}
+	return nil, false
+}
+
+// pathTargetItems completes the file addressed by --path: the project state
+// files of the workspace plus the directory entries.
+func (s *session) pathTargetItems(prefix string) []completionItem {
+	var out []completionItem
+	for _, name := range []string{"config.yaml", "models.yaml", "mcp.yaml"} {
+		rel := ".we/" + name
+		if _, err := os.Stat(filepath.Join(s.opts.WorkDir, filepath.FromSlash(rel))); err == nil {
+			out = append(out, commandItem(rel, "project state file"))
+		}
+	}
+	return append(out, s.completePathArg(prefix)...)
+}
+
+// fileTargetFromArgs collects the addressing options typed in the command
+// line (W-REQ-15) so completion reads the same file as the command. Missing
+// option values are ignored instead of reported: completion runs on partial
+// input.
+func fileTargetFromArgs(branch string, args []string) configFileTarget {
+	var target configFileTarget
+	if branch != config.BranchConfig && branch != config.BranchModels && branch != config.BranchMCP {
+		return target
+	}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--path" && i+1 < len(args):
+			i++
+			target.path = args[i]
+		case strings.HasPrefix(a, "--path="):
+			target.path = strings.TrimPrefix(a, "--path=")
+		case branch == config.BranchMCP && a == "--scope" && i+1 < len(args):
+			i++
+			target.scope = args[i]
+		case branch == config.BranchMCP && strings.HasPrefix(a, "--scope="):
+			target.scope = strings.TrimPrefix(a, "--scope=")
+		case branch == config.BranchMCP && a == "--project" && i+1 < len(args):
+			i++
+			target.project = args[i]
+		case branch == config.BranchMCP && strings.HasPrefix(a, "--project="):
+			target.project = strings.TrimPrefix(a, "--project=")
+		}
+	}
+	return target
+}
+
+// stripFileTargetArgs removes the addressing options and their values from
+// the completed command arguments (W-REQ-15).
+func stripFileTargetArgs(branch string, prior []string) []string {
+	if branch != config.BranchConfig && branch != config.BranchModels && branch != config.BranchMCP {
+		return prior
+	}
+	out := make([]string, 0, len(prior))
+	for i := 0; i < len(prior); i++ {
+		a := prior[i]
+		switch {
+		case a == "--path":
+			i++
+		case strings.HasPrefix(a, "--path="):
+		case branch == config.BranchMCP && (a == "--scope" || a == "--project"):
+			i++
+		case branch == config.BranchMCP && (strings.HasPrefix(a, "--scope=") || strings.HasPrefix(a, "--project=")):
+		default:
+			out = append(out, a)
+		}
+	}
+	return out
 }
 
 // redactionPathItems returns the concrete redaction.yaml leaf paths

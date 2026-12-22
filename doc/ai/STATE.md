@@ -223,6 +223,23 @@ TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-024` заблок
   реализацию CLI-апплетов (`Options.AppletOperation`);
   `command-map-check` сверяет множества операций CLI ↔ дерево ↔ TUI;
   `CONFIG-SURFACE.tsv` помечена исторической; S3–S6 впереди.
+- `TD-028` В РАБОТЕ (план 0090, `D-130`): **S3** выполнен 2026-12-22 —
+  проектные аналоги: общая опция `--path FILE` для `config`/`models`/`mcp`
+  в CLI и TUI (включая корень/дерево: `we config --path .we/config.yaml`,
+  `/config --path .we/config.yaml`), `--scope project [--project <ws>]`
+  для `mcp` (включая `edit`, пути `servers.<name>.*`, дерево; `--path`
+  приоритетнее `--scope`), адресация `MenuSource.mcpPath`/`MCPTargetPath`
+  (`internal/config/source_branches.go`), `mcp`-операции с `--path`
+  (`list/add/remove/enable/disable/expose/probe/call/login/logout`);
+  `.we/permissions.yaml` — read-only (`W-REQ-14` уточнён в SPEC-W);
+  тесты `internal/cmd/config_project_test.go`,
+  `internal/tui/config_project_test.go`,
+  `TestMenuSourceMCPPathOverrideAndProjectScope`; обновлены
+  `W-TREE-CLI/TUI`, help/man/manual RU/EN, `CONFIG-INVARIANT-AUDIT.tsv`
+  (S4 — гейт `make config-coverage-check` и полная пересъёмка); S4–S6
+  впереди. В коммит включены правки Автора (`agents/STATUS`,
+  `doc/loop-prompt.md`, D-08) и перегенерённые README `internal/idx`
+  + карты `doc/ai/index` (после `c862fa4`).
 - BUG 0076 ИСПРАВЛЕН (2026-12-22, по сообщению Автора «Я не вижу, что
   значение ctx: меняется на футере в процессе работы»): `ctx:` в футере
   TUI обновляется во время хода по `core.EventUsage` — заполненность =

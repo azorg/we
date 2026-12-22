@@ -26,6 +26,7 @@ agent tool `idx` and the stdio MCP bridge `we idx mcp`.
 - [Constants](#constants)
 - [func CachePath](#CachePath)
 - [func Check](#Check)
+- [func CheckMaps](#CheckMaps)
 - [func FindRoot](#FindRoot)
 - [func FormatHits](#FormatHits)
 - [func FormatMCPError](#FormatMCPError)
@@ -48,6 +49,8 @@ agent tool `idx` and the stdio MCP bridge `we idx mcp`.
   - [func Build](#Build)
   - [func Load](#Load)
   - [func LoadFresh](#LoadFresh)
+- [type Maps](#Maps)
+  - [func RenderMaps](#RenderMaps)
 - [type Package](#Package)
 - [type Response](#Response)
   - [func Run](#Run)
@@ -112,6 +115,18 @@ Check reports whether the cache exists and is fresh without rebuilding.
 
 ```go
 func Check(root string) (bool, string, error)
+```
+
+<a name="CheckMaps"></a>
+## func [CheckMaps](<build.go#L990-L1009>)
+
+CheckMaps compares the static maps rendered from idx with the map files
+on disk and returns one "<map path>: <reason>" line per drifted or
+missing map file. The volatile commit/build header line is ignored;
+nothing is written.
+
+```go
+func CheckMaps(root string, idx *Index) ([]string, error)
 ```
 
 <a name="FindRoot"></a>
@@ -184,7 +199,7 @@ func TruncateOutput(text string, max int) string
 ```
 
 <a name="WriteMaps"></a>
-## func [WriteMaps](<build.go#L897-L945>)
+## func [WriteMaps](<build.go#L972-L984>)
 
 WriteMaps regenerates the static package/document maps of the workspace.
 
@@ -363,6 +378,29 @@ when the cache is missing, stale or has another schema version.
 
 ```go
 func LoadFresh(root string) (*Index, error)
+```
+
+<a name="Maps"></a>
+## type [Maps](<build.go#L907-L911>)
+
+Maps holds the rendered static index maps of a workspace.
+
+```go
+type Maps struct {
+	Packages string
+	Docs     string
+	Readme   string
+}
+```
+
+<a name="RenderMaps"></a>
+### func [RenderMaps](<build.go#L931-L969>)
+
+RenderMaps renders the static package/document maps of the workspace from
+an index without writing files.
+
+```go
+func RenderMaps(idx *Index) Maps
 ```
 
 <a name="Package"></a>

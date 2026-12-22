@@ -1396,6 +1396,19 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
   `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext/`,
   `.we/skills/`, `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`;
   project `permission-mode` and `redaction` can only narrow user settings.
+  The editable project files are addressed with the shared options
+  `--path FILE` (`config`, `models`, `mcp`, including the tree root:
+  `we config --path .we/config.yaml ...`, `we models --path
+  .we/models.yaml ...`) and `--scope project [--project <ws>]` (`mcp`,
+  including `edit`, the `servers.<name>.*` paths and the tree: `we mcp
+  --scope project ...`); `--path FILE` wins over `--scope`, `--scope
+  global` is the default user file and the default workspace is the
+  current directory. The TUI takes the same options after the slash command
+  (`/config --path .we/config.yaml ...`, `/mcp --scope project ...`).
+  Project `.we/permissions.yaml` is a read-only narrowing policy: commands
+  never write it, grants go to the user `permissions.yaml` keyed by
+  workspace and `we permissions list --project <ws>` shows the project-file
+  rules.
 
 ## Appendix A. Command and option reference
 
@@ -1410,12 +1423,12 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we run [options] <prompt...>` | one tool-using agent run; `-p` — print mode |
 | `we tui` | interactive TUI (`fullscreen`/`regular`) |
 | `we version` | version, git hash and build time |
-| `we config ...` | `config.yaml` tree: `we config <path>` (read), `we config <path> <value>` (write), `we config unset <path>`, `show\|validate\|reload`; file ops `init/path/migrate/edit/reset`; bare on a TTY — interactive tree |
+| `we config ...` | `config.yaml` tree: `we config <path>` (read), `we config <path> <value>` (write), `we config unset <path>`, `show\|validate\|reload`; file ops `init/path/migrate/edit/reset`; `--path FILE` addresses another file (`.we/config.yaml`); bare on a TTY — interactive tree |
 | `we redaction ...` | `status\|policy\|reset\|preview` (settings are `redaction.*` leaves in `config.yaml`: `we config redaction.policy`) |
-| `we models ...` | wizard on a TTY or with `--interactive`; `list/add/edit/remove/provider/model/energy/calibrate` |
+| `we models ...` | wizard on a TTY or with `--interactive`; `list/add/edit/remove/provider/model/energy/calibrate`; `--path FILE` addresses another file (`.we/models.yaml`) |
 | `we keys ...` | `list/reset/--defaults/<action> <keys\|default\|disable>`; interactive editor on a TTY |
-| `we mcp ...` | `list/add/edit/remove/enable/disable/expose/probe/call/login/logout` |
-| `we permissions ...` | `list/allow/deny/revoke/reset/mode/read-all/all` |
+| `we mcp ...` | `list/add/edit/remove/enable/disable/expose/probe/call/login/logout`; `--scope project [--project <ws>]` edits the project `.we/mcp.yaml`, `--path FILE` an explicit file |
+| `we permissions ...` | `list/allow/deny/revoke/reset/mode/read-all/all` (the project `.we/permissions.yaml` is read-only) |
 | `we trust ...` | `status/allow/deny/reset/list` |
 | `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` (secrets hidden) |
 | `we audit ...` | `list/export/path` (local audit journal) |

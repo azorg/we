@@ -66,6 +66,16 @@ without a TTY it prints usage. Operations:
 \fBtrust status|allow|deny|reset|list\fR;
 \fBauth status|set|login|logout|check|print-api-key|print-bearer-token\fR;
 \fBredaction status|policy|reset|preview\fR (paths \fBprojects.<workspace>.policy\fR of \fIredaction.yaml\fR).
+Project state files are addressed with shared options: \fB--path FILE\fR
+(\fBconfig\fR, \fBmodels\fR, \fBmcp\fR: reads and writes that file,
+including the tree root) and \fB--scope project [--project <ws>]\fR
+(\fBmcp\fR: the project \fI.we/mcp.yaml\fR for the operations, including
+\fBedit\fR, the \fBservers.<name>.*\fR paths and the tree; the default
+workspace is the current directory, \fB--scope global\fR is the default
+user file and \fB--path\fR wins over \fB--scope\fR). The project
+\fI.we/permissions.yaml\fR is read-only: commands never write it, grants
+go to the user \fIpermissions.yaml\fR keyed by workspace and
+\fBwe permissions list --project <ws>\fR shows the project-file rules.
 CLI-only file operations are \fBinit\fR, \fBpath\fR, \fBmigrate\fR,
 \fBedit\fR and \fBreset\fR on \fBwe config\fR. Removed forms
 (\fBwe config <branch>\fR, \fB<branch>:<path>\fR, the \fBget\fR/\fBset\fR
@@ -282,6 +292,8 @@ we models calibrate local/q --power-watts 220 --runs 3
 we keys --defaults
 we keys app.model.select "Ctrl+L, Alt+X"
 we mcp list
+we mcp --scope project list
+we config --path .we/config.yaml theme gost
 we permissions read-all
 we permissions all --scope session
 we trust status

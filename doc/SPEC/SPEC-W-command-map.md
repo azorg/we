@@ -104,10 +104,16 @@
     сброс; включение запрещено), обязательные поля
     `models:providers.<name>.api` и `mcp:servers.<name>.url|command`
     (взаимоисключение/обязательность транспорта — не пробел доступности);
-  - проектный `.we/permissions.yaml` — read-only (политика сужения,
-    редактируется вручную; команды пишут пользовательский
-    `permissions.yaml` по workspace), чтение — `permissions list
-    --project`/индексные пути.
+  - проектный `.we/permissions.yaml` — read-only исключение: файл
+    политики сужения (может только запрещать/спрашивать: `deny`/`ask`,
+    правила `allow` игнорируются) и командами не пишется — ни одной
+    формой (`<path> <value>`, `unset`, `allow`/`deny`/`revoke`/`reset`,
+    `--path FILE`); редактируется вручную; команды записи всегда пишут
+    пользовательский `permissions.yaml` по workspace (`--scope project`
+    адресует запись в `~/.we/permissions.yaml` с ключом-workspace);
+    чтение проектных правил — `permissions list --project <ws>`
+    (источник `project-file`) и путь `projects.<workspace>.rules`
+    (чтение списка правил).
   Гейт перебора листьев допускает только перечисленные исключения;
   остальные листья — строго чтение+запись+сброс.
 - `W-REQ-15` **Адресация проектных файлов.** `.we/config.yaml`,
@@ -117,6 +123,14 @@
   (`mcp`, включая `edit`, и project-scope операции `permissions`/
   `redaction`); грамматика путей/значений та же, что для пользовательских
   файлов; `--path` в TUI допускается перед путём/операцией/корнем.
+  `--path FILE` имеет приоритет над `--scope`; `--scope` для `mcp`
+  принимает `global|project` (по умолчанию `global` — пользовательский
+  файл), `--project <ws>` задаёт workspace (по умолчанию текущий
+  каталог) и без `--scope project` смысла не имеет; пути
+  `mcp:servers.<name>.*`, операции `mcp` (включая `edit`) и
+  интерактивное дерево `mcp` при `--scope project` читают и пишут
+  `.we/mcp.yaml`; проектный файл `.we/permissions.yaml` в
+  `--path`/`--scope` не участвует (`W-REQ-14`).
 
 ## 3. `W-TREE-CLI` — полное дерево CLI `we` (plain text)
 
@@ -171,7 +185,7 @@ we
 │              --system-prompt, --append-system-prompt, --tools/-t,
 │              --exclude-tools/-xt, --no-tools, --no-builtin-tools
 │
-├── config                                  # config.yaml
+├── config                                  # config.yaml (или --path FILE)
 │   ├── <path>                              # чтение
 │   ├── <path> <value>                      # запись
 │   ├── unset <path>                        # сброс
@@ -179,9 +193,9 @@ we
 │   ├── validate
 │   ├── reload
 │   ├── init | path | migrate | edit | reset   # host-операции (CLI-only)
-│   └── опции: --path FILE, --no-comments
+│   └── опции: --path FILE, --no-comments   # --path FILE: .we/config.yaml
 │
-├── models                                  # models.yaml
+├── models                                  # models.yaml (или --path FILE)
 │   ├── <path> | <path> <value> | unset <path>
 │   ├── list | add | edit | remove
 │   ├── provider <add|edit|remove|list>
@@ -193,7 +207,7 @@ we
 │              --tools, --input-cost, --output-cost, --currency, --power-watts,
 │              --energy-price-kwh, --energy-j-per-token, --no-default,
 │              --api-key-stdin, --probe, --interactive, --json, --path,
-│              --no-comments
+│              --no-comments              # --path FILE: .we/models.yaml
 │
 ├── keys                                    # keybindings.yaml
 │   ├── <path> | <path> <value> | unset <path>
@@ -201,20 +215,24 @@ we
 │   ├── <action> <keys|default|disable>
 │   └── опции: --json, --defaults, --interactive
 │
-├── mcp                                     # mcp.yaml
+├── mcp                                     # mcp.yaml (или --path FILE)
 │   ├── <path> | <path> <value> | unset <path>
 │   ├── list | add | remove | edit | enable | disable | expose | probe |
 │   │   call | login | logout
 │   │   ├── expose <name> <direct|codemode|deferred>
 │   │   └── call <server> <tool> [json-args]
 │   └── опции: --name, --command, --arg, --env, --url, --exposure, --scope,
-│              --project, --json
+│              --project, --path, --json  # --scope project|global
+│                                          # (default global), --project <ws>,
+│                                          # --path FILE (приоритет выше)
 │
-├── permissions                             # permissions.yaml
+├── permissions                             # permissions.yaml (только пользовательский файл)
 │   ├── <path> | <path> <value> | unset <path>
 │   ├── list | allow | deny | revoke | reset | mode | read-all | all | help
 │   └── опции: --project PATH, --scope session|project|user, --resource,
-│              --id, --tool, --json
+│              --id, --tool, --json        # .we/permissions.yaml — read-only
+│                                          # (W-REQ-14); запись идёт в
+│                                          # пользовательский файл по workspace
 │
 ├── trust                                   # trust.yaml
 │   ├── <path> | <path> <value> | unset <path>
@@ -301,22 +319,27 @@ we
 │   ├── /model [provider/model[:thinking]|list]
 │   ├── /thinking [off|minimal|low|medium|high|xhigh|max]
 │   ├── /scoped-models
-│   ├── /config                            # config.yaml
+│   ├── /config                            # config.yaml (или --path FILE)
 │   │   ├── <path> | <path> <value> | unset <path>
-│   │   └── show | validate | reload
-│   ├── /models                            # models.yaml
+│   │   ├── show | validate | reload
+│   │   └── опции: --path FILE            # .we/config.yaml, до пути/операции/корня
+│   ├── /models                            # models.yaml (или --path FILE)
 │   │   ├── <path> | <path> <value> | unset <path>
-│   │   └── list | add | edit | remove | provider | model | energy | calibrate
+│   │   ├── list | add | edit | remove | provider | model | energy | calibrate
+│   │   └── опции: --path FILE            # .we/models.yaml
 │   ├── /keys                              # keybindings.yaml
 │   │   ├── <path> | <path> <value> | unset <path>
 │   │   └── list | reset | --defaults
-│   ├── /mcp                               # mcp.yaml
+│   ├── /mcp                               # mcp.yaml (или --path FILE)
 │   │   ├── <path> | <path> <value> | unset <path>
-│   │   └── list | add | remove | edit | enable | disable | expose | probe |
-│   │       call | login | logout
-│   ├── /permissions                       # permissions.yaml
+│   │   ├── list | add | remove | edit | enable | disable | expose | probe |
+│   │   │   call | login | logout
+│   │   └── опции: --scope project|global, --project <ws>, --path FILE
+│   │                                      # --scope project: .we/mcp.yaml
+│   ├── /permissions                       # permissions.yaml (только пользовательский)
 │   │   ├── <path> | <path> <value> | unset <path>
 │   │   └── list | allow | deny | revoke | reset | read-all | all | mode
+│   │                                      # .we/permissions.yaml — read-only (W-REQ-14)
 │   ├── /trust                             # trust.yaml
 │   │   ├── <path> | <path> <value> | unset <path>
 │   │   └── status | allow | deny | reset | list

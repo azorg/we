@@ -195,9 +195,9 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"config": {
-			Usage:       "we config [<path> [<value>] | unset <path> | show|validate|reload ...] [options]",
+			Usage:       "we config [--path FILE] [<path> [<value>] | unset <path> | show|validate|reload ...] [options]",
 			Summary:     "Edit config.yaml (per-file configuration commands)",
-			Description: "Every state file has its own top-level command: config (config.yaml), models (models.yaml), keys (keybindings.yaml), mcp (mcp.yaml), permissions (permissions.yaml), trust (trust.yaml), auth (auth.yaml) and redaction (redaction.yaml workspace policies and policy operations); the same commands exist in the TUI with a leading slash. A leaf path is given inside its own command without a prefix (for example theme, ui.lang, permission-mode, http-proxy, default-model). Grammar: <command> <path> prints a value, <command> <path> <value> sets it, <command> unset <path> resets it; TAB completes paths and cycles allowed values. Without arguments on a TTY the interactive tree of the command file opens (TAB/Shift+Tab cycle, Enter opens/applies, Esc backs up/cancels, typing filters); without a TTY it prints usage. Removed forms (we config <branch>, <branch>:<path>, the get/set verbs) return a canonical hint without executing.",
+			Description: "Every state file has its own top-level command: config (config.yaml), models (models.yaml), keys (keybindings.yaml), mcp (mcp.yaml), permissions (permissions.yaml), trust (trust.yaml), auth (auth.yaml) and redaction (redaction.yaml workspace policies and policy operations); the same commands exist in the TUI with a leading slash. A leaf path is given inside its own command without a prefix (for example theme, ui.lang, permission-mode, http-proxy, default-model). Grammar: <command> <path> prints a value, <command> <path> <value> sets it, <command> unset <path> resets it; TAB completes paths and cycles allowed values. Without arguments on a TTY the interactive tree of the command file opens (TAB/Shift+Tab cycle, Enter opens/applies, Esc backs up/cancels, typing filters); without a TTY it prints usage. Project state files are addressed with the shared options --path FILE (config, models, mcp: the given file is read and written, including the tree root) and --scope project [--project <ws>] (mcp: the project .we/mcp.yaml; the default workspace is the current directory); the project .we/permissions.yaml is read-only (W-REQ-14). Removed forms (we config <branch>, <branch>:<path>, the get/set verbs) return a canonical hint without executing.",
 			Commands: [][2]string{
 				{"<path>", "print one effective value (for example theme or ui.lang)"},
 				{"<path> <value>", "set one value (values with spaces need quotes; an empty string is a value)"},
@@ -237,6 +237,7 @@ func helpSpecs() map[string]helpSpec {
 				`we config show theme`,
 				`we config validate`,
 				`we config reload`,
+				`we config --path .we/config.yaml theme gost`,
 				`we models`,
 				`we models list --json`,
 				`we models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1`,
@@ -298,7 +299,7 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"models": {
-			Usage:       "we models [--interactive] | we models <list|add|edit|remove|provider|model|energy|calibrate> ...",
+			Usage:       "we models [--path FILE] [--interactive] | we models <list|add|edit|remove|provider|model|energy|calibrate> ...",
 			Summary:     "Manage providers, models, default-model and energy in models.yaml",
 			Description: "The single entry for model/provider management: interactive wizard on a TTY (or --interactive), list/search, add/edit with provider/model flags, remove, provider/model sub-operations, and energy show/set/clear/calibrate. Proxy URLs accept http://user:password@host:port (default port 3128) or socks5://user:password@host:port (default port 1080), anonymous proxies omit credentials; priority is model proxy > provider proxy > global http-proxy; empty inherits the next level and proxies are not needed by default. Credentials are stored only in auth.yaml (0600) via hidden input or --api-key-stdin and are never echoed or written to models.yaml; proxy passwords are never echoed.",
 			Commands: [][2]string{
@@ -351,6 +352,7 @@ func helpSpecs() map[string]helpSpec {
 				`we models remove local old-model`,
 				`we models energy local/q --power-watts 220 --energy-price-kwh 0.15`,
 				`we models calibrate local/q --power-watts 220 --runs 3 --json`,
+				`we models --path .we/models.yaml list`,
 			},
 		},
 		"keys": {
@@ -374,9 +376,9 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"mcp": {
-			Usage:       "we mcp <list|add|remove|enable|disable|expose|probe|call|login|logout> [options]",
+			Usage:       "we mcp [--scope project|global] [--project <ws>] [--path FILE] <list|add|edit|remove|enable|disable|expose|probe|call|login|logout> [options]",
 			Summary:     "Manage MCP servers in mcp.yaml",
-			Description: "Manages external MCP servers in ~/.we/mcp.yaml (JSON mcp.json second/legacy) and project .we/mcp.yaml overlays (project entries override user entries). Supports stdio servers (command/args/env/cwd) and Streamable HTTP endpoints; runtime: mcp extensions can ship server configuration; secrets/header values are not printed by list.",
+			Description: "Manages external MCP servers in ~/.we/mcp.yaml (JSON mcp.json second/legacy) and project .we/mcp.yaml overlays (project entries override user entries). Supports stdio servers (command/args/env/cwd) and Streamable HTTP endpoints; runtime: mcp extensions can ship server configuration; secrets/header values are not printed by list. Addressing (W-REQ-15): --scope project [--project <ws>] makes the operations (including edit), the servers.<name>.* paths and the interactive tree read and write the project .we/mcp.yaml (default workspace: the current directory); --scope global is the default user file; --path FILE addresses an explicit file and wins over --scope.",
 			Env:         globalEnv,
 			Flags: []helpFlag{
 				{Name: "name", Type: "string", Desc: "server name (also positional)"},
@@ -385,14 +387,17 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "env", Type: "string", Desc: "env KEY=VALUE (repeatable)"},
 				{Name: "url", Type: "string", Desc: "HTTP/SSE endpoint"},
 				{Name: "exposure", Type: "string", Default: "direct", Desc: "tool exposure: direct|codemode|deferred"},
-				{Name: "scope", Type: "string", Default: "global", Desc: "scope: global|project"},
-				{Name: "project", Type: "string", Desc: "workspace path for project scope"},
+				{Name: "scope", Type: "string", Default: "global", Desc: "scope: global|project (project: .we/mcp.yaml)"},
+				{Name: "project", Type: "string", Desc: "workspace path for project scope (default: current directory)"},
+				{Name: "path", Type: "string", Desc: "MCP configuration file path (wins over --scope)"},
 				{Name: "json", Type: "bool", Desc: "print JSON (list/probe/call)"},
 			},
 			Examples: []string{
 				`we mcp list`,
 				`we mcp add local --command /path/to/mcp-server --arg --stdio --env API_KEY=secret`,
 				`we mcp add docs --url https://mcp.example/v1 --exposure deferred`,
+				`we mcp --scope project --project /path/to/workspace add docs --url https://mcp.example/v1`,
+				`we mcp --scope project servers.docs.exposure deferred`,
 				`we mcp add firefox --command we-mcp-firefox --exposure direct`,
 				`we mcp disable local`,
 				`we mcp expose docs codemode`,
@@ -404,7 +409,7 @@ func helpSpecs() map[string]helpSpec {
 		"permissions": {
 			Usage:       "we permissions <list|allow|deny|revoke|reset|mode|read-all|all> [options]",
 			Summary:     "View and manage permission rules and the default mode",
-			Description: "Single service for permission grants and revocations used by the CLI and TUI. Rules are stored by scope: session (memory), project (central ~/.we/permissions.yaml keyed by canonical workspace path), user (global). Directives read-all and all expand to allow/deny rules for all read tools or all built-in tools on every file and subdirectory (resource **); guard hard-denies and managed policy still apply.",
+			Description: "Single service for permission grants and revocations used by the CLI and TUI. Rules are stored by scope: session (memory), project (central ~/.we/permissions.yaml keyed by canonical workspace path), user (global). Directives read-all and all expand to allow/deny rules for all read tools or all built-in tools on every file and subdirectory (resource **); guard hard-denies and managed policy still apply. The project file .we/permissions.yaml is a read-only narrowing policy (W-REQ-14): commands never write it and only deny/ask rules apply; every grant or revoke writes the user permissions.yaml for the workspace (list with --project <ws> shows the project-file rules).",
 			Env:         globalEnv,
 			Flags: []helpFlag{
 				{Name: "project", Type: "string", Desc: "workspace path (default: current directory)"},

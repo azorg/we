@@ -44,6 +44,11 @@ func CachePath(root string) (string, error)
 func Check(root string) (bool, string, error)
     Check reports whether the cache exists and is fresh without rebuilding.
 
+func CheckMaps(root string, idx *Index) ([]string, error)
+    CheckMaps compares the static maps rendered from idx with the map files on
+    disk and returns one "<map path>: <reason>" line per drifted or missing map
+    file. The volatile commit/build header line is ignored; nothing is written.
+
 func FindRoot(start string) (string, error)
     FindRoot returns the workspace root for start: the nearest directory
     containing go.mod or .git, or the absolute start directory itself.
@@ -166,6 +171,17 @@ func Load(root string) (*Index, error)
 func LoadFresh(root string) (*Index, error)
     LoadFresh returns a fresh index, rebuilding and saving it transparently when
     the cache is missing, stale or has another schema version.
+
+type Maps struct {
+	Packages string
+	Docs     string
+	Readme   string
+}
+    Maps holds the rendered static index maps of a workspace.
+
+func RenderMaps(idx *Index) Maps
+    RenderMaps renders the static package/document maps of the workspace from an
+    index without writing files.
 
 type Package struct {
 	Path    string   `json:"path"`

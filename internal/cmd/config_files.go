@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/azorg/we/internal/config"
@@ -50,6 +51,71 @@ var fileCommandSpecs = []fileCommandSpec{
 		}},
 }
 
+// mcpScopeFlags holds the --scope and --project addressing options of the
+// mcp command (W-REQ-15).
+type mcpScopeFlags struct {
+	scope   string
+	project string
+}
+
+// extractMCPScopeFlags pulls --scope and --project out of the mcp command
+// arguments so the path/edit forms (MenuSource) and the operations (mcp
+// applet) address the same file.
+func extractMCPScopeFlags(args []string) ([]string, mcpScopeFlags, error) {
+	var rest []string
+	var flags mcpScopeFlags
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--scope":
+			if i+1 >= len(args) {
+				return nil, flags, errors.New("--scope requires a value (global|project)")
+			}
+			i++
+			flags.scope = args[i]
+		case strings.HasPrefix(a, "--scope="):
+			flags.scope = strings.TrimPrefix(a, "--scope=")
+		case a == "--project":
+			if i+1 >= len(args) {
+				return nil, flags, errors.New("--project requires a workspace path")
+			}
+			i++
+			flags.project = args[i]
+		case strings.HasPrefix(a, "--project="):
+			flags.project = strings.TrimPrefix(a, "--project=")
+		default:
+			rest = append(rest, a)
+		}
+	}
+	switch strings.ToLower(strings.TrimSpace(flags.scope)) {
+	case "", "global", "project":
+	default:
+		return nil, flags, fmt.Errorf("invalid --scope %q (want global|project)", flags.scope)
+	}
+	return rest, flags, nil
+}
+
+// appendTo forwards the scope options to the mcp applet operations.
+func (f mcpScopeFlags) appendTo(args []string) []string {
+	if strings.TrimSpace(f.scope) != "" {
+		args = append(args, "--scope="+f.scope)
+	}
+	if strings.TrimSpace(f.project) != "" {
+		args = append(args, "--project="+f.project)
+	}
+	return args
+}
+
+// mcpTarget resolves the mcp.yaml file addressed by --scope/--project
+// (W-REQ-15); the workspace defaults to the current directory.
+func (f mcpScopeFlags) target() string {
+	ws := strings.TrimSpace(f.project)
+	if ws == "" {
+		ws, _ = os.Getwd()
+	}
+	return config.MCPTargetPath("", "", f.scope, ws)
+}
+
 // fileCommandApp implements a top-level per-file configuration command:
 //
 //	we <cmd>                      interactive tree of the state file (TTY)
@@ -88,20 +154,31 @@ func (a fileCommandApp) Run(ctx context.Context, streams IO, args []string) int 
 		fmt.Fprintf(streams.Stderr, "we %s: %v\n", a.spec.name, err)
 		return 2
 	}
+	var scope mcpScopeFlags
+	if a.spec.name == "mcp" {
+		rest, scope, err = extractMCPScopeFlags(rest)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we %s: %v\n", a.spec.name, err)
+			return 2
+		}
+		if strings.TrimSpace(path) == "" && strings.EqualFold(scope.scope, "project") {
+			path = scope.target()
+		}
+	}
 	if len(rest) == 0 {
 		if !streamIsTerminal(streams) {
 			fmt.Fprintf(streams.Stderr, "we %s: interactive menu requires a TTY; use: we %s <path> [<value>], we %s unset <path> or we %s <%s> ...\n",
 				a.spec.name, a.spec.name, a.spec.name, a.spec.name, strings.Join(a.spec.ops, "|"))
 			return 2
 		}
-		return a.runBranch(ctx, streams, nil, path, noComments)
+		return a.runBranch(ctx, streams, nil, path, noComments, scope)
 	}
 	first := strings.ToLower(strings.TrimSpace(rest[0]))
 	if first == "unset" && !a.isOperation(first) {
 		return a.unset(streams, rest[1:], path, noComments)
 	}
 	if a.isOperation(first) || strings.HasPrefix(first, "-") {
-		return a.runBranch(ctx, streams, rest, path, noComments)
+		return a.runBranch(ctx, streams, rest, path, noComments, scope)
 	}
 	if first == "get" || first == "set" {
 		fmt.Fprintf(streams.Stderr, "we %s %s: the %s verb is not supported; use: we %s <path> [<value>] (reset: we %s unset <path>)\n",
@@ -117,14 +194,15 @@ func (a fileCommandApp) Run(ctx context.Context, streams IO, args []string) int 
 
 // runBranch forwards to the branch implementation (operations and the
 // interactive tree, which the branch dispatcher already implements).
-func (a fileCommandApp) runBranch(ctx context.Context, streams IO, rest []string, path string, noComments bool) int {
+func (a fileCommandApp) runBranch(ctx context.Context, streams IO, rest []string, path string, noComments bool, scope mcpScopeFlags) int {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	if len(rest) == 0 {
-		return runConfigBranch(ctx, streams, a.spec.branch, appendConfigCommonFlags(nil, path, noComments))
+	args := appendConfigCommonFlags(rest, path, noComments)
+	if a.spec.name == "mcp" {
+		args = scope.appendTo(args)
 	}
-	return runConfigBranch(ctx, streams, a.spec.branch, appendConfigCommonFlags(rest, path, noComments))
+	return runConfigBranch(ctx, streams, a.spec.branch, args)
 }
 
 // canonicalPath turns a command-relative leaf path into the internal
