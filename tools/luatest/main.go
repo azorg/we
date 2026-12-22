@@ -146,16 +146,17 @@ func (test testCase) execute(name string, entry []byte, timeout time.Duration) e
 	if err != nil {
 		return err
 	}
-	for _, fn := range []*lua.LFunction{fn, L.NewFunctionFromProto(test.chunk)} {
-		L.Push(fn)
-		if err = L.PCall(0, 0, nil); err != nil {
-			break
+	for _, load := range []*lua.LFunction{fn, L.NewFunctionFromProto(test.chunk)} {
+		L.Push(load)
+		if err := L.PCall(0, 0, nil); err != nil {
+			return testError(ctx, timeout, err)
 		}
 	}
-	if err == nil {
-		L.Push(L.G.Global.RawGetString(test.name))
-		err = L.PCall(0, 0, nil)
-	}
+	L.Push(L.G.Global.RawGetString(test.name))
+	return testError(ctx, timeout, L.PCall(0, 0, nil))
+}
+
+func testError(ctx context.Context, timeout time.Duration, err error) error {
 	if ctx.Err() != nil {
 		return fmt.Errorf("timeout after %s", timeout)
 	}

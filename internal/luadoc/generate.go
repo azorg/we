@@ -196,6 +196,9 @@ func (d *document) parse(name, src string) error {
 		return err
 	}
 	if name == "doc.lua" {
+		if len(stmts) != 0 {
+			return fmt.Errorf("%d: executable statement in overview", stmts[0].Line())
+		}
 		var overview []string
 		for i, line := range lines {
 			if line != "" && !strings.HasPrefix(line, "--") {
@@ -218,6 +221,9 @@ func (d *document) parse(name, src string) error {
 		case *ast.FuncDefStmt, *ast.LocalAssignStmt:
 		default:
 			continue
+		}
+		if decls[s.Line()-1] != nil {
+			return fmt.Errorf("%d: use one declaration per line", s.Line())
 		}
 		decls[s.Line()-1] = s
 	}
@@ -254,9 +260,15 @@ func (d *document) parse(name, src string) error {
 			}
 			switch fields[0] {
 			case "@class":
+				if class != "" {
+					return fmt.Errorf("%d: duplicate @class", i+1)
+				}
 				class = fields[1]
 				continue
 			case "@type":
+				if typ != "" {
+					return fmt.Errorf("%d: duplicate @type", i+1)
+				}
 				typ = strings.TrimSpace(line[5:])
 			case "@field", "@param":
 				if len(fields) < 4 {

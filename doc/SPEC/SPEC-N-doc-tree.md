@@ -28,6 +28,7 @@
 | `README.md`, `README.en.md` | пользовательский | обзор проекта RU/EN |
 | `FAQ.md` | пользовательский | часто задаваемые вопросы RU/EN в одном корневом файле (`REQ-DOC-032`, `AC-DOC-04`) |
 | `AGENTS.md`, `doc/CODING-STANDARD.md` | правила | работа агента/стандарт кода |
+| [CODING-STANDARD-LUA.md](../CODING-STANDARD-LUA.md) | правила | профиль Lua для расширений: аннотации, модульные тесты и генерация README |
 | `pkg/EXTERNAL.md` | реестр | внешние модули/лицензии |
 | `doc/release/`, `dist/docs` | релиз | манифест эксплуатационной документации (manual RU/EN и extensions RU/EN; PDF расширений рядом с manual, `REQ-DOC-012`) и артефакты; устаревшие источники помечены DEPRECATED (`D-54`) |
 

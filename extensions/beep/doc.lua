@@ -135,6 +135,9 @@
 ---
 ---## Automated checks
 ---
+---Run the Lua unit tests from the repository root with make lua-test.
+---The tests use in-memory host stubs and never play audio.
+---
 ---Go unit tests for this extension live next to the Lua runtime tests:
 ---`pkg/ext/beep_extension_test.go` loads `extensions/beep` through
 ---`ext.StartLua` with stubbed `paplay` and temporary storage, and verifies the

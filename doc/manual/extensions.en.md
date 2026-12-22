@@ -321,6 +321,23 @@ not required. A third-party server connects the same way, for example
 
 ### Lua API
 
+`we ext new --runtime lua` also creates `doc.lua`, `main_test.lua` and both
+READMEs. Edit the `---` comments in `doc.lua` and the script annotations,
+not the READMEs. From the `we` repository root, run:
+
+```sh
+go run ./tools/luadoc PATH
+go run ./tools/luadoc -check PATH
+go run ./tools/luatest PATH
+```
+
+Replace `PATH` with the extension directory. The generator never executes Lua
+and excludes `*_test.lua`. The runner calls each `Test_Topic_Case()` in a
+fresh VM with an empty `we` table and a two-second timeout. Install stubs
+before calling a handler. Run only reviewed code: this does not provide
+OS-level resource isolation. `we ext test` separately checks loading and
+registration with the host API.
+
 A Lua extension entry file defines lifecycle globals. `register()` returns
 tool definitions; `invoke(name, args)` executes a tool, command, flag or
 renderer; `event(name, payload)` receives lifecycle events; `shutdown()`

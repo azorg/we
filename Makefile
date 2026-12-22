@@ -51,7 +51,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
+check: lua-check scripts-check scaffold-check man-check confdocs-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -260,14 +260,28 @@ trace: ## regenerate doc/SPEC/TRACE.tsv from TRACE-MAP.tsv and SPEC IDs
 trace-check: ## verify TRACE-MAP coverage and generated TRACE.tsv
 	@$(GO) run ./tools/spectrace -root . -check
 
-readme: ## generate package READMEs (README.md + README.txt) from go doc
+LUA_DIRS := $(sort $(dir $(wildcard extensions/*/*.lua)))
+.PHONY: lua-readme lua-readme-check lua-test lua-check
+lua-readme: ## Generate Lua extension documentation
+	@set -e; for d in $(LUA_DIRS); do $(GO) run ./tools/luadoc "$$d"; done
+
+lua-readme-check: ## Check Lua extension documentation without writing
+	@set -e; for d in $(LUA_DIRS); do $(GO) run ./tools/luadoc -check "$$d"; done
+
+lua-test: ## Run isolated Lua extension unit tests
+	@set -e; for d in $(LUA_DIRS); do $(GO) run ./tools/luatest "$$d"; done
+
+lua-check: lua-readme-check lua-test ## Check Lua extensions and tooling
+	$(GO) test ./internal/luadoc ./tools/luatest
+
+readme: lua-readme ## generate package READMEs (README.md + README.txt) from go doc
 	@if [ -x "$(AI_RND)/bin/godocmd" ]; then \
 		"$(AI_RND)/bin/godocmd" -all -outdir . -links relative; \
 	else echo "readme: SKIP (no $(AI_RND)/bin/godocmd)"; fi
 	@if [ -f "$(READMES)" ]; then bash "$(READMES)" .; \
 	else echo "readme: SKIP (no $(READMES))"; fi
 
-readme-check: ## package README gate (README.md + README.txt)
+readme-check: lua-readme-check ## package README gate (README.md + README.txt)
 	@if [ -x "$(AI_RND)/bin/godocmd" ]; then \
 		"$(AI_RND)/bin/godocmd" -all -outdir . -links relative -check; \
 	else echo "readme-check: SKIP (no $(AI_RND)/bin/godocmd)"; fi

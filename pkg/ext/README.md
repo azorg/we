@@ -157,7 +157,7 @@ const (
 ```
 
 <a name="DescriptionText"></a>
-## func [DescriptionText](<ext.go#L59-L77>)
+## func [DescriptionText](<ext.go#L60-L78>)
 
 DescriptionText returns a readable description (string or {ru,en}).
 
@@ -236,7 +236,7 @@ func IsEnabled(dir, name string) bool
 ```
 
 <a name="Lint"></a>
-## func [Lint](<ext.go#L204-L223>)
+## func [Lint](<ext.go#L205-L224>)
 
 Lint validates the manifest and entry file in dir.
 
@@ -245,7 +245,7 @@ func Lint(dir string) (Manifest, []Diagnostic, error)
 ```
 
 <a name="ManifestPath"></a>
-## func [ManifestPath](<ext.go#L29-L37>)
+## func [ManifestPath](<ext.go#L30-L38>)
 
 ManifestPath returns the manifest path in dir (YAML default, JSON second).
 
@@ -264,7 +264,7 @@ func ManifestProvides(m Manifest, key string) []any
 ```
 
 <a name="New"></a>
-## func [New](<ext.go#L226-L409>)
+## func [New](<ext.go#L227-L468>)
 
 New scaffolds a new extension directory with manifest, entry and README.
 
@@ -302,7 +302,7 @@ func ResolveSkillFile(path string) string
 ```
 
 <a name="Runtimes"></a>
-## func [Runtimes](<ext.go#L24-L26>)
+## func [Runtimes](<ext.go#L25-L27>)
 
 Runtimes lists supported extension runtimes.
 
@@ -381,7 +381,7 @@ type Diagnostic struct {
 ```
 
 <a name="Validate"></a>
-### func [Validate](<ext.go#L80-L114>)
+### func [Validate](<ext.go#L81-L115>)
 
 Validate checks manifest fields and permission safety (deny-by-default).
 
@@ -428,7 +428,7 @@ type Info struct {
 ```
 
 <a name="List"></a>
-### func [List](<ext.go#L412-L455>)
+### func [List](<ext.go#L471-L514>)
 
 List discovers extensions in roots (directories containing manifest.yaml/json).
 
@@ -662,7 +662,7 @@ type Manifest struct {
 ```
 
 <a name="LoadManifest"></a>
-### func [LoadManifest](<ext.go#L40-L56>)
+### func [LoadManifest](<ext.go#L41-L57>)
 
 LoadManifest reads a manifest.yaml|json file.
 

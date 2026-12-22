@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/azorg/we/pkg/ext"
 )
 
 func fixture(t *testing.T, files map[string]string) string {
@@ -21,6 +23,17 @@ func fixture(t *testing.T, files map[string]string) string {
 		}
 	}
 	return dir
+}
+
+func TestScaffold(t *testing.T) {
+	dir, err := ext.New(t.TempDir(), "sample", "lua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := run(dir, &out, time.Second); err != nil {
+		t.Fatalf("%v: %s", err, &out)
+	}
 }
 
 func TestDiscoveryAndIsolation(t *testing.T) {

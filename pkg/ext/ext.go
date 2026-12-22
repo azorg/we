@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/azorg/we/internal/luadoc"
 	yaml "github.com/goccy/go-yaml"
 )
 
@@ -250,8 +251,25 @@ func New(baseDir, name, runtime string) (string, error) {
 		_ = os.WriteFile(filepath.Join(dir, entry), []byte("---\nname: "+name+"\ndescription: "+name+" skill\n---\n\nInstructions for the skill.\n"), extensionFilePerm)
 	case "lua":
 		entry = "main.lua"
-		lua := `-- we Lua extension example (in-process sandbox, D-33)
--- register() advertises tools/commands/hooks; invoke(name, args) handles tools.
+		lua := `-- File: "main.lua"
+
+---EchoArgs holds the input text.
+---@class EchoArgs
+---@field text? string Text to echo, empty by default.
+
+---EchoResult identifies the tool and returned text.
+---@class EchoResult
+---@field tool string Registered tool name.
+---@field text string Echoed text.
+
+---Registration lists the extension bindings.
+---@class Registration
+---@field tools table[] Tool descriptors.
+---@field commands string[] No commands.
+---@field hooks string[] No hooks.
+
+---Register the echo tool.
+---@return Registration Available tools and hooks.
 function register()
   return {
     tools = {{
@@ -264,20 +282,58 @@ function register()
   }
 end
 
+---Echo the supplied text and log the tool name.
+---@param name string Registered tool name.
+---@param args EchoArgs Input arguments.
+---@return EchoResult Tool name and text.
 function invoke(name, args)
   log("invoke " .. tostring(name))
   return {tool = name, text = args.text or ""}
 end
 
+---Log an event without exposing its payload.
+---@param name string Event name.
+---@param payload unknown Unused event data.
 function event(name, payload)
   log("event: " .. tostring(name))
 end
 
+---Log extension shutdown.
 function shutdown()
   log("shutdown")
 end
+
+-- EOF: "main.lua"
 `
-		_ = os.WriteFile(filepath.Join(dir, entry), []byte(lua), extensionFilePerm)
+		overview := `-- File: "doc.lua"
+
+---# ` + name + `
+---
+---The echo tool returns the input text. It needs no permissions or persistent state.
+---Call the registered tool with a text field, for example {text = "hello"}.
+
+-- EOF: "doc.lua"
+`
+		tests := `-- File: "main_test.lua"
+
+---Test_Invoke_Echo verifies the registered tool and its default text.
+function Test_Invoke_Echo()
+  log = function() end
+  local name = register().tools[1].name
+  assert(invoke(name, {text = "hello"}).text == "hello", "expected echoed text")
+  assert(invoke(name, {}).text == "", "expected empty default text")
+end
+
+-- EOF: "main_test.lua"
+`
+		for file, body := range map[string]string{entry: lua, "doc.lua": overview, "main_test.lua": tests} {
+			if err := os.WriteFile(filepath.Join(dir, file), []byte(body), extensionFilePerm); err != nil {
+				return "", err
+			}
+		}
+		if err := luadoc.Generate(dir, false); err != nil {
+			return "", err
+		}
 	case "go":
 		entry = "main.go"
 		goSrc := `// Command main is a minimal we Go extension (JSON-RPC 2.0 over stdio).
@@ -403,6 +459,9 @@ if __name__ == "__main__":
 	manifest := fmt.Sprintf("name: %s\nversion: 0.1.0\napi_version: \"1\"\nruntime: %s\ndescription:\n  en: %s extension\n  ru: расширение %s\nentry: %s\npermissions: {}\nprovides: {}\n", name, runtime, name, name, entry)
 	if err := os.WriteFile(filepath.Join(dir, ManifestFileName), []byte(manifest), extensionFilePerm); err != nil {
 		return "", err
+	}
+	if runtime == "lua" {
+		return dir, nil
 	}
 	_ = os.WriteFile(filepath.Join(dir, "README.md"), []byte("# "+name+"\n\nRuntime: "+runtime+". Security: permissions are deny-by-default (explicit fs/net/exec/secrets only).\n"), extensionFilePerm)
 	return dir, nil

@@ -6,3 +6,19 @@
 import "github.com/azorg/we/internal/luadoc"
 ```
 
+Package luadoc builds deterministic extension documentation from Lua
+annotations and the directory overview without executing extension code.
+
+## Index
+
+- [func Generate](#Generate)
+
+<a name="Generate"></a>
+## func [Generate](<generate.go#L28-L76>)
+
+Generate writes the two directory READMEs, or compares them without writing in check mode.
+
+```go
+func Generate(dir string, check bool) error
+```
+
