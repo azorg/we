@@ -2,6 +2,76 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 — TD-014: `/web on|off` в `Working` применяется к текущему `Run` (`D-158`, вариант A)
+
+- Решение Автора: вариант A — переключение встроенных веб-инструментов в
+  TUI применяется немедленно к уже запущенному `Run` (записано `D-158`;
+  `D-157` занят параллельной сессией Lua API).
+- Механика: `internal/tools/web.go` — потокобезопасный `WebToolsSwitch`
+  (`atomic.Bool`) и контекстные `WithWebToolsSwitch`/`WebToolsSwitchFrom`,
+  `WebToolsEnabled(ctx)` отдаёт приоритет переключателю перед статическим
+  `WithWebTools`; `internal/tools/interface.go`/`registry.go` —
+  `AvailabilityFunc`, `Registry.SetAvailability`, `Registry.DisabledReason`;
+  `Names`/`SortedNames`/`Get`/`ExecuteWithPolicy` учитывают фильтр на
+  каждом вызове, поэтому `toolDefinitions` (вызывается на каждом шаге
+  ядра) отдаёт модели актуальный набор; `internal/tui` — `webSwitch`
+  сессии (`setWebTools`, создаётся в `Run()` выключенным, обновляется в
+  `/web on|off`, `/new`, resume/fork/switch), `webContext` кладёт его в
+  контекст исполнителя, в `Working` ответ `/web` печатает применение к
+  следующему шагу; `internal/cmd` — `withDynamicWebTools` (клон
+  web-регистра с привязкой к переключателю из контекста; CLI-исключения
+  `--tools`/`--no-builtin-tools` сохраняют приоритет); `internal/core` —
+  `authorizeToolDetailed` получает регистр и отклоняет недоступный
+  зарегистрированный инструмент до approval-запроса (`tool disabled:
+  web_search (web tools are off; use /web on)`, код `tool_disabled`). CLI
+  `we run` без изменений (флаг читается один раз при старте).
+- Тесты: `internal/tools/availability_test.go`
+  (`TestRegistryAvailabilityFilterFollowsSwitch`,
+  `TestRegistryAvailabilityFilterRaceFree`, `TestWebToolsSwitchContext`);
+  `internal/core/web_tools_availability_test.go`
+  (`TestRun_WebToolsToggleAppliesToNextStep` — шаг 1 без web, после
+  переключения шаг 2 с `web_search`/`web_fetch`, после выключения шаг 3
+  без них и поздний вызов отклонён fail-closed без approval;
+  `TestRun_WebToolsEnabledFromStart`);
+  `internal/cmd/web_tools_dynamic_test.go`
+  (`TestWithDynamicWebToolsFollowsSwitch`);
+  `internal/tui/web_test.go`
+  (`TestWebCommandDuringWorkingAppliesToCurrentRun`,
+  `TestWebCommandNewSessionResetsSwitch`); tmux `UI-086`
+  (`scripts/tui-tmux-test.py`, `MockWebToggleLLM`: медленный первый ответ
+  с `read`-tool_use, `/web on` во время `Working`, второй запрос того же
+  `Run` содержит `web_search`/`web_fetch` и подтверждение «next model
+  step»). ДО (ревизия `8f1c9d5`, worktree `/tmp/we-before`):
+  `TestTD014Repro` FAIL («run context still reports web tools disabled
+  after /web on during Working»), tmux-драйвер: `request 1 tools` и
+  `request 2 tools` без web-инструментов, «next model step» — False;
+  ПОСЛЕ: `request 2 tools: [... 'web_fetch', 'web_search', ...]`,
+  «next model step» — True.
+- Факт: `go test ./internal/tools ./internal/core ./internal/cmd
+  ./internal/tui -count=1` PASS; `-race` на новых тестах PASS;
+  `make tui-tmux-check` — 75/75 PASS (включая `UI-086`); `make build`
+  PASS; `gofmt -l -s` пусто.
+- Документы: `DECISIONS.md` (`D-158`), `SPEC.md` (`REQ-TOOL-004`),
+  `SPEC-T-tui-pi-parity.md` (строка `/web on|off`),
+  `SPEC-V-tui-commands.md`, `SPEC-Q-acceptance.md` (`AC-TOOL-001`),
+  `doc/manual/manual.{ru,en}.md`, `TECH-DEBT.md` (`TD-014` — ЗАКРЫТ +
+  журнал, сводка `debt_check.py --update`: активный долг 5, `DB-04`
+  красный флаг сохраняется), `STATE.md`, `TODO.md`,
+  `doc/ai/bugs/0040...md` §9/§12, `.agents/skills/we-tui-testing/SKILL.md`,
+  `TUI-CHECKS.tsv` (`UI-086`), README пакетов (`make readme`), индекс
+  (`make index`). `doc/SPEC/SPEC-R-tools.md` требования `REQ-TOOL-004` не
+  содержит (это dev-регламент инструментов репозитория) — требование
+  обновлено в `SPEC.md`.
+- Замечено вне объёма: параллельные сессии в общем дереве
+  (`redaction:templates`, Lua API/`D-157`, MCP) — их файлы не трогались;
+  `debt_check` красный флаг `DB-04` (`TD-024` заблокирован, 5 > 3) не
+  снимался.
+
+## 2026-12-22 — Lua API: проект ADR-0046 и план 0101
+
+- На базе 004c64b в общем дереве сверены оба пути авторизации. Подготовлена матрица приёмки, не реализация фильтра. Требуется решение Автора по DB-04 и контракту.
+- go test ./pkg/ext -count=1 и пять профильных тестов internal/core — успешно для существующего поведения. make check остановлен на scaffold-check (диапазон UI-086). Уточнение к записи D-157: полный PASS там не подтверждён; glossary-check выявил пять замечаний.
+
 ## 2026-12-22 — OPEN-16 S3: Mermaid Unicode-рендер (`pkg/mermaid`, `D-148`, план 0099)
 
 - Решение Автора A (`D-148`): полный порт `lovely-mermaid` 1.10.0/0.3.3

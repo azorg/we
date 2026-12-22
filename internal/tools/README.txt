@@ -48,6 +48,8 @@ func SandboxKind() string
 
 func WebToolsEnabled(ctx context.Context) bool
     WebToolsEnabled reports whether built-in web tools are enabled in ctx.
+    A mutable switch carried by ctx (WithWebToolsSwitch) wins over the static
+    WithWebTools value.
 
 func WithLimits(ctx context.Context, l Limits) context.Context
     WithLimits attaches tool limits to ctx.
@@ -60,12 +62,21 @@ func WithWebTools(ctx context.Context, enabled bool) context.Context
     WithWebTools marks whether built-in web tools are enabled for this
     call/session.
 
+func WithWebToolsSwitch(ctx context.Context, sw *WebToolsSwitch) context.Context
+    WithWebToolsSwitch attaches a mutable web-tools switch to ctx.
+
 func WithWebTransport(ctx context.Context, rt http.RoundTripper) context.Context
     WithWebTransport attaches an HTTP transport (for example a configured proxy
     transport) for web tools. Nil keeps http.DefaultTransport.
 
 
 TYPES
+
+type AvailabilityFunc func(name string) (available bool, reason string)
+    AvailabilityFunc reports whether a registered tool is currently available
+    and, when it is not, a short reason shown to the model. Registries consult
+    it on every call so a run in flight picks up tool-set changes (for example
+    /web on|off) on its next model step.
 
 type Handler func(ctx context.Context, workDir string, input json.RawMessage, pol Policy) (Result, error)
     Handler executes a tool with raw JSON input under the given guard policy.
@@ -149,6 +160,10 @@ func NewDefaultBuiltins() *Registry
 func NewRegistry() *Registry
     NewRegistry returns an empty tool registry.
 
+func (r *Registry) DisabledReason(name string) string
+    DisabledReason reports why a registered tool is currently unavailable.
+    It returns "" when the tool is available or not registered at all.
+
 func (r *Registry) Execute(ctx context.Context, workDir, name string, input json.RawMessage) (Result, error)
     Execute runs a tool with raw JSON input under the strict guard policy.
 
@@ -159,10 +174,15 @@ func (r *Registry) Get(name string) (Tool, bool)
     Get returns a tool by name.
 
 func (r *Registry) Names() []string
-    Names returns registered tool names in registration order.
+    Names returns available registered tool names in registration order.
 
 func (r *Registry) Register(tool Tool)
     Register adds or replaces a tool by name.
+
+func (r *Registry) SetAvailability(fn AvailabilityFunc)
+    SetAvailability installs an optional availability filter that Names,
+    SortedNames, Get and ExecuteWithPolicy consult on every call (TD-014).
+    A nil filter makes every registered tool available.
 
 func (r *Registry) SortedNames() []string
     SortedNames returns registered tool names sorted alphabetically.
@@ -206,4 +226,24 @@ type Tool struct {
 	Handler Handler
 }
     Tool is one registered tool.
+
+type WebToolsSwitch struct {
+	// Has unexported fields.
+}
+    WebToolsSwitch is a thread-safe web-tools switch shared between the command
+    loop (/web on|off) and a run in flight: the tool set of every model step is
+    evaluated from it, so a toggle applies to the current run immediately.
+
+func NewWebToolsSwitch(enabled bool) *WebToolsSwitch
+    NewWebToolsSwitch returns a switch with the given initial state.
+
+func WebToolsSwitchFrom(ctx context.Context) *WebToolsSwitch
+    WebToolsSwitchFrom returns the mutable web-tools switch carried by ctx,
+    or nil when the caller only passed a static WithWebTools value.
+
+func (s *WebToolsSwitch) Enabled() bool
+    Enabled reports the current switch state; safe for concurrent use.
+
+func (s *WebToolsSwitch) Set(enabled bool)
+    Set updates the switch state; safe for concurrent use.
 

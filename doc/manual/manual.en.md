@@ -796,6 +796,8 @@ Configuration keys:
 redaction:
   policy: ask          # ask (default) | mask | send
   style: surrogate     # or placeholder (emergency fallback)
+  libraries: []        # external template libraries (YAML primary, JSON reserved, TXT)
+  dictionaries: {}     # dictionaries for dictionary rules (none built in)
   entities: []         # empty = all default candidate types
   allowlist: []        # values that are never masked
   tags:                # arbitrary literals -> tag (always masked)
@@ -1007,8 +1009,10 @@ or `we config enable-skill-commands false`) disables
 resource. Full TUI command list (`/help`, `SPEC-V-tui-commands.md`):
 Models/settings — `/model`, `/thinking`, `/scoped-models`, `/config`;
 Privacy — `/preview-request`; Web — `/web`
-(`/web on` enables built-in `web_search`/`web_fetch` in the current session,
-`/web off` disables them; off by default at startup); Sessions — `/new`, `/session`,
+(`/web on` enables built-in `web_search`/`web_fetch` in the current session
+and applies immediately, including the run in flight (`Working`): the tools
+join the next model step; `/web off` removes them from the next step and a
+call to a disabled tool is rejected; off by default at startup); Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
 `/compact`, `/tree`, `/reload`, `/copy`, `/changelog`; General — `/help`,
 `/search`, `/debug`, `/ls`, `/pwd`, `/quit`, `/exit`; Custom —
@@ -1712,3 +1716,27 @@ form 2: `KIND<TAB>regex<TAB>[capture][<TAB>rule][<TAB>validators]`.
 - Arbitrary user fragments are masked by the inline marker
   (`prefix`/`close`/`escape`), `redaction.tags`, and in the API by
   `MaskValue`/`MaskFragments`; `UnmaskValue` restores one substitution.
+
+### B.5. Dumping and editing the embedded library
+
+The embedded library is stored as commented YAML
+(`pkg/redact/detect/embedded.yaml`). `we redaction templates` (and
+`/redaction templates` in the TUI) prints it, so you can:
+
+```bash
+we redaction templates > my-templates.yaml   # get the baseline file
+# add a template, set `disabled: true` on a troublesome one, or delete it
+we config redaction.libraries /path/to/my-templates.yaml  # attach (list)
+```
+
+An external library is merged with the embedded one by `id`: a template with
+the same `id` overrides the built-in one, `disabled: true` turns it off and a
+template absent from the file stays. To use only your file, pass it through
+the API option `Options.DisableEmbedded` (in the `we` configuration the
+embedded library is always on and user templates extend/override them).
+
+Invalid input (invalid regex, unknown field, exceeded limits) is an
+explicit error, never silently ignored.
+
+JSON is accepted as a reserved format (same fields) and TXT as a compact
+line-oriented form.

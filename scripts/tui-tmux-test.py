@@ -2358,7 +2358,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.wait_until(
                 "we",
                 lambda ls: any("redaction: enabled" in l for l in ls)
-                and any("style: placeholder" in l for l in ls)
+                and any("style: surrogate" in l for l in ls)
                 and any("markers: enabled" in l for l in ls),
                 3,
                 "/redaction status",
@@ -2369,7 +2369,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Enter")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("EMAIL_" in l for l in ls),
+                lambda ls: any(".invalid" in l for l in ls),
                 3,
                 "/redaction preview",
             )
@@ -4818,8 +4818,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, key="Enter")
             tmux.wait_until(
                 session,
-                lambda ls: any("[config] Redaction (redaction) (1/5)" in l for l in ls)
-                and any("5) redaction:projects" in l for l in ls),
+                lambda ls: any("[config] Redaction (redaction) (1/6)" in l for l in ls)
+                and any("6) redaction:projects" in l for l in ls),
                 5,
                 "bare /redaction opens the redaction.yaml tree",
             )
@@ -5792,6 +5792,85 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-085", ui085)
 
+    # UI-086 /web on during Working applies to the current Run (TD-014, D-157):
+    # the mock answers the first request slowly with a read tool_use, /web on is
+    # typed while that request is in flight, and the second request must offer
+    # web_search/web_fetch while the transcript states the immediate effect.
+    def ui086():
+        mock = MockWebToggleLLM()
+        session = "webb86"
+        agent86 = os.path.join(work, "agent_web86")
+        sessions86 = os.path.join(work, "sessions_web86")
+        ws86 = os.path.join(work, "ws_web86")
+        for d in (agent86, sessions86, ws86):
+            os.makedirs(d, exist_ok=True)
+        with open(os.path.join(agent86, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nquiet-startup: true\n")
+        with open(os.path.join(agent86, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent86)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions86)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws86, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="start web run")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("Working" in l for l in ls),
+                6,
+                "Working during the first provider request",
+            )
+            tmux.send(session, text="/web on")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: "next model step" in " ".join(" ".join(ls).split()),
+                6,
+                "/web on immediate-effect message",
+            )
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("WEBTOGGLE-DONE" in l for l in ls),
+                20,
+                "web toggle answer",
+            )
+            text = " ".join("\n".join(strip_ansi(l) for l in lines).split())
+            check("web tools ON" in text, f"UI-086 /web on confirmation missing:\n{text}")
+            check("next model step" in text, f"UI-086 immediate-effect message missing:\n{text}")
+            reqs = mock.request_bodies()
+            check(len(reqs) >= 2, f"UI-086 requests={len(reqs)}, want >=2")
+            tools1 = mock.tool_names(0)
+            tools2 = mock.tool_names(1)
+            check("web_search" not in tools1 and "web_fetch" not in tools1,
+                  f"UI-086 request 1 offered web tools: {tools1}")
+            check("web_search" in tools2 and "web_fetch" in tools2,
+                  f"UI-086 request 2 missing web tools after /web on: {tools2}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-086 layout wider than 80")
+            save_artifact("UI-086", session)
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+        return (
+            "first provider request offers no web_search/web_fetch; /web on sent "
+            "while Working prints the immediate-effect confirmation and the next "
+            "request of the same run offers web_search and web_fetch"
+        )
+
+    record("UI-086", ui086)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 
@@ -6554,6 +6633,83 @@ class MockLatexMathLLM:
     @property
     def port(self):
         return self.server.server_address[1]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class MockWebToggleLLM:
+    """Anthropic JSON mock: slow first turn with a read tool_use, then a final answer.
+
+    The delay keeps the run Working long enough to type /web on between the two
+    model steps; every request body is recorded so the tool list of each step
+    can be compared (UI-086, TD-014).
+    """
+
+    delay = 2.5
+
+    def __init__(self):
+        self.requests = []
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(n).decode("utf-8", "replace")
+                with outer.lock:
+                    outer.requests.append(body)
+                    count = len(outer.requests)
+                if count == 1:
+                    time.sleep(outer.delay)
+                    content = [{
+                        "type": "tool_use", "id": "tool_web_1", "name": "read",
+                        "input": {"path": "web86_missing.txt"},
+                    }]
+                    stop = "tool_use"
+                else:
+                    content = [{"type": "text", "text": "WEBTOGGLE-DONE"}]
+                    stop = "end_turn"
+                payload = json.dumps({
+                    "id": f"msg_web_{count}", "type": "message", "role": "assistant",
+                    "model": "m1", "content": content, "stop_reason": stop,
+                })
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload.encode())
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
+
+    def request_bodies(self):
+        with self.lock:
+            return list(self.requests)
+
+    def tool_names(self, index):
+        """Return the offered tool names of the request at index (empty when absent)."""
+        bodies = self.request_bodies()
+        if index >= len(bodies):
+            return []
+        try:
+            payload = json.loads(bodies[index])
+        except ValueError:
+            return []
+        names = []
+        for tool in payload.get("tools") or []:
+            if isinstance(tool, dict) and tool.get("name"):
+                names.append(tool["name"])
+        return names
 
     def close(self):
         self.server.shutdown()

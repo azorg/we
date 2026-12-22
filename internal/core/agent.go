@@ -18,9 +18,9 @@ import (
 
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/compaction"
+	"github.com/azorg/we/pkg/redact"
 )
 
 // TurnDecision controls whether the stateful agent loop ends or continues
@@ -835,7 +835,7 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 				}
 			}
 			resource := beginToolCall(a.opts, decoded)
-			out := authorizeToolDetailed(ctx, a.opts, decoded, resource)
+			out := authorizeToolDetailed(ctx, a.opts, a.reg, decoded, resource)
 			item := preparedCall{call: decoded, resource: resource, out: out}
 			if out.err == nil && out.allowed && decoded.Name == "agent" && a.opts.Subagents != nil {
 				id, sink := a.subagentCall()

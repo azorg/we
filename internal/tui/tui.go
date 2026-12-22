@@ -21,13 +21,13 @@ import (
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/resources"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/markdown"
+	"github.com/azorg/we/pkg/redact"
 	"github.com/azorg/we/pkg/trust"
 	"github.com/azorg/we/version"
 )
@@ -55,6 +55,7 @@ type session struct {
 	mode                  core.PermissionMode
 	modelRef              string
 	webToolsEnabled       bool
+	webSwitch             *tools.WebToolsSwitch
 	setupIncomplete       bool
 	lang                  i18n.Lang
 	cfg                   config.Config
@@ -337,6 +338,9 @@ func (app) Run(ctx context.Context, opts Options) error {
 		themePaths:         append([]string(nil), opts.ThemePaths...),
 		noThemes:           opts.NoThemes,
 		skillsChanged:      opts.SkillsChanged,
+		// The switch starts disabled and is published to runs in flight, so
+		// /web on|off during Working reaches the current Run (TD-014, D-158).
+		webSwitch: tools.NewWebToolsSwitch(false),
 	}
 	if s.ui == nil {
 		s.ui = NewUIHost()
@@ -379,7 +383,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 			s.ensureSession().Header.Name = strings.TrimSpace(opts.SessionName)
 		}
 		if s.sess != nil {
-			s.webToolsEnabled = s.sess.WebToolsEnabled()
+			s.setWebTools(s.sess.WebToolsEnabled())
 		}
 	}
 	if opts.Executor != nil && !opts.SkipSetupWizard {
@@ -1126,8 +1130,26 @@ func (s *session) runPromptMode(ctx context.Context, line string, record bool) {
 	s.applyExecResult(ctx, res)
 }
 
+// webContext carries the session web-tools state into the executor together
+// with the thread-safe switch that runs in flight read on every model step, so
+// /web on|off during Working applies to the current Run (TD-014, D-158).
 func (s *session) webContext(ctx context.Context) context.Context {
-	return tools.WithWebTools(ctx, s.webToolsEnabled)
+	ctx = tools.WithWebTools(ctx, s.webToolsEnabled)
+	if s.webSwitch != nil {
+		ctx = tools.WithWebToolsSwitch(ctx, s.webSwitch)
+	}
+	return ctx
+}
+
+// setWebTools records the session web-tools flag and publishes it to the
+// switch shared with runs in flight.
+func (s *session) setWebTools(enabled bool) {
+	s.webToolsEnabled = enabled
+	if s.webSwitch == nil {
+		s.webSwitch = tools.NewWebToolsSwitch(enabled)
+		return
+	}
+	s.webSwitch.Set(enabled)
 }
 
 func (s *session) projectTrusted() bool {

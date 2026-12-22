@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 6 (ОТКРЫТ 5, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
-Не активный: 23 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 23, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-014, TD-020, TD-024, TD-026, TD-013, TD-021
-Красный флаг: ДА — TD-024 заблокирован; активный долг 6 > 3
+Активный долг: 5 (ОТКРЫТ 4, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
+Не активный: 24 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 24, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-020, TD-024, TD-026, TD-013, TD-021
+Красный флаг: ДА — TD-024 заблокирован; активный долг 5 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -216,16 +216,17 @@
 
 ### TD-014
 - Приоритет: P3
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-22
 - Тема: `/web on`, выполненный во время `Working`, не применяется к уже запущенному `Run` (наблюдение BUG 0040)
-- Пакеты: `internal/tui` (`execCtx`/`startExec`), `doc/SPEC/SPEC-T-tui-pi-parity.md`
+- Пакеты: `internal/tools` (`web.go`, `interface.go`, `registry.go`), `internal/core` (`loop.go`, `agent.go`), `internal/cmd` (`tui.go`, `tools_filter.go`), `internal/tui` (`tui.go`, `commands.go`, `web_test.go`), `scripts/tui-tmux-test.py`, `doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/manual`
 - Источник: `doc/ai/bugs/0040.tui-cursor-outside-editor-pending-zone.md` §9; `build/bugs/0040/check_web.py`
 - Симптом/место: `execCtx` фиксирует флаг web tools в `startExec`; включение `/web on` во время `Working` (включая последующий steering-ход) не добавляет `web_search`/`web_fetch` второму запросу к LLM
 - Риск: пользователь ожидает немедленного действия `/web on`, но поведение расходится с ожиданием; возможна потеря веб-инструментов в активном ходе
-- Решение/объём: решение Автора о семантике (применять к следующему ходу или к текущему `Run`); при необходимости — пересчёт `execCtx`/`toolDefinitions` на шаге и тест `UI-NNN`
+- Решение/объём: вариант A (решение Автора, `D-158`): переключение применяется немедленно к текущему `Run` — набор инструментов вычисляется на каждом шаге из потокобезопасного переключателя (`tools.WebToolsSwitch` + `Registry.SetAvailability`), `/web on` добавляет `web_search`/`web_fetch` в следующий запрос (в т.ч. steering-ход), `/web off` убирает их со следующего шага, вызов отключённого инструмента отклоняется fail-closed до approval-запроса (`tool disabled: web_search (web tools are off; use /web on)`); CLI `we run` сохраняет прежнее поведение
 - Пересмотр: 2027-01-20
-- Обновлено: 2026-12-21
-- Ссылки: `doc/ai/bugs/0040.tui-cursor-outside-editor-pending-zone.md`, `doc/SPEC/SPEC-T-tui-pi-parity.md`
+- Обновлено: 2026-12-22
+- Доказательство: `D-158`; unit `TestRegistryAvailabilityFilterFollowsSwitch`/`TestRegistryAvailabilityFilterRaceFree`/`TestWebToolsSwitchContext` (`internal/tools/availability_test.go`), `TestRun_WebToolsToggleAppliesToNextStep`/`TestRun_WebToolsEnabledFromStart` (`internal/core/web_tools_availability_test.go`), `TestWithDynamicWebToolsFollowsSwitch` (`internal/cmd/web_tools_dynamic_test.go`), `TestWebCommandDuringWorkingAppliesToCurrentRun`/`TestWebCommandNewSessionResetsSwitch` (`internal/tui/web_test.go`); tmux `UI-086` (`make tui-tmux-check` — 75/75 PASS, `UI-086` PASS); ДО на ревизии `8f1c9d5`: `TestTD014Repro` FAIL и tmux-драйвер показал `request 2 tools` без `web_search`/`web_fetch`, ПОСЛЕ — `request 2 tools` содержит `web_search`/`web_fetch` и подтверждение «next model step» в транскрипте; `go test ./internal/tools ./internal/core ./internal/cmd ./internal/tui -count=1` PASS; `-race` на затронутых тестах PASS
+- Ссылки: `doc/ai/bugs/0040.tui-cursor-outside-editor-pending-zone.md`, `doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/ai/quality/DECISIONS.md` (`D-158`), `doc/ai/qa/TUI-CHECKS.tsv` (`UI-086`)
 
 ### TD-015
 - Приоритет: P4
@@ -482,3 +483,5 @@
 
 2026-12-22: TD-028 — ЗАКРЫТ: план 0090 выполнен (S1–S6, ВЫПОЛНЕНО) — инвариант `INV-CFG-002` доказан гейтом `make config-coverage-check` (274 строки `doc/ai/qa/CONFIG-INVARIANT-AUDIT.tsv`: 247 PASS + 26 PASS-OP + 1 PASS-RO, `TUI_автодополнение` = OK у всех листьев; `internal/config`, `internal/cmd`, `internal/tui`, `tools/configcoverage`), `make command-map-check` PASS, `make config-matrix-check` PASS (30 строк); tmux `UI-073..UI-078` PASS (`make tui-tmux-check` 67/67, 0 FAIL), PTY `cli-pty-check`/`tui-pty-check` PASS; протокол `doc/ai/qa/0061.config-option-accessibility.md`; `INV-CFG-002` → PASS в `doc/SPEC/TRACE-MAP.tsv`/`TRACE.tsv`/`doc/ai/quality/EVIDENCE.tsv`; закрыты 85 вложенных листьев (полные точечные пути, нормализация сегментов), 62 шаблонных (конкретные экземпляры без литеральных `<name>`/`<id>`/`<provider>`/`<workspace>`/`rules[]`), `config:models` — pi-алиас `enabledModels` (retired-hint без записи), `redaction.yaml` — путь `projects.<workspace>.policy`/дерево/операции, проектные `--path FILE`/`--scope project [--project <ws>]` в CLI↔TUI (`.we/permissions.yaml` read-only, `W-REQ-14`), `/models provider|model` и `mcp:enable|disable|expose|probe|call|login|logout`/`permissions:mode` маршрутизируются TUI через общий слой CLI-апплетов; `CONFIG-SURFACE.tsv` — историческая; красный флаг `DB-04` остаётся (`TD-024` заблокирован, активный долг > 3).
 2026-12-22: TD-027 — ЗАКРЫТ: стендовые проверки терминальных возможностей TUI и длинных сессий выполнены (план 0096, протокол `doc/ai/qa/0064.terminal-stand-checks.md`): tmux `UI-079..UI-081` (`make tui-tmux-check` 70/70 PASS, ДО — 67/67), PTY slow-reader, `TestLongSessionRenderBudget`/`BenchmarkLongSession*` (1200 ходов ≈ 21,6 тыс. строк: кадр 170 µs, прокрутка 175 µs, cold wrap 49,9 мс, heap 5,9 МиБ), Windows-кросс-сборка; недостижимое живьём — `D-143` (пересмотр 2027-01-22), `OPEN-16`, `OPEN-14`; попутно заведены `BUG 0081` (`Ctrl+V`/`Alt+V` вставка из буфера) и `BUG 0082` (O(N²) `appendElement`).
+
+2026-12-22: TD-014 — ЗАКРЫТ по решению Автора (вариант A, `D-158`): `/web on|off` во время `Working` применяется немедленно к текущему `Run` — набор инструментов вычисляется на каждом шаге из потокобезопасного переключателя (`tools.WebToolsSwitch` + `Registry.SetAvailability`; `Names`/`SortedNames`/`Get`/`ExecuteWithPolicy` и `toolDefinitions` учитывают флаг на каждом вызове), `/web on` печатает подтверждение о применении к следующему шагу и добавляет `web_search`/`web_fetch` в следующий запрос (включая steering-ход), `/web off` убирает их со следующего шага, поздний вызов отключённого инструмента отклоняется fail-closed (`tool disabled: web_search (web tools are off; use /web on)`) до approval-запроса; CLI `we run` без изменений; unit `TestRegistryAvailabilityFilterFollowsSwitch`/`TestRegistryAvailabilityFilterRaceFree`/`TestWebToolsSwitchContext`, `TestRun_WebToolsToggleAppliesToNextStep`/`TestRun_WebToolsEnabledFromStart`, `TestWithDynamicWebToolsFollowsSwitch`, `TestWebCommandDuringWorkingAppliesToCurrentRun`/`TestWebCommandNewSessionResetsSwitch`; tmux `UI-086` PASS (`make tui-tmux-check` — 75/75); ДО (`8f1c9d5`): `TestTD014Repro` FAIL и `request 2 tools` без web-инструментов; активный долг уменьшился на 1, красный флаг `DB-04` сохраняется (`TD-024` заблокирован, активный долг > 3).

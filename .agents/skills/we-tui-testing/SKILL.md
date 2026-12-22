@@ -217,6 +217,15 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   событие ядра `retry` (transient retry и ожидание сброса usage-limit при
   `auto-continue-at-usage-limit`) показывает `Retrying (i/n) in Ns...` и
   очищает статус при ответе/ходе/завершении (`UI-032`).
+- **Динамический набор веб-инструментов (`REQ-TOOL-004`, `D-158`,
+  `UI-086`):** `/web on`, набранный во время `Working`, печатает
+  подтверждение о применении к следующему шагу модели и добавляет
+  `web_search`/`web_fetch` в следующий запрос текущего `Run` (включая
+  steering-ход); `/web off` убирает их со следующего шага, поздний вызов
+  отключённого инструмента отклоняется fail-closed (`tool disabled:
+  web_search (web tools are off; use /web on)`) без approval-запроса;
+  набор инструментов вычисляется на каждом шаге из потокобезопасного
+  переключателя (`tools.WebToolsSwitch` + `Registry.SetAvailability`).
 - Горячие клавиши в меню Approval/`/permissions` и inline-вопросе Trust
   подсвечиваются цветами темы (`accent`/`success`/`error`), plain без ANSI
   (`UI-033`, `TestTrustMenuAndPromptHotkeysHighlightedByTheme`).

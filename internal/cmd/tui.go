@@ -17,10 +17,10 @@ import (
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/internal/tui"
+	"github.com/azorg/we/pkg/redact"
 )
 
 // tuiApp implements the `we tui` (and no-args on a TTY) interactive UI.
@@ -441,8 +441,13 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		if err != nil {
 			return core.Result{}, err
 		}
+		// The TUI session carries a mutable web-tools switch (TD-014, D-158):
+		// the registry then evaluates /web on|off on every model step of this
+		// run, so a toggle during Working applies to the current Run.
 		activeRegistry := registry
-		if tools.WebToolsEnabled(ctx) {
+		if sw := tools.WebToolsSwitchFrom(ctx); sw != nil {
+			activeRegistry = withDynamicWebTools(webRegistry, sw)
+		} else if tools.WebToolsEnabled(ctx) {
 			activeRegistry = webRegistry
 		}
 		resolved, err := curCfg.Resolve(ref)

@@ -105,7 +105,7 @@ var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive
 ```
 
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L433-L442>)
+## func [DirectoryCapability](<loop.go#L453-L462>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -115,7 +115,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L448-L485>)
+## func [DirectoryGrantPlan](<loop.go#L468-L505>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -127,7 +127,7 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
 ```
 
 <a name="FormatRedactionCandidate"></a>
-## func [FormatRedactionCandidate](<redaction_gate.go#L151-L165>)
+## func [FormatRedactionCandidate](<redaction_gate.go#L154-L168>)
 
 FormatRedactionCandidate renders one candidate summary for CLI/TUI prompts:
 kind, count when greater than one, and masked value previews (BUG 0063).

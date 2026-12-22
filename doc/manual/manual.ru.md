@@ -880,6 +880,8 @@ we run --redaction-policy mask "проверь @README.md"  # политика r
 redaction:
   policy: ask          # ask (default) | mask | send
   style: surrogate     # или placeholder (аварийный fallback)
+  libraries: []        # внешние библиотеки шаблонов (YAML основной, JSON резервный, TXT)
+  dictionaries: {}     # словари для правил dictionary (встроенных нет)
   entities: []         # пусто = все типы кандидатов
   allowlist: []        # значения, которые не маскировать
   tags:                # произвольные значения -> тег (маскируются всегда)
@@ -1095,8 +1097,10 @@ false`) отключает регистрацию/исполнение
 TUI-команд (`/help`, `SPEC-V-tui-commands.md`): Models/settings —
 `/model`, `/thinking`, `/scoped-models`, `/config`; Privacy —
 `/preview-request`; Web — `/web` (`/web on` включает
-встроенные `web_search`/`web_fetch` в текущей сессии, `/web off`
-выключает; по умолчанию при старте выключено); Sessions — `/new`, `/session`, `/name`, `/resume`, `/fork`,
+встроенные `web_search`/`web_fetch` в текущей сессии и применяется
+немедленно, включая идущий ход (`Working`): инструменты появляются в
+следующем шаге модели, `/web off` отключает их с того же следующего шага,
+вызов отключённого инструмента отклоняется; по умолчанию при старте выключено); Sessions — `/new`, `/session`, `/name`, `/resume`, `/fork`,
 `/clone`, `/export`, `/import`; Context — `/compact`, `/tree`, `/reload`,
 `/copy`, `/changelog`; General — `/help`, `/search`, `/debug`, `/ls`,
 `/pwd`, `/quit`, `/exit`; Custom — `/skill:<name>`, `/<prompt-template>`.
@@ -1836,3 +1840,26 @@ TXT-формат: одна строка — один шаблон; поля ра
 - Произвольные фрагменты пользователя маскируются inline-маркером
   (`prefix`/`close`/`escape`), тегами `redaction.tags`, а в API —
   `MaskValue`/`MaskFragments`; `UnmaskValue` восстанавливает подстановку.
+
+### B.5. Получение и правка встроенной библиотеки
+
+Встроенная библиотека хранится как YAML с комментариями
+(`pkg/redact/detect/embedded.yaml`). Команда `we redaction templates`
+(и `/redaction templates` в TUI) печатает её целиком, чтобы можно было:
+
+```bash
+we redaction templates > my-templates.yaml   # получить базовый файл
+# добавить шаблон, поставить `disabled: true` проблемному или удалить его
+we config redaction.libraries /path/to/my-templates.yaml  # подключить (список)
+```
+
+Внешняя библиотека сливается с встроенной по `id`: шаблон с тем же `id`
+переопределяет встроенный, `disabled: true` его отключает, отсутствующий в
+файле шаблон остаётся. Чтобы использовать только свой файл, задайте его
+через API `Options.DisableEmbedded` (в конфигурации `we` встроенная
+библиотека всегда включена, а пользовательские шаблоны её дополняют и
+переопределяют). Ошибка в файле (невалидный regex, неизвестное поле,
+превышение лимитов) — явная ошибка, а не тихое игнорирование.
+
+JSON принимается как резервный формат (тот же набор полей), TXT — как
+краткая построчная форма.

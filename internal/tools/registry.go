@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"sort"
+	"strings"
 )
 
 // NewRegistry returns an empty tool registry.
@@ -25,15 +26,61 @@ func (r *Registry) Register(tool Tool) {
 	r.tools[tool.Name] = tool
 }
 
+// SetAvailability installs an optional availability filter that Names,
+// SortedNames, Get and ExecuteWithPolicy consult on every call (TD-014). A
+// nil filter makes every registered tool available.
+func (r *Registry) SetAvailability(fn AvailabilityFunc) {
+	if fn == nil {
+		r.avail.Store(nil)
+		return
+	}
+	r.avail.Store(&fn)
+}
+
+// available reports whether name may be used right now plus the reason when
+// it may not. Safe for concurrent use: the filter is read atomically and is
+// expected to read its own thread-safe state.
+func (r *Registry) available(name string) (bool, string) {
+	fn := r.avail.Load()
+	if fn == nil {
+		return true, ""
+	}
+	return (*fn)(name)
+}
+
+// DisabledReason reports why a registered tool is currently unavailable. It
+// returns "" when the tool is available or not registered at all.
+func (r *Registry) DisabledReason(name string) string {
+	if _, ok := r.tools[name]; !ok {
+		return ""
+	}
+	if ok, reason := r.available(name); !ok {
+		if strings.TrimSpace(reason) == "" {
+			return "not available in the current run"
+		}
+		return reason
+	}
+	return ""
+}
+
 // Get returns a tool by name.
 func (r *Registry) Get(name string) (Tool, bool) {
+	if ok, _ := r.available(name); !ok {
+		return Tool{}, false
+	}
 	tool, ok := r.tools[name]
 	return tool, ok
 }
 
-// Names returns registered tool names in registration order.
+// Names returns available registered tool names in registration order.
 func (r *Registry) Names() []string {
-	out := append([]string(nil), r.order...)
+	out := make([]string, 0, len(r.order))
+	for _, name := range r.order {
+		if ok, _ := r.available(name); !ok {
+			continue
+		}
+		out = append(out, name)
+	}
 	return out
 }
 
@@ -53,6 +100,9 @@ func (r *Registry) Execute(ctx context.Context, workDir, name string, input json
 func (r *Registry) ExecuteWithPolicy(ctx context.Context, workDir, name string, input json.RawMessage, pol Policy) (Result, error) {
 	tool, ok := r.Get(name)
 	if !ok {
+		if reason := r.DisabledReason(name); reason != "" {
+			return Result{Output: fmt.Sprintf("tool disabled: %s (%s)", name, reason), IsError: true}, nil
+		}
 		return Result{Output: fmt.Sprintf("unknown tool: %s", name), IsError: true}, nil
 	}
 	if len(input) == 0 {

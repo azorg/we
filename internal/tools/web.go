@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -74,14 +75,66 @@ func WithWebTools(ctx context.Context, enabled bool) context.Context {
 
 type webToolsEnabledKey struct{}
 
-// WebToolsEnabled reports whether built-in web tools are enabled in ctx.
+// WebToolsEnabled reports whether built-in web tools are enabled in ctx. A
+// mutable switch carried by ctx (WithWebToolsSwitch) wins over the static
+// WithWebTools value.
 func WebToolsEnabled(ctx context.Context) bool {
 	if ctx == nil {
 		return false
 	}
+	if sw, ok := ctx.Value(webToolsSwitchKey{}).(*WebToolsSwitch); ok && sw != nil {
+		return sw.Enabled()
+	}
 	v, _ := ctx.Value(webToolsEnabledKey{}).(bool)
 	return v
 }
+
+// WebToolsSwitch is a thread-safe web-tools switch shared between the command
+// loop (/web on|off) and a run in flight: the tool set of every model step is
+// evaluated from it, so a toggle applies to the current run immediately.
+type WebToolsSwitch struct {
+	enabled atomic.Bool
+}
+
+// NewWebToolsSwitch returns a switch with the given initial state.
+func NewWebToolsSwitch(enabled bool) *WebToolsSwitch {
+	sw := &WebToolsSwitch{}
+	sw.enabled.Store(enabled)
+	return sw
+}
+
+// Enabled reports the current switch state; safe for concurrent use.
+func (s *WebToolsSwitch) Enabled() bool {
+	return s != nil && s.enabled.Load()
+}
+
+// Set updates the switch state; safe for concurrent use.
+func (s *WebToolsSwitch) Set(enabled bool) {
+	if s == nil {
+		return
+	}
+	s.enabled.Store(enabled)
+}
+
+// WithWebToolsSwitch attaches a mutable web-tools switch to ctx.
+func WithWebToolsSwitch(ctx context.Context, sw *WebToolsSwitch) context.Context {
+	if ctx == nil || sw == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, webToolsSwitchKey{}, sw)
+}
+
+// WebToolsSwitchFrom returns the mutable web-tools switch carried by ctx, or
+// nil when the caller only passed a static WithWebTools value.
+func WebToolsSwitchFrom(ctx context.Context) *WebToolsSwitch {
+	if ctx == nil {
+		return nil
+	}
+	sw, _ := ctx.Value(webToolsSwitchKey{}).(*WebToolsSwitch)
+	return sw
+}
+
+type webToolsSwitchKey struct{}
 
 // WithWebAllowPrivate permits private/local web_fetch targets for this call.
 // By default private, loopback and metadata addresses are refused (SSRF).

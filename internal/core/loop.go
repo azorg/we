@@ -16,8 +16,8 @@ import (
 	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/redact"
 )
 
 type runner struct{}
@@ -184,8 +184,22 @@ func beginToolCall(opts Options, call llm.ContentBlock) string {
 // call (the parent loop owns the identifier counter).
 func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock, nextSubagent func() (string, func(Event))) llm.ContentBlock {
 	resource := beginToolCall(opts, call)
-	out := authorizeToolDetailed(ctx, opts, call, resource)
+	out := authorizeToolDetailed(ctx, opts, reg, call, resource)
 	return executeAuthorizedTool(ctx, opts, reg, call, resource, out, nextSubagent)
+}
+
+// toolAvailabilityDenial reports a fail-closed denial for a tool that is
+// registered but unavailable in the current tool set, so callers never prompt
+// the user for a tool the model could not have been offered.
+func toolAvailabilityDenial(reg *tools.Registry, name string) (string, bool) {
+	if reg == nil {
+		return "", false
+	}
+	reason := reg.DisabledReason(name)
+	if reason == "" {
+		return "", false
+	}
+	return fmt.Sprintf("tool disabled: %s (%s)", name, reason), true
 }
 
 // executeAuthorizedTool runs one already-authorized tool call, recording audit
@@ -310,11 +324,17 @@ func recordToolAudit(opts Options, call llm.ContentBlock, resource string, out a
 // authorizeTool applies full-access, explicit rules, mode policy, and the
 // interactive approver in a deterministic fail-closed order.
 func authorizeTool(ctx context.Context, opts Options, call llm.ContentBlock, resource string) (bool, tools.Policy, string, error) {
-	out := authorizeToolDetailed(ctx, opts, call, resource)
+	out := authorizeToolDetailed(ctx, opts, nil, call, resource)
 	return out.allowed, out.policy, out.denial, out.err
 }
 
-func authorizeToolDetailed(ctx context.Context, opts Options, call llm.ContentBlock, resource string) authOutcome {
+func authorizeToolDetailed(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock, resource string) authOutcome {
+	// A registered tool that the active tool set does not offer right now (for
+	// example web tools after /web off during a run) is rejected fail-closed
+	// before any approval prompt (TD-014).
+	if denial, blocked := toolAvailabilityDenial(reg, call.Name); blocked {
+		return authOutcome{policy: tools.StrictPolicy(), denial: denial, rule: "toolset", approver: "toolset", code: "tool_disabled"}
+	}
 	if opts.ManagedPolicy != nil {
 		if ok, code := opts.ManagedPolicy.Check(call.Name, resource); !ok {
 			return authOutcome{policy: tools.StrictPolicy(), denial: fmt.Sprintf("permission denied: managed policy (%s) for %s", code, call.Name), rule: "managed", approver: "managed", code: code}

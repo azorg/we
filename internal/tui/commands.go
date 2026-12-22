@@ -154,7 +154,7 @@ func (s *session) handleNewSession() string {
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
 	s.resetScrollFollow()
-	s.webToolsEnabled = false
+	s.setWebTools(false)
 	if s.store != nil {
 		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: s.opts.WorkDir, Model: s.modelRef}}
 	}
@@ -177,7 +177,7 @@ func (s *session) handleWebCommand(args []string) string {
 	default:
 		return "usage: /web on|off"
 	}
-	s.webToolsEnabled = enabled
+	s.setWebTools(enabled)
 	cur := s.ensureSession()
 	if !enabled {
 		cur.Custom = removeLastCustom(cur.Custom, sessionpkg.CustomWebToolsState)
@@ -189,7 +189,13 @@ func (s *session) handleWebCommand(args []string) string {
 		s.saveCurrentSession(context.Background())
 	}
 	if enabled {
+		if s.busy {
+			return "web tools ON: web_search + web_fetch enabled for this session and applied to the next model step of the current run (network permissions still apply)"
+		}
 		return "web tools ON: web_search + web_fetch enabled for this session (network permissions still apply)"
+	}
+	if s.busy {
+		return "web tools OFF: web_search + web_fetch disabled for this session and removed from the next model step of the current run"
 	}
 	return "web tools OFF: web_search + web_fetch disabled for this session"
 }
@@ -365,7 +371,7 @@ func (s *session) handleImport(args []string) string {
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
 	s.modelRef = sess.Header.Model
-	s.webToolsEnabled = sess.WebToolsEnabled()
+	s.setWebTools(sess.WebToolsEnabled())
 	s.emitExtension("session_info_changed", map[string]any{
 		"session_id": sess.Header.ID, "name": sess.Header.Name,
 		"cwd": s.opts.WorkDir, "model": s.modelRef,
@@ -432,7 +438,7 @@ func (s *session) forkSessionPrefix(kind string, keep int) string {
 	s.history = fork.Messages
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
-	s.webToolsEnabled = fork.WebToolsEnabled()
+	s.setWebTools(fork.WebToolsEnabled())
 	s.emitExtension("session_tree", map[string]any{
 		"session_id": fork.Header.ID, "parent_id": cur.Header.ID, "kind": kind, "keep": keep,
 	})
@@ -509,7 +515,7 @@ func (s *session) loadSessionRef(ref string) string {
 	s.history = sess.Messages
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
-	s.webToolsEnabled = sess.WebToolsEnabled()
+	s.setWebTools(sess.WebToolsEnabled())
 	if sess.Header.Model != "" {
 		s.modelRef = sess.Header.Model
 	}
