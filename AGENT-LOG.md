@@ -6499,3 +6499,60 @@
   version`); `make index`/гейты — PASS; сводка долга — активный 11
   (`DB-04`: `TD-024` заблокирован, 11 > 3).
 - Push: `we` `develop` отправлен.
+
+## 2026-12-22 [Вт] (AI-ассистент) <docs-md01> — `make docs`: исправлено `MD-01` (ложное срабатывание чекера на переносе абзаца) в `manual.ru.md`; дефект 0079
+
+- Повод — сообщение Автора: `make docs` завершается с
+  `MD-01 /tmp/build-docs.XXXX/manual.md:469: list after paragraph without
+  blank line`, `build-docs.sh: WARN: failed: manual.* (MD-01)`,
+  `make: *** [Makefile:271: docs] Ошибка 2`.
+- Первопричина (подтверждена): `doc/manual/manual.ru.md:469-470` — абзац
+  таймаутов/ретраев перенесён по ~78 колонкам так, что строка 470
+  начинается с `2) с backoff/отменой; …` (продолжение фразы «…в пределах
+  `retry.maxRetries` (по умолчанию 2)»). `scripts/build-docs.sh` прогоняет
+  каждый собранный md через `../ai-rnd/tools/check-md-lists.py`, а его
+  эвристика (`^\d+[.)]\s+` после строки абзаца) видит здесь нумерованный
+  список без пустой строки перед ним. EN-руководство и остальные md
+  сборки чистые (`findings=0`).
+- ДО: `python3 ../ai-rnd/tools/check-md-lists.py --check
+  doc/manual/manual.ru.md` → `MD-01 doc/manual/manual.ru.md:469: list
+  after paragraph without blank line`, `md-list-check: files=1,
+  findings=1`, exit 1 (то же на извлечённом HEAD-блобе
+  `git show HEAD:doc/manual/manual.ru.md`).
+- Исправление (минимальный дифф, 2 строки одного абзаца; чекер, гейт и
+  Makefile не менялись): `2)` перенесено на строку 469
+  (`…пределах `retry.maxRetries` (по умолчанию 2)`), строка 470
+  начинается со `с backoff/отменой; …`; смысл, RU-формулировки и ширина
+  строк (76/66) сохранены, `manual.en.md` не правился.
+- ПОСЛЕ: чекер по `manual.{ru,en}.md`, `extensions.{ru,en}.md`,
+  `doc/release/*.md` → `md-list-check: files=8, findings=0`, exit 0;
+  `make docs` → exit 0, `build-docs.sh: done: 8 file(s) in
+  dist/docs/0.0.1`, `man pages copied: dist/docs/0.0.1/man`, строк
+  `WARN:`/`MD-01` в выводе нет (grep — 0).
+- Гейты: `make docs-i18n-check` — ok (pairs=4, markdown=3, man=1,
+  headings=140, fences=76, tables=24, links=36, keys=362, manifest=4),
+  `man-check` — ok (EN+RU), `blanklines-check` — ok (573 files),
+  `glossary-check` — PASS (docs=61, rules=9), `scaffold-check`,
+  `commands-check`, `parity-check`, `trace-check`, `code-docrefs`,
+  `secdev-check`, `sast-gate`, `safe-go-scan` (errors=0),
+  `arch-check`, `config-matrix-check`, `textual-toolcall-check`,
+  `idea-check` — PASS.
+- `make check` целиком — код 2, но не из-за правки: `debt-check` —
+  предсуществующий красный флаг `DB-04` (`TD-024` заблокирован, активный
+  долг 8 > 3; `doc/ai/debt/TECH-DEBT.md` в HEAD `b1178ed`, не менялся);
+  в первом прогоне был также транзиентный сбой `command-map-check`
+  (`TestCommandMapOperationParity`: `fileCommandSpecs "redaction"`,
+  `config host operation init/path/migrate/reset/edit`) от чужих
+  незакоммиченных правок в `internal/cmd`/`pkg/menu` — при повторном
+  прогоне и отдельно `make command-map-check` PASS.
+- Оформление: дефект
+  `doc/ai/bugs/0079.manual-ru-md01-list-false-positive.md` (статус
+  ИСПРАВЛЕН, регресс — штатный гейт `make docs` + чекер, ДО/ПОСЛЕ).
+- Обобщаемый урок (кандидат на возврат в `ai-rnd`, сам `ai-rnd` не
+  правился): эвристика `check-md-lists.py` даёт ложное срабатывание,
+  когда перенос абзаца ставит в начало строки `N)`/`N. ` как продолжение
+  фразы; предложено учитывать незавершённость предыдущей строки
+  (незакрытая скобка/отсутствие знака конца фразы) — отдельным изменением
+  по регламенту `ai-rnd`.
+- Push не выполнялся (по указанию Автора и `D-07`); `agents/STATUS` —
+  координация, `dist/` — в `.gitignore`.

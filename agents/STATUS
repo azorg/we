@@ -1,1 +1,1 @@
-DONE session-tui 2026-12-22T11:18:05Z subagent picker: panel wrap + TUI keys fixed (BUG 0077, BUG 0078); UI-071; glossary/manual/SPEC/FAQ; 60 tmux checks PASS; no push
+DONE docs-md01 2026-12-22T11:27:02Z make docs MD-01 fixed: manual.ru.md:469-470 rewrap; bug 0079; findings=0, make docs exit 0
