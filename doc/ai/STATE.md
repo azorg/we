@@ -80,6 +80,12 @@
   бегунок движется с прокруткой; проверены колесо мыши и `Ctrl+Up/Down`
   (tmux `UI-072`, unit `TestMainPromptPanelScrollbar`,
   `TestSubagentPromptPanelScrollbar`), протокол `qa/0062`.
+- `WE-0100` (план 0095, `D-142`, ADR-0041 §11): подсказка на линиях
+  `expand`/`hide` панели промптов — динамическая: назначенная комбинация
+  `app.subagent.prompt` (формат `Alt+Down`/`Alt+G`, несколько через `/`,
+  отключено — без подсказки); `hide` показывает подсказку всегда (обычный
+  режим и работа), `expand` на main — только при работе; тест
+  `TestPromptPanelHintFollowsBinding`, tmux `UI-072`, протокол `qa/0063`.
 - Закрыты: `TD-005` (грамматика `redaction policy`, BUG 0067, гейт
   `make command-map-check`), `TD-009` (S4 плана 0084: SSE MCP без
   суммарного таймаута, частичный текст при обрыве, `Outcome` в HTML,

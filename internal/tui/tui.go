@@ -2378,7 +2378,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			sepOffset = len(dock)
 			// The observation separator uses the editor rule color so the
 			// line above the footer matches the main window (REQ-TUI-004).
-			dock = append(dock, Paint(promptPanelRuleLine(cols, promptPanelToggleLabel(label, true)), s.ruleCode(), s.colors))
+			dock = append(dock, Paint(promptPanelRuleLine(cols, promptPanelToggleLabel(label, s.promptPanelToggleHintText())), s.ruleCode(), s.colors))
 			inserted++
 		}
 		if tabLine != "" {
@@ -2454,7 +2454,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		appendPromptRule(promptPanelLabelPrompt)
 		appendPromptContent(&s.mainPrompt, s.mainPromptPanelContentLines, maxPromptLines)
-		appendPromptRule(promptPanelToggleLabel(promptPanelLabelHide, s.busy))
+		appendPromptRule(promptPanelToggleLabel(promptPanelLabelHide, s.promptPanelToggleHintText()))
 	}
 	if editorHidden && observing && s.subPrompt.expanded {
 		maxPromptLines := rows - footerHeight - 3
@@ -2841,10 +2841,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			bottomRule := strings.Repeat("─", cols)
 			toggleShown := !observing && !editorOverlay
 			if toggleShown && s.busy {
-				// The expand/hide hotkey hint is shown only while the agent
-				// is working; in normal input mode the bottom editor rule is
+				// The expand hotkey hint is shown only while the agent is
+				// working; in normal input mode the bottom editor rule is
 				// plain and Alt+Down stays a hidden easter egg (REQ-TUI-042).
-				bottomRule = promptPanelRuleLine(cols, promptPanelToggleLabel(promptPanelLabelExpand, true))
+				bottomRule = promptPanelRuleLine(cols, promptPanelToggleLabel(promptPanelLabelExpand, s.promptPanelToggleHintText()))
 			}
 			outRows = append(outRows, paintRuleRow(Paint(bottomRule, ruleColor, s.colors)))
 			if toggleShown {

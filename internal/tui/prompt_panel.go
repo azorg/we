@@ -11,26 +11,119 @@ import (
 )
 
 // Labels of the unified prompt panel rules (REQ-TUI-035, REQ-TUI-042). The
-// expand/hide labels carry the Alt+Down hotkey hint like the Alt+W:close hint
-// of the observation footer; on the main tab the hint is shown only while the
-// agent is working (in normal input mode the panel is a hidden easter egg).
+// expand/hide labels carry the hotkey hint of the currently assigned
+// keybinding for app.subagent.prompt (formatted like "Alt+Down"), like the
+// Alt+W:close hint of the observation footer; on the collapsed main tab the
+// hint is shown only while the agent is working (in normal input mode the
+// panel is a hidden easter egg).
 const (
 	promptPanelLabelExpand = "expand"
 	promptPanelLabelHide   = "hide"
 	promptPanelLabelPrompt = "prompt"
 
-	// promptPanelToggleHint is the hotkey hint appended to expand/hide labels
-	// while the agent is working.
-	promptPanelToggleHint = "Alt+Down"
+	// promptPanelToggleAction is the keybinding action toggling the prompt
+	// panel of the active tab.
+	promptPanelToggleAction = "app.subagent.prompt"
 )
 
 // promptPanelToggleLabel returns the expand/hide label with the hotkey hint
-// when working is true (agent busy) and the bare label otherwise.
-func promptPanelToggleLabel(label string, working bool) string {
-	if working {
-		return label + "  " + promptPanelToggleHint
+// appended when a hint is available (empty hint returns the bare label).
+func promptPanelToggleLabel(label, hint string) string {
+	hint = strings.TrimSpace(hint)
+	if hint == "" {
+		return label
 	}
-	return label
+	return label + "  " + hint
+}
+
+// promptPanelToggleHintText returns the display hint for the keybinding
+// currently assigned to app.subagent.prompt, e.g. "Alt+Down"; multiple
+// assigned combinations are joined by "/" and a disabled action returns ""
+// (no hint, REQ-TUI-035, REQ-TUI-042).
+func (s *session) promptPanelToggleHintText() string {
+	keys := defaultKeybindings[promptPanelToggleAction]
+	if s.bindings != nil {
+		if bound, ok := s.bindings.Bindings[promptPanelToggleAction]; ok {
+			keys = bound
+		}
+	}
+	var labels []string
+	for _, key := range keys {
+		if label := formatKeyHint(key); label != "" {
+			labels = append(labels, label)
+		}
+	}
+	return strings.Join(labels, "/")
+}
+
+// formatKeyHint formats a normalized key combination ("alt+down",
+// "ctrl+shift+p") for display in hotkey hints ("Alt+Down", "Ctrl+Shift+P").
+func formatKeyHint(combo string) string {
+	combo = strings.TrimSpace(combo)
+	if combo == "" {
+		return ""
+	}
+	parts := strings.Split(combo, "+")
+	out := make([]string, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(strings.ToLower(part))
+		if part == "" {
+			continue
+		}
+		out = append(out, keyHintToken(part))
+	}
+	return strings.Join(out, "+")
+}
+
+// keyHintToken formats one key or modifier token of a key combination.
+func keyHintToken(token string) string {
+	switch token {
+	case "ctrl", "control":
+		return "Ctrl"
+	case "alt", "meta", "option":
+		return "Alt"
+	case "shift":
+		return "Shift"
+	case "super", "cmd", "command":
+		return "Super"
+	case "up":
+		return "Up"
+	case "down":
+		return "Down"
+	case "left":
+		return "Left"
+	case "right":
+		return "Right"
+	case "pageup":
+		return "PageUp"
+	case "pagedown":
+		return "PageDown"
+	case "home":
+		return "Home"
+	case "end":
+		return "End"
+	case "enter", "return":
+		return "Enter"
+	case "escape", "esc":
+		return "Esc"
+	case "tab":
+		return "Tab"
+	case "space":
+		return "Space"
+	case "backspace":
+		return "Backspace"
+	case "delete", "del":
+		return "Delete"
+	case "insert", "ins":
+		return "Insert"
+	}
+	if len(token) >= 2 && token[0] == 'f' && token[1] >= '1' && token[1] <= '9' {
+		return "F" + strings.ToUpper(token[1:])
+	}
+	if runes := []rune(token); len(runes) == 1 {
+		return strings.ToUpper(token)
+	}
+	return token
 }
 
 // Synthetic user messages that are not prompts typed by the user and must not

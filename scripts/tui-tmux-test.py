@@ -3155,7 +3155,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check("expand" not in "\n".join(lines) and "Alt+Down" not in "\n".join(lines),
                   f"UI-072 idle main tab leaks the prompt panel hint: {lines!r}")
 
-            # Easter egg: Alt+Down expands in idle mode with bare hide rule.
+            # Easter egg: Alt+Down expands in idle mode; the hide rule carries
+            # the assigned Alt+Down hint so the way back is visible.
             tmux.send(session, text="\x1b[1;3B")
             lines = tmux.wait_until(
                 session,
@@ -3169,8 +3170,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(len(rules) == 2, f"UI-072 expanded main panel rules = {rules}, want 2")
             check(strip_ansi(lines[rules[0]]).startswith("─ prompt "),
                   f"UI-072 prompt title wrong: {strip_ansi(lines[rules[0]])!r}")
-            check(strip_ansi(lines[rules[1]]).startswith("─ hide ") and "Alt+Down" not in strip_ansi(lines[rules[1]]),
-                  f"UI-072 idle hide rule must be bare: {strip_ansi(lines[rules[1]])!r}")
+            check(strip_ansi(lines[rules[1]]).startswith("─ hide  Alt+Down "),
+                  f"UI-072 idle expanded hide rule must carry the assigned Alt+Down hint: {strip_ansi(lines[rules[1]])!r}")
             check(rules[1] == 21 and lines[22].startswith("dir:"),
                   f"UI-072 expanded panel shifted footer: hide={rules[1]} footer={lines[22]!r}")
             check("(no prompts)" in "\n".join(lines[rules[0] + 1:rules[1]]),
@@ -3299,8 +3300,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             )
             lines = tmux.wait_until(
                 session,
-                lambda ls: any(strip_ansi(l).startswith("─ hide ") for l in ls)
-                and not any(strip_ansi(l).startswith("─ hide  Alt+Down ") for l in ls),
+                lambda ls: not any("Working" in l for l in ls)
+                and any(strip_ansi(l).startswith("─ hide  Alt+Down ") for l in ls),
                 5,
                 "idle expanded hide rule restored",
             )
@@ -3433,7 +3434,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                   f"UI-072 editor draft changed after scrolling: rules={rules} frame={lines!r}")
             save_artifact("UI-072", session)
             return ("main prompt panel: idle plain rules with hidden Alt+Down easter egg, expand Alt+Down hint only "
-                    "while working, bare hide rule idle, numbered chronology --- N ---, default chat start, "
+                    "while working, hide Alt+Down hint idle and working, numbered chronology --- N ---, default chat start, "
                     "Down/PageUp/PageDown/Ctrl+End/Ctrl+Home scroll the whole history, footer fixed")
         finally:
             mock.close()

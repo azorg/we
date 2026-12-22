@@ -240,7 +240,7 @@ func TestSubagentSeparatorSurvivesTabIndentedThinking(t *testing.T) {
 	if strings.ContainsRune(string(data), '\t') {
 		t.Fatal("frame sent a literal tab to the terminal")
 	}
-	want := promptPanelRuleLine(cols, promptPanelToggleLabel(promptPanelLabelExpand, true))
+	want := promptPanelRuleLine(cols, promptPanelToggleLabel(promptPanelLabelExpand, "Alt+Down"))
 	sepRows := 0
 	for y := 0; y < rows; y++ {
 		line := ts.line(y)

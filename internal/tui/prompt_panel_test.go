@@ -106,7 +106,7 @@ func TestMainPromptPanelToggleMouseAndLayout(t *testing.T) {
 	s.busy = true
 	frame = renderPromptFrame(t, s, 80, 24)
 	rules = subagentRuleRows(frame, 80)
-	if len(rules) != 2 || frame[rules[1]] != promptPanelRuleLine(80, promptPanelToggleLabel(promptPanelLabelExpand, true)) {
+	if len(rules) != 2 || frame[rules[1]] != promptPanelRuleLine(80, promptPanelToggleLabel(promptPanelLabelExpand, "Alt+Down")) {
 		t.Errorf("working main bottom rule = %q, want expand Alt+Down rule: %q", frame[rules[1]], frame)
 	}
 	if !strings.Contains(frame[rules[1]], "Alt+Down") {
@@ -128,11 +128,11 @@ func TestMainPromptPanelToggleMouseAndLayout(t *testing.T) {
 	if promptIdx < 0 || hideIdx < 0 {
 		t.Fatalf("expanded main panel rules missing: %q", frame)
 	}
-	if frame[hideIdx] != promptPanelRuleLine(80, promptPanelToggleLabel(promptPanelLabelHide, false)) {
-		t.Errorf("idle expanded bottom rule = %q, want bare hide rule", frame[hideIdx])
+	if frame[hideIdx] != promptPanelRuleLine(80, promptPanelToggleLabel(promptPanelLabelHide, "Alt+Down")) {
+		t.Errorf("idle expanded bottom rule = %q, want hide rule with the assigned Alt+Down hint", frame[hideIdx])
 	}
-	if strings.Contains(frame[hideIdx], "Alt+Down") {
-		t.Errorf("idle expanded panel must not show the Alt+Down hint: %q", frame[hideIdx])
+	if !strings.Contains(frame[hideIdx], "Alt+Down") {
+		t.Errorf("idle expanded panel must show the Alt+Down hide hint: %q", frame[hideIdx])
 	}
 	rules = subagentRuleRows(frame, 80)
 	if len(rules) != 2 || rules[0] != promptIdx || rules[1] != hideIdx {
@@ -154,7 +154,7 @@ func TestMainPromptPanelToggleMouseAndLayout(t *testing.T) {
 		t.Errorf("prompt numbering is not chronological: %q", between)
 	}
 
-	// While busy the expanded panel carries the Alt+Down hint again.
+	// While busy the expanded panel keeps the same assigned hide hint.
 	s.busy = true
 	frame = renderPromptFrame(t, s, 80, 24)
 	hideIdx = findFrameRow(frame, "─ hide ")
@@ -833,5 +833,143 @@ func TestSubagentPromptPanelScrollbar(t *testing.T) {
 	}
 	if endThumbs[0] <= topThumbs[0] {
 		t.Errorf("subagent scrollbar thumb did not move: top=%v end=%v", topThumbs, endThumbs)
+	}
+}
+
+// TestPromptPanelHintFollowsBinding pins the dynamic hide/expand hotkey hint
+// (REQ-TUI-035, REQ-TUI-042): the hint shows the currently assigned keybinding
+// for app.subagent.prompt (default Alt+Down), follows remapping and multiple
+// bindings, and is omitted when the action is disabled.
+func TestPromptPanelHintFollowsBinding(t *testing.T) {
+	s := newSubagentTestSession(t)
+	s.colors = false
+	if got := s.promptPanelToggleHintText(); got != "Alt+Down" {
+		t.Fatalf("default prompt panel hint = %q, want Alt+Down", got)
+	}
+	if s.bindings == nil || s.bindings.Bindings == nil {
+		t.Fatal("test session has no keybindings map")
+	}
+	s.recordPrompt("first prompt")
+	s.recordPrompt("second prompt")
+
+	rowWithPrefix := func(frame []string, prefix string) string {
+		t.Helper()
+		for _, ln := range frame {
+			if strings.HasPrefix(ln, prefix) {
+				return ln
+			}
+		}
+		t.Fatalf("row with prefix %q missing: %q", prefix, frame)
+		return ""
+	}
+
+	// Remap the toggle to Alt+G: both the working expand rule and the
+	// expanded hide rule show Alt+G and never the stale Alt+Down.
+	s.bindings.Bindings[promptPanelToggleAction] = []string{"alt+g"}
+	if got := s.promptPanelToggleHintText(); got != "Alt+G" {
+		t.Fatalf("remapped hint = %q, want Alt+G", got)
+	}
+	s.busy = true
+	frame := renderPromptFrame(t, s, 80, 24)
+	if got := rowWithPrefix(frame, "─ expand "); got != promptPanelRuleLine(80, promptPanelToggleLabel(promptPanelLabelExpand, "Alt+G")) {
+		t.Fatalf("remapped working expand rule = %q, want expand Alt+G", got)
+	}
+	if strings.Contains(strings.Join(frame, "\n"), "Alt+Down") {
+		t.Errorf("remapped hint still shows Alt+Down: %q", frame)
+	}
+	s.busy = false
+	s.handleKeyName(context.Background(), "alt+g", 0, nil)
+	if !s.mainPrompt.expanded {
+		t.Fatal("remapped Alt+G did not expand the main prompt panel")
+	}
+	frame = renderPromptFrame(t, s, 80, 24)
+	hideRow := rowWithPrefix(frame, "─ hide ")
+	if hideRow != promptPanelRuleLine(80, promptPanelToggleLabel(promptPanelLabelHide, "Alt+G")) {
+		t.Errorf("remapped expanded hide rule = %q, want hide Alt+G", hideRow)
+	}
+	if strings.Contains(strings.Join(frame, "\n"), "Alt+Down") {
+		t.Errorf("expanded panel shows stale Alt+Down: %q", frame)
+	}
+
+	// Multiple assigned combinations are joined by "/".
+	s.bindings.Bindings[promptPanelToggleAction] = []string{"alt+g", "ctrl+shift+g"}
+	if got := s.promptPanelToggleHintText(); got != "Alt+G/Ctrl+Shift+G" {
+		t.Errorf("multi-binding hint = %q, want Alt+G/Ctrl+Shift+G", got)
+	}
+	frame = renderPromptFrame(t, s, 80, 24)
+	if got := rowWithPrefix(frame, "─ hide "); got != promptPanelRuleLine(80, promptPanelToggleLabel(promptPanelLabelHide, "Alt+G/Ctrl+Shift+G")) {
+		t.Errorf("multi-binding hide rule = %q", got)
+	}
+
+	// The subagent observation tab uses the same assigned hint.
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Prompt: "task prompt"})
+	s.selectSubagentTab("s1")
+	frame = renderPromptFrame(t, s, 80, 24)
+	if got := rowWithPrefix(frame, "─ expand "); got != promptPanelRuleLine(80, promptPanelToggleLabel(promptPanelLabelExpand, "Alt+G/Ctrl+Shift+G")) {
+		t.Errorf("subagent collapsed rule = %q, want the assigned hint", got)
+	}
+	s.handleKeyName(context.Background(), "alt+g", 0, nil)
+	if !s.subPrompt.expanded {
+		t.Fatal("remapped Alt+G did not expand the subagent prompt panel")
+	}
+	frame = renderPromptFrame(t, s, 80, 24)
+	if got := rowWithPrefix(frame, "─ hide "); got != promptPanelRuleLine(80, promptPanelToggleLabel(promptPanelLabelHide, "Alt+G/Ctrl+Shift+G")) {
+		t.Errorf("subagent expanded hide rule = %q, want the assigned hint", got)
+	}
+	// A single unnumbered subagent prompt stays unnumbered.
+	if strings.Contains(strings.Join(frame, "\n"), "--- 1 ---") {
+		t.Errorf("single subagent prompt must not be numbered: %q", frame)
+	}
+	s.selectSubagentTab("")
+	s.handleKeyName(context.Background(), "alt+g", 0, nil) // collapse main
+	if s.mainPrompt.expanded {
+		t.Fatal("remapped Alt+G did not collapse the main prompt panel")
+	}
+
+	// Disabled action: no hint text, labels stay bare, keys do not toggle.
+	s.bindings.Bindings[promptPanelToggleAction] = []string{}
+	if got := s.promptPanelToggleHintText(); got != "" {
+		t.Errorf("disabled hint = %q, want empty", got)
+	}
+	s.busy = true
+	frame = renderPromptFrame(t, s, 80, 24)
+	rules := subagentRuleRows(frame, 80)
+	if len(rules) != 2 || frame[rules[1]] != promptPanelRuleLine(80, promptPanelLabelExpand) {
+		t.Errorf("disabled working expand rule = %q, want bare expand label", frame[rules[1]])
+	}
+	if strings.Contains(strings.Join(frame, "\n"), "Alt+G") || strings.Contains(strings.Join(frame, "\n"), "Ctrl+Shift+G") {
+		t.Errorf("disabled action still shows a hint: %q", frame)
+	}
+	s.busy = false
+	s.handleKeyName(context.Background(), "alt+g", 0, nil)
+	if s.mainPrompt.expanded {
+		t.Error("disabled binding toggled the main prompt panel")
+	}
+	// Mouse click still expands the panel; the hide rule stays bare.
+	s.handleMouse(0, 1, s.mainPrompt.ruleRow, true, nil)
+	if !s.mainPrompt.expanded {
+		t.Fatal("mouse click did not expand the panel with a disabled keybinding")
+	}
+	frame = renderPromptFrame(t, s, 80, 24)
+	if got := rowWithPrefix(frame, "─ hide "); got != promptPanelRuleLine(80, promptPanelLabelHide) {
+		t.Errorf("disabled expanded hide rule = %q, want bare hide label", got)
+	}
+
+	// Key combination formatting for hints.
+	for in, want := range map[string]string{
+		"alt+down":       "Alt+Down",
+		"ctrl+shift+p":   "Ctrl+Shift+P",
+		"super+up":       "Super+Up",
+		"ctrl+pageup":    "Ctrl+PageUp",
+		"f1":             "F1",
+		"alt+space":      "Alt+Space",
+		"alt+escape":     "Alt+Esc",
+		"ctrl+enter":     "Ctrl+Enter",
+		"shift+pagedown": "Shift+PageDown",
+		"":               "",
+	} {
+		if got := formatKeyHint(in); got != want {
+			t.Errorf("formatKeyHint(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

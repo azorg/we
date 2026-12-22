@@ -686,7 +686,7 @@ func subagentRuleRows(lines []string, cols int) []int {
 		rest := ln[len("─ "):]
 		matched := false
 		for _, base := range []string{promptPanelLabelPrompt, promptPanelLabelExpand, promptPanelLabelHide} {
-			for _, label := range []string{base, promptPanelToggleLabel(base, true)} {
+			for _, label := range []string{base, promptPanelToggleLabel(base, "Alt+Down")} {
 				prefix := label + " "
 				if strings.HasPrefix(rest, prefix) && strings.Trim(rest[len(prefix):], "─") == "" {
 					matched = true
