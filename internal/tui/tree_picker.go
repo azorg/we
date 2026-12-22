@@ -347,7 +347,7 @@ func (s *session) treeEntriesFiltered(filter string) ([]int, []string, error) {
 		if include && s.treeFold && hasTools {
 			include = false
 		}
-		preview := messageTreePreview(m)
+		preview := s.unmaskForDisplay(messageTreePreview(m))
 		if include && query != "" {
 			hay := strings.ToLower(fmt.Sprintf("%d %s %s", idx, m.Role, preview))
 			include = strings.Contains(hay, query)

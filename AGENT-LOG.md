@@ -2,6 +2,32 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <redaction-local-display> — BUG 0096 / D-172: локальный показ TUI декодирует данные
+
+- Основание: сообщение Автора («Мне кажется то, что по Alt+Down выводится
+  промт пользователя ПОСЛЕ маскировки (redaction) это скорее BUG») и
+  решение `D-172`: Alt+Down и `You:` — введённый пользователем текст;
+  команды и выводы инструментов — декодированные данные; только thinking
+  модели MAY оставаться маскированным.
+- Изменения (`internal/tui`): `redaction_display.go` — `unmaskForDisplay`,
+  `decodeToolInputForDisplay` (JSON-значения декодируются после разбора;
+  без изменений исходный текст сохраняется); `prompt_panel.go` —
+  `recordPrompt` без маскирования, `syncPromptHistory` через `Unmask`;
+  `tui.go`/`subagent.go` — `toolEntry.Input`/`Output` декодируются,
+  панель и копирование промпта субагента — декодированные; `tree_picker.go`
+  — превью `/tree`. Контракты `core` не менялись (`SubagentInfo.Prompt`,
+  `EventToolStart.Input` остаются маскированными), сессии/логи/аудит —
+  маскированы (`REQ-SEC-045`).
+- Спецификация: `D-172` (`DECISIONS.md`; номер `D-171` занят системным
+  промптом), `REQ-TUI-035/042/043`, `SPEC-T` §2.1.9 д/ж/з и новый и),
+  BUG `0095` (`doc/ai/bugs/0095.redaction-masked-local-display.md`).
+- Тесты: `TestPromptHistoryShowsTypedPrompt`,
+  `TestToolEntriesDecodeCommandsAndOutputs`,
+  `TestDecodeToolInputKeepsOriginalWhenNothingChanges`,
+  `TestSubagentPromptDecodedForPanelAndCopy`,
+  `TestMainPromptHistorySourceAndNumbering` (обновлён под `D-172`).
+  Прогон: `go test ./internal/tui -count=1`.
+
 ## 2026-12-23 (AI-ассистент) <system-prompt> — системный промпт: SPEC, ADR-0055 и секции `# Tools`/`# Model`/`# Environment`
 
 - Основание: указание Автора описать системный промпт коротко в SPEC,
@@ -8510,4 +8536,8 @@
   (номер `0095` занят параллельной работой по показу redaction в TUI,
   `doc/ai/bugs/0095.redaction-masked-local-display.md`).
 - Проверки: `go test ./internal/tools -count=1` PASS;
-  `make blanklines-check` PASS; `make check` PASS. Push не выполнялся (`D-07`).
+  `make blanklines-check`, `sast-gate`, `secdev-check`, `trace-check`,
+  `scaffold-check`, `index-check` — PASS; `make check` останавливается на
+  `safe-go-scan` из-за 3 предсуществующих D-001 в `internal/log/rotating.go`
+  (baseline=0, коммит `3e4a6c8`, к BUG 0096 не относится; лог
+  `build/bugs/0096/gates.txt`). Push не выполнялся (`D-07`).

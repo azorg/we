@@ -1532,7 +1532,7 @@ func TestSubagentCopyPromptAction(t *testing.T) {
 		t.Errorf("copy without target = %q", got)
 	}
 
-	// Running subagent observed tab copies its masked task prompt.
+	// Running subagent observed tab copies its task prompt.
 	s.selectSubagentTab("s1")
 	s.handleKeyName(context.Background(), "alt+c", 0, nil)
 	if copied != "inspect the repository" {

@@ -1417,7 +1417,7 @@ func (s *session) handleStreamEvent(ev core.Event) {
 	case core.EventToolStart:
 		s.clearRetryStatus()
 		s.ensureIntermediateGroup()
-		e := toolEntry{Name: ev.Tool, Input: ev.Input, Running: true, Start: time.Now()}
+		e := toolEntry{Name: ev.Tool, Input: s.decodeToolInputForDisplay(ev.Input), Running: true, Start: time.Now()}
 		s.toolEntries = append(s.toolEntries, e)
 		s.appendToolElement(e)
 	case core.EventToolEnd:
@@ -1425,7 +1425,7 @@ func (s *session) handleStreamEvent(ev core.Event) {
 		for i := len(s.toolEntries) - 1; i >= 0; i-- {
 			e := &s.toolEntries[i]
 			if e.Name == ev.Tool && e.Running {
-				e.Output = ev.Output
+				e.Output = s.unmaskForDisplay(ev.Output)
 				e.IsError = ev.IsError
 				e.Running = false
 				if ev.DurationMs > 0 {
@@ -1439,7 +1439,7 @@ func (s *session) handleStreamEvent(ev core.Event) {
 			}
 		}
 		if updated == nil {
-			cp := toolEntry{Name: ev.Tool, Input: ev.Input, Output: ev.Output, IsError: ev.IsError, Duration: time.Duration(ev.DurationMs) * time.Millisecond}
+			cp := toolEntry{Name: ev.Tool, Input: s.decodeToolInputForDisplay(ev.Input), Output: s.unmaskForDisplay(ev.Output), IsError: ev.IsError, Duration: time.Duration(ev.DurationMs) * time.Millisecond}
 			updated = &cp
 		}
 		if updated.Duration == 0 {

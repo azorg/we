@@ -255,8 +255,8 @@ func TestMainPromptPanelToggleMouseAndLayout(t *testing.T) {
 
 // TestMainPromptHistorySourceAndNumbering pins the content rules of
 // REQ-TUI-042: session prompt history extraction (tool results and synthetic
-// prompts are skipped), redaction masking, numbering only for multiple
-// prompts and the empty placeholder.
+// prompts are skipped), local display without masking (D-172), numbering only
+// for multiple prompts and the empty placeholder.
 func TestMainPromptHistorySourceAndNumbering(t *testing.T) {
 	msgs := []llm.Message{
 		{Role: "user", Content: "first typed prompt"},
@@ -279,8 +279,8 @@ func TestMainPromptHistorySourceAndNumbering(t *testing.T) {
 	if len(s.promptHistory) != 2 {
 		t.Fatalf("syncPromptHistory = %q, want 2 prompts", s.promptHistory)
 	}
-	if strings.Contains(s.promptHistory[0], "user@example.com") {
-		t.Errorf("prompt history not masked by the redaction engine: %q", s.promptHistory[0])
+	if !strings.Contains(s.promptHistory[0], "user@example.com") {
+		t.Errorf("prompt history must show the typed prompt, not a masked value: %q", s.promptHistory[0])
 	}
 	if s.promptHistory[1] != "second" {
 		t.Errorf("restored prompt = %q, want second", s.promptHistory[1])

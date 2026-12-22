@@ -365,13 +365,13 @@ func (s *session) handleSubagentEvent(ev core.Event) {
 		s.flushSubagentThinking(st)
 		s.flushSubagentStreamText(st, "")
 		st.lastTool = ev.Tool
-		st.toolEntries = append(st.toolEntries, toolEntry{Name: ev.Tool, Input: ev.Input, Running: true, Start: now})
+		st.toolEntries = append(st.toolEntries, toolEntry{Name: ev.Tool, Input: s.decodeToolInputForDisplay(ev.Input), Running: true, Start: now})
 	case core.EventToolEnd:
 		updated := false
 		for i := len(st.toolEntries) - 1; i >= 0; i-- {
 			e := &st.toolEntries[i]
 			if e.Name == ev.Tool && e.Running {
-				e.Output = ev.Output
+				e.Output = s.unmaskForDisplay(ev.Output)
 				e.IsError = ev.IsError
 				e.Running = false
 				if ev.DurationMs > 0 {
@@ -384,7 +384,7 @@ func (s *session) handleSubagentEvent(ev core.Event) {
 			}
 		}
 		if !updated {
-			e := toolEntry{Name: ev.Tool, Output: ev.Output, IsError: ev.IsError, Duration: time.Duration(ev.DurationMs) * time.Millisecond}
+			e := toolEntry{Name: ev.Tool, Output: s.unmaskForDisplay(ev.Output), IsError: ev.IsError, Duration: time.Duration(ev.DurationMs) * time.Millisecond}
 			st.toolEntries = append(st.toolEntries, e)
 		}
 	case core.EventTurnEnd:
@@ -587,15 +587,16 @@ func (s *session) copyPromptTarget() *subagentState {
 	return nil
 }
 
-// handleCopySubagentPrompt copies the masked subagent task prompt through the
+// handleCopySubagentPrompt copies the subagent task prompt through the
 // shared clipboard chain (native utility or OSC 52) and returns the user
-// confirmation message (REQ-TUI-043, option C', D-160).
+// confirmation message (REQ-TUI-043, option C', D-160). The local prompt is
+// decoded for the user's clipboard (D-172).
 func (s *session) handleCopySubagentPrompt() string {
 	st := s.copyPromptTarget()
 	if st == nil {
 		return "copy: no subagent selected"
 	}
-	prompt := st.info.Prompt
+	prompt := s.unmaskForDisplay(st.info.Prompt)
 	if strings.TrimSpace(prompt) == "" {
 		return "copy: subagent prompt is empty"
 	}
@@ -619,7 +620,7 @@ func (s *session) handleCopySubagentPrompt() string {
 func (s *session) subagentPromptContentLines(st *subagentState, cols int) []string {
 	prompt := ""
 	if st != nil {
-		prompt = st.info.Prompt
+		prompt = s.unmaskForDisplay(st.info.Prompt)
 	}
 	if strings.TrimSpace(prompt) == "" {
 		return []string{"(no prompt)"}
