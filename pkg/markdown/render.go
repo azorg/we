@@ -167,6 +167,37 @@ func inline(text string, style Style) string {
 		return "\x00" + strconv.Itoa(idx) + "\x00"
 	})
 	text, mathValues := tokenizeInlineMath(text, style.Width)
+	// Match links in the source, not in generated CSI sequences. Apply
+	// emphasis to visible text only, never to URLs.
+	var out strings.Builder
+	start := 0
+	for _, loc := range linkRe.FindAllStringSubmatchIndex(text, -1) {
+		out.WriteString(emphasis(text[start:loc[0]], style))
+		label, url := text[loc[2]:loc[3]], text[loc[4]:loc[5]]
+		value := emphasis(label, style)
+		if url != "" && url != label {
+			if style.Hyperlinks && style.Colors {
+				value = osc8Link(value, url)
+			} else {
+				value += " (" + url + ")"
+			}
+		}
+		out.WriteString(wrapStyled(value, style.Link, style))
+		start = loc[1]
+	}
+	if start == 0 {
+		text = emphasis(text, style)
+	} else {
+		out.WriteString(emphasis(text[start:], style))
+		text = out.String()
+	}
+	for i, code := range codes {
+		text = strings.ReplaceAll(text, "\x00"+strconv.Itoa(i)+"\x00", wrapStyled(code, style.Code, style))
+	}
+	return restoreInlineMath(text, mathValues)
+}
+
+func emphasis(text string, style Style) string {
 	text = boldRe.ReplaceAllStringFunc(text, func(m string) string {
 		sub := boldRe.FindStringSubmatch(m)
 		if len(sub) < 2 {
@@ -195,25 +226,7 @@ func inline(text string, style Style) string {
 		}
 		return sub[1] + wrapStyled(sub[2], style.Italic, style) + sub[3]
 	})
-	text = linkRe.ReplaceAllStringFunc(text, func(m string) string {
-		sub := linkRe.FindStringSubmatch(m)
-		if len(sub) < 3 {
-			return m
-		}
-		label := sub[1]
-		url := sub[2]
-		if url == "" || url == label {
-			return wrapStyled(label, style.Link, style)
-		}
-		if style.Hyperlinks && style.Colors {
-			return wrapStyled(osc8Link(label, url), style.Link, style)
-		}
-		return wrapStyled(label+" ("+url+")", style.Link, style)
-	})
-	for i, code := range codes {
-		text = strings.ReplaceAll(text, "\x00"+strconv.Itoa(i)+"\x00", wrapStyled(code, style.Code, style))
-	}
-	return restoreInlineMath(text, mathValues)
+	return text
 }
 
 func osc8Link(label, url string) string {

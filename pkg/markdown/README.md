@@ -137,7 +137,7 @@ func RuneWidth(r rune) int
 ```
 
 <a name="Truncate"></a>
-## func [Truncate](<render.go#L440-L473>)
+## func [Truncate](<render.go#L453-L486>)
 
 Truncate cuts a styled line to at most width visible runes, preserving
 ANSI SGR/OSC sequences and appending a reset if any SGR escape was emitted.
@@ -147,7 +147,7 @@ func Truncate(s string, width int) string
 ```
 
 <a name="VisibleWidth"></a>
-## func [VisibleWidth](<render.go#L421-L436>)
+## func [VisibleWidth](<render.go#L434-L449>)
 
 VisibleWidth returns the display width of a line ignoring ANSI SGR and OSC
 escape sequences.
