@@ -15,6 +15,27 @@
 
 ## Сделано
 
+- Зафиксирован критерий паритета с аналогами (`D-134`, 2026-12-22, ответ
+  Автора на вопрос об объёме паритета): паритет — паритет возможностей
+  (capability parity), а не имён команд; возможность pi, обеспеченная в
+  `we` более единообразной формой (`/settings` → `/config` + команды
+  файлов состояния, `/hotkeys` → `/keys list`, `/login|/logout` → `/auth`,
+  `pi install` → `we install` `.we-pack`), даёт `match`; возможность,
+  отсутствующая в принципе, — `planned`/`accepted`/`out-of-scope`, но не
+  `match`; объявленный в схеме ключ без реализации в рантайме — дефект
+  «форма без возможности». Аудит поверхности команд pi 1.10.0 —
+  `doc/ai/research/0020.parity-scope-pi-commands.md` (CLI-опции 42/42,
+  подкоманды, 24 встроенных TUI slash-команды, встроенные расширения,
+  настройки, RPC): класс A — паритет; класс B — осознанно вне 0.0.1
+  (`/share`, `/bug`, `/llama` — `D-49`; расширенные RPC — `D-108`;
+  `we update` — `P-038 accepted`; npm/git-пакеты — `D-48`;
+  Windows-`powershell`; `notices.*`/`cacheWarming`/`transport=websocket`/
+  `compaction.modelOverrides`); класс C — найденные пробелы (мёртвые
+  pi-ключи `packages`/`extensions.*`/`paths.extensionDir`;
+  `skills`/`prompts`/`themes` и флаги `--skill/--prompt-template/--theme/
+  --no-*` в `we run`; анонс skills в system prompt; `codemode`) — списки
+  B/C на подтверждении Автора, классификация `PARITY.tsv` — после него.
+  `SPEC-C` §5, `SPEC-T` §4.2 обновлены.
 - Индекс рабочего пространства в `we` (2026-12-21, `TD-018` ЗАКРЫТ,
   план `0088`, `ADR-0038`/`D-127`, `REQ-IDX-001..006`/`REQ-SEC-052`/
   `AC-IDX-001` — PASS): `internal/idx` (stdlib: Go AST-объявления,

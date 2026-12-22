@@ -5899,3 +5899,48 @@
   blanklines-check` — PASS (links=36, broken=0).
 - Остаток: метаданные репозитория GitHub (About/Topics) — вне дерева,
   `gh` в среде нет; выполняет Автор вручную. Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — критерий паритета с pi (`D-134`), аудит команд pi 1.10.0, синхронизация пилотов ai-rnd
+
+- По вопросу Автора «У нас нет полного паритета по командам с pi? Нужно
+  обсудить объем паритета…» проведён аудит по установленному pi 1.10.0
+  (`pi --help`, help подкоманд, `dist/core/slash-commands.js`, `dist/
+  extensions`, `docs/{settings,cli,rpc-commands}.md`) против `we`
+  (`--help`/подкоманды, реестр TUI, `SPEC-W`/`SPEC-T`/`SPEC-C` §5,
+  `PARITY.tsv`): `doc/ai/research/0020.parity-scope-pi-commands.md`.
+- Автор подтвердил формулу (ответ «1») — зафиксировано `D-134`:
+  паритет = паритет **возможностей**, не имён команд; паритет через
+  более единообразную форму (`/settings`→`/config`+команды файлов,
+  `/hotkeys`→`/keys list`, `/login|/logout`→`/auth`, `pi install`→
+  `we install` `.we-pack` по `D-48`) = `match`; отсутствие возможности
+  в принципе — `planned`/`accepted`/`out-of-scope`, но не `match`;
+  объявленный в схеме ключ/команда без реализации — дефект «форма без
+  возможности». Обновлены `SPEC-C` §5, `SPEC-T` §4.2.
+- Находки аудита: A — паритет (CLI-опции pi 42/42; `auth`/`mcp` шире;
+  `remove/uninstall/list`; 18 одноимённых TUI-команд; `/settings`,
+  `/hotkeys`, `/login|/logout`, `/mcp`; `mcp`/`tool_search`); B —
+  осознанно вне 0.0.1 (`/share`, `/bug`, `/llama` — `D-49`; расширенные
+  RPC — `D-108`; канал обновлений `we update` — `P-038 accepted`;
+  npm/git-пакеты — `D-48`; Windows-`powershell`; pi-специфичные
+  `notices.*`/`cacheWarming`/`transport=websocket`/
+  `compaction.modelOverrides`/`sessionShareDestination`); C — реальные
+  пробелы: мёртвые pi-совместимые ключи `config.yaml` (`packages`,
+  `extensions.paths/sources/catalogs/enabled/disabled/
+  defaultPermissions`, `paths.extensionDir` — принимаются/валидируются,
+  но рантайм их не использует; проверено `we config extensions.paths …`
+  → `we ext list` → `no extensions found`), `skills`/`prompts`/`themes`
+  и флаги `--skill/--prompt-template/--theme/--no-*` применяются только
+  в `we tui`, `we run` их игнорирует; skills не анонсируются модели;
+  `codemode` pi-расширения нет. Списки B/C и классификация строк
+  `PARITY.tsv` — на решении Автора (ответ ожидается).
+- Синхронизация пилотов ai-rnd (pull/commit/push по указанию Автора):
+  `we` — `284d72d` (TD-018) + поздний `43ddc2b`, push `origin/develop`;
+  `clear-ssh` — pull `409660f5..e16b5a27`, `make index` пересобран,
+  коммит `9fde8322`, push в `github` и `origin`; `aurora-ns220` —
+  коммит `d2fb847` (`doc/18`, ChangeLog/TODO/INDEX/17/bugs README), push;
+  `cnet` — pull подтянул новые коммиты; `xlog` — локальная `main`
+  разошлась с переписанным remote, backup-бранч `backup-local-20261221`
+  и `reset --hard origin/main` (60f9d1a); `ai-rnd`, `cterm`,
+  `hello-android` — актуально/чисто.
+- Push: `we` `develop` отправлен (`D-07` — по явному указанию Автора на
+  push после каждого закрытого пункта долга).
