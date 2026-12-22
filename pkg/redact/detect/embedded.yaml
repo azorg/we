@@ -489,3 +489,27 @@ templates:
     validators: ["domain", "domain_context"]
     replace:
       kind: "domain"
+  # Russian address with region/oblast prefix and city, street and house
+  - id: "address-ru-region"
+    kind: "ADDRESS"
+    description: "Russian address with region/oblast prefix and city, street and house"
+    pattern: "(?i)(?:^|[^\\p{L}\\d])((?:[А-ЯЁ][а-яё-]+\\s+(?:обл\\.|область)|(?:обл\\.|область|край|респ\\.|республика)\\s+[А-ЯЁ][а-яё-]+),\\s*(?:г\\.|город)\\s*[А-ЯЁ][а-яё-]+(?:,\\s*)?(?:ул|улица|пр-т|проспект|пер|переулок|ш|шоссе|бульвар|б-р|наб|набережная|пл|площадь|проезд|тупик)\\.?\\s+[^,\\n]{1,60},\\s*(?:д\\.?|дом)\\s*\\d+[А-Яа-яA-Za-z/-]*(?:,\\s*(?:кв\\.?|квартира|оф\\.?|офис|пом\\.?|помещение|стр\\.?|строение|корп\\.?|корпус)\\s*\\d+[А-Яа-яA-Za-z/-]*)*)(?:[^\\p{L}\\d]|$)"
+    capture: 1
+    replace:
+      kind: "address"
+  # UK street address with postcode
+  - id: "address-uk"
+    kind: "ADDRESS"
+    description: "UK street address with postcode"
+    pattern: "\\b(\\d{1,4}\\s+(?:[A-Z][A-Za-z'.-]*\\s+){0,4}(?:Street|St\\.?|Road|Rd\\.?|Lane|Ln\\.?|Avenue|Ave\\.?|Close|Cl\\.?|Way|Drive|Dr\\.?|Gardens|Gdns\\.?|Place|Pl\\.?),?\\s+[A-Z][A-Za-z' .-]+(?:,\\s*[A-Z][A-Za-z' .-]+){0,2},?\\s+[A-Z]{1,2}\\d[A-Z\\d]?\\s?\\d[A-Z]{2})\\b"
+    capture: 1
+    replace:
+      kind: "address"
+  # European street address with postal code and city
+  - id: "address-eu"
+    kind: "ADDRESS"
+    description: "European street address with postal code and city"
+    pattern: "\\b((?:\\d{1,4}[a-z]?\\s+[A-ZÄÖÜ][A-Za-zÄÖÜäöüß'.-]*(?:\\s+[A-Za-zÄÖÜäöüß'.-]+){0,4}|[A-ZÄÖÜ][A-Za-zÄÖÜäöüß'.-]*(?:\\s+[A-Za-zÄÖÜäöüß'.-]+){0,4}\\s+\\d{1,4}[a-z]?)(?:,\\s*|\\s+)\\d{4,5}\\s+[A-ZÄÖÜ][A-Za-zÄÖÜäöüß'.-]+)\\b"
+    capture: 1
+    replace:
+      kind: "address"

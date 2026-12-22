@@ -1590,7 +1590,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 The template library describes what counts as a sensitive fragment and how
 to replace it. A template defines a complex expression, the sensitive part
 inside it (one or more captures), validators and a replacement rule. The
-embedded library (`pkg/redact/detect/embedded.yaml`, 53 templates) works
+embedded library (`pkg/redact/detect/embedded.yaml`, 56 templates) works
 without configuration; external YAML, JSON or TXT libraries are merged over
 it by template `id`.
 

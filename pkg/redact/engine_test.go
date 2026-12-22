@@ -647,4 +647,32 @@ func Test_SurrogateDoesNotContainSourceValue(t *testing.T) {
 	}
 }
 
+// Test_InternationalAddressSurrogates pins the UK, European and Russian
+// region address templates: the whole address is masked, structural words
+// stay and Unmask restores the source.
+func Test_InternationalAddressSurrogates(t *testing.T) {
+	e := NewDefault()
+	cases := []struct{ in, keep string }{
+		{"10 Downing Street, London, SW1A 2AA", "Street"},
+		{"Unter den Linden 1, 10117 Berlin", ","},
+		{"Московская обл., г. Химки, ул. Ленина, д. 5", "обл."},
+	}
+	for _, tc := range cases {
+		out := e.Mask(tc.in)
+		if out == tc.in {
+			t.Errorf("address was not masked: %q", tc.in)
+			continue
+		}
+		if strings.Contains(out, tc.in) || strings.Contains(out, "London") || strings.Contains(out, "Berlin") || strings.Contains(out, "Ленина") || strings.Contains(out, "Химки") {
+			t.Errorf("address surrogate leaks source data: %q -> %q", tc.in, out)
+		}
+		if !strings.Contains(out, tc.keep) {
+			t.Errorf("address structure %q lost: %q -> %q", tc.keep, tc.in, out)
+		}
+		if got := e.Unmask(out); got != tc.in {
+			t.Errorf("address unmask = %q, want %q", got, tc.in)
+		}
+	}
+}
+
 // EOF: "engine_test.go"
