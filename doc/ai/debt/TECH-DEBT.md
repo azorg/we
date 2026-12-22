@@ -316,7 +316,7 @@
 - Решение/объём: решение Автора по объёму (включить/принять `D-*`); при включении — реализовать копирование/редактирование промпта, историю закрытых вкладок, безопасное закрытие running-вкладок с подтверждением/отменой; unit/tmux-тесты, SPEC/руководства
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-21
-- Ссылки: `doc/ai/plans/0078.plan-subagent-prompt-view.md`, `doc/ai/adr/0026-subagent-observation.md`
+- Ссылки: `doc/ai/plans/0078.plan-subagent-prompt-view.md`, `doc/ai/adr/0026-subagent-observation.md`, `doc/ai/research/0025.subagent-observation-compare.md` (сравнение аналогов; указатель, статус TD-020 не меняет)
 
 ### TD-021
 - Приоритет: P4
