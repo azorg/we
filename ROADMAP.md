@@ -72,11 +72,12 @@
   Unicode-перенос и адаптивные таблицы, `CODING-STANDARD.md` 0.3,
   `ROADMAP.md` закреплён в SPEC (`REQ-DOC-033`, `D-157`).
 
-## 2026-12-23 — параметры расширений
+## 2026-12-23 — параметры расширений, системный промпт
 
 - **DONE 2026-12-23** Единая схема Lua `we.settings`, `we ext config` и
   `/ext config`, пилот `beep.volume` (`ADR-0048`).
 - **DONE 2026-12-23** Lua: `we.exec.capture` и `we.time` ([ADR-0052](doc/ai/adr/0052-lua-exec-time.md)).
+- **DONE 2026-12-23** Системный промпт: секции `# Tools`, `# Model`, `# Environment`, гибридная разметка и экранирование, сравнение с `pi`/`opencode`/`codewhale` ([ADR-0055](doc/ai/adr/0055-system-prompt.md), `D-171`).
 
 ## 2026-12-23+ — Lua API для популярных расширений (NOW, обязательно)
 

@@ -510,6 +510,15 @@ we run --mode json "emit JSONL events"  # machine-readable output (JSONL only on
 # In TUI, Anthropic/OpenAI responses stream incrementally (thinking/text preview; --mode json emits message_update)
 ```
 
+The system prompt is assembled from sections: preamble, `# Tools` (short
+rules for the tools actually available), `# Project instructions`
+(`AGENTS.md`/`CLAUDE.md`), the `--append-system-prompt` addition, `# Skills`
+(skill catalog when the `read` tool is available), `# Model` (name, id and
+provider of the selected model), `# Environment` (working directory, platform,
+date) and `# Redaction` (when masking is enabled). `--system-prompt` replaces
+the built-in sections while keeping the addition, skills and masking; the
+exact request without sending it is shown by `we run --preview-request`.
+
 Startup tools can be configured with `tools.defaultTools` (or the pi-compatible top-level `defaultTools`): plain tool names replace the built-in selection, `+name`/`-name` entries add or remove tools and cannot be mixed with plain names; `tools.allow`/`tools.deny` adjust the selection, while `--tools` overrides or adjusts it per run (`we config tools.defaultTools read,bash`).
 
 By default permission mode is `chat`: no tool (read/write/shell/network/

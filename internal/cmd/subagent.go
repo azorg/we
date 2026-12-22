@@ -266,6 +266,8 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			WorkDir:                    workDir,
 			NoContextFiles:             noContext || !trusted,
 			Model:                      resolved.Model,
+			Provider:                   resolved.Provider,
+			ModelName:                  resolved.ModelConfig.Name,
 			MaxTokens:                  maxTokens,
 			MaxSteps:                   maxSteps,
 			SystemPrompt:               system,

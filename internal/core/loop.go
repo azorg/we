@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -647,11 +648,12 @@ func toolDefinitions(reg *tools.Registry, includeAgent bool) []llm.Tool {
 }
 
 // buildAgentSystemPrompt assembles the system prompt from explicit/default
-// instructions, appended text, the skill catalog and the redaction contract.
+// instructions, appended text, the skill catalog, the model and environment
+// sections and the redaction contract (SPEC-D 5.11, ADR-0055).
 func buildAgentSystemPrompt(workDir string, opts Options, re *redact.Engine, reg *tools.Registry) string {
 	system := opts.SystemPrompt
 	if system == "" {
-		system = buildSystemPrompt(workDir, opts.NoContextFiles)
+		system = buildSystemPrompt(workDir, opts.NoContextFiles, reg)
 	}
 	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
 		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
@@ -659,10 +661,118 @@ func buildAgentSystemPrompt(workDir string, opts Options, re *redact.Engine, reg
 	if block := skillCatalogBlock(reg, opts.Skills); block != "" {
 		system = strings.TrimRight(system, "\n") + block
 	}
+	if opts.SystemPrompt == "" {
+		if block := modelBlock(opts); block != "" {
+			system = strings.TrimRight(system, "\n") + block
+		}
+		if block := environmentBlock(workDir, opts.Now); block != "" {
+			system = strings.TrimRight(system, "\n") + block
+		}
+	}
 	if re != nil && re.Enabled() {
 		system = strings.TrimRight(system, "\n") + "\n" + redactionSystemContract
 	}
 	return system
+}
+
+// toolGuidanceBlock returns short tool-usage rules for the tools present in
+// the registry (SPEC-D 5.11); it returns "" without tools.
+func toolGuidanceBlock(reg *tools.Registry) string {
+	if reg == nil {
+		return ""
+	}
+	has := func(name string) bool {
+		_, ok := reg.Get(name)
+		return ok
+	}
+	var rules []string
+	if has("read") && has("bash") {
+		parts := []string{"`read` to inspect files"}
+		if has("find") || has("grep") || has("ls") {
+			parts = append(parts, "`find`/`grep`/`ls` for search")
+		}
+		if has("edit") {
+			parts = append(parts, "`edit` for targeted changes")
+		}
+		if has("write") {
+			parts = append(parts, "`write` only for new files or complete rewrites")
+		}
+		rules = append(rules, "Prefer dedicated tools over shell commands: "+strings.Join(parts, ", ")+".")
+	}
+	if has("idx") {
+		rules = append(rules, "Use `idx` before `grep` to navigate code and documentation by index (search, sym, refs, file, map, docs).")
+	}
+	if has("edit") {
+		rules = append(rules, "Batch related edits to one file in a single `edit` call.")
+	}
+	if has("bash") {
+		rules = append(rules, "Do not chain shell commands with separators such as `echo \"====\";`; the output becomes noisy for the user.")
+	}
+	if len(rules) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n# Tools\n")
+	for _, rule := range rules {
+		b.WriteString("- ")
+		b.WriteString(rule)
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// modelBlock renders the model identity section (SPEC-D 5.11, ADR-0055); it
+// returns "" without a model.
+func modelBlock(opts Options) string {
+	name := promptLine(opts.ModelName)
+	id := promptLine(opts.Model)
+	provider := promptLine(opts.Provider)
+	if name == "" && id == "" {
+		return ""
+	}
+	var details []string
+	if name != "" && id != "" && name != id {
+		details = append(details, "id: "+id)
+	}
+	if provider != "" {
+		details = append(details, "provider: "+provider)
+	}
+	display := name
+	if display == "" {
+		display = id
+	}
+	line := "You are powered by the model " + display
+	if len(details) > 0 {
+		line += " (" + strings.Join(details, ", ") + ")"
+	}
+	return "\n\n# Model\n" + line + ".\n"
+}
+
+// environmentBlock renders the environment section with the working
+// directory, platform and current date (SPEC-D 5.11, ADR-0055).
+func environmentBlock(workDir string, now func() time.Time) string {
+	t := time.Now()
+	if now != nil {
+		t = now()
+	}
+	var b strings.Builder
+	b.WriteString("\n\n# Environment\n")
+	b.WriteString("Working directory: " + promptLine(workDir) + "\n")
+	b.WriteString("Platform: " + runtime.GOOS + "\n")
+	b.WriteString("Date: " + t.Format("2006-01-02") + "\n")
+	return b.String()
+}
+
+// promptLine normalizes an interpolated prompt value to one line without
+// control characters so config values cannot inject prompt sections.
+func promptLine(s string) string {
+	s = strings.TrimSpace(s)
+	return strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\r' || r == '\t' || r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, s)
 }
 
 // skillCatalogBlock renders the <available_skills> system prompt catalog
@@ -682,8 +792,9 @@ func skillCatalogBlock(reg *tools.Registry, skills []SkillCatalogEntry) string {
 			continue
 		}
 		if count == 0 {
-			b.WriteString("\n# Skills\n<available_skills>\n")
+			b.WriteString("\n\n# Skills\n<available_skills>\n")
 			b.WriteString("Use the read tool to load a skill file when its description matches the task.\n")
+			b.WriteString("Resolve relative paths against the skill's directory (parent of SKILL.md).\n")
 		}
 		count++
 		b.WriteString("<skill>\n")
@@ -700,20 +811,19 @@ func skillCatalogBlock(reg *tools.Registry, skills []SkillCatalogEntry) string {
 }
 
 func skillCatalogEscape(s string) string {
-	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "\"", "&quot;").Replace(s)
 }
 
-// buildSystemPrompt returns the default coding-agent instructions plus any
-// AGENTS.md/CLAUDE.md context files found from workDir upwards.
-func buildSystemPrompt(workDir string, noContext bool) string {
+// buildSystemPrompt returns the default coding-agent instructions, the tool
+// guidance and any AGENTS.md/CLAUDE.md context files found from workDir
+// upwards; the model/environment sections are added by buildAgentSystemPrompt.
+func buildSystemPrompt(workDir string, noContext bool, reg *tools.Registry) string {
 	var b strings.Builder
 	b.WriteString("You are we, a lightweight coding agent working in a terminal.\n")
 	b.WriteString("Use the provided tools to inspect and modify files. Read files before editing them; ")
 	b.WriteString("keep changes minimal and verify work with tests or commands when useful.\n")
 	b.WriteString("When the task is complete, reply with a concise summary of what you did.\n")
-	b.WriteString("Working directory: ")
-	b.WriteString(workDir)
-	b.WriteString("\n")
+	b.WriteString(toolGuidanceBlock(reg))
 	if noContext {
 		return b.String()
 	}

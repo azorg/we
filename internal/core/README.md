@@ -112,7 +112,7 @@ var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive
 ```
 
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L547-L556>)
+## func [DirectoryCapability](<loop.go#L548-L557>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -122,7 +122,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L562-L599>)
+## func [DirectoryGrantPlan](<loop.go#L563-L600>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -157,7 +157,7 @@ func GuardPanic()
 ```
 
 <a name="PreviewRequest"></a>
-## func [PreviewRequest](<loop.go#L109-L111>)
+## func [PreviewRequest](<loop.go#L110-L112>)
 
 PreviewRequest builds the first provider request for prompt with the same
 system prompt, history, tools and redaction as Run, without sending it.
@@ -167,7 +167,7 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error)
 ```
 
 <a name="PreviewRequestContext"></a>
-## func [PreviewRequestContext](<loop.go#L114-L182>)
+## func [PreviewRequestContext](<loop.go#L115-L183>)
 
 PreviewRequestContext applies request additions with the caller deadline.
 
@@ -585,7 +585,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L538-L541>)
+## type [Loop](<interface.go#L550-L553>)
 
 Loop is the agent-loop component contract.
 
@@ -609,7 +609,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L379-L535>)
+## type [Options](<interface.go#L379-L547>)
 
 Options configures one agent loop run.
 
@@ -620,6 +620,18 @@ type Options struct {
 
 	// Model is the provider model identifier.
 	Model string
+
+	// Provider is the provider name shown in the system prompt Model section
+	// (SPEC-D 5.11); empty omits it.
+	Provider string
+
+	// ModelName is the human-readable model name shown in the system prompt
+	// Model section; empty falls back to Model.
+	ModelName string
+
+	// Now supplies the current time for the system prompt Environment date
+	// section; nil uses time.Now.
+	Now func() time.Time
 
 	// Thinking is the normalized thinking level (off..max) sent to providers.
 	Thinking string
@@ -1072,7 +1084,7 @@ type Result struct {
 ```
 
 <a name="Run"></a>
-### func [Run](<loop.go#L26-L28>)
+### func [Run](<loop.go#L27-L29>)
 
 Run executes one user prompt through the tool-using agent loop.
 

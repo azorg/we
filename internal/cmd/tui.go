@@ -374,6 +374,8 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 
 			WorkDir:            workDir,
 			Model:              resolved.Model,
+			Provider:           resolved.Provider,
+			ModelName:          resolved.ModelConfig.Name,
 			MaxTokens:          maxTokens,
 			Mode:               core.PermissionChat,
 			Registry:           activeRegistry,
@@ -532,6 +534,8 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		agent, agentErr := core.NewAgent(core.Options{
 			WorkDir:                    workDir,
 			Model:                      resolved.Model,
+			Provider:                   resolved.Provider,
+			ModelName:                  resolved.ModelConfig.Name,
 			MaxTokens:                  maxTokens,
 			MaxSteps:                   cfg.MaxSteps,
 			Mode:                       runMode,

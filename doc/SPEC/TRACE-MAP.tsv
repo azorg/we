@@ -284,3 +284,5 @@ REQ-EXT-056	PASS	ADR-0053: TestLoadConfig, TestRotatingWriterGlobalBudget, TestR
 AC-EXT-08	PASS	ADR-0053: TestLoadConfig, TestRotatingWriterGlobalBudget, TestRotatingWriterConcurrentRecords, TestLuaLogger, TestExtensionLogSinkMasksAndSanitizes, TestExtensionLogSinkRateLimitAndDisabled, TestInstalledExtensionLoggerInRun	-
 REQ-EXT-057	PASS	ADR-0054: TestLuaContextAndStorageExtensions, TestExtensionContextAndStorageHost	-
 AC-EXT-09	PASS	ADR-0054: TestLuaContextAndStorageExtensions, TestExtensionContextAndStorageHost	-
+REQ-PRM-001	PASS	ADR-0055: sections Tools/Project instructions/Skills/Model/Environment/Redaction, order, escaping, sanitization, override; tests TestSystemPromptSectionsOrder, TestSystemPromptModelSection, TestSystemPromptModelSanitized, TestSystemPromptToolGuidance, TestSystemPromptOverrideSkipsBuiltinSections, TestSystemPromptNoContextFiles, TestSystemPromptDeterministicWithFixedNow (internal/core), TestRunPreviewRequestNoSendAndMasked (internal/cmd); preview 22715 chars	`AC-PRM-01`
+AC-PRM-01	PASS	ADR-0055: unit TestSystemPrompt*, TestRunPreviewRequestNoSendAndMasked, protocol 0070.system-prompt.md, `--preview-request` sections check	-

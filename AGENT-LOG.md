@@ -2,6 +2,45 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <system-prompt> — системный промпт: SPEC, ADR-0055 и секции `# Tools`/`# Model`/`# Environment`
+
+- Основание: указание Автора описать системный промпт коротко в SPEC,
+  подробно — в ADR с обоснованием и сравнением с аналогами, добавить
+  `codewhale` в аналоги; рекомендации анализа `pi 1.10.0`,
+  `opencode v2.2.7`, `codewhale 0.10.4` (фактические запросы).
+- Спецификация: `REQ-PRM-001`, `AC-PRM-01`, `SPEC-D` §5.11 (состав,
+  порядок, инварианты), `TRACE-MAP`/`TRACE`, `SPEC-H`, `PARITY.tsv` P-050
+  и P-046 (codewhale — `load_skill`, без каталога).
+- ADR-0055 (`D-171`): гибрид markdown + XML-теги, порядок «стабильные →
+  изменчивые», `# Tools` (короткие правила по реестру, без дублирования
+  схем), `# Model` (имя/id/провайдер, санитизация к одной строке),
+  `# Environment` (каталог, `Platform`, `Date`), экранирование `"` и
+  относительные пути в скилах; отклонены `<docs>`, `# Code Mode`,
+  `<turn_meta>`; статус — на согласовании.
+- Код: `internal/core/loop.go` (`toolGuidanceBlock`, `modelBlock`,
+  `environmentBlock`, `promptLine`), `internal/core/interface.go`
+  (`Provider`, `ModelName`, `Now`), проброс в `internal/cmd/run.go`
+  (text/json, RPC, preview), `tui.go`, `subagent.go`.
+- Тесты: `internal/core/system_prompt_test.go` (7 тестов),
+  `internal/cmd/preview_test.go` (секции в `--preview-request`); протокол
+  `0070.system-prompt.md`.
+- Документация: `doc/manual/manual.{ru,en}.md` (абзац о составе промпта),
+  `ROADMAP`/`STATE`/`AGENT-LOG`.
+- Проверки: `go test ./internal/core ./internal/cmd -count=1` PASS;
+  `bin/we run --preview-request --no-mcp hi` — 22 715 симв. / 32 948 байт,
+  секции на месте; PASS: `trace-check`, `parity`, `docs-i18n-check`,
+  `glossary-check`, `blanklines-check`, `code-docrefs`, `arch-check`,
+  `man-check`, `confdocs-check`, `commands-check`, `command-map-check`,
+  `readme-check`, `index-check`, `sast-gate`, `secdev-check`, `debt-check`,
+  `idea-check`, `config-matrix-check`, `config-coverage-check`,
+  `textual-toolcall-check`. Полный `make check` останавливается на
+  `scaffold-check` (`SKILL.md` UI range не покрывает `UI-091` — параллельная
+  правка `scripts/tui-tmux-test.py`/скила, не наши файлы); `make vet` и
+  `make test` падают на `build/debt/td014` (артефакт вне модуля) и
+  `e2e` E2E-015 (`UI-091` в параллельной правке); `safe-go-scan` —
+  `internal/log/rotating.go` (ADR-0053, предыдущий коммит). Все они
+  воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
+
 ## 2026-12-23 (AI-ассистент) <lua54-context-storage> — проект ADR-0054: контекст вызова и хранилище Lua
 
 - Основание: «ADR утвержда. Продолжай работать»; следующий пункт ROADMAP —

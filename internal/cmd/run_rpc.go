@@ -35,6 +35,8 @@ type rpcSession struct {
 	out                        *jsonEventWriter
 	model                      string
 	modelRef                   string
+	provider                   string
+	modelName                  string
 	workDir                    string
 	maxTokens                  int
 	maxSteps                   int
@@ -209,6 +211,8 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 		res, err := core.Run(ctx, core.Options{
 			WorkDir:                    s.workDir,
 			Model:                      s.model,
+			Provider:                   s.provider,
+			ModelName:                  s.modelName,
 			MaxTokens:                  s.maxTokens,
 			MaxSteps:                   s.maxSteps,
 			Mode:                       s.mode,

@@ -319,6 +319,18 @@ type Options struct {
 	// Model is the provider model identifier.
 	Model string
 
+	// Provider is the provider name shown in the system prompt Model section
+	// (SPEC-D 5.11); empty omits it.
+	Provider string
+
+	// ModelName is the human-readable model name shown in the system prompt
+	// Model section; empty falls back to Model.
+	ModelName string
+
+	// Now supplies the current time for the system prompt Environment date
+	// section; nil uses time.Now.
+	Now func() time.Time
+
 	// Thinking is the normalized thinking level (off..max) sent to providers.
 	Thinking string
 

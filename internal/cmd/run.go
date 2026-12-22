@@ -481,6 +481,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 
 			WorkDir:            workDir,
 			Model:              resolved.Model,
+			Provider:           resolved.Provider,
+			ModelName:          resolved.ModelConfig.Name,
 			MaxTokens:          maxTokens,
 			Mode:               permMode,
 			Registry:           registry,
@@ -539,6 +541,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			appenders: extRes.appenders,
 			filters:   extRes.filters,
 			ctx:       sigCtx, streams: streams, model: resolved.Model, modelRef: resolved.Ref,
+			provider: resolved.Provider, modelName: resolved.ModelConfig.Name,
 			workDir: workDir, maxTokens: maxTokens, maxSteps: maxSteps, mode: permMode,
 			client: client, registry: registry, permissions: permSvc,
 			redaction: redaction, subagents: subagents, sess: sess, store: store,
@@ -592,6 +595,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	res, err := core.Run(sigCtx, core.Options{
 		WorkDir:               workDir,
 		Model:                 resolved.Model,
+		Provider:              resolved.Provider,
+		ModelName:             resolved.ModelConfig.Name,
 		MaxTokens:             maxTokens,
 		MaxSteps:              maxSteps,
 		Mode:                  permMode,
