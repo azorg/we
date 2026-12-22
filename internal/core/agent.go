@@ -382,13 +382,14 @@ func (a *Agent) hasFollowUps() bool {
 }
 
 func (a *Agent) result(text string, usage Usage) Result {
-	return Result{Text: text, Messages: maskMessagesForOutput(a.re, a.messages), Usage: usage}
+	return Result{Text: text, Messages: unmaskMessagesForOutput(a.re, a.messages), Usage: usage}
 }
 
 // partialResult keeps the streamed assistant text of an aborted provider call
-// (TD-009): the masked text is appended to the session history so `we run` and
-// the TUI persist completed work on abort, and the decoded text becomes
-// Result.Text (the caller still reports the error).
+// (TD-009): the raw assistant text is appended to the session history (the
+// session stores decoded text, D-176) so `we run` and the TUI persist
+// completed work on abort, and the decoded text becomes Result.Text (the
+// caller still reports the error).
 func (a *Agent) partialResult(shown, raw string, usage Usage, emit func(Event)) Result {
 	if strings.TrimSpace(shown) == "" {
 		return a.result("", usage)

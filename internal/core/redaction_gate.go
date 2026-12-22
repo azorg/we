@@ -390,8 +390,9 @@ func maskBlocksForOutput(re *redact.Engine, blocks []llm.ContentBlock) []llm.Con
 	return out
 }
 
-// maskMessagesForOutput returns a masked copy of messages for session storage
-// and UI history while the agent keeps the raw conversation internally.
+// maskMessagesForOutput returns a masked copy of messages for extension
+// hooks and audit payloads while the agent keeps the raw conversation
+// internally.
 func maskMessagesForOutput(re *redact.Engine, messages []llm.Message) []llm.Message {
 	if re == nil {
 		return copyMessages(messages)
@@ -399,6 +400,23 @@ func maskMessagesForOutput(re *redact.Engine, messages []llm.Message) []llm.Mess
 	out := make([]llm.Message, len(messages))
 	for i, msg := range messages {
 		out[i] = maskMessage(re, msg)
+	}
+	return out
+}
+
+// unmaskMessagesForOutput returns a decoded copy of messages for session
+// storage and UI history (D-176): known redaction substitutions are restored
+// so a saved session keeps the user's real prompts, commands and results. The
+// agent keeps the same raw conversation internally and masks every outbound
+// provider request in prepareOutboundRequest, so decoding the stored copy
+// never widens what leaves the process.
+func unmaskMessagesForOutput(re *redact.Engine, messages []llm.Message) []llm.Message {
+	if re == nil || !re.Enabled() {
+		return copyMessages(messages)
+	}
+	out := make([]llm.Message, len(messages))
+	for i, msg := range messages {
+		out[i] = unmaskMessage(re, msg)
 	}
 	return out
 }

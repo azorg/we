@@ -524,10 +524,10 @@ func case010(r *runner) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if strings.Contains(string(sess), "alice@example.com") || !strings.Contains(string(sess), ".invalid") {
-		return "", fmt.Errorf("session storage leaked raw email or lacked the masked value")
+	if !strings.Contains(string(sess), "alice@example.com") {
+		return "", fmt.Errorf("session storage is not decoded: raw email missing")
 	}
-	return "outbound masked, response restored, session stores masked token", nil
+	return "outbound masked, response restored, session stores decoded text", nil
 }
 
 func case011(r *runner) (string, error) {

@@ -89,10 +89,15 @@ func TestRun_RedactionAtModelBoundaryAndDecodeOnReceive(t *testing.T) {
 	if !strings.Contains(res.Text, "alice@example.com") {
 		t.Errorf("final text was not unmasked: %q", res.Text)
 	}
-	// Stored history keeps masked content, not the raw email.
+	// Stored history (session) keeps decoded content: the user's raw email,
+	// tool results and assistant text (D-176); masking stays at the provider
+	// boundary asserted above.
 	stored, _ := json.Marshal(res.Messages)
-	if strings.Contains(string(stored), "alice@example.com") {
-		t.Errorf("stored messages leaked raw email: %s", stored)
+	if !strings.Contains(string(stored), "alice@example.com") {
+		t.Errorf("stored session messages are not decoded: %s", stored)
+	}
+	if strings.Contains(string(stored), "__WE_") {
+		t.Errorf("stored session messages kept a placeholder token: %s", stored)
 	}
 }
 
