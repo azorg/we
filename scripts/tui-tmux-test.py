@@ -4573,18 +4573,18 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.wait_until(
                 session,
                 lambda ls: any(l.strip().startswith("→ policy") for l in ls)
-                and any("(1/9)" in l for l in ls),
+                and any("(1/10)" in l for l in ls),
                 5,
-                "/config redaction offers the 9 leaves",
+                "/config redaction offers the 10 leaves",
             )
-            for _ in range(7):
+            for _ in range(8):
                 tmux.send(session, key="Tab")
                 time.sleep(0.05)
             tmux.wait_until(
                 session,
                 lambda ls: any(plain_row(l) == "/config redaction markers.prefix" for l in ls)
                 and any(l.strip().startswith("→ markers.prefix") for l in ls)
-                and any("(7/9)" in l for l in ls),
+                and any("(8/10)" in l for l in ls),
                 5,
                 "TAB chain reaches markers.prefix",
             )
@@ -4635,7 +4635,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(all(visible_len(l) <= 80 for l in lines), "UI-073 layout wider than 80")
             save_artifact("UI-073", session)
             return (
-                "/config redaction TAB offers the 9 leaves and reaches markers.prefix (7/9); the "
+                "/config redaction TAB offers the 10 leaves and reaches markers.prefix (8/10); the "
                 "accepted form applies, reads and unsets config:redaction.markers.prefix; the "
                 "segment spelling redaction markers prefix normalizes to the same dotted leaf"
             )
@@ -5038,7 +5038,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, text="/config --path .we/config.yaml ")
             lines = tmux.wait_until(
                 session,
-                lambda ls: any("(1/140)" in l for l in ls) and any(l.strip().startswith("→ show") for l in ls),
+                lambda ls: any("(1/141)" in l for l in ls) and any(l.strip().startswith("→ show") for l in ls),
                 5,
                 "/config --path completes the addressed file leaves",
             )
