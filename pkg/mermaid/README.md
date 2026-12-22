@@ -13,7 +13,8 @@ The package is a Go port of lovely-mermaid 1.10.0 (the TypeScript renderer
 shipped with pi 1.10.0, Apache License 2.0). It supports nine diagram
 families — flowchart/graph (including subgraphs), sequence, class, state,
 ER, pie, mindmap, timeline and gitGraph — plus the shared statement layer,
-canvas, labels, width table, source box, class styles and ANSI theme.
+canvas, labels, source box, class styles and ANSI theme. Cell geometry
+uses the shared textwidth package.
 
 Render is best-effort in every grammar: an unreadable statement is dropped
 and recorded in Art.Warnings, and a diagram over a size cap renders its

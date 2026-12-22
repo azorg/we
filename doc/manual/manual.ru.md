@@ -1369,7 +1369,8 @@ iTerm2 (`ESC ]1337;File=`) в iTerm2; в tmux/screen, неизвестных т�
 
 Вывод TUI — упорядоченный типизированный транскрипт (REQ-TUI-038): элементы `user`/`thinking`/`tool`/`assistant`/`service` выводятся в хронологическом порядке событий, thinking сохраняется после `turn_end` и сворачивается/раскрывается `Ctrl+T` (маркер `thinking:` в plain/`NO_COLOR`; скрытый режим оставляет `thinking: hidden (Ctrl+T to show)`), промежуточный текст ассистента идёт в промежуточной группе без `Assistant:`, а `Assistant:` помечает только финальный ответ. Инструменты рендерятся по типу (`read` — путь/диапазон, `write` — путь и превью содержимого, `edit` — diff, `bash` — команда и вывод, `grep`/`find`/`ls`/MCP/`agent`, generic fallback): шапка `[tool] <name> (<status>) [<duration>] <сводка>`, превью результата `output.preview-lines` (по умолчанию 8) с `... N more lines (Ctrl+O to expand)`, ошибки всегда видны с причиной/`exit code`; сырой JSON не является основным выводом. В `regular` режиме транскрипт печатается append-only в нативный scrollback полной историей без preview-обрезки (`quiet`/`hidden` оставляют маркер без тела), `Ctrl+T`/`Ctrl+O` не перерисовывают уже напечатанное. Политика шумности — секция `output` в `config.yaml`/`config.json`: `output.level` (`quiet|normal|verbose|debug`, умолч. `normal`), `output.thinking`/`output.tools` (`inherit|hidden|head|full`, умолч. `inherit`), `output.timings` (`off|steps|steps+tools|full`, умолч. `steps+tools`), `output.preview-lines` (1..100, умолч. 8), `output.thinking-lines` (1..100, умолч. 4), `output.expand-all` (bool, умолч. `false`); настройка применяется на лету через `/config output.level <значение>` / `we config output.level <значение>` (и `unset`) и секцию `output` дерева `/config`; pi-совместимый `hide-thinking-block: true` эквивалентен `output.thinking: hidden` при `inherit`/незаданном, явный `output.thinking` приоритетнее. `quiet` оставляет вопрос/ответ/маркеры/ошибки и конспект `steps: N · time: Xs`, `normal` — головы 4/8 строк и длительности tool, `verbose` — головы 12/20 и per-step строки, `debug` — полные тела и сырые аргументы.
 
-Текст переносится прежде всего по словам. Для длинных фрагментов без
+Положение курсора, выделение и усечение учитывают ширину в ячейках
+терминала и сохраняют целые графемы. Текст переносится прежде всего по словам. Для длинных фрагментов без
 пробелов перед принудительным разрывом учитываются границы Unicode.
 В Markdown-таблицах заголовки и значения переносятся внутри столбцов.
 При изменении размеров полноэкранного окна таблица перестраивается.
@@ -1379,7 +1380,7 @@ LaTeX-математика в транскрипте (`SPEC-T` §5.13, `D-148`):
 `$...$`/`\(...\)` и display `$$...$$`/`\[...]` в сообщениях
 пользователя и ассистента рендерятся в Unicode (греческие буквы,
 операторы, дроби, корни, матрицы/`cases`, пределы, `\text`) без внешних
-зависимостей и без отдельного ключа конфигурации (в pi 1.10.0 нет
+программ и без отдельного ключа конфигурации (в pi 1.10.0 нет
 `markdown.latex`; рендер включён как у pi). Неподдерживаемая/ошибочная
 формула, превышение доступной ширины или незакрытая формула во время
 стриминга показываются исходным LaTeX; fenced-блоки кода остаются кодом
@@ -1391,7 +1392,7 @@ Mermaid-диаграммы в транскрипте (`SPEC-T` §5.14, `D-148`):
 fenced-блоки `mermaid` (flowchart/graph с `subgraph`, sequence, class,
 state, ER, pie, mindmap, timeline, gitGraph) в сообщениях пользователя,
 ассистента и итоговых сводках рендерятся Unicode-артом (`pkg/mermaid`,
-порт `lovely-mermaid` без внешних зависимостей; thinking не
+порт `lovely-mermaid` без внешних программ; thinking не
 рендерится). Режим задаёт `markdown.mermaid` в `config.yaml` (`off` —
 всегда текстовый fallback `[mermaid text fallback]` + исходный код,
 `final` — только завершённые блоки, `streaming` — по умолчанию, в том

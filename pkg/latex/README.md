@@ -47,22 +47,18 @@ func Render(source string, opts Options) (string, bool)
 ```
 
 <a name="RuneWidth"></a>
-## func [RuneWidth](<width.go#L12-L37>)
+## func [RuneWidth](<width.go#L8>)
 
-RuneWidth returns the display cell width of one rune for plain layout text:
-0 for combining marks and format controls, 2 for East Asian wide and emoji
-runes, otherwise 1. The package keeps its own copy instead of importing
-pkg/markdown because pkg/markdown imports this package (pi-tui calls the
-equivalent visibleWidth helper of its util module).
+RuneWidth measures a single rune using the terminal cell policy.
 
 ```go
 func RuneWidth(r rune) int
 ```
 
 <a name="VisibleWidth"></a>
-## func [VisibleWidth](<width.go#L40-L46>)
+## func [VisibleWidth](<width.go#L11>)
 
-VisibleWidth returns the display width of plain layout text in cells.
+VisibleWidth measures plain math layout text in terminal cells.
 
 ```go
 func VisibleWidth(s string) int

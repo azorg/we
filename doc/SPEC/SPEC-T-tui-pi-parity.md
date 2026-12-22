@@ -1307,7 +1307,7 @@ tmux `UI-083` (в tmux — метка и отсутствие `ESC _G`/`]1337;`)
 5.13. Rich-рендер LaTeX (`D-148`, план `0099` S2). TUI MUST рендерить
 математику в тексте пользователя и ассистента (и в markdown-путях
 итоговых сводок; thinking не рендерится — остаётся сырым) в Unicode без
-внешних зависимостей и без изменения схемы конфигурации: inline
+внешних программ и без изменения схемы конфигурации: inline
 `$...$` и `\(...\)`, display `$$...$$` и `\[...]` (также inline `$$`/
 `\[` ), по семантике токенизатора pi 1.10.0 (`pkg/markdown` +
 `pkg/latex`, порт `pi-tui/dist/latex.js` с атрибуцией MIT, §5.12);
@@ -1331,8 +1331,8 @@ MUST рендерить fenced-блоки ` ```mermaid ` (в тексте пол
 `lovely-mermaid` (`pkg/mermaid`, полный порт `lovely-mermaid`
 1.10.0/0.3.3: flowchart/graph с `subgraph`, sequence, class, state, ER,
 pie, mindmap, timeline, gitGraph; общий слой statements, canvas, labels,
-таблица ширин, `sourceBox`, `classDef`-стили и ANSI-тема; Apache-2.0,
-копирайт в `pkg/mermaid/doc.go`; stdlib-only, без внешних зависимостей).
+геометрия pkg/textwidth (§2.3), `sourceBox`, `classDef`-стили и ANSI-тема; Apache-2.0,
+копирайт в `pkg/mermaid/doc.go`; без внешних программ).
 Синтаксис рендерится best-effort: нечитаемые операторы пропускаются с
 предупреждением в `Art.Warnings`, при достижении лимитов (128 узлов,
 512 рёбер/событий/коммитов, 24 групп/глубина 6, 8 элементов класса/ER)

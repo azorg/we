@@ -29,14 +29,10 @@ func Render(source string, opts Options) (string, bool)
     contains plain Unicode text with '\n' between lines and no ANSI escapes.
 
 func RuneWidth(r rune) int
-    RuneWidth returns the display cell width of one rune for plain layout text:
-    0 for combining marks and format controls, 2 for East Asian wide and emoji
-    runes, otherwise 1. The package keeps its own copy instead of importing
-    pkg/markdown because pkg/markdown imports this package (pi-tui calls the
-    equivalent visibleWidth helper of its util module).
+    RuneWidth measures a single rune using the terminal cell policy.
 
 func VisibleWidth(s string) int
-    VisibleWidth returns the display width of plain layout text in cells.
+    VisibleWidth measures plain math layout text in terminal cells.
 
 
 TYPES
