@@ -153,8 +153,8 @@ func TestCommandMapTreesAndBindings(t *testing.T) {
 	guarded := []string{
 		"internal/cmd/help.go",
 		"internal/tui/command_registry.go",
-		"doc/manual/guide.ru.md",
-		"doc/manual/guide.en.md",
+		"doc/manual/manual.ru.md",
+		"doc/manual/manual.en.md",
 		"doc/man/we.1",
 		"doc/man/we.ru.1",
 		"doc/SPEC/SPEC-V-tui-commands.md",

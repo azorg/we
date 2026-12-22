@@ -153,7 +153,7 @@ per-attempt override бюджета заголовков через внутре
 
 `doc/ai/bugs/0068.session-20261221-184-header-timeout.md`,
 `doc/ai/quality/DECISIONS.md` (`D-115`, `D-129`),
-`doc/SPEC/SPEC.md` (`REQ-LLM-010`), `doc/manual/guide.ru.md`,
-`doc/manual/guide.en.md`, `doc/ai/qa/0048.llm-header-timeout-escalation.md`,
+`doc/SPEC/SPEC.md` (`REQ-LLM-010`), `doc/manual/manual.ru.md`,
+`doc/manual/manual.en.md`, `doc/ai/qa/0048.llm-header-timeout-escalation.md`,
 BUG `0046`, `0054`, `TD-010`; локальные копии исходников/настроек
 `pi 1.10.0` и `opencode 2.6.6` (сравнение §1.3).

@@ -189,7 +189,7 @@ tool call подставляется исходное значение. `#hide[.
 
 ### 13. Где искать подробную документацию?
 
-- Руководство по эксплуатации: [`doc/manual/guide.ru.md`](doc/manual/guide.ru.md)
+- Руководство по эксплуатации: [`doc/manual/manual.ru.md`](doc/manual/manual.ru.md)
 - Руководство автора расширений: [`doc/manual/extensions.ru.md`](doc/manual/extensions.ru.md)
 - Справочник man: [`doc/man/we.ru.1`](doc/man/we.ru.1)
 - Глоссарий: [`doc/GLOSSARY.md`](doc/GLOSSARY.md)
@@ -414,7 +414,7 @@ choice and with your keys.
 
 ### 13. Where can I find detailed documentation?
 
-- Operating manual: [`doc/manual/guide.en.md`](doc/manual/guide.en.md)
+- Operating manual: [`doc/manual/manual.en.md`](doc/manual/manual.en.md)
 - Extension author guide: [`doc/manual/extensions.en.md`](doc/manual/extensions.en.md)
 - Man pages: [`doc/man/we.1`](doc/man/we.1)
 - Glossary: [`doc/GLOSSARY.md`](doc/GLOSSARY.md)

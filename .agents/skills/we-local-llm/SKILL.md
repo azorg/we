@@ -6,7 +6,7 @@ description: 'Мета-скил и шаблон для создания/обно
 # Мета-скил: локальные LLM для субагентов (шаблон + калибровка)
 
 Нормативные основы: `doc/SPEC/SPEC.md` (`REQ-SKILL-001`), руководство
-`doc/manual/guide.ru.md` (§«Субагенты», файлы конфигурации).
+`doc/manual/manual.ru.md` (§«Субагенты», файлы конфигурации).
 Код: `pkg/ext/skills.go` (`LoadSkills`, `ValidateSkill`),
 `internal/agent/roles.go` (`LoadRoles`, `ResolveModel`),
 `internal/cmd/subagent.go` (выбор модели субагента),

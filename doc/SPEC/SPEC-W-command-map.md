@@ -18,7 +18,7 @@
 
 1.2. Код (`internal/cmd`, `internal/tui/command_registry.go`), справка
 (`we --help`, `we <cmd> --help`, `/help`), `doc/man/we*.1`, руководства
-`doc/manual/guide.{ru,en}.md`, `FAQ` и автодополнение MUST соответствовать
+`doc/manual/manual.{ru,en}.md`, `FAQ` и автодополнение MUST соответствовать
 этому дереву. Любое расхождение — дефект (`W-INV-02`).
 
 1.3. Изменение дерева — только через ADR/`D-*` с обновлением этого
@@ -651,7 +651,7 @@ we
 ## 7. Проверка и контроль дрейфа
 
 - `make commands-check` (`scripts/commands-check.sh`) — имена TUI-команд
-  и отсутствие удалённых имён в SPEC-V/guide/man/golden.
+  и отсутствие удалённых имён в SPEC-V/manual/man/golden.
 - `make config-matrix-check` — структура матрицы автоматизации
   (`doc/ai/qa/CONFIG-TEST-MATRIX.tsv`).
 - `make command-map-check` (`internal/cmd/command_map_test.go`) — гейт
@@ -667,7 +667,7 @@ we
   TUI, руководствах
   RU/EN, man и SPEC-D/V/W — любое расхождение = FAIL.
 - Проверка вручную: `we --help`, `we <cmd> --help`, `/help`,
-  `doc/man/we*.1`, `doc/manual/guide.{ru,en}.md` — сверка с §3/§4.
+  `doc/man/we*.1`, `doc/manual/manual.{ru,en}.md` — сверка с §3/§4.
 
 ## 8. Ссылки
 

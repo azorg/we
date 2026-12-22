@@ -33,7 +33,7 @@ MCP/Lua/Python, CLI и TUI.
 - Спецификация: [`doc/SPEC/README.md`](doc/SPEC/README.md)
 - Глоссарий: [`doc/GLOSSARY.md`](doc/GLOSSARY.md)
 - FAQ: [`FAQ.md`](FAQ.md)
-- Руководство по эксплуатации: [`doc/manual/guide.ru.md`](doc/manual/guide.ru.md)
+- Руководство по эксплуатации: [`doc/manual/manual.ru.md`](doc/manual/manual.ru.md)
 - Man-страницы: [`doc/man/we.ru.1`](doc/man/we.ru.1), [`doc/man/we.1`](doc/man/we.1)
 - Состояние: [`doc/ai/STATE.md`](doc/ai/STATE.md)
 - Правила агента: [`AGENTS.md`](AGENTS.md)

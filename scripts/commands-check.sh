@@ -2,7 +2,7 @@
 # File: "commands-check.sh"
 #
 # Verify that the TUI command registry matches the normative command list
-# (SPEC-V), user guide RU/EN, man pages RU/EN and the /help golden screen,
+# (SPEC-V), user manual RU/EN, man pages RU/EN and the /help golden screen,
 # and that removed legacy TUI commands are not documented anywhere.
 # Exit codes: 0 — PASS, 1 — drift/findings, 2 — usage/environment error.
 
@@ -27,8 +27,8 @@ fi
 
 files=(
   doc/SPEC/SPEC-V-tui-commands.md
-  doc/manual/guide.ru.md
-  doc/manual/guide.en.md
+  doc/manual/manual.ru.md
+  doc/manual/manual.en.md
   doc/man/we.1
   doc/man/we.ru.1
   internal/tui/testdata/golden/help-80x24.txt

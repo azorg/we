@@ -76,5 +76,5 @@ legacy-путь безусловного маскирования всех па�
 ## 5. Ссылки
 
 `doc/SPEC/SPEC-F-security.md`, `SPEC-C`, `SPEC-B`, `SPEC-D`, `SPEC-Q`,
-`SPEC-T`, `doc/manual/guide.{ru,en}.md`, `FAQ.md`, `FEATURES.md`,
+`SPEC-T`, `doc/manual/manual.{ru,en}.md`, `FAQ.md`, `FEATURES.md`,
 ADR-0030, `D-118`, `D-120`, BUG `0051`, протокол `0033`.

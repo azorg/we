@@ -1205,7 +1205,7 @@ unit/PTY/tmux тесты, сравнение с pi/opencode, `AC-TUI-01/02`.
 `/pwd` — абсолютный путь cwd; read-only без LLM/approval, служебный блок
 транскрипта с лимитом вывода и понятными ошибками, единый реестр
 (`/help`, `/help /ls`, автодополнение, подсказки флагов/путей, golden,
-guide/man RU/EN); проверка — unit `internal/tui`, `make commands-check`,
+manual/man RU/EN); проверка — unit `internal/tui`, `make commands-check`,
 tmux `UI-NNN`, `AC-TUI-01/02/03`.
 `REQ-TUI-025 (MUST)` — режимы ввода различимы: при неполной конфигурации
 TUI показывает предупреждение и явные команды настройки (`/models`,

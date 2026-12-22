@@ -626,7 +626,7 @@ path in `we run` and the TUI. The external server protocol, `runtime: mcp`
 configuration, a minimal stdio server example, `we-mcp-firefox` and security
 requirements are described in "MCP server API"; the second method — a Lua
 extension — is described in "Lua API". MCP client configuration is in the
-[operating manual](guide.en.md).
+[operating manual](manual.en.md).
 
 ## Packaging, signing and installation
 

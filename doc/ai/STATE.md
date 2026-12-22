@@ -51,7 +51,7 @@
   `research/0020` (аудит поверхности команд pi 1.10.0).
 - Руководство по эксплуатации RU/EN: подраздел «Рекомендации по
   эффективному использованию субагентов» / «Recommendations for effective
-  use of subagents» в разделе «Субагенты» (`guide.{ru,en}.md`) — когда
+  use of subagents» в разделе «Субагенты» (`manual.{ru,en}.md`) — когда
   делегировать, роли, выбор модели, бюджеты, параллельный запуск,
   проверка результата, наблюдаемость, права/секреты; только документация
   (SPEC/код не менялись), `make docs-i18n-check glossary-check
@@ -203,7 +203,7 @@ TD-027, TD-029, TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-0
   `ctrl+enter` (`internal/config/keybindings.go:172`), подсказки/справка/
   golden/SPEC/руководства (`internal/tui/tui.go`, `pkg/i18n/i18n.go`,
   `doc/SPEC/SPEC.md` `REQ-TUI-012`, `SPEC-T` §2.1.4/§5.3, `SPEC-C`,
-  `doc/manual/guide.{ru,en}.md`), `enableLateKeyProtocol`
+  `doc/manual/manual.{ru,en}.md`), `enableLateKeyProtocol`
   (`internal/tui/lifecycle.go:78-87`) + распознавание `CSI ? <flags> u`
   (`internal/tui/editor.go:1661-1666`), `backslashLineContinuation`
   (`internal/tui/editor.go:1066-1091`); регресс-тесты
@@ -262,7 +262,7 @@ TD-027, TD-029, TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-0
   записи; `internal/tui/command_picker.go`, `internal/tui/config_menu.go`,
   `internal/config/source.go`; unit-тесты `discoverability_test.go`
   (падают ДО, проходят ПОСЛЕ), tmux `UI-068` 59/59 PASS; матрица
-  `TUI-DISCOVERABILITY-MATRIX.tsv` `DISC-01..18` PASS; guide RU/EN, FAQ,
+  `TUI-DISCOVERABILITY-MATRIX.tsv` `DISC-01..18` PASS; manual RU/EN, FAQ,
   SPEC-T §5.3b, TRACE/EVIDENCE; протокол `doc/ai/qa/0054`.
 - Наблюдение за субагентом (TUI): `Tab`/`Shift+Tab` в read-only вкладке
   переключают вкладки (включая `main`), полный футер показывает подсказку
@@ -364,7 +364,7 @@ TD-027, TD-029, TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-0
   и `/redaction policy [ask|mask|send] [session|project|global]` (без
   аргументов — показать; глаголы `get`/`set`/`show` — код 2 с подсказкой
   канона без записи; `internal/cmd/redaction.go`,
-  `internal/tui/config_menu.go`); справка, реестр TUI, guide RU+EN, FAQ,
+  `internal/tui/config_menu.go`); справка, реестр TUI, manual RU+EN, FAQ,
   SPEC-D §2.4b, `REQ-TUI-037`, TRACE, `UI-061` и матрица
   обнаруживаемости приведены к канону; введён гейт `make command-map-check`
   (`internal/cmd/command_map_test.go`: деревья `W-TREE-CLI`/`W-TREE-TUI`,
@@ -420,7 +420,7 @@ TD-027, TD-029, TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-0
   `TestHeaderTimeoutRetryAllProviders`, `TestTimeoutErrorNotRetryable`;
   `go test ./internal/llm ./internal/config ./internal/cmd ./internal/tui
   -count=1` и `-race ./internal/llm` PASS; обновлены `REQ-LLM-010`,
-  `doc/manual/guide.{ru,en}.md`, `TRACE-MAP.tsv`/`TRACE.tsv`,
+  `doc/manual/manual.{ru,en}.md`, `TRACE-MAP.tsv`/`TRACE.tsv`,
   `EVIDENCE.tsv`, `CONFIG-SURFACE.tsv`, `doc/ai/qa/0048.llm-header-timeout-escalation.md`,
   `AGENT-LOG.md`; артефакты `build/bugs/0068/`; push не выполнялся (`D-07`).
 - `TD-011` ЗАКРЫТ (2026-12-21): редактор TUI приведён к pi — word-aware
@@ -1000,7 +1000,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   селекторы, выбор в CLI/TUI сохраняет последнюю модель; `/settings` и
   мастер принимают специальные значения; субагенты используют `Resolve`.
 - Тесты `default_model_test.go` в config/cmd/tui; TRACE `REQ-CFG-012` PASS;
-  guide RU/EN, man, help.
+  manual RU/EN, man, help.
 - Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
 
 ## Сессия 2026-12-20: интерактивный line-mode cliui
@@ -1031,7 +1031,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 
 - `REQ-SES-002`/`D-38` (срез): `FileStore.ForkPrefix`, `/tree [filter]`
   picker с форком от выбранного сообщения, `/fork [message-index]`,
-  `/clone`; тесты store/tree/registry; guide RU/EN, TRACE, план 0056.
+  `/clone`; тесты store/tree/registry; manual RU/EN, TRACE, план 0056.
 - Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
 
 ## Сессия 2026-12-20: preview-request CLI/TUI
@@ -1057,7 +1057,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   конфигурация (strict unknown keys, `limits.*`, `default-project-trust`,
   `hide-thinking-block`, probe wizard, arm64/Windows сборки), наблюдаемость
   (`WE_LOG_FILE` ротация, `we diag`, `we audit`, `we snapshot`).
-- Документация: guide/extensions/man RU+EN, provenance registry, NFR/
+- Документация: manual/extensions/man RU+EN, provenance registry, NFR/
   zero-config/UX/observability/e2e/ext-pilot/release протоколы, `PARITY.tsv`
   обновлена (35 match/2 planned/1 accepted), `TRACE.tsv` — 168 строк
   (161 PASS, 7 PROC, 0 PARTIAL/OPEN/PLANNED).
@@ -1111,8 +1111,8 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - TUI: `/wizard` получил необязательный шаг Pricing/energy (облако/
   локально/пропуск; `n` сохраняет без смены default; пустой ввод
   обрабатывается), `/energy` — show/set/clear/calibrate и интерактивный
-  ввод; registry/help/golden/guide/man обновлены (36 команд).
-- Документация: guide RU/EN, man RU/EN, help, README пакетов, findings
+  ввод; registry/help/golden/manual/man обновлены (36 команд).
+- Документация: manual RU/EN, man RU/EN, help, README пакетов, findings
   0061; `TRACE.tsv` 174 строки (167 PASS/7 PROC).
 - Проверки: `go test ./...`, `make check` PASS (tmux 23/23, PTY,
   docs-i18n, glossary, trace, safe-go-scan, index-test); live smoke
@@ -1173,7 +1173,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 
 ## Руководство пользователя 0.0.1 (2026-12-20)
 
-- `doc/manual/guide.ru.md` и `doc/manual/guide.en.md`: добавлены
+- `doc/manual/manual.ru.md` и `doc/manual/manual.en.md`: добавлены
   «Введение» с паритетом TUI/CLI (TUI основной, CLI для сценариев и
   пакетной работы), «Быстрый старт» и раздел «Права доступа агента к
   ресурсам хоста» (режимы, подтверждения, правила/области, guardrails,
@@ -1255,7 +1255,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Настройка: `redaction.markers.{enabled,prefix,close,escape}`,
   `redaction.style` (YAML/JSON, `we config get/set/unset`), CLI
   `we redaction markers|style`, TUI `/redaction markers|style`; help/man/
-  guide RU/EN, IDEA/SPEC/FEATURES/FAQ обновлены; `FEATURES.pdf`/
+  manual RU/EN, IDEA/SPEC/FEATURES/FAQ обновлены; `FEATURES.pdf`/
   `IDEA.pdf` пересобраны.
 - Тесты/проверки: `go test ./...` PASS; `make check` PASS; протокол
   `doc/ai/qa/0014.sensitive-data.md`.
@@ -1326,7 +1326,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   только `/config`.
 - Обновлены тесты (`TestSetupCommandAndHiddenSettingsAlias`,
   `TestCommandRegistry*`, `setup_test.go`), golden `help-80x24`,
-  tmux `UI-002`, SPEC B/C/D/Q/T/V/SPEC.md, guide/man RU/EN, план 0064,
+  tmux `UI-002`, SPEC B/C/D/Q/T/V/SPEC.md, manual/man RU/EN, план 0064,
   `D-88`, TRACE-MAP/TRACE.
 - Проверки: `go test ./internal/tui ./internal/cmd` PASS; tmux 25/25
   PASS (UI-009 SKIP без pi в PATH).
@@ -2215,7 +2215,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `internal/tools`, `internal/session`, `internal/cmd`, `internal/tui`;
   `TRACE-MAP`/`PARITY` обновлены (`AC-TOOL-001` PASS, P-039 match).
 - Остаточные/независимые проблемы: `make check`/`go test ./...` — E2E-015
-  (параллельная задача TUI-команд/скрипта tmux) и guide/man removed-commands
+  (параллельная задача TUI-команд/скрипта tmux) и manual/man removed-commands
   drift; push не выполнялся (`D-07`).
 
 ## Сессия 2026-12-20: BUG 0037/0038 — редактор: мягкий перенос и Ctrl+J (ИСПРАВЛЕНЫ)
@@ -2488,7 +2488,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `/help /ls`, лимит 200 строк) и `/pwd`; `REQ-TUI-024` — рекурсивный
   fuzzy `@`-поиск по дереву проекта (pi-ранжирование, описание-путь,
   `@"..."`, скрытые, `.git`/`.gitignore`, ≤20, async-отмена/fallback);
-  реестр 26 команд, golden/guide/man RU/EN, `UI-056`, тесты
+  реестр 26 команд, golden/manual/man RU/EN, `UI-056`, тесты
   `TestLS*`/`TestPWDCommand`/`TestAtCompletionRecursive*`; `TRACE-MAP`/
   `EVIDENCE`/`PARITY` — PASS; `UI-047` FAIL от параллельных чужих
   незакоммиченных правок `renderRawAt` (не S7).
@@ -2714,7 +2714,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `TestConfigImplicitBranchTreeAndEscCancelNoWrite`.
 - Обновлены `scripts/cli-pty-test.py` (неявная ветка `(1/68)`, цикл,
   `Esc` без записи), `man` EN/RU, `FAQ.md`, `FEATURES.md`/`FEATURES.pdf`,
-  `guide.{ru,en}.md`, `SKILL.md`, `CONFIG-TEST-MATRIX.tsv`.
+  `manual.{ru,en}.md`, `SKILL.md`, `CONFIG-TEST-MATRIX.tsv`.
 - Проверки (чистый экспорт staged-дерева): `make check` PASS (49/49 tmux,
   e2e, `go test ./...`, trace/docs/blanklines/glossary/config-matrix,
   `tui-pty-check`/`cli-pty-check`/`fuzz-smoke`). Push не выполнялся
@@ -2736,7 +2736,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   расширенный «Lua API» (манифест, permissions, жизненный цикл, полный
   пример, песочница/лимиты); согласованы Go/Python JSON-RPC, упаковка,
   рецепты и диагностика.
-- `doc/manual/guide.{ru,en}.md`: подраздел «API MCP и способы расширения»
+- `doc/manual/manual.{ru,en}.md`: подраздел «API MCP и способы расширения»
   (MCP-клиент, внешний сервер, Lua-путь, ссылка на руководство автора
   расширений); `doc/manual/README.md` отмечает отдельный документ и PDF.
 - Сборка: `doc/release/release-docs.tsv` дополнен `extensions`/`extensions.en`
@@ -2866,7 +2866,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `resetScrollFollow`), `commands.go`, `subagent.go`; unit
   `internal/tui/follow_end_test.go` (`TestFollowEnd*`).
 - SPEC/доки: уточнены `REQ-TUI-014`, `SPEC-T` §2.1.1/2.1.3/5.9,
-  `SPEC-Q` (`AC-TUI-01/03`), `guide.{ru,en}.md`; добавлен tmux `UI-060`
+  `SPEC-Q` (`AC-TUI-01/03`), `manual.{ru,en}.md`; добавлен tmux `UI-060`
   (`scripts/tui-tmux-test.py`, `TUI-CHECKS.tsv`), SKILL
   `we-tui-testing` (`UI-001..060`), BUG 0052, протокол QA 0034,
   обновлены `TRACE-MAP`/`TRACE` и `EVIDENCE`.
@@ -2926,7 +2926,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   безопасный explicit+candidates путь (legacy `maskLocked` и
   `maskRequest`/`maskMessageProvider`/`maskJSON` удалены); preview при
   `send` — explicit-only.
-- Обновлены код/CLI/TUI/RPC-совместимость, guide RU/EN, FAQ, FEATURES
+- Обновлены код/CLI/TUI/RPC-совместимость, manual RU/EN, FAQ, FEATURES
   (+PDF), man/help, SPEC-F/C/B/D/Q/T, `TRACE-MAP`/`TRACE`, `EVIDENCE`,
   `CONFIG-SURFACE`, `TUI-CHECKS`/SKILL, скрипты tmux/PTY и тесты
   (`TestLegacyRedactionKeysRemoved`, `TestConfigRedactionPolicyOperations`,
@@ -2970,7 +2970,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   матрица `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv` — redaction PASS,
   `DISC-12..17` OPEN (голые `/config get|set|unset`, `auth set|login`,
   `mcp add|edit|remove`, `permissions allow|deny|revoke`).
-- Доки: guide RU/EN, FAQ, TUI-CHECKS, SKILL (`REQ-TUI-001..037`,
+- Доки: manual RU/EN, FAQ, TUI-CHECKS, SKILL (`REQ-TUI-001..037`,
   `UI-001..061`), BUG 0053 — ИСПРАВЛЕН; `REQ-TUI-037` — `PARTIAL`;
   план 0083 — В РАБОТЕ; обновлены EVIDENCE/TRACE/индекс.
 - Проверки: `make check` PASS (`we 0.0.1+45f690e`, tmux 52/52, лог
@@ -2997,7 +2997,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   успехе и ошибке/отмене; JSON `done`/`error` содержит `outcome`; `core`
   не классифицирует ошибки провайдера строками (`llm.IsContextOverflow`).
 - SPEC/доки: `REQ-SEC-038`, `REQ-LLM-010`, `SPEC-T` §2.1.7, `SPEC-D`
-  §5.6, `SPEC-A` `REQ-ARCH-006`, guide RU/EN, `TRACE-MAP`/`TRACE` (241
+  §5.6, `SPEC-A` `REQ-ARCH-006`, manual RU/EN, `TRACE-MAP`/`TRACE` (241
   rows), `EVIDENCE`, ADR/планы README, `D-121`, BUG 0055 (ИСПРАВЛЕН),
   протокол QA `0037.agent-run-controller.md`.
 - Проверки: `go test ./internal/core ./internal/llm ./internal/session

@@ -32,7 +32,7 @@ P-030	Streaming	streaming	streaming	streaming	SSE/NDJSON streaming for Anthropic
 P-031	Doctor/diagnostics	--version	doctor	doctor/doctor	--version, we doctor --json/probes	match	AC-OBS-01; secrets never printed
 P-032	Auth/env/credentials	auth.json	auth store	secret store	we config auth + auth.yaml 0600 + env	match	REQ-LLM-011/D-20; auth branch ops status/set/login/logout/check/print-*
 P-033	Telemetry	opt-in?	stats	opt-out default on	none by design, no analytics	match	I-13/REQ-SEC-025; absent completely
-P-034	Docs RU/EN	EN docs	EN docs	EN docs	README/guide/man RU+EN + FEATURES + IDEA/SPEC RU	match	README/guide/extensions/man RU+EN + FEATURES + IDEA/SPEC; docs-i18n-check gate
+P-034	Docs RU/EN	EN docs	EN docs	EN docs	README/manual/man RU+EN + FEATURES + IDEA/SPEC RU	match	README/manual/extensions/man RU+EN + FEATURES + IDEA/SPEC; docs-i18n-check gate
 P-035	Platforms	Linux/macOS/Windows	Linux/macOS/Windows	Linux/macOS/Windows	Linux any modern distro; Windows build+Wine smoke; macOS plan-only	match	D-29; no distro list in docs
 P-036	Bench/parity gate	no	no	no	make parity (this TSV)	match	AC-COMPAT-001 initial gate; runtime differential next
 P-037	Packaging/exchange	packages	plugins	plugin bundles	.we-pack Pack/Install + we ext pack/install/export/import	match	.we-pack pack/install/export/import, MANIFEST.sha256, Ed25519 signature, review-hash/token, trusted keys, no execution on install; remote catalog hosting deferred by D-48

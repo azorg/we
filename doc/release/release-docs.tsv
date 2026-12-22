@@ -6,7 +6,7 @@
 # Эксплуатационная документация = руководство по эксплуатации (manual) RU/EN
 # с приложением-справочником команд и опций внутри. Introduction, admin-guide,
 # user-guide и reference отдельными документами не выпускаются (D-54).
-../manual/guide.ru.md	manual	Руководство по эксплуатации (RU)
-../manual/guide.en.md	manual.en	Operating manual (EN)
+../manual/manual.ru.md	manual	Руководство по эксплуатации (RU)
+../manual/manual.en.md	manual.en	Operating manual (EN)
 ../manual/extensions.ru.md	extensions	Руководство автора расширений (RU)	pdf
 ../manual/extensions.en.md	extensions.en	Extensions author guide (EN)	pdf
