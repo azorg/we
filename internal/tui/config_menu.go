@@ -2810,6 +2810,7 @@ func (s *session) completeRedactionArgs(prior []string) []completionItem {
 			commandItem("policy", "show or set redaction policy"),
 			commandItem("reset", "reset redaction policy in a scope"),
 			commandItem("preview", "mask text for the provider without sending it"),
+			commandItem("templates", "print the embedded redaction templates YAML"),
 		}
 		out = append(out, s.redactionPathItems()...)
 		return append(out, commandItem("unset", "reset a workspace policy to its default"))
@@ -2848,6 +2849,15 @@ func (s *session) completeRedactionArgs(prior []string) []completionItem {
 				commandItem("global", "clear user policy"),
 				commandItem("all", "clear all scopes"),
 			}
+		}
+	case "templates":
+		if len(prior) == 1 {
+			return []completionItem{
+				commandItem("write", "write the embedded templates file to the settings directory"),
+			}
+		}
+		if len(prior) == 2 && strings.EqualFold(strings.TrimSpace(prior[1]), "write") {
+			return []completionItem{commandItem("force", "overwrite an existing templates file")}
 		}
 	}
 	return nil

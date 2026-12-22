@@ -225,7 +225,7 @@ func TestCommandArgumentCompletions(t *testing.T) {
 	if got := set("/config config "); len(got) != 0 {
 		t.Errorf("/config config completions = %v, want none (removed token)", got)
 	}
-	hasValue(set("/redaction "), "status", "policy", "reset", "preview")
+	hasValue(set("/redaction "), "status", "policy", "reset", "preview", "templates")
 	hasValue(set("/redaction policy "), "ask", "mask", "send")
 	hasValue(set("/redaction policy mask "), "session", "project", "global")
 	if got := hasValue(set("/redaction policy ")); got["show"] || got["set"] {
