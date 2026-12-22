@@ -827,9 +827,13 @@ pi/opencode/codewhale.
   unit-тесты `internal/tui`/`internal/config`, golden/PTY без регресса,
   tmux `UI-034`, руководства RU/EN; `SPEC-T` §2.1.4/2.1.6/5.7/6.
 - `REQ-TUI-029 (MUST)` **Содержимое строк футера в режимах работы и
-  ввода; `cost:` после `model:` при `Working`.** В полном футере (80x24+)
-  строка 1 MUST иметь порядок `dir:<путь>  git:<ветка|->  model:<модель|not configured>`,
-  а строка 2 в режиме ввода (не busy) — `sess:  ctx:  RXtok:  TXtok:` +
+  ввода; `ctx:` на строке 1 во всех состояниях; `cost:` при `Working`.**
+  В полном футере (80x24+)
+  строка 1 MUST иметь порядок `dir:<путь>  git:<ветка|->  model:<модель|not configured>  ctx:<used>%/<total>`
+  (`ctx:` — заполненность контекста во всех состояниях футера: ввод,
+  busy, `picker`, `pendingApproval`, `pendingRedaction`; одно и то же
+  место — сразу после `model:...`), а строка 2 в режиме ввода (не busy) —
+  `sess:  RXtok:  TXtok:` +
   необязательные `TX:  RX:` (при трафике), `cost:` (только при
   настроенном тарифе модели) + `mode:  think:  rules:` в этом порядке.
   В режиме работы модели (busy, включая `Retrying`) строка 2 MUST
@@ -842,7 +846,7 @@ pi/opencode/codewhale.
   `mode:  think:  rules:<N>` MAY добавляться `sub:<total>` при наличии
   субагентов в текущем ходу (только если строка помещается в `cols` без
   дополнительного переноса; `REQ-TUI-030`). Во время
-  работы модели после `model:...` на строке 1 MUST выводиться поле
+  работы модели после `ctx:...` на строке 1 MUST выводиться поле
   `  cost:<значение>` (`REQ-LLM-012/014`) **только если у модели настроен
   тариф и вся строка 1 вместе с полем помещается в ширину терминала
   `cols` без переноса/усечения**; иначе (или без тарифа) `cost:` на
@@ -856,13 +860,16 @@ pi/opencode/codewhale.
   `Working`/`Retrying` + необязательный `tok/s` + `RXtok:`/`TXtok:` (без
   `model:`/`cost:`), в вводе — сокращённые `dir:`/`model:` (без
   провайдера), затем при достаточной ширине/высоте поля `mode:`,
-  `think:`, `sess:`, `ctx:`, `cost:` в этом порядке (поля сверх ширины
+  `think:`, `sess:`, `cost:` в этом порядке; в каждом состоянии в конец
+  строки MUST добавляться `ctx:<used>%/<total>`, если строка с ним
+  помещается в `cols` (fit-or-drop; поля сверх ширины
   опускаются). Проверка: `TestBusyFooterShowsCostAfterModelOnlyWhenItFits`,
   `TestBusyCostUpdatesFromUsageEventsAndStreamEstimate`,
   `TestAgentEmitsUsageEventPerProviderCall`,
   `TestWorkingStatusShowsCurrentIterationCounters`,
   `TestWorkingStatusShowsTokenRateAfterWorking`, `TestCompactLayout40x10`,
-  `UI-018`, `UI-020`, `UI-034`, `UI-040`, golden/PTY/tmux; `SPEC-T`
+  `TestFooterCtxAlwaysVisibleAndUnified`, `UI-018`, `UI-020`, `UI-034`,
+  `UI-040`, `UI-070`, golden/PTY/tmux; `SPEC-T`
   §2.1.6/5.7.
 - `REQ-TUI-030 (MUST)` **Наблюдение за субагентами: бейдж `sub:` в футере.**
   Пока в текущем ходу основного агента есть субагенты, полный футер MUST

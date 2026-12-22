@@ -283,6 +283,7 @@ func (s *session) fullFooterLines(cols int) []string {
 		{"dir:", s.theme.Muted}, {path, s.theme.Header},
 		{"  git:", s.theme.Muted}, {branch, s.theme.Success},
 		{"  model:", s.theme.Muted}, {modelText, modelFG},
+		{"  ctx:", s.theme.Muted}, {ctxText, s.theme.Text},
 	}
 	if s.busy {
 		if cost, ok := s.costText(); ok {
@@ -356,7 +357,6 @@ func (s *session) fullFooterLines(cols int) []string {
 		}
 		segs := []footerSegment{
 			{"sess:", s.theme.Muted}, {s.sessionShort(), s.theme.Accent},
-			{"  ctx:", s.theme.Muted}, {ctxText, s.theme.Text},
 			{"  RXtok:", s.theme.Muted}, {formatTokenCount(s.usage.OutputTokens), s.theme.Text},
 			{"  TXtok:", s.theme.Muted}, {formatTokenCount(s.usage.InputTokens), s.theme.Text},
 		}
@@ -452,18 +452,19 @@ func (s *session) styleFooterCompact(line string) string {
 }
 
 // compactFooterLines builds the adaptive single-line footer for small
-// terminals with semantic colors.
+// terminals with semantic colors. The ctx: suffix is appended uniformly in
+// every state when the line with it still fits cols.
 func (s *session) compactFooterLines(cols, rows int) []string {
 	s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
 	s.subBadgeFooterLine = 0
 	var line string
 	switch {
 	case s.picker != "":
-		line = s.renderFooterLine([]footerSegment{{"Up/Down Enter Esc", s.theme.Prompt}})
+		line = s.renderFooterLine(s.withCompactCtx(cols, []footerSegment{{"Up/Down Enter Esc", s.theme.Prompt}}))
 	case s.pendingRedaction != nil:
-		line = s.renderFooterLine([]footerSegment{{redactionFooterHint(s.redactionStage), s.theme.Warning}})
+		line = s.renderFooterLine(s.withCompactCtx(cols, []footerSegment{{redactionFooterHint(s.redactionStage), s.theme.Warning}}))
 	case s.pendingApproval != nil:
-		line = s.renderFooterLine([]footerSegment{{s.approvalFooterHint(s.pendingApproval.req), s.theme.Warning}})
+		line = s.renderFooterLine(s.withCompactCtx(cols, []footerSegment{{s.approvalFooterHint(s.pendingApproval.req), s.theme.Warning}}))
 	case s.busy:
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 		prefix := fmt.Sprintf("%s Working", frames[s.spinner%len(frames)])
@@ -476,11 +477,21 @@ func (s *session) compactFooterLines(cols, rows int) []string {
 			segs = append(segs, footerSegment{" " + rate, s.theme.Text})
 		}
 		segs = append(segs, footerSegment{rest, s.theme.Text})
-		line = s.renderFooterLine(segs)
+		line = s.renderFooterLine(s.withCompactCtx(cols, segs))
 	default:
 		line = s.styleFooterCompact(s.compactFooterLine(cols, rows))
 	}
 	return []string{markdown.Truncate(line, cols)}
+}
+
+// withCompactCtx appends the unified ctx:<used>%/<total> suffix when it fits
+// in cols; otherwise the state line is returned unchanged.
+func (s *session) withCompactCtx(cols int, segs []footerSegment) []footerSegment {
+	ctx := []footerSegment{{"  ctx:", s.theme.Muted}, {s.contextUsageText(), s.theme.Text}}
+	if footerSegmentsWidth(segs)+footerSegmentsWidth(ctx) <= cols {
+		return append(segs, ctx...)
+	}
+	return segs
 }
 
 // EOF: "footer.go"

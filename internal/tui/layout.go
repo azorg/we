@@ -850,7 +850,6 @@ func (s *session) compactFooterLine(cols, rows int) string {
 			{footerModeCols, "  mode:" + string(s.mode)},
 			{footerThinkCols, "  think:" + s.thinking},
 			{footerSessCols, "  sess:" + s.sessionShort()},
-			{footerCtxCols, "  ctx:" + s.contextUsageText()},
 		}
 		if cost, ok := s.costText(); ok {
 			extras = append(extras, struct {
@@ -866,6 +865,10 @@ func (s *session) compactFooterLine(cols, rows int) string {
 				line += extra.text
 			}
 		}
+	}
+	// ctx: is appended last in every state (unified position, fit-or-drop).
+	if ctx := "  ctx:" + s.contextUsageText(); markdown.VisibleWidth(line)+markdown.VisibleWidth(ctx) <= cols {
+		line += ctx
 	}
 	return markdown.Truncate(line, cols)
 }

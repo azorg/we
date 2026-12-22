@@ -9,6 +9,7 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/pkg/markdown"
 )
@@ -132,7 +133,7 @@ func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
 		usage:      core.Usage{CostKnown: true, Cost: 0.0123, Currency: "USD"},
 		iterRXToks: 1500, iterTXToks: 2000, iterRXBytes: 1048576, iterTXBytes: 1536,
 	}
-	base := "dir:/tmp/project  git:-  model:p/m"
+	base := "dir:/tmp/project  git:-  model:p/m  ctx:0.0%/128K"
 	costSeg := "  cost:$0.0173"
 	fitCols := markdown.VisibleWidth(base) + markdown.VisibleWidth(costSeg)
 	lines := s.fullFooterLines(200)
@@ -178,6 +179,48 @@ func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
 	compact := s.compactFooterLines(80, 24)[0]
 	if strings.Contains(compact, "model:") || strings.Contains(compact, "cost:") {
 		t.Errorf("compact busy footer must not append model/cost: %q", compact)
+	}
+}
+
+// TestFooterCtxAlwaysVisibleAndUnified checks that ctx:<used>%/<total> is on
+// footer line 1 right after model: in every footer state (input, busy,
+// picker, approval, redaction) and is appended in compact footer states.
+func TestFooterCtxAlwaysVisibleAndUnified(t *testing.T) {
+	th, _ := LookupTheme("dark")
+	newSession := func() *session {
+		s := &session{
+			cfg: config.Default(), mode: core.PermissionChat, modelRef: "p/m", themeName: "dark", theme: th,
+			redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp/project"},
+		}
+		s.history = []llm.Message{{Role: "user", Content: strings.Repeat("x", 400)}}
+		return s
+	}
+	ctxWant := "  ctx:0.1%/128K"
+	states := []struct {
+		name  string
+		apply func(*session)
+	}{
+		{"input", func(s *session) {}},
+		{"busy", func(s *session) { s.busy = true }},
+		{"picker", func(s *session) { s.picker = "model" }},
+		{"pendingApproval", func(s *session) { s.pendingApproval = &approvalCall{req: core.ApprovalRequest{Tool: "bash"}} }},
+		{"pendingRedaction", func(s *session) { s.pendingRedaction = &redactionCall{} }},
+	}
+	for _, st := range states {
+		s := newSession()
+		st.apply(s)
+		lines := s.fullFooterLines(200)
+		if len(lines) < 1 || !strings.Contains(lines[0], "model:p/m"+ctxWant) {
+			t.Errorf("%s: footer line 1 missing unified ctx after model: %q", st.name, lines)
+		}
+		compact := s.compactFooterLines(120, 24)[0]
+		if !strings.Contains(compact, "ctx:0.1%/128K") {
+			t.Errorf("%s: compact footer missing ctx: %q", st.name, compact)
+		}
+		// Narrow compact footer drops ctx (fit-or-drop), never overflows.
+		if got := s.compactFooterLines(40, 10)[0]; markdown.VisibleWidth(got) > 40 {
+			t.Errorf("%s: compact footer exceeds cols: %q", st.name, got)
+		}
 	}
 }
 

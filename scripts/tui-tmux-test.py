@@ -306,7 +306,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check(rules == [19, 21], f"rules at rows {rules}, want [19, 21]")
         check(lines[22].startswith("dir:"), f"footer line 1 = {lines[22]!r}")
         check(lines[22].startswith("dir:" + ws), f"outside-home dir should stay absolute: {lines[22]!r}")
-        check("sess:" in lines[23] and "ctx:" in lines[23] and "cost:" not in lines[23], f"footer line 2 = {lines[23]!r}")
+        check("ctx:" in lines[22] and "sess:" in lines[23] and "cost:" not in lines[23], f"footer = {lines[22]!r} / {lines[23]!r}")
         return lines
 
     # UI-001 startup layout
@@ -342,8 +342,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         for i, l in enumerate(lines):
             check(visible_len(l) <= 80, f"line {i+1} wider than 80: {l!r}")
         foot = lines[-2:]
-        check(foot[0].startswith("dir:") and "model:" in foot[0], f"footer line 1 split/bad: {foot[0]!r}")
-        check(foot[1].startswith("sess:") and "ctx:" in foot[1] and "cost:" not in foot[1], f"footer line 2 split/bad: {foot[1]!r}")
+        check(foot[0].startswith("dir:") and "model:" in foot[0] and "ctx:" in foot[0], f"footer line 1 split/bad: {foot[0]!r}")
+        check(foot[1].startswith("sess:") and "cost:" not in foot[1], f"footer line 2 split/bad: {foot[1]!r}")
         check(not any(l.startswith(":chat") or l.strip() == "gs" for l in lines), "footer/help broke mid-token")
         check(any(("┃" in l or "│" in l) for l in lines[:19]), "scrollbar missing for overflowing /help transcript")
         save_artifact("UI-002", "we")
@@ -921,7 +921,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check("external buffer line" in lines[19], f"editor buffer after external editor = {lines[19]!r}")
             check(lines[20] == "", f"trailing newline row after external editor = {lines[20]!r}")
             check(lines[22].startswith("dir:"), f"footer line 1 after external editor = {lines[22]!r}")
-            check("sess:" in lines[23] and "ctx:" in lines[23],
+            check("ctx:" in lines[22] and "sess:" in lines[23],
                   f"footer line 2 after external editor = {lines[23]!r}")
             check("We Extend the commons" in text, "welcome/transcript layout missing after external editor")
             check(all(visible_len(l) <= 80 for l in lines), "UI-028 row wider than 80")
