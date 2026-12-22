@@ -240,6 +240,29 @@ TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-024` заблок
   впереди. В коммит включены правки Автора (`agents/STATUS`,
   `doc/loop-prompt.md`, D-08) и перегенерённые README `internal/idx`
   + карты `doc/ai/index` (после `c862fa4`).
+- `TD-028` В РАБОТЕ (план 0090, `D-130`): **S4** выполнен 2026-12-22 —
+  гейт `make config-coverage-check` (в `.PHONY` и в `check`): Go-тесты
+  `TestConfigCoverage*` в `internal/config`/`internal/cmd`/`internal/tui`
+  + верификатор `tools/configcoverage` (общая спецификация —
+  `tools/configcoverage/covspec`, whitelist строго `W-REQ-14`); перебор
+  267 листьев (`BuildMenuTree` 266 + `redaction.yaml`), проектных
+  аналогов `.we/config.yaml`/`.we/models.yaml`/`.we/mcp.yaml`
+  (`--path`/`--scope project`) и всех 46 операций дерева (включая
+  `mcp:enable|disable|expose|probe|call|login|logout`,
+  `permissions:mode`), CLI↔TUI паритет множеств операций, TAB-цепочка
+  root → лист → значение и `unset <TAB>`; живая матрица
+  `CONFIG-INVARIANT-AUDIT.tsv` переснята (274 строки, все
+  `PASS`/`PASS-OP`/`PASS-RO`, `W-REQ-14`-цитаты). Исправлены остатки
+  S1–S3: `unsetLeafItems` читал пользовательский файл вместо
+  адресованного (`/mcp --scope project unset <TAB>` теперь даёт
+  экземпляры шаблонов проектного файла, литеральный шаблон
+  `servers.<name>.*` закрыт — строка `mcp.yaml (project .we/mcp.yaml)`
+  PASS); `/keys <action> <TAB>` предлагал имена действий вместо
+  `default|disable` (тупиковая подсказка `REQ-TUI-037`). Протокол `0050`
+  §5a.4; остаточная находка для S5–S6: `W-TREE-TUI` перечисляет для
+  `/models` CLI-only под-операции `provider|model` (TUI их не
+  маршрутизирует; листья и операции дерева достижимы); S5–S6 впереди
+  (`INV-CFG-002` в `TRACE`/закрытие `TD-028`).
 - BUG 0076 ИСПРАВЛЕН (2026-12-22, по сообщению Автора «Я не вижу, что
   значение ctx: меняется на футере в процессе работы»): `ctx:` в футере
   TUI обновляется во время хода по `core.EventUsage` — заполненность =

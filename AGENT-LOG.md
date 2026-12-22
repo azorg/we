@@ -2,6 +2,88 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <session-s4> — TD-028 / план 0090, срез S4: гейт покрытия конфигурации и живая матрица (D-130 §5.4–5.5)
+
+- Объём (только S4; S5–S6 не затрагивались: tmux/PTY/QA-протокол,
+  `TRACE-MAP.tsv`/`TRACE.tsv`/`EVIDENCE.tsv` (`INV-CFG-002`), закрытие
+  `TD-028` и документация RU/EN — впереди; коммит/пуш — оркестратор):
+  - новый гейт `make config-coverage-check` (в `.PHONY`, в зависимостях
+    `check`, доступен отдельно): Go-тесты `TestConfigCoverage*` в
+    `internal/config`, `internal/cmd`, `internal/tui` + верификатор
+    `tools/configcoverage`; общая спецификация гейта — пакет
+    `tools/configcoverage/covspec` (whitelist `W-REQ-14`, экземпляры
+    шаблонов, список операций общего слоя CLI-апплетов, probe-значения
+    записи);
+  - что перебирает гейт: все 267 листьев (`BuildMenuTree` 266 +
+    `redaction.yaml:projects.<workspace>.policy`) — чтение/запись/сброс в
+    `MenuSource`, CLI (`we <branch> <path>`) и TUI (`/<branch> <path>`);
+    проектные аналоги `.we/config.yaml`/`.we/models.yaml`/`.we/mcp.yaml`
+    (все листья через `--path FILE`/`--scope project [--project <ws>]`,
+    `.we/permissions.yaml` — read-only, командами не пишется); все 46
+    операций дерева (включая `mcp:enable|disable|expose|probe|call|
+    login|logout`, `permissions:mode`; операции апплетов доходят в TUI до
+    `Options.AppletOperation`, redaction-операции — через живой flow);
+    TAB-цепочка root → … → исполняемый лист (древовидные сегменты и
+    точечные продолжения, без литеральных `<name>`/`<id>`/`<provider>`/
+    `<workspace>`/`rules[]`), исполняемость предложенных значений и
+    `unset <TAB>`; паритет множеств операций CLI ↔ дерево ↔
+    `fileCommandSpecs`/`configHostOps`/`builtinApplets`; реестр TUI-команд
+    содержит все 8 файловых команд и документирует операции дерева;
+  - whitelist — строго `W-REQ-14` (26 листьев: `models:last-model`,
+    `models:default-ref`, `models:providers.<name>.api`,
+    `mcp:servers.<name>.url|command`, `auth:entries.<provider>.type`,
+    `trust:decisions.<workspace>.updated`, `config:telemetry` (только
+    `false`/сброс), `permissions:version`, `trust:version`, 16 полей правил
+    permissions) + read-only строка `.we/permissions.yaml`; неизвестное
+    исключение/устаревшая запись/недостижимый лист/тупиковая подсказка —
+    FAIL;
+  - живая матрица `doc/ai/qa/CONFIG-INVARIANT-AUDIT.tsv` переснята
+    гейтом (перегенерация `tools/configcoverage -write` идемпотентна):
+    274 строки, все `PASS`/`PASS-OP`/`PASS-RO` (было 148 `FAIL`),
+    `TUI_автодополнение` = `OK`, ограниченные строки цитируют `W-REQ-14`,
+    агрегатные строки проектных аналогов обновлены (`config.yaml` — 135
+    листьев); `CONFIG-SURFACE.tsv` остаётся исторической;
+    `command-map-check` сохранён (отклонение `get`/`set`-глаголов);
+  - исправлены остатки S1–S3, найденные гейтом (`internal/tui/
+    config_menu.go`): `unsetLeafItems` строил `MenuSource` заново и читал
+    пользовательский файл вместо адресованного — `/mcp --scope project
+    unset <TAB>`, `/mcp --path FILE unset <TAB>`, `/models --path ...
+    unset <TAB>` не давали экземпляров шаблонов целевого файла (теперь
+    база адресованного файла передаётся; литеральный шаблон
+    `mcp:servers.<name>.*` в проектном файле закрыт, строка `mcp.yaml
+    (project .we/mcp.yaml)` — `PASS`); завершение значения ключевого
+    действия `/keys <action> <TAB>` предлагало имена действий (исполнение
+    — ошибка «unknown key», тупик `REQ-TUI-037`) — теперь `default|
+    disable` (`configChoiceItems`), оба исполняются;
+  - остаточная находка (не пробел доступности; S5–S6): `W-TREE-TUI`
+    перечисляет для `/models` CLI-only под-операции `provider | model`
+    (как `W-TREE-CLI` и таблица паритета §6), но TUI их не
+    маршрутизирует (существовало до S1–S3; листья и операции дерева
+    достижимы в обеих поверхностях) — решение «реализовать в TUI или
+    уточнить `W-TREE-TUI`» за Автором/S6; `unset <TAB>` по контракту S1
+    перечисляет и `W-REQ-14`-листья с отклоняемым сбросом (гейт допускает
+    только точный whitelist).
+- Правки кода: `internal/tui/config_menu.go`; `Makefile`
+  (`config-coverage-check`, `.PHONY`, `check`).
+- Новые файлы: `internal/config/coverage_test.go`,
+  `internal/cmd/config_coverage_test.go`,
+  `internal/tui/config_coverage_test.go`, `tools/configcoverage/`
+  (`main.go`, `covspec/{doc.go,spec.go}`, README сгенерированы
+  `make readme`).
+- Документы: `doc/ai/qa/CONFIG-INVARIANT-AUDIT.tsv` (переснята гейтом),
+  `doc/ai/qa/0050.config-invariant-audit.md` §5a.4, план `0090` (статус:
+  S1–S4 выполнены, S5–S6 впереди; §6.5 — сделано), `doc/ai/STATE.md`,
+  этот журнал; `doc/ai/index` перегенерирован (`make index`).
+- Прогоны: `gofmt -l -s internal pkg cmd tools` — пусто;
+  `go test ./internal/config ./internal/cmd ./internal/tui ./internal/perm
+  ./internal/idx ./tools/... -count=1` PASS;
+  `make config-coverage-check command-map-check commands-check
+  docs-i18n-check trace-check confdocs-check code-docrefs man-check
+  readme-check index-check parity blanklines-check` PASS;
+  `go vet ./internal/... ./pkg/... ./cmd/... ./tools/...` — чисто;
+  `debt_check.py --check --root .` — `DB-04` (активный долг 8 > 3), как и
+  ожидалось (не заглушалось).
+
 ## 2026-12-22 [Вт] (AI-ассистент) <session-s3> — TD-028 / план 0090, срез S3: проектные аналоги конфигурации (D-130 §5.3)
 
 - Объём (только S3; S4–S6 не затрагивались: гейта

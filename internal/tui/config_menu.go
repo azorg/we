@@ -2528,7 +2528,7 @@ func (s *session) completeFileArgs(branch string, prior []string, prefix string)
 	first := strings.ToLower(strings.TrimSpace(prior[0]))
 	if first == "unset" {
 		if len(prior) == 1 {
-			return s.unsetLeafItems(branch)
+			return s.unsetLeafItems(base, branch)
 		}
 		return nil
 	}
@@ -2539,13 +2539,14 @@ func (s *session) completeFileArgs(branch string, prior []string, prefix string)
 		}
 	}
 	if branch == config.BranchKeys {
+		if len(prior) == 1 && isKnownAction(prior[0]) {
+			// Value completion of a keybinding action: default|disable.
+			return s.configChoiceItems(base, "keys:"+prior[0])
+		}
 		if len(prior) == 1 {
 			out := configChildItems(node)
 			out = append(out, commandItem("--defaults", "write built-in keybinding defaults"))
 			return out
-		}
-		if len(prior) == 2 && isKnownAction(prior[1]) {
-			return s.configChoiceItems(base, "keys:"+prior[1])
 		}
 		return nil
 	}
@@ -2794,8 +2795,10 @@ func (s *session) completeRedactionArgs(prior []string) []completionItem {
 // unsetLeafItems returns the leaves that /<branch> unset accepts: the
 // config.yaml option keys for /config and the concrete option leaves of the
 // branch for the other per-file commands. Operations, sections and literal
-// template paths (<name>, <workspace>, rules[]) are never offered.
-func (s *session) unsetLeafItems(branch string) []completionItem {
+// template paths (<name>, <workspace>, rules[]) are never offered. base is
+// the menu source of the addressed file (--path/--scope), so the template
+// instances are expanded from that file (W-REQ-15).
+func (s *session) unsetLeafItems(base *config.MenuSource, branch string) []completionItem {
 	tree := config.BuildMenuTree()
 	if branch == config.BranchConfig {
 		keys := config.ConfigOptionKeys()
@@ -2818,7 +2821,9 @@ func (s *session) unsetLeafItems(branch string) []completionItem {
 	if err != nil || node == nil {
 		return nil
 	}
-	base := newTUIConfigBase(s)
+	if base == nil {
+		base = newTUIConfigBase(s)
+	}
 	data := newConfigCompletionData(s, base)
 	var leaves []configCompletionLeaf
 	data.collectLeaves(node, "", map[string]string{}, &leaves)
