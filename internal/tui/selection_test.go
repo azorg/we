@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/azorg/we/internal/config"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/pkg/markdown"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func TestPromptMarkersNavigationHalfPageAndSelection(t *testing.T) {

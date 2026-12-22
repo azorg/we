@@ -16,11 +16,11 @@ import (
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/policy"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/resources"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
+	"github.com/azorg/we/pkg/redact"
 	"github.com/azorg/we/version"
 )
 

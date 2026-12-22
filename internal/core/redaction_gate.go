@@ -13,15 +13,18 @@ import (
 
 	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/llm"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
-const redactionSystemContract = "\n# Redaction placeholders\n" +
-	"Some values may be replaced by reversible placeholder tokens such as __WE_<nonce>_<KIND>_<n>__. " +
-	"Treat these tokens as opaque literals: pass them verbatim in tool arguments where the original value is needed; " +
-	"the runtime restores the original before executing tools and before showing the final answer. " +
-	"Do not try to discover, reveal, guess or invent placeholder tokens. " +
-	"If a placeholder token is rejected as unresolved, tell the user and ask them to repeat the value.\n"
+const redactionSystemContract = "\n# Redaction\n" +
+	"Some values may be replaced by reversible synthetic analogues of the same shape " +
+	"(for example a path of the same nesting, an email in a reserved domain, a number of the same length " +
+	"with a valid checksum) or, in the emergency fallback style, by placeholder tokens such as " +
+	"__WE_<nonce>_<KIND>_<n>__. Use substituted values as they are: pass them verbatim in tool arguments " +
+	"where the original value is needed; the runtime restores the original before executing tools and " +
+	"before showing the final answer. Do not try to discover, reveal, guess or invent substituted values " +
+	"or placeholder tokens. If a placeholder token is rejected as unresolved, tell the user and ask them " +
+	"to repeat the value.\n"
 
 // ErrRedactionCancelled is returned when the user cancels an outbound request
 // at the redaction prompt. The provider is not called.

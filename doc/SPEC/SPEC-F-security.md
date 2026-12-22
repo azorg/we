@@ -454,7 +454,7 @@
   конфигурацию; `send` — с предупреждением в stderr; неизвестное
   значение — ошибка использования, код 2) и MUST NOT требовать правки
   глобального конфигурационного файла для headless/CI. Проверка:
-  `AC-SEC-03`, `AC-SEC-05`, тесты `internal/redact`, `internal/config`,
+  `AC-SEC-03`, `AC-SEC-05`, тесты `pkg/redact`, `internal/config`,
   `internal/core`, `internal/cmd`, `internal/tui`, протокол `0045`.
 - `REQ-SEC-052 (MUST)` **Безопасность индекса рабочего пространства.**
   Кэш индекса MUST храниться вне git (`${XDG_CACHE_HOME:-~/.cache}/we-idx/<hash>.json`,

@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/llm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/pkg/compaction"
+	"github.com/azorg/we/pkg/redact"
 )
 
 // callProvider performs one streaming or non-streaming provider call and

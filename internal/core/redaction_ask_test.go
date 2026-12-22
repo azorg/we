@@ -13,7 +13,7 @@ import (
 
 	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/llm"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func askTestEngine() *redact.Engine {
@@ -50,8 +50,8 @@ func TestRunRedactionAskMaskSendCancel(t *testing.T) {
 		if strings.Contains(string(raw), "alice@example.com") {
 			t.Fatalf("mask decision leaked raw email: %s", raw)
 		}
-		if !strings.Contains(capture.reqs[0].System, "Redaction placeholders") {
-			t.Errorf("system prompt missing placeholder contract")
+		if !strings.Contains(capture.reqs[0].System, "# Redaction") || !strings.Contains(capture.reqs[0].System, "placeholder tokens") {
+			t.Errorf("system prompt missing redaction contract")
 		}
 		if engine.Decision("alice@example.com") != "mask" {
 			t.Errorf("value decision not remembered")

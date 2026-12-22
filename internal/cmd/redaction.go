@@ -10,14 +10,15 @@ import (
 	"strings"
 
 	"github.com/azorg/we/internal/config"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
+	"github.com/azorg/we/pkg/redact/detect"
 )
 
 // runConfigRedactionBranch exposes redaction status/policy/reset/preview
 // branch operations. Configuration leaves use canonical config:redaction.* paths.
 func runConfigRedactionBranch(streams IO, args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we redaction <status|policy|reset|preview> [options] | we redaction projects.<workspace>.policy [<value>]")
+		fmt.Fprintln(streams.Stderr, "usage: we redaction <status|policy|reset|preview|templates> [options] | we redaction projects.<workspace>.policy [<value>]")
 		return 2
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
@@ -30,6 +31,8 @@ func runConfigRedactionBranch(streams IO, args []string) int {
 		return runRedactionReset(streams, args[1:])
 	case "preview":
 		return runRedactionPreview(streams, args[1:])
+	case "templates":
+		return runRedactionTemplates(streams, args[1:])
 	case "markers":
 		fmt.Fprintln(streams.Stderr, "we redaction markers: command removed; use: we config redaction.markers.* (for example we config redaction.markers.prefix)")
 		return 2
@@ -37,7 +40,7 @@ func runConfigRedactionBranch(streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we redaction %s: command removed; use: we config redaction.* (for example we config redaction.markers.enabled true)\n", sub)
 		return 2
 	default:
-		fmt.Fprintf(streams.Stderr, "we redaction: unknown operation %q (operations: status, policy, reset, preview; path: projects.<workspace>.policy)\n", args[0])
+		fmt.Fprintf(streams.Stderr, "we redaction: unknown operation %q (operations: status, policy, reset, preview, templates; path: projects.<workspace>.policy)\n", args[0])
 		return 2
 	}
 }
@@ -48,17 +51,17 @@ func runConfigRedactionBranch(streams IO, args []string) int {
 func runConfigRedactionFileBranch(streams IO, args []string) int {
 	if len(args) == 0 {
 		if !streamIsTerminal(streams) {
-			fmt.Fprintln(streams.Stderr, "we redaction: interactive menu requires a TTY; use: we redaction <status|policy|reset|preview> ... or we redaction projects.<workspace>.policy [<value>]")
+			fmt.Fprintln(streams.Stderr, "we redaction: interactive menu requires a TTY; use: we redaction <status|policy|reset|preview|templates> ... or we redaction projects.<workspace>.policy [<value>]")
 			return 2
 		}
 		return runRedactionTreeInteractive(streams)
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
 	switch sub {
-	case "status", "policy", "reset", "preview":
+	case "status", "policy", "reset", "preview", "templates":
 		return runConfigRedactionBranch(streams, args)
 	default:
-		fmt.Fprintf(streams.Stderr, "we redaction: unknown operation %q (operations: status, policy, reset, preview; path: projects.<workspace>.policy)\n", args[0])
+		fmt.Fprintf(streams.Stderr, "we redaction: unknown operation %q (operations: status, policy, reset, preview, templates; path: projects.<workspace>.policy)\n", args[0])
 		return 2
 	}
 }
@@ -154,7 +157,11 @@ func runRedactionPreview(streams IO, args []string) int {
 		fmt.Fprintln(streams.Stderr, "we redaction preview: text is required")
 		return 2
 	}
-	engine := redact.New(redactionOptions(cfg))
+	engine, err := redact.NewChecked(redactionOptions(cfg))
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we redaction preview: %v\n", err)
+		return 1
+	}
 	var masked string
 	if cfg.Redaction.EffectivePolicy() == config.RedactionPolicySend {
 		masked = engine.MaskExplicitForProvider(text)
@@ -169,6 +176,23 @@ func runRedactionPreview(streams IO, args []string) int {
 		})
 	}
 	fmt.Fprintln(streams.Stdout, masked)
+	return 0
+}
+
+// runRedactionTemplates prints the embedded template library (YAML with
+// comments) so users can dump it, edit it (add templates, disable or delete
+// troublesome ones) and load their copy as an external library.
+func runRedactionTemplates(streams IO, args []string) int {
+	if len(args) > 0 {
+		fmt.Fprintf(streams.Stderr, "we redaction templates: unexpected argument %q\n", args[0])
+		return 2
+	}
+	src := detect.EmbeddedYAML()
+	if src == "" {
+		fmt.Fprintln(streams.Stderr, "we redaction templates: embedded library is unavailable")
+		return 1
+	}
+	fmt.Fprint(streams.Stdout, src)
 	return 0
 }
 
@@ -317,10 +341,10 @@ func runRedactionReset(streams IO, args []string) int {
 }
 
 func effectiveStyle(style string) string {
-	if strings.EqualFold(strings.TrimSpace(style), "surrogate") {
-		return "surrogate"
+	if strings.EqualFold(strings.TrimSpace(style), "placeholder") {
+		return "placeholder"
 	}
-	return "placeholder"
+	return "surrogate"
 }
 
 func enabledWord(v bool) string {

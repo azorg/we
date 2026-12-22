@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/azorg/we/internal/llm"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 type streamFakeClient struct {
@@ -128,8 +128,8 @@ func TestRun_ProviderErrorKeepsPartialText(t *testing.T) {
 	if strings.Contains(blocks[0].Text, "alice@example.com") {
 		t.Errorf("partial assistant text persisted unmasked: %q", blocks[0].Text)
 	}
-	if !strings.Contains(blocks[0].Text, "__WE_") {
-		t.Errorf("partial assistant text = %q, want masked placeholder form", blocks[0].Text)
+	if blocks[0].Text == "mail alice@example.com now" || !strings.Contains(blocks[0].Text, "invalid") {
+		t.Errorf("partial assistant text = %q, want format-preserving masked form", blocks[0].Text)
 	}
 	sawTurnEnd := false
 	for _, ev := range events {

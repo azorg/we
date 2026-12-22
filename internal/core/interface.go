@@ -11,8 +11,8 @@ import (
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/policy"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/redact"
 )
 
 // PermissionMode controls which tools may run non-interactively.

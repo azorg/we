@@ -177,7 +177,7 @@ func TestConfigRedactionStatusAndPreview(t *testing.T) {
 	s := setupTestSession(t)
 	out := s.handleCommand("/redaction status")
 	for _, want := range []string{
-		"redaction: enabled", "entities:", "allowlist:", "tags:", "style: placeholder",
+		"redaction: enabled", "entities:", "allowlist:", "tags:", "style: surrogate",
 		`markers: enabled prefix="#hide[" close="]" escape="\\"`,
 	} {
 		if !strings.Contains(out, want) {
@@ -185,13 +185,13 @@ func TestConfigRedactionStatusAndPreview(t *testing.T) {
 		}
 	}
 	preview := s.handleCommand("/redaction preview alice@example.com")
-	if strings.Contains(preview, "alice@example.com") || !strings.Contains(preview, "__WE_") {
+	if strings.Contains(preview, "alice@example.com") || !strings.Contains(preview, "@") || !strings.Contains(preview, ".invalid") {
 		t.Errorf("redaction preview = %q", preview)
 	}
 	if out := s.handleCommand("/redaction preview"); !strings.Contains(out, "Preview") || s.cfgMenu == nil {
 		t.Errorf("interactive preview = %q menu=%v", out, s.cfgMenu != nil)
 	}
-	if out := s.handleConfigMenuLine("contact user@example.com"); strings.Contains(out, "user@example.com") || !strings.Contains(out, "__WE_") {
+	if out := s.handleConfigMenuLine("contact user@example.com"); strings.Contains(out, "user@example.com") || !strings.Contains(out, "@") || !strings.Contains(out, ".invalid") {
 		t.Errorf("interactive preview result = %q", out)
 	}
 	if out := s.handleCommand("/redaction off"); !strings.Contains(out, "unknown operation") {
@@ -224,7 +224,7 @@ func TestConfigBranchImplicitRemovedHint(t *testing.T) {
 		{"/config validate", "valid"},
 		{"/config reload", "reloaded:"},
 		{"/redaction status", "redaction: enabled"},
-		{"/redaction preview contact user@example.com", "__WE_"},
+		{"/redaction preview contact user@example.com", ".invalid"},
 	} {
 		if out := s.handleCommand(tc.cmd); !strings.Contains(out, tc.want) {
 			t.Errorf("%s = %q, want %q", tc.cmd, out, tc.want)

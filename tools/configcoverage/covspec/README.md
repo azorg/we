@@ -76,7 +76,7 @@ const TemplateLeafCount = 64
 ```
 
 <a name="AppletRoutedOps"></a>
-## func [AppletRoutedOps](<spec.go#L168-L174>)
+## func [AppletRoutedOps](<spec.go#L169-L175>)
 
 AppletRoutedOps returns a copy of the operation nodes routed by the shared
 CLI/TUI applet layer rather than the menu source.
@@ -99,7 +99,7 @@ func ConcretePath(path, workspace string) string
 ```
 
 <a name="Probe"></a>
-## func [Probe](<spec.go#L261-L308>)
+## func [Probe](<spec.go#L262-L309>)
 
 Probe returns a value accepted by Set for the schema leaf: a menu choice
 different from the current value when one exists, then the pinned fallback
@@ -112,7 +112,7 @@ func Probe(src ProbeSource, concrete, schema string, kind menu.ValueKind) string
 ```
 
 <a name="ProbeValue"></a>
-## func [ProbeValue](<spec.go#L244-L247>)
+## func [ProbeValue](<spec.go#L245-L248>)
 
 ProbeValue returns the pinned probe value of a schema leaf path and
 reports whether the path has one.
@@ -131,7 +131,7 @@ func Whitelist() map[string]Rule
 ```
 
 <a name="ProbeSource"></a>
-## type [ProbeSource](<spec.go#L251-L254>)
+## type [ProbeSource](<spec.go#L252-L255>)
 
 ProbeSource is the minimal menu source surface needed to pick a probe
 value for a leaf.

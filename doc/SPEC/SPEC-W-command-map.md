@@ -252,6 +252,7 @@ we
 │   ├── policy <ask|mask|send> [--scope user|project]
 │   ├── reset [--scope project|user|all]
 │   ├── preview [<text>]
+│   ├── templates                         # встроенная библиотека шаблонов (YAML)
 │   └── опции: --json, --scope, --project PATH, --path FILE
 │
 ├── session
@@ -352,7 +353,8 @@ we
 │       ├── status
 │       ├── policy [<ask|mask|send> [session|project|global]]
 │       ├── reset [session|project|global|all]
-│       └── preview [<text>]
+│       ├── preview [<text>]
+│       └── templates
 ├── Privacy
 │   └── /preview-request <prompt...>
 ├── Web
@@ -373,7 +375,7 @@ we
 | `/permissions …` | `we permissions …` | |
 | `/trust …` | `we trust …` | |
 | `/auth …` | `we auth …` | секреты: статус/скрытый ввод |
-| `/redaction …` | `we redaction …` | `status, policy, reset, preview` |
+| `/redaction …` | `we redaction …` | `status, policy, reset, preview, templates` |
 | `/session`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | `we session <op>` | TUI-формы сессий |
 | — | `we run …` | неинтерактивный запуск (TUI — интерактив) |
 | `/<command>` | `we <command>` | общий разбор токена (`pkg/menu.NormalizeToken`, ведущий `/` допускается) |
@@ -461,6 +463,8 @@ we
 | `redaction.allowlist` | `config.yaml:RedactionConfig.Allowlist — []string` |
 | `redaction.tags` | `config.yaml:RedactionConfig.Tags — map[string]string` |
 | `redaction.style` | `config.yaml:RedactionConfig.Style — string` |
+| `redaction.libraries` | `config.yaml:RedactionConfig.Libraries — []string` |
+| `redaction.dictionaries` | `config.yaml:RedactionConfig.Dictionaries — map[string][]string` |
 | `redaction.markers.enabled` | `config.yaml:RedactionMarkersConfig.Enabled — *bool` |
 | `redaction.markers.prefix` | `config.yaml:RedactionMarkersConfig.Prefix — string` |
 | `redaction.markers.close` | `config.yaml:RedactionMarkersConfig.Close — string` |

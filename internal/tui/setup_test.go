@@ -11,8 +11,8 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/pkg/i18n"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func setupTestSession(t *testing.T) *session {
@@ -252,7 +252,7 @@ func TestConfigDirectValuesAndLiveApply(t *testing.T) {
 		}
 	}
 	masked := s.redaction.Mask("SECRETWORD")
-	if !strings.HasPrefix(masked, "__WE_") {
+	if masked == "SECRETWORD" || masked == "" {
 		t.Errorf("live redaction tag not applied: %q", masked)
 	}
 	out := s.handleCommand("/config redaction.policy send")

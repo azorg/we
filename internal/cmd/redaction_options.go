@@ -5,7 +5,7 @@ package cmd
 import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 // redactionOptions builds redaction engine options from configuration,
@@ -20,6 +20,9 @@ func redactionOptions(cfg config.Config) redact.Options {
 		Markers:   &redact.Markers{Enabled: markersEnabled, Prefix: prefix, Close: closeSeq, Escape: escape},
 		Style:     cfg.Redaction.Style,
 		Policy:    redact.NormalizePolicy(cfg.Redaction.EffectivePolicy()),
+
+		Libraries:    cfg.Redaction.Libraries,
+		Dictionaries: cfg.Redaction.Dictionaries,
 	}
 }
 

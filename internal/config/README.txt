@@ -1457,8 +1457,17 @@ type RedactionConfig struct {
 	// Markers configures explicit inline masking markers.
 	Markers *RedactionMarkersConfig `yaml:"markers,omitempty" json:"markers,omitempty"`
 
-	// Style selects replacement style: placeholder (default) or surrogate.
+	// Style selects replacement style: surrogate (default) or placeholder
+	// (emergency fallback).
 	Style string `yaml:"style,omitempty" json:"style,omitempty"`
+
+	// Libraries lists external redaction template library files (YAML primary,
+	// JSON reserved, TXT) merged over the embedded library.
+	Libraries []string `yaml:"libraries,omitempty" json:"libraries,omitempty"`
+
+	// Dictionaries maps dictionary names to word lists used by template
+	// dictionary rules; no word lists are built in.
+	Dictionaries map[string][]string `yaml:"dictionaries,omitempty" json:"dictionaries,omitempty"`
 }
 
 func (r RedactionConfig) EffectivePolicy() string

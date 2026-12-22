@@ -12,8 +12,9 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/pkg/menu"
+	"github.com/azorg/we/pkg/redact"
+	"github.com/azorg/we/pkg/redact/detect"
 	"github.com/azorg/we/pkg/trust"
 )
 
@@ -1214,6 +1215,12 @@ func (s *session) handleRedactionFileCommand(args []string) string {
 	switch first {
 	case "status", "policy", "reset", "preview":
 		return s.configRedactionOperation(args)
+	case "templates":
+		out := detect.EmbeddedYAML()
+		if out == "" {
+			return "error: embedded template library is unavailable"
+		}
+		return out
 	case "unset":
 		if len(args) < 2 {
 			return "error: usage: /redaction unset <path>"
@@ -1805,8 +1812,8 @@ func (s *session) configRedactionOperation(args []string) string {
 		cfg := s.cfg
 		markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
 		style := strings.ToLower(strings.TrimSpace(cfg.Redaction.Style))
-		if style != "surrogate" {
-			style = "placeholder"
+		if style != "placeholder" {
+			style = "surrogate"
 		}
 		effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, s.agentDir(), s.opts.WorkDir)
 		if s.redaction != nil && s.redaction.SessionPolicy() != "" {

@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"github.com/azorg/we/internal/config"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/pkg/menu"
+	"github.com/azorg/we/pkg/redact"
 	"github.com/azorg/we/pkg/trust"
 )
 

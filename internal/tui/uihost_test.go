@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/core"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func TestUIHostNonBlockingState(t *testing.T) {

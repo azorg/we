@@ -777,7 +777,7 @@ func SetupConfigValue(cfg Config, key string) string {
 		return FormatRedactionTags(cfg.Redaction.Tags)
 	case "redaction.style":
 		if strings.TrimSpace(cfg.Redaction.Style) == "" {
-			return "placeholder"
+			return "surrogate"
 		}
 		return cfg.Redaction.Style
 	case "redaction.markers.enabled":

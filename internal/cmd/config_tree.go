@@ -302,7 +302,7 @@ func (s *treeConfigSource) RunActionArgs(path string, args []string) (string, er
 		return s.MenuSource.RunActionArgs(path, args)
 	}
 	switch rest {
-	case "status", "policy", "reset", "preview":
+	case "status", "policy", "reset", "preview", "templates":
 		var out, errOut bytes.Buffer
 		io := IO{Stdin: s.streams.Stdin, Stdout: &out, Stderr: &errOut}
 		if code := runConfigRedactionBranch(io, append([]string{rest}, args...)); code != 0 {

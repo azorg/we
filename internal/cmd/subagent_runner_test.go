@@ -19,7 +19,7 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	welog "github.com/azorg/we/internal/log"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func TestSubagentRunnerBudgetsDepthAndLogs(t *testing.T) {

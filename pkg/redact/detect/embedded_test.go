@@ -168,3 +168,50 @@ func Test_MergeOverridesAndDisablesTemplate(t *testing.T) {
 		t.Fatalf("emails = %v, want [BOB]", emails)
 	}
 }
+
+// Test_EmbeddedYAMLSourceIsUserEditable pins that users can dump the embedded
+// library as commented YAML, edit it (disable or delete templates) and load it
+// back as an external library.
+func Test_EmbeddedYAMLSourceIsUserEditable(t *testing.T) {
+	src := EmbeddedYAML()
+	if src == "" {
+		t.Fatal("EmbeddedYAML returned no source")
+	}
+	if !strings.Contains(src, "# Redaction template library") || !strings.Contains(src, "version:") {
+		t.Fatalf("embedded YAML has no header/comments")
+	}
+	lib, err := Load([]byte(src), "yaml")
+	if err != nil {
+		t.Fatalf("embedded YAML does not load: %v", err)
+	}
+	if len(lib.Templates) != len(Embedded().Templates) {
+		t.Fatalf("embedded YAML templates = %d, want %d", len(lib.Templates), len(Embedded().Templates))
+	}
+	// User edits: disable a template that causes trouble and add a custom one.
+	edited := strings.Replace(src, "  - id: \"email\"\n    kind: \"EMAIL\"", "  - id: \"email\"\n    kind: \"EMAIL\"\n    disabled: true", 1)
+	edited += `  # user template with a short description
+  - id: "my-tag"
+    kind: "CUSTOM"
+    description: "custom tag"
+    pattern: "TAG-([0-9]{4})"
+    capture: 1
+    replace:
+      kind: "digits"
+`
+	userLib, err := Load([]byte(edited), "yaml")
+	if err != nil {
+		t.Fatalf("edited YAML does not load: %v", err)
+	}
+	c, err := Compile(userLib, nil)
+	if err != nil {
+		t.Fatalf("edited YAML does not compile: %v", err)
+	}
+	if got := c.Scan("mail alice@example.com", ScanOptions{}); len(got) != 0 {
+		t.Errorf("disabled email template still matches: %+v", got)
+	}
+	if got := c.Scan("TAG-1234", ScanOptions{}); len(got) != 1 || got[0].Value != "1234" {
+		t.Errorf("user template does not match: %+v", got)
+	}
+}
+
+// EOF: "embedded_test.go"

@@ -485,7 +485,7 @@ func case009(r *runner) (string, error) {
 }
 
 func case010(r *runner) (string, error) {
-	tokenRe := regexp.MustCompile(`__WE_[0-9a-f]{6}_EMAIL_\d+__`)
+	tokenRe := regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.invalid`)
 	var capturedToken string
 	m := newMockHTTP(r.t, func(req mockRequest, w http.ResponseWriter, r *http.Request) {
 		if tok := tokenRe.FindString(req.Body); tok != "" {
@@ -514,7 +514,7 @@ func case010(r *runner) (string, error) {
 	if strings.Contains(reqs[0].Body, "alice@example.com") || strings.Contains(reqs[0].Body, "/home/alice/project") {
 		return "", fmt.Errorf("outbound request not masked")
 	}
-	if capturedToken == "" || !strings.Contains(reqs[0].Body, "__WE_") {
+	if capturedToken == "" {
 		return "", fmt.Errorf("no redaction token in outbound request")
 	}
 	if !strings.Contains(res.Stdout, "alice@example.com") {
@@ -524,8 +524,8 @@ func case010(r *runner) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if strings.Contains(string(sess), "alice@example.com") || !strings.Contains(string(sess), "__WE_") {
-		return "", fmt.Errorf("session storage leaked raw email or lacked placeholder")
+	if strings.Contains(string(sess), "alice@example.com") || !strings.Contains(string(sess), ".invalid") {
+		return "", fmt.Errorf("session storage leaked raw email or lacked the masked value")
 	}
 	return "outbound masked, response restored, session stores masked token", nil
 }

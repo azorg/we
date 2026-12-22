@@ -216,7 +216,7 @@ func helpSpecs() map[string]helpSpec {
 				{"permissions ...", "separate command for permissions.yaml (list/allow/deny/revoke/reset/read-all/all/mode)"},
 				{"trust ...", "separate command for trust.yaml (status/allow/deny/reset/list)"},
 				{"auth ...", "separate command for auth.yaml (status/set/login/logout/check/print-*)"},
-				{"redaction ...", "separate command for redaction.yaml (projects.<workspace>.policy, status/policy/reset/preview)"},
+				{"redaction ...", "separate command for redaction.yaml (projects.<workspace>.policy, status/policy/reset/preview/templates)"},
 			},
 			Env: globalEnv,
 			Flags: []helpFlag{
@@ -470,7 +470,7 @@ func helpSpecs() map[string]helpSpec {
 		"redaction": {
 			Usage:       "we redaction [<path> [<value>] | unset <path> | <operations>] [options]",
 			Summary:     "Redaction policy: redaction.yaml paths, status, policy, reset and masked preview",
-			Description: "Owns redaction.yaml (workspace-scope policy decisions): we redaction projects.<workspace>.policy prints the stored policy, we redaction projects.<workspace>.policy <ask|mask|send> stores it, we redaction unset projects.<workspace>.policy removes the entry (the file is deleted when the store becomes empty); without arguments on a TTY the interactive tree of redaction.yaml opens (stored workspaces plus the current one); a removed markers/style spelling points at the config.yaml leaves (we config redaction.markers.*). Operations on config.yaml leaves: status prints effective masking settings and policy; policy prints the effective policy, policy <ask|mask|send> [--scope user|project] sets it (verbs like show/set are rejected with a hint); reset clears project/user policy; preview masks text for the provider without sending it. Redaction settings use redaction.* leaves (we config redaction.policy ...).",
+			Description: "Owns redaction.yaml (workspace-scope policy decisions): we redaction projects.<workspace>.policy prints the stored policy, we redaction projects.<workspace>.policy <ask|mask|send> stores it, we redaction unset projects.<workspace>.policy removes the entry (the file is deleted when the store becomes empty); without arguments on a TTY the interactive tree of redaction.yaml opens (stored workspaces plus the current one); a removed markers/style spelling points at the config.yaml leaves (we config redaction.markers.*). Operations on config.yaml leaves: status prints effective masking settings and policy; policy prints the effective policy, policy <ask|mask|send> [--scope user|project] sets it (verbs like show/set are rejected with a hint); reset clears project/user policy; preview masks text for the provider without sending it; templates prints the embedded template library as YAML so it can be edited and loaded as an external library. Redaction settings use redaction.* leaves (we config redaction.policy ...).",
 			Commands: [][2]string{
 				{"<path>", "print a stored workspace policy (projects.<workspace>.policy)"},
 				{"<path> <value>", "store a workspace policy (ask|mask|send)"},

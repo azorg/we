@@ -11,9 +11,9 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
-	"github.com/azorg/we/internal/redact"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/ext"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func registryTestSession(t *testing.T) *session {

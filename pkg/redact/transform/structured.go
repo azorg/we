@@ -761,7 +761,7 @@ func genPhone(value string, r *rng) string {
 		if seen <= preserve {
 			continue
 		}
-		out[pos] = byte('0' + r.intn(10))
+		out[pos] = differentDigit(r, out[pos])
 	}
 	return string(out)
 }
@@ -783,10 +783,19 @@ func genDigitsSameShape(value string, r *rng) string {
 	out := []byte(value)
 	for i := 0; i < len(out); i++ {
 		if out[i] >= '0' && out[i] <= '9' {
-			out[i] = byte('0' + r.intn(10))
+			out[i] = differentDigit(r, out[i])
 		}
 	}
 	return string(out)
+}
+
+// differentDigit returns a random ASCII digit that differs from orig.
+func differentDigit(r *rng, orig byte) byte {
+	d := r.intn(9)
+	if d >= int(orig-'0') {
+		d++
+	}
+	return byte('0' + d)
 }
 
 func genIBAN(value string, r *rng) string {

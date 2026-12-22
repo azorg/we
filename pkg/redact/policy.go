@@ -289,6 +289,13 @@ func (e *Engine) candidateSpansLocked(text string) []candidateSpan {
 		if m.Kind == detect.KindPath && pathInsideWorkspace(m.Value, e.workspace) {
 			continue
 		}
+		if m.Kind == detect.KindUser && m.End < len(text) {
+			// @path attachments and dotted handles are not @user mentions.
+			switch text[m.End] {
+			case '.', '/', '\\', '-', ':':
+				continue
+			}
+		}
 		if overlapsAny(m.Start, m.End, protected) {
 			continue
 		}

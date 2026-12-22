@@ -427,6 +427,7 @@ func BuildRedactionMenuTree(dir, workspace string) *menu.Tree {
 		{"policy", "Policy", "show the effective redaction policy"},
 		{"reset", "Reset", "reset the workspace redaction policy"},
 		{"preview", "Preview", "mask text for the provider without sending it"},
+		{"templates", "Templates", "print the embedded template library (YAML)"},
 	} {
 		must(tr.Add(BranchRedaction, menu.Node{
 			ID: op.id, Kind: menu.KindOperation, Title: op.title, Description: op.desc, Live: true,

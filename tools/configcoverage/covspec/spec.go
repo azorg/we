@@ -156,11 +156,12 @@ func ConcretePath(path, workspace string) string {
 var appletRoutedOps = map[string]bool{
 	"mcp:enable": true, "mcp:disable": true, "mcp:expose": true,
 	"mcp:probe": true, "mcp:call": true, "mcp:login": true, "mcp:logout": true,
-	"permissions:mode":  true,
-	"redaction:status":  true,
-	"redaction:policy":  true,
-	"redaction:reset":   true,
-	"redaction:preview": true,
+	"permissions:mode":    true,
+	"redaction:status":    true,
+	"redaction:policy":    true,
+	"redaction:reset":     true,
+	"redaction:preview":   true,
+	"redaction:templates": true,
 }
 
 // AppletRoutedOps returns a copy of the operation nodes routed by the shared

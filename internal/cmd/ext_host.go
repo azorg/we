@@ -27,11 +27,11 @@ import (
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/menu"
 	"github.com/azorg/we/pkg/proxy"
+	"github.com/azorg/we/pkg/redact"
 )
 
 // extHost bridges extension runtimes to host capabilities. Callbacks are

@@ -223,7 +223,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   `Unresolved`/`Preview`, `MaskValue`/`MaskFragments`), детекторы
   `pkg/redact/detect` (реестр шаблонов: сложное выражение + `capture`(ы) +
   валидаторы/контекст + правило замены; встроенная zero-config
-  `embedded.json` без словарей; внешние библиотеки YAML/JSON/TXT —
+  `embedded.yaml` без словарей; внешние библиотеки YAML (основной формат)/JSON (резервный)/TXT —
   `Load`/`LoadFile`/`Merge`, `Options.Libraries`/`Library`,
   `Engine.LoadLibrary*`), преобразование `pkg/redact/transform` (правила
   `Rule`: классы символов, `preserve`, контрольные суммы, структурные
@@ -533,6 +533,11 @@ MUST NOT содержать встроенных MCP-серверов/брауз
 `runtime: mcp` или запись
 `mcp.yaml` (`we mcp add firefox --command we-mcp-firefox`), либо
 сторонний сервер (например `@playwright/mcp --browser firefox`).
+Имя `command` без `/` разрешается в порядке: `PATH`, затем каталог
+MCP-серверов пользователя `<agent dir>/mcp` (`~/.we/mcp`), затем системный
+каталог `share/we/mcp` рядом с исполняемым файлом `we` (в него внешние
+серверы `we-mcp-*` устанавливает `make install`; `bin` содержит только
+`we`); `command` с `/` используется как есть.
 Подключение/замена сервера MUST требовать только конфигурации и установки
 внешнего сервера, без изменения и пересборки исполняемого файла `we`.
 

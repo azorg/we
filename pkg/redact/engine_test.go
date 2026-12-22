@@ -396,11 +396,21 @@ func Test_FalsePositives(t *testing.T) {
 		"pyc header: f30d0d0a000000000445296b20080000",
 		"current.append(ch)",
 		"visit example.com today",
+		"@missing.txt",
+		"see @note.txt please",
 	} {
 		masked := e.Mask(text)
 		if masked != text {
 			t.Errorf("false positive masking: %q -> %q", text, masked)
 		}
+	}
+	// A dotted @handle with a following path extension is an attachment
+	// reference, while a plain @username mention is still masked.
+	if got := e.Mask("@pic.png describe"); got != "@pic.png describe" {
+		t.Errorf("@path attachment was masked: %q", got)
+	}
+	if got := e.Mask("contact @alice_handle please"); !strings.Contains(got, "_") {
+		t.Errorf("@username mention was not masked: %q", got)
 	}
 }
 

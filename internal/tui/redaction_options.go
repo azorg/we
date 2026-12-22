@@ -4,7 +4,7 @@ package tui
 
 import (
 	"github.com/azorg/we/internal/config"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func redactionOptionsFromConfig(cfg config.Config) redact.Options {
@@ -17,6 +17,9 @@ func redactionOptionsFromConfig(cfg config.Config) redact.Options {
 		Markers:   &redact.Markers{Enabled: markersEnabled, Prefix: prefix, Close: closeSeq, Escape: escape},
 		Style:     cfg.Redaction.Style,
 		Policy:    redact.NormalizePolicy(cfg.Redaction.EffectivePolicy()),
+
+		Libraries:    cfg.Redaction.Libraries,
+		Dictionaries: cfg.Redaction.Dictionaries,
 	}
 }
 

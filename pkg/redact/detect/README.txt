@@ -4,7 +4,7 @@ Package detect implements the redaction template library: declarative detection
 templates with an optional sensitive-span capture, validators, context checks
 and a replacement rule, plus a loader for external YAML/JSON/TXT libraries.
 
-The embedded library (embedded.json) provides a zero-config baseline for Russian
+The embedded library (embedded.yaml) provides a zero-config baseline for Russian
 and international identifiers without built-in name or language dictionaries:
 Russian INN, SNILS, internal and foreign passports, birth and marriage
 certificates, BIK, bank accounts, KPP, OGRN, OGRNIP, IBAN, payment cards,
@@ -127,6 +127,11 @@ const (
 
 FUNCTIONS
 
+func EmbeddedYAML() string
+    EmbeddedYAML returns the embedded library source (YAML with comments) so
+    users can dump it, edit it (add templates, disable or delete troublesome
+    ones) and load it back as an external library.
+
 func ValidatorNames() []string
     ValidatorNames returns the sorted names of registered validators.
 
@@ -207,8 +212,10 @@ func Embedded() Library
 
 func Load(data []byte, format string) (Library, error)
     Load parses a template library from JSON, YAML or TXT data. Format is
-    "json", "yaml"/"yml", "txt" or "" (JSON if it starts with '{', otherwise
-    YAML). Unknown fields and invalid libraries are rejected.
+    "yaml"/"yml" (the primary configuration format, also used by the embedded
+    library), "json" (reserved/backup format), "txt" or "" (YAML unless the
+    data starts with '{', which is parsed as JSON). Unknown fields and invalid
+    libraries are rejected.
 
 func LoadFile(path string) (Library, error)
     LoadFile reads and parses a library file. Only regular non-symlink files

@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/azorg/we/internal/llm"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 type captureClient struct {
@@ -36,7 +36,7 @@ func TestRun_RedactionAtModelBoundaryAndDecodeOnReceive(t *testing.T) {
 	// argument, proving tool arguments are restored before execution.
 	absNote := filepath.Join(dir, "note.txt")
 	pathToken := e.Mask(absNote)
-	if !strings.HasPrefix(pathToken, "__WE_") {
+	if pathToken == absNote || !strings.HasPrefix(pathToken, "/") {
 		t.Fatalf("path was not masked: %q", pathToken)
 	}
 	var capture captureClient

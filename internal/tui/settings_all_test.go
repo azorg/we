@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/azorg/we/internal/config"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 // tuiFileCmd builds the per-file slash command form (ADR-0034) from a
@@ -139,7 +139,7 @@ func TestConfigTreeCoversAllConfigSections(t *testing.T) {
 	}
 	// Live redaction options apply without restart.
 	masked := s.redaction.Mask("SECRETWORD")
-	if !strings.HasPrefix(masked, "__WE_") {
+	if masked == "SECRETWORD" || masked == "" {
 		t.Errorf("live redaction tag not applied: %q", masked)
 	}
 	if out := s.handleCommand("/config redaction.policy send"); !strings.Contains(out, "warning: redaction policy send") {

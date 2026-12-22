@@ -19,7 +19,7 @@ import (
 	"github.com/azorg/we/pkg/redact/transform"
 )
 
-//go:embed embedded.json
+//go:embed embedded.yaml
 var embeddedFS embed.FS
 
 // Capture is a template capture reference: a numeric group index or a named
@@ -173,12 +173,12 @@ type Library struct {
 // Embedded returns the built-in zero-config template library.
 func Embedded() Library {
 	embeddedOnce.Do(func() {
-		data, err := embeddedFS.ReadFile("embedded.json")
+		data, err := embeddedFS.ReadFile("embedded.yaml")
 		if err != nil {
 			embeddedLib = Library{}
 			return
 		}
-		lib, err := Load(data, "json")
+		lib, err := Load(data, "yaml")
 		if err != nil {
 			embeddedLib = Library{}
 			return
@@ -193,9 +193,22 @@ var (
 	embeddedLib  Library
 )
 
+// EmbeddedYAML returns the embedded library source (YAML with comments) so
+// users can dump it, edit it (add templates, disable or delete troublesome
+// ones) and load it back as an external library.
+func EmbeddedYAML() string {
+	data, err := embeddedFS.ReadFile("embedded.yaml")
+	if err != nil {
+		return ""
+	}
+	return string(data)
+}
+
 // Load parses a template library from JSON, YAML or TXT data. Format is
-// "json", "yaml"/"yml", "txt" or "" (JSON if it starts with '{', otherwise
-// YAML). Unknown fields and invalid libraries are rejected.
+// "yaml"/"yml" (the primary configuration format, also used by the embedded
+// library), "json" (reserved/backup format), "txt" or "" (YAML unless the data
+// starts with '{', which is parsed as JSON). Unknown fields and invalid
+// libraries are rejected.
 func Load(data []byte, format string) (Library, error) {
 	if len(data) > MaxLibraryBytes {
 		return Library{}, errors.New("detect: library is too large")

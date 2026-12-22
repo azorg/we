@@ -351,8 +351,17 @@ type RedactionConfig struct {
 	// Markers configures explicit inline masking markers.
 	Markers *RedactionMarkersConfig `yaml:"markers,omitempty" json:"markers,omitempty"`
 
-	// Style selects replacement style: placeholder (default) or surrogate.
+	// Style selects replacement style: surrogate (default) or placeholder
+	// (emergency fallback).
 	Style string `yaml:"style,omitempty" json:"style,omitempty"`
+
+	// Libraries lists external redaction template library files (YAML primary,
+	// JSON reserved, TXT) merged over the embedded library.
+	Libraries []string `yaml:"libraries,omitempty" json:"libraries,omitempty"`
+
+	// Dictionaries maps dictionary names to word lists used by template
+	// dictionary rules; no word lists are built in.
+	Dictionaries map[string][]string `yaml:"dictionaries,omitempty" json:"dictionaries,omitempty"`
 }
 
 // RedactionMarkersConfig configures explicit inline masking markers.
@@ -902,6 +911,22 @@ func (c Config) Validate() error {
 	case "", string(RedactionPolicyAsk), string(RedactionPolicyMask), string(RedactionPolicySend):
 	default:
 		return fmt.Errorf("config: invalid redaction.policy %q (ask|mask|send)", c.Redaction.Policy)
+	}
+	for _, lib := range c.Redaction.Libraries {
+		lib = strings.TrimSpace(lib)
+		if lib == "" || strings.ContainsRune(lib, 0) {
+			return errors.New("config: redaction.libraries entries must be non-empty file paths")
+		}
+	}
+	for name, words := range c.Redaction.Dictionaries {
+		if strings.TrimSpace(name) == "" {
+			return errors.New("config: redaction.dictionaries names must be non-empty")
+		}
+		for _, w := range words {
+			if strings.TrimSpace(w) == "" {
+				return fmt.Errorf("config: redaction.dictionaries.%s contains an empty word", name)
+			}
+		}
 	}
 	if c.Redaction.Markers != nil {
 		_, prefix, closeSeq, escape := c.Redaction.EffectiveRedactionMarkers()

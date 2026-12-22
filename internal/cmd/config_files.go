@@ -43,7 +43,7 @@ var fileCommandSpecs = []fileCommandSpec{
 	{name: "auth", branch: config.BranchAuth, desc: "manage auth.yaml (provider credentials)",
 		ops: []string{"status", "set", "login", "logout", "check", "print-api-key", "print-bearer-token"}},
 	{name: "redaction", branch: config.BranchRedaction, desc: "manage redaction.yaml (workspace-scope policy)",
-		ops: []string{"status", "policy", "reset", "preview"},
+		ops: []string{"status", "policy", "reset", "preview", "templates"},
 		// redaction markers/style moved to the config command (D-130 §5.2).
 		retiredHints: map[string]string{
 			"markers": "we config redaction.markers.* (for example we config redaction.markers.prefix)",

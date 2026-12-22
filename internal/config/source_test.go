@@ -170,7 +170,7 @@ func TestMenuSourceConfigGetSetUnsetChoicesFailClosedAndScope(t *testing.T) {
 	if err := src.Unset("config:redaction.style"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := src.Get("config:redaction.style"); got != "placeholder" {
+	if got, _ := src.Get("config:redaction.style"); got != "surrogate" {
 		t.Fatalf("redaction style after unset = %q", got)
 	}
 

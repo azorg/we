@@ -5,7 +5,7 @@
 // context checks and a replacement rule, plus a loader for external
 // YAML/JSON/TXT libraries.
 //
-// The embedded library (embedded.json) provides a zero-config baseline for
+// The embedded library (embedded.yaml) provides a zero-config baseline for
 // Russian and international identifiers without built-in name or language
 // dictionaries: Russian INN, SNILS, internal and foreign passports, birth
 // and marriage certificates, BIK, bank accounts, KPP, OGRN, OGRNIP, IBAN,
