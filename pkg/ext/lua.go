@@ -1219,6 +1219,15 @@ func (r *LuaRuntime) installAPI() {
 			pos, text := L.CheckString(1), L.CheckString(2)
 			return uiCall(L, func(ui UI) { ui.SetWidget(pos, text) })
 		}),
+		"clearWidget": L.NewFunction(func(L *lua.LState) int {
+			pos := "below"
+			if L.GetTop() >= 1 && L.Get(1) != lua.LNil {
+				if s := strings.TrimSpace(L.CheckString(1)); s != "" {
+					pos = s
+				}
+			}
+			return uiCall(L, func(ui UI) { ui.SetWidget(pos, "") })
+		}),
 		"setHeader": L.NewFunction(func(L *lua.LState) int {
 			text := L.CheckString(1)
 			return uiCall(L, func(ui UI) { ui.SetHeader(text) })

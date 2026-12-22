@@ -410,6 +410,26 @@ func (a *Agent) emitExtension(name string, payload map[string]any) {
 	safeExtensionEvent(a.opts.ExtensionEvent, name, payload)
 }
 
+// emitUsageExtension reports cumulative run usage/cost to extension hooks.
+func (a *Agent) emitUsageExtension(u Usage) {
+	a.emitExtension("usage", map[string]any{
+		"session_id": a.opts.SessionID,
+		"model":      a.opts.Model,
+		"usage": map[string]any{
+			"input_tokens":   u.InputTokens,
+			"output_tokens":  u.OutputTokens,
+			"total_tokens":   u.TotalTokens,
+			"request_bytes":  u.RequestBytes,
+			"response_bytes": u.ResponseBytes,
+			"duration_ms":    u.DurationMs,
+			"energy_kwh":     u.EnergyKWh,
+			"cost":           u.Cost,
+			"cost_known":     u.CostKnown,
+			"currency":       u.Currency,
+		},
+	})
+}
+
 func emitExtension(opts Options, name string, payload map[string]any) {
 	safeExtensionEvent(opts.ExtensionEvent, name, payload)
 }
@@ -582,6 +602,7 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 				usage.DurationMs += callDur.Milliseconds()
 				usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
 				emit(Event{Type: EventUsage, Usage: usage})
+				a.emitUsageExtension(usage)
 			}
 			return a.partialResult(shownText, rawText, usage, emit), err
 		}
@@ -599,6 +620,7 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 		usage.DurationMs += callDur.Milliseconds()
 		usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
 		emit(Event{Type: EventUsage, Usage: usage})
+		a.emitUsageExtension(usage)
 		if err := a.checkSessionLimits(usage); err != nil {
 			return a.result("", usage), err
 		}

@@ -141,7 +141,7 @@ permissions:
 | Секреты | `we.secrets.get(name)` | имена окружения `permissions.secrets` |
 | Интроспекция | `we.permission(name)`, `we.log(...)`, `json.encode/decode` | песочница логов и JSON-помощники |
 | Логирование | `we.logger.flood/trace/debug/info/warn/error(message, fields)` | `permissions.log: true`; файл `~/.we/logs/ext/<name>.log`, маскирование |
-| UI | `we.ui.notify`, `setStatus`, `setWidget`, `setHeader`, `setFooter`, `setWorkingMessage`, `setWorkingIndicator`, `setHiddenThinkingLabel`, `select`, `confirm`, `input`, `editor` | необязательный TUI UI-мост; диалоги требуют raw-режим TUI |
+| UI | `we.ui.notify`, `setStatus`, `setWidget`, `clearWidget`, `setHeader`, `setFooter`, `setWorkingMessage`, `setWorkingIndicator`, `setHiddenThinkingLabel`, `select`, `confirm`, `input`, `editor` | необязательный TUI UI-мост; диалоги требуют raw-режим TUI |
 
 Lua-расширения получают эти помощники в `we` и глобальные функции
 регистрации, описанные ниже. Go- и Python-расширения вызывают те же
@@ -813,7 +813,7 @@ end
   `tool_execution_start`, `tool_execution_update`, `tool_execution_end`,
   `subagent_start`, `subagent_end`,
   `user_bash`, `context`, `context_with_system`,
-  `before_provider_request`, `after_provider_response`,
+  `before_provider_request`, `after_provider_response`, `usage`,
   `provider_stream_event`, `model_select`, `thinking_level_select`,
   `step_checkpoint`, `finalization_fallback`, `flag`.
 
@@ -826,6 +826,11 @@ end
 содержит `agent_id`/`agent_role`/`id`/`parent_id`/`role`/`model`/`depth`/
 `status`/`step`/`max_steps`, у `subagent_end` также `usage`; короткий
 сигнал на завершение субагента подписывайте на `subagent_end`.
+`usage` приходит после каждого ответа провайдера с `session_id`, `model` и
+накопительным `usage` (`input_tokens`/`output_tokens`/`total_tokens`,
+`cost`/`cost_known`/`currency`, `energy_kwh`, байты и `duration_ms`);
+подпишитесь на него для виджета стоимости или статуса. `we.ui.clearWidget()`
+очищает виджет `below`, `we.ui.clearWidget("above")` — верхний.
 
 Обработчики получают `event` и `payload`; полезная нагрузка содержит только
 идентификаторы, счётчики и несекретные поля. События `before_*`

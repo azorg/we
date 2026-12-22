@@ -138,7 +138,7 @@ offline/proxy/redaction rules, and errors or timeouts never crash the core.
 | Secrets | `we.secrets.get(name)` | `permissions.secrets` environment names |
 | Introspection | `we.permission(name)`, `we.log(...)`, `json.encode/decode` | sandbox logging and JSON helpers |
 | Logging | `we.logger.flood/trace/debug/info/warn/error(message, fields)` | `permissions.log: true`; file `~/.we/logs/ext/<name>.log`, masking |
-| UI | `we.ui.notify`, `setStatus`, `setWidget`, `setHeader`, `setFooter`, `setWorkingMessage`, `setWorkingIndicator`, `setHiddenThinkingLabel`, `select`, `confirm`, `input`, `editor` | optional TUI UI bridge; dialogs require raw TUI mode |
+| UI | `we.ui.notify`, `setStatus`, `setWidget`, `clearWidget`, `setHeader`, `setFooter`, `setWorkingMessage`, `setWorkingIndicator`, `setHiddenThinkingLabel`, `select`, `confirm`, `input`, `editor` | optional TUI UI bridge; dialogs require raw TUI mode |
 
 Lua extensions receive these helpers under `we` plus the global registration
 functions described below. Go and Python extensions call the same operations
@@ -790,7 +790,7 @@ manifest `provides.hooks`). Supported events are:
   `tool_execution_start`, `tool_execution_update`, `tool_execution_end`,
   `subagent_start`, `subagent_end`, `user_bash`, `context`,
   `context_with_system`, `before_provider_request`,
-  `after_provider_response`, `provider_stream_event`, `model_select`,
+  `after_provider_response`, `usage`, `provider_stream_event`, `model_select`,
   `thinking_level_select`, `step_checkpoint`, `finalization_fallback`,
   `flag`.
 
@@ -802,7 +802,11 @@ when a subagent starts and finishes (`agent` tool), including in `we run`
 without a JSON event stream; the payload carries `agent_id`/`agent_role`/
 `id`/`parent_id`/`role`/`model`/`depth`/`status`/`step`/`max_steps` and
 `usage` on `subagent_end`; subscribe a short per-subagent signal to
-`subagent_end`.
+`subagent_end`. `usage` fires after each provider response with `session_id`,
+`model` and cumulative `usage` (`input_tokens`/`output_tokens`/`total_tokens`,
+`cost`/`cost_known`/`currency`, `energy_kwh`, bytes and `duration_ms`); use it
+for a cost or status widget. `we.ui.clearWidget()` clears the `below` widget
+and `we.ui.clearWidget("above")` clears the upper one.
 
 Handlers receive `event` and `payload`; payloads contain only identifiers,
 counts and non-secret fields. `before_*` events are dispatched before the

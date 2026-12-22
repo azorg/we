@@ -68,6 +68,21 @@
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
 
+## 2026-12-23 (AI-ассистент) <lua57-usage-widgets> — проект ADR-0057: событие usage и очистка виджетов Lua
+
+- Основание: «ADR-0506 принят. Продолжай»; следующий пункт ROADMAP — сеть и
+  наблюдаемость. ADR-0057 — проект на согласовании (`D-176`).
+- `internal/core`: `emitUsageExtension` отправляет событие `usage`
+  (`session_id`, `model`, накопительный `usage`: токены, стоимость, энергия,
+  байты, длительность) после каждого ответа провайдера с `EventUsage`.
+- `pkg/ext`: `we.ui.clearWidget(position?)` очищает виджет `above`/`below`
+  через `UI.SetWidget(position, "")`.
+- Документация: ADR-0057/README, `SPEC-D` §5.6/`REQ-EXT-059`, `SPEC-Q`
+  `AC-EXT-11`, `TRACE-MAP`/`TRACE`, manual RU/EN, `ROADMAP`, план 0101,
+  `D-176`, `STATE`.
+- Проверки: `TestUsageExtensionEvent` (`internal/core`),
+  `TestLuaUIClearWidget` (`pkg/ext`) PASS. Остаток: динамический allowlist
+  сети. Push не выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua56-approve> — ADR-0056 утверждён (D-175)
 
 - Автор утвердил ADR-0056 («ADR-0506 принят. Продолжай»; номер ADR — 0056):

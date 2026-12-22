@@ -1994,3 +1994,10 @@ branch-aware custom state, фильтрация `ForkPrefix(keep)`, Lua
 номер ADR — 0056). ADR-0056 утверждён: branch-aware `we.session.state` с
 `permissions.session-state`, `index`/tombstone в `custom`-записях и
 фильтрация `ForkPrefix(keep)` приняты.
+
+`D-176` ПРОЕКТ РЕАЛИЗОВАН 2026-12-23 (указание Автора: «ADR-0506 принят.
+Продолжай»). ADR-0057: ядро отправляет расширениям событие `usage` после
+каждого ответа провайдера с накопительным расходом и стоимостью
+(`session_id`/`model`/`usage`), Lua получил `we.ui.clearWidget(position?)`.
+Решения: `REQ-EXT-059`, `AC-EXT-11`, план 0101. Статус ADR-0057 — проект на
+согласовании; динамический allowlist сети остаётся следующим шагом.

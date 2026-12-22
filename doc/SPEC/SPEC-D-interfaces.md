@@ -480,7 +480,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Файл конфигурации | `config.get(key)`, `config.set(key,value)` (в рамках разрешённой схемы), `config.schema()` |
 | Права/безопасность | `permissions` (read-only), `secrets.get(name)` (только разрешённые), `fs.read/write/list` (в пределах прав), `net.request` (домены прав), `exec.run` (командные права) |
 | Модель/агент | `model.complete(messages, opts)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
-| UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
+| UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `ui.setWidget`/`ui.clearWidget`, `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
 | Журналирование | `we.logger.flood/trace/debug/info/warn/error(message, fields?)` — Lua, `permissions.log: true`, `~/.we/logs/ext/<name>.log` |
 | Сервис | `we exec/argv` (если разрешено), `we.storage.get/set/delete/list/namespace` (per-extension), `we.session.state.get/set/delete/list` (`permissions.session-state`), `events.emit` (внутренние) |
 | Контекст | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` — обновляются хостом перед вызовом tool/command/flag/renderer/event/filter/request_append |
@@ -632,7 +632,7 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 `tool_execution_update`, `tool_execution_end`, `tool_call`, `tool_result`,
 `subagent_start`, `subagent_end`,
 `user_bash`, `input`, `context`, `context_with_system`,
-`before_provider_request`, `after_provider_response`,
+`before_provider_request`, `after_provider_response`, `usage`,
 `provider_stream_event`, `model_select`, `thinking_level_select`,
 `step_checkpoint`, `finalization_fallback`. Семантика: `agent_end` — конец
 одного низкоуровневого запуска агента; `agent_settled` — работа полностью
@@ -651,6 +651,9 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 `thinking_level_select.thinking`; `tool_*.tool`/`output`/`is_error`;
 `user_bash.command`/`send_to_model`; `step_checkpoint.window`/
 `checkpoint_steps`/`steps`/`tool_calls`/`text`;
+`usage.session_id`/`model`/`usage` (накопительные `input_tokens`,
+`output_tokens`, `total_tokens`, `request_bytes`, `response_bytes`,
+`duration_ms`, `energy_kwh`, `cost`, `cost_known`, `currency`);
 `agent_end.model`/`error`; `agent_settled.model`/`reason`/`error`/`steps`/`windows`/`tool_calls`/
 `retries`/`compactions`/`token_continuations`/`duration_ms` (расширение
 `core.Outcome`); `subagent_start`/`subagent_end.agent_id`/`agent_role`/`id`/
@@ -786,6 +789,13 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   `index <= keep` и legacy `index == 0`, поэтому ветвь видит состояние на
   точке fork и откат удаления. Без активной сессии/моста — ошибка
   `session state unavailable`. Проверка: `AC-EXT-10`.
+- `REQ-EXT-059 (MUST)` Ядро после каждого ответа провайдера с `EventUsage`
+  отправляет расширениям событие `usage` с `session_id`, `model` и
+  накопительным `usage` (`input_tokens`, `output_tokens`, `total_tokens`,
+  `request_bytes`, `response_bytes`, `duration_ms`, `energy_kwh`, `cost`,
+  `cost_known`, `currency`); подписка — `on`/`event` или хук `usage`.
+  `we.ui.clearWidget(position?)` очищает виджет `above`/`below` (по умолчанию
+  `below`); без UI — ошибка `ui unavailable`. Проверка: `AC-EXT-11`.
 - REQ-EXT-052 (MUST) В Lua `permissions.limits.timeout-seconds` задаёт
   положительное целое число секунд, представимое в `time.Duration`.
   Некорректное значение отклоняется при проверке и запуске. Без параметра
