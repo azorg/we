@@ -97,22 +97,25 @@ func contextOverflowError(err error) bool {
 
 // compactForOverflow folds the oldest messages once so the next provider call
 // can fit after a context-overflow error.
-func (a *Agent) compactForOverflow() bool {
+func (a *Agent) compactForOverflow(ctx context.Context) (bool, error) {
 	a.emitExtension("session_before_compact", map[string]any{
 		"messages": len(a.messages), "context_window": a.opts.ContextWindow,
 		"reason": "overflow", "keep_recent_tokens": a.opts.CompactionKeepRecentTokens,
 	})
-	res := compaction.Compact(a.messages, compaction.Options{KeepRecentTokens: a.opts.CompactionKeepRecentTokens})
+	res, _, err := a.opts.RequestAppenders.Compact(ctx, a.messages, compaction.Options{KeepRecentTokens: a.opts.CompactionKeepRecentTokens}, "overflow", a.opts.ContextWindow)
+	if err != nil {
+		return false, err
+	}
 	if res.Removed <= 0 {
 		a.emitExtension("session_compact_failed", map[string]any{"reason": "overflow", "messages": len(a.messages)})
-		return false
+		return false, nil
 	}
 	a.messages = res.Messages
 	a.recordCompaction()
 	a.emitExtension("session_compact", map[string]any{
 		"removed": res.Removed, "kept": res.Kept, "messages": len(a.messages), "reason": "overflow",
 	})
-	return true
+	return true, nil
 }
 
 // sleepContext waits for d or returns early when ctx is canceled.

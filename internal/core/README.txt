@@ -52,6 +52,9 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error)
     PreviewRequest builds the first provider request for prompt with the same
     system prompt, history, tools and redaction as Run, without sending it.
 
+func PreviewRequestContext(ctx context.Context, opts Options, prompt string) (llm.Request, error)
+    PreviewRequestContext applies request additions with the caller deadline.
+
 
 TYPES
 
@@ -342,6 +345,9 @@ type Options struct {
 	// OnEvent receives UI-agnostic loop events; may be nil.
 	OnEvent func(Event)
 
+	// RequestAppenders add text to user input, transient context and summaries.
+	RequestAppenders RequestAppenders
+
 	// ExtensionEvent receives extension lifecycle/agent/tool events per
 	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
 	// context*, provider_*, tool_*, subagent_start/end); nil disables
@@ -582,6 +588,19 @@ const (
 	RedactionScopeGlobal  RedactionScope = "global"
 )
     Redaction decision scopes (mirroring permission scopes).
+
+type RequestAppender struct {
+	Name   string
+	Append func(context.Context, string, map[string]any) (string, error)
+}
+    RequestAppender contributes text only. The host owns roles and attribution.
+
+type RequestAppenders []RequestAppender
+    RequestAppenders runs in extension load order, independently of event
+    observers.
+
+func (hooks RequestAppenders) Compact(ctx context.Context, history []llm.Message, opts compaction.Options, reason string, window int) (compaction.Result, string, error)
+    Compact applies extra instructions only when there is a summary to build.
 
 type Result struct {
 	// Text is the final assistant text.

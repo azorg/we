@@ -472,7 +472,13 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	printVerboseStartup(streams, "we run", resolved.Ref, workDir, len(registry.SortedNames()))
 	logger.Debug("run start", "model", resolved.Ref, "workdir", workDir, "mode", string(permMode), "tools", len(registry.SortedNames()), "offline", offlineMode())
 	if previewRequest {
-		req, err := core.PreviewRequest(core.Options{
+		req, err := core.PreviewRequestContext(ctx, core.Options{
+			RequestAppenders:           extRes.appenders,
+			ContextWindow:              resolved.ContextWindow,
+			CompactionEnabled:          cfg.Compaction.Enabled,
+			CompactionReserveTokens:    cfg.Compaction.ReserveTokens,
+			CompactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
+
 			WorkDir:            workDir,
 			Model:              resolved.Model,
 			MaxTokens:          maxTokens,
@@ -530,8 +536,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			rpcHistory = sess.Messages
 		}
 		rs := &rpcSession{
-			filters: extRes.filters,
-			ctx:     sigCtx, streams: streams, model: resolved.Model, modelRef: resolved.Ref,
+			appenders: extRes.appenders,
+			filters:   extRes.filters,
+			ctx:       sigCtx, streams: streams, model: resolved.Model, modelRef: resolved.Ref,
 			workDir: workDir, maxTokens: maxTokens, maxSteps: maxSteps, mode: permMode,
 			client: client, registry: registry, permissions: permSvc,
 			redaction: redaction, subagents: subagents, sess: sess, store: store,
@@ -609,6 +616,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		Pricing:                    pricingFromModel(resolved.ModelConfig),
 		Thinking:                   thinking,
 		OnEvent:                    onEvent,
+		RequestAppenders:           extRes.appenders,
 		ToolFilters:                extRes.filters,
 		ExtensionEvent:             extensionEvent,
 		Attachments:                attachments,

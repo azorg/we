@@ -264,6 +264,11 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 func (r *LuaRuntime) Reload(ctx context.Context) error
     Reload re-initializes the Lua state and re-runs the entry script.
 
+func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[string]any) (string, error)
+    RequestAppend evaluates a permitted stage against an isolated metadata
+    table. The host never interprets a result as a message, command or tool
+    descriptor.
+
 func (r *LuaRuntime) Shutdown(ctx context.Context) error
     Shutdown calls shutdown() if present and closes the Lua state.
 

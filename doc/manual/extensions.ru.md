@@ -578,6 +578,42 @@ Go-расширения должны предоставлять собранны
 
 ### События и хуки
 
+**Дополнения к запросу Lua.** Укажите в манифесте только нужные этапы
+и определите `request_append` в точке входа. Это отдельное право, не
+подписка на уведомления через `on` или `event`.
+
+```yaml
+permissions:
+  request-append: [input, context, session_before_compact]
+```
+
+```lua
+---Add a reminder only to the current model request.
+---@param stage string Permitted stage name.
+---@param data table Stage metadata, never the conversation.
+---@return table|nil Text addition or no change.
+function request_append(stage, data)
+  if stage == "context" and data.step == 0 then
+    return {append = "Report which tests you ran."}
+  end
+  return nil
+end
+```
+
+- `input`: `data.prompt` после маскирования и число вложений `data.attachments`.
+  Текст с именем расширения сохраняется один раз вместе с новым вводом.
+- `context`: `data.messages` — число сообщений, `data.step` — шаг с нуля.
+  Текст пользователя добавляется только к копии запроса. При повторе после
+  переполнения используется тот же результат, в истории его нет.
+- `session_before_compact`: `data.messages` и `data.reason` (`auto`, `overflow`,
+  `manual`). Текст дополняет инструкции сводки, в том числе для `/compact`.
+
+Возвращайте `nil` или таблицу только с полем `append` (строка UTF-8).
+Порядок — по загрузке, общий предел на этап с подписями — 32 КиБ.
+Ошибка или превышение бюджета прерывает подготовку запроса. Дополнения
+проходят маскирование по правилам хоста и не исполняются как команды.
+Предпросмотр также вызывает функцию: избегайте побочных эффектов.
+
 Для фильтра Lua укажите `provides: {hooks: [tool_call_before]}` в манифесте
 и определите глобальную функцию в точке входа. Это не подписка `on` или
 `event`: прежний `tool_call` остаётся уведомлением. Функция получает копию

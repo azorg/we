@@ -110,6 +110,9 @@ func Validate(m Manifest) []Diagnostic {
 		}
 	}
 	if rt == "lua" {
+		if stages, ok := m.Permissions["request-append"]; ok && !validAppendStages(stages) {
+			ds = append(ds, Diagnostic{Field: "permissions.request-append", Message: "expected a nonempty list of input, context or session_before_compact"})
+		}
 		if _, ok := luaManifestTimeout(m); !ok {
 			ds = append(ds, Diagnostic{Field: "permissions.limits.timeout-seconds", Message: "expected a positive whole number of seconds within the duration range"})
 		}

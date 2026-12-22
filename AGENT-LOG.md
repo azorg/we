@@ -2,6 +2,19 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 — Lua: дополнения к запросу (ADR-0047, D-161)
+
+- `permissions.request-append`, глобальная `request_append`, только текст на
+  трёх этапах. Контекст не сохраняется, повтор использует готовый текст.
+  SPEC-D/Q, TRACE, план 0101, ROADMAP, руководства RU/EN.
+- До: TestLuaRequestAppendFrontends — нет дополнений во всех четырёх случаях.
+  После: `go test ./internal/{core,cmd,tui} ./pkg/ext -count=1` и профильный
+  `-race -run RequestAppend` успешны. База bf3f5ad, `make build` и
+  `python3 scripts/tui-tmux-test.py --bin bin/we --out build/append47-tmux` —
+  77/77. `make readme-check trace-check blanklines-check docs-i18n-check` —
+  успешно. `make check` в отдельном дереве остановился на glossary-check:
+  три замечания в SPEC-I:29 и SPEC-T:1337,1344, вне этой правки.
+
 ## 2026-12-22 — Lua: таймауты и дорожная карта (D-160, 69ccab2)
 
 - SQLite, HTTP(S), webhook, WebSocket — обязательный этап 1, не реализация.

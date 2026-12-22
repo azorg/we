@@ -173,6 +173,73 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 	return ""
 }
 
+func validAppendStages(raw any) bool {
+	var stages []string
+	switch v := raw.(type) {
+	case []string:
+		stages = v
+	case []any:
+		for _, item := range v {
+			s, ok := item.(string)
+			if !ok {
+				return false
+			}
+			stages = append(stages, s)
+		}
+	default:
+		return false
+	}
+	for _, stage := range stages {
+		switch stage {
+		case "input", "context", "session_before_compact":
+		default:
+			return false
+		}
+	}
+	return len(stages) > 0
+}
+
+// RequestAppend evaluates a permitted stage against an isolated metadata table.
+// The host never interprets a result as a message, command or tool descriptor.
+func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[string]any) (string, error) {
+	if !permissionAllowsName(r.man.Permissions, "request-append", stage) {
+		return "", nil
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	invalid := errors.New("lua: request_append failed")
+	if r.L == nil || ctx.Err() != nil {
+		return "", invalid
+	}
+	fn, ok := r.L.G.Global.RawGetString("request_append").(*lua.LFunction)
+	if !ok {
+		return "", invalid
+	}
+	ui := r.opts.UI
+	r.opts.UI = nil
+	defer func() { r.opts.UI = ui }()
+	v, err := r.callFunction(ctx, fn, []lua.LValue{lua.LString(stage), goToLua(r.L, data, 0)}, 1)
+	if err != nil || ctx.Err() != nil {
+		return "", invalid
+	}
+	if v == lua.LNil {
+		return "", nil
+	}
+	result, ok := v.(*lua.LTable)
+	if !ok {
+		return "", invalid
+	}
+	key, value := result.Next(lua.LNil)
+	text, ok := value.(lua.LString)
+	if key != lua.LString("append") || !ok || len(text) > r.opts.MaxResultBytes {
+		return "", invalid
+	}
+	if next, _ := result.Next(key); next != lua.LNil {
+		return "", invalid
+	}
+	return string(text), nil
+}
+
 // luaManifestTimeout accepts whole seconds from YAML or JSON. Zero means absent.
 func luaManifestTimeout(m Manifest) (time.Duration, bool) {
 	raw, present := m.Permissions["limits"]
@@ -308,6 +375,13 @@ func (r *LuaRuntime) init(ctx context.Context) error {
 	if err := r.runProtected(ctx, string(data), "init"); err != nil {
 		L.Close()
 		return err
+	}
+	if _, enabled := r.man.Permissions["request-append"]; enabled {
+		if _, ok := L.G.Global.RawGetString("request_append").(*lua.LFunction); !ok {
+			L.Close()
+			r.L = nil
+			return errors.New("lua: missing request_append function")
+		}
 	}
 	if HasToolFilter(r.man) {
 		if _, ok := L.G.Global.RawGetString(ToolFilterHook).(*lua.LFunction); !ok {

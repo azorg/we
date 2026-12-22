@@ -22,6 +22,7 @@ on top of this core in later slices.
 - [func DirectoryGrantPlan](#DirectoryGrantPlan)
 - [func FormatRedactionCandidate](#FormatRedactionCandidate)
 - [func PreviewRequest](#PreviewRequest)
+- [func PreviewRequestContext](#PreviewRequestContext)
 - [type Agent](#Agent)
   - [func NewAgent](#NewAgent)
   - [func (*Agent) DequeueQueues](#Agent.DequeueQueues)
@@ -57,6 +58,9 @@ on top of this core in later slices.
 - [type RedactionDecision](#RedactionDecision)
 - [type RedactionRequest](#RedactionRequest)
 - [type RedactionScope](#RedactionScope)
+- [type RequestAppender](#RequestAppender)
+- [type RequestAppenders](#RequestAppenders)
+  - [func (RequestAppenders) Compact](#RequestAppenders.Compact)
 - [type Result](#Result)
   - [func Run](#Run)
 - [type SkillCatalogEntry](#SkillCatalogEntry)
@@ -106,7 +110,7 @@ var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive
 ```
 
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L533-L542>)
+## func [DirectoryCapability](<loop.go#L547-L556>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -116,7 +120,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L548-L585>)
+## func [DirectoryGrantPlan](<loop.go#L562-L599>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -138,7 +142,7 @@ func FormatRedactionCandidate(c RedactionCandidateSummary) string
 ```
 
 <a name="PreviewRequest"></a>
-## func [PreviewRequest](<loop.go#L109-L168>)
+## func [PreviewRequest](<loop.go#L109-L111>)
 
 PreviewRequest builds the first provider request for prompt with the same
 system prompt, history, tools and redaction as Run, without sending it.
@@ -147,8 +151,17 @@ system prompt, history, tools and redaction as Run, without sending it.
 func PreviewRequest(opts Options, prompt string) (llm.Request, error)
 ```
 
+<a name="PreviewRequestContext"></a>
+## func [PreviewRequestContext](<loop.go#L114-L182>)
+
+PreviewRequestContext applies request additions with the caller deadline.
+
+```go
+func PreviewRequestContext(ctx context.Context, opts Options, prompt string) (llm.Request, error)
+```
+
 <a name="Agent"></a>
-## type [Agent](<agent.go#L75-L103>)
+## type [Agent](<agent.go#L75-L106>)
 
 Agent is a stateful agent-loop instance. It keeps the conversation,
 cumulative usage, steering/follow-up queues and hooks across Run calls.
@@ -164,6 +177,9 @@ type Agent struct {
 	re       *redact.Engine
 	messages []llm.Message
 	usage    Usage
+
+	// inputAdded tracks pending additions until the provider accepts the step.
+	inputAdded bool
 
 	// subagentUsage accumulates usage reported by subagent runs during the
 	// current step; runLoop folds it into the session usage and limits.
@@ -188,7 +204,7 @@ type Agent struct {
 ```
 
 <a name="NewAgent"></a>
-### func [NewAgent](<agent.go#L107-L164>)
+### func [NewAgent](<agent.go#L110-L167>)
 
 NewAgent validates options and creates a stateful agent with optional
 initial History. Call Run to execute a prompt.
@@ -209,7 +225,7 @@ func (a *Agent) DequeueQueues() (steering, followUps []string)
 ```
 
 <a name="Agent.FollowUp"></a>
-### func (*Agent) [FollowUp](<agent.go#L208-L210>)
+### func (*Agent) [FollowUp](<agent.go#L211-L213>)
 
 FollowUp queues a user message to run after the current turn would end.
 
@@ -218,7 +234,7 @@ func (a *Agent) FollowUp(prompt string, attachments []llm.ContentBlock) error
 ```
 
 <a name="Agent.Messages"></a>
-### func (*Agent) [Messages](<agent.go#L239-L243>)
+### func (*Agent) [Messages](<agent.go#L242-L246>)
 
 Messages returns a copy of the current masked conversation history.
 
@@ -227,7 +243,7 @@ func (a *Agent) Messages() []llm.Message
 ```
 
 <a name="Agent.QueuedPrompts"></a>
-### func (*Agent) [QueuedPrompts](<agent.go#L226-L236>)
+### func (*Agent) [QueuedPrompts](<agent.go#L229-L239>)
 
 QueuedPrompts returns the currently pending steering and follow-up prompts.
 
@@ -236,7 +252,7 @@ func (a *Agent) QueuedPrompts() (steering, followUps []string)
 ```
 
 <a name="Agent.Run"></a>
-### func (*Agent) [Run](<agent.go#L256-L306>)
+### func (*Agent) [Run](<agent.go#L259-L315>)
 
 Run executes one prompt through the stateful loop. Attachments are extra
 content blocks (for example images) for this prompt. Queued steering and
@@ -248,7 +264,7 @@ func (a *Agent) Run(ctx context.Context, prompt string, attachments []llm.Conten
 ```
 
 <a name="Agent.Steer"></a>
-### func (*Agent) [Steer](<agent.go#L203-L205>)
+### func (*Agent) [Steer](<agent.go#L206-L208>)
 
 Steer queues a user message to be delivered before the next model request
 while a Run is active (pi steering semantics).
@@ -258,7 +274,7 @@ func (a *Agent) Steer(prompt string, attachments []llm.ContentBlock) error
 ```
 
 <a name="Agent.Usage"></a>
-### func (*Agent) [Usage](<agent.go#L246-L250>)
+### func (*Agent) [Usage](<agent.go#L249-L253>)
 
 Usage returns the cumulative usage across all Run calls on this Agent.
 
@@ -542,7 +558,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L535-L538>)
+## type [Loop](<interface.go#L538-L541>)
 
 Loop is the agent-loop component contract.
 
@@ -566,7 +582,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L379-L532>)
+## type [Options](<interface.go#L379-L535>)
 
 Options configures one agent loop run.
 
@@ -616,6 +632,9 @@ type Options struct {
 
 	// OnEvent receives UI-agnostic loop events; may be nil.
 	OnEvent func(Event)
+
+	// RequestAppenders add text to user input, transient context and summaries.
+	RequestAppenders RequestAppenders
 
 	// ExtensionEvent receives extension lifecycle/agent/tool events per
 	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
@@ -971,6 +990,36 @@ const (
 	RedactionScopeProject RedactionScope = "project"
 	RedactionScopeGlobal  RedactionScope = "global"
 )
+```
+
+<a name="RequestAppender"></a>
+## type [RequestAppender](<request_append.go#L19-L22>)
+
+RequestAppender contributes text only. The host owns roles and attribution.
+
+```go
+type RequestAppender struct {
+	Name   string
+	Append func(context.Context, string, map[string]any) (string, error)
+}
+```
+
+<a name="RequestAppenders"></a>
+## type [RequestAppenders](<request_append.go#L25>)
+
+RequestAppenders runs in extension load order, independently of event observers.
+
+```go
+type RequestAppenders []RequestAppender
+```
+
+<a name="RequestAppenders.Compact"></a>
+### func (RequestAppenders) [Compact](<request_append.go#L75-L92>)
+
+Compact applies extra instructions only when there is a summary to build.
+
+```go
+func (hooks RequestAppenders) Compact(ctx context.Context, history []llm.Message, opts compaction.Options, reason string, window int) (compaction.Result, string, error)
 ```
 
 <a name="Result"></a>

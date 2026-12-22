@@ -50,6 +50,7 @@ import "github.com/azorg/we/pkg/ext"
   - [func (*LuaRuntime) Logs](#LuaRuntime.Logs)
   - [func (*LuaRuntime) Register](#LuaRuntime.Register)
   - [func (*LuaRuntime) Reload](#LuaRuntime.Reload)
+  - [func (*LuaRuntime) RequestAppend](#LuaRuntime.RequestAppend)
   - [func (*LuaRuntime) Shutdown](#LuaRuntime.Shutdown)
 - [type Manifest](#Manifest)
   - [func LoadManifest](#LoadManifest)
@@ -254,7 +255,7 @@ func IsEnabled(dir, name string) bool
 ```
 
 <a name="Lint"></a>
-## func [Lint](<ext.go#L210-L229>)
+## func [Lint](<ext.go#L213-L232>)
 
 Lint validates the manifest and entry file in dir.
 
@@ -282,7 +283,7 @@ func ManifestProvides(m Manifest, key string) []any
 ```
 
 <a name="New"></a>
-## func [New](<ext.go#L232-L473>)
+## func [New](<ext.go#L235-L476>)
 
 New scaffolds a new extension directory with manifest, entry and README.
 
@@ -399,7 +400,7 @@ type Diagnostic struct {
 ```
 
 <a name="Validate"></a>
-### func [Validate](<ext.go#L81-L120>)
+### func [Validate](<ext.go#L81-L123>)
 
 Validate checks manifest fields and permission safety (deny-by-default).
 
@@ -446,7 +447,7 @@ type Info struct {
 ```
 
 <a name="List"></a>
-### func [List](<ext.go#L476-L519>)
+### func [List](<ext.go#L479-L522>)
 
 List discovers extensions in roots (directories containing manifest.yaml/json).
 
@@ -570,7 +571,7 @@ type LuaRuntime struct {
 ```
 
 <a name="StartLua"></a>
-### func [StartLua](<lua.go#L216-L267>)
+### func [StartLua](<lua.go#L283-L334>)
 
 StartLua launches a Lua extension from its manifest entry.
 
@@ -579,7 +580,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L1695-L1702>)
+### func (*LuaRuntime) [Close](<lua.go#L1769-L1776>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -588,7 +589,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L1637-L1658>)
+### func (*LuaRuntime) [Event](<lua.go#L1711-L1732>)
 
 Event invokes registered event handlers and event(name, payload) if present.
 Handler errors are collected without preventing remaining handlers from running.
@@ -608,7 +609,7 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 ```
 
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L1575-L1633>)
+### func (*LuaRuntime) [Invoke](<lua.go#L1649-L1707>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -617,7 +618,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L1672-L1676>)
+### func (*LuaRuntime) [Logs](<lua.go#L1746-L1750>)
 
 Logs returns retained extension log lines.
 
@@ -626,7 +627,7 @@ func (r *LuaRuntime) Logs() []string
 ```
 
 <a name="LuaRuntime.Register"></a>
-### func (*LuaRuntime) [Register](<lua.go#L1535-L1572>)
+### func (*LuaRuntime) [Register](<lua.go#L1609-L1646>)
 
 Register calls the script's register() function if present and merges
 registrations collected via global register* helpers.
@@ -636,7 +637,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L1661-L1669>)
+### func (*LuaRuntime) [Reload](<lua.go#L1735-L1743>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -644,8 +645,18 @@ Reload re-initializes the Lua state and re-runs the entry script.
 func (r *LuaRuntime) Reload(ctx context.Context) error
 ```
 
+<a name="LuaRuntime.RequestAppend"></a>
+### func (*LuaRuntime) [RequestAppend](<lua.go#L204-L241>)
+
+RequestAppend evaluates a permitted stage against an isolated metadata table.
+The host never interprets a result as a message, command or tool descriptor.
+
+```go
+func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[string]any) (string, error)
+```
+
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L1679-L1692>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L1753-L1766>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 

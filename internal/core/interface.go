@@ -422,6 +422,9 @@ type Options struct {
 	// OnEvent receives UI-agnostic loop events; may be nil.
 	OnEvent func(Event)
 
+	// RequestAppenders add text to user input, transient context and summaries.
+	RequestAppenders RequestAppenders
+
 	// ExtensionEvent receives extension lifecycle/agent/tool events per
 	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
 	// context*, provider_*, tool_*, subagent_start/end); nil disables

@@ -63,6 +63,9 @@ type Options struct {
 	Previewer   Previewer
 	Summarizer  Summarizer
 
+	// RequestAppenders supply optional manual compaction instructions.
+	RequestAppenders core.RequestAppenders
+
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
 

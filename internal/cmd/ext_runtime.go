@@ -57,13 +57,14 @@ type extFlagDecl struct {
 }
 
 type extLoadResult struct {
-	filters  []core.ToolFilter
-	cleanup  func()
-	warnings []string
-	dispatch func(context.Context, string, any)
-	commands []extCommand
-	flags    map[string]*extFlagDecl
-	host     *extHost
+	appenders core.RequestAppenders
+	filters   []core.ToolFilter
+	cleanup   func()
+	warnings  []string
+	dispatch  func(context.Context, string, any)
+	commands  []extCommand
+	flags     map[string]*extFlagDecl
+	host      *extHost
 }
 
 func parseExtCommands(items []any) []extCommand {
@@ -473,13 +474,15 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 	host.setDispatch(dispatch)
 	filterFailure := func() (*extLoadResult, error) {
 		cleanup()
-		return nil, errors.New("extensions: cannot load declared tool_call_before filter")
+		return nil, errors.New("extensions: cannot load declared tool_call_before filter or request appender")
 	}
 	used := map[string]bool{}
 	for _, it := range infoList {
 		m, err := ext.LoadManifest(ext.ManifestPath(it.Path))
 		filter := ext.HasToolFilter(m)
-		if filter && (!it.Valid || err != nil || !strings.EqualFold(strings.TrimSpace(m.Runtime), "lua")) {
+		_, appender := m.Permissions["request-append"]
+		appender = appender && strings.EqualFold(strings.TrimSpace(m.Runtime), "lua")
+		if (filter || appender) && (!it.Valid || err != nil || !strings.EqualFold(strings.TrimSpace(m.Runtime), "lua")) {
 			return filterFailure()
 		}
 		if !it.Valid {
@@ -499,7 +502,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		case "lua":
 			caps := host.capabilities(m.Name, m, nil)
 			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps})
-			if err != nil && filter {
+			if err != nil && (filter || appender) {
 				return filterFailure()
 			}
 			if err != nil {
@@ -507,6 +510,9 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 				continue
 			}
 			rt = lr
+			if appender {
+				res.appenders = append(res.appenders, core.RequestAppender{Name: m.Name, Append: lr.RequestAppend})
+			}
 			if filter {
 				res.filters = append(res.filters, core.ToolFilter{Name: m.Name, Check: lr.FilterToolCall})
 			}
@@ -536,7 +542,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		regResp, err := rt.Register(ctx)
 		cancel()
-		if filter && err != nil {
+		if (filter || appender) && err != nil {
 			return filterFailure()
 		}
 		if err != nil {

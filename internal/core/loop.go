@@ -107,6 +107,11 @@ func validateAttachments(opts Options) error {
 // PreviewRequest builds the first provider request for prompt with the same
 // system prompt, history, tools and redaction as Run, without sending it.
 func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
+	return PreviewRequestContext(context.Background(), opts, prompt)
+}
+
+// PreviewRequestContext applies request additions with the caller deadline.
+func PreviewRequestContext(ctx context.Context, opts Options, prompt string) (llm.Request, error) {
 	if strings.TrimSpace(prompt) == "" {
 		return llm.Request{}, fmt.Errorf("core: empty prompt")
 	}
@@ -144,14 +149,20 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 	for _, msg := range opts.History {
 		messages = append(messages, unmaskMessage(re, msg))
 	}
-	var userContent any = prompt
-	if len(opts.Attachments) > 0 {
-		blocks := make([]llm.ContentBlock, 0, len(opts.Attachments)+1)
-		blocks = append(blocks, llm.ContentBlock{Type: "text", Text: prompt})
-		blocks = append(blocks, opts.Attachments...)
-		userContent = blocks
+	agent := Agent{opts: opts, re: re, messages: messages}
+	agent.opts.ExtensionEvent = nil // Preview must not announce an actual compaction.
+	extended, err := agent.extendPrompt(ctx, prompt, len(opts.Attachments))
+	if err != nil {
+		return llm.Request{}, err
 	}
-	messages = append(messages, llm.Message{Role: "user", Content: userContent})
+	agent.messages = append(agent.messages, agent.userMessage(extended, opts.Attachments))
+	agent.inputAdded = extended != prompt
+	if len(opts.RequestAppenders) > 0 {
+		if err := agent.compactIfNeeded(ctx); err != nil {
+			return llm.Request{}, err
+		}
+	}
+	messages = agent.messages
 	req := llm.Request{
 		Model:     opts.Model,
 		MaxTokens: opts.MaxTokens,
@@ -159,6 +170,9 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 		Messages:  messages,
 		Tools:     toolDefs,
 		Thinking:  opts.Thinking,
+	}
+	if _, err := agent.extendRequest(ctx, &req, 0); err != nil {
+		return llm.Request{}, err
 	}
 	if re == nil || !re.Enabled() {
 		return req, nil

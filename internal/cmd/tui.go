@@ -365,7 +365,13 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		skillCatalogMu.RLock()
 		catalog := append([]core.SkillCatalogEntry(nil), skillCatalog...)
 		skillCatalogMu.RUnlock()
-		req, err := core.PreviewRequest(core.Options{
+		req, err := core.PreviewRequestContext(ctx, core.Options{
+			RequestAppenders:           extRes.appenders,
+			ContextWindow:              resolved.ContextWindow,
+			CompactionEnabled:          curCfg.Compaction.Enabled,
+			CompactionReserveTokens:    curCfg.Compaction.ReserveTokens,
+			CompactionKeepRecentTokens: curCfg.Compaction.KeepRecentTokens,
+
 			WorkDir:            workDir,
 			Model:              resolved.Model,
 			MaxTokens:          maxTokens,
@@ -546,6 +552,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Pricing:                    pricingFromModel(resolved.ModelConfig),
 			Thinking:                   effectiveThinking,
 			OnEvent:                    wrappedEvent,
+			RequestAppenders:           extRes.appenders,
 			ToolFilters:                extRes.filters,
 			ExtensionEvent:             extensionEvent,
 			Attachments:                attachments,
@@ -639,6 +646,8 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Queue:       queueCtrl,
 		Previewer:   previewer,
 		Summarizer:  summarizer,
+
+		RequestAppenders: extRes.appenders,
 		ExtensionCommands: func() []tui.ExtensionCommand {
 			out := make([]tui.ExtensionCommand, 0, len(extRes.commands))
 			for _, c := range extRes.commands {

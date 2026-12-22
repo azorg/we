@@ -736,7 +736,11 @@ func (s *session) handleCompact(args []string) (result string) {
 	if opts.KeepRecentTokens > 0 {
 		opts.KeepRecent = 0
 	}
-	preview := compaction.Compact(s.history, opts)
+	preview, instructions, appendErr := s.opts.RequestAppenders.Compact(context.Background(), s.history, opts, "manual", s.contextWindowLimit())
+	if appendErr != nil {
+		return "compact: " + appendErr.Error()
+	}
+	opts.Instructions = instructions
 	if preview.Removed == 0 {
 		return "compact: nothing to compact"
 	}

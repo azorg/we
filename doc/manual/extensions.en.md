@@ -570,6 +570,42 @@ for structured diagnostics.
 
 ### Events and hooks
 
+**Lua request additions.** List only the required stages in the manifest
+and define `request_append` in the entry script. This permission is separate
+from `on` and `event` notifications.
+
+```yaml
+permissions:
+  request-append: [input, context, session_before_compact]
+```
+
+```lua
+---Add a reminder only to the current model request.
+---@param stage string Permitted stage name.
+---@param data table Stage metadata, never the conversation.
+---@return table|nil Text addition or no change.
+function request_append(stage, data)
+  if stage == "context" and data.step == 0 then
+    return {append = "Report which tests you ran."}
+  end
+  return nil
+end
+```
+
+- `input`: masked `data.prompt` and attachment count `data.attachments`.
+  Attributed text is saved once with the new input.
+- `context`: message count `data.messages` and zero-based `data.step`.
+  User text goes only into the request copy. Overflow retries reuse the
+  same result without adding it to history.
+- `session_before_compact`: `data.messages` and `data.reason` (`auto`, `overflow`,
+  `manual`). Text supplements summary instructions, including `/compact`.
+
+Return `nil` or a table with only an `append` field (UTF-8 string).
+Additions follow load order, with a combined limit of 32 KiB per stage
+including attribution. Errors and budget overruns stop request preparation.
+Host redaction rules apply; additions are not executed as commands.
+Preview also invokes the function, so avoid side effects.
+
 To enable a Lua filter, declare `provides: {hooks: [tool_call_before]}` in the
 manifest and define a global function in the entry script. This is not an
 `on` or `event` subscription: `tool_call` remains a notification. The function

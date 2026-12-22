@@ -310,7 +310,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L145-L148>)
+## type [App](<interface.go#L148-L151>)
 
 App is the TUI component contract.
 
@@ -493,7 +493,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L51-L142>)
+## type [Options](<interface.go#L51-L145>)
 
 Options configures one TUI session.
 
@@ -512,6 +512,9 @@ type Options struct {
 	Queue       QueueController
 	Previewer   Previewer
 	Summarizer  Summarizer
+
+	// RequestAppenders supply optional manual compaction instructions.
+	RequestAppenders core.RequestAppenders
 
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
