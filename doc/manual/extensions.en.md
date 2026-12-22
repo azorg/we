@@ -321,6 +321,32 @@ not required. A third-party server connects the same way, for example
 
 ### Lua API
 
+#### Processes and time
+
+`we.exec.capture(command, argv, opts)` runs a command allowed by `permissions.exec`
+without a shell. `argv` is a list of strings; the third table is optional.
+
+```lua
+local start = we.time.monotonic_ms()
+local result = we.exec.capture("git", {"diff", "--quiet"}, {
+  timeout_ms = 2000, stdin = "", env = {LANG = "C"}
+})
+local elapsed = we.time.monotonic_ms() - start
+```
+
+Results include `exit_code`, `stdout`, `stderr`, `stdout_truncated`,
+`stderr_truncated`, `timed_out` and `duration_ms`. Nonzero exits are results.
+A local timeout or signal gives code −1. Host cancellation, start failure,
+invalid input or missing permission raises a Lua error. The input and combined
+output each have the result size limit. Only `LANG`, `LC_ALL` and `TZ` may
+override the sanitized environment. Cancellation targets the process group on
+Linux and the direct child on Windows. `we.exec.run` still returns combined
+output or raises an error.
+
+`we.time.unix_ms()` returns Unix milliseconds; `monotonic_ms()` measures time
+since VM startup. `we.time.sleep_ms(n)` occupies the VM and respects cancellation.
+Durations are nonnegative whole milliseconds bounded by the host deadline.
+
 #### Extension settings
 
 Declare scalar settings in the manifest. Names use lowercase letters,

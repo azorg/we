@@ -10,7 +10,6 @@ import (
 	"math"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -949,43 +948,7 @@ func (r *LuaRuntime) installAPI() {
 			return 1
 		}),
 	})
-	execTable := weTable.RawGetString("exec").(*lua.LTable)
-	setLuaFields(execTable, map[string]lua.LValue{
-		"run": L.NewFunction(func(L *lua.LState) int {
-			cmdName := strings.TrimSpace(L.CheckString(1))
-			if cmdName == "" || !permissionAllowsName(r.man.Permissions, "exec", cmdName) {
-				L.RaiseError("permission denied: exec.run(%s)", cmdName)
-				return 0
-			}
-			var args []string
-			if L.GetTop() >= 2 && L.Get(2) != lua.LNil {
-				if v, ok := luaToGo(L.Get(2), 0).([]any); ok {
-					for _, a := range v {
-						args = append(args, fmt.Sprint(a))
-					}
-				}
-			}
-			ctx, cancel := context.WithTimeout(r.L.Context(), r.opts.Timeout)
-			defer cancel()
-			cmd := exec.CommandContext(ctx, cmdName, args...)
-			cmd.Dir = r.workDir()
-			path := os.Getenv("PATH")
-			if path == "" {
-				path = "/usr/local/bin:/usr/bin:/bin"
-			}
-			cmd.Env = []string{"PATH=" + path, "HOME=/tmp", "TMPDIR=/tmp", "LANG=C.UTF-8"}
-			out, err := cmd.CombinedOutput()
-			if len(out) > r.opts.MaxResultBytes {
-				out = out[:r.opts.MaxResultBytes]
-			}
-			if err != nil {
-				L.RaiseError("exec.run: %v: %s", err, strings.TrimSpace(string(out)))
-				return 0
-			}
-			L.Push(lua.LString(string(out)))
-			return 1
-		}),
-	})
+	r.installExecTime(weTable)
 	uiTable := weTable.RawGetString("ui").(*lua.LTable)
 	uiCall := func(L *lua.LState, fn func(UI)) int {
 		if r.opts.UI == nil {

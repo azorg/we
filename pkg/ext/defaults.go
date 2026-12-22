@@ -6,6 +6,8 @@ import "time"
 
 // Default extension runtime and manifest values.
 const (
+	// luaPipeGrace bounds waits for inherited output descriptors.
+	luaPipeGrace = 250 * time.Millisecond
 	// DefaultTimeout bounds each Lua call.
 	DefaultTimeout = 5 * time.Second
 	// DefaultMaxScriptBytes limits Lua/process entry script size.

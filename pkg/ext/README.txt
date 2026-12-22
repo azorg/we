@@ -11,6 +11,7 @@ const (
     Immutable extension contract, filesystem and sandbox constants.
 
 const (
+
 	// DefaultTimeout bounds each Lua call.
 	DefaultTimeout = 5 * time.Second
 	// DefaultMaxScriptBytes limits Lua/process entry script size.

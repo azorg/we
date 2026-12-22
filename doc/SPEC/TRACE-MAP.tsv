@@ -277,3 +277,5 @@ REQ-EXT-053	PASS	D-161, ADR-0047: TestLuaRequestAppendFrontends, TestLuaRequestA
 AC-EXT-05	PASS	D-161, ADR-0047: TestLuaRequestAppendFrontends, TestLuaRequestAppend, TestRequestAppendPreviewAndHistory, TestRequestAppendAtomicFailure, TestRequestAppendCompaction, TestRequestAppendManualCompact, TestRequestAppendResumeAndQueue, TestRequestAppendCombinedLimitAndRedaction	-
 REQ-EXT-054	PASS	ADR-0048: TestSettingsManifest, TestLuaSettings, TestSettingsStore, TestSettingsBeepMigration, TestExtensionSettingsCLIAndTUI, TestExtensionSettingsSourceIsolation, TestExtensionSettingsCompletion, Test_Settings_Volume	-
 AC-EXT-06	PASS	ADR-0048: TestSettingsManifest, TestLuaSettings, TestSettingsStore, TestSettingsBeepMigration, TestExtensionSettingsCLIAndTUI, TestExtensionSettingsSourceIsolation, TestExtensionSettingsCompletion, Test_Settings_Volume	-
+REQ-EXT-055	PASS	ADR-0052: TestLuaCapture, TestLuaTime, TestLuaCapabilityAPIs, TestBeepExtensionParameters (pkg/ext)	-
+AC-EXT-07	PASS	ADR-0052: TestLuaCapture, TestLuaTime, TestLuaCapabilityAPIs, TestBeepExtensionParameters (pkg/ext)	-
