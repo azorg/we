@@ -73,7 +73,7 @@
 | ADR-0054 | [0054-lua-context-storage.md](0054-lua-context-storage.md) | Контекст вызова и расширенное хранилище Lua | ПРИНЯТО | D-174, план 0101 |
 | ADR-0055 | [0055-system-prompt.md](0055-system-prompt.md) | Системный промпт: гибридная разметка, секции `# Tools`/`# Model`/`# Environment`, порядок «стабильные → изменчивые», сравнение с pi/opencode/codewhale | ПРОЕКТ РЕАЛИЗОВАН | D-171, план 0104 |
 | ADR-0056 | [0056-lua-session-state.md](0056-lua-session-state.md) | Branch-aware состояние сессии Lua | ПРИНЯТО | D-173, D-175, план 0101 |
-| ADR-0057 | [0057-lua-usage-widgets.md](0057-lua-usage-widgets.md) | Событие usage и очистка виджетов Lua | ПРОЕКТ РЕАЛИЗОВАН | D-179, план 0101 |
+| ADR-0057 | [0057-lua-usage-widgets.md](0057-lua-usage-widgets.md) | Событие usage и очистка виджетов Lua | ПРИНЯТО | D-179, D-180, план 0101 |
 
 ## Правила
 

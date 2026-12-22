@@ -2021,3 +2021,7 @@ branch-aware custom state, фильтрация `ForkPrefix(keep)`, Lua
 Реализация: `internal/core/{agent,redaction_gate}.go`; тесты
 `TestRun_RedactionAtModelBoundaryAndDecodeOnReceive`,
 `TestRun_ProviderErrorKeepsPartialText`.
+
+`D-180` ПРИНЯТО 2026-12-23 (решение Автора: «ADR-0057 согласован»). ADR-0057
+утверждён: событие `usage` с накопительным расходом и стоимостью и
+`we.ui.clearWidget`; динамический allowlist сети остаётся следующим шагом.
