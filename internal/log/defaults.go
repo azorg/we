@@ -10,8 +10,12 @@ const (
 	DefaultRotateMaxAge = 10
 	// DefaultRotateMaxBackups is the default number of retained backups.
 	DefaultRotateMaxBackups = 5
+	// DefaultRotateMaxTotalMB is the default total disk budget for logs/.
+	DefaultRotateMaxTotalMB = 100
 	// DefaultLevel is the fallback logger level.
 	DefaultLevel = "info"
+	// maxConfigBytes bounds logger.yaml/json size.
+	maxConfigBytes = 64 << 10
 )
 
 // EOF: "defaults.go"

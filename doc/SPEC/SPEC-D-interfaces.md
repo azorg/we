@@ -460,9 +460,9 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 
 Поля: `name`, `version` (SemVer), `api_version` (`"1"`), `runtime`
 (`prompt|lua|go|python|mcp|skill`), `description` (`{ru,en}`), `entry`,
-`permissions` (fs/net/exec/secrets/model/tools/limits), `provides`
+`permissions` (fs/net/exec/secrets/model/tools/limits/log), `provides`
 (tools/commands/hooks/providers/renderers), `flags`, `dependencies`,
-`config` (схема параметров), `ui` (опционально), `hash`/`signature` в
+`config` (схема параметров), `logger` (подсказки `level`/`format`), `ui` (опционально), `hash`/`signature` в
 пакете. `provides` поддерживает ключи `tools`, `commands`, `hooks`,
 `providers`, `renderers` (записи `providers`/`renderers` — список карт с
 `name`; у `providers` — `api`, `base-url`, `api-key-env`, `headers`,
@@ -481,6 +481,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Права/безопасность | `permissions` (read-only), `secrets.get(name)` (только разрешённые), `fs.read/write/list` (в пределах прав), `net.request` (домены прав), `exec.run` (командные права) |
 | Модель/агент | `model.complete(messages, opts)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
 | UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
+| Журналирование | `we.logger.flood/trace/debug/info/warn/error(message, fields?)` — Lua, `permissions.log: true`, `~/.we/logs/ext/<name>.log` |
 | Сервис | `we exec/argv` (если разрешено), `storage.get/set` (per-extension), `events.emit` (внутренние) |
 
 Ограничения: никаких прямых `os/exec`/`net`/`fs` вне API; вызовы
@@ -745,6 +746,26 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   сохраняет прежний строковый контракт. `we.time.unix_ms()` — время Unix,
   `monotonic_ms()` — интервал от создания VM, `sleep_ms(n)` — отменяемая пауза;
   длительности — целые неотрицательные миллисекунды. Проверка: `AC-EXT-07`.
+- `REQ-EXT-056 (MUST)` Lua: `we.logger.flood/trace/debug/info/warn/error(message, fields?)`
+  передаёт структурную запись хосту только при `permissions.log: true`.
+  Сообщение — строка до 4096 байт; `fields` — плоская таблица до 32 полей
+  (строки до 1024 байт, конечные числа, логические значения), ключ
+  `[A-Za-z_][A-Za-z0-9_.-]{0,63}`. Нарушение или отсутствие права — ошибка
+  Lua. Хост добавляет `extension`, `runtime`, `session_id`, префиксует поля
+  расширения `ext.`, удаляет чувствительные имена, маскирует сообщение и
+  строки встроенным redaction и заменяет управляющие символы; сбой записи
+  не прерывает расширение. Установленное расширение пишет лениво в
+  `<agentDir>/logs/ext/<name>.log` (0700/0600, без симлинков); неоднозначные
+  имена и внешние копии файл установленного пакета не используют; `ext test`
+  и `luatest` журнал не создают. Необязательный `~/.we/logger.yaml` (JSON
+  `logger.json`) задаёт `core.stderr`, `core.file`, общую `rotation`
+  (`max-size-mb`/`max-age-days`/`max-backups`/`max-total-mb`, по умолчанию
+  10 МБ/10 дней/5 архивов и общий предел `~/.we/logs` 100 МБ),
+  `extensions.defaults` и `extensions.overrides`. Приоритет: встроенные
+  значения → подсказки манифеста `logger` (`level` только `info`/`warn`/`error`,
+  `format` `logfmt`/`json`) → `defaults` → `overrides`; только пользователь
+  включает `debug`/`trace`/`flood`, меняет ротацию и отключает вывод.
+  Прежние `we.log`/`log`/`print` остаются буфером памяти. Проверка: `AC-EXT-08`.
 - REQ-EXT-052 (MUST) В Lua `permissions.limits.timeout-seconds` задаёт
   положительное целое число секунд, представимое в `time.Duration`.
   Некорректное значение отклоняется при проверке и запуске. Без параметра

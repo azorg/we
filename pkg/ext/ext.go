@@ -117,6 +117,30 @@ func Validate(m Manifest) []Diagnostic {
 			}
 		}
 	}
+	if len(m.Logger) > 0 {
+		for k, v := range m.Logger {
+			s, ok := v.(string)
+			switch k {
+			case "level":
+				s = strings.ToLower(strings.TrimSpace(s))
+				if !ok || (s != "info" && s != "warn" && s != "error") {
+					ds = append(ds, Diagnostic{Field: "logger.level", Message: "manifest hints allow only info, warn or error; use logger.yaml for debug/trace/flood"})
+				}
+			case "format":
+				s = strings.ToLower(strings.TrimSpace(s))
+				if !ok || (s != "logfmt" && s != "json") {
+					ds = append(ds, Diagnostic{Field: "logger.format", Message: "logger.format must be logfmt or json"})
+				}
+			default:
+				ds = append(ds, Diagnostic{Field: "logger." + k, Message: "unknown logger hint (allowed: level, format)"})
+			}
+		}
+	}
+	if v, ok := m.Permissions["log"]; ok {
+		if _, ok := v.(bool); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions.log", Message: "expected boolean"})
+		}
+	}
 	if rt == "lua" {
 		if err := m.Config.validate(); err != nil {
 			ds = append(ds, Diagnostic{Field: "config", Message: err.Error()})

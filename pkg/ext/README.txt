@@ -18,6 +18,12 @@ const (
 	DefaultMaxScriptBytes = 1 << 20
 	// DefaultMaxResultBytes limits values returned by extensions.
 	DefaultMaxResultBytes = 1 << 20
+	// DefaultMaxLogMessageBytes, DefaultMaxLogFields and the field bounds limit
+	// records sent through we.logger.
+	DefaultMaxLogMessageBytes    = 4096
+	DefaultMaxLogFields          = 32
+	DefaultMaxLogFieldKeyBytes   = 64
+	DefaultMaxLogFieldValueBytes = 1024
 	// DefaultMaxLogs caps retained extension log lines.
 	DefaultMaxLogs = 200
 	// DefaultProcessTimeout bounds each process-runtime RPC call.
@@ -81,6 +87,9 @@ func IsEnabled(dir, name string) bool
 
 func Lint(dir string) (Manifest, []Diagnostic, error)
     Lint validates the manifest and entry file in dir.
+
+func LoggerHint(m Manifest) (level, format string)
+    LoggerHint returns validated manifest logger hints (level, format).
 
 func ManifestPath(dir string) string
     ManifestPath returns the manifest path in dir (YAML default, JSON second).
@@ -197,6 +206,9 @@ type LuaCapabilities struct {
 	StorageGet func(key string) (any, bool, error)
 	StorageSet func(key string, value any) error
 
+	// Log accepts one validated structured extension log record.
+	Log func(level, message string, fields map[string]any) error
+
 	// EmitEvent emits an internal extension event.
 	EmitEvent func(name string, payload any) error
 }
@@ -298,6 +310,9 @@ type Manifest struct {
 
 	// Config defines typed extension settings, not host configuration.
 	Config SettingSchema `yaml:"config,omitempty" json:"config,omitempty"`
+
+	// Logger holds optional manifest logger hints (level, format); user settings win.
+	Logger map[string]any `yaml:"logger,omitempty" json:"logger,omitempty"`
 
 	// Permissions lists explicit capabilities (default deny).
 	Permissions map[string]any `yaml:"permissions,omitempty" json:"permissions,omitempty"`

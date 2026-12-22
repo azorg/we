@@ -19,6 +19,7 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
+	welog "github.com/azorg/we/internal/log"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
 )
@@ -477,6 +478,15 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		return nil, errors.New("extensions: cannot load declared tool_call_before filter or request appender")
 	}
 	userCfg, userErr := config.Load("")
+	logAgentDir := config.Default().EffectiveAgentDir()
+	if userErr == nil {
+		logAgentDir = userCfg.EffectiveAgentDir()
+	}
+	logCfg, _, logErr := welog.LoadConfig(logAgentDir)
+	if logErr != nil {
+		warnings = append(warnings, fmt.Sprintf("logger config ignored: %v", logErr))
+		logCfg = welog.Config{}
+	}
 	counts := map[string]int{}
 	for _, it := range infoList {
 		counts[it.Name]++
@@ -520,6 +530,14 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 				// A project copy must not reach legacy settings by reusing the installed name.
 				caps.StorageGet = nil
 				caps.StorageSet = nil
+			}
+			if m.Permissions["log"] == true && counts[m.Name] == 1 && installedSettings(logAgentDir, it.Path, m) {
+				sink, sinkErr := newExtensionLogSink(logAgentDir, m, logCfg, host.sessionID)
+				if sinkErr != nil {
+					warnings = append(warnings, fmt.Sprintf("extension %q logger: %v", m.Name, sinkErr))
+				} else {
+					caps.Log = sink.Log
+				}
 			}
 			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps, SettingsDir: settingsDir})
 			if err != nil && (filter || appender) {

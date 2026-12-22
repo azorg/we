@@ -681,6 +681,17 @@ func (h *extHost) agentSpawn(ctx context.Context, role, prompt string, opts map[
 	return map[string]any{"role": role, "result": out}, nil
 }
 
+// sessionID returns the active session identifier (empty when unavailable).
+func (h *extHost) sessionID() string {
+	if h == nil || h.session == nil {
+		return ""
+	}
+	if s := h.session(); s != nil {
+		return s.Header.ID
+	}
+	return ""
+}
+
 func (h *extHost) sessionMessages() (any, error) {
 	if h == nil || h.session == nil {
 		return []any{}, nil

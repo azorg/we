@@ -2,6 +2,105 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <lua53-logging> — проект ADR-0053: журналы Lua через логгер хоста
+
+- Основание: указание Автора «Продолжай» после уточнения маршрутизации
+  журналов; ADR-0053 остаётся на согласовании (`D-168`).
+- `internal/log`: `logger.yaml|json` (`core`, `rotation`,
+  `extensions.defaults`/`overrides`), строгий разбор и проверка; `Multi`
+  для нескольких приёмников; без файла сохранены `stderr`/`WE_LOG_FILE`.
+- `internal/log/rotating.go`: ленивый писатель, 0700/0600, отказ от
+  симлинков, ротация по размеру/возрасту/числу, межпроцессная блокировка
+  `flock` и `LockFileEx`, общий предел `~/.we/logs` 100 МБ
+  (`rotation.max-total-mb`, глобальный).
+- `pkg/ext`: `Manifest.Logger` (подсказки `info`/`warn`/`error`, `logfmt`/`json`),
+  `permissions.log`, `we.logger.flood/trace/debug/info/warn/error(message, fields?)`
+  с лимитами; `we.log`/`log`/`print` не изменены.
+- `internal/cmd`: `extLogSink` для установленного расширения (однозначное
+  имя, путь `~/.we/ext/<name>`, без симлинков), файл
+  `<agentDir>/logs/ext/<name>.log` лениво, доверенные поля, `ext.`-префикс,
+  удаление чувствительных имён, маскирование redaction, очистка управляющих
+  символов, лимит 100 записей/с (запас 200); сбой записи не прерывает Lua.
+- Документация: `SPEC-B`, `SPEC-D` `REQ-056`, `SPEC-Q` `AC-EXT-08`,
+  `TRACE-MAP`/`TRACE`, `doc/manual/extensions.{ru,en}.md`, `ROADMAP.md`,
+  план 0101, ADR-0053/README, `D-168`, `STATE`.
+- Проверки: `go test -race ./internal/log ./pkg/ext` PASS;
+  `go test ./internal/cmd -run 'ExtensionLog|ConfiguredLogger|Ext|Log'` PASS;
+  `make trace trace-check docs-i18n-check` PASS; `GOOS=windows go build
+  ./internal/log ./internal/cmd` PASS. Остаток: `request_id`, очередь для
+  сервера и подтверждение общего предела/политики потерь Автором. Push не
+  выполнялся (`D-07`).
+## 2026-12-23 (AI-ассистент) <td020> — TD-020 ЗАКРЫТ: копирование промпта субагента и закрытая история вкладок (`D-167`)
+
+- Основание — указание Автора «Давай закрывать тех.долг» (очередь FIFO
+  `doc/ai/debt/TECH-DEBT.md`, первый пункт `TD-020`); решение Автора по
+  объёму — вариант C' (только TUI; исследование
+  `doc/ai/research/0025.subagent-observation-compare.md` §4), записано
+  `D-167`.
+- Достроено из незакоммиченной работы предыдущей сессии (правки в
+  `internal/tui`/`internal/config` в индексе включались как есть, `D-08`):
+  - `app.subagent.copyPrompt` (умолч. `Alt+C`, переназначаемо, описание
+    `copy subagent prompt (alt+c)`): копирует маскированный
+    `SubagentInfo.Prompt` задания субагента цепочкой clipboard, что и
+    `app.message.copy` (системная утилита/OSC 52); цель — открытая вкладка
+    наблюдения или выбранный элемент пикера «Субагенты» (включая закрытую
+    историю); сообщения `copied subagent prompt`
+    (`copied subagent prompt (OSC 52)`), `copy: no subagent selected`,
+    `copy: subagent prompt is empty`, `copy: clipboard copy is available in
+    TUI raw mode; use /export in line mode`, `copy: <причина>`; в пикере —
+    уведомление панели (`pickerNotice`); `editor.go`: `s.keyAction(key)`
+    вынесено из `handleKeyName`;
+  - закрытая история вкладок в памяти TUI хода: `closed`/`closedSeq`,
+    `activeSubagentIDs`/`activeSubagentCount`/`hasSubagentTabs`,
+    `subagentDisplayStatus` (`closed`, `muted`), `closeSubagentTab` помечает
+    запись (не удаляет), `removeSubagentIDs`/`dropClosedSubagent`,
+    `trimClosedSubagentHistory` (≤32 записей, старые вытесняются),
+    `closeActiveSubagentTab` на открытой закрытой записи удаляет её из
+    истории; бейдж `sub:`/нумерация вкладок/полоса — по активным вкладкам,
+    `resetSubagents` сбрасывает `subClosedSeq`;
+  - `internal/config/keybindings.go`: новое действие
+    `app.subagent.copyPrompt` (умолч. `alt+c`) — строка
+    `doc/ai/qa/CONFIG-INVARIANT-AUDIT.tsv` (279 строк, гейт PASS).
+- Нормы и документация: `REQ-TUI-036` обновлён и новый `REQ-TUI-043`
+  (`doc/SPEC/SPEC.md`); `SPEC-T` §2.1.9 а/б/в/е/з и список клавиш
+  субагентов; `AC-TUI-04` (`SPEC-Q`); `TRACE-MAP.tsv`/`TRACE.tsv`
+  (`make trace` — 281 строка); руководства RU/EN (`doc/manual/manual.ru.md`
+  / `manual.en.md`: раздел субагентов, пикер, таблица клавиш); `D-167`
+  (`DECISIONS.md`); протокол `doc/ai/qa/0069.subagent-copy-closed-history.md`;
+  `doc/ai/qa/TUI-CHECKS.tsv` (`UI-090` новая, `UI-058` уточнена).
+- Тесты: unit `TestSubagentCopyPromptAction`, `TestSubagentClosedTabHistory`,
+  `TestSubagentClosedHistoryCap`, `TestSubagentCloseFinishedTabs`,
+  `TestSubagentObservationTabKeyHintAndMouseClose`,
+  `TestSubagentKeybindingDefaults` — PASS (`go test ./internal/tui
+  ./internal/config -count=1`); tmux `UI-090` новая (Alt+C в наблюдении
+  пишет `first task` в clipboard; после Alt+W закрытая s1 исчезает из
+  полосы и бейджа `sub:1/1`, пикер `subagents> 1/2` показывает
+  `s1 helper  closed`, Enter открывает read-only с `status:closed` и
+  сохранённым `SUB1-DONE`, Alt+W удаляет запись из истории) и обновлённая
+  `UI-058` (пикер с закрытой историей, выбор s2 цифрой `2` + Enter;
+  running-вкладка не закрывается) — `python3 scripts/tui-tmux-test.py
+  --bin bin/we --out build/tui-tmux` — 79/79 PASS; попутно
+  `UI-075` (порядок `/redaction` completion) исправлен параллельной
+  сессией (`3428295`).
+- Техдолг: `TD-020` → ЗАКРЫТ 2026-12-23 с доказательством; сводка
+  перегенерирована (`debt_check.py --update`): активно 4 (было 5), очередь
+  `TD-024, TD-026, TD-013, TD-021`; `debt-check` по-прежнему с красным
+  флагом `DB-04` (`TD-024` заблокирован; 4 > 3).
+- Попутно закоммичен остаток `D-156` (решение и доки были в дереве ранее,
+  код — в индексе): `56b4a53` — `make install` кладёт
+  `we-mcp-firefox`/`we-mcp-chromium` в `share/we/mcp` (`MCPDIR`),
+  `pkg/mcp.ResolveCommand` ищет имя команды в `PATH` → `~/.we/mcp` →
+  `share/we/mcp`; README `pkg/mcp`, README расширений firefox/chromium,
+  руководства extensions RU/EN.
+- Остаток: вне объёма `TD-020` (`D-167`) — «редактирование»/follow-up
+  промпта субагенту (противоречит read-only, `REQ-TUI-032`, ADR-0026
+  §3.3) и отмена running-субагента (нужен контракт `core`: реестр
+  `id → cancel`, статус `aborted`, события/аудит, UI с подтверждением —
+  отдельный ADR/план); персистентная история между сессиями — отдельный
+  ADR/план (`0025` §4.3). Не долг.
+- Push не выполнялся (после закрытия пункта — по договорённости
+  `commit && push`).
+
 ## 2026-12-23 (AI-ассистент) <terminal-panic-restore> — BUG 0093: паника в фоновой горутине; гейты glossary/FEATURES.pdf
 
 - BUG 0093 (остаток 0091/0092): `internal/core/panic_hook.go` —

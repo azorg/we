@@ -50,6 +50,7 @@ we ext list
 | `description` | да | Строка или отображение `{ru: ..., en: ...}` |
 | `entry` | да | Файл входа относительно каталога расширения |
 | `permissions` | нет | Явная карта возможностей (deny by default) |
+| `logger` | нет | Подсказки журнала `level` (`info`/`warn`/`error`) и `format` (`logfmt`/`json`) |
 | `provides` | нет | Объявленные tools, commands, hooks, providers и renderers |
 | `flags` | нет | Длинные CLI-флаги, регистрируемые расширением |
 
@@ -74,6 +75,7 @@ permissions:
   model: true
   agent: [worker]
   storage: true
+  log: true
 provides:
   tools: [mytool_echo]
   commands: [mytool_info]
@@ -137,6 +139,7 @@ permissions:
 | Команды | `we.exec.run(command, args)` | команды `permissions.exec` |
 | Секреты | `we.secrets.get(name)` | имена окружения `permissions.secrets` |
 | Интроспекция | `we.permission(name)`, `we.log(...)`, `json.encode/decode` | песочница логов и JSON-помощники |
+| Логирование | `we.logger.flood/trace/debug/info/warn/error(message, fields)` | `permissions.log: true`; файл `~/.we/logs/ext/<name>.log`, маскирование |
 | UI | `we.ui.notify`, `setStatus`, `setWidget`, `setHeader`, `setFooter`, `setWorkingMessage`, `setWorkingIndicator`, `setHiddenThinkingLabel`, `select`, `confirm`, `input`, `editor` | необязательный TUI UI-мост; диалоги требуют raw-режим TUI |
 
 Lua-расширения получают эти помощники в `we` и глобальные функции
@@ -391,6 +394,47 @@ we ext config beep --unset volume
 Проектные и внешние копии, `ext test` и `ext invoke` используют временные
 параметры. Корректная громкость из `beep.json` действует до первой записи
 или сброса. Сброс возвращает 65536.
+
+#### Журналирование
+
+`we.logger.flood/trace/debug/info/warn/error(message, fields?)` передаёт
+структурную запись хосту. Нужно `permissions.log: true`. Сообщение — строка
+до 4096 байт; `fields` — плоская таблица до 32 полей со строковыми, числовыми
+или логическими значениями. Ключ начинается с латинской буквы или `_`, далее
+допустимы буквы, цифры, точки, дефисы и `_`, длина до 64; строка значения —
+до 1024 байт. Нарушение или отсутствие права — ошибка Lua. Прежние `we.log`,
+`log` и `print` остаются буфером памяти и не пишут в файл.
+
+Хост добавляет `extension`, `runtime`, `session_id`, а поля расширения — с
+префиксом `ext.`. Чувствительные имена полей (`password`, `token`, `secret`,
+`api_key`, `authorization`, `cookie`, `header`, `body` и подобные) удаляются;
+сообщение и строки маскируются встроенным redaction и очищаются от управляющих
+символов. Сбой записи не прерывает работу расширения. Установленное расширение
+с правом пишет в `~/.we/logs/ext/NAME.log` при первой разрешённой записи:
+каталог 0700, файл 0600, без симлинков, ротация 10 МБ / 10 дней / 5 архивов,
+общий предел `~/.we/logs` 100 МБ. Записи ограничены 100 в секунду (запас 200);
+лишние отбрасываются. Неоднозначные имена и внешние копии этот файл не
+используют; `ext test` и `luatest` журнал не создают.
+
+```yaml
+# ~/.we/logger.yaml
+core:
+  stderr: warn
+  file: {enabled: true, level: debug, format: logfmt}
+rotation: {max-size-mb: 10, max-age-days: 10, max-backups: 5, max-total-mb: 100}
+extensions:
+  defaults: {enabled: true, level: info, format: logfmt}
+  overrides:
+    webhook: {level: debug, format: json}
+    beep: {enabled: false}
+```
+
+Порядок полей: встроенные значения → подсказки манифеста `logger` (`level`
+только `info`/`warn`/`error`, `format` — `logfmt`/`json`) → `defaults` →
+`overrides`. Только пользователь включает `debug`/`trace`/`flood`, меняет
+ротацию и отключает вывод; `max-total-mb` действует на весь `~/.we/logs`.
+Без `logger.yaml` ядро пишет в `stderr` как прежде, а `WE_LOG_FILE` заменяет
+его файлом. Для сервера используйте шаблон маршрута вместо фактического пути.
 
 #### Стандарт кодирования Lua
 

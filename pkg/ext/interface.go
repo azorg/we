@@ -2,6 +2,8 @@
 
 package ext
 
+import "strings"
+
 // Manifest is the extension manifest (manifest.yaml|json).
 type Manifest struct {
 	// Name is the extension identifier.
@@ -24,6 +26,9 @@ type Manifest struct {
 
 	// Config defines typed extension settings, not host configuration.
 	Config SettingSchema `yaml:"config,omitempty" json:"config,omitempty"`
+
+	// Logger holds optional manifest logger hints (level, format); user settings win.
+	Logger map[string]any `yaml:"logger,omitempty" json:"logger,omitempty"`
 
 	// Permissions lists explicit capabilities (default deny).
 	Permissions map[string]any `yaml:"permissions,omitempty" json:"permissions,omitempty"`
@@ -50,6 +55,16 @@ type Info struct {
 	Valid     bool   `json:"valid"`
 	Entry     string `json:"entry,omitempty"`
 	ErrorText string `json:"error,omitempty"`
+}
+
+// LoggerHint returns validated manifest logger hints (level, format).
+func LoggerHint(m Manifest) (level, format string) {
+	if m.Logger == nil {
+		return "", ""
+	}
+	lv, _ := m.Logger["level"].(string)
+	fm, _ := m.Logger["format"].(string)
+	return strings.ToLower(strings.TrimSpace(lv)), strings.ToLower(strings.TrimSpace(fm))
 }
 
 // EOF: "interface.go"

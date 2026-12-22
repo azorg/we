@@ -19,6 +19,7 @@ import "github.com/azorg/we/pkg/ext"
 - [func InstallWithOptions](#InstallWithOptions)
 - [func IsEnabled](#IsEnabled)
 - [func Lint](#Lint)
+- [func LoggerHint](#LoggerHint)
 - [func ManifestPath](#ManifestPath)
 - [func ManifestProvides](#ManifestProvides)
 - [func New](#New)
@@ -91,6 +92,10 @@ import "github.com/azorg/we/pkg/ext"
 <a name="DefaultTimeout"></a>
 <a name="DefaultMaxScriptBytes"></a>
 <a name="DefaultMaxResultBytes"></a>
+<a name="DefaultMaxLogMessageBytes"></a>
+<a name="DefaultMaxLogFields"></a>
+<a name="DefaultMaxLogFieldKeyBytes"></a>
+<a name="DefaultMaxLogFieldValueBytes"></a>
 <a name="DefaultMaxLogs"></a>
 <a name="DefaultProcessTimeout"></a>
 <a name="DefaultCloseTimeout"></a>
@@ -112,6 +117,12 @@ const (
 	DefaultMaxScriptBytes = 1 << 20
 	// DefaultMaxResultBytes limits values returned by extensions.
 	DefaultMaxResultBytes = 1 << 20
+	// DefaultMaxLogMessageBytes, DefaultMaxLogFields and the field bounds limit
+	// records sent through we.logger.
+	DefaultMaxLogMessageBytes    = 4096
+	DefaultMaxLogFields          = 32
+	DefaultMaxLogFieldKeyBytes   = 64
+	DefaultMaxLogFieldValueBytes = 1024
 	// DefaultMaxLogs caps retained extension log lines.
 	DefaultMaxLogs = 200
 	// DefaultProcessTimeout bounds each process-runtime RPC call.
@@ -219,7 +230,7 @@ func GenerateSigningKey() (privPEM, pubPEM []byte, fingerprint string, err error
 ```
 
 <a name="HasToolFilter"></a>
-## func [HasToolFilter](<lua.go#L126-L136>)
+## func [HasToolFilter](<lua.go#L129-L139>)
 
 HasToolFilter reports explicit manifest opt-in, independent of register().
 
@@ -267,12 +278,21 @@ func IsEnabled(dir, name string) bool
 ```
 
 <a name="Lint"></a>
-## func [Lint](<ext.go#L229-L248>)
+## func [Lint](<ext.go#L253-L272>)
 
 Lint validates the manifest and entry file in dir.
 
 ```go
 func Lint(dir string) (Manifest, []Diagnostic, error)
+```
+
+<a name="LoggerHint"></a>
+## func [LoggerHint](<interface.go#L61-L68>)
+
+LoggerHint returns validated manifest logger hints (level, format).
+
+```go
+func LoggerHint(m Manifest) (level, format string)
 ```
 
 <a name="ManifestPath"></a>
@@ -295,7 +315,7 @@ func ManifestProvides(m Manifest, key string) []any
 ```
 
 <a name="New"></a>
-## func [New](<ext.go#L251-L492>)
+## func [New](<ext.go#L275-L516>)
 
 New scaffolds a new extension directory with manifest, entry and README.
 
@@ -400,7 +420,7 @@ func ValidateSkill(path string) (Skill, []Diagnostic, error)
 ```
 
 <a name="Diagnostic"></a>
-## type [Diagnostic](<interface.go#L39-L42>)
+## type [Diagnostic](<interface.go#L44-L47>)
 
 Diagnostic is one lint/validation message.
 
@@ -412,7 +432,7 @@ type Diagnostic struct {
 ```
 
 <a name="Validate"></a>
-### func [Validate](<ext.go#L89-L139>)
+### func [Validate](<ext.go#L89-L163>)
 
 Validate checks manifest fields and permission safety (deny-by-default).
 
@@ -442,7 +462,7 @@ func LoadState(dir string) (ExtensionState, error)
 ```
 
 <a name="Info"></a>
-## type [Info](<interface.go#L45-L53>)
+## type [Info](<interface.go#L50-L58>)
 
 Info describes a discovered extension.
 
@@ -459,7 +479,7 @@ type Info struct {
 ```
 
 <a name="List"></a>
-### func [List](<ext.go#L495-L538>)
+### func [List](<ext.go#L519-L562>)
 
 List discovers extensions in roots (directories containing manifest.yaml/json).
 
@@ -480,7 +500,7 @@ type InstallOptions struct {
 ```
 
 <a name="LuaCapabilities"></a>
-## type [LuaCapabilities](<lua.go#L53-L81>)
+## type [LuaCapabilities](<lua.go#L53-L84>)
 
 LuaCapabilities is the host-side capability contract exposed to Lua
 extensions (SPEC-D 5.2). All calls are checked against manifest permissions
@@ -512,6 +532,9 @@ type LuaCapabilities struct {
 	// StorageGet/StorageSet persist per-extension storage values.
 	StorageGet func(key string) (any, bool, error)
 	StorageSet func(key string, value any) error
+
+	// Log accepts one validated structured extension log record.
+	Log func(level, message string, fields map[string]any) error
 
 	// EmitEvent emits an internal extension event.
 	EmitEvent func(name string, payload any) error
@@ -554,7 +577,7 @@ type LuaOptions struct {
 ```
 
 <a name="LuaRuntime"></a>
-## type [LuaRuntime](<lua.go#L100-L123>)
+## type [LuaRuntime](<lua.go#L103-L126>)
 
 LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
 deny-by-default environment (no os/io/package/dofile/loadfile).
@@ -587,7 +610,7 @@ type LuaRuntime struct {
 ```
 
 <a name="StartLua"></a>
-### func [StartLua](<lua.go#L286-L342>)
+### func [StartLua](<lua.go#L289-L345>)
 
 StartLua launches a Lua extension from its manifest entry.
 
@@ -596,7 +619,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L1742-L1749>)
+### func (*LuaRuntime) [Close](<lua.go#L1746-L1753>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -605,7 +628,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L1684-L1705>)
+### func (*LuaRuntime) [Event](<lua.go#L1688-L1709>)
 
 Event invokes registered event handlers and event(name, payload) if present.
 Handler errors are collected without preventing remaining handlers from running.
@@ -615,7 +638,7 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
 ```
 
 <a name="LuaRuntime.FilterToolCall"></a>
-### func (*LuaRuntime) [FilterToolCall](<lua.go#L140-L177>)
+### func (*LuaRuntime) [FilterToolCall](<lua.go#L143-L180>)
 
 FilterToolCall runs the decision function under the VM lock. An empty
 action means failure; VM diagnostics never become tool results.
@@ -625,7 +648,7 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 ```
 
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L1622-L1680>)
+### func (*LuaRuntime) [Invoke](<lua.go#L1626-L1684>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -634,7 +657,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L1719-L1723>)
+### func (*LuaRuntime) [Logs](<lua.go#L1723-L1727>)
 
 Logs returns retained extension log lines.
 
@@ -643,7 +666,7 @@ func (r *LuaRuntime) Logs() []string
 ```
 
 <a name="LuaRuntime.Register"></a>
-### func (*LuaRuntime) [Register](<lua.go#L1582-L1619>)
+### func (*LuaRuntime) [Register](<lua.go#L1586-L1623>)
 
 Register calls the script's register() function if present and merges
 registrations collected via global register* helpers.
@@ -653,7 +676,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L1708-L1716>)
+### func (*LuaRuntime) [Reload](<lua.go#L1712-L1720>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -662,7 +685,7 @@ func (r *LuaRuntime) Reload(ctx context.Context) error
 ```
 
 <a name="LuaRuntime.RequestAppend"></a>
-### func (*LuaRuntime) [RequestAppend](<lua.go#L207-L244>)
+### func (*LuaRuntime) [RequestAppend](<lua.go#L210-L247>)
 
 RequestAppend evaluates a permitted stage against an isolated metadata table.
 The host never interprets a result as a message, command or tool descriptor.
@@ -672,7 +695,7 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
 ```
 
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L1726-L1739>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L1730-L1743>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 
@@ -681,7 +704,7 @@ func (r *LuaRuntime) Shutdown(ctx context.Context) error
 ```
 
 <a name="Manifest"></a>
-## type [Manifest](<interface.go#L6-L36>)
+## type [Manifest](<interface.go#L8-L41>)
 
 Manifest is the extension manifest (manifest.yaml|json).
 
@@ -707,6 +730,9 @@ type Manifest struct {
 
 	// Config defines typed extension settings, not host configuration.
 	Config SettingSchema `yaml:"config,omitempty" json:"config,omitempty"`
+
+	// Logger holds optional manifest logger hints (level, format); user settings win.
+	Logger map[string]any `yaml:"logger,omitempty" json:"logger,omitempty"`
 
 	// Permissions lists explicit capabilities (default deny).
 	Permissions map[string]any `yaml:"permissions,omitempty" json:"permissions,omitempty"`
@@ -1064,7 +1090,7 @@ func LoadSkills(roots ...string) []Skill
 ```
 
 <a name="UI"></a>
-## type [UI](<lua.go#L84-L96>)
+## type [UI](<lua.go#L87-L99>)
 
 UI is the optional UI capability contract exposed to extensions.
 

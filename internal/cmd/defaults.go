@@ -45,6 +45,9 @@ const (
 	DefaultExtensionMaxResponseBytes = 1 << 20
 	// DefaultExtensionEventQueue bounds queued events.emit deliveries.
 	DefaultExtensionEventQueue = 64
+	// DefaultExtensionLogRate and DefaultExtensionLogBurst bound we.logger records.
+	DefaultExtensionLogRate  = 100
+	DefaultExtensionLogBurst = 200
 	// DefaultInputFileLimit bounds an explicit text attachment read.
 	DefaultInputFileLimit = 256 * 1024
 	// DefaultRPCScannerInitialBytes and DefaultRPCScannerMaxBytes bound RPC lines.

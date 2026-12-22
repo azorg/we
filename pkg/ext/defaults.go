@@ -14,6 +14,12 @@ const (
 	DefaultMaxScriptBytes = 1 << 20
 	// DefaultMaxResultBytes limits values returned by extensions.
 	DefaultMaxResultBytes = 1 << 20
+	// DefaultMaxLogMessageBytes, DefaultMaxLogFields and the field bounds limit
+	// records sent through we.logger.
+	DefaultMaxLogMessageBytes    = 4096
+	DefaultMaxLogFields          = 32
+	DefaultMaxLogFieldKeyBytes   = 64
+	DefaultMaxLogFieldValueBytes = 1024
 	// DefaultMaxLogs caps retained extension log lines.
 	DefaultMaxLogs = 200
 	// DefaultProcessTimeout bounds each process-runtime RPC call.

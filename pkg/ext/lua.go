@@ -76,6 +76,9 @@ type LuaCapabilities struct {
 	StorageGet func(key string) (any, bool, error)
 	StorageSet func(key string, value any) error
 
+	// Log accepts one validated structured extension log record.
+	Log func(level, message string, fields map[string]any) error
+
 	// EmitEvent emits an internal extension event.
 	EmitEvent func(name string, payload any) error
 }
@@ -470,6 +473,7 @@ func (r *LuaRuntime) installAPI() {
 		"session":  sessionTable,
 		"storage":  storageTable,
 		"settings": r.settingsTable(),
+		"logger":   r.loggerTable(),
 		"events":   eventsTable,
 	})
 

@@ -53,6 +53,12 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
   удалено;
 - extensions state: `~/.we/extensions.yaml` (JSON `extensions.json`;
   enabled-флаги по имени);
+- `~/.we/logger.yaml` (JSON `logger.json`; опционально) — настройки журналов
+  ядра и расширений (`core`, `rotation`, `extensions.defaults`/`overrides`),
+  см. SPEC-D `REQ-EXT-056`; без файла действуют прежние `stderr`/`WE_LOG_FILE`;
+- журналы (данные, не конфигурация): `~/.we/logs/we.log` и
+  `~/.we/logs/ext/<name>.log` с ротацией, каталоги 0700, файлы/архивы 0600,
+  общий предел `~/.we/logs`;
 - темы: `~/.we/themes/*.yaml` (JSON `*.json` — второй вариант);
 - данные/каталоги состояния (не файлы конфигурации): `~/.we/sessions/`,
   `~/.we/ext/<name>/`, `~/.we/keys/we-signing.key`, `~/.we/trusted-keys/`,

@@ -48,6 +48,7 @@ the second format). The manifest is validated by `we ext lint`.
 | `description` | yes | String or `{ru: ..., en: ...}` mapping |
 | `entry` | yes | Entry file relative to the extension directory |
 | `permissions` | no | Explicit capability map (deny by default) |
+| `logger` | no | Log hints `level` (`info`/`warn`/`error`) and `format` (`logfmt`/`json`) |
 | `provides` | no | Declared tools, commands, hooks, providers and renderers |
 | `flags` | no | Long CLI flags registered by the extension |
 
@@ -72,6 +73,7 @@ permissions:
   model: true
   agent: [worker]
   storage: true
+  log: true
 provides:
   tools: [mytool_echo]
   commands: [mytool_info]
@@ -134,6 +136,7 @@ offline/proxy/redaction rules, and errors or timeouts never crash the core.
 | Commands | `we.exec.run(command, args)` | `permissions.exec` commands |
 | Secrets | `we.secrets.get(name)` | `permissions.secrets` environment names |
 | Introspection | `we.permission(name)`, `we.log(...)`, `json.encode/decode` | sandbox logging and JSON helpers |
+| Logging | `we.logger.flood/trace/debug/info/warn/error(message, fields)` | `permissions.log: true`; file `~/.we/logs/ext/<name>.log`, masking |
 | UI | `we.ui.notify`, `setStatus`, `setWidget`, `setHeader`, `setFooter`, `setWorkingMessage`, `setWorkingIndicator`, `setHiddenThinkingLabel`, `select`, `confirm`, `input`, `editor` | optional TUI UI bridge; dialogs require raw TUI mode |
 
 Lua extensions receive these helpers under `we` plus the global registration
@@ -386,6 +389,49 @@ ambiguous names are rejected. Overrides go in `~/.we/ext-config/NAME.yaml`
 (or an existing JSON file), separate from `we.storage`. Project and external
 path copies, `ext test` and `ext invoke` use temporary settings. A valid legacy
 `beep.json` volume applies until the first set or reset. Reset restores 65536.
+
+#### Logging
+
+`we.logger.flood/trace/debug/info/warn/error(message, fields?)` sends one
+structured record to the host. It requires `permissions.log: true`. The
+message is a string up to 4096 bytes; `fields` is a flat table of up to 32
+string, number or boolean values. A key starts with a Latin letter or `_`,
+continues with letters, digits, dots, hyphens or `_` and is at most 64
+characters; a string value is at most 1024 bytes. Invalid input or missing
+permission raises a Lua error. The older `we.log`, `log` and `print` remain an
+in-memory buffer and never write files.
+
+The host adds `extension`, `runtime` and `session_id`, and prefixes extension
+fields with `ext.`. Sensitive field names (`password`, `token`, `secret`,
+`api_key`, `authorization`, `cookie`, `header`, `body` and similar) are
+dropped; the message and strings are masked by built-in redaction and control
+characters are removed. A write failure never interrupts the extension. An
+installed extension with the permission writes to `~/.we/logs/ext/NAME.log` on
+its first allowed record: directory 0700, file 0600, no symlinks, rotation
+10 MB / 10 days / 5 backups, and a shared `~/.we/logs` budget of 100 MB.
+Records are limited to 100 per second (burst 200); excess records are dropped.
+Ambiguous names and external copies do not use that file; `ext test` and
+`luatest` create no log.
+
+```yaml
+# ~/.we/logger.yaml
+core:
+  stderr: warn
+  file: {enabled: true, level: debug, format: logfmt}
+rotation: {max-size-mb: 10, max-age-days: 10, max-backups: 5, max-total-mb: 100}
+extensions:
+  defaults: {enabled: true, level: info, format: logfmt}
+  overrides:
+    webhook: {level: debug, format: json}
+    beep: {enabled: false}
+```
+
+Field precedence: built-in values → manifest `logger` hints (`level` only
+`info`/`warn`/`error`, `format` `logfmt`/`json`) → `defaults` → `overrides`.
+Only the user enables `debug`/`trace`/`flood`, changes rotation or disables
+output; `max-total-mb` applies to all of `~/.we/logs`. Without `logger.yaml`
+the core logs to `stderr` as before, and `WE_LOG_FILE` replaces it with a file.
+For a server, log a route template instead of the actual path.
 
 #### Lua coding standard
 
