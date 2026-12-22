@@ -515,7 +515,7 @@ func wrapEditorLine(input []rune, lineStart, lineEnd, width int) []editorVisualR
 		return []editorVisualRow{{start: lineStart, end: lineEnd}}
 	}
 	var rows []editorVisualRow
-	for _, part := range linewrap.Split(line, width, markdown.RuneWidth, nil) {
+	for _, part := range linewrap.Split(line, width, nil) {
 		end := lineStart + utf8.RuneCountInString(part)
 		rows = append(rows, editorVisualRow{start: lineStart, end: end})
 		lineStart = end

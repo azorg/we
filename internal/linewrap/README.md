@@ -15,17 +15,16 @@ Package linewrap chooses terminal line breaks without changing source text.
 - [func Split](#Split)
 
 <a name="Next"></a>
-## func [Next](<split.go#L35-L51>)
+## func [Next](<split.go#L21-L31>)
 
-Next returns the end offset and cell count of one indivisible unit.
-It groups common marks, emoji modifiers, ZWJ sequences and flag pairs.
+Next returns the byte length and cell count of the first plain grapheme.
 
 ```go
-func Next(s string, cells func(rune) int) (int, int)
+func Next(s string) (int, int)
 ```
 
 <a name="Space"></a>
-## func [Space](<split.go#L13-L15>)
+## func [Space](<split.go#L16-L18>)
 
 Space reports a removable word separator, excluding non-breaking spaces.
 
@@ -34,13 +33,14 @@ func Space(r rune) bool
 ```
 
 <a name="Split"></a>
-## func [Split](<split.go#L56-L95>)
+## func [Split](<split.go#L37-L99>)
 
 Split returns contiguous slices of one logical line. A nil escape scanner
-selects lossless editor mode; display mode may consume a boundary space
-beyond the margin, which the caller trims before painting.
+selects lossless editor mode; display mode can trim a separator at the margin.
+All offsets are absolute: even a forced break inside a long token retains
+the next Unicode break and the end of the current plain span.
 
 ```go
-func Split(s string, width int, cells func(rune) int, escape func(string, int) int) []string
+func Split(s string, width int, escape func(string, int) int) []string
 ```
 

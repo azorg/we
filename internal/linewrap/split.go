@@ -7,6 +7,9 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/clipperhouse/displaywidth"
+	"github.com/clipperhouse/uax14"
 )
 
 // Space reports a removable word separator, excluding non-breaking spaces.
@@ -14,82 +17,83 @@ func Space(r rune) bool {
 	return r != '\u00a0' && r != '\u202f' && r != '\u2007' && unicode.IsSpace(r)
 }
 
-func cjk(r rune) bool {
-	return unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul, unicode.Bopomofo)
-}
-
-func softBreak(a, b rune) bool {
-	if strings.ContainsRune("\u2060\u00a0\u202f\u2007", a) || strings.ContainsRune("\u2060\u00a0\u202f\u2007", b) {
-		return false
+// Next returns the byte length and cell count of the first plain grapheme.
+func Next(s string) (int, int) {
+	if len(s) == 0 {
+		return 0, 0
 	}
-	if unicode.Is(unicode.Ps, a) || unicode.In(b, unicode.Pe, unicode.Pf) || strings.ContainsRune("。，、！？：；.,!?;:", b) {
-		return false
+	if s[0] == '\t' {
+		return 1, 4
 	}
-	return a == '-' || a == '‐' || a == '\u200b' || cjk(a) || cjk(b)
-}
-
-func regional(r rune) bool { return r >= 0x1f1e6 && r <= 0x1f1ff }
-
-// Next returns the end offset and cell count of one indivisible unit.
-// It groups common marks, emoji modifiers, ZWJ sequences and flag pairs.
-func Next(s string, cells func(rune) int) (int, int) {
-	first, n := utf8.DecodeRuneInString(s)
-	w := cells(first)
-	prev := first
-	pair := regional(first)
-	for n < len(s) {
-		r, size := utf8.DecodeRuneInString(s[n:])
-		if !unicode.IsMark(r) && !(r >= 0x1f3fb && r <= 0x1f3ff) && r != '\u200d' && prev != '\u200d' && !(pair && regional(r)) {
-			break
-		}
-		w += cells(r)
-		n += size
-		prev = r
-		pair = false
-	}
-	return n, w
+	g := displaywidth.StringGraphemes(s)
+	g.Next()
+	return len(g.Value()), g.Width()
 }
 
 // Split returns contiguous slices of one logical line. A nil escape scanner
-// selects lossless editor mode; display mode may consume a boundary space
-// beyond the margin, which the caller trims before painting.
-func Split(s string, width int, cells func(rune) int, escape func(string, int) int) []string {
+// selects lossless editor mode; display mode can trim a separator at the margin.
+// All offsets are absolute: even a forced break inside a long token retains
+// the next Unicode break and the end of the current plain span.
+func Split(s string, width int, escape func(string, int) int) []string {
+	if width <= 0 || s == "" {
+		return []string{s}
+	}
 	var rows []string
-	for len(s) > 0 {
-		i, used, word, soft := 0, 0, 0, 0
-		var prev rune
-		for i < len(s) {
+	type position struct{ offset, cells int }
+	var start, word, soft position
+	total := 0
+	stop, bound := 0, 0
+	for i := 0; i < len(s); {
+		if i >= stop {
+			stop = len(s)
 			if escape != nil {
 				if n := escape(s, i); n > 0 {
-					i += n
+					stop = i + n
+					i = stop
 					continue
 				}
-			}
-			r, _ := utf8.DecodeRuneInString(s[i:])
-			n, w := Next(s[i:], cells)
-			if i > 0 && softBreak(prev, r) {
-				soft = i
-			}
-			if used > 0 && used+w > width {
-				switch {
-				case escape != nil && Space(r):
-					i += n
-				case word > 0:
-					i = word
-				case soft > 0:
-					i = soft
+				if j := strings.IndexByte(s[i:], 27); j >= 0 {
+					stop = i + max(j, 1)
 				}
-				break
 			}
-			used += w
-			i += n
-			prev = r
-			if Space(r) {
-				word = i
-			}
+			bound = i
 		}
-		rows = append(rows, s[:i])
-		s = s[i:]
+		if bound <= i {
+			advance, _ := uax14.NextBreak(s[i:stop])
+			bound = i + advance
+		}
+		r, _ := utf8.DecodeRuneInString(s[i:stop])
+		n, w := Next(s[i:stop])
+		space := Space(r)
+		// Breaks retain absolute columns so a move back to a word boundary
+		// never requires rescanning its continuation.
+		if escape != nil && space && total+w-start.cells > width {
+			i += n
+			total += w
+			rows = append(rows, s[start.offset:i])
+			start = position{i, total}
+			continue
+		}
+		for total > start.cells && total+w-start.cells > width {
+			cut := position{i, total}
+			if word.offset > start.offset {
+				cut = word
+			} else if soft.offset > start.offset {
+				cut = soft
+			}
+			rows = append(rows, s[start.offset:cut.offset])
+			start = cut
+		}
+		i += n
+		total += w
+		if space {
+			word = position{i, total}
+		} else if i == bound && i < stop {
+			soft = position{i, total}
+		}
+	}
+	if start.offset < len(s) {
+		rows = append(rows, s[start.offset:])
 	}
 	return rows
 }

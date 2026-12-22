@@ -69,20 +69,17 @@ func RenderInlineMath(text string, width int) string
     TUI user prompts use it to show math while keeping the `> ` prompt format.
 
 func RuneWidth(r rune) int
-    RuneWidth returns the display cell width of one rune: 0 for combining and
-    format controls, 2 for East Asian wide/emoji, 4 for tab, otherwise 1.
+    RuneWidth measures an isolated rune. Use VisibleWidth for complete strings.
 
 func Truncate(s string, width int) string
-    Truncate cuts a styled line to at most width visible runes, preserving ANSI
-    SGR/OSC sequences and appending a reset if any SGR escape was emitted.
+    Truncate limits a styled line to complete graphemes within the cell budget.
 
 func VisibleWidth(s string) int
-    VisibleWidth returns the display width of a line ignoring ANSI SGR and OSC
-    escape sequences.
+    VisibleWidth returns the display width in terminal cells, excluding CSI and
+    OSC.
 
 func Wrap(s string, width int) []string
-    Wrap splits text at word boundaries, then Unicode break opportunities,
-    keeping common combining and emoji sequences intact even on narrow lines.
+    Wrap splits styled text at word and Unicode boundaries in terminal cells.
 
 
 TYPES

@@ -127,40 +127,36 @@ func RenderInlineMath(text string, width int) string
 ```
 
 <a name="RuneWidth"></a>
-## func [RuneWidth](<width.go#L23-L51>)
+## func [RuneWidth](<width.go#L22>)
 
-RuneWidth returns the display cell width of one rune: 0 for combining and
-format controls, 2 for East Asian wide/emoji, 4 for tab, otherwise 1.
+RuneWidth measures an isolated rune. Use VisibleWidth for complete strings.
 
 ```go
 func RuneWidth(r rune) int
 ```
 
 <a name="Truncate"></a>
-## func [Truncate](<render.go#L453-L486>)
+## func [Truncate](<render.go#L408>)
 
-Truncate cuts a styled line to at most width visible runes, preserving
-ANSI SGR/OSC sequences and appending a reset if any SGR escape was emitted.
+Truncate limits a styled line to complete graphemes within the cell budget.
 
 ```go
 func Truncate(s string, width int) string
 ```
 
 <a name="VisibleWidth"></a>
-## func [VisibleWidth](<render.go#L434-L449>)
+## func [VisibleWidth](<render.go#L405>)
 
-VisibleWidth returns the display width of a line ignoring ANSI SGR and OSC
-escape sequences.
+VisibleWidth returns the display width in terminal cells, excluding CSI and OSC.
 
 ```go
 func VisibleWidth(s string) int
 ```
 
 <a name="Wrap"></a>
-## func [Wrap](<wrap.go#L13-L36>)
+## func [Wrap](<wrap.go#L8>)
 
-Wrap splits text at word boundaries, then Unicode break opportunities,
-keeping common combining and emoji sequences intact even on narrow lines.
+Wrap splits styled text at word and Unicode boundaries in terminal cells.
 
 ```go
 func Wrap(s string, width int) []string

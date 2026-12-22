@@ -6,9 +6,9 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/azorg/we/pkg/diff"
+	"github.com/azorg/we/pkg/textwidth"
 )
 
 var (
@@ -401,88 +401,10 @@ func wrapStyled(text, sgr string, style Style) string {
 	return "\x1b[" + code + "m" + text + "\x1b[0m"
 }
 
-// escapeLen returns the byte length of a CSI or OSC escape sequence starting
-// at i, or zero when no complete sequence starts there.
-func escapeLen(s string, i int) int {
-	if i+1 >= len(s) || s[i] != 0x1b {
-		return 0
-	}
-	switch s[i+1] {
-	case '[':
-		j := i + 2
-		for j < len(s) {
-			if s[j] >= 0x40 && s[j] <= 0x7e {
-				return j - i + 1
-			}
-			j++
-		}
-	case ']':
-		for j := i + 2; j < len(s); j++ {
-			if s[j] == 0x07 {
-				return j - i + 1
-			}
-			if s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\' {
-				return j - i + 2
-			}
-		}
-	}
-	return 0
-}
+// VisibleWidth returns the display width in terminal cells, excluding CSI and OSC.
+func VisibleWidth(s string) int { return textwidth.Width(s) }
 
-// VisibleWidth returns the display width of a line ignoring ANSI SGR and OSC
-// escape sequences.
-func VisibleWidth(s string) int {
-	n := 0
-	for i := 0; i < len(s); {
-		if skip := escapeLen(s, i); skip > 0 {
-			i += skip
-			continue
-		}
-		r, size := utf8.DecodeRuneInString(s[i:])
-		if size == 0 {
-			size = 1
-		}
-		n += RuneWidth(r)
-		i += size
-	}
-	return n
-}
-
-// Truncate cuts a styled line to at most width visible runes, preserving
-// ANSI SGR/OSC sequences and appending a reset if any SGR escape was emitted.
-func Truncate(s string, width int) string {
-	if width <= 0 || VisibleWidth(s) <= width {
-		return s
-	}
-	var b strings.Builder
-	visible := 0
-	sawSGR := false
-	for i := 0; i < len(s); {
-		if skip := escapeLen(s, i); skip > 0 {
-			seq := s[i : i+skip]
-			b.WriteString(seq)
-			if strings.HasPrefix(seq, "\x1b[") {
-				sawSGR = true
-			}
-			i += skip
-			continue
-		}
-		r, size := utf8.DecodeRuneInString(s[i:])
-		if size == 0 {
-			size = 1
-		}
-		rw := RuneWidth(r)
-		if visible+rw > width {
-			break
-		}
-		b.WriteRune(r)
-		visible += rw
-		i += size
-	}
-	if sawSGR {
-		b.WriteString("\x1b[0m")
-	}
-	return b.String()
-}
+// Truncate limits a styled line to complete graphemes within the cell budget.
+func Truncate(s string, width int) string { return textwidth.Truncate(s, width) }
 
 // EOF: "render.go"

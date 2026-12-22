@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/azorg/we/internal/linewrap"
+	"github.com/azorg/we/pkg/textwidth"
 )
 
 type column struct{ natural, word, unit int }
@@ -15,12 +16,12 @@ type column struct{ natural, word, unit int }
 func (c *column) measure(s string) {
 	total, word := 0, 0
 	for len(s) > 0 {
-		if n := escapeLen(s, 0); n > 0 {
+		if n := textwidth.EscapeLen(s, 0); n > 0 {
 			s = s[n:]
 			continue
 		}
 		r, _ := utf8.DecodeRuneInString(s)
-		n, w := linewrap.Next(s, RuneWidth)
+		n, w := textwidth.Next(s)
 		c.unit = max(c.unit, w, 1)
 		total += w
 		if linewrap.Space(r) {
