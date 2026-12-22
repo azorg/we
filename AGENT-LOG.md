@@ -15,9 +15,9 @@
 - Redaction-сессия 3b: 45 прогонов `we` (5 задач × 3 повтора × 3 политики
   `send`/`mask`/`ask`); `send` 15/15 PASS, `mask` 15/15 PASS, `ask`
   10/15 PASS (`rc=0` 8/15; 7 обрывов fail-closed: `PATH` 4, `USER` 3).
-- Находки: ложные срабатывания redaction — `PATH` (JSON-экранированные
-  `\word\word`), `USER` (`@dataclass`), `GEO` (пары десятичных дробей);
-  заведён BUG `0075` (`doc/ai/bugs/0075.redaction-path-user-geo-false-positives.md`).
+- Находки: ложные срабатывания redaction — `USER` (`@dataclass`), `GEO`
+  (пары десятичных дробей), `CARD` (digit-run в hex-дампе `.pyc`),
+  backslash-`PATH` (экранированный код `\word\word`); заведён BUG `0075` (`doc/ai/bugs/0075.redaction-path-user-geo-false-positives.md`).
 - Остаток TD-018/S4 закрыт: A/B агента `we` (встроенный инструмент
   `idx` с инструкцией `AGENTS.md` против grep-базы, пилот `cterm`,
   3 вопроса × 3 повтора × 2 варианта = 18 прогонов): A 9/9 (по 1 вызову

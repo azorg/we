@@ -117,9 +117,9 @@ TD-027, TD-029, TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-0
   `WE_AGENT_DIR`; `send` 15/15 PASS, `mask` 15/15 PASS (оверхед
   12.1±4.7 шагов / 13 467±9 595 токенов на 02–05 против 10.1±6.7 /
   11 510±6 034), `ask` 10/15 PASS, `rc=0` 8/15 (7 обрывов fail-closed:
-  `PATH` 4, `USER` 3); ложные срабатывания `PATH` (JSON-экранированные
-  `\word\word`), `USER` (`@dataclass`), `GEO` (пары дробей) заведены как
-  BUG 0075; харнесс `scripts/bench-agents-suite.py` +=
+  `PATH` 4, `USER` 3); ложные срабатывания `USER` (`@dataclass`), `GEO` (пары дробей),
+  `CARD` (hex-дамп `.pyc`), backslash-`PATH`
+  (экранированный код `\word\word`) заведены как BUG 0075; харнесс `scripts/bench-agents-suite.py` +=
   `--we-agent-dir`/`--we-redaction-policy`; остаток TD-018/S4 (A/B
   агента `we` с инструментом `idx` против grep-базы) выполнен — протокол
   `doc/ai/qa/0055.workspace-index.md` §9 (A 9/9, B 8/9; выигрыш в
