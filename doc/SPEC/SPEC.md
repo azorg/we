@@ -1803,6 +1803,14 @@ pi/opencode/codewhale.
   свежесть — 100% без ручного шага; полнота — не ниже grep-базы. Проверка:
   `AC-IDX-001`, тесты `TestPerformanceGuards`, протокол
   `doc/ai/qa/0055.workspace-index.md` (замеры «до/после»).
+- `REQ-IDX-007 (MUST)` **Соответствие статических карт индекса.**
+  Карты `doc/ai/index/{PACKAGES,DOCS,README}.txt` MUST соответствовать
+  дереву; гейт `make index-check` (`tools/indexmaps`, `idx.CheckMaps`)
+  MUST сверять отрендеренные в памяти карты с файлами без записи,
+  игнорируя изменчивую строку заголовка (`# commit:`/`built:`), и
+  возвращать код 1 со списком устаревших/отсутствующих карт; гейт MUST
+  входить в `make check`. Проверка: `TestCheckMapsDetectsDrift`,
+  `TestCheckMapsFlow` (`tools/indexmaps`), `make index-check`.
 
 ### 4.8. Расширения (API — обязательно)
 

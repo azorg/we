@@ -276,6 +276,11 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   и git `HEAD`; отсутствие/устаревание/другой `schema_version`
   пересобирает индекс инкрементально автоматически (ручной `make index`
   нужен только для статических карт `doc/ai/index/`).
+- **Карты `doc/ai/index/`.** Статические карты MUST соответствовать
+  дереву: гейт `make index-check` (`tools/indexmaps` → `idx.CheckMaps`)
+  рендерит карты в памяти и сверяет их с файлами без записи, игнорируя
+  изменчивую строку заголовка `# commit:`/`built:`; расхождение — код 1
+  со списком файлов; гейт входит в `make check` (`REQ-IDX-007`).
 - **CLI.** `we idx build [--maps] | check | stats | search <text> | sym
   <name> | refs <name> | file <path> | map [filter] | docs [filter] | mcp`;
   общие опции `--root DIR`, `--json`, `--limit N` (по умолчанию 200,

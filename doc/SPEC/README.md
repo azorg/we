@@ -128,6 +128,7 @@ ai-rnd (инвентарь → порог → пофайлово → гейты)
 |---|---|
 | `make sdd-check` | фантомные ID, непокрытые MUST, снимок, слои |
 | `make index` | карты `doc/ai/index` |
+| `make index-check` | соответствие карт `doc/ai/index` дереву (без записи; входит в `make check`) |
 | `make docs` | релизные TXT/ODT/PDF |
 | `make idea-check` | IDEA↔SPEC: принципы, ссылки, отпечаток PDF |
 | `make doc-metrics` | токены на 100 слов, ширина строк/ячеек |

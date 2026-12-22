@@ -162,6 +162,7 @@ make lint        # golangci-lint (если установлен; обязате�
 make docs        # релизные TXT/ODT/PDF (если есть)
 make hooks       # git-хуки: формат коммита, лимит размера
 make index       # пересобрать индекс и doc/ai/index/*.txt (we idx build --maps)
+make index-check # сверить карты doc/ai/index с деревом без записи (гейт, входит в make check)
 make secdev-check # требования безопасной разработки (SPEC-F/J, чек-лист, скилы)
 make safe-go-scan # детекторы безопасного Go с базой-храповиком
 ```

@@ -41,7 +41,7 @@ export LC_ALL = C
         clean idea-pdf idea-check features-pdf \
         build-mcp-firefox test-mcp-firefox build-mcp-chromium test-mcp-chromium \
         docs hooks check-external code-docrefs blanklines-check readme readme-check \
-        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check docs-i18n-check glossary-check index index-test secdev-check safe-go-scan fuzz-smoke config-matrix-check textual-toolcall-check \
+        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check docs-i18n-check glossary-check index index-check index-test secdev-check safe-go-scan fuzz-smoke config-matrix-check textual-toolcall-check \
         install uninstall root-check
 
 help: ## show this help
@@ -51,7 +51,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check commands-check command-map-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-test go-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check commands-check command-map-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -233,6 +233,9 @@ sast-gate: ## secret scan and SAST baseline gate
 # cache outside git, maps doc/ai/index/{PACKAGES,DOCS}.txt - in git.
 index: ## rebuild code/docs index (we idx build --maps, doc/ai/index)
 	@$(GO) run ./cmd/we idx build --maps
+
+index-check: ## verify static index maps match the tree (no writes; indexmaps)
+	@$(GO) run ./tools/indexmaps -root .
 
 index-test: ## internal/idx unit tests
 	@$(GO) test ./internal/idx

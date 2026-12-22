@@ -663,4 +663,84 @@ func TestIdxMCPHelperProcess(t *testing.T) {
 	os.Exit(0)
 }
 
+// TestCheckMapsDetectsDrift verifies that CheckMaps reports missing and
+// out-of-date static maps and ignores the volatile commit/build header.
+func TestCheckMapsDetectsDrift(t *testing.T) {
+	root := writeFixture(t)
+	t.Setenv("WEIDX_CACHE", t.TempDir())
+	ind, err := Build(root)
+	if err != nil {
+		t.Fatalf("Build: %v", err)
+	}
+	drift, err := CheckMaps(root, ind)
+	if err != nil {
+		t.Fatalf("CheckMaps: %v", err)
+	}
+	if len(drift) != 3 {
+		t.Fatalf("fresh workspace: drift = %v, want 3 missing maps", drift)
+	}
+	for _, d := range drift {
+		if !strings.HasSuffix(d, ": missing") {
+			t.Errorf("expected missing map, got %q", d)
+		}
+	}
+	if err := WriteMaps(root, ind); err != nil {
+		t.Fatalf("WriteMaps: %v", err)
+	}
+	drift, err = CheckMaps(root, ind)
+	if err != nil || len(drift) != 0 {
+		t.Fatalf("after WriteMaps: drift = %v err=%v, want none", drift, err)
+	}
+	// A different commit/build header must not count as map drift.
+	docsPath := filepath.Join(root, "doc", "ai", "index", "DOCS.txt")
+	data, rerr := os.ReadFile(docsPath)
+	if rerr != nil {
+		t.Fatalf("read DOCS.txt: %v", rerr)
+	}
+	stamped := strings.Replace(string(data), "# commit: ", "# commit: other, built: 1999.01.01 00:00 #", 1)
+	if serr := os.WriteFile(docsPath, []byte(stamped), 0o644); serr != nil {
+		t.Fatalf("write DOCS.txt: %v", serr)
+	}
+	if drift, err = CheckMaps(root, ind); err != nil || len(drift) != 0 {
+		t.Fatalf("header-only change: drift = %v err=%v, want none", drift, err)
+	}
+	// A new document drifts the document map only.
+	writeFile(t, root, "docs/added.md", "# Added Title\n\nBody.\n")
+	ind, err = Build(root)
+	if err != nil {
+		t.Fatalf("Build after add: %v", err)
+	}
+	drift, err = CheckMaps(root, ind)
+	if err != nil {
+		t.Fatalf("CheckMaps after add: %v", err)
+	}
+	if len(drift) != 1 || drift[0] != filepath.Join("doc", "ai", "index", "DOCS.txt")+": out of date" {
+		t.Fatalf("after adding a doc: drift = %v, want only DOCS.txt out of date", drift)
+	}
+	if err := WriteMaps(root, ind); err != nil {
+		t.Fatalf("WriteMaps after add: %v", err)
+	}
+	if drift, err = CheckMaps(root, ind); err != nil || len(drift) != 0 {
+		t.Fatalf("after refresh: drift = %v err=%v, want none", drift, err)
+	}
+	// RenderMaps is deterministic for the same index.
+	if RenderMaps(ind) != RenderMaps(ind) {
+		t.Error("RenderMaps is not deterministic")
+	}
+}
+
+// TestFrontMatterTitle verifies that a leading YAML front matter block is
+// skipped when the document title is picked.
+func TestFrontMatterTitle(t *testing.T) {
+	data := []byte("---\nname: safe-go\ndescription: 'safe'\n---\n\n# Safe Go development\n\nBody.\n")
+	doc, _ := parseDocFile("skills/safe-go/SKILL.md", data, countLines(data))
+	if doc.Title != "Safe Go development" {
+		t.Errorf("front matter title = %q, want %q", doc.Title, "Safe Go development")
+	}
+	plain := []byte("# Guide Title\n\nBody.\n")
+	if doc, _ := parseDocFile("docs/guide.md", plain, countLines(plain)); doc.Title != "Guide Title" {
+		t.Errorf("plain title = %q, want %q", doc.Title, "Guide Title")
+	}
+}
+
 // EOF: "idx_test.go"
