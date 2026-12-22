@@ -110,7 +110,9 @@ OAuth-провайдеры).
   по умолчанию только loopback, лимиты и остановка при выгрузке.
 - [x] **DONE 2026-12-23** Наблюдаемость Lua: событие `usage` с расходом и
   стоимостью, `we.ui.clearWidget` ([ADR-0057](doc/ai/adr/0057-lua-usage-widgets.md), `D-179`, принят `D-180`).
-- [ ] **NOW Сеть.** Wildcard/подтверждение домена или динамический allowlist сети.
+- [x] **DONE 2026-12-23** Сеть Lua: `permissions.net-ask` — подтверждение
+  неизвестного хоста через UI и динамический allowlist процесса
+  ([ADR-0058](doc/ai/adr/0058-lua-net-ask.md), `D-181`).
 - [ ] **NOW Проверки.** Lua API conformance-тесты, обновление `SPEC-D` §5,
   `doc/manual/extensions.*`, `CODING-STANDARD-LUA`, `luatest`-фикстуры.
 

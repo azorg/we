@@ -64,6 +64,10 @@ type LuaCapabilities struct {
 	// NetRequest performs one HTTP request to a domain allowed by permissions.net.
 	NetRequest func(ctx context.Context, method, url string, opts map[string]any) (any, error)
 
+	// NetRequestUnlisted asks the host to confirm a host not listed in
+	// permissions.net when permissions.net-ask is enabled.
+	NetRequestUnlisted func(ctx context.Context, method, url string, opts map[string]any) (any, error)
+
 	// ModelComplete runs one LLM completion when permissions.model is granted.
 	ModelComplete func(ctx context.Context, messages []any, opts map[string]any) (any, error)
 
@@ -550,17 +554,21 @@ func (r *LuaRuntime) installAPI() {
 				L.RaiseError("net.request: invalid http/https URL")
 				return 0
 			}
+			call := r.opts.Capabilities.NetRequest
 			if !permissionAllowsHost(r.man.Permissions, "net", u.Hostname()) {
-				L.RaiseError("permission denied: net.request(%s)", u.Hostname())
-				return 0
+				if !permissionGranted(r.man.Permissions, "net-ask") || r.opts.Capabilities.NetRequestUnlisted == nil {
+					L.RaiseError("permission denied: net.request(%s)", u.Hostname())
+					return 0
+				}
+				call = r.opts.Capabilities.NetRequestUnlisted
 			}
-			if r.opts.Capabilities.NetRequest == nil {
+			if call == nil {
 				L.RaiseError("net.request: unavailable")
 				return 0
 			}
 			ctx, cancel := context.WithTimeout(r.L.Context(), r.opts.Timeout)
 			defer cancel()
-			v, err := r.opts.Capabilities.NetRequest(ctx, method, rawURL, opts)
+			v, err := call(ctx, method, rawURL, opts)
 			if err != nil {
 				L.RaiseError("net.request: %v", err)
 				return 0

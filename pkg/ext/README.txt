@@ -197,6 +197,10 @@ type LuaCapabilities struct {
 	// NetRequest performs one HTTP request to a domain allowed by permissions.net.
 	NetRequest func(ctx context.Context, method, url string, opts map[string]any) (any, error)
 
+	// NetRequestUnlisted asks the host to confirm a host not listed in
+	// permissions.net when permissions.net-ask is enabled.
+	NetRequestUnlisted func(ctx context.Context, method, url string, opts map[string]any) (any, error)
+
 	// ModelComplete runs one LLM completion when permissions.model is granted.
 	ModelComplete func(ctx context.Context, messages []any, opts map[string]any) (any, error)
 

@@ -165,6 +165,21 @@
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
 
+## 2026-12-23 (AI-ассистент) <lua58-net-ask> — проект ADR-0058: подтверждение и динамический allowlist сети Lua
+
+- Основание: «ADR-0057 согласован»; следующий пункт ROADMAP — сеть Lua.
+  ADR-0058 — проект на согласовании (`D-181`).
+- `pkg/ext`: `permissions.net-ask` (boolean), `LuaCapabilities.NetRequestUnlisted`;
+  статический `permissions.net` проверяется первым, неизвестный хост идёт на
+  подтверждение; без `net-ask` — прежний отказ.
+- `internal/cmd`: `extHost.netRequestAsk` спрашивает UI
+  (`Allow extension "<name>" to access <scheme>://<host>?`), запоминает
+  согласие в памяти процесса для расширения+хоста; без UI/при отказе — отказ;
+  подтверждённый запрос проходит offline/proxy/redaction/лимиты/редиректы.
+- Документация: ADR-0058/README, `SPEC-D` `REQ-EXT-060`, `SPEC-Q` `AC-EXT-12`,
+  `TRACE-MAP`/`TRACE`, manual RU/EN, `ROADMAP`, план 0101, `D-181`, `STATE`.
+- Проверки: `TestLuaNetAskPermission`, `TestExtensionNetAskConfirmation` PASS.
+- Push не выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua57-approve> — ADR-0057 утверждён (D-180)
 
 - Автор утвердил ADR-0057 («ADR-0057 согласован»): событие `usage` и

@@ -460,7 +460,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 
 Поля: `name`, `version` (SemVer), `api_version` (`"1"`), `runtime`
 (`prompt|lua|go|python|mcp|skill`), `description` (`{ru,en}`), `entry`,
-`permissions` (fs/net/exec/secrets/model/tools/limits/log), `provides`
+`permissions` (fs/net/exec/secrets/model/tools/limits/log/net-ask/session-state), `provides`
 (tools/commands/hooks/providers/renderers), `flags`, `dependencies`,
 `config` (схема параметров), `logger` (подсказки `level`/`format`), `ui` (опционально), `hash`/`signature` в
 пакете. `provides` поддерживает ключи `tools`, `commands`, `hooks`,
@@ -478,7 +478,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Команды | `registerCommand(name, {description, args?, handler, completion?})`; `registerShortcut(key, {handler, description})`; `registerFlag(name, {type, description})` |
 | События | `on(event, handler)`; список событий — §5.6 |
 | Файл конфигурации | `config.get(key)`, `config.set(key,value)` (в рамках разрешённой схемы), `config.schema()` |
-| Права/безопасность | `permissions` (read-only), `secrets.get(name)` (только разрешённые), `fs.read/write/list` (в пределах прав), `net.request` (домены прав), `exec.run` (командные права) |
+| Права/безопасность | `permissions` (read-only), `secrets.get(name)` (только разрешённые), `fs.read/write/list` (в пределах прав), `net.request` (домены прав; `net-ask` подтверждает неизвестный хост в UI), `exec.run` (командные права) |
 | Модель/агент | `model.complete(messages, opts)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
 | UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `ui.setWidget`/`ui.clearWidget`, `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
 | Журналирование | `we.logger.flood/trace/debug/info/warn/error(message, fields?)` — Lua, `permissions.log: true`, `~/.we/logs/ext/<name>.log` |
@@ -492,7 +492,8 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 Уточнения реализованного контракта: `config.*` принимает канонические
 ключи команды `config` (`<key>`), `config.schema()`
 описывает дерево схемы, секретные листья маскируются; `net.request`
-учитывает `permissions.net`, offline/proxy и redaction; `model.complete`
+учитывает `permissions.net`, `permissions.net-ask` (подтверждение
+неизвестного хоста через UI, один раз на процесс), offline/proxy и redaction; `model.complete`
 разрешает модель через конфигурацию и зарегистрированные расширением
 провайдеры; `session.messages` — read-only копия; `storage.*` хранится в
 `~/.we/ext-state/<name>.json` (0600); `events.emit` доставляется
@@ -796,6 +797,15 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   `cost_known`, `currency`); подписка — `on`/`event` или хук `usage`.
   `we.ui.clearWidget(position?)` очищает виджет `above`/`below` (по умолчанию
   `below`); без UI — ошибка `ui unavailable`. Проверка: `AC-EXT-11`.
+- `REQ-EXT-060 (MUST)` Lua `we.net.request`: статический `permissions.net`
+  проверяется первым; при `permissions.net-ask: true` (boolean) неизвестный
+  хост передаётся хосту `NetRequestUnlisted`, который запрашивает
+  подтверждение через UI (`Allow extension "<name>" to access
+  <scheme>://<host>?`). Согласие запоминается в памяти процесса для пары
+  расширение+хост; отказ, ошибка подтверждения или отсутствие UI — отказ без
+  запроса. Подтверждённый запрос проходит offline/proxy/redaction/лимиты/
+  редиректы; wildcard в `net` запрещён; на диск allowlist не пишется.
+  Проверка: `AC-EXT-12`.
 - REQ-EXT-052 (MUST) В Lua `permissions.limits.timeout-seconds` задаёт
   положительное целое число секунд, представимое в `time.Duration`.
   Некорректное значение отклоняется при проверке и запуске. Без параметра

@@ -290,3 +290,5 @@ REQ-EXT-058	PASS	ADR-0056: TestCustomStateAndBranch, TestLuaSessionState, TestEx
 AC-EXT-10	PASS	ADR-0056: TestCustomStateAndBranch, TestLuaSessionState, TestExtensionSessionStateHost, TestSessionExtensionStateBridge	-
 REQ-EXT-059	PASS	ADR-0057: TestUsageExtensionEvent, TestLuaUIClearWidget	-
 AC-EXT-11	PASS	ADR-0057: TestUsageExtensionEvent, TestLuaUIClearWidget	-
+REQ-EXT-060	PASS	ADR-0058: TestLuaNetAskPermission, TestExtensionNetAskConfirmation	-
+AC-EXT-12	PASS	ADR-0058: TestLuaNetAskPermission, TestExtensionNetAskConfirmation	-

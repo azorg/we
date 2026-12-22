@@ -109,6 +109,10 @@ permissions:
   unless `permissions.net` is declared.
 - Without bubblewrap the process runtimes fail with an explicit
   `runtime unavailable` error; no unsandboxed fallback is used.
+- Network: `permissions.net` is an explicit domain list; with
+  `permissions.net-ask: true` an unlisted domain asks the user for confirmation
+  in the TUI and is remembered until the process exits (denied in
+  non-interactive runs).
 - Extensions never expand the parent agent's permissions and cannot write
   agent configuration, trust or approval stores. Per-extension storage lives
   in `~/.we/ext-state/<name>.json` with mode `0600` and is only returned via
@@ -126,7 +130,7 @@ offline/proxy/redaction rules, and errors or timeouts never crash the core.
 | Group | Methods | Permission |
 |---|---|---|
 | Configuration | `config.get(key)`, `config.set(key, value)`, `config.schema()` | schema-checked `config.yaml` options; sensitive values are masked |
-| Network | `net.request(url)` or `net.request({method, url, body, headers})` | `permissions.net` domain patterns; offline/proxy/redaction-aware |
+| Network | `net.request(url)` or `net.request({method, url, body, headers})` | `permissions.net` domains; `permissions.net-ask: true` confirms an unlisted host in the UI once per process; offline/proxy/redaction-aware |
 | Model | `model.complete(messages, opts)` | `permissions.model`; resolves configured or extension providers |
 | Agent | `agent.spawn(role, prompt, opts)` | `permissions.agent` role names; uses the subagent runner and roles |
 | Session | `session.messages()` | read-only copy of current session messages |

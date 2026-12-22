@@ -236,7 +236,7 @@ func GenerateSigningKey() (privPEM, pubPEM []byte, fingerprint string, err error
 ```
 
 <a name="HasToolFilter"></a>
-## func [HasToolFilter](<lua.go#L143-L153>)
+## func [HasToolFilter](<lua.go#L147-L157>)
 
 HasToolFilter reports explicit manifest opt-in, independent of register().
 
@@ -284,7 +284,7 @@ func IsEnabled(dir, name string) bool
 ```
 
 <a name="Lint"></a>
-## func [Lint](<ext.go#L258-L277>)
+## func [Lint](<ext.go#L263-L282>)
 
 Lint validates the manifest and entry file in dir.
 
@@ -321,7 +321,7 @@ func ManifestProvides(m Manifest, key string) []any
 ```
 
 <a name="New"></a>
-## func [New](<ext.go#L280-L521>)
+## func [New](<ext.go#L285-L526>)
 
 New scaffolds a new extension directory with manifest, entry and README.
 
@@ -438,7 +438,7 @@ type Diagnostic struct {
 ```
 
 <a name="Validate"></a>
-### func [Validate](<ext.go#L89-L168>)
+### func [Validate](<ext.go#L89-L173>)
 
 Validate checks manifest fields and permission safety (deny-by-default).
 
@@ -485,7 +485,7 @@ type Info struct {
 ```
 
 <a name="List"></a>
-### func [List](<ext.go#L524-L567>)
+### func [List](<ext.go#L529-L572>)
 
 List discovers extensions in roots (directories containing manifest.yaml/json).
 
@@ -506,7 +506,7 @@ type InstallOptions struct {
 ```
 
 <a name="LuaCapabilities"></a>
-## type [LuaCapabilities](<lua.go#L54-L97>)
+## type [LuaCapabilities](<lua.go#L54-L101>)
 
 LuaCapabilities is the host-side capability contract exposed to Lua
 extensions (SPEC-D 5.2). All calls are checked against manifest permissions
@@ -525,6 +525,10 @@ type LuaCapabilities struct {
 
 	// NetRequest performs one HTTP request to a domain allowed by permissions.net.
 	NetRequest func(ctx context.Context, method, url string, opts map[string]any) (any, error)
+
+	// NetRequestUnlisted asks the host to confirm a host not listed in
+	// permissions.net when permissions.net-ask is enabled.
+	NetRequestUnlisted func(ctx context.Context, method, url string, opts map[string]any) (any, error)
 
 	// ModelComplete runs one LLM completion when permissions.model is granted.
 	ModelComplete func(ctx context.Context, messages []any, opts map[string]any) (any, error)
@@ -595,7 +599,7 @@ type LuaOptions struct {
 ```
 
 <a name="LuaRuntime"></a>
-## type [LuaRuntime](<lua.go#L116-L140>)
+## type [LuaRuntime](<lua.go#L120-L144>)
 
 LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
 deny-by-default environment (no os/io/package/dofile/loadfile).
@@ -629,7 +633,7 @@ type LuaRuntime struct {
 ```
 
 <a name="StartLua"></a>
-### func [StartLua](<lua.go#L305-L361>)
+### func [StartLua](<lua.go#L309-L365>)
 
 StartLua launches a Lua extension from its manifest entry.
 
@@ -638,7 +642,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L2041-L2048>)
+### func (*LuaRuntime) [Close](<lua.go#L2058-L2065>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -647,7 +651,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L1982-L2004>)
+### func (*LuaRuntime) [Event](<lua.go#L1999-L2021>)
 
 Event invokes registered event handlers and event(name, payload) if present.
 Handler errors are collected without preventing remaining handlers from running.
@@ -657,7 +661,7 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
 ```
 
 <a name="LuaRuntime.FilterToolCall"></a>
-### func (*LuaRuntime) [FilterToolCall](<lua.go#L157-L195>)
+### func (*LuaRuntime) [FilterToolCall](<lua.go#L161-L199>)
 
 FilterToolCall runs the decision function under the VM lock. An empty
 action means failure; VM diagnostics never become tool results.
@@ -667,7 +671,7 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 ```
 
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L1919-L1978>)
+### func (*LuaRuntime) [Invoke](<lua.go#L1936-L1995>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -676,7 +680,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L2018-L2022>)
+### func (*LuaRuntime) [Logs](<lua.go#L2035-L2039>)
 
 Logs returns retained extension log lines.
 
@@ -685,7 +689,7 @@ func (r *LuaRuntime) Logs() []string
 ```
 
 <a name="LuaRuntime.Register"></a>
-### func (*LuaRuntime) [Register](<lua.go#L1879-L1916>)
+### func (*LuaRuntime) [Register](<lua.go#L1896-L1933>)
 
 Register calls the script's register() function if present and merges
 registrations collected via global register* helpers.
@@ -695,7 +699,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L2007-L2015>)
+### func (*LuaRuntime) [Reload](<lua.go#L2024-L2032>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -704,7 +708,7 @@ func (r *LuaRuntime) Reload(ctx context.Context) error
 ```
 
 <a name="LuaRuntime.RequestAppend"></a>
-### func (*LuaRuntime) [RequestAppend](<lua.go#L225-L263>)
+### func (*LuaRuntime) [RequestAppend](<lua.go#L229-L267>)
 
 RequestAppend evaluates a permitted stage against an isolated metadata table.
 The host never interprets a result as a message, command or tool descriptor.
@@ -714,7 +718,7 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
 ```
 
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L2025-L2038>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L2042-L2055>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 
@@ -1109,7 +1113,7 @@ func LoadSkills(roots ...string) []Skill
 ```
 
 <a name="UI"></a>
-## type [UI](<lua.go#L100-L112>)
+## type [UI](<lua.go#L104-L116>)
 
 UI is the optional UI capability contract exposed to extensions.
 

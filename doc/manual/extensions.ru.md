@@ -111,6 +111,9 @@ permissions:
   не объявлен `permissions.net`.
 - Без bubblewrap процессные рантаймы завершаются явной ошибкой
   `runtime unavailable`; небезопасного fallback нет.
+- Сеть: `permissions.net` — явный список доменов; при `permissions.net-ask: true`
+  неизвестный домен запрашивает подтверждение пользователя в TUI и
+  запоминается до конца процесса (в неинтерактивном запуске — отказ).
 - Расширения не расширяют права родительского агента и не могут писать
   конфигурацию агента, trust- или approval-хранилища. Хранилище расширения
   находится в `~/.we/ext-state/<name>.json` с режимом `0600` и доступно
@@ -129,7 +132,7 @@ permissions:
 | Группа | Методы | Право |
 |---|---|---|
 | Конфигурация | `config.get(key)`, `config.set(key, value)`, `config.schema()` | листья `config.yaml` по схеме; секретные значения маскируются |
-| Сеть | `net.request(url)` или `net.request({method, url, body, headers})` | шаблоны доменов `permissions.net`; учет offline/proxy/redaction |
+| Сеть | `net.request(url)` или `net.request({method, url, body, headers})` | домены `permissions.net`; `permissions.net-ask: true` подтверждает неизвестный хост в UI один раз за процесс; offline/proxy/redaction |
 | Модель | `model.complete(messages, opts)` | `permissions.model`; resolves configured or extension providers |
 | Агент | `agent.spawn(role, prompt, opts)` | имена ролей `permissions.agent`; использует субагентский runner и роли |
 | Сессия | `session.messages()` | копия сообщений текущей сессии только для чтения |

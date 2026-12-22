@@ -63,6 +63,9 @@ type extHost struct {
 	storageMu sync.Mutex
 	storage   map[string]map[string]any
 
+	netMu      sync.Mutex
+	netAllowed map[string]map[string]bool
+
 	providersMu sync.Mutex
 	providers   map[string]config.Provider
 
@@ -208,9 +211,8 @@ func (h *extHost) redactionEngine(cfg config.Config) *redact.Engine {
 
 // capabilities builds the host capability contract for one extension.
 func (h *extHost) capabilities(name string, man ext.Manifest, src extToolRuntime) ext.LuaCapabilities {
-	_ = man
 	_ = src
-	return ext.LuaCapabilities{
+	caps := ext.LuaCapabilities{
 		ConfigGet: func(key string) (any, error) {
 			canonical, _, sensitive, err := h.validateConfigCapability(key)
 			if err != nil {
@@ -286,6 +288,12 @@ func (h *extHost) capabilities(name string, man ext.Manifest, src extToolRuntime
 			return h.enqueueEvent(eventName, payload)
 		},
 	}
+	if man.Permissions["net-ask"] == true {
+		caps.NetRequestUnlisted = func(ctx context.Context, method, rawURL string, opts map[string]any) (any, error) {
+			return h.netRequestAsk(ctx, name, method, rawURL, opts)
+		}
+	}
+	return caps
 }
 
 func normalizeConfigCapabilityKey(raw string) (string, string, error) {
@@ -460,6 +468,41 @@ func safeExtRedirect(req *http.Request, via []*http.Request) error {
 		return fmt.Errorf("net.request: cross-host redirect refused (%s -> %s)", orig.Host, req.URL.Host)
 	}
 	return nil
+}
+
+// netRequestAsk confirms one unlisted host through the interactive UI and
+// remembers the approval for this extension process.
+func (h *extHost) netRequestAsk(ctx context.Context, extName, method, rawURL string, opts map[string]any) (any, error) {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil, errors.New("net.request: invalid http/https URL")
+	}
+	host := strings.ToLower(u.Hostname())
+	h.netMu.Lock()
+	allowed := h.netAllowed[extName][host]
+	h.netMu.Unlock()
+	if !allowed {
+		if h.ui == nil {
+			return nil, fmt.Errorf("net.request: host %s requires confirmation (no interactive UI)", host)
+		}
+		ok, cerr := h.ui.Confirm(ctx, fmt.Sprintf("Allow extension %q to access %s://%s?", extName, u.Scheme, u.Host))
+		if cerr != nil {
+			return nil, fmt.Errorf("net.request: confirmation failed: %w", cerr)
+		}
+		if !ok {
+			return nil, fmt.Errorf("net.request: access to %s denied", host)
+		}
+		h.netMu.Lock()
+		if h.netAllowed == nil {
+			h.netAllowed = map[string]map[string]bool{}
+		}
+		if h.netAllowed[extName] == nil {
+			h.netAllowed[extName] = map[string]bool{}
+		}
+		h.netAllowed[extName][host] = true
+		h.netMu.Unlock()
+	}
+	return h.netRequest(ctx, method, rawURL, opts)
 }
 
 func (h *extHost) netRequest(ctx context.Context, method, rawURL string, opts map[string]any) (any, error) {
