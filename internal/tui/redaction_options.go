@@ -9,6 +9,7 @@ import (
 
 func redactionOptionsFromConfig(cfg config.Config) redact.Options {
 	markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
+	useEmbedded, libraries := config.EffectiveRedactionLibraries(cfg, cfg.EffectiveAgentDir())
 	return redact.Options{
 		Enabled:   true,
 		Entities:  cfg.Redaction.Entities,
@@ -18,9 +19,10 @@ func redactionOptionsFromConfig(cfg config.Config) redact.Options {
 		Style:     cfg.Redaction.Style,
 		Policy:    redact.NormalizePolicy(cfg.Redaction.EffectivePolicy()),
 
-		Libraries:      cfg.Redaction.Libraries,
-		Dictionaries:   cfg.Redaction.Dictionaries,
-		SurrogateGuard: cfg.Redaction.SurrogateGuard,
+		Libraries:       libraries,
+		DisableEmbedded: !useEmbedded,
+		Dictionaries:    cfg.Redaction.Dictionaries,
+		SurrogateGuard:  cfg.Redaction.SurrogateGuard,
 	}
 }
 

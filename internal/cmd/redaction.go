@@ -183,11 +183,23 @@ func runRedactionPreview(streams IO, args []string) int {
 }
 
 // runRedactionTemplates prints the embedded template library (YAML with
-// comments) so users can dump it, edit it (add templates, disable or delete
-// troublesome ones) and load their copy as an external library.
+// comments) or, with --write, materializes it in the settings directory so the
+// user can edit it in a normal editor (add, disable or delete templates).
+// Editing is intentionally not a TUI/CLI configuration operation.
 func runRedactionTemplates(streams IO, args []string) int {
-	if len(args) > 0 {
-		fmt.Fprintf(streams.Stderr, "we redaction templates: unexpected argument %q\n", args[0])
+	fs := flag.NewFlagSet("we redaction templates", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var write, force bool
+	var path string
+	fs.BoolVar(&write, "write", false, "write the embedded templates file to the settings directory")
+	fs.BoolVar(&force, "force", false, "overwrite an existing templates file")
+	fs.StringVar(&path, "path", "", "explicit target path for --write")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we redaction templates: %v\n", err)
+		return 2
+	}
+	if fs.NArg() > 0 {
+		fmt.Fprintf(streams.Stderr, "we redaction templates: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
 	src := detect.EmbeddedYAML()
@@ -195,7 +207,29 @@ func runRedactionTemplates(streams IO, args []string) int {
 		fmt.Fprintln(streams.Stderr, "we redaction templates: embedded library is unavailable")
 		return 1
 	}
-	fmt.Fprint(streams.Stdout, src)
+	if !write {
+		fmt.Fprint(streams.Stdout, src)
+		return 0
+	}
+	if strings.TrimSpace(path) == "" {
+		cfg, err := config.Load("")
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we redaction templates: %v\n", err)
+			return 1
+		}
+		path = config.RedactionTemplatesPath(cfg.EffectiveAgentDir())
+	}
+	if !force {
+		if _, err := os.Lstat(path); err == nil {
+			fmt.Fprintf(streams.Stderr, "we redaction templates: %s already exists (use --force to overwrite)\n", path)
+			return 1
+		}
+	}
+	if err := detect.WriteEmbeddedYAML(path); err != nil {
+		fmt.Fprintf(streams.Stderr, "we redaction templates: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(streams.Stdout, "redaction templates written: %s\n", path)
 	return 0
 }
 

@@ -204,6 +204,61 @@ func EmbeddedYAML() string {
 	return string(data)
 }
 
+// WriteEmbeddedYAML writes the embedded library YAML (with comments) to path
+// atomically with 0600 permissions, creating parent directories 0700. It
+// refuses a symlink or non-regular target; an existing file is overwritten
+// by the caller's explicit decision.
+func WriteEmbeddedYAML(path string) error {
+	src := EmbeddedYAML()
+	if src == "" {
+		return errors.New("detect: embedded library is unavailable")
+	}
+	if info, err := os.Lstat(path); err == nil {
+		if info.Mode()&os.ModeSymlink != 0 {
+			return errors.New("detect: templates file must not be a symlink")
+		}
+		if !info.Mode().IsRegular() {
+			return errors.New("detect: templates path must be a regular file")
+		}
+	} else if !os.IsNotExist(err) {
+		return errors.New("detect: cannot inspect templates path")
+	}
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return errors.New("detect: cannot create templates directory")
+	}
+	f, err := os.CreateTemp(dir, ".redaction-templates-*")
+	if err != nil {
+		return errors.New("detect: cannot create templates file")
+	}
+	tmp := f.Name()
+	cleanup := func() {
+		_ = f.Close()
+		_ = os.Remove(tmp)
+	}
+	if err := f.Chmod(0o600); err != nil {
+		cleanup()
+		return errors.New("detect: cannot set templates file permissions")
+	}
+	if _, err := f.WriteString(src); err != nil {
+		cleanup()
+		return errors.New("detect: cannot write templates file")
+	}
+	if err := f.Sync(); err != nil {
+		cleanup()
+		return errors.New("detect: cannot sync templates file")
+	}
+	if err := f.Close(); err != nil {
+		_ = os.Remove(tmp)
+		return errors.New("detect: cannot close templates file")
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return errors.New("detect: cannot replace templates file")
+	}
+	return nil
+}
+
 // Load parses a template library from JSON, YAML or TXT data. Format is
 // "yaml"/"yml" (the primary configuration format, also used by the embedded
 // library), "json" (reserved/backup format), "txt" or "" (YAML unless the data

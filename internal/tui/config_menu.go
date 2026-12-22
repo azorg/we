@@ -1216,6 +1216,19 @@ func (s *session) handleRedactionFileCommand(args []string) string {
 	case "status", "policy", "reset", "preview":
 		return s.configRedactionOperation(args)
 	case "templates":
+		if len(args) > 1 && strings.EqualFold(args[1], "write") {
+			force := len(args) > 2 && strings.EqualFold(args[2], "force")
+			path := config.RedactionTemplatesPath(s.cfg.EffectiveAgentDir())
+			if !force {
+				if _, err := os.Lstat(path); err == nil {
+					return fmt.Sprintf("error: %s already exists (use /redaction templates write force)", path)
+				}
+			}
+			if err := detect.WriteEmbeddedYAML(path); err != nil {
+				return "error: " + err.Error()
+			}
+			return "redaction templates written: " + path
+		}
 		out := detect.EmbeddedYAML()
 		if out == "" {
 			return "error: embedded template library is unavailable"

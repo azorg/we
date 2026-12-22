@@ -2,6 +2,22 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <redaction-templates-file> — ADR-0051 / D-165: файл шаблонов redaction в каталоге настроек
+
+- `pkg/redact/detect.WriteEmbeddedYAML` — атомарная запись embedded YAML
+  (0600, каталог 0700, отказ симлинку/не-обычному файлу).
+- `internal/config`: `redaction-templates.yaml` в `agentDir`; при наличии
+  заменяет embedded как базовая библиотека, при отсутствии — embedded
+  (`go:embed`); `redaction.libraries` поверх; `EffectiveRedactionLibraries`.
+- `we redaction templates --write [--force] [--path FILE]` и
+  `/redaction templates write [force]`; `we redaction templates` печатает
+  embedded; правка только обычным редактором (`INV-CFG-002` не применяется:
+  `SPEC-W` W-REQ-14, `SPEC-F` `REQ-SEC-055`, `SPEC-D`).
+- Руководство RU/EN: приложение B.5 переписано — как получить файл, как
+  удалить/добавить/отключить правило, как проверить, вернуться к embedded,
+  меры снижения рисков; ADR-0051, план `0103` (`WE-0106`), протокол `0066`
+  §10; тесты `detect`/`config`/`cmd`.
+
 ## 2026-12-23 — Lua: параметры расширений (ADR-0048, D-164)
 
 - На базе c0e4fd7: схема манифеста, we.settings, CLI/TUI ext config,

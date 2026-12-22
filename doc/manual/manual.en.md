@@ -1732,26 +1732,41 @@ form 2: `KIND<TAB>regex<TAB>[capture][<TAB>rule][<TAB>validators]`.
   (`prefix`/`close`/`escape`), `redaction.tags`, and in the API by
   `MaskValue`/`MaskFragments`; `UnmaskValue` restores one substitution.
 
-### B.5. Dumping and editing the embedded library
+### B.5. Dumping and editing the template library
 
-The embedded library is stored as commented YAML
-(`pkg/redact/detect/embedded.yaml`). `we redaction templates` (and
-`/redaction templates` in the TUI) prints it, so you can:
+The embedded library (`pkg/redact/detect/embedded.yaml`, 56 commented
+templates) is built into the binary (`go:embed`) and is used when the settings
+directory has no `redaction-templates.yaml` file (directory: `WE_AGENT_DIR`,
+`paths.agentDir` or `~/.we`). The settings file is the main customization
+path: when present it replaces the embedded library as the base (so deleting
+a template from the file really removes the rule), while `redaction.libraries`
+still merges additional libraries over it.
+
+Create the defaults file (a copy of the embedded library) and edit it in a
+normal editor:
 
 ```bash
-we redaction templates > my-templates.yaml   # get the baseline file
-# add a template, set `disabled: true` on a troublesome one, or delete it
-we config redaction.libraries /path/to/my-templates.yaml  # attach (list)
+we redaction templates --write            # create ~/.we/redaction-templates.yaml
+we redaction templates --write --force    # overwrite an existing file with defaults
+/redaction templates write                # the same in the TUI
+we redaction templates                   # print the embedded YAML to stdout
+we redaction preview "mail alice@example.com"  # check the result without sending
 ```
 
-An external library is merged with the embedded one by `id`: a template with
-the same `id` overrides the built-in one, `disabled: true` turns it off and a
-template absent from the file stays. To use only your file, pass it through
-the API option `Options.DisableEmbedded` (in the `we` configuration the
-embedded library is always on and user templates extend/override them).
+- Editing is done in a normal editor (`$EDITOR`, `vim`, ...) only: the full
+  CLI/TUI configuration accessibility requirement (`INV-CFG-002`) does not
+  apply to this file; CLI/TUI only create the embedded copy and print it.
+- Delete a rule by removing the `- id: ...` item from `templates`; disable it
+  without deleting via `disabled: true`; add a rule by adding an `- id: ...`
+  item with `pattern`, `capture`, `validators`/`context` and `replace`.
+- After editing, validate the file via `we redaction preview`; invalid input
+  (invalid regex, unknown field, exceeded limits) is an explicit error, never
+  silently ignored.
+- To return to the embedded library, delete the `redaction-templates.yaml`
+  file (or recreate it with `--force`).
 
-Invalid input (invalid regex, unknown field, exceeded limits) is an
-explicit error, never silently ignored.
-
-JSON is accepted as a reserved format (same fields) and TXT as a compact
-line-oriented form.
+Risk reduction: start with `we redaction templates --write`, remove or disable
+templates that cause false positives in your context, add your own rules; for
+sensitive data use `redaction.allowlist`, `redaction.surrogate-guard: reject`
+for mutating tools, and `we redaction preview` before real tasks. JSON/TXT
+remain reserved formats for external libraries.

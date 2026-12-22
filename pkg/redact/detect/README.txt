@@ -135,6 +135,12 @@ func EmbeddedYAML() string
 func ValidatorNames() []string
     ValidatorNames returns the sorted names of registered validators.
 
+func WriteEmbeddedYAML(path string) error
+    WriteEmbeddedYAML writes the embedded library YAML (with comments) to
+    path atomically with 0600 permissions, creating parent directories 0700.
+    It refuses a symlink or non-regular target; an existing file is overwritten
+    by the caller's explicit decision.
+
 
 TYPES
 

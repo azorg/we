@@ -35,3 +35,21 @@ func TestStrictConfigAcceptsRedactionLibrariesDictionariesGuard(t *testing.T) {
 		t.Fatalf("strict config rejected redaction fields: %v", err)
 	}
 }
+
+func TestEffectiveRedactionLibrariesSettingsFile(t *testing.T) {
+	dir := t.TempDir()
+	cfg := Default()
+	cfg.Redaction.Libraries = []string{"extra.yaml"}
+	useEmbedded, libs := EffectiveRedactionLibraries(cfg, dir)
+	if !useEmbedded || len(libs) != 1 || libs[0] != "extra.yaml" {
+		t.Fatalf("absent settings file: embedded=%v libs=%v", useEmbedded, libs)
+	}
+	path := RedactionTemplatesPath(dir)
+	if err := os.WriteFile(path, []byte("version: 1\ntemplates: []\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	useEmbedded, libs = EffectiveRedactionLibraries(cfg, dir)
+	if useEmbedded || len(libs) != 2 || libs[0] != path || libs[1] != "extra.yaml" {
+		t.Fatalf("existing settings file: embedded=%v libs=%v", useEmbedded, libs)
+	}
+}

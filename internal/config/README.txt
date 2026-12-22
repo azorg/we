@@ -297,6 +297,12 @@ const (
 const RedactionPolicyFileName = "redaction.yaml"
     RedactionPolicyFileName stores user-owned project-scope redaction policies.
 
+const RedactionTemplatesFileName = "redaction-templates.yaml"
+    RedactionTemplatesFileName is the user-editable redaction template library
+    in the effective agent directory. When it exists, it replaces the embedded
+    library as the base library (editing/deleting templates works directly);
+    when absent, the embedded library is used.
+
 
 VARIABLES
 
@@ -381,6 +387,13 @@ func DeleteAPIKey(dir, provider string) error
 
 func Docs() yconf.DocComments
     Docs returns English YAML key comments generated from Go doc comments.
+
+func EffectiveRedactionLibraries(c Config, dir string) (useEmbedded bool, libraries []string)
+    EffectiveRedactionLibraries resolves the base redaction library: when the
+    settings-directory templates file exists it becomes the base instead of
+    the embedded library (useEmbedded=false) and configured extra libraries are
+    merged over it; otherwise the embedded library is the base and configured
+    extra libraries are merged over the embedded library.
 
 func EffectiveRedactionPolicy(cfg Config, dir, workspace string) string
     EffectiveRedactionPolicy resolves the effective policy for workspace:
@@ -548,6 +561,10 @@ func RecordLastModel(dir, ref string) error
 
 func RedactionPolicyPath(dir string) string
     RedactionPolicyPath returns the user-owned project policy store path.
+
+func RedactionTemplatesPath(dir string) string
+    RedactionTemplatesPath returns the settings-directory path of the editable
+    redaction template library.
 
 func Render(cfg Config, format string, noComments bool) ([]byte, error)
     Render returns cfg as YAML (commented) or JSON bytes.

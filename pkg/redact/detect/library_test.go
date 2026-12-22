@@ -190,3 +190,32 @@ func Test_ContextWindowHelpers(t *testing.T) {
 		t.Errorf("windowAfter = %q", got)
 	}
 }
+
+func Test_WriteEmbeddedYAML(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "redaction-templates.yaml")
+	if err := WriteEmbeddedYAML(path); err != nil {
+		t.Fatalf("WriteEmbeddedYAML: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != EmbeddedYAML() {
+		t.Errorf("written templates differ from embedded YAML")
+	}
+	info, err := os.Stat(path)
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("templates mode = %v err=%v, want 0600", info.Mode().Perm(), err)
+	}
+	if lib, err := LoadFile(path); err != nil || len(lib.Templates) == 0 {
+		t.Errorf("written templates do not load: %v (%d)", err, len(lib.Templates))
+	}
+	link := filepath.Join(dir, "link.yaml")
+	if err := os.Symlink(path, link); err != nil {
+		t.Skipf("symlink unavailable: %v", err)
+	}
+	if err := WriteEmbeddedYAML(link); err == nil {
+		t.Errorf("WriteEmbeddedYAML must reject a symlink target")
+	}
+}

@@ -34,6 +34,7 @@ pkg/redact/transform package through the root engine.
 - [Constants](#constants)
 - [func EmbeddedYAML](#EmbeddedYAML)
 - [func ValidatorNames](#ValidatorNames)
+- [func WriteEmbeddedYAML](#WriteEmbeddedYAML)
 - [type Capture](#Capture)
   - [func (Capture) Group](#Capture.Group)
   - [func (Capture) IsSet](#Capture.IsSet)
@@ -273,6 +274,18 @@ ValidatorNames returns the sorted names of registered validators.
 func ValidatorNames() []string
 ```
 
+<a name="WriteEmbeddedYAML"></a>
+## func [WriteEmbeddedYAML](<library.go#L211-L260>)
+
+WriteEmbeddedYAML writes the embedded library YAML (with comments) to path
+atomically with 0600 permissions, creating parent directories 0700. It
+refuses a symlink or non-regular target; an existing file is overwritten
+by the caller's explicit decision.
+
+```go
+func WriteEmbeddedYAML(path string) error
+```
+
 <a name="Capture"></a>
 ## type [Capture](<library.go#L27-L31>)
 
@@ -426,7 +439,7 @@ func Embedded() Library
 ```
 
 <a name="Load"></a>
-### func [Load](<library.go#L212-L257>)
+### func [Load](<library.go#L267-L312>)
 
 Load parses a template library from JSON, YAML or TXT data. Format is
 "yaml"/"yml" (the primary configuration format, also used by the embedded
@@ -439,7 +452,7 @@ func Load(data []byte, format string) (Library, error)
 ```
 
 <a name="LoadFile"></a>
-### func [LoadFile](<library.go#L261-L291>)
+### func [LoadFile](<library.go#L316-L346>)
 
 LoadFile reads and parses a library file. Only regular non-symlink files
 within MaxLibraryBytes are accepted.
@@ -449,7 +462,7 @@ func LoadFile(path string) (Library, error)
 ```
 
 <a name="Merge"></a>
-### func [Merge](<library.go#L401-L430>)
+### func [Merge](<library.go#L456-L485>)
 
 Merge combines two libraries: templates from extra replace templates with
 the same ID in base and are appended otherwise; dictionaries are merged by

@@ -258,6 +258,14 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   и операции команды `redaction`. Проектные политики — в пользовательском хранилище
   `~/.we/redaction.yaml` (0600, по каноническому workspace); проектный
   `.we/config.yaml` может только ужесточать (`ask`/`mask`), не `send`.
+- Шаблоны redaction: файл `<agentDir>/redaction-templates.yaml` (каталог
+  `WE_AGENT_DIR`/`paths.agentDir`/`~/.we`) — редактируемая копия встроенной
+  библиотеки; при наличии заменяет embedded как базовая, при отсутствии
+  используется embedded (`go:embed`); `we redaction templates --write`
+  (TUI `/redaction templates write`) создаёт копию умолчаний (атомарно, 0600;
+  без `--force` существующий файл не перезаписывается), `we redaction
+  templates` печатает embedded YAML; правка — обычным редактором, полнота
+  TUI/CLI-управления (`INV-CFG-002`) на файл не распространяется.
 - CLI: `we redaction status|policy|reset|preview` — статус
   (`redaction: enabled`, `policy`, `effective-policy`, `effective-source:
   user|project`, `project-policy`; `--json` — те же поля),

@@ -74,3 +74,4 @@
 | 0102 | [0102.plan-textwidth.md](0102.plan-textwidth.md) | Геометрия терминала, ADR-0050 | РЕАЛИЗОВАН, проверка 0068 | 2026-12-22 |
 
 Файлы 0016–0048 заведены в каталоге `doc/ai/plans/` (история — git и `AGENT-LOG.md`).
+| 0103 | `0103.plan-redaction-templates-settings-file.md` | Файл шаблонов redaction в каталоге настроек: копия embedded, редактор, embedded fallback, исключение `INV-CFG-002` (WE-0106; ADR-0051, `D-165`) | ВЫПОЛНЕНО | 2026-12-23 |

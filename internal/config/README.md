@@ -35,6 +35,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func DefaultThemeChoices](#DefaultThemeChoices)
 - [func DeleteAPIKey](#DeleteAPIKey)
 - [func Docs](#Docs)
+- [func EffectiveRedactionLibraries](#EffectiveRedactionLibraries)
 - [func EffectiveRedactionPolicy](#EffectiveRedactionPolicy)
 - [func EffectiveRedactionPolicySource](#EffectiveRedactionPolicySource)
 - [func ExpandUserPath](#ExpandUserPath)
@@ -81,6 +82,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func ProjectRedactionPolicy](#ProjectRedactionPolicy)
 - [func RecordLastModel](#RecordLastModel)
 - [func RedactionPolicyPath](#RedactionPolicyPath)
+- [func RedactionTemplatesPath](#RedactionTemplatesPath)
 - [func Render](#Render)
 - [func Reset](#Reset)
 - [func ResetProjectRedactionPolicy](#ResetProjectRedactionPolicy)
@@ -664,6 +666,16 @@ RedactionPolicyFileName stores user-owned project-scope redaction policies.
 const RedactionPolicyFileName = "redaction.yaml"
 ```
 
+<a name="RedactionTemplatesFileName"></a>
+RedactionTemplatesFileName is the user-editable redaction template library
+in the effective agent directory. When it exists, it replaces the embedded
+library as the base library (editing/deleting templates works directly);
+when absent, the embedded library is used.
+
+```go
+const RedactionTemplatesFileName = "redaction-templates.yaml"
+```
+
 <a name="variables"></a>
 ## Variables
 
@@ -860,6 +872,19 @@ Docs returns English YAML key comments generated from Go doc comments.
 
 ```go
 func Docs() yconf.DocComments
+```
+
+<a name="EffectiveRedactionLibraries"></a>
+## func [EffectiveRedactionLibraries](<redaction_templates.go#L31-L41>)
+
+EffectiveRedactionLibraries resolves the base redaction library: when the
+settings-directory templates file exists it becomes the base instead of the
+embedded library (useEmbedded=false) and configured extra libraries are
+merged over it; otherwise the embedded library is the base and configured
+extra libraries are merged over the embedded library.
+
+```go
+func EffectiveRedactionLibraries(c Config, dir string) (useEmbedded bool, libraries []string)
 ```
 
 <a name="EffectiveRedactionPolicy"></a>
@@ -1302,6 +1327,16 @@ RedactionPolicyPath returns the user-owned project policy store path.
 
 ```go
 func RedactionPolicyPath(dir string) string
+```
+
+<a name="RedactionTemplatesPath"></a>
+## func [RedactionTemplatesPath](<redaction_templates.go#L19-L24>)
+
+RedactionTemplatesPath returns the settings-directory path of the editable
+redaction template library.
+
+```go
+func RedactionTemplatesPath(dir string) string
 ```
 
 <a name="Render"></a>
