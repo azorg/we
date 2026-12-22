@@ -27,6 +27,15 @@ func GlobalPath(dir string) string
 func ProjectPath(workspace string) string
     ProjectPath returns the project MCP config path for workspace.
 
+func ResolveCommand(command string) string
+    ResolveCommand returns the executable path for a stdio MCP server command.
+    A command containing a path separator is returned unchanged. A bare name is
+    looked up in PATH first, then in the user MCP directory (<agent dir>/mcp)
+    and in the system MCP directory (share/we/mcp next to the we executable,
+    where `make install` places the external we-mcp-* servers); a name that
+    is not found anywhere is returned unchanged so the start error reports the
+    configured command.
+
 func Save(path string, cfg Config) error
     Save writes cfg to path atomically (YAML default; JSON if path ends .json).
 

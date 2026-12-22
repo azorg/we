@@ -55,7 +55,7 @@
 - **DONE 2026-12-21** Внешние MCP-браузеры Firefox/Chromium, redaction
   `ASK`-политика, `/ls` и `/pwd`, `max-steps` outcome.
 
-## 2026-12-22 — индекс, рендеринг, redaction, Lua API, паритет
+## 2026-12-22 — индекс, рендеринг, redaction, Lua API, паритет с pi
 
 - **DONE 2026-12-22** `we idx` — встроенный индекс рабочего пространства
   (CLI, инструмент агента, MCP; гейт `make index-check`).

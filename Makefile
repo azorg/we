@@ -24,6 +24,7 @@ INSTALL_PROG     ?= $(INSTALL) -m 0755
 INSTALL_DATA     ?= $(INSTALL) -m 0644
 BINDIR           ?= $(DESTDIR)$(PREFIX)/bin
 DATADIR          ?= $(DESTDIR)$(PREFIX)/share/$(PROJECT)
+MCPDIR           ?= $(DATADIR)/mcp
 MANDIR           ?= $(DESTDIR)$(PREFIX)/share/man/man1
 DOCDIR           ?= $(DESTDIR)$(PREFIX)/share/doc/$(PROJECT)
 MCP_BINS         := $(PROJECT)-mcp-firefox $(PROJECT)-mcp-chromium
@@ -309,11 +310,11 @@ install: root-check build build-mcp-firefox build-mcp-chromium ## install we, MC
 		echo "install: root privileges required (uid 0); run with sudo" >&2; \
 		exit 1; \
 	fi
-	@$(INSTALL) -d "$(BINDIR)" "$(DATADIR)/extensions" "$(DATADIR)/skills" \
+	@$(INSTALL) -d "$(BINDIR)" "$(MCPDIR)" "$(DATADIR)/extensions" "$(DATADIR)/skills" \
 		"$(MANDIR)" "$(DOCDIR)/manual"
 	@$(INSTALL_PROG) bin/$(PROJECT) "$(BINDIR)/$(PROJECT)"
 	@for b in $(MCP_BINS); do \
-		$(INSTALL) -m 0755 "bin/$$b" "$(BINDIR)/$$b"; \
+		$(INSTALL_PROG) "bin/$$b" "$(MCPDIR)/$$b"; \
 	done
 	@for d in $(EXTENSIONS); do \
 		rm -rf "$(DATADIR)/extensions/$$(basename $$d)"; \
@@ -336,7 +337,8 @@ uninstall: root-check ## remove installed we files (root)
 		exit 1; \
 	fi
 	@rm -f "$(BINDIR)/$(PROJECT)"
-	@for b in $(MCP_BINS); do rm -f "$(BINDIR)/$$b"; done
+	@for b in $(MCP_BINS); do rm -f "$(MCPDIR)/$$b"; done
+	@rmdir "$(MCPDIR)" 2>/dev/null || true
 	@for d in $(EXTENSIONS); do rm -rf "$(DATADIR)/extensions/$$(basename $$d)"; done
 	@for d in $(SKILLS); do rm -rf "$(DATADIR)/skills/$$(basename $$d)"; done
 	@rmdir "$(DATADIR)/extensions" "$(DATADIR)/skills" 2>/dev/null || true

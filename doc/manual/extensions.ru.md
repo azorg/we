@@ -295,7 +295,10 @@ for line in sys.stdin:
   Google Chrome 136+), `servers.yaml` с `command: we-mcp-chromium`;
   инструменты регистрируются как `mcp__chromium__browser_*`.
 
-Установка: `we ext pack extensions/firefox`,
+Установка: сервер `we-mcp-firefox`/`we-mcp-chromium` кладётся в `~/.we/mcp`
+(или в `share/we/mcp` — туда его ставит `sudo make install`); имя команды
+без `/` ищется в `PATH`, затем в `~/.we/mcp` и `share/we/mcp`. Затем
+`we ext pack extensions/firefox`,
 `we ext install firefox-0.1.0.we-pack --yes` (или
 `we mcp add firefox --command we-mcp-firefox`); для Chromium —
 `we ext pack extensions/chromium`,
@@ -440,6 +443,7 @@ go run ./tools/luatest PATH
 получает события жизненного цикла; `shutdown()` освобождает ресурсы.
 
 ```lua
+---Возвращает описание инструментов, команд и хуков расширения.
 function register()
   return {
     tools = {{
@@ -452,15 +456,18 @@ function register()
   }
 end
 
+---Выполняет инструмент, команду, флаг или рендерер.
 function invoke(name, args)
   we.log("invoke " .. tostring(name))
   return {tool = name, text = args.text or ""}
 end
 
+---Обрабатывает событие жизненного цикла.
 function event(name, payload)
   we.log("event: " .. tostring(name))
 end
 
+---Освобождает ресурсы расширения при выгрузке.
 function shutdown()
   we.log("shutdown")
 end
@@ -472,15 +479,19 @@ end
 `registerRenderer` и `on(event, handler)`. Пример:
 
 ```lua
+-- Регистрирует команду /hello и её обработчик.
 registerCommand("hello", {description = "say hello", handler = function(args)
   return "hello:" .. tostring((args.args or {})[1] or "")
 end})
+-- Регистрирует длинный CLI-флаг --demo-flag и его обработчик.
 registerFlag("--demo-flag", {type = "string", description = "demo", handler = function(args)
   return {flag = args.name, value = args.value}
 end})
+-- Регистрирует рендерер сообщений notice и его обработчик.
 registerMessageRenderer("notice", {description = "notice", handler = function(args)
   return "notice:" .. tostring(args.input)
 end})
+-- Объявляет локального провайдера моделей local-ext.
 registerProvider({name = "local-ext", api = "openai-completions",
   ["base-url"] = "http://127.0.0.1:8080/v1", models = {"m1"}})
 ```
@@ -540,6 +551,8 @@ flags: ["--mytool-mode"]
 Полный пример `main.lua` с инструментом, командой, хуком и capability-API:
 
 ```lua
+-- Регистрирует инструмент mytool_note: дописывает заметку в notes.txt
+-- и сохраняет счётчик вызовов в хранилище расширения.
 registerTool({
   name = "mytool_note",
   description = "Append a note and remember the last value",
@@ -550,6 +563,7 @@ registerTool({
     },
     required = {"text"},
   },
+  -- Обработчик инструмента: читает и дописывает файл, увеличивает счётчик.
   handler = function(args)
     local text = tostring(args.text or "")
     local path = "notes.txt"
@@ -564,22 +578,27 @@ registerTool({
   end,
 })
 
+-- Регистрирует команду /mytool-info для вывода состояния счётчика.
 registerCommand("mytool-info", {
   description = "Report the extension state",
+  -- Обработчик команды возвращает текущее количество заметок.
   handler = function(_)
     local count = tonumber(we.storage.get("count") or 0)
     return "notes:" .. tostring(count)
   end,
 })
 
+-- Вызывается хостом для инструментов, команд, флагов и рендереров.
 function invoke(name, args)
   return {name = name, args = args}
 end
 
+-- Подписывается на событие завершения работы агента.
 on("agent_settled", function(payload)
   we.log("event: " .. tostring(payload and payload.reason or "agent_settled"))
 end)
 
+-- Освобождает ресурсы расширения при выгрузке.
 function shutdown()
   we.log("shutdown")
 end
@@ -651,11 +670,12 @@ permissions:
 ```
 
 ```lua
----Add a reminder only to the current model request.
----@param stage string Permitted stage name.
----@param data table Stage metadata, never the conversation.
----@return table|nil Text addition or no change.
+---Добавляет напоминание только в текущий запрос модели.
+---@param stage string Разрешённое имя этапа.
+---@param data table Метаданные этапа, без истории диалога.
+---@return table|nil Текст дополнения или отсутствие изменений.
 function request_append(stage, data)
+  -- Напоминание добавляется только на первом шаге этапа context.
   if stage == "context" and data.step == 0 then
     return {append = "Report which tests you ran."}
   end
@@ -684,10 +704,12 @@ end
 инструментов ресурс пуст. Не считайте это признаком безопасности.
 
 ```lua
----Ask the host before a shell command. Do not prompt from the filter.
----@param call table Masked id, tool and resource; no input arguments.
----@return table Restriction applied by the host.
+---Спрашивает разрешение хоста перед выполнением команды оболочки.
+---Не запрашивайте подтверждение из самого фильтра.
+---@param call table id, инструмент и ресурс после маскирования; без аргументов.
+---@return table Ограничение, применяемое хостом.
 function tool_call_before(call)
+  -- Для bash запрашиваем подтверждение, остальные вызовы пропускаем.
   return {action = call.tool == "bash" and "ask" or "pass"}
 end
 ```
@@ -849,7 +871,8 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
   `we mcp add docs --url https://example.invalid/mcp --exposure deferred`,
   затем `we mcp probe docs`, при необходимости
   `we mcp call docs <tool> '{}'` и используйте `tool_search`.
-- Firefox MCP (внешний сервер): установите `we-mcp-firefox` в `PATH`,
+- Firefox MCP (внешний сервер): установите `we-mcp-firefox` (имя команды
+  без `/` ищется в `PATH`, `~/.we/mcp`, `share/we/mcp`),
   выполните `we ext pack extensions/firefox`, затем
   `we ext install firefox-0.1.0.we-pack --yes` (или
   `we mcp add firefox --command we-mcp-firefox`); изменение и
@@ -857,7 +880,8 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
   сервер, например `npx -y @playwright/mcp --browser firefox`, в
   `servers.yaml`/`mcp.yaml`. Запрос с
   `mcp__firefox__browser_navigate`/`browser_snapshot`.
-- Chromium MCP (внешний сервер): установите `we-mcp-chromium` в `PATH`,
+- Chromium MCP (внешний сервер): установите `we-mcp-chromium` (имя команды
+  без `/` ищется в `PATH`, `~/.we/mcp`, `share/we/mcp`),
   выполните `we ext pack extensions/chromium`, затем
   `we ext install chromium-0.1.0.we-pack --yes` (или
   `we mcp add chromium --command we-mcp-chromium`); пересборка

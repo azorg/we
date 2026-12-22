@@ -12,11 +12,13 @@ two browser extensions).
 
 ## Requirements
 
-- An external Firefox MCP server in `PATH`, by default `we-mcp-firefox`
+- An external Firefox MCP server, by default `we-mcp-firefox`
   (standalone Go executable, separate module/release, plan 0076; it drives
-  Firefox through WebDriver BiDi on `127.0.0.1`). You can also put another
-  server into `servers.yaml`, for example an existing MCP server such as
-  `npx -y @playwright/mcp --browser firefox`.
+  Firefox through WebDriver BiDi on `127.0.0.1`). A bare `command` name is
+  looked up in `PATH`, then in `~/.we/mcp` and in `share/we/mcp` next to the
+  `we` executable (`sudo make install` places the servers there). You can
+  also put another server into `servers.yaml`, for example an existing MCP
+  server such as `npx -y @playwright/mcp --browser firefox`.
 - Firefox with WebDriver BiDi (`--remote-debugging-port`), for example a
   current Firefox or ESR release with remote agent support. The external
   `we-mcp-firefox` server needs no Node.js or Python runtime.
@@ -27,9 +29,9 @@ two browser extensions).
 ## Install and use
 
 ```sh
-# Build/install the external server separately so `we-mcp-firefox` is in PATH.
+# Build/install the external server separately into the user MCP directory.
 make build-mcp-firefox
-install -m 0755 bin/we-mcp-firefox /usr/local/bin/we-mcp-firefox
+install -m 0755 bin/we-mcp-firefox "$HOME/.we/mcp/we-mcp-firefox"
 we ext pack extensions/firefox
 we ext install firefox-0.1.0.we-pack --yes
 we mcp list

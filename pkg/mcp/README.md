@@ -11,6 +11,7 @@ import "github.com/azorg/we/pkg/mcp"
 - [Constants](#constants)
 - [func GlobalPath](#GlobalPath)
 - [func ProjectPath](#ProjectPath)
+- [func ResolveCommand](#ResolveCommand)
 - [func Save](#Save)
 - [func ToolsHash](#ToolsHash)
 - [func Validate](#Validate)
@@ -87,6 +88,21 @@ ProjectPath returns the project MCP config path for workspace.
 
 ```go
 func ProjectPath(workspace string) string
+```
+
+<a name="ResolveCommand"></a>
+## func [ResolveCommand](<resolve.go#L24-L40>)
+
+ResolveCommand returns the executable path for a stdio MCP server command.
+A command containing a path separator is returned unchanged. A bare name is
+looked up in PATH first, then in the user MCP directory (<agent dir>/mcp)
+and in the system MCP directory (share/we/mcp next to the we executable,
+where `make install` places the external we-mcp-* servers); a name that is
+not found anywhere is returned unchanged so the start error reports the
+configured command.
+
+```go
+func ResolveCommand(command string) string
 ```
 
 <a name="Save"></a>

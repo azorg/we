@@ -291,7 +291,10 @@ the module driver. The extension packages are `extensions/firefox` and
   `command: we-mcp-chromium`; tools are registered as
   `mcp__chromium__browser_*`.
 
-Installation: `we ext pack extensions/firefox`,
+Installation: put the `we-mcp-firefox`/`we-mcp-chromium` server into
+`~/.we/mcp` (or into `share/we/mcp`, where `sudo make install` places it); a
+bare command name is looked up in `PATH`, then `~/.we/mcp` and `share/we/mcp`.
+Then `we ext pack extensions/firefox`,
 `we ext install firefox-0.1.0.we-pack --yes` (or
 `we mcp add firefox --command we-mcp-firefox`); for Chromium —
 `we ext pack extensions/chromium`,
@@ -838,7 +841,8 @@ server.
   `we mcp add docs --url https://example.invalid/mcp --exposure deferred`,
   then `we mcp probe docs`, optionally
   `we mcp call docs <tool> '{}'` and use `tool_search`.
-- Firefox MCP (external server): install `we-mcp-firefox` in `PATH`, run
+- Firefox MCP (external server): install `we-mcp-firefox` (a bare command
+  name is looked up in `PATH`, `~/.we/mcp`, `share/we/mcp`), run
   `we ext pack extensions/firefox`, then
   `we ext install firefox-0.1.0.we-pack --yes` (or
   `we mcp add firefox --command we-mcp-firefox`); changing and
@@ -846,7 +850,8 @@ server.
   third-party server, for example `npx -y @playwright/mcp --browser firefox`,
   in `servers.yaml`/`mcp.yaml`. A prompt using
   `mcp__firefox__browser_navigate`/`browser_snapshot`.
-- Chromium MCP (external server): install `we-mcp-chromium` in `PATH`, run
+- Chromium MCP (external server): install `we-mcp-chromium` (a bare command
+  name is looked up in `PATH`, `~/.we/mcp`, `share/we/mcp`), run
   `we ext pack extensions/chromium`, then
   `we ext install chromium-0.1.0.we-pack --yes` (or
   `we mcp add chromium --command we-mcp-chromium`); rebuilding the
