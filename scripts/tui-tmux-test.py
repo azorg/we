@@ -255,6 +255,10 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     with open(os.path.join(agent, "models.yaml"), "w") as f:
         f.write("default-model: local/m\nproviders:\n  local:\n    api: ollama\n    base-url: http://127.0.0.1:1\n    models:\n      m: {}\n")
     os.makedirs(os.path.join(ws, "subdir"))
+    # Short home-relative workspace ("~/w") for footer checks that assert
+    # fit-or-drop fields (cost, redaction indicator) at 80 columns.
+    short_ws = os.path.join(home, "w")
+    os.makedirs(short_ws, exist_ok=True)
     with open(os.path.join(ws, "alpha.txt"), "w") as f:
         f.write("alpha\n")
     with open(os.path.join(ws, "beta.md"), "w") as f:
@@ -1985,7 +1989,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(cost_agent)} "
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
-            tmux.new_session("wecost", cmd, ws, 80, 24)
+            tmux.new_session("wecost", cmd, short_ws, 80, 24)
             tmux.wait_text("wecost", "dir:", 6)
             tmux.send("wecost", text="cost check")
             tmux.send("wecost", key="Enter")
@@ -3107,7 +3111,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
             f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
         )
-        tmux.new_session(session, cmd, ws, 80, 24)
+        tmux.new_session(session, cmd, short_ws, 80, 24)
         try:
             tmux.wait_text(session, "dir:", 8)
             tmux.send(session, text="mail alice@example.com")
@@ -3264,7 +3268,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
             f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
         )
-        tmux.new_session(session, cmd, ws, 80, 24)
+        tmux.new_session(session, cmd, short_ws, 80, 24)
         try:
             tmux.wait_text(session, "dir:", 8)
             tmux.send(session, text="/redaction policy set mask")
