@@ -858,7 +858,7 @@ func helpSpecs() map[string]helpSpec {
 			Usage:       "we help [command [subcommand...]]",
 			Summary:     "Show full help for we or a command",
 			Description: "Prints full English help. Use -h/--h on a command for the short flag list.",
-			Examples:    []string{`we help`, `we help run`, `we help config models`, `we help config keys`},
+			Examples:    []string{`we help`, `we help run`, `we help models`, `we help keys`},
 		},
 	}
 	return specs

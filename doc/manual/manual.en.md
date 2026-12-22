@@ -1343,7 +1343,7 @@ There is one bridge — `we idx mcp`; it lives in the agent configuration
 we -h            # short option list (flag style)
 we --help        # full English help (description/env/flags/examples)
 we help run
-we help config models
+we help models
 man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 ```
 
@@ -1355,7 +1355,9 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
 / `SPEC-B` §2.
 
 - `~/.we/config.yaml` (`config.json`) — settings: theme, permissions,
-  redaction, limits, TUI/mouse, `session-dir`;
+  redaction, limits, TUI/mouse, `session-dir`; the pi alias `models` is
+  an input-only alias of `enabledModels` (merged on load, written back
+  as `enabledModels`; it has no separate leaf or command);
 - `~/.we/models.yaml` (`models.json`) — providers and models
   (`default-model`, `default-ref`, `last-model`, `providers`, cost/energy);
   `default-model` accepts `provider/model[:thinking]`, `last`, `default`

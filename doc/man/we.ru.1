@@ -82,7 +82,9 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 Файловые операции хоста остаются CLI-only на \fBwe config\fR: \fBinit\fR,
 \fBpath\fR, \fBmigrate\fR, \fBedit\fR, \fBreset\fR. Удалённые формы
 (\fBwe config <ветка>\fR, \fB<ветка>:<путь>\fR, глаголы \fBget\fR/\fBset\fR)
-возвращают подсказку канонической команды без исполнения. Секретные
+возвращают подсказку канонической команды без исполнения; снятый лист
+\fBconfig:models\fR — входной pi-алиас \fBenabledModels\fR (сливается
+при загрузке, записывается как \fBenabledModels\fR). Секретные
 листья скрыты в общем выводе; только явные операции \fBauth print-*\fR
 печатают credential.
 .TP

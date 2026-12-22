@@ -4240,6 +4240,614 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.kill_session("we")
 
     record("UI-067", ui067)
+
+    def plain_row(line):
+        """Return one captured row without the scrollbar column."""
+        return strip_ansi(line).strip().rstrip("┃│").strip()
+
+    # UI-073 /config completion chain for nested leaves (INV-CFG-002,
+    # W-REQ-13, D-130 5.2): /config redaction <TAB> reaches markers.prefix and
+    # the accepted form writes, reads and resets the leaf; the segment form
+    # normalizes to the same dotted path.
+    def ui073():
+        session = "wecfg73"
+        agent_dir = os.path.join(work, "agent_cfg73")
+        os.makedirs(agent_dir, exist_ok=True)
+        cfg_path = os.path.join(agent_dir, "config.yaml")
+        with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+            f.write(
+                "default-model: local/m\nproviders:\n  local:\n"
+                "    api: ollama\n    base-url: http://127.0.0.1:1\n"
+                "    models:\n      m: {}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session(session, cmd, ws, 80, 24)
+        try:
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="/config redaction ")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("→ policy") for l in ls)
+                and any("(1/9)" in l for l in ls),
+                5,
+                "/config redaction offers the 9 leaves",
+            )
+            for _ in range(7):
+                tmux.send(session, key="Tab")
+                time.sleep(0.05)
+            tmux.wait_until(
+                session,
+                lambda ls: any(plain_row(l) == "/config redaction markers.prefix" for l in ls)
+                and any(l.strip().startswith("→ markers.prefix") for l in ls)
+                and any("(7/9)" in l for l in ls),
+                5,
+                "TAB chain reaches markers.prefix",
+            )
+            tmux.send(session, text=" <")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("applied: config:redaction.markers.prefix=<" in l for l in ls),
+                5,
+                "markers.prefix write applies",
+            )
+            with open(cfg_path) as f:
+                written = f.read()
+            check("prefix: <" in written, f"UI-073 config.yaml missing the redaction markers prefix: {written[-400:]!r}")
+            tmux.send(session, text="/config redaction.markers.prefix")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any(plain_row(l) == "config:redaction.markers.prefix=<" for l in ls),
+                5,
+                "markers.prefix read returns the written value",
+            )
+            tmux.send(session, text="/config redaction markers ")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("→ enabled") for l in ls)
+                and any("(1/4)" in l for l in ls),
+                5,
+                "/config redaction markers offers its 4 leaves",
+            )
+            tmux.send(session, text="prefix >")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("applied: config:redaction.markers.prefix=>" in l for l in ls),
+                5,
+                "segment form applies markers.prefix",
+            )
+            tmux.send(session, text="/config unset redaction.markers.prefix")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("unset: config:redaction.markers.prefix" in l for l in ls),
+                5,
+                "markers.prefix unset applies",
+            )
+            lines = tmux.capture(session)
+            check(all(visible_len(l) <= 80 for l in lines), "UI-073 layout wider than 80")
+            save_artifact("UI-073", session)
+            return (
+                "/config redaction TAB offers the 9 leaves and reaches markers.prefix (7/9); the "
+                "accepted form applies, reads and unsets config:redaction.markers.prefix; the "
+                "segment spelling redaction markers prefix normalizes to the same dotted leaf"
+            )
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-073", ui073)
+
+    # UI-074 template completion and /models provider|model routing
+    # (INV-CFG-002, W-REQ-13, D-130 5.5): template hints expand to concrete
+    # instances and the CLI applet sub-operation groups run in the TUI.
+    def ui074():
+        session = "wemod74"
+        agent_dir = os.path.join(work, "agent_mod74")
+        os.makedirs(agent_dir, exist_ok=True)
+        with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+            f.write(
+                "default-model: local/m\nproviders:\n  local:\n"
+                "    api: ollama\n    base-url: http://127.0.0.1:1\n"
+                "    models:\n      m: {}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session(session, cmd, ws, 80, 24)
+        try:
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="/models providers ")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("→ local.api") for l in ls)
+                and any("(1/29)" in l for l in ls),
+                5,
+                "/models providers expands the template to the concrete provider",
+            )
+            text = "\n".join(lines)
+            check("<name>" not in text and "<id>" not in text, "UI-074 literal template token offered by completion")
+            tmux.send(session, key="Tab")
+            tmux.wait_until(
+                session,
+                lambda ls: any(plain_row(l) == "/models providers local.api" for l in ls),
+                5,
+                "TAB accepts the concrete template instance",
+            )
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any(plain_row(l) == "models:providers.local.api=ollama" for l in ls),
+                5,
+                "concrete provider leaf reads",
+            )
+            # The root completion documents the CLI applet sub-operation groups.
+            tmux.send(session, text="/models prov")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("→ provider") for l in ls),
+                5,
+                "/models completion offers the provider group",
+            )
+            for _ in range(3):
+                tmux.send(session, key="C-u")
+                tmux.send(session, key="C-k")
+            time.sleep(0.05)
+            tmux.send(session, text="/models provider ")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("→ list") for l in ls)
+                and any("(1/4)" in l for l in ls),
+                5,
+                "/models provider completes its sub-commands",
+            )
+            tmux.send(session, text="list")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("local ollama http://127.0.0.1:1 models=m" in l for l in ls),
+                5,
+                "/models provider list runs in the TUI",
+            )
+            tmux.send(session, text="/models model ")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("(1/5)" in l for l in ls) and any("default" in l for l in ls),
+                5,
+                "/models model completes its sub-commands",
+            )
+            check(any(l.strip().startswith("→ list") for l in lines), "/models model first item is not list")
+            tmux.send(session, text="list")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("local/m ollama * http://127.0.0.1:1" in l for l in ls),
+                5,
+                "/models model list runs in the TUI",
+            )
+            lines = tmux.capture(session)
+            check(all(visible_len(l) <= 80 for l in lines), "UI-074 layout wider than 80")
+            save_artifact("UI-074", session)
+            return (
+                "/models providers TAB expands the template to local.api (no literal <name>) and the "
+                "accepted leaf reads models:providers.local.api=ollama; /models provider list and "
+                "/models model list run through the shared CLI models applet"
+            )
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-074", ui074)
+
+    # UI-075 redaction.yaml path leaf and tree (INV-CFG-002, W-REQ-13, D-130
+    # 5.2): /redaction offers projects.<ws>.policy, writes/reads/unsets it and
+    # the bare command opens the redaction.yaml tree (W-REQ-02).
+    def ui075():
+        session = "wered75"
+        agent_dir = os.path.join(work, "agent_red75")
+        os.makedirs(agent_dir, exist_ok=True)
+        with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+            f.write(
+                "default-model: local/m\nproviders:\n  local:\n"
+                "    api: ollama\n    base-url: http://127.0.0.1:1\n"
+                "    models:\n      m: {}\n"
+            )
+        redaction_file = os.path.join(agent_dir, "redaction.yaml")
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session(session, cmd, ws, 80, 24)
+        try:
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="/redaction ")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("(1/6)" in l for l in ls)
+                and any("projects." in l and ".policy" in l for l in ls),
+                5,
+                "/redaction completion offers the concrete projects.<ws>.policy leaf",
+            )
+            row = next(l for l in lines if "projects." in l and ".policy" in l)
+            leaf = row.replace("→", " ").split()[0]
+            check(leaf.endswith(".policy") and "<workspace>" not in leaf, f"UI-075 /redaction completion leaf = {leaf!r}")
+            for _ in range(3):
+                tmux.send(session, key="C-u")
+                tmux.send(session, key="C-k")
+            time.sleep(0.05)
+            tmux.send(session, text="/redaction " + leaf + " send")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any(("applied: redaction:" + leaf + "=send") in l for l in ls),
+                5,
+                "redaction.yaml leaf write applies",
+            )
+            with open(redaction_file) as f:
+                data = f.read()
+            check("policy: send" in data, f"UI-075 redaction.yaml missing the written policy: {data!r}")
+            tmux.send(session, text="/redaction " + leaf)
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any(plain_row(l) == "redaction:" + leaf + "=send" for l in ls),
+                5,
+                "redaction.yaml leaf read returns the written policy",
+            )
+            tmux.send(session, text="/redaction unset " + leaf)
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any(("unset: redaction:" + leaf) in l for l in ls),
+                5,
+                "redaction.yaml leaf unset applies",
+            )
+            tmux.send(session, text="/redaction")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("[config] Redaction (redaction) (1/5)" in l for l in ls)
+                and any("5) redaction:projects" in l for l in ls),
+                5,
+                "bare /redaction opens the redaction.yaml tree",
+            )
+            tmux.send(session, key="Escape")
+            tmux.wait_until(
+                session,
+                lambda ls: any("config cancelled" in l for l in ls),
+                5,
+                "Esc closes the redaction tree",
+            )
+            lines = tmux.capture(session)
+            check(all(visible_len(l) <= 80 for l in lines), "UI-075 layout wider than 80")
+            save_artifact("UI-075", session)
+            return (
+                "/redaction offers projects.<ws>.policy, applies send, reads it back and unsets it; "
+                "bare /redaction opens the redaction.yaml tree with redaction:projects and Esc cancels"
+            )
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-075", ui075)
+
+    # UI-076 retired config:models hint without a file write (D-130 5.1,
+    # W-REQ-13): /config models stays a hint, never a leaf or a write.
+    def ui076():
+        session = "wemod76"
+        agent_dir = os.path.join(work, "agent_mod76")
+        os.makedirs(agent_dir, exist_ok=True)
+        cfg_path = os.path.join(agent_dir, "config.yaml")
+        with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+            f.write(
+                "default-model: local/m\nproviders:\n  local:\n"
+                "    api: ollama\n    base-url: http://127.0.0.1:1\n"
+                "    models:\n      m: {}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session(session, cmd, ws, 80, 24)
+        try:
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="/config models")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("/config models: the config branch was removed (ADR-0034); use /models" in l for l in ls),
+                5,
+                "/config models prints the retired branch hint",
+            )
+            tmux.send(session, text="/config models local/m")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: sum(1 for x in tmux.capture_scrollback(session)
+                               if "/config models: the config branch was removed (ADR-0034); use /models" in x) >= 2,
+                5,
+                "/config models <value> stays a retired hint",
+            )
+            tmux.send(session, text="/config unset models")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any('error: config: unknown configuration option "models"' in l for l in ls),
+                5,
+                "/config unset models is rejected (alias removed)",
+            )
+            check(not os.path.exists(cfg_path), "UI-076 retired /config models wrote config.yaml")
+            # The removed alias is not offered by completion.
+            tmux.send(session, text="/config mo")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("→ mouse") for l in ls),
+                5,
+                "/config mo completion",
+            )
+            tokens = []
+            for l in lines:
+                m = re.match(r"^(?:→| ) ([\w.\-\[\]<>]+)\s{2}", l)
+                if m:
+                    tokens.append(m.group(1))
+            check("models" not in tokens, f"UI-076 /config completion still offers the removed models alias: {tokens}")
+            lines = tmux.capture(session)
+            check(all(visible_len(l) <= 80 for l in lines), "UI-076 layout wider than 80")
+            save_artifact("UI-076", session)
+            return (
+                "/config models and /config models local/m print the retired branch hint with the "
+                "/models canonical form, /config unset models is rejected, nothing is written and "
+                "completion does not offer the removed alias"
+            )
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-076", ui076)
+
+    # UI-077 project state files in the TUI (INV-CFG-002, W-REQ-15, D-130 5.3):
+    # --path FILE for config/models and --scope project for mcp address the
+    # project .we/* files and never the user files.
+    def ui077():
+        session = "weprj77"
+        agent_dir = os.path.join(work, "agent_prj77")
+        proj_ws = os.path.join(work, "projws")
+        os.makedirs(agent_dir, exist_ok=True)
+        os.makedirs(os.path.join(proj_ws, ".we"), exist_ok=True)
+        canon = os.path.realpath(proj_ws)
+        with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+            f.write(
+                "default-model: local/m\nproviders:\n  local:\n"
+                "    api: ollama\n    base-url: http://127.0.0.1:1\n"
+                "    models:\n      m: {}\n"
+            )
+        with open(os.path.join(agent_dir, "trust.yaml"), "w") as f:
+            f.write(
+                "version: 1\ndecisions:\n"
+                f"  {canon}:\n    path: {canon}\n    decision: trusted\n"
+                "    updated: \"2026-12-22T00:00:00Z\"\n"
+            )
+        with open(os.path.join(proj_ws, ".we", "config.yaml"), "w") as f:
+            f.write("theme: dark\n")
+        with open(os.path.join(proj_ws, ".we", "models.yaml"), "w") as f:
+            f.write(
+                "default-model: proj/m2\nproviders:\n  proj:\n"
+                "    api: ollama\n    base-url: http://127.0.0.1:2\n"
+                "    models:\n      m2: {}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session(session, cmd, proj_ws, 80, 24)
+        try:
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="/config --path .we/config.yaml theme gost")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("applied: config:theme=gost" in l for l in ls),
+                5,
+                "/config --path writes the project config.yaml",
+            )
+            with open(os.path.join(proj_ws, ".we", "config.yaml")) as f:
+                proj_cfg = f.read()
+            check("theme: gost" in proj_cfg, f"UI-077 project config.yaml not written: {proj_cfg[:200]!r}")
+            check(not os.path.exists(os.path.join(agent_dir, "config.yaml")),
+                  "UI-077 /config --path wrote the user config.yaml")
+            tmux.send(session, text="/config --path .we/config.yaml theme")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any(plain_row(l) == "config:theme=gost" for l in ls),
+                5,
+                "/config --path reads the project value",
+            )
+            tmux.send(session, text="/config theme")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any(plain_row(l) == "config:theme=dark" for l in ls),
+                5,
+                "/config reads the user value",
+            )
+            tmux.send(session, text="/models --path .we/models.yaml provider list")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("proj ollama http://127.0.0.1:2 models=m2" in l for l in ls),
+                5,
+                "/models --path provider list reads the project models.yaml",
+            )
+            tmux.send(session, text="/mcp --scope project add projonly --command /bin/echo")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("mcp server added: projonly" in l for l in ls),
+                5,
+                "/mcp --scope project add writes the project mcp.yaml",
+            )
+            proj_mcp = os.path.join(proj_ws, ".we", "mcp.yaml")
+            check(os.path.exists(proj_mcp), "UI-077 /mcp --scope project did not create .we/mcp.yaml")
+            with open(proj_mcp) as f:
+                check("projonly" in f.read(), "UI-077 project mcp.yaml missing the server")
+            tmux.send(session, text="/mcp --scope project servers.projonly.command")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any(plain_row(l) == "mcp:servers.projonly.command=/bin/echo" for l in ls),
+                5,
+                "/mcp --scope project reads the project server leaf",
+            )
+            tmux.send(session, text="/mcp servers.projonly.command")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any('error: config: unknown mcp server "projonly"' in l for l in ls),
+                5,
+                "the user mcp.yaml does not contain the project server",
+            )
+            tmux.send(session, text="/mcp --scope project servers ")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("→ projonly.command") for l in ls),
+                5,
+                "/mcp --scope project expands the project server leaves",
+            )
+            check("<name>" not in "\n".join(lines), "UI-077 literal <name> offered for the project mcp servers")
+            for _ in range(3):
+                tmux.send(session, key="C-u")
+                tmux.send(session, key="C-k")
+            time.sleep(0.05)
+            tmux.send(session, text="/config --path .we/config.yaml ")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("(1/140)" in l for l in ls) and any(l.strip().startswith("→ show") for l in ls),
+                5,
+                "/config --path completes the addressed file leaves",
+            )
+            check("<name>" not in "\n".join(lines), "UI-077 literal template token offered by /config completion")
+            lines = tmux.capture(session)
+            check(all(visible_len(l) <= 80 for l in lines), "UI-077 layout wider than 80")
+            save_artifact("UI-077", session)
+            return (
+                "/config --path .we/config.yaml writes and reads the project file while /config keeps "
+                "the user value; /models --path lists the project provider; /mcp --scope project adds, "
+                "reads and completes the project server while the user mcp.yaml stays untouched"
+            )
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-077", ui077)
+
+    # UI-078 shared CLI applet operations in the TUI (INV-CFG-002, W-REQ-13,
+    # D-130 5.5): /mcp enable|disable|expose and /permissions mode run the
+    # same applet as the CLI and fail closed on unknown targets.
+    def ui078():
+        session = "weapp78"
+        agent_dir = os.path.join(work, "agent_app78")
+        os.makedirs(agent_dir, exist_ok=True)
+        with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+            f.write(
+                "default-model: local/m\nproviders:\n  local:\n"
+                "    api: ollama\n    base-url: http://127.0.0.1:1\n"
+                "    models:\n      m: {}\n"
+            )
+        with open(os.path.join(agent_dir, "mcp.yaml"), "w") as f:
+            f.write("servers:\n  srv1:\n    url: https://example.com/mcp\n")
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session(session, cmd, ws, 80, 24)
+        try:
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="/mcp enable srv1")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("mcp server srv1: enabled" in l for l in ls),
+                5,
+                "/mcp enable runs the shared applet",
+            )
+            tmux.send(session, text="/mcp disable srv1")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("mcp server srv1: disabled" in l for l in ls),
+                5,
+                "/mcp disable runs the shared applet",
+            )
+            tmux.send(session, text="/mcp expose srv1 codemode")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("mcp server srv1 exposure: codemode" in l for l in ls),
+                5,
+                "/mcp expose runs the shared applet",
+            )
+            with open(os.path.join(agent_dir, "mcp.yaml")) as f:
+                mcp_data = f.read()
+            check("enabled: false" in mcp_data and "codemode" in mcp_data,
+                  f"UI-078 mcp.yaml missing the applet writes: {mcp_data!r}")
+            tmux.send(session, text="/mcp enable missing")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any('error: we mcp enable: unknown server "missing"' in l for l in ls),
+                5,
+                "/mcp enable fails closed on an unknown server",
+            )
+            tmux.send(session, text="/permissions mode")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any(plain_row(l) == "permission-mode: chat" for l in ls),
+                5,
+                "/permissions mode reads the current mode",
+            )
+            tmux.send(session, text="/permissions mode ask")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any(plain_row(l) == "permission-mode: ask" for l in ls)
+                and any("mode:ask" in l for l in ls),
+                5,
+                "/permissions mode ask applies the mode",
+            )
+            lines = tmux.capture(session)
+            check(all(visible_len(l) <= 80 for l in lines), "UI-078 layout wider than 80")
+            save_artifact("UI-078", session)
+            return (
+                "/mcp enable, disable and expose run the shared CLI applet and write mcp.yaml, an "
+                "unknown server fails closed, /permissions mode reads chat and /permissions mode ask "
+                "applies the mode with the footer indicator"
+            )
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-078", ui078)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 

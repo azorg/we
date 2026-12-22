@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 8 (ОТКРЫТ 7, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
-Не активный: 21 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 21, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-013, TD-021
-Красный флаг: ДА — TD-024 заблокирован; активный долг 8 > 3
+Активный долг: 7 (ОТКРЫТ 6, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
+Не активный: 22 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 22, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-014, TD-020, TD-024, TD-026, TD-027, TD-013, TD-021
+Красный флаг: ДА — TD-024 заблокирован; активный долг 7 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -416,7 +416,7 @@
 
 ### TD-028
 - Приоритет: P2
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-22
 - Тема: Нарушен инвариант `INV-CFG-002`: опции `redaction.markers.*` (и вложенные листья) недоступны через команду раздела и TUI-автодополнение
 - Пакеты: `internal/tui/config_menu.go`, `internal/tui/command_registry.go`, `internal/cmd/config_files.go`, `internal/cmd/redaction.go`, `internal/cmd/config_kv.go`, `internal/config/tree.go`, `doc/SPEC/SPEC.md`, `doc/SPEC/SPEC-W-command-map.md`, `doc/ai/qa/CONFIG-SURFACE.tsv`, `internal/tui/*_test.go`, `internal/cmd/*_test.go`, `scripts/tui-tmux-test.py`
 - Источник: указание Автора 2026-12-21: «Все опции конфигурационных файлов для просмотра и редактирования ДОЛЖНЫ быть доступны через команду TUI и CLI. Доказательство от противного: markers раздела redaction не доступны. Зафиксируй в спецификации. Запиши в тех.долг. Открой план устранения замечания»; `INV-CFG-002`, `W-REQ-13`, `W-INV-06`
@@ -425,8 +425,9 @@
 - Решение/объём: выполнить план 0090 (ГОТОВ К ИСПОЛНЕНИЮ, решения `D-130` приняты 2026-12-21): S1 — TUI-автодополнение/грамматика путей (85 вложенных + 62 шаблонных листа, полные точечные пути и конкретные экземпляры, без тупиков, `unset <TAB>`); S2 — командные поверхности: `models` как pi-алиас `enabledModels` (коллизия `config:models` снята, retired-hint сохранён), `redaction.yaml` путь `projects.<workspace>.policy` + дерево/операции команды `redaction` (вариант A: `redaction.*` в `config`), TUI-операции `mcp` (7) и `permissions mode`; S3 — проектные аналоги: `--path FILE` (`config`/`models`/`mcp`) и `--scope project [--project <ws>]` (`mcp` включая `edit`) в CLI+TUI, `.we/permissions.yaml` — read-only исключение `W-REQ-14`; S4 — гейт `make config-coverage-check` по всем листьям/шаблонам/проектным аналогам/операциям с whitelist `W-REQ-14`, живая матрица `CONFIG-INVARIANT-AUDIT.tsv`, `CONFIG-SURFACE.tsv` — историческая; S5 — unit/PTY/tmux-чеки и протокол QA; S6 — документация RU/EN и закрытие с `INV-CFG-002` PASS
 - План/баг: `doc/ai/plans/0090.plan-config-option-accessibility.md`
 - Пересмотр: 2027-01-20
-- Обновлено: 2026-12-21
-- Ссылки: `doc/SPEC/SPEC.md` (`INV-CFG-002`), `doc/SPEC/SPEC-W-command-map.md` (`W-REQ-13/14/15`/`W-INV-06`), `doc/ai/adr/0034-top-level-config-file-commands.md`, `doc/ai/quality/DECISIONS.md` (`D-130`), `doc/ai/qa/CONFIG-SURFACE.tsv` (историческая), `doc/ai/qa/0050.config-invariant-audit.md`, `doc/ai/qa/CONFIG-INVARIANT-AUDIT.tsv`, `doc/ai/plans/0083.plan-tui-discoverability.md`
+- Обновлено: 2026-12-22
+- Доказательство: план 0090 выполнен (S1–S6, статус ВЫПОЛНЕНО; протокол `doc/ai/qa/0061.config-option-accessibility.md`); `INV-CFG-002` — PASS в `doc/SPEC/TRACE-MAP.tsv`/`TRACE.tsv`/`doc/ai/quality/EVIDENCE.tsv`; гейт `make config-coverage-check` PASS (274 строки `CONFIG-INVARIANT-AUDIT.tsv`: 247 PASS + 26 PASS-OP + 1 PASS-RO, `TUI_автодополнение` OK у всех листьев; `internal/config`, `internal/cmd`, `internal/tui`, `tools/configcoverage`), `make command-map-check` PASS, `make config-matrix-check` PASS (30 строк); tmux `UI-073..UI-078` PASS (`make tui-tmux-check` 67/67, 0 FAIL), PTY `cli-pty-check`/`tui-pty-check` PASS; закрыты остатки S1–S4: 85 вложенных листьев — полные точечные пути и нормализация сегментов, 62 шаблонных — конкретные экземпляры (без литеральных `<name>`/`<id>`/`<provider>`/`<workspace>`/`rules[]`), `config:models` — pi-алиас `enabledModels` (retired-hint без записи), `redaction.yaml` — путь `projects.<workspace>.policy`/дерево/операции, проектные `--path FILE`/`--scope project [--project <ws>]` в CLI↔TUI (`.we/permissions.yaml` read-only, `W-REQ-14`), `/models provider|model` и `mcp:enable|disable|expose|probe|call|login|logout`/`permissions:mode` маршрутизируются TUI через общий слой CLI-апплетов; `CONFIG-SURFACE.tsv` — историческая; документация RU/EN (manual, man, `we --help`) сверена; основание закрытия — указания Автора 2026-12-21 и решения `D-130`
+- Ссылки: `doc/SPEC/SPEC.md` (`INV-CFG-002`), `doc/SPEC/SPEC-W-command-map.md` (`W-REQ-13/14/15`/`W-INV-06`), `doc/ai/adr/0034-top-level-config-file-commands.md`, `doc/ai/quality/DECISIONS.md` (`D-130`), `doc/ai/qa/CONFIG-SURFACE.tsv` (историческая), `doc/ai/qa/0050.config-invariant-audit.md`, `doc/ai/qa/0061.config-option-accessibility.md`, `doc/ai/qa/CONFIG-INVARIANT-AUDIT.tsv`, `doc/ai/plans/0083.plan-tui-discoverability.md`
 
 ### TD-029
 - Приоритет: P3
@@ -476,3 +477,5 @@
 2026-12-22: TD-023 — ЗАКРЫТ: 53 error-находки `safe-go-scan` разобраны и исправлены в коде (`D-001` 7 — `O_NOFOLLOW`, `D-014` 10 — `CommandContext`, `D-022` 36 — обработка либо документированный best-effort), регресс-тесты на симлинки и quiet-write, `SAFE-GO-BASELINE.tsv` перегенерирован (0 error), `make safe-go-scan` — `errors=0` exit 0; гейт не ослаблен; красный флаг `DB-04` остаётся (`TD-024` заблокирован).
 
 2026-12-22: TD-029 — ЗАКРЫТ: BUG 0069 исправлен — подсветка команд ограничена `Hint`-элементами/строками (`transcriptElement.Hint`/`viewRow.hint`, `sayHint`, `isStartupBriefLine`) и матчингом по границе токена (`highlightHintLine`, `isHintSlashCommand`); регресс-тесты `TestTranscriptHighlightOnlyHintRows`, `TestHighlightHintLineTokenBoundaries`, `TestTranscriptHintAndHelpRowsKeepHighlight` (ДО фикса FAIL в worktree `90603b0` → ПОСЛЕ PASS); `go test ./internal/tui -count=1` PASS, `gofmt -l -s internal pkg cmd tools` пусто, `make blanklines-check` `ok (572 files)`, doc-гейты PASS; красный флаг `DB-04` остаётся (`TD-024` заблокирован, активный долг 8 > 3).
+
+2026-12-22: TD-028 — ЗАКРЫТ: план 0090 выполнен (S1–S6, ВЫПОЛНЕНО) — инвариант `INV-CFG-002` доказан гейтом `make config-coverage-check` (274 строки `doc/ai/qa/CONFIG-INVARIANT-AUDIT.tsv`: 247 PASS + 26 PASS-OP + 1 PASS-RO, `TUI_автодополнение` = OK у всех листьев; `internal/config`, `internal/cmd`, `internal/tui`, `tools/configcoverage`), `make command-map-check` PASS, `make config-matrix-check` PASS (30 строк); tmux `UI-073..UI-078` PASS (`make tui-tmux-check` 67/67, 0 FAIL), PTY `cli-pty-check`/`tui-pty-check` PASS; протокол `doc/ai/qa/0061.config-option-accessibility.md`; `INV-CFG-002` → PASS в `doc/SPEC/TRACE-MAP.tsv`/`TRACE.tsv`/`doc/ai/quality/EVIDENCE.tsv`; закрыты 85 вложенных листьев (полные точечные пути, нормализация сегментов), 62 шаблонных (конкретные экземпляры без литеральных `<name>`/`<id>`/`<provider>`/`<workspace>`/`rules[]`), `config:models` — pi-алиас `enabledModels` (retired-hint без записи), `redaction.yaml` — путь `projects.<workspace>.policy`/дерево/операции, проектные `--path FILE`/`--scope project [--project <ws>]` в CLI↔TUI (`.we/permissions.yaml` read-only, `W-REQ-14`), `/models provider|model` и `mcp:enable|disable|expose|probe|call|login|logout`/`permissions:mode` маршрутизируются TUI через общий слой CLI-апплетов; `CONFIG-SURFACE.tsv` — историческая; красный флаг `DB-04` остаётся (`TD-024` заблокирован, активный долг > 3).

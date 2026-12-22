@@ -85,6 +85,10 @@ func TestCommandMapTUIOperationParity(t *testing.T) {
 		{"/mcp logout srv1", "applet mcp logout"},
 		{"/permissions mode", "applet permissions mode"},
 		{"/permissions mode ask", "applet permissions mode"},
+		{"/models provider list", "applet models provider"},
+		{"/models provider remove p1", "applet models provider"},
+		{"/models model list", "applet models model"},
+		{"/models model default p1/m1", "applet models model"},
 	} {
 		s := setupTestSession(t)
 		s.opts.AppletOperation = func(command, op string, args []string) (string, error) {

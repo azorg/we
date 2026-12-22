@@ -1362,6 +1362,15 @@ func (s *session) handleFileCommand(branch string, args []string) string {
 		(first == "redaction" && !configSegmentPathResolvable(config.BuildMenuTree(), config.BranchConfig, args))) {
 		return s.handleRetiredBranchCommand(first)
 	}
+	if branch == config.BranchModels && modelsAppletOperations[first] {
+		// /models provider|model are CLI applet sub-operations without a
+		// menu tree node (W-TREE-TUI, D-130 5.5).
+		out, err := s.runTUIConfigAction(s.configSource(), branch+":"+first, args[1:])
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return out
+	}
 	if branch == config.BranchConfig {
 		switch first {
 		case "show":
@@ -2023,6 +2032,24 @@ var mcpAppletOperations = map[string]bool{
 	"call": true, "login": true, "logout": true,
 }
 
+// modelsAppletOperations lists the models.yaml sub-operations implemented by
+// the CLI applet (W-TREE-TUI `/models`) and routed through
+// Options.AppletOperation so both surfaces behave identically (W-REQ-13,
+// D-130 5.5).
+var modelsAppletOperations = map[string]bool{
+	"provider": true, "model": true,
+}
+
+// withAddressedPathFlag appends --path for the file addressed by the current
+// command (W-REQ-15) so CLI applet operations act on the same file as the
+// tree.
+func (s *session) withAddressedPathFlag(src *tuiConfigSource, args []string) []string {
+	if svc := src.base.Service(); svc != nil && strings.TrimSpace(svc.Path) != "" {
+		return append(append([]string(nil), args...), "--path="+svc.Path)
+	}
+	return args
+}
+
 // runAppletOperation runs one per-file command operation through the shared
 // CLI applet hook; without a hook the operation fails closed.
 func (s *session) runAppletOperation(command, op string, args []string) (string, error) {
@@ -2062,6 +2089,11 @@ func (s *session) runTUIConfigAction(src *tuiConfigSource, path string, args []s
 		}
 		return s.reloadConfig(), nil
 	case branch == config.BranchModels:
+		if modelsAppletOperations[rest] {
+			// The CLI applet sub-operations address the same file as the
+			// tree (W-TREE-TUI, W-REQ-15).
+			return s.runAppletOperation("models", rest, s.withAddressedPathFlag(src, args))
+		}
 		switch rest {
 		case "add", "edit":
 			if len(args) == 0 {
@@ -2112,10 +2144,7 @@ func (s *session) runTUIConfigAction(src *tuiConfigSource, path string, args []s
 		return s.runTUIRedactionOperation(rest, args)
 	case branch == config.BranchMCP && mcpAppletOperations[rest]:
 		// The CLI applet addresses the same file as the tree (W-REQ-15).
-		if svc := src.base.Service(); svc != nil && strings.TrimSpace(svc.Path) != "" {
-			args = append(append([]string(nil), args...), "--path="+svc.Path)
-		}
-		return s.runAppletOperation("mcp", rest, args)
+		return s.runAppletOperation("mcp", rest, s.withAddressedPathFlag(src, args))
 	case branch == config.BranchPermissions && rest == "mode":
 		out, err := s.runAppletOperation("permissions", rest, args)
 		if err == nil {
@@ -2492,6 +2521,11 @@ func (s *session) configRootCompletionItems(tree *menu.Tree, base *config.MenuSo
 		add(commandItem("--scope", "configuration scope: global or project (.we/mcp.yaml)"))
 		add(commandItem("--project", "workspace path for --scope project"))
 	}
+	if branch == config.BranchModels {
+		// CLI applet sub-operation groups documented by W-TREE-TUI.
+		add(commandItem("provider", "manage providers (list|add|edit|remove)"))
+		add(commandItem("model", "manage models (list|add|edit|remove|default)"))
+	}
 	return out
 }
 
@@ -2559,6 +2593,12 @@ func (s *session) completeFileArgs(branch string, prior []string, prefix string)
 			}
 			return nil
 		}
+	}
+	if branch == config.BranchModels && modelsAppletOperations[first] {
+		if len(prior) == 1 {
+			return configModelsSubOperationItems(first)
+		}
+		return nil
 	}
 	rel := strings.Join(prior, ".")
 	cur, ctx := resolveConfigNode(tree, branch, rel)
@@ -2906,6 +2946,21 @@ func (s *session) configProviderItems() []completionItem {
 	return out
 }
 
+// configModelsSubOperationItems completes the sub-commands of the /models
+// provider and /models model operation groups implemented by the CLI applet
+// (W-TREE-TUI, W-REQ-13).
+func configModelsSubOperationItems(op string) []completionItem {
+	subs := []string{"list", "add", "edit", "remove"}
+	if op == "model" {
+		subs = append(subs, "default")
+	}
+	out := make([]completionItem, 0, len(subs))
+	for _, sub := range subs {
+		out = append(out, commandItem(sub, "models "+op+" "+sub))
+	}
+	return out
+}
+
 func configOperationArgItems(branch, op string, priorLen int) []completionItem {
 	switch branch {
 	case config.BranchPermissions:
@@ -2924,6 +2979,9 @@ func configOperationArgItems(branch, op string, priorLen int) []completionItem {
 			return out
 		}
 	case config.BranchModels:
+		if op == "provider" || op == "model" {
+			return configModelsSubOperationItems(op)
+		}
 		if op == "add" || op == "edit" || op == "remove" || op == "energy" || op == "calibrate" {
 			var out []completionItem
 			for _, flag := range []string{"--provider", "--model", "--api", "--base-url", "--auth-ref", "--api-key-env", "--context-window", "--max-tokens", "--default-model"} {

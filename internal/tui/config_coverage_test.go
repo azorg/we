@@ -338,6 +338,48 @@ func TestConfigCoverageTUIOperations(t *testing.T) {
 	if checked < 45 {
 		t.Errorf("TUI operations checked = %d, want >= 45", checked)
 	}
+	// The /models provider|model sub-operation groups documented by
+	// W-TREE-TUI have no menu tree node and are routed through the shared
+	// applet hook with the addressed file (W-REQ-13, D-130 5.5).
+	for _, op := range []string{"provider", "model"} {
+		before := len(calls)
+		out := s.handleCommand("/models " + op + " list")
+		if strings.Contains(out, "error:") || strings.Contains(out, "unknown operation") {
+			t.Errorf("/models %s list rejected: %q", op, out)
+		}
+		if len(calls) != before+1 || calls[len(calls)-1].command != "models" || calls[len(calls)-1].op != op {
+			t.Errorf("/models %s list did not reach the models applet hook: calls=%v", op, calls)
+		}
+	}
+	// Completion offers the sub-operation groups and their sub-commands.
+	ps, pws := newTUICoverageSession(t)
+	var gotArgs []string
+	ps.opts.AppletOperation = func(command, op string, args []string) (string, error) {
+		gotArgs = append([]string(nil), args...)
+		return "ok", nil
+	}
+	if vals := completionValues(ps, "/models "); !vals["provider"] || !vals["model"] {
+		t.Errorf("/models completion missing provider/model: %v", vals)
+	}
+	for _, tc := range []struct{ text, want string }{
+		{"/models provider ", "list"},
+		{"/models provider ", "remove"},
+		{"/models model ", "list"},
+		{"/models model ", "default"},
+	} {
+		if vals := completionValues(ps, tc.text); !vals[tc.want] {
+			t.Errorf("%q completion missing %q: %v", tc.text, tc.want, vals)
+		}
+	}
+	// The file addressed by --path FILE is forwarded to the models applet
+	// (W-REQ-15).
+	projectModels := projectConfigPath(pws, "models.yaml")
+	if out := ps.handleCommand("/models --path " + projectModels + " provider list"); strings.Contains(out, "error:") {
+		t.Errorf("/models --path provider list = %q", out)
+	}
+	if len(gotArgs) == 0 || !strings.HasPrefix(gotArgs[len(gotArgs)-1], "--path=") {
+		t.Errorf("/models --path provider list did not forward --path: %v", gotArgs)
+	}
 }
 
 // TestConfigCoverageTUIProjectFiles asserts the project analogues (W-REQ-15):

@@ -79,7 +79,10 @@ go to the user \fIpermissions.yaml\fR keyed by workspace and
 CLI-only file operations are \fBinit\fR, \fBpath\fR, \fBmigrate\fR,
 \fBedit\fR and \fBreset\fR on \fBwe config\fR. Removed forms
 (\fBwe config <branch>\fR, \fB<branch>:<path>\fR, the \fBget\fR/\fBset\fR
-verbs) return a canonical hint without execution. Secret leaves are hidden
+verbs) return a canonical hint without execution; the removed
+\fBconfig:models\fR leaf is an input-only pi alias of
+\fBenabledModels\fR (merged on load, written back as \fBenabledModels\fR).
+Secret leaves are hidden
 in general output; only explicit \fBauth print-*\fR operations print
 credentials.
 .TP

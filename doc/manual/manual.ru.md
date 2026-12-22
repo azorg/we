@@ -1456,7 +1456,7 @@ we idx mcp
 we -h            # краткий список опций (flag-стиль)
 we --help        # полная английская справка (описание/env/флаги/примеры)
 we help run
-we help config models
+we help models
 man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 ```
 
@@ -1468,7 +1468,9 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 `we --genconf` / `SPEC-B` §2.
 
 - `~/.we/config.yaml` (`config.json`) — настройки: тема, права,
-  маскирование, лимиты, TUI/мышь, `session-dir`;
+  маскирование, лимиты, TUI/мышь, `session-dir`; pi-алиас `models` —
+  только входной алиас `enabledModels` (сливается при загрузке,
+  записывается как `enabledModels`; отдельного листа и команды нет);
 - `~/.we/models.yaml` (`models.json`) — провайдеры и модели
   (`default-model`, `default-ref`, `last-model`, `providers`, цены/энергия);
   `default-model` принимает `provider/model[:thinking]`, `last`, `default`

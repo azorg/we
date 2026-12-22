@@ -92,9 +92,11 @@ def main():
             return 1
         if not models_scope_clean_check(args.bin, tmp):
             return 1
+        if not config_option_accessibility_check(args.bin, tmp):
+            return 1
         if not config_tree_tmux_check(args.bin, tmp):
             return 1
-        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo; line TAB/history/cancel; config models --interactive TTY; provider TAB; config models add write scope; config tree/value TAB wrap)")
+        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo; line TAB/history/cancel; config models --interactive TTY; provider TAB; config models add write scope; config tree/value TAB wrap; INV-CFG-002 option forms)")
         return 0
     finally:
         try:
@@ -391,6 +393,110 @@ def models_scope_clean_check(bin_path, tmp):
         return False
     return True
 
+
+
+def config_option_accessibility_check(bin_path, tmp):
+    """Verify the canonical config option forms of INV-CFG-002 on the CLI."""
+    base = os.path.join(tmp, "cfg-access")
+    agent = os.path.join(base, "agent")
+    ws = os.path.join(base, "ws")
+    os.makedirs(agent, exist_ok=True)
+    os.makedirs(os.path.join(ws, ".we"), exist_ok=True)
+    with open(os.path.join(agent, "models.yaml"), "w") as f:
+        f.write(
+            "default-model: local/m\nproviders:\n  local:\n"
+            "    api: ollama\n    base-url: http://127.0.0.1:1\n"
+            "    models:\n      m: {}\n"
+        )
+    with open(os.path.join(ws, ".we", "config.yaml"), "w") as f:
+        f.write("theme: dark\n")
+    env = os.environ.copy()
+    env.update({"WE_AGENT_DIR": agent, "TERM": "xterm-256color"})
+    env.pop("WE_PROVIDER", None)
+    env.pop("WE_MODEL", None)
+    ws_canon = os.path.realpath(ws)
+    bin_abs = os.path.abspath(bin_path)
+
+    def run(*args):
+        return subprocess.run([bin_abs, *args], cwd=ws, env=env, capture_output=True, text=True)
+
+    # config:models stays a retired hint without execution or write (D-130 5.1).
+    for args in (("config", "models"), ("config", "models", "local/m")):
+        res = run(*args)
+        if res.returncode != 2 or "use: we models" not in res.stderr:
+            print(f"cli-pty-check: FAIL: we {' '.join(args)} = rc={res.returncode} err={res.stderr!r}")
+            return False
+    if os.path.exists(os.path.join(agent, "config.yaml")):
+        print("cli-pty-check: FAIL: retired we config models wrote config.yaml")
+        return False
+    # --path addresses the project config file, never the user file (W-REQ-15).
+    res = run("config", "--path", ".we/config.yaml", "theme", "gost")
+    if res.returncode != 0 or "config:theme: gost" not in res.stdout:
+        print(f"cli-pty-check: FAIL: we config --path theme = rc={res.returncode} out={res.stdout!r} err={res.stderr!r}")
+        return False
+    with open(os.path.join(ws, ".we", "config.yaml")) as f:
+        if "theme: gost" not in f.read():
+            print("cli-pty-check: FAIL: we config --path did not write .we/config.yaml")
+            return False
+    if os.path.exists(os.path.join(agent, "config.yaml")):
+        print("cli-pty-check: FAIL: we config --path wrote the user config.yaml")
+        return False
+    # Nested config leaf round-trip (redaction.markers.prefix).
+    res = run("config", "redaction.markers.prefix", "<")
+    if res.returncode != 0 or "config:redaction.markers.prefix: <" not in res.stdout:
+        print(f"cli-pty-check: FAIL: we config redaction.markers.prefix write = rc={res.returncode} out={res.stdout!r}")
+        return False
+    res = run("config", "redaction.markers.prefix")
+    if res.returncode != 0 or res.stdout.strip() != "<":
+        print(f"cli-pty-check: FAIL: we config redaction.markers.prefix read = rc={res.returncode} out={res.stdout!r}")
+        return False
+    res = run("config", "unset", "redaction.markers.prefix")
+    if res.returncode != 0 or "reset: config:redaction.markers.prefix" not in res.stdout:
+        print(f"cli-pty-check: FAIL: we config unset redaction.markers.prefix = rc={res.returncode} out={res.stdout!r}")
+        return False
+    # redaction markers stays a hint; redaction.yaml is addressed by path (D-130 5.2).
+    res = run("redaction", "markers")
+    if res.returncode != 2 or "use: we config redaction.markers.*" not in res.stderr:
+        print(f"cli-pty-check: FAIL: we redaction markers = rc={res.returncode} err={res.stderr!r}")
+        return False
+    leaf = "projects." + ws_canon + ".policy"
+    res = run("redaction", leaf, "send")
+    if res.returncode != 0 or ("redaction:" + leaf + ": send") not in res.stdout:
+        print(f"cli-pty-check: FAIL: we redaction {leaf} send = rc={res.returncode} out={res.stdout!r} err={res.stderr!r}")
+        return False
+    res = run("redaction", leaf)
+    if res.returncode != 0 or res.stdout.strip() != "send":
+        print(f"cli-pty-check: FAIL: we redaction {leaf} read = rc={res.returncode} out={res.stdout!r}")
+        return False
+    res = run("redaction", "unset", leaf)
+    if res.returncode != 0 or ("reset: redaction:" + leaf) not in res.stdout:
+        print(f"cli-pty-check: FAIL: we redaction unset {leaf} = rc={res.returncode} out={res.stdout!r}")
+        return False
+    if os.path.exists(os.path.join(agent, "redaction.yaml")):
+        print("cli-pty-check: FAIL: redaction.yaml was not removed after unsetting the only policy")
+        return False
+    # mcp --scope project addresses the project mcp.yaml (W-REQ-15).
+    res = run("mcp", "--scope", "project", "--project", ws_canon, "add", "projonly", "--command", "/bin/echo")
+    if res.returncode != 0 or "mcp server added: projonly" not in res.stdout:
+        print(f"cli-pty-check: FAIL: we mcp --scope project add = rc={res.returncode} out={res.stdout!r} err={res.stderr!r}")
+        return False
+    proj_mcp = os.path.join(ws, ".we", "mcp.yaml")
+    if not os.path.exists(proj_mcp):
+        print("cli-pty-check: FAIL: we mcp --scope project did not create .we/mcp.yaml")
+        return False
+    with open(proj_mcp) as f:
+        if "projonly" not in f.read():
+            print("cli-pty-check: FAIL: .we/mcp.yaml missing the added server")
+            return False
+    res = run("mcp", "--scope", "project", "--project", ws_canon, "servers.projonly.command")
+    if res.returncode != 0 or res.stdout.strip() != "/bin/echo":
+        print(f"cli-pty-check: FAIL: we mcp --scope project read = rc={res.returncode} out={res.stdout!r}")
+        return False
+    res = run("mcp", "servers.projonly.command")
+    if res.returncode == 0:
+        print("cli-pty-check: FAIL: the user mcp.yaml unexpectedly resolved the project server")
+        return False
+    return True
 
 def config_tree_tmux_check(bin_path, tmp):
     """Verify interactive config tree/value TAB cycling, no flood and canonical paths in tmux."""

@@ -28,6 +28,20 @@
   stage` (чужая заготовка) ломает `go build ./...` — не наш дефект.
 
 ### Что сделано в этой сессии (2026-12-21…22)
+- `TD-028` ЗАКРЫТ (2026-12-22; план 0090 S5–S6, `D-130`): `/models
+  provider|model` маршрутизируются TUI через общий слой CLI-апплетов
+  (`appletOperations["models"]`, `Options.AppletOperation`, `--path`
+  адресованного файла), автодополнение групп/под-команд; tmux
+  `UI-073..UI-078` (`/config redaction <TAB>` → `markers.prefix`,
+  шаблоны `/models providers <TAB>`, `/redaction projects.<ws>.policy` и
+  дерево, retired-hint `/config models`, проектные `--path`/`--scope
+  project`, `/mcp enable|disable|expose` и `/permissions mode`), PTY
+  `cli-pty-check`/`tui-pty-check`; `make tui-tmux-check` 67/67 PASS,
+  `make config-coverage-check` PASS (274 строки), `make
+  command-map-check`/`config-matrix-check` PASS; `INV-CFG-002` → PASS
+  (`TRACE-MAP`/`TRACE`/`EVIDENCE`); документация RU/EN (`enabledModels`,
+  `we help models`, man) сверена; протокол `qa/0061`; активный долг 7,
+  красный флаг `DB-04` остаётся (`TD-024` заблокирован, 7 > 3).
 - `WE-0097` (план 0092, `D-139`, ADR-0041): единая панель промптов для
   вкладки main и вкладок субагентов (`REQ-TUI-042`, уточнение
   `REQ-TUI-035`): `internal/tui/prompt_panel.go` (общий компонент),
@@ -114,12 +128,11 @@
   `REQ-TUI-032`, `SPEC-T` §2.1.9, `AC-TUI-04`, ADR-0026 §9, руководства
   RU/EN.
 
-### Техдолг сейчас: активно 8 (ОТКРЫТ 7, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
-Очередь FIFO: `TD-028, TD-014, TD-020, TD-024, TD-026, TD-027,
-TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-024` заблокирован;
-8 > 3).
-- Ближайшие без решения Автора: `TD-028` (план 0090 готов: `D-130`),
-  `TD-026`/`TD-027`/`TD-013` (внутренние части).
+### Техдолг сейчас: активно 7 (ОТКРЫТ 6, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
+Очередь FIFO: `TD-014, TD-020, TD-024, TD-026, TD-027, TD-013, TD-021`.
+Красный флаг `DB-04` — ДА (`TD-024` заблокирован; 7 > 3).
+- Ближайшие без решения Автора: `TD-026`/`TD-027`/`TD-013`
+  (внутренние части).
 - Ждут решения Автора: `TD-014` (семантика `/web on` в `Working`),
   `TD-020` (объём остатков субагентов), `TD-024` (внешний аудит/дата
   квартального прохода — блокер), `TD-021` (отчёт провайдеру),
@@ -161,6 +174,23 @@ TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-024` заблок
 
 ## Сделано
 
+- TD-028 ЗАКРЫТ (2026-12-22; план 0090 S1–S6, `D-130`, `INV-CFG-002`):
+  полная достижимость опций конфигурации в CLI и TUI — вложенные пути
+  (полные точечные пути, нормализация сегментов), шаблонные листья
+  (конкретные экземпляры), `config:models` → pi-алиас `enabledModels`
+  (retired-hint без записи), `redaction.yaml` путь
+  `projects.<workspace>.policy`/дерево/операции, проектные `--path FILE`
+  и `--scope project [--project <ws>]` в CLI↔TUI (`.we/permissions.yaml`
+  read-only), операции `/models provider|model`,
+  `mcp:enable|disable|expose|probe|call|login|logout`,
+  `permissions:mode` через общий слой CLI-апплетов; гейт `make
+  config-coverage-check` (274 строки `CONFIG-INVARIANT-AUDIT.tsv`:
+  247 PASS + 26 PASS-OP + 1 PASS-RO), `make command-map-check`, tmux
+  `UI-073..UI-078` (`make tui-tmux-check` 67/67), PTY
+  `cli-pty-check`/`tui-pty-check`, `INV-CFG-002` PASS в
+  `TRACE-MAP`/`TRACE`/`EVIDENCE`; протоколы `qa/0050`, `qa/0061`;
+  активный долг 7, красный флаг `DB-04` остаётся (`TD-024`
+  заблокирован, 7 > 3).
 - TD-029 ЗАКРЫТ (2026-12-22; BUG 0069): подсветка команд в транскрипте
   TUI ограничена элементами-подсказками/справкой
   (`transcriptElement.Hint`/`viewRow.hint`, `sayHint`,

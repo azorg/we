@@ -148,6 +148,21 @@ def main():
             print("tui-pty-check: FAIL: /config redaction.policy not rendered")
             print(out[-2500:])
             return 1
+        os.write(master, b"/config redaction.markers.prefix >\r")
+        out += read_until(master, "applied: config:redaction.markers.prefix=>", 5)
+        if "applied: config:redaction.markers.prefix=>" not in out:
+            print("tui-pty-check: FAIL: /config redaction.markers.prefix write not applied")
+            return 1
+        os.write(master, b"/models provider list\r")
+        out += read_until(master, "local ollama", 5)
+        if "local ollama" not in out:
+            print("tui-pty-check: FAIL: /models provider list not routed in the TUI")
+            return 1
+        os.write(master, b"/config models\r")
+        out += read_until(master, "use /models", 5)
+        if "use /models" not in out:
+            print("tui-pty-check: FAIL: /config models retired hint missing")
+            return 1
         # Resize 80x24 -> 40x20 triggers SIGWINCH redraw.
         fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", 20, 40, 0, 0))
         os.killpg(os.getpgid(proc.pid), signal.SIGWINCH)
@@ -166,7 +181,7 @@ def main():
         if rc != 0:
             print(f"tui-pty-check: FAIL: exit code {rc}")
             return 1
-        print("tui-pty-check: ok (start/help/keys/config tree/model picker/redaction/resize/quit)")
+        print("tui-pty-check: ok (start/help/keys/config tree/model picker/redaction/option forms/resize/quit)")
         return 0
     finally:
         try:

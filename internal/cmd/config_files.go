@@ -266,6 +266,7 @@ var retiredBranchHints = map[string]string{
 // CLI applets and shared with the TUI (W-REQ-13, D-130 5.5): the TUI tree
 // offers them and routes them here so both surfaces behave identically.
 var appletOperations = map[string]map[string]bool{
+	"models": {"provider": true, "model": true},
 	"mcp": {
 		"enable": true, "disable": true, "expose": true, "probe": true,
 		"call": true, "login": true, "logout": true,
@@ -287,6 +288,8 @@ func runAppletOperation(ctx context.Context, command, op string, args []string) 
 	full := append([]string{op}, args...)
 	var code int
 	switch command {
+	case "models":
+		code = runConfigBranch(ctx, streams, config.BranchModels, full)
 	case "mcp":
 		code = mcpApp{}.Run(ctx, streams, full)
 	case "permissions":

@@ -2,6 +2,58 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <session-cfg> — WE-0094 / TD-028 / план 0090, срезы S5–S6: тесты/QA, документация, закрытие `INV-CFG-002`
+
+- Основание — решения Автора `D-130` (план 0090, §6.6 S5, §6.7 S6):
+  доказать и закрыть `INV-CFG-002` (доступность всех опций
+  конфигурации через CLI и TUI).
+- Сделано:
+  - `/models provider|model` в TUI: `appletOperations["models"]` и ветка
+    `runConfigBranch(BranchModels, …)` в `runAppletOperation`
+    (`internal/cmd/config_files.go`), `modelsAppletOperations` +
+    маршрутизация в `handleFileCommand`/`runTUIConfigAction`
+    (`internal/tui/config_menu.go`), общий `withAddressedPathFlag` для
+    `mcp`/`models` (`--path` адресованного файла), автодополнение групп
+    `provider`/`model` и под-команд (`list|add|edit|remove`, для `model`
+    также `default`); тесты `TestAppletOperationRouting`,
+    `TestCommandMapTUIOperationParity`, `TestConfigCoverageTUIOperations`;
+  - tmux `UI-073..UI-078` (`scripts/tui-tmux-test.py`,
+    `doc/ai/qa/TUI-CHECKS.tsv`): `/config redaction <TAB>` → `markers.prefix`
+    (запись/чтение/`unset`, сегментная форма), шаблоны `/models providers
+    <TAB>` и группы `provider|model`, `/redaction projects.<ws>.policy` и
+    дерево, retired-hint `/config models` без записи, проектные
+    `--path`/`--scope project`, `/mcp enable|disable|expose` и
+    `/permissions mode`; `make tui-tmux-check` — 67 PASS / 0 FAIL;
+  - PTY: `config_option_accessibility_check` (`scripts/cli-pty-test.py` —
+    retired-hint, `--path`, `redaction.markers.*`,
+    `projects.<ws>.policy`, `mcp --scope project`) и шаги
+    `scripts/tui-pty-test.py`; `make cli-pty-check tui-pty-check` — PASS;
+  - протокол `doc/ai/qa/0061.config-option-accessibility.md`;
+    `doc/ai/qa/0050.config-invariant-audit.md` — статус ВЫПОЛНЕНО, §5a.5;
+    `TUI-DISCOVERABILITY-MATRIX.tsv` — `DISC-19..23` (`DISC-12..17`
+    остаются PASS);
+  - документация RU/EN: `enabledModels` (входной pi-алиас `models`) в
+    руководствах и man, пример `we help models` (`internal/cmd/help.go`,
+    manual RU/EN);
+  - трассировка и реестр: `TRACE-MAP.tsv`/`TRACE.tsv`/`EVIDENCE.tsv`
+    (`INV-CFG-002` → PASS), план 0090 и `plans/README.md` — ВЫПОЛНЕНО,
+    `TD-028` ЗАКРЫТ 2026-12-22 с доказательством, `debt_check.py --update`
+    (активный долг 7, красный флаг `DB-04` остаётся: `TD-024`
+    заблокирован, 7 > 3), `STATE.md`, `TODO.md`.
+- Гейты: `make config-coverage-check` PASS (274 строки),
+  `make command-map-check` PASS, `make config-matrix-check` PASS,
+  `make trace-check` PASS, `make tui-tmux-check` 67/67 PASS,
+  `make cli-pty-check tui-pty-check` PASS, `make check` — PASS кроме
+  ожидаемого `debt-check` (`DB-04`).
+- Уроки для `ai-rnd` (обобщаемые): (1) инвариант «каждая опция доступна
+  командой» проверяется только живым гейтом-перебором схемы (листья ×
+  поверхности × автодополнение), ручной аудит устаревает за один срез;
+  (2) документация «CLI-only» под-команд и паритет операций должны быть
+  одним источником (гейт сверяет множества CLI ↔ дерево ↔ TUI, иначе
+  нормативное дерево расходится с реализацией); (3) tmux-чеки должны
+  снимать скроллбар-колонку (`┃│`) при сравнении строк — иначе проверки
+  ломаются на «широком» экране.
+
 ## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — WE-0097 / план 0092, срезы S2–S4: панель промптов сессии на вкладке main и подсказка `Alt+Down` (D-139, ADR-0041)
 
 - Основание — указания Автора (см. `D-139`, ADR-0041): та же панель

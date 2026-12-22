@@ -320,6 +320,16 @@ func TestAppletOperationRouting(t *testing.T) {
 		!strings.Contains(out, "permission-mode: ask") {
 		t.Errorf("permissions mode = %q err=%v", out, err)
 	}
+	if out, err := runAppletOperation(context.Background(), "models", "provider", []string{"list"}); err != nil ||
+		!strings.Contains(out, "no providers configured") {
+		t.Errorf("models provider list = %q err=%v", out, err)
+	}
+	if _, err := runAppletOperation(context.Background(), "models", "model", []string{"list", "--provider", "p1"}); err != nil {
+		t.Errorf("models model list err=%v", err)
+	}
+	if _, err := runAppletOperation(context.Background(), "models", "provider", []string{"bogus"}); err == nil {
+		t.Error("models provider unknown subcommand unexpectedly succeeded")
+	}
 	if _, err := runAppletOperation(context.Background(), "mcp", "list", nil); err == nil {
 		t.Error("unsupported applet operation unexpectedly succeeded")
 	}
