@@ -1,0 +1,161 @@
+// File: "footer_ctx_live_test.go"
+
+package tui
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/pkg/markdown"
+)
+
+// newLiveCtxSession builds a session with a 128K model window and a committed
+// history that estimates to 1000 tokens (0.8%/128K).
+func newLiveCtxSession(t *testing.T) *session {
+	t.Helper()
+	s := setupTestSession(t)
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"p": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{
+			"m": {ContextWindow: 128000},
+		}},
+	}
+	cfg.DefaultModel = "p/m"
+	s.cfg = cfg
+	s.opts.Config = cfg
+	s.modelRef = "p/m"
+	s.execDone = make(chan execOutcome, 1)
+	s.history = []llm.Message{{Role: "user", Content: strings.Repeat("h", 4000)}}
+	return s
+}
+
+// TestFooterCtxUpdatesWhileBusyFromUsageEvents is the BUG 0076 regression:
+// ctx:<used>%/<total> used to stay frozen for the whole Run because it only
+// read the committed history. It must follow the latest provider call as
+// cumulative core.EventUsage events arrive, without summing earlier steps.
+func TestFooterCtxUpdatesWhileBusyFromUsageEvents(t *testing.T) {
+	s := newLiveCtxSession(t)
+	ctx := context.Background()
+	release := make(chan struct{})
+	s.opts.Executor = func(_ context.Context, _ string, _ []llm.ContentBlock, _ []llm.Message, _ core.PermissionMode, _ string, _ core.Approver, onEvent func(core.Event)) (core.Result, error) {
+		onEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{InputTokens: 4000, OutputTokens: 1000, TotalTokens: 5000}})
+		<-release
+		onEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{InputTokens: 12000, OutputTokens: 2000, TotalTokens: 14000}})
+		return core.Result{Text: "done", Messages: []llm.Message{
+			{Role: "user", Content: strings.Repeat("h", 4000)},
+			{Role: "assistant", Content: strings.Repeat("a", 32000)},
+		}}, nil
+	}
+	waitForCtx := func(want string) {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			s.drainExecEvents()
+			if s.contextUsageText() == want {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("busy ctx = %q, want %q", s.contextUsageText(), want)
+			}
+			time.Sleep(time.Millisecond)
+		}
+	}
+	s.startExec(ctx, "task")
+	if !s.busy || s.execDone == nil {
+		t.Fatalf("startExec left busy=%v execDone=%v", s.busy, s.execDone)
+	}
+	// Before the first provider call of the Run the committed history is shown.
+	if got := s.contextUsageText(); got != "0.8%/128K" {
+		t.Fatalf("busy ctx before first usage = %q, want history estimate 0.8%%/128K", got)
+	}
+	waitForCtx("3.9%/128K")
+	line1 := s.fullFooterLines(200)[0]
+	if !strings.Contains(line1, "model:p/m  ctx:3.9%/128K") {
+		t.Errorf("busy footer line 1 = %q, want ctx:3.9%%/128K right after model:", line1)
+	}
+	if compact := s.compactFooterLines(80, 24)[0]; !strings.Contains(compact, "ctx:3.9%/128K") {
+		t.Errorf("busy compact footer = %q, want ctx:3.9%%/128K", compact)
+	}
+	if narrow := s.compactFooterLines(40, 10)[0]; markdown.VisibleWidth(narrow) > 40 {
+		t.Errorf("narrow busy compact footer exceeds cols: %q", narrow)
+	}
+	close(release)
+	waitForCtx("7.0%/128K")
+	out := <-s.execDone
+	if out.err != nil {
+		t.Fatalf("executor error: %v", out.err)
+	}
+	s.finishExec(ctx, out)
+	if s.busy || s.liveContext != 0 {
+		t.Fatalf("finishExec left busy=%v liveContext=%d", s.busy, s.liveContext)
+	}
+	if got := s.contextUsageText(); got != "7.0%/128K" {
+		t.Errorf("ctx after completion = %q, want final 7.0%%/128K", got)
+	}
+}
+
+// TestContextFillTokensUsesLatestCallDelta checks that cumulative Run usage
+// yields the latest provider call context (input plus output), never the sum
+// of all steps.
+func TestContextFillTokensUsesLatestCallDelta(t *testing.T) {
+	cases := []struct {
+		name       string
+		prev, cur  core.Usage
+		wantTokens int
+	}{
+		{"first call", core.Usage{}, core.Usage{InputTokens: 4000, OutputTokens: 1000, TotalTokens: 5000}, 5000},
+		{"second call delta", core.Usage{InputTokens: 4000, OutputTokens: 1000, TotalTokens: 5000},
+			core.Usage{InputTokens: 12000, OutputTokens: 2000, TotalTokens: 14000}, 9000},
+		{"total fallback", core.Usage{TotalTokens: 100}, core.Usage{TotalTokens: 900}, 800},
+		{"no increase", core.Usage{InputTokens: 10, OutputTokens: 2}, core.Usage{InputTokens: 10, OutputTokens: 2}, 0},
+	}
+	for _, tc := range cases {
+		if got := contextFillTokens(tc.prev, tc.cur); got != tc.wantTokens {
+			t.Errorf("%s: contextFillTokens = %d, want %d", tc.name, got, tc.wantTokens)
+		}
+	}
+}
+
+// TestFooterCtxIdleAndPromptStatesIgnoreLiveValue keeps the idle, picker,
+// approval and redaction footer states on the committed history: only a busy
+// Run uses the live provider-reported context fill.
+func TestFooterCtxIdleAndPromptStatesIgnoreLiveValue(t *testing.T) {
+	s := newLiveCtxSession(t)
+	s.liveContext = 9000
+	states := []struct {
+		name  string
+		apply func(*session)
+	}{
+		{"idle", func(s *session) { s.busy, s.picker, s.pendingApproval, s.pendingRedaction = false, "", nil, nil }},
+		{"picker", func(s *session) { s.busy, s.picker, s.pendingApproval, s.pendingRedaction = false, "model", nil, nil }},
+		{"approval", func(s *session) {
+			s.busy, s.picker = false, ""
+			s.pendingApproval = &approvalCall{req: core.ApprovalRequest{Tool: "bash"}}
+		}},
+		{"redaction", func(s *session) {
+			s.busy, s.picker = false, ""
+			s.pendingApproval = nil
+			s.pendingRedaction = &redactionCall{}
+		}},
+	}
+	for _, st := range states {
+		st.apply(s)
+		if got := s.contextUsageText(); got != "0.8%/128K" {
+			t.Errorf("%s: ctx = %q, want committed history 0.8%%/128K", st.name, got)
+		}
+	}
+	// Inside a Run an approval prompt keeps the live context fill on line 1.
+	s.busy = true
+	s.pendingRedaction = nil
+	s.pendingApproval = &approvalCall{req: core.ApprovalRequest{Tool: "bash"}}
+	if line1 := s.fullFooterLines(200)[0]; !strings.Contains(line1, "ctx:7.0%/128K") {
+		t.Errorf("busy approval footer line 1 = %q, want live ctx:7.0%%/128K", line1)
+	}
+}
+
+// EOF: "footer_ctx_live_test.go"

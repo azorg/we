@@ -1006,7 +1006,10 @@ stay in the footer using the same labels and human format; typing continues (Ent
 and Esc aborts. In the full footer (80x24+) the first line shows
 `dir:`/`git:`/`model:`/`ctx:`: the context fill (`ctx:<used>%/<total>`) is
 always visible in the same place — right after `model:` — in every state
-(input, working, picker, approval); while the model works, `cost:` is shown
+(input, working, picker, approval); while the model works, `ctx:` updates as
+token usage arrives (the fill is the last request's context, not a sum over
+the steps of a run), and after the turn completes it is computed from the
+saved history; while the model works, `cost:` is shown
 after `ctx:` only when a tariff is configured and the whole line with the
 field fits the terminal width (otherwise the field is omitted and not
 wrapped).

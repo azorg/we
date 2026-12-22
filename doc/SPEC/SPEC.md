@@ -832,7 +832,14 @@ pi/opencode/codewhale.
   строка 1 MUST иметь порядок `dir:<путь>  git:<ветка|->  model:<модель|not configured>  ctx:<used>%/<total>`
   (`ctx:` — заполненность контекста во всех состояниях футера: ввод,
   busy, `picker`, `pendingApproval`, `pendingRedaction`; одно и то же
-  место — сразу после `model:...`), а строка 2 в режиме ввода (не busy) —
+  место — сразу после `model:...`; заполненность — контекст последнего
+  запроса к провайдеру, токены входа и выхода этого вызова без
+  суммирования по шагам хода; во время работы модели `ctx:` MUST
+  обновляться по мере поступления usage от провайдера (после каждого
+  вызова), а не оставаться значением предыдущего хода до завершения
+  работы; после завершения хода значение MUST считаться по
+  закоммиченной истории, как в состоянии ввода), а строка 2 в режиме
+  ввода (не busy) —
   `sess:  RXtok:  TXtok:` +
   необязательные `TX:  RX:` (при трафике), `cost:` (только при
   настроенном тарифе модели) + `mode:  think:  rules:` в этом порядке.
@@ -868,8 +875,11 @@ pi/opencode/codewhale.
   `TestAgentEmitsUsageEventPerProviderCall`,
   `TestWorkingStatusShowsCurrentIterationCounters`,
   `TestWorkingStatusShowsTokenRateAfterWorking`, `TestCompactLayout40x10`,
-  `TestFooterCtxAlwaysVisibleAndUnified`, `UI-018`, `UI-020`, `UI-034`,
-  `UI-040`, `UI-070`, golden/PTY/tmux; `SPEC-T`
+  `TestFooterCtxAlwaysVisibleAndUnified`,
+  `TestFooterCtxUpdatesWhileBusyFromUsageEvents`,
+  `TestContextFillTokensUsesLatestCallDelta`,
+  `TestFooterCtxIdleAndPromptStatesIgnoreLiveValue`, `UI-018`, `UI-020`,
+  `UI-034`, `UI-040`, `UI-070`, golden/PTY/tmux; `SPEC-T`
   §2.1.6/5.7.
 - `REQ-TUI-030 (MUST)` **Наблюдение за субагентами: бейдж `sub:` в футере.**
   Пока в текущем ходу основного агента есть субагенты, полный футер MUST

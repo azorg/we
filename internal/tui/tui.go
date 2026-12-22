@@ -110,6 +110,7 @@ type session struct {
 	pendingKeyAction      string
 	usage                 core.Usage
 	liveUsage             core.Usage
+	liveContext           int
 	skills                []ext.Skill
 	prompts               []ext.Prompt
 	busy                  bool
@@ -1247,6 +1248,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.iterTXToks = s.approxTokens(s.busySent)
 	s.iterRXToks = 0
 	s.liveUsage = core.Usage{}
+	s.liveContext = 0
 	s.tps.Reset()
 	execCtx, cancel := context.WithCancel(ctx)
 	execCtx = s.webContext(execCtx)
@@ -1332,7 +1334,7 @@ func (s *session) handleStreamEvent(ev core.Event) {
 		s.streamThinking += ev.Delta
 		s.appendStreamDelta(entryThinking, ev.Delta)
 	case core.EventUsage:
-		s.liveUsage = ev.Usage
+		s.noteLiveUsage(ev.Usage)
 	case core.EventTurnEnd:
 		s.handleTurnEnd(ev)
 	case core.EventUserMessage:
@@ -1449,6 +1451,7 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 	}
 	s.busy = false
 	s.liveUsage = core.Usage{}
+	s.liveContext = 0
 	s.execEvents = nil
 	s.streamText = ""
 	s.streamThinking = ""
@@ -3069,7 +3072,53 @@ func (s *session) gitBranch() string {
 	}
 }
 
+// noteLiveUsage records the context fill of the current Run from a cumulative
+// core.EventUsage value. The delta against the previous event is exactly one
+// provider call, so multi-step runs never sum the context of earlier steps.
+func (s *session) noteLiveUsage(u core.Usage) {
+	if fill := contextFillTokens(s.liveUsage, u); fill > 0 {
+		s.liveContext = fill
+	}
+	s.liveUsage = u
+}
+
+// contextFillTokens returns the context tokens of a single provider call from
+// the previous and current cumulative Run usage: the latest request input
+// plus its output (pi-style context fill); total_tokens is the fallback for
+// providers that report only the total.
+func contextFillTokens(prev, cur core.Usage) int {
+	in := cur.InputTokens - prev.InputTokens
+	out := cur.OutputTokens - prev.OutputTokens
+	if in < 0 {
+		in = 0
+	}
+	if out < 0 {
+		out = 0
+	}
+	if fill := in + out; fill > 0 {
+		return fill
+	}
+	if total := cur.TotalTokens - prev.TotalTokens; total > 0 {
+		return total
+	}
+	return 0
+}
+
+// contextEstimate returns the context fill in tokens shown in the footer:
+// while a Run is busy the latest provider-reported call (input plus output)
+// wins over the committed-history estimate, so ctx: grows as usage events
+// arrive; in idle states the committed history is used.
 func (s *session) contextEstimate() int {
+	est := s.historyContextTokens()
+	if s.busy && s.liveContext > est {
+		return s.liveContext
+	}
+	return est
+}
+
+// historyContextTokens estimates the committed history size in tokens
+// (4 characters per token).
+func (s *session) historyContextTokens() int {
 	chars := 0
 	for _, m := range s.history {
 		switch c := m.Content.(type) {
