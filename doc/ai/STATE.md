@@ -18,6 +18,7 @@
 
 - [Стандарт Lua](../CODING-STANDARD-LUA.md) (D-150): luadoc, luatest, шаблон Lua и beep; таблицы TXT до 80 позиций, проверка make lua-check.
 - Стандарт Lua ред. 0.2 (D-153): в `doc.lua` допустим многострочный обзор `--[[ ... ]]`/`--[=[ ... ]=]`, `luadoc` его поддерживает; раздел стандарта — в `doc/manual/extensions.{ru,en}.md`. Аудит Go (D-154): пустых `interface.go` нет; `tools/blanklines` ловит первое объявление после `package`; остаток долга — 76 файлов без `// EOF:` и пакеты без `doc.go`.
+- Зрелость Lua API и пилот сообщества (D-155, исследование `0024`): `extensions/todo` (`todo_write`, `/todo`, виджет, `storage` по `session_id`), 9 Lua-тестов; популярные категории pi/opencode и блокеры API (хуки без результата → guardrails невозможны; таймаут/`config` манифеста, `exec.run`, сеть, время, контекст сессии) — в `doc/ai/research/0024.lua-api-maturity-pilot.md`.
 
 ### Где мы
 - Ветка `develop`, `origin/develop` синхронизирован (последние коммиты
@@ -32,6 +33,26 @@
   stage` (чужая заготовка) ломает `go build ./...` — не наш дефект.
 
 ### Что сделано в этой сессии (2026-12-21…22)
+- `OPEN-16` S3 ВЫПОЛНЕНО (2026-12-22; `D-148`, план `0099`) и `OPEN-16`
+  ЗАКРЫТ: `pkg/mermaid` — полный порт `lovely-mermaid` 1.10.0/0.3.3
+  (Apache-2.0, stdlib-only, 9 семейств, общие слои, `Render`/`SourceBox`/
+  `DiagramKind`/`ToAnsi`, лимиты/границы, `FuzzRender`, 268 эталонных
+  фикстур `testdata/oracle.json` + `ansi.json`, сверка 510 диаграмм — 0
+  расхождений); `pkg/markdown/mermaid.go` — `markdown.mermaid`
+  `off|final|streaming` (умолч. `streaming`), fallback + исходник при
+  ошибке/ширине/типе, предупреждения завершённой диаграммы (pi),
+  цвет/OSC 8/plain/`NO_COLOR`; TUI user/assistant/сводки, live-стриминг,
+  thinking сырой; tmux `UI-085` (PASS; `UI-079` переведена на
+  `markdown.mermaid: off`); `SPEC-T` §5.14, `REQ-TUI-011`, `SPEC-I`
+  (`OPEN-16` закрыт), протокол `0067.terminal-rich-render.md`,
+  `PROVENANCE`/`ARCHITECTURE`/`ARCH-RULES`, manual RU/EN, SKILL,
+  `plans/README`; `pkg/mermaid` 9 519 строк Go (7 920 логика+API);
+  проверки: `go test ./pkg/mermaid ./pkg/markdown ./internal/tui
+  ./internal/cmd -count=1` PASS, `FuzzRender` 151k/3c PASS,
+  `make safe-go-scan` errors=0, `make tui-tmux-check` 73 passed/1 failed
+  (`UI-043` — параллельная сессия redaction; `UI-085` PASS), гейты
+  PASS кроме `readme-check` (stale `lua-readme-check` — параллельная
+  Lua-сессия) и `debt_check` `DB-04` (храповик).
 - Redaction S1 ВЫПОЛНЕНО (2026-12-22; `D-151`, ADR-0043/0045, план
   `0098` S0–S1): исследование `0023` (prior art 2026-12-22 + российские/
   международные сценарии), `pkg/redact` — публичная stdlib-only

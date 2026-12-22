@@ -2,6 +2,63 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 — OPEN-16 S3: Mermaid Unicode-рендер (`pkg/mermaid`, `D-148`, план 0099)
+
+- Решение Автора A (`D-148`): полный порт `lovely-mermaid` 1.10.0/0.3.3
+  (Apache-2.0, копирайт SpaceXAI/Zaytsev) в `pkg/mermaid` на stdlib-only
+  вместо готовых Go-рендереров (web-поиск 2026-12-22: mermaid-ascii 3
+  семейства/4 зависимости, mermaidtext 5 семейств, mmaid-go ~26k LOC —
+  ни один не покрывает паритет pi); атрибуция в `pkg/mermaid/doc.go`
+  (→ README.md/txt) и `doc/ai/quality/PROVENANCE.md`.
+- Сделано: `pkg/mermaid` — 9 семейств (flowchart/graph с subgraph,
+  sequence, class, state, ER, pie, mindmap, timeline, gitGraph), общие
+  слои (width/width_data, labels, statements, canvas, graph, layout,
+  layoutseq, sourcebox, ansi, classstyle/css_colors, registry),
+  `Render(src, Options) (Art, bool)` (`Options.Width` — отказ при
+  ширине), `SourceBox`, `DiagramKind`, `ToAnsi`; предупреждения
+  best-effort, лимиты 128 узлов/512 рёбер·событий·коммитов/24 групп/
+  глубина 6/8 членов, границы 64 KiB/4096 строк/2 MiB, `FuzzRender`.
+  `pkg/markdown/mermaid.go`: `markdown.mermaid` `off|final|streaming`
+  (умолч. `streaming`), `Style.Mermaid`/`MermaidStreaming`, fallback
+  `[mermaid text fallback]` + исходник при ошибке/ширине/типе,
+  предупреждения завершённой диаграммы → fallback + `Mermaid diagram not
+  rendered: …` (pi-семантика; в стриминге не блокируют), цвет ролей и
+  `classDef`/OSC 8, plain/`NO_COLOR` без escape. TUI: user/assistant/
+  сводки, live-сегменты стриминга, thinking сырой, ширина без
+  переполнения (`internal/tui/mermaid.go`).
+- Эталон и тесты: `testdata/oracle.json` — 268 фикстур из `node` +
+  `lovely-mermaid` (plain/styled/classes/href/width/warnings/kind,
+  SourceBox), `testdata/ansi.json` (`toAnsi`); расширенный прогон 510
+  сгенерированных/стресс-диаграмм — 0 расхождений (исправлены 2 дефекта
+  порта: `sat(tw,1)` sequence-нот и `endX` skip-ребра placeTd);
+  `pkg/mermaid/mermaid_test.go` (ширина/`Render`/лимиты/SourceBox/
+  `ToAnsi`/`classStyle`/`FuzzRender`), `oracle_test.go`,
+  `pkg/markdown/mermaid_test.go`, `internal/tui/mermaid_test.go`.
+  `UI-079` переведена на `markdown.mermaid: off` (fallback), новый tmux
+  `UI-085`: арт `Start`/`Finish` `┌`/`─▶` без `graph LR`/`mermaid`,
+  layout ≤80; `markdown.mermaid off` → `[mermaid text fallback]` +
+  исходник. Факт: `go test ./pkg/mermaid ./pkg/markdown ./internal/tui
+  ./internal/cmd -count=1` PASS; `FuzzRender` 151k execs/3c — 0 падений;
+  `make tui-tmux-check` — 73 passed, 1 failed (`UI-085` PASS; `UI-043`
+  FAIL — параллельная сессия redaction, `style: surrogate` против
+  `placeholder`, не наш дефект); `make safe-go-scan` errors=0; гейты
+  `blanklines-check`/`commands-check`/`command-map-check`/
+  `docs-i18n-check`/`trace-check`/`confdocs-check`/`code-docrefs`/
+  `man-check`/`index-check`/`arch-check`/`parity`/
+  `config-coverage-check` — PASS; `readme-check` — stale
+  `lua-readme-check` (параллельная Lua-сессия); `debt_check` — `DB-04`
+  (2 finding, храповик).
+- Документы: `SPEC-T` §5.14/§6/§8, `SPEC.md` `REQ-TUI-011`,
+  `SPEC-I` (`OPEN-16` ЗАКРЫТ), план `0099` (S3 ВЫПОЛНЕНО), `DECISIONS`
+  `D-148` (дополнение), `0067.terminal-rich-render.md`,
+  `TUI-CHECKS.tsv` (`UI-085`), `PROVENANCE.md`, `ARCHITECTURE.md`
+  (`pkg/mermaid`), `ARCH-RULES.tsv`, manual RU/EN, SKILL, `plans/README`,
+  `TRACE-MAP.tsv`/`TRACE.tsv`, `README.md/txt` пакетов (`pkg/mermaid`,
+  `pkg/markdown`), `make index`; объём `pkg/mermaid` — 9 519 строк Go
+  (7 920 логика+API, 430 тесты, 1 169 таблицы). Остатки: реальные
+  Kitty/iTerm2 — `D-143`; `pkg/mermaid` — приближение UAX #29 в
+  кластерах; gantt/journey/requirement в эталоне отсутствуют.
+
 ## 2026-12-22 — таблицы в README.txt расширений Lua
 
 - REQ-EXT-050, AC-EXT-02: выравнивание по экранной ширине, перенос слов,
@@ -7821,3 +7878,32 @@
   работа).
 - Остаток: долг по `// EOF:`/`doc.go` (см. `D-154`). Push не выполнялся
   (`D-07`).
+## 2026-12-22 [Вт] (AI-ассистент) <coding-go> — D-155: зрелость Lua API и пилот `extensions/todo`
+
+- Основание — указания Автора: «Какие самые популярные расширения для pi,
+  opencode, которые мы могли бы предложить для пилотной отработки lua
+  расширений we?»; «Нам нужно обязательно оценить зрелость Lua API, а для
+  этого важно реализовать какие-либо практически полезные расширения для
+  сообщества».
+- Сделано:
+  - исследование `doc/ai/research/0024.lua-api-maturity-pilot.md`:
+    популярные категории pi/opencode (уведомления, guardrails/защита путей,
+    память/handoff, todo/plan, контекст/стоимость, git-checkpoint,
+    web-инструменты, роутер моделей, правила, OAuth-провайдеры) и матрица
+    реализуемости в Lua; аудит фактических API/ограничений по коду;
+  - пилот `extensions/todo/` (`manifest.yaml`, `main.lua`, `doc.lua` на
+    многострочном `--[[ … ]]`, `main_test.lua`, сгенерированные
+    `README.md`/`README.txt`): инструмент `todo_write`, команда `/todo`
+    (`list|add|done|undone|rm|clear`), TUI-виджет под редактором, хранение
+    `todos:<session_id>` в `we.storage`, хуки `session_start`/
+    `session_shutdown`, fail-closed валидация и работа без UI;
+  - `D-155` в `doc/ai/quality/DECISIONS.md`; `doc/ai/STATE.md`.
+- Проверки: `go run ./tools/luatest extensions/todo` — 9/9 PASS;
+  `go run ./tools/luadoc extensions/todo` — README сгенерированы;
+  `make lua-check` PASS; `./bin/we ext lint extensions/todo` — ok;
+  `./bin/we run --no-session --no-mcp --no-extensions --no-skills
+  --no-context-files --extension extensions/todo --preview-request 'hi'` —
+  `todo_write` в списке инструментов.
+- Остаток: блокеры API для следующих пилотов (хуки без результата,
+  таймаут/схема манифеста, exec, сеть, время, контекст сессии) — в
+  `0024`/`D-155`; push не выполнялся (`D-07`).
