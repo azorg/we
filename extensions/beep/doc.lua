@@ -66,7 +66,11 @@
 ---
 ---## Parameters
 ---
----The tunable constants live in a separate per-extension JSON file:
+---Set the installed extension volume with `we ext config beep volume 32768`
+---or `/ext config beep volume 32768`. The next sound uses the new value.
+---Use `we ext config beep --unset volume` to restore 65536. Before the first
+---set or reset, a valid legacy volume from beep.json remains effective.
+---The other parameters still live in the per-extension JSON file:
 ---
 ---`~/.we/ext-state/beep.json`
 ---
@@ -76,7 +80,6 @@
 ---
 ---```json
 ---{
----  "volume": 65536,
 ---  "client_name": "we-beep",
 ---  "fallback_runtime_dir": "/run/user/1000",
 ---  "sound_relpath": "beep.wav",
@@ -93,7 +96,7 @@
 ---| `pip_relpath` | `pip.wav` | Generated subagent pip file path relative to the runtime directory |
 ---
 ---The defaults are also the built-in fallback in `main.lua`, so the extension
----keeps working if the file is absent or a key is missing. Values are read when
+---keeps working if the file is absent or a key is missing. Other values are read when
 ---the extension starts: restart `we` after editing the file. `we ext test` and
 ---`we ext invoke` use the built-in defaults (they do not persist extension
 ---storage); the file is written by `we run` and the TUI.

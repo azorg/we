@@ -4,6 +4,7 @@ package ext // import "github.com/azorg/we/pkg/ext"
 CONSTANTS
 
 const (
+
 	// ManifestFileName is the default extension manifest filename.
 	ManifestFileName = "manifest.yaml"
 )
@@ -218,6 +219,9 @@ type LuaOptions struct {
 	// WorkDir is the workspace root used by capability APIs (fs/exec).
 	WorkDir string
 
+	// SettingsDir is set only for verified user installations; empty means temporary.
+	SettingsDir string
+
 	// UI receives optional TUI/CLI UI API calls from the extension.
 	UI UI
 
@@ -290,6 +294,9 @@ type Manifest struct {
 
 	// Entry is the entry file relative to the extension directory.
 	Entry string `yaml:"entry,omitempty" json:"entry,omitempty"`
+
+	// Config defines typed extension settings, not host configuration.
+	Config SettingSchema `yaml:"config,omitempty" json:"config,omitempty"`
 
 	// Permissions lists explicit capabilities (default deny).
 	Permissions map[string]any `yaml:"permissions,omitempty" json:"permissions,omitempty"`
@@ -409,6 +416,27 @@ type RuntimeUnavailableError struct {
     RuntimeUnavailableError reports a missing or unsupported runtime.
 
 func (e *RuntimeUnavailableError) Error() string
+
+type SettingSchema map[string]map[string]any
+    SettingSchema describes a flat set of scalar extension options.
+
+func (schema SettingSchema) Parse(key, text string) (any, error)
+    Parse converts a command argument without coercing strings or booleans.
+
+type Settings struct {
+	// Has unexported fields.
+}
+    Settings owns a validated schema and its overrides, never the host
+    configuration.
+
+func NewSettings(agentDir string, m Manifest) (*Settings, error)
+    NewSettings uses in-memory overrides when agentDir is empty.
+
+func (s *Settings) Get(key string) (any, string, error)
+    Get returns a scalar and its source: user, temporary, legacy or default.
+
+func (s *Settings) Set(key string, value any) error
+    Set validates the value before writing. A nil value resets the override.
 
 type Skill struct {
 	Name        string `json:"name"`

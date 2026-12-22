@@ -103,7 +103,8 @@ end
 local function seed_params()
   for name, value in pairs(DEFAULTS) do
     local ok, current = pcall(we.storage.get, name)
-    if ok and current == nil then
+    if ok and current == nil and
+        (name ~= "volume" or not we.settings or select(2, we.settings.get("volume")) == "temporary") then
       pcall(we.storage.set, name, value)
     end
   end
@@ -217,7 +218,13 @@ end
 ---Format the paplay --volume argument, clamped to 0..65536.
 ---@return string Player option with an integer linear volume.
 local function volume_arg()
-  local volume = tonumber(read_param("volume")) or DEFAULTS.volume
+  local volume, source
+  if we.settings then
+    volume, source = we.settings.get("volume")
+  end
+  if volume == nil or source == "temporary" then
+    volume = tonumber(read_param("volume")) or DEFAULTS.volume
+  end
   volume = math.floor(volume)
   if volume < 0 then
     volume = 0

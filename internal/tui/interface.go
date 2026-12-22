@@ -66,6 +66,10 @@ type Options struct {
 	// RequestAppenders supply optional manual compaction instructions.
 	RequestAppenders core.RequestAppenders
 
+	// ExtensionSettings and ExtensionChoices expose the shared settings service.
+	ExtensionSettings func([]string) (string, error)
+	ExtensionChoices  func([]string) []string
+
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
 

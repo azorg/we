@@ -5966,6 +5966,38 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-088", ui088)
 
+    def ui089():
+        session = "settings89"
+        root = os.path.join(work, "agent89")
+        os.makedirs(os.path.join(root, "ext"))
+        shutil.copyfile(os.path.join(agent, "models.yaml"), os.path.join(root, "models.yaml"))
+        shutil.copytree(os.path.join(ROOT, "extensions", "beep"), os.path.join(root, "ext", "beep"))
+        cmd = (f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(root)} "
+               f"TERM=xterm-256color {shlex.quote(bin_path)} tui --no-extensions --no-mcp")
+        try:
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="/ext config beep vol")
+            tmux.send(session, key="Tab")
+            tmux.wait_text(session, "/ext config beep volume", 5)
+            tmux.send(session, text=" 32768")
+            tmux.send(session, key="Enter")
+            tmux.send(session, text="/ext config beep")
+            tmux.send(session, key="Enter")
+            tmux.wait_text(session, "volume = 32768 (user)", 5)
+            tmux.send(session, text="/ext config beep --unset volume")
+            tmux.send(session, key="Enter")
+            tmux.send(session, text="/ext config beep")
+            tmux.send(session, key="Enter")
+            tmux.wait_text(session, "volume = 65536 (default)", 5)
+            save_artifact("UI-089", session)
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+        return "Lua settings complete, save and reset without loading extensions"
+
+    record("UI-089", ui089)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 

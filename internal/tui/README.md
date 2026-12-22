@@ -129,7 +129,7 @@ var BuiltinThemeNames = []string{
 ```
 
 <a name="ComputeOverlayRect"></a>
-## func [ComputeOverlayRect](<custom_overlay.go#L145-L231>)
+## func [ComputeOverlayRect](<custom_overlay.go#L146-L232>)
 
 ComputeOverlayRect computes the 1-based screen rectangle (x, y, w, h) for a
 spec on a cols x rows terminal. Coordinates are clamped to the screen.
@@ -251,7 +251,7 @@ func ParseKeybindingList(action, raw string) ([]string, error)
 ```
 
 <a name="RenderOverlayBox"></a>
-## func [RenderOverlayBox](<custom_overlay.go#L234-L265>)
+## func [RenderOverlayBox](<custom_overlay.go#L235-L266>)
 
 RenderOverlayBox draws a bordered overlay box sized w x h with content.
 
@@ -300,7 +300,7 @@ func ThemeNames() []string
 ```
 
 <a name="VisibleWidthLine"></a>
-## func [VisibleWidthLine](<layout.go#L636>)
+## func [VisibleWidthLine](<layout.go#L616>)
 
 VisibleWidthLine returns visible width of one line (exported wrapper used by
 tests via markdown).
@@ -310,7 +310,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L148-L151>)
+## type [App](<interface.go#L152-L155>)
 
 App is the TUI component contract.
 
@@ -493,7 +493,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L51-L145>)
+## type [Options](<interface.go#L51-L149>)
 
 Options configures one TUI session.
 
@@ -515,6 +515,10 @@ type Options struct {
 
 	// RequestAppenders supply optional manual compaction instructions.
 	RequestAppenders core.RequestAppenders
+
+	// ExtensionSettings and ExtensionChoices expose the shared settings service.
+	ExtensionSettings func([]string) (string, error)
+	ExtensionChoices  func([]string) []string
 
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
@@ -596,7 +600,7 @@ type Options struct {
 ```
 
 <a name="OverlayRegistry"></a>
-## type [OverlayRegistry](<custom_overlay.go#L42-L46>)
+## type [OverlayRegistry](<custom_overlay.go#L43-L47>)
 
 OverlayRegistry stores extension overlays in z-order (last wins).
 
@@ -609,7 +613,7 @@ type OverlayRegistry struct {
 ```
 
 <a name="NewOverlayRegistry"></a>
-### func [NewOverlayRegistry](<custom_overlay.go#L49-L51>)
+### func [NewOverlayRegistry](<custom_overlay.go#L50-L52>)
 
 NewOverlayRegistry returns an empty overlay registry.
 
@@ -618,7 +622,7 @@ func NewOverlayRegistry() *OverlayRegistry
 ```
 
 <a name="OverlayRegistry.Active"></a>
-### func (*OverlayRegistry) [Active](<custom_overlay.go#L122-L131>)
+### func (*OverlayRegistry) [Active](<custom_overlay.go#L123-L132>)
 
 Active returns visible overlays in z-order.
 
@@ -627,7 +631,7 @@ func (r *OverlayRegistry) Active() []OverlaySpec
 ```
 
 <a name="OverlayRegistry.Blocking"></a>
-### func (*OverlayRegistry) [Blocking](<custom_overlay.go#L134-L141>)
+### func (*OverlayRegistry) [Blocking](<custom_overlay.go#L135-L142>)
 
 Blocking reports whether any visible overlay blocks input.
 
@@ -636,7 +640,7 @@ func (r *OverlayRegistry) Blocking() bool
 ```
 
 <a name="OverlayRegistry.Clear"></a>
-### func (*OverlayRegistry) [Clear](<custom_overlay.go#L95-L103>)
+### func (*OverlayRegistry) [Clear](<custom_overlay.go#L96-L104>)
 
 Clear removes all overlays.
 
@@ -645,7 +649,7 @@ func (r *OverlayRegistry) Clear()
 ```
 
 <a name="OverlayRegistry.List"></a>
-### func (*OverlayRegistry) [List](<custom_overlay.go#L106-L119>)
+### func (*OverlayRegistry) [List](<custom_overlay.go#L107-L120>)
 
 List returns overlays in z-order (oldest to newest).
 
@@ -654,7 +658,7 @@ func (r *OverlayRegistry) List() []OverlaySpec
 ```
 
 <a name="OverlayRegistry.OverlayIDs"></a>
-### func (*OverlayRegistry) [OverlayIDs](<custom_overlay.go#L268-L276>)
+### func (*OverlayRegistry) [OverlayIDs](<custom_overlay.go#L269-L277>)
 
 OverlayIDs returns sorted overlay IDs (for deterministic diagnostics).
 
@@ -663,7 +667,7 @@ func (r *OverlayRegistry) OverlayIDs() []string
 ```
 
 <a name="OverlayRegistry.Remove"></a>
-### func (*OverlayRegistry) [Remove](<custom_overlay.go#L76-L92>)
+### func (*OverlayRegistry) [Remove](<custom_overlay.go#L77-L93>)
 
 Remove deletes one overlay by ID.
 
@@ -672,7 +676,7 @@ func (r *OverlayRegistry) Remove(id string)
 ```
 
 <a name="OverlayRegistry.Set"></a>
-### func (*OverlayRegistry) [Set](<custom_overlay.go#L54-L73>)
+### func (*OverlayRegistry) [Set](<custom_overlay.go#L55-L74>)
 
 Set adds or replaces an overlay (moving it to the top of the z-order).
 
@@ -681,7 +685,7 @@ func (r *OverlayRegistry) Set(spec OverlaySpec)
 ```
 
 <a name="OverlaySpec"></a>
-## type [OverlaySpec](<custom_overlay.go#L16-L39>)
+## type [OverlaySpec](<custom_overlay.go#L17-L40>)
 
 OverlaySpec describes a custom component/overlay registered by an
 extension (REQ-TUI-018): anchor, width/height, margin, visibility and

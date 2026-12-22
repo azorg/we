@@ -506,6 +506,14 @@ warning/пропуск. UI-API (`ui.*`) доступен Lua, Go и Python ра�
 некорректной схема отклоняется с warning `has invalid schema`
 (BUG 0070).
 
+- `REQ-EXT-054 (MUST)` Схема параметров Lua по SPEC-B §4 проверяется до
+  исполнения. `we.settings.schema()` возвращает копию, `get(key)` — значение,
+  `set(key,value)` разрешён только с `permissions.settings-write: true`.
+  `we ext config NAME [KEY [VALUE]]` и `/ext config NAME [KEY [VALUE]]`
+  показывают параметры с источниками, читают и меняют без запуска Lua;
+  `NAME --unset KEY` сбрасывает. TUI дополняет имена, ключи и варианты.
+  Проверка — AC-EXT-06.
+
 ### 5.3. Prompt-расширения (декларативные)
 
 Манифест + `prompts/` (Markdown/JSON): системные инструкции/дополнения,

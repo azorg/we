@@ -2,6 +2,21 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 — Lua: параметры расширений (ADR-0048, D-164)
+
+- На базе c0e4fd7: схема манифеста, we.settings, CLI/TUI ext config,
+  ограниченное пользовательское хранилище и миграция beep.volume.
+  До правки TestSettingsManifest принимал неверные схемы и TestLuaSettings
+  не находил API. После: go test -race ./pkg/ext ./internal/{cmd,tui}
+  -run 'Settings|BeepExtension' -count=1 успешно; проверены и заглушки звука.
+- make build; python3 scripts/tui-tmux-test.py --bin bin/we --out
+  build/settings48-verified — 78/78 (UI-089: Tab, запись, сброс без Lua).
+  Успешны lua-check, commands-check, command-map-check, man-check, trace-check,
+  docs-i18n-check, blanklines-check, arch-check и Windows amd64 cross-build.
+- make check остановлен на отпечатке FEATURES.pdf, readme-check — internal/config.
+  TestConfigCoverageCLIFileLeaves и TestConfigCoverageTUICompletionChain:
+  270 вместо 271, воспроизведено также без правки на c0e4fd7.
+
 ## 2026-12-22 [Вт] (AI-ассистент) <roadmap-order> — ROADMAP: хронологический порядок (`D-163`)
 
 - По указанию Автора `ROADMAP.md` перестроен в хронологический порядок:

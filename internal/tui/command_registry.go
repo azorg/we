@@ -157,6 +157,38 @@ func builtinCommandSpecs() []commandSpec {
 			Handler: func(s *session, _ []string) string { return s.handleScopedModels() },
 		},
 		{
+			Name: "/ext", Category: "Models/settings", Short: "manage Lua extension settings",
+			Description: "List, read, set or reset user extension settings without invoking Lua.",
+			Usage:       "/ext config NAME [KEY [VALUE] | --unset KEY]",
+			Args:        []commandArgHint{{Name: "config", Description: "extension settings"}, {Name: "name", Description: "installed extension"}, {Name: "key", Description: "setting or --unset"}, {Name: "value", Description: "new value or key to reset"}},
+			Examples:    []string{"/ext config beep volume", "/ext config beep --unset volume"},
+			Complete: func(s *session, prior []string, prefix string) []completionItem {
+				if len(prior) == 0 {
+					return []completionItem{commandItem("config", "extension settings")}
+				}
+				if prior[0] != "config" || s.opts.ExtensionChoices == nil {
+					return nil
+				}
+				var out []completionItem
+				for _, v := range s.opts.ExtensionChoices(prior[1:]) {
+					out = append(out, commandItem(v, ""))
+				}
+				return out
+			},
+			Handler: func(s *session, args []string) string {
+				if len(args) < 2 || args[0] != "config" {
+					return "usage: /ext config NAME [KEY [VALUE] | --unset KEY]"
+				}
+				if s.opts.ExtensionSettings == nil {
+					return "error: extension settings unavailable"
+				}
+				out, err := s.opts.ExtensionSettings(args[1:])
+				if err != nil {
+					return "error: " + err.Error()
+				}
+				return out
+			},
+		}, {
 			Name: "/config", Category: "Models/settings", Short: "edit config.yaml",
 			Description: "Edit config.yaml: bare /config opens the interactive tree (TAB/Shift+Tab cycles, Enter opens/applies, Esc goes back/cancels); /config <path> prints a value, /config <path> <value> sets it, /config unset <path> resets it; operations: show, validate, reload; --path FILE addresses another file (for example the project .we/config.yaml), before the path, operation or bare root. Every other state file has its own command: /models, /keys, /mcp, /permissions, /trust, /auth, /redaction.",
 			Usage:       "/config [--path FILE] [<path> [<value>]|unset <path>|<operations>]",

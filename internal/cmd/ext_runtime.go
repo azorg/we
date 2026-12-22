@@ -476,6 +476,11 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		cleanup()
 		return nil, errors.New("extensions: cannot load declared tool_call_before filter or request appender")
 	}
+	userCfg, userErr := config.Load("")
+	counts := map[string]int{}
+	for _, it := range infoList {
+		counts[it.Name]++
+	}
 	used := map[string]bool{}
 	for _, it := range infoList {
 		m, err := ext.LoadManifest(ext.ManifestPath(it.Path))
@@ -501,7 +506,22 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		switch runtimeName {
 		case "lua":
 			caps := host.capabilities(m.Name, m, nil)
-			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps})
+			settingsDir := ""
+			if len(m.Config) > 0 {
+				if counts[m.Name] > 1 {
+					cleanup()
+					return nil, fmt.Errorf("ambiguous extension settings: %s", m.Name)
+				}
+				if userErr == nil && installedSettings(userCfg.EffectiveAgentDir(), it.Path, m) {
+					settingsDir = userCfg.EffectiveAgentDir()
+				}
+			}
+			if m.Name == "beep" && len(m.Config) > 0 && settingsDir == "" {
+				// A project copy must not reach legacy settings by reusing the installed name.
+				caps.StorageGet = nil
+				caps.StorageSet = nil
+			}
+			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps, SettingsDir: settingsDir})
 			if err != nil && (filter || appender) {
 				return filterFailure()
 			}

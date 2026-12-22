@@ -1,6 +1,6 @@
  Commands:
-   Models/settings: /model /thinking /scoped-models /config /models /keys /mcp
- /permissions /trust /auth /redaction
+   Models/settings: /model /thinking /scoped-models /ext /config /models /keys
+ /mcp /permissions /trust /auth /redaction
    Privacy: /preview-request
    Web: /web
    Sessions: /new /session /name /resume /fork /clone /export /import

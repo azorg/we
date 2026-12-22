@@ -20,8 +20,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-
-	yaml "github.com/goccy/go-yaml"
 )
 
 // PackMeta describes the review hash and signature of a .we-pack.
@@ -400,23 +398,14 @@ func verifyPackEntries(entries map[string][]byte, trustedKeysDir string) (Manife
 			}
 		}
 	}
-	var m Manifest
-	rawManifest, ok := entries["manifest.yaml"]
-	if !ok {
-		rawManifest, ok = entries["manifest.yml"]
-	}
-	if !ok {
-		rawManifest, ok = entries["manifest.json"]
-	}
+	name := findExistingName(entries)
+	rawManifest, ok := entries[name]
 	if !ok {
 		return Manifest{}, PackMeta{}, errors.New("ext: pack missing manifest.yaml/json")
 	}
-	if strings.HasSuffix(strings.ToLower(findExistingName(entries)), ".json") {
-		if err := json.Unmarshal(rawManifest, &m); err != nil {
-			return Manifest{}, PackMeta{}, fmt.Errorf("ext: decode manifest: %w", err)
-		}
-	} else if err := yaml.Unmarshal(rawManifest, &m); err != nil {
-		return Manifest{}, PackMeta{}, fmt.Errorf("ext: decode manifest: %w", err)
+	m, err := decodeManifest(name, rawManifest)
+	if err != nil {
+		return Manifest{}, PackMeta{}, err
 	}
 	if ds := Validate(m); len(ds) > 0 {
 		return Manifest{}, PackMeta{}, fmt.Errorf("ext: invalid packed manifest: %s", ds[0].Message)
@@ -425,7 +414,7 @@ func verifyPackEntries(entries map[string][]byte, trustedKeysDir string) (Manife
 }
 
 func findExistingName(entries map[string][]byte) string {
-	for _, n := range []string{"manifest.json", "manifest.yaml", "manifest.yml"} {
+	for _, n := range []string{ManifestFileName, manifestAltYAMLFile, manifestJSONFile} {
 		if _, ok := entries[n]; ok {
 			return n
 		}

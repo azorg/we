@@ -44,7 +44,15 @@ func LoadManifest(path string) (Manifest, error) {
 	if err != nil {
 		return m, fmt.Errorf("ext: read manifest: %w", err)
 	}
+	return decodeManifest(path, data)
+}
+
+func decodeManifest(path string, data []byte) (Manifest, error) {
+	var m Manifest
 	if strings.HasSuffix(strings.ToLower(path), ".json") {
+		if err := checkJSONKeys(data); err != nil {
+			return m, fmt.Errorf("ext: decode manifest: %w", err)
+		}
 		if err := json.Unmarshal(data, &m); err != nil {
 			return m, fmt.Errorf("ext: decode manifest: %w", err)
 		}
@@ -110,6 +118,14 @@ func Validate(m Manifest) []Diagnostic {
 		}
 	}
 	if rt == "lua" {
+		if err := m.Config.validate(); err != nil {
+			ds = append(ds, Diagnostic{Field: "config", Message: err.Error()})
+		}
+		if v, ok := m.Permissions["settings-write"]; ok {
+			if _, ok := v.(bool); !ok {
+				ds = append(ds, Diagnostic{Field: "permissions.settings-write", Message: "expected boolean"})
+			}
+		}
 		if stages, ok := m.Permissions["request-append"]; ok && !validAppendStages(stages) {
 			ds = append(ds, Diagnostic{Field: "permissions.request-append", Message: "expected a nonempty list of input, context or session_before_compact"})
 		}

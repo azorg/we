@@ -128,4 +128,21 @@ function Test_Invoke_WriteDenied()
   assert(#state.calls == 0, "played after write denial")
 end
 
+---Test_Settings_Volume checks live settings including mute and reset.
+function Test_Settings_Volume()
+  local state = stub_host()
+  state.params.volume = 42
+  state.volume = 0
+  we.settings = {get = function(key)
+    assert(key == "volume", "wrong setting key")
+    return state.volume, "user"
+  end}
+  invoke("beep_test", {sound = "subagent"})
+  assert(state.calls[1][3] == "--volume=0", "mute ignored")
+  state.volume = 65536
+  invoke("beep_test", {sound = "subagent"})
+  assert(state.calls[2][3] == "--volume=65536", "stale volume: " .. tostring(state.calls[2][3]))
+  assert(state.params.volume == 42, "legacy state changed")
+end
+
 -- EOF: "main_test.lua"

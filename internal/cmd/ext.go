@@ -56,6 +56,14 @@ func (extApp) Run(_ context.Context, streams IO, args []string) int {
 	}
 	sub := args[0]
 	switch sub {
+	case "config":
+		out, err := extensionSettings(args[1:])
+		if err != nil {
+			fmt.Fprintln(streams.Stderr, "we ext config:", err)
+			return 1
+		}
+		fmt.Fprintln(streams.Stdout, out)
+		return 0
 	case "new":
 		return runExtNew(streams, args[1:])
 	case "lint":

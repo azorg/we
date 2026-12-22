@@ -321,6 +321,43 @@ not required. A third-party server connects the same way, for example
 
 ### Lua API
 
+#### Extension settings
+
+Declare scalar settings in the manifest. Names use lowercase letters,
+digits, dots, underscores and hyphens, starting with a letter or digit.
+`type` (`boolean`, `integer`, `number`, `string`) and `default` are required.
+Optional fields are `description`, `enum` and inclusive numeric bounds.
+Use finite numbers and integers within ±(2^53−1). Never store secrets here.
+
+```yaml
+config:
+  volume:
+    type: integer
+    default: 65536
+    minimum: 0
+    maximum: 65536
+```
+
+`we.settings.get(key)` returns the effective value and its source;
+`we.settings.schema()` returns a copy. Only `permissions.settings-write: true`
+allows Lua to call `we.settings.set(key, value)`. User commands do not need
+this permission. `we.config` still addresses host settings.
+
+```sh
+we ext config beep
+we ext config beep volume
+we ext config beep volume 32768
+we ext config beep --unset volume
+```
+
+In the TUI use `/ext config` with the same arguments. Tab completes names,
+keys, boolean and enum choices. Quote spaces and empty strings. The command
+reads manifests without running scripts. Install under `~/.we/ext/NAME`;
+ambiguous names are rejected. Overrides go in `~/.we/ext-config/NAME.yaml`
+(or an existing JSON file), separate from `we.storage`. Project and external
+path copies, `ext test` and `ext invoke` use temporary settings. A valid legacy
+`beep.json` volume applies until the first set or reset. Reset restores 65536.
+
 #### Lua coding standard
 
 Lua extensions follow the profile [CODING-STANDARD-LUA.md](../CODING-STANDARD-LUA.md)

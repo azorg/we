@@ -262,6 +262,7 @@ we
 │   └── опции: --session-dir DIR, --json, --overwrite, --name
 │
 ├── ext
+│   ├── config NAME [KEY [VALUE] | --unset KEY]
 │   ├── new <name> | lint <path> | list | test <path>
 │   ├── invoke <path> <tool> [json-args]
 │   ├── pack <path> [out] | install <pack> --yes | keygen [--out PREFIX]
@@ -318,6 +319,7 @@ we
 │   ├── /export [path]
 │   └── /import <path>
 ├── Models/settings
+│   ├── /ext config NAME [KEY [VALUE] | --unset KEY]
 │   ├── /model [provider/model[:thinking]|list]
 │   ├── /thinking [off|minimal|low|medium|high|xhigh|max]
 │   ├── /scoped-models

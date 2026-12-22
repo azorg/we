@@ -6,6 +6,13 @@ description:
   en: Two short beeps when the agent settles and one short pip when a subagent finishes
   ru: Два коротких сигнала при завершении работы агента и один короткий «пип» при завершении субагента
 entry: main.lua
+config:
+  volume:
+    type: integer
+    default: 65536
+    minimum: 0
+    maximum: 65536
+    description: PulseAudio linear volume.
 permissions:
   exec: [paplay]
   secrets: [XDG_RUNTIME_DIR, PULSE_SERVER]

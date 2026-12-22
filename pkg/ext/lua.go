@@ -36,6 +36,9 @@ type LuaOptions struct {
 	// WorkDir is the workspace root used by capability APIs (fs/exec).
 	WorkDir string
 
+	// SettingsDir is set only for verified user installations; empty means temporary.
+	SettingsDir string
+
 	// UI receives optional TUI/CLI UI API calls from the extension.
 	UI UI
 
@@ -96,12 +99,13 @@ type UI interface {
 // LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
 // deny-by-default environment (no os/io/package/dofile/loadfile).
 type LuaRuntime struct {
-	dir  string
-	opts LuaOptions
-	man  Manifest
-	mu   sync.Mutex
-	L    *lua.LState
-	logs []string
+	settings *Settings
+	dir      string
+	opts     LuaOptions
+	man      Manifest
+	mu       sync.Mutex
+	L        *lua.LState
+	logs     []string
 
 	// Registrations collected through global register* helpers and storage
 	// keeps per-runtime values when no host storage callbacks are configured.
@@ -321,8 +325,13 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 	if info.Size() > int64(opts.MaxScriptBytes) {
 		return nil, fmt.Errorf("ext: lua entry exceeds %d bytes", opts.MaxScriptBytes)
 	}
+	settings, err := NewSettings(opts.SettingsDir, m)
+	if err != nil {
+		return nil, err
+	}
 	r := &LuaRuntime{
-		dir: absDir, opts: opts, man: m,
+		settings: settings,
+		dir:      absDir, opts: opts, man: m,
 		toolHandlers: map[string]lua.LValue{}, commandHandlers: map[string]lua.LValue{},
 		flagHandlers: map[string]lua.LValue{}, rendererHandlers: map[string]lua.LValue{},
 		eventHandlers: map[string][]lua.LValue{}, storage: map[string]any{},
@@ -451,17 +460,18 @@ func (r *LuaRuntime) installAPI() {
 			L.Push(lua.LBool(permissionGranted(r.man.Permissions, name)))
 			return 1
 		}),
-		"secrets": L.NewTable(),
-		"fs":      L.NewTable(),
-		"exec":    L.NewTable(),
-		"ui":      L.NewTable(),
-		"config":  configTable,
-		"net":     netTable,
-		"model":   modelTable,
-		"agent":   agentTable,
-		"session": sessionTable,
-		"storage": storageTable,
-		"events":  eventsTable,
+		"secrets":  L.NewTable(),
+		"fs":       L.NewTable(),
+		"exec":     L.NewTable(),
+		"ui":       L.NewTable(),
+		"config":   configTable,
+		"net":      netTable,
+		"model":    modelTable,
+		"agent":    agentTable,
+		"session":  sessionTable,
+		"storage":  storageTable,
+		"settings": r.settingsTable(),
+		"events":   eventsTable,
 	})
 
 	// Config capability API (schema-checked operations delegated to the host).

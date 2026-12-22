@@ -22,6 +22,9 @@ type Manifest struct {
 	// Entry is the entry file relative to the extension directory.
 	Entry string `yaml:"entry,omitempty" json:"entry,omitempty"`
 
+	// Config defines typed extension settings, not host configuration.
+	Config SettingSchema `yaml:"config,omitempty" json:"config,omitempty"`
+
 	// Permissions lists explicit capabilities (default deny).
 	Permissions map[string]any `yaml:"permissions,omitempty" json:"permissions,omitempty"`
 
