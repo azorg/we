@@ -8,7 +8,7 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
 `REQ-TUI-001..042`, `REQ-LLM-016`, `REQ-TEST-006/009`, `AC-TUI-01/02/03/04`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..082`; новые чеки добавляются по мере реализации без
+(`UI-001..083`; новые чеки добавляются по мере реализации без
 переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
@@ -144,7 +144,12 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 - **Жизненный цикл/рендер (`REQ-TUI-011`):** дифференциальный вывод и
   synchronized output (DEC 2026), resize/suspend/exit-output,
   восстановление alt-screen/курсора/мыши/paste, отсутствие мусора и
-  мерцания; смена fullscreen/regular сохраняет дерево и фокус.
+  мерцания; смена fullscreen/regular сохраняет дерево и фокус;
+  inline-изображения (`D-148`, `SPEC-T` §5.12): детект возможностей по
+  окружению (tmux/screen → выключено), Kitty graphics `ESC _G`/iTerm2
+  `ESC ]1337;File=`, запрос геометрии ячейки `CSI 16 t`, fallback-метка
+  `[image <mime>]` без графических escape — tmux `UI-083`, PTY
+  `inline-images`, `go test ./internal/tui -run TestInlineImage`.
 - **Редактор/semantics (`REQ-TUI-012`):** графемы и широкие символы,
   kill-ring/yank, история с черновиком, `\`+Enter, bracketed paste и
   маркеры `[paste #N ...]`, вставка из буфера обмена `Ctrl+V` (`Alt+V`

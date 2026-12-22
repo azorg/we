@@ -5589,6 +5589,74 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-082", ui082)
 
+    # UI-083 inline image capability detection under tmux (D-148): tmux does
+    # not forward inline images, so the attachment stays the [image <mime>]
+    # text label and no Kitty (ESC _G) or iTerm2 (]1337;) graphics escape
+    # reaches the frame even with terminal.showImages on
+    def ui083():
+        mock = MockLLM()
+        session = "weimg83"
+        agent83 = os.path.join(work, "agent_img83")
+        sessions83 = os.path.join(work, "sessions_img83")
+        ws83 = os.path.join(work, "ws_img83")
+        for d in (agent83, sessions83, ws83):
+            os.makedirs(d, exist_ok=True)
+        with open(os.path.join(ws83, "pic.png"), "wb") as f:
+            f.write(base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+            ))
+        with open(os.path.join(agent83, "config.yaml"), "w") as f:
+            f.write(
+                "permission-mode: full-access\ntheme: dark\nquiet-startup: true\n"
+                "terminal:\n  showImages: true\n  imageWidthCells: 20\n  images: auto\n"
+            )
+        with open(os.path.join(agent83, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: openai-completions\n"
+                f"    base-url: http://127.0.0.1:{mock.port}/v1\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent83)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions83)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws83, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="look @pic.png")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("part1-part2" in l for l in ls),
+                10,
+                "answer after the image prompt",
+            )
+            text = "\n".join(strip_ansi(l) for l in lines)
+            check("> look @pic.png" in text, f"UI-083 image mention label missing:\n{text}")
+            check("[image image/png]" in text, f"UI-083 inline image fallback label missing:\n{text}")
+            ansi = "\n".join(tmux.capture(session, ansi=True))
+            kitty = chr(27) + "_G"
+            check(kitty not in ansi and "]1337;" not in ansi,
+                  "UI-083 terminal graphics escape emitted inside tmux")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-083 layout wider than 80")
+            save_artifact("UI-083", session)
+            return (
+                "under tmux inline images stay off: the attachment renders as the "
+                "[image image/png] fallback label next to the @pic.png mention, no Kitty "
+                "(ESC _G) or iTerm2 (]1337;) graphics escape is emitted, layout <=80"
+            )
+        finally:
+            mock.close()
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-083", ui083)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 

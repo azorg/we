@@ -1167,7 +1167,7 @@ pending/success/error, превью и раскрытие (`Ctrl+O`/клик); `
 (A/B/C) для навигации/поиска и не утекают в пайпы/логи;
 control/ANSI-инъекции санитизируются; fenced code при стриминге не
 сжимается/не мигает на незакрытом fence; изображения — по возможностям
-терминала. Шумность управляется `output.*` (`REQ-TUI-039`,
+терминала (Kitty/iTerm2, §5.12). Шумность управляется `output.*` (`REQ-TUI-039`,
 `SPEC-B` §2): `level` `quiet|normal|verbose|debug`, overrides
 `thinking/tools` `inherit|hidden|head|full`, `timings`
 `off|steps|steps+tools|full`, `preview-lines`/`thinking-lines`/
@@ -1193,6 +1193,50 @@ blocked), `notify` (info/warning/error), `setStatus`, `setWidget`
 статусом (`question`/`permission`/`auth`, OSC 7501 при поддержке);
 ошибки расширения не роняют TUI (статус/лог без секретов).
 
+5.12. Терминальные возможности: inline-изображения (`D-148`, план `0099`
+S1). TUI MUST определять поддержку inline-изображений по окружению
+(паритет pi 1.10.0, `pi-tui` `detectCapabilities`): `TMUX`/`TERM=tmux*` и
+`TERM=screen*` — изображения выключены (`tmux`/`screen` не переносят
+графику надёжно); `TERM_PROGRAM` `kitty`/`ghostty`/`wezterm`/
+`warpterminal`/`herdr`/`rex` и переменные `KITTY_WINDOW_ID`,
+`GHOSTTY_RESOURCES_DIR`/`TERM=*ghostty*`, `WEZTERM_PANE`,
+`WARP_SESSION_ID`/`WARP_TERMINAL_SESSION_UUID` — протокол Kitty
+(`ESC _G`); `TERM_PROGRAM=orca` — Kitty только вместе с
+`ORCA_IMAGE_PROTOCOL=kitty`; `ITERM_SESSION_ID`/`TERM_PROGRAM=iTerm.app` —
+iTerm2 (`ESC ]1337;File=`); `WT_SESSION`, Alacritty, VSCode, Zed, JetBrains,
+консоль Windows и любой неизвестный терминал — изображения выключены.
+Конфигурация переопределяет окружение: `terminal.images`
+(`auto|kitty|iterm2|false`, умолч. `auto`; явное `kitty`/`iterm2`/`false`
+действует независимо от окружения, включая tmux — как `PI_IMAGE_PROTOCOL`
+у pi), `terminal.showImages` (ложь в `terminal.showImages` или в
+pi-совместимом алиасе `showImages` выключает вывод), `terminal.imageWidthCells`
+(ширина в ячейках, умолч. 60). При включённых изображениях TUI MUST:
+кодировать изображение вложение пользователя (`@path`, файл из буфера
+обмена) протоколом терминала — Kitty: `a=T,f=100,q=2,C=1`, `c=`/`r=`
+(размер в ячейках), `i=` (id изображения) и полезная нагрузка base64
+чанками по 4096 байт с `m=1`/`m=0`; iTerm2:
+`inline=1;size=<байты>;width=<ячейки>;height=auto:<base64>BEL`; при Kitty
+изображения не-PNG MUST оставаться текстовой меткой (конвертера в `we`
+нет); размер в ячейках MUST считаться из пиксельных размеров изображения
+(PNG/JPEG/GIF/WebP) и геометрии ячейки (по умолчанию 9x18 px), ширина
+ограничена `imageWidthCells` и шириной транскрипта, лимит размера —
+`llm.MaxImageBytes`; TUI MUST запрашивать геометрию ячейки `CSI 16 t` и
+поглощать ответ `CSI 6 ; height ; width t` без блокировки цикла событий
+(до ответа — значение по умолчанию); строки изображения MUST выводиться
+дословно (без переноса, стилизации, обрезки, скроллбара, выделения и
+композиции оверлеев), занимать `r` строк в раскладке и в fullscreen
+рисоваться после всех текстовых строк (Kitty-размещения снимаются и
+переотправляются при изменении покрываемых строк или раскладки;
+неизменившийся кадр изображение не переотправляет), с обрезкой по
+границам вьюпорта и при скролле; в `regular` строки уходят в нативный
+scrollback; при выключенных/недоступных изображениях, неизвестной
+геометрии или ошибке декодирования MUST выводиться текстовая метка
+`[image <mime>]` (в плоском зеркале транскрипта — всегда метка) и НЕ
+должно быть графических escape. Проверка: `internal/tui/terminal_image_test.go`,
+tmux `UI-083` (в tmux — метка и отсутствие `ESC _G`/`]1337;`), PTY
+`inline-images` (без `TMUX` + `TERM_PROGRAM=kitty`: `CSI 16 t` и `ESC _G`
+с загрузкой base64).
+
 ## 6. Настройки TUI (pi-совместимый минимум)
 
 `permissionMode` (`chat` по умолчанию), `defaultProvider`, `defaultModel`,
@@ -1215,7 +1259,9 @@ blocked), `notify` (info/warning/error), `setStatus`, `setWidget`
 `preview-lines` 1..100 умолч. 8, `thinking-lines` 1..100 умолч. 4,
 `expand-all` bool умолч. `false`; `hide-thinking-block` — совместимый
 ключ, `REQ-TUI-039`),
-`terminal.showImages/imageWidthCells/hyperlinks/images/trueColor`,
+`terminal.showImages/imageWidthCells/hyperlinks/images/trueColor`
+(`showImages`/`imageWidthCells`/`images` управляют рантаймом inline-изображений,
+§5.12, `D-148`),
 `images.*`, `markdown.codeBlockIndent/mermaid`, `retry.*`, `httpProxy`
 (в we — `http-proxy`, глобальный HTTP/SOCKS5 прокси; у провайдера/модели —
 `proxy` с приоритетом модель > провайдер > глобальный и подсказками
@@ -1482,7 +1528,9 @@ ANSI, значение окрашено семантически темой; п�
   (критерии — паритет pi, лицензия, без CGO, стабильность, PTY-тесты).
 - `OPEN-16`: терминальные возможности (inline-изображения Kitty/iTerm2,
   LaTeX/Mermaid, OSC 8/выделение/буфер, гибридный IME/Kitty fallback) —
-  объём и приоритет для 0.0.1 (`SPEC-I`).
+  решение Автора A (`D-148`): объём для 0.0.1 — три среза (план `0099`);
+  S1 inline-изображения реализован (§5.12, tmux `UI-083`, PTY
+  `inline-images`), S2 LaTeX и S3 Mermaid запланированы (`SPEC-I`).
 - `OPEN-17`: подтвердить/сохранить отличия `we` от pi 1.10.0 по
   подписям футера (`D-42/D-44`), режиму полосы прокрутки по умолчанию
   (`always` по `D-42` против `auto` у pi) и `/help` как we-расширению

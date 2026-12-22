@@ -26,7 +26,7 @@
 | `OPEN-13` | Каталог/репозиторий расширений (индекс/поиск) — ЗАКРЫТ 2026-12-19: `D-48` (0.0.1: `.we-pack` + optional Ed25519 + review-hash + локальный индекс; хостинг каталога позже) | сообщество | Автор | 0.0.1 |
 | `OPEN-14` | Windows-терминал/PTY/ConPTY детали и клавиши; сейчас Windows — сборка + Wine smoke (SKIP без wine) | планы/переносимость | AI | после 0.0.1 |
 | `OPEN-15` | Права/политики сверх ask/accept-edits/full-access (plan/auto-review) | безопасность | Автор | после MVP |
-| `OPEN-16` | Терминальные возможности TUI: inline-изображения (Kitty/iTerm2), LaTeX/Mermaid, выделение/буфер/OSC 8, IME/клавиатурные протоколы (Kitty/modifyOtherKeys) — 2026-12-21: выделение/copy-on-select, OSC 8, OSC 133, Kitty+modifyOtherKeys, IME-маркер и текстовый LaTeX/Mermaid fallback реализованы (S3); 2026-12-22 (стендовые проверки `TD-027`, протокол `0064`): fallback подтверждён живьём — LaTeX/Mermaid выводятся как `[<lang> text fallback]` + исходный текст, inline-изображения не реализованы (метка `@path` + LLM image-блок, ключи `terminal.showImages/imageWidthCells/images` — только схема конфигурации, графических escape нет), tmux `UI-079`; остаются inline-изображения и rich-рендер формул/диаграмм — вопрос объёма и приоритета к Автору, реальные терминалы Kitty/iTerm2 недостижимы на стенде (`D-143`) | TUI/терминал | AI/Автор | этап 2–5 / 2027-01-22 |
+| `OPEN-16` | Терминальные возможности TUI: inline-изображения (Kitty/iTerm2), LaTeX/Mermaid, выделение/буфер/OSC 8, IME/клавиатурные протоколы (Kitty/modifyOtherKeys) — 2026-12-21: выделение/copy-on-select, OSC 8, OSC 133, Kitty+modifyOtherKeys, IME-маркер и текстовый LaTeX/Mermaid fallback реализованы (S3); 2026-12-22 (стендовые проверки `TD-027`, протокол `0064`): fallback подтверждён живьём — LaTeX/Mermaid выводятся как `[<lang> text fallback]` + исходный текст, inline-изображения не реализованы (метка `@path` + LLM image-блок, ключи `terminal.showImages/imageWidthCells/images` — только схема конфигурации, графических escape нет), tmux `UI-079`; **2026-12-22 (решение Автора A, `D-148`, план `0099`): `OPEN-16` закрывается в 0.0.1 тремя срезами; S1 (inline-изображения) — ВЫПОЛНЕНО**: детект возможностей по окружению (pi-матрица; tmux/screen → выключено), Kitty graphics (`ESC _G`, чанки base64, `c=`/`r=`/`i=`) и iTerm2 (`ESC ]1337;File=inline=1;…`), запрос геометрии ячейки `CSI 16 t` (умолч. 9x18 px), ключи `terminal.showImages`/`imageWidthCells`/`images` управляют рантаймом (`D-134` закрыт), при недоступности — метка `[image <mime>]` без графических escape, `SPEC-T` §5.12; тесты `internal/tui/terminal_image_test.go`, tmux `UI-083`, PTY `inline-images`; **остаются S2 (Unicode-рендер LaTeX, `pkg/latex`) и S3 (порт `lovely-mermaid` в `pkg/mermaid`) — ЗАПЛАНИРОВАНЫ** (план `0099` §3.2/§3.3); реальные терминалы Kitty/iTerm2 недостижимы на стенде (`D-143`) | TUI/терминал | AI/Автор | этап 2–5 / 2027-01-22 |
 | `OPEN-17` | Подтвердить сохранение отличий `we` от pi 1.10.0: подписи футера (`D-42/D-44`), режим полосы прокрутки (`always` vs `auto`), `/help` как we-расширение — ЗАКРЫТ 2026-12-19: `D-49` (сохранены; `auto|hidden` доступны настройкой); 2026-12-22: отличия подтверждены стендовыми проверками `TD-027` (tmux `UI-079..UI-081`, протокол `0064`) — без изменений | TUI | Автор | 0.0.1 |
 | `OPEN-18` | Динамические тарифы peak/off-peak по UTC, реальная телеметрия энергии GPU/CPU (NVML/RAPL/DCGM/ваттметр), раздельные J/token для prefill/decode и автообновление цен | стоимость/энергия | Автор/AI | после коридорного теста 0.0.1 |
 
@@ -44,7 +44,9 @@
 - Закрытые вопросы `OPEN-04/06/11/13/17` — решения `D-48..D-51` (см.
   `DECISIONS.md`); остальные `OPEN-*` заводятся в `TODO.md`/планах.
 - `OPEN-16` (2026-12-22): fallback rich-рендера и изображений проверен
-  живьём (`doc/ai/qa/0064.terminal-stand-checks.md`); вопрос объёма
-  inline-изображений и rich-рендера LaTeX/Mermaid — на решение Автора;
-  недостижимые на стенде пункты (Kitty/iTerm2, Windows/WSL, браузерный
-  OAuth, медленная SSH-линия) — `D-143` (пересмотр 2027-01-22).
+  живьём (`doc/ai/qa/0064.terminal-stand-checks.md`); решение Автора A
+  (`D-148`): вопрос закрывается в 0.0.1 тремя срезами — S1
+  (inline-изображения) ВЫПОЛНЕНО (план `0099`, `SPEC-T` §5.12, tmux
+  `UI-083`, PTY `inline-images`), S2 (LaTeX) и S3 (Mermaid) —
+  ЗАПЛАНИРОВАНЫ; недостижимые на стенде пункты (Kitty/iTerm2, Windows/WSL,
+  браузерный OAuth, медленная SSH-линия) — `D-143` (пересмотр 2027-01-22).

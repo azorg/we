@@ -2,6 +2,98 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <open16-s1> — `OPEN-16` S1 / `D-148`: inline-изображения в TUI (Kitty graphics / iTerm2)
+
+- Основание — `OPEN-16` (`doc/SPEC/SPEC-I-open-issues.md`), аудит `TD-027`
+  (протокол `doc/ai/qa/0064.terminal-stand-checks.md`: inline-изображения
+  не реализованы, ключи `terminal.showImages/imageWidthCells/images` —
+  только схема, `D-134`), решение Автора A (`D-148`): `OPEN-16`
+  закрывается в 0.0.1 тремя срезами — S1 inline-изображения (этот
+  коммит), S2 LaTeX, S3 Mermaid; эталон паритета — pi 1.10.0
+  (`pi-tui/dist/terminal-image.js`, `components/image.js`).
+- Сделано:
+  - `internal/tui/terminal_image.go` (новый, stdlib-only): детект
+    возможностей по окружению (матрица pi: `TMUX`/`TERM=tmux*`,
+    `TERM=screen*` → выключено; `TERM_PROGRAM` `kitty`/`ghostty`/
+    `wezterm`/`warpterminal`/`herdr`/`rex` → Kitty; `orca` только с
+    `ORCA_IMAGE_PROTOCOL=kitty`; `KITTY_WINDOW_ID`,
+    `GHOSTTY_RESOURCES_DIR`/`TERM=*ghostty*`, `WEZTERM_PANE`,
+    `WARP_SESSION_ID`/`WARP_TERMINAL_SESSION_UUID` → Kitty;
+    `ITERM_SESSION_ID`/`TERM_PROGRAM=iTerm.app` → iTerm2; `WT_SESSION`,
+    Alacritty, VSCode, Zed, JetBrains, консоль Windows и неизвестный
+    терминал → выключено), окружение инъектируется (`ImageEnv{Getenv,
+    GOOS}`); конфигурация переопределяет окружение (`terminal.images`
+    `auto|kitty|iterm2|false`, `terminal.showImages`/`showImages`,
+    `terminal.imageWidthCells` умолч. 60, кламп 200); кодирование
+    (`encodeKittyImage`: `a=T,f=100,q=2,C=1`, `c=`/`r=`/`i=`, чанки
+    base64 по 4096 байт `m=1`/`m=0`; `encodeITerm2Image`:
+    `inline=1;size=;width=;height=auto:` + BEL), `calculateImageCellSize`
+    (алгоритм pi), `decodeImageDimensions` (PNG/JPEG/GIF/WebP),
+    `clipKittyImageRow` (кроп `y=`/`h=`/`r=`), `deleteAllKittyPlacements`,
+    запрос геометрии ячейки `CSI 16 t`/`parseCellSizeResponse`,
+    `frameImageLayout`/`frameImageSuppressed`/`frameImageRedraw`
+    (раскладка размещений в кадре);
+  - `internal/tui/transcript.go`: тип элемента `entryImage` и
+    `transcriptImage{Data, MediaType, WidthPx, HeightPx}`, `viewRow.image`,
+    `appendUserImages` (по элементу на image-вложение пользователя),
+    строки изображения в `appendTranscriptRow` без переноса/префикса/
+    стилизации, fallback-метка `[image <mime>]`;
+  - `internal/tui/tui.go`: поля `imageCell`/`imageEscapes`/
+    `lastImageBlocks`; `appendUserImages` в `runPromptMode`/`startExec`;
+    fullscreen-кадр — Kitty-размещения отправляются после всех текстовых
+    строк, строки под размещением только очищаются, при изменении
+    покрываемых строк или раскладки размещения снимаются
+    (`a=d,d=a,q=2`) и переотправляются, неизменившийся кадр изображение не
+    переотправляет; защита image-строк в `applyBaseBackground`,
+    `fitTerminalRow`, стилизации, выделении, скроллбаре и обрезке;
+  - `internal/tui/regular.go`: строки изображения в нативный scrollback
+    дословно, `styleTranscriptLine` не красит image-строки;
+  - `internal/tui/lifecycle.go`: запрос `CSI 16 t` после запроса
+    возможностей (только при доступных изображениях), `applyImageCellSize`
+    с пересчётом и полным кадром; `internal/tui/editor.go`: поглощение
+    ответа `CSI 6 ; height ; width t` в `dispatchEscape` (цикл событий не
+    блокируется); `internal/tui/custom_overlay.go`: оверлей не
+    композитится на image-строки;
+  - тесты `internal/tui/terminal_image_test.go` (19 тестов: матрица
+    окружения — 29 случаев, переопределения конфигурации, чанкование
+    Kitty, параметры iTerm2, разбор `CSI 6;h;wt`, расчёт ячеек,
+    декодирование размеров PNG/JPEG/GIF/WebP, рендер Kitty/iTerm2 в
+    транскрипте, fallback (tmux/screen/неизвестный терминал/
+    `showImages: false`/`images: false`/Kitty+JPEG/неизвестная геометрия),
+    «нет escape под tmux», «Kitty рисуется последним и переотправляется»,
+    кроп при скролле и у границы вьюпорта, применение размера ячейки,
+    битый и сверхбольшой payload, regular-режим, выключение вне raw-режима);
+  - tmux-чек `UI-083` (`scripts/tui-tmux-test.py`, реестр
+    `doc/ai/qa/TUI-CHECKS.tsv`): под tmux изображения остаются выключены —
+    метка `[image image/png]`, ни одного `ESC _G`/`]1337;`; PTY-проверка
+    `inline-images` (`scripts/tui-pty-test.py`): без `TMUX` +
+    `TERM_PROGRAM=kitty` — `CSI 16 t` и `ESC _G` с загрузкой base64, без
+    метки; с `TMUX` — метка и ни одного графического escape;
+  - документы: план `doc/ai/plans/0099.plan-open16-terminal-rich.md` (S1
+    ВЫПОЛНЕНО, S2/S3 ЗАПЛАНИРОВАНЫ, §5.1 — нумерация протокола), `D-148`,
+    `doc/ai/plans/README.md`, `doc/SPEC/SPEC-T-tui-pi-parity.md` (§5.12 —
+    нормативный текст терминальных возможностей, §5.10/§6/§8),
+    `doc/SPEC/SPEC.md` (`REQ-TUI-011`), `doc/SPEC/SPEC-I-open-issues.md`
+    (`OPEN-16` — S1 выполнен, остаются S2/S3),
+    `doc/SPEC/TRACE-MAP.tsv`/`TRACE.tsv`, `doc/manual/manual.{ru,en}.md`,
+    `doc/ai/qa/TUI-CHECKS.tsv` (`UI-083`),
+    `doc/ai/qa/CONFIG-INVARIANT-AUDIT.tsv` (примечания к ключам
+    `terminal.showImages`/`imageWidthCells`/`images`), `doc/ai/STATE.md`.
+- Доказательства: `go test ./internal/tui ./internal/config ./internal/cmd
+  -count=1` — PASS; `go test -race ./internal/tui -run
+  'TestDetectImage|TestEncode|TestParseCellSize|TestCalculateImage|
+  TestDecodeImage|TestTranscriptInline|TestInlineImage'` — PASS;
+  `make tui-tmux-check` — 72/72 PASS (ДО, worktree `f5d3ce9` + новые
+  скрипты: `71 passed, 1 failed` — `UI-083` без метки); `make
+  tui-pty-check` — PASS, `inline-images` (ДО: FAIL «cell size query CSI
+  16 t not sent»); `make safe-go-scan` errors=0; `make blanklines-check`,
+  `make config-coverage-check`, `make trace-check`, `make docs-i18n-check`
+  — PASS.
+- Остаток: S2 (Unicode-рендер LaTeX, `pkg/latex`) и S3 (порт
+  `lovely-mermaid` в `pkg/mermaid`) — план `0099` §3.2/§3.3; реальные
+  терминалы Kitty/iTerm2 на стенде недостижимы — `D-143` (пересмотр
+  2027-01-22).
+
 ## 2026-12-22 [Вт] (AI-ассистент) <bug-0082> — BUG 0082 / D-147: инкрементальный плоский mirror (`appendElement` без O(N) перестроения)
 
 - Основание — `BUG 0082`

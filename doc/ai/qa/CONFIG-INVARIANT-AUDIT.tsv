@@ -119,9 +119,9 @@ config.yaml	subagent-max-depth	int	OK	FULL	OK	PASS
 config.yaml	telemetry	bool	OK	SET_RESTRICTED	OK	PASS-OP	W-REQ-14: запись ограничена валидацией/операциями (чтение и сброс доступны); set: telemetry must remain disabled (telemetry is not supported)
 config.yaml	terminal.clearOnShrink	bool	OK	FULL	OK	PASS	
 config.yaml	terminal.hyperlinks	enum	OK	FULL	OK	PASS	
-config.yaml	terminal.imageWidthCells	int	OK	FULL	OK	PASS	
-config.yaml	terminal.images	enum	OK	FULL	OK	PASS	
-config.yaml	terminal.showImages	bool	OK	FULL	OK	PASS	
+config.yaml	terminal.imageWidthCells	int	OK	FULL	OK	PASS	D-148: ширина inline-изображения в ячейках (runtime: inlineImageWidthCells -> calculateImageCellSize), тесты TestCalculateImageCellSizeCases/TestTranscriptInlineImageKittyEscape, PTY inline-images
+config.yaml	terminal.images	enum	OK	FULL	OK	PASS	D-148: auto|kitty|iterm2|false, переопределяет детект по окружению (runtime: detectImageProtocol), тесты TestDetectImageProtocolEnvironments/TestDetectImageProtocolConfigOverrides, PTY inline-images
+config.yaml	terminal.showImages	bool	OK	FULL	OK	PASS	D-148: включает/выключает inline-изображения в TUI (runtime: internal/tui/terminal_image.go inlineImageProtocol + appendUserImages), тесты TestTranscriptInlineImage*, TestInlineImage*, tmux UI-083, PTY inline-images
 config.yaml	terminal.showTerminalProgress	bool	OK	FULL	OK	PASS	
 config.yaml	terminal.trueColor	enum	OK	FULL	OK	PASS	
 config.yaml	theme	enum	OK	FULL	OK	PASS	

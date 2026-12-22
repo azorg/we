@@ -145,6 +145,41 @@ type ExtensionCommand struct {
 }
     ExtensionCommand is a dynamic slash command contributed by an extension.
 
+type ImageCellSize struct {
+	// WidthPx is the cell width in pixels.
+	WidthPx int
+
+	// HeightPx is the cell height in pixels.
+	HeightPx int
+}
+    ImageCellSize is the pixel size of one terminal cell, needed to scale an
+    image into terminal cells.
+
+type ImageEnv struct {
+	// Getenv returns one environment variable (os.Getenv when nil).
+	Getenv func(string) string
+
+	// GOOS overrides the platform for Windows console detection (runtime.GOOS
+	// when empty).
+	GOOS string
+}
+    ImageEnv is the terminal environment used for inline image capability
+    detection; tests inject a fake environment instead of the process one.
+
+type ImageProtocol string
+    ImageProtocol names an inline image protocol a terminal can display.
+
+const (
+	// ImageProtocolNone means inline images are not available.
+	ImageProtocolNone ImageProtocol = ""
+
+	// ImageProtocolKitty selects the Kitty graphics protocol (ESC _G).
+	ImageProtocolKitty ImageProtocol = "kitty"
+
+	// ImageProtocolITerm2 selects the iTerm2 inline image protocol
+	// (ESC ]1337;File=).
+	ImageProtocolITerm2 ImageProtocol = "iterm2"
+)
 type Keybindings = config.Keybindings
     Keybindings maps action ids to key combinations.
 

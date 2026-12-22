@@ -28,6 +28,14 @@
   stage` (чужая заготовка) ломает `go build ./...` — не наш дефект.
 
 ### Что сделано в этой сессии (2026-12-21…22)
+- `OPEN-16` S1 ВЫПОЛНЕНО (2026-12-22; `D-148`, план `0099`): терминальные
+  inline-изображения в TUI — детект возможностей по окружению (pi-матрица,
+  tmux/screen → выключено), Kitty graphics (`ESC _G`, чанки 4096, `c=`/`r=`/
+  `i=`) и iTerm2 (`ESC ]1337;File=`), запрос геометрии ячейки `CSI 16 t`
+  (умолч. 9x18), ключи `terminal.showImages`/`imageWidthCells`/`images`
+  управляют рантаймом (`D-134` закрыт), fallback `[image <mime>]`;
+  `internal/tui/terminal_image.go` + тесты, tmux `UI-083` (72/72 PASS),
+  PTY `inline-images`; остаются S2 (LaTeX) и S3 (Mermaid) — план `0099`.
 - `BUG 0082` ИСПРАВЛЕН (2026-12-22; `D-147`, решение Автора «опция B»):
   `appendElement` больше не перестраивает весь плоский транскрипт —
   инкрементальный flat mirror (`flatElemCount`/`flatElemRows`/

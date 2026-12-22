@@ -39,6 +39,15 @@ func (s *session) queryTerminalCapabilities() {
 	if err := s.writeRawOut(KeyProtocolEnable(kitty)); err != nil {
 		return
 	}
+	// Inline images are scaled from the cell geometry: ask for it (CSI 16 t)
+	// only when the terminal can display images. The reply is applied by
+	// dispatchEscape without blocking the event loop; until it arrives (or
+	// when it never does) the 9x18 px default is used (D-148).
+	if s.inlineImageProtocol() != ImageProtocolNone {
+		if err := s.writeRawOut(imageCellSizeQuery()); err != nil {
+			return
+		}
+	}
 	if strings.TrimSpace(s.themeName) == "auto" || strings.TrimSpace(s.themeName) == "automatic" {
 		resolved := ResolveAutomaticTheme(s.themeName, pal)
 		if th, ok := s.lookupTheme(resolved); ok {
@@ -134,6 +143,21 @@ func (s *session) suspendTerminal() {
 	if s.rawOut != nil {
 		s.renderRaw(s.rawOut, s.editBuffer)
 	}
+}
+
+// applyImageCellSize stores the terminal cell geometry reported for the
+// cell-size query and forces a redraw so inline images rescale to it.
+func (s *session) applyImageCellSize(cell ImageCellSize) {
+	if cell.WidthPx <= 0 || cell.HeightPx <= 0 {
+		return
+	}
+	if s.imageCell == cell {
+		return
+	}
+	s.imageCell = cell
+	s.imageEscapes = nil
+	s.invalidateTranscriptRender()
+	s.lastFrame = nil
 }
 
 func (s *session) writeRawOut(text string) error {

@@ -280,6 +280,11 @@ func (r *OverlayRegistry) OverlayIDs() []string {
 // composeOverlayLine replaces columns [startCol, startCol+len(box)) of base
 // with box content in visible cells, preserving the row width limit.
 func composeOverlayLine(base, box string, startCol, cols int) string {
+	// Inline image rows carry terminal graphics escapes, not text: compositing
+	// an overlay onto them would corrupt the sequence (D-148).
+	if isTerminalImageRow(base) {
+		return base
+	}
 	if startCol < 0 {
 		startCol = 0
 	}

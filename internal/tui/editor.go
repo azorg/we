@@ -1711,6 +1711,12 @@ func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, ou
 		s.enableLateKeyProtocol()
 		return
 	}
+	// Reply to the cell-size query (CSI 6 ; height ; width t): store the cell
+	// geometry so inline images scale to the real terminal cells (D-148).
+	if cell, ok := parseCellSizeResponse(seq); ok {
+		s.applyImageCellSize(cell)
+		return
+	}
 	key := ""
 	switch seq {
 	case "A":

@@ -14,6 +14,10 @@ import (
 // styleTranscriptLine paints one transcript row from its typed metadata.
 func (s *session) styleTranscriptLine(line string, vr viewRow, group string, cols int) (string, string) {
 	rowBG := ""
+	// Inline image rows carry terminal graphics escapes: they are never painted.
+	if isTerminalImageRow(line) {
+		return line, rowBG
+	}
 	if _, bg := s.messageGroupCodes(group); bg != "" {
 		rowBG = bg
 	}
@@ -98,6 +102,14 @@ func (s *session) regularNewHistory(cols int) []string {
 			break
 		}
 		for _, vr := range s.elementViewRows(el, true) {
+			// Inline image rows go to the native scrollback verbatim: no wrap,
+			// no prefix, no styling (D-148).
+			if vr.image != nil {
+				if rows, ok := s.imageGraphicsRows(vr.image, cols); ok {
+					out = append(out, rows...)
+					continue
+				}
+			}
 			if vr.text == "" {
 				out = append(out, "")
 				continue

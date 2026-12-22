@@ -38,6 +38,9 @@ import "github.com/azorg/we/internal/tui"
 - [type Component](#Component)
 - [type Executor](#Executor)
 - [type ExtensionCommand](#ExtensionCommand)
+- [type ImageCellSize](#ImageCellSize)
+- [type ImageEnv](#ImageEnv)
+- [type ImageProtocol](#ImageProtocol)
 - [type Keybindings](#Keybindings)
   - [func LoadKeybindings](#LoadKeybindings)
 - [type Options](#Options)
@@ -319,7 +322,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L284>)
+### func [New](<tui.go#L287>)
 
 New returns the default TUI App implementation.
 
@@ -409,6 +412,65 @@ type ExtensionCommand struct {
 	Description string
 	Run         func(args []string) (string, error)
 }
+```
+
+<a name="ImageCellSize"></a>
+## type [ImageCellSize](<terminal_image.go#L67-L73>)
+
+ImageCellSize is the pixel size of one terminal cell, needed to scale an
+image into terminal cells.
+
+```go
+type ImageCellSize struct {
+	// WidthPx is the cell width in pixels.
+	WidthPx int
+
+	// HeightPx is the cell height in pixels.
+	HeightPx int
+}
+```
+
+<a name="ImageEnv"></a>
+## type [ImageEnv](<terminal_image.go#L81-L88>)
+
+ImageEnv is the terminal environment used for inline image capability
+detection; tests inject a fake environment instead of the process one.
+
+```go
+type ImageEnv struct {
+	// Getenv returns one environment variable (os.Getenv when nil).
+	Getenv func(string) string
+
+	// GOOS overrides the platform for Windows console detection (runtime.GOOS
+	// when empty).
+	GOOS string
+}
+```
+
+<a name="ImageProtocol"></a>
+## type [ImageProtocol](<terminal_image.go#L17>)
+
+ImageProtocol names an inline image protocol a terminal can display.
+
+```go
+type ImageProtocol string
+```
+
+<a name="ImageProtocolNone"></a>
+<a name="ImageProtocolKitty"></a>
+<a name="ImageProtocolITerm2"></a>
+```go
+const (
+	// ImageProtocolNone means inline images are not available.
+	ImageProtocolNone ImageProtocol = ""
+
+	// ImageProtocolKitty selects the Kitty graphics protocol (ESC _G).
+	ImageProtocolKitty ImageProtocol = "kitty"
+
+	// ImageProtocolITerm2 selects the iTerm2 inline image protocol
+	// (ESC ]1337;File=).
+	ImageProtocolITerm2 ImageProtocol = "iterm2"
+)
 ```
 
 <a name="Keybindings"></a>

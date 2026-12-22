@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/pkg/diff"
 	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/markdown"
@@ -31,6 +32,8 @@ const (
 	entryTool
 	// entryAssistant is assistant text (intermediate or final).
 	entryAssistant
+	// entryImage is an inline image attachment of a user prompt (D-148).
+	entryImage
 )
 
 // Element roles used by the renderer to derive styles without string prefix
@@ -74,6 +77,9 @@ type transcriptElement struct {
 
 	// Tool stores the tool call snapshot.
 	Tool *toolEntry
+
+	// Image stores the inline image attachment of an entryImage element.
+	Image *transcriptImage
 
 	// Expanded records per-block expansion state.
 	Expanded bool
@@ -511,6 +517,19 @@ func (s *session) beginUserGroup(line string) {
 	s.intermediateOpen = false
 }
 
+// appendUserImages appends one inline image element per image attachment of a
+// user prompt (D-148). Each element renders as Kitty/iTerm2 graphics when the
+// terminal supports inline images and stays an [image <mime>] label otherwise.
+func (s *session) appendUserImages(attachments []llm.ContentBlock) {
+	for _, a := range attachments {
+		if a.Type != "image" || a.MediaType == "" || a.Data == "" {
+			continue
+		}
+		img := annotateTranscriptImage(&transcriptImage{Data: a.Data, MediaType: a.MediaType})
+		s.appendElement(transcriptElement{Kind: entryImage, Group: "user", Image: img})
+	}
+}
+
 func (s *session) ensureIntermediateGroup() {
 	if s.intermediateOpen {
 		return
@@ -569,6 +588,7 @@ type viewRow struct {
 	kind         transcriptKind
 	intermediate bool
 	hint         bool
+	image        *transcriptImage
 }
 
 // policy helpers
@@ -737,6 +757,14 @@ func (s *session) elementViewRows(el transcriptElement, regular bool) []viewRow 
 		return rows
 	case entryThinking:
 		return s.thinkingViewRows(el.Thinking, s.elementExpanded(el), s.effectiveThinkingMode(), regular)
+	case entryImage:
+		if el.Image == nil {
+			return nil
+		}
+		// The row text is the [image <mime>] label kept when the terminal
+		// cannot display inline graphics; appendTranscriptRow swaps it for the
+		// graphics escape rows when inline images are available.
+		return []viewRow{{text: el.Image.fallbackLabel(), group: "user", role: roleMuted, kind: entryImage, image: el.Image}}
 	case entryTool:
 		if el.Tool == nil {
 			return nil
@@ -1215,6 +1243,19 @@ func (s *session) transcriptSignature(regular bool) transcriptRenderSignature {
 }
 
 func (s *session) appendTranscriptRow(out *transcriptRenderData, width int, vr viewRow) {
+	if vr.image != nil {
+		// Inline image rows are emitted verbatim: no wrap, no row prefix and no
+		// styling. Without graphics support the [image <mime>] label row below
+		// stays as the text fallback.
+		if rows, ok := s.imageGraphicsRows(vr.image, width); ok {
+			for _, row := range rows {
+				out.lines = append(out.lines, row)
+				out.groups = append(out.groups, "")
+				out.views = append(out.views, viewRow{kind: entryImage})
+			}
+			return
+		}
+	}
 	startIdx := len(out.lines)
 	for _, part := range strings.Split(vr.text, "\n") {
 		if part == "" {

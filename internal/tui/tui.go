@@ -65,6 +65,9 @@ type session struct {
 	lineReader            *bufio.Reader
 	kittyKeys             bool
 	terminalPalette       TerminalPalette
+	imageCell             ImageCellSize
+	imageEscapes          map[imageEscapeKey]string
+	lastImageBlocks       []frameImageBlock
 	themeName             string
 	theme                 Theme
 	colors                bool
@@ -755,6 +758,11 @@ func (s *session) applyBaseBackground(row string, cols int) string {
 	if !s.colors || bg == "" {
 		return row
 	}
+	// Inline image rows carry graphics escapes: padding or repainting them
+	// would corrupt the sequence.
+	if isTerminalImageRow(row) {
+		return row
+	}
 	seq := "\x1b[" + bg + "m"
 	row = strings.ReplaceAll(row, "\x1b[0m", "\x1b[0m"+seq)
 	if gap := cols - markdown.VisibleWidth(row); gap > 0 {
@@ -783,6 +791,11 @@ const terminalTabWidth = 4
 // visible cells so the terminal cannot auto-wrap the row onto the next line
 // (BUG 0050).
 func fitTerminalRow(row string, cols int) string {
+	// Inline image rows are variable-length escapes, not text: measuring or
+	// truncating them would corrupt the sequence.
+	if isTerminalImageRow(row) {
+		return row
+	}
 	if strings.ContainsRune(row, '\t') {
 		row = strings.ReplaceAll(row, "\t", strings.Repeat(" ", terminalTabWidth))
 	}
@@ -1099,6 +1112,7 @@ func (s *session) runPromptMode(ctx context.Context, line string, record bool) {
 		s.recordPrompt(line)
 	}
 	s.beginUserGroup(line)
+	s.appendUserImages(attachments)
 	approver := &tuiApprover{session: s}
 	ctx = s.webContext(ctx)
 	res, err := s.opts.Executor(ctx, expanded, attachments, s.history, s.mode, s.effectiveModelRef(), approver, nil)
@@ -1257,6 +1271,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 		s.say("error: " + err.Error())
 		return
 	}
+	s.appendUserImages(attachments)
 	s.resetSubagents()
 	s.busy = true
 	s.busyStart = time.Now()
@@ -2726,18 +2741,20 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			}
 			// Style transcript text from typed view metadata before appending
 			// scrollbar escapes so the glyph carries the row background.
-			if line != "" && s.colors {
+			if line != "" && s.colors && !isTerminalImageRow(line) {
 				var vr viewRow
 				if i < len(lineViews) {
 					vr = lineViews[i]
 				}
 				line, rowBG = s.styleTranscriptLine(line, vr, group, cols)
 			}
-			if s.selection.active && line != "" {
+			if s.selection.active && line != "" && !isTerminalImageRow(line) {
 				line = s.highlightSelectionLine(line, start+i)
 			}
 		}
-		if showScroll {
+		// Inline image rows keep the full row: they are neither padded nor
+		// truncated for the scrollbar column (D-148).
+		if showScroll && !isTerminalImageRow(line) {
 			gap := cols - 1 - markdown.VisibleWidth(line)
 			if gap > 0 {
 				line += strings.Repeat(" ", gap)
@@ -2752,7 +2769,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				glyphCode = joinSGR(color, rowBG)
 			}
 			line = markdown.Truncate(line, cols-1) + Paint(glyph, glyphCode, s.colors)
-		} else if markdown.VisibleWidth(line) > cols {
+		} else if !isTerminalImageRow(line) && markdown.VisibleWidth(line) > cols {
 			line = markdown.Truncate(line, cols)
 		}
 		outRows = append(outRows, line)
@@ -2940,11 +2957,27 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	for i := range outRows {
 		outRows[i] = fitTerminalRow(s.applyBaseBackground(outRows[i], cols), cols)
 	}
+	// Inline image placements (D-148): Kitty placements are sent after every
+	// text row so no clear or text write intersects them (terminals that store
+	// images in the cells they cover erase that part on EL); iTerm2 placements
+	// are written inline on their anchor row, since iTerm2 draws upward.
+	imageBlocks := frameImageLayout(all, outRows, start, visible)
+	kittyBlocks := kittyImageBlocks(imageBlocks)
+	// drawKittyImages sends the Kitty placements of this frame.
+	drawKittyImages := func(b *strings.Builder) {
+		for _, blk := range kittyBlocks {
+			if blk.Line == "" {
+				continue
+			}
+			fmt.Fprintf(b, "\x1b[%d;1H%s", blk.Anchor+1, blk.Line)
+		}
+	}
 	var b strings.Builder
 	// Differential line renderer with DEC 2026 synchronized output when the
 	// frame size is unchanged; full clear on first frame/resize.
 	if s.rawMode && s.lastFrame != nil && s.lastFrameCols == cols && s.lastFrameRows == rows {
 		b.WriteString("\x1b[?2026h")
+		changed := make([]bool, len(outRows))
 		for i, row := range outRows {
 			prev := ""
 			if i < len(s.lastFrame) {
@@ -2957,7 +2990,30 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 					break
 				}
 			}
-			if row == prev && !forced {
+			changed[i] = row != prev || forced
+		}
+		// A placement is re-sent when the image layout changed or when any row it
+		// covers changed; an unchanged frame never re-sends an image.
+		redrawImages := !frameImageBlocksEqual(imageBlocks, s.lastImageBlocks)
+		for _, blk := range kittyBlocks {
+			if frameImageRedraw(blk, changed) {
+				redrawImages = true
+			}
+		}
+		if redrawImages && (len(kittyBlocks) > 0 || len(kittyImageBlocks(s.lastImageBlocks)) > 0) {
+			// Placements are dropped before the text rows and re-sent after them so
+			// no placement survives at a stale position (including when the image
+			// scrolled out of the viewport).
+			b.WriteString(deleteAllKittyPlacements)
+		}
+		for i, row := range outRows {
+			if !changed[i] {
+				continue
+			}
+			if frameImageSuppressed(imageBlocks, i) {
+				// The row is covered by an inline image placement: clear it and let
+				// the placement draw over it.
+				fmt.Fprintf(&b, "\x1b[%d;1H\x1b[2K", i+1)
 				continue
 			}
 			fmt.Fprintf(&b, "\x1b[%d;1H\x1b[2K%s", i+1, row)
@@ -2965,17 +3021,25 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		for i := len(outRows); i < len(s.lastFrame); i++ {
 			fmt.Fprintf(&b, "\x1b[%d;1H\x1b[2K", i+1)
 		}
+		if redrawImages {
+			drawKittyImages(&b)
+		}
 		b.WriteString("\x1b[?2026l")
 	} else {
 		b.WriteString("\x1b[?2026h")
 		if s.regularMode {
 			b.WriteString(strings.Join(outRows, "\r\n"))
 		} else {
+			if len(kittyBlocks) > 0 {
+				b.WriteString(deleteAllKittyPlacements)
+			}
 			b.WriteString("\x1b[2J\x1b[H")
-			b.WriteString(strings.Join(outRows, "\r\n"))
+			b.WriteString(strings.Join(blankKittyImageRows(outRows, imageBlocks), "\r\n"))
+			drawKittyImages(&b)
 		}
 		b.WriteString("\x1b[?2026l")
 	}
+	s.lastImageBlocks = imageBlocks
 	s.lastFrame = append([]string(nil), outRows...)
 	s.lastFrameCols = cols
 	s.lastFrameRows = rows
