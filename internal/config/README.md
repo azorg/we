@@ -26,6 +26,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func AuthPath](#AuthPath)
 - [func BranchFile](#BranchFile)
 - [func BuildMenuTree](#BuildMenuTree)
+- [func BuildRedactionMenuTree](#BuildRedactionMenuTree)
 - [func CapabilityPermissionNames](#CapabilityPermissionNames)
 - [func ConfigOptionKeys](#ConfigOptionKeys)
 - [func DefaultDir](#DefaultDir)
@@ -626,7 +627,10 @@ const (
 <a name="BranchPermissions"></a>
 <a name="BranchTrust"></a>
 <a name="BranchAuth"></a>
-Branch names are the seven top-level configuration/state files.
+<a name="BranchRedaction"></a>
+Branch names are the top-level configuration/state files; config.yaml,
+models.yaml, keybindings.yaml, mcp.yaml, permissions.yaml, trust.yaml and
+auth.yaml form the static menu tree, redaction.yaml has a dynamic tree.
 
 ```go
 const (
@@ -644,6 +648,8 @@ const (
 	BranchTrust = "trust"
 	// BranchAuth maps to auth.yaml.
 	BranchAuth = "auth"
+	// BranchRedaction maps to redaction.yaml.
+	BranchRedaction = "redaction"
 )
 ```
 
@@ -669,6 +675,7 @@ var BranchFiles = map[string]string{
 	BranchPermissions: "permissions.yaml",
 	BranchTrust:       "trust.yaml",
 	BranchAuth:        "auth.yaml",
+	BranchRedaction:   RedactionPolicyFileName,
 }
 ```
 
@@ -747,7 +754,7 @@ func AuthPath(dir string) string
 ```
 
 <a name="BranchFile"></a>
-## func [BranchFile](<tree.go#L43-L46>)
+## func [BranchFile](<tree.go#L48-L51>)
 
 BranchFile returns the configuration/state file name for a branch.
 
@@ -756,12 +763,23 @@ func BranchFile(branch string) (string, bool)
 ```
 
 <a name="BuildMenuTree"></a>
-## func [BuildMenuTree](<tree.go#L60-L396>)
+## func [BuildMenuTree](<tree.go#L65-L408>)
 
 BuildMenuTree constructs the schema-addressed configuration menu tree.
 
 ```go
 func BuildMenuTree() *menu.Tree
+```
+
+<a name="BuildRedactionMenuTree"></a>
+## func [BuildRedactionMenuTree](<tree.go#L413-L448>)
+
+BuildRedactionMenuTree constructs the schema-addressed menu tree of
+redaction.yaml: the command operations plus one projects.<workspace>.policy
+leaf for every stored workspace and for the current workspace (D-130 §5.2).
+
+```go
+func BuildRedactionMenuTree(dir, workspace string) *menu.Tree
 ```
 
 <a name="CapabilityPermissionNames"></a>
@@ -775,7 +793,7 @@ func CapabilityPermissionNames() []string
 ```
 
 <a name="ConfigOptionKeys"></a>
-## func [ConfigOptionKeys](<source.go#L345-L352>)
+## func [ConfigOptionKeys](<source.go#L355-L362>)
 
 ConfigOptionKeys returns the sorted list of config.yaml option keys the
 menu source can read, set and unset. Keys are branch-relative (for example
@@ -813,7 +831,7 @@ func DefaultPath(dir string) string
 ```
 
 <a name="DefaultThemeChoices"></a>
-## func [DefaultThemeChoices](<tree.go#L49-L57>)
+## func [DefaultThemeChoices](<tree.go#L54-L62>)
 
 DefaultThemeChoices returns the sorted built-in theme names.
 
@@ -840,7 +858,7 @@ func Docs() yconf.DocComments
 ```
 
 <a name="EffectiveRedactionPolicy"></a>
-## func [EffectiveRedactionPolicy](<redaction_policy.go#L116-L130>)
+## func [EffectiveRedactionPolicy](<redaction_policy.go#L118-L132>)
 
 EffectiveRedactionPolicy resolves the effective policy for workspace: the
 user configuration is narrowed by the project config (already loaded) and
@@ -851,7 +869,7 @@ func EffectiveRedactionPolicy(cfg Config, dir, workspace string) string
 ```
 
 <a name="EffectiveRedactionPolicySource"></a>
-## func [EffectiveRedactionPolicySource](<redaction_policy.go#L135-L149>)
+## func [EffectiveRedactionPolicySource](<redaction_policy.go#L137-L151>)
 
 EffectiveRedactionPolicySource resolves the effective policy for workspace
 and reports the layer it came from: "project" when the user-owned project
@@ -998,7 +1016,7 @@ func ManagedModeError(mode string) string
 ```
 
 <a name="MatchModelPattern"></a>
-## func [MatchModelPattern](<models.go#L832-L869>)
+## func [MatchModelPattern](<models.go#L850-L887>)
 
 MatchModelPattern reports whether one --models pattern matches entry.
 Patterns accept provider/model or model globs (*, ?), exact or fuzzy
@@ -1169,7 +1187,7 @@ func ParseKeybindingList(action, raw string) ([]string, error)
 ```
 
 <a name="ParseModelPatterns"></a>
-## func [ParseModelPatterns](<models.go#L817-L826>)
+## func [ParseModelPatterns](<models.go#L835-L844>)
 
 ParseModelPatterns splits a comma-separated --models pattern list and
 trims empty entries.
@@ -1219,7 +1237,7 @@ func ProbeEndpoint(baseURL string) (bool, string)
 ```
 
 <a name="ProjectRedactionPolicy"></a>
-## func [ProjectRedactionPolicy](<redaction_policy.go#L152-L165>)
+## func [ProjectRedactionPolicy](<redaction_policy.go#L154-L167>)
 
 ProjectRedactionPolicy returns the user-owned project policy for workspace or "".
 
@@ -1238,7 +1256,7 @@ func RecordLastModel(dir, ref string) error
 ```
 
 <a name="RedactionPolicyPath"></a>
-## func [RedactionPolicyPath](<redaction_policy.go#L29-L34>)
+## func [RedactionPolicyPath](<redaction_policy.go#L31-L36>)
 
 RedactionPolicyPath returns the user-owned project policy store path.
 
@@ -1265,7 +1283,7 @@ func Reset(dir string) ([]string, error)
 ```
 
 <a name="ResetProjectRedactionPolicy"></a>
-## func [ResetProjectRedactionPolicy](<redaction_policy.go#L189-L203>)
+## func [ResetProjectRedactionPolicy](<redaction_policy.go#L191-L205>)
 
 ResetProjectRedactionPolicy removes the project-scope decision for workspace.
 
@@ -1274,7 +1292,7 @@ func ResetProjectRedactionPolicy(dir, workspace string) error
 ```
 
 <a name="ResolveAPIKey"></a>
-## func [ResolveAPIKey](<models.go#L680-L705>)
+## func [ResolveAPIKey](<models.go#L698-L723>)
 
 ResolveAPIKey returns the credential for a resolved model using the order:
 explicit env var (APIKeyEnv), conventional env var, auth.json entry.
@@ -1354,7 +1372,7 @@ func ScrollLineChoices() []string
 ```
 
 <a name="SetProjectRedactionPolicy"></a>
-## func [SetProjectRedactionPolicy](<redaction_policy.go#L168-L186>)
+## func [SetProjectRedactionPolicy](<redaction_policy.go#L170-L188>)
 
 SetProjectRedactionPolicy stores a project-scope decision for workspace.
 
@@ -1929,7 +1947,7 @@ func (c Config) EffectiveToolsMode() string
 ```
 
 <a name="Config.ListModels"></a>
-### func (Config) [ListModels](<models.go#L730-L796>)
+### func (Config) [ListModels](<models.go#L748-L814>)
 
 ListModels returns sorted configured models.
 
@@ -1957,7 +1975,7 @@ func (c *Config) MutateModel(ref string, fn func(*Model) error) error
 ```
 
 <a name="Config.Normalize"></a>
-### func (*Config) [Normalize](<models.go#L381-L412>)
+### func (*Config) [Normalize](<models.go#L381-L430>)
 
 Normalize fills compatibility fields and canonical API aliases in place.
 
@@ -2020,7 +2038,7 @@ func (c *Config) RemoveProvider(name string) error
 ```
 
 <a name="Config.Resolve"></a>
-### func (Config) [Resolve](<models.go#L516-L539>)
+### func (Config) [Resolve](<models.go#L534-L557>)
 
 Resolve resolves a model reference (empty uses default-model) into a full
 provider/model/API selection.
@@ -2330,7 +2348,7 @@ func NewMenuSource(svc *Service) *MenuSource
 ```
 
 <a name="MenuSource.Choices"></a>
-### func (*MenuSource) [Choices](<source.go#L195-L218>)
+### func (*MenuSource) [Choices](<source.go#L201-L226>)
 
 Choices returns candidate values for an option or selection path.
 
@@ -2339,7 +2357,7 @@ func (s *MenuSource) Choices(path string) ([]menu.Choice, error)
 ```
 
 <a name="MenuSource.Get"></a>
-### func (*MenuSource) [Get](<source.go#L117-L140>)
+### func (*MenuSource) [Get](<source.go#L117-L142>)
 
 Get returns the effective display value for a menu option path. Sensitive
 leaves never return secret values.
@@ -2349,7 +2367,7 @@ func (s *MenuSource) Get(path string) (string, error)
 ```
 
 <a name="MenuSource.RunAction"></a>
-### func (*MenuSource) [RunAction](<source.go#L231-L233>)
+### func (*MenuSource) [RunAction](<source.go#L239-L241>)
 
 RunAction implements menu.Actioner for no-argument branch operations.
 
@@ -2358,7 +2376,7 @@ func (s *MenuSource) RunAction(path string) (string, error)
 ```
 
 <a name="MenuSource.RunActionArgs"></a>
-### func (*MenuSource) [RunActionArgs](<source.go#L236-L259>)
+### func (*MenuSource) [RunActionArgs](<source.go#L244-L269>)
 
 RunActionArgs executes a branch operation with optional arguments.
 
@@ -2367,7 +2385,7 @@ func (s *MenuSource) RunActionArgs(path string, args []string) (string, error)
 ```
 
 <a name="MenuSource.Select"></a>
-### func (*MenuSource) [Select](<source.go#L222-L228>)
+### func (*MenuSource) [Select](<source.go#L230-L236>)
 
 Select is the menu.Selector port. Configuration leaves are edited through
 Set; selection is reserved for non-configuration action menus such as /model.
@@ -2386,7 +2404,7 @@ func (s *MenuSource) Service() *Service
 ```
 
 <a name="MenuSource.Set"></a>
-### func (*MenuSource) [Set](<source.go#L143-L166>)
+### func (*MenuSource) [Set](<source.go#L145-L170>)
 
 Set validates and applies value to a menu path through the domain service.
 
@@ -2404,7 +2422,7 @@ func (s *MenuSource) SetThemes(themes []string)
 ```
 
 <a name="MenuSource.Unset"></a>
-### func (*MenuSource) [Unset](<source.go#L169-L192>)
+### func (*MenuSource) [Unset](<source.go#L173-L198>)
 
 Unset resets an option to its default value or clears it.
 
@@ -2527,7 +2545,7 @@ type ModelEntry struct {
 ```
 
 <a name="FilterModels"></a>
-### func [FilterModels](<models.go#L800-L813>)
+### func [FilterModels](<models.go#L818-L831>)
 
 FilterModels returns entries whose ref/provider/model/name contains query
 (case-insensitive). An empty query returns all entries.
@@ -2537,7 +2555,7 @@ func FilterModels(entries []ModelEntry, query string) []ModelEntry
 ```
 
 <a name="FilterModelsByPatterns"></a>
-### func [FilterModelsByPatterns](<models.go#L873-L887>)
+### func [FilterModelsByPatterns](<models.go#L891-L905>)
 
 FilterModelsByPatterns keeps entries matching any --models pattern. An
 empty pattern list returns all entries.
@@ -2760,7 +2778,7 @@ type RedactionMarkersConfig struct {
 ```
 
 <a name="RedactionPolicy"></a>
-## type [RedactionPolicy](<redaction_policy.go#L206>)
+## type [RedactionPolicy](<redaction_policy.go#L208>)
 
 RedactionPolicy is a local alias to keep policy values typed in this file.
 

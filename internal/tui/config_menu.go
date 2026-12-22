@@ -1101,6 +1101,121 @@ func (s *session) handleConfigCommand(args []string) string {
 	return s.handleFileCommand(config.BranchConfig, args)
 }
 
+// redactionRetiredHints maps removed /redaction marker spellings to the
+// config.yaml path that replaces them (D-130 5.2, ADR-0034).
+var redactionRetiredHints = map[string]string{
+	"markers": "/config redaction.markers.* (for example /config redaction.markers.prefix)",
+	"style":   "/config redaction.style",
+}
+
+// handleRedactionFileCommand implements /redaction for redaction.yaml: bare
+// /redaction opens the workspace policy tree (W-REQ-02), a path
+// projects.<workspace>.policy reads/writes/unsets a stored workspace policy
+// and status|policy|reset|preview run the policy operations (D-130 5.2).
+func (s *session) handleRedactionFileCommand(args []string) string {
+	if len(args) == 0 {
+		s.closeConfigMenu()
+		out, err := s.openRedactionMenu()
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return out
+	}
+	first := strings.ToLower(strings.TrimSpace(args[0]))
+	if hint, ok := redactionRetiredHints[first]; ok {
+		return fmt.Sprintf("error: /redaction %s: command removed; use: %s", args[0], hint)
+	}
+	switch first {
+	case "status", "policy", "reset", "preview":
+		return s.configRedactionOperation(args)
+	case "unset":
+		if len(args) < 2 {
+			return "error: usage: /redaction unset <path>"
+		}
+		rel, _ := s.normalizeRedactionPath(args[1:])
+		if rel == "" {
+			return fmt.Sprintf("error: unknown operation or path %q (operations: status, policy, reset, preview; path: projects.<workspace>.policy)", args[1])
+		}
+		return s.configUnset(config.BranchRedaction + ":" + rel)
+	case "get", "set":
+		return fmt.Sprintf("error: /redaction %s: the %s verb is not supported (ADR-0034); use /redaction <path> [<value>] (reset: /redaction unset <path>); operations: status, policy, reset, preview",
+			args[0], first)
+	}
+	rel, rest := s.normalizeRedactionPath(args)
+	if rel == "" {
+		return fmt.Sprintf("error: unknown operation or path %q (operations: status, policy, reset, preview; path: projects.<workspace>.policy)", args[0])
+	}
+	path := config.BranchRedaction + ":" + rel
+	if len(rest) == 0 {
+		return s.configGet(path)
+	}
+	return s.configSetDirect(path, strings.Join(rest, " "))
+}
+
+// redactionTree returns the redaction.yaml menu tree of the live session:
+// stored workspaces plus the current workspace.
+func (s *session) redactionTree() *menu.Tree {
+	return config.BuildRedactionMenuTree(s.agentDir(), s.opts.WorkDir)
+}
+
+// normalizeRedactionPath maps a dotted or space-separated redaction.yaml path
+// (projects.<workspace>.policy) to the canonical branch-relative path and
+// returns the remaining value arguments.
+func (s *session) normalizeRedactionPath(args []string) (string, []string) {
+	tree := s.redactionTree()
+	src := s.configSource()
+	for n := len(args); n >= 1; n-- {
+		candidate := strings.TrimSpace(strings.Join(args[:n], "."))
+		if candidate == "" {
+			continue
+		}
+		node, _ := resolveConfigNode(tree, config.BranchRedaction, candidate)
+		if node == nil || node.Kind != menu.KindOption {
+			if !redactionPathShape(candidate) {
+				continue
+			}
+		}
+		if _, err := src.base.Get(config.BranchRedaction + ":" + candidate); err != nil {
+			continue
+		}
+		return candidate, args[n:]
+	}
+	return "", args
+}
+
+// redactionPathShape reports whether candidate has the redaction.yaml leaf
+// shape projects.<workspace>.policy (workspaces outside the tree are still
+// addressable, like in the CLI).
+func redactionPathShape(candidate string) bool {
+	if !strings.HasPrefix(candidate, "projects.") || !strings.HasSuffix(candidate, ".policy") {
+		return false
+	}
+	ws := strings.TrimSuffix(strings.TrimPrefix(candidate, "projects."), ".policy")
+	return strings.TrimSpace(ws) != ""
+}
+
+// openRedactionMenu opens the interactive redaction.yaml tree (W-REQ-02).
+func (s *session) openRedactionMenu() (string, error) {
+	tree := s.redactionTree()
+	base := newTUIConfigBase(s)
+	src := &tuiConfigSource{base: base, s: s}
+	sess, err := menu.NewSession(tree, src)
+	if err != nil {
+		return "", err
+	}
+	view, err := sess.Goto(config.BranchRedaction)
+	if err != nil {
+		return "", err
+	}
+	st := &configMenuState{tree: tree, source: src, sess: sess, top: config.BranchRedaction}
+	s.cfgMenu = st
+	st.syncInput(view, true)
+	if view.Error != "" {
+		return s.configMenuText(view), errors.New(view.Error)
+	}
+	return s.configMenuText(view), nil
+}
+
 // handleFileCommand implements the per-file slash commands (ADR-0034):
 //
 //	/<cmd>                     open the tree of the state file
@@ -1110,13 +1225,10 @@ func (s *session) handleConfigCommand(args []string) string {
 //	/<cmd> <operation> [args]  run a command operation
 func (s *session) handleFileCommand(branch string, args []string) string {
 	name := branch
-	if name == "" {
-		name = "redaction"
+	if branch == config.BranchRedaction {
+		return s.handleRedactionFileCommand(args)
 	}
 	if len(args) == 0 {
-		if branch == "" {
-			return s.configRedactionOperation([]string{"status"})
-		}
 		s.closeConfigMenu()
 		if branch == config.BranchKeys {
 			kb, created, err := s.ensureKeybindingsFile()
@@ -1142,9 +1254,6 @@ func (s *session) handleFileCommand(branch string, args []string) string {
 		return out
 	}
 	first := strings.ToLower(strings.TrimSpace(args[0]))
-	if branch == "" {
-		return s.configRedactionOperation(args)
-	}
 	if first == "unset" {
 		if len(args) < 2 {
 			if branch == config.BranchConfig {
@@ -1803,6 +1912,38 @@ func (s *session) configKeysOperation(args []string) string {
 	return s.configAppliedOutput("keys:"+first, src.base)
 }
 
+// mcpAppletOperations lists the mcp.yaml operations implemented by the CLI
+// applet and shared with the TUI through Options.AppletOperation so the tree
+// and the command behave identically (W-REQ-13, D-130 5.5).
+var mcpAppletOperations = map[string]bool{
+	"enable": true, "disable": true, "expose": true, "probe": true,
+	"call": true, "login": true, "logout": true,
+}
+
+// runAppletOperation runs one per-file command operation through the shared
+// CLI applet hook; without a hook the operation fails closed.
+func (s *session) runAppletOperation(command, op string, args []string) (string, error) {
+	if s == nil || s.opts.AppletOperation == nil {
+		return "", fmt.Errorf("%s %s: operation is not available in this session", command, op)
+	}
+	return s.opts.AppletOperation(command, op, args)
+}
+
+// runTUIRedactionOperation routes redaction tree operations to the live
+// session redaction flow (scope picker and preview input).
+func (s *session) runTUIRedactionOperation(op string, args []string) (string, error) {
+	switch op {
+	case "status", "policy", "reset", "preview":
+		out := s.configRedactionOperation(append([]string{op}, args...))
+		if strings.HasPrefix(out, "error: ") {
+			return "", errors.New(strings.TrimPrefix(out, "error: "))
+		}
+		return out, nil
+	default:
+		return "", fmt.Errorf("unknown redaction operation %q (operations: status, policy, reset, preview)", op)
+	}
+}
+
 // runTUIConfigAction executes a tree operation through MenuSource with TUI
 // hooks for the unified models/keys flows.
 func (s *session) runTUIConfigAction(src *tuiConfigSource, path string, args []string) (string, error) {
@@ -1862,6 +2003,18 @@ func (s *session) runTUIConfigAction(src *tuiConfigSource, path string, args []s
 		return out, nil
 	case branch == config.BranchAuth && (rest == "set" || rest == "login") && len(args) == 0:
 		return "", errors.New("auth " + rest + ": provider is required (use /auth " + rest + " <provider>)")
+	case branch == config.BranchRedaction:
+		// Redaction operations keep the live session flow (scope picker,
+		// preview input) and share the redaction command grammar (D-130 5.2).
+		return s.runTUIRedactionOperation(rest, args)
+	case branch == config.BranchMCP && mcpAppletOperations[rest]:
+		return s.runAppletOperation("mcp", rest, args)
+	case branch == config.BranchPermissions && rest == "mode":
+		out, err := s.runAppletOperation("permissions", rest, args)
+		if err == nil {
+			s.applyAfterConfigAction("config:permission-mode")
+		}
+		return out, err
 	default:
 		out, err := src.base.RunActionArgs(norm, args)
 		if err != nil {
@@ -2220,10 +2373,6 @@ func (s *session) configRootCompletionItems(tree *menu.Tree, base *config.MenuSo
 	var leaves []configCompletionLeaf
 	data.collectLeaves(node, "", map[string]string{}, &leaves)
 	for _, leaf := range leaves {
-		if branch == config.BranchConfig && leaf.rel == "models" {
-			// config:models collides with the retired models branch hint (S2).
-			continue
-		}
 		add(commandItem(leaf.rel, configNodeCompletionDesc(leaf.node)))
 	}
 	add(commandItem("unset", "reset an option to its default"))
@@ -2238,7 +2387,7 @@ func (s *session) configRootCompletionItems(tree *menu.Tree, base *config.MenuSo
 func (s *session) completeFileArgs(branch string, prior []string) []completionItem {
 	tree := config.BuildMenuTree()
 	base := newTUIConfigBase(s)
-	if branch == "" {
+	if branch == "" || branch == config.BranchRedaction {
 		return s.completeRedactionArgs(prior)
 	}
 	node, err := tree.Find(branch)
@@ -2323,15 +2472,51 @@ func (s *session) completeFileArgs(branch string, prior []string) []completionIt
 	}
 }
 
-// completeRedactionArgs completes the /redaction operations and arguments.
+// redactionPathItems returns the concrete redaction.yaml leaf paths
+// (projects.<workspace>.policy) for stored workspaces and the current one.
+func (s *session) redactionPathItems() []completionItem {
+	node, err := s.redactionTree().Find(config.BranchRedaction)
+	if err != nil || node == nil {
+		return nil
+	}
+	base := newTUIConfigBase(s)
+	data := newConfigCompletionData(s, base)
+	var leaves []configCompletionLeaf
+	data.collectLeaves(node, "", map[string]string{}, &leaves)
+	out := make([]completionItem, 0, len(leaves))
+	seen := map[string]bool{}
+	for _, leaf := range leaves {
+		if leaf.rel == "" || seen[leaf.rel] {
+			continue
+		}
+		seen[leaf.rel] = true
+		out = append(out, commandItem(leaf.rel, configNodeCompletionDesc(leaf.node)))
+	}
+	return out
+}
+
+// completeRedactionArgs completes the /redaction operations, the
+// projects.<workspace>.policy path leaf and its value choices.
 func (s *session) completeRedactionArgs(prior []string) []completionItem {
 	if len(prior) == 0 {
-		return []completionItem{
+		out := []completionItem{
 			commandItem("status", "show redaction status"),
 			commandItem("policy", "show or set redaction policy"),
 			commandItem("reset", "reset redaction policy in a scope"),
 			commandItem("preview", "mask text for the provider without sending it"),
 		}
+		out = append(out, s.redactionPathItems()...)
+		return append(out, commandItem("unset", "reset a workspace policy to its default"))
+	}
+	if strings.ToLower(strings.TrimSpace(prior[0])) == "unset" {
+		if len(prior) == 1 {
+			return s.redactionPathItems()
+		}
+		return nil
+	}
+	// projects.<workspace>.policy: complete the leaf path and its values.
+	if node, _ := resolveConfigNode(s.redactionTree(), config.BranchRedaction, strings.Join(prior, ".")); node != nil && node.Kind == menu.KindOption {
+		return s.configChoiceItems(newTUIConfigBase(s), config.BranchRedaction+":"+strings.Join(prior, "."))
 	}
 	switch strings.ToLower(prior[0]) {
 	case "policy":

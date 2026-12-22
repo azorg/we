@@ -270,7 +270,7 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/redaction", Category: "Models/settings", Short: "redaction policy",
-			Description: "Redaction policy: operations status, policy, reset, preview. Grammar: /redaction policy [<ask|mask|send> [session|project|global]]; bare policy prints the effective policy, a value without a scope opens the scope picker, verbs show/set are rejected with a hint. Settings live in config.yaml as redaction.* (reachable with /config redaction.policy etc.).",
+			Description: "Redaction policy (redaction.yaml): bare /redaction opens the workspace policy tree; /redaction projects.<workspace>.policy prints a stored workspace policy, <path> <value> sets it (ask|mask|send), unset <path> resets it; operations: status, policy, reset, preview. Grammar: /redaction policy [<ask|mask|send> [session|project|global]]; bare policy prints the effective policy, a value without a scope opens the scope picker, verbs show/set are rejected with a hint. Settings live in config.yaml as redaction.* (reachable with /config redaction.policy etc.).",
 			Usage:       "/redaction [<path> [<value>]|unset <path>|<operations>]",
 			Args: []commandArgHint{
 				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
@@ -281,8 +281,8 @@ func builtinCommandSpecs() []commandSpec {
 			Complete: func(s *session, prior []string, prefix string) []completionItem {
 				return s.completeRedactionArgs(prior)
 			},
-			Examples: []string{"/redaction", "/redaction status", "/redaction policy", "/redaction preview"},
-			Handler:  func(s *session, args []string) string { return s.handleFileCommand("", args) },
+			Examples: []string{"/redaction", "/redaction status", "/redaction projects.<workspace>.policy", "/redaction policy", "/redaction preview"},
+			Handler:  func(s *session, args []string) string { return s.handleFileCommand(config.BranchRedaction, args) },
 		},
 		{
 			Name: "/preview-request", Category: "Privacy", Short: "preview masked provider request",

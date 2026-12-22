@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"go/ast"
 	"go/parser"
@@ -15,6 +16,9 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/pkg/menu"
 )
 
 // TestCommandMapTreesAndBindings is the SPEC-W drift gate (W-INV-02,
@@ -175,6 +179,163 @@ func TestCommandMapTreesAndBindings(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestCommandMapOperationParity is the SPEC-W operation set gate (W-REQ-13,
+// W-INV-03, D-130 5.5): the operation nodes of config.BuildMenuTree() and the
+// CLI operation sets of fileCommandSpecs must agree, every operation must be
+// documented in the normative CLI tree and routed by the CLI dispatcher.
+func TestCommandMapOperationParity(t *testing.T) {
+	// Operations that are flags or sub-operation groups rather than menu tree
+	// operation nodes (W-TREE-CLI documents them separately).
+	notInTree := map[string]map[string]bool{
+		"models": {"provider": true, "model": true},
+		"keys":   {"--defaults": true, "defaults": true, "--interactive": true},
+	}
+	tree := config.BuildMenuTree()
+	treeOps := map[string]map[string]bool{}
+	for _, branch := range tree.Root().Children {
+		ops := map[string]bool{}
+		for _, ch := range branch.Children {
+			if ch.Kind == menu.KindOperation {
+				ops[ch.ID] = true
+			}
+		}
+		treeOps[branch.ID] = ops
+	}
+	for _, spec := range fileCommandSpecs {
+		ops := map[string]bool{}
+		for _, op := range spec.ops {
+			ops[op] = true
+		}
+		if treeOps[spec.name] == nil {
+			// redaction.yaml is a dynamic tree (stored workspaces plus the
+			// current one): its operation set is pinned by BuildRedactionMenuTree.
+			if spec.name != config.BranchRedaction {
+				t.Errorf("fileCommandSpecs %q has no menu tree branch", spec.name)
+			}
+			continue
+		}
+		for op := range ops {
+			if notInTree[spec.name][op] {
+				continue
+			}
+			if !treeOps[spec.name][op] {
+				t.Errorf("CLI operation %s:%s is not a menu tree operation node (W-REQ-13)", spec.name, op)
+			}
+		}
+		for op := range treeOps[spec.name] {
+			if !ops[op] {
+				t.Errorf("menu tree operation %s:%s is missing from fileCommandSpecs (W-INV-03)", spec.name, op)
+			}
+		}
+	}
+	// Every config.yaml tree operation must be a host operation: CLI-only host
+	// operations (init, path, migrate, edit, reset) are documented separately in
+	// W-TREE-CLI and intentionally have no menu tree node.
+	for op := range treeOps[config.BranchConfig] {
+		if !configHostOps[op] {
+			t.Errorf("menu tree operation config:%s is missing from configHostOps", op)
+		}
+	}
+
+	// Every operation is documented in W-TREE-CLI and routed by the CLI
+	// without an unknown-operation rejection (an isolated agent directory
+	// keeps any writes local).
+	block := commandMapBlock(t, readSPECW(t), "## 3.", "## 4.")
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	t.Chdir(ws)
+	commands := []string{"config", "models", "keys", "mcp", "permissions", "trust", "auth", "redaction"}
+	checked := 0
+	for _, name := range commands {
+		section := commandMapCLISection(block, name)
+		if section == "" {
+			t.Errorf("W-TREE-CLI missing section for %q", name)
+			continue
+		}
+		ops := map[string]bool{}
+		for op := range treeOps[name] {
+			ops[op] = true
+		}
+		if name == config.BranchRedaction {
+			for _, op := range []string{"status", "policy", "reset", "preview"} {
+				ops[op] = true
+			}
+		}
+		for op := range ops {
+			checked++
+			re := regexp.MustCompile("(^|[\\s|(),])" + regexp.QuoteMeta(op) + "($|[\\s|(),])")
+			if !re.MatchString(section) {
+				t.Errorf("W-TREE-CLI section %q missing operation %q", name, op)
+			}
+			_, out, errOut := runMainWithIO(t, "", name, op)
+			if strings.Contains(errOut, "unknown operation") || strings.Contains(errOut, "unknown subcommand") ||
+				strings.Contains(out, "unknown operation") || strings.Contains(out, "unknown subcommand") {
+				t.Errorf("we %s %s rejected by the CLI dispatcher: out=%q err=%q", name, op, out, errOut)
+			}
+		}
+	}
+	if checked < 40 {
+		t.Errorf("operation parity checked only %d operations", checked)
+	}
+}
+
+// TestAppletOperationRouting covers the shared implementation behind the TUI
+// operations mcp enable|disable|expose|... and permissions mode (D-130 5.5):
+// the TUI hook must reach the same CLI applets and fail closed otherwise.
+func TestAppletOperationRouting(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	if err := os.WriteFile(filepath.Join(dir, "mcp.yaml"), []byte("servers:\n  srv1:\n    url: https://example.com/mcp\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ op, arg, want string }{
+		{"enable", "srv1", "mcp server srv1: enabled"},
+		{"disable", "srv1", "mcp server srv1: disabled"},
+		{"expose", "srv1", "mcp server srv1 exposure"},
+	} {
+		args := []string{"srv1"}
+		if tc.op == "expose" {
+			args = []string{"srv1", "codemode"}
+		}
+		out, err := runAppletOperation(context.Background(), "mcp", tc.op, args)
+		if err != nil || !strings.Contains(out, tc.want) {
+			t.Errorf("mcp %s = %q err=%v, want %q", tc.op, out, err, tc.want)
+		}
+	}
+	if _, err := runAppletOperation(context.Background(), "mcp", "enable", []string{"missing"}); err == nil {
+		t.Error("mcp enable unknown server unexpectedly succeeded")
+	}
+	if out, err := runAppletOperation(context.Background(), "permissions", "mode", []string{"ask"}); err != nil ||
+		!strings.Contains(out, "permission-mode: ask") {
+		t.Errorf("permissions mode ask = %q err=%v", out, err)
+	}
+	if out, err := runAppletOperation(context.Background(), "permissions", "mode", nil); err != nil ||
+		!strings.Contains(out, "permission-mode: ask") {
+		t.Errorf("permissions mode = %q err=%v", out, err)
+	}
+	if _, err := runAppletOperation(context.Background(), "mcp", "list", nil); err == nil {
+		t.Error("unsupported applet operation unexpectedly succeeded")
+	}
+	if _, err := runAppletOperation(context.Background(), "config", "show", nil); err == nil {
+		t.Error("unsupported command unexpectedly succeeded")
+	}
+}
+
+// readSPECW returns the normative command map document.
+func readSPECW(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(commandMapRoot(t), "doc", "SPEC", "SPEC-W-command-map.md"))
+	if err != nil {
+		t.Fatalf("read SPEC-W: %v", err)
+	}
+	return string(data)
 }
 
 // TestCommandMapFileVerbRejection checks that the get/set verbs are rejected

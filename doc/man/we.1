@@ -65,7 +65,7 @@ without a TTY it prints usage. Operations:
 \fBpermissions list|allow|deny|revoke|reset|read-all|all|mode\fR;
 \fBtrust status|allow|deny|reset|list\fR;
 \fBauth status|set|login|logout|check|print-api-key|print-bearer-token\fR;
-\fBredaction status|policy|reset|preview\fR.
+\fBredaction status|policy|reset|preview\fR (paths \fBprojects.<workspace>.policy\fR of \fIredaction.yaml\fR).
 CLI-only file operations are \fBinit\fR, \fBpath\fR, \fBmigrate\fR,
 \fBedit\fR and \fBreset\fR on \fBwe config\fR. Removed forms
 (\fBwe config <branch>\fR, \fB<branch>:<path>\fR, the \fBget\fR/\fBset\fR
@@ -287,6 +287,7 @@ we permissions all --scope session
 we trust status
 we auth status --provider anthropic
 we redaction status --json
+we redaction projects./path/to/workspace.policy mask
 we redaction preview "alice@example.com"
 we config init
 we config edit

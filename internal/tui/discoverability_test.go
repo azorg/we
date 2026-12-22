@@ -286,6 +286,116 @@ func TestFileCommandCompletionNeverOffersGetSetVerbs(t *testing.T) {
 	}
 }
 
+// TestRedactionFilePathGrammarTUI is the S2 TUI contract (D-130 5.2): the
+// /redaction command owns redaction.yaml through projects.<workspace>.policy,
+// bare /redaction opens the workspace policy tree (W-REQ-02) and the removed
+// markers spelling keeps pointing at the config.yaml leaves.
+func TestRedactionFilePathGrammarTUI(t *testing.T) {
+	s := setupTestSession(t)
+	path := "projects." + s.opts.WorkDir + ".policy"
+	if out := s.handleCommand("/redaction " + path + " mask"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "applied: redaction:"+path+"=mask") {
+		t.Fatalf("/redaction %s mask = %q", path, out)
+	}
+	if out := s.handleCommand("/redaction " + path); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "redaction:"+path+"=mask") {
+		t.Fatalf("/redaction %s = %q", path, out)
+	}
+	// Space-separated segment spelling normalizes to the same canonical path.
+	segment := s.handleCommand("/redaction projects " + s.opts.WorkDir + " policy")
+	if strings.Contains(segment, "error:") || !strings.Contains(segment, "redaction:"+path+"=mask") {
+		t.Fatalf("segment read = %q", segment)
+	}
+	if out := s.handleCommand("/redaction projects " + s.opts.WorkDir + " policy send"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "applied: redaction:"+path+"=send") {
+		t.Fatalf("segment set = %q", out)
+	}
+
+	// Completion offers the concrete workspace leaf, unset and its values.
+	root := completionValues(s, "/redaction ")
+	for _, want := range []string{"status", "policy", "reset", "preview", "unset", path} {
+		if !root[want] {
+			t.Errorf("/redaction completion missing %q: %v", want, root)
+		}
+	}
+	if !completionValues(s, "/redaction unset ")[path] {
+		t.Errorf("/redaction unset completion missing %q", path)
+	}
+	for _, want := range []string{"ask", "mask", "send"} {
+		if !completionValues(s, "/redaction "+path+" ")[want] {
+			t.Errorf("/redaction <path> value completion missing %q", want)
+		}
+	}
+
+	// Bare /redaction opens the redaction.yaml tree with the workspace leaf.
+	out := s.handleCommand("/redaction")
+	if s.cfgMenu == nil || !strings.Contains(out, "Redaction (redaction)") ||
+		!strings.Contains(out, "redaction:projects") {
+		t.Fatalf("bare /redaction = %q menu=%v", out, s.cfgMenu != nil)
+	}
+	if got := s.handleConfigMenuLine("projects"); !strings.Contains(got, "redaction:projects."+s.opts.WorkDir) {
+		t.Errorf("redaction tree projects = %q", got)
+	}
+	s.closeConfigMenu()
+
+	// Removed marker spellings fail closed with the config.yaml hint.
+	for _, tc := range []struct{ token, want string }{
+		{"markers", "use: /config redaction.markers.*"},
+		{"style", "use: /config redaction.style"},
+	} {
+		out := s.handleCommand("/redaction " + tc.token)
+		if !strings.Contains(out, "error:") || !strings.Contains(out, tc.want) {
+			t.Errorf("/redaction %s = %q, want %q", tc.token, out, tc.want)
+		}
+	}
+
+	// A workspace outside the tree stays addressable, like in the CLI.
+	other := "projects./tmp/we-other-workspace.policy"
+	if out := s.handleCommand("/redaction " + other + " mask"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "applied: redaction:"+other) {
+		t.Fatalf("/redaction %s mask = %q", other, out)
+	}
+	if out := s.handleCommand("/redaction unset " + other); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "unset: redaction:"+other) {
+		t.Fatalf("/redaction unset %s = %q", other, out)
+	}
+
+	// unset removes the entry and deletes the store when it becomes empty.
+	if out := s.handleCommand("/redaction unset " + path); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "unset: redaction:"+path) {
+		t.Fatalf("/redaction unset %s = %q", path, out)
+	}
+	if data := readTUIStateFile(t, config.RedactionPolicyFileName); data != "" {
+		t.Errorf("redaction.yaml still present after unset: %q", data)
+	}
+}
+
+// TestConfigModelsAliasRetiredHint is the D-130 5.1 TUI contract: the pi
+// alias models is no longer a config.yaml leaf, /config models keeps the
+// retired branch hint and /config enabledModels is the canonical path.
+func TestConfigModelsAliasRetiredHint(t *testing.T) {
+	s := setupTestSession(t)
+	out := s.handleCommand("/config models")
+	if !strings.Contains(out, "error: /config models: the config branch was removed (ADR-0034)") ||
+		!strings.Contains(out, "use /models") {
+		t.Fatalf("/config models = %q, want retired branch hint", out)
+	}
+	if out := s.handleCommand("/config enabledModels local/*"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "applied: config:enabledModels=local/*") {
+		t.Fatalf("/config enabledModels = %q", out)
+	}
+	if out := s.handleCommand("/config enabledModels"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "config:enabledModels=local/*") {
+		t.Fatalf("/config enabledModels read = %q", out)
+	}
+	if got := completionValues(s, "/config "); got["models"] {
+		t.Errorf("/config completion still offers the removed models leaf: %v", got)
+	}
+	if got := completionValues(s, "/config unset "); got["models"] {
+		t.Errorf("/config unset completion still offers the removed models leaf: %v", got)
+	}
+}
+
 // TestConfigUnsetPickerInteractive is the DISC-14 regression: bare
 // /config unset opens the interactive picker of unsettable leaves, Enter
 // unsets the selected leaf, and Esc cancels without writing.

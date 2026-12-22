@@ -209,6 +209,20 @@ TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-024` заблок
   провайдеры auth, trust-workspace, индексы правил) без литеральных
   `<name>`/`<id>`/`<provider>`/`<workspace>`/`rules[]`; тупиков нет;
   тесты `internal/tui/discoverability_test.go` (8 новых); S2–S6 впереди.
+- `TD-028` В РАБОТЕ (план 0090, `D-130`): **S2** выполнен 2026-12-22 —
+  командные поверхности: `config:models` снят с дерева/`configScalarKeys`
+  (pi-алиас `enabledModels`, слияние при загрузке и нормализация при
+  записи, retired-hint `we config models`/`/config models` сохранён);
+  `redaction.yaml` адресуется путём `projects.<workspace>.policy` в
+  `MenuSource` (Get/Set/Unset, файл удаляется при пустом store), дерево
+  файла (`BuildRedactionMenuTree`) и корень команды на TTY/TUI
+  (`W-REQ-02`), `we redaction markers`/`style` — подсказка
+  `use: we config redaction.markers.*`; операции
+  `mcp:enable|disable|expose|probe|call|login|logout` и `permissions:mode`
+  добавлены в `BuildMenuTree` и маршрутизируются TUI через общую
+  реализацию CLI-апплетов (`Options.AppletOperation`);
+  `command-map-check` сверяет множества операций CLI ↔ дерево ↔ TUI;
+  `CONFIG-SURFACE.tsv` помечена исторической; S3–S6 впереди.
 - BUG 0076 ИСПРАВЛЕН (2026-12-22, по сообщению Автора «Я не вижу, что
   значение ctx: меняется на футере в процессе работы»): `ctx:` в футере
   TUI обновляется во время хода по `core.EventUsage` — заполненность =

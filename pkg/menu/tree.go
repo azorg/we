@@ -141,7 +141,10 @@ func (t *Tree) Add(parentPath string, node Node) (*Node, error) {
 	if strings.TrimSpace(node.ID) == "" {
 		return nil, errors.New("menu: node id is required")
 	}
-	if strings.ContainsAny(node.ID, " \t\r\n:/") && !strings.Contains(node.ID, "[") {
+	// IDs are segments of canonical paths, so whitespace and the ":"
+	// separator are rejected. "/" is allowed because absolute paths are valid
+	// segments (for example workspace keys of redaction.yaml).
+	if strings.ContainsAny(node.ID, " \t\r\n:") && !strings.Contains(node.ID, "[") {
 		return nil, fmt.Errorf("menu: invalid node id %q", node.ID)
 	}
 	parent, err := t.find(strings.TrimSpace(parentPath))

@@ -6674,3 +6674,51 @@
   по регламенту `ai-rnd`.
 - Push не выполнялся (по указанию Автора и `D-07`); `agents/STATUS` —
   координация, `dist/` — в `.gitignore`.
+
+## 2026-12-22 [Вт] (AI-ассистент) <index-maps> — гейт `make index-check`: карты `doc/ai/index` соответствуют дереву (`REQ-IDX-007`), обновление карт, заголовки front matter (протокол QA 0059)
+
+- Повод — сообщения Автора: «Почему `DOCS.txt` устарел? Как этого
+  избежать в будущем?» → «Сделай. Исправь на будущее. Готовь передать
+  урок к ~/work/ai-rnd. Потом commit && push в оба проекта».
+- Причина устаревания: карты `doc/ai/index/{PACKAGES,DOCS,README}.txt`
+  пересобирались только вручную (`make index` = `we idx build --maps`),
+  гейта свежести не было (`index-test` — юнит-тесты `internal/idx`,
+  `we idx check` проверяет кэш вне git, `pre-commit` — только размер
+  пака), а строки `# commit:`/`built:` в шапке делали пересборку всегда
+  «грязной» → обновление батчем (`docs(index): …`) и забывалось.
+  Замер: 501 запись в `DOCS.txt` при 452 отслеживаемых md — отсутствовали
+  5 документов (`bugs/0076…0079`, `qa/0058`), 11 устаревших `LINES`
+  (`AGENT-LOG.md` 6375→6558, `manual.ru.md` 1523→1577, `SPEC.md`
+  2208→2234, `STATE.md` 3330→3370, …), `PACKAGES.txt` перегенерирован
+  (staged) без `DOCS.txt`; у 8 скилов `TITLE` = `---` (YAML front matter).
+- Сделано:
+  - `internal/idx/build.go`: `WriteMaps` разделён на `RenderMaps(idx) Maps`
+    (рендер в памяти) + запись; новый `CheckMaps(root, idx)` — сверка
+    карт с файлами `doc/ai/index` без записи, игнорируя `# commit:`/`built:`
+    (`normalizeMapHeader`), строки `doc/ai/index/<файл>: missing|out of date`.
+  - `internal/idx/build.go`: `parseDocFile` пропускает ведущий блок YAML
+    front matter (`---` … `---`) — заголовки скилов в `DOCS.txt` стали
+    осмысленными.
+  - `tools/indexmaps` (новый): `go run ./tools/indexmaps -root .` — код 0
+    (карты соответствуют дереву), 1 (дрейф + подсказка `make index`),
+    2 (ошибка); `main_test.go`, `README.md`/`README.txt` (godocmd /
+    `go doc -all`).
+  - `Makefile`: цель `index-check` (в `.PHONY` и в зависимостях `check`).
+  - `doc/SPEC/SPEC.md`: `REQ-IDX-007 (MUST)`; `doc/SPEC/TRACE-MAP.tsv`
+    (строка `REQ-IDX-007 PASS`) и `doc/SPEC/TRACE.tsv` (`spectrace -write`);
+    `doc/SPEC/SPEC-D-interfaces.md` (пункт «Карты `doc/ai/index/`»);
+    `doc/SPEC/README.md` (таблица проверок); `AGENTS.md` §5
+    (`make index-check`).
+  - Карты обновлены: `make index` — `1085 files, 5404 decls, 508 docs,
+    38 packages`.
+- Проверки: ДО — `go run ./tools/indexmaps -root .` → `PACKAGES.txt: out
+  of date`, `DOCS.txt: out of date`, код 1; ПОСЛЕ — `make index-check` →
+  `indexmaps-check: ok (static maps match the tree)`, код 0;
+  `go test ./internal/idx ./tools/indexmaps ./internal/cmd -run
+  'TestCheckMaps|TestFrontMatterTitle|TestMain_Idx|TestBuildAndQuery'
+  -count=1` — PASS; `make trace-check blanklines-check code-docrefs
+  scripts-check index-test` — PASS; `gofmt -l`/`go vet` — чисто.
+- Протокол: `doc/ai/qa/0059.index-maps-gate.md`.
+- Урок для `ai-rnd`: «генерируемый артефакт без гейта свежести
+  деградирует молча» — передан в `ai-rnd` отдельным изменением.
+- Push: `we` `develop` (по указанию Автора).

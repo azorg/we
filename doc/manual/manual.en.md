@@ -759,6 +759,7 @@ we redaction preview "use #hide[my-login] and \#hide[literal]"
 we config redaction.policy ask          # ask|mask|send
 we config redaction.markers.prefix "#["  # warns about Rust
 we config redaction.style surrogate
+we redaction projects./path/to/workspace.policy mask  # workspace policy (redaction.yaml)
 we run --preview-request "check @README.md"   # masked provider request, no send
 we run --redaction-policy mask "check @README.md"  # redaction policy for this run
 ```
@@ -780,7 +781,20 @@ redaction:
     escape: "\\"
 ```
 
-In TUI: `/redaction status|policy|reset|preview [TEXT]`,
+The `~/.we/redaction.yaml` file (per-workspace policies) belongs to the
+`redaction` command: the path `projects.<workspace>.policy` reads, writes
+(`we redaction projects.<workspace>.policy mask`, `/redaction
+projects.<workspace>.policy mask`) and resets (`unset`; the file is
+deleted when the store becomes empty) a workspace policy; without arguments
+on a TTY the command opens the file tree (stored workspaces plus the
+current one, `W-REQ-02`). The removed `we redaction markers` /
+`we redaction style` spellings fail with a hint to the `config.yaml`
+leaves (`use: we config redaction.markers.*`); there are no cross-file
+aliases and `config.yaml:redaction.*` stays addressed by the `config`
+command.
+
+In TUI: `/redaction projects.<workspace>.policy [<value>]|unset <path>`,
+`/redaction status|policy|reset|preview [TEXT]`,
 `/config redaction.policy ask|mask|send`,
 `/config redaction.markers.*` (all `redaction.*` leaves
 are in the `/config` tree), `/preview-request`.

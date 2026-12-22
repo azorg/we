@@ -842,6 +842,7 @@ we redaction preview "use #hide[my-login] and \#hide[literal]"
 we config redaction.policy ask         # ask|mask|send
 we config redaction.markers.prefix "#["  # с предупреждением о Rust
 we config redaction.style surrogate
+we redaction projects./path/to/workspace.policy mask  # политика workspace (redaction.yaml)
 we run --preview-request "проверь @README.md"    # маскированный запрос без отправки
 we run --redaction-policy mask "проверь @README.md"  # политика redaction на запуск
 ```
@@ -863,7 +864,19 @@ redaction:
     escape: "\\"
 ```
 
-В TUI: `/redaction status|policy|reset|preview [TEXT]`,
+Файл `~/.we/redaction.yaml` (политики по workspace) принадлежит команде
+`redaction`: путь `projects.<workspace>.policy` читает, записывает
+(`we redaction projects.<workspace>.policy mask`, `/redaction
+projects.<workspace>.policy mask`) и сбрасывает (`unset`; запись
+удаляется, когда store становится пустым) политику workspace; без
+аргументов на TTY команда открывает дерево файла (существующие
+workspace и текущий, `W-REQ-02`). Прежние формы `we redaction markers` /
+`we redaction style` — ошибка с подсказкой на листья `config.yaml`
+(`use: we config redaction.markers.*`); кросс-файловых алиасов нет, а
+`config.yaml:redaction.*` адресуются командой `config`.
+
+В TUI: `/redaction projects.<workspace>.policy [<value>]|unset <path>`,
+`/redaction status|policy|reset|preview [TEXT]`,
 `/config redaction.policy ask|mask|send`,
 `/config redaction.markers.*` (все листья `redaction.*`
 доступны в дереве `/config`), `/preview-request`.

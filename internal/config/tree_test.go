@@ -62,7 +62,8 @@ func TestBuildMenuTreeBranchesPathsAndSchema(t *testing.T) {
 		"models:providers.<name>.models.<id>.energy-price-kwh",
 		"models:providers.<name>.models.<id>.energy-j-per-token",
 		"keys:list", "keys:reset", "keys:app.model.select", "keys:tui.editor.cursorUp",
-		"mcp:list", "mcp:add", "mcp:edit", "mcp:remove",
+		"mcp:list", "mcp:add", "mcp:edit", "mcp:remove", "mcp:enable", "mcp:disable",
+		"mcp:expose", "mcp:probe", "mcp:call", "mcp:login", "mcp:logout",
 		"mcp:servers.<name>.command", "mcp:servers.<name>.args",
 		"mcp:servers.<name>.env", "mcp:servers.<name>.cwd",
 		"mcp:servers.<name>.url", "mcp:servers.<name>.headers",
@@ -72,7 +73,8 @@ func TestBuildMenuTreeBranchesPathsAndSchema(t *testing.T) {
 		"mcp:servers.<name>.oauth.auth-server-metadata-url",
 		"mcp:servers.<name>.oauth.scope",
 		"permissions:list", "permissions:allow", "permissions:deny",
-		"permissions:revoke", "permissions:reset", "permissions:read-all", "permissions:all",
+		"permissions:revoke", "permissions:reset", "permissions:mode",
+		"permissions:read-all", "permissions:all",
 		"permissions:version", "permissions:user.rules",
 		"permissions:user.rules[].id", "permissions:user.rules[].tool",
 		"permissions:user.rules[].resource", "permissions:user.rules[].effect",
@@ -135,6 +137,31 @@ func TestBuildMenuTreeBranchesPathsAndSchema(t *testing.T) {
 		if node == nil || !node.Sensitive || node.ValueKind != menu.ValueSecret && node.ValueKind != menu.ValueMap {
 			t.Errorf("%s must be sensitive: %+v", path, node)
 		}
+	}
+}
+
+// TestBuildMenuTreeSchemaSurface pins the S2 surface (D-130 §5.1, §5.5): the
+// pi alias "models" has no config.yaml leaf and the CLI operations of mcp and
+// permissions exist as tree operations so CLI and TUI share one surface.
+func TestBuildMenuTreeSchemaSurface(t *testing.T) {
+	tree := BuildMenuTree()
+	if node, err := tree.Find("config:models"); err == nil && node != nil {
+		t.Errorf("config:models must not be a tree leaf (alias of enabledModels): %+v", node)
+	}
+	if configScalarKeys["models"] {
+		t.Error("configScalarKeys still lists the removed models alias")
+	}
+	if node, err := tree.Find("config:enabledModels"); err != nil || node == nil || node.Kind != menu.KindOption {
+		t.Errorf("config:enabledModels missing: node=%v err=%v", node, err)
+	}
+	for _, op := range []string{"mcp:enable", "mcp:disable", "mcp:expose", "mcp:probe", "mcp:call", "mcp:login", "mcp:logout", "permissions:mode"} {
+		node, err := tree.Find(op)
+		if err != nil || node == nil || node.Kind != menu.KindOperation {
+			t.Errorf("missing operation node %q: node=%v err=%v", op, node, err)
+		}
+	}
+	if file, ok := BranchFile(BranchRedaction); !ok || file != RedactionPolicyFileName {
+		t.Errorf("BranchFile(redaction) = %q, %v; want %q", file, ok, RedactionPolicyFileName)
 	}
 }
 

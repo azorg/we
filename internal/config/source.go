@@ -134,6 +134,8 @@ func (s *MenuSource) Get(path string) (string, error) {
 		return s.getTrust(rest)
 	case BranchAuth:
 		return s.getAuth(rest)
+	case BranchRedaction:
+		return s.getRedaction(rest)
 	default:
 		return "", fmt.Errorf("config: unknown branch %q", branch)
 	}
@@ -160,6 +162,8 @@ func (s *MenuSource) Set(path, value string) error {
 		return s.setTrust(rest, value)
 	case BranchAuth:
 		return s.setAuth(rest, value)
+	case BranchRedaction:
+		return s.setRedaction(rest, value)
 	default:
 		return fmt.Errorf("config: unknown branch %q", branch)
 	}
@@ -186,6 +190,8 @@ func (s *MenuSource) Unset(path string) error {
 		return s.unsetTrust(rest)
 	case BranchAuth:
 		return s.unsetAuth(rest)
+	case BranchRedaction:
+		return s.unsetRedaction(rest)
 	default:
 		return fmt.Errorf("config: unknown branch %q", branch)
 	}
@@ -212,6 +218,8 @@ func (s *MenuSource) Choices(path string) ([]menu.Choice, error) {
 		return s.trustChoices(rest)
 	case BranchAuth:
 		return s.authChoices(rest)
+	case BranchRedaction:
+		return s.redactionChoices(rest)
 	default:
 		return nil, fmt.Errorf("config: unknown branch %q", branch)
 	}
@@ -253,6 +261,8 @@ func (s *MenuSource) RunActionArgs(path string, args []string) (string, error) {
 		return s.runTrustAction(rest, args)
 	case BranchAuth:
 		return s.runAuthAction(rest, args)
+	case BranchRedaction:
+		return s.runRedactionAction(rest, args)
 	default:
 		return "", fmt.Errorf("config: unknown branch %q", branch)
 	}
@@ -312,7 +322,7 @@ var configScalarKeys = map[string]bool{
 	"limits.session-max-duration-seconds": true, "limits.parallel-subagents": true,
 	"limits.bash-memory-mb": true, "limits.bash-process-max": true,
 	"limits.bash-file-size-mb": true,
-	"defaultProvider":          true, "defaultThinkingLevel": true, "models": true,
+	"defaultProvider":          true, "defaultThinkingLevel": true,
 	"thinkingBudgets": true, "modelThinkingLevels": true, "enabledModels": true,
 	"tools.defaultTools": true, "tools.allow": true, "tools.deny": true, "defaultTools": true,
 	"extensions.dir": true, "extensions.paths": true, "extensions.sources": true,

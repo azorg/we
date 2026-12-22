@@ -17,7 +17,7 @@ import (
 // branch operations. Configuration leaves use canonical config:redaction.* paths.
 func runConfigRedactionBranch(streams IO, args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we redaction <status|policy|reset|preview> [options]")
+		fmt.Fprintln(streams.Stderr, "usage: we redaction <status|policy|reset|preview> [options] | we redaction projects.<workspace>.policy [<value>]")
 		return 2
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
@@ -30,11 +30,35 @@ func runConfigRedactionBranch(streams IO, args []string) int {
 		return runRedactionReset(streams, args[1:])
 	case "preview":
 		return runRedactionPreview(streams, args[1:])
-	case "on", "off", "markers", "style":
-		fmt.Fprintf(streams.Stderr, "we redaction %s: command removed; use: we config redaction.* (for example we config redaction.policy ask)\n", sub)
+	case "markers":
+		fmt.Fprintln(streams.Stderr, "we redaction markers: command removed; use: we config redaction.markers.* (for example we config redaction.markers.prefix)")
+		return 2
+	case "on", "off", "style":
+		fmt.Fprintf(streams.Stderr, "we redaction %s: command removed; use: we config redaction.* (for example we config redaction.markers.enabled true)\n", sub)
 		return 2
 	default:
-		fmt.Fprintf(streams.Stderr, "we redaction: unknown operation %q (operations: status, policy, reset, preview)\n", args[0])
+		fmt.Fprintf(streams.Stderr, "we redaction: unknown operation %q (operations: status, policy, reset, preview; path: projects.<workspace>.policy)\n", args[0])
+		return 2
+	}
+}
+
+// runConfigRedactionFileBranch dispatches the redaction file command
+// (ADR-0034, D-130 5.2): a bare invocation opens the redaction.yaml tree on a
+// TTY (W-REQ-02) and operation tokens run the policy operations.
+func runConfigRedactionFileBranch(streams IO, args []string) int {
+	if len(args) == 0 {
+		if !streamIsTerminal(streams) {
+			fmt.Fprintln(streams.Stderr, "we redaction: interactive menu requires a TTY; use: we redaction <status|policy|reset|preview> ... or we redaction projects.<workspace>.policy [<value>]")
+			return 2
+		}
+		return runRedactionTreeInteractive(streams)
+	}
+	sub := strings.ToLower(strings.TrimSpace(args[0]))
+	switch sub {
+	case "status", "policy", "reset", "preview":
+		return runConfigRedactionBranch(streams, args)
+	default:
+		fmt.Fprintf(streams.Stderr, "we redaction: unknown operation %q (operations: status, policy, reset, preview; path: projects.<workspace>.policy)\n", args[0])
 		return 2
 	}
 }

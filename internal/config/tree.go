@@ -10,7 +10,9 @@ import (
 	"github.com/azorg/we/pkg/menu"
 )
 
-// Branch names are the seven top-level configuration/state files.
+// Branch names are the top-level configuration/state files; config.yaml,
+// models.yaml, keybindings.yaml, mcp.yaml, permissions.yaml, trust.yaml and
+// auth.yaml form the static menu tree, redaction.yaml has a dynamic tree.
 const (
 	// BranchConfig maps to config.yaml.
 	BranchConfig = "config"
@@ -26,6 +28,8 @@ const (
 	BranchTrust = "trust"
 	// BranchAuth maps to auth.yaml.
 	BranchAuth = "auth"
+	// BranchRedaction maps to redaction.yaml.
+	BranchRedaction = "redaction"
 )
 
 // BranchFiles maps each menu branch to its configuration/state file name.
@@ -37,6 +41,7 @@ var BranchFiles = map[string]string{
 	BranchPermissions: "permissions.yaml",
 	BranchTrust:       "trust.yaml",
 	BranchAuth:        "auth.yaml",
+	BranchRedaction:   RedactionPolicyFileName,
 }
 
 // BranchFile returns the configuration/state file name for a branch.
@@ -153,7 +158,6 @@ func BuildMenuTree() *menu.Tree {
 
 	addOption(BranchConfig, "defaultProvider", "Default provider", "fallback provider for bare model references", menu.ValueString, false, true, false)
 	addOption(BranchConfig, "defaultThinkingLevel", "Default thinking level", "default thinking level when no model suffix or flag is set", menu.ValueEnum, false, true, false)
-	addOption(BranchConfig, "models", "Model patterns", "model patterns (alias of enabledModels)", menu.ValueList, false, true, false)
 	addOption(BranchConfig, "thinkingBudgets", "Thinking budgets", "custom token budgets per thinking level (level=tokens)", menu.ValueMap, false, true, false)
 	addOption(BranchConfig, "modelThinkingLevels", "Model thinking levels", "per-model thinking levels (provider/model=level)", menu.ValueMap, false, true, false)
 	addOption(BranchConfig, "enabledModels", "Enabled models", "model patterns for CLI/TUI model cycling", menu.ValueList, false, true, false)
@@ -312,6 +316,13 @@ func BuildMenuTree() *menu.Tree {
 		{"add", "Add server", "add an MCP server"},
 		{"edit", "Edit server", "edit an MCP server"},
 		{"remove", "Remove server", "remove an MCP server"},
+		{"enable", "Enable server", "enable an MCP server entry"},
+		{"disable", "Disable server", "disable an MCP server entry"},
+		{"expose", "Expose tools", "set the tool exposure of an MCP server"},
+		{"probe", "Probe server", "initialize an MCP server and list its tools"},
+		{"call", "Call tool", "call one tool of an MCP server"},
+		{"login", "Login", "run the OAuth sign-in flow for a server"},
+		{"logout", "Logout", "remove stored OAuth credentials of a server"},
 	} {
 		addOperation(BranchMCP, op.id, op.title, op.desc)
 	}
@@ -333,6 +344,7 @@ func BuildMenuTree() *menu.Tree {
 		{"deny", "Deny", "grant a deny rule"},
 		{"revoke", "Revoke", "remove matching rules"},
 		{"reset", "Reset", "remove all rules in a scope"},
+		{"mode", "Mode", "show or set the permission mode"},
 		{"read-all", "Read-all directive", "grant the read-all directive"},
 		{"all", "All directive", "grant the all directive"},
 	} {
@@ -391,6 +403,46 @@ func BuildMenuTree() *menu.Tree {
 
 	if err := tr.Validate(); err != nil {
 		panic(fmt.Sprintf("config: invalid menu tree: %v", err))
+	}
+	return tr
+}
+
+// BuildRedactionMenuTree constructs the schema-addressed menu tree of
+// redaction.yaml: the command operations plus one projects.<workspace>.policy
+// leaf for every stored workspace and for the current workspace (D-130 §5.2).
+func BuildRedactionMenuTree(dir, workspace string) *menu.Tree {
+	tr := menu.NewTree()
+	must := func(node *menu.Node, err error) *menu.Node {
+		if err != nil {
+			panic(fmt.Sprintf("config: build redaction menu tree: %v", err))
+		}
+		return node
+	}
+	if _, err := tr.AddBranch(BranchRedaction, "Redaction", "redaction.yaml: workspace-scope policy decisions"); err != nil {
+		panic(fmt.Sprintf("config: build redaction menu tree: %v", err))
+	}
+	for _, op := range []struct{ id, title, desc string }{
+		{"status", "Status", "show effective redaction status"},
+		{"policy", "Policy", "show the effective redaction policy"},
+		{"reset", "Reset", "reset the workspace redaction policy"},
+		{"preview", "Preview", "mask text for the provider without sending it"},
+	} {
+		must(tr.Add(BranchRedaction, menu.Node{
+			ID: op.id, Kind: menu.KindOperation, Title: op.title, Description: op.desc, Live: true,
+		}))
+	}
+	must(tr.AddSection(BranchRedaction, "projects", "Projects", "workspace-scope redaction policies"))
+	for _, ws := range redactionPolicyWorkspaces(dir, workspace) {
+		must(tr.Add(BranchRedaction+":projects", menu.Node{
+			ID: ws, Kind: menu.KindSection, Title: ws, Description: "workspace redaction policy entry", Live: true,
+		}))
+		must(tr.Add(BranchRedaction+":projects."+ws, menu.Node{
+			ID: "policy", Kind: menu.KindOption, ValueKind: menu.ValueEnum, Title: "Policy",
+			Description: "redaction policy for this workspace: ask, mask or send", Live: true,
+		}))
+	}
+	if err := tr.Validate(); err != nil {
+		panic(fmt.Sprintf("config: invalid redaction menu tree: %v", err))
 	}
 	return tr
 }

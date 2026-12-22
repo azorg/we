@@ -67,7 +67,7 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 \fBpermissions list|allow|deny|revoke|reset|read-all|all|mode\fR;
 \fBtrust status|allow|deny|reset|list\fR;
 \fBauth status|set|login|logout|check|print-api-key|print-bearer-token\fR;
-\fBredaction status|policy|reset|preview\fR.
+\fBredaction status|policy|reset|preview\fR (пути \fBprojects.<workspace>.policy\fR файла \fIredaction.yaml\fR).
 Файловые операции хоста остаются CLI-only на \fBwe config\fR: \fBinit\fR,
 \fBpath\fR, \fBmigrate\fR, \fBedit\fR, \fBreset\fR. Удалённые формы
 (\fBwe config <ветка>\fR, \fB<ветка>:<путь>\fR, глаголы \fBget\fR/\fBset\fR)
@@ -281,6 +281,7 @@ we permissions all --scope session
 we trust status
 we auth status --provider anthropic
 we redaction status --json
+we redaction projects./path/to/workspace.policy mask
 we redaction preview "alice@example.com"
 we config init
 we config edit

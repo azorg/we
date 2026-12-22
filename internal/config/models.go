@@ -381,6 +381,24 @@ func ParseModelRef(ref string) (provider, model, thinking string, err error) {
 func (c *Config) Normalize() {
 	c.HTTPProxy = strings.TrimSpace(c.HTTPProxy)
 	c.NormalizeExtended()
+	// "models" is an input-only pi alias of "enabledModels" (D-130 §5.1):
+	// merge it into the effective list and drop it so reads see one list and
+	// writes normalize to the canonical "enabledModels" key.
+	if len(c.Models) > 0 {
+		seen := make(map[string]bool, len(c.EnabledModels)+len(c.Models))
+		merged := make([]string, 0, len(c.EnabledModels)+len(c.Models))
+		for _, list := range [][]string{c.EnabledModels, c.Models} {
+			for _, raw := range list {
+				if raw == "" || seen[raw] {
+					continue
+				}
+				seen[raw] = true
+				merged = append(merged, raw)
+			}
+		}
+		c.EnabledModels = merged
+		c.Models = nil
+	}
 	if strings.TrimSpace(c.PermissionMode) != "" {
 		if m, err := perm.ParseMode(c.PermissionMode); err == nil {
 			c.PermissionMode = string(m)

@@ -665,6 +665,9 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		NoTools:        noTools,
 		NoContextFiles: noContextFiles,
 		MCPResources:   mcpResources,
+		AppletOperation: func(command, op string, args []string) (string, error) {
+			return runAppletOperation(ctx, command, op, args)
+		},
 		ProjectTrusted: func() *bool {
 			if approveProject || noApproveProject {
 				v := trustedProject

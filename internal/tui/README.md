@@ -307,7 +307,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L140-L143>)
+## type [App](<interface.go#L145-L148>)
 
 App is the TUI component contract.
 
@@ -431,7 +431,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L51-L137>)
+## type [Options](<interface.go#L51-L142>)
 
 Options configures one TUI session.
 
@@ -522,6 +522,11 @@ type Options struct {
 
 	// SkipSetupWizard disables auto-opening the setup wizard on missing config.
 	SkipSetupWizard bool
+
+	// AppletOperation runs a per-file command operation through the CLI
+	// applet implementation (mcp enable|disable|expose|probe|call|login|logout,
+	// permissions mode) so the TUI and CLI share one behavior (W-REQ-13).
+	AppletOperation func(command, op string, args []string) (string, error)
 }
 ```
 

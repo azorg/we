@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/azorg/we/pkg/menu"
 )
 
 func TestRedactionPolicyDefaultsValidationAndNarrowing(t *testing.T) {
@@ -97,6 +99,75 @@ func TestEffectiveRedactionPolicySource(t *testing.T) {
 	}
 	if policy, source := EffectiveRedactionPolicySource(cfg, dir, ws); policy != "mask" || source != "project" {
 		t.Fatalf("project entry = %q/%q, want mask/project", policy, source)
+	}
+}
+
+// TestRedactionPathGrammarTreeAndStore is the D-130 §5.2 contract: the
+// redaction command owns redaction.yaml through the path grammar
+// projects.<workspace>.policy (Get/Set/Unset), unset deletes the store when
+// it becomes empty and the tree lists stored workspaces plus the current one.
+func TestRedactionPathGrammarTreeAndStore(t *testing.T) {
+	dir := t.TempDir()
+	ws := t.TempDir()
+	other := t.TempDir()
+	src := NewMenuSource(&Service{Dir: dir})
+
+	tree := BuildRedactionMenuTree(dir, ws)
+	for _, path := range []string{
+		"redaction", "redaction:status", "redaction:policy", "redaction:reset",
+		"redaction:preview", "redaction:projects",
+		"redaction:projects." + ws, "redaction:projects." + ws + ".policy",
+	} {
+		if node, err := tree.Find(path); err != nil || node == nil {
+			t.Errorf("redaction tree missing %q: %v", path, err)
+		}
+	}
+	leaf, _ := tree.Find("redaction:projects." + ws + ".policy")
+	if leaf == nil || leaf.Kind != menu.KindOption || leaf.ValueKind != menu.ValueEnum {
+		t.Fatalf("redaction policy leaf = %+v", leaf)
+	}
+
+	path := "redaction:projects." + ws + ".policy"
+	if err := src.Set(path, "mask"); err != nil {
+		t.Fatalf("set %s: %v", path, err)
+	}
+	if got, err := src.Get(path); err != nil || got != "mask" {
+		t.Fatalf("get %s = %q err=%v", path, got, err)
+	}
+	if _, err := os.Stat(RedactionPolicyPath(dir)); err != nil {
+		t.Fatalf("store missing after set: %v", err)
+	}
+	if choices, err := src.Choices(path); err != nil || orChoiceValueMissing(choices, "send") {
+		t.Fatalf("policy choices = %v err=%v", choices, err)
+	}
+	// The tree of existing workspaces plus the current one lists both.
+	for _, p := range []string{
+		"redaction:projects." + ws + ".policy",
+		"redaction:projects." + other + ".policy",
+	} {
+		if node, err := BuildRedactionMenuTree(dir, other).Find(p); err != nil || node == nil {
+			t.Errorf("redaction tree missing workspace leaf %q: %v", p, err)
+		}
+	}
+	if out, err := src.RunAction("redaction:list"); err != nil || !strings.Contains(out, "mask") || !strings.Contains(out, ws) {
+		t.Fatalf("redaction list = %q err=%v", out, err)
+	}
+	if err := src.Set(path, "bogus"); err == nil {
+		t.Fatal("invalid redaction policy accepted")
+	}
+	if err := src.Unset(path); err != nil {
+		t.Fatalf("unset %s: %v", path, err)
+	}
+	if got, err := src.Get(path); err != nil || got != "" {
+		t.Fatalf("policy after unset = %q err=%v", got, err)
+	}
+	if _, err := os.Stat(RedactionPolicyPath(dir)); !os.IsNotExist(err) {
+		t.Fatalf("store still exists after unset: %v", err)
+	}
+	for _, bad := range []string{"redaction:markers", "redaction:projects." + ws, "redaction:projects." + ws + ".other"} {
+		if _, err := src.Get(bad); err == nil || !strings.Contains(err.Error(), "unknown operation or path") {
+			t.Errorf("get %s = %v, want unknown operation or path error", bad, err)
+		}
 	}
 }
 

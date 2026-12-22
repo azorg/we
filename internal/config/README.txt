@@ -287,8 +287,12 @@ const (
 	BranchTrust = "trust"
 	// BranchAuth maps to auth.yaml.
 	BranchAuth = "auth"
+	// BranchRedaction maps to redaction.yaml.
+	BranchRedaction = "redaction"
 )
-    Branch names are the seven top-level configuration/state files.
+    Branch names are the top-level configuration/state files; config.yaml,
+    models.yaml, keybindings.yaml, mcp.yaml, permissions.yaml, trust.yaml and
+    auth.yaml form the static menu tree, redaction.yaml has a dynamic tree.
 
 const RedactionPolicyFileName = "redaction.yaml"
     RedactionPolicyFileName stores user-owned project-scope redaction policies.
@@ -304,6 +308,7 @@ var BranchFiles = map[string]string{
 	BranchPermissions: "permissions.yaml",
 	BranchTrust:       "trust.yaml",
 	BranchAuth:        "auth.yaml",
+	BranchRedaction:   RedactionPolicyFileName,
 }
     BranchFiles maps each menu branch to its configuration/state file name.
 
@@ -343,6 +348,11 @@ func BranchFile(branch string) (string, bool)
 
 func BuildMenuTree() *menu.Tree
     BuildMenuTree constructs the schema-addressed configuration menu tree.
+
+func BuildRedactionMenuTree(dir, workspace string) *menu.Tree
+    BuildRedactionMenuTree constructs the schema-addressed menu tree of
+    redaction.yaml: the command operations plus one projects.<workspace>.policy
+    leaf for every stored workspace and for the current workspace (D-130 §5.2).
 
 func CapabilityPermissionNames() []string
     CapabilityPermissionNames lists the capability names recognized by the

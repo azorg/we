@@ -61,7 +61,7 @@ config.yaml	markdown.mermaid	enum	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегме
 config.yaml	max-steps	int	OK	FULL	OK	PASS	
 config.yaml	max-tokens	int	OK	FULL	OK	PASS	
 config.yaml	modelThinkingLevels	map	OK	FULL	OK	PASS	
-config.yaml	models	list	NAME_COLLISION	GET_ERR	DEAD_COLLISION	FAIL	we config models / /config models перехвачены подсказкой retired branch; unset и show config:models работают
+config.yaml	models	alias	ALIAS	ALIAS	OK	PASS	S2 (D-130 5.1): лист снят с дерева и configScalarKeys; models — входной YAML-алиас enabledModels, сливается при загрузке и нормализуется в enabledModels при записи; we config models / /config models — retired-hint без исполнения
 config.yaml	mouse	bool	OK	FULL	OK	PASS	
 config.yaml	offline	bool	OK	FULL	OK	PASS	
 config.yaml	output.expand-all	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
@@ -266,10 +266,10 @@ permissions.yaml	version	int	OK	OP_ONLY	OK	PASS-OP	"set: config: permissions pat
 trust.yaml	decisions.<workspace>.decision	enum	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
 trust.yaml	decisions.<workspace>.updated	string	OK	SET_RESTRICTED	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: trust updated timestamp is managed by allow/deny/reset
 trust.yaml	version	int	OK	OP_ONLY	OK	PASS-OP	"set: config: unknown or non-editable trust path ""version""; unset: config: unknown or non-editable trust path ""version"""
-redaction.yaml	projects.<workspace>.policy	string	UNSUPPORTED	UNSUPPORTED	UNSUPPORTED	FAIL	лист не адресуем путём: команда redaction имеет только операции status/policy/reset/preview, дерева нет; операции покрывают только текущий workspace
+redaction.yaml	projects.<workspace>.policy	string	OK	FULL	OK	PASS	S2 (D-130 5.2): we redaction projects.<workspace>.policy [<value>] | /redaction ... | unset (файл удаляется при пустом store); дерево файла (существующие workspace + текущий, W-REQ-02); we redaction markers/style — ошибка с подсказкой use: we config redaction.markers.*
 config.yaml (project .we/config.yaml)	<все 136 листьев config.yaml>	-	CLI --path OK	UNSUPPORTED	-	FAIL	CLI: we config --path <ws>/.we/config.yaml <path>; TUI не адресует проектный файл
 models.yaml (project .we/models.yaml)	<31 лист models.yaml>	-	CLI --path OK	UNSUPPORTED	-	FAIL	CLI: we models --path <ws>/.we/models.yaml (или --path .we/config.yaml); TUI не адресует проектный файл
 mcp.yaml (project .we/mcp.yaml)	servers.<name>.* (13)	-	PARTIAL	UNSUPPORTED	DEAD_TEMPLATE	FAIL	CLI mcp add/remove/enable/disable/expose --scope project; edit не знает --scope; пути только global ~/.we/mcp.yaml; TUI без project scope
 permissions.yaml (project .we/permissions.yaml)	projects.<ws>.rules[] (8)	-	READ-ONLY	READ-ONLY	-	FAIL	файл только читается loadProjectLocal; команды записи нет; allow/deny пишут пользовательский permissions.yaml
 keybindings.yaml	<64 действия keyActions>	-	FULL	FULL	OK	PASS	we keys <action> / unset; /keys <action> / unset; операции list/reset/defaults
-redaction.yaml (операции)	policy (операции policy/reset/status/preview)	-	FULL	FULL	OK	PASS	операции работают в CLI и TUI; листья файла не адресуемы (строка выше)
+redaction.yaml (операции)	policy (операции policy/reset/status/preview)	-	FULL	FULL	OK	PASS	операции status/policy/reset/preview работают в CLI и TUI; листья файла адресуемы путём и деревом (строка выше, S2)

@@ -238,6 +238,11 @@ type Options struct {
 
 	// SkipSetupWizard disables auto-opening the setup wizard on missing config.
 	SkipSetupWizard bool
+
+	// AppletOperation runs a per-file command operation through the CLI
+	// applet implementation (mcp enable|disable|expose|probe|call|login|logout,
+	// permissions mode) so the TUI and CLI share one behavior (W-REQ-13).
+	AppletOperation func(command, op string, args []string) (string, error)
 }
     Options configures one TUI session.
 

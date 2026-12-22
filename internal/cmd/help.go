@@ -197,7 +197,7 @@ func helpSpecs() map[string]helpSpec {
 		"config": {
 			Usage:       "we config [<path> [<value>] | unset <path> | show|validate|reload ...] [options]",
 			Summary:     "Edit config.yaml (per-file configuration commands)",
-			Description: "Every state file has its own top-level command: config (config.yaml), models (models.yaml), keys (keybindings.yaml), mcp (mcp.yaml), permissions (permissions.yaml), trust (trust.yaml), auth (auth.yaml) and redaction (policy operations); the same commands exist in the TUI with a leading slash. A leaf path is given inside its own command without a prefix (for example theme, ui.lang, permission-mode, http-proxy, default-model). Grammar: <command> <path> prints a value, <command> <path> <value> sets it, <command> unset <path> resets it; TAB completes paths and cycles allowed values. Without arguments on a TTY the interactive tree of the command file opens (TAB/Shift+Tab cycle, Enter opens/applies, Esc backs up/cancels, typing filters); without a TTY it prints usage. Removed forms (we config <branch>, <branch>:<path>, the get/set verbs) return a canonical hint without executing.",
+			Description: "Every state file has its own top-level command: config (config.yaml), models (models.yaml), keys (keybindings.yaml), mcp (mcp.yaml), permissions (permissions.yaml), trust (trust.yaml), auth (auth.yaml) and redaction (redaction.yaml workspace policies and policy operations); the same commands exist in the TUI with a leading slash. A leaf path is given inside its own command without a prefix (for example theme, ui.lang, permission-mode, http-proxy, default-model). Grammar: <command> <path> prints a value, <command> <path> <value> sets it, <command> unset <path> resets it; TAB completes paths and cycles allowed values. Without arguments on a TTY the interactive tree of the command file opens (TAB/Shift+Tab cycle, Enter opens/applies, Esc backs up/cancels, typing filters); without a TTY it prints usage. Removed forms (we config <branch>, <branch>:<path>, the get/set verbs) return a canonical hint without executing.",
 			Commands: [][2]string{
 				{"<path>", "print one effective value (for example theme or ui.lang)"},
 				{"<path> <value>", "set one value (values with spaces need quotes; an empty string is a value)"},
@@ -216,7 +216,7 @@ func helpSpecs() map[string]helpSpec {
 				{"permissions ...", "separate command for permissions.yaml (list/allow/deny/revoke/reset/read-all/all/mode)"},
 				{"trust ...", "separate command for trust.yaml (status/allow/deny/reset/list)"},
 				{"auth ...", "separate command for auth.yaml (status/set/login/logout/check/print-*)"},
-				{"redaction ...", "separate command for redaction policy (status/policy/reset/preview)"},
+				{"redaction ...", "separate command for redaction.yaml (projects.<workspace>.policy, status/policy/reset/preview)"},
 			},
 			Env: globalEnv,
 			Flags: []helpFlag{
@@ -461,14 +461,27 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"redaction": {
-			Usage:       "we redaction <status|policy|reset|preview> [options]",
-			Summary:     "Redaction status, policy, reset and masked preview",
-			Description: "Redaction policy operations on config.yaml leaves: redaction status prints effective masking settings and policy; policy prints the effective policy, policy <ask|mask|send> [--scope user|project] sets it (verbs like show/set are rejected with a hint); reset clears project/user policy; preview masks text for the provider without sending it. Redaction settings use redaction.* leaves (we config redaction.policy",
-			Env:         globalEnv,
+			Usage:       "we redaction [<path> [<value>] | unset <path> | <operations>] [options]",
+			Summary:     "Redaction policy: redaction.yaml paths, status, policy, reset and masked preview",
+			Description: "Owns redaction.yaml (workspace-scope policy decisions): we redaction projects.<workspace>.policy prints the stored policy, we redaction projects.<workspace>.policy <ask|mask|send> stores it, we redaction unset projects.<workspace>.policy removes the entry (the file is deleted when the store becomes empty); without arguments on a TTY the interactive tree of redaction.yaml opens (stored workspaces plus the current one); a removed markers/style spelling points at the config.yaml leaves (we config redaction.markers.*). Operations on config.yaml leaves: status prints effective masking settings and policy; policy prints the effective policy, policy <ask|mask|send> [--scope user|project] sets it (verbs like show/set are rejected with a hint); reset clears project/user policy; preview masks text for the provider without sending it. Redaction settings use redaction.* leaves (we config redaction.policy ...).",
+			Commands: [][2]string{
+				{"<path>", "print a stored workspace policy (projects.<workspace>.policy)"},
+				{"<path> <value>", "store a workspace policy (ask|mask|send)"},
+				{"unset <path>", "remove a stored workspace policy"},
+				{"status", "print effective masking settings and policy"},
+				{"policy [ask|mask|send]", "print or set the effective policy (--scope user|project)"},
+				{"reset [--scope project|user|all]", "clear project/user policy"},
+				{"preview [<text>]", "mask text for the provider without sending it"},
+			},
+			Env: globalEnv,
 			Flags: []helpFlag{
 				{Name: "json", Type: "bool", Desc: "print JSON (redaction status/preview)"},
 			},
 			Examples: []string{
+				`we redaction`,
+				`we redaction projects./path/to/workspace.policy mask`,
+				`we redaction projects./path/to/workspace.policy`,
+				`we redaction unset projects./path/to/workspace.policy`,
 				`we redaction status --json`,
 				`we redaction policy`,
 				`we redaction policy mask --scope project`,

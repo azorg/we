@@ -82,6 +82,8 @@ func runConfigBranch(ctx context.Context, streams IO, branch string, args []stri
 		return runConfigTrustBranch(ctx, streams, rest)
 	case config.BranchAuth:
 		return runConfigAuthBranch(ctx, streams, rest)
+	case config.BranchRedaction:
+		return runConfigRedactionFileBranch(streams, rest)
 	default:
 		fmt.Fprintf(streams.Stderr, "we config: unknown branch %q\n", branch)
 		return 2

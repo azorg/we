@@ -3,7 +3,9 @@
 package cmd
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -19,6 +21,10 @@ type fileCommandSpec struct {
 	branch string
 	desc   string
 	ops    []string
+
+	// retiredHints maps removed spellings to the canonical hint shown instead
+	// of executing them (D-99, D-130 §5.2).
+	retiredHints map[string]string
 }
 
 // fileCommandSpecs lists the eight top-level commands, one per state file.
@@ -35,8 +41,13 @@ var fileCommandSpecs = []fileCommandSpec{
 		ops: []string{"status", "allow", "deny", "reset", "list"}},
 	{name: "auth", branch: config.BranchAuth, desc: "manage auth.yaml (provider credentials)",
 		ops: []string{"status", "set", "login", "logout", "check", "print-api-key", "print-bearer-token"}},
-	{name: "redaction", branch: "", desc: "manage redaction policy",
-		ops: []string{"status", "policy", "reset", "preview"}},
+	{name: "redaction", branch: config.BranchRedaction, desc: "manage redaction.yaml (workspace-scope policy)",
+		ops: []string{"status", "policy", "reset", "preview"},
+		// redaction markers/style moved to the config command (D-130 §5.2).
+		retiredHints: map[string]string{
+			"markers": "we config redaction.markers.* (for example we config redaction.markers.prefix)",
+			"style":   "we config redaction.style",
+		}},
 }
 
 // fileCommandApp implements a top-level per-file configuration command:
@@ -97,8 +108,8 @@ func (a fileCommandApp) Run(ctx context.Context, streams IO, args []string) int 
 			a.spec.name, first, first, a.spec.name, a.spec.name)
 		return 2
 	}
-	if a.spec.branch == "" {
-		fmt.Fprintf(streams.Stderr, "we %s: unknown operation %q (operations: %s)\n", a.spec.name, rest[0], strings.Join(a.spec.ops, ", "))
+	if hint, ok := a.spec.retiredHints[first]; ok {
+		fmt.Fprintf(streams.Stderr, "we %s %s: command removed; use: %s\n", a.spec.name, rest[0], hint)
 		return 2
 	}
 	return a.value(ctx, streams, rest, path, noComments)
@@ -109,9 +120,6 @@ func (a fileCommandApp) Run(ctx context.Context, streams IO, args []string) int 
 func (a fileCommandApp) runBranch(ctx context.Context, streams IO, rest []string, path string, noComments bool) int {
 	if ctx == nil {
 		ctx = context.Background()
-	}
-	if a.spec.branch == "" {
-		return runConfigRedactionBranch(streams, rest)
 	}
 	if len(rest) == 0 {
 		return runConfigBranch(ctx, streams, a.spec.branch, appendConfigCommonFlags(nil, path, noComments))
@@ -128,9 +136,6 @@ func (a fileCommandApp) canonicalPath(raw string) (string, error) {
 	}
 	if strings.Contains(token, ":") {
 		return "", fmt.Errorf("path %q uses the removed <branch>:<path> form; use: we %s %s", token, a.spec.name, token[strings.Index(token, ":")+1:])
-	}
-	if a.spec.branch == "" {
-		return "", fmt.Errorf("%s has no configuration tree; use: we %s <%s> ...", a.spec.name, a.spec.name, strings.Join(a.spec.ops, "|"))
 	}
 	return a.spec.branch + ":" + token, nil
 }
@@ -177,6 +182,49 @@ var retiredBranchHints = map[string]string{
 	"trust":       "we trust",
 	"auth":        "we auth",
 	"redaction":   "we redaction",
+}
+
+// appletOperations lists the per-file command operations implemented by the
+// CLI applets and shared with the TUI (W-REQ-13, D-130 5.5): the TUI tree
+// offers them and routes them here so both surfaces behave identically.
+var appletOperations = map[string]map[string]bool{
+	"mcp": {
+		"enable": true, "disable": true, "expose": true, "probe": true,
+		"call": true, "login": true, "logout": true,
+	},
+	"permissions": {"mode": true},
+}
+
+// runAppletOperation executes one per-file command operation through its CLI
+// applet and returns the printed output; a non-zero exit becomes an error.
+func runAppletOperation(ctx context.Context, command, op string, args []string) (string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if !appletOperations[command][op] {
+		return "", fmt.Errorf("%s %s: unsupported operation", command, op)
+	}
+	var out, errOut bytes.Buffer
+	streams := IO{Stdout: &out, Stderr: &errOut}
+	full := append([]string{op}, args...)
+	var code int
+	switch command {
+	case "mcp":
+		code = mcpApp{}.Run(ctx, streams, full)
+	case "permissions":
+		code = permissionsApp{}.Run(ctx, streams, full)
+	}
+	if code != 0 {
+		msg := strings.TrimSpace(errOut.String())
+		if msg == "" {
+			msg = strings.TrimSpace(out.String())
+		}
+		if msg == "" {
+			msg = fmt.Sprintf("%s %s failed (exit %d)", command, op, code)
+		}
+		return "", errors.New(msg)
+	}
+	return strings.TrimSpace(out.String()), nil
 }
 
 // fileCommandApplets returns the top-level per-file command applets.

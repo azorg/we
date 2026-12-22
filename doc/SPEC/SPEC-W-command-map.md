@@ -654,10 +654,16 @@ we
   и отсутствие удалённых имён в SPEC-V/manual/man/golden.
 - `make config-matrix-check` — структура матрицы автоматизации
   (`doc/ai/qa/CONFIG-TEST-MATRIX.tsv`).
-- `make command-map-check` (`internal/cmd/command_map_test.go`) — гейт
-  дрейфа по этому приложению (введён по BUG 0067): сверка §3/§4 с
+- `make command-map-check` (`internal/cmd/command_map_test.go`,
+  `internal/tui/command_map_test.go`) — гейт дрейфа по этому приложению
+  (введён по BUG 0067): сверка §3/§4 с
   `builtinApplets()`/`fileCommandSpecs` (`internal/cmd`) и
   `command_registry.go` (`internal/tui`) — любое расхождение = FAIL;
+  сверка множеств операций CLI ↔ дерево ↔ TUI (`W-REQ-13`, `W-INV-03`):
+  операции `config.BuildMenuTree()` совпадают с `fileCommandSpecs`/
+  `configHostOps`, документированы в `W-TREE-CLI`/`W-TREE-TUI` и
+  маршрутизируются CLI и TUI без отказа «unknown operation» (устаревшая
+  форма в дереве или операции без маршрута — FAIL);
   тест-перебор, что формы `get`/`set` для всех 8 команд файлов дают код 2,
   а глаголы `set`/`show`/`get` после `redaction policy` — код 2 с
   подсказкой канона; сверка

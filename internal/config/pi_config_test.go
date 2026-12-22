@@ -94,7 +94,9 @@ httpIdleTimeoutMs: disabled
 	if cfg.DefaultProvider != "local" || cfg.DefaultThinkingLevel != "high" {
 		t.Errorf("defaults provider/thinking = %q/%q", cfg.DefaultProvider, cfg.DefaultThinkingLevel)
 	}
-	if len(cfg.Models) != 1 || cfg.Models[0] != "local/*" || len(cfg.EnabledModels) != 1 || cfg.EnabledModels[0] != "local/*" {
+	// "models" is an input-only alias of "enabledModels" (D-130 §5.1):
+	// loading merges it into the effective list and leaves one canonical key.
+	if len(cfg.Models) != 0 || len(cfg.EnabledModels) != 1 || cfg.EnabledModels[0] != "local/*" {
 		t.Errorf("models/enabledModels = %v/%v", cfg.Models, cfg.EnabledModels)
 	}
 	if cfg.ThinkingBudgets["medium"] != 12000 || cfg.ModelThinkingLevels["local/m1"] != "low" {
@@ -258,7 +260,7 @@ func TestPiConfigToolsAndValidationFailClosed(t *testing.T) {
 func TestPiConfigTreeAndMenuSourceRoundTrip(t *testing.T) {
 	tree := BuildMenuTree()
 	for _, path := range []string{
-		"config:defaultProvider", "config:defaultThinkingLevel", "config:models",
+		"config:defaultProvider", "config:defaultThinkingLevel",
 		"config:thinkingBudgets", "config:modelThinkingLevels", "config:enabledModels",
 		"config:tools.defaultTools", "config:tools.allow", "config:tools.deny",
 		"config:sessions.dir", "config:sessions.compaction.enabled",
@@ -358,6 +360,54 @@ func TestPiConfigTreeAndMenuSourceRoundTrip(t *testing.T) {
 		if err := src.Set(bad.path, bad.value); err == nil {
 			t.Errorf("Set(%s,%s) unexpectedly succeeded", bad.path, bad.value)
 		}
+	}
+}
+
+// TestModelsAliasMergedOnLoadAndNormalizedOnWrite is the D-130 §5.1 contract:
+// "models" is only an input YAML alias of "enabledModels" — it is merged into
+// the effective list on load and never written back (W-REQ-13).
+func TestModelsAliasMergedOnLoadAndNormalizedOnWrite(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(path, []byte("models: [\"alias/*\", \"both/*\"]\nenabledModels: [\"both/*\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(cfg.Models) != 0 {
+		t.Errorf("alias key kept in Models: %v", cfg.Models)
+	}
+	got := cfg.EffectiveModelPatterns()
+	if len(got) != 2 || got[0] != "both/*" || got[1] != "alias/*" {
+		t.Fatalf("effective model patterns = %v, want [both/* alias/*]", got)
+	}
+	svc := &Service{Dir: dir, Path: path}
+	if _, err := svc.Update(func(c *Config) error {
+		c.Theme = "gost"
+		return nil
+	}); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if strings.Contains(text, "\nmodels:") || strings.HasPrefix(text, "models:") {
+		t.Errorf("written config still uses the alias key:\n%s", text)
+	}
+	if !strings.Contains(text, "enabledModels:") || !strings.Contains(text, "alias/*") || !strings.Contains(text, "both/*") {
+		t.Errorf("written config lost the merged enabledModels list:\n%s", text)
+	}
+	// The removed menu leaf stays unknown; only enabledModels is addressable.
+	src := NewMenuSource(&Service{Dir: dir, Path: path})
+	if _, err := src.Get("config:models"); err == nil {
+		t.Error("config:models is still addressable through MenuSource")
+	}
+	if _, err := src.Get("config:enabledModels"); err != nil {
+		t.Errorf("config:enabledModels not addressable: %v", err)
 	}
 }
 

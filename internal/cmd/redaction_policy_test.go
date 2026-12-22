@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -147,6 +148,58 @@ func TestRedactionStatusMatchesEffectivePolicy(t *testing.T) {
 	code, out, errOut = runMainWithIO(t, "", "redaction", "status")
 	if code != 0 || !strings.Contains(out, "effective-policy: send") || !strings.Contains(out, "effective-source: user") {
 		t.Fatalf("status after reset: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
+// TestRedactionFilePathGrammarCLI is the S2 CLI contract (D-130 5.2): the
+// redaction command owns redaction.yaml through projects.<workspace>.policy,
+// unset deletes the store when it becomes empty and the removed markers
+// spellings point at the config.yaml leaves.
+func TestRedactionFilePathGrammarCLI(t *testing.T) {
+	dir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	t.Chdir(ws)
+	path := "projects." + ws + ".policy"
+	if code, out, errOut := runMainWithIO(t, "", "redaction", path); code != 0 || strings.TrimSpace(out) != "" {
+		t.Fatalf("redaction %s before set: code=%d out=%q err=%q", path, code, out, errOut)
+	}
+	if code, out, errOut := runMainWithIO(t, "", "redaction", path, "mask"); code != 0 || !strings.Contains(out, "redaction:"+path+": mask") {
+		t.Fatalf("redaction %s mask: code=%d out=%q err=%q", path, code, out, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(dir, config.RedactionPolicyFileName)); err != nil {
+		t.Fatalf("redaction.yaml missing after set: %v", err)
+	}
+	if code, out, errOut := runMainWithIO(t, "", "redaction", path); code != 0 || strings.TrimSpace(out) != "mask" {
+		t.Fatalf("redaction %s get: code=%d out=%q err=%q", path, code, out, errOut)
+	}
+	if code, _, errOut := runMainWithIO(t, "", "redaction", path, "bogus"); code != 1 || !strings.Contains(errOut, "invalid redaction policy") {
+		t.Fatalf("invalid policy: code=%d err=%q", code, errOut)
+	}
+	if code, out, errOut := runMainWithIO(t, "", "redaction", "unset", path); code != 0 || !strings.Contains(out, "reset: redaction:"+path) {
+		t.Fatalf("redaction unset %s: code=%d out=%q err=%q", path, code, out, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(dir, config.RedactionPolicyFileName)); !os.IsNotExist(err) {
+		t.Fatalf("redaction.yaml not removed after unset: %v", err)
+	}
+	// Removed marker spellings fail closed with the config.yaml hint.
+	for _, tc := range []struct{ token, want string }{
+		{"markers", "use: we config redaction.markers.*"},
+		{"style", "use: we config redaction.style"},
+	} {
+		code, out, errOut := runMainWithIO(t, "", "redaction", tc.token)
+		if code != 2 || out != "" || !strings.Contains(errOut, tc.want) {
+			t.Errorf("we redaction %s: code=%d out=%q err=%q want %q", tc.token, code, out, errOut, tc.want)
+		}
+	}
+	// The config.yaml leaves stay reachable through the config command.
+	if code, out, errOut := runMainWithIO(t, "", "config", "redaction.markers.prefix", "##"); code != 0 {
+		t.Fatalf("config redaction.markers.prefix: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if code, out, errOut := runMainWithIO(t, "", "config", "redaction.markers.prefix"); code != 0 || strings.TrimSpace(out) != "##" {
+		t.Fatalf("config redaction.markers.prefix get: code=%d out=%q err=%q", code, out, errOut)
 	}
 }
 
