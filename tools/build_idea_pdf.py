@@ -31,7 +31,7 @@ CSS = r"""
 }
 @page :first { margin: 0; @top-left { content: none; } @top-right { content: none; } @bottom-center { content: none; } }
 html { font-family: "Lato", "DejaVu Sans", sans-serif; font-size: 10.2pt; color: #1d2733; line-height: 1.45; }
-body { margin: 0; }
+body { margin: 0; hyphens: auto; hyphenate-character: "-"; hyphenate-limit-chars: 6 3 3; }
 .cover { height: 297mm; padding: 34mm 24mm 22mm 24mm; box-sizing: border-box;
   background: linear-gradient(150deg, #0d2a4a 0%, #123f63 55%, #1f5f7a 100%); color: #fff; page-break-after: always; }
 .cover .kicker { font-size: 9pt; letter-spacing: .22em; text-transform: uppercase; color: #9fd3e6; }
@@ -62,9 +62,9 @@ a { color: #0b5f8a; text-decoration: none; }
 strong { color: #0d2a4a; }
 blockquote { margin: 5mm 0; padding: 4mm 5mm; background: #eef6fa; border-left: 3.5mm solid #1f5f7a; color: #17384d; }
 blockquote p { margin: 0; }
-code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.8pt; background: #eef2f6; padding: 0 .6mm; }
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.8pt; background: #eef2f6; padding: 0 .6mm; hyphens: manual; }
 pre { background: #0d2a4a; color: #e9f4f8; padding: 4mm 5mm; line-height: 1.35; overflow: hidden;
-  font-family: "DejaVu Sans Mono", monospace; font-size: 8.4pt; margin: 4mm 0 5mm; }
+  font-family: "DejaVu Sans Mono", monospace; font-size: 8.4pt; margin: 4mm 0 5mm; hyphens: manual; }
 pre code { background: transparent; color: inherit; padding: 0; }
 table { width: 100%; border-collapse: collapse; margin: 4mm 0 6mm; font-size: 8.7pt; page-break-inside: auto; }
 thead { display: table-header-group; }
@@ -110,6 +110,36 @@ def mark_wide_tables(html_text):
         return table
 
     return re.sub(r"<table\b.*?</table>", repl, html_text, flags=re.S)
+
+
+def register_ru_hyphenation(root):
+    """Register the bundled Russian hyphenation dictionary with Pyphen.
+
+    WeasyPrint hyphenates with Pyphen dictionaries; the repository ships
+    `tools/hyphen/hyph_ru_RU.dic` (LPPL-1.2, see `tools/hyphen/README.md`)
+    and `WE_HYPHEN_RU_DIC` can point to another file. Without a Russian
+    dictionary WeasyPrint simply does not hyphenate Russian words (the
+    `overflow-wrap: anywhere` fallback keeps tables inside the page).
+    Returns the dictionary path or an empty string.
+    """
+    try:
+        from pathlib import Path
+        import pyphen
+    except Exception:
+        return ""
+    if "ru_RU" in pyphen.LANGUAGES:
+        return "system"
+    candidates = [os.environ.get("WE_HYPHEN_RU_DIC", ""),
+                  os.path.join(root, "tools", "hyphen", "hyph_ru_RU.dic")]
+    for cand in candidates:
+        if cand and os.path.isfile(cand):
+            path = Path(cand)
+            pyphen.LANGUAGES["ru_RU"] = path
+            pyphen.LANGUAGES["ru"] = path
+            pyphen.LANGUAGES_LOWERCASE["ru_ru"] = "ru_RU"
+            pyphen.LANGUAGES_LOWERCASE["ru"] = "ru_RU"
+            return cand
+    return ""
 
 
 def main():
@@ -162,19 +192,19 @@ def main():
                           "We Extend (we) · IDEA")
         css += ("\n.cover .stamp { position: absolute; bottom: 9mm;"
                 " left: 24mm; right: 24mm; font-size: 6pt; color: #cfe6ef;"
-                " word-break: break-all; }\n")
+                " word-break: break-all; hyphens: manual; }\n")
     if report_profile:
         digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
         marker = f"REPORT-SHA256:{digest}"
         css += ("\n.cover .stamp { position: absolute; bottom: 9mm;"
                 " left: 24mm; right: 24mm; font-size: 6pt; color: #cfe6ef;"
-                " word-break: break-all; }\n")
+                " word-break: break-all; hyphens: manual; }\n")
     if not idea_profile and not report_profile:
         digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
         marker = f"FEATURES-SHA256:{digest}"
         css += ("\n.cover .stamp { position: absolute; bottom: 9mm;"
                 " left: 24mm; right: 24mm; font-size: 6pt; color: #cfe6ef;"
-                " word-break: break-all; }\n")
+                " word-break: break-all; hyphens: manual; }\n")
     lines = text.splitlines()
     title = "We Extend (we)"
     if lines and lines[0].startswith("# "):
@@ -185,13 +215,15 @@ def main():
     # Chromium (full CSS in headless print), LibreOffice (simple fallback).
     engine = ""
     wp = args.weasyprint
-    if os.path.isfile(wp) or shutil.which(wp):
+    # Prefer the in-process WeasyPrint module: it lets the bundle register
+    # the Russian Pyphen dictionary (register_ru_hyphenation) before the
+    # layout runs; the CLI binary is the fallback when the module is absent.
+    probe = subprocess.run([sys.executable, "-c", "import weasyprint"],
+                           capture_output=True)
+    if probe.returncode == 0:
+        engine = "pyweasy"
+    elif os.path.isfile(wp) or shutil.which(wp):
         engine = "weasy"
-    else:
-        probe = subprocess.run([sys.executable, "-c", "import weasyprint"],
-                               capture_output=True)
-        if probe.returncode == 0:
-            engine = "pyweasy"
     chromium = args.chromium or ""
     if not engine:
         for cand in (chromium, "chromium", "chromium-browser",
@@ -229,6 +261,7 @@ ul, ol { margin: 0 0 3mm 5mm; padding-left: 5mm; }
 table { width: 100%; border-collapse: collapse; margin: 4mm 0 6mm; }
 th, td { border: 1px solid #b9ceda; padding: 1.8mm 2.2mm;
   vertical-align: top; font-size: 9pt; }
+p, li, th, td { hyphens: auto; }
 th { background-color: #e8f1f6; color: #0d2a4a; text-align: left; }
 a { color: #0b5f8a; text-decoration: none; }
 code { font-family: "DejaVu Sans Mono", monospace; font-size: 8.8pt; }
@@ -243,7 +276,7 @@ pre { background-color: #eef2f6; padding: 4mm 5mm; line-height: 1.35;
 .cover .lead { font-size: 11pt; margin: 0 0 8mm; }
 .cover .meta { display: block; }
 .cover .meta div { margin: 1.5mm 0; font-size: 9pt; }
-.cover .stamp { font-size: 6pt; color: #6b7a90; word-break: break-all; }
+.cover .stamp { font-size: 6pt; color: #6b7a90; word-break: break-all; hyphens: manual; }
 .toc { page-break-after: always; break-after: page; }
 .toc ul { list-style: none; padding-left: 0; }
 .toc ul ul { padding-left: 7mm; }
@@ -301,7 +334,12 @@ pre { background-color: #eef2f6; padding: 4mm 5mm; line-height: 1.35;
         if engine == "weasy":
             run([wp, "--quiet", html_path, out])
         elif engine == "pyweasy":
-            run([sys.executable, "-m", "weasyprint", "--quiet", html_path, out])
+            dict_path = register_ru_hyphenation(root)
+            if not dict_path:
+                sys.stderr.write("hyphenation: ru dictionary not found; "
+                                 "Russian words are not hyphenated\n")
+            import weasyprint as weasy_mod
+            weasy_mod.HTML(filename=html_path).write_pdf(out)
         elif engine == "chromium":
             profile = os.path.join(tmp, "chromium-profile")
             cmd = [chromium, "--headless", "--no-sandbox", "--disable-gpu",

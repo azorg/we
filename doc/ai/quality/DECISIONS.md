@@ -1994,6 +1994,9 @@ branch-aware custom state, фильтрация `ForkPrefix(keep)`, Lua
 номер ADR — 0056). ADR-0056 утверждён: branch-aware `we.session.state` с
 `permissions.session-state`, `index`/tombstone в `custom`-записях и
 фильтрация `ForkPrefix(keep)` приняты.
+`D-176` ПРИНЯТО 2026-12-23 (основание: `TD-026` — остаток исследования `doc/ai/research/0012.ext-sound-lua-pulseaudio.md` §8; указание Автора 2026-12-23: «TD-026 делать»). Звуковое уведомление расширением `beep`: TUI-путь проверен tmux-чеком `UI-091` (`scripts/tui-tmux-test.py`: mock LLM с двумя субагентами, stub `paplay`, `XDG_RUNTIME_DIR` под `/run/user/<uid>` — манифест разрешает `fs` только под `/run/user`): `subagent_end` → один «пип» `pip.wav` на субагента, `agent_settled` → `beep.wav` один раз, аргументы `--server=unix:<runtime>/pulse/native`, `--client-name=we-beep`, `--volume=32768` (параметр `volume` через `we ext config beep volume`), WAV генерируются в runtime-каталоге (RIFF/WAVE > 44 байт). Громкость: параметр `volume` (0..65536, умолч. 65536) через `we.settings`/`we.storage` → `--volume=<N>`; приёмник: `we.exec.run` не наследует `PULSE_SINK`, сервер задаётся `PULSE_SERVER` (секрет манифеста) или `--server=unix:<XDG_RUNTIME_DIR>/pulse/native`, выбор sink — только `paplay --device` (в `beep` параметра нет). Звуки: `subagent_end` несёт `status`/`usage`, `agent_settled` — `reason`/`error`; отдельного звука ошибки в пользовательском расширении нет, API ядра не меняется. API-кандидаты `0012` §8 закрыты: `XDG_RUNTIME_DIR`/`PULSE_SERVER` в `we.exec.run`, `we.env.get`, `we.dir`, `we.exec.spawn`, hooks `question`/`permission`, capability «звук/бип» — ОТМЕНЕНЫ (основания — `0012` §10.4). Документы: `doc/ai/research/0012.ext-sound-lua-pulseaudio.md` §8/§10, протокол `doc/ai/qa/0070.sound-notify-tui-and-api.md`, `doc/ai/qa/TUI-CHECKS.tsv` (`UI-091`).
+
+`D-177` ПРИНЯТО 2026-12-23 (основание: `TD-013` — остаток BUG `0059` §9; указание Автора 2026-12-23: «TD-013 делать»). Автоматическая типографика переносов в PDF: `tools/build_idea_pdf.py` включает `hyphens: auto` с `hyphenate-character: "-"` и `hyphenate-limit-chars: 6 3 3` (код/`pre`/штамп — `hyphens: manual`), а для русского языка регистрирует в Pyphen словарь `tools/hyphen/hyph_ru_RU.dic` (Debian `hyphen-ru` 20030310-1.2, upstream `ruhyphal` 1999-2003 Alexander I. Lebedev, LPPL-1.2, текст в `tools/hyphen/LICENSE`, запись в `doc/ai/quality/PROVENANCE.md`; переопределение — `WE_HYPHEN_RU_DIC`); предпочтителен in-process рендер модулем WeasyPrint (регистрация словаря действует в том же процессе), CLI-бинарник — фолбэк без русского словаря. Гейт `scripts/check-scaffold.sh`: `tools/hyphen/hyph_ru_RU.dic` обязателен; `pdftotext -bbox` дополнительно требует активной русской гифенации (≥30 кириллических фрагментов с дефисом на документ: FEATURES 166, IDEA 121; без словаря — 15/1) при сохранении проверки правого поля. `FEATURES.pdf`/`IDEA.pdf` пересобраны; отпечатки `FEATURES-SHA256`/`IDEA-SHA256` совпадают. Ручная приёмка PDF — за Автором (`doc/ai/qa/0071.pdf-hyphenation.md`).
 
 `D-176` ПРОЕКТ РЕАЛИЗОВАН 2026-12-23 (указание Автора: «ADR-0506 принят.
 Продолжай»). ADR-0057: ядро отправляет расширениям событие `usage` после
@@ -2001,3 +2004,20 @@ branch-aware custom state, фильтрация `ForkPrefix(keep)`, Lua
 (`session_id`/`model`/`usage`), Lua получил `we.ui.clearWidget(position?)`.
 Решения: `REQ-EXT-059`, `AC-EXT-11`, план 0101. Статус ADR-0057 — проект на
 согласовании; динамический allowlist сети остаётся следующим шагом.
+
+`D-178` ПРИНЯТО 2026-12-23 (указание Автора: «Исправляй BUG 0095. Сохраняй в
+демаскированном виде сессию»). Сессия хранит демаскированный (декодированный)
+текст: `core.Result.Messages` отдаёт декодированные сообщения
+(`unmaskMessagesForOutput` — известные подстановки redaction восстанавливаются
+через `Engine.Unmask`), поэтому файл сессии, `/export`, HTML-экспорт и
+`we session show/export` содержат реальные введённые значения, команды и
+результаты, а восстановленная сессия показывает пользователю его данные без
+зависимости от vault. Маскирование остаётся на границе с провайдером
+(`prepareOutboundRequest`), аудитом и логами (`REQ-SEC-045`); vault
+(подстановка↔значение) по-прежнему только в памяти процесса и в файлы не
+пишется. Контракты `core` не меняются (`Result.Messages` — тот же тип).
+Норма: `REQ-SEC-045`, `SPEC-B`/`SPEC-C`/`SPEC-Q` (`AC-SEC-03`, `AC-SEC-05`),
+`SPEC-T` §2.1.9 и, `REQ-TUI-042`; руководство RU/EN; BUG `0095`.
+Реализация: `internal/core/{agent,redaction_gate}.go`; тесты
+`TestRun_RedactionAtModelBoundaryAndDecodeOnReceive`,
+`TestRun_ProviderErrorKeepsPartialText`.

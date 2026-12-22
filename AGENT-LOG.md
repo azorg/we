@@ -2,7 +2,84 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
-## 2026-12-23 (AI-ассистент) <redaction-local-display> — BUG 0096 / D-172: локальный показ TUI декодирует данные
+## 2026-12-23 (AI-ассистент) <debt-024-026-013> — TD-024/026/013: внешний аудит отложен, звук в TUI (`UI-091`), автопереносы в PDF
+
+- Основание — указания Автора 2026-12-23: «Внешний аудит откладываем на
+  неопределенный срок. Мы еще в разработке. TD-026 делать. TD-013 делать».
+- `TD-024` ЗАКРЫТ (`D-170`): внешний аудит 0.0.1 на этапе разработки не
+  проводится (пересмотр — при подготовке к релизу или по решению Автора);
+  дата следующего квартального внутреннего аудита зафиксирована — не
+  позднее 2027-03-31. Документы: `doc/ai/audit/2026-12-internal-audit.md`
+  (статус, §4 — обе строки пробелов, §6), `D-170`. Красный флаг `DB-04`
+  снят (`debt_check.py --check`: `active=3, findings=0` → после TD-026:
+  `active=2, findings=0`).
+- `TD-026` ЗАКРЫТ (`D-176`, протокол `doc/ai/qa/0070.sound-notify-tui-and-api.md`):
+  - tmux `UI-091` (`scripts/tui-tmux-test.py`, `doc/ai/qa/TUI-CHECKS.tsv`):
+    TUI-путь `beep` — mock LLM с двумя субагентами, stub `paplay`, параметр
+    `volume` задан `we ext config beep volume 32768`; `subagent_end` → 2 ×
+    `pip.wav`, `agent_settled` → 1 × `beep.wav`; аргументы
+    `--server=unix:<runtime>/pulse/native`, `--client-name=we-beep`,
+    `--volume=32768`; WAV генерируются в runtime-каталоге (RIFF/WAVE > 44
+    байт); `XDG_RUNTIME_DIR` — под `/run/user/<uid>`, т. к. манифест `beep`
+    разрешает `fs` read/write только под `/run/user`;
+  - `doc/ai/research/0012.ext-sound-lua-pulseaudio.md` §8 (остаток закрыт) и
+    §10: TUI-путь, громкость (`volume` 0..65536 → `--volume`), приёмник
+    (`PULSE_SINK` не наследуется `we.exec.run`; сервер — `PULSE_SERVER` или
+    `--server`; выбор sink — только `paplay --device`, в `beep` параметра
+    нет), звуки `error`/субагентов (`subagent_end.status`/`usage`,
+    `agent_settled.reason`/`error`), disposition API-кандидатов:
+    `XDG_RUNTIME_DIR`/`PULSE_SERVER` в `we.exec.run`, `we.env.get`,
+    `we.dir`, `we.exec.spawn`, hooks `question`/`permission`, capability
+    «звук/бип» — ОТМЕНЕНЫ;
+  - `.agents/skills/we-ext-sound-notify/SKILL.md` дополнен фактами и
+    DoD-пунктом `UI-091`; `doc/ai/qa/TUI-CHECKS.tsv` (`UI-091`).
+- `TD-013` В РАБОТЕ (`D-177`, протокол `doc/ai/qa/0071.pdf-hyphenation.md`):
+  - `tools/build_idea_pdf.py`: `hyphens: auto`, `hyphenate-character: "-"`,
+    `hyphenate-limit-chars: 6 3 3`, код/`pre`/штамп `hyphens: manual`;
+    словарь `tools/hyphen/hyph_ru_RU.dic` (Debian `hyphen-ru` 20030310-1.2,
+    upstream `ruhyphal`, LPPL-1.2, `tools/hyphen/LICENSE` и `README.md`)
+    регистрируется в Pyphen in-process (переопределение
+    `WE_HYPHEN_RU_DIC`); предпочтителен in-process WeasyPrint (CLI —
+    фолбэк без русского словаря); запись в `doc/ai/quality/PROVENANCE.md`;
+  - `FEATURES.pdf` (20 страниц, 166 кириллических фрагментов с дефисом
+    против 15 без словаря) и `IDEA.pdf` (121 против 1) пересобраны,
+    отпечатки `FEATURES-SHA256`/`IDEA-SHA256` совпадают;
+  - гейт `scripts/check-scaffold.sh`: `tools/hyphen/hyph_ru_RU.dic` в
+    обязательных файлах; `pdftotext -bbox` дополнительно требует активную
+    русскую гифенацию (≥30 кириллических фрагментов с дефисом на документ)
+    при сохранении проверки правого поля;
+  - остаток: ручная визуальная приёмка `FEATURES.pdf`/`IDEA.pdf` Автором.
+- Техдолг: `TD-024`, `TD-026` ЗАКРЫТЫ, `TD-013` В РАБОТЕ; сводка
+  перегенерирована (`debt_check.py --update`): активно 2, красного флага
+  нет; очередь `TD-013, TD-274`.
+- Проверки: `go test ./cmd/... ./internal/... ./pkg/... ./tools/... ./e2e/...`
+  PASS; `make scaffold-check` (PDF layout + hyphenation) PASS;
+  `python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux` —
+  UI-091 PASS (в изолированном прогоне `build/only91.py`);
+  `debt-check` PASS; `make trace`/`make index` обновлены.
+- Push выполнен после закрытия пунктов (`commit && push`; `D-07`).
+
+## 2026-12-23 (AI-ассистент) <session-unmasked> — BUG 0095 / D-178: сессия сохраняется в демаскированном виде
+
+- Основание: указание Автора «Исправляй BUG 0095. Сохраняй в демаскированном
+  виде сессию».
+- `internal/core`: `result()` отдаёт `Result.Messages` декодированными
+  (`unmaskMessagesForOutput` — `Engine.Unmask` по всем сообщениям), поэтому
+  файл сессии, `/export`, HTML-экспорт и `we session show/export` содержат
+  реальные значения; маскирование остаётся на границе провайдера
+  (`prepareOutboundRequest`), аудита и логов (`REQ-SEC-045`), vault — только
+  в памяти процесса.
+- Документы: `D-178` (`DECISIONS.md`), `REQ-SEC-045`, `SPEC-B`/`SPEC-C`/
+  `SPEC-Q` (`AC-SEC-03`, `AC-SEC-05`), `SPEC-T` §2.1.9 и, `REQ-TUI-042`,
+  manual RU/EN, BUG 0095; заодно исправлен номер `BUG 0096 → 0095` в
+  заголовке записи `<redaction-local-display>`.
+- Тесты: `TestRun_RedactionAtModelBoundaryAndDecodeOnReceive` (сессия
+  декодирована, запросы к провайдеру маскированы),
+  `TestRun_ProviderErrorKeepsPartialText` (частичный текст в сессии
+  декодирован). Прогон: `go test ./internal/core ./internal/cmd
+  ./internal/tui ./internal/session -count=1` — ok.
+
+## 2026-12-23 (AI-ассистент) <redaction-local-display> — BUG 0095 / D-172: локальный показ TUI декодирует данные
 
 - Основание: сообщение Автора («Мне кажется то, что по Alt+Down выводится
   промт пользователя ПОСЛЕ маскировки (redaction) это скорее BUG») и

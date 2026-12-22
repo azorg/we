@@ -6170,6 +6170,156 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-090", ui090)
 
+    # UI-091 TD-026: the beep Lua extension plays through the TUI path:
+    # agent_settled -> two-tone beep.wav, subagent_end -> one-tone pip.wav,
+    # via a stub paplay that records argv (no real audio device); the
+    # extension volume setting is passed as --volume.
+    def ui091():
+        mock = MockSubagentLLM()
+        session = "wesound91"
+        agent91 = os.path.join(work, "agent_sound91")
+        sessions91 = os.path.join(work, "sessions_sound91")
+        # The shipped beep manifest allows fs read/write under /run/user only,
+        # so the runtime dir must live in the real user runtime root.
+        run_root = os.environ.get("XDG_RUNTIME_DIR") or ("/run/user/%d" % os.getuid())
+        runtime91 = os.path.join(run_root, "we-tui91-%d" % os.getpid())
+        stub91 = os.path.join(work, "sound91_bin")
+        log91 = os.path.join(work, "paplay91.log")
+        for d in (agent91, sessions91, stub91, os.path.join(agent91, "agents")):
+            os.makedirs(d, exist_ok=True)
+        try:
+            os.makedirs(runtime91, mode=0o700, exist_ok=True)
+        except OSError as exc:
+            raise CheckFail(f"UI-091 cannot create a runtime dir under {run_root}: {exc}")
+        shutil.copytree(os.path.join(ROOT, "extensions", "beep"),
+                        os.path.join(agent91, "ext", "beep"))
+        with open(os.path.join(agent91, "agents", "helper.md"), "w") as f:
+            f.write("---\nname: helper\ndescription: helper role\n---\nBe brief.\n")
+        with open(os.path.join(agent91, "agents", "reviewer.md"), "w") as f:
+            f.write("---\nname: reviewer\ndescription: reviewer role\n---\nReview.\n")
+        with open(os.path.join(agent91, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nmax-steps: 5\n")
+        with open(os.path.join(agent91, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        paplay = os.path.join(stub91, "paplay")
+        qlog = shlex.quote(log91)
+        with open(paplay, "w") as f:
+            f.write(
+                "#!/bin/sh\n"
+                f"printf 'ARGS:' >> {qlog}\n"
+                f"for a in \"$@\"; do printf ' [%s]' \"$a\" >> {qlog}; done\n"
+                f"printf '\\n' >> {qlog}\n"
+                "exit 0\n"
+            )
+        os.chmod(paplay, 0o755)
+        base_path = os.environ.get("PATH", "")
+        env = dict(os.environ)
+        env.update({
+            "HOME": home,
+            "WE_AGENT_DIR": agent91,
+            "WE_SESSION_DIR": sessions91,
+            "MOCK_KEY": "test-key",
+            "XDG_RUNTIME_DIR": runtime91,
+            "PULSE_SERVER": "",
+            "PATH": stub91 + ":" + base_path,
+            "TERM": "xterm-256color",
+            "NO_COLOR": "",
+            "LANG": "C.UTF-8",
+        })
+        # Set the extension volume parameter without loading Lua (we.settings).
+        setvol = subprocess.run(
+            [bin_path, "ext", "config", "beep", "volume", "32768"],
+            env=env, cwd=ws, capture_output=True, text=True, timeout=20,
+        )
+        if setvol.returncode != 0:
+            raise CheckFail("UI-091 ext config beep volume failed: " +
+                            setvol.stdout + setvol.stderr)
+
+        def paplay_log():
+            if not os.path.exists(log91):
+                return ""
+            with open(log91) as f:
+                return f.read()
+
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent91)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions91)} MOCK_KEY=test-key "
+                f"XDG_RUNTIME_DIR={shlex.quote(runtime91)} PULSE_SERVER= "
+                f"PATH={shlex.quote(stub91 + ':' + base_path)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            check(paplay_log() == "", "UI-091 beep played before any agent event")
+            tmux.send(session, text="delegate work")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("sub:2/2" in l for l in ls)
+                and any("1 main | 2 s1 helper ● | 3 s2 reviewer ●" in l for l in ls),
+                10,
+                "subagents started for the sound check",
+            )
+            mock.release_first.set()
+            tmux.wait_until(
+                session,
+                lambda ls: "pip.wav" in paplay_log(),
+                10,
+                "subagent_end plays one short pip (pip.wav) via paplay",
+            )
+            check(paplay_log().count("ARGS:") == 1,
+                  f"UI-091 paplay calls before agent_settled: {paplay_log()!r}")
+            mock.release_second.set()
+            lines = tmux.wait_until(
+                session,
+                lambda ls: "ALL-DONE" in strip_ansi("\n".join(ls))
+                and "beep.wav" in paplay_log(),
+                10,
+                "agent_settled plays the two-tone beep.wav after the turn settles",
+            )
+            log = paplay_log()
+            check(log.count("ARGS:") == 3,
+                  f"UI-091 paplay call count = {log.count('ARGS:')}, want 3 (2 pips + 1 beep): {log!r}")
+            pip = os.path.join(runtime91, "pip.wav")
+            beep = os.path.join(runtime91, "beep.wav")
+            check(log.count("[" + pip + "]") == 2,
+                  f"UI-091 expected one pip per finished subagent: {log!r}")
+            check(log.count("[" + beep + "]") == 1,
+                  f"UI-091 expected exactly one completion beep: {log!r}")
+            for want in (f"--server=unix:{os.path.join(runtime91, 'pulse', 'native')}",
+                         "--client-name=we-beep", "--volume=32768"):
+                check(want in log, f"UI-091 paplay args missing {want}: {log!r}")
+            for path in (beep, pip):
+                if not os.path.exists(path):
+                    raise CheckFail(f"UI-091 generated WAV missing: {path}")
+                with open(path, "rb") as f:
+                    head = f.read(12)
+                check(head[:4] == b"RIFF" and head[8:12] == b"WAVE" and os.path.getsize(path) > 44,
+                      f"UI-091 generated {os.path.basename(path)} is not a WAV file")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-091 layout wider than 80")
+            save_artifact("UI-091", session)
+            return ("agent_settled beeps beep.wav and subagent_end pips pip.wav via paplay "
+                    "(stub; WAV generated in the runtime dir; --volume=32768 from the "
+                    "extension setting, --server unix socket); layout <=80")
+        finally:
+            mock.release_first.set()
+            mock.release_second.set()
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+            shutil.rmtree(runtime91, ignore_errors=True)
+
+    record("UI-091", ui091)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 
