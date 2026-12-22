@@ -731,6 +731,60 @@ sequentially before launch, and the tabs/badge then show the concurrently
 running subagents. In `--mode json`/`rpc`, subagent events carry
 `subagent_start`/`subagent_end`, `agent_id` and `agent_role`.
 
+### Recommendations for effective use of subagents
+
+A subagent is a separate agent with its own context and role: the main
+session issues the task and receives the final text and usage, while it
+also verifies and integrates the result. Practical rules:
+
+- **Delegate independent, well-scoped subtasks:** repository exploration
+  and search, checking a list of files and requirements, a draft test or
+  regular expression, a short summary of a fragment, data extraction,
+  routine verification. Reading a lot for a short report saves the main
+  session context; one subagent — one task, and pass the goal, definition
+  of done and expected response format in `prompt`.
+- **Do not delegate tasks that need session context or user
+  interaction.** A subagent runs in a separate context without the parent
+  history: pass the needed paths, constraints and excerpts in `prompt`. A
+  subagent tab in the TUI is read-only (input is impossible), so questions
+  and mid-flight approvals stay with the main session. A small task that
+  takes one or two tool calls is faster to do in the main session: a
+  subagent run adds a separate context and a model call.
+- **Use roles for recurring tasks.** A role from `agents/*.md`
+  (frontmatter `name`, `description`, `model`, `max-steps`, `max-tokens`,
+  `max-duration`) defines the system prompt, specialization and budgets:
+  describe the task once and call the role with the `role` argument
+  instead of repeating instructions in every prompt.
+- **Choose the model deliberately.** Selection order: `model` argument →
+  role `model` → parent session model → `default-model`. Simple short
+  subtasks are a good fit for a local model (specify `model` explicitly,
+  otherwise the subagent inherits the parent model); complex tasks and
+  large context belong to the main model.
+- **Bound the budgets.** Role fields `max-steps`, `max-tokens` and
+  `max-duration` limit steps, response and time; on timeout the subagent
+  is cancelled with a clear error. Subagent usage counts against the
+  parent session limits (`limits.session-max-tokens`,
+  `limits.session-max-cost`, `limits.session-max-duration-seconds`).
+- **Run independent subtasks in parallel.** When one model reply contains
+  several `agent` calls, they run concurrently within
+  `limits.parallel-subagents` (default 4; 1 — sequential), while approvals
+  are requested sequentially before launch. Do not give parallel
+  subagents overlapping files and do not rely on their completion order.
+- **Verify the result.** Only the subagent final text and usage are kept
+  in the session; verify file changes and output with tests, gates and by
+  reading the changes, and perform final edits and commits in the main
+  session.
+- **Observe the work.** In the TUI: `Alt+A` opens the subagents picker,
+  tabs show the live transcript and `Alt+W` closes finished tabs; with
+  `--verbose`/debug logging you get start/finish, role, model, depth and
+  metrics without prompt contents; in `--mode json`/`rpc` you get
+  `subagent_start`/`subagent_end` events.
+- **Keep permissions and secrets in mind.** A subagent inherits the
+  parent's permission mode, approval rules, redaction, guardrails and
+  workspace and cannot expand them; nesting is limited by
+  `subagent-max-depth` (default 1 — no recursion). Never pass secrets or
+  personal data in a subagent prompt.
+
 ## TUI
 
 The TUI is the primary user interface; parity of its commands with the CLI
