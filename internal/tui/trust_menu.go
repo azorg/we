@@ -90,6 +90,8 @@ func (s *session) trustAccessToolsFor(access string) []string {
 func newApprovalTrustMenu(req core.ApprovalRequest) *trustMenu {
 	m := &trustMenu{mode: "approval", req: req, stage: "access"}
 	switch {
+	case req.OnceOnly:
+		m.stage = "once"
 	case req.Tool == "bash":
 		m.access = "shell"
 		m.stage = "scope"
@@ -137,6 +139,8 @@ func (s *session) trustMenuLines() []string {
 	}
 	var lines []string
 	switch m.stage {
+	case "once":
+		lines = []string{fmt.Sprintf("[approval] %s: allow %s %q?", m.req.Reason, m.req.Tool, m.req.Resource), "keys: 1=once  d=deny  Esc=deny"}
 	case "access":
 		lines = []string{
 			fmt.Sprintf("[approval] allow %s %q?", m.req.Tool, m.req.Resource),
@@ -263,6 +267,15 @@ func (s *session) handleTrustMenuKey(rawKey string) (done bool, decision core.Ap
 	}
 	key := strings.ToLower(strings.TrimSpace(rawKey))
 	m.message = ""
+	if m.stage == "once" {
+		switch key {
+		case "1":
+			return true, core.ApprovalOnce, approvalDecisionLine(core.ApprovalOnce, m.req), false
+		case "d", "esc", "escape":
+			return true, core.ApprovalDeny, approvalDecisionLine(core.ApprovalDeny, m.req), false
+		}
+		return false, core.ApprovalDeny, "", false
+	}
 	if key == "?" || key == "h" || key == "help" {
 		return false, core.ApprovalDeny, approvalHelpText(m.req), false
 	}

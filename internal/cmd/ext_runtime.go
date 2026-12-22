@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
 )
@@ -56,6 +57,7 @@ type extFlagDecl struct {
 }
 
 type extLoadResult struct {
+	filters  []core.ToolFilter
 	cleanup  func()
 	warnings []string
 	dispatch func(context.Context, string, any)
@@ -469,15 +471,23 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		host.flushEvents(ctx)
 	}
 	host.setDispatch(dispatch)
+	filterFailure := func() (*extLoadResult, error) {
+		cleanup()
+		return nil, errors.New("extensions: cannot load declared tool_call_before filter")
+	}
 	used := map[string]bool{}
 	for _, it := range infoList {
+		m, err := ext.LoadManifest(ext.ManifestPath(it.Path))
+		filter := ext.HasToolFilter(m)
+		if filter && (!it.Valid || err != nil || !strings.EqualFold(strings.TrimSpace(m.Runtime), "lua")) {
+			return filterFailure()
+		}
 		if !it.Valid {
 			if strings.TrimSpace(it.ErrorText) != "" {
 				warnings = append(warnings, fmt.Sprintf("extension %q skipped: %s", it.Name, it.ErrorText))
 			}
 			continue
 		}
-		m, err := ext.LoadManifest(ext.ManifestPath(it.Path))
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("extension %q manifest: %v", it.Name, err))
 			continue
@@ -489,11 +499,17 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		case "lua":
 			caps := host.capabilities(m.Name, m, nil)
 			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps})
+			if err != nil && filter {
+				return filterFailure()
+			}
 			if err != nil {
 				warnings = append(warnings, fmt.Sprintf("extension %q start: %v", it.Name, err))
 				continue
 			}
 			rt = lr
+			if filter {
+				res.filters = append(res.filters, core.ToolFilter{Name: m.Name, Check: lr.FilterToolCall})
+			}
 		case "go", "python":
 			rc, err := ext.StartRuntime(it.Path, m)
 			if err != nil {
@@ -520,11 +536,15 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		regResp, err := rt.Register(ctx)
 		cancel()
+		if filter && err != nil {
+			return filterFailure()
+		}
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("extension %q register: %v", it.Name, err))
 			continue
 		}
 		if hooks := parseExtHookNames(regResp.Hooks); len(hooks) > 0 {
+			delete(hooks, ext.ToolFilterHook)
 			target.hooks = hooks
 		}
 		registerExtFlags(res, host, target, m, regResp.Flags)

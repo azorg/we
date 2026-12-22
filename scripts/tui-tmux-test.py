@@ -5871,6 +5871,46 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-086", ui086)
 
+    def ui087():
+        session = "filter87"
+        root = os.path.join(work, "agent87")
+        ext_dir = os.path.join(root, "ext", "review")
+        os.makedirs(ext_dir)
+        with open(os.path.join(ext_dir, "manifest.yaml"), "w") as f:
+            f.write('name: review\nversion: 0.1.0\napi_version: "1"\nruntime: lua\n'
+                    'entry: main.lua\ndescription: Review\nprovides:\n  hooks: [tool_call_before]\n')
+        with open(os.path.join(ext_dir, "main.lua"), "w") as f:
+            f.write('function tool_call_before(call) return {action="ask"} end\n')
+        mock = MockToolFinalLLM(tool="read", resource="note.txt")
+        try:
+            with open(os.path.join(root, "models.yaml"), "w") as f:
+                f.write(f'default-model: mock/m1\nproviders:\n  mock:\n    api: anthropic-messages\n'
+                        f'    base-url: http://127.0.0.1:{mock.port}\n    api-key-env: MOCK_KEY\n'
+                        '    models:\n      m1: {}\n')
+            wd = os.path.join(work, "ws87")
+            os.makedirs(wd)
+            with open(os.path.join(wd, "note.txt"), "w") as f:
+                f.write("READ-ONCE-OK")
+            cmd = (f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(root)} "
+                   f"MOCK_KEY=test-key TERM=xterm-256color {shlex.quote(bin_path)} tui --auto")
+            tmux.new_session(session, cmd, wd, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="read note")
+            tmux.send(session, key="Enter")
+            tmux.wait_text(session, "1=once", 8)
+            save_artifact("UI-087", session)
+            tmux.send(session, text="31")
+            tmux.wait_text(session, "FINAL-AFTER-TOOLS", 8)
+            check("READ-ONCE-OK" in mock.request_bodies()[1], "missing approved read")
+            check(not os.path.exists(os.path.join(root, "permissions.yaml")), "unexpected persistent grant")
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+        return "Lua ask offers only a single approval under full-access"
+
+    record("UI-087", ui087)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 

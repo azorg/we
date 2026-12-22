@@ -642,6 +642,15 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 `repeats`/`tools`; `message_end`/`turn_end` при финализации несут
 `reason`); `flag.name`/`value`.
 
+- REQ-EXT-051 (MUST) Lua: явная подписка provides.hooks: [tool_call_before]
+  в читаемом манифесте включает отдельную глобальную функцию
+  tool_call_before(call), не событие on/event. Копия call содержит id, tool,
+  resource с маскированием, без input. Ответ — таблица с единственным
+  полем action: pass (не возражать), ask (один вопрос хоста) или block.
+  По порядку загрузки block > ask > pass, остановка на запрете. Фильтр
+  не вызывает UI. Ошибка загрузки заявленного фильтра прерывает запуск.
+  Старые наблюдатели не принимают решений. Проверка: AC-EXT-03.
+
 ### 5.7. Команды управления расширениями
 
 `we ext new <name> [--runtime prompt|lua|go|python|mcp|skill]` — шаблон;

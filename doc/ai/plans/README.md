@@ -70,5 +70,6 @@
 | 0098 | `0098.plan-format-preserving-redaction.md` | Формат-сохраняющая маскировка redaction (обезличивание), публичная библиотека `pkg/redact` (`detect`/`transform`/`dict`), шаблонная библиотека (сложное выражение + capture + правило замены, YAML/JSON/TXT, zero-config без словарей), контрольные суммы, default surrogate (WE-0104; `D-146`, `D-151`, ADR-0043/0044 — ПРИНЯТО) | В РАБОТЕ (S1 `pkg/redact` ВЫПОЛНЕН; S2 `we` — впереди) | 2026-12-22 |
 | 0099 | `0099.plan-open16-terminal-rich.md` | Терминальные rich-возможности TUI: inline-изображения Kitty/iTerm2 (S1), Unicode-рендер LaTeX (S2), порт `lovely-mermaid` в `pkg/mermaid` (S3) — закрытие `OPEN-16` в 0.0.1 (WE-0105; `D-148`) | ВЫПОЛНЕНО (S1–S3) | 2026-12-22 |
 | 0100 | `0100.plan-native-clipboard.md` | Буфер обмена без обязательных утилит (D-149) | РЕАЛИЗОВАН (DB-04) | 2026-12-22 |
+| 0101 | [0101.plan-lua-api.md](0101.plan-lua-api.md) | Lua API, todo и plan-mode (D-157) | В РАБОТЕ | 2026-12-22 |
 
 Файлы 0016–0048 заведены в каталоге `doc/ai/plans/` (история — git и `AGENT-LOG.md`).

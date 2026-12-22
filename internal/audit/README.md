@@ -53,7 +53,7 @@ const O_NOFOLLOW = syscall.O_NOFOLLOW
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<audit.go#L41-L53>)
+## func [DefaultDir](<audit.go#L42-L54>)
 
 DefaultDir returns the audit directory. WE_AUDIT_DIR overrides the default
 ~/.we/audit location (tests and isolated deployments).
@@ -63,7 +63,7 @@ func DefaultDir() string
 ```
 
 <a name="Digest"></a>
-## func [Digest](<audit.go#L64-L67>)
+## func [Digest](<audit.go#L65-L68>)
 
 Digest returns the SHA-256 hex digest of s.
 
@@ -72,7 +72,7 @@ func Digest(s string) string
 ```
 
 <a name="FilePath"></a>
-## func [FilePath](<audit.go#L56-L61>)
+## func [FilePath](<audit.go#L57-L62>)
 
 FilePath returns the journal path for dir (DefaultDir when empty).
 
@@ -81,7 +81,7 @@ func FilePath(dir string) string
 ```
 
 <a name="FormatEntry"></a>
-## func [FormatEntry](<audit.go#L220-L255>)
+## func [FormatEntry](<audit.go#L221-L256>)
 
 FormatEntry renders one entry as a compact single-line human record.
 
@@ -90,7 +90,7 @@ func FormatEntry(e Entry) string
 ```
 
 <a name="NormalizeArgs"></a>
-## func [NormalizeArgs](<audit.go#L71-L85>)
+## func [NormalizeArgs](<audit.go#L72-L86>)
 
 NormalizeArgs canonicalizes JSON tool arguments (sorted object keys, compact
 form) and returns a digest; invalid/non-JSON input is digested verbatim.
@@ -100,7 +100,7 @@ func NormalizeArgs(raw []byte) string
 ```
 
 <a name="RecordFile"></a>
-## func [RecordFile](<audit.go#L154-L164>)
+## func [RecordFile](<audit.go#L155-L165>)
 
 RecordFile appends a single entry without keeping the journal open.
 
@@ -109,7 +109,7 @@ func RecordFile(dir string, e Entry) error
 ```
 
 <a name="SortedKeys"></a>
-## func [SortedKeys](<audit.go#L258-L265>)
+## func [SortedKeys](<audit.go#L259-L266>)
 
 SortedKeys returns map keys in deterministic order (helper for tests/tools).
 
@@ -118,7 +118,7 @@ func SortedKeys(m map[string]any) []string
 ```
 
 <a name="Entry"></a>
-## type [Entry](<audit.go#L23-L37>)
+## type [Entry](<audit.go#L23-L38>)
 
 Entry is one normalized audit-journal record. It intentionally stores
 digests instead of raw tool arguments/resources so secrets never reach the
@@ -131,6 +131,7 @@ type Entry struct {
 	Session        string `json:"session,omitempty"`
 	Actor          string `json:"actor,omitempty"`
 	Tool           string `json:"tool,omitempty"`
+	CallIDDigest   string `json:"call_id_digest,omitempty"`
 	ResourceDigest string `json:"resource_digest,omitempty"`
 	ArgsDigest     string `json:"args_digest,omitempty"`
 	Workspace      string `json:"workspace_digest,omitempty"`
@@ -143,7 +144,7 @@ type Entry struct {
 ```
 
 <a name="Filter"></a>
-### func [Filter](<audit.go#L199-L217>)
+### func [Filter](<audit.go#L200-L218>)
 
 Filter selects entries by kind/tool/decision (empty means any) and limits
 the result to the most recent limit entries (0 means all).
@@ -153,7 +154,7 @@ func Filter(entries []Entry, kind, tool, decision string, limit int) []Entry
 ```
 
 <a name="Read"></a>
-### func [Read](<audit.go#L167-L195>)
+### func [Read](<audit.go#L168-L196>)
 
 Read returns all valid journal entries in append order.
 
@@ -162,7 +163,7 @@ func Read(dir string) ([]Entry, error)
 ```
 
 <a name="Recorder"></a>
-## type [Recorder](<audit.go#L88-L92>)
+## type [Recorder](<audit.go#L89-L93>)
 
 Recorder appends entries to the audit journal. It is safe for concurrent use.
 
@@ -175,7 +176,7 @@ type Recorder struct {
 ```
 
 <a name="Open"></a>
-### func [Open](<audit.go#L95-L107>)
+### func [Open](<audit.go#L96-L108>)
 
 Open opens (creating if needed) the audit journal in dir.
 
@@ -184,7 +185,7 @@ func Open(dir string) (*Recorder, error)
 ```
 
 <a name="Recorder.Close"></a>
-### func (*Recorder) [Close](<audit.go#L139-L151>)
+### func (*Recorder) [Close](<audit.go#L140-L152>)
 
 Close closes the journal file.
 
@@ -193,7 +194,7 @@ func (r *Recorder) Close() error
 ```
 
 <a name="Recorder.Path"></a>
-### func (*Recorder) [Path](<audit.go#L110-L115>)
+### func (*Recorder) [Path](<audit.go#L111-L116>)
 
 Path returns the journal file path.
 
@@ -202,7 +203,7 @@ func (r *Recorder) Path() string
 ```
 
 <a name="Recorder.Record"></a>
-### func (*Recorder) [Record](<audit.go#L118-L136>)
+### func (*Recorder) [Record](<audit.go#L119-L137>)
 
 Record appends one entry, filling time when empty.
 

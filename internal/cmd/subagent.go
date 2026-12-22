@@ -277,6 +277,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			RedactionApprover:          redApprover,
 			RedactionPolicyUpdate:      redactionPolicyUpdate(workDir),
 			Subagents:                  nested,
+			ToolFilters:                req.ToolFilters,
 			SubagentEvents:             forward,
 			SubagentIDPrefix:           idPrefix,
 			OnEvent:                    onEvent,

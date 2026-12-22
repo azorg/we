@@ -63,6 +63,7 @@ on top of this core in later slices.
 - [type SubagentInfo](#SubagentInfo)
 - [type SubagentRequest](#SubagentRequest)
 - [type SubagentRunner](#SubagentRunner)
+- [type ToolFilter](#ToolFilter)
 - [type Turn](#Turn)
 - [type TurnDecision](#TurnDecision)
 - [type Usage](#Usage)
@@ -105,7 +106,7 @@ var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive
 ```
 
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L453-L462>)
+## func [DirectoryCapability](<loop.go#L533-L542>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -115,7 +116,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L468-L505>)
+## func [DirectoryGrantPlan](<loop.go#L548-L585>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -266,7 +267,7 @@ func (a *Agent) Usage() Usage
 ```
 
 <a name="ApprovalDecision"></a>
-## type [ApprovalDecision](<interface.go#L213>)
+## type [ApprovalDecision](<interface.go#L219>)
 
 ApprovalDecision is the user's response to one approval request.
 
@@ -314,7 +315,7 @@ const (
 ```
 
 <a name="ApprovalRequest"></a>
-## type [ApprovalRequest](<interface.go#L216-L223>)
+## type [ApprovalRequest](<interface.go#L222-L232>)
 
 ApprovalRequest describes an action waiting for explicit user approval.
 
@@ -326,11 +327,14 @@ type ApprovalRequest struct {
 	Mode     PermissionMode
 	Input    string
 	Reason   string
+
+	// OnceOnly prevents offering or storing a persistent grant.
+	OnceOnly bool
 }
 ```
 
 <a name="Approver"></a>
-## type [Approver](<interface.go#L227-L229>)
+## type [Approver](<interface.go#L236-L238>)
 
 Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
 implement it; non-interactive runs pass nil (fail-closed).
@@ -538,7 +542,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L520-L523>)
+## type [Loop](<interface.go#L535-L538>)
 
 Loop is the agent-loop component contract.
 
@@ -562,7 +566,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L367-L517>)
+## type [Options](<interface.go#L379-L532>)
 
 Options configures one agent loop run.
 
@@ -618,6 +622,9 @@ type Options struct {
 	// context*, provider_*, tool_*, subagent_start/end); nil disables
 	// extension dispatch.
 	ExtensionEvent func(name string, payload map[string]any)
+
+	// ToolFilters are inherited by nested agent loops in registration order.
+	ToolFilters []ToolFilter
 
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
 	// may be nil (no rules configured).
@@ -852,7 +859,7 @@ func (p Pricing) HasTokenPricing() bool
 ```
 
 <a name="RedactionAction"></a>
-## type [RedactionAction](<interface.go#L232>)
+## type [RedactionAction](<interface.go#L241>)
 
 RedactionAction is the user's decision for redaction candidates.
 
@@ -874,7 +881,7 @@ const (
 ```
 
 <a name="RedactionApprover"></a>
-## type [RedactionApprover](<interface.go#L275-L277>)
+## type [RedactionApprover](<interface.go#L284-L286>)
 
 RedactionApprover asks the user how to handle redaction candidates.
 
@@ -885,7 +892,7 @@ type RedactionApprover interface {
 ```
 
 <a name="RedactionApproverFunc"></a>
-## type [RedactionApproverFunc](<interface.go#L280>)
+## type [RedactionApproverFunc](<interface.go#L289>)
 
 RedactionApproverFunc adapts a function to RedactionApprover.
 
@@ -894,7 +901,7 @@ type RedactionApproverFunc func(ctx context.Context, req RedactionRequest) (Reda
 ```
 
 <a name="RedactionApproverFunc.ApproveRedaction"></a>
-### func (RedactionApproverFunc) [ApproveRedaction](<interface.go#L283-L285>)
+### func (RedactionApproverFunc) [ApproveRedaction](<interface.go#L292-L294>)
 
 ApproveRedaction implements RedactionApprover.
 
@@ -903,7 +910,7 @@ func (f RedactionApproverFunc) ApproveRedaction(ctx context.Context, req Redacti
 ```
 
 <a name="RedactionCandidateSummary"></a>
-## type [RedactionCandidateSummary](<interface.go#L255-L259>)
+## type [RedactionCandidateSummary](<interface.go#L264-L268>)
 
 RedactionCandidateSummary describes one kind of redaction candidate without
 exposing its raw value. Previews holds masked hints (first/last rune with
@@ -918,7 +925,7 @@ type RedactionCandidateSummary struct {
 ```
 
 <a name="RedactionDecision"></a>
-## type [RedactionDecision](<interface.go#L269-L272>)
+## type [RedactionDecision](<interface.go#L278-L281>)
 
 RedactionDecision is the user's redaction menu answer.
 
@@ -930,7 +937,7 @@ type RedactionDecision struct {
 ```
 
 <a name="RedactionRequest"></a>
-## type [RedactionRequest](<interface.go#L263-L266>)
+## type [RedactionRequest](<interface.go#L272-L275>)
 
 RedactionRequest asks the user to decide how to handle redaction candidates
 before an outbound provider request.
@@ -943,7 +950,7 @@ type RedactionRequest struct {
 ```
 
 <a name="RedactionScope"></a>
-## type [RedactionScope](<interface.go#L242>)
+## type [RedactionScope](<interface.go#L251>)
 
 RedactionScope selects how long a redaction decision applies.
 
@@ -998,7 +1005,7 @@ func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 
 <a name="SkillCatalogEntry"></a>
-## type [SkillCatalogEntry](<interface.go#L355-L364>)
+## type [SkillCatalogEntry](<interface.go#L367-L376>)
 
 SkillCatalogEntry describes one skill advertised to the model in the
 system prompt <available_skills> catalog.
@@ -1017,7 +1024,7 @@ type SkillCatalogEntry struct {
 ```
 
 <a name="SubagentInfo"></a>
-## type [SubagentInfo](<interface.go#L289-L320>)
+## type [SubagentInfo](<interface.go#L298-L329>)
 
 SubagentInfo is a state snapshot of one subagent run, carried by
 subagent_start and subagent_end events (REQ-AGENT-005).
@@ -1058,12 +1065,15 @@ type SubagentInfo struct {
 ```
 
 <a name="SubagentRequest"></a>
-## type [SubagentRequest](<interface.go#L323-L348>)
+## type [SubagentRequest](<interface.go#L332-L360>)
 
 SubagentRequest asks a frontend runner to execute a subagent task.
 
 ```go
 type SubagentRequest struct {
+	// ToolFilters are inherited by nested agent loops in registration order.
+	ToolFilters []ToolFilter
+
 	// Role is the optional role name (agents/*.md).
 	Role string
 
@@ -1092,12 +1102,24 @@ type SubagentRequest struct {
 ```
 
 <a name="SubagentRunner"></a>
-## type [SubagentRunner](<interface.go#L351>)
+## type [SubagentRunner](<interface.go#L363>)
 
 SubagentRunner executes a subagent task (frontend wiring, model resolution).
 
 ```go
 type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, error)
+```
+
+<a name="ToolFilter"></a>
+## type [ToolFilter](<interface.go#L213-L216>)
+
+ToolFilter is a restrictive check on masked call metadata, not arguments.
+
+```go
+type ToolFilter struct {
+	Name  string
+	Check func(ctx context.Context, id, tool, resource string) string
+}
 ```
 
 <a name="Turn"></a>

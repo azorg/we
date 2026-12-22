@@ -21,9 +21,9 @@
 handoff/память, git, model-router, правила/контекст, статус/стоимость,
 OAuth-провайдеры).
 
-- [ ] **NOW Результат хуков.** `tool_call` → разрешить/спросить/заблокировать
-  (`{block, reason}`/`{ask}`), `input`/`context`/`session_before_compact` →
-  правка/дополнение; мост в `core.BeforeToolCall` и контекст; `SPEC`/ADR.
+- [x] **DONE 2026-12-22** Фильтр `tool_call_before`: `block`/`ask`/`pass`
+  перед исполнением (`ADR-0046`, `D-159`); `tool_call` остаётся уведомлением.
+- [ ] **NOW Результат хуков.** Правка `input`/`context`/`session_before_compact`.
 - [ ] **NOW Манифест и параметры.** Схема `config` (`get/set/schema`,
   значения по умолчанию, валидация) и реальный
   `permissions.limits.timeout-seconds` (сейчас только глобальный таймаут).
@@ -114,5 +114,6 @@ OAuth-провайдеры).
 - **DONE 2026-12-22** `CODING-STANDARD.md` 0.3 (`interface.go` только для
   компонента), аудит Go-стандарта (`tools/blanklines`), стандарт Lua в
   `doc/manual/extensions.*`; закреплён этот `ROADMAP.md` (`D-157`).
+- **DONE 2026-12-22** Lua: одноразовое подтверждение и запрет инструментов (`ADR-0046`).
 - **NEXT 2026-12-22+** этапы 1–2: Lua API для популярных расширений, затем
   `plan-mode`; далее этап 3 (`LATER`) по мере возможности.

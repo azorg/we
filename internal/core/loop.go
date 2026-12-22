@@ -266,7 +266,7 @@ func executeAuthorizedTool(ctx context.Context, opts Options, reg *tools.Registr
 func newSubagentRequest(opts Options, role, model, prompt string, nextSubagent func() (string, func(Event))) SubagentRequest {
 	req := SubagentRequest{
 		Role: role, Model: model, Prompt: prompt, ParentModel: opts.Model,
-		ReportUsage: opts.SubagentUsage,
+		ReportUsage: opts.SubagentUsage, ToolFilters: opts.ToolFilters,
 	}
 	if nextSubagent != nil {
 		req.ID, req.Emit = nextSubagent()
@@ -310,6 +310,7 @@ func recordToolAudit(opts Options, call llm.ContentBlock, resource string, out a
 		Session:        opts.SessionID,
 		Actor:          actor,
 		Tool:           call.Name,
+		CallIDDigest:   audit.Digest(call.ID),
 		ResourceDigest: audit.Digest(strings.TrimSpace(resource)),
 		ArgsDigest:     audit.NormalizeArgs(call.Input),
 		Workspace:      audit.Digest(opts.WorkDir),
@@ -343,6 +344,26 @@ func authorizeToolDetailed(ctx context.Context, opts Options, reg *tools.Registr
 			return authOutcome{policy: tools.StrictPolicy(), denial: "permission denied: " + err.Error(), rule: "managed-hook", approver: "managed", code: "managed_hook_denied"}
 		}
 	}
+	base := baseAuthorization(opts, call, resource)
+	if base.denial != "" {
+		return base
+	}
+	if len(opts.ToolFilters) > 0 {
+		if reg != nil && !(call.Name == "agent" && opts.Subagents != nil) {
+			if _, ok := reg.Get(call.Name); !ok {
+				return authOutcome{denial: "permission denied: unknown tool", code: "unknown_tool"}
+			}
+		}
+		return filterAuthorization(ctx, opts, call, resource, base)
+	}
+	if base.allowed {
+		return base
+	}
+	return askApprovalDetailed(ctx, opts, call, resource)
+}
+
+// baseAuthorization defers any prompt until all filters have run.
+func baseAuthorization(opts Options, call llm.ContentBlock, resource string) authOutcome {
 	if opts.Mode == PermissionFullAccess {
 		return authOutcome{allowed: true, policy: tools.AllowAllPolicy(), rule: "mode:full-access", approver: "full-access"}
 	}
@@ -355,14 +376,73 @@ func authorizeToolDetailed(ctx context.Context, opts Options, reg *tools.Registr
 			case perm.Allow:
 				return authOutcome{allowed: true, policy: tools.ApprovedPolicy(), rule: rule.Source, approver: "rule"}
 			case perm.Ask:
-				return askApprovalDetailed(ctx, opts, call, resource)
+				return authOutcome{}
 			}
 		}
 	}
 	if modeAllows(opts.Mode, call.Name) {
 		return authOutcome{allowed: true, policy: tools.StrictPolicy(), rule: "mode:" + string(opts.Mode), approver: "mode"}
 	}
-	return askApprovalDetailed(ctx, opts, call, resource)
+	return authOutcome{}
+}
+
+// filterAuthorization never promotes an already allowed call to a wider policy.
+func filterAuthorization(ctx context.Context, opts Options, call llm.ContentBlock, resource string, base authOutcome) authOutcome {
+	mask := opts.Redaction
+	if !mask.Enabled() {
+		mask = redact.NewDefault()
+	}
+	id, name, target := mask.Mask(call.ID), mask.Mask(call.Name), mask.Mask(resource)
+	ask := ""
+	for _, filter := range opts.ToolFilters {
+		action := checkFilter(ctx, filter, id, name, target)
+		if ctx.Err() != nil {
+			action = ""
+		}
+		switch action {
+		case "pass":
+		case "ask":
+			if ask == "" {
+				ask = filter.Name
+			}
+		case "block":
+			return filterDenial(filter.Name, "filter_blocked")
+		default:
+			return filterDenial(filter.Name, "filter_failed")
+		}
+	}
+	if ask == "" {
+		if base.allowed {
+			return base
+		}
+		return askApprovalDetailed(ctx, opts, call, resource)
+	}
+	if opts.Approver == nil {
+		return filterDenial(ask, "filter_approval_required")
+	}
+	decision, err := opts.Approver.Approve(ctx, ApprovalRequest{Tool: call.Name, Resource: resource, Input: string(call.Input), WorkDir: opts.WorkDir, Mode: opts.Mode, Reason: ask, OnceOnly: true})
+	if err != nil || ctx.Err() != nil || decision != ApprovalOnce {
+		return filterDenial(ask, "filter_approval_denied")
+	}
+	if !base.allowed {
+		base.policy = tools.ApprovedPolicy()
+	}
+	base.allowed = true
+	base.rule = "filter:" + ask
+	base.approver = "user"
+	return base
+}
+
+func checkFilter(ctx context.Context, f ToolFilter, id, name, target string) string {
+	defer func() { _ = recover() }()
+	if f.Name == "" || ctx.Err() != nil {
+		return ""
+	}
+	return f.Check(ctx, id, name, target)
+}
+
+func filterDenial(name, code string) authOutcome {
+	return authOutcome{denial: "permission denied: " + code, rule: "filter:" + name, approver: "filter", code: code}
 }
 
 func askApprovalDetailed(ctx context.Context, opts Options, call llm.ContentBlock, resource string) authOutcome {

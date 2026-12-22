@@ -36,6 +36,10 @@ const (
 )
     Default extension runtime and manifest values.
 
+const ToolFilterHook = "tool_call_before"
+    ToolFilterHook is reserved for synchronous authorization, not event
+    delivery.
+
 
 FUNCTIONS
 
@@ -54,6 +58,9 @@ func ExtensionEnabled(dir, name string, enabled, disabled []string) bool
 func GenerateSigningKey() (privPEM, pubPEM []byte, fingerprint string, err error)
     GenerateSigningKey creates an Ed25519 private/public key pair in PEM form
     and returns the SHA-256 fingerprint of the public key.
+
+func HasToolFilter(m Manifest) bool
+    HasToolFilter reports explicit manifest opt-in, independent of register().
 
 func InspectPack(packPath, trustedKeysDir string) (Manifest, PackMeta, error)
     InspectPack verifies pack checksums/signature, parses the manifest,
@@ -239,6 +246,10 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
     Event invokes registered event handlers and event(name, payload) if present.
     Handler errors are collected without preventing remaining handlers from
     running.
+
+func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource string) string
+    FilterToolCall runs the decision function under the VM lock. An empty action
+    means failure; VM diagnostics never become tool results.
 
 func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]any) (json.RawMessage, error)
     Invoke calls invoke(name, arguments) and returns its JSON-encoded result.

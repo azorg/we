@@ -546,6 +546,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Pricing:                    pricingFromModel(resolved.ModelConfig),
 			Thinking:                   effectiveThinking,
 			OnEvent:                    wrappedEvent,
+			ToolFilters:                extRes.filters,
 			ExtensionEvent:             extensionEvent,
 			Attachments:                attachments,
 			ModelInput:                 resolved.ModelConfig.Input,

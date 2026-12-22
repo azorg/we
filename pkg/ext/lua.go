@@ -118,6 +118,60 @@ type LuaRuntime struct {
 	storage             map[string]any
 }
 
+// HasToolFilter reports explicit manifest opt-in, independent of register().
+func HasToolFilter(m Manifest) bool {
+	for _, v := range ManifestProvides(m, "hooks") {
+		if entry, ok := v.(map[string]any); ok {
+			v = entry["name"]
+		}
+		if s, ok := v.(string); ok && strings.TrimSpace(s) == ToolFilterHook {
+			return true
+		}
+	}
+	return false
+}
+
+// FilterToolCall runs the decision function under the VM lock. An empty
+// action means failure; VM diagnostics never become tool results.
+func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource string) string {
+	ctx, cancel := context.WithTimeout(ctx, r.opts.Timeout)
+	defer cancel()
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.L == nil || ctx.Err() != nil {
+		return ""
+	}
+	fn, ok := r.L.G.Global.RawGetString(ToolFilterHook).(*lua.LFunction)
+	if !ok {
+		return ""
+	}
+	call := r.L.NewTable()
+	call.RawSetString("id", lua.LString(id))
+	call.RawSetString("tool", lua.LString(tool))
+	call.RawSetString("resource", lua.LString(resource))
+	// The host prompts only after all VMs have released their locks.
+	ui := r.opts.UI
+	r.opts.UI = nil
+	defer func() { r.opts.UI = ui }()
+	v, err := r.callFunction(ctx, fn, []lua.LValue{call}, 1)
+	result, ok := v.(*lua.LTable)
+	if err != nil || !ok || ctx.Err() != nil {
+		return ""
+	}
+	key, value := result.Next(lua.LNil)
+	if key != lua.LString("action") {
+		return ""
+	}
+	if next, _ := result.Next(key); next != lua.LNil {
+		return ""
+	}
+	switch value {
+	case lua.LString("pass"), lua.LString("ask"), lua.LString("block"):
+		return value.String()
+	}
+	return ""
+}
+
 // StartLua launches a Lua extension from its manifest entry.
 func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 	if ds := Validate(m); len(ds) > 0 {
@@ -211,6 +265,13 @@ func (r *LuaRuntime) init(ctx context.Context) error {
 	if err := r.runProtected(ctx, string(data), "init"); err != nil {
 		L.Close()
 		return err
+	}
+	if HasToolFilter(r.man) {
+		if _, ok := L.G.Global.RawGetString(ToolFilterHook).(*lua.LFunction); !ok {
+			L.Close()
+			r.L = nil
+			return errors.New("lua: missing tool_call_before function")
+		}
 	}
 	return nil
 }

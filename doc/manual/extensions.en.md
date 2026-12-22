@@ -567,6 +567,29 @@ for structured diagnostics.
 
 ### Events and hooks
 
+To enable a Lua filter, declare `provides: {hooks: [tool_call_before]}` in the
+manifest and define a global function in the entry script. This is not an
+`on` or `event` subscription: `tool_call` remains a notification. The function
+receives a masked copy of `id`, `tool` and `resource`, without arguments.
+Some tools have an empty resource. Do not assume that makes a call safe.
+
+```lua
+---Ask the host before a shell command. Do not prompt from the filter.
+---@param call table Masked id, tool and resource; no input arguments.
+---@return table Restriction applied by the host.
+function tool_call_before(call)
+  return {action = call.tool == "bash" and "ask" or "pass"}
+end
+```
+
+Return only `action`: `pass` grants no rights, `ask` requests one confirmation
+(in the TUI `1` allows once, `d` or Esc denies), and `block` denies the call.
+A denial takes priority over a prompt even in `full-access`. Filters run in
+load order until the first denial. The filter cannot call the UI. Without an
+approver (CLI/RPC), `ask` denies the call, as do errors, timeouts and invalid
+responses. Failure to load a declared filter stops startup. This restricts
+agent tools; it is not a sandbox for the extension itself.
+
 Extensions advertise hook names in `register()` (`hooks` array for Lua, or
 manifest `provides.hooks`). Supported events are:
 

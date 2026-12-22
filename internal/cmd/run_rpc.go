@@ -28,6 +28,7 @@ import (
 // `we run --mode rpc`. Commands arrive on stdin; responses and prompt events
 // are written to stdout as JSONL with request correlation via `id`.
 type rpcSession struct {
+	filters                    []core.ToolFilter
 	ctx                        context.Context
 	streams                    IO
 	out                        *jsonEventWriter
@@ -226,6 +227,7 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			Pricing:                    s.pricing,
 			Thinking:                   s.thinking,
 			OnEvent:                    onEvent,
+			ToolFilters:                s.filters,
 			ExtensionEvent:             extensionEvent,
 			Audit:                      s.audit,
 			AuditActor:                 "main",

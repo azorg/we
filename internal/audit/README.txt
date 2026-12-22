@@ -52,6 +52,7 @@ type Entry struct {
 	Session        string `json:"session,omitempty"`
 	Actor          string `json:"actor,omitempty"`
 	Tool           string `json:"tool,omitempty"`
+	CallIDDigest   string `json:"call_id_digest,omitempty"`
 	ResourceDigest string `json:"resource_digest,omitempty"`
 	ArgsDigest     string `json:"args_digest,omitempty"`
 	Workspace      string `json:"workspace_digest,omitempty"`

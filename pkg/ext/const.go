@@ -2,6 +2,9 @@
 
 package ext
 
+// ToolFilterHook is reserved for synchronous authorization, not event delivery.
+const ToolFilterHook = "tool_call_before"
+
 // Immutable extension contract, filesystem and sandbox constants.
 const (
 	// ManifestFileName is the default extension manifest filename.

@@ -530,7 +530,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			rpcHistory = sess.Messages
 		}
 		rs := &rpcSession{
-			ctx: sigCtx, streams: streams, model: resolved.Model, modelRef: resolved.Ref,
+			filters: extRes.filters,
+			ctx:     sigCtx, streams: streams, model: resolved.Model, modelRef: resolved.Ref,
 			workDir: workDir, maxTokens: maxTokens, maxSteps: maxSteps, mode: permMode,
 			client: client, registry: registry, permissions: permSvc,
 			redaction: redaction, subagents: subagents, sess: sess, store: store,
@@ -608,6 +609,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		Pricing:                    pricingFromModel(resolved.ModelConfig),
 		Thinking:                   thinking,
 		OnEvent:                    onEvent,
+		ToolFilters:                extRes.filters,
 		ExtensionEvent:             extensionEvent,
 		Attachments:                attachments,
 		ModelInput:                 resolved.ModelConfig.Input,

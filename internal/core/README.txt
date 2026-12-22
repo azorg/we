@@ -129,6 +129,9 @@ type ApprovalRequest struct {
 	Mode     PermissionMode
 	Input    string
 	Reason   string
+
+	// OnceOnly prevents offering or storing a persistent grant.
+	OnceOnly bool
 }
     ApprovalRequest describes an action waiting for explicit user approval.
 
@@ -344,6 +347,9 @@ type Options struct {
 	// context*, provider_*, tool_*, subagent_start/end); nil disables
 	// extension dispatch.
 	ExtensionEvent func(name string, payload map[string]any)
+
+	// ToolFilters are inherited by nested agent loops in registration order.
+	ToolFilters []ToolFilter
 
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
 	// may be nil (no rules configured).
@@ -645,6 +651,9 @@ type SubagentInfo struct {
     subagent_start and subagent_end events (REQ-AGENT-005).
 
 type SubagentRequest struct {
+	// ToolFilters are inherited by nested agent loops in registration order.
+	ToolFilters []ToolFilter
+
 	// Role is the optional role name (agents/*.md).
 	Role string
 
@@ -674,6 +683,12 @@ type SubagentRequest struct {
 
 type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, error)
     SubagentRunner executes a subagent task (frontend wiring, model resolution).
+
+type ToolFilter struct {
+	Name  string
+	Check func(ctx context.Context, id, tool, resource string) string
+}
+    ToolFilter is a restrictive check on masked call metadata, not arguments.
 
 type Turn struct {
 	// Assistant is the masked assistant message stored in history.

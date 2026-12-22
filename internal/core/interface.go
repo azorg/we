@@ -209,6 +209,12 @@ type MessagesClient interface {
 	Messages(ctx context.Context, req llm.Request) (*llm.Response, error)
 }
 
+// ToolFilter is a restrictive check on masked call metadata, not arguments.
+type ToolFilter struct {
+	Name  string
+	Check func(ctx context.Context, id, tool, resource string) string
+}
+
 // ApprovalDecision is the user's response to one approval request.
 type ApprovalDecision string
 
@@ -220,6 +226,9 @@ type ApprovalRequest struct {
 	Mode     PermissionMode
 	Input    string
 	Reason   string
+
+	// OnceOnly prevents offering or storing a persistent grant.
+	OnceOnly bool
 }
 
 // Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
@@ -321,6 +330,9 @@ type SubagentInfo struct {
 
 // SubagentRequest asks a frontend runner to execute a subagent task.
 type SubagentRequest struct {
+	// ToolFilters are inherited by nested agent loops in registration order.
+	ToolFilters []ToolFilter
+
 	// Role is the optional role name (agents/*.md).
 	Role string
 
@@ -415,6 +427,9 @@ type Options struct {
 	// context*, provider_*, tool_*, subagent_start/end); nil disables
 	// extension dispatch.
 	ExtensionEvent func(name string, payload map[string]any)
+
+	// ToolFilters are inherited by nested agent loops in registration order.
+	ToolFilters []ToolFilter
 
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
 	// may be nil (no rules configured).
