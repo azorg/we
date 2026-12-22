@@ -525,9 +525,12 @@ end
 Песочница: доступны только безопасные библиотеки `string`, `table`,
 `math`, `coroutine`, `json.encode`/`json.decode`, `we.log`,
 `we.permission(name)`; `os`, `io`, `require`, `dofile`, `loadfile`,
-`load`, `loadstring`, `module` и `collectgarbage` удалены. Таймаут
-вызова по умолчанию 5 секунд (`permissions.limits.timeout-seconds`),
-размер скрипта и результата — до 1 MiB, логов — до 200 строк; диалоги
+`load`, `loadstring`, `module` и `collectgarbage` удалены. Хост по умолчанию даёт
+5 секунд на вызов. В манифесте Lua можно сократить это время через
+`permissions.limits.timeout-seconds` (целое положительное число секунд).
+`ctx.timeout_ms` показывает меньший лимит; более ранний срок вызывающей
+стороны сохраняется. Для долгой задачи увеличьте `limits.extension-timeout-seconds`
+в настройках хоста и уберите или увеличьте лимит манифеста. Размер скрипта и результата — до 1 MiB, логов — до 200 строк; диалоги
 `we.ui.*` доступны только при активном TUI.
 
 Проверка и вызов:

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"os/exec"
@@ -172,6 +173,45 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 	return ""
 }
 
+// luaManifestTimeout accepts whole seconds from YAML or JSON. Zero means absent.
+func luaManifestTimeout(m Manifest) (time.Duration, bool) {
+	raw, present := m.Permissions["limits"]
+	if !present {
+		return 0, true
+	}
+	limits, ok := raw.(map[string]any)
+	if !ok {
+		return 0, false
+	}
+	value, present := limits["timeout-seconds"]
+	if !present {
+		return 0, true
+	}
+	var seconds int64
+	switch n := value.(type) {
+	case int:
+		seconds = int64(n)
+	case int64:
+		seconds = n
+	case uint64:
+		if n > math.MaxInt64 {
+			return 0, false
+		}
+		seconds = int64(n)
+	case float64:
+		if n != math.Trunc(n) || n > float64(math.MaxInt64/int64(time.Second)) || n <= 0 {
+			return 0, false
+		}
+		seconds = int64(n)
+	default:
+		return 0, false
+	}
+	if seconds <= 0 || seconds > math.MaxInt64/int64(time.Second) {
+		return 0, false
+	}
+	return time.Duration(seconds) * time.Second, true
+}
+
 // StartLua launches a Lua extension from its manifest entry.
 func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 	if ds := Validate(m); len(ds) > 0 {
@@ -185,6 +225,9 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 	}
 	if opts.Timeout <= 0 {
 		opts.Timeout = DefaultTimeout
+	}
+	if limit, _ := luaManifestTimeout(m); limit > 0 {
+		opts.Timeout = min(opts.Timeout, limit)
 	}
 	if opts.MaxScriptBytes <= 0 {
 		opts.MaxScriptBytes = DefaultMaxScriptBytes
@@ -412,7 +455,7 @@ func (r *LuaRuntime) installAPI() {
 				L.RaiseError("net.request: unavailable")
 				return 0
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), r.opts.Timeout)
+			ctx, cancel := context.WithTimeout(r.L.Context(), r.opts.Timeout)
 			defer cancel()
 			v, err := r.opts.Capabilities.NetRequest(ctx, method, rawURL, opts)
 			if err != nil {
@@ -437,7 +480,7 @@ func (r *LuaRuntime) installAPI() {
 				L.RaiseError("model.complete: unavailable")
 				return 0
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), r.opts.Timeout)
+			ctx, cancel := context.WithTimeout(r.L.Context(), r.opts.Timeout)
 			defer cancel()
 			v, err := r.opts.Capabilities.ModelComplete(ctx, messages, opts)
 			if err != nil {
@@ -465,7 +508,7 @@ func (r *LuaRuntime) installAPI() {
 				L.RaiseError("agent.spawn: unavailable")
 				return 0
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), r.opts.Timeout)
+			ctx, cancel := context.WithTimeout(r.L.Context(), r.opts.Timeout)
 			defer cancel()
 			v, err := r.opts.Capabilities.AgentSpawn(ctx, role, prompt, opts)
 			if err != nil {
@@ -838,7 +881,7 @@ func (r *LuaRuntime) installAPI() {
 					}
 				}
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), r.opts.Timeout)
+			ctx, cancel := context.WithTimeout(r.L.Context(), r.opts.Timeout)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, cmdName, args...)
 			cmd.Dir = r.workDir()
@@ -915,7 +958,7 @@ func (r *LuaRuntime) installAPI() {
 					}
 				}
 			}
-			out, err := r.opts.UI.Select(context.Background(), title, options)
+			out, err := r.opts.UI.Select(r.L.Context(), title, options)
 			if err != nil {
 				L.RaiseError("ui.select: %v", err)
 				return 0
@@ -928,7 +971,7 @@ func (r *LuaRuntime) installAPI() {
 				L.RaiseError("ui unavailable")
 				return 0
 			}
-			ok, err := r.opts.UI.Confirm(context.Background(), L.CheckString(1))
+			ok, err := r.opts.UI.Confirm(r.L.Context(), L.CheckString(1))
 			if err != nil {
 				L.RaiseError("ui.confirm: %v", err)
 				return 0
@@ -946,7 +989,7 @@ func (r *LuaRuntime) installAPI() {
 			if L.GetTop() >= 2 {
 				def = L.OptString(2, "")
 			}
-			out, err := r.opts.UI.Input(context.Background(), title, def)
+			out, err := r.opts.UI.Input(r.L.Context(), title, def)
 			if err != nil {
 				L.RaiseError("ui.input: %v", err)
 				return 0
@@ -969,9 +1012,9 @@ func (r *LuaRuntime) installAPI() {
 			if eu, ok := r.opts.UI.(interface {
 				Editor(context.Context, string, string) (string, error)
 			}); ok {
-				out, err = eu.Editor(context.Background(), title, def)
+				out, err = eu.Editor(r.L.Context(), title, def)
 			} else {
-				out, err = r.opts.UI.Input(context.Background(), title, def)
+				out, err = r.opts.UI.Input(r.L.Context(), title, def)
 			}
 			if err != nil {
 				L.RaiseError("ui.editor: %v", err)

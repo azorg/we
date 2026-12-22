@@ -109,6 +109,11 @@ func Validate(m Manifest) []Diagnostic {
 			}
 		}
 	}
+	if rt == "lua" {
+		if _, ok := luaManifestTimeout(m); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions.limits.timeout-seconds", Message: "expected a positive whole number of seconds within the duration range"})
+		}
+	}
 	ds = append(ds, validateProvides(m.Provides)...)
 	ds = append(ds, validateFlags(m.Flags)...)
 	return ds

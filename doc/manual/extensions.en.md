@@ -518,8 +518,11 @@ end
 Sandbox: only the safe `string`, `table`, `math`, `coroutine` libraries,
 `json.encode`/`json.decode`, `we.log`, `we.permission(name)` are available;
 `os`, `io`, `require`, `dofile`, `loadfile`, `load`, `loadstring`, `module`
-and `collectgarbage` are removed. The default call timeout is 5 seconds
-(`permissions.limits.timeout-seconds`), the script and result size are capped
+and `collectgarbage` are removed. The host defaults to 5 seconds per call. A Lua manifest can lower this
+limit with `permissions.limits.timeout-seconds` (positive whole seconds).
+`ctx.timeout_ms` reports the smaller limit; an earlier caller deadline still
+applies. For a longer task, raise `limits.extension-timeout-seconds` in the
+host configuration and omit or raise the manifest limit. Script and result sizes are capped
 at 1 MiB, logs at 200 lines; `we.ui.*` dialogs are available only in an
 active TUI.
 

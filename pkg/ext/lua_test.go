@@ -371,4 +371,75 @@ end
 	}
 }
 
+func TestLuaManifestTimeout(t *testing.T) {
+	dir, m := makeLuaExt(t, `function invoke() return ctx.timeout_ms end`)
+	for _, format := range []string{"yaml", "json"} {
+		path := filepath.Join(dir, "manifest."+format)
+		data := `name: demo
+version: 1.0.0
+api_version: "1"
+runtime: lua
+entry: main.lua
+description: Timeout
+permissions:
+  limits:
+    timeout-seconds: 1
+`
+		if format == "json" {
+			data = `{"name":"demo","version":"1.0.0","api_version":"1","runtime":"lua","entry":"main.lua","description":"Timeout","permissions":{"limits":{"timeout-seconds":1}}}`
+		}
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		manifest, err := LoadManifest(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for host, want := range map[time.Duration]string{0: "1000", 2 * time.Second: "1000", 500 * time.Millisecond: "500"} {
+			rt, err := StartLua(dir, manifest, LuaOptions{Timeout: host})
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := rt.Invoke(context.Background(), "limit", nil)
+			rt.Close()
+			if err != nil || string(raw) != want {
+				t.Errorf("%s host %v: got %s, %v; want %s", format, host, raw, err, want)
+			}
+		}
+	}
+	for _, value := range []any{nil, false, "2", 0, -1, 1.1, 1e20, uint64(1) << 63} {
+		m.Permissions["limits"] = map[string]any{"timeout-seconds": value}
+		if len(Validate(m)) == 0 {
+			t.Errorf("accepted timeout %v", value)
+		}
+		if rt, err := StartLua(dir, m, LuaOptions{}); err == nil {
+			rt.Close()
+			t.Errorf("started with timeout %v", value)
+		}
+	}
+}
+
+func TestLuaNetworkInheritsCancellation(t *testing.T) {
+	dir, m := makeLuaExt(t, `function invoke() return we.net.request("GET", "https://example.com") end`)
+	parent, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	called := false
+	caps := LuaCapabilities{NetRequest: func(ctx context.Context, method, url string, opts map[string]any) (any, error) {
+		called = true
+		cancel()
+		if ctx.Err() == nil {
+			t.Error("request detached from the Lua invocation")
+		}
+		return nil, context.Canceled
+	}}
+	rt, err := StartLua(dir, m, LuaOptions{Capabilities: caps})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	if _, err := rt.Invoke(parent, "fetch", nil); err == nil || !called {
+		t.Fatalf("called=%v err=%v", called, err)
+	}
+}
+
 // EOF: "lua_test.go"
