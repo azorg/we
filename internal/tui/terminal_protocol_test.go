@@ -4,6 +4,8 @@ package tui
 
 import (
 	"context"
+	"io"
+	"os"
 	"strings"
 	"testing"
 )
@@ -62,6 +64,60 @@ func TestLateKittyReplyEnablesKeyProtocol(t *testing.T) {
 	s.dispatchEscape(context.Background(), "?7u", 0, nil)
 	if !s.kittyKeys {
 		t.Fatal("late Kitty reply must enable the keyboard protocol")
+	}
+}
+
+// TestLateKittyReplyDisablesModifyOtherKeys covers a Kitty capability reply
+// that arrives after the startup capability window: the modifyOtherKeys
+// fallback enabled at startup must be switched off when the Kitty protocol is
+// switched on, otherwise the terminal keeps the modified keyboard mode after
+// the TUI exits (Ctrl+L and other Ctrl keys stop working in the shell).
+func TestLateKittyReplyDisablesModifyOtherKeys(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "rawout")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	s := &session{rawOut: f, modifyOtherKeys: true}
+	s.enableLateKeyProtocol()
+	if !s.kittyKeys || s.modifyOtherKeys {
+		t.Fatalf("protocol state after late reply: kitty=%v modifyOtherKeys=%v, want true/false", s.kittyKeys, s.modifyOtherKeys)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(data)
+	off := strings.Index(got, KeyProtocolDisable(false))
+	on := strings.Index(got, KeyProtocolEnable(true))
+	if off < 0 || on < 0 {
+		t.Fatalf("late reply must disable modifyOtherKeys and enable Kitty, got %q", got)
+	}
+	if off > on {
+		t.Fatalf("modifyOtherKeys must be disabled before Kitty is enabled, got %q", got)
+	}
+}
+
+// TestKeyProtocolDisableCoversEveryEnabledProtocol checks that teardown resets
+// each keyboard protocol the session enabled.
+func TestKeyProtocolDisableCoversEveryEnabledProtocol(t *testing.T) {
+	cases := []struct {
+		name string
+		s    session
+		want string
+	}{
+		{"none", session{}, ""},
+		{"kitty", session{kittyKeys: true}, KeyProtocolDisable(true)},
+		{"modifyOtherKeys", session{modifyOtherKeys: true}, KeyProtocolDisable(false)},
+		{"both", session{kittyKeys: true, modifyOtherKeys: true}, KeyProtocolDisable(true) + KeyProtocolDisable(false)},
+	}
+	for _, tc := range cases {
+		if got := tc.s.keyProtocolDisable(); got != tc.want {
+			t.Errorf("%s: keyProtocolDisable() = %q, want %q", tc.name, got, tc.want)
+		}
 	}
 }
 

@@ -65,6 +65,7 @@ type session struct {
 	rawReader             *bufio.Reader
 	lineReader            *bufio.Reader
 	kittyKeys             bool
+	modifyOtherKeys       bool
 	terminalPalette       TerminalPalette
 	imageCell             ImageCellSize
 	imageEscapes          map[imageEscapeKey]string
@@ -1978,7 +1979,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		writeTerminalQuiet(out, "\x1b[?25h\x1b[?2004h")
 	}
 	defer func() {
-		writeTerminalQuiet(out, KeyProtocolDisable(s.kittyKeys))
+		writeTerminalQuiet(out, s.keyProtocolDisable())
 		writeTerminalQuiet(out, "\x1b[?2004l")
 		if s.mouse && !regular {
 			writeTerminalQuiet(out, "\x1b[?1006l\x1b[?1000l")

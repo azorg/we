@@ -190,7 +190,15 @@ def main():
         if images is not None:
             print(f"tui-pty-check: FAIL: {images}")
             return 1
-        print("tui-pty-check: ok (start/help/keys/config tree/model picker/redaction/option forms/resize/slow-reader/inline-images/quit)")
+        keys = keyboard_protocol_check(os.path.abspath(args.bin), tmp)
+        if keys is not None:
+            print(f"tui-pty-check: FAIL: {keys}")
+            return 1
+        sigs = signal_restore_check(os.path.abspath(args.bin), tmp)
+        if sigs is not None:
+            print(f"tui-pty-check: FAIL: {sigs}")
+            return 1
+        print("tui-pty-check: ok (start/help/keys/config tree/model picker/redaction/option forms/resize/slow-reader/inline-images/keyboard-protocol/signals/quit)")
         return 0
     finally:
         try:
@@ -446,6 +454,201 @@ def image_escape_check(bin_path, tmp):
                 return f"inline images ({name}): process did not exit on /quit"
             if rc != 0:
                 return f"inline images ({name}): exit code {rc}"
+        finally:
+            try:
+                if proc.poll() is None:
+                    proc.kill()
+            except Exception:
+                pass
+            try:
+                os.close(master)
+            except OSError:
+                pass
+    return None
+
+
+def keyboard_protocol_check(bin_path, tmp):
+    """Keyboard protocol cleanup on a slow terminal link.
+
+    The capability replies (Kitty flags and DA1) are delivered 200 ms late, as
+    on a slow SSH line, so the Kitty reply arrives after the startup window and
+    the TUI switches from the modifyOtherKeys fallback to the Kitty protocol at
+    runtime. On exit every enabled keyboard protocol must be reset and the tty
+    termios restored; otherwise the shell keeps the modified keyboard mode and
+    Ctrl+L (clear screen) stops working until `reset`. Returns None on PASS or
+    a failure message.
+    """
+    agent_dir = os.path.join(tmp, "agent-keys")
+    sessions_dir = os.path.join(tmp, "sessions-keys")
+    ws = os.path.join(tmp, "ws-keys")
+    for d in (agent_dir, sessions_dir, ws):
+        os.makedirs(d, exist_ok=True)
+    with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+        f.write("default-model: local/m\nproviders:\n  local:\n    api: ollama\n"
+                "    base-url: http://127.0.0.1:1\n    models:\n      m: {}\n")
+    master, slave = pty.openpty()
+    fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+    before = termios.tcgetattr(slave)
+    env = os.environ.copy()
+    env.update({
+        "TERM": "xterm-256color",
+        "WE_AGENT_DIR": agent_dir,
+        "WE_SESSION_DIR": sessions_dir,
+        "NO_COLOR": "1",
+    })
+    env.pop("WE_PROVIDER", None)
+    env.pop("WE_MODEL", None)
+    env.pop("TMUX", None)
+    proc = subprocess.Popen(
+        [bin_path, "tui", "--no-approve"],
+        stdin=slave, stdout=slave, stderr=slave, cwd=ws,
+        env=env, close_fds=True, preexec_fn=os.setsid,
+    )
+    os.close(slave)
+    buf = bytearray()
+    pending = []
+    replied = set()
+
+    def pump(needle=None, timeout=8.0):
+        """Drain the pty, delivering delayed capability replies."""
+        end = time.time() + timeout
+        while time.time() < end:
+            while pending and pending[0][0] <= time.time():
+                os.write(master, pending.pop(0)[1])
+            r, _, _ = select.select([master], [], [], 0.05)
+            if r:
+                try:
+                    data = os.read(master, 65536)
+                except OSError:
+                    data = b""
+                if data:
+                    buf.extend(data)
+                    if b"\x1b[?u" in data and "kitty" not in replied:
+                        replied.add("kitty")
+                        pending.append((time.time() + 0.2, b"\x1b[?0u"))
+                    if b"\x1b[c" in data and "da1" not in replied:
+                        replied.add("da1")
+                        pending.append((time.time() + 0.2, b"\x1b[?62;22c"))
+            if needle is not None and needle in buf:
+                return True
+            if proc.poll() is not None and not pending and not r:
+                return needle is None or needle in buf
+        return needle is None or (needle is not None and needle in buf)
+
+    try:
+        if not pump(b"dir:", 20):
+            return "keyboard protocol: startup footer not rendered"
+        # Let the delayed replies reach the TUI and switch the protocol.
+        pump(timeout=1.0)
+        data = bytes(buf)
+        if b"\x1b[>4;2m" not in data:
+            return "keyboard protocol: modifyOtherKeys fallback was not enabled at startup"
+        if b"\x1b[>7u" not in data:
+            return "keyboard protocol: late Kitty reply did not enable the Kitty protocol"
+        os.write(master, b"/quit\r")
+        pump(timeout=2.0)
+        try:
+            rc = proc.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            return "keyboard protocol: process did not exit on /quit"
+        if rc != 0:
+            return f"keyboard protocol: exit code {rc}"
+        data = bytes(buf)
+        if data.count(b"\x1b[>7u") != data.count(b"\x1b[<u"):
+            return "keyboard protocol: Kitty protocol push/pop unbalanced in the stream"
+        if data.rfind(b"\x1b[>4;0m") < data.rfind(b"\x1b[>4;2m"):
+            return "keyboard protocol: modifyOtherKeys left enabled after the late Kitty reply"
+        if termios.tcgetattr(master) != before:
+            return "keyboard protocol: tty termios not restored after exit"
+        return None
+    finally:
+        try:
+            if proc.poll() is None:
+                proc.kill()
+        except Exception:
+            pass
+        try:
+            os.close(master)
+        except OSError:
+            pass
+
+
+def signal_restore_check(bin_path, tmp):
+    """Terminal restore on external termination signals.
+
+    In raw mode Ctrl+C is a byte, so SIGINT/SIGQUIT reach the process only from
+    an external kill or the process group; the TUI must still run its teardown
+    (termios, alt-screen, keyboard protocols) instead of dying with the
+    terminal left raw. Returns None on PASS or a failure message.
+    """
+    agent_dir = os.path.join(tmp, "agent-sig")
+    sessions_dir = os.path.join(tmp, "sessions-sig")
+    ws = os.path.join(tmp, "ws-sig")
+    for d in (agent_dir, sessions_dir, ws):
+        os.makedirs(d, exist_ok=True)
+    with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+        f.write("default-model: local/m\nproviders:\n  local:\n    api: ollama\n"
+                "    base-url: http://127.0.0.1:1\n    models:\n      m: {}\n")
+    for sig in (signal.SIGINT, signal.SIGQUIT, signal.SIGTERM, signal.SIGHUP):
+        master, slave = pty.openpty()
+        fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))
+        before = termios.tcgetattr(slave)
+        env = os.environ.copy()
+        env.update({
+            "TERM": "xterm-256color",
+            "WE_AGENT_DIR": agent_dir,
+            "WE_SESSION_DIR": sessions_dir,
+            "NO_COLOR": "1",
+        })
+        env.pop("WE_PROVIDER", None)
+        env.pop("WE_MODEL", None)
+        env.pop("TMUX", None)
+        proc = subprocess.Popen(
+            [bin_path, "tui", "--no-approve"],
+            stdin=slave, stdout=slave, stderr=slave, cwd=ws,
+            env=env, close_fds=True, preexec_fn=os.setsid,
+        )
+        os.close(slave)
+        buf = bytearray()
+        try:
+            end = time.time() + 8.0
+            while time.time() < end and b"dir:" not in buf:
+                r, _, _ = select.select([master], [], [], 0.1)
+                if r:
+                    try:
+                        buf.extend(os.read(master, 65536))
+                    except OSError:
+                        break
+            if b"dir:" not in buf:
+                return f"signals ({sig.name}): startup footer not rendered"
+            os.killpg(os.getpgid(proc.pid), sig)
+            end = time.time() + 6.0
+            while time.time() < end:
+                r, _, _ = select.select([master], [], [], 0.1)
+                if r:
+                    try:
+                        data = os.read(master, 65536)
+                    except OSError:
+                        break
+                    if not data:
+                        break
+                    buf.extend(data)
+                if proc.poll() is not None and not r:
+                    break
+            try:
+                rc = proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                return f"signals ({sig.name}): process did not exit"
+            if rc != 0:
+                return f"signals ({sig.name}): exit code {rc}"
+            if b"\x1b[?1049l" not in bytes(buf):
+                return f"signals ({sig.name}): alt-screen was not left on teardown"
+            if b"\x1b[>4;0m" not in bytes(buf) and b"\x1b[<u" not in bytes(buf):
+                return f"signals ({sig.name}): keyboard protocol was not reset"
+            if termios.tcgetattr(master) != before:
+                return f"signals ({sig.name}): tty termios not restored"
         finally:
             try:
                 if proc.poll() is None:

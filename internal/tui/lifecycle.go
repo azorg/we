@@ -35,6 +35,7 @@ func (s *session) queryTerminalCapabilities() {
 	}
 	pal, kitty := ParseTerminalCapabilities(buf.String())
 	s.kittyKeys = kitty
+	s.modifyOtherKeys = !kitty
 	s.terminalPalette = pal
 	if err := s.writeRawOut(KeyProtocolEnable(kitty)); err != nil {
 		return
@@ -86,13 +87,46 @@ func (s *session) applyLatePaletteResponses(data string) {
 
 // enableLateKeyProtocol switches on the Kitty keyboard protocol when terminal
 // support is reported after the startup capability window, so modified keys
-// such as Ctrl+Enter still arrive.
+// such as Ctrl+Enter still arrive. The modifyOtherKeys fallback enabled at
+// startup is switched off in the same step: the terminal must never keep both
+// protocols active, otherwise its keyboard mode is left modified after exit.
 func (s *session) enableLateKeyProtocol() {
 	if s.kittyKeys {
 		return
 	}
+	if s.modifyOtherKeys {
+		_ = s.writeRawOut(KeyProtocolDisable(false))
+		s.modifyOtherKeys = false
+	}
 	s.kittyKeys = true
 	_ = s.writeRawOut(KeyProtocolEnable(true))
+}
+
+// keyProtocolDisable returns the keyboard protocol reset for every protocol
+// enabled during the session: the Kitty push is balanced by its pop and the
+// modifyOtherKeys fallback is switched off when it was enabled, so the
+// terminal never keeps the modified keyboard mode after the TUI exits.
+func (s *session) keyProtocolDisable() string {
+	var b strings.Builder
+	if s.kittyKeys {
+		b.WriteString(KeyProtocolDisable(true))
+	}
+	if s.modifyOtherKeys {
+		b.WriteString(KeyProtocolDisable(false))
+	}
+	return b.String()
+}
+
+// keyProtocolEnable returns the keyboard protocol enable sequence matching the
+// current protocol state (empty when no protocol was enabled).
+func (s *session) keyProtocolEnable() string {
+	if s.modifyOtherKeys {
+		return KeyProtocolEnable(false)
+	}
+	if s.kittyKeys {
+		return KeyProtocolEnable(true)
+	}
+	return ""
 }
 
 // suspendTerminal restores the terminal, stops the process with SIGTSTP and
@@ -101,7 +135,7 @@ func (s *session) suspendTerminal() {
 	if s.rawIn == nil || s.rawOut == nil {
 		return
 	}
-	if err := s.writeRawOut(KeyProtocolDisable(s.kittyKeys)); err != nil {
+	if err := s.writeRawOut(s.keyProtocolDisable()); err != nil {
 		return
 	}
 	if s.rawMode {
@@ -136,7 +170,7 @@ func (s *session) suspendTerminal() {
 			}
 		}
 	}
-	if err := s.writeRawOut(KeyProtocolEnable(s.kittyKeys)); err != nil {
+	if err := s.writeRawOut(s.keyProtocolEnable()); err != nil {
 		return
 	}
 	s.lastFrame = nil

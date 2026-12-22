@@ -2,6 +2,33 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <terminal-restore> — BUG 0091/0092: восстановление терминала при выходе TUI
+
+- По сообщению Автора о неработающем `Ctrl+L` в оболочке после выхода из
+  TUI (`reset` помогает): проверены termios, alt-screen, bracketed paste,
+  мышь, DEC 2026 и клавиатурные протоколы в PTY-эмуляторе терминала.
+  Нормальные выходы (`/quit`, `Ctrl+C` дважды, `Ctrl+D`, `SIGTERM`,
+  `SIGHUP`) состояние возвращают; воспроизведены два дефекта.
+- 0091: при позднем ответе терминала на `CSI ? u` (>80 мс, SSH/медленный
+  эмулятор) включается Kitty (`CSI >7u`), а включённый ранее fallback
+  `modifyOtherKeys` (`CSI >4;2m`) остаётся: teardown снимал только
+  `kittyKeys`. Исправлено: раздельный учёт (`kittyKeys`, `modifyOtherKeys`),
+  `enableLateKeyProtocol` снимает fallback, teardown и suspend/resume
+  используют `keyProtocolDisable()`/`keyProtocolEnable()`.
+- 0092: `notifyTerminate` не ловил `SIGINT`/`SIGQUIT` — процесс умирал с
+  raw-терминалом и alt-screen. Исправлено: подписка на все четыре сигнала.
+- Тесты: `TestLateKittyReplyDisablesModifyOtherKeys`,
+  `TestKeyProtocolDisableCoversEveryEnabledProtocol`; PTY-проверки
+  `keyboard_protocol_check` и `signal_restore_check` в
+  `scripts/tui-pty-test.py` (до фикса FAIL, после PASS). Прогоны:
+  `go test ./internal/tui ./internal/cliui -count=1` (ok),
+  `python3 scripts/tui-pty-test.py --bin bin/we` (ok),
+  `make scripts-check blanklines-check` (ok).
+- Сравнение с pi (`@earendil-works/pi-tui` 1.10.0) в том же эмуляторе:
+  в нормальном выходе pi снимает оба протокола (дефект не воспроизведён);
+  остаётся паника в рабочей goroutine — общее ограничение Go без recover
+  на границах горутин (зафиксировано в 0091/0092 как остаток).
+
 ## 2026-12-23 — Lua: проекты ADR-0052 и ADR-0053
 
 - На f503c46: make build, локальный we ext invoke с echo/false — строка
