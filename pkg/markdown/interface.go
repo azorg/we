@@ -40,6 +40,11 @@ type Style struct {
 	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
 
+	// Width is the available display width in cells for rendered LaTeX
+	// math; a rendered math line wider than Width falls back to raw source.
+	// Zero disables the width check (unbounded rendering).
+	Width int
+
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.
 	Plus  string
 	Minus string

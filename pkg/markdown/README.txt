@@ -62,6 +62,12 @@ func Render(text string, style Style) []string
     blockquotes, tables, links/OSC 8, hr, inline code and bold/italic/strike are
     supported.
 
+func RenderInlineMath(text string, width int) string
+    RenderInlineMath renders inline LaTeX math in plain text (no markdown
+    formatting) at most width cells wide; width <= 0 disables the width check.
+    Unsupported, malformed, pending or over-wide formulas stay as raw source.
+    TUI user prompts use it to show math while keeping the `> ` prompt format.
+
 func RuneWidth(r rune) int
     RuneWidth returns the display cell width of one rune: 0 for combining and
     format controls, 2 for East Asian wide/emoji, 4 for tab, otherwise 1.
@@ -117,6 +123,11 @@ type Style struct {
 
 	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
+
+	// Width is the available display width in cells for rendered LaTeX
+	// math; a rendered math line wider than Width falls back to raw source.
+	// Zero disables the width check (unbounded rendering).
+	Width int
 
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.
 	Plus  string

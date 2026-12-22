@@ -11,6 +11,7 @@ import "github.com/azorg/we/pkg/markdown"
 - [Constants](#constants)
 - [func HiddenRune](#HiddenRune)
 - [func Render](#Render)
+- [func RenderInlineMath](#RenderInlineMath)
 - [func RuneWidth](#RuneWidth)
 - [func Truncate](#Truncate)
 - [func VisibleWidth](#VisibleWidth)
@@ -101,7 +102,7 @@ func HiddenRune(r rune) bool
 ```
 
 <a name="Render"></a>
-## func [Render](<render.go#L48-L143>)
+## func [Render](<render.go#L48-L150>)
 
 Render converts markdown text into sanitized display lines, applying ANSI
 styling when style.Colors is enabled. Fenced code blocks (including syntax
@@ -111,6 +112,18 @@ supported.
 
 ```go
 func Render(text string, style Style) []string
+```
+
+<a name="RenderInlineMath"></a>
+## func [RenderInlineMath](<math.go#L241-L244>)
+
+RenderInlineMath renders inline LaTeX math in plain text (no markdown
+formatting) at most width cells wide; width <= 0 disables the width check.
+Unsupported, malformed, pending or over-wide formulas stay as raw source.
+TUI user prompts use it to show math while keeping the `> ` prompt format.
+
+```go
+func RenderInlineMath(text string, width int) string
 ```
 
 <a name="RuneWidth"></a>
@@ -124,7 +137,7 @@ func RuneWidth(r rune) int
 ```
 
 <a name="Truncate"></a>
-## func [Truncate](<render.go#L484-L517>)
+## func [Truncate](<render.go#L492-L525>)
 
 Truncate cuts a styled line to at most width visible runes, preserving
 ANSI SGR/OSC sequences and appending a reset if any SGR escape was emitted.
@@ -134,7 +147,7 @@ func Truncate(s string, width int) string
 ```
 
 <a name="VisibleWidth"></a>
-## func [VisibleWidth](<render.go#L465-L480>)
+## func [VisibleWidth](<render.go#L473-L488>)
 
 VisibleWidth returns the display width of a line ignoring ANSI SGR and OSC
 escape sequences.
@@ -144,7 +157,7 @@ func VisibleWidth(s string) int
 ```
 
 <a name="Wrap"></a>
-## func [Wrap](<render.go#L521-L540>)
+## func [Wrap](<render.go#L529-L548>)
 
 Wrap splits a (possibly ANSI-styled) line into display lines no wider than
 width visible runes. Long words are broken to fit the width.
@@ -154,7 +167,7 @@ func Wrap(s string, width int) []string
 ```
 
 <a name="Style"></a>
-## type [Style](<interface.go#L6-L53>)
+## type [Style](<interface.go#L6-L58>)
 
 Style configures ANSI styling for markdown rendering.
 
@@ -196,6 +209,11 @@ type Style struct {
 	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
 
+	// Width is the available display width in cells for rendered LaTeX
+	// math; a rendered math line wider than Width falls back to raw source.
+	// Zero disables the width check (unbounded rendering).
+	Width int
+
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.
 	Plus  string
 	Minus string
@@ -210,7 +228,7 @@ type Style struct {
 ````
 
 <a name="DefaultStyle"></a>
-### func [DefaultStyle](<interface.go#L56-L75>)
+### func [DefaultStyle](<interface.go#L61-L80>)
 
 DefaultStyle returns a readable style (colors can be disabled for line mode).
 

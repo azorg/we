@@ -71,6 +71,7 @@ type session struct {
 	themeName             string
 	theme                 Theme
 	colors                bool
+	viewCols              int
 	cursor                int
 	preferredVisualCol    int
 	preferredVisualSet    bool
@@ -2222,6 +2223,7 @@ func (s *session) renderRaw(out *os.File, input []rune) {
 }
 
 func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
+	s.viewCols = cols
 	s.jumpRow, s.jumpCol, s.jumpWidth = 0, 0, 0
 	s.tabHits = nil
 	s.mainPrompt.ruleRow = 0

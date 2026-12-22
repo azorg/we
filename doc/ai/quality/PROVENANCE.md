@@ -18,6 +18,7 @@
 | Источник | Версия/ревизия | Лицензия | Использование в `we` | Заимствование кода |
 |---|---|---|---|---|
 | pi (`@earendil-works/pi-coding-agent`) | 1.10.0 (локальная установка `~/.pi/agent/install/releases/1.10.0`, проверено 2026-12-19) | в install `package.json` не указана; код не копировался | главный ориентир CLI/TUI/API/паритета, `SPEC-T`, research 0001/0005; локальное внешнее расширение `~/.pi/agent/extensions/web.ts` — ориентир поведения встроенного веб-поиска (`web_search`/`web_fetch`, `/web on|off`, ADR-0025) | нет (идеи/поведение, собственная Go-реализация) |
+| pi-tui (`@earendil-works/pi-tui`, `dist/latex.js`, `components/markdown.js`) | 1.10.0 (локальная установка `~/.pi/agent/install/releases/1.10.0`, проверено 2026-12-22) | MIT (заголовок/атрибуция в `pkg/latex/doc.go`) | Unicode-рендерер LaTeX и семантика токенизатора math в markdown (`pkg/latex`, `pkg/markdown/math.go`), `OPEN-16` S2, `D-148`, план `0099` | да: порт с атрибуцией MIT (Copyright (c) pi authors), решение Автора `D-148`; исходники не копируются вне `pkg/latex` |
 | opencode | v2.6.6 (бинарь, проверено 2026-12-20; исследование 0003 — v2.4.6) | в бинаре не зафиксирована; код не копировался | ориентир CLI/субкоманд/прав/расширений, `SPEC-C` §5; встроенные `websearch`/`webfetch` — ориентир ADR-0025 | нет |
 | codewhale | 0.10.4 (48669ad108fa, локальный пакет) | MIT (`package.json`) | ориентир permission-mode/receipts/doctor/конфига | нет |
 | `ai-rnd` | локальная установка (REGULATION/шаблоны) | внутренний каркас | регламент/планы/ADR/гейты | шаблоны/правила по `D-06` |

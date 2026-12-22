@@ -106,6 +106,13 @@ func Render(text string, style Style) []string {
 			emit("")
 			continue
 		}
+		if match, ok := matchBlockMath(strings.Join(lines[i:], "\n")); ok {
+			for _, ml := range renderMathBlock(match, style) {
+				emit(sanitize(ml))
+			}
+			i += match.consumed - 1
+			continue
+		}
 		if header, rows, consumed, ok := parseTable(lines, i); ok {
 			for _, tl := range renderTable(header, rows, style) {
 				emit(tl)
@@ -153,6 +160,7 @@ func inline(text string, style Style) string {
 		codes = append(codes, sub[1])
 		return "\x00" + strconv.Itoa(idx) + "\x00"
 	})
+	text, mathValues := tokenizeInlineMath(text, style.Width)
 	text = boldRe.ReplaceAllStringFunc(text, func(m string) string {
 		sub := boldRe.FindStringSubmatch(m)
 		if len(sub) < 2 {
@@ -199,7 +207,7 @@ func inline(text string, style Style) string {
 	for i, code := range codes {
 		text = strings.ReplaceAll(text, "\x00"+strconv.Itoa(i)+"\x00", wrapStyled(code, style.Code, style))
 	}
-	return text
+	return restoreInlineMath(text, mathValues)
 }
 
 func osc8Link(label, url string) string {

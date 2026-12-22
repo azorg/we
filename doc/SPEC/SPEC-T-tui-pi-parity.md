@@ -1166,8 +1166,8 @@ fallback; ручная прокрутка от хвоста прекращает
 промежуточный текст ассистента — muted markdown в `Intermediate:` без
 `Assistant:`). Markdown пользователя/ассистента (заголовки, списки с
 маркерами, таблицы, цитаты, inline/fenced код с подсветкой, ссылки/OSC
-8, hr, bold/italic/strike, LaTeX/Mermaid — опционально с текстовым
-fallback); diff — added/removed/context; thinking-раны — сворачиваемый
+8, hr, bold/italic/strike, LaTeX — Unicode (§5.13), Mermaid —
+опционально с текстовым fallback); diff — added/removed/context; thinking-раны — сворачиваемый
 блок с маркером; user/assistant/tool/bash/compaction/branch/custom/
 service-сообщения — отдельные компоненты; tool-блоки —
 заголовок/аргументы/результат/ошибка/длительность/фоновые состояния
@@ -1247,6 +1247,26 @@ tmux `UI-083` (в tmux — метка и отсутствие `ESC _G`/`]1337;`)
 `inline-images` (без `TMUX` + `TERM_PROGRAM=kitty`: `CSI 16 t` и `ESC _G`
 с загрузкой base64).
 
+5.13. Rich-рендер LaTeX (`D-148`, план `0099` S2). TUI MUST рендерить
+математику в тексте пользователя и ассистента (и в markdown-путях
+итоговых сводок; thinking не рендерится — остаётся сырым) в Unicode без
+внешних зависимостей и без изменения схемы конфигурации: inline
+`$...$` и `\(...\)`, display `$$...$$` и `\[...]` (также inline `$$`/
+`\[` ), по семантике токенизатора pi 1.10.0 (`pkg/markdown` +
+`pkg/latex`, порт `pi-tui/dist/latex.js` с атрибуцией MIT, §5.12);
+закрытая формула рендерится Unicode-выводом (греческие буквы,
+операторы, дроби, корни, матрицы/`cases`, пределы, `\text`), при
+неподдерживаемом/ошибочном синтаксисе или превышении доступной ширины
+строки MUST выводиться исходный LaTeX; незакрытая формула во время
+стриминга (`pending`) MUST оставаться сырым текстом; fenced-блоки
+кода — всегда код, не математика (существующий текстовый fallback
+`[<lang> text fallback]` + исходный текст для `latex|math|tex` сохраняется);
+вывод plain/`NO_COLOR`-безопасен и не превышает ширину терминала.
+Ключа `markdown.latex` нет (в pi 1.10.0 схема `markdown.*` содержит
+только `codeBlockIndent` и `mermaid`; рендер включён как
+`renderLatex !== false` у pi). Проверка: `pkg/latex/*_test.go`,
+`pkg/markdown/math_test.go`, `internal/tui/latex_test.go`, tmux `UI-084`.
+
 ## 6. Настройки TUI (pi-совместимый минимум)
 
 `permissionMode` (`chat` по умолчанию), `defaultProvider`, `defaultModel`,
@@ -1272,7 +1292,8 @@ tmux `UI-083` (в tmux — метка и отсутствие `ESC _G`/`]1337;`)
 `terminal.showImages/imageWidthCells/hyperlinks/images/trueColor`
 (`showImages`/`imageWidthCells`/`images` управляют рантаймом inline-изображений,
 §5.12, `D-148`),
-`images.*`, `markdown.codeBlockIndent/mermaid`, `retry.*`, `httpProxy`
+`images.*`, `markdown.codeBlockIndent/mermaid` (ключа `markdown.latex`
+в pi 1.10.0 нет; LaTeX включён всегда, §5.13), `retry.*`, `httpProxy`
 (в we — `http-proxy`, глобальный HTTP/SOCKS5 прокси; у провайдера/модели —
 `proxy` с приоритетом модель > провайдер > глобальный и подсказками
 форматов/портов 3128/1080, `REQ-CFG-020`), `httpIdleTimeoutMs`,
@@ -1540,7 +1561,8 @@ ANSI, значение окрашено семантически темой; п�
   LaTeX/Mermaid, OSC 8/выделение/буфер, гибридный IME/Kitty fallback) —
   решение Автора A (`D-148`): объём для 0.0.1 — три среза (план `0099`);
   S1 inline-изображения реализован (§5.12, tmux `UI-083`, PTY
-  `inline-images`), S2 LaTeX и S3 Mermaid запланированы (`SPEC-I`).
+  `inline-images`), S2 LaTeX реализован (§5.13, tmux `UI-084`), S3
+  Mermaid запланирован (`SPEC-I`).
 - `OPEN-17`: подтвердить/сохранить отличия `we` от pi 1.10.0 по
   подписям футера (`D-42/D-44`), режиму полосы прокрутки по умолчанию
   (`always` по `D-42` против `auto` у pi) и `/help` как we-расширению

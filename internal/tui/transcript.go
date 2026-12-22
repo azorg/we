@@ -66,6 +66,10 @@ type transcriptElement struct {
 	// Lines holds pre-rendered lines for user/assistant/service elements.
 	Lines []string
 
+	// Markdown stores the assistant markdown source so transcript rows can be
+	// re-rendered with the current width (math layout width fallback, D-148).
+	Markdown string
+
 	// Roles optionally holds one style role per Line.
 	Roles []string
 
@@ -470,7 +474,7 @@ func (s *session) sayMarkdown(text string) {
 		}
 	}
 	lines := s.renderMarkdownLines(text, group)
-	el := transcriptElement{Kind: entryAssistant, Group: group, Lines: lines}
+	el := transcriptElement{Kind: entryAssistant, Group: group, Lines: lines, Markdown: text}
 	if group == "intermediate" {
 		el.Intermediate = true
 	}
@@ -479,7 +483,25 @@ func (s *session) sayMarkdown(text string) {
 
 func (s *session) renderMarkdownLines(text, group string) []string {
 	s.separateWelcome()
+	return s.renderMarkdownLinesWidth(text, group, s.markdownWidth())
+}
+
+// markdownWidth returns the conservative display width available to markdown
+// math layouts (two cells reserved for the row prefix and scrollbar).
+func (s *session) markdownWidth() int {
+	if s.viewCols <= 0 {
+		return 0
+	}
+	width := s.viewCols - 2
+	if width < 1 {
+		width = 1
+	}
+	return width
+}
+
+func (s *session) renderMarkdownLinesWidth(text, group string, width int) []string {
 	style := markdown.DefaultStyle(s.colors && s.rawMode)
+	style.Width = width
 	if group == "intermediate" {
 		textCode, bg := s.intermediateMessageCodes()
 		style.Text, style.Background = textCode, bg
@@ -510,7 +532,7 @@ func (s *session) beginUserGroup(line string) {
 	s.appendElement(transcriptElement{
 		Kind:  entryUser,
 		Group: "user",
-		Lines: []string{"You:", "> " + sanitize(line)},
+		Lines: []string{"You:", "> " + markdown.RenderInlineMath(sanitize(line), s.markdownWidth())},
 		Roles: []string{roleLabelUser, rolePlain},
 	})
 	s.chatGroup = "user"
@@ -781,6 +803,26 @@ func (s *session) elementViewRows(el transcriptElement, regular bool) []viewRow 
 		}
 		return rows
 	}
+}
+
+// assistantMessageRows builds view rows for pre-rendered assistant lines.
+func assistantMessageRows(el transcriptElement, lines []string) []viewRow {
+	rows := make([]viewRow, 0, len(lines))
+	for _, line := range lines {
+		rows = append(rows, viewRow{text: line, group: el.Group, role: rolePlain, kind: el.Kind, intermediate: el.Intermediate})
+	}
+	return rows
+}
+
+// elementViewRowsAt renders one element for the given transcript width,
+// re-rendering persisted assistant markdown so display math can fall back to
+// raw source when the layout does not fit (D-148).
+func (s *session) elementViewRowsAt(el transcriptElement, regular bool, width int) []viewRow {
+	if el.Kind == entryAssistant && strings.TrimSpace(el.Markdown) != "" && width > 0 {
+		lines := s.renderMarkdownLinesWidth(el.Markdown, el.Group, width)
+		return assistantMessageRows(el, lines)
+	}
+	return s.elementViewRows(el, regular)
 }
 
 func (s *session) thinkingViewRows(text string, expanded bool, mode string, regular bool) []viewRow {
@@ -1310,7 +1352,7 @@ func (s *session) buildTranscriptData(width int, regular bool) ([]string, []stri
 	base, ok := s.transcriptCache[width]
 	if !ok {
 		for _, el := range s.elements {
-			for _, vr := range s.elementViewRows(el, regular) {
+			for _, vr := range s.elementViewRowsAt(el, regular, width) {
 				s.appendTranscriptRow(&base, width, vr)
 			}
 		}

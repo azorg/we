@@ -5657,6 +5657,63 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-083", ui083)
 
+    # UI-084 LaTeX Unicode rendering (D-148, plan 0099 S2): inline $...$ and
+    # display $$...$$ in user/assistant text render as Unicode, not raw source
+    def ui084():
+        mock = MockLatexMathLLM()
+        session = "wemath84"
+        agent84 = os.path.join(work, "agent_math84")
+        sessions84 = os.path.join(work, "sessions_math84")
+        ws84 = os.path.join(work, "ws_math84")
+        for d in (agent84, sessions84, ws84):
+            os.makedirs(d, exist_ok=True)
+        with open(os.path.join(agent84, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nquiet-startup: true\n")
+        with open(os.path.join(agent84, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent84)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions84)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws84, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="solve $E = mc^2$")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("MATH-UNICODE-DONE" in l for l in ls),
+                10,
+                "math answer",
+            )
+            text = "\n".join(strip_ansi(l) for l in lines)
+            check("> solve E = mc²" in text, f"UI-084 user inline math missing:\n{text}")
+            check("Inline E = mc² solved." in text, f"UI-084 assistant inline math missing:\n{text}")
+            check("─" in text, f"UI-084 display fraction bar missing:\n{text}")
+            check("$E = mc^2$" not in text, f"UI-084 raw inline math leaked:\n{text}")
+            check("\\frac" not in text, f"UI-084 raw display math leaked:\n{text}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-084 layout wider than 80")
+            save_artifact("UI-084", session)
+            return (
+                "inline $...$ and display $$...$$ render as Unicode in user and "
+                "assistant text (E = mc², stacked fraction), raw LaTeX absent, layout <=80"
+            )
+        finally:
+            mock.close()
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-084", ui084)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 
@@ -6354,6 +6411,55 @@ class MockRichMarkdownLLM:
                     outer.requests += 1
                 payload = json.dumps({
                     "id": "msg_rich_1", "type": "message", "role": "assistant", "model": "m1",
+                    "content": [{"type": "text", "text": outer.ANSWER}],
+                    "stop_reason": "end_turn",
+                })
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload.encode())
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class MockLatexMathLLM:
+    """Anthropic JSON mock: one answer with inline and display LaTeX math."""
+
+    ANSWER = (
+        "Inline $E = mc^2$ solved.\n\n"
+        "$$\n"
+        "\\frac{a}{b}\n"
+        "$$\n\n"
+        "MATH-UNICODE-DONE"
+    )
+
+    def __init__(self):
+        self.requests = 0
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                self.rfile.read(n)
+                with outer.lock:
+                    outer.requests += 1
+                payload = json.dumps({
+                    "id": "msg_math_1", "type": "message", "role": "assistant", "model": "m1",
                     "content": [{"type": "text", "text": outer.ANSWER}],
                     "stop_reason": "end_turn",
                 })

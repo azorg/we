@@ -126,11 +126,11 @@ test-race: ## tests with the race detector
 	@$(GO) test -race -count=1 ./...
 
 fuzz-smoke: ## short fuzz smoke for parsers, state machines and line editor (TD-004)
-	@set -e; for spec in ./internal/config:FuzzConfigLoad ./internal/config:FuzzWizardSubmit ./internal/cliui:FuzzLineEditorHandleKey ./pkg/menu:FuzzResolve ./internal/session:FuzzSessionImport ./pkg/ext:FuzzManifestAndFrontmatter ./internal/llm:FuzzTextualToolCallNormalize; do \
+	@set -e; for spec in ./internal/config:FuzzConfigLoad ./internal/config:FuzzWizardSubmit ./internal/cliui:FuzzLineEditorHandleKey ./pkg/menu:FuzzResolve ./internal/session:FuzzSessionImport ./pkg/ext:FuzzManifestAndFrontmatter ./internal/llm:FuzzTextualToolCallNormalize ./pkg/latex:FuzzRender; do \
 		pkg=$${spec%%:*}; fn=$${spec##*:}; \
 		echo "fuzz-smoke: $$fn"; \
 		$(GO) test -run=^$$ -fuzz=$$fn -fuzztime=1s $$pkg >/dev/null || { echo "fuzz-smoke: FAIL $$fn" >&2; exit 1; }; \
-	done; echo "fuzz-smoke: ok (7 targets)"
+	done; echo "fuzz-smoke: ok (8 targets)"
 
 config-matrix-check: ## verify TD-004 configuration test coverage matrix
 	@bash scripts/check-config-test-matrix.sh .
