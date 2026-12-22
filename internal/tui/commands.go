@@ -4,7 +4,6 @@ package tui
 
 import (
 	"context"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
@@ -528,13 +527,17 @@ func (s *session) handleCopy() string {
 	if s.lastResp == "" {
 		return "copy: no assistant message yet"
 	}
-	if s.rawMode {
-		// OSC 52 clipboard (supported by many terminals); silently ignored otherwise.
-		enc := base64.StdEncoding.EncodeToString([]byte(s.lastResp))
-		writeTerminalQuiet(s.out, fmt.Sprintf("\x1b]52;c;%s\x07", enc))
-		return "copied last assistant message (OSC 52)"
+	if !s.rawMode {
+		return "copy: clipboard copy is available in TUI raw mode; use /export in line mode"
 	}
-	return "copy: OSC 52 clipboard is available in TUI raw mode; use /export in line mode"
+	res, err := s.copyToClipboardResult(s.lastResp)
+	if err != nil {
+		return "copy: " + err.Error()
+	}
+	if res.Native {
+		return "copied last assistant message"
+	}
+	return "copied last assistant message (OSC 52)"
 }
 
 func messageTreePreview(m llm.Message) string {

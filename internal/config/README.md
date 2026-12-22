@@ -44,6 +44,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func HasAPIKey](#HasAPIKey)
 - [func IsDefaultModelSpecial](#IsDefaultModelSpecial)
 - [func IsKeyAction](#IsKeyAction)
+- [func IsWSL](#IsWSL)
 - [func KeyActionDesc](#KeyActionDesc)
 - [func KeyActionDescriptions](#KeyActionDescriptions)
 - [func KeyActions](#KeyActions)
@@ -99,6 +100,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func SetupStepPrompt](#SetupStepPrompt)
 - [func SplitList](#SplitList)
 - [func UnsetSetupKey](#UnsetSetupKey)
+- [func UseWindowsKeybindings](#UseWindowsKeybindings)
 - [func ValidateDefaultTools](#ValidateDefaultTools)
 - [func ValidateKeybindingCombo](#ValidateKeybindingCombo)
 - [func WizardChoices](#WizardChoices)
@@ -815,9 +817,10 @@ func DefaultDir() string
 ```
 
 <a name="DefaultKeybindings"></a>
-## func [DefaultKeybindings](<keybindings.go#L523-L529>)
+## func [DefaultKeybindings](<keybindings.go#L525-L527>)
 
-DefaultKeybindings returns a copy of the built-in default key bindings.
+DefaultKeybindings returns a copy of the built-in default key bindings for
+the current platform.
 
 ```go
 func DefaultKeybindings() map[string][]string
@@ -937,7 +940,7 @@ func IsDefaultModelSpecial(ref string) bool
 ```
 
 <a name="IsKeyAction"></a>
-## func [IsKeyAction](<keybindings.go#L518-L520>)
+## func [IsKeyAction](<keybindings.go#L519-L521>)
 
 IsKeyAction reports whether action is a known configurable action id.
 
@@ -945,8 +948,20 @@ IsKeyAction reports whether action is a known configurable action id.
 func IsKeyAction(action string) bool
 ```
 
+<a name="IsWSL"></a>
+## func [IsWSL](<wsl.go#L23-L38>)
+
+IsWSL reports whether the process runs inside Windows Subsystem for Linux.
+The WSL environment markers are only set in shells started through wsl.exe;
+systemd services and other launchers lack them, so the kernel release is
+the fallback (same rule as pi's isWSL()).
+
+```go
+func IsWSL(goos string, getenv func(string) string, procVersion func() ([]byte, error)) bool
+```
+
 <a name="KeyActionDesc"></a>
-## func [KeyActionDesc](<keybindings.go#L504-L506>)
+## func [KeyActionDesc](<keybindings.go#L505-L507>)
 
 KeyActionDesc returns the human description of a keybinding action.
 
@@ -955,7 +970,7 @@ func KeyActionDesc(action string) string
 ```
 
 <a name="KeyActionDescriptions"></a>
-## func [KeyActionDescriptions](<keybindings.go#L509-L515>)
+## func [KeyActionDescriptions](<keybindings.go#L510-L516>)
 
 KeyActionDescriptions returns a copy of the action description map.
 
@@ -964,7 +979,7 @@ func KeyActionDescriptions() map[string]string
 ```
 
 <a name="KeyActions"></a>
-## func [KeyActions](<keybindings.go#L499-L501>)
+## func [KeyActions](<keybindings.go#L500-L502>)
 
 KeyActions returns the ordered configurable keybinding actions.
 
@@ -973,7 +988,7 @@ func KeyActions() []string
 ```
 
 <a name="KeybindingsPath"></a>
-## func [KeybindingsPath](<keybindings.go#L609-L611>)
+## func [KeybindingsPath](<keybindings.go#L621-L623>)
 
 KeybindingsPath returns the effective keybindings file path.
 
@@ -982,7 +997,7 @@ func KeybindingsPath() string
 ```
 
 <a name="KeybindingsPathForDir"></a>
-## func [KeybindingsPathForDir](<keybindings.go#L237-L242>)
+## func [KeybindingsPathForDir](<keybindings.go#L241-L246>)
 
 KeybindingsPathForDir returns the effective keybindings file path in dir.
 
@@ -1122,7 +1137,7 @@ func NormalizeDefaultPermissions(raw []string) ([]string, []string)
 ```
 
 <a name="NormalizeKeyName"></a>
-## func [NormalizeKeyName](<keybindings.go#L293-L347>)
+## func [NormalizeKeyName](<keybindings.go#L294-L348>)
 
 NormalizeKeyName canonicalizes a key combo: lowercase, aliases (esc/return)
 and modifier order (ctrl, alt, shift, super). This lets users write
@@ -1203,7 +1218,7 @@ func ParseIntMap(key, raw string) (map[string]int, error)
 ```
 
 <a name="ParseKeybindingList"></a>
-## func [ParseKeybindingList](<keybindings.go#L532-L566>)
+## func [ParseKeybindingList](<keybindings.go#L544-L578>)
 
 ParseKeybindingList parses and normalizes a keybinding list for an action.
 
@@ -1468,6 +1483,16 @@ UnsetSetupKey resets one canonical configuration key to its default value.
 func UnsetSetupKey(c *Config, key string) error
 ```
 
+<a name="UseWindowsKeybindings"></a>
+## func [UseWindowsKeybindings](<wsl.go#L42-L44>)
+
+UseWindowsKeybindings reports whether the Windows default key bindings
+apply: native Windows or WSL (pi useWindowsKeybindings()).
+
+```go
+func UseWindowsKeybindings(goos string, getenv func(string) string, procVersion func() ([]byte, error)) bool
+```
+
 <a name="ValidateDefaultTools"></a>
 ## func [ValidateDefaultTools](<pi_config.go#L217-L245>)
 
@@ -1478,7 +1503,7 @@ func ValidateDefaultTools(entries []string) error
 ```
 
 <a name="ValidateKeybindingCombo"></a>
-## func [ValidateKeybindingCombo](<keybindings.go#L569-L589>)
+## func [ValidateKeybindingCombo](<keybindings.go#L581-L601>)
 
 ValidateKeybindingCombo validates a normalized key combination.
 
@@ -2205,7 +2230,7 @@ type ImagesConfig struct {
 ```
 
 <a name="Keybindings"></a>
-## type [Keybindings](<keybindings.go#L221-L224>)
+## type [Keybindings](<keybindings.go#L225-L228>)
 
 Keybindings maps action ids to key combinations.
 
@@ -2217,7 +2242,7 @@ type Keybindings struct {
 ```
 
 <a name="LoadKeybindings"></a>
-### func [LoadKeybindings](<keybindings.go#L246-L288>)
+### func [LoadKeybindings](<keybindings.go#L250-L289>)
 
 LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
 second format) merged over defaults.
@@ -2227,7 +2252,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Keybindings.Action"></a>
-### func (*Keybindings) [Action](<keybindings.go#L444-L459>)
+### func (*Keybindings) [Action](<keybindings.go#L445-L460>)
 
 Action returns the action bound to a normalized key name, or "".
 
@@ -2236,7 +2261,7 @@ func (kb *Keybindings) Action(key string) string
 ```
 
 <a name="Keybindings.KeysText"></a>
-### func (*Keybindings) [KeysText](<keybindings.go#L477-L483>)
+### func (*Keybindings) [KeysText](<keybindings.go#L478-L484>)
 
 KeysText returns the display form of an action's keys.
 
@@ -2245,7 +2270,7 @@ func (kb *Keybindings) KeysText(action string) string
 ```
 
 <a name="Keybindings.Save"></a>
-### func (*Keybindings) [Save](<keybindings.go#L390-L441>)
+### func (*Keybindings) [Save](<keybindings.go#L391-L442>)
 
 Save writes bindings to the configured path (YAML by default; JSON if path
 ends with .json), creating parent directories with 0700/0600 permissions.
@@ -2255,7 +2280,7 @@ func (kb *Keybindings) Save() error
 ```
 
 <a name="Keybindings.Set"></a>
-### func (*Keybindings) [Set](<keybindings.go#L462-L474>)
+### func (*Keybindings) [Set](<keybindings.go#L463-L475>)
 
 Set replaces the key list for an action and saves the file.
 

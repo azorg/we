@@ -5411,6 +5411,182 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-081", ui081)
 
+    # UI-082 clipboard paste (BUG 0081, D-144): Ctrl+V resolves the clipboard
+    # like pi (files -> image -> text): text from the system utility, an image
+    # saved as a temp file, and the terminal-paste hint when no clipboard
+    # source is available
+    def ui082():
+        mock = MockLLM()
+        session = "weclip82"
+        session2 = "weclip82b"
+        session3 = "weclip82c"
+        agent82 = os.path.join(work, "agent_clip82")
+        sessions82 = os.path.join(work, "sessions_clip82")
+        agent82b = os.path.join(work, "agent_clip82b")
+        sessions82b = os.path.join(work, "sessions_clip82b")
+        agent82c = os.path.join(work, "agent_clip82c")
+        sessions82c = os.path.join(work, "sessions_clip82c")
+        stub_dir = os.path.join(work, "clip82_bin")
+        img_stub_dir = os.path.join(work, "clip82_img_bin")
+        empty_dir = os.path.join(work, "clip82_empty")
+        for d in (agent82, sessions82, agent82b, sessions82b, agent82c, sessions82c,
+                  stub_dir, img_stub_dir, empty_dir):
+            os.makedirs(d, exist_ok=True)
+        models_yaml = (
+            f"default-model: mock/m1\nproviders:\n  mock:\n"
+            f"    api: openai-completions\n"
+            f"    base-url: http://127.0.0.1:{mock.port}/v1\n"
+            f"    models:\n      m1: {{}}\n"
+        )
+        for agent_dir in (agent82, agent82c):
+            with open(os.path.join(agent_dir, "config.yaml"), "w") as f:
+                f.write("permission-mode: full-access\ntheme: dark\nquiet-startup: true\n")
+            with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+                f.write(models_yaml)
+        with open(os.path.join(agent82b, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nquiet-startup: true\n")
+        with open(os.path.join(agent82b, "models.yaml"), "w") as f:
+            f.write(
+                "default-model: local/m\nproviders:\n  local:\n"
+                "    api: ollama\n    base-url: http://127.0.0.1:1\n"
+                "    models:\n      m: {}\n"
+            )
+        xclip = os.path.join(stub_dir, "xclip")
+        with open(xclip, "w") as f:
+            f.write("#!/bin/sh\nprintf 'UI082-CLIPBOARD'\n")
+        os.chmod(xclip, 0o755)
+        # Image stub: TARGETS offers image/png and the image read returns a
+        # 1x1 PNG, mirroring `xclip -t image/png -o`.
+        png_path = os.path.join(work, "clip82.png")
+        with open(png_path, "wb") as f:
+            f.write(base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/AF+7l0AAAAASUVORK5CYII="
+            ))
+        img_xclip = os.path.join(img_stub_dir, "xclip")
+        with open(img_xclip, "w") as f:
+            f.write(
+                "#!/bin/sh\n"
+                'case "$*" in\n'
+                "  *TARGETS*) printf 'TARGETS\\nimage/png\\n' ;;\n"
+                f"  *image/png*) cat {shlex.quote(png_path)} ;;\n"
+                "  *) exit 1 ;;\n"
+                "esac\n"
+            )
+        os.chmod(img_xclip, 0o755)
+        for s in (session, session2, session3):
+            if tmux.has_session(s):
+                tmux.kill_session(s)
+        base_path = os.environ.get("PATH", "")
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent82)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions82)} DISPLAY=:0 WAYLAND_DISPLAY= "
+                f"PATH={shlex.quote(stub_dir + ':' + base_path)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, key="C-v")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(strip_ansi(l).strip() == "UI082-CLIPBOARD" for l in ls),
+                5,
+                "clipboard text inserted into the editor",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-082 paste layout wider than 80")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: mock.count >= 1 and any("> UI082-CLIPBOARD" in strip_ansi(l) for l in ls),
+                10,
+                "clipboard prompt submitted",
+            )
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("part1-part2" in strip_ansi(l) for l in ls),
+                10,
+                "mock answer after clipboard paste",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-082 submitted layout wider than 80")
+            save_artifact("UI-082", session)
+
+            cmd3 = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent82c)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions82c)} DISPLAY=:0 WAYLAND_DISPLAY= "
+                f"PATH={shlex.quote(img_stub_dir + ':' + base_path)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session3, cmd3, ws, 80, 24)
+            tmux.wait_text(session3, "dir:", 8)
+            tmux.send(session3, key="C-v")
+            lines = tmux.wait_until(
+                session3,
+                lambda ls: any(
+                    re.match(r"^@/tmp/we-clipboard-[0-9A-Za-z]+\.png$", strip_ansi(l).strip())
+                    for l in ls
+                ),
+                5,
+                "clipboard image inserted as @temp-file",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-082 image paste layout wider than 80")
+            tmux.send(session3, key="Enter")
+            lines = tmux.wait_until(
+                session3,
+                lambda ls: any(
+                    "> @/tmp/we-clipboard-" in strip_ansi(l) and ".png" in strip_ansi(l)
+                    for l in ls
+                ),
+                10,
+                "clipboard image prompt submitted with @path",
+            )
+            lines = tmux.wait_until(
+                session3,
+                lambda ls: any("part1-part2" in strip_ansi(l) for l in ls),
+                10,
+                "mock answer after clipboard image paste",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-082 image submit layout wider than 80")
+            save_artifact("UI-082-image", session3)
+
+            cmd2 = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent82b)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions82b)} WAYLAND_DISPLAY= "
+                f"PATH={shlex.quote(empty_dir)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session2, cmd2, ws, 80, 24)
+            tmux.wait_text(session2, "dir:", 8)
+            tmux.send(session2, key="C-v")
+            lines = tmux.wait_until(
+                session2,
+                lambda ls: "clipboard unavailable: use terminal paste (Ctrl+Shift+V)" in "\n".join(strip_ansi(l) for l in ls),
+                5,
+                "clipboard unavailable hint",
+            )
+            tmux.send(session2, text="still-typable")
+            lines = tmux.wait_until(
+                session2,
+                lambda ls: any(strip_ansi(l).strip() == "still-typable" for l in ls),
+                5,
+                "editor usable after clipboard hint",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-082 unavailable layout wider than 80")
+            save_artifact("UI-082-unavailable", session2)
+            return (
+                "Ctrl+V pastes clipboard text from the system utility into the editor and Enter "
+                "submits it; a clipboard image is saved as /tmp/we-clipboard-*.png and inserted as "
+                "@path, so the submitted prompt carries the attachment (mock answer received); "
+                "without a clipboard source the TUI shows 'clipboard unavailable: use terminal "
+                "paste (Ctrl+Shift+V)' and typing still works; layout <=80"
+            )
+        finally:
+            mock.close()
+            for s in (session, session2, session3):
+                if tmux.has_session(s):
+                    tmux.kill_session(s)
+
+    record("UI-082", ui082)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 

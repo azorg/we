@@ -210,7 +210,18 @@ inherit/незаданном.
 \fB/model\fR, Ctrl+P переключает scoped-модели, Ctrl+O разворачивает вывод
 инструментов, Ctrl+T переключает thinking, Shift+Tab циклически меняет
 thinking, Escape отменяет); просмотреть и переназначить их можно через
-\fB/keys\fR и \fIkeybindings.yaml\fR. Язык интерфейса задаётся
+\fB/keys\fR и \fIkeybindings.yaml\fR. Ctrl+V (Alt+V дополнительно назначен
+на Windows/WSL) вставляет из буфера обмена в порядке pi: пути файлов
+(file drop: macOS osascript, Windows/WSL PowerShell GetFileDropList), затем
+изображение (Wayland wl-paste, X11 xclip, PowerShell GetImage, macOS
+pngpaste/osascript) — сохраняется как /tmp/we-clipboard-*.png (права 0600) и
+вставляется упоминанием @path, затем текст (Termux, wl-paste, xclip/xsel,
+PowerShell Get-Clipboard, pbpaste), затем OSC 52-запрос терминала и, наконец,
+подсказка «clipboard unavailable: use terminal paste (Ctrl+Shift+V)».
+Копирование (Ctrl+X, /copy, copy-on-select) сначала пишет в системный буфер
+(pbcopy, PowerShell Set-Clipboard, termux-clipboard-set, wl-copy, xclip,
+xsel), а также отправляет OSC 52 для удалённых и headless-сессий. Язык
+интерфейса задаётся
 \fBui.lang\fR (\fBauto\fR, \fBru\fR или \fBen\fR).
 .SH ПРИМЕРЫ
 .PP

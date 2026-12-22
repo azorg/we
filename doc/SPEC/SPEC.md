@@ -358,7 +358,29 @@ pi/opencode/codewhale.
   `Ctrl+J`/`Ctrl+Enter`, `\`+Enter, движения/удаления слов/строк (`Ctrl+W`,
   `Ctrl+U/K`, `Alt+D` и др.); нормализовать вставку (CRLF/tab,
   control-символы) и большие вставки (>10 строк или >1000 символов) как
-  атомарные маркеры `[paste #N ...]` с раскрытием при отправке; живое
+  атомарные маркеры `[paste #N ...]` с раскрытием при отправке; вставка
+  из буфера обмена `Ctrl+V` (`Alt+V` также на Windows/WSL; переназначаемое
+  действие `app.input.paste`) с паритетом pi по приоритету файлы →
+  изображение → текст, асинхронно (без блокировки цикла событий): файлы
+  (file drop macOS `osascript`, Windows/WSL PowerShell `GetFileDropList`,
+  отклонение путей с управляющими символами, сырые пути через `
+` с
+  окружающими пробелами); изображение (Wayland `wl-paste --list-types`/
+  `--type`, X11 `xclip -t TARGETS`/`-t <MIME>`, WSL/Windows PowerShell
+  `GetImage()` → PNG, macOS `pngpaste`/`osascript`; MIME-приоритет
+  png/jpeg/webp/gif; пустой Wayland-буфер не проваливается в X11) —
+  сохранение `we-clipboard-<rand>.<ext>` (0600, `llm.MaxImageBytes`) и
+  вставка `@<путь>` как вложения; текст (Termux `termux-clipboard-get`,
+  `wl-paste --no-newline --type text`, `xclip`/`xsel`, Windows/WSL
+  PowerShell `Get-Clipboard -Raw`, `pbpaste`; лимит 1 МиБ) → запрос
+  OSC 52 с коротким таймаутом без потери ввода → статус-подсказка
+  `clipboard unavailable: use terminal paste (Ctrl+Shift+V)`; копирование
+  (`Ctrl+X`, `/copy`, copy-on-select) — сначала системная утилита
+  (`pbcopy`, PowerShell `Set-Clipboard` через временный файл UTF-8,
+  `termux-clipboard-set`, `wl-copy`, `xclip`, `xsel`), затем OSC 52 для
+  удалённых/headless-сессий (`SSH_*`/`MOSH_CONNECTION`/
+  `WE_CLIPBOARD_OSC52=1`), при неудаче — сообщение `Clipboard
+  unavailable: ...`; живое
   автодополнение `/` (в начале сообщения), `@`/путей (граница токена,
   рекурсивный fuzzy-поиск по дереву проекта, `~/`, кавычки) и аргументов
   `/model`, `/thinking`, `/config` с

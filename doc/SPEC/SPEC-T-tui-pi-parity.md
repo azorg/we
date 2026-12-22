@@ -183,9 +183,55 @@ undo/redo, kill-ring/yank,
 `Ctrl+G` — внешний редактор с освобождением/восстановлением терминала
 и полной перерисовкой раскладки после выхода (сброс кеша кадра;
 `UI-028`),
-`Ctrl+V` — вставка файлов/изображений/текста, bracketed paste (большие
-вставки >10 строк или >1000 символов — атомарные маркеры
-`[paste #N ...]`, раскрываются при отправке). Живое автодополнение `/`
+`Ctrl+V`/`Alt+V` (`app.input.paste`; умолч. `ctrl+v` везде, `alt+v`
+дополнительно на Windows/WSL по `useWindowsKeybindings`, §3.3; описание
+действия как в pi — «paste files on macOS, images, or text from
+clipboard») — вставка из буфера обмена с паритетом pi 1.10.0 и
+приоритетом **файлы → изображение → текст**. Чтение выполняется
+асинхронно (подпроцессы не блокируют цикл событий TUI: результат
+доставляется в цикл и применяется в нём); каждый подпроцесс —
+`exec.CommandContext` с cwd `/`, таймаутом 1–5 с и ограниченным stdout;
+ошибка/таймаут/переполнение/отсутствие утилиты — переход к следующему
+источнику, успешный пустой вывод — пустой буфер без перехода к другому
+бэкенду:
+- **файлы** (file drop): macOS `osascript` (POSIX-пути скопированных в
+  Finder файлов), Windows/WSL PowerShell
+  `[System.Windows.Forms.Clipboard]::GetFileDropList()` (в WSL пути
+  конвертируются `wslpath -u`); путь с управляющими символами
+  отклоняется сообщением `clipboard: file path contains control
+  characters`; вставка — сырые пути через `\n` (как в pi), с
+  окружающими пробелами, если соседний символ не пробельный
+  (bash-режима `!` в редакторе `we` нет, цитирование не требуется); в
+  Linux без WSL native file drop нет;
+- **изображение**: Linux Wayland/WSL `wl-paste --list-types` → MIME по
+  приоритету pi (`image/png`, `image/jpeg`, `image/webp`, `image/gif`,
+  затем любой `image/*`) → `wl-paste --type <M> --no-newline`; X11
+  `xclip -selection clipboard -t TARGETS -o` → `xclip ... -t <M> -o`;
+  пустой Wayland-буфер MUST NOT проваливаться в устаревший X11; WSL —
+  фолбэк PowerShell `[System.Windows.Forms.Clipboard]::GetImage()` с
+  сохранением PNG через `wslpath -w`; Windows — PowerShell напрямую;
+  macOS — `pngpaste` (если установлен), иначе `osascript` с
+  `«class PNGf»`; Termux — изображений нет; неподдерживаемый MIME
+  отклоняется (конвертера изображений у `we` нет). Изображение
+  сохраняется как `we-clipboard-<rand>.<ext>` с правами 0600 в
+  `os.TempDir()` с ограничением `llm.MaxImageBytes` (превышение —
+  сообщение `clipboard: image exceeds <N> bytes`), а в редактор
+  вставляется `@<путь>` (в кавычках при пробелах), чтобы отправка
+  прикрепила изображение через `expandAtMentions` — паритет pi, где
+  вставляется путь временного файла;
+- **текст**: Termux `termux-clipboard-get`; Linux Wayland `wl-paste
+  --no-newline --type text` (при `WAYLAND_DISPLAY`), X11 `xclip
+  -selection clipboard -out`/`xsel --clipboard --output` (при
+  `DISPLAY`); Windows/WSL PowerShell `Get-Clipboard -Raw`; macOS
+  `pbpaste`; лимит текста 1 МиБ; затем собственный OSC 52-запрос
+  (`ESC ]52;c;? BEL`, ответ `ESC ]52;c;<base64> BEL`/ST, таймаут
+  ~150 мс, пользовательский ввод возвращается в очередь без потери);
+  иначе статус-подсказка `clipboard unavailable: use terminal paste
+  (Ctrl+Shift+V)`; найденный текст проходит штатный путь вставки
+  (нормализация, большие вставки >10 строк или >1000 символов —
+  атомарные маркеры `[paste #N ...]`, раскрываются при отправке, undo);
+  bracketed paste терминала без изменений (`UI-082`). Живое
+автодополнение `/`
 (в начале сообщения) и `@`/пути/аргументы (`/model`, `/thinking`,
 `/config`): меню под нижней линейкой, `→` у выбранного, описание, до
 `autocompleteMaxVisible` (умолч. 5) + `(i/N)`, `Tab` принимает (команды/
@@ -680,7 +726,9 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
   отправить), `Tab` (autocomplete/accept), `Esc` (закрыть меню/прервать),
   `Ctrl+C` (копировать выделение/очистить; два нажатия в пределах 500 мс
   — выход), `Ctrl+D` (выход только при пустом редакторе), `Ctrl+V`
-  (`Alt+V` на Windows/WSL — вставка файлов/изображений/текста), стрелки/
+  (`Alt+V` также на Windows/WSL — `app.input.paste`: файлы →
+  изображение (`@<временный файл>`) → текст → OSC 52-запрос →
+  подсказка, §2.1.4), стрелки/
   `PageUp/Down`/`Enter`/`Esc` в списках (`tui.select.*`), `Shift+Space`
   (пробел в редакторе).
 - fullscreen-транскрипт (`tui.altScreen.*`): `PageUp/Down` (перекрытие
@@ -697,7 +745,21 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
   retry/компакцию → очередь в редактор); `Ctrl+C` — очистить/выйти
   (двойное нажатие ≤500 мс); `Ctrl+D` — выйти (пустой редактор);
   `Ctrl+Z` — suspend (Unix; на Windows — без default); `Ctrl+G` —
-  внешний редактор; `Ctrl+V`/`Alt+V` — вставка из буфера.
+  внешний редактор; `app.input.paste` (`Ctrl+V`; `Alt+V` также на
+  Windows/WSL) — вставка файлов/изображений/текста из буфера обмена по
+  цепочке файлы → изображение → текст → OSC 52-запрос → подсказка
+  (§2.1.4, `UI-082`).
+- копирование (`Ctrl+X` `app.message.copy`, `/copy`, copy-on-select,
+  правый клик, OSC 8-ссылка): сначала системная утилита (`pbcopy`;
+  Windows/WSL PowerShell `Set-Clipboard` через временный файл UTF-8, на
+  Windows фолбэк `clip`; Linux `termux-clipboard-set`/`wl-copy -t
+  text/plain`/`xclip -selection clipboard`/`xsel --clipboard --input`),
+  затем OSC 52 для удалённых сессий (`SSH_CONNECTION`/`SSH_CLIENT`/
+  `MOSH_CONNECTION`/`WE_CLIPBOARD_OSC52=1`) и headless-терминалов
+  (Linux без дисплея; на WSL в Windows Terminal — OSC 52 вместо
+  PowerShell); при неудаче — сообщение pi-вида `Clipboard unavailable:
+  ...` без падения TUI, успешное копирование сообщает
+  `copied last assistant message` (или `(OSC 52)`).
 - сессии: `/new`, `/tree`, `/fork`, `/resume` (клавиши настраиваемые;
   в селекторе сессий `Tab` — scope current/all, `Ctrl+P` — path,
   `Ctrl+S` — sort, `Ctrl+N` — named filter, `Ctrl+R` — rename,
@@ -759,7 +821,9 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
   `shift+ctrl+p` = `ctrl+shift+p`), `/reload`, `/keys` (таблица
   фактических клавиш из активных привязок). Действия `app.model.select`
   (`ctrl+l` — `/model`), `app.model.cycleBackward` (`ctrl+shift+p`/`alt+p`),
-  `app.message.copy` (`ctrl+x`) и `app.session.new|tree|fork|resume` (по
+  `app.message.copy` (`ctrl+x`), `app.input.paste` (`ctrl+v`; `alt+v`
+  дополнительно на Windows/WSL по `useWindowsKeybindings`, как в pi) и
+  `app.session.new|tree|fork|resume` (по
   умолчанию без клавиш, назначаются пользователем) входят в общий список
   переназначаемых действий; CSI-u/modifyOtherKeys последовательности
   декодируются в нормализованные имена клавиш. Приоритет: открытый

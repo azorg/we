@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -52,6 +53,7 @@ var keyActions = []string{
 	"app.interrupt",
 	"app.clear",
 	"app.exit",
+	"app.input.paste",
 	"app.thinking.cycle",
 	"app.message.followUp",
 	"app.message.dequeue",
@@ -119,6 +121,7 @@ var keyActionDesc = map[string]string{
 	"app.interrupt":                 "escape: clear editor / close overlay",
 	"app.clear":                     "ctrl+c: clear editor, then exit",
 	"app.exit":                      "ctrl+d: exit when editor empty",
+	"app.input.paste":               "paste files on macOS, images, or text from clipboard",
 	"app.thinking.cycle":            "cycle thinking level",
 	"app.message.followUp":          "queue follow-up message (alt+enter)",
 	"app.message.dequeue":           "return queued messages to editor (alt+up)",
@@ -186,6 +189,7 @@ var defaultKeybindings = map[string][]string{
 	"app.interrupt":                 {"escape"},
 	"app.clear":                     {"ctrl+c"},
 	"app.exit":                      {"ctrl+d"},
+	"app.input.paste":               {"ctrl+v"},
 	"app.thinking.cycle":            {"shift+tab"},
 	"app.message.followUp":          {"alt+enter"},
 	"app.message.dequeue":           {"alt+up"},
@@ -244,10 +248,7 @@ func KeybindingsPathForDir(dir string) string {
 // LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
 // second format) merged over defaults.
 func LoadKeybindings(path string) *Keybindings {
-	kb := &Keybindings{Bindings: map[string][]string{}, Path: path}
-	for action, keys := range defaultKeybindings {
-		kb.Bindings[action] = append([]string(nil), keys...)
-	}
+	kb := &Keybindings{Bindings: DefaultKeybindings(), Path: path}
 	if path == "" {
 		path = keybindingsPath()
 		kb.Path = path
@@ -519,11 +520,22 @@ func IsKeyAction(action string) bool {
 	return isKnownAction(action)
 }
 
-// DefaultKeybindings returns a copy of the built-in default key bindings.
+// DefaultKeybindings returns a copy of the built-in default key bindings for
+// the current platform.
 func DefaultKeybindings() map[string][]string {
+	return defaultKeybindingsFor(runtime.GOOS, os.Getenv, readProcVersion)
+}
+
+// defaultKeybindingsFor returns the built-in defaults for the given platform
+// and environment: Windows and WSL also paste with alt+v (pi
+// useWindowsKeybindings()).
+func defaultKeybindingsFor(goos string, getenv func(string) string, procVersion func() ([]byte, error)) map[string][]string {
 	out := make(map[string][]string, len(defaultKeybindings))
 	for action, keys := range defaultKeybindings {
 		out[action] = append([]string(nil), keys...)
+	}
+	if UseWindowsKeybindings(goos, getenv, procVersion) {
+		out["app.input.paste"] = []string{"ctrl+v", "alt+v"}
 	}
 	return out
 }
@@ -539,7 +551,7 @@ func ParseKeybindingList(action, raw string) ([]string, error) {
 	}
 	switch strings.ToLower(raw) {
 	case "default", "defaults":
-		return append([]string(nil), defaultKeybindings[action]...), nil
+		return append([]string(nil), DefaultKeybindings()[action]...), nil
 	case "disable", "disabled", "-", "none":
 		return nil, nil
 	}

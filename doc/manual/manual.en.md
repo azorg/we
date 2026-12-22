@@ -1091,8 +1091,37 @@ cursor at the visual cell, and live `/` (commands) and `@` (files/dirs)
 autocomplete below the editor: `Tab` accepts, Up/Down and PageUp/PageDown
 select, Esc closes the menu, Enter accepts and submits. Paste is normalized
 (CRLF/tab/control characters); large pastes (>10 lines or >1000 runes) are
-inserted as an atomic `[paste #N <N> lines]` marker and expanded on submit;
-`Ctrl+Y`/`Alt+Y` cycle the kill-ring, and `Ctrl+G` opens the buffer in the
+inserted as an atomic `[paste #N <N> lines]` marker and expanded on submit.
+`Ctrl+V` (`app.input.paste`; `Alt+V` is also bound by default on Windows/WSL)
+pastes from the clipboard in pi's order — files, then an image, then text
+(the read runs asynchronously, so the TUI never blocks):
+- file drop paths: macOS `osascript`, Windows/WSL PowerShell
+  `GetFileDropList` (WSL converts them with `wslpath -u`); paths with control
+  characters are rejected, the remaining paths are inserted as-is, one per
+  line, with surrounding spaces when the neighbouring character is not a
+  space;
+- images: Wayland/WSL `wl-paste --list-types` then `wl-paste --type <MIME>
+  --no-newline`, X11 `xclip -t TARGETS -o` then `xclip -t <MIME> -o`, WSL
+  fallback and Windows PowerShell `[System.Windows.Forms.Clipboard]::GetImage()`
+  saved as PNG, macOS `pngpaste` or `osascript`; the preferred type order is
+  png, jpeg, webp, gif, and an empty Wayland clipboard does not fall through
+  to stale X11 contents. The image is written to `we-clipboard-<rand>.<ext>`
+  (mode 0600, bounded by 5 MiB) and inserted as an `@path` mention so submit
+  attaches it;
+- text: Termux `termux-clipboard-get`, Wayland `wl-paste --no-newline --type
+  text`, X11 `xclip`/`xsel`, Windows/WSL PowerShell `Get-Clipboard -Raw`,
+  macOS `pbpaste` (1 MiB cap); then a terminal OSC 52 query (`ESC ]52;c;?`,
+  ~150 ms, user input is preserved), and otherwise the hint `clipboard
+  unavailable: use terminal paste (Ctrl+Shift+V)`.
+
+Terminal bracketed paste (for example `Ctrl+Shift+V`) still works unchanged.
+Copying (`Ctrl+X`, `/copy`, copy-on-select, right click) writes to the native
+clipboard first (`pbcopy`; Windows/WSL PowerShell `Set-Clipboard` through a
+UTF-8 temp file; `termux-clipboard-set`; `wl-copy -t text/plain`; `xclip`;
+`xsel`) and also emits OSC 52 for remote sessions (`SSH_CONNECTION`,
+`SSH_CLIENT`, `MOSH_CONNECTION`, `WE_CLIPBOARD_OSC52=1`) and headless
+terminals without a display; when nothing works it reports
+`Clipboard unavailable: ...` instead of failing. `Ctrl+Y`/`Alt+Y` cycle the kill-ring, and `Ctrl+G` opens the buffer in the
 external editor (`$VISUAL`/`$EDITOR`, falling back to `vi`). A newline in the
 editor: `Ctrl+J` (works in any terminal), `Shift+Enter`/`Ctrl+Enter` (where
 the terminal reports the modifier — Kitty keyboard protocol or
@@ -1105,7 +1134,9 @@ Hotkeys follow pi defaults: `Ctrl+L` opens the model selector (`/model`),
 `Ctrl+P` cycles scoped models forward and `Ctrl+Shift+P`/`Alt+P` backward,
 `Ctrl+O` expands tool
 output, `Ctrl+T` toggles thinking, `Ctrl+X` copies the last assistant
-message, `Ctrl+G` opens the external editor, `Shift+Tab` cycles thinking,
+message, `Ctrl+V` pastes clipboard files, an image or text
+(`app.input.paste`), `Ctrl+G` opens
+the external editor, `Shift+Tab` cycles thinking,
 `Alt+Enter` queues a follow-up and `Alt+Up` returns the queue to the editor.
 Session actions `app.session.new`/`tree`/`fork`/`resume` are available for
 assignment (unbound by default). `/keys list` shows the active

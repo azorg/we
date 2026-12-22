@@ -1262,7 +1262,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		if s.scrollPromptPanelAction(action) {
 			return
 		}
-		if action == "" || strings.HasPrefix(action, "tui.editor.") ||
+		if action == "" || action == "app.input.paste" || strings.HasPrefix(action, "tui.editor.") ||
 			strings.HasPrefix(action, "tui.input.") || strings.HasPrefix(action, "tui.select.") {
 			return
 		}
@@ -1448,6 +1448,8 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		if out := s.handleCommand("/resume"); out != "" {
 			s.sayService(out)
 		}
+	case "app.input.paste":
+		s.pasteClipboard(ctx, fd)
 	case "app.editor.external":
 		if err := s.editExternally(); err != nil {
 			s.sayService("error: external editor: " + err.Error())

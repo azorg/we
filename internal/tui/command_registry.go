@@ -398,7 +398,7 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/copy", Category: "Context", Short: "copy last assistant message",
-			Description: "Copy the last assistant response using OSC 52 clipboard in raw mode.",
+			Description: "Copy the last assistant response to the clipboard (native utility, or OSC 52 in raw mode).",
 			Usage:       "/copy", Examples: []string{"/copy"},
 			Handler: func(s *session, _ []string) string { return s.handleCopy() },
 		},

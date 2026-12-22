@@ -12,7 +12,7 @@
  Editor keys: Enter=send, Ctrl+J=newline (\+Enter too), Esc=clear/abort,
  Ctrl+C=clear/exit, Ctrl+D=delete/exit,
    arrows/Home/End/Ctrl+A/E/B/F=move, Ctrl+W/Alt+Backspace=delete word,
- Ctrl+U/K=delete line, Ctrl+Y=yank,
+ Ctrl+U/K=delete line, Ctrl+Y=yank, Ctrl+V=paste (files/image/text),
    Up/Down=history, Tab=complete /commands and @files, PgUp/PgDn=scroll
  transcript, Shift+Tab=thinking.
  Use /help <command> or /<command> --help for command details without executing

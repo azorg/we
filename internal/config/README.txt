@@ -367,7 +367,8 @@ func DefaultDir() string
     DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
 func DefaultKeybindings() map[string][]string
-    DefaultKeybindings returns a copy of the built-in default key bindings.
+    DefaultKeybindings returns a copy of the built-in default key bindings for
+    the current platform.
 
 func DefaultPath(dir string) string
     DefaultPath returns the default config file path in dir.
@@ -412,6 +413,12 @@ func IsDefaultModelSpecial(ref string) bool
 
 func IsKeyAction(action string) bool
     IsKeyAction reports whether action is a known configurable action id.
+
+func IsWSL(goos string, getenv func(string) string, procVersion func() ([]byte, error)) bool
+    IsWSL reports whether the process runs inside Windows Subsystem for Linux.
+    The WSL environment markers are only set in shells started through wsl.exe;
+    systemd services and other launchers lack them, so the kernel release is the
+    fallback (same rule as pi's isWSL()).
 
 func KeyActionDesc(action string) string
     KeyActionDesc returns the human description of a keybinding action.
@@ -608,6 +615,10 @@ func SplitList(raw string) []string
 
 func UnsetSetupKey(c *Config, key string) error
     UnsetSetupKey resets one canonical configuration key to its default value.
+
+func UseWindowsKeybindings(goos string, getenv func(string) string, procVersion func() ([]byte, error)) bool
+    UseWindowsKeybindings reports whether the Windows default key bindings
+    apply: native Windows or WSL (pi useWindowsKeybindings()).
 
 func ValidateDefaultTools(entries []string) error
     ValidateDefaultTools validates pi-compatible defaultTools entries.

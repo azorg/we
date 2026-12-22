@@ -141,6 +141,7 @@ config.yaml	ui.lang	enum	OK	FULL	OK	PASS
 keybindings.yaml	app.clear	list	OK	FULL	OK	PASS	
 keybindings.yaml	app.editor.external	list	OK	FULL	OK	PASS	
 keybindings.yaml	app.exit	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.input.paste	list	OK	FULL	OK	PASS	D-144: действие app.input.paste (ctrl+v; alt+v дополнительно на Windows/WSL), умолчания config.UseWindowsKeybindings/IsWSL, описание как в pi; тесты TestDefaultPasteBinding/TestDefaultPasteBindingWindowsAndWSL/TestClipboard*, tmux UI-082
 keybindings.yaml	app.interrupt	list	OK	FULL	OK	PASS	
 keybindings.yaml	app.message.copy	list	OK	FULL	OK	PASS	
 keybindings.yaml	app.message.dequeue	list	OK	FULL	OK	PASS	
@@ -271,5 +272,5 @@ config.yaml (project .we/config.yaml)	<все 135 листьев config.yaml>	-	
 models.yaml (project .we/models.yaml)	<31 лист models.yaml>	-	CLI --path OK	FULL (--path)	OK (--path)	PASS	S3 (D-130 5.3, W-REQ-15): we models --path <ws>/.we/models.yaml (или --path .we/config.yaml) и /models --path <ws>/.we/models.yaml ... (включая корень/дерево); TAB предлагает --path, проектные файлы и экземпляры шаблонов из адресованного файла; S4: все 31 лист проверяются гейтом make config-coverage-check в CLI и TUI
 mcp.yaml (project .we/mcp.yaml)	servers.<name>.* (13)	-	FULL	FULL (--scope project, --path)	OK (--scope/--project/--path)	PASS	S3 (D-130 5.3, W-REQ-15): we mcp --scope project [--project <ws>] [--path FILE] для операций (включая edit), путей servers.<name>.*, дерева и list; TUI /mcp --scope project ... и /mcp --path FILE ...; --path приоритетнее --scope; S4: все 13 листьев и шаблон servers.<name>.* (конкретные экземпляры из адресованного файла в TAB, включая unset) проверяются гейтом make config-coverage-check в CLI и TUI
 permissions.yaml (project .we/permissions.yaml)	projects.<ws>.rules[] (8)	-	READ-ONLY	READ-ONLY	-	PASS-RO	S3 (D-130 5.3, W-REQ-14): .we/permissions.yaml — документированное read-only исключение (политика сужения, только deny/ask); команды его не пишут, выдачи идут в пользовательский permissions.yaml по workspace; чтение — we permissions list --project <ws> (источник project-file)
-keybindings.yaml	<64 действия keyActions>	-	FULL	FULL	OK	PASS	we keys <action> / unset; /keys <action> / unset; операции list/reset/defaults; S4: 64 действия проверяются гейтом make config-coverage-check
+keybindings.yaml	<65 действия keyActions>	-	FULL	FULL	OK	PASS	we keys <action> / unset; /keys <action> / unset; операции list/reset/defaults; S4: 65 действий проверяются гейтом make config-coverage-check
 redaction.yaml (операции)	policy (операции status/policy/reset/preview)	-	FULL	FULL	OK	PASS	S2 (D-130 5.2): операции status/policy/reset/preview работают в CLI и TUI; листья файла (projects.<workspace>.policy) адресуемы путём и деревом (строка выше); S4: операции проверяются гейтом make config-coverage-check

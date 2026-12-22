@@ -28,6 +28,30 @@
   stage` (чужая заготовка) ломает `go build ./...` — не наш дефект.
 
 ### Что сделано в этой сессии (2026-12-21…22)
+- `BUG 0081` ИСПРАВЛЕН (2026-12-22; `D-144`; указание Автора «Паритет
+  функций с pi нарушать нельзя. Наш девиз: we - лучше pi»): буфер обмена
+  в TUI с полным паритетом pi 1.10.0 — `app.input.paste` (`Ctrl+V`;
+  `Alt+V` дополнительно на Windows/WSL, `config.UseWindowsKeybindings`/
+  `IsWSL`), приоритет файлы → изображение → текст, чтение асинхронное:
+  файлы (macOS `osascript`, Windows/WSL PowerShell `GetFileDropList` +
+  `wslpath`, отклонение путей с управляющими символами), изображение
+  (Wayland `wl-paste`, X11 `xclip -t TARGETS`, WSL/Windows PowerShell
+  `GetImage()` → PNG, macOS `pngpaste`/`osascript`; MIME png/jpeg/webp/gif;
+  пустой Wayland-буфер не проваливается в X11) → `we-clipboard-<rand>.<ext>`
+  (0600, `llm.MaxImageBytes`) → `@<путь>` как вложение, текст (Termux,
+  `wl-paste --type text`, `xclip`/`xsel`, PowerShell `Get-Clipboard -Raw`,
+  `pbpaste`; 1 МиБ) → OSC 52-запрос (~150 мс, ввод не теряется) → подсказка
+  `clipboard unavailable: use terminal paste (Ctrl+Shift+V)`; копирование
+  (`Ctrl+X`, `/copy`, copy-on-select) — системная утилита (`pbcopy`,
+  PowerShell `Set-Clipboard` через UTF-8 tmp-файл, `termux-clipboard-set`,
+  `wl-copy`, `xclip`, `xsel`) + OSC 52 для удалённых/headless-сессий;
+  `internal/tui/{clipboard,tui,selection,commands,editor}.go`,
+  `internal/config/{keybindings,wsl}.go`; тесты `TestDefaultPasteBinding*`,
+  `TestClipboard*` (50), `TestHandleCopyRoutesAndMessages`, tmux `UI-082`
+  (текст, изображение, подсказка); `make tui-tmux-check` — 71/71 (ДО 70/71
+  в worktree `5e04b60`); живой Xvfb+`xclip`/`xsel`/`wl-paste`; `xsel` и
+  `wl-clipboard` установлены без sudo; SPEC-T/SPEC/manual RU+EN/man/TRACE/
+  SKILL (`UI-001..082`)/`CONFIG-INVARIANT-AUDIT.tsv` (275 строк).
 - `TD-027` ЗАКРЫТ (2026-12-22; план `0096`, протокол `doc/ai/qa/0064.terminal-stand-checks.md`,
   `D-143`): стендовые проверки терминальных возможностей TUI и длинных
   сессий — аудит 7 пунктов (inline-изображения не реализованы: метка
@@ -190,10 +214,9 @@
   квартального прохода — блокер), `TD-021` (отчёт провайдеру),
   `TD-026` (API-кандидаты), `TD-013` (ручная приёмка PDF),
   `OPEN-16` (объём inline-изображений и rich-рендера LaTeX/Mermaid;
-  `D-143`, пересмотр 2027-01-22), `BUG 0081` (объём вставки из буфера
-  обмена `Ctrl+V`/`Alt+V`).
-- Открытые дефекты после `TD-027`: `BUG 0081` (вставка из буфера),
-  `BUG 0082` (`appendElement` — O(N²) на длинной сессии).
+  `D-143`, пересмотр 2027-01-22).
+- Открытые дефекты после `TD-027`: `BUG 0082` (`appendElement` — O(N²)
+  на длинной сессии).
 
 ### Как работать дальше (договорённости с Автором 2026-12-22)
 - **Продолжать устранять техдолг до конца** после перезапуска `we`

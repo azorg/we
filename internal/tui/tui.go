@@ -96,6 +96,8 @@ type session struct {
 	yankActive            bool
 	pastes                map[int]string
 	pasteSeq              int
+	clipboard             clipboardPlatform
+	clipboardPasteCh      chan clipboardPaste
 	rawIn                 *os.File
 	rawOut                *os.File
 	restoreTerminal       func()
@@ -1967,6 +1969,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	}
 	s.approvalCh = make(chan approvalCall, 1)
 	s.redactionCh = make(chan redactionCall, 1)
+	s.clipboardPasteCh = make(chan clipboardPaste, 1)
 	s.execDone = make(chan execOutcome, 1)
 	defer func() {
 		if s.execCancel != nil {
@@ -2059,6 +2062,9 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 					backlog = true
 					break drain
 				}
+			case res := <-s.clipboardPasteCh:
+				s.applyClipboardPaste(in.Fd(), res)
+				renderDue(true)
 			case done := <-s.execDone:
 				s.finishExec(ctx, done)
 				renderDue(true)

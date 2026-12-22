@@ -2,6 +2,96 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <bug-0081> — BUG 0081 / D-144: буфер обмена в TUI с паритетом pi 1.10.0 (`Ctrl+V`/`Alt+V`, копирование)
+
+- Основание — `BUG 0081` (`doc/ai/bugs/0081.clipboard-paste-ctrl-v-missing.md`)
+  и указания Автора: «для тестов установи все, что необходимо. Давай C»
+  (вариант C) и «Паритет функций с pi нарушать нельзя. Наш девиз: we -
+  лучше pi» (полный паритет возможностей буфера обмена pi 1.10.0 и
+  превосходство над ним); решение `D-144`.
+- Сделано:
+  - действие `app.input.paste` (описание как в pi «paste files on macOS,
+    images, or text from clipboard»; умолч. `ctrl+v` везде, `alt+v`
+    дополнительно на Windows/WSL) в `internal/config/keybindings.go`;
+    `internal/config/wsl.go` (`IsWSL` по `WSL_DISTRO_NAME`/`WSL_INTEROP`/
+    `WSLENV` и `/proc/version`, `UseWindowsKeybindings`), платформенные
+    `DefaultKeybindings`/`LoadKeybindings`/`ParseKeybindingList("default")`;
+  - `internal/tui/clipboard.go`: `clipboardPlatform` (инъекция GOOS/env/
+    tempdir/runner/procversion), `runClipboardCommand`
+    (`exec.CommandContext`, cwd `/`, таймауты 1–5 с, `WaitDelay` 100 мс,
+    `cappedBuffer`), приоритет **файлы → изображение → текст**:
+    файлы (macOS `osascript`, Windows/WSL PowerShell `GetFileDropList` +
+    `wslpath -u`, отклонение путей с управляющими символами, сырые пути
+    через `\n` + фикс окружающих пробелов); изображение (Wayland/WSL
+    `wl-paste --list-types` → `--type <M> --no-newline`, X11 `xclip -t
+    TARGETS -o` → `-t <M> -o`, WSL/Windows PowerShell `GetImage()` → PNG
+    через `wslpath -w`, macOS `pngpaste`/`osascript` `«class PNGf»`,
+    Termux — нет; MIME png/jpeg/webp/gif; пустой Wayland-буфер не
+    проваливается в X11) → `we-clipboard-<rand>.<ext>` (0600,
+    `llm.MaxImageBytes`) → `@<путь>` (вложение через `expandAtMentions`);
+    текст (Termux, `wl-paste --no-newline --type text`, `xclip`/`xsel`,
+    Windows/WSL PowerShell `Get-Clipboard -Raw`, `pbpaste`; 1 МиБ;
+    успешный пустой вывод останавливает цепочку) → OSC 52-запрос
+    `ESC ]52;c;? BEL` (~150 мс, ввод возвращается в очередь) → подсказка
+    `clipboard unavailable: use terminal paste (Ctrl+Shift+V)`;
+  - асинхронность: чтение в горутине, результат доставляется в цикл
+    событий (`clipboardPasteCh` в `internal/tui/tui.go`), цикл не
+    блокируется на секунды;
+  - копирование (`internal/tui/selection.go` `copyToClipboard`/
+    `copyToClipboardResult`, `internal/tui/commands.go` `/copy`): сначала
+    системная утилита (`pbcopy`, Windows/WSL PowerShell `Set-Clipboard`
+    через UTF-8 tmp-файл + фолбэк `clip`, `termux-clipboard-set`,
+    `wl-copy -t text/plain`, `xclip`, `xsel`), затем OSC 52 для удалённых
+    (`SSH_CONNECTION`/`SSH_CLIENT`/`MOSH_CONNECTION`/
+    `WE_CLIPBOARD_OSC52=1`) и headless-сессий, на WSL в Windows Terminal
+    (`WT_SESSION`) — OSC 52 вместо PowerShell; лимит base64 100 000;
+    ошибки pi-вида `Clipboard unavailable: ...`;
+  - тесты: `internal/config/keybindings_test.go`
+    `TestDefaultPasteBinding`, `TestDefaultPasteBindingWindowsAndWSL`;
+    `internal/tui/clipboard_test.go` (end-to-end stub-утилиты, 9 тестов);
+    `internal/tui/clipboard_parse_test.go` (кандидаты платформ, MIME,
+    пути, `At`-упоминание, PowerShell/AppleScript, OSC 52, `cappedBuffer`);
+    `internal/tui/clipboard_platform_test.go` (30 тестов: файлы/изображение/
+    текст, приоритет, контроль-символы, Wayland/X11/WSL/Windows/macOS/
+    Termux, 0600 и лимит размера, `@path` → вложение, асинхронная
+    доставка, копирование native/OSC 52/ошибки/WSL tmp-файл, сообщения
+    `/copy`); `internal/tui/selection_test.go` (headless-изоляция
+    copy-on-select);
+  - tmux `UI-082` (`scripts/tui-tmux-test.py`, `TUI-CHECKS.tsv`): stub
+    `xclip` → текст и `@/tmp/we-clipboard-*.png` (stub `TARGETS`/
+    `image/png`) с отправкой, пустой `PATH` → подсказка и живой ввод;
+    `make tui-tmux-check` — 71/71 PASS;
+  - стенд: `xsel` 1.2.1 и `wl-clipboard` 2.2.1 установлены без sudo
+    (`apt-get download` + `dpkg-deb -x` в `/tmp/we-tools/bin`); живой
+    прогон Xvfb `:98` + реальные `xclip`/`xsel`/`wl-paste`: `/copy` →
+    X11-буфер (`part1-part2`), вставка текста, Wayland→X11 фолбэк,
+    вставка изображения `@/tmp/we-clipboard-*.png` (0600), отправка;
+  - документы: `D-144` (переписано: паритет и отмена «без PowerShell»),
+    `doc/SPEC/SPEC.md` (`REQ-TUI-012`), `SPEC-T` §2.1.4/§3.1/§3.2/§3.3,
+    `doc/manual/manual.{ru,en}.md`, `doc/man/we-tui.{1,ru.1}`,
+    `pkg/i18n/i18n.go` + golden `help-80x24.txt` (`Ctrl+V=paste
+    (files/image/text)`), `command_registry.go` (описание `/copy`),
+    `TRACE-MAP.tsv`/`TRACE.tsv`, `CONFIG-INVARIANT-AUDIT.tsv`,
+    SKILL `we-tui-testing` (`UI-001..082`), `BUG 0081` закрыт,
+    `STATE.md`, `TODO.md`.
+- Проверки: ДО (worktree `/tmp/we-before`, `5e04b60`) — unit-тесты
+  цепочки 9 FAIL, `TestDefaultPasteBinding` FAIL, `tui-tmux-test.py` —
+  70 passed / 1 failed (`UI-082`); ПОСЛЕ — `go test ./internal/tui
+  ./internal/config ./internal/cmd -count=1` PASS (в т.ч. `-race` на
+  clipboard-тестах), `make tui-tmux-check` 71/71 PASS, живой
+  Xvfb+xclip/xsel/wl-paste PASS; `gofmt -l -s internal pkg cmd tools` —
+  пусто; `make safe-go-scan` — `errors=0`; `make blanklines-check
+  commands-check command-map-check docs-i18n-check trace-check
+  confdocs-check code-docrefs man-check readme-check index-check parity
+  config-coverage-check` — PASS; `make check` доходит до `debt-check` с
+  ожидаемым красным флагом `DB-04` (`active=6, findings=2`, не
+  заглушался).
+- Остаток: реальный Wayland-композитор, Windows/WSL-хост (PowerShell),
+  macOS (`osascript`/`pngpaste`) и терминал с OSC 52-ответом вне стенда
+  (stub-раннер с инъекцией платформы + живой X11); конвертация webp/bmp
+  не выполняется (неподдерживаемый MIME отклоняется); пересмотр
+  2027-01-22 (`D-143`/`D-144`).
+
 ## 2026-12-22 [Вт] (AI-ассистент) <session-debt> — TD-027 / план 0096: стендовые проверки терминальных возможностей TUI и длинных сессий
 
 - Основание — `TD-027` (P3, остаток исследования `0005` §6) и указание

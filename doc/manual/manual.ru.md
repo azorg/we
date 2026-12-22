@@ -1207,7 +1207,37 @@ plain/`NO_COLOR` читаем. Лейаут соответствует pi: тр�
 `Up/Down`/`PageUp/PageDown` выбирают, `Esc` закрывает меню, `Enter`
 принимает и отправляет. Вставка нормализуется (CRLF/tab/control-символы),
 большие вставки (>10 строк или >1000 символов) вставляются атомарным
-маркером `[paste #N <N> lines]` и раскрываются при отправке; `Ctrl+Y`/`Alt+Y`
+маркером `[paste #N <N> lines]` и раскрываются при отправке. `Ctrl+V`
+(`app.input.paste`; `Alt+V` также назначен по умолчанию на Windows/WSL)
+вставляет из буфера обмена в порядке pi — файлы, затем изображение, затем
+текст (чтение идёт асинхронно, цикл событий TUI не блокируется):
+- пути файлов (file drop): macOS `osascript`, Windows/WSL PowerShell
+  `GetFileDropList` (в WSL пути конвертируются `wslpath -u`); пути с
+  управляющими символами отклоняются, остальные вставляются как есть, по
+  одному в строке, с окружающими пробелами, если соседний символ не
+  пробельный;
+- изображения: Wayland/WSL `wl-paste --list-types` → `wl-paste --type <MIME>
+  --no-newline`, X11 `xclip -t TARGETS -o` → `xclip -t <MIME> -o`,
+  WSL-фолбэк и Windows PowerShell `[System.Windows.Forms.Clipboard]::GetImage()`
+  с сохранением PNG, macOS `pngpaste` или `osascript`; приоритет типов —
+  png, jpeg, webp, gif; пустой Wayland-буфер не проваливается в устаревший
+  X11. Изображение сохраняется в `we-clipboard-<rand>.<ext>` (права 0600,
+  лимит 5 МиБ) и вставляется упоминанием `@path`, чтобы отправка
+  прикрепила его;
+- текст: Termux `termux-clipboard-get`, Wayland `wl-paste --no-newline
+  --type text`, X11 `xclip`/`xsel`, Windows/WSL PowerShell `Get-Clipboard
+  -Raw`, macOS `pbpaste` (лимит 1 МиБ); затем запрос OSC 52
+  (`ESC ]52;c;?`, ~150 мс, ввод пользователя сохраняется), иначе подсказка
+  `clipboard unavailable: use terminal paste (Ctrl+Shift+V)`.
+
+Bracketed paste терминала (например, `Ctrl+Shift+V`) работает без
+изменений. Копирование (`Ctrl+X`, `/copy`, copy-on-select, правый клик)
+сначала пишет в системный буфер (`pbcopy`; Windows/WSL PowerShell
+`Set-Clipboard` через временный файл UTF-8; `termux-clipboard-set`;
+`wl-copy -t text/plain`; `xclip`; `xsel`), а также отправляет OSC 52 для
+удалённых сессий (`SSH_CONNECTION`, `SSH_CLIENT`, `MOSH_CONNECTION`,
+`WE_CLIPBOARD_OSC52=1`) и headless-терминалов без дисплея; если ничего не
+сработало — сообщение `Clipboard unavailable: ...` без падения. `Ctrl+Y`/`Alt+Y`
 листают kill-ring, `Ctrl+G` открывает буфер во внешнем редакторе
 (`$VISUAL`/`$EDITOR`, иначе `vi`). Новая строка в редакторе: `Ctrl+J`
 (работает в любом терминале), `Shift+Enter`/`Ctrl+Enter` (когда терминал
@@ -1221,7 +1251,8 @@ follow-up в очередь.
 (`/model`), `Ctrl+P` переключает модели вперёд, `Ctrl+Shift+P`/`Alt+P` —
 назад, `Ctrl+O`
 разворачивает вывод инструментов, `Ctrl+T` переключает thinking, `Ctrl+X`
-копирует последний ответ ассистента, `Ctrl+G` открывает внешний
+копирует последний ответ ассистента, `Ctrl+V` вставляет файлы, изображение
+или текст из буфера обмена (`app.input.paste`), `Ctrl+G` открывает внешний
 редактор, `Shift+Tab` переключает thinking, `Alt+Enter` ставит follow-up
 в очередь, `Alt+Up` возвращает очередь в редактор. Действия сессий
 `app.session.new`/`tree`/`fork`/`resume` доступны для назначения (по

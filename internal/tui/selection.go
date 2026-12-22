@@ -3,6 +3,7 @@
 package tui
 
 import (
+	"context"
 	"strings"
 
 	"github.com/azorg/we/pkg/markdown"
@@ -224,14 +225,24 @@ func linkAt(line string, col int) string {
 	return ""
 }
 
+// copyToClipboard writes text to the system clipboard and reports a failure
+// in the transcript; copy-on-select and link copy stay silent on success.
 func (s *session) copyToClipboard(text string) {
-	if text == "" || s.out == nil {
-		return
+	if _, err := s.copyToClipboardResult(text); err != nil {
+		s.sayService("copy: " + err.Error())
 	}
-	enc := base64Encode([]byte(text))
-	if _, err := s.out.Write([]byte("\x1b]52;c;" + enc + "\x07")); err != nil {
-		return
+}
+
+// copyToClipboardResult writes text to the system clipboard: the native
+// platform writer first (pbcopy, PowerShell Set-Clipboard, termux-clipboard-set,
+// wl-copy, xclip, xsel), then OSC 52 for remote or headless sessions (pi
+// copyToClipboard). The error carries the pi-style "Clipboard unavailable: ..."
+// message when nothing worked.
+func (s *session) copyToClipboardResult(text string) (clipboardCopyResult, error) {
+	if text == "" {
+		return clipboardCopyResult{}, nil
 	}
+	return copyToSystemClipboard(context.Background(), s.clipboardEnv(), text, s.emitOSC52)
 }
 
 func (s *session) selectedAt(line, col int) bool {
