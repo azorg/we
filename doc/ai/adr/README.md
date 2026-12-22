@@ -69,7 +69,7 @@
 | ADR-0049 | `0049-surrogate-guard.md` | guard «изобретённых» surrogate-значений в изменяющих инструментах: высокоспецифичные пути `redacted-<n>-<hex>` и `.invalid`-домены не из vault; `redaction.surrogate-guard: off|warn|reject` (default `warn`), `reject` fail-closed, vault-aware/allowlist, placeholder-`Unresolved` без изменений | ПРИНЯТО 2026-12-22 | `D-162` |
 | ADR-0051 | `0051-redaction-templates-settings-file.md` | файл шаблонов redaction в каталоге настроек (`redaction-templates.yaml`): копия embedded через `we redaction templates --write`/`/redaction templates write`, при наличии заменяет embedded, при отсутствии — embedded (`go:embed`); правка только обычным редактором (`INV-CFG-002` не применяется) | ПРИНЯТО 2026-12-23 | `D-165` |
 | ADR-0052 | [0052-lua-exec-time.md](0052-lua-exec-time.md) | Структурированный запуск процессов и время в Lua | ПРИНЯТО | D-166 |
-| ADR-0053 | [0053-lua-logging.md](0053-lua-logging.md) | Журналы Lua через логгер хоста | НА СОГЛАСОВАНИИ (проект реализован) | D-168, план 0101 |
+| ADR-0053 | [0053-lua-logging.md](0053-lua-logging.md) | Журналы Lua через логгер хоста | ПРИНЯТО | D-169, план 0101 |
 
 ## Правила
 
