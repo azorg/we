@@ -6,6 +6,7 @@ Usage:
   scripts/tui-tmux-test.py [--bin bin/we] [--out build/tui-tmux] [--compare-pi|--no-compare-pi]
 """
 import argparse
+import base64
 import json
 import http.server
 import os
@@ -21,6 +22,71 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REGISTRY = os.path.join(ROOT, "doc", "ai", "qa", "TUI-CHECKS.tsv")
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+# UI_PROBE_LUA is the Lua extension fixture of UI-080: the command renders
+# notify/status/widgets/header/footer, the tool opens a blocking select dialog.
+UI_PROBE_LUA = """-- we Lua extension fixture (UI-080/UI-081): extension UI host probe.
+function register()
+  return {
+    tools = {
+      {
+        name = "uiprobe_ask",
+        description = "Open a select dialog from a Lua extension",
+        schema = {type = "object", properties = {}},
+      },
+    },
+    commands = {
+      {
+        name = "uiprobe",
+        description = "extension UI probe (notify/status/widgets)",
+      },
+      {
+        name = "uiprobe-overlay",
+        description = "show an extension overlay",
+      },
+      {
+        name = "uiprobe-overlay-off",
+        description = "remove the extension overlay",
+      },
+    },
+    hooks = {},
+  }
+end
+
+function invoke(name, args)
+  if name == "command:uiprobe" then
+    we.ui.notify("probe: notify line")
+    we.ui.setStatus("probe-status")
+    we.ui.setWidget("above", "probe widget above")
+    we.ui.setWidget("below", "probe widget below")
+    we.ui.setFooter("probe footer")
+    return "probe: command done"
+  end
+  if name == "command:uiprobe-overlay" then
+    we.ui.custom({id = "probe", anchor = "center", width = 40, height = 3, text = "probe overlay line"})
+    return "probe: overlay set"
+  end
+  if name == "command:uiprobe-overlay-off" then
+    we.ui.removeCustom("probe")
+    return "probe: overlay removed"
+  end
+  if name == "uiprobe_ask" then
+    local ok, res = pcall(function()
+      return we.ui.select("probe dialog title", {"alpha", "beta"})
+    end)
+    if ok then
+      return "probe: selected " .. tostring(res)
+    end
+    return "probe: select failed: " .. tostring(res)
+  end
+  return {tool = name}
+end
+
+function event(name, payload) end
+function shutdown() end
+"""
+
 
 
 def strip_ansi(s):
@@ -5080,6 +5146,271 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-078", ui078)
 
+    # UI-079 rich render fallback (TD-027): LaTeX and Mermaid fences fall back
+    # to labelled source text, an @image stays a filename label, and no
+    # terminal graphics protocol output (Kitty/iTerm2) is emitted even when
+    # terminal.showImages is on; OSC 133 prompt markers stay in color mode
+    def ui079():
+        mock = MockRichMarkdownLLM()
+        session = "werich79"
+        agent79 = os.path.join(work, "agent_rich79")
+        sessions79 = os.path.join(work, "sessions_rich79")
+        ws79 = os.path.join(work, "ws_rich79")
+        for d in (agent79, sessions79, ws79):
+            os.makedirs(d, exist_ok=True)
+        with open(os.path.join(ws79, "pic.png"), "wb") as f:
+            f.write(base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+            ))
+        with open(os.path.join(agent79, "config.yaml"), "w") as f:
+            f.write(
+                "permission-mode: full-access\ntheme: dark\nquiet-startup: true\n"
+                "terminal:\n  showImages: true\n  images: auto\n"
+            )
+        with open(os.path.join(agent79, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent79)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions79)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws79, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="render @pic.png please")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("RICH-MARKDOWN-DONE" in l for l in ls),
+                10,
+                "rich markdown answer",
+            )
+            text = "\n".join(strip_ansi(l) for l in lines)
+            check("> render @pic.png please" in text, f"UI-079 image mention label missing:\n{text}")
+            check("[latex text fallback]" in text, f"UI-079 LaTeX fallback marker missing:\n{text}")
+            check("x^2 + y^2 = r^2" in text, f"UI-079 LaTeX source text missing:\n{text}")
+            check("[mermaid text fallback]" in text, f"UI-079 Mermaid fallback marker missing:\n{text}")
+            check("graph TD" in text and "A-->B" in text, f"UI-079 Mermaid source text missing:\n{text}")
+            check("inline code and bold and RICH-MARKDOWN-DONE" in text,
+                  f"UI-079 inline markdown rendered wrong:\n{text}")
+            ansi = "\n".join(tmux.capture(session, ansi=True))
+            check("\x1b[" in ansi, "UI-079 color capture has no SGR sequences")
+            check("\\x1b_G" not in ansi and "]1337;" not in ansi,
+                  "UI-079 terminal graphics escape emitted for an inline image")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-079 layout wider than 80")
+            save_artifact("UI-079", session)
+            return (
+                "LaTeX/Mermaid fences render as labelled text fallback with their source, "
+                "@pic.png stays a filename label, no Kitty/iTerm2 "
+                "graphics escapes, layout <=80"
+            )
+        finally:
+            mock.close()
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-079", ui079)
+
+    # UI-080 extension UI live (TD-027): Lua extension widgets/status/notify
+    # from a command, blocking select dialog from an extension tool with the
+    # focus restored after the answer
+    def ui080():
+        mock = MockExtensionDialogLLM()
+        session = "weext80"
+        agent80 = os.path.join(work, "agent_extui80")
+        sessions80 = os.path.join(work, "sessions_extui80")
+        ext80 = os.path.join(agent80, "ext", "uiprobe")
+        for d in (agent80, sessions80, ext80):
+            os.makedirs(d, exist_ok=True)
+        with open(os.path.join(ext80, "manifest.yaml"), "w") as f:
+            f.write(
+                "name: uiprobe\nversion: 0.1.0\napi_version: \"1\"\nruntime: lua\n"
+                "description:\n  en: uiprobe extension\n  ru: расширение uiprobe\n"
+                "entry: main.lua\npermissions: {}\nprovides: {}\n"
+            )
+        with open(os.path.join(ext80, "main.lua"), "w") as f:
+            f.write(UI_PROBE_LUA)
+        with open(os.path.join(agent80, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\n")
+        with open(os.path.join(agent80, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent80)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions80)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="/uiprobe")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("probe: command done" in l for l in ls)
+                and any("probe widget below" in l for l in ls),
+                6,
+                "extension command widgets",
+            )
+            text = "\n".join(strip_ansi(l) for l in lines)
+            check("probe: notify line" in text, f"UI-080 extension notify missing:\n{text}")
+            check("probe widget above" in text and "probe widget below" in text,
+                  f"UI-080 extension widgets missing:\n{text}")
+            check("probe footer" in text and "probe-status" in text,
+                  f"UI-080 extension footer/status missing:\n{text}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-080 command layout wider than 80")
+            tmux.send(session, text="run the probe tool")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("probe dialog title" in l for l in ls)
+                and any("alpha" in l for l in ls)
+                and any("beta" in l for l in ls),
+                10,
+                "extension select dialog",
+            )
+            text = "\n".join(strip_ansi(l) for l in lines)
+            check("→ alpha" in text, f"UI-080 dialog highlight missing:\n{text}")
+            check("  beta" in text, f"UI-080 dialog option row missing:\n{text}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-080 dialog layout wider than 80")
+            save_artifact("UI-080-dialog", session)
+            tmux.send(session, text="2")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("probe: selected beta" in l for l in ls)
+                and any("FINAL-AFTER-DIALOG" in l for l in ls),
+                10,
+                "extension dialog answer",
+            )
+            text = "\n".join(strip_ansi(l) for l in lines)
+            check("probe dialog title" not in text, f"UI-080 dialog did not close:\n{text}")
+            check("probe: selected beta" in text, f"UI-080 dialog answer missing:\n{text}")
+            check("FINAL-AFTER-DIALOG" in text, f"UI-080 final answer missing:\n{text}")
+            # The editor regains focus after the dialog: typing lands there.
+            tmux.send(session, text="after-dialog")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(strip_ansi(l).strip() == "after-dialog" for l in ls),
+                5,
+                "editor focus after the extension dialog",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-080 final layout wider than 80")
+            save_artifact("UI-080", session)
+            return (
+                "extension command renders notify/status/widgets/footer, the extension tool opens a "
+                "blocking select dialog (→ alpha/  beta), '2'+Enter answers 'probe: selected beta', "
+                "focus returns to the editor, layout <=80"
+            )
+        finally:
+            mock.close()
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-080", ui080)
+
+    # UI-081 extension overlay live (TD-027): a Lua extension draws a
+    # non-blocking bordered overlay over the transcript and removes it
+    def ui081():
+        session = "weext81"
+        agent81 = os.path.join(work, "agent_extov81")
+        sessions81 = os.path.join(work, "sessions_extov81")
+        ext81 = os.path.join(agent81, "ext", "uiprobe")
+        for d in (agent81, sessions81, ext81):
+            os.makedirs(d, exist_ok=True)
+        with open(os.path.join(ext81, "manifest.yaml"), "w") as f:
+            f.write(
+                "name: uiprobe\nversion: 0.1.0\napi_version: \"1\"\nruntime: lua\n"
+                "description:\n  en: uiprobe extension\n  ru: расширение uiprobe\n"
+                "entry: main.lua\npermissions: {}\nprovides: {}\n"
+            )
+        with open(os.path.join(ext81, "main.lua"), "w") as f:
+            f.write(UI_PROBE_LUA)
+        with open(os.path.join(agent81, "models.yaml"), "w") as f:
+            f.write(
+                "default-model: local/m\nproviders:\n  local:\n"
+                "    api: ollama\n    base-url: http://127.0.0.1:1\n"
+                "    models:\n      m: {}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent81)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions81)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="/uiprobe-overlay")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("probe overlay line" in l for l in ls)
+                and any("probe: overlay set" in l for l in ls),
+                6,
+                "extension overlay drawn",
+            )
+            rows = [strip_ansi(l) for l in lines]
+            ov = next(i for i, l in enumerate(rows) if "probe overlay line" in l)
+            check(rows[ov].count("│") >= 2, f"UI-081 overlay side borders missing: {rows[ov]!r}")
+            check(ov > 0 and rows[ov - 1].count("┌") == 1 and rows[ov - 1].count("┐") == 1,
+                  f"UI-081 overlay top border missing: {rows[ov - 1]!r}")
+            check(ov + 1 < len(rows) and rows[ov + 1].count("└") == 1 and rows[ov + 1].count("┘") == 1,
+                  f"UI-081 overlay bottom border missing: {rows[ov + 1]!r}")
+            check(len(lines) == 24, f"UI-081 overlay changed the frame height: {len(lines)}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-081 overlay layout wider than 80")
+            # A non-blocking overlay keeps the editor usable.
+            tmux.send(session, text="still-typable")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(strip_ansi(l).strip() == "still-typable" for l in ls)
+                and any("probe overlay line" in l for l in ls),
+                5,
+                "editor typing under a non-blocking overlay",
+            )
+            save_artifact("UI-081", session)
+            tmux.send(session, key="C-c")
+            tmux.send(session, text="/uiprobe-overlay-off")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("probe: overlay removed" in l for l in ls),
+                6,
+                "extension overlay removed",
+            )
+            rows = [strip_ansi(l) for l in lines]
+            check(not any("probe overlay line" in l for l in rows),
+                  "UI-081 overlay still visible after removeCustom")
+            check(not any("┌" in l and "┐" in l and "─" * 5 in l for l in rows),
+                  "UI-081 overlay box left behind after removeCustom")
+            save_artifact("UI-081-off", session)
+            return (
+                "we.ui.custom draws a bordered centered overlay (top/side/bottom borders) without "
+                "changing the 24-row frame, typing still reaches the editor (non-blocking), "
+                "we.ui.removeCustom removes the overlay, layout <=80"
+            )
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-081", ui081)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 
@@ -5745,6 +6076,108 @@ class MockSubagentLLM:
     @property
     def port(self):
         return self.server.server_address[1]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class MockRichMarkdownLLM:
+    """Anthropic JSON mock: one answer with LaTeX/Mermaid fences and inline text."""
+
+    ANSWER = (
+        "before math\n\n"
+        "```latex\nx^2 + y^2 = r^2\n```\n\n"
+        "```mermaid\ngraph TD\nA-->B\n```\n\n"
+        "inline `code` and **bold** and RICH-MARKDOWN-DONE"
+    )
+
+    def __init__(self):
+        self.requests = 0
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                self.rfile.read(n)
+                with outer.lock:
+                    outer.requests += 1
+                payload = json.dumps({
+                    "id": "msg_rich_1", "type": "message", "role": "assistant", "model": "m1",
+                    "content": [{"type": "text", "text": outer.ANSWER}],
+                    "stop_reason": "end_turn",
+                })
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload.encode())
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class MockExtensionDialogLLM:
+    """Anthropic JSON mock: one extension tool_use turn, then a final answer."""
+
+    def __init__(self, tool="uiprobe_ask"):
+        self.tool = tool
+        self.requests = []
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(n).decode("utf-8", "replace")
+                with outer.lock:
+                    outer.requests.append(body)
+                    count = len(outer.requests)
+                if count == 1:
+                    content = [{
+                        "type": "tool_use", "id": "tool_ext_1", "name": outer.tool, "input": {},
+                    }]
+                    stop = "tool_use"
+                else:
+                    content = [{"type": "text", "text": "FINAL-AFTER-DIALOG"}]
+                    stop = "end_turn"
+                payload = json.dumps({
+                    "id": f"msg_ext_{count}", "type": "message", "role": "assistant",
+                    "model": "m1", "content": content, "stop_reason": stop,
+                })
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload.encode())
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
+
+    def request_bodies(self):
+        with self.lock:
+            return list(self.requests)
 
     def close(self):
         self.server.shutdown()

@@ -2,6 +2,65 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <session-debt> — TD-027 / план 0096: стендовые проверки терминальных возможностей TUI и длинных сессий
+
+- Основание — `TD-027` (P3, остаток исследования `0005` §6) и указание
+  Автора 2026-12-22 устранять техдолг по FIFO до конца; объём — план
+  проверок + живые прогоны/замеры, недостижимое — `D-*`/`OPEN-*` с датой
+  пересмотра.
+- Сделано:
+  - аудит 7 пунктов TD-027 (код/SPEC/`OPEN-*`): inline-изображения
+    (Kitty/iTerm2) не реализованы — ключи `terminal.showImages/
+    imageWidthCells/images` только схема конфигурации, метка `@path` +
+    LLM image-блок, графических escape нет; LaTeX/Mermaid — текстовый
+    fallback `[<lang> text fallback]` + исходный текст (`pkg/markdown/
+    render.go:74-80`); LLM OAuth отсутствует (`D-51`/`OPEN-04`), MCP
+    OAuth — браузерный CLI-апплет (fail-closed пути проверены живьём);
+    extension-диалоги/виджеты/оверлеи реализованы (`uihost.go`,
+    `custom_overlay.go`, Lua `we.ui.*`); Windows — только build-теги,
+    `GOOS=windows go build ./...`/`go vet` PASS; медленный терминал —
+    блокирующая запись кадра в DEC 2026-обёртке;
+  - `internal/tui/long_session_perf_test.go`:
+    `TestLongSessionRenderBudget` (600 ходов ≈ 10,8 тыс. строк; бюджеты
+    append ≤60 с, cold wrap ≤20 с, кадр ≤250 мс, аллокаций ≤4000; факт
+    2,35 с / 23 мс / 132 µs / 115), `TestLongSessionSlowTerminalNoHang`
+    (pipe 4 КиБ + 2 мс, затем EPIPE — без зависания),
+    `BenchmarkLongSession{WrapCold,Frame,Append,ScrollWheel}` (1200
+    ходов ≈ 21,6 тыс. строк: 49,9 мс / 170 µs / 8,31 мс / 175 µs, heap
+    5,9 МиБ);
+  - `scripts/tui-pty-test.py`: фаза `slow_reader_check` (512 Б / 4 мс ≈
+    128 КБ/с: 76 394 байта, 46 кадров, маркеры `\x1b[?2026h/l`
+    чередуются, `?1049h/?1049l`, OSC 133, двойной `Ctrl+C` — выход 0);
+  - `scripts/tui-tmux-test.py` + `TUI-CHECKS.tsv`: `UI-079`
+    (rich-fallback: `[latex text fallback]`/`[mermaid text fallback]` +
+    исходный текст, `@pic.png` — метка, SGR есть, Kitty `ESC _G`/iTerm2
+    `]1337;` нет), `UI-080` (Lua-расширение: notify/status/widgets/
+    footer из команды + блокирующий select-диалог из инструмента
+    расширения через mock-LLM, возврат фокуса), `UI-081` (оверлей
+    `we.ui.custom`/`removeCustom`: рамка, 24 строки, не блокирует ввод);
+    `make tui-tmux-check` — 70/70 PASS (ДО: 67/67 на `b5f0a3b` в
+    worktree `/tmp/we-before`); SKILL диапазон `UI-001..081`;
+  - найдены и заведены дефекты: `BUG 0081` (`Ctrl+V`/`Alt+V` вставка из
+    буфера не реализована вопреки `SPEC-T` §2.1.3/§3.2 — решение объёма
+    за Автором) и `BUG 0082` (`appendElement` → `syncMirror` перестраивает
+    весь плоский транскрипт: O(N²), 0,62 мс → 5,48 мс на append при
+    росте 402 → 3202 элементов);
+  - документы: план `doc/ai/plans/0096.plan-terminal-stand-checks.md`,
+    протокол `doc/ai/qa/0064.terminal-stand-checks.md`, `research/0005`
+    §6a, `SPEC-I` (`OPEN-16`/`OPEN-17`), `D-143`, `TECH-DEBT.md`
+    (`TD-027` ЗАКРЫТ 2026-12-22 + журнал, `debt_check.py --update`:
+    активно 6, красный флаг `DB-04` остаётся), `plans/README.md`,
+    `STATE.md`, `TODO.md`.
+- Проверки: `go test ./internal/tui ./pkg/markdown ./pkg/ext
+  ./internal/cmd -count=1` — PASS; `make tui-tmux-check` — 70/70;
+  `make tui-pty-check`/`make cli-pty-check` — PASS; `GOOS=windows
+  GOARCH=amd64 CGO_ENABLED=0 go build ./...` — exit 0.
+- Остаток: недостижимое живьём (реальные Kitty/iTerm2, rich-рендер,
+  внешний OAuth/браузер, Windows/WSL, реальная медленная SSH-линия,
+  буфер обмена ОС) — `D-143` (пересмотр 2027-01-22), `OPEN-16`,
+  `OPEN-14`; вопросы Автору — объём терминальных возможностей (`OPEN-16`)
+  и объём вставки из буфера (`BUG 0081`). Push не выполнялся (`D-07`).
+
 ## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — WE-0100 / план 0095: динамическая подсказка `hide`/`expand` по назначенной комбинации (D-142, ADR-0041 §11)
 
 - Основание — указание Автора: «При отображении hide прошу добавить

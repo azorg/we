@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 7 (ОТКРЫТ 6, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
-Не активный: 22 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 22, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-014, TD-020, TD-024, TD-026, TD-027, TD-013, TD-021
-Красный флаг: ДА — TD-024 заблокирован; активный долг 7 > 3
+Активный долг: 6 (ОТКРЫТ 5, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
+Не активный: 23 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 23, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-014, TD-020, TD-024, TD-026, TD-013, TD-021
+Красный флаг: ДА — TD-024 заблокирован; активный долг 6 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -403,16 +403,18 @@
 
 ### TD-027
 - Приоритет: P3
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-22
 - Тема: Остаток исследования 0005: не проверены живьём терминальные возможности TUI и производительность на длинных сессиях
-- Пакеты: `internal/tui`, `scripts/tui-tmux-test.py`, `scripts/tui-pty-test.py`, `doc/ai/qa/TUI-CHECKS.tsv`, `doc/SPEC/SPEC-I-open-issues.md`
+- Пакеты: `internal/tui`, `internal/tui/long_session_perf_test.go`, `scripts/tui-tmux-test.py`, `scripts/tui-pty-test.py`, `doc/ai/qa/TUI-CHECKS.tsv`, `doc/SPEC/SPEC-I-open-issues.md`
 - Источник: `doc/ai/research/0005.pi-tui-deep-analysis.md` §6
 - Симптом/место: не проверялись живьём inline-изображения (Kitty/iTerm2), LaTeX/Mermaid, OAuth-диалоги, extension-диалоги/виджеты/оверлеи, Windows/WSL-раскладка, медленные SSH-терминалы; не измерялась производительность на очень длинных сессиях; часть вопросов вынесена в `SPEC-I` (`OPEN-16`, `OPEN-17`)
 - Риск: заявленные терминальные возможности и поведение на медленных линиях не подтверждены; производительность длинных сессий неизвестна
 - Решение/объём: составить план проверок (что достижимо на стендах) и выполнить живые прогоны/замеры; недостижимое оформить через `D-*`/`OPEN-*` с датой пересмотра; результаты — в `doc/ai/qa`/`research`
-- Пересмотр: 2027-01-20
-- Обновлено: 2026-12-21
-- Ссылки: `doc/ai/research/0005.pi-tui-deep-analysis.md`, `doc/SPEC/SPEC-I-open-issues.md` (`OPEN-16`/`OPEN-17`)
+- План/баг: `doc/ai/plans/0096.plan-terminal-stand-checks.md`, `doc/ai/bugs/0081.clipboard-paste-ctrl-v-missing.md`, `doc/ai/bugs/0082.long-session-append-quadratic.md`
+- Пересмотр: 2027-01-22
+- Обновлено: 2026-12-22
+- Доказательство: план `0096` выполнен; протокол `doc/ai/qa/0064.terminal-stand-checks.md`: аудит 7 пунктов TD-027 (inline-изображения — не реализованы, метка `@path` + LLM image-блок, tmux `UI-079`; LaTeX/Mermaid — текстовый fallback `pkg/markdown/render.go:74-80`, `UI-079`; OAuth: LLM OAuth нет по `D-51`/`OPEN-04`, MCP OAuth — CLI-апплет, fail-closed пути проверены живьём; extension-диалоги/виджеты/оверлеи — `UI-080`/`UI-081` + unit `uihost_test.go`/`custom_overlay_test.go`; Windows — `GOOS=windows go build ./...` и `go vet` PASS; медленный терминал — PTY slow-reader 512 Б/4 мс (76 394 байта, 46 кадров, маркеры DEC 2026 чередуются, OSC 133, двойной Ctrl+C — выход 0) и `TestLongSessionSlowTerminalNoHang`; длинные сессии — `TestLongSessionRenderBudget`/`BenchmarkLongSession*`: 1200 ходов ≈ 21,6 тыс. строк — холодная обёртка 49,9 мс, кадр 80x24 170 µs, прокрутка 175 µs, heap 5,9 МиБ, append 8,31 мс/op (квадратично — `BUG 0082`)). Гейты: `make tui-tmux-check` — 70/70 PASS (ДО: 67/67 на `b5f0a3b` в worktree), `make tui-pty-check`/`make cli-pty-check` — PASS, `go test ./internal/tui ./pkg/markdown ./pkg/ext ./internal/cmd -count=1` — PASS. Недостижимое живьём (реальные Kitty/iTerm2, внешний OAuth/браузер, Windows/WSL, реальная медленная SSH-линия, буфер обмена ОС) — `D-143` (пересмотр 2027-01-22), `OPEN-16`, `OPEN-14`. Попутно заведены `BUG 0081` (вставка `Ctrl+V`/`Alt+V` не реализована, `SPEC-T` §2.1.3/§3.2) и `BUG 0082` (O(N²) `appendElement`). Основание закрытия: указание Автора 2026-12-22 о продолжении устранения техдолга по FIFO до конца; оставшиеся вопросы — решения Автора (`OPEN-16` объём возможностей, `BUG 0081` объём вставки)
+- Ссылки: `doc/ai/plans/0096.plan-terminal-stand-checks.md`, `doc/ai/qa/0064.terminal-stand-checks.md`, `doc/ai/research/0005.pi-tui-deep-analysis.md` §6a, `doc/SPEC/SPEC-I-open-issues.md` (`OPEN-16`/`OPEN-17`), `doc/ai/bugs/0081.clipboard-paste-ctrl-v-missing.md`, `doc/ai/bugs/0082.long-session-append-quadratic.md`
 
 ### TD-028
 - Приоритет: P2
@@ -479,3 +481,4 @@
 2026-12-22: TD-029 — ЗАКРЫТ: BUG 0069 исправлен — подсветка команд ограничена `Hint`-элементами/строками (`transcriptElement.Hint`/`viewRow.hint`, `sayHint`, `isStartupBriefLine`) и матчингом по границе токена (`highlightHintLine`, `isHintSlashCommand`); регресс-тесты `TestTranscriptHighlightOnlyHintRows`, `TestHighlightHintLineTokenBoundaries`, `TestTranscriptHintAndHelpRowsKeepHighlight` (ДО фикса FAIL в worktree `90603b0` → ПОСЛЕ PASS); `go test ./internal/tui -count=1` PASS, `gofmt -l -s internal pkg cmd tools` пусто, `make blanklines-check` `ok (572 files)`, doc-гейты PASS; красный флаг `DB-04` остаётся (`TD-024` заблокирован, активный долг 8 > 3).
 
 2026-12-22: TD-028 — ЗАКРЫТ: план 0090 выполнен (S1–S6, ВЫПОЛНЕНО) — инвариант `INV-CFG-002` доказан гейтом `make config-coverage-check` (274 строки `doc/ai/qa/CONFIG-INVARIANT-AUDIT.tsv`: 247 PASS + 26 PASS-OP + 1 PASS-RO, `TUI_автодополнение` = OK у всех листьев; `internal/config`, `internal/cmd`, `internal/tui`, `tools/configcoverage`), `make command-map-check` PASS, `make config-matrix-check` PASS (30 строк); tmux `UI-073..UI-078` PASS (`make tui-tmux-check` 67/67, 0 FAIL), PTY `cli-pty-check`/`tui-pty-check` PASS; протокол `doc/ai/qa/0061.config-option-accessibility.md`; `INV-CFG-002` → PASS в `doc/SPEC/TRACE-MAP.tsv`/`TRACE.tsv`/`doc/ai/quality/EVIDENCE.tsv`; закрыты 85 вложенных листьев (полные точечные пути, нормализация сегментов), 62 шаблонных (конкретные экземпляры без литеральных `<name>`/`<id>`/`<provider>`/`<workspace>`/`rules[]`), `config:models` — pi-алиас `enabledModels` (retired-hint без записи), `redaction.yaml` — путь `projects.<workspace>.policy`/дерево/операции, проектные `--path FILE`/`--scope project [--project <ws>]` в CLI↔TUI (`.we/permissions.yaml` read-only, `W-REQ-14`), `/models provider|model` и `mcp:enable|disable|expose|probe|call|login|logout`/`permissions:mode` маршрутизируются TUI через общий слой CLI-апплетов; `CONFIG-SURFACE.tsv` — историческая; красный флаг `DB-04` остаётся (`TD-024` заблокирован, активный долг > 3).
+2026-12-22: TD-027 — ЗАКРЫТ: стендовые проверки терминальных возможностей TUI и длинных сессий выполнены (план 0096, протокол `doc/ai/qa/0064.terminal-stand-checks.md`): tmux `UI-079..UI-081` (`make tui-tmux-check` 70/70 PASS, ДО — 67/67), PTY slow-reader, `TestLongSessionRenderBudget`/`BenchmarkLongSession*` (1200 ходов ≈ 21,6 тыс. строк: кадр 170 µs, прокрутка 175 µs, cold wrap 49,9 мс, heap 5,9 МиБ), Windows-кросс-сборка; недостижимое живьём — `D-143` (пересмотр 2027-01-22), `OPEN-16`, `OPEN-14`; попутно заведены `BUG 0081` (`Ctrl+V`/`Alt+V` вставка из буфера) и `BUG 0082` (O(N²) `appendElement`).
