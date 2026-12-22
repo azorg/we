@@ -2,6 +2,98 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — WE-0099 / план 0094: полоса прокрутки панели промптов (D-141, ADR-0041 §10)
+
+- Основание — сообщение и уточнение Автора: «В окне промпта по
+  Alt+Down НЕ работает прокрутка (ни колесом мыши, ни Ctrl+Up/Down)…
+  Проверь историю чата, спецификацию. Реализуй»; «Точнее прокрутка
+  возможно работает, но вот scroll bar не отображается»; «Причем
+  отображение должно быть только в том случае, если не все сообщения
+  помещаются». Проверено в tmux: прокрутка панели колесом
+  (`\x1b[<64/65;x;yM`) и `Ctrl+Up/Down` (`\x1b[1;5A/B`) работает, но
+  не имела видимого индикатора.
+- Сделано:
+  - `internal/tui/prompt_panel.go`: `promptPanelScrollbarLines` —
+    трек `│` (`muted` темы) / бегунок `┃` (`accent`) в последнем
+    столбце строк содержимого, геометрия бегунка через
+    `scrollbarGlyph` (`REQ-TUI-041`), паддинг до `cols`, plain без ANSI;
+  - `internal/tui/tui.go`: `appendPromptContent` — при переполнении
+    (`total > viewport`) рендер содержимого шириной `cols−1` (текст не
+    обрезается индикатором), полоса рисуется только если не все строки
+    помещаются; пометка `promptStyled` для уже окрашенных строк; правило
+    и цвета — как у остальных строк панели;
+  - tests: `TestMainPromptPanelScrollbar` (полоса только при
+    переполнении; ширина строк = `cols`; последний столбец `│`/`┃`;
+    контигуальность бегунка; геометрия `REQ-TUI-041`; бегунок сверху при
+    `scroll=0`, внизу при `Ctrl+End`, сдвиг колесом и `Ctrl+Down`; цвета
+    `muted`/`accent`; plain без ANSI; исчезновение полосы после сокращения
+    истории), `TestSubagentPromptPanelScrollbar` (короткое задание без
+    полосы, длинное — с полосой и движением бегунка);
+  - tmux `UI-072`: проверки отсутствия полосы при 2 коротких промптах,
+    наличия полосы при длинном третьем, бегунок сверху/внизу, сдвиг
+    `Ctrl+Down` (`\x1b[1;5B`) и колесом (`\x1b[<65/64;…M`); 67/67 PASS;
+  - документация: `REQ-TUI-035`/`REQ-TUI-042` (уточнения), `SPEC-T`
+    §2.1.9 д/ж, `SPEC-Q` `AC-TUI-04`, `TRACE-MAP.tsv`/`TRACE.tsv`,
+    ADR-0041 §10, `D-141`, план `0094`, реестры, `TUI-CHECKS.tsv`,
+    руководства RU/EN, man RU/EN, протокол
+    `doc/ai/qa/0062.prompt-panel-scrollbar.md`.
+- Проверки: `go test ./internal/tui ./internal/config ./internal/cmd
+  -count=1` — PASS; `python3 scripts/tui-tmux-test.py --bin bin/we
+  --out build/tui-tmux --no-compare-pi` — 67/67 PASS; `trace-check` —
+  PASS (260 строк); `make check` — PASS, кроме предсуществующего
+  красного флага `debt-check` (`TD-024`, `TECH-DEBT.md` не менялся).
+- Остаток: перетаскивание/клик по полосе прокрутки панели, индикатор
+  позиции в заголовке, поиск/копирование — вне объёма. Push не
+  выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <session-bug0080> — BUG 0080: разбор сессии `20261222-094` — не дефект (локальная отмена хода `Esc` → `app.interrupt`); предложение по формулировкам
+
+- Основание — сообщение Автора: «Что случилось в этой сессии? Похоже мы
+  не прошли испытание и это BUG. Создай субагента и дай ему поручение
+  разобраться (завести BUG и закрыть)».
+- Разобраны: `~/.we/sessions/20261222-094904-293887f8cf3f.jsonl` (ход 1 —
+  `completed`, 336 шагов, 383 вызова, 4 окна, 1 ч 34 мин 35 с; ход 2 —
+  `user_aborted`, 76 шагов, 78 вызовов, 1 окно, 3 ч 21 мин 35 с),
+  `~/.we/audit/audit.jsonl`, снимки `~/.we/snapshots/*/meta.json`,
+  `git log`.
+- Факты: идентификатор сессии и `header.created` (`09:49:04Z`)
+  присваиваются при первом сохранении файла
+  (`internal/session/store.go:67-70`, `internal/tui/tui.go:366`), т.е. в
+  конце первого хода; арифметика `duration_ms` сходится с `git log`
+  (старт хода 1 — 08:14:29Z, перед ним `HEAD 3579238` 08:13:30Z) и с
+  аудитом (первый субагент хода 2 — 10:25:46Z, расчётный старт хода 2 —
+  10:25:18Z). Ход 2 — семь последовательных субагентских прогонов
+  (4 м 51 с … 34 м 9 с); последний — TD-027 (`agent` в строке 825,
+  аудит 13:41:56.520Z → 13:46:51.959Z `decision=error code=error`).
+  Зависания и таймаута нет: от последнего tool call субагента до отмены
+  10 с при бюджете 90 с, `TimeoutError` не возникал.
+- Вывод: `context.Canceled` мог прийти только от `s.execCancel()` из
+  `app.interrupt` (Esc) при `s.busy` (`internal/tui/editor.go:1351-1362`);
+  `execCtx` — дочерний от `context.Background()`
+  (`internal/cmd/cmd.go:150`), остальные вызовы `execCancel()`
+  (`tui.go:1482-1484`, `tui.go:1972-1974`) не сохраняют `run-outcome`.
+  `we` отработал по контракту: `user_aborted`
+  (`internal/core/outcome.go:70-72`),
+  `Retryable(context.Canceled)=false` (`internal/llm/retry.go:170-172`),
+  частичный результат и `run-outcome` сохранены (`tui.go:1619-1642`),
+  статус субагента `aborted` (`internal/cmd/subagent.go:305-313`).
+  **Не дефект**; код, тесты и SPEC не менялись.
+- Смежные расхождения (вынесены на решение Автора, §5.3 BUG 0080): сырой
+  текст `tool_result` отменённого субагента (`subagent error: llm: read
+  stream: context canceled`; в pi 1.10.0 — `Operation aborted`); аудит
+  отменённого субагента `decision=error code=error` вместо
+  `code=aborted`; `run-outcome.error` — транспортный текст, потому что
+  `runLoop` проверяет только `DeadlineExceeded`
+  (`internal/core/agent.go:460-465`) и делает лишний запрос с отменённым
+  контекстом (`steps` 76 вместо 75).
+- Проверки: `gofmt -l -s internal pkg cmd tools` — пусто; `go test
+  ./internal/llm ./internal/core ./internal/cmd ./internal/tui -count=1`
+  — PASS; `make blanklines-check commands-check command-map-check
+  docs-i18n-check trace-check confdocs-check code-docrefs man-check
+  readme-check index-check parity` — PASS; `debt_check.py` — прежний
+  красный флаг `DB-04` (`TD-024`), не замолчан. Артефакты:
+  `build/bugs/0080/*` (вне git). Push не выполнялся (`D-07`).
+
 ## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — WE-0098 / план 0093: подсказка `expand` только при работе, прокрутка и нумерация панели промптов (D-140, ADR-0041 §9)
 
 - Основание — уточнения Автора: `expand  Alt+Down` на вкладке main

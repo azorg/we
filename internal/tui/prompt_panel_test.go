@@ -37,13 +37,28 @@ func findFrameRow(frame []string, prefix string) int {
 // the top rule ("─ prompt …") and the bottom toggle rule on the current tab.
 func promptPanelBetween(t *testing.T, frame []string) string {
 	t.Helper()
-	promptIdx := findFrameRow(frame, "─ prompt ")
+	return strings.Join(promptPanelContentRows(t, frame), "\n")
+}
+
+// promptPanelContentRows returns the raw frame rows of the prompt panel
+// content (between the top rule and the lower toggle rule). Rule rows are
+// matched on the ANSI-stripped text so colored frames work too.
+func promptPanelContentRows(t *testing.T, frame []string) []string {
+	t.Helper()
+	promptIdx := -1
+	for i, ln := range frame {
+		if strings.HasPrefix(ansiAnyRE.ReplaceAllString(ln, ""), "─ prompt ") {
+			promptIdx = i
+			break
+		}
+	}
 	if promptIdx < 0 {
 		t.Fatalf("prompt panel top rule missing: %q", frame)
 	}
 	bottomIdx := -1
 	for i := promptIdx + 1; i < len(frame); i++ {
-		if strings.HasPrefix(frame[i], "─ hide") || strings.HasPrefix(frame[i], "─ expand") {
+		plain := ansiAnyRE.ReplaceAllString(frame[i], "")
+		if strings.HasPrefix(plain, "─ hide") || strings.HasPrefix(plain, "─ expand") {
 			bottomIdx = i
 			break
 		}
@@ -51,7 +66,7 @@ func promptPanelBetween(t *testing.T, frame []string) string {
 	if bottomIdx < 0 {
 		t.Fatalf("prompt panel bottom rule missing: %q", frame)
 	}
-	return strings.Join(frame[promptIdx+1:bottomIdx], "\n")
+	return append([]string(nil), frame[promptIdx+1:bottomIdx]...)
 }
 
 // TestMainPromptPanelToggleMouseAndLayout pins REQ-TUI-042: the session
@@ -580,5 +595,243 @@ func TestSubagentPromptPanelScrolling(t *testing.T) {
 	}
 	if s.subPrompt.scroll != panelScroll {
 		t.Errorf("collapsed subagent panel scroll changed: %d -> %d", panelScroll, s.subPrompt.scroll)
+	}
+}
+
+// promptScrollbarThumbRows returns the indices of content rows whose last
+// column carries the scrollbar thumb glyph "┃".
+func promptScrollbarThumbRows(t *testing.T, rows []string, cols int) []int {
+	t.Helper()
+	var thumbs []int
+	for i, r := range rows {
+		if markdown.VisibleWidth(r) != cols {
+			t.Errorf("content row %d width = %d, want %d: %q", i, markdown.VisibleWidth(r), cols, r)
+		}
+		rr := []rune(r)
+		if len(rr) == 0 {
+			t.Errorf("content row %d empty, want scrollbar", i)
+			continue
+		}
+		last := rr[len(rr)-1]
+		if last != '│' && last != '┃' {
+			t.Errorf("content row %d last cell = %q, want scrollbar track/thumb: %q", i, last, r)
+			continue
+		}
+		if last == '┃' {
+			thumbs = append(thumbs, i)
+		}
+	}
+	if len(thumbs) == 0 {
+		t.Errorf("no scrollbar thumb (┃) in rows: %q", rows)
+		return thumbs
+	}
+	for i := 1; i < len(thumbs); i++ {
+		if thumbs[i] != thumbs[i-1]+1 {
+			t.Errorf("scrollbar thumb rows are not contiguous: %v", thumbs)
+			break
+		}
+	}
+	return thumbs
+}
+
+// TestMainPromptPanelScrollbar pins the prompt panel scrollbar (REQ-TUI-042):
+// it appears only when not all prompts fit, spans the content rows between
+// the panel rules, uses the pi-parity thumb geometry (REQ-TUI-041) and moves
+// with the scroll; colored output uses the track (muted) and thumb (accent)
+// theme tokens, plain output stays ANSI-free.
+func TestMainPromptPanelScrollbar(t *testing.T) {
+	s := newSubagentTestSession(t)
+	s.colors = false
+	s.recordPrompt("first prompt")
+	s.recordPrompt("second prompt")
+	s.mainPrompt.expanded = true
+	const cols, rows = 80, 24
+	frame := renderPromptFrame(t, s, cols, rows)
+	content := promptPanelContentRows(t, frame)
+	if s.mainPrompt.total > s.mainPrompt.viewport {
+		t.Fatalf("setup: two prompts must fit (total=%d viewport=%d)", s.mainPrompt.total, s.mainPrompt.viewport)
+	}
+	for _, r := range content {
+		if strings.ContainsAny(r, "│┃") {
+			t.Errorf("scrollbar shown although all prompts fit: %q", r)
+		}
+	}
+
+	// Overflow: the scrollbar appears on every content row between the rules.
+	for i := 1; i <= 40; i++ {
+		s.recordPrompt("prompt number " + itoa3(i))
+	}
+	s.mainPrompt.scroll = 0
+	const smallRows = 18
+	frame = renderPromptFrame(t, s, cols, smallRows)
+	p := s.mainPrompt
+	if p.total <= p.viewport {
+		t.Fatalf("setup: 42 prompts must overflow (total=%d viewport=%d)", p.total, p.viewport)
+	}
+	content = promptPanelContentRows(t, frame)
+	if len(content) != p.viewport {
+		t.Fatalf("visible content rows = %d, want viewport %d", len(content), p.viewport)
+	}
+	topThumbs := promptScrollbarThumbRows(t, content, cols)
+	minThumb := roundDiv(p.viewport*p.viewport, p.total)
+	if p.viewport < 2 {
+		minThumb = p.viewport
+	}
+	if minThumb < 1 {
+		minThumb = 1
+	}
+	if len(topThumbs) < minThumb {
+		t.Errorf("thumb rows at top = %d, want >= round(view^2/total) = %d", len(topThumbs), minThumb)
+	}
+	if topThumbs[0] != 0 {
+		t.Errorf("thumb at scroll=0 starts at row %d, want 0", topThumbs[0])
+	}
+	if !strings.Contains(strings.Join(content, "\n"), "--- 1 ---") {
+		t.Errorf("top view missing first prompt number: %q", content)
+	}
+	// Text width is reduced by one column for the scrollbar: the marker lines
+	// keep their full content in columns 1..cols-1.
+	for _, r := range content {
+		body := []rune(r)
+		if body[len(body)-1] == '│' || body[len(body)-1] == '┃' {
+			if markdown.VisibleWidth(string(body[:len(body)-1])) > cols-1 {
+				t.Errorf("content wider than cols-1 before scrollbar: %q", r)
+			}
+		}
+	}
+
+	// Scrolling to the end moves the thumb to the bottom of the track.
+	s.handleKeyName(context.Background(), "ctrl+end", 0, nil)
+	content = promptPanelContentRows(t, renderPromptFrame(t, s, cols, smallRows))
+	endThumbs := promptScrollbarThumbRows(t, content, cols)
+	if endThumbs[len(endThumbs)-1] != len(content)-1 {
+		t.Errorf("thumb at end ends at row %d, want %d", endThumbs[len(endThumbs)-1], len(content)-1)
+	}
+	if endThumbs[0] <= topThumbs[0] {
+		t.Errorf("thumb did not move down: top=%v end=%v", topThumbs, endThumbs)
+	}
+	if !strings.Contains(strings.Join(content, "\n"), "> prompt number 040") {
+		t.Errorf("end view missing the last prompt: %q", content)
+	}
+
+	// Mouse wheel down and Ctrl+Down move the thumb (and the content).
+	s.handleKeyName(context.Background(), "ctrl+home", 0, nil)
+	content = promptPanelContentRows(t, renderPromptFrame(t, s, cols, smallRows))
+	before := promptScrollbarThumbRows(t, content, cols)
+	s.handleMouse(65, 1, 1, true, nil) // wheel down
+	afterWheel := promptPanelContentRows(t, renderPromptFrame(t, s, cols, smallRows))
+	wheelThumbs := promptScrollbarThumbRows(t, afterWheel, cols)
+	if s.mainPrompt.scroll == 0 {
+		t.Fatalf("wheel down did not scroll the panel")
+	}
+	if wheelThumbs[0] < before[0] {
+		t.Errorf("scrollbar thumb did not move down after wheel: %v -> %v", before, wheelThumbs)
+	}
+	s.handleKeyName(context.Background(), "ctrl+home", 0, nil)
+	s.handleKeyName(context.Background(), "ctrl+down", 0, nil)
+	if s.mainPrompt.scroll != 1 {
+		t.Fatalf("Ctrl+Down scroll = %d, want 1", s.mainPrompt.scroll)
+	}
+	content = promptPanelContentRows(t, renderPromptFrame(t, s, cols, smallRows))
+	promptScrollbarThumbRows(t, content, cols)
+	if strings.Contains(strings.Join(content, "\n"), "--- 1 ---") {
+		t.Errorf("Ctrl+Down did not scroll past the first marker: %q", content)
+	}
+
+	// Scrollbar rows are plain (no ANSI) in NO_COLOR mode.
+	for _, r := range content {
+		if strings.Contains(r, "\x1b[") {
+			t.Errorf("plain prompt scrollbar row has ANSI: %q", r)
+		}
+	}
+
+	// Colored mode: track uses the muted theme token, thumb uses accent.
+	th, ok := LookupTheme("dark")
+	if !ok {
+		t.Fatal("dark theme missing")
+	}
+	s.theme = th
+	s.colors = true
+	s.handleKeyName(context.Background(), "ctrl+home", 0, nil)
+	ansiFrame := renderPromptFrame(t, s, cols, smallRows)
+	ansiContent := promptPanelContentRows(t, ansiFrame)
+	if len(ansiContent) == 0 || !strings.Contains(ansiContent[0], th.Accent+"m┃") {
+		t.Errorf("thumb is not painted with the accent token %q: %q", th.Accent, ansiContent)
+	}
+	foundTrack := false
+	for _, r := range ansiContent {
+		if strings.Contains(r, th.Muted+"m│") {
+			foundTrack = true
+		}
+		if markdown.VisibleWidth(r) != cols {
+			t.Errorf("colored scrollbar row width = %d, want %d: %q", markdown.VisibleWidth(r), cols, r)
+		}
+	}
+	if !foundTrack {
+		t.Errorf("track is not painted with the muted token %q: %q", th.Muted, ansiContent)
+	}
+
+	// Shrinking the history so everything fits removes the scrollbar.
+	s.colors = false
+	s.promptHistory = s.promptHistory[:2]
+	s.mainPrompt.scroll = 0
+	content = promptPanelContentRows(t, renderPromptFrame(t, s, cols, smallRows))
+	for _, r := range content {
+		if strings.ContainsAny(r, "│┃") {
+			t.Errorf("scrollbar remained after history fit the view: %q", r)
+		}
+	}
+}
+
+// TestSubagentPromptPanelScrollbar pins the scrollbar on the subagent task
+// prompt panel: absent for a prompt that fits, present for a long prompt and
+// moving to the bottom on Ctrl+End (REQ-TUI-035).
+func TestSubagentPromptPanelScrollbar(t *testing.T) {
+	s := newSubagentTestSession(t)
+	s.colors = false
+	const cols, rows = 80, 16
+	renderRows := func() []string {
+		t.Helper()
+		return promptPanelContentRows(t, renderPromptFrame(t, s, cols, rows))
+	}
+
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Prompt: "short task prompt"})
+	s.selectSubagentTab("s1")
+	s.togglePromptPanel()
+	rowsFit := renderRows()
+	if s.subPrompt.total > s.subPrompt.viewport {
+		t.Fatalf("short subagent prompt must fit: total=%d viewport=%d", s.subPrompt.total, s.subPrompt.viewport)
+	}
+	for _, r := range rowsFit {
+		if strings.ContainsAny(r, "│┃") {
+			t.Errorf("subagent scrollbar shown although the prompt fits: %q", r)
+		}
+	}
+
+	var b strings.Builder
+	for i := 1; i <= 30; i++ {
+		if i > 1 {
+			b.WriteString("\n")
+		}
+		b.WriteString("task line " + itoa3(i))
+	}
+	s.subagents["s1"].info.Prompt = b.String()
+	s.subPrompt.scroll = 0
+	rowsLong := renderRows()
+	if s.subPrompt.total <= s.subPrompt.viewport {
+		t.Fatalf("long subagent prompt must overflow: total=%d viewport=%d", s.subPrompt.total, s.subPrompt.viewport)
+	}
+	topThumbs := promptScrollbarThumbRows(t, rowsLong, cols)
+	if topThumbs[0] != 0 {
+		t.Errorf("subagent scrollbar thumb at top starts at %d, want 0", topThumbs[0])
+	}
+	s.handleKeyName(context.Background(), "ctrl+end", 0, nil)
+	rowsEnd := renderRows()
+	endThumbs := promptScrollbarThumbRows(t, rowsEnd, cols)
+	if endThumbs[len(endThumbs)-1] != len(rowsEnd)-1 {
+		t.Errorf("subagent scrollbar thumb at end row %d, want %d", endThumbs[len(endThumbs)-1], len(rowsEnd)-1)
+	}
+	if endThumbs[0] <= topThumbs[0] {
+		t.Errorf("subagent scrollbar thumb did not move: top=%v end=%v", topThumbs, endThumbs)
 	}
 }

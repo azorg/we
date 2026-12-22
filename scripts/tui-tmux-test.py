@@ -3081,6 +3081,44 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         return (len(rules) == 2 and strip_ansi(ls[rules[1]]) == "─" * 80
                 and strip_ansi(ls[rules[0]]) == "─" * 80)
 
+    def prompt_content_rows(ls, width):
+        """Return the frame rows of the prompt panel content (between rules)."""
+        top = -1
+        for i, l in enumerate(ls):
+            if strip_ansi(l).startswith("─ prompt "):
+                top = i
+                break
+        if top < 0:
+            raise CheckFail(f"prompt panel top rule missing: {ls!r}")
+        bottom = -1
+        for i in range(top + 1, len(ls)):
+            p = strip_ansi(ls[i])
+            if p.startswith("─ hide") or p.startswith("─ expand"):
+                bottom = i
+                break
+        if bottom < 0:
+            raise CheckFail(f"prompt panel bottom rule missing: {ls!r}")
+        return ls[top + 1:bottom]
+
+    def prompt_scrollbar_thumbs(ls, width):
+        """Validate the panel scrollbar on content rows and return thumb rows."""
+        rows = prompt_content_rows(ls, width)
+        thumbs = []
+        for i, r in enumerate(rows):
+            plain = strip_ansi(r)
+            if visible_len(r) != width:
+                raise CheckFail(f"prompt content row {i} width {visible_len(r)} != {width}: {plain!r}")
+            if not plain or plain[-1] not in ("│", "┃"):
+                raise CheckFail(f"prompt content row {i} has no scrollbar glyph: {plain!r}")
+            if plain[-1] == "┃":
+                thumbs.append(i)
+        if not thumbs:
+            raise CheckFail(f"prompt panel has no scrollbar thumb: {rows!r}")
+        for i in range(1, len(thumbs)):
+            if thumbs[i] != thumbs[i - 1] + 1:
+                raise CheckFail(f"prompt scrollbar thumb rows are not contiguous: {thumbs}")
+        return thumbs
+
     # UI-072 main prompt history panel: working-only Alt+Down hint, easter egg
     # expand in idle mode, numbering, scrolling through the whole history
     def ui072():
@@ -3207,6 +3245,9 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                   and any("sess:" in l for l in lines[rules[1] + 1:]),
                   f"UI-072 expanded history shifted footer: hide={rules[1]} tail={lines[rules[1] + 1:]!r}")
             check(all(visible_len(l) <= 80 for l in lines), "UI-072 expanded history wider than 80")
+            for row in prompt_content_rows(lines, 80):
+                check(not any(ch in strip_ansi(row) for ch in ("│", "┃")),
+                      f"UI-072 scrollbar shown although both prompts fit: {strip_ansi(row)!r}")
 
             # Typed input is ignored while the panel is open.
             tmux.send(session, text="ignored draft")
@@ -3271,6 +3312,49 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check("> prompt-absent" not in between, "UI-072 unexpected marker")
             check("word220" not in between,
                   f"UI-072 default view must not show the end of the chat: {between!r}")
+            top_thumbs = prompt_scrollbar_thumbs(lines, 80)
+            check(top_thumbs[0] == 0,
+                  f"UI-072 scrollbar thumb at the chat beginning must start at the first content row: {top_thumbs}")
+            # Ctrl+Down scrolls one line (content shifts, thumb stays in the
+            # first rows); Ctrl+Home returns to the beginning.
+            tmux.send(session, text="\x1b[1;5B")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: not any("--- 1 ---" in l for l in ls)
+                and any("> first prompt alpha" in l for l in ls),
+                4,
+                "Ctrl+Down line scroll",
+            )
+            prompt_scrollbar_thumbs(lines, 80)
+            tmux.send(session, text="\x1b[1;5H")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("--- 1 ---" in l for l in ls)
+                and any("> first prompt alpha" in l for l in ls)
+                and prompt_scrollbar_thumbs(ls, 80)[0] == 0,
+                4,
+                "Ctrl+Home after Ctrl+Down",
+            )
+            # Mouse wheel down scrolls two lines (scroll-lines default);
+            # wheel up returns to the beginning.
+            tmux.send(session, text="\x1b[<65;10;10M")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: not any("--- 1 ---" in l for l in ls)
+                and not any("> first prompt alpha" in l for l in ls),
+                4,
+                "wheel down scroll",
+            )
+            prompt_scrollbar_thumbs(lines, 80)
+            tmux.send(session, text="\x1b[<64;10;10M")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("--- 1 ---" in l for l in ls)
+                and any("> first prompt alpha" in l for l in ls)
+                and prompt_scrollbar_thumbs(ls, 80)[0] == 0,
+                4,
+                "wheel up back to the beginning",
+            )
             # Down scrolls one line: the "--- 1 ---" marker leaves the window.
             tmux.send(session, key="Down")
             lines = tmux.wait_until(
@@ -3307,6 +3391,11 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check("> first prompt alpha" not in between,
                   f"UI-072 end scroll still shows the chat beginning: {between!r}")
             check(all(visible_len(l) <= 80 for l in lines), "UI-072 end scroll wider than 80")
+            end_thumbs = prompt_scrollbar_thumbs(lines, 80)
+            end_rows = len(prompt_content_rows(lines, 80))
+            check(end_thumbs[-1] == end_rows - 1 and end_thumbs[0] > top_thumbs[0],
+                  f"UI-072 scrollbar thumb at the end must reach the last content row: "
+                  f"thumbs={end_thumbs} rows={end_rows} top={top_thumbs}")
             tmux.send(session, text="\x1b[1;5H")  # Ctrl+Home
             lines = tmux.wait_until(
                 session,

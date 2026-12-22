@@ -2414,12 +2414,37 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	editorHidden := observing && !editorOverlay
 	var promptBlock []string
 	var promptRules map[int]bool
+	var promptStyled map[int]bool
 	appendPromptRule := func(label string) {
 		if promptRules == nil {
 			promptRules = map[int]bool{}
 		}
 		promptRules[len(promptBlock)] = true
 		promptBlock = append(promptBlock, promptPanelRuleLine(cols, label))
+	}
+	// appendPromptContent lays out the prompt panel content window and shows
+	// the scrollbar only when not all content fits (REQ-TUI-035,
+	// REQ-TUI-042): when the content overflows, the wrap width is reduced by
+	// one column so the scrollbar never truncates the text.
+	appendPromptContent := func(p *promptPanel, content func(width int) []string, maxPromptLines int) {
+		lines := content(cols)
+		if len(lines) > maxPromptLines && cols > 1 {
+			lines = content(cols - 1)
+		}
+		start, end := p.window(len(lines), maxPromptLines)
+		visible := lines[start:end]
+		if p.total > p.viewport {
+			visible = s.promptPanelScrollbarLines(visible, p.scroll, p.viewport, p.total, cols)
+			if promptStyled == nil {
+				promptStyled = map[int]bool{}
+			}
+			for _, ln := range visible {
+				promptStyled[len(promptBlock)] = true
+				promptBlock = append(promptBlock, ln)
+			}
+			return
+		}
+		promptBlock = append(promptBlock, visible...)
 	}
 	if mainPanel {
 		editorHidden = true
@@ -2428,9 +2453,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			maxPromptLines = 1
 		}
 		appendPromptRule(promptPanelLabelPrompt)
-		content := s.mainPromptPanelContentLines(cols)
-		start, end := s.mainPrompt.window(len(content), maxPromptLines)
-		promptBlock = append(promptBlock, content[start:end]...)
+		appendPromptContent(&s.mainPrompt, s.mainPromptPanelContentLines, maxPromptLines)
 		appendPromptRule(promptPanelToggleLabel(promptPanelLabelHide, s.busy))
 	}
 	if editorHidden && observing && s.subPrompt.expanded {
@@ -2439,9 +2462,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			maxPromptLines = 1
 		}
 		appendPromptRule(promptPanelLabelPrompt)
-		content := s.subagentPromptContentLines(obsState, cols)
-		start, end := s.subPrompt.window(len(content), maxPromptLines)
-		promptBlock = append(promptBlock, content[start:end]...)
+		appendPromptContent(&s.subPrompt, func(width int) []string {
+			return s.subagentPromptContentLines(obsState, width)
+		}, maxPromptLines)
 	}
 	editorWinStart := 0
 	editorHeight := 0
@@ -2741,6 +2764,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				if mainPanel && i == len(promptBlock)-1 {
 					s.mainPrompt.ruleRow = len(outRows)
 				}
+				continue
+			}
+			if promptStyled[i] {
+				// Scrollbar rows are already painted (text + track/thumb).
+				outRows = append(outRows, pl)
 				continue
 			}
 			if s.colors && pl != "" {

@@ -360,6 +360,42 @@ func (s *session) editorModalOpen() bool {
 	return s.ui != nil && s.ui.hasDialog()
 }
 
+// promptPanelScrollbarLines draws the panel scrollbar in the last column of
+// the visible content rows (REQ-TUI-035, REQ-TUI-042): the track is "│"
+// (muted), the thumb is "┃" (accent) using the pi-parity geometry of the
+// transcript scrollbar (REQ-TUI-041). It returns fresh lines (the input slice
+// is not modified); when the content fits the view the lines are returned
+// unchanged.
+func (s *session) promptPanelScrollbarLines(lines []string, start, view, total, cols int) []string {
+	if total <= view || view <= 0 || cols < 2 {
+		return lines
+	}
+	out := make([]string, 0, len(lines))
+	for i, ln := range lines {
+		if i >= view {
+			out = append(out, ln)
+			continue
+		}
+		text := ln
+		if markdown.VisibleWidth(text) > cols-1 {
+			text = markdown.Truncate(text, cols-1)
+		}
+		if s.colors && text != "" {
+			text = Paint(text, s.theme.Text, true)
+		}
+		if gap := cols - 1 - markdown.VisibleWidth(text); gap > 0 {
+			text += strings.Repeat(" ", gap)
+		}
+		glyph := s.scrollbarGlyph(i, view, total, start)
+		color := s.theme.Muted
+		if glyph == "┃" {
+			color = s.theme.Accent
+		}
+		out = append(out, text+Paint(glyph, color, s.colors))
+	}
+	return out
+}
+
 // activePromptRuleRow returns the 1-based row of the active tab's prompt
 // panel lower toggle rule, or 0 when it is not rendered.
 func (s *session) activePromptRuleRow() int {
