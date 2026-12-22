@@ -344,64 +344,6 @@ func parseTable(lines []string, i int) ([]string, [][]string, int, bool) {
 	return header, rows, consumed, true
 }
 
-func renderTable(header []string, rows [][]string, style Style) []string {
-	cols := len(header)
-	widths := make([]int, cols)
-	for c, cell := range header {
-		widths[c] = maxInt(1, VisibleWidth(inline(cell, style)))
-	}
-	for _, row := range rows {
-		for c := 0; c < cols && c < len(row); c++ {
-			widths[c] = maxInt(widths[c], VisibleWidth(inline(row[c], style)))
-		}
-	}
-	border := func(left, mid, right string) string {
-		var b strings.Builder
-		b.WriteString(left)
-		for c, w := range widths {
-			b.WriteString(strings.Repeat("─", w+2))
-			if c < cols-1 {
-				b.WriteString(mid)
-			}
-		}
-		b.WriteString(right)
-		return wrapStyled(b.String(), style.Muted, style)
-	}
-	renderRow := func(cells []string, headerRow bool) string {
-		var b strings.Builder
-		for c := 0; c < cols; c++ {
-			cell := ""
-			if c < len(cells) {
-				cell = cells[c]
-			}
-			styled := inline(cell, style)
-			if headerRow && style.Colors && style.Bold != "" {
-				styled = wrapStyled(styled, style.Bold, style)
-			}
-			w := VisibleWidth(styled)
-			pad := widths[c] - w
-			if pad < 0 {
-				pad = 0
-			}
-			b.WriteString("│ ")
-			b.WriteString(styled)
-			b.WriteString(strings.Repeat(" ", pad))
-			b.WriteString(" ")
-		}
-		b.WriteString("│")
-		return b.String()
-	}
-	out := []string{border("┌", "┬", "┐"), renderRow(header, true)}
-	if len(rows) > 0 {
-		out = append(out, border("├", "┼", "┤"))
-		for _, row := range rows {
-			out = append(out, renderRow(row, false))
-		}
-	}
-	out = append(out, border("└", "┴", "┘"))
-	return out
-}
-
 func maxInt(a, b int) int {
 	if a > b {
 		return a

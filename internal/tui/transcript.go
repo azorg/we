@@ -66,7 +66,7 @@ type transcriptElement struct {
 	// Lines holds pre-rendered lines for user/assistant/service elements.
 	Lines []string
 
-	// Markdown stores the assistant markdown source so transcript rows can be
+	// Markdown stores the rich message source so transcript rows can be
 	// re-rendered with the current width (math layout width fallback, D-148).
 	Markdown string
 
@@ -399,7 +399,7 @@ func (s *session) flatElementRows() ([]string, []int) {
 func (s *session) liveFlatRows() []string {
 	var out []string
 	for _, seg := range s.liveSegments() {
-		for _, row := range s.segmentViewRows(seg, false) {
+		for _, row := range s.segmentViewRows(seg, false, s.markdownWidth()) {
 			out = append(out, row.text)
 		}
 	}
@@ -540,10 +540,11 @@ func (s *session) markdownStyle(group string, width int) markdown.Style {
 func (s *session) beginUserGroup(line string) {
 	s.ensureBlankLine()
 	s.appendElement(transcriptElement{
-		Kind:  entryUser,
-		Group: "user",
-		Lines: s.userPromptLines(line),
-		Roles: []string{roleLabelUser, rolePlain},
+		Kind:     entryUser,
+		Group:    "user",
+		Lines:    s.userPromptLines(line, s.markdownWidth()),
+		Markdown: line,
+		Roles:    []string{roleLabelUser, rolePlain},
 	})
 	s.chatGroup = "user"
 	s.intermediateOpen = false
@@ -828,6 +829,9 @@ func assistantMessageRows(el transcriptElement, lines []string) []viewRow {
 // re-rendering persisted assistant markdown so display math can fall back to
 // raw source when the layout does not fit (D-148).
 func (s *session) elementViewRowsAt(el transcriptElement, regular bool, width int) []viewRow {
+	if el.Kind == entryUser && width > 0 && (hasTableCandidate(el.Markdown) || hasMermaidFence(el.Markdown)) {
+		el.Lines = s.userPromptLines(el.Markdown, width)
+	}
 	if el.Kind == entryAssistant && strings.TrimSpace(el.Markdown) != "" && width > 0 {
 		lines := s.renderMarkdownLinesWidth(el.Markdown, el.Group, width)
 		return assistantMessageRows(el, lines)
@@ -881,7 +885,7 @@ func (s *session) thinkingViewRows(text string, expanded bool, mode string, regu
 	return rows
 }
 
-func (s *session) segmentViewRows(seg streamSegment, regular bool) []viewRow {
+func (s *session) segmentViewRows(seg streamSegment, regular bool, width int) []viewRow {
 	if strings.TrimSpace(seg.Text) == "" {
 		return nil
 	}
@@ -891,8 +895,8 @@ func (s *session) segmentViewRows(seg streamSegment, regular bool) []viewRow {
 	if regular {
 		return nil
 	}
-	if seg.Kind == entryAssistant && hasMermaidFence(seg.Text) {
-		style := s.markdownStyle("assistant", s.markdownWidth())
+	if seg.Kind == entryAssistant && (hasMermaidFence(seg.Text) || hasTableCandidate(seg.Text)) {
+		style := s.markdownStyle("assistant", width)
 		style.MermaidStreaming = true
 		lines := markdown.Render(seg.Text, style)
 		rows := make([]viewRow, 0, len(lines))
@@ -1389,7 +1393,7 @@ func (s *session) buildTranscriptData(width int, regular bool) ([]string, []stri
 		promptStarts: append([]int(nil), base.promptStarts...),
 	}
 	for _, seg := range segments {
-		for _, vr := range s.segmentViewRows(seg, regular) {
+		for _, vr := range s.segmentViewRows(seg, regular, width) {
 			s.appendTranscriptRow(&out, width, vr)
 		}
 	}

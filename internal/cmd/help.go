@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/azorg/we/pkg/markdown"
 	"github.com/azorg/we/version"
 )
 
@@ -866,60 +867,14 @@ func helpSpecs() map[string]helpSpec {
 	return specs
 }
 
-func wrapWords(text string, width int) []string {
-	if width <= 0 {
-		return []string{text}
-	}
-	words := strings.Fields(text)
-	if len(words) == 0 {
-		return []string{""}
-	}
-	var lines []string
-	cur := ""
-	appendWord := func(w string) {
-		if cur == "" {
-			cur = w
-			return
-		}
-		if len([]rune(cur))+1+len([]rune(w)) <= width {
-			cur += " " + w
-			return
-		}
-		lines = append(lines, cur)
-		cur = w
-	}
-	for _, w := range words {
-		if len([]rune(w)) <= width {
-			appendWord(w)
-			continue
-		}
-		if cur != "" {
-			lines = append(lines, cur)
-			cur = ""
-		}
-		runes := []rune(w)
-		for len(runes) > width {
-			lines = append(lines, string(runes[:width]))
-			runes = runes[width:]
-		}
-		if len(runes) > 0 {
-			cur = string(runes)
-		}
-	}
-	if cur != "" {
-		lines = append(lines, cur)
-	}
-	return lines
-}
-
 func printWrappedRow(w io.Writer, left, text string, width int) {
-	avail := width - len([]rune(left))
+	avail := width - markdown.VisibleWidth(left)
 	if avail < DefaultHelpMinAvail {
 		avail = DefaultHelpMinAvail
 	}
-	parts := wrapWords(text, avail)
+	parts := markdown.Wrap(text, avail)
 	fmt.Fprintf(w, "%s%s\n", left, parts[0])
-	pad := strings.Repeat(" ", len([]rune(left)))
+	pad := strings.Repeat(" ", markdown.VisibleWidth(left))
 	for _, p := range parts[1:] {
 		fmt.Fprintf(w, "%s%s\n", pad, p)
 	}
@@ -949,18 +904,18 @@ func printHelp(w io.Writer, name, mode string) bool {
 		return true
 	}
 	fmt.Fprintf(w, "we %s\n", version.BuildInfo())
-	for _, l := range wrapWords(spec.Summary, DefaultHelpWidth) {
+	for _, l := range markdown.Wrap(spec.Summary, DefaultHelpWidth) {
 		fmt.Fprintln(w, l)
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Usage:")
-	for _, l := range wrapWords(spec.Usage, DefaultHelpWrapWidth) {
+	for _, l := range markdown.Wrap(spec.Usage, DefaultHelpWrapWidth) {
 		fmt.Fprintf(w, "  %s\n", l)
 	}
 	fmt.Fprintln(w)
 	if spec.Description != "" {
 		fmt.Fprintln(w, "Description:")
-		for _, l := range wrapWords(spec.Description, DefaultHelpWrapWidth) {
+		for _, l := range markdown.Wrap(spec.Description, DefaultHelpWrapWidth) {
 			fmt.Fprintf(w, "  %s\n", l)
 		}
 		fmt.Fprintln(w)
@@ -1003,20 +958,20 @@ func printTopHelp(w io.Writer, mode string) bool {
 		printHelpFlags(w, spec.Flags)
 		return true
 	}
-	for _, l := range wrapWords(spec.Summary, DefaultHelpWidth) {
+	for _, l := range markdown.Wrap(spec.Summary, DefaultHelpWidth) {
 		fmt.Fprintln(w, l)
 	}
 	fmt.Fprintf(w, "version %s\n\n", version.BuildInfo())
 	fmt.Fprintln(w, "Usage:")
-	for _, l := range wrapWords(spec.Usage, DefaultHelpWrapWidth) {
+	for _, l := range markdown.Wrap(spec.Usage, DefaultHelpWrapWidth) {
 		fmt.Fprintf(w, "  %s\n", l)
 	}
-	for _, l := range wrapWords(`we [global flags] -p "<prompt>"`, DefaultHelpWrapWidth) {
+	for _, l := range markdown.Wrap(`we [global flags] -p "<prompt>"`, DefaultHelpWrapWidth) {
 		fmt.Fprintf(w, "  %s\n", l)
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Description:")
-	for _, l := range wrapWords(spec.Description, DefaultHelpWrapWidth) {
+	for _, l := range markdown.Wrap(spec.Description, DefaultHelpWrapWidth) {
 		fmt.Fprintf(w, "  %s\n", l)
 	}
 	fmt.Fprintln(w)
@@ -1065,7 +1020,7 @@ func printHelpFlags(w io.Writer, flags []helpFlag) {
 		if f.Default != "" {
 			desc += " (default " + f.Default + ")"
 		}
-		for _, l := range wrapWords(desc, DefaultHelpDescWrapWidth) {
+		for _, l := range markdown.Wrap(desc, DefaultHelpDescWrapWidth) {
 			fmt.Fprintf(w, "    \t%s\n", l)
 		}
 	}

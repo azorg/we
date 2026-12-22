@@ -135,10 +135,9 @@ type Style struct {
 	// "streaming" mode tolerates incomplete diagrams with warnings.
 	MermaidStreaming bool
 
-	// Width is the available display width in cells for rendered LaTeX
-	// math and Mermaid diagrams; a rendered layout wider than Width falls
-	// back to raw source. Zero disables the width check (unbounded
-	// rendering).
+	// Width limits tables, LaTeX math and Mermaid diagrams in display
+	// cells. Tables wrap inside cells; oversized math and diagrams fall
+	// back to source. Zero means unbounded rendering.
 	Width int
 
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.

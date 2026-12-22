@@ -5911,6 +5911,46 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-087", ui087)
 
+    def ui088():
+        session = "table88"
+        root = os.path.join(work, "agent88")
+        os.makedirs(root)
+        mock = MockMermaidDiagramLLM()
+        mock.ANSWER = "| ID | Notes |\n| --- | --- |\n| 1 | " + "слово " * 18 + "|"
+        try:
+            with open(os.path.join(root, "models.yaml"), "w") as f:
+                f.write(f'default-model: mock/m1\nproviders:\n  mock:\n    api: anthropic-messages\n'
+                        f'    base-url: http://127.0.0.1:{mock.port}\n    api-key-env: MOCK_KEY\n'
+                        '    models:\n      m1: {}\n')
+            cmd = (f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(root)} "
+                   f"MOCK_KEY=test-key TERM=xterm-256color LANG=C.UTF-8 {shlex.quote(bin_path)} tui")
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="show table")
+            tmux.send(session, key="Enter")
+            for index, width in enumerate((80, 160, 80)):
+                if index:
+                    tmux.resize(session, width, 24)
+
+                def fits(lines):
+                    rows = [strip_ansi(line) for line in lines if "слово" in line]
+                    return (len(rows) == (1 if width == 160 else 2)
+                            and sum(row.count("слово") for row in rows) == 18
+                            and all(row.count("│") >= 3 for row in rows)
+                            and len({row.rfind("│") for row in rows}) == 1
+                            and any("┌" in line and "┐" in line for line in lines)
+                            and any("└" in line and "┘" in line for line in lines))
+
+                tmux.wait_until(session, fits, 10, f"intact table at {width}")
+                save_artifact(f"UI-088-{index}", session)
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+        return "Markdown cells wrap and reflow at 80/160/80 without losing words"
+
+    record("UI-088", ui088)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 

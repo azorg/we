@@ -23,15 +23,32 @@ func hasMermaidFence(text string) bool {
 	return false
 }
 
-// userPromptLines renders a user prompt for the transcript. Prompts without a
-// mermaid fence keep the one-line `> ` format with inline math; prompts that
-// contain a mermaid fence render as markdown so the diagram follows the
-// markdown.mermaid mode (pi parity: user text renders mermaid).
-func (s *session) userPromptLines(line string) []string {
-	if !hasMermaidFence(line) {
-		return []string{"You:", "> " + markdown.RenderInlineMath(sanitize(line), s.markdownWidth())}
+// hasTableCandidate keeps the ordinary prompt and stream paths cheap.
+// The Markdown renderer validates the actual header and separator.
+func hasTableCandidate(text string) bool {
+	if !strings.Contains(text, "---") || !strings.Contains(text, "|") {
+		return false
 	}
-	style := s.markdownStyle("user", s.markdownWidth())
+	header := false
+	for line := range strings.SplitSeq(text, "\n") {
+		pipe := strings.Contains(line, "|")
+		if header && pipe && strings.Contains(line, "---") && strings.Trim(line, " |:-\t\r") == "" {
+			return true
+		}
+		header = pipe
+	}
+	return false
+}
+
+// userPromptLines reserves two columns for the prompt prefix.
+func (s *session) userPromptLines(line string, width int) []string {
+	if !hasMermaidFence(line) && !hasTableCandidate(line) {
+		return []string{"You:", "> " + markdown.RenderInlineMath(sanitize(line), width)}
+	}
+	if width > 0 {
+		width = max(1, width-2)
+	}
+	style := s.markdownStyle("user", width)
 	rendered := markdown.Render(line, style)
 	out := []string{"You:"}
 	for i, row := range rendered {

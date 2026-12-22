@@ -176,4 +176,14 @@ func Test_Main_HelpUnknownCommand(t *testing.T) {
 	}
 }
 
+func TestHelpWrapWide(t *testing.T) {
+	var out bytes.Buffer
+	printWrappedRow(&out, "界", strings.Repeat("文", 30), DefaultHelpMinAvail+2)
+	for i, line := range strings.Split(strings.TrimSpace(out.String()), "\n") {
+		if strings.Count(line, "文") > DefaultHelpMinAvail/2 || (i > 0 && !strings.HasPrefix(line, "  ")) {
+			t.Fatalf("wide help row: %q", line)
+		}
+	}
+}
+
 // EOF: "help_test.go"

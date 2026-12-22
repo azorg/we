@@ -137,7 +137,7 @@ func RuneWidth(r rune) int
 ```
 
 <a name="Truncate"></a>
-## func [Truncate](<render.go#L498-L531>)
+## func [Truncate](<render.go#L440-L473>)
 
 Truncate cuts a styled line to at most width visible runes, preserving
 ANSI SGR/OSC sequences and appending a reset if any SGR escape was emitted.
@@ -147,7 +147,7 @@ func Truncate(s string, width int) string
 ```
 
 <a name="VisibleWidth"></a>
-## func [VisibleWidth](<render.go#L479-L494>)
+## func [VisibleWidth](<render.go#L421-L436>)
 
 VisibleWidth returns the display width of a line ignoring ANSI SGR and OSC
 escape sequences.
@@ -167,7 +167,7 @@ func Wrap(s string, width int) []string
 ```
 
 <a name="Style"></a>
-## type [Style](<interface.go#L6-L70>)
+## type [Style](<interface.go#L6-L69>)
 
 Style configures ANSI styling for markdown rendering.
 
@@ -220,10 +220,9 @@ type Style struct {
 	// "streaming" mode tolerates incomplete diagrams with warnings.
 	MermaidStreaming bool
 
-	// Width is the available display width in cells for rendered LaTeX
-	// math and Mermaid diagrams; a rendered layout wider than Width falls
-	// back to raw source. Zero disables the width check (unbounded
-	// rendering).
+	// Width limits tables, LaTeX math and Mermaid diagrams in display
+	// cells. Tables wrap inside cells; oversized math and diagrams fall
+	// back to source. Zero means unbounded rendering.
 	Width int
 
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.
@@ -240,7 +239,7 @@ type Style struct {
 ````
 
 <a name="DefaultStyle"></a>
-### func [DefaultStyle](<interface.go#L73-L92>)
+### func [DefaultStyle](<interface.go#L72-L91>)
 
 DefaultStyle returns a readable style (colors can be disabled for line mode).
 
