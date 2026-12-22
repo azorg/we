@@ -5,6 +5,7 @@ package audit
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -81,6 +82,30 @@ func TestRecordFileAndEnvDir(t *testing.T) {
 	got, err := Read("")
 	if err != nil || len(got) != 1 || got[0].Kind != "config" {
 		t.Fatalf("Read = %+v err=%v", got, err)
+	}
+}
+
+// TestOpenRejectsSymlinkJournal is the TD-023 regression for D-001: the
+// journal is opened with O_NOFOLLOW, so a symlinked journal path is refused
+// instead of being followed.
+func TestOpenRejectsSymlinkJournal(t *testing.T) {
+	switch runtime.GOOS {
+	case "windows", "plan9", "js", "wasip1":
+		t.Skip("platform has no O_NOFOLLOW")
+	}
+	dir := t.TempDir()
+	victim := filepath.Join(t.TempDir(), "victim.txt")
+	if err := os.WriteFile(victim, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(victim, FilePath(dir)); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	if _, err := Open(dir); err == nil {
+		t.Fatal("Open followed a symlinked journal path")
+	}
+	if raw, err := os.ReadFile(victim); err != nil || string(raw) != "keep" {
+		t.Fatalf("symlink target modified: %q err=%v", raw, err)
 	}
 }
 

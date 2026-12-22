@@ -171,7 +171,7 @@ func writeDiagArchive(path string, files map[string][]byte) error {
 		}
 	}
 	tmp := path + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, DefaultFilePerm)
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, DefaultFilePerm)
 	if err != nil {
 		return err
 	}

@@ -249,7 +249,7 @@ type HTTPClient struct {
 ```
 
 <a name="StartHTTP"></a>
-### func [StartHTTP](<http.go#L38-L40>)
+### func [StartHTTP](<http.go#L47-L49>)
 
 StartHTTP creates an HTTP MCP client for server.
 
@@ -258,7 +258,7 @@ func StartHTTP(server Server) (*HTTPClient, error)
 ```
 
 <a name="HTTPClient.CallTool"></a>
-### func (*HTTPClient) [CallTool](<http.go#L353-L365>)
+### func (*HTTPClient) [CallTool](<http.go#L362-L374>)
 
 CallTool calls tools/call with arguments.
 
@@ -267,7 +267,7 @@ func (c *HTTPClient) CallTool(ctx context.Context, name string, args map[string]
 ```
 
 <a name="HTTPClient.Close"></a>
-### func (*HTTPClient) [Close](<http.go#L142-L147>)
+### func (*HTTPClient) [Close](<http.go#L151-L156>)
 
 Close marks the client closed. Streamable HTTP servers keep no local process.
 
@@ -276,7 +276,7 @@ func (c *HTTPClient) Close() error
 ```
 
 <a name="HTTPClient.Initialize"></a>
-### func (*HTTPClient) [Initialize](<http.go#L314-L339>)
+### func (*HTTPClient) [Initialize](<http.go#L323-L348>)
 
 Initialize performs the MCP initialize handshake and returns server info.
 
@@ -285,7 +285,7 @@ func (c *HTTPClient) Initialize(ctx context.Context) (ServerInfo, error)
 ```
 
 <a name="HTTPClient.ListTools"></a>
-### func (*HTTPClient) [ListTools](<http.go#L342-L350>)
+### func (*HTTPClient) [ListTools](<http.go#L351-L359>)
 
 ListTools calls tools/list.
 
@@ -309,7 +309,7 @@ type OAuthConfig struct {
 ```
 
 <a name="OAuthLoginOptions"></a>
-## type [OAuthLoginOptions](<oauth.go#L25-L28>)
+## type [OAuthLoginOptions](<oauth.go#L34-L37>)
 
 OAuthLoginOptions controls the browser flow.
 
@@ -334,7 +334,7 @@ type OAuthToken struct {
 ```
 
 <a name="LoginOAuth"></a>
-### func [LoginOAuth](<oauth.go#L60-L265>)
+### func [LoginOAuth](<oauth.go#L69-L274>)
 
 LoginOAuth runs an authorization-code + PKCE browser flow with a local
 callback server and returns the issued access token (D-35).

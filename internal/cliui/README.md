@@ -99,7 +99,7 @@ func IsTerminal(f *os.File) bool
 ```
 
 <a name="MakeRaw"></a>
-## func [MakeRaw](<terminal_linux.go#L27-L46>)
+## func [MakeRaw](<terminal_linux.go#L27-L44>)
 
 MakeRaw switches f into raw mode and returns a restore function.
 
@@ -108,7 +108,7 @@ func MakeRaw(f *os.File) (func(), error)
 ```
 
 <a name="NotifyResize"></a>
-## func [NotifyResize](<terminal_linux.go#L88-L92>)
+## func [NotifyResize](<terminal_linux.go#L94-L98>)
 
 NotifyResize delivers SIGWINCH notifications for terminal redraws.
 
@@ -117,7 +117,7 @@ func NotifyResize() (<-chan os.Signal, func())
 ```
 
 <a name="ReadByteTimeout"></a>
-## func [ReadByteTimeout](<terminal_linux.go#L65-L85>)
+## func [ReadByteTimeout](<terminal_linux.go#L71-L91>)
 
 ReadByteTimeout waits up to timeout for one input byte; ok=false means timeout.
 
@@ -147,7 +147,7 @@ func ReadLine(r *bufio.Reader, prompt string, out io.Writer) (string, error)
 ```
 
 <a name="ReadSecret"></a>
-## func [ReadSecret](<input.go#L39-L63>)
+## func [ReadSecret](<input.go#L39-L67>)
 
 ReadSecret reads a secret line from f without echoing it when f is a
 terminal. On non-terminal input it falls back to reading f as a stream.
@@ -157,7 +157,7 @@ func ReadSecret(f *os.File, out io.Writer, prompt string) (string, error)
 ```
 
 <a name="TermSize"></a>
-## func [TermSize](<terminal_linux.go#L95-L107>)
+## func [TermSize](<terminal_linux.go#L101-L113>)
 
 TermSize returns terminal width/height with safe defaults.
 

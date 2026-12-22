@@ -663,7 +663,10 @@ func writeJSON(streams IO, v any) int {
 		return 1
 	}
 	data = append(data, '\n')
-	_, _ = streams.Stdout.Write(data)
+	if _, err := streams.Stdout.Write(data); err != nil {
+		fmt.Fprintf(streams.Stderr, "we: write JSON: %v\n", err)
+		return 1
+	}
 	return 0
 }
 

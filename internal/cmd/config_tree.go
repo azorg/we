@@ -236,7 +236,16 @@ func renderConfigView(w io.Writer, v menu.View, clear bool) {
 	if v.Hint != "" {
 		fmt.Fprintf(&b, "hint: %s\n", v.Hint)
 	}
-	_, _ = io.WriteString(w, b.String())
+	writeViewQuiet(w, b.String())
+}
+
+// writeViewQuiet writes a rendered configuration view to w. The interactive
+// tree repaints on the next key press, so a failed write is intentionally not
+// reported; a vanished terminal surfaces as a read error in the input loop.
+func writeViewQuiet(w io.Writer, s string) {
+	if _, err := io.WriteString(w, s); err != nil {
+		return
+	}
 }
 
 // runConfigTreeInteractive opens the root configuration tree on a TTY.

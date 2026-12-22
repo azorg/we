@@ -41,7 +41,9 @@ func ReadSecret(f *os.File, out io.Writer, prompt string) (string, error) {
 		return "", errors.New("cliui: nil input")
 	}
 	if out != nil && prompt != "" {
-		_, _ = io.WriteString(out, prompt)
+		if _, err := io.WriteString(out, prompt); err != nil {
+			return "", err
+		}
 	}
 	restore, err := disableEcho(f)
 	if err != nil {
@@ -57,7 +59,9 @@ func ReadSecret(f *os.File, out io.Writer, prompt string) (string, error) {
 		return "", err
 	}
 	if out != nil {
-		_, _ = io.WriteString(out, "\n")
+		if _, err := io.WriteString(out, "\n"); err != nil {
+			return "", err
+		}
 	}
 	return strings.TrimSpace(line), nil
 }

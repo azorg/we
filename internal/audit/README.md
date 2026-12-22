@@ -44,6 +44,14 @@ const (
 )
 ```
 
+<a name="O_NOFOLLOW"></a>
+O_NOFOLLOW is the open(2) flag that rejects a final symlink component when
+the audit journal is created or opened for writing (SPEC-F C-01, D-001).
+
+```go
+const O_NOFOLLOW = syscall.O_NOFOLLOW
+```
+
 <a name="DefaultDir"></a>
 ## func [DefaultDir](<audit.go#L41-L53>)
 

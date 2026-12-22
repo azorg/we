@@ -169,7 +169,7 @@ func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
 		var w io.Writer = streams.Stdout
 		var file *os.File
 		if len(rest) > 1 {
-			f, err := os.OpenFile(rest[1], os.O_CREATE|os.O_WRONLY|os.O_TRUNC, DefaultFilePerm)
+			f, err := os.OpenFile(rest[1], os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, DefaultFilePerm)
 			if err != nil {
 				fmt.Fprintf(streams.Stderr, "we session export: %v\n", err)
 				return 1

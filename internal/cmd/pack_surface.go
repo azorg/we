@@ -141,7 +141,6 @@ func (updateApp) Run(_ context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we update: %v\n", err)
 		return 2
 	}
-	_, _, _, _, _ = extensions, models, all, force, self
 	fmt.Fprintln(streams.Stderr, "we update: no update channel configured (updates are not available in 0.0.1; self-hosting/update channel is an open decision)")
 	return 1
 }

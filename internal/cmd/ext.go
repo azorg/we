@@ -188,7 +188,7 @@ func runExtLint(streams IO, args []string) int {
 				var tempBin string
 				if strings.EqualFold(m.Runtime, "go") && strings.HasSuffix(strings.ToLower(m.Entry), ".go") {
 					tempBin = filepath.Join(dir, ".we-test-bin")
-					cmd := exec.Command("go", "build", "-o", tempBin, filepath.FromSlash(m.Entry))
+					cmd := exec.CommandContext(context.Background(), "go", "build", "-o", tempBin, filepath.FromSlash(m.Entry))
 					cmd.Dir = dir
 					cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 					if out, berr := cmd.CombinedOutput(); berr != nil {

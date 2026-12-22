@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 10 (ОТКРЫТ 9, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
-Не активный: 19 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 19, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-023, TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
-Красный флаг: ДА — TD-024 заблокирован; активный долг 10 > 3
+Активный долг: 9 (ОТКРЫТ 8, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
+Не активный: 20 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 20, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
+Красный флаг: ДА — TD-024 заблокирован; активный долг 9 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -346,7 +346,7 @@
 
 ### TD-023
 - Приоритет: P2
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-22
 - Тема: 56 известных error-находок `safe-go-scan` в храповике `SAFE-GO-BASELINE.tsv` (внутренний аудит 2026-12, срок 0.0.2)
 - Пакеты: `doc/ai/quality/SAFE-GO-BASELINE.tsv`, `tools/safe_go_scan.py`, `Makefile` (`make safe-go-scan`), Go-код по правилам `D-001`/`D-014`/`D-022`
 - Источник: `doc/ai/audit/2026-12-internal-audit.md` §4; `doc/ai/quality/SAFE-GO-BASELINE.tsv`
@@ -354,7 +354,8 @@
 - Риск: fail-open/проглатывание ошибок, shell-инъекции и небезопасные файловые операции остаются в коде; храповик маскирует риск, пока не разобран
 - Решение/объём: разобрать каждую находку (исправить или обосновать исключение с `D-*`/записью в `SAST-EXCEPTIONS.tsv`), снизить `SAFE-GO-BASELINE.tsv` до нуля, не ослабляя гейт `make safe-go-scan`; тесты/ревью и отчёт
 - Пересмотр: 2027-01-20
-- Обновлено: 2026-12-21
+- Обновлено: 2026-12-22
+- Доказательство: все 53 error-находки разобраны и исправлены в коде (отдельный план не заводился — объём определялся правилами `D-001`/`D-014`/`D-022`); `D-001` (7): `O_NOFOLLOW` в `os.OpenFile` (`internal/audit/audit.go`, `internal/cmd/{diag,export,session}.go`, `internal/tui/commands.go`) через переносимую константу `O_NOFOLLOW` (`openflag_unix.go`/`openflag_other.go` в `internal/audit`, `internal/cmd`, `internal/tui`, по образцу `internal/idx`), регресс-тесты `TestOpenRejectsSymlinkJournal`, `TestSessionExportRejectsSymlinkTarget`, `TestHandleExportRejectsSymlinkTarget` (ДО фикса FAIL, ПОСЛЕ PASS); `D-014` (10): `exec.Command` → `exec.CommandContext(context.Background(), …)` с сохранением поведения (`internal/cmd/{config,ext,mcp}.go`, `internal/tools/sandbox.go`, `internal/tui/editor.go`, `pkg/ext/runtime.go`, `pkg/mcp/client.go`); `D-022` (36): ошибки обработаны — возврат/диагностика (`internal/cliui/input.go`, `internal/cmd/{audit,config,config_models}.go`, `internal/tools/snapshot.go`), либо явно документированный «best-effort» через helper'ы (`restoreTermios` в `internal/cliui/terminal_linux.go`, `writeViewQuiet` в `internal/cmd/config_tree.go`, `writeTerminalQuiet`/`restoreRawQuiet` в `internal/tui/{tui,editor}.go`, `drainBody`/`writeCallbackQuiet` в `pkg/mcp/{http,oauth}.go`), удалён мёртвый `_, _, _, _, _ = …` в `internal/cmd/pack_surface.go`; регресс-тесты `TestReadSecretReturnsPromptWriteError`, `TestWriteTerminalQuietIgnoresWriteError`, `TestDrainBodyIgnoresReadError`, `TestWriteCallbackQuietIgnoresWriteError`; `make safe-go-scan` — `findings=275 errors=0 warnings=275`, exit 0; храповик `doc/ai/quality/SAFE-GO-BASELINE.tsv` перегенерирован (0 правил, 0 error), гейт `tools/safe_go_scan.py` не менялся; `go build ./internal/... ./pkg/... ./cmd/...`, `GOOS=windows go build` тех же пакетов, `go vet`, `gofmt -l -s internal pkg cmd tools` (пусто), `make blanklines-check` (572 files) — PASS; `go test ./internal/... ./pkg/... ./cmd/... -count=1` — PASS (все пакеты; в ходе работы два теста `internal/tui` — `TestBusyFooterShowsCostAfterModelOnlyWhenItFits`, `TestGoldenFrames` — временно падали из-за незакоммиченной правки `internal/tui/footer.go` параллельной сессии, после её завершения PASS); `make readme-check secdev-check sast-gate code-docrefs arch-check commands-check command-map-check docs-i18n-check glossary-check trace-check confdocs-check man-check parity` — PASS; `make debt-check` — только ожидаемый красный флаг `DB-04` (`TD-024` заблокирован); исключений `SAST-EXCEPTIONS.tsv` не потребовалось
 - Ссылки: `doc/ai/audit/2026-12-internal-audit.md`, `doc/ai/quality/SAFE-GO-BASELINE.tsv`, `checklists/secure-development.md`
 
 ### TD-024
@@ -471,3 +472,4 @@
 2026-12-21: TD-016 — ЗАКРЫТ: остаток `DISC-12..17` (план 0083, S1/S3) закрыт — глаголы `get`/`set` не в грамматике и не предлагаются completion (`W-REQ-07`/`W-INV-01`; `DISC-12/13` — PASS с регресс-тестами), голые формы открывают выбор/ввод: `/config unset` — выбор сбрасываемых листьев `config.yaml` (completion только листья, `config.ConfigOptionKeys`), `/auth set|login` — выбор провайдера + скрытый ввод, `/mcp add` — ввод имени и endpoint, `/mcp edit|remove` — выбор сервера, `/permissions allow|deny` — выбор инструмента, `/permissions revoke` — выбор существующего правила; `Esc` отменяет без записи; `internal/tui/command_picker.go`, `internal/tui/config_menu.go`, `internal/config/source.go`; unit `TestFileCommandCompletionNeverOffersGetSetVerbs`, `TestConfigUnsetPickerInteractive`, `TestConfigUnsetPickerLineMode`, `TestConfigUnsetCompletionOnlyUnsettableLeaves`, `TestAuthProviderPickerInteractive`, `TestMCPOperationPickersInteractive`, `TestPermissionOperationPickersInteractive` (падают ДО, проходят ПОСЛЕ); tmux `UI-068` (59/59 PASS); матрица `TUI-DISCOVERABILITY-MATRIX.tsv` `DISC-01..18` PASS; `REQ-TUI-037` — PASS (TRACE/EVIDENCE); manual RU/EN, FAQ, SPEC-T §5.3b; протокол `doc/ai/qa/0054.tui-discoverability-disc12-17.md`.
 2026-12-22: TD-019 — ЗАКРЫТ: план 0089 S4–S5 выполнен — руководство RU/EN (подключение opencode/pi/codewhale и шаблон «Навигация по репозиторию»), шаблон `ai-rnd/templates/NAVIGATION.md` (+ Makefile/REGULATION/DOCS-INVENTORY), разделы «Навигация по репозиторию» в `AGENTS.md` пилотов cterm/cnet/clear-ssh/xlog/aurora-ns220; adoption 3/3 (pi/opencode/codewhale — ≥1 вызов индекса через MCP, ответы верны), A/B на pi (3 вопроса × 3 варианта): с индексом меньше шагов и точнее, но больше токенов (n=1, зафиксировано как вывод); протокол `doc/ai/qa/0057.index-other-agents.md`, артефакты `build/debt/td019-live/`.
 2026-12-22: TD-017 — ЗАКРЫТ по итогам redaction-сессии 3b и Фазы 4 плана 0087 (протокол qa/0043 §9; 45 прогонов send/mask/ask; найдены ложные срабатывания redaction — BUG 0075).
+2026-12-22: TD-023 — ЗАКРЫТ: 53 error-находки `safe-go-scan` разобраны и исправлены в коде (`D-001` 7 — `O_NOFOLLOW`, `D-014` 10 — `CommandContext`, `D-022` 36 — обработка либо документированный best-effort), регресс-тесты на симлинки и quiet-write, `SAFE-GO-BASELINE.tsv` перегенерирован (0 error), `make safe-go-scan` — `errors=0` exit 0; гейт не ослаблен; красный флаг `DB-04` остаётся (`TD-024` заблокирован).

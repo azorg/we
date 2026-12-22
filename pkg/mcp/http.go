@@ -34,6 +34,15 @@ type HTTPClient struct {
 	closed      bool
 }
 
+// drainBody discards up to maxHTTPErrorDrainBytes of an unused response body
+// so the connection can be reused. The drain is best-effort: the caller
+// returns the status error or nil result regardless of a read failure.
+func drainBody(body io.Reader) {
+	if _, err := io.Copy(io.Discard, io.LimitReader(body, maxHTTPErrorDrainBytes)); err != nil {
+		return
+	}
+}
+
 // StartHTTP creates an HTTP MCP client for server.
 func StartHTTP(server Server) (*HTTPClient, error) {
 	return startHTTPWithTimeout(server, DefaultTimeout)
@@ -189,11 +198,11 @@ func (c *HTTPClient) do(ctx context.Context, payload any, wantID int, expectResp
 		c.mu.Unlock()
 	}
 	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxHTTPErrorDrainBytes))
+		drainBody(resp.Body)
 		return nil, fmt.Errorf("mcp: http status %d", resp.StatusCode)
 	}
 	if !expectResponse {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxHTTPErrorDrainBytes))
+		drainBody(resp.Body)
 		return nil, nil
 	}
 	ctype := strings.ToLower(resp.Header.Get("Content-Type"))

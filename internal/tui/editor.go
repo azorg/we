@@ -319,11 +319,11 @@ func (s *session) editExternally() error {
 	}
 	released := false
 	if s.rawMode && s.rawOut != nil {
-		_, _ = s.rawOut.WriteString("\x1b[?2004l")
+		writeTerminalQuiet(s.rawOut, "\x1b[?2004l")
 		if s.mouse {
-			_, _ = s.rawOut.WriteString("\x1b[?1006l\x1b[?1000l")
+			writeTerminalQuiet(s.rawOut, "\x1b[?1006l\x1b[?1000l")
 		}
-		_, _ = s.rawOut.WriteString("\x1b[?25h\x1b[?1049l")
+		writeTerminalQuiet(s.rawOut, "\x1b[?25h\x1b[?1049l")
 		if s.restoreTerminal != nil {
 			s.restoreTerminal()
 		}
@@ -339,16 +339,16 @@ func (s *session) editExternally() error {
 		s.lastFrameCols = 0
 		s.lastFrameRows = 0
 		if s.rawIn != nil {
-			_, _ = makeRaw(s.rawIn)
+			restoreRawQuiet(s.rawIn)
 		}
 		if s.rawOut != nil {
-			_, _ = s.rawOut.WriteString("\x1b[?1049h\x1b[?25h\x1b[?2004h")
+			writeTerminalQuiet(s.rawOut, "\x1b[?1049h\x1b[?25h\x1b[?2004h")
 			if s.mouse {
-				_, _ = s.rawOut.WriteString("\x1b[?1000h\x1b[?1006h")
+				writeTerminalQuiet(s.rawOut, "\x1b[?1000h\x1b[?1006h")
 			}
 		}
 	}
-	cmd := exec.Command(parts[0], append(parts[1:], path)...)
+	cmd := exec.CommandContext(context.Background(), parts[0], append(parts[1:], path)...)
 	if s.rawIn != nil {
 		cmd.Stdin = s.rawIn
 	} else if f, ok := s.opts.Streams.Stdin.(*os.File); ok {
@@ -375,6 +375,15 @@ func (s *session) editExternally() error {
 	s.completionDismissed = false
 	s.resetYankCycle()
 	return nil
+}
+
+// restoreRawQuiet re-enters raw mode on f after the external editor exits and
+// drops the error: the TUI restores its own terminal state best-effort and the
+// next read surfaces a vanished terminal.
+func restoreRawQuiet(f *os.File) {
+	if _, err := makeRaw(f); err != nil {
+		return
+	}
 }
 
 func (s *session) pushUndo() {

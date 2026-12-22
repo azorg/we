@@ -98,7 +98,7 @@ func Open(dir string) (*Recorder, error) {
 		return nil, fmt.Errorf("audit: mkdir: %w", err)
 	}
 	_ = os.Chmod(filepath.Dir(path), auditDirPerm)
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, auditFilePerm)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND|O_NOFOLLOW, auditFilePerm)
 	if err != nil {
 		return nil, fmt.Errorf("audit: open %s: %w", path, err)
 	}

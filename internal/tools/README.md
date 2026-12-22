@@ -132,7 +132,7 @@ func OptionalBuiltinNames() []string
 ```
 
 <a name="SandboxKind"></a>
-## func [SandboxKind](<sandbox.go#L20-L26>)
+## func [SandboxKind](<sandbox.go#L21-L27>)
 
 SandboxKind reports the active OS sandbox backend ("linux-bwrap" or "none").
 
@@ -414,7 +414,7 @@ type SnapshotMeta struct {
 ```
 
 <a name="ListSnapshots"></a>
-### func [ListSnapshots](<snapshot.go#L66-L93>)
+### func [ListSnapshots](<snapshot.go#L68-L95>)
 
 ListSnapshots returns snapshot metadata sorted newest-first.
 
@@ -423,7 +423,7 @@ func ListSnapshots(dir string) ([]SnapshotMeta, error)
 ```
 
 <a name="RestoreSnapshot"></a>
-### func [RestoreSnapshot](<snapshot.go#L97-L135>)
+### func [RestoreSnapshot](<snapshot.go#L99-L137>)
 
 RestoreSnapshot restores one snapshot by ID. Existing files are overwritten
 atomically; files created after a non-existing snapshot are removed.

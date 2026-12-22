@@ -2,6 +2,61 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — TD-023 закрыт: 53 error-находки `safe-go-scan` исправлены, храповик в 0
+
+- Запрос/задача: закрыть `TD-023` (внутренний аудит 2026-12 §4) — разобрать
+  все error-находки гейта `make safe-go-scan`, не ослабляя гейт
+  `tools/safe_go_scan.py` и не удаляя записи храповика руками.
+- `D-001` (7 находок, `os.OpenFile` с `O_CREATE` без `O_NOFOLLOW`):
+  `internal/audit/audit.go`, `internal/cmd/{diag,export,session}.go`,
+  `internal/tui/commands.go` — добавлен `O_NOFOLLOW`; переносимость
+  (Windows-кросс-сборка) — константа `O_NOFOLLOW` в
+  `openflag_unix.go`/`openflag_other.go` пакетов `internal/audit`,
+  `internal/cmd`, `internal/tui` (по образцу `internal/idx`).
+- `D-014` (10 находок, `exec.Command` без контекста): заменено на
+  `exec.CommandContext(context.Background(), …)` — поведение то же
+  (`internal/cmd/{config,ext,mcp}.go`, `internal/tools/sandbox.go`,
+  `internal/tui/editor.go`, `pkg/ext/runtime.go`, `pkg/mcp/client.go`);
+  публичные сигнатуры `pkg/ext`, `pkg/mcp` не менялись.
+- `D-022` (36 находок, `_ = err`/`_, _ =`): возврат или диагностика
+  (`internal/cliui/input.go`, `internal/cmd/{audit,config,config_models}.go`,
+  `internal/tools/snapshot.go`); для путей, где ошибка не actionable, —
+  явно документированные helper'ы best-effort: `restoreTermios`
+  (`internal/cliui/terminal_linux.go`), `writeViewQuiet`
+  (`internal/cmd/config_tree.go`), `writeTerminalQuiet`/`restoreRawQuiet`
+  (`internal/tui/{tui,editor}.go`), `drainBody`/`writeCallbackQuiet`
+  (`pkg/mcp/{http,oauth}.go`); удалён мёртвый `_, _, _, _, _ = …` в
+  `internal/cmd/pack_surface.go`.
+- Регресс-тесты: `TestOpenRejectsSymlinkJournal` (`internal/audit`),
+  `TestSessionExportRejectsSymlinkTarget` (`internal/cmd`),
+  `TestHandleExportRejectsSymlinkTarget` + `TestWriteTerminalQuietIgnoresWriteError`
+  (`internal/tui/export_symlink_test.go`), `TestReadSecretReturnsPromptWriteError`
+  (`internal/cliui`), `TestDrainBodyIgnoresReadError`/`TestWriteCallbackQuietIgnoresWriteError`
+  (`pkg/mcp/quiet_io_test.go`); симлинк-тесты проверены на падение ДО фикса
+  (константа `O_NOFOLLOW=0` в копии дерева — FAIL) и PASS ПОСЛЕ.
+- Гейты: `python3 tools/safe_go_scan.py --root . --update-baseline` →
+  `doc/ai/quality/SAFE-GO-BASELINE.tsv` (0 правил, 0 error); `make
+  safe-go-scan` — `findings=275 errors=0 warnings=275`, exit 0 (warnings
+  276 → 275: на один `unsafe.Pointer` меньше после выноса `restoreTermios`);
+  `go build ./internal/... ./pkg/... ./cmd/...` и `GOOS=windows go build`
+  — ok; `gofmt -l -s internal pkg cmd tools` — пусто; `go vet` — ok;
+  `make blanklines-check` — ok (572 файла); `go test ./internal/...
+  ./pkg/... ./cmd/... -count=1` — PASS (все пакеты; в ходе работы
+  `TestBusyFooterShowsCostAfterModelOnlyWhenItFits` и `TestGoldenFrames`
+  в `internal/tui` временно падали из-за незакоммиченной правки
+  `internal/tui/footer.go` параллельной сессии — после её завершения
+  PASS); `make readme-check secdev-check sast-gate code-docrefs
+  arch-check commands-check command-map-check docs-i18n-check
+  glossary-check trace-check confdocs-check man-check parity` — PASS;
+  `make debt-check` — только ожидаемый `DB-04`.
+- Документы: `doc/ai/debt/TECH-DEBT.md` (TD-023 — ЗАКРЫТ 2026-12-22,
+  доказательство, журнал состояний; сводка пересчитана
+  `debt_check.py --update`: активный долг 9, `DB-04` красный флаг остаётся
+  — `TD-024` заблокирован), `doc/ai/STATE.md`, `TODO.md`; отдельный план
+  не заводился (в `doc/ai/plans/` плана по TD-023 нет); исключений
+  `SAST-EXCEPTIONS.tsv` не потребовалось.
+- Push: не выполнялся (оркестратор, D-07).
+
 ## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — BUG 0075 исправлен: контекстные проверки USER/GEO/CARD/PATH в redaction
 
 - Найдено redaction-сессией 3b (`TD-017`, протокол `qa/0043` §9.3):

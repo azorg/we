@@ -53,6 +53,31 @@ func TestReadSecretNonTTYFallback(t *testing.T) {
 	}
 }
 
+// failingPromptWriter returns an error from every write.
+type failingPromptWriter struct{}
+
+// Write implements io.Writer and always fails.
+func (failingPromptWriter) Write([]byte) (int, error) { return 0, errors.New("write failed") }
+
+// TestReadSecretReturnsPromptWriteError is the TD-023 regression for D-022:
+// a prompt that cannot be written is reported instead of being swallowed.
+func TestReadSecretReturnsPromptWriteError(t *testing.T) {
+	pr, pw, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pr.Close()
+	if _, err := pw.WriteString("secret-value\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := pw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadSecret(pr, failingPromptWriter{}, "key: "); err == nil {
+		t.Fatal("ReadSecret swallowed the prompt write error")
+	}
+}
+
 func TestHistoryNavigationAndLimit(t *testing.T) {
 	h := NewHistory(2)
 	h.Add("")

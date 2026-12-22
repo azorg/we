@@ -3,6 +3,7 @@
 package tools
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,7 +36,7 @@ func initSandbox() {
 			return
 		}
 		// Probe that bubblewrap can actually create namespaces on this host.
-		cmd := exec.Command(path, "--unshare-all", "--ro-bind", "/", "/",
+		cmd := exec.CommandContext(context.Background(), path, "--unshare-all", "--ro-bind", "/", "/",
 			"--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp", "--", "/bin/true")
 		if err := cmd.Run(); err != nil {
 			return

@@ -4,7 +4,7 @@
 |---|---|
 | Дата | 2026-12-22 |
 | Версия | 0.0.1 (из `VERSION.txt`) |
-| Стадия | 0.0.1 в опытной эксплуатации: SPEC/реализация/TUI-паритет, индекс `we idx`, паритет с pi (`D-134`/`D-135`); техдолг 10 активных (FIFO — см. `TECH-DEBT.md`) |
+| Стадия | 0.0.1 в опытной эксплуатации: SPEC/реализация/TUI-паритет, индекс `we idx`, паритет с pi (`D-134`/`D-135`); техдолг 9 активных (FIFO — см. `TECH-DEBT.md`) |
 | Роль | публичный пилот каркаса `ai-rnd` (`D-06`) |
 | Push | по явному указанию Автора (`D-07`); с 2026-12-22 — после закрытия каждого пункта техдолга (`commit && push`) и синхронизация пилотов `ai-rnd` |
 | Правки Автора | включать в коммиты как есть (`D-08`) |
@@ -35,7 +35,10 @@
   PASS, tmux `UI-068`), `TD-018` (индекс `internal/idx`, `we idx`,
   инструмент `idx`, `we idx mcp`, удалён `tools/weidx`), `TD-019`
   (инструкции «Навигация по репозиторию» в руководстве/пилотах/ai-rnd,
-  adoption 3/3 pi/opencode/codewhale, A/B протокол `qa/0057`).
+  adoption 3/3 pi/opencode/codewhale, A/B протокол `qa/0057`),
+  `TD-023` (53 error-находки `safe-go-scan` исправлены: `O_NOFOLLOW`,
+  `CommandContext`, обработка/документированный best-effort ошибок;
+  храповик `SAFE-GO-BASELINE.tsv` в 0, `make safe-go-scan` — `errors=0`).
 - `D-134`: критерий паритета — паритет **возможностей**, не имён команд;
   `D-135`: класс B (не берём вообще) → `PARITY.tsv` `out-of-scope`
   (без `planned`/долга); класс C реализован: pi-совместимые ключи
@@ -61,15 +64,13 @@
   определения по SPEC-T/SPEC); `make glossary-check` PASS (docs=61,
   rules=9).
 
-### Техдолг сейчас: активно 10 (ОТКРЫТ 9, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
-Очередь FIFO: `TD-023, TD-028, TD-014, TD-020, TD-024, TD-026,
-TD-027, TD-029, TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-024`
-заблокирован; 10 > 3).
-- Ближайшие без решения Автора: `TD-023` (53 error-находки
-  `safe-go-scan` → разобрать/исключить, baseline в 0), `TD-028` (план
-  0090 готов: `D-130`), `TD-029` (BUG 0069: подсветка команд только в
-  справке/подсказках, граница токена), `TD-026`/`TD-027`/`TD-013`
-  (внутренние части).
+### Техдолг сейчас: активно 9 (ОТКРЫТ 8, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
+Очередь FIFO: `TD-028, TD-014, TD-020, TD-024, TD-026, TD-027,
+TD-029, TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-024`
+заблокирован; 9 > 3).
+- Ближайшие без решения Автора: `TD-028` (план 0090 готов: `D-130`),
+  `TD-029` (BUG 0069: подсветка команд только в справке/подсказках,
+  граница токена), `TD-026`/`TD-027`/`TD-013` (внутренние части).
 - Ждут решения Автора: `TD-014` (семантика `/web on` в `Working`),
   `TD-020` (объём остатков субагентов), `TD-024` (внешний аудит/дата
   квартального прохода — блокер), `TD-021` (отчёт провайдеру),
@@ -111,6 +112,27 @@ TD-027, TD-029, TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-0
 
 ## Сделано
 
+- TD-023 ЗАКРЫТ (2026-12-22): все 53 error-находки гейта `safe-go-scan`
+  исправлены в коде — `D-001` 7 (`O_NOFOLLOW` в `os.OpenFile`:
+  `internal/audit`, `internal/cmd/{diag,export,session}.go`,
+  `internal/tui/commands.go`, переносимая константа `O_NOFOLLOW` по
+  образцу `internal/idx`), `D-014` 10 (`exec.Command` →
+  `exec.CommandContext(context.Background(), …)`), `D-022` 36
+  (возврат/диагностика ошибок либо явно документированный best-effort:
+  `restoreTermios`, `writeViewQuiet`, `writeTerminalQuiet`,
+  `restoreRawQuiet`, `drainBody`, `writeCallbackQuiet`); регресс-тесты
+  `TestOpenRejectsSymlinkJournal`, `TestSessionExportRejectsSymlinkTarget`,
+  `TestHandleExportRejectsSymlinkTarget` (ДО фикса FAIL → ПОСЛЕ PASS),
+  `TestReadSecretReturnsPromptWriteError`,
+  `TestWriteTerminalQuietIgnoresWriteError`, `TestDrainBodyIgnoresReadError`,
+  `TestWriteCallbackQuietIgnoresWriteError`; `SAFE-GO-BASELINE.tsv`
+  перегенерирован (0 правил), `make safe-go-scan` — `findings=275
+  errors=0 warnings=275`, exit 0, гейт не ослаблен; исключений
+  `SAST-EXCEPTIONS.tsv` не потребовалось; `go test ./internal/...
+  ./pkg/... ./cmd/... -count=1` — PASS (все пакеты; в ходе работы два
+  теста `internal/tui` временно падали из-за незакоммиченной правки
+  `internal/tui/footer.go` параллельной сессии — после её завершения
+  PASS).
 - BUG 0075 ИСПРАВЛЕН (2026-12-22, по итогам redaction-сессии 3b):
   контекстные проверки `internal/redact/patterns.go` — `validUserContext`
   (`@dataclass`/декораторы, в т.ч. в нумерованных строках `read`/`grep`),

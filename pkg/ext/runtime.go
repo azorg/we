@@ -173,7 +173,7 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error) {
 		return nil, &RuntimeUnavailableError{Runtime: runtimeName, Reason: "no OS sandbox (bubblewrap) available: " + err.Error()}
 	}
 	args := extensionSandboxArgs(absDir, m, execName, execArgs)
-	cmd = exec.Command(bwrap, args...)
+	cmd = exec.CommandContext(context.Background(), bwrap, args...)
 	cmd.Dir = absDir
 	cmd.Env = runtimeEnvWithSecrets(m)
 	stdin, err := cmd.StdinPipe()

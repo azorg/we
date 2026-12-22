@@ -484,18 +484,18 @@ func openBrowserURL(raw string) error {
 	if b := strings.TrimSpace(os.Getenv("BROWSER")); b != "" {
 		parts := strings.Fields(b)
 		if len(parts) > 0 {
-			cmd := exec.Command(parts[0], append(parts[1:], raw)...)
+			cmd := exec.CommandContext(context.Background(), parts[0], append(parts[1:], raw)...)
 			return cmd.Run()
 		}
 	}
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
-		cmd = exec.Command("open", raw)
+		cmd = exec.CommandContext(context.Background(), "open", raw)
 	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", raw)
+		cmd = exec.CommandContext(context.Background(), "rundll32", "url.dll,FileProtocolHandler", raw)
 	default:
-		cmd = exec.Command("xdg-open", raw)
+		cmd = exec.CommandContext(context.Background(), "xdg-open", raw)
 	}
 	return cmd.Run()
 }

@@ -1833,6 +1833,15 @@ func (s *session) advanceWorkingSpinner(now, lastTick time.Time) (time.Time, boo
 	return now, true
 }
 
+// writeTerminalQuiet writes s to a terminal stream and drops the error:
+// escape sequences, cursor control and teardown output are best-effort, and a
+// vanished terminal must not abort a render or teardown path.
+func writeTerminalQuiet(w io.Writer, s string) {
+	if _, err := io.WriteString(w, s); err != nil {
+		return
+	}
+}
+
 // runRaw runs the full-screen-ish raw mode (alternate screen, simple render).
 func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	return s.runRawMode(ctx, in, out, false)
@@ -1846,22 +1855,22 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	defer restore()
 	s.regularMode = regular
 	if !regular {
-		_, _ = out.WriteString("\x1b[?1049h\x1b[?25h\x1b[?2004h")
+		writeTerminalQuiet(out, "\x1b[?1049h\x1b[?25h\x1b[?2004h")
 		if s.mouse {
-			_, _ = out.WriteString("\x1b[?1000h\x1b[?1006h")
+			writeTerminalQuiet(out, "\x1b[?1000h\x1b[?1006h")
 		}
 	} else {
-		_, _ = out.WriteString("\x1b[?25h\x1b[?2004h")
+		writeTerminalQuiet(out, "\x1b[?25h\x1b[?2004h")
 	}
 	defer func() {
-		_, _ = out.WriteString(KeyProtocolDisable(s.kittyKeys))
-		_, _ = out.WriteString("\x1b[?2004l")
+		writeTerminalQuiet(out, KeyProtocolDisable(s.kittyKeys))
+		writeTerminalQuiet(out, "\x1b[?2004l")
 		if s.mouse && !regular {
-			_, _ = out.WriteString("\x1b[?1006l\x1b[?1000l")
+			writeTerminalQuiet(out, "\x1b[?1006l\x1b[?1000l")
 		}
-		_, _ = out.WriteString("\x1b[?25h")
+		writeTerminalQuiet(out, "\x1b[?25h")
 		if !regular {
-			_, _ = out.WriteString("\x1b[?1049l")
+			writeTerminalQuiet(out, "\x1b[?1049l")
 			// fullscreenExitOutput: leave a compact transcript tail and resume hint
 			// on the normal screen after leaving the alternate screen.
 			lines := s.transcript
@@ -1872,7 +1881,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 			if s.sess != nil && s.sess.Header.ID != "" {
 				sid = s.sess.Header.ID
 			}
-			_, _ = out.WriteString(formatFullscreenExitOutputMode(lines, sid, s.cfg.FullscreenExitOutput))
+			writeTerminalQuiet(out, formatFullscreenExitOutputMode(lines, sid, s.cfg.FullscreenExitOutput))
 		}
 	}()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
@@ -2853,7 +2862,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		cursorShow = "\x1b[?25l"
 	}
 	fmt.Fprintf(&b, "\x1b[%d;%dH%s", cursorRowAbs, cursorColAbs, cursorShow)
-	_, _ = out.WriteString(b.String())
+	writeTerminalQuiet(out, b.String())
 }
 
 // filterExitTranscriptLines drops startup help/resource sections from the

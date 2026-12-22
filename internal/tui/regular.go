@@ -273,7 +273,7 @@ func (s *session) renderRegularRawAt(out *os.File, inputRunes []rune, cur, cols,
 		b.WriteString("\x1b[?25h")
 	}
 	b.WriteString("\x1b[?2026l")
-	_, _ = out.WriteString(b.String())
+	writeTerminalQuiet(out, b.String())
 	s.regularStarted = true
 	s.regularBottomRows = len(bottom)
 	s.regularEditorIndex = editorIndex

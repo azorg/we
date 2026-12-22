@@ -21,6 +21,15 @@ import (
 	"time"
 )
 
+// writeCallbackQuiet writes the browser-facing OAuth callback response and
+// drops the error: the browser may already have disconnected, and the callback
+// result still completes the login flow.
+func writeCallbackQuiet(w http.ResponseWriter, s string) {
+	if _, err := io.WriteString(w, s); err != nil {
+		return
+	}
+}
+
 // OAuthLoginOptions controls the browser flow.
 type OAuthLoginOptions struct {
 	OpenURL func(string) error
@@ -126,7 +135,7 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 		}
 		defer rresp.Body.Close()
 		if rresp.StatusCode < httpStatusMin || rresp.StatusCode >= httpStatusMax {
-			_, _ = io.Copy(io.Discard, io.LimitReader(rresp.Body, maxHTTPErrorDrainBytes))
+			drainBody(rresp.Body)
 			return OAuthToken{}, fmt.Errorf("mcp: oauth client registration HTTP %d", rresp.StatusCode)
 		}
 		var reg struct {
@@ -167,7 +176,7 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 		}
 		if e := r.URL.Query().Get("error"); e != "" {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			_, _ = fmt.Fprintf(w, "Authorization failed: %s\n", html.EscapeString(e))
+			writeCallbackQuiet(w, fmt.Sprintf("Authorization failed: %s\n", html.EscapeString(e)))
 			select {
 			case cbCh <- cbResult{err: fmt.Errorf("mcp: oauth authorization error: %s", e)}:
 			default:
@@ -184,7 +193,7 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 			return
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = fmt.Fprintln(w, "we: OAuth complete. You can close this window.")
+		writeCallbackQuiet(w, "we: OAuth complete. You can close this window.\n")
 		select {
 		case cbCh <- cbResult{code: code}:
 		default:
@@ -247,7 +256,7 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 	}
 	defer presp.Body.Close()
 	if presp.StatusCode != http.StatusOK {
-		_, _ = io.Copy(io.Discard, io.LimitReader(presp.Body, maxHTTPErrorDrainBytes))
+		drainBody(presp.Body)
 		return OAuthToken{}, fmt.Errorf("mcp: oauth token HTTP %d", presp.StatusCode)
 	}
 	var tok struct {

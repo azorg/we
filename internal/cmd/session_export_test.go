@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -90,6 +91,38 @@ func TestSessionExportHTMLIncludesOutcome(t *testing.T) {
 	want := "outcome: failed (steps=2, tool_calls=1, retries=0): &lt;boom&gt;"
 	if !strings.Contains(text, want) {
 		t.Errorf("html export missing escaped outcome %q:\n%s", want, text)
+	}
+}
+
+// TestSessionExportRejectsSymlinkTarget is the TD-023 regression for D-001:
+// the export file is opened with O_NOFOLLOW, so a symlinked target is refused
+// and the symlink target stays untouched.
+func TestSessionExportRejectsSymlinkTarget(t *testing.T) {
+	switch runtime.GOOS {
+	case "windows", "plan9", "js", "wasip1":
+		t.Skip("platform has no O_NOFOLLOW")
+	}
+	dir := t.TempDir()
+	store := session.NewFileStore(dir)
+	sess := &session.Session{Header: session.Header{ID: "sym-sess", Name: "sym", Cwd: "/tmp", Model: "m1"},
+		Messages: []llm.Message{{Role: "user", Content: "hello"}}}
+	if err := store.Save(context.Background(), sess); err != nil {
+		t.Fatal(err)
+	}
+	victim := filepath.Join(t.TempDir(), "victim.txt")
+	if err := os.WriteFile(victim, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "out.jsonl")
+	if err := os.Symlink(victim, link); err != nil {
+		t.Skipf("symlink not supported: %v", err)
+	}
+	code, _, errOut := runMainWithIO(t, "", "session", "export", "--session-dir", dir, "sym-sess", link)
+	if code == 0 {
+		t.Fatalf("export followed a symlinked target: %q", errOut)
+	}
+	if raw, err := os.ReadFile(victim); err != nil || string(raw) != "keep" {
+		t.Fatalf("symlink target modified: %q err=%v", raw, err)
 	}
 }
 

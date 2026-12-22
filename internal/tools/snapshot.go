@@ -34,7 +34,9 @@ func snapshotBeforeWrite(path, workDir, dir string) (string, error) {
 		return "", err
 	}
 	var rnd [4]byte
-	_, _ = rand.Read(rnd[:])
+	if _, rerr := rand.Read(rnd[:]); rerr != nil {
+		return "", rerr
+	}
 	id := time.Now().UTC().Format("20060102T150405.000000000") + "-" + hex.EncodeToString(rnd[:])
 	sdir := filepath.Join(dir, id)
 	if err := os.MkdirAll(sdir, snapshotDirPerm); err != nil {
