@@ -356,6 +356,7 @@ func (c wlClipboard) Write(ctx context.Context, text string) bool {
 	// Ownership outlives the copy action. Replacement cancels the source;
 	// device removal, display errors and disconnects also end the loop.
 	go func() {
+		defer guardPanic()
 		defer w.close()
 		for {
 			id, op, b, ok := w.event()

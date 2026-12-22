@@ -48,12 +48,25 @@ func FormatRedactionCandidate(c RedactionCandidateSummary) string
     FormatRedactionCandidate renders one candidate summary for CLI/TUI prompts:
     kind, count when greater than one, and masked value previews (BUG 0063).
 
+func GuardPanic()
+    GuardPanic restores registered process state (the TUI terminal modes) and
+    aborts with the panic message, stack and exit status 2 when the current
+    goroutine panics. A panic in a background goroutine skips the event loop's
+    deferred teardown and would leave the terminal raw; defer GuardPanic in
+    every background worker that can panic while the TUI owns the terminal.
+
 func PreviewRequest(opts Options, prompt string) (llm.Request, error)
     PreviewRequest builds the first provider request for prompt with the same
     system prompt, history, tools and redaction as Run, without sending it.
 
 func PreviewRequestContext(ctx context.Context, opts Options, prompt string) (llm.Request, error)
     PreviewRequestContext applies request additions with the caller deadline.
+
+func SetPanicHook(f func())
+    SetPanicHook registers f to run before a recovered panic in a background
+    worker aborts the process (nil clears the hook). The TUI registers its
+    terminal restore so a panic outside the event loop still returns the
+    terminal to its original state.
 
 
 TYPES

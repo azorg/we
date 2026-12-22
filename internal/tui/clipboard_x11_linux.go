@@ -438,7 +438,10 @@ func (b x11Backend) Write(ctx context.Context, text string) bool {
 	}
 	// The server sends SelectionClear on replacement. The copy action's
 	// context must not cancel the owner after ownership has been confirmed.
-	go x.serve(text)
+	go func() {
+		defer guardPanic()
+		x.serve(text)
+	}()
 	return true
 }
 

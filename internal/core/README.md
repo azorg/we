@@ -21,8 +21,10 @@ on top of this core in later slices.
 - [func DirectoryCapability](#DirectoryCapability)
 - [func DirectoryGrantPlan](#DirectoryGrantPlan)
 - [func FormatRedactionCandidate](#FormatRedactionCandidate)
+- [func GuardPanic](#GuardPanic)
 - [func PreviewRequest](#PreviewRequest)
 - [func PreviewRequestContext](#PreviewRequestContext)
+- [func SetPanicHook](#SetPanicHook)
 - [type Agent](#Agent)
   - [func NewAgent](#NewAgent)
   - [func (*Agent) DequeueQueues](#Agent.DequeueQueues)
@@ -141,6 +143,19 @@ kind, count when greater than one, and masked value previews (BUG 0063).
 func FormatRedactionCandidate(c RedactionCandidateSummary) string
 ```
 
+<a name="GuardPanic"></a>
+## func [GuardPanic](<panic_hook.go#L33-L46>)
+
+GuardPanic restores registered process state (the TUI terminal modes) and
+aborts with the panic message, stack and exit status 2 when the current
+goroutine panics. A panic in a background goroutine skips the event loop's
+deferred teardown and would leave the terminal raw; defer GuardPanic in
+every background worker that can panic while the TUI owns the terminal.
+
+```go
+func GuardPanic()
+```
+
 <a name="PreviewRequest"></a>
 ## func [PreviewRequest](<loop.go#L109-L111>)
 
@@ -158,6 +173,18 @@ PreviewRequestContext applies request additions with the caller deadline.
 
 ```go
 func PreviewRequestContext(ctx context.Context, opts Options, prompt string) (llm.Request, error)
+```
+
+<a name="SetPanicHook"></a>
+## func [SetPanicHook](<panic_hook.go#L20-L26>)
+
+SetPanicHook registers f to run before a recovered panic in a background
+worker aborts the process (nil clears the hook). The TUI registers its
+terminal restore so a panic outside the event loop still returns the
+terminal to its original state.
+
+```go
+func SetPanicHook(f func())
 ```
 
 <a name="Agent"></a>

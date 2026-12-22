@@ -896,6 +896,7 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
+				defer GuardPanic()
 				sem <- struct{}{}
 				defer func() { <-sem }()
 				start := time.Now()

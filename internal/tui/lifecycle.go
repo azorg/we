@@ -4,8 +4,11 @@ package tui
 
 import (
 	"bufio"
+	"os"
 	"strings"
 	"time"
+
+	"github.com/azorg/we/internal/core"
 )
 
 // queryTerminalCapabilities sends the combined Kitty/palette query and waits
@@ -128,6 +131,38 @@ func (s *session) keyProtocolEnable() string {
 	}
 	return ""
 }
+
+// writeTerminalTeardown resets the terminal modes the TUI enabled (keyboard
+// protocols, bracketed paste, mouse reporting, cursor visibility and the
+// alternate screen) so the shell receives a clean terminal.
+func (s *session) writeTerminalTeardown(out *os.File, regular bool) {
+	writeTerminalQuiet(out, s.keyProtocolDisable())
+	writeTerminalQuiet(out, "\x1b[?2004l")
+	if s.mouse && !regular {
+		writeTerminalQuiet(out, "\x1b[?1006l\x1b[?1000l")
+	}
+	writeTerminalQuiet(out, "\x1b[?25h")
+	if !regular {
+		writeTerminalQuiet(out, "\x1b[?1049l")
+	}
+}
+
+// panicRestore returns the last-resort hook registered with the core panic
+// hook: on a background-goroutine panic it resets the terminal modes and
+// restores the tty before the process aborts.
+func (s *session) panicRestore(out *os.File, restore func(), regular bool) func() {
+	return func() {
+		s.writeTerminalTeardown(out, regular)
+		if restore != nil {
+			restore()
+		}
+	}
+}
+
+// guardPanic is deferred in background goroutines: a panic there restores the
+// terminal through the core panic hook before the process aborts, because the
+// event loop's deferred teardown never runs for another goroutine's panic.
+func guardPanic() { core.GuardPanic() }
 
 // suspendTerminal restores the terminal, stops the process with SIGTSTP and
 // re-enters the TUI modes on resume, redrawing a fresh frame.

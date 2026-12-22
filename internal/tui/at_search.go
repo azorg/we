@@ -84,6 +84,7 @@ func (s *session) atCompletions(prefix string, quoted bool, force bool) []comple
 	workDir := s.atWorkDir()
 	s.atMu.Unlock()
 	go func() {
+		defer guardPanic()
 		items := computeAtCompletions(ctx, workDir, prefix, quoted)
 		s.atMu.Lock()
 		if c.seq == seq && c.key == key {

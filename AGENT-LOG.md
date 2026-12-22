@@ -2,6 +2,30 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <terminal-panic-restore> — BUG 0093: паника в фоновой горутине; гейты glossary/FEATURES.pdf
+
+- BUG 0093 (остаток 0091/0092): `internal/core/panic_hook.go` —
+  `SetPanicHook`/`GuardPanic` (recover → хук последнего рубежа → сообщение
+  и стек паники → выход 2); `runRawMode` регистрирует `s.panicRestore`
+  (общий `writeTerminalTeardown` + восстановление termios) и снимает хук;
+  `defer guardPanic()` в фоновых горутинах TUI (исполнитель запроса,
+  `at_search`, `clipboard`, wayland/x11 owner) и `defer GuardPanic()` в
+  рабочей горутине параллельных инструментов `core/agent.go`.
+- Тесты: `internal/core/panic_hook_test.go` (subprocess: хук выполнен,
+  exit 2, `panic:` и стек; без хука — то же), `internal/tui/panic_restore_test.go`
+  (наборы сброса режимов fullscreen/regular). Прогон: `go test
+  ./internal/core ./internal/tui ./internal/cliui -count=1` — ok, `go vet`
+  — ok; `python3 scripts/tui-pty-test.py --bin bin/we` — ok.
+- Гейты: `doc/manual/manual.{en,ru}.md` — «binary»/«бинарник» →
+  «executable file»/«исполняемый файл» (`make glossary-check` PASS);
+  `FEATURES.pdf` пересобран (`make features-pdf`, `scaffold-check` ok);
+  `make readme` — обновлены `internal/core/README.{md,txt}` (новые
+  `GuardPanic`, `SetPanicHook`) и номер строки `New` в
+  `internal/tui/README.md`; SPEC-T §5.8 уточнён (паника в фоновой
+  горутине). Остаются `debt-check` (DB-04: TD-024, активный долг 5 > 3 —
+  решения о долге) и `index-check` в общем дереве (чужая незакоммиченная
+  работа в индексе).
+
 ## 2026-12-23 — Lua: ADR-0052 (D-166) и уточнение ADR-0053
 
 - База 319724a. До реализации TestLuaCapture и TestLuaTime не находили API.

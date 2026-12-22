@@ -1353,6 +1353,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 		}
 	}
 	go func() {
+		defer core.GuardPanic()
 		res, err := s.opts.Executor(execCtx, expanded, attachments, history, mode, ref, approver, onEvent)
 		s.execDone <- execOutcome{line: line, res: res, err: err}
 	}()
@@ -1979,14 +1980,8 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		writeTerminalQuiet(out, "\x1b[?25h\x1b[?2004h")
 	}
 	defer func() {
-		writeTerminalQuiet(out, s.keyProtocolDisable())
-		writeTerminalQuiet(out, "\x1b[?2004l")
-		if s.mouse && !regular {
-			writeTerminalQuiet(out, "\x1b[?1006l\x1b[?1000l")
-		}
-		writeTerminalQuiet(out, "\x1b[?25h")
+		s.writeTerminalTeardown(out, regular)
 		if !regular {
-			writeTerminalQuiet(out, "\x1b[?1049l")
 			// fullscreenExitOutput: leave a compact transcript tail and resume hint
 			// on the normal screen after leaving the alternate screen.
 			lines := s.transcript
@@ -2006,6 +2001,8 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	s.rawIn = in
 	s.rawOut = out
 	s.restoreTerminal = restore
+	core.SetPanicHook(s.panicRestore(out, restore, regular))
+	defer core.SetPanicHook(nil)
 	s.queryTerminalCapabilities()
 	if s.ui != nil {
 		s.ui.SetInteractive(true)

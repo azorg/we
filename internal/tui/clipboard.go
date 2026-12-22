@@ -781,6 +781,7 @@ func (s *session) pasteClipboard(ctx context.Context, fd uintptr) {
 	}
 	ch := s.clipboardPasteCh
 	go func() {
+		defer guardPanic()
 		res := readClipboardPaste(ctx, p)
 		select {
 		case ch <- res:
