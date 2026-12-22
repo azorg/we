@@ -1998,7 +1998,7 @@ branch-aware custom state, фильтрация `ForkPrefix(keep)`, Lua
 
 `D-177` ПРИНЯТО 2026-12-23 (основание: `TD-013` — остаток BUG `0059` §9; указание Автора 2026-12-23: «TD-013 делать»). Автоматическая типографика переносов в PDF: `tools/build_idea_pdf.py` включает `hyphens: auto` с `hyphenate-character: "-"` и `hyphenate-limit-chars: 6 3 3` (код/`pre`/штамп — `hyphens: manual`), а для русского языка регистрирует в Pyphen словарь `tools/hyphen/hyph_ru_RU.dic` (Debian `hyphen-ru` 20030310-1.2, upstream `ruhyphal` 1999-2003 Alexander I. Lebedev, LPPL-1.2, текст в `tools/hyphen/LICENSE`, запись в `doc/ai/quality/PROVENANCE.md`; переопределение — `WE_HYPHEN_RU_DIC`); предпочтителен in-process рендер модулем WeasyPrint (регистрация словаря действует в том же процессе), CLI-бинарник — фолбэк без русского словаря. Гейт `scripts/check-scaffold.sh`: `tools/hyphen/hyph_ru_RU.dic` обязателен; `pdftotext -bbox` дополнительно требует активной русской гифенации (≥30 кириллических фрагментов с дефисом на документ: FEATURES 166, IDEA 121; без словаря — 15/1) при сохранении проверки правого поля. `FEATURES.pdf`/`IDEA.pdf` пересобраны; отпечатки `FEATURES-SHA256`/`IDEA-SHA256` совпадают. Ручная приёмка PDF — за Автором (`doc/ai/qa/0071.pdf-hyphenation.md`).
 
-`D-176` ПРОЕКТ РЕАЛИЗОВАН 2026-12-23 (указание Автора: «ADR-0506 принят.
+`D-179` ПРОЕКТ РЕАЛИЗОВАН 2026-12-23 (указание Автора: «ADR-0506 принят.
 Продолжай»). ADR-0057: ядро отправляет расширениям событие `usage` после
 каждого ответа провайдера с накопительным расходом и стоимостью
 (`session_id`/`model`/`usage`), Lua получил `we.ui.clearWidget(position?)`.

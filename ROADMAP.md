@@ -109,7 +109,7 @@ OAuth-провайдеры).
   входящие webhook, TLS, аутентификация, отдельное право на прослушивание,
   по умолчанию только loopback, лимиты и остановка при выгрузке.
 - [x] **DONE 2026-12-23** Наблюдаемость Lua: событие `usage` с расходом и
-  стоимостью, `we.ui.clearWidget` ([ADR-0057](doc/ai/adr/0057-lua-usage-widgets.md), `D-176`).
+  стоимостью, `we.ui.clearWidget` ([ADR-0057](doc/ai/adr/0057-lua-usage-widgets.md), `D-179`).
 - [ ] **NOW Сеть.** Wildcard/подтверждение домена или динамический allowlist сети.
 - [ ] **NOW Проверки.** Lua API conformance-тесты, обновление `SPEC-D` §5,
   `doc/manual/extensions.*`, `CODING-STANDARD-LUA`, `luatest`-фикстуры.
