@@ -1735,9 +1735,9 @@ form 2: `KIND<TAB>regex<TAB>[capture][<TAB>rule][<TAB>validators]`.
 ### B.5. Dumping and editing the template library
 
 The embedded library (`pkg/redact/detect/embedded.yaml`, 56 commented
-templates) is built into the binary (`go:embed`) and is used when the settings
-directory has no `redaction-templates.yaml` file (directory: `WE_AGENT_DIR`,
-`paths.agentDir` or `~/.we`). The settings file is the main customization
+templates) is built into the executable file (`go:embed`) and is used when
+the settings directory has no `redaction-templates.yaml` file (directory:
+`WE_AGENT_DIR`, `paths.agentDir` or `~/.we`). The settings file is the main customization
 path: when present it replaces the embedded library as the base (so deleting
 a template from the file really removes the rule), while `redaction.libraries`
 still merges additional libraries over it.
