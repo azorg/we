@@ -68,8 +68,7 @@ func (s *session) resetSubagents() {
 	s.subagents = nil
 	s.subagentOrder = nil
 	s.observing = ""
-	s.subPromptExpanded = false
-	s.subPromptRuleRow = 0
+	s.subPrompt = promptPanel{}
 	s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth = 0, 0, 0
 	s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
 	s.subBadgeFooterLine = 0
@@ -408,7 +407,7 @@ func (s *session) closeSubagentTab(id string) bool {
 		}
 	}
 	if len(s.subagentOrder) == 0 {
-		s.subPromptExpanded = false
+		s.subPrompt = promptPanel{}
 	}
 	if s.picker == "subagents" {
 		s.refreshSubagentPicker("")
@@ -435,33 +434,9 @@ func (s *session) closeActiveSubagentTab() bool {
 	return closed
 }
 
-// toggleSubagentPrompt expands or collapses the task prompt panel on the
-// observed subagent tab (REQ-TUI-035).
-func (s *session) toggleSubagentPrompt() {
-	if s.observing == "" {
-		return
-	}
-	s.subPromptExpanded = !s.subPromptExpanded
-}
-
-// subagentPromptRuleLine builds a full-width horizontal rule with an optional
-// left label ("expand"/"hide"/"prompt").
-func subagentPromptRuleLine(cols int, label string) string {
-	if cols < 1 {
-		return ""
-	}
-	if label == "" {
-		return strings.Repeat("─", cols)
-	}
-	prefix := "─ " + label + " "
-	if markdown.VisibleWidth(prefix) >= cols {
-		return markdown.Truncate(prefix, cols)
-	}
-	return prefix + strings.Repeat("─", cols-markdown.VisibleWidth(prefix))
-}
-
 // subagentPromptContentLines wraps the task prompt into visual lines bounded
-// by cols and maxLines (REQ-TUI-035).
+// by cols and maxLines (REQ-TUI-035), sharing the prompt panel wrap helper
+// with the main prompt history panel (REQ-TUI-042).
 func (s *session) subagentPromptContentLines(st *subagentState, cols, maxLines int) []string {
 	prompt := ""
 	if st != nil {
@@ -470,22 +445,7 @@ func (s *session) subagentPromptContentLines(st *subagentState, cols, maxLines i
 	if cols < 1 {
 		cols = 1
 	}
-	var lines []string
-	for _, part := range strings.Split(strings.TrimRight(prompt, "\n"), "\n") {
-		part = sanitize(part)
-		if part == "" {
-			lines = append(lines, "")
-			continue
-		}
-		wrapped := markdown.Wrap(part, cols)
-		if len(wrapped) == 0 {
-			lines = append(lines, "")
-			continue
-		}
-		for _, wl := range wrapped {
-			lines = append(lines, markdown.Truncate(wl, cols))
-		}
-	}
+	lines := promptPanelWrapLines(prompt, cols)
 	if len(lines) == 0 || (len(lines) == 1 && strings.TrimSpace(prompt) == "") {
 		lines = []string{"(no prompt)"}
 	}

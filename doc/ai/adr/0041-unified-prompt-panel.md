@@ -6,7 +6,7 @@
 | Файл | `doc/ai/adr/0041-unified-prompt-panel.md` |
 | Дата | 2026-12-22 |
 | Автор | AI-ассистент |
-| Статус | ПРИНЯТО 2026-12-22 (указания Автора: «На вкладках субагентов есть возможность показать промпт. Или мышкой нажать hide/expand или Alt+Down. Предлагаю такую возможность сделать и при работе главной сессии… посмотреть все prompt, который я вводил в данной сессии… Для ее реализации можно попробовать унифицировать код при отображении основной формы агента и вкладок субагентов»; «Предлагаю Alt+Down отображать после hide/show как подсказку горячей кнопки по аналогии с другими подсказками») |
+| Статус | ПРИНЯТО 2026-12-22 (указания Автора: «На вкладках субагентов есть возможность показать промпт. Или мышкой нажать hide/expand или Alt+Down. Предлагаю такую возможность сделать и при работе главной сессии… посмотреть все prompt, который я вводил в данной сессии… Для ее реализации можно попробовать унифицировать код при отображении основной формы агента и вкладок субагентов»; «Предлагаю Alt+Down отображать после hide/show как подсказку горячей кнопки по аналогии с другими подсказками»); РЕАЛИЗОВАНО 2026-12-22 (план 0092 выполнен) |
 | Решение | `D-139` |
 | Основание | указания Автора 2026-12-22; `ADR-0026` §7 (`D-113`, `REQ-TUI-035`); `REQ-TUI-034`; `SPEC-T` §2.1.4/§2.1.9 |
 | Область | `internal/tui` (`tui.go`, `subagent.go`, `editor.go`), `internal/config/keybindings.go` (описание действия), `doc/SPEC`, `doc/manual` RU/EN, `doc/man`, `doc/ai/qa` |
@@ -167,3 +167,30 @@ DTO и формата сессии; поведение main/субагентов
 `ADR-0026` §7, `D-113`, `D-139`, `REQ-TUI-032/034/035/042`, `SPEC-T`
 §2.1.4/§2.1.9/§3.2, `SPEC-Q` `AC-TUI-04`, план `0092`, `internal/tui/
 tui.go`, `subagent.go`, `editor.go`, `internal/config/keybindings.go`.
+
+## 8. Реализация (2026-12-22, план 0092 выполнен)
+
+8.1. Единый компонент — `internal/tui/prompt_panel.go`: состояние
+`promptPanel` (`expanded`/`ruleRow`), `promptPanelRuleLine`,
+`promptPanelWrapLines`, `mainPromptPanelContentLines`, `extractUserPrompts`,
+`recordPrompt`/`syncPromptHistory`, `resetMainPromptPanel`,
+`togglePromptPanel`, `mainPromptPanelActive`, `editorModalOpen`,
+`activePromptRuleRow`; метки `expand  Alt+Down`/`hide  Alt+Down`/`prompt`.
+
+8.2. Интеграция: `internal/tui/tui.go` (единый слот панели в области
+редактора, нижняя линейка редактора main с меткой `expand  Alt+Down`,
+hit-row, `eventUserMessage`→`recordPrompt`, восстановление истории в
+`InitialSession`), `internal/tui/editor.go` (действие
+`app.subagent.prompt` → `togglePromptPanel`, клик по нижней линии,
+подавление ввода/editing-действий при развёрнутой панели, запись
+follow-up промптов), `internal/tui/commands.go`/`session_picker.go`
+(сброс/восстановление истории при `/new`, `/resume`, `/import`, `/fork`,
+`/tree`), `internal/config/keybindings.go` (описание
+`toggle prompt panel (alt+down)`), `internal/tui/subagent.go`
+(панель субагента переведена на общие хелперы и метки с подсказкой).
+
+8.3. Проверки: unit `TestMainPromptPanelToggleMouseAndLayout`,
+`TestMainPromptHistorySourceAndOverflow`, обновлённые `TestSubagent*`/
+golden; tmux `UI-072` (новый) и `UI-057` (подсказка `Alt+Down`);
+`make check`; протокол `doc/ai/qa/0060.main-prompt-panel.md`. Руководства
+RU/EN и man RU/EN обновлены.

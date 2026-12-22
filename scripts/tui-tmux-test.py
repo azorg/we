@@ -149,10 +149,10 @@ class Tmux:
 
 
 def rule_rows(lines, width):
+    """Return rows of full-width rules, plain or labeled (editor/prompt panel)."""
     rows = []
     for i, l in enumerate(lines):
-        plain = strip_ansi(l)
-        if plain == "─" * width:
+        if is_rule_line(strip_ansi(l), width):
             rows.append(i)
     return rows
 
@@ -166,12 +166,16 @@ def rule_fg_codes(line):
 
 
 def is_rule_line(line, width):
-    """Return True for a full-width rule, plain or labeled (expand/hide/prompt)."""
+    """Return True for a full-width rule, plain or labeled.
+
+    Labeled rules: the prompt panel title `─ prompt ─…` and the expand/hide
+    toggle rules carrying the Alt+Down hotkey hint (REQ-TUI-035/042).
+    """
     if visible_len(line) != width:
         return False
     if line == "─" * width:
         return True
-    for label in ("expand", "hide", "prompt"):
+    for label in ("prompt", "expand  Alt+Down", "hide  Alt+Down"):
         prefix = f"─ {label} "
         if line.startswith(prefix) and set(line[len(prefix):]) <= {"─"}:
             return True
@@ -179,12 +183,8 @@ def is_rule_line(line, width):
 
 
 def subagent_rule_rows(lines, width):
-    """Return rows of full-width rules including labeled observation rules."""
-    rows = []
-    for i, l in enumerate(lines):
-        if is_rule_line(strip_ansi(l), width):
-            rows.append(i)
-    return rows
+    """Return rows of full-width rules including labeled prompt panel rules."""
+    return rule_rows(lines, width)
 
 
 def dock_separator_row(lines, width):
@@ -1133,8 +1133,10 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check(all(visible_len(l) <= 80 for l in lines), "plain lines exceed 80 columns")
         # Rules should be styled (ANSI) with the theme rule color and the
         # footer should use multiple semantic colors.
-        rules = [l for l in ansi if strip_ansi(l) == "─" * 80]
-        check(len(rules) >= 2 and all("\x1b[" in l for l in rules), "editor rules are not ANSI-styled")
+        rule_idx = rule_rows(ansi, 80)
+        check(len(rule_idx) >= 2, f"editor rules missing: {rule_idx}")
+        rules = [ansi[i] for i in rule_idx]
+        check(all("\x1b[" in l for l in rules), "editor rules are not ANSI-styled")
         for l in rules:
             check("38;5;214" in l and ("\x1b[1m" in l or "214;1" in l), f"editor rule is not dark-theme accent/bold: {l!r}")
         footer_ansi = "\n".join(ansi[-2:])
@@ -3074,6 +3076,140 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 "2+Enter opens the s2 tab; 60x20 keeps one row per item with … truncation")
     record("UI-071", ui071)
 
+    # UI-072 main prompt history panel: expand/collapse, Alt+Down hint, draft kept
+    def ui072():
+        mock = MockLLM()
+        session = "wemain72"
+        agent = os.path.join(work, "agent_main72")
+        sessions_dir = os.path.join(work, "sessions_main72")
+        os.makedirs(agent, exist_ok=True)
+        os.makedirs(sessions_dir, exist_ok=True)
+        with open(os.path.join(agent, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nquiet-startup: true\n")
+        with open(os.path.join(agent, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: openai-completions\n"
+                f"    base-url: http://127.0.0.1:{mock.port}/v1\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            lines = tmux.capture(session)
+            rules = rule_rows(lines, 80)
+            check(rules == [19, 21], f"UI-072 collapsed main editor rules = {rules}, want [19, 21]")
+            check(strip_ansi(lines[21]).startswith("─ expand  Alt+Down "),
+                  f"UI-072 collapsed main bottom rule must carry expand Alt+Down: {strip_ansi(lines[21])!r}")
+
+            # Empty session: expanding shows the placeholder and hides the editor.
+            tmux.send(session, text="\x1b[1;3B")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(strip_ansi(l).startswith("─ prompt ") for l in ls)
+                and any(strip_ansi(l).startswith("─ hide  Alt+Down ") for l in ls)
+                and any("(no prompts)" in l for l in ls),
+                5,
+                "expanded empty main prompt panel",
+            )
+            rules = rule_rows(lines, 80)
+            check(len(rules) == 2, f"UI-072 expanded main panel rules = {rules}, want 2")
+            check(strip_ansi(lines[rules[0]]).startswith("─ prompt "),
+                  f"UI-072 prompt title wrong: {strip_ansi(lines[rules[0]])!r}")
+            check(strip_ansi(lines[rules[1]]).startswith("─ hide  Alt+Down "),
+                  f"UI-072 hide rule wrong: {strip_ansi(lines[rules[1]])!r}")
+            check(rules[1] == 21 and lines[22].startswith("dir:"),
+                  f"UI-072 expanded panel shifted footer: hide={rules[1]} footer={lines[22]!r}")
+            check("(no prompts)" in "\n".join(lines[rules[0] + 1:rules[1]]),
+                  "UI-072 empty placeholder not between rules")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-072 expanded layout wider than 80")
+            tmux.send(session, text="\x1b[1;3B")
+            tmux.wait_until(
+                session,
+                lambda ls: any(strip_ansi(l).startswith("─ expand  Alt+Down ") for l in ls)
+                and not any(strip_ansi(l).startswith("─ prompt ") for l in ls),
+                5,
+                "collapsed main prompt panel",
+            )
+
+            # Two prompts, then expand: both appear chronologically with "> ".
+            tmux.send(session, text="first prompt alpha")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: mock.count >= 1 and not any("Working" in l for l in ls)
+                and sum(1 for l in ls if "part1-part2" in l) >= 1,
+                8,
+                "first prompt done",
+            )
+            tmux.send(session, text="second prompt beta")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: mock.count >= 2 and not any("Working" in l for l in ls)
+                and sum(1 for l in ls if "part1-part2" in l) >= 2,
+                8,
+                "second prompt done",
+            )
+            rules = rule_rows(lines, 80)
+            check(len(rules) == 2 and strip_ansi(lines[rules[1]]).startswith("─ expand  Alt+Down "),
+                  f"UI-072 collapsed rule lost after prompts: rules={rules} frame={lines!r}")
+            tmux.send(session, text="\x1b[1;3B")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(strip_ansi(l).startswith("─ prompt ") for l in ls)
+                and any(strip_ansi(l).startswith("─ hide  Alt+Down ") for l in ls)
+                and any("> first prompt alpha" in l for l in ls)
+                and any("> second prompt beta" in l for l in ls),
+                5,
+                "expanded main prompt history",
+            )
+            rules = rule_rows(lines, 80)
+            check(len(rules) == 2, f"UI-072 expanded prompt history rules = {rules}, want 2")
+            between = "\n".join(strip_ansi(l) for l in lines[rules[0] + 1:rules[1]])
+            check("> first prompt alpha" in between and "> second prompt beta" in between,
+                  f"UI-072 prompt history not between rules: {between!r}")
+            check(between.index("first prompt alpha") < between.index("second prompt beta"),
+                  "UI-072 prompt history is not chronological")
+            check(rules[1] + 1 < len(lines) and lines[rules[1] + 1].startswith("dir:")
+                  and any("sess:" in l for l in lines[rules[1] + 1:]),
+                  f"UI-072 expanded history shifted footer: hide={rules[1]} tail={lines[rules[1] + 1:]!r}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-072 expanded history wider than 80")
+
+            # Typed input is ignored while the panel is open; the hidden
+            # editor stays empty after collapsing back.
+            tmux.send(session, text="ignored draft")
+            time.sleep(0.2)
+            lines = tmux.capture(session)
+            check("ignored draft" not in "\n".join(lines), "UI-072 typed text reached the expanded panel")
+            tmux.send(session, text="\x1b[1;3B")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(strip_ansi(l).startswith("─ expand  Alt+Down ") for l in ls)
+                and not any(strip_ansi(l).startswith("─ prompt ") for l in ls),
+                5,
+                "collapsed main prompt panel after typing",
+            )
+            rules = rule_rows(lines, 80)
+            check(len(rules) == 2 and lines[rules[0] + 1].strip() == "",
+                  f"UI-072 hidden editor draft changed: rules={rules} frame={lines!r}")
+            save_artifact("UI-072", session)
+            return ("main prompt panel: collapsed expand Alt+Down rule on the editor bottom rule, "
+                    "expanded prompt/hide Alt+Down rules with (no prompts) then chronological history between, "
+                    "footer fixed, typed input ignored")
+        finally:
+            mock.close()
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+    record("UI-072", ui072)
+
     # UI-057 subagent task prompt panel: expand/collapse above the tab bar
     def ui057():
         mock = MockSubagentLLM()
@@ -3136,6 +3272,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             sep = dock_separator_row(lines, 80)
             tab_row = subagent_tab_row(lines)
             check(sep >= 0 and tab_row == sep + 1, f"UI-057 collapsed separator/tab rows wrong: sep={sep} tab={tab_row}")
+            check(strip_ansi(lines[sep]).startswith("─ expand  Alt+Down "),
+                  f"UI-057 collapsed rule must carry the Alt+Down hint: {strip_ansi(lines[sep])!r}")
             check(tab_row == len(lines) - 3, f"UI-057 tab bar must stay third from bottom: {tab_row}/{len(lines)}")
             check("second task" not in "\n".join(lines), "UI-057 collapsed prompt leaked task text")
             tmux.send(session, text="\x1b[1;3B")
@@ -3151,7 +3289,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             rules = subagent_rule_rows(lines, 80)
             check(len(rules) == 2, f"UI-057 expanded prompt must show two rules, got {rules}")
             check(strip_ansi(lines[rules[0]]).startswith("─ prompt "), f"UI-057 top rule label wrong: {strip_ansi(lines[rules[0]])!r}")
-            check(strip_ansi(lines[rules[1]]).startswith("─ hide "), f"UI-057 bottom rule label wrong: {strip_ansi(lines[rules[1]])!r}")
+            check("Alt+Down" not in strip_ansi(lines[rules[0]]), f"UI-057 prompt title rule must not carry the hint: {strip_ansi(lines[rules[0]])!r}")
+            check(strip_ansi(lines[rules[1]]).startswith("─ hide  Alt+Down "), f"UI-057 bottom rule label wrong: {strip_ansi(lines[rules[1]])!r}")
             tab_row2 = subagent_tab_row(lines)
             check(tab_row2 == rules[1] + 1, f"UI-057 bottom rule must sit directly above tab bar: rule={rules[1]} tab={tab_row2}")
             check(tab_row2 == tab_row, f"UI-057 expanded prompt moved tab bar: {tab_row} -> {tab_row2}")

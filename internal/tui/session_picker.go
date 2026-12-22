@@ -178,6 +178,8 @@ func (s *session) handleSessionPickerByte(b byte) bool {
 				if s.sess != nil && s.sess.Header.ID == id {
 					s.sess = nil
 					s.history = nil
+					s.syncPromptHistory()
+					s.resetMainPromptPanel()
 				}
 				s.refreshSessionPicker()
 			}

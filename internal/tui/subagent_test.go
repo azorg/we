@@ -667,8 +667,8 @@ func TestSubagentObservationFooterSeparatorLine(t *testing.T) {
 }
 
 // subagentRuleRows returns frame rows that are full-width rules: plain editor
-// rules or the labeled observation rules ("─ expand ─…", "─ hide ─…",
-// "─ prompt ─…").
+// rules or the labeled prompt panel rules ("─ expand  Alt+Down ─…",
+// "─ hide  Alt+Down ─…", "─ prompt ─…").
 func subagentRuleRows(lines []string, cols int) []int {
 	var rows []int
 	plain := strings.Repeat("─", cols)
@@ -684,13 +684,15 @@ func subagentRuleRows(lines []string, cols int) []int {
 			continue
 		}
 		rest := ln[len("─ "):]
-		idx := strings.IndexByte(rest, ' ')
-		if idx < 0 {
-			continue
+		matched := false
+		for _, label := range []string{promptPanelLabelPrompt, promptPanelLabelExpand, promptPanelLabelHide} {
+			prefix := label + " "
+			if strings.HasPrefix(rest, prefix) && strings.Trim(rest[len(prefix):], "─") == "" {
+				matched = true
+				break
+			}
 		}
-		label := rest[:idx]
-		tail := rest[idx+1:]
-		if (label == "expand" || label == "hide" || label == "prompt") && strings.Trim(tail, "─") == "" {
+		if matched {
 			rows = append(rows, i)
 		}
 	}
@@ -816,15 +818,15 @@ func TestSubagentPromptPanelToggleMouseAndLayout(t *testing.T) {
 	if !strings.HasPrefix(frame[tabIdx-1], "─ expand ") {
 		t.Errorf("collapsed prompt rule = %q, want labeled expand rule directly above tab bar", frame[tabIdx-1])
 	}
-	if s.subPromptRuleRow != tabIdx {
-		t.Errorf("prompt rule hit row = %d, want %d", s.subPromptRuleRow, tabIdx)
+	if s.subPrompt.ruleRow != tabIdx {
+		t.Errorf("prompt rule hit row = %d, want %d", s.subPrompt.ruleRow, tabIdx)
 	}
 	if joined := strings.Join(frame, "\n"); strings.Contains(joined, "inspect the repository") {
 		t.Errorf("collapsed prompt panel rendered prompt text: %q", frame)
 	}
 
 	s.handleKeyName(context.Background(), "alt+down", 0, nil)
-	if !s.subPromptExpanded {
+	if !s.subPrompt.expanded {
 		t.Fatal("Alt+Down did not expand the prompt panel")
 	}
 	frame = render("s1", 80, 24)
@@ -855,13 +857,13 @@ func TestSubagentPromptPanelToggleMouseAndLayout(t *testing.T) {
 			t.Errorf("expanded prompt missing %q between rules: %q", want, between)
 		}
 	}
-	if s.subPromptRuleRow != tabIdx {
-		t.Errorf("expanded prompt rule hit row = %d, want %d", s.subPromptRuleRow, tabIdx)
+	if s.subPrompt.ruleRow != tabIdx {
+		t.Errorf("expanded prompt rule hit row = %d, want %d", s.subPrompt.ruleRow, tabIdx)
 	}
 
 	// Mouse click on the lower rule collapses the prompt.
-	s.handleMouse(0, 1, s.subPromptRuleRow, true, nil)
-	if s.subPromptExpanded {
+	s.handleMouse(0, 1, s.subPrompt.ruleRow, true, nil)
+	if s.subPrompt.expanded {
 		t.Errorf("mouse click on lower rule did not collapse prompt")
 	}
 	frame = render("s1", 80, 24)
@@ -880,7 +882,7 @@ func TestSubagentPromptPanelToggleMouseAndLayout(t *testing.T) {
 	}
 
 	s.resetSubagents()
-	if s.subPromptExpanded {
+	if s.subPrompt.expanded {
 		t.Errorf("resetSubagents did not collapse prompt panel")
 	}
 }
@@ -932,7 +934,7 @@ func TestSubagentSeparatorRuleUsesEditorRuleColor(t *testing.T) {
 		t.Errorf("observation separator still uses footer color %q: %q", th.Footer, collapsed)
 	}
 	s.handleKeyName(context.Background(), "alt+down", 0, nil)
-	if !s.subPromptExpanded {
+	if !s.subPrompt.expanded {
 		t.Fatal("Alt+Down did not expand the prompt panel")
 	}
 	expanded := render("s1")
@@ -990,8 +992,8 @@ func TestSubagentRuleRowsRedrawnInDifferentialFrames(t *testing.T) {
 	check("main tab", 2)
 	s.selectSubagentTab("s1")
 	check("observation tab (collapsed prompt)", 1)
-	if !s.subPromptExpanded {
-		s.toggleSubagentPrompt()
+	if !s.subPrompt.expanded {
+		s.togglePromptPanel()
 	}
 	check("observation tab (expanded prompt)", 2)
 }
@@ -1035,7 +1037,7 @@ func TestSubagentCloseFinishedTabs(t *testing.T) {
 	if len(s.subagentOrder) != 0 || s.subagentByID("s2") != nil {
 		t.Errorf("main close finished left order=%v", s.subagentOrder)
 	}
-	if s.subPromptExpanded {
+	if s.subPrompt.expanded {
 		t.Errorf("closing all tabs did not collapse prompt panel")
 	}
 

@@ -164,10 +164,9 @@ func TestThinkingTabRowDoesNotSpillOntoRuleRow(t *testing.T) {
 	}
 	ts := newTerminalTabStops(cols, rows)
 	ts.feed(string(data))
-	rule := strings.Repeat("─", cols)
 	ruleRows := 0
 	for y := 0; y < rows; y++ {
-		if ts.line(y) == rule {
+		if len(subagentRuleRows([]string{ts.line(y)}, cols)) > 0 {
 			ruleRows++
 		}
 	}
@@ -241,7 +240,7 @@ func TestSubagentSeparatorSurvivesTabIndentedThinking(t *testing.T) {
 	if strings.ContainsRune(string(data), '\t') {
 		t.Fatal("frame sent a literal tab to the terminal")
 	}
-	want := "─ expand " + strings.Repeat("─", cols-len([]rune("─ expand ")))
+	want := promptPanelRuleLine(cols, promptPanelLabelExpand)
 	sepRows := 0
 	for y := 0; y < rows; y++ {
 		line := ts.line(y)

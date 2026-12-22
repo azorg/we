@@ -165,8 +165,9 @@ type session struct {
 	subBadgeWidth         int
 	subBadgeFooterLine    int
 	tabHits               []tabHitZone
-	subPromptExpanded     bool
-	subPromptRuleRow      int
+	mainPrompt            promptPanel
+	subPrompt             promptPanel
+	promptHistory         []string
 	subCloseHintRow       int
 	subCloseHintCol       int
 	subCloseHintWidth     int
@@ -357,6 +358,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 		if opts.InitialSession != nil {
 			s.sess = opts.InitialSession
 			s.history = append([]llm.Message(nil), opts.InitialSession.Messages...)
+			s.syncPromptHistory()
 			if strings.TrimSpace(s.modelRef) == "" && s.sess.Header.Model != "" {
 				s.modelRef = s.sess.Header.Model
 			}
@@ -991,7 +993,7 @@ func (s *session) submit(ctx context.Context, line string) {
 			}
 			if expanded, ok := s.expandCustomCommand(line); ok {
 				s.sayService("> " + line)
-				s.runPrompt(ctx, expanded)
+				s.runPromptMode(ctx, expanded, false)
 				return
 			}
 		}
@@ -1050,11 +1052,20 @@ func (s *session) runUserBash(ctx context.Context, line string) {
 	s.appendToolElement(e)
 	s.flushToolEntries()
 	if sendToModel && !e.IsError {
-		s.runPrompt(ctx, "Shell output:\n"+e.Output)
+		s.runPromptMode(ctx, "Shell output:\n"+e.Output, false)
 	}
 }
 
+// runPrompt submits one user prompt: it is recorded in the session prompt
+// history (REQ-TUI-042) and executed.
 func (s *session) runPrompt(ctx context.Context, line string) {
+	s.runPromptMode(ctx, line, true)
+}
+
+// runPromptMode executes a prompt; record controls whether the line is added
+// to the session prompt history (false for expanded slash templates and `!!`
+// shell output, REQ-TUI-042).
+func (s *session) runPromptMode(ctx context.Context, line string, record bool) {
 	if s.opts.Executor == nil {
 		s.sayService("error: no executor configured")
 		return
@@ -1063,6 +1074,9 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 		if s.busy {
 			s.queueInput(line, false)
 			return
+		}
+		if record {
+			s.recordPrompt(line)
 		}
 		s.startExec(ctx, line)
 		return
@@ -1074,6 +1088,9 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 		s.ensureIntermediateGroup()
 		s.say("error: " + err.Error())
 		return
+	}
+	if record {
+		s.recordPrompt(line)
 	}
 	s.beginUserGroup(line)
 	approver := &tuiApprover{session: s}
@@ -1341,6 +1358,9 @@ func (s *session) handleStreamEvent(ev core.Event) {
 	case core.EventUserMessage:
 		s.flushToolEntries()
 		if strings.TrimSpace(ev.Delta) != "" {
+			// Queued steering/follow-up prompts are recorded when they are
+			// actually sent to the model (REQ-TUI-042).
+			s.recordPrompt(ev.Delta)
 			s.beginUserGroup(ev.Delta)
 		}
 	case core.EventToolStart:
@@ -2177,7 +2197,8 @@ func (s *session) renderRaw(out *os.File, input []rune) {
 func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.jumpRow, s.jumpCol, s.jumpWidth = 0, 0, 0
 	s.tabHits = nil
-	s.subPromptRuleRow = 0
+	s.mainPrompt.ruleRow = 0
+	s.subPrompt.ruleRow = 0
 	s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth = 0, 0, 0
 	if s.picker == "subagents" {
 		s.refreshSubagentPicker("")
@@ -2278,9 +2299,17 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 
 	obsState := s.observationSubagent()
 	observing := obsState != nil
+	// editorOverlay reports whether an overlay/modal owns the editor area;
+	// the prompt panels (REQ-TUI-035, REQ-TUI-042) are hidden while it is
+	// open.
+	editorOverlay := s.picker != "" || menuOverlay || s.cfgMenu != nil || s.modelMenu != nil ||
+		s.trustPrompt || s.wizard || s.energyWizard || s.searchOpen || uiSnap.dialog != nil || s.trustMenu != nil
+	// mainPanel shows the session prompt history in the editor area on the
+	// main tab (REQ-TUI-042).
+	mainPanel := !observing && s.mainPrompt.expanded && !editorOverlay
 	// Completion popup (pi-style live suggestions below the editor box).
 	compItems := s.syncCompletions()
-	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing {
+	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing || mainPanel {
 		compItems = nil
 	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
@@ -2342,14 +2371,14 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		dock = append(dock, footerLines[:split]...)
 		inserted := 0
 		if observing {
-			label := "expand"
-			if s.subPromptExpanded {
-				label = "hide"
+			label := promptPanelLabelExpand
+			if s.subPrompt.expanded {
+				label = promptPanelLabelHide
 			}
 			sepOffset = len(dock)
 			// The observation separator uses the editor rule color so the
 			// line above the footer matches the main window (REQ-TUI-004).
-			dock = append(dock, Paint(subagentPromptRuleLine(cols, label), s.ruleCode(), s.colors))
+			dock = append(dock, Paint(promptPanelRuleLine(cols, label), s.ruleCode(), s.colors))
 			inserted++
 		}
 		if tabLine != "" {
@@ -2379,15 +2408,35 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 
 	// Editor visual lines (soft-wrap, correct visual cursor position).
-	editorHidden := observing && s.picker == "" && !menuOverlay && s.cfgMenu == nil && s.modelMenu == nil &&
-		!s.trustPrompt && !s.wizard && !s.energyWizard && !s.searchOpen && uiSnap.dialog == nil
+	// The unified prompt panel occupies the editor area: on the observation
+	// tab it replaces the hidden editor (REQ-TUI-035), on the main tab it
+	// replaces the editor while expanded (REQ-TUI-042).
+	editorHidden := observing && !editorOverlay
 	var promptBlock []string
-	if editorHidden && observing && s.subPromptExpanded {
+	var promptRules map[int]bool
+	appendPromptRule := func(label string) {
+		if promptRules == nil {
+			promptRules = map[int]bool{}
+		}
+		promptRules[len(promptBlock)] = true
+		promptBlock = append(promptBlock, promptPanelRuleLine(cols, label))
+	}
+	if mainPanel {
+		editorHidden = true
 		maxPromptLines := rows - footerHeight - 3
 		if maxPromptLines < 1 {
 			maxPromptLines = 1
 		}
-		promptBlock = append(promptBlock, subagentPromptRuleLine(cols, "prompt"))
+		appendPromptRule(promptPanelLabelPrompt)
+		promptBlock = append(promptBlock, s.mainPromptPanelContentLines(cols, maxPromptLines)...)
+		appendPromptRule(promptPanelLabelHide)
+	}
+	if editorHidden && observing && s.subPrompt.expanded {
+		maxPromptLines := rows - footerHeight - 3
+		if maxPromptLines < 1 {
+			maxPromptLines = 1
+		}
+		appendPromptRule(promptPanelLabelPrompt)
 		promptBlock = append(promptBlock, s.subagentPromptContentLines(obsState, cols, maxPromptLines)...)
 	}
 	editorWinStart := 0
@@ -2682,9 +2731,12 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			if markdown.VisibleWidth(pl) > cols {
 				pl = markdown.Truncate(pl, cols)
 			}
-			if i == 0 {
+			if promptRules[i] {
 				// Prompt panel rules share the editor rule color (REQ-TUI-004).
 				outRows = append(outRows, paintRuleRow(Paint(pl, s.ruleCode(), s.colors)))
+				if mainPanel && i == len(promptBlock)-1 {
+					s.mainPrompt.ruleRow = len(outRows)
+				}
 				continue
 			}
 			if s.colors && pl != "" {
@@ -2754,7 +2806,15 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			outRows = append(outRows, text)
 		}
 		if !s.regularMode {
-			outRows = append(outRows, paintRuleRow(Paint(strings.Repeat("─", cols), ruleColor, s.colors)))
+			bottomRule := strings.Repeat("─", cols)
+			toggleShown := !observing && !editorOverlay
+			if toggleShown {
+				bottomRule = promptPanelRuleLine(cols, promptPanelLabelExpand)
+			}
+			outRows = append(outRows, paintRuleRow(Paint(bottomRule, ruleColor, s.colors)))
+			if toggleShown {
+				s.mainPrompt.ruleRow = len(outRows)
+			}
 		}
 	}
 	if showWidgets && uiSnap.widgetBelow != "" {
@@ -2780,7 +2840,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	footerStartRow := len(outRows) + 1
 	if observing && sepOffset >= 0 {
-		s.subPromptRuleRow = footerStartRow + sepOffset
+		s.subPrompt.ruleRow = footerStartRow + sepOffset
 		// The observation separator is a docked rule row: rewrite it in every
 		// differential frame so terminal-side residue cannot stick to it.
 		ruleRows = append(ruleRows, footerStartRow-1+sepOffset)

@@ -28,6 +28,16 @@
   stage` (чужая заготовка) ломает `go build ./...` — не наш дефект.
 
 ### Что сделано в этой сессии (2026-12-21…22)
+- `WE-0097` (план 0092, `D-139`, ADR-0041): единая панель промптов для
+  вкладки main и вкладок субагентов (`REQ-TUI-042`, уточнение
+  `REQ-TUI-035`): `internal/tui/prompt_panel.go` (общий компонент),
+  нижняя линейка редактора main `─ expand  Alt+Down ─…`, развёрнутая
+  панель `─ prompt ─…` / история промптов сессии / `─ hide  Alt+Down ─…`
+  (редактор скрыт, черновик сохраняется, ввод не принимается), метки
+  `expand  Alt+Down`/`hide  Alt+Down` у субагента, переключение
+  `app.subagent.prompt`/клик, сброс при `/new`/`/resume`/`/import`/
+  `/fork`/`/tree`; тесты `TestMainPromptPanel*`, tmux `UI-072`/`UI-057`,
+  руководства RU/EN и man, протокол `qa/0060`; `make check` PASS.
 - Закрыты: `TD-005` (грамматика `redaction policy`, BUG 0067, гейт
   `make command-map-check`), `TD-009` (S4 плана 0084: SSE MCP без
   суммарного таймаута, частичный текст при обрыве, `Outcome` в HTML,

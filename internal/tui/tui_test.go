@@ -320,7 +320,14 @@ func TestRenderRawAdaptsToResize(t *testing.T) {
 		t.Errorf("120x40 render did not adapt cursor row: %q", largeS)
 	}
 	if strings.Count(smallS, "─") != 160 || strings.Count(largeS, "─") != 240 {
-		t.Errorf("separator width did not adapt: 80x24=%d 120x40=%d", strings.Count(smallS, "─"), strings.Count(largeS, "─"))
+		// The lower editor rule carries the prompt panel label with the
+		// Alt+Down hint (REQ-TUI-042), so the full-width rule characters
+		// drop by the hint width on the bottom rule only.
+		smallHint := strings.Count(promptPanelRuleLine(80, promptPanelLabelExpand), "─")
+		largeHint := strings.Count(promptPanelRuleLine(120, promptPanelLabelExpand), "─")
+		if strings.Count(smallS, "─") != 80+smallHint || strings.Count(largeS, "─") != 120+largeHint {
+			t.Errorf("separator width did not adapt: 80x24=%d 120x40=%d", strings.Count(smallS, "─"), strings.Count(largeS, "─"))
+		}
 	}
 }
 
@@ -2297,7 +2304,7 @@ func TestCompactLayout40x10(t *testing.T) {
 		if markdown.VisibleWidth(row) > 40 {
 			t.Errorf("40x10 row %d wider than 40: %q", i, row)
 		}
-		if row == strings.Repeat("─", 40) {
+		if len(subagentRuleRows([]string{row}, 40)) > 0 {
 			ruleCount++
 		}
 	}

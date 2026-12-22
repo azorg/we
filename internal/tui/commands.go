@@ -152,6 +152,8 @@ func (s *session) handleScopedModels() string {
 
 func (s *session) handleNewSession() string {
 	s.history = nil
+	s.syncPromptHistory()
+	s.resetMainPromptPanel()
 	s.resetScrollFollow()
 	s.webToolsEnabled = false
 	if s.store != nil {
@@ -361,6 +363,8 @@ func (s *session) handleImport(args []string) string {
 	}
 	s.sess = sess
 	s.history = sess.Messages
+	s.syncPromptHistory()
+	s.resetMainPromptPanel()
 	s.modelRef = sess.Header.Model
 	s.webToolsEnabled = sess.WebToolsEnabled()
 	s.emitExtension("session_info_changed", map[string]any{
@@ -427,6 +431,8 @@ func (s *session) forkSessionPrefix(kind string, keep int) string {
 	}
 	s.sess = fork
 	s.history = fork.Messages
+	s.syncPromptHistory()
+	s.resetMainPromptPanel()
 	s.webToolsEnabled = fork.WebToolsEnabled()
 	s.emitExtension("session_tree", map[string]any{
 		"session_id": fork.Header.ID, "parent_id": cur.Header.ID, "kind": kind, "keep": keep,
@@ -479,6 +485,8 @@ func (s *session) handleResume(args []string) string {
 		if s.sess != nil && s.sess.Header.ID == id {
 			s.sess = nil
 			s.history = nil
+			s.syncPromptHistory()
+			s.resetMainPromptPanel()
 		}
 		return "deleted session: " + id
 	}
@@ -500,6 +508,8 @@ func (s *session) loadSessionRef(ref string) string {
 	}
 	s.sess = sess
 	s.history = sess.Messages
+	s.syncPromptHistory()
+	s.resetMainPromptPanel()
 	s.webToolsEnabled = sess.WebToolsEnabled()
 	if sess.Header.Model != "" {
 		s.modelRef = sess.Header.Model
@@ -609,6 +619,7 @@ func (s *session) openTreePicker(filter string) string {
 	if len(s.history) == 0 {
 		return "tree: empty session"
 	}
+	s.resetMainPromptPanel()
 	s.emitExtension("session_before_tree", map[string]any{"filter": filter, "messages": len(s.history)})
 	effective := s.effectiveTreeFilter(filter)
 	s.treeFilterMode = effective

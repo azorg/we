@@ -146,7 +146,7 @@ var keyActionDesc = map[string]string{
 	"app.subagent.tab7":             "switch to subagent tab 7 (alt+7)",
 	"app.subagent.tab8":             "switch to subagent tab 8 (alt+8)",
 	"app.subagent.tab9":             "switch to subagent tab 9 (alt+9)",
-	"app.subagent.prompt":           "toggle subagent task prompt (alt+down)",
+	"app.subagent.prompt":           "toggle prompt panel (alt+down)",
 	"app.subagent.close":            "close finished subagent tab(s) (alt+w)",
 }
 

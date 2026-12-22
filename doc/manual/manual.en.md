@@ -850,10 +850,10 @@ context fill of the subagent itself — it has its own agent and compaction;
 always shown right after `model:`), status, step,
 time and metrics in the uniform order `tok/s`, `RXtok:`, `TXtok:`, `TX:`,
 `RX:`, `cost:`. The subagent task prompt is shown in the editor
-area: collapsed it is a single `─ expand ─…` rule above the tab bar, expanded
-it is two rules `─ prompt ─…` and `─ hide ─…` with the task text between
+area: collapsed it is a single `─ expand  Alt+Down ─…` rule above the tab bar, expanded
+it is two rules `─ prompt ─…` and `─ hide  Alt+Down ─…` with the task text between
 them; toggle with `Alt+Down` (`app.subagent.prompt`) or by clicking the lower
-rule (`expand`/`hide`). Finished subagent tabs can be closed with `Alt+W`
+rule (`expand`/`hide`). The same prompt panel works on the main tab: collapsed, the editor bottom rule carries the `─ expand  Alt+Down ─…` hint; expanded, it replaces the editor with `─ prompt ─…` / prompt history / `─ hide  Alt+Down ─…` (the draft is kept and restored on collapse); it lists all user prompts sent to the model in the current session in chronological order (including those restored from the session file), marked with `> `, toggled with `Alt+Down` or by clicking the lower rule, and the state resets on `/new`, `/resume`, `/import`, `/fork`, `/tree`. Finished subagent tabs can be closed with `Alt+W`
 (`app.subagent.close`): on a subagent tab it closes that tab and returns to
 main, on main it closes all finished tabs; a running subagent tab is not
 closed. The full observation footer shows the `Alt+W:close` hint; clicking

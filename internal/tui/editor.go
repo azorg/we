@@ -1034,6 +1034,20 @@ func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.
 		}
 		return
 	}
+	if s.mainPromptPanelActive() {
+		// Expanded session prompt panel on the main tab: the editor is hidden
+		// and typed text is not buffered (REQ-TUI-042); keys/actions are
+		// handled normally.
+		if key := byteKeyName(b); key != "" {
+			s.handleKeyName(ctx, key, fd, out)
+			return
+		}
+		if b == 27 {
+			s.handleRawEscape(ctx, fd, out)
+			return
+		}
+		return
+	}
 	if key := byteKeyName(b); key != "" {
 		s.handleKeyName(ctx, key, fd, out)
 		return
@@ -1128,6 +1142,9 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			return
 		}
 	}
+	// panelOpen reports whether the expanded session prompt panel owns the
+	// editor area on the main tab (REQ-TUI-042).
+	panelOpen := s.mainPromptPanelActive()
 	// Context-sensitive pi semantics: Ctrl+D exits when the editor is empty,
 	// otherwise deletes the character under the cursor (deleteCharForward).
 	if key == "ctrl+d" && len(s.editBuffer) == 0 {
@@ -1154,7 +1171,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	}
 	// Live completion menu (pi-style): Tab accepts the selected suggestion,
 	// Up/Down moves selection, Esc dismisses without clearing the editor.
-	if comps := s.syncCompletions(); s.observing == "" && len(comps) > 0 {
+	if comps := s.syncCompletions(); s.observing == "" && !panelOpen && len(comps) > 0 {
 		switch key {
 		case "tab":
 			s.cycleCompletion(true)
@@ -1229,6 +1246,15 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.selectSubagentTab("")
 			return
 		default:
+			return
+		}
+	}
+	if panelOpen {
+		// Expanded session prompt panel on the main tab: editing/input
+		// actions and raw editing keys are ignored so the hidden editor draft
+		// is preserved; app and scroll actions keep working (REQ-TUI-042).
+		if action == "" || strings.HasPrefix(action, "tui.editor.") ||
+			strings.HasPrefix(action, "tui.input.") || strings.HasPrefix(action, "tui.select.") {
 			return
 		}
 	}
@@ -1379,6 +1405,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		} else {
 			s.recordHistory(line)
 			if s.rawMode && s.approvalCh != nil {
+				s.recordPrompt(line)
 				s.startExec(ctx, line)
 			} else {
 				s.submit(ctx, line)
@@ -1465,7 +1492,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	case "app.subagent.tab9":
 		s.selectSubagentTabNumber(9)
 	case "app.subagent.prompt":
-		s.toggleSubagentPrompt()
+		s.togglePromptPanel()
 	case "app.subagent.close":
 		s.closeActiveSubagentTab()
 	default:
@@ -1847,10 +1874,11 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 			}
 		}
 	}
-	// Left click on the lower observation rule toggles the subagent task
-	// prompt panel (REQ-TUI-035).
-	if button&3 == 0 && s.observing != "" && s.subPromptRuleRow > 0 && y == s.subPromptRuleRow {
-		s.toggleSubagentPrompt()
+	// Left click on the lower prompt panel rule toggles the unified prompt
+	// panel of the active tab: the session prompt history on main
+	// (REQ-TUI-042) or the task prompt on a subagent tab (REQ-TUI-035).
+	if button&3 == 0 && s.activePromptRuleRow() > 0 && y == s.activePromptRuleRow() {
+		s.togglePromptPanel()
 		return
 	}
 	// Left click on the Alt+W hint closes a finished observed subagent tab

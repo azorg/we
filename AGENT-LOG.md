@@ -2,6 +2,66 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — WE-0097 / план 0092, срезы S2–S4: панель промптов сессии на вкладке main и подсказка `Alt+Down` (D-139, ADR-0041)
+
+- Основание — указания Автора (см. `D-139`, ADR-0041): та же панель
+  промптов, что у вкладок субагентов, на вкладке main — все промпты,
+  введённые в текущей сессии; переключение `Alt+Down` или кликом по
+  `expand`/`hide`; `Alt+Down` отображать после `hide`/`expand` как
+  подсказку горячей клавиши; унифицировать код панели main и вкладок
+  субагентов.
+- Сделано:
+  - `internal/tui/prompt_panel.go` (новый): единый компонент панели
+    промптов — `promptPanel` (`expanded`/`ruleRow`), метки
+    `expand  Alt+Down`/`hide  Alt+Down`/`prompt`, `promptPanelRuleLine`,
+    `promptPanelWrapLines`, `mainPromptPanelContentLines` (хронологически,
+    маркер `> `, продолжения с отступом 2 пробела, `(no prompts)`, хвост +
+    `… +N more lines`), `extractUserPrompts` (пропуск `tool_result` и
+    синтетических промптов), `recordPrompt`/`syncPromptHistory`
+    (redaction-маска), `resetMainPromptPanel`, `togglePromptPanel`,
+    `mainPromptPanelActive`, `editorModalOpen`, `activePromptRuleRow`;
+  - `internal/tui/tui.go`: единый слот панели в области редактора
+    (main — история промптов, вкладка субагента — промпт задания),
+    нижняя линейка редактора main с меткой `─ expand  Alt+Down ─…` и
+    hit-row, нижняя линия развёрнутой панели `─ hide  Alt+Down ─…`,
+    подавление completion, запись промптов при отправке и при
+    `EventUserMessage` (очереди — только при фактической отправке),
+    `shell output`/`/template`-развёртки не записываются,
+    восстановление истории из `InitialSession`;
+  - `internal/tui/editor.go`: `app.subagent.prompt` →
+    `togglePromptPanel`, клик по активной линии-переключателю, при
+    развёрнутой панели main ввод текста и editing-действия игнорируются
+    (черновик сохраняется), app/scroll-действия работают;
+  - `internal/tui/commands.go`/`session_picker.go`: сброс панели и
+    пересинхронизация истории промптов при `/new`, `/resume`, `/import`,
+    `/fork`, `/tree` (и удалении текущей сессии);
+  - `internal/tui/subagent.go`: панель субагента переведена на общие
+    хелперы/метки с подсказкой `Alt+Down`;
+  - `internal/config/keybindings.go`: описание `app.subagent.prompt` —
+    `toggle prompt panel (alt+down)`;
+  - тесты: `TestMainPromptPanelToggleMouseAndLayout`,
+    `TestMainPromptHistorySourceAndOverflow` (`prompt_panel_test.go`),
+    адаптированы `TestSubagent*`, `TestGoldenFrames` (goldens),
+    `TestThinkingTabRowDoesNotSpillOntoRuleRow`,
+    `TestSubagentSeparatorSurvivesTabIndentedThinking`,
+    `TestRenderRawAdaptsToResize`, `TestCompactLayout40x10`;
+  - tmux: `UI-072` (новый, main-панель), `UI-057` (подсказка
+    `Alt+Down`), `scripts/tui-tmux-test.py` (`is_rule_line`/`rule_rows`),
+    `doc/ai/qa/TUI-CHECKS.tsv`, скил `we-tui-testing` (`UI-001..072`);
+  - документация: `doc/manual/manual.{ru,en}.md` (main-панель и метки с
+    `Alt+Down`), `doc/man/we.{1,ru.1}`; `TRACE-MAP.tsv`/`TRACE.tsv`
+    (`REQ-TUI-035`/`REQ-TUI-042` → PASS), ADR-0041 §8, `D-139`,
+    план 0092 (ВЫПОЛНЕНО), реестры, протокол
+    `doc/ai/qa/0060.main-prompt-panel.md`.
+- Проверки: `go test ./internal/tui ./internal/config ./internal/cmd
+  -count=1` — PASS; tmux-харнесс
+  `python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux
+  --no-compare-pi` — 61/61 PASS (`UI-072`, `UI-057`, `UI-010`, `UI-047`
+  и др.); `make check` — PASS.
+- Остаток: прокрутка/поиск/копирование внутри панели, персистентность
+  состояния панели, `regular`-режим — вне объёма (план 0092 §4). Push не
+  выполнялся (`D-07`).
+
 ## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — WE-0097 / план 0092, срез S1: панель промптов сессии на вкладке main — спецификация и решение (D-139, ADR-0041)
 
 - Основание — указания Автора 2026-12-22: на вкладке main нужна та же
