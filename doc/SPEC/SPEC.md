@@ -366,7 +366,10 @@ pi/opencode/codewhale.
   атомарные маркеры `[paste #N ...]` с раскрытием при отправке; вставка
   из буфера обмена `Ctrl+V` (`Alt+V` также на Windows/WSL; переназначаемое
   действие `app.input.paste`) с паритетом pi по приоритету файлы →
-  изображение → текст, асинхронно (без блокировки цикла событий): файлы
+  изображение → текст, асинхронно (без блокировки цикла событий).
+  Для текста и поддерживаемых изображений сначала встроенный механизм
+  (локальный X11, Wayland data-control, WinAPI), без обязательных внешних
+  программ и CGO; ниже перечислены также резервные утилиты. Источники: файлы
   (file drop macOS `osascript`, Windows/WSL PowerShell `GetFileDropList`,
   отклонение путей с управляющими символами, сырые пути через `
 ` с
@@ -380,10 +383,11 @@ pi/opencode/codewhale.
   PowerShell `Get-Clipboard -Raw`, `pbpaste`; лимит 1 МиБ) → запрос
   OSC 52 с коротким таймаутом без потери ввода → статус-подсказка
   `clipboard unavailable: use terminal paste (Ctrl+Shift+V)`; копирование
-  (`Ctrl+X`, `/copy`, copy-on-select) — сначала системная утилита
+  (`Ctrl+X`, `/copy`, copy-on-select) — сначала встроенная запись, затем резервная утилита
   (`pbcopy`, PowerShell `Set-Clipboard` через временный файл UTF-8,
   `termux-clipboard-set`, `wl-copy`, `xclip`, `xsel`), затем OSC 52 для
-  удалённых/headless-сессий (`SSH_*`/`MOSH_CONNECTION`/
+  локальных терминалов Linux с дисплеем при отказе записи (кроме Termux;
+  TERM задан и не dumb) и удалённых/headless-сессий (`SSH_*`/`MOSH_CONNECTION`/
   `WE_CLIPBOARD_OSC52=1`), при неудаче — сообщение `Clipboard
   unavailable: ...`; живое
   автодополнение `/` (в начале сообщения), `@`/путей (граница токена,

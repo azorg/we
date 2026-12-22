@@ -5482,7 +5482,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         try:
             cmd = (
                 f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent82)} "
-                f"WE_SESSION_DIR={shlex.quote(sessions82)} DISPLAY=:0 WAYLAND_DISPLAY= "
+                f"WE_SESSION_DIR={shlex.quote(sessions82)} DISPLAY=stub:0 WAYLAND_DISPLAY= XDG_SESSION_TYPE= "
                 f"PATH={shlex.quote(stub_dir + ':' + base_path)} "
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
@@ -5514,7 +5514,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
             cmd3 = (
                 f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent82c)} "
-                f"WE_SESSION_DIR={shlex.quote(sessions82c)} DISPLAY=:0 WAYLAND_DISPLAY= "
+                f"WE_SESSION_DIR={shlex.quote(sessions82c)} DISPLAY=stub:0 WAYLAND_DISPLAY= XDG_SESSION_TYPE= "
                 f"PATH={shlex.quote(img_stub_dir + ':' + base_path)} "
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
@@ -5552,7 +5552,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
             cmd2 = (
                 f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent82b)} "
-                f"WE_SESSION_DIR={shlex.quote(sessions82b)} WAYLAND_DISPLAY= "
+                f"WE_SESSION_DIR={shlex.quote(sessions82b)} DISPLAY= WAYLAND_DISPLAY= XDG_SESSION_TYPE= "
                 f"PATH={shlex.quote(empty_dir)} "
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )

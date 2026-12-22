@@ -66,11 +66,19 @@ const (
 	powershellExe = "powershell.exe"
 )
 
+// clipboardBackend uses the local display protocol or operating system API.
+type clipboardBackend interface {
+	Write(context.Context, string) bool
+	Read(context.Context) (string, bool)
+	Image(context.Context) *clipboardImage
+}
+
 // clipboardPlatform carries the injected platform inputs of the clipboard
 // capability (OS, environment, temp dir, subprocess runner, kernel release
 // reader) so tests can simulate Termux, Wayland, X11, WSL, Windows and macOS
 // without touching the process environment.
 type clipboardPlatform struct {
+	native      clipboardBackend
 	GOOS        string
 	Getenv      func(string) string
 	TempDir     func() string
@@ -93,6 +101,9 @@ func (s *session) clipboardEnv() clipboardPlatform {
 	}
 	if p.Run == nil {
 		p.Run = runClipboardCommand
+		if p.native == nil {
+			p.native = nativeClipboard(p)
+		}
 	}
 	return p
 }
@@ -260,6 +271,11 @@ func clipboardTextCandidates(p clipboardPlatform) [][]string {
 // are not consulted (no stale fallback to another clipboard backend) and the
 // caller continues with the OSC 52 query and the terminal-paste hint.
 func readClipboardText(ctx context.Context, p clipboardPlatform) (string, bool) {
+	if p.native != nil {
+		if text, ok := p.native.Read(ctx); ok {
+			return string(bytes.ToValidUTF8([]byte(text), []byte("\uFFFD"))), text != ""
+		}
+	}
 	for _, argv := range clipboardTextCandidates(p) {
 		out, ok := p.run(ctx, argv, nil, clipboardTextTimeout, maxClipboardBytes)
 		if !ok {
@@ -615,6 +631,11 @@ func readClipboardImage(ctx context.Context, p clipboardPlatform) *clipboardImag
 	if p.env("TERMUX_VERSION") != "" {
 		return nil
 	}
+	if p.native != nil {
+		if img := p.native.Image(ctx); img != nil {
+			return img
+		}
+	}
 	wsl := p.isWSL()
 	attempt := clipboardImageAttempt{State: clipboardImageUnavailable}
 	switch p.GOOS {
@@ -888,20 +909,18 @@ type clipboardError string
 // Error implements error.
 func (e clipboardError) Error() string { return string(e) }
 
-// copyToSystemClipboard implements pi's copyToClipboard: native writers first
-// (macOS pbcopy, Windows/WSL PowerShell Set-Clipboard, Linux Termux/wl-copy/
-// xclip/xsel), then OSC 52 for remote sessions (SSH/mosh/WE_CLIPBOARD_OSC52)
-// and for headless terminals without a display, and pi's "Clipboard
-// unavailable: ..." error when nothing worked.
+// copyToSystemClipboard prefers direct access, then optional utilities
+// and finally terminal transport. Remote clients also receive OSC 52.
 func copyToSystemClipboard(ctx context.Context, p clipboardPlatform, text string, emitOSC52 func(string) bool) (clipboardCopyResult, error) {
 	var res clipboardCopyResult
 	wsl := p.isWSL()
-	// Direct writes precede OSC 52 so the terminal cannot race the native
-	// writer; Linux tools keep clipboard selection ownership after returning.
-	for _, argv := range clipboardWriteCandidates(p) {
-		if _, ok := p.run(ctx, argv, []byte(text), clipboardWriteTimeout, 0); ok {
-			res.Native = true
-			break
+	res.Native = p.native != nil && p.native.Write(ctx, text)
+	if !res.Native {
+		for _, argv := range clipboardWriteCandidates(p) {
+			if _, ok := p.run(ctx, argv, []byte(text), clipboardWriteTimeout, 0); ok {
+				res.Native = true
+				break
+			}
 		}
 	}
 	if !res.Native && (p.GOOS == "windows" || wsl) {
@@ -920,12 +939,12 @@ func copyToSystemClipboard(ctx context.Context, p clipboardPlatform, text string
 			}
 		}
 	}
-	// OSC 52 cannot be verified, so a desktop session with a display reports
-	// the failure instead; without a display the terminal is the only
-	// clipboard route, and remote sessions always emit it (pi).
-	headless := p.GOOS == "linux" && p.env("DISPLAY") == "" && p.env("WAYLAND_DISPLAY") == "" && p.env("TERMUX_VERSION") == ""
+	// OSC 52 is best effort. Keep diagnostics for non-terminal desktops.
+	term := p.env("TERM")
+	headless := p.env("DISPLAY") == "" && p.env("WAYLAND_DISPLAY") == ""
+	fallback := p.GOOS == "linux" && p.env("TERMUX_VERSION") == "" && (headless || term != "" && term != "dumb")
 	oversized := false
-	if !res.OSC52 && (isRemoteClipboardSession(p) || (!res.Native && headless)) {
+	if !res.OSC52 && (isRemoteClipboardSession(p) || (!res.Native && fallback)) {
 		if emitOSC52(text) {
 			res.OSC52 = true
 		} else {

@@ -1138,11 +1138,17 @@ pastes from the clipboard in pi's order — files, then an image, then text
 
 Terminal bracketed paste (for example `Ctrl+Shift+V`) still works unchanged.
 Copying (`Ctrl+X`, `/copy`, copy-on-select, right click) writes to the native
-clipboard first (`pbcopy`; Windows/WSL PowerShell `Set-Clipboard` through a
+clipboard directly. Local X11 and Wayland (where data-control is allowed)
+serve text until replaced or we exits; a clipboard manager may retain it.
+Windows uses WinAPI. These built-in paths also read text and images (registered
+PNG on Windows). The utilities listed for those formats are optional fallbacks
+(`pbcopy`; Windows/WSL PowerShell `Set-Clipboard` through a
 UTF-8 temp file; `termux-clipboard-set`; `wl-copy -t text/plain`; `xclip`;
 `xsel`) and also emits OSC 52 for remote sessions (`SSH_CONNECTION`,
 `SSH_CLIENT`, `MOSH_CONNECTION`, `WE_CLIPBOARD_OSC52=1`) and headless
-terminals without a display; when nothing works it reports
+terminals without a display. Desktop Linux terminals (nonempty TERM other
+than dumb, excluding Termux) also get OSC 52 if local writes fail. The
+terminal may ignore it; verify by pasting. When nothing works it reports
 `Clipboard unavailable: ...` instead of failing. `Ctrl+Y`/`Alt+Y` cycle the kill-ring, and `Ctrl+G` opens the buffer in the
 external editor (`$VISUAL`/`$EDITOR`, falling back to `vi`). A newline in the
 editor: `Ctrl+J` (works in any terminal), `Shift+Enter`/`Ctrl+Enter` (where

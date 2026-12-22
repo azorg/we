@@ -233,11 +233,7 @@ func (s *session) copyToClipboard(text string) {
 	}
 }
 
-// copyToClipboardResult writes text to the system clipboard: the native
-// platform writer first (pbcopy, PowerShell Set-Clipboard, termux-clipboard-set,
-// wl-copy, xclip, xsel), then OSC 52 for remote or headless sessions (pi
-// copyToClipboard). The error carries the pi-style "Clipboard unavailable: ..."
-// message when nothing worked.
+// copyToClipboardResult tries the platform clipboard and terminal transport.
 func (s *session) copyToClipboardResult(text string) (clipboardCopyResult, error) {
 	if text == "" {
 		return clipboardCopyResult{}, nil

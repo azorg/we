@@ -187,7 +187,15 @@ undo/redo, kill-ring/yank,
 дополнительно на Windows/WSL по `useWindowsKeybindings`, §3.3; описание
 действия как в pi — «paste files on macOS, images, or text from
 clipboard») — вставка из буфера обмена с паритетом pi 1.10.0 и
-приоритетом **файлы → изображение → текст**. Чтение выполняется
+приоритетом **файлы → изображение → текст**. Для чтения текста,
+изображений и записи текста сначала используется встроенный механизм
+без CGO и обязательных утилит: Wayland (ext/wlr data-control, если разрешён),
+локальный X11 (Unix-сокет, Xauthority, CLIPBOARD и PRIMARY, TARGETS,
+UTF8_STRING/STRING, INCR), Windows (WinAPI, Unicode и зарегистрированный PNG).
+В X11 чтение PRIMARY — только при отсутствии владельца CLIPBOARD;
+владение выделениями Linux — до замены или выхода, сохранение после выхода
+зависит от менеджера буфера. Лимиты вставки действуют и для встроенных
+источников. Утилиты для этих форматов ниже — резерв. Чтение выполняется
 асинхронно (подпроцессы не блокируют цикл событий TUI: результат
 доставляется в цикл и применяется в нём); каждый подпроцесс —
 `exec.CommandContext` с cwd `/`, таймаутом 1–5 с и ограниченным stdout;
@@ -750,14 +758,16 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
   цепочке файлы → изображение → текст → OSC 52-запрос → подсказка
   (§2.1.4, `UI-082`).
 - копирование (`Ctrl+X` `app.message.copy`, `/copy`, copy-on-select,
-  правый клик, OSC 8-ссылка): сначала системная утилита (`pbcopy`;
+  правый клик, OSC 8-ссылка): встроенная запись, при неудаче резерв (`pbcopy`;
   Windows/WSL PowerShell `Set-Clipboard` через временный файл UTF-8, на
   Windows фолбэк `clip`; Linux `termux-clipboard-set`/`wl-copy -t
   text/plain`/`xclip -selection clipboard`/`xsel --clipboard --input`),
   затем OSC 52 для удалённых сессий (`SSH_CONNECTION`/`SSH_CLIENT`/
   `MOSH_CONNECTION`/`WE_CLIPBOARD_OSC52=1`) и headless-терминалов
   (Linux без дисплея; на WSL в Windows Terminal — OSC 52 вместо
-  PowerShell); при неудаче — сообщение pi-вида `Clipboard unavailable:
+  PowerShell), а также при отказе локальных способов в Linux с дисплеем,
+  кроме Termux, если TERM задан и не dumb. Отправка OSC 52 (до 100000
+  байтов base64) не подтверждает запись терминалом; при неудаче — сообщение pi-вида `Clipboard unavailable:
   ...` без падения TUI, успешное копирование сообщает
   `copied last assistant message` (или `(OSC 52)`).
 - сессии: `/new`, `/tree`, `/fork`, `/resume` (клавиши настраиваемые;
