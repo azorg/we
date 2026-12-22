@@ -116,6 +116,14 @@
   `TestSubagentSeparatorRuleUsesEditorRuleColor` (падает ДО, проходит
   ПОСЛЕ); tmux `UI-047` сверяет SGR разделителя с линейкой main; протокол
   не заводился; `doc/ai/bugs/0071.subagent-separator-rule-color.md`.
+- BUG 0074 ИСПРАВЛЕН (2026-12-22, по скриншотам Автора 10:15:05 и
+  10:17:49): строка разделителя наблюдения субагента держала остаточные
+  ячейки терминала — differential-рендерер (`internal/tui/tui.go`,
+  `renderRawAt`) не переписывал строки-линейки дока (forced-redraw из
+  BUG 0050 покрывал только две линейки редактора). Фикс: `ruleRows []int`
+  включает линейку панели промпта и разделитель наблюдения; регресс-тест
+  `TestSubagentRuleRowsRedrawnInDifferentialFrames`
+  (`internal/tui/subagent_test.go`); `doc/ai/bugs/0074.subagent-rule-rows-stale-artifact.md`.
 - Единый порядок метрик в футере/пикере (2026-12-22, `D-132`,
   `REQ-TUI-027/031/032`, `SPEC-T` §2.1.9, `ADR-0026` §8): `<rate>tok/s` →
   `RXtok:` → `TXtok:` → `TX:` → `RX:` → `cost:` во всех поверхностях

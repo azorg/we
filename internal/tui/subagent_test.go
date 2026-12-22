@@ -5,6 +5,7 @@ package tui
 import (
 	"bufio"
 	"context"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -942,6 +943,55 @@ func TestSubagentSeparatorRuleUsesEditorRuleColor(t *testing.T) {
 			t.Errorf("prompt panel rule %q still uses footer color %q: %q", label, th.Footer, row)
 		}
 	}
+}
+
+// TestSubagentRuleRowsRedrawnInDifferentialFrames pins BUG 0074: every rule
+// row of the frame — the editor rules, the observation separator and the
+// prompt panel rule — is rewritten in differential frames even when its text
+// is unchanged, so terminal-side residue (auto-wrap spill, reflow) cannot
+// stick to a rule row forever (BUG 0050 covered only the editor rules).
+func TestSubagentRuleRowsRedrawnInDifferentialFrames(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Prompt: "inspect the repository"})
+	s.colors = false
+	const cols, rows = 80, 24
+	render := func() (string, []string) {
+		t.Helper()
+		f, err := os.CreateTemp(t.TempDir(), "rule-rows-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		s.renderRawAt(f, s.editBuffer, cols, rows)
+		f.Close()
+		data, err := os.ReadFile(f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data), append([]string(nil), s.lastFrame...)
+	}
+	check := func(state string, wantRules int) {
+		t.Helper()
+		render() // first frame: full redraw, primes the differential cache
+		diff, frame := render()
+		rules := subagentRuleRows(frame, cols)
+		if len(rules) != wantRules {
+			t.Fatalf("%s: rule rows = %v, want %d: %q", state, rules, wantRules, frame)
+		}
+		for _, row := range rules {
+			marker := "\x1b[" + fmt.Sprint(row+1) + ";1H\x1b[2K"
+			if !strings.Contains(diff, marker) {
+				t.Errorf("%s: rule row %d (%q) was skipped in the differential frame: %q", state, row, frame[row], diff)
+			}
+		}
+	}
+	s.selectSubagentTab("")
+	check("main tab", 2)
+	s.selectSubagentTab("s1")
+	check("observation tab (collapsed prompt)", 1)
+	if !s.subPromptExpanded {
+		s.toggleSubagentPrompt()
+	}
+	check("observation tab (expanded prompt)", 2)
 }
 
 func TestSubagentCloseFinishedTabs(t *testing.T) {

@@ -2529,10 +2529,14 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 
 	var outRows []string
-	// Rule rows are always rewritten in differential frames so a stale cell
-	// left there can never persist (BUG 0050).
-	var ruleRows [2]int
-	ruleCount := 0
+	// Rule rows (editor rules, prompt panel rule, observation separator) are
+	// always rewritten in differential frames so a stale cell left there can
+	// never persist (BUG 0050, BUG 0074).
+	var ruleRows []int
+	paintRuleRow := func(row string) string {
+		ruleRows = append(ruleRows, len(outRows))
+		return row
+	}
 	showJump := s.scroll > 0 && visible >= 2
 	// The scrollbar track spans the whole transcript viewport, including the
 	// jump-to-latest row, so its geometry never depends on the indicator.
@@ -2621,7 +2625,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			}
 			if i == 0 {
 				// Prompt panel rules share the editor rule color (REQ-TUI-004).
-				outRows = append(outRows, Paint(pl, s.ruleCode(), s.colors))
+				outRows = append(outRows, paintRuleRow(Paint(pl, s.ruleCode(), s.colors)))
 				continue
 			}
 			if s.colors && pl != "" {
@@ -2664,9 +2668,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			editorColor = modeColor
 		}
 		if !s.regularMode {
-			ruleRows[ruleCount] = len(outRows)
-			ruleCount++
-			outRows = append(outRows, Paint(topRule, ruleColor, s.colors))
+			outRows = append(outRows, paintRuleRow(Paint(topRule, ruleColor, s.colors)))
 		}
 		for i := 0; i < editorHeight; i++ {
 			idx := editorWinStart + i
@@ -2693,9 +2695,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			outRows = append(outRows, text)
 		}
 		if !s.regularMode {
-			ruleRows[ruleCount] = len(outRows)
-			ruleCount++
-			outRows = append(outRows, Paint(strings.Repeat("─", cols), ruleColor, s.colors))
+			outRows = append(outRows, paintRuleRow(Paint(strings.Repeat("─", cols), ruleColor, s.colors)))
 		}
 	}
 	if showWidgets && uiSnap.widgetBelow != "" {
@@ -2722,6 +2722,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	footerStartRow := len(outRows) + 1
 	if observing && sepOffset >= 0 {
 		s.subPromptRuleRow = footerStartRow + sepOffset
+		// The observation separator is a docked rule row: rewrite it in every
+		// differential frame so terminal-side residue cannot stick to it.
+		ruleRows = append(ruleRows, footerStartRow-1+sepOffset)
 	}
 	if observing && obsLine2Offset >= 0 && s.subCloseHintWidth > 0 {
 		s.subCloseHintRow = footerStartRow + obsLine2Offset
@@ -2782,8 +2785,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				prev = s.lastFrame[i]
 			}
 			forced := false
-			for r := 0; r < ruleCount; r++ {
-				if ruleRows[r] == i {
+			for _, rr := range ruleRows {
+				if rr == i {
 					forced = true
 					break
 				}

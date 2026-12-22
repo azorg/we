@@ -2,6 +2,39 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <tui-rule-rows-redraw> — BUG 0074: строки-линейки дока перерисовываются в differential-кадрах
+
+- Замечание Автора по скриншотам `~/we-bug` (10:15:05 и 10:17:49):
+  на вкладке наблюдения субагента строка разделителя
+  (`─ expand ─────…`) показывает «чип» — оранжевые `┃`-бары в столбцах
+  2/6 (и 2/6/10/14 на втором снимке), `─` начинается позже, метка
+  `expand` частично затёрта.
+- Разбор: сам кадр `renderRawAt` корректен (юнит-рендер даёт
+  `─ expand ─…` в цвете `rule`); в differential-кадре строка разделителя
+  вообще не переписывается, потому что forced-redraw из BUG 0050
+  (`ruleRows [2]int`) покрывал только верхнюю/нижнюю линейки редактора,
+  а на вкладке наблюдения редактор скрыт. Остаточные ячейки терминала
+  (перенос хвоста переполненной строки транскрипта / reflow cterm при
+  resize) поэтому «залипают» на строке-линейке до полной перерисовки.
+- Фикс (`internal/tui/tui.go`, `renderRawAt`): `ruleRows` стал срезом
+  (`paintRuleRow`), в набор принудительных строк добавлены линейка
+  панели промпта (`promptBlock[0]`) и строка разделителя наблюдения
+  (`footerStartRow-1+sepOffset`); текст/цвет/раскладка не менялись.
+- Тест: `TestSubagentRuleRowsRedrawnInDifferentialFrames`
+  (`internal/tui/subagent_test.go`) — main (2 линейки редактора),
+  наблюдение со свёрнутой панелью (разделитель) и с раскрытой
+  (`─ prompt ─…` + `─ hide ─…`); падал ДО фикса (проверено возвратом
+  `tui.go` к `HEAD`), проходит ПОСЛЕ.
+- Документы: `doc/ai/bugs/0074.subagent-rule-rows-stale-artifact.md`,
+  `doc/ai/STATE.md`.
+- Проверки: `go test ./internal/tui -count=1` PASS;
+  `go test ./internal/... ./pkg/... -count=1` PASS;
+  `make blanklines-check` PASS (564 файла).
+- Push не выполнялся (`D-07`). Остаток: источник самих остаточных ячеек
+  терминала (переполнение строки/`reflow` cterm) не локализован — вне
+  объёма фикса; при появлении артефакта на нелинейковых строках —
+  отдельный дефект.
+
 ## 2026-12-22 [Вт] (AI-ассистент) <tui-metric-order> — единый порядок метрик в футерах и пикере (`D-132`)
 
 - Замечание Автора: `tok/s` в футере main и субагента стоял на разных
@@ -5944,3 +5977,54 @@
   `hello-android` — актуально/чисто.
 - Push: `we` `develop` отправлен (`D-07` — по явному указанию Автора на
   push после каждого закрытого пункта долга).
+
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — паритет с pi: класс B — `out-of-scope` (`D-135`), класс C — реализован
+
+- Ответы Автора: «п.2 Если мы пока что-то не берем, то не берем вообще.
+  Не копим тех.долг. п.3 твои предложения берем» — зафиксировано `D-135`
+  (`DECISIONS.md`): класс B фиксируется `out-of-scope` (не «вне 0.0.1»,
+  не `planned`, не тех.долг): `/share`, `/bug`, `/llama` (`D-49`),
+  расширенные RPC (`D-108`), канал обновлений (`P-038`), npm/git/URL
+  источники пакетов (`D-48`), Windows-`powershell`, pi-специфичные
+  `notices.*`/`cacheWarming`/`transport=websocket*`/
+  `compaction.modelOverrides`/`sessionShareDestination`, `codemode`
+  (нужен JS/TS-рантайм, у `we` нет Node по `D-48`; `tool_search` закрывает
+  отложенные MCP-инструменты).
+- Класс C реализован (субагент `opencode-go/deepseek-v4.1-flash` по
+  инвентаризации `bigpc-q4/qwen4-35b-a3b`, проверено гейтами):
+  - `internal/config/resources.go` — `EffectiveAgentDir`,
+    `EffectiveExtensionDir`, `ResolveResources` (локальные `packages` с
+    `package.json` `pi`-манифестом/глобами/фильтрами/`autoload`,
+    `extensions.paths/sources/catalogs`, предупреждения о нелокальных
+    источниках), `NormalizeDefaultPermissions`/`ApplyDefaultPermissions`.
+  - `internal/resources/resources.go` — общий резолвер ресурсов для
+    `we run` и `we tui` (config/пакеты/discovery/флаги/`--no-*`),
+    `ExpandCommand`, `SkillCatalog`.
+  - `pkg/ext`: `Skill.DisableModelInvocation` (`disable-model-invocation`),
+    `ExtensionEnabled` (config `extensions.enabled/disabled` + state),
+    boolean `fs` capability.
+  - `internal/core`: `Options.Skills`/`SkillCatalogEntry`, блок
+    `<available_skills>` в system prompt (`buildSystemPrompt`/`NewAgent`/
+    `PreviewRequest`), только при наличии `read`-инструмента.
+  - `internal/{cmd,tui}`: discovery/`ext list`/`ext_runtime`/MCP/TUI/
+    doctor используют разрешённые каталоги, пакеты и фильтры; `we run`
+    грузит skills/prompts/themes и разворачивает `/template args` и
+    `/skill:<name> args` в text/json/rpc; `we doctor` показывает
+    каталоги/пакеты/счётчики/предупреждения; тема — только интерактивный
+    TUI (справка уточнена).
+  - `PARITY.tsv`: `P-038` → `out-of-scope`; новые `P-040..P-049` —
+    `match` (P-040 CLI-поверхность pi, P-041 24 TUI slash-команды,
+    P-045 pi-совместимые ключи ресурсов, P-046 каталог skills),
+    `out-of-scope` (P-042 `/share`/`/bug`, P-043 `/llama`, P-044 RPC,
+    P-047 `codemode`, P-048 npm/git/URL источники, P-049 Windows
+    `powershell` и pi-специфичные настройки); `make parity` — ok
+    (rows=49 match=42 accepted=0 out=7).
+  - Документация: `SPEC-C` §5 (`D-134`/`D-135`), `SPEC-D`, `SPEC-T`,
+    `guide.{ru,en}.md`, README пакетов (`make readme`), протокол
+    `doc/ai/qa/0056.parity-gaps-class-c.md`; `STATE`, `AGENT-LOG`.
+  - Проверки: `go test ./internal/config ./internal/resources
+    ./internal/cmd ./internal/tui ./internal/core ./pkg/ext -count=1` —
+    PASS; `gofmt`, `make blanklines-check commands-check command-map-check
+    docs-i18n-check trace-check confdocs-check code-docrefs man-check
+    readme-check parity` — PASS.
+- Push: `we` `develop` отправлен (`D-07` по указанию Автора).
