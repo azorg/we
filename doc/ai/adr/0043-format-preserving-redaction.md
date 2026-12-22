@@ -7,7 +7,7 @@
 | Дата | 2026-12-22 |
 | Автор | AI-ассистент |
 | Статус | ПРИНЯТО (утверждено Автором 2026-12-22: «суррогатная подмена должна сохранять формат и контрольные суммы, если они предусмотрены… Схему "Суррогат" — принимаем по умолчанию и опции лишь могут предусматривать ее аварийное отключение») |
-| Решение | `D-146`, `D-151` |
+| Решение | `D-146` |
 | Область | `pkg/redact` (вынос из `internal/redact`), `internal/core`, `internal/config`, `internal/cmd`, `internal/tui`, SPEC-F/C/B/D, `doc/ai` |
 | Заменяет | — |
 | Заменён | — |
@@ -177,7 +177,7 @@ placeholder-токенов (BUG 0083); redaction становится переи
 `doc/ai/adr/0045-redaction-template-library.md`,
 `doc/ai/bugs/0083.redaction-invented-placeholder-mass-reject.md`,
 `doc/ai/plans/0098.plan-format-preserving-redaction.md`,
-`doc/ai/quality/DECISIONS.md` (`D-146`, `D-151`),
+`doc/ai/quality/DECISIONS.md` (`D-146`), `D-151` (ADR-0045), `D-162` (ADR-0049),
 `doc/SPEC/SPEC-F-security.md` (`REQ-SEC-044..047/050`, `REQ-SEC-053..055`),
 `pkg/redact/**`, `internal/redact/*.go`, `internal/core/redaction_gate.go`,
 `doc/ai/adr/0010-sensitive-data-masking.md`, `0017`, `0018`, `0030`, `0032`,

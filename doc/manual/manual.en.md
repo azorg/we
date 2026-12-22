@@ -771,7 +771,11 @@ configuration file, CLI and TUI; `#[...]` is available via `prefix: "#["`
 with a Rust-attribute warning. Substitution style is `surrogate` (default,
 format-preserving substitution; checksums are preserved) or `placeholder`
 (emergency fallback/compatibility); the template library format and masking
-methods are described in Appendix B.
+methods are described in Appendix B. For mutating tools (write/edit/bash)
+`redaction.surrogate-guard` (`off|warn|reject`, default `warn`) checks
+invented synthetic paths `redacted-<n>-<hex>` and `.invalid` domains outside
+the vault: `warn` appends a warning to the tool result, `reject` rejects the
+call, `off` disables the guard.
 
 ```bash
 we redaction status

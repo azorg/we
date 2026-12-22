@@ -72,8 +72,8 @@
   `pkg/EXTERNAL.md`, `doc/ARCHITECTURE.md`, протокол `0066` §6–§7;
   проверки `go test ./...`, `make tui-tmux-check` 75/75, `arch-check`/
   `docs-i18n-check`/`code-docrefs`/`glossary-check`/`scaffold-check`/
-  `config-coverage-check` PASS; открытый остаток — вопрос 4.4 плана
-  (детект «изобретённых» surrogate-значений); BUG `0089` ИСПРАВЛЕН
+  `config-coverage-check` PASS; вопрос 4.4 плана решён (guard ADR-0049);
+  BUG `0089` ИСПРАВЛЕН
   (упрочнение суррогатов: канадский индекс, лимит попыток/fallback для
   `keep`, запрет суррогата, содержащего исходник; фаззинг и стресс);
   встроенная библиотека расширена до 56 шаблонов (`address-uk`,
@@ -173,13 +173,14 @@
   tmux/PTY-скрипты и `CONFIG-INVARIANT-AUDIT.tsv` (276 строк) обновлены;
   протокол `doc/ai/qa/0065.tls-insecure.md`; `make check` — PASS, кроме
   предсуществующего красного флага `DB-04` (`debt-check`).
-- Redaction-направление (2026-12-22, `D-146`/`D-151`, ADR-0043/0045 —
-  ПРИНЯТО): исследования `0022`/`0023`, `pkg/redact` (`detect` с
-  `embedded.json` без словарей и внешними YAML/JSON/TXT, `transform` с
-  контрольными суммами, `dict` только пользовательские словари, движок с
-  default `surrogate`), приложение B в руководстве RU/EN, `REQ-SEC-053..055`,
-  `REQ-ARCH-007` (PARTIAL), план `0098` (S1 выполнен, S2 — интеграция в
-  `we`), BUG `0083` (массовые отказы «unresolved redaction placeholder»).
+- Redaction-направление (2026-12-22, `D-146`/`D-151`/`D-162`,
+  ADR-0043/0045/0049 — ПРИНЯТО): исследования `0022`/`0023`, `pkg/redact`
+  (`detect` с `embedded.yaml` без словарей и внешними YAML/JSON/TXT,
+  `transform` с контрольными суммами, `dict` только пользовательские
+  словари, движок с default `surrogate`), приложение B в руководстве RU/EN,
+  `REQ-SEC-053..055`, `REQ-ARCH-007` (PASS), план `0098` ВЫПОЛНЕН
+  (S0–S3 + guard), BUG `0083` (закрыт: surrogate default + guard), BUG
+  `0089` (исправлен).
 - `BUG 0080` (2026-12-22): разбор сессии `20261222-094` — **не дефект**;
   ход 2 (3 ч 21 мин, 76 шагов, 7 субагентских прогонов) отменён локально
   (`Esc` → `app.interrupt` → `execCancel()`,
