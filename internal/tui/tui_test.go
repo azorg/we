@@ -632,7 +632,7 @@ func TestLineModeProviderWizard(t *testing.T) {
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	var out bytes.Buffer
-	input := "/models add\nlocal\nollama\nhttp://127.0.0.1:11434\n\nllama3.1\n\nLlama 3.1\n\n\n\n\nwizard-secret\n3\nY\n/quit\n"
+	input := "/models add\nlocal\nollama\nhttp://127.0.0.1:11434\n\n\nllama3.1\n\n\nLlama 3.1\n\n\n\n\nwizard-secret\n3\nY\n/quit\n"
 	if err := New().Run(context.Background(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
 		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),

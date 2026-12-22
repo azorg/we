@@ -536,14 +536,15 @@ func (s *MenuSource) runConfigAction(op string, args []string) (string, error) {
 
 var providerFieldKinds = map[string]string{
 	"api": "string", "base-url": "string", "auth-ref": "string",
-	"api-key-env": "string", "proxy": "string", "headers": "map",
+	"api-key-env": "string", "proxy": "string", "tls-insecure": "bool",
+	"headers": "map",
 }
 
 var modelFieldKinds = map[string]string{
 	"name": "string", "api": "string", "base-url": "string", "auth-ref": "string",
 	"api-key-env": "string", "proxy": "string", "headers": "map", "context-window": "tokens",
 	"max-tokens": "tokens", "input": "list", "output": "list",
-	"thinking": "bool", "tools": "bool", "compat": "map",
+	"thinking": "bool", "tools": "bool", "tls-insecure": "bool", "compat": "map",
 	"input-cost": "float", "output-cost": "float", "cache-read-cost": "float",
 	"cache-write-cost": "float", "currency": "string", "power-watts": "float",
 	"energy-price-kwh": "float", "energy-j-per-token": "float",
@@ -669,6 +670,8 @@ func getProviderField(cfg Config, provider, field string) (string, error) {
 		return p.APIKeyEnv, nil
 	case "proxy":
 		return proxy.Redact(p.Proxy), nil
+	case "tls-insecure":
+		return strconv.FormatBool(p.TLSInsecure), nil
 	case "headers":
 		return "", nil
 	default:
@@ -739,6 +742,8 @@ func formatModelField(m Model, field string) (string, error) {
 		return m.APIKeyEnv, nil
 	case "proxy":
 		return proxy.Redact(m.Proxy), nil
+	case "tls-insecure":
+		return strconv.FormatBool(m.TLSInsecure), nil
 	case "headers":
 		return "", nil
 	case "context-window":
@@ -865,6 +870,12 @@ func (s *MenuSource) setProviderField(provider, field, value string) error {
 				}
 			}
 			p.Proxy = raw
+		case "tls-insecure":
+			b, berr := ParseBool(field, value)
+			if berr != nil {
+				return berr
+			}
+			p.TLSInsecure = b
 		case "headers":
 			m, err := parseStringMap(value)
 			if err != nil {
@@ -900,6 +911,8 @@ func providerFieldEmpty(p Provider, field string) bool {
 		return p.APIKeyEnv == ""
 	case "proxy":
 		return p.Proxy == ""
+	case "tls-insecure":
+		return !p.TLSInsecure
 	case "headers":
 		return len(p.Headers) == 0
 	default:
@@ -976,6 +989,8 @@ func modelFieldEmpty(m Model, field string) bool {
 		return !m.Thinking
 	case "tools":
 		return !m.Tools
+	case "tls-insecure":
+		return !m.TLSInsecure
 	case "input-cost":
 		return m.InputCost == 0
 	case "output-cost":
@@ -1048,6 +1063,12 @@ func applyModelField(m *Model, field, value string) error {
 			return err
 		}
 		m.Tools = b
+	case "tls-insecure":
+		b, err := ParseBool(field, value)
+		if err != nil {
+			return err
+		}
+		m.TLSInsecure = b
 	case "compat":
 		mm, err := parseStringMap(value)
 		if err != nil {
@@ -1123,6 +1144,8 @@ func resetModelField(m *Model, field string) error {
 		m.Thinking = false
 	case "tools":
 		m.Tools = false
+	case "tls-insecure":
+		m.TLSInsecure = false
 	case "input-cost":
 		m.InputCost = 0
 	case "output-cost":
@@ -1187,6 +1210,8 @@ func (s *MenuSource) unsetProviderField(provider, field string) error {
 			p.APIKeyEnv = ""
 		case "proxy":
 			p.Proxy = ""
+		case "tls-insecure":
+			p.TLSInsecure = false
 		case "headers":
 			p.Headers = nil
 		default:
@@ -1246,6 +1271,9 @@ func (s *MenuSource) modelChoices(rest string) ([]menu.Choice, error) {
 				}
 				return s.choiceList(menuAPIChoices(), current), nil
 			}
+			if field == "tls-insecure" {
+				return choiceValues([]string{"true", "false"}), nil
+			}
 			return nil, nil
 		}
 		switch field {
@@ -1263,7 +1291,7 @@ func (s *MenuSource) modelChoices(rest string) ([]menu.Choice, error) {
 			return choiceValues([]string{"text", "image", "audio"}), nil
 		case "output":
 			return choiceValues([]string{"text", "audio"}), nil
-		case "thinking", "tools":
+		case "thinking", "tools", "tls-insecure":
 			return choiceValues([]string{"true", "false"}), nil
 		}
 		return nil, nil
@@ -1529,6 +1557,22 @@ func (s *MenuSource) modelsMutation(op string, args []string) (string, error) {
 		if v, ok := values["provider-proxy"]; ok {
 			opts.ProviderProxy = strings.TrimSpace(v)
 			opts.ProviderProxySet = true
+		}
+		if v, ok := values["tls-insecure"]; ok {
+			b, berr := ParseBool("tls-insecure", v)
+			if berr != nil {
+				return "", berr
+			}
+			opts.TLSInsecure = b
+			opts.TLSInsecureSet = true
+		}
+		if v, ok := values["provider-tls-insecure"]; ok {
+			b, berr := ParseBool("provider-tls-insecure", v)
+			if berr != nil {
+				return "", berr
+			}
+			opts.ProviderTLSInsecure = b
+			opts.ProviderTLSInsecureSet = true
 		}
 		opts.SetDefault = values["set-default"] == "true" || op == "add" && len(values) == 0
 		if err := s.wizardUpdate(op, opts); err != nil {

@@ -253,7 +253,8 @@ Start `we` and run `/models` (or `/models add`): the interactive
 `Setup wizard` asks in order for `provider` (provider name; `TAB`
 completes configured ones), `api` (`anthropic-messages`,
 `openai-completions`, `google-generative-ai`, `ollama`), `base-url`,
-`provider-proxy`, `model`, `proxy`, `name`, `context-window`,
+`provider-proxy`, `provider-tls-insecure`, `model`, `proxy`,
+`tls-insecure`, `name`, `context-window`,
 `max-tokens`, `thinking`, `tools`, `api-key` (hidden input; empty keeps
 the existing key), `pricing` (1 — cloud tariff, 2 — local energy, 3 —
 skip), then `save` (`Y`/`last`/`default`/`auto`/`n`). `Enter` accepts
@@ -377,6 +378,27 @@ we config http-proxy http://user:password@proxy.example:3128
 we models provider edit cloud --proxy socks5://user:password@proxy.example:1080
 we models model edit cloud gpt-4o-mini --proxy http://127.0.0.1:3128
 we models add --provider cloud --model gpt-4o-mini --proxy socks5://127.0.0.1:1080
+```
+
+### TLS verification for a self-signed gateway (`tls-insecure`)
+
+When an internal LLM gateway is reachable only over HTTPS with a
+self-signed certificate, certificate verification can be disabled
+**explicitly** for one provider or model: the boolean key `tls-insecure`
+(default `false`) in `models.yaml` — `providers.<name>.tls-insecure` and
+`providers.<name>.models.<id>.tls-insecure`. The effective value is
+provider OR model (the provider flag is inherited by its models). There
+is no global key in `config.yaml` and no environment variable; the flag
+applies only to LLM requests of that provider/model (not to
+`web_search`/`web_fetch` or MCP). When enabled, `we` logs a warning and
+`we doctor` reports it, and `we models list --json` shows `tls-insecure`.
+
+```bash
+we models provider edit gw --tls-insecure
+we models model edit gw gpt-6.3-astra --tls-insecure
+we models add --provider gw --model gpt-6.3-astra --provider-tls-insecure --tls-insecure
+we config models.providers.gw.tls-insecure true
+we config unset models.providers.gw.tls-insecure
 ```
 
 ### Model pricing and energy

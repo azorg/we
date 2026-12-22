@@ -28,7 +28,7 @@ func TestTUIWizardWritesOnlyModelsFile(t *testing.T) {
 		t.Fatalf("/models add did not start wizard: %q wizard=%v", out, s.wizard)
 	}
 	answers := []string{
-		"local", "ollama", "http://127.0.0.1:1", "", "m1", "", "", "131072", "32768",
+		"local", "ollama", "http://127.0.0.1:1", "", "", "m1", "", "", "", "131072", "32768",
 		"false", "false", "", "3", "Y",
 	}
 	for i, ans := range answers {

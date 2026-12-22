@@ -502,12 +502,13 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 0
 	}
 	client, err := newProviderClient(cfg, llm.ProviderSpec{
-		API:     resolved.API,
-		BaseURL: resolved.BaseURL,
-		APIKey:  key,
-		Headers: resolved.Headers,
-		Proxy:   resolved.Proxy,
-		Timeout: llmTimeoutFromConfig(cfg),
+		API:         resolved.API,
+		BaseURL:     resolved.BaseURL,
+		APIKey:      key,
+		Headers:     resolved.Headers,
+		Proxy:       resolved.Proxy,
+		TLSInsecure: resolved.TLSInsecure,
+		Timeout:     llmTimeoutFromConfig(cfg),
 	}, resolved.Model)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)

@@ -70,6 +70,28 @@
   `OPEN-14`. Попутно заведены `BUG 0081` (`Ctrl+V`/`Alt+V` вставка из
   буфера не реализована, `SPEC-T` §2.1.3/§3.2 — решение Автора) и
   `BUG 0082` (квадратичный `appendElement`).
+- `WE-0103` / план `0097` (2026-12-22, `D-145`, ADR-0042, `REQ-CFG-021`,
+  `AC-CFG-11`): явное отключение проверки TLS для самоподписанного шлюза —
+  булев `tls-insecure` у провайдера `providers.<name>.tls-insecure` и модели
+  `providers.<name>.models.<id>.tls-insecure` в `models.yaml` (по умолчанию
+  `false`; эффективное значение — провайдер ИЛИ модель; глобального ключа и
+  env нет; только LLM-транспорт, не `web_search`/`web_fetch`/MCP);
+  `internal/llm` (`ProviderSpec.TLSInsecure`, `insecureTLSTransport`,
+  однократный `warn`), CLI (`--tls-insecure`/`--provider-tls-insecure`,
+  `we config models.providers.<name>[.models.<id>].tls-insecure`), TUI
+  `/config`/`/models`/мастер, warning в `we doctor`, `we models list --json`;
+  тесты `internal/config`, `internal/llm`, `internal/cmd`, `internal/tui`;
+  tmux/PTY-скрипты и `CONFIG-INVARIANT-AUDIT.tsv` (276 строк) обновлены;
+  протокол `doc/ai/qa/0065.tls-insecure.md`; `make check` — PASS, кроме
+  предсуществующего красного флага `DB-04` (`debt-check`).
+- Redaction-направление (2026-12-22, `D-146`, ADR-0043 — ПРЕДЛОЖЕНО):
+  исследование `doc/ai/research/0022.format-preserving-redaction.md`
+  (формат-сохраняющая маскировка: путь — вложенность, URL — аргументы,
+  Петя → Боб, UUID той же версии, форма токена; библиотека `pkg/redact` с
+  `detect`/`transform`/`dict`, fallback «аналогичная белеберда»),
+  план `0098` (ЗАПЛАНИРОВАН), `REQ-SEC-053/054`, `REQ-ARCH-007` (PLANNED),
+  `SPEC-A/D/F`, `TRACE-MAP.tsv`; BUG `0083` (массовые отказы
+  «unresolved redaction placeholder», 73/76 токенов придуманы моделью).
 - `BUG 0080` (2026-12-22): разбор сессии `20261222-094` — **не дефект**;
   ход 2 (3 ч 21 мин, 76 шагов, 7 субагентских прогонов) отменён локально
   (`Esc` → `app.interrupt` → `execCancel()`,

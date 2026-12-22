@@ -152,7 +152,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 		}
 		client, err := newProviderClient(cfg, llm.ProviderSpec{
 			API: resolved.API, BaseURL: resolved.BaseURL, APIKey: key, Headers: resolved.Headers,
-			Proxy: resolved.Proxy, Timeout: llmTimeoutFromConfig(cfg),
+			Proxy: resolved.Proxy, TLSInsecure: resolved.TLSInsecure, Timeout: llmTimeoutFromConfig(cfg),
 		}, resolved.Model)
 		if err != nil {
 			return "", err

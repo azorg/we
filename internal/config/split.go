@@ -372,14 +372,19 @@ func keepUserComment(comment string) string {
 	return strings.Join(kept, "\n")
 }
 
-// removeModelBoolFlags removes explicit false thinking/tools keys from a
-// models file. yconf omits zero bool fields on rewrite, so an old true value
-// must be deleted explicitly when a model capability is cleared.
+// removeModelBoolFlags removes explicit false thinking/tools/tls-insecure keys
+// from a models file. yconf omits zero bool fields on rewrite, so an old true
+// value must be deleted explicitly when a model capability or the tls-insecure
+// opt-in is cleared.
 func removeModelBoolFlags(path string, cfg Config) error {
 	clear := false
 	for provider, p := range cfg.Providers {
+		if !p.TLSInsecure && provider != "" {
+			clear = true
+			break
+		}
 		for id, m := range p.Models {
-			if (!m.Thinking || !m.Tools) && provider != "" && id != "" {
+			if (!m.Thinking || !m.Tools || !m.TLSInsecure) && provider != "" && id != "" {
 				clear = true
 				break
 			}
@@ -419,6 +424,12 @@ func removeModelBoolFlags(path string, cfg Config) error {
 			if pMap == nil {
 				continue
 			}
+			if !p.TLSInsecure {
+				if _, ok := pMap["tls-insecure"]; ok {
+					delete(pMap, "tls-insecure")
+					changed = true
+				}
+			}
 			models, _ := pMap["models"].(map[string]any)
 			for id, m := range p.Models {
 				mMap, _ := models[id].(map[string]any)
@@ -434,6 +445,12 @@ func removeModelBoolFlags(path string, cfg Config) error {
 				if !m.Tools {
 					if _, ok := mMap["tools"]; ok {
 						delete(mMap, "tools")
+						changed = true
+					}
+				}
+				if !m.TLSInsecure {
+					if _, ok := mMap["tls-insecure"]; ok {
+						delete(mMap, "tls-insecure")
 						changed = true
 					}
 				}
@@ -459,6 +476,9 @@ func removeModelBoolFlags(path string, cfg Config) error {
 		providers := yamlMapValue(root, "providers")
 		for provider, p := range cfg.Providers {
 			pNode := yamlMapValue(providers, provider)
+			if !p.TLSInsecure && yamlRemoveMapKey(pNode, "tls-insecure") {
+				changed = true
+			}
 			models := yamlMapValue(pNode, "models")
 			for id, m := range p.Models {
 				mNode := yamlMapValue(models, id)
@@ -469,6 +489,9 @@ func removeModelBoolFlags(path string, cfg Config) error {
 					changed = true
 				}
 				if !m.Tools && yamlRemoveMapKey(mNode, "tools") {
+					changed = true
+				}
+				if !m.TLSInsecure && yamlRemoveMapKey(mNode, "tls-insecure") {
 					changed = true
 				}
 			}

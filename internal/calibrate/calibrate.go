@@ -268,12 +268,13 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		timeout = DefaultTimeout
 	}
 	client, err := llm.NewClient(llm.ProviderSpec{
-		API:     opts.Resolved.API,
-		BaseURL: opts.Resolved.BaseURL,
-		APIKey:  opts.APIKey,
-		Headers: opts.Resolved.Headers,
-		Proxy:   opts.Resolved.Proxy,
-		Timeout: timeout,
+		API:         opts.Resolved.API,
+		BaseURL:     opts.Resolved.BaseURL,
+		APIKey:      opts.APIKey,
+		Headers:     opts.Resolved.Headers,
+		Proxy:       opts.Resolved.Proxy,
+		TLSInsecure: opts.Resolved.TLSInsecure,
+		Timeout:     timeout,
 	}, opts.Resolved.Model)
 	if err != nil {
 		return Result{}, err

@@ -348,7 +348,7 @@ func TestConfigModelsBranchWizardAndDefault(t *testing.T) {
 		t.Fatalf("/models add did not start wizard: out=%q wizard=%v", out, s.wizard)
 	}
 	answers := []string{
-		"local", "ollama", "http://127.0.0.1:1", "", "m1", "", "Local M1",
+		"local", "ollama", "http://127.0.0.1:1", "", "", "m1", "", "", "Local M1",
 		"131072", "8192", "false", "false", "", "3", "Y",
 	}
 	for i, ans := range answers {

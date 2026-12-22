@@ -1452,7 +1452,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         tmux.send("we", text="/models add")
         tmux.send("we", key="Enter")
         lines = tmux.wait_until("we", lambda ls: any("Provider name [local]:" in l for l in ls), 3, "inline wizard prompt")
-        rule = next((l for l in lines[18:22] if "Setup wizard 1/14 · provider · Enter=ok, Esc=cancel" in l), "")
+        rule = next((l for l in lines[18:22] if "Setup wizard 1/16 · provider · Enter=ok, Esc=cancel" in l), "")
         check(rule != "", f"wizard mode indicator missing from top rule:\n" + "\n".join(lines[17:22]))
         editor = next((l for l in lines[18:22] if "Provider name [local]:" in l), "")
         check(editor.strip().startswith("Provider name [local]:"), f"wizard prompt not in editor line: {editor!r}")
@@ -1463,7 +1463,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         tmux.send("we", key="Enter")
         lines = tmux.wait_until("we", lambda ls: any("Provider name [local]: opencode-go" in l for l in ls[:20]), 2, "answered value echoed above")
         lines = tmux.wait_until("we", lambda ls: any("API (anthropic|openai|google|ollama) [ollama]:" in l for l in ls[18:22]), 2, "inline API prompt")
-        rule = next((l for l in lines[18:22] if "Setup wizard 2/14 · api · Enter=ok, Esc=cancel, Tab=complete" in l), "")
+        rule = next((l for l in lines[18:22] if "Setup wizard 2/16 · api · Enter=ok, Esc=cancel, Tab=complete" in l), "")
         check(rule != "", f"API Tab hint missing from top rule:\n" + "\n".join(lines[17:22]))
         tmux.send("we", text="anthropic")
         tmux.send("we", key="Tab")
@@ -1509,7 +1509,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", text="/models add")
             tmux.send("we", key="Enter")
             lines = tmux.wait_until("we", lambda ls: any("Provider name [local]:" in l for l in ls), 3, "manual inline wizard prompt")
-            rule = next((l for l in lines[18:22] if "Setup wizard 1/14 · provider · Enter=ok, Esc=cancel" in l), "")
+            rule = next((l for l in lines[18:22] if "Setup wizard 1/16 · provider · Enter=ok, Esc=cancel" in l), "")
             check(rule != "", f"manual /models add indicator missing:\n" + "\n".join(lines[17:22]))
             tmux.send("we", key="Escape")
             tmux.wait_text("we", "wizard cancelled")
@@ -1835,7 +1835,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 "weprov", lambda ls: any("Provider name [opencode-go]:" in l for l in ls), 3,
                 "provider wizard prompt")
             rule = next((l for l in lines[18:22] if
-                         "Setup wizard 1/14 · provider · Enter=ok, Esc=cancel, Tab=complete" in l), "")
+                         "Setup wizard 1/16 · provider · Enter=ok, Esc=cancel, Tab=complete" in l), "")
             check(rule != "", "UI-036 provider Tab hint missing from top rule:\n" + "\n".join(lines[17:22]))
             tmux.send("weprov", key="Tab")
             lines = tmux.wait_until(
@@ -1956,8 +1956,10 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 ("newp", "API ("),
                 ("", "Base URL ["),
                 ("http://127.0.0.1:1", "Provider proxy"),
+                ("", "Provider TLS insecure"),
                 ("", "Model id"),
                 ("m1", "Model proxy"),
+                ("", "Model TLS insecure"),
                 ("", "Model name"),
                 ("", "Context window"),
                 ("", "Max output tokens"),
@@ -2495,7 +2497,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Enter")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("Setup wizard 1/14" in l for l in ls)
+                lambda ls: any("Setup wizard 1/16" in l for l in ls)
                 and any("Provider name [local]:" in l for l in ls),
                 3,
                 "models:add starts wizard from branch",
@@ -4669,7 +4671,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.wait_until(
                 session,
                 lambda ls: any(l.strip().startswith("→ local.api") for l in ls)
-                and any("(1/29)" in l for l in ls),
+                and any("(1/31)" in l for l in ls),
                 5,
                 "/models providers expands the template to the concrete provider",
             )

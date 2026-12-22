@@ -184,7 +184,7 @@ func TestConfigProxyWizardFlagAndInteractiveFlow(t *testing.T) {
 
 	// Interactive wizard updating existing model: Enter preserves proxies and
 	// prompts/echo show only redacted proxy URLs.
-	input := strings.Join([]string{"", "", "", "", "", "", "", "", "", "", "", "", "", ""}, "\n") + "\n"
+	input := strings.Join([]string{"", "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""}, "\n") + "\n"
 	code, out, errOut := runMainWithIO(t, input, "models", "--interactive")
 	if code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("interactive proxy preserve: code=%d out=%q err=%q", code, out, errOut)
@@ -205,7 +205,7 @@ func TestConfigProxyWizardFlagAndInteractiveFlow(t *testing.T) {
 
 	// Clear both proxies via interactive clear tokens and validation retry:
 	// invalid proxy does not advance; error must not contain password.
-	lines := []string{"", "", "", "-invalid", "-", "m1", "none", "", "", "", "", "", "", "3", "Y"}
+	lines := []string{"", "", "", "-invalid", "-", "", "m1", "none", "", "", "", "", "", "", "", "3", "Y"}
 	code, out, errOut = runMainWithIO(t, strings.Join(lines, "\n")+"\n", "models", "--interactive")
 	if code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("interactive proxy clear: code=%d out=%q err=%q", code, out, errOut)
@@ -218,7 +218,7 @@ func TestConfigProxyWizardFlagAndInteractiveFlow(t *testing.T) {
 		t.Fatalf("interactive clear left proxies: %+v", cfg.Providers["local"])
 	}
 	// New provider through interactive wizard saves valid proxy credentials.
-	lines = []string{"cloud", "openai-completions", "http://127.0.0.1:1/v1", pp, "m9", mp, "M9", "", "", "false", "false", "", "3", "Y"}
+	lines = []string{"cloud", "openai-completions", "http://127.0.0.1:1/v1", pp, "", "m9", mp, "", "M9", "", "", "false", "false", "", "3", "Y"}
 	code, out, errOut = runMainWithIO(t, strings.Join(lines, "\n")+"\n", "models", "--interactive")
 	if code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("interactive new proxy: code=%d out=%q err=%q", code, out, errOut)

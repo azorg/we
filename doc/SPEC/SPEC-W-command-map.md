@@ -203,6 +203,7 @@ we
 │   ├── energy <show|set|clear>
 │   ├── calibrate
 │   └── опции: --provider, --api, --base-url, --proxy, --provider-proxy,
+│              --tls-insecure, --provider-tls-insecure,
 │              --model, --name, --context-window, --max-tokens, --thinking,
 │              --tools, --input-cost, --output-cost, --currency, --power-watts,
 │              --energy-price-kwh, --energy-j-per-token, --no-default,

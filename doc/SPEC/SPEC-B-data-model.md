@@ -209,9 +209,13 @@ defaults. Неизвестные ключи — предупреждение (и
 - `providers.<name>`: `api` (`anthropic-messages|openai-completions|
   google-generative-ai|...`), `base-url`, `auth-ref`/`api-key-env`,
   `headers`, `proxy` (HTTP/SOCKS5 прокси провайдера; пусто — глобальный
-  `http-proxy`; `REQ-CFG-020`), `models` (карта/список: `id`, `name`,
+  `http-proxy`; `REQ-CFG-020`), `tls-insecure` (булев явный opt-in:
+  отключить проверку сертификата TLS для LLM-запросов провайдера, по
+  умолчанию `false`; наследуется моделями; `REQ-CFG-021`), `models` (карта/список: `id`, `name`,
   `proxy` (прокси модели; пусто — прокси провайдера/глобальный,
   приоритет модель > провайдер > глобальный, `REQ-CFG-020`),
+  `tls-insecure` (булев opt-in модели; эффективное значение — провайдер ИЛИ
+  модель; `REQ-CFG-021`),
   `context-window`, `max-tokens`, `input/output/thinking/tools`,
   `compat`, `input-cost`/`output-cost`/`cache-read-cost`/`cache-write-cost`
   (цена за 1M токенов), `currency` (USD по умолчанию), `power-watts`/

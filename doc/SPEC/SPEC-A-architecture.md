@@ -50,6 +50,16 @@
   `TestAgentBuiltInCompactionBetweenRequests`,
   `TestAgentOverflowRecovery*`, `TestAgentAutoContinue*`).
 
+- `REQ-ARCH-007 (MUST)` Маскирование чувствительных данных (redaction)
+  MUST быть отдельной публичной библиотекой `pkg/redact` (stdlib-only, без
+  импортов `internal/*`) с декомпозицией: движок (`pkg/redact`), библиотека
+  детекторов (`pkg/redact/detect`), библиотека прямого и обратного
+  преобразования (`pkg/redact/transform`), словари человекоподобных
+  подстановок (`pkg/redact/dict`), vault в памяти; интеграция с агентом —
+  через `internal/core` (`redaction_gate.go`), настройки — `internal/config`
+  (`REQ-SEC-053`, `REQ-SEC-054`, ADR-0043). Проверка: `make arch-check`,
+  `go test ./pkg/redact/...`, ревью границ.
+
 ## 2. Ограничения
 
 - Go 1.27+, `CGO_ENABLED=0`, статический исполняемый файл; Linux первично,

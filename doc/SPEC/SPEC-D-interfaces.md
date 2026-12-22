@@ -217,10 +217,34 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 
 ### 2.4b. Маскирование данных (D-25/ADR-0010, ADR-0030)
 
+- Библиотека: redaction — публичная библиотека `pkg/redact` (stdlib-only,
+  без импортов `internal/*`): движок (`Engine`, `Options`, `Policy`,
+  `Markers`, `Entity`, `Candidate`, `StreamDecoder`, `Mask`/`Unmask`/
+  `Unresolved`/`Preview`), детекторы `pkg/redact/detect` (реестр видов:
+  регулярные выражения + валидаторы/контрольные суммы), преобразование
+  `pkg/redact/transform` (прямое и обратное), словари `pkg/redact/dict`
+  (имена/фамилии RU/EN, города/улицы, логины, домены), vault в памяти
+  (`REQ-SEC-053`, `REQ-ARCH-007`, ADR-0043).
+- Формат-сохраняющая маскировка (`REQ-SEC-054`): подстановка сохраняет
+  форму и категорию значения (путь — вложенность/расширение; URL — схема/
+  сегменты/имена query-параметров/порт/fragment; домен/email — `.invalid`/
+  `.example`; ФИО/имя — человеческое имя; телефон — формат; ИНН/СНИЛС/
+  карта/IBAN/паспорт — длина/разделители и валидная контрольная сумма;
+  UUID — та же версия; IP — документационные диапазоны; MAC; секрет/токен —
+  префикс/длина/алфавит/структура; пароль — длина/класс; приватный ключ —
+  PEM того же типа); при отсутствии правила — «аналогичная белеберда» того
+  же алфавита/длины/регистра/пунктуации; placeholder — крайний fallback;
+  контракт системного промпта для surrogate-режима — «значения заменены
+  синтетическими аналогами той же формы; используй как есть; не угадывай
+  оригинал».
+
 - Файл конфигурации: `redaction.policy` (`ask` default | `mask` | `send`),
   `redaction.entities`,
   `redaction.allowlist`, `redaction.tags`, `redaction.style`
-  (`placeholder` default | `surrogate`), `redaction.markers.{enabled,prefix,close,escape}`
+  (`surrogate` — формат-сохраняющая маскировка, основной режим по
+  `REQ-SEC-054`; `placeholder` — fallback/совместимость; до реализации
+  плана `0098` действует `placeholder` по умолчанию),
+  `redaction.markers.{enabled,prefix,close,escape}`
   (default `true`, `#hide[`, `]`, `\`); в командах — листья `config` (`redaction.*`)
   и операции команды `redaction`. Проектные политики — в пользовательском хранилище
   `~/.we/redaction.yaml` (0600, по каноническому workspace); проектный
@@ -715,6 +739,20 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   с
   подсказками форматов; некорректный URL/схема/порт отклоняются без
   вывода пароля.
+- TLS-проверка (`REQ-CFG-021`, `REQ-LLM-015`): `tls-insecure` (bool,
+  по умолчанию `false`) у провайдера `providers.<name>.tls-insecure` и
+  модели `providers.<name>.models.<id>.tls-insecure` в `models.yaml`
+  (JSON тот же ключ); эффективное значение — провайдер ИЛИ модель; при
+  `true` LLM-транспорт отключает проверку сертификата
+  (`InsecureSkipVerify`), при `false`/отсутствии — штатная проверка;
+  CLI `we models add|edit --tls-insecure`/`--provider-tls-insecure`,
+  `we models provider add|edit --tls-insecure`,
+  `we models model add|edit --tls-insecure`,
+  `we config models.providers.<name>.tls-insecure <true|false>`,
+  `we config models.providers.<name>.models.<id>.tls-insecure <true|false>`,
+  `we config unset ...`, TUI `/config` по тем же путям, `/models` и шаги
+  мастера; включённый флаг даёт warning в лог и `we doctor`;
+  `we models list --json` содержит `tls-insecure`.
 - Изображения (`REQ-LLM-013`, `D-63`): `@image.png` в CLI/TUI
   прикрепляет image content block (base64, MIME по расширению, ≤5 MiB);
   Anthropic — `image.source` (`base64`), OpenAI — `image_url` с data URL,

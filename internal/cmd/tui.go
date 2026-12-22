@@ -409,12 +409,13 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			return "", fmt.Errorf("missing API key for %s (set %s or run /models to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
 		}
 		client, err := newProviderClient(curCfg, llm.ProviderSpec{
-			API:     resolved.API,
-			BaseURL: resolved.BaseURL,
-			APIKey:  key,
-			Headers: resolved.Headers,
-			Proxy:   resolved.Proxy,
-			Timeout: llmTimeoutFromConfig(curCfg),
+			API:         resolved.API,
+			BaseURL:     resolved.BaseURL,
+			APIKey:      key,
+			Headers:     resolved.Headers,
+			Proxy:       resolved.Proxy,
+			TLSInsecure: resolved.TLSInsecure,
+			Timeout:     llmTimeoutFromConfig(curCfg),
 		}, resolved.Model)
 		if err != nil {
 			return "", err
@@ -461,12 +462,13 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		currentHistory = append([]llm.Message(nil), history...)
 		sessionMu.Unlock()
 		client, err := newProviderClient(cfg, llm.ProviderSpec{
-			API:     resolved.API,
-			BaseURL: resolved.BaseURL,
-			APIKey:  key,
-			Headers: resolved.Headers,
-			Proxy:   resolved.Proxy,
-			Timeout: llmTimeoutFromConfig(cfg),
+			API:         resolved.API,
+			BaseURL:     resolved.BaseURL,
+			APIKey:      key,
+			Headers:     resolved.Headers,
+			Proxy:       resolved.Proxy,
+			TLSInsecure: resolved.TLSInsecure,
+			Timeout:     llmTimeoutFromConfig(cfg),
 		}, resolved.Model)
 		if err != nil {
 			return core.Result{}, err

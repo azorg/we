@@ -197,7 +197,7 @@ func TestTUIOnboardingAsksLLMFirstThenTrust(t *testing.T) {
 		return core.Result{Text: "ok"}, nil
 	}
 	input := strings.Join([]string{
-		"/models add", "local", "ollama", "http://127.0.0.1:1", "", "llama3.1", "", "Llama 3.1", "", "", "", "", "", "3", "Y", "y", "/quit",
+		"/models add", "local", "ollama", "http://127.0.0.1:1", "", "", "llama3.1", "", "", "Llama 3.1", "", "", "", "", "", "3", "Y", "y", "/quit",
 	}, "\n") + "\n"
 	var out strings.Builder
 	if err := New().Run(context.Background(), Options{

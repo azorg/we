@@ -24,15 +24,15 @@ const (
 	AuthProvider = "p1"
 )
 
-// LeafCount is the number of option leaves of the live matrix: 267 leaves of
-// config.BuildMenuTree() (config 135, models 31, keys 65, mcp 13,
+// LeafCount is the number of option leaves of the live matrix: 269 leaves of
+// config.BuildMenuTree() (config 135, models 33, keys 65, mcp 13,
 // permissions 17, trust 3, auth 3) plus the redaction.yaml leaf
 // projects.<workspace>.policy.
-const LeafCount = 268
+const LeafCount = 270
 
 // TemplateLeafCount is the number of schema leaves with template segments
 // (<name>, <id>, <provider>, <workspace>, rules[]).
-const TemplateLeafCount = 62
+const TemplateLeafCount = 64
 
 // Rule describes the accessibility exception of one leaf that is exempt from
 // the full read+write+reset contract of INV-CFG-002. The only allowed

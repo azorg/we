@@ -165,6 +165,16 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 		if !dp.Credential && (row.API == "anthropic-messages" || row.API == "google-generative-ai") {
 			rep.Warnings = append(rep.Warnings, fmt.Sprintf("provider %s has no credential configured", row.Name))
 		}
+		if p, ok := cfg.Providers[row.Name]; ok {
+			if p.TLSInsecure {
+				rep.Warnings = append(rep.Warnings, fmt.Sprintf("provider %s has tls-insecure enabled: TLS certificate verification is disabled", row.Name))
+			}
+			for _, id := range row.Models {
+				if m, ok := p.Models[id]; ok && m.TLSInsecure {
+					rep.Warnings = append(rep.Warnings, fmt.Sprintf("model %s/%s has tls-insecure enabled: TLS certificate verification is disabled", row.Name, id))
+				}
+			}
+		}
 		rep.Providers = append(rep.Providers, dp)
 	}
 	// Permissions store/effective workspace.

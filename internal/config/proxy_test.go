@@ -446,7 +446,7 @@ func TestWizardProxyDefaultsPromptEchoValidateResetAndOptions(t *testing.T) {
 		prompts[step.Key] = step.Prompt
 	}
 	joined := strings.Join(keys, ",")
-	if !strings.Contains(joined, "base-url,provider-proxy,model,proxy,name") {
+	if !strings.Contains(joined, "base-url,provider-proxy,provider-tls-insecure,model,proxy,tls-insecure,name") {
 		t.Fatalf("proxy steps not placed after base-url/model: %s", joined)
 	}
 	for key, prompt := range map[string]string{"provider-proxy": prompts["provider-proxy"], "proxy": prompts["proxy"]} {

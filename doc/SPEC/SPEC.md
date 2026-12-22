@@ -1600,6 +1600,34 @@ pi/opencode/codewhale.
   умолчанию 3128/1080 и того, что прокси по умолчанию не нужен.
   Проверка: `AC-CFG-10`, unit/CLI/TUI-тесты, mock HTTP- и SOCKS5-прокси
   (с авторизацией и без), приоритет/валидация/секреты.
+- `REQ-CFG-021 (MUST)` **Явное отключение проверки TLS для самоподписанного
+  шлюза (`tls-insecure`).** Конфигурация MUST поддерживать необязательный
+  булев ключ `tls-insecure` (JSON тот же ключ) в `models.yaml` у провайдера
+  `providers.<name>.tls-insecure` и у модели
+  `providers.<name>.models.<id>.tls-insecure`. Отсутствие ключа и значение
+  `false` означают штатную проверку сертификата (`REQ-SEC-024`); значение
+  `true` отключает проверку сертификата (`InsecureSkipVerify`) только для
+  исходящих HTTP-запросов LLM этого провайдера/модели. Эффективное
+  значение — дизъюнкция уровней (провайдер ИЛИ модель): включённый флаг
+  провайдера наследуется его моделями, и повторно включить проверку на
+  уровне модели нельзя. Глобального ключа в `config.yaml`, переменных
+  окружения и авто-определения self-signed сертификатов нет; флаг MUST NOT
+  применяться к `web_search`/`web_fetch` (`REQ-SEC-049`) и к MCP-клиентам.
+  Включённый флаг MUST сопровождаться предупреждением: запись уровня
+  `warn` в лог (однократно на адрес/провайдера) и warning в `we doctor` с
+  именем провайдера/модели; `we models list --json` MUST содержать
+  `tls-insecure` для моделей с включённым флагом. Ключ MUST быть доступен
+  эквивалентно из CLI (`we models add|edit --tls-insecure` и
+  `--provider-tls-insecure`, `we models provider add|edit --tls-insecure`,
+  `we models model add|edit --tls-insecure`,
+  `we config models.providers.<name>.tls-insecure <true|false>`,
+  `we config models.providers.<name>.models.<id>.tls-insecure <true|false>`,
+  `we config unset ...`) и TUI (`/config` по тем же путям, `/models`,
+  шаги мастера), с сохранением комментариев и YAML/JSON round-trip.
+  Проверка: `TestConfigResolveTLSInsecure`, `TestLLMTransportTLSInsecure`
+  (самоподписанный TLS-сервер: без флага — ошибка проверки сертификата, с
+  флагом — успешный запрос через адаптеры), CLI/TUI-тесты, покрытие листа
+  `CONFIG-INVARIANT-AUDIT.tsv`, `AC-CFG-11`.
 - `REQ-CFG-014 (MUST)` **Команда калибровки удельного энергопотребления
   локальной модели.** CLI `we models energy <provider/model>` MUST
   показывать/задавать/очищать энергополя (`--power-watts`,
@@ -1769,11 +1797,17 @@ pi/opencode/codewhale.
   прокси; для `socks5://` MUST выполняться SOCKS5 `CONNECT` (RFC 1928) с
   согласованием no-auth или username/password (RFC 1929), доменные имена
   передаются прокси для удалённого разрешения (ATYP=domain). Прокси-клиент
-  MUST соблюдать `context`/таймауты, не отключать TLS-проверку, не
-  логировать пароль/заголовок авторизации, возвращать ошибки без пароля;
-  `WE_OFFLINE` MUST по-прежнему блокировать не-loopback цели до прокси.
-  Проверка: `TestConfigResolveProxyPriority`, mock HTTP- и SOCKS5-прокси
-  (авторизация/анонимно/ошибки), `AC-CFG-10`.
+  MUST соблюдать `context`/`таймауты`, не отключать TLS-проверку
+  (единственное исключение — явный opt-in `tls-insecure`, `REQ-CFG-021`),
+  не логировать пароль/заголовок авторизации, возвращать ошибки без
+  пароля; `WE_OFFLINE` MUST по-прежнему блокировать не-loopback цели до
+  прокси. При `Resolved.TLSInsecure = true` (`REQ-CFG-021`) транспорт LLM
+  MUST отключать проверку сертификата (`InsecureSkipVerify`) для всех
+  адаптеров и путей вызова, сохраняя таймауты, прокси и запрет утечки
+  заголовков при редиректах; при `false` проверка сертификата MUST
+  оставаться включённой. Проверка: `TestConfigResolveProxyPriority`,
+  `TestLLMTransportTLSInsecure`, mock HTTP- и SOCKS5-прокси
+  (авторизация/анонимно/ошибки), `AC-CFG-10`, `AC-CFG-11`.
 - `REQ-LLM-016 (MUST)` **Текстовые tool-call конверты нормализуются на
   границе LLM-слоя и не завершают ход молча.** Текстовая разметка
   tool-call, полученная от модели/шлюза в `text`-блоке ответа (XML

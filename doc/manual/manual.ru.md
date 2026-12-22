@@ -260,7 +260,8 @@ OAuth остаётся по `D-35`.
 мастер `Setup wizard` последовательно спрашивает `provider` (имя
 провайдера; `TAB` подставляет настроенные), `api` (`anthropic-messages`,
 `openai-completions`, `google-generative-ai`, `ollama`), `base-url`,
-`provider-proxy`, `model`, `proxy`, `name`, `context-window`,
+`provider-proxy`, `provider-tls-insecure`, `model`, `proxy`,
+`tls-insecure`, `name`, `context-window`,
 `max-tokens`, `thinking`, `tools`, `api-key` (скрытый ввод; пусто —
 сохранить существующий ключ), `pricing` (1 — облачный тариф, 2 —
 локальная энергия, 3 — пропустить), затем `save` (`Y`/`last`/`default`/
@@ -383,6 +384,28 @@ we config http-proxy http://user:password@proxy.example:3128
 we models provider edit cloud --proxy socks5://user:password@proxy.example:1080
 we models model edit cloud gpt-4o-mini --proxy http://127.0.0.1:3128
 we models add --provider cloud --model gpt-4o-mini --proxy socks5://127.0.0.1:1080
+```
+
+### Проверка TLS для самоподписанного шлюза (`tls-insecure`)
+
+Если внутренний шлюз LLM доступен только по HTTPS с самоподписанным
+сертификатом, проверку сертификата можно отключить **явно** для
+конкретного провайдера или модели: булев ключ `tls-insecure` (по
+умолчанию `false`) в `models.yaml` — `providers.<name>.tls-insecure`
+и `providers.<name>.models.<id>.tls-insecure`. Эффективное значение —
+провайдер ИЛИ модель (флаг провайдера наследуется его моделями).
+Глобального ключа в `config.yaml` и переменных окружения нет; флаг
+действует только на LLM-запросы этого провайдера/модели (не на
+`web_search`/`web_fetch` и MCP). При включённом флаге `we` пишет
+предупреждение в лог и в `we doctor`, а `we models list --json`
+показывает `tls-insecure`.
+
+```bash
+we models provider edit gw --tls-insecure
+we models model edit gw gpt-6.3-astra --tls-insecure
+we models add --provider gw --model gpt-6.3-astra --provider-tls-insecure --tls-insecure
+we config models.providers.gw.tls-insecure true
+we config unset models.providers.gw.tls-insecure
 ```
 
 ### Тарифы и энергия моделей

@@ -24,17 +24,36 @@ func wizardProxySteps() (providerProxy, modelProxy bool) {
 	return providerProxy, modelProxy
 }
 
+func wizardTLSInsecureSteps() (providerTLS, modelTLS bool) {
+	for _, step := range config.BaseWizardSteps() {
+		switch step.Key {
+		case "provider-tls-insecure":
+			providerTLS = true
+		case "tls-insecure":
+			modelTLS = true
+		}
+	}
+	return providerTLS, modelTLS
+}
+
 func TestConfigWizardInteractiveCreatesCloudModelAndSecret(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
 	secret := "interactive-wizard-secret-987"
 	hasProviderProxy, hasModelProxy := wizardProxySteps()
+	hasProviderTLS, hasModelTLS := wizardTLSInsecureSteps()
 	lines := []string{"cloud", "openai-completions", "http://127.0.0.1:1/v1"}
 	if hasProviderProxy {
 		lines = append(lines, "")
 	}
+	if hasProviderTLS {
+		lines = append(lines, "")
+	}
 	lines = append(lines, "m1")
 	if hasModelProxy {
+		lines = append(lines, "")
+	}
+	if hasModelTLS {
 		lines = append(lines, "")
 	}
 	lines = append(lines, "Cloud M", "1M", "32K", "true", "true", secret, "1", "0.30", "1.20", "0.006", "", "USD", "Y")
@@ -140,12 +159,19 @@ func TestConfigWizardInteractiveValidationCancelAndEOF(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	// Invalid number is rejected without advancing; cancel leaves no files.
 	hasProviderProxy, hasModelProxy := wizardProxySteps()
+	hasProviderTLS, hasModelTLS := wizardTLSInsecureSteps()
 	lines := []string{"local", "ollama", "http://127.0.0.1:1"}
 	if hasProviderProxy {
 		lines = append(lines, "")
 	}
+	if hasProviderTLS {
+		lines = append(lines, "")
+	}
 	lines = append(lines, "m1")
 	if hasModelProxy {
+		lines = append(lines, "")
+	}
+	if hasModelTLS {
 		lines = append(lines, "")
 	}
 	lines = append(lines, "", "bad", "1024", "", "", "", "", "9", "1", "-1", "0.30", "cancel")
@@ -428,12 +454,19 @@ func TestConfigWizardInteractiveNewProviderClearsOldPrefill(t *testing.T) {
 		t.Fatal(err)
 	}
 	hasProviderProxy, hasModelProxy := wizardProxySteps()
+	hasProviderTLS, hasModelTLS := wizardTLSInsecureSteps()
 	lines := []string{"bigpc-q4", "openai-completions", "http://127.0.0.1:1/v1"}
 	if hasProviderProxy {
 		lines = append(lines, "")
 	}
+	if hasProviderTLS {
+		lines = append(lines, "")
+	}
 	lines = append(lines, "qwen4-35b-a3b")
 	if hasModelProxy {
+		lines = append(lines, "")
+	}
+	if hasModelTLS {
 		lines = append(lines, "")
 	}
 	lines = append(lines, "Qwen4 Bigpc", "", "", "", "", "", "3", "n")

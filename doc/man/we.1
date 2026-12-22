@@ -38,6 +38,15 @@ model (\fBproxy\fR); priority is model > provider > global. Formats are
 are optional, and proxy passwords are never logged or echoed. TUI
 \fB/config\fR (leaf \fBhttp-proxy\fR) and \fB/models\fR show format and
 default-port hints.
+.PP
+TLS certificate verification stays enabled by default. For a self-signed
+gateway it can be disabled explicitly per provider or model with the
+boolean key \fBtls-insecure\fR (default false) in \fImodels.yaml\fR
+(\fBproviders.<name>.tls-insecure\fR,
+\fBproviders.<name>.models.<id>.tls-insecure\fR); the effective value is
+provider OR model, there is no global or environment switch, and the flag
+applies only to LLM requests of that provider/model. Enabling it logs a
+warning and \fBwe doctor\fR reports it.
 .SH COMMANDS
 .TP
 .B run \fR[\fIflags\fR] \fIprompt\fR...

@@ -150,6 +150,54 @@
   буфер обмена ОС) — `D-143` (пересмотр 2027-01-22), `OPEN-16`,
   `OPEN-14`; вопросы Автору — объём терминальных возможностей (`OPEN-16`)
   и объём вставки из буфера (`BUG 0081`). Push не выполнялся (`D-07`).
+## 2026-12-22 [Вт] (AI-ассистент) <session-tls> — WE-0103 / план 0097: `tls-insecure` (явное отключение проверки TLS для самоподписанного шлюза) (D-145, ADR-0042)
+
+- Основание — указание Автора: «да, я хочу опцию вида tls-insecure (bool).
+  По умолчанию false конечно. Это как раз тот случай — самоподписанный
+  сертификат во внутренней VPN сети. Добавлять его в доверенные — нет
+  смысла»; ранее — вопрос «Как отключить TLS? У нас есть для этого опция в
+  models.yaml?». Проверка внешнего шлюза `https://192.168.194.183:8317/v1`
+  (OpenAI-совместимый «CLI Proxy API», самоподписанный сертификат,
+  модель `gpt-6.3-astra`).
+- Сделано:
+  - SPEC: `REQ-CFG-021` (новое), уточнения `REQ-LLM-015`/`REQ-SEC-024`,
+    `SPEC-B`/`SPEC-D`/`SPEC-W`, `AC-CFG-11`, `TRACE-MAP.tsv`/`TRACE.tsv`;
+  - ADR-0042, `D-145`, план `0097`, протокол `doc/ai/qa/0065.tls-insecure.md`;
+  - `internal/config`: `Provider.TLSInsecure`, `Model.TLSInsecure`,
+    `Resolved.TLSInsecure` (дизъюнкция провайдер ИЛИ модель),
+    `ModelEntry.TLSInsecure` (`we models list --json`),
+    `WizardOptions.ProviderTLSInsecure`/`TLSInsecure` (+`*Set`),
+    menu source (`providerFieldKinds`/`modelFieldKinds`, get/set/reset/unset,
+    choices), дерево `BuildMenuTree()`, мастер (`provider-tls-insecure`,
+    `tls-insecure`), `split.go` (удаление явного `false` из YAML/JSON);
+  - `internal/llm`: `ProviderSpec.TLSInsecure`, `NewClient` —
+    `insecureTLSTransport` (клон транспорта с `InsecureSkipVerify`,
+    сохраняет таймауты/прокси/`CheckRedirect`), `warnTLSInsecure`
+    (однократный `warn` на адрес); передача `resolved.TLSInsecure` в
+    `cmd/run.go`, `cmd/subagent.go`, `cmd/tui.go`, `cmd/ext_host.go`,
+    `calibrate`;
+  - `internal/cmd`: флаги `--tls-insecure`/`--provider-tls-insecure`
+    (`models add|edit`, `models provider|model add|edit`), warning в
+    `we doctor`, справка `help.go`;
+  - тесты: `internal/config/tls_insecure_test.go`,
+    `internal/llm/tls_insecure_test.go`,
+    `internal/cmd/tls_insecure_test.go`,
+    `internal/tui/tls_insecure_test.go`; адаптированы позиционные
+    сценарии мастера (`flow_test.go`, `proxy_test.go`, `energy_test.go`,
+    `setup_test.go`, `tui_test.go`, `write_scope_test.go`, `hints_test.go`,
+    `default_model_test.go`, `config_interactive_test.go`,
+    `internal/cmd/proxy_test.go`), счётчики листьев
+    (`covspec.LeafCount` 269, `TemplateLeafCount` 64),
+    `CONFIG-INVARIANT-AUDIT.tsv` (276 строк), tmux/PTY-скрипты
+    (`scripts/tui-tmux-test.py`, `scripts/cli-pty-test.py`);
+  - документация: `doc/manual/manual.ru.md`/`manual.en.md`,
+    `doc/man/we.1`/`we.ru.1`, `make confdocs`, `make index`.
+- Проверки: `go test ./...` — PASS; `make check` — все гейты PASS, кроме
+  предсуществующего красного флага `DB-04` (`debt-check`: `TD-024`
+  заблокирован, активный долг 7 > 3); `make tui-tmux-check` 67/67 PASS;
+  `make cli-pty-check`, `make tui-pty-check`, `make e2e-matrix-check` PASS.
+- Остаток: реальный `context-window` шлюза не определён (131072 по
+  умолчанию мастера); `we doctor` не проверяет срок сертификата.
 
 ## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — WE-0100 / план 0095: динамическая подсказка `hide`/`expand` по назначенной комбинации (D-142, ADR-0041 §11)
 

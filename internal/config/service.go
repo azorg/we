@@ -463,12 +463,22 @@ type WizardOptions struct {
 	ProviderProxy    string
 	ProviderProxySet bool
 
+	// ProviderTLSInsecure sets providers.<name>.tls-insecure when
+	// ProviderTLSInsecureSet is true.
+	ProviderTLSInsecure    bool
+	ProviderTLSInsecureSet bool
+
 	Model string
 
 	// Proxy sets providers.<name>.models.<id>.proxy when ProxySet is true;
 	// an empty value clears the model proxy.
 	Proxy    string
 	ProxySet bool
+
+	// TLSInsecure sets providers.<name>.models.<id>.tls-insecure when
+	// TLSInsecureSet is true.
+	TLSInsecure    bool
+	TLSInsecureSet bool
 
 	Name            string
 	ModelAPI        string
@@ -540,6 +550,9 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error) {
 				p.Proxy = raw
 			}
 		}
+		if opts.ProviderTLSInsecureSet {
+			p.TLSInsecure = opts.ProviderTLSInsecure
+		}
 		if len(opts.Headers) > 0 {
 			if p.Headers == nil {
 				p.Headers = map[string]string{}
@@ -570,6 +583,9 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error) {
 				}
 				m.Proxy = raw
 			}
+		}
+		if opts.TLSInsecureSet {
+			m.TLSInsecure = opts.TLSInsecure
 		}
 		if opts.ContextWindow > 0 {
 			m.ContextWindow = opts.ContextWindow

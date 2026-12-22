@@ -319,6 +319,8 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "base-url", Type: "string", Desc: "provider API base URL"},
 				{Name: "proxy", Type: "string", Desc: "model HTTP/SOCKS5 proxy URL (empty clears; formats http://user:password@host:port or socks5://user:password@host:port; anonymous omits credentials; default ports 3128/1080)"},
 				{Name: "provider-proxy", Type: "string", Desc: "provider HTTP/SOCKS5 proxy URL (empty clears; formats http://user:password@host:port or socks5://user:password@host:port; anonymous omits credentials; default ports 3128/1080)"},
+				{Name: "tls-insecure", Type: "bool", Desc: "disable TLS certificate verification for this model LLM requests (explicit opt-in for a self-signed gateway; default false)"},
+				{Name: "provider-tls-insecure", Type: "bool", Desc: "disable TLS certificate verification for this provider LLM requests (explicit opt-in for a self-signed gateway; default false)"},
 				{Name: "model", Type: "string", Desc: "model identifier"},
 				{Name: "name", Type: "string", Desc: "human-readable model name"},
 				{Name: "context-window", Type: "int", Desc: "context window size in tokens (K/M suffixes accepted)"},

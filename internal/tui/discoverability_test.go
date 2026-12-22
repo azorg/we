@@ -966,8 +966,8 @@ func TestTemplateCompletionConcreteInstancesNoLiterals(t *testing.T) {
 			t.Errorf("/%s unset completion missing concrete instance %q (from %q)", branch, concrete, path)
 		}
 	}
-	if count != 62 {
-		t.Errorf("template leaves = %d, want 62", count)
+	if count != 64 {
+		t.Errorf("template leaves = %d, want 64", count)
 	}
 	// Literal template tokens are never offered at any section level.
 	for _, text := range []string{

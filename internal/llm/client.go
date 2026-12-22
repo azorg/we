@@ -4,12 +4,15 @@ package llm
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/azorg/we/pkg/proxy"
@@ -58,6 +61,11 @@ type ProviderSpec struct {
 	// Proxy is the effective HTTP/SOCKS5 proxy URL (http:// or socks5://) from
 	// configuration; empty uses environment proxy behavior via DefaultTransport.
 	Proxy string
+
+	// TLSInsecure disables TLS certificate verification for this provider
+	// client (explicit opt-in from models.yaml tls-insecure, REQ-CFG-021);
+	// false keeps the default certificate verification.
+	TLSInsecure bool
 }
 
 // NewClient creates a provider adapter for spec and model.
@@ -221,7 +229,7 @@ var ErrEmptyResponse = errors.New("llm: empty provider response")
 // NewClient constructs the provider client and wraps it with the bounded
 // transient-retry policy (429/502/503/504 and network errors before output).
 func NewClient(spec ProviderSpec, model string) (MessagesClient, error) {
-	if spec.HTTPClient == nil && (spec.Timeout > 0 || strings.TrimSpace(spec.Proxy) != "") {
+	if spec.HTTPClient == nil && (spec.Timeout > 0 || strings.TrimSpace(spec.Proxy) != "" || spec.TLSInsecure) {
 		timeout := spec.Timeout
 		if timeout <= 0 {
 			timeout = DefaultHTTPTimeout
@@ -234,6 +242,10 @@ func NewClient(spec ProviderSpec, model string) (MessagesClient, error) {
 			}
 			base = transport
 		}
+		if spec.TLSInsecure {
+			base = insecureTLSTransport(base)
+			warnTLSInsecure(spec.BaseURL)
+		}
 		spec.HTTPClient = &http.Client{
 			Timeout:       timeout,
 			Transport:     offlineTransport{base: base},
@@ -245,6 +257,42 @@ func NewClient(spec ProviderSpec, model string) (MessagesClient, error) {
 		return nil, err
 	}
 	return NewRetryClient(inner), nil
+}
+
+// insecureTLSTransport clones the transport and disables TLS certificate
+// verification for the explicit tls-insecure opt-in (REQ-CFG-021). Timeouts,
+// proxy settings and the redirect policy of the caller are preserved.
+func insecureTLSTransport(rt http.RoundTripper) http.RoundTripper {
+	tr, ok := rt.(*http.Transport)
+	if !ok || tr == nil {
+		base, ok := http.DefaultTransport.(*http.Transport)
+		if !ok || base == nil {
+			base = &http.Transport{}
+		}
+		tr = base
+	}
+	clone := tr.Clone()
+	cfg := &tls.Config{}
+	if clone.TLSClientConfig != nil {
+		cfg = clone.TLSClientConfig.Clone()
+	}
+	cfg.InsecureSkipVerify = true
+	clone.TLSClientConfig = cfg
+	return clone
+}
+
+// tlsInsecureWarned records endpoints that already produced the tls-insecure
+// warning so the log is written once per endpoint per process.
+var tlsInsecureWarned sync.Map
+
+// warnTLSInsecure logs one warning per endpoint when TLS verification is
+// disabled by the explicit tls-insecure opt-in (REQ-CFG-021).
+func warnTLSInsecure(baseURL string) {
+	key := strings.TrimSpace(baseURL)
+	if _, loaded := tlsInsecureWarned.LoadOrStore(key, true); loaded {
+		return
+	}
+	slog.Warn("llm: TLS certificate verification disabled (tls-insecure)", "base_url", key)
 }
 
 // EOF: "client.go"

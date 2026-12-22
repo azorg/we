@@ -291,6 +291,7 @@ func BuildMenuTree() *menu.Tree {
 		{"auth-ref", "Auth reference", "credential entry name in auth.yaml", menu.ValueString, false},
 		{"api-key-env", "API key env", "environment variable holding credential", menu.ValueString, false},
 		{"proxy", "Proxy", "provider HTTP/SOCKS5 proxy: http://user:password@host:port or socks5://user:password@host:port (anonymous omits credentials; default ports 3128/1080; empty inherits global http-proxy; not needed by default)", menu.ValueString, true},
+		{"tls-insecure", "TLS insecure", "disable TLS certificate verification for this provider LLM requests (explicit opt-in for a self-signed gateway; default false; inherited by models; no global switch)", menu.ValueBool, false},
 		{"headers", "Headers", "extra HTTP headers (sensitive values)", menu.ValueMap, true},
 	} {
 		addOption("models:providers.<name>", id.id, id.title, id.desc, id.kind, false, true, id.sensitive)
@@ -481,6 +482,7 @@ func modelTreeOptions() []optionSpec {
 		{"auth-ref", "Auth reference", "credential entry override", menu.ValueString, false},
 		{"api-key-env", "API key env", "credential env override", menu.ValueString, false},
 		{"proxy", "Proxy", "model HTTP/SOCKS5 proxy: http://user:password@host:port or socks5://user:password@host:port (anonymous omits credentials; default ports 3128/1080; empty inherits provider/global http-proxy; priority model > provider > global; not needed by default)", menu.ValueString, true},
+		{"tls-insecure", "TLS insecure", "disable TLS certificate verification for this model LLM requests (explicit opt-in for a self-signed gateway; default false; effective value is provider OR model)", menu.ValueBool, false},
 		{"headers", "Headers", "extra HTTP headers (sensitive values)", menu.ValueMap, true},
 		{"context-window", "Context window", "model context size in tokens", menu.ValueInt, false},
 		{"max-tokens", "Max tokens", "model output limit", menu.ValueInt, false},

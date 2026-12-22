@@ -583,7 +583,7 @@ func (h *extHost) modelComplete(ctx context.Context, messages []any, opts map[st
 	}
 	client, err := newProviderClient(cfg, llm.ProviderSpec{
 		API: resolved.API, BaseURL: resolved.BaseURL, APIKey: key, Headers: resolved.Headers,
-		Proxy: resolved.Proxy, Timeout: llmTimeoutFromConfig(cfg),
+		Proxy: resolved.Proxy, TLSInsecure: resolved.TLSInsecure, Timeout: llmTimeoutFromConfig(cfg),
 	}, resolved.Model)
 	if err != nil {
 		return nil, fmt.Errorf("model.complete: %w", err)
