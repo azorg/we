@@ -2,6 +2,52 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <session-tui> — WE-0097 / план 0092, срез S1: панель промптов сессии на вкладке main — спецификация и решение (D-139, ADR-0041)
+
+- Основание — указания Автора 2026-12-22: на вкладке main нужна та же
+  панель промптов, что у вкладок субагентов (`hide`/`expand`, мышь или
+  `Alt+Down`), показывающая все промпты, введённые в данной сессии;
+  унифицировать код отображения основной формы агента и вкладок
+  субагентов; `Alt+Down` отображать после `hide`/`show` как подсказку
+  горячей клавиши по аналогии с другими подсказками.
+- Сделано (только спецификация/решение; реализация — S2–S4 впереди):
+  - `doc/SPEC/SPEC.md`: новое `REQ-TUI-042 (MUST)` — панель промптов
+    сессии на вкладке main (история пользовательских промптов,
+    хронологически, маркер `> `, маскирование/санитизация, `(no prompts)`,
+    хвост + `… +N more lines`, `Alt+Down`/клик, состояние в пределах
+    TUI-сессии, сброс на `/new`/`/resume`/`/import`/`/fork`/`/tree`, ввод
+    при развёрнутой панели не принимается, оверлеи скрывают панель и
+    метку); уточнения `REQ-TUI-032/034/035` (подсказка `Alt+Down` в
+    метках `expand`/`hide`, единый компонент, main-панель);
+  - `doc/SPEC/SPEC-T-tui-pi-parity.md`: §1.4/§7 диапазон
+    `REQ-TUI-001..042`; §2.1.4 (нижняя линейка редактора main несёт
+    `expand  Alt+Down`); §2.1.9 а/д (метки `expand  Alt+Down`/
+    `hide  Alt+Down`, единый компонент), новый §2.1.9 ж (панель промптов
+    сессии на main); §3.2 (действие `app.subagent.prompt` на обеих
+    вкладках, клик по нижней линии);
+  - `doc/SPEC/SPEC-Q-acceptance.md`: `AC-TUI-04` дополнен панелью промптов
+    main и подсказкой `Alt+Down` (`TestMainPromptPanel*`, tmux `UI-072`),
+    `AC-TUI-01` — диапазон и упоминание панели; `SPEC-H` — диапазон;
+  - `doc/SPEC/TRACE-MAP.tsv`: `REQ-TUI-035` → `PARTIAL` (не реализована
+    подсказка `Alt+Down` и единый компонент), новая строка
+    `REQ-TUI-042` → `PLANNED`; `doc/SPEC/TRACE.tsv` пересобран
+    (`spectrace -write`, 260 строк);
+  - `doc/ai/adr/0041-unified-prompt-panel.md` (новый ADR: единый
+    компонент панели, слот «область редактора», `app.subagent.prompt`
+    без переименования, альтернативы/риски), `doc/ai/adr/README.md`;
+  - `doc/ai/quality/DECISIONS.md`: `D-139`;
+  - `doc/ai/plans/0092.plan-main-prompt-panel.md` (S1 выполнен, S2–S4 в
+    очереди), `doc/ai/plans/README.md`;
+  - `.agents/skills/we-tui-testing/SKILL.md`: диапазон
+    `REQ-TUI-001..042`; `doc/ai/index/{DOCS,PACKAGES}.txt` — `make index`.
+- Проверки: `make trace-check scaffold-check glossary-check
+  docs-i18n-check blanklines-check arch-check code-docrefs man-check
+  commands-check confdocs-check parity idea-check secdev-check sast-gate`
+  — PASS; `go run ./tools/indexmaps -root .` — ok.
+- Остаток: реализация S2–S4 (единый компонент, подсказка `Alt+Down`,
+  unit/tmux `UI-072`, руководства RU/EN/man, `AGENT-LOG`/`STATE` итог).
+  Push не выполнялся (`D-07`).
+
 ## 2026-12-22 [Вт] (AI-ассистент) <session-s4> — TD-028 / план 0090, срез S4: гейт покрытия конфигурации и живая матрица (D-130 §5.4–5.5)
 
 - Объём (только S4; S5–S6 не затрагивались: tmux/PTY/QA-протокол,
