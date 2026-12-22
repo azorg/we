@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -15,6 +16,9 @@ type Skill struct {
 	Description string `json:"description,omitempty"`
 	Content     string `json:"content"`
 	Path        string `json:"path"`
+
+	// DisableModelInvocation excludes the skill from the model prompt catalog.
+	DisableModelInvocation bool `json:"disable-model-invocation,omitempty"`
 }
 
 // Prompt is a loaded markdown prompt template (/name).
@@ -54,6 +58,16 @@ func ParseFrontmatter(text string) (map[string]string, string, error) {
 	return fields, body, nil
 }
 
+// skillDisableModelInvocation parses the disable-model-invocation frontmatter flag.
+func skillDisableModelInvocation(fields map[string]string) bool {
+	v := strings.TrimSpace(fields["disable-model-invocation"])
+	if v == "" {
+		return false
+	}
+	b, err := strconv.ParseBool(v)
+	return err == nil && b
+}
+
 // LoadSkills discovers SKILL.md files under roots/<name>/SKILL.md and
 // root/<name>.md? (skills are directories with SKILL.md). Sorted by name.
 func LoadSkills(roots ...string) []Skill {
@@ -90,7 +104,7 @@ func LoadSkills(roots ...string) []Skill {
 			if content == "" {
 				continue
 			}
-			out = append(out, Skill{Name: name, Description: strings.TrimSpace(fields["description"]), Content: content, Path: path})
+			out = append(out, Skill{Name: name, Description: strings.TrimSpace(fields["description"]), Content: content, Path: path, DisableModelInvocation: skillDisableModelInvocation(fields)})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
@@ -158,7 +172,7 @@ func loadSkillFromFile(path string) (Skill, bool) {
 	if content == "" {
 		return Skill{}, false
 	}
-	return Skill{Name: name, Description: strings.TrimSpace(fields["description"]), Content: content, Path: path}, true
+	return Skill{Name: name, Description: strings.TrimSpace(fields["description"]), Content: content, Path: path, DisableModelInvocation: skillDisableModelInvocation(fields)}, true
 }
 
 // LoadSkillPaths loads explicit skill files or directories (--skill).
@@ -312,6 +326,7 @@ func ValidateSkill(path string) (Skill, []Diagnostic, error) {
 	skill.Name = name
 	skill.Description = desc
 	skill.Content = content
+	skill.DisableModelInvocation = skillDisableModelInvocation(fields)
 	var ds []Diagnostic
 	if name == "" {
 		ds = append(ds, Diagnostic{Field: "name", Message: "name is required"})

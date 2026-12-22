@@ -11,6 +11,7 @@ import "github.com/azorg/we/pkg/ext"
 - [Constants](#constants)
 - [func DescriptionText](#DescriptionText)
 - [func ExpandPrompt](#ExpandPrompt)
+- [func ExtensionEnabled](#ExtensionEnabled)
 - [func GenerateSigningKey](#GenerateSigningKey)
 - [func InspectPack](#InspectPack)
 - [func Install](#Install)
@@ -165,12 +166,24 @@ func DescriptionText(d any) string
 ```
 
 <a name="ExpandPrompt"></a>
-## func [ExpandPrompt](<skills.go#L334-L341>)
+## func [ExpandPrompt](<skills.go#L349-L356>)
 
 ExpandPrompt substitutes $ARGUMENTS and $1..$N placeholders.
 
 ```go
 func ExpandPrompt(content, args string) string
+```
+
+<a name="ExtensionEnabled"></a>
+## func [ExtensionEnabled](<state.go#L152-L171>)
+
+ExtensionEnabled reports the effective enabled state for name with
+config-level enabled/disabled lists merged over persisted state: an entry
+in disabled wins, a non-empty enabled list enables only listed extensions,
+and otherwise the persisted state applies (default true).
+
+```go
+func ExtensionEnabled(dir, name string, enabled, disabled []string) bool
 ```
 
 <a name="GenerateSigningKey"></a>
@@ -260,7 +273,7 @@ func New(baseDir, name, runtime string) (string, error)
 ```
 
 <a name="ParseFrontmatter"></a>
-## func [ParseFrontmatter](<skills.go#L29-L55>)
+## func [ParseFrontmatter](<skills.go#L33-L59>)
 
 ParseFrontmatter splits optional YAML-like frontmatter (--- ... ---) from
 markdown content and returns simple key:value fields.
@@ -279,7 +292,7 @@ func PublicKeyFingerprint(pub ed25519.PublicKey) string
 ```
 
 <a name="ResolveSkillFile"></a>
-## func [ResolveSkillFile](<skills.go#L282-L287>)
+## func [ResolveSkillFile](<skills.go#L296-L301>)
 
 ResolveSkillFile returns the SKILL.md file for a skill directory or the
 given file path unchanged.
@@ -326,7 +339,7 @@ func StatePath(dir string) string
 ```
 
 <a name="Uninstall"></a>
-## func [Uninstall](<state.go#L150-L187>)
+## func [Uninstall](<state.go#L175-L212>)
 
 Uninstall removes an installed extension directory under root after
 validating its name and manifest. It refuses symlinks and paths outside root.
@@ -345,7 +358,7 @@ func ValidateName(name string) error
 ```
 
 <a name="ValidateSkill"></a>
-## func [ValidateSkill](<skills.go#L292-L331>)
+## func [ValidateSkill](<skills.go#L306-L346>)
 
 ValidateSkill validates one SKILL.md file or skill directory: YAML
 frontmatter with a valid name and description plus a non-empty Markdown
@@ -548,7 +561,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L1588-L1595>)
+### func (*LuaRuntime) [Close](<lua.go#L1591-L1598>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -557,7 +570,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L1530-L1551>)
+### func (*LuaRuntime) [Event](<lua.go#L1533-L1554>)
 
 Event invokes registered event handlers and event(name, payload) if present.
 Handler errors are collected without preventing remaining handlers from running.
@@ -567,7 +580,7 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
 ```
 
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L1468-L1526>)
+### func (*LuaRuntime) [Invoke](<lua.go#L1471-L1529>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -576,7 +589,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L1565-L1569>)
+### func (*LuaRuntime) [Logs](<lua.go#L1568-L1572>)
 
 Logs returns retained extension log lines.
 
@@ -585,7 +598,7 @@ func (r *LuaRuntime) Logs() []string
 ```
 
 <a name="LuaRuntime.Register"></a>
-### func (*LuaRuntime) [Register](<lua.go#L1428-L1465>)
+### func (*LuaRuntime) [Register](<lua.go#L1431-L1468>)
 
 Register calls the script's register() function if present and merges
 registrations collected via global register* helpers.
@@ -595,7 +608,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L1554-L1562>)
+### func (*LuaRuntime) [Reload](<lua.go#L1557-L1565>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -604,7 +617,7 @@ func (r *LuaRuntime) Reload(ctx context.Context) error
 ```
 
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L1572-L1585>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L1575-L1588>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 
@@ -691,7 +704,7 @@ type PackMeta struct {
 ```
 
 <a name="Prompt"></a>
-## type [Prompt](<skills.go#L21-L25>)
+## type [Prompt](<skills.go#L25-L29>)
 
 Prompt is a loaded markdown prompt template (/name).
 
@@ -704,7 +717,7 @@ type Prompt struct {
 ```
 
 <a name="LoadPromptPaths"></a>
-### func [LoadPromptPaths](<skills.go#L238-L278>)
+### func [LoadPromptPaths](<skills.go#L252-L292>)
 
 LoadPromptPaths loads explicit prompt template files or directories
 (--prompt-template). Directories contribute their direct markdown files.
@@ -714,7 +727,7 @@ func LoadPromptPaths(paths ...string) []Prompt
 ```
 
 <a name="LoadPrompts"></a>
-### func [LoadPrompts](<skills.go#L101-L139>)
+### func [LoadPrompts](<skills.go#L115-L153>)
 
 LoadPrompts discovers markdown prompt templates under roots/*.md.
 
@@ -896,7 +909,7 @@ func (e *RuntimeUnavailableError) Error() string
 ```
 
 <a name="Skill"></a>
-## type [Skill](<skills.go#L13-L18>)
+## type [Skill](<skills.go#L14-L22>)
 
 Skill is a loaded SKILL.md resource.
 
@@ -906,11 +919,14 @@ type Skill struct {
 	Description string `json:"description,omitempty"`
 	Content     string `json:"content"`
 	Path        string `json:"path"`
+
+	// DisableModelInvocation excludes the skill from the model prompt catalog.
+	DisableModelInvocation bool `json:"disable-model-invocation,omitempty"`
 }
 ```
 
 <a name="LoadSkillPaths"></a>
-### func [LoadSkillPaths](<skills.go#L167-L216>)
+### func [LoadSkillPaths](<skills.go#L181-L230>)
 
 LoadSkillPaths loads explicit skill files or directories (--skill).
 A path may be a markdown skill file, a directory containing SKILL.md, or a
@@ -921,7 +937,7 @@ func LoadSkillPaths(paths ...string) []Skill
 ```
 
 <a name="LoadSkills"></a>
-### func [LoadSkills](<skills.go#L59-L98>)
+### func [LoadSkills](<skills.go#L73-L112>)
 
 LoadSkills discovers SKILL.md files under roots/<name>/SKILL.md and
 root/<name>.md? (skills are directories with SKILL.md). Sorted by name.

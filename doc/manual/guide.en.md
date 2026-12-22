@@ -1055,6 +1055,55 @@ we idx check
 we idx mcp
 ```
 
+### Connecting other agents (opencode, pi, codewhale)
+
+There is one bridge — `we idx mcp`; it lives in the agent configuration
+(MCP stdio, no ports, no server installed into the project):
+
+- **opencode** — `~/.config/opencode/opencode.jsonc`, branch `mcp.servers`
+  (`opencode mcp add weidx --global -- we idx mcp`):
+
+```jsonc
+"mcp": { "servers": { "weidx": { "type": "local", "command": ["/path/to/we", "idx", "mcp"] } } }
+```
+
+- **pi** — `~/.pi/agent/mcp.json` (global) or `.pi/mcp.json` in a trusted
+  project; tools appear as `mcp__weidx__<tool>`, check with `pi mcp list`:
+
+```json
+{"mcpServers":{"weidx":{"command":"/path/to/we","args":["idx","mcp"]}}}
+```
+
+- **codewhale** — `~/.codewhale/mcp.json` (global) or `.codewhale/mcp.json` in
+  the project; check with `codewhale mcp tools weidx`:
+
+```json
+{"mcpServers":{"weidx":{"command":"/path/to/we","args":["idx","mcp"]}}}
+```
+
+- **CLI baseline** (no MCP, no agent configuration) — the same queries in a
+  shell: `we idx search <text>`, `we idx sym <name>`, `we idx refs <name>`,
+  `we idx file <path>`, `we idx map [filter]`, `we idx docs [filter]`,
+  `we idx stats`; `we idx check` reports cache freshness (exit 1 — the cache
+  is missing or stale; the next query rebuilds it automatically).
+
+### Repository navigation (template for the project `AGENTS.md` section)
+
+```markdown
+## Repository navigation
+
+- "Where is this / who calls it" — use the `we` index first, then `grep`/`find`:
+  1. `we idx search "<text>"` — declarations and documents;
+  2. `we idx sym <name>` / `we idx refs <name>` — declaration and mentions;
+  3. `we idx file <path>`, `we idx map [filter]`, `we idx docs [filter]`,
+     `we idx stats` — file, package map, documents, cache state.
+- MCP `weidx` is connected — the same actions as tools `search`, `symbol`,
+  `refs`, `file`, `map`, `docs`, `stats` (for example `mcp__weidx__symbol`):
+  call them, not only the CLI.
+- `we idx check` — cache freshness; the cache refreshes itself before a query.
+  Cite `file:line` in the answer; `grep`/`find`/full reads are the fallback.
+```
+
 ## Help and man pages
 
 ```bash

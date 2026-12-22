@@ -1167,6 +1167,56 @@ we idx check
 we idx mcp
 ```
 
+### Подключение других агентов (opencode, pi, codewhale)
+
+Мост один — `we idx mcp`; настраивается в конфигурации агента (MCP stdio,
+без портов и без установки сервера в проект):
+
+- **opencode** — `~/.config/opencode/opencode.jsonc`, ветка `mcp.servers`
+  (`opencode mcp add weidx --global -- we idx mcp`):
+
+```jsonc
+"mcp": { "servers": { "weidx": { "type": "local", "command": ["/path/to/we", "idx", "mcp"] } } }
+```
+
+- **pi** — `~/.pi/agent/mcp.json` (глобально) или `.pi/mcp.json` в доверенном
+  проекте; инструменты видны как `mcp__weidx__<tool>`, проверка — `pi mcp list`:
+
+```json
+{"mcpServers":{"weidx":{"command":"/path/to/we","args":["idx","mcp"]}}}
+```
+
+- **codewhale** — `~/.codewhale/mcp.json` (глобально) или `.codewhale/mcp.json`
+  в проекте; проверка — `codewhale mcp tools weidx`:
+
+```json
+{"mcpServers":{"weidx":{"command":"/path/to/we","args":["idx","mcp"]}}}
+```
+
+- **CLI-baseline** (без MCP и настройки агента) — те же запросы в shell:
+  `we idx search <text>`, `we idx sym <name>`, `we idx refs <name>`,
+  `we idx file <path>`, `we idx map [filter]`, `we idx docs [filter]`,
+  `we idx stats`; `we idx check` — свежесть кэша (код 1 — кэша нет или он
+  устарел; следующий запрос пересоберёт его сам).
+
+### Навигация по репозиторию (шаблон раздела `AGENTS.md` проекта)
+
+```markdown
+## Навигация по репозиторию
+
+- «Где это / кто вызывает» — сначала индекс `we`, потом `grep`/`find`:
+  1. `we idx search "<текст>"` — объявления и документы;
+  2. `we idx sym <имя>` / `we idx refs <имя>` — объявление и упоминания;
+  3. `we idx file <путь>`, `we idx map [фильтр]`, `we idx docs [фильтр]`,
+     `we idx stats` — файл, карта пакетов, документы, состояние кэша.
+- MCP `weidx` подключён — те же действия инструментами `search`, `symbol`,
+  `refs`, `file`, `map`, `docs`, `stats` (например `mcp__weidx__symbol`):
+  вызывать их, а не только CLI.
+- `we idx check` — свежесть кэша; сам кэш обновляется перед запросом.
+  В ответе указывать `файл:строка`; `grep`/`find`/чтение целиком — запасной
+  путь.
+```
+
 ## Справка и man
 
 ```bash

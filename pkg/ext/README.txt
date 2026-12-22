@@ -45,6 +45,12 @@ func DescriptionText(d any) string
 func ExpandPrompt(content, args string) string
     ExpandPrompt substitutes $ARGUMENTS and $1..$N placeholders.
 
+func ExtensionEnabled(dir, name string, enabled, disabled []string) bool
+    ExtensionEnabled reports the effective enabled state for name with
+    config-level enabled/disabled lists merged over persisted state: an entry
+    in disabled wins, a non-empty enabled list enables only listed extensions,
+    and otherwise the persisted state applies (default true).
+
 func GenerateSigningKey() (privPEM, pubPEM []byte, fingerprint string, err error)
     GenerateSigningKey creates an Ed25519 private/public key pair in PEM form
     and returns the SHA-256 fingerprint of the public key.
@@ -393,6 +399,9 @@ type Skill struct {
 	Description string `json:"description,omitempty"`
 	Content     string `json:"content"`
 	Path        string `json:"path"`
+
+	// DisableModelInvocation excludes the skill from the model prompt catalog.
+	DisableModelInvocation bool `json:"disable-model-invocation,omitempty"`
 }
     Skill is a loaded SKILL.md resource.
 
