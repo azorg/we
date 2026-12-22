@@ -2,6 +2,44 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — TD-017 закрыт: redaction-сессия 3b и отчёт бенчмарк-протокола (план 0087)
+
+- Запрос/задача: закрыть `TD-017` (план `0087`, Фаза 3b redaction-сессия и
+  Фаза 4 отчёт) по уже выполненной оркестратором серии; числа
+  авторитетные, не пересчитывались.
+- Харнесс `scripts/bench-agents-suite.py` расширен опциями
+  `--we-agent-dir` и `--we-redaction-policy` (пишутся в `meta.json`);
+  на вариант — изолированный `WE_AGENT_DIR` в `/tmp/we-redaction-bench/
+  {send,mask,ask}` (`config.yaml` с `redaction.policy`, копия
+  `models.yaml`, симлинк на `auth.yaml`).
+- Redaction-сессия 3b: 45 прогонов `we` (5 задач × 3 повтора × 3 политики
+  `send`/`mask`/`ask`); `send` 15/15 PASS, `mask` 15/15 PASS, `ask`
+  10/15 PASS (`rc=0` 8/15; 7 обрывов fail-closed: `PATH` 4, `USER` 3).
+- Находки: ложные срабатывания redaction — `PATH` (JSON-экранированные
+  `\word\word`), `USER` (`@dataclass`), `GEO` (пары десятичных дробей);
+  заведён BUG `0075` (`doc/ai/bugs/0075.redaction-path-user-geo-false-positives.md`).
+- Остаток TD-018/S4 закрыт: A/B агента `we` (встроенный инструмент
+  `idx` с инструкцией `AGENTS.md` против grep-базы, пилот `cterm`,
+  3 вопроса × 3 повтора × 2 варианта = 18 прогонов): A 9/9 (по 1 вызову
+  `idx`), B 8/9 (q2 r2 — строка комментария вместо объявления); шаги
+  2.44±0.53 против 2.33±0.50, трафик 94 336 Б против 19 463 Б
+  (`AGENTS.md` 34 КБ) — выигрыш в точности, не в шагах/трафике; протокол
+  `doc/ai/qa/0055.workspace-index.md` §9, план `0088` S4 обновлён.
+- Документы: протокол `doc/ai/qa/0043.agent-benchmark-protocol.md` — §9
+  (redaction-сессия: методика, результаты, наблюдения, выводы), §4.8 и
+  §7.5 актуализированы, статус ГОТОВ; план `0087` — ВЫПОЛНЕНО;
+  `doc/ai/plans/README.md` — строка 0087; протокол
+  `doc/ai/qa/0055.workspace-index.md` §9 и план `0088`
+  (S4/README) — A/B агента `we`; `doc/ai/debt/TECH-DEBT.md` —
+  TD-017 ЗАКРЫТ (доказательство, журнал), сводка пересчитана
+  `debt_check.py --update` (активный 10: ОТКРЫТ 9, В РАБОТЕ 0,
+  ЗАБЛОКИРОВАН 1); `doc/ai/STATE.md` и `TODO.md` обновлены.
+- Проверки: `make blanklines-check docs-i18n-check trace-check
+  confdocs-check code-docrefs man-check readme-check commands-check
+  command-map-check parity` — PASS; `debt_check.py --check` — ожидаемый
+  красный флаг `DB-04` (`TD-024` заблокирован; активный долг 10 > 3).
+- Push: не выполнялся (оркестратор, D-07).
+
 ## 2026-12-22 [Вт] (AI-ассистент) <glossary-tui-areas> — глоссарий: термины «транскрипт», «редактор», «футер»
 
 - Запрос Автора: проверить, входит ли «транскрипт» в глоссарий, и

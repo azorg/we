@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 11 (ОТКРЫТ 9, В РАБОТЕ 1, ЗАБЛОКИРОВАН 1)
-Не активный: 18 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 18, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-017, TD-023, TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
-Красный флаг: ДА — TD-024 заблокирован; активный долг 11 > 3
+Активный долг: 10 (ОТКРЫТ 9, В РАБОТЕ 0, ЗАБЛОКИРОВАН 1)
+Не активный: 19 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 19, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-023, TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
+Красный флаг: ДА — TD-024 заблокирован; активный долг 10 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -258,7 +258,7 @@
 
 ### TD-017
 - Приоритет: P2
-- Статус: В РАБОТЕ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-22
 - Тема: Не завершён бенчмарк-протокол агентов `we`/`pi`/`opencode`/`codewhale` (план 0087, фазы 2–4)
 - Пакеты: `bench/`, `scripts/bench-agents-suite.py`, `doc/ai/qa/0043.agent-benchmark-protocol.md`, `doc/ai/plans/0087.plan-agent-benchmark-protocol.md`
 - Источник: `doc/ai/plans/0087.plan-agent-benchmark-protocol.md`; `doc/ai/research/0018.agent-benchmark-dataset-survey.md`; `doc/ai/qa/0043.agent-benchmark-protocol.md`
@@ -267,7 +267,8 @@
 - Решение/объём: завершить фазы 2–4 плана 0087: задачи/харнесс/протокол, пилот, 60 прогонов, redaction-сессия, сводные таблицы mean±СКО, выводы, `AGENT-LOG`/`STATE`, коммит; артефакты в `build/`/протокол
 - План/баг: `doc/ai/plans/0087.plan-agent-benchmark-protocol.md`
 - Пересмотр: 2027-01-20
-- Обновлено: 2026-12-21
+- Обновлено: 2026-12-22
+- Доказательство: фазы 2–4 плана 0087 выполнены; серия main (60 прогонов) и redaction-сессия 3b (45 прогонов: send/mask/ask) — протокол doc/ai/qa/0043 §6 и §9; артефакты build/bench-suite/20261222T*-redaction-{send,mask,ask}; ложные срабатывания redaction заведены как BUG 0075; остаток TD-018/S4 (A/B агента `we` с инструментом `idx` против grep-базы) выполнен 2026-12-22 — протокол doc/ai/qa/0055.workspace-index.md §9 (A 9/9, B 8/9; выигрыш в точности, не в шагах/трафике); план 0087 — ВЫПОЛНЕНО
 - Ссылки: `doc/ai/qa/0043.agent-benchmark-protocol.md`, `doc/ai/research/0018.agent-benchmark-dataset-survey.md`
 - Остаток TD-018/S4 (2026-12-21): A/B-замер агента с встроенным индексом `idx`/`we idx` против grep-базы (меньше шагов/токенов при том же PASS) не выполнялся — ждёт готовности харнесса/серии плана 0087; замеры индекса без агента — `doc/ai/qa/0055.workspace-index.md`
 
@@ -469,3 +470,4 @@
 
 2026-12-21: TD-016 — ЗАКРЫТ: остаток `DISC-12..17` (план 0083, S1/S3) закрыт — глаголы `get`/`set` не в грамматике и не предлагаются completion (`W-REQ-07`/`W-INV-01`; `DISC-12/13` — PASS с регресс-тестами), голые формы открывают выбор/ввод: `/config unset` — выбор сбрасываемых листьев `config.yaml` (completion только листья, `config.ConfigOptionKeys`), `/auth set|login` — выбор провайдера + скрытый ввод, `/mcp add` — ввод имени и endpoint, `/mcp edit|remove` — выбор сервера, `/permissions allow|deny` — выбор инструмента, `/permissions revoke` — выбор существующего правила; `Esc` отменяет без записи; `internal/tui/command_picker.go`, `internal/tui/config_menu.go`, `internal/config/source.go`; unit `TestFileCommandCompletionNeverOffersGetSetVerbs`, `TestConfigUnsetPickerInteractive`, `TestConfigUnsetPickerLineMode`, `TestConfigUnsetCompletionOnlyUnsettableLeaves`, `TestAuthProviderPickerInteractive`, `TestMCPOperationPickersInteractive`, `TestPermissionOperationPickersInteractive` (падают ДО, проходят ПОСЛЕ); tmux `UI-068` (59/59 PASS); матрица `TUI-DISCOVERABILITY-MATRIX.tsv` `DISC-01..18` PASS; `REQ-TUI-037` — PASS (TRACE/EVIDENCE); manual RU/EN, FAQ, SPEC-T §5.3b; протокол `doc/ai/qa/0054.tui-discoverability-disc12-17.md`.
 2026-12-22: TD-019 — ЗАКРЫТ: план 0089 S4–S5 выполнен — руководство RU/EN (подключение opencode/pi/codewhale и шаблон «Навигация по репозиторию»), шаблон `ai-rnd/templates/NAVIGATION.md` (+ Makefile/REGULATION/DOCS-INVENTORY), разделы «Навигация по репозиторию» в `AGENTS.md` пилотов cterm/cnet/clear-ssh/xlog/aurora-ns220; adoption 3/3 (pi/opencode/codewhale — ≥1 вызов индекса через MCP, ответы верны), A/B на pi (3 вопроса × 3 варианта): с индексом меньше шагов и точнее, но больше токенов (n=1, зафиксировано как вывод); протокол `doc/ai/qa/0057.index-other-agents.md`, артефакты `build/debt/td019-live/`.
+2026-12-22: TD-017 — ЗАКРЫТ по итогам redaction-сессии 3b и Фазы 4 плана 0087 (протокол qa/0043 §9; 45 прогонов send/mask/ask; найдены ложные срабатывания redaction — BUG 0075).
