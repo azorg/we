@@ -12,7 +12,9 @@ It handles rendered CSI and OSC sequences; it does not sanitize untrusted input.
 ## Index
 
 - [func EscapeLen](#EscapeLen)
+- [func Following](#Following)
 - [func Next](#Next)
+- [func Previous](#Previous)
 - [func RuneIndex](#RuneIndex)
 - [func RuneWidth](#RuneWidth)
 - [func Truncate](#Truncate)
@@ -29,6 +31,15 @@ at i, or zero when no complete sequence starts there.
 func EscapeLen(s string, i int) int
 ```
 
+<a name="Following"></a>
+## func [Following](<width.go#L150-L165>)
+
+Following returns the next grapheme boundary from a rune cursor.
+
+```go
+func Following(rs []rune, pos int) int
+```
+
 <a name="Next"></a>
 ## func [Next](<width.go#L50>)
 
@@ -36,6 +47,16 @@ Next returns the byte length and width of the first plain grapheme.
 
 ```go
 func Next(s string) (int, int)
+```
+
+<a name="Previous"></a>
+## func [Previous](<width.go#L125-L147>)
+
+Previous returns the start of the grapheme preceding a rune cursor.
+Only the current logical line can affect a grapheme boundary.
+
+```go
+func Previous(rs []rune, pos int) int
 ```
 
 <a name="RuneIndex"></a>

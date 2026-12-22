@@ -30,8 +30,8 @@
 
 | Модуль | Версия | Что берём | Зачем | Где |
 |---|---|---|---|---|
-| `github.com/clipperhouse/displaywidth` | v0.11.0 | MIT, измерение графем | единая геометрия терминала, ADR-0049 | `internal/linewrap`, `pkg/textwidth` |
-| `github.com/clipperhouse/uax14` | v0.1.0 | MIT, UAX #14 | границы переносов без словарей, ADR-0049 | `internal/linewrap` |
+| `github.com/clipperhouse/displaywidth` | v0.11.0 | MIT, измерение графем | единая геометрия терминала, ADR-0050 | `internal/linewrap`, `pkg/textwidth` |
+| `github.com/clipperhouse/uax14` | v0.1.0 | MIT, UAX #14 | границы переносов без словарей, ADR-0050 | `internal/linewrap` |
 | `github.com/clipperhouse/uax29/v2` | v2.7.0 | MIT, UAX #29 | косвенная (displaywidth) | — |
 | `github.com/azorg/xlog` | v1.5.0 | логгер/ротация | штатный логгер (`D-12`) | `internal/log` |
 | `github.com/azorg/cterm` | v0.0.6 | `pkg/yconf` (YAML/JSON с комментариями/миграцией) | конфигурация (`D-12`) | `internal/config` |

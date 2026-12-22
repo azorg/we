@@ -14,6 +14,7 @@ import (
 
 	"github.com/azorg/we/internal/linewrap"
 	"github.com/azorg/we/pkg/markdown"
+	"github.com/azorg/we/pkg/textwidth"
 )
 
 type completionItem struct {
@@ -481,14 +482,6 @@ func (s *session) acceptCompletion(items []completionItem) bool {
 	return true
 }
 
-func displayWidthRune(r rune) int {
-	w := markdown.RuneWidth(r)
-	if w < 0 {
-		return 0
-	}
-	return w
-}
-
 // editorVisualRow is one visual (soft-wrapped) row of the editor buffer.
 // start and end are rune indices into the buffer; end excludes a hard line
 // break ('\n'), so rows of the same logical line share a boundary while rows
@@ -561,20 +554,7 @@ func editorRowMaxVisualCol(input []rune, rows []editorVisualRow, i int) int {
 
 // editorRuneIndexAtVisualCol maps a visual column to a rune offset within rs,
 // never splitting a wide rune and clamping to the end of the slice.
-func editorRuneIndexAtVisualCol(rs []rune, col int) int {
-	if col <= 0 {
-		return 0
-	}
-	w := 0
-	for i, r := range rs {
-		rw := displayWidthRune(r)
-		if w+rw > col {
-			return i
-		}
-		w += rw
-	}
-	return len(rs)
-}
+func editorRuneIndexAtVisualCol(rs []rune, col int) int { return textwidth.RuneIndex(string(rs), col) }
 
 // editorCursorLayout maps the cursor to its visual position: the visual row
 // index (0-based) and the visual column on that row. The wrap width already

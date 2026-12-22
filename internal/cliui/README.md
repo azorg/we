@@ -126,7 +126,7 @@ func ReadByteTimeout(in *bufio.Reader, fd uintptr, timeout time.Duration) (byte,
 ```
 
 <a name="ReadInteractiveLine"></a>
-## func [ReadInteractiveLine](<lineedit.go#L273-L335>)
+## func [ReadInteractiveLine](<lineedit.go#L276-L338>)
 
 ReadInteractiveLine reads one line using a raw terminal line editor with
 cursor movement, history, TAB completion and Ctrl+C cancellation. On
@@ -282,7 +282,7 @@ func (h *History) Reset()
 ```
 
 <a name="LineCompleter"></a>
-## type [LineCompleter](<lineedit.go#L21>)
+## type [LineCompleter](<lineedit.go#L23>)
 
 LineCompleter completes the current input line at the rune cursor position.
 It returns the updated line, cursor and whether a completion was applied.

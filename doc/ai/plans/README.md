@@ -71,6 +71,6 @@
 | 0099 | `0099.plan-open16-terminal-rich.md` | Терминальные rich-возможности TUI: inline-изображения Kitty/iTerm2 (S1), Unicode-рендер LaTeX (S2), порт `lovely-mermaid` в `pkg/mermaid` (S3) — закрытие `OPEN-16` в 0.0.1 (WE-0105; `D-148`) | ВЫПОЛНЕНО (S1–S3) | 2026-12-22 |
 | 0100 | `0100.plan-native-clipboard.md` | Буфер обмена без обязательных утилит (D-149) | РЕАЛИЗОВАН (DB-04) | 2026-12-22 |
 | 0101 | [0101.plan-lua-api.md](0101.plan-lua-api.md) | Lua API, todo и plan-mode (D-157) | В РАБОТЕ | 2026-12-22 |
-| 0102 | [0102.plan-textwidth.md](0102.plan-textwidth.md) | Геометрия терминала, ADR-0049 | В РАБОТЕ | 2026-12-22 |
+| 0102 | [0102.plan-textwidth.md](0102.plan-textwidth.md) | Геометрия терминала, ADR-0050 | В РАБОТЕ | 2026-12-22 |
 
 Файлы 0016–0048 заведены в каталоге `doc/ai/plans/` (история — git и `AGENT-LOG.md`).

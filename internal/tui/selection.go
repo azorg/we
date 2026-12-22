@@ -6,7 +6,7 @@ import (
 	"context"
 	"strings"
 
-	"github.com/azorg/we/pkg/markdown"
+	"github.com/azorg/we/pkg/textwidth"
 )
 
 type textSelection struct {
@@ -102,73 +102,38 @@ func (s *session) selectedText() string {
 	}
 	var parts []string
 	for line := l1; line <= l2; line++ {
-		runes := visibleLineRunes(s.renderedAll[line])
-		start, end := 0, len(runes)
-		if line == l1 && c1 > start {
-			start = c1
-		}
-		if line == l2 && c2 < end {
-			end = c2 + 1
-		}
-		if start < 0 {
-			start = 0
-		}
-		if end > len(runes) {
-			end = len(runes)
-		}
-		if start <= end && start < len(runes) {
-			if start == 0 && line == l1 && c1 == 0 {
-				parts = append(parts, strings.TrimRight(string(runes[:end]), " "))
-			} else {
-				parts = append(parts, strings.TrimRight(string(runes[start:end]), " "))
+		var part strings.Builder
+		col := 0
+		for text := s.renderedAll[line]; len(text) > 0; {
+			if n := textwidth.EscapeLen(text, 0); n > 0 {
+				text = text[n:]
+				continue
 			}
+			n, w := textwidth.Next(text)
+			if (line != l1 || col+w > c1) && (line != l2 || col <= c2) {
+				part.WriteString(text[:n])
+			}
+			col += w
+			text = text[n:]
 		}
-		if line == l2 {
-			break
-		}
+		parts = append(parts, strings.TrimRight(part.String(), " "))
 	}
 	return strings.TrimRight(strings.Join(parts, "\n"), "\n ")
 }
 
 func visibleLineRunes(s string) []rune {
-	var out []rune
-	for i := 0; i < len(s); {
-		if s[i] == 0x1b {
-			if i+1 < len(s) && s[i+1] == '[' {
-				j := i + 2
-				for j < len(s) && !(s[j] >= 0x40 && s[j] <= 0x7e) {
-					j++
-				}
-				if j < len(s) {
-					i = j + 1
-					continue
-				}
-			}
-			if i+1 < len(s) && s[i+1] == ']' {
-				end := -1
-				for j := i + 2; j < len(s); j++ {
-					if s[j] == 0x07 {
-						end = j + 1
-						break
-					}
-					if s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\' {
-						end = j + 2
-						break
-					}
-				}
-				if end >= 0 {
-					i = end
-					continue
-				}
-			}
-			i++
+	var b strings.Builder
+	for len(s) > 0 {
+		if n := textwidth.EscapeLen(s, 0); n > 0 {
+			s = s[n:]
 			continue
 		}
-		r := []rune(s[i:])[0]
-		out = append(out, r)
-		i += len(string(r))
+		if s[0] != 27 {
+			b.WriteByte(s[0])
+		}
+		s = s[1:]
 	}
-	return out
+	return []rune(b.String())
 }
 
 // linkAt returns the OSC 8 URL covering visible column col (1-based) in line.
@@ -179,48 +144,24 @@ func linkAt(line string, col int) string {
 	visible := 0
 	current := ""
 	for i := 0; i < len(line); {
-		if i+1 < len(line) && line[i] == 0x1b && line[i+1] == ']' {
-			next := -1
-			for j := i + 2; j < len(line); j++ {
-				if line[j] == 0x07 {
-					body := line[i+2 : j]
-					if strings.HasPrefix(body, "8;;") {
-						current = strings.TrimPrefix(body, "8;;")
-					}
-					next = j + 1
-					break
+		if n := textwidth.EscapeLen(line, i); n > 0 {
+			seq := line[i : i+n]
+			if strings.HasPrefix(seq, string(rune(27))+"]8;;") {
+				end := len(seq) - 1
+				if seq[end] != 7 {
+					end--
 				}
-				if line[j] == 0x1b && j+1 < len(line) && line[j+1] == '\\' {
-					body := line[i+2 : j]
-					if strings.HasPrefix(body, "8;;") {
-						current = strings.TrimPrefix(body, "8;;")
-					}
-					next = j + 2
-					break
-				}
+				current = seq[5:end]
 			}
-			if next >= 0 {
-				i = next
-				continue
-			}
+			i += n
+			continue
 		}
-		if i+1 < len(line) && line[i] == 0x1b && line[i+1] == '[' {
-			j := i + 2
-			for j < len(line) && !(line[j] >= 0x40 && line[j] <= 0x7e) {
-				j++
-			}
-			if j < len(line) {
-				i = j + 1
-				continue
-			}
-		}
-		r := []rune(line[i:])[0]
-		w := markdown.RuneWidth(r)
+		n, w := textwidth.Next(line[i:])
 		if col > visible && col <= visible+w {
 			return current
 		}
 		visible += w
-		i += len(string(r))
+		i += n
 	}
 	return ""
 }
@@ -241,23 +182,6 @@ func (s *session) copyToClipboardResult(text string) (clipboardCopyResult, error
 	return copyToSystemClipboard(context.Background(), s.clipboardEnv(), text, s.emitOSC52)
 }
 
-func (s *session) selectedAt(line, col int) bool {
-	l1, c1, l2, c2, ok := s.selectionRange()
-	if !ok {
-		return false
-	}
-	if line < l1 || line > l2 {
-		return false
-	}
-	if line == l1 && col < c1 {
-		return false
-	}
-	if line == l2 && col > c2 {
-		return false
-	}
-	return true
-}
-
 // highlightSelectionLine reverses the selected visible columns on a rendered
 // transcript row while preserving ANSI SGR/OSC sequences.
 func (s *session) highlightSelectionLine(line string, lineIndex int) string {
@@ -269,20 +193,13 @@ func (s *session) highlightSelectionLine(line string, lineIndex int) string {
 	vis := 0
 	selected := false
 	for i := 0; i < len(line); {
-		if skip := ansiSequenceLen(line, i); skip > 0 {
+		if skip := textwidth.EscapeLen(line, i); skip > 0 {
 			b.WriteString(line[i : i+skip])
 			i += skip
 			continue
 		}
-		r := []rune(line[i:])[0]
-		w := markdown.RuneWidth(r)
-		want := s.selectedAt(lineIndex, vis)
-		if lineIndex == l1 && vis < c1 {
-			want = false
-		}
-		if lineIndex == l2 && vis > c2 {
-			want = false
-		}
+		n, w := textwidth.Next(line[i:])
+		want := (lineIndex != l1 || vis+w > c1) && (lineIndex != l2 || vis <= c2)
 		if want && !selected {
 			b.WriteString("\x1b[7m")
 			selected = true
@@ -291,40 +208,14 @@ func (s *session) highlightSelectionLine(line string, lineIndex int) string {
 			b.WriteString("\x1b[27m")
 			selected = false
 		}
-		b.WriteRune(r)
+		b.WriteString(line[i : i+n])
 		vis += w
-		i += len(string(r))
+		i += n
 	}
 	if selected {
 		b.WriteString("\x1b[27m")
 	}
 	return b.String()
-}
-
-func ansiSequenceLen(s string, i int) int {
-	if i+1 >= len(s) || s[i] != 0x1b {
-		return 0
-	}
-	if s[i+1] == '[' {
-		j := i + 2
-		for j < len(s) {
-			if s[j] >= 0x40 && s[j] <= 0x7e {
-				return j - i + 1
-			}
-			j++
-		}
-	}
-	if s[i+1] == ']' {
-		for j := i + 2; j < len(s); j++ {
-			if s[j] == 0x07 {
-				return j - i + 1
-			}
-			if s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\' {
-				return j - i + 2
-			}
-		}
-	}
-	return 0
 }
 
 func base64Encode(data []byte) string {

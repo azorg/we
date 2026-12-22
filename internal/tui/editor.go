@@ -16,6 +16,7 @@ import (
 	"github.com/azorg/we/internal/cliui"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/pkg/textwidth"
 )
 
 var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
@@ -447,55 +448,9 @@ func (s *session) insertText(text string) {
 	s.cursor += len(rs)
 }
 
-func isGraphemeExtend(r rune) bool {
-	if unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r) {
-		return true
-	}
-	if r == 0x200d || (r >= 0xfe00 && r <= 0xfe0f) || (r >= 0x1f3fb && r <= 0x1f3ff) {
-		return true
-	}
-	return false
-}
+func prevGrapheme(rs []rune, pos int) int { return textwidth.Previous(rs, pos) }
 
-func prevGrapheme(rs []rune, pos int) int {
-	if pos <= 0 {
-		return 0
-	}
-	if pos > len(rs) {
-		pos = len(rs)
-	}
-	i := pos - 1
-	for i > 0 {
-		if isGraphemeExtend(rs[i]) || rs[i] == 0x200d {
-			i--
-			continue
-		}
-		if rs[i-1] == 0x200d {
-			i--
-			continue
-		}
-		break
-	}
-	return i
-}
-
-func nextGrapheme(rs []rune, pos int) int {
-	if pos >= len(rs) {
-		return len(rs)
-	}
-	if pos < 0 {
-		pos = 0
-	}
-	i := pos + 1
-	for i < len(rs) {
-		if isGraphemeExtend(rs[i]) || rs[i] == 0x200d || rs[i-1] == 0x200d {
-			i++
-			continue
-		}
-		break
-	}
-	return i
-}
+func nextGrapheme(rs []rune, pos int) int { return textwidth.Following(rs, pos) }
 
 func (s *session) deleteBack() {
 	if s.cursor <= 0 {
@@ -2187,14 +2142,10 @@ func (s *session) pickerPanelLines(cols, rows int) []string {
 }
 
 func markdownTruncatePlain(s string, width int) string {
-	if width <= 0 || len([]rune(s)) <= width {
+	if width <= 0 {
 		return s
 	}
-	r := []rune(s)
-	if width <= 1 {
-		return "…"
-	}
-	return string(r[:width-1]) + "…"
+	return truncateWithEllipsis(s, width)
 }
 
 func (s *session) selectPickerIndex(idx int) string {

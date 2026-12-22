@@ -9,8 +9,15 @@ func EscapeLen(s string, i int) int
     EscapeLen returns the byte length of a CSI or OSC escape sequence starting
     at i, or zero when no complete sequence starts there.
 
+func Following(rs []rune, pos int) int
+    Following returns the next grapheme boundary from a rune cursor.
+
 func Next(s string) (int, int)
     Next returns the byte length and width of the first plain grapheme.
+
+func Previous(rs []rune, pos int) int
+    Previous returns the start of the grapheme preceding a rune cursor. Only the
+    current logical line can affect a grapheme boundary.
 
 func RuneIndex(s string, col int) int
     RuneIndex maps a zero-based column in plain text to a rune offset, rounding

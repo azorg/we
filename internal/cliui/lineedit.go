@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/azorg/we/pkg/textwidth"
 )
 
 // ErrInterrupted is returned when line input is cancelled with Ctrl+C.
@@ -45,7 +47,7 @@ func (e *lineEditor) widthCols() int {
 }
 
 func (e *lineEditor) cellWidth(s string) int {
-	return utf8.RuneCountInString(s)
+	return textwidth.Width(s)
 }
 
 func (e *lineEditor) cursorCells() int {
@@ -141,15 +143,16 @@ func (e *lineEditor) backspace() {
 	if e.cursor > len(e.buf) {
 		e.cursor = len(e.buf)
 	}
-	e.buf = append(e.buf[:e.cursor-1], e.buf[e.cursor:]...)
-	e.cursor--
+	start := textwidth.Previous(e.buf, e.cursor)
+	e.buf = append(e.buf[:start], e.buf[e.cursor:]...)
+	e.cursor = start
 }
 
 func (e *lineEditor) deleteForward() {
 	if e.cursor < 0 || e.cursor >= len(e.buf) {
 		return
 	}
-	e.buf = append(e.buf[:e.cursor], e.buf[e.cursor+1:]...)
+	e.buf = append(e.buf[:e.cursor], e.buf[textwidth.Following(e.buf, e.cursor):]...)
 }
 
 func (e *lineEditor) deleteWordBefore() {
@@ -195,12 +198,12 @@ func (e *lineEditor) handleKey(key string) (line string, submit bool, err error)
 		return "", false, nil
 	case "left":
 		if e.cursor > 0 {
-			e.cursor--
+			e.cursor = textwidth.Previous(e.buf, e.cursor)
 		}
 		return "", false, nil
 	case "right":
 		if e.cursor < len(e.buf) {
-			e.cursor++
+			e.cursor = textwidth.Following(e.buf, e.cursor)
 		}
 		return "", false, nil
 	case "home", "ctrl+a":

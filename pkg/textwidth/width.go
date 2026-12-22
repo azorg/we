@@ -120,4 +120,48 @@ func Truncate(s string, width int) string {
 	return st.paint(s[:i])
 }
 
+// Previous returns the start of the grapheme preceding a rune cursor.
+// Only the current logical line can affect a grapheme boundary.
+func Previous(rs []rune, pos int) int {
+	pos = min(pos, len(rs))
+	if pos <= 0 {
+		return 0
+	}
+	if rs[pos-1] < utf8.RuneSelf && (pos == 1 || rs[pos-2] < utf8.RuneSelf) {
+		return pos - 1
+	}
+	start := pos - 1
+	for start > 0 && rs[start-1] != '\n' {
+		start--
+	}
+	s := string(rs[start:pos])
+	for len(s) > 0 {
+		n, _ := Next(s)
+		if n == len(s) {
+			break
+		}
+		start += utf8.RuneCountInString(s[:n])
+		s = s[n:]
+	}
+	return start
+}
+
+// Following returns the next grapheme boundary from a rune cursor.
+func Following(rs []rune, pos int) int {
+	pos = max(pos, 0)
+	if pos >= len(rs) {
+		return len(rs)
+	}
+	if pos+1 == len(rs) || rs[pos+1] < utf8.RuneSelf {
+		return pos + 1
+	}
+	end := pos + 1
+	for end < len(rs) && rs[end] != '\n' {
+		end++
+	}
+	s := string(rs[pos:end])
+	n, _ := Next(s)
+	return pos + utf8.RuneCountInString(s[:n])
+}
+
 // EOF: "width.go"
