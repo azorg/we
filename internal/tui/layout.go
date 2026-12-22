@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/azorg/we/internal/linewrap"
 	"github.com/azorg/we/pkg/markdown"
 )
 
@@ -507,62 +508,17 @@ func editorWrapWidthFor(cols int) int {
 	return cols - 1
 }
 
-// isCJKBreakRune reports whether adjacent runes around r may be split without
-// a whitespace boundary (matching pi cjkBreakRegex).
-func isCJKBreakRune(r rune) bool {
-	return unicode.Is(unicode.Han, r) || unicode.Is(unicode.Hiragana, r) ||
-		unicode.Is(unicode.Katakana, r) || unicode.Is(unicode.Hangul, r) ||
-		unicode.Is(unicode.Bopomofo, r)
-}
-
-// wrapEditorLine splits one logical line (input[lineStart:lineEnd], without
-// '\n') into word-aware visual rows matching pi wordWrapLine: break after the
-// last whitespace run before a word, allow breaks between CJK runes, and fall
-// back to a hard break when a word is wider than width.
+// wrapEditorLine preserves every rune for cursor movement and selection.
 func wrapEditorLine(input []rune, lineStart, lineEnd, width int) []editorVisualRow {
-	line := input[lineStart:lineEnd]
-	if len(line) == 0 || VisibleWidthLine(string(line)) <= width {
+	line := string(input[lineStart:lineEnd])
+	if VisibleWidthLine(line) <= width {
 		return []editorVisualRow{{start: lineStart, end: lineEnd}}
 	}
-	rows := make([]editorVisualRow, 0, len(line)/width+2)
-	chunkStart := 0
-	currentWidth := 0
-	wrapOpp := -1
-	wrapOppWidth := 0
-	for i, r := range line {
-		rw := displayWidthRune(r)
-		isWS := unicode.IsSpace(r)
-		if currentWidth+rw > width {
-			if wrapOpp >= 0 && currentWidth-wrapOppWidth+rw <= width {
-				rows = append(rows, editorVisualRow{start: lineStart + chunkStart, end: lineStart + wrapOpp})
-				chunkStart = wrapOpp
-				currentWidth -= wrapOppWidth
-			} else if chunkStart < i {
-				rows = append(rows, editorVisualRow{start: lineStart + chunkStart, end: lineStart + i})
-				chunkStart = i
-				currentWidth = 0
-			}
-			wrapOpp = -1
-		}
-		currentWidth += rw
-		if i+1 < len(line) {
-			next := line[i+1]
-			nextWS := unicode.IsSpace(next)
-			if isWS && !nextWS {
-				if i+1 > chunkStart {
-					wrapOpp = i + 1
-					wrapOppWidth = currentWidth
-				}
-			} else if !isWS && !nextWS && (isCJKBreakRune(r) || isCJKBreakRune(next)) {
-				if i+1 > chunkStart {
-					wrapOpp = i + 1
-					wrapOppWidth = currentWidth
-				}
-			}
-		}
-	}
-	if chunkStart < len(line) || len(rows) == 0 {
-		rows = append(rows, editorVisualRow{start: lineStart + chunkStart, end: lineEnd})
+	var rows []editorVisualRow
+	for _, part := range linewrap.Split(line, width, markdown.RuneWidth, nil) {
+		end := lineStart + utf8.RuneCountInString(part)
+		rows = append(rows, editorVisualRow{start: lineStart, end: end})
+		lineStart = end
 	}
 	return rows
 }

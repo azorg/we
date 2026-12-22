@@ -81,8 +81,8 @@ func VisibleWidth(s string) int
     escape sequences.
 
 func Wrap(s string, width int) []string
-    Wrap splits a (possibly ANSI-styled) line into display lines no wider than
-    width visible runes. Long words are broken to fit the width.
+    Wrap splits text at word boundaries, then Unicode break opportunities,
+    keeping common combining and emoji sequences intact even on narrow lines.
 
 
 TYPES
