@@ -1707,7 +1707,11 @@ form 2: `KIND<TAB>regex<TAB>[capture][<TAB>rule][<TAB>validators]`.
   the original case pattern.
 - The default style is `surrogate` (format-preserving reversible
   substitution); `placeholder` is the emergency fallback and legacy session
-  compatibility mode; emergency disabling/rollback is `redaction.style:
+  compatibility mode (sessions saved before the default changed contain
+  old placeholder tokens: on resume they stay in the history, and unknown
+  ones fail the tool call loudly with an `unresolved redaction placeholder`
+  error asking you to repeat the value; nothing is guessed); emergency
+  disabling/rollback is `redaction.style:
   placeholder`, `redaction.policy: send`, `Enabled: false`.
 - The vault (`value <-> substitution`) stays in process memory only;
   `Unmask`, `StreamDecoder` and `Unresolved` support both styles; a
