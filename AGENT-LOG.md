@@ -23,7 +23,7 @@
   `scripts/tui-pty-test.py` (до фикса FAIL, после PASS). Прогоны:
   `go test ./internal/tui ./internal/cliui -count=1` (ok),
   `python3 scripts/tui-pty-test.py --bin bin/we` (ok),
-  `make scripts-check blanklines-check` (ok).
+  `make scripts-check blanklines-check` (ok); коммиты `347127a`, `7e8e3e9`, `5bf1c8c`.
 - Сравнение с pi (`@earendil-works/pi-tui` 1.10.0) в том же эмуляторе:
   в нормальном выходе pi снимает оба протокола (дефект не воспроизведён);
   остаётся паника в рабочей goroutine — общее ограничение Go без recover
