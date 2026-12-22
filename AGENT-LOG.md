@@ -25,6 +25,18 @@
   горутине). Остаются `debt-check` (DB-04: TD-024, активный долг 5 > 3 —
   решения о долге) и `index-check` в общем дереве (чужая незакоммиченная
   работа в индексе).
+- BUG 0094 (найдено прогоном `make check` в чистом worktree):
+  `/redaction ` completion вытеснял лист `projects.<ws>.policy` за видимые
+  5 строк меню после добавления `templates` (регресс `4af9f57`), а
+  `UI-075` ждал `(1/6)`. Исправлено: лист перед `templates`/`unset`
+  (`internal/tui/config_menu.go`), `UI-075` ждёт `(1/7)`
+  (`scripts/tui-tmux-test.py`); `python3 scripts/tui-tmux-test.py --bin
+  bin/we` — 78/78 PASS. Гейты в чистом worktree на `7c89fea`: `index-check`,
+  `glossary-check`, `scaffold-check`, `blanklines-check` — PASS; падают
+  только `TestConfigCoverage*` (лист `keys:app.subagent.copyPrompt`,
+  ожидаемый `covspec` 272, приходит с чужой незакоммиченной правкой
+  `internal/config/keybindings.go` + `internal/tui/subagent.go`), `debt-check`
+  (DB-04) — не от этой правки.
 
 ## 2026-12-23 — Lua: ADR-0052 (D-166) и уточнение ADR-0053
 

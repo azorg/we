@@ -2810,9 +2810,11 @@ func (s *session) completeRedactionArgs(prior []string) []completionItem {
 			commandItem("policy", "show or set redaction policy"),
 			commandItem("reset", "reset redaction policy in a scope"),
 			commandItem("preview", "mask text for the provider without sending it"),
-			commandItem("templates", "print the embedded redaction templates YAML"),
 		}
+		// The concrete projects.<workspace>.policy leaf stays in the visible
+		// part of the menu (five rows) before the trailing operations.
 		out = append(out, s.redactionPathItems()...)
+		out = append(out, commandItem("templates", "print the embedded redaction templates YAML"))
 		return append(out, commandItem("unset", "reset a workspace policy to its default"))
 	}
 	if strings.ToLower(strings.TrimSpace(prior[0])) == "unset" {

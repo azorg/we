@@ -4775,7 +4775,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, text="/redaction ")
             lines = tmux.wait_until(
                 session,
-                lambda ls: any("(1/6)" in l for l in ls)
+                lambda ls: any("(1/7)" in l for l in ls)
                 and any("projects." in l and ".policy" in l for l in ls),
                 5,
                 "/redaction completion offers the concrete projects.<ws>.policy leaf",
@@ -5997,6 +5997,169 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         return "Lua settings complete, save and reset without loading extensions"
 
     record("UI-089", ui089)
+
+    # UI-090 TD-020: Alt+C copies the masked subagent task prompt; a closed
+    # finished tab stays as bounded in-session history (hidden from the tab
+    # bar and badge, listed in the picker with status closed, readable
+    # read-only, dropped by Alt+W) (REQ-TUI-036, REQ-TUI-043).
+    def ui090():
+        mock = MockSubagentLLM()
+        session = "wesub90"
+        sub_agent = os.path.join(work, "agent_sub90")
+        sessions_dir = os.path.join(work, "sessions_sub90")
+        stub_dir = os.path.join(work, "sub90_bin")
+        clip_out = os.path.join(work, "sub90_clip.txt")
+        for d in (stub_dir, os.path.join(sub_agent, "agents"), sessions_dir):
+            os.makedirs(d, exist_ok=True)
+        with open(os.path.join(sub_agent, "agents", "helper.md"), "w") as f:
+            f.write("---\nname: helper\ndescription: helper role\n---\nBe brief.\n")
+        with open(os.path.join(sub_agent, "agents", "reviewer.md"), "w") as f:
+            f.write("---\nname: reviewer\ndescription: reviewer role\n---\nReview.\n")
+        with open(os.path.join(sub_agent, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nmax-steps: 5\n")
+        with open(os.path.join(sub_agent, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        xclip = os.path.join(stub_dir, "xclip")
+        with open(xclip, "w") as f:
+            f.write("#!/bin/sh\ncat > " + shlex.quote(clip_out) + "\n")
+        os.chmod(xclip, 0o755)
+        base_path = os.environ.get("PATH", "")
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(sub_agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"DISPLAY=stub:0 WAYLAND_DISPLAY= XDG_SESSION_TYPE= "
+                f"PATH={shlex.quote(stub_dir + ':' + base_path)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="delegate work")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("sub:2/2" in l for l in ls)
+                and any("1 main | 2 s1 helper ● | 3 s2 reviewer ●" in l for l in ls),
+                10,
+                "subagents start for TD-020 check",
+            )
+            mock.release_first.set()
+            tmux.wait_until(
+                session,
+                lambda ls: any("sub:1/2" in l for l in ls)
+                and any("1 main | 2 s1 helper ✓ | 3 s2 reviewer ●" in l for l in ls),
+                10,
+                "first subagent finished for TD-020 check",
+            )
+            # Open the finished subagent tab and copy its task prompt (Alt+C).
+            tmux.send(session, key="M-a")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("subagents>") for l in ls)
+                and any("s1 helper" in l for l in ls),
+                5,
+                "picker for TD-020 check",
+            )
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("sub:s1  role:helper" in l for l in ls),
+                5,
+                "observed finished subagent s1",
+            )
+            tmux.send(session, key="M-c")
+
+            def copied_prompt(ls):
+                if not os.path.exists(clip_out):
+                    return False
+                with open(clip_out) as f:
+                    return "first task" in f.read()
+
+            tmux.wait_until(
+                session,
+                copied_prompt,
+                5,
+                "Alt+C copies the subagent task prompt to the clipboard",
+            )
+            # Back to main and close the finished tab: it becomes closed
+            # history, hidden from the tab bar and the badge counter.
+            tmux.send(session, key="Escape")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.startswith("dir:") for l in ls),
+                5,
+                "back to main before closing the finished tab",
+            )
+            tmux.send(session, key="M-w")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("sub:1/1" in l for l in ls)
+                and any("1 main | 2 s2 reviewer ●" in l for l in ls)
+                and not any("s1 helper" in l for l in ls),
+                5,
+                "closed finished s1 tab hidden from the tab bar and badge",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-090 closed layout wider than 80")
+            # The closed entry is still listed in the picker with status closed.
+            tmux.send(session, key="M-a")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("subagents>") for l in ls)
+                and any("s1 helper  closed" in strip_ansi(l) for l in ls),
+                5,
+                "picker lists the closed entry with status closed",
+            )
+            check(any("s2 reviewer  running" in strip_ansi(l) for l in lines),
+                  "UI-090 picker lost the running subagent")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-090 picker layout wider than 80")
+            # Enter opens the closed entry read-only with its kept transcript.
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("sub:s1  role:helper" in l for l in ls)
+                and any("status:closed" in l for l in ls),
+                5,
+                "closed history entry opens read-only with status closed",
+            )
+            check(any("SUB1-DONE" in strip_ansi(l) for l in lines),
+                  "UI-090 closed entry lost its retained transcript")
+            # Alt+W on the open closed entry drops it from the history.
+            tmux.send(session, key="M-w")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.startswith("dir:") for l in ls)
+                and any("1 main | 2 s2 reviewer ●" in l for l in ls),
+                5,
+                "Alt+W drops the closed history entry and returns to main",
+            )
+            tmux.send(session, key="M-a")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("subagents> 1/1" in strip_ansi(l) for l in ls),
+                5,
+                "picker counter shows only the active subagent after the drop",
+            )
+            check(not any("s1 helper" in strip_ansi(l) for l in lines),
+                  "UI-090 dropped closed entry still listed in the picker")
+            save_artifact("UI-090", session)
+            return ("Alt+C copies the subagent prompt; a closed tab stays as closed history "
+                    "(hidden from tabs/badge, picker closed, read-only, dropped by Alt+W)")
+        finally:
+            mock.release_first.set()
+            mock.release_second.set()
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+
+    record("UI-090", ui090)
 
     shutil.rmtree(work, ignore_errors=True)
     return results
