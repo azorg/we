@@ -88,9 +88,11 @@ OAuth-провайдеры).
 - [x] **DONE 2026-12-22** Фильтр `tool_call_before`: `block`/`ask`/`pass`
   перед исполнением (`ADR-0046`, `D-159`); `tool_call` остаётся уведомлением.
 - [x] **DONE 2026-12-22** Дополнения `input`/`context`/`session_before_compact` (`ADR-0047`).
-- [ ] **NOW Контекст и состояние.** `session_id`/`workdir` в обработчиках
-  tool/command; branch-aware состояние сессии (session entries);
-  `storage.delete/list` и пространство имён.
+- [x] **DONE 2026-12-23** Контекст и хранилище Lua: `ctx.session_id`/`ctx.workdir`
+  в обработчиках, `we.storage.delete/list/namespace`
+  ([ADR-0054](doc/ai/adr/0054-lua-context-storage.md), `D-170`).
+- [ ] **NOW Состояние сессии.** Branch-aware session entries: записи сессии с
+  привязкой к ветви/fork и сохранение состояния расширений в сессии.
 - [ ] **NOW Модель и провайдеры.** Переключение/маршрут модели для
   model-router; OAuth/динамические провайдеры (класс Antigravity/Cursor
   Auth) с проверкой прав.

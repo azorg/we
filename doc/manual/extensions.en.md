@@ -130,7 +130,8 @@ offline/proxy/redaction rules, and errors or timeouts never crash the core.
 | Model | `model.complete(messages, opts)` | `permissions.model`; resolves configured or extension providers |
 | Agent | `agent.spawn(role, prompt, opts)` | `permissions.agent` role names; uses the subagent runner and roles |
 | Session | `session.messages()` | read-only copy of current session messages |
-| Storage | `storage.get(key)`, `storage.set(key, value)` | per-extension file `~/.we/ext-state/<name>.json`, mode `0600` |
+| Storage | `storage.get(key)`, `storage.set(key, value)`, `storage.delete(key)`, `storage.list(prefix?)`, `storage.namespace(name)` | per-extension file `~/.we/ext-state/<name>.json`, mode `0600` |
+| Context | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` | active session and workspace for the call |
 | Events | `events.emit(name, payload)`, `on(event, handler)` | internal events delivered to hook subscribers |
 | Filesystem | `we.fs.read(path)`, `we.fs.write(path, content)`, `we.fs.list(path)` | `permissions.fs` read/write paths inside the workspace |
 | Commands | `we.exec.run(command, args)` | `permissions.exec` commands |
@@ -352,6 +353,30 @@ output or raises an error.
 `we.time.unix_ms()` returns Unix milliseconds; `monotonic_ms()` measures time
 since VM startup. `we.time.sleep_ms(n)` occupies the VM and respects cancellation.
 Durations are nonnegative whole milliseconds bounded by the host deadline.
+
+#### Call context and storage
+
+Before a tool, command, flag, renderer, event, `tool_call_before` filter or
+`request_append` call, Lua refreshes `ctx.session_id` and `ctx.workdir` (the
+active session and workspace; without a session `session_id` is empty).
+`ctx.timeout_ms` is the call deadline. Changing the table from Lua does not
+change the host.
+
+```lua
+local key = ctx.session_id .. ":" .. ctx.workdir
+we.storage.set(key, {ok = true})
+we.storage.list()
+local ns = we.storage.namespace("todo")
+ns.set("item", 1)
+```
+
+`we.storage.delete(key)` returns `true` when the key existed, otherwise `false`.
+`we.storage.list(prefix?)` returns sorted keys (matching the optional prefix).
+`we.storage.namespace(name)` returns a table with `get`, `set`, `delete` and
+`list`; keys are stored with the `name .. ":"` prefix and `list` returns names
+without it. A name starts with a Latin letter or digit, continues with letters,
+digits, dots, hyphens or `_` and is at most 64 characters. Data lives in the
+same atomically written `~/.we/ext-state/<name>.json` (0600) file.
 
 #### Extension settings
 

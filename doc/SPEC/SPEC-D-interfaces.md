@@ -482,7 +482,8 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Модель/агент | `model.complete(messages, opts)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
 | UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
 | Журналирование | `we.logger.flood/trace/debug/info/warn/error(message, fields?)` — Lua, `permissions.log: true`, `~/.we/logs/ext/<name>.log` |
-| Сервис | `we exec/argv` (если разрешено), `storage.get/set` (per-extension), `events.emit` (внутренние) |
+| Сервис | `we exec/argv` (если разрешено), `we.storage.get/set/delete/list/namespace` (per-extension), `events.emit` (внутренние) |
+| Контекст | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` — обновляются хостом перед вызовом tool/command/flag/renderer/event/filter/request_append |
 
 Ограничения: никаких прямых `os/exec`/`net`/`fs` вне API; вызовы
 асинхронные; ошибки структурированные (`{code,message,details?}`); таймаут
@@ -766,6 +767,16 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   `format` `logfmt`/`json`) → `defaults` → `overrides`; только пользователь
   включает `debug`/`trace`/`flood`, меняет ротацию и отключает вывод.
   Прежние `we.log`/`log`/`print` остаются буфером памяти. Проверка: `AC-EXT-08`.
+- `REQ-EXT-057 (MUST)` Lua: перед каждым вызовом (инструмент, команда, флаг,
+  рендерер, событие, `tool_call_before`, `request_append`) хост обновляет
+  `ctx.session_id` и `ctx.workdir`; без сессии `session_id` пуст, изменение
+  таблицы из Lua хост не меняет. `we.storage.delete(key)` возвращает признак
+  удаления; `we.storage.list(prefix?)` — отсортированный массив ключей;
+  `we.storage.namespace(name)` даёт таблицу `get/set/delete/list` с префиксом
+  `name .. ":"`, имя `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`; `list` пространства
+  имён возвращает имена без префикса. Пустой ключ и ошибка хоста — ошибка Lua;
+  файл `~/.we/ext-state/<name>.json` (0600), запись атомарна, ошибка
+  сохранения при удалении откатывается. Проверка: `AC-EXT-09`.
 - REQ-EXT-052 (MUST) В Lua `permissions.limits.timeout-seconds` задаёт
   положительное целое число секунд, представимое в `time.Duration`.
   Некорректное значение отклоняется при проверке и запуске. Без параметра

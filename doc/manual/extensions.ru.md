@@ -133,7 +133,8 @@ permissions:
 | Модель | `model.complete(messages, opts)` | `permissions.model`; resolves configured or extension providers |
 | Агент | `agent.spawn(role, prompt, opts)` | имена ролей `permissions.agent`; использует субагентский runner и роли |
 | Сессия | `session.messages()` | копия сообщений текущей сессии только для чтения |
-| Хранилище | `storage.get(key)`, `storage.set(key, value)` | файл расширения `~/.we/ext-state/<name>.json`, режим `0600` |
+| Хранилище | `storage.get(key)`, `storage.set(key, value)`, `storage.delete(key)`, `storage.list(prefix?)`, `storage.namespace(name)` | файл расширения `~/.we/ext-state/<name>.json`, режим `0600` |
+| Контекст | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` | активная сессия и рабочий каталог на время вызова |
 | События | `events.emit(name, payload)`, `on(event, handler)` | внутренние события доставляются подписчикам хуков |
 | Файлы | `we.fs.read(path)`, `we.fs.write(path, content)`, `we.fs.list(path)` | пути чтения/записи `permissions.fs` внутри workspace |
 | Команды | `we.exec.run(command, args)` | команды `permissions.exec` |
@@ -356,6 +357,29 @@ local elapsed = we.time.monotonic_ms() - start
 `we.time.unix_ms()` — время Unix, `monotonic_ms()` — миллисекунды от старта
 VM. `we.time.sleep_ms(n)` занимает VM на время паузы и прерывается при отмене.
 Длительности — целые неотрицательные миллисекунды в пределах срока хоста.
+
+#### Контекст вызова и хранилище
+
+Перед вызовом инструмента, команды, флага, рендерера, события, фильтра
+`tool_call_before` или `request_append` Lua обновляет `ctx.session_id` и
+`ctx.workdir` (активная сессия и рабочий каталог; без сессии `session_id`
+пуст). `ctx.timeout_ms` — срок вызова. Изменение таблицы из Lua хост не меняет.
+
+```lua
+local key = ctx.session_id .. ":" .. ctx.workdir
+we.storage.set(key, {ok = true})
+we.storage.list()
+local ns = we.storage.namespace("todo")
+ns.set("item", 1)
+```
+
+`we.storage.delete(key)` возвращает `true`, если ключ был удалён, иначе `false`.
+`we.storage.list(prefix?)` — отсортированный список ключей (с префиксом, если
+он задан). `we.storage.namespace(name)` возвращает таблицу с `get`, `set`,
+`delete`, `list`; ключи хранятся с префиксом `name .. ":"`, а `list` возвращает
+имена без префикса. Имя — латинская буква или цифра, затем буквы, цифры,
+точки, дефисы и `_`, до 64 символов. Данные лежат в том же атомарно
+записываемом файле `~/.we/ext-state/<name>.json` (0600).
 
 #### Параметры расширения
 

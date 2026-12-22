@@ -2,6 +2,22 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <lua54-context-storage> — проект ADR-0054: контекст вызова и хранилище Lua
+
+- Основание: «ADR утвержда. Продолжай работать»; следующий пункт ROADMAP —
+  контекст/состояние Lua. ADR-0054 — проект на согласовании (`D-170`).
+- `pkg/ext`: `LuaCapabilities.Context/StorageDelete/StorageList`; `ctx.session_id`
+  и `ctx.workdir` обновляются перед tool/command/flag/renderer/event/filter/
+  request_append; `we.storage.delete(key)`, `we.storage.list(prefix?)`,
+  `we.storage.namespace(name)` с `get/set/delete/list`.
+- `internal/cmd`: `extHost.Context`, `storageDelete` (откат при ошибке
+  сохранения), `storageList`; существующий `~/.we/ext-state/<name>.json` (0600).
+- Документация: ADR-0054/README, `SPEC-D` `REQ-EXT-057`, `SPEC-Q` `AC-EXT-09`,
+  `TRACE-MAP`/`TRACE`, `doc/manual/extensions.{ru,en}.md`, `ROADMAP.md`,
+  план 0101, `D-170`, `STATE`.
+- Проверки: `TestLuaContextAndStorageExtensions`, `TestExtensionContextAndStorageHost`
+  PASS; остальные гейты — после обновления карт. Push не выполнялся (`D-07`).
+- Остаток: branch-aware session entries (состояние расширений в ветви сессии).
 ## 2026-12-23 (AI-ассистент) <lua53-approve> — ADR-0053 утверждён (D-169)
 
 - Автор утвердил ADR-0053 («ADR утвержда. Продолжай работать»): общий предел

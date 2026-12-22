@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -72,9 +73,15 @@ type LuaCapabilities struct {
 	// SessionMessages returns the current session messages read-only.
 	SessionMessages func() (any, error)
 
-	// StorageGet/StorageSet persist per-extension storage values.
-	StorageGet func(key string) (any, bool, error)
-	StorageSet func(key string, value any) error
+	// Context returns the active session ID and workdir for ctx fields.
+	Context func() (sessionID, workdir string)
+
+	// StorageGet/StorageSet/StorageDelete/StorageList persist per-extension
+	// storage values. List returns keys matching prefix, sorted.
+	StorageGet    func(key string) (any, bool, error)
+	StorageSet    func(key string, value any) error
+	StorageDelete func(key string) (bool, error)
+	StorageList   func(prefix string) ([]string, error)
 
 	// Log accepts one validated structured extension log record.
 	Log func(level, message string, fields map[string]any) error
@@ -107,6 +114,7 @@ type LuaRuntime struct {
 	man      Manifest
 	mu       sync.Mutex
 	L        *lua.LState
+	ctxTable *lua.LTable
 	logs     []string
 
 	// Registrations collected through global register* helpers and storage
@@ -148,6 +156,7 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 	if r.L == nil || ctx.Err() != nil {
 		return ""
 	}
+	r.updateCallContext()
 	fn, ok := r.L.G.Global.RawGetString(ToolFilterHook).(*lua.LFunction)
 	if !ok {
 		return ""
@@ -221,6 +230,7 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
 	if !ok {
 		return "", invalid
 	}
+	r.updateCallContext()
 	ui := r.opts.UI
 	r.opts.UI = nil
 	defer func() { r.opts.UI = ui }()
@@ -625,54 +635,180 @@ func (r *LuaRuntime) installAPI() {
 	})
 
 	// Storage capability API: per-extension key/value store.
-	setLuaFields(storageTable, map[string]lua.LValue{
-		"get": L.NewFunction(func(L *lua.LState) int {
+	storageGet := func(key string) (any, bool, error) {
+		if r.opts.Capabilities.StorageGet != nil {
+			return r.opts.Capabilities.StorageGet(key)
+		}
+		v, ok := r.storage[key]
+		return v, ok, nil
+	}
+	storageSet := func(key string, val any) error {
+		if r.opts.Capabilities.StorageSet != nil {
+			return r.opts.Capabilities.StorageSet(key, val)
+		}
+		r.storage[key] = val
+		return nil
+	}
+	storageDelete := func(key string) (bool, error) {
+		if r.opts.Capabilities.StorageDelete != nil {
+			return r.opts.Capabilities.StorageDelete(key)
+		}
+		if _, ok := r.storage[key]; !ok {
+			return false, nil
+		}
+		delete(r.storage, key)
+		return true, nil
+	}
+	storageList := func(prefix string) ([]string, error) {
+		if r.opts.Capabilities.StorageList != nil {
+			return r.opts.Capabilities.StorageList(prefix)
+		}
+		keys := make([]string, 0, len(r.storage))
+		for key := range r.storage {
+			if prefix == "" || strings.HasPrefix(key, prefix) {
+				keys = append(keys, key)
+			}
+		}
+		sort.Strings(keys)
+		return keys, nil
+	}
+	storageTable.RawSetString("get", L.NewFunction(func(L *lua.LState) int {
+		key := strings.TrimSpace(L.CheckString(1))
+		if key == "" {
+			L.RaiseError("storage.get: key is required")
+			return 0
+		}
+		v, ok, err := storageGet(key)
+		if err != nil {
+			L.RaiseError("storage.get: %v", err)
+			return 0
+		}
+		if !ok {
+			L.Push(lua.LNil)
+			return 1
+		}
+		L.Push(goToLua(L, v, 0))
+		return 1
+	}))
+	storageTable.RawSetString("set", L.NewFunction(func(L *lua.LState) int {
+		key := strings.TrimSpace(L.CheckString(1))
+		if key == "" {
+			L.RaiseError("storage.set: key is required")
+			return 0
+		}
+		if err := storageSet(key, luaToGo(L.Get(2), 0)); err != nil {
+			L.RaiseError("storage.set: %v", err)
+			return 0
+		}
+		L.Push(lua.LTrue)
+		return 1
+	}))
+	storageTable.RawSetString("delete", L.NewFunction(func(L *lua.LState) int {
+		key := strings.TrimSpace(L.CheckString(1))
+		if key == "" {
+			L.RaiseError("storage.delete: key is required")
+			return 0
+		}
+		deleted, err := storageDelete(key)
+		if err != nil {
+			L.RaiseError("storage.delete: %v", err)
+			return 0
+		}
+		L.Push(lua.LBool(deleted))
+		return 1
+	}))
+	storageTable.RawSetString("list", L.NewFunction(func(L *lua.LState) int {
+		prefix := ""
+		if L.GetTop() >= 1 && L.Get(1) != lua.LNil {
+			prefix = L.CheckString(1)
+		}
+		keys, err := storageList(prefix)
+		if err != nil {
+			L.RaiseError("storage.list: %v", err)
+			return 0
+		}
+		out := L.NewTable()
+		for _, key := range keys {
+			out.Append(lua.LString(key))
+		}
+		L.Push(out)
+		return 1
+	}))
+	storageTable.RawSetString("namespace", L.NewFunction(func(L *lua.LState) int {
+		name := strings.TrimSpace(L.CheckString(1))
+		if !validStorageNamespace(name) {
+			L.RaiseError("storage.namespace: invalid name")
+			return 0
+		}
+		prefix := name + ":"
+		ns := L.NewTable()
+		keyArg := func(L *lua.LState, method string) (string, bool) {
 			key := strings.TrimSpace(L.CheckString(1))
 			if key == "" {
-				L.RaiseError("storage.get: key is required")
+				L.RaiseError("storage.namespace.%s: key is required", method)
+				return "", false
+			}
+			return prefix + key, true
+		}
+		ns.RawSetString("get", L.NewFunction(func(L *lua.LState) int {
+			key, ok := keyArg(L, "get")
+			if !ok {
 				return 0
 			}
-			if r.opts.Capabilities.StorageGet != nil {
-				v, ok, err := r.opts.Capabilities.StorageGet(key)
-				if err != nil {
-					L.RaiseError("storage.get: %v", err)
-					return 0
-				}
-				if !ok {
-					L.Push(lua.LNil)
-					return 1
-				}
-				L.Push(goToLua(L, v, 0))
-				return 1
+			v, found, err := storageGet(key)
+			if err != nil {
+				L.RaiseError("storage.namespace.get: %v", err)
+				return 0
 			}
-			v, ok := r.storage[key]
-			if !ok {
+			if !found {
 				L.Push(lua.LNil)
 				return 1
 			}
 			L.Push(goToLua(L, v, 0))
 			return 1
-		}),
-		"set": L.NewFunction(func(L *lua.LState) int {
-			key := strings.TrimSpace(L.CheckString(1))
-			if key == "" {
-				L.RaiseError("storage.set: key is required")
+		}))
+		ns.RawSetString("set", L.NewFunction(func(L *lua.LState) int {
+			key, ok := keyArg(L, "set")
+			if !ok || L.GetTop() < 2 {
+				L.RaiseError("storage.namespace.set: key and value are required")
 				return 0
 			}
-			val := luaToGo(L.Get(2), 0)
-			if r.opts.Capabilities.StorageSet != nil {
-				if err := r.opts.Capabilities.StorageSet(key, val); err != nil {
-					L.RaiseError("storage.set: %v", err)
-					return 0
-				}
-				L.Push(lua.LTrue)
-				return 1
+			if err := storageSet(key, luaToGo(L.Get(2), 0)); err != nil {
+				L.RaiseError("storage.namespace.set: %v", err)
+				return 0
 			}
-			r.storage[key] = val
 			L.Push(lua.LTrue)
 			return 1
-		}),
-	})
+		}))
+		ns.RawSetString("delete", L.NewFunction(func(L *lua.LState) int {
+			key, ok := keyArg(L, "delete")
+			if !ok {
+				return 0
+			}
+			deleted, err := storageDelete(key)
+			if err != nil {
+				L.RaiseError("storage.namespace.delete: %v", err)
+				return 0
+			}
+			L.Push(lua.LBool(deleted))
+			return 1
+		}))
+		ns.RawSetString("list", L.NewFunction(func(L *lua.LState) int {
+			keys, err := storageList(prefix)
+			if err != nil {
+				L.RaiseError("storage.namespace.list: %v", err)
+				return 0
+			}
+			out := L.NewTable()
+			for _, key := range keys {
+				out.Append(lua.LString(strings.TrimPrefix(key, prefix)))
+			}
+			L.Push(out)
+			return 1
+		}))
+		L.Push(ns)
+		return 1
+	}))
 
 	// Events capability API: emit internal events and register handlers.
 	setLuaFields(eventsTable, map[string]lua.LValue{
@@ -1120,11 +1256,48 @@ func (r *LuaRuntime) installAPI() {
 	})
 	ctxTable := L.NewTable()
 	ctxTable.RawSetString("timeout_ms", lua.LNumber(r.opts.Timeout.Milliseconds()))
+	r.ctxTable = ctxTable
+	r.updateCallContext()
 	L.SetGlobal("json", jsonTable)
 	L.SetGlobal("log", L.NewFunction(logFn))
 	L.SetGlobal("print", L.NewFunction(logFn))
 	L.SetGlobal("we", weTable)
 	L.SetGlobal("ctx", ctxTable)
+}
+
+func validStorageNamespace(name string) bool {
+	if name == "" || len(name) > 64 {
+		return false
+	}
+	for i, r := range name {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9':
+		case i > 0 && (r == '.' || r == '_' || r == '-'):
+		default:
+			return false
+		}
+	}
+	return true
+}
+
+// updateCallContext refreshes ctx.session_id and ctx.workdir before a call.
+func (r *LuaRuntime) updateCallContext() {
+	if r.ctxTable == nil {
+		return
+	}
+	sessionID := ""
+	workdir := r.workDir()
+	if r.opts.Capabilities.Context != nil {
+		sid, wd := r.opts.Capabilities.Context()
+		if s := strings.TrimSpace(sid); s != "" {
+			sessionID = s
+		}
+		if s := strings.TrimSpace(wd); s != "" {
+			workdir = s
+		}
+	}
+	r.ctxTable.RawSetString("session_id", lua.LString(sessionID))
+	r.ctxTable.RawSetString("workdir", lua.LString(workdir))
 }
 
 func setLuaFields(t *lua.LTable, fields map[string]lua.LValue) {
@@ -1635,6 +1808,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 	if r.L == nil {
 		return nil, errors.New("lua: runtime closed")
 	}
+	r.updateCallContext()
 	if fn, ok := r.toolHandlers[name]; ok {
 		v, err := r.callFunction(ctx, fn, []lua.LValue{goToLua(r.L, args, 0)}, 1)
 		if err != nil {
@@ -1694,6 +1868,7 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error 
 	if r.L == nil {
 		return errors.New("lua: runtime closed")
 	}
+	r.updateCallContext()
 	var firstErr error
 	for _, fn := range r.eventHandlers[name] {
 		if _, err := r.callFunction(ctx, fn, []lua.LValue{goToLua(r.L, payload, 0)}, 0); err != nil && firstErr == nil {

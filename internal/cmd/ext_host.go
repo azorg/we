@@ -254,11 +254,20 @@ func (h *extHost) capabilities(name string, man ext.Manifest, src extToolRuntime
 		SessionMessages: func() (any, error) {
 			return h.sessionMessages()
 		},
+		Context: func() (string, string) {
+			return h.sessionID(), h.workspace
+		},
 		StorageGet: func(key string) (any, bool, error) {
 			return h.storageGet(name, key)
 		},
 		StorageSet: func(key string, value any) error {
 			return h.storageSet(name, key, value)
+		},
+		StorageDelete: func(key string) (bool, error) {
+			return h.storageDelete(name, key)
+		},
+		StorageList: func(prefix string) ([]string, error) {
+			return h.storageList(name, prefix)
 		},
 		EmitEvent: func(eventName string, payload any) error {
 			return h.enqueueEvent(eventName, payload)
@@ -811,6 +820,46 @@ func (h *extHost) storageSet(extName, key string, value any) error {
 	defer h.storageMu.Unlock()
 	values[key] = value
 	return h.saveStorage(extName, values)
+}
+
+func (h *extHost) storageDelete(extName, key string) (bool, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return false, errors.New("storage.delete: key is required")
+	}
+	values, err := h.loadStorage(extName)
+	if err != nil {
+		return false, err
+	}
+	h.storageMu.Lock()
+	defer h.storageMu.Unlock()
+	old, ok := values[key]
+	if !ok {
+		return false, nil
+	}
+	delete(values, key)
+	if err := h.saveStorage(extName, values); err != nil {
+		values[key] = old
+		return false, err
+	}
+	return true, nil
+}
+
+func (h *extHost) storageList(extName, prefix string) ([]string, error) {
+	values, err := h.loadStorage(extName)
+	if err != nil {
+		return nil, err
+	}
+	h.storageMu.Lock()
+	defer h.storageMu.Unlock()
+	keys := make([]string, 0, len(values))
+	for key := range values {
+		if prefix == "" || strings.HasPrefix(key, prefix) {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	return keys, nil
 }
 
 func (h *extHost) registerProvider(extensionName string, raw any, cfg *config.Config) error {

@@ -282,3 +282,5 @@ REQ-EXT-055	PASS	ADR-0052: TestLuaCapture, TestLuaTime, TestLuaCapabilityAPIs, T
 AC-EXT-07	PASS	ADR-0052: TestLuaCapture, TestLuaTime, TestLuaCapabilityAPIs, TestBeepExtensionParameters (pkg/ext)	-
 REQ-EXT-056	PASS	ADR-0053: TestLoadConfig, TestRotatingWriterGlobalBudget, TestRotatingWriterConcurrentRecords, TestLuaLogger, TestExtensionLogSinkMasksAndSanitizes, TestExtensionLogSinkRateLimitAndDisabled, TestInstalledExtensionLoggerInRun	-
 AC-EXT-08	PASS	ADR-0053: TestLoadConfig, TestRotatingWriterGlobalBudget, TestRotatingWriterConcurrentRecords, TestLuaLogger, TestExtensionLogSinkMasksAndSanitizes, TestExtensionLogSinkRateLimitAndDisabled, TestInstalledExtensionLoggerInRun	-
+REQ-EXT-057	PASS	ADR-0054: TestLuaContextAndStorageExtensions, TestExtensionContextAndStorageHost	-
+AC-EXT-09	PASS	ADR-0054: TestLuaContextAndStorageExtensions, TestExtensionContextAndStorageHost	-

@@ -24,7 +24,7 @@
 - Зрелость Lua API и пилот сообщества (D-155, исследование `0024`): `extensions/todo` (`todo_write`, `/todo`, виджет, `storage` по `session_id`), 9 Lua-тестов; популярные категории pi/opencode и блокеры API (хуки без результата → guardrails невозможны; таймаут/`config` манифеста, `exec.run`, сеть, время, контекст сессии) — в `doc/ai/research/0024.lua-api-maturity-pilot.md`.
 - `ROADMAP.md` в корне (D-157, `REQ-DOC-033`, `AC-DOC-06`): Now/Next/Later + хронологическая история проекта; этап 1 — расширение Lua API для всех популярных расширений, этап 2 — `todo` (DONE) и `plan-mode` (NEXT), этап 3 — `handoff`/git/`guard`/`model-router` (LATER, ROADMAP, не техдолг); план также в `0024` §4.
 - Lua, этап 1 (план 0101): ADR-0046 утверждён, D-159 разрешает работу при DB-04. Реализован `tool_call_before`; таймауты манифеста и отмена реализованы (D-160). SQLite, HTTP(S) и WebSocket включены в этап 1. ADR-0047 принят, дополнения Lua реализованы (D-161). Параметры Lua и пилот beep реализованы ([ADR-0048](adr/0048-lua-extension-settings.md), D-164).
-- План 0101: реализован ADR-0052 (процессы и время); ADR-0053 принят (D-169: `logger.yaml`, `we.logger.*`, `~/.we/logs`, ротация и общий предел 100 МБ); до сервера — `request_id` и очередь.
+- План 0101: реализован ADR-0052 (процессы и время); ADR-0053 принят (D-169). Реализован проект ADR-0054 (D-170): `ctx.session_id`/`ctx.workdir` и `we.storage.delete/list/namespace`; остаётся branch-aware состояние сессии. До сервера — `request_id` и очередь.
 
 ### Где мы
 - Ветка `develop`, `origin/develop` синхронизирован (последние коммиты

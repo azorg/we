@@ -202,9 +202,15 @@ type LuaCapabilities struct {
 	// SessionMessages returns the current session messages read-only.
 	SessionMessages func() (any, error)
 
-	// StorageGet/StorageSet persist per-extension storage values.
-	StorageGet func(key string) (any, bool, error)
-	StorageSet func(key string, value any) error
+	// Context returns the active session ID and workdir for ctx fields.
+	Context func() (sessionID, workdir string)
+
+	// StorageGet/StorageSet/StorageDelete/StorageList persist per-extension
+	// storage values. List returns keys matching prefix, sorted.
+	StorageGet    func(key string) (any, bool, error)
+	StorageSet    func(key string, value any) error
+	StorageDelete func(key string) (bool, error)
+	StorageList   func(prefix string) ([]string, error)
 
 	// Log accepts one validated structured extension log record.
 	Log func(level, message string, fields map[string]any) error
