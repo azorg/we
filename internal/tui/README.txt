@@ -187,6 +187,13 @@ func LoadKeybindings(path string) *Keybindings
     LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as
     the second format) merged over defaults.
 
+type ModelState interface {
+	ModelCurrent() string
+	ModelSelect(ref string) error
+}
+    SessionState exposes branch-aware session state to extension host callbacks.
+    ModelState exposes the active model to extension host callbacks.
+
 type Options struct {
 	Streams     Streams
 	WorkDir     string
@@ -221,7 +228,10 @@ type Options struct {
 
 	// ExtensionSessionState receives the active session state bridge once.
 	ExtensionSessionState func(SessionState)
-	SessionStore          *sessionpkg.FileStore
+
+	// ExtensionModelState receives the active model state bridge once.
+	ExtensionModelState func(ModelState)
+	SessionStore        *sessionpkg.FileStore
 
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
@@ -375,7 +385,6 @@ type SessionState interface {
 	StateDelete(extName, key string) (bool, error)
 	StateList(extName string) ([]string, error)
 }
-    SessionState exposes branch-aware session state to extension host callbacks.
 
 type Streams struct {
 	Stdin  io.Reader

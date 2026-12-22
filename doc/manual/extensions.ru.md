@@ -133,7 +133,7 @@ permissions:
 |---|---|---|
 | Конфигурация | `config.get(key)`, `config.set(key, value)`, `config.schema()` | листья `config.yaml` по схеме; секретные значения маскируются |
 | Сеть | `net.request(url)` или `net.request({method, url, body, headers})` | домены `permissions.net`; `permissions.net-ask: true` подтверждает неизвестный хост в UI один раз за процесс; offline/proxy/redaction |
-| Модель | `model.complete(messages, opts)` | `permissions.model`; resolves configured or extension providers |
+| Модель | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` | `permissions.model`; resolves configured or extension providers; select — только TUI |
 | Агент | `agent.spawn(role, prompt, opts)` | имена ролей `permissions.agent`; использует субагентский runner и роли |
 | Сессия | `session.messages()` | копия сообщений текущей сессии только для чтения |
 | Хранилище | `storage.get(key)`, `storage.set(key, value)`, `storage.delete(key)`, `storage.list(prefix?)`, `storage.namespace(name)` | файл расширения `~/.we/ext-state/<name>.json`, режим `0600` |
@@ -472,6 +472,25 @@ extensions:
 ротацию и отключает вывод; `max-total-mb` действует на весь `~/.we/logs`.
 Без `logger.yaml` ядро пишет в `stderr` как прежде, а `WE_LOG_FILE` заменяет
 его файлом. Для сервера используйте шаблон маршрута вместо фактического пути.
+
+#### Модель и маршрутизация
+
+`we.model.list()` возвращает метаданные настроенных моделей (`ref`,
+`provider`, `model`, `name`, `api`, `context_window`, `max_tokens`, `thinking`,
+`tools`, `input`, `default`) без адресов, заголовков и ключей.
+`we.model.current()` — текущий ref. `we.model.select(ref)` переключает
+активную модель TUI для следующих ходов, обновляет модель сессии и отправляет
+событие `model_select`; вне интерактивного TUI — ошибка
+`model.select: unavailable outside interactive TUI`. Все методы требуют
+`permissions.model: true`; неизвестный ref — ошибка Lua.
+
+```lua
+local models = we.model.list()
+local current = we.model.current()
+if current ~= "mock/m2" then
+  we.model.select("mock/m2")
+end
+```
 
 #### Стандарт кодирования Lua
 

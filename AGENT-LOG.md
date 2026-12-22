@@ -165,6 +165,24 @@
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
 
+## 2026-12-23 (AI-ассистент) <lua59-model-api> — проект ADR-0060: API модели Lua
+
+- Основание: «ADR согласован»; следующий пункт ROADMAP — модель и
+  провайдеры. ADR-0060 — проект на согласовании (`D-184`).
+- `pkg/ext`: `we.model.list/current/select` с `permissions.model: true`;
+  метаданные без секретов; пустой/неизвестный ref — ошибка Lua.
+- `internal/cmd`: `LuaCapabilities.ModelList/ModelCurrent/ModelSelect`,
+  `extHost.modelList/modelCurrent/modelSelect`; CLI без моста — select
+  недоступен, list/current работают.
+- `internal/tui`: мост `tui.ModelState` (`Options.ExtensionModelState`);
+  `ModelSelect` проверяет ref, обновляет `modelRef`/`Session.Header.Model` и
+  отправляет `model_select` (`source: extension`).
+- Документация: ADR-0060/README, `SPEC-D` `REQ-EXT-061`, `SPEC-Q`
+  `AC-EXT-13`, `TRACE-MAP`/`TRACE`, manual RU/EN, `ROADMAP`, план 0101,
+  `D-184`, `STATE`.
+- Проверки: `TestLuaModelAPI`, `TestExtensionModelAPIHost`,
+  `TestSessionModelStateBridge` PASS. Остаток: OAuth/динамические
+  провайдеры. Push не выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua58-approve> — ADR-0058 утверждён (D-182)
 
 - Автор утвердил ADR-0058 («ADR согласован»): `permissions.net-ask` и

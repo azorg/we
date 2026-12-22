@@ -95,9 +95,11 @@ OAuth-провайдеры).
 - [x] **DONE 2026-12-23** Состояние сессии: branch-aware session entries,
   `we.session.state.get/set/delete/list` и фильтрация `ForkPrefix`
   ([ADR-0056](doc/ai/adr/0056-lua-session-state.md), `D-173`, принят `D-175`).
-- [ ] **NOW Модель и провайдеры.** Переключение/маршрут модели для
-  model-router; OAuth/динамические провайдеры (класс Antigravity/Cursor
-  Auth) с проверкой прав.
+- [x] **DONE 2026-12-23** Модель Lua: `we.model.list/current/select`,
+  переключение активной модели TUI для model-router
+  ([ADR-0060](doc/ai/adr/0060-lua-model-api.md), `D-184`).
+- [ ] **NOW Провайдеры.** OAuth/динамические провайдеры (класс
+  Antigravity/Cursor Auth) с проверкой прав и обнаружением моделей.
 - [ ] **NOW SQLite.** Изолированные базы расширений, параметры запросов,
   транзакции, миграции, квоты и полнотекстовый поиск. Сначала оценить размер
   статической сборки и переносимость драйвера без CGO.

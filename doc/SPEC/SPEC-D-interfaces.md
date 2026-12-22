@@ -479,7 +479,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | События | `on(event, handler)`; список событий — §5.6 |
 | Файл конфигурации | `config.get(key)`, `config.set(key,value)` (в рамках разрешённой схемы), `config.schema()` |
 | Права/безопасность | `permissions` (read-only), `secrets.get(name)` (только разрешённые), `fs.read/write/list` (в пределах прав), `net.request` (домены прав; `net-ask` подтверждает неизвестный хост в UI), `exec.run` (командные права) |
-| Модель/агент | `model.complete(messages, opts)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
+| Модель/агент | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
 | UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `ui.setWidget`/`ui.clearWidget`, `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
 | Журналирование | `we.logger.flood/trace/debug/info/warn/error(message, fields?)` — Lua, `permissions.log: true`, `~/.we/logs/ext/<name>.log` |
 | Сервис | `we exec/argv` (если разрешено), `we.storage.get/set/delete/list/namespace` (per-extension), `we.session.state.get/set/delete/list` (`permissions.session-state`), `events.emit` (внутренние) |
@@ -806,6 +806,16 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   запроса. Подтверждённый запрос проходит offline/proxy/redaction/лимиты/
   редиректы; wildcard в `net` запрещён; на диск allowlist не пишется.
   Проверка: `AC-EXT-12`.
+- `REQ-EXT-061 (MUST)` Lua `we.model.list()/current()/select(ref)` требуют
+  `permissions.model: true`. `list()` возвращает несекретные метаданные
+  моделей (`ref`, `provider`, `model`, `name`, `api`, `context_window`,
+  `max_tokens`, `thinking`, `tools`, `input`, `default`); `current()` —
+  текущий ref; `select(ref)` проверяет ref через конфигурацию, переключает
+  активную модель TUI для следующих ходов, обновляет `Session.Header.Model`,
+  отправляет `model_select` (`model`, `provider`, `source: "extension"`) и
+  возвращает `true`. Вне интерактивного TUI `select` — ошибка
+  `model.select: unavailable outside interactive TUI`; пустой ref, неизвестная
+  модель и ошибка конфигурации — ошибка Lua. Проверка: `AC-EXT-13`.
 - REQ-EXT-052 (MUST) В Lua `permissions.limits.timeout-seconds` задаёт
   положительное целое число секунд, представимое в `time.Duration`.
   Некорректное значение отклоняется при проверке и запуске. Без параметра

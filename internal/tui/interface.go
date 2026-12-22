@@ -48,6 +48,12 @@ type ExtensionCommand struct {
 }
 
 // SessionState exposes branch-aware session state to extension host callbacks.
+// ModelState exposes the active model to extension host callbacks.
+type ModelState interface {
+	ModelCurrent() string
+	ModelSelect(ref string) error
+}
+
 type SessionState interface {
 	StateGet(extName, key string) (any, bool, error)
 	StateSet(extName, key string, value any) error
@@ -90,7 +96,10 @@ type Options struct {
 
 	// ExtensionSessionState receives the active session state bridge once.
 	ExtensionSessionState func(SessionState)
-	SessionStore          *sessionpkg.FileStore
+
+	// ExtensionModelState receives the active model state bridge once.
+	ExtensionModelState func(ModelState)
+	SessionStore        *sessionpkg.FileStore
 
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session

@@ -131,7 +131,7 @@ offline/proxy/redaction rules, and errors or timeouts never crash the core.
 |---|---|---|
 | Configuration | `config.get(key)`, `config.set(key, value)`, `config.schema()` | schema-checked `config.yaml` options; sensitive values are masked |
 | Network | `net.request(url)` or `net.request({method, url, body, headers})` | `permissions.net` domains; `permissions.net-ask: true` confirms an unlisted host in the UI once per process; offline/proxy/redaction-aware |
-| Model | `model.complete(messages, opts)` | `permissions.model`; resolves configured or extension providers |
+| Model | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` | `permissions.model`; resolves configured or extension providers; select — TUI only |
 | Agent | `agent.spawn(role, prompt, opts)` | `permissions.agent` role names; uses the subagent runner and roles |
 | Session | `session.messages()` | read-only copy of current session messages |
 | Storage | `storage.get(key)`, `storage.set(key, value)`, `storage.delete(key)`, `storage.list(prefix?)`, `storage.namespace(name)` | per-extension file `~/.we/ext-state/<name>.json`, mode `0600` |
@@ -472,6 +472,25 @@ Only the user enables `debug`/`trace`/`flood`, changes rotation or disables
 output; `max-total-mb` applies to all of `~/.we/logs`. Without `logger.yaml`
 the core logs to `stderr` as before, and `WE_LOG_FILE` replaces it with a file.
 For a server, log a route template instead of the actual path.
+
+#### Model routing
+
+`we.model.list()` returns metadata of configured models (`ref`, `provider`,
+`model`, `name`, `api`, `context_window`, `max_tokens`, `thinking`, `tools`,
+`input`, `default`) without URLs, headers or keys. `we.model.current()` returns
+the current ref. `we.model.select(ref)` switches the active TUI model for
+following turns, updates the session model and emits `model_select`; outside
+the interactive TUI it fails with
+`model.select: unavailable outside interactive TUI`. All methods require
+`permissions.model: true`; an unknown ref raises a Lua error.
+
+```lua
+local models = we.model.list()
+local current = we.model.current()
+if current ~= "mock/m2" then
+  we.model.select("mock/m2")
+end
+```
 
 #### Lua coding standard
 

@@ -204,6 +204,15 @@ type LuaCapabilities struct {
 	// ModelComplete runs one LLM completion when permissions.model is granted.
 	ModelComplete func(ctx context.Context, messages []any, opts map[string]any) (any, error)
 
+	// ModelList returns configured model metadata (non-secret fields).
+	ModelList func() (any, error)
+
+	// ModelCurrent returns the active model reference.
+	ModelCurrent func() (string, error)
+
+	// ModelSelect switches the active model in the interactive host.
+	ModelSelect func(ref string) error
+
 	// AgentSpawn starts a subagent when permissions.agent allows the role.
 	AgentSpawn func(ctx context.Context, role, prompt string, opts map[string]any) (any, error)
 

@@ -43,6 +43,7 @@ import "github.com/azorg/we/internal/tui"
 - [type ImageProtocol](#ImageProtocol)
 - [type Keybindings](#Keybindings)
   - [func LoadKeybindings](#LoadKeybindings)
+- [type ModelState](#ModelState)
 - [type Options](#Options)
 - [type OverlayRegistry](#OverlayRegistry)
   - [func NewOverlayRegistry](#NewOverlayRegistry)
@@ -311,7 +312,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L163-L166>)
+## type [App](<interface.go#L172-L175>)
 
 App is the TUI component contract.
 
@@ -493,8 +494,21 @@ second format) merged over defaults.
 func LoadKeybindings(path string) *Keybindings
 ```
 
+<a name="ModelState"></a>
+## type [ModelState](<interface.go#L52-L55>)
+
+SessionState exposes branch-aware session state to extension host callbacks.
+ModelState exposes the active model to extension host callbacks.
+
+```go
+type ModelState interface {
+	ModelCurrent() string
+	ModelSelect(ref string) error
+}
+```
+
 <a name="Options"></a>
-## type [Options](<interface.go#L59-L160>)
+## type [Options](<interface.go#L65-L169>)
 
 Options configures one TUI session.
 
@@ -533,7 +547,10 @@ type Options struct {
 
 	// ExtensionSessionState receives the active session state bridge once.
 	ExtensionSessionState func(SessionState)
-	SessionStore          *sessionpkg.FileStore
+
+	// ExtensionModelState receives the active model state bridge once.
+	ExtensionModelState func(ModelState)
+	SessionStore        *sessionpkg.FileStore
 
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
@@ -762,9 +779,7 @@ type Renderer struct {
 ```
 
 <a name="SessionState"></a>
-## type [SessionState](<interface.go#L51-L56>)
-
-SessionState exposes branch-aware session state to extension host callbacks.
+## type [SessionState](<interface.go#L57-L62>)
 
 ```go
 type SessionState interface {

@@ -292,3 +292,5 @@ REQ-EXT-059	PASS	ADR-0057: TestUsageExtensionEvent, TestLuaUIClearWidget	-
 AC-EXT-11	PASS	ADR-0057: TestUsageExtensionEvent, TestLuaUIClearWidget	-
 REQ-EXT-060	PASS	ADR-0058: TestLuaNetAskPermission, TestExtensionNetAskConfirmation	-
 AC-EXT-12	PASS	ADR-0058: TestLuaNetAskPermission, TestExtensionNetAskConfirmation	-
+REQ-EXT-061	PASS	ADR-0060: TestLuaModelAPI, TestExtensionModelAPIHost, TestSessionModelStateBridge	-
+AC-EXT-13	PASS	ADR-0060: TestLuaModelAPI, TestExtensionModelAPIHost, TestSessionModelStateBridge	-

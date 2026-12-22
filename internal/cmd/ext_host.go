@@ -45,6 +45,7 @@ type extHost struct {
 	ui           ext.UI
 	redaction    *redact.Engine
 	modelRef     string
+	modelState   func() extensionModelState
 	session      func() *session.Session
 	sessionState func() extensionSessionState
 	subagents    core.SubagentRunner
@@ -250,6 +251,15 @@ func (h *extHost) capabilities(name string, man ext.Manifest, src extToolRuntime
 		},
 		ModelComplete: func(ctx context.Context, messages []any, opts map[string]any) (any, error) {
 			return h.modelComplete(ctx, messages, opts)
+		},
+		ModelList: func() (any, error) {
+			return h.modelList()
+		},
+		ModelCurrent: func() (string, error) {
+			return h.modelCurrent()
+		},
+		ModelSelect: func(ref string) error {
+			return h.modelSelect(ref)
 		},
 		AgentSpawn: func(ctx context.Context, role, prompt string, opts map[string]any) (any, error) {
 			return h.agentSpawn(ctx, role, prompt, opts)
@@ -755,6 +765,71 @@ func (h *extHost) sessionID() string {
 		return s.Header.ID
 	}
 	return ""
+}
+
+// extensionModelState is implemented by the interactive frontend to read and
+// switch the active model for model-router extensions.
+type extensionModelState interface {
+	ModelCurrent() string
+	ModelSelect(ref string) error
+}
+
+func (h *extHost) modelList() (any, error) {
+	cfg, err := h.loadConfig()
+	if err != nil {
+		return nil, fmt.Errorf("model.list: %w", err)
+	}
+	entries := cfg.ListModels()
+	out := make([]any, 0, len(entries))
+	for _, m := range entries {
+		out = append(out, map[string]any{
+			"ref":            m.Ref,
+			"provider":       m.Provider,
+			"model":          m.Model,
+			"name":           m.Name,
+			"api":            m.API,
+			"context_window": m.ContextWindow,
+			"max_tokens":     m.MaxTokens,
+			"thinking":       m.Thinking,
+			"tools":          m.Tools,
+			"input":          append([]string(nil), m.Input...),
+			"default":        m.Default,
+		})
+	}
+	return out, nil
+}
+
+func (h *extHost) modelCurrent() (string, error) {
+	if h != nil && h.modelState != nil {
+		if st := h.modelState(); st != nil {
+			return st.ModelCurrent(), nil
+		}
+	}
+	if h != nil {
+		return h.modelRef, nil
+	}
+	return "", errors.New("model.current: unavailable")
+}
+
+func (h *extHost) modelSelect(ref string) error {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return errors.New("model.select: ref is required")
+	}
+	if h == nil || h.modelState == nil {
+		return errors.New("model.select: unavailable outside interactive TUI")
+	}
+	st := h.modelState()
+	if st == nil {
+		return errors.New("model.select: unavailable")
+	}
+	if err := st.ModelSelect(ref); err != nil {
+		return err
+	}
+	if cur := st.ModelCurrent(); cur != "" {
+		h.modelRef = cur
+	}
+	return nil
 }
 
 // extensionSessionState is implemented by the active session (or a frontend

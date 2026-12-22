@@ -348,6 +348,9 @@ func (app) Run(ctx context.Context, opts Options) error {
 	if opts.ExtensionSessionState != nil {
 		opts.ExtensionSessionState(s)
 	}
+	if opts.ExtensionModelState != nil {
+		opts.ExtensionModelState(s)
+	}
 	if s.ui == nil {
 		s.ui = NewUIHost()
 	}

@@ -75,6 +75,7 @@
 | ADR-0056 | [0056-lua-session-state.md](0056-lua-session-state.md) | Branch-aware состояние сессии Lua | ПРИНЯТО | D-173, D-175, план 0101 |
 | ADR-0057 | [0057-lua-usage-widgets.md](0057-lua-usage-widgets.md) | Событие usage и очистка виджетов Lua | ПРИНЯТО | D-179, D-180, план 0101 |
 | ADR-0058 | [0058-lua-net-ask.md](0058-lua-net-ask.md) | Подтверждение и динамический allowlist сети Lua | ПРИНЯТО | D-181, D-182, план 0101 |
+| ADR-0060 | [0060-lua-model-api.md](0060-lua-model-api.md) | API модели Lua: список, текущая и переключение | ПРОЕКТ РЕАЛИЗОВАН | D-184, план 0101 |
 
 ## Правила
 

@@ -71,6 +71,15 @@ type LuaCapabilities struct {
 	// ModelComplete runs one LLM completion when permissions.model is granted.
 	ModelComplete func(ctx context.Context, messages []any, opts map[string]any) (any, error)
 
+	// ModelList returns configured model metadata (non-secret fields).
+	ModelList func() (any, error)
+
+	// ModelCurrent returns the active model reference.
+	ModelCurrent func() (string, error)
+
+	// ModelSelect switches the active model in the interactive host.
+	ModelSelect func(ref string) error
+
 	// AgentSpawn starts a subagent when permissions.agent allows the role.
 	AgentSpawn func(ctx context.Context, role, prompt string, opts map[string]any) (any, error)
 
@@ -580,6 +589,61 @@ func (r *LuaRuntime) installAPI() {
 
 	// Model capability API: requires the model permission.
 	setLuaFields(modelTable, map[string]lua.LValue{
+		"list": L.NewFunction(func(L *lua.LState) int {
+			if !permissionGranted(r.man.Permissions, "model") {
+				L.RaiseError("permission denied: model.list")
+				return 0
+			}
+			if r.opts.Capabilities.ModelList == nil {
+				L.RaiseError("model.list: unavailable")
+				return 0
+			}
+			v, err := r.opts.Capabilities.ModelList()
+			if err != nil {
+				L.RaiseError("model.list: %v", err)
+				return 0
+			}
+			L.Push(goToLua(L, v, 0))
+			return 1
+		}),
+		"current": L.NewFunction(func(L *lua.LState) int {
+			if !permissionGranted(r.man.Permissions, "model") {
+				L.RaiseError("permission denied: model.current")
+				return 0
+			}
+			if r.opts.Capabilities.ModelCurrent == nil {
+				L.RaiseError("model.current: unavailable")
+				return 0
+			}
+			ref, err := r.opts.Capabilities.ModelCurrent()
+			if err != nil {
+				L.RaiseError("model.current: %v", err)
+				return 0
+			}
+			L.Push(lua.LString(ref))
+			return 1
+		}),
+		"select": L.NewFunction(func(L *lua.LState) int {
+			if !permissionGranted(r.man.Permissions, "model") {
+				L.RaiseError("permission denied: model.select")
+				return 0
+			}
+			ref := strings.TrimSpace(L.CheckString(1))
+			if ref == "" {
+				L.RaiseError("model.select: ref is required")
+				return 0
+			}
+			if r.opts.Capabilities.ModelSelect == nil {
+				L.RaiseError("model.select: unavailable")
+				return 0
+			}
+			if err := r.opts.Capabilities.ModelSelect(ref); err != nil {
+				L.RaiseError("model.select: %v", err)
+				return 0
+			}
+			L.Push(lua.LTrue)
+			return 1
+		}),
 		"complete": L.NewFunction(func(L *lua.LState) int {
 			if !permissionGranted(r.man.Permissions, "model") {
 				L.RaiseError("permission denied: model.complete")
