@@ -52,6 +52,16 @@
   `app.subagent.prompt`/клик, сброс при `/new`/`/resume`/`/import`/
   `/fork`/`/tree`; тесты `TestMainPromptPanel*`, tmux `UI-072`/`UI-057`,
   руководства RU/EN и man, протокол `qa/0060`; `make check` PASS.
+- `WE-0098` (план 0093, `D-140`, ADR-0041 §9): уточнение панели промптов
+  — на main метка `─ expand  Alt+Down ─…` только пока агент работает (в
+  обычном режиме ввода нижняя линейка редактора обычная, `Alt+Down`/клик
+  — скрытое «пасхальное яйцо»; развёрнуто — `─ hide ─…`/`─ hide  Alt+Down ─…`
+  при работе), прокрутка окна промптов во всех режимах (по умолчанию —
+  начало чата, `Up`/`Down`/`PageUp`/`PageDown`/`Shift+Page*`/`Ctrl+Up/Down`/
+  `Ctrl+Home`/`Ctrl+End`/колесо, зажим, сброс при разворачивании),
+  нумерация `--- N ---` при >1 промптах (единственный — без номера);
+  тесты `TestMainPrompt*`, `TestSubagentPromptPanelScrolling`, tmux
+  `UI-072` обновлён (67/67 PASS), протокол `qa/0061`.
 - Закрыты: `TD-005` (грамматика `redaction policy`, BUG 0067, гейт
   `make command-map-check`), `TD-009` (S4 плана 0084: SSE MCP без
   суммарного таймаута, частичный текст при обрыве, `Outcome` в HTML,

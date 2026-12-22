@@ -194,3 +194,60 @@ follow-up промптов), `internal/tui/commands.go`/`session_picker.go`
 golden; tmux `UI-072` (новый) и `UI-057` (подсказка `Alt+Down`);
 `make check`; протокол `doc/ai/qa/0060.main-prompt-panel.md`. Руководства
 RU/EN и man RU/EN обновлены.
+
+## 9. Дополнение 2026-12-22: подсказка только при работе, прокрутка и нумерация (`D-140`)
+
+По уточнению Автора («expand Alt+Down должно отображаться ТОЛЬКО тогда
+когда Агент работает. В обычном режиме пусть это будет «Пасхальное
+яйцо»… надпись expand … вводит в заблуждение и не привычно (для pi
+пользователей будет шок)»; «Окно prompt во всех режимах ДОЛЖНО работать
+с прокруткой. По умолчанию (после expand) мы должны показывать «с чего
+начался чат», но пользователь ДОЛЖЕН иметь возможность пролистать ВСЮ
+историю своих обращений в сесси. Возможно даже стоит ввести нумерацию
+вроде «--- 1 ---»… В случае единственного обращения номер не выводится»):
+
+1) **Подсказка только при работе (`REQ-TUI-042`).** В обычном режиме
+ввода нижняя линейка редактора на вкладке main — обычная линейка без
+метки; `Alt+Down` и клик по нижней линейке остаются скрытым
+«пасхальным яйцом». Метка-подсказка `expand  Alt+Down`
+(`─ expand  Alt+Down ─…`) показывается на нижней линейке редактора
+ТОЛЬКО пока агент работает (`busy`: `Working`/`Retrying`/`Compacting`).
+В развёрнутой панели main нижняя линия — `─ hide ─…`, при работе —
+`─ hide  Alt+Down ─…`. На вкладке субагента метки `expand  Alt+Down`/
+`hide  Alt+Down` сохраняются (наблюдение — we-специфика, не pi-форма).
+
+2) **Прокрутка (`REQ-TUI-035`, `REQ-TUI-042`, все режимы).** Содержимое
+панели возвращается целиком и прокручивается в окне высотой
+`maxPromptLines`: после разворачивания по умолчанию показывается начало
+(«с чего начался чат»/начало промпта); `Up`/`Down`
+(`tui.editor.cursorUp/Down`, `tui.select.up/down`) — 1 строка,
+`PageUp`/`PageDown` (`tui.altScreen.pageUp/pageDown`) — страница (высота
+окна), `Shift+PageUp`/`Shift+PageDown`
+(`tui.altScreen.halfPageUp/Down`) — полстраницы, `Ctrl+Up`/`Ctrl+Down`
+(`tui.altScreen.lineUp/Down`) — 1 строка, `Ctrl+Home`/`Ctrl+End`
+(`app.scroll.top/bottom`) — начало/конец, колесо мыши — шаг
+`scroll-lines`; прокрутка зажимается `[0, total−viewport]`, транскрипт
+не сдвигается, повторное разворачивание сбрасывает прокрутку в начало;
+при свёрнутой панели (вкладка субагента) эти клавиши прокручивают
+транскрипт, как раньше. Усечение `… +N more lines`/хвост списка
+удалено (заменено прокруткой).
+
+3) **Нумерация (`REQ-TUI-042`).** При количестве промптов больше одного
+перед каждым выводится строка `--- N ---` (N с 1, хронологически); при
+единственном промпте (обычно у субагента) строка нумерации не
+выводится. Маркер `> ` и отступ продолжений в 2 пробела сохранены.
+
+4) **Реализация и проверки.** `internal/tui/prompt_panel.go`:
+`promptPanelToggleLabel`, `promptPanel` (`scroll`/`viewport`/`total`,
+`maxScroll`/`scrollBy`/`window`), `promptPanelHistoryLines`,
+`activePromptPanel`, `scrollPromptPanelAction`; `internal/tui/tui.go`:
+метка `expand`/`hide` по `s.busy`, окно прокрутки; `internal/tui/editor.go`:
+маршрутизация клавиш прокрутки и колеса в панель, `panelOpen`/observing;
+`subagent.go`: `subagentPromptContentLines` через общий рендерер.
+Тесты: `TestMainPromptPanelToggleMouseAndLayout`,
+`TestMainPromptHistorySourceAndNumbering`, `TestMainPromptPanelScrolling`,
+`TestSubagentPromptPanelScrolling`, адаптированные goldens/subagent-тесты;
+tmux `UI-072` (обычная линейка/подсказка при работе/«пасхальное яйцо»,
+нумерация, прокрутка `Down`/`PageUp`/`PageDown`/`Ctrl+Home`/`Ctrl+End`),
+`UI-057`; план `0093` (`WE-0098`), протокол `qa/0061`; руководства
+RU/EN и man RU/EN; `TRACE-MAP.tsv`/`TRACE.tsv` (`REQ-TUI-035/042` PASS).

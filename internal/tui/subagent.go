@@ -434,31 +434,19 @@ func (s *session) closeActiveSubagentTab() bool {
 	return closed
 }
 
-// subagentPromptContentLines wraps the task prompt into visual lines bounded
-// by cols and maxLines (REQ-TUI-035), sharing the prompt panel wrap helper
-// with the main prompt history panel (REQ-TUI-042).
-func (s *session) subagentPromptContentLines(st *subagentState, cols, maxLines int) []string {
+// subagentPromptContentLines renders the subagent task prompt for the prompt
+// panel (REQ-TUI-035), sharing the history renderer with the main panel
+// (REQ-TUI-042). A single task prompt has no numbering and the full text is
+// returned (scrolling happens in the panel window).
+func (s *session) subagentPromptContentLines(st *subagentState, cols int) []string {
 	prompt := ""
 	if st != nil {
 		prompt = st.info.Prompt
 	}
-	if cols < 1 {
-		cols = 1
+	if strings.TrimSpace(prompt) == "" {
+		return []string{"(no prompt)"}
 	}
-	lines := promptPanelWrapLines(prompt, cols)
-	if len(lines) == 0 || (len(lines) == 1 && strings.TrimSpace(prompt) == "") {
-		lines = []string{"(no prompt)"}
-	}
-	if maxLines > 0 && len(lines) > maxLines {
-		if maxLines == 1 {
-			return []string{fmt.Sprintf("… +%d more lines", len(lines))}
-		}
-		keep := maxLines - 1
-		out := append([]string(nil), lines[:keep]...)
-		out = append(out, fmt.Sprintf("… +%d more lines", len(lines)-keep))
-		return out
-	}
-	return lines
+	return promptPanelHistoryLines([]string{prompt}, cols)
 }
 
 func (s *session) subagentRunningCount() int {

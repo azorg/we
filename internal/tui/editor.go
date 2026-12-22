@@ -1230,6 +1230,11 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			}
 		}
 	}
+	if s.observing != "" && s.scrollPromptPanelAction(action) {
+		// Expanded task prompt panel on the observation tab: scroll keys
+		// scroll the prompt panel instead of the transcript (REQ-TUI-035).
+		return
+	}
 	if s.observing != "" {
 		switch action {
 		case "app.subagent.picker", "app.subagent.next", "app.subagent.prev",
@@ -1250,9 +1255,13 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		}
 	}
 	if panelOpen {
-		// Expanded session prompt panel on the main tab: editing/input
-		// actions and raw editing keys are ignored so the hidden editor draft
-		// is preserved; app and scroll actions keep working (REQ-TUI-042).
+		// Expanded session prompt panel on the main tab: scroll keys scroll
+		// the panel; editing/input actions and raw editing keys are ignored
+		// so the hidden editor draft is preserved; app actions keep working
+		// (REQ-TUI-042).
+		if s.scrollPromptPanelAction(action) {
+			return
+		}
 		if action == "" || strings.HasPrefix(action, "tui.editor.") ||
 			strings.HasPrefix(action, "tui.input.") || strings.HasPrefix(action, "tui.select.") {
 			return
@@ -1814,6 +1823,17 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 	// Wheel events: 64 = up, 65 = down; ignore motion bit (32). The step is
 	// configurable (scroll-lines bounds/default from config) so chat scrolling is gentle.
 	if button&scrollWheelUp != 0 {
+		// An expanded prompt panel scrolls its own content (REQ-TUI-035,
+		// REQ-TUI-042); otherwise the wheel scrolls the transcript.
+		if p := s.activePromptPanel(); p != nil {
+			switch button & 3 {
+			case 0:
+				p.scrollBy(-s.scrollStep())
+			case 1:
+				p.scrollBy(s.scrollStep())
+			}
+			return
+		}
 		switch button & 3 {
 		case 0:
 			s.scrollWheel(s.scrollStep())

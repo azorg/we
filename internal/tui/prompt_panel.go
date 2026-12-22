@@ -12,12 +12,26 @@ import (
 
 // Labels of the unified prompt panel rules (REQ-TUI-035, REQ-TUI-042). The
 // expand/hide labels carry the Alt+Down hotkey hint like the Alt+W:close hint
-// of the observation footer.
+// of the observation footer; on the main tab the hint is shown only while the
+// agent is working (in normal input mode the panel is a hidden easter egg).
 const (
-	promptPanelLabelExpand = "expand  Alt+Down"
-	promptPanelLabelHide   = "hide  Alt+Down"
+	promptPanelLabelExpand = "expand"
+	promptPanelLabelHide   = "hide"
 	promptPanelLabelPrompt = "prompt"
+
+	// promptPanelToggleHint is the hotkey hint appended to expand/hide labels
+	// while the agent is working.
+	promptPanelToggleHint = "Alt+Down"
 )
+
+// promptPanelToggleLabel returns the expand/hide label with the hotkey hint
+// when working is true (agent busy) and the bare label otherwise.
+func promptPanelToggleLabel(label string, working bool) string {
+	if working {
+		return label + "  " + promptPanelToggleHint
+	}
+	return label
+}
 
 // Synthetic user messages that are not prompts typed by the user and must not
 // appear in the session prompt history restored from the session file
@@ -28,7 +42,7 @@ const (
 	shellOutputPrefix       = "Shell output:\n"
 )
 
-// promptPanel is the expansion state of one prompt panel slot: the main tab
+// promptPanel is the state of one prompt panel slot: the main tab
 // (REQ-TUI-042) or the observed subagent tab (REQ-TUI-035).
 type promptPanel struct {
 	// expanded reports whether the panel is expanded.
@@ -37,6 +51,56 @@ type promptPanel struct {
 	// ruleRow is the 1-based terminal row of the lower toggle rule; 0 when
 	// the rule is not rendered.
 	ruleRow int
+
+	// scroll is the first visible content line (0 = the start of the chat,
+	// the default after expanding).
+	scroll int
+
+	// viewport is the number of content lines visible in the panel.
+	viewport int
+
+	// total is the total number of content lines in the panel.
+	total int
+}
+
+// maxScroll returns the largest valid scroll offset.
+func (p *promptPanel) maxScroll() int {
+	max := p.total - p.viewport
+	if max < 0 {
+		max = 0
+	}
+	return max
+}
+
+// scrollBy scrolls the panel content by delta lines, clamped to the content.
+func (p *promptPanel) scrollBy(delta int) {
+	p.scroll += delta
+	if p.scroll < 0 {
+		p.scroll = 0
+	}
+	if max := p.maxScroll(); p.scroll > max {
+		p.scroll = max
+	}
+}
+
+// window records the content size and viewport and returns the visible line
+// range [start, end) clamped to the content and the scroll bounds.
+func (p *promptPanel) window(total, viewport int) (int, int) {
+	if viewport < 1 {
+		viewport = 1
+	}
+	p.total = total
+	p.viewport = viewport
+	p.scrollBy(0)
+	start := p.scroll
+	end := start + viewport
+	if end > total {
+		end = total
+	}
+	if start > total {
+		start = total
+	}
+	return start, end
 }
 
 // promptPanelRuleLine builds a full-width horizontal rule with an optional
@@ -80,12 +144,12 @@ func promptPanelWrapLines(text string, width int) []string {
 	return lines
 }
 
-// mainPromptPanelContentLines renders the session prompt history for the
-// expanded prompt panel on the main tab (REQ-TUI-042). Prompts are listed in
-// chronological order; every prompt starts with a "> " marker and its
-// continuation lines are indented by two spaces. On overflow the freshest
-// lines are kept and the first line is "… +N more lines".
-func (s *session) mainPromptPanelContentLines(cols, maxLines int) []string {
+// promptPanelHistoryLines renders the prompts of the prompt panel (REQ-TUI-035,
+// REQ-TUI-042). Prompts are listed in chronological order; every prompt starts
+// with a "> " marker and its continuation lines are indented by two spaces.
+// When there is more than one prompt, each prompt is preceded by a
+// "--- N ---" numbering line; a single prompt has no number.
+func promptPanelHistoryLines(prompts []string, cols int) []string {
 	if cols < 1 {
 		cols = 1
 	}
@@ -93,32 +157,33 @@ func (s *session) mainPromptPanelContentLines(cols, maxLines int) []string {
 	if width < 1 {
 		width = 1
 	}
+	numbered := len(prompts) > 1
 	var lines []string
-	for _, prompt := range s.promptHistory {
-		wrapped := promptPanelWrapLines(prompt, width)
-		if len(wrapped) == 0 {
-			continue
+	for i, prompt := range prompts {
+		if numbered {
+			lines = append(lines, markdown.Truncate(fmt.Sprintf("--- %d ---", i+1), cols))
 		}
-		for i, wl := range wrapped {
-			if i == 0 {
+		wrapped := promptPanelWrapLines(prompt, width)
+		for j, wl := range wrapped {
+			if j == 0 {
 				lines = append(lines, markdown.Truncate("> "+wl, cols))
 			} else {
 				lines = append(lines, markdown.Truncate("  "+wl, cols))
 			}
 		}
 	}
-	if len(lines) == 0 {
-		lines = []string{"(no prompts)"}
-	}
-	if maxLines > 0 && len(lines) > maxLines {
-		if maxLines == 1 {
-			return []string{fmt.Sprintf("… +%d more lines", len(lines))}
-		}
-		drop := len(lines) - (maxLines - 1)
-		out := append([]string{fmt.Sprintf("… +%d more lines", drop)}, lines[drop:]...)
-		return out
-	}
 	return lines
+}
+
+// mainPromptPanelContentLines renders the session prompt history for the
+// expanded prompt panel on the main tab (REQ-TUI-042). The full history is
+// returned (scrolling happens in the panel window); the default view starts
+// at the beginning of the chat.
+func (s *session) mainPromptPanelContentLines(cols int) []string {
+	if len(s.promptHistory) == 0 {
+		return []string{"(no prompts)"}
+	}
+	return promptPanelHistoryLines(s.promptHistory, cols)
 }
 
 // extractUserPrompts returns the user prompts of a session history in
@@ -205,16 +270,73 @@ func (s *session) resetMainPromptPanel() {
 
 // togglePromptPanel toggles the prompt panel of the active tab: the session
 // prompt history on the main tab (REQ-TUI-042) or the task prompt on a
-// subagent observation tab (REQ-TUI-035).
+// subagent observation tab (REQ-TUI-035). Expanding resets the panel scroll
+// to the start of the chat.
 func (s *session) togglePromptPanel() {
 	if s.observing != "" {
+		if !s.subPrompt.expanded {
+			s.subPrompt.scroll = 0
+		}
 		s.subPrompt.expanded = !s.subPrompt.expanded
 		return
 	}
 	if s.regularMode {
 		return
 	}
+	if !s.mainPrompt.expanded {
+		s.mainPrompt.scroll = 0
+	}
 	s.mainPrompt.expanded = !s.mainPrompt.expanded
+}
+
+// activePromptPanel returns the prompt panel that currently owns the editor
+// area, or nil when no panel is expanded on the active tab.
+func (s *session) activePromptPanel() *promptPanel {
+	if s.observing != "" {
+		if s.subPrompt.expanded {
+			return &s.subPrompt
+		}
+		return nil
+	}
+	if s.mainPrompt.expanded && !s.regularMode && !s.editorModalOpen() {
+		return &s.mainPrompt
+	}
+	return nil
+}
+
+// scrollPromptPanelAction applies a scroll key action to the expanded prompt
+// panel (REQ-TUI-035, REQ-TUI-042). It reports false when the action is not a
+// panel scroll action or no panel is expanded.
+func (s *session) scrollPromptPanelAction(action string) bool {
+	p := s.activePromptPanel()
+	if p == nil {
+		return false
+	}
+	page := p.viewport
+	if page < 1 {
+		page = 1
+	}
+	switch action {
+	case "tui.editor.cursorUp", "tui.select.up", "tui.altScreen.lineUp":
+		p.scrollBy(-1)
+	case "tui.editor.cursorDown", "tui.select.down", "tui.altScreen.lineDown":
+		p.scrollBy(1)
+	case "tui.altScreen.pageUp":
+		p.scrollBy(-page)
+	case "tui.altScreen.pageDown":
+		p.scrollBy(page)
+	case "tui.altScreen.halfPageUp":
+		p.scrollBy(-(page / 2))
+	case "tui.altScreen.halfPageDown":
+		p.scrollBy(page / 2)
+	case "app.scroll.top":
+		p.scroll = 0
+	case "app.scroll.bottom":
+		p.scroll = p.maxScroll()
+	default:
+		return false
+	}
+	return true
 }
 
 // mainPromptPanelActive reports whether the expanded main prompt panel owns

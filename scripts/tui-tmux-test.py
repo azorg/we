@@ -175,7 +175,7 @@ def is_rule_line(line, width):
         return False
     if line == "─" * width:
         return True
-    for label in ("prompt", "expand  Alt+Down", "hide  Alt+Down"):
+    for label in ("prompt", "expand", "hide", "expand  Alt+Down", "hide  Alt+Down"):
         prefix = f"─ {label} "
         if line.startswith(prefix) and set(line[len(prefix):]) <= {"─"}:
             return True
@@ -3076,7 +3076,13 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 "2+Enter opens the s2 tab; 60x20 keeps one row per item with … truncation")
     record("UI-071", ui071)
 
-    # UI-072 main prompt history panel: expand/collapse, Alt+Down hint, draft kept
+    def collapsed_plain_rules(ls):
+        rules = rule_rows(ls, 80)
+        return (len(rules) == 2 and strip_ansi(ls[rules[1]]) == "─" * 80
+                and strip_ansi(ls[rules[0]]) == "─" * 80)
+
+    # UI-072 main prompt history panel: working-only Alt+Down hint, easter egg
+    # expand in idle mode, numbering, scrolling through the whole history
     def ui072():
         mock = MockLLM()
         session = "wemain72"
@@ -3105,16 +3111,18 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.wait_text(session, "dir:", 8)
             lines = tmux.capture(session)
             rules = rule_rows(lines, 80)
-            check(rules == [19, 21], f"UI-072 collapsed main editor rules = {rules}, want [19, 21]")
-            check(strip_ansi(lines[21]).startswith("─ expand  Alt+Down "),
-                  f"UI-072 collapsed main bottom rule must carry expand Alt+Down: {strip_ansi(lines[21])!r}")
+            check(rules == [19, 21], f"UI-072 idle main editor rules = {rules}, want [19, 21]")
+            check(strip_ansi(lines[21]) == "─" * 80,
+                  f"UI-072 idle main bottom rule must stay plain: {strip_ansi(lines[21])!r}")
+            check("expand" not in "\n".join(lines) and "Alt+Down" not in "\n".join(lines),
+                  f"UI-072 idle main tab leaks the prompt panel hint: {lines!r}")
 
-            # Empty session: expanding shows the placeholder and hides the editor.
+            # Easter egg: Alt+Down expands in idle mode with bare hide rule.
             tmux.send(session, text="\x1b[1;3B")
             lines = tmux.wait_until(
                 session,
                 lambda ls: any(strip_ansi(l).startswith("─ prompt ") for l in ls)
-                and any(strip_ansi(l).startswith("─ hide  Alt+Down ") for l in ls)
+                and any(strip_ansi(l).startswith("─ hide ") for l in ls)
                 and any("(no prompts)" in l for l in ls),
                 5,
                 "expanded empty main prompt panel",
@@ -3123,25 +3131,36 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(len(rules) == 2, f"UI-072 expanded main panel rules = {rules}, want 2")
             check(strip_ansi(lines[rules[0]]).startswith("─ prompt "),
                   f"UI-072 prompt title wrong: {strip_ansi(lines[rules[0]])!r}")
-            check(strip_ansi(lines[rules[1]]).startswith("─ hide  Alt+Down "),
-                  f"UI-072 hide rule wrong: {strip_ansi(lines[rules[1]])!r}")
+            check(strip_ansi(lines[rules[1]]).startswith("─ hide ") and "Alt+Down" not in strip_ansi(lines[rules[1]]),
+                  f"UI-072 idle hide rule must be bare: {strip_ansi(lines[rules[1]])!r}")
             check(rules[1] == 21 and lines[22].startswith("dir:"),
                   f"UI-072 expanded panel shifted footer: hide={rules[1]} footer={lines[22]!r}")
             check("(no prompts)" in "\n".join(lines[rules[0] + 1:rules[1]]),
                   "UI-072 empty placeholder not between rules")
             check(all(visible_len(l) <= 80 for l in lines), "UI-072 expanded layout wider than 80")
             tmux.send(session, text="\x1b[1;3B")
-            tmux.wait_until(
+            lines = tmux.wait_until(
                 session,
-                lambda ls: any(strip_ansi(l).startswith("─ expand  Alt+Down ") for l in ls)
+                lambda ls: rule_rows(ls, 80) == [19, 21]
+                and strip_ansi(ls[21]) == "─" * 80
                 and not any(strip_ansi(l).startswith("─ prompt ") for l in ls),
                 5,
-                "collapsed main prompt panel",
+                "collapsed idle main prompt panel",
             )
 
-            # Two prompts, then expand: both appear chronologically with "> ".
+            # While the agent is working the bottom rule carries expand Alt+Down.
             tmux.send(session, text="first prompt alpha")
             tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("Working" in l for l in ls)
+                and any(strip_ansi(l).startswith("─ expand  Alt+Down ") for l in ls),
+                6,
+                "working main prompt hint",
+            )
+            rules = rule_rows(lines, 80)
+            check(len(rules) == 2 and strip_ansi(lines[rules[1]]).startswith("─ expand  Alt+Down "),
+                  f"UI-072 working bottom rule = {strip_ansi(lines[rules[1]])!r}, want expand Alt+Down")
             tmux.wait_until(
                 session,
                 lambda ls: mock.count >= 1 and not any("Working" in l for l in ls)
@@ -3149,61 +3168,184 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 8,
                 "first prompt done",
             )
+            lines = tmux.wait_until(
+                session,
+                lambda ls: collapsed_plain_rules(ls)
+                and not any("Working" in l for l in ls),
+                5,
+                "idle rule restored after first prompt",
+            )
+
+            # Two prompts: expand shows the chronology with --- N --- numbers.
             tmux.send(session, text="second prompt beta")
             tmux.send(session, key="Enter")
-            lines = tmux.wait_until(
+            tmux.wait_until(
                 session,
                 lambda ls: mock.count >= 2 and not any("Working" in l for l in ls)
                 and sum(1 for l in ls if "part1-part2" in l) >= 2,
                 8,
                 "second prompt done",
             )
-            rules = rule_rows(lines, 80)
-            check(len(rules) == 2 and strip_ansi(lines[rules[1]]).startswith("─ expand  Alt+Down "),
-                  f"UI-072 collapsed rule lost after prompts: rules={rules} frame={lines!r}")
             tmux.send(session, text="\x1b[1;3B")
             lines = tmux.wait_until(
                 session,
                 lambda ls: any(strip_ansi(l).startswith("─ prompt ") for l in ls)
-                and any(strip_ansi(l).startswith("─ hide  Alt+Down ") for l in ls)
+                and any("--- 1 ---" in l for l in ls)
                 and any("> first prompt alpha" in l for l in ls)
+                and any("--- 2 ---" in l for l in ls)
                 and any("> second prompt beta" in l for l in ls),
                 5,
-                "expanded main prompt history",
+                "expanded numbered main prompt history",
             )
             rules = rule_rows(lines, 80)
             check(len(rules) == 2, f"UI-072 expanded prompt history rules = {rules}, want 2")
             between = "\n".join(strip_ansi(l) for l in lines[rules[0] + 1:rules[1]])
-            check("> first prompt alpha" in between and "> second prompt beta" in between,
-                  f"UI-072 prompt history not between rules: {between!r}")
-            check(between.index("first prompt alpha") < between.index("second prompt beta"),
-                  "UI-072 prompt history is not chronological")
+            check(between.index("--- 1 ---") < between.index("--- 2 ---")
+                  and between.index("first prompt alpha") < between.index("second prompt beta"),
+                  f"UI-072 prompt history is not chronological: {between!r}")
             check(rules[1] + 1 < len(lines) and lines[rules[1] + 1].startswith("dir:")
                   and any("sess:" in l for l in lines[rules[1] + 1:]),
                   f"UI-072 expanded history shifted footer: hide={rules[1]} tail={lines[rules[1] + 1:]!r}")
             check(all(visible_len(l) <= 80 for l in lines), "UI-072 expanded history wider than 80")
 
-            # Typed input is ignored while the panel is open; the hidden
-            # editor stays empty after collapsing back.
+            # Typed input is ignored while the panel is open.
             tmux.send(session, text="ignored draft")
             time.sleep(0.2)
             lines = tmux.capture(session)
             check("ignored draft" not in "\n".join(lines), "UI-072 typed text reached the expanded panel")
             tmux.send(session, text="\x1b[1;3B")
-            lines = tmux.wait_until(
+            tmux.wait_until(
                 session,
-                lambda ls: any(strip_ansi(l).startswith("─ expand  Alt+Down ") for l in ls)
+                lambda ls: collapsed_plain_rules(ls)
                 and not any(strip_ansi(l).startswith("─ prompt ") for l in ls),
                 5,
                 "collapsed main prompt panel after typing",
             )
+            lines = tmux.capture(session)
             rules = rule_rows(lines, 80)
             check(len(rules) == 2 and lines[rules[0] + 1].strip() == "",
                   f"UI-072 hidden editor draft changed: rules={rules} frame={lines!r}")
+
+            # A third, long prompt overflows the panel: the default view starts
+            # at the beginning of the chat, PageDown/Down scroll to the end,
+            # PageUp/Ctrl+Home return to the start.
+            long_prompt = " ".join(f"word{i:03d}" for i in range(1, 221))
+            tmux.send(session, text=long_prompt)
+            tmux.send(session, key="Enter")
+            # Expand while the third prompt is still streaming: the hide rule
+            # must carry the Alt+Down hint while working.
+            tmux.wait_until(
+                session,
+                lambda ls: mock.count >= 3 and any("Working" in l for l in ls),
+                6,
+                "third prompt working",
+            )
+            tmux.send(session, text="\x1b[1;3B")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(strip_ansi(l).startswith("─ prompt ") for l in ls)
+                and any(strip_ansi(l).startswith("─ hide  Alt+Down ") for l in ls),
+                4,
+                "working expanded hide Alt+Down rule",
+            )
+            check(any("--- 1 ---" in l for l in lines),
+                  f"UI-072 working expanded panel must start at the chat beginning: {lines!r}")
+            tmux.wait_until(
+                session,
+                lambda ls: mock.count >= 3 and not any("Working" in l for l in ls),
+                8,
+                "third prompt done",
+            )
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(strip_ansi(l).startswith("─ hide ") for l in ls)
+                and not any(strip_ansi(l).startswith("─ hide  Alt+Down ") for l in ls),
+                5,
+                "idle expanded hide rule restored",
+            )
+            rules = rule_rows(lines, 80)
+            check(len(rules) == 2, f"UI-072 long history rules = {rules}, want 2")
+            between = "\n".join(strip_ansi(l) for l in lines[rules[0] + 1:rules[1]])
+            check("--- 1 ---" in between and "> first prompt alpha" in between,
+                  f"UI-072 default view must start at the chat beginning: {between!r}")
+            check("> prompt-absent" not in between, "UI-072 unexpected marker")
+            check("word220" not in between,
+                  f"UI-072 default view must not show the end of the chat: {between!r}")
+            # Down scrolls one line: the "--- 1 ---" marker leaves the window.
+            tmux.send(session, key="Down")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: not any("--- 1 ---" in l for l in ls)
+                and any("> first prompt alpha" in l for l in ls),
+                4,
+                "line scroll past the first marker",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-072 scrolled layout wider than 80")
+            # PageUp returns to the chat beginning.
+            tmux.send(session, key="PageUp")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("--- 1 ---" in l for l in ls)
+                and any("> first prompt alpha" in l for l in ls),
+                4,
+                "scroll back to the chat beginning",
+            )
+            # PageDown jumps to the end of the history; Ctrl+Home returns to
+            # the beginning and Ctrl+End jumps to the end again.
+            tmux.send(session, key="PageDown")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("word220" in l for l in ls)
+                and not any("--- 1 ---" in l for l in ls),
+                4,
+                "page scroll to the end of the history",
+            )
+            rules = rule_rows(lines, 80)
+            check(len(rules) == 2 and rules[0] + 1 < len(lines),
+                  f"UI-072 end scroll lost the panel rules: {rules}")
+            between = "\n".join(strip_ansi(l) for l in lines[rules[0] + 1:rules[1]])
+            check("> first prompt alpha" not in between,
+                  f"UI-072 end scroll still shows the chat beginning: {between!r}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-072 end scroll wider than 80")
+            tmux.send(session, text="\x1b[1;5H")  # Ctrl+Home
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("--- 1 ---" in l for l in ls)
+                and any("> first prompt alpha" in l for l in ls),
+                4,
+                "Ctrl+Home back to the beginning",
+            )
+            tmux.send(session, text="\x1b[1;5F")  # Ctrl+End
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("word220" in l for l in ls)
+                and not any("--- 1 ---" in l for l in ls),
+                4,
+                "Ctrl+End to the end of the history",
+            )
+            tmux.send(session, text="\x1b[1;5H")  # Ctrl+Home
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("--- 1 ---" in l for l in ls)
+                and any("> first prompt alpha" in l for l in ls),
+                4,
+                "Ctrl+Home back to the beginning before collapsing",
+            )
+            tmux.send(session, text="\x1b[1;3B")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: collapsed_plain_rules(ls)
+                and not any(strip_ansi(l).startswith("─ prompt ") for l in ls),
+                5,
+                "collapsed main prompt panel after scrolling",
+            )
+            rules = rule_rows(lines, 80)
+            check(len(rules) == 2 and lines[rules[0] + 1].strip() == "",
+                  f"UI-072 editor draft changed after scrolling: rules={rules} frame={lines!r}")
             save_artifact("UI-072", session)
-            return ("main prompt panel: collapsed expand Alt+Down rule on the editor bottom rule, "
-                    "expanded prompt/hide Alt+Down rules with (no prompts) then chronological history between, "
-                    "footer fixed, typed input ignored")
+            return ("main prompt panel: idle plain rules with hidden Alt+Down easter egg, expand Alt+Down hint only "
+                    "while working, bare hide rule idle, numbered chronology --- N ---, default chat start, "
+                    "Down/PageUp/PageDown/Ctrl+End/Ctrl+Home scroll the whole history, footer fixed")
         finally:
             mock.close()
             if tmux.has_session(session):

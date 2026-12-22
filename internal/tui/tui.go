@@ -2378,7 +2378,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			sepOffset = len(dock)
 			// The observation separator uses the editor rule color so the
 			// line above the footer matches the main window (REQ-TUI-004).
-			dock = append(dock, Paint(promptPanelRuleLine(cols, label), s.ruleCode(), s.colors))
+			dock = append(dock, Paint(promptPanelRuleLine(cols, promptPanelToggleLabel(label, true)), s.ruleCode(), s.colors))
 			inserted++
 		}
 		if tabLine != "" {
@@ -2428,8 +2428,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			maxPromptLines = 1
 		}
 		appendPromptRule(promptPanelLabelPrompt)
-		promptBlock = append(promptBlock, s.mainPromptPanelContentLines(cols, maxPromptLines)...)
-		appendPromptRule(promptPanelLabelHide)
+		content := s.mainPromptPanelContentLines(cols)
+		start, end := s.mainPrompt.window(len(content), maxPromptLines)
+		promptBlock = append(promptBlock, content[start:end]...)
+		appendPromptRule(promptPanelToggleLabel(promptPanelLabelHide, s.busy))
 	}
 	if editorHidden && observing && s.subPrompt.expanded {
 		maxPromptLines := rows - footerHeight - 3
@@ -2437,7 +2439,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			maxPromptLines = 1
 		}
 		appendPromptRule(promptPanelLabelPrompt)
-		promptBlock = append(promptBlock, s.subagentPromptContentLines(obsState, cols, maxPromptLines)...)
+		content := s.subagentPromptContentLines(obsState, cols)
+		start, end := s.subPrompt.window(len(content), maxPromptLines)
+		promptBlock = append(promptBlock, content[start:end]...)
 	}
 	editorWinStart := 0
 	editorHeight := 0
@@ -2808,8 +2812,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		if !s.regularMode {
 			bottomRule := strings.Repeat("─", cols)
 			toggleShown := !observing && !editorOverlay
-			if toggleShown {
-				bottomRule = promptPanelRuleLine(cols, promptPanelLabelExpand)
+			if toggleShown && s.busy {
+				// The expand/hide hotkey hint is shown only while the agent
+				// is working; in normal input mode the bottom editor rule is
+				// plain and Alt+Down stays a hidden easter egg (REQ-TUI-042).
+				bottomRule = promptPanelRuleLine(cols, promptPanelToggleLabel(promptPanelLabelExpand, true))
 			}
 			outRows = append(outRows, paintRuleRow(Paint(bottomRule, ruleColor, s.colors)))
 			if toggleShown {
