@@ -5916,7 +5916,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         root = os.path.join(work, "agent88")
         os.makedirs(root)
         mock = MockMermaidDiagramLLM()
-        mock.ANSWER = "| ID | Notes |\n| --- | --- |\n| 1 | " + "слово " * 18 + "|"
+        mock.ANSWER = "| ID | Notes |\n| --- | --- |\n| 1 | " + "слово " * 18 + "|\n| 2 | ✅ |\n| 3 | 🖥 |"
         try:
             with open(os.path.join(root, "models.yaml"), "w") as f:
                 f.write(f'default-model: mock/m1\nproviders:\n  mock:\n    api: anthropic-messages\n'
@@ -5934,8 +5934,23 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
                 def fits(lines):
                     rows = [strip_ansi(line) for line in lines if "слово" in line]
+                    # Compare actual frame columns against the ASCII header.
+                    # The fixture has exactly one wide sign and one narrow sign;
+                    # never infer their widths from the renderer under test.
+                    def edge(label, extra):
+                        for line in lines:
+                            plain = strip_ansi(line)
+                            if label in plain:
+                                cells = plain.split("│")
+                                if len(cells) >= 4:
+                                    return len(cells[2]) + extra
+                        return -1
+
+                    header = edge("│ ID ", 0)
                     return (len(rows) == (1 if width == 160 else 2)
                             and sum(row.count("слово") for row in rows) == 18
+                            and header > 0 and edge("│ 2  │ ✅", 1) == header
+                            and edge("│ 3  │ 🖥", 0) == header
                             and all(row.count("│") >= 3 for row in rows)
                             and len({row.rfind("│") for row in rows}) == 1
                             and any("┌" in line and "┐" in line for line in lines)
