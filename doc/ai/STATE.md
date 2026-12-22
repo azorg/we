@@ -56,6 +56,10 @@
   проверка результата, наблюдаемость, права/секреты; только документация
   (SPEC/код не менялись), `make docs-i18n-check glossary-check
   scaffold-check` PASS.
+- Глоссарий RU/EN (`doc/GLOSSARY.md` §2): добавлены термины «транскрипт
+  (transcript)», «редактор (editor)», «футер (footer)» (области TUI;
+  определения по SPEC-T/SPEC); `make glossary-check` PASS (docs=61,
+  rules=9).
 
 ### Техдолг сейчас: активно 11 (ОТКРЫТ 9, В РАБОТЕ 1, ЗАБЛОКИРОВАН 1)
 Очередь FIFO: `TD-017, TD-023, TD-028, TD-014, TD-020, TD-024, TD-026,
