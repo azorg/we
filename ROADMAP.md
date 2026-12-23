@@ -105,7 +105,7 @@ OAuth-провайдеры).
   ([ADR-0065](doc/ai/adr/0065-lua-dynamic-providers-auth.md), `D-199`, принят `D-200`).
 - [x] **DONE 2026-12-23** OAuth device-flow, token и refresh для Lua:
   `we.oauth.device_start/token` (`permissions.auth` + `permissions.net`,
-  whitelisted поля, `{error=code}`, refresh) ([ADR-0066](doc/ai/adr/0066-lua-oauth-device-flow.md), `D-201`).
+  whitelisted поля, `{error=code}`, refresh) ([ADR-0066](doc/ai/adr/0066-lua-oauth-device-flow.md), `D-201`, принят `D-202`).
 - [ ] **NOW Браузерный OAuth-PKCE и обнаружение моделей.** Локальный
   callback + открытие браузера (как в MCP OAuth) и автоматическое
   обнаружение моделей у вендоров (класс Antigravity/Cursor Auth).

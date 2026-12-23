@@ -2177,3 +2177,7 @@ ADR-0066: `we.oauth.device_start/token` (device-flow, refresh, token grants),
 OAuth-ошибки таблицей `{error=code}` без утечки секретов, лимит 64 КиБ.
 Решения: `REQ-EXT-069`, `AC-EXT-21`, план 0101. Статус ADR-0066 — проект на
 согласовании; браузерный PKCE и обнаружение моделей остаются далее.
+
+`D-202` ПРИНЯТО 2026-12-23 (решение Автора: «ADR принят. Реализуй»).
+ADR-0066 утверждён: OAuth device-flow/token/refresh Lua приняты; браузерный
+PKCE-flow вынесен в ADR-0067 (`D-203`).

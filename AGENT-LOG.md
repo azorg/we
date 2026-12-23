@@ -263,6 +263,12 @@
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
 
+## 2026-12-23 (AI-ассистент) <lua-oauth-approve> — ADR-0066 утверждён (D-202)
+
+- Автор утвердил ADR-0066 («ADR принят. Реализуй»): OAuth device-flow/token/
+  refresh Lua приняты (`D-202`).
+- Обновлены ADR-0066/README, `ROADMAP`, `STATE`, `DECISIONS`. Push не
+  выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua-oauth-device-flow> — проект ADR-0066: OAuth device-flow, token и refresh для Lua
 
 - Основание: «Принято. продолжай»; следующий шаг ROADMAP — OAuth-поток.
