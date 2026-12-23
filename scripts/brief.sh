@@ -40,26 +40,17 @@ for tool in "$ROOT/tools/debt_check.py" "${AI_RND:-../ai-rnd}/tools/debt_check.p
 	fi
 done
 if [ -z "$debt_brief" ]; then
-for f in doc/ai/debt/TECH-DEBT.md doc/ai/debt/TECH-DEBT.txt doc/ai/debt/*.md; do
+for f in doc/ai/debt/[0-9][0-9][0-9][0-9].*.md; do
 	[ -f "$f" ] || continue
-	ids=$(grep -oE 'TD-[0-9]+' "$f" 2>/dev/null | sort -u | tr '\n' ' ')
-	for id in $ids; do
-		# registry entry is a paragraph starting with the ID (up to a blank
-		# line); status at the end
-		line=$(awk -v id="$id" '
-			index($0, id ".") == 1 { p = 1 }
-			p { print; if ($0 ~ /^[[:space:]]*$/) exit }
-			' "$f" 2>/dev/null || true)
-		# no entry (mention/transfer) — not open debt
-		[ -z "$line" ] && continue
-		if printf '%s' "$line" | grep -qiE \
-			'закрыт|принят|передан|отмен|решён|решен'; then
-			:
-		else
-			debt=$((debt + 1)); debt_ids="$debt_ids$id "
-		fi
-	done
-	break
+	case "$(basename "$f")" in 0000.*) continue ;; esac
+	id=$(grep -m1 -oE 'TD-[0-9]{3,}' "$f" 2>/dev/null | head -1 || true)
+	[ -n "$id" ] || continue
+	st=$(grep -m1 -E '^- Статус:' "$f" 2>/dev/null \
+		| sed 's/^- Статус:[[:space:]]*//' || true)
+	if printf '%s' "$st" | grep -qE \
+		'^(ОТКРЫТ|В РАБОТЕ|ЗАБЛОКИРОВАН)([[:space:]]|$)'; then
+		debt=$((debt + 1)); debt_ids="$debt_ids$id "
+	fi
 done
 fi
 

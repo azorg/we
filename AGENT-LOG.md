@@ -2,6 +2,31 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <debt-separate-files> — техдолг: отдельные файлы NNNN.<тема>.md и генерируемый реестр
+
+- Основание — указание Автора 2026-12-23: «Давай технический долг
+  оформлять ОТДЕЛЬНЫМИ файлами с 4-х значной нумерацией как и другие
+  документы»; решение `D-190`.
+- `doc/ai/debt/NNNN.<тема>.md`: 29 записей `TD-001..TD-029` перенесены
+  без потерь в `0001..0029.<тема>.md` (заголовок `# ТЕХНИЧЕСКИЙ ДОЛГ
+  TD-NNN`, поля сохранены); `doc/ai/debt/TECH-DEBT.md` — реестр:
+  генерируемые сводка и индекс (`DEBT-SUMMARY`/`DEBT-INDEX`) +
+  append-only журнал состояний; `doc/ai/debt/README.md` — правило.
+- `AGENTS.md`, `TODO.md`, `scripts/brief.sh`, `scripts/quality-metrics.sh`
+  обновлены под новый формат; `D-190` в `doc/ai/quality/DECISIONS.md`,
+  `doc/ai/STATE.md` актуализирован.
+- Урок пилота передан в `ai-rnd` (`doc/ai/quality/LESSONS.md` `L-28`,
+  `pilot/2026-12-23-we-debt-separate-files-lesson.md`,
+  `REGULATION.md` §5.7, `SPEC`/`AC-DOC-9`, шаблоны `debt.md`/`TECH-DEBT.md`,
+  `tools/debt_check.py` с негативными фикстурами, `IDEA.md` §4.3);
+  `make check` и `tools/test_gates.py` (40/40) в `ai-rnd` — PASS.
+- Проверки `we`: `make debt-check` (`active=0, findings=0`), `make brief`,
+  `make scripts-check`, `make docs-i18n-check`, `make glossary-check`,
+  `make trace-check`, `make index`, `make index-check` — PASS. Полный
+  `make check` — FAIL на несвязанных с правкой гейтах (`safe-go-scan`:
+  D-001 3>0, D-022 1>0; `go-check`; `tui-pty-check`), состав фиксируется
+  отдельно.
+
 ## 2026-12-23 (AI-ассистент) <td021-report-cancelled> — TD-021: отправка отчёта провайдеру отменена
 
 - Основание — указание Автора 2026-12-23: «Отправку отчета провайдеру

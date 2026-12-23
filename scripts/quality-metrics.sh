@@ -25,7 +25,8 @@ while IFS= read -r f; do
     grep -qE 'Статус[:|][^|]*(ИСПРАВЛЕН|ЗАКРЫТ|РЕШЕН)' "$f" || open=$((open + 1))
 done < <(grep -rIlE 'Статус[:|][^|]*(ОТКРЫТ|В РАБОТЕ|АКТИВ|NEW)' doc/ai/bugs 2>/dev/null)
 debt=$(find doc/ai/debt doc/ai/dept -maxdepth 1 -type f \
-    \( -name '*.md' -o -name '*.txt' \) ! -name 'README.*' 2>/dev/null | wc -l | tr -d ' ')
+    \( -name '*.md' -o -name '*.txt' \) ! -name 'README.*' \
+    ! -name 'TECH-DEBT.md' 2>/dev/null | wc -l | tr -d ' ')
 docs=$(find doc -type f \( -name '*.md' -o -name '*.txt' \) \
     -not -path 'doc/history/*' 2>/dev/null | wc -l | tr -d ' ')
 tests=$(grep -rIl -E '^func Test|^test_' --include='*_test.go' --include='test_*.py' . \
