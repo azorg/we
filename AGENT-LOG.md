@@ -230,6 +230,20 @@
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
 
+## 2026-12-23 (AI-ассистент) <lua-http-client> — проект ADR-0062: HTTP(S)-клиент Lua
+
+- Основание: «ADR согласован. Приступай»; следующий шаг ROADMAP.
+  ADR-0062 — проект на согласовании (`D-193`).
+- `internal/cmd/ext_host.go`: `net_request` опции `timeout_ms` (меньший из
+  запрошенного и таймаута вызова), `max_bytes` (1..1 МиБ, `truncated`),
+  `encoding=text|base64`, `body_base64` (взаимоисключимо с `body`),
+  `follow_redirects` (false → 3xx без перехода); валидация до запроса.
+- Документация: ADR-0062/README, `SPEC-D` `REQ-EXT-065`, `SPEC-Q`
+  `AC-EXT-17`, `TRACE-MAP`/`TRACE`, manual RU/EN, `ROADMAP`, план 0101,
+  `D-193`, `STATE`.
+- Проверки: `TestNetRequestClientOptions` PASS (`-race`).
+- Остаток: WebSocket и `request_id`/очередь журналов сервера. Push не
+  выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua-http-approve> — ADR-0061 утверждён (D-192)
 
 - Автор утвердил ADR-0061 («ADR согласован. Приступай»): HTTP(S)-сервер Lua

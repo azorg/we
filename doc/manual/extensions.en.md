@@ -552,6 +552,30 @@ db:close()
 - Without `permissions.db: true`, `we.db.*` calls fail with
   `permission denied: db.open`/`db.list`.
 
+#### HTTP(S) client
+
+`we.net.request` accepts extra options: `timeout_ms` (positive integer; the
+smaller of the requested timeout and the extension call timeout applies),
+`max_bytes` (1..1294576, response read limit; overflow sets
+`truncated = true`), `encoding = "text"|"base64"` (base64 returns raw response
+bytes encoded, without masking), `body_base64` (binary request body, mutually
+exclusive with `body`) and `follow_redirects` (boolean; `false` returns the 3xx
+response without following). Invalid options fail before the request;
+`permissions.net`/`net-ask`, offline, proxy, redaction and same-host redirects
+are unchanged.
+
+```lua
+local response = we.net.request({
+  method = "POST",
+  url = "https://api.example/upload",
+  body_base64 = "aGVsbG8=",
+  encoding = "base64",
+  timeout_ms = 2000,
+  max_bytes = 65536,
+  follow_redirects = false,
+})
+```
+
 #### HTTP(S) server
 
 `we.http.serve({host?, port?, token?, tls?, routes})` starts the built-in

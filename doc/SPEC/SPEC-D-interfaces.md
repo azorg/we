@@ -480,6 +480,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Файл конфигурации | `config.get(key)`, `config.set(key,value)` (в рамках разрешённой схемы), `config.schema()` |
 | Права/безопасность | `permissions` (read-only), `secrets.get(name)` (только разрешённые), `fs.read/write/list` (в пределах прав), `net.request` (домены прав; `net-ask` подтверждает неизвестный хост в UI), `exec.run` (командные права) |
 | HTTP-сервер | `we.http.serve({host?, port?, token?, tls?, routes})` → `url()`, `port()`, `stop()` (`permissions.listen`: `true` — только loopback, список `host:port`; Bearer-токен, TLS 1.2+, лимиты) |
+| HTTP-клиент | `net.request(url, opts?)` с `timeout_ms`, `max_bytes`, `encoding` (`text`/`base64`), `body_base64`, `follow_redirects` | `permissions.net`/`net-ask`; redaction текста, same-host редиректы, лимиты |
 | Модель/агент | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
 | Базы данных | `we.db.open(name)`, `we.db.list()` (`permissions.db`): `exec`, `query`, `transaction`, `user_version`/`set_user_version`, `close` (изолированные SQLite, `REQ-EXT-062`) |
 | UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `ui.setWidget`/`ui.clearWidget`, `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
@@ -859,6 +860,15 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   тело запроса/ответа 1 МиБ (413), заголовки 64 КиБ, таймауты чтения/записи
   10 с и таймаут вызова Lua; `stop()` и `Shutdown`/`Close` останавливают
   серверы (graceful до 2 с). Проверка: `AC-EXT-16`.
+- `REQ-EXT-065 (MUST)` Lua `we.net.request` принимает опции
+  `timeout_ms` (целое > 0, меньший из запрошенного и таймаута вызова),
+  `max_bytes` (целое 1..1294576, лимит чтения тела ответа; превышение —
+  `truncated = true`), `encoding` (`text` по умолчанию или `base64`: тело
+  ответа — base64 сырых байтов без redaction), `body_base64` (двоичное тело,
+  взаимоисключимо с `body`) и `follow_redirects` (boolean, по умолчанию true;
+  false возвращает 3xx без перехода). Неверные значения отклоняются до
+  запроса; права `permissions.net`/`net-ask`, offline, proxy, redaction и
+  same-host редиректы сохраняются. Проверка: `AC-EXT-17`.
 - REQ-EXT-052 (MUST) В Lua `permissions.limits.timeout-seconds` задаёт
   положительное целое число секунд, представимое в `time.Duration`.
   Некорректное значение отклоняется при проверке и запуске. Без параметра

@@ -5,6 +5,7 @@ package cmd
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -567,6 +568,35 @@ func (h *extHost) netRequestAsk(ctx context.Context, extName, method, rawURL str
 	return h.netRequest(ctx, method, rawURL, opts)
 }
 
+func optRequestInt(opts map[string]any, key string) (int, bool, error) {
+	raw, ok := opts[key]
+	if !ok || raw == nil {
+		return 0, false, nil
+	}
+	switch v := raw.(type) {
+	case float64:
+		if math.IsNaN(v) || math.IsInf(v, 0) || v != math.Trunc(v) || v > math.MaxInt32 {
+			return 0, false, errors.New("must be a whole number")
+		}
+		return int(v), true, nil
+	case int:
+		return v, true, nil
+	case int64:
+		if v > math.MaxInt32 || v < math.MinInt32 {
+			return 0, false, errors.New("must be a whole number")
+		}
+		return int(v), true, nil
+	case json.Number:
+		n, err := v.Int64()
+		if err != nil || n > math.MaxInt32 || n < math.MinInt32 {
+			return 0, false, errors.New("must be a whole number")
+		}
+		return int(n), true, nil
+	default:
+		return 0, false, errors.New("must be a whole number")
+	}
+}
+
 func (h *extHost) netRequest(ctx context.Context, method, rawURL string, opts map[string]any) (any, error) {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
@@ -581,21 +611,82 @@ func (h *extHost) netRequest(ctx context.Context, method, rawURL string, opts ma
 	if offline && !isLoopbackHost(u.Hostname()) && !isLoopbackIP(u.Hostname()) {
 		return nil, fmt.Errorf("net.request: offline mode blocks %s", u.Host)
 	}
+	responseEncoding := "text"
+	if raw, ok := opts["encoding"]; ok && raw != nil {
+		enc, ok := raw.(string)
+		if !ok {
+			return nil, errors.New("net.request: encoding must be text or base64")
+		}
+		responseEncoding = strings.ToLower(strings.TrimSpace(enc))
+		if responseEncoding != "text" && responseEncoding != "base64" {
+			return nil, errors.New("net.request: encoding must be text or base64")
+		}
+	}
+	followRedirects := true
+	if raw, ok := opts["follow_redirects"]; ok && raw != nil {
+		b, ok := raw.(bool)
+		if !ok {
+			return nil, errors.New("net.request: follow_redirects must be a boolean")
+		}
+		followRedirects = b
+	}
+	limit := int64(DefaultExtensionMaxResponseBytes)
+	if n, present, err := optRequestInt(opts, "max_bytes"); err != nil {
+		return nil, fmt.Errorf("net.request: max_bytes: %w", err)
+	} else if present {
+		if n < 1 || n > DefaultExtensionMaxResponseBytes {
+			return nil, fmt.Errorf("net.request: max_bytes must be 1..%d", DefaultExtensionMaxResponseBytes)
+		}
+		limit = int64(n)
+	}
+	reqTimeout := h.timeout
+	if reqTimeout <= 0 {
+		reqTimeout = DefaultExtensionTimeout
+	}
+	if ms, present, err := optRequestInt(opts, "timeout_ms"); err != nil {
+		return nil, fmt.Errorf("net.request: timeout_ms: %w", err)
+	} else if present {
+		if ms < 1 {
+			return nil, errors.New("net.request: timeout_ms must be positive")
+		}
+		if d := time.Duration(ms) * time.Millisecond; d < reqTimeout {
+			reqTimeout = d
+		}
+	}
+	reqCtx, cancel := context.WithTimeout(ctx, reqTimeout)
+	defer cancel()
 	var body io.Reader
-	switch b := opts["body"].(type) {
-	case nil:
-	case string:
-		body = strings.NewReader(b)
-	case []byte:
-		body = bytes.NewReader(b)
-	default:
-		data, jerr := json.Marshal(b)
-		if jerr != nil {
-			return nil, fmt.Errorf("net.request: encode body: %w", jerr)
+	rawBody, hasBody := opts["body"]
+	rawB64, hasB64 := opts["body_base64"]
+	if hasBody && rawBody != nil && hasB64 && rawB64 != nil {
+		return nil, errors.New("net.request: body and body_base64 are mutually exclusive")
+	}
+	if hasB64 && rawB64 != nil {
+		encoded, ok := rawB64.(string)
+		if !ok {
+			return nil, errors.New("net.request: body_base64 must be a string")
+		}
+		data, derr := base64.StdEncoding.DecodeString(encoded)
+		if derr != nil {
+			return nil, errors.New("net.request: invalid body_base64")
 		}
 		body = bytes.NewReader(data)
+	} else {
+		switch b := rawBody.(type) {
+		case nil:
+		case string:
+			body = strings.NewReader(b)
+		case []byte:
+			body = bytes.NewReader(b)
+		default:
+			data, jerr := json.Marshal(b)
+			if jerr != nil {
+				return nil, fmt.Errorf("net.request: encode body: %w", jerr)
+			}
+			body = bytes.NewReader(data)
+		}
 	}
-	req, err := http.NewRequestWithContext(ctx, method, rawURL, body)
+	req, err := http.NewRequestWithContext(reqCtx, method, rawURL, body)
 	if err != nil {
 		return nil, fmt.Errorf("net.request: %v", err)
 	}
@@ -615,10 +706,6 @@ func (h *extHost) netRequest(ctx context.Context, method, rawURL string, opts ma
 		}
 		req.Header.Set(key, fmt.Sprint(v))
 	}
-	timeout := h.timeout
-	if timeout <= 0 {
-		timeout = DefaultExtensionTimeout
-	}
 	var base http.RoundTripper = http.DefaultTransport
 	if rawProxy := strings.TrimSpace(cfg.HTTPProxy); rawProxy != "" {
 		transport, perr := proxy.NewTransport(rawProxy)
@@ -630,9 +717,14 @@ func (h *extHost) netRequest(ctx context.Context, method, rawURL string, opts ma
 		base = baseTransport.Clone()
 	}
 	client := &http.Client{
-		Timeout:       timeout,
-		Transport:     extOfflineTransport{base: base, offline: offline},
-		CheckRedirect: safeExtRedirect,
+		Timeout:   reqTimeout,
+		Transport: extOfflineTransport{base: base, offline: offline},
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if !followRedirects {
+				return http.ErrUseLastResponse
+			}
+			return safeExtRedirect(req, via)
+		},
 	}
 	resp, err := client.Do(req)
 	if err != nil {
@@ -644,7 +736,6 @@ func (h *extHost) netRequest(ctx context.Context, method, rawURL string, opts ma
 		return nil, fmt.Errorf("net.request: %s %s: %s", method, redactedURL(rawURL), msg)
 	}
 	defer resp.Body.Close()
-	limit := int64(DefaultExtensionMaxResponseBytes)
 	data, rerr := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if rerr != nil {
 		return nil, fmt.Errorf("net.request: read response: %w", rerr)
@@ -654,9 +745,14 @@ func (h *extHost) netRequest(ctx context.Context, method, rawURL string, opts ma
 		data = data[:limit]
 		truncated = true
 	}
-	text := string(data)
-	if red := h.redactionEngine(cfg); red != nil {
-		text = red.Mask(text)
+	var text string
+	if responseEncoding == "base64" {
+		text = base64.StdEncoding.EncodeToString(data)
+	} else {
+		text = string(data)
+		if red := h.redactionEngine(cfg); red != nil {
+			text = red.Mask(text)
+		}
 	}
 	outHeaders := map[string]string{}
 	for k, values := range resp.Header {

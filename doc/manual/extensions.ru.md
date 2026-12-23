@@ -552,6 +552,29 @@ db:close()
 - Без `permissions.db: true` вызовы `we.db.*` возвращают
   `permission denied: db.open`/`db.list`.
 
+#### HTTP(S)-клиент
+
+`we.net.request` принимает дополнительные опции: `timeout_ms` (положительное
+целое, действует меньший из запрошенного и таймаута вызова), `max_bytes`
+(1..1294576, лимит чтения ответа, при превышении `truncated = true`),
+`encoding = "text"|"base64"` (в base64 тело ответа — base64 сырых байтов без
+маскирования), `body_base64` (двоичное тело запроса, нельзя вместе с `body`)
+и `follow_redirects` (boolean; `false` возвращает 3xx без перехода). Неверные
+опции отклоняются до запроса; права `permissions.net`/`net-ask`, offline,
+proxy, redaction и same-host редиректы сохраняются.
+
+```lua
+local response = we.net.request({
+  method = "POST",
+  url = "https://api.example/upload",
+  body_base64 = "aGVsbG8=",
+  encoding = "base64",
+  timeout_ms = 2000,
+  max_bytes = 65536,
+  follow_redirects = false,
+})
+```
+
 #### HTTP(S)-сервер
 
 `we.http.serve({host?, port?, token?, tls?, routes})` поднимает встроенный
