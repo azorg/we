@@ -2257,3 +2257,20 @@ OpenAI `/models` → `we.providers.register`; 9 тестов), `extensions/usage
 (событие usage → виджет, `/usage`, 8 тестов). `make lua-check`,
 `go test -race ./pkg/ext ./internal/cmd -run 'OAuth|NetAsk|WSDial|Guard'`
 PASS. Новых ADR нет.
+
+`D-209` РЕАЛИЗОВАНО 2026-12-23 (указание Автора: «продолжай»; субагенты под
+контролем родителя). Четвёртая волна: `extensions/prompt-rules` (`.we/rules.md`
+→ `request_append("context")`, UTF-8-усечение ≤30 КиБ, `/rules`, 8 тестов) и
+Go-интеграционный тест `TestModelDiscoveryHost` (установленное расширение,
+OAuth device → net-ask → `/models` → `auth.yaml` 0600 → dynamic provider).
+`make lua-check`, `go test ./internal/cmd -run TestModelDiscoveryHost` PASS.
+Новых ADR нет.
+
+`D-210` ПРИНЯТО 2026-12-23 (указание Автора: закрепить в SPEC правило
+категории в ссылках и единый порядок идентификации документов; передать урок
+в `ai-rnd`). Введены `REQ-DOC-034`, `AC-DOC-07`, `SPEC-N` §3.1,
+`doc/ai/README.md` §3: ссылки/упоминания обязаны содержать категорию и номер
+(`ADR-NNNN`, `план NNNN`, `BUG NNNN`, `исследование/research NNNN`, `TD-NNN`,
+`протокол NNNN`), голые номера запрещены вне явного контекста категории,
+ссылка ведёт на файл категории. `ROADMAP` ссылки на `0024` исправлены на
+`[исследование 0024](...)`. Урок передан в `ai-rnd` (L-29, REGULATION §4.2.1).

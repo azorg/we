@@ -2,6 +2,22 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <lua-pilots-wave4> — prompt-rules, model-discovery host test, правило ID документов (D-209, D-210)
+
+- Четвёртая волна субагентов: `extensions/prompt-rules` (`.we/rules.md` →
+  `request_append("context")`, fail-open без файла, UTF-8-усечение ≤30 КиБ,
+  `/rules status|show|path`, 8 тестов); `internal/cmd/ext_model_discovery_host_test.go`
+  (`TestModelDiscoveryHost`: установленный `model-discovery`, real host
+  `net-ask` UI, device-flow pending→token, `auth.yaml` 0600, dynamic provider
+  `dynoauth/m1,m2`, remove, секреты не печатаются; PASS `-race`).
+- `D-209`: пилоты и тест; web-обёртки закрыты встроенными
+  `web_search`/`web_fetch`; вендорские OAuth-адаптеры — остаток.
+- `D-210` по указанию Автора: `REQ-DOC-034`, `AC-DOC-07`, `SPEC-N` §3.1,
+  `doc/ai/README.md` §3 — единая идентификация и ссылки с категорией;
+  `ROADMAP` `0024` → `[исследование 0024](...)`. Урок передан в `ai-rnd`
+  (`L-29`, REGULATION §4.2.1).
+- Обновлены `ROADMAP`, `STATE`, `DECISIONS`, `TRACE-MAP`/`TRACE`, индексные
+  карты. Push выполняется по указанию Автора.
 ## 2026-12-23 (AI-ассистент) <lua-pilots-wave3> — net-ask для OAuth, model-discovery, usage-status (D-208)
 
 - Основание: «продолжай»; субагенты под контролем родителя.
