@@ -1257,6 +1257,23 @@ type transcriptRenderData struct {
 	promptStarts []int
 }
 
+// liveTranscriptCache holds the combined committed-plus-live transcript for
+// one width, reused across redraws until the live stream text changes.
+type liveTranscriptCache struct {
+
+	// segments is the live tail the combined rows were built from.
+	segments []streamSegment
+
+	// baseRows is the committed row count kept at the start of data.
+	baseRows int
+
+	// baseStarts is the committed prompt-start count kept in data.
+	baseStarts int
+
+	// data is the combined render: committed base followed by live rows.
+	data transcriptRenderData
+}
+
 // transcriptRenderSignature identifies cached committed-transcript output.
 // Spinner ticks and live-stream frames reuse it until messages or view
 // settings change, avoiding a full markdown re-wrap on every redraw.
@@ -1362,7 +1379,8 @@ func (s *session) appendTranscriptRow(out *transcriptRenderData, width int, vr v
 
 // buildTranscriptData wraps typed elements for a viewport width. Committed
 // elements are cached per width and re-wrapped only when the transcript or
-// view settings change; live stream segments are wrapped separately.
+// view settings change; live stream segments are wrapped separately and
+// appended incrementally to a reused combined buffer.
 func (s *session) buildTranscriptData(width int, regular bool) ([]string, []string, []viewRow, []int) {
 	if width < 1 {
 		width = 1
@@ -1372,6 +1390,7 @@ func (s *session) buildTranscriptData(width int, regular bool) ([]string, []stri
 	if s.transcriptCache == nil || s.transcriptCacheSig != sig {
 		s.transcriptCacheSig = sig
 		s.transcriptCache = make(map[int]transcriptRenderData)
+		s.liveTranscriptCache = nil
 	}
 	base, ok := s.transcriptCache[width]
 	if !ok {
@@ -1381,21 +1400,67 @@ func (s *session) buildTranscriptData(width int, regular bool) ([]string, []stri
 			}
 		}
 		s.transcriptCache[width] = base
+		if s.liveTranscriptCache != nil {
+			delete(s.liveTranscriptCache, width)
+		}
 	}
 	segments := s.liveSegments()
 	if len(segments) == 0 {
+		if s.liveTranscriptCache != nil {
+			delete(s.liveTranscriptCache, width)
+		}
 		return base.lines, base.groups, base.views, base.promptStarts
 	}
-	out := transcriptRenderData{
-		lines:        append([]string(nil), base.lines...),
-		groups:       append([]string(nil), base.groups...),
-		views:        append([]viewRow(nil), base.views...),
-		promptStarts: append([]int(nil), base.promptStarts...),
+	if s.liveTranscriptCache == nil {
+		s.liveTranscriptCache = make(map[int]*liveTranscriptCache)
+	}
+	lc := s.liveTranscriptCache[width]
+	if lc != nil && sameStreamSegments(lc.segments, segments) {
+		return lc.data.lines, lc.data.groups, lc.data.views, lc.data.promptStarts
+	}
+	if lc == nil {
+		lc = &liveTranscriptCache{
+			baseRows:   len(base.lines),
+			baseStarts: len(base.promptStarts),
+			data: transcriptRenderData{
+				lines:        append([]string(nil), base.lines...),
+				groups:       append([]string(nil), base.groups...),
+				views:        append([]viewRow(nil), base.views...),
+				promptStarts: append([]int(nil), base.promptStarts...),
+			},
+		}
+		s.liveTranscriptCache[width] = lc
+	} else {
+		// Drop the previous live tail in place and reuse the buffer capacity,
+		// so a streaming delta does not copy the committed transcript again.
+		clear(lc.data.lines[lc.baseRows:])
+		clear(lc.data.groups[lc.baseRows:])
+		clear(lc.data.views[lc.baseRows:])
+		clear(lc.data.promptStarts[lc.baseStarts:])
+		lc.data.lines = lc.data.lines[:lc.baseRows]
+		lc.data.groups = lc.data.groups[:lc.baseRows]
+		lc.data.views = lc.data.views[:lc.baseRows]
+		lc.data.promptStarts = lc.data.promptStarts[:lc.baseStarts]
 	}
 	for _, seg := range segments {
 		for _, vr := range s.segmentViewRows(seg, regular, width) {
-			s.appendTranscriptRow(&out, width, vr)
+			s.appendTranscriptRow(&lc.data, width, vr)
 		}
 	}
-	return out.lines, out.groups, out.views, out.promptStarts
+	lc.segments = append(lc.segments[:0], segments...)
+	return lc.data.lines, lc.data.groups, lc.data.views, lc.data.promptStarts
+}
+
+// sameStreamSegments reports whether two live tails have the same kinds and
+// text, so cached live rows can be reused without re-wrapping.
+func sameStreamSegments(a, b []streamSegment) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].Kind != b[i].Kind || a[i].Text != b[i].Text {
+			return false
+		}
+	}
+	return true
 }

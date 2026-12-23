@@ -2,6 +2,16 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <perf-live-stream-cache> — BUG 0098: кэш combined-рендера живого стрима (TUI)
+
+- Указание Автора: разобрать тормозящий процесс `we` (CPU/память/рендер длинной истории) и исправить найденный дефект.
+- Диагностика живого процесса PID 2565208 (`we tui --resume`, сессия 3,7 МБ, 1653 записи): активный ход (`s.busy`, статус `⠙ Working … [Esc abort]`), 8–10 кадров/с, среднее 16,9 % CPU за 17ч52м, пики 100–120 % CPU; RSS 135–183 МБ циклически меняется (GC, не утечка); goroutine ~30, все спящие/ожидают сеть/ввод. `strace`: запись 726 Б в терминал каждые ~100 мс; `gdb`/`SIGABRT` на копии сессии — полный дамп goroutine. См. `doc/ai/bugs/0098.live-stream-frame-full-copy.md`.
+- Первопричина: `buildTranscriptData` (`internal/tui/transcript.go`) при непустом `liveSegments()` копировал все base-слайсы (`lines`/`groups`/`views`/`promptStarts`) на каждый вызов; `renderRawAt` вызывает его 1–2 раза за кадр, а тик спиннера 100 мс → мегабайты аллокаций на кадр и GC-пики. Замер ДО (1200 ходов, 80×24): 8,5 МБ/кадр, 2,79 мс; без live — 22,8 КБ, 42,8 мкс.
+- Исправление: `liveTranscriptCache` (combined base+live на ширину) с переиспользованием буфера хвоста; при неизменном live — возврат кэша; при дельте — `clear` хвоста до `baseRows`/`baseStarts` и дописывание только live-строк; сброс при смене сигнатуры/очистке live. В `tui.go` сдвиг `promptStarts` при `uiSnap.header` создаёт новый слайс (не мутирует кэш).
+- Регресс-тесты: `internal/tui/live_stream_cache_test.go` (`TestLongSessionLiveStreamCachedFrame`, `TestLongSessionLiveDeltaDoesNotCopyBase`, `TestLiveStreamCacheStaleness`): ДО FAIL (2 305 704 Б/кадр; 263 520→2 016 878 Б/дельта), ПОСЛЕ PASS (17 550 Б/кадр; 29→29 Б/дельта).
+- Проверки: `go test ./internal/tui -count=1` PASS; `go test -race ./internal/tui -count=1` PASS (115 с); `go vet ./internal/tui` PASS; `make blanklines-check` PASS (791 файл); `make code-docrefs` PASS; `make safe-go-scan` errors=0 (392 warn); `make index` (DOCS/PACKAGES обновлены); `make index-check` PASS после `make index`. `make check` целиком не запускался (параллельные незакоммиченные изменения в дереве); push не выполнялся (`D-07`).
+- Остаток: живой процесс PID 2565208 работает на старой сборке (нужен перезапуск после `make build`/установки); длинный ход ждёт провайдера при контексте 3,41 МБ / ~894K токенов (вне объёма рендер-дефекта); `gitBranch()` читает `.git/HEAD` на каждый кадр (мелкий syscall-хвост, вне минимального диффа).
+
 ## 2026-12-23 (AI-ассистент) <roadmap-product-goals> — ROADMAP: только крупные цели продукта с чекбоксами (D-212)
 
 - Указания Автора: простая хронология без комментариев; чекбоксы `[x]`/`[ ]`;

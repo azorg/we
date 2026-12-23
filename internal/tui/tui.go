@@ -249,6 +249,7 @@ type session struct {
 	transcriptRenderVer   uint64
 	transcriptCacheSig    transcriptRenderSignature
 	transcriptCache       map[int]transcriptRenderData
+	liveTranscriptCache   map[int]*liveTranscriptCache
 	scrollbarShown        bool
 	selection             textSelection
 	modelPatterns         []string
@@ -2653,8 +2654,13 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				}
 			}
 			offset := len(hAll)
-			for i := range starts {
-				starts[i] += offset
+			if len(starts) > 0 {
+				shifted := make([]int, len(starts))
+				for i, v := range starts {
+					shifted[i] = v + offset
+				}
+				starts = shifted
+				promptStarts = starts
 			}
 			all = append(hAll, all...)
 			groups = append(hGroups, groups...)
