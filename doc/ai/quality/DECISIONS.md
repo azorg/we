@@ -2094,3 +2094,10 @@ secrets, config, net, exec, model, события), Go-тест
 `TestLuaAPIConformance`, `luatest`-фикстуры; `make lua-check` включает
 расширение. Решения: `REQ-EXT-063`, `AC-EXT-15`, план 0101. Пункт ROADMAP
 «Проверки» закрыт.
+
+`D-191` ПРОЕКТ РЕАЛИЗОВАН 2026-12-23 (указание Автора: «Продолжай работу по
+ROADMAP»). ADR-0061: HTTP(S)-сервер Lua `we.http.serve` с `permissions.listen`
+(loopback по умолчанию или точный список), маршрутами/webhook, Bearer-токеном,
+TLS 1.2+, лимитами и остановкой при `stop()`/`Shutdown`/`Close`. Решения:
+`REQ-EXT-064`, `AC-EXT-16`, план 0101. Остаются WebSocket и развитие
+HTTP-клиента. Статус ADR-0061 — проект на согласовании.

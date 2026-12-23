@@ -113,6 +113,9 @@ permissions:
   `permissions.net-ask: true` an unlisted domain asks the user for confirmation
   in the TUI and is remembered until the process exits (denied in
   non-interactive runs).
+- HTTP server: `permissions.listen: true` allows only loopback
+  (`127.0.0.1`/`::1`/`localhost`); a `host:port` list allows exact addresses
+  (port 0 means ephemeral only); wildcards are rejected.
 - Databases: `permissions.db: true` opens isolated SQLite databases of the
   extension under `~/.we/ext-db/<name>/` (directory 0700, files 0600;
   `ATTACH`, `VACUUM`, `PRAGMA` and `load_extension` are denied; quota
@@ -135,6 +138,7 @@ offline/proxy/redaction rules, and errors or timeouts never crash the core.
 |---|---|---|
 | Configuration | `config.get(key)`, `config.set(key, value)`, `config.schema()` | schema-checked `config.yaml` options; sensitive values are masked |
 | Network | `net.request(url)` or `net.request({method, url, body, headers})` | `permissions.net` domains; `permissions.net-ask: true` confirms an unlisted host in the UI once per process; offline/proxy/redaction-aware |
+| HTTP server | `we.http.serve({host?, port?, token?, tls?, routes})` → `url()`, `port()`, `stop()` | `permissions.listen`; Bearer token, TLS 1.2+, limits |
 | Model | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` | `permissions.model`; resolves configured or extension providers; select — TUI only |
 | Agent | `agent.spawn(role, prompt, opts)` | `permissions.agent` role names; uses the subagent runner and roles |
 | Session | `session.messages()` | read-only copy of current session messages |
@@ -547,6 +551,31 @@ db:close()
   statement (`SetInterrupt`) with a Lua error.
 - Without `permissions.db: true`, `we.db.*` calls fail with
   `permission denied: db.open`/`db.list`.
+
+#### HTTP(S) server
+
+`we.http.serve({host?, port?, token?, tls?, routes})` starts the built-in
+HTTP(S) server (`127.0.0.1:0` by default). `permissions.listen: true` allows
+only loopback; a `host:port` list allows exact addresses (port 0 means an
+ephemeral port only). `routes` is a table of `["METHOD /path"] = function(req)`,
+up to 64 routes (GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS/`ANY`). The request
+table is `{method, path, query, headers, body}` (lower-case header names) and
+the response is `{status?, headers?, body?}`. With `token`, requests need
+`Authorization: Bearer <token>`; `tls = {cert = "<PEM>", key = "<PEM>"}`
+enables TLS 1.2+. Limits: 1 MiB request and response body, 64 KiB headers,
+10 s read/write timeouts. `srv:url()`, `srv:port()`, `srv:stop()`; servers are
+stopped automatically when the extension unloads.
+
+```lua
+local srv = we.http.serve({
+  token = "hook-secret",
+  routes = {
+    ["GET /health"] = function(req) return {status = 200, body = "ok"} end,
+    ["POST /hook"] = function(req) return {status = 202, body = req.body} end,
+  },
+})
+local base = srv:url()
+```
 
 #### Lua coding standard
 

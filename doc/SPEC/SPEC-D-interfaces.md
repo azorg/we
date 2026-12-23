@@ -460,7 +460,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 
 Поля: `name`, `version` (SemVer), `api_version` (`"1"`), `runtime`
 (`prompt|lua|go|python|mcp|skill`), `description` (`{ru,en}`), `entry`,
-`permissions` (fs/net/exec/secrets/model/tools/limits/log/net-ask/session-state/db), `provides`
+`permissions` (fs/net/exec/secrets/model/tools/limits/log/net-ask/session-state/db/listen), `provides`
 (tools/commands/hooks/providers/renderers), `flags`, `dependencies`,
 `config` (схема параметров), `logger` (подсказки `level`/`format`), `ui` (опционально), `hash`/`signature` в
 пакете. `provides` поддерживает ключи `tools`, `commands`, `hooks`,
@@ -479,6 +479,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | События | `on(event, handler)`; список событий — §5.6 |
 | Файл конфигурации | `config.get(key)`, `config.set(key,value)` (в рамках разрешённой схемы), `config.schema()` |
 | Права/безопасность | `permissions` (read-only), `secrets.get(name)` (только разрешённые), `fs.read/write/list` (в пределах прав), `net.request` (домены прав; `net-ask` подтверждает неизвестный хост в UI), `exec.run` (командные права) |
+| HTTP-сервер | `we.http.serve({host?, port?, token?, tls?, routes})` → `url()`, `port()`, `stop()` (`permissions.listen`: `true` — только loopback, список `host:port`; Bearer-токен, TLS 1.2+, лимиты) |
 | Модель/агент | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
 | Базы данных | `we.db.open(name)`, `we.db.list()` (`permissions.db`): `exec`, `query`, `transaction`, `user_version`/`set_user_version`, `close` (изолированные SQLite, `REQ-EXT-062`) |
 | UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `ui.setWidget`/`ui.clearWidget`, `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
@@ -845,6 +846,19 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   `~/.we/ext/conformance` и сверяет результат с контрактом хоста, включая
   маскирование лога и файл `output.txt`; `luatest` проверяет регистрацию и
   события; `make lua-check` включает фикстуру. Проверка: `AC-EXT-15`.
+- `REQ-EXT-064 (MUST)` Lua `we.http.serve(opts)` требует `permissions.listen`:
+  `true` — только loopback-хосты и порт 0..65535; список `host:port` — точное
+  совпадение (порт 0 разрешает только эфемерный порт), non-loopback только
+  явным списком; wildcard запрещён, `we ext lint` проверяет адреса. Маршруты
+  `"METHOD /path"` (GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS/ANY), до 64, точный
+  путь; неизвестный путь — 404, другое method — 405 + `Allow`. `token`
+  требует `Authorization: Bearer` (constant-time, 401 до Lua); `tls`
+  (PEM cert/key) — TLS 1.2+. Запрос в Lua: `{method, path, query, headers,
+  body}`; ответ `{status?, headers?, body?}` (100..599, ≤32 заголовков без
+  CR/LF); ошибка обработчика — 500 `internal error` без деталей. Лимиты:
+  тело запроса/ответа 1 МиБ (413), заголовки 64 КиБ, таймауты чтения/записи
+  10 с и таймаут вызова Lua; `stop()` и `Shutdown`/`Close` останавливают
+  серверы (graceful до 2 с). Проверка: `AC-EXT-16`.
 - REQ-EXT-052 (MUST) В Lua `permissions.limits.timeout-seconds` задаёт
   положительное целое число секунд, представимое в `time.Duration`.
   Некорректное значение отклоняется при проверке и запуске. Без параметра

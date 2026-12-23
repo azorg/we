@@ -298,3 +298,5 @@ REQ-EXT-062	PASS	ADR-0059: TestLuaDB_PermissionsAndUnavailable, TestLuaDB_Manife
 AC-EXT-14	PASS	ADR-0059: TestLuaDB_*, TestExtDB_* (изоляция каталогов, ATTACH/VACUUM/PRAGMA/load_extension, FTS5, транзакции, квота, симлинк, Lua-расширение через хост)	-
 REQ-EXT-063	PASS	TestLuaAPIConformance (internal/cmd), make lua-check (extensions/conformance)	-
 AC-EXT-15	PASS	TestLuaAPIConformance (internal/cmd), make lua-check (extensions/conformance)	-
+REQ-EXT-064	PASS	ADR-0061: TestLuaHTTPServe, TestLuaHTTPServePermissions, TestLuaHTTPServeShutdownAndTLS, TestValidateListenPermission	-
+AC-EXT-16	PASS	ADR-0061: TestLuaHTTPServe, TestLuaHTTPServePermissions, TestLuaHTTPServeShutdownAndTLS, TestValidateListenPermission	-

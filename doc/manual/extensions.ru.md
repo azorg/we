@@ -114,6 +114,9 @@ permissions:
 - Сеть: `permissions.net` — явный список доменов; при `permissions.net-ask: true`
   неизвестный домен запрашивает подтверждение пользователя в TUI и
   запоминается до конца процесса (в неинтерактивном запуске — отказ).
+- HTTP-сервер: `permissions.listen: true` разрешает только loopback
+  (`127.0.0.1`/`::1`/`localhost`), список `host:port` — точные адреса
+  (порт 0 — только эфемерный); wildcard запрещён.
 - Базы данных: `permissions.db: true` открывает изолированные SQLite-базы
   расширения в `~/.we/ext-db/<name>/` (каталог 0700, файлы 0600; `ATTACH`,
   `VACUUM`, `PRAGMA` и `load_extension` запрещены; квота
@@ -137,6 +140,7 @@ permissions:
 |---|---|---|
 | Конфигурация | `config.get(key)`, `config.set(key, value)`, `config.schema()` | листья `config.yaml` по схеме; секретные значения маскируются |
 | Сеть | `net.request(url)` или `net.request({method, url, body, headers})` | домены `permissions.net`; `permissions.net-ask: true` подтверждает неизвестный хост в UI один раз за процесс; offline/proxy/redaction |
+| HTTP-сервер | `we.http.serve({host?, port?, token?, tls?, routes})` → `url()`, `port()`, `stop()` | `permissions.listen`; токен Bearer, TLS 1.2+, лимиты |
 | Модель | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` | `permissions.model`; resolves configured or extension providers; select — только TUI |
 | Агент | `agent.spawn(role, prompt, opts)` | имена ролей `permissions.agent`; использует субагентский runner и роли |
 | Сессия | `session.messages()` | копия сообщений текущей сессии только для чтения |
@@ -547,6 +551,31 @@ db:close()
   запрос (`SetInterrupt`) с ошибкой Lua.
 - Без `permissions.db: true` вызовы `we.db.*` возвращают
   `permission denied: db.open`/`db.list`.
+
+#### HTTP(S)-сервер
+
+`we.http.serve({host?, port?, token?, tls?, routes})` поднимает встроенный
+HTTP(S)-сервер (по умолчанию `127.0.0.1:0`). Право `permissions.listen: true`
+разрешает только loopback; список `host:port` — точные адреса (порт 0 разрешает
+эфемерный порт). `routes` — таблица `["METHOD /path"] = function(req)`, до 64
+маршрутов (методы GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS/`ANY`). Запрос
+приходит как `{method, path, query, headers, body}` (заголовки в нижнем
+регистре), ответ — `{status?, headers?, body?}`. При `token` нужен
+`Authorization: Bearer <token>`; `tls = {cert = "<PEM>", key = "<PEM>"}`
+включает TLS 1.2+. Лимиты: тело запроса и ответа 1 МиБ, 64 КиБ заголовков,
+таймауты чтения/записи 10 с. `srv:url()`, `srv:port()`, `srv:stop()`; при
+выгрузке расширения серверы останавливаются автоматически.
+
+```lua
+local srv = we.http.serve({
+  token = "hook-secret",
+  routes = {
+    ["GET /health"] = function(req) return {status = 200, body = "ok"} end,
+    ["POST /hook"] = function(req) return {status = 202, body = req.body} end,
+  },
+})
+local base = srv:url()
+```
 
 #### Стандарт кодирования Lua
 

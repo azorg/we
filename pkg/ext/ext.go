@@ -151,6 +151,20 @@ func Validate(m Manifest) []Diagnostic {
 			ds = append(ds, Diagnostic{Field: "permissions.net-ask", Message: "expected boolean"})
 		}
 	}
+	if v, ok := m.Permissions["listen"]; ok {
+		if _, isBool := v.(bool); !isBool {
+			specs, ok := listenPermissionSpecs(v)
+			if !ok {
+				ds = append(ds, Diagnostic{Field: "permissions.listen", Message: "expected boolean or list of host:port"})
+			} else {
+				for _, spec := range specs {
+					if !validListenSpec(spec) {
+						ds = append(ds, Diagnostic{Field: "permissions.listen", Message: fmt.Sprintf("invalid listen address %q (want host:port)", spec)})
+					}
+				}
+			}
+		}
+	}
 	if v, ok := m.Permissions["db"]; ok {
 		if _, ok := v.(bool); !ok {
 			ds = append(ds, Diagnostic{Field: "permissions.db", Message: "expected boolean"})

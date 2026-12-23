@@ -205,6 +205,22 @@
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
 
+## 2026-12-23 (AI-ассистент) <lua-http-server> — проект ADR-0061: HTTP(S)-сервер Lua
+
+- Основание: «Продолжай работу по ROADMAP»; пункт HTTP(S)/WebSocket.
+  ADR-0061 — проект на согласовании (`D-191`).
+- `pkg/ext/lua_http.go`: `we.http.serve` (`permissions.listen`: true — только
+  loopback, список `host:port` — точные адреса), маршруты `METHOD /path`
+  (404/405), Bearer-токен constant-time, TLS 1.2+ из PEM, лимиты 1 МиБ тела,
+  64 КиБ заголовков, таймауты 5/10/10/30 с, `url()`/`port()`/`stop()`.
+- Остановка серверов при `Shutdown`/`Close`/`Reload` до взятия блокировки VM.
+- `ext.go`: валидация `permissions.listen` в `we ext lint`.
+- Документация: ADR-0061/README, `SPEC-D` `REQ-EXT-064`, `SPEC-Q`
+  `AC-EXT-16`, `TRACE-MAP`/`TRACE`, manual RU/EN, `ROADMAP`, план 0101,
+  `D-191`, `STATE`.
+- Проверки: `TestLuaHTTPServe`, `TestLuaHTTPServePermissions`,
+  `TestLuaHTTPServeShutdownAndTLS`, `TestValidateListenPermission` PASS.
+- Остаток: WebSocket и развитие HTTP-клиента. Push не выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua-conformance> — conformance-набор Lua API (D-188)
 
 - Основание: «ADR-0060 согласован, продолжай»; пункт ROADMAP «Проверки».

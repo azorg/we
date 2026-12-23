@@ -133,14 +133,16 @@ type UI interface {
 // LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
 // deny-by-default environment (no os/io/package/dofile/loadfile).
 type LuaRuntime struct {
-	settings *Settings
-	dir      string
-	opts     LuaOptions
-	man      Manifest
-	mu       sync.Mutex
-	L        *lua.LState
-	ctxTable *lua.LTable
-	logs     []string
+	settings    *Settings
+	dir         string
+	opts        LuaOptions
+	man         Manifest
+	mu          sync.Mutex
+	L           *lua.LState
+	ctxTable    *lua.LTable
+	logs        []string
+	httpMu      sync.Mutex
+	httpServers map[*luaHTTPServer]struct{}
 
 	// Registrations collected through global register* helpers and storage
 	// keeps per-runtime values when no host storage callbacks are configured.
@@ -375,6 +377,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 		flagHandlers: map[string]lua.LValue{}, rendererHandlers: map[string]lua.LValue{},
 		eventHandlers: map[string][]lua.LValue{}, storage: map[string]any{},
 		dbHandles: map[string]DBHandle{}, dbTables: map[string]*lua.LTable{},
+		httpServers: map[*luaHTTPServer]struct{}{},
 	}
 	if err := r.init(context.Background()); err != nil {
 		return nil, err
@@ -491,6 +494,7 @@ func (r *LuaRuntime) installAPI() {
 	})
 	configTable := L.NewTable()
 	netTable := L.NewTable()
+	httpTable := L.NewTable()
 	modelTable := L.NewTable()
 	agentTable := L.NewTable()
 	sessionTable := L.NewTable()
@@ -511,6 +515,7 @@ func (r *LuaRuntime) installAPI() {
 		"ui":       L.NewTable(),
 		"config":   configTable,
 		"net":      netTable,
+		"http":     httpTable,
 		"model":    modelTable,
 		"agent":    agentTable,
 		"session":  sessionTable,
@@ -600,6 +605,10 @@ func (r *LuaRuntime) installAPI() {
 			L.Push(goToLua(L, v, 0))
 			return 1
 		}),
+	})
+
+	setLuaFields(httpTable, map[string]lua.LValue{
+		"serve": L.NewFunction(r.httpServe),
 	})
 
 	// Model capability API: requires the model permission.
@@ -2101,6 +2110,7 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error 
 
 // Reload re-initializes the Lua state and re-runs the entry script.
 func (r *LuaRuntime) Reload(ctx context.Context) error {
+	r.closeHTTPServers(false)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.L != nil {
@@ -2119,6 +2129,7 @@ func (r *LuaRuntime) Logs() []string {
 
 // Shutdown calls shutdown() if present and closes the Lua state.
 func (r *LuaRuntime) Shutdown(ctx context.Context) error {
+	r.closeHTTPServers(true)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.L == nil {
@@ -2135,6 +2146,7 @@ func (r *LuaRuntime) Shutdown(ctx context.Context) error {
 
 // Close closes the runtime without invoking shutdown().
 func (r *LuaRuntime) Close() {
+	r.closeHTTPServers(false)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, h := range r.dbHandles {

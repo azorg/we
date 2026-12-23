@@ -77,6 +77,7 @@
 | ADR-0058 | [0058-lua-net-ask.md](0058-lua-net-ask.md) | Подтверждение и динамический allowlist сети Lua | ПРИНЯТО | D-181, D-182, план 0101 |
 | ADR-0059 | [0059-lua-sqlite.md](0059-lua-sqlite.md) | Изолированные SQLite-базы для Lua-расширений: драйвер без CGO, право `db`, квота, authorizer, FTS5 | ПРИНЯТО | D-185, план 0105, исследование 0028 |
 | ADR-0060 | [0060-lua-model-api.md](0060-lua-model-api.md) | API модели Lua: список, текущая и переключение | ПРИНЯТО | D-184, D-186, план 0101 |
+| ADR-0061 | [0061-lua-http-server.md](0061-lua-http-server.md) | HTTP(S)-сервер Lua | ПРОЕКТ РЕАЛИЗОВАН | D-191, план 0101 |
 
 ## Правила
 
