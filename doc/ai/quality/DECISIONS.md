@@ -2202,3 +2202,11 @@ model/логи/usage/net-ask) и ADR-0069 (интеграции: SQLite, HTTP-к
 WebSocket, динамические провайдеры, OAuth). Заменённые ADR-0046..0294,
 0052..0054, 0056..0067 сохранены как история и помечены `ЗАМЕНЕНО` в
 `doc/ai/adr/README.md`; новые Lua-шаги не создают отдельных ADR.
+
+`D-206` ПРИНЯТО 2026-12-23 (указание Автора: «продолжай по ROADMAP, поручай
+подзадачу субагентам и контролируй выполнение»). Три пилотных Lua-расширения
+реализованы субагентами и проверены родителем: `extensions/handoff`
+(`/handoff`), `extensions/git-commit` (`/git-commit`, opt-in auto на
+`agent_settled`), `extensions/guard` (fail-closed `tool_call_before` для
+чувствительных путей/команд). `make lua-check`, `we ext lint`, README/luatest
+PASS. Новых ADR под пилоты не создавалось (ADR-0068/0069 покрывают API).

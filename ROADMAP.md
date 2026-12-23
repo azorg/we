@@ -162,12 +162,19 @@ OAuth-провайдеры).
 
 ## Потом — популярные расширения сообщества (LATER, ROADMAP — не техдолг)
 
-- [ ] **LATER `handoff`** — конспект сессии для следующей: `session.messages`
-  + `model.complete` + файл.
+- [x] **DONE 2026-12-23 `handoff`** — `extensions/handoff`: `/handoff [заметка]`,
+  `session.messages` → `model.complete` → `handoff.md` (≤1 МиБ), редакция
+  секретов, лимиты, 6 Lua-тестов (`D-206`).
 - [ ] **LATER `git-checkpoint`** — чекпоинты рабочего дерева на ход/сессию.
-- [ ] **LATER `git-commit`** — авто-коммит по команде/завершении.
-- [ ] **LATER `guard`** — permission-gate, защищённые пути и `.env` (после
-  veto `tool_call` этапа 1).
+- [x] **DONE 2026-12-23 `git-commit`** — `extensions/git-commit`: `/git-commit
+  [сообщение]`, `git add -A`/`commit` через argv без shell, opt-in
+  `auto` на `agent_settled`, очистка ошибок, 7 Lua-тестов + smoke на
+  scratch-репо (`D-206`).
+- [x] **DONE 2026-12-23 `guard`** — `extensions/guard`: fail-closed
+  `tool_call_before` для write/edit (`.env*`, ключи, `.git/config`,
+  `credentials*`/`secrets*`, обходы путей) и опасных bash (`rm -rf /|~|..`,
+  force-push main/develop), `/guard check|command|status`, 8 Lua-тестов
+  (`D-206`).
 - [ ] **LATER `model-router`** — автопереключение модели/маршрут (после
   API модели этапа 1).
 - [ ] **LATER Прочее из `0024`** — правила/инъекция промпта, статус/стоимость

@@ -2,6 +2,24 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <lua-pilots-wave> — пилоты handoff, git-commit, guard (субагенты; D-206)
+
+- Основание: указание Автора поручать подзадачи субагентам и контролировать
+  как заместитель; ROADMAP LATER.
+- Три независимых субагента (разные каталоги, без общих файлов):
+  - `extensions/handoff`: команда `/handoff [заметка]`, `session.messages` →
+    `model.complete` → `handoff.md`, редакция секретов, лимиты, 6 тестов;
+  - `extensions/git-commit`: `/git-commit [сообщение]`, argv-only git,
+    opt-in `auto` на `agent_settled`, ошибки без секретов, 7 тестов + smoke
+    на scratch-репозитории;
+  - `extensions/guard`: fail-closed `tool_call_before` (`.env*`, `*.key`/`*.pem`,
+    `.git/config`, `credentials*`/`secrets*`, обходы путей; опасные `rm -rf`
+    и `git push --force` main/develop), команда `/guard`, 8 тестов.
+- Контроль родителя: `make lua-check` PASS (luadoc/luatest всех расширений),
+  `we ext lint` для трёх — ok, README сгенерированы `luadoc` без ручных
+  правок. Ограничения зафиксированы в `doc.lua` каждого пилота.
+- Обновлены `ROADMAP`, `DECISIONS` (`D-206`), индексные карты. Новых ADR не
+  создавалось. Push не выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <coding-go> — BUG 0097: файловые инструменты не раскрывали `~` в путях
 
 - Основание: сообщение Автора 2026-12-23 («Нужен был файл — файла нет»):
