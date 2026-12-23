@@ -1,7 +1,8 @@
 package textwidth // import "github.com/azorg/we/pkg/textwidth"
 
 Package textwidth measures terminal text in cells and wraps whole graphemes.
-It handles rendered CSI and OSC sequences; it does not sanitize untrusted input.
+It handles rendered CSI and OSC sequences and can strip ANSI escape sequences as
+a unit; it does not sanitize other untrusted input.
 
 FUNCTIONS
 
@@ -25,6 +26,14 @@ func RuneIndex(s string, col int) int
 
 func RuneWidth(r rune) int
     RuneWidth measures an isolated rune, counting a tab as four cells.
+
+func StripANSI(s string) string
+    StripANSI removes complete ANSI escape sequences together with their
+    parameters and terminators: CSI, OSC (including OSC 8 hyperlinks), DCS,
+    SOS, PM, APC, short ESC sequences (charset selection, keypad modes,
+    RIS) and their C1 introducer forms. Unterminated sequences at the end of s
+    are removed through the end of s; other text and control characters are left
+    untouched.
 
 func Truncate(s string, width int) string
     Truncate keeps a prefix of whole graphemes, closing styles and links at the

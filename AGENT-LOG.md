@@ -9479,3 +9479,13 @@
 - Документы: план `0110`, протокол `0078`, `STATE.md`, `AGENT-LOG.md`, `plans/README.md`, `doc/ai/quality/DECISIONS.md` (`D-218`), `AGENTS.md` (команда в списке); README пакета `tools/coveragegate` сгенерированы (`godocmd`, `go doc -all`).
 - Проверки: `go test ./tools/coveragegate -cover -count=1` PASS (97.7%); `make coverage-check` PASS — `coveragegate: ok (50 package(s), 0 baselined, threshold 80.0%)` (отчёт `build/coverage/report.tsv`); `make blanklines-check` PASS; `make trace-check` PASS; `make debt-check` PASS; `make check` — см. итог сессии.
 
+## 2026-12-24 — BUG 0104: полные ANSI escape-последовательности в санитайзерах
+
+- Основание: сообщение Автора «Почему в транскрипте я вижу `�[38;5;244m+++ ...�[0m`» + требование вырезать всю escape-последовательность и уточнить SPEC.
+- Первопричина: `sanitize` в `internal/tui` заменял только байт ESC на `U+FFFD`, а `pkg/markdown`/`pkg/diff` удаляли только управляющие руны; параметры/терминаторы (`[38;5;244m`, `[0m`, OSC) оставались текстом. Сравнение: pi (`stripAnsi`), CodeWhale (`codewhale_sanitize::strip_ansi_into`), opencode (`stripAnsi` в session-ui) вырезают последовательность целиком.
+- Фикс: `pkg/textwidth.StripANSI` — CSI, OSC (вкл. OSC 8), DCS/SOS/PM/APC, короткие ESC и C1-формы, включая незавершённые в конце строки; подключён в `internal/tui`, `pkg/markdown`, `pkg/diff`; локальная обработка остальных control/Unicode сохранена. Обновлены `REQ-TUI-017`, `REQ-SEC-036`, `SPEC-T` §5.10 и README `pkg/textwidth` (плюс line-link README `internal/tui`/`pkg/diff`/`pkg/markdown`/`pkg/mcp`).
+- Тесты/доказательства: `TestStripANSI`, `TestSanitizeStripsWholeAnsiSequences`, `TestRenderStripsWholeAnsiSequences` (markdown/diff); до фикса FAIL (`build/bugs/0104/repro-before.log`), после PASS (`repro-after.log`, `tests.log`); `go test ./pkg/textwidth ./pkg/diff ./pkg/markdown ./internal/tui -count=1`, `make blanklines-check`, `make code-docrefs` PASS. Код вошёл в `a1a28e7`; отчёт `doc/ai/bugs/0104.ansi-escape-not-stripped-in-transcript.md`.
+
+## 2026-12-24 — сборка руководств RU/EN
+
+- Закрыт [BUG 0103](doc/ai/bugs/0103.release-pdf-build-md01.md): добавлены пять пустых строк между абзацами о футере и списками в каждой языковой версии. `MD-01`: 0 замечаний. `make docs` и `sha256sum -c SHA256SUMS`: PASS (12 файлов; ревизия `fb70333` с правкой, журналы `build/bugs/0103/`). Пункт руководства по Lua/MCP в `ROADMAP.md` закрыт.

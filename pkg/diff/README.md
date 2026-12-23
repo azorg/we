@@ -13,7 +13,7 @@ import "github.com/azorg/we/pkg/diff"
   - [func DefaultStyle](#DefaultStyle)
 
 <a name="Render"></a>
-## func [Render](<diff.go#L9-L31>)
+## func [Render](<diff.go#L13-L35>)
 
 Render colorizes a unified diff (or a diff-like block) line by line.
 Control characters are sanitized before styling.

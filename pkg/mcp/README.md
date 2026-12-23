@@ -176,7 +176,7 @@ type Client interface {
 ```
 
 <a name="StartClient"></a>
-### func [StartClient](<client.go#L56-L61>)
+### func [StartClient](<client.go#L56-L69>)
 
 StartClient launches a stdio or HTTP MCP client based on the server entry.
 
@@ -439,7 +439,7 @@ type StdioClient struct {
 ```
 
 <a name="StartStdio"></a>
-### func [StartStdio](<client.go#L64-L94>)
+### func [StartStdio](<client.go#L72-L102>)
 
 StartStdio launches a configured stdio MCP server.
 
@@ -448,7 +448,7 @@ func StartStdio(server Server) (*StdioClient, error)
 ```
 
 <a name="StdioClient.CallTool"></a>
-### func (*StdioClient) [CallTool](<client.go#L243-L255>)
+### func (*StdioClient) [CallTool](<client.go#L251-L263>)
 
 CallTool calls tools/call with arguments.
 
@@ -457,7 +457,7 @@ func (c *StdioClient) CallTool(ctx context.Context, name string, args map[string
 ```
 
 <a name="StdioClient.Close"></a>
-### func (*StdioClient) [Close](<client.go#L97-L116>)
+### func (*StdioClient) [Close](<client.go#L105-L124>)
 
 Close shuts down the server process and closes pipes.
 
@@ -466,7 +466,7 @@ func (c *StdioClient) Close() error
 ```
 
 <a name="StdioClient.Initialize"></a>
-### func (*StdioClient) [Initialize](<client.go#L206-L229>)
+### func (*StdioClient) [Initialize](<client.go#L214-L237>)
 
 Initialize performs the MCP initialize handshake and returns server info.
 
@@ -475,7 +475,7 @@ func (c *StdioClient) Initialize(ctx context.Context) (ServerInfo, error)
 ```
 
 <a name="StdioClient.ListTools"></a>
-### func (*StdioClient) [ListTools](<client.go#L232-L240>)
+### func (*StdioClient) [ListTools](<client.go#L240-L248>)
 
 ListTools calls tools/list.
 
