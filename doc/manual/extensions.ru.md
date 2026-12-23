@@ -608,8 +608,9 @@ local base = srv:url()
 
 Клиент: `we.ws.connect(url, opts?)` для `ws://`/`wss://` (права
 `permissions.net`/`net-ask` как у `net.request`). Опции: `headers`,
-`subprotocols` (до 16), `timeout_ms`, `max_bytes` (1..1 МиБ, по умолчанию
-1 МиБ), `tls={insecure?, server_name?, ca?, cert?, key?}` (только `wss`).
+`subprotocols` (до 16), `compression` (`off` по умолчанию, `context`,
+`no-context`), `timeout_ms`, `max_bytes` (1..1 МиБ, по умолчанию 1 МиБ),
+`tls={insecure?, server_name?, ca?, cert?, key?}` (только `wss`).
 Объект соединения (методы через `:`): `send(data, {binary?})`,
 `receive({timeout_ms?})` → `{type="text"|"binary", data}`, `close(code?,
 reason?)` (по умолчанию 1000; reason до 123 байт), `subprotocol()`. При
@@ -617,7 +618,11 @@ reason?)` (по умолчанию 1000; reason до 123 байт), `subprotocol
 
 Сервер: в `we.http.serve` добавьте `ws = {["/path"] = function(event, conn,
 payload)}` (до 64 путей, без конфликта с HTTP-маршрутом; действуют
-`permissions.listen`, `token` и `tls`). События: `open` (payload — поля
+`permissions.listen`, `token` и `tls`). `ws_subprotocols = {"chat"}` —
+явный список subprotocols (до 16 токенов), выбранный доступен как
+`conn:subprotocol()`; `ws_compression = "off"|"context"|"no-context"`
+(по умолчанию `off`) включает permessage-deflate. Сжатие повышает
+CPU/память; лимит сообщения 1 МиБ действует и для сжатых данных. События: `open` (payload — поля
 запроса), `message` (`payload.type`/`payload.data`), `close` (`payload.code`/
 `payload.reason`). У `conn` есть `send`, `close`, `subprotocol`; `receive` на
 сервере недоступна. Лимит сообщения 1 МиБ; ошибка обработчика закрывает

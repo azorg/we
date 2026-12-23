@@ -608,15 +608,20 @@ local base = srv:url()
 
 Client: `we.ws.connect(url, opts?)` for `ws://`/`wss://` (`permissions.net`/
 `net-ask` like `net.request`). Options: `headers`, `subprotocols` (up to 16),
-`timeout_ms`, `max_bytes` (1..1 MiB, default 1 MiB), `tls={insecure?,
-server_name?, ca?, cert?, key?}` (only `wss`). Connection methods (colon
+`compression` (`off` by default, `context`, `no-context`), `timeout_ms`,
+`max_bytes` (1..1 MiB, default 1 MiB), `tls={insecure?, server_name?, ca?,
+cert?, key?}` (only `wss`). Connection methods (colon
 syntax): `send(data, {binary?})`, `receive({timeout_ms?})` → `{type="text"|
 "binary", data}`, `close(code?, reason?)` (default 1000, reason ≤123 bytes),
 `subprotocol()`. Runtime unload closes active connections.
 
 Server: add `ws = {["/path"] = function(event, conn, payload)}` to
 `we.http.serve` (up to 64 paths, no HTTP route conflict; `permissions.listen`,
-`token` and `tls` apply). Events: `open` (payload is the request fields),
+`token` and `tls` apply). `ws_subprotocols = {"chat"}` is an explicit list (up
+to 16 tokens); the selected one is available via `conn:subprotocol()`.
+`ws_compression = "off"|"context"|"no-context"` (default `off`) enables
+permessage-deflate. Compression costs CPU/memory; the 1 MiB message limit
+still applies to compressed data. Events: `open` (payload is the request fields),
 `message` (`payload.type`/`payload.data`), `close` (`payload.code`/
 `payload.reason`). `conn` provides `send`, `close`, `subprotocol`; `receive` is
 unavailable on the server. The message limit is 1 MiB; a handler error closes

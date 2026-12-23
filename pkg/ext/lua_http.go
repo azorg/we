@@ -65,6 +65,9 @@ type luaHTTPServer struct {
 	wsRoutes  map[string]lua.LValue // "/path" -> websocket handler
 	paths     map[string]map[string]bool
 
+	wsSubprotocols []string
+	wsCompression  websocket.CompressionMode
+
 	ctx     context.Context
 	cancel  context.CancelFunc
 	wsMu    sync.Mutex
@@ -300,10 +303,59 @@ func (r *LuaRuntime) httpServe(L *lua.LState) int {
 		}
 		token = string(s)
 	}
+	wsCompression := websocket.CompressionDisabled
+	if v := opts.RawGetString("ws_compression"); v != nil && v != lua.LNil {
+		s, ok := v.(lua.LString)
+		if !ok {
+			L.RaiseError("http.serve: invalid ws_compression")
+			return 0
+		}
+		switch strings.ToLower(strings.TrimSpace(string(s))) {
+		case "", "off":
+		case "context":
+			wsCompression = websocket.CompressionContextTakeover
+		case "no-context":
+			wsCompression = websocket.CompressionNoContextTakeover
+		default:
+			L.RaiseError("http.serve: ws_compression must be off, context or no-context")
+			return 0
+		}
+	}
+	var wsSubprotocols []string
+	if v := opts.RawGetString("ws_subprotocols"); v != nil && v != lua.LNil {
+		tbl, ok := v.(*lua.LTable)
+		if !ok {
+			L.RaiseError("http.serve: ws_subprotocols must be an array")
+			return 0
+		}
+		count := 0
+		var subErr string
+		tbl.ForEach(func(k, val lua.LValue) {
+			if subErr != "" {
+				return
+			}
+			count++
+			if count > 16 {
+				subErr = "too many ws subprotocols"
+				return
+			}
+			ps, ok := val.(lua.LString)
+			if !ok || !validWSProtocol(string(ps)) {
+				subErr = "invalid ws subprotocol"
+				return
+			}
+			wsSubprotocols = append(wsSubprotocols, strings.TrimSpace(string(ps)))
+		})
+		if subErr != "" {
+			L.RaiseError("http.serve: %s", subErr)
+			return 0
+		}
+	}
 	routesTable, routesOK := opts.RawGetString("routes").(*lua.LTable)
 	wsTable, wsOK := opts.RawGetString("ws").(*lua.LTable)
 	hs := &luaHTTPServer{
 		rt: r, scheme: "http", token: token,
+		wsSubprotocols: wsSubprotocols, wsCompression: wsCompression,
 		routes: map[string]lua.LValue{}, anyRoutes: map[string]lua.LValue{},
 		wsRoutes: map[string]lua.LValue{}, paths: map[string]map[string]bool{},
 		wsConns: map[*luaWSSession]struct{}{},
@@ -629,7 +681,10 @@ func (hs *luaHTTPServer) wsCallEvent(event string, handler lua.LValue, session *
 }
 
 func (hs *luaHTTPServer) serveWebSocket(w http.ResponseWriter, req *http.Request, handler lua.LValue, requestID, route string) {
-	wsConn, err := websocket.Accept(w, req, nil)
+	wsConn, err := websocket.Accept(w, req, &websocket.AcceptOptions{
+		Subprotocols:    hs.wsSubprotocols,
+		CompressionMode: hs.wsCompression,
+	})
 	if err != nil {
 		return
 	}
@@ -683,6 +738,19 @@ func (hs *luaHTTPServer) serveWebSocket(w http.ResponseWriter, req *http.Request
 			return
 		}
 	}
+}
+
+func validWSProtocol(protocol string) bool {
+	protocol = strings.TrimSpace(protocol)
+	if protocol == "" || len(protocol) > 64 || strings.ContainsAny(protocol, " \t\r\n,") {
+		return false
+	}
+	for _, r := range protocol {
+		if r < 0x21 || r > 0x7e {
+			return false
+		}
+	}
+	return true
 }
 
 func (hs *luaHTTPServer) match(method, path string) (lua.LValue, []string) {

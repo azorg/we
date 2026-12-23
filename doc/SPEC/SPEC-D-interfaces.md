@@ -480,7 +480,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Файл конфигурации | `config.get(key)`, `config.set(key,value)` (в рамках разрешённой схемы), `config.schema()` |
 | Права/безопасность | `permissions` (read-only), `secrets.get(name)` (только разрешённые), `fs.read/write/list` (в пределах прав), `net.request` (домены прав; `net-ask` подтверждает неизвестный хост в UI), `exec.run` (командные права) |
 | HTTP-сервер | `we.http.serve({host?, port?, token?, tls?, routes})` → `url()`, `port()`, `stop()` (`permissions.listen`: `true` — только loopback, список `host:port`; Bearer-токен, TLS 1.2+, лимиты) |
-| WebSocket | `we.ws.connect(url, opts?)` → `send`/`receive`/`close`/`subprotocol`; `we.http.serve({..., ws={["/path"]=fn}})` → события `open`/`message`/`close`, `conn.send/close/subprotocol` | `permissions.net`/`net-ask` (клиент), `permissions.listen` (сервер); TLS, Bearer, лимит 1 МиБ |
+| WebSocket | `we.ws.connect(url, opts?)` → `send`/`receive`/`close`/`subprotocol`; `we.http.serve({..., ws={["/path"]=fn}, ws_subprotocols?, ws_compression?})` → события `open`/`message`/`close`, `conn.send/close/subprotocol` | `permissions.net`/`net-ask` (клиент), `permissions.listen` (сервер); TLS, Bearer, лимит 1 МиБ; subprotocols ≤16, сжатие `off`/`context`/`no-context` |
 | HTTP-клиент | `net.request(url, opts?)` с `timeout_ms`, `max_bytes`, `encoding` (`text`/`base64`), `body_base64`, `follow_redirects` | `permissions.net`/`net-ask`; redaction текста, same-host редиректы, лимиты |
 | Модель/агент | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
 | Базы данных | `we.db.open(name)`, `we.db.list()` (`permissions.db`): `exec`, `query`, `transaction`, `user_version`/`set_user_version`, `close` (изолированные SQLite, `REQ-EXT-062`) |
@@ -887,6 +887,14 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   добавляет доверенные `request_id`/`route` (internal `_we_*` перезаписываются);
   журналы расширения буферизуются в очереди 256 записей с non-blocking
   отбрасыванием и докачкой при выгрузке до 2 с. Проверка: `AC-EXT-18`.
+- `REQ-EXT-067 (MUST)` WebSocket Lua: сервер `we.http.serve` принимает
+  `ws_subprotocols` (≤16 токенов: непустые, ≤64 байт, ASCII 0x21..0x7e, без
+  пробелов/запятых/управляющих) и `ws_compression` (`off` по умолчанию,
+  `context`, `no-context`); клиент `we.ws.connect` принимает
+  `compression` (`off`/`context`/`no-context`). Выбранный subprotocol
+  возвращает `conn:subprotocol()`; неверные значения отклоняются до
+  `listen`/dial; лимит сообщения 1 МиБ действует для сжатых сообщений.
+  Проверка: `AC-EXT-19`.
 - REQ-EXT-052 (MUST) В Lua `permissions.limits.timeout-seconds` задаёт
   положительное целое число секунд, представимое в `time.Duration`.
   Некорректное значение отклоняется при проверке и запуске. Без параметра

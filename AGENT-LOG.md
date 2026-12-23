@@ -263,6 +263,22 @@
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
 
+## 2026-12-23 (AI-ассистент) <lua-ws-subprotocol-compression> — проект ADR-0064: subprotocols и сжатие WebSocket Lua
+
+- Основание: «ADR-0063 принят. Реализуй»; закрытие отложенного из ADR-0063.
+  ADR-0064 — проект на согласовании (`D-197`).
+- `pkg/ext/lua_http.go`: `ws_subprotocols` (≤16 токенов) и
+  `ws_compression` (`off`/`context`/`no-context`) в `we.http.serve`,
+  передача в `websocket.AcceptOptions`, валидация до `listen`.
+- `internal/cmd/ext_host.go`: `compression` в `ws.connect` → `DialOptions`.
+- `conn:subprotocol()` возвращает выбранный протокол (клиент и сервер).
+- Документация: ADR-0064/README, `SPEC-D` `REQ-EXT-067`, `SPEC-Q`
+  `AC-EXT-19`, `TRACE-MAP`/`TRACE`, manual RU/EN, `ROADMAP`, план 0101,
+  `D-197`, `STATE`.
+- Проверки: `TestLuaWebSocketServer` (chat + сжатое эхо 110 КБ),
+  `TestLuaHTTPServeWSSubprotocolOptions`, `TestHostWSDialAndNetAsk`,
+  `TestHostWSDialTLSAndLimits` PASS.
+- Push не выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua-websocket-approve> — ADR-0063 утверждён (D-196)
 
 - Автор утвердил ADR-0063 («ADR-0063 принят. Реализуй»): WebSocket Lua,

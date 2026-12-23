@@ -2144,3 +2144,10 @@ ADR-0062 утверждён: `we.net.request` с `timeout_ms`, `max_bytes`,
 ADR-0063 утверждён: WebSocket Lua, `request_id`/`route`, доверенные поля
 журнала и ограниченная очередь 256; серверные subprotocols и сжатие
 вынесены в ADR-0064 (`D-197`).
+
+`D-197` ПРОЕКТ РЕАЛИЗОВАН 2026-12-23 (указание Автора: «ADR-0063 принят.
+Реализуй»). ADR-0064: серверные `ws_subprotocols` (≤16 токенов) и
+`ws_compression`, клиентский `compression` (`off`/`context`/`no-context`),
+выбранный subprotocol через `conn:subprotocol()`, лимит 1 МиБ для сжатых
+сообщений. Решения: `REQ-EXT-067`, `AC-EXT-19`, план 0101. Статус ADR-0064 —
+проект на согласовании.

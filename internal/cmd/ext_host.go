@@ -743,6 +743,22 @@ func (h *extHost) wsDial(ctx context.Context, rawURL string, opts map[string]any
 			subprotocols = append(subprotocols, strings.TrimSpace(s))
 		}
 	}
+	compression := websocket.CompressionDisabled
+	if raw, ok := opts["compression"]; ok && raw != nil {
+		cs, ok := raw.(string)
+		if !ok {
+			return nil, errors.New("ws.connect: invalid compression")
+		}
+		switch strings.ToLower(strings.TrimSpace(cs)) {
+		case "", "off":
+		case "context":
+			compression = websocket.CompressionContextTakeover
+		case "no-context":
+			compression = websocket.CompressionNoContextTakeover
+		default:
+			return nil, errors.New("ws.connect: compression must be off, context or no-context")
+		}
+	}
 	var transport *http.Transport
 	if rawProxy := strings.TrimSpace(cfg.HTTPProxy); rawProxy != "" {
 		t, perr := proxy.NewTransport(rawProxy)
@@ -763,6 +779,7 @@ func (h *extHost) wsDial(ctx context.Context, rawURL string, opts map[string]any
 	defer cancel()
 	wsConn, _, err := websocket.Dial(dialCtx, rawURL, &websocket.DialOptions{
 		HTTPClient: client, HTTPHeader: headers, Subprotocols: subprotocols,
+		CompressionMode: compression,
 	})
 	if err != nil {
 		red := h.redactionEngine(cfg)

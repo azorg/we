@@ -26,7 +26,10 @@ func TestHostWSDialAndNetAsk(t *testing.T) {
 		mu.Lock()
 		gotAuth = r.Header.Get("Authorization")
 		mu.Unlock()
-		conn, err := websocket.Accept(w, r, nil)
+		conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
+			Subprotocols:    []string{"chat"},
+			CompressionMode: websocket.CompressionContextTakeover,
+		})
 		if err != nil {
 			return
 		}
@@ -54,14 +57,17 @@ function invoke(name, args)
   local conn = we.ws.connect(args.url, {
     headers = {Authorization = "Bearer abc"},
     subprotocols = {"chat"},
+    compression = "context",
     timeout_ms = 1000,
-    max_bytes = 64,
+    max_bytes = 6400,
   })
   local sub = conn:subprotocol()
   conn:send("ping")
   local msg = conn:receive({timeout_ms = 1000})
+  conn:send(string.rep("z", 5000))
+  local big = conn:receive({timeout_ms = 1000})
   conn:close(1000, "done")
-  return {type = msg.type, data = msg.data, sub = sub}
+  return {type = msg.type, data = msg.data, sub = sub, big = #big.data}
 end
 `
 	manifest := `name: wsprobe
@@ -91,7 +97,7 @@ permissions:
 	if err := json.Unmarshal([]byte(callRes.Output), &out); err != nil {
 		t.Fatal(err)
 	}
-	if out["data"] != "pong" || out["type"] != "text" {
+	if out["data"] != "pong" || out["type"] != "text" || out["sub"] != "chat" || out["big"] != float64(5000) {
 		t.Fatalf("ws result = %#v", out)
 	}
 	mu.Lock()
@@ -169,6 +175,7 @@ function invoke(name, args)
   local conn = we.ws.connect(args.url, {
     timeout_ms = 1000,
     max_bytes = tonumber(args.max or "1024"),
+    compression = args.compression or "off",
     tls = {insecure = args.insecure == true},
   })
   conn:send("go")
@@ -209,7 +216,10 @@ permissions:
 	if out, isErr := call(map[string]any{"url": wsURL, "insecure": true, "max": 10}); !isErr {
 		t.Fatalf("oversized message accepted: %s", out)
 	}
-	out, isErr := call(map[string]any{"url": wsURL, "insecure": true, "max": 1024})
+	if out, isErr := call(map[string]any{"url": wsURL, "insecure": true, "compression": "zstd"}); !isErr || !strings.Contains(out, "compression must be") {
+		t.Fatalf("invalid compression = %s err=%v", out, isErr)
+	}
+	out, isErr := call(map[string]any{"url": wsURL, "insecure": true, "compression": "no-context", "max": 1024})
 	if isErr || !strings.Contains(out, strings.Repeat("x", 100)) {
 		t.Fatalf("TLS ws = %s err=%v", out, isErr)
 	}

@@ -20,10 +20,13 @@ func TestLuaWebSocketServer(t *testing.T) {
 local server = nil
 local open_seen = false
 local closed_code = 0
+local selected = ""
 function invoke(name, args)
   if name == "start" then
     server = we.http.serve({
       token = "tok",
+      ws_subprotocols = {"chat", "json"},
+      ws_compression = "context",
       routes = {
         ["GET /health"] = function(req) return {status = 200, body = "ok"} end,
       },
@@ -31,6 +34,7 @@ function invoke(name, args)
         ["/ws"] = function(event, conn, payload)
           if event == "open" then
             open_seen = payload.path == "/ws" and payload.method == "GET"
+            selected = conn:subprotocol()
             we.logger.info("ws-event", {stage = "open"})
             conn:send("hello")
           elseif event == "message" then
@@ -47,7 +51,7 @@ function invoke(name, args)
     })
     return {url = server:url()}
   elseif name == "state" then
-    return {open = open_seen, closed = closed_code}
+    return {open = open_seen, closed = closed_code, selected = selected}
   elseif name == "stop" then
     return server:stop()
   end
@@ -92,12 +96,18 @@ end
 	ctx, cancel = context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	conn, _, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
-		HTTPHeader: http.Header{"Authorization": {"Bearer tok"}},
+		HTTPHeader:      http.Header{"Authorization": {"Bearer tok"}},
+		Subprotocols:    []string{"chat"},
+		CompressionMode: websocket.CompressionContextTakeover,
 	})
 	if err != nil {
 		t.Fatalf("ws dial: %v", err)
 	}
 	defer conn.CloseNow()
+	if conn.Subprotocol() != "chat" {
+		t.Fatalf("subprotocol = %q", conn.Subprotocol())
+	}
+	conn.SetReadLimit(1 << 20)
 	typ, data, err := conn.Read(ctx)
 	if err != nil || typ != websocket.MessageText || string(data) != "hello" {
 		t.Fatalf("hello = %v %q %v", typ, data, err)
@@ -117,6 +127,14 @@ end
 	if err != nil || typ != websocket.MessageBinary || string(data) != string(payload) {
 		t.Fatalf("binary echo = %v %q %v", typ, data, err)
 	}
+	big := strings.Repeat("compress-me-", 10000)
+	if err := conn.Write(ctx, websocket.MessageText, []byte(big)); err != nil {
+		t.Fatal(err)
+	}
+	typ, data, err = conn.Read(ctx)
+	if err != nil || typ != websocket.MessageText || string(data) != "echo:"+big {
+		t.Fatalf("compressed echo len=%d err=%v", len(data), err)
+	}
 	if err := conn.Close(websocket.StatusNormalClosure, "done"); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +146,7 @@ end
 		}
 		var state map[string]any
 		_ = json.Unmarshal(raw, &state)
-		if state["open"] == true && state["closed"].(float64) == float64(websocket.StatusNormalClosure) {
+		if state["open"] == true && state["selected"] == "chat" && state["closed"].(float64) == float64(websocket.StatusNormalClosure) {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -345,6 +363,37 @@ end
 	defer rt3.Close()
 	if _, err := rt3.Invoke(context.Background(), "connect", map[string]any{"url": "ws://other.example/app"}); err == nil || !strings.Contains(err.Error(), "permission denied") {
 		t.Fatalf("denied error = %v", err)
+	}
+}
+
+func TestLuaHTTPServeWSSubprotocolOptions(t *testing.T) {
+	script := `
+local server
+function invoke(name, args)
+  server = we.http.serve({
+    ws_compression = args.compression,
+    ws_subprotocols = args.subprotocols,
+    ws = {["/ws"] = function(event, conn, payload) end},
+  })
+  return true
+end
+`
+	dir, m := makeLuaExt(t, script)
+	m.Permissions = map[string]any{"listen": true}
+	rt, err := StartLua(dir, m, LuaOptions{Timeout: 2 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rt.Close()
+	for _, opts := range []map[string]any{
+		{"compression": "zstd"},
+		{"subprotocols": []any{"bad protocol"}},
+		{"subprotocols": []any{1}},
+		{"subprotocols": "chat"},
+	} {
+		if _, err := rt.Invoke(context.Background(), "serve", opts); err == nil {
+			t.Errorf("invalid ws options accepted: %#v", opts)
+		}
 	}
 }
 
