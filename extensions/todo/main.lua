@@ -84,6 +84,21 @@ local function storage_key(session)
   return "todos:" .. session
 end
 
+---Resolve the session namespace from a hook payload.
+---@param payload table|nil Hook payload that may carry session_id.
+---@param fallback string Namespace used when session_id is absent.
+---@return string Session namespace for storage.
+local function payload_session(payload, fallback)
+  if type(payload) == "table" and payload.session_id ~= nil then
+    local session = trim_text(tostring(payload.session_id))
+    if session == "" then
+      return DEFAULT_SESSION
+    end
+    return session
+  end
+  return fallback
+end
+
 ---Load and sanitize the stored todo list of one session.
 ---Storage or decoding errors are treated as an empty list.
 ---@param session string Session namespace returned by session_start.
@@ -307,7 +322,10 @@ function register()
     tools = {{
       name = "todo_write",
       description = "Replace the session todo list. Pass the complete ordered list; "
-        .. "each item has text and done (optional boolean). Returns the numbered list.",
+        .. "each item has text and done (optional boolean). Keep the list current: "
+        .. "set done=true when an item is finished, and pass an empty todos array "
+        .. "to clear the list when the work is complete or abandoned. "
+        .. "Returns the numbered list.",
       schema = {
         type = "object",
         properties = {
@@ -331,7 +349,7 @@ function register()
       name = "todo",
       description = "Show or edit session todos: [list|add <text>|done N|undone N|rm N|clear]",
     }},
-    hooks = {"session_start", "session_shutdown"},
+    hooks = {"session_start", "session_info_changed", "session_shutdown"},
   }
 end
 
@@ -358,14 +376,10 @@ end
 ---@param payload TodoWriteArgs|table|nil Event payload; session_id selects the list.
 function event(name, payload)
   if name == "session_start" then
-    local session = DEFAULT_SESSION
-    if type(payload) == "table" and payload.session_id ~= nil then
-      session = trim_text(tostring(payload.session_id))
-      if session == "" then
-        session = DEFAULT_SESSION
-      end
-    end
-    active_session = session
+    active_session = payload_session(payload, DEFAULT_SESSION)
+    update_widget(load_items(active_session))
+  elseif name == "session_info_changed" then
+    active_session = payload_session(payload, active_session)
     update_widget(load_items(active_session))
   elseif name == "session_shutdown" then
     update_widget({})

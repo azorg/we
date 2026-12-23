@@ -18,7 +18,11 @@ Model tool `todo_write` takes the full list every time:
 ```
 
 The tool returns the numbered list with `[ ]`/`[x]` markers and updates the
-widget. The user command accepts:
+widget. Keep the list current as work progresses: call `todo_write` again
+with the complete list, set `done: true` for finished items, and pass an
+empty `todos` array to clear the list when the work is complete or
+abandoned. Do not leave stale unchecked items after a task. The user
+command accepts:
 
 - `/todo` or `/todo list` - show the numbered list of the session;
 - `/todo add <text>` - append a pending item;
@@ -26,11 +30,12 @@ widget. The user command accepts:
 - `/todo rm <N>` - remove item N;
 - `/todo clear` - remove every item of the session.
 
-The list belongs to the current session: `session_start` selects the
-storage key `todos:<session_id>` (or `todos:default` when the host has no
-session id). Items are stored through `we.storage` in
-`~/.we/ext-state/todo.json` (mode 0600), so a resumed session shows its
-saved list again. `/todo clear` stores an empty list.
+The list belongs to the current session: `session_start` and
+`session_info_changed` select the storage key `todos:<session_id>` (or
+`todos:default` when the host has no session id), so a resumed session or
+a session switch shows the matching list. Items are stored through
+`we.storage` in `~/.we/ext-state/todo.json` (mode 0600), so a resumed
+session shows its saved list again. `/todo clear` stores an empty list.
 
 The TUI widget below the editor shows the list summary and up to four
 items; other UI modes simply skip the widget. Items are plain text up to
@@ -67,8 +72,9 @@ out-of-range item number raise an error and leave the stored list intact.
   list).
 - Manual editing commands are text-only; there is no interactive picker
   inside `/todo`.
-- The widget is updated on tool calls, commands and `session_start`; it is
-  cleared on `session_shutdown`.
+- The widget is updated on tool calls, commands and session hooks
+  (`session_start`, `session_info_changed`); it is cleared on
+  `session_shutdown`.
 
 ## Automated checks
 
@@ -187,6 +193,14 @@ Build the storage key of one session todo list.
 
 - `@param session string Session namespace returned by session_start.`
 - `@return string Storage key for the session list.`
+
+### `local payload_session(payload, fallback)`
+
+Resolve the session namespace from a hook payload.
+
+- `@param payload table|nil Hook payload that may carry session_id.`
+- `@param fallback string Namespace used when session_id is absent.`
+- `@return string Session namespace for storage.`
 
 ### `local load_items(session)`
 

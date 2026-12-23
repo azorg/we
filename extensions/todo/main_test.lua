@@ -44,7 +44,7 @@ function Test_Register_Commands()
   assert(spec.tools[1].schema.properties.todos.type == "array", "todos property type")
   assert(#spec.commands == 1, "expected one command")
   assert(spec.commands[1].name == "todo", "command name: " .. tostring(spec.commands[1].name))
-  assert(table.concat(spec.hooks, ",") == "session_start,session_shutdown", "hooks mismatch")
+  assert(table.concat(spec.hooks, ",") == "session_start,session_info_changed,session_shutdown", "hooks mismatch")
 end
 
 ---Test_Todo_WriteAndList checks todo_write, /todo list and the widget.
@@ -99,6 +99,21 @@ function Test_Todo_SessionIsolation()
   event("session_start", {})
   assert(invoke("command:todo", {args = {"add", "Default"}}) == "[ ] 1. Default",
     "default session add failed")
+end
+
+---Test_Todo_SessionInfoChanged checks that session switches announced by
+---session_info_changed load the todo list of the new session.
+function Test_Todo_SessionInfoChanged()
+  local state = todo_stub()
+  event("session_start", {session_id = "a"})
+  invoke("todo_write", {todos = {{text = "A"}}})
+  event("session_info_changed", {session_id = "b"})
+  assert(invoke("command:todo", {args = {}}) == "No todos.", "session b inherited session a todos")
+  assert(state.widgets[#state.widgets].text == "", "widget not cleared on session switch")
+  invoke("command:todo", {args = {"add", "B"}})
+  event("session_info_changed", {session_id = "a"})
+  assert(invoke("command:todo", {args = {}}) == "[ ] 1. A", "session a lost todos")
+  assert(string.find(state.widgets[#state.widgets].text, "A", 1, true), "widget not refreshed on switch back")
 end
 
 ---Test_Todo_ValidationErrors checks fail-closed validation of tool and command input.

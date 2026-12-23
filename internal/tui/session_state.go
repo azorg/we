@@ -23,6 +23,7 @@ func (s *session) saveStateLocked() error {
 	if s.store == nil || s.sess == nil {
 		return nil
 	}
+	s.applyPendingSessionID()
 	return s.store.Save(context.Background(), s.sess)
 }
 

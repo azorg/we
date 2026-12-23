@@ -645,6 +645,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	sessionDir = resolveSessionDir(sessionDir, cfg)
 	var store *session.FileStore
 	var initialSess *session.Session
+	pendingSessionID := ""
 	if !sessSel.noSession {
 		store = session.NewFileStore(sessionDir)
 		if sessSel.fork != "" || sessSel.continueLatest || sessSel.session != "" || sessSel.sessionID != "" {
@@ -657,12 +658,17 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 				initialSess.Header.Name = strings.TrimSpace(sessSel.name)
 			}
 		}
+		if initialSess == nil {
+			pendingSessionID = session.NewID()
+		}
 	}
 	if initialSess != nil {
 		currentSessionID = initialSess.Header.ID
 		sessionMu.Lock()
 		currentHistory = append([]llm.Message(nil), initialSess.Messages...)
 		sessionMu.Unlock()
+	} else if pendingSessionID != "" {
+		currentSessionID = pendingSessionID
 	}
 	emit("session_start", map[string]any{
 		"session_id": currentSessionID, "workdir": workDir, "model": modelRef,
@@ -729,6 +735,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		},
 		SessionStore:   store,
 		InitialSession: initialSess,
+		NewSessionID:   pendingSessionID,
 		SessionName:    sessSel.name,
 		Resume:         sessSel.resume,
 		ModelsPatterns: modelPatterns,

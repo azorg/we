@@ -113,6 +113,10 @@ type Options struct {
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
 
+	// NewSessionID reserves the session id announced at startup for a new
+	// session before its first save.
+	NewSessionID string
+
 	// SessionName sets the display name for a newly started session.
 	SessionName string
 

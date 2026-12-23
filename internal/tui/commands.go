@@ -134,7 +134,18 @@ func (s *session) handleNewSession() string {
 	s.setWebTools(false)
 	if s.store != nil {
 		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: s.opts.WorkDir, Model: s.modelRef}}
+		s.pendingSessionID = sessionpkg.NewID()
+	} else {
+		s.pendingSessionID = ""
 	}
+	id, name := "", ""
+	if s.sess != nil {
+		id = s.effectiveSessionID()
+		name = s.sess.Header.Name
+	}
+	s.emitExtension("session_info_changed", map[string]any{
+		"session_id": id, "name": name, "cwd": s.opts.WorkDir, "model": s.modelRef,
+	})
 	return "new session started (history cleared)"
 }
 
@@ -199,10 +210,33 @@ func (s *session) recordRunOutcome(res core.Result) {
 	}
 }
 
+// effectiveSessionID returns the saved session id or the reserved id of a
+// new session before its first save.
+func (s *session) effectiveSessionID() string {
+	if s == nil {
+		return ""
+	}
+	if s.sess != nil && s.sess.Header.ID != "" {
+		return s.sess.Header.ID
+	}
+	return s.pendingSessionID
+}
+
+// applyPendingSessionID binds the reserved id to the session before saving,
+// keeping session_start/session_info_changed and the saved file consistent.
+func (s *session) applyPendingSessionID() {
+	if s == nil || s.sess == nil || s.sess.Header.ID != "" || s.pendingSessionID == "" {
+		return
+	}
+	s.sess.Header.ID = s.pendingSessionID
+	s.pendingSessionID = ""
+}
+
 func (s *session) saveCurrentSession(ctx context.Context) {
 	if s.store == nil || s.sess == nil {
 		return
 	}
+	s.applyPendingSessionID()
 	s.sess.Header.Cwd = s.opts.WorkDir
 	s.sess.Header.Model = s.modelRef
 	s.sess.Messages = s.history
@@ -263,7 +297,7 @@ func (s *session) handleName(args []string) string {
 	}
 	s.sess.Header.Name = strings.Join(args, " ")
 	s.emitExtension("session_info_changed", map[string]any{
-		"session_id": s.sess.Header.ID, "name": s.sess.Header.Name,
+		"session_id": s.effectiveSessionID(), "name": s.sess.Header.Name,
 		"cwd": s.sess.Header.Cwd, "model": s.modelRef,
 	})
 	return "name: " + s.sess.Header.Name
@@ -323,7 +357,7 @@ func (s *session) switchWorkDir(target string) (string, error) {
 	} else {
 		id, name := "", ""
 		if s.sess != nil {
-			id, name = s.sess.Header.ID, s.sess.Header.Name
+			id, name = s.effectiveSessionID(), s.sess.Header.Name
 		}
 		s.emitExtension("session_info_changed", map[string]any{
 			"session_id": id, "name": name, "cwd": canonical, "model": s.modelRef,
@@ -352,6 +386,7 @@ func (s *session) handleExport(args []string) string {
 	cur.Header.Cwd = s.opts.WorkDir
 	cur.Header.Model = s.modelRef
 	cur.Messages = s.history
+	s.applyPendingSessionID()
 	if cur.Header.ID == "" {
 		cur.Header.ID = sessionpkg.NewID()
 	}
@@ -447,6 +482,7 @@ func (s *session) forkSessionPrefix(kind string, keep int) string {
 	cur.Header.Cwd = s.opts.WorkDir
 	cur.Header.Model = s.modelRef
 	cur.Messages = s.history
+	s.applyPendingSessionID()
 	if err := s.store.Save(context.Background(), cur); err != nil {
 		return "error: " + err.Error()
 	}
@@ -770,6 +806,7 @@ func (s *session) handleCompact(args []string) (result string) {
 		cur.Header.Cwd = s.opts.WorkDir
 		cur.Header.Model = s.modelRef
 		cur.Messages = s.history
+		s.applyPendingSessionID()
 		if cur.Header.ID == "" {
 			cur.Header.ID = sessionpkg.NewID()
 		}

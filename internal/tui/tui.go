@@ -97,6 +97,7 @@ type session struct {
 	regularMode           bool
 	store                 *sessionpkg.FileStore
 	sess                  *sessionpkg.Session
+	pendingSessionID      string
 	lastResp              string
 	lastCtrlC             time.Time
 	yank                  string
@@ -387,6 +388,10 @@ func (app) Run(ctx context.Context, opts Options) error {
 			}
 		} else {
 			s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: opts.WorkDir, Model: opts.ModelRef}}
+			s.pendingSessionID = strings.TrimSpace(opts.NewSessionID)
+			if s.pendingSessionID == "" {
+				s.pendingSessionID = sessionpkg.NewID()
+			}
 		}
 		if strings.TrimSpace(opts.SessionName) != "" {
 			s.ensureSession().Header.Name = strings.TrimSpace(opts.SessionName)
