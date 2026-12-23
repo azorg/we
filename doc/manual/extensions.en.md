@@ -558,7 +558,7 @@ db:close()
 smaller of the requested timeout and the extension call timeout applies),
 `max_bytes` (1..1294576, response read limit; overflow sets
 `truncated = true`), `encoding = "text"|"base64"` (base64 returns raw response
-bytes encoded, without masking), `body_base64` (binary request body, mutually
+bytes encoded, without masking), `body_base64` (raw-byte request body, mutually
 exclusive with `body`) and `follow_redirects` (boolean; `false` returns the 3xx
 response without following). Invalid options fail before the request;
 `permissions.net`/`net-ask`, offline, proxy, redaction and same-host redirects
