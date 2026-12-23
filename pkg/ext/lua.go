@@ -106,6 +106,10 @@ type LuaCapabilities struct {
 	WSDial         func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
 	WSDialUnlisted func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
 
+	// OAuthPostForm posts one application/x-www-form-urlencoded OAuth request
+	// and returns the parsed JSON object (or {"error": code}).
+	OAuthPostForm func(ctx context.Context, endpoint string, form map[string]string) (map[string]any, error)
+
 	// ProviderRegister/ProviderRemove manage dynamic providers at runtime.
 	ProviderRegister func(spec map[string]any) error
 	ProviderRemove   func(name string) error
@@ -518,6 +522,7 @@ func (r *LuaRuntime) installAPI() {
 	wsTable := L.NewTable()
 	providersTable := L.NewTable()
 	authTable := L.NewTable()
+	oauthTable := L.NewTable()
 	modelTable := L.NewTable()
 	agentTable := L.NewTable()
 	sessionTable := L.NewTable()
@@ -542,6 +547,7 @@ func (r *LuaRuntime) installAPI() {
 		"ws":        wsTable,
 		"providers": providersTable,
 		"auth":      authTable,
+		"oauth":     oauthTable,
 		"model":     modelTable,
 		"agent":     agentTable,
 		"session":   sessionTable,
@@ -695,6 +701,10 @@ func (r *LuaRuntime) installAPI() {
 		}
 		return name, true
 	}
+	setLuaFields(oauthTable, map[string]lua.LValue{
+		"device_start": L.NewFunction(r.oauthDeviceStartImpl),
+		"token":        L.NewFunction(r.oauthTokenImpl),
+	})
 	setLuaFields(authTable, map[string]lua.LValue{
 		"set": L.NewFunction(func(L *lua.LState) int {
 			provider, ok := authProvider(L)

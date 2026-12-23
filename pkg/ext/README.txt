@@ -281,6 +281,10 @@ type LuaCapabilities struct {
 	WSDial         func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
 	WSDialUnlisted func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
 
+	// OAuthPostForm posts one application/x-www-form-urlencoded OAuth request
+	// and returns the parsed JSON object (or {"error": code}).
+	OAuthPostForm func(ctx context.Context, endpoint string, form map[string]string) (map[string]any, error)
+
 	// ProviderRegister/ProviderRemove manage dynamic providers at runtime.
 	ProviderRegister func(spec map[string]any) error
 	ProviderRemove   func(name string) error

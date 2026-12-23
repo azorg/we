@@ -485,6 +485,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Модель/агент | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
 | Провайдеры | `we.providers.register(spec)`, `we.providers.remove(name)` (`permissions.providers: true`; провайдер в памяти, владелец-расширение, конфликт с настроенным запрещён) |
 | Учётные данные | `we.auth.set(provider, type, secret)`, `we.auth.status(provider)`, `we.auth.delete(provider)` (`permissions.auth`: allowlist имён; `auth.yaml` 0600; секрет не возвращается) |
+| OAuth | `we.oauth.device_start(opts)`, `we.oauth.token(opts)` | `permissions.auth` (provider) + `permissions.net` (endpoint); form POST, лимит 64 КиБ, `{error=code}` без утечки секретов |
 | Базы данных | `we.db.open(name)`, `we.db.list()` (`permissions.db`): `exec`, `query`, `transaction`, `user_version`/`set_user_version`, `close` (изолированные SQLite, `REQ-EXT-062`) |
 | UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `ui.setWidget`/`ui.clearWidget`, `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
 | Журналирование | `we.logger.flood/trace/debug/info/warn/error(message, fields?)` — Lua, `permissions.log: true`, `~/.we/logs/ext/<name>.log` |
@@ -909,6 +910,18 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   ≤8192 байт без управляющих символов; запись в `auth.yaml` (0600) через
   штатное хранилище, `status` возвращает только `provider`/`stored`/`type`
   без секрета; ошибки не раскрывают секреты. Проверка: `AC-EXT-20`.
+- `REQ-EXT-069 (MUST)` Lua `we.oauth.device_start(opts)` и
+  `we.oauth.token(opts)`: требуют `permissions.auth` для провайдера и
+  `permissions.net` для http(s)-хоста endpoint; device_start POST-ит
+  `client_id`/`scope` и возвращает whitelisted `device_code`, `user_code`,
+  `verification_uri`, `verification_uri_complete`, `expires_in`, `interval`;
+  token поддерживает grant `refresh_token`,
+  `urn:ietf:params:oauth:grant-type:device_code`, `authorization_code`,
+  `client_credentials` и возвращает whitelisted `access_token`, `token_type`,
+  `scope`, `refresh_token`, `id_token`, `expires_in`. OAuth-ошибка HTTP
+  возвращается таблицей `{error=code}`; тело/секреты не попадают в ошибки;
+  лимит ответа 64 КиБ, offline/proxy/same-host редиректы и redaction ошибок
+  сохранены. Проверка: `AC-EXT-21`.
 - REQ-EXT-052 (MUST) В Lua `permissions.limits.timeout-seconds` задаёт
   положительное целое число секунд, представимое в `time.Duration`.
   Некорректное значение отклоняется при проверке и запуске. Без параметра

@@ -649,6 +649,33 @@ local srv = we.http.serve({
 })
 ```
 
+#### OAuth device flow and tokens
+
+`we.oauth.device_start(opts)` and `we.oauth.token(opts)` perform the OAuth
+exchange via the host: `permissions.auth` for `provider` and `permissions.net`
+for the endpoint host (`http(s)` only) are required. `device_start` takes
+`provider`, `endpoint` (or `device_authorization_endpoint`), `client_id`,
+optional `scope` and returns `device_code`, `user_code`, `verification_uri`,
+`verification_uri_complete`, `expires_in`, `interval`. `token` takes
+`provider`, `endpoint` (or `token_endpoint`), `client_id`, `grant_type`
+(`refresh_token`, `urn:ietf:params:oauth:grant-type:device_code`,
+`authorization_code`, `client_credentials`), optional `client_secret` and the
+grant fields (`refresh_token`/`device_code`/`code`, optional `redirect_uri`,
+`code_verifier`), returning `access_token`, `token_type`, optional `scope`,
+`refresh_token`, `id_token`, `expires_in`. OAuth errors arrive as
+`{error="authorization_pending"}`; bodies and secrets never appear in errors.
+Store the token with `we.auth.set` (ADR-0065).
+
+```lua
+local d = we.oauth.device_start({provider = "dynoauth", endpoint = "https://auth.example/device",
+  client_id = "cid", scope = "read"})
+-- show d.user_code / d.verification_uri to the user
+local t = we.oauth.token({provider = "dynoauth", endpoint = "https://auth.example/token",
+  client_id = "cid", grant_type = "urn:ietf:params:oauth:grant-type:device_code",
+  device_code = d.device_code})
+if not t.error then we.auth.set("dynoauth", "oauth", t.access_token) end
+```
+
 #### Lua coding standard
 
 Lua extensions follow the profile [CODING-STANDARD-LUA.md](../CODING-STANDARD-LUA.md)

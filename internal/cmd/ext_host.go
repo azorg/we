@@ -261,6 +261,9 @@ func (h *extHost) capabilities(name string, man ext.Manifest, src extToolRuntime
 		WSDial: func(ctx context.Context, rawURL string, opts map[string]any) (ext.WSConn, error) {
 			return h.wsDial(ctx, rawURL, opts)
 		},
+		OAuthPostForm: func(ctx context.Context, endpoint string, form map[string]string) (map[string]any, error) {
+			return h.oauthPostForm(ctx, endpoint, form)
+		},
 		ProviderRegister: func(spec map[string]any) error {
 			return h.providerRegisterDynamic(name, spec)
 		},
@@ -636,6 +639,90 @@ func (h *extHost) wsDialAsk(ctx context.Context, extName, rawURL string, opts ma
 		return nil, err
 	}
 	return h.wsDial(ctx, rawURL, opts)
+}
+
+func (h *extHost) oauthPostForm(ctx context.Context, endpoint string, form map[string]string) (map[string]any, error) {
+	u, err := url.Parse(strings.TrimSpace(endpoint))
+	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil, errors.New("oauth: invalid http/https endpoint")
+	}
+	cfg, _ := h.loadConfig()
+	offline := offlineMode() || cfg.Offline
+	if offline && !isLoopbackHost(u.Hostname()) && !isLoopbackIP(u.Hostname()) {
+		return nil, fmt.Errorf("oauth: offline mode blocks %s", u.Host)
+	}
+	if len(form) > 32 {
+		return nil, errors.New("oauth: too many form fields")
+	}
+	values := url.Values{}
+	for k, v := range form {
+		name := strings.TrimSpace(k)
+		if name == "" || len(name) > 128 || strings.ContainsAny(name, " \t\r\n") {
+			return nil, errors.New("oauth: invalid form field name")
+		}
+		if len(v) > 8192 || strings.ContainsAny(v, "\x00\r\n") {
+			return nil, errors.New("oauth: invalid form field value")
+		}
+		values.Set(name, v)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), strings.NewReader(values.Encode()))
+	if err != nil {
+		return nil, fmt.Errorf("oauth: build request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	var base http.RoundTripper = http.DefaultTransport
+	if rawProxy := strings.TrimSpace(cfg.HTTPProxy); rawProxy != "" {
+		transport, perr := proxy.NewTransport(rawProxy)
+		if perr != nil {
+			return nil, fmt.Errorf("oauth: invalid proxy configuration: %w", perr)
+		}
+		base = transport
+	} else if bt, ok := http.DefaultTransport.(*http.Transport); ok && bt != nil {
+		base = bt.Clone()
+	}
+	timeout := h.timeout
+	if timeout <= 0 {
+		timeout = DefaultExtensionTimeout
+	}
+	client := &http.Client{Timeout: timeout, Transport: base, CheckRedirect: safeExtRedirect}
+	resp, err := client.Do(req)
+	if err != nil {
+		red := h.redactionEngine(cfg)
+		msg := err.Error()
+		if red != nil {
+			msg = red.Mask(msg)
+		}
+		return nil, fmt.Errorf("oauth: %s: %s", redactedURL(endpoint), msg)
+	}
+	defer resp.Body.Close()
+	const maxOAuthFormBytes = 64 << 10
+	data, rerr := io.ReadAll(io.LimitReader(resp.Body, maxOAuthFormBytes+1))
+	if rerr != nil {
+		return nil, fmt.Errorf("oauth: read response: %w", rerr)
+	}
+	if len(data) > maxOAuthFormBytes {
+		return nil, errors.New("oauth: response too large")
+	}
+	var parsed map[string]any
+	if len(data) > 0 {
+		if jerr := json.Unmarshal(data, &parsed); jerr != nil {
+			if resp.StatusCode >= http.StatusBadRequest {
+				return nil, fmt.Errorf("oauth: HTTP %d from %s", resp.StatusCode, redactedURL(endpoint))
+			}
+			return nil, errors.New("oauth: invalid JSON response")
+		}
+	}
+	if resp.StatusCode >= http.StatusBadRequest {
+		if code, ok := parsed["error"].(string); ok && code != "" && len(code) <= 128 && !strings.ContainsAny(code, "\r\n\x00") {
+			return map[string]any{"error": code}, nil
+		}
+		return nil, fmt.Errorf("oauth: HTTP %d from %s", resp.StatusCode, redactedURL(endpoint))
+	}
+	if parsed == nil {
+		return nil, errors.New("oauth: invalid JSON response")
+	}
+	return parsed, nil
 }
 
 func (h *extHost) wsDial(ctx context.Context, rawURL string, opts map[string]any) (ext.WSConn, error) {

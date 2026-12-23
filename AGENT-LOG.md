@@ -263,6 +263,25 @@
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
 
+## 2026-12-23 (AI-ассистент) <lua-oauth-device-flow> — проект ADR-0066: OAuth device-flow, token и refresh для Lua
+
+- Основание: «Принято. продолжай»; следующий шаг ROADMAP — OAuth-поток.
+  ADR-0066 — проект на согласовании (`D-201`).
+- `pkg/ext`: `we.oauth.device_start/token`, `LuaCapabilities.OAuthPostForm`;
+  проверка provider (`permissions.auth`) и endpoint (`permissions.net`),
+  form-сборка, whitelisted ответы (`device_code`/`user_code`/…,
+  `access_token`/`refresh_token`/…), `{error=code}` для pending/invalid_grant,
+  неподдерживаемые grant/URL отклоняются.
+- `internal/cmd`: `oauthPostForm` — form POST, offline/proxy, same-host
+  редиректы, лимит 64 КиБ, JSON-разбор, OAuth error → `{error}`,
+  маскирование сетевых ошибок redaction.
+- Документация: ADR-0066/README, `SPEC-D` `REQ-EXT-069`, `SPEC-Q`
+  `AC-EXT-21`, `TRACE-MAP`/`TRACE`, manual RU/EN, `ROADMAP`, план 0101,
+  `D-201`, `STATE`.
+- Проверки: `TestLuaOAuthDeviceAndToken`, `TestHostOAuthDeviceAndRefresh`
+  PASS (`-race`).
+- Остаток: браузерный OAuth-PKCE с callback и автообнаружение моделей.
+  Push не выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua-providers-auth-approve> — ADR-0065 утверждён (D-200)
 
 - Автор утвердил ADR-0065 («Принято. продолжай»): динамические провайдеры и

@@ -650,6 +650,33 @@ local srv = we.http.serve({
 })
 ```
 
+#### OAuth device-flow и токены
+
+`we.oauth.device_start(opts)` и `we.oauth.token(opts)` выполняют OAuth-обмен
+через хост: требуются `permissions.auth` для `provider` и `permissions.net`
+для хоста endpoint (только `http(s)`). `device_start` принимает `provider`,
+`endpoint` (или `device_authorization_endpoint`), `client_id`, `scope?` и
+возвращает `device_code`, `user_code`, `verification_uri`,
+`verification_uri_complete`, `expires_in`, `interval`. `token` принимает
+`provider`, `endpoint` (или `token_endpoint`), `client_id`, `grant_type`
+(`refresh_token`, `urn:ietf:params:oauth:grant-type:device_code`,
+`authorization_code`, `client_credentials`), `client_secret?` и требуемые
+grant-поля (`refresh_token`/`device_code`/`code`, `redirect_uri?`,
+`code_verifier?`), возвращая `access_token`, `token_type`, `scope?`,
+`refresh_token?`, `id_token?`, `expires_in?`. OAuth-ошибка приходит таблицей
+`{error="authorization_pending"}`; тело и секреты не попадают в ошибки.
+Сохраняйте токен через `we.auth.set` (ADR-0065).
+
+```lua
+local d = we.oauth.device_start({provider = "dynoauth", endpoint = "https://auth.example/device",
+  client_id = "cid", scope = "read"})
+-- покажите d.user_code/d.verification_uri пользователю
+local t = we.oauth.token({provider = "dynoauth", endpoint = "https://auth.example/token",
+  client_id = "cid", grant_type = "urn:ietf:params:oauth:grant-type:device_code",
+  device_code = d.device_code})
+if not t.error then we.auth.set("dynoauth", "oauth", t.access_token) end
+```
+
 #### Стандарт кодирования Lua
 
 Для Lua-расширений принят профиль [CODING-STANDARD-LUA.md](../CODING-STANDARD-LUA.md)
