@@ -9252,3 +9252,34 @@
   `STATE.md`, планы `0101`/`0105`, `plans/README.md`.
 - Проверки не менялись (код и тесты в `2d07c94`); push не выполнялся
   (`D-07`).
+
+## 2026-12-23 (AI-ассистент) <redaction-demo> — проверяемый отчёт о redaction по умолчанию (REQ-SEC-056, план 0107)
+
+- Основание: Автор просил демо/тест подстановок артефактов (паспорт,
+  СНИЛС, свидетельства о рождении/браке, телефон, email, URL, AI API-токен,
+  JWT, логин/пароль, почтовый индекс, GPS и др.) по настройкам по
+  умолчанию с человекочитаемым артефактом (Markdown + PDF через
+  `make docs`), а также характерные примеры автоматического и ручного
+  (inline-маркер) redaction в `FEATURES.md`/`FEATURES.pdf`; одно требование
+  в SPEC.
+- Реализовано: `REQ-SEC-056` (`SPEC-F`); `pkg/redact/demo_report_test.go`:
+  `Test_RedactionDemoReport` (фиксированное зерно только для
+  воспроизводимости; 29 демо-кейсов с проверкой вида, отсутствия исходных
+  значений, формы/контрольных сумм, обратимости, golden-сверки RU/EN),
+  `Test_RedactionDemoCoversKinds`, `Test_RedactionDemoFeaturesExamples`;
+  `doc/release/redaction-demo.{ru,en}.md` (состояние `we-embedded`:
+  56 шаблонов/24 вида/0 словарей/SHA-256; таблицы «вход→вид→surrogate→что
+  сохранено»; сводный и ручной примеры); строки в
+  `doc/release/release-docs.tsv`, PDF `redaction-demo*.pdf` через
+  `make docs`; примеры в `FEATURES.md` и пересобранный `FEATURES.pdf`;
+  `TRACE-MAP.tsv`/`TRACE.tsv`/`EVIDENCE.tsv`, план 0107, протокол 0074,
+  `STATE.md`, карты индекса.
+- Проверки: `go test ./pkg/redact/... -count=1` и `-race` — PASS;
+  `make docs` — PASS (10 файлов, включая `redaction-demo.pdf` и
+  `redaction-demo.en.pdf`); `make features-pdf` — PASS; `make check` —
+  PASS (trace 319 строк: 312 PASS/7 PROC; `scaffold-check` с отпечатком
+  `FEATURES.pdf`); `python3 ../ai-rnd/tools/check-md-lists.py` — PASS.
+- Остаток: при изменении шаблонов/правил перегенерировать отчёт
+  `WE_UPDATE_REDACTION_DEMO=1 go test ./pkg/redact -run Test_RedactionDemoReport`
+  (тест падает явно при расхождении golden-файлов). Push не выполнялся
+  (`D-07`).
