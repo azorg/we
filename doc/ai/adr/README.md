@@ -63,27 +63,29 @@
 | ADR-0043 | `0043-format-preserving-redaction.md` | формат-сохраняющая маскировка (обезличивание) как основной режим redaction: подстановка сохраняет форму и категорию значения (PATH — вложенность/расширение, URL — сегменты/имена query-параметров, ФИО/имя — человеческое имя, UUID — та же версия, токен доступа — тот же префикс/длина/алфавит, ИНН/карта/СНИЛС — валидная контрольная сумма), fallback — «аналогичная белеберда» того же алфавита/длины/регистра, placeholder — крайний случай; `internal/redact` → публичная библиотека `pkg/redact` (`detect`/`transform`/`dict`, stdlib-only); default `surrogate`, контрольные суммы сохраняются, аварийное отключение — опциями | ПРИНЯТО 2026-12-22 (решение Автора; план 0098) | `D-146` |
 | ADR-0044 | `0044-native-clipboard.md` | Встроенный буфер обмена | ПРИНЯТО | D-149 |
 | ADR-0045 | `0045-redaction-template-library.md` | шаблонная библиотека redaction: шаблон = сложное выражение + чувствительный capture(ы) + валидаторы/контекст + правило замены (классы символов, preserve, контрольные суммы, структурные генераторы); встроенная zero-config библиотека без словарей; внешние YAML/JSON/TXT библиотеки; словари — только пользовательские; формат документируется в руководстве (приложение B) и проверяется SPEC | ПРИНЯТО 2026-12-22 (решение Автора) | `D-151` |
-| ADR-0046 | [0046-lua-tool-call-decisions.md](0046-lua-tool-call-decisions.md) | Решение Lua перед вызовом инструмента | ПРИНЯТО | D-159 |
-| ADR-0047 | [0047-lua-context-hooks.md](0047-lua-context-hooks.md) | Дополнения Lua к запросу и компакции | ПРИНЯТО | D-161 |
+| ADR-0046 | [0046-lua-tool-call-decisions.md](0046-lua-tool-call-decisions.md) | Решение Lua перед вызовом инструмента | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-159 |
+| ADR-0047 | [0047-lua-context-hooks.md](0047-lua-context-hooks.md) | Дополнения Lua к запросу и компакции | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-161 |
 | ADR-0048 | [0048-lua-extension-settings.md](0048-lua-extension-settings.md) | Параметры Lua-расширений | ПРИНЯТО | D-164 |
 | ADR-0049 | `0049-surrogate-guard.md` | guard «изобретённых» surrogate-значений в изменяющих инструментах: высокоспецифичные пути `redacted-<n>-<hex>` и `.invalid`-домены не из vault; `redaction.surrogate-guard: off|warn|reject` (default `warn`), `reject` fail-closed, vault-aware/allowlist, placeholder-`Unresolved` без изменений | ПРИНЯТО 2026-12-22 | `D-162` |
 | ADR-0051 | `0051-redaction-templates-settings-file.md` | файл шаблонов redaction в каталоге настроек (`redaction-templates.yaml`): копия embedded через `we redaction templates --write`/`/redaction templates write`, при наличии заменяет embedded, при отсутствии — embedded (`go:embed`); правка только обычным редактором (`INV-CFG-002` не применяется) | ПРИНЯТО 2026-12-23 | `D-165` |
-| ADR-0052 | [0052-lua-exec-time.md](0052-lua-exec-time.md) | Структурированный запуск процессов и время в Lua | ПРИНЯТО | D-166 |
-| ADR-0053 | [0053-lua-logging.md](0053-lua-logging.md) | Журналы Lua через логгер хоста | ПРИНЯТО | D-169, план 0101 |
-| ADR-0054 | [0054-lua-context-storage.md](0054-lua-context-storage.md) | Контекст вызова и расширенное хранилище Lua | ПРИНЯТО | D-174, план 0101 |
+| ADR-0052 | [0052-lua-exec-time.md](0052-lua-exec-time.md) | Структурированный запуск процессов и время в Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-166 |
+| ADR-0053 | [0053-lua-logging.md](0053-lua-logging.md) | Журналы Lua через логгер хоста | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-169, план 0101 |
+| ADR-0054 | [0054-lua-context-storage.md](0054-lua-context-storage.md) | Контекст вызова и расширенное хранилище Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-174, план 0101 |
 | ADR-0055 | [0055-system-prompt.md](0055-system-prompt.md) | Системный промпт: гибридная разметка, секции `# Tools`/`# Model`/`# Environment`, порядок «стабильные → изменчивые», сравнение с pi/opencode/codewhale | ПРОЕКТ РЕАЛИЗОВАН | D-171, план 0104 |
-| ADR-0056 | [0056-lua-session-state.md](0056-lua-session-state.md) | Branch-aware состояние сессии Lua | ПРИНЯТО | D-173, D-175, план 0101 |
-| ADR-0057 | [0057-lua-usage-widgets.md](0057-lua-usage-widgets.md) | Событие usage и очистка виджетов Lua | ПРИНЯТО | D-179, D-180, план 0101 |
-| ADR-0058 | [0058-lua-net-ask.md](0058-lua-net-ask.md) | Подтверждение и динамический allowlist сети Lua | ПРИНЯТО | D-181, D-182, план 0101 |
-| ADR-0059 | [0059-lua-sqlite.md](0059-lua-sqlite.md) | Изолированные SQLite-базы для Lua-расширений: драйвер без CGO, право `db`, квота, authorizer, FTS5 | ПРИНЯТО | D-185, план 0105, исследование 0028 |
-| ADR-0060 | [0060-lua-model-api.md](0060-lua-model-api.md) | API модели Lua: список, текущая и переключение | ПРИНЯТО | D-184, D-186, план 0101 |
-| ADR-0061 | [0061-lua-http-server.md](0061-lua-http-server.md) | HTTP(S)-сервер Lua | ПРИНЯТО | D-191, D-192, план 0101 |
-| ADR-0062 | [0062-lua-http-client.md](0062-lua-http-client.md) | HTTP(S)-клиент Lua: таймаут, лимит и бинарные тела | ПРИНЯТО | D-193, D-194, план 0101 |
-| ADR-0063 | [0063-lua-websocket.md](0063-lua-websocket.md) | WebSocket Lua, request_id и очередь журналов | ПРИНЯТО | D-195, D-196, план 0101 |
-| ADR-0064 | [0064-lua-ws-subprotocol-compression.md](0064-lua-ws-subprotocol-compression.md) | WebSocket Lua: subprotocols и сжатие | ПРИНЯТО | D-197, D-198, план 0101 |
-| ADR-0065 | [0065-lua-dynamic-providers-auth.md](0065-lua-dynamic-providers-auth.md) | Динамические провайдеры и OAuth-хранилище для Lua | ПРИНЯТО | D-199, D-200, план 0101 |
-| ADR-0066 | [0066-lua-oauth-device-flow.md](0066-lua-oauth-device-flow.md) | OAuth device-flow, token и refresh для Lua | ПРИНЯТО | D-201, D-202, план 0101 |
-| ADR-0067 | [0067-lua-oauth-pkce-browser.md](0067-lua-oauth-pkce-browser.md) | Браузерный OAuth-PKCE flow для Lua | ПРОЕКТ РЕАЛИЗОВАН | D-203, план 0101 |
+| ADR-0056 | [0056-lua-session-state.md](0056-lua-session-state.md) | Branch-aware состояние сессии Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-173, D-175, план 0101 |
+| ADR-0057 | [0057-lua-usage-widgets.md](0057-lua-usage-widgets.md) | Событие usage и очистка виджетов Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-179, D-180, план 0101 |
+| ADR-0058 | [0058-lua-net-ask.md](0058-lua-net-ask.md) | Подтверждение и динамический allowlist сети Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-181, D-182, план 0101 |
+| ADR-0059 | [0059-lua-sqlite.md](0059-lua-sqlite.md) | Изолированные SQLite-базы для Lua-расширений: драйвер без CGO, право `db`, квота, authorizer, FTS5 | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-185, план 0105, исследование 0028 |
+| ADR-0060 | [0060-lua-model-api.md](0060-lua-model-api.md) | API модели Lua: список, текущая и переключение | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-184, D-186, план 0101 |
+| ADR-0061 | [0061-lua-http-server.md](0061-lua-http-server.md) | HTTP(S)-сервер Lua | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-191, D-192, план 0101 |
+| ADR-0062 | [0062-lua-http-client.md](0062-lua-http-client.md) | HTTP(S)-клиент Lua: таймаут, лимит и бинарные тела | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-193, D-194, план 0101 |
+| ADR-0063 | [0063-lua-websocket.md](0063-lua-websocket.md) | WebSocket Lua, request_id и очередь журналов | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-195, D-196, план 0101 |
+| ADR-0064 | [0064-lua-ws-subprotocol-compression.md](0064-lua-ws-subprotocol-compression.md) | WebSocket Lua: subprotocols и сжатие | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-197, D-198, план 0101 |
+| ADR-0065 | [0065-lua-dynamic-providers-auth.md](0065-lua-dynamic-providers-auth.md) | Динамические провайдеры и OAuth-хранилище для Lua | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-199, D-200, план 0101 |
+| ADR-0066 | [0066-lua-oauth-device-flow.md](0066-lua-oauth-device-flow.md) | OAuth device-flow, token и refresh для Lua | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-201, D-202, план 0101 |
+| ADR-0067 | [0067-lua-oauth-pkce-browser.md](0067-lua-oauth-pkce-browser.md) | Браузерный OAuth-PKCE flow для Lua | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-203, план 0101 |
+| ADR-0068 | [0068-lua-api-core.md](0068-lua-api-core.md) | Lua API расширений: ядро, контекст, состояние и наблюдаемость (консолидация 0046–0060) | ДЕЙСТВУЕТ | D-205 |
+| ADR-0069 | [0069-lua-api-integrations.md](0069-lua-api-integrations.md) | Lua API расширений: сеть, HTTP/WebSocket, SQLite и OAuth-провайдеры (консолидация 0059–0067) | ДЕЙСТВУЕТ | D-205 |
 
 ## Правила
 
