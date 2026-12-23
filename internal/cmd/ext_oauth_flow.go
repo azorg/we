@@ -321,7 +321,9 @@ func (h *extHost) oauthAuthorizeStart(ctx context.Context, extName string, perms
 			}
 			flow.mu.Unlock()
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			_, _ = io.WriteString(w, "we: OAuth failed: "+code+"\n")
+			if _, werr := io.WriteString(w, "we: OAuth failed: "+code+"\n"); werr != nil {
+				return
+			}
 			return
 		}
 		code := strings.TrimSpace(r.URL.Query().Get("code"))
@@ -335,7 +337,9 @@ func (h *extHost) oauthAuthorizeStart(ctx context.Context, extName string, perms
 		}
 		flow.mu.Unlock()
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = io.WriteString(w, "we: OAuth complete. You can close this window.\n")
+		if _, werr := io.WriteString(w, "we: OAuth complete. You can close this window.\n"); werr != nil {
+			return
+		}
 	})
 	flow.srv = &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 32 << 10}
 	flow.ln = ln
