@@ -27,6 +27,7 @@ var validatorRegistry = map[string]validatorFunc{
 	"user_context":           validUserContext,
 	"backslash_path_context": validBackslashPathContext,
 	"code_expression":        validCodeExpressionContext,
+	"credential_assignment":  validCredentialAssignment,
 	"geo_context":            validGeoContext,
 	"domain":                 valueValidator(validDomain),
 	"email":                  valueValidator(validEmail),
@@ -427,6 +428,53 @@ func hexPrefixLen(s string) int {
 		n++
 	}
 	return n
+}
+
+// validCredentialAssignment validates a full keyword-assignment match. It
+// keeps the code-expression guard and rejects test/status counters such as
+// "PASS=274" (case-sensitive PASS keyword with an all-digit value) instead of
+// treating them as passwords.
+func validCredentialAssignment(text string, start, end int) bool {
+	if start < 0 || end > len(text) || start >= end {
+		return false
+	}
+	s := text[start:end]
+	sep := strings.IndexAny(s, ":=")
+	if sep < 0 {
+		return false
+	}
+	left := strings.TrimRight(s[:sep], " \t")
+	kwStart := 0
+	for kwStart < len(left) {
+		r, size := utf8.DecodeRuneInString(left[kwStart:])
+		if unicode.IsLetter(r) {
+			break
+		}
+		kwStart += size
+	}
+	keyword := strings.TrimSpace(left[kwStart:])
+	pos := sep + 1
+	if s[sep] == ':' && pos < len(s) && s[pos] == '=' {
+		pos++
+	}
+	value := strings.TrimLeft(s[pos:], " \t")
+	quoted := false
+	if value != "" && (value[0] == '"' || value[0] == '\'') {
+		quoted = true
+		value = value[1:]
+	}
+	if !quoted {
+		for i := 0; i < len(value); i++ {
+			switch value[i] {
+			case '(', ')', '[', ']', '{', '}', '$', '`':
+				return false
+			}
+		}
+	}
+	if keyword == "PASS" && isDigits(value) {
+		return false
+	}
+	return true
 }
 
 // validCodeExpressionContext rejects keyword-assignment candidates whose

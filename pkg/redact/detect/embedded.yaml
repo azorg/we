@@ -79,7 +79,8 @@ templates:
     description: "Password assignment literal"
     pattern: "(?i)(?:^|[^\\p{L}\\d_])(?:password|passwd|pwd|pass|пароль)\\s*(?::=|[:=])\\s*[\\\"']?([^\\s\\\"',;]{3,})"
     capture: 1
-    validators: ["code_expression"]
+    validate_full: true
+    validators: ["credential_assignment"]
     replace:
       kind: "password"
   # Login assignment literal

@@ -109,6 +109,8 @@ func Test_EmbeddedRussianAndInternationalKinds(t *testing.T) {
 		{"fio", "Иванов Иван Иванович", KindFIO},
 		{"secret", "key sk-ant-abcdefghijklmnop1234567890", KindSecret},
 		{"password", "password: hunter2", KindPassword},
+		{"password-pass", "pass=hunter2", KindPassword},
+		{"password-upper-pass", "PASS=secret-value", KindPassword},
 		{"login", "login: alice_login", KindLogin},
 		{"user", "contact @alice_handle please", KindUser},
 		{"private-key", "-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----", KindPrivateKey},
@@ -136,6 +138,8 @@ func Test_EmbeddedFalsePositives(t *testing.T) {
 	}{
 		{"running_average => [4.666666666666667]", KindCard},
 		{"pwd = getcwd()", KindPassword},
+		{"trace: 281 rows (PASS=274, PROC=7)", KindPassword},
+		{"make trace-check | PASS (trace: 245 rows, PASS=253, PROC=7)", KindPassword},
 		{"@dataclass(frozen=True)\nclass Record:\n    id: int", KindUser},
 		{"AssertionError: ([0.8571428571428571, -1.7142857142857142])", KindGeo},
 		{`count("  a\tb\nc\r\nd  ")`, KindPath},
