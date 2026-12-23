@@ -79,7 +79,7 @@
 | ADR-0060 | [0060-lua-model-api.md](0060-lua-model-api.md) | API модели Lua: список, текущая и переключение | ПРИНЯТО | D-184, D-186, план 0101 |
 | ADR-0061 | [0061-lua-http-server.md](0061-lua-http-server.md) | HTTP(S)-сервер Lua | ПРИНЯТО | D-191, D-192, план 0101 |
 | ADR-0062 | [0062-lua-http-client.md](0062-lua-http-client.md) | HTTP(S)-клиент Lua: таймаут, лимит и бинарные тела | ПРИНЯТО | D-193, D-194, план 0101 |
-| ADR-0063 | [0063-lua-websocket.md](0063-lua-websocket.md) | WebSocket Lua, request_id и очередь журналов | ПРОЕКТ РЕАЛИЗОВАН | D-195, план 0101 |
+| ADR-0063 | [0063-lua-websocket.md](0063-lua-websocket.md) | WebSocket Lua, request_id и очередь журналов | ПРИНЯТО | D-195, D-196, план 0101 |
 
 ## Правила
 

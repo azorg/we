@@ -1,6 +1,6 @@
 # ADR-0063 — WebSocket Lua, request_id и очередь журналов
 
-2026-12-23 · **ПРОЕКТ РЕАЛИЗОВАН**, требуется решение Автора · D-195 ·
+2026-12-23 · **ПРИНЯТО** (реализовано; D-195, D-196) ·
 [План 0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
 
 ## Задача
@@ -58,3 +58,6 @@ WebSocket-сжатие, серверные `subprotocols`, постоянное 
 `TestHostWSDialTLSAndLimits`, `TestExtensionLogSinkQueueDeliversRequestFields`,
 `TestLuaAPIConformance` (`internal/cmd`). Спецификация — `REQ-EXT-066`,
 `AC-EXT-18`.
+
+**Утверждено Автором 2026-12-23 (`D-196`):** ADR-0063 принят целиком;
+серверные subprotocols и сжатие WebSocket вынесены в ADR-0064.

@@ -263,6 +263,12 @@
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
 
+## 2026-12-23 (AI-ассистент) <lua-websocket-approve> — ADR-0063 утверждён (D-196)
+
+- Автор утвердил ADR-0063 («ADR-0063 принят. Реализуй»): WebSocket Lua,
+  `request_id`/`route`, поля журнала и очередь 256 приняты (`D-196`).
+- Обновлены ADR-0063/README, `ROADMAP`, `STATE`, `DECISIONS`.
+- Push не выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua-websocket> — проект ADR-0063: WebSocket Lua, request_id и очередь журналов
 
 - Основание: «ADR принят. Продолжай»; наработки `cnet/conn/link/scheme/ws`.

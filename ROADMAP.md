@@ -120,7 +120,7 @@ OAuth-провайдеры).
   `ws`-маршруты `we.http.serve` (сервер), TLS, Bearer, лимиты 1 МиБ;
   `X-Request-ID`/`ctx.request_id`/`ctx.route`; журнал с `request_id`/`route`
   и ограниченной очередью 256
-  ([ADR-0063](doc/ai/adr/0063-lua-websocket.md), `D-195`).
+  ([ADR-0063](doc/ai/adr/0063-lua-websocket.md), `D-195`, принят `D-196`).
 - [x] **DONE 2026-12-23** Наблюдаемость Lua: событие `usage` с расходом и
   стоимостью, `we.ui.clearWidget` ([ADR-0057](doc/ai/adr/0057-lua-usage-widgets.md), `D-179`, принят `D-180`).
 - [x] **DONE 2026-12-23** Сеть Lua: `permissions.net-ask` — подтверждение
