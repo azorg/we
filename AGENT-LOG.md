@@ -2,6 +2,14 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <release-readiness-0.0.1> — аудит готовности к первому релизу
+
+- Указание Автора: проверить остатки/недоработки, прогнать все тесты, провести аудит зрелости, дополнить FEATURES.md/PDF, проверить выполнение требований SPEC.
+- Аудит: `doc/ai/audit/0078.release-readiness-0.0.1.md`. Трассировка: 238 REQ, 9 INV, 70 AC; `TRACE-MAP.tsv`/`TRACE.tsv` 318 строк (311 PASS, 7 PROC), 0 пропущенных/неклассифицированных; `make trace-check`/`make parity` PASS; debt 0, TODO очищен.
+- Проверки: `make check` PASS (включая 82 tmux, PTY, fuzz 8, trace, index, safe-go-scan errors=0); `make test-race` PASS; `make e2e-matrix-check` PASS; `make ext-pilot-check` 12/12; `make windows-check` PASS (Wine); `make docs` PASS; `make readme-check` PASS; `make build`/build-linux-arm64/build-windows PASS.
+- Исправлено в ходе аудита: `AGENT-LOG.md` ссылка `[0084]` -> `[BUG 0084]`; удалён внеgit остаток `build/debt/td014` (ломал `go vet`); `TestRun_ParallelSubagents` переведён на барьер вместо таймера (флейк под `-race`); `scripts/ext-pilot.sh` переведён на `we mcp --scope project ...` вместо удалённой ветки `we config mcp`; исправлены MD-01 в manual RU/EN и extensions EN; FEATURES.md/PDF дополнены §2.11/§2.12 и актуализированы §3/§5/§7; TODO очищен.
+- Остаток: `make lint` даёт 168 замечаний (`errcheck` 50, `ineffassign` 18, `staticcheck` 50, `unused` 50) — не входит в `make check`, требуется решение Автора до публичного релиза; тег `v0.0.1`, merge/push и сборка архивов/CHECKSUMS — по решению Автора (`D-07`/`D-10`); `doc/ai/qa/0009.release-0.0.1.md` — исторический протокол (актуализировать на финальном коммите); `SPEC.md`/`SPEC-I` DRAFT и `/cd` — на утверждении Автора; внешний аудит отложен `D-170` (пересмотр при подготовке к релизу). Коммиты: `b2f7c1f`, `6d8d416`.
+
 ## 2026-12-23 (AI-ассистент) <perf-live-stream-cache> — BUG 0098: кэш combined-рендера живого стрима (TUI)
 
 - Указание Автора: разобрать тормозящий процесс `we` (CPU/память/рендер длинной истории) и исправить найденный дефект.
