@@ -9283,3 +9283,20 @@
   `WE_UPDATE_REDACTION_DEMO=1 go test ./pkg/redact -run Test_RedactionDemoReport`
   (тест падает явно при расхождении golden-файлов). Push не выполнялся
   (`D-07`).
+
+## 2026-12-23 (AI-ассистент) <pdf-table-borders> — тонкие границы таблиц во всех PDF
+
+- Основание: указание Автора «При генерации PDF нужны ТОНКИЕ границы
+  таблиц. Без границ это плохо. По всем PDF».
+- Реализовано: `tools/build_idea_pdf.py` — CSS `0.5pt solid #b9ceda`
+  для `table`/`th`/`td` (WeasyPrint/Chromium/LibreOffice fallback);
+  `scripts/build-docs.sh` — патч `content.xml` ODT (стили
+  `TableHeaderRowCell`/`TableRowCell` → `fo:border="0.5pt solid
+  #b9ceda"`) после pandoc и CSS с тонкими границами в HTML→WeasyPrint
+  fallback; пересобраны `FEATURES.pdf`, `IDEA.pdf` и все релизные PDF
+  (`make docs`).
+- Проверки: `make docs`, `make features-pdf`, `make idea-pdf` — PASS;
+  `make scaffold-check` — PASS; `unzip -p manual.odt content.xml` —
+  `fo:border="0.5pt solid #b9ceda"`; растровый контроль страниц PDF
+  (`pdftoppm` + PIL) показал линии цвета границ. Протокол 0075.
+- Остаток: нет; push не выполнялся (`D-07`).
