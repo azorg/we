@@ -660,21 +660,28 @@ func (s *session) touchScrollbar() {
 // the shortened current directory and model name, and adds optional fields
 // only when the terminal is wide enough.
 func (s *session) compactFooterLine(cols, rows int) string {
+	return footerSegmentsPlain(s.compactFooterSegments(cols, rows))
+}
+
+// compactFooterSegments builds the adaptive compact footer with semantic
+// colors. Self-describing values (path, model, mode, cost, context) are shown
+// bare; think:/sess: keep their labels.
+func (s *session) compactFooterSegments(cols, rows int) []footerSegment {
 	dir := displayHomePath(s.opts.WorkDir)
 	if strings.TrimSpace(dir) == "" {
 		dir = "."
 	}
-	model, _ := s.footerModel()
+	model, modelFG := s.footerModel()
 	if i := strings.LastIndex(model, "/"); i >= 0 && i+1 < len(model) {
 		model = model[i+1:]
 	}
 	if strings.TrimSpace(model) == "" {
 		model = "-"
 	}
-	const prefixes = 4 + 8 // "dir:" + "  model:"
+	const prefixes = 1 // separator between the path and the model
 	avail := cols - prefixes
 	if avail < 2 {
-		return markdown.Truncate("dir:"+dir, cols)
+		return []footerSegment{{markdown.Truncate(dir, cols), s.theme.Header}}
 	}
 	dw := markdown.VisibleWidth(dir)
 	mw := markdown.VisibleWidth(model)
@@ -706,36 +713,74 @@ func (s *session) compactFooterLine(cols, rows int) string {
 	}
 	dir = shortenFooterPath(dir, dirW)
 	model = markdown.Truncate(model, modelW)
-	line := "dir:" + dir + "  model:" + model
+	segs := []footerSegment{
+		{dir, s.theme.Header},
+		{" ", s.theme.Muted}, {model, modelFG},
+	}
+	width := footerSegmentsWidth(segs)
+	add := func(minCols int, part ...footerSegment) {
+		if cols < minCols {
+			return
+		}
+		partW := footerSegmentsWidth(part)
+		if width+partW <= cols {
+			segs = append(segs, part...)
+			width += partW
+		}
+	}
 	if rows >= footerWidthTierRow {
-		extras := []struct {
-			minCols int
-			text    string
-		}{
-			{footerModeCols, "  mode:" + string(s.mode)},
-			{footerThinkCols, "  think:" + s.thinking},
-			{footerSessCols, "  sess:" + s.sessionShort()},
-		}
+		add(footerModeCols,
+			footerSegment{" ", s.theme.Muted},
+			footerSegment{footerModeShort(s.mode), s.footerModeFG()},
+		)
+		add(footerThinkCols,
+			footerSegment{" think:", s.theme.Muted},
+			footerSegment{s.thinking, s.footerThinkingFG()},
+		)
+		add(footerSessCols,
+			footerSegment{" sess:", s.theme.Muted},
+			footerSegment{s.sessionShort(), s.theme.Accent},
+		)
 		if cost, ok := s.costText(); ok {
-			extras = append(extras, struct {
-				minCols int
-				text    string
-			}{footerCostCols, "  cost:" + cost})
-		}
-		for _, extra := range extras {
-			if cols < extra.minCols {
-				continue
-			}
-			if markdown.VisibleWidth(line)+markdown.VisibleWidth(extra.text) <= cols {
-				line += extra.text
-			}
+			add(footerCostCols,
+				footerSegment{" ", s.theme.Muted},
+				footerSegment{cost, s.footerCostFG()},
+			)
 		}
 	}
-	// ctx: is appended last in every state (unified position, fit-or-drop).
-	if ctx := "  ctx:" + s.contextUsageText(); markdown.VisibleWidth(line)+markdown.VisibleWidth(ctx) <= cols {
-		line += ctx
+	// The context suffix is appended last in every state (unified position,
+	// fit-or-drop).
+	ctx := []footerSegment{{" ", s.theme.Muted}, {s.contextUsageText(), s.theme.Text}}
+	if width+footerSegmentsWidth(ctx) <= cols {
+		segs = append(segs, ctx...)
 	}
-	return markdown.Truncate(line, cols)
+	if footerSegmentsWidth(segs) > cols {
+		return truncateFooterSegments(segs, cols)
+	}
+	return segs
+}
+
+// truncateFooterSegments clips a segment list to cols visible cells, adding
+// an ellipsis when the last segment is cut.
+func truncateFooterSegments(segs []footerSegment, cols int) []footerSegment {
+	if cols <= 0 {
+		return nil
+	}
+	out := make([]footerSegment, 0, len(segs))
+	used := 0
+	for _, seg := range segs {
+		w := markdown.VisibleWidth(seg.text)
+		if used+w <= cols {
+			out = append(out, seg)
+			used += w
+			continue
+		}
+		if avail := cols - used; avail > 0 {
+			out = append(out, footerSegment{truncateWithEllipsis(seg.text, avail), seg.fg})
+		}
+		break
+	}
+	return out
 }
 
 // shortenFooterPath shortens a directory path from the left while keeping

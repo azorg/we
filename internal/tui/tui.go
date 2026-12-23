@@ -3299,8 +3299,8 @@ func contextFillTokens(prev, cur core.Usage) int {
 
 // contextEstimate returns the context fill in tokens shown in the footer:
 // while a Run is busy the latest provider-reported call (input plus output)
-// wins over the committed-history estimate, so ctx: grows as usage events
-// arrive; in idle states the committed history is used.
+// wins over the committed-history estimate, so the context value grows as
+// usage events arrive; in idle states the committed history is used.
 func (s *session) contextEstimate() int {
 	est := s.historyContextTokens()
 	if s.busy && s.liveContext > est {

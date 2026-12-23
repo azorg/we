@@ -33,7 +33,7 @@ func promptPanelToggleLabel(label, hint string) string {
 	if hint == "" {
 		return label
 	}
-	return label + "  " + hint
+	return label + " " + hint
 }
 
 // promptPanelToggleHintText returns the display hint for the keybinding

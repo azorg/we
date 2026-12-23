@@ -141,7 +141,7 @@ func TestMainPromptPanelToggleMouseAndLayout(t *testing.T) {
 	if s.mainPrompt.ruleRow != hideIdx+1 {
 		t.Errorf("expanded main prompt rule hit row = %d, want %d", s.mainPrompt.ruleRow, hideIdx+1)
 	}
-	if !strings.HasPrefix(frame[22], "dir:") {
+	if !strings.HasPrefix(frame[22], "/tmp/project p/m 0.0%/128K") {
 		t.Errorf("main footer line 1 moved: %q", frame[22])
 	}
 	between := promptPanelBetween(t, frame)
@@ -158,7 +158,7 @@ func TestMainPromptPanelToggleMouseAndLayout(t *testing.T) {
 	s.busy = true
 	frame = renderPromptFrame(t, s, 80, 24)
 	hideIdx = findFrameRow(frame, "─ hide ")
-	if hideIdx < 0 || !strings.HasPrefix(frame[hideIdx], "─ hide  Alt+Down ") {
+	if hideIdx < 0 || !strings.HasPrefix(frame[hideIdx], "─ hide Alt+Down ") {
 		t.Errorf("working expanded bottom rule = %q, want hide Alt+Down rule", frame[hideIdx])
 	}
 	s.busy = false
@@ -206,7 +206,7 @@ func TestMainPromptPanelToggleMouseAndLayout(t *testing.T) {
 		t.Error("subagent panel inherited the expanded main state")
 	}
 	frame = renderPromptFrame(t, s, 80, 24)
-	if !strings.Contains(strings.Join(frame, "\n"), "─ expand  Alt+Down ") {
+	if !strings.Contains(strings.Join(frame, "\n"), "─ expand Alt+Down ") {
 		t.Errorf("subagent collapsed rule misses the Alt+Down hint: %q", frame)
 	}
 	if strings.Contains(strings.Join(frame, "\n"), "first prompt about alpha") {
@@ -217,7 +217,7 @@ func TestMainPromptPanelToggleMouseAndLayout(t *testing.T) {
 		t.Errorf("subagent toggle changed the main panel state: sub=%v main=%v", s.subPrompt.expanded, s.mainPrompt.expanded)
 	}
 	frame = renderPromptFrame(t, s, 80, 24)
-	if !strings.Contains(strings.Join(frame, "\n"), "─ hide  Alt+Down ") {
+	if !strings.Contains(strings.Join(frame, "\n"), "─ hide Alt+Down ") {
 		t.Errorf("expanded subagent rule misses the Alt+Down hint: %q", frame)
 	}
 	if !strings.Contains(strings.Join(frame, "\n"), "task prompt") {

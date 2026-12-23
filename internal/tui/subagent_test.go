@@ -70,7 +70,7 @@ func TestFooterSubagentBadgeBusyInputAndFit(t *testing.T) {
 	if len(lines) != 2 {
 		t.Fatalf("busy footer lines = %d, want 2: %q", len(lines), lines)
 	}
-	if !strings.Contains(lines[1], "  sub:1/2") || strings.Index(lines[1], "sub:1/2") > strings.Index(lines[1], "[Esc abort]") {
+	if !strings.Contains(lines[1], " sub:1/2") || strings.Index(lines[1], "sub:1/2") > strings.Index(lines[1], "[Esc abort]") {
 		t.Errorf("busy footer badge missing or misplaced: %q", lines[1])
 	}
 	// Running > 0 uses the accent color for the badge value.
@@ -84,7 +84,7 @@ func TestFooterSubagentBadgeBusyInputAndFit(t *testing.T) {
 
 	s.busy = false
 	lines = s.fullFooterLines(200)
-	if !strings.Contains(lines[1], "rules:0  sub:2") {
+	if !strings.Contains(lines[1], "rules:0 sub:2") {
 		t.Errorf("input footer badge missing after rules: %q", lines[1])
 	}
 	if strings.Contains(strings.Join(lines, "\n"), "sub:2/2") {
@@ -197,26 +197,26 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 	}
 
 	// Full observation footer line 1 has the fixed order and all fields; the
-	// subagent ctx: follows model: and is always present (REQ-TUI-032).
+	// bare model and context follow role and are always present (REQ-TUI-032).
 	line1 := s.fullObservationFooterLine1(st1, 200)
-	want1 := "sub:s1  role:helper  model:p/m  ctx:0.0%/128K  status:running  step:2/5  time:1:05"
+	want1 := "sub:s1 role:helper p/m 0.0%/128K status:running step:2/5 time:1:05"
 	if line1 != want1 {
 		t.Errorf("observation footer line1 = %q, want %q", line1, want1)
 	}
-	// Dropping order time -> step -> role; sub/model/ctx/status stay.
-	baseNoExtra := "sub:s1  model:p/m  ctx:0.0%/128K  status:running"
+	// Dropping order time -> step -> role; sub/model/context/status stay.
+	baseNoExtra := "sub:s1 p/m 0.0%/128K status:running"
 	if got := s.fullObservationFooterLine1(st1, markdown.VisibleWidth(baseNoExtra)); got != baseNoExtra {
 		t.Errorf("observation footer line1 drop-all = %q, want %q", got, baseNoExtra)
 	}
-	withoutTime := "sub:s1  role:helper  model:p/m  ctx:0.0%/128K  status:running  step:2/5"
+	withoutTime := "sub:s1 role:helper p/m 0.0%/128K status:running step:2/5"
 	if got := s.fullObservationFooterLine1(st1, markdown.VisibleWidth(withoutTime)); got != withoutTime {
 		t.Errorf("observation footer line1 drop-time = %q, want %q", got, withoutTime)
 	}
 
 	line2 := s.fullObservationFooterLine2(st1, 200)
 	for _, want := range []string{
-		"RXtok:567", "TXtok:1.2K", "TX:" + bytesize.Format(2048), "RX:" + bytesize.Format(1024),
-		"tok/s", "cost:$0.0012", "read-only  Esc:back  Tab:next  Alt+W:close",
+		"↑1.2K", "↓567", "TX:" + bytesize.Format(2048), "RX:" + bytesize.Format(1024),
+		"tok/s", "$0.0012", "read-only Esc:back Tab:next Alt+W:close",
 	} {
 		if !strings.Contains(line2, want) {
 			t.Errorf("observation footer line2 missing %q: %q", want, line2)
@@ -224,35 +224,41 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 	}
 	idx := func(sub string) int { return strings.Index(line2, sub) }
 	// Metric order matches the main footer and picker (SPEC-T §2.1.9):
-	// tok/s first, then RXtok, TXtok, TX, RX, cost.
-	if idx("tok/s") >= idx("RXtok:") || idx("RXtok:") >= idx("TXtok:") ||
-		idx("TXtok:") >= idx("TX:") || idx("TX:") >= idx("RX:") ||
-		idx("RX:") >= idx("cost:") || idx("cost:") >= idx("read-only") {
+	// tok/s first, then ↑ input, ↓ output, TX, RX, cost.
+	if idx("tok/s") >= idx("↑1.2K") || idx("↑1.2K") >= idx("↓567") ||
+		idx("↓567") >= idx("TX:") || idx("TX:") >= idx("RX:") ||
+		idx("RX:") >= idx("$0.0012") || idx("$0.0012") >= idx("read-only") {
 		t.Errorf("observation footer line2 field order wrong: %q", line2)
 	}
+	if strings.Contains(line2, "cost:") {
+		t.Errorf("observation footer line2 still uses cost: label: %q", line2)
+	}
 	// Narrow full footer drops optional tail fields but keeps the hint.
-	hint := "  read-only  Esc:back  Tab:next  Alt+W:close"
-	minWithTokens := "RXtok:567  TXtok:1.2K" + hint
+	hint := " read-only Esc:back Tab:next Alt+W:close"
+	minWithTokens := "↑1.2K ↓567" + hint
 	if got := s.fullObservationFooterLine2(st1, markdown.VisibleWidth(minWithTokens)); got != minWithTokens {
 		t.Errorf("narrow observation line2 = %q, want %q", got, minWithTokens)
 	}
-	// Compact footer keeps identity, the subagent ctx: and the ordered
-	// metrics (tok/s, RXtok, TXtok), drops metrics from the tail by width,
-	// never shows the hint.
+	// Compact footer keeps identity, the subagent context and the ordered
+	// metrics (tok/s, ↑ input, ↓ output), drops metrics from the tail by
+	// width, never shows the hint.
 	compact := s.observationFooterLines(80, 20)
-	if len(compact) != 1 || !strings.Contains(compact[0], "sub:s1 helper running ctx:0.0%/128K") {
+	if len(compact) != 1 || !strings.Contains(compact[0], "sub:s1 helper running 0.0%/128K") {
 		t.Errorf("compact observation footer = %q", compact)
 	}
+	if strings.Contains(compact[0], "ctx:") {
+		t.Errorf("compact observation footer still uses ctx: label: %q", compact[0])
+	}
 	if strings.Contains(compact[0], "read-only") || !strings.Contains(compact[0], "tok/s") ||
-		!strings.Contains(compact[0], "RXtok:567") || !strings.Contains(compact[0], "TXtok:1.2K") {
+		!strings.Contains(compact[0], "↑1.2K") || !strings.Contains(compact[0], "↓567") {
 		t.Errorf("compact observation footer content wrong: %q", compact[0])
 	}
-	compactNarrow := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running ctx:0.0%/128K 10.0tok/s"))
-	if compactNarrow != "sub:s1 helper running ctx:0.0%/128K 10.0tok/s" {
-		t.Errorf("compact drop TXtok and RXtok = %q", compactNarrow)
+	compactNarrow := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running 0.0%/128K 10.0tok/s"))
+	if compactNarrow != "sub:s1 helper running 0.0%/128K 10.0tok/s" {
+		t.Errorf("compact drop tokens = %q", compactNarrow)
 	}
-	compactTiny := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running ctx:0.0%/128K"))
-	if compactTiny != "sub:s1 helper running ctx:0.0%/128K" {
+	compactTiny := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running 0.0%/128K"))
+	if compactTiny != "sub:s1 helper running 0.0%/128K" {
 		t.Errorf("compact drop all metrics = %q", compactTiny)
 	}
 	// Finished subagent: status/time final and no rate.
@@ -294,29 +300,33 @@ func TestMetricOrderUniformAcrossFootersAndPicker(t *testing.T) {
 		}
 	}
 
-	// Main busy footer (full and compact): rate precedes the counters.
+	// Main busy footer (full and compact): rate precedes the session totals.
 	s.busy = true
 	s.tps.AddBytes(now.Add(-2*time.Second), 16, s.tpsWindow())
 	s.tps.AddBytes(now.Add(-time.Second), 16, s.tpsWindow())
+	s.usage = core.Usage{InputTokens: 2000, OutputTokens: 1500, RequestBytes: 1536, ResponseBytes: 1048576}
 	s.iterRXToks, s.iterTXToks, s.iterRXBytes, s.iterTXBytes = 1500, 2000, 1048576, 1536
 	fullMain := s.fullFooterLines(240)[1]
-	assertOrder("main busy full", fullMain, []string{"Working", "tok/s", "RXtok:", "TXtok:", "TX:", "RX:"})
+	assertOrder("main busy full", fullMain, []string{"Working", "tok/s", "↑2K", "↓1.5K", "TX:", "RX:"})
 	compactMain := s.compactFooterLines(40, 10)[0]
-	assertOrder("main busy compact", compactMain, []string{"Working", "tok/s", "RXtok:", "TXtok:"})
+	assertOrder("main busy compact", compactMain, []string{"Working", "tok/s", "↑2K", "↓1.5K"})
 
 	// Subagent surfaces share the same metric order.
 	obsFull := s.fullObservationFooterLine2(st, 240)
-	assertOrder("observation full", obsFull, []string{"tok/s", "RXtok:", "TXtok:", "TX:", "RX:", "cost:", "read-only"})
+	assertOrder("observation full", obsFull, []string{"tok/s", "↑1.2K", "↓567", "TX:", "RX:", "$0.0012", "read-only"})
 	obsCompact := s.compactObservationFooterLine(st, 200)
-	assertOrder("observation compact", obsCompact, []string{"sub:s1", "tok/s", "RXtok:", "TXtok:"})
+	assertOrder("observation compact", obsCompact, []string{"sub:s1", "tok/s", "↑1.2K", "↓567"})
 	picker := s.subagentPickerItem(st, time.Now())
-	assertOrder("picker", picker, []string{"s1 helper", "tok/s", "RXtok:", "TXtok:", "TX:", "RX:", "cost:", "depth:"})
+	assertOrder("picker", picker, []string{"s1 helper", "tok/s", "↑1.2K", "↓567", "TX:", "RX:", "$0.0012", "depth:"})
 
 	// Main input footer uses the same counter order (without a rate).
 	s.busy = false
 	s.usage = core.Usage{InputTokens: 1234, OutputTokens: 567, RequestBytes: 2048, ResponseBytes: 1024}
 	inputFull := s.fullFooterLines(240)[1]
-	assertOrder("main input full", inputFull, []string{"RXtok:", "TXtok:", "TX:", "RX:", "mode:", "think:", "rules:"})
+	assertOrder("main input full", inputFull, []string{"↑1.2K", "↓567", "TX:", "RX:", "chat", "think:", "rules:"})
+	if strings.Contains(inputFull, "mode:") || strings.Contains(inputFull, "cost:") {
+		t.Fatalf("main input footer still uses removed labels: %q", inputFull)
+	}
 }
 
 func TestSubagentTranscriptViewReadOnlyAndMouse(t *testing.T) {
@@ -356,7 +366,7 @@ func TestSubagentTranscriptViewReadOnlyAndMouse(t *testing.T) {
 		t.Fatal(err)
 	}
 	screen := string(data)
-	for _, want := range []string{"1 main | 2 s1 helper", "sub:s1  role:helper", "read-only  Esc:back  Tab:next  Alt+W:close", "sub text"} {
+	for _, want := range []string{"1 main | 2 s1 helper", "sub:s1 role:helper", "read-only Esc:back Tab:next Alt+W:close", "sub text"} {
 		if !strings.Contains(screen, want) {
 			t.Errorf("observation render missing %q: %q", want, screen)
 		}
@@ -493,7 +503,7 @@ func TestSubagentPickerLiveAndEmpty(t *testing.T) {
 	st1.startedAt = time.Now().Add(-3 * time.Second)
 	st1.usage = core.Usage{InputTokens: 1000, OutputTokens: 200}
 	item := s.subagentPickerItem(st1, time.Now())
-	for _, want := range []string{"s1 helper  running  step:1/4  ", "RXtok:200  TXtok:1K", "depth:1"} {
+	for _, want := range []string{"s1 helper running step:1/4 ", "↑1K ↓200", " depth:1"} {
 		if !strings.Contains(item, want) {
 			t.Errorf("picker item missing %q: %q", want, item)
 		}
@@ -669,8 +679,8 @@ func TestSubagentObservationFooterSeparatorLine(t *testing.T) {
 }
 
 // subagentRuleRows returns frame rows that are full-width rules: plain editor
-// rules or the labeled prompt panel rules ("─ expand  Alt+Down ─…",
-// "─ hide  Alt+Down ─…", "─ prompt ─…").
+// rules or the labeled prompt panel rules ("─ expand Alt+Down ─…",
+// "─ hide Alt+Down ─…", "─ prompt ─…").
 func subagentRuleRows(lines []string, cols int) []int {
 	var rows []int
 	plain := strings.Repeat("─", cols)
@@ -1145,24 +1155,30 @@ func TestSubagentObservationFooterMandatoryFieldsAndOptionalFit(t *testing.T) {
 	if markdown.VisibleWidth(lines) > 60 {
 		t.Errorf("observation line1 width %d > 60: %q", markdown.VisibleWidth(lines), lines)
 	}
-	for _, want := range []string{"sub:s1", "model:", "status:running"} {
+	for _, want := range []string{"sub:s1", "provider-with-a-very-long-n…", "0.0%/128K", "status:running"} {
 		if !strings.Contains(lines, want) {
 			t.Errorf("narrow observation line1 dropped mandatory %q: %q", want, lines)
 		}
 	}
+	if strings.Contains(lines, "model:") || strings.Contains(lines, "ctx:") {
+		t.Errorf("narrow observation line1 still uses removed labels: %q", lines)
+	}
 	// Optional tail fields drop first, while the read-only hint stays.
 	st.usage = core.Usage{InputTokens: 1200, OutputTokens: 800, RequestBytes: 2048, ResponseBytes: 4096, Cost: 0.01, CostKnown: true, Currency: "USD"}
 	st.tps.samples = []tokenRateSample{{at: time.Now().Add(-time.Second), tokens: 20}}
-	requiredHint := "RXtok:800  TXtok:1.2K  read-only  Esc:back  Tab:next  Alt+W:close"
+	requiredHint := "↑1.2K ↓800 read-only Esc:back Tab:next Alt+W:close"
 	minLine := s.fullObservationFooterLine2(st, markdown.VisibleWidth(requiredHint))
 	if minLine != requiredHint {
 		t.Errorf("minimal observation line2 = %q, want %q", minLine, requiredHint)
 	}
 	fullLine := s.fullObservationFooterLine2(st, 240)
-	for _, want := range []string{"  TX:", "  RX:", "tok/s", "  cost:$0.0100", "read-only  Esc:back  Tab:next  Alt+W:close"} {
+	for _, want := range []string{" TX:", " RX:", "tok/s", " $0.0100", "read-only Esc:back Tab:next Alt+W:close"} {
 		if !strings.Contains(fullLine, want) {
 			t.Errorf("full observation line2 missing %q: %q", want, fullLine)
 		}
+	}
+	if strings.Contains(fullLine, "cost:") {
+		t.Errorf("full observation line2 still uses cost: label: %q", fullLine)
 	}
 }
 
@@ -1177,7 +1193,7 @@ func TestSubagentNestedIDsStatusesAndFormats(t *testing.T) {
 		t.Fatalf("subagent order = %v", got)
 	}
 	item := s.subagentPickerItem(s.subagentByID("s1.1"), time.Now())
-	if !strings.Contains(item, "s1.1 reviewer  timeout  step:2/3") || !strings.Contains(item, "  depth:2") {
+	if !strings.Contains(item, "s1.1 reviewer timeout step:2/3") || !strings.Contains(item, " depth:2") {
 		t.Errorf("nested picker item = %q", item)
 	}
 	for status, glyph := range map[string]string{
@@ -1348,7 +1364,7 @@ func TestSubagentParallelInterleavedEvents(t *testing.T) {
 	if s.pickerIdx != 0 || s.pickerSubagentIDs[0] != "s1" {
 		t.Errorf("live parallel update lost picker selection: idx=%d ids=%v", s.pickerIdx, s.pickerSubagentIDs)
 	}
-	if !strings.Contains(s.pickerItems[1], "RXtok:4") || !strings.Contains(s.pickerItems[1], "TXtok:10") {
+	if !strings.Contains(s.pickerItems[1], "↑10") || !strings.Contains(s.pickerItems[1], "↓4") {
 		t.Errorf("s2 live metrics missing: %q", s.pickerItems[1])
 	}
 	s.closePicker()
@@ -1640,10 +1656,10 @@ func TestSubagentClosedTabHistory(t *testing.T) {
 	if s.pickerSubagentIDs[0] != "s1" || s.pickerSubagentIDs[1] != "s2" {
 		t.Errorf("picker order = %v, want [s1 s2]", s.pickerSubagentIDs)
 	}
-	if !strings.Contains(s.pickerItems[0], "s1 helper  closed") {
+	if !strings.Contains(s.pickerItems[0], "s1 helper closed") {
 		t.Errorf("closed picker item = %q", s.pickerItems[0])
 	}
-	if !strings.Contains(s.pickerItems[1], "s2 reviewer  running") {
+	if !strings.Contains(s.pickerItems[1], "s2 reviewer running") {
 		t.Errorf("open picker item = %q", s.pickerItems[1])
 	}
 	// Enter opens the read-only view of the closed entry.

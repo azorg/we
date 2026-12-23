@@ -279,11 +279,11 @@ func TestRawRenderShowsCursorAtEditor(t *testing.T) {
 	if strings.Contains(text, "we 0.") {
 		t.Errorf("version should not be kept in raw header: %q", text)
 	}
-	if !strings.Contains(text, "dir:/tmp") || !strings.Contains(text, "ctx:") || !strings.Contains(text, "sess:") {
+	if !strings.Contains(text, "/tmp m 0.0%/128K") || !strings.Contains(text, "sess:") {
 		t.Errorf("footer missing service info: %q", text)
 	}
-	if strings.Contains(text, "cost:") {
-		t.Errorf("footer must omit cost when no tariff is configured: %q", text)
+	if strings.Contains(text, "dir:") || strings.Contains(text, "model:") || strings.Contains(text, "ctx:") || strings.Contains(text, "cost:") {
+		t.Errorf("footer still uses removed labels: %q", text)
 	}
 }
 
@@ -337,6 +337,13 @@ func TestGitBranchRead(t *testing.T) {
 	if got := s.gitBranch(); got != "" {
 		t.Errorf("non-repo branch = %q, want empty", got)
 	}
+	// No branch => no parentheses in footer line 1 (never "(-)").
+	th, _ := LookupTheme("dark")
+	s = &session{mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: th,
+		opts: Options{WorkDir: dir}}
+	if line := s.fullFooterLines(200)[0]; strings.Contains(line, "(") || strings.Contains(line, "(-)") {
+		t.Errorf("non-repo footer must not show branch parentheses: %q", line)
+	}
 	if err := os.MkdirAll(filepath.Join(dir, ".git"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -345,6 +352,9 @@ func TestGitBranchRead(t *testing.T) {
 	}
 	if got := s.gitBranch(); got != "develop" {
 		t.Errorf("gitBranch = %q, want develop", got)
+	}
+	if line := s.fullFooterLines(200)[0]; !strings.Contains(line, "(develop)") {
+		t.Errorf("git repo footer missing branch in parentheses: %q", line)
 	}
 }
 
@@ -1297,17 +1307,20 @@ func TestFooterHomeTildeAndPiTheme(t *testing.T) {
 		return string(data)
 	}
 	inHome := render(home, false)
-	if !strings.Contains(inHome, "dir:~  git:") {
-		t.Errorf("home footer not ~ : %q", inHome[strings.Index(inHome, "dir:"):])
+	if !strings.Contains(inHome, "\n~ m 0.0%/128K") {
+		t.Errorf("home footer not ~ : %q", inHome)
 	}
 	inSub := render(sub, false)
-	if !strings.Contains(inSub, "dir:~/proj/app  git:") {
-		t.Errorf("home subdir footer not ~/proj/app: %q", inSub[strings.Index(inSub, "dir:"):])
+	if !strings.Contains(inSub, "\n~/proj/app m 0.0%/128K") {
+		t.Errorf("home subdir footer not ~/proj/app: %q", inSub)
 	}
 	outside := t.TempDir()
 	inOut := render(outside, false)
-	if !strings.Contains(inOut, "dir:"+outside+"  git:") {
-		t.Errorf("outside-home footer changed: %q", inOut[strings.Index(inOut, "dir:"):])
+	if !strings.Contains(inOut, "\n"+outside+" m 0.0%/128K") {
+		t.Errorf("outside-home footer changed: %q", inOut)
+	}
+	if strings.Contains(inHome, "dir:") || strings.Contains(inSub, "dir:") || strings.Contains(inOut, "dir:") {
+		t.Errorf("home/outside footer still uses dir: label")
 	}
 	colored := render(home, true)
 	if !strings.Contains(colored, "48;5;") {
@@ -1500,7 +1513,7 @@ func TestFooterCostFormatting(t *testing.T) {
 		usage: core.Usage{CostKnown: true, Cost: 0.0123, Currency: "USD"}}
 	noTariff.renderRawAt(f, nil, 80, 24)
 	data, _ := os.ReadFile(f.Name())
-	if strings.Contains(string(data), "cost:") {
+	if strings.Contains(string(data), "$0.0123") || strings.Contains(string(data), "cost:") {
 		t.Errorf("footer showed cost without configured tariff: %q", string(data))
 	}
 	if err := f.Truncate(0); err != nil {
@@ -1520,11 +1533,17 @@ func TestFooterCostFormatting(t *testing.T) {
 	withTariff.renderRawAt(f, nil, 80, 24)
 	data, _ = os.ReadFile(f.Name())
 	text := string(data)
-	if !strings.Contains(text, "cost:$0.0123") {
-		t.Errorf("footer cost missing with configured tariff: %q", text)
+	if !strings.Contains(text, " $0.0123 ") {
+		t.Errorf("footer bare cost missing with configured tariff: %q", text)
 	}
-	if !strings.Contains(text, "ctx:0.0%/128K") {
+	if strings.Contains(text, "cost:") {
+		t.Errorf("footer still uses cost: label: %q", text)
+	}
+	if !strings.Contains(text, "0.0%/128K") {
 		t.Errorf("footer context format missing: %q", text)
+	}
+	if strings.Contains(text, "ctx:") {
+		t.Errorf("footer still uses ctx: label: %q", text)
 	}
 }
 
@@ -2207,7 +2226,7 @@ func TestTUIMissingSetupDoesNotAutoStartWizard(t *testing.T) {
 	}
 }
 
-func TestWorkingStatusShowsCurrentIterationCounters(t *testing.T) {
+func TestWorkingStatusShowsSessionUsageCounters(t *testing.T) {
 	f, err := os.CreateTemp(t.TempDir(), "render-*")
 	if err != nil {
 		t.Fatal(err)
@@ -2218,20 +2237,31 @@ func TestWorkingStatusShowsCurrentIterationCounters(t *testing.T) {
 		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
 		busy: true, busyStart: time.Now(), iterRXToks: 1500, iterTXToks: 2000, iterRXBytes: 1048576, iterTXBytes: 1536,
-		usage: core.Usage{InputTokens: 900, OutputTokens: 800, ResponseBytes: 700},
+		usage: core.Usage{InputTokens: 900, OutputTokens: 800, RequestBytes: 1536, ResponseBytes: 700},
 	}
 	s.renderRawAt(f, nil, 80, 24)
 	data, _ := os.ReadFile(f.Name())
 	text := string(data)
-	for _, want := range []string{"Working", "RXtok:1.5K", "TXtok:2K", "TX:1.50K", "RX:1.00M", "Esc abort"} {
+	for _, want := range []string{"Working", "↑900", "↓800", "TX:1.50K", "RX:700B", "Esc abort"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("working status missing %q", want)
 		}
 	}
-	if strings.Contains(text, "working ") || strings.Contains(text, "TXtok:900") || strings.Contains(text, "RXtok:800") {
-		t.Errorf("busy status must use capitalized Working and per-iteration counters, not cumulative usage")
+	if strings.Contains(text, "working ") || strings.Contains(text, "↑2K") || strings.Contains(text, "↓1.5K") || strings.Contains(text, "RX:1.00M") {
+		t.Errorf("busy status must use capitalized Working and cumulative session counters, not per-iteration counters")
 	}
-	// Streaming deltas update the current iteration RX counters.
+	compact := s.compactFooterLines(80, 24)[0]
+	if !strings.Contains(compact, "↑900") || !strings.Contains(compact, "↓800") {
+		t.Errorf("compact busy footer must use session totals, not per-iteration counters: %q", compact)
+	}
+	// Live usage of the current Run is added to the committed session total.
+	s.liveUsage = core.Usage{InputTokens: 100, OutputTokens: 50}
+	liveText := strings.Join(s.fullFooterLines(200)[1:], "\n")
+	if !strings.Contains(liveText, "↑1K") || !strings.Contains(liveText, "↓850") {
+		t.Errorf("busy footer must add live usage to session totals: %q", liveText)
+	}
+	// Streaming deltas still update the current-iteration estimate used for
+	// provisional cost/rate accounting.
 	s2 := &session{bindings: LoadKeybindings(""), mode: core.PermissionChat, thinking: "off"}
 	s2.handleStreamEvent(core.Event{Type: core.EventTextDelta, Delta: "12345678"})
 	if s2.iterRXBytes != 8 || s2.iterRXToks != 2 {
@@ -2250,12 +2280,12 @@ func TestFooterUsesUniformHumanRXAndTXCounters(t *testing.T) {
 		},
 	}
 	text := strings.Join(s.fullFooterLines(200), "\n")
-	for _, want := range []string{"RXtok:2K", "TXtok:1.5K", "TX:1.50K", "RX:1.00M"} {
+	for _, want := range []string{"↑1.5K", "↓2K", "TX:1.50K", "RX:1.00M"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("footer missing %q: %q", want, text)
 		}
 	}
-	for _, bad := range []string{"  tok:", "bytes:", "RXtok:2K/TXtok", "TX:1536"} {
+	for _, bad := range []string{" tok:", "bytes:", "↑1.5K/↓2K", "TX:1536"} {
 		if strings.Contains(text, bad) {
 			t.Errorf("footer still uses raw/inconsistent counters %q: %q", bad, text)
 		}
@@ -2281,14 +2311,14 @@ func TestCompactLayout40x10(t *testing.T) {
 	s.renderRawAt(f, []rune("hello"), 40, 10)
 	data, _ := os.ReadFile(f.Name())
 	text := string(data)
-	if !strings.Contains(text, "hello") || !strings.Contains(text, "dir:") || !strings.Contains(text, "model:") {
+	if !strings.Contains(text, "hello") || !strings.Contains(text, "project-name model") {
 		t.Fatalf("40x10 compact output missing editor/footer: %q", text)
 	}
-	if strings.Contains(text, "sess:") || strings.Contains(text, "cost:") || strings.Contains(text, "RXtok:") || strings.Contains(text, "TXtok:") {
+	if strings.Contains(text, "sess:") || strings.Contains(text, "cost:") || strings.Contains(text, "RXtok:") || strings.Contains(text, "TXtok:") || strings.Contains(text, "↑") || strings.Contains(text, "↓") {
 		t.Errorf("40x10 compact footer must drop extra fields: %q", text)
 	}
-	if !strings.Contains(text, "project-name") || !strings.Contains(text, "model:model") {
-		t.Errorf("compact footer should keep shortened dir and model name: %q", text)
+	if strings.Contains(text, "dir:") || strings.Contains(text, "model:") || strings.Contains(text, "ctx:") {
+		t.Errorf("40x10 compact footer still uses removed labels: %q", text)
 	}
 	// Strip SGR and check rows/width fit 40x10.
 	plain := ansiAnyRE.ReplaceAllString(text, "")
@@ -2324,8 +2354,11 @@ func TestCompactLayout40x10(t *testing.T) {
 	_, _ = f.Seek(0, 0)
 	s.renderRawAt(f, []rune("hello"), 80, 24)
 	full, _ := os.ReadFile(f.Name())
-	if !strings.Contains(string(full), "sess:") || !strings.Contains(string(full), "ctx:") || strings.Contains(string(full), "cost:") {
+	if !strings.Contains(string(full), "sess:") || !strings.Contains(string(full), "0.0%/128K") || strings.Contains(string(full), "cost:") {
 		t.Errorf("80x24 full footer fields wrong: %q", string(full))
+	}
+	if strings.Contains(string(full), "dir:") || strings.Contains(string(full), "model:") || strings.Contains(string(full), "ctx:") {
+		t.Errorf("80x24 full footer still uses removed labels: %q", string(full))
 	}
 }
 

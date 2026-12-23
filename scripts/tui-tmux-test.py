@@ -241,7 +241,7 @@ def is_rule_line(line, width):
         return False
     if line == "─" * width:
         return True
-    for label in ("prompt", "expand", "hide", "expand  Alt+Down", "hide  Alt+Down"):
+    for label in ("prompt", "expand", "hide", "expand Alt+Down", "hide Alt+Down"):
         prefix = f"─ {label} "
         if line.startswith(prefix) and set(line[len(prefix):]) <= {"─"}:
             return True
@@ -350,7 +350,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
         )
         tmux.new_session("we", cmd, ws, 80, 24)
-        tmux.wait_text("we", "dir:", 8)
+        tmux.wait_text("we", "sess:", 8)
         tmux.wait_text("we", "sess:", 8)
         tmux.wait_until("we", lambda lines: tmux.size("we") == (80, 24), 3, "80x24 size")
 
@@ -374,9 +374,9 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         rules = rule_rows(lines, 80)
         check(len(rules) == 2, f"expected 2 rules of width 80, got rows {rules}")
         check(rules == [19, 21], f"rules at rows {rules}, want [19, 21]")
-        check(lines[22].startswith("dir:"), f"footer line 1 = {lines[22]!r}")
-        check(lines[22].startswith("dir:" + ws), f"outside-home dir should stay absolute: {lines[22]!r}")
-        check("ctx:" in lines[22] and "sess:" in lines[23] and "cost:" not in lines[23], f"footer = {lines[22]!r} / {lines[23]!r}")
+        check(lines[22].startswith(ws + " "), f"footer line 1 path = {lines[22]!r}")
+        check("0.0%/128K" in lines[22] and "dir:" not in lines[22] and "model:" not in lines[22] and "ctx:" not in lines[22], f"footer line 1 not compact: {lines[22]!r}")
+        check("sess:" in lines[23] and "cost:" not in lines[23] and "mode:" not in lines[23], f"footer = {lines[22]!r} / {lines[23]!r}")
         return lines
 
     # UI-001 startup layout
@@ -412,7 +412,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         for i, l in enumerate(lines):
             check(visible_len(l) <= 80, f"line {i+1} wider than 80: {l!r}")
         foot = lines[-2:]
-        check(foot[0].startswith("dir:") and "model:" in foot[0] and "ctx:" in foot[0], f"footer line 1 split/bad: {foot[0]!r}")
+        check(foot[0].startswith(ws + " ") and "0.0%/128K" in foot[0] and "dir:" not in foot[0], f"footer line 1 split/bad: {foot[0]!r}")
         check(foot[1].startswith("sess:") and "cost:" not in foot[1], f"footer line 2 split/bad: {foot[1]!r}")
         check(not any(l.startswith(":chat") or l.strip() == "gs" for l in lines), "footer/help broke mid-token")
         check(any(("┃" in l or "│" in l) for l in lines[:19]), "scrollbar missing for overflowing /help transcript")
@@ -660,14 +660,14 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             clear_editor()
             tmux.send("we", text="/config permission-mode ask")
             tmux.send("we", key="Enter")
-            tmux.wait_until("we", lambda ls: any("mode:ask" in l for l in ls), 2, "footer mode:ask")
+            tmux.wait_until("we", lambda ls: any(" ask " in l for l in ls), 2, "footer mode ask")
             clear_editor()
             tmux.send("we", text="/model")
             tmux.send("we", key="Enter")
             tmux.wait_text("we", "model> ")
             lines = tmux.capture("we")
             check(any("model> " in l for l in lines), "model picker header missing")
-            check(any("model:" in l and "local/m" in l for l in lines[22:24]), "model picker changed footer model")
+            check(any("local/m" in l and "%/128K" in l for l in lines[22:24]), "model picker changed footer model")
             tmux.send("we", key="Escape")
             tmux.wait_gone("we", "model> ")
             tmux.wait_text("we", "model selection cancelled", 3)
@@ -725,7 +725,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         tmux.resize("we", 100, 30)
         tmux.wait_until("we", lambda l: tmux.size("we") == (100, 30), 3, "100x30 size")
         lines = tmux.wait_until("we", lambda ls: len(ls) == 30 and rule_rows(ls, 100) == [25, 27], 3, "100x30 layout")
-        check(lines[28].startswith("dir:") and "sess:" in lines[29], "100x30 footer rows wrong")
+        check(lines[28].startswith(ws + " ") and "0.0%/128K" in lines[28] and "sess:" in lines[29], "100x30 footer rows wrong")
         check(tmux.cursor("we") == (0, 26), f"100x30 cursor {tmux.cursor('we')}, want (0, 26)")
         tmux.send("we", text="abc")
         tmux.wait_until("we", lambda l: tmux.cursor("we") == (3, 26), 2, "cursor after resize typing")
@@ -747,9 +747,9 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
         )
         tmux.new_session("wehome", cmd, proj, 80, 24)
-        lines = tmux.wait_until("wehome", lambda ls: any(l.startswith("dir:") for l in ls), 6, "home footer")
-        foot = next(l for l in lines if l.startswith("dir:"))
-        check(foot.startswith("dir:~/proj  git:"), f"home project footer = {foot!r}")
+        lines = tmux.wait_until("wehome", lambda ls: any(l.startswith("~/proj") for l in ls), 6, "home footer")
+        foot = next(l for l in lines if l.startswith("~/proj"))
+        check(foot.startswith("~/proj ") and "0.0%/128K" in foot and "dir:" not in foot, f"home project footer = {foot!r}")
         tmux.kill_session("wehome")
         return "home cwd shown as ~/proj; outside stays absolute"
 
@@ -762,7 +762,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
         )
         tmux.new_session("wepi", cmd, ws, 80, 24)
-        tmux.wait_text("wepi", "dir:", 6)
+        tmux.wait_text("wepi", "sess:", 6)
         ansi = tmux.capture("wepi", ansi=True)
         joined = "\n".join(ansi)
         check("48;5;" in joined, "pi theme background SGR missing")
@@ -823,7 +823,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("westream", cmd, ws, 80, 24)
-            tmux.wait_text("westream", "dir:", 6)
+            tmux.wait_text("westream", "sess:", 6)
             tmux.send("westream", text="first")
             tmux.send("westream", key="Enter")
             tmux.wait_until("westream", lambda ls: "Working" in "\n".join(ls) or "part1" in "\n".join(ls), 4, "streaming started")
@@ -868,7 +868,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("westeplimit", cmd, ws, 80, 24)
-            tmux.wait_text("westeplimit", "dir:", 8)
+            tmux.wait_text("westeplimit", "sess:", 8)
             tmux.send("westeplimit", text="start task")
             tmux.send("westeplimit", key="Enter")
             tmux.wait_text("westeplimit", "continued-after-limit", 10)
@@ -927,7 +927,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("wetrunc", cmd, ws, 80, 24)
-            tmux.wait_text("wetrunc", "dir:", 8)
+            tmux.wait_text("wetrunc", "sess:", 8)
             tmux.send("wetrunc", text="close TD-001")
             tmux.send("wetrunc", key="Enter")
             tmux.wait_text("wetrunc", "error: core: model response truncated by max-tokens limit (2048)", 10)
@@ -970,7 +970,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         )
         tmux.new_session("we028", cmd, ws, 80, 24)
         try:
-            tmux.wait_text("we028", "dir:", 8)
+            tmux.wait_text("we028", "sess:", 8)
             tmux.wait_text("we028", "sess:", 8)
             tmux.send("we028", text="old buffer")
             tmux.wait_text("we028", "old buffer", 6)
@@ -990,8 +990,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(rules == [18, 21], f"rules after external editor at rows {rules}, want [18, 21]")
             check("external buffer line" in lines[19], f"editor buffer after external editor = {lines[19]!r}")
             check(lines[20] == "", f"trailing newline row after external editor = {lines[20]!r}")
-            check(lines[22].startswith("dir:"), f"footer line 1 after external editor = {lines[22]!r}")
-            check("ctx:" in lines[22] and "sess:" in lines[23],
+            check(lines[22].startswith(ws + " ") and "0.0%/128K" in lines[22], f"footer line 1 after external editor = {lines[22]!r}")
+            check("sess:" in lines[23] and "ctx:" not in lines[22],
                   f"footer line 2 after external editor = {lines[23]!r}")
             check("We Extend the commons" in text, "welcome/transcript layout missing after external editor")
             check(all(visible_len(l) <= 80 for l in lines), "UI-028 row wider than 80")
@@ -1259,12 +1259,12 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("westatus", cmd, ws, 80, 24)
-            tmux.wait_text("westatus", "dir:", 6)
+            tmux.wait_text("westatus", "sess:", 6)
             tmux.send("westatus", text="status check")
             tmux.send("westatus", key="Enter")
             lines = tmux.wait_until("westatus", lambda ls: any("Working" in l for l in ls), 4, "Working status")
             text = "\n".join(lines)
-            for token in ["Working", "RXtok:", "TXtok:", "TX:", "RX:"]:
+            for token in ["Working", "↑", "↓", "TX:", "RX:"]:
                 check(token in text, f"Working status missing {token!r}:\n{text}")
             check("working " not in text, "lowercase working status must not be rendered")
             tmux.send("westatus", key="Escape")
@@ -1296,17 +1296,18 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         start_we()
         tmux.resize("we", 40, 10)
         tmux.wait_until("we", lambda l: tmux.size("we") == (40, 10), 3, "40x10 size")
-        lines = tmux.wait_until("we", lambda ls: len(ls) == 10 and "dir:" in "\n".join(ls), 3, "40x10 compact redraw")
+        lines = tmux.wait_until("we", lambda ls: len(ls) == 10 and "0.0%/128K" in "\n".join(ls), 3, "40x10 compact redraw")
         check(len(lines) <= 10, f"40x10 rendered {len(lines)} rows")
         for i, l in enumerate(lines):
             check(visible_len(l) <= 40, f"40x10 row {i+1} wider than 40: {l!r}")
         text = "\n".join(lines)
-        check("dir:" in text and "model:" in text, "40x10 compact footer missing dir/model")
-        check("sess:" not in text and "cost:" not in text and "RXtok:" not in text and "TXtok:" not in text, "40x10 footer did not reduce extra fields")
+        check("0.0%/128K" in text and "dir:" not in text and "model:" not in text and "ctx:" not in text, "40x10 compact footer must show bare path/model/ctx")
+        check("sess:" not in text and "cost:" not in text and "RXtok:" not in text and "TXtok:" not in text and "↑" not in text and "↓" not in text, "40x10 footer did not reduce extra fields")
         check(tmux.cursor("we")[1] <= 9, f"40x10 cursor row out of bounds: {tmux.cursor('we')}")
         tmux.resize("we", 80, 24)
         lines2 = tmux.wait_until("we", lambda ls: len(ls) == 24 and "sess:" in "\n".join(ls), 3, "back to full footer 80x24")
-        check(len(lines2) == 24 and "RXtok:" in "\n".join(lines2) and "TXtok:" in "\n".join(lines2) and "mode:" in "\n".join(lines2), "80x24 full footer not restored")
+        full_text = "\n".join(lines2)
+        check(len(lines2) == 24 and "↑0 ↓0" in full_text and "chat" in full_text and "RXtok:" not in full_text and "TXtok:" not in full_text and "mode:" not in full_text, "80x24 full footer not restored")
         save_artifact("UI-020", "we")
         return "40x10 compact layout and full 80x24 restore"
 
@@ -1503,8 +1504,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check("Trust this project?" not in text and "Project resources found" not in text,
                   f"trust prompt mixed into LLM setup:\n{text}")
             footer_text = "\n".join(lines[-2:])
-            check("model:not configured" in footer_text, f"footer must not show a model before setup:\n{footer_text}")
-            check("model:opencode" not in footer_text and "model:deepseek" not in footer_text,
+            check("not configured" in footer_text and "model:" not in footer_text, f"footer must not show a model before setup:\n{footer_text}")
+            check("opencode/" not in footer_text and "deepseek/" not in footer_text,
                   f"footer leaked built-in model:\n{footer_text}")
             tmux.send("we", text="/models add")
             tmux.send("we", key="Enter")
@@ -1513,7 +1514,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(rule != "", f"manual /models add indicator missing:\n" + "\n".join(lines[17:22]))
             tmux.send("we", key="Escape")
             tmux.wait_text("we", "wizard cancelled")
-            return "LLM setup first without trust mixing, no auto-start, model:not configured, inline /models add wizard"
+            return "LLM setup first without trust mixing, no auto-start, not configured, inline /models add wizard"
         finally:
             try:
                 os.remove(agents_md)
@@ -1537,7 +1538,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("webusy", cmd, ws, 80, 24)
-            tmux.wait_text("webusy", "dir:", 6)
+            tmux.wait_text("webusy", "sess:", 6)
             tmux.send("webusy", text="stream load")
             tmux.send("webusy", key="Enter")
             tmux.wait_until("webusy", lambda ls: any("Working" in l for l in ls), 4, "Working during burst stream")
@@ -1598,7 +1599,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("weusage", cmd, ws, 80, 24)
-            tmux.wait_text("weusage", "dir:", 8)
+            tmux.wait_text("weusage", "sess:", 8)
             tmux.send("weusage", text="long task")
             tmux.send("weusage", key="Enter")
             retrying = tmux.wait_until(
@@ -1724,7 +1725,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("wetps", cmd, ws, 80, 24)
-            tmux.wait_text("wetps", "dir:", 6)
+            tmux.wait_text("wetps", "sess:", 6)
             tmux.send("wetps", text="rate check")
             tmux.send("wetps", key="Enter")
 
@@ -1736,11 +1737,11 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             status = "\n".join(l for l in lines if "Working" in l)
             m = re.search(r"[0-9]+\.[0-9]tok/s", status)
             check(m is not None, f"tok/s missing from Working status: {status!r}")
-            check(status.find("Working") < status.find("tok/s") < status.find("RXtok:"),
-                  f"tok/s not between Working and RXtok: {status!r}")
+            check(status.find("Working") < status.find("tok/s") < status.find("↑"),
+                  f"tok/s not between Working and ↑ tokens: {status!r}")
             check(all(visible_len(l) <= 80 for l in lines), "UI-034 row wider than 80")
             save_artifact("UI-034", "wetps")
-            return f"Working status shows {m.group(0)} between Working and RXtok"
+            return f"Working status shows {m.group(0)} between Working and ↑ tokens"
         finally:
             mock.close()
             if tmux.has_session("wetps"):
@@ -1772,7 +1773,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("weorder", cmd, ws, 80, 24)
-            tmux.wait_text("weorder", "dir:", 8)
+            tmux.wait_text("weorder", "sess:", 8)
             tmux.send("weorder", text="Hi")
             tmux.send("weorder", key="Enter")
             tmux.wait_text("weorder", "FINAL-AFTER-TOOLS", 10)
@@ -1828,7 +1829,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("weprov", cmd, ws, 80, 24)
-            tmux.wait_text("weprov", "dir:", 8)
+            tmux.wait_text("weprov", "sess:", 8)
             tmux.send("weprov", text="/models add")
             tmux.send("weprov", key="Enter")
             lines = tmux.wait_until(
@@ -1880,7 +1881,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("westyle", cmd, ws, 80, 24)
-            tmux.wait_text("westyle", "dir:", 8)
+            tmux.wait_text("westyle", "sess:", 8)
             tmux.send("westyle", text="Hi")
             tmux.send("westyle", key="Enter")
             tmux.wait_text("westyle", "FINAL-AFTER-TOOLS", 10)
@@ -1948,7 +1949,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("wewizlog", cmd, ws, 80, 24)
-            tmux.wait_text("wewizlog", "dir:", 8)
+            tmux.wait_text("wewizlog", "sess:", 8)
             tmux.send("wewizlog", text="/models add")
             tmux.send("wewizlog", key="Enter")
             tmux.wait_text("wewizlog", "Provider name [local]:", 3)
@@ -1986,8 +1987,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                   f"UI-038 wizard result missing from transcript:\n{text}")
             rules = rule_rows(lines, 80)
             check(rules == [19, 21], f"UI-038 layout rules at rows {rules}, want [19, 21]")
-            check(lines[22].startswith("dir:"), f"UI-038 footer line 1 = {lines[22]!r}")
-            check("model:newp/m1" in lines[22], f"UI-038 footer line 1 = {lines[22]!r}")
+            check(lines[22].startswith(ws + " ") and "newp/m1" in lines[22] and "model:" not in lines[22], f"UI-038 footer line 1 = {lines[22]!r}")
             check(lines[23].startswith("sess:"), f"UI-038 footer line 2 = {lines[23]!r}")
             check(all(visible_len(l) <= 80 for l in lines), "UI-038 row wider than 80")
             time.sleep(0.3)
@@ -2016,7 +2016,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("welight", cmd, ws, 80, 24)
-            tmux.wait_text("welight", "dir:", 8)
+            tmux.wait_text("welight", "sess:", 8)
             tmux.send("welight", text="VisibleInput")
             tmux.wait_text("welight", "VisibleInput", 3)
             ansi = tmux.capture("welight", ansi=True)
@@ -2060,26 +2060,26 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("wecost", cmd, short_ws, 80, 24)
-            tmux.wait_text("wecost", "dir:", 6)
+            tmux.wait_text("wecost", "sess:", 6)
             tmux.send("wecost", text="cost check")
             tmux.send("wecost", key="Enter")
             lines = tmux.wait_until(
                 "wecost",
                 lambda ls: any("Working" in l for l in ls)
-                and any("model:" in l and "cost:" in l for l in ls),
+                and any("mock/m1" in l and re.search(r"\$[0-9]+\.[0-9]{4}", l) for l in ls),
                 5,
                 "Working status with cost on footer line 1",
             )
-            model_line = next(l for l in lines if "model:" in l)
+            model_line = next(l for l in lines if "mock/m1" in l and "$" in l)
             status_line = next(l for l in lines if "Working" in l)
-            check(model_line.startswith("dir:"), f"UI-040 model/cost line is not footer line 1: {model_line!r}")
-            check(model_line.find("model:") < model_line.find("cost:"),
-                  f"UI-040 cost is not after model: {model_line!r}")
-            check("cost:" not in status_line, f"UI-040 duplicate cost on Working line: {status_line!r}")
+            check(model_line.startswith("~/w "), f"UI-040 model/cost line is not footer line 1: {model_line!r}")
+            check(model_line.find("mock/m1") < model_line.find("0.0%/128K") < model_line.find("$"),
+                  f"UI-040 cost is not after model/context: {model_line!r}")
+            check("$" not in status_line and "cost:" not in status_line, f"UI-040 duplicate cost on Working line: {status_line!r}")
             check(all(visible_len(l) <= 80 for l in lines), "UI-040 row wider than 80")
             save_artifact("UI-040", "wecost")
             tmux.send("wecost", key="Escape")
-            return "Working footer line 1 shows cost after model when width fits"
+            return "Working footer line 1 shows cost after context when width fits"
         finally:
             mock.close()
             if tmux.has_session("wecost"):
@@ -2221,7 +2221,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
         )
         tmux.new_session("we", cmd, ws, 80, 24)
-        tmux.wait_text("we", "dir:", 8)
+        tmux.wait_text("we", "sess:", 8)
         tmux.wait_text("we", "sess:", 8)
         try:
             tmux.send("we", text="/config")
@@ -2406,7 +2406,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
         )
         tmux.new_session("we", cmd, ws, 80, 24)
-        tmux.wait_text("we", "dir:", 8)
+        tmux.wait_text("we", "sess:", 8)
         tmux.wait_text("we", "sess:", 8)
         try:
             tmux.send("we", text="/config theme ")
@@ -2540,7 +2540,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             )
             tmux.new_session(session, cmd, ws, 80, 24)
             try:
-                tmux.wait_text(session, "dir:", 8)
+                tmux.wait_text(session, "sess:", 8)
                 tmux.send(session, text=prompt)
                 tmux.send(session, key="Enter")
                 tmux.wait_text(session, wait_needle, timeout)
@@ -2584,7 +2584,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="long answer")
             tmux.send(session, key="Enter")
             tmux.wait_text(session, "trunc-text-part2", 15)
@@ -2631,7 +2631,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="write file")
             tmux.send(session, key="Enter")
             tmux.wait_text(session, "trunc-tool-done", 20)
@@ -2679,7 +2679,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="loop")
             tmux.send(session, key="Enter")
             def norm_screen(ls):
@@ -2722,7 +2722,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="recover textual tool call")
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
@@ -2827,7 +2827,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="delegate work")
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
@@ -2865,15 +2865,15 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 "subagent picker with live items",
             )
             picker_text = "\n".join(lines)
-            for want in ("step:", "RXtok:", "TXtok:"):
+            for want in ("step:", "↑", "↓"):
                 check(want in picker_text, f"picker missing {want}: {picker_text}")
             tmux.send(session, key="Down")
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
                 session,
-                lambda ls: any("sub:s2  role:reviewer" in l for l in ls)
+                lambda ls: any("sub:s2 role:reviewer" in l for l in ls)
                 and any("status:running" in l for l in ls)
-                and any("read-only  Esc:back  Tab:next  Alt+W:close" in l for l in ls),
+                and any("read-only Esc:back Tab:next Alt+W:close" in l for l in ls),
                 5,
                 "read-only subagent tab footer",
             )
@@ -2894,11 +2894,12 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                   f"UI-047 observation separator must sit directly above the tab bar: sep={sep}, tab={tab_row}")
             check(tab_row == len(lines) - 3,
                   f"UI-047 observation tab bar must be the third row from the bottom: tab={tab_row}, rows={len(lines)}")
-            check("sub:s2  role:reviewer" in strip_ansi(lines[tab_row + 1]),
+            check("sub:s2 role:reviewer" in strip_ansi(lines[tab_row + 1]),
                   f"UI-047 observation footer line 1 must directly follow the tab bar: {strip_ansi(lines[tab_row + 1])!r}")
-            check("  model:mock/m1  ctx:" in strip_ansi(lines[tab_row + 1]),
-                  f"UI-047 observation footer line 1 must show the subagent ctx: right after model: {strip_ansi(lines[tab_row + 1])!r}")
-            check("read-only  Esc:back  Tab:next  Alt+W:close" in strip_ansi(lines[tab_row + 2]),
+            obs1 = strip_ansi(lines[tab_row + 1])
+            check(" mock/m1 " in obs1 and re.search(r"mock/m1 [0-9]+\.[0-9]%/128K", obs1),
+                  f"UI-047 observation footer line 1 must show bare model and context: {obs1!r}")
+            check("read-only Esc:back Tab:next Alt+W:close" in strip_ansi(lines[tab_row + 2]),
                   f"UI-047 observation footer line 2 must be the last row: {strip_ansi(lines[tab_row + 2])!r}")
             obs_tab_row = tab_row
             tmux.send(session, text="READONLY-INPUT")
@@ -2906,13 +2907,13 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.capture(session)
             screen = "\n".join(lines)
             check("READONLY-INPUT" not in screen, "observation view accepted typed input")
-            check(any("sub:s2  role:reviewer" in l for l in lines)
-                  and any("read-only  Esc:back  Tab:next  Alt+W:close" in l for l in lines),
+            check(any("sub:s2 role:reviewer" in l for l in lines)
+                  and any("read-only Esc:back Tab:next Alt+W:close" in l for l in lines),
                   "observation footer missing while typing")
             tmux.send(session, key="Escape")
             lines = tmux.wait_until(
                 session,
-                lambda ls: any(l.startswith("dir:") for l in ls)
+                lambda ls: any(l.startswith(ws + " ") for l in ls)
                 and rule_rows(ls, 80) == [18, 20]
                 and any("1 main | 2 s1 helper ✓ | 3 s2 reviewer ●" in l for l in ls),
                 5,
@@ -2959,7 +2960,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session_name, cmd, ws, cols, rows)
-            tmux.wait_text(session_name, "dir:", 8)
+            tmux.wait_until(session_name, lambda ls: tmux.size(session_name) == (cols, rows), 3, f"{cols}x{rows} size")
+            tmux.wait_text(session_name, "0.0%/128K", 8)
             tmux.send(session_name, text="delegate work")
             tmux.send(session_name, key="Enter")
             tmux.wait_until(
@@ -3044,7 +3046,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.wait_until(
                 session,
                 lambda ls: not any("subagents>" in l for l in ls)
-                and any(l.startswith("dir:") for l in ls)
+                and any(l.startswith(ws + " ") for l in ls)
                 and rule_rows(ls, 80) == [18, 20],
                 5,
                 "0 cancels the subagent picker",
@@ -3059,7 +3061,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.wait_until(
                 session,
                 lambda ls: not any("subagents>" in l for l in ls)
-                and any(l.startswith("dir:") for l in ls),
+                and any(l.startswith(ws + " ") for l in ls),
                 5,
                 "Ctrl+C closes the subagent picker",
             )
@@ -3077,7 +3079,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
                 session,
-                lambda ls: any("sub:s2  role:reviewer" in l for l in ls),
+                lambda ls: any("sub:s2 role:reviewer" in l for l in ls),
                 5,
                 "number + Enter opens the s2 observation tab",
             )
@@ -3085,7 +3087,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, key="Escape")
             tmux.wait_until(
                 session,
-                lambda ls: any(l.startswith("dir:") for l in ls)
+                lambda ls: any(l.startswith(ws + " ") for l in ls)
                 and not any("sub:s2" in l for l in ls),
                 5,
                 "Esc returns to the main tab",
@@ -3122,7 +3124,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             block = picker_rows(lines, hint)
             check(block[2].startswith("→ s1 helper"), f"UI-071 narrow first item row wrong: {block[2]!r}")
             check(block[3].startswith("  s2 reviewer"), f"UI-071 narrow second item row wrong: {block[3]!r}")
-            check(block[2].rstrip().endswith("…"), f"UI-071 narrow item row must be truncated with …: {block[2]!r}")
+            check(block[2].rstrip().endswith("…") or "depth:1" in block[2],
+                  f"UI-071 narrow item row must fit or end with …: {block[2]!r}")
             check(block[4].startswith("─"),
                   f"UI-071 narrow picker rows wrapped (orphan row after the items): {block[:6]!r}")
             tmux.send(session2, key="Escape")
@@ -3141,7 +3144,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.kill_session(session2)
             mock2.close()
         return ("picker header subagents> 1/2, typed 2 selects s2, 0 cancels, Ctrl+C closes without aborting, "
-                "2+Enter opens the s2 tab; 60x20 keeps one row per item with … truncation")
+                "2+Enter opens the s2 tab; 60x20 keeps one row per item (fits or … truncation, no orphan row)")
     record("UI-071", ui071)
 
     def collapsed_plain_rules(ls):
@@ -3214,7 +3217,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             lines = tmux.capture(session)
             rules = rule_rows(lines, 80)
             check(rules == [19, 21], f"UI-072 idle main editor rules = {rules}, want [19, 21]")
@@ -3238,9 +3241,9 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(len(rules) == 2, f"UI-072 expanded main panel rules = {rules}, want 2")
             check(strip_ansi(lines[rules[0]]).startswith("─ prompt "),
                   f"UI-072 prompt title wrong: {strip_ansi(lines[rules[0]])!r}")
-            check(strip_ansi(lines[rules[1]]).startswith("─ hide  Alt+Down "),
+            check(strip_ansi(lines[rules[1]]).startswith("─ hide Alt+Down "),
                   f"UI-072 idle expanded hide rule must carry the assigned Alt+Down hint: {strip_ansi(lines[rules[1]])!r}")
-            check(rules[1] == 21 and lines[22].startswith("dir:"),
+            check(rules[1] == 21 and lines[22].startswith(ws + " ") and "0.0%/128K" in lines[22],
                   f"UI-072 expanded panel shifted footer: hide={rules[1]} footer={lines[22]!r}")
             check("(no prompts)" in "\n".join(lines[rules[0] + 1:rules[1]]),
                   "UI-072 empty placeholder not between rules")
@@ -3261,12 +3264,12 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.wait_until(
                 session,
                 lambda ls: any("Working" in l for l in ls)
-                and any(strip_ansi(l).startswith("─ expand  Alt+Down ") for l in ls),
+                and any(strip_ansi(l).startswith("─ expand Alt+Down ") for l in ls),
                 6,
                 "working main prompt hint",
             )
             rules = rule_rows(lines, 80)
-            check(len(rules) == 2 and strip_ansi(lines[rules[1]]).startswith("─ expand  Alt+Down "),
+            check(len(rules) == 2 and strip_ansi(lines[rules[1]]).startswith("─ expand Alt+Down "),
                   f"UI-072 working bottom rule = {strip_ansi(lines[rules[1]])!r}, want expand Alt+Down")
             tmux.wait_until(
                 session,
@@ -3310,7 +3313,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(between.index("--- 1 ---") < between.index("--- 2 ---")
                   and between.index("first prompt alpha") < between.index("second prompt beta"),
                   f"UI-072 prompt history is not chronological: {between!r}")
-            check(rules[1] + 1 < len(lines) and lines[rules[1] + 1].startswith("dir:")
+            check(rules[1] + 1 < len(lines) and lines[rules[1] + 1].startswith(ws + " ") and "0.0%/128K" in lines[rules[1] + 1]
                   and any("sess:" in l for l in lines[rules[1] + 1:]),
                   f"UI-072 expanded history shifted footer: hide={rules[1]} tail={lines[rules[1] + 1:]!r}")
             check(all(visible_len(l) <= 80 for l in lines), "UI-072 expanded history wider than 80")
@@ -3354,7 +3357,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.wait_until(
                 session,
                 lambda ls: any(strip_ansi(l).startswith("─ prompt ") for l in ls)
-                and any(strip_ansi(l).startswith("─ hide  Alt+Down ") for l in ls),
+                and any(strip_ansi(l).startswith("─ hide Alt+Down ") for l in ls),
                 4,
                 "working expanded hide Alt+Down rule",
             )
@@ -3369,7 +3372,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.wait_until(
                 session,
                 lambda ls: not any("Working" in l for l in ls)
-                and any(strip_ansi(l).startswith("─ hide  Alt+Down ") for l in ls),
+                and any(strip_ansi(l).startswith("─ hide Alt+Down ") for l in ls),
                 5,
                 "idle expanded hide rule restored",
             )
@@ -3541,7 +3544,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="delegate work")
             tmux.send(session, key="Enter")
             tmux.wait_until(
@@ -3563,7 +3566,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
                 session,
-                lambda ls: any("sub:s2  role:reviewer" in l for l in ls)
+                lambda ls: any("sub:s2 role:reviewer" in l for l in ls)
                 and any("─ expand " in l for l in ls),
                 5,
                 "collapsed subagent prompt rule",
@@ -3572,7 +3575,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             sep = dock_separator_row(lines, 80)
             tab_row = subagent_tab_row(lines)
             check(sep >= 0 and tab_row == sep + 1, f"UI-057 collapsed separator/tab rows wrong: sep={sep} tab={tab_row}")
-            check(strip_ansi(lines[sep]).startswith("─ expand  Alt+Down "),
+            check(strip_ansi(lines[sep]).startswith("─ expand Alt+Down "),
                   f"UI-057 collapsed rule must carry the Alt+Down hint: {strip_ansi(lines[sep])!r}")
             check(tab_row == len(lines) - 3, f"UI-057 tab bar must stay third from bottom: {tab_row}/{len(lines)}")
             check("second task" not in "\n".join(lines), "UI-057 collapsed prompt leaked task text")
@@ -3590,7 +3593,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(len(rules) == 2, f"UI-057 expanded prompt must show two rules, got {rules}")
             check(strip_ansi(lines[rules[0]]).startswith("─ prompt "), f"UI-057 top rule label wrong: {strip_ansi(lines[rules[0]])!r}")
             check("Alt+Down" not in strip_ansi(lines[rules[0]]), f"UI-057 prompt title rule must not carry the hint: {strip_ansi(lines[rules[0]])!r}")
-            check(strip_ansi(lines[rules[1]]).startswith("─ hide  Alt+Down "), f"UI-057 bottom rule label wrong: {strip_ansi(lines[rules[1]])!r}")
+            check(strip_ansi(lines[rules[1]]).startswith("─ hide Alt+Down "), f"UI-057 bottom rule label wrong: {strip_ansi(lines[rules[1]])!r}")
             tab_row2 = subagent_tab_row(lines)
             check(tab_row2 == rules[1] + 1, f"UI-057 bottom rule must sit directly above tab bar: rule={rules[1]} tab={tab_row2}")
             check(tab_row2 == tab_row, f"UI-057 expanded prompt moved tab bar: {tab_row} -> {tab_row2}")
@@ -3647,7 +3650,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="delegate work")
             tmux.send(session, key="Enter")
             tmux.wait_until(
@@ -3676,14 +3679,14 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, key="Enter")
             tmux.wait_until(
                 session,
-                lambda ls: any("sub:s1  role:helper" in l for l in ls),
+                lambda ls: any("sub:s1 role:helper" in l for l in ls),
                 5,
                 "observed finished subagent s1",
             )
             tmux.send(session, key="M-w")
             lines = tmux.wait_until(
                 session,
-                lambda ls: any(l.startswith("dir:") for l in ls)
+                lambda ls: any(l.startswith(ws + " ") for l in ls)
                 and not any("s1 helper" in l for l in ls)
                 and any("1 main | 2 s2 reviewer ●" in l for l in ls),
                 5,
@@ -3696,7 +3699,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.wait_until(
                 session,
                 lambda ls: any(l.strip().startswith("subagents> 1/2") for l in ls)
-                and any("s1 helper  closed" in strip_ansi(l) for l in ls)
+                and any("s1 helper closed" in strip_ansi(l) for l in ls)
                 and any("s2 reviewer" in strip_ansi(l) for l in ls),
                 5,
                 "picker with closed s1 history and running s2",
@@ -3711,14 +3714,14 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, key="Enter")
             tmux.wait_until(
                 session,
-                lambda ls: any("sub:s2  role:reviewer" in l for l in ls),
+                lambda ls: any("sub:s2 role:reviewer" in l for l in ls),
                 5,
                 "observed running subagent s2",
             )
             tmux.send(session, key="M-w")
             time.sleep(0.3)
             lines = tmux.capture(session)
-            check(any("sub:s2  role:reviewer" in l for l in lines)
+            check(any("sub:s2 role:reviewer" in l for l in lines)
                   and any("1 main | 2 s2 reviewer ●" in l for l in lines),
                   "UI-058 running subagent tab was closed")
             save_artifact("UI-058", session)
@@ -3758,7 +3761,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         )
         tmux.new_session(session, cmd, short_ws, 80, 24)
         try:
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="mail alice@example.com")
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
@@ -3840,7 +3843,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("wefollow", cmd, ws, 80, 24)
-            tmux.wait_text("wefollow", "dir:", 8)
+            tmux.wait_text("wefollow", "sess:", 8)
             tmux.send("wefollow", text="follow-start")
             tmux.send("wefollow", key="Enter")
             tmux.wait_until(
@@ -3915,7 +3918,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         )
         tmux.new_session(session, cmd, short_ws, 80, 24)
         try:
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="/redaction policy set mask")
             tmux.send(session, key="Enter")
             tmux.wait_until(
@@ -4024,7 +4027,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         )
         tmux.new_session(session, cmd, ws, 80, 24)
         try:
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             # DISC-14: bare /config unset opens the unsettable-leaf picker.
             tmux.send(session, text="/config unset")
             tmux.send(session, key="Enter")
@@ -4312,7 +4315,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("weout62", cmd, ws, 80, 24)
-            tmux.wait_text("weout62", "dir:", 8)
+            tmux.wait_text("weout62", "sess:", 8)
             tmux.send("weout62", text="run seq")
             tmux.send("weout62", key="Enter")
             tmux.wait_text("weout62", "FINAL-AFTER-TOOLS", 10)
@@ -4363,7 +4366,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             )
             tmux.new_session("wereg63", cmd, ws, 80, 24)
             tmux.wait_text("wereg63", "regular mode", 8)
-            tmux.wait_text("wereg63", "dir:", 8)
+            tmux.wait_text("wereg63", "sess:", 8)
             tmux.send("wereg63", text="full history")
             tmux.send("wereg63", key="Enter")
             tmux.wait_text("wereg63", "FINAL-AFTER-TOOLS", 12)
@@ -4418,7 +4421,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("wehist64", cmd, ws, 80, 24)
-            tmux.wait_text("wehist64", "dir:", 8)
+            tmux.wait_text("wehist64", "sess:", 8)
             tmux.send("wehist64", text="first prompt")
             tmux.send("wehist64", key="Enter")
             tmux.wait_until("wehist64", lambda ls: mock.count >= 1 and not any("Working" in l for l in ls), 8, "first prompt done")
@@ -4577,7 +4580,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         )
         tmux.new_session(session, cmd, ws, 80, 24)
         try:
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="/config redaction ")
             tmux.wait_until(
                 session,
@@ -4675,7 +4678,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         )
         tmux.new_session(session, cmd, ws, 80, 24)
         try:
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="/models providers ")
             lines = tmux.wait_until(
                 session,
@@ -4780,7 +4783,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         )
         tmux.new_session(session, cmd, ws, 80, 24)
         try:
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="/redaction ")
             lines = tmux.wait_until(
                 session,
@@ -4873,7 +4876,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         )
         tmux.new_session(session, cmd, ws, 80, 24)
         try:
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="/config models")
             tmux.send(session, key="Enter")
             tmux.wait_until(
@@ -4966,7 +4969,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         )
         tmux.new_session(session, cmd, proj_ws, 80, 24)
         try:
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="/config --path .we/config.yaml theme gost")
             tmux.send(session, key="Enter")
             tmux.wait_until(
@@ -5089,7 +5092,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         )
         tmux.new_session(session, cmd, ws, 80, 24)
         try:
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="/mcp enable srv1")
             tmux.send(session, key="Enter")
             tmux.wait_until(
@@ -5139,7 +5142,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.wait_until(
                 session,
                 lambda ls: any(plain_row(l) == "permission-mode: ask" for l in ls)
-                and any("mode:ask" in l for l in ls),
+                and any(" ask " in l for l in ls),
                 5,
                 "/permissions mode ask applies the mode",
             )
@@ -5196,7 +5199,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws79, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="render @pic.png please")
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
@@ -5269,7 +5272,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="/uiprobe")
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
@@ -5368,7 +5371,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="/uiprobe-overlay")
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
@@ -5497,7 +5500,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, key="C-v")
             lines = tmux.wait_until(
                 session,
@@ -5529,7 +5532,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session3, cmd3, ws, 80, 24)
-            tmux.wait_text(session3, "dir:", 8)
+            tmux.wait_text(session3, "sess:", 8)
             tmux.send(session3, key="C-v")
             lines = tmux.wait_until(
                 session3,
@@ -5567,7 +5570,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session2, cmd2, ws, 80, 24)
-            tmux.wait_text(session2, "dir:", 8)
+            tmux.wait_text(session2, "sess:", 8)
             tmux.send(session2, key="C-v")
             lines = tmux.wait_until(
                 session2,
@@ -5637,7 +5640,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws83, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="look @pic.png")
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
@@ -5696,7 +5699,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws84, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="solve $E = mc^2$")
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
@@ -5759,7 +5762,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                     f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
                 )
                 tmux.new_session(session, cmd, ws85, 80, 24)
-                tmux.wait_text(session, "dir:", 8)
+                tmux.wait_text(session, "sess:", 8)
                 tmux.send(session, text="draw diagram")
                 tmux.send(session, key="Enter")
                 lines = tmux.wait_until(
@@ -5832,7 +5835,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws86, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="start web run")
             tmux.send(session, key="Enter")
             tmux.wait_until(
@@ -5903,7 +5906,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             cmd = (f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(root)} "
                    f"MOCK_KEY=test-key TERM=xterm-256color {shlex.quote(bin_path)} tui --auto")
             tmux.new_session(session, cmd, wd, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="read note")
             tmux.send(session, key="Enter")
             tmux.wait_text(session, "1=once", 8)
@@ -5934,7 +5937,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             cmd = (f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(root)} "
                    f"MOCK_KEY=test-key TERM=xterm-256color LANG=C.UTF-8 {shlex.quote(bin_path)} tui")
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="show table")
             tmux.send(session, key="Enter")
             for index, width in enumerate((80, 160, 80)):
@@ -5985,7 +5988,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                f"TERM=xterm-256color {shlex.quote(bin_path)} tui --no-extensions --no-mcp")
         try:
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="/ext config beep vol")
             tmux.send(session, key="Tab")
             tmux.wait_text(session, "/ext config beep volume", 5)
@@ -6050,7 +6053,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="delegate work")
             tmux.send(session, key="Enter")
             tmux.wait_until(
@@ -6080,7 +6083,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, key="Enter")
             tmux.wait_until(
                 session,
-                lambda ls: any("sub:s1  role:helper" in l for l in ls),
+                lambda ls: any("sub:s1 role:helper" in l for l in ls),
                 5,
                 "observed finished subagent s1",
             )
@@ -6103,7 +6106,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, key="Escape")
             tmux.wait_until(
                 session,
-                lambda ls: any(l.startswith("dir:") for l in ls),
+                lambda ls: any(l.startswith(ws + " ") for l in ls),
                 5,
                 "back to main before closing the finished tab",
             )
@@ -6122,18 +6125,18 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.wait_until(
                 session,
                 lambda ls: any(l.strip().startswith("subagents>") for l in ls)
-                and any("s1 helper  closed" in strip_ansi(l) for l in ls),
+                and any("s1 helper closed" in strip_ansi(l) for l in ls),
                 5,
                 "picker lists the closed entry with status closed",
             )
-            check(any("s2 reviewer  running" in strip_ansi(l) for l in lines),
+            check(any("s2 reviewer running" in strip_ansi(l) for l in lines),
                   "UI-090 picker lost the running subagent")
             check(all(visible_len(l) <= 80 for l in lines), "UI-090 picker layout wider than 80")
             # Enter opens the closed entry read-only with its kept transcript.
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
                 session,
-                lambda ls: any("sub:s1  role:helper" in l for l in ls)
+                lambda ls: any("sub:s1 role:helper" in l for l in ls)
                 and any("status:closed" in l for l in ls),
                 5,
                 "closed history entry opens read-only with status closed",
@@ -6144,7 +6147,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, key="M-w")
             tmux.wait_until(
                 session,
-                lambda ls: any(l.startswith("dir:") for l in ls)
+                lambda ls: any(l.startswith(ws + " ") for l in ls)
                 and any("1 main | 2 s2 reviewer ●" in l for l in ls),
                 5,
                 "Alt+W drops the closed history entry and returns to main",
@@ -6258,7 +6261,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             check(paplay_log() == "", "UI-091 beep played before any agent event")
             tmux.send(session, text="delegate work")
             tmux.send(session, key="Enter")
@@ -6386,7 +6389,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session(session, cmd, ws92, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="/plan on")
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
@@ -6490,7 +6493,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         )
         try:
             tmux.new_session(session, cmd, cd_ws, 80, 24)
-            tmux.wait_text(session, "dir:", 8)
+            tmux.wait_text(session, "sess:", 8)
             # TAB completes directories only under the current workspace.
             tmux.send(session, text="/cd pr")
             lines = tmux.wait_until(
@@ -6516,7 +6519,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             )
             tmux.wait_until(
                 session,
-                lambda ls: any(l.startswith("dir:" + proj) for l in ls),
+                lambda ls: any(l.startswith(proj + " ") for l in ls),
                 3,
                 "/cd footer directory",
             )

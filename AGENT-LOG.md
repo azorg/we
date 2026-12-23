@@ -9365,3 +9365,66 @@
   (документировано «applies on next TUI start»); коммит `b4f12b8` на
   `develop` (метка не менялась), BUG 0101 закрыт; push не выполнялся
   (`D-07`).
+
+## 2026-12-23 (AI-ассистент) <footer-compact> — компактный футер, стрелки, один пробел, итоги сессии
+
+- Основание: указания Автора по футеру: убрать лишние подписи
+  (`dir:`/`git:`/`model:`/`ctx:`/`cost:`/`mode:`), путь `{(}ветка{)}` без
+  скобок вне git, `RXtok`/`TXtok` → `↑`/`↓` как в pi, один пробел между
+  полями и после `expand`/`hide` на линии над футером, общее число токенов
+  сессии (включая субагентов), раздел параметров футера в руководстве;
+  исследование — `doc/ai/research/0030.footer-compact-notation.md`.
+- Реализовано: нотация футера в `footer.go`/`layout.go`/`subagent.go`
+  (путь/ветка/модель/контекст/стоимость/режим без подписей, `sess:`/
+  `think:`/`rules:`/`sub:`/`TX:`/`RX:` и метки наблюдения сохранены,
+  `redaction`-маркер сохранён); `↑`/`↓` показывают суммарное usage сессии
+  (включая субагентов через механизм ядра) и обновляются по `usage`, не
+  сбрасываются на шаг; `iter*` оставлены для оценки `tok/s`/стоимости;
+  единый порядок метрик `tok/s → ↑<in> → ↓<out> → TX: → RX: → стоимость`;
+  `promptPanelToggleLabel` — один пробел; golden/unit/tmux-тесты обновлены.
+- Документация: `SPEC-T` §2.1.6/2.1.8/2.1.9, `REQ-TUI-013/029/031/032`,
+  `REQ-LLM-012`, `SPEC-Q`, `SPEC-H`, `manual.{ru,en}.md` — новый раздел
+  «Параметры футера»/«Footer parameters»; `TUI-CHECKS.tsv`, `TRACE`/
+  `TRACE-MAP`/`EVIDENCE`, `DECISIONS` (`D-215`), `SKILL we-tui-testing`,
+  `scripts/tui-pty-test.py`, `scripts/tui-tmux-test.py`.
+- Дефекты: заведён `doc/ai/bugs/0100.usage-cost-below-editor.md` (разбор
+  порядка Usage/Cost относительно строки редактирования; ОТКРЫТ,
+  решение Автора ожидается).
+- Проверки: `go test ./internal/tui`, `go test -race ./internal/tui`,
+  `make lint` (0 issues), `make tui-pty-check`, `make cli-pty-check`,
+  `make tui-tmux-check` (83/83), `make check` PASS; push не выполнялся
+  (`D-07`).
+
+## 2026-12-23 (AI-ассистент) <usage-widget> — BUG 0102: удалён дублирующий виджет `usage-status` (`D-216`)
+
+- Основание: сообщение Автора 2026-12-23: «Во время работы выводится
+  Cost: и Usage: НАД строкой редактирования. Кто это сделал? Это дублирует
+  информацию в футере. Нужно выпилить и разобрать причину».
+- Разбор: строки `Usage: …`/`Cost: …` над редактором выводил виджет
+  расширения-пилота `extensions/usage-status` (добавлен AI-ассистентом в
+  `f408b30`, `D-208`, третья волна пилотов; установлен в `~/.we/ext`
+  2026-12-23 20:42 по указанию Автора установить все Lua-расширения).
+  Настройки по умолчанию `position=above`, `show_tokens=true`,
+  `show_cost=true`; `we.ui.setWidget("above", …)` → `widgetAbove`
+  (`internal/tui/uihost.go`), который `renderRawAt` рисует до редактора
+  (`internal/tui/tui.go:2805-2807`); встроенный футер (`↑`/`↓`, стоимость)
+  дублировался. Встроенный футер под редактором — штатная раскладка
+  (`D-16`/`D-42`/`D-44`, паритет pi), не менялся. BUG 0100 закрыт как
+  ОТКЛОНЁН (исходное сообщение Автора было истолковано наоборот).
+- Исправление: `extensions/usage-status` удалён из репозитория;
+  `we ext uninstall usage-status --yes` удалил копию из `~/.we/ext`;
+  регресс-тест `TestBundledExtensionsNoUsageCostWidget`
+  (`internal/cmd/ext_usage_widget_duplicate_test.go`) запрещает встроенным
+  расширениям виджет с метками `Usage:`/`Cost:`/`Energy:`.
+- Документы: `doc/ai/bugs/0102.usage-status-widget-duplicates-footer.md`,
+  правка `doc/ai/bugs/0100.usage-cost-below-editor.md` (ЗАКРЫТ/ОТКЛОНЁН),
+  `doc/ai/qa/0077.usage-status-widget-removal.md`, `D-216` в `DECISIONS`,
+  `ROADMAP.md`, `STATE.md`, `AGENT-LOG.md`.
+- Проверки: `go test ./internal/cmd ./internal/tui ./pkg/ext -count=1`
+  PASS; `go test ./internal/cmd -run TestBundledExtensionsNoUsageCostWidget`
+  ДО FAIL (`build/bugs/0102/repro-before.log`), ПОСЛЕ PASS
+  (`build/bugs/0102/regression.log`); `make blanklines-check`, `make index`,
+  `make check` PASS (`build/bugs/0102/make-check.log`); push не выполнялся
+  (`D-07`).
+- Остаток: нет; `/usage` удалена вместе с расширением (в `SPEC`/руководства
+  не входила).

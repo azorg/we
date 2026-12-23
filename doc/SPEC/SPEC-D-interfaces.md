@@ -1032,7 +1032,7 @@ ADR-0055 (`doc/ai/adr/0055-system-prompt.md`).
   `/models energy`; калибровка — `we models calibrate`/
   `/models calibrate` (`REQ-CFG-013/014`); учитываются в
   `usage`/футере (`REQ-LLM-012/014`, `REQ-CFG-011`); при отсутствии тарифа
-  поле `cost:` в футере не выводится, в JSON/RPC `cost_known=false`.
+  поле стоимости в футере не выводится, в JSON/RPC `cost_known=false`.
 - Идентификатор модели: `provider/model[:thinking]`; список/фильтр через
   `we models list [search]`/`--list-models`; `--provider`
   ограничивает поиск.

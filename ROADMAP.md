@@ -47,4 +47,5 @@
   обнаружение моделей
 - [x] Параметры расширений, `we.exec.capture`/`we.time`, системный промпт
 - [x] Пилоты расширений: `plan-mode`, `handoff`, `git-checkpoint`,
-  `git-commit`, `guard`, `model-router`, `usage-status`, `prompt-rules`
+  `git-commit`, `guard`, `model-router`, `prompt-rules` (`usage-status`
+  удалён 2026-12-23: дублировал Usage/Cost встроенного футера — BUG 0102)

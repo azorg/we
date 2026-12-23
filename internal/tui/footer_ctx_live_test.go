@@ -35,7 +35,7 @@ func newLiveCtxSession(t *testing.T) *session {
 }
 
 // TestFooterCtxUpdatesWhileBusyFromUsageEvents is the BUG 0076 regression:
-// ctx:<used>%/<total> used to stay frozen for the whole Run because it only
+// The context fill (<used>%/<total>) used to stay frozen for the whole Run because it only
 // read the committed history. It must follow the latest provider call as
 // cumulative core.EventUsage events arrive, without summing earlier steps.
 func TestFooterCtxUpdatesWhileBusyFromUsageEvents(t *testing.T) {
@@ -75,11 +75,14 @@ func TestFooterCtxUpdatesWhileBusyFromUsageEvents(t *testing.T) {
 	}
 	waitForCtx("3.9%/128K")
 	line1 := s.fullFooterLines(200)[0]
-	if !strings.Contains(line1, "model:p/m  ctx:3.9%/128K") {
-		t.Errorf("busy footer line 1 = %q, want ctx:3.9%%/128K right after model:", line1)
+	if !strings.Contains(line1, "p/m 3.9%/128K") {
+		t.Errorf("busy footer line 1 = %q, want 3.9%%/128K right after model:", line1)
 	}
-	if compact := s.compactFooterLines(80, 24)[0]; !strings.Contains(compact, "ctx:3.9%/128K") {
-		t.Errorf("busy compact footer = %q, want ctx:3.9%%/128K", compact)
+	if strings.Contains(line1, "ctx:") {
+		t.Errorf("busy footer line 1 still uses ctx: label: %q", line1)
+	}
+	if compact := s.compactFooterLines(80, 24)[0]; !strings.Contains(compact, " 3.9%/128K") {
+		t.Errorf("busy compact footer = %q, want 3.9%%/128K", compact)
 	}
 	if narrow := s.compactFooterLines(40, 10)[0]; markdown.VisibleWidth(narrow) > 40 {
 		t.Errorf("narrow busy compact footer exceeds cols: %q", narrow)
@@ -153,8 +156,8 @@ func TestFooterCtxIdleAndPromptStatesIgnoreLiveValue(t *testing.T) {
 	s.busy = true
 	s.pendingRedaction = nil
 	s.pendingApproval = &approvalCall{req: core.ApprovalRequest{Tool: "bash"}}
-	if line1 := s.fullFooterLines(200)[0]; !strings.Contains(line1, "ctx:7.0%/128K") {
-		t.Errorf("busy approval footer line 1 = %q, want live ctx:7.0%%/128K", line1)
+	if line1 := s.fullFooterLines(200)[0]; !strings.Contains(line1, "m 7.0%/128K") {
+		t.Errorf("busy approval footer line 1 = %q, want live 7.0%%/128K", line1)
 	}
 }
 

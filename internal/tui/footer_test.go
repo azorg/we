@@ -104,17 +104,20 @@ func TestFooterHidesModelUntilSetupComplete(t *testing.T) {
 		setupIncomplete: true, theme: th, opts: Options{WorkDir: "/tmp/project"},
 	}
 	full := strings.Join(s.fullFooterLines(200), "\n")
-	if !strings.Contains(full, "model:not configured") || strings.Contains(full, "cloud/model") {
+	if !strings.Contains(full, "/tmp/project not configured 0.0%/128K") || strings.Contains(full, "cloud/model") {
 		t.Errorf("incomplete setup footer must not show built-in model: %q", full)
 	}
 	compact := s.compactFooterLine(120, 24)
-	if !strings.Contains(compact, "model:not configured") || strings.Contains(compact, "cloud/model") {
+	if !strings.Contains(compact, "/tmp/project not configured chat") || strings.Contains(compact, "cloud/model") {
 		t.Errorf("incomplete compact footer must not show built-in model: %q", compact)
 	}
 	s.setupIncomplete = false
 	full = strings.Join(s.fullFooterLines(200), "\n")
-	if !strings.Contains(full, "model:cloud/model") {
+	if !strings.Contains(full, "/tmp/project cloud/model 0.0%/128K") {
 		t.Errorf("configured footer missing model: %q", full)
+	}
+	if strings.Contains(full, "model:") || strings.Contains(full, "ctx:") || strings.Contains(full, "dir:") {
+		t.Errorf("configured footer still has removed labels: %q", full)
 	}
 }
 
@@ -133,8 +136,8 @@ func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
 		usage:      core.Usage{CostKnown: true, Cost: 0.0123, Currency: "USD"},
 		iterRXToks: 1500, iterTXToks: 2000, iterRXBytes: 1048576, iterTXBytes: 1536,
 	}
-	base := "dir:/tmp/project  git:-  model:p/m  ctx:0.0%/128K"
-	costSeg := "  cost:$0.0173"
+	base := "/tmp/project p/m 0.0%/128K"
+	costSeg := " $0.0173"
 	fitCols := markdown.VisibleWidth(base) + markdown.VisibleWidth(costSeg)
 	lines := s.fullFooterLines(200)
 	if len(lines) != 2 {
@@ -143,7 +146,7 @@ func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
 	if lines[0] != base+costSeg {
 		t.Errorf("busy footer line 1 = %q, want %q", lines[0], base+costSeg)
 	}
-	if !strings.Contains(lines[1], "Working") || strings.Contains(lines[1], "cost:") {
+	if !strings.Contains(lines[1], "Working") || strings.Contains(lines[1], "$0.0173") || strings.Contains(lines[1], "cost:") {
 		t.Errorf("busy footer line 2 must show Working without cost: %q", lines[1])
 	}
 	// At the exact minimal width cost still fits; one column narrower it is
@@ -156,7 +159,7 @@ func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
 	if lines[0] != base {
 		t.Errorf("narrow busy footer line 1 = %q, want %q", lines[0], base)
 	}
-	if strings.Contains(strings.Join(lines, "\n"), "cost:") {
+	if strings.Contains(strings.Join(lines, "\n"), "$0.0173") || strings.Contains(strings.Join(lines, "\n"), "cost:") {
 		t.Errorf("narrow busy footer leaked cost: %q", lines)
 	}
 	// When idle, line 1 stays model-only and cost remains on footer line 2.
@@ -165,26 +168,30 @@ func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
 	if len(lines) != 2 || lines[0] != base {
 		t.Errorf("idle footer line 1 = %q, want %q (lines=%q)", lines[0], base, lines)
 	}
-	if !strings.Contains(lines[1], "cost:$0.0123") {
-		t.Errorf("idle footer line 2 missing cost: %q", lines[1])
+	if !strings.Contains(lines[1], " $0.0123 ") {
+		t.Errorf("idle footer line 2 missing bare cost: %q", lines[1])
+	}
+	if strings.Contains(lines[1], "cost:") {
+		t.Errorf("idle footer line 2 still uses cost: label: %q", lines[1])
 	}
 	// Without a configured tariff there is no cost field while busy.
 	s.busy = true
 	s.cfg = config.Default()
 	lines = s.fullFooterLines(200)
-	if strings.Contains(strings.Join(lines, "\n"), "cost:") {
+	if strings.Contains(strings.Join(lines, "\n"), "$0.0173") || strings.Contains(strings.Join(lines, "\n"), "cost:") {
 		t.Errorf("busy footer showed cost without tariff: %q", lines)
 	}
 	// Compact layout keeps its single-line Working status (no model/cost line).
 	compact := s.compactFooterLines(80, 24)[0]
-	if strings.Contains(compact, "model:") || strings.Contains(compact, "cost:") {
+	if strings.Contains(compact, "model:") || strings.Contains(compact, "cost:") || strings.Contains(compact, "$0.0173") {
 		t.Errorf("compact busy footer must not append model/cost: %q", compact)
 	}
 }
 
-// TestFooterCtxAlwaysVisibleAndUnified checks that ctx:<used>%/<total> is on
-// footer line 1 right after model: in every footer state (input, busy,
-// picker, approval, redaction) and is appended in compact footer states.
+// TestFooterCtxAlwaysVisibleAndUnified checks that the bare context fill
+// (<used>%/<total>) is on footer line 1 right after the model in every footer
+// state (input, busy, picker, approval, redaction) and is appended in compact
+// footer states.
 func TestFooterCtxAlwaysVisibleAndUnified(t *testing.T) {
 	th, _ := LookupTheme("dark")
 	newSession := func() *session {
@@ -195,7 +202,7 @@ func TestFooterCtxAlwaysVisibleAndUnified(t *testing.T) {
 		s.history = []llm.Message{{Role: "user", Content: strings.Repeat("x", 400)}}
 		return s
 	}
-	ctxWant := "  ctx:0.1%/128K"
+	ctxWant := " 0.1%/128K"
 	states := []struct {
 		name  string
 		apply func(*session)
@@ -210,12 +217,12 @@ func TestFooterCtxAlwaysVisibleAndUnified(t *testing.T) {
 		s := newSession()
 		st.apply(s)
 		lines := s.fullFooterLines(200)
-		if len(lines) < 1 || !strings.Contains(lines[0], "model:p/m"+ctxWant) {
-			t.Errorf("%s: footer line 1 missing unified ctx after model: %q", st.name, lines)
+		if len(lines) < 1 || !strings.Contains(lines[0], "p/m"+ctxWant) || strings.Contains(lines[0], "ctx:") {
+			t.Errorf("%s: footer line 1 missing unified bare ctx after model: %q", st.name, lines)
 		}
 		compact := s.compactFooterLines(120, 24)[0]
-		if !strings.Contains(compact, "ctx:0.1%/128K") {
-			t.Errorf("%s: compact footer missing ctx: %q", st.name, compact)
+		if !strings.Contains(compact, "0.1%/128K") || strings.Contains(compact, "ctx:") {
+			t.Errorf("%s: compact footer missing bare ctx: %q", st.name, compact)
 		}
 		// Narrow compact footer drops ctx (fit-or-drop), never overflows.
 		if got := s.compactFooterLines(40, 10)[0]; markdown.VisibleWidth(got) > 40 {

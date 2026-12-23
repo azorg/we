@@ -170,8 +170,8 @@ def main():
         fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", 20, 40, 0, 0))
         os.killpg(os.getpgid(proc.pid), signal.SIGWINCH)
         time.sleep(0.4)
-        out += read_until(master, "dir:", 3)
-        if "dir:" not in out:
+        out += read_until(master, "0.0%/128K", 3)
+        if "0.0%/128K" not in out:
             print("tui-pty-check: FAIL: footer missing after resize")
             return 1
         os.write(master, b"/quit\r")
@@ -281,7 +281,7 @@ def slow_reader_check(bin_path, tmp):
     try:
         # With colors on, SGR styling splits "Type /help"; the footer label
         # stays contiguous, so it is the reliable startup needle here.
-        if not pump(b"dir:", 30):
+        if not pump(b"0.0%/128K", 30):
             return "slow reader: startup banner/footer not seen"
         os.write(master, b"/help\r")
         if not pump(b"Commands:", 30):
@@ -324,7 +324,7 @@ def slow_reader_check(bin_path, tmp):
             return "slow reader: truncated frame (DEC 2026 start without end)"
         if b"\x1b[?1049h" not in data or b"\x1b[?1049l" not in data:
             return "slow reader: alt-screen enter/leave missing in the stream"
-        if b"dir:" not in data:
+        if b"0.0%/128K" not in data:
             return "slow reader: footer never rendered"
         if len(data) < 8192:
             return f"slow reader: only {len(data)} bytes drained"
@@ -420,7 +420,7 @@ def image_escape_check(bin_path, tmp):
             return needle is None or (needle in buf)
 
         try:
-            if not pump(b"dir:", 20):
+            if not pump(b"0.0%/128K", 20):
                 return f"inline images ({name}): startup footer not rendered"
             if want_kitty and b"\x1b[16t" not in buf:
                 return "inline images (kitty): cell size query CSI 16 t not sent"
@@ -538,7 +538,7 @@ def keyboard_protocol_check(bin_path, tmp):
         return needle is None or (needle is not None and needle in buf)
 
     try:
-        if not pump(b"dir:", 20):
+        if not pump(b"0.0%/128K", 20):
             return "keyboard protocol: startup footer not rendered"
         # Let the delayed replies reach the TUI and switch the protocol.
         pump(timeout=1.0)
@@ -615,14 +615,14 @@ def signal_restore_check(bin_path, tmp):
         buf = bytearray()
         try:
             end = time.time() + 8.0
-            while time.time() < end and b"dir:" not in buf:
+            while time.time() < end and b"0.0%/128K" not in buf:
                 r, _, _ = select.select([master], [], [], 0.1)
                 if r:
                     try:
                         buf.extend(os.read(master, 65536))
                     except OSError:
                         break
-            if b"dir:" not in buf:
+            if b"0.0%/128K" not in buf:
                 return f"signals ({sig.name}): startup footer not rendered"
             os.killpg(os.getpgid(proc.pid), sig)
             end = time.time() + 6.0

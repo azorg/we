@@ -898,21 +898,22 @@ footer shows `sub:<running>/<total>` on the working line (and `sub:<total>`
 on the input line when it fits), and a tab bar `1 main | 2 <id> <role> <glyph>`
 (`●` running, `✓` done, `✗` error/timeout, `○` aborted) appears above the
 editor. `Alt+A` (or clicking `sub:`) opens the "Subagents" picker with
-`step`, elapsed time, `RXtok`/`TXtok`, `TX`/`RX`, `tok/s`, `cost:`, the last
-tool and `depth:`; `Up/Down` and `Enter` open a read-only tab with the live
+`step`, elapsed time, `↑`/`↓` (tokens), `TX:`/`RX:` (bytes), `tok/s`,
+cost (`$…`/currency), the last tool and `depth:`; `Up/Down` and `Enter` open a read-only tab with the live
 subagent transcript, `Tab`/`Shift+Tab` (while observing) and
 `Alt+]`/`Alt+[` cycle tabs, `Alt+1..9` select a tab directly (`1` is
 main), and `Esc` returns to the main tab. On a subagent
 tab the editor is hidden and input is ignored (scrolling and `Ctrl+O` stay
-available); the observation footer shows `sub:`, role, model, `ctx:` (the
-context fill of the subagent itself — it has its own agent and compaction;
-always shown right after `model:`), status, step,
-time and metrics in the uniform order `tok/s`, `RXtok:`, `TXtok:`, `TX:`,
-`RX:`, `cost:`. The subagent task prompt is shown in the editor
-area: collapsed it is a single `─ expand  Alt+Down ─…` rule above the tab bar, expanded
-it is two rules `─ prompt ─…` and `─ hide  Alt+Down ─…` with the task text between
+available); the observation footer shows `sub:`, role, model, the context
+fill `<used>%/<total>` (the context fill of the subagent itself — it has its
+own agent and compaction; always shown right after the model, without a
+`ctx:` label), status, step,
+time and metrics in the uniform order `tok/s`, `↑`, `↓`, `TX:`, `RX:`,
+`cost value` (without a `cost:` label). The subagent task prompt is shown in the editor
+area: collapsed it is a single `─ expand Alt+Down ─…` rule above the tab bar, expanded
+it is two rules `─ prompt ─…` and `─ hide Alt+Down ─…` with the task text between
 them; toggle with `Alt+Down` (`app.subagent.prompt`) or by clicking the lower
-rule (`expand`/`hide`); the hints on the `expand`/`hide` rules reflect the assigned `app.subagent.prompt` combination (default `Alt+Down`) and are omitted when the action is disabled. The text scrolls with keys (`Up`/`Down`, `PageUp`/`PageDown`, `Ctrl+Home`/`Ctrl+End`) and the mouse wheel and starts at the beginning by default; a single prompt is not numbered; when not all lines fit the window, a scrollbar is shown on the right (track `│`, thumb `┃`), otherwise there is no scrollbar. The same prompt panel works on the main tab: in normal input mode the editor bottom rule stays plain (the assigned `app.subagent.prompt` hint, `─ expand  Alt+Down ─…` by default, appears only while the agent is working, and `Alt+Down` or clicking the lower rule is a hidden easter egg); expanded, it replaces the editor with `─ prompt ─…` / prompt history / `─ hide  Alt+Down ─…` (the assigned combination hint on the `hide` rule is always shown) keeping the draft; it lists all user prompts sent to the model in the current session in chronological order (including those restored from the session file), marked with `> ` and numbered `--- N ---` when there is more than one prompt; scrolling (`Up`/`Down`, `PageUp`/`PageDown`, `Ctrl+Home`/`Ctrl+End`, mouse wheel) goes from the start of the chat through the whole history (the `│`/`┃` scrollbar on the right appears only when not all prompts fit the window), toggled with `Alt+Down` or by clicking the lower rule, and the state resets on `/new`, `/resume`, `/import`, `/fork`, `/tree`. Finished subagent tabs can be closed with `Alt+W`
+rule (`expand`/`hide`); the hints on the `expand`/`hide` rules reflect the assigned `app.subagent.prompt` combination (default `Alt+Down`) and are omitted when the action is disabled. The text scrolls with keys (`Up`/`Down`, `PageUp`/`PageDown`, `Ctrl+Home`/`Ctrl+End`) and the mouse wheel and starts at the beginning by default; a single prompt is not numbered; when not all lines fit the window, a scrollbar is shown on the right (track `│`, thumb `┃`), otherwise there is no scrollbar. The same prompt panel works on the main tab: in normal input mode the editor bottom rule stays plain (the assigned `app.subagent.prompt` hint, `─ expand Alt+Down ─…` by default, appears only while the agent is working, and `Alt+Down` or clicking the lower rule is a hidden easter egg); expanded, it replaces the editor with `─ prompt ─…` / prompt history / `─ hide Alt+Down ─…` (the assigned combination hint on the `hide` rule is always shown) keeping the draft; it lists all user prompts sent to the model in the current session in chronological order (including those restored from the session file), marked with `> ` and numbered `--- N ---` when there is more than one prompt; scrolling (`Up`/`Down`, `PageUp`/`PageDown`, `Ctrl+Home`/`Ctrl+End`, mouse wheel) goes from the start of the chat through the whole history (the `│`/`┃` scrollbar on the right appears only when not all prompts fit the window), toggled with `Alt+Down` or by clicking the lower rule, and the state resets on `/new`, `/resume`, `/import`, `/fork`, `/tree`. Finished subagent tabs can be closed with `Alt+W`
 (`app.subagent.close`): on a subagent tab it closes that tab and returns to
 main, on main it closes all finished tabs; a running subagent tab is not
 closed. The full observation footer shows the `Alt+W:close` hint; clicking
@@ -947,7 +948,7 @@ by the list for the duration of the selection (`REQ-TUI-031`).
   subagents of the turn; with no subagents it is `subagents> ` plus the
   `no subagents` row;
 - hint `select subagent (type number or 0 cancel):`;
-- items in a fixed order: `<id> <role>  <status>  <step:N/M>  <time>  <rate>tok/s  RXtok:<out>  TXtok:<in>  TX:<..>  RX:<..>  cost:<..>  tool:<name>  depth:<d>`
+- items in a fixed order: `<id> <role> <status> step:N/M <time> <rate>tok/s ↑<in> ↓<out> TX:<..> RX:<..> <cost> tool:<name> depth:<d>`
   (optional parts are omitted when there is no value; status `closed` is a
   closed history entry, see above); the list refreshes
   live, the selected item is marked `→`, and the selection stays on the
@@ -1131,33 +1132,136 @@ writing, and `TAB` completion lists the same values (never the verbs `get`
 and `set`).
 
 In raw mode, while an LLM request is running, the status line shows a spinner
-and `Working` (like pi) with current-iteration `RXtok:`/`TXtok:` human
-token counters (`K`/`M`) and `TX:`/`RX:` human-readable byte counters
-(`B`/`K`/`M`, 1024-based, two decimal places, no space after `:` or before
-the suffix; reset for every request/iteration); while tokens stream, the
+and `Working` (like pi) with cumulative session counters `↑`/`↓` (total input
+and output tokens, including subagent usage; human `K`/`M`) and `TX:`/`RX:`
+(cumulative request/response human-readable bytes, `B`/`K`/`M`, 1024-based,
+two decimal places, no space after `:` or before the suffix; not reset per
+request/iteration and updated as usage arrives); while tokens stream, the
 current output rate is shown after `Working` as `<rate>tok/s` (one decimal,
 for example `12.3tok/s`) from a sliding window `tps-window-seconds` (1..60,
 default 5; `we config tps-window-seconds 5`, `/config tps-window-seconds 5`),
-in both full and compact footers; cumulative session totals
-stay in the footer using the same labels and human format; typing continues (Enter queues a message)
-and Esc aborts. In the full footer (80x24+) the first line shows
-`dir:`/`git:`/`model:`/`ctx:`: the context fill (`ctx:<used>%/<total>`) is
-always visible in the same place — right after `model:` — in every state
-(input, working, picker, approval); while the model works, `ctx:` updates as
-token usage arrives (the fill is the last request's context, not a sum over
-the steps of a run), and after the turn completes it is computed from the
-saved history; while the model works, `cost:` is shown
-after `ctx:` only when a tariff is configured and the whole line with the
-field fits the terminal width (otherwise the field is omitted and not
+in both full and compact footers; the same cumulative session totals
+stay in the footer using the same notation (`↑`/`↓`) and human format; typing continues (Enter queues a message)
+and Esc aborts. In the full footer (80x24+) the first line shows the path,
+the branch in parentheses (only inside a git repository; outside a repository no parentheses and no branch are shown), the model, and the context
+fill (`<used>%/<total>`) — these values are self-describing and shown without
+`dir:`/`git:`/`model:`/`ctx:` labels. The context fill is always visible in
+the same place — right after the model — in every state
+(input, working, picker, approval); while the model works, the context value
+updates as token usage arrives (the fill is the last request's context, not
+a sum over the steps of a run), and after the turn completes it is computed
+from the saved history; while the model works, the cost value (`$X.XXXX`/
+currency, without a `cost:` label) is shown
+after the context only when a tariff is configured and the whole line with
+the field fits the terminal width (otherwise the field is omitted and not
 wrapped).
 The second line while working is the spinner + `Working`/`Retrying`, optional
-`tok/s`, then `RXtok:`/`TXtok:`/`TX:`/`RX:` and `[Esc abort]`; in input mode
-it is `sess:`/`RXtok:`/`TXtok:`, optional `TX:`/`RX:` for traffic,
-`cost:` with a tariff, then `mode:`/`think:`/`rules:`. The compact footer is
-one line: while working `Working`/`Retrying` + `tok/s` + `RXtok:`/`TXtok:`
-(no `model:`/`cost:`), in input mode shortened `dir:`/`model:` plus extra
-fields as width allows; `ctx:` is appended to the end of the line in every
+`tok/s`, then `↑<in> ↓<out> TX:<..> RX:<..>` (cumulative session counters) and `[Esc abort]`; in input mode
+it is `sess:`, `↑<in>`, `↓<out>`, optional `TX:`/`RX:` for traffic,
+the cost value with a tariff, then `<mode>` (canonical `chat`, `ask`,
+`accept-edits`, `full-access`, without a `mode:` label), `think:`, `rules:`.
+Fields are separated by one space. The compact footer is
+one line: while working `Working`/`Retrying` + `tok/s` + `↑<in> ↓<out>`
+(no path/model/cost), in input mode shortened path and model (without
+provider) plus extra fields as width allows (short modes: `accept`/`full`);
+the context fill is appended to the end of the line in every
 state when it fits the width.
+### Footer parameters
+
+The TUI footer shows session and agent state. The full footer (80x24 and
+larger) has two lines, the compact footer (<80 columns or <24 rows) has one;
+on a subagent tab the main footer is replaced by the observation footer (two
+lines in the full layout, one in the compact layout). Fields are separated by
+one space; self-describing values are shown without `dir:`, `git:`, `model:`,
+`ctx:`, `cost:` or `mode:` labels, and `↑`/`↓` mean input/output tokens. In
+plain/`NO_COLOR` mode values remain readable without color.
+
+**Full footer line 1** (input, working, picker, approval, redaction):
+- `path` — current working directory: inside `$HOME` shortened to `~` /
+  `~/...`, outside home shown as the full absolute path;
+- `(branch)` — the git branch in parentheses right after the path; absent
+  outside a git repository (detached HEAD is `detached@<sha>`);
+- `model` — `provider/model` or `not configured` (warning until setup
+  completes); no `model:` label;
+- `<used>%/<total>` — context fill of the latest request, right after the
+  model in every state; `total` is the model `context-window` (fallback
+  `128K`), `K`/`M` multipliers; updated by `usage` events while working and
+  computed from saved history after the turn; no `ctx:` label;
+- `<cost>` — while working (busy/`Retrying`) only, only with a configured
+  tariff and if the whole line fits the terminal width: `$X.XXXX` for USD or
+  `X.XXXXCUR` for another currency; no `cost:` label, may show an estimate
+  before exact usage, and is not duplicated on line 2;
+- `redaction:<policy>(<scope>)` — indicator when the effective policy is not
+  `ask` (`warning`, when it fits).
+
+**Full footer line 2, input mode (not busy):**
+- `sess:<short>` — session id/name, or `memory` for an in-memory session;
+- `↑<in>` `↓<out>` — **total session tokens**: total input and output tokens
+  (human `K`/`M`, including subagent usage folded by core into the parent
+  usage; not a single step; updated as `usage` arrives and not reset per
+  request/iteration);
+- `TX:<bytes>` `RX:<bytes>` — total LLM request/response bytes (`B`/`K`/`M`/…,
+  1024-based, two decimals), shown only when traffic exists;
+- `<cost>` — with a configured tariff (`$X.XXXX`/`X.XXXXCUR`), no label;
+- `<mode>` — canonical `chat`, `ask`, `accept-edits`, `full-access` without a
+  `mode:` label; colored by mode;
+- `think:<level>` — thinking level (`muted` for empty/`off`);
+- `rules:<N>` — active permission rules count (`success` at 0, `warning` at
+  >0);
+- `sub:<N>` — when active subagents exist for the current turn and the field
+  fits.
+
+**Full footer line 2, working (busy/`Retrying`):**
+- spinner and `Working`; on retry — `Retrying (i/n) in Ns... (Esc to
+  cancel)`;
+- `<rate>tok/s` — when an estimate exists in the `tps-window-seconds` window
+  (one decimal, `12.3tok/s`);
+- `↑<in>` `↓<out>` — the same **total session tokens** as in input mode
+  (including subagents), not per-step counters;
+- `TX:<bytes>` `RX:<bytes>` — total request/response bytes;
+- `sub:<running>/<total>` — when active subagents exist and the field fits;
+- `[Esc abort]` — abort; cost is not duplicated here.
+
+**Compact footer** (<80 columns or <24 rows, one line):
+- input: shortened `path` (`…/base` or `base` when space is short) and
+  `model` without provider; with `rows>=10` extra fields in order: short mode
+  (`accept` for `accept-edits`, `full` for `full-access`, otherwise
+  `chat`/`ask`) from 50 columns, `think:` from 58, `sess:` from 66, cost from
+  80 (with a tariff and if it fits);
+- busy: spinner + `Working`/`Retrying`, optional `tok/s`, `↑<in> ↓<out>`
+  (total session tokens); no path/model/cost/`[Esc abort]`;
+- picker/approval/redaction: action hint;
+- `<used>%/<total>` (context fill) is appended at the end of the line in
+  every state when it fits; fields beyond the width are dropped
+  (fit-or-drop), the line never exceeds the terminal width.
+
+**Subagent observation footer** (subagent tab; full — two lines, compact —
+one):
+- line 1: `sub:<id> role:<role> <model> <used>%/<total> status:<status>
+  [step:<N>/<M>] [time:<M:SS|H:MM:SS>]`; context comes right after the model
+  and is always present; model and context have no `model:`/`ctx:` labels;
+  when space is short, fields drop from the end in order `time:`, then
+  `step:`, then `role:`; the model is truncated with `…`; statuses
+  `running`/`done`/`error`/`timeout`/`aborted`/`closed` use semantic colors;
+- line 2: `[<rate>tok/s] ↑<in> ↓<out> [TX:<bytes> RX:<bytes>] [<cost>]
+  read-only Esc:back Tab:next Alt+W:close`; optional fields (rate, bytes,
+  cost) are added by width; the hint is always present; clicking
+  `Alt+W:close` closes the tab; `↑`/`↓` are total tokens of the subagent run
+  (not a single step);
+- compact: `sub:<id> <role> <status> <used>%/<total> [<rate>tok/s]
+  [↑<in> ↓<out>]`; context is always after status; metrics drop from the end
+  (`↓`, then `↑`, then rate), no hint.
+
+**Subagents picker** (one line per item, truncated with `…`):
+`<id> <role> <status> step:N/M <time> [<rate>tok/s] ↑<in> ↓<out>
+[TX:<bytes> RX:<bytes>] [<cost>] [tool:<name>] [depth:<d>]`; tokens and bytes
+are totals for that subagent; optional parts are omitted when absent.
+
+**Uniform metric order:** `<rate>tok/s` → `↑<in>` → `↓<out>` → `TX:` → `RX:`
+→ `<cost>` across all surfaces (busy line, compact footer, observation,
+picker); missing or non-fitting fields are dropped without changing the
+order.
+
 If the model returns a tool call as text in a `<tool_calls>...</tool_calls>`
 envelope instead of a structured `tool_use`, core recovers those calls and
 runs them through the normal permission/limit checks; a malformed or
@@ -1271,10 +1375,11 @@ Ctrl+Up/Down scroll smoothly by the `scroll-lines` step (1..8, default 2;
 local models — `power-watts`, `energy-price-kwh` and
 `energy-j-per-token` (`we models energy`, `we models calibrate`, TUI
 `/models energy`/`calibrate`; J/token takes precedence over power × duration). The footer
-`cost:` field is shown **only when a tariff is configured in model
-settings** (`cost:$...`); without a tariff it is omitted. JSON/RPC `usage` includes `cost`, `cost_known`, `currency`,
+cost field is shown **only when a tariff is configured in model
+settings** (`$...`/currency, without a `cost:` label); without a tariff it is omitted. JSON/RPC `usage` includes `cost`, `cost_known`, `currency`,
 `energy_kwh`, `duration_ms`. Context is shown as
-`ctx:<used>%/<total>` with `K`/`M` multipliers (for example `12.5%/128K`);
+`<used>%/<total>` with `K`/`M` multipliers (for example `12.5%/128K`,
+without a `ctx:` label);
 `total` is the model `context-window`, or `128K` as a documented fallback
 when it is not configured, so the fill percentage is always shown.
 
@@ -1286,8 +1391,8 @@ The startup greeting consists of five blocks separated by blank lines:
 (5) `[Skill]` (SKILL.md). Sections show `user`/`project`/`global` scope or
 `none` (no file contents or secrets); `quiet-startup: false|true|header`
 hides the greeting (`header` keeps only the version line). The two bottom
-footer lines show directory/git/model and
-session/context/`RXtok:`/`TXtok:`/`TX:`/`RX:`/cost/mode/thinking/rules (mode/theme live in
+footer lines show directory/branch/model and
+session/context/`↑`/`↓`/`TX:`/`RX:`/cost/mode/thinking/rules (mode/theme live in
 `/config permission-mode`/`/config theme`, bindings in `/keys list`); footer values are colored with the active
 theme's semantic colors, and the editor rules use the contrast `rule`
 color.
