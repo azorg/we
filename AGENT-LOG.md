@@ -263,6 +263,31 @@
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
 
+## 2026-12-23 (AI-ассистент) <lua-websocket> — проект ADR-0063: WebSocket Lua, request_id и очередь журналов
+
+- Основание: «ADR принят. Продолжай»; наработки `cnet/conn/link/scheme/ws`.
+  ADR-0063 — проект на согласовании (`D-195`).
+- `go.mod`: `github.com/coder/websocket` v1.8.15 (ISC, pure Go; тот же
+  транспорт, что в cnet ws; адаптированы Dial/Accept, read limit, TLS/закрытие).
+- Клиент `we.ws.connect` (`pkg/ext/lua_ws.go`): `permissions.net`/`net-ask`,
+  `headers`/`subprotocols`/`timeout_ms`/`max_bytes`/`tls`; `send`/`receive`/
+  `close`/`subprotocol`; прокси/offline; закрытие при `Shutdown`/`Close`/`Reload`.
+- Сервер: `we.http.serve` `ws`-маршруты (`/path` → `fn(event, conn, payload)`:
+  `open`/`message`/`close`), Bearer, TLS, лимит 1 МиБ, 405/404, закрытие при
+  остановке; `receive` на сервере недоступна.
+- `request_id` (`req-<hex>`, `X-Request-ID`) и `route` в `req.*`, `ctx.*`,
+  `we.logger.*`; внутренние `_we_*` перезаписываются рантаймом и не
+  подделываются; хост пишет их верхнеуровневыми полями.
+- `extLogSink`: ограниченная очередь 256 без Lua-объектов, non-blocking
+  переполнение в `dropped`, worker, докачка до 2 с при cleanup.
+- Документация: ADR-0063/README, `pkg/EXTERNAL.md`, `SPEC-D` `REQ-EXT-066`,
+  `SPEC-Q` `AC-EXT-18`, `TRACE-MAP`/`TRACE`, manual RU/EN, `ROADMAP`, план
+  0101, `D-195`, `STATE`.
+- Проверки: `TestLuaWebSocketServer`, `TestLuaWebSocketClient`,
+  `TestHostWSDialAndNetAsk`, `TestHostWSDialTLSAndLimits`,
+  `TestExtensionLogSinkQueueDeliversRequestFields`, `TestLuaHTTPServe` PASS.
+- Остаток: WebSocket-сжатие, серверные subprotocols, постоянный allowlist.
+  Push не выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua-http-client-approve> — ADR-0062 утверждён (D-194)
 
 - Автор утвердил ADR-0062 («ADR принят. Продолжай»): опции HTTP(S)-клиента

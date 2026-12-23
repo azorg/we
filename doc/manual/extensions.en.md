@@ -480,7 +480,10 @@ Field precedence: built-in values → manifest `logger` hints (`level` only
 Only the user enables `debug`/`trace`/`flood`, changes rotation or disables
 output; `max-total-mb` applies to all of `~/.we/logs`. Without `logger.yaml`
 the core logs to `stderr` as before, and `WE_LOG_FILE` replaces it with a file.
-For a server, log a route template instead of the actual path.
+HTTP/WebSocket handlers get `ctx.request_id`, `ctx.route` and `X-Request-ID`
+(`req-<hex>`); `we.logger.*` adds trusted `request_id` and `route` (path
+template). Extension logs use a bounded queue (256), drop excess records and
+drain for up to 2 s on unload.
 
 #### Model routing
 
@@ -599,6 +602,40 @@ local srv = we.http.serve({
   },
 })
 local base = srv:url()
+```
+
+#### WebSocket
+
+Client: `we.ws.connect(url, opts?)` for `ws://`/`wss://` (`permissions.net`/
+`net-ask` like `net.request`). Options: `headers`, `subprotocols` (up to 16),
+`timeout_ms`, `max_bytes` (1..1 MiB, default 1 MiB), `tls={insecure?,
+server_name?, ca?, cert?, key?}` (only `wss`). Connection methods (colon
+syntax): `send(data, {binary?})`, `receive({timeout_ms?})` → `{type="text"|
+"binary", data}`, `close(code?, reason?)` (default 1000, reason ≤123 bytes),
+`subprotocol()`. Runtime unload closes active connections.
+
+Server: add `ws = {["/path"] = function(event, conn, payload)}` to
+`we.http.serve` (up to 64 paths, no HTTP route conflict; `permissions.listen`,
+`token` and `tls` apply). Events: `open` (payload is the request fields),
+`message` (`payload.type`/`payload.data`), `close` (`payload.code`/
+`payload.reason`). `conn` provides `send`, `close`, `subprotocol`; `receive` is
+unavailable on the server. The message limit is 1 MiB; a handler error closes
+the connection with code 1011.
+
+```lua
+local conn = we.ws.connect("wss://api.example/ws", {subprotocols = {"chat"}, timeout_ms = 2000})
+conn:send("ping")
+local msg = conn:receive({timeout_ms = 1000})
+conn:close(1000, "bye")
+
+local srv = we.http.serve({
+  token = "tok",
+  ws = {
+    ["/ws"] = function(event, ws, payload)
+      if event == "message" then ws:send(payload.data) end
+    end,
+  },
+})
 ```
 
 #### Lua coding standard

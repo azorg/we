@@ -4,8 +4,10 @@ package ext
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/subtle"
 	"crypto/tls"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -15,8 +17,10 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/coder/websocket"
 	lua "github.com/yuin/gopher-lua"
 )
 
@@ -31,7 +35,19 @@ const (
 	httpIdleTimeout      = 30 * time.Second
 	httpMaxHeaderBytes   = 64 << 10
 	httpStopTimeout      = 2 * time.Second
+	httpMaxWSRoutes      = 64
+	httpWSMessageBytes   = 1 << 20
 )
+
+var httpRequestSeq atomic.Uint64
+
+func newHTTPRequestID() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err == nil {
+		return "req-" + hex.EncodeToString(b[:])
+	}
+	return fmt.Sprintf("req-%x-%x", time.Now().UnixNano(), httpRequestSeq.Add(1))
+}
 
 type luaHTTPServer struct {
 	rt     *LuaRuntime
@@ -46,7 +62,13 @@ type luaHTTPServer struct {
 
 	routes    map[string]lua.LValue // "METHOD\x00/path" -> handler
 	anyRoutes map[string]lua.LValue // "/path" -> ANY handler
+	wsRoutes  map[string]lua.LValue // "/path" -> websocket handler
 	paths     map[string]map[string]bool
+
+	ctx     context.Context
+	cancel  context.CancelFunc
+	wsMu    sync.Mutex
+	wsConns map[*luaWSSession]struct{}
 }
 
 func (hs *luaHTTPServer) stop(graceful bool) {
@@ -57,6 +79,19 @@ func (hs *luaHTTPServer) stop(graceful bool) {
 	}
 	hs.stopped = true
 	hs.mu.Unlock()
+	if hs.cancel != nil {
+		hs.cancel()
+	}
+	hs.wsMu.Lock()
+	conns := make([]*luaWSSession, 0, len(hs.wsConns))
+	for c := range hs.wsConns {
+		conns = append(conns, c)
+	}
+	hs.wsConns = map[*luaWSSession]struct{}{}
+	hs.wsMu.Unlock()
+	for _, c := range conns {
+		c.closeNow()
+	}
 	if graceful {
 		ctx, cancel := context.WithTimeout(context.Background(), httpStopTimeout)
 		_ = hs.srv.Shutdown(ctx)
@@ -265,66 +300,102 @@ func (r *LuaRuntime) httpServe(L *lua.LState) int {
 		}
 		token = string(s)
 	}
-	routesTable, ok := opts.RawGetString("routes").(*lua.LTable)
-	if !ok || opts.RawGetString("routes") == lua.LNil {
-		L.RaiseError("http.serve: routes table is required")
-		return 0
-	}
+	routesTable, routesOK := opts.RawGetString("routes").(*lua.LTable)
+	wsTable, wsOK := opts.RawGetString("ws").(*lua.LTable)
 	hs := &luaHTTPServer{
 		rt: r, scheme: "http", token: token,
 		routes: map[string]lua.LValue{}, anyRoutes: map[string]lua.LValue{},
-		paths: map[string]map[string]bool{},
+		wsRoutes: map[string]lua.LValue{}, paths: map[string]map[string]bool{},
+		wsConns: map[*luaWSSession]struct{}{},
 	}
 	count := 0
+	wsCount := 0
 	var routeErr string
-	routesTable.ForEach(func(k, v lua.LValue) {
-		if routeErr != "" {
-			return
-		}
-		ks, ok := k.(lua.LString)
-		if !ok {
-			routeErr = "route key must be a string"
-			return
-		}
-		if _, ok := v.(*lua.LFunction); !ok {
-			routeErr = "route handler must be a function"
-			return
-		}
-		method, path, err := parseHTTPRoute(string(ks))
-		if err != nil {
-			routeErr = err.Error()
-			return
-		}
-		count++
-		if count > httpMaxRoutes {
-			routeErr = "too many routes"
-			return
-		}
-		if method == "ANY" {
-			if _, exists := hs.anyRoutes[path]; exists {
-				routeErr = "duplicate route"
+	if routesOK {
+		routesTable.ForEach(func(k, v lua.LValue) {
+			if routeErr != "" {
 				return
 			}
-			hs.anyRoutes[path] = v
-		} else {
-			key := method + "\x00" + path
-			if _, exists := hs.routes[key]; exists {
-				routeErr = "duplicate route"
+			ks, ok := k.(lua.LString)
+			if !ok {
+				routeErr = "route key must be a string"
 				return
 			}
-			hs.routes[key] = v
-		}
-		if hs.paths[path] == nil {
-			hs.paths[path] = map[string]bool{}
-		}
-		hs.paths[path][method] = true
-	})
+			if _, ok := v.(*lua.LFunction); !ok {
+				routeErr = "route handler must be a function"
+				return
+			}
+			method, path, err := parseHTTPRoute(string(ks))
+			if err != nil {
+				routeErr = err.Error()
+				return
+			}
+			count++
+			if count > httpMaxRoutes {
+				routeErr = "too many routes"
+				return
+			}
+			if method == "ANY" {
+				if _, exists := hs.anyRoutes[path]; exists {
+					routeErr = "duplicate route"
+					return
+				}
+				hs.anyRoutes[path] = v
+			} else {
+				key := method + "\x00" + path
+				if _, exists := hs.routes[key]; exists {
+					routeErr = "duplicate route"
+					return
+				}
+				hs.routes[key] = v
+			}
+			if hs.paths[path] == nil {
+				hs.paths[path] = map[string]bool{}
+			}
+			hs.paths[path][method] = true
+		})
+	}
+	if wsOK {
+		wsTable.ForEach(func(k, v lua.LValue) {
+			if routeErr != "" {
+				return
+			}
+			ks, ok := k.(lua.LString)
+			if !ok {
+				routeErr = "ws route key must be a string"
+				return
+			}
+			if _, ok := v.(*lua.LFunction); !ok {
+				routeErr = "ws handler must be a function"
+				return
+			}
+			path := strings.TrimSpace(string(ks))
+			if !strings.HasPrefix(path, "/") || len(path) > 1024 || strings.ContainsAny(path, "?#\r\n\t ") {
+				routeErr = "ws route path must start with '/' and contain no query or whitespace"
+				return
+			}
+			if _, exists := hs.wsRoutes[path]; exists {
+				routeErr = "duplicate ws route"
+				return
+			}
+			if _, exists := hs.paths[path]; exists {
+				routeErr = "ws route conflicts with HTTP route"
+				return
+			}
+			wsCount++
+			if wsCount > httpMaxWSRoutes {
+				routeErr = "too many ws routes"
+				return
+			}
+			hs.wsRoutes[path] = v
+		})
+	}
 	if routeErr != "" {
 		L.RaiseError("http.serve: %s", routeErr)
 		return 0
 	}
-	if count == 0 {
-		L.RaiseError("http.serve: at least one route is required")
+	if count == 0 && wsCount == 0 {
+		L.RaiseError("http.serve: at least one route or ws route is required")
 		return 0
 	}
 	var tlsConfig *tls.Config
@@ -358,6 +429,7 @@ func (r *LuaRuntime) httpServe(L *lua.LState) int {
 	if tlsConfig != nil {
 		hs.ln = tls.NewListener(ln, tlsConfig)
 	}
+	hs.ctx, hs.cancel = context.WithCancel(context.Background())
 	hs.srv = &http.Server{
 		Handler:           hs,
 		ReadHeaderTimeout: httpReadHeader,
@@ -404,6 +476,8 @@ func (r *LuaRuntime) httpServe(L *lua.LState) int {
 }
 
 func (hs *luaHTTPServer) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	requestID := newHTTPRequestID()
+	w.Header().Set("X-Request-ID", requestID)
 	if hs.token != "" {
 		provided := req.Header.Get("Authorization")
 		expected := "Bearer " + hs.token
@@ -412,6 +486,15 @@ func (hs *luaHTTPServer) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 			http.Error(w, "unauthorized", http.StatusUnauthorized)
 			return
 		}
+	}
+	if wsHandler, ok := hs.wsRoutes[req.URL.Path]; ok {
+		if req.Method != http.MethodGet {
+			w.Header().Set("Allow", "GET")
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		hs.serveWebSocket(w, req, wsHandler, requestID, req.URL.Path)
+		return
 	}
 	handler, allow := hs.match(req.Method, req.URL.Path)
 	if handler == nil {
@@ -445,9 +528,14 @@ func (hs *luaHTTPServer) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	}
+	oldRequestID, oldRoute := hs.rt.requestID, hs.rt.route
+	hs.rt.requestID, hs.rt.route = requestID, req.URL.Path
+	defer func() { hs.rt.requestID, hs.rt.route = oldRequestID, oldRoute }()
 	hs.rt.updateCallContext()
 	L := hs.rt.L
 	reqTable := L.NewTable()
+	reqTable.RawSetString("request_id", lua.LString(requestID))
+	reqTable.RawSetString("route", lua.LString(req.URL.Path))
 	reqTable.RawSetString("method", lua.LString(req.Method))
 	reqTable.RawSetString("path", lua.LString(req.URL.Path))
 	reqTable.RawSetString("query", lua.LString(req.URL.RawQuery))
@@ -474,6 +562,124 @@ func (hs *luaHTTPServer) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	if req.Method != http.MethodHead {
 		if _, err := io.WriteString(w, respBody); err != nil {
 			// Response headers are already sent; the client is gone.
+			return
+		}
+	}
+}
+
+type luaWSAdapter struct {
+	c *websocket.Conn
+}
+
+func (a luaWSAdapter) Read(ctx context.Context) (bool, []byte, error) {
+	typ, data, err := a.c.Read(ctx)
+	return typ == websocket.MessageText, data, err
+}
+
+func (a luaWSAdapter) Write(ctx context.Context, text bool, data []byte) error {
+	typ := websocket.MessageBinary
+	if text {
+		typ = websocket.MessageText
+	}
+	return a.c.Write(ctx, typ, data)
+}
+
+func (a luaWSAdapter) Close(code int, reason string) error {
+	return a.c.Close(websocket.StatusCode(code), reason)
+}
+
+func (a luaWSAdapter) CloseNow() error { return a.c.CloseNow() }
+
+func (a luaWSAdapter) Subprotocol() string { return a.c.Subprotocol() }
+
+func wsRequestPayload(req *http.Request, requestID, route string) map[string]any {
+	headers := make(map[string]any, len(req.Header))
+	for name, values := range req.Header {
+		headers[strings.ToLower(name)] = strings.Join(values, ", ")
+	}
+	return map[string]any{
+		"method": req.Method, "path": req.URL.Path, "query": req.URL.RawQuery,
+		"headers": headers, "request_id": requestID, "route": route,
+	}
+}
+
+func (hs *luaHTTPServer) wsCallEvent(event string, handler lua.LValue, session *luaWSSession, connTable *lua.LTable, payload map[string]any) error {
+	r := hs.rt
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.L == nil {
+		return errors.New("runtime closed")
+	}
+	oldRequestID, oldRoute := r.requestID, r.route
+	r.requestID, r.route = session.requestID, session.route
+	defer func() { r.requestID, r.route = oldRequestID, oldRoute }()
+	r.updateCallContext()
+	var p lua.LValue = lua.LNil
+	if payload != nil {
+		p = goToLua(r.L, payload, 0)
+	}
+	timeout := r.opts.Timeout
+	if timeout <= 0 {
+		timeout = DefaultTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	_, err := r.callFunction(ctx, handler, []lua.LValue{lua.LString(event), connTable, p}, 0)
+	return err
+}
+
+func (hs *luaHTTPServer) serveWebSocket(w http.ResponseWriter, req *http.Request, handler lua.LValue, requestID, route string) {
+	wsConn, err := websocket.Accept(w, req, nil)
+	if err != nil {
+		return
+	}
+	wsConn.SetReadLimit(httpWSMessageBytes)
+	session := &luaWSSession{
+		rt: hs.rt, conn: luaWSAdapter{c: wsConn}, maxBytes: httpWSMessageBytes,
+		requestID: requestID, route: route,
+	}
+	hs.wsMu.Lock()
+	if hs.stopped {
+		hs.wsMu.Unlock()
+		_ = wsConn.CloseNow()
+		return
+	}
+	if hs.wsConns == nil {
+		hs.wsConns = map[*luaWSSession]struct{}{}
+	}
+	hs.wsConns[session] = struct{}{}
+	hs.wsMu.Unlock()
+	defer func() {
+		hs.wsMu.Lock()
+		delete(hs.wsConns, session)
+		hs.wsMu.Unlock()
+		_ = wsConn.CloseNow()
+	}()
+	connTable := session.table(false)
+	if err := hs.wsCallEvent("open", handler, session, connTable, wsRequestPayload(req, requestID, route)); err != nil {
+		_ = wsConn.Close(websocket.StatusInternalError, "handler error")
+		return
+	}
+	for {
+		typ, data, err := wsConn.Read(hs.ctx)
+		if err != nil {
+			code := int(websocket.CloseStatus(err))
+			if code < 1000 || code > 4999 {
+				code = 1006
+			}
+			if hs.ctx.Err() != nil {
+				code = int(websocket.StatusGoingAway)
+			}
+			_ = hs.wsCallEvent("close", handler, session, connTable, map[string]any{"code": code, "reason": ""})
+			return
+		}
+		msgType := "binary"
+		if typ == websocket.MessageText {
+			msgType = "text"
+		}
+		if err := hs.wsCallEvent("message", handler, session, connTable, map[string]any{"type": msgType, "data": string(data)}); err != nil {
+			_ = wsConn.Close(websocket.StatusInternalError, "handler error")
+			_ = hs.wsCallEvent("close", handler, session, connTable, map[string]any{"code": int(websocket.StatusInternalError), "reason": "handler error"})
 			return
 		}
 	}

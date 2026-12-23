@@ -38,6 +38,9 @@ function invoke(name, args)
         ["POST /hook"] = function(req) return {status = 201, body = req.body} end,
         ["GET /error"] = function(req) error("private detail") end,
         ["GET /bad-response"] = function(req) return "nope" end,
+        ["GET /id"] = function(req)
+          return {status = 200, body = req.request_id .. "|" .. req.route .. "|" .. ctx.request_id .. "|" .. ctx.route}
+        end,
       },
     })
     return {url = server:url(), port = server:port()}
@@ -112,6 +115,13 @@ func TestLuaHTTPServe(t *testing.T) {
 	}
 	if resp, _ := do("GET", "/bad-response", "s3cret", "", nil); resp.StatusCode != http.StatusInternalServerError {
 		t.Fatalf("bad response status = %d", resp.StatusCode)
+	}
+	resp, body = do("GET", "/id?x=1", "s3cret", "", nil)
+	id := resp.Header.Get("X-Request-ID")
+	parts := strings.Split(body, "|")
+	if resp.StatusCode != 200 || !strings.HasPrefix(id, "req-") || len(parts) != 4 ||
+		parts[0] != id || parts[1] != "/id" || parts[2] != id || parts[3] != "/id" {
+		t.Fatalf("request id response = %d header=%q body=%q", resp.StatusCode, id, body)
 	}
 	if resp, _ := do("POST", "/hook", "s3cret", strings.Repeat("x", httpMaxRequestBytes+1), nil); resp.StatusCode != http.StatusRequestEntityTooLarge {
 		t.Fatalf("oversized body status = %d", resp.StatusCode)

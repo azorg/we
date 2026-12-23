@@ -480,7 +480,11 @@ extensions:
 `overrides`. Только пользователь включает `debug`/`trace`/`flood`, меняет
 ротацию и отключает вывод; `max-total-mb` действует на весь `~/.we/logs`.
 Без `logger.yaml` ядро пишет в `stderr` как прежде, а `WE_LOG_FILE` заменяет
-его файлом. Для сервера используйте шаблон маршрута вместо фактического пути.
+его файлом. Для HTTP/WebSocket запросов обработчики получают `ctx.request_id`,
+`ctx.route` и `X-Request-ID` (`req-<hex>`); `we.logger.*` автоматически
+добавляет доверенные поля `request_id` и `route` (шаблон пути). Записи
+буферизуются в ограниченной очереди (256), лишние отбрасываются, при
+выгрузке очередь докачивается до 2 с.
 
 #### Модель и маршрутизация
 
@@ -598,6 +602,41 @@ local srv = we.http.serve({
   },
 })
 local base = srv:url()
+```
+
+#### WebSocket
+
+Клиент: `we.ws.connect(url, opts?)` для `ws://`/`wss://` (права
+`permissions.net`/`net-ask` как у `net.request`). Опции: `headers`,
+`subprotocols` (до 16), `timeout_ms`, `max_bytes` (1..1 МиБ, по умолчанию
+1 МиБ), `tls={insecure?, server_name?, ca?, cert?, key?}` (только `wss`).
+Объект соединения (методы через `:`): `send(data, {binary?})`,
+`receive({timeout_ms?})` → `{type="text"|"binary", data}`, `close(code?,
+reason?)` (по умолчанию 1000; reason до 123 байт), `subprotocol()`. При
+выгрузке расширения соединения закрываются.
+
+Сервер: в `we.http.serve` добавьте `ws = {["/path"] = function(event, conn,
+payload)}` (до 64 путей, без конфликта с HTTP-маршрутом; действуют
+`permissions.listen`, `token` и `tls`). События: `open` (payload — поля
+запроса), `message` (`payload.type`/`payload.data`), `close` (`payload.code`/
+`payload.reason`). У `conn` есть `send`, `close`, `subprotocol`; `receive` на
+сервере недоступна. Лимит сообщения 1 МиБ; ошибка обработчика закрывает
+соединение кодом 1011.
+
+```lua
+local conn = we.ws.connect("wss://api.example/ws", {subprotocols = {"chat"}, timeout_ms = 2000})
+conn:send("ping")
+local msg = conn:receive({timeout_ms = 1000})
+conn:close(1000, "bye")
+
+local srv = we.http.serve({
+  token = "tok",
+  ws = {
+    ["/ws"] = function(event, ws, payload)
+      if event == "message" then ws:send(payload.data) end
+    end,
+  },
+})
 ```
 
 #### Стандарт кодирования Lua

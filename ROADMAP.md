@@ -116,8 +116,11 @@ OAuth-провайдеры).
 - [x] **DONE 2026-12-23** HTTP(S)-клиент Lua: `timeout_ms`, `max_bytes`,
   `encoding=base64`, `body_base64`, `follow_redirects`
   ([ADR-0062](doc/ai/adr/0062-lua-http-client.md), `D-193`, принят `D-194`).
-- [ ] **NOW WebSocket.** WebSocket-клиент и сервер; `request_id` и очередь
-  журналов сервера.
+- [x] **DONE 2026-12-23** WebSocket Lua: `we.ws.connect` (клиент) и
+  `ws`-маршруты `we.http.serve` (сервер), TLS, Bearer, лимиты 1 МиБ;
+  `X-Request-ID`/`ctx.request_id`/`ctx.route`; журнал с `request_id`/`route`
+  и ограниченной очередью 256
+  ([ADR-0063](doc/ai/adr/0063-lua-websocket.md), `D-195`).
 - [x] **DONE 2026-12-23** Наблюдаемость Lua: событие `usage` с расходом и
   стоимостью, `we.ui.clearWidget` ([ADR-0057](doc/ai/adr/0057-lua-usage-widgets.md), `D-179`, принят `D-180`).
 - [x] **DONE 2026-12-23** Сеть Lua: `permissions.net-ask` — подтверждение

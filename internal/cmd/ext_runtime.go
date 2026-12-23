@@ -450,12 +450,16 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 	warnings := append([]string(nil), discoveryWarnings...)
 	var commands []extCommand
 	var runtimes []extToolRuntime
+	var logSinks []*extLogSink
 	var targetOrder []*extRuntimeTarget
 	cleanup := func() {
 		for _, rt := range runtimes {
 			ctx, cancel := context.WithTimeout(context.Background(), DefaultLuaTimeout)
 			_ = rt.Shutdown(ctx)
 			cancel()
+		}
+		for _, sink := range logSinks {
+			sink.Close(extLogDrainTimeout)
 		}
 		host.closeDBs()
 	}
@@ -538,6 +542,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 					warnings = append(warnings, fmt.Sprintf("extension %q logger: %v", m.Name, sinkErr))
 				} else {
 					caps.Log = sink.Log
+					logSinks = append(logSinks, sink)
 				}
 			}
 			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps, SettingsDir: settingsDir})

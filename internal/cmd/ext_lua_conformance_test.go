@@ -131,10 +131,7 @@ providers:
 	if ui.notify != "conformance" || ui.header != "conformance" {
 		t.Errorf("ui notify=%q header=%q", ui.notify, ui.header)
 	}
-	logData, err := os.ReadFile(filepath.Join(agentDir, "logs", "ext", "conformance.log"))
-	if err != nil {
-		t.Fatalf("log file: %v", err)
-	}
+	logData := waitFileContains(t, filepath.Join(agentDir, "logs", "ext", "conformance.log"), "conformance-log")
 	logText := string(logData)
 	if !strings.Contains(logText, "conformance-log") || !strings.Contains(logText, "extension=conformance") {
 		t.Fatalf("log = %q", logText)

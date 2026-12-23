@@ -101,6 +101,11 @@ type LuaCapabilities struct {
 	// Context returns the active session ID and workdir for ctx fields.
 	Context func() (sessionID, workdir string)
 
+	// WSDial dials one WebSocket URL allowed by permissions.net (or
+	// permissions.net-ask via WSDialUnlisted).
+	WSDial         func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
+	WSDialUnlisted func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
+
 	// StorageGet/StorageSet/StorageDelete/StorageList persist per-extension
 	// storage values. List returns keys matching prefix, sorted.
 	StorageGet    func(key string) (any, bool, error)
@@ -143,6 +148,10 @@ type LuaRuntime struct {
 	logs        []string
 	httpMu      sync.Mutex
 	httpServers map[*luaHTTPServer]struct{}
+	wsMu        sync.Mutex
+	wsClients   map[*luaWSSession]struct{}
+	requestID   string
+	route       string
 
 	// Registrations collected through global register* helpers and storage
 	// keeps per-runtime values when no host storage callbacks are configured.
@@ -378,6 +387,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 		eventHandlers: map[string][]lua.LValue{}, storage: map[string]any{},
 		dbHandles: map[string]DBHandle{}, dbTables: map[string]*lua.LTable{},
 		httpServers: map[*luaHTTPServer]struct{}{},
+		wsClients:   map[*luaWSSession]struct{}{},
 	}
 	if err := r.init(context.Background()); err != nil {
 		return nil, err
@@ -495,6 +505,7 @@ func (r *LuaRuntime) installAPI() {
 	configTable := L.NewTable()
 	netTable := L.NewTable()
 	httpTable := L.NewTable()
+	wsTable := L.NewTable()
 	modelTable := L.NewTable()
 	agentTable := L.NewTable()
 	sessionTable := L.NewTable()
@@ -516,6 +527,7 @@ func (r *LuaRuntime) installAPI() {
 		"config":   configTable,
 		"net":      netTable,
 		"http":     httpTable,
+		"ws":       wsTable,
 		"model":    modelTable,
 		"agent":    agentTable,
 		"session":  sessionTable,
@@ -609,6 +621,9 @@ func (r *LuaRuntime) installAPI() {
 
 	setLuaFields(httpTable, map[string]lua.LValue{
 		"serve": L.NewFunction(r.httpServe),
+	})
+	setLuaFields(wsTable, map[string]lua.LValue{
+		"connect": L.NewFunction(r.wsConnect),
 	})
 
 	// Model capability API: requires the model permission.
@@ -1469,6 +1484,8 @@ func (r *LuaRuntime) installAPI() {
 	})
 	ctxTable := L.NewTable()
 	ctxTable.RawSetString("timeout_ms", lua.LNumber(r.opts.Timeout.Milliseconds()))
+	ctxTable.RawSetString("request_id", lua.LString(""))
+	ctxTable.RawSetString("route", lua.LString(""))
 	r.ctxTable = ctxTable
 	r.updateCallContext()
 	L.SetGlobal("json", jsonTable)
@@ -1523,6 +1540,8 @@ func (r *LuaRuntime) updateCallContext() {
 	}
 	r.ctxTable.RawSetString("session_id", lua.LString(sessionID))
 	r.ctxTable.RawSetString("workdir", lua.LString(workdir))
+	r.ctxTable.RawSetString("request_id", lua.LString(r.requestID))
+	r.ctxTable.RawSetString("route", lua.LString(r.route))
 }
 
 func setLuaFields(t *lua.LTable, fields map[string]lua.LValue) {
@@ -2111,6 +2130,7 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error 
 // Reload re-initializes the Lua state and re-runs the entry script.
 func (r *LuaRuntime) Reload(ctx context.Context) error {
 	r.closeHTTPServers(false)
+	r.closeWSClientsNow()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.L != nil {
@@ -2130,6 +2150,7 @@ func (r *LuaRuntime) Logs() []string {
 // Shutdown calls shutdown() if present and closes the Lua state.
 func (r *LuaRuntime) Shutdown(ctx context.Context) error {
 	r.closeHTTPServers(true)
+	r.closeWSClientsNow()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.L == nil {
@@ -2147,6 +2168,7 @@ func (r *LuaRuntime) Shutdown(ctx context.Context) error {
 // Close closes the runtime without invoking shutdown().
 func (r *LuaRuntime) Close() {
 	r.closeHTTPServers(false)
+	r.closeWSClientsNow()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, h := range r.dbHandles {

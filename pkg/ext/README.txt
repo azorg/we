@@ -276,6 +276,11 @@ type LuaCapabilities struct {
 	// Context returns the active session ID and workdir for ctx fields.
 	Context func() (sessionID, workdir string)
 
+	// WSDial dials one WebSocket URL allowed by permissions.net (or
+	// permissions.net-ask via WSDialUnlisted).
+	WSDial         func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
+	WSDialUnlisted func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
+
 	// StorageGet/StorageSet/StorageDelete/StorageList persist per-extension
 	// storage values. List returns keys matching prefix, sorted.
 	StorageGet    func(key string) (any, bool, error)
@@ -565,4 +570,24 @@ type UI interface {
 	Input(ctx context.Context, title, defaultValue string) (string, error)
 }
     UI is the optional UI capability contract exposed to extensions.
+
+type WSConn interface {
+	// Read returns the next message, text=true for UTF-8 text frames.
+	Read(ctx context.Context) (text bool, data []byte, err error)
+
+	// Write sends one text or binary message.
+	Write(ctx context.Context, text bool, data []byte) error
+
+	// Close sends a close frame with code and reason and waits briefly.
+	Close(code int, reason string) error
+
+	// CloseNow closes the transport immediately without a close handshake.
+	CloseNow() error
+
+	// Subprotocol returns the negotiated subprotocol (empty when none).
+	Subprotocol() string
+}
+    WSConn is one open WebSocket connection exposed to Lua client/server
+    wrappers. Implementations are provided by the host for we.ws.connect and by
+    the built-in HTTP server for ws routes.
 

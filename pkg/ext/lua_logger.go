@@ -94,6 +94,14 @@ func (r *LuaRuntime) loggerTable() *lua.LTable {
 					return 0
 				}
 			}
+			delete(fields, "_we_request_id")
+			delete(fields, "_we_route")
+			if r.requestID != "" {
+				fields["_we_request_id"] = r.requestID
+			}
+			if r.route != "" {
+				fields["_we_route"] = r.route
+			}
 			if err := r.opts.Capabilities.Log(lvl, msg, fields); err != nil {
 				L.RaiseError("logger: %v", err)
 				return 0

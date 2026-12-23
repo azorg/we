@@ -2130,3 +2130,12 @@ Bearer-токеном, TLS и лимитами принят.
 `D-194` ПРИНЯТО 2026-12-23 (решение Автора: «ADR принят. Продолжай»).
 ADR-0062 утверждён: `we.net.request` с `timeout_ms`, `max_bytes`,
 `encoding=base64`, `body_base64` и `follow_redirects`.
+
+`D-195` ПРОЕКТ РЕАЛИЗОВАН 2026-12-23 (указание Автора: «ADR принят.
+Продолжай»; наработки cnet ws). ADR-0063: WebSocket Lua (`we.ws.connect`,
+`ws`-маршруты `we.http.serve`, TLS 1.2+, Bearer, лимит 1 МиБ), транспорт
+`github.com/coder/websocket` v1.8.15 (адаптация `cnet/conn/link/scheme/ws`),
+`X-Request-ID`/`ctx.request_id`/`ctx.route`, доверенные поля журнала
+`request_id`/`route` и ограниченная очередь 256 с докачкой до 2 с. Решения:
+`REQ-EXT-066`, `AC-EXT-18`, план 0101. Статус ADR-0063 — проект на
+согласовании.

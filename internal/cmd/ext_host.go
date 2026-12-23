@@ -5,6 +5,8 @@ package cmd
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -21,6 +23,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/coder/websocket"
 
 	"github.com/azorg/we/internal/agent"
 	"github.com/azorg/we/internal/audit"
@@ -253,6 +257,9 @@ func (h *extHost) capabilities(name string, man ext.Manifest, src extToolRuntime
 		NetRequest: func(ctx context.Context, method, rawURL string, opts map[string]any) (any, error) {
 			return h.netRequest(ctx, method, rawURL, opts)
 		},
+		WSDial: func(ctx context.Context, rawURL string, opts map[string]any) (ext.WSConn, error) {
+			return h.wsDial(ctx, rawURL, opts)
+		},
 		ModelComplete: func(ctx context.Context, messages []any, opts map[string]any) (any, error) {
 			return h.modelComplete(ctx, messages, opts)
 		},
@@ -305,6 +312,9 @@ func (h *extHost) capabilities(name string, man ext.Manifest, src extToolRuntime
 	if man.Permissions["net-ask"] == true {
 		caps.NetRequestUnlisted = func(ctx context.Context, method, rawURL string, opts map[string]any) (any, error) {
 			return h.netRequestAsk(ctx, name, method, rawURL, opts)
+		}
+		caps.WSDialUnlisted = func(ctx context.Context, rawURL string, opts map[string]any) (ext.WSConn, error) {
+			return h.wsDialAsk(ctx, name, rawURL, opts)
 		}
 	}
 	if man.Permissions["db"] == true {
@@ -535,37 +545,260 @@ func safeExtRedirect(req *http.Request, via []*http.Request) error {
 
 // netRequestAsk confirms one unlisted host through the interactive UI and
 // remembers the approval for this extension process.
+func (h *extHost) allowDynamicNet(ctx context.Context, extName, api string, u *url.URL) error {
+	host := strings.ToLower(u.Hostname())
+	h.netMu.Lock()
+	allowed := h.netAllowed[extName][host]
+	h.netMu.Unlock()
+	if allowed {
+		return nil
+	}
+	if h.ui == nil {
+		return fmt.Errorf("%s: host %s requires confirmation (no interactive UI)", api, host)
+	}
+	ok, cerr := h.ui.Confirm(ctx, fmt.Sprintf("Allow extension %q to access %s://%s?", extName, u.Scheme, u.Host))
+	if cerr != nil {
+		return fmt.Errorf("%s: confirmation failed: %w", api, cerr)
+	}
+	if !ok {
+		return fmt.Errorf("%s: access to %s denied", api, host)
+	}
+	h.netMu.Lock()
+	if h.netAllowed == nil {
+		h.netAllowed = map[string]map[string]bool{}
+	}
+	if h.netAllowed[extName] == nil {
+		h.netAllowed[extName] = map[string]bool{}
+	}
+	h.netAllowed[extName][host] = true
+	h.netMu.Unlock()
+	return nil
+}
+
 func (h *extHost) netRequestAsk(ctx context.Context, extName, method, rawURL string, opts map[string]any) (any, error) {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return nil, errors.New("net.request: invalid http/https URL")
 	}
-	host := strings.ToLower(u.Hostname())
-	h.netMu.Lock()
-	allowed := h.netAllowed[extName][host]
-	h.netMu.Unlock()
-	if !allowed {
-		if h.ui == nil {
-			return nil, fmt.Errorf("net.request: host %s requires confirmation (no interactive UI)", host)
-		}
-		ok, cerr := h.ui.Confirm(ctx, fmt.Sprintf("Allow extension %q to access %s://%s?", extName, u.Scheme, u.Host))
-		if cerr != nil {
-			return nil, fmt.Errorf("net.request: confirmation failed: %w", cerr)
-		}
-		if !ok {
-			return nil, fmt.Errorf("net.request: access to %s denied", host)
-		}
-		h.netMu.Lock()
-		if h.netAllowed == nil {
-			h.netAllowed = map[string]map[string]bool{}
-		}
-		if h.netAllowed[extName] == nil {
-			h.netAllowed[extName] = map[string]bool{}
-		}
-		h.netAllowed[extName][host] = true
-		h.netMu.Unlock()
+	if err := h.allowDynamicNet(ctx, extName, "net.request", u); err != nil {
+		return nil, err
 	}
 	return h.netRequest(ctx, method, rawURL, opts)
+}
+
+type hostWSConn struct {
+	c *websocket.Conn
+}
+
+func (w hostWSConn) Read(ctx context.Context) (bool, []byte, error) {
+	typ, data, err := w.c.Read(ctx)
+	return typ == websocket.MessageText, data, err
+}
+
+func (w hostWSConn) Write(ctx context.Context, text bool, data []byte) error {
+	typ := websocket.MessageBinary
+	if text {
+		typ = websocket.MessageText
+	}
+	return w.c.Write(ctx, typ, data)
+}
+
+func (w hostWSConn) Close(code int, reason string) error {
+	return w.c.Close(websocket.StatusCode(code), reason)
+}
+
+func (w hostWSConn) CloseNow() error { return w.c.CloseNow() }
+
+func (w hostWSConn) Subprotocol() string { return w.c.Subprotocol() }
+
+func (h *extHost) wsDialAsk(ctx context.Context, extName, rawURL string, opts map[string]any) (ext.WSConn, error) {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u.Hostname() == "" || (u.Scheme != "ws" && u.Scheme != "wss") {
+		return nil, errors.New("ws.connect: invalid ws/wss URL")
+	}
+	if err := h.allowDynamicNet(ctx, extName, "ws.connect", u); err != nil {
+		return nil, err
+	}
+	return h.wsDial(ctx, rawURL, opts)
+}
+
+func (h *extHost) wsDial(ctx context.Context, rawURL string, opts map[string]any) (ext.WSConn, error) {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u.Hostname() == "" || (u.Scheme != "ws" && u.Scheme != "wss") {
+		return nil, errors.New("ws.connect: invalid ws/wss URL")
+	}
+	cfg, _ := h.loadConfig()
+	offline := offlineMode() || cfg.Offline
+	if offline && !isLoopbackHost(u.Hostname()) && !isLoopbackIP(u.Hostname()) {
+		return nil, fmt.Errorf("ws.connect: offline mode blocks %s", u.Host)
+	}
+	timeout := h.timeout
+	if timeout <= 0 {
+		timeout = DefaultExtensionTimeout
+	}
+	if ms, present, err := optRequestInt(opts, "timeout_ms"); err != nil {
+		return nil, fmt.Errorf("ws.connect: timeout_ms: %w", err)
+	} else if present {
+		if ms < 1 {
+			return nil, errors.New("ws.connect: timeout_ms must be positive")
+		}
+		if d := time.Duration(ms) * time.Millisecond; d < timeout {
+			timeout = d
+		}
+	}
+	limit := ext.DefaultMaxResultBytes
+	if n, present, err := optRequestInt(opts, "max_bytes"); err != nil {
+		return nil, fmt.Errorf("ws.connect: max_bytes: %w", err)
+	} else if present {
+		if n < 1 || n > ext.DefaultMaxResultBytes {
+			return nil, fmt.Errorf("ws.connect: max_bytes must be 1..%d", ext.DefaultMaxResultBytes)
+		}
+		limit = n
+	}
+	var tlsConfig *tls.Config
+	if raw, ok := opts["tls"]; ok && raw != nil {
+		if u.Scheme != "wss" {
+			return nil, errors.New("ws.connect: tls options require wss://")
+		}
+		tm, ok := raw.(map[string]any)
+		if !ok {
+			return nil, errors.New("ws.connect: tls must be a table")
+		}
+		tlsConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+		if insecure, ok := tm["insecure"]; ok && insecure != nil {
+			b, ok := insecure.(bool)
+			if !ok {
+				return nil, errors.New("ws.connect: tls.insecure must be a boolean")
+			}
+			tlsConfig.InsecureSkipVerify = b
+		}
+		if rawName, ok := tm["server_name"]; ok && rawName != nil {
+			name, ok := rawName.(string)
+			if !ok || strings.ContainsAny(name, " \t\r\n") {
+				return nil, errors.New("ws.connect: invalid tls.server_name")
+			}
+			tlsConfig.ServerName = strings.TrimSpace(name)
+		}
+		if rawCA, ok := tm["ca"]; ok && rawCA != nil {
+			ca, ok := rawCA.(string)
+			if !ok || strings.TrimSpace(ca) == "" {
+				return nil, errors.New("ws.connect: invalid tls.ca")
+			}
+			pool, err := x509.SystemCertPool()
+			if err != nil || pool == nil {
+				pool = x509.NewCertPool()
+			}
+			if !pool.AppendCertsFromPEM([]byte(ca)) {
+				return nil, errors.New("ws.connect: invalid tls.ca")
+			}
+			tlsConfig.RootCAs = pool
+		}
+		_, hasCert := tm["cert"]
+		_, hasKey := tm["key"]
+		if hasCert || hasKey {
+			cert, _ := tm["cert"].(string)
+			key, _ := tm["key"].(string)
+			if strings.TrimSpace(cert) == "" || strings.TrimSpace(key) == "" {
+				return nil, errors.New("ws.connect: tls.cert and tls.key are required together")
+			}
+			pair, err := tls.X509KeyPair([]byte(cert), []byte(key))
+			if err != nil {
+				return nil, errors.New("ws.connect: invalid tls certificate or key")
+			}
+			tlsConfig.Certificates = []tls.Certificate{pair}
+		}
+	}
+	headers := http.Header{}
+	if raw, ok := opts["headers"]; ok && raw != nil {
+		hm, ok := raw.(map[string]any)
+		if !ok {
+			return nil, errors.New("ws.connect: headers must be a table")
+		}
+		if len(hm) > 32 {
+			return nil, errors.New("ws.connect: too many headers")
+		}
+		for k, v := range hm {
+			name := strings.TrimSpace(k)
+			value, ok := v.(string)
+			if name == "" || !validWSHeader(name, value) || !ok {
+				return nil, errors.New("ws.connect: invalid header")
+			}
+			headers.Set(name, value)
+		}
+	}
+	var subprotocols []string
+	if raw, ok := opts["subprotocols"]; ok && raw != nil {
+		list, ok := raw.([]any)
+		if !ok {
+			return nil, errors.New("ws.connect: subprotocols must be an array")
+		}
+		if len(list) > 16 {
+			return nil, errors.New("ws.connect: too many subprotocols")
+		}
+		for _, item := range list {
+			s, ok := item.(string)
+			if !ok || strings.TrimSpace(s) == "" || len(s) > 64 || strings.ContainsAny(s, " \t\r\n,") {
+				return nil, errors.New("ws.connect: invalid subprotocol")
+			}
+			subprotocols = append(subprotocols, strings.TrimSpace(s))
+		}
+	}
+	var transport *http.Transport
+	if rawProxy := strings.TrimSpace(cfg.HTTPProxy); rawProxy != "" {
+		t, perr := proxy.NewTransport(rawProxy)
+		if perr != nil {
+			return nil, fmt.Errorf("ws.connect: invalid proxy configuration: %w", perr)
+		}
+		transport = t
+	} else if base, ok := http.DefaultTransport.(*http.Transport); ok && base != nil {
+		transport = base.Clone()
+	} else {
+		transport = &http.Transport{}
+	}
+	transport.TLSClientConfig = tlsConfig
+	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	dialCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	wsConn, _, err := websocket.Dial(dialCtx, rawURL, &websocket.DialOptions{
+		HTTPClient: client, HTTPHeader: headers, Subprotocols: subprotocols,
+	})
+	if err != nil {
+		red := h.redactionEngine(cfg)
+		msg := err.Error()
+		if red != nil {
+			msg = red.Mask(msg)
+		}
+		return nil, fmt.Errorf("ws.connect: %s: %s", redactedURL(rawURL), msg)
+	}
+	wsConn.SetReadLimit(int64(limit))
+	return hostWSConn{c: wsConn}, nil
+}
+
+func validWSHeader(name, value string) bool {
+	if name == "" || len(name) > 128 || len(value) > 8192 {
+		return false
+	}
+	for _, r := range name {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
+			continue
+		}
+		switch r {
+		case '!', '#', '$', '%', '&', '\'', '*', '+', '-', '.', '^', '_', '`', '|', '~':
+			continue
+		}
+		return false
+	}
+	for _, r := range value {
+		if r == '\t' {
+			continue
+		}
+		if r < 0x20 || r == 0x7f {
+			return false
+		}
+	}
+	return true
 }
 
 func optRequestInt(opts map[string]any, key string) (int, bool, error) {

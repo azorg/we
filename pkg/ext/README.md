@@ -87,6 +87,7 @@ import "github.com/azorg/we/pkg/ext"
   - [func LoadSkillPaths](#LoadSkillPaths)
   - [func LoadSkills](#LoadSkills)
 - [type UI](#UI)
+- [type WSConn](#WSConn)
 
 <a name="constants"></a>
 ## Constants
@@ -252,7 +253,7 @@ func GenerateSigningKey() (privPEM, pubPEM []byte, fingerprint string, err error
 ```
 
 <a name="HasToolFilter"></a>
-## func [HasToolFilter](<lua.go#L166-L176>)
+## func [HasToolFilter](<lua.go#L175-L185>)
 
 HasToolFilter reports explicit manifest opt-in, independent of register().
 
@@ -570,7 +571,7 @@ type InstallOptions struct {
 ```
 
 <a name="LuaCapabilities"></a>
-## type [LuaCapabilities](<lua.go#L54-L116>)
+## type [LuaCapabilities](<lua.go#L54-L121>)
 
 LuaCapabilities is the host-side capability contract exposed to Lua
 extensions (SPEC-D 5.2). All calls are checked against manifest permissions
@@ -627,6 +628,11 @@ type LuaCapabilities struct {
 	// Context returns the active session ID and workdir for ctx fields.
 	Context func() (sessionID, workdir string)
 
+	// WSDial dials one WebSocket URL allowed by permissions.net (or
+	// permissions.net-ask via WSDialUnlisted).
+	WSDial         func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
+	WSDialUnlisted func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
+
 	// StorageGet/StorageSet/StorageDelete/StorageList persist per-extension
 	// storage values. List returns keys matching prefix, sorted.
 	StorageGet    func(key string) (any, bool, error)
@@ -678,7 +684,7 @@ type LuaOptions struct {
 ```
 
 <a name="LuaRuntime"></a>
-## type [LuaRuntime](<lua.go#L135-L163>)
+## type [LuaRuntime](<lua.go#L140-L172>)
 
 LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
 deny-by-default environment (no os/io/package/dofile/loadfile).
@@ -695,6 +701,10 @@ type LuaRuntime struct {
 	logs        []string
 	httpMu      sync.Mutex
 	httpServers map[*luaHTTPServer]struct{}
+	wsMu        sync.Mutex
+	wsClients   map[*luaWSSession]struct{}
+	requestID   string
+	route       string
 
 	// Registrations collected through global register* helpers and storage
 	// keeps per-runtime values when no host storage callbacks are configured.
@@ -716,7 +726,7 @@ type LuaRuntime struct {
 ```
 
 <a name="StartLua"></a>
-### func [StartLua](<lua.go#L328-L386>)
+### func [StartLua](<lua.go#L337-L396>)
 
 StartLua launches a Lua extension from its manifest entry.
 
@@ -725,7 +735,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L2148-L2161>)
+### func (*LuaRuntime) [Close](<lua.go#L2169-L2183>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -734,7 +744,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L2087-L2109>)
+### func (*LuaRuntime) [Event](<lua.go#L2106-L2128>)
 
 Event invokes registered event handlers and event(name, payload) if present.
 Handler errors are collected without preventing remaining handlers from running.
@@ -744,7 +754,7 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
 ```
 
 <a name="LuaRuntime.FilterToolCall"></a>
-### func (*LuaRuntime) [FilterToolCall](<lua.go#L180-L218>)
+### func (*LuaRuntime) [FilterToolCall](<lua.go#L189-L227>)
 
 FilterToolCall runs the decision function under the VM lock. An empty
 action means failure; VM diagnostics never become tool results.
@@ -754,7 +764,7 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 ```
 
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L2024-L2083>)
+### func (*LuaRuntime) [Invoke](<lua.go#L2043-L2102>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -763,7 +773,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L2124-L2128>)
+### func (*LuaRuntime) [Logs](<lua.go#L2144-L2148>)
 
 Logs returns retained extension log lines.
 
@@ -772,7 +782,7 @@ func (r *LuaRuntime) Logs() []string
 ```
 
 <a name="LuaRuntime.Register"></a>
-### func (*LuaRuntime) [Register](<lua.go#L1984-L2021>)
+### func (*LuaRuntime) [Register](<lua.go#L2003-L2040>)
 
 Register calls the script's register() function if present and merges
 registrations collected via global register* helpers.
@@ -782,7 +792,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L2112-L2121>)
+### func (*LuaRuntime) [Reload](<lua.go#L2131-L2141>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -791,7 +801,7 @@ func (r *LuaRuntime) Reload(ctx context.Context) error
 ```
 
 <a name="LuaRuntime.RequestAppend"></a>
-### func (*LuaRuntime) [RequestAppend](<lua.go#L248-L286>)
+### func (*LuaRuntime) [RequestAppend](<lua.go#L257-L295>)
 
 RequestAppend evaluates a permitted stage against an isolated metadata table.
 The host never interprets a result as a message, command or tool descriptor.
@@ -801,7 +811,7 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
 ```
 
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L2131-L2145>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L2151-L2166>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 
@@ -1196,7 +1206,7 @@ func LoadSkills(roots ...string) []Skill
 ```
 
 <a name="UI"></a>
-## type [UI](<lua.go#L119-L131>)
+## type [UI](<lua.go#L124-L136>)
 
 UI is the optional UI capability contract exposed to extensions.
 
@@ -1213,6 +1223,32 @@ type UI interface {
 	Select(ctx context.Context, title string, options []string) (string, error)
 	Confirm(ctx context.Context, title string) (bool, error)
 	Input(ctx context.Context, title, defaultValue string) (string, error)
+}
+```
+
+<a name="WSConn"></a>
+## type [WSConn](<lua_ws.go#L21-L36>)
+
+WSConn is one open WebSocket connection exposed to Lua client/server
+wrappers. Implementations are provided by the host for we.ws.connect and by
+the built-in HTTP server for ws routes.
+
+```go
+type WSConn interface {
+	// Read returns the next message, text=true for UTF-8 text frames.
+	Read(ctx context.Context) (text bool, data []byte, err error)
+
+	// Write sends one text or binary message.
+	Write(ctx context.Context, text bool, data []byte) error
+
+	// Close sends a close frame with code and reason and waits briefly.
+	Close(code int, reason string) error
+
+	// CloseNow closes the transport immediately without a close handshake.
+	CloseNow() error
+
+	// Subprotocol returns the negotiated subprotocol (empty when none).
+	Subprotocol() string
 }
 ```
 

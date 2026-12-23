@@ -17,8 +17,20 @@ import (
 	"github.com/azorg/xlog"
 )
 
+const (
+	extLogQueueSize    = 256
+	extLogDrainTimeout = 2 * time.Second
+)
+
+type extLogRecord struct {
+	level string
+	msg   string
+	args  []any
+}
+
 // extLogSink writes validated Lua log records to one extension log file.
-// Writes are synchronous, masked, sanitized, rate limited and inter-process safe.
+// Records are masked, sanitized, rate limited, queued (bounded) and written
+// by one worker with inter-process safe rotation.
 type extLogSink struct {
 	name      string
 	runtime   string
@@ -29,6 +41,11 @@ type extLogSink struct {
 	tokens    float64
 	last      time.Time
 	dropped   atomic.Int64
+
+	queueMu sync.RWMutex
+	closed  bool
+	ch      chan extLogRecord
+	wg      sync.WaitGroup
 }
 
 func newExtensionLogSink(agentDir string, m ext.Manifest, cfg welog.Config, sessionID func() string) (*extLogSink, error) {
@@ -50,7 +67,60 @@ func newExtensionLogSink(agentDir string, m ext.Manifest, cfg welog.Config, sess
 		return nil, err
 	}
 	sink.logger = welog.NewWriterLogger(settings.Level, settings.Format, writer)
+	sink.ch = make(chan extLogRecord, extLogQueueSize)
+	sink.wg.Add(1)
+	go sink.worker()
 	return sink, nil
+}
+
+func (s *extLogSink) worker() {
+	defer s.wg.Done()
+	for rec := range s.ch {
+		s.write(rec)
+	}
+}
+
+func (s *extLogSink) write(rec extLogRecord) {
+	defer func() { _ = recover() }()
+	switch rec.level {
+	case "flood":
+		s.logger.Flood(rec.msg, rec.args...)
+	case "trace":
+		s.logger.Trace(rec.msg, rec.args...)
+	case "debug":
+		s.logger.Debug(rec.msg, rec.args...)
+	case "info":
+		s.logger.Info(rec.msg, rec.args...)
+	case "warn":
+		s.logger.Warn(rec.msg, rec.args...)
+	case "error":
+		s.logger.Error(rec.msg, rec.args...)
+	}
+}
+
+// Close stops accepting records, drains the queue and waits up to timeout.
+func (s *extLogSink) Close(timeout time.Duration) {
+	if s == nil || s.ch == nil {
+		return
+	}
+	s.queueMu.Lock()
+	if !s.closed {
+		s.closed = true
+		close(s.ch)
+	}
+	s.queueMu.Unlock()
+	if timeout <= 0 {
+		timeout = extLogDrainTimeout
+	}
+	done := make(chan struct{})
+	go func() {
+		s.wg.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(timeout):
+	}
 }
 
 func (s *extLogSink) allow() bool {
@@ -101,7 +171,7 @@ func sensitiveLogKey(key string) bool {
 	return false
 }
 
-// Log implements ext.LuaCapabilities.Log.
+// Log implements ext.LuaCapabilities.Log by enqueueing one bounded record.
 func (s *extLogSink) Log(level, message string, fields map[string]any) error {
 	if s == nil || s.logger == nil {
 		return nil
@@ -115,8 +185,19 @@ func (s *extLogSink) Log(level, message string, fields map[string]any) error {
 			args = append(args, "session_id", s.clean(sid, 128))
 		}
 	}
+	requestID, _ := fields["_we_request_id"].(string)
+	route, _ := fields["_we_route"].(string)
+	if requestID != "" {
+		args = append(args, "request_id", s.clean(requestID, 128))
+	}
+	if route != "" {
+		args = append(args, "route", s.clean(route, 256))
+	}
 	keys := make([]string, 0, len(fields))
 	for k := range fields {
+		if strings.HasPrefix(k, "_we_") {
+			continue
+		}
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
@@ -133,21 +214,18 @@ func (s *extLogSink) Log(level, message string, fields map[string]any) error {
 			args = append(args, "ext."+k, x)
 		}
 	}
-	msg := s.clean(message, 4096)
-	switch level {
-	case "flood":
-		s.logger.Flood(msg, args...)
-	case "trace":
-		s.logger.Trace(msg, args...)
-	case "debug":
-		s.logger.Debug(msg, args...)
-	case "info":
-		s.logger.Info(msg, args...)
-	case "warn":
-		s.logger.Warn(msg, args...)
-	case "error":
-		s.logger.Error(msg, args...)
+	rec := extLogRecord{level: level, msg: s.clean(message, 4096), args: args}
+	s.queueMu.RLock()
+	if s.closed {
+		s.queueMu.RUnlock()
+		return nil
 	}
+	select {
+	case s.ch <- rec:
+	default:
+		s.dropped.Add(1)
+	}
+	s.queueMu.RUnlock()
 	return nil
 }
 

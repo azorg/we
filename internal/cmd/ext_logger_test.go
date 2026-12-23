@@ -18,6 +18,21 @@ import (
 	"github.com/azorg/we/pkg/ext"
 )
 
+func waitFileContains(t *testing.T, path, want string) []byte {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		data, err := os.ReadFile(path)
+		if err == nil && strings.Contains(string(data), want) {
+			return data
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("log file %s missing %q: %v (%q)", path, want, err, data)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func TestExtensionLogSinkMasksAndSanitizes(t *testing.T) {
 	agentDir := t.TempDir()
 	m := ext.Manifest{Name: "demo", Runtime: "lua", Permissions: map[string]any{"log": true}}
@@ -35,6 +50,7 @@ func TestExtensionLogSinkMasksAndSanitizes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	sink.Close(extLogDrainTimeout)
 	path := filepath.Join(agentDir, "logs", "ext", "demo.log")
 	fi, err := os.Stat(path)
 	if err != nil {
@@ -73,6 +89,7 @@ func TestExtensionLogSinkRateLimitAndDisabled(t *testing.T) {
 	if err := sink.Log("info", "dropped", nil); err != nil {
 		t.Fatal(err)
 	}
+	sink.Close(extLogDrainTimeout)
 	if sink.Dropped() != 1 {
 		t.Fatalf("dropped = %d, want 1", sink.Dropped())
 	}
@@ -89,6 +106,7 @@ func TestExtensionLogSinkRateLimitAndDisabled(t *testing.T) {
 	if err := off.Log("error", "ignored", nil); err != nil {
 		t.Fatal(err)
 	}
+	off.Close(extLogDrainTimeout)
 	if _, err := os.Stat(filepath.Join(agentDir, "logs", "ext", "demo.log")); !os.IsNotExist(err) {
 		t.Fatalf("disabled sink created log file: %v", err)
 	}
@@ -107,6 +125,7 @@ func TestExtensionLogSinkRespectsHintsAndOverrides(t *testing.T) {
 	if err := sink.Log("debug", "debug-marker", map[string]any{"k": "v"}); err != nil {
 		t.Fatal(err)
 	}
+	sink.Close(extLogDrainTimeout)
 	data, err := os.ReadFile(filepath.Join(agentDir, "logs", "ext", "demo.log"))
 	if err != nil {
 		t.Fatal(err)
@@ -195,6 +214,40 @@ end
 	}
 	if !strings.Contains(string(data), "session-start-marker") || !strings.Contains(string(data), "extension=logdemo") {
 		t.Fatalf("log = %q", data)
+	}
+}
+
+func TestExtensionLogSinkQueueDeliversRequestFields(t *testing.T) {
+	agentDir := t.TempDir()
+	m := ext.Manifest{Name: "queuedemo", Runtime: "lua", Permissions: map[string]any{"log": true}}
+	sink, err := newExtensionLogSink(agentDir, m, welog.Config{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 20; i++ {
+		if err := sink.Log("info", "queued-record", map[string]any{
+			"_we_request_id": "req-123",
+			"_we_route":      "/hook",
+			"stage":          "test",
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sink.Close(extLogDrainTimeout)
+	path := filepath.Join(agentDir, "logs", "ext", "queuedemo.log")
+	data := waitFileContains(t, path, "queued-record")
+	text := string(data)
+	for _, want := range []string{"request_id=req-123", "route=/hook", "ext.stage=test"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("log missing %q: %q", want, text)
+		}
+	}
+	if strings.Contains(text, "_we_") {
+		t.Fatalf("internal field leaked: %q", text)
+	}
+	count := strings.Count(text, "queued-record")
+	if count != 20 {
+		t.Fatalf("records = %d, want 20", count)
 	}
 }
 

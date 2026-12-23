@@ -480,6 +480,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Файл конфигурации | `config.get(key)`, `config.set(key,value)` (в рамках разрешённой схемы), `config.schema()` |
 | Права/безопасность | `permissions` (read-only), `secrets.get(name)` (только разрешённые), `fs.read/write/list` (в пределах прав), `net.request` (домены прав; `net-ask` подтверждает неизвестный хост в UI), `exec.run` (командные права) |
 | HTTP-сервер | `we.http.serve({host?, port?, token?, tls?, routes})` → `url()`, `port()`, `stop()` (`permissions.listen`: `true` — только loopback, список `host:port`; Bearer-токен, TLS 1.2+, лимиты) |
+| WebSocket | `we.ws.connect(url, opts?)` → `send`/`receive`/`close`/`subprotocol`; `we.http.serve({..., ws={["/path"]=fn}})` → события `open`/`message`/`close`, `conn.send/close/subprotocol` | `permissions.net`/`net-ask` (клиент), `permissions.listen` (сервер); TLS, Bearer, лимит 1 МиБ |
 | HTTP-клиент | `net.request(url, opts?)` с `timeout_ms`, `max_bytes`, `encoding` (`text`/`base64`), `body_base64`, `follow_redirects` | `permissions.net`/`net-ask`; redaction текста, same-host редиректы, лимиты |
 | Модель/агент | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
 | Базы данных | `we.db.open(name)`, `we.db.list()` (`permissions.db`): `exec`, `query`, `transaction`, `user_version`/`set_user_version`, `close` (изолированные SQLite, `REQ-EXT-062`) |
@@ -869,6 +870,23 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   false возвращает 3xx без перехода). Неверные значения отклоняются до
   запроса; права `permissions.net`/`net-ask`, offline, proxy, redaction и
   same-host редиректы сохраняются. Проверка: `AC-EXT-17`.
+- `REQ-EXT-066 (MUST)` Lua WebSocket: `we.ws.connect(url, opts?)` для `ws`/
+  `wss` проверяет `permissions.net`/`net-ask`, поддерживает `headers`,
+  `subprotocols` (≤16), `timeout_ms`, `max_bytes` (1..1 МиБ, по умолчанию
+  1 МиБ), `tls` (`insecure`, `server_name`, `ca`, `cert`, `key`; только
+  `wss`), proxy/offline; объект соединения — `send(data, {binary?})`,
+  `receive({timeout_ms?})` → `{type, data}`, `close(code?, reason?)`
+  (best-effort; коды 1000..1003/1007..1014/3000..4999, reason ≤123 байт),
+  `subprotocol()`. `we.http.serve` принимает `ws = {["/path"]=fn}` (≤64,
+  конфликт с HTTP-путём запрещён): `fn(event, conn, payload)` события
+  `open` (поля запроса), `message` (`{type, data}`), `close` (`{code,
+  reason}`); `conn` — `send`/`close`/`subprotocol`, `receive` недоступна;
+  ошибка обработчика закрывает с 1011, `stop`/`Shutdown`/`Close` закрывают
+  соединения. Каждый HTTP/WS запрос получает `X-Request-ID` (`req-<hex>`),
+  `req.request_id`/`req.route` и `ctx.request_id`/`ctx.route`; `we.logger.*`
+  добавляет доверенные `request_id`/`route` (internal `_we_*` перезаписываются);
+  журналы расширения буферизуются в очереди 256 записей с non-blocking
+  отбрасыванием и докачкой при выгрузке до 2 с. Проверка: `AC-EXT-18`.
 - REQ-EXT-052 (MUST) В Lua `permissions.limits.timeout-seconds` задаёт
   положительное целое число секунд, представимое в `time.Duration`.
   Некорректное значение отклоняется при проверке и запуске. Без параметра
