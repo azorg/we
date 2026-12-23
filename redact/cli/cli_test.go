@@ -428,4 +428,13 @@ func TestRestoreLongestTokenAndNoRescan(t *testing.T) {
 	}
 }
 
+func TestSingleDashLongRenderOption(t *testing.T) {
+	isolateEnv(t)
+	input := "# Title\n\n**bold**\n"
+	res := runCLI(t, input, "-render", "-color=never", "-width=80")
+	if res.code != 0 || !strings.Contains(res.stdout, "Title") || strings.Contains(res.stdout, "**bold**") {
+		t.Fatalf("single-dash long render: code=%d out=%q err=%q", res.code, res.stdout, res.stderr)
+	}
+}
+
 // EOF: "cli_test.go"

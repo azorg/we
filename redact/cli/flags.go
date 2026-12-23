@@ -168,6 +168,13 @@ func parseArgs(args []string) (options, error) {
 			endOpts = true
 			continue
 		}
+		argPrefix := "--"
+		if !endOpts && strings.HasPrefix(arg, "-") && !strings.HasPrefix(arg, "--") && len(arg) > 2 {
+			if name, _, _ := splitLong("-" + arg); isLongOption(name) {
+				arg = "-" + arg
+				argPrefix = "-"
+			}
+		}
 		if !endOpts && strings.HasPrefix(arg, "--") && len(arg) > 2 {
 			name, value, hasValue := splitLong(arg)
 			next := func() (string, error) {
@@ -175,7 +182,7 @@ func parseArgs(args []string) (options, error) {
 					return value, nil
 				}
 				if i+1 >= len(args) {
-					return "", fmt.Errorf("option --%s requires a value", name)
+					return "", fmt.Errorf("option %s%s requires a value", argPrefix, name)
 				}
 				i++
 				return args[i], nil
@@ -415,6 +422,20 @@ func parseArgs(args []string) (options, error) {
 		return opts, fmt.Errorf("render options require --render")
 	}
 	return opts, nil
+}
+
+// isLongOption reports whether name is a known long option (with one or two
+// leading dashes).
+func isLongOption(name string) bool {
+	switch name {
+	case "h", "help", "version", "output", "dictionary", "dict-format",
+		"config", "agent-dir", "workdir", "strict", "render", "color",
+		"no-color", "width", "mermaid", "style", "entities", "allow",
+		"tag", "markers", "no-markers", "marker-prefix", "marker-close",
+		"marker-escape":
+		return true
+	}
+	return false
 }
 
 // splitLong splits --name=value into name, value and hasValue.

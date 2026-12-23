@@ -232,4 +232,33 @@ func TestMainReportsStreamErrorsWithoutUpdatingDictionary(t *testing.T) {
 	}
 }
 
+func TestParseArgsAcceptsSingleDashLongOptions(t *testing.T) {
+	single := []string{
+		"restore", "-strict", "-output=result.txt", "-dictionary", "map.dat", "-dict-format= JSON ",
+		"-config=config.yaml", "-agent-dir", "settings", "-workdir=project",
+		"-render", "-no-color", "-width=0", "-mermaid=off",
+		"-style=placeholder", "-entities= EMAIL, ,PHONE ", "-allow=keep me",
+		"-tag=alpha= old ", "-tag=alpha= label ", "-tag=beta= location ",
+		"-markers", "-marker-prefix=<<", "-marker-close=>>", "-marker-escape=!",
+		"--", "--strict", "-", "mask",
+	}
+	doubled := append([]string(nil), single...)
+	for i, arg := range doubled {
+		if strings.HasPrefix(arg, "-") && !strings.HasPrefix(arg, "--") && len(arg) > 2 {
+			doubled[i] = "-" + arg
+		}
+	}
+	got, err := parseArgs(single)
+	if err != nil {
+		t.Fatalf("single-dash parseArgs: %v", err)
+	}
+	want, err := parseArgs(doubled)
+	if err != nil {
+		t.Fatalf("double-dash parseArgs: %v", err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("single-dash options = %+v, want double-dash %+v", got, want)
+	}
+}
+
 // EOF: "cli_boundary_test.go"
