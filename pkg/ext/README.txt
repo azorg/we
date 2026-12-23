@@ -281,6 +281,16 @@ type LuaCapabilities struct {
 	WSDial         func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
 	WSDialUnlisted func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
 
+	// ProviderRegister/ProviderRemove manage dynamic providers at runtime.
+	ProviderRegister func(spec map[string]any) error
+	ProviderRemove   func(name string) error
+
+	// AuthSet/AuthStatus/AuthDelete manage stored credentials without
+	// returning secret values.
+	AuthSet    func(provider, typ, secret string) error
+	AuthStatus func(provider string) (map[string]any, error)
+	AuthDelete func(provider string) error
+
 	// StorageGet/StorageSet/StorageDelete/StorageList persist per-extension
 	// storage values. List returns keys matching prefix, sorted.
 	StorageGet    func(key string) (any, bool, error)

@@ -81,6 +81,7 @@
 | ADR-0062 | [0062-lua-http-client.md](0062-lua-http-client.md) | HTTP(S)-клиент Lua: таймаут, лимит и бинарные тела | ПРИНЯТО | D-193, D-194, план 0101 |
 | ADR-0063 | [0063-lua-websocket.md](0063-lua-websocket.md) | WebSocket Lua, request_id и очередь журналов | ПРИНЯТО | D-195, D-196, план 0101 |
 | ADR-0064 | [0064-lua-ws-subprotocol-compression.md](0064-lua-ws-subprotocol-compression.md) | WebSocket Lua: subprotocols и сжатие | ПРИНЯТО | D-197, D-198, план 0101 |
+| ADR-0065 | [0065-lua-dynamic-providers-auth.md](0065-lua-dynamic-providers-auth.md) | Динамические провайдеры и OAuth-хранилище для Lua | ПРОЕКТ РЕАЛИЗОВАН | D-199, план 0101 |
 
 ## Правила
 

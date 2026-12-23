@@ -72,8 +72,9 @@ type extHost struct {
 	netMu      sync.Mutex
 	netAllowed map[string]map[string]bool
 
-	providersMu sync.Mutex
-	providers   map[string]config.Provider
+	providersMu    sync.Mutex
+	providers      map[string]config.Provider
+	providerOwners map[string]string
 
 	renderersMu sync.Mutex
 	renderers   []extRendererSpec
@@ -259,6 +260,21 @@ func (h *extHost) capabilities(name string, man ext.Manifest, src extToolRuntime
 		},
 		WSDial: func(ctx context.Context, rawURL string, opts map[string]any) (ext.WSConn, error) {
 			return h.wsDial(ctx, rawURL, opts)
+		},
+		ProviderRegister: func(spec map[string]any) error {
+			return h.providerRegisterDynamic(name, spec)
+		},
+		ProviderRemove: func(providerName string) error {
+			return h.providerRemoveDynamic(name, providerName)
+		},
+		AuthSet: func(provider, typ, secret string) error {
+			return h.authSet(provider, typ, secret)
+		},
+		AuthStatus: func(provider string) (map[string]any, error) {
+			return h.authStatus(provider)
+		},
+		AuthDelete: func(provider string) error {
+			return h.authDelete(provider)
 		},
 		ModelComplete: func(ctx context.Context, messages []any, opts map[string]any) (any, error) {
 			return h.modelComplete(ctx, messages, opts)
@@ -1039,6 +1055,7 @@ func (h *extHost) modelComplete(ctx context.Context, messages []any, opts map[st
 	if err != nil {
 		return nil, fmt.Errorf("model.complete: %w", err)
 	}
+	h.applyProvidersToConfig(&cfg)
 	ref := strings.TrimSpace(h.modelRef)
 	if raw := optString(opts, "model"); raw != "" {
 		ref = raw
@@ -1177,6 +1194,7 @@ func (h *extHost) modelList() (any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("model.list: %w", err)
 	}
+	h.applyProvidersToConfig(&cfg)
 	entries := cfg.ListModels()
 	out := make([]any, 0, len(entries))
 	for _, m := range entries {
@@ -1532,8 +1550,92 @@ func (h *extHost) registerProvider(extensionName string, raw any, cfg *config.Co
 		}
 		cfg.ProvidersMap()[name] = p
 	}
+	if h.providers == nil {
+		h.providers = map[string]config.Provider{}
+	}
+	if h.providerOwners == nil {
+		h.providerOwners = map[string]string{}
+	}
 	h.providers[name] = p
+	h.providerOwners[name] = extensionName
 	return nil
+}
+
+func (h *extHost) providerRegisterDynamic(extensionName string, spec map[string]any) error {
+	name, p, warnings, ok := parseExtensionProvider(extensionName, spec)
+	if !ok {
+		if len(warnings) > 0 {
+			return errors.New(strings.Join(warnings, "; "))
+		}
+		return errors.New("invalid provider spec")
+	}
+	if len(warnings) > 0 {
+		return errors.New(strings.Join(warnings, "; "))
+	}
+	cfg, _ := h.loadConfig()
+	if _, exists := cfg.Providers[name]; exists {
+		return fmt.Errorf("provider %q conflicts with configured provider", name)
+	}
+	h.providersMu.Lock()
+	defer h.providersMu.Unlock()
+	if h.providers == nil {
+		h.providers = map[string]config.Provider{}
+	}
+	if h.providerOwners == nil {
+		h.providerOwners = map[string]string{}
+	}
+	if owner, exists := h.providerOwners[name]; exists && owner != extensionName {
+		return fmt.Errorf("provider %q is registered by another extension", name)
+	}
+	h.providers[name] = p
+	h.providerOwners[name] = extensionName
+	return nil
+}
+
+func (h *extHost) providerRemoveDynamic(extensionName, name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return errors.New("name is required")
+	}
+	h.providersMu.Lock()
+	defer h.providersMu.Unlock()
+	owner, exists := h.providerOwners[name]
+	if !exists || owner != extensionName {
+		return fmt.Errorf("provider %q is not registered by this extension", name)
+	}
+	delete(h.providers, name)
+	delete(h.providerOwners, name)
+	return nil
+}
+
+func (h *extHost) authDir() string {
+	if cfg, err := h.loadConfig(); err == nil {
+		if dir := strings.TrimSpace(cfg.EffectiveAgentDir()); dir != "" {
+			return dir
+		}
+	}
+	return config.DefaultDir()
+}
+
+func (h *extHost) authSet(provider, typ, secret string) error {
+	return config.SaveAuthEntry(h.authDir(), provider, typ, secret)
+}
+
+func (h *extHost) authStatus(provider string) (map[string]any, error) {
+	row, ok, err := config.GetAuthStatus(h.authDir(), provider)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{"provider": provider, "stored": false}
+	if ok {
+		out["stored"] = row.Present
+		out["type"] = row.Type
+	}
+	return out, nil
+}
+
+func (h *extHost) authDelete(provider string) error {
+	return config.DeleteAPIKey(h.authDir(), provider)
 }
 
 func (h *extHost) registerRenderer(extensionName string, raw any, rt extToolRuntime) {

@@ -106,6 +106,16 @@ type LuaCapabilities struct {
 	WSDial         func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
 	WSDialUnlisted func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
 
+	// ProviderRegister/ProviderRemove manage dynamic providers at runtime.
+	ProviderRegister func(spec map[string]any) error
+	ProviderRemove   func(name string) error
+
+	// AuthSet/AuthStatus/AuthDelete manage stored credentials without
+	// returning secret values.
+	AuthSet    func(provider, typ, secret string) error
+	AuthStatus func(provider string) (map[string]any, error)
+	AuthDelete func(provider string) error
+
 	// StorageGet/StorageSet/StorageDelete/StorageList persist per-extension
 	// storage values. List returns keys matching prefix, sorted.
 	StorageGet    func(key string) (any, bool, error)
@@ -506,6 +516,8 @@ func (r *LuaRuntime) installAPI() {
 	netTable := L.NewTable()
 	httpTable := L.NewTable()
 	wsTable := L.NewTable()
+	providersTable := L.NewTable()
+	authTable := L.NewTable()
 	modelTable := L.NewTable()
 	agentTable := L.NewTable()
 	sessionTable := L.NewTable()
@@ -520,22 +532,24 @@ func (r *LuaRuntime) installAPI() {
 			L.Push(lua.LBool(permissionGranted(r.man.Permissions, name)))
 			return 1
 		}),
-		"secrets":  L.NewTable(),
-		"fs":       L.NewTable(),
-		"exec":     L.NewTable(),
-		"ui":       L.NewTable(),
-		"config":   configTable,
-		"net":      netTable,
-		"http":     httpTable,
-		"ws":       wsTable,
-		"model":    modelTable,
-		"agent":    agentTable,
-		"session":  sessionTable,
-		"storage":  storageTable,
-		"db":       r.dbTable(),
-		"settings": r.settingsTable(),
-		"logger":   r.loggerTable(),
-		"events":   eventsTable,
+		"secrets":   L.NewTable(),
+		"fs":        L.NewTable(),
+		"exec":      L.NewTable(),
+		"ui":        L.NewTable(),
+		"config":    configTable,
+		"net":       netTable,
+		"http":      httpTable,
+		"ws":        wsTable,
+		"providers": providersTable,
+		"auth":      authTable,
+		"model":     modelTable,
+		"agent":     agentTable,
+		"session":   sessionTable,
+		"storage":   storageTable,
+		"db":        r.dbTable(),
+		"settings":  r.settingsTable(),
+		"logger":    r.loggerTable(),
+		"events":    eventsTable,
 	})
 
 	// Config capability API (schema-checked operations delegated to the host).
@@ -624,6 +638,129 @@ func (r *LuaRuntime) installAPI() {
 	})
 	setLuaFields(wsTable, map[string]lua.LValue{
 		"connect": L.NewFunction(r.wsConnect),
+	})
+	setLuaFields(providersTable, map[string]lua.LValue{
+		"register": L.NewFunction(func(L *lua.LState) int {
+			if !permissionGranted(r.man.Permissions, "providers") {
+				L.RaiseError("permission denied: providers.register")
+				return 0
+			}
+			tbl, ok := L.Get(1).(*lua.LTable)
+			if !ok || L.Get(1) == lua.LNil {
+				L.RaiseError("providers.register: spec table is required")
+				return 0
+			}
+			if r.opts.Capabilities.ProviderRegister == nil {
+				L.RaiseError("providers.register: unavailable")
+				return 0
+			}
+			if err := r.opts.Capabilities.ProviderRegister(luaTableToMap(tbl)); err != nil {
+				L.RaiseError("providers.register: %v", err)
+				return 0
+			}
+			L.Push(lua.LTrue)
+			return 1
+		}),
+		"remove": L.NewFunction(func(L *lua.LState) int {
+			if !permissionGranted(r.man.Permissions, "providers") {
+				L.RaiseError("permission denied: providers.remove")
+				return 0
+			}
+			name := strings.TrimSpace(L.CheckString(1))
+			if name == "" {
+				L.RaiseError("providers.remove: name is required")
+				return 0
+			}
+			if r.opts.Capabilities.ProviderRemove == nil {
+				L.RaiseError("providers.remove: unavailable")
+				return 0
+			}
+			if err := r.opts.Capabilities.ProviderRemove(name); err != nil {
+				L.RaiseError("providers.remove: %v", err)
+				return 0
+			}
+			L.Push(lua.LTrue)
+			return 1
+		}),
+	})
+	authProvider := func(L *lua.LState) (string, bool) {
+		name := strings.TrimSpace(L.CheckString(1))
+		if name == "" || len(name) > 64 || strings.ContainsAny(name, "/ \t\r\n") {
+			L.RaiseError("auth: invalid provider name")
+			return "", false
+		}
+		if !permissionAllowsName(r.man.Permissions, "auth", name) {
+			L.RaiseError("permission denied: auth(%s)", name)
+			return "", false
+		}
+		return name, true
+	}
+	setLuaFields(authTable, map[string]lua.LValue{
+		"set": L.NewFunction(func(L *lua.LState) int {
+			provider, ok := authProvider(L)
+			if !ok {
+				return 0
+			}
+			typ := strings.ToLower(strings.TrimSpace(L.CheckString(2)))
+			if typ != "oauth" && typ != "api_key" {
+				L.RaiseError("auth.set: type must be oauth or api_key")
+				return 0
+			}
+			secret := L.CheckString(3)
+			if strings.TrimSpace(secret) == "" || len(secret) > 8192 {
+				L.RaiseError("auth.set: invalid secret")
+				return 0
+			}
+			for _, r := range secret {
+				if r < 0x20 || r == 0x7f {
+					L.RaiseError("auth.set: invalid secret")
+					return 0
+				}
+			}
+			if r.opts.Capabilities.AuthSet == nil {
+				L.RaiseError("auth.set: unavailable")
+				return 0
+			}
+			if err := r.opts.Capabilities.AuthSet(provider, typ, secret); err != nil {
+				L.RaiseError("auth.set: %v", err)
+				return 0
+			}
+			L.Push(lua.LTrue)
+			return 1
+		}),
+		"status": L.NewFunction(func(L *lua.LState) int {
+			provider, ok := authProvider(L)
+			if !ok {
+				return 0
+			}
+			if r.opts.Capabilities.AuthStatus == nil {
+				L.RaiseError("auth.status: unavailable")
+				return 0
+			}
+			v, err := r.opts.Capabilities.AuthStatus(provider)
+			if err != nil {
+				L.RaiseError("auth.status: %v", err)
+				return 0
+			}
+			L.Push(goToLua(L, v, 0))
+			return 1
+		}),
+		"delete": L.NewFunction(func(L *lua.LState) int {
+			provider, ok := authProvider(L)
+			if !ok {
+				return 0
+			}
+			if r.opts.Capabilities.AuthDelete == nil {
+				L.RaiseError("auth.delete: unavailable")
+				return 0
+			}
+			if err := r.opts.Capabilities.AuthDelete(provider); err != nil {
+				L.RaiseError("auth.delete: %v", err)
+				return 0
+			}
+			L.Push(lua.LTrue)
+			return 1
+		}),
 	})
 
 	// Model capability API: requires the model permission.

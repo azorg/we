@@ -306,3 +306,5 @@ REQ-EXT-066	PASS	ADR-0063: TestLuaWebSocketServer, TestLuaWebSocketClient, TestH
 AC-EXT-18	PASS	ADR-0063: TestLuaWebSocketServer, TestLuaWebSocketClient, TestHostWSDialAndNetAsk, TestHostWSDialTLSAndLimits, TestExtensionLogSinkQueueDeliversRequestFields	-
 REQ-EXT-067	PASS	ADR-0064: TestLuaWebSocketServer, TestLuaHTTPServeWSSubprotocolOptions, TestHostWSDialAndNetAsk, TestHostWSDialTLSAndLimits	-
 AC-EXT-19	PASS	ADR-0064: TestLuaWebSocketServer, TestLuaHTTPServeWSSubprotocolOptions, TestHostWSDialAndNetAsk, TestHostWSDialTLSAndLimits	-
+REQ-EXT-068	PASS	ADR-0065: TestLuaProvidersAndAuth, TestDynamicProviderAndAuthHost	-
+AC-EXT-20	PASS	ADR-0065: TestLuaProvidersAndAuth, TestDynamicProviderAndAuthHost	-

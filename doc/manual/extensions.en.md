@@ -116,6 +116,10 @@ permissions:
 - HTTP server: `permissions.listen: true` allows only loopback
   (`127.0.0.1`/`::1`/`localhost`); a `host:port` list allows exact addresses
   (port 0 means ephemeral only); wildcards are rejected.
+- Providers and tokens: `permissions.providers: true` allows dynamic provider
+  registration; `permissions.auth: [provider, ...]` allows storing/deleting an
+  `oauth`/`api_key` token only for listed providers in `auth.yaml` (0600),
+  status without secrets; configured providers take precedence.
 - Databases: `permissions.db: true` opens isolated SQLite databases of the
   extension under `~/.we/ext-db/<name>/` (directory 0700, files 0600;
   `ATTACH`, `VACUUM`, `PRAGMA` and `load_extension` are denied; quota
@@ -140,6 +144,8 @@ offline/proxy/redaction rules, and errors or timeouts never crash the core.
 | Network | `net.request(url)` or `net.request({method, url, body, headers})` | `permissions.net` domains; `permissions.net-ask: true` confirms an unlisted host in the UI once per process; offline/proxy/redaction-aware |
 | HTTP server | `we.http.serve({host?, port?, token?, tls?, routes})` → `url()`, `port()`, `stop()` | `permissions.listen`; Bearer token, TLS 1.2+, limits |
 | Model | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` | `permissions.model`; resolves configured or extension providers; select — TUI only |
+| Providers | `providers.register(spec)`, `providers.remove(name)` | `permissions.providers: true`; in-memory dynamic provider owned by the extension |
+| Credentials | `auth.set(provider, type, secret)`, `auth.status(provider)`, `auth.delete(provider)` | `permissions.auth`: provider allowlist; `auth.yaml` 0600; status never returns secrets |
 | Agent | `agent.spawn(role, prompt, opts)` | `permissions.agent` role names; uses the subagent runner and roles |
 | Session | `session.messages()` | read-only copy of current session messages |
 | Storage | `storage.get(key)`, `storage.set(key, value)`, `storage.delete(key)`, `storage.list(prefix?)`, `storage.namespace(name)` | per-extension file `~/.we/ext-state/<name>.json`, mode `0600` |

@@ -460,7 +460,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 
 Поля: `name`, `version` (SemVer), `api_version` (`"1"`), `runtime`
 (`prompt|lua|go|python|mcp|skill`), `description` (`{ru,en}`), `entry`,
-`permissions` (fs/net/exec/secrets/model/tools/limits/log/net-ask/session-state/db/listen), `provides`
+`permissions` (fs/net/exec/secrets/model/tools/limits/log/net-ask/session-state/db/listen/providers/auth), `provides`
 (tools/commands/hooks/providers/renderers), `flags`, `dependencies`,
 `config` (схема параметров), `logger` (подсказки `level`/`format`), `ui` (опционально), `hash`/`signature` в
 пакете. `provides` поддерживает ключи `tools`, `commands`, `hooks`,
@@ -483,6 +483,8 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | WebSocket | `we.ws.connect(url, opts?)` → `send`/`receive`/`close`/`subprotocol`; `we.http.serve({..., ws={["/path"]=fn}, ws_subprotocols?, ws_compression?})` → события `open`/`message`/`close`, `conn.send/close/subprotocol` | `permissions.net`/`net-ask` (клиент), `permissions.listen` (сервер); TLS, Bearer, лимит 1 МиБ; subprotocols ≤16, сжатие `off`/`context`/`no-context` |
 | HTTP-клиент | `net.request(url, opts?)` с `timeout_ms`, `max_bytes`, `encoding` (`text`/`base64`), `body_base64`, `follow_redirects` | `permissions.net`/`net-ask`; redaction текста, same-host редиректы, лимиты |
 | Модель/агент | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
+| Провайдеры | `we.providers.register(spec)`, `we.providers.remove(name)` (`permissions.providers: true`; провайдер в памяти, владелец-расширение, конфликт с настроенным запрещён) |
+| Учётные данные | `we.auth.set(provider, type, secret)`, `we.auth.status(provider)`, `we.auth.delete(provider)` (`permissions.auth`: allowlist имён; `auth.yaml` 0600; секрет не возвращается) |
 | Базы данных | `we.db.open(name)`, `we.db.list()` (`permissions.db`): `exec`, `query`, `transaction`, `user_version`/`set_user_version`, `close` (изолированные SQLite, `REQ-EXT-062`) |
 | UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `ui.setWidget`/`ui.clearWidget`, `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
 | Журналирование | `we.logger.flood/trace/debug/info/warn/error(message, fields?)` — Lua, `permissions.log: true`, `~/.we/logs/ext/<name>.log` |
@@ -895,6 +897,18 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   возвращает `conn:subprotocol()`; неверные значения отклоняются до
   `listen`/dial; лимит сообщения 1 МиБ действует для сжатых сообщений.
   Проверка: `AC-EXT-19`.
+- `REQ-EXT-068 (MUST)` Lua `we.providers.register(spec)`/`remove(name)`
+  (только `permissions.providers: true`) регистрируют/удаляют провайдера в
+  памяти процесса по правилам `provides.providers` (строгая проверка,
+  конфликт с настроенным провайдером и чужим владельцем запрещён,
+  повторная регистрация тем же расширением заменяет); `we.model.list()` и
+  `we.model.complete(...)` видят динамических провайдеров. `we.auth.set/
+  status/delete` доступны только для провайдеров из allowlist
+  `permissions.auth` (boolean не ограничивает список? нет: только имена из
+  списка/строки); `type` — `oauth`|`api_key`, `secret` — непустая строка
+  ≤8192 байт без управляющих символов; запись в `auth.yaml` (0600) через
+  штатное хранилище, `status` возвращает только `provider`/`stored`/`type`
+  без секрета; ошибки не раскрывают секреты. Проверка: `AC-EXT-20`.
 - REQ-EXT-052 (MUST) В Lua `permissions.limits.timeout-seconds` задаёт
   положительное целое число секунд, представимое в `time.Duration`.
   Некорректное значение отклоняется при проверке и запуске. Без параметра

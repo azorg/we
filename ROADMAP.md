@@ -98,8 +98,14 @@ OAuth-провайдеры).
 - [x] **DONE 2026-12-23** Модель Lua: `we.model.list/current/select`,
   переключение активной модели TUI для model-router
   ([ADR-0060](doc/ai/adr/0060-lua-model-api.md), `D-184`, принят `D-186`).
-- [ ] **NOW Провайдеры.** OAuth/динамические провайдеры (класс
-  Antigravity/Cursor Auth) с проверкой прав и обнаружением моделей.
+- [x] **DONE 2026-12-23** Динамические провайдеры и OAuth-хранилище Lua:
+  `we.providers.register/remove`, `we.auth.set/status/delete`,
+  `permissions.providers`/`permissions.auth`, `auth.yaml` 0600;
+  `model.list`/`model.complete` видят динамических провайдеров
+  ([ADR-0065](doc/ai/adr/0065-lua-dynamic-providers-auth.md), `D-199`).
+- [ ] **NOW OAuth-поток и обнаружение моделей.** Интерактивный
+  OAuth/device-flow и refresh, динамическое обнаружение моделей у вендоров
+  (класс Antigravity/Cursor Auth) на базе ADR-0065.
 - [x] **DONE 2026-12-23 SQLite.** Изолированные базы расширений: драйвер
   `zombiezen.com/go/sqlite` v1.4.2 (pure Go, ≈5,6 МБ, SQLite 3.49.2),
   `permissions.db`, квота `limits.db-max-mb` (1..256, умолч. 32),

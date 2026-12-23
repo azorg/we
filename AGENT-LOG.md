@@ -263,6 +263,23 @@
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
 
+## 2026-12-23 (AI-ассистент) <lua-dynamic-providers-auth> — проект ADR-0065: динамические провайдеры и OAuth-хранилище Lua
+
+- Основание: «ADR Принят… Продолжай»; следующий пункт ROADMAP — OAuth/
+  динамические провайдеры. ADR-0065 — проект на согласовании (`D-199`).
+- `pkg/ext`: `we.providers.register/remove` (`permissions.providers: true`),
+  `we.auth.set/status/delete` (`permissions.auth` allowlist; `oauth`/`api_key`;
+  секрет не возвращается), валидация прав в манифесте.
+- `internal/cmd`: владелец провайдера (`providerOwners`), конфликт с
+  настроенными, `modelList`/`modelComplete` применяют динамических
+  провайдеров к копии конфигурации; `auth` через
+  `SaveAuthEntry/GetAuthStatus/DeleteAPIKey` (`auth.yaml` 0600).
+- Документация: ADR-0065/README, `SPEC-D` `REQ-EXT-068`, `SPEC-Q`
+  `AC-EXT-20`, `TRACE-MAP`/`TRACE`, manual RU/EN, `ROADMAP`, план 0101,
+  `D-199`, `STATE`.
+- Проверки: `TestLuaProvidersAndAuth`, `TestDynamicProviderAndAuthHost` PASS.
+- Остаток: интерактивный OAuth/device-flow, refresh и обнаружение моделей.
+  Push не выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua-ws-subprotocol-approve> — ADR-0064 утверждён (D-198), документ расширен
 
 - Автор утвердил ADR-0064 и отметил, что документ слишком маленький для ADR.

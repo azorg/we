@@ -151,6 +151,40 @@ func Validate(m Manifest) []Diagnostic {
 			ds = append(ds, Diagnostic{Field: "permissions.net-ask", Message: "expected boolean"})
 		}
 	}
+	if v, ok := m.Permissions["providers"]; ok {
+		if _, ok := v.(bool); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions.providers", Message: "expected boolean"})
+		}
+	}
+	if v, ok := m.Permissions["auth"]; ok {
+		if _, isBool := v.(bool); !isBool {
+			names := make([]string, 0)
+			switch x := v.(type) {
+			case string:
+				names = append(names, x)
+			case []any:
+				for _, item := range x {
+					s, ok := item.(string)
+					if !ok {
+						ds = append(ds, Diagnostic{Field: "permissions.auth", Message: "expected boolean or list of provider names"})
+						names = nil
+						break
+					}
+					names = append(names, s)
+				}
+			case []string:
+				names = append(names, x...)
+			default:
+				ds = append(ds, Diagnostic{Field: "permissions.auth", Message: "expected boolean or list of provider names"})
+			}
+			for _, name := range names {
+				name = strings.TrimSpace(name)
+				if name == "" || len(name) > 64 || strings.ContainsAny(name, "/ \t\r\n") {
+					ds = append(ds, Diagnostic{Field: "permissions.auth", Message: fmt.Sprintf("invalid provider name %q", name)})
+				}
+			}
+		}
+	}
 	if v, ok := m.Permissions["listen"]; ok {
 		if _, isBool := v.(bool); !isBool {
 			specs, ok := listenPermissionSpecs(v)

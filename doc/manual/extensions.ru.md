@@ -117,6 +117,10 @@ permissions:
 - HTTP-сервер: `permissions.listen: true` разрешает только loopback
   (`127.0.0.1`/`::1`/`localhost`), список `host:port` — точные адреса
   (порт 0 — только эфемерный); wildcard запрещён.
+- Провайдеры и токены: `permissions.providers: true` разрешает динамическую
+  регистрацию провайдера; `permissions.auth: [provider, ...]` — запись/удаление
+  `oauth`/`api_key`-токена только указанных провайдеров в `auth.yaml` (0600),
+  статус без секрета; настроенные провайдеры приоритетнее.
 - Базы данных: `permissions.db: true` открывает изолированные SQLite-базы
   расширения в `~/.we/ext-db/<name>/` (каталог 0700, файлы 0600; `ATTACH`,
   `VACUUM`, `PRAGMA` и `load_extension` запрещены; квота
@@ -142,6 +146,8 @@ permissions:
 | Сеть | `net.request(url)` или `net.request({method, url, body, headers})` | домены `permissions.net`; `permissions.net-ask: true` подтверждает неизвестный хост в UI один раз за процесс; offline/proxy/redaction |
 | HTTP-сервер | `we.http.serve({host?, port?, token?, tls?, routes})` → `url()`, `port()`, `stop()` | `permissions.listen`; токен Bearer, TLS 1.2+, лимиты |
 | Модель | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` | `permissions.model`; resolves configured or extension providers; select — только TUI |
+| Провайдеры | `providers.register(spec)`, `providers.remove(name)` | `permissions.providers: true`; динамический провайдер в памяти процесса, владелец-расширение |
+| Учётные данные | `auth.set(provider, type, secret)`, `auth.status(provider)`, `auth.delete(provider)` | `permissions.auth`: allowlist имён; `auth.yaml` 0600; секрет не возвращается |
 | Агент | `agent.spawn(role, prompt, opts)` | имена ролей `permissions.agent`; использует субагентский runner и роли |
 | Сессия | `session.messages()` | копия сообщений текущей сессии только для чтения |
 | Хранилище | `storage.get(key)`, `storage.set(key, value)`, `storage.delete(key)`, `storage.list(prefix?)`, `storage.namespace(name)` | файл расширения `~/.we/ext-state/<name>.json`, режим `0600` |
