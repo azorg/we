@@ -26,6 +26,22 @@ A dictionary rule receives user-supplied dictionaries through Context.
 CONSTANTS
 
 const (
+	// ChecksumVIN preserves the ISO 3779/3780 VIN check digit.
+	ChecksumVIN = "vin"
+	// ChecksumCNID preserves the GB 11643-1999 resident ID checksum.
+	ChecksumCNID = "cnid"
+	// ChecksumUSCC preserves the GB 32100-2015 unified social credit checksum.
+	ChecksumUSCC = "uscc"
+	// ChecksumUSABA preserves the US ABA routing number checksum.
+	ChecksumUSABA = "us_aba"
+	// ChecksumJPMyNumber preserves the Japanese My Number check digit.
+	ChecksumJPMyNumber = "jp_my_number"
+	// ChecksumJPCorporate preserves the Japanese Corporate Number check digit.
+	ChecksumJPCorporate = "jp_corp_number"
+)
+    Checksum names for structured identifiers beyond the original set.
+
+const (
 	// MaxCharSetRunes bounds the number of runes a parsed character class
 	// may enumerate (protects against huge Unicode ranges).
 	MaxCharSetRunes = 4096
@@ -152,6 +168,10 @@ func ValidAccount(s, bik string) bool
 func ValidBIK(s string) bool
     ValidBIK reports whether s is a 9-digit Russian BIK ("04" country prefix).
 
+func ValidCNID(s string) bool
+    ValidCNID reports whether s is an 18-character Chinese resident identity
+    number with a valid GB 11643-1999 checksum (last character may be X).
+
 func ValidIBAN(s string) bool
     ValidIBAN reports whether s is an IBAN with a valid mod-97 checksum and a
     plausible country-specific length.
@@ -159,6 +179,14 @@ func ValidIBAN(s string) bool
 func ValidINN(s string) bool
     ValidINN reports whether s is a 10- or 12-digit Russian INN with a valid
     checksum.
+
+func ValidJPCorporateNumber(s string) bool
+    ValidJPCorporateNumber reports whether s is a 13-digit Japanese Corporate
+    Number with a valid leading check digit.
+
+func ValidJPMyNumber(s string) bool
+    ValidJPMyNumber reports whether s is a 12-digit Japanese My Number with a
+    valid check digit (final digit).
 
 func ValidLuhn(s string) bool
     ValidLuhn reports whether s is a 13-19 digit payment card number with a
@@ -173,6 +201,22 @@ func ValidOGRNIP(s string) bool
 func ValidSNILS(s string) bool
     ValidSNILS reports whether s is an 11-digit SNILS number (formatted with
     optional separators) with a valid checksum.
+
+func ValidUSABA(s string) bool
+    ValidUSABA reports whether s is a 9-digit US ABA routing number with a valid
+    checksum.
+
+func ValidUSCC(s string) bool
+    ValidUSCC reports whether s is an 18-character Chinese unified social credit
+    code with a valid GB 32100-2015 checksum.
+
+func ValidVINChecksum(s string) bool
+    ValidVINChecksum reports whether s is a well-formed VIN with a valid ISO
+    check digit at position 9.
+
+func ValidVINFormat(s string) bool
+    ValidVINFormat reports whether s is a 17-character VIN using the allowed
+    alphabet (letters I, O and Q are excluded).
 
 
 TYPES

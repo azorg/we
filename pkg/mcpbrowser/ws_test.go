@@ -62,14 +62,18 @@ func TestWSReadMessageAnswersPingAndReassemblesFragments(t *testing.T) {
 	}()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	c, err := dialWS(ctx, fmt.Sprintf("ws://127.0.0.1:%d/ws", port), 2*time.Second)
+	c, err := DialWS(ctx, fmt.Sprintf("ws://127.0.0.1:%d/ws", port), 2*time.Second)
 	if err != nil {
-		t.Fatalf("dialWS: %v", err)
+		t.Fatalf("DialWS: %v", err)
 	}
-	defer func() { _ = c.close() }()
-	msg, err := c.readMessage(ctx, 2*time.Second)
+	defer func() {
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	msg, err := c.ReadMessage(ctx, 2*time.Second)
 	if err != nil || string(msg) != "hello world" {
-		t.Fatalf("readMessage = %q err=%v", msg, err)
+		t.Fatalf("ReadMessage = %q err=%v", msg, err)
 	}
 	select {
 	case pong := <-gotPong:
@@ -79,8 +83,8 @@ func TestWSReadMessageAnswersPingAndReassemblesFragments(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("server did not receive pong")
 	}
-	if err := c.writeText([]byte("ok")); err != nil {
-		t.Fatalf("writeText: %v", err)
+	if err := c.WriteText([]byte("ok")); err != nil {
+		t.Fatalf("WriteText: %v", err)
 	}
 	select {
 	case text := <-gotText:
@@ -199,6 +203,74 @@ func containsText(s, sub string) bool {
 		}
 	}
 	return false
+}
+
+func TestWSMessageSizeTransitions(t *testing.T) {
+	client, server := net.Pipe()
+	defer func() {
+		if err := server.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	deadline, _ := ctx.Deadline()
+	for _, conn := range []net.Conn{client, server} {
+		if err := conn.SetDeadline(deadline); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c := &WSConn{c: &wsConn{conn: client, br: bufio.NewReader(client)}}
+	defer func() {
+		if err := c.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	for _, size := range []int{125, 126, 65535, 65536} {
+		payload := fmt.Appendf(make([]byte, 0, size), "%0*d", size, size)
+		serverResult := make(chan error, 1)
+		go func() {
+			br := bufio.NewReader(server)
+			header, err := br.Peek(2)
+			if err != nil {
+				serverResult <- err
+				return
+			}
+			wantLength := byte(size)
+			if size >= 65536 {
+				wantLength = 127
+			} else if size >= 126 {
+				wantLength = 126
+			}
+			if header[0] != 0x81 || header[1] != 0x80|wantLength {
+				serverResult <- fmt.Errorf("size %d: invalid client header %x", size, header)
+				return
+			}
+			got, opcode, err := readClientFrame(br)
+			if err != nil || opcode != 1 || string(got) != string(payload) {
+				serverResult <- fmt.Errorf("size %d: invalid client frame (opcode=%d, length=%d, error=%v)", size, opcode, len(got), err)
+				return
+			}
+			serverResult <- writeWSFrame(server, true, 1, payload)
+		}()
+		if err := c.WriteText(payload); err != nil {
+			t.Fatalf("WriteText(%d): %v", size, err)
+		}
+		got, err := c.ReadMessage(ctx, 0)
+		if err != nil || string(got) != string(payload) {
+			t.Errorf("ReadMessage(%d) = %d bytes (equal=%t), %v", size, len(got), string(got) == string(payload), err)
+		}
+		if err := <-serverResult; err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestWSDialRejectsUnsupportedScheme(t *testing.T) {
+	got, err := DialWS(t.Context(), "http://example.test/", time.Second)
+	if got != nil || err == nil || err.Error() != `mcpbrowser: unsupported websocket scheme "http"` {
+		t.Errorf("DialWS = %v, %v; want nil and unsupported scheme error", got, err)
+	}
 }
 
 // EOF: "ws_test.go"

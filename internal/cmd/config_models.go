@@ -110,12 +110,7 @@ func runConfigProvider(streams IO, args []string) int {
 			outWriteln(streams.Stderr, "we models provider remove: provider name is required")
 			return 2
 		}
-		svc := &config.Service{Dir: config.DefaultDir(), Path: path, NoComments: noComments}
-		if _, err := svc.Update(func(cfg *config.Config) error { return cfg.RemoveProvider(name) }); err != nil {
-			return printConfigError(streams, "we models provider remove", err)
-		}
-		outWritef(streams.Stdout, "provider removed: %s\n", name)
-		return 0
+		return runModelsRemoveAction(streams, "we models provider remove", []string{"--provider=" + name}, path, noComments)
 	case "list":
 		fs := flag.NewFlagSet("config models provider list", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
@@ -239,9 +234,11 @@ func runConfigModel(streams IO, args []string) int {
 		fs := flag.NewFlagSet("config models model remove", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		var provider, id, path string
+		var noComments bool
 		fs.StringVar(&provider, "provider", "", "provider name")
 		fs.StringVar(&id, "id", "", "model identifier")
 		fs.StringVar(&path, "path", "", "config file path")
+		fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
 			outWritef(streams.Stderr, "we models model remove: %v\n", err)
 			return 2
@@ -258,12 +255,7 @@ func runConfigModel(streams IO, args []string) int {
 			outWriteln(streams.Stderr, "we models model remove: provider and model id are required")
 			return 2
 		}
-		svc := &config.Service{Dir: config.DefaultDir(), Path: path}
-		if _, err := svc.Update(func(cfg *config.Config) error { return cfg.RemoveModel(provider, id) }); err != nil {
-			return printConfigError(streams, "we models model remove", err)
-		}
-		outWritef(streams.Stdout, "model removed: %s/%s\n", provider, id)
-		return 0
+		return runModelsRemoveAction(streams, "we models model remove", []string{"--provider=" + provider, "--model=" + id}, path, noComments)
 	case "list":
 		fs := flag.NewFlagSet("config models model list", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)

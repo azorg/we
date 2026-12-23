@@ -112,7 +112,7 @@ var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive
 ```
 
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L555-L564>)
+## func [DirectoryCapability](<loop.go#L547-L556>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -122,7 +122,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L570-L607>)
+## func [DirectoryGrantPlan](<loop.go#L562-L599>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -157,7 +157,7 @@ func GuardPanic()
 ```
 
 <a name="PreviewRequest"></a>
-## func [PreviewRequest](<loop.go#L110-L112>)
+## func [PreviewRequest](<loop.go#L102-L104>)
 
 PreviewRequest builds the first provider request for prompt with the same
 system prompt, history, tools and redaction as Run, without sending it.
@@ -167,7 +167,7 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error)
 ```
 
 <a name="PreviewRequestContext"></a>
-## func [PreviewRequestContext](<loop.go#L115-L183>)
+## func [PreviewRequestContext](<loop.go#L107-L175>)
 
 PreviewRequestContext applies request additions with the caller deadline.
 

@@ -336,7 +336,12 @@ messages`), фоновый вывод `!`, временные статусы/ф�
   стоимости во время работы обновляется по мере поступления usage от
   провайдера (после каждого вызова) и может показывать оценку по текущей
   итерации до получения точного usage, не оставаясь от предыдущего запроса
-  (`REQ-TUI-029`);
+  (`REQ-TUI-029`); при действующей политике redaction ≠ `ask` после
+  контекста/стоимости добавляется ` <redaction:<policy>(<source>)>`
+  (`warning`), где `<policy>` и `<source>` — `effective-policy` и
+  `effective-source` (`session|project|user`) из того же резолвера, что
+  `/redaction status`; поле выводится только если строка 1 с ним помещается
+  в `cols` (fit-or-drop; `global` в индикаторе MUST NOT выводиться);
 - **строка 2 в режиме работы (busy)**: спиннер braille + `Working` (или
   `Retrying (i/n) in Ns... (Esc to cancel)` при повторе), затем при
   наличии ` <rate>tok/s` (`REQ-TUI-027`), затем ` ↑<in> ↓<out> TX:<...> RX:<...>` и
@@ -375,7 +380,12 @@ messages`), фоновый вывод `!`, временные статусы/ф�
   дополнительные поля в порядке `<режим>` (от 50 колонок; короткие значения
   `accept` для `accept-edits`, `full` для `full-access`, иначе `chat`/`ask`),
   `think:` (58), `sess:` (66), `<стоимость>` (80, только при тарифе и если
-  поле помещается в `cols`); в каждом состоянии (ввод, busy, `picker`,
+  поле помещается в `cols`); при действующей политике redaction ≠ `ask`
+  перед контекстом выводится ` <redaction:<policy>(<source>)>` (`warning`,
+  `effective-policy`/`effective-source` из резолвера статуса); при помещении
+  вместе с режимом и контекстом маркер и ` <used>%/<total>` резервируются и
+  не вытесняются полями `think:`/`sess:`/`<стоимость>` (fit-or-drop);
+  в каждом состоянии (ввод, busy, `picker`,
   `pendingApproval`, `pendingRedaction`) в конец строки добавляется
   ` <used>%/<total>` (без подписи `ctx:`), если строка с ним помещается в
   `cols` (fit-or-drop; при нехватке ширины опускается); поля разделяются
@@ -1084,8 +1094,10 @@ global` используются для redaction ASK (`[redaction]`, дейст
 `d`/Esc, `m`/`a`+`2/3/4` = `maskAll`/`sendAll`, `?` — справка,
 `REQ-SEC-050`, ADR-0030); кандидаты в меню показываются с маскированными
 превью значений (первый/последний символ, `***`, до четырёх на тип,
-`REQ-SEC-051`); при политике ≠ `ask` — индикатор в футере/
-статусе; `/redaction status` показывает `redaction: enabled`,
+`REQ-SEC-051`); при политике ≠ `ask` — индикатор
+`redaction:<policy>(<source>)` (`source`: `session|project|user` из
+`effective-source`) в полном и компактном футере (fit-or-drop без
+вытеснения контекста) и в статусе; `/redaction status` показывает `redaction: enabled`,
 `effective-policy` и `effective-source: user|project|session`;
 команда `/permissions` (`list`/`allow`/`deny`/`revoke`/`reset`/
 `mode`/`read-all`/`all`) — список активных правил с источником,

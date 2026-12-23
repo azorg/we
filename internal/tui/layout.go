@@ -733,27 +733,46 @@ func (s *session) compactFooterSegments(cols, rows int) []footerSegment {
 			footerSegment{" ", s.theme.Muted},
 			footerSegment{footerModeShort(s.mode), s.footerModeFG()},
 		)
-		add(footerThinkCols,
+		// Reserve room for the redaction marker and the unified context suffix
+		// before optional fields so the security state is not dropped by
+		// think:/sess:/cost: when it fits with the mode and context.
+		reserve := 0
+		if marker := s.redactionMarkerSegments(); len(marker) > 0 {
+			ctx := []footerSegment{{" ", s.theme.Muted}, {s.contextUsageText(), s.theme.Text}}
+			suffixW := footerSegmentsWidth(marker) + footerSegmentsWidth(ctx)
+			if width+suffixW <= cols {
+				reserve = suffixW
+			}
+		}
+		addOptional := func(minCols int, part ...footerSegment) {
+			if cols < minCols {
+				return
+			}
+			partW := footerSegmentsWidth(part)
+			if width+partW+reserve <= cols {
+				segs = append(segs, part...)
+				width += partW
+			}
+		}
+		addOptional(footerThinkCols,
 			footerSegment{" think:", s.theme.Muted},
 			footerSegment{s.thinking, s.footerThinkingFG()},
 		)
-		add(footerSessCols,
+		addOptional(footerSessCols,
 			footerSegment{" sess:", s.theme.Muted},
 			footerSegment{s.sessionShort(), s.theme.Accent},
 		)
 		if cost, ok := s.costText(); ok {
-			add(footerCostCols,
+			addOptional(footerCostCols,
 				footerSegment{" ", s.theme.Muted},
 				footerSegment{cost, s.footerCostFG()},
 			)
 		}
 	}
-	// The context suffix is appended last in every state (unified position,
+	// The redaction marker (when it fits without displacing context) and the
+	// context suffix are appended last in every state (unified position,
 	// fit-or-drop).
-	ctx := []footerSegment{{" ", s.theme.Muted}, {s.contextUsageText(), s.theme.Text}}
-	if width+footerSegmentsWidth(ctx) <= cols {
-		segs = append(segs, ctx...)
-	}
+	segs = s.withCompactCtx(cols, segs)
 	if footerSegmentsWidth(segs) > cols {
 		return truncateFooterSegments(segs, cols)
 	}

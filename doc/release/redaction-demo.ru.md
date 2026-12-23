@@ -17,36 +17,54 @@
 
 ## 2. Состояние встроенной библиотеки шаблонов
 
-Встроенная zero-config библиотека `we-embedded`, версия формата `1`. Шаблонов: 56; видов: 24; встроенных словарей: 0; отключённых шаблонов: 0.
+Встроенная zero-config библиотека `we-embedded`, версия формата `1`. Шаблонов: 82; видов: 42; встроенных словарей: 0; отключённых шаблонов: 0.
 
-SHA-256 исходного `embedded.yaml`: `a0b8269abd965bf11849fb697246f1fc03c3232094e2a33b5482261514468273`.
+SHA-256 исходного `embedded.yaml`: `0a8ff41688567cd5ccf31e19b1053bde08b47bebd789e6d32520475d784674fd`.
 
 | Вид | Шаблоны | Количество |
 |---|---|---|
+| `ABA` | us-aba | 1 |
 | `ADDRESS` | address-eu, address-intl, address-ru-city, address-ru-region, address-ru-street, address-uk | 6 |
 | `BANK` | account-ru, account-ru-bare, bik-ru, iban, kpp-ru, ogrn-ru, ogrnip-ru, swift-bic | 8 |
 | `BIRTH_CERT` | birth-cert | 1 |
 | `CARD` | card | 1 |
+| `CN_ID` | cn-id | 1 |
 | `DOMAIN` | domain | 1 |
+| `DRIVER_LICENSE` | driver-ru | 1 |
+| `EIN` | us-ein | 1 |
 | `EMAIL` | email | 1 |
 | `FIO` | fio | 1 |
 | `GEO` | geo-decimal, geo-dms | 2 |
+| `IMEI` | imei-context | 1 |
 | `INN` | inn-bare, inn-context | 2 |
 | `IP` | ipv4, ipv6 | 2 |
+| `ITIN` | us-itin | 1 |
+| `JP_CORP_NUMBER` | jp-corp-number | 1 |
+| `JP_MY_NUMBER` | jp-my-number | 1 |
 | `LOGIN` | login-assignment | 1 |
 | `MAC` | mac | 1 |
 | `MARRIAGE_CERT` | marriage-cert | 1 |
+| `MEID` | meid-context | 1 |
+| `OMS` | oms-ru | 1 |
 | `PASSPORT` | passport-intl, passport-rf-context, passport-rf-number | 3 |
 | `PASSWORD` | password-assignment | 1 |
 | `PATH` | path-backslash, path-home, path-unc, path-unix, path-windows | 5 |
-| `PHONE` | phone-intl, phone-ru | 2 |
+| `PHONE` | cn-phone, phone-intl, phone-jp, phone-nanp, phone-ru | 5 |
+| `PKI` | pki-dn, pki-fingerprint, pki-san, pki-serial | 4 |
 | `POSTAL` | postal-ca, postal-de, postal-ru-index, postal-uk, postal-us, postal-us-state | 6 |
 | `PRIVATE_KEY` | private-key | 1 |
 | `SECRET` | secret-api-key, secret-assignment, secret-basic, secret-bearer, secret-jwt | 5 |
+| `SERIAL` | serial-context | 1 |
 | `SNILS` | snils, snils-context | 2 |
+| `SSH_KEY` | ssh-key-fields, ssh-public-key | 2 |
+| `SSH_TARGET` | ssh-target | 1 |
+| `SSN` | us-ssn | 1 |
 | `URL` | url-sensitive | 1 |
+| `USCC` | cn-uscc | 1 |
 | `USER` | user | 1 |
 | `UUID` | uuid | 1 |
+| `VEHICLE_DOC` | vehicle-doc-ru | 1 |
+| `VIN` | vin-bare, vin-context | 2 |
 
 ## 3. Демонстрация подстановок по умолчанию
 

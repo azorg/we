@@ -9429,9 +9429,52 @@
 - Остаток: нет; `/usage` удалена вместе с расширением (в `SPEC`/руководства
   не входила).
 
+## 2026-12-24 (AI-ассистент) <redaction-footer> — BUG 0099: компактный и информативный индикатор redaction в футере (D-219)
+
+- Основание: замечание Автора 2026-12-24 «У нас не устранено замечание.
+  Нужно компактное и информативное отображение redaction в футере»;
+  BUG `doc/ai/bugs/0099.redaction-footer-scope-drift.md`.
+- Сделано: единый резолвер `session.effectiveRedactionPolicy()`
+  (`internal/tui/redaction_prompt.go`: session-оверрайд +
+  `config.EffectiveRedactionPolicySource`) используется в
+  `/redaction status`, `/redaction policy`, `redactionMenuSource.currentScope`
+  и `redactionPolicyMarker`; индикатор
+  `redaction:<policy>(<source>)` печатает фактический источник
+  `session|project|user` (без `global`) и совпадает с `effective-source`;
+  полный футер — строка 1 после контекста/стоимости; компактный футер —
+  перед контекстом, маркер и контекст резервируются вместе с режимом и не
+  вытесняются `think:`/`sess:`/стоимостью (fit-or-drop, без вытеснения
+  контекста; `withCompactCtx`, `compactFooterSegments`).
+- Тесты/QA: `TestRedactionFooterMarkerMatchesEffectiveSource` (user/project/
+  session, полный и компактный футер, узкий 40-колоночный режим),
+  tmux `UI-095` (80x24 project и 60x24 compact, reset project → user).
+- Документы: `REQ-SEC-051`, `AC-SEC-06`, `SPEC-T` §2.1.6/§5.3a,
+  `TRACE-MAP.tsv`/`TRACE.tsv`, `EVIDENCE.tsv`, `TUI-CHECKS.tsv`,
+  `manual.{ru,en}.md`, `D-219`, BUG 0099 ЗАКРЫТ, `STATE.md`.
+- Проверки: `go test ./internal/tui -count=1`, `make tui-tmux-check`
+  (84/84), `make check` — PASS; push не выполнялся (`D-07`).
+
 ## 2026-12-23 — подпроект `redact` (документы, man, справка)
 
-- Оформлены `redact/IDEA.md`, `redact/doc/SPEC/{README.md,SPEC.md}` (`INV-REDACT-001/002`, `REQ-REDACT-001..092`, `AC-REDACT-01..08`), исследование `redact/doc/research/0001.redact-cli-and-template-coverage.md`, ADR-0071 (`D-217` ПРЕДЛОЖЕНО), план 0109 (`ЗАПЛАНИРОВАН`).
+- Оформлены `redact/IDEA.md`, `redact/doc/SPEC/{README.md,SPEC.md}` (`INV-REDACT-001/002`, `REQ-REDACT-001..092`, `AC-REDACT-01..08`), исследование `redact/doc/ai/research/0001.redact-cli-and-template-coverage.md`, ADR-0071 / `D-217` (оформление), план 0109 (далее реализован).
 - Зафиксированы решения Автора: имя только `redact`; YAML-словарь основной, JSON запасной; шифрование словаря не требуется; рендер Markdown только по отдельной опции `--render`; `surrogate` — стиль по умолчанию; zero-config = `we-embedded`; консервативность (лучше пропустить, чем исказить данные), 100 % — через inline-маркер; `login@host` в `ssh`/`scp`/`sftp`/`rsync`/`git`; VIN/серийные номера/PKI/SSH-ключи; тесты на широком корпусе документов.
 - Созданы man-страницы `doc/man/redact.1` и `doc/man/redact.ru.1` (проверка `scripts/check-man.sh` PASS).
 - Обновлены реестры ADR/планов, `DECISIONS.md` (`D-217`), `STATE.md`.
+
+## 2026-12-23 — реализация `redact` (план 0109)
+
+- Документы перенесены в `redact/doc/ai/{research,adr,plans,bugs}` (структура как у родителя); корневой ADR/план реестры ссылаются на подпроект; `D-217` ПРИНЯТО.
+- Реализованы `redact/cli` (опции Unix-фильтра, `mask`/`restore`, YAML/JSON словарь 0600/atomic, `--render` только по явной опции, справка `-h/--h` и `-help/--help`/`help`, xlog-журнал), `redact/config` (общий с `we` маппинг `redaction`), `cmd/redact/main.go`; `pkg/redact` — `Vault`/`ImportVault`.
+- Журнал: xlog, по умолчанию stderr, INFO, tint без ANSI/Escape-цветов, управление `LOG_*` и `-log-*`; успешные запуски без записей, только ошибки.
+- Встроенная библиотека: 82 шаблона/42 вида (VIN, SERIAL/IMEI/MEID, PKI, SSH-ключи и поля, SSH-цели `login@host`, виды RU/CN/US/JP, контрольные суммы VIN/CN ID/USCC/US ABA/JP My Number/JP Corporate).
+- Тесты: unit/flags/help/man, YAML/JSON словарь, round-trip, safety (symlink/atomic/0600/conflicts), `--strict`, config/zero-config/parity `we` ↔ `redact`, render, tilde, логирование, fuzz-функции, checksum, 10-документный синтетический корпус (65 секретных значений). `make redact-corpus-check`, `scripts/check-man.sh`, `go test ./redact/... ./pkg/redact/...`, `make build-redact`, Windows-сборка `redact.exe`; полный `make check` — после завершения параллельных правок дерева.
+- Makefile: `build-redact`, установка `bin/redact` в `$(BINDIR)` в `make install`/удаление в `uninstall`, `bin/redact.exe` в `build-windows`, цель `redact-corpus-check`.
+
+## 2026-12-24 (AI-ассистент) <coverage-gate> — `REQ-TEST-011`: жёсткое покрытие ≥80% + контроль результатов
+
+- Основание: указания Автора 2026-12-24: «Давай введем жесткое требования >=80%. Причем явно укажем, что важно не только формальное покрытие, но и реальный обход всех каревых условий и контроль результатов всех возвращаемых значений (если вункция получает a=2, b=3, а не возвращает строго a*b = 6, то тест не пройден, хотя покрытие есть)»; «Не олное покрытие тестами - записывай к тех.долго».
+- Требование: `doc/SPEC/SPEC-G-test-basis.md` §2 `REQ-TEST-011 (MUST)` + §5: покрытие операторов каждого Go-пакета основного модуля ≥80%, формальное покрытие недостаточно — тест MUST проходить все ветви/краевые условия и строго проверять все возвращаемые значения (включая ошибки) и наблюдаемые эффекты (`a=2, b=3` → утверждение `result == 6`); assertion-free вызов не PASS; неполное покрытие — только через `TD-NNN` + ratchet-baseline. Обновлены `SPEC-H` (строка трассировки), `SPEC-R` (инструмент/гейт), `TRACE-MAP.tsv`/`TRACE.tsv` (323 строки), `EVIDENCE.tsv`, `D-218`.
+- Гейт: `tools/coveragegate` (Go, разбор `coverage.out` по операторам, baseline TSV, порог 80, отказ на stale-строке при ≥80 и на неизвестном/незарегистрированном пакете, отчёт `build/coverage/report.tsv`); `Makefile` цель `coverage-check` (в `check`, `.PHONY`), `go test -covermode=count -coverprofile=build/coverage/coverage.out -count=1` по пакетам без `e2e`. Тесты инструмента: `go test ./tools/coveragegate -cover` — 97.7%, `main_test.go` содержит негативные/граничные случаи.
+- Baseline и техдолг: `doc/ai/quality/COVERAGE-BASELINE.tsv` (29 пакетов <80%, минимум с точностью floor 2 знака, `TD-030`), `doc/ai/debt/0030.test-coverage-below-80.md` (единый техдолг на все пакеты ниже 80%; `TECH-DEBT.md` перегенерирован `debt_check.py --update`: active=1, findings=0, красный флаг НЕТ). Ratchet: пакет не может опуститься ниже baseline; при достижении 80% строка обязана быть удалена (иначе гейт FAIL stale).
+- Документы: план `0110`, протокол `0078`, `STATE.md`, `AGENT-LOG.md`, `plans/README.md`, `doc/ai/quality/DECISIONS.md` (`D-218`); README пакета `tools/coveragegate` сгенерированы (`godocmd`, `go doc -all`).
+- Проверки: `go test ./tools/coveragegate -cover -count=1` PASS; `make blanklines-check` PASS; `make trace-check` PASS; `make debt-check` PASS; `make coverage-check` (после baseline) — см. протокол `0078`; `make check` — см. протокол/остаток.

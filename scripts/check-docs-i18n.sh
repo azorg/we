@@ -8,8 +8,8 @@
 #     variables, config/state files, .we paths, TUI slash commands);
 #   * local Markdown links in the checked documents resolve to files;
 #   * man pages RU/EN have the same roff section structure;
-#   * doc/release/release-docs.tsv sources exist and declare the manual and
-#     extensions pairs.
+#   * release manifest sources exist; both extension user guides are PDF entries;
+#   * both extension user guides cover the shipped Lua and MCP manifests.
 #
 # Usage: scripts/check-docs-i18n.sh [--root DIR] [--self-test]
 # Exit codes: 0 — ok, 1 — findings, 2 — usage/environment error.
@@ -40,6 +40,8 @@ check_root() {
     return 2
   }
   python3 - "$1" <<'PY'
+from collections import Counter
+from pathlib import Path
 import os
 import re
 import sys
@@ -61,10 +63,16 @@ def read_text(rel):
         return fh.read()
 
 
+GUIDES = {
+    "doc/manual/extension-user-guide.ru.md": "extension-user-guide",
+    "doc/manual/extension-user-guide.en.md": "extension-user-guide.en",
+}
+
 PAIRS = [
     ("README.md", "README.en.md", "markdown"),
     ("doc/manual/manual.ru.md", "doc/manual/manual.en.md", "markdown"),
     ("doc/manual/extensions.ru.md", "doc/manual/extensions.en.md", "markdown"),
+    (*GUIDES, "markdown"),
     ("doc/man/we.ru.1", "doc/man/we.1", "man"),
 ]
 
@@ -294,7 +302,26 @@ for ru, en, kind in PAIRS:
         if sr["TH"] != 1 or se["TH"] != 1:
             err(f"man page must have exactly one .TH: {ru}/{en}")
 
-# Release manifest: sources must exist and declare both manual languages.
+# Cover each shipped runtime package once in each guide. Package names are
+# checked by section, not by mentions in commands or incidental prose.
+extension_root = Path(root, "extensions")
+shipped = Counter(
+    path.parent.name for path in extension_root.glob("*/manifest.yaml")
+    if re.search(r"^runtime:[ \t]*(lua|mcp)[ \t]*$",
+                 path.read_text(encoding="utf-8"), re.M)
+)
+if not shipped:
+    err("no shipped Lua or MCP extension manifests found")
+for rel in GUIDES:
+    if not Path(root, rel).is_file():
+        continue
+    covered = Counter(re.findall(r"^### `([^`]+)`$", read_text(rel), re.M))
+    if covered != shipped:
+        err(f"extension coverage mismatch: {rel}; "
+            f"missing={sorted((shipped - covered).elements())}; "
+            f"extra={sorted((covered - shipped).elements())}")
+
+# Release manifest: sources must exist and declare all required artifacts.
 manifest_rel = "doc/release/release-docs.tsv"
 manifest_path = os.path.join(root, manifest_rel)
 manifest_entries = 0
@@ -314,6 +341,10 @@ else:
                 continue
             src = fields[0].strip()
             sources.append(os.path.normpath(src))
+            guide = os.path.normpath(os.path.join("doc/release", src))
+            if guide in GUIDES and (len(fields) != 4 or fields[1] != GUIDES[guide]
+                                    or fields[3] != "pdf"):
+                err(f"{manifest_rel} must publish {src} as {GUIDES[guide]}.pdf")
             manifest_entries += 1
             resolved = os.path.normpath(os.path.join(mdir, src))
             if not os.path.isfile(resolved) or os.path.getsize(resolved) == 0:
@@ -321,6 +352,7 @@ else:
     for required in (
         "../manual/manual.ru.md", "../manual/manual.en.md",
         "../manual/extensions.ru.md", "../manual/extensions.en.md",
+        "../manual/extension-user-guide.ru.md", "../manual/extension-user-guide.en.md",
     ):
         if os.path.normpath(required) not in sources:
             err(f"{manifest_rel} must declare {required}")
@@ -348,7 +380,10 @@ self_test() {
 
   make_fixture() {
     local dir=$1
-    mkdir -p "$dir/doc/manual" "$dir/doc/man" "$dir/doc/release"
+    mkdir -p "$dir/doc/manual" "$dir/doc/man" "$dir/doc/release" "$dir/extensions/example"
+    printf 'name: example\nruntime: lua\n' >"$dir/extensions/example/manifest.yaml"
+    printf '# Guide\n\n## Lua\n\n### `example`\n' >"$dir/doc/manual/extension-user-guide.ru.md"
+    cp "$dir/doc/manual/extension-user-guide.ru.md" "$dir/doc/manual/extension-user-guide.en.md"
     cat >"$dir/README.md" <<'EOF'
 # Title RU
 
@@ -441,6 +476,8 @@ we --help
 EOF
     printf '../manual/manual.ru.md\tmanual\tRU\n../manual/manual.en.md\tmanual.en\tEN\n../manual/extensions.ru.md\textensions\tRU\tpdf\n../manual/extensions.en.md\textensions.en\tEN\tpdf\n' \
       >"$dir/doc/release/release-docs.tsv"
+    printf '../manual/extension-user-guide.ru.md\textension-user-guide\tRU\tpdf\n../manual/extension-user-guide.en.md\textension-user-guide.en\tEN\tpdf\n' \
+      >>"$dir/doc/release/release-docs.tsv"
   }
 
   local fails=0 cases=0
@@ -495,6 +532,15 @@ EOF
   d="$tmp/manifest-ext"; make_fixture "$d"
   sed -i '/extensions.en.md/d' "$d/doc/release/release-docs.tsv"
   expect_case 1 "$d" "manifest extensions pair" "must declare ../manual/extensions.en.md"
+
+  d="$tmp/undocumented"; make_fixture "$d"
+  mkdir -p "$d/extensions/new-mcp"
+  printf 'name: new-mcp\nruntime: mcp\n' >"$d/extensions/new-mcp/manifest.yaml"
+  expect_case 1 "$d" "undocumented extension" "extension coverage mismatch"
+
+  d="$tmp/no-guide-pdf"; make_fixture "$d"
+  sed -i '/extension-user-guide.en.md/s/pdf$/odt/' "$d/doc/release/release-docs.tsv"
+  expect_case 1 "$d" "missing guide PDF" "as extension-user-guide.en.pdf"
 
   if [ "$fails" -eq 0 ]; then
     echo "docs-i18n-check: self-test ok ($cases cases)"

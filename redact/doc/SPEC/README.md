@@ -6,7 +6,7 @@
 | Проект | `redact` (подпроект We Extend) |
 | Версия | 0.0.1 |
 | Дата | 2026-12-23 |
-| Статус | ПРОЕКТ (DRAFT) — ожидает утверждения Автора |
+| Статус | ACTIVE (базовое ядро реализовано, план 0109) |
 
 ## Состав
 
@@ -30,6 +30,6 @@
 ## Ссылки
 
 - `redact/IDEA.md`
-- `redact/doc/research/0001.redact-cli-and-template-coverage.md`
-- `doc/ai/adr/0071-redact-cli-subproject.md`
-- `doc/ai/plans/0109.plan-redact-cli.md`
+- `redact/doc/ai/research/0001.redact-cli-and-template-coverage.md`
+- `redact/doc/ai/adr/0071-redact-cli-subproject.md`
+- `redact/doc/ai/plans/0109.plan-redact-cli.md`

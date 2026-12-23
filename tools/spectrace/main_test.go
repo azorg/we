@@ -49,6 +49,33 @@ func TestParseMapRejectsInvalidRows(t *testing.T) {
 	}
 }
 
+func TestParseMapValidatesFirstLine(t *testing.T) {
+	for _, tc := range []struct {
+		name, first, wantErr string
+	}{
+		{"malformed header", "ID\tState\tEvidence\tNotes", `trace-map:1: invalid status "State"`},
+		{"invalid data row", "REQ-A-001\tDONE\tx", `trace-map:1: invalid status "DONE"`},
+		{"three-column header", "ID\tStatus\tEvidence", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			p := filepath.Join(t.TempDir(), "TRACE-MAP.tsv")
+			if err := os.WriteFile(p, []byte(tc.first+"\nREQ-A-001\tPASS\tx\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			rows, err := parseMap(p)
+			if tc.wantErr != "" {
+				if err == nil || err.Error() != tc.wantErr {
+					t.Fatalf("parseMap error = %v, want %q", err, tc.wantErr)
+				}
+				return
+			}
+			if err != nil || len(rows) != 1 || rows[0].ID != "REQ-A-001" {
+				t.Fatalf("parseMap = %+v, err = %v; want one REQ-A-001 row", rows, err)
+			}
+		})
+	}
+}
+
 func TestCollectSpecIDsAndRender(t *testing.T) {
 	dir := t.TempDir()
 	_ = os.WriteFile(filepath.Join(dir, "SPEC.md"), []byte("`REQ-X-001` `AC-X-001` `INV-X-001` `UI-001`"), 0o644)

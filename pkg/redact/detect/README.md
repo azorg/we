@@ -121,16 +121,6 @@ const (
 	passportRFDigits = 10
 	// passportIntlDigits is the number of digits in a Russian foreign passport.
 	passportIntlDigits = 9
-	// snilsDigits is the number of digits in a SNILS number.
-	snilsDigits = 11
-	// snilsModulus and snilsSpecial bound the SNILS checksum.
-	snilsModulus = 101
-	snilsSpecial = 100
-	// innDigits10 and innDigits12 are supported INN lengths.
-	innDigits10 = 10
-	innDigits12 = 12
-	// bikDigits is the number of digits in a Russian BIK.
-	bikDigits = 9
 	// accountDigits is the number of digits in a Russian bank account.
 	accountDigits = 20
 	// kppLen is the length of a Russian KPP.
@@ -145,10 +135,6 @@ const (
 	geoLonMax = 180.0
 	// geoMaxFractionDigits bounds decimal fractional digits.
 	geoMaxFractionDigits = 8
-	// uuidHexLen is the number of hex digits in a UUID.
-	uuidHexLen = 32
-	// checksumDivisor is the decimal radix used by context checks.
-	checksumDivisor = 10
 )
 ```
 
@@ -266,7 +252,7 @@ func EmbeddedYAML() string
 ```
 
 <a name="ValidatorNames"></a>
-## func [ValidatorNames](<validators.go#L72-L79>)
+## func [ValidatorNames](<validators.go#L92-L99>)
 
 ValidatorNames returns the sorted names of registered validators.
 

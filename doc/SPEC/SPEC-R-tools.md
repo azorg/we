@@ -24,6 +24,7 @@
 | creack/pty + PTY | тесты CLI/TUI | для тестов |
 | python3 `tools/safe_go_scan.py`, `scripts/secdev-check.py` | гейты безопасной разработки | для гейтов |
 | Go `internal/idx` | встроенный индекс кода/документации (`we idx`, `make index` для карт) | для навигации/гейтов |
+| Go `tools/coveragegate` | покрытие ≥80% на пакет + ratchet-baseline (`REQ-TEST-011`) | для гейта `make coverage-check` |
 
 ## 2. Сборка
 
@@ -36,6 +37,7 @@
 
 - `make check`: скрипты/каркас/ссылки/версии/`idea-check` (SPEC/IDEA/
   PDF), `check-external`; после кода — `fmt-check`, `vet`, `test`,
+  `coverage-check` (`REQ-TEST-011`: ≥80% на пакет или baseline+`TD-NNN`),
   `secdev-check`, `safe-go-scan`, `index-test`.
 - `go test ./...`, `go test -race -count=1 ./...`, PTY/TUI/паритет/пилоты
   расширений, секрет-скан/SAST (по этапам), `plan_check.py`.

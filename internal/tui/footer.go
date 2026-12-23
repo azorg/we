@@ -302,8 +302,7 @@ func (s *session) fullFooterLines(cols int) []string {
 			}
 		}
 	}
-	if marker := s.redactionPolicyMarker(); marker != "" {
-		markerSegs := []footerSegment{{" " + marker, s.theme.Warning}}
+	if markerSegs := s.redactionMarkerSegments(); len(markerSegs) > 0 {
 		if footerSegmentsWidth(line1Segs)+footerSegmentsWidth(markerSegs) <= cols {
 			line1Segs = append(line1Segs, markerSegs...)
 		}
@@ -448,11 +447,21 @@ func (s *session) compactFooterLines(cols, rows int) []string {
 	return []string{markdown.Truncate(line, cols)}
 }
 
-// withCompactCtx appends the unified context suffix when it fits in cols;
-// otherwise the state line is returned unchanged.
+// withCompactCtx appends the redaction marker when it does not displace the
+// unified context suffix, then the context suffix when it fits in cols;
+// fields that do not fit are dropped (fit-or-drop).
 func (s *session) withCompactCtx(cols int, segs []footerSegment) []footerSegment {
 	ctx := []footerSegment{{" ", s.theme.Muted}, {s.contextUsageText(), s.theme.Text}}
-	if footerSegmentsWidth(segs)+footerSegmentsWidth(ctx) <= cols {
+	ctxW := footerSegmentsWidth(ctx)
+	width := footerSegmentsWidth(segs)
+	if marker := s.redactionMarkerSegments(); len(marker) > 0 {
+		markerW := footerSegmentsWidth(marker)
+		if width+markerW+ctxW <= cols || (width+ctxW > cols && width+markerW <= cols) {
+			segs = append(segs, marker...)
+			width += markerW
+		}
+	}
+	if width+ctxW <= cols {
 		return append(segs, ctx...)
 	}
 	return segs

@@ -141,7 +141,7 @@ func ComputeOverlayRect(spec OverlaySpec, cols, rows int) (x, y, w, h int)
 ```
 
 <a name="DefaultKeybindings"></a>
-## func [DefaultKeybindings](<keybindings.go#L65-L67>)
+## func [DefaultKeybindings](<keybindings.go#L50-L52>)
 
 DefaultKeybindings returns a copy of the built-in default key bindings.
 
@@ -150,7 +150,7 @@ func DefaultKeybindings() map[string][]string
 ```
 
 <a name="IsKeyAction"></a>
-## func [IsKeyAction](<keybindings.go#L60-L62>)
+## func [IsKeyAction](<keybindings.go#L45-L47>)
 
 IsKeyAction reports whether action is a known configurable action id.
 
@@ -177,7 +177,7 @@ func IsTerminal(f *os.File) bool
 ```
 
 <a name="KeyActionDesc"></a>
-## func [KeyActionDesc](<keybindings.go#L55-L57>)
+## func [KeyActionDesc](<keybindings.go#L40-L42>)
 
 KeyActionDesc returns the human description of a keybinding action.
 
@@ -186,7 +186,7 @@ func KeyActionDesc(action string) string
 ```
 
 <a name="KeyActions"></a>
-## func [KeyActions](<keybindings.go#L50-L52>)
+## func [KeyActions](<keybindings.go#L35-L37>)
 
 KeyActions returns the ordered configurable keybinding actions.
 
@@ -214,7 +214,7 @@ func KeyProtocolEnable(kitty bool) string
 ```
 
 <a name="KeybindingsPath"></a>
-## func [KeybindingsPath](<keybindings.go#L75-L77>)
+## func [KeybindingsPath](<keybindings.go#L60-L62>)
 
 KeybindingsPath returns the effective keybindings file path.
 
@@ -244,7 +244,7 @@ func PaletteQuery() string
 ```
 
 <a name="ParseKeybindingList"></a>
-## func [ParseKeybindingList](<keybindings.go#L70-L72>)
+## func [ParseKeybindingList](<keybindings.go#L55-L57>)
 
 ParseKeybindingList parses and normalizes a keybinding list for an action.
 
@@ -262,7 +262,7 @@ func RenderOverlayBox(spec OverlaySpec, cols, rows int, colors bool, borderColor
 ```
 
 <a name="ResolveAutomaticTheme"></a>
-## func [ResolveAutomaticTheme](<palette.go#L193-L202>)
+## func [ResolveAutomaticTheme](<palette.go#L194-L203>)
 
 ResolveAutomaticTheme maps an automatic theme selector ("auto" or
 "automatic") to light/dark using the queried palette; explicit theme names
@@ -283,7 +283,7 @@ func TerminalCapabilitiesQuery() string
 ```
 
 <a name="TerminalColorDepth"></a>
-## func [TerminalColorDepth](<palette.go#L208-L223>)
+## func [TerminalColorDepth](<palette.go#L209-L224>)
 
 TerminalColorDepth detects the supported color depth from the environment:
 "truecolor", "256", or "16".
@@ -302,7 +302,7 @@ func ThemeNames() []string
 ```
 
 <a name="VisibleWidthLine"></a>
-## func [VisibleWidthLine](<layout.go#L616>)
+## func [VisibleWidthLine](<layout.go#L545>)
 
 VisibleWidthLine returns visible width of one line (exported wrapper used by
 tests via markdown).
@@ -312,7 +312,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L178-L181>)
+## type [App](<interface.go#L181-L184>)
 
 App is the TUI component contract.
 
@@ -324,7 +324,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L293>)
+### func [New](<tui.go#L292>)
 
 New returns the default TUI App implementation.
 
@@ -417,7 +417,7 @@ type ExtensionCommand struct {
 ```
 
 <a name="ImageCellSize"></a>
-## type [ImageCellSize](<terminal_image.go#L67-L73>)
+## type [ImageCellSize](<terminal_image.go#L66-L72>)
 
 ImageCellSize is the pixel size of one terminal cell, needed to scale an
 image into terminal cells.
@@ -433,7 +433,7 @@ type ImageCellSize struct {
 ```
 
 <a name="ImageEnv"></a>
-## type [ImageEnv](<terminal_image.go#L81-L88>)
+## type [ImageEnv](<terminal_image.go#L80-L87>)
 
 ImageEnv is the terminal environment used for inline image capability
 detection; tests inject a fake environment instead of the process one.
@@ -450,7 +450,7 @@ type ImageEnv struct {
 ```
 
 <a name="ImageProtocol"></a>
-## type [ImageProtocol](<terminal_image.go#L17>)
+## type [ImageProtocol](<terminal_image.go#L16>)
 
 ImageProtocol names an inline image protocol a terminal can display.
 
@@ -476,7 +476,7 @@ const (
 ```
 
 <a name="Keybindings"></a>
-## type [Keybindings](<keybindings.go#L12>)
+## type [Keybindings](<keybindings.go#L10>)
 
 Keybindings maps action ids to key combinations.
 
@@ -485,7 +485,7 @@ type Keybindings = config.Keybindings
 ```
 
 <a name="LoadKeybindings"></a>
-### func [LoadKeybindings](<keybindings.go#L36-L38>)
+### func [LoadKeybindings](<keybindings.go#L30-L32>)
 
 LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
 second format) merged over defaults.
@@ -508,7 +508,7 @@ type ModelState interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L65-L175>)
+## type [Options](<interface.go#L65-L178>)
 
 Options configures one TUI session.
 
@@ -540,6 +540,9 @@ type Options struct {
 	// ExtensionSettings and ExtensionChoices expose the shared settings service.
 	ExtensionSettings func([]string) (string, error)
 	ExtensionChoices  func([]string) []string
+
+	// ExtensionNames returns discovered extension names for /ext completion.
+	ExtensionNames func() []string
 
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
@@ -846,7 +849,7 @@ type TerminalPalette struct {
 ```
 
 <a name="ParsePaletteResponses"></a>
-### func [ParsePaletteResponses](<palette.go#L54-L133>)
+### func [ParsePaletteResponses](<palette.go#L54-L134>)
 
 ParsePaletteResponses parses OSC 10/11/4/2031 and DA1 replies accumulated
 from a terminal. Unknown or malformed sequences are ignored safely.

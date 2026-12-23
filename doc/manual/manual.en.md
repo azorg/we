@@ -865,8 +865,12 @@ are in the `/config` tree), `/preview-request`.
 applies immediately; `/redaction preview` without text opens a text
 input; the `set`/`show` verbs are rejected with a canonical hint
 (`ADR-0034`). When the effective policy is not
-`ask`, the footer shows `redaction:mask(session)` /
-`redaction:send(project)`; reset with `/redaction reset`. Project
+`ask`, the footer shows `redaction:<policy>(<source>)` — for example
+`redaction:mask(session)` or `redaction:send(project)` — using the same
+`effective-policy`/`effective-source` (`session|project|user`) as
+`/redaction status`; in the full footer it is on line 1, in the compact footer
+before the context fill when it fits (fit-or-drop without displacing context).
+Reset with `/redaction reset`. Project
 redaction settings can only narrow user settings.
 
 `we "<prompt>"` is a shortcut for `we run "<prompt>"`: when the first
@@ -1191,8 +1195,13 @@ plain/`NO_COLOR` mode values remain readable without color.
   tariff and if the whole line fits the terminal width: `$X.XXXX` for USD or
   `X.XXXXCUR` for another currency; no `cost:` label, may show an estimate
   before exact usage, and is not duplicated on line 2;
-- `redaction:<policy>(<scope>)` — indicator when the effective policy is not
-  `ask` (`warning`, when it fits).
+- `redaction:<policy>(<source>)` — indicator when the effective policy is not
+  `ask`: policy `mask`/`send` and source `session`/`project`/`user`
+  (`effective-source` from `/redaction status`; `user` is `config.yaml`,
+  `project` is `redaction.yaml`, `session` is the current session),
+  `warning`, when it fits; in the full footer it follows context/cost on
+  line 1, in the compact footer it precedes the context fill (fit-or-drop,
+  never displacing ` <used>%/<total>`).
 
 **Full footer line 2, input mode (not busy):**
 - `sess:<short>` — session id/name, or `memory` for an in-memory session;
@@ -1231,6 +1240,10 @@ plain/`NO_COLOR` mode values remain readable without color.
 - busy: spinner + `Working`/`Retrying`, optional `tok/s`, `↑<in> ↓<out>`
   (total session tokens); no path/model/cost/`[Esc abort]`;
 - picker/approval/redaction: action hint;
+- when the redaction policy is not `ask`, `redaction:<policy>(<source>)` is
+  shown before the context fill; the marker and context are reserved when they
+  fit with the mode and are not displaced by `think:`/`sess:`/cost
+  (fit-or-drop);
 - `<used>%/<total>` (context fill) is appended at the end of the line in
   every state when it fits; fields beyond the width are dropped
   (fit-or-drop), the line never exceeds the terminal width.

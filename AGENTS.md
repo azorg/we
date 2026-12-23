@@ -158,6 +158,7 @@ make idea-check  # IDEA↔SPEC; активен после появления SPE
 make build       # bin/we (после появления cmd/we)
 make test        # go test ./... (после появления кода)
 make test-race   # go test -race -count=1 ./... (конкурентный код)
+make coverage-check # покрытие ≥80% на Go-пакет + ratchet-baseline/TD (REQ-TEST-011, в make check)
 make lint        # golangci-lint (если установлен; обязателен в CI)
 make docs        # релизные TXT/ODT/PDF (если есть)
 make hooks       # git-хуки: формат коммита, лимит размера

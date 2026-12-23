@@ -24,4 +24,19 @@ func TestRenderUnifiedDiff(t *testing.T) {
 	}
 }
 
+func TestRenderStripsWholeAnsiSequences(t *testing.T) {
+	src := "\x1b[38;5;244m+++ b/file.go\x1b[0m\n+x\x1b[31m\x1b[0m\n\x1b]0;title\x07 context\n"
+	joined := strings.Join(Render(src, DefaultStyle(false)), "\n")
+	for _, want := range []string{"+++ b/file.go", "+x", " context"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("plain diff missing %q: %q", want, joined)
+		}
+	}
+	for _, leaked := range []string{"[38;5;244m", "[0m", "[31m", "0;title"} {
+		if strings.Contains(joined, leaked) {
+			t.Errorf("escape remnant %q leaked: %q", leaked, joined)
+		}
+	}
+}
+
 // EOF: "diff_test.go"

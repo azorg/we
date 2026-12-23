@@ -140,6 +140,12 @@ func (e *Engine) FinalizeAsIs(text string) string
     were kept as internal placeholders by MaskExplicitForScan. The marker
     delimiters themselves are not restored.
 
+func (e *Engine) ImportVault(entries []VaultEntry) error
+    ImportVault merges saved substitutions into the engine vault. It is atomic:
+    a conflict or invalid entry leaves the vault unchanged. Existing mappings
+    win when they are identical; conflicting source or token mappings return an
+    error.
+
 func (e *Engine) LoadLibrary(extra detect.Library) error
     LoadLibrary merges an extra template library and recompiles the matcher.
 
@@ -248,6 +254,10 @@ func (e *Engine) UnresolvedSurrogates(text string) []string
     Known substitutions produced by this engine, allowlisted values and
     placeholder tokens are not reported. The result preserves document order and
     contains unique values.
+
+func (e *Engine) Vault() []VaultEntry
+    Vault returns a deterministic snapshot of the engine vault. It contains
+    original sensitive values and must be handled as a secret by the caller.
 
 type Entity struct {
 	Type  string `json:"type"`
@@ -360,4 +370,16 @@ func (d *StreamDecoder) Write(chunk string) string
     Write consumes an incremental chunk and returns safe restored text.
     A trailing prefix of any known substitution is buffered until the next Write
     or Flush.
+
+type VaultEntry struct {
+	// Source is the original sensitive value.
+	Source string
+
+	// Token is the substitution that represents Source.
+	Token string
+
+	// Kind is the entity kind associated with the substitution.
+	Kind string
+}
+    VaultEntry is one reversible substitution held in an Engine vault.
 

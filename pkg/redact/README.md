@@ -58,6 +58,7 @@ its enclosed literal text to the provider without redaction.
   - [func (*Engine) Entities](#Engine.Entities)
   - [func (*Engine) Err](#Engine.Err)
   - [func (*Engine) FinalizeAsIs](#Engine.FinalizeAsIs)
+  - [func (*Engine) ImportVault](#Engine.ImportVault)
   - [func (*Engine) LoadLibrary](#Engine.LoadLibrary)
   - [func (*Engine) LoadLibraryFile](#Engine.LoadLibraryFile)
   - [func (*Engine) Mask](#Engine.Mask)
@@ -84,6 +85,7 @@ its enclosed literal text to the provider without redaction.
   - [func (*Engine) UnmaskValue](#Engine.UnmaskValue)
   - [func (*Engine) Unresolved](#Engine.Unresolved)
   - [func (*Engine) UnresolvedSurrogates](#Engine.UnresolvedSurrogates)
+  - [func (*Engine) Vault](#Engine.Vault)
 - [type Entity](#Entity)
 - [type Markers](#Markers)
   - [func DefaultMarkers](#DefaultMarkers)
@@ -93,6 +95,7 @@ its enclosed literal text to the provider without redaction.
 - [type StreamDecoder](#StreamDecoder)
   - [func (*StreamDecoder) Flush](#StreamDecoder.Flush)
   - [func (*StreamDecoder) Write](#StreamDecoder.Write)
+- [type VaultEntry](#VaultEntry)
 
 <a name="constants"></a>
 ## Constants
@@ -317,6 +320,18 @@ delimiters themselves are not restored.
 
 ```go
 func (e *Engine) FinalizeAsIs(text string) string
+```
+
+<a name="Engine.ImportVault"></a>
+### func (*Engine) [ImportVault](<vault.go#L52-L117>)
+
+ImportVault merges saved substitutions into the engine vault. It is
+atomic: a conflict or invalid entry leaves the vault unchanged. Existing
+mappings win when they are identical; conflicting source or token mappings
+return an error.
+
+```go
+func (e *Engine) ImportVault(entries []VaultEntry) error
 ```
 
 <a name="Engine.LoadLibrary"></a>
@@ -583,6 +598,16 @@ and contains unique values.
 func (e *Engine) UnresolvedSurrogates(text string) []string
 ```
 
+<a name="Engine.Vault"></a>
+### func (*Engine) [Vault](<vault.go#L25-L46>)
+
+Vault returns a deterministic snapshot of the engine vault. It contains
+original sensitive values and must be handled as a secret by the caller.
+
+```go
+func (e *Engine) Vault() []VaultEntry
+```
+
 <a name="Entity"></a>
 ## type [Entity](<interface.go#L109-L112>)
 
@@ -754,5 +779,23 @@ or Flush.
 
 ```go
 func (d *StreamDecoder) Write(chunk string) string
+```
+
+<a name="VaultEntry"></a>
+## type [VaultEntry](<vault.go#L12-L21>)
+
+VaultEntry is one reversible substitution held in an Engine vault.
+
+```go
+type VaultEntry struct {
+	// Source is the original sensitive value.
+	Source string
+
+	// Token is the substitution that represents Source.
+	Token string
+
+	// Kind is the entity kind associated with the substitution.
+	Kind string
+}
 ```
 

@@ -225,7 +225,9 @@ func sortStrings(s []string) {
 func validChecksumName(name string) bool {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case ChecksumINN, ChecksumINN10, ChecksumINN12, ChecksumSNILS, ChecksumLuhn,
-		ChecksumIBAN, ChecksumOGRN, ChecksumOGRNIP, ChecksumAccount:
+		ChecksumIBAN, ChecksumOGRN, ChecksumOGRNIP, ChecksumAccount,
+		ChecksumVIN, ChecksumCNID, ChecksumUSCC, ChecksumUSABA,
+		ChecksumJPMyNumber, ChecksumJPCorporate:
 		return true
 	default:
 		return false
@@ -581,6 +583,27 @@ func (c *Compiled) repairChecksum(value string, ctx Context) string {
 		return writeDigits(value, d)
 	case ChecksumIBAN:
 		return repairIBAN(value)
+	case ChecksumVIN:
+		if len(value) != 17 {
+			return value
+		}
+		check, ok := vinCheckChar(value)
+		if !ok {
+			return value
+		}
+		b := []byte(strings.ToUpper(value))
+		b[8] = check
+		return string(b)
+	case ChecksumCNID:
+		return repairCNID(value)
+	case ChecksumUSCC:
+		return repairUSCC(value)
+	case ChecksumUSABA:
+		return repairUSABA(value)
+	case ChecksumJPMyNumber:
+		return repairJPMyNumber(value)
+	case ChecksumJPCorporate:
+		return repairJPCorporateNumber(value)
 	default:
 		return value
 	}

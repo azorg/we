@@ -183,6 +183,23 @@ Closing inline masking marker (overrides redaction.markers.close).
 .B \-\-marker-escape\fR=\fISTR\fR
 Marker escape sequence (overrides redaction.markers.escape).
 .TP
+.B \-log-level\fR=\fILEVEL\fR
+xlog logger level (default info).
+.TP
+.B \-log-format\fR=\fIFMT\fR
+xlog logger format (default tint with ANSI colors off; json, logfmt).
+.TP
+.B \-log-pipe\fR=\fIPIPE\fR
+xlog output pipe: stderr (default), stdout or null.
+.TP
+.B \-log-file\fR=\fIFILE\fR
+Optional xlog log file path (rotation settings are available through
+.BR \-log-* ).
+.TP
+.B \-log-*\fR
+Any other xlog logger flag (for example
+.BR \-log-color " or " \-log-time ).
+.TP
 .B \-\-
 End of options; following arguments are file operands.
 .SH ENVIRONMENT
@@ -203,6 +220,21 @@ Disable ANSI color in auto mode.
 .TP
 .B TERM
 When set to dumb, ANSI color is disabled in auto mode.
+.TP
+.B LOG_LEVEL
+xlog logger level (default info).
+.TP
+.B LOG_PIPE
+xlog output pipe (default stderr).
+.TP
+.B LOG_FILE
+Optional xlog log file path.
+.TP
+.B LOG_FORMAT
+xlog logger format (default tint, colors off).
+.TP
+.B LOG_COLOR
+xlog tint color on/off (default off).
 .SH FILES
 .TP
 .I ~/.we/config.yaml

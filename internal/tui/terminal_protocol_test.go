@@ -3,6 +3,7 @@
 package tui
 
 import (
+	"bufio"
 	"context"
 	"io"
 	"os"
@@ -124,6 +125,89 @@ func TestKeyProtocolDisableCoversEveryEnabledProtocol(t *testing.T) {
 func TestSuspendNoopWithoutRawTerminal(t *testing.T) {
 	s := &session{}
 	s.suspendTerminal() // must not panic or stop the test process
+}
+
+func TestTerminalStartupNegotiatesExactlyOneKeyboardProtocol(t *testing.T) {
+	for _, tc := range []struct {
+		name, reply string
+		kitty       bool
+	}{
+		{"kitty", "\x1b[?7u\x1b[?62;c", true},
+		{"DA1 only", "\x1b[?62;c", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			in, err := os.CreateTemp(t.TempDir(), "input")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := in.Close(); err != nil {
+					t.Error(err)
+				}
+			})
+			out, err := os.CreateTemp(t.TempDir(), "output")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := out.Close(); err != nil {
+					t.Error(err)
+				}
+			})
+			if n, err := in.WriteString(tc.reply); err != nil || n != len(tc.reply) {
+				t.Fatalf("write reply: %d bytes, err=%v", n, err)
+			}
+			if pos, err := in.Seek(0, io.SeekStart); err != nil || pos != 0 {
+				t.Fatalf("rewind reply: pos=%d err=%v", pos, err)
+			}
+			s := &session{rawIn: in, rawOut: out, rawReader: bufio.NewReader(in), themeName: "automatic", noThemes: true}
+			s.queryTerminalCapabilities()
+			if s.kittyKeys != tc.kitty || s.modifyOtherKeys == tc.kitty || s.themeName != "dark" || s.theme.Name != "dark" {
+				t.Fatalf("startup: kitty=%v fallback=%v theme=%q/%q", s.kittyKeys, s.modifyOtherKeys, s.themeName, s.theme.Name)
+			}
+			enable := KeyProtocolEnable(tc.kitty)
+			if got := s.keyProtocolEnable(); got != enable {
+				t.Errorf("resume sequence = %q, want %q", got, enable)
+			}
+			data, err := os.ReadFile(out.Name())
+			if want := TerminalCapabilitiesQuery() + enable; err != nil || string(data) != want {
+				t.Fatalf("terminal output = %q, err=%v; want %q", data, err, want)
+			}
+		})
+	}
+}
+
+func TestLatePaletteReplyPreservesFollowingEditorInput(t *testing.T) {
+	for _, tc := range []struct {
+		name, terminator string
+	}{{"BEL", "\x07"}, {"ST", "\x1b\\"}} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := editorTestSession()
+			s.noThemes = true
+			s.themeName = "auto"
+			s.lastFrame = []string{"before palette reply"}
+			input := "]11;rgb:ffff/ffff/ffff" + tc.terminator + "x"
+			s.rawReader = bufio.NewReader(strings.NewReader(input))
+			if data, err := s.rawReader.Peek(len(input)); err != nil || string(data) != input {
+				t.Fatalf("buffer input = %q, err=%v", data, err)
+			}
+			s.handleRawKey(context.Background(), 27, 0, nil)
+			if !s.terminalPalette.Detected || s.terminalPalette.Dark || s.terminalPalette.Background != "48;2;255;255;255" || s.themeName != "light" || s.theme.Name != "light" || s.lastFrame != nil {
+				t.Fatalf("late reply: palette=%+v theme=%q/%q frame=%q", s.terminalPalette, s.themeName, s.theme.Name, s.lastFrame)
+			}
+			if len(s.editBuffer) != 0 || s.cursor != 0 {
+				t.Fatalf("palette reply reached editor: buffer=%q cursor=%d", string(s.editBuffer), s.cursor)
+			}
+			b, err := s.rawReader.ReadByte()
+			if err != nil || b != 'x' {
+				t.Fatalf("byte after reply = %q, err=%v; want x", b, err)
+			}
+			s.handleRawKey(context.Background(), b, 0, nil)
+			if got := string(s.editBuffer); got != "x" || s.cursor != 1 {
+				t.Fatalf("editor after reply = %q, cursor=%d", got, s.cursor)
+			}
+		})
+	}
 }
 
 // EOF: "terminal_protocol_test.go"

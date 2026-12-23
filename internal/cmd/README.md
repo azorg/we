@@ -46,8 +46,6 @@ const (
 	DefaultFilePerm = 0o600
 	// DefaultPublicFilePerm is the mode for public key files.
 	DefaultPublicFilePerm = 0o644
-	// defaultDefaultExtensionTimeoutSeconds is the fallback extension timeout.
-	defaultDefaultExtensionTimeoutSeconds = 5
 )
 ```
 
@@ -145,7 +143,7 @@ const O_NOFOLLOW = syscall.O_NOFOLLOW
 ```
 
 <a name="Main"></a>
-## func [Main](<cmd.go#L20-L246>)
+## func [Main](<cmd.go#L19-L245>)
 
 Main runs the we command dispatcher and returns a process exit code.
 

@@ -484,12 +484,17 @@
   текущего workspace и источник (`effective-source: user|project|session`),
   совпадающие с политикой, реально применяемой гейтом исходящих
   запросов; сужение проектной записью MUST быть видно как источник
-  `project`. `we run --redaction-policy ask|mask|send` MUST
+  `project`. Индикатор политики в футере TUI MUST выводиться как
+  `redaction:<policy>(<source>)` с теми же `effective-policy` и
+  `effective-source` (`session|project|user`), что и `/redaction status`
+  (единый резолвер, без `global` в индикаторе), в полном футере (строка 1)
+  и в компактном футере при помещении в ширину `cols` (fit-or-drop, не
+  вытесняя контекст ` <used>%/<total>`). `we run --redaction-policy ask|mask|send` MUST
   переопределять политику только на текущий запуск (без записи в
   конфигурацию; `send` — с предупреждением в stderr; неизвестное
   значение — ошибка использования, код 2) и MUST NOT требовать правки
   глобального конфигурационного файла для headless/CI. Проверка:
-  `AC-SEC-03`, `AC-SEC-05`, тесты `pkg/redact`, `internal/config`,
+  `AC-SEC-03`, `AC-SEC-05`, `AC-SEC-06`, тесты `pkg/redact`, `internal/config`,
   `internal/core`, `internal/cmd`, `internal/tui`, протокол `0045`.
 - `REQ-SEC-052 (MUST)` **Безопасность индекса рабочего пространства.**
   Кэш индекса MUST храниться вне git (`${XDG_CACHE_HOME:-~/.cache}/we-idx/<hash>.json`,

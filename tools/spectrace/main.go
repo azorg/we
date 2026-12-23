@@ -64,7 +64,7 @@ func parseMap(path string) ([]traceRow, error) {
 		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		if n == 0 || line == "ID\tStatus\tEvidence\tNotes" {
+		if line == "ID\tStatus\tEvidence\tNotes" || (n == 0 && line == "ID\tStatus\tEvidence") {
 			continue
 		}
 		parts := strings.Split(line, "\t")

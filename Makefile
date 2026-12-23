@@ -38,12 +38,13 @@ export LC_ALL = C
 .DEFAULT_GOAL := build
 
 .PHONY: help brief check scripts-check scaffold-check man-check go-check fmt-check fmt \
-        simplify vet lint test test-race build build-windows windows-check wine-smoke \
+        simplify vet lint test test-race coverage-check build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
+        build-redact \
         build-mcp-firefox test-mcp-firefox build-mcp-chromium test-mcp-chromium \
         docs hooks check-external code-docrefs blanklines-check readme readme-check \
-        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check index index-check index-test secdev-check safe-go-scan fuzz-smoke config-matrix-check textual-toolcall-check \
-        install uninstall root-check
+        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check index index-check index-test secdev-check safe-go-scan coverage-check fuzz-smoke config-matrix-check textual-toolcall-check \
+        install uninstall root-check redact-corpus-check
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -52,7 +53,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: lua-check scripts-check scaffold-check man-check confdocs-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
+check: lua-check scripts-check scaffold-check man-check confdocs-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -126,12 +127,23 @@ test: ## unit tests + external modules registry check
 test-race: ## tests with the race detector
 	@$(GO) test -race -count=1 ./...
 
+coverage-check: ## coverage gate: >=80% per package or TD baseline, strict result checks (REQ-TEST-011)
+	@mkdir -p build/coverage
+	@set -e; pkgs=$$($(GO) list ./... | grep -v '/e2e$$'); \
+		$(GO) test -covermode=count -coverprofile=build/coverage/coverage.out -count=1 $$pkgs
+	@$(GO) run ./tools/coveragegate -profile build/coverage/coverage.out \
+		-baseline doc/ai/quality/COVERAGE-BASELINE.tsv -threshold 80 \
+		-report build/coverage/report.tsv
+
 fuzz-smoke: ## short fuzz smoke for parsers, state machines and line editor (TD-004)
-	@set -e; for spec in ./internal/config:FuzzConfigLoad ./internal/config:FuzzWizardSubmit ./internal/cliui:FuzzLineEditorHandleKey ./pkg/menu:FuzzResolve ./internal/session:FuzzSessionImport ./pkg/ext:FuzzManifestAndFrontmatter ./internal/llm:FuzzTextualToolCallNormalize ./pkg/latex:FuzzRender; do \
+	@set -e; for spec in ./internal/config:FuzzConfigLoad ./internal/config:FuzzWizardSubmit ./internal/cliui:FuzzLineEditorHandleKey ./pkg/menu:FuzzResolve ./internal/session:FuzzSessionImport ./pkg/ext:FuzzManifestAndFrontmatter ./internal/llm:FuzzTextualToolCallNormalize ./pkg/latex:FuzzRender ./redact/cli:FuzzDictionaryParse ./redact/cli:FuzzParseArgs; do \
 		pkg=$${spec%%:*}; fn=$${spec##*:}; \
 		echo "fuzz-smoke: $$fn"; \
 		$(GO) test -run=^$$ -fuzz=$$fn -fuzztime=1s $$pkg >/dev/null || { echo "fuzz-smoke: FAIL $$fn" >&2; exit 1; }; \
-	done; echo "fuzz-smoke: ok (8 targets)"
+	done; echo "fuzz-smoke: ok (10 targets)"
+
+redact-corpus-check: ## redact synthetic document corpus tests
+	@$(GO) test ./redact/cli -run Corpus -count=1
 
 config-matrix-check: ## verify TD-004 configuration test coverage matrix
 	@bash scripts/check-config-test-matrix.sh .
@@ -150,12 +162,16 @@ build-linux-arm64: ## cross-build bin/we-linux-arm64 (Linux arm64, CGO_ENABLED=0
 		-o bin/$(PROJECT)-linux-arm64 ./cmd/$(PROJECT)
 	@ls -lh bin/$(PROJECT)-linux-arm64 | awk '{print ">>> bin/$(PROJECT)-linux-arm64:", $$5}'
 
-build-windows: ## cross-build bin/we.exe (Windows amd64, CGO_ENABLED=0)
+build-windows: ## cross-build bin/we.exe and bin/redact.exe (Windows amd64, CGO_ENABLED=0)
 	@mkdir -p bin
 	@CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build -trimpath \
 		-ldflags "-s -w -X $(MODULE)/version.Version=$(VERSION) -X $(MODULE)/version.GitHash=$(GIT_HASH) -X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
 		-o bin/$(PROJECT).exe ./cmd/$(PROJECT)
 	@ls -lh bin/$(PROJECT).exe | awk '{print ">>> bin/$(PROJECT).exe:", $$5}'
+	@CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build -trimpath \
+		-ldflags "-s -w -X $(MODULE)/version.Version=$(VERSION) -X $(MODULE)/version.GitHash=$(GIT_HASH) -X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
+		-o bin/redact.exe ./cmd/redact
+	@ls -lh bin/redact.exe | awk '{print ">>> bin/redact.exe:", $$5}'
 
 wine-smoke: ## run Windows CLI smoke under Wine (optional special target; SKIP when wine is absent)
 	@bash scripts/wine-smoke.sh .
@@ -185,6 +201,16 @@ build: ## build bin/we (CGO_ENABLED=0, version+hash in ldflags)
 		-X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
 		-o bin/$(PROJECT) ./cmd/$(PROJECT)
 	@ls -lh bin/$(PROJECT) | awk '{print ">>> bin/$(PROJECT):", $$5}'
+
+build-redact: ## build bin/redact (CGO_ENABLED=0, version+hash in ldflags)
+	@mkdir -p bin
+	@CGO_ENABLED=0 $(GO) build -trimpath \
+		-ldflags "-s -w \
+		-X $(MODULE)/version.Version=$(VERSION) \
+		-X $(MODULE)/version.GitHash=$(GIT_HASH) \
+		-X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
+		-o bin/redact ./cmd/redact
+	@ls -lh bin/redact | awk '{print ">>> bin/redact:", $$5}'
 
 build-mcp-firefox: ## build external bin/we-mcp-firefox (separate Go module)
 	@mkdir -p bin
@@ -305,7 +331,7 @@ root-check: ## require root (uid 0) for install/uninstall
 		exit 1; \
 	fi
 
-install: root-check build build-mcp-firefox build-mcp-chromium ## install we, MCP servers, extensions, skills, man pages, docs (root)
+install: root-check build build-redact build-mcp-firefox build-mcp-chromium ## install we, redact, MCP servers, extensions, skills, man pages, docs (root)
 	@if [ "$$(id -u)" -ne 0 ]; then \
 		echo "install: root privileges required (uid 0); run with sudo" >&2; \
 		exit 1; \
@@ -313,6 +339,7 @@ install: root-check build build-mcp-firefox build-mcp-chromium ## install we, MC
 	@$(INSTALL) -d "$(BINDIR)" "$(MCPDIR)" "$(DATADIR)/extensions" "$(DATADIR)/skills" \
 		"$(MANDIR)" "$(DOCDIR)/manual"
 	@$(INSTALL_PROG) bin/$(PROJECT) "$(BINDIR)/$(PROJECT)"
+	@$(INSTALL_PROG) bin/redact "$(BINDIR)/redact"
 	@for b in $(MCP_BINS); do \
 		$(INSTALL_PROG) "bin/$$b" "$(MCPDIR)/$$b"; \
 	done
@@ -337,6 +364,7 @@ uninstall: root-check ## remove installed we files (root)
 		exit 1; \
 	fi
 	@rm -f "$(BINDIR)/$(PROJECT)"
+	@rm -f "$(BINDIR)/redact"
 	@for b in $(MCP_BINS); do rm -f "$(MCPDIR)/$$b"; done
 	@rmdir "$(MCPDIR)" 2>/dev/null || true
 	@for d in $(EXTENSIONS); do rm -rf "$(DATADIR)/extensions/$$(basename $$d)"; done

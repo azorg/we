@@ -222,6 +222,9 @@ type Options struct {
 	ExtensionSettings func([]string) (string, error)
 	ExtensionChoices  func([]string) []string
 
+	// ExtensionNames returns discovered extension names for /ext completion.
+	ExtensionNames func() []string
+
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
 

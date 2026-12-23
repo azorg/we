@@ -358,6 +358,7 @@ func parseTable(lines []string, i int) ([]string, [][]string, int, bool) {
 }
 
 func sanitize(line string) string {
+	line = textwidth.StripANSI(line)
 	var b strings.Builder
 	for _, r := range line {
 		if r == '\t' {

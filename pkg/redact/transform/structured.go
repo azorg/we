@@ -633,6 +633,10 @@ func rebuildDMS(sub []string, minDeg, maxDeg int, r *rng) string {
 	}
 	if secPrecision > 0 {
 		frac := randDigits(r, secPrecision)
+		// Keep subsequent draws unchanged when this coordinate is at the limit.
+		if deg == maxDeg {
+			frac = strings.Repeat("0", secPrecision)
+		}
 		secStr += secSep + frac
 	}
 	return degStr + sub[2] + minStr + sub[4] + secStr + sub[6] + sub[7]

@@ -194,10 +194,11 @@ type redactionMenuSource struct {
 
 func (r *redactionMenuSource) currentScope() string {
 	if r != nil && r.s != nil {
-		if r.s.redaction != nil && r.s.redaction.SessionPolicy() != "" {
+		_, source := r.s.effectiveRedactionPolicy()
+		switch source {
+		case "session":
 			return "session"
-		}
-		if proj, err := config.ProjectRedactionPolicy(r.s.agentDir(), r.s.opts.WorkDir); err == nil && proj != "" {
+		case "project":
 			return "project"
 		}
 	}
@@ -1815,11 +1816,7 @@ func (s *session) configRedactionOperation(args []string) string {
 		if style != "placeholder" {
 			style = "surrogate"
 		}
-		effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, s.agentDir(), s.opts.WorkDir)
-		if s.redaction != nil && s.redaction.SessionPolicy() != "" {
-			effective = string(s.redaction.SessionPolicy())
-			effectiveSource = "session"
-		}
+		effective, effectiveSource := s.effectiveRedactionPolicy()
 		lines := []string{
 			"redaction: " + enabledWord(true),
 			"policy: " + cfg.Redaction.EffectivePolicy(),
@@ -1878,11 +1875,7 @@ func (s *session) configRedactionOperation(args []string) string {
 func (s *session) configRedactionPolicy(args []string) string {
 	const usage = "use: /redaction policy [ask|mask|send] [session|project|global]"
 	cfg := s.cfg
-	effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, s.agentDir(), s.opts.WorkDir)
-	if s.redaction != nil && s.redaction.SessionPolicy() != "" {
-		effective = string(s.redaction.SessionPolicy())
-		effectiveSource = "session"
-	}
+	effective, effectiveSource := s.effectiveRedactionPolicy()
 	show := func(prefix string) string {
 		lines := []string{
 			prefix + "policy: " + cfg.Redaction.EffectivePolicy(),

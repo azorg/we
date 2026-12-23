@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 )
 
@@ -227,24 +228,38 @@ func (s *session) finishRedaction(dec core.RedactionDecision) {
 	}
 }
 
+// effectiveRedactionPolicy returns the effective policy and its source layer
+// (session|project|user), using the same resolver as /redaction status.
+func (s *session) effectiveRedactionPolicy() (string, string) {
+	policy, source := config.EffectiveRedactionPolicySource(s.cfg, s.agentDir(), s.opts.WorkDir)
+	if s.redaction != nil && s.redaction.SessionPolicy() != "" {
+		policy = string(s.redaction.SessionPolicy())
+		source = "session"
+	}
+	return policy, source
+}
+
 // redactionPolicyMarker returns the compact footer indicator when the
 // effective redaction policy is not ask.
 func (s *session) redactionPolicyMarker() string {
 	if s.redaction == nil || !s.redaction.Enabled() {
 		return ""
 	}
-	pol := string(s.redaction.EffectivePolicy())
+	pol, source := s.effectiveRedactionPolicy()
 	if pol == "" || pol == "ask" {
 		return ""
 	}
-	if pol == "send" {
-		pol = "send"
+	return fmt.Sprintf("redaction:%s(%s)", pol, source)
+}
+
+// redactionMarkerSegments returns the footer marker segment styled as a
+// warning, or nil when the effective policy is ask or redaction is disabled.
+func (s *session) redactionMarkerSegments() []footerSegment {
+	marker := s.redactionPolicyMarker()
+	if marker == "" {
+		return nil
 	}
-	scope := "global"
-	if s.redaction.SessionPolicy() != "" {
-		scope = "session"
-	}
-	return fmt.Sprintf("redaction:%s(%s)", pol, scope)
+	return []footerSegment{{" " + marker, s.theme.Warning}}
 }
 
 // EOF: "redaction_prompt.go"

@@ -1501,7 +1501,7 @@ func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, clos
     EffectiveRedactionMarkers returns effective inline marker settings.
 
 type RedactionMarkersConfig struct {
-	// Enabled toggles inline markers (default true).
+	// Enabled toggles inline markers and #as-is[...] exemptions (default true).
 	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
 
 	// Prefix is the opening marker sequence including opening bracket (default "#hide[").
@@ -1513,7 +1513,8 @@ type RedactionMarkersConfig struct {
 	// Escape is the escape sequence for a literal prefix/close/escape (default "\").
 	Escape string `yaml:"escape,omitempty" json:"escape,omitempty"`
 }
-    RedactionMarkersConfig configures explicit inline masking markers.
+    RedactionMarkersConfig configures explicit inline masking markers and the
+    fixed #as-is[...] exemption marker.
 
 type RedactionPolicy = string
     RedactionPolicy is a local alias to keep policy values typed in this file.

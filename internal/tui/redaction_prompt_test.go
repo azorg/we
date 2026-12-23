@@ -8,6 +8,7 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/pkg/markdown"
 	"github.com/azorg/we/pkg/redact"
 )
 
@@ -130,6 +131,58 @@ func TestConfigRedactionPolicyAndResetCommands(t *testing.T) {
 	s.redaction.SetSessionPolicy("")
 	if marker := s.redactionPolicyMarker(); marker != "" {
 		t.Fatalf("ask policy marker = %q", marker)
+	}
+}
+
+// TestRedactionFooterMarkerMatchesEffectiveSource is the BUG 0099 regression:
+// the footer marker must use the same effective-policy resolver as
+// /redaction status, distinguish user/project/session sources, and appear in
+// both the full and compact footers when the width allows.
+func TestRedactionFooterMarkerMatchesEffectiveSource(t *testing.T) {
+	s := setupTestSession(t)
+	s.opts.WorkDir = "/tmp/project"
+	s.cfg.Redaction.Policy = "send"
+	check := func(policy, source string) {
+		t.Helper()
+		want := "redaction:" + policy + "(" + source + ")"
+		if got := s.redactionPolicyMarker(); got != want {
+			t.Fatalf("footer marker = %q, want %q", got, want)
+		}
+		status := s.handleCommand("/redaction status")
+		if !strings.Contains(status, "effective-policy: "+policy) ||
+			!strings.Contains(status, "effective-source: "+source) {
+			t.Fatalf("status does not match footer marker %q: %q", want, status)
+		}
+		full := strings.Join(s.fullFooterLines(80), "\n")
+		if !strings.Contains(full, want) {
+			t.Errorf("full footer missing %q: %q", want, full)
+		}
+		compact := s.compactFooterLines(60, 24)[0]
+		if !strings.Contains(compact, want) {
+			t.Errorf("compact footer missing %q: %q", want, compact)
+		}
+		if !strings.Contains(compact, "0.0%/128K") {
+			t.Errorf("compact footer with marker dropped context: %q", compact)
+		}
+	}
+	check("send", "user")
+	if err := config.SetProjectRedactionPolicy(s.agentDir(), s.opts.WorkDir, "mask"); err != nil {
+		t.Fatalf("set project redaction policy: %v", err)
+	}
+	check("mask", "project")
+	s.redaction.SetSessionPolicy(redact.PolicySend)
+	check("send", "session")
+	// In the narrow compact footer the marker is dropped without overflow and
+	// without displacing the context suffix when the context fits.
+	narrow := s.compactFooterLines(40, 10)[0]
+	if markdown.VisibleWidth(narrow) > 40 {
+		t.Errorf("narrow compact footer exceeds 40 cols: %q", narrow)
+	}
+	if strings.Contains(narrow, "redaction:") {
+		t.Errorf("narrow compact footer kept the redaction marker: %q", narrow)
+	}
+	if !strings.Contains(narrow, "0.0%/128K") {
+		t.Errorf("narrow compact footer dropped context: %q", narrow)
 	}
 }
 

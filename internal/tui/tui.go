@@ -28,6 +28,7 @@ import (
 	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/markdown"
 	"github.com/azorg/we/pkg/redact"
+	"github.com/azorg/we/pkg/textwidth"
 	"github.com/azorg/we/pkg/trust"
 	"github.com/azorg/we/version"
 )
@@ -880,6 +881,7 @@ func firstNonEmpty(vals ...string) string {
 }
 
 func sanitize(s string) string {
+	s = textwidth.StripANSI(s)
 	var b strings.Builder
 	for _, r := range s {
 		if r == '\t' {

@@ -136,7 +136,7 @@ func RuneWidth(r rune) int
 ```
 
 <a name="Truncate"></a>
-## func [Truncate](<render.go#L408>)
+## func [Truncate](<render.go#L401>)
 
 Truncate limits a styled line to complete graphemes within the cell budget.
 
@@ -145,7 +145,7 @@ func Truncate(s string, width int) string
 ```
 
 <a name="VisibleWidth"></a>
-## func [VisibleWidth](<render.go#L405>)
+## func [VisibleWidth](<render.go#L398>)
 
 VisibleWidth returns the display width in terminal cells, excluding CSI and OSC.
 

@@ -3,16 +3,89 @@
 package cmd
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/session"
 )
+
+func TestWriteSessionJSONLRecordsAndWriteErrors(t *testing.T) {
+	sess := &session.Session{
+		Header:   session.Header{Type: "header", ID: "export-records"},
+		Messages: []llm.Message{{Role: "user", Content: "hello"}},
+		Custom: []session.CustomEntry{{
+			CustomType: "test-state", Data: json.RawMessage(`{"enabled":true}`), Index: 1,
+		}},
+	}
+	writeErr := errors.New("export destination stopped accepting records")
+	for _, tc := range []struct {
+		name string
+		fail int
+	}{
+		{name: "complete"},
+		{name: "header failure", fail: 1},
+		{name: "message failure", fail: 2},
+		{name: "custom record failure", fail: 3},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			w := &sessionRecordWriter{fail: tc.fail, err: writeErr}
+			err := writeSessionJSONL(sess, w)
+			if tc.fail != 0 {
+				if !errors.Is(err, writeErr) || w.calls != tc.fail || bytes.Count(w.Bytes(), []byte("\n")) != tc.fail-1 {
+					t.Fatalf("write error=%v, calls=%d, output=%q; want failure at record %d with no later writes", err, w.calls, w.String(), tc.fail)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			lines := strings.Split(w.String(), "\n")
+			if len(lines) != 4 || lines[3] != "" {
+				t.Fatalf("JSONL = %q, want three newline-terminated records", w.String())
+			}
+			var header session.Header
+			if err := json.Unmarshal([]byte(lines[0]), &header); err != nil || header != sess.Header {
+				t.Fatalf("header = %+v, error = %v, want %+v", header, err, sess.Header)
+			}
+			var msg llm.Message
+			if err := json.Unmarshal([]byte(lines[1]), &msg); err != nil || !reflect.DeepEqual(msg, sess.Messages[0]) {
+				t.Fatalf("message = %+v, error = %v, want %+v", msg, err, sess.Messages[0])
+			}
+			var custom session.CustomEntry
+			want := sess.Custom[0]
+			want.Type = "custom"
+			if err := json.Unmarshal([]byte(lines[2]), &custom); err != nil || !reflect.DeepEqual(custom, want) {
+				t.Fatalf("custom record = %+v, error = %v, want %+v", custom, err, want)
+			}
+			if got := sess.Custom[0].Type; got != "" {
+				t.Fatalf("export changed the source custom record type to %q", got)
+			}
+		})
+	}
+}
+
+type sessionRecordWriter struct {
+	bytes.Buffer
+	calls int
+	fail  int
+	err   error
+}
+
+func (w *sessionRecordWriter) Write(p []byte) (int, error) {
+	w.calls++
+	if w.calls == w.fail {
+		return 0, w.err
+	}
+	return w.Buffer.Write(p)
+}
 
 func Test_Main_ExportSessionHTMLAndJSONL(t *testing.T) {
 	agentDir := t.TempDir()
@@ -97,6 +170,45 @@ func Test_Main_ExportErrors(t *testing.T) {
 	code, out, errOut = runMain(t, "--export", "missing-session.jsonl")
 	if code != 1 || out != "" || !strings.Contains(errOut, "we --export:") {
 		t.Errorf("export missing: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
+func Test_Main_ExportDestinationBoundaries(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Chdir(t.TempDir())
+	storeDir := filepath.Join(dir, "sessions")
+	t.Setenv("WE_SESSION_DIR", storeDir)
+	sess := &session.Session{
+		Header:   session.Header{ID: "export-destination"},
+		Messages: []llm.Message{{Role: "user", Content: "destination test message"}},
+	}
+	if err := session.NewFileStore(storeDir).Save(t.Context(), sess); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tc := range []struct {
+		name   string
+		input  string
+		output string
+		code   int
+		stderr string
+	}{
+		{name: "blank input", input: " \t", output: "-", code: 2, stderr: "input file is required"},
+		{name: "blank output", input: sess.Header.ID, output: " \t", code: 2, stderr: "output path is empty"},
+		{name: "directory output", input: sess.Header.ID, output: dir, code: 1, stderr: dir},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			code, out, errOut := runMain(t, "--export", tc.input, tc.output)
+			if code != tc.code || out != "" || !strings.HasPrefix(errOut, "we --export: ") || !strings.Contains(errOut, tc.stderr) {
+				t.Fatalf("export: exit=%d stdout=%q stderr=%q; want exit=%d, no stdout and stderr containing %q", code, out, errOut, tc.code, tc.stderr)
+			}
+		})
+	}
+
+	code, out, errOut := runMain(t, "--export", sess.Header.ID, "-")
+	if code != 0 || errOut != "" || !strings.Contains(out, "<!DOCTYPE html>") || !strings.Contains(out, "destination test message") || strings.Contains(out, "exported:") {
+		t.Fatalf("export to stdout: exit=%d stdout=%q stderr=%q", code, out, errOut)
 	}
 }
 

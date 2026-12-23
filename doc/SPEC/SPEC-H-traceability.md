@@ -34,7 +34,7 @@
 | `REQ-PROC-010`, `REQ-QA-010` | ревью/артефакты/гейты | `doc/ai/qa`, `doc/ai/plans`, EVIDENCE |
 | `REQ-PROC-020`, `AC-PROC-020` | ревью/запись в `AGENT-LOG`/плане | отчёт/ссылка на ai-rnd |
 | `REQ-COMPAT-001`, `AC-COMPAT-001` | `make parity`, матрица SPEC-C §5 | отчёт паритета |
-| `REQ-TEST-001..010`, `AC-E2E-001` | `make check`, `go test ./e2e`, `make e2e-matrix-check`, tmux/PTY | `build/e2e/report.json`, `E2E-MATRIX.tsv`, `0002.e2e-protocol.md` |
+| `REQ-TEST-001..011`, `AC-E2E-001` | `make check`, `go test ./e2e`, `make e2e-matrix-check`, `make coverage-check`, tmux/PTY | `build/e2e/report.json`, `build/coverage/report.tsv`, `COVERAGE-BASELINE.tsv`, `E2E-MATRIX.tsv`, `0002.e2e-protocol.md` |
 | `REQ-CFG-001/002/003/005/006/007/008/009/010/017/018/019` | тесты config/yconf/auth/perm YAML/JSON/меню/тем/confdocs, команды по файлам и грамматика `<команда> <путь> [<значение>]`/`unset <путь>` (ADR-0034), `pkg/menu`/`TAB`/алиасы, lock-каталог, `AC-CFG-01/02/03/04/05/08/09` | тесты/протокол CLI↔TUI, ≥4 API × ≥16 моделей, `CONFIG-SURFACE.tsv` |
 | `REQ-LLM-001/010/011/015` | mock+smoke тесты провайдеров, `we auth`, прокси-транспорт `pkg/proxy`/`internal/llm` | протоколы, `AC-CFG-10` |
 | `REQ-LLM-017` | unit `TestConvertSchemasNormalizesToolParameters` (`internal/llm/tools_schemas_test.go`), wire-тесты `TestOpenAIMessagesSendsObjectProperties`/`TestOpenAIMessagesStreamSendsObjectProperties` (`tools_schemas_wire_test.go`), `TestAnthropicMessagesSendsObjectSchema` (`tools_schemas_anthropic_test.go`), живой прогон на llama.cpp b13026 | `doc/ai/bugs/0065.tool-schema-properties.md`, `0042.tool-schema-properties.md` |

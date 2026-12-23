@@ -37,12 +37,19 @@ dictionary rule receives user-supplied dictionaries through Context.
 - [func Apply](#Apply)
 - [func ValidAccount](#ValidAccount)
 - [func ValidBIK](#ValidBIK)
+- [func ValidCNID](#ValidCNID)
 - [func ValidIBAN](#ValidIBAN)
 - [func ValidINN](#ValidINN)
+- [func ValidJPCorporateNumber](#ValidJPCorporateNumber)
+- [func ValidJPMyNumber](#ValidJPMyNumber)
 - [func ValidLuhn](#ValidLuhn)
 - [func ValidOGRN](#ValidOGRN)
 - [func ValidOGRNIP](#ValidOGRNIP)
 - [func ValidSNILS](#ValidSNILS)
+- [func ValidUSABA](#ValidUSABA)
+- [func ValidUSCC](#ValidUSCC)
+- [func ValidVINChecksum](#ValidVINChecksum)
+- [func ValidVINFormat](#ValidVINFormat)
 - [type Compiled](#Compiled)
   - [func Compile](#Compile)
   - [func (*Compiled) Apply](#Compiled.Apply)
@@ -55,6 +62,31 @@ dictionary rule receives user-supplied dictionaries through Context.
 
 <a name="constants"></a>
 ## Constants
+
+<a name="ChecksumVIN"></a>
+<a name="ChecksumCNID"></a>
+<a name="ChecksumUSCC"></a>
+<a name="ChecksumUSABA"></a>
+<a name="ChecksumJPMyNumber"></a>
+<a name="ChecksumJPCorporate"></a>
+Checksum names for structured identifiers beyond the original set.
+
+```go
+const (
+	// ChecksumVIN preserves the ISO 3779/3780 VIN check digit.
+	ChecksumVIN = "vin"
+	// ChecksumCNID preserves the GB 11643-1999 resident ID checksum.
+	ChecksumCNID = "cnid"
+	// ChecksumUSCC preserves the GB 32100-2015 unified social credit checksum.
+	ChecksumUSCC = "uscc"
+	// ChecksumUSABA preserves the US ABA routing number checksum.
+	ChecksumUSABA = "us_aba"
+	// ChecksumJPMyNumber preserves the Japanese My Number check digit.
+	ChecksumJPMyNumber = "jp_my_number"
+	// ChecksumJPCorporate preserves the Japanese Corporate Number check digit.
+	ChecksumJPCorporate = "jp_corp_number"
+)
+```
 
 <a name="MaxCharSetRunes"></a>
 <a name="MaxAttempts"></a>
@@ -90,8 +122,6 @@ const (
 
 	// maxDecimalDigits fits a uint64 decimal representation.
 	maxDecimalDigits = 20
-	// maxTextRunes bounds a value passed to character-class substitution.
-	maxTextRunes = 4096
 
 	// innDigits10 and innDigits12 are the supported INN lengths.
 	innDigits10 = 10
@@ -282,7 +312,7 @@ const (
 ```
 
 <a name="Apply"></a>
-## func [Apply](<rule.go#L315-L321>)
+## func [Apply](<rule.go#L317-L323>)
 
 Apply compiles the rule for ctx.Kind and substitutes value.
 
@@ -310,6 +340,16 @@ ValidBIK reports whether s is a 9-digit Russian BIK ("04" country prefix).
 func ValidBIK(s string) bool
 ```
 
+<a name="ValidCNID"></a>
+## func [ValidCNID](<checksum_extra.go#L93-L108>)
+
+ValidCNID reports whether s is an 18-character Chinese resident identity
+number with a valid GB 11643-1999 checksum (last character may be X).
+
+```go
+func ValidCNID(s string) bool
+```
+
 <a name="ValidIBAN"></a>
 ## func [ValidIBAN](<checksum.go#L119-L137>)
 
@@ -328,6 +368,26 @@ checksum.
 
 ```go
 func ValidINN(s string) bool
+```
+
+<a name="ValidJPCorporateNumber"></a>
+## func [ValidJPCorporateNumber](<checksum_extra.go#L233-L248>)
+
+ValidJPCorporateNumber reports whether s is a 13-digit Japanese Corporate
+Number with a valid leading check digit.
+
+```go
+func ValidJPCorporateNumber(s string) bool
+```
+
+<a name="ValidJPMyNumber"></a>
+## func [ValidJPMyNumber](<checksum_extra.go#L194-L210>)
+
+ValidJPMyNumber reports whether s is a 12-digit Japanese My Number with a
+valid check digit (final digit).
+
+```go
+func ValidJPMyNumber(s string) bool
 ```
 
 <a name="ValidLuhn"></a>
@@ -368,6 +428,46 @@ optional separators) with a valid checksum.
 func ValidSNILS(s string) bool
 ```
 
+<a name="ValidUSABA"></a>
+## func [ValidUSABA](<checksum_extra.go#L173-L180>)
+
+ValidUSABA reports whether s is a 9-digit US ABA routing number with a
+valid checksum.
+
+```go
+func ValidUSABA(s string) bool
+```
+
+<a name="ValidUSCC"></a>
+## func [ValidUSCC](<checksum_extra.go#L149-L156>)
+
+ValidUSCC reports whether s is an 18-character Chinese unified social credit
+code with a valid GB 32100-2015 checksum.
+
+```go
+func ValidUSCC(s string) bool
+```
+
+<a name="ValidVINChecksum"></a>
+## func [ValidVINChecksum](<checksum_extra.go#L82-L89>)
+
+ValidVINChecksum reports whether s is a well-formed VIN with a valid ISO
+check digit at position 9.
+
+```go
+func ValidVINChecksum(s string) bool
+```
+
+<a name="ValidVINFormat"></a>
+## func [ValidVINFormat](<checksum_extra.go#L39-L54>)
+
+ValidVINFormat reports whether s is a 17-character VIN using the allowed
+alphabet (letters I, O and Q are excluded).
+
+```go
+func ValidVINFormat(s string) bool
+```
+
 <a name="Compiled"></a>
 ## type [Compiled](<rule.go#L66-L74>)
 
@@ -395,7 +495,7 @@ func Compile(rule Rule, kind string) (*Compiled, error)
 ```
 
 <a name="Compiled.Apply"></a>
-### func (*Compiled) [Apply](<rule.go#L324-L348>)
+### func (*Compiled) [Apply](<rule.go#L326-L350>)
 
 Apply produces a deterministic format-preserving substitution.
 
@@ -492,7 +592,7 @@ type Rule struct {
 ```
 
 <a name="DefaultRule"></a>
-### func [DefaultRule](<rule.go#L255-L312>)
+### func [DefaultRule](<rule.go#L257-L314>)
 
 DefaultRule returns the default replacement rule for an entity kind.
 

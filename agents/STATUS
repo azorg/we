@@ -1,1 +1,1 @@
-DONE redaction-demo 2026-12-23T17:53:01Z redaction demo report (REQ-SEC-056) done: tests+md+pdf+FEATURES
+WORKING ansi-sanitize 2026-12-23T22:06:29Z BUG 0104: strip full ANSI escape sequences in TUI/markdown/diff sanitizers

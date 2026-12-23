@@ -3,12 +3,12 @@
 | Поле | Значение |
 |---|---|
 | Номер | ADR-0071 |
-| Файл | `doc/ai/adr/0071-redact-cli-subproject.md` |
+| Файл | `redact/doc/ai/adr/0071-redact-cli-subproject.md` |
 | Дата | 2026-12-23 |
 | Автор | AI-ассистент |
-| Статус | ПРЕДЛОЖЕНО (на утверждение Автора) |
-| Решение | `D-217` (предложение; см. `doc/ai/quality/DECISIONS.md`) |
-| Область | подпроект `redact`: IDEA/SPEC/исследование в `redact/`, CLI `cmd/redact`, пакет `internal/redactcli`, словарь, рендер Markdown, справка/man, расширение шаблонов |
+| Статус | ПРИНЯТО (базовое ядро реализовано, план 0109) |
+| Решение | `D-217` (ПРИНЯТО; см. `doc/ai/quality/DECISIONS.md`) |
+| Область | подпроект `redact`: IDEA/SPEC/исследование в `redact/`, CLI `cmd/redact` (только main), код `redact/cli` и `redact/config`, словарь, рендер Markdown, журнал xlog, справка/man, расширение шаблонов |
 | Основание | Запрос Автора 2026-12-23: утилита `redact` в комплекте `we`, обратимый словарь, рендер Markdown, те же параметры `redaction`; уточнения: ADR, флаги Unix-фильтра, man RU/EN и встроенная справка как в `we`; человекочитаемый словарь (YAML основной, JSON запасной); шифрование словаря не требуется; консервативность («лучше не замаскировать, чем испортить данные»), 100 %-гарантия через inline-маркер; шаблоны стран, серийные номера, VIN, PKI, SSH-ключи, `login@host` (`ssh`/`scp`/`rsync`); полноценные тесты и широкий корпус документов; исследование в рамках подпроекта |
 
 ## 1. Контекст
@@ -35,10 +35,11 @@ TUI). Нужна автономная утилита `redact`, которая р
   `login@host` (включая `scp`/`rsync`), с полноценными тестами и широким
   корпусом документов.
 
-1.3. Существующая библиотека `we-embedded` на ревизии `9630f35`: 56
-шаблонов, 24 вида; сильна для российских ID/банковских и общих цифровых
-данных, но неполна по странам и не покрывает открытые SSH-ключи, PKI-поля,
-VIN/серийные номера и SSH-цели (`redact/doc/research/0001...`).
+1.3. Базовая библиотека `we-embedded` на ревизии `9630f35` (56 шаблонов,
+24 вида) сильна для российских ID/банковских и общих цифровых данных, но
+была неполна по странам и не покрывала открытые SSH-ключи, PKI-поля,
+VIN/серийные номера и SSH-цели. После реализации S5 — 82 шаблона, 42
+вида (исследование `redact/doc/ai/research/0001`).
 
 ## 2. Рассмотренные альтернативы
 
@@ -76,10 +77,12 @@ YAML основной (человекочитаемый, детерминиро�
 ## 3. Решение
 
 3.1. **Размещение.** Подпроектные документы — в `redact/`:
-`redact/IDEA.md`, `redact/doc/SPEC/`, `redact/doc/research/`.
+`redact/IDEA.md`, `redact/doc/SPEC/`, `redact/doc/ai/{research,adr,plans,bugs}/`.
+Основной код — `redact/cli` и `redact/config`; `cmd/redact` содержит только
+`main`.
 Исполняемый файл — `cmd/redact` (единая конвенция `cmd/*` репозитория),
-реализация CLI — `internal/redactcli` (может импортировать
-`internal/config`); общие библиотеки — `pkg/redact` и `pkg/markdown`
+реализация CLI — `redact/cli`, общий маппинг конфигурации — `redact/config`
+(может импортировать `internal/config`); общие библиотеки — `pkg/redact` и `pkg/markdown`
 (публичный `pkg/redact` остаётся stdlib-only, без импорта `internal/*`).
 Сборка/установка/тесты включаются в Makefile на этапе реализации.
 
@@ -128,6 +131,11 @@ stdout по умолчанию, `-o/--output FILE` (атомарно, 0600, бе
 off|final|streaming` (только с `--render`); ANSI только в TTY/при явном
 `always`, `NO_COLOR`/`TERM=dumb` отключают цвет; без `--render` вывод не
 рендерится; рендер не меняет словарь и не восстанавливает данные.
+
+3.5a. **Журналирование.** xlog (`github.com/azorg/xlog`) через
+`redact/cli`; по умолчанию stderr, INFO, tint без ANSI/Escape-цветов;
+управление `LOG_*` и `-log-*`; успешные запуски не пишут записей (только
+ошибки). Исходные значения в журнал не попадают.
 
 3.6. **Справка и man.** Двухуровневая справка как в `we`: `-h`/`--h`
 (кратко), `-help`/`--help` и `help [COMMAND]` (полно), `-v`/`--version`
@@ -185,7 +193,7 @@ provenance, не в CI по умолчанию.
 
 - `redact/IDEA.md`
 - `redact/doc/SPEC/SPEC.md`
-- `redact/doc/research/0001.redact-cli-and-template-coverage.md`
-- `doc/ai/plans/0109.plan-redact-cli.md`
+- `redact/doc/ai/research/0001.redact-cli-and-template-coverage.md`
+- `redact/doc/ai/plans/0109.plan-redact-cli.md`
 - `doc/ai/quality/DECISIONS.md` (`D-217`)
 - `pkg/redact`, `pkg/markdown`, `internal/config`

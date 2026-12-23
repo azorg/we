@@ -185,14 +185,7 @@ func runConfigModelsRemove(streams IO, args []string, path string, noComments bo
 		return branchUsage(streams, "models remove", "we models remove <provider> [model] | --provider NAME [--model ID]")
 	}
 	if strings.HasPrefix(args[0], "-") {
-		src := config.NewMenuSource(newConfigService(path, noComments))
-		out, err := src.RunActionArgs("models:remove", args)
-		if err != nil {
-			outWritef(streams.Stderr, "we models remove: %v\n", err)
-			return 1
-		}
-		outWriteln(streams.Stdout, out)
-		return 0
+		return runModelsRemoveAction(streams, "we models remove", args, path, noComments)
 	}
 	rest := args
 	if len(rest) == 1 {
@@ -202,6 +195,16 @@ func runConfigModelsRemove(streams IO, args []string, path string, noComments bo
 		return runConfigModel(streams, appendConfigCommonFlags([]string{"remove", rest[0], rest[1]}, path, noComments))
 	}
 	return branchUsage(streams, "models remove", "we models remove <provider> [model]")
+}
+
+func runModelsRemoveAction(streams IO, cmd string, args []string, path string, noComments bool) int {
+	src := config.NewMenuSource(newConfigService(path, noComments))
+	out, err := src.RunActionArgs("models:remove", args)
+	if err != nil {
+		return printConfigError(streams, cmd, err)
+	}
+	outWriteln(streams.Stdout, out)
+	return 0
 }
 
 func runConfigKeysBranch(streams IO, args []string, path string) int {

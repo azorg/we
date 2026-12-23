@@ -49,3 +49,13 @@
 - [x] Пилоты расширений: `plan-mode`, `handoff`, `git-checkpoint`,
   `git-commit`, `guard`, `model-router`, `prompt-rules` (`usage-status`
   удалён 2026-12-23: дублировал Usage/Cost встроенного футера — BUG 0102)
+
+## 2026-12-24
+
+- [ ] Исчерпывающее руководство пользователя RU/EN по всем входящим Lua- и
+  MCP-расширениям (`extensions/*`: `beep`, `conformance`, `git-checkpoint`,
+  `git-commit`, `guard`, `handoff`, `model-discovery`, `model-router`,
+  `plan-mode`, `prompt-rules`, `todo`; `mcp/we-mcp-*`: `firefox`,
+  `chromium`): по каждому — назначение, ближайший аналог у других агентов,
+  как пользоваться, лайфхаки и советы, как настраивать, как подключить и
+  отключить; включить в `make docs` с PDF-артефактами RU и EN

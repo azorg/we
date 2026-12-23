@@ -6722,6 +6722,94 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-094", ui094)
 
+    # UI-095 redaction footer indicator source and compact form (BUG 0099):
+    # project policy overrides user policy, the footer marker matches
+    # /redaction status source, and the compact footer keeps the marker
+    # without dropping the context suffix.
+    def ui095():
+        session = "wered95"
+        root = os.path.join(work, "agent_red95")
+        os.makedirs(root, exist_ok=True)
+        shutil.copyfile(os.path.join(agent, "models.yaml"), os.path.join(root, "models.yaml"))
+        with open(os.path.join(root, "config.yaml"), "w") as f:
+            f.write("redaction:\n  policy: send\n")
+        canonical_ws = os.path.realpath(short_ws)
+        with open(os.path.join(root, "redaction.yaml"), "w") as f:
+            f.write("projects:\n  " + shlex.quote(canonical_ws) + ":\n    policy: mask\n")
+        cmd = (f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(root)} "
+               f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 "
+               f"{shlex.quote(bin_path)} tui --no-extensions --no-mcp")
+        try:
+            tmux.new_session(session, cmd, short_ws, 80, 24)
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("redaction:mask(project)" in l for l in ls),
+                8,
+                "project redaction marker in full footer",
+            )
+            check(not any("redaction:mask(global)" in l or "redaction:send(global)" in l for l in lines),
+                  "UI-095 footer marker kept the stale global scope")
+            for _ in range(4):
+                tmux.send(session, key="C-u")
+                tmux.send(session, key="C-k")
+                tmux.send(session, key="BSpace")
+            tmux.send(session, text="/redaction status")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("effective-policy: mask" in l for l in ls)
+                and any("effective-source: project" in l for l in ls),
+                5,
+                "/redaction status project source",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-095 full layout wider than 80")
+            tmux.resize(session, 60, 24)
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("redaction:mask(project)" in l and "0.0%/128K" in l for l in ls),
+                5,
+                "compact footer marker and context",
+            )
+            check(all(visible_len(l) <= 60 for l in lines), "UI-095 compact layout wider than 60")
+            for _ in range(4):
+                tmux.send(session, key="C-u")
+                tmux.send(session, key="C-k")
+                tmux.send(session, key="BSpace")
+            tmux.send(session, text="/redaction reset project")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("redaction:send(user)" in l for l in ls),
+                5,
+                "user redaction marker after project reset",
+            )
+            for _ in range(4):
+                tmux.send(session, key="C-u")
+                tmux.send(session, key="C-k")
+                tmux.send(session, key="BSpace")
+            tmux.send(session, text="/redaction status")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("effective-policy: send" in l for l in ls)
+                and any("effective-source: user" in l for l in ls)
+                and any("redaction:send(user)" in l for l in ls),
+                5,
+                "user redaction status and footer marker",
+            )
+            check(all(visible_len(l) <= 60 for l in lines), "UI-095 compact user layout wider than 60")
+            save_artifact("UI-095", session)
+            return (
+                "project policy shows redaction:mask(project) matching /redaction status "
+                "at 80x24 and in the 60-column compact footer with context; resetting "
+                "the project policy falls back to redaction:send(user)"
+            )
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-095", ui095)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 

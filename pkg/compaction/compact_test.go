@@ -3,6 +3,8 @@
 package compaction
 
 import (
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -68,6 +70,71 @@ func TestCompactTokenBudgetAndModelSummary(t *testing.T) {
 	res2 := Compact(msgs, Options{KeepRecent: 2, Summary: "MODEL-SUMMARY"})
 	if !strings.Contains(res2.Summary, "MODEL-SUMMARY") || !strings.Contains(res2.Summary, "[Compacted earlier conversation: 6 message(s) folded]") {
 		t.Errorf("model summary = %q", res2.Summary)
+	}
+}
+
+func TestCompactSummarizesStructuredContent(t *testing.T) {
+	folded := []llm.Message{
+		{Role: "assistant", Content: []llm.ContentBlock{
+			{Type: "text", Text: "hello\n world"},
+			{Type: "thinking", Thinking: "check"},
+			{Type: "tool_use", Name: "read", Input: []byte(`{"path":"a"}`)},
+			{Type: "tool_result", Content: "found"},
+			{Type: "image", MediaType: "image/png", Data: "IMAGE_PAYLOAD"},
+		}},
+		{Role: "user", Content: nil},
+		{Role: "assistant", Content: map[string]string{"detail": "fallback"}},
+		{Role: "user", Content: strings.Repeat("界", 101)},
+	}
+	tail := llm.Message{Role: "assistant", Content: "retained verbatim"}
+	messages := append(slices.Clone(folded), tail)
+	wantSummary := "[Compacted earlier conversation: 4 message(s) folded]\n" +
+		"- assistant: hello world check tool:read {\"path\":\"a\"} result:found [image image/png]\n" +
+		"- user: (no text)\n" +
+		"- assistant: {\"detail\":\"fallback\"}\n" +
+		"- user: " + strings.Repeat("界", 100) + "…"
+	want := Result{
+		Messages:        []llm.Message{{Role: "user", Content: wantSummary}, tail},
+		Removed:         4,
+		Kept:            1,
+		Summary:         wantSummary,
+		RemovedMessages: slices.Clone(folded),
+	}
+	got := Compact(messages, Options{KeepRecent: 1, MaxSnippetChars: 100})
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Compact = %+v; want %+v", got, want)
+	}
+	got.Messages[1] = llm.Message{}
+	got.RemovedMessages[0] = llm.Message{}
+	if messages[len(folded)] != tail || !reflect.DeepEqual(messages[:len(folded)], folded) {
+		t.Errorf("changing result slices modified input: %+v", messages)
+	}
+}
+
+func TestCompactKeepsToolExchangeAtStart(t *testing.T) {
+	messages := []llm.Message{
+		{Role: "assistant", Content: []llm.ContentBlock{{Type: "tool_use", ID: "call", Name: "read"}}},
+		{Role: "user", Content: []any{"ignored", llm.ContentBlock{Type: "tool_result", ToolUseID: "call", Content: "found"}}},
+	}
+	want := Result{Messages: slices.Clone(messages), Kept: 2}
+	got := Compact(messages, Options{KeepRecent: 1})
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("Compact = %+v; want %+v", got, want)
+	}
+	got.Messages[0] = llm.Message{}
+	if !reflect.DeepEqual(messages, want.Messages) {
+		t.Errorf("changing compacted slice modified input: %+v", messages)
+	}
+}
+
+func TestSummaryPromptBoundsUnicodeSnippet(t *testing.T) {
+	prefix := strings.Repeat("界", DefaultSummarySnippetRunes)
+	got := SummaryPrompt([]llm.Message{{Role: "user", Content: " \n" + prefix + "x "}}, " \t")
+	const intro = "Summarize the following conversation history concisely for continued work. " +
+		"Keep decisions, file paths, commands, errors and open tasks; omit chit-chat. Return plain text only.\n"
+	want := intro + "\nConversation:\n- user: " + prefix + "…\n"
+	if got != want {
+		t.Errorf("SummaryPrompt = %q; want %q", got, want)
 	}
 }
 

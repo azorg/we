@@ -274,7 +274,7 @@ func InspectPack(packPath, trustedKeysDir string) (Manifest, PackMeta, error)
 ```
 
 <a name="Install"></a>
-## func [Install](<pack.go#L505-L508>)
+## func [Install](<pack.go#L504-L507>)
 
 Install verifies and extracts a .we-pack into destRoot/<name> without
 executing its contents. Existing destination requires overwrite=true.
@@ -284,7 +284,7 @@ func Install(packPath, destRoot string, overwrite bool) (Info, Manifest, error)
 ```
 
 <a name="InstallWithOptions"></a>
-## func [InstallWithOptions](<pack.go#L443-L501>)
+## func [InstallWithOptions](<pack.go#L443-L500>)
 
 InstallWithOptions verifies, extracts and installs a .we-pack without
 executing its contents.

@@ -55,9 +55,17 @@ var _ Client = (*StdioClient)(nil)
 // StartClient launches a stdio or HTTP MCP client based on the server entry.
 func StartClient(server Server) (Client, error) {
 	if strings.TrimSpace(server.URL) != "" {
-		return StartHTTP(server)
+		client, err := StartHTTP(server)
+		if err != nil {
+			return nil, err
+		}
+		return client, nil
 	}
-	return StartStdio(server)
+	client, err := StartStdio(server)
+	if err != nil {
+		return nil, err
+	}
+	return client, nil
 }
 
 // StartStdio launches a configured stdio MCP server.

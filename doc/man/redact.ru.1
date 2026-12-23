@@ -185,6 +185,24 @@ redaction.markers.prefix).
 .B \-\-marker-escape\fR=\fIСТРОКА\fR
 Экранирование маркера (переопределяет redaction.markers.escape).
 .TP
+.B \-log-level\fR=\fIУРОВЕНЬ\fR
+Уровень журнала xlog (по умолчанию info).
+.TP
+.B \-log-format\fR=\fIФОРМАТ\fR
+Формат журнала xlog (по умолчанию tint без ANSI-цвета; json, logfmt).
+.TP
+.B \-log-pipe\fR=\fIПОТОК\fR
+Поток журнала xlog: stderr (по умолчанию), stdout или null.
+.TP
+.B \-log-file\fR=\fIФАЙЛ\fR
+Необязательный путь файла журнала xlog (ротация настраивается другими
+флагами
+.BR \-log-* ).
+.TP
+.B \-log-*\fR
+Любой другой флаг журнала xlog (например
+.BR \-log-color " или " \-log-time ).
+.TP
 .B \-\-
 Конец опций; следующие аргументы — входные файлы.
 .SH ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ
@@ -205,6 +223,21 @@ redaction.markers.prefix).
 .TP
 .B TERM
 Значение dumb отключает ANSI-цвет в режиме auto.
+.TP
+.B LOG_LEVEL
+Уровень журнала xlog (по умолчанию info).
+.TP
+.B LOG_PIPE
+Поток журнала xlog (по умолчанию stderr).
+.TP
+.B LOG_FILE
+Необязательный путь файла журнала xlog.
+.TP
+.B LOG_FORMAT
+Формат журнала xlog (по умолчанию tint без цветов).
+.TP
+.B LOG_COLOR
+Цвет tint-журнала xlog on/off (по умолчанию off).
 .SH ФАЙЛЫ
 .TP
 .I ~/.we/config.yaml
