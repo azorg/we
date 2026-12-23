@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 
 	"github.com/azorg/we/internal/config"
@@ -113,6 +114,34 @@ func extensionSettings(args []string) (string, error) {
 		lines = append(lines, fmt.Sprintf("%s = %s (%s)", key, data, source))
 	}
 	return strings.Join(lines, "\n"), nil
+}
+
+// extensionManagementNames returns discovered extension names for /ext
+// completion, in the same order and roots as we ext list.
+func extensionManagementNames() []string {
+	cfg := loadDefaultConfig()
+	cfgRes := cfg.ResolveResources()
+	seen := map[string]bool{}
+	var names []string
+	add := func(items []ext.Info) {
+		for _, it := range items {
+			name := strings.TrimSpace(it.Name)
+			if name == "" || seen[name] {
+				continue
+			}
+			seen[name] = true
+			names = append(names, name)
+		}
+	}
+	add(ext.List(extRootsWithConfig(cfg, "")...))
+	paths := append(append([]string(nil), cfgRes.ExtensionPaths...), cfgRes.DeclaredExtensionPaths...)
+	for _, p := range paths {
+		if items, err := explicitExtensionInfos([]string{p}); err == nil {
+			add(items)
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 func extensionSettingsChoices(prior []string) []string {

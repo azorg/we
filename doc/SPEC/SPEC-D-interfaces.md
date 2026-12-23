@@ -713,7 +713,14 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 `disable/enable` хранят флаг по имени в `~/.we/extensions.yaml` (JSON
 второй, 0600, по умолчанию enabled); `uninstall <name> --yes` удаляет только
 каталог под `~/.we/ext` после проверки манифеста (symlink/чужое имя
-отклоняются); `we ext export/import` — обмен. Флаги `flags` манифеста и
+отклоняются); `we ext export/import` — обмен. В TUI те же команды
+управления расширениями доступны через `/ext` (`REQ-TUI-045`,
+`INV-TERM-001`): `/ext config` — настройки (`REQ-EXT-054`),
+`/ext list`/`ls`, `/ext enable <name>`, `/ext disable <name>`,
+`/ext uninstall <name> --yes` (без `--yes` — подтверждение без удаления),
+`/ext new|lint|test|invoke|pack|export|install|import|keygen`; TUI вызывает
+общий applet-маршрут как CLI, сообщения и побочные эффекты совпадают,
+изменения загруженных расширений применяются со следующего запуска TUI. Флаги `flags` манифеста и
 `registerFlag` рантайма исполняются в `we run` и `we tui`: long-флаги
 `--name`/`--name=value` извлекаются до разбора встроенных флагов и
 передаются владельцу как `invoke("flag:<name>", {name, value})` либо

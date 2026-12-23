@@ -34,6 +34,7 @@ CLI — дополнительный интерфейс для сценарие�
 | Ключи | `/keys` | `we keys ...` |
 | Сессии | `/session`, `/resume`, `/export`, `/import` | `we --resume`, `we session ...` |
 | Рабочий каталог/проект | `/cd [путь]` | `we -C DIR ...`, `we --workdir DIR ...` |
+| Расширения | `/ext list`, `/ext enable`, `/ext disable`, `/ext uninstall`, `/ext config` | `we ext list`, `we ext enable\|disable`, `we ext uninstall <имя> --yes`, `we ext config ...` |
 
 Различия — в представлении и интерактивности: TUI показывает диалоги,
 историю и подсказки и запрашивает подтверждение на каждое действие;
@@ -1489,7 +1490,14 @@ Lua-расширения исполняются встроенным pure-Go `go
 Флаг включения хранится в `~/.we/extensions.yaml` (JSON `extensions.json` —
 второй формат; 0600, по умолчанию enabled). `we ext uninstall <name> --yes
 [--dir]` удаляет только каталог установленного расширения после проверки
-манифеста (симлинки/чужое имя отклоняются).
+манифеста (симлинки/чужое имя отклоняются). В TUI те же команды управления
+доступны через `/ext`: `/ext list`/`ls`, `/ext enable <name>`,
+`/ext disable <name>`, `/ext uninstall <name> --yes` (без `--yes` —
+подтверждение `confirm: run /ext uninstall <name> --yes` без удаления),
+`/ext config ...` и authoring-подкоманды
+`new|lint|test|invoke|pack|export|install|import|keygen`; изменения
+включённости/удаления уже загруженных расширений применяются со следующего
+запуска TUI (`REQ-TUI-045`).
 
 Проверка `.we-pack` (`D-48`): `we ext keygen --out ./signer` создаёт пару
 ключей Ed25519 (`signer.key` 0600, `signer.pub`), `we ext pack <dir> --sign`

@@ -1222,6 +1222,31 @@ pi/opencode/codewhale.
   (`Test_Main_WorkdirFlagAndTilde`, `Test_Main_WorkdirFlagErrors`),
   `internal/perm` (`Test_ServiceSetWorkspace`), tmux `UI-093`,
   `make commands-check`, `AC-TUI-05`.
+- `REQ-TUI-045 (MUST)` **Паритет TUI/CLI управления расширениями `/ext`.**
+  TUI MUST предоставлять встроенную команду `/ext` с подкомандами
+  управления расширениями, эквивалентными `we ext`: `list` (алиас `ls`),
+  `enable <name>`, `disable <name>`, `uninstall <name> --yes`, `config`
+  (настройки, `REQ-EXT-054`), а также `new`, `lint`, `test`, `invoke`,
+  `pack`, `export`, `install`, `import`, `keygen` (алиасы `import`/`export`).
+  Поведение, ядро операций, побочные эффекты и сообщения об успехе/ошибке
+  MUST совпадать с CLI (`INV-TERM-001`): `enable`/`disable` пишут флаг по
+  имени в `~/.we/extensions.yaml` и печатают `extension enabled: <name>` /
+  `extension disabled: <name>`; `uninstall` без `--yes` MUST возвращать
+  подтверждение `confirm: run /ext uninstall <name> --yes` и ничего не
+  удалять, с `--yes` удаляет каталог через общий applet (`ext.Uninstall`) и
+  печатает `extension uninstalled: <name>`; ошибки — `error: ...` без
+  изменения состояния. Изменения включённости/удаления уже загруженных
+  расширений применяются со следующего запуска TUI (live-перезагрузка
+  расширений в объём не входит); вывод MUST явно сообщать об этом.
+  Команда MUST входить в единый реестр (`REQ-TUI-022`): usage/описание/
+  примеры, справка `/help /ext`, `TAB`-автодополнение подкоманд, имён
+  расширений (`enable`/`disable`/`uninstall`), `--yes` и настроек `config`;
+  отсутствие applet-маршрута (`AppletOperation == nil`) — fail-closed
+  `error: ...`. Проверка: unit `internal/tui`
+  (`TestExtensionManagementCompletion`,
+  `TestExtensionManagementCommandRouting`), `internal/cmd`
+  (`TestTUIExtensionManagementParity`, `TestTUIExtensionCommandErrors`),
+  tmux `UI-094`, `make commands-check`, `AC-TUI-06`.
 - `REQ-TUI-043 (MUST)` **Копирование промпта задания субагента.**
   Действие `app.subagent.copyPrompt` (умолч. `Alt+C`, переназначаемо) MUST
   копировать (`SubagentInfo.Prompt`) текст задания субагента в буфер

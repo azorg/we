@@ -33,6 +33,7 @@ Most capabilities are equivalent in the TUI and CLI:
 | Keys | `/keys` | `we keys ...` |
 | Sessions | `/session`, `/resume`, `/export`, `/import` | `we --resume`, `we session ...` |
 | Working directory/project | `/cd [path]` | `we -C DIR ...`, `we --workdir DIR ...` |
+| Extensions | `/ext list`, `/ext enable`, `/ext disable`, `/ext uninstall`, `/ext config` | `we ext list`, `we ext enable\|disable`, `we ext uninstall <name> --yes`, `we ext config ...` |
 
 The differences are presentation and interactivity: the TUI shows dialogs,
 history and hints and asks for approval on each action; the
@@ -1368,7 +1369,14 @@ call timeout; `we ext test` runs lint plus runtime smoke: Lua init/register, Go/
 The enabled flag is stored in `~/.we/extensions.yaml` (JSON `extensions.json`
 is the second format; 0600, default enabled). `we ext uninstall <name> --yes
 [--dir]` removes only the installed extension directory after validating the
-manifest (symlinks/name mismatch refused).
+manifest (symlinks/name mismatch refused). In the TUI the same management
+commands are available through `/ext`: `/ext list`/`ls`, `/ext enable <name>`,
+`/ext disable <name>`, `/ext uninstall <name> --yes` (without `--yes` — a
+`confirm: run /ext uninstall <name> --yes` prompt and no removal),
+`/ext config ...` and the authoring subcommands
+`new|lint|test|invoke|pack|export|install|import|keygen`; changes to enabled
+or removed already-loaded extensions apply on the next TUI start
+(`REQ-TUI-045`).
 
 `.we-pack` verification (D-48): `we ext keygen --out ./signer` creates an
 Ed25519 key pair (`signer.key` 0600, `signer.pub`), `we ext pack <dir> --sign`

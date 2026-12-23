@@ -327,7 +327,10 @@ we
 │   ├── /export [path]
 │   └── /import <path>
 ├── Models/settings
-│   ├── /ext config NAME [KEY [VALUE] | --unset KEY]
+│   ├── /ext
+│   │   ├── list | ls | enable <name> | disable <name> | uninstall <name> --yes
+│   │   ├── config NAME [KEY [VALUE] | --unset KEY]
+│   │   └── new | lint | test | invoke | pack | export | install | import | keygen
 │   ├── /model [provider/model[:thinking]|list]
 │   ├── /thinking [off|minimal|low|medium|high|xhigh|max]
 │   ├── /scoped-models
@@ -386,6 +389,7 @@ we
 | `/trust …` | `we trust …` | |
 | `/auth …` | `we auth …` | секреты: статус/скрытый ввод |
 | `/redaction …` | `we redaction …` | `status, policy, reset, preview, templates` |
+| `/ext …` | `we ext …` | `list`, `enable`, `disable`, `uninstall --yes` (confirm без `--yes`), `config`, authoring-подкоманды; общий applet (`INV-TERM-001`) |
 | `/session`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | `we session <op>` | TUI-формы сессий |
 | — | `we run …` | неинтерактивный запуск (TUI — интерактив) |
 | `/<command>` | `we <command>` | общий разбор токена (`pkg/menu.NormalizeToken`, ведущий `/` допускается) |

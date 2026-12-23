@@ -992,6 +992,7 @@ SGR/OSC 8, ширина в одну ячейку и повторная раск�
 | `/web on|off` | we | встроенные `web_search`/`web_fetch`: `/web on` включает, `/web off` выключает в текущей сессии; переключение применяется немедленно, включая текущий `Run`: `/web on` во время `Working` печатает подтверждение о применении к следующему шагу модели и добавляет инструменты в следующий запрос (в т.ч. в steering-ходе), `/web off` убирает их со следующего шага, вызов отключённого инструмента отклоняется fail-closed (`D-158`, tmux `UI-086`); при старте/новой сессии выключены, состояние — в сессии (`REQ-TOOL-004`, `REQ-SEC-049`, `AC-TOOL-001`) |
 | `/search <text>`, `/help` | we | поиск по транскрипту/справка по командам и клавишам — MVP |
 | `/cd [path]` | we | смена рабочего каталога/проекта сессии: без аргумента или `~` — домашний каталог, путь относительный/абсолютный/`~`/`~/...` (`~user` отклоняется); цель должна существовать и быть каталогом; успех — `cwd: <канонический путь>`, переключение cwd сессии/инструментов/`@`-поиска/`/ls`/`/pwd`/футера/конфигурации/ресурсов/прав/trust/redaction и сохранение `Header.Cwd`; при непроверенном проекте с ресурсами — trust prompt; во время `Working` — `error: cd: session is busy; wait for the current turn to finish`; ошибки `error: cd: ...` без изменения состояния; `TAB` дополняет только каталоги (относительные/абсолютные/`~/`, `/` на конце, скрытые при `.`), без второго аргумента; в реестре/`/help`/golden/руководстве/man; CLI-паритет `we -C DIR`/`--workdir DIR` (`REQ-CLI-007`); `REQ-TUI-044` |
+| `/ext ...` | we | управление расширениями, паритет `we ext` (`REQ-TUI-045`): `/ext list`/`ls`, `/ext enable <name>`, `/ext disable <name>`, `/ext uninstall <name> --yes` (без `--yes` — `confirm: run /ext uninstall <name> --yes` без удаления), `/ext config NAME [KEY [VALUE] | --unset KEY]` (`REQ-EXT-054`), `/ext new|lint|test|invoke|pack|export|install|import|keygen`; общий applet-маршрут (`INV-TERM-001`), сообщения `extension enabled/disabled/uninstalled: <name>`, `error: ...`, изменения загруженных расширений — со следующего запуска TUI; `TAB` подкоманд/имён/`--yes`/настроек, `/help /ext`; в реестре/`/help`/руководстве/man |
 | `/ls [ls-аргументы...]`, `/pwd` | we | локальный просмотр рабочего каталога сессии без LLM/approval: `/ls` принимает те же аргументы, что и `ls` (`-l`, `-h`, `-a`, `-1`, `-R`, `--` и др.), argv без shell — системная `ls` из `PATH` с cwd сессии (`~/` в путях раскрывается), при отсутствии `ls` — встроенный fallback (`-l`, `-h`, `-a`, `-A`, `-1`, `-F`, `-R`, `-t`, `-r`, `-S`, `-d`); `-h`/`--help` у `/ls` передаются `ls` (справка `we` — `/help /ls`); `/pwd` — абсолютный путь cwd; вывод — служебный блок транскрипта (≤200 строк + `... +N more`, ошибка `error: ls: ...`), read-only; в реестре/`/help`/автодополнении/подсказках флагов и `TAB`-путях; `REQ-TUI-033` |
 | `/models ...` | we | единый вход файла `models.yaml`: мастер провайдера/модели/секрета и опционального шага тарифов/энергии, CRUD, credential, default, энергия/калибровка (единый сервис с `we models energy|calibrate`, `REQ-CFG-013/014`); заменяет `/wizard`, `/config provider`, `/config model`, `/energy` — MVP (план 0061) |
 | `/keys ...` | we | команда `keys` (`keybindings.yaml`): список/правка/захват комбинации/`--defaults`/сброс; заменяет `/hotkeys` — MVP |
@@ -1651,6 +1652,13 @@ tmux `UI-NNN`, `AC-TUI-01/02/03`.
 CLI-паритет `we -C DIR`/`--workdir DIR` (`REQ-CLI-007`); проверка — unit
 `internal/tui`/`internal/cmd`/`internal/perm`, tmux `UI-093`,
 `AC-TUI-05`.
+`REQ-TUI-045 (MUST)` — `/ext`: паритет управления расширениями TUI/CLI
+(`list`/`ls`, `enable`, `disable`, `uninstall --yes`, `config` и
+authoring-подкоманды `new|lint|test|invoke|pack|export|install|import|keygen`),
+общий applet-маршрут и сообщения `we ext`, подтверждение `uninstall` без
+`--yes`, изменения загруженных расширений со следующего запуска TUI,
+`TAB`/справка/registry; проверка — unit `internal/tui`/`internal/cmd`,
+tmux `UI-094`, `AC-TUI-06`.
 `REQ-TUI-025 (MUST)` — режимы ввода различимы: при неполной конфигурации
 TUI показывает предупреждение и явные команды настройки (`/models`,
 ветки `/config`, CLI, `/help`), но не запускает мастер автоматически;

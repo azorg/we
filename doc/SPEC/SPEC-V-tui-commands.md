@@ -109,6 +109,17 @@ prompt при старте/действии сохраняется и не яв�
   Для `/ls` подсказываются типовые флаги `ls` и пути (`TAB`-дополнение от
   рабочей папки, `~/`), для `/pwd` аргументов нет; обе команды в реестре,
   `/help`, руководстве RU/EN, man RU/EN и golden `/help`.
+- `/ext <list|enable|disable|uninstall|config|new|lint|test|invoke|pack|install|export|import|keygen>` —
+  управление расширениями с паритетом CLI `we ext`
+  (`REQ-TUI-045`, `REQ-EXT-054`): `list`/`ls`, `enable <name>`,
+  `disable <name>`, `uninstall <name> --yes` (без `--yes` —
+  `confirm: run /ext uninstall <name> --yes` без удаления), `config`
+  (`NAME [KEY [VALUE] | --unset KEY]`) и authoring-подкоманды; общий
+  applet-маршрут, те же сообщения (`extension enabled/disabled/uninstalled:
+  <name>`, `error: ...`), изменения загруженных расширений применяются со
+  следующего запуска TUI; `TAB` дополняет подкоманды, имена расширений
+  (`enable`/`disable`/`uninstall`), `--yes` и настройки `config`;
+  справка — `/help /ext`.
 - `/cd [path]` — смена рабочего каталога (проекта) сессии
   (`REQ-TUI-044`, CLI-паритет `we -C DIR`/`--workdir DIR`, `REQ-CLI-007`):
   без аргумента или `~` — домашний каталог; путь относительный/абсолютный

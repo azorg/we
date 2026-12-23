@@ -6601,6 +6601,124 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-093", ui093)
 
+    # UI-094: /ext mirrors we ext management commands (BUG 0101, REQ-TUI-045):
+    # list, disable/enable, uninstall confirmation and removal share the CLI
+    # applet and persist the same state.
+    def ui094():
+        session = "weext94"
+        root = os.path.join(work, "agent_ext94")
+        os.makedirs(os.path.join(root, "ext", "demo"), exist_ok=True)
+        shutil.copyfile(os.path.join(agent, "models.yaml"), os.path.join(root, "models.yaml"))
+        with open(os.path.join(root, "ext", "demo", "manifest.yaml"), "w") as f:
+            f.write(
+                "name: demo\nversion: 1.0.0\napi_version: \"1\"\nruntime: lua\n"
+                "entry: main.lua\ndescription: Parity test\npermissions: {}\n"
+            )
+        with open(os.path.join(root, "ext", "demo", "main.lua"), "w") as f:
+            f.write("function register() return {} end\n")
+        cmd = (f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(root)} "
+               f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 "
+               f"{shlex.quote(bin_path)} tui --no-extensions --no-mcp")
+        try:
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "sess:", 8)
+            clear94 = lambda: [tmux.send(session, key="C-u"), tmux.send(session, key="C-k"),
+                               tmux.send(session, key="BSpace"), time.sleep(0.03)]
+            for _ in range(4):
+                tmux.send(session, key="C-u")
+                tmux.send(session, key="C-k")
+                tmux.send(session, key="BSpace")
+            tmux.send(session, text="/help /ext")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("Command: /ext" in l for l in ls)
+                and any("list|enable|disable|uninstall" in l for l in ls),
+                5,
+                "/help /ext usage",
+            )
+            clear94()
+            tmux.send(session, text="/ext list")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("demo" in l and "lua" in l and "ok" in l for l in ls),
+                5,
+                "/ext list output",
+            )
+            clear94()
+            tmux.send(session, text="/ext disable demo")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("extension disabled: demo" in l for l in ls),
+                5,
+                "/ext disable output",
+            )
+            state_path = os.path.join(root, "extensions.yaml")
+            deadline = time.time() + 3
+            state = ""
+            while time.time() < deadline:
+                if os.path.exists(state_path):
+                    with open(state_path) as f:
+                        state = f.read()
+                    if "demo: false" in state:
+                        break
+                time.sleep(0.05)
+            check("demo: false" in state, f"UI-094 disable state not persisted: {state!r}")
+            clear94()
+            tmux.send(session, text="/ext enable demo")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("extension enabled: demo" in l for l in ls),
+                5,
+                "/ext enable output",
+            )
+            clear94()
+            tmux.send(session, text="/ext uninstall demo")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("confirm: run" in l and "/ext uninstall demo --yes" in l for l in ls),
+                5,
+                "/ext uninstall confirmation",
+            )
+            check(os.path.exists(os.path.join(root, "ext", "demo")),
+                  "UI-094 uninstall without --yes removed extension")
+            clear94()
+            tmux.send(session, text="/ext uninstall demo --yes")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("extension uninstalled: demo" in l for l in ls),
+                5,
+                "/ext uninstall output",
+            )
+            deadline = time.time() + 3
+            while time.time() < deadline and os.path.exists(os.path.join(root, "ext", "demo")):
+                time.sleep(0.05)
+            check(not os.path.exists(os.path.join(root, "ext", "demo")),
+                  "UI-094 uninstall --yes did not remove extension")
+            clear94()
+            tmux.send(session, text="/ext enable")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("usage: /ext enable <name>" in l for l in ls),
+                5,
+                "/ext enable usage",
+            )
+            lines = tmux.capture(session)
+            check(all(visible_len(l) <= 80 for l in lines), "UI-094 layout wider than 80")
+            save_artifact("UI-094", session)
+            return "/ext list/disable/enable/uninstall (confirm + --yes) mirror we ext and persist state"
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-094", ui094)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 

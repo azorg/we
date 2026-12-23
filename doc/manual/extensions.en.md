@@ -32,7 +32,11 @@ Extensions created by `we ext new` live in `~/.we/ext/<name>` by default and
 are enabled unless disabled in `~/.we/extensions.yaml`. Project extensions
 under `.we/ext/<name>` load only after `we trust allow <path>`. Use
 `we ext disable <name>` / `we ext enable <name>` to toggle an extension and
-`we ext uninstall <name> --yes` to remove its directory.
+`we ext uninstall <name> --yes` to remove its directory. In the TUI the same
+operations are available through `/ext` (`list`/`ls`, `enable <name>`,
+`disable <name>`, `uninstall <name> --yes` with a confirm prompt without
+`--yes`, `config` and the authoring subcommands); changes to already-loaded
+extensions apply on the next TUI start.
 
 ## Manifest reference
 
@@ -437,7 +441,7 @@ we ext config beep volume 32768
 we ext config beep --unset volume
 ```
 
-In the TUI use `/ext config` with the same arguments. Tab completes names,
+In the TUI use `/ext config` with the same arguments (the other `/ext` subcommands mirror `we ext`). Tab completes names,
 keys, boolean and enum choices. Quote spaces and empty strings. The command
 reads manifests without running scripts. Install under `~/.we/ext/NAME`;
 ambiguous names are rejected. Overrides go in `~/.we/ext-config/NAME.yaml`

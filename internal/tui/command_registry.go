@@ -114,6 +114,86 @@ func (s *session) completePathArg(prefix string) []completionItem {
 	return out
 }
 
+// extSubcommands lists /ext subcommands mirrored from the we ext CLI applet.
+var extSubcommands = []string{
+	"list", "enable", "disable", "uninstall", "config", "new", "lint", "test",
+	"invoke", "pack", "install", "export", "import", "keygen",
+}
+
+// handleExtCommand executes /ext with the same applet operations as we ext;
+// management changes are persisted now and loaded on the next TUI start.
+func (s *session) handleExtCommand(args []string) string {
+	if len(args) == 0 {
+		return "usage: /ext <" + strings.Join(extSubcommands, "|") + "> [args]"
+	}
+	sub := strings.ToLower(strings.TrimSpace(args[0]))
+	switch sub {
+	case "config":
+		if len(args) < 2 {
+			return "usage: /ext config NAME [KEY [VALUE] | --unset KEY]"
+		}
+		if s.opts.ExtensionSettings == nil {
+			return "error: extension settings unavailable"
+		}
+		out, err := s.opts.ExtensionSettings(args[1:])
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return out
+	case "enable", "disable":
+		if len(args) < 2 {
+			return "usage: /ext " + sub + " <name>"
+		}
+	case "uninstall":
+		if len(args) < 2 || strings.HasPrefix(args[1], "-") {
+			return "usage: /ext uninstall <name> --yes"
+		}
+		confirmed := false
+		for _, arg := range args[2:] {
+			if arg == "--yes" || arg == "-y" {
+				confirmed = true
+				break
+			}
+		}
+		if !confirmed {
+			return fmt.Sprintf("confirm: run `/ext uninstall %s --yes`", args[1])
+		}
+	}
+	appletArgs := append([]string(nil), args[1:]...)
+	if sub == "uninstall" {
+		for i, arg := range appletArgs {
+			if arg == "-y" {
+				appletArgs[i] = "--yes"
+			}
+		}
+	}
+	known := false
+	for _, subName := range extSubcommands {
+		if sub == subName || (sub == "ls" && subName == "list") || (sub == "remove" && subName == "uninstall") {
+			known = true
+			break
+		}
+	}
+	if !known {
+		return fmt.Sprintf("error: unknown /ext subcommand %q (use: %s)", args[0], strings.Join(extSubcommands, ", "))
+	}
+	op := sub
+	if op == "ls" {
+		op = "list"
+	}
+	if op == "remove" {
+		op = "uninstall"
+	}
+	out, err := s.runAppletOperation("ext", op, appletArgs)
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	if op == "enable" || op == "disable" || op == "uninstall" {
+		out += " (applies on next TUI start)"
+	}
+	return out
+}
+
 func builtinCommandSpecs() []commandSpec {
 	return []commandSpec{
 		{
@@ -157,37 +237,51 @@ func builtinCommandSpecs() []commandSpec {
 			Handler: func(s *session, _ []string) string { return s.handleScopedModels() },
 		},
 		{
-			Name: "/ext", Category: "Models/settings", Short: "manage Lua extension settings",
-			Description: "List, read, set or reset user extension settings without invoking Lua.",
-			Usage:       "/ext config NAME [KEY [VALUE] | --unset KEY]",
-			Args:        []commandArgHint{{Name: "config", Description: "extension settings"}, {Name: "name", Description: "installed extension"}, {Name: "key", Description: "setting or --unset"}, {Name: "value", Description: "new value or key to reset"}},
-			Examples:    []string{"/ext config beep volume", "/ext config beep --unset volume"},
+			Name: "/ext", Category: "Models/settings", Short: "manage extensions (list, enable, disable, uninstall, config)",
+			Description: "Manage installed extensions with the same commands as we ext: /ext list, /ext enable <name>, /ext disable <name>, /ext uninstall <name> --yes, /ext config NAME [KEY [VALUE] | --unset KEY], plus authoring commands new, lint, test, invoke, pack, install, export, import and keygen. Enable, disable and uninstall apply on the next TUI start.",
+			Usage:       "/ext <list|enable|disable|uninstall|config|new|lint|test|invoke|pack|install|export|import|keygen> [args]",
+			Args: []commandArgHint{
+				{Name: "subcommand", Description: "list, enable, disable, uninstall, config, new, lint, test, invoke, pack, install, export, import, or keygen"},
+				{Name: "args", Description: "extension name, settings key/value, pack path, or subcommand flags"},
+			},
+			Examples: []string{"/ext list", "/ext disable todo", "/ext enable todo", "/ext uninstall todo --yes", "/ext config beep volume"},
 			Complete: func(s *session, prior []string, prefix string) []completionItem {
 				if len(prior) == 0 {
-					return []completionItem{commandItem("config", "extension settings")}
+					out := make([]completionItem, 0, len(extSubcommands))
+					for _, sub := range extSubcommands {
+						out = append(out, commandItem(sub, "extension command"))
+					}
+					return out
 				}
-				if prior[0] != "config" || s.opts.ExtensionChoices == nil {
-					return nil
+				switch prior[0] {
+				case "config":
+					if s.opts.ExtensionChoices == nil {
+						return nil
+					}
+					var out []completionItem
+					for _, v := range s.opts.ExtensionChoices(prior[1:]) {
+						out = append(out, commandItem(v, ""))
+					}
+					return out
+				case "enable", "disable", "uninstall":
+					if len(prior) == 1 && s.opts.ExtensionNames != nil {
+						var out []completionItem
+						for _, name := range s.opts.ExtensionNames() {
+							out = append(out, commandItem(name, "installed extension"))
+						}
+						return out
+					}
+					if prior[0] == "uninstall" && len(prior) == 2 {
+						return []completionItem{commandItem("--yes", "confirm uninstall")}
+					}
+				case "list", "ls":
+					if len(prior) == 1 {
+						return []completionItem{commandItem("--json", "print JSON"), commandItem("--dir", "extensions root directory")}
+					}
 				}
-				var out []completionItem
-				for _, v := range s.opts.ExtensionChoices(prior[1:]) {
-					out = append(out, commandItem(v, ""))
-				}
-				return out
+				return nil
 			},
-			Handler: func(s *session, args []string) string {
-				if len(args) < 2 || args[0] != "config" {
-					return "usage: /ext config NAME [KEY [VALUE] | --unset KEY]"
-				}
-				if s.opts.ExtensionSettings == nil {
-					return "error: extension settings unavailable"
-				}
-				out, err := s.opts.ExtensionSettings(args[1:])
-				if err != nil {
-					return "error: " + err.Error()
-				}
-				return out
-			},
+			Handler: func(s *session, args []string) string { return s.handleExtCommand(args) },
 		}, {
 			Name: "/config", Category: "Models/settings", Short: "edit config.yaml",
 			Description: "Edit config.yaml: bare /config opens the interactive tree (TAB/Shift+Tab cycles, Enter opens/applies, Esc goes back/cancels); /config <path> prints a value, /config <path> <value> sets it, /config unset <path> resets it; operations: show, validate, reload; --path FILE addresses another file (for example the project .we/config.yaml), before the path, operation or bare root. Every other state file has its own command: /models, /keys, /mcp, /permissions, /trust, /auth, /redaction.",

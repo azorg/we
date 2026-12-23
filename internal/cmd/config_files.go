@@ -272,6 +272,12 @@ var appletOperations = map[string]map[string]bool{
 		"call": true, "login": true, "logout": true,
 	},
 	"permissions": {"mode": true},
+	"ext": {
+		"config": true, "list": true, "ls": true, "new": true, "lint": true,
+		"test": true, "invoke": true, "pack": true, "export": true,
+		"install": true, "import": true, "enable": true, "disable": true,
+		"uninstall": true, "keygen": true,
+	},
 }
 
 // runAppletOperation executes one per-file command operation through its CLI
@@ -294,6 +300,8 @@ func runAppletOperation(ctx context.Context, command, op string, args []string) 
 		code = mcpApp{}.Run(ctx, streams, full)
 	case "permissions":
 		code = permissionsApp{}.Run(ctx, streams, full)
+	case "ext":
+		code = extApp{}.Run(ctx, streams, full)
 	}
 	if code != 0 {
 		msg := strings.TrimSpace(errOut.String())
