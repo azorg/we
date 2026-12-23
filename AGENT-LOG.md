@@ -263,6 +263,24 @@
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
 
+## 2026-12-23 (AI-ассистент) <lua-oauth-pkce-browser> — проект ADR-0067: браузерный OAuth-PKCE flow Lua
+
+- Основание: «ADR принят. Реализуй»; отложенное из ADR-0066.
+  ADR-0067 — проект на согласовании (`D-203`).
+- `pkg/ext`: `we.oauth.authorize_start/poll/cancel`,
+  `LuaCapabilities.OAuthAuthorizeStart/Poll/Cancel`, экспорт
+  `PermissionAllowsName/Host` для проверок хоста, whitelisting результатов.
+- `internal/cmd/ext_oauth_flow.go`: metadata discovery/динамическая
+  регистрация, PKCE S256 и state, loopback callback `127.0.0.1`,
+  `openURL` (по умолчанию `openBrowserURL`), таймер/очистка flow,
+  одноразовый token-обмен через `oauthPostForm`, `{pending}`, `{error}`.
+- Документация: ADR-0067/README, `SPEC-D` `REQ-EXT-070`, `SPEC-Q`
+  `AC-EXT-22`, `TRACE-MAP`/`TRACE`, manual RU/EN, `ROADMAP`, план 0101,
+  `D-203`, `STATE`.
+- Проверки: `TestHostOAuthBrowserPKCE` (`-race`) PASS; регресс
+  device-flow/token/refresh сохранён.
+- Остаток: автоматическое обнаружение моделей у вендоров. Push не
+  выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua-oauth-approve> — ADR-0066 утверждён (D-202)
 
 - Автор утвердил ADR-0066 («ADR принят. Реализуй»): OAuth device-flow/token/

@@ -110,6 +110,11 @@ type LuaCapabilities struct {
 	// and returns the parsed JSON object (or {"error": code}).
 	OAuthPostForm func(ctx context.Context, endpoint string, form map[string]string) (map[string]any, error)
 
+	// OAuthAuthorizeStart/Poll/Cancel run the non-blocking browser PKCE flow.
+	OAuthAuthorizeStart  func(ctx context.Context, opts map[string]any) (map[string]any, error)
+	OAuthAuthorizePoll   func(ctx context.Context, handle string) (map[string]any, error)
+	OAuthAuthorizeCancel func(handle string) error
+
 	// ProviderRegister/ProviderRemove manage dynamic providers at runtime.
 	ProviderRegister func(spec map[string]any) error
 	ProviderRemove   func(name string) error
@@ -702,8 +707,11 @@ func (r *LuaRuntime) installAPI() {
 		return name, true
 	}
 	setLuaFields(oauthTable, map[string]lua.LValue{
-		"device_start": L.NewFunction(r.oauthDeviceStartImpl),
-		"token":        L.NewFunction(r.oauthTokenImpl),
+		"device_start":     L.NewFunction(r.oauthDeviceStartImpl),
+		"token":            L.NewFunction(r.oauthTokenImpl),
+		"authorize_start":  L.NewFunction(r.oauthAuthorizeStartImpl),
+		"authorize_poll":   L.NewFunction(r.oauthAuthorizePollImpl),
+		"authorize_cancel": L.NewFunction(r.oauthAuthorizeCancelImpl),
 	})
 	setLuaFields(authTable, map[string]lua.LValue{
 		"set": L.NewFunction(func(L *lua.LState) int {
@@ -1844,6 +1852,16 @@ func mapSliceToAny(in []map[string]any) []any {
 		out = append(out, m)
 	}
 	return out
+}
+
+// PermissionAllowsName reports whether a manifest permission list allows name.
+func PermissionAllowsName(perms map[string]any, kind, name string) bool {
+	return permissionAllowsName(perms, kind, name)
+}
+
+// PermissionAllowsHost reports whether permissions.net allows host.
+func PermissionAllowsHost(perms map[string]any, host string) bool {
+	return permissionAllowsHost(perms, "net", host)
 }
 
 func permissionAllowsName(perms map[string]any, kind, name string) bool {

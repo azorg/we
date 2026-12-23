@@ -310,3 +310,5 @@ REQ-EXT-068	PASS	ADR-0065: TestLuaProvidersAndAuth, TestDynamicProviderAndAuthHo
 AC-EXT-20	PASS	ADR-0065: TestLuaProvidersAndAuth, TestDynamicProviderAndAuthHost	-
 REQ-EXT-069	PASS	ADR-0066: TestLuaOAuthDeviceAndToken, TestHostOAuthDeviceAndRefresh	-
 AC-EXT-21	PASS	ADR-0066: TestLuaOAuthDeviceAndToken, TestHostOAuthDeviceAndRefresh	-
+REQ-EXT-070	PASS	ADR-0067: TestHostOAuthBrowserPKCE	-
+AC-EXT-22	PASS	ADR-0067: TestHostOAuthBrowserPKCE	-

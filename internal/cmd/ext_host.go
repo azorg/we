@@ -71,6 +71,9 @@ type extHost struct {
 
 	netMu      sync.Mutex
 	netAllowed map[string]map[string]bool
+	openURL    func(string) error
+	oauthMu    sync.Mutex
+	oauthFlows map[string]*oauthAuthFlow
 
 	providersMu    sync.Mutex
 	providers      map[string]config.Provider
@@ -109,9 +112,11 @@ func newExtHost(workspace string, trusted bool, timeout time.Duration, ui ext.UI
 	}
 	return &extHost{
 		workspace: workspace, trusted: trusted, timeout: timeout, ui: ui,
-		storage:   map[string]map[string]any{},
-		providers: map[string]config.Provider{},
-		mode:      core.PermissionChat,
+		storage:    map[string]map[string]any{},
+		providers:  map[string]config.Provider{},
+		openURL:    openBrowserURL,
+		oauthFlows: map[string]*oauthAuthFlow{},
+		mode:       core.PermissionChat,
 	}
 }
 
@@ -263,6 +268,15 @@ func (h *extHost) capabilities(name string, man ext.Manifest, src extToolRuntime
 		},
 		OAuthPostForm: func(ctx context.Context, endpoint string, form map[string]string) (map[string]any, error) {
 			return h.oauthPostForm(ctx, endpoint, form)
+		},
+		OAuthAuthorizeStart: func(ctx context.Context, opts map[string]any) (map[string]any, error) {
+			return h.oauthAuthorizeStart(ctx, name, man.Permissions, opts)
+		},
+		OAuthAuthorizePoll: func(ctx context.Context, handle string) (map[string]any, error) {
+			return h.oauthAuthorizePoll(ctx, handle)
+		},
+		OAuthAuthorizeCancel: func(handle string) error {
+			return h.oauthAuthorizeCancel(handle)
 		},
 		ProviderRegister: func(spec map[string]any) error {
 			return h.providerRegisterDynamic(name, spec)

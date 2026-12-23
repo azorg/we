@@ -106,9 +106,13 @@ OAuth-провайдеры).
 - [x] **DONE 2026-12-23** OAuth device-flow, token и refresh для Lua:
   `we.oauth.device_start/token` (`permissions.auth` + `permissions.net`,
   whitelisted поля, `{error=code}`, refresh) ([ADR-0066](doc/ai/adr/0066-lua-oauth-device-flow.md), `D-201`, принят `D-202`).
-- [ ] **NOW Браузерный OAuth-PKCE и обнаружение моделей.** Локальный
-  callback + открытие браузера (как в MCP OAuth) и автоматическое
-  обнаружение моделей у вендоров (класс Antigravity/Cursor Auth).
+- [x] **DONE 2026-12-23** Браузерный OAuth-PKCE flow Lua:
+  `we.oauth.authorize_start/poll/cancel`, metadata discovery, динамическая
+  регистрация клиента, loopback callback, PKCE S256, неблокирующий таймаут
+  ([ADR-0067](doc/ai/adr/0067-lua-oauth-pkce-browser.md), `D-203`).
+- [ ] **NOW Обнаружение моделей у вендоров.** Автоматическое discovery
+  моделей (класс Antigravity/Cursor Auth) через OAuth-токен и
+  `we.providers.register` (ADR-0065/0067).
 - [x] **DONE 2026-12-23 SQLite.** Изолированные базы расширений: драйвер
   `zombiezen.com/go/sqlite` v1.4.2 (pure Go, ≈5,6 МБ, SQLite 3.49.2),
   `permissions.db`, квота `limits.db-max-mb` (1..256, умолч. 32),

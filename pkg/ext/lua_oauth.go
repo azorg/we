@@ -232,3 +232,111 @@ func (r *LuaRuntime) oauthTokenImpl(L *lua.LState) int {
 }
 
 // EOF: "lua_oauth.go"
+
+func (r *LuaRuntime) oauthAuthorizeStartImpl(L *lua.LState) int {
+	opts, ok := L.Get(1).(*lua.LTable)
+	if !ok || L.Get(1) == lua.LNil {
+		L.RaiseError("oauth.authorize_start: options table is required")
+		return 0
+	}
+	providerVal := oauthOpt(opts, "provider")
+	provider, ok := providerVal.(lua.LString)
+	if !ok {
+		L.RaiseError("oauth.authorize_start: provider is required")
+		return 0
+	}
+	if _, ok := r.oauthProvider("oauth.authorize_start", L, string(provider)); !ok {
+		return 0
+	}
+	if r.opts.Capabilities.OAuthAuthorizeStart == nil {
+		L.RaiseError("oauth.authorize_start: unavailable")
+		return 0
+	}
+	ctx, cancel := context.WithTimeout(r.L.Context(), r.oauthTimeout())
+	defer cancel()
+	resp, err := r.opts.Capabilities.OAuthAuthorizeStart(ctx, luaTableToMap(opts))
+	if err != nil {
+		L.RaiseError("oauth.authorize_start: %v", err)
+		return 0
+	}
+	out := L.NewTable()
+	for _, key := range []string{"handle", "url", "redirect_uri"} {
+		if v, ok := resp[key].(string); ok && v != "" {
+			out.RawSetString(key, lua.LString(v))
+		}
+	}
+	if v, ok := resp["expires_in"].(float64); ok {
+		out.RawSetString("expires_in", lua.LNumber(v))
+	}
+	if v, ok := resp["opened"].(bool); ok {
+		out.RawSetString("opened", lua.LBool(v))
+	}
+	if out.RawGetString("handle") == lua.LNil || out.RawGetString("url") == lua.LNil {
+		L.RaiseError("oauth.authorize_start: invalid response")
+		return 0
+	}
+	L.Push(out)
+	return 1
+}
+
+func (r *LuaRuntime) oauthAuthorizePollImpl(L *lua.LState) int {
+	handle := strings.TrimSpace(L.CheckString(1))
+	if handle == "" {
+		L.RaiseError("oauth.authorize_poll: handle is required")
+		return 0
+	}
+	if r.opts.Capabilities.OAuthAuthorizePoll == nil {
+		L.RaiseError("oauth.authorize_poll: unavailable")
+		return 0
+	}
+	ctx, cancel := context.WithTimeout(r.L.Context(), r.oauthTimeout())
+	defer cancel()
+	resp, err := r.opts.Capabilities.OAuthAuthorizePoll(ctx, handle)
+	if err != nil {
+		L.RaiseError("oauth.authorize_poll: %v", err)
+		return 0
+	}
+	out := L.NewTable()
+	if pending, _ := resp["pending"].(bool); pending {
+		out.RawSetString("pending", lua.LTrue)
+		L.Push(out)
+		return 1
+	}
+	if code, ok := resp["error"].(string); ok && code != "" {
+		out.RawSetString("error", lua.LString(code))
+		L.Push(out)
+		return 1
+	}
+	for _, key := range []string{"access_token", "token_type", "scope", "refresh_token", "id_token"} {
+		if v, ok := resp[key].(string); ok && v != "" {
+			out.RawSetString(key, lua.LString(v))
+		}
+	}
+	if v, ok := resp["expires_in"].(float64); ok {
+		out.RawSetString("expires_in", lua.LNumber(v))
+	}
+	if out.RawGetString("access_token") == lua.LNil {
+		L.RaiseError("oauth.authorize_poll: invalid response")
+		return 0
+	}
+	L.Push(out)
+	return 1
+}
+
+func (r *LuaRuntime) oauthAuthorizeCancelImpl(L *lua.LState) int {
+	handle := strings.TrimSpace(L.CheckString(1))
+	if handle == "" {
+		L.RaiseError("oauth.authorize_cancel: handle is required")
+		return 0
+	}
+	if r.opts.Capabilities.OAuthAuthorizeCancel == nil {
+		L.RaiseError("oauth.authorize_cancel: unavailable")
+		return 0
+	}
+	if err := r.opts.Capabilities.OAuthAuthorizeCancel(handle); err != nil {
+		L.RaiseError("oauth.authorize_cancel: %v", err)
+		return 0
+	}
+	L.Push(lua.LTrue)
+	return 1
+}

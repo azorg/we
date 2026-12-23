@@ -677,6 +677,16 @@ local t = we.oauth.token({provider = "dynoauth", endpoint = "https://auth.exampl
 if not t.error then we.auth.set("dynoauth", "oauth", t.access_token) end
 ```
 
+Браузерный вход: `we.oauth.authorize_start({provider, issuer | metadata_url |
+authorization_endpoint+token_endpoint, client_id?, scope?, callback_port?,
+timeout_ms?})` вызывает metadata discovery/динамическую регистрацию, поднимает
+loopback callback `127.0.0.1` и открывает authorization URL (PKCE S256,
+`state`); возвращает `{handle, url, redirect_uri, opened, expires_in}`.
+`we.oauth.authorize_poll(handle)` возвращает `{pending=true}`, `{error=code}`
+или токен (whitelisted поля); `we.oauth.authorize_cancel(handle)` закрывает
+flow. Flow не блокирует Lua, истекает по `timeout_ms` (100..900000, по
+умолчанию 300000) и требует `permissions.auth` + `permissions.net`.
+
 #### Стандарт кодирования Lua
 
 Для Lua-расширений принят профиль [CODING-STANDARD-LUA.md](../CODING-STANDARD-LUA.md)

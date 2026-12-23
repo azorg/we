@@ -119,6 +119,12 @@ func ParseFrontmatter(text string) (map[string]string, string, error)
     ParseFrontmatter splits optional YAML-like frontmatter (--- ... ---) from
     markdown content and returns simple key:value fields.
 
+func PermissionAllowsHost(perms map[string]any, host string) bool
+    PermissionAllowsHost reports whether permissions.net allows host.
+
+func PermissionAllowsName(perms map[string]any, kind, name string) bool
+    PermissionAllowsName reports whether a manifest permission list allows name.
+
 func PublicKeyFingerprint(pub ed25519.PublicKey) string
     PublicKeyFingerprint returns the SHA-256 hex fingerprint of an Ed25519 key.
 
@@ -284,6 +290,11 @@ type LuaCapabilities struct {
 	// OAuthPostForm posts one application/x-www-form-urlencoded OAuth request
 	// and returns the parsed JSON object (or {"error": code}).
 	OAuthPostForm func(ctx context.Context, endpoint string, form map[string]string) (map[string]any, error)
+
+	// OAuthAuthorizeStart/Poll/Cancel run the non-blocking browser PKCE flow.
+	OAuthAuthorizeStart  func(ctx context.Context, opts map[string]any) (map[string]any, error)
+	OAuthAuthorizePoll   func(ctx context.Context, handle string) (map[string]any, error)
+	OAuthAuthorizeCancel func(handle string) error
 
 	// ProviderRegister/ProviderRemove manage dynamic providers at runtime.
 	ProviderRegister func(spec map[string]any) error
