@@ -3739,3 +3739,10 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `doc/ai/qa/0042.pdf-features-table-overflow.md`.
 - Проверки: `make features-pdf`, `scripts/check-scaffold.sh` (layout ok),
   `make check` PASS (лог `build/bugs/0059/check.log`).
+
+## 2026-12-23: сверка каркаса (режим 1, плейбук B)
+
+- Уточнены правила независимого ревью и участия ИИ в SPEC.
+- Справка начала сессии учитывает незакрытые дефекты.
+- Реестр долга не менялся.
+- Стандарт кодирования и поведение продукта не менялись.
