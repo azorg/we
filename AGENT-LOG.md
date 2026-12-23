@@ -2,6 +2,39 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <coding-go> — BUG 0097: файловые инструменты не раскрывали `~` в путях
+
+- Основание: сообщение Автора 2026-12-23 («Нужен был файл — файла нет»):
+  отчёт, запрошенный в `~/redacted-1-9321/...`, ушёл в
+  `<workspace>/~/redacted-1-9321/...`; поручение: оценить
+  `cterm/pkg/expandhome` с возможностью отключения опции в конфиге,
+  дополнить SPEC, оформить BUG.
+- Первопричина: `internal/tools/guard.go` `resolvePath` не раскрывал
+  ведущий `~` (`filepath.IsAbs("~/…") == false` → путь приклеивался к
+  workspace); shell-guard и TUI-команды `~` раскрывали — расхождение.
+- Исправление: в `resolvePath` — `expandhome.ExpandHome` из
+  `github.com/azorg/cterm/pkg/expandhome` (уже одобренный модуль,
+  `SPEC-O`), ошибка `~user` — fail-closed; новая опция
+  `tools.expandHome` (bool, default true; false — `~` литеральный
+  сегмент от workspace) с проводкой `core.Options.DisableToolHomeExpansion`
+  → `tools.Policy.DisableExpandHome` (cmd run/subagent/tui/rpc).
+- SPEC: `REQ-SEC-030` (`SPEC-F`) — раскрытие `~`/`~/` до проверки границы
+  workspace, отказ `~user`, отключение `tools.expandHome=false`;
+  `SPEC-B` (`tools`), `SPEC-W` (ключ `tools.expandHome`),
+  `TRACE-MAP`/`TRACE`.
+- Тесты/конфиг-гейты: `Test_GuardTildeHomeExpansion` (падал ДО, проходит
+  ПОСЛЕ), `Test_ToolsExpandHomeConfig`; `confdocs`, `tree`, `source`,
+  `unknown`, `pi_setup`, `LeafCount` (273), матрица
+  `CONFIG-INVARIANT-AUDIT.tsv` (137 листьев config), README пакетов.
+- Отчёт: `doc/ai/bugs/0097.tilde-home-expansion-missing.md`;
+  артефакты `build/bugs/0097/` (`repro-before.txt`, `repro-after.txt`,
+  `gates.txt`).
+- Проверки: `go test ./internal/tools ./internal/core ./internal/config
+  ./internal/cmd ./internal/tui -count=1` — PASS; `make blanklines-check
+  confdocs-check trace-check command-map-check config-coverage-check
+  code-docrefs readme-check index-check` — PASS. Push не выполнялся
+  (`D-07`).
+
 ## 2026-12-23 (AI-ассистент) <debt-separate-files> — техдолг: отдельные файлы NNNN.<тема>.md и генерируемый реестр
 
 - Основание — указание Автора 2026-12-23: «Давай технический долг

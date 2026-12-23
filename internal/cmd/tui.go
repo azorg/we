@@ -579,6 +579,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			AuditActor:                 "main",
 			ManagedPolicy:              managed,
 			ToolLimits:                 toolLimitsFromConfig(cfg),
+			DisableToolHomeExpansion:   !cfg.Tools.ExpandHome,
 			SessionMaxTokens:           cfg.Limits.SessionMaxTokens,
 			SessionMaxCost:             cfg.Limits.SessionMaxCost,
 			SessionMaxDuration:         sessionMaxDurationFromConfig(cfg),

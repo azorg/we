@@ -136,6 +136,7 @@ func generatedDocs() yconf.DocComments {
 				"Allow":        {"Allow adds tool names or glob patterns to the default selection."},
 				"DefaultTools": {"DefaultTools selects the tools enabled at startup using pi-compatible", "rules: plain names replace the built-in selection; +name and -name", "entries add or remove tools and cannot be mixed with plain names."},
 				"Deny":         {"Deny removes tool names or glob patterns from the default selection."},
+				"ExpandHome":   {"ExpandHome expands a leading ~ in file tool paths to the user's home", "directory (default true); false treats ~ as a literal workspace path."},
 			},
 		},
 		"github.com/azorg/we/internal/config.SessionsConfig": {

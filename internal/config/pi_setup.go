@@ -133,6 +133,10 @@ func applyExtendedSetupKey(c *Config, key, raw string) (bool, error) {
 		setList(&c.Tools.Allow)
 	case "tools.deny":
 		setList(&c.Tools.Deny)
+	case "tools.expandHome":
+		if err := setBool(&c.Tools.ExpandHome); err != nil {
+			return true, err
+		}
 	case "sessions.dir", "paths.sessionDir", "sessionDir":
 		if raw == "" || strings.EqualFold(raw, "default") || raw == "-" {
 			c.SessionDir = ""
@@ -444,6 +448,8 @@ func extendedSetupValue(cfg Config, key string) (string, bool) {
 		return listStr(cfg.Tools.Allow), true
 	case "tools.deny":
 		return listStr(cfg.Tools.Deny), true
+	case "tools.expandHome":
+		return boolStr(cfg.Tools.ExpandHome), true
 	case "sessions.dir", "paths.sessionDir", "sessionDir":
 		if strings.TrimSpace(cfg.SessionDir) == "" {
 			return "default", true
@@ -621,6 +627,8 @@ func unsetExtendedSetupKey(c *Config, key string) (bool, error) {
 		c.Tools.Allow = nil
 	case "tools.deny":
 		c.Tools.Deny = nil
+	case "tools.expandHome":
+		c.Tools.ExpandHome = def.Tools.ExpandHome
 	case "sessions.dir", "paths.sessionDir", "sessionDir":
 		c.SessionDir = ""
 	case "sessions.compaction.enabled":

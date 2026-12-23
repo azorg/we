@@ -48,7 +48,7 @@ var configChildKeys = map[string]map[string]bool{
 	"limits": {"bash-timeout-ms": true, "bash-max-output-bytes": true, "read-max-bytes": true,
 		"search-max-lines": true, "llm-timeout-seconds": true, "extension-timeout-seconds": true,
 		"session-max-tokens": true, "session-max-cost": true, "session-max-duration-seconds": true, "parallel-subagents": true, "bash-memory-mb": true, "bash-process-max": true, "bash-file-size-mb": true},
-	"tools":    {"defaultTools": true, "default-tools": true, "allow": true, "deny": true},
+	"tools":    {"defaultTools": true, "default-tools": true, "allow": true, "deny": true, "expandHome": true},
 	"sessions": {"dir": true, "compaction": true, "branchSummary": true},
 	"sessions.compaction": {"enabled": true, "reserveTokens": true, "keepRecentTokens": true,
 		"reserve-tokens": true, "keep-recent-tokens": true},

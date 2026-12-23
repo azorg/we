@@ -488,6 +488,7 @@ we
 | `tools.defaultTools` | `config.yaml:ToolsConfig.DefaultTools — []string` |
 | `tools.allow` | `config.yaml:ToolsConfig.Allow — []string` |
 | `tools.deny` | `config.yaml:ToolsConfig.Deny — []string` |
+| `tools.expandHome` | `config.yaml:ToolsConfig.ExpandHome — bool` |
 | `sessions.dir` | `config.yaml:SessionsConfig.Dir — string` |
 | `sessions.compaction.enabled` | `config.yaml:SessionsCompactionConfig.Enabled — *bool` |
 | `sessions.compaction.reserveTokens` | `config.yaml:SessionsCompactionConfig.ReserveTokens — *int` |

@@ -196,6 +196,65 @@ func Test_GuardBashTimeoutBounded(t *testing.T) {
 	}
 }
 
+func Test_GuardTildeHomeExpansion(t *testing.T) {
+	reg := NewBuiltins()
+	ctx := context.Background()
+	dir := t.TempDir()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	probe := "weprobe_tilde.txt"
+	writeIn, _ := json.Marshal(map[string]string{
+		"path":    "~/" + probe,
+		"content": "ok",
+	})
+	readIn, _ := json.Marshal(map[string]string{"path": "~/" + probe})
+
+	// With outside-workspace access, ~ expands to the real home directory
+	// instead of creating a literal ~ directory inside the workspace.
+	res, err := reg.ExecuteWithPolicy(ctx, dir, "write", writeIn, ApprovedPolicy())
+	if err != nil || res.IsError {
+		t.Fatalf("write tilde path: %+v err=%v", res, err)
+	}
+	if _, err := os.Stat(filepath.Join(home, probe)); err != nil {
+		t.Errorf("file not found under home: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "~")); !os.IsNotExist(err) {
+		t.Errorf("literal ~ directory created inside workspace: %v", err)
+	}
+
+	// read expands ~ the same way.
+	res, _ = reg.ExecuteWithPolicy(ctx, dir, "read", readIn, ApprovedPolicy())
+	if res.IsError || res.Output != "ok" {
+		t.Errorf("read tilde path = %+v", res)
+	}
+
+	// Under the strict policy ~ points at home (outside the workspace) and
+	// is denied as an escape rather than silently resolving inside workDir.
+	res, _ = reg.Execute(ctx, dir, "write", writeIn)
+	if !res.IsError || !strings.Contains(res.Output, "escapes") {
+		t.Errorf("strict policy tilde write = %+v, want escape denial", res)
+	}
+
+	// tools.expandHome=false keeps ~ as a literal workspace path component.
+	off := ApprovedPolicy()
+	off.DisableExpandHome = true
+	res, err = reg.ExecuteWithPolicy(ctx, dir, "write", writeIn, off)
+	if err != nil || res.IsError {
+		t.Fatalf("write literal tilde path: %+v err=%v", res, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "~", probe)); err != nil {
+		t.Errorf("literal ~ path not written inside workspace: %v", err)
+	}
+
+	// ~user syntax is rejected fail-closed when expansion is enabled.
+	badIn, _ := json.Marshal(map[string]string{"path": "~nouser/" + probe, "content": "x"})
+	res, _ = reg.ExecuteWithPolicy(ctx, dir, "write", badIn, ApprovedPolicy())
+	if !res.IsError || !strings.Contains(res.Output, "~username") {
+		t.Errorf("~user write = %+v, want ~username rejection", res)
+	}
+}
+
 func Test_GuardSymlinkAndProtectedPaths(t *testing.T) {
 	dir := t.TempDir()
 	outside := t.TempDir()
