@@ -110,7 +110,7 @@ const (
 ```
 
 <a name="CallResource"></a>
-## func [CallResource](<guard.go#L71-L96>)
+## func [CallResource](<guard.go#L78-L103>)
 
 CallResource extracts the permission resource (command or path) from a
 tool call's JSON input.
@@ -263,7 +263,7 @@ type Limits struct {
 ```
 
 <a name="Policy"></a>
-## type [Policy](<guard.go#L17-L35>)
+## type [Policy](<guard.go#L19-L42>)
 
 Policy controls the application-level safety guard for one tool call.
 The zero value is the strict default deny policy.
@@ -287,11 +287,16 @@ type Policy struct {
 
 	// AllowSecretReads permits reading known secret paths (.env, ~/.ssh, ...).
 	AllowSecretReads bool
+
+	// DisableExpandHome treats a leading ~ in file tool paths as a literal
+	// workspace path instead of expanding it to the home directory
+	// (config tools.expandHome=false).
+	DisableExpandHome bool
 }
 ```
 
 <a name="AllowAllPolicy"></a>
-### func [AllowAllPolicy](<guard.go#L41-L50>)
+### func [AllowAllPolicy](<guard.go#L48-L57>)
 
 AllowAllPolicy returns the full-access policy (explicit --full-access/--yolo).
 
@@ -300,7 +305,7 @@ func AllowAllPolicy() Policy
 ```
 
 <a name="ApprovedPolicy"></a>
-### func [ApprovedPolicy](<guard.go#L55-L61>)
+### func [ApprovedPolicy](<guard.go#L62-L68>)
 
 ApprovedPolicy returns the policy for an explicitly approved action: paths,
 network, and destructive commands are allowed, while privilege escalation,
@@ -311,7 +316,7 @@ func ApprovedPolicy() Policy
 ```
 
 <a name="StrictPolicy"></a>
-### func [StrictPolicy](<guard.go#L38>)
+### func [StrictPolicy](<guard.go#L45>)
 
 StrictPolicy returns the default guard policy (everything restricted).
 

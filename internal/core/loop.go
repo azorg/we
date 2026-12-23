@@ -264,7 +264,7 @@ func executeAuthorizedTool(ctx context.Context, opts Options, reg *tools.Registr
 		// duration; emitting another one here duplicated tool_result records.
 		return result
 	}
-	toolOut, err := reg.ExecuteWithPolicy(tools.WithLimits(ctx, opts.ToolLimits), opts.WorkDir, call.Name, call.Input, out.policy)
+	toolOut, err := reg.ExecuteWithPolicy(tools.WithLimits(ctx, opts.ToolLimits), opts.WorkDir, call.Name, call.Input, withToolPathOptions(out.policy, opts))
 	if err != nil {
 		result.Content = truncateToolOutput("tool error: " + err.Error())
 		result.IsError = true
@@ -273,6 +273,13 @@ func executeAuthorizedTool(ctx context.Context, opts Options, reg *tools.Registr
 	result.Content = truncateToolOutput(toolOut.Output)
 	result.IsError = toolOut.IsError
 	return result
+}
+
+// withToolPathOptions applies path-handling options from Options to the
+// per-call guard policy before tool execution.
+func withToolPathOptions(pol tools.Policy, opts Options) tools.Policy {
+	pol.DisableExpandHome = opts.DisableToolHomeExpansion
+	return pol
 }
 
 // newSubagentRequest builds the runner request for one "agent" tool call,

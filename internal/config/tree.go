@@ -192,6 +192,7 @@ func BuildMenuTree() *menu.Tree {
 	addOption("config:tools", "defaultTools", "Default tools", "pi-compatible default tool selection (plain names or +name/-name)", menu.ValueList, false, true, false)
 	addOption("config:tools", "allow", "Allow tools", "tool names/patterns added to the default selection", menu.ValueList, false, true, false)
 	addOption("config:tools", "deny", "Deny tools", "tool names/patterns removed from the default selection", menu.ValueList, false, true, false)
+	addOption("config:tools", "expandHome", "Expand home paths", "expand leading ~ in file tool paths to the home directory", menu.ValueBool, false, true, false)
 
 	addSection(BranchConfig, "sessions", "Sessions", "session storage and compaction aliases", false, true)
 	addOption("config:sessions", "dir", "Session directory", "session storage directory (alias of session-dir)", menu.ValueString, false, true, false)

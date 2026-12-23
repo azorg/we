@@ -127,6 +127,11 @@ type Policy struct {
 
 	// AllowSecretReads permits reading known secret paths (.env, ~/.ssh, ...).
 	AllowSecretReads bool
+
+	// DisableExpandHome treats a leading ~ in file tool paths as a literal
+	// workspace path instead of expanding it to the home directory
+	// (config tools.expandHome=false).
+	DisableExpandHome bool
 }
     Policy controls the application-level safety guard for one tool call.
     The zero value is the strict default deny policy.

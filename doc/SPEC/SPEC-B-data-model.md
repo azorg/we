@@ -170,7 +170,9 @@ defaults. Неизвестные ключи — предупреждение (и
   каноническому пути workspace; `once`/`session` не persist); проектный
   `.we/permissions.yaml` (JSON второй; после trust) только deny/ask;
   managed policy — высший приоритет (`REQ-SEC-003/043`);
-- `tools`: `defaultTools` (read/bash/edit/write/...), allow/deny;
+- `tools`: `defaultTools` (read/bash/edit/write/...), allow/deny, `expandHome`
+  (bool, default true; раскрытие ведущего `~` в путях файловых инструментов,
+  `REQ-SEC-030`);
 - `sessions`: dir, compaction (`enabled`, `reserveTokens`,
   `keepRecentTokens`), branch summary;
 - `ui`: `tuiMode` (fullscreen|regular), тема, язык (`ru|en|auto`),

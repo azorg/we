@@ -411,4 +411,19 @@ func TestModelsAliasMergedOnLoadAndNormalizedOnWrite(t *testing.T) {
 	}
 }
 
+func Test_ToolsExpandHomeConfig(t *testing.T) {
+	if !Default().Tools.ExpandHome {
+		t.Fatal("default tools.expandHome must be true")
+	}
+	dir := t.TempDir()
+	path := writeTestConfig(t, dir, "config.yaml", "tools:\n  expandHome: false\n")
+	cfg, err := LoadFile(path)
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	if cfg.Tools.ExpandHome {
+		t.Errorf("tools.expandHome = true, want false")
+	}
+}
+
 // EOF: "pi_config_test.go"
