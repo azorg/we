@@ -164,26 +164,26 @@ OAuth-провайдеры).
 
 - [x] **DONE 2026-12-23 `handoff`** — `extensions/handoff`: `/handoff [заметка]`,
   `session.messages` → `model.complete` → `handoff.md` (≤1 МиБ), редакция
-  секретов, лимиты, 6 Lua-тестов (`D-206`).
+  секретов, лимиты, 6 Lua-тестов (`D-207`).
 - [x] **DONE 2026-12-23 `git-checkpoint`** — `extensions/git-checkpoint`:
   `git stash create/store` с меткой `we-checkpoint`, `/checkpoint
   create|list|show|restore|drop|status` (restore только на чистом дереве,
   `stash apply --index`, без reset/pop), opt-in `auto` на `agent_settled` и
-  лимит `max`, 8 Lua-тестов + 26 smoke-проверок (`D-207`).
+  лимит `max`, 8 Lua-тестов + 26 smoke-проверок (`D-208`).
 - [x] **DONE 2026-12-23 `git-commit`** — `extensions/git-commit`: `/git-commit
   [сообщение]`, `git add -A`/`commit` через argv без shell, opt-in
   `auto` на `agent_settled`, очистка ошибок, 7 Lua-тестов + smoke на
-  scratch-репо (`D-206`).
+  scratch-репо (`D-207`).
 - [x] **DONE 2026-12-23 `guard`** — `extensions/guard`: fail-closed
   `tool_call_before` для write/edit (`.env*`, ключи, `.git/config`,
   `credentials*`/`secrets*`, обходы путей) и опасных bash (`rm -rf /|~|..`,
   force-push main/develop), `/guard check|command|status`, 8 Lua-тестов
-  (`D-206`).
+  (`D-207`).
 - [x] **DONE 2026-12-23 `model-router`** — `extensions/model-router`:
   `/router status|list|use|fast|strong|auto|off|reset`, настройки
   `fast`/`strong`/`threshold`/`mode`, branch-оверрайды в `we.session.state`,
   авто-маршрут по длине промпта в `before_agent_start` (влияет на следующий
-  ход; вне TUI select недоступен), 8 Lua-тестов (`D-207`).
+  ход; вне TUI select недоступен), 8 Lua-тестов (`D-208`).
 - [ ] **LATER Прочее из `0024`** — правила/инъекция промпта, статус/стоимость
   виджет, OAuth-провайдеры, Lua-обёртки web-инструментов (если не покрыто
   встроенными).

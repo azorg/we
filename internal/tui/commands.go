@@ -14,6 +14,7 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/compaction"
 	"github.com/azorg/we/pkg/trust"
@@ -297,6 +298,74 @@ func (s *session) ensureSession() *sessionpkg.Session {
 		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: s.opts.WorkDir, Model: s.modelRef}}
 	}
 	return s.sess
+}
+
+// switchWorkDir switches the session working directory to an existing
+// directory, applies the host runtime callback, reloads workspace-dependent
+// config/resources/trust/redaction and persists the session cwd.
+func (s *session) switchWorkDir(target string) (string, error) {
+	if s.busy {
+		return "", errors.New("session is busy; wait for the current turn to finish")
+	}
+	canonical, err := perm.CanonicalWorkspace(target)
+	if err != nil {
+		return "", err
+	}
+	if canonical == s.opts.WorkDir {
+		if s.sess != nil {
+			s.sess.Header.Cwd = canonical
+		}
+		return canonical, nil
+	}
+	trusted := s.projectTrustedAt(canonical)
+	if _, err := config.LoadWorkspace("", canonical, trusted); err != nil {
+		return "", err
+	}
+	if s.opts.ChangeWorkDir != nil {
+		if err := s.opts.ChangeWorkDir(canonical, trusted); err != nil {
+			return "", err
+		}
+	}
+	oldDir := s.opts.WorkDir
+	s.opts.WorkDir = canonical
+	if s.sess != nil {
+		s.sess.Header.Cwd = canonical
+	}
+	if msg := s.reloadConfig(); strings.HasPrefix(msg, "error: ") {
+		s.opts.WorkDir = oldDir
+		if s.sess != nil {
+			s.sess.Header.Cwd = oldDir
+		}
+		if s.opts.ChangeWorkDir != nil {
+			_ = s.opts.ChangeWorkDir(oldDir, s.projectTrustedAt(oldDir))
+		}
+		_ = s.reloadConfig()
+		return "", errors.New(strings.TrimPrefix(msg, "error: "))
+	}
+	if s.store != nil && s.sess != nil {
+		s.saveCurrentSession(context.Background())
+	} else {
+		id, name := "", ""
+		if s.sess != nil {
+			id, name = s.sess.Header.ID, s.sess.Header.Name
+		}
+		s.emitExtension("session_info_changed", map[string]any{
+			"session_id": id, "name": name, "cwd": canonical, "model": s.modelRef,
+		})
+	}
+	s.maybeTrustPrompt()
+	return canonical, nil
+}
+
+// syncHostWorkDir propagates the current directory and trust decision to the
+// host runtime after an interactive trust prompt decision.
+func (s *session) syncHostWorkDir(trusted bool) {
+	if s.opts.ChangeWorkDir == nil {
+		return
+	}
+	if err := s.opts.ChangeWorkDir(s.opts.WorkDir, trusted); err != nil {
+		s.sayService("warning: workdir: " + err.Error())
+	}
 }
 
 func (s *session) handleExport(args []string) string {

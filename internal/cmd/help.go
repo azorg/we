@@ -98,6 +98,8 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "showconf", Desc: "print the effective configuration"},
 				{Name: "reset", Desc: "remove configuration files from the agent directory"},
 				{Name: "agent-dir", Type: "DIR", Desc: "override the agent directory before the command (same as WE_AGENT_DIR; also --agent-dir=DIR)"},
+				{Name: "workdir", Type: "DIR", Desc: "change the working directory before the command; leading tilde expands (alias -C)"},
+				{Name: "C", Type: "DIR", Desc: "alias for --workdir"},
 				{Name: "tui-mode", Type: "string", Desc: "TUI mode before the command: fullscreen (default) or regular"},
 				{Name: "resume", Type: "ID", Desc: "resume a saved session by ID: opens the TUI by default, or runs a prompt/command on it"},
 				{Name: "verbose", Desc: "force verbose startup diagnostics and debug logging"},

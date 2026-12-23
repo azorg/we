@@ -14,6 +14,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/azorg/cterm/pkg/expandhome"
 )
 
 const (
@@ -48,6 +50,74 @@ func (s *session) handlePWD(args []string) string {
 		return "error: pwd: " + err.Error()
 	}
 	return wd
+}
+
+// currentWorkDir returns the session working directory or the process cwd.
+func (s *session) currentWorkDir() string {
+	if wd := strings.TrimSpace(s.opts.WorkDir); wd != "" {
+		return wd
+	}
+	if wd, err := os.Getwd(); err == nil && wd != "" {
+		return wd
+	}
+	return "."
+}
+
+// handleCD implements /cd [path]: switch the session working directory and
+// reload workspace-dependent state. Without a path it changes to $HOME.
+func (s *session) handleCD(args []string) string {
+	if s.busy {
+		return "error: cd: session is busy; wait for the current turn to finish"
+	}
+	if len(args) > 1 {
+		return "error: cd: too many arguments (usage: /cd [path])"
+	}
+	raw := ""
+	if len(args) == 1 {
+		raw = args[0]
+	}
+	expanded := raw
+	if raw == "" {
+		home, err := os.UserHomeDir()
+		if err != nil || strings.TrimSpace(home) == "" {
+			return "error: cd: cannot determine home directory"
+		}
+		expanded = home
+	} else {
+		var err error
+		expanded, err = expandhome.ExpandHome(raw)
+		if err != nil {
+			return "error: cd: " + err.Error()
+		}
+	}
+	base, err := filepath.Abs(s.currentWorkDir())
+	if err != nil {
+		return "error: cd: " + err.Error()
+	}
+	target := expanded
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(base, target)
+	}
+	target, err = filepath.Abs(target)
+	if err != nil {
+		return "error: cd: " + err.Error()
+	}
+	target = filepath.Clean(target)
+	info, err := os.Stat(target)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Sprintf("error: cd: %s: no such file or directory", raw)
+		}
+		return "error: cd: " + err.Error()
+	}
+	if !info.IsDir() {
+		return fmt.Sprintf("error: cd: %s: not a directory", raw)
+	}
+	canonical, err := s.switchWorkDir(target)
+	if err != nil {
+		return "error: cd: " + err.Error()
+	}
+	return "cwd: " + canonical
 }
 
 // expandTildeArg expands a leading ~/ (or bare ~) in one ls path argument.
@@ -426,6 +496,58 @@ var lsFlagCompletions = []struct {
 	{"-S", "sort by size"},
 	{"-d", "list directories themselves"},
 	{"--", "end of options"},
+}
+
+// completeDirArg offers directory-only completions for /cd: relative to the
+// session working directory, absolute, or with a leading tilde.
+func (s *session) completeDirArg(prefix string) []completionItem {
+	if prefix == "~" {
+		return []completionItem{commandItem("~/", "home dir")}
+	}
+	if strings.HasPrefix(prefix, "~") && !strings.HasPrefix(prefix, "~/") {
+		return nil
+	}
+	baseDir := s.currentWorkDir()
+	dirPrefix, namePrefix := "", prefix
+	if idx := strings.LastIndex(prefix, "/"); idx >= 0 {
+		dirPrefix = prefix[:idx+1]
+		namePrefix = prefix[idx+1:]
+	}
+	searchDir := dirPrefix
+	if strings.HasPrefix(dirPrefix, "~/") {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			searchDir = filepath.Join(home, filepath.FromSlash(strings.TrimPrefix(dirPrefix, "~/")))
+		}
+	}
+	fsDir := filepath.FromSlash(searchDir)
+	if !filepath.IsAbs(fsDir) {
+		fsDir = filepath.Join(baseDir, fsDir)
+	}
+	entries, err := os.ReadDir(fsDir)
+	if err != nil {
+		return nil
+	}
+	var out []completionItem
+	for _, e := range entries {
+		name := e.Name()
+		if strings.HasPrefix(name, ".") && !strings.HasPrefix(namePrefix, ".") {
+			continue
+		}
+		if !strings.HasPrefix(name, namePrefix) {
+			continue
+		}
+		isDir := e.IsDir()
+		if !isDir && e.Type()&os.ModeSymlink != 0 {
+			if info, serr := os.Stat(filepath.Join(fsDir, name)); serr == nil && info.IsDir() {
+				isDir = true
+			}
+		}
+		if !isDir {
+			continue
+		}
+		out = append(out, commandItem(dirPrefix+name+"/", "dir"))
+	}
+	return out
 }
 
 // completeLSArgs offers common ls flags and path completions for /ls.

@@ -104,6 +104,23 @@ func NewService(dir, workspace string) (*Service, error) {
 	return &Service{Dir: dir, Workspace: ws}, nil
 }
 
+// SetWorkspace switches the canonical workspace used for subsequent
+// permission decisions without replacing the service pointer. Callers MUST
+// NOT switch while an agent run is using the service.
+func (s *Service) SetWorkspace(workspace string) error {
+	if s == nil {
+		return errors.New("perm: nil service")
+	}
+	ws, err := CanonicalWorkspace(workspace)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.Workspace = ws
+	s.mu.Unlock()
+	return nil
+}
+
 // NewSessionService creates a Service with an in-memory workspace (tests).
 func NewSessionService(workspace string) *Service {
 	ws, err := CanonicalWorkspace(workspace)

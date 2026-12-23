@@ -2,7 +2,47 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
-## 2026-12-23 (AI-ассистент) <lua-pilots-wave2> — model-router, git-checkpoint и Go-тест guard (D-207)
+## 2026-12-23 (AI-ассистент) <tui-cd> — TUI `/cd`, `TAB`-дополнение каталогов и `~`, CLI-паритет `-C/--workdir`
+
+- Основание: указание Автора 2026-12-23 («добавить команду `/cd` для смены
+  текущего каталога/проекта в TUI… автодополнение по TAB и обработка `~`…
+  есть ли в pi, opencode, codewhale? включить в спецификацию и
+  реализовать»; «поправить спецификацию, эксплуатационную документацию,
+  обеспечить паритет CLI и TUI»; «покрыть тестами… TAB и `~`»).
+- Исследование: `doc/ai/research/0029.cd-command-analogs.md` — в pi
+  1.10.0 24 slash-команды без `/cd`; opencode v2.6.6 выбирает каталог
+  позиционным `<directory>`, `/cd` нет; codewhale 0.10.4 имеет
+  `-C/--workspace`, `/cd` не найден.
+- Реализация: TUI `/cd [path]` (`internal/tui/fs_commands.go`,
+  `command_registry.go`, `commands.go`, `interface.go`, `tui.go`):
+  `~`/`~/` через `expandhome`, `~user` fail-closed, существующий каталог,
+  канонический путь `cwd:`, `busy`-отказ, trust prompt, перезагрузка
+  workspace-конфигурации/ресурсов/прав/trust/redaction, сохранение
+  `Header.Cwd`, `TAB` только каталогов (относительные/абсолютные/`~/`,
+  скрытые при `.`, симлинки); `tui.Options.ChangeWorkDir`,
+  `perm.Service.SetWorkspace`, проводка runtime в `internal/cmd/tui.go`.
+  CLI-паритет: `-C DIR`/`--workdir DIR`/`--workdir=DIR`
+  (`internal/cmd/cmd.go`, `workdir.go`, `help.go`).
+- Спецификация/документация: `REQ-TUI-044`, `REQ-CLI-007`, `AC-TUI-05`,
+  `AC-CLI-01`, `SPEC-T`/`V`/`W`/`D`/`H`/`Q`, `TRACE-MAP`/`TRACE`,
+  golden `/help`, `manual.{ru,en}.md`, `we.{1,ru.1}`, ADR-0070,
+  план 0106, SKILL `we-tui-testing` (`001..044`, `UI-001..093`),
+  протокол `doc/ai/qa/0073.tui-cd-command.md`.
+- Тесты: `internal/tui/cd_command_test.go` (`TestCDCommand*` —
+  переключение/ошибки/busy/callback/trust/TAB/`~`),
+  `internal/cmd/workdir_test.go` (`Test_Main_Workdir*`),
+  `internal/perm/service_test.go` (`Test_ServiceSetWorkspace`), tmux
+  `UI-093` (`scripts/tui-tmux-test.py`, `TUI-CHECKS.tsv`).
+- Проверки: `go test ./internal/tui ./internal/cmd ./internal/perm -count=1`
+  PASS; `make tui-tmux-check` — 82 PASS (вкл. `UI-093`);
+  `make commands-check` ok (35 команд); `make command-map-check`,
+  `make trace-check`, `make docs-i18n-check`, `make man-check`,
+  `make blanklines-check`, `make safe-go-scan` — PASS; полный `make check`
+  — см. `doc/ai/qa/0073.tui-cd-command.md`.
+- В базовой линии `develop` уже были исправлены счётчики листьев и
+  safe-go `D-001`/`D-022`; при rebase дубликаты пропущены.
+- Push не выполнялся (`D-07`). Ветка `feat/0106-cd-command`.
+## 2026-12-23 (AI-ассистент) <lua-pilots-wave2> — model-router, git-checkpoint и Go-тест guard (D-208)
 
 - Основание: «продолжай»; субагенты и контроль родителя.
 - `extensions/model-router`: `/router` (status/list/use/fast/strong/auto/off/
@@ -23,9 +63,9 @@
 - Наблюдение субагента (не исправлялось): при `we run --auto` не-интерактивный
   redaction policy ask отказывает на секретоподобном содержимом инструмента
   (`redaction requires an interactive approver`) — кандидат на разбор Автором.
-- Обновлены `ROADMAP`, `DECISIONS` (`D-207`), `STATE`, индексные карты.
+- Обновлены `ROADMAP`, `DECISIONS` (`D-208`), `STATE`, индексные карты.
   Новых ADR нет. Push не выполнялся (`D-07`).
-## 2026-12-23 (AI-ассистент) <lua-pilots-wave> — пилоты handoff, git-commit, guard (субагенты; D-206)
+## 2026-12-23 (AI-ассистент) <lua-pilots-wave> — пилоты handoff, git-commit, guard (субагенты; D-207)
 
 - Основание: указание Автора поручать подзадачи субагентам и контролировать
   как заместитель; ROADMAP LATER.
@@ -41,7 +81,7 @@
 - Контроль родителя: `make lua-check` PASS (luadoc/luatest всех расширений),
   `we ext lint` для трёх — ok, README сгенерированы `luadoc` без ручных
   правок. Ограничения зафиксированы в `doc.lua` каждого пилота.
-- Обновлены `ROADMAP`, `DECISIONS` (`D-206`), индексные карты. Новых ADR не
+- Обновлены `ROADMAP`, `DECISIONS` (`D-207`), индексные карты. Новых ADR не
   создавалось. Push не выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <coding-go> — BUG 0097: файловые инструменты не раскрывали `~` в путях
 

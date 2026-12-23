@@ -128,6 +128,17 @@ pi/opencode/codewhale.
   терминала или 80 колонок по умолчанию) без обрезания;
   `--help`/golden-тесты проверяют отсутствие усечённых строк. Проверка:
   `AC-CLI-04`, тесты ширины строк.
+- `REQ-CLI-007 (MUST)` **Рабочий каталог CLI (`-C DIR`/`--workdir DIR`).**
+  Глобальная опция `-C DIR`/`--workdir DIR` (и `--workdir=DIR`) до команды
+  или без команды MUST менять рабочий каталог процесса для этой команды:
+  ведущие `~`/`~/` раскрываются в домашний каталог, `~user` отклоняется
+  fail-closed, относительный путь разрешается от текущего каталога; цель
+  MUST существовать и быть каталогом. Ошибка — `we: --workdir: ...` и код 2
+  без изменения каталога. Опция действует для всех команд (`run`, `tui`,
+  файловые команды, `session`, `doctor`, ...) и отражается в `-h`/`-help`.
+  Это CLI-паритет `/cd` (`REQ-TUI-044`); `we -C DIR tui` передаёт каталог
+  TUI как рабочий. Проверка: `AC-CLI-01`, `Test_Main_WorkdirFlagAndTilde`,
+  `Test_Main_WorkdirFlagErrors`.
 - `REQ-CLI-005 (MUST)` Справка CLI разделена на два режима:
   `-h`/`--h` — короткий список опций в стиле пакета `flag` (имя, тип,
   значение по умолчанию, краткое описание); `-help`/`--help`/`help` —
@@ -1174,6 +1185,43 @@ pi/opencode/codewhale.
   `TestSubagentObservationTabKeyHintAndMouseClose`,
   `TestSubagentClosedTabHistory`, `TestSubagentClosedHistoryCap`),
   tmux `UI-058`/`UI-090`.
+- `REQ-TUI-044 (MUST)` **Смена рабочего каталога сессии `/cd`.**
+  TUI MUST предоставлять встроенную команду `/cd [path]`: без аргумента
+  (или `~`) переходит в домашний каталог пользователя; один аргумент —
+  путь относительно текущего рабочего каталога сессии, абсолютный путь
+  или `~`/`~/...`; ведущие `~`/`~/` раскрываются в домашний каталог,
+  `~user` отклоняется fail-closed; цель MUST существовать и быть
+  каталогом; лишние аргументы — ошибка usage
+  `error: cd: too many arguments (usage: /cd [path])`; ошибки
+  отсутствующего пути/не-каталога/`~user` — `error: cd: ...` без
+  изменения состояния. Успешный переход MUST напечатать
+  `cwd: <канонический абсолютный путь>`, обновить рабочий каталог сессии
+  и `Header.Cwd` (с сохранением при наличии store), переключить для
+  последующих ходов рабочий каталог инструментов (read/write/edit/bash/
+  grep/find/ls/idx), `@`-поиска, `/ls`, `/pwd`, `/debug`, футера,
+  проектной конфигурации/ресурсов (`.we/config.yaml`, skills/prompts/roles),
+  workspace прав (`perm.Service`), trust и redaction-политики. При
+  наличии ресурсов проекта в непроверенном каталоге `/cd` MUST запросить
+  trust prompt как при старте и применять проектные ресурсы только после
+  подтверждения (`y`); при отказе/отсутствии доверия проектные ресурсы не
+  загружаются. Во время активного хода (`Working`) `/cd` MUST быть
+  отклонён с `error: cd: session is busy; wait for the current turn to
+  finish` без изменения состояния. Команда MUST входить в единый реестр
+  (`REQ-TUI-022`), `/help`, `/help /cd`, справку, `TAB`-автодополнение
+  только каталогов от текущего рабочего каталога (относительные,
+  абсолютные и `~/`, с завершающим `/`; скрытые — только при вводе `.`;
+  без файлов и без второго аргумента), не обращаться к LLM/инструментам/
+  approval и выводиться служебным блоком транскрипта (`REQ-TUI-023`).
+  CLI-паритет — `REQ-CLI-007` (`-C/--workdir`). Перерегистрация уже
+  загруженных при старте TUI инструментов/MCP-серверов/расширений и смена
+  корня файловых прав запущенных Lua-рантаймов в объём не входят (новый
+  `ctx.workdir` событий/расширений обновляется). Проверка: unit
+  `internal/tui` (`TestCDCommandSwitchesWorkspace`,
+  `TestCDCommandErrorsKeepState`, `TestCDCommandCallbackAndTrustPrompt`,
+  `TestCDCommandCompletionDirectoriesAndTilde`), `internal/cmd`
+  (`Test_Main_WorkdirFlagAndTilde`, `Test_Main_WorkdirFlagErrors`),
+  `internal/perm` (`Test_ServiceSetWorkspace`), tmux `UI-093`,
+  `make commands-check`, `AC-TUI-05`.
 - `REQ-TUI-043 (MUST)` **Копирование промпта задания субагента.**
   Действие `app.subagent.copyPrompt` (умолч. `Alt+C`, переназначаемо) MUST
   копировать (`SubagentInfo.Prompt`) текст задания субагента в буфер

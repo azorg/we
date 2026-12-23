@@ -6451,6 +6451,156 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-092", ui092)
 
+    # UI-093: /cd changes the session workspace for tools, config and footer;
+    # TAB completes directories and ~ expands to the home directory.
+    def ui093():
+        def clear_cd_editor():
+            for _ in range(4):
+                tmux.send(session, key="C-u")
+                tmux.send(session, key="C-k")
+                tmux.send(session, key="BSpace")
+            time.sleep(0.03)
+        mock = MockToolFinalLLM(tool="bash", resource="pwd > where.txt")
+        cd_ws = os.path.join(work, "ws-cd")
+        proj = os.path.join(cd_ws, "proj")
+        home_proj = os.path.join(home, "cdhome")
+        os.makedirs(proj, exist_ok=True)
+        os.makedirs(home_proj, exist_ok=True)
+        with open(os.path.join(proj, "marker.txt"), "w") as f:
+            f.write("marker\n")
+        cd_agent = os.path.join(work, "agent_cd")
+        os.makedirs(cd_agent, exist_ok=True)
+        with open(os.path.join(cd_agent, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nquiet-startup: true\n")
+        with open(os.path.join(cd_agent, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        session = "wecd"
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(cd_agent)} "
+            f"MOCK_KEY=test-key TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 "
+            f"{shlex.quote(bin_path)} tui"
+        )
+        try:
+            tmux.new_session(session, cmd, cd_ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            # TAB completes directories only under the current workspace.
+            tmux.send(session, text="/cd pr")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("proj/" in l for l in ls) and any("(1/1)" in l for l in ls),
+                3,
+                "/cd TAB completion menu",
+            )
+            check(any("proj/" in l for l in lines), "UI-093 /cd completion missing proj/")
+            tmux.send(session, key="Tab")
+            tmux.wait_until(
+                session,
+                lambda ls: any("/cd proj/" in l for l in ls),
+                2,
+                "/cd TAB accept",
+            )
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().rstrip("┃│ ").strip() == "cwd: " + proj for l in ls),
+                3,
+                "/cd proj output",
+            )
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.startswith("dir:" + proj) for l in ls),
+                3,
+                "/cd footer directory",
+            )
+            clear_cd_editor()
+            tmux.send(session, text="/pwd")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().rstrip("┃│ ").strip() == proj for l in ls),
+                3,
+                "/pwd after /cd",
+            )
+            clear_cd_editor()
+            tmux.send(session, text="/ls")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("marker.txt" in l for l in ls),
+                3,
+                "/ls in switched directory",
+            )
+            clear_cd_editor()
+            tmux.send(session, text="run bash")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("FINAL-AFTER-TOOLS" in l for l in ls),
+                8,
+                "mock turn after /cd",
+            )
+            deadline = time.time() + 5
+            where = os.path.join(proj, "where.txt")
+            while time.time() < deadline and not os.path.exists(where):
+                time.sleep(0.05)
+            check(os.path.exists(where), "UI-093 bash tool did not run in /cd directory")
+            check(not os.path.exists(os.path.join(cd_ws, "where.txt")),
+                  "UI-093 bash tool wrote into the old directory")
+            with open(where) as f:
+                got = f.read().strip()
+            check(got == proj, f"UI-093 bash pwd = {got!r}, want {proj!r}")
+            # TAB completes ~/ homes, and bare /cd returns to the home directory.
+            clear_cd_editor()
+            tmux.send(session, text="/cd ~/cdhome")
+            tmux.wait_until(
+                session,
+                lambda ls: any("~/cdhome/" in l for l in ls) and any("(1/1)" in l for l in ls),
+                3,
+                "/cd tilde TAB completion menu",
+            )
+            tmux.send(session, key="Tab")
+            tmux.wait_until(
+                session,
+                lambda ls: any("/cd ~/cdhome/" in l for l in ls),
+                2,
+                "/cd tilde TAB accept",
+            )
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().rstrip("┃│ ").strip() == "cwd: " + home_proj for l in ls),
+                3,
+                "/cd tilde output",
+            )
+            clear_cd_editor()
+            tmux.send(session, text="/cd")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().rstrip("┃│ ").strip() == "cwd: " + home for l in ls),
+                3,
+                "/cd bare home output",
+            )
+            lines = tmux.capture(session)
+            check(all(visible_len(l) <= 80 for l in lines), "UI-093 layout wider than 80")
+            save_artifact("UI-093", session)
+            return ("/cd TAB completes directories and ~/; /cd proj switches pwd, "
+                    "/ls, footer and bash tool directory; bare /cd returns home")
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+
+    record("UI-093", ui093)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 
