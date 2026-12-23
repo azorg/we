@@ -266,7 +266,7 @@ func EmbeddedYAML() string
 ```
 
 <a name="ValidatorNames"></a>
-## func [ValidatorNames](<validators.go#L71-L78>)
+## func [ValidatorNames](<validators.go#L72-L79>)
 
 ValidatorNames returns the sorted names of registered validators.
 

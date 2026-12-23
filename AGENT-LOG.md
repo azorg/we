@@ -2,6 +2,32 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <td021-closed> — TD-021 ЗАКРЫТ: живой повтор на модели инцидента и отчёт провайдеру
+
+- Основание — указание Автора 2026-12-23: «Давай закроем остатки
+  технического долга» (`D-187`).
+- Живой повтор на модели инцидента `opencode-go/deepseek-v4.1-flash`:
+  `bin/we run --model opencode-go/deepseek-v4.1-flash --permission-mode
+  full-access --redaction-policy send --no-session --mode json
+  'Прочитай файл VERSION.txt инструментом read и ответь одним
+  предложением, какая в нём версия.'` — PASS: структурный `tool_call`
+  `read` (`VERSION.txt` → `0.0.1`), сырой разметки tool-call нет,
+  `reason=completed` (2 шага, 1 tool_call, 3523 мс); артефакт
+  `build/qa/0072-live-replay.jsonl` (вне git).
+- Протокол `doc/ai/qa/0072.textual-toolcall-live-replay.md`: живой
+  повтор, текст отчёта провайдеру (§4; отправка — внешнее действие
+  Автора, канала/контакта в среде агента нет), приёмка и закрытие.
+- `doc/ai/debt/TECH-DEBT.md`: `TD-021` → ЗАКРЫТ 2026-12-23, добавлено
+  `Доказательство` (протокол `0072`, живой повтор, отчёт, `D-187`);
+  сводка перегенерирована (`debt_check.py --update`): активно 0
+  (29 закрытых), красного флага нет, очередь пуста.
+- `doc/ai/quality/DECISIONS.md` (`D-187`), `TODO.md`, `doc/ai/STATE.md`
+  (Стадия, «Техдолг сейчас», «Сделано»), `AGENT-LOG.md` — актуализированы.
+- Проверки: `go test ./pkg/redact/...`, `debt-check` (`active=0,
+  findings=0`), `make index`, `index-check`, `blanklines-check`,
+  `docs-i18n-check`, `trace-check` — PASS.
+- Push выполнен после закрытия пункта (`commit && push`; `D-07`).
+
 ## 2026-12-23 (AI-ассистент) <td013-closed> — TD-013 ЗАКРЫТ: приёмка PDF Автором
 
 - Основание — указание Автора 2026-12-23: «TD-013 закрывай, PDF - ok»
