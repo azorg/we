@@ -231,6 +231,56 @@ func TestFooterCtxAlwaysVisibleAndUnified(t *testing.T) {
 	}
 }
 
+// TestBusyFooterUsageLabelsUseMutedColor pins REQ-TUI-004/SPEC-T §2.1.6:
+// footer labels (↑, ↓, tx:, rx:) are muted and values are text in both idle
+// and busy modes (full and compact footers).
+func TestBusyFooterUsageLabelsUseMutedColor(t *testing.T) {
+	th, _ := LookupTheme("dark")
+	newSession := func(busy bool) *session {
+		return &session{
+			cfg: config.Default(), mode: core.PermissionChat, modelRef: "p/m",
+			themeName: "dark", theme: th, colors: true,
+			opts: Options{WorkDir: "/tmp/w"}, busy: busy,
+			usage: core.Usage{
+				InputTokens: 2000, OutputTokens: 1500,
+				RequestBytes: 1536, ResponseBytes: 700,
+			},
+		}
+	}
+	muted := "\x1b[" + th.Muted + ";" + th.Muted + "m"
+	text := "\x1b[" + th.Muted + ";" + th.Text + "m"
+	wants := []string{
+		muted + " ↑" + text + "2K",
+		muted + " ↓" + text + "1.5K",
+		muted + " tx:" + text + "1.50K",
+		muted + " rx:" + text + "700B",
+	}
+	check := func(name, line string, wants []string) {
+		t.Helper()
+		for _, want := range wants {
+			if !strings.Contains(line, want) {
+				t.Errorf("%s: missing muted-label/text-value %q in %q", name, want, line)
+			}
+		}
+	}
+	idle := newSession(false).fullFooterLines(200)
+	if len(idle) < 2 {
+		t.Fatalf("idle full footer lines = %d, want 2", len(idle))
+	}
+	check("idle full", idle[1], wants)
+	busy := newSession(true).fullFooterLines(200)
+	if len(busy) < 2 {
+		t.Fatalf("busy full footer lines = %d, want 2", len(busy))
+	}
+	check("busy full", busy[1], wants)
+	compact := newSession(true).compactFooterLines(80, 24)
+	if len(compact) != 1 {
+		t.Fatalf("busy compact footer lines = %d, want 1", len(compact))
+	}
+	// Compact busy shows only ↑/↓ tokens (SPEC-T §2.1.6), not tx:/rx:.
+	check("busy compact", compact[0], wants[:2])
+}
+
 // EOF: "footer_test.go"
 
 func TestBusyCostUpdatesFromUsageEventsAndStreamEstimate(t *testing.T) {

@@ -270,6 +270,24 @@ func footerSegmentsWidth(segs []footerSegment) int {
 	return width
 }
 
+// tokenUsageSegments renders the session token counters with muted arrows
+// and text values (REQ-TUI-004).
+func (s *session) tokenUsageSegments(u core.Usage) []footerSegment {
+	return []footerSegment{
+		{" ↑", s.theme.Muted}, {formatTokenCount(u.InputTokens), s.theme.Text},
+		{" ↓", s.theme.Muted}, {formatTokenCount(u.OutputTokens), s.theme.Text},
+	}
+}
+
+// byteUsageSegments renders the LLM byte counters with muted labels and text
+// values (REQ-TUI-004).
+func (s *session) byteUsageSegments(u core.Usage) []footerSegment {
+	return []footerSegment{
+		{" tx:", s.theme.Muted}, {bytesize.Format(int64(u.RequestBytes)), s.theme.Text},
+		{" rx:", s.theme.Muted}, {bytesize.Format(int64(u.ResponseBytes)), s.theme.Text},
+	}
+}
+
 // fullFooterLines builds the two-line 80x24+ footer with semantic colors from
 // the active theme (labels muted, values highlighted; status-specific colors).
 // Self-describing values are shown without labels: path (branch), model,
@@ -336,14 +354,12 @@ func (s *session) fullFooterLines(cols int) []string {
 			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s... (Esc to cancel)", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
 		u := s.displayUsage()
-		rest := fmt.Sprintf(" ↑%s ↓%s TX:%s RX:%s",
-			formatTokenCount(u.InputTokens), formatTokenCount(u.OutputTokens),
-			bytesize.Format(int64(u.RequestBytes)), bytesize.Format(int64(u.ResponseBytes)))
 		segs := []footerSegment{{prefix, s.theme.Accent}}
 		if rate := s.tokenRateText(time.Now()); rate != "" {
 			segs = append(segs, footerSegment{" " + rate, s.theme.Text})
 		}
-		segs = append(segs, footerSegment{rest, s.theme.Text})
+		segs = append(segs, s.tokenUsageSegments(u)...)
+		segs = append(segs, s.byteUsageSegments(u)...)
 		abortSeg := footerSegment{" [Esc abort]", s.theme.Text}
 		total := s.activeSubagentCount()
 		if total > 0 {
@@ -367,14 +383,10 @@ func (s *session) fullFooterLines(cols int) []string {
 		u := s.displayUsage()
 		segs := []footerSegment{
 			{"sess:", s.theme.Muted}, {s.sessionShort(), s.theme.Accent},
-			{" ↑", s.theme.Muted}, {formatTokenCount(u.InputTokens), s.theme.Text},
-			{" ↓", s.theme.Muted}, {formatTokenCount(u.OutputTokens), s.theme.Text},
 		}
+		segs = append(segs, s.tokenUsageSegments(u)...)
 		if u.RequestBytes > 0 || u.ResponseBytes > 0 {
-			segs = append(segs,
-				footerSegment{" TX:", s.theme.Muted}, footerSegment{bytesize.Format(int64(u.RequestBytes)), s.theme.Text},
-				footerSegment{" RX:", s.theme.Muted}, footerSegment{bytesize.Format(int64(u.ResponseBytes)), s.theme.Text},
-			)
+			segs = append(segs, s.byteUsageSegments(u)...)
 		}
 		if cost, ok := s.costText(); ok {
 			segs = append(segs, footerSegment{" ", s.theme.Muted}, footerSegment{cost, s.footerCostFG()})
@@ -434,12 +446,11 @@ func (s *session) compactFooterLines(cols, rows int) []string {
 			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s...", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
 		u := s.displayUsage()
-		rest := fmt.Sprintf(" ↑%s ↓%s", formatTokenCount(u.InputTokens), formatTokenCount(u.OutputTokens))
 		segs := []footerSegment{{prefix, s.theme.Accent}}
 		if rate := s.tokenRateText(time.Now()); rate != "" {
 			segs = append(segs, footerSegment{" " + rate, s.theme.Text})
 		}
-		segs = append(segs, footerSegment{rest, s.theme.Text})
+		segs = append(segs, s.tokenUsageSegments(u)...)
 		line = s.renderFooterLine(s.withCompactCtx(cols, segs))
 	default:
 		line = s.renderFooterLine(s.compactFooterSegments(cols, rows))
