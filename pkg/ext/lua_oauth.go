@@ -19,8 +19,10 @@ func (r *LuaRuntime) oauthEndpoint(call string, L *lua.LState, raw string) (stri
 		return "", false
 	}
 	if !permissionAllowsHost(r.man.Permissions, "net", u.Hostname()) {
-		L.RaiseError("permission denied: %s endpoint (%s)", call, u.Hostname())
-		return "", false
+		if !permissionGranted(r.man.Permissions, "net-ask") || r.opts.Capabilities.OAuthPostForm == nil {
+			L.RaiseError("permission denied: %s endpoint (%s)", call, u.Hostname())
+			return "", false
+		}
 	}
 	return raw, true
 }

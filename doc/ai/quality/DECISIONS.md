@@ -2247,3 +2247,13 @@ PASS. Новых ADR под пилоты не создавалось (ADR-0068/0
 тест `internal/cmd/ext_guard_host_test.go` (реальный host блокирует
 `write/.env` и `bash rm -rf /`, разрешает обычные вызовы). `make lua-check`,
 `go test -race ./internal/cmd -run TestGuard` PASS. Новых ADR нет.
+
+`D-208` РЕАЛИЗОВАНО 2026-12-23 (указание Автора: «продолжай»; субагенты под
+контролем родителя). Третья волна: `permissions.net-ask` для OAuth API
+(device/token/authorize metadata/registration/token, общий с net/ws
+allowlist подтверждения в UI; статический net/отказ без UI сохранены),
+`extensions/model-discovery` (OAuth device/browser → `we.auth.set` →
+OpenAI `/models` → `we.providers.register`; 9 тестов), `extensions/usage-status`
+(событие usage → виджет, `/usage`, 8 тестов). `make lua-check`,
+`go test -race ./pkg/ext ./internal/cmd -run 'OAuth|NetAsk|WSDial|Guard'`
+PASS. Новых ADR нет.

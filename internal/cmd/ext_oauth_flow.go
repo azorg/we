@@ -63,15 +63,25 @@ func oauthPKCE() (verifier, challenge string, err error) {
 	return verifier, challenge, nil
 }
 
-func (h *extHost) oauthEndpoint(perms map[string]any, raw, field string) (*url.URL, error) {
+func (h *extHost) oauthEndpoint(ctx context.Context, extName string, perms map[string]any, raw, field string) (*url.URL, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return nil, fmt.Errorf("%s: invalid http/https URL", field)
 	}
-	if !ext.PermissionAllowsHost(perms, u.Hostname()) {
-		return nil, fmt.Errorf("%s: permission denied for host %s", field, u.Hostname())
+	if err := h.oauthAllowHost(ctx, extName, perms, u, field); err != nil {
+		return nil, err
 	}
 	return u, nil
+}
+
+func (h *extHost) oauthAllowHost(ctx context.Context, extName string, perms map[string]any, u *url.URL, api string) error {
+	if ext.PermissionAllowsHost(perms, u.Hostname()) {
+		return nil
+	}
+	if perms["net-ask"] == true {
+		return h.allowDynamicNet(ctx, extName, api, u)
+	}
+	return fmt.Errorf("%s: permission denied for host %s", api, u.Hostname())
 }
 
 func oauthCleanCode(raw string) string {
@@ -167,7 +177,6 @@ func (h *extHost) oauthDrop(handle string) {
 }
 
 func (h *extHost) oauthAuthorizeStart(ctx context.Context, extName string, perms map[string]any, opts map[string]any) (map[string]any, error) {
-	_ = extName
 	provider := strings.TrimSpace(optString(opts, "provider"))
 	if provider == "" || !ext.PermissionAllowsName(perms, "auth", provider) {
 		return nil, errors.New("permission denied: auth provider")
@@ -190,7 +199,7 @@ func (h *extHost) oauthAuthorizeStart(ctx context.Context, extName string, perms
 		if metadataURL == "" {
 			return nil, errors.New("authorization_endpoint/token_endpoint or metadata_url/issuer are required")
 		}
-		if _, err := h.oauthEndpoint(perms, metadataURL, "metadata_url"); err != nil {
+		if _, err := h.oauthEndpoint(ctx, extName, perms, metadataURL, "metadata_url"); err != nil {
 			return nil, err
 		}
 		status, meta, err := h.oauthJSON(ctx, http.MethodGet, metadataURL, "", nil)
@@ -209,10 +218,10 @@ func (h *extHost) oauthAuthorizeStart(ctx context.Context, extName string, perms
 			return nil, errors.New("oauth metadata missing authorization/token endpoint")
 		}
 	}
-	if _, err := h.oauthEndpoint(perms, authEndpoint, "authorization_endpoint"); err != nil {
+	if _, err := h.oauthEndpoint(ctx, extName, perms, authEndpoint, "authorization_endpoint"); err != nil {
 		return nil, err
 	}
-	if _, err := h.oauthEndpoint(perms, tokenEndpoint, "token_endpoint"); err != nil {
+	if _, err := h.oauthEndpoint(ctx, extName, perms, tokenEndpoint, "token_endpoint"); err != nil {
 		return nil, err
 	}
 	callbackPort := 0
@@ -243,7 +252,7 @@ func (h *extHost) oauthAuthorizeStart(ctx context.Context, extName string, perms
 			_ = ln.Close()
 			return nil, errors.New("client_id is required (or metadata registration_endpoint)")
 		}
-		if _, err := h.oauthEndpoint(perms, registrationEndpoint, "registration_endpoint"); err != nil {
+		if _, err := h.oauthEndpoint(ctx, extName, perms, registrationEndpoint, "registration_endpoint"); err != nil {
 			_ = ln.Close()
 			return nil, err
 		}
@@ -365,7 +374,7 @@ func (h *extHost) oauthAuthorizeStart(ctx context.Context, extName string, perms
 	}, nil
 }
 
-func (h *extHost) oauthAuthorizePoll(ctx context.Context, handle string) (map[string]any, error) {
+func (h *extHost) oauthAuthorizePoll(ctx context.Context, extName string, perms map[string]any, handle string) (map[string]any, error) {
 	h.oauthMu.Lock()
 	flow := h.oauthFlows[handle]
 	h.oauthMu.Unlock()
@@ -394,7 +403,7 @@ func (h *extHost) oauthAuthorizePoll(ctx context.Context, handle string) (map[st
 	if flow.clientSecret != "" {
 		form["client_secret"] = flow.clientSecret
 	}
-	return h.oauthPostForm(ctx, flow.tokenEndpoint, form)
+	return h.oauthPostForm(ctx, extName, perms, flow.tokenEndpoint, form)
 }
 
 func (h *extHost) oauthAuthorizeCancel(handle string) error {

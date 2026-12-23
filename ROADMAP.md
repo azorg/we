@@ -112,9 +112,12 @@ OAuth-провайдеры).
   `we.oauth.authorize_start/poll/cancel`, metadata discovery, динамическая
   регистрация клиента, loopback callback, PKCE S256, неблокирующий таймаут
   ([ADR-0067](doc/ai/adr/0067-lua-oauth-pkce-browser.md), `D-203`).
-- [ ] **NOW Обнаружение моделей у вендоров.** Автоматическое discovery
-  моделей (класс Antigravity/Cursor Auth) через OAuth-токен и
-  `we.providers.register` (ADR-0065/0067).
+- [x] **DONE 2026-12-23** Обнаружение моделей у вендоров:
+  `extensions/model-discovery` (OAuth device/browser flow → токен →
+  `we.auth.set` → OpenAI-совместимый `/models` → `we.providers.register`),
+  `permissions.net-ask` для OAuth-хостов (общий allowlist с net/ws), 9
+  Lua-тестов (`D-208`). Ограничения: фиксированное имя `dynoauth`,
+  pending в памяти процесса, без refresh/не-OpenAI каталогов.
 - [x] **DONE 2026-12-23 SQLite.** Изолированные базы расширений: драйвер
   `zombiezen.com/go/sqlite` v1.4.2 (pure Go, ≈5,6 МБ, SQLite 3.49.2),
   `permissions.db`, квота `limits.db-max-mb` (1..256, умолч. 32),
@@ -184,6 +187,8 @@ OAuth-провайдеры).
   `fast`/`strong`/`threshold`/`mode`, branch-оверрайды в `we.session.state`,
   авто-маршрут по длине промпта в `before_agent_start` (влияет на следующий
   ход; вне TUI select недоступен), 8 Lua-тестов (`D-208`).
-- [ ] **LATER Прочее из `0024`** — правила/инъекция промпта, статус/стоимость
-  виджет, OAuth-провайдеры, Lua-обёртки web-инструментов (если не покрыто
-  встроенными).
+- [x] **DONE 2026-12-23 `usage-status`** — `extensions/usage-status`:
+  событие `usage` → виджет `above`/`below` (токены/стоимость/энергия),
+  `/usage status|reset|on|off`, `session_shutdown`, 8 Lua-тестов (`D-208`).
+- [ ] **LATER Прочее из `0024`** — правила/инъекция промпта, OAuth-провайдеры,
+  Lua-обёртки web-инструментов (если не покрыто встроенными).

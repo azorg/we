@@ -2,6 +2,27 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <lua-pilots-wave3> — net-ask для OAuth, model-discovery, usage-status (D-208)
+
+- Основание: «продолжай»; субагенты под контролем родителя.
+- `pkg/ext` + `internal/cmd`: OAuth device/token и browser-flow используют
+  `permissions.net-ask` (общий allowlist/UI-подтверждение с net.request/
+  ws.connect, один раз на хост; статический net проходит без UI; отказ/без
+  UI — отказ без сетевого запроса; defense-in-depth в хосте); новые Go-тесты
+  net-ask покрывают static/ask/deny/no-UI/общий allowlist.
+- `extensions/model-discovery`: `/model-discovery start|login|poll|cancel|
+  status|remove`; OAuth device/browser → токен (секрет не печатается/не в
+  session state) → `we.auth.set("dynoauth","oauth",...)` → OpenAI `/models`
+  → `we.providers.register`; pending device/browser handle в памяти;
+  ошибки без тела/токена; 9 Lua-тестов.
+- `extensions/usage-status`: хук `usage` → виджет (`above|below`, токены/
+  стоимость/энергия, ≤4 строки ≤80), `/usage status|reset|on|off`,
+  `session_shutdown` очищает; без UI тихо; 8 Lua-тестов.
+- Контроль: `make lua-check`, `we ext lint` расширений, `go test -race
+  ./pkg/ext ./internal/cmd -run 'OAuth|NetAsk|WSDial|Guard'` PASS; README
+  сгенерированы luadoc. Обновлены `ROADMAP`, `STATE`, `DECISIONS` (`D-208`),
+  SPEC-D/manual OAuth net-ask, индексные карты. Новых ADR нет. Push не
+  выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <tui-cd> — TUI `/cd`, `TAB`-дополнение каталогов и `~`, CLI-паритет `-C/--workdir`
 
 - Основание: указание Автора 2026-12-23 («добавить команду `/cd` для смены

@@ -654,7 +654,8 @@ local srv = we.http.serve({
 
 `we.oauth.device_start(opts)` и `we.oauth.token(opts)` выполняют OAuth-обмен
 через хост: требуются `permissions.auth` для `provider` и `permissions.net`
-для хоста endpoint (только `http(s)`). `device_start` принимает `provider`,
+(или `permissions.net-ask: true` с подтверждением хоста в UI один раз за
+процесс) для хоста endpoint (только `http(s)`). `device_start` принимает `provider`,
 `endpoint` (или `device_authorization_endpoint`), `client_id`, `scope?` и
 возвращает `device_code`, `user_code`, `verification_uri`,
 `verification_uri_complete`, `expires_in`, `interval`. `token` принимает
@@ -685,7 +686,7 @@ loopback callback `127.0.0.1` и открывает authorization URL (PKCE S256
 `we.oauth.authorize_poll(handle)` возвращает `{pending=true}`, `{error=code}`
 или токен (whitelisted поля); `we.oauth.authorize_cancel(handle)` закрывает
 flow. Flow не блокирует Lua, истекает по `timeout_ms` (100..900000, по
-умолчанию 300000) и требует `permissions.auth` + `permissions.net`.
+умолчанию 300000) и требует `permissions.auth` + `permissions.net`/`net-ask`.
 
 #### Стандарт кодирования Lua
 
