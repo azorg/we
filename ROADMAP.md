@@ -97,15 +97,15 @@ OAuth-провайдеры).
   ([ADR-0056](doc/ai/adr/0056-lua-session-state.md), `D-173`, принят `D-175`).
 - [x] **DONE 2026-12-23** Модель Lua: `we.model.list/current/select`,
   переключение активной модели TUI для model-router
-  ([ADR-0060](doc/ai/adr/0060-lua-model-api.md), `D-184`).
+  ([ADR-0060](doc/ai/adr/0060-lua-model-api.md), `D-184`, принят `D-185`).
 - [ ] **NOW Провайдеры.** OAuth/динамические провайдеры (класс
   Antigravity/Cursor Auth) с проверкой прав и обнаружением моделей.
-- [ ] **NOW SQLite.** Изолированные базы расширений, параметры запросов,
-  транзакции, миграции, квоты и полнотекстовый поиск. Сначала оценить размер
-  статической сборки и переносимость драйвера без CGO. Проект реализован:
-  `zombiezen.com/go/sqlite` v1.4.2 (чистый Go, ≈5,6 МБ, SQLite 3.49.2),
-  `we.db.open/list`, квота `limits.db-max-mb`, authorizer и FTS5; ADR-0059
-  на согласовании, исследование 0028, план 0105.
+- [x] **DONE 2026-12-23 SQLite.** Изолированные базы расширений: драйвер
+  `zombiezen.com/go/sqlite` v1.4.2 (pure Go, ≈5,6 МБ, SQLite 3.49.2),
+  `permissions.db`, квота `limits.db-max-mb` (1..256, умолч. 32),
+  `we.db.open/list` и `exec/query/transaction/user_version/close`,
+  authorizer, FTS5, миграции ([ADR-0059](doc/ai/adr/0059-lua-sqlite.md),
+  `D-185`, исследование 0028, план 0105).
 - [x] **DONE 2026-12-23** Журнал Lua: `logger.yaml`/JSON, раздельные
   журналы ядра и расширений, уровни, формат, ротация, общий предел 100 МБ и
   маскирование ([ADR-0053](doc/ai/adr/0053-lua-logging.md), `D-168`, принят

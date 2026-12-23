@@ -2044,3 +2044,27 @@ offline/proxy/redaction/лимиты и запрет wildcard сохранены
 модели TUI, обновление `Session.Header.Model`, событие `model_select`; вне
 TUI `select` недоступен. Решения: `REQ-EXT-061`, `AC-EXT-13`, план 0101.
 OAuth/динамические провайдеры остаются отдельным шагом.
+
+`D-185` ПРИНЯТО 2026-12-23 (решение Автора: «ADR-0059 согласован»).
+ADR-0059 утверждён: изолированные SQLite-базы Lua-расширений — драйвер
+`zombiezen.com/go/sqlite` v1.4.2 (ISC, внутри `modernc.org/sqlite` v1.37.1,
+SQLite 3.49.2) без CGO; право `permissions.db: true`, квота
+`permissions.limits.db-max-mb` (1..256, умолч. 32), каталог
+`<agentDir>/ext-db/<имя-расширения>/` (0700/0600, имя
+`[a-z0-9][a-z0-9_-]{0,31}`), authorizer (запрет ATTACH/DETACH, PRAGMA
+кроме `user_version`/`wal_checkpoint`/`data_version`, vtab не `fts5`),
+запрет `VACUUM`/`load_extension`/нескольких операторов, `SetDefensive`,
+WAL, лимиты, `SetInterrupt`, `max_page_count` и проверка квоты, до 4
+открытых баз; API `we.db.open/list`, handle `exec/query/transaction/
+user_version/set_user_version/close`, FTS5, миграции, значения NULL/
+большие целые/BLOB по ADR. Решения: `REQ-EXT-062`, `AC-EXT-14`,
+`SPEC-B`/`SPEC-D`/`SPEC-Q`, план 0105, исследование 0028; реализация —
+`pkg/ext/db*.go`, `internal/cmd/ext_db.go`, тесты `TestLuaDB_*`,
+`TestExtDB_*`; `pkg/EXTERNAL.md` (zombiezen + транзитивные). ROADMAP SQLite
+закрыт (DONE 2026-12-23); пилот FTS5 в `extensions/` не обязателен
+(пример в `doc/manual/extensions.*`).
+
+`D-185` ПРИНЯТО 2026-12-23 (решение Автора: «ADR-0060 согласован,
+продолжай»). ADR-0060 (API модели Lua, `D-184`) утверждён: `model.list` без
+секретов, `model.current`, `model.select` в интерактивном TUI; OAuth и
+динамические провайдеры остаются отдельным шагом.

@@ -75,4 +75,4 @@
 
 Файлы 0016–0048 заведены в каталоге `doc/ai/plans/` (история — git и `AGENT-LOG.md`).
 | 0103 | `0103.plan-redaction-templates-settings-file.md` | Файл шаблонов redaction в каталоге настроек: копия embedded, редактор, embedded fallback, исключение `INV-CFG-002` (WE-0106; ADR-0051, `D-165`) | ВЫПОЛНЕНО | 2026-12-23 |
-| 0105 | [0105.plan-lua-sqlite.md](0105.plan-lua-sqlite.md) | SQLite для Lua-расширений: изолированные базы, квота, authorizer, FTS5 (`REQ-EXT-062`, `AC-EXT-14`, ADR-0059 — на согласовании) | ПРОЕКТ РЕАЛИЗОВАН (на согласовании) | 2026-12-23 |
+| 0105 | [0105.plan-lua-sqlite.md](0105.plan-lua-sqlite.md) | SQLite для Lua-расширений: изолированные базы, квота, authorizer, FTS5 (`REQ-EXT-062`, `AC-EXT-14`, ADR-0059, `D-185`) | ВЫПОЛНЕНО | 2026-12-23 |
