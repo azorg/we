@@ -2,6 +2,52 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <roadmap-measurable> — убран неизмеримый пункт «Прочее» из ROADMAP (D-211)
+
+- Указание Автора: «Прочее — допустимо в рамках исследования, но не
+  допустимо в ROADMAP т.к. не измеримо. Убирай».
+- Из `ROADMAP.md` удалён последний пункт `LATER Прочее из исследования
+  0024`; вендорские OAuth-адаптеры сверх generic `model-discovery`/OAuth API
+  перенесены в `[исследование 0024](doc/ai/research/0024.lua-api-maturity-pilot.md)`
+  §5 как направление исследования. Обновлены `DECISIONS` (`D-211`), индексные
+  карты. Новых ADR нет. Push не выполнялся (`D-07`).
+## 2026-12-23 (AI-ассистент) <lua-pilots-wave4> — prompt-rules, model-discovery host test, правило ID документов (D-209, D-210)
+
+- Четвёртая волна субагентов: `extensions/prompt-rules` (`.we/rules.md` →
+  `request_append("context")`, fail-open без файла, UTF-8-усечение ≤30 КиБ,
+  `/rules status|show|path`, 8 тестов); `internal/cmd/ext_model_discovery_host_test.go`
+  (`TestModelDiscoveryHost`: установленный `model-discovery`, real host
+  `net-ask` UI, device-flow pending→token, `auth.yaml` 0600, dynamic provider
+  `dynoauth/m1,m2`, remove, секреты не печатаются; PASS `-race`).
+- `D-209`: пилоты и тест; web-обёртки закрыты встроенными
+  `web_search`/`web_fetch`; вендорские OAuth-адаптеры — остаток.
+- `D-210` по указанию Автора: `REQ-DOC-034`, `AC-DOC-07`, `SPEC-N` §3.1,
+  `doc/ai/README.md` §3 — единая идентификация и ссылки с категорией;
+  `ROADMAP` `0024` → `[исследование 0024](...)`. Урок передан в `ai-rnd`
+  (`L-29`, REGULATION §4.2.1).
+- Обновлены `ROADMAP`, `STATE`, `DECISIONS`, `TRACE-MAP`/`TRACE`, индексные
+  карты. Push выполняется по указанию Автора.
+## 2026-12-23 (AI-ассистент) <lua-pilots-wave3> — net-ask для OAuth, model-discovery, usage-status (D-208)
+
+- Основание: «продолжай»; субагенты под контролем родителя.
+- `pkg/ext` + `internal/cmd`: OAuth device/token и browser-flow используют
+  `permissions.net-ask` (общий allowlist/UI-подтверждение с net.request/
+  ws.connect, один раз на хост; статический net проходит без UI; отказ/без
+  UI — отказ без сетевого запроса; defense-in-depth в хосте); новые Go-тесты
+  net-ask покрывают static/ask/deny/no-UI/общий allowlist.
+- `extensions/model-discovery`: `/model-discovery start|login|poll|cancel|
+  status|remove`; OAuth device/browser → токен (секрет не печатается/не в
+  session state) → `we.auth.set("dynoauth","oauth",...)` → OpenAI `/models`
+  → `we.providers.register`; pending device/browser handle в памяти;
+  ошибки без тела/токена; 9 Lua-тестов.
+- `extensions/usage-status`: хук `usage` → виджет (`above|below`, токены/
+  стоимость/энергия, ≤4 строки ≤80), `/usage status|reset|on|off`,
+  `session_shutdown` очищает; без UI тихо; 8 Lua-тестов.
+- Контроль: `make lua-check`, `we ext lint` расширений, `go test -race
+  ./pkg/ext ./internal/cmd -run 'OAuth|NetAsk|WSDial|Guard'` PASS; README
+  сгенерированы luadoc. Обновлены `ROADMAP`, `STATE`, `DECISIONS` (`D-208`),
+  SPEC-D/manual OAuth net-ask, индексные карты. Новых ADR нет. Push не
+  выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <tui-cd> — TUI `/cd`, `TAB`-дополнение каталогов и `~`, CLI-паритет `-C/--workdir`
 
 - Основание: указание Автора 2026-12-23 («добавить команду `/cd` для смены
@@ -1000,7 +1046,7 @@
 
 - Вне очереди по решению Автора. Требования eb23265, общий перенос
   3572154, таблицы и CLI d7402d5. Проверки и границы —
-  [0084](doc/ai/bugs/0084.markdown-table-width.md).
+  [BUG 0084](doc/ai/bugs/0084.markdown-table-width.md).
 - В чистой копии все Go-тесты без ошибок, tmux UI-088: 18 слов при
   80→160→80. Общий гейт остановлен на терминологии SPEC-I/T.
 

@@ -2247,3 +2247,37 @@ PASS. Новых ADR под пилоты не создавалось (ADR-0068/0
 тест `internal/cmd/ext_guard_host_test.go` (реальный host блокирует
 `write/.env` и `bash rm -rf /`, разрешает обычные вызовы). `make lua-check`,
 `go test -race ./internal/cmd -run TestGuard` PASS. Новых ADR нет.
+
+`D-208` РЕАЛИЗОВАНО 2026-12-23 (указание Автора: «продолжай»; субагенты под
+контролем родителя). Третья волна: `permissions.net-ask` для OAuth API
+(device/token/authorize metadata/registration/token, общий с net/ws
+allowlist подтверждения в UI; статический net/отказ без UI сохранены),
+`extensions/model-discovery` (OAuth device/browser → `we.auth.set` →
+OpenAI `/models` → `we.providers.register`; 9 тестов), `extensions/usage-status`
+(событие usage → виджет, `/usage`, 8 тестов). `make lua-check`,
+`go test -race ./pkg/ext ./internal/cmd -run 'OAuth|NetAsk|WSDial|Guard'`
+PASS. Новых ADR нет.
+
+`D-209` РЕАЛИЗОВАНО 2026-12-23 (указание Автора: «продолжай»; субагенты под
+контролем родителя). Четвёртая волна: `extensions/prompt-rules` (`.we/rules.md`
+→ `request_append("context")`, UTF-8-усечение ≤30 КиБ, `/rules`, 8 тестов) и
+Go-интеграционный тест `TestModelDiscoveryHost` (установленное расширение,
+OAuth device → net-ask → `/models` → `auth.yaml` 0600 → dynamic provider).
+`make lua-check`, `go test ./internal/cmd -run TestModelDiscoveryHost` PASS.
+Новых ADR нет.
+
+`D-210` ПРИНЯТО 2026-12-23 (указание Автора: закрепить в SPEC правило
+категории в ссылках и единый порядок идентификации документов; передать урок
+в `ai-rnd`). Введены `REQ-DOC-034`, `AC-DOC-07`, `SPEC-N` §3.1,
+`doc/ai/README.md` §3: ссылки/упоминания обязаны содержать категорию и номер
+(`ADR-NNNN`, `план NNNN`, `BUG NNNN`, `исследование/research NNNN`, `TD-NNN`,
+`протокол NNNN`), голые номера запрещены вне явного контекста категории,
+ссылка ведёт на файл категории. `ROADMAP` ссылки на `0024` исправлены на
+`[исследование 0024](...)`. Урок передан в `ai-rnd` (L-29, REGULATION §4.2.1).
+
+`D-211` ПРИНЯТО 2026-12-23 (указание Автора: «Прочее — допустимо в рамках
+исследования, но не допустимо в ROADMAP т.к. не измеримо. Убирай»). Пункт
+«LATER Прочее…» удалён из `ROADMAP.md`; вендорские OAuth-адаптеры сверх
+generic `model-discovery`/OAuth API перенесены в исследование 0024
+(`doc/ai/research/0024.lua-api-maturity-pilot.md`) §5 как направление
+исследования без измеримого статуса ROADMAP.

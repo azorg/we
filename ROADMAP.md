@@ -5,7 +5,7 @@
 | Обновлено | 2026-12-23 |
 | Статус | действует; закреплён `REQ-DOC-033`, `AC-DOC-06` (`doc/SPEC`) |
 | Формат | хронология: вехи от первого дня по датам, затем `NOW` → `NEXT` → `LATER` (исходы, без жёстких дат будущего, краткость) |
-| Источники | `doc/ai/research/0024.lua-api-maturity-pilot.md`, `doc/ai/quality/DECISIONS.md` (`D-155`, `D-157`) |
+| Источники | [исследование 0024](doc/ai/research/0024.lua-api-maturity-pilot.md), [решения](doc/ai/quality/DECISIONS.md) (`D-155`, `D-157`) |
 
 Один файл: что сделано и когда, что делаем сейчас (обязательно), что дальше
 (обязательно), что по возможности. Порядок всегда хронологический: прошлое
@@ -83,7 +83,7 @@
 
 > Решения по Lua API консолидированы в [ADR-0068](doc/ai/adr/0068-lua-api-core.md) и [ADR-0069](doc/ai/adr/0069-lua-api-integrations.md) (`D-205`); ссылки на ADR-00xx ниже — исторические.
 
-Цель этапа 1 — снять блокеры из `0024`, чтобы на Lua стали возможны **все**
+Цель этапа 1 — снять блокеры из [исследование 0024](doc/ai/research/0024.lua-api-maturity-pilot.md), чтобы на Lua стали возможны **все**
 популярные расширения pi/opencode, отмеченные в исследовании (guardrails,
 handoff/память, git, model-router, правила/контекст, статус/стоимость,
 OAuth-провайдеры).
@@ -112,9 +112,12 @@ OAuth-провайдеры).
   `we.oauth.authorize_start/poll/cancel`, metadata discovery, динамическая
   регистрация клиента, loopback callback, PKCE S256, неблокирующий таймаут
   ([ADR-0067](doc/ai/adr/0067-lua-oauth-pkce-browser.md), `D-203`).
-- [ ] **NOW Обнаружение моделей у вендоров.** Автоматическое discovery
-  моделей (класс Antigravity/Cursor Auth) через OAuth-токен и
-  `we.providers.register` (ADR-0065/0067).
+- [x] **DONE 2026-12-23** Обнаружение моделей у вендоров:
+  `extensions/model-discovery` (OAuth device/browser flow → токен →
+  `we.auth.set` → OpenAI-совместимый `/models` → `we.providers.register`),
+  `permissions.net-ask` для OAuth-хостов (общий allowlist с net/ws), 9
+  Lua-тестов (`D-208`). Ограничения: фиксированное имя `dynoauth`,
+  pending в памяти процесса, без refresh/не-OpenAI каталогов.
 - [x] **DONE 2026-12-23 SQLite.** Изолированные базы расширений: драйвер
   `zombiezen.com/go/sqlite` v1.4.2 (pure Go, ≈5,6 МБ, SQLite 3.49.2),
   `permissions.db`, квота `limits.db-max-mb` (1..256, умолч. 32),
@@ -184,6 +187,11 @@ OAuth-провайдеры).
   `fast`/`strong`/`threshold`/`mode`, branch-оверрайды в `we.session.state`,
   авто-маршрут по длине промпта в `before_agent_start` (влияет на следующий
   ход; вне TUI select недоступен), 8 Lua-тестов (`D-208`).
-- [ ] **LATER Прочее из `0024`** — правила/инъекция промпта, статус/стоимость
-  виджет, OAuth-провайдеры, Lua-обёртки web-инструментов (если не покрыто
-  встроенными).
+- [x] **DONE 2026-12-23 `usage-status`** — `extensions/usage-status`:
+  событие `usage` → виджет `above`/`below` (токены/стоимость/энергия),
+  `/usage status|reset|on|off`, `session_shutdown`, 8 Lua-тестов (`D-208`).
+- [x] **DONE 2026-12-23 `prompt-rules`** — `extensions/prompt-rules`:
+  `.we/rules.md` → `request_append("context")` (только копия запроса, не
+  история), UTF-8-усечение, `/rules status|show|path`, 8 Lua-тестов (`D-209`).
+- [x] **DONE 2026-12-23 web-инструменты** — встроенные `web_search`/
+  `web_fetch` уже покрывают категорию; Lua-обёртка не требуется.

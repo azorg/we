@@ -1,0 +1,29 @@
+name: usage-status
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Status widget with cumulative token, cost and energy usage from the usage event
+  ru: Виджет статуса с накопленными токенами, стоимостью и энергией по событию usage
+entry: main.lua
+config:
+  position:
+    type: string
+    default: "above"
+    enum: ["above", "below"]
+    description: Widget position relative to the editor (above or below).
+  show_cost:
+    type: boolean
+    default: true
+    description: Show the cost line (or Cost n/a when the cost is unknown).
+  show_tokens:
+    type: boolean
+    default: true
+    description: Show the cumulative input and output token line.
+  show_energy:
+    type: boolean
+    default: false
+    description: Show the cumulative energy line in kWh.
+provides:
+  commands: [usage]
+  hooks: [usage, session_shutdown]

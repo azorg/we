@@ -1,0 +1,48 @@
+name: model-discovery
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: OAuth sign-in (device or browser flow) and vendor model discovery that registers the dynoauth provider
+  ru: OAuth-вход (device или браузерный поток) и обнаружение моделей вендора с регистрацией провайдера dynoauth
+entry: main.lua
+config:
+  issuer:
+    type: string
+    default: ""
+    description: OAuth issuer URL for browser login metadata discovery (/.well-known/oauth-authorization-server); empty means the browser flow is not configured.
+  client_id:
+    type: string
+    default: ""
+    description: OAuth client id; required by the device flow, optional for browser login (empty lets the host register a client).
+  scope:
+    type: string
+    default: ""
+    description: Optional OAuth scope passed to the device and browser flows; empty means no scope.
+  api:
+    type: string
+    default: "openai-completions"
+    description: Provider API adapter passed to we.providers.register; empty falls back to openai-completions.
+  base_url:
+    type: string
+    default: ""
+    description: Provider API base URL (registered as base-url) and discovery base (base_url + "/models"); required by start and login when models_url is empty.
+  models_url:
+    type: string
+    default: ""
+    description: Explicit OpenAI-compatible model list URL; overrides base_url + "/models" for discovery but not the registered base-url.
+  device_endpoint:
+    type: string
+    default: ""
+    description: Device authorization endpoint used by /model-discovery start; empty means the device flow is not configured.
+  token_endpoint:
+    type: string
+    default: ""
+    description: Token endpoint polled by /model-discovery poll after a device start; empty means the device flow is not configured.
+permissions:
+  net-ask: true
+  auth: [dynoauth]
+  providers: true
+  model: true
+provides:
+  commands: [model-discovery]

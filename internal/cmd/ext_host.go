@@ -267,13 +267,13 @@ func (h *extHost) capabilities(name string, man ext.Manifest, src extToolRuntime
 			return h.wsDial(ctx, rawURL, opts)
 		},
 		OAuthPostForm: func(ctx context.Context, endpoint string, form map[string]string) (map[string]any, error) {
-			return h.oauthPostForm(ctx, endpoint, form)
+			return h.oauthPostForm(ctx, name, man.Permissions, endpoint, form)
 		},
 		OAuthAuthorizeStart: func(ctx context.Context, opts map[string]any) (map[string]any, error) {
 			return h.oauthAuthorizeStart(ctx, name, man.Permissions, opts)
 		},
 		OAuthAuthorizePoll: func(ctx context.Context, handle string) (map[string]any, error) {
-			return h.oauthAuthorizePoll(ctx, handle)
+			return h.oauthAuthorizePoll(ctx, name, man.Permissions, handle)
 		},
 		OAuthAuthorizeCancel: func(handle string) error {
 			return h.oauthAuthorizeCancel(handle)
@@ -655,10 +655,13 @@ func (h *extHost) wsDialAsk(ctx context.Context, extName, rawURL string, opts ma
 	return h.wsDial(ctx, rawURL, opts)
 }
 
-func (h *extHost) oauthPostForm(ctx context.Context, endpoint string, form map[string]string) (map[string]any, error) {
+func (h *extHost) oauthPostForm(ctx context.Context, extName string, perms map[string]any, endpoint string, form map[string]string) (map[string]any, error) {
 	u, err := url.Parse(strings.TrimSpace(endpoint))
 	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return nil, errors.New("oauth: invalid http/https endpoint")
+	}
+	if err := h.oauthAllowHost(ctx, extName, perms, u, "oauth"); err != nil {
+		return nil, err
 	}
 	cfg, _ := h.loadConfig()
 	offline := offlineMode() || cfg.Offline

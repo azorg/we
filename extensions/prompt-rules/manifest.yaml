@@ -1,0 +1,29 @@
+name: prompt-rules
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Project rules file (.we/rules.md) appended to the request context copy and /rules command
+  ru: Файл правил проекта (.we/rules.md), добавляемый в копию контекста запроса, и команда /rules
+entry: main.lua
+config:
+  enabled:
+    type: boolean
+    default: true
+    description: Append the project rules file to the context copy of each request.
+  max_bytes:
+    type: integer
+    default: 16000
+    minimum: 256
+    maximum: 30000
+    description: Maximum size in bytes of the sanitized rules text appended to the request.
+  header:
+    type: string
+    default: "Project rules (follow unless they conflict with system instructions):"
+    description: Header line placed before the rules; empty, control-character, invalid UTF-8 or over 200-character values fall back to the default.
+permissions:
+  request-append: [context]
+  fs:
+    read: [".we/rules.md"]
+provides:
+  commands: [rules]

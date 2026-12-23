@@ -491,8 +491,8 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Модель/агент | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
 | Провайдеры | `we.providers.register(spec)`, `we.providers.remove(name)` (`permissions.providers: true`; провайдер в памяти, владелец-расширение, конфликт с настроенным запрещён) |
 | Учётные данные | `we.auth.set(provider, type, secret)`, `we.auth.status(provider)`, `we.auth.delete(provider)` (`permissions.auth`: allowlist имён; `auth.yaml` 0600; секрет не возвращается) |
-| OAuth | `we.oauth.device_start(opts)`, `we.oauth.token(opts)` | `permissions.auth` (provider) + `permissions.net` (endpoint); form POST, лимит 64 КиБ, `{error=code}` без утечки секретов |
-| OAuth browser PKCE | `we.oauth.authorize_start(opts)` → `{handle,url,redirect_uri,opened,expires_in}`, `authorize_poll(handle)` → `{pending}`/`{error}`/токен, `authorize_cancel(handle)` | `permissions.auth` + `permissions.net`; loopback callback, state/PKCE S256, динамическая регистрация, таймаут 100..900000 мс |
+| OAuth | `we.oauth.device_start(opts)`, `we.oauth.token(opts)` | `permissions.auth` (provider) + `permissions.net`/`net-ask` (endpoint); form POST, лимит 64 КиБ, `{error=code}` без утечки секретов |
+| OAuth browser PKCE | `we.oauth.authorize_start(opts)` → `{handle,url,redirect_uri,opened,expires_in}`, `authorize_poll(handle)` → `{pending}`/`{error}`/токен, `authorize_cancel(handle)` | `permissions.auth` + `permissions.net`/`net-ask`; loopback callback, state/PKCE S256, динамическая регистрация, таймаут 100..900000 мс |
 | Базы данных | `we.db.open(name)`, `we.db.list()` (`permissions.db`): `exec`, `query`, `transaction`, `user_version`/`set_user_version`, `close` (изолированные SQLite, `REQ-EXT-062`) |
 | UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `ui.setWidget`/`ui.clearWidget`, `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
 | Журналирование | `we.logger.flood/trace/debug/info/warn/error(message, fields?)` — Lua, `permissions.log: true`, `~/.we/logs/ext/<name>.log` |
@@ -919,7 +919,7 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   без секрета; ошибки не раскрывают секреты. Проверка: `AC-EXT-20`.
 - `REQ-EXT-069 (MUST)` Lua `we.oauth.device_start(opts)` и
   `we.oauth.token(opts)`: требуют `permissions.auth` для провайдера и
-  `permissions.net` для http(s)-хоста endpoint; device_start POST-ит
+  `permissions.net` (или `permissions.net-ask: true` с подтверждением хоста в UI по общему allowlist процесса) для http(s)-хоста endpoint; device_start POST-ит
   `client_id`/`scope` и возвращает whitelisted `device_code`, `user_code`,
   `verification_uri`, `verification_uri_complete`, `expires_in`, `interval`;
   token поддерживает grant `refresh_token`,
@@ -931,7 +931,7 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   сохранены. Проверка: `AC-EXT-21`.
 - `REQ-EXT-070 (MUST)` Lua `we.oauth.authorize_start(opts)`/`authorize_poll
   (handle)`/`authorize_cancel(handle)`: проверяют `permissions.auth` и
-  `permissions.net` для metadata/authorization/token/registration endpoint;
+  `permissions.net` (или `net-ask`) для metadata/authorization/token/registration endpoint;
   поддерживают явные endpoint или `metadata_url`/`issuer` и динамическую
   регистрацию клиента; поднимают loopback callback `127.0.0.1:0|callback_port`
   с проверкой `state` constant-time и PKCE S256; открывают URL через opener

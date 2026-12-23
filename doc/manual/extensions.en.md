@@ -653,7 +653,8 @@ local srv = we.http.serve({
 
 `we.oauth.device_start(opts)` and `we.oauth.token(opts)` perform the OAuth
 exchange via the host: `permissions.auth` for `provider` and `permissions.net`
-for the endpoint host (`http(s)` only) are required. `device_start` takes
+(or `permissions.net-ask: true` with one UI confirmation per host/process) for
+the endpoint host (`http(s)` only) are required. `device_start` takes
 `provider`, `endpoint` (or `device_authorization_endpoint`), `client_id`,
 optional `scope` and returns `device_code`, `user_code`, `verification_uri`,
 `verification_uri_complete`, `expires_in`, `interval`. `token` takes
@@ -684,7 +685,7 @@ loopback `127.0.0.1` callback and opens the authorization URL (PKCE S256,
 `we.oauth.authorize_poll(handle)` returns `{pending=true}`, `{error=code}` or a
 whitelisted token; `we.oauth.authorize_cancel(handle)` closes the flow. The
 flow never blocks Lua, expires after `timeout_ms` (100..900000, default
-300000) and requires `permissions.auth` + `permissions.net`.
+300000) and requires `permissions.auth` + `permissions.net`/`net-ask`.
 
 #### Lua coding standard
 
