@@ -112,7 +112,7 @@ OAuth-провайдеры).
   `D-169`); до сервера — `request_id` и очередь в составе HTTP(S)-пункта.
 - [x] **DONE 2026-12-23** HTTP(S)-сервер Lua: `permissions.listen`, маршруты и
   webhook, Bearer-токен, TLS 1.2+, лимиты, `stop()` и остановка при выгрузке
-  ([ADR-0061](doc/ai/adr/0061-lua-http-server.md), `D-191`).
+  ([ADR-0061](doc/ai/adr/0061-lua-http-server.md), `D-191`, принят `D-192`).
 - [ ] **NOW HTTP(S)-клиент и WebSocket.** Per-request таймаут/бинарные ответы
   клиента; WebSocket-клиент и сервер; `request_id` и очередь журналов сервера.
 - [x] **DONE 2026-12-23** Наблюдаемость Lua: событие `usage` с расходом и

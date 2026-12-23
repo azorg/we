@@ -1,6 +1,6 @@
 # ADR-0061 — HTTP(S)-сервер Lua
 
-2026-12-23 · **ПРОЕКТ РЕАЛИЗОВАН**, требуется решение Автора · D-191 ·
+2026-12-23 · **ПРИНЯТО** (реализовано; D-191, D-192) ·
 [План 0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
 
 ## Задача
@@ -53,3 +53,6 @@ WebSocket (клиент/сервер) и развитие исходящего H
 `TestLuaHTTPServe`, `TestLuaHTTPServePermissions`,
 `TestLuaHTTPServeShutdownAndTLS`, `TestValidateListenPermission` (`pkg/ext`).
 Спецификация — `REQ-EXT-064`, `AC-EXT-16`.
+
+**Утверждено Автором 2026-12-23 (`D-192`):** ADR-0061 принят целиком;
+WebSocket и развитие HTTP-клиента остаются следующим шагом.
