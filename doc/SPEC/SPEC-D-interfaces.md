@@ -5,7 +5,7 @@
 | Файл | `doc/SPEC/SPEC-D-interfaces.md` |
 | Версия | 0.0.1 |
 | Дата | 2026-12-19 |
-| Статус | DRAFT |
+| Статус | ACTIVE |
 | Основание | `IDEA.md`, `SPEC.md` §4, research 0001/0002 |
 
 ## 1. Общие положения

@@ -5,7 +5,7 @@
 | Файл | `doc/SPEC/SPEC-A-architecture.md` |
 | Версия | 0.0.1 |
 | Дата | 2026-12-19 |
-| Статус | DRAFT |
+| Статус | ACTIVE |
 | Примечание | SPEC — требования; декомпозиция/ADR — `doc/ARCHITECTURE.md`, `doc/ai/adr/` |
 
 ## 1. Нормативные требования

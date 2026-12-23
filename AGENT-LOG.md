@@ -2,6 +2,15 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <lint-spec-active> — все замечания линтера закрыты, SPEC 0.0.1 ACTIVE
+
+- Указания Автора: закрыть все замечания `golangci-lint`; тег пока не ставить; снять DRAFT из SPEC; внешний аудит отложить, внутренний — с разными моделями; исправить EVIDENCE.
+- `make lint` → `0 issues`; неограниченный прогон (`--max-issues-per-linter=0 --max-same-issues=0`): `errcheck` 1072 и `staticcheck` 7 закрыты, также `ineffassign` 17 и `unused` 50 (транзитивно); автофиксы `golangci-lint --fix`; удалён мёртвый код; ошибки `Close`/`Fprintf`/`Chdir`/`handleKey` и т.п. обработаны явно; вывод CLI/TUI вынесен в `output.go` (`outWritef`/`uiOutWriteln`), чтобы `safe-go-scan` остался `errors=0`; исправлены `QF`/`S`/`SA`/`ST`; `subagent.go` использует `subMode` (cap managed policy) в `Mode`/аудите; `timeout.go` использует `DialContext`; `tar.TypeReg`; `go test ./...`, `make check`, `make test-race`, `make safe-go-scan` (`errors=0`) PASS.
+- `doc/SPEC`: `SPEC.md` и приложения A–W переведены `DRAFT` → `ACTIVE` (утверждено Автором 2026-12-23, `D-214`), вхождений `DRAFT` в `doc/SPEC` 0.
+- `doc/ai/quality/EVIDENCE.tsv`: +41 строка из `TRACE-MAP.tsv` (251 строка, пропущено `REQ/INV` — 0).
+- Политика аудита: внешний аудит пока отложен (`D-170`), внутренний — с разными моделями (`D-214`); обновлены `doc/ai/audit/2026-12-internal-audit.md`, `doc/ai/audit/0078.release-readiness-0.0.1.md` §8.
+- Тег `v0.0.1` не ставился; релизная подготовка продолжается.
+
 ## 2026-12-23 (AI-ассистент) <release-readiness-0.0.1> — аудит готовности к первому релизу
 
 - Указание Автора: проверить остатки/недоработки, прогнать все тесты, провести аудит зрелости, дополнить FEATURES.md/PDF, проверить выполнение требований SPEC.

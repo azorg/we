@@ -6,7 +6,7 @@
 | Проект | We Extend (`we`), `github.com/azorg/we` |
 | Версия | 0.0.1 |
 | Дата | 2026-12-21 |
-| Статус | DRAFT (нормативное приложение) |
+| Статус | ACTIVE (нормативное приложение) |
 | Основание | ADR-0034, D-122, D-99, SPEC-D §2.1–§2.4c, SPEC-V, `REQ-CFG-019`, `REQ-TUI-022` |
 | Связи | `doc/ai/bugs/0067.command-grammar-set-verb-regression.md` |
 

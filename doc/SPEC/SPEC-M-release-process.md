@@ -5,7 +5,7 @@
 | Файл | `doc/SPEC/SPEC-M-release-process.md` |
 | Версия | 0.0.1 |
 | Дата | 2026-12-19 |
-| Статус | DRAFT |
+| Статус | ACTIVE |
 
 ## 1. Версия
 

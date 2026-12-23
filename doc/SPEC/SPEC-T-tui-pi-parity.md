@@ -5,7 +5,7 @@
 | Файл | `doc/SPEC/SPEC-T-tui-pi-parity.md` |
 | Версия | 0.0.1 |
 | Дата | 2026-12-19 |
-| Статус | DRAFT (цель этапа 2: первая TUI-реализация) |
+| Статус | ACTIVE (цель этапа 2: первая TUI-реализация) |
 | Основание | `D-15`, `D-16`, `D-42`, `D-44`; `IDEA.md` I-11; исходный код и живые прогоны pi 1.10.0 (`doc/ai/research/0005.pi-tui-deep-analysis.md`); docs pi (`usage.md`, `slash-commands.md`, `keybindings.md`, `settings.md`, `tui.md`, `themes.md`, `sessions.md`) |
 
 ## 1. Цель и правило «нескромного повторения»
