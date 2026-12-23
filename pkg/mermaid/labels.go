@@ -135,7 +135,7 @@ func decodeEntityBody(body string) (string, bool) {
 	}
 	if hex {
 		for _, c := range digits {
-			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {
 				return "", false
 			}
 		}
@@ -348,8 +348,6 @@ func wrapLabel(label string, width, maxLines int) []string {
 		if ww > width {
 			if cur != "" {
 				lines = append(lines, cur)
-				cur = ""
-				curW = 0
 			}
 			chunk := ""
 			chunkW := 0

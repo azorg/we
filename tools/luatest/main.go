@@ -101,7 +101,7 @@ func run(dir string, out io.Writer, timeout time.Duration) error {
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	entry, err := root.ReadFile(m.Entry)
 	if err != nil {
 		return err
@@ -113,10 +113,14 @@ func run(dir string, out io.Writer, timeout time.Duration) error {
 	failed := 0
 	for _, test := range tests {
 		if err := test.execute(m.Entry, entry, timeout); err != nil {
-			fmt.Fprintf(out, "FAIL %s: %s: %v\n", test.file, test.name, err)
+			if _, werr := fmt.Fprintf(out, "FAIL %s: %s: %v\n", test.file, test.name, err); werr != nil {
+				return werr
+			}
 			failed++
 		} else {
-			fmt.Fprintf(out, "PASS %s: %s\n", test.file, test.name)
+			if _, werr := fmt.Fprintf(out, "PASS %s: %s\n", test.file, test.name); werr != nil {
+				return werr
+			}
 		}
 	}
 	if failed != 0 {

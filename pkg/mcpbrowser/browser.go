@@ -50,8 +50,6 @@ type Browser struct {
 	active   string
 	refs     map[string]map[string]string
 	nextRef  int
-
-	screenshotMu sync.Mutex
 }
 
 // NewBrowser returns a lazy browser controller for the given driver; no
@@ -753,7 +751,7 @@ func freePort() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	addr, ok := ln.Addr().(*net.TCPAddr)
 	if !ok {
 		return 0, errors.New("mcpbrowser: unexpected listener address")
@@ -779,13 +777,6 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 	case <-t.C:
 		return true
 	}
-}
-
-func minDuration(a, b time.Duration) time.Duration {
-	if a <= 0 || a > b {
-		return b
-	}
-	return a
 }
 
 type tailBuffer struct {

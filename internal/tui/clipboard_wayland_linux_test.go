@@ -21,21 +21,21 @@ func wlTestServer(t *testing.T, manager string, serve func(*wlClient)) clipboard
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.RemoveAll(dir) })
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
 	path := filepath.Join(dir, "wayland-1")
 	l, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan struct{})
-	t.Cleanup(func() { l.Close(); <-done })
+	t.Cleanup(func() { _ = l.Close(); <-done })
 	go func() {
 		defer close(done)
 		c, err := l.AcceptUnix()
 		if err != nil {
 			return
 		}
-		c.SetDeadline(time.Now().Add(4 * time.Second))
+		_ = c.SetDeadline(time.Now().Add(4 * time.Second))
 		w := &wlClient{UnixConn: c}
 		defer w.close()
 		if !wlExpect(t, w, 1, 1) || !wlExpect(t, w, 1, 0) {
@@ -64,7 +64,13 @@ func wlExpect(t *testing.T, w *wlClient, id, op uint32) bool {
 }
 
 func wlDeviceRequests(t *testing.T, w *wlClient) bool {
-	return wlExpect(t, w, 2, 0) && wlExpect(t, w, 2, 0) && wlExpect(t, w, 5, 1)
+	if !wlExpect(t, w, 2, 0) {
+		return false
+	}
+	if !wlExpect(t, w, 2, 0) {
+		return false
+	}
+	return wlExpect(t, w, 5, 1)
 }
 
 func TestWaylandClipboardReceive(t *testing.T) {
@@ -100,7 +106,7 @@ func TestWaylandClipboardReceive(t *testing.T) {
 				}
 				f := os.NewFile(uintptr(w.fds[0]), "transfer")
 				w.fds = nil
-				defer f.Close()
+				defer func() { _ = f.Close() }()
 				if _, err := io.WriteString(f, tc.data); err != nil {
 					t.Error(err)
 				}
@@ -156,10 +162,10 @@ func TestWaylandClipboardOwner(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		defer r.Close()
-		r.SetReadDeadline(time.Now().Add(time.Second))
+		defer func() { _ = r.Close() }()
+		_ = r.SetReadDeadline(time.Now().Add(time.Second))
 		w.send(7, 0, wlString("text/plain"), syscall.UnixRights(int(f.Fd())))
-		f.Close()
+		_ = f.Close()
 		data, err := io.ReadAll(r)
 		if err != nil || string(data) != "copied" {
 			t.Errorf("send: %q %v", data, err)
@@ -216,9 +222,9 @@ func TestWaylandClipboardStalledTransfer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 	fd, err := syscall.Dup(int(f.Fd()))
-	f.Close()
+	_ = f.Close()
 	if err != nil {
 		t.Fatal(err)
 	}

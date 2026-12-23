@@ -229,7 +229,7 @@ func TestMain_DoctorIdxState(t *testing.T) {
 	if err := os.Chdir(root); err != nil {
 		t.Fatal(err)
 	}
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	code, out, errOut := runMainWithIO(t, "", "doctor", "--json")
 	if code != 0 {
 		t.Fatalf("doctor: code=%d err=%q", code, errOut)

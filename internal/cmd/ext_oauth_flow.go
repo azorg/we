@@ -141,7 +141,7 @@ func (h *extHost) oauthJSON(ctx context.Context, method, endpoint, contentType s
 		}
 		return 0, nil, fmt.Errorf("oauth: %s: %s", redactedURL(endpoint), msg)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	const limit = 64 << 10
 	data, rerr := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if rerr != nil {

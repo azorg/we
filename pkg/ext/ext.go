@@ -353,7 +353,7 @@ func New(baseDir, name, runtime string) (string, error) {
 	if err := os.MkdirAll(dir, extensionDirPerm); err != nil {
 		return "", err
 	}
-	entry := "prompt.md"
+	var entry string
 	switch runtime {
 	case "prompt":
 		entry = "prompt.md"

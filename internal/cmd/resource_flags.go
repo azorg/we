@@ -4,7 +4,6 @@ package cmd
 
 import (
 	"flag"
-	"fmt"
 	"os"
 	"strings"
 
@@ -106,7 +105,7 @@ func printVerboseStartup(streams IO, cmd, modelRef, workDir string, tools int) {
 	if !verboseMode() {
 		return
 	}
-	fmt.Fprintf(streams.Stderr, "%s: verbose: model=%s workdir=%s tools=%d offline=%v\n", cmd, modelRef, workDir, tools, offlineMode())
+	outWritef(streams.Stderr, "%s: verbose: model=%s workdir=%s tools=%d offline=%v\n", cmd, modelRef, workDir, tools, offlineMode())
 }
 
 // themeExists reports whether name resolves to a built-in theme, an explicit
@@ -135,14 +134,14 @@ func (r *resourceFlags) themeExists(name string) bool {
 // validate checks --use-theme against the available themes.
 func (r *resourceFlags) validate(prog string, streams IO) bool {
 	if strings.TrimSpace(r.logLevel) != "" && !validLogLevel(r.logLevel) {
-		fmt.Fprintf(streams.Stderr, "%s: invalid --log-level %q (debug|info|warn|error)\n", prog, r.logLevel)
+		outWritef(streams.Stderr, "%s: invalid --log-level %q (debug|info|warn|error)\n", prog, r.logLevel)
 		return false
 	}
 	if strings.TrimSpace(r.useTheme) == "" {
 		return true
 	}
 	if !r.themeExists(r.useTheme) {
-		fmt.Fprintf(streams.Stderr, "%s: unknown --use-theme %q\n", prog, r.useTheme)
+		outWritef(streams.Stderr, "%s: unknown --use-theme %q\n", prog, r.useTheme)
 		return false
 	}
 	return true

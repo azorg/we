@@ -70,17 +70,17 @@ func TestX11RejectMalformedProperty(t *testing.T) {
 		x11Words(1|32<<8, 1, 43, 0, 1, 0, 0, 0, 1025),
 	} {
 		client, server := net.Pipe()
-		client.SetDeadline(time.Now().Add(time.Second))
+		_ = client.SetDeadline(time.Now().Add(time.Second))
 		x := x11Client{Conn: client, window: 10, incr: 43}
 		go func() {
-			defer server.Close()
-			io.CopyN(io.Discard, server, 24)
-			server.Write(x11Words(31, 0, 10, x11Primary, target, target, 0, 0))
-			io.CopyN(io.Discard, server, 24)
-			server.Write(reply)
+			defer func() { _ = server.Close() }()
+			_, _ = io.CopyN(io.Discard, server, 24)
+			_, _ = server.Write(x11Words(31, 0, 10, x11Primary, target, target, 0, 0))
+			_, _ = io.CopyN(io.Discard, server, 24)
+			_, _ = server.Write(reply)
 		}()
 		_, ok := x.convert(x11Primary, target, 1024)
-		client.Close()
+		_ = client.Close()
 		if ok {
 			t.Fatal("accepted invalid property")
 		}
@@ -111,7 +111,7 @@ func TestX11Xvfb(t *testing.T) {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { cancel(); cmd.Wait() }()
+	defer func() { cancel(); _ = cmd.Wait() }()
 	ready := make([]byte, len(n)+1)
 	if _, err := io.ReadFull(out, ready); err != nil || string(ready) != n+"\n" {
 		t.Fatal("Xvfb not ready")
@@ -154,7 +154,7 @@ func TestX11Xvfb(t *testing.T) {
 	}
 	data, ok := x.convert(x11Primary, x11String, maxClipboardBytes)
 	stop()
-	x.Close()
+	_ = x.Close()
 	if !ok || string(data) != "café" {
 		t.Fatal("STRING conversion failed")
 	}
@@ -189,7 +189,7 @@ func TestX11Xvfb(t *testing.T) {
 		if err := owner.Start(); err != nil {
 			t.Fatal(err)
 		}
-		defer func() { owner.Process.Kill(); owner.Wait() }()
+		defer func() { _ = owner.Process.Kill(); _ = owner.Wait() }()
 		for range 50 {
 			if img := b.Image(ctx); img != nil {
 				if img.Mime != "image/png" || !bytes.Equal(img.Data, data) {

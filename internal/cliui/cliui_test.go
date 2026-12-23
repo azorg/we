@@ -38,7 +38,7 @@ func TestReadSecretNonTTYFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pr.Close()
+	defer func() { _ = pr.Close() }()
 	if _, err := pw.WriteString("secret-value\n"); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestReadSecretReturnsPromptWriteError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pr.Close()
+	defer func() { _ = pr.Close() }()
 	if _, err := pw.WriteString("secret-value\n"); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestTerminalFallbackOnRegularFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if IsTerminal(f) {
 		t.Errorf("regular file reported as terminal")
 	}

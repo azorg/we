@@ -486,19 +486,6 @@ func (kb *Keybindings) KeysText(action string) string {
 	return strings.Join(keys, ", ")
 }
 
-func (kb *Keybindings) keysText(action string) string {
-	return kb.KeysText(action)
-}
-
-func sortedKeys(m map[string][]string) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
-}
-
 // KeyActions returns the ordered configurable keybinding actions.
 func KeyActions() []string {
 	return append([]string(nil), keyActions...)

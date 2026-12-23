@@ -24,7 +24,7 @@ func renderColoredSession(t *testing.T, themeName string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s := &session{
 		out: f, mode: core.PermissionChat, modelRef: "m", themeName: themeName, theme: th,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, colors: true,
@@ -81,7 +81,7 @@ func TestCompactFooterColored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s := &session{
 		out: f, mode: core.PermissionChat, modelRef: "local/m", themeName: "dark", theme: th,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp/project"}, colors: true,

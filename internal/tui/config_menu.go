@@ -378,11 +378,6 @@ func resolveConfigSegments(n *menu.Node, segs []string) (*menu.Node, map[string]
 	return nil, nil
 }
 
-func matchNodeSegments(n *menu.Node, segs []string) *menu.Node {
-	resolved, _ := resolveConfigSegments(n, segs)
-	return resolved
-}
-
 // resolveConfigNode resolves a branch-relative concrete path against the
 // schema tree and returns the matched template values by placeholder name.
 func resolveConfigNode(tree *menu.Tree, branch, rel string) (*menu.Node, map[string]string) {
@@ -1631,15 +1626,6 @@ func (s *session) configShowBranch(base *config.MenuSource, branch string) strin
 		return "error: " + err.Error()
 	}
 	return out
-}
-
-func (s *session) configBranchShow(base *config.MenuSource, branch string) string {
-	tree := config.BuildMenuTree()
-	node, err := tree.Find(branch)
-	if err != nil || node == nil {
-		return "error: unknown config branch " + branch
-	}
-	return s.configNodeShow(base, node)
 }
 
 func (s *session) configNodeShow(base *config.MenuSource, node *menu.Node) string {
@@ -2909,25 +2895,6 @@ func (s *session) unsetLeafItems(base *config.MenuSource, branch string) []compl
 		}
 		seen[leaf.rel] = true
 		out = append(out, commandItem(leaf.rel, configNodeCompletionDesc(leaf.node)))
-	}
-	return out
-}
-
-func configPathItems(tree *menu.Tree, optionsOnly bool) []completionItem {
-	var out []completionItem
-	for _, path := range tree.Paths() {
-		node, err := tree.Find(path)
-		if err != nil || node == nil {
-			continue
-		}
-		if optionsOnly && node.Kind != menu.KindOption {
-			continue
-		}
-		desc := node.Description
-		if desc == "" {
-			desc = node.Title
-		}
-		out = append(out, completionItem{Value: path, Label: path, Desc: desc})
 	}
 	return out
 }

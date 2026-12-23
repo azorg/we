@@ -127,9 +127,7 @@ func (p *parser) parseSequence(endCharacter rune) string {
 			command := p.parseCommand()
 			if command == negativeSpace {
 				trimmed := strings.TrimRightFunc(result.String(), unicode.IsSpace)
-				if strings.HasSuffix(trimmed, namedOperatorEnd) {
-					trimmed = strings.TrimSuffix(trimmed, namedOperatorEnd)
-				}
+				trimmed = strings.TrimSuffix(trimmed, namedOperatorEnd)
 				result.Reset()
 				result.WriteString(trimmed)
 			} else {

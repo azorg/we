@@ -83,9 +83,6 @@ const (
 	maxContextBytes = 32 * 1024
 	// maxToolOutput bounds tool output kept in the transcript.
 	maxToolOutput = 16 * 1024
-	// stepLimitFinalInstruction is retained for the emergency non-productive
-	// checkpoint fallback only; productive windows continue automatically.
-	stepLimitFinalInstruction = "The tool and step budget is exhausted. Do not call any tools. Give the user a concise final status: what was done, what remains, and the next step. If work is incomplete, say so clearly."
 	// stepCheckpointText is the normal status message emitted when a
 	// productive window reaches MaxSteps and the run continues automatically.
 	stepCheckpointText = "Step checkpoint (%d steps): continuing automatically (window %d)."

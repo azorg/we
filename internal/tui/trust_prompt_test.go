@@ -104,7 +104,7 @@ func TestTrustPromptQuestionInlineAtEditorNotTranscript(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s := &session{
 		cfg: config.Default(), mode: core.PermissionChat, opts: Options{WorkDir: ws},
 		redaction: redact.NewDefault(), themeName: "dark", theme: theme, colors: true, out: f, modelRef: "m",

@@ -129,15 +129,15 @@ func (a *tuiApprover) ApproveRedaction(_ context.Context, req core.RedactionRequ
 	stage := "action"
 	var action core.RedactionAction
 	for {
-		fmt.Fprintln(s.out, strings.Join(redactionPromptLines(req, stage, action), "\n"))
-		fmt.Fprint(s.out, "redaction> ")
+		uiOutWriteln(s.out, strings.Join(redactionPromptLines(req, stage, action), "\n"))
+		uiOutWritestr(s.out, "redaction> ")
 		line, err := s.lineReader.ReadString('\n')
 		if err != nil && strings.TrimSpace(line) == "" {
 			return core.RedactionDecision{Action: core.RedactionActionCancel, Scope: core.RedactionScopeOnce}, err
 		}
 		raw := strings.TrimSpace(strings.ToLower(line))
 		if raw == "?" || raw == "h" || raw == "help" {
-			fmt.Fprintln(s.out, redactionHelpText())
+			uiOutWriteln(s.out, redactionHelpText())
 			continue
 		}
 		if stage == "action" {
@@ -149,7 +149,7 @@ func (a *tuiApprover) ApproveRedaction(_ context.Context, req core.RedactionRequ
 				stage = "scope"
 				continue
 			}
-			fmt.Fprintln(s.out, "press m, a, d or ?")
+			uiOutWriteln(s.out, "press m, a, d or ?")
 			continue
 		}
 		if raw == "esc" || raw == "escape" {
@@ -159,7 +159,7 @@ func (a *tuiApprover) ApproveRedaction(_ context.Context, req core.RedactionRequ
 		if sc, ok := parseRedactionScope(raw); ok {
 			return core.RedactionDecision{Action: action, Scope: sc}, nil
 		}
-		fmt.Fprintln(s.out, "press 1, 2, 3, 4, Esc or d")
+		uiOutWriteln(s.out, "press 1, 2, 3, 4, Esc or d")
 	}
 }
 

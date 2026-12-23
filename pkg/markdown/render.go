@@ -357,13 +357,6 @@ func parseTable(lines []string, i int) ([]string, [][]string, int, bool) {
 	return header, rows, consumed, true
 }
 
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}
-
 func sanitize(line string) string {
 	var b strings.Builder
 	for _, r := range line {

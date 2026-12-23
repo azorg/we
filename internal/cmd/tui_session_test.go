@@ -32,7 +32,7 @@ func TestTUIWiresSessionStore(t *testing.T) {
 	writeKeylessLocalModels(t, agentDir)
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	input := "/name mychat\n/session\n/export out.jsonl\n/quit\n"
 	var out, errOut strings.Builder
 	code := Main([]string{"we", "tui", "--session-dir", sessionDir}, IO{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &errOut})
@@ -61,7 +61,7 @@ func TestTUIWiresSessionStoreDisabled(t *testing.T) {
 	writeKeylessLocalModels(t, agentDir)
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	input := "/session\n/export\n/quit\n"
 	var out, errOut strings.Builder
 	code := Main([]string{"we", "tui", "--no-session"}, IO{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &errOut})
@@ -81,7 +81,7 @@ func TestTUIResumeExplicitIDLoadsSession(t *testing.T) {
 	writeKeylessLocalModels(t, agentDir)
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	store := session.NewFileStore(sessionDir)
 	if err := store.Save(context.Background(), &session.Session{
 		Header: session.Header{ID: "sess-resume", Cwd: ws, Model: "local/m"},

@@ -52,12 +52,6 @@ func saveMCPHashes(dir string, hashes map[string]string) error {
 	return yconf.Write(mcpHashState{Hashes: hashes}, path)
 }
 
-// attachMCPTokens loads OAuth access tokens for MCP servers from the default
-// agent directory.
-func attachMCPTokens(cfg mcp.Config) mcp.Config {
-	return attachMCPTokensFor(config.DefaultDir(), cfg)
-}
-
 // attachMCPTokensFor loads OAuth access tokens for MCP servers from dir.
 func attachMCPTokensFor(dir string, cfg mcp.Config) mcp.Config {
 	for name, srv := range cfg.Servers {
@@ -70,26 +64,6 @@ func attachMCPTokensFor(dir string, cfg mcp.Config) mcp.Config {
 		}
 	}
 	return cfg
-}
-
-func effectiveMCPForTools(workspace string) (mcp.Config, error) {
-	return effectiveMCPForToolsTrusted(workspace, projectTrusted(workspace))
-}
-
-func effectiveMCPForToolsTrusted(workspace string, trusted bool) (mcp.Config, error) {
-	cfg, _, err := effectiveMCPForToolsTrustedOptions(workspace, trusted, false)
-	return cfg, err
-}
-
-// extensionMCPConfig reads mcp.yaml entries of enabled runtime=mcp
-// extensions. User extensions form the base; trusted project extensions
-// override them. Explicit mcp.yaml entries are merged later and win.
-func extensionMCPConfig(workspace string, trusted bool) (mcp.Config, []string) {
-	cfg, err := config.LoadWorkspace("", workspace, trusted)
-	if err != nil {
-		cfg = config.Default()
-	}
-	return extensionMCPConfigWithConfig(cfg, workspace, trusted)
 }
 
 // extensionMCPConfigWithConfig reads mcp.yaml entries of enabled runtime=mcp

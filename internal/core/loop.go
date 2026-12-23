@@ -59,14 +59,6 @@ func finalizationCauseText(cause string, causeErr error) string {
 	return ""
 }
 
-func stepLimitFallbackResult(re *redact.Engine, maxSteps int, messages []llm.Message, usage Usage) Result {
-	text := stepLimitFallbackText(maxSteps)
-	messages = append(messages, maskMessage(re, llm.Message{
-		Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
-	}))
-	return Result{Text: text, Messages: messages, Usage: usage}
-}
-
 // validateAttachments checks image attachments and model input capabilities.
 func validateAttachments(opts Options) error {
 	if len(opts.Attachments) == 0 {

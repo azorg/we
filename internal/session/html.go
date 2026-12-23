@@ -65,7 +65,7 @@ func ExportHTML(sess *Session, w io.Writer) error {
 	}
 	b.WriteString("</div>\n")
 	for _, msg := range sess.Messages {
-		class := "assistant"
+		var class string
 		switch msg.Role {
 		case "user":
 			class = "user"

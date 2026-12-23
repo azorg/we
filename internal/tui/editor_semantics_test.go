@@ -234,7 +234,7 @@ func TestCtrlGExternalEditorRestoresFullFrame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer out.Close()
+	defer func() { _ = out.Close() }()
 	theme, _ := LookupTheme("dark")
 	s := &session{
 		out: out, rawMode: true, rawOut: out, mode: core.PermissionChat,

@@ -259,7 +259,7 @@ func TestConfigMenuRender80x24PlainAndNoColor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s.out = f
 	if out := s.handleCommand("/config"); !strings.Contains(out, "[config] Configuration (config) (1/68)") {
 		t.Fatalf("/config view = %q", out)

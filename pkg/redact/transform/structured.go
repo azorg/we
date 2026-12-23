@@ -46,17 +46,6 @@ func randDigits(r *rng, n int) string {
 	return b.String()
 }
 
-func randDigitsFirstNonZero(r *rng, n int) string {
-	if n <= 0 {
-		return ""
-	}
-	s := []byte(randDigits(r, n))
-	if s[0] == '0' {
-		s[0] = byte('1' + r.intn(9))
-	}
-	return string(s)
-}
-
 func randHex(r *rng, n int, upper bool) string {
 	const lowerDigits = "0123456789abcdef"
 	const upperDigits = "0123456789ABCDEF"
@@ -745,12 +734,12 @@ func genPhone(value string, r *rng) string {
 				idx++
 				n++
 			}
-			if idx < len(value) && !(value[idx] >= '0' && value[idx] <= '9') {
+			if idx < len(value) && (value[idx] < '0' || value[idx] > '9') {
 				preserve = n
 			} else if n > 0 {
 				preserve = 1
 			}
-		} else if value[0] == '8' && len(value) > 1 && !(value[1] >= '0' && value[1] <= '9') {
+		} else if value[0] == '8' && len(value) > 1 && (value[1] < '0' || value[1] > '9') {
 			preserve = 1
 		}
 	}
@@ -840,7 +829,7 @@ func repairIBAN(value string) string {
 	bban := upper[4:]
 	for i := 0; i < len(bban); i++ {
 		c := bban[i]
-		if !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+		if (c < 'A' || c > 'Z') && (c < '0' || c > '9') {
 			return value
 		}
 	}

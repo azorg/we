@@ -32,7 +32,7 @@ func TestRunAtFilesAndStdinPrompt(t *testing.T) {
 	}
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 
 	code, out, errOut := runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "@note.txt", "please")
 	if code != 0 || strings.TrimSpace(out) != "ok" {
@@ -102,7 +102,7 @@ func TestRunSystemPromptFlags(t *testing.T) {
 	ws := t.TempDir()
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	if err := os.WriteFile(filepath.Join(ws, "append.txt"), []byte("APPEND-FROM-FILE\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}

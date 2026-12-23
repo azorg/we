@@ -5,7 +5,6 @@ package cmd
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -70,19 +69,19 @@ func writeSessionJSONL(sess *session.Session, w io.Writer) error {
 // exit. HTML is the default; a .jsonl output selects JSONL.
 func runExportCommand(ctx context.Context, streams IO, args []string) int {
 	if len(args) < 1 || len(args) > 2 {
-		fmt.Fprintln(streams.Stderr, "we --export: usage: we --export <file|id> [output]")
+		outWriteln(streams.Stderr, "we --export: usage: we --export <file|id> [output]")
 		return 2
 	}
 	input := strings.TrimSpace(args[0])
 	if input == "" {
-		fmt.Fprintln(streams.Stderr, "we --export: input file is required")
+		outWriteln(streams.Stderr, "we --export: input file is required")
 		return 2
 	}
 	output := ""
 	if len(args) == 2 {
 		output = strings.TrimSpace(args[1])
 		if output == "" {
-			fmt.Fprintln(streams.Stderr, "we --export: output path is empty")
+			outWriteln(streams.Stderr, "we --export: output path is empty")
 			return 2
 		}
 	} else {
@@ -91,7 +90,7 @@ func runExportCommand(ctx context.Context, streams IO, args []string) int {
 	store, _ := sessionStore("")
 	sess, err := loadExportSession(ctx, store, input)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we --export: %v\n", err)
+		outWritef(streams.Stderr, "we --export: %v\n", err)
 		return 1
 	}
 	format := exportFormatFromPath(output)
@@ -100,7 +99,7 @@ func runExportCommand(ctx context.Context, streams IO, args []string) int {
 	if output != "-" {
 		f, err := os.OpenFile(output, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, DefaultFilePerm)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we --export: %v\n", err)
+			outWritef(streams.Stderr, "we --export: %v\n", err)
 			return 1
 		}
 		file = f
@@ -115,11 +114,11 @@ func runExportCommand(ctx context.Context, streams IO, args []string) int {
 		_ = file.Close()
 	}
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we --export: %v\n", err)
+		outWritef(streams.Stderr, "we --export: %v\n", err)
 		return 1
 	}
 	if output != "-" {
-		fmt.Fprintf(streams.Stdout, "exported: %s\n", output)
+		outWritef(streams.Stdout, "exported: %s\n", output)
 	}
 	return 0
 }

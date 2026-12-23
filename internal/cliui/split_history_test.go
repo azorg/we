@@ -126,21 +126,21 @@ func TestLineEditorSplitHistoryRecall(t *testing.T) {
 	}
 
 	ed.setLine("")
-	ed.handleKey("up")
+	_, _, _ = ed.handleKey("up")
 	if got := string(ed.buf); got != "hello prompt" {
 		t.Fatalf("empty Up = %q, want hello prompt", got)
 	}
-	ed.handleKey("down")
+	_, _, _ = ed.handleKey("down")
 	if got := string(ed.buf); got != "" {
 		t.Fatalf("Down draft = %q, want empty", got)
 	}
 
 	ed.setLine("/")
-	ed.handleKey("up")
+	_, _, _ = ed.handleKey("up")
 	if got := string(ed.buf); got != "/help" {
 		t.Fatalf("slash Up = %q, want /help", got)
 	}
-	ed.handleKey("down")
+	_, _, _ = ed.handleKey("down")
 	if got := string(ed.buf); got != "/" {
 		t.Fatalf("slash Down draft = %q, want slash", got)
 	}
@@ -157,7 +157,7 @@ func TestReadInteractiveLineSplitHistoryFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	var out bytes.Buffer
 	line, err := ReadInteractiveLine(f, bufio.NewReader(f), &out, "> ", NewSplitHistory(10), nil)
 	if err != nil || line != "hello" || out.String() != "> " {

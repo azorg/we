@@ -5,7 +5,6 @@ package tui
 import (
 	"encoding/base64"
 	"os"
-	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -96,14 +95,6 @@ func (e ImageEnv) lookup(name string) string {
 		return e.Getenv(name)
 	}
 	return os.Getenv(name)
-}
-
-// goos returns the platform used for Windows console detection.
-func (e ImageEnv) goos() string {
-	if e.GOOS != "" {
-		return e.GOOS
-	}
-	return runtime.GOOS
 }
 
 // detectImageProtocol resolves the inline image protocol from the configuration

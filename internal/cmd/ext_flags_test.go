@@ -60,7 +60,7 @@ func TestRunExtensionFlagsInvokeHandler(t *testing.T) {
 	writeFlagExt(t, agentDir)
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -118,7 +118,7 @@ end
 `)
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	var out, errOut bytes.Buffer
 	code := Main([]string{"we", "run", "--list-models", "--via-event=hello"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 {
@@ -168,7 +168,7 @@ func TestRunExtensionFlagHelpListsManifestFlags(t *testing.T) {
 	writeFlagExt(t, agentDir)
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	var out, errOut bytes.Buffer
 	code := Main([]string{"we", "run", "--help"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 {
@@ -205,7 +205,7 @@ function register() return {tools={}, hooks={}} end
 `)
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	var out, errOut strings.Builder
 	code := Main([]string{"we", "tui", "--mark=tuival", "--no-mcp", "--session-dir", sessionDir, "--session-id", "s1"},
 		IO{Stdin: strings.NewReader("/quit\n"), Stdout: &out, Stderr: &errOut})

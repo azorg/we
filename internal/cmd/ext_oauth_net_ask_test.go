@@ -123,10 +123,10 @@ func newOAuthAskProbeServer(t *testing.T) *oauthAskProbeServer {
 		switch r.URL.Path {
 		case "/device":
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprintf(w, `{"device_code":"dc","user_code":"UC","verification_uri":"%s/verify","expires_in":600,"interval":5}`, srvURL(r))
+			_, _ = fmt.Fprintf(w, `{"device_code":"dc","user_code":"UC","verification_uri":"%s/verify","expires_in":600,"interval":5}`, srvURL(r))
 		case "/token":
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, `{"access_token":"at","token_type":"Bearer","refresh_token":"rt","expires_in":3600}`)
+			_, _ = fmt.Fprint(w, `{"access_token":"at","token_type":"Bearer","refresh_token":"rt","expires_in":3600}`)
 		case "/plain":
 			_, _ = w.Write([]byte("ok"))
 		default:
@@ -259,10 +259,10 @@ func TestHostOAuthNetAskBrowserFlow(t *testing.T) {
 		switch r.URL.Path {
 		case "/.well-known/oauth-authorization-server":
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprintf(w, `{"authorization_endpoint":"%s/authorize","token_endpoint":"%s/token","registration_endpoint":"%s/register"}`, base, base, base)
+			_, _ = fmt.Fprintf(w, `{"authorization_endpoint":"%s/authorize","token_endpoint":"%s/token","registration_endpoint":"%s/register"}`, base, base, base)
 		case "/register":
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, `{"client_id":"dyn-client","client_secret":"sec"}`)
+			_, _ = fmt.Fprint(w, `{"client_id":"dyn-client","client_secret":"sec"}`)
 		case "/token":
 			_ = r.ParseForm()
 			form := map[string]string{}
@@ -274,7 +274,7 @@ func TestHostOAuthNetAskBrowserFlow(t *testing.T) {
 			tokenContentType = r.Header.Get("Content-Type")
 			mu.Unlock()
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, `{"access_token":"tok-1","token_type":"Bearer","refresh_token":"ref-1","expires_in":3600}`)
+			_, _ = fmt.Fprint(w, `{"access_token":"tok-1","token_type":"Bearer","refresh_token":"ref-1","expires_in":3600}`)
 		case "/plain":
 			_, _ = w.Write([]byte("ok"))
 		default:
@@ -311,7 +311,7 @@ func TestHostOAuthNetAskBrowserFlow(t *testing.T) {
 	if err != nil || resp.StatusCode != 200 {
 		t.Fatalf("callback = %v %v", resp, err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	poll, text := invokeOAuthAsk(t, tool, map[string]any{"op": "poll", "handle": handle})
 	if poll["access_token"] != "tok-1" || poll["refresh_token"] != "ref-1" || poll["token_type"] != "Bearer" {
 		t.Fatalf("poll = %s", text)

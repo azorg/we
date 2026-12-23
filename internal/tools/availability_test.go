@@ -116,7 +116,8 @@ func TestRegistryAvailabilityFilterRaceFree(t *testing.T) {
 // context wins over the static WithWebTools value and that the executor sees
 // later toggles through the same context (TD-014).
 func TestWebToolsSwitchContext(t *testing.T) {
-	if WebToolsEnabled(nil) {
+	var nilCtx context.Context
+	if WebToolsEnabled(nilCtx) {
 		t.Fatal("nil context must report web tools disabled")
 	}
 	if WebToolsSwitchFrom(context.Background()) != nil {

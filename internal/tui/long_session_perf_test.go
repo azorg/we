@@ -168,7 +168,7 @@ func longSessionDevNull(t *testing.T) *os.File {
 	if err != nil {
 		t.Fatalf("open %s: %v", os.DevNull, err)
 	}
-	t.Cleanup(func() { f.Close() })
+	t.Cleanup(func() { _ = f.Close() })
 	return f
 }
 
@@ -278,11 +278,11 @@ func TestLongSessionSlowTerminalNoHang(t *testing.T) {
 	select {
 	case <-renderDone:
 	case <-time.After(20 * time.Second):
-		r.Close()
-		w.Close()
+		_ = r.Close()
+		_ = w.Close()
 		t.Fatal("render blocked on a slow terminal reader")
 	}
-	r.Close()
+	_ = r.Close()
 	// A vanished terminal must not abort or block the next render.
 	closed := make(chan struct{})
 	go func() {
@@ -292,10 +292,10 @@ func TestLongSessionSlowTerminalNoHang(t *testing.T) {
 	select {
 	case <-closed:
 	case <-time.After(5 * time.Second):
-		w.Close()
+		_ = w.Close()
 		t.Fatal("render blocked after the terminal disappeared")
 	}
-	w.Close()
+	_ = w.Close()
 	total := <-done
 	if total == 0 {
 		t.Fatal("slow terminal reader received no frame bytes")
@@ -323,7 +323,7 @@ func BenchmarkLongSessionFrame(b *testing.B) {
 	if err != nil {
 		b.Fatalf("open %s: %v", os.DevNull, err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s.buildTranscriptData(80, false)
 	s.renderRawAt(f, nil, 80, 24)
 	b.ResetTimer()
@@ -354,7 +354,7 @@ func BenchmarkLongSessionScrollWheel(b *testing.B) {
 	if err != nil {
 		b.Fatalf("open %s: %v", os.DevNull, err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s.renderRawAt(f, nil, 80, 24)
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {

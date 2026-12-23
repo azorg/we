@@ -218,11 +218,6 @@ type runResult struct {
 	Stderr string
 }
 
-func (r *runner) runIn(dir, stdin string, extra map[string]string, args ...string) runResult {
-	r.t.Helper()
-	return r.runRaw(dir, stdin, extra, args...)
-}
-
 func (r *runner) run(stdin string, args ...string) runResult {
 	r.t.Helper()
 	return r.runRaw(r.ws, stdin, nil, args...)
@@ -274,25 +269,6 @@ func (r *runner) writeWorkspace(rel, content string, mode os.FileMode) {
 	if err := os.WriteFile(path, []byte(content), mode); err != nil {
 		r.t.Fatal(err)
 	}
-}
-
-func (r *runner) writeAgent(rel, content string, mode os.FileMode) {
-	r.t.Helper()
-	path := filepath.Join(r.agent, filepath.FromSlash(rel))
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		r.t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(content), mode); err != nil {
-		r.t.Fatal(err)
-	}
-}
-
-func (r *runner) readFile(path string) (string, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return "", err
-	}
-	return string(data), nil
 }
 
 func runCase(t *testing.T, id string, fn func(r *runner) (string, error)) {
@@ -428,7 +404,5 @@ func anthropicProviderYAML(name, baseURL, keyEnv string, models ...string) strin
 	}
 	return b.String()
 }
-
-func formatPath(parts ...string) string { return filepath.Join(parts...) }
 
 // EOF: "harness_test.go"

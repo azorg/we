@@ -796,7 +796,7 @@ func validateExtensionFlagConflicts(res *extLoadResult, fs *flag.FlagSet, prog s
 	sort.Strings(names)
 	for _, name := range names {
 		if fs.Lookup(strings.TrimPrefix(name, "--")) != nil {
-			fmt.Fprintf(streams.Stderr, "%s: extension flag %s conflicts with a built-in flag; rename the extension flag or disable the extension\n", prog, name)
+			outWritef(streams.Stderr, "%s: extension flag %s conflicts with a built-in flag; rename the extension flag or disable the extension\n", prog, name)
 			return 2, false
 		}
 	}
@@ -816,11 +816,11 @@ func applyExtensionFlags(ctx context.Context, res *extLoadResult, fs *flag.FlagS
 	for _, fv := range deferred {
 		_, ok := res.flags[fv.Name]
 		if !ok {
-			fmt.Fprintf(streams.Stderr, "%s: flag provided but not defined: -%s (try --help)\n", prog, strings.TrimPrefix(fv.Name, "--"))
+			outWritef(streams.Stderr, "%s: flag provided but not defined: -%s (try --help)\n", prog, strings.TrimPrefix(fv.Name, "--"))
 			return 2, false
 		}
 		if fs != nil && fs.Lookup(strings.TrimPrefix(fv.Name, "--")) != nil {
-			fmt.Fprintf(streams.Stderr, "%s: extension flag %s conflicts with a built-in flag; use a different name or disable the extension\n", prog, fv.Name)
+			outWritef(streams.Stderr, "%s: extension flag %s conflicts with a built-in flag; use a different name or disable the extension\n", prog, fv.Name)
 			return 2, false
 		}
 	}
@@ -858,7 +858,7 @@ func applyExtensionFlags(ctx context.Context, res *extLoadResult, fs *flag.FlagS
 			res.host.flushEvents(ctx)
 		}
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "%s: extension flag %s failed: %v\n", prog, decl.Name, err)
+			outWritef(streams.Stderr, "%s: extension flag %s failed: %v\n", prog, decl.Name, err)
 			return 1, false
 		}
 	}
@@ -980,7 +980,7 @@ func printExtensionManifestHelp(w io.Writer, args []string) {
 		}
 		return flags[i].Name < flags[j].Name
 	})
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, "Extension flags:")
+	outWriteln(w)
+	outWriteln(w, "Extension flags:")
 	printHelpFlags(w, flags)
 }

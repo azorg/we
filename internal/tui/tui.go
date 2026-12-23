@@ -119,7 +119,6 @@ type session struct {
 	jumpRow               int
 	jumpCol               int
 	jumpWidth             int
-	pendingKeyAction      string
 	usage                 core.Usage
 	liveUsage             core.Usage
 	liveContext           int
@@ -370,7 +369,6 @@ func (app) Run(ctx context.Context, opts Options) error {
 	}
 	theme, ok := s.lookupTheme(lookupName)
 	if !ok {
-		lookupName = "dark"
 		theme, _ = s.lookupTheme("dark")
 		if !autoTheme {
 			themeName = "dark"
@@ -1757,18 +1755,6 @@ func (s *session) applyRedactionOptions(cfg config.Config) {
 	s.redaction.SetOptions(redactionOptionsForWorkspace(cfg, s.opts.WorkDir))
 }
 
-func splitSettingList(raw string) []string {
-	return config.SplitList(raw)
-}
-
-func parseRedactionTags(raw string) map[string]string {
-	return config.ParseRedactionTags(raw)
-}
-
-func formatRedactionTags(tags map[string]string) string {
-	return config.FormatRedactionTags(tags)
-}
-
 // tuiApprover implements core.Approver using the session input.
 type tuiApprover struct {
 	session *session
@@ -1790,8 +1776,8 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 	s.trustMenu = newApprovalTrustMenu(req)
 	defer func() { s.trustMenu = nil }()
 	for {
-		fmt.Fprintln(s.out, strings.Join(s.trustMenuLines(), "\n"))
-		fmt.Fprint(s.out, "approval> ")
+		uiOutWriteln(s.out, strings.Join(s.trustMenuLines(), "\n"))
+		uiOutWritestr(s.out, "approval> ")
 		line, err := s.lineReader.ReadString('\n')
 		if err != nil && line == "" {
 			return core.ApprovalDeny, err
@@ -1799,7 +1785,7 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 		line = strings.TrimSpace(line)
 		done, decision, output, close := s.handleTrustMenuKey(line)
 		if output != "" {
-			fmt.Fprintln(s.out, output)
+			uiOutWriteln(s.out, output)
 		}
 		if done {
 			return decision, nil
@@ -1839,7 +1825,7 @@ func (s *session) runLine(ctx context.Context) error {
 func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 	flush := func() {
 		for _, t := range s.transcript {
-			fmt.Fprintln(s.out, t)
+			uiOutWriteln(s.out, t)
 		}
 		s.transcript = nil
 		s.elements = nil

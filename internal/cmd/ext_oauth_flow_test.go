@@ -31,7 +31,7 @@ func TestHostOAuthBrowserPKCE(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/.well-known/oauth-authorization-server":
-			fmt.Fprintf(w, `{"authorization_endpoint":"%s/authorize","token_endpoint":"%s/token","registration_endpoint":"%s/register"}`, base, base, base)
+			_, _ = fmt.Fprintf(w, `{"authorization_endpoint":"%s/authorize","token_endpoint":"%s/token","registration_endpoint":"%s/register"}`, base, base, base)
 		case "/register":
 			var body map[string]any
 			_ = json.NewDecoder(r.Body).Decode(&body)
@@ -39,7 +39,7 @@ func TestHostOAuthBrowserPKCE(t *testing.T) {
 				http.Error(w, "bad registration", http.StatusBadRequest)
 				return
 			}
-			fmt.Fprint(w, `{"client_id":"dyn-client","client_secret":"sec"}`)
+			_, _ = fmt.Fprint(w, `{"client_id":"dyn-client","client_secret":"sec"}`)
 		case "/token":
 			_ = r.ParseForm()
 			form := map[string]string{}
@@ -62,7 +62,7 @@ func TestHostOAuthBrowserPKCE(t *testing.T) {
 				http.Error(w, "pkce mismatch", http.StatusBadRequest)
 				return
 			}
-			fmt.Fprint(w, `{"access_token":"tok-1","token_type":"Bearer","refresh_token":"ref-1","expires_in":3600,"hidden":"x"}`)
+			_, _ = fmt.Fprint(w, `{"access_token":"tok-1","token_type":"Bearer","refresh_token":"ref-1","expires_in":3600,"hidden":"x"}`)
 		default:
 			http.NotFound(w, r)
 		}
@@ -147,7 +147,7 @@ permissions:
 	if err != nil || resp.StatusCode != 200 {
 		t.Fatalf("callback = %v %v", resp, err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	tok := call(map[string]any{"op": "poll", "handle": handle})
 	if tok["access_token"] != "tok-1" || tok["refresh_token"] != "ref-1" || tok["token_type"] != "Bearer" || tok["hidden"] != nil {
 		t.Fatalf("token = %#v", tok)
@@ -184,7 +184,7 @@ permissions:
 	if err != nil || resp.StatusCode != 200 {
 		t.Fatalf("error callback = %v %v", resp, err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if denied := call(map[string]any{"op": "poll", "handle": handle3}); denied["error"] != "access_denied" {
 		t.Fatalf("denied = %#v", denied)
 	}

@@ -277,12 +277,12 @@ func readPackEntries(packPath string) (map[string][]byte, map[string]int64, erro
 	if err != nil {
 		return nil, nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	gz, err := gzip.NewReader(f)
 	if err != nil {
 		return nil, nil, fmt.Errorf("ext: invalid pack: %w", err)
 	}
-	defer gz.Close()
+	defer func() { _ = gz.Close() }()
 	tr := tar.NewReader(gz)
 	entries := map[string][]byte{}
 	modes := map[string]int64{}
@@ -301,7 +301,7 @@ func readPackEntries(packPath string) (map[string][]byte, map[string]int64, erro
 		if hdr.Typeflag == tar.TypeDir {
 			continue
 		}
-		if hdr.Typeflag != tar.TypeReg && hdr.Typeflag != tar.TypeRegA {
+		if hdr.Typeflag != tar.TypeReg && hdr.Typeflag != 0 {
 			return nil, nil, fmt.Errorf("ext: unsupported entry type in pack: %s", hdr.Name)
 		}
 		limit := int64(DefaultMaxPackEntryBytes)
@@ -459,7 +459,7 @@ func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, M
 	if err != nil {
 		return Info{}, Manifest{}, PackMeta{}, err
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 	for name, data := range entries {
 		if name == "MANIFEST.sha256" || name == "MANIFEST.sig" {
 			continue
@@ -496,7 +496,6 @@ func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, M
 	if err := os.Rename(tmpDir, final); err != nil {
 		return Info{}, Manifest{}, PackMeta{}, err
 	}
-	tmpDir = ""
 	return Info{Name: m.Name, Version: m.Version, Runtime: m.Runtime, Path: final, Valid: true, Entry: m.Entry}, m, meta, nil
 }
 

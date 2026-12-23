@@ -474,20 +474,6 @@ func defaultPath(value, fallback string) string {
 	return value
 }
 
-func truncateOutput(s string) string {
-	return truncateOutputLimit(s, DefaultMaxOutputBytes)
-}
-
-func truncateOutputLimit(s string, limit int) string {
-	if limit <= 0 {
-		limit = DefaultMaxOutputBytes
-	}
-	if len(s) > limit {
-		return s[:limit] + "\n...[truncated]"
-	}
-	return s
-}
-
 // limitedBuffer keeps at most limit bytes and discards the rest so huge
 // command output cannot exhaust memory.
 type limitedBuffer struct {

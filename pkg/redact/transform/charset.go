@@ -6,7 +6,6 @@ import (
 	"errors"
 	"sort"
 	"strings"
-	"unicode"
 )
 
 // runeRange is an inclusive range of runes.
@@ -33,10 +32,6 @@ func (s charSet) contains(r rune) bool {
 		}
 	}
 	return false
-}
-
-func (s charSet) size() int {
-	return s.count
 }
 
 // runes enumerates the set runes in sorted order.
@@ -179,23 +174,6 @@ var scriptRanges = []struct {
 	{0x30A0, 0x30FF}, // Katakana
 	{0x4E00, 0x9FFF}, // CJK Unified Ideographs
 	{0xAC00, 0xD7AF}, // Hangul Syllables
-}
-
-func fallbackLetter(r rune) rune {
-	for _, sc := range scriptRanges {
-		if r >= sc.lo && r <= sc.hi {
-			return sc.lo + rune(int(r)%int(sc.hi-sc.lo+1))
-		}
-	}
-	return r
-}
-
-func isASCIIAlpha(r rune) bool {
-	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
-}
-
-func isAnyLetter(r rune) bool {
-	return unicode.IsLetter(r)
 }
 
 // EOF: "charset.go"

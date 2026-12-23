@@ -627,7 +627,7 @@ func TestMCPWithClient(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartStdio: %v", err)
 	}
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	info, err := client.Initialize(ctx)
@@ -724,7 +724,8 @@ func TestCheckMapsDetectsDrift(t *testing.T) {
 		t.Fatalf("after refresh: drift = %v err=%v, want none", drift, err)
 	}
 	// RenderMaps is deterministic for the same index.
-	if RenderMaps(ind) != RenderMaps(ind) {
+	rendered := RenderMaps(ind)
+	if rendered != RenderMaps(ind) {
 		t.Error("RenderMaps is not deterministic")
 	}
 }

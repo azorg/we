@@ -22,7 +22,7 @@ func TestWSReadMessageAnswersPingAndReassemblesFragments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	port := ln.Addr().(*net.TCPAddr).Port
 	gotPong := make(chan string, 1)
 	gotText := make(chan string, 1)
@@ -31,7 +31,7 @@ func TestWSReadMessageAnswersPingAndReassemblesFragments(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		br := bufio.NewReader(conn)
 		req, err := http.ReadRequest(br)
 		if err != nil {
@@ -66,7 +66,7 @@ func TestWSReadMessageAnswersPingAndReassemblesFragments(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dialWS: %v", err)
 	}
-	defer c.close()
+	defer func() { _ = c.close() }()
 	msg, err := c.readMessage(ctx, 2*time.Second)
 	if err != nil || string(msg) != "hello world" {
 		t.Fatalf("readMessage = %q err=%v", msg, err)
@@ -97,14 +97,14 @@ func TestWSReadMessageRejectsMaskedServerFrame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	port := ln.Addr().(*net.TCPAddr).Port
 	go func() {
 		conn, err := ln.Accept()
 		if err != nil {
 			return
 		}
-		defer conn.Close()
+		defer func() { _ = conn.Close() }()
 		br := bufio.NewReader(conn)
 		req, err := http.ReadRequest(br)
 		if err != nil {
@@ -122,7 +122,7 @@ func TestWSReadMessageRejectsMaskedServerFrame(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dialWS: %v", err)
 	}
-	defer c.close()
+	defer func() { _ = c.close() }()
 	if _, err := c.readMessage(ctx, time.Second); err == nil || !errors.Is(err, ErrWSClosed) && !containsText(err.Error(), "must not be masked") {
 		t.Fatalf("readMessage error = %v", err)
 	}

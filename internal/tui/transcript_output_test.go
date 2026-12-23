@@ -3,6 +3,7 @@
 package tui
 
 import (
+	"context"
 	"os"
 	"strings"
 	"testing"
@@ -30,7 +31,7 @@ func renderTestScreen(t *testing.T, s *session, cols, rows int) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s.out = f
 	s.lastFrame = nil
 	s.renderRawAt(f, s.editBuffer, cols, rows)
@@ -94,7 +95,7 @@ func TestThinkingHistoryHeadHiddenAndCtrlT(t *testing.T) {
 		t.Fatalf("collapsed thinking leaked tail:\n%s", out)
 	}
 	s.bindings = LoadKeybindings("")
-	s.handleKeyName(nil, "ctrl+t", 0, nil)
+	s.handleKeyName(context.Background(), "ctrl+t", 0, nil)
 	out = renderTestScreen(t, s, 80, 24)
 	if !strings.Contains(out, "t6") {
 		t.Fatalf("Ctrl+T did not expand history thinking:\n%s", out)
@@ -110,7 +111,7 @@ func TestThinkingHistoryHeadHiddenAndCtrlT(t *testing.T) {
 		t.Fatalf("hidden thinking marker/body wrong:\n%s", out)
 	}
 	s2.bindings = LoadKeybindings("")
-	s2.handleKeyName(nil, "ctrl+t", 0, nil)
+	s2.handleKeyName(context.Background(), "ctrl+t", 0, nil)
 	out = renderTestScreen(t, s2, 80, 24)
 	if !strings.Contains(out, "secret-thought") {
 		t.Fatalf("Ctrl+T did not reveal hidden thinking:\n%s", out)
@@ -279,7 +280,7 @@ func TestRegularAppendOnlyFullHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s.out = f
 	s.renderRawAt(f, nil, 80, 24)
 	first, _ := os.ReadFile(f.Name())

@@ -328,7 +328,7 @@ func LoadFile(path string) (Library, error) {
 	if err != nil {
 		return Library{}, errors.New("detect: cannot open library file")
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(io.LimitReader(f, MaxLibraryBytes+1))
 	if err != nil {
 		return Library{}, errors.New("detect: cannot read library file")

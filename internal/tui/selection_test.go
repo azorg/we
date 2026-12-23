@@ -18,7 +18,7 @@ func TestPromptMarkersNavigationHalfPageAndSelection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	th, _ := LookupTheme("dark")
 	cfg := config.Default()
 	cfg.FullscreenCopyOnSelect = true
@@ -102,7 +102,7 @@ func TestSoftwareCursorAndScrollbarDrag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	th, _ := LookupTheme("dark")
 	cfg := config.Default()
 	cfg.ShowHardwareCursor = false

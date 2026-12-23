@@ -96,7 +96,7 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.BoolVar(&probeMCP, "probe-mcp", false, "start and probe configured stdio MCP servers")
 	fs.BoolVar(&strict, "strict", false, "exit 1 when warnings are present")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we doctor: %v\n", err)
+		outWritef(streams.Stderr, "we doctor: %v\n", err)
 		return 2
 	}
 	wd, _ := os.Getwd()
@@ -106,7 +106,7 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 		if asJSON {
 			_ = writeJSON(streams, map[string]any{"ok": false, "error": err.Error()})
 		}
-		fmt.Fprintf(streams.Stderr, "we doctor: %v\n", err)
+		outWritef(streams.Stderr, "we doctor: %v\n", err)
 		return 1
 	}
 	rep := doctorReport{
@@ -237,29 +237,29 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		return code
 	}
-	fmt.Fprintf(streams.Stdout, "we %s\n", rep.Version)
-	fmt.Fprintf(streams.Stdout, "platform: %s\n", rep.Platform)
+	outWritef(streams.Stdout, "we %s\n", rep.Version)
+	outWritef(streams.Stdout, "platform: %s\n", rep.Platform)
 	if rep.ConfigPath != "" {
-		fmt.Fprintf(streams.Stdout, "config: %s\n", rep.ConfigPath)
+		outWritef(streams.Stdout, "config: %s\n", rep.ConfigPath)
 	} else {
-		fmt.Fprintln(streams.Stdout, "config: none (zero-config defaults)")
+		outWriteln(streams.Stdout, "config: none (zero-config defaults)")
 	}
-	fmt.Fprintf(streams.Stdout, "agent-dir: %s\n", rep.AgentDir)
-	fmt.Fprintf(streams.Stdout, "permission-mode: %s\n", rep.Mode)
-	fmt.Fprintf(streams.Stdout, "theme: %s\n", rep.Theme)
-	fmt.Fprintf(streams.Stdout, "session-dir: %s\n", rep.SessionDir)
-	fmt.Fprintf(streams.Stdout, "extension-dir: %s\n", rep.ExtensionDir)
-	fmt.Fprintf(streams.Stdout, "extension-roots: %s\n", strings.Join(rep.ExtensionRoots, ", "))
-	fmt.Fprintf(streams.Stdout, "packages: %d\n", rep.Packages)
-	fmt.Fprintf(streams.Stdout, "extensions: enabled=%d disabled=%d\n", rep.ExtensionsEnabled, rep.ExtensionsDisabled)
-	fmt.Fprintf(streams.Stdout, "redaction: enabled=%v entities=%d allowlist=%d tags=%d\n",
+	outWritef(streams.Stdout, "agent-dir: %s\n", rep.AgentDir)
+	outWritef(streams.Stdout, "permission-mode: %s\n", rep.Mode)
+	outWritef(streams.Stdout, "theme: %s\n", rep.Theme)
+	outWritef(streams.Stdout, "session-dir: %s\n", rep.SessionDir)
+	outWritef(streams.Stdout, "extension-dir: %s\n", rep.ExtensionDir)
+	outWritef(streams.Stdout, "extension-roots: %s\n", strings.Join(rep.ExtensionRoots, ", "))
+	outWritef(streams.Stdout, "packages: %d\n", rep.Packages)
+	outWritef(streams.Stdout, "extensions: enabled=%d disabled=%d\n", rep.ExtensionsEnabled, rep.ExtensionsDisabled)
+	outWritef(streams.Stdout, "redaction: enabled=%v entities=%d allowlist=%d tags=%d\n",
 		rep.Redaction.Enabled, rep.Redaction.Entities, rep.Redaction.Allowlist, rep.Redaction.Tags)
-	fmt.Fprintf(streams.Stdout, "permissions: path=%s rules=%d\n", rep.Permissions.Path, rep.Permissions.Rules)
-	fmt.Fprintf(streams.Stdout, "sandbox: %s\n", rep.Sandbox)
-	fmt.Fprintf(streams.Stdout, "idx: cache=%s state=%s files=%d decls=%d docs=%d packages=%d\n",
+	outWritef(streams.Stdout, "permissions: path=%s rules=%d\n", rep.Permissions.Path, rep.Permissions.Rules)
+	outWritef(streams.Stdout, "sandbox: %s\n", rep.Sandbox)
+	outWritef(streams.Stdout, "idx: cache=%s state=%s files=%d decls=%d docs=%d packages=%d\n",
 		rep.Idx.Cache, rep.Idx.State, rep.Idx.Files, rep.Idx.Decls, rep.Idx.Docs, rep.Idx.Packages)
 	if len(rep.MCP) > 0 {
-		fmt.Fprintln(streams.Stdout, "mcp:")
+		outWriteln(streams.Stdout, "mcp:")
 		for _, m := range rep.MCP {
 			probe := ""
 			if m.Probe != "" {
@@ -268,21 +268,21 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 			if m.Tools > 0 {
 				probe += fmt.Sprintf(" tools=%d", m.Tools)
 			}
-			fmt.Fprintf(streams.Stdout, "  %s transport=%s enabled=%v status=%s%s\n",
+			outWritef(streams.Stdout, "  %s transport=%s enabled=%v status=%s%s\n",
 				m.Name, m.Transport, m.Enabled, m.Status, probe)
 		}
 	}
-	fmt.Fprintln(streams.Stdout, "providers:")
+	outWriteln(streams.Stdout, "providers:")
 	for _, p := range rep.Providers {
 		probe := ""
 		if p.ProbeOK != nil {
 			probe = fmt.Sprintf(" probe=%v(%s)", *p.ProbeOK, p.Probe)
 		}
-		fmt.Fprintf(streams.Stdout, "  %s api=%s base-url=%s models=%d credential=%v%s\n",
+		outWritef(streams.Stdout, "  %s api=%s base-url=%s models=%d credential=%v%s\n",
 			p.Name, p.API, p.BaseURL, p.Models, p.Credential, probe)
 	}
 	for _, w := range rep.Warnings {
-		fmt.Fprintf(streams.Stderr, "warning: %s\n", w)
+		outWritef(streams.Stderr, "warning: %s\n", w)
 	}
 	if strict && len(rep.Warnings) > 0 {
 		return 1
@@ -313,7 +313,7 @@ func probeEndpoint(ctx context.Context, base string) (bool, string) {
 	if err != nil {
 		return false, "unreachable"
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= DefaultProbeServerErrorMin {
 		return false, fmt.Sprintf("HTTP %d", resp.StatusCode)
 	}
@@ -327,7 +327,7 @@ func probeMCPServer(ctx context.Context, entry doctorMCP, srv mcp.Server) doctor
 		entry.Probe = "start failed"
 		return entry
 	}
-	defer client.Close()
+	defer func() { _ = client.Close() }()
 	pctx, cancel := context.WithTimeout(ctx, DefaultMCPProbeTimeout)
 	defer cancel()
 	if _, err := client.Initialize(pctx); err != nil {

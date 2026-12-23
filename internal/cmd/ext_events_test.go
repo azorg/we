@@ -92,7 +92,7 @@ func TestRunExtensionEventsCoverage(t *testing.T) {
 	writeEventExt(t, agentDir, "evtext", "events.json", "")
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -175,7 +175,7 @@ func TestRunSubagentExtensionEvents(t *testing.T) {
 	}
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 
 	var mu sync.Mutex
 	parentCalls := 0
@@ -249,7 +249,7 @@ end
 `)
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++
@@ -278,7 +278,7 @@ func TestTUIEventsUserBashAndSession(t *testing.T) {
 	writeEventExt(t, agentDir, "tuievents", "tuievents.json", "")
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	var out, errOut strings.Builder
 	code := Main([]string{"we", "tui", "--no-mcp", "--session-dir", sessionDir, "--session-id", "tui-evt-1"},
 		IO{Stdin: strings.NewReader("/name chat\n!echo hi\n/compact\n/quit\n"), Stdout: &out, Stderr: &errOut})

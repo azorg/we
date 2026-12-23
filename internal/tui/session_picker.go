@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/azorg/we/internal/llm"
 	sessionpkg "github.com/azorg/we/internal/session"
 )
 
@@ -435,8 +434,5 @@ func (s *session) sessionPickerPanelLines(cols, rows int) []string {
 	}
 	return lines
 }
-
-// sessionMessageText returns message text preview used in tree labels.
-func sessionMessageText(m llm.Message) string { return messageTreePreview(m) }
 
 // EOF: "session_picker.go"

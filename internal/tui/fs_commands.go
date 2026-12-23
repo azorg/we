@@ -76,7 +76,7 @@ func (s *session) handleCD(args []string) string {
 	if len(args) == 1 {
 		raw = args[0]
 	}
-	expanded := raw
+	var expanded string
 	if raw == "" {
 		home, err := os.UserHomeDir()
 		if err != nil || strings.TrimSpace(home) == "" {

@@ -3,7 +3,6 @@
 package cmd
 
 import (
-	"fmt"
 	"path/filepath"
 	"strings"
 
@@ -20,7 +19,7 @@ func printWarnings(streams IO, prog string, warnings []string) {
 			continue
 		}
 		seen[w] = true
-		fmt.Fprintf(streams.Stderr, "%s: %s\n", prog, w)
+		outWritef(streams.Stderr, "%s: %s\n", prog, w)
 	}
 }
 

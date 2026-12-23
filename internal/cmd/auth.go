@@ -120,7 +120,7 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 		return code
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we auth <status|set|login|logout|check|print-api-key|print-bearer-token> [options]")
+		outWriteln(streams.Stderr, "usage: we auth <status|set|login|logout|check|print-api-key|print-bearer-token> [options]")
 		return 2
 	}
 	sub := args[0]
@@ -134,11 +134,11 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 	fs.BoolVar(&stdinKey, "api-key-stdin", false, "read API key from stdin")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args[1:]); err != nil {
-		fmt.Fprintf(streams.Stderr, "we auth %s: %v\n", sub, err)
+		outWritef(streams.Stderr, "we auth %s: %v\n", sub, err)
 		return 2
 	}
 	if len(fs.Args()) > 0 {
-		fmt.Fprintf(streams.Stderr, "we auth %s: unexpected argument %q\n", sub, fs.Args()[0])
+		outWritef(streams.Stderr, "we auth %s: unexpected argument %q\n", sub, fs.Args()[0])
 		return 2
 	}
 	dir := config.DefaultDir()
@@ -149,14 +149,14 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 		}
 	})
 	if provider == "" && sub != "check" {
-		fmt.Fprintf(streams.Stderr, "we auth %s: --provider is required\n", sub)
+		outWritef(streams.Stderr, "we auth %s: --provider is required\n", sub)
 		return 2
 	}
 	switch sub {
 	case "status":
 		cfg, err := config.Load("")
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we auth status: %v\n", err)
+			outWritef(streams.Stderr, "we auth status: %v\n", err)
 			return 1
 		}
 		if info, ok := authLookupProvider(cfg, provider); ok {
@@ -164,15 +164,15 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 			if asJSON {
 				return writeJSON(streams, row)
 			}
-			fmt.Fprintf(streams.Stdout, "provider: %s\n", row.Provider)
-			fmt.Fprintf(streams.Stdout, "env: %s\n", yesNo(row.Env))
-			fmt.Fprintf(streams.Stdout, "stored: %s\n", yesNo(row.Stored))
-			fmt.Fprintf(streams.Stdout, "credential: %s\n", yesNo(row.Credential))
+			outWritef(streams.Stdout, "provider: %s\n", row.Provider)
+			outWritef(streams.Stdout, "env: %s\n", yesNo(row.Env))
+			outWritef(streams.Stdout, "stored: %s\n", yesNo(row.Stored))
+			outWritef(streams.Stdout, "credential: %s\n", yesNo(row.Credential))
 			return 0
 		}
 		stored, err := config.HasAPIKey(dir, provider)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we auth status: %v\n", err)
+			outWritef(streams.Stderr, "we auth status: %v\n", err)
 			return 1
 		}
 		envSet := false
@@ -184,9 +184,9 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 		if asJSON {
 			return writeJSON(streams, map[string]any{"provider": provider, "env": envSet, "stored": stored})
 		}
-		fmt.Fprintf(streams.Stdout, "provider: %s\n", provider)
-		fmt.Fprintf(streams.Stdout, "env: %s\n", yesNo(envSet))
-		fmt.Fprintf(streams.Stdout, "stored: %s\n", yesNo(stored))
+		outWritef(streams.Stdout, "provider: %s\n", provider)
+		outWritef(streams.Stdout, "env: %s\n", yesNo(envSet))
+		outWritef(streams.Stdout, "stored: %s\n", yesNo(stored))
 		return 0
 	case "set", "login":
 		key := apiKey
@@ -196,7 +196,7 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 				prompted = true
 				k, err := cliui.ReadSecret(f, streams.Stderr, fmt.Sprintf("API key for %s (input hidden): ", provider))
 				if err != nil {
-					fmt.Fprintf(streams.Stderr, "we auth %s: read secret: %v\n", sub, err)
+					outWritef(streams.Stderr, "we auth %s: read secret: %v\n", sub, err)
 					return 1
 				}
 				key = k
@@ -205,33 +205,33 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 		if !prompted && (stdinKey || key == "") {
 			data, err := io.ReadAll(streams.Stdin)
 			if err != nil {
-				fmt.Fprintf(streams.Stderr, "we auth %s: read stdin: %v\n", sub, err)
+				outWritef(streams.Stderr, "we auth %s: read stdin: %v\n", sub, err)
 				return 1
 			}
 			key = strings.TrimSpace(string(data))
 		}
 		if key == "" {
-			fmt.Fprintf(streams.Stderr, "we auth %s: empty API key (use --api-key-stdin or --api-key)\n", sub)
+			outWritef(streams.Stderr, "we auth %s: empty API key (use --api-key-stdin or --api-key)\n", sub)
 			return 2
 		}
 		if err := config.SaveAPIKey(dir, provider, key); err != nil {
-			fmt.Fprintf(streams.Stderr, "we auth %s: %v\n", sub, err)
+			outWritef(streams.Stderr, "we auth %s: %v\n", sub, err)
 			return 1
 		}
 		if asJSON {
 			return writeJSON(streams, map[string]any{"provider": provider, "saved": true})
 		}
-		fmt.Fprintf(streams.Stdout, "auth: saved credentials for %s\n", provider)
+		outWritef(streams.Stdout, "auth: saved credentials for %s\n", provider)
 		return 0
 	case "logout":
 		if err := config.DeleteAPIKey(dir, provider); err != nil {
-			fmt.Fprintf(streams.Stderr, "we auth logout: %v\n", err)
+			outWritef(streams.Stderr, "we auth logout: %v\n", err)
 			return 1
 		}
 		if asJSON {
 			return writeJSON(streams, map[string]any{"provider": provider, "removed": true})
 		}
-		fmt.Fprintf(streams.Stdout, "auth: removed credentials for %s\n", provider)
+		outWritef(streams.Stdout, "auth: removed credentials for %s\n", provider)
 		return 0
 	case "check":
 		cfg, err := config.Load("")
@@ -239,7 +239,7 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 			if asJSON {
 				_ = writeJSON(streams, map[string]any{"ok": false, "error": err.Error()})
 			}
-			fmt.Fprintf(streams.Stderr, "we auth check: %v\n", err)
+			outWritef(streams.Stderr, "we auth check: %v\n", err)
 			return 1
 		}
 		infos := cfg.ListProviders()
@@ -249,7 +249,7 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 				if asJSON {
 					_ = writeJSON(streams, map[string]any{"ok": false, "error": fmt.Sprintf("unknown provider %q", provider)})
 				}
-				fmt.Fprintf(streams.Stderr, "we auth check: unknown provider %q\n", provider)
+				outWritef(streams.Stderr, "we auth check: unknown provider %q\n", provider)
 				return 1
 			}
 			infos = []config.ProviderInfo{info}
@@ -269,14 +269,14 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 			}
 		} else {
 			if len(rows) == 0 {
-				fmt.Fprintln(streams.Stdout, "no providers configured")
+				outWriteln(streams.Stdout, "no providers configured")
 			}
 			for _, row := range rows {
-				fmt.Fprintf(streams.Stdout, "%s\tapi=%s\tcredential=%v\trequired=%v\tenv=%v\tstored=%v\n",
+				outWritef(streams.Stdout, "%s\tapi=%s\tcredential=%v\trequired=%v\tenv=%v\tstored=%v\n",
 					row.Provider, row.API, row.Credential, row.Required, row.Env, row.Stored)
 			}
 			if !okAll {
-				fmt.Fprintln(streams.Stderr, "auth check: one or more required provider credentials are missing")
+				outWriteln(streams.Stderr, "auth check: one or more required provider credentials are missing")
 			}
 		}
 		if !okAll {
@@ -286,17 +286,17 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 	case "print-api-key", "print-bearer-token":
 		key, err := effectiveCredential(dir, provider)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we auth %s: %v\n", sub, err)
+			outWritef(streams.Stderr, "we auth %s: %v\n", sub, err)
 			return 1
 		}
 		if strings.TrimSpace(key) == "" {
-			fmt.Fprintf(streams.Stderr, "we auth %s: no credential configured for %s\n", sub, provider)
+			outWritef(streams.Stderr, "we auth %s: no credential configured for %s\n", sub, provider)
 			return 1
 		}
-		fmt.Fprintln(streams.Stdout, strings.TrimSpace(key))
+		outWriteln(streams.Stdout, strings.TrimSpace(key))
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we auth: unknown subcommand %q\n", sub)
+		outWritef(streams.Stderr, "we auth: unknown subcommand %q\n", sub)
 		return 2
 	}
 }

@@ -215,7 +215,7 @@ func TestRunRedactionAskOperationalContextAndAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rec.Close()
+	defer func() { _ = rec.Close() }()
 	engine2 := askTestEngine()
 	capture2 := captureClient{next: func(int, llm.Request) *llm.Response {
 		return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}

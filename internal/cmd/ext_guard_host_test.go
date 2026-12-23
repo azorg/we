@@ -223,10 +223,10 @@ func TestGuardBlocksRealToolCallsInRun(t *testing.T) {
 				mu.Unlock()
 				w.Header().Set("Content-Type", "application/json")
 				if call == 1 {
-					fmt.Fprintf(w, `{"id":"m1","type":"message","role":"assistant","content":[{"type":"tool_use","id":"c1","name":%q,"input":%s}],"stop_reason":"tool_use"}`, tc.tool, tc.input)
+					_, _ = fmt.Fprintf(w, `{"id":"m1","type":"message","role":"assistant","content":[{"type":"tool_use","id":"c1","name":%q,"input":%s}],"stop_reason":"tool_use"}`, tc.tool, tc.input)
 					return
 				}
-				fmt.Fprint(w, `{"id":"m2","type":"message","role":"assistant","content":[{"type":"text","text":"done"}],"stop_reason":"end_turn"}`)
+				_, _ = fmt.Fprint(w, `{"id":"m2","type":"message","role":"assistant","content":[{"type":"text","text":"done"}],"stop_reason":"end_turn"}`)
 			}))
 			defer srv.Close()
 

@@ -239,7 +239,7 @@ func TestRawRenderShowsCursorAtEditor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	cfg := config.Default()
 	cfg.ShowHardwareCursor = true
@@ -292,7 +292,7 @@ func TestRenderRawAdaptsToResize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	cfg := config.Default()
 	cfg.ShowHardwareCursor = true
@@ -353,7 +353,7 @@ func TestRawRenderMultilineEditor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}}
@@ -541,7 +541,7 @@ func TestRawRenderWrapsLongLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	long := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-ENDMARKER"
 	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
@@ -665,7 +665,7 @@ func TestRawRenderPickerDoesNotChangeEditorCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	s := &session{
 		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
@@ -1114,7 +1114,7 @@ func TestRawRenderStreamingPreview(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	s := &session{
 		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
@@ -1139,7 +1139,7 @@ func TestPiLayoutScrollbarAndRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	cfg := config.Default()
 	cfg.ShowHardwareCursor = true
@@ -1285,7 +1285,7 @@ func TestFooterHomeTildeAndPiTheme(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		th := theme
 		s := &session{
 			out: f, mode: core.PermissionChat, modelRef: "m", themeName: "pi", theme: th,
@@ -1412,7 +1412,7 @@ func TestWelcomeVersionHighlight(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s := &session{
 		rawMode:    true,
 		colors:     true,
@@ -1445,7 +1445,7 @@ func TestWelcomeVersionHighlightWithScrollbar(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	transcript := startupWelcomeLines(false)
 	for i := 0; i < 40; i++ {
 		transcript = append(transcript, fmt.Sprintf("transcript line %02d", i))
@@ -1493,7 +1493,7 @@ func TestFooterCostFormatting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	noTariff := &session{out: f, mode: core.PermissionChat, modelRef: "p/m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
@@ -1782,7 +1782,7 @@ func TestTrustMenuAndPromptHotkeysHighlightedByTheme(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		ss := &session{
 			out: f, rawMode: true, colors: true, mode: core.PermissionChat, modelRef: "m",
 			themeName: "hotkeys", theme: th, redaction: redact.NewDefault(),
@@ -1887,7 +1887,7 @@ func TestApprovalDirectoryKeyMappingAndLabel(t *testing.T) {
 		}
 	}
 	f, _ := os.CreateTemp(t.TempDir(), "render-*")
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
@@ -2022,7 +2022,7 @@ func TestJumpToLatestIndicatorMouseClick(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	cfg := config.Default()
 	cfg.ShowHardwareCursor = true
@@ -2069,7 +2069,7 @@ func TestScrollbarModes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	cfg := config.Default()
 	cfg.ShowHardwareCursor = true
@@ -2212,7 +2212,7 @@ func TestWorkingStatusShowsCurrentIterationCounters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	s := &session{
 		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
@@ -2267,7 +2267,7 @@ func TestCompactLayout40x10(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	cfg := config.Default()
 	cfg.ShowHardwareCursor = true

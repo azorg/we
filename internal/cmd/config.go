@@ -5,7 +5,6 @@ package cmd
 import (
 	"context"
 	"flag"
-	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -49,7 +48,7 @@ func (configApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	if len(args) == 0 {
 		if !streamIsTerminal(streams) {
-			fmt.Fprintln(streams.Stderr, "we config: interactive menu requires a TTY; use: we config <path> [<value>], we config unset <path>, we config <show|validate|reload> or we config <init|path|migrate|edit|reset>")
+			outWriteln(streams.Stderr, "we config: interactive menu requires a TTY; use: we config <path> [<value>], we config unset <path>, we config <show|validate|reload> or we config <init|path|migrate|edit|reset>")
 			return 2
 		}
 		return runConfigTreeInteractive(streams, config.NewService(dir), config.BranchConfig)
@@ -59,12 +58,12 @@ func (configApp) Run(ctx context.Context, streams IO, args []string) int {
 	if strings.HasPrefix(args[0], "-") {
 		rest, path, noComments, ferr := extractCommonConfigFlags(args)
 		if ferr != nil {
-			fmt.Fprintf(streams.Stderr, "we config: %v\n", ferr)
+			outWritef(streams.Stderr, "we config: %v\n", ferr)
 			return 2
 		}
 		if len(rest) == 0 {
 			if !streamIsTerminal(streams) {
-				fmt.Fprintln(streams.Stderr, "we config: interactive menu requires a TTY; use: we config --path FILE <path> [<value>] or we config <show|validate|reload>")
+				outWriteln(streams.Stderr, "we config: interactive menu requires a TTY; use: we config --path FILE <path> [<value>] or we config <show|validate|reload>")
 				return 2
 			}
 			return runConfigTreeInteractive(streams, newConfigService(path, noComments), config.BranchConfig)
@@ -74,33 +73,33 @@ func (configApp) Run(ctx context.Context, streams IO, args []string) int {
 	sub := menu.NormalizeToken(args[0])
 	lower := strings.ToLower(sub)
 	if hint, ok := retiredBranchHints[lower]; ok {
-		fmt.Fprintf(streams.Stderr, "we config %s: the config branch was removed (ADR-0034); use: %s ...\n", sub, hint)
+		outWritef(streams.Stderr, "we config %s: the config branch was removed (ADR-0034); use: %s ...\n", sub, hint)
 		return 2
 	}
 	if hint, ok := legacyConfigSubcommands[lower]; ok {
-		fmt.Fprintf(streams.Stderr, "we config %s: command removed; use: %s\n", sub, hint)
+		outWritef(streams.Stderr, "we config %s: command removed; use: %s\n", sub, hint)
 		return 2
 	}
 	app := fileCommandApp{spec: fileCommandSpec{name: "config", branch: config.BranchConfig}}
 	switch lower {
 	case "get", "set":
-		fmt.Fprintf(streams.Stderr, "we config %s: the %s verb is not supported (ADR-0034); use: we config <path> (read), we config <path> <value> (write), we config unset <path> (reset)\n", sub, lower)
+		outWritef(streams.Stderr, "we config %s: the %s verb is not supported (ADR-0034); use: we config <path> (read), we config <path> <value> (write), we config unset <path> (reset)\n", sub, lower)
 		return 2
 	case "unset":
 		rest, path, noComments, err := extractCommonConfigFlags(args[1:])
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we config unset: %v\n", err)
+			outWritef(streams.Stderr, "we config unset: %v\n", err)
 			return 2
 		}
 		return app.unset(streams, rest, path, noComments)
 	case config.BranchConfig:
-		fmt.Fprintln(streams.Stderr, "we config config: the branch spelling was removed (ADR-0034); use: we config <path> [<value>] or we config <show|validate|reload>")
+		outWriteln(streams.Stderr, "we config config: the branch spelling was removed (ADR-0034); use: we config <path> [<value>] or we config <show|validate|reload>")
 		return 2
 	}
 	if !configHostOps[lower] {
 		rest, path, noComments, err := extractCommonConfigFlags(args)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we config: %v\n", err)
+			outWritef(streams.Stderr, "we config: %v\n", err)
 			return 2
 		}
 		if ctx == nil {
@@ -117,7 +116,7 @@ func (configApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
 	fs.BoolVar(&backup, "backup", false, "keep previous file as <file>.bak (migrate)")
 	if err := fs.Parse(args[1:]); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config %s: %v\n", sub, err)
+		outWritef(streams.Stderr, "we config %s: %v\n", sub, err)
 		return 2
 	}
 	switch sub {
@@ -130,7 +129,7 @@ func (configApp) Run(ctx context.Context, streams IO, args []string) int {
 	case "edit":
 		return runConfigEdit(streams, args[1:])
 	case "path":
-		fmt.Fprintln(streams.Stdout, config.DefaultPath(dir))
+		outWriteln(streams.Stdout, config.DefaultPath(dir))
 		return 0
 	case "init":
 		if path == "" {
@@ -141,37 +140,37 @@ func (configApp) Run(ctx context.Context, streams IO, args []string) int {
 			}
 		}
 		if err := config.Save(path, config.Default(), noComments); err != nil {
-			fmt.Fprintf(streams.Stderr, "we config init: %v\n", err)
+			outWritef(streams.Stderr, "we config init: %v\n", err)
 			return 1
 		}
-		fmt.Fprintf(streams.Stdout, "config written: %s\n", path)
+		outWritef(streams.Stdout, "config written: %s\n", path)
 		return 0
 	case "migrate":
 		if path == "" {
 			path = config.DefaultPath(dir)
 		}
 		if err := config.Migrate(path, backup, noComments); err != nil {
-			fmt.Fprintf(streams.Stderr, "we config migrate: %v\n", err)
+			outWritef(streams.Stderr, "we config migrate: %v\n", err)
 			return 1
 		}
-		fmt.Fprintf(streams.Stdout, "config updated: %s\n", path)
+		outWritef(streams.Stdout, "config updated: %s\n", path)
 		return 0
 	case "reset":
 		removed, err := config.Reset(dir)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we config reset: %v\n", err)
+			outWritef(streams.Stderr, "we config reset: %v\n", err)
 			return 1
 		}
 		if len(removed) == 0 {
-			fmt.Fprintln(streams.Stdout, "config reset: no config files")
+			outWriteln(streams.Stdout, "config reset: no config files")
 			return 0
 		}
 		for _, p := range removed {
-			fmt.Fprintf(streams.Stdout, "removed: %s\n", p)
+			outWritef(streams.Stdout, "removed: %s\n", p)
 		}
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we config: unknown command %q (operations: show, validate, reload, edit, init, path, migrate, reset; or: we config <path> [<value>])\n", sub)
+		outWritef(streams.Stderr, "we config: unknown command %q (operations: show, validate, reload, edit, init, path, migrate, reset; or: we config <path> [<value>])\n", sub)
 		return 2
 	}
 }
@@ -187,12 +186,12 @@ func runConfigShow(streams IO, args []string) int {
 	fs.StringVar(&format, "format", "", "format: yaml|json")
 	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config show: %v\n", err)
+		outWritef(streams.Stderr, "we config show: %v\n", err)
 		return 2
 	}
 	rest := fs.Args()
 	if len(rest) > 1 {
-		fmt.Fprintf(streams.Stderr, "we config show: unexpected argument %q\n", rest[1])
+		outWritef(streams.Stderr, "we config show: unexpected argument %q\n", rest[1])
 		return 2
 	}
 	if len(rest) == 1 {
@@ -210,7 +209,7 @@ func runConfigShow(streams IO, args []string) int {
 			}
 		} else {
 			if path != "" {
-				fmt.Fprintf(streams.Stderr, "we config show: unexpected argument %q\n", arg)
+				outWritef(streams.Stderr, "we config show: unexpected argument %q\n", arg)
 				return 2
 			}
 			path = arg
@@ -243,7 +242,7 @@ func runConfigShowFull(streams IO, path, format string, noComments bool) int {
 	wd, _ := os.Getwd()
 	cfg, err := config.LoadWorkspace(path, wd, path == "" && projectTrusted(wd))
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config show: %v\n", err)
+		outWritef(streams.Stderr, "we config show: %v\n", err)
 		return 1
 	}
 	f := format
@@ -256,14 +255,14 @@ func runConfigShowFull(streams IO, path, format string, noComments bool) int {
 	}
 	data, err := config.Render(cfg, f, noComments)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config show: %v\n", err)
+		outWritef(streams.Stderr, "we config show: %v\n", err)
 		return 1
 	}
 	for _, warning := range cfg.Warnings {
-		fmt.Fprintf(streams.Stderr, "we config show: warning: %s\n", warning)
+		outWritef(streams.Stderr, "we config show: warning: %s\n", warning)
 	}
 	if _, err := streams.Stdout.Write(data); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config show: %v\n", err)
+		outWritef(streams.Stderr, "we config show: %v\n", err)
 		return 1
 	}
 	return 0
@@ -290,27 +289,27 @@ func runConfigShowTarget(streams IO, token, path, format string, noComments bool
 		}
 		out, err := src.RunActionArgs(op, opArgs)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we config show %s: %v\n", branch, err)
+			outWritef(streams.Stderr, "we config show %s: %v\n", branch, err)
 			return 1
 		}
-		fmt.Fprintln(streams.Stdout, out)
+		outWriteln(streams.Stdout, out)
 		return 0
 	}
 	canonical, sensitive, err := validateConfigPath(src, token)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config show: %v\n", err)
+		outWritef(streams.Stderr, "we config show: %v\n", err)
 		return 2
 	}
 	if sensitive && !isProxyConfigPath(canonical) {
-		fmt.Fprintln(streams.Stdout, config.WizardMaskedSecret)
+		outWriteln(streams.Stdout, config.WizardMaskedSecret)
 		return 0
 	}
 	value, err := src.Get(canonical)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config show: %v\n", err)
+		outWritef(streams.Stderr, "we config show: %v\n", err)
 		return 1
 	}
-	fmt.Fprintln(streams.Stdout, value)
+	outWriteln(streams.Stdout, value)
 	return 0
 }
 
@@ -321,12 +320,12 @@ func runConfigValidate(streams IO, args []string) int {
 	var path string
 	fs.StringVar(&path, "path", "", "config file path")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config validate: %v\n", err)
+		outWritef(streams.Stderr, "we config validate: %v\n", err)
 		return 2
 	}
 	rest := fs.Args()
 	if len(rest) > 1 {
-		fmt.Fprintf(streams.Stderr, "we config validate: unexpected argument %q\n", rest[1])
+		outWritef(streams.Stderr, "we config validate: unexpected argument %q\n", rest[1])
 		return 2
 	}
 	if len(rest) == 1 {
@@ -346,27 +345,27 @@ func runConfigValidate(streams IO, args []string) int {
 						op = lower + ":status"
 					}
 					if _, err := src.RunAction(op); err != nil {
-						fmt.Fprintf(streams.Stderr, "we config validate %s: %v\n", lower, err)
+						outWritef(streams.Stderr, "we config validate %s: %v\n", lower, err)
 						return 1
 					}
-					fmt.Fprintf(streams.Stdout, "config: ok (%s)\n", lower)
+					outWritef(streams.Stdout, "config: ok (%s)\n", lower)
 					return 0
 				}
 			}
 			canonical, _, err := validateConfigPath(src, lower)
 			if err != nil {
-				fmt.Fprintf(streams.Stderr, "we config validate: %v\n", err)
+				outWritef(streams.Stderr, "we config validate: %v\n", err)
 				return 2
 			}
 			if _, err := src.Get(canonical); err != nil {
-				fmt.Fprintf(streams.Stderr, "we config validate: %v\n", err)
+				outWritef(streams.Stderr, "we config validate: %v\n", err)
 				return 1
 			}
-			fmt.Fprintf(streams.Stdout, "config: ok (%s)\n", canonical)
+			outWritef(streams.Stdout, "config: ok (%s)\n", canonical)
 			return 0
 		}
 		if path != "" {
-			fmt.Fprintf(streams.Stderr, "we config validate: unexpected argument %q\n", arg)
+			outWritef(streams.Stderr, "we config validate: unexpected argument %q\n", arg)
 			return 2
 		}
 		path = arg
@@ -378,13 +377,13 @@ func validateConfigFiles(streams IO, path, cmd string) int {
 	wd, _ := os.Getwd()
 	cfg, err := config.LoadWorkspace(path, wd, path == "" && projectTrusted(wd))
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "%s: %v\n", cmd, err)
+		outWritef(streams.Stderr, "%s: %v\n", cmd, err)
 		return 1
 	}
 	for _, warning := range cfg.Warnings {
-		fmt.Fprintf(streams.Stderr, "%s: warning: %s\n", cmd, warning)
+		outWritef(streams.Stderr, "%s: warning: %s\n", cmd, warning)
 	}
-	fmt.Fprintln(streams.Stdout, "config: ok")
+	outWriteln(streams.Stdout, "config: ok")
 	return 0
 }
 
@@ -396,20 +395,20 @@ func runConfigReload(streams IO, args []string) int {
 	fs.StringVar(&path, "path", "", "config file path")
 	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config reload: %v\n", err)
+		outWritef(streams.Stderr, "we config reload: %v\n", err)
 		return 2
 	}
 	if len(fs.Args()) > 0 {
-		fmt.Fprintf(streams.Stderr, "we config reload: unexpected argument %q\n", fs.Args()[0])
+		outWritef(streams.Stderr, "we config reload: unexpected argument %q\n", fs.Args()[0])
 		return 2
 	}
 	src := config.NewMenuSource(newConfigService(path, noComments))
 	out, err := src.RunAction("config:reload")
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config reload: %v\n", err)
+		outWritef(streams.Stderr, "we config reload: %v\n", err)
 		return 1
 	}
-	fmt.Fprintln(streams.Stdout, out)
+	outWriteln(streams.Stdout, out)
 	return 0
 }
 
@@ -422,12 +421,12 @@ func runConfigEdit(streams IO, args []string) int {
 	var path string
 	fs.StringVar(&path, "path", "", "config file path")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config edit: %v\n", err)
+		outWritef(streams.Stderr, "we config edit: %v\n", err)
 		return 2
 	}
 	if len(fs.Args()) > 0 {
 		if path != "" {
-			fmt.Fprintf(streams.Stderr, "we config edit: unexpected argument %q\n", fs.Args()[0])
+			outWritef(streams.Stderr, "we config edit: unexpected argument %q\n", fs.Args()[0])
 			return 2
 		}
 		path = fs.Args()[0]
@@ -437,10 +436,10 @@ func runConfigEdit(streams IO, args []string) int {
 	}
 	if _, err := os.Stat(path); err != nil {
 		if os.IsNotExist(err) {
-			fmt.Fprintf(streams.Stderr, "we config edit: config file not found: %s (run we config init)\n", path)
+			outWritef(streams.Stderr, "we config edit: config file not found: %s (run we config init)\n", path)
 			return 1
 		}
-		fmt.Fprintf(streams.Stderr, "we config edit: %v\n", err)
+		outWritef(streams.Stderr, "we config edit: %v\n", err)
 		return 1
 	}
 	editor := strings.TrimSpace(os.Getenv("VISUAL"))
@@ -452,7 +451,7 @@ func runConfigEdit(streams IO, args []string) int {
 	}
 	parts := strings.Fields(editor)
 	if len(parts) == 0 {
-		fmt.Fprintln(streams.Stderr, "we config edit: empty editor command")
+		outWriteln(streams.Stderr, "we config edit: empty editor command")
 		return 1
 	}
 	cmd := exec.CommandContext(context.Background(), parts[0], append(parts[1:], path)...)
@@ -460,14 +459,14 @@ func runConfigEdit(streams IO, args []string) int {
 	cmd.Stdout = streams.Stdout
 	cmd.Stderr = streams.Stderr
 	if err := cmd.Run(); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config edit: editor failed: %v\n", err)
+		outWritef(streams.Stderr, "we config edit: editor failed: %v\n", err)
 		return 1
 	}
 	if _, err := config.LoadFile(path); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config edit: validation failed: %v\n", err)
+		outWritef(streams.Stderr, "we config edit: validation failed: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "config valid: %s\n", path)
+	outWritef(streams.Stdout, "config valid: %s\n", path)
 	return 0
 }
 
@@ -526,7 +525,7 @@ func handleConfigFlags(streams IO, args []string) (bool, int) {
 			sawFlag = true
 		case a == "--agent-dir":
 			if i+1 >= len(args) {
-				fmt.Fprintln(streams.Stderr, "we: --agent-dir requires a directory")
+				outWriteln(streams.Stderr, "we: --agent-dir requires a directory")
 				return true, 2
 			}
 			i++
@@ -549,14 +548,14 @@ func handleConfigFlags(streams IO, args []string) (bool, int) {
 	}
 	if action == "" {
 		if unsupported != "" {
-			fmt.Fprintf(streams.Stderr, "we: unexpected argument %q with config flags\n", unsupported)
+			outWritef(streams.Stderr, "we: unexpected argument %q with config flags\n", unsupported)
 		} else {
-			fmt.Fprintln(streams.Stderr, "we: missing config action (try --help)")
+			outWriteln(streams.Stderr, "we: missing config action (try --help)")
 		}
 		return true, 2
 	}
 	if unsupported != "" {
-		fmt.Fprintf(streams.Stderr, "we: unexpected argument %q with --%s\n", unsupported, action)
+		outWritef(streams.Stderr, "we: unexpected argument %q with --%s\n", unsupported, action)
 		return true, 2
 	}
 	if agentDir != "" {
@@ -567,30 +566,30 @@ func handleConfigFlags(streams IO, args []string) (bool, int) {
 	case "genconf":
 		data, err := config.Render(config.Default(), format, noComments)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we: %v\n", err)
+			outWritef(streams.Stderr, "we: %v\n", err)
 			return true, 1
 		}
 		if target == "" {
 			if _, err := streams.Stdout.Write(data); err != nil {
-				fmt.Fprintf(streams.Stderr, "we: %v\n", err)
+				outWritef(streams.Stderr, "we: %v\n", err)
 				return true, 1
 			}
 			return true, 0
 		}
 		if err := os.MkdirAll(filepath.Dir(target), config.ConfigDirPerm); err != nil {
-			fmt.Fprintf(streams.Stderr, "we: %v\n", err)
+			outWritef(streams.Stderr, "we: %v\n", err)
 			return true, 1
 		}
 		if err := os.WriteFile(target, data, config.ConfigFilePerm); err != nil {
-			fmt.Fprintf(streams.Stderr, "we: %v\n", err)
+			outWritef(streams.Stderr, "we: %v\n", err)
 			return true, 1
 		}
-		fmt.Fprintf(streams.Stdout, "config template written: %s\n", target)
+		outWritef(streams.Stdout, "config template written: %s\n", target)
 		return true, 0
 	case "showconf":
 		cfg, err := config.Load("")
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we: %v\n", err)
+			outWritef(streams.Stderr, "we: %v\n", err)
 			return true, 1
 		}
 		f := "yaml"
@@ -599,42 +598,42 @@ func handleConfigFlags(streams IO, args []string) (bool, int) {
 		}
 		data, err := config.Render(cfg, f, noComments)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we: %v\n", err)
+			outWritef(streams.Stderr, "we: %v\n", err)
 			return true, 1
 		}
 		if _, err := streams.Stdout.Write(data); err != nil {
-			fmt.Fprintf(streams.Stderr, "we: %v\n", err)
+			outWritef(streams.Stderr, "we: %v\n", err)
 			return true, 1
 		}
 		return true, 0
 	case "mkconf":
 		path := config.DefaultPath(dir)
 		if err := config.Save(path, config.Default(), noComments); err != nil {
-			fmt.Fprintf(streams.Stderr, "we: %v\n", err)
+			outWritef(streams.Stderr, "we: %v\n", err)
 			return true, 1
 		}
-		fmt.Fprintf(streams.Stdout, "config written: %s\n", path)
+		outWritef(streams.Stdout, "config written: %s\n", path)
 		return true, 0
 	case "updateconf":
 		path := config.DefaultPath(dir)
 		if err := config.Migrate(path, backup, noComments); err != nil {
-			fmt.Fprintf(streams.Stderr, "we: %v\n", err)
+			outWritef(streams.Stderr, "we: %v\n", err)
 			return true, 1
 		}
-		fmt.Fprintf(streams.Stdout, "config updated: %s\n", path)
+		outWritef(streams.Stdout, "config updated: %s\n", path)
 		return true, 0
 	case "reset":
 		removed, err := config.Reset(dir)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we: %v\n", err)
+			outWritef(streams.Stderr, "we: %v\n", err)
 			return true, 1
 		}
 		if len(removed) == 0 {
-			fmt.Fprintln(streams.Stdout, "config reset: no config files")
+			outWriteln(streams.Stdout, "config reset: no config files")
 			return true, 0
 		}
 		for _, p := range removed {
-			fmt.Fprintf(streams.Stdout, "removed: %s\n", p)
+			outWritef(streams.Stdout, "removed: %s\n", p)
 		}
 		return true, 0
 	default:

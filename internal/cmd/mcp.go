@@ -63,7 +63,7 @@ func (mcpApp) Run(_ context.Context, streams IO, args []string) int {
 		return code
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we mcp <list|add|remove|enable|disable|expose|probe|call|login|logout> [options]")
+		outWriteln(streams.Stderr, "usage: we mcp <list|add|remove|enable|disable|expose|probe|call|login|logout> [options]")
 		return 2
 	}
 	sub := args[0]
@@ -87,7 +87,7 @@ func (mcpApp) Run(_ context.Context, streams IO, args []string) int {
 	case "logout":
 		return runMCPLogout(streams, args[1:])
 	default:
-		fmt.Fprintf(streams.Stderr, "we mcp: unknown subcommand %q\n", sub)
+		outWritef(streams.Stderr, "we mcp: unknown subcommand %q\n", sub)
 		return 2
 	}
 }
@@ -102,7 +102,7 @@ func runMCPList(streams IO, args []string) int {
 	fs.StringVar(&path, "path", "", "configuration file path")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp list: %v\n", err)
+		outWritef(streams.Stderr, "we mcp list: %v\n", err)
 		return 2
 	}
 	if project == "" {
@@ -110,7 +110,7 @@ func runMCPList(streams IO, args []string) int {
 	}
 	cfg, err := config.MCPConfig(loadDefaultConfig().EffectiveAgentDir(), path, scope, project)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp list: %v\n", err)
+		outWritef(streams.Stderr, "we mcp list: %v\n", err)
 		return 1
 	}
 	names := cfg.Names()
@@ -145,7 +145,7 @@ func runMCPList(streams IO, args []string) int {
 		return writeJSON(streams, entries)
 	}
 	if len(entries) == 0 {
-		fmt.Fprintln(streams.Stdout, "no MCP servers configured")
+		outWriteln(streams.Stdout, "no MCP servers configured")
 		return 0
 	}
 	for _, e := range entries {
@@ -160,7 +160,7 @@ func runMCPList(streams IO, args []string) int {
 		if len(e.Args) > 0 {
 			endpoint += " " + strings.Join(e.Args, " ")
 		}
-		fmt.Fprintf(streams.Stdout, "%s\t%s\t%s\t%s\t%s\n", e.Name, e.Transport, endpoint, state, e.Exposure)
+		outWritef(streams.Stdout, "%s\t%s\t%s\t%s\t%s\n", e.Name, e.Transport, endpoint, state, e.Exposure)
 	}
 	return 0
 }
@@ -192,7 +192,7 @@ func runMCPAdd(streams IO, args []string) int {
 	fs.StringVar(&path, "path", "", "configuration file path")
 	fs.StringVar(&name, "server", "", "server name (alias)")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
+		outWritef(streams.Stderr, "we mcp add: %v\n", err)
 		return 2
 	}
 	if name == "" && len(fs.Args()) > 0 {
@@ -200,12 +200,12 @@ func runMCPAdd(streams IO, args []string) int {
 	}
 	env, err := parsePairs(envList)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
+		outWritef(streams.Stderr, "we mcp add: %v\n", err)
 		return 2
 	}
 	headers, err := parsePairs(headerList)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
+		outWritef(streams.Stderr, "we mcp add: %v\n", err)
 		return 2
 	}
 	srv := mcp.Server{Command: command, Args: argList, Env: env, Cwd: cwd, URL: url, Headers: headers, Exposure: strings.ToLower(strings.TrimSpace(exposure))}
@@ -217,37 +217,37 @@ func runMCPAdd(streams IO, args []string) int {
 		srv.Enabled = &f
 	}
 	if err := mcp.Validate(name, srv); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
+		outWritef(streams.Stderr, "we mcp add: %v\n", err)
 		return 2
 	}
 	path = mcpTargetPath(path, scope, project)
 	cfg, err := mcp.Load(path)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
+		outWritef(streams.Stderr, "we mcp add: %v\n", err)
 		return 1
 	}
 	cfg.Servers[name] = srv
 	if err := mcp.Save(path, cfg); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
+		outWritef(streams.Stderr, "we mcp add: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "mcp server added: %s (%s)\n", name, path)
+	outWritef(streams.Stdout, "mcp server added: %s (%s)\n", name, path)
 	return 0
 }
 
 func loadMCPTarget(streams IO, cmd, name, filePath, scope, project string) (string, mcp.Config, int) {
 	if strings.TrimSpace(name) == "" {
-		fmt.Fprintf(streams.Stderr, "%s: server name is required\n", cmd)
+		outWritef(streams.Stderr, "%s: server name is required\n", cmd)
 		return "", mcp.Config{}, 2
 	}
 	path := mcpTargetPath(filePath, scope, project)
 	cfg, err := mcp.Load(path)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "%s: %v\n", cmd, err)
+		outWritef(streams.Stderr, "%s: %v\n", cmd, err)
 		return "", mcp.Config{}, 1
 	}
 	if _, ok := cfg.Servers[name]; !ok {
-		fmt.Fprintf(streams.Stderr, "%s: unknown server %q\n", cmd, name)
+		outWritef(streams.Stderr, "%s: unknown server %q\n", cmd, name)
 		return "", mcp.Config{}, 1
 	}
 	return path, cfg, 0
@@ -278,10 +278,10 @@ func runMCPRemove(streams IO, args []string) int {
 	}
 	delete(cfg.Servers, name)
 	if err := mcp.Save(path, cfg); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp remove: %v\n", err)
+		outWritef(streams.Stderr, "we mcp remove: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "mcp server removed: %s\n", name)
+	outWritef(streams.Stdout, "mcp server removed: %s\n", name)
 	return 0
 }
 
@@ -298,10 +298,10 @@ func runMCPEnable(streams IO, sub string, args []string) int {
 	s.Enabled = &v
 	cfg.Servers[name] = s
 	if err := mcp.Save(path, cfg); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp %s: %v\n", sub, err)
+		outWritef(streams.Stderr, "we mcp %s: %v\n", sub, err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "mcp server %s: %s\n", name, map[bool]string{true: "enabled", false: "disabled"}[v])
+	outWritef(streams.Stdout, "mcp server %s: %s\n", name, map[bool]string{true: "enabled", false: "disabled"}[v])
 	return 0
 }
 
@@ -311,7 +311,7 @@ func runMCPExpose(streams IO, args []string) int {
 	name, filePath, scope, project := mcpNameAndScope(fs, args)
 	rest := fs.Args()
 	if name == "" || len(rest) < 2 {
-		fmt.Fprintln(streams.Stderr, "we mcp expose: usage: we mcp expose <name> <direct|codemode|deferred>")
+		outWriteln(streams.Stderr, "we mcp expose: usage: we mcp expose <name> <direct|codemode|deferred>")
 		return 2
 	}
 	exposure := strings.ToLower(strings.TrimSpace(rest[1]))
@@ -322,15 +322,15 @@ func runMCPExpose(streams IO, args []string) int {
 	s := cfg.Servers[name]
 	s.Exposure = exposure
 	if err := mcp.Validate(name, s); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp expose: %v\n", err)
+		outWritef(streams.Stderr, "we mcp expose: %v\n", err)
 		return 2
 	}
 	cfg.Servers[name] = s
 	if err := mcp.Save(path, cfg); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp expose: %v\n", err)
+		outWritef(streams.Stderr, "we mcp expose: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "mcp server %s exposure: %s\n", name, exposure)
+	outWritef(streams.Stdout, "mcp server %s exposure: %s\n", name, exposure)
 	return 0
 }
 
@@ -359,12 +359,12 @@ func runMCPProbe(streams IO, args []string) int {
 	fs.StringVar(&path, "path", "", "configuration file path")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp probe: %v\n", err)
+		outWritef(streams.Stderr, "we mcp probe: %v\n", err)
 		return 2
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		fmt.Fprintln(streams.Stderr, "we mcp probe: server name is required")
+		outWriteln(streams.Stderr, "we mcp probe: server name is required")
 		return 2
 	}
 	name := rest[0]
@@ -373,44 +373,44 @@ func runMCPProbe(streams IO, args []string) int {
 	}
 	cfg, err := config.MCPConfig(loadDefaultConfig().EffectiveAgentDir(), path, scope, project)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp probe: %v\n", err)
+		outWritef(streams.Stderr, "we mcp probe: %v\n", err)
 		return 1
 	}
 	cfg = attachMCPTokensFor(loadDefaultConfig().EffectiveAgentDir(), cfg)
 	srv, ok := cfg.Servers[name]
 	if !ok {
-		fmt.Fprintf(streams.Stderr, "we mcp probe: unknown server %q\n", name)
+		outWritef(streams.Stderr, "we mcp probe: unknown server %q\n", name)
 		return 1
 	}
 	if !srv.IsEnabled() {
-		fmt.Fprintf(streams.Stderr, "we mcp probe: server %q is disabled\n", name)
+		outWritef(streams.Stderr, "we mcp probe: server %q is disabled\n", name)
 		return 1
 	}
 	c, err := mcp.StartClient(srv)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp probe: %v\n", err)
+		outWritef(streams.Stderr, "we mcp probe: %v\n", err)
 		return 1
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	ctx, cancel := context.WithTimeout(context.Background(), DefaultMCPCallTimeout)
 	defer cancel()
 	info, err := c.Initialize(ctx)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp probe: initialize: %v\n", err)
+		outWritef(streams.Stderr, "we mcp probe: initialize: %v\n", err)
 		return 1
 	}
 	tools, err := c.ListTools(ctx)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp probe: tools/list: %v\n", err)
+		outWritef(streams.Stderr, "we mcp probe: tools/list: %v\n", err)
 		return 1
 	}
 	if asJSON {
 		return writeJSON(streams, map[string]any{"server": name, "info": info, "tools": tools})
 	}
-	fmt.Fprintf(streams.Stdout, "server: %s protocol=%s name=%s version=%s tools=%d\n",
+	outWritef(streams.Stdout, "server: %s protocol=%s name=%s version=%s tools=%d\n",
 		name, info.ProtocolVersion, info.ServerName, info.ServerVersion, len(tools))
 	for _, t := range tools {
-		fmt.Fprintf(streams.Stdout, "  %s\t%s\n", t.Name, t.Description)
+		outWritef(streams.Stdout, "  %s\t%s\n", t.Name, t.Description)
 	}
 	return 0
 }
@@ -425,12 +425,12 @@ func runMCPCall(streams IO, args []string) int {
 	fs.StringVar(&path, "path", "", "configuration file path")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp call: %v\n", err)
+		outWritef(streams.Stderr, "we mcp call: %v\n", err)
 		return 2
 	}
 	rest := fs.Args()
 	if len(rest) < 2 {
-		fmt.Fprintln(streams.Stderr, "we mcp call: usage: we mcp call <server> <tool> [json-args]")
+		outWriteln(streams.Stderr, "we mcp call: usage: we mcp call <server> <tool> [json-args]")
 		return 2
 	}
 	name, toolName := rest[0], rest[1]
@@ -440,7 +440,7 @@ func runMCPCall(streams IO, args []string) int {
 	}
 	argsMap := map[string]any{}
 	if err := json.Unmarshal([]byte(rawArgs), &argsMap); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp call: invalid json arguments: %v\n", err)
+		outWritef(streams.Stderr, "we mcp call: invalid json arguments: %v\n", err)
 		return 2
 	}
 	if project == "" {
@@ -448,40 +448,40 @@ func runMCPCall(streams IO, args []string) int {
 	}
 	cfg, err := config.MCPConfig(loadDefaultConfig().EffectiveAgentDir(), path, scope, project)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp call: %v\n", err)
+		outWritef(streams.Stderr, "we mcp call: %v\n", err)
 		return 1
 	}
 	cfg = attachMCPTokensFor(loadDefaultConfig().EffectiveAgentDir(), cfg)
 	srv, ok := cfg.Servers[name]
 	if !ok {
-		fmt.Fprintf(streams.Stderr, "we mcp call: unknown server %q\n", name)
+		outWritef(streams.Stderr, "we mcp call: unknown server %q\n", name)
 		return 1
 	}
 	if !srv.IsEnabled() {
-		fmt.Fprintf(streams.Stderr, "we mcp call: server %q is disabled\n", name)
+		outWritef(streams.Stderr, "we mcp call: server %q is disabled\n", name)
 		return 1
 	}
 	c, err := mcp.StartClient(srv)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp call: %v\n", err)
+		outWritef(streams.Stderr, "we mcp call: %v\n", err)
 		return 1
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	ctx, cancel := context.WithTimeout(context.Background(), DefaultMCPCallTimeout)
 	defer cancel()
 	if _, err := c.Initialize(ctx); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp call: initialize: %v\n", err)
+		outWritef(streams.Stderr, "we mcp call: initialize: %v\n", err)
 		return 1
 	}
 	res, err := c.CallTool(ctx, toolName, argsMap)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp call: %v\n", err)
+		outWritef(streams.Stderr, "we mcp call: %v\n", err)
 		return 1
 	}
 	if asJSON {
 		return writeJSON(streams, res)
 	}
-	fmt.Fprintln(streams.Stdout, res.Text())
+	outWriteln(streams.Stdout, res.Text())
 	if res.IsError {
 		return 1
 	}
@@ -518,12 +518,12 @@ func runMCPLogin(streams IO, args []string) int {
 	fs.StringVar(&path, "path", "", "configuration file path")
 	fs.IntVar(&timeout, "timeout", int(DefaultOAuthTimeout/time.Second), "OAuth sign-in timeout in seconds")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp login: %v\n", err)
+		outWritef(streams.Stderr, "we mcp login: %v\n", err)
 		return 2
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		fmt.Fprintln(streams.Stderr, "we mcp login: server name is required")
+		outWriteln(streams.Stderr, "we mcp login: server name is required")
 		return 2
 	}
 	name := rest[0]
@@ -532,16 +532,16 @@ func runMCPLogin(streams IO, args []string) int {
 	}
 	cfg, err := config.MCPConfig(loadDefaultConfig().EffectiveAgentDir(), path, scope, project)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp login: %v\n", err)
+		outWritef(streams.Stderr, "we mcp login: %v\n", err)
 		return 1
 	}
 	srv, ok := cfg.Servers[name]
 	if !ok {
-		fmt.Fprintf(streams.Stderr, "we mcp login: unknown server %q\n", name)
+		outWritef(streams.Stderr, "we mcp login: unknown server %q\n", name)
 		return 1
 	}
 	if strings.TrimSpace(srv.URL) == "" {
-		fmt.Fprintf(streams.Stderr, "we mcp login: server %q uses stdio transport; OAuth requires an HTTP url\n", name)
+		outWritef(streams.Stderr, "we mcp login: server %q uses stdio transport; OAuth requires an HTTP url\n", name)
 		return 1
 	}
 	if srv.OAuth == nil {
@@ -549,17 +549,17 @@ func runMCPLogin(streams IO, args []string) int {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
 	defer cancel()
-	fmt.Fprintf(streams.Stderr, "we mcp login: opening browser for %q (OAuth client credentials are generated/registered when absent)\n", name)
+	outWritef(streams.Stderr, "we mcp login: opening browser for %q (OAuth client credentials are generated/registered when absent)\n", name)
 	tok, err := mcp.LoginOAuth(ctx, srv, mcp.OAuthLoginOptions{OpenURL: openBrowserURL, Timeout: time.Duration(timeout) * time.Second})
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp login: %v\n", err)
+		outWritef(streams.Stderr, "we mcp login: %v\n", err)
 		return 1
 	}
 	if err := config.SaveOAuthToken(loadDefaultConfig().EffectiveAgentDir(), "mcp:"+name, tok.AccessToken); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp login: store token: %v\n", err)
+		outWritef(streams.Stderr, "we mcp login: store token: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "mcp login: stored OAuth token for %s in auth store (0600; token not printed)\n", name)
+	outWritef(streams.Stdout, "mcp login: stored OAuth token for %s in auth store (0600; token not printed)\n", name)
 	return 0
 }
 
@@ -571,29 +571,29 @@ func runMCPLogout(streams IO, args []string) int {
 	fs.StringVar(&scope, "scope", "", "configuration scope: global|project")
 	fs.StringVar(&path, "path", "", "configuration file path")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp logout: %v\n", err)
+		outWritef(streams.Stderr, "we mcp logout: %v\n", err)
 		return 2
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		fmt.Fprintln(streams.Stderr, "we mcp logout: server name is required")
+		outWriteln(streams.Stderr, "we mcp logout: server name is required")
 		return 2
 	}
 	name := rest[0]
 	_, ok, err := config.LoadOAuthToken(loadDefaultConfig().EffectiveAgentDir(), "mcp:"+name)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp logout: %v\n", err)
+		outWritef(streams.Stderr, "we mcp logout: %v\n", err)
 		return 1
 	}
 	if !ok {
-		fmt.Fprintf(streams.Stdout, "mcp logout: no stored OAuth tokens for %s (nothing to remove)\n", name)
+		outWritef(streams.Stdout, "mcp logout: no stored OAuth tokens for %s (nothing to remove)\n", name)
 		return 0
 	}
 	if err := config.DeleteAPIKey(loadDefaultConfig().EffectiveAgentDir(), "mcp:"+name); err != nil {
-		fmt.Fprintf(streams.Stderr, "we mcp logout: %v\n", err)
+		outWritef(streams.Stderr, "we mcp logout: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "mcp logout: removed stored OAuth credentials for %s\n", name)
+	outWritef(streams.Stdout, "mcp logout: removed stored OAuth credentials for %s\n", name)
 	return 0
 }
 

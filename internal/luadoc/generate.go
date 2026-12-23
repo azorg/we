@@ -30,7 +30,7 @@ func Generate(dir string, check bool) error {
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	files, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return err
@@ -81,7 +81,7 @@ func replace(root *os.Root, name, content string) error {
 	if err != nil {
 		return err
 	}
-	defer root.Remove(tmp)
+	defer func() { _ = root.Remove(tmp) }()
 	_, err = f.WriteString(content)
 	if e := f.Close(); err != nil {
 		return err

@@ -17,21 +17,6 @@ func (f *stringListFlag) Set(v string) error {
 	return nil
 }
 
-// promptValue resolves a CLI prompt text-or-file value: if the value names an
-// existing regular file its contents are used, otherwise the string itself.
-func promptValue(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return ""
-	}
-	if info, err := os.Stat(value); err == nil && info.Mode().IsRegular() {
-		if data, err := os.ReadFile(value); err == nil {
-			return strings.TrimRight(string(data), "\n")
-		}
-	}
-	return value
-}
-
 func loadPromptFlag(value string) (string, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {

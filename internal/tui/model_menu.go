@@ -359,11 +359,4 @@ func (s *session) handleModelMenuLine(line string) string {
 	return s.modelMenuText(s.modelMenuView())
 }
 
-// modelPickerData returns the current named model entries for legacy helpers.
-func modelChoicesForSession(s *session) []menu.Choice {
-	src := &modelMenuSource{s: s}
-	choices, _ := src.Choices("model")
-	return choices
-}
-
 // EOF: "model_menu.go"

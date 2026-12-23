@@ -148,7 +148,7 @@ func validateConfigPath(src *config.MenuSource, raw string) (string, bool, error
 		return "", false, fmt.Errorf("unknown branch %q in path %q (branches: config, models, keys, mcp, permissions, trust, auth)", branchRaw, token)
 	}
 	if strings.TrimSpace(rest) == "" {
-		return "", false, fmt.Errorf("canonical path %q is missing a leaf after %q:", token, branch)
+		return "", false, fmt.Errorf("canonical path %q is missing a leaf after %q", token, branch)
 	}
 	canonical := branch + ":" + rest
 	sensitive := isSensitiveConfigPath(canonical)
@@ -170,11 +170,11 @@ func validateConfigPath(src *config.MenuSource, raw string) (string, bool, error
 
 func emitConfigSetWarnings(streams IO, path, value string) {
 	if path == "config:redaction.policy" && strings.EqualFold(strings.TrimSpace(value), "send") {
-		fmt.Fprintln(streams.Stderr, "we config set: warning: redaction policy send; sensitive data may be sent to the LLM provider without prompting")
+		outWriteln(streams.Stderr, "we config set: warning: redaction policy send; sensitive data may be sent to the LLM provider without prompting")
 	}
 	if path == "config:redaction.markers.prefix" &&
 		(value == "#[" || value == "#" || strings.HasPrefix(value, "#[")) {
-		fmt.Fprintln(streams.Stderr, "we config set: warning: prefix conflicts with Rust attributes (#[...]); escape literal markers with \\")
+		outWriteln(streams.Stderr, "we config set: warning: prefix conflicts with Rust attributes (#[...]); escape literal markers with \\")
 	}
 }
 
@@ -184,19 +184,19 @@ func configGetValue(streams IO, label, rawPath, filePath string) int {
 	src := config.NewMenuSource(newConfigService(filePath, false))
 	canonical, sensitive, err := validateConfigPath(src, rawPath)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "%s: %v\n", label, err)
+		outWritef(streams.Stderr, "%s: %v\n", label, err)
 		return 2
 	}
 	if sensitive && !isProxyConfigPath(canonical) {
-		fmt.Fprintln(streams.Stdout, config.WizardMaskedSecret)
+		outWriteln(streams.Stdout, config.WizardMaskedSecret)
 		return 0
 	}
 	value, err := src.Get(canonical)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "%s: %v\n", label, err)
+		outWritef(streams.Stderr, "%s: %v\n", label, err)
 		return 1
 	}
-	fmt.Fprintln(streams.Stdout, value)
+	outWriteln(streams.Stdout, value)
 	return 0
 }
 
@@ -206,17 +206,17 @@ func configSetValue(streams IO, label, rawPath, value, filePath string, noCommen
 	src := config.NewMenuSource(svc)
 	canonical, sensitive, err := validateConfigPath(src, rawPath)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "%s: %v\n", label, err)
+		outWritef(streams.Stderr, "%s: %v\n", label, err)
 		return 2
 	}
 	if err := src.Set(canonical, value); err != nil {
-		fmt.Fprintf(streams.Stderr, "%s: %v\n", label, err)
+		outWritef(streams.Stderr, "%s: %v\n", label, err)
 		return 1
 	}
 	if sensitive {
-		fmt.Fprintf(streams.Stdout, "%s: %s\n", canonical, config.WizardMaskedSecret)
+		outWritef(streams.Stdout, "%s: %s\n", canonical, config.WizardMaskedSecret)
 	} else {
-		fmt.Fprintf(streams.Stdout, "%s: %s\n", canonical, value)
+		outWritef(streams.Stdout, "%s: %s\n", canonical, value)
 	}
 	if canonical == "config:redaction.policy" {
 		recordAuditEvent("redaction", "config:redaction.policy", "redaction_policy_"+strings.ToLower(strings.TrimSpace(value)), "info")
@@ -232,14 +232,14 @@ func configUnsetValue(streams IO, label, rawPath, filePath string, noComments bo
 	src := config.NewMenuSource(newConfigService(filePath, noComments))
 	canonical, _, err := validateConfigPath(src, rawPath)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "%s: %v\n", label, err)
+		outWritef(streams.Stderr, "%s: %v\n", label, err)
 		return 2
 	}
 	if err := src.Unset(canonical); err != nil {
-		fmt.Fprintf(streams.Stderr, "%s: %v\n", label, err)
+		outWritef(streams.Stderr, "%s: %v\n", label, err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "reset: %s\n", canonical)
+	outWritef(streams.Stdout, "reset: %s\n", canonical)
 	recordAuditEvent("config", canonical, "config_unset", "info")
 	return 0
 }

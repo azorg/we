@@ -55,7 +55,7 @@ func TestHTTPClientSSELongerThanTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	tools, err := c.ListTools(context.Background())
 	if err != nil {
 		t.Fatalf("long SSE ListTools: %v (total timeout must not cut a live stream)", err)
@@ -82,7 +82,7 @@ func TestHTTPClientSSEIdleTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	start := time.Now()
 	_, err = c.ListTools(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "stream idle timeout") {
@@ -112,7 +112,7 @@ func TestHTTPClientJSONResponseTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	start := time.Now()
 	_, err = c.ListTools(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "response timeout") {
@@ -137,7 +137,7 @@ func TestHTTPClientHeaderTimeout(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	start := time.Now()
 	_, err = c.ListTools(context.Background())
 	if err == nil {

@@ -163,7 +163,7 @@ func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, er
 	if err != nil {
 		return nil, fmt.Errorf("llm: request failed: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 	if err != nil {
 		return nil, fmt.Errorf("llm: read response: %w", err)
@@ -413,7 +413,7 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	if err != nil {
 		return nil, fmt.Errorf("llm: request failed: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if !isEventStream(resp.Header.Get("Content-Type")) {
 		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 		if err != nil {

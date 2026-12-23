@@ -76,7 +76,7 @@ func TestStdioClientInitializeListCall(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartStdio: %v", err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	ctx := context.Background()
 	info, err := c.Initialize(ctx)
 	if err != nil || info.ServerName != "fake" || info.ProtocolVersion != "2024-11-05" {
@@ -155,7 +155,7 @@ func TestHTTPClientInitializeListCall(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartHTTP: %v", err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	ctx := context.Background()
 	info, err := c.Initialize(ctx)
 	if err != nil || info.ServerName != "httpmock" || info.ProtocolVersion != "2024-11-05" {
@@ -208,7 +208,7 @@ func TestHTTPClientSSEAndStatusError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	if _, err := c.ListTools(context.Background()); err == nil || !strings.Contains(err.Error(), "401") {
 		t.Fatalf("expected HTTP 401 error, got %v", err)
 	}

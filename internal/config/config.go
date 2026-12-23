@@ -655,7 +655,7 @@ func narrowerRedaction(current, project RedactionConfig) RedactionConfig {
 	}
 	// Empty entities means all defaults (strongest). A project may only keep
 	// or widen the effective entity set, never narrow it.
-	if current.Entities == nil || len(current.Entities) == 0 {
+	if len(current.Entities) == 0 {
 		if len(project.Entities) > 0 {
 			out.Entities = current.Entities
 		}
@@ -986,7 +986,7 @@ func validateCurrency(raw string) error {
 		return fmt.Errorf("invalid currency %q (expected an ASCII code such as USD or EUR)", raw)
 	}
 	for _, r := range v {
-		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-') {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '_' && r != '-' {
 			return fmt.Errorf("invalid currency %q (expected an ASCII code such as USD or EUR)", raw)
 		}
 	}

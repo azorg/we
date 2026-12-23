@@ -189,7 +189,7 @@ func (c *HTTPClient) do(ctx context.Context, payload any, wantID int, expectResp
 	if err != nil {
 		return nil, fmt.Errorf("mcp: http request: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if sid := strings.TrimSpace(resp.Header.Get("Mcp-Session-Id")); sid != "" {
 		c.mu.Lock()
 		if c.sessionID == "" {

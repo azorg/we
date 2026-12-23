@@ -56,10 +56,10 @@ func TestRunPlanModeBlocksWriteTools(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
 				if calls.Add(1) == 1 {
-					fmt.Fprint(w, planModeMockFirst)
+					_, _ = fmt.Fprint(w, planModeMockFirst)
 					return
 				}
-				fmt.Fprint(w, planModeMockDone)
+				_, _ = fmt.Fprint(w, planModeMockDone)
 			}))
 			defer srv.Close()
 			args := []string{"we", "run", "--auto", "--no-session", "--extension", extPath,

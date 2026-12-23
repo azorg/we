@@ -5,7 +5,6 @@ package cmd
 import (
 	"bufio"
 	"context"
-	"fmt"
 	"os"
 	"strings"
 
@@ -27,17 +26,17 @@ func newCLIRedactionApprover(streams IO) core.RedactionApprover {
 		var action core.RedactionAction
 		for {
 			if stage == "action" {
-				fmt.Fprintf(streams.Stdout, "[redaction] found %d candidate(s): %s\n", req.Total, summary)
-				fmt.Fprintln(streams.Stdout, "action: m=mask  a=send as is  d/Esc=cancel  ?=help")
-				fmt.Fprint(streams.Stdout, "redaction> ")
+				outWritef(streams.Stdout, "[redaction] found %d candidate(s): %s\n", req.Total, summary)
+				outWriteln(streams.Stdout, "action: m=mask  a=send as is  d/Esc=cancel  ?=help")
+				outWritestr(streams.Stdout, "redaction> ")
 			} else {
 				label := string(action)
 				if action == core.RedactionActionSend {
 					label = "send as is"
 				}
-				fmt.Fprintf(streams.Stdout, "[redaction] %s · %s\n", label, summary)
-				fmt.Fprintln(streams.Stdout, "scope: 1=once 2=session 3=project 4=global | Esc=back d=cancel")
-				fmt.Fprint(streams.Stdout, "scope> ")
+				outWritef(streams.Stdout, "[redaction] %s · %s\n", label, summary)
+				outWriteln(streams.Stdout, "scope: 1=once 2=session 3=project 4=global | Esc=back d=cancel")
+				outWritestr(streams.Stdout, "scope> ")
 			}
 			line, err := reader.ReadString('\n')
 			if err != nil && strings.TrimSpace(line) == "" {
@@ -45,7 +44,7 @@ func newCLIRedactionApprover(streams IO) core.RedactionApprover {
 			}
 			raw := strings.ToLower(strings.TrimSpace(line))
 			if raw == "?" || raw == "h" || raw == "help" {
-				fmt.Fprintln(streams.Stdout, "m=mask, a=send as is, d/Esc=cancel; scope 1=once 2=session 3=project 4=global; explicit #hide[...] is always masked")
+				outWriteln(streams.Stdout, "m=mask, a=send as is, d/Esc=cancel; scope 1=once 2=session 3=project 4=global; explicit #hide[...] is always masked")
 				continue
 			}
 			if stage == "action" {
@@ -57,7 +56,7 @@ func newCLIRedactionApprover(streams IO) core.RedactionApprover {
 				case "d", "esc", "escape", "cancel", "deny":
 					return core.RedactionDecision{Action: core.RedactionActionCancel, Scope: core.RedactionScopeOnce}, nil
 				default:
-					fmt.Fprintln(streams.Stdout, "press m, a, d or ?")
+					outWriteln(streams.Stdout, "press m, a, d or ?")
 				}
 				continue
 			}
@@ -75,7 +74,7 @@ func newCLIRedactionApprover(streams IO) core.RedactionApprover {
 			case "d", "cancel":
 				return core.RedactionDecision{Action: core.RedactionActionCancel, Scope: core.RedactionScopeOnce}, nil
 			default:
-				fmt.Fprintln(streams.Stdout, "press 1, 2, 3, 4, Esc or d")
+				outWriteln(streams.Stdout, "press 1, 2, 3, 4, Esc or d")
 			}
 		}
 	})

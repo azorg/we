@@ -657,7 +657,6 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 				if continuingText {
 					turnText = truncatedText.String() + text
 					truncatedText.Reset()
-					continuingText = false
 				}
 				emit(Event{Type: EventTurnEnd, Delta: turnText, HasToolCalls: true})
 				results := a.truncatedToolResults(calls, emit)

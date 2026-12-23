@@ -156,7 +156,7 @@ func mcpToolNames() map[string]bool {
 // we-mcp-<driver.Name()>; version is reported in serverInfo.
 func ServeMCP(ctx context.Context, cfg Config, driver Driver, version string, in io.Reader, out io.Writer) error {
 	browser := NewBrowser(cfg, driver)
-	defer browser.Close()
+	defer func() { _ = browser.Close() }()
 
 	done := make(chan struct{})
 	defer close(done)

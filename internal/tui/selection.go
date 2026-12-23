@@ -218,33 +218,4 @@ func (s *session) highlightSelectionLine(line string, lineIndex int) string {
 	return b.String()
 }
 
-func base64Encode(data []byte) string {
-	const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-	var b strings.Builder
-	for i := 0; i < len(data); i += 3 {
-		var n uint32
-		rem := len(data) - i
-		n = uint32(data[i]) << 16
-		if rem > 1 {
-			n |= uint32(data[i+1]) << 8
-		}
-		if rem > 2 {
-			n |= uint32(data[i+2])
-		}
-		b.WriteByte(alphabet[(n>>18)&63])
-		b.WriteByte(alphabet[(n>>12)&63])
-		if rem > 1 {
-			b.WriteByte(alphabet[(n>>6)&63])
-		} else {
-			b.WriteByte('=')
-		}
-		if rem > 2 {
-			b.WriteByte(alphabet[n&63])
-		} else {
-			b.WriteByte('=')
-		}
-	}
-	return b.String()
-}
-
 // EOF: "selection.go"

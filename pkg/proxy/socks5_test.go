@@ -79,7 +79,7 @@ func startMockSocks(t *testing.T, opts socksOptions) (string, *socksTracker) {
 }
 
 func serveMockSocks(conn net.Conn, opts socksOptions, tr *socksTracker) {
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	defer tr.markClosed()
 	_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
 	header := make([]byte, 2)
@@ -254,7 +254,7 @@ func serveMockSocks(conn net.Conn, opts socksOptions, tr *socksTracker) {
 		_, _ = conn.Write([]byte{5, 0x05, 0, 1, 0, 0, 0, 0, 0, 0})
 		return
 	}
-	defer upstream.Close()
+	defer func() { _ = upstream.Close() }()
 	if _, err := conn.Write([]byte{5, 0, 0, 1, 0, 0, 0, 0, 0, 0}); err != nil {
 		return
 	}
@@ -336,7 +336,7 @@ func TestSocks5NoAuthDomainResolutionAndHTTPRequest(t *testing.T) {
 		t.Fatalf("HTTP via SOCKS5: %v; tracker=%+v", err, tr)
 	}
 	body, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if string(body) != "via-socks5-ok" {
 		t.Fatalf("body = %q", body)
 	}
@@ -373,7 +373,7 @@ func TestSocks5AuthenticationAndMethodSelection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("authenticated SOCKS5 HTTP: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	tr.mu.Lock()
 	if len(tr.methods) != 2 || tr.methods[0] != 0x00 || tr.methods[1] != 0x02 {
 		t.Errorf("auth offered methods = %v, want [0 2]", tr.methods)
@@ -397,7 +397,7 @@ func TestSocks5AuthenticationAndMethodSelection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("server-select-noauth HTTP: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	tr.mu.Lock()
 	if tr.selected != 0x00 || tr.authSeen || len(tr.methods) != 2 {
 		t.Errorf("noauth fallback methods=%v selected=%d authSeen=%v", tr.methods, tr.selected, tr.authSeen)
@@ -525,7 +525,7 @@ func TestSocks5ContextDeadlineClearedForLongLivedStream(t *testing.T) {
 	if err != nil {
 		t.Fatalf("DialContext: %v", err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	// Wait until after the context deadline; a handshake deadline left behind
 	// would make the following Read/Write fail with i/o timeout.
 	time.Sleep(160 * time.Millisecond)

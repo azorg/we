@@ -64,7 +64,7 @@ func readSettings(root *os.Root, name string) (map[string]any, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if opened, err := f.Stat(); err != nil || !os.SameFile(fi, opened) {
 		return nil, errors.New("settings: file changed while opening")
 	}
@@ -134,7 +134,7 @@ func (s *Settings) Get(key string) (any, string, error) {
 		source = "user"
 		root, err := settingsDir(filepath.Join(s.dir, "ext-config"), false)
 		if err == nil {
-			defer root.Close()
+			defer func() { _ = root.Close() }()
 			values, _, err = s.load(root)
 			if err != nil {
 				return nil, "", err
@@ -149,7 +149,7 @@ func (s *Settings) Get(key string) (any, string, error) {
 	if s.dir != "" && s.name == "beep" && key == "volume" && values[volumeMigrated] != true {
 		root, err := settingsDir(filepath.Join(s.dir, "ext-state"), false)
 		if err == nil {
-			defer root.Close()
+			defer func() { _ = root.Close() }()
 			legacy, err := readSettings(root, "beep.json")
 			if err == nil {
 				if v, err := s.schema.value(key, legacy[key]); err == nil {
@@ -204,7 +204,7 @@ func (s *Settings) Set(key string, value any) error {
 	if err != nil {
 		return err
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 	lock := s.name + ".lock"
 	if fi, err := root.Lstat(lock); err == nil && !fi.Mode().IsRegular() {
 		return errors.New("settings: unsafe lock file")
@@ -234,7 +234,7 @@ func (s *Settings) Set(key string, value any) error {
 		if err != nil {
 			return err
 		}
-		defer root.Remove(tmp)
+		defer func() { _ = root.Remove(tmp) }()
 		if _, err = f.Write(data); err == nil {
 			err = f.Sync()
 		}

@@ -103,7 +103,7 @@ end
 	if err != nil {
 		t.Fatalf("ws dial: %v", err)
 	}
-	defer conn.CloseNow()
+	defer func() { _ = conn.CloseNow() }()
 	if conn.Subprotocol() != "chat" {
 		t.Fatalf("subprotocol = %q", conn.Subprotocol())
 	}

@@ -109,7 +109,7 @@ func LoadConfig(dir string) (Config, bool, error) {
 	if err != nil {
 		return cfg, false, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(io.LimitReader(f, maxConfigBytes+1))
 	if err != nil || len(data) > maxConfigBytes {
 		return cfg, false, errors.New("logger config: unreadable or oversized")

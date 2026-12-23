@@ -79,11 +79,11 @@ func (w *RotatingWriter) Write(p []byte) (int, error) {
 		_ = lock.Close()
 		return 0, err
 	}
-	defer lock.Close()
+	defer func() { _ = lock.Close() }()
 	if err := lockFile(lock); err != nil {
 		return 0, err
 	}
-	defer unlockFile(lock)
+	defer func() { _ = unlockFile(lock) }()
 	if w.budgetRoot != "" && w.maxTotalBytes > 0 {
 		releaseBudget, err := w.lockBudget()
 		if err != nil {

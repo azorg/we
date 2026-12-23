@@ -70,7 +70,7 @@ func TestToolFilterParallelAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rec.Close()
+	defer func() { _ = rec.Close() }()
 	fc := &fakeClient{responses: []*llm.Response{
 		{Content: []llm.ContentBlock{{Type: "tool_use", ID: "a1", Name: "agent", Input: []byte(`{"prompt":"one"}`)}, {Type: "tool_use", ID: "a2", Name: "agent", Input: []byte(`{"prompt":"two"}`)}}},
 		{Content: []llm.ContentBlock{{Type: "text", Text: "done"}}},

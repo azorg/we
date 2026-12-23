@@ -24,7 +24,7 @@ func renderGoldenScreen(t *testing.T, s *session, cols, rows int) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s.out = f
 	s.colors = false
 	s.renderRawAt(f, s.editBuffer, cols, rows)

@@ -59,7 +59,7 @@ func TestWorkingStatusShowsTokenRateAfterWorking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	s := &session{
 		out: f, cfg: config.Default(), mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,

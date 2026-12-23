@@ -14,8 +14,6 @@ const (
 	DefaultFilePerm = 0o600
 	// DefaultPublicFilePerm is the mode for public key files.
 	DefaultPublicFilePerm = 0o644
-	// defaultDefaultExtensionTimeoutSeconds is the fallback extension timeout.
-	defaultDefaultExtensionTimeoutSeconds = 5
 )
 
 // EOF: "const.go"

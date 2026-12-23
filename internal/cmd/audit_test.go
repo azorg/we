@@ -23,7 +23,7 @@ func TestAuditCLIListExportAndConfigEvents(t *testing.T) {
 	if err := os.Chdir(ws); err != nil {
 		t.Fatal(err)
 	}
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls++

@@ -3,7 +3,6 @@
 package cmd
 
 import (
-	"fmt"
 	"path/filepath"
 	"time"
 
@@ -102,11 +101,11 @@ func sessionMaxDurationFromConfig(cfg config.Config) time.Duration {
 func loadManagedPolicy(streams IO, prefix string) (*policy.Policy, bool) {
 	p, err := policy.Load()
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "%s: %v\n", prefix, err)
+		outWritef(streams.Stderr, "%s: %v\n", prefix, err)
 		return nil, false
 	}
 	if p != nil && p.RequireSandbox && tools.SandboxKind() == "none" {
-		fmt.Fprintf(streams.Stderr, "%s: managed policy requires an OS sandbox, but none is available\n", prefix)
+		outWritef(streams.Stderr, "%s: managed policy requires an OS sandbox, but none is available\n", prefix)
 		return nil, false
 	}
 	return p, true

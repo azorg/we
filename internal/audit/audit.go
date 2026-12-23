@@ -174,7 +174,7 @@ func Read(dir string) ([]Entry, error) {
 		}
 		return nil, fmt.Errorf("audit: read %s: %w", path, err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	var out []Entry
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, scanInitialBuffer), scanMaxBuffer)

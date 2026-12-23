@@ -270,7 +270,7 @@ func parseSeqMessage(st string, seq *Sequence) (seqMessage, bool) {
 	marks := afterOp[:marksLen]
 	rest := afterOp[marksLen:]
 	split := splitOnce(rest, ":")
-	toID := rest
+	var toID string
 	var text *string
 	if split != nil {
 		toID = strings.TrimSpace(split[0])

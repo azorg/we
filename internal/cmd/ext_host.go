@@ -712,7 +712,7 @@ func (h *extHost) oauthPostForm(ctx context.Context, extName string, perms map[s
 		}
 		return nil, fmt.Errorf("oauth: %s: %s", redactedURL(endpoint), msg)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	const maxOAuthFormBytes = 64 << 10
 	data, rerr := io.ReadAll(io.LimitReader(resp.Body, maxOAuthFormBytes+1))
 	if rerr != nil {
@@ -1105,7 +1105,7 @@ func (h *extHost) netRequest(ctx context.Context, method, rawURL string, opts ma
 		}
 		return nil, fmt.Errorf("net.request: %s %s: %s", method, redactedURL(rawURL), msg)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	data, rerr := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if rerr != nil {
 		return nil, fmt.Errorf("net.request: read response: %w", rerr)
@@ -1806,15 +1806,6 @@ func (h *extHost) registerRenderer(extensionName string, raw any, rt extToolRunt
 			h.addWarning("extension %q: %s renderer %q skipped: %v", extensionName, kind, name, err)
 		}
 	}
-}
-
-func (h *extHost) renderersSnapshot() []extRendererSpec {
-	if h == nil {
-		return nil
-	}
-	h.renderersMu.Lock()
-	defer h.renderersMu.Unlock()
-	return append([]extRendererSpec(nil), h.renderers...)
 }
 
 func parseExtensionRenderer(raw any) (name, kind, desc string, ok bool, warning string) {

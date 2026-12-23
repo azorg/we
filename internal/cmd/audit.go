@@ -6,7 +6,6 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -43,14 +42,14 @@ func (auditApp) Run(_ context.Context, streams IO, args []string) int {
 	}
 	switch sub {
 	case "path":
-		fmt.Fprintln(streams.Stdout, audit.FilePath(""))
+		outWriteln(streams.Stdout, audit.FilePath(""))
 		return 0
 	case "list", "ls":
 		return runAuditList(streams, rest)
 	case "export":
 		return runAuditExport(streams, rest)
 	default:
-		fmt.Fprintf(streams.Stderr, "we audit: unknown subcommand %q\n", sub)
+		outWritef(streams.Stderr, "we audit: unknown subcommand %q\n", sub)
 		return 2
 	}
 }
@@ -67,16 +66,16 @@ func runAuditList(streams IO, args []string) int {
 	fs.StringVar(&tool, "tool", "", "filter by tool")
 	fs.StringVar(&decision, "decision", "", "filter by decision (ok, error, deny, info)")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we audit list: %v\n", err)
+		outWritef(streams.Stderr, "we audit list: %v\n", err)
 		return 2
 	}
 	if len(fs.Args()) > 0 {
-		fmt.Fprintf(streams.Stderr, "we audit list: unexpected argument %q\n", fs.Args()[0])
+		outWritef(streams.Stderr, "we audit list: unexpected argument %q\n", fs.Args()[0])
 		return 2
 	}
 	entries, err := audit.Read("")
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we audit list: %v\n", err)
+		outWritef(streams.Stderr, "we audit list: %v\n", err)
 		return 1
 	}
 	entries = audit.Filter(entries, kind, tool, decision, limit)
@@ -87,11 +86,11 @@ func runAuditList(streams IO, args []string) int {
 		return writeJSON(streams, entries)
 	}
 	if len(entries) == 0 {
-		fmt.Fprintln(streams.Stdout, "no audit entries")
+		outWriteln(streams.Stdout, "no audit entries")
 		return 0
 	}
 	for _, e := range entries {
-		fmt.Fprintln(streams.Stdout, audit.FormatEntry(e))
+		outWriteln(streams.Stdout, audit.FormatEntry(e))
 	}
 	return 0
 }
@@ -103,11 +102,11 @@ func runAuditExport(streams IO, args []string) int {
 	fs.StringVar(&format, "format", "jsonl", "export format: jsonl|json")
 	fs.StringVar(&output, "output", "", "output file (default stdout)")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we audit export: %v\n", err)
+		outWritef(streams.Stderr, "we audit export: %v\n", err)
 		return 2
 	}
 	if len(fs.Args()) > 1 {
-		fmt.Fprintf(streams.Stderr, "we audit export: unexpected argument %q\n", fs.Args()[1])
+		outWritef(streams.Stderr, "we audit export: unexpected argument %q\n", fs.Args()[1])
 		return 2
 	}
 	if len(fs.Args()) == 1 && output == "" {
@@ -115,12 +114,12 @@ func runAuditExport(streams IO, args []string) int {
 	}
 	format = strings.ToLower(strings.TrimSpace(format))
 	if format != "jsonl" && format != "json" {
-		fmt.Fprintf(streams.Stderr, "we audit export: unsupported format %q (jsonl|json)\n", format)
+		outWritef(streams.Stderr, "we audit export: unsupported format %q (jsonl|json)\n", format)
 		return 2
 	}
 	entries, err := audit.Read("")
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we audit export: %v\n", err)
+		outWritef(streams.Stderr, "we audit export: %v\n", err)
 		return 1
 	}
 	if entries == nil {
@@ -144,31 +143,31 @@ func runAuditExport(streams IO, args []string) int {
 		data = []byte(sb.String())
 	}
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we audit export: %v\n", err)
+		outWritef(streams.Stderr, "we audit export: %v\n", err)
 		return 1
 	}
 	if output == "" {
 		if _, err := streams.Stdout.Write(data); err != nil {
-			fmt.Fprintf(streams.Stderr, "we audit export: %v\n", err)
+			outWritef(streams.Stderr, "we audit export: %v\n", err)
 			return 1
 		}
 		return 0
 	}
 	if err := os.MkdirAll(filepath.Dir(output), DefaultDirPerm); err != nil {
-		fmt.Fprintf(streams.Stderr, "we audit export: %v\n", err)
+		outWritef(streams.Stderr, "we audit export: %v\n", err)
 		return 1
 	}
 	tmp := output + ".tmp"
 	if err := os.WriteFile(tmp, data, DefaultFilePerm); err != nil {
-		fmt.Fprintf(streams.Stderr, "we audit export: %v\n", err)
+		outWritef(streams.Stderr, "we audit export: %v\n", err)
 		return 1
 	}
 	if err := os.Rename(tmp, output); err != nil {
 		_ = os.Remove(tmp)
-		fmt.Fprintf(streams.Stderr, "we audit export: %v\n", err)
+		outWritef(streams.Stderr, "we audit export: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "exported %s entries to %s\n", strconv.Itoa(len(entries)), output)
+	outWritef(streams.Stdout, "exported %s entries to %s\n", strconv.Itoa(len(entries)), output)
 	return 0
 }
 

@@ -258,12 +258,6 @@ func (s *session) yankFromRing() {
 	s.yank = s.killRing[idx]
 }
 
-// externalEditorCommand resolves $VISUAL/$EDITOR (fallback vi) and reports
-// whether an explicit editor was configured.
-func externalEditorCommand() (parts []string, explicit bool, err error) {
-	return externalEditorCommandWith("")
-}
-
 // externalEditorCommandWith resolves the configured externalEditor setting,
 // then $VISUAL/$EDITOR (fallback vi).
 func externalEditorCommandWith(override string) (parts []string, explicit bool, err error) {
@@ -306,7 +300,7 @@ func (s *session) editExternally() error {
 		return err
 	}
 	path := tmp.Name()
-	defer os.Remove(path)
+	defer func() { _ = os.Remove(path) }()
 	if err := tmp.Chmod(configFilePerm); err != nil {
 		_ = tmp.Close()
 		return err
@@ -619,7 +613,7 @@ func (s *session) moveToVisualRow(rows []editorVisualRow, row, col, targetRow in
 	}
 	targetMax := editorRowMaxVisualCol(s.editBuffer, rows, targetRow)
 	targetTooShort := targetMax < col
-	moveCol := col
+	var moveCol int
 	switch {
 	case !s.preferredVisualSet || col < sourceMax:
 		if targetTooShort {
@@ -816,10 +810,6 @@ func (s *session) effectiveModelRef() string {
 		ref = ref + ":" + s.thinking
 	}
 	return ref
-}
-
-func (s *session) complete() {
-	s.cycleCompletion(true)
 }
 
 func byteKeyName(b byte) string {

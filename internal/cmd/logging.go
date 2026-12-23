@@ -3,7 +3,6 @@
 package cmd
 
 import (
-	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -55,7 +54,7 @@ func newStderrLogger(cfg config.Config, stderr io.Writer) welog.Logger {
 	logCfg, found, err := welog.LoadConfig(agentDir)
 	if err != nil {
 		if stderr != nil {
-			fmt.Fprintf(stderr, "we: logger config ignored: %v\n", err)
+			outWritef(stderr, "we: logger config ignored: %v\n", err)
 		}
 	} else if found {
 		return configuredLogger(agentDir, cfg, stderr, logCfg)
@@ -85,7 +84,7 @@ func configuredLogger(agentDir string, cfg config.Config, stderr io.Writer, logC
 		writer, err := welog.NewRotatingWriterBudget(logsDir, "we.log", core.Rotation, logsDir)
 		if err != nil {
 			if stderr != nil {
-				fmt.Fprintf(stderr, "we: logger file disabled: %v\n", err)
+				outWritef(stderr, "we: logger file disabled: %v\n", err)
 			}
 		} else {
 			sinks = append(sinks, welog.NewWriterLogger(core.FileLevel, core.FileFormat, writer))

@@ -53,7 +53,7 @@ func TestSubagentRunnerBudgetsDepthAndLogs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rec.Close()
+	defer func() { _ = rec.Close() }()
 	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, nil, roles, true, true, logger, rec)
 	res, err := runner(context.Background(), core.SubagentRequest{Role: "helper", Prompt: "SECRET-PROMPT", ParentModel: "mock/m1"})
 	if err != nil || res != "sub done" {

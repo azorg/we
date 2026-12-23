@@ -33,7 +33,7 @@ func TestHostWSDialAndNetAsk(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer conn.CloseNow()
+		defer func() { _ = conn.CloseNow() }()
 		for {
 			typ, data, err := conn.Read(context.Background())
 			if err != nil {
@@ -160,7 +160,7 @@ func TestHostWSDialTLSAndLimits(t *testing.T) {
 		if err != nil {
 			return
 		}
-		defer conn.CloseNow()
+		defer func() { _ = conn.CloseNow() }()
 		_, _, _ = conn.Read(context.Background())
 		_ = conn.Write(context.Background(), websocket.MessageText, []byte(strings.Repeat("x", 100)))
 	}))

@@ -13,14 +13,13 @@ import (
 
 // trustMenu is the shared approval menu state used by Approval.
 type trustMenu struct {
-	mode     string // "approval" or "manage"
-	req      core.ApprovalRequest
-	stage    string // access|scope|files|resource|main|revoke|reset|mode
-	access   string // read|readwrite|shell
-	scope    perm.Scope
-	resource string
-	list     []perm.ListEntry
-	message  string
+	mode    string // "approval" or "manage"
+	req     core.ApprovalRequest
+	stage   string // access|scope|files|resource|main|revoke|reset|mode
+	access  string // read|readwrite|shell
+	scope   perm.Scope
+	list    []perm.ListEntry
+	message string
 }
 
 func trustAccessLabel(access string) string {

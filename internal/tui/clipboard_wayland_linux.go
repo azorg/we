@@ -64,9 +64,9 @@ type wlClient struct {
 }
 
 func (w *wlClient) close() {
-	w.Close()
+	_ = w.Close()
 	for _, fd := range w.fds {
-		syscall.Close(fd)
+		_ = syscall.Close(fd)
 	}
 }
 
@@ -211,7 +211,7 @@ func (c wlClipboard) connect(ctx context.Context) (*wlClient, func() bool) {
 		return nil, nil
 	}
 	w := &wlClient{UnixConn: conn.(*net.UnixConn)}
-	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
 	deadline, _ := ctx.Deadline()
 	if conn.SetDeadline(deadline) != nil || !clipboardTrustedPeer(w.UnixConn) || !w.setup() {
 		stop()
@@ -308,14 +308,14 @@ func (c wlClipboard) receive(ctx context.Context, image bool) ([]byte, string) {
 	if err != nil {
 		return nil, ""
 	}
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 	deadline, _ := ctx.Deadline()
 	ok = w.send(selection, 0, wlString(mime), syscall.UnixRights(int(f.Fd())))
-	f.Close()
+	_ = f.Close()
 	if !ok || r.SetReadDeadline(deadline) != nil {
 		return nil, ""
 	}
-	interrupt := context.AfterFunc(ctx, func() { r.Close() })
+	interrupt := context.AfterFunc(ctx, func() { _ = r.Close() })
 	defer interrupt()
 	limit := maxClipboardBytes
 	if image {
@@ -397,11 +397,11 @@ func (w *wlClient) ownerEvent(id, op uint32, b []byte, text string, deadline tim
 
 func wlTransfer(fd int, b []byte, text string, deadline time.Time) {
 	if syscall.SetNonblock(fd, true) != nil {
-		syscall.Close(fd)
+		_ = syscall.Close(fd)
 		return
 	}
 	f := os.NewFile(uintptr(fd), "wayland-clipboard")
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	mime, ok := wlParseString(b)
 	if !ok || wlMime([]string{mime}, false) == "" {
 		return

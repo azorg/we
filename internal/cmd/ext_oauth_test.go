@@ -37,7 +37,7 @@ func TestHostOAuthDeviceAndRefresh(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/device":
-			fmt.Fprint(w, `{"device_code":"dc","user_code":"UC-1","verification_uri":"`+srvURL(r)+`/verify","expires_in":600,"interval":5,"hidden":"x"}`)
+			_, _ = fmt.Fprint(w, `{"device_code":"dc","user_code":"UC-1","verification_uri":"`+srvURL(r)+`/verify","expires_in":600,"interval":5,"hidden":"x"}`)
 		case "/token":
 			mu.Lock()
 			tokenCalls++
@@ -47,20 +47,20 @@ func TestHostOAuthDeviceAndRefresh(t *testing.T) {
 			case "urn:ietf:params:oauth:grant-type:device_code":
 				if call == 1 {
 					w.WriteHeader(http.StatusBadRequest)
-					fmt.Fprint(w, `{"error":"authorization_pending"}`)
+					_, _ = fmt.Fprint(w, `{"error":"authorization_pending"}`)
 					return
 				}
-				fmt.Fprint(w, `{"access_token":"acc1","token_type":"Bearer","refresh_token":"ref1","expires_in":3600,"hidden":"x"}`)
+				_, _ = fmt.Fprint(w, `{"access_token":"acc1","token_type":"Bearer","refresh_token":"ref1","expires_in":3600,"hidden":"x"}`)
 			case "refresh_token":
 				if form["refresh_token"] != "ref1" || form["client_secret"] != "sec" {
 					w.WriteHeader(http.StatusBadRequest)
-					fmt.Fprint(w, `{"error":"invalid_grant"}`)
+					_, _ = fmt.Fprint(w, `{"error":"invalid_grant"}`)
 					return
 				}
-				fmt.Fprint(w, `{"access_token":"acc2","token_type":"Bearer","refresh_token":"ref2"}`)
+				_, _ = fmt.Fprint(w, `{"access_token":"acc2","token_type":"Bearer","refresh_token":"ref2"}`)
 			default:
 				w.WriteHeader(http.StatusBadRequest)
-				fmt.Fprint(w, `{"error":"unsupported_grant_type"}`)
+				_, _ = fmt.Fprint(w, `{"error":"unsupported_grant_type"}`)
 			}
 		default:
 			http.NotFound(w, r)

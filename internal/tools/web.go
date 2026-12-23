@@ -278,7 +278,7 @@ func webSearch(ctx context.Context, query string, limit int) (string, []webSearc
 		if err != nil {
 			return "", nil, err
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 			return "", nil, fmt.Errorf("searxng: HTTP %d", resp.StatusCode)
 		}
@@ -314,7 +314,7 @@ func webSearch(ctx context.Context, query string, limit int) (string, []webSearc
 	if err != nil {
 		return "", nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return "", nil, fmt.Errorf("duckduckgo: HTTP %d", resp.StatusCode)
 	}
@@ -511,7 +511,7 @@ func webFetch(ctx context.Context, rawURL string, maxChars int, _ Policy) (webFe
 	if err != nil {
 		return webFetchPage{}, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	contentType := strings.TrimSpace(resp.Header.Get("Content-Type"))
 	mediaType := strings.ToLower(strings.TrimSpace(strings.Split(contentType, ";")[0]))
 	if !webTextualContentType(mediaType) {

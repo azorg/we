@@ -5,7 +5,6 @@ package cmd
 import (
 	"context"
 	"flag"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -47,7 +46,7 @@ func (idxApp) Run(ctx context.Context, streams IO, args []string) int {
 		return code
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, idxUsage)
+		outWriteln(streams.Stderr, idxUsage)
 		return 2
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
@@ -74,8 +73,8 @@ func (idxApp) Run(ctx context.Context, streams IO, args []string) int {
 	case "mcp":
 		return runIdxMCP(ctx, streams, rest)
 	default:
-		fmt.Fprintf(streams.Stderr, "we idx: unknown subcommand %q\n", args[0])
-		fmt.Fprintln(streams.Stderr, idxUsage)
+		outWritef(streams.Stderr, "we idx: unknown subcommand %q\n", args[0])
+		outWriteln(streams.Stderr, idxUsage)
 		return 2
 	}
 }
@@ -90,22 +89,22 @@ func runIdxBuild(streams IO, args []string) int {
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	fs.BoolVar(&writeMaps, "maps", false, "regenerate static index maps")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we idx build: %v\n", err)
+		outWritef(streams.Stderr, "we idx build: %v\n", err)
 		return 2
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintf(streams.Stderr, "we idx build: unexpected argument %q\n", fs.Arg(0))
+		outWritef(streams.Stderr, "we idx build: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
 	resolved := idxRoot(root)
 	ind, err := idx.Build(resolved)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we idx build: %v\n", err)
+		outWritef(streams.Stderr, "we idx build: %v\n", err)
 		return 1
 	}
 	if writeMaps {
 		if err := idx.WriteMaps(ind.Root, ind); err != nil {
-			fmt.Fprintf(streams.Stderr, "we idx build: maps: %v\n", err)
+			outWritef(streams.Stderr, "we idx build: maps: %v\n", err)
 			return 1
 		}
 	}
@@ -127,11 +126,11 @@ func runIdxBuild(streams IO, args []string) int {
 		}
 		return writeJSON(streams, rep)
 	}
-	fmt.Fprintf(streams.Stdout, ">>> idx: %d files, %d decls, %d docs, %d packages\n",
+	outWritef(streams.Stdout, ">>> idx: %d files, %d decls, %d docs, %d packages\n",
 		len(ind.Files), len(ind.Decls), len(ind.Docs), len(ind.Pkgs))
-	fmt.Fprintf(streams.Stdout, ">>> cache: %s\n", cache)
+	outWritef(streams.Stdout, ">>> cache: %s\n", cache)
 	if writeMaps {
-		fmt.Fprintf(streams.Stdout, ">>> maps: %s\n",
+		outWritef(streams.Stdout, ">>> maps: %s\n",
 			filepath.Join(ind.Root, "doc", "ai", "index"))
 	}
 	return 0
@@ -146,16 +145,16 @@ func runIdxCheck(streams IO, args []string) int {
 	fs.StringVar(&root, "root", "", "workspace root directory")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we idx check: %v\n", err)
+		outWritef(streams.Stderr, "we idx check: %v\n", err)
 		return 2
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintf(streams.Stderr, "we idx check: unexpected argument %q\n", fs.Arg(0))
+		outWritef(streams.Stderr, "we idx check: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
 	fresh, msg, err := idx.Check(idxRoot(root))
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we idx check: %v\n", err)
+		outWritef(streams.Stderr, "we idx check: %v\n", err)
 		return 1
 	}
 	if asJSON {
@@ -168,7 +167,7 @@ func runIdxCheck(streams IO, args []string) int {
 		}
 		return 0
 	}
-	fmt.Fprintln(streams.Stdout, msg)
+	outWriteln(streams.Stdout, msg)
 	if !fresh {
 		return 1
 	}
@@ -184,11 +183,11 @@ func runIdxStats(streams IO, args []string) int {
 	fs.StringVar(&root, "root", "", "workspace root directory")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we idx stats: %v\n", err)
+		outWritef(streams.Stderr, "we idx stats: %v\n", err)
 		return 2
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintf(streams.Stderr, "we idx stats: unexpected argument %q\n", fs.Arg(0))
+		outWritef(streams.Stderr, "we idx stats: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
 	st := idx.Stats(idxRoot(root))
@@ -197,7 +196,7 @@ func runIdxStats(streams IO, args []string) int {
 			return code
 		}
 	} else {
-		fmt.Fprintln(streams.Stdout, st.Text())
+		outWriteln(streams.Stdout, st.Text())
 	}
 	if st.State == "missing" || st.State == "error" {
 		return 1
@@ -216,12 +215,12 @@ func runIdxQuery(streams IO, action string, args []string) int {
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	fs.IntVar(&limit, "limit", idx.DefaultLimit, "maximum number of hits")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we idx %s: %v\n", action, err)
+		outWritef(streams.Stderr, "we idx %s: %v\n", action, err)
 		return 2
 	}
 	query := strings.Join(fs.Args(), " ")
 	if strings.TrimSpace(query) == "" && (action == "search" || action == "sym" || action == "refs" || action == "file") {
-		fmt.Fprintf(streams.Stderr, "we idx %s: query is required\n", action)
+		outWritef(streams.Stderr, "we idx %s: query is required\n", action)
 		return 2
 	}
 	if limit <= 0 {
@@ -229,7 +228,7 @@ func runIdxQuery(streams IO, action string, args []string) int {
 	}
 	resp, err := idx.Run(idxRoot(root), action, query, limit)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we idx %s: %v\n", action, err)
+		outWritef(streams.Stderr, "we idx %s: %v\n", action, err)
 		return 1
 	}
 	if asJSON {
@@ -241,7 +240,7 @@ func runIdxQuery(streams IO, action string, args []string) int {
 		}
 		return 0
 	}
-	fmt.Fprintln(streams.Stdout, resp.Text())
+	outWriteln(streams.Stdout, resp.Text())
 	if resp.Count == 0 && resp.Stats == nil {
 		return 1
 	}
@@ -255,16 +254,16 @@ func runIdxMCP(ctx context.Context, streams IO, args []string) int {
 	var root string
 	fs.StringVar(&root, "root", "", "workspace root directory")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we idx mcp: %v\n", err)
+		outWritef(streams.Stderr, "we idx mcp: %v\n", err)
 		return 2
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintf(streams.Stderr, "we idx mcp: unexpected argument %q\n", fs.Arg(0))
+		outWritef(streams.Stderr, "we idx mcp: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
 	resolved := idxRoot(root)
 	if err := idx.ServeMCP(ctx, resolved, version.BuildInfo(), streams.Stdin, streams.Stdout); err != nil {
-		fmt.Fprintf(streams.Stderr, "we idx mcp: %v\n", err)
+		outWritef(streams.Stderr, "we idx mcp: %v\n", err)
 		return 1
 	}
 	return 0

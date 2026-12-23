@@ -77,11 +77,11 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.BoolVar(&noApproveProject, "na", false, "alias for --no-approve")
 	cleanArgs, extFlagVals, ferr := extractExtensionFlags(fs, args, true)
 	if ferr != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: %v\n", ferr)
+		outWritef(streams.Stderr, "we tui: %v\n", ferr)
 		return 2
 	}
 	if err := parseInterspersed(fs, cleanArgs); err != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		outWritef(streams.Stderr, "we tui: %v\n", err)
 		return 2
 	}
 	if args := fs.Args(); len(args) > 0 {
@@ -90,18 +90,18 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		if len(args) == 1 && sessSel.resume && sessSel.session == "" && sessSel.sessionID == "" && sessSel.fork == "" && !sessSel.continueLatest && !sessSel.noSession {
 			id := strings.TrimSpace(args[0])
 			if id == "" {
-				fmt.Fprintln(streams.Stderr, "we tui: --resume requires a session id")
+				outWriteln(streams.Stderr, "we tui: --resume requires a session id")
 				return 2
 			}
 			sessSel.session = id
 			sessSel.resume = false
 		} else {
-			fmt.Fprintf(streams.Stderr, "we tui: unexpected argument %q\n", args[0])
+			outWritef(streams.Stderr, "we tui: unexpected argument %q\n", args[0])
 			return 2
 		}
 	}
 	if approveProject && noApproveProject {
-		fmt.Fprintln(streams.Stderr, "we tui: --approve and --no-approve cannot be combined")
+		outWriteln(streams.Stderr, "we tui: --approve and --no-approve cannot be combined")
 		return 2
 	}
 	if !sessSel.validate("we tui", streams) {
@@ -114,17 +114,17 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	modelPatterns := config.ParseModelPatterns(modelsPatterns)
 	workDir, err := os.Getwd()
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: determine working directory: %v\n", err)
+		outWritef(streams.Stderr, "we tui: determine working directory: %v\n", err)
 		return 1
 	}
 	trustedProject, err := resolveProjectTrust(workDir, approveProject, noApproveProject)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		outWritef(streams.Stderr, "we tui: %v\n", err)
 		return 2
 	}
 	cfg, err := config.LoadWorkspace("", workDir, trustedProject)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		outWritef(streams.Stderr, "we tui: %v\n", err)
 		return 1
 	}
 	restoreOffline := applyConfigOffline(cfg)
@@ -140,11 +140,11 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	host := newExtHost(workDir, trustedProject, extTimeout, uiHost)
 	if !noTools {
 		for _, w := range applyManifestProvidersToConfig(&cfg, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions) {
-			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
+			outWritef(streams.Stderr, "we tui: %s\n", w)
 		}
 	}
 	if thinkingFlag != "" && llm.NormalizeThinking(thinkingFlag) == "" {
-		fmt.Fprintf(streams.Stderr, "we tui: invalid --thinking %q (off|minimal|low|medium|high|xhigh|max)\n", thinkingFlag)
+		outWritef(streams.Stderr, "we tui: invalid --thinking %q (off|minimal|low|medium|high|xhigh|max)\n", thinkingFlag)
 		return 2
 	}
 	if tuiMode == "" {
@@ -155,7 +155,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	tuiMode = strings.ToLower(strings.TrimSpace(tuiMode))
 	if tuiMode != "fullscreen" && tuiMode != "regular" {
-		fmt.Fprintf(streams.Stderr, "we tui: invalid --tui-mode %q (fullscreen|regular)\n", tuiMode)
+		outWritef(streams.Stderr, "we tui: invalid --tui-mode %q (fullscreen|regular)\n", tuiMode)
 		return 2
 	}
 	if permission == "" {
@@ -164,13 +164,13 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	mode := core.PermissionChat
 	parsedMode, modeErr := perm.ParseMode(permission)
 	if modeErr != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: invalid --permission-mode %q (chat|ask|read-all|accept-edits|full-access|all)\n", permission)
+		outWritef(streams.Stderr, "we tui: invalid --permission-mode %q (chat|ask|read-all|accept-edits|full-access|all)\n", permission)
 		return 2
 	}
 	mode = core.PermissionMode(parsedMode)
 	if fullAccess || yolo || auto {
 		mode = core.PermissionFullAccess
-		fmt.Fprintln(streams.Stderr, "we tui: warning: full-access granted (all tool approvals and guardrails bypassed)")
+		outWriteln(streams.Stderr, "we tui: warning: full-access granted (all tool approvals and guardrails bypassed)")
 	}
 	managed, ok := loadManagedPolicy(streams, "we tui")
 	if !ok {
@@ -178,23 +178,23 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	if managed != nil {
 		if capped := managed.CapMode(string(mode)); capped != string(mode) {
-			fmt.Fprintf(streams.Stderr, "we tui: managed policy caps permission-mode to %s\n", capped)
+			outWritef(streams.Stderr, "we tui: managed policy caps permission-mode to %s\n", capped)
 			mode = core.PermissionMode(capped)
 		}
 	}
 	permSvc, err := perm.NewService(agentDir, workDir)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: permissions: %v\n", err)
+		outWritef(streams.Stderr, "we tui: permissions: %v\n", err)
 		return 1
 	}
 	systemText, err := loadPromptFlag(systemPrompt)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: system-prompt: %v\n", err)
+		outWritef(streams.Stderr, "we tui: system-prompt: %v\n", err)
 		return 1
 	}
 	appendText, err := joinAppendPrompts(appendPrompts)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: append-system-prompt: %v\n", err)
+		outWritef(streams.Stderr, "we tui: append-system-prompt: %v\n", err)
 		return 1
 	}
 	roles := loadAgentRolesWithTrust(workDir, trustedProject)
@@ -203,21 +203,21 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	logger := newStderrLogger(cfg, tuiLogWriter(streams.Stdout, streams.Stderr))
 	auditRec, auditErr := audit.Open(auditDirFor(agentDir))
 	if auditErr != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: audit: %v\n", auditErr)
+		outWritef(streams.Stderr, "we tui: audit: %v\n", auditErr)
 	} else {
-		defer auditRec.Close()
+		defer func() { _ = auditRec.Close() }()
 	}
 	fullRegistry := tools.NewBuiltins()
 	registry := fullRegistry
 	if !noMCP && !noTools {
 		cleanup, warnings, err := registerMCPToolsWithOptions(registry, workDir, trustedProject, resFlags.noExtensions)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we tui: mcp config: %v\n", err)
+			outWritef(streams.Stderr, "we tui: mcp config: %v\n", err)
 			return 1
 		}
 		defer cleanup()
 		for _, w := range warnings {
-			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
+			outWritef(streams.Stderr, "we tui: %s\n", w)
 		}
 	}
 	newSubagents := func(runMode core.PermissionMode, redApprover core.RedactionApprover) core.SubagentRunner {
@@ -264,15 +264,15 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	if !noTools {
 		extRes, err = registerExtensionToolsFullHost(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extTimeout, host)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we tui: extensions: %v\n", err)
+			outWritef(streams.Stderr, "we tui: extensions: %v\n", err)
 			return 1
 		}
 		defer extRes.cleanup()
 		for _, w := range extRes.warnings {
-			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
+			outWritef(streams.Stderr, "we tui: %s\n", w)
 		}
 		for _, w := range host.applyProvidersToConfig(&cfg) {
-			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
+			outWritef(streams.Stderr, "we tui: %s\n", w)
 		}
 	}
 	extDispatch := extRes.dispatch
@@ -351,7 +351,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	if strings.TrimSpace(modelRef) != "" || len(cfg.ListModels()) > 0 {
 		resolvedModel, err := cfg.Resolve(modelRef)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+			outWritef(streams.Stderr, "we tui: %v\n", err)
 			return 2
 		}
 		modelRef = resolvedModel.Ref
@@ -379,12 +379,12 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 
 	toolSelection, err := effectiveToolSelection(cfg, toolkit)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		outWritef(streams.Stderr, "we tui: %v\n", err)
 		return 2
 	}
 	registry, err = filterToolRegistry(fullRegistry, builtinToolNames(), toolSelection, excludeTools, noTools, noBuiltinTools)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		outWritef(streams.Stderr, "we tui: %v\n", err)
 		return 2
 	}
 	webRegistry := withOptionalWebTools(registry, fullRegistry, toolSelection, excludeTools, noTools, noBuiltinTools)
@@ -650,7 +650,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		if sessSel.fork != "" || sessSel.continueLatest || sessSel.session != "" || sessSel.sessionID != "" {
 			initialSess, err = resolveSessionSelection(ctx, store, workDir, modelRef, sessSel)
 			if err != nil {
-				fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+				outWritef(streams.Stderr, "we tui: %v\n", err)
 				return 1
 			}
 			if initialSess != nil && strings.TrimSpace(sessSel.name) != "" {
@@ -761,7 +761,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		}(),
 	})
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		outWritef(streams.Stderr, "we tui: %v\n", err)
 		return 1
 	}
 	return 0

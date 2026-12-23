@@ -68,22 +68,22 @@ func newModelDiscoveryServer(t *testing.T) *modelDiscoveryServer {
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprintf(w, `{"device_code":"dc","user_code":"UC-1","verification_uri":"http://%s/verify","expires_in":600,"interval":5,"hidden":"secret-hidden"}`, r.Host)
+			_, _ = fmt.Fprintf(w, `{"device_code":"dc","user_code":"UC-1","verification_uri":"http://%s/verify","expires_in":600,"interval":5,"hidden":"secret-hidden"}`, r.Host)
 		case "/token":
 			w.Header().Set("Content-Type", "application/json")
 			if tokenCall == 1 {
 				w.WriteHeader(http.StatusBadRequest)
-				fmt.Fprint(w, `{"error":"authorization_pending"}`)
+				_, _ = fmt.Fprint(w, `{"error":"authorization_pending"}`)
 				return
 			}
-			fmt.Fprint(w, `{"access_token":"acc-1","token_type":"Bearer","refresh_token":"ref","expires_in":3600,"hidden":"secret-hidden"}`)
+			_, _ = fmt.Fprint(w, `{"access_token":"acc-1","token_type":"Bearer","refresh_token":"ref","expires_in":3600,"hidden":"secret-hidden"}`)
 		case "/v1/models":
 			if r.Header.Get("Authorization") != "Bearer acc-1" {
 				http.Error(w, "missing bearer token", http.StatusUnauthorized)
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, `{"data":[{"id":"m1"},{"id":"m2"}]}`)
+			_, _ = fmt.Fprint(w, `{"data":[{"id":"m1"},{"id":"m2"}]}`)
 		default:
 			http.NotFound(w, r)
 		}

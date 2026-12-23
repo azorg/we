@@ -127,7 +127,7 @@ func readWordFile(path string) ([]byte, error) {
 	if err != nil {
 		return nil, errors.New("dict: cannot open dictionary file")
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(io.LimitReader(f, MaxFileBytes+1))
 	if err != nil {
 		return nil, errors.New("dict: cannot read dictionary file")

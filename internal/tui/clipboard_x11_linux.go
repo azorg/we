@@ -81,7 +81,7 @@ func (b x11Backend) cookie() []byte {
 	if err != nil {
 		return nil
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() || info.Size() > 1<<20 {
 		return nil
@@ -197,12 +197,12 @@ func (b x11Backend) connect(ctx context.Context) (*x11Client, func() bool) {
 	if err != nil {
 		return nil, nil
 	}
-	stop := context.AfterFunc(ctx, func() { c.Close() })
+	stop := context.AfterFunc(ctx, func() { _ = c.Close() })
 	deadline, _ := ctx.Deadline()
 	x := &x11Client{Conn: c}
 	if c.SetDeadline(deadline) != nil || !clipboardTrustedPeer(c.(*net.UnixConn)) || !x.setup(b) {
 		stop()
-		c.Close()
+		_ = c.Close()
 		return nil, nil
 	}
 	return x, stop
@@ -380,7 +380,7 @@ func (b x11Backend) Read(ctx context.Context) (string, bool) {
 	if x == nil {
 		return "", false
 	}
-	defer x.Close()
+	defer func() { _ = x.Close() }()
 	defer stop()
 	sel := x.selection()
 	data, ok := x.convert(sel, x.utf8, maxClipboardBytes)
@@ -397,7 +397,7 @@ func (b x11Backend) Image(ctx context.Context) *clipboardImage {
 	if x == nil {
 		return nil
 	}
-	defer x.Close()
+	defer func() { _ = x.Close() }()
 	defer stop()
 	sel := x.selection()
 	list, ok := x.convert(sel, x.targets, maxClipboardAuxBytes)
@@ -433,7 +433,7 @@ func (b x11Backend) Write(ctx context.Context, text string) bool {
 	if !x.send(22, 0, x11Words(x.window, x11Primary, 0)) ||
 		!x.send(22, 0, x11Words(x.window, x.clipboard, 0)) ||
 		x.owner(x.clipboard) != x.window || !stop() || ctx.Err() != nil || x.SetDeadline(time.Time{}) != nil {
-		x.Close()
+		_ = x.Close()
 		return false
 	}
 	// The server sends SelectionClear on replacement. The copy action's
@@ -457,7 +457,7 @@ type x11Transfer struct {
 }
 
 func (x *x11Client) serve(text string) {
-	defer x.Close()
+	defer func() { _ = x.Close() }()
 	raw := []byte(text)
 	latin := make([]byte, 0, len(text))
 	for _, r := range text {

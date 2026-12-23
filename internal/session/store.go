@@ -112,7 +112,7 @@ func (s *FileStore) Load(_ context.Context, id string) (*Session, error) {
 	if err != nil {
 		return nil, fmt.Errorf("session: open: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, scannerInitialBuffer), scannerMaxBuffer)
 	var sess *Session

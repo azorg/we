@@ -42,10 +42,10 @@ end`, action))
 				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 					w.Header().Set("Content-Type", "application/json")
 					if calls.Add(1) == 1 {
-						fmt.Fprint(w, `{"id":"m1","type":"message","role":"assistant","content":[{"type":"tool_use","id":"c1","name":"write","input":{"path":"note.txt","content":"ok"}}],"stop_reason":"tool_use"}`)
+						_, _ = fmt.Fprint(w, `{"id":"m1","type":"message","role":"assistant","content":[{"type":"tool_use","id":"c1","name":"write","input":{"path":"note.txt","content":"ok"}}],"stop_reason":"tool_use"}`)
 						return
 					}
-					fmt.Fprint(w, `{"id":"m2","type":"message","role":"assistant","content":[{"type":"text","text":"done"}],"stop_reason":"end_turn"}`)
+					_, _ = fmt.Fprint(w, `{"id":"m2","type":"message","role":"assistant","content":[{"type":"text","text":"done"}],"stop_reason":"end_turn"}`)
 				}))
 				defer srv.Close()
 				var out, diagnostics bytes.Buffer

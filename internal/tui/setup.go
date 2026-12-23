@@ -13,10 +13,6 @@ import (
 	"github.com/azorg/we/pkg/i18n"
 )
 
-func (s *session) applySetupUpdatedConfig(updated config.Config) {
-	s.applyConfigLive("", updated)
-}
-
 // applyConfigLive applies a newly loaded configuration to live session state.
 // path limits modelRef updates to model/default-model changes so editing an
 // unrelated setting does not switch the active session model.
@@ -72,23 +68,6 @@ func (s *session) refreshConfigFromDisk(path string) {
 	s.applyConfigLive(path, cfg)
 }
 
-func parseSetupBool(key, raw string) (bool, error) { return config.ParseBool(key, raw) }
-
-func scrollLineChoices() []string { return config.ScrollLineChoices() }
-
-func setupParseEnum(key, raw string, allowed []string) (string, error) {
-	return config.ParseEnum(key, raw, allowed)
-}
-
-// applySetupKeyToConfig validates and applies one canonical configuration key.
-func (s *session) applySetupKeyToConfig(c *config.Config, key, raw string) error {
-	return config.ApplySetupKey(c, key, raw, s.themeNames())
-}
-
-func setupConfigValue(cfg config.Config, key string) string {
-	return config.SetupConfigValue(cfg, key)
-}
-
 // ---- keybindings helpers ----
 
 func (s *session) setupKeysDefaults() string {
@@ -131,43 +110,6 @@ func (s *session) ensureKeybindingsFile() (*Keybindings, bool, error) {
 		return kb, false, err
 	}
 	return kb, true, nil
-}
-
-func cloneKeybindings(kb *Keybindings) *Keybindings {
-	out := &Keybindings{Bindings: map[string][]string{}}
-	if kb != nil {
-		out.Path = kb.Path
-	}
-	for action, keys := range defaultKeybindings {
-		out.Bindings[action] = append([]string(nil), keys...)
-	}
-	if kb != nil {
-		for action, keys := range kb.Bindings {
-			if isKnownAction(action) {
-				out.Bindings[action] = append([]string(nil), keys...)
-			}
-		}
-	}
-	return out
-}
-
-func equalStringSlices(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
-func keybindingsText(keys []string) string {
-	if len(keys) == 0 {
-		return "(disabled)"
-	}
-	return strings.Join(keys, ", ")
 }
 
 // isCapturableSetupKey reports whether a raw key event can be captured as a

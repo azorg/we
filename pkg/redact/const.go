@@ -12,8 +12,6 @@ const (
 	maxDecimalDigits = 20
 	// maxStreamTokenLen caps the trailing token prefix buffered by StreamDecoder.
 	maxStreamTokenLen = 65536
-	// defaultNonceLen is the hex length of a generated nonce.
-	defaultNonceLen = nonceBytes * 2
 	// maxTokenAttempts bounds surrogate generation retries before the opaque
 	// placeholder fallback is used.
 	maxTokenAttempts = 64

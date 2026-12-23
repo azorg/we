@@ -19,7 +19,7 @@ func TestRun_AuditRecordsDeniedAndAllowedToolCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rec.Close()
+	defer func() { _ = rec.Close() }()
 
 	// chat mode without approver denies the write and records the denial.
 	fc := &fakeClient{responses: []*llm.Response{

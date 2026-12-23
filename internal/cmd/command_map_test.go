@@ -555,7 +555,7 @@ type commandMapBinding struct {
 	raw        string
 }
 
-var commandMapBindingRe = regexp.MustCompile("([a-z]+\\.yaml):([A-Za-z0-9_]+)\\.([A-Za-z0-9_]+)(\\[[^]]*])?(?:\\.([A-Za-z0-9_]+))?(?:\\[[^]]*])? \\x{2014} ([^\\x60]+)")
+var commandMapBindingRe = regexp.MustCompile(`([a-z]+\.yaml):([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)(\[[^]]*])?(?:\.([A-Za-z0-9_]+))?(?:\[[^]]*])? — ([^\x60]+)`)
 
 func commandMapBindings(doc string) []commandMapBinding {
 	var out []commandMapBinding

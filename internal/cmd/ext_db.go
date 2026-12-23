@@ -249,7 +249,7 @@ func execInternal(conn *sqlite.Conn, query string) error {
 	if err != nil {
 		return err
 	}
-	defer stmt.Finalize()
+	defer func() { _ = stmt.Finalize() }()
 	if trailing != 0 {
 		return errors.New("multiple statements are not allowed")
 	}
@@ -265,7 +265,7 @@ func queryInternalInt(conn *sqlite.Conn, query string) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer stmt.Finalize()
+	defer func() { _ = stmt.Finalize() }()
 	hasRow, err := stmt.Step()
 	if err != nil {
 		return 0, err
@@ -454,8 +454,8 @@ func validateExtDBSQL(query string) error {
 			start := i
 			for i < len(query) {
 				ch := query[i]
-				if !((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') ||
-					(ch >= '0' && ch <= '9') || ch == '_' || ch == '$') {
+				if (ch < 'a' || ch > 'z') && (ch < 'A' || ch > 'Z') &&
+					(ch < '0' || ch > '9') && ch != '_' && ch != '$' {
 					break
 				}
 				i++
@@ -577,7 +577,7 @@ func (h *extDBHandle) Exec(ctx context.Context, query string, args []any) (int64
 		if err != nil {
 			return err
 		}
-		defer stmt.Finalize()
+		defer func() { _ = stmt.Finalize() }()
 		hasRow, err := stmt.Step()
 		if err != nil {
 			return err
@@ -623,7 +623,7 @@ func (h *extDBHandle) Query(ctx context.Context, query string, args []any, maxRo
 		if err != nil {
 			return err
 		}
-		defer stmt.Finalize()
+		defer func() { _ = stmt.Finalize() }()
 		count := stmt.ColumnCount()
 		columns := make([]string, count)
 		for i := 0; i < count; i++ {

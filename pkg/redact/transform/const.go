@@ -26,8 +26,6 @@ const (
 
 	// maxDecimalDigits fits a uint64 decimal representation.
 	maxDecimalDigits = 20
-	// maxTextRunes bounds a value passed to character-class substitution.
-	maxTextRunes = 4096
 
 	// innDigits10 and innDigits12 are the supported INN lengths.
 	innDigits10 = 10
@@ -111,12 +109,8 @@ const (
 	docIPPrefixV4a = "192.0.2."
 	docIPPrefixV4b = "198.51.100."
 	docIPPrefixV4c = "203.0.113."
-	// docIPPrefixV6 is the RFC 3849 documentation IPv6 prefix.
-	docIPPrefixV6 = "2001:db8:"
 	// invalidTLD is the RFC 2606 reserved top-level domain.
 	invalidTLD = "invalid"
-	// exampleTLD is the RFC 2606 reserved top-level domain.
-	exampleTLD = "example"
 )
 
 // Supported rule kinds and checksum names.

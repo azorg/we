@@ -164,7 +164,7 @@ func TestInputModeIndicatorLabelsAndRender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s.out = f
 	s.renderRawAt(f, []rune("local"), 80, 24)
 	data, _ := os.ReadFile(f.Name())
@@ -236,7 +236,7 @@ func TestWizardInlinePromptEchoAndEsc(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s := &session{
 		rawMode: true, out: f, mode: core.PermissionChat, modelRef: "m",
 		themeName: "dark", theme: theme, cfg: config.Default(),

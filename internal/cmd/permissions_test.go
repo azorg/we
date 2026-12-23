@@ -73,7 +73,7 @@ func Test_Main_PermissionsUnifiedCLI(t *testing.T) {
 		t.Fatalf("revoke id: code=%d out=%q err=%q", code, out, errOut)
 	}
 	// Reset project leaves user rule.
-	code, out, errOut = runMainWithIO(t, "", "permissions", "reset", "--scope", "project", "--project", ws)
+	code, _, errOut = runMainWithIO(t, "", "permissions", "reset", "--scope", "project", "--project", ws)
 	if code != 0 {
 		t.Fatalf("reset project: code=%d err=%q", code, errOut)
 	}

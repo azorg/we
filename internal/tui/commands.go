@@ -21,17 +21,6 @@ import (
 	"github.com/azorg/we/version"
 )
 
-func baseName(p string) string {
-	if p == "" {
-		return "."
-	}
-	b := filepath.Base(p)
-	if b == "." || b == "/" {
-		return p
-	}
-	return b
-}
-
 func (s *session) sessionShort() string {
 	if s.sess != nil && s.sess.Header.ID != "" {
 		id := s.sess.Header.ID
@@ -101,19 +90,6 @@ func (s *session) debugText() string {
 		"  skills: " + fmt.Sprintf("%d", len(s.skills)),
 		"  prompts: " + fmt.Sprintf("%d", len(s.prompts)),
 	}, "\n")
-}
-
-func (s *session) hotkeysText() string {
-	kb := s.bindings
-	if kb == nil {
-		kb = LoadKeybindings("")
-	}
-	var b strings.Builder
-	b.WriteString("Active keybindings (edit in /keys or ~/.we/keybindings.yaml):")
-	for _, action := range keyActions {
-		fmt.Fprintf(&b, "\n  %-34s %-34s %s", action, kb.KeysText(action), keyActionDesc[action])
-	}
-	return b.String()
 }
 
 func (s *session) handleThinking(args []string) string {
@@ -393,7 +369,7 @@ func (s *session) handleExport(args []string) string {
 		if err != nil {
 			return "error: " + err.Error()
 		}
-		defer w.Close()
+		defer func() { _ = w.Close() }()
 		lower := strings.ToLower(path)
 		if strings.HasSuffix(lower, ".html") || strings.HasSuffix(lower, ".htm") {
 			if err := sessionpkg.ExportHTML(cur, w); err != nil {
@@ -412,7 +388,7 @@ func (s *session) handleExport(args []string) string {
 	if err != nil {
 		return "error: " + err.Error()
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if err := s.store.Export(context.Background(), cur.Header.ID, f); err != nil {
 		return "error: " + err.Error()
 	}
@@ -668,31 +644,6 @@ func messageHasToolBlock(m llm.Message) bool {
 	return false
 }
 
-func (s *session) treeEntries(filter string) ([]int, []string, error) {
-	return s.treeEntriesFiltered(filter)
-}
-
-func (s *session) treeText() string {
-	if len(s.history) == 0 {
-		return "tree: empty session"
-	}
-	indices, entries, err := s.treeEntriesFiltered(s.effectiveTreeFilter(""))
-	if err != nil {
-		return "error: " + err.Error()
-	}
-	var lines []string
-	lines = append(lines, "session tree (linear):")
-	for i, entry := range entries {
-		idx := i + 1
-		if i < len(indices) {
-			idx = indices[i]
-		}
-		lines = append(lines, fmt.Sprintf("  %2d %s", idx, entry))
-	}
-	lines = append(lines, "we "+version.BuildInfo())
-	return strings.Join(lines, "\n")
-}
-
 func (s *session) openTreePicker(filter string) string {
 	if len(s.history) == 0 {
 		return "tree: empty session"
@@ -866,8 +817,6 @@ func wizardStepIsSecret(key string) bool {
 }
 
 var wizardSteps = config.BaseWizardSteps()
-var cloudPricingSteps = config.CloudPricingSteps()
-var localEnergySteps = config.LocalEnergySteps()
 
 func (s *session) startWizard() string {
 	return s.startWizardForRef("")
@@ -901,10 +850,6 @@ func (s *session) wizardConfig() config.Config {
 	return cfg
 }
 
-func (s *session) wizardDefaultsFromConfig() map[string]string {
-	return s.wizardDefaultsFromConfigForRef("")
-}
-
 func (s *session) wizardDefaultsFromConfigForRef(ref string) map[string]string {
 	if strings.TrimSpace(ref) == "" {
 		ref = s.effectiveModelRef()
@@ -914,10 +859,6 @@ func (s *session) wizardDefaultsFromConfigForRef(ref string) map[string]string {
 
 func (s *session) wizardProviderNames() []string {
 	return s.wizardConfig().ProviderNames()
-}
-
-func wizardPrompt(key, def string) string {
-	return config.WizardPrompt(key, def)
 }
 
 func wizardChoices(key string, providers ...string) []string {

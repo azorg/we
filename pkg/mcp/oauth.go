@@ -95,7 +95,7 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 	if err != nil {
 		return OAuthToken{}, fmt.Errorf("mcp: oauth metadata: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		return OAuthToken{}, fmt.Errorf("mcp: oauth metadata HTTP %d", resp.StatusCode)
 	}
@@ -110,7 +110,7 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 	if err != nil {
 		return OAuthToken{}, fmt.Errorf("mcp: oauth callback listen: %w", err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	redirectURI := "http://" + ln.Addr().String() + "/callback"
 	if clientID == "" {
 		if strings.TrimSpace(meta.RegistrationEndpoint) == "" {
@@ -133,7 +133,7 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 		if err != nil {
 			return OAuthToken{}, fmt.Errorf("mcp: oauth client registration: %w", err)
 		}
-		defer rresp.Body.Close()
+		defer func() { _ = rresp.Body.Close() }()
 		if rresp.StatusCode < httpStatusMin || rresp.StatusCode >= httpStatusMax {
 			drainBody(rresp.Body)
 			return OAuthToken{}, fmt.Errorf("mcp: oauth client registration HTTP %d", rresp.StatusCode)
@@ -254,7 +254,7 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 	if err != nil {
 		return OAuthToken{}, fmt.Errorf("mcp: oauth token: %w", err)
 	}
-	defer presp.Body.Close()
+	defer func() { _ = presp.Body.Close() }()
 	if presp.StatusCode != http.StatusOK {
 		drainBody(presp.Body)
 		return OAuthToken{}, fmt.Errorf("mcp: oauth token HTTP %d", presp.StatusCode)

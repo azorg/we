@@ -348,7 +348,7 @@ func TestSubagentTranscriptViewReadOnlyAndMouse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s.out = f
 	s.renderRawAt(f, s.editBuffer, 80, 24)
 	data, err := os.ReadFile(f.Name())
@@ -367,7 +367,7 @@ func TestSubagentTranscriptViewReadOnlyAndMouse(t *testing.T) {
 	if !strings.Contains(screen, "\x1b[?25l") {
 		t.Errorf("observation view did not hide the cursor")
 	}
-	if s.tabHits == nil || len(s.tabHits) < 2 {
+	if len(s.tabHits) < 2 {
 		t.Errorf("tab hit zones not recorded: %+v", s.tabHits)
 	}
 	// Bounded buffer keeps the newest 2000 lines.
@@ -628,7 +628,7 @@ func TestSubagentObservationFooterSeparatorLine(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		s.renderRawAt(f, s.editBuffer, 80, 24)
 		frame := s.lastFrame
 		if len(frame) == 0 {
@@ -725,7 +725,7 @@ func TestSubagentTabBarStaysDockedWhenFooterWraps(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		s.renderRawAt(f, s.editBuffer, 80, 24)
 		frame := s.lastFrame
 		tabIdx := -1
@@ -759,7 +759,7 @@ func TestSubagentTabBarDockedInCompactLayout(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		s.renderRawAt(f, s.editBuffer, cols, rows)
 		frame := s.lastFrame
 		tabIdx := -1
@@ -803,7 +803,7 @@ func TestSubagentPromptPanelToggleMouseAndLayout(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		s.renderRawAt(f, s.editBuffer, cols, rows)
 		return append([]string(nil), s.lastFrame...)
 	}
@@ -913,7 +913,7 @@ func TestSubagentSeparatorRuleUsesEditorRuleColor(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		s.renderRawAt(f, s.editBuffer, 80, 24)
 		return append([]string(nil), s.lastFrame...)
 	}
@@ -973,7 +973,7 @@ func TestSubagentRuleRowsRedrawnInDifferentialFrames(t *testing.T) {
 			t.Fatal(err)
 		}
 		s.renderRawAt(f, s.editBuffer, cols, rows)
-		f.Close()
+		_ = f.Close()
 		data, err := os.ReadFile(f.Name())
 		if err != nil {
 			t.Fatal(err)
@@ -1093,7 +1093,7 @@ func TestSubagentObservationTabKeyHintAndMouseClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s.renderRawAt(f, s.editBuffer, 80, 24)
 	if s.subCloseHintRow <= 0 || s.subCloseHintCol <= 0 || s.subCloseHintWidth <= 0 {
 		t.Fatalf("close hint hit zone not recorded: row=%d col=%d w=%d", s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth)
@@ -1372,7 +1372,7 @@ func TestSubagentTabBarKeepsMainCursorInEditor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s.out = f
 	s.editBuffer = []rune("abc")
 	s.cursor = 3

@@ -540,8 +540,8 @@ func assignTracks(spans []trackSpan, shortestFirst bool) ([][2]int, int) {
 		for ti, members := range tracks {
 			ok := true
 			for _, m := range members {
-				if !(m.end+2 <= span.start || span.end+2 <= m.start ||
-					((m.from == span.from || m.to == span.to) && !m.labeled && !span.labeled)) {
+				if (m.end+2 > span.start && span.end+2 > m.start) &&
+					((m.from != span.from && m.to != span.to) || m.labeled || span.labeled) {
 					ok = false
 					break
 				}
@@ -1385,9 +1385,10 @@ func layoutCanvas(graph *Graph, extras []nodeExtra) *Canvas {
 
 // orient flips a finished canvas for `BT` / `RL`.
 func orient(canvas *Canvas, graph *Graph) *Canvas {
-	if graph.Dir == DirUp {
+	switch graph.Dir {
+	case DirUp:
 		canvas.flipVertical()
-	} else if graph.Dir == DirLeft {
+	case DirLeft:
 		canvas.flipHorizontal()
 	}
 	return canvas
@@ -1864,9 +1865,10 @@ func routeSelf(canvas *Canvas, p placedNode, edge Edge) {
 		return
 	}
 	v, h, bl, br := "│", "─", "╰", "╯"
-	if edge.Line == LineDotted {
+	switch edge.Line {
+	case LineDotted:
 		v, h, bl, br = "╎", "╌", "╰", "╯"
-	} else if edge.Line == LineThick {
+	case LineThick:
 		v, h, bl, br = "┃", "━", "┗", "┛"
 	}
 	canvas.junction(exitX, bottom, D)

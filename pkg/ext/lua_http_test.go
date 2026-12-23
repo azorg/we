@@ -88,7 +88,7 @@ func TestLuaHTTPServe(t *testing.T) {
 			t.Fatal(err)
 		}
 		data, _ := io.ReadAll(resp.Body)
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		return resp, string(data)
 	}
 	if resp, _ := do("GET", "/health", "", "", nil); resp.StatusCode != http.StatusUnauthorized {
@@ -204,7 +204,7 @@ func TestLuaHTTPServeShutdownAndTLS(t *testing.T) {
 	if err != nil {
 		t.Fatalf("https request: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if resp.StatusCode != 200 {
 		t.Fatalf("https status = %d", resp.StatusCode)
 	}

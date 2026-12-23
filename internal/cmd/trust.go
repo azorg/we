@@ -5,7 +5,6 @@ package cmd
 import (
 	"context"
 	"flag"
-	"fmt"
 	"io"
 	"os"
 
@@ -29,7 +28,7 @@ func (trustApp) Run(_ context.Context, streams IO, args []string) int {
 	var asJSON bool
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we trust: %v\n", err)
+		outWritef(streams.Stderr, "we trust: %v\n", err)
 		return 2
 	}
 	rest := fs.Args()
@@ -44,18 +43,18 @@ func (trustApp) Run(_ context.Context, streams IO, args []string) int {
 	if sub == "list" {
 		entries, err := trust.List(config.DefaultDir())
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we trust list: %v\n", err)
+			outWritef(streams.Stderr, "we trust list: %v\n", err)
 			return 1
 		}
 		if asJSON {
 			return writeJSON(streams, entries)
 		}
 		if len(entries) == 0 {
-			fmt.Fprintln(streams.Stdout, "no saved trust decisions")
+			outWriteln(streams.Stdout, "no saved trust decisions")
 			return 0
 		}
 		for _, e := range entries {
-			fmt.Fprintf(streams.Stdout, "%s\t%s\n", e.Decision, e.Path)
+			outWritef(streams.Stdout, "%s\t%s\n", e.Decision, e.Path)
 		}
 		return 0
 	}
@@ -70,14 +69,14 @@ func (trustApp) Run(_ context.Context, streams IO, args []string) int {
 	case "status":
 		decision, err := trust.Get(dir, ws)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we trust status: %v\n", err)
+			outWritef(streams.Stderr, "we trust status: %v\n", err)
 			return 1
 		}
 		canon, _ := trust.Canonical(ws)
 		if asJSON {
 			return writeJSON(streams, map[string]string{"workspace": canon, "decision": string(decision)})
 		}
-		fmt.Fprintf(streams.Stdout, "workspace: %s\ndecision: %s\n", canon, decision)
+		outWritef(streams.Stdout, "workspace: %s\ndecision: %s\n", canon, decision)
 		return 0
 	case "allow", "deny":
 		d := trust.Trusted
@@ -85,24 +84,24 @@ func (trustApp) Run(_ context.Context, streams IO, args []string) int {
 			d = trust.Denied
 		}
 		if err := trust.Set(dir, ws, d); err != nil {
-			fmt.Fprintf(streams.Stderr, "we trust %s: %v\n", sub, err)
+			outWritef(streams.Stderr, "we trust %s: %v\n", sub, err)
 			return 1
 		}
 		canon, _ := trust.Canonical(ws)
-		fmt.Fprintf(streams.Stdout, "trust %s: %s\n", d, canon)
+		outWritef(streams.Stdout, "trust %s: %s\n", d, canon)
 		recordAuditEvent("trust", "trust."+sub, "trust_"+sub, "info")
 		return 0
 	case "reset":
 		if err := trust.Reset(dir, ws); err != nil {
-			fmt.Fprintf(streams.Stderr, "we trust reset: %v\n", err)
+			outWritef(streams.Stderr, "we trust reset: %v\n", err)
 			return 1
 		}
 		canon, _ := trust.Canonical(ws)
-		fmt.Fprintf(streams.Stdout, "trust reset: %s\n", canon)
+		outWritef(streams.Stdout, "trust reset: %s\n", canon)
 		recordAuditEvent("trust", "trust.reset", "trust_reset", "info")
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we trust: unknown subcommand %q\n", sub)
+		outWritef(streams.Stderr, "we trust: unknown subcommand %q\n", sub)
 		return 2
 	}
 }

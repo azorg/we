@@ -154,7 +154,7 @@ func validDomain(s string) bool {
 		}
 		for i := 0; i < len(p); i++ {
 			c := p[i]
-			if !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-') {
+			if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '-' {
 				return false
 			}
 		}
@@ -358,10 +358,10 @@ func validUserContext(text string, start, end int) bool {
 	if i := strings.IndexByte(next, '\n'); i >= 0 {
 		next = strings.TrimSpace(next[:i])
 	}
-	return !(strings.HasPrefix(next, "@") ||
-		strings.HasPrefix(next, "def ") ||
-		strings.HasPrefix(next, "class ") ||
-		strings.HasPrefix(next, "async def "))
+	return !strings.HasPrefix(next, "@") &&
+		!strings.HasPrefix(next, "def ") &&
+		!strings.HasPrefix(next, "class ") &&
+		!strings.HasPrefix(next, "async def ")
 }
 
 func stripLineNumberPrefix(prefix string) string {
@@ -567,7 +567,7 @@ func validKPP(s string) bool {
 	}
 	for i := 4; i < 6; i++ {
 		c := s[i]
-		if !((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
+		if (c < '0' || c > '9') && (c < 'A' || c > 'Z') && (c < 'a' || c > 'z') {
 			return false
 		}
 	}
@@ -585,7 +585,7 @@ func validSWIFT(s string) bool {
 	}
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		if !((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+		if (c < 'A' || c > 'Z') && (c < '0' || c > '9') {
 			return false
 		}
 	}
@@ -642,7 +642,7 @@ func validUUID(s string) bool {
 				return false
 			}
 		default:
-			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')) {
+			if (c < '0' || c > '9') && (c < 'a' || c > 'f') && (c < 'A' || c > 'F') {
 				return false
 			}
 		}

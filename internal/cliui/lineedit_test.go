@@ -36,28 +36,28 @@ func TestLineEditorKeysHistoryCompletionCancel(t *testing.T) {
 		t.Fatalf("tab completion = %q cursor=%d submit=%v err=%v", string(ed.buf), ed.cursor, submit, err)
 	}
 	// Cursor movement and editing keys.
-	ed.handleKey("left")
-	ed.handleKey("backspace")
+	_, _, _ = ed.handleKey("left")
+	_, _, _ = ed.handleKey("backspace")
 	if string(ed.buf) != "/thinkin " {
 		t.Fatalf("left+backspace = %q", string(ed.buf))
 	}
-	ed.handleKey("home")
-	ed.handleKey("delete")
+	_, _, _ = ed.handleKey("home")
+	_, _, _ = ed.handleKey("delete")
 	if string(ed.buf) != "thinkin " {
 		t.Fatalf("home+delete = %q", string(ed.buf))
 	}
-	ed.handleKey("end")
-	ed.handleKey("ctrl+u")
+	_, _, _ = ed.handleKey("end")
+	_, _, _ = ed.handleKey("ctrl+u")
 	if string(ed.buf) != "" {
 		t.Fatalf("ctrl+u = %q", string(ed.buf))
 	}
 	ed.setLine("one two")
-	ed.handleKey("ctrl+w")
+	_, _, _ = ed.handleKey("ctrl+w")
 	if string(ed.buf) != "one " {
 		t.Fatalf("ctrl+w = %q", string(ed.buf))
 	}
-	ed.handleKey("left")
-	ed.handleKey("ctrl+k")
+	_, _, _ = ed.handleKey("left")
+	_, _, _ = ed.handleKey("ctrl+k")
 	if string(ed.buf) != "one" {
 		t.Fatalf("ctrl+k = %q", string(ed.buf))
 	}
@@ -67,11 +67,11 @@ func TestLineEditorKeysHistoryCompletionCancel(t *testing.T) {
 	}
 	// History recall and draft restore.
 	ed.setLine("")
-	ed.handleKey("up")
+	_, _, _ = ed.handleKey("up")
 	if string(ed.buf) != "one" {
 		t.Fatalf("history up = %q", string(ed.buf))
 	}
-	ed.handleKey("down")
+	_, _, _ = ed.handleKey("down")
 	if string(ed.buf) != "" {
 		t.Fatalf("history down draft = %q", string(ed.buf))
 	}
@@ -83,8 +83,8 @@ func TestLineEditorKeysHistoryCompletionCancel(t *testing.T) {
 		t.Fatalf("ctrl+d empty err = %v", err)
 	}
 	ed.setLine("abc")
-	ed.handleKey("home")
-	ed.handleKey("ctrl+d")
+	_, _, _ = ed.handleKey("home")
+	_, _, _ = ed.handleKey("ctrl+d")
 	if string(ed.buf) != "bc" {
 		t.Fatalf("ctrl+d non-empty = %q", string(ed.buf))
 	}
@@ -111,7 +111,7 @@ func TestReadInteractiveLineFallbackOnNonTTY(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	r := bufio.NewReader(f)
 	var out bytes.Buffer
 	line, err := ReadInteractiveLine(f, r, &out, "> ", nil, nil)

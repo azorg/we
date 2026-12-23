@@ -40,7 +40,7 @@ inline $x^2$`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer filed.Close()
+	defer func() { _ = filed.Close() }()
 	s.out = filed
 	s.renderRawAt(filed, nil, 80, 24)
 	for _, line := range lines {
