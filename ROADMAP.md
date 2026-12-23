@@ -118,8 +118,10 @@ OAuth-провайдеры).
 - [x] **DONE 2026-12-23** Сеть Lua: `permissions.net-ask` — подтверждение
   неизвестного хоста через UI и динамический allowlist процесса
   ([ADR-0058](doc/ai/adr/0058-lua-net-ask.md), `D-181`, принят `D-182`).
-- [ ] **NOW Проверки.** Lua API conformance-тесты, обновление `SPEC-D` §5,
-  `doc/manual/extensions.*`, `CODING-STANDARD-LUA`, `luatest`-фикстуры.
+- [x] **DONE 2026-12-23** Проверки Lua: conformance-расширение
+  `extensions/conformance`, `TestLuaAPIConformance`, `luatest`-фикстуры;
+  `SPEC-D` §5 и `doc/manual/extensions.*` обновлены по ADR-0046..0060
+  (`REQ-EXT-063`, `AC-EXT-15`, `D-188`).
 
 ## Далее — расширения первой необходимости (NEXT, обязательно)
 

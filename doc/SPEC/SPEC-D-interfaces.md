@@ -838,6 +838,13 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   возвращает `true`. Вне интерактивного TUI `select` — ошибка
   `model.select: unavailable outside interactive TUI`; пустой ref, неизвестная
   модель и ошибка конфигурации — ошибка Lua. Проверка: `AC-EXT-13`.
+- `REQ-EXT-063 (MUST)` Lua API conformance: фикстура `extensions/conformance`
+  (runtime `lua`, явные права без wildcard) вызывает ctx, storage/namespace,
+  session.state, fs, settings, db, ui, logger, secrets, config, net, exec,
+  model и события; Go-тест `TestLuaAPIConformance` устанавливает её как
+  `~/.we/ext/conformance` и сверяет результат с контрактом хоста, включая
+  маскирование лога и файл `output.txt`; `luatest` проверяет регистрацию и
+  события; `make lua-check` включает фикстуру. Проверка: `AC-EXT-15`.
 - REQ-EXT-052 (MUST) В Lua `permissions.limits.timeout-seconds` задаёт
   положительное целое число секунд, представимое в `time.Duration`.
   Некорректное значение отклоняется при проверке и запуске. Без параметра

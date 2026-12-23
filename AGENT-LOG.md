@@ -2,6 +2,20 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <td021-report-cancelled> — TD-021: отправка отчёта провайдеру отменена
+
+- Основание — указание Автора 2026-12-23: «Отправку отчета провайдеру
+  отменена. Зафиксируй»; решение `D-188`.
+- `doc/ai/quality/DECISIONS.md`: `D-188` — отправка внешнего отчёта
+  провайдеру по `TD-021` отменена; текст отчёта в протоколе `0072` §4
+  остаётся подготовленным справочным артефактом и не отправляется.
+- `doc/ai/qa/0072.textual-toolcall-live-replay.md` §5 и
+  `doc/ai/debt/TECH-DEBT.md` (`TD-021`, уточнение 2026-12-23) —
+  дополнены; живой повтор (`D-187`) и закрытие `TD-021` в силе.
+- Проверки: `debt-check` (`active=0, findings=0`), `make index`,
+  `index-check`, `blanklines-check`, `docs-i18n-check` — PASS.
+- Push выполнен после изменения (`commit && push`; `D-07`).
+
 ## 2026-12-23 (AI-ассистент) <td021-closed> — TD-021 ЗАКРЫТ: живой повтор на модели инцидента и отчёт провайдеру
 
 - Основание — указание Автора 2026-12-23: «Давай закроем остатки
@@ -191,6 +205,21 @@
   воспроизводятся без наших изменений. Push не выполнялся (`D-07`).
 
 
+## 2026-12-23 (AI-ассистент) <lua-conformance> — conformance-набор Lua API (D-188)
+
+- Основание: «ADR-0060 согласован, продолжай»; пункт ROADMAP «Проверки».
+- `extensions/conformance`: manifest с явными правами (fs, net+net-ask,
+  secrets, model, storage, session-state, settings-write, log, db, exec),
+  `main.lua` (probe всех возможностей), `doc.lua`, `main_test.lua`,
+  сгенерированные README.
+- `internal/cmd/ext_lua_conformance_test.go`: `TestLuaAPIConformance`
+  устанавливает фикстуру как `~/.we/ext/conformance`, вызывает инструмент и
+  сверяет ctx, storage/namespace, session.state, fs, settings, db, ui,
+  logger (маскирование токена), secrets, config, net, exec, model, события.
+- Документация: `SPEC-D` `REQ-EXT-063`, `SPEC-Q` `AC-EXT-15`,
+  `TRACE-MAP`/`TRACE`, `ROADMAP`, план 0101, `D-188`, `STATE`.
+- Проверки: `TestLuaAPIConformance` PASS; `make lua-check` PASS.
+- Push не выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua59-approve> — ADR-0060 (API модели Lua) утверждён (D-186)
 
 - Автор утвердил ADR-0060 («ADR-0060 согласован, продолжай»):
