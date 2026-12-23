@@ -1167,6 +1167,7 @@ inserted as an atomic `[paste #N <N> lines]` marker and expanded on submit.
 `Ctrl+V` (`app.input.paste`; `Alt+V` is also bound by default on Windows/WSL)
 pastes from the clipboard in pi's order — files, then an image, then text
 (the read runs asynchronously, so the TUI never blocks):
+
 - file drop paths: macOS `osascript`, Windows/WSL PowerShell
   `GetFileDropList` (WSL converts them with `wslpath -u`); paths with control
   characters are rejected, the remaining paths are inserted as-is, one per

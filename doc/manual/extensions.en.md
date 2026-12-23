@@ -684,8 +684,8 @@ loopback `127.0.0.1` callback and opens the authorization URL (PKCE S256,
 `state`), returning `{handle, url, redirect_uri, opened, expires_in}`.
 `we.oauth.authorize_poll(handle)` returns `{pending=true}`, `{error=code}` or a
 whitelisted token; `we.oauth.authorize_cancel(handle)` closes the flow. The
-flow never blocks Lua, expires after `timeout_ms` (100..900000, default
-300000) and requires `permissions.auth` + `permissions.net`/`net-ask`.
+flow never blocks Lua, expires after `timeout_ms` (100..900000,
+default 300000) and requires `permissions.auth` + `permissions.net`/`net-ask`.
 
 #### Lua coding standard
 
