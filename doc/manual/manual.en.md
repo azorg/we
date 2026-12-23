@@ -806,6 +806,19 @@ we run --preview-request "check @README.md"   # masked provider request, no send
 we run --redaction-policy mask "check @README.md"  # redaction policy for this run
 ```
 
+The inverse inline marker `#as-is[...]` disables masking for the enclosed
+text: for example, `#as-is[alice@example.com]` is sent to the LLM as
+`alice@example.com` without the marker delimiters, while another
+occurrence without the marker is masked. Auto-detectors, tags and inline
+markers inside `#as-is[...]` are not applied. The marker is active when
+`redaction.markers.enabled: true`; escaping `\#as-is[...]` sends the
+construction literally (auto-detectors still run), `]` and `\` are
+literal `]` and `\` inside the value, and an unclosed `#as-is[` or empty
+`#as-is[]` stays literal. The exemption applies to that occurrence of the
+source text; use `redaction.allowlist` for a persistent exception. Do not
+use `#as-is[...]` for untrusted content: the marker disables protection
+for its text.
+
 Configuration keys:
 
 ```yaml

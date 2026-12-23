@@ -37,7 +37,9 @@ styles.
 The package preserves the existing redaction contract: explicit inline
 markers, tags, allowlists, entity filters, per-value decisions, policy
 (ask/mask/send), workspace path exemptions and unique stable substitutions
-for the same source value within one engine.
+for the same source value within one engine. The inline masking marker
+masks a value unconditionally, while the inverse #as-is[...] marker passes
+its enclosed literal text to the provider without redaction.
 
 ## Index
 
@@ -55,12 +57,14 @@ for the same source value within one engine.
   - [func (*Engine) Enabled](#Engine.Enabled)
   - [func (*Engine) Entities](#Engine.Entities)
   - [func (*Engine) Err](#Engine.Err)
+  - [func (*Engine) FinalizeAsIs](#Engine.FinalizeAsIs)
   - [func (*Engine) LoadLibrary](#Engine.LoadLibrary)
   - [func (*Engine) LoadLibraryFile](#Engine.LoadLibraryFile)
   - [func (*Engine) Mask](#Engine.Mask)
   - [func (*Engine) MaskCandidates](#Engine.MaskCandidates)
   - [func (*Engine) MaskCandidatesWhere](#Engine.MaskCandidatesWhere)
   - [func (*Engine) MaskExplicitForProvider](#Engine.MaskExplicitForProvider)
+  - [func (*Engine) MaskExplicitForScan](#Engine.MaskExplicitForScan)
   - [func (*Engine) MaskForProvider](#Engine.MaskForProvider)
   - [func (*Engine) MaskFragments](#Engine.MaskFragments)
   - [func (*Engine) MaskValue](#Engine.MaskValue)
@@ -96,6 +100,7 @@ for the same source value within one engine.
 <a name="DefaultMarkerPrefix"></a>
 <a name="DefaultMarkerClose"></a>
 <a name="DefaultMarkerEscape"></a>
+<a name="DefaultAsIsPrefix"></a>
 <a name="DefaultEnabled"></a>
 <a name="DefaultStyle"></a>
 <a name="PlaceholderStyle"></a>
@@ -114,6 +119,9 @@ const (
 	DefaultMarkerClose = "]"
 	// DefaultMarkerEscape escapes a literal marker sequence.
 	DefaultMarkerEscape = `\`
+	// DefaultAsIsPrefix opens an inline exemption marker that disables
+	// redaction for the enclosed literal text.
+	DefaultAsIsPrefix = "#" + "as-is["
 	// DefaultEnabled keeps masking enabled when Options is zero.
 	DefaultEnabled = true
 	// DefaultStyle is the default substitution style (format-preserving).
@@ -147,7 +155,7 @@ func FormatSurrogateFindings(findings []string) string
 ```
 
 <a name="NormalizeSurrogateGuard"></a>
-## func [NormalizeSurrogateGuard](<engine.go#L312-L321>)
+## func [NormalizeSurrogateGuard](<engine.go#L317-L326>)
 
 ```go
 func NormalizeSurrogateGuard(guard string) string
@@ -166,7 +174,7 @@ func PreviewValue(value string) string
 ```
 
 <a name="Candidate"></a>
-## type [Candidate](<interface.go#L113-L126>)
+## type [Candidate](<interface.go#L115-L128>)
 
 Candidate describes one unmasked automatic redaction candidate span.
 
@@ -188,7 +196,7 @@ type Candidate struct {
 ```
 
 <a name="Engine"></a>
-## type [Engine](<engine.go#L33-L58>)
+## type [Engine](<engine.go#L34-L61>)
 
 Engine performs reversible masking of sensitive data at the model boundary.
 The vault mapping never leaves the process unless explicitly exported by the
@@ -205,6 +213,8 @@ type Engine struct {
 	nonceRaw       []byte
 	valueTo        map[string]string
 	tokenTo        map[string]string
+	keepTo         map[string]string
+	keepSeq        int
 	kindFor        map[string]string
 	counter        map[string]int
 	allowlist      map[string]bool
@@ -224,7 +234,7 @@ type Engine struct {
 ```
 
 <a name="New"></a>
-### func [New](<engine.go#L63-L96>)
+### func [New](<engine.go#L66-L100>)
 
 New creates an Engine with options. External library load errors do not
 disable the embedded zero-config library; use NewChecked to fail closed on
@@ -235,7 +245,7 @@ func New(opts Options) *Engine
 ```
 
 <a name="NewChecked"></a>
-### func [NewChecked](<engine.go#L100-L124>)
+### func [NewChecked](<engine.go#L104-L129>)
 
 NewChecked creates an Engine and returns any external library, dictionary
 or template compilation error.
@@ -245,7 +255,7 @@ func NewChecked(opts Options) (*Engine, error)
 ```
 
 <a name="NewDefault"></a>
-### func [NewDefault](<engine.go#L127-L129>)
+### func [NewDefault](<engine.go#L132-L134>)
 
 NewDefault returns a default enabled redaction engine.
 
@@ -272,7 +282,7 @@ func (e *Engine) EffectivePolicy() Policy
 ```
 
 <a name="Engine.Enabled"></a>
-### func (*Engine) [Enabled](<engine.go#L222-L229>)
+### func (*Engine) [Enabled](<engine.go#L227-L234>)
 
 Enabled reports whether masking is active.
 
@@ -281,7 +291,7 @@ func (e *Engine) Enabled() bool
 ```
 
 <a name="Engine.Entities"></a>
-### func (*Engine) [Entities](<engine.go#L673-L701>)
+### func (*Engine) [Entities](<engine.go#L743-L771>)
 
 Entities returns the masked values seen so far (type + token, no raw values).
 
@@ -290,7 +300,7 @@ func (e *Engine) Entities() []Entity
 ```
 
 <a name="Engine.Err"></a>
-### func (*Engine) [Err](<engine.go#L177-L184>)
+### func (*Engine) [Err](<engine.go#L182-L189>)
 
 Err returns the external library load/compile error stored by New, if any.
 
@@ -298,8 +308,19 @@ Err returns the external library load/compile error stored by New, if any.
 func (e *Engine) Err() error
 ```
 
+<a name="Engine.FinalizeAsIs"></a>
+### func (*Engine) [FinalizeAsIs](<engine.go#L408-L415>)
+
+FinalizeAsIs restores the literal contents of #as-is[...] exemptions that
+were kept as internal placeholders by MaskExplicitForScan. The marker
+delimiters themselves are not restored.
+
+```go
+func (e *Engine) FinalizeAsIs(text string) string
+```
+
 <a name="Engine.LoadLibrary"></a>
-### func (*Engine) [LoadLibrary](<engine.go#L187-L206>)
+### func (*Engine) [LoadLibrary](<engine.go#L192-L211>)
 
 LoadLibrary merges an extra template library and recompiles the matcher.
 
@@ -308,7 +329,7 @@ func (e *Engine) LoadLibrary(extra detect.Library) error
 ```
 
 <a name="Engine.LoadLibraryFile"></a>
-### func (*Engine) [LoadLibraryFile](<engine.go#L210-L219>)
+### func (*Engine) [LoadLibraryFile](<engine.go#L215-L224>)
 
 LoadLibraryFile loads and merges an external YAML, JSON or TXT template
 library file.
@@ -318,7 +339,7 @@ func (e *Engine) LoadLibraryFile(path string) error
 ```
 
 <a name="Engine.Mask"></a>
-### func (*Engine) [Mask](<engine.go#L352-L363>)
+### func (*Engine) [Mask](<engine.go#L357-L369>)
 
 Mask replaces explicit marked/tagged values and safe automatic candidates
 with stable reversible substitutions. It preserves escape syntax so
@@ -340,7 +361,7 @@ func (e *Engine) MaskCandidates(text string) string
 ```
 
 <a name="Engine.MaskCandidatesWhere"></a>
-### func (*Engine) [MaskCandidatesWhere](<policy.go#L178-L219>)
+### func (*Engine) [MaskCandidatesWhere](<policy.go#L178-L221>)
 
 MaskCandidatesWhere masks automatic candidates for which include returns
 true (nil include masks all candidates). Explicit markers are untouched.
@@ -359,8 +380,20 @@ tags, decodes escaped markers, and leaves automatic candidates untouched.
 func (e *Engine) MaskExplicitForProvider(text string) string
 ```
 
+<a name="Engine.MaskExplicitForScan"></a>
+### func (*Engine) [MaskExplicitForScan](<engine.go#L392-L403>)
+
+MaskExplicitForScan masks explicit inline markers and configured tags like
+MaskExplicitForProvider, but keeps #as-is[...] exemptions as internal
+placeholders so a following ScanCandidates/MaskCandidates pass does not
+select values inside them. Call FinalizeAsIs on the final request text.
+
+```go
+func (e *Engine) MaskExplicitForScan(text string) string
+```
+
 <a name="Engine.MaskForProvider"></a>
-### func (*Engine) [MaskForProvider](<engine.go#L367-L379>)
+### func (*Engine) [MaskForProvider](<engine.go#L373-L386>)
 
 MaskForProvider returns the masked representation sent to the LLM, decoding
 escaped markers to their literal form without interpreting them as markers.
@@ -370,7 +403,7 @@ func (e *Engine) MaskForProvider(text string) string
 ```
 
 <a name="Engine.MaskFragments"></a>
-### func (*Engine) [MaskFragments](<engine.go#L401-L431>)
+### func (*Engine) [MaskFragments](<engine.go#L437-L467>)
 
 MaskFragments masks occurrences of literal user-supplied fragments in text.
 The fragments map contains value to kind; empty kind defaults to CUSTOM.
@@ -380,7 +413,7 @@ func (e *Engine) MaskFragments(text string, fragments map[string]string) string
 ```
 
 <a name="Engine.MaskValue"></a>
-### func (*Engine) [MaskValue](<engine.go#L384-L397>)
+### func (*Engine) [MaskValue](<engine.go#L420-L433>)
 
 MaskValue substitutes an arbitrary user-supplied value and stores it in the
 vault. An empty kind defaults to CUSTOM. It returns the value unchanged when
@@ -431,7 +464,7 @@ func (e *Engine) SessionPolicy() Policy
 ```
 
 <a name="Engine.SetEnabled"></a>
-### func (*Engine) [SetEnabled](<engine.go#L232-L239>)
+### func (*Engine) [SetEnabled](<engine.go#L237-L244>)
 
 SetEnabled toggles masking for subsequent calls.
 
@@ -440,7 +473,7 @@ func (e *Engine) SetEnabled(enabled bool)
 ```
 
 <a name="Engine.SetOptions"></a>
-### func (*Engine) [SetOptions](<engine.go#L244-L259>)
+### func (*Engine) [SetOptions](<engine.go#L249-L264>)
 
 SetOptions replaces masking options for subsequent calls while preserving
 the in-memory token vault. External libraries are not reloaded; use
@@ -470,7 +503,7 @@ func (e *Engine) SetSessionPolicy(p Policy)
 ```
 
 <a name="Engine.SetWorkspace"></a>
-### func (*Engine) [SetWorkspace](<policy.go#L223-L230>)
+### func (*Engine) [SetWorkspace](<policy.go#L225-L232>)
 
 SetWorkspace updates the canonical session workspace used to exempt
 operational paths from redaction candidates.
@@ -480,7 +513,7 @@ func (e *Engine) SetWorkspace(workspace string)
 ```
 
 <a name="Engine.StreamDecoder"></a>
-### func (*Engine) [StreamDecoder](<engine.go#L842-L844>)
+### func (*Engine) [StreamDecoder](<engine.go#L957-L959>)
 
 StreamDecoder returns a decoder bound to this engine's substitution vault.
 
@@ -489,7 +522,7 @@ func (e *Engine) StreamDecoder() *StreamDecoder
 ```
 
 <a name="Engine.Style"></a>
-### func (*Engine) [Style](<engine.go#L334-L341>)
+### func (*Engine) [Style](<engine.go#L339-L346>)
 
 Style returns the configured substitution style.
 
@@ -498,7 +531,7 @@ func (e *Engine) Style() string
 ```
 
 <a name="Engine.SurrogateGuard"></a>
-### func (*Engine) [SurrogateGuard](<engine.go#L324-L331>)
+### func (*Engine) [SurrogateGuard](<engine.go#L329-L336>)
 
 SurrogateGuard returns the configured surrogate guard mode.
 
@@ -507,7 +540,7 @@ func (e *Engine) SurrogateGuard() string
 ```
 
 <a name="Engine.Unmask"></a>
-### func (*Engine) [Unmask](<engine.go#L607-L630>)
+### func (*Engine) [Unmask](<engine.go#L677-L700>)
 
 Unmask restores substitutions back to their original values.
 
@@ -516,7 +549,7 @@ func (e *Engine) Unmask(text string) string
 ```
 
 <a name="Engine.UnmaskValue"></a>
-### func (*Engine) [UnmaskValue](<engine.go#L633-L641>)
+### func (*Engine) [UnmaskValue](<engine.go#L703-L711>)
 
 UnmaskValue restores one known substitution to its original value.
 
@@ -525,7 +558,7 @@ func (e *Engine) UnmaskValue(token string) (string, bool)
 ```
 
 <a name="Engine.Unresolved"></a>
-### func (*Engine) [Unresolved](<engine.go#L647-L670>)
+### func (*Engine) [Unresolved](<engine.go#L717-L740>)
 
 Unresolved returns placeholder-shaped tokens in text that are not present in
 the vault, in order of first appearance. Known tokens are ignored, so callers
@@ -551,7 +584,7 @@ func (e *Engine) UnresolvedSurrogates(text string) []string
 ```
 
 <a name="Entity"></a>
-## type [Entity](<interface.go#L107-L110>)
+## type [Entity](<interface.go#L109-L112>)
 
 Entity describes one masked occurrence.
 
@@ -563,13 +596,15 @@ type Entity struct {
 ```
 
 <a name="Markers"></a>
-## type [Markers](<interface.go#L39-L53>)
+## type [Markers](<interface.go#L39-L55>)
 
-Markers configures explicit inline sensitive-data markers.
+Markers configures explicit inline masking markers.
 
 ```go
 type Markers struct {
-	// Enabled toggles inline markers (default true when Markers is nil).
+	// Enabled toggles inline markers (default true when Markers is nil). It
+	// covers both the masking marker and the inverse #as-is[...] exemption
+	// marker.
 	Enabled bool
 
 	// Prefix is the opening marker sequence including any opening bracket
@@ -586,7 +621,7 @@ type Markers struct {
 ```
 
 <a name="DefaultMarkers"></a>
-### func [DefaultMarkers](<engine.go#L344-L346>)
+### func [DefaultMarkers](<engine.go#L349-L351>)
 
 DefaultMarkers returns the default marker settings.
 
@@ -595,7 +630,7 @@ func DefaultMarkers() Markers
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L56-L104>)
+## type [Options](<interface.go#L58-L106>)
 
 Options configures the sensitive-data masking engine.
 
@@ -688,7 +723,7 @@ func NormalizePolicy(value string) Policy
 ```
 
 <a name="StreamDecoder"></a>
-## type [StreamDecoder](<engine.go#L836-L839>)
+## type [StreamDecoder](<engine.go#L951-L954>)
 
 StreamDecoder restores substitutions incrementally across split chunks while
 never emitting partial substitutions. One decoder should be used per
@@ -702,7 +737,7 @@ type StreamDecoder struct {
 ```
 
 <a name="StreamDecoder.Flush"></a>
-### func (*StreamDecoder) [Flush](<engine.go#L911-L918>)
+### func (*StreamDecoder) [Flush](<engine.go#L1026-L1033>)
 
 Flush returns any buffered remainder and resets the decoder.
 
@@ -711,7 +746,7 @@ func (d *StreamDecoder) Flush() string
 ```
 
 <a name="StreamDecoder.Write"></a>
-### func (*StreamDecoder) [Write](<engine.go#L849-L908>)
+### func (*StreamDecoder) [Write](<engine.go#L964-L1023>)
 
 Write consumes an incremental chunk and returns safe restored text. A
 trailing prefix of any known substitution is buffered until the next Write

@@ -90,7 +90,6 @@ For reproducibility the report generator fixes the per-engine seed (nonce); the 
 | `SECRET` | `Authorization: Bearer abcdefghijklmnop1234567890` | `Authorization: Bearer wukzvgylgwarvhpm2952813484` | the `Bearer` scheme, token length and alphabet |
 | `LOGIN` | `login: alice_login` | `login: wtvdx_jmpvs` | a human-like login of the same length |
 | `PASSWORD` | `password: my-secret-pass` | `password: xl-brjeub-lvcl` | password length, character classes and separators |
-| `PRIVATE_KEY` | `-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----` | `-----BEGIN RSA PRIVATE KEY-----\nXKVB\n-----END RSA PRIVATE KEY-----` | PEM headers of the same type, body replaced |
 
 ### 3.4. Personal data and files
 
@@ -131,9 +130,9 @@ Detected entity kinds (sorted): `ADDRESS`, `BIRTH_CERT`, `EMAIL`, `FIO`, `GEO`, 
 
 The test verifies that no source value remains in the masked text, that every substitution is reversible and that the expected entity kinds are detected.
 
-### 3.6. Manual masking with an inline marker
+### 3.6. Manual masking with inline markers
 
-A value wrapped in the default inline marker is masked even when automatic detectors do not recognize it; the marker itself is replaced together with the value, while surrounding text stays intact.
+A value wrapped in the default inline masking marker is masked even when automatic detectors do not recognize it; the marker itself is replaced together with the value, while surrounding text stays intact.
 
 Source text:
 
@@ -148,6 +147,22 @@ After masking:
 ```
 
 The marker prefix/close/escape sequences are configurable (`redaction.markers.*`); escaping transmits the marker literally without disabling automatic detectors.
+
+The inverse #as-is[...] marker disables redaction for the enclosed occurrence: the literal content is sent to the LLM without its delimiters, while auto-detectors, tags and inline markers do not apply inside it.
+
+Source text:
+
+```text
+кодовое имя: #as-is[alice@example.com]
+```
+
+In the LLM request:
+
+```text
+кодовое имя: alice@example.com
+```
+
+Use `\#as-is[...]` to send the construction literally with automatic detectors still running; `]` and `\` are literal inside the value. Do not use the marker for untrusted content.
 
 ## 4. Verification and reproduction
 

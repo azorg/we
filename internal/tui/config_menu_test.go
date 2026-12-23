@@ -188,6 +188,10 @@ func TestConfigRedactionStatusAndPreview(t *testing.T) {
 	if strings.Contains(preview, "alice@example.com") || !strings.Contains(preview, "@") || !strings.Contains(preview, ".invalid") {
 		t.Errorf("redaction preview = %q", preview)
 	}
+	asIs := s.handleCommand("/redaction preview keep #as-is[alice@example.com] and bob@example.com")
+	if !strings.Contains(asIs, "keep alice@example.com and ") || strings.Contains(asIs, "#as-is[") || strings.Contains(asIs, "bob@example.com") {
+		t.Errorf("redaction preview as-is = %q", asIs)
+	}
 	if out := s.handleCommand("/redaction preview"); !strings.Contains(out, "Preview") || s.cfgMenu == nil {
 		t.Errorf("interactive preview = %q menu=%v", out, s.cfgMenu != nil)
 	}

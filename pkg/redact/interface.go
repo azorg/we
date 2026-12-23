@@ -35,9 +35,11 @@ func NormalizePolicy(value string) Policy {
 	}
 }
 
-// Markers configures explicit inline sensitive-data markers.
+// Markers configures explicit inline masking markers.
 type Markers struct {
-	// Enabled toggles inline markers (default true when Markers is nil).
+	// Enabled toggles inline markers (default true when Markers is nil). It
+	// covers both the masking marker and the inverse #as-is[...] exemption
+	// marker.
 	Enabled bool
 
 	// Prefix is the opening marker sequence including any opening bracket

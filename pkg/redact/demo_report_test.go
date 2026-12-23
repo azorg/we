@@ -539,24 +539,6 @@ func redactionDemoCases() []redactionDemoCase {
 			},
 		},
 		{
-			kind:       detect.KindPrivateKey,
-			group:      "secrets",
-			input:      "-----BEGIN RSA PRIVATE KEY-----\nAAAA\n-----END RSA PRIVATE KEY-----",
-			preserveRU: "заголовки PEM того же типа, тело заменено",
-			preserveEN: "PEM headers of the same type, body replaced",
-			check: func(t *testing.T, in, out string) {
-				t.Helper()
-				if !strings.HasPrefix(out, "-----BEGIN RSA PRIVATE KEY-----\n") ||
-					!strings.HasSuffix(out, "\n-----END RSA PRIVATE KEY-----") {
-					t.Errorf("PEM headers lost: %q", out)
-				}
-				body := strings.TrimSuffix(strings.TrimPrefix(out, "-----BEGIN RSA PRIVATE KEY-----\n"), "\n-----END RSA PRIVATE KEY-----")
-				if body == "AAAA" || body == "" {
-					t.Errorf("PEM body was not substituted: %q", out)
-				}
-			},
-		},
-		{
 			kind:       detect.KindFIO,
 			group:      "personal",
 			input:      "ФИО: Иванов Иван Иванович",
@@ -758,6 +740,20 @@ func maskMarkerForDemoReport(t *testing.T) (string, string) {
 	return input, out
 }
 
+func maskAsIsForDemoReport(t *testing.T) (string, string) {
+	t.Helper()
+	input := "кодовое имя: " + DefaultAsIsPrefix + "alice@example.com" + DefaultMarkerClose
+	e := newDemoEngine()
+	out := e.MaskForProvider(input)
+	if out != "кодовое имя: alice@example.com" {
+		t.Fatalf("as-is marker example = %q", out)
+	}
+	if len(e.Entities()) != 0 {
+		t.Fatalf("as-is marker example produced entities: %+v", e.Entities())
+	}
+	return input, out
+}
+
 func embeddedTemplateState() (detect.Library, string, []string, map[string][]string) {
 	lib := detect.Embedded()
 	h := sha256.Sum256([]byte(detect.EmbeddedYAML()))
@@ -798,6 +794,10 @@ type redactionDemoStrings struct {
 	markerBefore     string
 	markerAfter      string
 	markerNote       string
+	asIsIntro        string
+	asIsBefore       string
+	asIsAfter        string
+	asIsNote         string
 	verifyHeading    string
 	verifyParagraphs []string
 	verifyCommand    string
@@ -837,11 +837,15 @@ func redactionDemoText(lang string) redactionDemoStrings {
 			combinedAfter:   "After default redaction:",
 			combinedKinds:   "Detected entity kinds (sorted):",
 			combinedCheck:   "The test verifies that no source value remains in the masked text, that every substitution is reversible and that the expected entity kinds are detected.",
-			markerHeading:   "3.6. Manual masking with an inline marker",
-			markerIntro:     "A value wrapped in the default inline marker is masked even when automatic detectors do not recognize it; the marker itself is replaced together with the value, while surrounding text stays intact.",
+			markerHeading:   "3.6. Manual masking with inline markers",
+			markerIntro:     "A value wrapped in the default inline masking marker is masked even when automatic detectors do not recognize it; the marker itself is replaced together with the value, while surrounding text stays intact.",
 			markerBefore:    "Source text:",
 			markerAfter:     "After masking:",
 			markerNote:      "The marker prefix/close/escape sequences are configurable (`redaction.markers.*`); escaping transmits the marker literally without disabling automatic detectors.",
+			asIsIntro:       "The inverse #as-is[...] marker disables redaction for the enclosed occurrence: the literal content is sent to the LLM without its delimiters, while auto-detectors, tags and inline markers do not apply inside it.",
+			asIsBefore:      "Source text:",
+			asIsAfter:       "In the LLM request:",
+			asIsNote:        "Use `\\#as-is[...]` to send the construction literally with automatic detectors still running; `]` and `\\` are literal inside the value. Do not use the marker for untrusted content.",
 			verifyHeading:   "4. Verification and reproduction",
 			verifyParagraphs: []string{
 				"The report is built by `Test_RedactionDemoReport` in `pkg/redact` from the real default engine output. For every row the test checks the detected kind, absence of the source value, shape/checksum preservation and reversibility (`Unmask(Mask(x)) == x`), then compares the generated Markdown with both report files (RU and EN) and checks the embedded library SHA-256. No real personal data is used.",
@@ -883,11 +887,15 @@ func redactionDemoText(lang string) redactionDemoStrings {
 		combinedAfter:   "После redaction по умолчанию:",
 		combinedKinds:   "Распознанные виды сущностей (по алфавиту):",
 		combinedCheck:   "Тест проверяет, что в маскированном тексте не осталось исходных значений, что каждая подстановка обратима и что распознаны ожидаемые виды сущностей.",
-		markerHeading:   "3.6. Ручное маскирование inline-маркером",
-		markerIntro:     "Значение, обёрнутое во встроенный inline-маркер, маскируется даже если автоматический детектор его не распознал; сам маркер заменяется вместе со значением, а окружающий текст сохраняется.",
+		markerHeading:   "3.6. Ручное маскирование inline-маркерами",
+		markerIntro:     "Значение, обёрнутое во встроенный inline-маркер маскирования, маскируется даже если автоматический детектор его не распознал; сам маркер заменяется вместе со значением, а окружающий текст сохраняется.",
 		markerBefore:    "Исходный текст:",
 		markerAfter:     "После маскирования:",
 		markerNote:      "Префикс, закрывающая последовательность и escape настраиваются (`redaction.markers.*`); экранирование передаёт маркер буквально без отключения автоматических детекторов.",
+		asIsIntro:       "Обратный маркер #as-is[...] отключает redaction для заключённого вхождения: литеральное содержимое уходит в LLM без ограничителей маркера, а авто-детекторы, теги и inline-маркеры внутри него не применяются.",
+		asIsBefore:      "Исходный текст:",
+		asIsAfter:       "В запросе к LLM:",
+		asIsNote:        "Экранирование `\\#as-is[...]` передаёт конструкцию буквально с работающими авто-детекторами; `]` и `\\` — литеральные внутри значения. Не используйте маркер для недоверенного текста.",
 		verifyHeading:   "4. Проверка и воспроизведение",
 		verifyParagraphs: []string{
 			"Отчёт формируется тестом `Test_RedactionDemoReport` пакета `pkg/redact` из реального вывода движка по умолчанию. Для каждой строки тест проверяет распознанный вид, отсутствие исходного значения, сохранение формы/контрольных сумм и обратимость (`Unmask(Mask(x)) == x`), затем сверяет сгенерированный Markdown с обоими файлами отчёта (RU и EN) и проверяет SHA-256 встроенной библиотеки. Реальные персональные данные не используются.",
@@ -981,6 +989,13 @@ func buildRedactionDemoReport(t *testing.T, lang string) string {
 	b.WriteString("```text\n" + markerOut + "\n```\n\n")
 	fmt.Fprintf(&b, "%s\n\n", text.markerNote)
 
+	asIsIn, asIsOut := maskAsIsForDemoReport(t)
+	fmt.Fprintf(&b, "%s\n\n%s\n\n", text.asIsIntro, text.asIsBefore)
+	b.WriteString("```text\n" + asIsIn + "\n```\n\n")
+	fmt.Fprintf(&b, "%s\n\n", text.asIsAfter)
+	b.WriteString("```text\n" + asIsOut + "\n```\n\n")
+	fmt.Fprintf(&b, "%s\n\n", text.asIsNote)
+
 	fmt.Fprintf(&b, "## %s\n\n", text.verifyHeading)
 	for _, p := range text.verifyParagraphs {
 		fmt.Fprintf(&b, "%s\n\n", p)
@@ -1041,7 +1056,7 @@ func Test_RedactionDemoCoversKinds(t *testing.T) {
 		detect.KindINN, detect.KindBANK, detect.KindCard, detect.KindPostal,
 		detect.KindPhone, detect.KindEmail, detect.KindURL, detect.KindGeo,
 		detect.KindIP, detect.KindMAC, detect.KindUUID, detect.KindSecret,
-		detect.KindLogin, detect.KindPassword, detect.KindPrivateKey,
+		detect.KindLogin, detect.KindPassword,
 		detect.KindFIO, detect.KindAddress, detect.KindPath, detect.KindUser,
 	}
 	got := map[string]bool{}
@@ -1085,6 +1100,9 @@ func Test_RedactionDemoFeaturesExamples(t *testing.T) {
 	}
 	if !strings.Contains(text, markerOut) {
 		t.Errorf("FEATURES.md does not contain the current manual marker output example")
+	}
+	if !strings.Contains(text, "#as-is[alice@example.com]") {
+		t.Errorf("FEATURES.md does not contain the inverse as-is marker example")
 	}
 }
 

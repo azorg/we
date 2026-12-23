@@ -28,8 +28,10 @@ Unmask, StreamDecoder and Unresolved support both styles.
 
 The package preserves the existing redaction contract: explicit inline markers,
 tags, allowlists, entity filters, per-value decisions, policy (ask/mask/send),
-workspace path exemptions and unique stable substitutions for the same source
-value within one engine.
+workspace path exemptions and unique stable substitutions for the same
+source value within one engine. The inline masking marker masks a value
+unconditionally, while the inverse #as-is[...] marker passes its enclosed
+literal text to the provider without redaction.
 
 CONSTANTS
 
@@ -40,6 +42,9 @@ const (
 	DefaultMarkerClose = "]"
 	// DefaultMarkerEscape escapes a literal marker sequence.
 	DefaultMarkerEscape = `\`
+	// DefaultAsIsPrefix opens an inline exemption marker that disables
+	// redaction for the enclosed literal text.
+	DefaultAsIsPrefix = "#" + "as-is["
 	// DefaultEnabled keeps masking enabled when Options is zero.
 	DefaultEnabled = true
 	// DefaultStyle is the default substitution style (format-preserving).
@@ -130,6 +135,11 @@ func (e *Engine) Entities() []Entity
 func (e *Engine) Err() error
     Err returns the external library load/compile error stored by New, if any.
 
+func (e *Engine) FinalizeAsIs(text string) string
+    FinalizeAsIs restores the literal contents of #as-is[...] exemptions that
+    were kept as internal placeholders by MaskExplicitForScan. The marker
+    delimiters themselves are not restored.
+
 func (e *Engine) LoadLibrary(extra detect.Library) error
     LoadLibrary merges an extra template library and recompiles the matcher.
 
@@ -154,6 +164,12 @@ func (e *Engine) MaskCandidatesWhere(text string, include func(Candidate) bool) 
 func (e *Engine) MaskExplicitForProvider(text string) string
     MaskExplicitForProvider masks only explicit inline markers and configured
     tags, decodes escaped markers, and leaves automatic candidates untouched.
+
+func (e *Engine) MaskExplicitForScan(text string) string
+    MaskExplicitForScan masks explicit inline markers and configured tags
+    like MaskExplicitForProvider, but keeps #as-is[...] exemptions as internal
+    placeholders so a following ScanCandidates/MaskCandidates pass does not
+    select values inside them. Call FinalizeAsIs on the final request text.
 
 func (e *Engine) MaskForProvider(text string) string
     MaskForProvider returns the masked representation sent to the LLM, decoding
@@ -240,7 +256,9 @@ type Entity struct {
     Entity describes one masked occurrence.
 
 type Markers struct {
-	// Enabled toggles inline markers (default true when Markers is nil).
+	// Enabled toggles inline markers (default true when Markers is nil). It
+	// covers both the masking marker and the inverse #as-is[...] exemption
+	// marker.
 	Enabled bool
 
 	// Prefix is the opening marker sequence including any opening bracket
@@ -254,7 +272,7 @@ type Markers struct {
 	// (default "\").
 	Escape string
 }
-    Markers configures explicit inline sensitive-data markers.
+    Markers configures explicit inline masking markers.
 
 func DefaultMarkers() Markers
     DefaultMarkers returns the default marker settings.

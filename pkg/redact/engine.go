@@ -21,10 +21,11 @@ var unresolvedPlaceholderRE = regexp.MustCompile(`__WE_[0-9a-fA-F]+_[A-Za-z0-9_.
 
 // markerSettings is the resolved marker configuration.
 type markerSettings struct {
-	Enabled bool
-	Prefix  string
-	Close   string
-	Escape  string
+	Enabled    bool
+	Prefix     string
+	AsIsPrefix string
+	Close      string
+	Escape     string
 }
 
 // Engine performs reversible masking of sensitive data at the model boundary.
@@ -40,6 +41,8 @@ type Engine struct {
 	nonceRaw       []byte
 	valueTo        map[string]string
 	tokenTo        map[string]string
+	keepTo         map[string]string
+	keepSeq        int
 	kindFor        map[string]string
 	counter        map[string]int
 	allowlist      map[string]bool
@@ -79,6 +82,7 @@ func New(opts Options) *Engine {
 			markers:        resolveMarkers(opts.Markers),
 			valueTo:        map[string]string{},
 			tokenTo:        map[string]string{},
+			keepTo:         map[string]string{},
 			kindFor:        map[string]string{},
 			counter:        map[string]int{},
 			allowlist:      map[string]bool{},
@@ -105,6 +109,7 @@ func NewChecked(opts Options) (*Engine, error) {
 		markers:        resolveMarkers(opts.Markers),
 		valueTo:        map[string]string{},
 		tokenTo:        map[string]string{},
+		keepTo:         map[string]string{},
 		kindFor:        map[string]string{},
 		counter:        map[string]int{},
 		allowlist:      map[string]bool{},
@@ -283,7 +288,7 @@ func (e *Engine) setOptionsLocked(opts Options) {
 }
 
 func resolveMarkers(m *Markers) markerSettings {
-	out := markerSettings{Enabled: DefaultEnabled, Prefix: DefaultMarkerPrefix, Close: DefaultMarkerClose, Escape: DefaultMarkerEscape}
+	out := markerSettings{Enabled: DefaultEnabled, Prefix: DefaultMarkerPrefix, AsIsPrefix: DefaultAsIsPrefix, Close: DefaultMarkerClose, Escape: DefaultMarkerEscape}
 	if m == nil {
 		return out
 	}
@@ -359,7 +364,8 @@ func (e *Engine) Mask(text string) string {
 		return text
 	}
 	masked := e.maskExplicitLocked(text)
-	return e.maskCandidatesLocked(masked)
+	masked = e.maskCandidatesLocked(masked)
+	return e.restoreAsIsLocked(masked)
 }
 
 // MaskForProvider returns the masked representation sent to the LLM, decoding
@@ -375,7 +381,37 @@ func (e *Engine) MaskForProvider(text string) string {
 	}
 	masked := e.maskExplicitLocked(text)
 	masked = e.maskCandidatesLocked(masked)
+	masked = e.decodeEscapesLocked(masked)
+	return e.restoreAsIsLocked(masked)
+}
+
+// MaskExplicitForScan masks explicit inline markers and configured tags like
+// MaskExplicitForProvider, but keeps #as-is[...] exemptions as internal
+// placeholders so a following ScanCandidates/MaskCandidates pass does not
+// select values inside them. Call FinalizeAsIs on the final request text.
+func (e *Engine) MaskExplicitForScan(text string) string {
+	if e == nil || text == "" {
+		return text
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.enabled {
+		return text
+	}
+	masked := e.maskExplicitLocked(text)
 	return e.decodeEscapesLocked(masked)
+}
+
+// FinalizeAsIs restores the literal contents of #as-is[...] exemptions that
+// were kept as internal placeholders by MaskExplicitForScan. The marker
+// delimiters themselves are not restored.
+func (e *Engine) FinalizeAsIs(text string) string {
+	if e == nil || text == "" {
+		return text
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.restoreAsIsLocked(text)
 }
 
 // MaskValue substitutes an arbitrary user-supplied value and stores it in the
@@ -432,12 +468,21 @@ func (e *Engine) MaskFragments(text string, fragments map[string]string) string 
 
 type interval struct{ start, end int }
 
+// protectedIntervals returns spans of known vault substitutions and internal
+// as-is exemptions that must not be redacted again.
 func (e *Engine) protectedIntervals(text string) []interval {
-	if len(e.tokenTo) == 0 || text == "" {
+	if (len(e.tokenTo) == 0 && len(e.keepTo) == 0) || text == "" {
 		return nil
 	}
 	var out []interval
+	tokens := make([]string, 0, len(e.tokenTo)+len(e.keepTo))
 	for token := range e.tokenTo {
+		tokens = append(tokens, token)
+	}
+	for token := range e.keepTo {
+		tokens = append(tokens, token)
+	}
+	for _, token := range tokens {
 		if token == "" {
 			continue
 		}
@@ -466,7 +511,8 @@ func overlapsAny(start, end int, ivs []interval) bool {
 }
 
 // applyMarkers processes explicit markers and preserves escape sequences in
-// the internal (storage) representation.
+// the internal (storage) representation. The #as-is[...] form is replaced by
+// an internal placeholder that is restored only after all masking stages.
 func (e *Engine) applyMarkers(text string) string {
 	m := e.markers
 	if !m.Enabled || m.Prefix == "" || m.Close == "" {
@@ -481,6 +527,11 @@ func (e *Engine) applyMarkers(text string) string {
 				i += len(m.Escape) + len(m.Prefix)
 				continue
 			}
+			if m.AsIsPrefix != "" && strings.HasPrefix(text[i:], m.Escape+m.AsIsPrefix) {
+				b.WriteString(text[i : i+len(m.Escape)+len(m.AsIsPrefix)])
+				i += len(m.Escape) + len(m.AsIsPrefix)
+				continue
+			}
 			if strings.HasPrefix(text[i:], m.Escape+m.Close) {
 				b.WriteString(text[i : i+len(m.Escape)+len(m.Close)])
 				i += len(m.Escape) + len(m.Close)
@@ -492,7 +543,7 @@ func (e *Engine) applyMarkers(text string) string {
 				continue
 			}
 		}
-		if strings.HasPrefix(text[i:], m.Prefix) {
+		if m.Prefix != "" && strings.HasPrefix(text[i:], m.Prefix) {
 			start := i + len(m.Prefix)
 			if end, raw, ok := findMarkerClose(text, start, m); ok {
 				value := decodeContentEscapes(raw, m)
@@ -505,6 +556,20 @@ func (e *Engine) applyMarkers(text string) string {
 			}
 			b.WriteString(m.Prefix)
 			i += len(m.Prefix)
+			continue
+		}
+		if m.AsIsPrefix != "" && strings.HasPrefix(text[i:], m.AsIsPrefix) {
+			start := i + len(m.AsIsPrefix)
+			if end, raw, ok := findMarkerClose(text, start, m); ok {
+				value := decodeContentEscapes(raw, m)
+				if value != "" {
+					b.WriteString(e.keepTokenLocked(value))
+					i = end
+					continue
+				}
+			}
+			b.WriteString(m.AsIsPrefix)
+			i += len(m.AsIsPrefix)
 			continue
 		}
 		b.WriteByte(text[i])
@@ -571,6 +636,11 @@ func (e *Engine) decodeEscapesLocked(text string) string {
 		if m.Prefix != "" && strings.HasPrefix(text[i:], m.Escape+m.Prefix) {
 			b.WriteString(m.Prefix)
 			i += len(m.Escape) + len(m.Prefix)
+			continue
+		}
+		if m.AsIsPrefix != "" && strings.HasPrefix(text[i:], m.Escape+m.AsIsPrefix) {
+			b.WriteString(m.AsIsPrefix)
+			i += len(m.Escape) + len(m.AsIsPrefix)
 			continue
 		}
 		if m.Close != "" && strings.HasPrefix(text[i:], m.Escape+m.Close) {
@@ -814,6 +884,51 @@ func randomNonce() ([]byte, string) {
 		return nil, nonceFallback
 	}
 	return raw, hex.EncodeToString(raw)
+}
+
+// keepTokenLocked stores an #as-is[...] literal value behind an internal
+// placeholder so later masking stages cannot select it. restoreAsIsLocked
+// replaces the placeholder with the literal value before provider output.
+func (e *Engine) keepTokenLocked(value string) string {
+	if e.keepTo == nil {
+		e.keepTo = map[string]string{}
+	}
+	if e.nonce == "" {
+		e.nonceRaw, e.nonce = randomNonce()
+	}
+	for {
+		e.keepSeq++
+		token := "\x1eWEASIS" + e.nonce + ":" + itoa(e.keepSeq) + "\x1f"
+		if _, exists := e.keepTo[token]; exists {
+			continue
+		}
+		e.keepTo[token] = value
+		return token
+	}
+}
+
+func (e *Engine) restoreAsIsLocked(text string) string {
+	if len(e.keepTo) == 0 || text == "" {
+		return text
+	}
+	tokens := make([]string, 0, len(e.keepTo))
+	for token := range e.keepTo {
+		tokens = append(tokens, token)
+	}
+	sort.Slice(tokens, func(i, x int) bool {
+		if len(tokens[i]) != len(tokens[x]) {
+			return len(tokens[i]) > len(tokens[x])
+		}
+		return tokens[i] < tokens[x]
+	})
+	for _, token := range tokens {
+		if !strings.Contains(text, token) {
+			continue
+		}
+		text = strings.ReplaceAll(text, token, e.keepTo[token])
+		delete(e.keepTo, token)
+	}
+	return text
 }
 
 func itoa(n int) string {

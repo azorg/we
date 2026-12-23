@@ -164,6 +164,14 @@ tool call подставляется исходное значение. `#hide[.
   предпросмотр — `we redaction status|preview ...`.
   `#[...]` доступно через `prefix: "#["`, но конфликтует с атрибутами
   Rust — по умолчанию не используется.
+- Отключение маскирования: `#as-is[текст]` передаёт заключённый текст в
+  LLM буквально (без ограничителей маркера) и отключает авто-детекторы,
+  теги и inline-маркеры для этого вхождения; экранирование
+  `\#as-is[...]` оставляет конструкцию буквально с работающими
+  авто-детекторами, `]` и `\` — литеральные `]` и `\`; работает при
+  `redaction.markers.enabled: true`; для постоянного исключения
+  используйте `redaction.allowlist`; не применяйте к недоверенному
+  тексту.
 - Стиль подмены: `redaction.style: surrogate` (по умолчанию —
   формат-сохраняющая обратимая подмена с валидными контрольными суммами)
   или `placeholder` (аварийный fallback — opaque обратимые токены, старые
@@ -438,6 +446,13 @@ recognized sensitive types.
   preview are available via `we redaction status|preview ...`.
   `#[...]` is available via `prefix: "#["` but conflicts with Rust
   attributes, so it is not the default.
+- Disabling redaction: `#as-is[text]` sends the enclosed text to the LLM
+  literally (without the marker delimiters) and disables auto-detectors,
+  tags and inline markers for this occurrence; escaping `\#as-is[...]`
+  keeps the construction literal with auto-detectors still running, `]`
+  and `\` are literal `]` and `\`; active when
+  `redaction.markers.enabled: true`; use `redaction.allowlist` for a
+  persistent exception; do not use for untrusted text.
 - Substitution style: `redaction.style: placeholder` (default — opaque
   reversible tokens) or `surrogate` (format-preserving reversible
   substitution); switch in the configuration file or with

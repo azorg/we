@@ -46,14 +46,14 @@ func (a *Agent) prepareOutboundRequest(ctx context.Context, req llm.Request) (ll
 	prepared := maskExplicitRequest(re, req)
 	policy := re.EffectivePolicy()
 	if policy == redact.PolicySend {
-		return prepared, nil
+		return finalizeAsIsRequest(re, prepared), nil
 	}
 	candidates := scanRequestCandidates(re, prepared)
 	if len(candidates) == 0 {
-		return prepared, nil
+		return finalizeAsIsRequest(re, prepared), nil
 	}
 	if policy == redact.PolicyMask {
-		return maskRequestCandidates(re, prepared, nil), nil
+		return finalizeAsIsRequest(re, maskRequestCandidates(re, prepared, nil)), nil
 	}
 	// Policy ask: skip candidates already decided in this session.
 	unique := map[string]redact.Candidate{}
@@ -75,7 +75,7 @@ func (a *Agent) prepareOutboundRequest(ctx context.Context, req llm.Request) (ll
 			}
 		}
 		include := func(c redact.Candidate) bool { return maskValues[c.Value] }
-		return maskRequestCandidates(re, prepared, include), nil
+		return finalizeAsIsRequest(re, maskRequestCandidates(re, prepared, include)), nil
 	}
 	if a.opts.RedactionApprover == nil {
 		kinds := candidateKinds(ask)
@@ -130,7 +130,7 @@ func (a *Agent) prepareOutboundRequest(ctx context.Context, req llm.Request) (ll
 		}
 	}
 	include := func(c redact.Candidate) bool { return maskValues[c.Value] }
-	return maskRequestCandidates(re, prepared, include), nil
+	return finalizeAsIsRequest(re, maskRequestCandidates(re, prepared, include)), nil
 }
 
 func candidateKinds(cands []redact.Candidate) string {
@@ -227,21 +227,48 @@ func recordRedactionAudit(opts Options, action, decision, scope, kinds string) {
 	})
 }
 
-// maskExplicitRequest masks explicit #hide markers and configured tags across
-// the provider request without touching automatic candidates.
+// maskExplicitRequest masks explicit #hide markers, #as-is exemptions and
+// configured tags across the provider request without touching automatic
+// candidates. #as-is contents stay opaque until finalizeAsIsRequest so the
+// candidate scan and masking stages cannot select them.
 func maskExplicitRequest(re *redact.Engine, req llm.Request) llm.Request {
 	out := req
-	out.System = re.MaskExplicitForProvider(req.System)
+	out.System = re.MaskExplicitForScan(req.System)
 	if len(req.Messages) > 0 {
 		out.Messages = make([]llm.Message, len(req.Messages))
 		for i, msg := range req.Messages {
-			out.Messages[i] = mapMessageStrings(re, msg, re.MaskExplicitForProvider)
+			out.Messages[i] = mapMessageStrings(re, msg, re.MaskExplicitForScan)
 		}
 	}
 	if len(req.Tools) > 0 {
 		out.Tools = make([]llm.Tool, len(req.Tools))
 		for i, t := range req.Tools {
-			t.Description = re.MaskExplicitForProvider(t.Description)
+			t.Description = re.MaskExplicitForScan(t.Description)
+			out.Tools[i] = t
+		}
+	}
+	return out
+}
+
+// finalizeAsIsRequest restores literal #as-is[...] content in the final
+// outbound request after all masking stages have completed.
+func finalizeAsIsRequest(re *redact.Engine, req llm.Request) llm.Request {
+	if re == nil {
+		return req
+	}
+	fn := re.FinalizeAsIs
+	out := req
+	out.System = fn(req.System)
+	if len(req.Messages) > 0 {
+		out.Messages = make([]llm.Message, len(req.Messages))
+		for i, msg := range req.Messages {
+			out.Messages[i] = mapMessageStrings(re, msg, fn)
+		}
+	}
+	if len(req.Tools) > 0 {
+		out.Tools = make([]llm.Tool, len(req.Tools))
+		for i, t := range req.Tools {
+			t.Description = fn(t.Description)
 			out.Tools[i] = t
 		}
 	}

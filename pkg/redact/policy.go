@@ -118,7 +118,7 @@ func (e *Engine) MaskExplicitForProvider(text string) string {
 		return text
 	}
 	masked := e.maskExplicitLocked(text)
-	return e.decodeEscapesLocked(masked)
+	return e.restoreAsIsLocked(e.decodeEscapesLocked(masked))
 }
 
 func (e *Engine) maskExplicitLocked(text string) string {
@@ -185,10 +185,12 @@ func (e *Engine) MaskCandidatesWhere(text string, include func(Candidate) bool) 
 		return text
 	}
 	spans := e.candidateSpansLocked(text)
-	e.mu.Unlock()
 	if len(spans) == 0 {
-		return text
+		out := e.restoreAsIsLocked(text)
+		e.mu.Unlock()
+		return out
 	}
+	e.mu.Unlock()
 	// Evaluate the caller predicate without holding the engine lock so it may
 	// safely query engine state (for example session decisions).
 	selected := make([]bool, len(spans))
@@ -215,7 +217,7 @@ func (e *Engine) MaskCandidatesWhere(text string, include func(Candidate) bool) 
 		pos = sp.end
 	}
 	b.WriteString(text[pos:])
-	return b.String()
+	return e.restoreAsIsLocked(b.String())
 }
 
 // SetWorkspace updates the canonical session workspace used to exempt

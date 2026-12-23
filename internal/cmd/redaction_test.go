@@ -267,4 +267,30 @@ func TestRedactionTreeInteractive(t *testing.T) {
 	}
 }
 
+func TestRedactionPreviewAsIsMarker(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	code, out, errOut := runMainWithIO(t, "", "redaction", "preview",
+		"keep #as-is[alice@example.com] and bob@example.com")
+	if code != 0 {
+		t.Fatalf("preview as-is: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if !strings.Contains(out, "keep alice@example.com and ") || strings.Contains(out, "#as-is[") || strings.Contains(out, "bob@example.com") {
+		t.Fatalf("preview as-is output = %q", out)
+	}
+	code, out, errOut = runMainWithIO(t, "", "redaction", "preview", `literal \#as-is[alice@example.com]`)
+	if code != 0 || strings.Contains(out, "alice@example.com") || !strings.Contains(out, `#as-is[`) || strings.Contains(out, `\#as-is`) {
+		t.Fatalf("preview escaped as-is: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if code, out, errOut = runMainWithIO(t, "", "config", "redaction.markers.enabled", "false"); code != 0 {
+		t.Fatalf("disable markers: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "redaction", "preview", "#as-is[alice@example.com]")
+	if code != 0 || !strings.Contains(out, "#as-is[") || strings.Contains(out, "alice@example.com") {
+		t.Fatalf("preview disabled markers: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
 // EOF: "redaction_test.go"

@@ -9300,3 +9300,30 @@
   `fo:border="0.5pt solid #b9ceda"`; растровый контроль страниц PDF
   (`pdftoppm` + PIL) показал линии цвета границ. Протокол 0075.
 - Остаток: нет; push не выполнялся (`D-07`).
+
+## 2026-12-23 (AI-ассистент) <asis-marker> — обратный inline-маркер `#as-is[...]` (REQ-SEC-057, план 0108)
+
+- Основание: указание Автора: «У нас есть `__WE_...`, но нет обратного
+  `#as-is[...]` — конструкции, которая напротив отключает redaction.
+  Внеси в спецификацию и реализуй с тестами и корректировкой
+  эксплуатационной документации».
+- Реализовано: `REQ-SEC-057` (`SPEC-F`); `pkg/redact`
+  (`DefaultAsIsPrefix`, обработка в `applyMarkers`, исключение из
+  авто-детекторов/tags/hide, экранирование `\#as-is[...]`, close/escape,
+  пустой/незакрытый литерал, `markers.enabled=false`, внутренние
+  `keepTo`-placeholder’ы, `MaskExplicitForScan`/`FinalizeAsIs`,
+  финализация в `Mask`/`MaskForProvider`/`MaskExplicitForProvider`);
+  `internal/core/redaction_gate.go` (двухэтапный конвейер и финализация
+  всех ветвей ask/mask/send); подсказка TUI; тесты `pkg/redact/asis_test.go`,
+  `internal/core/redaction_asis_test.go`, `internal/cmd/redaction_test.go`,
+  `internal/tui/config_menu_test.go`/`redaction_prompt_test.go`;
+  документация `doc/manual/manual.{ru,en}.md`, `FAQ.md`, `FEATURES.md`,
+  пример в `redaction-demo` отчёте; план 0108, протокол 0076,
+  `TRACE-MAP.tsv`/`TRACE.tsv`/`EVIDENCE.tsv`.
+- Проверки: `go test ./pkg/redact/... ./internal/core ./internal/cmd ./internal/tui`
+  (включая новые тесты) — PASS; `go test -race ./pkg/redact/...` — PASS;
+  `make readme`, `make docs`, `make features-pdf`, `make check` — PASS;
+  `make trace-check` — 320 строк (313 PASS/7 PROC).
+- Остаток: `#as-is[...]` ослабляет защиту для отмеченного текста;
+  предупреждение внесено в manual/FAQ/FEATURES (не для недоверенного
+  контента). Push не выполнялся (`D-07`).

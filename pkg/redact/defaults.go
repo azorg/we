@@ -10,6 +10,9 @@ const (
 	DefaultMarkerClose = "]"
 	// DefaultMarkerEscape escapes a literal marker sequence.
 	DefaultMarkerEscape = `\`
+	// DefaultAsIsPrefix opens an inline exemption marker that disables
+	// redaction for the enclosed literal text.
+	DefaultAsIsPrefix = "#" + "as-is["
 	// DefaultEnabled keeps masking enabled when Options is zero.
 	DefaultEnabled = true
 	// DefaultStyle is the default substitution style (format-preserving).

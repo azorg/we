@@ -31,7 +31,9 @@
 // The package preserves the existing redaction contract: explicit inline
 // markers, tags, allowlists, entity filters, per-value decisions, policy
 // (ask/mask/send), workspace path exemptions and unique stable substitutions
-// for the same source value within one engine.
+// for the same source value within one engine. The inline masking marker
+// masks a value unconditionally, while the inverse #as-is[...] marker passes
+// its enclosed literal text to the provider without redaction.
 package redact
 
 // EOF: "doc.go"

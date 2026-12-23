@@ -81,6 +81,9 @@ func TestRedactionPromptMenuActionsAndScopes(t *testing.T) {
 		t.Errorf("footer hint = %q", redactionFooterHint("scope"))
 	}
 	if !strings.Contains(redactionHelpText(), "Explicit #hide[...]") {
+		if !strings.Contains(redactionHelpText(), "Inverse #as-is[...]") {
+			t.Errorf("help text missing as-is note")
+		}
 		t.Errorf("help text missing #hide note")
 	}
 }

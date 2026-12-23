@@ -368,9 +368,10 @@ type RedactionConfig struct {
 	Dictionaries map[string][]string `yaml:"dictionaries,omitempty" json:"dictionaries,omitempty"`
 }
 
-// RedactionMarkersConfig configures explicit inline masking markers.
+// RedactionMarkersConfig configures explicit inline masking markers and the
+// fixed #as-is[...] exemption marker.
 type RedactionMarkersConfig struct {
-	// Enabled toggles inline markers (default true).
+	// Enabled toggles inline markers and #as-is[...] exemptions (default true).
 	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
 
 	// Prefix is the opening marker sequence including opening bracket (default "#hide[").
