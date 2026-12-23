@@ -947,6 +947,7 @@ func (s *session) answerTrust(line string) {
 		s.trustPrompt = false
 		s.trustRetry = false
 		s.sayService(s.reloadConfig())
+		s.syncHostWorkDir(true)
 		s.sayService("trust: trusted " + s.opts.WorkDir)
 	case "n", "no", "deny":
 		_ = trust.Set(s.agentDir(), s.opts.WorkDir, trust.Denied)
@@ -1162,7 +1163,11 @@ func (s *session) setWebTools(enabled bool) {
 }
 
 func (s *session) projectTrusted() bool {
-	ws := s.opts.WorkDir
+	return s.projectTrustedAt(s.opts.WorkDir)
+}
+
+func (s *session) projectTrustedAt(workDir string) bool {
+	ws := workDir
 	if ws == "" {
 		ws = "."
 	}

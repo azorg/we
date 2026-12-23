@@ -86,6 +86,7 @@
 | ADR-0067 | [0067-lua-oauth-pkce-browser.md](0067-lua-oauth-pkce-browser.md) | Браузерный OAuth-PKCE flow для Lua | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-203, план 0101 |
 | ADR-0068 | [0068-lua-api-core.md](0068-lua-api-core.md) | Lua API расширений: ядро, контекст, состояние и наблюдаемость (консолидация 0046–0060) | ДЕЙСТВУЕТ | D-205 |
 | ADR-0069 | [0069-lua-api-integrations.md](0069-lua-api-integrations.md) | Lua API расширений: сеть, HTTP/WebSocket, SQLite и OAuth-провайдеры (консолидация 0059–0067) | ДЕЙСТВУЕТ | D-205 |
+| ADR-0070 | [0070-tui-workdir-switch.md](0070-tui-workdir-switch.md) | Смена рабочего каталога в TUI (`/cd`) и CLI (`-C`/`--workdir`) | ПРОЕКТ РЕАЛИЗОВАН | D-206, план 0106 |
 
 ## Правила
 

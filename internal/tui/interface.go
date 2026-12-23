@@ -73,9 +73,15 @@ type Options struct {
 	Thinking    string
 	Mode        core.PermissionMode
 	Executor    Executor
-	Queue       QueueController
-	Previewer   Previewer
-	Summarizer  Summarizer
+
+	// ChangeWorkDir applies a working-directory switch to the host runtime
+	// (workspace config, permissions, tools and trust) for subsequent turns.
+	// The TUI calls it only while idle; a non-nil error aborts the switch.
+	ChangeWorkDir func(dir string, trusted bool) error
+
+	Queue      QueueController
+	Previewer  Previewer
+	Summarizer Summarizer
 
 	// RequestAppenders supply optional manual compaction instructions.
 	RequestAppenders core.RequestAppenders

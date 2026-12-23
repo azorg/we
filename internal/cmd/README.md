@@ -145,7 +145,7 @@ const O_NOFOLLOW = syscall.O_NOFOLLOW
 ```
 
 <a name="Main"></a>
-## func [Main](<cmd.go#L20-L222>)
+## func [Main](<cmd.go#L20-L246>)
 
 Main runs the we command dispatcher and returns a process exit code.
 

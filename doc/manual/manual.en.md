@@ -32,6 +32,7 @@ Most capabilities are equivalent in the TUI and CLI:
 | MCP | `/mcp` | `we mcp ...` |
 | Keys | `/keys` | `we keys ...` |
 | Sessions | `/session`, `/resume`, `/export`, `/import` | `we --resume`, `we session ...` |
+| Working directory/project | `/cd [path]` | `we -C DIR ...`, `we --workdir DIR ...` |
 
 The differences are presentation and interactivity: the TUI shows dialogs,
 history and hints and asks for approval on each action; the
@@ -165,9 +166,11 @@ we config reset                   # remove configuration files from the agent di
 
 File operations (`init`, `path`, `migrate`, `edit`, `reset`) stay in the
 CLI as file maintenance; option and command operations are available in
-both the CLI and the TUI. Global flags (`--agent-dir`, `--tui-mode`,
-`--offline`, `--verbose`, `--log-level`, `--resume`) work before a
-command.
+both the CLI and the TUI. Global flags (`--agent-dir`, `-C`/`--workdir`,
+`--tui-mode`, `--offline`, `--verbose`, `--log-level`, `--resume`) work
+before a command; `-C DIR`/`--workdir DIR` changes the command working
+directory (TUI `/cd` parity: `~`/`~/` expand, `~user` is rejected, the
+target must be an existing directory, errors exit 2).
 
 All `we` configuration files default to YAML; JSON is supported as the
 second format (`config.json`, `auth.json`, `permissions.json`). An existing
@@ -1044,7 +1047,7 @@ join the next model step; `/web off` removes them from the next step and a
 call to a disabled tool is rejected; off by default at startup); Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
 `/compact`, `/tree`, `/reload`, `/copy`, `/changelog`; General — `/help`,
-`/search`, `/debug`, `/ls`, `/pwd`, `/quit`, `/exit`; Custom —
+`/search`, `/debug`, `/cd`, `/ls`, `/pwd`, `/quit`, `/exit`; Custom —
 `/skill:<name>`, `/<prompt-template>`. Local read-only commands without an
 LLM call: `/pwd` shows the absolute session working directory, `/ls
 [ls-arguments...]` accepts the same arguments as `ls` (`-l`, `-h`, `-a`,
@@ -1054,7 +1057,17 @@ a built-in fallback is used when `ls` is unavailable); for `/ls` the
 `-h`/`--help` flags go to `ls`, while `we` help is `/help /ls`. Output is
 a transcript service block (≤200 lines); `@` at input searches files
 recursively across the project tree (pi-style ranking, `.git` excluded,
-`.gitignore` respected, menu shows name and path). Without a TTY, line
+`.gitignore` respected, menu shows name and path).
+Changing the session working directory/project uses `/cd [path]`: no
+argument or `~` goes to the home directory; the path may be relative,
+absolute or `~/...` (`~user` is rejected); the target must exist and be a
+directory; while a turn is active the command is rejected (`error: cd:
+session is busy; wait for the current turn to finish`); success prints
+`cwd: <canonical path>` and switches tools, `@` search, `/ls`/`/pwd`, the
+footer, workspace configuration/resources/permissions/trust/redaction (asking the
+trust prompt for an untrusted project with resources) and persists
+`Header.Cwd`; `TAB` completes directories only, including `~/`. The CLI
+equivalent is `we -C DIR ...` / `we --workdir DIR ...`. Without a TTY, line
 mode is used; with a TTY stdin the line/regular editor supports cursor
 editing, history (Up/Down; two independent histories — LLM/agent prompts
 and `/` commands — selected by the current input: a `/` prefix browses
@@ -1602,6 +1615,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `--system-prompt`, `--append-system-prompt` | system prompt (text/file) |
 | `--list-models [text]` | list models matching text and exit |
 | `--agent-dir DIR` | global state/configuration directory before a command |
+| `-C DIR`, `--workdir DIR` | global command working directory before the command (`~`/`~/` expand; `/cd` parity) |
 | `--tui-mode fullscreen\|regular` | global TUI mode before a command |
 | `--offline` | disable startup network operations (same as `WE_OFFLINE=1`) |
 | `--verbose` | enable verbose diagnostics and debug logging |

@@ -366,4 +366,64 @@ func Test_ServiceGrantRevokeDirectives(t *testing.T) {
 	}
 }
 
+func Test_ServiceSetWorkspace(t *testing.T) {
+	dir := t.TempDir()
+	base := t.TempDir()
+	ws1 := filepath.Join(base, "one")
+	ws2 := filepath.Join(base, "two")
+	if err := os.MkdirAll(ws1, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(ws2, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	svc, err := NewService(dir, ws1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Grant(Project, "bash", "pwd", Allow); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, matched := svc.Decide("bash", "pwd"); !matched {
+		t.Fatal("rule for first workspace did not match")
+	}
+	if err := svc.SetWorkspace(ws2); err != nil {
+		t.Fatalf("SetWorkspace: %v", err)
+	}
+	if svc.Workspace != ws2 {
+		t.Fatalf("Workspace = %q, want %q", svc.Workspace, ws2)
+	}
+	if _, _, matched := svc.Decide("bash", "pwd"); matched {
+		t.Fatal("first workspace rule matched after workspace switch")
+	}
+	if _, err := svc.Grant(Project, "read", "README.md", Allow); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := svc.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Tool != "read" {
+		t.Fatalf("entries after switch = %+v", entries)
+	}
+	// Persistent project scope is keyed by the new canonical workspace.
+	ws3 := filepath.Join(base, "three")
+	if err := os.MkdirAll(ws3, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(base, "three-link")
+	if err := os.Symlink(ws3, link); err == nil {
+		if err := svc.SetWorkspace(link); err != nil {
+			t.Fatalf("SetWorkspace symlink: %v", err)
+		}
+		if svc.Workspace != ws3 {
+			t.Fatalf("symlink workspace = %q, want %q", svc.Workspace, ws3)
+		}
+	}
+	var nilSvc *Service
+	if err := nilSvc.SetWorkspace(ws1); err == nil {
+		t.Fatal("nil service SetWorkspace accepted")
+	}
+}
+
 // EOF: "service_test.go"

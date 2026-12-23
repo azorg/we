@@ -617,8 +617,8 @@ Client: `we.ws.connect(url, opts?)` for `ws://`/`wss://` (`permissions.net`/
 `compression` (`off` by default, `context`, `no-context`), `timeout_ms`,
 `max_bytes` (1..1 MiB, default 1 MiB), `tls={insecure?, server_name?, ca?,
 cert?, key?}` (only `wss`). Connection methods (colon
-syntax): `send(data, {binary?})`, `receive({timeout_ms?})` → `{type="text"|
-"binary", data}`, `close(code?, reason?)` (default 1000, reason ≤123 bytes),
+syntax): `send(data, {binary?})`, `receive({timeout_ms?})` →
+`{type="text"|"binary", data}`, `close(code?, reason?)` (default 1000, reason ≤123 bytes),
 `subprotocol()`. Runtime unload closes active connections.
 
 Server: add `ws = {["/path"] = function(event, conn, payload)}` to

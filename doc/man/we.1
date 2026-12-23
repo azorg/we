@@ -170,6 +170,12 @@ Remove configuration files from the agent directory.
 .TP
 .BI \-\-agent-dir " DIR"
 Override the agent directory before the command (same as \fBWE_AGENT_DIR\fR; \fB\-\-agent-dir=DIR\fR also accepted).
+.TP
+.BI \-C ", " \-\-workdir " DIR"
+Change the working directory before the command; a leading \fB~\fR or
+\fB~/\fR expands to the home directory, \fB~user\fR is rejected, and the
+target must be an existing directory (errors exit 2). CLI equivalent of
+the TUI \fB/cd\fR command; \fB\-\-workdir=DIR\fR is also accepted.
 .SS run options
 .TP
 .BI \-\-provider " NAME"
@@ -333,7 +339,17 @@ Sessions: \fB/new\fR, \fB/session\fR, \fB/name\fR, \fB/resume\fR, \fB/fork\fR, \
 .PP
 Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/copy\fR, \fB/changelog\fR.
 .PP
-General: \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/ls\fR, \fB/pwd\fR, \fB/quit\fR, \fB/exit\fR.
+General: \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/cd\fR, \fB/ls\fR, \fB/pwd\fR, \fB/quit\fR, \fB/exit\fR.
+.PP
+Changing the session working directory: \fB/cd [path]\fR switches the
+working directory/project for subsequent turns (no argument or \fB~\fR —
+home; relative/absolute/\fB~/...\fR paths; \fB~user\fR rejected; the target
+must exist and be a directory; rejected while a turn is working). Success
+prints \fBcwd: <path>\fR, switches tools, \fB@\fR search, \fB/ls\fR/\fB/pwd\fR,
+footer, workspace configuration/resources/permissions/trust/redaction, persists
+the session cwd and asks the trust prompt for an untrusted project with
+resources; \fBTAB\fR completes directories only, including \fB~/\fR.
+CLI equivalent: \fBwe \-C DIR ...\fR / \fBwe \-\-workdir DIR ...\fR.
 .PP
 Local read-only commands (no LLM call): \fB/pwd\fR shows the absolute session working directory; \fB/ls [ls-arguments...]\fR accepts the same arguments as \fBls\fR (\fB-l\fR, \fB-h\fR, \fB-a\fR, \fB-1\fR, \fB-R\fR, \fB--\fR and more) and passes them without a shell to the system \fBls\fR from \fBPATH\fR in the session working directory (leading \fB~/\fR expands; built-in fallback when \fBls\fR is unavailable). For \fB/ls\fR the \fB-h\fR/\fB--help\fR flags go to \fBls\fR; \fBwe\fR help is \fB/help /ls\fR. Output is a transcript service block (at most 200 lines); \fB@\fR at input searches files recursively (pi-style ranking, \fB.git\fR excluded, \fB.gitignore\fR respected).
 .PP
