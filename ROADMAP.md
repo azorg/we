@@ -102,7 +102,7 @@ OAuth-провайдеры).
   `we.providers.register/remove`, `we.auth.set/status/delete`,
   `permissions.providers`/`permissions.auth`, `auth.yaml` 0600;
   `model.list`/`model.complete` видят динамических провайдеров
-  ([ADR-0065](doc/ai/adr/0065-lua-dynamic-providers-auth.md), `D-199`).
+  ([ADR-0065](doc/ai/adr/0065-lua-dynamic-providers-auth.md), `D-199`, принят `D-200`).
 - [ ] **NOW OAuth-поток и обнаружение моделей.** Интерактивный
   OAuth/device-flow и refresh, динамическое обнаружение моделей у вендоров
   (класс Antigravity/Cursor Auth) на базе ADR-0065.
