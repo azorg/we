@@ -209,3 +209,8 @@ func (s *Service) RevokeDirective(scope Scope, directive, resource string) (int,
     (empty scope searches all scopes). A custom resource pattern may be given;
     empty uses the directive default ("**"). It returns the number removed.
 
+func (s *Service) SetWorkspace(workspace string) error
+    SetWorkspace switches the canonical workspace used for subsequent permission
+    decisions without replacing the service pointer. Callers MUST NOT switch
+    while an agent run is using the service.
+

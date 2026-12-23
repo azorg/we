@@ -57,6 +57,30 @@ func Main(args []string, streams IO) int {
 			globalResumeID = id
 			continue
 		}
+		if rest[0] == "--workdir" || rest[0] == "-C" || strings.HasPrefix(rest[0], "--workdir=") {
+			var dir string
+			switch {
+			case rest[0] == "--workdir" || rest[0] == "-C":
+				if len(rest) < 2 {
+					fmt.Fprintln(streams.Stderr, "we: --workdir requires a directory")
+					return 2
+				}
+				dir = rest[1]
+				rest = rest[2:]
+			default:
+				dir = strings.TrimPrefix(rest[0], "--workdir=")
+				rest = rest[1:]
+			}
+			if strings.TrimSpace(dir) == "" {
+				fmt.Fprintln(streams.Stderr, "we: --workdir requires a directory")
+				return 2
+			}
+			if err := chdirWorkDir(dir); err != nil {
+				fmt.Fprintf(streams.Stderr, "we: --workdir: %v\n", err)
+				return 2
+			}
+			continue
+		}
 		if rest[0] == "--agent-dir" || strings.HasPrefix(rest[0], "--agent-dir=") {
 			var dir string
 			if rest[0] == "--agent-dir" {

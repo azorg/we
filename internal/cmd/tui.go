@@ -282,6 +282,41 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	emit := func(name string, payload map[string]any) {
 		extDispatch(ctx, name, payload)
 	}
+	changeWorkDir := func(dir string, trusted bool) error {
+		canonical, err := perm.CanonicalWorkspace(dir)
+		if err != nil {
+			return err
+		}
+		newCfg, err := config.LoadWorkspace("", canonical, trusted)
+		if err != nil {
+			return err
+		}
+		_ = host.applyProvidersToConfig(&newCfg)
+		if permSvc != nil {
+			if err := permSvc.SetWorkspace(canonical); err != nil {
+				return err
+			}
+		}
+		workDir = canonical
+		trustedProject = trusted
+		cfg = newCfg
+		noContext = noContextFiles || !trusted
+		roles = loadAgentRolesWithTrust(canonical, trusted)
+		if engine != nil {
+			engine.SetOptions(redactionOptionsForWorkspace(cfg, canonical))
+		}
+		host.workspace = canonical
+		host.trusted = trusted
+		host.roles = roles
+		host.perms = permSvc
+		host.subagents = newSubagents(mode, nil)
+		emit("project_trust", map[string]any{"workdir": canonical, "trusted": trusted})
+		emit("resources_discover", map[string]any{
+			"workdir": canonical, "trusted": trusted,
+			"tools": len(registry.Names()), "offline": offlineMode(),
+		})
+		return nil
+	}
 	if code, ok := validateExtensionFlagConflicts(extRes, fs, "we tui", streams); !ok {
 		return code
 	}
@@ -652,19 +687,20 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	promptPaths := append([]string(nil), resFlags.promptPaths...)
 	themePaths := append([]string(nil), resFlags.themePaths...)
 	err = tui.New().Run(ctx, tui.Options{
-		Streams:     tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
-		WorkDir:     workDir,
-		Config:      cfg,
-		Permissions: permSvc,
-		Redaction:   engine,
-		ModelRef:    modelRef,
-		TuiMode:     tuiMode,
-		Thinking:    initialThinking,
-		Mode:        mode,
-		Executor:    executor,
-		Queue:       queueCtrl,
-		Previewer:   previewer,
-		Summarizer:  summarizer,
+		Streams:       tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
+		WorkDir:       workDir,
+		Config:        cfg,
+		Permissions:   permSvc,
+		Redaction:     engine,
+		ModelRef:      modelRef,
+		TuiMode:       tuiMode,
+		Thinking:      initialThinking,
+		Mode:          mode,
+		Executor:      executor,
+		ChangeWorkDir: changeWorkDir,
+		Queue:         queueCtrl,
+		Previewer:     previewer,
+		Summarizer:    summarizer,
 
 		RequestAppenders:  extRes.appenders,
 		ExtensionSettings: extensionSettings,

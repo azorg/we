@@ -38,11 +38,17 @@ we <command> [options] [args...]
 | Сессии | `-c/--continue`, `-r/--resume`, `--session <path|id>`, `--session-id <id>`, `--fork <path|id>`, `--session-dir <dir>`, `--agent-dir <dir>`, `--no-session`, `-n/--name <name>` |
 | Инструменты | `-t/--tools <list>`, `-xt/--exclude-tools <list>`, `-nt/--no-tools`, `-nbt/--no-builtin-tools` |
 | Ресурсы | `-e/--extension <path>`, `-ne/--no-extensions`, `--no-mcp`, `--skill <path>`, `-ns/--no-skills`, `--prompt-template <path>`, `-np/--no-prompt-templates`, `--theme <path>`, `--use-theme <name>`, `--no-themes`, `-nc/--no-context-files` |
-| Промпт/процесс | `--system-prompt <text|path>`, `--append-system-prompt <text|path>` (повторяемый), `--tui-mode fullscreen|regular`, `--preview-request`, `--verbose`, `-a/--approve`, `-na/--no-approve`, `--offline`, `-h/--h`, `-help/--help`, `-v/--version` |
+| Промпт/процесс | `--system-prompt <text|path>`, `--append-system-prompt <text|path>` (повторяемый), `--tui-mode fullscreen|regular`, `-C/--workdir <dir>` (рабочий каталог команды; `we -C DIR tui`/`run`/любая команда; `~`/`~/` раскрываются, `~user` отклоняется; ошибка — код 2), `--preview-request`, `--verbose`, `-a/--approve`, `-na/--no-approve`, `--offline`, `-h/--h`, `-help/--help`, `-v/--version` |
 
 `--thinking`: `off|minimal|low|medium|high|xhigh|max` (клампится по
 способностям модели). `--models`: точные ID/`provider/model`, fuzzy/
-glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
+glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до команды,
+`--workdir=DIR`; `~`/`~/` раскрываются в домашний каталог, `~user`
+отклоняется fail-closed) меняет рабочий каталог процесса для этой
+команды/запуска и является CLI-паритетом TUI `/cd` (`REQ-CLI-007`,
+`REQ-TUI-044`): относительный путь разрешается от текущего каталога,
+цель должна существовать и быть каталогом, ошибка — `we: --workdir: ...`
+и код 2. `--tools`: allowlist или только `+name/-name`
 (меняет default); MCP-инструменты сохраняются, если нет `mcp__*`;
 `--exclude-tools` — denylist после всего. `--session*`: ограничения
 сочетаний как в pi (`--fork` не с `--session/-c/-r/--no-session`;
@@ -361,9 +367,9 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 
 Расширения могут регистрировать long-флаги через манифест/API
 (`flags`); неизвестные short-флаги — ошибка. `--` завершает разбор.
-Глобальные флаги (`--log-*`, `--version`, `--help`, `--agent-dir`) — до
-команды; флаги команды — после команды; pass-through для `run`/`-p`
-(`SPEC-C` §2).
+Глобальные флаги (`--log-*`, `--version`, `--help`, `--agent-dir`,
+`-C/--workdir`) — до команды; флаги команды — после команды; pass-through
+для `run`/`-p` (`SPEC-C` §2).
 
 ## 3. TUI
 

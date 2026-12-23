@@ -148,6 +148,7 @@ we
 ├── -v | --version | version                # версия и метаданные сборки
 │
 ├── [глобальные опции — до команды]
+│   ├── -C DIR | --workdir DIR               # рабочий каталог команды (~/~/...; также --workdir=DIR)
 │   ├── --agent-dir DIR                     # = WE_AGENT_DIR; также --agent-dir=DIR
 │   ├── --tui-mode fullscreen|regular
 │   ├── --resume ID
@@ -307,6 +308,7 @@ we
 │   ├── /help [command]
 │   ├── /debug
 │   ├── /search <text>
+│   ├── /cd [path]
 │   ├── /ls [ls-arguments...]
 │   ├── /pwd
 │   ├── /quit | /exit

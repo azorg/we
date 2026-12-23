@@ -312,7 +312,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L172-L175>)
+## type [App](<interface.go#L178-L181>)
 
 App is the TUI component contract.
 
@@ -508,7 +508,7 @@ type ModelState interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L65-L169>)
+## type [Options](<interface.go#L65-L175>)
 
 Options configures one TUI session.
 
@@ -524,9 +524,15 @@ type Options struct {
 	Thinking    string
 	Mode        core.PermissionMode
 	Executor    Executor
-	Queue       QueueController
-	Previewer   Previewer
-	Summarizer  Summarizer
+
+	// ChangeWorkDir applies a working-directory switch to the host runtime
+	// (workspace config, permissions, tools and trust) for subsequent turns.
+	// The TUI calls it only while idle; a non-nil error aborts the switch.
+	ChangeWorkDir func(dir string, trusted bool) error
+
+	Queue      QueueController
+	Previewer  Previewer
+	Summarizer Summarizer
 
 	// RequestAppenders supply optional manual compaction instructions.
 	RequestAppenders core.RequestAppenders

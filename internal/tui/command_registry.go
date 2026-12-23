@@ -471,6 +471,20 @@ func builtinCommandSpecs() []commandSpec {
 			Handler:     func(s *session, args []string) string { return s.handleSearch(args) },
 		},
 		{
+			Name: "/cd", Category: "General", Short: "change session working directory",
+			Description: "Change the session working directory (project): with a path, switch to that directory; without a path, switch to the home directory. Leading ~ or ~/ expands to home; relative paths resolve against the current session directory; the target must exist and be a directory. Switches workspace config, permissions, trust and redaction for subsequent turns, updates the session cwd, and prints cwd: <absolute>. TAB completes directories only. Rejected while a turn is running.",
+			Usage:       "/cd [path]",
+			Args:        []commandArgHint{{Name: "path", Description: "directory to switch to (leading tilde expands to home; TAB completes directories)"}},
+			Complete: func(s *session, prior []string, prefix string) []completionItem {
+				if len(prior) > 0 {
+					return nil
+				}
+				return s.completeDirArg(prefix)
+			},
+			Examples: []string{"/cd", "/cd subdir", "/cd /tmp"},
+			Handler:  func(s *session, args []string) string { return s.handleCD(args) },
+		},
+		{
 			Name: "/ls", Category: "General", Short: "list directory contents with ls arguments",
 			Description: "Run ls with the given arguments in the session working directory: the same flags and paths as ls (-l, -h, -a, -A, -1, -F, -R, -t, -r, -S, -d, --) are passed as argv without a shell to the system ls from PATH (leading ~/ expands), with a built-in fallback when ls is unavailable. -h/--help go to ls; use /help /ls for we help. Output is a read-only transcript block (max 200 lines); no model call and no approval.",
 			Usage:       "/ls [ls-arguments...]",
