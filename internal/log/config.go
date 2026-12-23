@@ -223,7 +223,7 @@ func validExtensionName(name string) bool {
 	}
 	for i, r := range name {
 		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '.' || r == '_' || r == '-' {
-			if i == 0 && !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9') {
+			if i == 0 && ((r < 'a' || r > 'z') && (r < '0' || r > '9')) {
 				return false
 			}
 			continue

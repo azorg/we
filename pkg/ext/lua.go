@@ -2119,7 +2119,7 @@ func (r *LuaRuntime) callGlobal(ctx context.Context, name string, args []lua.LVa
 		r.L.SetTop(0)
 		return lua.LNil, fmt.Errorf("lua: %s: %w", name, err)
 	}
-	var result lua.LValue = lua.LNil
+	var result = lua.LNil
 	if nret > 0 {
 		result = r.L.Get(-1)
 	}
@@ -2155,7 +2155,7 @@ func (r *LuaRuntime) callFunction(ctx context.Context, fn lua.LValue, args []lua
 		r.L.SetTop(0)
 		return lua.LNil, err
 	}
-	var result lua.LValue = lua.LNil
+	var result = lua.LNil
 	if nret > 0 {
 		result = r.L.Get(-1)
 	}

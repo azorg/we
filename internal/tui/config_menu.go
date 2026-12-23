@@ -1057,18 +1057,19 @@ func (s *session) handleConfigMenuLine(line string) string {
 		}
 		return out
 	}
-	if lower == "" || lower == "enter" {
+	switch lower {
+	case "", "enter":
 		if out := s.configMenuKey("enter"); out != "" {
 			if s.cfgMenu == nil {
 				return out
 			}
 			return out + s.configMenuText(s.configMenuView())
 		}
-	} else if lower == "tab" || lower == "next" {
+	case "tab", "next":
 		s.configMenuKey("tab")
-	} else if lower == "shift+tab" || lower == "prev" || lower == "previous" {
+	case "shift+tab", "prev", "previous":
 		s.configMenuKey("shift+tab")
-	} else if lower == "esc" || lower == "escape" || lower == "back" {
+	case "esc", "escape", "back":
 		out := s.configMenuKey("escape")
 		if s.cfgMenu == nil {
 			return out
@@ -1076,7 +1077,7 @@ func (s *session) handleConfigMenuLine(line string) string {
 		if out != "" {
 			return out + "\n" + s.configMenuText(s.configMenuView())
 		}
-	} else {
+	default:
 		items := view.Items
 		idx := -1
 		if n := atoiPositive(trimmed); n >= 1 && n <= len(items) {

@@ -159,7 +159,7 @@ func case003(r *runner) (string, error) {
 		}
 		types[fmt.Sprint(rec["type"])] = true
 		if rec["type"] == "message_update" {
-			delta.WriteString(fmt.Sprint(rec["delta"]))
+			fmt.Fprint(&delta, rec["delta"])
 		}
 	}
 	for _, want := range []string{"header", "message", "message_update", "usage", "done"} {
@@ -811,13 +811,13 @@ func case016(r *runner) (string, error) {
 	var yaml strings.Builder
 	yaml.WriteString("default-model: p0/m0\nproviders:\n")
 	for i, p := range providers {
-		yaml.WriteString(fmt.Sprintf("  p%d:\n    api: %s\n    base-url: http://127.0.0.1:1\n", i, p.api))
+		fmt.Fprintf(&yaml, "  p%d:\n    api: %s\n    base-url: http://127.0.0.1:1\n", i, p.api)
 		if p.keyEnv != "" {
 			yaml.WriteString("    api-key-env: " + p.keyEnv + "\n")
 		}
 		yaml.WriteString("    models:\n")
 		for j := 0; j < 4; j++ {
-			yaml.WriteString(fmt.Sprintf("      m%d: {}\n", j))
+			fmt.Fprintf(&yaml, "      m%d: {}\n", j)
 		}
 	}
 	if err := os.WriteFile(filepath.Join(r.agent, "config.yaml"), []byte("permission-mode: chat\ntheme: dark\n"), 0o644); err != nil {

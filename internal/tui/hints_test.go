@@ -217,7 +217,7 @@ func TestTUIOnboardingAsksLLMFirstThenTrust(t *testing.T) {
 	if iSaved < 0 || iTrust < 0 {
 		t.Fatalf("expected wizard save and trust prompt, got:\n%s", text)
 	}
-	if !(iWarn < iSaved && iSaved < iTrust) {
+	if iWarn >= iSaved || iSaved >= iTrust {
 		t.Fatalf("expected LLM setup then trust, indexes warn=%d saved=%d trust=%d:\n%s", iWarn, iSaved, iTrust, text)
 	}
 	if strings.Contains(text[:iSaved], "Trust this project?") {

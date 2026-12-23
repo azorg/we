@@ -1863,7 +1863,7 @@ func TestApprovalTrustMenuFlowAndManageMenu(t *testing.T) {
 	}
 	hasIdx := false
 	for _, e := range entries {
-		if e.Rule.Tool == "idx" {
+		if e.Tool == "idx" {
 			hasIdx = true
 		}
 	}
@@ -1946,7 +1946,7 @@ func TestModelPickerPanelShowsFullerList(t *testing.T) {
 		t.Fatalf("model menu exceeds half screen height: %d lines", len(lines))
 	}
 	joined := strings.Join(lines, "\n")
-	if !strings.Contains(lines[0], "model>") || !(strings.Contains(joined, "→ 6) p1/m05") || strings.Contains(joined, "→ p1/m05")) || !strings.Contains(joined, "(current)") || !strings.Contains(joined, "(6/12)") {
+	if !strings.Contains(lines[0], "model>") || (!strings.Contains(joined, "→ 6) p1/m05") && !strings.Contains(joined, "→ p1/m05")) || !strings.Contains(joined, "(current)") || !strings.Contains(joined, "(6/12)") {
 		t.Fatalf("model menu header/current marker missing: %q", lines)
 	}
 	if !strings.Contains(joined, "p1/m00") {

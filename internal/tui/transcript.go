@@ -1050,7 +1050,7 @@ func (s *session) toolViewRows(e toolEntry, expanded bool, regular bool) []viewR
 	for i := 0; i < limit; i++ {
 		rows = append(rows, viewRow{text: "  " + body[i], group: "intermediate", role: roleToolBody, kind: entryTool})
 	}
-	if limit < len(body) && !(regular && mode == "head") {
+	if limit < len(body) && (!regular || mode != "head") {
 		rows = append(rows, viewRow{
 			text:  fmt.Sprintf("  ... %d more lines (Ctrl+O to expand)", len(body)-limit),
 			group: "intermediate", role: roleToolBody, kind: entryTool,
@@ -1163,8 +1163,8 @@ func (s *session) toolBodyLines(e toolEntry) []string {
 		}
 		return ""
 	}
-	switch {
-	case name == "write":
+	switch name {
+	case "write":
 		if content := str("content"); content != "" {
 			lines := strings.Split(strings.TrimRight(content, "\n"), "\n")
 			for i := range lines {
@@ -1183,7 +1183,7 @@ func (s *session) toolBodyLines(e toolEntry) []string {
 			}
 			return out
 		}
-	case name == "edit":
+	case "edit":
 		path := sanitize(str("path"))
 		old := str("old")
 		newText := str("new")

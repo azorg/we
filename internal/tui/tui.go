@@ -862,7 +862,7 @@ func containsSGR(s string) bool {
 			continue
 		}
 		j := i + 2
-		for j < len(s) && !(s[j] >= 0x40 && s[j] <= 0x7e) {
+		for j < len(s) && (s[j] < 0x40 || s[j] > 0x7e) {
 			j++
 		}
 		if j < len(s) && s[j] == 'm' {
@@ -2815,13 +2815,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		outRows = append(outRows, line)
 	}
-	for _, pl := range pendingLines {
-		outRows = append(outRows, pl)
-	}
+	outRows = append(outRows, pendingLines...)
 	if showWidgets && uiSnap.widgetAbove != "" {
-		for _, wl := range strings.Split(uiSnap.widgetAbove, "\n") {
-			outRows = append(outRows, wl)
-		}
+		outRows = append(outRows, strings.Split(uiSnap.widgetAbove, "\n")...)
 	}
 	if len(promptBlock) > 0 {
 		for i, pl := range promptBlock {
@@ -2923,9 +2919,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 	}
 	if showWidgets && uiSnap.widgetBelow != "" {
-		for _, wl := range strings.Split(uiSnap.widgetBelow, "\n") {
-			outRows = append(outRows, wl)
-		}
+		outRows = append(outRows, strings.Split(uiSnap.widgetBelow, "\n")...)
 	}
 	for i, cl := range compLines {
 		if markdown.VisibleWidth(cl) > cols {

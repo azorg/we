@@ -108,10 +108,11 @@ func ParsePaletteResponses(data string) TerminalPalette {
 			if len(parts) >= 2 {
 				v := strings.ToLower(strings.TrimSpace(parts[1]))
 				v = strings.Trim(v, `"`)
-				if v == "light" || v == "1" || v == "0" {
+				switch v {
+				case "light", "1", "0":
 					p.ReportedScheme = v
 					p.Detected = true
-				} else if v == "dark" || v == "2" {
+				case "dark", "2":
 					p.ReportedScheme = v
 					p.Detected = true
 				}

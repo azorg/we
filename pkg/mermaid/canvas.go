@@ -294,7 +294,8 @@ func (c *Canvas) finalizeMask() {
 		if c.mask[i] == 0 {
 			continue
 		}
-		if c.ch[i] == " " {
+		switch c.ch[i] {
+		case " ":
 			glyph := maskChar(c.mask[i])
 			switch c.style[i] {
 			case STY_DOT:
@@ -303,7 +304,7 @@ func (c *Canvas) finalizeMask() {
 				glyph = thickChar(glyph)
 			}
 			c.ch[i] = glyph
-		} else if c.ch[i] == "═" || c.ch[i] == "║" {
+		case "═", "║":
 			c.ch[i] = doubleTee(c.ch[i], c.mask[i])
 		}
 	}

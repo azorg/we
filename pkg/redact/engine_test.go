@@ -223,7 +223,7 @@ func Test_SurrogateKeepsShape(t *testing.T) {
 		t.Errorf("UUID format not preserved: %q -> %q", uuidIn, uuidOut)
 	}
 	ipOut := e.Mask("10.0.0.5")
-	if !(strings.HasPrefix(ipOut, "192.0.2.") || strings.HasPrefix(ipOut, "198.51.100.") || strings.HasPrefix(ipOut, "203.0.113.")) {
+	if !strings.HasPrefix(ipOut, "192.0.2.") && !strings.HasPrefix(ipOut, "198.51.100.") && !strings.HasPrefix(ipOut, "203.0.113.") {
 		t.Errorf("IPv4 not in documentation range: %q", ipOut)
 	}
 	macOut := e.Mask("00:1A:2B:3C:4D:5E")

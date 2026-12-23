@@ -104,7 +104,7 @@ func (p *yamlParser) parseSequence(i, indent, depth int) ([]any, int, error) {
 	var out []any
 	for i < len(p.lines) {
 		line := p.lines[i]
-		if line.indent != indent || !(strings.HasPrefix(line.text, "- ") || line.text == "-") {
+		if line.indent != indent || (!strings.HasPrefix(line.text, "- ") && line.text != "-") {
 			break
 		}
 		rest := strings.TrimSpace(strings.TrimPrefix(line.text, "-"))

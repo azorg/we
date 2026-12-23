@@ -3,7 +3,6 @@
 package proxy
 
 import (
-	"crypto/tls"
 	"encoding/base64"
 	"io"
 	"net"
@@ -316,7 +315,7 @@ func TestTransportCloneKeepsSettings(t *testing.T) {
 			t.Fatalf("%s: default transport settings not cloned", raw)
 		}
 		if tr.TLSClientConfig != nil {
-			var _ *tls.Config = tr.TLSClientConfig
+			var _ = tr.TLSClientConfig
 			if tr.TLSClientConfig.InsecureSkipVerify {
 				t.Fatalf("%s: InsecureSkipVerify set", raw)
 			}

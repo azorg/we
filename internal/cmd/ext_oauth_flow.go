@@ -117,7 +117,7 @@ func (h *extHost) oauthJSON(ctx context.Context, method, endpoint, contentType s
 		req.Header.Set("Content-Type", contentType)
 	}
 	req.Header.Set("Accept", "application/json")
-	var base http.RoundTripper = http.DefaultTransport
+	var base = http.DefaultTransport
 	if rawProxy := strings.TrimSpace(cfg.HTTPProxy); rawProxy != "" {
 		t, perr := proxy.NewTransport(rawProxy)
 		if perr != nil {

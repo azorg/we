@@ -371,7 +371,7 @@ func authorizeToolDetailed(ctx context.Context, opts Options, reg *tools.Registr
 		return base
 	}
 	if len(opts.ToolFilters) > 0 {
-		if reg != nil && !(call.Name == "agent" && opts.Subagents != nil) {
+		if reg != nil && (call.Name != "agent" || opts.Subagents == nil) {
 			if _, ok := reg.Get(call.Name); !ok {
 				return authOutcome{denial: "permission denied: unknown tool", code: "unknown_tool"}
 			}

@@ -666,7 +666,7 @@ func (hs *luaHTTPServer) wsCallEvent(event string, handler lua.LValue, session *
 	r.requestID, r.route = session.requestID, session.route
 	defer func() { r.requestID, r.route = oldRequestID, oldRoute }()
 	r.updateCallContext()
-	var p lua.LValue = lua.LNil
+	var p = lua.LNil
 	if payload != nil {
 		p = goToLua(r.L, payload, 0)
 	}

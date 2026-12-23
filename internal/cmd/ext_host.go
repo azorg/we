@@ -688,7 +688,7 @@ func (h *extHost) oauthPostForm(ctx context.Context, extName string, perms map[s
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	var base http.RoundTripper = http.DefaultTransport
+	var base = http.DefaultTransport
 	if rawProxy := strings.TrimSpace(cfg.HTTPProxy); rawProxy != "" {
 		transport, perr := proxy.NewTransport(rawProxy)
 		if perr != nil {
@@ -1076,7 +1076,7 @@ func (h *extHost) netRequest(ctx context.Context, method, rawURL string, opts ma
 		}
 		req.Header.Set(key, fmt.Sprint(v))
 	}
-	var base http.RoundTripper = http.DefaultTransport
+	var base = http.DefaultTransport
 	if rawProxy := strings.TrimSpace(cfg.HTTPProxy); rawProxy != "" {
 		transport, perr := proxy.NewTransport(rawProxy)
 		if perr != nil {

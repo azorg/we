@@ -234,7 +234,7 @@ func NewClient(spec ProviderSpec, model string) (MessagesClient, error) {
 		if timeout <= 0 {
 			timeout = DefaultHTTPTimeout
 		}
-		var base http.RoundTripper = http.DefaultTransport
+		var base = http.DefaultTransport
 		if raw := strings.TrimSpace(spec.Proxy); raw != "" {
 			transport, err := proxy.NewTransport(raw)
 			if err != nil {

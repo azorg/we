@@ -166,7 +166,7 @@ func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
 			return 2
 		}
 		store, _ := sessionStore(dir)
-		var w io.Writer = streams.Stdout
+		var w = streams.Stdout
 		var file *os.File
 		if len(rest) > 1 {
 			f, err := os.OpenFile(rest[1], os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, DefaultFilePerm)

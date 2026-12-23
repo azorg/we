@@ -48,7 +48,7 @@ func (ts *terminalTabStops) feed(data string) {
 			if i < len(data) && data[i] == '[' {
 				start := i + 1
 				j := start
-				for j < len(data) && !(data[j] >= '@' && data[j] <= '~') {
+				for j < len(data) && (data[j] < '@' || data[j] > '~') {
 					j++
 				}
 				if j >= len(data) {

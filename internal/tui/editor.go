@@ -49,7 +49,7 @@ func normalizePastedText(text string) string {
 				switch rs[i+1] {
 				case '[':
 					i += 2
-					for i < len(rs) && !(rs[i] >= 0x40 && rs[i] <= 0x7e) {
+					for i < len(rs) && (rs[i] < 0x40 || rs[i] > 0x7e) {
 						i++
 					}
 				case ']':

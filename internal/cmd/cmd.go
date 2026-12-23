@@ -59,8 +59,8 @@ func Main(args []string, streams IO) int {
 		}
 		if rest[0] == "--workdir" || rest[0] == "-C" || strings.HasPrefix(rest[0], "--workdir=") {
 			var dir string
-			switch {
-			case rest[0] == "--workdir" || rest[0] == "-C":
+			switch rest[0] {
+			case "--workdir", "-C":
 				if len(rest) < 2 {
 					fmt.Fprintln(streams.Stderr, "we: --workdir requires a directory")
 					return 2

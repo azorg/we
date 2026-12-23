@@ -216,7 +216,7 @@ func TestTextualToolCallLimits(t *testing.T) {
 	var params strings.Builder
 	params.WriteString(`<tool_calls><tool_invoke name="write">`)
 	for i := 0; i < maxTextualToolCallParameters+1; i++ {
-		params.WriteString(fmt.Sprintf(`<parameter name="p%d">v</parameter>`, i))
+		fmt.Fprintf(&params, `<parameter name="p%d">v</parameter>`, i)
 	}
 	params.WriteString("</tool_invoke></tool_calls>")
 	if _, _, detected, err := ParseTextualToolCallEnvelope(params.String()); !detected || err == nil || !strings.Contains(err.Error(), "too many parameters") {
@@ -434,11 +434,12 @@ func TestTextualToolCallProviderNormalization(t *testing.T) {
 							_, _ = w.Write([]byte("event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n"))
 							return
 						}
-						if tc.api == APIGoogleGenerative {
+						switch tc.api {
+						case APIGoogleGenerative:
 							w.Header().Set("Content-Type", "text/event-stream")
-						} else if tc.api == APIOllama {
+						case APIOllama:
 							w.Header().Set("Content-Type", "application/x-ndjson")
-						} else {
+						default:
 							w.Header().Set("Content-Type", "text/event-stream")
 						}
 						mid := safeSplit(content)

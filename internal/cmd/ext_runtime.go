@@ -383,9 +383,7 @@ func discoverExtensionManifestProviders(workspace string, trusted bool, explicit
 		if err != nil {
 			continue
 		}
-		for _, raw := range ext.ManifestProvides(m, "providers") {
-			out = append(out, raw)
-		}
+		out = append(out, ext.ManifestProvides(m, "providers")...)
 	}
 	return out, warnings, nil
 }

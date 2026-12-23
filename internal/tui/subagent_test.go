@@ -225,9 +225,9 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 	idx := func(sub string) int { return strings.Index(line2, sub) }
 	// Metric order matches the main footer and picker (SPEC-T §2.1.9):
 	// tok/s first, then RXtok, TXtok, TX, RX, cost.
-	if !(idx("tok/s") < idx("RXtok:") && idx("RXtok:") < idx("TXtok:") &&
-		idx("TXtok:") < idx("TX:") && idx("TX:") < idx("RX:") &&
-		idx("RX:") < idx("cost:") && idx("cost:") < idx("read-only")) {
+	if idx("tok/s") >= idx("RXtok:") || idx("RXtok:") >= idx("TXtok:") ||
+		idx("TXtok:") >= idx("TX:") || idx("TX:") >= idx("RX:") ||
+		idx("RX:") >= idx("cost:") || idx("cost:") >= idx("read-only") {
 		t.Errorf("observation footer line2 field order wrong: %q", line2)
 	}
 	// Narrow full footer drops optional tail fields but keeps the hint.
@@ -634,7 +634,7 @@ func TestSubagentObservationFooterSeparatorLine(t *testing.T) {
 		if len(frame) == 0 {
 			t.Fatalf("tab %q: empty frame", tab)
 		}
-		var tabIdx int = -1
+		var tabIdx = -1
 		for i, ln := range frame {
 			if strings.Contains(ln, "1 main") && strings.Contains(ln, "s1") {
 				tabIdx = i

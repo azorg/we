@@ -219,7 +219,7 @@ func Test_EmailDomainAndUUIDAndNetworkSurrogates(t *testing.T) {
 	}
 
 	ip4 := apply(t, Rule{Kind: KindIPv4}, "IP", "10.0.0.5")
-	if ip4 == "10.0.0.5" || !(strings.HasPrefix(ip4, "192.0.2.") || strings.HasPrefix(ip4, "198.51.100.") || strings.HasPrefix(ip4, "203.0.113.")) {
+	if ip4 == "10.0.0.5" || (!strings.HasPrefix(ip4, "192.0.2.") && !strings.HasPrefix(ip4, "198.51.100.") && !strings.HasPrefix(ip4, "203.0.113.")) {
 		t.Errorf("IPv4 surrogate outside documentation ranges: %q", ip4)
 	}
 	ip6 := apply(t, Rule{Kind: KindIPv6}, "IP", "2001:db8:1:2:3:4:5:6")

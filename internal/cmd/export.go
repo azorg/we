@@ -95,7 +95,7 @@ func runExportCommand(ctx context.Context, streams IO, args []string) int {
 		return 1
 	}
 	format := exportFormatFromPath(output)
-	var w io.Writer = streams.Stdout
+	var w = streams.Stdout
 	var file *os.File
 	if output != "-" {
 		f, err := os.OpenFile(output, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, DefaultFilePerm)

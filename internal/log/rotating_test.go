@@ -56,7 +56,7 @@ func TestRotatingWriterRotationAndPrune(t *testing.T) {
 		return base.Add(time.Duration(step) * time.Second)
 	}
 	for i := 0; i < 10; i++ {
-		if _, err := w.Write([]byte(fmt.Sprintf("record-%02d\n", i))); err != nil {
+		if _, err := fmt.Fprintf(w, "record-%02d\n", i); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -176,7 +176,7 @@ func TestRotatingWriterConcurrentRecords(t *testing.T) {
 		go func(idx int, w *RotatingWriter) {
 			defer wg.Done()
 			for j := 0; j < 100; j++ {
-				if _, err := w.Write([]byte(fmt.Sprintf("writer-%d-record-%03d\n", idx, j))); err != nil {
+				if _, err := fmt.Fprintf(w, "writer-%d-record-%03d\n", idx, j); err != nil {
 					t.Errorf("write: %v", err)
 					return
 				}
