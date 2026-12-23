@@ -2126,3 +2126,7 @@ Bearer-токеном, TLS и лимитами принят.
 `truncated`, `encoding=base64`, `body_base64` и `follow_redirects`; неверные
 опции отклоняются до запроса, существующие права/redaction/редиректы
 сохранены. Решения: `REQ-EXT-065`, `AC-EXT-17`, план 0101. Остаётся WebSocket.
+
+`D-194` ПРИНЯТО 2026-12-23 (решение Автора: «ADR принят. Продолжай»).
+ADR-0062 утверждён: `we.net.request` с `timeout_ms`, `max_bytes`,
+`encoding=base64`, `body_base64` и `follow_redirects`.

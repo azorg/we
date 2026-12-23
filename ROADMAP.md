@@ -115,7 +115,7 @@ OAuth-провайдеры).
   ([ADR-0061](doc/ai/adr/0061-lua-http-server.md), `D-191`, принят `D-192`).
 - [x] **DONE 2026-12-23** HTTP(S)-клиент Lua: `timeout_ms`, `max_bytes`,
   `encoding=base64`, `body_base64`, `follow_redirects`
-  ([ADR-0062](doc/ai/adr/0062-lua-http-client.md), `D-193`).
+  ([ADR-0062](doc/ai/adr/0062-lua-http-client.md), `D-193`, принят `D-194`).
 - [ ] **NOW WebSocket.** WebSocket-клиент и сервер; `request_id` и очередь
   журналов сервера.
 - [x] **DONE 2026-12-23** Наблюдаемость Lua: событие `usage` с расходом и
