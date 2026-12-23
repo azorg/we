@@ -2,6 +2,29 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-23 (AI-ассистент) <lua-pilots-wave2> — model-router, git-checkpoint и Go-тест guard (D-207)
+
+- Основание: «продолжай»; субагенты и контроль родителя.
+- `extensions/model-router`: `/router` (status/list/use/fast/strong/auto/off/
+  reset), настройки fast/strong/threshold/mode, branch-оверрайды в
+  `we.session.state`; `before_agent_start` выбирает strong при длине промпта
+  > threshold, иначе fast; по фактическому коду select влияет на следующий
+  ход (в doc.lua отражено), ошибки select проглатываются; 8 Lua-тестов.
+- `extensions/git-checkpoint`: `git stash create` + `stash store -m
+  "we-checkpoint: <ms>"`, id 12 hex; `/checkpoint create|list|show|restore|
+  drop|status`; restore только на чистом дереве через `stash apply --index`
+  без reset/pop; drop только своих записей; auto (agent_settled) и max;
+  8 Lua-тестов + smoke на scratch-репо.
+- `internal/cmd/ext_guard_host_test.go`: реальный filter pipeline guard:
+  `.env`/`rm -rf /` блокируются до исполнения, `notes/ok.txt`/`echo`
+  проходят; проверка неизменности каталога расширения; PASS `-race`.
+- Контроль: `make lua-check`, `we ext lint` обоих расширений, `go test -race
+  ./internal/cmd -run TestGuard` PASS; README сгенерированы luadoc.
+- Наблюдение субагента (не исправлялось): при `we run --auto` не-интерактивный
+  redaction policy ask отказывает на секретоподобном содержимом инструмента
+  (`redaction requires an interactive approver`) — кандидат на разбор Автором.
+- Обновлены `ROADMAP`, `DECISIONS` (`D-207`), `STATE`, индексные карты.
+  Новых ADR нет. Push не выполнялся (`D-07`).
 ## 2026-12-23 (AI-ассистент) <lua-pilots-wave> — пилоты handoff, git-commit, guard (субагенты; D-206)
 
 - Основание: указание Автора поручать подзадачи субагентам и контролировать

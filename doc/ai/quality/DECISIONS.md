@@ -2210,3 +2210,12 @@ WebSocket, динамические провайдеры, OAuth). Заменён
 `agent_settled`), `extensions/guard` (fail-closed `tool_call_before` для
 чувствительных путей/команд). `make lua-check`, `we ext lint`, README/luatest
 PASS. Новых ADR под пилоты не создавалось (ADR-0068/0069 покрывают API).
+
+`D-207` РЕАЛИЗОВАНО 2026-12-23 (указание Автора: «продолжай»; субагенты под
+контролем родителя). Вторая волна пилотов: `extensions/model-router`
+(`/router`, авто-маршрут по длине промпта через `we.model.select` на
+следующий ход), `extensions/git-checkpoint` (stash-чекпоинты с меткой
+`we-checkpoint`, безопасный restore, auto/max), а также Go-интеграционный
+тест `internal/cmd/ext_guard_host_test.go` (реальный host блокирует
+`write/.env` и `bash rm -rf /`, разрешает обычные вызовы). `make lua-check`,
+`go test -race ./internal/cmd -run TestGuard` PASS. Новых ADR нет.

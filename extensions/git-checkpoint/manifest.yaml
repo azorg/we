@@ -1,0 +1,24 @@
+name: git-checkpoint
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Working tree checkpoints with the /checkpoint command and optional automatic checkpoints when the agent settles
+  ru: Чекпоинты рабочего дерева командой /checkpoint и необязательные автоматические чекпоинты при завершении агента
+entry: main.lua
+config:
+  auto:
+    type: boolean
+    default: false
+    description: Create a checkpoint automatically when the agent settles and tracked changes exist.
+  max:
+    type: integer
+    default: 5
+    minimum: 1
+    maximum: 50
+    description: Maximum number of kept we-checkpoint stash entries; older ones are dropped.
+permissions:
+  exec: [git]
+provides:
+  commands: [checkpoint]
+  hooks: [agent_settled]
