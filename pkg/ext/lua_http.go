@@ -472,7 +472,10 @@ func (hs *luaHTTPServer) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	}
 	w.WriteHeader(status)
 	if req.Method != http.MethodHead {
-		_, _ = io.WriteString(w, respBody)
+		if _, err := io.WriteString(w, respBody); err != nil {
+			// Response headers are already sent; the client is gone.
+			return
+		}
 	}
 }
 
