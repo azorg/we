@@ -1,1 +1,1 @@
-DONE plan-mode 2026-12-22T23:39:31Z plan-mode extension implemented; 13 Lua tests, Go integration, UI-092 PASS
+DONE sqlite-approve 2026-12-23T06:47:52Z ADR-0059 approved and recorded as D-185; SQLite marked DONE in ROADMAP
