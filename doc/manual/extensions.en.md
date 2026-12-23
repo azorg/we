@@ -113,6 +113,10 @@ permissions:
   `permissions.net-ask: true` an unlisted domain asks the user for confirmation
   in the TUI and is remembered until the process exits (denied in
   non-interactive runs).
+- Databases: `permissions.db: true` opens isolated SQLite databases of the
+  extension under `~/.we/ext-db/<name>/` (directory 0700, files 0600;
+  `ATTACH`, `VACUUM`, `PRAGMA` and `load_extension` are denied; quota
+  `limits.db-max-mb`, default 32 MiB).
 - Extensions never expand the parent agent's permissions and cannot write
   agent configuration, trust or approval stores. Per-extension storage lives
   in `~/.we/ext-state/<name>.json` with mode `0600` and is only returned via
@@ -135,6 +139,7 @@ offline/proxy/redaction rules, and errors or timeouts never crash the core.
 | Agent | `agent.spawn(role, prompt, opts)` | `permissions.agent` role names; uses the subagent runner and roles |
 | Session | `session.messages()` | read-only copy of current session messages |
 | Storage | `storage.get(key)`, `storage.set(key, value)`, `storage.delete(key)`, `storage.list(prefix?)`, `storage.namespace(name)` | per-extension file `~/.we/ext-state/<name>.json`, mode `0600` |
+| Databases | `we.db.open(name)`, `we.db.list()`, handle: `exec`, `query`, `transaction`, `user_version`, `set_user_version`, `close` | `permissions.db: true`; isolated directory `~/.we/ext-db/<name>/` (0700/0600), quota `limits.db-max-mb` (1..256, default 32) |
 | Context | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` | active session and workspace for the call |
 | Events | `events.emit(name, payload)`, `on(event, handler)` | internal events delivered to hook subscribers |
 | Filesystem | `we.fs.read(path)`, `we.fs.write(path, content)`, `we.fs.list(path)` | `permissions.fs` read/write paths inside the workspace |
@@ -491,6 +496,57 @@ if current ~= "mock/m2" then
   we.model.select("mock/m2")
 end
 ```
+
+#### SQLite databases
+
+With `permissions.db: true` an extension opens isolated SQLite databases
+under `<agentDir>/ext-db/<extension-name>/` (directory 0700, files 0600;
+separate from `ext-state/*.json`). Database names match
+`[a-z0-9][a-z0-9_-]{0,31}`; symlinks, directory escape,
+`ATTACH`/`DETACH`, `VACUUM`/`VACUUM INTO`, arbitrary `PRAGMA`,
+`load_extension` and multiple statements in one call are denied. The driver
+is pure Go (`zombiezen.com/go/sqlite`) and builds with `CGO_ENABLED=0`; a
+SQLite error may mention object names but not bound parameter values.
+
+```lua
+local db = we.db.open("notes")
+db:exec("CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, body TEXT)")
+local info = db:exec("INSERT INTO notes(body) VALUES(?)", {"hello"})
+local rows = db:query("SELECT id, body FROM notes WHERE id > ?", {0}, 100)
+db:transaction(function(tx)
+  tx:exec("INSERT INTO notes(body) VALUES(?)", {"tx"})
+end)
+if db:user_version() < 1 then
+  db:transaction(function(tx)
+    tx:exec("CREATE VIRTUAL TABLE notes_fts USING fts5(body)")
+    tx:set_user_version(1)
+  end)
+end
+local names = we.db.list()
+db:close()
+```
+
+- `exec(sql, params?)` returns `{changes = ..., last_insert_id = ...}`;
+  `params` is a dense array of up to 128 scalars (`nil`/boolean/number/string)
+  bound positionally to `?`. `query(sql, params?, max_rows?)` returns an array
+  of `{column = value}` rows; the default is 500 rows (1..5000) and the total
+  result is capped at 4 MiB. NULL is an absent field, integers outside
+  ±(2⁵³−1) are decimal strings, real values are numbers, text/BLOB are Lua
+  strings.
+- `transaction(fn)` runs `BEGIN IMMEDIATE`, passes `tx` with
+  `exec`/`query`/`user_version`/`set_user_version`, commits on success and
+  rolls back on error; nested transactions fail.
+- `user_version()`/`set_user_version(n)` (0..2³¹−1) are the migration
+  helpers instead of `PRAGMA user_version`. FTS5 works through
+  `CREATE VIRTUAL TABLE ... USING fts5(...)` and `MATCH`.
+- `we.db.list()` returns sorted names of existing databases of the extension.
+- Quota: `permissions.limits.db-max-mb` (1..256, default 32 MiB) per
+  extension directory via `max_page_count` and the size of `*.sqlite*` files;
+  at most 4 open databases per extension; `close()` closes a handle and
+  `shutdown()`/unload closes the rest. Timeout/cancellation interrupts the
+  statement (`SetInterrupt`) with a Lua error.
+- Without `permissions.db: true`, `we.db.*` calls fail with
+  `permission denied: db.open`/`db.list`.
 
 #### Lua coding standard
 

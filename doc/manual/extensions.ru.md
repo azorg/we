@@ -114,6 +114,10 @@ permissions:
 - Сеть: `permissions.net` — явный список доменов; при `permissions.net-ask: true`
   неизвестный домен запрашивает подтверждение пользователя в TUI и
   запоминается до конца процесса (в неинтерактивном запуске — отказ).
+- Базы данных: `permissions.db: true` открывает изолированные SQLite-базы
+  расширения в `~/.we/ext-db/<name>/` (каталог 0700, файлы 0600; `ATTACH`,
+  `VACUUM`, `PRAGMA` и `load_extension` запрещены; квота
+  `limits.db-max-mb`, по умолчанию 32 МиБ).
 - Расширения не расширяют права родительского агента и не могут писать
   конфигурацию агента, trust- или approval-хранилища. Хранилище расширения
   находится в `~/.we/ext-state/<name>.json` с режимом `0600` и доступно
@@ -137,6 +141,7 @@ permissions:
 | Агент | `agent.spawn(role, prompt, opts)` | имена ролей `permissions.agent`; использует субагентский runner и роли |
 | Сессия | `session.messages()` | копия сообщений текущей сессии только для чтения |
 | Хранилище | `storage.get(key)`, `storage.set(key, value)`, `storage.delete(key)`, `storage.list(prefix?)`, `storage.namespace(name)` | файл расширения `~/.we/ext-state/<name>.json`, режим `0600` |
+| Базы данных | `we.db.open(name)`, `we.db.list()`, handle: `exec`, `query`, `transaction`, `user_version`, `set_user_version`, `close` | `permissions.db: true`; изолированный каталог `~/.we/ext-db/<name>/` (0700/0600), квота `limits.db-max-mb` (1..256, умолч. 32) |
 | Контекст | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` | активная сессия и рабочий каталог на время вызова |
 | События | `events.emit(name, payload)`, `on(event, handler)` | внутренние события доставляются подписчикам хуков |
 | Файлы | `we.fs.read(path)`, `we.fs.write(path, content)`, `we.fs.list(path)` | пути чтения/записи `permissions.fs` внутри workspace |
@@ -491,6 +496,57 @@ if current ~= "mock/m2" then
   we.model.select("mock/m2")
 end
 ```
+
+#### SQLite-базы
+
+С `permissions.db: true` расширение открывает изолированные базы SQLite
+в `<agentDir>/ext-db/<имя-расширения>/` (каталог 0700, файлы 0600; каталог
+отдельный от `ext-state/*.json`). Имя базы — `[a-z0-9][a-z0-9_-]{0,31}`;
+симлинки, выход из каталога, `ATTACH`/`DETACH`, `VACUUM`/`VACUUM INTO`,
+произвольные `PRAGMA`, `load_extension` и несколько операторов в одном
+вызове запрещены. Драйвер pure-Go (`zombiezen.com/go/sqlite`), сборка
+`CGO_ENABLED=0`; полный текст SQLite-ошибки может содержать имя объекта,
+но не значения параметров.
+
+```lua
+local db = we.db.open("notes")
+db:exec("CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, body TEXT)")
+local info = db:exec("INSERT INTO notes(body) VALUES(?)", {"hello"})
+local rows = db:query("SELECT id, body FROM notes WHERE id > ?", {0}, 100)
+db:transaction(function(tx)
+  tx:exec("INSERT INTO notes(body) VALUES(?)", {"tx"})
+end)
+if db:user_version() < 1 then
+  db:transaction(function(tx)
+    tx:exec("CREATE VIRTUAL TABLE notes_fts USING fts5(body)")
+    tx:set_user_version(1)
+  end)
+end
+local names = we.db.list()
+db:close()
+```
+
+- `exec(sql, params?)` возвращает `{changes = ..., last_insert_id = ...}`;
+  `params` — плотный массив до 128 скаляров (`nil`/boolean/number/string),
+  позиционные `?`. `query(sql, params?, max_rows?)` возвращает массив
+  строк-таблиц `{column = value}`; по умолчанию 500 строк (1..5000),
+  суммарный размер результата до 4 МиБ. NULL — отсутствующее поле,
+  целые вне ±(2⁵³−1) — десятичная строка, real — number, text/BLOB —
+  строка Lua.
+- `transaction(fn)` выполняет `BEGIN IMMEDIATE`, передаёт `tx` с
+  `exec`/`query`/`user_version`/`set_user_version`, коммитит при успехе и
+  откатывает при ошибке; вложенные транзакции — ошибка.
+- `user_version()`/`set_user_version(n)` (0..2³¹−1) — миграции вместо
+  `PRAGMA user_version`. FTS5 доступен через `CREATE VIRTUAL TABLE ...
+  USING fts5(...)` и `MATCH`.
+- `we.db.list()` — отсортированные имена существующих баз экземпляра.
+- Квота — `permissions.limits.db-max-mb` (1..256, умолчанию 32 МиБ) на
+  каталог экземпляра; `max_page_count` и проверка размера файлов
+  `*.sqlite*`; не более 4 открытых баз; `close()` закрывает соединение,
+  `shutdown()`/выгрузка закрывают оставшиеся. Таймаут/отмена прерывает
+  запрос (`SetInterrupt`) с ошибкой Lua.
+- Без `permissions.db: true` вызовы `we.db.*` возвращают
+  `permission denied: db.open`/`db.list`.
 
 #### Стандарт кодирования Lua
 

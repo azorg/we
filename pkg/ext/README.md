@@ -20,6 +20,7 @@ import "github.com/azorg/we/pkg/ext"
 - [func IsEnabled](#IsEnabled)
 - [func Lint](#Lint)
 - [func LoggerHint](#LoggerHint)
+- [func ManifestDBMaxMB](#ManifestDBMaxMB)
 - [func ManifestPath](#ManifestPath)
 - [func ManifestProvides](#ManifestProvides)
 - [func New](#New)
@@ -33,6 +34,7 @@ import "github.com/azorg/we/pkg/ext"
 - [func Uninstall](#Uninstall)
 - [func ValidateName](#ValidateName)
 - [func ValidateSkill](#ValidateSkill)
+- [type DBHandle](#DBHandle)
 - [type Diagnostic](#Diagnostic)
   - [func Validate](#Validate)
 - [type ExtensionState](#ExtensionState)
@@ -149,6 +151,20 @@ const (
 )
 ```
 
+<a name="ManifestDBMaxMBDefault"></a>
+ManifestDBMaxMBDefault is the default per-extension SQLite quota in MiB.
+
+```go
+const ManifestDBMaxMBDefault = 32
+```
+
+<a name="ManifestDBMaxMBMax"></a>
+ManifestDBMaxMBMax is the maximum allowed per-extension SQLite quota.
+
+```go
+const ManifestDBMaxMBMax = 256
+```
+
 <a name="ManifestFileName"></a>
 Immutable extension contract, filesystem and sandbox constants.
 
@@ -236,7 +252,7 @@ func GenerateSigningKey() (privPEM, pubPEM []byte, fingerprint string, err error
 ```
 
 <a name="HasToolFilter"></a>
-## func [HasToolFilter](<lua.go#L156-L166>)
+## func [HasToolFilter](<lua.go#L164-L174>)
 
 HasToolFilter reports explicit manifest opt-in, independent of register().
 
@@ -284,7 +300,7 @@ func IsEnabled(dir, name string) bool
 ```
 
 <a name="Lint"></a>
-## func [Lint](<ext.go#L263-L282>)
+## func [Lint](<ext.go#L271-L290>)
 
 Lint validates the manifest and entry file in dir.
 
@@ -299,6 +315,16 @@ LoggerHint returns validated manifest logger hints (level, format).
 
 ```go
 func LoggerHint(m Manifest) (level, format string)
+```
+
+<a name="ManifestDBMaxMB"></a>
+## func [ManifestDBMaxMB](<db.go#L50-L86>)
+
+ManifestDBMaxMB parses permissions.limits.db-max-mb. The boolean result is
+false for an invalid value; an absent field returns the default and true.
+
+```go
+func ManifestDBMaxMB(m Manifest) (int, bool)
 ```
 
 <a name="ManifestPath"></a>
@@ -321,7 +347,7 @@ func ManifestProvides(m Manifest, key string) []any
 ```
 
 <a name="New"></a>
-## func [New](<ext.go#L285-L526>)
+## func [New](<ext.go#L293-L534>)
 
 New scaffolds a new extension directory with manifest, entry and README.
 
@@ -425,6 +451,44 @@ body. It returns the parsed skill even when diagnostics are present.
 func ValidateSkill(path string) (Skill, []Diagnostic, error)
 ```
 
+<a name="DBHandle"></a>
+## type [DBHandle](<db.go#L14-L40>)
+
+DBHandle is one isolated SQLite handle exposed to a Lua extension through
+we.db.open. The host implements SQL isolation, permissions, quotas,
+transactions and statement limits; the Lua runtime only validates and
+converts values.
+
+```go
+type DBHandle interface {
+	// Exec runs one statement that returns no rows and reports changes and
+	// the last inserted row id.
+	Exec(ctx context.Context, query string, args []any) (changes int64, lastInsertID int64, err error)
+
+	// Query runs one SELECT-like statement and returns up to maxRows rows as
+	// column-name/value maps.
+	Query(ctx context.Context, query string, args []any, maxRows int) ([]map[string]any, error)
+
+	// Begin starts an immediate transaction on the handle.
+	Begin(ctx context.Context) error
+
+	// Commit commits the active transaction.
+	Commit(ctx context.Context) error
+
+	// Rollback rolls back the active transaction.
+	Rollback(ctx context.Context) error
+
+	// UserVersion returns PRAGMA user_version for migrations.
+	UserVersion(ctx context.Context) (int64, error)
+
+	// SetUserVersion sets PRAGMA user_version to a non-negative 31-bit value.
+	SetUserVersion(ctx context.Context, version int64) error
+
+	// Close closes the connection; further calls return an error.
+	Close() error
+}
+```
+
 <a name="Diagnostic"></a>
 ## type [Diagnostic](<interface.go#L44-L47>)
 
@@ -438,7 +502,7 @@ type Diagnostic struct {
 ```
 
 <a name="Validate"></a>
-### func [Validate](<ext.go#L89-L173>)
+### func [Validate](<ext.go#L89-L181>)
 
 Validate checks manifest fields and permission safety (deny-by-default).
 
@@ -485,7 +549,7 @@ type Info struct {
 ```
 
 <a name="List"></a>
-### func [List](<ext.go#L529-L572>)
+### func [List](<ext.go#L537-L580>)
 
 List discovers extensions in roots (directories containing manifest.yaml/json).
 
@@ -506,7 +570,7 @@ type InstallOptions struct {
 ```
 
 <a name="LuaCapabilities"></a>
-## type [LuaCapabilities](<lua.go#L54-L110>)
+## type [LuaCapabilities](<lua.go#L54-L116>)
 
 LuaCapabilities is the host-side capability contract exposed to Lua
 extensions (SPEC-D 5.2). All calls are checked against manifest permissions
@@ -541,6 +605,12 @@ type LuaCapabilities struct {
 
 	// ModelSelect switches the active model in the interactive host.
 	ModelSelect func(ref string) error
+
+	// DBOpen opens one isolated SQLite database when permissions.db is granted.
+	DBOpen func(ctx context.Context, name string) (DBHandle, error)
+
+	// DBList returns sorted names of the extension SQLite databases.
+	DBList func(ctx context.Context) ([]string, error)
 
 	// AgentSpawn starts a subagent when permissions.agent allows the role.
 	AgentSpawn func(ctx context.Context, role, prompt string, opts map[string]any) (any, error)
@@ -608,7 +678,7 @@ type LuaOptions struct {
 ```
 
 <a name="LuaRuntime"></a>
-## type [LuaRuntime](<lua.go#L129-L153>)
+## type [LuaRuntime](<lua.go#L135-L161>)
 
 LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
 deny-by-default environment (no os/io/package/dofile/loadfile).
@@ -638,11 +708,13 @@ type LuaRuntime struct {
 	rendererHandlers    map[string]lua.LValue
 	eventHandlers       map[string][]lua.LValue
 	storage             map[string]any
+	dbHandles           map[string]DBHandle
+	dbTables            map[string]*lua.LTable
 }
 ```
 
 <a name="StartLua"></a>
-### func [StartLua](<lua.go#L318-L374>)
+### func [StartLua](<lua.go#L326-L383>)
 
 StartLua launches a Lua extension from its manifest entry.
 
@@ -651,7 +723,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L2122-L2129>)
+### func (*LuaRuntime) [Close](<lua.go#L2137-L2149>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -660,7 +732,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L2063-L2085>)
+### func (*LuaRuntime) [Event](<lua.go#L2078-L2100>)
 
 Event invokes registered event handlers and event(name, payload) if present.
 Handler errors are collected without preventing remaining handlers from running.
@@ -670,7 +742,7 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
 ```
 
 <a name="LuaRuntime.FilterToolCall"></a>
-### func (*LuaRuntime) [FilterToolCall](<lua.go#L170-L208>)
+### func (*LuaRuntime) [FilterToolCall](<lua.go#L178-L216>)
 
 FilterToolCall runs the decision function under the VM lock. An empty
 action means failure; VM diagnostics never become tool results.
@@ -680,7 +752,7 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 ```
 
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L2000-L2059>)
+### func (*LuaRuntime) [Invoke](<lua.go#L2015-L2074>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -689,7 +761,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L2099-L2103>)
+### func (*LuaRuntime) [Logs](<lua.go#L2114-L2118>)
 
 Logs returns retained extension log lines.
 
@@ -698,7 +770,7 @@ func (r *LuaRuntime) Logs() []string
 ```
 
 <a name="LuaRuntime.Register"></a>
-### func (*LuaRuntime) [Register](<lua.go#L1960-L1997>)
+### func (*LuaRuntime) [Register](<lua.go#L1975-L2012>)
 
 Register calls the script's register() function if present and merges
 registrations collected via global register* helpers.
@@ -708,7 +780,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L2088-L2096>)
+### func (*LuaRuntime) [Reload](<lua.go#L2103-L2111>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -717,7 +789,7 @@ func (r *LuaRuntime) Reload(ctx context.Context) error
 ```
 
 <a name="LuaRuntime.RequestAppend"></a>
-### func (*LuaRuntime) [RequestAppend](<lua.go#L238-L276>)
+### func (*LuaRuntime) [RequestAppend](<lua.go#L246-L284>)
 
 RequestAppend evaluates a permitted stage against an isolated metadata table.
 The host never interprets a result as a message, command or tool descriptor.
@@ -727,7 +799,7 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
 ```
 
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L2106-L2119>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L2121-L2134>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 
@@ -1122,7 +1194,7 @@ func LoadSkills(roots ...string) []Skill
 ```
 
 <a name="UI"></a>
-## type [UI](<lua.go#L113-L125>)
+## type [UI](<lua.go#L119-L131>)
 
 UI is the optional UI capability contract exposed to extensions.
 

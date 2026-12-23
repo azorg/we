@@ -151,6 +151,11 @@ func Validate(m Manifest) []Diagnostic {
 			ds = append(ds, Diagnostic{Field: "permissions.net-ask", Message: "expected boolean"})
 		}
 	}
+	if v, ok := m.Permissions["db"]; ok {
+		if _, ok := v.(bool); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions.db", Message: "expected boolean"})
+		}
+	}
 	if rt == "lua" {
 		if err := m.Config.validate(); err != nil {
 			ds = append(ds, Diagnostic{Field: "config", Message: err.Error()})
@@ -165,6 +170,9 @@ func Validate(m Manifest) []Diagnostic {
 		}
 		if _, ok := luaManifestTimeout(m); !ok {
 			ds = append(ds, Diagnostic{Field: "permissions.limits.timeout-seconds", Message: "expected a positive whole number of seconds within the duration range"})
+		}
+		if _, ok := ManifestDBMaxMB(m); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions.limits.db-max-mb", Message: "expected a whole number 1..256"})
 		}
 	}
 	ds = append(ds, validateProvides(m.Provides)...)

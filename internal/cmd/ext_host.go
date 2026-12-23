@@ -72,6 +72,9 @@ type extHost struct {
 
 	renderersMu sync.Mutex
 	renderers   []extRendererSpec
+
+	dbMu       sync.Mutex
+	dbManagers map[string]*extDBManager
 }
 
 type extLogger interface {
@@ -303,7 +306,56 @@ func (h *extHost) capabilities(name string, man ext.Manifest, src extToolRuntime
 			return h.netRequestAsk(ctx, name, method, rawURL, opts)
 		}
 	}
+	if man.Permissions["db"] == true {
+		quotaMB, ok := ext.ManifestDBMaxMB(man)
+		if !ok {
+			quotaMB = ext.ManifestDBMaxMBDefault
+		}
+		manager := h.dbManager(name, quotaMB)
+		caps.DBOpen = func(ctx context.Context, dbName string) (ext.DBHandle, error) {
+			return manager.Open(ctx, dbName)
+		}
+		caps.DBList = func(ctx context.Context) ([]string, error) {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			return manager.List()
+		}
+	}
 	return caps
+}
+
+// dbManager returns the per-extension SQLite manager, creating it on demand.
+func (h *extHost) dbManager(extName string, quotaMB int) *extDBManager {
+	h.dbMu.Lock()
+	defer h.dbMu.Unlock()
+	if h.dbManagers == nil {
+		h.dbManagers = map[string]*extDBManager{}
+	}
+	if manager, ok := h.dbManagers[extName]; ok {
+		return manager
+	}
+	agentDir := config.DefaultDir()
+	if cfg, err := h.loadConfig(); err == nil {
+		agentDir = cfg.EffectiveAgentDir()
+	}
+	manager := newExtDBManager(agentDir, extName, quotaMB)
+	h.dbManagers[extName] = manager
+	return manager
+}
+
+// closeDBs closes all extension SQLite handles owned by the host.
+func (h *extHost) closeDBs() {
+	h.dbMu.Lock()
+	managers := make([]*extDBManager, 0, len(h.dbManagers))
+	for _, manager := range h.dbManagers {
+		managers = append(managers, manager)
+	}
+	h.dbManagers = map[string]*extDBManager{}
+	h.dbMu.Unlock()
+	for _, manager := range managers {
+		manager.Close()
+	}
 }
 
 func normalizeConfigCapabilityKey(raw string) (string, string, error) {

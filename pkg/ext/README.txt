@@ -48,6 +48,12 @@ const (
 )
     Default extension runtime and manifest values.
 
+const ManifestDBMaxMBDefault = 32
+    ManifestDBMaxMBDefault is the default per-extension SQLite quota in MiB.
+
+const ManifestDBMaxMBMax = 256
+    ManifestDBMaxMBMax is the maximum allowed per-extension SQLite quota.
+
 const ToolFilterHook = "tool_call_before"
     ToolFilterHook is reserved for synchronous authorization, not event
     delivery.
@@ -94,6 +100,10 @@ func Lint(dir string) (Manifest, []Diagnostic, error)
 
 func LoggerHint(m Manifest) (level, format string)
     LoggerHint returns validated manifest logger hints (level, format).
+
+func ManifestDBMaxMB(m Manifest) (int, bool)
+    ManifestDBMaxMB parses permissions.limits.db-max-mb. The boolean result is
+    false for an invalid value; an absent field returns the default and true.
 
 func ManifestPath(dir string) string
     ManifestPath returns the manifest path in dir (YAML default, JSON second).
@@ -144,6 +154,38 @@ func ValidateSkill(path string) (Skill, []Diagnostic, error)
 
 
 TYPES
+
+type DBHandle interface {
+	// Exec runs one statement that returns no rows and reports changes and
+	// the last inserted row id.
+	Exec(ctx context.Context, query string, args []any) (changes int64, lastInsertID int64, err error)
+
+	// Query runs one SELECT-like statement and returns up to maxRows rows as
+	// column-name/value maps.
+	Query(ctx context.Context, query string, args []any, maxRows int) ([]map[string]any, error)
+
+	// Begin starts an immediate transaction on the handle.
+	Begin(ctx context.Context) error
+
+	// Commit commits the active transaction.
+	Commit(ctx context.Context) error
+
+	// Rollback rolls back the active transaction.
+	Rollback(ctx context.Context) error
+
+	// UserVersion returns PRAGMA user_version for migrations.
+	UserVersion(ctx context.Context) (int64, error)
+
+	// SetUserVersion sets PRAGMA user_version to a non-negative 31-bit value.
+	SetUserVersion(ctx context.Context, version int64) error
+
+	// Close closes the connection; further calls return an error.
+	Close() error
+}
+    DBHandle is one isolated SQLite handle exposed to a Lua extension through
+    we.db.open. The host implements SQL isolation, permissions, quotas,
+    transactions and statement limits; the Lua runtime only validates and
+    converts values.
 
 type Diagnostic struct {
 	Field   string `json:"field,omitempty"`
@@ -212,6 +254,12 @@ type LuaCapabilities struct {
 
 	// ModelSelect switches the active model in the interactive host.
 	ModelSelect func(ref string) error
+
+	// DBOpen opens one isolated SQLite database when permissions.db is granted.
+	DBOpen func(ctx context.Context, name string) (DBHandle, error)
+
+	// DBList returns sorted names of the extension SQLite databases.
+	DBList func(ctx context.Context) ([]string, error)
 
 	// AgentSpawn starts a subagent when permissions.agent allows the role.
 	AgentSpawn func(ctx context.Context, role, prompt string, opts map[string]any) (any, error)

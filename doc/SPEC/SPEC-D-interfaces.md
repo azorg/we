@@ -460,7 +460,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 
 Поля: `name`, `version` (SemVer), `api_version` (`"1"`), `runtime`
 (`prompt|lua|go|python|mcp|skill`), `description` (`{ru,en}`), `entry`,
-`permissions` (fs/net/exec/secrets/model/tools/limits/log/net-ask/session-state), `provides`
+`permissions` (fs/net/exec/secrets/model/tools/limits/log/net-ask/session-state/db), `provides`
 (tools/commands/hooks/providers/renderers), `flags`, `dependencies`,
 `config` (схема параметров), `logger` (подсказки `level`/`format`), `ui` (опционально), `hash`/`signature` в
 пакете. `provides` поддерживает ключи `tools`, `commands`, `hooks`,
@@ -480,9 +480,10 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Файл конфигурации | `config.get(key)`, `config.set(key,value)` (в рамках разрешённой схемы), `config.schema()` |
 | Права/безопасность | `permissions` (read-only), `secrets.get(name)` (только разрешённые), `fs.read/write/list` (в пределах прав), `net.request` (домены прав; `net-ask` подтверждает неизвестный хост в UI), `exec.run` (командные права) |
 | Модель/агент | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
+| Базы данных | `we.db.open(name)`, `we.db.list()` (`permissions.db`): `exec`, `query`, `transaction`, `user_version`/`set_user_version`, `close` (изолированные SQLite, `REQ-EXT-062`) |
 | UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `ui.setWidget`/`ui.clearWidget`, `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
 | Журналирование | `we.logger.flood/trace/debug/info/warn/error(message, fields?)` — Lua, `permissions.log: true`, `~/.we/logs/ext/<name>.log` |
-| Сервис | `we exec/argv` (если разрешено), `we.storage.get/set/delete/list/namespace` (per-extension), `we.session.state.get/set/delete/list` (`permissions.session-state`), `events.emit` (внутренние) |
+| Сервис | `we exec/argv` (если разрешено), `we.storage.get/set/delete/list/namespace` (per-extension), `we.session.state.get/set/delete/list` (`permissions.session-state`), `we.db.open/list` (`permissions.db`), `events.emit` (внутренние) |
 | Контекст | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` — обновляются хостом перед вызовом tool/command/flag/renderer/event/filter/request_append |
 
 Ограничения: никаких прямых `os/exec`/`net`/`fs` вне API; вызовы
@@ -496,7 +497,9 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 неизвестного хоста через UI, один раз на процесс), offline/proxy и redaction; `model.complete`
 разрешает модель через конфигурацию и зарегистрированные расширением
 провайдеры; `session.messages` — read-only копия; `storage.*` хранится в
-`~/.we/ext-state/<name>.json` (0600); `events.emit` доставляется
+`~/.we/ext-state/<name>.json` (0600); `we.db.*` хранится в
+`<agentDir>/ext-db/<name>/` (0700, файлы 0600, `REQ-EXT-062`);
+`events.emit` доставляется
 подписчикам хуков после возврата текущего вызова рантайма. Декларативные
 `providers` из `provides`/рантайма проверяются и сливаются в Resolve
 `we run`/`we tui` (настроенные провайдеры имеют приоритет, дубли и
@@ -806,6 +809,25 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   запроса. Подтверждённый запрос проходит offline/proxy/redaction/лимиты/
   редиректы; wildcard в `net` запрещён; на диск allowlist не пишется.
   Проверка: `AC-EXT-12`.
+- `REQ-EXT-062 (MUST)` Lua: `we.db.open(name)` и `we.db.list()` требуют
+  `permissions.db: true` (boolean). Базовый каталог —
+  `<agentDir>/ext-db/<имя-расширения>/` (0700, файлы 0600); имя базы —
+  `[a-z0-9][a-z0-9_-]{0,31}`, файл `<name>.sqlite`; симлинки, выход из
+  каталога, `ATTACH`/`DETACH`, `VACUUM`/`VACUUM INTO`, произвольные
+  `PRAGMA`, `load_extension` и несколько операторов в одном вызове
+  запрещены (authorizer + проверка одного оператора). Handle:
+  `exec(sql, params?)` → `{changes, last_insert_id}`,
+  `query(sql, params?, max_rows?)` (по умолчанию 500, 1..5000 строк,
+  результат ≤4 МиБ), `transaction(fn)` (`BEGIN IMMEDIATE`, `COMMIT`/
+  `ROLLBACK`, tx с `exec`/`query`/`user_version`/`set_user_version`),
+  `user_version()`/`set_user_version(n)` (0..2^31−1), `close()`.
+  Параметры — плотный массив скаляров (до 128); значения: NULL —
+  отсутствующее поле, целые вне ±(2^53−1) — десятичная строка, real —
+  number, text/BLOB — строка Lua. `permissions.limits.db-max-mb` (целое
+  1..256, по умолчанию 32) ограничивает каталог экземпляра
+  (`max_page_count` + проверка размера файлов `*.sqlite*`); до 4 открытых
+  баз на расширение; отмена/таймаут — ошибка без порчи данных. Без права —
+  ошибка `permission denied: db.*`. Проверка: `AC-EXT-14`.
 - `REQ-EXT-061 (MUST)` Lua `we.model.list()/current()/select(ref)` требуют
   `permissions.model: true`. `list()` возвращает несекретные метаданные
   моделей (`ref`, `provider`, `model`, `name`, `api`, `context_window`,

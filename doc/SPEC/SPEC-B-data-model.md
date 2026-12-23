@@ -268,8 +268,10 @@ credential (без эха) → выбор/проверка модели → яз
   `index` (число сообщений при записи; 0 — legacy) и `deleted` (tombstone)
   для branch-aware состояния расширений (`REQ-EXT-058`); `ForkPrefix(keep)`
   сохраняет записи с `index <= keep`.
-- SQLite — опционально/после MVP (`OPEN-03`); экспорт/импорт JSONL
-  обязателен.
+- SQLite — для сессий опционально/после MVP (`OPEN-03`); экспорт/импорт
+  JSONL обязателен. SQLite расширений — отдельно: изолированные файлы
+  `<agentDir>/ext-db/<имя-расширения>/<name>.sqlite` (0700/0600, право
+  `permissions.db`, `REQ-EXT-062`).
 - Действия: continue/resume/session-id/fork/clone/name/import/export/
   compact; `--no-session` — эфемерная сессия.
 - История/состояние TUI (вкладки, настройки отображения) — локально,
@@ -287,7 +289,7 @@ README.md / docs/         # документация RU/EN (для автора/
 ```
 Поля манифеста (минимум): `name`, `version` (SemVer), `api_version`,
 `runtime` (`prompt|lua|go|python|mcp|skill`), `description` (en/ru),
-`permissions` (fs/net/exec/secrets/model/tools), `limits`, `entry`,
+`permissions` (fs/net/exec/secrets/model/tools/db), `limits`, `entry`,
 `capabilities`/`provides`, `dependencies`, `ui` (если есть), `hash`/
 `signature` (в пакете). Схема/валидация — `we ext lint`; неизвестные поля —
 ошибка/предупреждение по api_version.

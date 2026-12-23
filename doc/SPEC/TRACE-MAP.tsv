@@ -294,3 +294,5 @@ REQ-EXT-060	PASS	ADR-0058: TestLuaNetAskPermission, TestExtensionNetAskConfirmat
 AC-EXT-12	PASS	ADR-0058: TestLuaNetAskPermission, TestExtensionNetAskConfirmation	-
 REQ-EXT-061	PASS	ADR-0060: TestLuaModelAPI, TestExtensionModelAPIHost, TestSessionModelStateBridge	-
 AC-EXT-13	PASS	ADR-0060: TestLuaModelAPI, TestExtensionModelAPIHost, TestSessionModelStateBridge	-
+REQ-EXT-062	PASS	ADR-0059: TestLuaDB_PermissionsAndUnavailable, TestLuaDB_ManifestValidation, TestLuaDB_OpenExecQuery, TestLuaDB_ErrorsAndRollback, TestExtDB_OpenAndPaths, TestExtDB_ExecQueryAndTypes, TestExtDB_SQLIsolation, TestExtDB_FTS5AndTransactions, TestExtDB_UserVersionAndQuota, TestExtDB_SymlinkAndCancel, TestExtDB_LuaExtension	`AC-EXT-14`
+AC-EXT-14	PASS	ADR-0059: TestLuaDB_*, TestExtDB_* (изоляция каталогов, ATTACH/VACUUM/PRAGMA/load_extension, FTS5, транзакции, квота, симлинк, Lua-расширение через хост)	-

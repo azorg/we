@@ -457,6 +457,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 			_ = rt.Shutdown(ctx)
 			cancel()
 		}
+		host.closeDBs()
 	}
 	dispatch := func(ctx context.Context, event string, payload any) {
 		for _, ht := range targetOrder {

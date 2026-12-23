@@ -3,7 +3,7 @@
 | Поле | Значение |
 |---|---|
 | Файл | `pkg/EXTERNAL.md` |
-| Дата | 2026-12-19 |
+| Дата | 2026-12-23 |
 | Владелец | Автор |
 | Область | полный перечень зависимостей |
 | Основание | REGULATION §2.10 |
@@ -39,6 +39,17 @@
 | `go.yaml.in/yaml/v3` | v3.0.6 | YAML-дерево | косвенная (yconf) | — |
 | `gopkg.in/natefinch/lumberjack.v2` | v2.2.1 | ротация логов | косвенная (xlog) | — |
 | `github.com/yuin/gopher-lua` | v1.1.1 | встроенный Lua 5.1 VM | Lua-рантайм расширений (`D-33`, `SPEC-D` §5.9) | `pkg/ext` |
+| `zombiezen.com/go/sqlite` | v1.4.2 | ISC, обёртка SQLite с `SetAuthorizer`/`SetDefensive`/`SetInterrupt`/`Limit` | изолированные SQLite-базы Lua-расширений (`ADR-0059`, `REQ-EXT-062`); pure Go, `CGO_ENABLED=0` | `internal/cmd/ext_db.go` |
+| `modernc.org/sqlite` | v1.37.1 | BSD-3-Clause, транспилированный SQLite 3.49.2 (public domain) | транзитивно через `zombiezen.com/go/sqlite` | `internal/cmd/ext_db.go` |
+| `modernc.org/libc` | v1.65.7 | BSD-3-Clause | транзитивно (modernc sqlite) | — |
+| `modernc.org/mathutil` | v1.7.1 | BSD-3-Clause | транзитивно (modernc sqlite) | — |
+| `modernc.org/memory` | v1.11.0 | BSD-3-Clause | транзитивно (modernc sqlite) | — |
+| `golang.org/x/sys` | v0.50.0 | BSD-3-Clause | транзитивно (modernc sqlite) | — |
+| `golang.org/x/exp` | v0.0.0-20250408133849-7e4ce0ab07d0 | BSD-3-Clause | транзитивно (zombiezen) | — |
+| `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | транзитивно (modernc sqlite) | — |
+| `github.com/dustin/go-humanize` | v1.0.1 | MIT | транзитивно (modernc sqlite) | — |
+| `github.com/ncruces/go-strftime` | v0.1.9 | MIT | транзитивно (modernc sqlite) | — |
+| `github.com/remyoudompheng/bigfft` | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause | транзитивно (modernc sqlite) | — |
 
 Подключённые внешние модули (D-12; внешние модули — осознанный минимум):
 - `github.com/azorg/xlog` v1.5.0 — журналирование (штатный логгер, `D-12`);
@@ -51,10 +62,13 @@
 - `gopkg.in/natefinch/lumberjack.v2` v2.2.1 — ротация логов xlog
   (косвенная);
 - `github.com/yuin/gopher-lua` v1.1.1 — чистый Go Lua 5.1 VM для
-  in-process рантайма расширений (`D-33`).
+  in-process рантайма расширений (`D-33`);
+- `zombiezen.com/go/sqlite` v1.4.2 и `modernc.org/sqlite` v1.37.1 —
+  pure-Go SQLite для изолированных баз Lua-расширений (`ADR-0059`):
+  без CGO, статическая сборка, authorizer; подробности и сравнение —
+  `doc/ai/research/0028.sqlite-extension-api.md`.
 
 Планируемые к обоснованию в SPEC (подключать только после записи здесь):
-- pure-Go SQLite — если сессии/история потребуют SQLite (сейчас JSONL);
 - `golang.org/x/term` (и `github.com/creack/pty` для PTY-тестов) — для
   адаптированного CLI/REPL-слоя по мотивам `cnet/pkg/xterm` (`D-13`).
 

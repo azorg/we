@@ -8739,3 +8739,48 @@
   `build/tui-tmux92/UI-092.txt`); `make blanklines-check` — PASS.
 - Остаток: полный `make check` — до коммита; общие SPEC/журналы ведутся
   параллельной сессией (см. `agents/coord.sh`).
+
+## 2026-12-23 (AI-ассистент) <lua-sqlite> — SQLite Lua API: изолированные базы, квота, FTS5 (ADR-0059, план 0105)
+
+- Основание: `ROADMAP.md` NOW SQLite, план `0101` §4 (`D-157`); драйвер
+  выбран по исследованию `0028`: `zombiezen.com/go/sqlite` v1.4.2 (ISC,
+  внутри `modernc.org/sqlite` v1.37.1, SQLite 3.49.2) — pure Go без CGO,
+  ≈5,6 МБ stripped Linux/Windows, RSS ≈11,6 МБ, есть `SetAuthorizer`;
+  `modernc.org/sqlite` v1.60.1 (6,66/6,44 МБ) не даёт authorizer и
+  пропускает `ATTACH`; `mattn/go-sqlite3` требует CGO.
+- Реализовано: `permissions.db: true`, `permissions.limits.db-max-mb`
+  (1..256, умолч. 32); `we.db.open(name)`/`we.db.list()` и handle
+  `exec(sql, params?)`, `query(sql, params?, max_rows?)` (500/5000 строк,
+  4 МиБ), `transaction(fn)` (`BEGIN IMMEDIATE`, `tx` с
+  `exec/query/user_version/set_user_version`), `user_version()`/
+  `set_user_version(n)`, `close()`; NULL — отсутствующее поле, целые вне
+  ±(2^53−1) — строка, BLOB — Lua-строка; `ext-db/<ext>/<name>.sqlite`
+  (0700/0600, `ValidateName`, `Lstat`, симлинки отклоняются); authorizer
+  запрещает ATTACH/DETACH, PRAGMA кроме `user_version`/`wal_checkpoint`/
+  `data_version`, vtab не `fts5`, SQL-сканер — `VACUUM`/`PRAGMA`/
+  `load_extension`/несколько операторов; `SetDefensive(true)`,
+  `foreign_keys=ON`, WAL, `busy_timeout`, `Limit*`, `SetInterrupt(ctx)`,
+  `max_page_count` + проверка размера `*.sqlite*`, ≤4 handle, закрытие на
+  выгрузке.
+- Файлы: `pkg/ext/db.go`, `pkg/ext/db_lua.go`, `pkg/ext/lua.go`,
+  `pkg/ext/ext.go`, `pkg/ext/db_test.go`; `internal/cmd/ext_db.go`,
+  `internal/cmd/ext_db_test.go`, `internal/cmd/ext_host.go`,
+  `internal/cmd/ext_runtime.go`; `go.mod`/`go.sum` (+`pkg/EXTERNAL.md`);
+  SPEC (`SPEC-D` `REQ-EXT-062`, `SPEC-Q` `AC-EXT-14`, `SPEC-B`),
+  `doc/manual/extensions.*`, ADR-0059, план 0105, исследование 0028,
+  `ROADMAP`/`STATE`/`adr/README`/`plans/README`.
+- Проверки: `go test ./pkg/ext -run TestLuaDB_ -count=1` — PASS;
+  `go test ./internal/cmd -run TestExtDB_ -count=1` — PASS (реальный
+  SQLite: пути/права, ATTACH/VACUUM/PRAGMA/load_extension, writefile/
+  readfile, FTS5, rollback/commit, user_version, квота 1 МиБ, симлинк,
+  отмена, Lua-расширение через хост); `go test ./pkg/ext ./internal/cmd` и
+  `go test ./pkg/... ./internal/... ./cmd/... ./tools/... -count=1` — PASS;
+  `CGO_ENABLED=0 go build ./cmd/we` (Linux и Windows/amd64) — PASS
+  (30/29 МБ); `make check-external scaffold-check docs-i18n-check
+  glossary-check readme-check trace-check code-docrefs sast-gate
+  secdev-check blanklines-check confdocs-check index-check lua-check` — PASS.
+- Остаток: полный `make check` упирается в предсуществующий
+  `safe-go-scan` (`internal/log/rotating.go` D-001 3>0, к правке не
+  относится) и `make go-check` (`vet` на неотслеживаемом
+  `build/debt/td014`); утверждение ADR-0059 Автором и отметка SQLite в
+  `ROADMAP` DONE после утверждения.

@@ -80,6 +80,12 @@ type LuaCapabilities struct {
 	// ModelSelect switches the active model in the interactive host.
 	ModelSelect func(ref string) error
 
+	// DBOpen opens one isolated SQLite database when permissions.db is granted.
+	DBOpen func(ctx context.Context, name string) (DBHandle, error)
+
+	// DBList returns sorted names of the extension SQLite databases.
+	DBList func(ctx context.Context) ([]string, error)
+
 	// AgentSpawn starts a subagent when permissions.agent allows the role.
 	AgentSpawn func(ctx context.Context, role, prompt string, opts map[string]any) (any, error)
 
@@ -150,6 +156,8 @@ type LuaRuntime struct {
 	rendererHandlers    map[string]lua.LValue
 	eventHandlers       map[string][]lua.LValue
 	storage             map[string]any
+	dbHandles           map[string]DBHandle
+	dbTables            map[string]*lua.LTable
 }
 
 // HasToolFilter reports explicit manifest opt-in, independent of register().
@@ -366,6 +374,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 		toolHandlers: map[string]lua.LValue{}, commandHandlers: map[string]lua.LValue{},
 		flagHandlers: map[string]lua.LValue{}, rendererHandlers: map[string]lua.LValue{},
 		eventHandlers: map[string][]lua.LValue{}, storage: map[string]any{},
+		dbHandles: map[string]DBHandle{}, dbTables: map[string]*lua.LTable{},
 	}
 	if err := r.init(context.Background()); err != nil {
 		return nil, err
@@ -406,6 +415,11 @@ func (r *LuaRuntime) init(ctx context.Context) error {
 	r.flagHandlers = map[string]lua.LValue{}
 	r.rendererHandlers = map[string]lua.LValue{}
 	r.eventHandlers = map[string][]lua.LValue{}
+	for _, h := range r.dbHandles {
+		_ = h.Close()
+	}
+	r.dbHandles = map[string]DBHandle{}
+	r.dbTables = map[string]*lua.LTable{}
 	r.installAPI()
 	data, err := os.ReadFile(filepath.Join(r.dir, filepath.FromSlash(r.man.Entry)))
 	if err != nil {
@@ -501,6 +515,7 @@ func (r *LuaRuntime) installAPI() {
 		"agent":    agentTable,
 		"session":  sessionTable,
 		"storage":  storageTable,
+		"db":       r.dbTable(),
 		"settings": r.settingsTable(),
 		"logger":   r.loggerTable(),
 		"events":   eventsTable,
@@ -2122,6 +2137,11 @@ func (r *LuaRuntime) Shutdown(ctx context.Context) error {
 func (r *LuaRuntime) Close() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	for _, h := range r.dbHandles {
+		_ = h.Close()
+	}
+	r.dbHandles = map[string]DBHandle{}
+	r.dbTables = map[string]*lua.LTable{}
 	if r.L != nil {
 		r.L.Close()
 		r.L = nil
