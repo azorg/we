@@ -9327,3 +9327,41 @@
 - Остаток: `#as-is[...]` ослабляет защиту для отмеченного текста;
   предупреждение внесено в manual/FAQ/FEATURES (не для недоверенного
   контента). Push не выполнялся (`D-07`).
+
+## 2026-12-23 (AI-ассистент) <ext-parity> — BUG 0101: паритет TUI/CLI `/ext` (REQ-TUI-045, AC-TUI-06)
+
+- Основание: указание Автора «То, что нет `/ext disable todo` - НЕТ - это
+  я считаю отсутсвие паритета CLI и TUI. Нужно оформить как BUG»; затем
+  «закрой фикс. Метку не меняй (develop)». BUG
+  `doc/ai/bugs/0101.tui-ext-management-parity.md`.
+- Сделано: `/ext` в TUI получил подкоманды паритета `we ext` —
+  `list`/`ls`, `enable <name>`, `disable <name>`, `uninstall <name> --yes`
+  (без `--yes` — `confirm: run /ext uninstall <name> --yes` без удаления),
+  `config` и authoring-подкоманды `new|lint|test|invoke|pack|export|install|import|keygen`;
+  общий applet-маршрут `runAppletOperation("ext", op, args)`
+  (`internal/cmd/config_files.go` → `extApp{}.Run`), сообщения
+  `extension enabled/disabled/uninstalled: <name>` + `(applies on next TUI
+  start)`, `error: ...` fail-closed; `ExtensionNames` для `TAB`-дополнения
+  имён (`internal/tui/interface.go`, `internal/cmd/ext_settings.go`,
+  `internal/cmd/tui.go`); usage/help/examples/Complete в
+  `internal/tui/command_registry.go`.
+- Нормы/документы: `REQ-TUI-045` (`SPEC.md`), `AC-TUI-06` (`SPEC-Q`),
+  `SPEC-D` §5.7, `SPEC-T`, `SPEC-V`, `SPEC-W` (`W-TREE-TUI`/`W-MAP`),
+  `SPEC-H`, `TRACE-MAP.tsv`/`TRACE.tsv` (322 строки), `manual.ru/en`,
+  `extensions.ru/en`, man RU/EN, `TUI-CHECKS.tsv` (`UI-094`),
+  `scripts/tui-tmux-test.py`.
+- Тесты: `internal/cmd/ext_tui_parity_test.go`
+  (`TestTUIExtensionManagementParity`, `TestTUIExtensionCommandErrors`),
+  `internal/tui/ext_settings_test.go`
+  (`TestExtensionManagementCompletion`,
+  `TestExtensionManagementCommandRouting`); ДО фикса FAIL
+  (`build/bugs/0101/repro-before.log`), ПОСЛЕ PASS
+  (`repro-after.log`); tmux `UI-094` PASS (`tmux-ui094.log`).
+- Проверки: `go test ./internal/tui ./internal/cmd ./pkg/ext -count=1` —
+  PASS; `make commands-check`/`command-map-check`/`man-check`/
+  `docs-i18n-check`/`glossary-check`/`blanklines-check`/`trace-check`/
+  `index-check` — PASS; `CGO_ENABLED=0 go build ./cmd/we` — PASS.
+- Остаток: live-перезагрузка уже загруженных расширений вне объёма
+  (документировано «applies on next TUI start»); коммит `b4f12b8` на
+  `develop` (метка не менялась), BUG 0101 закрыт; push не выполнялся
+  (`D-07`).
