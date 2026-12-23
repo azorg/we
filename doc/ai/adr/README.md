@@ -88,6 +88,8 @@
 | ADR-0069 | [0069-lua-api-integrations.md](0069-lua-api-integrations.md) | Lua API расширений: сеть, HTTP/WebSocket, SQLite и OAuth-провайдеры (консолидация 0059–0067) | ДЕЙСТВУЕТ | D-205 |
 | ADR-0070 | [0070-tui-workdir-switch.md](0070-tui-workdir-switch.md) | Смена рабочего каталога в TUI (`/cd`) и CLI (`-C`/`--workdir`) | ПРОЕКТ РЕАЛИЗОВАН | D-206, план 0106 |
 
+| ADR-0071 | [0071-redact-cli-subproject.md](0071-redact-cli-subproject.md) | Подпроект `redact`: обратимый CLI-фильтр (mask/restore), рендер Markdown только по `--render`, YAML-словарь (JSON запасной, без шифрования), zero-config `we-embedded`, справка/man RU+EN, расширение шаблонов (страны, VIN/SERIAL, PKI, SSH, `login@host`), консервативность и тесты на широком корпусе документов | ПРЕДЛОЖЕНО (на утверждение Автора) | D-217, план 0109, исследование `redact/doc/research/0001` |
+
 ## Правила
 
 1. Новый ADR — новый номер `NNNN`; принятый не переписывается, замена —

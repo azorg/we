@@ -3,6 +3,7 @@
  * завершён этап 1 Lua API: HTTP(S)/WebSocket, SQLite, OAuth и динамические провайдеры, журналирование
  * реализованы пилоты Lua-расширений (plan-mode, guard, handoff, git-*, model-router, usage-status, prompt-rules)
  * достигли ~191 тыс. строк кода на Go
+ * решено реализовать утилиту спутник redact
 
 2026.12.22 [ВТ] v0.0.1
  * решено сделать разумную маскировку (redaction) на основе суррогатов

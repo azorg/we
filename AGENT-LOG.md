@@ -9428,3 +9428,10 @@
   (`D-07`).
 - Остаток: нет; `/usage` удалена вместе с расширением (в `SPEC`/руководства
   не входила).
+
+## 2026-12-23 — подпроект `redact` (документы, man, справка)
+
+- Оформлены `redact/IDEA.md`, `redact/doc/SPEC/{README.md,SPEC.md}` (`INV-REDACT-001/002`, `REQ-REDACT-001..092`, `AC-REDACT-01..08`), исследование `redact/doc/research/0001.redact-cli-and-template-coverage.md`, ADR-0071 (`D-217` ПРЕДЛОЖЕНО), план 0109 (`ЗАПЛАНИРОВАН`).
+- Зафиксированы решения Автора: имя только `redact`; YAML-словарь основной, JSON запасной; шифрование словаря не требуется; рендер Markdown только по отдельной опции `--render`; `surrogate` — стиль по умолчанию; zero-config = `we-embedded`; консервативность (лучше пропустить, чем исказить данные), 100 % — через inline-маркер; `login@host` в `ssh`/`scp`/`sftp`/`rsync`/`git`; VIN/серийные номера/PKI/SSH-ключи; тесты на широком корпусе документов.
+- Созданы man-страницы `doc/man/redact.1` и `doc/man/redact.ru.1` (проверка `scripts/check-man.sh` PASS).
+- Обновлены реестры ADR/планов, `DECISIONS.md` (`D-217`), `STATE.md`.

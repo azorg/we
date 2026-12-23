@@ -73,6 +73,8 @@
 | 0101 | [0101.plan-lua-api.md](0101.plan-lua-api.md) | Lua API, todo и plan-mode (D-157) | В РАБОТЕ | 2026-12-22 |
 | 0102 | [0102.plan-textwidth.md](0102.plan-textwidth.md) | Геометрия терминала, ADR-0050 | РЕАЛИЗОВАН, проверка 0068 | 2026-12-22 |
 
+| 0109 | [0109.plan-redact-cli.md](0109.plan-redact-cli.md) | Подпроект `redact`: обратимый CLI-фильтр `mask`/`restore`, опция `--render`, человекочитаемый YAML-словарь (JSON запасной; без шифрования), zero-config `we-embedded`, man RU/EN и справка как в `we`, страновые шаблоны + VIN/SERIAL/PKI/SSH/`login@host`, консервативность (100 % — inline-маркер), полноценные тесты и широкий синтетический корпус документов (`INV-REDACT-001/002`, `REQ-REDACT-001..092`, `AC-REDACT-01..08`, ADR-0071, `D-217`) | ЗАПЛАНИРОВАН (ожидает утверждения Автора) | 2026-12-23 |
+
 Файлы 0016–0048 заведены в каталоге `doc/ai/plans/` (история — git и `AGENT-LOG.md`).
 | 0103 | `0103.plan-redaction-templates-settings-file.md` | Файл шаблонов redaction в каталоге настроек: копия embedded, редактор, embedded fallback, исключение `INV-CFG-002` (WE-0106; ADR-0051, `D-165`) | ВЫПОЛНЕНО | 2026-12-23 |
 | 0105 | [0105.plan-lua-sqlite.md](0105.plan-lua-sqlite.md) | SQLite для Lua-расширений: изолированные базы, квота, authorizer, FTS5 (`REQ-EXT-062`, `AC-EXT-14`, ADR-0059, `D-185`) | ВЫПОЛНЕНО | 2026-12-23 |

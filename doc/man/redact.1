@@ -1,0 +1,278 @@
+.TH REDACT 1 "2026-12-23" "redact 0.0.1" "We Extend (we) Manual"
+.SH NAME
+redact \- reversible text and Markdown redaction filter with optional Markdown rendering
+.SH SYNOPSIS
+.B redact
+[\fIoptions\fR] [\fB--\fR] [\fIfile\fR...]
+.br
+.B redact
+\fBmask\fR [\fIoptions\fR] [\fIfile\fR...]
+.br
+.B redact
+\fBrestore\fR [\fIoptions\fR] [\fIfile\fR...]
+.br
+.B redact
+[\fB\-\-render\fR] [\fIrender-options\fR] [\fB--\fR] [\fIfile\fR...]
+.br
+.B redact
+\fBhelp\fR [\fIcommand\fR] | \fBversion\fR
+.SH DESCRIPTION
+.B redact
+is a local text filter from the We Extend (we) distribution. It reads text or
+Markdown from standard input or files, replaces sensitive values with
+reversible substitutions (mask), restores original values from a saved
+dictionary (restore), and can render Markdown for UTF-8 terminals only when
+the separate
+.B \-\-render
+option is given.
+.PP
+The utility is local-only: it performs no network requests, sends no
+telemetry, and prints no raw sensitive values to standard error, logs or help.
+By default it works without configuration using the embedded
+.I we-embedded
+template library (the same zero-config baseline as we), the surrogate
+substitution style, and the default inline markers. When a we configuration
+exists, the same
+.B redaction
+parameters are used: style, entities, allowlist, tags, markers,
+surrogate-guard, libraries and dictionaries. The redaction policy
+(\fBask\fR/\fBmask\fR/\fBsend\fR) is a model-boundary policy and does not
+apply to this offline filter: mask always masks detected candidates.
+.PP
+Recognition is conservative: it is better to miss a value than to corrupt
+text. Text outside recognized or explicitly marked spans is preserved
+byte-for-byte. To force masking of a value with a 100 percent guarantee, use
+the explicit inline masking marker (its opening prefix, closing marker and
+escape are configurable; the default is documented in
+.BR we (1)).
+The inverse
+.B #as-is[...
+marker passes its literal content without redaction.
+.PP
+Without configuration the built-in library covers general digital data
+(email, URLs, IP, MAC, UUID, secrets, private keys, bank cards, IBAN, SWIFT,
+phones, geo coordinates, paths, domains) plus Russian identifiers, and it is
+extended by configured template libraries and dictionaries for country
+packs (Russia, China, USA, EU, Japan), serial numbers, VIN, PKI fields, SSH
+public keys and SSH targets such as
+.BR login@host .
+.SH COMMANDS
+.TP
+.B mask
+Forward transformation (default when no mode is given). Masks detected
+values, adds the substitutions to the dictionary, and writes the result.
+.TP
+.B restore
+Inverse transformation. Replaces known dictionary tokens with their original
+values; unknown placeholder tokens are preserved and reported with exit
+status 1. With
+.B \-\-strict
+unresolved tokens are an error (exit 2) and no output is written.
+.TP
+.B help \fR[\fIcommand\fR]
+Full help. Equivalent to
+.BR \-\-help ;
+with a command name prints help for that mode.
+.TP
+.B version
+Print version and build metadata. Equivalent to
+.BR \-\-version .
+.PP
+Rendering is not a separate command: it is enabled only by the
+.B \-\-render
+option (alone for render-only input, or together with
+.B mask
+or
+.B restore
+to render the final result).
+.SH OPTIONS
+.TP
+.B \-h\fR, \fB\-\-h
+Print the short option list.
+.TP
+.B \-help\fR, \fB\-\-help
+Print full help (description, commands, environment, flags and examples).
+.TP
+.B \-v\fR, \fB\-\-version
+Print version and build metadata.
+.TP
+.B \-o\fR \fIFILE\fR, \fB\-\-output\fR=\fIFILE\fR
+Write output to FILE. A single dash means standard output. File writes are
+atomic, mode 0600, and refuse symlinks or non-regular targets. Default:
+standard output.
+.TP
+.B \-d\fR \fIFILE\fR, \fB\-\-dictionary\fR=\fIFILE\fR
+Dictionary file (YAML primary, JSON fallback). Required for mask and restore
+unless
+.B WE_REDACT_DICTIONARY
+is set. The file is created with mode 0600; it is a secret because YAML
+entries contain original values. Encryption of the dictionary is not
+required.
+.TP
+.B \-\-dict-format\fR=\fIFORMAT\fR
+Dictionary format: yaml or json. Default: json for .json paths, yaml
+otherwise.
+.TP
+.B \-\-config\fR=\fIFILE\fR
+YAML/JSON configuration compatible with we (the
+.B redaction
+section). Overrides
+.B WE_REDACT_CONFIG
+and default discovery.
+.TP
+.B \-\-agent-dir\fR=\fIDIR\fR
+we agent directory (same as
+.B WE_AGENT_DIR
+; default ~/.we).
+.TP
+.B \-C\fR \fIDIR\fR, \fB\-\-workdir\fR=\fIDIR\fR
+Change the working directory before reading input files and project
+configuration.
+.TP
+.B \-\-render
+Enable Markdown rendering through the shared pkg/markdown renderer. Never
+enabled automatically by a .md extension. With mask or restore the final
+output is rendered; with no explicit mode only rendering is performed (no
+masking/restoring, no dictionary required).
+.TP
+.B \-\-color\fR=\fIWHEN\fR
+Markdown color mode: auto (default), always or never. Only valid with
+.BR \-\-render .
+.TP
+.B \-\-no-color
+Alias for
+.BR \-\-color=never .
+Only valid with
+.BR \-\-render .
+.TP
+.B \-w\fR \fIN\fR, \fB\-\-width\fR=\fIN\fR
+Markdown display width in cells (default: terminal width, or 80 when not a
+TTY; 0 means unbounded). Only valid with
+.BR \-\-render .
+.TP
+.B \-\-mermaid\fR=\fIMODE\fR
+Mermaid rendering mode: off, final (default) or streaming. Only valid with
+.BR \-\-render .
+.TP
+.B \-\-strict
+Restore only: unresolved placeholder tokens are an error (exit 2) and no
+output is written.
+.TP
+.B \-\-style\fR=\fISTYLE\fR
+Mask substitution style: surrogate (default, format-preserving) or
+placeholder (tokens such as __WE_<nonce>_<KIND>_<seq>__).
+.TP
+.B \-\-entities\fR=\fILIST\fR
+Comma-separated entity kinds to mask; empty means all configured defaults.
+.TP
+.B \-\-allow\fR=\fIVALUE\fR
+Repeatable literal value to keep unmasked.
+.TP
+.B \-\-tag\fR=\fIVALUE=KIND\fR
+Repeatable literal value to mask with a custom kind tag.
+.TP
+.B \-\-markers\fR, \fB\-\-no-markers
+Enable or disable inline masking markers and the inverse marker.
+.TP
+.B \-\-marker-prefix\fR=\fISTR\fR
+Opening inline masking marker prefix (overrides redaction.markers.prefix).
+.TP
+.B \-\-marker-close\fR=\fISTR\fR
+Closing inline masking marker (overrides redaction.markers.close).
+.TP
+.B \-\-marker-escape\fR=\fISTR\fR
+Marker escape sequence (overrides redaction.markers.escape).
+.TP
+.B \-\-
+End of options; following arguments are file operands.
+.SH ENVIRONMENT
+.TP
+.B WE_AGENT_DIR
+Agent settings directory (default ~/.we).
+.TP
+.B WE_REDACT_CONFIG
+Default path to the redaction configuration file (overridden by
+.BR \-\-config ).
+.TP
+.B WE_REDACT_DICTIONARY
+Default dictionary path (overridden by
+.BR \-\-dictionary ).
+.TP
+.B NO_COLOR
+Disable ANSI color in auto mode.
+.TP
+.B TERM
+When set to dumb, ANSI color is disabled in auto mode.
+.SH FILES
+.TP
+.I ~/.we/config.yaml
+User configuration with the redaction section (same parameters as we).
+.TP
+.I .we/config.yaml
+Project configuration; applied only for a trusted workspace, like we.
+.TP
+.I ~/.we/redaction-templates.yaml
+When present, replaces the embedded template library as the base library.
+.TP
+.I ~/.we/redaction.yaml
+Per-workspace redaction policies; not read as engine configuration by redact.
+.TP
+.I DICTIONARY
+Reversible mapping file (YAML primary, JSON fallback); mode 0600.
+.SH EXIT STATUS
+.TP
+.B 0
+Success (including when no substitutions were needed, or when restore
+resolved all tokens).
+.TP
+.B 1
+restore completed but unresolved placeholder tokens remain in the output;
+they are kept literally and a short value-free summary is printed to
+standard error.
+.TP
+.B 2
+Usage, configuration, dictionary, input/output, size-limit or strict-mode
+error; no partial output file is left behind.
+.SH EXAMPLES
+.PP
+Mask a Markdown file and keep the reversible YAML dictionary:
+.PP
+.RS
+redact mask \-d map.yaml document.md \-o document.masked.md
+.RE
+.PP
+Use standard input and standard output:
+.PP
+.RS
+cat letter.txt | redact \-d map.yaml > letter.masked.txt
+.RE
+.PP
+Restore an answer from a model, rendering it only with the explicit option:
+.PP
+.RS
+redact restore \-d map.yaml \-\-render answer.masked.md
+.RE
+.PP
+Render Markdown without masking or restoring:
+.PP
+.RS
+redact \-\-render \-\-color=auto \-\-width=100 README.md
+.RE
+.PP
+Force masking of a value with the inline marker (100 percent guarantee):
+.PP
+.RS
+echo "secret: <<sensitive value>>" | redact --marker-prefix='<<' --marker-close='>>' -d map.yaml
+.RE
+.PP
+Choose placeholder tokens and strict restoration:
+.PP
+.RS
+redact mask \-\-style placeholder \-d map.yaml input.txt > masked.txt
+.br
+redact restore \-\-strict \-d map.yaml masked.txt
+.RE
+.SH SEE ALSO
+.BR we (1),
+.BR we-redaction (1),
+.BR we-config (1)
