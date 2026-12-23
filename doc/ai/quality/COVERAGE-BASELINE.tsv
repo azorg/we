@@ -2,5 +2,5 @@
 # Rows: package<TAB>min_percent<TAB>debt_id; entries may only improve,
 # must be removed once the package reaches the 80% threshold, and new
 # packages below 80% are added together with a technical debt record.
+# Active rows: none (all 50 packages >=80% on 2026-12-24; TD-030 closed).
 # package	min_percent	debt
-github.com/azorg/we/internal/cmd	74.55	TD-030

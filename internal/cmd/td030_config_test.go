@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/pkg/menu"
 )
 
 func TestConfigTerminalKeyDecoding(t *testing.T) {
@@ -149,6 +150,98 @@ func TestConfigEditValidatesEditorChanges(t *testing.T) {
 	data, err = os.ReadFile(path)
 	if err != nil || string(data) != "permission-mode: invalid\n" {
 		t.Fatalf("invalid edit overwritten: %q, %v", data, err)
+	}
+}
+
+func TestConfigCLIValidationAndRenderingBoundaries(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Chdir(t.TempDir())
+	path := filepath.Join(dir, "selected.json")
+	const fixture = `{"permission-mode":"ask"}`
+	writeCLIFixture(t, path, fixture)
+	for _, tc := range []struct {
+		args        []string
+		code        int
+		out, stderr string
+	}{
+		{[]string{"--path"}, 2, "", "we config: --path requires a value\n"},
+		{[]string{"--path", path}, 2, "", "we config: interactive menu requires a TTY; use: we config --path FILE <path> [<value>] or we config <show|validate|reload>\n"},
+		{[]string{"validate", "config:permission-mode", "--path", path}, 0, "config: ok (config:permission-mode)\n", ""},
+		{[]string{"validate", "config", "--path", path}, 0, "config: ok\n", ""},
+		{[]string{"validate", "keys"}, 0, "config: ok (keys)\n", ""},
+		{[]string{"validate", "auth"}, 0, "config: ok (auth)\n", ""},
+		{[]string{"validate", "first", "extra"}, 2, "", "we config validate: unexpected argument \"extra\"\n"},
+		{[]string{"validate", "first", "--path", path}, 2, "", "we config validate: unexpected argument \"first\"\n"},
+		{[]string{"show", "first", "extra"}, 2, "", "we config show: unexpected argument \"extra\"\n"},
+		{[]string{"show", "first", "--path", path}, 2, "", "we config show: unexpected argument \"first\"\n"},
+		{[]string{"show", "--path", path, "--format", "csv"}, 1, "", "we config show: config: unsupported format \"csv\"\n"},
+		{[]string{"reload", "extra"}, 2, "", "we config reload: unexpected argument \"extra\"\n"},
+		{[]string{"reset"}, 0, "config reset: no config files\n", ""},
+	} {
+		t.Run(strings.Join(tc.args, "/"), func(t *testing.T) {
+			code, out, stderr := runMainWithIO(t, "", append([]string{"config"}, tc.args...)...)
+			assertCLIResult(t, code, out, stderr, tc.code, tc.out, tc.stderr)
+		})
+	}
+	code, out, stderr := runMainWithIO(t, "", "config", "show", path)
+	var result struct {
+		Mode string `json:"permission-mode"`
+	}
+	if err := json.Unmarshal([]byte(out), &result); code != 0 || stderr != "" || err != nil || result.Mode != "ask" {
+		t.Fatalf("show explicit JSON = %d, %q, %q (%v)", code, out, stderr, err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil || string(data) != fixture {
+		t.Fatalf("config was mutated: %q, %v", data, err)
+	}
+	var errOut bytes.Buffer
+	code = runConfigShow(IO{Stdout: cliFault{errors.New("sink failed")}, Stderr: &errOut}, []string{path})
+	assertCLIResult(t, code, "", errOut.String(), 1, "", "we config show: sink failed\n")
+}
+
+func TestConfigValueCaptureEditsAndCancelsWithoutWriting(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	src := config.NewMenuSource(config.NewService(dir))
+	const path = "config:session-dir"
+	original, err := src.Get(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name      string
+		keys      []string
+		want      string
+		cancelled bool
+	}{
+		{"edit", []string{"", "é", "猫", "backspace", "!", "enter"}, original + "é!", false},
+		{"EOF", []string{"x"}, "", true},
+		{"interrupt", []string{"x", "ctrl+c"}, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s, err := menu.NewSession(config.BuildMenuTree(), src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := s.Goto(path); err != nil {
+				t.Fatal(err)
+			}
+			view, err := s.Enter()
+			if err != nil || !view.Editing {
+				t.Fatalf("enter: %+v, %v", view, err)
+			}
+			ret, cancelled, err := runConfigValueSessionWithKeys(IO{}, s, view, &scriptConfigKeys{keys: tc.keys})
+			if ret != tc.want || cancelled != tc.cancelled || err != nil || s.View().Editing {
+				t.Fatalf("capture = %q, %v, %v; editing = %v", ret, cancelled, err, s.View().Editing)
+			}
+		})
+	}
+	if got, err := src.Get(path); err != nil || got != original {
+		t.Fatalf("capture wrote config: %q, %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, config.ConfigFileName)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("capture wrote config file: %v", err)
 	}
 }
 

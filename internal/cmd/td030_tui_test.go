@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/session"
 )
@@ -123,6 +124,58 @@ func TestRunAndTUIRejectInvalidStartupOptions(t *testing.T) {
 	code := (tuiApp{}).Run(t.Context(), IO{Stdin: cliFault{errors.New("input stopped")}, Stdout: &out, Stderr: &stderr}, []string{"--no-tools", "--no-session", "--no-approve"})
 	if code != 1 || stderr.String() != "we tui: input stopped\n" || !strings.HasSuffix(out.String(), "> ") {
 		t.Fatalf("TUI read failure = %d, %q, %q", code, out.String(), stderr.String())
+	}
+}
+
+func TestRunModelReferenceSelection(t *testing.T) {
+	for _, tc := range []struct {
+		name                           string
+		cfg                            config.Config
+		provider, model, want, wantErr string
+	}{
+		{"explicit reference wins", config.Config{}, "other", " local/m:high ", "local/m:high", ""},
+		{"model uses configured provider", config.Config{DefaultProvider: "local"}, "", "m", "local/m", ""},
+		{"model uses legacy default", config.Config{DefaultRef: "local/default"}, "", "m", "local/m", ""},
+		{"missing provider", config.Config{}, "", "m", "", "cannot determine provider for --model m"},
+		{"provider uses selected default", config.Config{DefaultModel: "local/selected"}, "local", "", "local/selected", ""},
+		{"provider uses legacy default", config.Config{DefaultRef: "local/selected"}, "local", "", "local/selected", ""},
+		{"provider has one model", config.Config{Providers: map[string]config.Provider{"local": {Models: map[string]config.Model{"solo": {}}}}}, "local", "", "local/solo", ""},
+		{"provider has ambiguous models", config.Config{Providers: map[string]config.Provider{"local": {Models: map[string]config.Model{"m1": {}, "m2": {}}}}}, "local", "", "", `provider "local" selected without --model`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ref, err := resolveRunRef(tc.cfg, tc.provider, tc.model)
+			if ref != tc.want || tc.wantErr == "" && err != nil || tc.wantErr != "" && (err == nil || err.Error() != tc.wantErr) {
+				t.Fatalf("resolveRunRef = (%q, %v), want (%q, %q)", ref, err, tc.want, tc.wantErr)
+			}
+		})
+	}
+}
+
+func TestGlobalResumeDispatch(t *testing.T) {
+	agent, dir, ws := t.TempDir(), t.TempDir(), t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	t.Setenv("WE_SESSION_DIR", dir)
+	t.Setenv("WE_MANAGED_POLICY", "")
+	t.Setenv("WE_VERBOSE", "")
+	t.Chdir(ws)
+	writeKeylessLocalModels(t, agent)
+	store := session.NewFileStore(dir)
+	if err := store.Save(t.Context(), &session.Session{Header: session.Header{ID: "notebook", Model: "local/m", Cwd: ws}, Messages: []llm.Message{{Role: "user", Content: "Notebook"}}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"--resume=notebook"}, {"--resume", "notebook", "--tui-mode=regular", "tui", "--no-tools"}} {
+		code, out, stderr := runMainWithIO(t, "/session\n/quit\n", args...)
+		if code != 0 || stderr != "" || !strings.Contains(out, "session: notebook\n") || !strings.Contains(out, "messages: 1\n") {
+			t.Fatalf("resume %v = %d, %q, %q", args, code, out, stderr)
+		}
+	}
+	for _, command := range []string{"ls", "diag"} {
+		code, out, stderr := runMainWithIO(t, "", "--resume=notebook", command)
+		assertCLIResult(t, code, out, stderr, 2, "", "we: --resume cannot be combined with "+command+"\n")
+	}
+	for _, flag := range []string{"--resume", "--resume= "} {
+		code, out, stderr := runMainWithIO(t, "", flag)
+		assertCLIResult(t, code, out, stderr, 2, "", "we: --resume requires a session id\n")
 	}
 }
 
