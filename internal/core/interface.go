@@ -509,6 +509,11 @@ type Options struct {
 	// ToolLimits configures built-in tool time/output/read limits.
 	ToolLimits tools.Limits
 
+	// DisableToolHomeExpansion treats a leading ~ in file tool paths as a
+	// literal workspace path instead of expanding it to the home directory
+	// (config tools.expandHome=false).
+	DisableToolHomeExpansion bool
+
 	// SessionMaxTokens caps total provider tokens for this run (0: unlimited).
 	SessionMaxTokens int
 

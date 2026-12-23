@@ -325,7 +325,7 @@ var configScalarKeys = map[string]bool{
 	"limits.bash-file-size-mb": true,
 	"defaultProvider":          true, "defaultThinkingLevel": true,
 	"thinkingBudgets": true, "modelThinkingLevels": true, "enabledModels": true,
-	"tools.defaultTools": true, "tools.allow": true, "tools.deny": true, "defaultTools": true,
+	"tools.defaultTools": true, "tools.allow": true, "tools.deny": true, "tools.expandHome": true, "defaultTools": true,
 	"extensions.dir": true, "extensions.paths": true, "extensions.sources": true,
 	"extensions.catalogs": true, "extensions.enabled": true, "extensions.disabled": true,
 	"extensions.defaultPermissions": true,

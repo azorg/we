@@ -442,6 +442,7 @@ func Default() Config {
 		TuiMode:             DefaultTuiMode,
 		QuietStartup:        DefaultQuietStartup,
 		EnableSkillCommands: DefaultEnableSkillCommands,
+		Tools:               ToolsConfig{ExpandHome: DefaultToolsExpandHome},
 		FullscreenScrollbar: DefaultFullscreenScrollbar,
 		ScrollLines:         DefaultScrollLines,
 		TpsWindowSeconds:    DefaultTpsWindowSeconds,

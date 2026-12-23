@@ -117,7 +117,15 @@
   MCP/skills/plugins/extensions, CI-файлы конфигурации (`.github/workflows`,
   `.gitlab-ci*` и аналоги), секреты (`.env`, `.env.*` кроме
   `.env.example`, `*.pem`, `*.key`, `id_rsa*`, `auth.yaml`/`auth.json`). Проверка:
-  негативные тесты symlink/escape/protected path.
+  негативные тесты symlink/escape/protected path. Ведущий `~`/`~/` в
+  путях файловых инструментов MUST раскрываться в домашний каталог
+  пользователя (`cterm/pkg/expandhome`, `SPEC-O`), после чего путь
+  проходит ту же проверку границы workspace (в strict-режиме `~/…` вне
+  workspace — отказ-escape, а не запись в `<workspace>/~/`); синтаксис
+  `~user` MUST отклоняться (fail-closed). Раскрытие отключается опцией
+  `tools.expandHome=false` (default true; тогда `~` — литеральный
+  сегмент пути относительно workspace). Проверка:
+  `Test_GuardTildeHomeExpansion`, `Test_ToolsExpandHomeConfig`.
 - `REQ-SEC-031 (MUST)` **Запрет повышения привилегий.** По умолчанию
   агент MUST NOT запускать `su`, `sudo`, `doas`, `pkexec`, `runas`,
   `gosu`, `setpriv`, setuid/setgid-программы, `mount`/`umount`,

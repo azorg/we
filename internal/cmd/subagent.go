@@ -297,6 +297,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			CompactionReserveTokens:    cfg.Compaction.ReserveTokens,
 			CompactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
 			AutoContinueAtUsageLimit:   cfg.AutoContinueAtUsageLimit,
+			DisableToolHomeExpansion:   !cfg.Tools.ExpandHome,
 		}, req.Prompt)
 		if req.ReportUsage != nil {
 			// Report the subagent's own usage (including partial usage before

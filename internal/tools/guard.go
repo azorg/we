@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/azorg/cterm/pkg/expandhome"
 )
 
 // Policy controls the application-level safety guard for one tool call.
@@ -32,6 +34,11 @@ type Policy struct {
 
 	// AllowSecretReads permits reading known secret paths (.env, ~/.ssh, ...).
 	AllowSecretReads bool
+
+	// DisableExpandHome treats a leading ~ in file tool paths as a literal
+	// workspace path instead of expanding it to the home directory
+	// (config tools.expandHome=false).
+	DisableExpandHome bool
 }
 
 // StrictPolicy returns the default guard policy (everything restricted).
@@ -138,6 +145,18 @@ func resolvePath(workDir, path string, pol Policy, write bool) (string, error) {
 	}
 	canonWork := canonicalPath(absWork)
 	clean := filepath.Clean(path)
+	// Expand a leading ~ to the user's home directory (Linux/macOS and
+	// Windows %USERPROFILE% via cterm expandhome) before resolving, matching
+	// the expansion already done for shell commands (isDangerousTarget).
+	// The config option tools.expandHome=false disables the expansion and
+	// keeps ~ as a literal workspace path component.
+	if !pol.DisableExpandHome {
+		expanded, err := expandhome.ExpandHome(clean)
+		if err != nil {
+			return "", err
+		}
+		clean = filepath.Clean(expanded)
+	}
 	target := clean
 	if !filepath.IsAbs(clean) {
 		target = filepath.Join(absWork, clean)

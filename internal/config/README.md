@@ -353,6 +353,7 @@ const (
 <a name="DefaultTuiMode"></a>
 <a name="DefaultQuietStartup"></a>
 <a name="DefaultEnableSkillCommands"></a>
+<a name="DefaultToolsExpandHome"></a>
 <a name="DefaultFullscreenScrollbar"></a>
 <a name="DefaultScrollLines"></a>
 <a name="DefaultTpsWindowSeconds"></a>
@@ -448,6 +449,8 @@ const (
 	DefaultQuietStartup = "false"
 	// DefaultEnableSkillCommands exposes SKILL.md resources as TUI commands.
 	DefaultEnableSkillCommands = true
+	// DefaultToolsExpandHome expands a leading ~ in file tool paths to home.
+	DefaultToolsExpandHome = true
 	// DefaultFullscreenScrollbar keeps the fullscreen scrollbar always visible.
 	DefaultFullscreenScrollbar = "always"
 	// DefaultScrollLines is the transcript scroll step per wheel notch and
@@ -779,7 +782,7 @@ func BranchFile(branch string) (string, bool)
 ```
 
 <a name="BuildMenuTree"></a>
-## func [BuildMenuTree](<tree.go#L65-L410>)
+## func [BuildMenuTree](<tree.go#L65-L411>)
 
 BuildMenuTree constructs the schema-addressed configuration menu tree.
 
@@ -788,7 +791,7 @@ func BuildMenuTree() *menu.Tree
 ```
 
 <a name="BuildRedactionMenuTree"></a>
-## func [BuildRedactionMenuTree](<tree.go#L415-L451>)
+## func [BuildRedactionMenuTree](<tree.go#L416-L452>)
 
 BuildRedactionMenuTree constructs the schema-addressed menu tree of
 redaction.yaml: the command operations plus one projects.<workspace>.policy
@@ -820,7 +823,7 @@ func ConfigOptionKeys() []string
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<config.go#L532-L541>)
+## func [DefaultDir](<config.go#L533-L542>)
 
 DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
@@ -839,7 +842,7 @@ func DefaultKeybindings() map[string][]string
 ```
 
 <a name="DefaultPath"></a>
-## func [DefaultPath](<config.go#L555-L560>)
+## func [DefaultPath](<config.go#L556-L561>)
 
 DefaultPath returns the default config file path in dir.
 
@@ -866,7 +869,7 @@ func DeleteAPIKey(dir, provider string) error
 ```
 
 <a name="Docs"></a>
-## func [Docs](<config.go#L996-L998>)
+## func [Docs](<config.go#L997-L999>)
 
 Docs returns English YAML key comments generated from Go doc comments.
 
@@ -920,7 +923,7 @@ func ExpandUserPath(raw string) string
 ```
 
 <a name="Find"></a>
-## func [Find](<config.go#L544-L552>)
+## func [Find](<config.go#L545-L553>)
 
 Find returns the first existing config file in dir or "".
 
@@ -929,7 +932,7 @@ func Find(dir string) string
 ```
 
 <a name="FormatIntMap"></a>
-## func [FormatIntMap](<pi_config.go#L822-L836>)
+## func [FormatIntMap](<pi_config.go#L826-L840>)
 
 FormatIntMap formats a string->int map in stable key order.
 
@@ -1093,7 +1096,7 @@ func MatchModelPattern(pattern string, entry ModelEntry) bool
 ```
 
 <a name="MergeDefaultTools"></a>
-## func [MergeDefaultTools](<pi_config.go#L250-L271>)
+## func [MergeDefaultTools](<pi_config.go#L254-L275>)
 
 MergeDefaultTools combines a base defaultTools selection with CLI overrides
 using pi-compatible merge rules: plain overrides replace the base, while
@@ -1104,7 +1107,7 @@ func MergeDefaultTools(base, overrides []string) []string
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L1171-L1216>)
+## func [Migrate](<config.go#L1172-L1217>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -1114,7 +1117,7 @@ func Migrate(path string, backup, noComments bool) error
 ```
 
 <a name="ModelsPath"></a>
-## func [ModelsPath](<config.go#L765-L776>)
+## func [ModelsPath](<config.go#L766-L777>)
 
 ModelsPath returns the models configuration file path in dir (YAML default,
 JSON second/legacy).
@@ -1124,7 +1127,7 @@ func ModelsPath(dir string) string
 ```
 
 <a name="ModelsPathFor"></a>
-## func [ModelsPathFor](<config.go#L779-L794>)
+## func [ModelsPathFor](<config.go#L780-L795>)
 
 ModelsPathFor returns the models file sibling to configPath.
 
@@ -1133,7 +1136,7 @@ func ModelsPathFor(configPath string) string
 ```
 
 <a name="NormalizeCurrency"></a>
-## func [NormalizeCurrency](<config.go#L971-L976>)
+## func [NormalizeCurrency](<config.go#L972-L977>)
 
 NormalizeCurrency validates and upper-cases an optional ASCII currency code.
 
@@ -1234,7 +1237,7 @@ func ParseInt(key, raw string, min int, nonNegative bool) (int, error)
 ```
 
 <a name="ParseIntMap"></a>
-## func [ParseIntMap](<pi_config.go#L839-L868>)
+## func [ParseIntMap](<pi_config.go#L843-L872>)
 
 ParseIntMap parses key=value comma-separated integer pairs.
 
@@ -1340,7 +1343,7 @@ func RedactionTemplatesPath(dir string) string
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L1236-L1253>)
+## func [Render](<config.go#L1237-L1254>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -1349,7 +1352,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L1219-L1233>)
+## func [Reset](<config.go#L1220-L1234>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -1378,7 +1381,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L1002-L1013>)
+## func [Save](<config.go#L1003-L1014>)
 
 Save writes cfg atomically: settings go to path (config.yaml|json), while
 providers/models/default-model are stored in the sibling models.yaml|json.
@@ -1408,7 +1411,7 @@ func SaveAuthEntry(dir, provider, typ, secret string) error
 ```
 
 <a name="SaveModels"></a>
-## func [SaveModels](<config.go#L1017-L1025>)
+## func [SaveModels](<config.go#L1018-L1026>)
 
 SaveModels writes only the models file (providers, default-model/default-ref,
 last-model) sibling to path; the settings file is not created or touched.
@@ -1428,7 +1431,7 @@ func SaveOAuthToken(dir, name, accessToken string) error
 ```
 
 <a name="SaveSettings"></a>
-## func [SaveSettings](<config.go#L1029-L1037>)
+## func [SaveSettings](<config.go#L1030-L1038>)
 
 SaveSettings writes only the settings file at path (config.yaml/json); the
 sibling models file is not created or touched.
@@ -1529,7 +1532,7 @@ func UseWindowsKeybindings(goos string, getenv func(string) string, procVersion 
 ```
 
 <a name="ValidateDefaultTools"></a>
-## func [ValidateDefaultTools](<pi_config.go#L217-L245>)
+## func [ValidateDefaultTools](<pi_config.go#L221-L249>)
 
 ValidateDefaultTools validates pi-compatible defaultTools entries.
 
@@ -1625,7 +1628,7 @@ func GetAuthStatus(dir, provider string) (AuthStatusEntry, bool, error)
 ```
 
 <a name="BranchSummaryConfig"></a>
-## type [BranchSummaryConfig](<pi_config.go#L55-L67>)
+## type [BranchSummaryConfig](<pi_config.go#L59-L71>)
 
 BranchSummaryConfig configures branch summarization behavior.
 
@@ -1892,7 +1895,7 @@ type Config struct {
 ```
 
 <a name="Default"></a>
-### func [Default](<config.go#L438-L529>)
+### func [Default](<config.go#L438-L530>)
 
 Default returns zero-config defaults.
 
@@ -1901,7 +1904,7 @@ func Default() Config
 ```
 
 <a name="Load"></a>
-### func [Load](<config.go#L564-L566>)
+### func [Load](<config.go#L565-L567>)
 
 Load reads effective configuration: defaults + config file + env overrides.
 A missing file is not an error (zero-config).
@@ -1911,7 +1914,7 @@ func Load(path string) (Config, error)
 ```
 
 <a name="LoadFile"></a>
-### func [LoadFile](<config.go#L570-L572>)
+### func [LoadFile](<config.go#L571-L573>)
 
 LoadFile reads configuration without applying environment overrides.
 It is used by the configuration service so env values are never persisted.
@@ -1921,7 +1924,7 @@ func LoadFile(path string) (Config, error)
 ```
 
 <a name="LoadWorkspace"></a>
-### func [LoadWorkspace](<config.go#L579-L581>)
+### func [LoadWorkspace](<config.go#L580-L582>)
 
 LoadWorkspace reads effective configuration for a workspace with the
 precedence flags > env > project > user > defaults (D-34). Project overlay
@@ -1974,7 +1977,7 @@ func (c Config) EffectiveAgentDir() string
 ```
 
 <a name="Config.EffectiveDefaultThinkingLevel"></a>
-### func (Config) [EffectiveDefaultThinkingLevel](<pi_config.go#L329-L341>)
+### func (Config) [EffectiveDefaultThinkingLevel](<pi_config.go#L333-L345>)
 
 EffectiveDefaultThinkingLevel returns the configured default or per-model
 thinking level for provider/model, normalized to a canonical value.
@@ -1994,7 +1997,7 @@ func (c Config) EffectiveExtensionDir() string
 ```
 
 <a name="Config.EffectiveModelPatterns"></a>
-### func (Config) [EffectiveModelPatterns](<pi_config.go#L309-L325>)
+### func (Config) [EffectiveModelPatterns](<pi_config.go#L313-L329>)
 
 EffectiveModelPatterns returns the configured model cycling patterns.
 
@@ -2003,7 +2006,7 @@ func (c Config) EffectiveModelPatterns() []string
 ```
 
 <a name="Config.EffectiveSessionDir"></a>
-### func (Config) [EffectiveSessionDir](<pi_config.go#L299-L306>)
+### func (Config) [EffectiveSessionDir](<pi_config.go#L303-L310>)
 
 EffectiveSessionDir returns the effective configured session directory with
 precedence config.session-dir > sessions.dir > paths.sessionDir > empty.
@@ -2013,7 +2016,7 @@ func (c Config) EffectiveSessionDir() string
 ```
 
 <a name="Config.EffectiveThinkingMode"></a>
-### func (Config) [EffectiveThinkingMode](<pi_config.go#L523-L533>)
+### func (Config) [EffectiveThinkingMode](<pi_config.go#L527-L537>)
 
 EffectiveThinkingMode returns the effective reasoning visibility taking the
 legacy hide-thinking-block key into account (explicit output.thinking wins).
@@ -2023,7 +2026,7 @@ func (c Config) EffectiveThinkingMode() string
 ```
 
 <a name="Config.EffectiveToolsMode"></a>
-### func (Config) [EffectiveToolsMode](<pi_config.go#L536-L542>)
+### func (Config) [EffectiveToolsMode](<pi_config.go#L540-L546>)
 
 EffectiveToolsMode returns the effective tool visibility override.
 
@@ -2069,7 +2072,7 @@ func (c *Config) Normalize()
 ```
 
 <a name="Config.NormalizeExtended"></a>
-### func (*Config) [NormalizeExtended](<pi_config.go#L662-L749>)
+### func (*Config) [NormalizeExtended](<pi_config.go#L666-L753>)
 
 NormalizeExtended canonicalizes pi-compatible configuration values.
 
@@ -2143,7 +2146,7 @@ func (c Config) ResolveResources() ResolvedResources
 ```
 
 <a name="Config.RetryClientPolicy"></a>
-### func (Config) [RetryClientPolicy](<pi_config.go#L344-L357>)
+### func (Config) [RetryClientPolicy](<pi_config.go#L348-L361>)
 
 RetryClientPolicy returns the configured provider retry policy.
 
@@ -2163,7 +2166,7 @@ func (c *Config) SetDefaultModel(ref string) error
 ```
 
 <a name="Config.ToolSelectionSpecs"></a>
-### func (Config) [ToolSelectionSpecs](<pi_config.go#L275-L295>)
+### func (Config) [ToolSelectionSpecs](<pi_config.go#L279-L299>)
 
 ToolSelectionSpecs returns the combined tool selection specifications from
 tools.defaultTools, tools.allow and tools.deny.
@@ -2191,7 +2194,7 @@ func (c *Config) UpdateProvider(name string, p Provider) error
 ```
 
 <a name="Config.Validate"></a>
-### func (Config) [Validate](<config.go#L826-L963>)
+### func (Config) [Validate](<config.go#L827-L964>)
 
 Validate checks configuration values.
 
@@ -2220,7 +2223,7 @@ type EnergyPatch struct {
 ```
 
 <a name="ExtensionsConfig"></a>
-## type [ExtensionsConfig](<pi_config.go#L70-L91>)
+## type [ExtensionsConfig](<pi_config.go#L74-L95>)
 
 ExtensionsConfig controls extension discovery sources and default policy.
 
@@ -2250,7 +2253,7 @@ type ExtensionsConfig struct {
 ```
 
 <a name="ImagesConfig"></a>
-## type [ImagesConfig](<pi_config.go#L154-L160>)
+## type [ImagesConfig](<pi_config.go#L158-L164>)
 
 ImagesConfig controls image attachment handling.
 
@@ -2389,7 +2392,7 @@ type Loader interface {
 ```
 
 <a name="MarkdownConfig"></a>
-## type [MarkdownConfig](<pi_config.go#L163-L169>)
+## type [MarkdownConfig](<pi_config.go#L167-L173>)
 
 MarkdownConfig controls markdown rendering behavior.
 
@@ -2709,7 +2712,7 @@ type OutputConfig struct {
 ```
 
 <a name="PackageConfig"></a>
-## type [PackageConfig](<pi_config.go#L196-L214>)
+## type [PackageConfig](<pi_config.go#L200-L218>)
 
 PackageConfig describes one configured package source and optional filters.
 
@@ -2736,7 +2739,7 @@ type PackageConfig struct {
 ```
 
 <a name="PathsConfig"></a>
-## type [PathsConfig](<pi_config.go#L94-L103>)
+## type [PathsConfig](<pi_config.go#L98-L107>)
 
 PathsConfig overrides we data directories using pi-compatible names.
 
@@ -2998,7 +3001,7 @@ type ResolvedResources struct {
 ```
 
 <a name="RetryConfig"></a>
-## type [RetryConfig](<pi_config.go#L106-L124>)
+## type [RetryConfig](<pi_config.go#L110-L128>)
 
 RetryConfig controls provider transient retry and usage-limit waits.
 
@@ -3025,7 +3028,7 @@ type RetryConfig struct {
 ```
 
 <a name="RetryProviderConfig"></a>
-## type [RetryProviderConfig](<pi_config.go#L127-L136>)
+## type [RetryProviderConfig](<pi_config.go#L131-L140>)
 
 RetryProviderConfig groups provider SDK retry and timeout settings.
 
@@ -3111,7 +3114,7 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error)
 ```
 
 <a name="SessionsCompactionConfig"></a>
-## type [SessionsCompactionConfig](<pi_config.go#L43-L52>)
+## type [SessionsCompactionConfig](<pi_config.go#L47-L56>)
 
 SessionsCompactionConfig holds pi-compatible nested compaction thresholds.
 
@@ -3129,7 +3132,7 @@ type SessionsCompactionConfig struct {
 ```
 
 <a name="SessionsConfig"></a>
-## type [SessionsConfig](<pi_config.go#L31-L40>)
+## type [SessionsConfig](<pi_config.go#L35-L44>)
 
 SessionsConfig groups session-related aliases compatible with pi settings.
 
@@ -3301,7 +3304,7 @@ func NewStore(dir string) *Store
 ```
 
 <a name="Store.Load"></a>
-### func (*Store) [Load](<config.go#L812-L823>)
+### func (*Store) [Load](<config.go#L813-L824>)
 
 LoadStore loads configuration for the store's directory.
 
@@ -3310,7 +3313,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L1161-L1167>)
+### func (*Store) [Save](<config.go#L1162-L1168>)
 
 SaveStore saves cfg into the store directory.
 
@@ -3319,7 +3322,7 @@ func (s *Store) Save(path string, noComments bool) error
 ```
 
 <a name="TerminalConfig"></a>
-## type [TerminalConfig](<pi_config.go#L172-L193>)
+## type [TerminalConfig](<pi_config.go#L176-L197>)
 
 TerminalConfig controls terminal rendering and capability settings.
 
@@ -3349,7 +3352,7 @@ type TerminalConfig struct {
 ```
 
 <a name="TimeoutConfig"></a>
-## type [TimeoutConfig](<pi_config.go#L139-L151>)
+## type [TimeoutConfig](<pi_config.go#L143-L155>)
 
 TimeoutConfig configures provider and tool timeout budgets.
 
@@ -3370,7 +3373,7 @@ type TimeoutConfig struct {
 ```
 
 <a name="ToolsConfig"></a>
-## type [ToolsConfig](<pi_config.go#L17-L28>)
+## type [ToolsConfig](<pi_config.go#L17-L32>)
 
 ToolsConfig configures the default tool selection and allow/deny adjustments.
 
@@ -3386,6 +3389,10 @@ type ToolsConfig struct {
 
 	// Deny removes tool names or glob patterns from the default selection.
 	Deny []string `yaml:"deny,omitempty" json:"deny,omitempty"`
+
+	// ExpandHome expands a leading ~ in file tool paths to the user's home
+	// directory (default true); false treats ~ as a literal workspace path.
+	ExpandHome bool `yaml:"expandHome" json:"expandHome"`
 }
 ```
 

@@ -98,6 +98,8 @@ const (
 	DefaultQuietStartup = "false"
 	// DefaultEnableSkillCommands exposes SKILL.md resources as TUI commands.
 	DefaultEnableSkillCommands = true
+	// DefaultToolsExpandHome expands a leading ~ in file tool paths to home.
+	DefaultToolsExpandHome = true
 	// DefaultFullscreenScrollbar keeps the fullscreen scrollbar always visible.
 	DefaultFullscreenScrollbar = "always"
 	// DefaultScrollLines is the transcript scroll step per wheel notch and
@@ -1833,6 +1835,10 @@ type ToolsConfig struct {
 
 	// Deny removes tool names or glob patterns from the default selection.
 	Deny []string `yaml:"deny,omitempty" json:"deny,omitempty"`
+
+	// ExpandHome expands a leading ~ in file tool paths to the user's home
+	// directory (default true); false treats ~ as a literal workspace path.
+	ExpandHome bool `yaml:"expandHome" json:"expandHome"`
 }
     ToolsConfig configures the default tool selection and allow/deny
     adjustments.

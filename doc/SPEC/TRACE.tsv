@@ -212,7 +212,7 @@ REQ-SEC-024	PASS	HTTP-клиент по умолчанию: proxy/NO_PROXY че�
 REQ-SEC-025	PASS	телеметрия/аналитика отсутствуют, скрытых сетевых вызовов нет (только явные provider/MCP/update fail-closed); sast-gate	-
 REQ-SEC-026	PASS	целостность поставки: `scripts/checksums.sh`/`SHA256SUMS`, подпись `.we-pack` Ed25519, `pkg/EXTERNAL.md`+check-external, `sast-gate` секрет-скан; удалённый канал обновлений в 0.0.1 отсутствует и `we update` явно fail-closed (`D-49`/SPEC-M)	-
 REQ-SEC-027	PASS	Linux bubblewrap sandbox для bash/расширений по умолчанию, fail-closed managed `require-sandbox`, permission-режимы/guard; macOS Seatbelt/Windows AppContainer — `OPEN-01` после MVP	-
-REQ-SEC-030	PASS	канонический workspace, symlink/escape deny, защищённые/секретные пути hard-deny; тесты Test_GuardSymlinkAndProtectedPaths	-
+REQ-SEC-030	PASS	канонический workspace, symlink/escape deny, защищённые/секретные пути hard-deny; ведущий ~ раскрывается (cterm/pkg/expandhome), ~user отклоняется, tools.expandHome=false отключает; тесты Test_GuardSymlinkAndProtectedPaths, Test_GuardTildeHomeExpansion, Test_ToolsExpandHomeConfig	-
 REQ-SEC-031	PASS	su/sudo/doas/pkexec/runas/gosu/setpriv/mount/umount и обёртки/группировки/shell -c/eval; тесты Test_GuardBash*	-
 REQ-SEC-032	PASS	полный разбор invocation (wrappers/пайпы/редиректы/подстановки/обфускация hex/base64/xxd/metadata/sockets), rm/dd/mkfs/git/packages; тесты Test_GuardBash*	-
 REQ-SEC-033	PASS	санитизированное env + safe Git defaults, network/privileged socket/SSH-agent deny, timeout/WaitDelay/bounded output, kill process group, memory/process/file-size caps (`ulimit`), настраиваемые `limits.*`; тесты security/limits	-

@@ -59,6 +59,7 @@ type rpcSession struct {
 	extDispatch                func(context.Context, string, any)
 	maxParallelSubagents       int
 	toolLimits                 tools.Limits
+	disableToolHomeExpansion   bool
 	maxSessionTokens           int
 	maxSessionCost             float64
 	maxSessionDuration         time.Duration
@@ -238,6 +239,7 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			Audit:                      s.audit,
 			AuditActor:                 "main",
 			ToolLimits:                 s.toolLimits,
+			DisableToolHomeExpansion:   s.disableToolHomeExpansion,
 			SessionMaxTokens:           s.maxSessionTokens,
 			SessionMaxCost:             s.maxSessionCost,
 			SessionMaxDuration:         s.maxSessionDuration,

@@ -112,7 +112,7 @@ var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive
 ```
 
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L548-L557>)
+## func [DirectoryCapability](<loop.go#L555-L564>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -122,7 +122,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L563-L600>)
+## func [DirectoryGrantPlan](<loop.go#L570-L607>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -585,7 +585,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L550-L553>)
+## type [Loop](<interface.go#L555-L558>)
 
 Loop is the agent-loop component contract.
 
@@ -609,7 +609,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L379-L547>)
+## type [Options](<interface.go#L379-L552>)
 
 Options configures one agent loop run.
 
@@ -746,6 +746,11 @@ type Options struct {
 
 	// ToolLimits configures built-in tool time/output/read limits.
 	ToolLimits tools.Limits
+
+	// DisableToolHomeExpansion treats a leading ~ in file tool paths as a
+	// literal workspace path instead of expanding it to the home directory
+	// (config tools.expandHome=false).
+	DisableToolHomeExpansion bool
 
 	// SessionMaxTokens caps total provider tokens for this run (0: unlimited).
 	SessionMaxTokens int
