@@ -195,5 +195,3 @@ OAuth-провайдеры).
   история), UTF-8-усечение, `/rules status|show|path`, 8 Lua-тестов (`D-209`).
 - [x] **DONE 2026-12-23 web-инструменты** — встроенные `web_search`/
   `web_fetch` уже покрывают категорию; Lua-обёртка не требуется.
-- [ ] **LATER Прочее из [исследования 0024](doc/ai/research/0024.lua-api-maturity-pilot.md)**
-  — вендорские OAuth-адаптеры сверх generic `model-discovery`/OAuth API.
