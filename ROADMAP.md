@@ -97,7 +97,7 @@ OAuth-провайдеры).
   ([ADR-0056](doc/ai/adr/0056-lua-session-state.md), `D-173`, принят `D-175`).
 - [x] **DONE 2026-12-23** Модель Lua: `we.model.list/current/select`,
   переключение активной модели TUI для model-router
-  ([ADR-0060](doc/ai/adr/0060-lua-model-api.md), `D-184`, принят `D-185`).
+  ([ADR-0060](doc/ai/adr/0060-lua-model-api.md), `D-184`, принят `D-186`).
 - [ ] **NOW Провайдеры.** OAuth/динамические провайдеры (класс
   Antigravity/Cursor Auth) с проверкой прав и обнаружением моделей.
 - [x] **DONE 2026-12-23 SQLite.** Изолированные базы расширений: драйвер
