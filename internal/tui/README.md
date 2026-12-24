@@ -12,6 +12,7 @@ import "github.com/azorg/we/internal/tui"
 - [Variables](#variables)
 - [func ComputeOverlayRect](#ComputeOverlayRect)
 - [func DefaultKeybindings](#DefaultKeybindings)
+- [func HandbookCommandRefs](#HandbookCommandRefs)
 - [func IsKeyAction](#IsKeyAction)
 - [func IsKnownTheme](#IsKnownTheme)
 - [func IsTerminal](#IsTerminal)
@@ -147,6 +148,16 @@ DefaultKeybindings returns a copy of the built-in default key bindings.
 
 ```go
 func DefaultKeybindings() map[string][]string
+```
+
+<a name="HandbookCommandRefs"></a>
+## func [HandbookCommandRefs](<handbook_ref.go#L13-L38>)
+
+HandbookCommandRefs returns the built-in TUI slash command metadata for
+the embedded handbook reference generator.
+
+```go
+func HandbookCommandRefs() []handbook.TUICommand
 ```
 
 <a name="IsKeyAction"></a>
@@ -312,7 +323,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L181-L184>)
+## type [App](<interface.go#L188-L191>)
 
 App is the TUI component contract.
 
@@ -324,7 +335,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L293>)
+### func [New](<tui.go#L296>)
 
 New returns the default TUI App implementation.
 
@@ -508,7 +519,7 @@ type ModelState interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L65-L178>)
+## type [Options](<interface.go#L65-L185>)
 
 Options configures one TUI session.
 
@@ -524,6 +535,9 @@ type Options struct {
 	Thinking    string
 	Mode        core.PermissionMode
 	Executor    Executor
+
+	// DisplayWorkDir optionally preserves the logical startup path for the footer and /cd navigation.
+	DisplayWorkDir string
 
 	// ChangeWorkDir applies a working-directory switch to the host runtime
 	// (workspace config, permissions, tools and trust) for subsequent turns.
@@ -563,6 +577,10 @@ type Options struct {
 
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
+
+	// NewSessionID reserves the session id announced at startup for a new
+	// session before its first save.
+	NewSessionID string
 
 	// SessionName sets the display name for a newly started session.
 	SessionName string

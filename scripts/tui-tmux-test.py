@@ -6469,6 +6469,9 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         home_proj = os.path.join(home, "cdhome")
         os.makedirs(proj, exist_ok=True)
         os.makedirs(home_proj, exist_ok=True)
+        alias = os.path.join(home, "cdalias")
+        os.symlink(proj, alias)
+        alias_display = "~/" + os.path.basename(alias)
         with open(os.path.join(proj, "marker.txt"), "w") as f:
             f.write("marker\n")
         cd_agent = os.path.join(work, "agent_cd")
@@ -6492,6 +6495,16 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             f"{shlex.quote(bin_path)} tui"
         )
         try:
+            # Compare shell startup and both CLI workdir forms with an in-TUI switch.
+            for startup, start_dir in (
+                (f"cd {shlex.quote(alias)} && {cmd}", cd_ws),
+                (cmd.removesuffix(" tui") + f" -C {shlex.quote(alias)}", cd_ws),
+                (cmd.removesuffix(" tui") + f" --workdir={shlex.quote(alias)} tui", cd_ws),
+            ):
+                tmux.new_session(session, startup, start_dir, 80, 24)
+                tmux.wait_until(session, lambda ls: any(l.startswith(alias_display + " ") for l in ls),
+                                3, "logical footer at startup")
+                tmux.kill_session(session)
             tmux.new_session(session, cmd, cd_ws, 80, 24)
             tmux.wait_text(session, "sess:", 8)
             # TAB completes directories only under the current workspace.
@@ -6523,6 +6536,11 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 3,
                 "/cd footer directory",
             )
+            clear_cd_editor()
+            tmux.send(session, text="/cd " + alias_display)
+            tmux.send(session, key="Enter")
+            tmux.wait_until(session, lambda ls: any(l.startswith(alias_display + " ") for l in ls),
+                            3, "logical footer after /cd to the same workspace")
             clear_cd_editor()
             tmux.send(session, text="/pwd")
             tmux.send(session, key="Enter")
@@ -6595,8 +6613,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.capture(session)
             check(all(visible_len(l) <= 80 for l in lines), "UI-093 layout wider than 80")
             save_artifact("UI-093", session)
-            return ("/cd TAB completes directories and ~/; /cd proj switches pwd, "
-                    "/ls, footer and bash tool directory; bare /cd returns home")
+            return ("/cd TAB completes directories and ~/; startup and /cd preserve the logical footer; "
+                    "/pwd, /ls and bash use the physical directory; bare /cd returns home")
         finally:
             if tmux.has_session(session):
                 tmux.kill_session(session)

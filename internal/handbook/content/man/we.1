@@ -363,6 +363,8 @@ prints \fBcwd: <path>\fR, switches tools, \fB@\fR search, \fB/ls\fR/\fB/pwd\fR,
 footer, workspace configuration/resources/permissions/trust/redaction, persists
 the session cwd and asks the trust prompt for an untrusted project with
 resources; \fBTAB\fR completes directories only, including \fB~/\fR.
+The footer preserves symlink names, as at startup. Relative paths and
+\fB..\fR in \fB/cd\fR follow that route; \fB/pwd\fR reports the canonical path.
 CLI equivalent: \fBwe \-C DIR ...\fR / \fBwe \-\-workdir DIR ...\fR.
 .PP
 Local read-only commands (no LLM call): \fB/pwd\fR shows the absolute session working directory; \fB/ls [ls-arguments...]\fR accepts the same arguments as \fBls\fR (\fB-l\fR, \fB-h\fR, \fB-a\fR, \fB-1\fR, \fB-R\fR, \fB--\fR and more) and passes them without a shell to the system \fBls\fR from \fBPATH\fR in the session working directory (leading \fB~/\fR expands; built-in fallback when \fBls\fR is unavailable). For \fB/ls\fR the \fB-h\fR/\fB--help\fR flags go to \fBls\fR; \fBwe\fR help is \fB/help /ls\fR. Output is a transcript service block (at most 200 lines); \fB@\fR at input searches files recursively (pi-style ranking, \fB.git\fR excluded, \fB.gitignore\fR respected).

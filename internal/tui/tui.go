@@ -35,6 +35,7 @@ import (
 
 type session struct {
 	opts                  Options
+	logicalWorkDir        string
 	out                   io.Writer
 	transcript            []string
 	elements              []transcriptElement
@@ -314,15 +315,16 @@ func (app) Run(ctx context.Context, opts Options) error {
 		opts.Redaction = redact.New(redactionOptionsForWorkspace(opts.Config, opts.WorkDir))
 	}
 	s := &session{
-		opts:        opts,
-		queue:       opts.Queue,
-		out:         opts.Streams.Stdout,
-		mode:        opts.Mode,
-		modelRef:    opts.ModelRef,
-		lang:        i18n.Resolve(opts.Config.UI.Lang),
-		cfg:         opts.Config,
-		permissions: opts.Permissions,
-		redaction:   opts.Redaction,
+		opts:           opts,
+		logicalWorkDir: opts.DisplayWorkDir,
+		queue:          opts.Queue,
+		out:            opts.Streams.Stdout,
+		mode:           opts.Mode,
+		modelRef:       opts.ModelRef,
+		lang:           i18n.Resolve(opts.Config.UI.Lang),
+		cfg:            opts.Config,
+		permissions:    opts.Permissions,
+		redaction:      opts.Redaction,
 		thinking: func() string {
 			if v := strings.TrimSpace(opts.Thinking); v != "" {
 				return v

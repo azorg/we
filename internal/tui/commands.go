@@ -322,6 +322,7 @@ func (s *session) switchWorkDir(target string) (string, error) {
 		return "", err
 	}
 	if canonical == s.opts.WorkDir {
+		s.logicalWorkDir = target
 		if s.sess != nil {
 			s.sess.Header.Cwd = canonical
 		}
@@ -352,6 +353,7 @@ func (s *session) switchWorkDir(target string) (string, error) {
 		_ = s.reloadConfig()
 		return "", errors.New(strings.TrimPrefix(msg, "error: "))
 	}
+	s.logicalWorkDir = target
 	if s.store != nil && s.sess != nil {
 		s.saveCurrentSession(context.Background())
 	} else {
@@ -600,8 +602,9 @@ func (s *session) loadSessionRef(ref string) string {
 	if sess.Header.Model != "" {
 		s.modelRef = sess.Header.Model
 	}
-	if sess.Header.Cwd != "" {
+	if sess.Header.Cwd != "" && sess.Header.Cwd != s.opts.WorkDir {
 		s.opts.WorkDir = sess.Header.Cwd
+		s.logicalWorkDir = ""
 	}
 	s.emitExtension("session_info_changed", map[string]any{
 		"session_id": sess.Header.ID, "name": sess.Header.Name,

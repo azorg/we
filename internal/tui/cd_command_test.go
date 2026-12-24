@@ -105,6 +105,84 @@ func TestCDCommandSwitchesWorkspace(t *testing.T) {
 	}
 }
 
+func TestCDCommandLogicalFooterAndNavigation(t *testing.T) {
+	s, ws, home := cdTestSession(t)
+	physical := canonicalTestPath(t, filepath.Join(ws, "subdir"))
+	alias := filepath.Join(home, "proj", "alias dir")
+	second := filepath.Join(home, "other")
+	for _, link := range []string{alias, second} {
+		if err := os.Symlink(physical, link); err != nil {
+			t.Skipf("directory symlinks unavailable: %v", err)
+		}
+	}
+	var switches []string
+	s.opts.ChangeWorkDir = func(dir string, _ bool) error {
+		switches = append(switches, dir)
+		return nil
+	}
+	check := func(command, display, workDir string) {
+		t.Helper()
+		if got := s.handleCommand(command); got != "cwd: "+workDir {
+			t.Fatalf("%s = %q, want canonical cwd %q", command, got, workDir)
+		}
+		for _, line := range []string{s.fullFooterLines(120)[0], s.compactFooterLine(120, 24)} {
+			if !strings.HasPrefix(line, display+" ") {
+				t.Errorf("%s footer = %q, want prefix %q", command, line, display)
+			}
+		}
+		if got := s.handleCommand("/pwd"); got != workDir || s.sess.Header.Cwd != workDir {
+			t.Errorf("%s /pwd = %q, saved cwd = %q, want %q", command, got, s.sess.Header.Cwd, workDir)
+		}
+	}
+	aliasLabel := "~/" + filepath.ToSlash(filepath.Join("proj", "alias dir"))
+	secondLabel := "~/" + filepath.Base(second)
+	check(`/cd "`+aliasLabel+`/"`, aliasLabel, physical)
+	if got := s.completeDirArg("../s"); len(got) != 1 || got[0].Value != "../sub/" {
+		t.Errorf("completion from logical parent = %+v", got)
+	}
+	check("/cd ./nested", aliasLabel+"/nested", filepath.Join(physical, "nested"))
+	check("/cd ..", aliasLabel, physical)
+	check("/cd "+secondLabel, secondLabel, physical)
+	check("/cd .", secondLabel, physical)
+	if len(switches) != 3 || switches[2] != physical {
+		t.Fatalf("alias-only switch reloaded workspace or callback used wrong paths: %v", switches)
+	}
+	if got := s.handleCommand("/cd missing"); !strings.HasPrefix(got, "error: cd:") {
+		t.Fatalf("missing directory = %q", got)
+	}
+	if got := s.fullFooterLines(120)[0]; !strings.HasPrefix(got, secondLabel+" ") {
+		t.Errorf("failed /cd changed footer: %q", got)
+	}
+	s.opts.ChangeWorkDir = func(string, bool) error { return os.ErrPermission }
+	if got := s.handleCommand("/cd .."); !strings.HasPrefix(got, "error: cd:") {
+		t.Fatalf("callback failure = %q", got)
+	}
+	if got := s.fullFooterLines(120)[0]; !strings.HasPrefix(got, secondLabel+" ") {
+		t.Errorf("callback failure changed footer: %q", got)
+	}
+	s.opts.ChangeWorkDir = nil
+	check("/cd ..", "~", canonicalTestPath(t, home))
+	check(`/cd "`+alias+`"`, "~/proj/alias dir", physical)
+	if err := os.Remove(alias); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(ws, alias); err != nil {
+		t.Fatal(err)
+	}
+	check("/cd nested", displayHomePath(filepath.Join(physical, "nested")), filepath.Join(physical, "nested"))
+	check("/cd "+secondLabel, secondLabel, physical)
+	otherSession := &sessionpkg.Session{Header: sessionpkg.Header{ID: "other-session", Cwd: canonicalTestPath(t, ws)}}
+	if err := s.store.Save(context.Background(), otherSession); err != nil {
+		t.Fatal(err)
+	}
+	if out := s.loadSessionRef("other-session"); !strings.HasPrefix(out, "resumed session:") {
+		t.Fatalf("resume = %q", out)
+	}
+	if got, want := s.footerWorkDir(), displayHomePath(canonicalTestPath(t, ws)); got != want {
+		t.Errorf("footer after resume = %q, want %q", got, want)
+	}
+}
+
 func TestCDCommandErrorsKeepState(t *testing.T) {
 	s, ws, _ := cdTestSession(t)
 	ws = canonicalTestPath(t, ws)

@@ -87,6 +87,10 @@ const O_NOFOLLOW = syscall.O_NOFOLLOW
 
 FUNCTIONS
 
+func HandbookCLIHelp() []handbook.CLIHelp
+    HandbookCLIHelp returns the CLI help metadata sorted by command name for the
+    embedded handbook reference generator.
+
 func Main(args []string, streams IO) int
     Main runs the we command dispatcher and returns a process exit code.
 

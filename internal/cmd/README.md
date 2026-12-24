@@ -19,6 +19,7 @@ of the same contract.
 ## Index
 
 - [Constants](#constants)
+- [func HandbookCLIHelp](#HandbookCLIHelp)
 - [func Main](#Main)
 - [type App](#App)
 - [type IO](#IO)
@@ -142,8 +143,18 @@ file is created or opened for writing (SPEC-F C-01, D-001).
 const O_NOFOLLOW = syscall.O_NOFOLLOW
 ```
 
+<a name="HandbookCLIHelp"></a>
+## func [HandbookCLIHelp](<handbook_ref.go#L13-L39>)
+
+HandbookCLIHelp returns the CLI help metadata sorted by command name for
+the embedded handbook reference generator.
+
+```go
+func HandbookCLIHelp() []handbook.CLIHelp
+```
+
 <a name="Main"></a>
-## func [Main](<cmd.go#L19-L245>)
+## func [Main](<cmd.go#L19-L251>)
 
 Main runs the we command dispatcher and returns a process exit code.
 

@@ -63,6 +63,30 @@ func (s *session) currentWorkDir() string {
 	return "."
 }
 
+// footerWorkDir shows the logical route without using it as a workspace root.
+func (s *session) footerWorkDir() string {
+	dir := s.logicalWorkDir
+	if dir == "" {
+		dir = s.opts.WorkDir
+	}
+	return sanitize(displayHomePath(dir))
+}
+
+// cdBaseDir uses the logical route only while it still identifies the workspace.
+func (s *session) cdBaseDir() string {
+	physical := s.currentWorkDir()
+	if logical := s.logicalWorkDir; logical != "" && logical != physical {
+		alias, err := os.Stat(logical)
+		if err == nil {
+			actual, err := os.Stat(physical)
+			if err == nil && os.SameFile(alias, actual) {
+				return logical
+			}
+		}
+	}
+	return physical
+}
+
 // handleCD implements /cd [path]: switch the session working directory and
 // reload workspace-dependent state. Without a path it changes to $HOME.
 func (s *session) handleCD(args []string) string {
@@ -90,19 +114,14 @@ func (s *session) handleCD(args []string) string {
 			return "error: cd: " + err.Error()
 		}
 	}
-	base, err := filepath.Abs(s.currentWorkDir())
-	if err != nil {
-		return "error: cd: " + err.Error()
-	}
 	target := expanded
 	if !filepath.IsAbs(target) {
-		target = filepath.Join(base, target)
+		target = filepath.Join(s.cdBaseDir(), target)
 	}
-	target, err = filepath.Abs(target)
+	target, err := filepath.Abs(target)
 	if err != nil {
 		return "error: cd: " + err.Error()
 	}
-	target = filepath.Clean(target)
 	info, err := os.Stat(target)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -507,7 +526,7 @@ func (s *session) completeDirArg(prefix string) []completionItem {
 	if strings.HasPrefix(prefix, "~") && !strings.HasPrefix(prefix, "~/") {
 		return nil
 	}
-	baseDir := s.currentWorkDir()
+	baseDir := s.cdBaseDir()
 	dirPrefix, namePrefix := "", prefix
 	if idx := strings.LastIndex(prefix, "/"); idx >= 0 {
 		dirPrefix = prefix[:idx+1]
