@@ -177,8 +177,9 @@ const (
 	DefaultMarkdownCodeBlockIndent = "  "
 	// DefaultMarkdownMermaid renders Mermaid diagrams in the streaming mode.
 	DefaultMarkdownMermaid = "streaming"
-	// DefaultTerminalImageWidthCells is the preferred inline image width.
-	DefaultTerminalImageWidthCells = 60
+	// DefaultTerminalImageWidthCells is the preferred inline image width
+	// (0 means the full available transcript width).
+	DefaultTerminalImageWidthCells = 0
 )
 
 // EOF: "defaults.go"

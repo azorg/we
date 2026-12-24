@@ -222,7 +222,7 @@ func generatedDocs() yconf.DocComments {
 			Fields: map[string][]string{
 				"ClearOnShrink":        {"ClearOnShrink clears empty terminal rows when content shrinks (default false)."},
 				"Hyperlinks":           {"Hyperlinks enables OSC 8 hyperlinks: auto, true or false."},
-				"ImageWidthCells":      {"ImageWidthCells is the preferred inline image width in terminal cells (default 60)."},
+				"ImageWidthCells":      {"ImageWidthCells is the preferred inline image width in terminal cells", "(0 uses the full available transcript width; default 0)."},
 				"Images":               {"Images selects the image protocol: auto, kitty, iterm2 or false."},
 				"ShowImages":           {"ShowImages shows images when the terminal supports them (default true)."},
 				"ShowTerminalProgress": {"ShowTerminalProgress shows OSC 9;4 terminal progress indicators (default false)."},

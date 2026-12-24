@@ -609,8 +609,9 @@ const (
 	DefaultMarkdownCodeBlockIndent = "  "
 	// DefaultMarkdownMermaid renders Mermaid diagrams in the streaming mode.
 	DefaultMarkdownMermaid = "streaming"
-	// DefaultTerminalImageWidthCells is the preferred inline image width.
-	DefaultTerminalImageWidthCells = 60
+	// DefaultTerminalImageWidthCells is the preferred inline image width
+	// (0 means the full available transcript width).
+	DefaultTerminalImageWidthCells = 0
 )
 ```
 
@@ -935,7 +936,7 @@ func Find(dir string) string
 ```
 
 <a name="FormatIntMap"></a>
-## func [FormatIntMap](<pi_config.go#L826-L840>)
+## func [FormatIntMap](<pi_config.go#L827-L841>)
 
 FormatIntMap formats a string->int map in stable key order.
 
@@ -1099,7 +1100,7 @@ func MatchModelPattern(pattern string, entry ModelEntry) bool
 ```
 
 <a name="MergeDefaultTools"></a>
-## func [MergeDefaultTools](<pi_config.go#L254-L275>)
+## func [MergeDefaultTools](<pi_config.go#L255-L276>)
 
 MergeDefaultTools combines a base defaultTools selection with CLI overrides
 using pi-compatible merge rules: plain overrides replace the base, while
@@ -1240,7 +1241,7 @@ func ParseInt(key, raw string, min int, nonNegative bool) (int, error)
 ```
 
 <a name="ParseIntMap"></a>
-## func [ParseIntMap](<pi_config.go#L843-L872>)
+## func [ParseIntMap](<pi_config.go#L844-L873>)
 
 ParseIntMap parses key=value comma-separated integer pairs.
 
@@ -1535,7 +1536,7 @@ func UseWindowsKeybindings(goos string, getenv func(string) string, procVersion 
 ```
 
 <a name="ValidateDefaultTools"></a>
-## func [ValidateDefaultTools](<pi_config.go#L221-L249>)
+## func [ValidateDefaultTools](<pi_config.go#L222-L250>)
 
 ValidateDefaultTools validates pi-compatible defaultTools entries.
 
@@ -1980,7 +1981,7 @@ func (c Config) EffectiveAgentDir() string
 ```
 
 <a name="Config.EffectiveDefaultThinkingLevel"></a>
-### func (Config) [EffectiveDefaultThinkingLevel](<pi_config.go#L333-L345>)
+### func (Config) [EffectiveDefaultThinkingLevel](<pi_config.go#L334-L346>)
 
 EffectiveDefaultThinkingLevel returns the configured default or per-model
 thinking level for provider/model, normalized to a canonical value.
@@ -2000,7 +2001,7 @@ func (c Config) EffectiveExtensionDir() string
 ```
 
 <a name="Config.EffectiveModelPatterns"></a>
-### func (Config) [EffectiveModelPatterns](<pi_config.go#L313-L329>)
+### func (Config) [EffectiveModelPatterns](<pi_config.go#L314-L330>)
 
 EffectiveModelPatterns returns the configured model cycling patterns.
 
@@ -2009,7 +2010,7 @@ func (c Config) EffectiveModelPatterns() []string
 ```
 
 <a name="Config.EffectiveSessionDir"></a>
-### func (Config) [EffectiveSessionDir](<pi_config.go#L303-L310>)
+### func (Config) [EffectiveSessionDir](<pi_config.go#L304-L311>)
 
 EffectiveSessionDir returns the effective configured session directory with
 precedence config.session-dir > sessions.dir > paths.sessionDir > empty.
@@ -2019,7 +2020,7 @@ func (c Config) EffectiveSessionDir() string
 ```
 
 <a name="Config.EffectiveThinkingMode"></a>
-### func (Config) [EffectiveThinkingMode](<pi_config.go#L527-L537>)
+### func (Config) [EffectiveThinkingMode](<pi_config.go#L528-L538>)
 
 EffectiveThinkingMode returns the effective reasoning visibility taking the
 legacy hide-thinking-block key into account (explicit output.thinking wins).
@@ -2029,7 +2030,7 @@ func (c Config) EffectiveThinkingMode() string
 ```
 
 <a name="Config.EffectiveToolsMode"></a>
-### func (Config) [EffectiveToolsMode](<pi_config.go#L540-L546>)
+### func (Config) [EffectiveToolsMode](<pi_config.go#L541-L547>)
 
 EffectiveToolsMode returns the effective tool visibility override.
 
@@ -2075,7 +2076,7 @@ func (c *Config) Normalize()
 ```
 
 <a name="Config.NormalizeExtended"></a>
-### func (*Config) [NormalizeExtended](<pi_config.go#L666-L753>)
+### func (*Config) [NormalizeExtended](<pi_config.go#L667-L754>)
 
 NormalizeExtended canonicalizes pi-compatible configuration values.
 
@@ -2149,7 +2150,7 @@ func (c Config) ResolveResources() ResolvedResources
 ```
 
 <a name="Config.RetryClientPolicy"></a>
-### func (Config) [RetryClientPolicy](<pi_config.go#L348-L361>)
+### func (Config) [RetryClientPolicy](<pi_config.go#L349-L362>)
 
 RetryClientPolicy returns the configured provider retry policy.
 
@@ -2169,7 +2170,7 @@ func (c *Config) SetDefaultModel(ref string) error
 ```
 
 <a name="Config.ToolSelectionSpecs"></a>
-### func (Config) [ToolSelectionSpecs](<pi_config.go#L279-L299>)
+### func (Config) [ToolSelectionSpecs](<pi_config.go#L280-L300>)
 
 ToolSelectionSpecs returns the combined tool selection specifications from
 tools.defaultTools, tools.allow and tools.deny.
@@ -2715,7 +2716,7 @@ type OutputConfig struct {
 ```
 
 <a name="PackageConfig"></a>
-## type [PackageConfig](<pi_config.go#L200-L218>)
+## type [PackageConfig](<pi_config.go#L201-L219>)
 
 PackageConfig describes one configured package source and optional filters.
 
@@ -3329,7 +3330,7 @@ func (s *Store) Save(path string, noComments bool) error
 ```
 
 <a name="TerminalConfig"></a>
-## type [TerminalConfig](<pi_config.go#L176-L197>)
+## type [TerminalConfig](<pi_config.go#L176-L198>)
 
 TerminalConfig controls terminal rendering and capability settings.
 
@@ -3338,7 +3339,8 @@ type TerminalConfig struct {
 	// ShowImages shows images when the terminal supports them (default true).
 	ShowImages bool `yaml:"showImages" json:"showImages"`
 
-	// ImageWidthCells is the preferred inline image width in terminal cells (default 60).
+	// ImageWidthCells is the preferred inline image width in terminal cells
+	// (0 uses the full available transcript width; default 0).
 	ImageWidthCells int `yaml:"imageWidthCells" json:"imageWidthCells"`
 
 	// ClearOnShrink clears empty terminal rows when content shrinks (default false).

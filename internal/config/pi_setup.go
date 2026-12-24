@@ -355,7 +355,7 @@ func applyExtendedSetupKey(c *Config, key, raw string) (bool, error) {
 		}
 		c.Terminal.ShowImages = c.ShowImages
 	case "terminal.imageWidthCells":
-		if err := setInt(&c.Terminal.ImageWidthCells, 1, false); err != nil {
+		if err := setInt(&c.Terminal.ImageWidthCells, 0, false); err != nil {
 			return true, err
 		}
 	case "terminal.clearOnShrink":

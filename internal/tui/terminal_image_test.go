@@ -5,11 +5,14 @@ package tui
 import (
 	"encoding/base64"
 	"encoding/binary"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/pkg/markdown"
 )
 
 // imageTestEnv builds a fake terminal environment from key/value pairs.
@@ -56,6 +59,199 @@ func renderFrameRaw(t *testing.T, s *session, cols, rows int) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+func TestInlineImageDefaultsToFullWidth(t *testing.T) {
+	useImageTestEnv(t, "TERM_PROGRAM", "kitty")
+	s := newImageTestSession(t, "image/png", testPNGBase64(400, 300))
+	if got := s.inlineImageWidthCells(); got != 0 {
+		t.Fatalf("default imageWidthCells = %d, want 0 (full width)", got)
+	}
+	img := &transcriptImage{Data: testPNGBase64(400, 300), MediaType: "image/png", WidthPx: 400, HeightPx: 300}
+	rows, ok := s.imageGraphicsRows(img, 80)
+	if !ok {
+		t.Fatal("default full-width image did not emit graphics")
+	}
+	controls, _ := kittyRowControls(rows[0])
+	if got := kittyControlValue(controls, "c"); got != 80 {
+		t.Fatalf("default image columns = %d, want full width 80", got)
+	}
+	s.cfg.Terminal.ImageWidthCells = 20
+	rows, ok = s.imageGraphicsRows(img, 80)
+	if !ok {
+		t.Fatal("configured image did not emit graphics")
+	}
+	controls, _ = kittyRowControls(rows[0])
+	if got := kittyControlValue(controls, "c"); got != 20 {
+		t.Fatalf("configured image columns = %d, want 20", got)
+	}
+}
+
+// simulateFrame applies cursor positioning, line clears and printable cells
+// from one raw TUI frame to a simple screen grid; non-text terminal escapes
+// (Kitty APC, iTerm2 OSC, SGR) are ignored.
+func simulateFrame(raw string, cols, rows int) [][]rune {
+	grid := make([][]rune, rows)
+	for y := range grid {
+		grid[y] = make([]rune, cols)
+		for x := range grid[y] {
+			grid[y][x] = ' '
+		}
+	}
+	cx, cy := 0, 0
+	put := func(r rune) {
+		if cy < 0 || cy >= rows || cx < 0 || cx >= cols {
+			return
+		}
+		w := markdown.VisibleWidth(string(r))
+		if w < 1 {
+			w = 1
+		}
+		grid[cy][cx] = r
+		for i := 1; i < w && cx+i < cols; i++ {
+			grid[cy][cx+i] = ' '
+		}
+		if cx+w < cols {
+			cx += w
+		}
+	}
+	for i := 0; i < len(raw); {
+		if raw[i] == '\r' {
+			cx = 0
+			i++
+			continue
+		}
+		if raw[i] == '\n' {
+			if cy < rows-1 {
+				cy++
+			}
+			cx = 0
+			i++
+			continue
+		}
+		if raw[i] != 0x1b {
+			r, size := utf8.DecodeRuneInString(raw[i:])
+			put(r)
+			i += size
+			continue
+		}
+		if i+1 >= len(raw) {
+			break
+		}
+		switch raw[i+1] {
+		case '[':
+			j := i + 2
+			for j < len(raw) && (raw[j] < 0x40 || raw[j] > 0x7e) {
+				j++
+			}
+			if j >= len(raw) {
+				i = j
+				continue
+			}
+			params := raw[i+2 : j]
+			final := raw[j]
+			i = j + 1
+			switch final {
+			case 'H':
+				cy, cx = 0, 0
+				parts := strings.Split(params, ";")
+				if len(parts) > 0 {
+					_, _ = fmt.Sscanf(parts[0], "%d", &cy)
+				}
+				if len(parts) > 1 {
+					_, _ = fmt.Sscanf(parts[1], "%d", &cx)
+				}
+				if cy > 0 {
+					cy--
+				}
+				if cx > 0 {
+					cx--
+				}
+			case 'J':
+				if params == "2" || params == "3" {
+					for y := range grid {
+						for x := range grid[y] {
+							grid[y][x] = ' '
+						}
+					}
+				}
+			case 'K':
+				if cy >= 0 && cy < rows {
+					for x := range grid[cy] {
+						grid[cy][x] = ' '
+					}
+				}
+			}
+		case '_':
+			j := i + 2
+			for j+1 < len(raw) && (raw[j] != 0x1b || raw[j+1] != '\\') {
+				j++
+			}
+			if j+1 < len(raw) {
+				j += 2
+			}
+			i = j
+		case ']':
+			j := i + 2
+			for j < len(raw) {
+				if raw[j] == 0x07 {
+					j++
+					break
+				}
+				if raw[j] == 0x1b && j+1 < len(raw) && raw[j+1] == '\\' {
+					j += 2
+					break
+				}
+				j++
+			}
+			i = j
+		default:
+			i += 2
+		}
+	}
+	return grid
+}
+
+func TestInlineImageScrollbarColumnStaysIntact(t *testing.T) {
+	useImageTestEnv(t, "TERM_PROGRAM", "kitty")
+	s := newTranscriptTestSession(t)
+	s.bindings = LoadKeybindings("")
+	s.scrollbarMode = "always"
+	for i := 0; i < 40; i++ {
+		s.say(fmt.Sprintf("line-%03d", i))
+	}
+	s.beginUserGroup("look @pic.png")
+	s.appendUserImages([]llm.ContentBlock{{Type: "image", MediaType: "image/png", Data: testPNGBase64(100, 10)}})
+	const cols, rows = 80, 24
+	checkScrollbar := func(stage string) {
+		t.Helper()
+		raw := renderFrameRaw(t, s, cols, rows)
+		grid := simulateFrame(raw, cols, rows)
+		if len(s.lastImageBlocks) == 0 {
+			t.Fatalf("%s: no inline image block rendered", stage)
+		}
+		// The last column of every visible transcript row, including rows
+		// occupied by the image, carries the scrollbar track or thumb.
+		for row := 0; row < s.renderedVisible; row++ {
+			got := grid[row][cols-1]
+			if got != '│' && got != '┃' {
+				t.Fatalf("%s: row %d scrollbar cell = %q, want track/thumb (image=%v)",
+					stage, row, got, isImageCovered(s.lastImageBlocks, row))
+			}
+		}
+	}
+	checkScrollbar("initial")
+	s.scrollWheel(1)
+	checkScrollbar("scrolled")
+}
+
+func isImageCovered(blocks []frameImageBlock, row int) bool {
+	for _, blk := range blocks {
+		if row >= blk.First && row <= blk.Last {
+			return true
+		}
+	}
+	return false
 }
 
 func TestDetectImageProtocolEnvironments(t *testing.T) {

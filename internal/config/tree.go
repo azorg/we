@@ -254,7 +254,7 @@ func BuildMenuTree() *menu.Tree {
 
 	addSection(BranchConfig, "terminal", "Terminal", "terminal rendering and capability settings", false, true)
 	addOption("config:terminal", "showImages", "Show images", "show images when terminal supports them", menu.ValueBool, false, true, false)
-	addOption("config:terminal", "imageWidthCells", "Image width", "preferred inline image width in cells", menu.ValueInt, false, true, false)
+	addOption("config:terminal", "imageWidthCells", "Image width", "preferred inline image width in cells (0 = full width)", menu.ValueInt, false, true, false)
 	addOption("config:terminal", "clearOnShrink", "Clear on shrink", "clear empty rows when content shrinks", menu.ValueBool, false, true, false)
 	addOption("config:terminal", "showTerminalProgress", "Terminal progress", "show OSC 9;4 terminal progress indicators", menu.ValueBool, false, true, false)
 	addOption("config:terminal", "hyperlinks", "Hyperlinks", "OSC 8 hyperlinks: auto, true or false", menu.ValueEnum, false, true, false)

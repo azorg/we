@@ -2815,6 +2815,14 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if barView < 1 {
 		barView = 1
 	}
+	scrollCell := func(row int) (string, string) {
+		glyph := s.scrollbarGlyph(row, barView, len(all), start)
+		color := s.theme.Muted
+		if glyph == "┃" {
+			color = s.theme.Accent
+		}
+		return glyph, color
+	}
 	for i := 0; i < visible; i++ {
 		line := ""
 		group := ""
@@ -2868,11 +2876,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			if gap > 0 {
 				line += strings.Repeat(" ", gap)
 			}
-			glyph := s.scrollbarGlyph(i, barView, len(all), start)
-			color := s.theme.Muted
-			if glyph == "┃" {
-				color = s.theme.Accent
-			}
+			glyph, color := scrollCell(i)
 			glyphCode := color
 			if rowBG != "" {
 				glyphCode = joinSGR(color, rowBG)
@@ -3075,6 +3079,27 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			fmt.Fprintf(b, "\x1b[%d;1H%s", blk.Anchor+1, blk.Line)
 		}
 	}
+	// Image rows keep the right scrollbar column intact: paint its cell after
+	// the text rows and Kitty placements, outside the image escape itself.
+	writeImageScrollbar := func(b *strings.Builder) {
+		if !showScroll || len(imageBlocks) == 0 {
+			return
+		}
+		seen := make([]bool, visible)
+		for _, blk := range imageBlocks {
+			for row := blk.First; row <= blk.Last; row++ {
+				if row < 0 || row >= visible || row >= len(seen) || seen[row] {
+					continue
+				}
+				seen[row] = true
+				glyph, color := scrollCell(row)
+				if glyph == "" {
+					continue
+				}
+				fmt.Fprintf(b, "\x1b[%d;%dH%s", row+1, cols, Paint(glyph, color, s.colors))
+			}
+		}
+	}
 	var b strings.Builder
 	// Differential line renderer with DEC 2026 synchronized output when the
 	// frame size is unchanged; full clear on first frame/resize.
@@ -3127,6 +3152,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		if redrawImages {
 			drawKittyImages(&b)
 		}
+		writeImageScrollbar(&b)
 		b.WriteString("\x1b[?2026l")
 	} else {
 		b.WriteString("\x1b[?2026h")
@@ -3139,6 +3165,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			b.WriteString("\x1b[2J\x1b[H")
 			b.WriteString(strings.Join(blankKittyImageRows(outRows, imageBlocks), "\r\n"))
 			drawKittyImages(&b)
+			writeImageScrollbar(&b)
 		}
 		b.WriteString("\x1b[?2026l")
 	}

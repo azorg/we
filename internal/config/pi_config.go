@@ -177,7 +177,8 @@ type TerminalConfig struct {
 	// ShowImages shows images when the terminal supports them (default true).
 	ShowImages bool `yaml:"showImages" json:"showImages"`
 
-	// ImageWidthCells is the preferred inline image width in terminal cells (default 60).
+	// ImageWidthCells is the preferred inline image width in terminal cells
+	// (0 uses the full available transcript width; default 0).
 	ImageWidthCells int `yaml:"imageWidthCells" json:"imageWidthCells"`
 
 	// ClearOnShrink clears empty terminal rows when content shrinks (default false).
@@ -457,8 +458,8 @@ func (c Config) validateExtended() error {
 	if err := validateEnum("terminal.trueColor", c.Terminal.TrueColor, "", "auto", "true", "false"); err != nil {
 		return err
 	}
-	if c.Terminal.ImageWidthCells <= 0 {
-		return fmt.Errorf("config: invalid terminal.imageWidthCells %d (must be positive)", c.Terminal.ImageWidthCells)
+	if c.Terminal.ImageWidthCells < 0 {
+		return fmt.Errorf("config: invalid terminal.imageWidthCells %d (must be non-negative)", c.Terminal.ImageWidthCells)
 	}
 	if err := validateEnum("markdown.mermaid", c.Markdown.Mermaid, "off", "final", "streaming"); err != nil {
 		return err

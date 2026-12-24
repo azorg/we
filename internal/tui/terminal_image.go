@@ -43,8 +43,8 @@ const (
 	// graphics chunk (pi-tui encodeKitty).
 	kittyImageChunkSize = 4096
 
-	// maxInlineImageWidthCells bounds the configured inline image width so a
-	// pathological imageWidthCells cannot reserve the whole screen.
+	// maxInlineImageWidthCells bounds a positive configured inline image
+	// width; zero means the full available transcript width.
 	maxInlineImageWidthCells = 200
 
 	// inlineImageWidthMargin keeps two cells free between an image and the
@@ -741,11 +741,12 @@ func (s *session) imageProbeAllowed() bool {
 }
 
 // inlineImageWidthCells is the configured inline image width in terminal cells
-// (terminal.imageWidthCells, default 60), clamped to a sane range.
+// (terminal.imageWidthCells). Zero means the full available transcript width;
+// positive values are clamped to a sane range.
 func (s *session) inlineImageWidthCells() int {
 	n := s.cfg.Terminal.ImageWidthCells
 	if n <= 0 {
-		n = 60
+		return 0
 	}
 	if n > maxInlineImageWidthCells {
 		n = maxInlineImageWidthCells
@@ -785,7 +786,9 @@ func (s *session) imageGraphicsRows(img *transcriptImage, width int) ([]string, 
 		return nil, false
 	}
 	maxWidth := s.inlineImageWidthCells()
-	if width > inlineImageWidthMargin && width-inlineImageWidthMargin < maxWidth {
+	if maxWidth == 0 {
+		maxWidth = width
+	} else if width > inlineImageWidthMargin && width-inlineImageWidthMargin < maxWidth {
 		maxWidth = width - inlineImageWidthMargin
 	}
 	if maxWidth < 1 {
