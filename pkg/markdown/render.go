@@ -44,6 +44,19 @@ var syntaxKeywords = map[string]bool{
 	"done": true, "elif": true, "local": true, "until": true, "while": true,
 }
 
+// fenceBackticks reports whether a trimmed line starts with a backtick code
+// fence run of at least three backticks and returns the run length.
+func fenceBackticks(trimmed string) (int, bool) {
+	n := 0
+	for n < len(trimmed) && trimmed[n] == '`' {
+		n++
+	}
+	if n < 3 {
+		return 0, false
+	}
+	return n, true
+}
+
 // Render converts markdown text into sanitized display lines, applying ANSI
 // styling when style.Colors is enabled. Fenced code blocks (including syntax
 // highlighting, Mermaid diagrams per style.Mermaid and LaTeX/Mermaid text
@@ -64,6 +77,7 @@ func Render(text string, style Style) []string {
 	}
 	inFence := false
 	fenceLang := ""
+	fenceLen := 0
 	var fenceLines []string
 	flushFence := func(closed bool) {
 		lang := strings.ToLower(strings.TrimSpace(fenceLang))
@@ -97,15 +111,25 @@ func Render(text string, style Style) []string {
 		raw := lines[i]
 		clean := sanitize(raw)
 		trim := strings.TrimSpace(clean)
-		if strings.HasPrefix(trim, "```") {
+		if n, ok := fenceBackticks(trim); ok {
 			if inFence {
-				flushFence(true)
-				inFence = false
-				fenceLang = ""
-			} else {
-				inFence = true
-				fenceLang = strings.TrimSpace(strings.TrimPrefix(trim, "```"))
+				// CommonMark: a closing fence is at least as long as the
+				// opening one and carries no info string; shorter runs (for
+				// example a nested ```mermaid block inside a ```` fence)
+				// stay literal code content.
+				if n >= fenceLen && strings.TrimSpace(trim[n:]) == "" {
+					flushFence(true)
+					inFence = false
+					fenceLang = ""
+					fenceLen = 0
+				} else {
+					fenceLines = append(fenceLines, clean)
+				}
+				continue
 			}
+			inFence = true
+			fenceLen = n
+			fenceLang = strings.TrimSpace(trim[n:])
 			continue
 		}
 		if inFence {

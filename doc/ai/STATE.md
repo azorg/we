@@ -3825,3 +3825,15 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 субагентский observation footer сбрасывает `liveContext`. Регресс-тесты
 `TestFooterCtxResetsOnAutoCompaction` и др. PASS; BUG 0119 ИСПРАВЛЕН,
 протокол 0089; `REQ-TUI-029`/`SPEC-T` уточнены, `D-236` принято.
+
+## 2026-12-24 — BUG 0126 (вложенные fences) и `max-tokens` модели
+
+- BUG 0126 ИСПРАВЛЕН: `pkg/markdown/render.go` учитывает длину бэктикового
+  ограждения (CommonMark) — ` ```mermaid ` внутри ` ```` ` остаётся кодом;
+  регрессы `pkg/markdown/fence_test.go`, `internal/tui/mermaid_test.go`;
+  `go test ./pkg/markdown ./internal/tui ./internal/handbook -count=1` PASS.
+- `max-tokens: 32768` (обрыв thinking-only ответа) — конфигурация модели, не
+  дефект кода: в `~/.we/models.yaml` исправлены `max-tokens` для
+  `opencode-go/deepseek-v4.1-flash`/`deepseek-v4-pro` (384000) и
+  `deepseek/deepseek-flash` (393216) по каталогу models.dev; живой `we run`
+  PASS. Требуется перезапуск TUI для перечитывания конфигурации.

@@ -153,4 +153,23 @@ func TestTranscriptMermaidThinkingAndWidth(t *testing.T) {
 	}
 }
 
+// TestTranscriptNestedFenceKeepsMermaidSource checks a mermaid block inside a
+// longer code fence stays an indented code block instead of leaking as plain
+// source or rendering as a diagram (BUG 0126).
+func TestTranscriptNestedFenceKeepsMermaidSource(t *testing.T) {
+	s := newTranscriptTestSession(t)
+	s.beginAssistantGroup()
+	s.sayMarkdown("````\n```mermaid\ngraph LR\nA-->B\n```\n````")
+	lines, _, _, _ := s.buildTranscriptData(80, false)
+	joined := strings.Join(lines, "\n")
+	for _, want := range []string{"  ```mermaid", "  graph LR", "  A-->B"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("nested fence source missing %q:\n%s", want, joined)
+		}
+	}
+	if strings.Contains(joined, "┌") || strings.Contains(joined, "▶") {
+		t.Errorf("nested mermaid rendered as diagram:\n%s", joined)
+	}
+}
+
 // EOF: "mermaid_test.go"
