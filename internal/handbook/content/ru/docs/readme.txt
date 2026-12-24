@@ -30,15 +30,10 @@ MCP/Lua/Python, CLI и TUI.
 
 - Возможности: [`FEATURES.md`](FEATURES.md) ([PDF](FEATURES.pdf))
 - Замысел: [`IDEA.md`](IDEA.md) ([PDF](IDEA.pdf))
-- Спецификация: [`doc/SPEC/README.md`](doc/SPEC/README.md)
-- Глоссарий: [`doc/GLOSSARY.md`](doc/GLOSSARY.md)
 - FAQ: [`FAQ.md`](FAQ.md)
 - Дорожная карта и история: [`ROADMAP.md`](ROADMAP.md)
 - Руководство по эксплуатации: [`doc/manual/manual.ru.md`](doc/manual/manual.ru.md)
 - Man-страницы: [`doc/man/we.ru.1`](doc/man/we.ru.1), [`doc/man/we.1`](doc/man/we.1)
-- Состояние: [`doc/ai/STATE.md`](doc/ai/STATE.md)
-- Правила агента: [`AGENTS.md`](AGENTS.md)
-- Стандарт кода: [`doc/CODING-STANDARD.md`](doc/CODING-STANDARD.md)
 - English: [`README.en.md`](README.en.md)
 - Лицензия: [`LICENSE`](LICENSE) (MIT)
 
@@ -71,6 +66,10 @@ MCP/Lua/Python, CLI и TUI.
   `we tui`; в TUI те же команды `/...` и активный выбор модели `/model`;
   справка `-h`/`--h` и `-help`/`--help`/`help`; man RU/EN.
 - Сессии: JSONL (`--session`, `-c/--continue`, `--no-session`).
+- Справочник: встроенный двуязычный справочник `we handbook` (офлайн, без
+  настроек): темы, референс CLI/TUI/конфигурации/API, словарь терминов и
+  полные руководства RU/EN; `we handbook`, `/handbook` (пейджер) и
+  инструмент `handbook` по запросу модели.
 
 ## Что нужно для сборки и проверок
 

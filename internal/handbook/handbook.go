@@ -372,8 +372,8 @@ func matchLines(text string, terms []string, max int) []string {
 		}
 		low := strings.ToLower(line)
 		if containsAny(low, terms) {
-			if len(line) > 160 {
-				line = line[:160] + "…"
+			if rs := []rune(line); len(rs) > 160 {
+				line = string(rs[:160]) + "…"
 			}
 			out = append(out, line)
 			if len(out) >= max {
@@ -547,6 +547,13 @@ func Full(lang, versionInfo string) string {
 			continue
 		}
 		b.WriteString("<!-- doc:" + d.ID + " -->\n\n")
+		if d.ID == "man" {
+			for _, page := range ManPages(lang) {
+				body, _ := ManContent(lang, page)
+				b.WriteString("## " + page + "(1)\n\n```roff\n" + body + "\n```\n\n")
+			}
+			continue
+		}
 		b.WriteString(content)
 		if !strings.HasSuffix(content, "\n") {
 			b.WriteString("\n")

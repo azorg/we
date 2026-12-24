@@ -202,7 +202,11 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		outWritef(streams.Stderr, "we run: append-system-prompt: %v\n", err)
 		return 1
 	}
-	redaction := redact.New(redactionOptionsForWorkspace(cfg, workDir))
+	redaction, err := redact.NewChecked(redactionOptionsForWorkspace(cfg, workDir))
+	if err != nil {
+		outWritef(streams.Stderr, "we run: redaction configuration: %v\n", err)
+		return 1
+	}
 	if redactionPolicy != "" {
 		redaction.SetPolicy(redact.Policy(redactionPolicy))
 		if redactionPolicy == string(redact.PolicySend) {

@@ -1026,19 +1026,10 @@ func maskMessage(re *redact.Engine, msg llm.Message) llm.Message {
 }
 
 func unmaskJSON(re *redact.Engine, raw json.RawMessage) json.RawMessage {
-	if re == nil || !re.Enabled() || len(raw) == 0 {
+	if re == nil || !re.Enabled() {
 		return raw
 	}
-	var value any
-	if err := json.Unmarshal(raw, &value); err != nil {
-		return json.RawMessage(re.Unmask(string(raw)))
-	}
-	value = mapJSONStrings(value, re.Unmask)
-	data, err := json.Marshal(value)
-	if err != nil {
-		return raw
-	}
-	return data
+	return mapJSONStringValues(raw, re.Unmask)
 }
 
 // decodeToolInput unmasks known placeholders in raw tool arguments and

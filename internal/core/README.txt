@@ -36,13 +36,14 @@ FUNCTIONS
 
 func DirectoryCapability(tool string) string
     DirectoryCapability reports the directory-subtree capability for a tool:
-    "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
+    "read" for read/grep/find/ls/idx/handbook, "write" for write/edit, or ""
+    otherwise.
 
 func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTools []string, ok bool)
     DirectoryGrantPlan normalizes a tool call resource into a directory glob
     pattern ("dir/**", or "*" for the workspace root) and the list of tools
-    sharing that capability. Read grants cover read/grep/find/ls/idx; write
-    grants cover write/edit. Other tools cannot receive directory grants.
+    sharing that capability. Read grants cover read/grep/find/ls/idx/handbook;
+    write grants cover write/edit. Other tools cannot receive directory grants.
 
 func FormatRedactionCandidate(c RedactionCandidateSummary) string
     FormatRedactionCandidate renders one candidate summary for CLI/TUI prompts:

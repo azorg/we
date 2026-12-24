@@ -2,6 +2,16 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-24 (AI-ассистент) <linux-readiness> — повторная проверка 0079
+
+- Linux проверен на пользовательском Go 1.27.5; системный симлинк не переключён из-за прав. `govulncheck`, lint, README и сфокусированный Firefox-tag прошли. Windows исключён по указанию Автора.
+- [BUG 0110](doc/ai/bugs/0110.legacy-firefox-tag-tests.md), [BUG 0111](doc/ai/bugs/0111.lua-extension-quick-start.md), [BUG 0112](doc/ai/bugs/0112.redaction-startup-fail-open.md), [BUG 0113](doc/ai/bugs/0113.unstable-linux-test-matrix.md); проверки и остатки — [ПРОТОКОЛ 0082](doc/ai/qa/0082.linux-readiness-follow-up.md).
+
+## 2026-12-24 (AI-ассистент) <handbook-ui> — BUG 0109: поиск и подсказки `/handbook`
+
+- Совпадения подсвечиваются инверсией без изменения Markdown; статус и подсказки разнесены, `/`, `n`, `N`, `g`, `G`, `q` выделены яркостью.
+- Регресс `TestHandbookPagerSearchHighlightAndFooter`, tmux `UI-096`; [BUG 0109](doc/ai/bugs/0109.handbook-search-and-footer.md). Общий `make check` блокирует `safe-go-scan` вне правки.
+
 ## 2026-12-24 (AI-ассистент) <cd-display> — BUG 0108: логический путь в футере
 
 - Запуск из оболочки, `-C`/`--workdir` и `/cd` теперь сохраняют логический путь для полного и компактного футера. Относительный `/cd` и `TAB` следуют этому пути, пока он указывает на текущий каталог.

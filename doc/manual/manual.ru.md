@@ -558,11 +558,11 @@ CLI; настройки и правила можно смотреть и мен�
 | Режим | Что разрешено без подтверждения | Когда использовать |
 |---|---|---|
 | `chat` (по умолчанию) | ничего; каждый инструмент требует явного правила или подтверждения | первое знакомство, недоверенные проекты |
-| `ask` | чтение в workspace (`read`, `grep`, `find`, `ls`, `idx`) | исследование и чтение кода |
+| `ask` | чтение в workspace (`read`, `grep`, `find`, `ls`, `idx`, `handbook`) | исследование и чтение кода |
 | `accept-edits` | чтение и правка файлов (`write`, `edit`) в workspace | активная работа с кодом, команды под подтверждением |
 | `full-access` | все инструменты, подтверждения и guardrails обходятся (кроме managed policy) | только осознанно, в изолированном окружении |
 | `all` | то же, что `full-access` | краткая директива-алиас `full-access` |
-| `read-all` | то же, что `ask`: все операции чтения (`read`, `grep`, `find`, `ls`, `idx`) без подтверждения, запись/команды требуют подтверждения | краткая директива-алиас `ask` |
+| `read-all` | то же, что `ask`: все операции чтения (`read`, `grep`, `find`, `ls`, `idx`, `handbook`) без подтверждения, запись/команды требуют подтверждения | краткая директива-алиас `ask` |
 
 Режим задаётся так:
 
@@ -588,7 +588,7 @@ CLI; настройки и правила можно смотреть и мен�
 Когда выбранный режим или правило требует подтверждения, TUI открывает
 общее меню доверия с `[approval] allow <инструмент> "<ресурс>"?`:
 
-- доступ: для `read/grep/find/ls/idx` выберите `r` только чтение или `w`
+- доступ: для `read/grep/find/ls/idx/handbook` выберите `r` только чтение или `w`
   чтение+запись; для `write/edit` чтение+запись выбирается автоматически;
   для `bash` shell выбирается автоматически (шага файлов нет);
 - область: `1` разово (только текущий вызов), `2` сессия,
@@ -608,7 +608,7 @@ CLI; настройки и правила можно смотреть и мен�
 - `2` сессия — правило в памяти до конца сессии.
 - `3` проект — правило для текущего workspace в `~/.we/permissions.yaml`.
 - `4` глобально — правило для всех проектов пользователя.
-- `r` только чтение — `read/grep/find/ls/idx`; `w` чтение+запись — они же
+- `r` только чтение — `read/grep/find/ls/idx/handbook`; `w` чтение+запись — они же
   плюс `write/edit`; `b` shell — `bash`.
 - Для `r`/`w` с областью `2`/`3`/`4`: `c` разрешает только точный ресурс
   из запроса (например, `src/a.txt` или `src`), без других файлов и
@@ -649,10 +649,10 @@ CLI; настройки и правила можно смотреть и мен�
 `we permissions read-all` и `we permissions all` (те же имена
 работают как аргумент `allow`/`deny`/`revoke` и в TUI
 `/permissions read-all`/`all`).
-`read-all` раскрывается в `allow`-правила для `read`, `grep`, `find`, `ls`, `idx`
+`read-all` раскрывается в `allow`-правила для `read`, `grep`, `find`, `ls`, `idx`, `handbook`
 с ресурсом `**` (все файлы и подкаталоги workspace); `all` — для всех
 встроенных инструментов (`read`, `write`, `edit`, `bash`, `grep`, `find`,
-`ls`, `idx`) с `**`. Область задаётся `--scope session|project|user` (по
+`ls`, `idx`, `handbook`) с `**`. Область задаётся `--scope session|project|user` (по
 умолчанию `project`); `revoke read-all`/`all` удаляет такие правила,
 `deny` создаёт запреты. Guard hard-deny (секреты, защищённые пути,
 повышение привилегий) и managed policy продолжают действовать; для
@@ -690,7 +690,7 @@ we permissions deny bash "rm -rf *"
 we permissions revoke bash "git status *"
 we permissions reset --scope project
 we permissions mode full-access     # или chat|ask|read-all|accept-edits|full-access|all
-we permissions read-all             # read/grep/find/ls/idx на все файлы и подкаталоги
+we permissions read-all             # read/grep/find/ls/idx/handbook на все файлы и подкаталоги
 we permissions all --scope session  # все встроенные инструменты на файлы и подкаталоги
 we permissions revoke read-all
 ```
@@ -1232,7 +1232,7 @@ stdin построчный/regular-редактор поддерживает п�
 `add`, `/mcp edit` и `/mcp remove` показывают список существующих
 серверов, `/permissions allow` и `/permissions deny` предлагают
 инструменты (`read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`, `idx`,
-`read-all`, `all`), а `/permissions revoke` показывает существующие
+`handbook`, `read-all`, `all`), а `/permissions revoke` показывает существующие
 правила; `Esc` всегда отменяет без записи, а `TAB`-дополнение предлагает
 те же значения (никогда — глаголы `get`/`set`).
 

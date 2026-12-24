@@ -24,7 +24,7 @@ func TestSessionTransferRoundTrip(t *testing.T) {
 		store: store, opts: Options{WorkDir: ws}, modelRef: "p/source", history: msgs,
 		sess: &sessionpkg.Session{Header: sessionpkg.Header{ID: "transfer", Name: "Round trip"}},
 	}
-	s.sess.SetWebToolsEnabled(true)
+	_ = s.sess.SetWebToolsEnabled(true)
 	path := filepath.Join(ws, "we-session-transfer.jsonl")
 	if got := s.handleExport(nil); got != "session exported: "+path {
 		t.Fatalf("default export = %q", got)

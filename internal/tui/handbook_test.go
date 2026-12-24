@@ -4,10 +4,84 @@ package tui
 
 import (
 	"bufio"
+	"context"
 	"os"
 	"strings"
 	"testing"
+
+	"github.com/azorg/we/pkg/textwidth"
 )
+
+func TestHandbookPagerSearchHighlightAndFooter(t *testing.T) {
+	s := openTestHandbook(t, "redaction")
+	s.colors = true
+	p := s.handbookPager
+	p.title = strings.Repeat("Раздел ", 15)
+	p.content = "before **SuRRo**gate and `surrogate` here\n\nother text\n\nmore SURROGATE\n\nДо **МАСКА** и после."
+	p.width = 0
+	f, err := os.CreateTemp(t.TempDir(), "frame")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	s.renderRawAt(f, nil, 80, 24)
+
+	s.handleHandbookRawByte('/')
+	s.renderRawAt(f, nil, 80, 24)
+	if prompt := textwidth.StripANSI(s.lastFrame[23]); !strings.HasPrefix(prompt, "/_") {
+		t.Errorf("search prompt not on its own row: %q", prompt)
+	}
+	for _, b := range []byte("surrogate") {
+		s.handleHandbookRawByte(b)
+	}
+	s.handleHandbookKey("enter")
+	if len(p.matches) != 2 {
+		t.Fatalf("matched lines = %v, want two", p.matches)
+	}
+	s.renderRawAt(f, nil, 80, 24)
+
+	status, keys := s.lastFrame[22], s.lastFrame[23]
+	if plain := textwidth.StripANSI(status); !strings.Contains(plain, "handbook:") || !strings.Contains(plain, "surrogate (1/2)") {
+		t.Errorf("status truncated by title: %q", status)
+	}
+	for _, key := range []string{"/", "n", "N", "g", "G", "q"} {
+		if !strings.Contains(keys, "\x1b[1m"+key+"\x1b[0m") {
+			t.Errorf("shortcut %q is not bold on its own: %q", key, keys)
+		}
+	}
+	for _, line := range s.lastFrame {
+		if textwidth.Width(line) > 80 {
+			t.Errorf("line wider than 80 cells: %q", line)
+		}
+	}
+	first, second := s.renderedAll[p.matches[0]], s.renderedAll[p.matches[1]]
+	if !strings.Contains(first, "SuRRo") || !strings.Contains(first, "\x1b[7mgate\x1b[27m") ||
+		!strings.Contains(first, "\x1b[7msurrogate\x1b[27m") || !strings.Contains(second, "\x1b[7mSURROGATE\x1b[27m") {
+		t.Errorf("missing match-level highlight in %q or %q", first, second)
+	}
+	if strings.Contains(first, "\x1b[7mbefore") || strings.Contains(second, "\x1b[7mmore") ||
+		textwidth.StripANSI(first) != textwidth.StripANSI(p.lines[p.matches[0]]) {
+		t.Errorf("highlight changed text outside a match: %q or %q", first, second)
+	}
+
+	s.handleHandbookRawByte('/')
+	p.input = "маска"
+	s.handleHandbookKey("enter")
+	s.renderRawAt(f, nil, 32, 24)
+	if len(p.matches) != 1 || !strings.Contains(s.renderedAll[p.matches[0]], "\x1b[7mМАСКА\x1b[27m") {
+		t.Errorf("Cyrillic match not highlighted: %q", s.renderedAll)
+	}
+	if keys := s.lastFrame[23]; !strings.Contains(textwidth.StripANSI(keys), "q") || textwidth.Width(keys) > 32 {
+		t.Errorf("narrow footer loses exit shortcut or exceeds its width: %q", keys)
+	}
+
+	s.colors = false
+	p.width = 0
+	s.renderRawAt(f, nil, 80, 24)
+	if strings.Contains(s.lastFrame[23], "\x1b") || strings.Contains(s.renderedAll[p.matches[0]], "\x1b") {
+		t.Errorf("footer or match styled with colors disabled")
+	}
+}
 
 // openTestHandbook opens a topic in the pager and renders one frame.
 func openTestHandbook(t *testing.T, args ...string) *session {
@@ -68,8 +142,8 @@ func TestHandbookPagerNavigationAndSearch(t *testing.T) {
 	if p.topic != "redaction" || p.title == "" || len(p.lines) == 0 {
 		t.Fatalf("pager state = %+v", p)
 	}
-	if !strings.Contains(s.handbookStatusLine(120), "handbook:") || !strings.Contains(s.handbookStatusLine(120), "/search") {
-		t.Errorf("status line = %q", s.handbookStatusLine(120))
+	if !strings.Contains(s.handbookStatusLine(120), "handbook:") || !strings.Contains(s.handbookKeyLine(120), "/ search") {
+		t.Errorf("status = %q; shortcuts = %q", s.handbookStatusLine(120), s.handbookKeyLine(120))
 	}
 	if line := s.handbookStatusLine(20); len([]rune(line)) > 20 {
 		t.Errorf("truncated status line = %q", line)
@@ -182,12 +256,57 @@ func TestHandbookPagerNavigationAndSearch(t *testing.T) {
 		t.Errorf("ctrl+c did not cancel search input")
 	}
 	// Close via q restores transcript scroll state.
-	s.handleRawKey(nil, 'q', 0, nil)
+	s.handleRawKey(context.Background(), 'q', 0, nil)
 	if s.handbookPager != nil {
 		t.Fatal("q did not close pager")
 	}
 	if s.scroll != 7 || !s.followPaused {
 		t.Errorf("scroll not restored: scroll=%d followPaused=%v", s.scroll, s.followPaused)
+	}
+}
+
+func TestHandbookPagerRegularModeMouseAndMatchCycle(t *testing.T) {
+	// Regular mode must not enter the invisible modal pager.
+	s := setupTestSession(t)
+	s.rawMode = true
+	s.regularMode = true
+	out := s.handleHandbookCommand([]string{"overview"})
+	if s.handbookPager != nil || !strings.Contains(out, "# ") {
+		t.Fatalf("regular mode /handbook pager=%v out=%q", s.handbookPager != nil, out[:minInt(60, len(out))])
+	}
+	// Pager mouse wheel scrolls the pager, not the transcript.
+	s = openTestHandbook(t, "redaction")
+	p := s.handbookPager
+	before := p.offset
+	s.handleMouse(0x40, 10, 5, true, nil) // wheel up
+	if p.offset >= before && before > 0 {
+		t.Errorf("wheel up did not decrease pager offset: %d -> %d", before, p.offset)
+	}
+	pos := p.offset
+	s.handleMouse(0x41, 10, 5, true, nil) // wheel down
+	if p.offset <= pos {
+		t.Errorf("wheel down did not increase pager offset: %d -> %d", pos, p.offset)
+	}
+	if s.scroll != 7 {
+		t.Errorf("mouse wheel changed hidden transcript scroll: %d", s.scroll)
+	}
+	// Cycling matches with n/N visits every match without repeating the last.
+	p.content = "alpha redaction beta\n\nredaction redaction\n\nend redaction"
+	p.width = 0
+	p.query = "redaction"
+	p.jumpFirst = true
+	s.ensureHandbookLines(78)
+	if len(p.matches) < 2 {
+		t.Fatalf("expected multiple matches, got %v", p.matches)
+	}
+	start := p.matchIdx
+	s.handleHandbookRawByte('n')
+	if p.matchIdx == start {
+		t.Errorf("n repeated current match %d/%d", start, len(p.matches))
+	}
+	s.handleHandbookRawByte('N')
+	if p.matchIdx != start {
+		t.Errorf("N did not return to %d: got %d", start, p.matchIdx)
 	}
 }
 

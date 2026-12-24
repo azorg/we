@@ -56,6 +56,6 @@ tags: [we, возможности, обзор, отличия, overview]
 
 - `cli`, `tui`, `config`, `models` — как работать и настраивать.
 - `permissions`, `redaction`, `sessions`, `subagents`, `tools` — понятия.
-- `mcp`, `extensions`, `api`, `index` — расширение и интеграции.
+- `mcp`, `extensions-guide`, `api`, `index` — расширение и интеграции.
 - `troubleshooting` — диагностика и частые проблемы.
 - `terms` — словарь терминов и понимаемые разговорные формы.

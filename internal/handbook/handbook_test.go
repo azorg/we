@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestLanguagesAndLangNormalization(t *testing.T) {
@@ -74,6 +75,18 @@ func TestTopicsListAndShow(t *testing.T) {
 		}
 		if content, ok := Show(lang, "manual"); !ok || len(content) < 1000 {
 			t.Errorf("%s Show(manual) = ok %v len %d", lang, ok, len(content))
+		}
+		if content, ok := Show(lang, "extensions"); !ok || !strings.Contains(content, "manifest") && !strings.Contains(content, "манифест") {
+			t.Errorf("%s Show(extensions) does not return the full extensions manual", lang)
+		}
+		if content, ok := Show(lang, "extensions-guide"); !ok || !strings.Contains(content, "manifest") && !strings.Contains(content, "манифест") {
+			t.Errorf("%s Show(extensions-guide) does not return the compact topic", lang)
+		}
+		if full, okFull := Show(lang, "extensions"); okFull {
+			topic, _ := Show(lang, "extensions-guide")
+			if full == topic {
+				t.Errorf("%s extensions and extensions-guide must be distinct", lang)
+			}
 		}
 		if content, ok := Show(lang, "man"); !ok || !strings.Contains(content, "we") {
 			t.Errorf("%s Show(man) = ok %v content %q", lang, ok, content)
@@ -219,6 +232,18 @@ func TestSectionAndSectionText(t *testing.T) {
 	}
 }
 
+func TestFullPublicHandbook(t *testing.T) {
+	for _, lang := range Languages() {
+		full := Full(lang, "test")
+		for _, page := range ManPages(lang) {
+			body, ok := ManContent(lang, page)
+			if !ok || body == "" || !strings.Contains(full, body) {
+				t.Errorf("%s: missing page %s", lang, page)
+			}
+		}
+	}
+}
+
 func TestFullExportAndPlainText(t *testing.T) {
 	full := Full("ru", "0.0.1+abc1234")
 	if !strings.HasPrefix(full, "# We Extend") || !strings.Contains(full, "0.0.1+abc1234") || !strings.Contains(full, "Содержание") {
@@ -275,6 +300,10 @@ func TestUnexportedHelpers(t *testing.T) {
 	}
 	if lines := matchLines("hello", []string{"none"}, 2); lines != nil {
 		t.Errorf("matchLines no match = %v", lines)
+	}
+	long := "match " + strings.Repeat("я", 200)
+	if lines := matchLines(long, []string{"match"}, 1); len(lines) != 1 || !utf8.ValidString(lines[0]) || !strings.HasSuffix(lines[0], "…") {
+		t.Errorf("matchLines long rune split = %q", lines)
 	}
 	if !containsAny("abc", []string{"x", "bc"}) || containsAny("abc", []string{"", "z"}) {
 		t.Errorf("containsAny mismatch")

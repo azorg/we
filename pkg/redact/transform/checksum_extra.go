@@ -42,7 +42,7 @@ func ValidVINFormat(s string) bool {
 	}
 	for i := 0; i < len(s); i++ {
 		c := s[i]
-		if !((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z')) {
+		if (c < '0' || c > '9') && (c < 'A' || c > 'Z') {
 			// Allow lowercase input; normalization is done by the caller.
 			c = byte(strings.ToUpper(string(c))[0])
 		}

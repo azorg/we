@@ -489,12 +489,6 @@ func extractManifestFields(root string) ([][2]string, error) {
 	return out, nil
 }
 
-// luaAPI describes one extracted Lua API symbol.
-type luaAPI struct {
-	// name is the callable name (we.net.request or registerTool).
-	name string
-}
-
 // luaTableModule maps a Go table variable to its we module name.
 func luaTableModule(v string) string {
 	switch v {
@@ -516,9 +510,7 @@ func extractLuaAPI(root string) ([]string, error) {
 		return nil, err
 	}
 	var syms []string
-	for _, g := range extractMatch(regexp.MustCompile(`L\.SetGlobal\("([A-Za-z0-9_]+)"`), text) {
-		syms = append(syms, g)
-	}
+	syms = append(syms, extractMatch(regexp.MustCompile(`L\.SetGlobal\("([A-Za-z0-9_]+)"`), text)...)
 	reBlock := regexp.MustCompile(`(?s)setLuaFields\((\w+),\s*map\[string\]lua\.LValue\{(.*?)\n\t\}\)`)
 	reKey := regexp.MustCompile(`"([A-Za-z0-9_]+)":`)
 	for _, m := range reBlock.FindAllStringSubmatch(text, -1) {
@@ -650,8 +642,8 @@ func renderAPI(root, lang string) (genTopic, error) {
 	fmt.Fprintf(&b, "---\nid: reference-api\ntitle: %s\nsummary: %s\ntags: [api, lua, go, python, mcp, расширения, reference]\n---\n\n", title, summary)
 	fmt.Fprintf(&b, "# %s\n\n", title)
 	fmt.Fprintf(&b, "%s\n\n", langText(lang,
-		"Однострочные сигнатуры с кратким описанием; полные параметры и примеры — в теме `extensions` и полном руководстве `extensions`.",
-		"One-line signatures with short descriptions; full parameters and examples are in topic `extensions` and the full `extensions` manual."))
+		"Однострочные сигнатуры с кратким описанием; полные параметры и примеры — в теме `extensions-guide` и полном руководстве `extensions`.",
+		"One-line signatures with short descriptions; full parameters and examples are in topic `extensions-guide` and the full `extensions` manual."))
 	b.WriteString("## " + langText(lang, "Lua API (основное)", "Lua API (main)") + "\n\n")
 	listed := map[string]bool{}
 	for _, c := range apiCurated {
@@ -796,7 +788,7 @@ func desiredFiles(root string, gd *glossaryData) (map[string]string, []string, e
 		// doc/handbook/<lang>/<name>
 		if len(parts) == 4 && parts[0] == "doc" && parts[1] == "handbook" {
 			lang, name := parts[2], parts[3]
-			out["internal/handbook/content/"+lang+"/topics/"+strings.TrimSuffix(name, ".md")+".txt"] = content
+			out["internal/handbook/content/"+lang+"/topics/"+strings.TrimSuffix(name, ".md")+".txt"] = publicCopy(content, lang)
 		}
 	}
 	for _, lang := range []string{"ru", "en"} {
@@ -806,7 +798,7 @@ func desiredFiles(root string, gd *glossaryData) (map[string]string, []string, e
 			if err != nil {
 				return nil, nil, err
 			}
-			out["internal/handbook/content/"+lang+"/docs/"+spec.id+".txt"] = data
+			out["internal/handbook/content/"+lang+"/docs/"+spec.id+".txt"] = publicCopy(data, lang)
 		}
 	}
 	manFiles, _ := filepath.Glob(filepath.Join(root, "doc", "man", "*.1"))
@@ -816,7 +808,11 @@ func desiredFiles(root string, gd *glossaryData) (map[string]string, []string, e
 		if err != nil {
 			return nil, nil, err
 		}
-		out["internal/handbook/content/man/"+filepath.Base(path)] = string(data)
+		lang := "en"
+		if strings.HasSuffix(path, ".ru.1") {
+			lang = "ru"
+		}
+		out["internal/handbook/content/man/"+filepath.Base(path)] = publicCopy(string(data), lang)
 	}
 	// Alias table.
 	var ab strings.Builder
@@ -903,6 +899,9 @@ func validate(root string, gd *glossaryData, files map[string]string) []string {
 	headings := map[string][]string{}
 	lines := map[string]int{}
 	for rel, content := range files {
+		if strings.HasPrefix(rel, "internal/handbook/content/") && (internalPath.MatchString(content) || agentLink.MatchString(content)) {
+			problems = append(problems, "internal reference: "+rel)
+		}
 		if !strings.HasPrefix(rel, "doc/handbook/") || !strings.HasSuffix(rel, ".md") {
 			continue
 		}
@@ -996,7 +995,7 @@ func validate(root string, gd *glossaryData, files map[string]string) []string {
 		}
 	}
 	// Required topic ids.
-	for _, id := range []string{"overview", "cli", "tui", "config", "models", "permissions", "redaction", "sessions", "subagents", "tools", "mcp", "extensions", "api", "index", "troubleshooting", "terms", "reference-cli", "reference-tui", "reference-config", "reference-tools", "reference-api"} {
+	for _, id := range []string{"overview", "cli", "tui", "config", "models", "permissions", "redaction", "sessions", "subagents", "tools", "mcp", "extensions-guide", "api", "index", "troubleshooting", "terms", "reference-cli", "reference-tui", "reference-config", "reference-tools", "reference-api"} {
 		if !ids[id] {
 			problems = append(problems, "missing required topic id: "+id)
 		}
@@ -1032,12 +1031,12 @@ func main() {
 func run(root string, check bool, stdout, stderr io.Writer) int {
 	gd, err := parseGlossary(root)
 	if err != nil {
-		fmt.Fprintln(stderr, "handbook:", err)
+		writeln(stderr, "handbook:", err)
 		return 2
 	}
 	files, problems, err := desiredFiles(root, gd)
 	if err != nil {
-		fmt.Fprintln(stderr, "handbook:", err)
+		writeln(stderr, "handbook:", err)
 		return 2
 	}
 	problems = append(problems, validate(root, gd, files)...)
@@ -1087,28 +1086,31 @@ func run(root string, check bool, stdout, stderr io.Writer) int {
 		if len(problems) > 0 {
 			sort.Strings(problems)
 			for _, p := range problems {
-				fmt.Fprintln(stderr, "handbook-check:", p)
+				writeln(stderr, "handbook-check:", p)
 			}
-			fmt.Fprintf(stderr, "handbook-check: FAIL (findings=%d)\n", len(problems))
+			writef(stderr, "handbook-check: FAIL (findings=%d)\n", len(problems))
 			return 1
 		}
-		fmt.Fprintln(stdout, "handbook-check: ok")
+		writeln(stdout, "handbook-check: ok")
 		return 0
 	}
 	if len(problems) > 0 {
 		for _, p := range problems {
-			fmt.Fprintln(stderr, "handbook:", p)
+			writeln(stderr, "handbook:", p)
 		}
 	}
 	// Write generated files.
 	for rel, content := range files {
+		if strings.HasPrefix(rel, "doc/handbook/") && !generatedTopicNames[filepath.Base(rel)] {
+			continue
+		}
 		full := filepath.Join(root, filepath.FromSlash(rel))
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
-			fmt.Fprintln(stderr, "handbook:", err)
+			writeln(stderr, "handbook:", err)
 			return 2
 		}
 		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
-			fmt.Fprintln(stderr, "handbook:", err)
+			writeln(stderr, "handbook:", err)
 			return 2
 		}
 	}
@@ -1133,11 +1135,25 @@ func run(root string, check bool, stdout, stderr io.Writer) int {
 		_ = os.Remove(path)
 	}
 	if err := os.WriteFile(filepath.Join(root, "internal", "handbook", "content_gen.go"), []byte(contentGenSource), 0o644); err != nil {
-		fmt.Fprintln(stderr, "handbook:", err)
+		writeln(stderr, "handbook:", err)
 		return 2
 	}
-	fmt.Fprintf(stdout, "handbook: %d file(s) generated\n", len(files))
+	writef(stdout, "handbook: %d file(s) generated\n", len(files))
 	return 0
 }
 
 // EOF: "main.go"
+
+// writef writes formatted output ignoring a closed-pipe error defensively.
+func writef(w io.Writer, format string, args ...any) {
+	if _, err := fmt.Fprintf(w, format, args...); err != nil {
+		return
+	}
+}
+
+// writeln writes a line ignoring a closed-pipe error defensively.
+func writeln(w io.Writer, args ...any) {
+	if _, err := fmt.Fprintln(w, args...); err != nil {
+		return
+	}
+}

@@ -84,44 +84,44 @@ const helpDescription = "redact is a local reversible text and Markdown redactio
 // printHelp renders short or full help for an optional command name.
 func printHelp(w io.Writer, command, mode string) {
 	if mode == "short" {
-		fmt.Fprintf(w, "redact %s\n\nUsage:\n  %s\n\nFlags:\n", version.BuildInfo(), helpShortUsage)
+		writef(w, "redact %s\n\nUsage:\n  %s\n\nFlags:\n", version.BuildInfo(), helpShortUsage)
 		for _, opt := range commonHelpOptions {
-			fmt.Fprintf(w, "  %-28s %s\n", opt.Syntax, opt.Desc)
+			writef(w, "  %-28s %s\n", opt.Syntax, opt.Desc)
 		}
 		return
 	}
-	fmt.Fprintf(w, "redact %s\n\n", version.BuildInfo())
+	writef(w, "redact %s\n\n", version.BuildInfo())
 	for _, line := range markdown.Wrap(helpDescription, 100) {
-		fmt.Fprintln(w, line)
+		writeln(w, line)
 	}
-	fmt.Fprintf(w, "\nUsage:\n  %s\n", helpLongUsage)
+	writef(w, "\nUsage:\n  %s\n", helpLongUsage)
 	if command != "" {
-		fmt.Fprintf(w, "  redact %s [options] [file...]\n", command)
+		writef(w, "  redact %s [options] [file...]\n", command)
 	}
-	fmt.Fprintln(w, "\nCommands:")
+	writeln(w, "\nCommands:")
 	for _, cmd := range [][2]string{
 		{"mask", "forward transformation (default when no mode is given)"},
 		{"restore", "inverse transformation using the dictionary"},
 		{"help [COMMAND]", "show full help (or help for a command)"},
 		{"version", "print version and build metadata"},
 	} {
-		fmt.Fprintf(w, "  %-14s %s\n", cmd[0], cmd[1])
+		writef(w, "  %-14s %s\n", cmd[0], cmd[1])
 	}
-	fmt.Fprintln(w, "\nEnvironment:")
+	writeln(w, "\nEnvironment:")
 	for _, env := range helpEnv {
-		fmt.Fprintf(w, "  %-20s %s\n", env[0], env[1])
+		writef(w, "  %-20s %s\n", env[0], env[1])
 	}
-	fmt.Fprintln(w, "\nFlags:")
+	writeln(w, "\nFlags:")
 	for _, opt := range commonHelpOptions {
-		fmt.Fprintf(w, "  %-28s %s\n", opt.Syntax, opt.Desc)
+		writef(w, "  %-28s %s\n", opt.Syntax, opt.Desc)
 	}
-	fmt.Fprintln(w, "\nExamples:")
+	writeln(w, "\nExamples:")
 	for _, ex := range helpExamples {
 		for _, line := range markdown.Wrap(ex, 100) {
-			fmt.Fprintf(w, "  %s\n", line)
+			writef(w, "  %s\n", line)
 		}
 	}
-	fmt.Fprintln(w, "\nRendering is opt-in: use --render; without it output is not rendered.")
+	writeln(w, "\nRendering is opt-in: use --render; without it output is not rendered.")
 }
 
 // helpCommandKnown reports whether name is a documented help command.
@@ -134,3 +134,17 @@ func helpCommandKnown(name string) bool {
 }
 
 // EOF: "help.go"
+
+// writef writes formatted output ignoring a closed-pipe error defensively.
+func writef(w io.Writer, format string, args ...any) {
+	if _, err := fmt.Fprintf(w, format, args...); err != nil {
+		return
+	}
+}
+
+// writeln writes a line ignoring a closed-pipe error defensively.
+func writeln(w io.Writer, args ...any) {
+	if _, err := fmt.Fprintln(w, args...); err != nil {
+		return
+	}
+}

@@ -1,5 +1,5 @@
 ---
-id: extensions
+id: extensions-guide
 title: Extensions: types, manifest, installation and examples
 summary: prompt, skill, MCP, Go, Lua, Python; manifest, permissions, packaging, commands
 tags: [extensions, manifest, skill, prompt, Lua, Go, Python, we-pack]
@@ -47,15 +47,21 @@ manual.
 ## Management commands
 
 ```bash
-we ext new --runtime lua --name hello ./hello
+we ext new --runtime lua --dir . hello
 we ext lint ./hello
 we ext test ./hello
 we ext pack ./hello
-we ext install ./hello.we-pack
+```
+
+Review the package with `we ext install ./hello-0.1.0.we-pack`.
+This does not install it and returns exit code 2. After reviewing:
+
+```bash
+we ext install --yes ./hello-0.1.0.we-pack
 we ext list
 we ext enable hello
 we ext disable hello
-we ext uninstall hello
+we ext uninstall hello --yes
 ```
 
 - Packaging/sharing: `.we-pack` (archive + manifest + SHA-256).

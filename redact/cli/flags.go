@@ -358,9 +358,7 @@ func parseArgs(args []string) (options, error) {
 				switch short {
 				case 'o', 'd', 'w', 'C':
 					v := arg[2:]
-					if strings.HasPrefix(v, "=") {
-						v = v[1:]
-					}
+					v = strings.TrimPrefix(v, "=")
 					if v == "" {
 						if i+1 >= len(args) {
 							return opts, fmt.Errorf("option -%c requires a value", short)

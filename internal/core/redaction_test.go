@@ -26,6 +26,24 @@ func (c *captureClient) Messages(_ context.Context, req llm.Request) (*llm.Respo
 	return c.next(len(c.reqs), req), nil
 }
 
+func TestRedactionPreservesJSONNumbers(t *testing.T) {
+	e := redact.NewDefault()
+	const input = `{"count":9007199254740993,"items":[1e999,"text"]}`
+	const masked = `{"count":9007199254740993,"items":[1e999,"replacement"]}`
+	if got := mapJSONStringValues(json.RawMessage(input), func(s string) string {
+		if s == "text" {
+			return "replacement"
+		}
+		return s
+	}); string(got) != masked {
+		t.Errorf("mask JSON = %s; want %s", got, masked)
+	}
+	const numeric = `{"count":9007199254740993}`
+	if got := unmaskJSON(e, json.RawMessage(numeric)); string(got) != numeric {
+		t.Errorf("unmask JSON = %s; want %s", got, numeric)
+	}
+}
+
 func TestRun_RedactionAtModelBoundaryAndDecodeOnReceive(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "note.txt"), []byte("my email is alice@example.com\n"), 0o644); err != nil {

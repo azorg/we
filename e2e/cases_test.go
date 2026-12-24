@@ -750,8 +750,8 @@ func case015(r *runner) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	out := filepath.Join(e2eOutDir, "E2E-015-tui")
-	if err := os.RemoveAll(out); err != nil {
+	out, err := os.MkdirTemp(e2eOutDir, "E2E-015-tui-")
+	if err != nil {
 		return "", err
 	}
 	args := []string{script, "--bin", r.bin, "--out", out, "--no-compare-pi"}

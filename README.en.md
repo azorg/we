@@ -71,6 +71,9 @@ mission is to feed generalized lessons and improvements back into
   model selection `/model`; help `-h`/`--h` and `-help`/`--help`/`help`;
   RU/EN man pages.
 - Sessions: JSONL (`--session`, `-c/--continue`, `--no-session`).
+- Handbook: embedded bilingual `we handbook` (offline, zero-config): topics,
+  CLI/TUI/configuration/API reference, terms glossary and full RU/EN manuals;
+  `we handbook`, `/handbook` (pager) and the `handbook` tool on model request.
 
 ## Build and test requirements
 

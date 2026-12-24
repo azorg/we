@@ -22,12 +22,14 @@ API рантаймов, вызовы возможностей, события, �
 ## Быстрый старт
 
 ```bash
-we ext new --runtime lua mytool
-we ext lint mytool
-we ext test mytool
-we ext invoke mytool mytool_echo '{"text":"hi"}'
-we ext list
+we ext new --runtime lua --dir . mytool
+we ext lint ./mytool
+we ext test ./mytool
+we ext invoke ./mytool mytool_echo '{"text":"hi"}'
 ```
+
+`ext test` проверяет загрузку и регистрацию расширения, а `ext invoke` —
+вызов инструмента. Эти команды принимают путь к каталогу.
 
 Расширения, созданные `we ext new`, по умолчанию находятся в
 `~/.we/ext/<name>` и включены, если не отключены в `~/.we/extensions.yaml`.

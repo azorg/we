@@ -2966,9 +2966,9 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session_name, key="Enter")
             tmux.wait_until(
                 session_name,
-                lambda ls: any("1 main |" in l for l in ls),
+                lambda ls: any("1 main | 2 s1 helper" in l and "3 s2 reviewer" in l for l in ls),
                 10,
-                "subagent tab bar for picker check",
+                "both subagent tabs visible before opening the picker",
             )
 
         def picker_rows(lines, hint):
@@ -6866,6 +6866,14 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 "handbook pager search status",
             )
             check(all(visible_len(l) <= 80 for l in lines), "UI-096 search layout wider than 80")
+            check(len(lines) == 24 and lines[22].startswith("handbook:") and lines[23].endswith("q close"),
+                  "UI-096 status and shortcuts must occupy separate rows")
+            ansi = tmux.capture(session, ansi=True)
+            for key in ("/", "n", "N", "g", "G", "q"):
+                check(f"\x1b[1m{key}\x1b[0m" in ansi[23], f"UI-096 shortcut {key} is not bold")
+            check(any(re.search(r"\x1b\[(?:\d+;)*7(?:;\d+)*msurrogate", line, re.I) for line in ansi[:22]),
+                  "UI-096 match does not start with reverse video")
+            save_artifact("UI-096-search", session)
             tmux.send(session, text="n")
             tmux.send(session, text="N")
             tmux.send(session, key="PageDown")

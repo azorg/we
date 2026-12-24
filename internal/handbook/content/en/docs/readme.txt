@@ -30,15 +30,10 @@ Python — by stages), and RU/EN documentation.
 
 - Features: [`FEATURES.md`](FEATURES.md) ([PDF](FEATURES.pdf))
 - Concept: [`IDEA.md`](IDEA.md) ([PDF](IDEA.pdf))
-- Specification: [`doc/SPEC/README.md`](doc/SPEC/README.md)
-- Glossary: [`doc/GLOSSARY.md`](doc/GLOSSARY.md)
 - FAQ: [`FAQ.md`](FAQ.md)
 - Roadmap and history: [`ROADMAP.md`](ROADMAP.md)
 - Operating manual: [`doc/manual/manual.en.md`](doc/manual/manual.en.md)
 - Man pages: [`doc/man/we.1`](doc/man/we.1), [`doc/man/we.ru.1`](doc/man/we.ru.1)
-- State: [`doc/ai/STATE.md`](doc/ai/STATE.md)
-- Agent rules: [`AGENTS.md`](AGENTS.md)
-- Coding standard: [`doc/CODING-STANDARD.md`](doc/CODING-STANDARD.md)
 - Русский: [`README.md`](README.md)
 - License: [`LICENSE`](LICENSE) (MIT)
 
@@ -71,6 +66,9 @@ mission is to feed generalized lessons and improvements back into
   model selection `/model`; help `-h`/`--h` and `-help`/`--help`/`help`;
   RU/EN man pages.
 - Sessions: JSONL (`--session`, `-c/--continue`, `--no-session`).
+- Handbook: embedded bilingual `we handbook` (offline, zero-config): topics,
+  CLI/TUI/configuration/API reference, terms glossary and full RU/EN manuals;
+  `we handbook`, `/handbook` (pager) and the `handbook` tool on model request.
 
 ## Build and test requirements
 

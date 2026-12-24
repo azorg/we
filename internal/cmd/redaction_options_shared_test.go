@@ -5,6 +5,7 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/azorg/we/internal/config"
@@ -32,6 +33,30 @@ func TestRedactionOptionsSharedMapping(t *testing.T) {
 	opts = redactionOptionsForWorkspace(cfg, ws)
 	if opts.Workspace != ws || opts.Policy != redact.PolicyAsk {
 		t.Fatalf("workspace options mismatch: workspace=%q policy=%q", opts.Workspace, opts.Policy)
+	}
+}
+
+func TestStartupRejectsMissingRedactionLibrary(t *testing.T) {
+	for _, subcommand := range []string{"run", "tui"} {
+		t.Run(subcommand, func(t *testing.T) {
+			dir := t.TempDir()
+			t.Setenv("WE_AGENT_DIR", dir)
+			cfg := config.Default()
+			t.Setenv("WE_PROVIDER", "anthropic-messages")
+			t.Setenv("WE_MODEL", "offline-test")
+			cfg.Redaction.Libraries = []string{filepath.Join(dir, "missing-library.yaml")}
+			if err := config.SaveSettings(config.DefaultPath(dir), cfg, true); err != nil {
+				t.Fatal(err)
+			}
+			args := []string{subcommand, "--offline"}
+			if subcommand == "run" {
+				args = append(args, "--preview-request", "hello")
+			}
+			code, out, stderr := runMain(t, args...)
+			if code != 1 || !strings.Contains(stderr, "redaction configuration:") || out != "" {
+				t.Fatalf("startup: code=%d, stdout bytes=%d, stderr=%q; want redaction configuration error", code, len(out), stderr)
+			}
+		})
 	}
 }
 

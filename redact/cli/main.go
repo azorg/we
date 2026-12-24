@@ -45,7 +45,7 @@ func Main(args []string, streams IO) int {
 	cliArgs, logArgs := extractLogArgs(argv)
 	logger, logErr := newLogger(logArgs, streams)
 	if logErr != nil {
-		fmt.Fprintf(streams.Stderr, "redact: %v\n", logErr)
+		writef(streams.Stderr, "redact: %v\n", logErr)
 		return 2
 	}
 	opts, err := parseArgs(cliArgs)
@@ -75,7 +75,7 @@ func Main(args []string, streams IO) int {
 		return 0
 	}
 	if opts.mode == "version" {
-		fmt.Fprintf(streams.Stdout, "redact %s\n", version.BuildInfo())
+		writef(streams.Stdout, "redact %s\n", version.BuildInfo())
 		return 0
 	}
 	if opts.dictionary == "" {

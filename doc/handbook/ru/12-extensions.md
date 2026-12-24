@@ -1,5 +1,5 @@
 ---
-id: extensions
+id: extensions-guide
 title: Расширения: типы, манифест, установка и примеры
 summary: prompt, skill, MCP, Go, Lua, Python; манифест, права, упаковка, команды
 tags: [расширения, манифест, skill, prompt, Lua, Go, Python, we-pack]
@@ -47,15 +47,21 @@ provides:
 ## Команды управления
 
 ```bash
-we ext new --runtime lua --name hello ./hello
+we ext new --runtime lua --dir . hello
 we ext lint ./hello
 we ext test ./hello
 we ext pack ./hello
-we ext install ./hello.we-pack
+```
+
+Просмотрите сведения командой `we ext install ./hello-0.1.0.we-pack`.
+Она не устанавливает пакет и возвращает код 2. Если всё в порядке:
+
+```bash
+we ext install --yes ./hello-0.1.0.we-pack
 we ext list
 we ext enable hello
 we ext disable hello
-we ext uninstall hello
+we ext uninstall hello --yes
 ```
 
 - Упаковка/обмен: `.we-pack` (архив + манифест + SHA-256).

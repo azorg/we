@@ -3,6 +3,7 @@
 package core
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -327,7 +328,9 @@ func mapJSONStringValues(raw json.RawMessage, fn func(string) string) json.RawMe
 		return raw
 	}
 	var value any
-	if err := json.Unmarshal(raw, &value); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if !json.Valid(raw) || dec.Decode(&value) != nil {
 		return json.RawMessage(fn(string(raw)))
 	}
 	value = mapJSONStrings(value, fn)

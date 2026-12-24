@@ -5,9 +5,10 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/azorg/we/internal/handbook"
-	"github.com/azorg/we/pkg/markdown"
 	"github.com/azorg/we/pkg/textwidth"
 )
 
@@ -101,7 +102,7 @@ func (s *session) completeHandbookArg(prior []string, prefix string) []completio
 // modes.
 func (s *session) handleHandbookCommand(args []string) string {
 	lang := s.handbookLang()
-	if !s.rawMode {
+	if !s.rawMode || s.regularMode {
 		return s.handbookText(args, lang)
 	}
 	if msg := s.openHandbookPager(args, lang); msg != "" {
@@ -280,13 +281,11 @@ func (s *session) ensureHandbookLines(width int) {
 	p.lines = make([]string, 0, len(rendered))
 	p.plain = make([]string, 0, len(rendered))
 	for _, line := range rendered {
-		plain := strings.TrimSpace(textwidth.StripANSI(line))
-		p.plain = append(p.plain, plain)
-		if line == "" {
-			p.lines = append(p.lines, "")
-		} else {
-			p.lines = append(p.lines, " "+line)
+		if line != "" {
+			line = " " + line
 		}
+		p.lines = append(p.lines, line)
+		p.plain = append(p.plain, textwidth.StripANSI(line))
 	}
 	p.recomputeMatches()
 	if p.jumpFirst {
@@ -359,28 +358,14 @@ func (s *session) findHandbookMatch(forward bool) {
 		return
 	}
 	p.message = ""
-	if forward {
-		for i, line := range p.matches {
-			if line >= p.offset+p.visible || line > p.offset {
-				if line > p.offset {
-					p.matchIdx = i
-					p.offset = line
-					s.clampHandbookOffset()
-					return
-				}
-			}
-		}
-		p.matchIdx = 0
-		p.offset = p.matches[0]
-		s.clampHandbookOffset()
-		return
+	idx := p.matchIdx
+	if idx < 0 || idx >= len(p.matches) {
+		idx = 0
 	}
-	idx := len(p.matches) - 1
-	for i := len(p.matches) - 1; i >= 0; i-- {
-		if p.matches[i] < p.offset {
-			idx = i
-			break
-		}
+	if forward {
+		idx = (idx + 1) % len(p.matches)
+	} else {
+		idx = (idx - 1 + len(p.matches)) % len(p.matches)
 	}
 	p.matchIdx = idx
 	p.offset = p.matches[idx]
@@ -560,32 +545,102 @@ func (s *session) handbookStatusLine(cols int) string {
 	if len(p.lines) > 0 {
 		pos = p.offset + 1
 	}
-	var b strings.Builder
-	fmt.Fprintf(&b, "handbook: %s  %d/%d", p.title, pos, len(p.lines))
+	const label = "handbook:"
+	suffix := fmt.Sprintf("  %d/%d", pos, len(p.lines))
+	if p.query != "" {
+		cur := 0
+		if len(p.matches) > 0 {
+			cur = p.matchIdx + 1
+		}
+		suffix += fmt.Sprintf("  /%s (%d/%d)", p.query, cur, len(p.matches))
+	}
+	if p.message != "" {
+		suffix += "  [" + p.message + "]"
+	}
+	title := " " + p.title
+	if cols > 0 {
+		if room := cols - len(label) - textwidth.Width(suffix); room > 0 {
+			title = textwidth.Truncate(title, room)
+		} else {
+			title = ""
+		}
+	}
+	return textwidth.Truncate(label+title+suffix, cols)
+}
+
+// handbookKeyLine renders the search prompt or the pager shortcuts.
+func (s *session) handbookKeyLine(cols int) string {
+	p := s.handbookPager
 	if p.searching {
 		marker := "/"
 		if p.reverse {
 			marker = "?"
 		}
-		fmt.Fprintf(&b, "  %s%s_", marker, p.input)
-	} else {
-		if p.query != "" {
-			cur := 0
-			if len(p.matches) > 0 {
-				cur = p.matchIdx + 1
+		return textwidth.Truncate(marker+p.input+"_", cols)
+	}
+	key := func(k string) string { return Paint(k, "1", s.colors) }
+	line := key("/") + " search  " + key("n") + "/" + key("N") + " next/prev  " +
+		"j/k Space/b  " + key("g") + "/" + key("G") + "  " + key("q") + " close"
+	if cols > 0 && textwidth.Width(line) > cols {
+		line = key("/") + " search  " + key("n") + "/" + key("N") + "  " +
+			key("g") + "/" + key("G") + "  " + key("q") + " close"
+		if textwidth.Width(line) > cols {
+			line = key("/") + " " + key("n") + "/" + key("N") + " " + key("g") + "/" + key("G") + " " + key("q")
+		}
+	}
+	return textwidth.Truncate(line, cols)
+}
+
+// highlightHandbookLine applies reverse video to each occurrence without
+// replacing any of the Markdown renderer's styles. Search offsets are bytes
+// in the lowercased visible text, not offsets in the styled UTF-8 line.
+func highlightHandbookLine(line, plain, query string) string {
+	lower := strings.ToLower(plain)
+	start := strings.Index(lower, query)
+	if start < 0 {
+		return line
+	}
+	end := start + len(query)
+	var b strings.Builder
+	pos := 0
+	highlight := false
+	stop := func() {
+		if highlight {
+			b.WriteString("\x1b[27m")
+			highlight = false
+		}
+	}
+	for i := 0; i < len(line); {
+		if n := textwidth.EscapeLen(line, i); n > 0 {
+			stop()
+			b.WriteString(line[i : i+n])
+			i += n
+			continue
+		}
+		if start >= 0 && pos == end {
+			next := strings.Index(lower[end:], query)
+			if next < 0 {
+				start = -1
+			} else {
+				start = end + next
+				end = start + len(query)
 			}
-			fmt.Fprintf(&b, "  /%s (%d/%d)", p.query, cur, len(p.matches))
 		}
-		if p.message != "" {
-			fmt.Fprintf(&b, "  [%s]", p.message)
+		if start >= 0 && start <= pos && pos < end {
+			if !highlight {
+				b.WriteString("\x1b[7m")
+				highlight = true
+			}
+		} else {
+			stop()
 		}
-		b.WriteString("  /search  n/N next/prev  j/k Space/b  g/G  q close")
+		r, n := utf8.DecodeRuneInString(line[i:])
+		b.WriteString(line[i : i+n])
+		i += n
+		pos += utf8.RuneLen(unicode.ToLower(r))
 	}
-	line := b.String()
-	if cols > 0 && markdown.VisibleWidth(line) > cols {
-		line = markdown.Truncate(line, cols)
-	}
-	return line
+	stop()
+	return b.String()
 }
 
 // handbookPagerBuild returns rendered pager lines, groups and view rows for
@@ -596,27 +651,16 @@ func (s *session) handbookPagerBuild(width int) ([]string, []string, []viewRow) 
 		return nil, nil, nil
 	}
 	s.ensureHandbookLines(width)
-	lines := make([]string, len(p.lines))
-	views := make([]viewRow, len(p.lines))
-	curLine := -1
-	if len(p.matches) > 0 && p.matchIdx >= 0 && p.matchIdx < len(p.matches) {
-		curLine = p.matches[p.matchIdx]
-	}
-	matchSet := map[int]bool{}
-	for _, m := range p.matches {
-		matchSet[m] = true
-	}
-	q := strings.TrimSpace(p.query)
-	for i, line := range p.lines {
-		if q != "" && matchSet[i] {
-			if i == curLine {
-				line = Paint(line, s.theme.Prompt, s.colors)
-			} else {
-				line = Paint(line, s.theme.Warning, s.colors)
-			}
+	lines := append([]string(nil), p.lines...)
+	if s.colors {
+		q := strings.ToLower(strings.TrimSpace(p.query))
+		for _, i := range p.matches {
+			lines[i] = highlightHandbookLine(lines[i], p.plain[i], q)
 		}
-		lines[i] = line
-		views[i] = viewRow{text: p.plain[i], role: rolePlain}
+	}
+	views := make([]viewRow, len(p.lines))
+	for i := range lines {
+		views[i] = viewRow{text: strings.TrimSpace(p.plain[i]), role: rolePlain}
 		if views[i].text == "" {
 			views[i].text = " "
 		}

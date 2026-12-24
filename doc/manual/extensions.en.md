@@ -21,12 +21,14 @@ a separate process, a third-party server or a built-in tool is needed:
 ## Quick start
 
 ```bash
-we ext new --runtime lua mytool
-we ext lint mytool
-we ext test mytool
-we ext invoke mytool mytool_echo '{"text":"hi"}'
-we ext list
+we ext new --runtime lua --dir . mytool
+we ext lint ./mytool
+we ext test ./mytool
+we ext invoke ./mytool mytool_echo '{"text":"hi"}'
 ```
+
+`ext test` checks that the extension loads and registers; `ext invoke`
+checks the tool itself. These commands take a filesystem path.
 
 Extensions created by `we ext new` live in `~/.we/ext/<name>` by default and
 are enabled unless disabled in `~/.we/extensions.yaml`. Project extensions

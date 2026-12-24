@@ -91,6 +91,8 @@
 | ADR-0071 | [ADR-0071: redact CLI](../../../redact/doc/ai/adr/0071-redact-cli-subproject.md) | Подпроект `redact`: обратимый CLI-фильтр (mask/restore), рендер Markdown только по `--render`, YAML-словарь (JSON запасной, без шифрования), zero-config `we-embedded`, справка/man RU+EN, расширение шаблонов (страны, VIN/SERIAL, PKI, SSH, `login@host`), консервативность и тесты на широком корпусе документов | ПРИНЯТО (базовое ядро реализовано, план 0109) | D-217, план 0109, исследование `redact/doc/ai/research/0001` |
 | ADR-0072 | [0072-embedded-handbook.md](0072-embedded-handbook.md) | Встроенный двуязычный (RU/EN) справочник `we handbook`: компактный слой тем + сгенерированный референс из реестров + полные пользовательские руководства как есть (manual/extensions/FAQ/FEATURES/README/ROADMAP/man), команда CLI/TUI `/handbook` в транскрипт, экспорт markdown/txt, гейт `handbook-check`; внутренние нормативы не публикуются | ПРИНЯТО (проект, реализация — план 0111) | `D-224`, план 0111 |
 
+| ADR-0073 | [ADR-0073](0073-handbook-public-links.md) | Очистка внутренних ссылок при встраивании, уточнение ADR-0072 | ПРИНЯТО | D-229 |
+
 ## Правила
 
 1. Новый ADR — новый номер `NNNN`; принятый не переписывается, замена —

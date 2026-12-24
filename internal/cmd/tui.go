@@ -210,7 +210,11 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	roles := loadAgentRolesWithTrust(workDir, trustedProject)
 	noContext := noContextFiles || !trustedProject
-	engine := redact.New(redactionOptionsForWorkspace(cfg, workDir))
+	engine, err := redact.NewChecked(redactionOptionsForWorkspace(cfg, workDir))
+	if err != nil {
+		outWritef(streams.Stderr, "we tui: redaction configuration: %v\n", err)
+		return 1
+	}
 	logger := newStderrLogger(cfg, tuiLogWriter(streams.Stdout, streams.Stderr))
 	auditRec, auditErr := audit.Open(auditDirFor(agentDir))
 	if auditErr != nil {

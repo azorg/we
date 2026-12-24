@@ -4,11 +4,11 @@
 |---|---|
 | Версия | 0.0.1 |
 | Дата | 2026-12-24 |
-| Статус | презентация возможностей; норматив — `doc/SPEC/` |
+| Статус | презентация возможностей; норматив — `документация проекта` |
 | Лицензия | MIT |
 | Среда | Linux (любой современный дистрибутив); Windows — кросс-сборка + Wine smoke (SKIP без wine); macOS — только планы |
 | PDF | `FEATURES.pdf` (производный, отпечаток `FEATURES-SHA256`) |
-| Основание | `D-28`, `REQ-DOC-030`; `IDEA.md`, `doc/SPEC/` |
+| Основание | `D-28`, `REQ-DOC-030`; `IDEA.md`, `документация проекта` |
 
 > **Коротко.** `we` — лёгкий локальный ИИ-агент для терминала на Go:
 > один статический исполняемый файл, zero-config, конфигурация YAML с полным
@@ -308,7 +308,7 @@ JWT — три base64url-сегмента, а `Unmask` возвращает ис
   расширений, однострочные сигнатуры Lua/Go/Python API, `provides`) +
   полные руководства RU/EN как есть (manual, extensions,
   extension-user-guide, FAQ, FEATURES, README, ROADMAP, man); внутренние
-  нормативы (`doc/SPEC`, `doc/ai`) не встраиваются.
+  нормативы не встраиваются.
 - **CLI и TUI:** `we handbook` (список тем, тема, `search`,
   `manual|extensions|faq|features|readme|roadmap|man`, `full`/`all`,
   `export` в markdown/txt, `--lang ru|en`, `--json`); `/handbook` в TUI
@@ -328,7 +328,7 @@ JWT — три base64url-сегмента, а `Unmask` возвращает ис
   `pkg/ext`), темы — `doc/handbook/{ru,en}/`; `make handbook-check` в
   `make check` проверяет покрытие инвентаря пользовательской поверхности,
   свежесть, RU/EN parity, ссылки, бюджет объёма, отсутствие жаргонизмов
-  (термины по `doc/GLOSSARY.md`; единственное исключение — колонка
+  (термины по `документация проекта`; единственное исключение — колонка
   «понимаемые разговорные формы» генерируемой темы «Термины») и
   внутренних нормативов/секретов; поиск понимает жаргонизмы пользователя
   (`бинарь`, `конфиг` и др.) через алиасы из таблицы глоссария, ответы
@@ -388,7 +388,7 @@ JWT — три base64url-сегмента, а `Unmask` возвращает ис
 - Веб/GUI/desktop — вне замысла 0.0.1 (ядро UI-agnostic, `D-19`).
 - В 0.0.1 Linux `bwrap` изолирует Go/Python-расширения; ОС-песочница
   инструментов/Seatbelt/Windows, managed policy и расширенный LSP/IDE —
-  после 0.0.1 (см. `doc/SPEC/SPEC-I-open-issues.md`).
+  после 0.0.1 (см. `документация проекта`).
 
 ## 6. Доказательства и проверки
 
@@ -404,10 +404,7 @@ make docs             # релизные TXT/ODT/PDF + man RU/EN
 make features-pdf     # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES-SHA256)
 ```
 
-Ссылки: `IDEA.md`, `doc/SPEC/SPEC.md`, `doc/SPEC/SPEC-F-security.md`,
-`doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/ai/STATE.md`,
-`doc/ai/quality/DECISIONS.md` (`D-23`..`D-28`),
-`doc/ai/research/0003.*`, `doc/ai/research/0004.*`.
+Ссылки: `IDEA.md`.
 
 ## 7. Сравнение с другими агентами (веб-обзор, 2026-12-20)
 
@@ -418,7 +415,7 @@ make features-pdf     # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES
 > **Обозначения:** `да` — есть; `нет` — отсутствует; `частично` — есть с
 > оговоркой; `н/д` — нет подтверждённых публичных данных в этом обзоре.
 > Данные быстро меняются: это срез на дату, а не нормативное требование
-> (норматив — `doc/SPEC/`). Строка `we` — по состоянию 0.0.1.
+> (норматив — `документация проекта`). Строка `we` — по состоянию 0.0.1.
 
 ### 7.1. Открытый исходный код: идентификация и поставка
 
@@ -499,7 +496,7 @@ make features-pdf     # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES
 | jcode | 40+ провайдеров, OAuth | MCP, skills | swarm-режим | память | браузер-автоматизация | н/д | н/д |
 
 > Колонка «Встроенный индекс кода/документов»: `we`, pi, opencode, codewhale —
-> по `doc/ai/research/0021.we-idx-vs-analogs.md` (2026-12-22, разбор pi 1.10.0,
+> по `документация проекта` (2026-12-22, разбор pi 1.10.0,
 > opencode v2.2.7, codewhale 0.10.4; персистентного индекса символов/секций у
 > них нет); у Aider — «карта репозитория» из строки 7.2 (частично); `н/д` —
 > в этом обзоре не проверялось.
@@ -593,7 +590,7 @@ make features-pdf     # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES
   инструментом агента `idx` и stdio MCP-мостом `we idx mcp`; у
   pi/opencode/codewhale — только живой `grep`/`find`/`glob`
   (ripgrep/fd) и LSP-навигация, собственного индекса нет
-  (`doc/ai/research/0021.we-idx-vs-analogs.md`).
+  (`документация проекта`).
 - **Телеметрия отсутствует полностью:** у codewhale, Mistral Vibe,
   Octomind она включена по умолчанию, у Forge — включаемая, у pi —
   пакет контрактов `pi-telemetry`, у Nanocoder и Continue — заявлено
@@ -602,7 +599,7 @@ make features-pdf     # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES
   авторизацией — в таблицах 7.1–7.4 такой координаты нет ни у кого из
   рассмотренных.
 
-**Уступает (паритет — по этапам `doc/SPEC/`):**
+**Уступает (паритет — по этапам `документация проекта`):**
 
 - **Экосистема и зрелость:** у pi/opencode/codewhale/Claude Code —
   плагины/пакеты/маркетплейсы, сотни контрибьюторов; у `we` — 0.0.1.
@@ -640,7 +637,7 @@ make features-pdf     # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES
 ## 8. Справочно: сравнение цветовых тем `we`, pi и opencode (срез 2026-12-21)
 
 Раздел информативный (норматив — `REQ-TUI-004/016`). Источники: код `we`
-(`internal/tui/theme.go`, `palette.go`), `doc/SPEC/`; docs pi 1.10
+(`internal/tui/theme.go`, `palette.go`), `документация проекта`; docs pi 1.10
 (`themes.md`); документация opencode v2.2.7 (`docs/themes`).
 
 | Критерий | `we` | pi 1.10 | opencode v2.2 |

@@ -7,7 +7,7 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 
 # Extension API reference
 
-One-line signatures with short descriptions; full parameters and examples are in topic `extensions` and the full `extensions` manual.
+One-line signatures with short descriptions; full parameters and examples are in topic `extensions-guide` and the full `extensions` manual.
 
 ## Lua API (main)
 

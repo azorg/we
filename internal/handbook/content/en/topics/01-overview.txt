@@ -56,6 +56,6 @@ action parity, extensions and an embedded handbook.
 
 - `cli`, `tui`, `config`, `models` — usage and setup.
 - `permissions`, `redaction`, `sessions`, `subagents`, `tools` — concepts.
-- `mcp`, `extensions`, `api`, `index` — extensions and integrations.
+- `mcp`, `extensions-guide`, `api`, `index` — extensions and integrations.
 - `troubleshooting` — diagnostics and common problems.
 - `terms` — term glossary and understood colloquial forms.

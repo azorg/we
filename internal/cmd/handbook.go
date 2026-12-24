@@ -35,9 +35,6 @@ func handbookDefaultLang() string {
 	return handbook.ResolveLang(setting)
 }
 
-// handbookUsage is the short usage line for the handbook command.
-const handbookUsage = "usage: we handbook [<topic> | search <query> | manual|extensions|faq|features|readme|roadmap|man [section] | full|all | export [dir|file]] [--lang ru|en] [--format md|txt] [--json]"
-
 // Run implements App.
 func (handbookApp) Run(ctx context.Context, streams IO, args []string) int {
 	if handled, code := handleHierHelp(streams, "handbook", args); handled {
@@ -105,7 +102,7 @@ func (handbookApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		lang = norm
 	}
-	if len(pos) == 0 {
+	if len(pos) == 0 || (len(pos) == 1 && pos[0] == "list") {
 		entries := handbook.List(lang)
 		if jsonOut {
 			return writeHandbookJSON(streams, entries)
@@ -253,8 +250,5 @@ func handbookExport(streams IO, lang, format string, args []string) int {
 	outWriteln(streams.Stdout, target)
 	return 0
 }
-
-// handwrittenHelp ensures handbookUsage stays referenced for future edits.
-var _ = handbookUsage
 
 // EOF: "handbook.go"

@@ -110,7 +110,7 @@ const (
 ```
 
 <a name="CallResource"></a>
-## func [CallResource](<guard.go#L78-L103>)
+## func [CallResource](<guard.go#L78-L105>)
 
 CallResource extracts the permission resource (command or path) from a
 tool call's JSON input.
@@ -338,7 +338,7 @@ type Registry struct {
 ```
 
 <a name="NewBuiltins"></a>
-### func [NewBuiltins](<builtins.go#L24-L134>)
+### func [NewBuiltins](<builtins.go#L24-L135>)
 
 NewBuiltins returns a registry with read, write, edit, bash, grep, find,
 ls, idx, web_search and web_fetch. Web tools are optional and inactive by
@@ -349,7 +349,7 @@ func NewBuiltins() *Registry
 ```
 
 <a name="NewDefaultBuiltins"></a>
-### func [NewDefaultBuiltins](<builtins.go#L138-L154>)
+### func [NewDefaultBuiltins](<builtins.go#L139-L155>)
 
 NewDefaultBuiltins returns the default-active built-in tools without
 optional tools such as web_search/web_fetch (off by default, REQ-TOOL-004).

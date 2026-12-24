@@ -88,30 +88,30 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if strings.TrimSpace(*profile) == "" {
-		fmt.Fprintln(stderr, "coveragegate: -profile is required")
+		writeln(stderr, "coveragegate: -profile is required")
 		return 2
 	}
 	if *threshold <= 0 || *threshold > 100 {
-		fmt.Fprintln(stderr, "coveragegate: -threshold must be in (0, 100]")
+		writeln(stderr, "coveragegate: -threshold must be in (0, 100]")
 		return 2
 	}
 	stats, err := readProfileFile(*profile)
 	if err != nil {
-		fmt.Fprintf(stderr, "coveragegate: %v\n", err)
+		writef(stderr, "coveragegate: %v\n", err)
 		return 2
 	}
 	base := map[string]baselineEntry{}
 	if strings.TrimSpace(*baseline) != "" {
 		base, err = readBaselineFile(*baseline)
 		if err != nil {
-			fmt.Fprintf(stderr, "coveragegate: %v\n", err)
+			writef(stderr, "coveragegate: %v\n", err)
 			return 2
 		}
 	}
 	res := evaluate(stats, base, *threshold)
 	if strings.TrimSpace(*report) != "" {
 		if err := writeReport(*report, res); err != nil {
-			fmt.Fprintf(stderr, "coveragegate: write report: %v\n", err)
+			writef(stderr, "coveragegate: write report: %v\n", err)
 			return 2
 		}
 	}
@@ -123,13 +123,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if len(res.Findings) > 0 {
 		for _, f := range res.Findings {
-			fmt.Fprintln(stderr, "coveragegate: FAIL: "+f)
+			writeln(stderr, "coveragegate: FAIL: "+f)
 		}
-		fmt.Fprintf(stderr, "coveragegate: FAIL (%d finding(s), %d package(s), threshold %.1f%%)\n",
+		writef(stderr, "coveragegate: FAIL (%d finding(s), %d package(s), threshold %.1f%%)\n",
 			len(res.Findings), len(res.Rows), *threshold)
 		return 1
 	}
-	fmt.Fprintf(stdout, "coveragegate: ok (%d package(s), %d baselined, threshold %.1f%%)\n",
+	writef(stdout, "coveragegate: ok (%d package(s), %d baselined, threshold %.1f%%)\n",
 		len(res.Rows), baselined, *threshold)
 	return 0
 }
@@ -140,7 +140,7 @@ func readProfileFile(name string) (map[string]*pkgStat, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read profile: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	return parseProfile(f)
 }
 
@@ -203,7 +203,7 @@ func readBaselineFile(name string) (map[string]baselineEntry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read baseline: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	return parseBaseline(f)
 }
 
@@ -350,3 +350,17 @@ func writeReport(name string, res result) error {
 }
 
 // EOF: "main.go"
+
+// writef writes formatted output ignoring a closed-pipe error defensively.
+func writef(w io.Writer, format string, args ...any) {
+	if _, err := fmt.Fprintf(w, format, args...); err != nil {
+		return
+	}
+}
+
+// writeln writes a line ignoring a closed-pipe error defensively.
+func writeln(w io.Writer, args ...any) {
+	if _, err := fmt.Fprintln(w, args...); err != nil {
+		return
+	}
+}

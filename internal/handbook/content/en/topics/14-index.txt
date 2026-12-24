@@ -52,5 +52,5 @@ we idx mcp
 ## Limits
 
 - The index is a map, not the truth: verify behavior in code, tests and SPEC.
-- The cache is not committed; static maps `doc/ai/index/*` are updated by
+- The cache is not committed; static maps are updated by
   `make index`.

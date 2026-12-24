@@ -6,7 +6,7 @@
 | Версия | 0.0.1 |
 | Дата | 2026-12-20 |
 | Автор | Автор + AI-ассистент |
-| Статус | ИНФОРМАТИВНЫЙ пользовательский артефакт; норматив — `doc/SPEC/` |
+| Статус | ИНФОРМАТИВНЫЙ пользовательский артефакт; норматив — `документация проекта` |
 | Основание | требование Автора 2026-12-20, `REQ-DOC-032`, `AC-DOC-04` |
 
 > Русская и английская версии в одном файле. Короткие ответы
@@ -234,8 +234,6 @@ tool call подставляется исходное значение. `#hide[.
 - Руководство по эксплуатации: [`doc/manual/manual.ru.md`](doc/manual/manual.ru.md)
 - Руководство автора расширений: [`doc/manual/extensions.ru.md`](doc/manual/extensions.ru.md)
 - Справочник man: [`doc/man/we.ru.1`](doc/man/we.ru.1)
-- Глоссарий: [`doc/GLOSSARY.md`](doc/GLOSSARY.md)
-- Спецификация: [`doc/SPEC/README.md`](doc/SPEC/README.md)
 - Обзор проекта: [`README.md`](README.md)
 
 ### 15. Как настроить HTTP или SOCKS5 прокси?
@@ -277,7 +275,7 @@ tool call подставляется исходное значение. `#hide[.
 подключаются через stdio MCP-мост `we idx mcp`. JSON-кэш лежит вне git
 (режим 0600) и сам обновляется по размеру/mtime файлов и git HEAD перед
 каждым запросом — шаг `make index` не нужен, он пересобирает только
-статические карты `doc/ai/index/`. Симлинки, двоичные файлы и секретные файлы не
+статические карты. Симлинки, двоичные файлы и секретные файлы не
 индексируются; секретоподобные значения редактируются в выводе.
 
 ### 18. Что такое пикер субагентов и как им пользоваться?
@@ -503,8 +501,6 @@ choice and with your keys.
 - Operating manual: [`doc/manual/manual.en.md`](doc/manual/manual.en.md)
 - Extension author guide: [`doc/manual/extensions.en.md`](doc/manual/extensions.en.md)
 - Man pages: [`doc/man/we.1`](doc/man/we.1)
-- Glossary: [`doc/GLOSSARY.md`](doc/GLOSSARY.md)
-- Specification: [`doc/SPEC/README.md`](doc/SPEC/README.md)
 - Project overview: [`README.en.md`](README.en.md)
 
 ### 15. How do I configure an HTTP or SOCKS5 proxy?
@@ -545,7 +541,7 @@ agent also has the read-only `idx` tool and other agents can connect through
 the stdio MCP bridge `we idx mcp`. The JSON cache lives outside git (mode
 0600) and refreshes automatically from file size/mtime and git HEAD before
 every query — no `make index` step is needed, and `make index` only rebuilds
-the static `doc/ai/index/` maps. Symlinks, non-text files and secret files are not
+the static maps. Symlinks, non-text files and secret files are not
 indexed; secret-like values are redacted in output.
 
 ### 18. What is the subagents picker and how do I use it?

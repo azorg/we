@@ -1656,8 +1656,9 @@ func parseEscapeKeySequence(seq string) string {
 func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, out *os.File) {
 	if seq == "200~" {
 		paste := s.readBracketedPaste(fd)
-		// Read-only observation consumes pasted input without buffering it.
-		if s.observing != "" {
+		// Read-only observation and the handbook pager consume pasted input
+		// without buffering it into the hidden editor.
+		if s.observing != "" || s.handbookPager != nil {
 			return
 		}
 		s.insertPaste(paste)
@@ -1792,6 +1793,19 @@ func parseSGRMouse(seq string) (button, x, y int, press bool, ok bool) {
 }
 
 func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
+	if s.handbookPager != nil {
+		// The modal handbook pager owns the wheel; other mouse events must not
+		// change the hidden transcript or selection.
+		if button&scrollWheelUp != 0 {
+			switch button & 3 {
+			case 0:
+				s.scrollHandbook(-s.scrollStep())
+			case 1:
+				s.scrollHandbook(s.scrollStep())
+			}
+		}
+		return
+	}
 	// Wheel events: 64 = up, 65 = down; ignore motion bit (32). The step is
 	// configurable (scroll-lines bounds/default from config) so chat scrolling is gentle.
 	if button&scrollWheelUp != 0 {

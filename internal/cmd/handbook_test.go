@@ -20,6 +20,14 @@ func runHandbook(t *testing.T, args ...string) (int, string, string) {
 	return code, out.String(), errOut.String()
 }
 
+func TestHandbookExplicitList(t *testing.T) {
+	code, want, _ := runHandbook(t, "--lang=en")
+	got, body, diagnostic := runHandbook(t, "list", "--lang=en")
+	if code != 0 || got != 0 || want == "" || body != want || diagnostic != "" {
+		t.Fatalf("explicit list differs: exit %d, %s", got, diagnostic)
+	}
+}
+
 func TestHandbookAppletListShowSearch(t *testing.T) {
 	if (handbookApp{}).Name() != "handbook" || (handbookApp{}).Description() == "" {
 		t.Fatal("handbook applet name/description missing")

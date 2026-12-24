@@ -41,8 +41,8 @@
 
 - [x] Lua API этап 1 завершён: контекст, состояние сессии, модель,
   провайдеры и OAuth, журналирование, наблюдаемость, сеть, conformance
-  ([ADR-0068](doc/ai/adr/0068-lua-api-core.md),
-  [ADR-0069](doc/ai/adr/0069-lua-api-integrations.md))
+  (ADR-0068,
+  ADR-0069)
 - [x] Lua-интеграции: SQLite, HTTP(S)-клиент и сервер, WebSocket,
   обнаружение моделей
 - [x] Параметры расширений, `we.exec.capture`/`we.time`, системный промпт
@@ -63,4 +63,4 @@
   сгенерированный референс (CLI/TUI/конфигурация/API расширений) + полные
   руководства RU/EN в едином исполняемом файле, команда `we handbook` и TUI
   `/handbook`, доступ LLM только по запросу, гейт `handbook-check`
-  ([ADR-0072](doc/ai/adr/0072-embedded-handbook.md))
+  (ADR-0072)

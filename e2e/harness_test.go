@@ -99,12 +99,15 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	}
 	code := m.Run()
-	writeReport()
+	if err := writeReport(); err != nil {
+		fmt.Fprintln(os.Stderr, "e2e: write report:", err)
+		code = 1
+	}
 	cleanup()
 	os.Exit(code)
 }
 
-func writeReport() {
+func writeReport() error {
 	e2eMu.Lock()
 	defer e2eMu.Unlock()
 	payload := map[string]any{
@@ -116,10 +119,10 @@ func writeReport() {
 	}
 	data, err := json.MarshalIndent(payload, "", "  ")
 	if err != nil {
-		return
+		return err
 	}
 	data = append(data, '\n')
-	_ = os.WriteFile(filepath.Join(e2eOutDir, "report.json"), data, 0o644)
+	return os.WriteFile(filepath.Join(e2eOutDir, "report.json"), data, 0o644)
 }
 
 func countStatus(status string) int {

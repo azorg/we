@@ -2391,7 +2391,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	var footerLines []string
 	hasSubagents := s.hasSubagentTabs()
 	if pager {
-		footerLines = []string{s.handbookStatusLine(cols)}
+		footerLines = []string{s.handbookStatusLine(cols), s.handbookKeyLine(cols)}
 	} else if observing {
 		footerLines = s.observationFooterLines(cols, rows)
 	} else if fullLayout {

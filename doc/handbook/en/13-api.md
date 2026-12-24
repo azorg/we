@@ -59,7 +59,7 @@ permissions:
 ```
 
 ```lua
-local r = we.net.request("https://example.com/", {method = "GET"})
+local r = we.net.request("GET", "https://example.com/")
 we.log("status", r.status)
 ```
 
