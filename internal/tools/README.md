@@ -473,7 +473,7 @@ type SnapshotMeta struct {
 ```
 
 <a name="ListSnapshots"></a>
-### func [ListSnapshots](<snapshot.go#L68-L95>)
+### func [ListSnapshots](<snapshot.go#L70-L98>)
 
 ListSnapshots returns snapshot metadata sorted newest-first.
 
@@ -482,7 +482,7 @@ func ListSnapshots(dir string) ([]SnapshotMeta, error)
 ```
 
 <a name="RestoreSnapshot"></a>
-### func [RestoreSnapshot](<snapshot.go#L99-L137>)
+### func [RestoreSnapshot](<snapshot.go#L102-L144>)
 
 RestoreSnapshot restores one snapshot by ID. Existing files are overwritten
 atomically; files created after a non-existing snapshot are removed.

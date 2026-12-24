@@ -64,7 +64,7 @@ func Path(dir string) string
 ```
 
 <a name="Reset"></a>
-## func [Reset](<trust.go#L164-L175>)
+## func [Reset](<trust.go#L165-L176>)
 
 Reset removes a saved decision for workspace.
 
@@ -73,7 +73,7 @@ func Reset(dir, workspace string) error
 ```
 
 <a name="Set"></a>
-## func [Set](<trust.go#L147-L161>)
+## func [Set](<trust.go#L148-L162>)
 
 Set saves a trusted/denied decision for workspace.
 
@@ -107,7 +107,7 @@ const (
 ```
 
 <a name="Get"></a>
-### func [Get](<trust.go#L131-L144>)
+### func [Get](<trust.go#L132-L145>)
 
 Get returns the decision for workspace (Ask when none saved).
 
@@ -129,7 +129,7 @@ type Entry struct {
 ```
 
 <a name="List"></a>
-### func [List](<trust.go#L178-L189>)
+### func [List](<trust.go#L179-L190>)
 
 List returns all decisions sorted by path.
 

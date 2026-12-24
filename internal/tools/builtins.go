@@ -169,6 +169,7 @@ func handleRead(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	if err != nil {
 		return Result{Output: err.Error(), IsError: true}, nil
 	}
+	// #nosec G304 -- workspace path resolved and permission-checked by resolvePath
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return Result{Output: fmt.Sprintf("read %s: %v", in.Path, err), IsError: true}, nil
@@ -213,12 +214,14 @@ func handleWrite(ctx context.Context, workDir string, raw json.RawMessage, pol P
 	if err != nil {
 		return Result{Output: err.Error(), IsError: true}, nil
 	}
+	// #nosec G301 -- workspace directory created for a tool write (0755 tool default)
 	if err := os.MkdirAll(filepath.Dir(path), dirPerm); err != nil {
 		return Result{Output: fmt.Sprintf("mkdir %s: %v", in.Path, err), IsError: true}, nil
 	}
 	if _, err := snapshotBeforeWrite(path, workDir, limitsFrom(ctx).SnapshotDir); err != nil {
 		return Result{Output: fmt.Sprintf("snapshot %s: %v", in.Path, err), IsError: true}, nil
 	}
+	// #nosec G306 -- workspace file written by the write tool (0644 default)
 	if err := os.WriteFile(path, []byte(in.Content), filePerm); err != nil {
 		return Result{Output: fmt.Sprintf("write %s: %v", in.Path, err), IsError: true}, nil
 	}
@@ -244,6 +247,7 @@ func handleEdit(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	if err != nil {
 		return Result{Output: err.Error(), IsError: true}, nil
 	}
+	// #nosec G304 -- workspace path resolved and permission-checked by resolvePath
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return Result{Output: fmt.Sprintf("read %s: %v", in.Path, err), IsError: true}, nil
@@ -269,6 +273,7 @@ func handleEdit(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	if _, err := snapshotBeforeWrite(path, workDir, limitsFrom(ctx).SnapshotDir); err != nil {
 		return Result{Output: fmt.Sprintf("snapshot %s: %v", in.Path, err), IsError: true}, nil
 	}
+	// #nosec G703 -- workspace path resolved and permission-checked by resolvePath
 	if err := os.WriteFile(path, []byte(text), perm); err != nil {
 		return Result{Output: fmt.Sprintf("write %s: %v", in.Path, err), IsError: true}, nil
 	}
@@ -312,6 +317,7 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 		shellCommand = fmt.Sprintf("ulimit -f %d 2>/dev/null || exit %d; %s", limits.FileSizeMB*ulimitBlocksPerMB, shellUlimitFailExit, shellCommand)
 	}
 	prog, args := sandboxedCommand(workDir, shellCommand, pol)
+	// #nosec G204 -- bash tool explicitly runs the guarded shell command
 	cmd := exec.CommandContext(runCtx, prog, args...)
 	// Kill the whole process group on timeout/cancel so background children do
 	// not survive the tool call (REQ-SEC-033/038).
@@ -373,6 +379,7 @@ func handleGrep(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	}
 	var out []string
 	walkFiles(root, func(path string) bool {
+		// #nosec G304 -- workspace path resolved and permission-checked by resolvePath
 		data, err := os.ReadFile(path)
 		if err != nil || bytes.IndexByte(data, 0) >= 0 {
 			return true

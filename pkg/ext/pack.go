@@ -114,6 +114,7 @@ func loadTrustedKeys(dir string) ([]ed25519.PublicKey, error) {
 		if !strings.HasSuffix(name, ".pub") && !strings.HasSuffix(name, ".pem") {
 			continue
 		}
+		// #nosec G304 -- pack reads extension files under the validated extension root
 		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
 		if err != nil {
 			return nil, err
@@ -140,6 +141,7 @@ func packInternal(dir, outPath, signKeyPath string) (string, Manifest, error) {
 	}
 	var priv ed25519.PrivateKey
 	if strings.TrimSpace(signKeyPath) != "" {
+		// #nosec G304 -- explicit signing key path from the CLI option
 		data, err := os.ReadFile(signKeyPath)
 		if err != nil {
 			return "", Manifest{}, fmt.Errorf("ext: read signing key: %w", err)
@@ -178,14 +180,16 @@ func packInternal(dir, outPath, signKeyPath string) (string, Manifest, error) {
 		return "", Manifest{}, err
 	}
 	sort.Strings(files)
+	// #nosec G301 -- extension pack/install creates destination directories (0755)
 	if err := os.MkdirAll(filepath.Dir(outPath), extensionDirPerm); err != nil {
 		return "", Manifest{}, err
 	}
-	tmp := outPath + ".tmp"
-	f, err := os.Create(tmp)
+	// #nosec G304 -- pack creates a temporary output file in the target directory
+	f, err := os.CreateTemp(filepath.Dir(outPath), ".we-pack-*.tmp")
 	if err != nil {
 		return "", Manifest{}, err
 	}
+	tmp := f.Name()
 	gz := gzip.NewWriter(f)
 	tw := tar.NewWriter(gz)
 	cleanupErr := func(err error) (string, Manifest, error) {
@@ -206,6 +210,7 @@ func packInternal(dir, outPath, signKeyPath string) (string, Manifest, error) {
 	}
 	for _, rel := range files {
 		path := filepath.Join(dir, filepath.FromSlash(rel))
+		// #nosec G304 -- pack reads extension files under the validated extension root
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return cleanupErr(err)
@@ -273,6 +278,7 @@ func PackSigned(dir, outPath, keyPath string) (string, Manifest, error) {
 }
 
 func readPackEntries(packPath string) (map[string][]byte, map[string]int64, error) {
+	// #nosec G304 -- pack path from an explicit CLI argument
 	f, err := os.Open(packPath)
 	if err != nil {
 		return nil, nil, err
@@ -452,6 +458,7 @@ func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, M
 	if err != nil {
 		return Info{}, Manifest{}, PackMeta{}, err
 	}
+	// #nosec G301 -- extension pack/install creates destination directories (0755)
 	if err := os.MkdirAll(destRoot, extensionDirPerm); err != nil {
 		return Info{}, Manifest{}, PackMeta{}, err
 	}
@@ -468,9 +475,11 @@ func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, M
 			return Info{}, Manifest{}, PackMeta{}, err
 		}
 		dest := filepath.Join(tmpDir, filepath.FromSlash(name))
+		// #nosec G301 -- extension pack/install creates destination directories (0755)
 		if err := os.MkdirAll(filepath.Dir(dest), extensionDirPerm); err != nil {
 			return Info{}, Manifest{}, PackMeta{}, err
 		}
+		// #nosec G115 -- tar header mode is masked to 0777 in the modes map
 		mode := os.FileMode(modes[name])
 		if mode == 0 {
 			mode = extensionFilePerm

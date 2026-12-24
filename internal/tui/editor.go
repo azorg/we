@@ -343,6 +343,7 @@ func (s *session) editExternally() error {
 			}
 		}
 	}
+	// #nosec G204 -- explicit user-configured editor command, no shell
 	cmd := exec.CommandContext(context.Background(), parts[0], append(parts[1:], path)...)
 	if s.rawIn != nil {
 		cmd.Stdin = s.rawIn
@@ -358,6 +359,7 @@ func (s *session) editExternally() error {
 	if runErr != nil {
 		return fmt.Errorf("%s: %w", parts[0], runErr)
 	}
+	// #nosec G304 -- explicit user-selected file path opened in the editor
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err

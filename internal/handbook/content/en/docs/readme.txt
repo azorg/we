@@ -72,7 +72,7 @@ mission is to feed generalized lessons and improvements back into
 
 ## Build and test requirements
 
-- **Go 1.27+** — build and tests (`CGO_ENABLED=0`, static executable);
+- **Go 1.27.5+** — build and tests (`CGO_ENABLED=0`, static executable);
 - **make** — `make build/check/test/docs` targets;
 - **git** — version/hash, hooks, checks;
 - **bash** — check/hook scripts;
@@ -81,7 +81,8 @@ mission is to feed generalized lessons and improvements back into
   `bwrap` (bubblewrap) — Linux shell-command OS sandbox;
   `tmux` — automated TUI checks/pi parity (`make tui-tmux-check`, SKIP without tmux);
   `wine` — Windows build smoke tests only via explicit target `make wine-smoke` (not run by default);
-  `golangci-lint` — linter (required in CI).
+  `golangci-lint`, `gosec`, `govulncheck` — linter and security checks
+  (run by `make check` when installed; required in CI).
 - Windows: cross-build (`make build-windows`), smoke `make wine-smoke` when
   wine is installed; macOS is planned only, not a target.
 

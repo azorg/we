@@ -276,6 +276,7 @@ func insecureTLSTransport(rt http.RoundTripper) http.RoundTripper {
 	if clone.TLSClientConfig != nil {
 		cfg = clone.TLSClientConfig.Clone()
 	}
+	// #nosec G402 -- explicit tls-insecure user opt-in (REQ-CFG-021) logs a warning
 	cfg.InsecureSkipVerify = true
 	clone.TLSClientConfig = cfg
 	return clone

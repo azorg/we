@@ -108,6 +108,7 @@ func (s *FileStore) Load(_ context.Context, id string) (*Session, error) {
 	if !strings.ContainsRune(id, os.PathSeparator) {
 		path = s.path(id)
 	}
+	// #nosec G304 -- session file path from an explicit session id under the session store
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("session: open: %w", err)

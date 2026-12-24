@@ -105,6 +105,7 @@ func LoadConfig(dir string) (Config, bool, error) {
 	if path == "" {
 		return cfg, false, nil
 	}
+	// #nosec G304 -- log config path under the fixed agent log directory
 	f, err := os.Open(path)
 	if err != nil {
 		return cfg, false, err

@@ -114,7 +114,7 @@ for f in doc/ai/adr/*.md; do
 done
 
 debt=${debt:-0}
-[ -n "$debt_ids" ] && debt_ids=$(printf '%s' "$debt_ids" | xargs || true)
+[ -n "$debt_ids" ] && debt_ids=$(printf '%s' "$debt_ids" | xargs -r -d '\n' || true)
 # The external debt tool prints Russian YES/NO labels; display English.
 debt_flag_disp=""
 case "$debt_flag" in

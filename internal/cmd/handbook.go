@@ -236,6 +236,7 @@ func handbookExport(streams IO, lang, format string, args []string) int {
 		} else if strings.HasSuffix(strings.ToLower(p), ".md") || strings.HasSuffix(strings.ToLower(p), ".txt") {
 			target = p
 		} else {
+			// #nosec G301 -- handbook export creates a user-requested directory (0755)
 			if err := os.MkdirAll(p, 0o755); err != nil {
 				outWritef(streams.Stderr, "we handbook: %v\n", err)
 				return 1
@@ -243,6 +244,7 @@ func handbookExport(streams IO, lang, format string, args []string) int {
 			target = filepath.Join(p, name)
 		}
 	}
+	// #nosec G306 -- handbook export writes a user-requested documentation file (0644)
 	if err := os.WriteFile(target, data, 0o644); err != nil {
 		outWritef(streams.Stderr, "we handbook: %v\n", err)
 		return 1

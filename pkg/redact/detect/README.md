@@ -438,7 +438,7 @@ func Load(data []byte, format string) (Library, error)
 ```
 
 <a name="LoadFile"></a>
-### func [LoadFile](<library.go#L316-L346>)
+### func [LoadFile](<library.go#L316-L347>)
 
 LoadFile reads and parses a library file. Only regular non-symlink files
 within MaxLibraryBytes are accepted.
@@ -448,7 +448,7 @@ func LoadFile(path string) (Library, error)
 ```
 
 <a name="Merge"></a>
-### func [Merge](<library.go#L456-L485>)
+### func [Merge](<library.go#L457-L486>)
 
 Merge combines two libraries: templates from extra replace templates with
 the same ID in base and are appended otherwise; dictionaries are merged by

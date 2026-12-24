@@ -330,6 +330,7 @@ func (h *extHost) oauthAuthorizeStart(ctx context.Context, extName string, perms
 			}
 			flow.mu.Unlock()
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			// #nosec G705 -- text/plain OAuth callback; code is restricted to printable ASCII by oauthCleanCode
 			if _, werr := io.WriteString(w, "we: OAuth failed: "+code+"\n"); werr != nil {
 				return
 			}

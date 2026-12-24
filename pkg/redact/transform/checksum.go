@@ -247,6 +247,7 @@ func writeDigits(s string, digits []int) string {
 		if j >= len(digits) {
 			break
 		}
+		// #nosec G115 -- digits[j] is 0..9
 		out[i] = byte('0' + digits[j])
 		j++
 	}

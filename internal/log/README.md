@@ -132,7 +132,7 @@ type Config struct {
 ```
 
 <a name="LoadConfig"></a>
-### func [LoadConfig](<config.go#L85-L133>)
+### func [LoadConfig](<config.go#L85-L134>)
 
 LoadConfig reads logger.yaml or logger.json from dir. It returns found=false
 when neither exists; invalid files are rejected as a whole.
@@ -142,7 +142,7 @@ func LoadConfig(dir string) (Config, bool, error)
 ```
 
 <a name="Config.ResolveCore"></a>
-### func (Config) [ResolveCore](<config.go#L275-L292>)
+### func (Config) [ResolveCore](<config.go#L276-L293>)
 
 ResolveCore resolves the core logger settings.
 
@@ -151,7 +151,7 @@ func (c Config) ResolveCore() CoreSettings
 ```
 
 <a name="Config.ResolveExtension"></a>
-### func (Config) [ResolveExtension](<config.go#L295-L325>)
+### func (Config) [ResolveExtension](<config.go#L296-L326>)
 
 ResolveExtension applies built-in defaults, manifest hints, user defaults and overrides.
 
@@ -367,7 +367,7 @@ func NewRotatingWriterBudget(dir, base string, rot RotationConfig, budgetRoot st
 ```
 
 <a name="RotatingWriter.Write"></a>
-### func (*RotatingWriter) [Write](<rotating.go#L60-L124>)
+### func (*RotatingWriter) [Write](<rotating.go#L60-L125>)
 
 Write appends p as one record under the writer and inter-process locks.
 

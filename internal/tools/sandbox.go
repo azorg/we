@@ -88,6 +88,7 @@ func sandboxedCommand(workDir, command string, pol Policy) (string, []string) {
 		}
 	}
 	if agentDir := os.Getenv("WE_AGENT_DIR"); agentDir != "" {
+		// #nosec G703 -- WE_AGENT_DIR is an explicit environment configuration path
 		if info, err := os.Stat(agentDir); err == nil && info.IsDir() {
 			bwrapArgs = append(bwrapArgs, "--tmpfs", agentDir)
 		}

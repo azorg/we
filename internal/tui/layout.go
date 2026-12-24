@@ -155,7 +155,7 @@ func fuzzyMatchRank(name, query string) (int, bool) {
 	}
 	qi := 0
 	for _, r := range name {
-		if qi < len(query) && byte(r) == query[qi] {
+		if qi < len(query) && r == rune(query[qi]) {
 			qi++
 		}
 	}

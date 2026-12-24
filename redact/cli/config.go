@@ -21,6 +21,7 @@ func loadConfig(opts options) (config.Config, error) {
 		explicit = expandUserPath(strings.TrimSpace(os.Getenv("WE_REDACT_CONFIG")))
 	}
 	if explicit != "" {
+		// #nosec G703 -- explicit --config path from the CLI argument
 		info, err := os.Stat(explicit)
 		if err != nil {
 			return config.Config{}, errors.New("cannot open configuration file")

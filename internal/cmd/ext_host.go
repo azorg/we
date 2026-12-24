@@ -790,6 +790,7 @@ func (h *extHost) wsDial(ctx context.Context, rawURL string, opts map[string]any
 			if !ok {
 				return nil, errors.New("ws.connect: tls.insecure must be a boolean")
 			}
+			// #nosec G402 -- explicit ws.connect tls.insecure option; callers opt in
 			tlsConfig.InsecureSkipVerify = b
 		}
 		if rawName, ok := tm["server_name"]; ok && rawName != nil {
@@ -1515,6 +1516,7 @@ func (h *extHost) loadStorage(extName string) (map[string]any, error) {
 		return cached, nil
 	}
 	values := map[string]any{}
+	// #nosec G304 -- extension host reads an explicit path provided by CLI/extension resource
 	data, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("storage: read: %w", err)

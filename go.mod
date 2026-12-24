@@ -2,6 +2,8 @@ module github.com/azorg/we
 
 go 1.27.0
 
+toolchain go1.27.5
+
 require (
 	github.com/azorg/cterm v0.0.6
 	github.com/azorg/xlog v1.5.0

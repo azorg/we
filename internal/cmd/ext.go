@@ -191,6 +191,7 @@ func runExtLint(streams IO, args []string) int {
 				var tempBin string
 				if strings.EqualFold(m.Runtime, "go") && strings.HasSuffix(strings.ToLower(m.Entry), ".go") {
 					tempBin = filepath.Join(dir, ".we-test-bin")
+					// #nosec G204 -- go build runs on the validated extension entry with fixed arguments
 					cmd := exec.CommandContext(context.Background(), "go", "build", "-o", tempBin, filepath.FromSlash(m.Entry))
 					cmd.Dir = dir
 					cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
@@ -202,6 +203,7 @@ func runExtLint(streams IO, args []string) int {
 						ds = append(ds, ext.Diagnostic{Field: "runtime", Message: "go build failed: " + berr.Error() + ": " + msg})
 						break
 					}
+					// #nosec G302 -- temporary extension binary must be executable for the runtime test
 					_ = os.Chmod(tempBin, DefaultGeneratedExtBinaryPerm)
 					testManifest.Entry = ".we-test-bin"
 				}
@@ -449,6 +451,7 @@ func ensureSigningKey(streams IO, keyPath string) (string, error) {
 		return "", err
 	}
 	pubPath := publicKeyForPrivate(keyPath)
+	// #nosec G306 -- extension signing public key is public material (0644)
 	if err := os.WriteFile(pubPath, pub, DefaultSigningPubFilePerm); err != nil {
 		return "", err
 	}
@@ -605,6 +608,7 @@ func runExtKeygen(streams IO, args []string) int {
 		outWritef(streams.Stderr, "we ext keygen: %v\n", err)
 		return 1
 	}
+	// #nosec G301 -- extension key directory mode is intentional for extension tooling
 	if err := os.MkdirAll(filepath.Dir(out), DefaultGeneratedExtBinaryPerm); err != nil && filepath.Dir(out) != "." {
 		outWritef(streams.Stderr, "we ext keygen: %v\n", err)
 		return 1
@@ -613,6 +617,7 @@ func runExtKeygen(streams IO, args []string) int {
 		outWritef(streams.Stderr, "we ext keygen: %v\n", err)
 		return 1
 	}
+	// #nosec G306 -- extension signing public key is public material (0644)
 	if err := os.WriteFile(out+".pub", pub, DefaultSigningPubFilePerm); err != nil {
 		outWritef(streams.Stderr, "we ext keygen: %v\n", err)
 		return 1

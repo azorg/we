@@ -492,6 +492,7 @@ func openBrowserURL(raw string) error {
 	if b := strings.TrimSpace(os.Getenv("BROWSER")); b != "" {
 		parts := strings.Fields(b)
 		if len(parts) > 0 {
+			// #nosec G204 G702 -- explicit user-configured BROWSER command, no shell
 			cmd := exec.CommandContext(context.Background(), parts[0], append(parts[1:], raw)...)
 			return cmd.Run()
 		}
@@ -499,10 +500,13 @@ func openBrowserURL(raw string) error {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {
 	case "darwin":
+		// #nosec G204 -- platform browser launcher with a validated URL
 		cmd = exec.CommandContext(context.Background(), "open", raw)
 	case "windows":
+		// #nosec G204 -- platform browser launcher with a validated URL
 		cmd = exec.CommandContext(context.Background(), "rundll32", "url.dll,FileProtocolHandler", raw)
 	default:
+		// #nosec G204 -- platform browser launcher with a validated URL
 		cmd = exec.CommandContext(context.Background(), "xdg-open", raw)
 	}
 	return cmd.Run()

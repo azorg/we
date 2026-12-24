@@ -68,6 +68,7 @@ func main() {
 		fmt.Println("confdocs-check: ok")
 		return
 	}
+	// #nosec G306 -- generated config docs source file is repository-level 0644
 	if err := os.WriteFile(*out, generated, 0o644); err != nil {
 		fmt.Fprintf(os.Stderr, "confdocs: write %s: %v\n", *out, err)
 		os.Exit(1)

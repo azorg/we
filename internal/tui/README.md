@@ -172,7 +172,7 @@ func IsKeyAction(action string) bool
 ```
 
 <a name="IsKnownTheme"></a>
-## func [IsKnownTheme](<theme.go#L635-L638>)
+## func [IsKnownTheme](<theme.go#L636-L639>)
 
 IsKnownTheme reports whether name resolves to a built-in or user theme.
 
@@ -248,7 +248,7 @@ func KittyGraphicsQuery() string
 ```
 
 <a name="Paint"></a>
-## func [Paint](<theme.go#L642-L647>)
+## func [Paint](<theme.go#L643-L648>)
 
 Paint wraps text in an SGR sequence; it returns plain text when code is
 empty or colors are disabled.
@@ -328,7 +328,7 @@ func TerminalColorDepth() string
 ```
 
 <a name="ThemeNames"></a>
-## func [ThemeNames](<theme.go#L603-L632>)
+## func [ThemeNames](<theme.go#L604-L633>)
 
 ThemeNames lists built-in and user theme names (sorted).
 
@@ -1023,7 +1023,7 @@ type Theme struct {
 ```
 
 <a name="LoadThemePaths"></a>
-### func [LoadThemePaths](<theme.go#L337-L379>)
+### func [LoadThemePaths](<theme.go#L338-L380>)
 
 LoadThemePaths loads explicit theme files or directories (--theme).
 Directories contribute direct .yaml/.yml/.json files; the result is sorted

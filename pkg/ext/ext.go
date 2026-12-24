@@ -40,6 +40,7 @@ func ManifestPath(dir string) string {
 // LoadManifest reads a manifest.yaml|json file.
 func LoadManifest(path string) (Manifest, error) {
 	var m Manifest
+	// #nosec G304 -- extension manifest path under a validated extension root
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return m, fmt.Errorf("ext: read manifest: %w", err)
@@ -350,6 +351,7 @@ func New(baseDir, name, runtime string) (string, error) {
 	if _, err := os.Stat(dir); err == nil {
 		return "", fmt.Errorf("ext: directory already exists: %s", dir)
 	}
+	// #nosec G301 -- extension scaffold directories are user-authored workspace files (0755)
 	if err := os.MkdirAll(dir, extensionDirPerm); err != nil {
 		return "", err
 	}
@@ -357,11 +359,15 @@ func New(baseDir, name, runtime string) (string, error) {
 	switch runtime {
 	case "prompt":
 		entry = "prompt.md"
+		// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 		_ = os.WriteFile(filepath.Join(dir, entry), []byte("# "+name+" prompt\n\nDescribe the prompt template or instructions for we.\n"), extensionFilePerm)
+		// #nosec G301 -- extension scaffold directories are user-authored workspace files (0755)
 		_ = os.MkdirAll(filepath.Join(dir, "prompts"), extensionDirPerm)
+		// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 		_ = os.WriteFile(filepath.Join(dir, "prompts", "example.md"), []byte("Example prompt template for /example.\n"), extensionFilePerm)
 	case "skill":
 		entry = "SKILL.md"
+		// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 		_ = os.WriteFile(filepath.Join(dir, entry), []byte("---\nname: "+name+"\ndescription: "+name+" skill\n---\n\nInstructions for the skill.\n"), extensionFilePerm)
 	case "lua":
 		entry = "main.lua"
@@ -441,6 +447,7 @@ end
 -- EOF: "main_test.lua"
 `
 		for file, body := range map[string]string{entry: lua, "doc.lua": overview, "main_test.lua": tests} {
+			// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 			if err := os.WriteFile(filepath.Join(dir, file), []byte(body), extensionFilePerm); err != nil {
 				return "", err
 			}
@@ -512,7 +519,9 @@ func main() {
 	fmt.Fprintln(os.Stderr, "we Go extension: stdin closed")
 }
 `
+		// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 		_ = os.WriteFile(filepath.Join(dir, entry), []byte(goSrc), extensionFilePerm)
+		// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 		_ = os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/"+name+"\n\ngo 1.27\n"), extensionFilePerm)
 	case "python":
 		entry = "main.py"
@@ -562,21 +571,25 @@ def main():
 if __name__ == "__main__":
     main()
 `
+		// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 		_ = os.WriteFile(filepath.Join(dir, entry), []byte(py), extensionFilePerm)
 	case "mcp":
 		entry = "mcp.yaml"
+		// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 		_ = os.WriteFile(filepath.Join(dir, entry), []byte("servers: {}\n"), extensionFilePerm)
 	default:
 		_ = os.RemoveAll(dir)
 		return "", fmt.Errorf("ext: unsupported runtime %q (supported: %s)", runtime, strings.Join(Runtimes(), ", "))
 	}
 	manifest := fmt.Sprintf("name: %s\nversion: 0.1.0\napi_version: \"1\"\nruntime: %s\ndescription:\n  en: %s extension\n  ru: расширение %s\nentry: %s\npermissions: {}\nprovides: {}\n", name, runtime, name, name, entry)
+	// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 	if err := os.WriteFile(filepath.Join(dir, ManifestFileName), []byte(manifest), extensionFilePerm); err != nil {
 		return "", err
 	}
 	if runtime == "lua" {
 		return dir, nil
 	}
+	// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 	_ = os.WriteFile(filepath.Join(dir, "README.md"), []byte("# "+name+"\n\nRuntime: "+runtime+". Security: permissions are deny-by-default (explicit fs/net/exec/secrets only).\n"), extensionFilePerm)
 	return dir, nil
 }

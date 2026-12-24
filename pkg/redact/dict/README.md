@@ -128,7 +128,7 @@ func (s *Set) AddWordsFile(name, path string) error
 ```
 
 <a name="Set.Names"></a>
-### func (*Set) [Names](<dict.go#L158-L170>)
+### func (*Set) [Names](<dict.go#L159-L171>)
 
 Names returns dictionary names in sorted order.
 
@@ -137,7 +137,7 @@ func (s *Set) Names() []string
 ```
 
 <a name="Set.Pick"></a>
-### func (*Set) [Pick](<dict.go#L176-L203>)
+### func (*Set) [Pick](<dict.go#L177-L204>)
 
 Pick returns a deterministic replacement word from the named dictionary
 for seed, avoiding the source word when an alternative exists. The second
@@ -149,7 +149,7 @@ func (s *Set) Pick(name, seed, avoid string) (string, bool)
 ```
 
 <a name="Set.Words"></a>
-### func (*Set) [Words](<dict.go#L142-L155>)
+### func (*Set) [Words](<dict.go#L143-L156>)
 
 Words returns a copy of the words of a named dictionary.
 

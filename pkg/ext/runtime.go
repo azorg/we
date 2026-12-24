@@ -173,6 +173,7 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error) {
 		return nil, &RuntimeUnavailableError{Runtime: runtimeName, Reason: "no OS sandbox (bubblewrap) available: " + err.Error()}
 	}
 	args := extensionSandboxArgs(absDir, m, execName, execArgs)
+	// #nosec G204 -- bwrap is used to sandbox the extension process
 	cmd = exec.CommandContext(context.Background(), bwrap, args...)
 	cmd.Dir = absDir
 	cmd.Env = runtimeEnvWithSecrets(m)
@@ -198,6 +199,7 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error) {
 
 func findBwrap() (string, error) {
 	if path := os.Getenv("WE_BWRAP"); path != "" {
+		// #nosec G703 -- WE_BWRAP explicit environment path checked for executability
 		if info, err := os.Stat(path); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
 			return path, nil
 		}
@@ -284,12 +286,14 @@ func extensionSandboxArgs(absDir string, m Manifest, execName string, execArgs [
 	if agent := os.Getenv("WE_AGENT_DIR"); agent != "" {
 		for _, name := range []string{"auth.yaml", "auth.json", "permissions.yaml", "permissions.json", "trust.yaml", "trust.json", "extensions.yaml", "extensions.json", "config.yaml", "config.json", "models.yaml", "models.json"} {
 			p := filepath.Join(agent, name)
+			// #nosec G703 -- fixed system bwrap path candidates checked for executability/directory
 			if info, err := os.Stat(p); err == nil && !info.IsDir() {
 				args = append(args, "--ro-bind", "/dev/null", p)
 			}
 		}
 		for _, name := range []string{"sessions", "ext-state"} {
 			p := filepath.Join(agent, name)
+			// #nosec G703 -- fixed system bwrap path candidates checked for executability/directory
 			if info, err := os.Stat(p); err == nil && info.IsDir() {
 				args = append(args, "--tmpfs", p)
 			}

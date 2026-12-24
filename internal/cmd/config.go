@@ -454,6 +454,7 @@ func runConfigEdit(streams IO, args []string) int {
 		outWriteln(streams.Stderr, "we config edit: empty editor command")
 		return 1
 	}
+	// #nosec G204 G702 -- explicit user-configured editor command (EDITOR/VISUAL), no shell
 	cmd := exec.CommandContext(context.Background(), parts[0], append(parts[1:], path)...)
 	cmd.Stdin = streams.Stdin
 	cmd.Stdout = streams.Stdout
@@ -580,6 +581,7 @@ func handleConfigFlags(streams IO, args []string) (bool, int) {
 			outWritef(streams.Stderr, "we: %v\n", err)
 			return true, 1
 		}
+		// #nosec G306 -- config files are intentionally group-readable 0640; secrets use auth.yaml 0600
 		if err := os.WriteFile(target, data, config.ConfigFilePerm); err != nil {
 			outWritef(streams.Stderr, "we: %v\n", err)
 			return true, 1

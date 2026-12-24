@@ -81,7 +81,7 @@ func FilePath(dir string) string
 ```
 
 <a name="FormatEntry"></a>
-## func [FormatEntry](<audit.go#L221-L256>)
+## func [FormatEntry](<audit.go#L224-L259>)
 
 FormatEntry renders one entry as a compact single-line human record.
 
@@ -100,7 +100,7 @@ func NormalizeArgs(raw []byte) string
 ```
 
 <a name="RecordFile"></a>
-## func [RecordFile](<audit.go#L155-L165>)
+## func [RecordFile](<audit.go#L157-L167>)
 
 RecordFile appends a single entry without keeping the journal open.
 
@@ -109,7 +109,7 @@ func RecordFile(dir string, e Entry) error
 ```
 
 <a name="SortedKeys"></a>
-## func [SortedKeys](<audit.go#L259-L266>)
+## func [SortedKeys](<audit.go#L262-L269>)
 
 SortedKeys returns map keys in deterministic order (helper for tests/tools).
 
@@ -144,7 +144,7 @@ type Entry struct {
 ```
 
 <a name="Filter"></a>
-### func [Filter](<audit.go#L200-L218>)
+### func [Filter](<audit.go#L203-L221>)
 
 Filter selects entries by kind/tool/decision (empty means any) and limits
 the result to the most recent limit entries (0 means all).
@@ -154,7 +154,7 @@ func Filter(entries []Entry, kind, tool, decision string, limit int) []Entry
 ```
 
 <a name="Read"></a>
-### func [Read](<audit.go#L168-L196>)
+### func [Read](<audit.go#L170-L199>)
 
 Read returns all valid journal entries in append order.
 
@@ -176,7 +176,7 @@ type Recorder struct {
 ```
 
 <a name="Open"></a>
-### func [Open](<audit.go#L96-L108>)
+### func [Open](<audit.go#L96-L110>)
 
 Open opens (creating if needed) the audit journal in dir.
 
@@ -185,7 +185,7 @@ func Open(dir string) (*Recorder, error)
 ```
 
 <a name="Recorder.Close"></a>
-### func (*Recorder) [Close](<audit.go#L140-L152>)
+### func (*Recorder) [Close](<audit.go#L142-L154>)
 
 Close closes the journal file.
 
@@ -194,7 +194,7 @@ func (r *Recorder) Close() error
 ```
 
 <a name="Recorder.Path"></a>
-### func (*Recorder) [Path](<audit.go#L111-L116>)
+### func (*Recorder) [Path](<audit.go#L113-L118>)
 
 Path returns the journal file path.
 
@@ -203,7 +203,7 @@ func (r *Recorder) Path() string
 ```
 
 <a name="Recorder.Record"></a>
-### func (*Recorder) [Record](<audit.go#L119-L137>)
+### func (*Recorder) [Record](<audit.go#L121-L139>)
 
 Record appends one entry, filling time when empty.
 

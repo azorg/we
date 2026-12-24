@@ -119,7 +119,7 @@ func Check(root string) (bool, string, error)
 ```
 
 <a name="CheckMaps"></a>
-## func [CheckMaps](<build.go#L1025-L1044>)
+## func [CheckMaps](<build.go#L1028-L1048>)
 
 CheckMaps compares the static maps rendered from idx with the map files
 on disk and returns one "<map path>: <reason>" line per drifted or
@@ -200,7 +200,7 @@ func TruncateOutput(text string, max int) string
 ```
 
 <a name="WriteMaps"></a>
-## func [WriteMaps](<build.go#L1007-L1019>)
+## func [WriteMaps](<build.go#L1008-L1022>)
 
 WriteMaps regenerates the static package/document maps of the workspace.
 
@@ -382,7 +382,7 @@ func LoadFresh(root string) (*Index, error)
 ```
 
 <a name="Maps"></a>
-## type [Maps](<build.go#L942-L946>)
+## type [Maps](<build.go#L943-L947>)
 
 Maps holds the rendered static index maps of a workspace.
 
@@ -395,7 +395,7 @@ type Maps struct {
 ```
 
 <a name="RenderMaps"></a>
-### func [RenderMaps](<build.go#L966-L1004>)
+### func [RenderMaps](<build.go#L967-L1005>)
 
 RenderMaps renders the static package/document maps of the workspace from
 an index without writing files.

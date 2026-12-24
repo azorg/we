@@ -107,6 +107,7 @@ func clipboardTrustedPeer(c *net.UnixConn) bool {
 	trusted := false
 	err = raw.Control(func(fd uintptr) {
 		u, e := syscall.GetsockoptUcred(int(fd), syscall.SOL_SOCKET, syscall.SO_PEERCRED)
+		// #nosec G115 -- effective UID fits in the X11 uint32 UID
 		trusted = e == nil && (u.Uid == 0 || u.Uid == uint32(os.Geteuid()))
 	})
 	return err == nil && trusted
@@ -143,6 +144,7 @@ func (x *x11Client) send(op, arg byte, body []byte) bool {
 	}
 	b := make([]byte, size)
 	b[0], b[1] = op, arg
+	// #nosec G115 -- X11 property size is bounded by the clipboard limit
 	x11LE.PutUint16(b[2:], uint16(size/4))
 	copy(b[4:], body)
 	_, err := x.Write(b)
@@ -175,6 +177,7 @@ func (x *x11Client) reply() []byte {
 }
 
 func (x *x11Client) intern(name string) uint32 {
+	// #nosec G115 -- X11 window/atom name length is bounded
 	if !x.send(16, 0, append(x11Words(uint32(len(name))), name...)) {
 		return 0
 	}
@@ -211,6 +214,7 @@ func (b x11Backend) connect(ctx context.Context) (*x11Client, func() bool) {
 func (x *x11Client) setup(b x11Backend) bool {
 	hello := x11Words('l'|11<<16, 0, 0)
 	if cookie := b.cookie(); cookie != nil {
+		// #nosec G115 -- X11 auth name/cookie length is bounded to 255 bytes
 		hello[6], hello[8] = byte(len(x11AuthName)), byte(len(cookie))
 		hello = append(hello, x11AuthName...)
 		hello = append(hello, 0, 0) // Pad the 18-byte authorization name.
@@ -320,6 +324,7 @@ func (x *x11Client) convert(sel, target uint32, limit int) ([]byte, bool) {
 				}
 			}
 		}
+		// #nosec G115 -- X11 INCR limit is bounded; word count fits uint32
 		if !x.send(20, 1, x11Words(x.window, target, 0, 0, uint32((limit+3)/4))) {
 			return nil, false
 		}
@@ -335,6 +340,7 @@ func (x *x11Client) convert(sel, target uint32, limit int) ([]byte, bool) {
 			if r[1] != 32 || units != 1 || items != 1 {
 				return nil, false
 			}
+			// #nosec G115 -- X11 property limit is bounded and fits uint32
 			if _, err := io.ReadFull(x, hint[:]); err != nil || x11LE.Uint32(hint[:]) > uint32(limit) {
 				return nil, false
 			}
@@ -348,6 +354,7 @@ func (x *x11Client) convert(sel, target uint32, limit int) ([]byte, bool) {
 		} else if typ != target || r[1] != 8 {
 			return nil, false
 		}
+		// #nosec G115 -- X11 item count is bounded by the clipboard limit
 		if items > uint32(limit-len(data)) || units != (items+3)/4 {
 			return nil, false
 		}
@@ -446,6 +453,7 @@ func (b x11Backend) Write(ctx context.Context, text string) bool {
 }
 
 func (x *x11Client) change(window, property, typ uint32, format byte, data []byte) bool {
+	// #nosec G115 -- X11 format is 8/16/32 and data length is bounded
 	header := x11Words(window, property, typ, uint32(format), uint32(len(data)/int(format/8)))
 	return x.send(18, 0, append(header, data...))
 }
@@ -550,6 +558,7 @@ func (x *x11Client) serve(text string) {
 					if !x.send(2, 0, x11Words(w, 1<<11, x11PropertyChange)) {
 						return
 					}
+					// #nosec G115 -- X11 INCR property length is bounded by the clipboard limit
 					typ, format, data = x.incr, 32, x11Words(uint32(len(data)))
 				}
 			}

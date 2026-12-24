@@ -55,6 +55,7 @@ func canonicalRedactionWorkspace(workspace string) string {
 func loadRedactionPolicyFile(dir string) (redactionPolicyFile, error) {
 	path := RedactionPolicyPath(dir)
 	var out redactionPolicyFile
+	// #nosec G304 -- project redaction policy path under the fixed workspace config
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {

@@ -123,6 +123,7 @@ func readWordFile(path string) ([]byte, error) {
 	if info.Size() > MaxFileBytes {
 		return nil, errors.New("dict: dictionary file is too large")
 	}
+	// #nosec G304 -- dictionary path from explicit CLI/config location
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, errors.New("dict: cannot open dictionary file")

@@ -1409,6 +1409,7 @@ func (r *LuaRuntime) installAPI() {
 				L.RaiseError("fs.read: %v", err)
 				return 0
 			}
+			// #nosec G304 -- Lua fs.read path is validated by luaFSPath and confined to the extension workspace
 			data, err := os.ReadFile(path)
 			if err != nil {
 				L.RaiseError("fs.read: %v", err)
@@ -1432,10 +1433,12 @@ func (r *LuaRuntime) installAPI() {
 				L.RaiseError("fs.write: content exceeds %d bytes", r.opts.MaxResultBytes)
 				return 0
 			}
+			// #nosec G301 -- Lua fs.write creates a workspace directory (0755)
 			if err := os.MkdirAll(filepath.Dir(path), extensionDirPerm); err != nil {
 				L.RaiseError("fs.write: %v", err)
 				return 0
 			}
+			// #nosec G306 -- Lua fs.write writes a workspace file (0644)
 			if err := os.WriteFile(path, []byte(data), extensionFilePerm); err != nil {
 				L.RaiseError("fs.write: %v", err)
 				return 0

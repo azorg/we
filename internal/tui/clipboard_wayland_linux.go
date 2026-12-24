@@ -80,6 +80,7 @@ func wlWords(words ...uint32) []byte {
 
 func wlString(s string) []byte {
 	b := make([]byte, 4+((len(s)+4)&^3))
+	// #nosec G115 -- clipboard payload length is bounded by the clipboard limit (uint32)
 	binary.NativeEndian.PutUint32(b, uint32(len(s)+1))
 	copy(b[4:], s)
 	return b
@@ -90,6 +91,7 @@ func wlParseString(b []byte) (string, bool) {
 		return "", false
 	}
 	n := binary.NativeEndian.Uint32(b)
+	// #nosec G115 -- clipboard payload length is bounded by the clipboard limit (uint32)
 	if n == 0 || n > uint32(len(b)-4) || b[3+n] != 0 || bytes.IndexByte(b[4:3+n], 0) >= 0 {
 		return "", false
 	}

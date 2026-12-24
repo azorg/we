@@ -132,6 +132,7 @@ func NewSessionService(workspace string) *Service {
 
 func (s *Service) loadFile() (File, error) {
 	path := StorePath(s.Dir)
+	// #nosec G304 -- permissions file path under the fixed user/project store
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -562,6 +563,7 @@ func (s *Service) loadProjectLocal() []Rule {
 	if path == "" {
 		return nil
 	}
+	// #nosec G304 -- permissions file path under the fixed user/project store
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil

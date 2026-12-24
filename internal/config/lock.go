@@ -108,6 +108,7 @@ func resolveConfigWriteTarget(path string) (target string, exists bool, mode os.
 	if !fi.Mode().IsRegular() {
 		return "", false, 0, nil, fmt.Errorf("config %q is not a regular file", path)
 	}
+	// #nosec G304 -- config lock/working path under the fixed config directory
 	data, lerr = os.ReadFile(path)
 	if lerr != nil {
 		return "", false, 0, nil, lerr
@@ -145,6 +146,7 @@ func updateConfigFileLocked(cfg any, path string, backup bool, docs yconf.DocCom
 	if err != nil {
 		return err
 	}
+	// #nosec G304 -- config lock/working path under the fixed config directory
 	out, err := os.ReadFile(workPath)
 	if err != nil {
 		return fmt.Errorf("config: read prepared %s: %w", path, err)

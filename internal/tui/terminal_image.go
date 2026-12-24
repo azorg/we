@@ -1218,6 +1218,7 @@ func readMarkdownImageFile(workDir, path string) []byte {
 			path = abs
 		}
 	}
+	// #nosec G304 -- markdown image path is validated and size-limited by readMarkdownImageFile
 	f, err := os.Open(path)
 	if err != nil {
 		return nil

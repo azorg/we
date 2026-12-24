@@ -199,7 +199,11 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 		default:
 		}
 	})
-	srv := &http.Server{Handler: mux}
+	srv := &http.Server{
+		Handler:           mux,
+		ReadHeaderTimeout: 5 * time.Second,
+		WriteTimeout:      10 * time.Second,
+	}
 	go func() { _ = srv.Serve(ln) }()
 	defer func() {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), time.Second)

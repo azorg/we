@@ -41,6 +41,7 @@ func randDigits(r *rng, n int) string {
 	var b strings.Builder
 	b.Grow(n)
 	for i := 0; i < n; i++ {
+		// #nosec G115 -- r.intn(10) is 0..9
 		b.WriteByte(byte('0' + r.intn(10)))
 	}
 	return b.String()
@@ -561,6 +562,7 @@ func replaceCoord(s string, max float64, r *rng) (string, bool) {
 	if maxInt <= 0 {
 		return "", false
 	}
+	// #nosec G115 -- maxInt is positive int64 and modulo bound fits int64
 	val := int64(r.uint64() % uint64(maxInt+1))
 	width := len(intPart)
 	if width == 0 {
@@ -767,6 +769,7 @@ func genBIK(value string, r *rng) string {
 	// key depends on them); randomize the middle region digits.
 	b := []byte(value)
 	for i := 2; i < 6; i++ {
+		// #nosec G115 -- r.intn(10) is 0..9
 		b[i] = byte('0' + r.intn(10))
 	}
 	return string(b)
@@ -788,6 +791,7 @@ func differentDigit(r *rng, orig byte) byte {
 	if d >= int(orig-'0') {
 		d++
 	}
+	// #nosec G115 -- digits are 0..9
 	return byte('0' + d)
 }
 
@@ -807,10 +811,13 @@ func genIBAN(value string, r *rng) string {
 		c := bban[i]
 		switch {
 		case c >= '0' && c <= '9':
+			// #nosec G115 -- r.intn(10) is 0..9
 			b.WriteByte(byte('0' + r.intn(10)))
 		case c >= 'A' && c <= 'Z':
+			// #nosec G115 -- r.intn(26) is 0..25
 			b.WriteByte(byte('A' + r.intn(26)))
 		case c >= 'a' && c <= 'z':
+			// #nosec G115 -- r.intn(26) is 0..25
 			b.WriteByte(byte('A' + r.intn(26)))
 		default:
 			return autoSurrogate(value, r)

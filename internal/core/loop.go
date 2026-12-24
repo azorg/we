@@ -866,6 +866,7 @@ func loadContextFiles(workDir string) string {
 				continue
 			}
 			seen[path] = true
+			// #nosec G304 -- explicit @file attachment path checked for size and redaction
 			data, err := os.ReadFile(path)
 			if err != nil {
 				continue
@@ -918,6 +919,9 @@ func findUsageInt(raw map[string]any, keys ...string) int {
 				case int64:
 					return int(n), true
 				case uint64:
+					if n > uint64(int(^uint(0)>>1)) {
+						return 0, false
+					}
 					return int(n), true
 				case json.Number:
 					if x, err := n.Int64(); err == nil {

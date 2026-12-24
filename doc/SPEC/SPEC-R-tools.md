@@ -38,7 +38,9 @@
 - `make check`: скрипты/каркас/ссылки/версии/`idea-check` (SPEC/IDEA/
   PDF), `check-external`; после кода — `fmt-check`, `vet`, `test`,
   `coverage-check` (`REQ-TEST-011`: ≥80% на пакет или baseline+`TD-NNN`),
-  `secdev-check`, `safe-go-scan`, `index-test`.
+  `secdev-check`, `safe-go-scan`, `index-test`, `readme-check`, `lint`,
+  `gosec-check` (аннотации `#nosec` с правилом и обоснованием),
+  `govulncheck-check` (при наличии инструментов; обязательны в CI).
 - `go test ./...`, `go test -race -count=1 ./...`, PTY/TUI/паритет/пилоты
   расширений, секрет-скан/SAST (по этапам), `plan_check.py`.
 - `make docs` (релизные документы), `make readme`/`readme-check` (после

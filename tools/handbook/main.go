@@ -61,6 +61,7 @@ type glossaryData struct {
 
 // readFile reads a file relative to root.
 func readFile(root, rel string) (string, error) {
+	// #nosec G304 -- reads repository source/doc files under the explicit root
 	data, err := os.ReadFile(filepath.Join(root, rel))
 	if err != nil {
 		return "", err
@@ -402,6 +403,7 @@ func fileTexts(root, pattern string, skip func(string) bool) (string, error) {
 		if skip != nil && skip(filepath.Base(f)) {
 			continue
 		}
+		// #nosec G304 -- reads repository source/doc files under the explicit root
 		data, err := os.ReadFile(f)
 		if err != nil {
 			return "", err
@@ -766,6 +768,7 @@ func desiredFiles(root string, gd *glossaryData) (map[string]string, []string, e
 			if generatedTopicNames[name] {
 				continue
 			}
+			// #nosec G304 -- reads repository source/doc files under the explicit root
 			data, err := os.ReadFile(path)
 			if err != nil {
 				return nil, nil, err
@@ -804,6 +807,7 @@ func desiredFiles(root string, gd *glossaryData) (map[string]string, []string, e
 	manFiles, _ := filepath.Glob(filepath.Join(root, "doc", "man", "*.1"))
 	sort.Strings(manFiles)
 	for _, path := range manFiles {
+		// #nosec G304 -- reads repository source/doc files under the explicit root
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return nil, nil, err
@@ -1054,6 +1058,7 @@ func run(root string, check bool, stdout, stderr io.Writer) int {
 
 	if check {
 		for rel, content := range files {
+			// #nosec G304 -- reads repository source/doc files under the explicit root
 			current, err := os.ReadFile(filepath.Join(root, rel))
 			if err != nil {
 				problems = append(problems, "missing file: "+rel)
@@ -1080,6 +1085,7 @@ func run(root string, check bool, stdout, stderr io.Writer) int {
 			return nil
 		})
 		genPath := filepath.Join(root, "internal", "handbook", "content_gen.go")
+		// #nosec G304 -- reads repository source/doc files under the explicit root
 		if current, err := os.ReadFile(genPath); err != nil || string(current) != contentGenSource {
 			problems = append(problems, "stale file (run make handbook): internal/handbook/content_gen.go")
 		}
@@ -1105,10 +1111,12 @@ func run(root string, check bool, stdout, stderr io.Writer) int {
 			continue
 		}
 		full := filepath.Join(root, filepath.FromSlash(rel))
+		// #nosec G301 -- creates a handbook repository output directory (0755)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			writeln(stderr, "handbook:", err)
 			return 2
 		}
+		// #nosec G306 -- writes generated handbook repository files (0644)
 		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
 			writeln(stderr, "handbook:", err)
 			return 2
@@ -1134,6 +1142,7 @@ func run(root string, check bool, stdout, stderr io.Writer) int {
 	for _, path := range stale {
 		_ = os.Remove(path)
 	}
+	// #nosec G306 -- writes generated handbook repository files (0644)
 	if err := os.WriteFile(filepath.Join(root, "internal", "handbook", "content_gen.go"), []byte(contentGenSource), 0o644); err != nil {
 		writeln(stderr, "handbook:", err)
 		return 2

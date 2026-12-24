@@ -44,6 +44,7 @@ func readInputs(files []string, stdin io.Reader) ([]byte, error) {
 			if info.IsDir() {
 				return nil, fmt.Errorf("input %s is a directory", path)
 			}
+			// #nosec G304 -- input file path from an explicit CLI argument
 			f, err := os.Open(path)
 			if err != nil {
 				return nil, fmt.Errorf("cannot open input %s", path)

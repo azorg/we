@@ -130,6 +130,7 @@ func collectUnknownNested(path string, v any, unknown *[]string) {
 // checkUnknownKeys inspects a config/models file for unknown keys and either
 // records warnings or returns an error when strict mode is active.
 func checkUnknownKeys(cfg *Config, path, kind string) error {
+	// #nosec G304 -- config path under the fixed agent config directory
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil

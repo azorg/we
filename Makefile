@@ -43,7 +43,7 @@ export LC_ALL = C
         build-redact \
         build-mcp-firefox test-mcp-firefox build-mcp-chromium test-mcp-chromium \
         docs hooks check-external code-docrefs blanklines-check readme readme-check \
-        confdocs confdocs-check handbook handbook-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check index index-check index-test secdev-check safe-go-scan coverage-check fuzz-smoke config-matrix-check textual-toolcall-check \
+        confdocs confdocs-check handbook handbook-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check index index-check index-test secdev-check safe-go-scan coverage-check fuzz-smoke config-matrix-check textual-toolcall-check gosec-check govulncheck-check \
         install uninstall root-check redact-corpus-check
 
 help: ## show this help
@@ -57,7 +57,7 @@ brief: ## state summary for the agent's first reply
 ai-docs-check: ## verify numbered work documents and closure evidence
 	@python3 "$(AI_RND)/tools/ai_docs_check.py" --root .
 
-check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check tui-width-check ## L0/L1 checks before commit
+check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check tui-width-check readme-check lint gosec-check govulncheck-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -129,6 +129,16 @@ lint: ## run golangci-lint if installed
 	@if command -v golangci-lint >/dev/null 2>&1; then \
 		golangci-lint run ./...; \
 	else echo "lint: SKIP (golangci-lint not installed; required in CI)"; fi
+
+gosec-check: ## run gosec with required rule/justification annotations if installed
+	@if command -v gosec >/dev/null 2>&1; then \
+		gosec -quiet -nosec-require-justification -nosec-require-rules ./... && echo "gosec-check: ok"; \
+	else echo "gosec-check: SKIP (gosec not installed; required in CI)"; fi
+
+govulncheck-check: ## run govulncheck if installed
+	@if command -v govulncheck >/dev/null 2>&1; then \
+		govulncheck ./...; \
+	else echo "govulncheck-check: SKIP (govulncheck not installed; required in CI)"; fi
 
 test: ## unit tests + external modules registry check
 	@$(GO) test ./...

@@ -3293,6 +3293,7 @@ func (s *session) gitBranch() string {
 			head := filepath.Join(gitPath, "HEAD")
 			if !info.IsDir() {
 				// Git worktree/submodule: .git is a file with "gitdir: ...".
+				// #nosec G304 -- .git file under the repository root discovered from the workdir
 				data, rerr := os.ReadFile(gitPath)
 				if rerr != nil {
 					return ""
@@ -3306,6 +3307,7 @@ func (s *session) gitBranch() string {
 					head = filepath.Join(gd, "HEAD")
 				}
 			}
+			// #nosec G304 G703 -- HEAD file under the .git directory resolved from the workdir
 			data, rerr := os.ReadFile(head)
 			if rerr != nil {
 				return ""

@@ -28,6 +28,7 @@ func snapshotBeforeWrite(path, workDir, dir string) (string, error) {
 	if dir == "" {
 		return "", nil
 	}
+	// #nosec G304 -- snapshot source path resolved by the write/edit tool
 	data, err := os.ReadFile(path)
 	existed := err == nil
 	if err != nil && !os.IsNotExist(err) {
@@ -47,6 +48,7 @@ func snapshotBeforeWrite(path, workDir, dir string) (string, error) {
 		meta.Rel = rel
 	}
 	if existed {
+		// #nosec G703 -- snapshot file path under the fixed snapshot directory
 		if err := os.WriteFile(filepath.Join(sdir, "content"), data, snapshotFilePerm); err != nil {
 			_ = os.RemoveAll(sdir)
 			return "", err
@@ -81,6 +83,7 @@ func ListSnapshots(dir string) ([]SnapshotMeta, error) {
 		if !e.IsDir() {
 			continue
 		}
+		// #nosec G304 -- snapshot metadata/content under the fixed snapshot directory
 		data, err := os.ReadFile(filepath.Join(dir, e.Name(), "meta.json"))
 		if err != nil {
 			continue
@@ -104,6 +107,7 @@ func RestoreSnapshot(dir, id string) (SnapshotMeta, error) {
 		return SnapshotMeta{}, fmt.Errorf("invalid snapshot id")
 	}
 	sdir := filepath.Join(dir, id)
+	// #nosec G304 -- snapshot metadata/content under the fixed snapshot directory
 	data, err := os.ReadFile(filepath.Join(sdir, "meta.json"))
 	if err != nil {
 		return SnapshotMeta{}, fmt.Errorf("snapshot %s: %w", id, err)
@@ -118,14 +122,17 @@ func RestoreSnapshot(dir, id string) (SnapshotMeta, error) {
 		}
 		return m, nil
 	}
+	// #nosec G304 -- snapshot metadata/content under the fixed snapshot directory
 	content, err := os.ReadFile(filepath.Join(sdir, "content"))
 	if err != nil {
 		return m, err
 	}
+	// #nosec G301 -- restore recreates the workspace directory (0755 default)
 	if err := os.MkdirAll(filepath.Dir(m.Path), dirPerm); err != nil {
 		return m, err
 	}
 	tmp := m.Path + ".restore.tmp"
+	// #nosec G306 G703 -- restore writes the target path stored by the tool snapshot
 	if err := os.WriteFile(tmp, content, filePerm); err != nil {
 		return m, err
 	}

@@ -103,7 +103,7 @@ func Load() (*Policy, error)
 ```
 
 <a name="LoadPath"></a>
-### func [LoadPath](<policy.go#L63-L103>)
+### func [LoadPath](<policy.go#L63-L104>)
 
 LoadPath reads a policy from path.
 
@@ -112,7 +112,7 @@ func LoadPath(path string) (*Policy, error)
 ```
 
 <a name="Policy.CapMode"></a>
-### func (*Policy) [CapMode](<policy.go#L125-L140>)
+### func (*Policy) [CapMode](<policy.go#L126-L141>)
 
 CapMode returns the stricter of current and the managed policy cap. An empty
 policy or cap leaves current unchanged.
@@ -122,7 +122,7 @@ func (p *Policy) CapMode(current string) string
 ```
 
 <a name="Policy.Check"></a>
-### func (*Policy) [Check](<policy.go#L177-L192>)
+### func (*Policy) [Check](<policy.go#L178-L193>)
 
 Check reports whether tool/resource is allowed by deny lists. The returned
 reason is a stable machine code (managed_tool_denied/managed_resource_denied).
@@ -132,7 +132,7 @@ func (p *Policy) Check(tool, resource string) (bool, string)
 ```
 
 <a name="Policy.RunHook"></a>
-### func (*Policy) [RunHook](<policy.go#L204-L245>)
+### func (*Policy) [RunHook](<policy.go#L205-L247>)
 
 RunHook executes the managed tool_call_before hook. Any error, timeout or
 non-zero exit is a denial (fail-closed, REQ-SEC-034).

@@ -191,6 +191,7 @@ func runSystemLS(workDir, lsPath string, args []string, timeout time.Duration) (
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	var stdout, stderr boundedOutput
+	// #nosec G204 -- ls path resolved from PATH for the /ls command
 	cmd := exec.CommandContext(ctx, lsPath, args...)
 	cmd.Dir = workDir
 	cmd.Stdout = &stdout
@@ -493,9 +494,14 @@ func humanLSSize(n int64) string {
 		v /= 1024
 		u++
 	}
+	if u < 1 || u > len(units) {
+		return fmt.Sprintf("%.0f", v)
+	}
 	if v >= 10 {
+		// #nosec G602 -- u is 1..len(units) after the loop guard; units[u-1] is safe
 		return fmt.Sprintf("%.0f%s", v, units[u-1])
 	}
+	// #nosec G602 -- u is 1..len(units) after the loop guard; units[u-1] is safe
 	return fmt.Sprintf("%.1f%s", v, units[u-1])
 }
 

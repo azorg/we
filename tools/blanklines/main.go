@@ -54,6 +54,7 @@ func checkTree(root string) ([]string, int, error) {
 		if !strings.HasSuffix(path, ".go") {
 			return nil
 		}
+		// #nosec G122 G304 -- repository tree walk reads source files under the explicit root; single-user check
 		src, err := os.ReadFile(path)
 		if err != nil {
 			return err

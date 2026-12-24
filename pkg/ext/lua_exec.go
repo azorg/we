@@ -172,6 +172,7 @@ func (r *LuaRuntime) luaExec(L *lua.LState, capture bool) int {
 	parent := r.L.Context()
 	ctx, cancel := context.WithTimeout(parent, opts.timeout)
 	defer cancel()
+	// #nosec G204 -- Lua exec permission runs the configured command without a shell
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = r.workDir()
 	path := os.Getenv("PATH")

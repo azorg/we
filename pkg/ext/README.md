@@ -215,7 +215,7 @@ const ToolFilterHook = "tool_call_before"
 ```
 
 <a name="DescriptionText"></a>
-## func [DescriptionText](<ext.go#L68-L86>)
+## func [DescriptionText](<ext.go#L69-L87>)
 
 DescriptionText returns a readable description (string or {ru,en}).
 
@@ -224,7 +224,7 @@ func DescriptionText(d any) string
 ```
 
 <a name="ExpandPrompt"></a>
-## func [ExpandPrompt](<skills.go#L349-L356>)
+## func [ExpandPrompt](<skills.go#L354-L361>)
 
 ExpandPrompt substitutes $ARGUMENTS and $1..$N placeholders.
 
@@ -233,7 +233,7 @@ func ExpandPrompt(content, args string) string
 ```
 
 <a name="ExtensionEnabled"></a>
-## func [ExtensionEnabled](<state.go#L152-L171>)
+## func [ExtensionEnabled](<state.go#L153-L172>)
 
 ExtensionEnabled reports the effective enabled state for name with
 config-level enabled/disabled lists merged over persisted state: an entry
@@ -264,7 +264,7 @@ func HasToolFilter(m Manifest) bool
 ```
 
 <a name="InspectPack"></a>
-## func [InspectPack](<pack.go#L427-L433>)
+## func [InspectPack](<pack.go#L433-L439>)
 
 InspectPack verifies pack checksums/signature, parses the manifest, and
 reports the review hash and signature trust status without extracting.
@@ -274,7 +274,7 @@ func InspectPack(packPath, trustedKeysDir string) (Manifest, PackMeta, error)
 ```
 
 <a name="Install"></a>
-## func [Install](<pack.go#L504-L507>)
+## func [Install](<pack.go#L513-L516>)
 
 Install verifies and extracts a .we-pack into destRoot/<name> without
 executing its contents. Existing destination requires overwrite=true.
@@ -284,7 +284,7 @@ func Install(packPath, destRoot string, overwrite bool) (Info, Manifest, error)
 ```
 
 <a name="InstallWithOptions"></a>
-## func [InstallWithOptions](<pack.go#L443-L500>)
+## func [InstallWithOptions](<pack.go#L449-L509>)
 
 InstallWithOptions verifies, extracts and installs a .we-pack without
 executing its contents.
@@ -294,7 +294,7 @@ func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, M
 ```
 
 <a name="IsEnabled"></a>
-## func [IsEnabled](<state.go#L136-L146>)
+## func [IsEnabled](<state.go#L137-L147>)
 
 IsEnabled reports whether name is enabled (unset defaults to true).
 
@@ -303,7 +303,7 @@ func IsEnabled(dir, name string) bool
 ```
 
 <a name="Lint"></a>
-## func [Lint](<ext.go#L319-L338>)
+## func [Lint](<ext.go#L320-L339>)
 
 Lint validates the manifest and entry file in dir.
 
@@ -350,7 +350,7 @@ func ManifestProvides(m Manifest, key string) []any
 ```
 
 <a name="New"></a>
-## func [New](<ext.go#L341-L582>)
+## func [New](<ext.go#L342-L595>)
 
 New scaffolds a new extension directory with manifest, entry and README.
 
@@ -369,7 +369,7 @@ func ParseFrontmatter(text string) (map[string]string, string, error)
 ```
 
 <a name="PermissionAllowsHost"></a>
-## func [PermissionAllowsHost](<lua.go#L1863-L1865>)
+## func [PermissionAllowsHost](<lua.go#L1866-L1868>)
 
 PermissionAllowsHost reports whether permissions.net allows host.
 
@@ -378,7 +378,7 @@ func PermissionAllowsHost(perms map[string]any, host string) bool
 ```
 
 <a name="PermissionAllowsName"></a>
-## func [PermissionAllowsName](<lua.go#L1858-L1860>)
+## func [PermissionAllowsName](<lua.go#L1861-L1863>)
 
 PermissionAllowsName reports whether a manifest permission list allows name.
 
@@ -396,7 +396,7 @@ func PublicKeyFingerprint(pub ed25519.PublicKey) string
 ```
 
 <a name="ResolveSkillFile"></a>
-## func [ResolveSkillFile](<skills.go#L296-L301>)
+## func [ResolveSkillFile](<skills.go#L300-L305>)
 
 ResolveSkillFile returns the SKILL.md file for a skill directory or the
 given file path unchanged.
@@ -415,7 +415,7 @@ func Runtimes() []string
 ```
 
 <a name="SaveState"></a>
-## func [SaveState](<state.go#L77-L111>)
+## func [SaveState](<state.go#L78-L112>)
 
 SaveState writes extension state atomically with 0600 permissions.
 
@@ -424,7 +424,7 @@ func SaveState(dir string, st ExtensionState) error
 ```
 
 <a name="SetEnabled"></a>
-## func [SetEnabled](<state.go#L122-L133>)
+## func [SetEnabled](<state.go#L123-L134>)
 
 SetEnabled persists the enabled flag for name.
 
@@ -443,7 +443,7 @@ func StatePath(dir string) string
 ```
 
 <a name="Uninstall"></a>
-## func [Uninstall](<state.go#L175-L212>)
+## func [Uninstall](<state.go#L176-L213>)
 
 Uninstall removes an installed extension directory under root after
 validating its name and manifest. It refuses symlinks and paths outside root.
@@ -453,7 +453,7 @@ func Uninstall(root, name string) error
 ```
 
 <a name="ValidateName"></a>
-## func [ValidateName](<state.go#L114-L119>)
+## func [ValidateName](<state.go#L115-L120>)
 
 ValidateName checks an extension identifier against the manifest rules.
 
@@ -462,7 +462,7 @@ func ValidateName(name string) error
 ```
 
 <a name="ValidateSkill"></a>
-## func [ValidateSkill](<skills.go#L306-L346>)
+## func [ValidateSkill](<skills.go#L310-L351>)
 
 ValidateSkill validates one SKILL.md file or skill directory: YAML
 frontmatter with a valid name and description plus a non-empty Markdown
@@ -523,7 +523,7 @@ type Diagnostic struct {
 ```
 
 <a name="Validate"></a>
-### func [Validate](<ext.go#L89-L229>)
+### func [Validate](<ext.go#L90-L230>)
 
 Validate checks manifest fields and permission safety (deny-by-default).
 
@@ -544,7 +544,7 @@ type ExtensionState struct {
 ```
 
 <a name="LoadState"></a>
-### func [LoadState](<state.go#L48-L74>)
+### func [LoadState](<state.go#L48-L75>)
 
 LoadState reads extension state (missing file => empty/default states).
 
@@ -570,7 +570,7 @@ type Info struct {
 ```
 
 <a name="List"></a>
-### func [List](<ext.go#L585-L628>)
+### func [List](<ext.go#L598-L641>)
 
 List discovers extensions in roots (directories containing manifest.yaml/json).
 
@@ -579,7 +579,7 @@ func List(roots ...string) []Info
 ```
 
 <a name="InstallOptions"></a>
-## type [InstallOptions](<pack.go#L436-L439>)
+## type [InstallOptions](<pack.go#L442-L445>)
 
 InstallOptions controls pack installation.
 
@@ -774,7 +774,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L2334-L2348>)
+### func (*LuaRuntime) [Close](<lua.go#L2337-L2351>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -783,7 +783,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L2271-L2293>)
+### func (*LuaRuntime) [Event](<lua.go#L2274-L2296>)
 
 Event invokes registered event handlers and event(name, payload) if present.
 Handler errors are collected without preventing remaining handlers from running.
@@ -803,7 +803,7 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 ```
 
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L2208-L2267>)
+### func (*LuaRuntime) [Invoke](<lua.go#L2211-L2270>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -812,7 +812,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L2309-L2313>)
+### func (*LuaRuntime) [Logs](<lua.go#L2312-L2316>)
 
 Logs returns retained extension log lines.
 
@@ -821,7 +821,7 @@ func (r *LuaRuntime) Logs() []string
 ```
 
 <a name="LuaRuntime.Register"></a>
-### func (*LuaRuntime) [Register](<lua.go#L2168-L2205>)
+### func (*LuaRuntime) [Register](<lua.go#L2171-L2208>)
 
 Register calls the script's register() function if present and merges
 registrations collected via global register* helpers.
@@ -831,7 +831,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L2296-L2306>)
+### func (*LuaRuntime) [Reload](<lua.go#L2299-L2309>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -850,7 +850,7 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
 ```
 
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L2316-L2331>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L2319-L2334>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 
@@ -901,7 +901,7 @@ type Manifest struct {
 ```
 
 <a name="LoadManifest"></a>
-### func [LoadManifest](<ext.go#L41-L48>)
+### func [LoadManifest](<ext.go#L41-L49>)
 
 LoadManifest reads a manifest.yaml|json file.
 
@@ -910,7 +910,7 @@ func LoadManifest(path string) (Manifest, error)
 ```
 
 <a name="Pack"></a>
-### func [Pack](<pack.go#L265-L267>)
+### func [Pack](<pack.go#L270-L272>)
 
 Pack writes a .we-pack (tar.gz) with manifest, files and MANIFEST.sha256.
 
@@ -919,7 +919,7 @@ func Pack(dir, outPath string) (string, Manifest, error)
 ```
 
 <a name="PackSigned"></a>
-### func [PackSigned](<pack.go#L271-L273>)
+### func [PackSigned](<pack.go#L276-L278>)
 
 PackSigned writes a .we-pack and adds MANIFEST.sig signed by the Ed25519
 private key in keyPath.
@@ -956,7 +956,7 @@ type Prompt struct {
 ```
 
 <a name="LoadPromptPaths"></a>
-### func [LoadPromptPaths](<skills.go#L252-L292>)
+### func [LoadPromptPaths](<skills.go#L256-L296>)
 
 LoadPromptPaths loads explicit prompt template files or directories
 (--prompt-template). Directories contribute their direct markdown files.
@@ -966,7 +966,7 @@ func LoadPromptPaths(paths ...string) []Prompt
 ```
 
 <a name="LoadPrompts"></a>
-### func [LoadPrompts](<skills.go#L115-L153>)
+### func [LoadPrompts](<skills.go#L116-L155>)
 
 LoadPrompts discovers markdown prompt templates under roots/*.md.
 
@@ -1031,7 +1031,7 @@ type RuntimeClient struct {
 ```
 
 <a name="StartRuntime"></a>
-### func [StartRuntime](<runtime.go#L118-L197>)
+### func [StartRuntime](<runtime.go#L118-L198>)
 
 StartRuntime validates and launches a Go or Python process extension.
 
@@ -1046,7 +1046,7 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error)
 ```
 
 <a name="RuntimeClient.Close"></a>
-### func (*RuntimeClient) [Close](<runtime.go#L328-L347>)
+### func (*RuntimeClient) [Close](<runtime.go#L332-L351>)
 
 Close terminates the extension process and closes pipes.
 
@@ -1055,7 +1055,7 @@ func (c *RuntimeClient) Close() error
 ```
 
 <a name="RuntimeClient.Event"></a>
-### func (*RuntimeClient) [Event](<runtime.go#L837-L855>)
+### func (*RuntimeClient) [Event](<runtime.go#L841-L859>)
 
 Event sends a lifecycle notification event to the extension.
 
@@ -1064,7 +1064,7 @@ func (c *RuntimeClient) Event(ctx context.Context, name string, payload any) err
 ```
 
 <a name="RuntimeClient.File"></a>
-### func (*RuntimeClient) [File](<runtime.go#L325>)
+### func (*RuntimeClient) [File](<runtime.go#L329>)
 
 File returns the extension directory associated with the client.
 
@@ -1073,7 +1073,7 @@ func (c *RuntimeClient) File() string
 ```
 
 <a name="RuntimeClient.Initialize"></a>
-### func (*RuntimeClient) [Initialize](<runtime.go#L780-L790>)
+### func (*RuntimeClient) [Initialize](<runtime.go#L784-L794>)
 
 Initialize performs the initialize handshake with manifest and permissions.
 
@@ -1082,7 +1082,7 @@ func (c *RuntimeClient) Initialize(ctx context.Context) (map[string]any, error)
 ```
 
 <a name="RuntimeClient.Invoke"></a>
-### func (*RuntimeClient) [Invoke](<runtime.go#L822-L834>)
+### func (*RuntimeClient) [Invoke](<runtime.go#L826-L838>)
 
 Invoke calls one registered tool/command by name with arguments.
 
@@ -1091,7 +1091,7 @@ func (c *RuntimeClient) Invoke(ctx context.Context, name string, args map[string
 ```
 
 <a name="RuntimeClient.Register"></a>
-### func (*RuntimeClient) [Register](<runtime.go#L805-L819>)
+### func (*RuntimeClient) [Register](<runtime.go#L809-L823>)
 
 Register calls register and returns advertised tools/commands/hooks plus
 manifest declares (provided tools/commands/hooks/providers/renderers).
@@ -1120,7 +1120,7 @@ func (c *RuntimeClient) SetUI(ui UI)
 ```
 
 <a name="RuntimeClient.Shutdown"></a>
-### func (*RuntimeClient) [Shutdown](<runtime.go#L858-L865>)
+### func (*RuntimeClient) [Shutdown](<runtime.go#L862-L869>)
 
 Shutdown calls shutdown, closes the process, and waits for exit.
 
@@ -1224,7 +1224,7 @@ type Skill struct {
 ```
 
 <a name="LoadSkillPaths"></a>
-### func [LoadSkillPaths](<skills.go#L181-L230>)
+### func [LoadSkillPaths](<skills.go#L184-L233>)
 
 LoadSkillPaths loads explicit skill files or directories (--skill).
 A path may be a markdown skill file, a directory containing SKILL.md, or a
@@ -1235,7 +1235,7 @@ func LoadSkillPaths(paths ...string) []Skill
 ```
 
 <a name="LoadSkills"></a>
-### func [LoadSkills](<skills.go#L73-L112>)
+### func [LoadSkills](<skills.go#L73-L113>)
 
 LoadSkills discovers SKILL.md files under roots/<name>/SKILL.md and
 root/<name>.md? (skills are directories with SKILL.md). Sorted by name.

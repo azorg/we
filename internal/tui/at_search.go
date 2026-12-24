@@ -381,6 +381,7 @@ func readAtDirEntries(root string) []atEntry {
 }
 
 func loadIgnoreFile(dir, relBase string, rules *[]ignoreRule) {
+	// #nosec G304 -- reads .gitignore in the workspace directory during @ search
 	data, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
 	if err != nil {
 		return

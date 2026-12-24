@@ -1906,7 +1906,7 @@ func (s *session) configRedactionPolicy(args []string) string {
 	default:
 		return fmt.Sprintf("error: invalid redaction policy %q (ask|mask|send); %s", args[0], usage)
 	}
-	if len(args) == 1 {
+	if len(args) < 2 {
 		out, err := s.openRedactionPicker("scope", value)
 		if err != nil {
 			return "error: " + err.Error()

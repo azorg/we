@@ -144,7 +144,7 @@ index` нужен только для статических карт); гене
 
 ## 5. Сборка, проверки, тесты
 
-Тулчейн: Go 1.27+ (`go.mod`, `go 1.27.0`), основная платформа Linux;
+Тулчейн: Go 1.27.5+ (`go.mod`: `go 1.27.0`, `toolchain go1.27.5`), основная платформа Linux;
 сборка — `CGO_ENABLED=0`, статический исполняемый файл в `bin/we`. Внешние
 зависимости — минимально: стандартная библиотека; из внешних —
 SQLite (pure Go) и Lua (`gopher-lua`) по обоснованию в SPEC/`pkg/EXTERNAL.md`.
@@ -159,7 +159,10 @@ make build       # bin/we (после появления cmd/we)
 make test        # go test ./... (после появления кода)
 make test-race   # go test -race -count=1 ./... (конкурентный код)
 make coverage-check # покрытие ≥80% на Go-пакет + ratchet-baseline/TD (REQ-TEST-011, в make check)
-make lint        # golangci-lint (если установлен; обязателен в CI)
+make lint        # golangci-lint (если установлен; обязателен в CI, входит в make check)
+make gosec-check # gosec с обязательными правилами/обоснованиями #nosec (входит в make check)
+make govulncheck-check # govulncheck (входит в make check)
+make readme-check # актуальность пакетных README (входит в make check)
 make docs        # релизные TXT/ODT/PDF (если есть)
 make hooks       # git-хуки: формат коммита, лимит размера
 make index       # пересобрать индекс и doc/ai/index/*.txt (we idx build --maps)
@@ -169,10 +172,9 @@ make safe-go-scan # детекторы безопасного Go с базой-�
 ```
 
 Правила: исполняемые файлы — только в `bin/`, артефакты — в `dist/`, временные — в
-`/tmp`; всё вне git — в `.gitignore`. Тесты не ослаблять. Текущее
-состояние каркаса: Go-кода ещё нет (сначала IDEA, затем SPEC) — `make
-check` проверяет документацию и каркас; Go-цели включаются при появлении
-кода.
+`/tmp`; всё вне git — в `.gitignore`. Тесты не ослаблять. Go-код
+присутствует, Go-цели активны; `make check` выполняет документацию, Go-,
+security- и TUI-проверки (см. `doc/ai/STATE.md`).
 
 ## 6. Архитектура и направления (кратко; детали — в SPEC)
 

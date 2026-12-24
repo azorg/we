@@ -71,6 +71,7 @@ func (w *RotatingWriter) Write(p []byte) (int, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return 0, err
 	}
+	// #nosec G304 -- log file/lock path under the configured agent log directory
 	lock, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR|O_NOFOLLOW, 0o600)
 	if err != nil {
 		return 0, err
@@ -131,6 +132,7 @@ func openLogFile(path string) (*os.File, error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
+	// #nosec G304 -- log file/lock path under the configured agent log directory
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY|O_NOFOLLOW, 0o600)
 	if err != nil {
 		return nil, err
@@ -249,6 +251,7 @@ func (w *RotatingWriter) lockBudget() (func(), error) {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
+	// #nosec G304 -- log file/lock path under the configured agent log directory
 	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR|O_NOFOLLOW, 0o600)
 	if err != nil {
 		return nil, err

@@ -78,7 +78,7 @@ MCP/Lua/Python, CLI и TUI.
 
 ## Что нужно для сборки и проверок
 
-- **Go 1.27+** — сборка и тесты (`CGO_ENABLED=0`, статический исполняемый файл);
+- **Go 1.27.5+** — сборка и тесты (`CGO_ENABLED=0`, статический исполняемый файл);
 - **make** — цели `make build/check/test/docs`;
 - **git** — версия/хеш сборки, хуки, проверки;
 - **bash** — скрипты проверок/хуков;
@@ -87,7 +87,8 @@ MCP/Lua/Python, CLI и TUI.
   `bwrap` (bubblewrap) — ОС-песочница shell-команд в Linux;
   `tmux` — автоматизированные TUI-проверки/сравнение с pi (`make tui-tmux-check`, без tmux — SKIP);
   `wine` — дымовые тесты Windows-сборки только отдельной целью `make wine-smoke` (по умолчанию не запускаются);
-  `golangci-lint` — линтер (в CI обязателен).
+  `golangci-lint`, `gosec`, `govulncheck` — линтер и security-проверки
+  (входят в `make check` при наличии; обязательны в CI).
 - Windows: кросс-сборка (`make build-windows`), дым `make wine-smoke` при
   наличии wine; macOS — только в планах, не цель.
 

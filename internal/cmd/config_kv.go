@@ -12,6 +12,7 @@ import (
 
 // legacyAliasTargets maps removed flat keys and old aliases to canonical paths.
 // The map exists only for error hints; aliases are never executed.
+// #nosec G101 -- map of legacy config alias paths, not credentials
 var legacyAliasTargets = map[string]string{
 	"theme":                               "config:theme",
 	"lang":                                "config:ui.lang",

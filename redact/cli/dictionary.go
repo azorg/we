@@ -72,6 +72,7 @@ func loadDictionary(path, explicitFormat string, mustExist bool) ([]redact.Vault
 	if info.Size() > MaxDictionaryBytes {
 		return nil, errors.New("dictionary: file is too large")
 	}
+	// #nosec G304 -- dictionary path from an explicit CLI/config argument
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, errors.New("dictionary: cannot read file")

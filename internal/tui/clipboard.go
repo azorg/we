@@ -159,6 +159,7 @@ func runClipboardCommand(ctx context.Context, argv []string, stdin []byte, timeo
 	}
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+	// #nosec G204 -- clipboard utility command from the fixed allowlist with a context timeout
 	cmd := exec.CommandContext(runCtx, argv[0], argv[1:]...)
 	cmd.Dir = "/"
 	cmd.WaitDelay = clipboardWaitDelay
@@ -548,6 +549,7 @@ func readClipboardImagePowerShell(ctx context.Context, p clipboardPlatform) clip
 // readClipboardImageFile reads a clipboard image temp file, refusing files
 // above the clipboard command cap.
 func readClipboardImageFile(path string) []byte {
+	// #nosec G304 -- clipboard file path from the explicit clipboard image read
 	f, err := os.Open(path)
 	if err != nil {
 		return nil

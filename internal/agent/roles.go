@@ -44,6 +44,7 @@ func LoadRoles(roots ...string) []Role {
 				continue
 			}
 			seen[path] = true
+			// #nosec G304 -- role markdown files are read from the configured agent roles root
 			data, err := os.ReadFile(path)
 			if err != nil {
 				continue

@@ -55,7 +55,7 @@ type Role struct {
 ```
 
 <a name="FindRole"></a>
-### func [FindRole](<roles.go#L90-L97>)
+### func [FindRole](<roles.go#L91-L98>)
 
 FindRole returns the role by name.
 
@@ -64,7 +64,7 @@ func FindRole(roles []Role, name string) (Role, bool)
 ```
 
 <a name="LoadRoles"></a>
-### func [LoadRoles](<roles.go#L27-L87>)
+### func [LoadRoles](<roles.go#L27-L88>)
 
 LoadRoles discovers agents/*.md roles under roots. Frontmatter keys:
 name, description, model, max-steps, max-tokens.

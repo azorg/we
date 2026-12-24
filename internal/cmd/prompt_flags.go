@@ -23,6 +23,7 @@ func loadPromptFlag(value string) (string, error) {
 		return "", nil
 	}
 	if info, err := os.Stat(value); err == nil && info.Mode().IsRegular() {
+		// #nosec G304 -- prompt file path from an explicit CLI flag
 		data, err := os.ReadFile(value)
 		if err != nil {
 			return "", err

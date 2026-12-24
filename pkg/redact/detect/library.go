@@ -324,6 +324,7 @@ func LoadFile(path string) (Library, error) {
 	if info.Size() > MaxLibraryBytes {
 		return Library{}, errors.New("detect: library file is too large")
 	}
+	// #nosec G304 -- redaction library path from explicit CLI/config location
 	f, err := os.Open(path)
 	if err != nil {
 		return Library{}, errors.New("detect: cannot open library file")

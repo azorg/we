@@ -906,6 +906,7 @@ func buildPkgs(files []FileMeta, module string) []Package {
 
 // readModule reads the module path from go.mod.
 func readModule(root string) string {
+	// #nosec G304 -- repository go.mod under the indexed workspace root
 	data, err := os.ReadFile(filepath.Join(root, "go.mod"))
 	if err != nil {
 		return ""
@@ -1006,11 +1007,13 @@ Agent queries:
 // WriteMaps regenerates the static package/document maps of the workspace.
 func WriteMaps(root string, idx *Index) error {
 	dir := filepath.Join(root, "doc", "ai", "index")
+	// #nosec G301 -- static index maps are repository docs (0755 directory)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	maps := RenderMaps(idx)
 	for _, name := range mapFiles {
+		// #nosec G306 -- static index maps are repository docs (0644)
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(maps.mapContent(name)), 0o644); err != nil {
 			return err
 		}
@@ -1028,6 +1031,7 @@ func CheckMaps(root string, idx *Index) ([]string, error) {
 	var drift []string
 	for _, name := range mapFiles {
 		rel := path.Join("doc", "ai", "index", name)
+		// #nosec G304 -- reads generated index map under the repository index directory
 		data, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {

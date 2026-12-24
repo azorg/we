@@ -69,6 +69,7 @@ func Canonical(workspace string) (string, error) {
 
 func load(dir string) (file, error) {
 	path := Path(dir)
+	// #nosec G304 -- trust store path under the fixed user config directory
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {

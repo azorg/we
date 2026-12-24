@@ -50,6 +50,7 @@ func (r *rng) intn(n int) int {
 	if n <= 1 {
 		return 0
 	}
+	// #nosec G115 -- r.uint64() % uint64(n) is less than n <= MaxInt
 	return int(r.uint64() % uint64(n))
 }
 

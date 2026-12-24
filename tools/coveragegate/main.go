@@ -136,6 +136,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 // readProfileFile parses a coverage profile from disk.
 func readProfileFile(name string) (map[string]*pkgStat, error) {
+	// #nosec G304 -- reads coverage profile/baseline from an explicit CLI path
 	f, err := os.Open(name)
 	if err != nil {
 		return nil, fmt.Errorf("read profile: %w", err)
@@ -199,6 +200,7 @@ func parseProfile(r io.Reader) (map[string]*pkgStat, error) {
 
 // readBaselineFile parses the ratchet baseline TSV.
 func readBaselineFile(name string) (map[string]baselineEntry, error) {
+	// #nosec G304 -- reads coverage profile/baseline from an explicit CLI path
 	f, err := os.Open(name)
 	if err != nil {
 		return nil, fmt.Errorf("read baseline: %w", err)
@@ -329,6 +331,7 @@ func evaluate(stats map[string]*pkgStat, base map[string]baselineEntry, threshol
 // writeReport writes the per-package TSV report.
 func writeReport(name string, res result) error {
 	if dir := filepath.Dir(name); dir != "." && dir != "" {
+		// #nosec G301 -- creates the report directory (0755) for a build artifact
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
@@ -346,6 +349,7 @@ func writeReport(name string, res result) error {
 		}
 		fmt.Fprintf(&b, "%s\t%.2f\t%s\t%s\t%s\n", row.Package, row.Actual, baseline, row.Status, debt)
 	}
+	// #nosec G306 -- writes a report build artifact (0644)
 	return os.WriteFile(name, []byte(b.String()), 0o644)
 }
 

@@ -73,6 +73,7 @@ func StartStdio(server Server) (*StdioClient, error) {
 	if strings.TrimSpace(server.Command) == "" {
 		return nil, errors.New("mcp: stdio server requires command")
 	}
+	// #nosec G204 -- MCP stdio server command comes from trusted config and runs without a shell
 	cmd := exec.CommandContext(context.Background(), ResolveCommand(server.Command), server.Args...)
 	if server.Cwd != "" {
 		cmd.Dir = server.Cwd

@@ -267,6 +267,7 @@ func LoadKeybindings(path string) *Keybindings {
 			}
 		}
 	}
+	// #nosec G304 -- keybindings path under the fixed agent config directory
 	data, err := os.ReadFile(actual)
 	if err != nil {
 		return kb
@@ -434,6 +435,7 @@ func (kb *Keybindings) Save() error {
 		return err
 	}
 	tmp := path + ".tmp"
+	// #nosec G306 -- config files are intentionally group-readable 0640; secrets use auth.yaml 0600
 	if err := os.WriteFile(tmp, data, ConfigFilePerm); err != nil {
 		return err
 	}

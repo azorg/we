@@ -170,6 +170,7 @@ func writeDiagArchive(path string, files map[string][]byte) error {
 		}
 	}
 	tmp := path + ".tmp"
+	// #nosec G304 -- diagnostic output path is an explicit CLI path
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, DefaultFilePerm)
 	if err != nil {
 		return err

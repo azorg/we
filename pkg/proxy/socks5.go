@@ -119,6 +119,7 @@ func (c Config) socks5Handshake(conn net.Conn, target string) error {
 		methods = append(methods, socks5MethodUsernamePass)
 	}
 	greeting := make([]byte, 0, 2+len(methods))
+	// #nosec G115 -- SOCKS5 methods list has at most two entries
 	greeting = append(greeting, socks5Version, byte(len(methods)))
 	greeting = append(greeting, methods...)
 	if _, err := conn.Write(greeting); err != nil {
@@ -164,8 +165,10 @@ func (c Config) socks5Authenticate(conn net.Conn) error {
 		return errors.New("proxy: SOCKS5 username and password must be 1..255 bytes")
 	}
 	req := make([]byte, 0, 3+len(c.Username)+len(c.Password))
+	// #nosec G115 -- SOCKS5 username/password validated to 1..255 bytes
 	req = append(req, socks5AuthVersion, byte(len(c.Username)))
 	req = append(req, c.Username...)
+	// #nosec G115 -- SOCKS5 username/password validated to 1..255 bytes
 	req = append(req, byte(len(c.Password)))
 	req = append(req, c.Password...)
 	if _, err := conn.Write(req); err != nil {
@@ -209,9 +212,11 @@ func socks5ConnectRequest(target string) ([]byte, error) {
 		if len(host) > 255 {
 			return nil, errors.New("proxy: SOCKS5 target domain name too long")
 		}
+		// #nosec G115 -- SOCKS5 domain name validated to at most 255 bytes
 		buf = append(buf, socks5ATypeDomain, byte(len(host)))
 		buf = append(buf, host...)
 	}
+	// #nosec G115 -- SOCKS5 port validated to 0..65535
 	buf = append(buf, byte(port>>8), byte(port&0xFF))
 	return buf, nil
 }

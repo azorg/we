@@ -484,6 +484,7 @@ func fallbackLetterWith(ch rune, r *rng) rune {
 		if ch >= sc.lo && ch <= sc.hi {
 			span := int(sc.hi-sc.lo) + 1
 			for i := 0; i < 8; i++ {
+				// #nosec G115 -- r.intn(span) is less than span and the script range fits a rune
 				p := sc.lo + rune(r.intn(span))
 				if p != ch {
 					return p

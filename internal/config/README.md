@@ -832,7 +832,7 @@ func DefaultDir() string
 ```
 
 <a name="DefaultKeybindings"></a>
-## func [DefaultKeybindings](<keybindings.go#L515-L517>)
+## func [DefaultKeybindings](<keybindings.go#L517-L519>)
 
 DefaultKeybindings returns a copy of the built-in default key bindings for
 the current platform.
@@ -860,7 +860,7 @@ func DefaultThemeChoices() []string
 ```
 
 <a name="DeleteAPIKey"></a>
-## func [DeleteAPIKey](<auth.go#L150-L160>)
+## func [DeleteAPIKey](<auth.go#L151-L161>)
 
 DeleteAPIKey removes stored credentials for provider.
 
@@ -891,7 +891,7 @@ func EffectiveRedactionLibraries(c Config, dir string) (useEmbedded bool, librar
 ```
 
 <a name="EffectiveRedactionPolicy"></a>
-## func [EffectiveRedactionPolicy](<redaction_policy.go#L118-L132>)
+## func [EffectiveRedactionPolicy](<redaction_policy.go#L119-L133>)
 
 EffectiveRedactionPolicy resolves the effective policy for workspace: the
 user configuration is narrowed by the project config (already loaded) and
@@ -902,7 +902,7 @@ func EffectiveRedactionPolicy(cfg Config, dir, workspace string) string
 ```
 
 <a name="EffectiveRedactionPolicySource"></a>
-## func [EffectiveRedactionPolicySource](<redaction_policy.go#L137-L151>)
+## func [EffectiveRedactionPolicySource](<redaction_policy.go#L138-L152>)
 
 EffectiveRedactionPolicySource resolves the effective policy for workspace
 and reports the layer it came from: "project" when the user-owned project
@@ -950,7 +950,7 @@ func FormatRedactionTags(tags map[string]string) string
 ```
 
 <a name="HasAPIKey"></a>
-## func [HasAPIKey](<auth.go#L163-L170>)
+## func [HasAPIKey](<auth.go#L164-L171>)
 
 HasAPIKey reports whether credentials are stored for provider.
 
@@ -968,7 +968,7 @@ func IsDefaultModelSpecial(ref string) bool
 ```
 
 <a name="IsKeyAction"></a>
-## func [IsKeyAction](<keybindings.go#L509-L511>)
+## func [IsKeyAction](<keybindings.go#L511-L513>)
 
 IsKeyAction reports whether action is a known configurable action id.
 
@@ -989,7 +989,7 @@ func IsWSL(goos string, getenv func(string) string, procVersion func() ([]byte, 
 ```
 
 <a name="KeyActionDesc"></a>
-## func [KeyActionDesc](<keybindings.go#L495-L497>)
+## func [KeyActionDesc](<keybindings.go#L497-L499>)
 
 KeyActionDesc returns the human description of a keybinding action.
 
@@ -998,7 +998,7 @@ func KeyActionDesc(action string) string
 ```
 
 <a name="KeyActionDescriptions"></a>
-## func [KeyActionDescriptions](<keybindings.go#L500-L506>)
+## func [KeyActionDescriptions](<keybindings.go#L502-L508>)
 
 KeyActionDescriptions returns a copy of the action description map.
 
@@ -1007,7 +1007,7 @@ func KeyActionDescriptions() map[string]string
 ```
 
 <a name="KeyActions"></a>
-## func [KeyActions](<keybindings.go#L490-L492>)
+## func [KeyActions](<keybindings.go#L492-L494>)
 
 KeyActions returns the ordered configurable keybinding actions.
 
@@ -1016,7 +1016,7 @@ func KeyActions() []string
 ```
 
 <a name="KeybindingsPath"></a>
-## func [KeybindingsPath](<keybindings.go#L611-L613>)
+## func [KeybindingsPath](<keybindings.go#L613-L615>)
 
 KeybindingsPath returns the effective keybindings file path.
 
@@ -1034,7 +1034,7 @@ func KeybindingsPathForDir(dir string) string
 ```
 
 <a name="LoadAPIKey"></a>
-## func [LoadAPIKey](<auth.go#L124-L130>)
+## func [LoadAPIKey](<auth.go#L125-L131>)
 
 LoadAPIKey returns the stored API key for provider from auth.yaml/auth.json.
 
@@ -1043,7 +1043,7 @@ func LoadAPIKey(dir, provider string) (string, error)
 ```
 
 <a name="LoadOAuthToken"></a>
-## func [LoadOAuthToken](<auth.go#L187-L197>)
+## func [LoadOAuthToken](<auth.go#L188-L198>)
 
 LoadOAuthToken returns a stored OAuth access token for name.
 
@@ -1165,7 +1165,7 @@ func NormalizeDefaultPermissions(raw []string) ([]string, []string)
 ```
 
 <a name="NormalizeKeyName"></a>
-## func [NormalizeKeyName](<keybindings.go#L297-L351>)
+## func [NormalizeKeyName](<keybindings.go#L298-L352>)
 
 NormalizeKeyName canonicalizes a key combo: lowercase, aliases (esc/return)
 and modifier order (ctrl, alt, shift, super). This lets users write
@@ -1246,7 +1246,7 @@ func ParseIntMap(key, raw string) (map[string]int, error)
 ```
 
 <a name="ParseKeybindingList"></a>
-## func [ParseKeybindingList](<keybindings.go#L534-L568>)
+## func [ParseKeybindingList](<keybindings.go#L536-L570>)
 
 ParseKeybindingList parses and normalizes a keybinding list for an action.
 
@@ -1305,7 +1305,7 @@ func ProbeEndpoint(baseURL string) (bool, string)
 ```
 
 <a name="ProjectRedactionPolicy"></a>
-## func [ProjectRedactionPolicy](<redaction_policy.go#L154-L167>)
+## func [ProjectRedactionPolicy](<redaction_policy.go#L155-L168>)
 
 ProjectRedactionPolicy returns the user-owned project policy for workspace or "".
 
@@ -1361,7 +1361,7 @@ func Reset(dir string) ([]string, error)
 ```
 
 <a name="ResetProjectRedactionPolicy"></a>
-## func [ResetProjectRedactionPolicy](<redaction_policy.go#L191-L205>)
+## func [ResetProjectRedactionPolicy](<redaction_policy.go#L192-L206>)
 
 ResetProjectRedactionPolicy removes the project-scope decision for workspace.
 
@@ -1391,7 +1391,7 @@ func Save(path string, cfg Config, noComments bool) error
 ```
 
 <a name="SaveAPIKey"></a>
-## func [SaveAPIKey](<auth.go#L134-L147>)
+## func [SaveAPIKey](<auth.go#L135-L148>)
 
 SaveAPIKey stores a provider API key in the auth file (0600). New stores
 default to YAML; an existing JSON file keeps its format.
@@ -1401,7 +1401,7 @@ func SaveAPIKey(dir, provider, key string) error
 ```
 
 <a name="SaveAuthEntry"></a>
-## func [SaveAuthEntry](<auth.go#L249-L265>)
+## func [SaveAuthEntry](<auth.go#L250-L266>)
 
 SaveAuthEntry stores a credential of type api_key or oauth without returning
 or logging the secret.
@@ -1421,7 +1421,7 @@ func SaveModels(path string, cfg Config, noComments bool) error
 ```
 
 <a name="SaveOAuthToken"></a>
-## func [SaveOAuthToken](<auth.go#L174-L184>)
+## func [SaveOAuthToken](<auth.go#L175-L185>)
 
 SaveOAuthToken stores an MCP/provider OAuth access token (type oauth) in
 the auth store with 0600 permissions, preserving the file format.
@@ -1450,7 +1450,7 @@ func ScrollLineChoices() []string
 ```
 
 <a name="SetProjectRedactionPolicy"></a>
-## func [SetProjectRedactionPolicy](<redaction_policy.go#L170-L188>)
+## func [SetProjectRedactionPolicy](<redaction_policy.go#L171-L189>)
 
 SetProjectRedactionPolicy stores a project-scope decision for workspace.
 
@@ -1541,7 +1541,7 @@ func ValidateDefaultTools(entries []string) error
 ```
 
 <a name="ValidateKeybindingCombo"></a>
-## func [ValidateKeybindingCombo](<keybindings.go#L571-L591>)
+## func [ValidateKeybindingCombo](<keybindings.go#L573-L593>)
 
 ValidateKeybindingCombo validates a normalized key combination.
 
@@ -1592,7 +1592,7 @@ func WizardPrompt(key, def string) string
 ```
 
 <a name="AuthStatusEntry"></a>
-## type [AuthStatusEntry](<auth.go#L200-L209>)
+## type [AuthStatusEntry](<auth.go#L201-L210>)
 
 AuthStatusEntry describes one stored credential without exposing its secret.
 
@@ -1610,7 +1610,7 @@ type AuthStatusEntry struct {
 ```
 
 <a name="AuthStatus"></a>
-### func [AuthStatus](<auth.go#L212-L231>)
+### func [AuthStatus](<auth.go#L213-L232>)
 
 AuthStatus returns sorted credential status rows without secret values.
 
@@ -1619,7 +1619,7 @@ func AuthStatus(dir string) ([]AuthStatusEntry, error)
 ```
 
 <a name="GetAuthStatus"></a>
-### func [GetAuthStatus](<auth.go#L234-L245>)
+### func [GetAuthStatus](<auth.go#L235-L246>)
 
 GetAuthStatus returns the credential status row for provider, if present.
 
@@ -2280,7 +2280,7 @@ type Keybindings struct {
 ```
 
 <a name="LoadKeybindings"></a>
-### func [LoadKeybindings](<keybindings.go#L253-L292>)
+### func [LoadKeybindings](<keybindings.go#L253-L293>)
 
 LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
 second format) merged over defaults.
@@ -2290,7 +2290,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Keybindings.Action"></a>
-### func (*Keybindings) [Action](<keybindings.go#L448-L463>)
+### func (*Keybindings) [Action](<keybindings.go#L450-L465>)
 
 Action returns the action bound to a normalized key name, or "".
 
@@ -2299,7 +2299,7 @@ func (kb *Keybindings) Action(key string) string
 ```
 
 <a name="Keybindings.KeysText"></a>
-### func (*Keybindings) [KeysText](<keybindings.go#L481-L487>)
+### func (*Keybindings) [KeysText](<keybindings.go#L483-L489>)
 
 KeysText returns the display form of an action's keys.
 
@@ -2308,7 +2308,7 @@ func (kb *Keybindings) KeysText(action string) string
 ```
 
 <a name="Keybindings.Save"></a>
-### func (*Keybindings) [Save](<keybindings.go#L394-L445>)
+### func (*Keybindings) [Save](<keybindings.go#L395-L447>)
 
 Save writes bindings to the configured path (YAML by default; JSON if path
 ends with .json), creating parent directories with 0700/0600 permissions.
@@ -2318,7 +2318,7 @@ func (kb *Keybindings) Save() error
 ```
 
 <a name="Keybindings.Set"></a>
-### func (*Keybindings) [Set](<keybindings.go#L466-L478>)
+### func (*Keybindings) [Set](<keybindings.go#L468-L480>)
 
 Set replaces the key list for an action and saves the file.
 
@@ -2892,7 +2892,7 @@ type RedactionMarkersConfig struct {
 ```
 
 <a name="RedactionPolicy"></a>
-## type [RedactionPolicy](<redaction_policy.go#L208>)
+## type [RedactionPolicy](<redaction_policy.go#L209>)
 
 RedactionPolicy is a local alias to keep policy values typed in this file.
 

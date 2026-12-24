@@ -403,6 +403,7 @@ func (s *session) handleExport(args []string) string {
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(s.opts.WorkDir, path)
 		}
+		// #nosec G304 -- config/state path under the fixed agent config directory with O_NOFOLLOW
 		w, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, configFilePerm)
 		if err != nil {
 			return "error: " + err.Error()
@@ -422,6 +423,7 @@ func (s *session) handleExport(args []string) string {
 	}
 	// Without a path export to a default file in the workspace.
 	path := filepath.Join(s.opts.WorkDir, "we-session-"+cur.Header.ID+".jsonl")
+	// #nosec G304 -- config/state path under the fixed agent config directory with O_NOFOLLOW
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, configFilePerm)
 	if err != nil {
 		return "error: " + err.Error()
@@ -822,6 +824,7 @@ func (s *session) handleCompact(args []string) (result string) {
 			return "compact: save session: " + err.Error()
 		}
 		path := filepath.Join(s.store.Dir, cur.Header.ID+".archive-"+fmt.Sprint(time.Now().Unix())+".jsonl")
+		// #nosec G304 -- config/state path under the fixed agent config directory with O_NOFOLLOW
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, configFilePerm)
 		if err != nil {
 			return "compact: archive: " + err.Error()

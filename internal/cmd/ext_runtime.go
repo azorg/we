@@ -710,7 +710,9 @@ func (h *extHost) applyProvidersToConfig(cfg *config.Config) []string {
 }
 
 func providerEqual(a, b config.Provider) bool {
+	// #nosec G117 -- APIKeyEnv is an environment variable name, not a secret value
 	ja, err1 := json.Marshal(a)
+	// #nosec G117 -- APIKeyEnv is an environment variable name, not a secret value
 	jb, err2 := json.Marshal(b)
 	return err1 == nil && err2 == nil && string(ja) == string(jb)
 }

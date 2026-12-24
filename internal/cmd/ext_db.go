@@ -73,6 +73,7 @@ func ensureExtDBDir(path string) error {
 	if err := os.MkdirAll(path, 0o700); err != nil {
 		return err
 	}
+	// #nosec G302 -- extension DB directory is private 0700; Chmod enforces the directory mode
 	return os.Chmod(path, 0o700)
 }
 

@@ -136,6 +136,7 @@ func (b *Browser) launchLocked(ctx context.Context, port int) error {
 		return fmt.Errorf("%s: create profile dir: %w", b.engine(), err)
 	}
 	args := b.driver.LaunchArgs(b.cfg.ProfileDir, port, b.cfg.Headless)
+	// #nosec G204 -- browser binary resolved from config/PATH and launched with fixed args
 	cmd := exec.CommandContext(b.lifeCtx, binary, args...)
 	cmd.Stdin = nil
 	// Never let browser output leak into the MCP stdout protocol stream.
@@ -200,6 +201,7 @@ func (b *Browser) findBinary() (string, error) {
 		return path, nil
 	}
 	if env := strings.TrimSpace(os.Getenv(b.driver.BinaryEnv())); env != "" {
+		// #nosec G703 -- browser binary environment path is explicit user configuration
 		if info, err := os.Stat(env); err != nil || info.IsDir() {
 			return "", fmt.Errorf("%s: %s not found: %s", b.engine(), b.driver.BinaryEnv(), env)
 		}

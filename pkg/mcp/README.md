@@ -106,7 +106,7 @@ func ResolveCommand(command string) string
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L86-L118>)
+## func [Save](<config.go#L87-L119>)
 
 Save writes cfg to path atomically (YAML default; JSON if path ends .json).
 
@@ -125,7 +125,7 @@ func ToolsHash(tools []Tool) string
 ```
 
 <a name="Validate"></a>
-## func [Validate](<config.go#L146-L168>)
+## func [Validate](<config.go#L147-L169>)
 
 Validate checks a server entry.
 
@@ -197,7 +197,7 @@ type Config struct {
 ```
 
 <a name="Effective"></a>
-### func [Effective](<config.go#L133-L143>)
+### func [Effective](<config.go#L134-L144>)
 
 Effective loads user config and optional project config for workspace.
 
@@ -206,7 +206,7 @@ func Effective(dir, workspace string) (Config, error)
 ```
 
 <a name="Load"></a>
-### func [Load](<config.go#L58-L83>)
+### func [Load](<config.go#L58-L84>)
 
 Load reads a config file (missing file => empty config).
 
@@ -215,7 +215,7 @@ func Load(path string) (Config, error)
 ```
 
 <a name="Merge"></a>
-### func [Merge](<config.go#L121-L130>)
+### func [Merge](<config.go#L122-L131>)
 
 Merge combines user and project configs (project overrides same names).
 
@@ -224,7 +224,7 @@ func Merge(user, project Config) Config
 ```
 
 <a name="Config.Names"></a>
-### func (Config) [Names](<config.go#L171-L178>)
+### func (Config) [Names](<config.go#L172-L179>)
 
 Names returns sorted server names.
 
@@ -350,7 +350,7 @@ type OAuthToken struct {
 ```
 
 <a name="LoginOAuth"></a>
-### func [LoginOAuth](<oauth.go#L69-L274>)
+### func [LoginOAuth](<oauth.go#L69-L278>)
 
 LoginOAuth runs an authorization-code + PKCE browser flow with a local
 callback server and returns the issued access token (D-35).
@@ -439,7 +439,7 @@ type StdioClient struct {
 ```
 
 <a name="StartStdio"></a>
-### func [StartStdio](<client.go#L72-L102>)
+### func [StartStdio](<client.go#L72-L103>)
 
 StartStdio launches a configured stdio MCP server.
 
@@ -448,7 +448,7 @@ func StartStdio(server Server) (*StdioClient, error)
 ```
 
 <a name="StdioClient.CallTool"></a>
-### func (*StdioClient) [CallTool](<client.go#L251-L263>)
+### func (*StdioClient) [CallTool](<client.go#L252-L264>)
 
 CallTool calls tools/call with arguments.
 
@@ -457,7 +457,7 @@ func (c *StdioClient) CallTool(ctx context.Context, name string, args map[string
 ```
 
 <a name="StdioClient.Close"></a>
-### func (*StdioClient) [Close](<client.go#L105-L124>)
+### func (*StdioClient) [Close](<client.go#L106-L125>)
 
 Close shuts down the server process and closes pipes.
 
@@ -466,7 +466,7 @@ func (c *StdioClient) Close() error
 ```
 
 <a name="StdioClient.Initialize"></a>
-### func (*StdioClient) [Initialize](<client.go#L214-L237>)
+### func (*StdioClient) [Initialize](<client.go#L215-L238>)
 
 Initialize performs the MCP initialize handshake and returns server info.
 
@@ -475,7 +475,7 @@ func (c *StdioClient) Initialize(ctx context.Context) (ServerInfo, error)
 ```
 
 <a name="StdioClient.ListTools"></a>
-### func (*StdioClient) [ListTools](<client.go#L240-L248>)
+### func (*StdioClient) [ListTools](<client.go#L241-L249>)
 
 ListTools calls tools/list.
 

@@ -68,6 +68,7 @@ func expandAtInput(prompt, workDir string) (string, []llm.ContentBlock, error) {
 					if info.Size() > llm.MaxImageBytes {
 						return "", nil, fmt.Errorf("@%s: image exceeds %d bytes", rel, llm.MaxImageBytes)
 					}
+					// #nosec G304 -- @file/stdin attachment path from an explicit user prompt
 					data, err := os.ReadFile(path)
 					if err != nil {
 						return "", nil, fmt.Errorf("read %s: %w", rel, err)
@@ -79,6 +80,7 @@ func expandAtInput(prompt, workDir string) (string, []llm.ContentBlock, error) {
 					out.WriteString(token)
 					continue
 				}
+				// #nosec G304 -- @file/stdin attachment path from an explicit user prompt
 				data, err := os.ReadFile(path)
 				if err != nil {
 					return "", nil, fmt.Errorf("read %s: %w", rel, err)
