@@ -17,6 +17,7 @@ import (
 // plus the streamed assistant text: masked raw text (as stored in history)
 // and the decoded text shown to the user.
 func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit func(Event)) (resp *llm.Response, callDur time.Duration, emitted bool, rawText, shownText string, err error) {
+	markIssuedRequest(a.re, outbound)
 	var textDec, thinkDec *redact.StreamDecoder
 	var raw, shown strings.Builder
 	flushText := func() {

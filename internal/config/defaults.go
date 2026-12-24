@@ -125,6 +125,8 @@ const (
 	DefaultRedactionMarkersEnabled = true
 	// DefaultRedactionMarkerPrefix opens an inline masking marker.
 	DefaultRedactionMarkerPrefix = "#hide["
+	// DefaultRedactionMarkerAsIsPrefix opens an inline exemption marker.
+	DefaultRedactionMarkerAsIsPrefix = "#as-is["
 	// DefaultRedactionMarkerClose closes an inline masking marker.
 	DefaultRedactionMarkerClose = "]"
 	// DefaultRedactionMarkerEscape escapes a literal marker sequence.

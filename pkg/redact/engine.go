@@ -42,6 +42,7 @@ type Engine struct {
 	valueTo        map[string]string
 	tokenTo        map[string]string
 	keepTo         map[string]string
+	issued         map[string]bool
 	keepSeq        int
 	kindFor        map[string]string
 	counter        map[string]int
@@ -296,6 +297,9 @@ func resolveMarkers(m *Markers) markerSettings {
 	if m.Prefix != "" {
 		out.Prefix = m.Prefix
 	}
+	if m.AsIsPrefix != "" {
+		out.AsIsPrefix = m.AsIsPrefix
+	}
 	if m.Close != "" {
 		out.Close = m.Close
 	}
@@ -318,8 +322,12 @@ func NormalizeSurrogateGuard(guard string) string {
 	switch strings.ToLower(strings.TrimSpace(guard)) {
 	case SurrogateGuardOff:
 		return SurrogateGuardOff
+	case SurrogateGuardWarn:
+		return SurrogateGuardWarn
 	case SurrogateGuardReject:
 		return SurrogateGuardReject
+	case SurrogateGuardAuto:
+		return SurrogateGuardAuto
 	default:
 		return DefaultSurrogateGuard
 	}

@@ -788,10 +788,14 @@ with a Rust-attribute warning. Substitution style is `surrogate` (default,
 format-preserving substitution; checksums are preserved) or `placeholder`
 (emergency fallback/compatibility); the template library format and masking
 methods are described in Appendix B. For mutating tools (write/edit/bash)
-`redaction.surrogate-guard` (`off|warn|reject`, default `warn`) checks
+`redaction.surrogate-guard` (`auto|off|warn|reject`, default `auto`) checks
 invented synthetic paths `redacted-<n>-<hex>` and `.invalid` domains outside
-the vault: `warn` appends a warning to the tool result, `reject` rejects the
-call, `off` disables the guard.
+the vault: `auto` estimates the model's invention probability (0–100%) by
+correlating with issued surrogate values and rejects the call without
+execution at >=80%, otherwise warns; `warn` warns and executes, `reject`
+rejects every such call, `off` disables the guard. Exact values presented to
+the model (including literal matches in system/user/tool messages) are not
+considered invented.
 
 ```bash
 we redaction status
@@ -804,6 +808,7 @@ we redaction preview "mail alice@example.com"
 we redaction preview "use #hide[my-login] and \#hide[literal]"
 we config redaction.policy ask          # ask|mask|send
 we config redaction.markers.prefix "#["  # warns about Rust
+we config redaction.markers.as-is-prefix "#keep["  # exemption marker prefix
 we config redaction.style surrogate
 we redaction projects./path/to/workspace.policy mask  # workspace policy (redaction.yaml)
 we run --preview-request "check @README.md"   # masked provider request, no send
@@ -814,7 +819,7 @@ The inverse inline marker `#as-is[...]` disables masking for the enclosed
 text: for example, `#as-is[alice@example.com]` is sent to the LLM as
 `alice@example.com` without the marker delimiters, while another
 occurrence without the marker is masked. Auto-detectors, tags and inline
-markers inside `#as-is[...]` are not applied. The marker is active when
+markers inside `#as-is[...]` are not applied. The marker prefix is configured by `redaction.markers.as-is-prefix` (default `#as-is[`); the marker is active when
 `redaction.markers.enabled: true`; escaping `\#as-is[...]` sends the
 construction literally (auto-detectors still run), `]` and `\` are
 literal `]` and `\` inside the value, and an unclosed `#as-is[` or empty
@@ -829,7 +834,7 @@ Configuration keys:
 redaction:
   policy: ask          # ask (default) | mask | send
   style: surrogate     # or placeholder (emergency fallback)
-  surrogate-guard: warn  # off|warn|reject: guard of synthetic surrogate values
+  surrogate-guard: auto  # auto|off|warn|reject: guard of synthetic surrogate values
   libraries: []        # external template libraries (YAML primary, JSON reserved, TXT)
   dictionaries: {}     # dictionaries for dictionary rules (none built in)
   entities: []         # empty = all default candidate types
@@ -839,6 +844,7 @@ redaction:
   markers:
     enabled: true
     prefix: "#hide["   # includes the opening bracket
+    as-is-prefix: "#as-is["  # opening exemption marker
     close: "]"
     escape: "\\"
 ```
@@ -1978,5 +1984,6 @@ we redaction preview "mail alice@example.com"  # check the result without sendin
 Risk reduction: start with `we redaction templates --write`, remove or disable
 templates that cause false positives in your context, add your own rules; for
 sensitive data use `redaction.allowlist`, `redaction.surrogate-guard: reject`
-for mutating tools, and `we redaction preview` before real tasks. JSON/TXT
+to deny all unresolved surrogate shapes when needed (`warn`/`off` relax the
+guard), and `we redaction preview` before real tasks. JSON/TXT
 remain reserved formats for external libraries.

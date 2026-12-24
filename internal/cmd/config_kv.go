@@ -53,6 +53,7 @@ var legacyAliasTargets = map[string]string{
 	"redaction.style":                     "config:redaction.style",
 	"redaction.markers.enabled":           "config:redaction.markers.enabled",
 	"redaction.markers.prefix":            "config:redaction.markers.prefix",
+	"redaction.markers.as-is-prefix":      "config:redaction.markers.as-is-prefix",
 	"redaction.markers.close":             "config:redaction.markers.close",
 	"redaction.markers.escape":            "config:redaction.markers.escape",
 	"compaction.enabled":                  "config:compaction.enabled",
@@ -176,6 +177,10 @@ func emitConfigSetWarnings(streams IO, path, value string) {
 	if path == "config:redaction.markers.prefix" &&
 		(value == "#[" || value == "#" || strings.HasPrefix(value, "#[")) {
 		outWriteln(streams.Stderr, "we config set: warning: prefix conflicts with Rust attributes (#[...]); escape literal markers with \\")
+	}
+	if path == "config:redaction.markers.as-is-prefix" &&
+		(value == "#[" || value == "#" || strings.HasPrefix(value, "#[")) {
+		outWriteln(streams.Stderr, "we config set: warning: exemption prefix conflicts with Rust attributes (#[...]); escape literal markers with \\")
 	}
 }
 

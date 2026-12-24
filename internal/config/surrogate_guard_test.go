@@ -10,7 +10,7 @@ import (
 )
 
 func TestRedactionSurrogateGuardValidation(t *testing.T) {
-	for _, value := range []string{"", "off", "warn", "reject"} {
+	for _, value := range []string{"", "auto", "off", "warn", "reject"} {
 		cfg := Default()
 		cfg.Redaction.SurrogateGuard = value
 		if err := cfg.Validate(); err != nil {

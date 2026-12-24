@@ -80,7 +80,7 @@ var setupAreaDefs = []SetupAreaDef{
 			{Name: "entities", Key: "redaction.entities", Label: "Redaction entities (comma-separated, none to clear)", Kind: "list"},
 			{Name: "allowlist", Key: "redaction.allowlist", Label: "Redaction allowlist (comma-separated, none to clear)", Kind: "list"},
 			{Name: "tags", Key: "redaction.tags", Label: "Redaction tags (literal:TAG, comma-separated, none to clear)", Kind: "tags"},
-			{Name: "surrogate-guard", Key: "redaction.surrogate-guard", Label: "Surrogate guard", Choices: []string{"off", "warn", "reject"}, Kind: "enum"},
+			{Name: "surrogate-guard", Key: "redaction.surrogate-guard", Label: "Surrogate guard", Choices: []string{"auto", "off", "warn", "reject"}, Kind: "enum"},
 		},
 	},
 	{
@@ -503,7 +503,7 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error {
 		}
 		c.Redaction.Style = v
 	case "redaction.surrogate-guard":
-		v, err := ParseEnum(key, raw, []string{"off", "warn", "reject"})
+		v, err := ParseEnum(key, raw, []string{"auto", "off", "warn", "reject"})
 		if err != nil {
 			return err
 		}
@@ -525,6 +525,14 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error {
 			c.Redaction.Markers = &RedactionMarkersConfig{}
 		}
 		c.Redaction.Markers.Prefix = raw
+	case "redaction.markers.as-is-prefix":
+		if raw == "" {
+			return fmt.Errorf("%s must be non-empty", key)
+		}
+		if c.Redaction.Markers == nil {
+			c.Redaction.Markers = &RedactionMarkersConfig{}
+		}
+		c.Redaction.Markers.AsIsPrefix = raw
 	case "redaction.markers.close":
 		if raw == "" {
 			return fmt.Errorf("%s must be non-empty", key)
@@ -789,20 +797,23 @@ func SetupConfigValue(cfg Config, key string) string {
 		return cfg.Redaction.Style
 	case "redaction.surrogate-guard":
 		if strings.TrimSpace(cfg.Redaction.SurrogateGuard) == "" {
-			return "warn"
+			return "auto"
 		}
 		return cfg.Redaction.SurrogateGuard
 	case "redaction.markers.enabled":
-		enabled, _, _, _ := cfg.Redaction.EffectiveRedactionMarkers()
+		enabled, _, _, _, _ := cfg.Redaction.EffectiveRedactionMarkers()
 		return strconv.FormatBool(enabled)
 	case "redaction.markers.prefix":
-		_, prefix, _, _ := cfg.Redaction.EffectiveRedactionMarkers()
+		_, prefix, _, _, _ := cfg.Redaction.EffectiveRedactionMarkers()
 		return prefix
+	case "redaction.markers.as-is-prefix":
+		_, _, asIsPrefix, _, _ := cfg.Redaction.EffectiveRedactionMarkers()
+		return asIsPrefix
 	case "redaction.markers.close":
-		_, _, closeSeq, _ := cfg.Redaction.EffectiveRedactionMarkers()
+		_, _, _, closeSeq, _ := cfg.Redaction.EffectiveRedactionMarkers()
 		return closeSeq
 	case "redaction.markers.escape":
-		_, _, _, escape := cfg.Redaction.EffectiveRedactionMarkers()
+		_, _, _, _, escape := cfg.Redaction.EffectiveRedactionMarkers()
 		return escape
 	case "mouse":
 		return strconv.FormatBool(cfg.Mouse)
@@ -925,6 +936,11 @@ func UnsetSetupKey(c *Config, key string) error {
 			c.Redaction.Markers.Prefix = ""
 			c.clearEmptyRedactionMarkers()
 		}
+	case "redaction.markers.as-is-prefix":
+		if c.Redaction.Markers != nil {
+			c.Redaction.Markers.AsIsPrefix = ""
+			c.clearEmptyRedactionMarkers()
+		}
 	case "redaction.markers.close":
 		if c.Redaction.Markers != nil {
 			c.Redaction.Markers.Close = ""
@@ -1019,7 +1035,7 @@ func (c *Config) clearEmptyRedactionMarkers() {
 	if m == nil {
 		return
 	}
-	if m.Enabled == nil && m.Prefix == "" && m.Close == "" && m.Escape == "" {
+	if m.Enabled == nil && m.Prefix == "" && m.AsIsPrefix == "" && m.Close == "" && m.Escape == "" {
 		c.Redaction.Markers = nil
 	}
 }

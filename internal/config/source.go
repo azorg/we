@@ -295,7 +295,8 @@ var configScalarKeys = map[string]bool{
 	"redaction.tags": true, "redaction.style": true,
 	"redaction.surrogate-guard": true,
 	"redaction.markers.enabled": true, "redaction.markers.prefix": true,
-	"redaction.markers.close": true, "redaction.markers.escape": true,
+	"redaction.markers.as-is-prefix": true,
+	"redaction.markers.close":        true, "redaction.markers.escape": true,
 	"mouse": true, "fullscreen-scrollbar": true, "double-escape-action": true,
 	"enable-skill-commands": true, "scroll-lines": true, "tps-window-seconds": true,
 	"quiet-startup": true, "tui-mode": true, "log-level": true,
@@ -437,7 +438,7 @@ func (s *MenuSource) configChoiceValues(key string) ([]string, error) {
 	case "redaction.style":
 		return []string{"placeholder", "surrogate"}, nil
 	case "redaction.surrogate-guard":
-		return []string{"off", "warn", "reject"}, nil
+		return []string{"auto", "off", "warn", "reject"}, nil
 	case "defaultThinkingLevel":
 		return []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}, nil
 	case "output.level":

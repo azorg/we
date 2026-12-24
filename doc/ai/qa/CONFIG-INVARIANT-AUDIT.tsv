@@ -81,13 +81,14 @@ config.yaml	prompts	list	OK	FULL	OK	PASS
 config.yaml	quiet-startup	enum	OK	FULL	OK	PASS	
 config.yaml	redaction.allowlist	list	OK	FULL	OK	PASS	
 config.yaml	redaction.entities	list	OK	FULL	OK	PASS	
+config.yaml	redaction.markers.as-is-prefix	string	OK	FULL	OK	PASS	
 config.yaml	redaction.markers.close	string	OK	FULL	OK	PASS	
 config.yaml	redaction.markers.enabled	bool	OK	FULL	OK	PASS	
 config.yaml	redaction.markers.escape	string	OK	FULL	OK	PASS	
 config.yaml	redaction.markers.prefix	string	OK	FULL	OK	PASS	
 config.yaml	redaction.policy	enum	OK	FULL	OK	PASS	
 config.yaml	redaction.style	enum	OK	FULL	OK	PASS	
-config.yaml	redaction.surrogate-guard	enum	OK	FULL	OK	PASS	S2: guard синтетических surrogate-значений (off|warn|reject, default warn) для write/edit/bash; UnresolvedSurrogates
+config.yaml	redaction.surrogate-guard	enum	OK	FULL	OK	PASS	S2: guard синтетических surrogate-значений (auto|off|warn|reject, default auto; корреляция выданного контекста и порог 80%, ADR-0075/D-237) для write/edit/bash; UnresolvedSurrogateFindings/SurrogateInventionProbability
 config.yaml	redaction.tags	map	OK	FULL	OK	PASS	
 config.yaml	retry.baseDelayMs	int	OK	FULL	OK	PASS	
 config.yaml	retry.enabled	bool	OK	FULL	OK	PASS	
@@ -273,7 +274,7 @@ trust.yaml	decisions.<workspace>.decision	enum	OK	FULL	OK	PASS
 trust.yaml	decisions.<workspace>.updated	string	OK	SET_RESTRICTED	OK	PASS-OP	W-REQ-14: запись ограничена валидацией/операциями (чтение и сброс доступны); set: config: trust updated timestamp is managed by allow/deny/reset
 trust.yaml	version	int	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: unknown or non-editable trust path ""version""; unset: config: unknown or non-editable trust path ""version"""
 redaction.yaml	projects.<workspace>.policy	enum	OK	FULL	OK	PASS	S2 (D-130 5.2): we redaction projects.<workspace>.policy [<value>] | /redaction ... | unset (файл удаляется при пустом store); дерево файла (существующие workspace + текущий, W-REQ-02); we redaction markers/style — ошибка с подсказкой use: we config redaction.markers.*
-config.yaml (project .we/config.yaml)	<все 137 листьев config.yaml>	-	CLI --path OK	FULL (--path)	OK (--path)	PASS	S3 (D-130 5.3, W-REQ-15): we config --path <ws>/.we/config.yaml [<path> [<value>]|unset|show|validate|reload] и /config --path <ws>/.we/config.yaml ... (включая корень/дерево); TAB предлагает --path и проектные файлы; S4: все 137 листьев (чтение/запись/сброс) проверяются гейтом make config-coverage-check в CLI и TUI
+config.yaml (project .we/config.yaml)	<все 138 листьев config.yaml>	-	CLI --path OK	FULL (--path)	OK (--path)	PASS	S3 (D-130 5.3, W-REQ-15): we config --path <ws>/.we/config.yaml [<path> [<value>]|unset|show|validate|reload] и /config --path <ws>/.we/config.yaml ... (включая корень/дерево); TAB предлагает --path и проектные файлы; S4: все 138 листьев (чтение/запись/сброс) проверяются гейтом make config-coverage-check в CLI и TUI
 models.yaml (project .we/models.yaml)	<33 лист models.yaml>	-	CLI --path OK	FULL (--path)	OK (--path)	PASS	S3 (D-130 5.3, W-REQ-15): we models --path <ws>/.we/models.yaml (или --path .we/config.yaml) и /models --path <ws>/.we/models.yaml ... (включая корень/дерево); TAB предлагает --path, проектные файлы и экземпляры шаблонов из адресованного файла; S4: все 33 листа проверяются гейтом make config-coverage-check в CLI и TUI
 mcp.yaml (project .we/mcp.yaml)	servers.<name>.* (13)	-	FULL	FULL (--scope project, --path)	OK (--scope/--project/--path)	PASS	S3 (D-130 5.3, W-REQ-15): we mcp --scope project [--project <ws>] [--path FILE] для операций (включая edit), путей servers.<name>.*, дерева и list; TUI /mcp --scope project ... и /mcp --path FILE ...; --path приоритетнее --scope; S4: все 13 листьев и шаблон servers.<name>.* (конкретные экземпляры из адресованного файла в TAB, включая unset) проверяются гейтом make config-coverage-check в CLI и TUI
 permissions.yaml (project .we/permissions.yaml)	projects.<ws>.rules[] (8)	-	READ-ONLY	READ-ONLY	-	PASS-RO	S3 (D-130 5.3, W-REQ-14): .we/permissions.yaml — документированное read-only исключение (политика сужения, только deny/ask); команды его не пишут, выдачи идут в пользовательский permissions.yaml по workspace; чтение — we permissions list --project <ws> (источник project-file)

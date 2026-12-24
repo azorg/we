@@ -93,6 +93,7 @@
 
 | ADR-0073 | [ADR-0073](0073-handbook-public-links.md) | Очистка внутренних ссылок при встраивании, уточнение ADR-0072 | ПРИНЯТО | D-229 |
 | ADR-0074 | [0074-redaction-ask-value-replacement.md](0074-redaction-ask-value-replacement.md) | Диалог redaction approval: пары «значение → подстановка» без `***`, точная подстановка активного стиля, RPC `replacements` | ПРИНЯТО | D-233, план 0112, протокол 0087 |
+| ADR-0075 | [ADR-0075](0075-surrogate-invention-probability.md) | Вероятностная оценка изобретённых surrogate-значений (0..100%) по корреляции с выданным контекстом; `auto` default: порог 80% отменяет вызов инструмента | ПРИНЯТО | D-237, BUG 0120, ADR-0049, BUG 0083 |
 
 ## Правила
 

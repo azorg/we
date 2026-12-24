@@ -293,4 +293,26 @@ func TestRedactionPreviewAsIsMarker(t *testing.T) {
 	}
 }
 
+func TestRedactionPreviewCustomAsIsPrefix(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	code, out, errOut := runMainWithIO(t, "", "config", "redaction.markers.as-is-prefix", "#keep[")
+	if code != 0 || !strings.Contains(out, "config:redaction.markers.as-is-prefix: #keep[") {
+		t.Fatalf("set as-is prefix: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "redaction", "preview", "keep #keep[alice@example.com] and hide bob@example.com")
+	if code != 0 || !strings.Contains(out, "keep alice@example.com and hide ") || strings.Contains(out, "#keep[") || strings.Contains(out, "bob@example.com") {
+		t.Fatalf("preview custom as-is: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if code, out, errOut = runMainWithIO(t, "", "config", "unset", "redaction.markers.as-is-prefix"); code != 0 || !strings.Contains(out, "reset: config:redaction.markers.as-is-prefix") {
+		t.Fatalf("unset as-is prefix: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "redaction", "preview", "keep #keep[alice@example.com]")
+	if code != 0 || strings.Contains(out, "alice@example.com") {
+		t.Fatalf("preview after unset: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
 // EOF: "redaction_test.go"

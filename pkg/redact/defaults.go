@@ -29,8 +29,15 @@ const (
 	// SurrogateGuardReject rejects tool calls with surrogate-shaped values
 	// missing from the vault.
 	SurrogateGuardReject = "reject"
+	// SurrogateGuardAuto rejects surrogate-shaped values whose estimated
+	// invention probability reaches SurrogateInventionThreshold and warns on
+	// the remaining unresolved surrogate-shaped values.
+	SurrogateGuardAuto = "auto"
+	// SurrogateInventionThreshold is the estimated invention probability in
+	// percent at or above which the auto guard rejects the tool call.
+	SurrogateInventionThreshold = 80
 	// DefaultSurrogateGuard is the default guard mode.
-	DefaultSurrogateGuard = SurrogateGuardWarn
+	DefaultSurrogateGuard = SurrogateGuardAuto
 )
 
 // EOF: "defaults.go"

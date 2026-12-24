@@ -102,7 +102,7 @@ func generatedDocs() yconf.DocComments {
 				"Markers":        {"Markers configures explicit inline masking markers."},
 				"Policy":         {"Policy selects how redaction candidates are handled: ask (default), mask or send."},
 				"Style":          {"Style selects replacement style: surrogate (default) or placeholder", "(emergency fallback)."},
-				"SurrogateGuard": {"SurrogateGuard selects handling of surrogate-shaped values missing from", "the vault: off, warn (default) or reject."},
+				"SurrogateGuard": {"SurrogateGuard selects handling of surrogate-shaped values missing from", "the vault: auto (default), off, warn or reject."},
 				"Tags":           {"Tags maps literal values to custom entity tags."},
 			},
 		},

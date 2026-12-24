@@ -486,6 +486,7 @@ we
 | `redaction.dictionaries` | `config.yaml:RedactionConfig.Dictionaries — map[string][]string` |
 | `redaction.markers.enabled` | `config.yaml:RedactionMarkersConfig.Enabled — *bool` |
 | `redaction.markers.prefix` | `config.yaml:RedactionMarkersConfig.Prefix — string` |
+| `redaction.markers.as-is-prefix` | `config.yaml:RedactionMarkersConfig.AsIsPrefix — string` |
 | `redaction.markers.close` | `config.yaml:RedactionMarkersConfig.Close — string` |
 | `redaction.markers.escape` | `config.yaml:RedactionMarkersConfig.Escape — string` |
 | `compaction.enabled` | `config.yaml:CompactionConfig.Enabled — bool` |
