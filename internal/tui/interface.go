@@ -87,7 +87,7 @@ type Options struct {
 	Summarizer Summarizer
 
 	// BaseContextTokens estimates the system prompt and active tool schemas.
-	BaseContextTokens func(modelRef string, webEnabled bool, imageHint string) int
+	BaseContextTokens func(modelRef string, webEnabled bool, imageHint, renderHint string) int
 
 	// RequestAppenders supply optional manual compaction instructions.
 	RequestAppenders core.RequestAppenders

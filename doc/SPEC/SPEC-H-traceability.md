@@ -50,7 +50,7 @@
 | `REQ-AGENT-001/003` | mock-LLM сценарий/лимиты, выбор модели субагента | `AC-AGENT-01`, протокол |
 | `REQ-UX-001`, `AC-UX-001` | чек-лист/протокол UX | `SPEC-Q` |
 | `REQ-DOC-001/005/010/011/012/020/030/031/032` | линк-чекер/`glossary-check`/ревью/пилот/`FEATURES` fingerprint/FAQ/сборка PDF расширений | отчёт, `AC-DOC-02/03/04/05`, `doc/ai/qa/0010.glossary.md`, `doc/ai/qa/0013.faq.md` |
-| `REQ-PRM-001`, `AC-PRM-01` | unit `internal/core` (`TestSystemPromptSectionsOrder`/`ModelSection`/`ModelSanitized`/`ToolGuidance`/`OverrideSkipsBuiltinSections`/`NoContextFiles`/`DeterministicWithFixedNow`), `internal/cmd` (`TestRunPreviewRequestNoSendAndMasked`), `we run --preview-request`, протокол `0070` | ADR-0055, `D-171`, план 0104 |
+| `REQ-PRM-001`, `AC-PRM-01` | unit `internal/core` (`TestSystemPromptSectionsOrder`/`ModelSection`/`ModelSanitized`/`ToolGuidance`/`OverrideSkipsBuiltinSections`/`NoContextFiles`/`DeterministicWithFixedNow`/`RenderHintPromptDefaultOnly`), `internal/tui` (`TestInlineImageRequestHint`/`TestRenderHintRequestPrompt`), `internal/cmd` (`TestRunPreviewRequestNoSendAndMasked`), `we run --preview-request`, протоколы `0070`, `0091` | ADR-0055, `D-171`, `D-244`, план 0104 |
 | `REQ-TERM-001/002` | ревью/PTY/тесты диспетчера | ADR-0004/тесты |
 | `REQ-ARCH-001..005` | arch-check/ревью ADR | ADR/ARCHITECTURE |
 

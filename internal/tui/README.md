@@ -27,6 +27,7 @@ import "github.com/azorg/we/internal/tui"
 - [func PaletteQuery](#PaletteQuery)
 - [func ParseKeybindingList](#ParseKeybindingList)
 - [func ParseKittyGraphicsReply](#ParseKittyGraphicsReply)
+- [func RenderHintFrom](#RenderHintFrom)
 - [func RenderOverlayBox](#RenderOverlayBox)
 - [func ResolveAutomaticTheme](#ResolveAutomaticTheme)
 - [func TerminalCapabilitiesQuery](#TerminalCapabilitiesQuery)
@@ -297,6 +298,15 @@ KittyGraphicsQuery (accepted with or without an image id).
 func ParseKittyGraphicsReply(data string) bool
 ```
 
+<a name="RenderHintFrom"></a>
+## func [RenderHintFrom](<render_hint.go#L11-L14>)
+
+RenderHintFrom returns the terminal rendering instructions for this TUI request.
+
+```go
+func RenderHintFrom(ctx context.Context) string
+```
+
 <a name="RenderOverlayBox"></a>
 ## func [RenderOverlayBox](<custom_overlay.go#L235-L266>)
 
@@ -369,7 +379,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L312>)
+### func [New](<tui.go#L313>)
 
 New returns the default TUI App implementation.
 
@@ -583,7 +593,7 @@ type Options struct {
 	Summarizer Summarizer
 
 	// BaseContextTokens estimates the system prompt and active tool schemas.
-	BaseContextTokens func(modelRef string, webEnabled bool, imageHint string) int
+	BaseContextTokens func(modelRef string, webEnabled bool, imageHint, renderHint string) int
 
 	// RequestAppenders supply optional manual compaction instructions.
 	RequestAppenders core.RequestAppenders

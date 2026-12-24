@@ -447,6 +447,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Redaction:          engine,
 			SystemPrompt:       systemText,
 			AppendSystemPrompt: appendText,
+			RenderHint:         tui.RenderHintFrom(ctx),
 			InlineImageHint:    tui.InlineImageHintFrom(ctx),
 			Skills:             catalog,
 			Subagents:          newSubagents(core.PermissionChat, nil),
@@ -613,6 +614,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			RedactionPolicyUpdate:      redactionPolicyUpdate(workDir),
 			SystemPrompt:               systemText,
 			AppendSystemPrompt:         appendText,
+			RenderHint:                 tui.RenderHintFrom(ctx),
 			InlineImageHint:            tui.InlineImageHintFrom(ctx),
 			Skills:                     catalog,
 			Subagents:                  runSubagents,
@@ -725,7 +727,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Queue:          queueCtrl,
 		Previewer:      previewer,
 		Summarizer:     summarizer,
-		BaseContextTokens: func(ref string, webEnabled bool, imageHint string) int {
+		BaseContextTokens: func(ref string, webEnabled bool, imageHint, renderHint string) int {
 			active := registry
 			if webEnabled {
 				active = webRegistry
@@ -738,8 +740,8 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 				WorkDir: workDir, Registry: active, Redaction: engine,
 				Model: resolved.Model, Provider: resolved.Provider, ModelName: resolved.ModelConfig.Name,
 				SystemPrompt: systemText, AppendSystemPrompt: appendText, NoContextFiles: noContext,
-				InlineImageHint: imageHint,
-				Skills:          catalog, Subagents: newSubagents(core.PermissionChat, nil),
+				InlineImageHint: imageHint, RenderHint: renderHint,
+				Skills: catalog, Subagents: newSubagents(core.PermissionChat, nil),
 			})
 		},
 

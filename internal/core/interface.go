@@ -427,6 +427,9 @@ type Options struct {
 	// InlineImageHint describes the active TUI display in the default prompt.
 	InlineImageHint string
 
+	// RenderHint describes the active TUI terminal rendering in the default prompt.
+	RenderHint string
+
 	// Skills lists skills advertised in the system prompt catalog when a
 	// read tool is available.
 	Skills []SkillCatalogEntry

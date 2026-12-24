@@ -2,6 +2,15 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-24 (AI-ассистент) <render-hint-system-prompt> — подсказка LLM о рендеринге: A/B-эксперимент и Mermaid-only (`D-244`, протокол 0091)
+
+- Основание: сообщения Автора 2026-12-24: «Мне кажется в системном промпте нужно подсказать LLM, что we умеет рендерить LaTeX, Markdown, Mermaid»; «Или это лишнее замусыривание контекста? Нужно принять решение на основе доказательных экспериментов».
+- Эксперимент (протокол `0091`): `we run --mode json` без инструментов/контекста, 3 модели (`opencode-go/deepseek-v4.1-flash`, `opencode-go/deepseek-v4-pro`, `bigpc-q4/qwen4-35b-a3b`), 146 ответов; руки `base`, полная подсказка (126 байт/+33 input tokens) и mhint (81 байт/+18 токенов). Markdown/LaTeX — 100% baseline (6/6), эффекта нет. Mermaid на diagram-задаче: `base` 26/35 (74,3%), `full` 35/35 (100%), `mhint` 30/30 (100%); Fisher p≈0,0022; на простых задачах Mermaid не появляется (0/18 base, 0/18 full, 0/10 mhint). Статический префикс TUI — ~5990 токенов, mhint ~0,3%.
+- Решение (`D-244`): в `# Environment` main-сессии TUI (fullscreen и regular) — только `Terminal rendering: Mermaid diagrams (```mermaid fenced blocks) are rendered.`; при `markdown.mermaid: off` подсказки нет; в CLI/RPC и субагентах нет; `--system-prompt` заменяет. Markdown/LaTeX в промпт не включаются.
+- Код: `internal/core/interface.go` (`Options.RenderHint`), `internal/core/loop.go` (`buildAgentSystemPrompt`), `internal/tui/render_hint.go` (`RenderHintFrom`, `renderingHint`), `internal/tui/remote_image.go` (`requestContext`), `internal/tui/tui.go`/`interface.go` (кэш оценки базового контекста), `internal/cmd/tui.go` (проброс в run/preview/оценку контекста).
+- Тесты: `internal/core/system_prompt_test.go` (`TestRenderHintPromptDefaultOnly`), `internal/tui/render_hint_test.go` (`TestRenderHintRequestPrompt`), обновлены сигнатуры моков `footer_ctx_live_test.go`; `go test ./internal/core ./internal/tui ./internal/cmd -count=1` PASS.
+- Документы: `REQ-PRM-001`, `SPEC-D` §5.11, `AC-PRM-01`, `SPEC-H`, `TRACE`/`TRACE-MAP`/`EVIDENCE`, `doc/manual` RU/EN, handbook RU/EN (`16-system-prompt.md`), `DECISIONS.md` `D-244`, `STATE.md`, протокол `0091`; артефакты в `build/render-hint-exp/` (вне git); `make handbook`, `make index`; push не выполнялся (`D-07`).
+
 ## 2026-12-24 (AI-ассистент) <footer-cost-line2> — стоимость сессии в футере только на строке 2 (`D-243`)
 
 - Основание: сообщения Автора 2026-12-24: «Почему ты пишешь, что стоимость и в первой и во второй строке?», «Не лучше ли ВСЕГДА выводить стоимость НА ОДНОЙ строке?», «уточни как у pi/opencode/codewhale», «нам важно "итого"», «Для субагентов стоимость отображать тоже суммарную», «Давай норматив уточним. Выводим стоимость ТОЛЬКО на второй строке. Это итоговая стоимость ВСЕЙ сессии. Там же выводим стоимость в процессе работы (суммарную, но обновляющуюся в реальном времени). Утверждаю. Реализуй».

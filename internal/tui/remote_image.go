@@ -40,7 +40,8 @@ func (s *session) inlineImageHint() string {
 }
 
 func (s *session) requestContext(ctx context.Context) context.Context {
-	return context.WithValue(s.webContext(ctx), inlineImageHintKey{}, s.inlineImageHint())
+	ctx = context.WithValue(s.webContext(ctx), renderHintKey{}, s.renderingHint())
+	return context.WithValue(ctx, inlineImageHintKey{}, s.inlineImageHint())
 }
 
 const maxRemoteImageCache = 4

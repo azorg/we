@@ -90,6 +90,10 @@ func ParseKittyGraphicsReply(data string) bool
     ParseKittyGraphicsReply reports whether data carries a positive answer to
     KittyGraphicsQuery (accepted with or without an image id).
 
+func RenderHintFrom(ctx context.Context) string
+    RenderHintFrom returns the terminal rendering instructions for this TUI
+    request.
+
 func RenderOverlayBox(spec OverlaySpec, cols, rows int, colors bool, borderColor string) ([]string, int, int)
     RenderOverlayBox draws a bordered overlay box sized w x h with content.
 
@@ -237,7 +241,7 @@ type Options struct {
 	Summarizer Summarizer
 
 	// BaseContextTokens estimates the system prompt and active tool schemas.
-	BaseContextTokens func(modelRef string, webEnabled bool, imageHint string) int
+	BaseContextTokens func(modelRef string, webEnabled bool, imageHint, renderHint string) int
 
 	// RequestAppenders supply optional manual compaction instructions.
 	RequestAppenders core.RequestAppenders

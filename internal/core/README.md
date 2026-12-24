@@ -633,7 +633,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L570-L573>)
+## type [Loop](<interface.go#L573-L576>)
 
 Loop is the agent-loop component contract.
 
@@ -657,7 +657,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L391-L567>)
+## type [Options](<interface.go#L391-L570>)
 
 Options configures one agent loop run.
 
@@ -700,6 +700,9 @@ type Options struct {
 
 	// InlineImageHint describes the active TUI display in the default prompt.
 	InlineImageHint string
+
+	// RenderHint describes the active TUI terminal rendering in the default prompt.
+	RenderHint string
 
 	// Skills lists skills advertised in the system prompt catalog when a
 	// read tool is available.

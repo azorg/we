@@ -198,6 +198,24 @@ func TestInlineImagePromptDefaultOnly(t *testing.T) {
 	}
 }
 
+func TestRenderHintPromptDefaultOnly(t *testing.T) {
+	opts := Options{WorkDir: t.TempDir(), RenderHint: "Terminal rendering: Mermaid diagrams (```mermaid fenced blocks)\nare rendered."}
+	got := buildAgentSystemPrompt(opts.WorkDir, opts, nil, nil)
+	if !strings.Contains(got, "Terminal rendering: Mermaid diagrams (```mermaid fenced blocks) are rendered.") {
+		t.Fatalf("default prompt lacks the rendering hint: %q", got)
+	}
+	if strings.Count(got, "\n# ") != 1 || !strings.Contains(got, "\n# Environment\n") {
+		t.Fatalf("rendering hint injected a section: %q", got)
+	}
+	if got := buildAgentSystemPrompt(opts.WorkDir, Options{WorkDir: opts.WorkDir}, nil, nil); strings.Contains(got, "Terminal rendering:") {
+		t.Fatalf("prompt without RenderHint mentions rendering: %q", got)
+	}
+	opts.SystemPrompt = "custom system"
+	if got := buildAgentSystemPrompt(opts.WorkDir, opts, nil, nil); got != opts.SystemPrompt {
+		t.Fatalf("custom system prompt changed: %q", got)
+	}
+}
+
 func TestSystemPromptNoContextFiles(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("project instructions body"), 0o644); err != nil {

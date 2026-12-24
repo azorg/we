@@ -1,8 +1,8 @@
 ---
 id: system-prompt
-title: System prompt: composition and terminal image hint
-summary: Sections and order of the system prompt, override rules and the terminal image hint
-tags: [system-prompt, prompt, sections, environment, images, terminal]
+title: System prompt: composition and terminal hints
+summary: Sections and order of the system prompt, override rules, terminal image hint and rendering hint
+tags: [system-prompt, prompt, sections, environment, images, rendering, latex, mermaid, terminal]
 ---
 
 # System prompt: composition and terminal image hint
@@ -41,6 +41,17 @@ formats and the standalone Markdown line syntax:
 - Other local file formats are not displayed — the hint states this explicitly.
 - In `regular` mode the hint contains only the local syntax, without web loading.
 - In TUI without graphics, in CLI/RPC and for subagents the hint is absent: the system prompt is not extended with image instructions. `--system-prompt` replaces the hint too.
+
+## Terminal rendering hint
+
+Only the main TUI session gets one short line in `# Environment` (in both
+fullscreen and regular modes) stating that Mermaid diagrams in fenced
+`mermaid` blocks are rendered (`markdown.mermaid` not `off`); with
+`markdown.mermaid: off` the line is absent. Markdown and LaTeX math are
+rendered as well, but are not advertised in the prompt: models already emit
+them without the hint (experiment protocol 0091), so the prompt stays
+shorter. In CLI/RPC and for subagents the line is absent; `--system-prompt`
+replaces it too.
 
 ## Override and inspection
 

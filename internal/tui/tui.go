@@ -135,6 +135,7 @@ type session struct {
 	baseModel             string
 	baseWeb               bool
 	baseImageHint         string
+	baseRenderHint        string
 	baseReady             bool
 	skills                []ext.Skill
 	prompts               []ext.Prompt
@@ -3465,11 +3466,12 @@ func (s *session) refreshBaseContext() {
 	}
 	ref := s.effectiveModelRef()
 	imageHint := s.inlineImageHint()
-	if s.baseReady && s.baseModel == ref && s.baseWeb == s.webToolsEnabled && s.baseImageHint == imageHint {
+	renderHint := s.renderingHint()
+	if s.baseReady && s.baseModel == ref && s.baseWeb == s.webToolsEnabled && s.baseImageHint == imageHint && s.baseRenderHint == renderHint {
 		return
 	}
-	s.baseTokens = s.opts.BaseContextTokens(ref, s.webToolsEnabled, imageHint)
-	s.baseModel, s.baseWeb, s.baseReady, s.baseImageHint = ref, s.webToolsEnabled, true, imageHint
+	s.baseTokens = s.opts.BaseContextTokens(ref, s.webToolsEnabled, imageHint, renderHint)
+	s.baseModel, s.baseWeb, s.baseReady, s.baseImageHint, s.baseRenderHint = ref, s.webToolsEnabled, true, imageHint, renderHint
 	s.lastContext, s.liveContext, s.compactedContext = 0, 0, 0
 }
 
