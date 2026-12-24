@@ -2,6 +2,13 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-24 (AI-ассистент) <ci-gha> — CI GitHub Actions для репозитория
+
+- Основание: указание Автора «давай соберем CI для github.com»; `D-245`, `doc/SPEC/SPEC-R-tools.md` §6.
+- Добавлен `.github/workflows/ci.yml` (GitHub Actions, `ubuntu-24.04`; push/PR в `develop`/`main`; `permissions: contents: read`; concurrency): `gates` (`make check`; закреплённые `golangci-lint` v2.14.0, `gosec` v2.29.0, `govulncheck` v1.9.0; `tmux`, `poppler-utils`), `race-e2e` (`make test-race`, `make e2e-matrix-check`, `make redact-corpus-check`, firefox-тег, доп. fuzz `FuzzRender`/`FuzzLoadLibrary`/`FuzzMaskRoundTrip`), `extensions` (`bubblewrap` + sysctl user namespaces, `make ext-pilot-check`, `make check-external`), `windows` (`wine`/`xvfb`, `make windows-check`, `make build-linux-arm64`), `docs` (`pandoc`/`weasyprint`/`pyphen`, `make docs`).
+- Без приватного `../ai-rnd`: `Makefile` — `ai-docs-check`/`idea-check` печатают явный SKIP (как `debt-check`/`readme-check`); `scripts/build-docs.sh` — `warn SKIP MD-01` при отсутствии `check-md-lists.py`; внешние ссылки в `check-scaffold.sh` уже SKIP. Локальные гейты не ослаблены.
+- Документация: `SPEC-R` §6, `README.md`/`README.en.md`, `AGENTS.md`, `doc/ai/STATE.md`, `doc/ai/quality/DECISIONS.md` (`D-245`), аудит 0081 §4.4; проверки: YAML-валидация workflow, `AI_RND=/nonexistent make ai-docs-check idea-check debt-check readme-check scaffold-check` PASS (явные SKIP), `make check` PASS; push не выполнялся (`D-07`).
+
 ## 2026-12-24 (AI-ассистент) <render-hint-system-prompt> — подсказка LLM о рендеринге: A/B-эксперимент и Mermaid-only (`D-244`, протокол 0091)
 
 - Основание: сообщения Автора 2026-12-24: «Мне кажется в системном промпте нужно подсказать LLM, что we умеет рендерить LaTeX, Markdown, Mermaid»; «Или это лишнее замусыривание контекста? Нужно принять решение на основе доказательных экспериментов».

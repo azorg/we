@@ -70,3 +70,25 @@ Linux (любой современный дистрибутив, без спис
   Утилита luatest MUST запускать тесты
   по одному в чистой ограниченной VM с тайм-аутом. Это инструменты
   разработки, не условие загрузки сторонних расширений. Проверка: AC-EXT-02.
+
+## 6. CI (GitHub Actions)
+
+Конфигурация: `.github/workflows/ci.yml`; запуск на `ubuntu-24.04` по push и
+pull request в `develop`/`main`, права только `contents: read`.
+
+- `gates`: системные `tmux` и `poppler-utils`, закреплённые `golangci-lint`
+  v2.14.0, `gosec` v2.29.0, `govulncheck` v1.9.0; цель `make check` (L0/L1).
+- `race-e2e`: `make test-race`, `make e2e-matrix-check`,
+  `make redact-corpus-check`, тесты с `-tags we_firefox_mcp`, дополнительные
+  fuzz-цели (`FuzzRender`, `FuzzLoadLibrary`, `FuzzMaskRoundTrip`).
+- `extensions`: `bubblewrap` (при необходимости разрешение user namespaces),
+  `make ext-pilot-check` (12 задач, RU/EN), `make check-external`.
+- `windows`: `wine` и `xvfb`, `make windows-check` (кросс-сборка Windows и
+  Wine smoke), `make build-linux-arm64`.
+- `docs`: `pandoc`, `weasyprint`, `pyphen`; `make docs` (TXT/ODT/PDF).
+
+Приватный комплект `../ai-rnd` в GitHub-раннере недоступен: `ai-docs-check`,
+`idea-check`, `debt-check`, `readme-check` и проверка внешних Markdown-ссылок
+печатают явный `SKIP`; локально с `../ai-rnd` они выполняются без изменений.
+`make tui-width-check` без `DISPLAY`/эмуляторов печатает `SKIP`. Секреты в
+workflow не используются; инструменты ставятся закреплёнными версиями.

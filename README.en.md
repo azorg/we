@@ -125,3 +125,15 @@ make test        # go test ./...
 make docs        # release TXT/ODT/PDF + RU/EN man pages
 make idea-pdf    # IDEA.md -> IDEA.pdf
 ```
+
+### CI (GitHub Actions)
+
+`.github/workflows/ci.yml` runs on `ubuntu-24.04` for `develop`, `main` and pull requests:
+
+- `make check` — L0/L1 gates (pinned `golangci-lint` v2.14.0, `gosec` v2.29.0, `govulncheck` v1.9.0);
+- `make test-race`, `make e2e-matrix-check`, `make redact-corpus-check`, tests with `-tags we_firefox_mcp`, extra fuzz targets;
+- `make ext-pilot-check` (bubblewrap) and `make check-external`;
+- `make windows-check` (Windows cross-build + Wine smoke) and `make build-linux-arm64`;
+- `make docs` (TXT/ODT/PDF via `pandoc` and `weasyprint`).
+
+The private `../ai-rnd` kit is not available in CI, so `ai-docs-check`, `idea-check`, `debt-check`, `readme-check` and external Markdown link checks print an explicit `SKIP` (locally with `../ai-rnd` they run). `make tui-width-check` in CI without emulators is `SKIP`.

@@ -54,8 +54,10 @@ brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
 .PHONY: ai-docs-check
-ai-docs-check: ## verify numbered work documents and closure evidence
-	@python3 "$(AI_RND)/tools/ai_docs_check.py" --root .
+ai-docs-check: ## verify numbered work documents and closure evidence (SKIP without ai-rnd)
+	@if [ -f "$(AI_RND)/tools/ai_docs_check.py" ]; then \
+		$(PY) "$(AI_RND)/tools/ai_docs_check.py" --root .; \
+	else echo "ai-docs-check: SKIP (ai-rnd ai_docs_check.py not found)"; fi
 
 check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check tui-width-check readme-check lint gosec-check govulncheck-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
@@ -267,11 +269,13 @@ idea-pdf: ## generate IDEA.pdf from IDEA.md (version from VERSION.txt, SHA-256 s
 features-pdf: ## generate FEATURES.pdf from FEATURES.md (SHA-256 stamp)
 	@$(PY) tools/build_idea_pdf.py --profile features
 
-idea-check: ## check IDEA↔SPEC consistency (after doc/SPEC/SPEC.md exists)
-	@if [ -f doc/SPEC/SPEC.md ]; then \
+idea-check: ## check IDEA↔SPEC consistency (SKIP without ai-rnd tool)
+	@if [ -f doc/SPEC/SPEC.md ] && [ -f "$(AI_RND)/tools/idea_check.py" ]; then \
 		$(PY) "$(AI_RND)/tools/idea_check.py" --check --root .; \
+	elif [ ! -f doc/SPEC/SPEC.md ]; then \
+		echo "idea-check: SKIP (doc/SPEC/SPEC.md not created yet - next step)"; \
 	else \
-		echo "idea-check: SKIP (doc/SPEC/SPEC.md not created yet — next step)"; \
+		echo "idea-check: SKIP (ai-rnd idea_check.py not found)"; \
 	fi
 
 check-external: ## check external modules registry pkg/EXTERNAL.md

@@ -178,6 +178,14 @@ make safe-go-scan # детекторы безопасного Go с базой-�
 присутствует, Go-цели активны; `make check` выполняет документацию, Go-,
 security- и TUI-проверки (см. `doc/ai/STATE.md`).
 
+CI: `.github/workflows/ci.yml` (GitHub Actions, `ubuntu-24.04`) — `make check`
+с закреплёнными `golangci-lint` v2.14.0 / `gosec` v2.29.0 / `govulncheck` v1.9.0,
+`test-race`, `e2e-matrix-check`, `ext-pilot-check`, `windows-check` (+Wine),
+`build-linux-arm64`, `docs`. В CI нет приватного `../ai-rnd`: `ai-docs-check`,
+`idea-check`, `debt-check`, `readme-check` и внешние Markdown-ссылки печатают
+явный `SKIP` (локально при наличии `../ai-rnd` выполняются). `tui-width-check`
+без эмуляторов — `SKIP`.
+
 ## 6. Архитектура и направления (кратко; детали — в SPEC)
 
 - `cmd/we` — точка входа CLI; общие действия CLI/TUI — в ядре, без

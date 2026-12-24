@@ -127,3 +127,15 @@ make test        # go test ./...
 make docs        # релизные TXT/ODT/PDF + man RU/EN
 make idea-pdf    # IDEA.md -> IDEA.pdf
 ```
+
+### CI (GitHub Actions)
+
+`.github/workflows/ci.yml` запускается на `ubuntu-24.04` для `develop`, `main` и pull request:
+
+- `make check` — L0/L1-гейты (закреплённые `golangci-lint` v2.14.0, `gosec` v2.29.0, `govulncheck` v1.9.0);
+- `make test-race`, `make e2e-matrix-check`, `make redact-corpus-check`, тесты с `-tags we_firefox_mcp`, дополнительные fuzz-цели;
+- `make ext-pilot-check` (bubblewrap) и `make check-external`;
+- `make windows-check` (кросс-сборка Windows + Wine smoke) и `make build-linux-arm64`;
+- `make docs` (TXT/ODT/PDF через `pandoc` и `weasyprint`).
+
+Приватный комплект `../ai-rnd` в CI недоступен, поэтому `ai-docs-check`, `idea-check`, `debt-check`, `readme-check` и проверка внешних Markdown-ссылок печатают явный `SKIP` (локально с `../ai-rnd` они выполняются). `make tui-width-check` в CI без эмуляторов — `SKIP`.

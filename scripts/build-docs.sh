@@ -392,9 +392,13 @@ for i in "${!SRC[@]}"; do
     if ! check_placeholders "$md"; then
         [ "$STRICT" -eq 1 ] && exit 3
     fi
-    if [ -f "$MD_LIST_CHECK" ] && ! python3 "$MD_LIST_CHECK" --check "$md"; then
-        FAILED+=("${BASE[$i]}.* (MD-01)")
-        [ "$STRICT" -eq 1 ] && exit 2
+    if [ -f "$MD_LIST_CHECK" ]; then
+        if ! python3 "$MD_LIST_CHECK" --check "$md"; then
+            FAILED+=("${BASE[$i]}.* (MD-01)")
+            [ "$STRICT" -eq 1 ] && exit 2
+        fi
+    else
+        warn "SKIP MD-01 list check (no $MD_LIST_CHECK)"
     fi
     build_one "$md" "${BASE[$i]}" "${TITLE_ITEM[$i]}" "${FMT_ITEM[$i]}"
 done
