@@ -15,6 +15,36 @@ import (
 	"github.com/azorg/we/pkg/mcp"
 )
 
+func TestCanceledIndexOperationsPreserveCache(t *testing.T) {
+	root := writeFixture(t)
+	t.Setenv("WEIDX_CACHE", t.TempDir())
+	index, err := Build(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cache, err := CachePath(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := RunContext(ctx, root, "map", "", 1); err != context.Canceled {
+		t.Fatalf("cached query: %v", err)
+	}
+	if _, err := refs(ctx, root, index, "Server", 1); err != context.Canceled {
+		t.Fatalf("reference scan: %v", err)
+	}
+	if _, err := rebuild(ctx, root, index); err != context.Canceled {
+		t.Fatalf("incremental rebuild: %v", err)
+	}
+	if err := saveIndex(ctx, cache, &Index{}); err != context.Canceled {
+		t.Fatalf("cache publication: %v", err)
+	}
+	if loaded, err := Load(root); err != nil || !loaded.Built.Equal(index.Built) {
+		t.Fatalf("original cache not preserved: %v", err)
+	}
+}
+
 // writeFixture creates a small Go+Markdown workspace for index tests.
 func writeFixture(t *testing.T) string {
 	t.Helper()

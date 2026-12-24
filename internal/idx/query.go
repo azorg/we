@@ -3,6 +3,7 @@
 package idx
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -40,6 +41,11 @@ func NormalizeAction(action string) (string, error) {
 
 // Run executes one index query against a fresh index.
 func Run(root, action, query string, limit int) (Response, error) {
+	return RunContext(context.Background(), root, action, query, limit)
+}
+
+// RunContext executes a query with cancellable index refresh and reference scan.
+func RunContext(ctx context.Context, root, action, query string, limit int) (Response, error) {
 	act, err := NormalizeAction(action)
 	if err != nil {
 		return Response{}, err
@@ -53,7 +59,7 @@ func Run(root, action, query string, limit int) (Response, error) {
 	if act != "map" && act != "docs" && act != "stats" && strings.TrimSpace(query) == "" {
 		return Response{}, fmt.Errorf("idx %s requires a query", act)
 	}
-	idx, err := LoadFresh(root)
+	idx, err := loadFresh(ctx, root)
 	if err != nil {
 		return Response{}, err
 	}
@@ -64,7 +70,7 @@ func Run(root, action, query string, limit int) (Response, error) {
 	case "sym":
 		resp.Hits = Sym(idx, query, limit)
 	case "refs":
-		hits, rerr := Refs(idx.Root, idx, query, limit)
+		hits, rerr := refs(ctx, idx.Root, idx, query, limit)
 		if rerr != nil {
 			return Response{}, rerr
 		}
@@ -196,12 +202,19 @@ func Sym(idx *Index, name string, limit int) []Hit {
 
 // Refs scans indexed files for lines mentioning name.
 func Refs(root string, idx *Index, name string, limit int) ([]Hit, error) {
+	return refs(context.Background(), root, idx, name, limit)
+}
+
+func refs(ctx context.Context, root string, idx *Index, name string, limit int) ([]Hit, error) {
 	name = strings.TrimSpace(name)
 	if name == "" || idx == nil {
 		return nil, nil
 	}
 	var out []Hit
 	for _, f := range idx.Files {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		if len(out) >= limit {
 			break
 		}

@@ -54,6 +54,7 @@ agent tool `idx` and the stdio MCP bridge `we idx mcp`.
 - [type Package](#Package)
 - [type Response](#Response)
   - [func Run](#Run)
+  - [func RunContext](#RunContext)
   - [func (Response) Text](#Response.Text)
 - [type Section](#Section)
 - [type Status](#Status)
@@ -109,7 +110,7 @@ func CachePath(root string) (string, error)
 ```
 
 <a name="Check"></a>
-## func [Check](<build.go#L308-L331>)
+## func [Check](<build.go#L321-L344>)
 
 Check reports whether the cache exists and is fresh without rebuilding.
 
@@ -118,7 +119,7 @@ func Check(root string) (bool, string, error)
 ```
 
 <a name="CheckMaps"></a>
-## func [CheckMaps](<build.go#L990-L1009>)
+## func [CheckMaps](<build.go#L1025-L1044>)
 
 CheckMaps compares the static maps rendered from idx with the map files
 on disk and returns one "<map path>: <reason>" line per drifted or
@@ -140,7 +141,7 @@ func FindRoot(start string) (string, error)
 ```
 
 <a name="FormatHits"></a>
-## func [FormatHits](<query.go#L339-L386>)
+## func [FormatHits](<query.go#L352-L399>)
 
 FormatHits renders hits as compact text lines.
 
@@ -158,7 +159,7 @@ func FormatMCPError(code int, message string) string
 ```
 
 <a name="NormalizeAction"></a>
-## func [NormalizeAction](<query.go#L29-L39>)
+## func [NormalizeAction](<query.go#L30-L40>)
 
 NormalizeAction maps user/MCP action aliases to canonical actions.
 
@@ -190,7 +191,7 @@ func ServeMCP(ctx context.Context, root, serverVersion string, in io.Reader, out
 ```
 
 <a name="TruncateOutput"></a>
-## func [TruncateOutput](<query.go#L116-L124>)
+## func [TruncateOutput](<query.go#L122-L130>)
 
 TruncateOutput caps text at max bytes with an explicit marker.
 
@@ -199,7 +200,7 @@ func TruncateOutput(text string, max int) string
 ```
 
 <a name="WriteMaps"></a>
-## func [WriteMaps](<build.go#L972-L984>)
+## func [WriteMaps](<build.go#L1007-L1019>)
 
 WriteMaps regenerates the static package/document maps of the workspace.
 
@@ -279,7 +280,7 @@ type Hit struct {
 ```
 
 <a name="Docs"></a>
-### func [Docs](<query.go#L308-L328>)
+### func [Docs](<query.go#L321-L341>)
 
 Docs returns the document list filtered by path or title substring.
 
@@ -288,7 +289,7 @@ func Docs(idx *Index, filter string, limit int) []Hit
 ```
 
 <a name="File"></a>
-### func [File](<query.go#L238-L281>)
+### func [File](<query.go#L251-L294>)
 
 File returns declarations, sections and the document entry of matching files.
 
@@ -297,7 +298,7 @@ func File(idx *Index, filter string, limit int) []Hit
 ```
 
 <a name="Map"></a>
-### func [Map](<query.go#L284-L305>)
+### func [Map](<query.go#L297-L318>)
 
 Map returns the package map, optionally filtered by a package substring.
 
@@ -306,7 +307,7 @@ func Map(idx *Index, filter string, limit int) []Hit
 ```
 
 <a name="Refs"></a>
-### func [Refs](<query.go#L198-L235>)
+### func [Refs](<query.go#L204-L206>)
 
 Refs scans indexed files for lines mentioning name.
 
@@ -315,7 +316,7 @@ func Refs(root string, idx *Index, name string, limit int) ([]Hit, error)
 ```
 
 <a name="Search"></a>
-### func [Search](<query.go#L135-L166>)
+### func [Search](<query.go#L141-L172>)
 
 Search matches declarations and documents by case-insensitive substring.
 
@@ -324,7 +325,7 @@ func Search(idx *Index, query string, limit int) []Hit
 ```
 
 <a name="Sym"></a>
-### func [Sym](<query.go#L169-L195>)
+### func [Sym](<query.go#L175-L201>)
 
 Sym returns declarations of a symbol (exact name, else substring).
 
@@ -353,7 +354,7 @@ type Index struct {
 ```
 
 <a name="Build"></a>
-### func [Build](<build.go#L245-L262>)
+### func [Build](<build.go#L248-L265>)
 
 Build performs a full index rebuild and saves the cache.
 
@@ -362,7 +363,7 @@ func Build(root string) (*Index, error)
 ```
 
 <a name="Load"></a>
-### func [Load](<build.go#L265-L275>)
+### func [Load](<build.go#L268-L278>)
 
 Load reads the cached index without refreshing it.
 
@@ -371,7 +372,7 @@ func Load(root string) (*Index, error)
 ```
 
 <a name="LoadFresh"></a>
-### func [LoadFresh](<build.go#L279-L305>)
+### func [LoadFresh](<build.go#L282-L284>)
 
 LoadFresh returns a fresh index, rebuilding and saving it transparently
 when the cache is missing, stale or has another schema version.
@@ -381,7 +382,7 @@ func LoadFresh(root string) (*Index, error)
 ```
 
 <a name="Maps"></a>
-## type [Maps](<build.go#L907-L911>)
+## type [Maps](<build.go#L942-L946>)
 
 Maps holds the rendered static index maps of a workspace.
 
@@ -394,7 +395,7 @@ type Maps struct {
 ```
 
 <a name="RenderMaps"></a>
-### func [RenderMaps](<build.go#L931-L969>)
+### func [RenderMaps](<build.go#L966-L1004>)
 
 RenderMaps renders the static package/document maps of the workspace from
 an index without writing files.
@@ -435,7 +436,7 @@ type Response struct {
 ```
 
 <a name="Run"></a>
-### func [Run](<query.go#L42-L85>)
+### func [Run](<query.go#L43-L45>)
 
 Run executes one index query against a fresh index.
 
@@ -443,8 +444,17 @@ Run executes one index query against a fresh index.
 func Run(root, action, query string, limit int) (Response, error)
 ```
 
+<a name="RunContext"></a>
+### func [RunContext](<query.go#L48-L91>)
+
+RunContext executes a query with cancellable index refresh and reference scan.
+
+```go
+func RunContext(ctx context.Context, root, action, query string, limit int) (Response, error)
+```
+
 <a name="Response.Text"></a>
-### func (Response) [Text](<query.go#L105-L113>)
+### func (Response) [Text](<query.go#L111-L119>)
 
 Text formats a response for CLI/tool/MCP output.
 
@@ -491,7 +501,7 @@ type Status struct {
 ```
 
 <a name="Inspect"></a>
-### func [Inspect](<build.go#L334-L373>)
+### func [Inspect](<build.go#L347-L386>)
 
 Inspect returns the cache state without building the index.
 
@@ -500,7 +510,7 @@ func Inspect(root string) Status
 ```
 
 <a name="Stats"></a>
-### func [Stats](<query.go#L13-L15>)
+### func [Stats](<query.go#L14-L16>)
 
 Stats returns the cache status for root.
 
@@ -509,7 +519,7 @@ func Stats(root string) Status
 ```
 
 <a name="Status.Text"></a>
-### func (Status) [Text](<query.go#L18-L26>)
+### func (Status) [Text](<query.go#L19-L27>)
 
 Text formats a status for CLI/tool/MCP output.
 
