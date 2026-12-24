@@ -1,4 +1,4 @@
-# We Extend (`we`) 0.0.1 Operating Manual
+# We Extend (`we`) 0.0.2 Operating Manual
 
 ## Introduction
 

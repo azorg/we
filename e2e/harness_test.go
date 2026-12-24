@@ -64,11 +64,17 @@ func TestMain(m *testing.M) {
 		}
 		cleanup = func() { _ = os.RemoveAll(dir) }
 		e2eBin = filepath.Join(dir, "we")
-		ver := "0.0.1"
-		if data, err := os.ReadFile(filepath.Join("..", "VERSION.txt")); err == nil {
-			if v := strings.TrimSpace(string(data)); v != "" {
-				ver = v
-			}
+		data, err := os.ReadFile(filepath.Join("..", "VERSION.txt"))
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "e2e: read VERSION.txt:", err)
+			cleanup()
+			os.Exit(1)
+		}
+		ver := strings.TrimSpace(string(data))
+		if ver == "" {
+			fmt.Fprintln(os.Stderr, "e2e: VERSION.txt is empty")
+			cleanup()
+			os.Exit(1)
 		}
 		ldflags := "-X github.com/azorg/we/version.Version=" + ver
 		gitHash := ""

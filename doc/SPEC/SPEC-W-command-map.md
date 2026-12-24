@@ -4,7 +4,7 @@
 |---|---|
 | Файл | `doc/SPEC/SPEC-W-command-map.md` |
 | Проект | We Extend (`we`), `github.com/azorg/we` |
-| Версия | 0.0.1 |
+| Версия | 0.0.2 |
 | Дата | 2026-12-21 |
 | Статус | ACTIVE (нормативное приложение) |
 | Основание | ADR-0034, D-122, D-99, SPEC-D §2.1–§2.4c, SPEC-V, `REQ-CFG-019`, `REQ-TUI-022` |

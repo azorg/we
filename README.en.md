@@ -44,7 +44,7 @@ Python — by stages), and RU/EN documentation.
 mission is to feed generalized lessons and improvements back into
 `ai-rnd` as separate changes/reports.
 
-## Features (0.0.1, current state)
+## Features (0.0.2, current state)
 
 - Providers: Anthropic Messages (including OpenCode Go), OpenAI-compatible
   (cloud/local), Google Generative AI, Ollama; arbitrary providers/models in

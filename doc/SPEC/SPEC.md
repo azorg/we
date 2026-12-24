@@ -4,7 +4,7 @@
 |---|---|
 | Файл | `doc/SPEC/SPEC.md` |
 | Проект | We Extend (`we`), `github.com/azorg/we` |
-| Версия | 0.0.1 |
+| Версия | 0.0.2 |
 | Редакция | 0.1 (первая) |
 | Дата | 2026-12-19 |
 | Статус | ACTIVE; утверждено Автором 2026-12-23 (D-214) |
@@ -92,7 +92,7 @@ pi/opencode/codewhale.
 | `INV-EXT-002` | MUST | Расширение не получает доступ к ОС/сети/секретам вне заявленных permissions; по умолчанию deny | `internal/ext`, sandbox | негативные тесты прав |
 | `INV-CFG-001` | MUST | Приоритет конфигурации: флаги > env > project > user > defaults; неизвестные/неверные поля не игнорируются молча (fail-closed/ошибка) | `internal/config` | тесты конфигурации |
 | `INV-CFG-002` | MUST | **Полная достижимость опций конфигурации из CLI и TUI.** Каждая опция (лист схемы) каждого конфигурационного файла `we` (`config.yaml`, `models.yaml`, `keybindings.yaml`, `mcp.yaml`, `permissions.yaml`, `trust.yaml`, `auth.yaml`, `redaction.yaml` и их проектные аналоги) MUST быть доступна для просмотра, записи и сброса через команду CLI и команду TUI (путь листа `<команда> <путь>` / `<команда> <путь> <значение>` / `<команда> unset <путь>`, интерактивное дерево команды или эквивалентная операция); проектные аналоги адресуются `--path FILE`/`--scope project [--project <ws>]` (`W-REQ-15`); исключения — только явно перечисленные в `W-REQ-14` operation-only/read-only листья и проектный `.we/permissions.yaml` (только чтение); дерево и `TAB`-автодополнение MUST доводить до листа/значения без тупика; недостижимый лист или тупиковая подсказка — дефект | `internal/config` (`BuildMenuTree`, `MenuSource`), `internal/cmd`, `internal/tui` | гейт перебора листьев схемы CLI↔TUI (`INV-CFG-002`), unit/PTY/tmux-тесты |
-| `INV-BUILD-002` | MUST | Версия продукта — только `VERSION.txt` (`0.0.1`); IDEA/SPEC/PDF/сборка используют её; до первой пригодной сборки не повышается | `VERSION.txt`, `scripts/check-scaffold.sh` | `make check` |
+| `INV-BUILD-002` | MUST | Версия продукта — только `VERSION.txt` (`0.0.2`); IDEA/SPEC/PDF/сборка используют её; после выпуска `0.0.1` повышается по SemVer по решению Автора (`D-05`, `D-17`) | `VERSION.txt`, `scripts/check-scaffold.sh` | `make check` |
 | `INV-SEC-001` | MUST | Секреты не попадают в git/логи/argv/отчёты; файлы секретов 0600/0700; доступ fail-closed | `internal/secrets`, gates | SAST/секрет-скан, тесты |
 | `INV-TERM-001` | MUST | CLI и TUI используют общее ядро действий; одно действие не имеет разного поведения в двух режимах | `internal/core`, `internal/cliui`, `internal/tui` | тесты паритета CLI/TUI |
 
@@ -2589,9 +2589,9 @@ pi/opencode/codewhale.
   `x/term`/`pty` при необходимости); локальные копии
   внешних модулей запрещены. Проверка: `make build`, `make check-external`.
 - `REQ-BUILD-002 (MUST)` Версия продукта MUST браться только из
-  `VERSION.txt` (`0.0.1`), подставляться в сборку и совпадать с версией
-  IDEA/SPEC/PDF/документов; версия не повышается до первой рабочей
-  сборки, пригодной для эксплуатации (`D-05`). Проверка: `AC-BUILD-002`,
+  `VERSION.txt` (`0.0.2`), подставляться в сборку и совпадать с версией
+  IDEA/SPEC/PDF/документов; после выпуска `0.0.1` версия повышается по
+  SemVer по решению Автора (`D-05`, `D-17`). Проверка: `AC-BUILD-002`,
   `scripts/check-scaffold.sh`.
 - `AC-BUILD-002 (MUST)` `make check` проверяет `VERSION.txt`, поля
   `Версия` IDEA/SPEC/README SPEC и отпечаток `IDEA.pdf`; расхождение =
@@ -2693,7 +2693,7 @@ pi/opencode/codewhale.
 
 ## 8. Упаковка, поставка, версия
 
-См. `SPEC-M-release-process.md`, `SPEC-R-tools.md`; версия `0.0.1`,
+См. `SPEC-M-release-process.md`, `SPEC-R-tools.md`; версия `0.0.2`,
 артефакты в `bin/`/`dist/`, внешние модули в `pkg/EXTERNAL.md`.
 
 ## 9. Документация

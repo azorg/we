@@ -68,8 +68,13 @@ func case001(r *runner) (string, error) {
 	if err := mustCode(res, 0, "version"); err != nil {
 		return "", err
 	}
-	if !strings.Contains(res.Stdout, "we ") || !strings.Contains(res.Stdout, "0.0.1") {
-		return "", fmt.Errorf("version output = %q", res.Stdout)
+	data, err := os.ReadFile(filepath.Join("..", "VERSION.txt"))
+	if err != nil {
+		return "", fmt.Errorf("read VERSION.txt: %w", err)
+	}
+	wantVer := strings.TrimSpace(string(data))
+	if wantVer == "" || !strings.Contains(res.Stdout, "we ") || !strings.Contains(res.Stdout, wantVer) {
+		return "", fmt.Errorf("version output = %q (want VERSION.txt %q)", res.Stdout, wantVer)
 	}
 	res = r.run("", "-h")
 	if err := mustCode(res, 0, "short help"); err != nil {

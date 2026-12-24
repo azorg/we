@@ -2,6 +2,15 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-25 (AI-ассистент) <release-0.0.1-to-0.0.2> — тег `v0.0.1` и переход `develop` к 0.0.2 (`D-249`)
+
+- Основание: указание Автора 2026-12-25: «Давай поставим тэг на ПЕРВЫЙ релиз v0.0.1 и ПЕРЕЙДЕМ в ветке develop к разработке v0.0.2».
+- Пред-релизные проверки на `1e0753ac` (`main`=`develop`=`origin/*`, дерево чистое): `make sbom` PASS; `make release-check` PASS (`we 0.0.1+1e0753a`, включает `make check`); `make test-race` PASS (лог в `build/`).
+- Тег: существующих тегов не было; создан аннотированный тег `v0.0.1` на релизном коммите `1e0753ac`; push не выполнялся (`D-07`).
+- Переход к 0.0.2 в `develop`: `VERSION.txt` -> `0.0.2`; поля `Версия` в `IDEA.md`, `FEATURES.md`, `doc/SECURITY.md`, `doc/GLOSSARY.md`, `FAQ.md`, `doc/SPEC/README.md`, `doc/SPEC/SPEC*.md`; заголовки `README.md`/`README.en.md`, `doc/ARCHITECTURE.md`, `doc/manual/manual.{ru,en}.md`, `doc/man/*.1`; нормативные формулировки повышения версии после `0.0.1` в `SPEC` (`INV-BUILD-002`, `REQ-BUILD-002`, §8), `SPEC-M` (`REQ-REL-001`, §4), `SPEC-R` (реестр ИИ-инструментов), `SPEC-Q` (`AC-BUILD-002`, `AC-DOC-09`), `IDEA.md` 0.5, `doc/SPEC/README.md` 4.10.
+- Регенерация: `make idea-pdf`, `make features-pdf`, `make handbook`, `make index`, `make sbom`; `make check` PASS (`we 0.0.2+1e0753ac` до коммита); рабочие документы: `D-249`, `STATE.md`, `PLAN.md`, `ROADMAP.md`.
+- Push тега и коммитов не выполнялся (`D-07`).
+
 ## 2026-12-24 (AI-ассистент) <pre-release-ci-fixes> — пред-релизная подготовка 0.0.1: красные CI-прогоны `develop` (`D-248`)
 
 - Основание: указание Автора 2026-12-24: «Давай проведем предрелизную подготовку и зальем develop в main»; далее «Я поправил README — возьми его в commit», «Работай в ветке develop».
