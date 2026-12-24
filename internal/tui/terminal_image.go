@@ -4,12 +4,17 @@ package tui
 
 import (
 	"encoding/base64"
+	"encoding/hex"
+	"io"
+	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/pkg/markdown"
 )
 
 // ImageProtocol names an inline image protocol a terminal can display.
@@ -121,15 +126,20 @@ func detectImageProtocol(env ImageEnv, configuredImages string, showImages bool)
 // tmux/screen never forward inline images, Kitty/Ghostty/WezTerm/Warp/Herdr/
 // Rex/Orca panes speak the Kitty graphics protocol, iTerm2 has its own inline
 // protocol and every unknown terminal keeps the text fallback.
+// imagesEnvBlocked reports whether the environment makes inline graphics
+// unreliable: tmux and screen do not forward image protocols (pi-tui parity
+// matrix), so images stay off unless explicitly configured.
+func imagesEnvBlocked(env ImageEnv) bool {
+	term := strings.ToLower(env.lookup("TERM"))
+	return env.lookup("TMUX") != "" || strings.HasPrefix(term, "tmux") || strings.HasPrefix(term, "screen")
+}
+
 func detectImageProtocolFromEnv(env ImageEnv) ImageProtocol {
 	termProgram := strings.ToLower(env.lookup("TERM_PROGRAM"))
 	terminalEmulator := strings.ToLower(env.lookup("TERMINAL_EMULATOR"))
 	term := strings.ToLower(env.lookup("TERM"))
 	// Image protocols are unreliable under tmux, so images stay off there.
-	if env.lookup("TMUX") != "" || strings.HasPrefix(term, "tmux") {
-		return ImageProtocolNone
-	}
-	if strings.HasPrefix(term, "screen") {
+	if imagesEnvBlocked(env) {
 		return ImageProtocolNone
 	}
 	// Herdr and Rex forward the Kitty graphics protocol. They are checked
@@ -285,6 +295,12 @@ func decodeImageDimensions(data, mediaType string) (int, int, bool) {
 	if err != nil {
 		return 0, 0, false
 	}
+	return imageDimensionsFromBytes(raw, mediaType)
+}
+
+// imageDimensionsFromBytes returns the pixel size of already-decoded image
+// bytes for the supported MIME types.
+func imageDimensionsFromBytes(raw []byte, mediaType string) (int, int, bool) {
 	switch mediaType {
 	case "image/png":
 		if len(raw) < 24 || raw[0] != 0x89 || raw[1] != 'P' || raw[2] != 'N' || raw[3] != 'G' {
@@ -665,10 +681,17 @@ type transcriptImage struct {
 
 	// HeightPx is the decoded image height in pixels.
 	HeightPx int
+
+	// Alt is the markdown image alt text (or source) used by the text
+	// fallback label; empty for user prompt image attachments.
+	Alt string
 }
 
 // fallbackLabel is the text label shown when inline images are unavailable.
 func (img *transcriptImage) fallbackLabel() string {
+	if alt := strings.TrimSpace(img.Alt); alt != "" {
+		return "[image: " + alt + "]"
+	}
 	mime := img.MediaType
 	if mime == "" {
 		mime = "image"
@@ -677,7 +700,8 @@ func (img *transcriptImage) fallbackLabel() string {
 }
 
 // inlineImageProtocol resolves the session inline image protocol from the
-// configuration and the terminal environment (SPEC-T §2.1.10, D-148).
+// configuration, the terminal environment and the active Kitty graphics
+// query reply (SPEC-T §5.12, D-148, D-234).
 func (s *session) inlineImageProtocol() ImageProtocol {
 	if s == nil || !s.rawMode {
 		return ImageProtocolNone
@@ -685,7 +709,35 @@ func (s *session) inlineImageProtocol() ImageProtocol {
 	// terminal.showImages and the legacy top-level showImages are both
 	// pi-compatible aliases; either one set to false disables inline images.
 	show := s.cfg.Terminal.ShowImages && s.cfg.ShowImages
-	return detectImageProtocol(imageEnv, s.cfg.Terminal.Images, show)
+	if proto := detectImageProtocol(imageEnv, s.cfg.Terminal.Images, show); proto != ImageProtocolNone {
+		return proto
+	}
+	if !show || strings.EqualFold(strings.TrimSpace(s.cfg.Terminal.Images), "false") {
+		return ImageProtocolNone
+	}
+	// Active probe: the startup Kitty graphics query (a=q) answered OK even
+	// though the environment names no known graphics terminal (cterm, ...).
+	if s.imageProbeKitty && !imagesEnvBlocked(imageEnv) {
+		return ImageProtocolKitty
+	}
+	return ImageProtocolNone
+}
+
+// imageProbeAllowed reports whether the startup capability query should carry
+// the Kitty graphics probe: only when the environment matrix names no
+// protocol and neither configuration nor tmux/screen rule graphics out.
+func (s *session) imageProbeAllowed() bool {
+	if s == nil || !s.rawMode || !s.cfg.Terminal.ShowImages || !s.cfg.ShowImages {
+		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(s.cfg.Terminal.Images)) {
+	case "false", "kitty", "iterm2":
+		return false
+	}
+	if imagesEnvBlocked(imageEnv) {
+		return false
+	}
+	return detectImageProtocolFromEnv(imageEnv) == ImageProtocolNone
 }
 
 // inlineImageWidthCells is the configured inline image width in terminal cells
@@ -942,6 +994,244 @@ func blankKittyImageRows(outRows []string, blocks []frameImageBlock) []string {
 		}
 	}
 	return lines
+}
+
+// --- Markdown images (SPEC-T §5.12, D-234) ---------------------------------
+
+// markdownImageMarkerPrefix starts the verbatim marker line the transcript
+// markdown image callback emits; the NUL byte cannot come from sanitized
+// markdown text, so the marker is unambiguous and never reaches the terminal.
+const markdownImageMarkerPrefix = "\x00weimg:"
+
+// markdownImageMarker encodes a markdown image reference into the marker line
+// returned by the Style.Image callback.
+func markdownImageMarker(src, alt string) string {
+	return markdownImageMarkerPrefix + hex.EncodeToString([]byte(src)) + ":" + hex.EncodeToString([]byte(alt)) + "\x00"
+}
+
+// parseMarkdownImageMarker decodes a marker line; ok is false for any other
+// line.
+func parseMarkdownImageMarker(line string) (src, alt string, ok bool) {
+	if !strings.HasPrefix(line, markdownImageMarkerPrefix) || !strings.HasSuffix(line, "\x00") {
+		return "", "", false
+	}
+	rest := strings.TrimSuffix(strings.TrimPrefix(line, markdownImageMarkerPrefix), "\x00")
+	srcHex, altHex, found := strings.Cut(rest, ":")
+	if !found {
+		return "", "", false
+	}
+	srcBytes, err := hex.DecodeString(srcHex)
+	if err != nil {
+		return "", "", false
+	}
+	altBytes, err := hex.DecodeString(altHex)
+	if err != nil {
+		return "", "", false
+	}
+	return string(srcBytes), string(altBytes), true
+}
+
+// markdownImageStyle builds the transcript markdown style with the image
+// callback: standalone ![alt](src) lines become marker rows that
+// markdownImageRows resolves into inline image rows.
+func (s *session) markdownImageStyle(group string, width int) markdown.Style {
+	style := s.markdownStyle(group, width)
+	style.Image = func(alt, src string) ([]string, bool) {
+		return []string{markdownImageMarker(src, alt)}, true
+	}
+	return style
+}
+
+// markdownImageFallbackLabel returns the text label of a markdown image that
+// cannot be displayed: "[image: <alt>]" (or the source when alt is empty).
+func markdownImageFallbackLabel(src, alt string) string {
+	label := strings.TrimSpace(alt)
+	if label == "" {
+		label = strings.TrimSpace(src)
+	}
+	if label == "" {
+		return "[image]"
+	}
+	return "[image: " + label + "]"
+}
+
+// markdownImageRows turns marker rows emitted by markdownImageStyle into
+// inline image view rows; an unresolvable source becomes the text fallback
+// label. Other lines keep the base row fields with the line as their text.
+func (s *session) markdownImageRows(lines []string, base viewRow) []viewRow {
+	rows := make([]viewRow, 0, len(lines))
+	for _, line := range lines {
+		row := base
+		if src, alt, ok := parseMarkdownImageMarker(line); ok {
+			if img := s.resolveMarkdownImage(src, alt); img != nil {
+				row.image = img
+				row.text = img.fallbackLabel()
+			} else {
+				row.text = markdownImageFallbackLabel(src, alt)
+			}
+			rows = append(rows, row)
+			continue
+		}
+		row.text = line
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+// applyMarkdownImageRows resolves marker rows produced for pre-rendered
+// element lines (user prompts) into inline image rows.
+func (s *session) applyMarkdownImageRows(rows []viewRow) []viewRow {
+	for i := range rows {
+		if rows[i].image != nil {
+			continue
+		}
+		src, alt, ok := parseMarkdownImageMarker(rows[i].text)
+		if !ok {
+			continue
+		}
+		if img := s.resolveMarkdownImage(src, alt); img != nil {
+			rows[i].image = img
+			rows[i].text = img.fallbackLabel()
+		} else {
+			rows[i].text = markdownImageFallbackLabel(src, alt)
+		}
+	}
+	return rows
+}
+
+// hasMarkdownImageLine reports whether any markdown line is a standalone
+// image, so the prompt re-renders through the full markdown path.
+func hasMarkdownImageLine(text string) bool {
+	for line := range strings.SplitSeq(text, "\n") {
+		if markdown.IsImageLine(line) {
+			return true
+		}
+	}
+	return false
+}
+
+// sessionWorkDir returns the current session working directory.
+func (s *session) sessionWorkDir() string {
+	if s == nil {
+		return ""
+	}
+	return s.opts.WorkDir
+}
+
+// resolveMarkdownImage loads one markdown image source into a transcript
+// image. Supported sources: local files (absolute, ~/..., relative to the
+// session working directory), file:// URLs and data:image/<mime>;base64 URIs
+// bounded by llm.MaxImageBytes. Remote URLs are never fetched.
+func (s *session) resolveMarkdownImage(src, alt string) *transcriptImage {
+	src = strings.TrimSpace(src)
+	if src == "" {
+		return nil
+	}
+	label := strings.TrimSpace(alt)
+	if label == "" {
+		label = src
+	}
+	var raw []byte
+	switch {
+	case strings.HasPrefix(src, "data:"):
+		comma := strings.IndexByte(src, ',')
+		if comma < 0 {
+			return nil
+		}
+		meta := src[len("data:"):comma]
+		parts := strings.Split(meta, ";")
+		if len(parts) < 2 || !strings.EqualFold(strings.TrimSpace(parts[len(parts)-1]), "base64") {
+			return nil
+		}
+		payload := src[comma+1:]
+		if len(payload) > base64.StdEncoding.EncodedLen(llm.MaxImageBytes) {
+			return nil
+		}
+		decoded, err := base64.StdEncoding.DecodeString(payload)
+		if err != nil || len(decoded) == 0 || len(decoded) > llm.MaxImageBytes {
+			return nil
+		}
+		raw = decoded
+	case strings.Contains(src, "://") || strings.HasPrefix(src, "//"):
+		u, err := url.Parse(src)
+		if err != nil || u.Scheme != "file" || (u.Host != "" && u.Host != "localhost") {
+			return nil
+		}
+		raw = readMarkdownImageFile(s.sessionWorkDir(), u.Path)
+	default:
+		raw = readMarkdownImageFile(s.sessionWorkDir(), src)
+	}
+	if len(raw) == 0 {
+		return nil
+	}
+	mime := imageMimeFromBytes(raw)
+	if mime == "" {
+		return nil
+	}
+	width, height, ok := imageDimensionsFromBytes(raw, mime)
+	if !ok {
+		return nil
+	}
+	return &transcriptImage{
+		Data:      base64.StdEncoding.EncodeToString(raw),
+		MediaType: mime,
+		WidthPx:   width,
+		HeightPx:  height,
+		Alt:       label,
+	}
+}
+
+// imageMimeFromBytes detects the image MIME type by its magic bytes.
+func imageMimeFromBytes(raw []byte) string {
+	switch {
+	case len(raw) >= 8 && string(raw[:8]) == "\x89PNG\r\n\x1a\n":
+		return "image/png"
+	case len(raw) >= 3 && raw[0] == 0xff && raw[1] == 0xd8 && raw[2] == 0xff:
+		return "image/jpeg"
+	case len(raw) >= 6 && (string(raw[:6]) == "GIF87a" || string(raw[:6]) == "GIF89a"):
+		return "image/gif"
+	case len(raw) >= 12 && string(raw[:4]) == "RIFF" && string(raw[8:12]) == "WEBP":
+		return "image/webp"
+	}
+	return ""
+}
+
+// readMarkdownImageFile reads a local markdown image source within
+// llm.MaxImageBytes; relative paths resolve against workDir and a leading
+// ~/ expands to the user home directory.
+func readMarkdownImageFile(workDir, path string) []byte {
+	path = strings.TrimSpace(path)
+	if path == "" {
+		return nil
+	}
+	if path == "~" || strings.HasPrefix(path, "~/") {
+		home, err := os.UserHomeDir()
+		if err != nil || home == "" {
+			return nil
+		}
+		path = filepath.Join(home, strings.TrimPrefix(path, "~"))
+	}
+	if !filepath.IsAbs(path) {
+		if workDir != "" {
+			path = filepath.Join(workDir, path)
+		} else if abs, err := filepath.Abs(path); err == nil {
+			path = abs
+		}
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > llm.MaxImageBytes {
+		return nil
+	}
+	raw, err := io.ReadAll(io.LimitReader(f, llm.MaxImageBytes+1))
+	if err != nil || len(raw) == 0 || len(raw) > llm.MaxImageBytes {
+		return nil
+	}
+	return raw
 }
 
 // annotateTranscriptImage fills the decoded geometry of an image attachment.

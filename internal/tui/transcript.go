@@ -483,7 +483,7 @@ func (s *session) sayMarkdown(text string) {
 
 func (s *session) renderMarkdownLines(text, group string) []string {
 	s.separateWelcome()
-	return s.renderMarkdownLinesWidth(text, group, s.markdownWidth())
+	return markdown.Render(text, s.markdownImageStyle(group, s.markdownWidth()))
 }
 
 // markdownWidth returns the conservative display width available to markdown
@@ -769,8 +769,14 @@ func (s *session) elementExpanded(el transcriptElement) bool {
 	return false
 }
 
-// elementViewRows produces the logical rows of one element.
+// elementViewRows produces the logical rows of one element; marker rows of
+// pre-rendered markdown images are resolved into inline image rows.
 func (s *session) elementViewRows(el transcriptElement, regular bool) []viewRow {
+	return s.applyMarkdownImageRows(s.elementViewRowsPlain(el, regular))
+}
+
+// elementViewRowsPlain produces the logical rows of one element.
+func (s *session) elementViewRowsPlain(el transcriptElement, regular bool) []viewRow {
 	switch el.Kind {
 	case entryUser:
 		rows := make([]viewRow, 0, len(el.Lines))
@@ -829,12 +835,12 @@ func assistantMessageRows(el transcriptElement, lines []string) []viewRow {
 // re-rendering persisted assistant markdown so display math can fall back to
 // raw source when the layout does not fit (D-148).
 func (s *session) elementViewRowsAt(el transcriptElement, regular bool, width int) []viewRow {
-	if el.Kind == entryUser && width > 0 && (hasTableCandidate(el.Markdown) || hasMermaidFence(el.Markdown)) {
+	if el.Kind == entryUser && width > 0 && (hasTableCandidate(el.Markdown) || hasMermaidFence(el.Markdown) || hasMarkdownImageLine(el.Markdown)) {
 		el.Lines = s.userPromptLines(el.Markdown, width)
 	}
 	if el.Kind == entryAssistant && strings.TrimSpace(el.Markdown) != "" && width > 0 {
-		lines := s.renderMarkdownLinesWidth(el.Markdown, el.Group, width)
-		return assistantMessageRows(el, lines)
+		lines := markdown.Render(el.Markdown, s.markdownImageStyle(el.Group, width))
+		return s.markdownImageRows(lines, viewRow{group: el.Group, role: rolePlain, kind: el.Kind, intermediate: el.Intermediate})
 	}
 	return s.elementViewRows(el, regular)
 }

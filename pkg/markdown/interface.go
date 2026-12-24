@@ -40,6 +40,13 @@ type Style struct {
 	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
 
+	// Image renders a markdown image line ![alt](src) that occupies the whole
+	// line (trimmed). It returns the output lines to emit verbatim (no
+	// styling, wrapping or prefixes); ok=false keeps the default text
+	// rendering as a link. Inline images inside a paragraph always render as
+	// links.
+	Image func(alt, src string) (lines []string, ok bool)
+
 	// Mermaid selects the fenced ```mermaid rendering mode: "off", "final" or
 	// "streaming" (empty means "streaming", the pi default). off keeps the
 	// text fallback, final renders closed blocks in completed text, and

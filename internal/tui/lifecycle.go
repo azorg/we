@@ -23,6 +23,15 @@ func (s *session) queryTerminalCapabilities() {
 			return
 		}
 	}
+	// Active Kitty graphics probe (D-234): terminals known from the
+	// environment matrix are skipped; an answering terminal (cterm, ...)
+	// enables Kitty graphics even when no environment variable names it.
+	probeKitty := s.imageProbeAllowed()
+	if probeKitty {
+		if err := s.writeRawOut(KittyGraphicsQuery()); err != nil {
+			return
+		}
+	}
 	if err := s.writeRawOut(TerminalCapabilitiesQuery()); err != nil {
 		return
 	}
@@ -43,6 +52,9 @@ func (s *session) queryTerminalCapabilities() {
 		}
 	}
 	pal, kitty := ParseTerminalCapabilities(buf.String())
+	if probeKitty && ParseKittyGraphicsReply(buf.String()) {
+		s.imageProbeKitty = true
+	}
 	textwidth.SetTerminalProfile(parseTerminalWidthProfile(buf.String()))
 	s.kittyKeys = kitty
 	s.modifyOtherKeys = !kitty
@@ -93,6 +105,21 @@ func (s *session) applyLatePaletteResponses(data string) {
 			}
 		}
 	}
+}
+
+// applyLateKittyGraphics handles a Kitty graphics query reply that arrives
+// after the startup capability window: enable inline images through the Kitty
+// protocol, ask for the cell geometry and rebuild the transcript so markdown
+// images appear without a restart.
+func (s *session) applyLateKittyGraphics(data string) {
+	if s.imageProbeKitty || !ParseKittyGraphicsReply(data) || !s.imageProbeAllowed() {
+		return
+	}
+	s.imageProbeKitty = true
+	_ = s.writeRawOut(imageCellSizeQuery())
+	s.invalidateTranscriptRender()
+	s.lastFrame = nil
+	s.lastImageBlocks = nil
 }
 
 // enableLateKeyProtocol switches on the Kitty keyboard protocol when terminal

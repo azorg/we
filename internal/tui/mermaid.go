@@ -42,18 +42,26 @@ func hasTableCandidate(text string) bool {
 
 // userPromptLines reserves two columns for the prompt prefix.
 func (s *session) userPromptLines(line string, width int) []string {
-	if !hasMermaidFence(line) && !hasTableCandidate(line) {
+	if !hasMermaidFence(line) && !hasTableCandidate(line) && !hasMarkdownImageLine(line) {
 		return []string{"You:", "> " + markdown.RenderInlineMath(sanitize(line), width)}
 	}
 	if width > 0 {
 		width = max(1, width-2)
 	}
-	style := s.markdownStyle("user", width)
+	style := s.markdownImageStyle("user", width)
 	rendered := markdown.Render(line, style)
 	out := []string{"You:"}
-	for i, row := range rendered {
-		if i == 0 {
+	first := true
+	for _, row := range rendered {
+		if _, _, ok := parseMarkdownImageMarker(row); ok {
+			// Image marker rows are emitted without the prompt prefix; the
+			// row resolution turns them into inline image rows (or labels).
+			out = append(out, row)
+			continue
+		}
+		if first {
 			out = append(out, "> "+row)
+			first = false
 		} else {
 			out = append(out, "  "+row)
 		}

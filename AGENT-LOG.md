@@ -2,6 +2,13 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-24 (AI-ассистент) <transcript-images> — изображения в транскрипте (D-234, план 0113)
+
+- `I-23`, `FEATURES.md` §2.14: inline-изображения в транскрипте — активная проба Kitty graphics (`ESC _G … a=q`), markdown-изображения `![alt](src)` (файл/`~/`/относительно WorkDir/`file://`/`data:`) и текстовая деградация на терминалах без графики/без OSC.
+- `pkg/markdown`: `Style.Image`, `IsImageLine`, inline-изображения как ссылки; `internal/tui`: `KittyGraphicsQuery`/`ParseKittyGraphicsReply`, `applyLateKittyGraphics`, поглощение APC-ответа, `resolveMarkdownImage`, маркерные строки и fallback `[image: <alt>]`.
+- `cterm/pkg/vt`: ответ на `CSI 16 t` (`CSI 6;h;wt`) по метрикам клетки виджета.
+- Тесты: `pkg/markdown/image_test.go`, `internal/tui/markdown_image_test.go`, `../cterm/pkg/vt/parser_test.go` (`Test_Parser_CellSizeQuery`). Обновлены `SPEC-T` §5.12а, `REQ-TUI-011/017`, cterm `REQ-IMG-003`, manual RU/EN, handbook.
+
 ## 2026-12-24 (AI-ассистент) <esc115> — Escape и метка прав
 
 - BUG 0115: передача отмены в обновление `idx` и поиск ссылок. Регресс на `aa5522a` воспроизведён, `go test -race ./internal/idx ./internal/tools -count=1` прошёл. Точное время нажатия в пользовательском журнале неизвестно.

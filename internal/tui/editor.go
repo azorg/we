@@ -1523,6 +1523,22 @@ func (s *session) handleRawEscape(ctx context.Context, fd uintptr, out *os.File)
 		}
 		s.applyLatePaletteResponses(string(buf))
 		return
+	case '_':
+		// APC reply (Kitty graphics query): consume through ST and apply so
+		// the reply never reaches the editor as text (D-234).
+		buf := []byte{'\x1b', '_'}
+		for i := 0; i < 4096; i++ {
+			cb, ok, err := readInputByte(s.rawReader, fd, inputReadTimeout)
+			if err != nil || !ok {
+				break
+			}
+			buf = append(buf, cb)
+			if cb == '\\' && len(buf) >= 2 && buf[len(buf)-2] == 0x1b {
+				break
+			}
+		}
+		s.applyLateKittyGraphics(string(buf))
+		return
 	case 27:
 		// Two back-to-back Escape bytes: process both presses so the
 		// doubleEscapeAction threshold sees them.

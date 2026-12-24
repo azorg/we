@@ -16,6 +16,8 @@ var (
 	listRe          = regexp.MustCompile(`^(\s*)([-*+]|\d+\.)\s+(.*)$`)
 	linkRe          = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
 	codeRe          = regexp.MustCompile("`([^`]+)`")
+	imageLineRe     = regexp.MustCompile(`^!\[([^\]]*)\]\(([^)]+)\)$`)
+	imageInlineRe   = regexp.MustCompile(`!\[([^\]]*)\]\(([^)]+)\)`)
 	boldRe          = regexp.MustCompile(`\*\*([^*]+)\*\*`)
 	strikeRe        = regexp.MustCompile(`~~([^~\n]+)~~`)
 	italicStarRe    = regexp.MustCompile(`\*([^*\n]+)\*`)
@@ -138,6 +140,14 @@ func Render(text string, style Style) []string {
 			emit(wrapStyled("│ "+inline(strings.TrimSpace(strings.TrimPrefix(trim, ">")), style), style.Muted, style))
 			continue
 		}
+		if style.Image != nil {
+			if m := imageLineRe.FindStringSubmatch(trim); m != nil {
+				if outLines, ok := style.Image(strings.TrimSpace(m[1]), strings.TrimSpace(m[2])); ok {
+					out = append(out, outLines...)
+					continue
+				}
+			}
+		}
 		if m := listRe.FindStringSubmatch(clean); m != nil {
 			indent := m[1]
 			bullet := "•"
@@ -156,6 +166,9 @@ func Render(text string, style Style) []string {
 }
 
 func inline(text string, style Style) string {
+	// Images that share a line with other text render as ordinary links: drop
+	// the leading "!" so the link rule below formats alt (src)/OSC 8.
+	text = imageInlineRe.ReplaceAllString(text, "[$1]($2)")
 	var codes []string
 	text = codeRe.ReplaceAllStringFunc(text, func(m string) string {
 		sub := codeRe.FindStringSubmatch(m)
@@ -396,6 +409,13 @@ func wrapStyled(text, sgr string, style Style) string {
 }
 
 // VisibleWidth returns the display width in terminal cells, excluding CSI and OSC.
+// IsImageLine reports whether a line is a standalone markdown image
+// ![alt](src) (optional surrounding spaces), the form Render hands to
+// Style.Image instead of formatting it as a link.
+func IsImageLine(line string) bool {
+	return imageLineRe.MatchString(strings.TrimSpace(line))
+}
+
 func VisibleWidth(s string) int { return textwidth.Width(s) }
 
 // Truncate limits a styled line to complete graphemes within the cell budget.

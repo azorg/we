@@ -70,6 +70,7 @@ type session struct {
 	modifyOtherKeys       bool
 	terminalPalette       TerminalPalette
 	imageCell             ImageCellSize
+	imageProbeKitty       bool
 	imageEscapes          map[imageEscapeKey]string
 	lastImageBlocks       []frameImageBlock
 	themeName             string
