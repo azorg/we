@@ -1,1 +1,1 @@
-WORKING slash-history 2026-12-24T20:04:09Z BUG 0129 slash command history navigation
+DONE stream-usage 2026-12-24T20:41:37Z BUG 0130 streaming usage fixed: stream_options.include_usage in OpenAI streaming request
