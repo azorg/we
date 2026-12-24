@@ -780,7 +780,7 @@ type OpenAIClient struct {
 ```
 
 <a name="OpenAIClient.Messages"></a>
-### func (*OpenAIClient) [Messages](<openai.go#L123-L184>)
+### func (*OpenAIClient) [Messages](<openai.go#L133-L194>)
 
 Messages sends an OpenAI chat completions request and decodes the response.
 
@@ -789,7 +789,7 @@ func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, er
 ```
 
 <a name="OpenAIClient.MessagesStream"></a>
-### func (*OpenAIClient) [MessagesStream](<openai.go#L373-L574>)
+### func (*OpenAIClient) [MessagesStream](<openai.go#L383-L585>)
 
 MessagesStream sends a streaming OpenAI chat completions request and
 invokes onDelta for incremental text/thinking updates.
@@ -799,7 +799,7 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 ```
 
 <a name="OpenAIClient.Send"></a>
-### func (*OpenAIClient) [Send](<openai.go#L111-L120>)
+### func (*OpenAIClient) [Send](<openai.go#L121-L130>)
 
 Send sends one user prompt to the provider.
 

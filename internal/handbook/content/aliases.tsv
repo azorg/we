@@ -10,6 +10,7 @@ ru	tool call	вызов инструмента
 ru	trust	доверие проекту
 ru	we doctor	диагностика
 ru	we idx	индекс рабочего пространства
+ru	zero-trust рамка	zero-trust
 ru	билд	сборка
 ru	бинарник	исполняемый файл
 ru	бинарь	исполняемый файл
@@ -52,6 +53,7 @@ en	tool call	tool call
 en	trust	project trust
 en	we doctor	doctor
 en	we idx	workspace index
+en	zero-trust рамка	нулевое доверие
 en	билд	build
 en	бинарник	executable file
 en	бинарь	executable file

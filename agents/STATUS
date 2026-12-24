@@ -1,1 +1,1 @@
-DONE audit-0081 2026-12-24T18:29:54Z BUG 0128: queryTerminalCapabilities preserves user input; tests+SPEC+BUG doc; snapshot gates PASS
+WORKING slash-history 2026-12-24T20:04:09Z BUG 0129 slash command history navigation

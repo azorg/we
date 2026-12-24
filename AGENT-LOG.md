@@ -10,6 +10,22 @@
 - Регресс: `internal/tui/input_history_split_test.go` (`TestEditorHistorySplitsCommandsAndPrompts`, `TestEditorHistoryNeverMixesStreams`, `TestEditorHistorySlashCommandMenuBoundary`, `TestEditorHistorySlashCursorAndDown`), `internal/cliui/split_history_test.go` (`TestSplitHistoryNextForUsesCurrentLineKind`, `TestLineEditorSlashDownDoesNotAdvancePromptHistory`); FAIL до / PASS после (`build/bugs/0129/repro-{before,after}.log`); tmux `UI-064` обновлён (один `Up` на `/` при открытом меню, `Down` → `/`, `Up` → `/pwd`) — PASS (`build/bugs/0129/UI-064.txt`).
 - Документы: `doc/ai/bugs/0129.slash-command-history-direct-navigation.md`, `REQ-TUI-012`/`SPEC-T` §2.1.4, `TRACE-MAP`/`TRACE`, `doc/ai/qa/TUI-CHECKS.tsv` (`UI-064`), manual RU/EN, `.agents/skills/we-tui-testing/SKILL.md`; push не выполнялся (`D-07`).
 
+## 2026-12-24 (AI-ассистент) <bug0130-streaming-usage> — стриминговый запрос OpenAI получает usage (`↑0 ↓0` в футере)
+
+- Дефект: [BUG 0130](doc/ai/bugs/0130.streaming-usage-zero-tokens.md) ИСПРАВЛЕН по вопросу Автора по скриншоту `doc/screenshots/07.we-local-llm-draw-dog.png` («А почему принято/отправлено токенов по нулям? BUG?»).
+- Причина: `internal/llm/openai.go` (`MessagesStream`) слал `stream: true` без `stream_options: {"include_usage": true}`; vLLM (`bigpc-q4/qwen4-35b-a3b`) отдаёт usage в стриме только по запросу (подтверждено curl: без опции чанка `usage` нет, с опцией — `prompt_tokens`/`completion_tokens` есть) → `Response.Usage` пуст → `↑0 ↓0`, стоимость 0, контекст `~`-оценка.
+- Исправление: `openAIStreamOptions{IncludeUsage}` и поле `StreamOptions` в `openAIRequest`; в `MessagesStream` — `StreamOptions: &openAIStreamOptions{IncludeUsage: true}`.
+- Регресс: `internal/llm/stream_test.go::TestOpenAIMessagesStreamRequestsUsage` — mock-сервер отдаёт usage только при `include_usage`; FAIL до / PASS после (`build/bugs/0130/repro-*.log`); `go test ./internal/llm ./internal/core -count=1` PASS; `go vet ./internal/llm/...`, `make blanklines-check` PASS; push не выполнялся (`D-07`).
+
+## 2026-12-24 (AI-ассистент) <zero-trust> — zero-trust и сверка стандартов `ai-rnd` (`D-246`, план 0114)
+
+- Основание: запрос Автора: проверить, все ли стандарты разработки `ai-rnd` внедрены в `we`, в частности zero-trust, и актуальность `doc/SECURITY.md`.
+- Сверка: `doc/SECURITY.md` до правки был актуален («zero-trust применяется частично, рамка не закреплена»); в `we` отсутствовала явная рамка/матрица границ (`ai-rnd` REGULATION §6.9, урок `L-30`), не было `CODING-STANDARD` §14.7 и шаблона записи ревью (0017 W2). Частично внедрены AI-контроль (`SPEC-F`), `L-29`, `L-31`, `L-32`; не внедрены остатки — см. «Остаток».
+- Норматив: `SPEC-F` §1.1 (рамка и матрица девяти границ доверия), `REQ-SEC-058`, §3/§4/§6, `AC-SEC-07` (`SPEC-Q`), `SPEC-J`/`SPEC.md`/`SPEC-N`/`GLOSSARY`; `AGENTS.md` §0/§6; `CODING-STANDARD` §14.4c/§14.7; `checklists/secure-development.md` (Zero-trust, закрытие находки прошлого аудита); скилы `safe-go`/`security-audit` (рамка, точка использования, low-trust, структурированное решение, abuse-тесты/TOCTOU/fuzz, DoD); `templates/AGENT-REVIEW.md`; `scripts/secdev-check.py` (проверка токенов рамки/матрицы/abuse/ИИ-ревью).
+- Документы: `doc/SECURITY.md` §1.3/§3/§4/§6/§7 (zero-trust — внедрено, матрица границ), `doc/ai/audit/2026-12-internal-audit.md` §4a, план 0114, `D-246`, `TRACE-MAP`/`TRACE`, `EVIDENCE`, `doc/ai/STATE.md`; `doc/ai/index/*` обновлены.
+- Остаток (не внедрено, требует решения Автора): `NORM-MAP.tsv`/`norm-map-check`, `sbom.py`/SBOM, `checklists/agent-development.md`, реестр ИИ-инструментов (`SPEC-R` §8), AI-review-гейт/`known-regressions` (по применимости), скил `full-project-audit`.
+- Проверки: `make secdev-check`, `make trace-check`, `make glossary-check`, `make ai-docs-check`, `make scaffold-check`, `make check` PASS; push не выполнялся (`D-07`).
+
 ## 2026-12-24 (AI-ассистент) <ci-gha> — CI GitHub Actions для репозитория
 
 - Основание: указание Автора «давай соберем CI для github.com»; `D-245`, `doc/SPEC/SPEC-R-tools.md` §6.

@@ -15,8 +15,9 @@ not replace development.
 
 ## Preconditions
 
-- Read project SPEC-F (classes C-01..C-12, threat model, internal audit,
-  Go profile), SPEC-J section 4a/4b, defect/audit/debt registers.
+- Read project SPEC-F (assets, trust boundaries §1.1, classes
+  C-01..C-12, threat model, internal audit, Go profile), SPEC-J section
+  4a/4b, defect/audit/debt registers.
 - Sources, tests, build/CI config, gate reports and finding history
   (internal and external), exception registry are available.
 - Tools: `golangci-lint`, `gosec`/Semgrep, `gitleaks`, `govulncheck`,
@@ -26,9 +27,12 @@ not replace development.
 
 ## Procedure
 
-1. **Audit frame:** assets, trust boundaries, attacker and failure
-   models, safety/security classes, applicable REQ/INV/AC; record it in
-   the report before checks. For each class define PASS/FAIL criteria.
+1. **Audit frame:** assets, trust boundaries (trusted/untrusted on each,
+   including IPC, configuration, file, env, cache, provider response),
+   attacker and failure models, safety/security classes, applicable
+   REQ/INV/AC; record it in the report before checks. For each class
+   define PASS/FAIL criteria. Zero-trust: trust is not inherited from a
+   zone/component/previous check; assume breach.
 2. **Requirement matrix:** class/REQ -> SPEC requirement -> code ->
    test/gate -> evidence (log/regression/protocol). An empty cell is a
    finding (no requirement, no check, no evidence).
@@ -47,6 +51,19 @@ not replace development.
    - C-12 resources/DoS/queues/timeouts/cleanup/load.
    Look not only for function presence but also for edge conditions,
    errors, platform assumptions and tests.
+3a. **Zero-trust by boundary (`SPEC-F` §1.1, `REQ-SEC-058`, REGULATION
+   §6.9):** for each boundary in the matrix, list crossings and verify:
+   the untrusted input, asset, refusal and attacker are named;
+   validation of type/length/range/format/permissions happens before
+   use; the check happens at the point of use (fd/fstat, parse-once, no
+   TOCTOU/reopen by path); a field from a less trusted source is
+   re-checked by the receiving side; parsed limits are applied, not
+   lost; no implicit authority and inherited environment; fail-closed
+   with a reason (unknown option — error); limits and blast-radius
+   isolation; boundary decisions are logged without secrets (library
+   returns a structured decision); no test/debug bypasses. Look for
+   inherited and cached trust, stale trust, "inside/local/private IPC"
+   as an argument, silent refusals/skips and source substitution.
 4. **Requirement validation:** each rule has (a) a step in the moment
    (skill/checklist/template), (b) a machine check or review criterion
    with evidence, (c) a negative/regression test (red before, green
@@ -104,9 +121,12 @@ not replace development.
 - [ ] Requirement matrix class/REQ -> code -> test/gate -> evidence
       filled; empty cells are findings with IDs.
 - [ ] All applicable C-01..C-12 and the Go profile checked.
+- [ ] Zero-trust checked for every boundary (`SPEC-F` §1.1):
+      point of use, low-trust re-check, fail-closed, minimum privilege,
+      abuse/TOCTOU/fuzz tests; no inherited/stale trust.
 - [ ] Repeats compared with history; repeated classes have a measure.
-- [ ] Classification control pass: unclassified=0 or explicitly
-      deferred; classification audit record updated.
+- [ ] Classification control pass repeated until zero gaps (or
+      explicitly deferred); classification audit record updated.
 - [ ] RG-01/RG-02 identified, marked and analyzed separately.
 - [ ] Gates/CI checked for actual execution and fake PASS.
 - [ ] Findings have ID, severity, class, root cause, measure,

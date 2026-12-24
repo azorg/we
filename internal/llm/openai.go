@@ -84,12 +84,22 @@ type openAIImageURL struct {
 }
 
 type openAIRequest struct {
-	Model           string          `json:"model"`
-	Messages        []openAIMessage `json:"messages"`
-	Tools           []openAITool    `json:"tools,omitempty"`
-	MaxTokens       int             `json:"max_tokens,omitempty"`
-	Stream          bool            `json:"stream,omitempty"`
-	ReasoningEffort string          `json:"reasoning_effort,omitempty"`
+	Model     string          `json:"model"`
+	Messages  []openAIMessage `json:"messages"`
+	Tools     []openAITool    `json:"tools,omitempty"`
+	MaxTokens int             `json:"max_tokens,omitempty"`
+	Stream    bool            `json:"stream,omitempty"`
+
+	// StreamOptions asks OpenAI-compatible servers to include a usage chunk
+	// in streamed responses; vLLM omits usage unless include_usage is set.
+	StreamOptions *openAIStreamOptions `json:"stream_options,omitempty"`
+
+	ReasoningEffort string `json:"reasoning_effort,omitempty"`
+}
+
+// openAIStreamOptions controls optional streaming behavior of the provider.
+type openAIStreamOptions struct {
+	IncludeUsage bool `json:"include_usage"`
 }
 
 type openAIResponse struct {
@@ -388,6 +398,7 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		Messages:        convertOpenAIMessages(req.System, req.Messages),
 		Tools:           convertOpenAITools(req.Tools),
 		Stream:          true,
+		StreamOptions:   &openAIStreamOptions{IncludeUsage: true},
 		ReasoningEffort: openAIReasoningEffort(req.Thinking),
 	}
 	body, err := json.Marshal(wire)
