@@ -9649,3 +9649,9 @@
 - Документы: `doc/ai/bugs/0119.footer-ctx-auto-compaction-reset.md`, протокол `doc/ai/qa/0089.footer-ctx-auto-compaction.md`, `D-236`, `REQ-TUI-029`/`SPEC-T` §2.1.6/§5.7, `TRACE`/`EVIDENCE`, `TUI-CHECKS` UI-070, `manual.{ru,en}.md`, `doc/handbook/{ru,en}/{08-sessions,92-reference-tui}.md`, README `internal/core`/`internal/tui`, `doc/ai/index`.
 - Тесты: `TestAgentCompactionEmitsEvent`, `TestAgentOverflowCompactionEmitsEvent` (`internal/core`); `TestFooterCtxResetsOnAutoCompaction`, `TestFooterCtxCompactedTurnWithoutUsageFallsBackToEstimate` (`internal/tui/footer_ctx_live_test.go`); `TestSubagentObservationFooterCtxLiveAndFinal` (`internal/tui/subagent_ctx_test.go`). До фикса FAIL `build/bugs/0119/repro-before.log` (`1094.5%/128K` вместо `~5.8%/128K`), после PASS `build/bugs/0119/repro-after.log`.
 - Проверки: `go test ./internal/core ./internal/tui -count=1` PASS; `make check` — см. итог сессии.
+
+## 2026-12-24 (AI-ассистент) — §17: компактное усиление через скил и hook
+
+- Аудит всего кода: `make blanklines-check` PASS (908 Go-файлов), `make lua-readme-check` PASS, ручной проход 34 `.lua` (включая `_test.lua` и `e2e/testdata`) — 0 нарушений §17; правки кода не требовались.
+- Без новой нагрузки на модель: `.agents/skills/safe-go/SKILL.md` (ссылка §17, `make blanklines-check` в DoD), `.githooks/pre-commit` (автопроверка `tools/blanklines`), `scripts/install-hooks.sh`.
+- Проверки: `make blanklines-check`, `make lua-readme-check`, `make scripts-check`, `make secdev-check`, `sh -n .githooks/pre-commit`, `make index-check`.

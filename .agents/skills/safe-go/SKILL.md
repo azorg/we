@@ -16,7 +16,7 @@ For auditing finished code use `../security-audit/SKILL.md`.
 
 - Read the project norms: `doc/SPEC/SPEC-F-security.md` (classes
   C-01..C-12, Go profile), `checklists/secure-development.md`,
-  `doc/CODING-STANDARD.md`, `AGENTS.md` and the project SPEC.
+  `doc/CODING-STANDARD.md` (§17 blank lines), `AGENTS.md` and the project SPEC.
 - Know classes C-01..C-12 and the safety/security distinction.
 - Tools: Go from `go.mod`, `gofmt`/`go vet`, `golangci-lint`, `gosec`
   (if installed), `gitleaks`, `govulncheck`, `go test`/`-race`/`-fuzz`,
@@ -109,7 +109,7 @@ For auditing finished code use `../security-audit/SKILL.md`.
       BEFORE/AFTER; class-sweep done.
 - [ ] `gofmt`/`go vet`/`golangci-lint`/`gosec`/`govulncheck`/`gitleaks`
       or `make sast-gate`/`make safe-go-scan` PASS or justified `SKIP` in
-      CI.
+      CI; `make blanklines-check` PASS (CODING-STANDARD §17).
 - [ ] Class/CWE, root cause, class measure and evidence recorded.
 
 ## References
