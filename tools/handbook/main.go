@@ -324,7 +324,7 @@ func renderTUI(lang string) genTopic {
 		{"tx:<bytes> rx:<bytes>", "объём переданных/принятых байт", "transferred/received bytes"},
 		{"<mode>", "режим прав (chat/ask/accept/full-access)", "permission mode (chat/ask/accept/full-access)"},
 		{"think:<level>", "уровень thinking (off..max)", "thinking level (off..max)"},
-		{"rules:<N>", "число активных правил прав", "number of active permission rules"},
+		{"perm:<N>", "число активных правил прав", "number of active permission rules"},
 		{"sub:<running>/<total>", "субагенты текущего хода", "subagents of the current turn"},
 		{"Working / Retrying / tok/s", "индикатор работы, повтора и скорости вывода", "working/retry indicator and output speed"},
 		{"↓ Jump to latest message · Ctrl+End", "подсказка перехода к последнему сообщению", "jump-to-latest hint"},

@@ -1173,7 +1173,7 @@ The second line while working is the spinner + `Working`/`Retrying`, optional
 `tok/s`, then `↑<in> ↓<out> tx:<..> rx:<..>` (cumulative session counters) and `[Esc abort]`; in input mode
 it is `sess:`, `↑<in>`, `↓<out>`, optional `tx:`/`rx:` for traffic,
 the cost value with a tariff, then `<mode>` (canonical `chat`, `ask`,
-`accept-edits`, `full-access`, without a `mode:` label), `think:`, `rules:`.
+`accept-edits`, `full-access`, without a `mode:` label), `think:`, `perm:`.
 Fields are separated by one space. The compact footer is
 one line: while working `Working`/`Retrying` + `tok/s` + `↑<in> ↓<out>`
 (no path/model/cost), in input mode shortened path and model (without
@@ -1227,7 +1227,7 @@ plain/`NO_COLOR` mode values remain readable without color.
 - `<mode>` — canonical `chat`, `ask`, `accept-edits`, `full-access` without a
   `mode:` label; colored by mode;
 - `think:<level>` — thinking level (`muted` for empty/`off`);
-- `rules:<N>` — active permission rules count (`success` at 0, `warning` at
+- `perm:<N>` — active permission rules count (`success` at 0, `warning` at
   >0);
 - `sub:<N>` — when active subagents exist for the current turn and the field
   fits.
@@ -1420,7 +1420,7 @@ The startup greeting consists of five blocks separated by blank lines:
 `none` (no file contents or secrets); `quiet-startup: false|true|header`
 hides the greeting (`header` keeps only the version line). The two bottom
 footer lines show directory/branch/model and
-session/context/`↑`/`↓`/`tx:`/`rx:`/cost/mode/thinking/rules (mode/theme live in
+session/context/`↑`/`↓`/`tx:`/`rx:`/cost/mode/thinking/perm (mode/theme live in
 `/config permission-mode`/`/config theme`, bindings in `/keys list`); footer values are colored with the active
 theme's semantic colors, and the editor rules use the contrast `rule`
 color.

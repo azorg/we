@@ -291,7 +291,7 @@ func (s *session) byteUsageSegments(u core.Usage) []footerSegment {
 // fullFooterLines builds the two-line 80x24+ footer with semantic colors from
 // the active theme (labels muted, values highlighted; status-specific colors).
 // Self-describing values are shown without labels: path (branch), model,
-// context, and cost; sess:/think:/rules:/sub: and byte labels remain
+// context, and cost; sess:/think:/perm:/sub: and byte labels remain
 // explicit; input/output tokens use pi-style arrows (↑ input, ↓ output).
 func (s *session) fullFooterLines(cols int) []string {
 	s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
@@ -394,7 +394,7 @@ func (s *session) fullFooterLines(cols int) []string {
 		segs = append(segs,
 			footerSegment{" ", s.theme.Muted}, footerSegment{string(s.mode), s.footerModeFG()},
 			footerSegment{" think:", s.theme.Muted}, footerSegment{s.thinking, s.footerThinkingFG()},
-			footerSegment{" rules:", s.theme.Muted}, footerSegment{fmt.Sprintf("%d", rules), rulesFG},
+			footerSegment{" perm:", s.theme.Muted}, footerSegment{fmt.Sprintf("%d", rules), rulesFG},
 		)
 		total := s.activeSubagentCount()
 		if total > 0 {

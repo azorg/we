@@ -39,7 +39,7 @@ offers the same actions as the CLI (`/config`, `/models`, `/mcp`,
 Full footer (80x24+), line 1: `<path> [(<branch>)] <model|not configured>
 <used>%/<total> [<cost>] [<policy>/<source>]`; line 2: `sess:<id>
 ↑<in> ↓<out> [tx:<bytes> rx:<bytes>] [<cost>] <mode> think:<level>
-rules:<N> [sub:<running>/<total>]`. While working it adds `Working/Retrying`,
+perm:<N> [sub:<running>/<total>]`. While working it adds `Working/Retrying`,
 `tok/s` and `[Esc abort]`. The branch appears in brackets only inside a git
 repository; the home directory is shortened to `~`. The compact footer drops
 fields by terminal width. Full field list: `reference-tui`.

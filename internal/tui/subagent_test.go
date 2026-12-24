@@ -84,8 +84,8 @@ func TestFooterSubagentBadgeBusyInputAndFit(t *testing.T) {
 
 	s.busy = false
 	lines = s.fullFooterLines(200)
-	if !strings.Contains(lines[1], "rules:0 sub:2") {
-		t.Errorf("input footer badge missing after rules: %q", lines[1])
+	if !strings.Contains(lines[1], "perm:0 sub:2") {
+		t.Errorf("input footer badge missing after perm: %q", lines[1])
 	}
 	if strings.Contains(strings.Join(lines, "\n"), "sub:2/2") {
 		t.Errorf("input footer must show total only: %q", lines)
@@ -323,7 +323,7 @@ func TestMetricOrderUniformAcrossFootersAndPicker(t *testing.T) {
 	s.busy = false
 	s.usage = core.Usage{InputTokens: 1234, OutputTokens: 567, RequestBytes: 2048, ResponseBytes: 1024}
 	inputFull := s.fullFooterLines(240)[1]
-	assertOrder("main input full", inputFull, []string{"↑1.2K", "↓567", "tx:", "rx:", "chat", "think:", "rules:"})
+	assertOrder("main input full", inputFull, []string{"↑1.2K", "↓567", "tx:", "rx:", "chat", "think:", "perm:"})
 	if strings.Contains(inputFull, "mode:") || strings.Contains(inputFull, "cost:") {
 		t.Fatalf("main input footer still uses removed labels: %q", inputFull)
 	}

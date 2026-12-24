@@ -197,7 +197,7 @@ tags: [tui, команды, клавиши, футер, reference]
 - `tx:<bytes> rx:<bytes>` — transferred/received bytes
 - `<mode>` — permission mode (chat/ask/accept/full-access)
 - `think:<level>` — thinking level (off..max)
-- `rules:<N>` — number of active permission rules
+- `perm:<N>` — number of active permission rules
 - `sub:<running>/<total>` — subagents of the current turn
 - `Working / Retrying / tok/s` — working/retry indicator and output speed
 - `↓ Jump to latest message · Ctrl+End` — jump-to-latest hint

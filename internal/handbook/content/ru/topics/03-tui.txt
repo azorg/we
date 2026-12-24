@@ -39,7 +39,7 @@ scrollback. В TUI те же действия, что в CLI (`/config`, `/model
 Полный футер (80x24+), строка 1: `<путь> [(ветка)] <модель|not configured>
 <used>%/<total> [<стоимость>] [<policy>/<source>]`; строка 2: `sess:<id>
 ↑<in> ↓<out> [tx:<bytes> rx:<bytes>] [<стоимость>] <mode> think:<level>
-rules:<N> [sub:<running>/<total>]`. В работе добавляются `Working/Retrying`,
+perm:<N> [sub:<running>/<total>]`. В работе добавляются `Working/Retrying`,
 `tok/s` и `[Esc abort]`. Ветка в скобках выводится только в
 git-репозитории; домашний каталог сокращается до `~`. Компактный футер
 сжимает поля по ширине терминала. Полный перечень полей — `reference-tui`.

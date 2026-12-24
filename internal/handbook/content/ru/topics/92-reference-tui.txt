@@ -197,7 +197,7 @@ tags: [tui, команды, клавиши, футер, reference]
 - `tx:<bytes> rx:<bytes>` — объём переданных/принятых байт
 - `<mode>` — режим прав (chat/ask/accept/full-access)
 - `think:<level>` — уровень thinking (off..max)
-- `rules:<N>` — число активных правил прав
+- `perm:<N>` — число активных правил прав
 - `sub:<running>/<total>` — субагенты текущего хода
 - `Working / Retrying / tok/s` — индикатор работы, повтора и скорости вывода
 - `↓ Jump to latest message · Ctrl+End` — подсказка перехода к последнему сообщению
