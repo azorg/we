@@ -142,7 +142,7 @@ jobs:
             libglib2.0-0 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b \
             libfontconfig1 libcairo2 libgdk-pixbuf-2.0-0
           python3 -m venv "$RUNNER_TEMP/venv-docs"
-          "$RUNNER_TEMP/venv-docs/bin/pip" install --disable-pip-version-check weasyprint==62.3 pyphen==0.16.0
+          "$RUNNER_TEMP/venv-docs/bin/pip" install --disable-pip-version-check weasyprint==62.3 pydyf==0.11.0 pyphen==0.16.0
           "$RUNNER_TEMP/venv-docs/bin/python" -c 'import weasyprint'
       - name: Build release documents
         run: PATH="$RUNNER_TEMP/venv-docs/bin:$PATH" make docs
