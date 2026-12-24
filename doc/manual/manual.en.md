@@ -1114,8 +1114,11 @@ canonical path. An alias for the same directory updates the footer without
 reloading the workspace. Without a TTY, line
 mode is used; with a TTY stdin the line/regular editor supports cursor
 editing, history (Up/Down; two independent histories — LLM/agent prompts
-and `/` commands — selected by the current input: a `/` prefix browses
-commands, anything else browses prompts), TAB completion of
+and `/` commands — selected by the current input: a `/` line browses
+commands directly on Up/Down at the first/last visual row, including Up on
+the first command-name menu item, anything else browses prompts; Down
+follows the current line kind without mixing streams; argument menus and
+Tab/Shift+Tab/PageUp/PageDown keep menu selection), TAB completion of
 commands/arguments/`@` paths and Ctrl+C cancellation. The TUI language (`ui.lang`, default `en`;
 `auto` detects `WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`) is set with
 `/config ui.lang <auto|ru|en>` or

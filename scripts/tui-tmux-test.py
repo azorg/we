@@ -4447,15 +4447,44 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("wehist64", key="C-u")
             tmux.send("wehist64", key="C-k")
             tmux.send("wehist64", text="/")
-            tmux.send("wehist64", key="Escape")
-            time.sleep(0.2)
-            # First Up moves the cursor to the line start, second recalls /pwd.
+            tmux.wait_until(
+                "wehist64",
+                lambda ls: any("(1/" in l for l in ls),
+                3,
+                "slash command menu before history recall",
+            )
+            # The command-name menu is open; one Up on its first item recalls
+            # the newest command directly (no Esc, no cursor-start step).
             tmux.send("wehist64", key="Up")
+            lines = tmux.wait_until(
+                "wehist64",
+                lambda ls: any(l.strip() == "/pwd" for l in ls),
+                3,
+                "command history direct recall",
+            )
+            check(not any("(1/" in l for l in lines),
+                  "command history recall must close the completion menu")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-064 layout wider than 80")
+            tmux.send("wehist64", key="Down")
+            tmux.wait_until(
+                "wehist64",
+                lambda ls: any(l.strip() == "/" for l in ls)
+                and not any(l.strip() == "/pwd" for l in ls),
+                3,
+                "command history draft restored",
+            )
             tmux.send("wehist64", key="Up")
-            lines = tmux.wait_until("wehist64", lambda ls: any(l.strip() == "/pwd" for l in ls), 3, "command history recall")
+            lines = tmux.wait_until(
+                "wehist64",
+                lambda ls: any(l.strip() == "/pwd" for l in ls),
+                3,
+                "command history recall again",
+            )
             check(all(visible_len(l) <= 80 for l in lines), "UI-064 layout wider than 80")
             save_artifact("UI-064", "wehist64")
-            return "Up recalls prompt history only; slash stream recalls /pwd without mixing; layout <=80"
+            return ("Up recalls prompt history only; one Up on a slash command line recalls /pwd directly "
+                    "from command history even with the command menu open, Down restores the slash draft "
+                    "without mixing prompt history; layout <=80")
         finally:
             mock.close()
             if tmux.has_session("wehist64"):

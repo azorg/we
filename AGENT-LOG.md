@@ -2,6 +2,14 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-24 (AI-ассистент) <bug0129-slash-history> — BUG 0129: `/`-строка листает историю команд по `Up/Down` напрямую
+
+- Основание: сообщение Автора 2026-12-24: «если первый символ строки /, то мы должны по стрелке вверх/вниз листать историю ввода команд, а не запросов к агенту/LLM. Мы кажется это делали. Но НЕ ДОДЕЛАЛИ».
+- Первопричина: в TUI открытое меню имён команд перехватывало `Up/Down` до `moveUp/moveDown` (первый `Up` на первом элементе — no-op, нужен был `Esc` + 2×`Up`); `moveUp` на строке `/` с курсором в конце сначала переводил курсор в начало строки, `moveDown` без browsing не листал; `historyNext` не сбрасывал другую ветвь; `setHistoryBuffer` не останавливал `completionCycle`; в line-режиме `SplitHistory.Next` игнорировал текущую строку, поэтому `Down` после browsing запросов на строке `/` возвращал черновик запросов и стирал `/`.
+- Исправление: `completionAtCommandName` + `Up` на первом элементе меню имён команд запускает `historyPrevious` (меню закрывается); `moveUp/moveDown` для `IsCommandLine` листают команды сразу на краевой визуальной строке; `historyNext` сбрасывает другую ветвь; `setHistoryBuffer` вызывает `stopCompletionCycle`; `SplitHistory.NextFor(current)` и вызов из `lineEditor` для `Down`; меню аргументов и `Down`/`Tab`/`Shift+Tab`/`PageUp`/`PageDown` сохраняют выбор.
+- Регресс: `internal/tui/input_history_split_test.go` (`TestEditorHistorySplitsCommandsAndPrompts`, `TestEditorHistoryNeverMixesStreams`, `TestEditorHistorySlashCommandMenuBoundary`, `TestEditorHistorySlashCursorAndDown`), `internal/cliui/split_history_test.go` (`TestSplitHistoryNextForUsesCurrentLineKind`, `TestLineEditorSlashDownDoesNotAdvancePromptHistory`); FAIL до / PASS после (`build/bugs/0129/repro-{before,after}.log`); tmux `UI-064` обновлён (один `Up` на `/` при открытом меню, `Down` → `/`, `Up` → `/pwd`) — PASS (`build/bugs/0129/UI-064.txt`).
+- Документы: `doc/ai/bugs/0129.slash-command-history-direct-navigation.md`, `REQ-TUI-012`/`SPEC-T` §2.1.4, `TRACE-MAP`/`TRACE`, `doc/ai/qa/TUI-CHECKS.tsv` (`UI-064`), manual RU/EN, `.agents/skills/we-tui-testing/SKILL.md`; push не выполнялся (`D-07`).
+
 ## 2026-12-24 (AI-ассистент) <ci-gha> — CI GitHub Actions для репозитория
 
 - Основание: указание Автора «давай соберем CI для github.com»; `D-245`, `doc/SPEC/SPEC-R-tools.md` §6.

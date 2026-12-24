@@ -185,7 +185,12 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   — `UI-069`, `TestCtrlEnterInsertsNewline`,
   `TestBackslashEnterContinuesLine`;
   история ввода разделена на ветви prompt/`/`-команд, лимит 100 на ветвь
-  (`UI-064`, `TestEditorHistoryLimit`); окно прокрутки редактора с
+  (`UI-064`, `TestEditorHistoryLimit`); `/`-строка листает историю команд
+  сразу по `Up/Down` (включая `Up` на первом элементе меню имён команд),
+  `Down` по текущему виду строки без смешения ветвей, меню аргументов
+  сохраняет выбор (`TestEditorHistorySlashCommandMenuBoundary`,
+  `TestEditorHistorySlashCursorAndDown`, `TestSplitHistoryNextForUsesCurrentLineKind`,
+  `TestLineEditorSlashDownDoesNotAdvancePromptHistory`); окно прокрутки редактора с
   завершающим `\n` (`UI-065`), ответы модальных мастеров не пишутся в
   историю (`UI-066`); перенос word-aware и ширина `cols-1` (79 на 80
   колонках, как pi) — `UI-067`, `TestEditorVisualRowsWordWrap`.

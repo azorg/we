@@ -649,6 +649,22 @@ func (s *session) inputHistoryDisabled() bool {
 	return s.ui != nil && s.ui.hasDialog()
 }
 
+// completionAtCommandName reports whether the cursor is inside the first
+// slash command token of a line, where the live menu offers command names.
+func (s *session) completionAtCommandName() bool {
+	cursor := s.cursor
+	if cursor < 0 {
+		cursor = 0
+	}
+	if cursor > len(s.editBuffer) {
+		cursor = len(s.editBuffer)
+	}
+	before := string(s.editBuffer[:cursor])
+	lineStart := strings.LastIndex(before, "\n") + 1
+	line := strings.TrimLeft(before[lineStart:], " \t")
+	return strings.HasPrefix(line, "/") && !strings.ContainsAny(line, " \t")
+}
+
 // historyStream returns the history entries, cursor and draft of the stream
 // selected by the editor content: slash commands (first non-space rune "/")
 // have their own history, all other lines share the LLM/agent prompt history.
@@ -676,6 +692,7 @@ func (s *session) historyBrowsing() bool {
 // and keeps the live completion menu closed so repeated Up/Down keep browsing
 // the history instead of moving the menu selection.
 func (s *session) setHistoryBuffer(text string) {
+	s.stopCompletionCycle()
 	s.editBuffer = []rune(text)
 	s.cursor = len(s.editBuffer)
 	s.completionKey = fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer))
@@ -716,7 +733,13 @@ func (s *session) historyNext() {
 	if s.inputHistoryDisabled() {
 		return
 	}
-	entries, idx, draft := s.historyStream(string(s.editBuffer))
+	text := string(s.editBuffer)
+	entries, idx, draft := s.historyStream(text)
+	if cliui.IsCommandLine(text) {
+		resetHistoryStream(&s.hist, &s.histIdx, &s.draft)
+	} else {
+		resetHistoryStream(&s.cmdHist, &s.cmdHistIdx, &s.cmdDraft)
+	}
 	if *idx < len(*entries)-1 {
 		*idx++
 		s.setHistoryBuffer((*entries)[*idx])
@@ -735,9 +758,14 @@ func (s *session) moveUp() {
 		s.moveToVisualRow(rows, row, col, row-1)
 		return
 	}
-	// First visual line: browse history when the cursor has no column left to
-	// move to (or history browsing is active), otherwise jump to the start of
-	// the logical line, as pi does.
+	// First visual line: slash commands browse the command history directly,
+	// regardless of the cursor column and an open command-name menu, so Up/Down
+	// never require a preliminary move to the line start. Other prompts keep
+	// the pi-style line-start step before browsing history.
+	if cliui.IsCommandLine(string(s.editBuffer)) {
+		s.historyPrevious()
+		return
+	}
 	if col == 0 || s.historyBrowsing() {
 		s.historyPrevious()
 		return
@@ -754,7 +782,7 @@ func (s *session) moveDown() {
 		s.moveToVisualRow(rows, row, col, row+1)
 		return
 	}
-	if s.historyBrowsing() {
+	if cliui.IsCommandLine(string(s.editBuffer)) || s.historyBrowsing() {
 		s.historyNext()
 		return
 	}
@@ -1163,6 +1191,11 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 				return
 			}
 		case "up":
+			if s.completionIdx == 0 && s.completionAtCommandName() &&
+				!s.inputHistoryDisabled() && len(s.cmdHist) > 0 {
+				s.historyPrevious()
+				return
+			}
 			if s.completionIdx > 0 {
 				s.completionIdx--
 			}

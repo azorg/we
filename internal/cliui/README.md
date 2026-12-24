@@ -46,6 +46,7 @@ standard library is used so the static binary stays self-contained.
   - [func (*SplitHistory) Add](#SplitHistory.Add)
   - [func (*SplitHistory) Command](#SplitHistory.Command)
   - [func (*SplitHistory) Next](#SplitHistory.Next)
+  - [func (*SplitHistory) NextFor](#SplitHistory.NextFor)
   - [func (*SplitHistory) Prev](#SplitHistory.Prev)
   - [func (*SplitHistory) Prompt](#SplitHistory.Prompt)
   - [func (*SplitHistory) Reset](#SplitHistory.Reset)
@@ -126,7 +127,7 @@ func ReadByteTimeout(in *bufio.Reader, fd uintptr, timeout time.Duration) (byte,
 ```
 
 <a name="ReadInteractiveLine"></a>
-## func [ReadInteractiveLine](<lineedit.go#L276-L338>)
+## func [ReadInteractiveLine](<lineedit.go#L285-L347>)
 
 ReadInteractiveLine reads one line using a raw terminal line editor with
 cursor movement, history, TAB completion and Ctrl+C cancellation. On
@@ -368,6 +369,17 @@ Next returns the next entry of the stream being browsed, if any.
 func (h *SplitHistory) Next() (string, bool)
 ```
 
+<a name="SplitHistory.NextFor"></a>
+### func (*SplitHistory) [NextFor](<history.go#L195-L209>)
+
+NextFor returns the next entry of the stream selected by current, resetting
+browsing in the other stream so a slash line never advances prompt history
+and a prompt line never advances command history.
+
+```go
+func (h *SplitHistory) NextFor(current string) (string, bool)
+```
+
 <a name="SplitHistory.Prev"></a>
 ### func (*SplitHistory) [Prev](<history.go#L169-L182>)
 
@@ -387,7 +399,7 @@ func (h *SplitHistory) Prompt() *History
 ```
 
 <a name="SplitHistory.Reset"></a>
-### func (*SplitHistory) [Reset](<history.go#L193-L200>)
+### func (*SplitHistory) [Reset](<history.go#L212-L219>)
 
 Reset leaves history browsing in both streams.
 

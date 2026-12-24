@@ -239,7 +239,16 @@ func (e *lineEditor) handleKey(key string) (line string, submit bool, err error)
 		return "", false, nil
 	case "down":
 		if e.history != nil {
-			if next, ok := e.history.Next(); ok {
+			var next string
+			var ok bool
+			if nextFor, hasNextFor := e.history.(interface {
+				NextFor(string) (string, bool)
+			}); hasNextFor {
+				next, ok = nextFor.NextFor(string(e.buf))
+			} else {
+				next, ok = e.history.Next()
+			}
+			if ok {
 				e.setLine(next)
 			}
 		}

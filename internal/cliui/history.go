@@ -189,6 +189,25 @@ func (h *SplitHistory) Next() (string, bool) {
 	return h.active.Next()
 }
 
+// NextFor returns the next entry of the stream selected by current, resetting
+// browsing in the other stream so a slash line never advances prompt history
+// and a prompt line never advances command history.
+func (h *SplitHistory) NextFor(current string) (string, bool) {
+	if h == nil {
+		return "", false
+	}
+	target, other := h.prompt, h.command
+	if IsCommandLine(current) {
+		target, other = h.command, h.prompt
+	}
+	if h.active != nil && h.active != target {
+		h.active.Reset()
+	}
+	other.Reset()
+	h.active = target
+	return target.Next()
+}
+
 // Reset leaves history browsing in both streams.
 func (h *SplitHistory) Reset() {
 	if h == nil {
