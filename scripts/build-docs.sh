@@ -451,6 +451,7 @@ if [ ${#FAILED[@]} -gt 0 ]; then
     warn "failed: ${FAILED[*]}"
     if [ -f "$WORK/pandoc.log" ]; then tail -n 20 "$WORK/pandoc.log" >&2; fi
     if [ -f "$WORK/soffice.log" ]; then tail -n 20 "$WORK/soffice.log" >&2; fi
+    if [ -f "$WORK/weasy.log" ]; then tail -n 20 "$WORK/weasy.log" >&2; fi
     exit 2
 fi
 log "done: ${#PRODUCED[@]} file(s) in $OUT"

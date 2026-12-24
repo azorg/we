@@ -43,7 +43,9 @@ jobs:
       - name: Install system tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends tmux poppler-utils
+          sudo apt-get install -y --no-install-recommends tmux poppler-utils bubblewrap
+      - name: Allow unprivileged user namespaces for bubblewrap
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Install pinned Go lint and security tools
         run: |
           go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@${{ env.GOLANGCI_LINT_VERSION }}
@@ -67,7 +69,9 @@ jobs:
       - name: Install system tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc tmux
+          sudo apt-get install -y --no-install-recommends gcc tmux bubblewrap
+      - name: Allow unprivileged user namespaces for bubblewrap
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       - name: Run race detector
         run: make test-race
       - name: Run E2E matrix
@@ -135,8 +139,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             pandoc poppler-utils python3-venv python3-pip fonts-dejavu-core \
-            libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b libcairo2 libgdk-pixbuf-2.0-0
+            libglib2.0-0 libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz0b \
+            libfontconfig1 libcairo2 libgdk-pixbuf-2.0-0
           python3 -m venv "$RUNNER_TEMP/venv-docs"
           "$RUNNER_TEMP/venv-docs/bin/pip" install --disable-pip-version-check weasyprint==62.3 pyphen==0.16.0
+          "$RUNNER_TEMP/venv-docs/bin/python" -c 'import weasyprint'
       - name: Build release documents
         run: PATH="$RUNNER_TEMP/venv-docs/bin:$PATH" make docs
