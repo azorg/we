@@ -3832,8 +3832,10 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   ограждения (CommonMark) — ` ```mermaid ` внутри ` ```` ` остаётся кодом;
   регрессы `pkg/markdown/fence_test.go`, `internal/tui/mermaid_test.go`;
   `go test ./pkg/markdown ./internal/tui ./internal/handbook -count=1` PASS.
-- `max-tokens: 32768` (обрыв thinking-only ответа) — конфигурация модели, не
-  дефект кода: в `~/.we/models.yaml` исправлены `max-tokens` для
-  `opencode-go/deepseek-v4.1-flash`/`deepseek-v4-pro` (384000) и
-  `deepseek/deepseek-flash` (393216) по каталогу models.dev; живой `we run`
-  PASS. Требуется перезапуск TUI для перечитывания конфигурации.
+- `max-tokens: 32768` (обрыв thinking-only ответа) — конфигурация локальной
+  модели `bigpc-q4/qwen4-35b-a3b` (vLLM, ctx 262144, thinking включён
+  сервером), не дефект кода: модель израсходовала 32768 токенов на
+  reasoning без ответа; в `~/.we/models.yaml` исправлено на `max-tokens:
+  131072` (живой `we run --model bigpc-q4/qwen4-35b-a3b --max-tokens 131072`
+  PASS). Правки облачных моделей откатаны к 32768 как не относящиеся к
+  инциденту. Требуется перезапуск TUI для перечитывания конфигурации.
