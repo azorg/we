@@ -7,12 +7,63 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"regexp"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/pkg/textwidth"
 )
+
+// capabilityReplyPatterns matches complete terminal replies expected during
+// the startup capability query: DA1 and Kitty keyboard flags, cursor position
+// reports, palette OSC replies and the Kitty graphics APC reply.
+var capabilityReplyPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`\x1b\[\?[0-9;]*[cu]`),
+	regexp.MustCompile(`\x1b\[\d+;\d+R`),
+	regexp.MustCompile(`\x1b](?:10|11|4;\d+|2031);[^\x07\x1b]*(?:\x07|\x1b\x5c)`),
+	regexp.MustCompile(`\x1b_G[^\x1b]*\x1b\x5c`),
+}
+
+// capabilityInputRemainder removes complete terminal capability replies from
+// the startup probe buffer and returns the remaining bytes (user typing or
+// pastes), preserving their original order.
+func capabilityInputRemainder(data []byte) []byte {
+	if len(data) == 0 {
+		return nil
+	}
+	type span struct {
+		start int
+		end   int
+	}
+	var spans []span
+	for _, re := range capabilityReplyPatterns {
+		for _, loc := range re.FindAllIndex(data, -1) {
+			spans = append(spans, span{start: loc[0], end: loc[1]})
+		}
+	}
+	if len(spans) == 0 {
+		return append([]byte(nil), data...)
+	}
+	sort.Slice(spans, func(i, j int) bool { return spans[i].start < spans[j].start })
+	remainder := make([]byte, 0, len(data))
+	pos := 0
+	for _, sp := range spans {
+		if sp.start < pos {
+			if sp.end > pos {
+				pos = sp.end
+			}
+			continue
+		}
+		remainder = append(remainder, data[pos:sp.start]...)
+		pos = sp.end
+	}
+	if pos < len(data) {
+		remainder = append(remainder, data[pos:]...)
+	}
+	return remainder
+}
 
 // queryTerminalCapabilities sends the combined Kitty/palette query and waits
 // briefly for replies; late responses are applied by handleRawEscape.
@@ -41,7 +92,10 @@ func (s *session) queryTerminalCapabilities() {
 	var buf strings.Builder
 	for time.Now().Before(deadline) {
 		b, ok, err := readInputByte(s.rawReader, s.rawIn.Fd(), 20*time.Millisecond)
-		if err != nil || !ok {
+		if err != nil {
+			break
+		}
+		if !ok {
 			continue
 		}
 		buf.WriteByte(b)
@@ -53,6 +107,7 @@ func (s *session) queryTerminalCapabilities() {
 			break
 		}
 	}
+	remainder := capabilityInputRemainder([]byte(buf.String()))
 	pal, kitty := ParseTerminalCapabilities(buf.String())
 	if probeKitty && ParseKittyGraphicsReply(buf.String()) {
 		s.imageProbeKitty = true
@@ -89,6 +144,9 @@ func (s *session) queryTerminalCapabilities() {
 		// Fallback if theme lookup failed.
 		s.themeName = ResolveAutomaticTheme(s.themeName, pal)
 	}
+	// Typed or pasted input that arrived before the DA1 sentinel is not a
+	// capability reply: keep it for the event loop in the original order.
+	s.pushBackInput(remainder)
 }
 
 // applyLatePaletteResponses applies capability replies that arrived after the

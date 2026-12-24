@@ -2,6 +2,12 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-24 (AI-ассистент) <bug0128-startup-input> — стартовый опрос TUI больше не теряет пользовательский ввод
+
+- Дефект: [BUG 0128](doc/ai/bugs/0128.startup-query-swallows-input.md) ИСПРАВЛЕН по вопросу Автора «`queryTerminalCapabilities` — что это за проблема? Я бы разобрал» (наблюдение аудита 0081 §3.4): цикл стартового опроса читал ответы до `DA1` в локальный буфер и выбрасывал не-ответные байты, теряя набранный текст/вставку (а без `DA1` — до 80 мс ожидания).
+- Исправление: `internal/tui/lifecycle.go` — `capabilityReplyPatterns`/`capabilityInputRemainder` вырезают только полные ответы терминала (DA1/Kitty flags, cursor-position reports, OSC-палитра, Kitty graphics APC), остаток возвращается через `pushBackInput`; цикл выходит по ошибке чтения; `doc/SPEC/SPEC-T-tui-pi-parity.md` §2 дополнен MUST-строкой о сохранении ввода.
+- Регресс: `internal/tui/lifecycle_test.go` — `TestQueryTerminalCapabilitiesPreservesUserInput`, `TestQueryTerminalCapabilitiesPreservesInputWithoutDA1` (FAIL до / PASS после), `TestQueryTerminalCapabilitiesConsumesTerminalReplies` PASS (`build/bugs/0128/repro-*.log`); `go test ./internal/tui -count=1` PASS; `make check` PASS; push не выполнялся (`D-07`).
+
 ## 2026-12-24 (AI-ассистент) <audit-0081> — полный аудит кода и документации перед релизом 0.0.1
 
 - Основание: указание Автора «проведем ПОЛНЫЙ аудит кода, документации, прогоним тесты перед подготовкой к релизу»; [аудит 0081](doc/ai/audit/0081.full-audit-before-release.md).

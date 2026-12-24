@@ -1,1 +1,1 @@
-DONE audit-0081 2026-12-24T17:57:35Z full pre-release audit: BUG 0127 flake fix, SAFE-GO-WARNINGS 412, dependency lists; all gates PASS
+DONE audit-0081 2026-12-24T18:29:54Z BUG 0128: queryTerminalCapabilities preserves user input; tests+SPEC+BUG doc; snapshot gates PASS
