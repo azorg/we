@@ -47,6 +47,7 @@ A path is addressed as `<command> <path>` (for example `we config ui.lang ru`, i
 - `config redaction.surrogate-guard` — synthetic surrogate guard: auto, off, warn or reject
 - `config redaction.markers.enabled` — enable inline masking markers
 - `config redaction.markers.prefix` — opening marker sequence
+- `config redaction.markers.as-is-prefix` — opening exemption marker sequence
 - `config redaction.markers.close` — closing marker sequence
 - `config redaction.markers.escape` — escape sequence for literal markers
 - `config compaction.enabled` — enable automatic compaction

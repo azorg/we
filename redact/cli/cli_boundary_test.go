@@ -110,7 +110,7 @@ func TestApplyOptionsMergesTagsAndAllowlistWithoutChangingConfig(t *testing.T) {
 	want := redact.Options{
 		Enabled: true, Workspace: wd, Policy: redact.PolicyMask, Style: "placeholder", Entities: []string{"EMAIL"},
 		Allowlist: []string{"from config", "from flag"}, Tags: map[string]string{"shared": "LABEL", "untouched": "LABEL", "new": "LABEL"},
-		Markers: &redact.Markers{Prefix: config.DefaultRedactionMarkerPrefix, Close: config.DefaultRedactionMarkerClose, Escape: "!"},
+		Markers: &redact.Markers{Prefix: config.DefaultRedactionMarkerPrefix, AsIsPrefix: config.DefaultRedactionMarkerAsIsPrefix, Close: config.DefaultRedactionMarkerClose, Escape: "!"},
 	}
 	got := applyOptions(cfg, opts)
 	if !reflect.DeepEqual(got, want) {

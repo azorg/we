@@ -808,6 +808,7 @@ we redaction preview "mail alice@example.com"
 we redaction preview "use #hide[my-login] and \#hide[literal]"
 we config redaction.policy ask          # ask|mask|send
 we config redaction.markers.prefix "#["  # warns about Rust
+we config redaction.markers.as-is-prefix "#keep["  # exemption marker prefix
 we config redaction.style surrogate
 we redaction projects./path/to/workspace.policy mask  # workspace policy (redaction.yaml)
 we run --preview-request "check @README.md"   # masked provider request, no send
@@ -818,7 +819,7 @@ The inverse inline marker `#as-is[...]` disables masking for the enclosed
 text: for example, `#as-is[alice@example.com]` is sent to the LLM as
 `alice@example.com` without the marker delimiters, while another
 occurrence without the marker is masked. Auto-detectors, tags and inline
-markers inside `#as-is[...]` are not applied. The marker is active when
+markers inside `#as-is[...]` are not applied. The marker prefix is configured by `redaction.markers.as-is-prefix` (default `#as-is[`); the marker is active when
 `redaction.markers.enabled: true`; escaping `\#as-is[...]` sends the
 construction literally (auto-detectors still run), `]` and `\` are
 literal `]` and `\` inside the value, and an unclosed `#as-is[` or empty
@@ -843,6 +844,7 @@ redaction:
   markers:
     enabled: true
     prefix: "#hide["   # includes the opening bracket
+    as-is-prefix: "#as-is["  # opening exemption marker
     close: "]"
     escape: "\\"
 ```

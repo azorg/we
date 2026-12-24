@@ -48,7 +48,7 @@ tags: [redaction, маскирование, приватность, pii, сек�
 - Inline-маркер `…` принудительно скрывает заключённый текст; обратный
   маркер `...` отключает маскирование для вхождения; `#hide[...]` передаёт
   маркер буквально; экранирование — `\`; настраивается в
-  `redaction.markers.*`.
+  `redaction.markers.*` (`enabled`, `prefix`, `as-is-prefix`, `close`, `escape`).
 - `redaction.allowlist` — постоянные исключения (пути, домены, значения).
 - `redaction.surrogate-guard` (`auto|off|warn|reject`, по умолчанию `auto`) —
   защита от выдуманных синтетических путей и `.invalid`-доменов в

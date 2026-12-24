@@ -318,6 +318,10 @@ type Markers struct {
 	// (default "#hide[").
 	Prefix string
 
+	// AsIsPrefix is the opening exemption marker sequence including any
+	// opening bracket (default "#as-is[").
+	AsIsPrefix string
+
 	// Close is the closing marker sequence (default "]").
 	Close string
 

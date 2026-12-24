@@ -178,7 +178,7 @@ func TestConfigRedactionStatusAndPreview(t *testing.T) {
 	out := s.handleCommand("/redaction status")
 	for _, want := range []string{
 		"redaction: enabled", "entities:", "allowlist:", "tags:", "style: surrogate",
-		`markers: enabled prefix="#hide[" close="]" escape="\\"`,
+		`markers: enabled prefix="#hide[" as-is-prefix="#as-is[" close="]" escape="\\"`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("redaction status missing %q:\n%s", want, out)

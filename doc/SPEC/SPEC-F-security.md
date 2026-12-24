@@ -412,11 +412,11 @@
   `send` (но не отключение маскирования); `\#hide[...]` MUST передавать
   маркер буквально в LLM и результат без разбора маркера (авто-детекторы
   при этом продолжают работать), `\\`/`\]` — литеральные escape/close;
-  незакрытая конструкция остаётся литералом. `prefix`/`close`/`escape` и
+  незакрытая конструкция остаётся литералом. `prefix`/`as-is-prefix`/`close`/`escape` и
   `redaction.markers.enabled` MUST настраиваться в файле конфигурации и
   командах `we config`/`/config` (CLI `we config redaction.markers.*`
-  и `... redaction.markers.prefix <значение>`, TUI `/config
-  redaction.markers.*` и `/config redaction.markers.prefix <значение>`); конфликтующие значения отклоняются
+  и `... redaction.markers.prefix <значение>` / `... redaction.markers.as-is-prefix <значение>`, TUI `/config
+  redaction.markers.*` и `/config redaction.markers.prefix <значение>` / `/config redaction.markers.as-is-prefix <значение>`); конфликтующие значения отклоняются
   fail-closed, `#[...]` доступно через `prefix: "#["` с предупреждением о
   Rust-атрибутах. `redaction.style` (`surrogate` — формат-сохраняющая подмена,
   основной режим и default `pkg/redact`; `placeholder` — fallback и
@@ -652,12 +652,12 @@
   inline-маркеры/токены внутри), а ограничители `#as-is[` и `]` MUST
   удаляться из выхода для LLM. Маркер MUST действовать при
   `redaction.markers.enabled: true` и использовать настроенные
-  `redaction.markers.close`/`escape` (по умолчанию `]`/`\`); при
+  `redaction.markers.as-is-prefix` (по умолчанию `#as-is[`), `redaction.markers.close`/`escape` (по умолчанию `]`/`\`); при
   `redaction.markers.enabled: false` конструкция остаётся литералом, а
   авто-детекторы работают. Закрывающий `]` и `\` внутри значения MUST
   экранироваться (`\]`, `\\`); вложенные маркеры не поддерживаются:
   содержимое читается до первого неэкранированного `close`; экранирование
-  `\#as-is[` снаружи MUST передавать конструкцию буквально и MUST NOT
+  настроенного `redaction.markers.as-is-prefix` (по умолчанию `#as-is[`) снаружи MUST передавать конструкцию буквально и MUST NOT
   отключать авто-детекторы; незакрытый `#as-is[` и пустой `#as-is[]` MUST
   оставаться литералом.
   Содержимое `#as-is[...]` MUST NOT становиться кандидатом (включая

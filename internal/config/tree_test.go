@@ -43,7 +43,7 @@ func TestBuildMenuTreeBranchesPathsAndSchema(t *testing.T) {
 		"config:theme", "config:ui.lang", "config:permission-mode",
 		"config:redaction.policy", "config:redaction.style",
 		"config:redaction.markers.enabled", "config:redaction.markers.prefix",
-		"config:redaction.markers.close", "config:redaction.markers.escape",
+		"config:redaction.markers.as-is-prefix", "config:redaction.markers.close", "config:redaction.markers.escape",
 		"config:limits.bash-timeout-ms", "config:limits.parallel-subagents",
 		"config:compaction.reserve-tokens", "config:show", "config:validate",
 		"models:default-model", "models:default-ref", "models:last-model",

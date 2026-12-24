@@ -145,6 +145,7 @@ func BuildMenuTree() *menu.Tree {
 	addSection("config:redaction", "markers", "Inline markers", "explicit inline masking markers", true, false)
 	addOption("config:redaction.markers", "enabled", "Markers enabled", "enable inline masking markers", menu.ValueBool, true, false, false)
 	addOption("config:redaction.markers", "prefix", "Marker prefix", "opening marker sequence", menu.ValueString, true, false, false)
+	addOption("config:redaction.markers", "as-is-prefix", "Exemption marker prefix", "opening exemption marker sequence", menu.ValueString, true, false, false)
 	addOption("config:redaction.markers", "close", "Marker close", "closing marker sequence", menu.ValueString, true, false, false)
 	addOption("config:redaction.markers", "escape", "Marker escape", "escape sequence for literal markers", menu.ValueString, true, false, false)
 

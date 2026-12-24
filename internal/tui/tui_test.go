@@ -47,6 +47,7 @@ func TestLineModeConfigPermissionsRedactionAndModelCommands(t *testing.T) {
 		"/config redaction.policy",
 		"/config redaction.markers.enabled true",
 		"/config redaction.markers.prefix #mask[",
+		"/config redaction.markers.as-is-prefix #keep[",
 		"/config redaction.markers.close ]",
 		"/config redaction.markers.escape \\",
 		"/config redaction.style surrogate",
@@ -76,6 +77,7 @@ func TestLineModeConfigPermissionsRedactionAndModelCommands(t *testing.T) {
 		"applied: config:permission-mode=ask",
 		"config:redaction.policy=",
 		"applied: config:redaction.markers.prefix=#mask[",
+		"applied: config:redaction.markers.as-is-prefix=#keep[",
 		"applied: config:redaction.style=surrogate",
 		"warning: redaction policy send", "model: local/llama3.1",
 	} {
@@ -90,7 +92,7 @@ func TestLineModeConfigPermissionsRedactionAndModelCommands(t *testing.T) {
 	if loaded.PermissionMode != "ask" || loaded.Redaction.EffectivePolicy() != config.RedactionPolicyAsk || loaded.Redaction.Style != "placeholder" {
 		t.Errorf("persisted config = %+v", loaded)
 	}
-	if loaded.Redaction.Markers == nil || loaded.Redaction.Markers.Enabled == nil || !*loaded.Redaction.Markers.Enabled || loaded.Redaction.Markers.Prefix != "#mask[" || loaded.Redaction.Markers.Close != "]" || loaded.Redaction.Markers.Escape != "\\" {
+	if loaded.Redaction.Markers == nil || loaded.Redaction.Markers.Enabled == nil || !*loaded.Redaction.Markers.Enabled || loaded.Redaction.Markers.Prefix != "#mask[" || loaded.Redaction.Markers.AsIsPrefix != "#keep[" || loaded.Redaction.Markers.Close != "]" || loaded.Redaction.Markers.Escape != "\\" {
 		t.Errorf("persisted redaction markers = %+v", loaded.Redaction.Markers)
 	}
 }

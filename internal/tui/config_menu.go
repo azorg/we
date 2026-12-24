@@ -1730,6 +1730,8 @@ func (s *session) configAppliedOutput(realPath string, base *config.MenuSource) 
 		warning = "warning: redaction policy send; sensitive data may be sent to the LLM provider without prompting"
 	case path == "config:redaction.markers.prefix" && (value == "#" || value == "#["):
 		warning = "warning: prefix conflicts with Rust attributes (#[...]); escape literal markers with \\\\"
+	case path == "config:redaction.markers.as-is-prefix" && (value == "#" || value == "#["):
+		warning = "warning: exemption prefix conflicts with Rust attributes (#[...]); escape literal markers with \\\\"
 	}
 	if node != nil && node.RestartRequired && !node.Live {
 		out += " (next start)"
@@ -1811,7 +1813,7 @@ func (s *session) configRedactionOperation(args []string) string {
 	switch sub {
 	case "status":
 		cfg := s.cfg
-		markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
+		markersEnabled, prefix, asIsPrefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
 		style := strings.ToLower(strings.TrimSpace(cfg.Redaction.Style))
 		if style != "placeholder" {
 			style = "surrogate"
@@ -1827,8 +1829,8 @@ func (s *session) configRedactionOperation(args []string) string {
 			fmt.Sprintf("tags: %d", len(cfg.Redaction.Tags)),
 			"style: " + style,
 			"surrogate-guard: " + redact.NormalizeSurrogateGuard(cfg.Redaction.SurrogateGuard),
-			fmt.Sprintf("markers: %s prefix=%q close=%q escape=%q",
-				enabledWord(markersEnabled), prefix, closeSeq, escape),
+			fmt.Sprintf("markers: %s prefix=%q as-is-prefix=%q close=%q escape=%q",
+				enabledWord(markersEnabled), prefix, asIsPrefix, closeSeq, escape),
 		}
 		if proj, err := config.ProjectRedactionPolicy(s.agentDir(), s.opts.WorkDir); err == nil && proj != "" {
 			lines = append(lines, "project-policy: "+proj)

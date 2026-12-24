@@ -154,7 +154,7 @@ defaults. Неизвестные ключи — предупреждение (и
   вопрос/промежуточно/ответ); смена темы применяется «на лету»;
 - `redaction`: `policy` (`ask` default | `mask` | `send`), `entities`,
   `allowlist`, `tags`, `style` (`placeholder`
-  default | `surrogate`), `markers.{enabled,prefix,close,escape}` (default
+  default | `surrogate`), `markers.{enabled,prefix,as-is-prefix,close,escape}` (default
   `true`/`#hide[`/`]`/`\`) — обратимое маскирование секретов/PII/путей и
   inline-маркеры на границе LLM с политикой `ASK`/решениями
   `once/session/project/global` (`REQ-SEC-044..047/050`, ADR-0010/0017/

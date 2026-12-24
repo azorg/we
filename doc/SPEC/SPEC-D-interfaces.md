@@ -276,7 +276,7 @@ glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до 
   `placeholder` — fallback/совместимость; аварийное отключение/откат —
   `style: placeholder`, `policy: send`, `Enabled: false`; интеграция в
   `we` — план `0098` S2),
-  `redaction.markers.{enabled,prefix,close,escape}`
+  `redaction.markers.{enabled,prefix,as-is-prefix,close,escape}`
   (default `true`, `#hide[`, `]`, `\`); в командах — листья `config` (`redaction.*`)
   и операции команды `redaction`. Проектные политики — в пользовательском хранилище
   `~/.we/redaction.yaml` (0600, по каноническому workspace); проектный

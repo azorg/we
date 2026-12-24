@@ -205,6 +205,8 @@ const (
 	DefaultRedactionMarkersEnabled = true
 	// DefaultRedactionMarkerPrefix opens an inline masking marker.
 	DefaultRedactionMarkerPrefix = "#hide["
+	// DefaultRedactionMarkerAsIsPrefix opens an inline exemption marker.
+	DefaultRedactionMarkerAsIsPrefix = "#as-is["
 	// DefaultRedactionMarkerClose closes an inline masking marker.
 	DefaultRedactionMarkerClose = "]"
 	// DefaultRedactionMarkerEscape escapes a literal marker sequence.
@@ -1497,7 +1499,7 @@ func (r RedactionConfig) EffectivePolicy() string
     EffectivePolicy returns the normalized redaction policy (empty defaults to
     ask).
 
-func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, closeSeq, escape string)
+func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, asIsPrefix, closeSeq, escape string)
     EffectiveRedactionMarkers returns effective inline marker settings.
 
 type RedactionMarkersConfig struct {
@@ -1507,6 +1509,9 @@ type RedactionMarkersConfig struct {
 	// Prefix is the opening marker sequence including opening bracket (default "#hide[").
 	Prefix string `yaml:"prefix,omitempty" json:"prefix,omitempty"`
 
+	// AsIsPrefix is the opening exemption marker sequence including opening bracket (default "#as-is[").
+	AsIsPrefix string `yaml:"as-is-prefix,omitempty" json:"as-is-prefix,omitempty"`
+
 	// Close is the closing bracket sequence (default "]").
 	Close string `yaml:"close,omitempty" json:"close,omitempty"`
 
@@ -1514,7 +1519,7 @@ type RedactionMarkersConfig struct {
 	Escape string `yaml:"escape,omitempty" json:"escape,omitempty"`
 }
     RedactionMarkersConfig configures explicit inline masking markers and the
-    fixed #as-is[...] exemption marker.
+    inverse #as-is[...] exemption marker.
 
 type RedactionPolicy = string
     RedactionPolicy is a local alias to keep policy values typed in this file.

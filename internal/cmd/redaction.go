@@ -79,7 +79,7 @@ func runRedactionStatus(streams IO, args []string) int {
 		outWritef(streams.Stderr, "we redaction status: %v\n", err)
 		return 1
 	}
-	markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
+	markersEnabled, prefix, asIsPrefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
 	wd, _ := os.Getwd()
 	wsCfg, err := config.LoadWorkspace("", wd, projectTrusted(wd))
 	if err != nil {
@@ -105,10 +105,11 @@ func runRedactionStatus(streams IO, args []string) int {
 		"style":            cfg.Redaction.Style,
 		"surrogate-guard":  redact.NormalizeSurrogateGuard(cfg.Redaction.SurrogateGuard),
 		"markers": map[string]any{
-			"enabled": markersEnabled,
-			"prefix":  prefix,
-			"close":   closeSeq,
-			"escape":  escape,
+			"enabled":      markersEnabled,
+			"prefix":       prefix,
+			"as-is-prefix": asIsPrefix,
+			"close":        closeSeq,
+			"escape":       escape,
 		},
 	}
 	if asJSON {
@@ -126,8 +127,8 @@ func runRedactionStatus(streams IO, args []string) int {
 	outWritef(streams.Stdout, "tags: %d\n", len(cfg.Redaction.Tags))
 	outWritef(streams.Stdout, "style: %s\n", effectiveStyle(cfg.Redaction.Style))
 	outWritef(streams.Stdout, "surrogate-guard: %s\n", redact.NormalizeSurrogateGuard(cfg.Redaction.SurrogateGuard))
-	outWritef(streams.Stdout, "markers: %s prefix=%q close=%q escape=%q\n",
-		enabledWord(markersEnabled), prefix, closeSeq, escape)
+	outWritef(streams.Stdout, "markers: %s prefix=%q as-is-prefix=%q close=%q escape=%q\n",
+		enabledWord(markersEnabled), prefix, asIsPrefix, closeSeq, escape)
 	return 0
 }
 

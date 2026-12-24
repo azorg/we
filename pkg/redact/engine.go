@@ -297,6 +297,9 @@ func resolveMarkers(m *Markers) markerSettings {
 	if m.Prefix != "" {
 		out.Prefix = m.Prefix
 	}
+	if m.AsIsPrefix != "" {
+		out.AsIsPrefix = m.AsIsPrefix
+	}
 	if m.Close != "" {
 		out.Close = m.Close
 	}

@@ -20,10 +20,11 @@ func TestOptionsMapsDefaultsAndConfiguredValues(t *testing.T) {
 		Enabled: true,
 		Policy:  redact.PolicyAsk,
 		Markers: &redact.Markers{
-			Enabled: config.DefaultRedactionMarkersEnabled,
-			Prefix:  config.DefaultRedactionMarkerPrefix,
-			Close:   config.DefaultRedactionMarkerClose,
-			Escape:  config.DefaultRedactionMarkerEscape,
+			Enabled:    config.DefaultRedactionMarkersEnabled,
+			Prefix:     config.DefaultRedactionMarkerPrefix,
+			AsIsPrefix: config.DefaultRedactionMarkerAsIsPrefix,
+			Close:      config.DefaultRedactionMarkerClose,
+			Escape:     config.DefaultRedactionMarkerEscape,
 		},
 	}
 	if got := redactcfg.Options(config.Config{}); !reflect.DeepEqual(got, wantDefaults) {
@@ -40,7 +41,7 @@ func TestOptionsMapsDefaultsAndConfiguredValues(t *testing.T) {
 		Entities:       []string{"EMAIL", "PHONE"},
 		Allowlist:      []string{"keep@example.test"},
 		Tags:           map[string]string{"sample": "CUSTOM"},
-		Markers:        &config.RedactionMarkersConfig{Enabled: &enabled, Prefix: "<<", Close: ">>", Escape: "!"},
+		Markers:        &config.RedactionMarkersConfig{Enabled: &enabled, Prefix: "<<", AsIsPrefix: "[[", Close: ">>", Escape: "!"},
 		Style:          "placeholder",
 		Libraries:      []string{"team.yaml", "local.yaml"},
 		Dictionaries:   map[string][]string{"labels": {"alpha", "beta"}},
@@ -51,7 +52,7 @@ func TestOptionsMapsDefaultsAndConfiguredValues(t *testing.T) {
 		Entities:        []string{"EMAIL", "PHONE"},
 		Allowlist:       []string{"keep@example.test"},
 		Tags:            map[string]string{"sample": "CUSTOM"},
-		Markers:         &redact.Markers{Enabled: false, Prefix: "<<", Close: ">>", Escape: "!"},
+		Markers:         &redact.Markers{Enabled: false, Prefix: "<<", AsIsPrefix: "[[", Close: ">>", Escape: "!"},
 		Style:           "placeholder",
 		Policy:          redact.PolicyMask,
 		Libraries:       []string{baseLibrary, "team.yaml", "local.yaml"},

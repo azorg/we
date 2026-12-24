@@ -893,6 +893,7 @@ we redaction preview "mail alice@example.com"
 we redaction preview "use #hide[my-login] and \#hide[literal]"
 we config redaction.policy ask         # ask|mask|send
 we config redaction.markers.prefix "#["  # с предупреждением о Rust
+we config redaction.markers.as-is-prefix "#keep["  # префикс обратного маркера
 we config redaction.style surrogate
 we redaction projects./path/to/workspace.policy mask  # политика workspace (redaction.yaml)
 we run --preview-request "проверь @README.md"    # маскированный запрос без отправки
@@ -904,7 +905,7 @@ we run --redaction-policy mask "проверь @README.md"  # политика r
 передаётся в LLM как `alice@example.com` без ограничителей маркера,
 тогда как другое вхождение без маркера маскируется. Авто-детекторы,
 теги и inline-маркеры внутри `#as-is[...]` не применяются. Маркер
-действует при `redaction.markers.enabled: true`; экранирование
+префикс маркера настраивается `redaction.markers.as-is-prefix` (по умолчанию `#as-is[`); действует при `redaction.markers.enabled: true`; экранирование
 `\#as-is[...]` передаёт конструкцию буквально (авто-детекторы при этом
 продолжают работать), `]` и `\` — литеральные `]` и `\` внутри
 значения, незакрытый `#as-is[` и пустой `#as-is[]` остаются
@@ -929,6 +930,7 @@ redaction:
   markers:
     enabled: true
     prefix: "#hide["   # включает открывающую скобку
+    as-is-prefix: "#as-is["  # префикс обратного маркера
     close: "]"
     escape: "\\"
 ```

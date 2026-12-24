@@ -129,3 +129,29 @@ func Test_AsIsMarkerTwoStageScanAndFinalize(t *testing.T) {
 		t.Errorf("MaskCandidates as-is output = %q", got)
 	}
 }
+
+func Test_AsIsMarkerCustomPrefix(t *testing.T) {
+	e := New(Options{Enabled: true, Markers: &Markers{
+		Enabled:    true,
+		Prefix:     "#mask[",
+		AsIsPrefix: "#keep[",
+		Close:      ")",
+		Escape:     "~",
+	}})
+	out := e.MaskForProvider("keep #keep[alice@example.com) and hide bob@example.com")
+	if !strings.Contains(out, "keep alice@example.com and hide ") {
+		t.Errorf("custom as-is prefix did not keep literal content: %q", out)
+	}
+	if strings.Contains(out, "#keep[") || strings.Contains(out, "bob@example.com") {
+		t.Errorf("custom as-is marker was not stripped or outside value leaked: %q", out)
+	}
+	// The default prefix is not special once a custom exemption prefix is set.
+	legacy := e.MaskForProvider("#as-is[alice@example.com)")
+	if strings.Contains(legacy, "alice@example.com") {
+		t.Errorf("default as-is prefix bypassed masking after customization: %q", legacy)
+	}
+	escaped := e.MaskForProvider("~#keep[alice@example.com)")
+	if !strings.Contains(escaped, "#keep[") || strings.Contains(escaped, "alice@example.com") {
+		t.Errorf("escaped custom as-is marker must stay literal and auto-detect content: %q", escaped)
+	}
+}

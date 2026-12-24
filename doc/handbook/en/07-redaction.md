@@ -43,7 +43,7 @@ reach sessions, logs or the audit journal.
 
 - Inline marker `…` forces masking of the enclosed text; reverse marker `...`
   disables masking for the span; `#hide[...]` passes a marker literally;
-  escaping — `\`; configured in `redaction.markers.*`.
+  escaping — `\`; configured in `redaction.markers.*` (`enabled`, `prefix`, `as-is-prefix`, `close`, `escape`).
 - `redaction.allowlist` — permanent exceptions (paths, domains, values).
 - `redaction.surrogate-guard` (`auto|off|warn|reject`, default `auto`) protects
   changing tools from invented synthetic paths and `.invalid` domains; `auto`
