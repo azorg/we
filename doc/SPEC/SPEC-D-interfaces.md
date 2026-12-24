@@ -1042,7 +1042,9 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   `--system-prompt`.
 
 Подробное обоснование и сравнение с аналогами (pi, opencode, codewhale) —
-ADR-0055 (`doc/ai/adr/0055-system-prompt.md`).
+ADR-0055 (`doc/ai/adr/0055-system-prompt.md`); подсказка о рендеринге Mermaid —
+ADR-0077 (`doc/ai/adr/0077-render-hint-system-prompt.md`), доказательная база —
+протокол `0091`.
 
 ## 6. Провайдеры LLM
 

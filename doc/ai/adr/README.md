@@ -97,6 +97,8 @@
 
 | ADR-0076 | [0076-visible-transcript-links.md](0076-visible-transcript-links.md) | Действия для видимых ссылок: копирование, загрузка фото, общий пикер | ПРИНЯТО | D-234/D-240, REQ-TUI-047 |
 
+| ADR-0077 | [0077-render-hint-system-prompt.md](0077-render-hint-system-prompt.md) | Подсказка о рендеринге Mermaid в системном промпте TUI (только main-сессия; Markdown/LaTeX не дублируются по A/B-эксперименту) | ПРИНЯТО | `D-244`, протокол 0091 |
+
 ## Правила
 
 1. Новый ADR — новый номер `NNNN`; принятый не переписывается, замена —

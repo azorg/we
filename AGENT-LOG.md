@@ -18,6 +18,8 @@
 - Тесты: `internal/core/system_prompt_test.go` (`TestRenderHintPromptDefaultOnly`), `internal/tui/render_hint_test.go` (`TestRenderHintRequestPrompt`), обновлены сигнатуры моков `footer_ctx_live_test.go`; `go test ./internal/core ./internal/tui ./internal/cmd -count=1` PASS.
 - Документы: `REQ-PRM-001`, `SPEC-D` §5.11, `AC-PRM-01`, `SPEC-H`, `TRACE`/`TRACE-MAP`/`EVIDENCE`, `doc/manual` RU/EN, handbook RU/EN (`16-system-prompt.md`), `DECISIONS.md` `D-244`, `STATE.md`, протокол `0091`; артефакты в `build/render-hint-exp/` (вне git); `make handbook`, `make index`; push не выполнялся (`D-07`).
 
+- ADR: `ADR-0077` (`doc/ai/adr/0077-render-hint-system-prompt.md`) — доказательная база: протокол `0091` (146 ответов, 3 модели; Mermaid 74,3%→100%, p≈0,0022; mhint +18 токенов).
+
 ## 2026-12-24 (AI-ассистент) <footer-cost-line2> — стоимость сессии в футере только на строке 2 (`D-243`)
 
 - Основание: сообщения Автора 2026-12-24: «Почему ты пишешь, что стоимость и в первой и во второй строке?», «Не лучше ли ВСЕГДА выводить стоимость НА ОДНОЙ строке?», «уточни как у pi/opencode/codewhale», «нам важно "итого"», «Для субагентов стоимость отображать тоже суммарную», «Давай норматив уточним. Выводим стоимость ТОЛЬКО на второй строке. Это итоговая стоимость ВСЕЙ сессии. Там же выводим стоимость в процессе работы (суммарную, но обновляющуюся в реальном времени). Утверждаю. Реализуй».
