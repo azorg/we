@@ -77,7 +77,7 @@ audits=0
 for f in doc/ai/audit/*.md doc/ai/audit/*.txt; do
 	[ -f "$f" ] || continue
 	case "$(basename "$f")" in README*) continue ;; esac
-	if grep -qiE 'Статус[:|][^|]*\b(ОТКРЫТ|В РАБОТЕ|НЕ ЗАКРЫТ)' "$f" 2>/dev/null; then
+	if grep -qiE '^[|* -]*Статус[ *]*[:|][ *]*(ОТКРЫТ|В РАБОТЕ|НЕ ЗАКРЫТ)' "$f" 2>/dev/null; then
 		audits=$((audits + 1))
 	fi
 done
@@ -86,29 +86,20 @@ bugs=0; bugs_ids=""
 for f in doc/ai/bugs/*.md doc/ai/bugs/*.txt; do
 	[ -f "$f" ] || continue
 	case "$(basename "$f")" in README*) continue ;; esac
-	# Status is in the report header: a table row "| Статус | ... |" or a
-	# prose line "ИСПРАВЛЕНО, P2, ..."; closed markers are Russian (D-11).
-	# A header without a closed marker counts as an unclosed bug.
-	hdr=$(head -20 "$f" 2>/dev/null || true)
-	st=$(printf '%s\n' "$hdr" | grep -m1 -E 'Статус[[:space:]]*[:|]' || true)
-	# Patterns spell out case variants because LC_ALL=C does not fold
-	# Cyrillic in grep -i.
-	closed_re='ИСПРАВЛЕН|исправлен|Исправлен|ЗАКРЫТ|закрыт|Закрыт|РЕШЕН|решен|Решен|РЕШЁН|решён|ОТМЕН|отмен|Отмен'
-	open_re='ОТКРЫТ|открыт|Открыт|В РАБОТЕ|в работе|В работе|АКТИВ|актив|Актив|NEW|ВОСПРОИЗВ|воспроизвед|Воспроизвед|НЕ ЗАКРЫТ|не закрыт|Не закрыт'
-	neg_re='(НЕ|не|Не)[[:space:]]+'
-	if [ -n "$st" ]; then
-		if printf '%s' "$st" | grep -qE "$open_re"; then
-			bugs=$((bugs + 1)); bugs_ids="$bugs_ids$(basename "$f" | grep -oE '^[0-9]+' || true) "
-			continue
+	# Only an explicit status field can close a report. Ignore narrative text.
+	st=''
+	rows=0
+	while IFS= read -r line; do
+		((++rows <= 20)) || break
+		[[ $line == '## '* ]] && break
+		if [[ $line =~ ^[\|*\ -]*Статус[\ *]*[:\|][\ *]*([^\|]*) ]]; then
+			st=${BASH_REMATCH[1]}
+			break
 		fi
-		printf '%s' "$st" | grep -qE "$closed_re" && continue
-	else
-		if printf '%s' "$hdr" | grep -qE "$neg_re($closed_re)"; then
-			bugs=$((bugs + 1)); bugs_ids="$bugs_ids$(basename "$f" | grep -oE '^[0-9]+' || true) "
-			continue
-		fi
-		printf '%s' "$hdr" | grep -qE "$closed_re" && continue
-	fi
+	done < "$f"
+	case "$st" in
+		ИСПРАВЛЕН*|ЗАКРЫТ*|РЕШЕН*|РЕШЁН*|ОТМЕН*|ПРИНЯТ*|НЕ\ ВОСПРОИЗВЕДЁН*|НЕ\ ВОСПРОИЗВЕДЕН*) continue ;;
+	esac
 	bugs=$((bugs + 1)); bugs_ids="$bugs_ids$(basename "$f" | grep -oE '^[0-9]+' || true) "
 done
 

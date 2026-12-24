@@ -1,1 +1,1 @@
-DONE linux-readiness 2026-12-24T01:19:29Z Linux checks and QA 0082 available; system link and remaining audit actions open
+DONE esc115 2026-12-24T07:21:39Z BUG 0115 and perm: d2d96cf fc3ba36, make check PASS; hidden skill lock ctx-start remains
