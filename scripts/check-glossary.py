@@ -28,7 +28,7 @@ BLOCK_RE = re.compile(
 
 DOC_FILES = (
     "README.md", "README.en.md", "FAQ.md", "ROADMAP.md", "FEATURES.md", "IDEA.md", "AGENTS.md",
-    "PLAN.md", "TODO.md", "doc/ARCHITECTURE.md", "doc/CODING-STANDARD.md",
+    "PLAN.md", "TODO.md", "doc/SECURITY.md", "doc/ARCHITECTURE.md", "doc/CODING-STANDARD.md",
     "pkg/EXTERNAL.md",
 )
 DOC_GLOBS = (

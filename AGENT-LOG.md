@@ -2,6 +2,15 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-24 (AI-ассистент) <audit-0080-closure> — Go 1.27.5, gosec 0, классификация safe-go, подготовка `develop`→`main`
+
+- Основание: указание Автора «Обнови Go. Давай закроем находки gosec. Реиз (тег) пока не выпускаем. Но готовимся к заливке develop в main. Закрываем все, что не закрыто. Мои опечатки исправляй»; `doc/ai/qa/0088.gosec-and-go1275-closure.md`.
+- Go: `go env -w GOTOOLCHAIN=go1.27.5`, `go.mod` `toolchain go1.27.5`; `go version` 1.27.5; `govulncheck ./...` PASS; `AGENTS.md`/`README.{,en.}` обновлены (1.27.5+).
+- `gosec`: 206 → 0 (425 файлов, 124031 строка, 196 `#nosec` с обязательными правилом и обоснованием): исправлены `HeaderTimeout` OAuth-сервера, сравнение руны без усечения, граница `uint64→int`, проверки длины/индексов, временный файл `.we-pack` (`CreateTemp` 0600), `xargs -d '\n'`; `make gosec-check` добавлен в `make check`; `make lint` 0 issues.
+- `safe-go-scan`: 407 предупреждений (errors=0) классифицированы в `doc/ai/quality/SAFE-GO-WARNINGS.md`; `D-001w`/`D-020w` исправлены.
+- Процесс/доки: в `make check` добавлены `readme-check`, `lint`, `gosec-check`, `govulncheck-check`; `SPEC-R` §3 обновлён; `ChangeLog` — исправлены опечатки Автора («реализован», «встроить непосредственно»); удалены игнорируемые `tui.test`, `bench-main.log`; `handbook`/`README`/index пересобраны.
+- Проверки: `make check`, `test-race`, `e2e-matrix-check`, `ext-pilot-check` 12/12, `windows-check`, `build-linux-arm64`, `docs`+`SHA256SUMS`, `redact-corpus-check`, `check-external`, firefox-тег — PASS. `make brief`: TODO 0, debt 0. Тег `v0.0.1`, архивы, merge `develop`→`main`, push не выполнялись (решение Автора, `D-07`/`D-10`).
+
 ## 2026-12-24 (AI-ассистент) <audit-0080> — аудит готовности и зрелости, аудит кода и документации
 
 - Основание: указание Автора «провести все проверки готовности и зрелости проекта, аудит кода и документации»; `doc/ai/audit/0080.readiness-maturity-audit.md`.
@@ -9624,3 +9633,10 @@
 - SPEC/документы: `REQ-SEC-050/051`, `AC-SEC-05/06`, `SPEC-C` §4.0a, `SPEC-D` §2.4b/§3, `SPEC-T` §5.3a, `doc/manual/manual.{ru,en}.md`, встроенный справочник, `doc/ai/adr/0074-redaction-ask-value-replacement.md`, план `0112`, протокол `0087`, `D-233`, TRACE-MAP/TRACE, EVIDENCE, TUI-CHECKS `UI-059`.
 - Тесты: `Test_EngineReplacementReadsVault`, `TestRunRedactionAskRequestPreviews` (обновлён), `TestRedactionCandidateSummaryReplacements`, `TestRPCApproveRedactionEmitsReplacements`, `TestRedactionPromptShowsValueReplacements`, tmux `UI-059` (пары и отсутствие `***`).
 - Проверки: `go test ./pkg/redact ./internal/core ./internal/cmd ./internal/tui -count=1` PASS; `make tui-tmux-check` ok (86 checks); `make coverage-check` ok (53 packages ≥80%); `make check` PASS; push не выполнялся (`D-07`).
+
+## 2026-12-24 (AI-ассистент) — `doc/SECURITY.md` (`D-235`, `REQ-DOC-038`, `AC-DOC-09`)
+
+- Основание: указание Автора «Создай артефакт doc/SECURITY.md (включив их в спецификацию как FEATURES.md) и наполни содержимым»; норматив — `SPEC-F`/`SPEC-J`.
+- Создан `doc/SECURITY.md`: активы/границы доверия/принципы; внедрённые функции (права и подтверждения, guard инструментов, redaction, отдельное хранение секретов/токенов, project trust, песочница ОС и изоляция расширений, `.we-pack`/Ed25519/review-hash, MCP rug-pull и OAuth PKCE, веб-инструменты/SSRF/TLS/приватность, недоверенный контент и TUI, лимиты/safety/восстановление, аудит/диагностика); методологии (SPEC-F C-01..C-12, class-sweep, повтор класса, внутренний аудит, RG-01/RG-02, SSDF/ASVS, OWASP/CWE/ГОСТ/ISO/SLSA, Go-профиль, `ai-rnd` REGULATION §6.4/§6.9); zero-trust (применяется частично, формальная рамка и матрица границ — план); линтеры/сканеры/гейты (`gofmt`, `go vet`, `golangci-lint`, `gosec`, `govulncheck`, `gitleaks`/встроенный секрет-скан, `safe-go-scan`, `sast-gate`, `secdev-check`, `check-external`, `arch-check`, тесты/`-race`/fuzz/покрытие, подписи и хуки); скилы/чек-листы; планы и остаточные риски.
+- SPEC/документы: `REQ-DOC-038`, `AC-DOC-09`, `SPEC-N`, `SPEC-M`, `SPEC-Q`, `TRACE-MAP`/`TRACE`, `EVIDENCE`, `scripts/check-scaffold.sh` (обязательный файл + версия), `D-235`, `STATE.md`; `doc/ai/index/*` обновлены (`make index`).
+- Проверки: `make glossary-check` PASS; `make trace`/`trace-check`, `make check` — см. вывод сессии; push по явному указанию Автора (`D-07`).

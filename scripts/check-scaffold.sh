@@ -30,6 +30,7 @@ required=(
   FAQ.md
   ROADMAP.md
   VERSION.txt
+  doc/SECURITY.md
   doc/SPEC/README.md
   doc/ai/README.md
   doc/ai/STATE.md
@@ -61,6 +62,7 @@ if [ -s "$ROOT/VERSION.txt" ]; then
   }
   check_version_file "IDEA.md"
   check_version_file "FEATURES.md"
+  check_version_file "doc/SECURITY.md"
   check_version_file "doc/SPEC/README.md"
   for spec in "$ROOT"/doc/SPEC/SPEC*.md; do
     [ -f "$spec" ] || continue
