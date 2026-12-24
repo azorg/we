@@ -11,8 +11,6 @@
  We Extend the commons
 ```
 
-![We Extend (we) — lightweight local AI agent in Go](icon/we-icon.svg)
-
 `we` is a lightweight local AI coding agent for the terminal written in Go: a
 single static executable, cloud and local LLMs (Anthropic, OpenAI-compatible,
 Google, Ollama), permissioned tools, data masking, MCP/Lua/Python extensions,
