@@ -591,6 +591,7 @@ func TestTranscriptInlineImageFallback(t *testing.T) {
 		{name: "showImages false", env: []string{"TERM_PROGRAM", "kitty"}, mediaType: "image/png", data: png, images: "auto", show: false},
 		{name: "images false", env: []string{"TERM_PROGRAM", "kitty"}, mediaType: "image/png", data: png, images: "false", show: true},
 		{name: "kitty with jpeg payload", env: []string{"TERM_PROGRAM", "kitty"}, mediaType: "image/jpeg", data: png, images: "auto", show: true},
+		{name: "iterm2 with webp payload", env: []string{"TERM_PROGRAM", "iTerm.app"}, mediaType: "image/webp", data: png, images: "auto", show: true},
 		{name: "unknown geometry", env: []string{"TERM_PROGRAM", "kitty"}, mediaType: "image/png", data: base64.StdEncoding.EncodeToString([]byte("not an image")), images: "auto", show: true},
 	}
 	for _, tc := range cases {

@@ -189,6 +189,9 @@ func TestInlineImagePromptDefaultOnly(t *testing.T) {
 	if got := buildAgentSystemPrompt(opts.WorkDir, opts, nil, nil); !strings.Contains(got, opts.InlineImageHint) {
 		t.Fatalf("default prompt lacks the image hint: %q", got)
 	}
+	if got := buildAgentSystemPrompt(opts.WorkDir, Options{WorkDir: opts.WorkDir}, nil, nil); strings.Contains(got, "Terminal images:") || strings.Contains(got, "![alt]") {
+		t.Fatalf("prompt without graphics mentions images: %q", got)
+	}
 	opts.SystemPrompt = "custom system"
 	if got := buildAgentSystemPrompt(opts.WorkDir, opts, nil, nil); got != opts.SystemPrompt {
 		t.Fatalf("custom system prompt changed: %q", got)

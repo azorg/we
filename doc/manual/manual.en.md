@@ -514,14 +514,20 @@ we run --mode json "emit JSONL events"  # machine-readable output (JSONL only on
 # In TUI, Anthropic/OpenAI responses stream incrementally (thinking/text preview; --mode json emits message_update)
 ```
 
-The system prompt is assembled from sections: preamble, `# Tools` (short
-rules for the tools actually available), `# Project instructions`
-(`AGENTS.md`/`CLAUDE.md`), the `--append-system-prompt` addition, `# Skills`
-(skill catalog when the `read` tool is available), `# Model` (name, id and
-provider of the selected model), `# Environment` (working directory, platform,
-date) and `# Redaction` (when masking is enabled). `--system-prompt` replaces
-the built-in sections while keeping the addition, skills and masking; the
-exact request without sending it is shown by `we run --preview-request`.
+### System prompt
+
+The core assembles the system prompt from sections in a fixed order:
+
+1. Preamble — role, the “read before editing” rule and the concise summary rule.
+2. `# Tools` — short rules for the tools actually available; tool schemas are not duplicated (they live in the request `tools` field).
+3. `# Project instructions` — the contents of `AGENTS.md`/`CLAUDE.md` from the working directory upward; `--no-context-files` disables them.
+4. The `--append-system-prompt` addition (when set).
+5. `# Skills` — the `<available_skills>` catalog with each skill name, description and location when the `read` tool is available.
+6. `# Model` — one line with the model name, id and provider.
+7. `# Environment` — `Working directory`, `Platform`, `Date` (`YYYY-MM-DD`). Only the main TUI session with an available inline-image protocol appends one short hint here: the `![alt]` syntax with a path or URL in parentheses, the exact protocol and formats — Kitty graphics supports PNG only, iTerm2 supports PNG/JPEG/GIF — and that other formats are not displayed; in fullscreen it also mentions loading a web image by click or `Alt+I`. Without graphics support, in CLI/RPC and for subagents this line is absent — the system prompt is not extended with image instructions.
+8. `# Redaction` — the substitution contract when masking is enabled: pass substitutions verbatim in tool arguments and do not try to guess or invent values.
+
+`--system-prompt` replaces the built-in block (items 1–3, 6–7) while keeping the addition, skills and `# Redaction`. The exact request without sending it is shown by `we run --preview-request` in the CLI and `/preview-request` in the TUI.
 
 Startup tools can be configured with `tools.defaultTools` (or the pi-compatible top-level `defaultTools`): plain tool names replace the built-in selection, `+name`/`-name` entries add or remove tools and cannot be mixed with plain names; `tools.allow`/`tools.deny` adjust the selection, while `--tools` overrides or adjusts it per run (`we config tools.defaultTools read,bash`).
 

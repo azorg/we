@@ -107,12 +107,36 @@ func TestInlineImageRequestHint(t *testing.T) {
 		t.Fatalf("hint without graphics: %q", got)
 	}
 	s.imageProbeKitty = true
-	if got := InlineImageHintFrom(s.requestContext(context.Background())); !strings.Contains(got, "PNG") || !strings.Contains(got, "https://") {
-		t.Fatalf("fullscreen hint: %q", got)
+	got := InlineImageHintFrom(s.requestContext(context.Background()))
+	for _, want := range []string{"Kitty graphics", "PNG only", "![alt](path)", "https://", "Alt+I"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("fullscreen hint missing %q: %q", want, got)
+		}
+	}
+	if strings.Contains(got, "JPEG") {
+		t.Errorf("Kitty hint advertises an unsupported format: %q", got)
 	}
 	s.regularMode = true
-	if got := InlineImageHintFrom(s.requestContext(context.Background())); !strings.Contains(got, "PNG") || strings.Contains(got, "https://") {
-		t.Fatalf("regular hint: %q", got)
+	got = InlineImageHintFrom(s.requestContext(context.Background()))
+	for _, want := range []string{"Kitty graphics", "PNG only", "![alt](path)"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("regular hint missing %q: %q", want, got)
+		}
+	}
+	if strings.Contains(got, "https://") {
+		t.Errorf("regular hint mentions web loading: %q", got)
+	}
+	s.regularMode = false
+	s.cfg.Terminal.Images = "iterm2"
+	got = InlineImageHintFrom(s.requestContext(context.Background()))
+	for _, want := range []string{"iTerm2", "PNG, JPEG, or GIF", "![alt](path)", "https://"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("iTerm2 hint missing %q: %q", want, got)
+		}
+	}
+	s.cfg.Terminal.Images = "false"
+	if got := InlineImageHintFrom(s.requestContext(context.Background())); got != "" {
+		t.Fatalf("hint with images disabled: %q", got)
 	}
 }
 

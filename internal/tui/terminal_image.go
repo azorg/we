@@ -781,10 +781,17 @@ func (s *session) imageGraphicsRows(img *transcriptImage, width int) ([]string, 
 	if proto == ImageProtocolNone {
 		return nil, false
 	}
-	// Kitty transmits PNG only; without an image transcoder other formats keep
-	// the text label (pi-tui falls back the same way).
+	// Kitty transmits PNG only and iTerm2 inline images accept PNG/JPEG/GIF;
+	// without an image transcoder other formats keep the text label.
 	if proto == ImageProtocolKitty && img.MediaType != "image/png" {
 		return nil, false
+	}
+	if proto == ImageProtocolITerm2 {
+		switch img.MediaType {
+		case "image/png", "image/jpeg", "image/gif":
+		default:
+			return nil, false
+		}
 	}
 	if img.WidthPx <= 0 || img.HeightPx <= 0 {
 		return nil, false

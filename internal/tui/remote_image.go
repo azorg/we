@@ -19,17 +19,22 @@ func InlineImageHintFrom(ctx context.Context) string {
 
 type inlineImageHintKey struct{}
 
+// inlineImageHint returns the short terminal-image instruction for the active
+// protocol; unavailable graphics omit the hint entirely.
 func (s *session) inlineImageHint() string {
-	format := "PNG"
+	var protocol, formats string
 	switch s.inlineImageProtocol() {
-	case ImageProtocolNone:
-		return ""
+	case ImageProtocolKitty:
+		protocol, formats = "Kitty graphics", "PNG only"
 	case ImageProtocolITerm2:
-		format = "PNG/JPEG/GIF"
+		protocol, formats = "iTerm2", "PNG, JPEG, or GIF"
+	default:
+		return ""
 	}
-	hint := "Show a local " + format + " image on its own Markdown line: ![alt](path)."
+	hint := "Terminal images: " + protocol + ", " + formats + ". " +
+		"Put a local image on its own Markdown line: ![alt](path); other formats are not displayed."
 	if !s.regularMode {
-		hint += " For a direct web image, use ![alt](https://…); the user chooses whether to load it."
+		hint += " A web image ![alt](https://…) on its own line is loaded by the user on click or Alt+I."
 	}
 	return hint
 }
