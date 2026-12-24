@@ -19,7 +19,7 @@
 | python3 | вспомогательные проверки/локализация/pdf | для гейтов/доков |
 | gofmt/go vet/test/race | качество Go | обязателен |
 | golangci-lint | линтер (если установлен/CI) | обязателен в CI |
-| xlog, yconf/confdoc/genconf, YAML-пакеты, gopher-lua, SQLite, x/term/pty | зависимости по `pkg/EXTERNAL.md` | по этапам |
+| xlog, yconf/confdoc/genconf, YAML-пакеты, gopher-lua, SQLite (zombiezen), coder/websocket, displaywidth/uax14, x/term/pty | зависимости по `pkg/EXTERNAL.md` | по этапам |
 | pandoc/weasyprint/libreoffice | PDF/документы | для релизных доков |
 | creack/pty + PTY | тесты CLI/TUI | для тестов |
 | python3 `tools/safe_go_scan.py`, `scripts/secdev-check.py` | гейты безопасной разработки | для гейтов |

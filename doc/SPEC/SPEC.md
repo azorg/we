@@ -2579,7 +2579,8 @@ pi/opencode/codewhale.
   `CGO_ENABLED=0`, статический исполняемый файл, стандартная библиотека
   предпочтительна; внешние модули — только из `pkg/EXTERNAL.md` (`xlog`,
   `cterm/pkg/yconf`/`confdoc`/`genconf` и их YAML-зависимости, SQLite pure
-  Go, `gopher-lua`, `x/term`/`pty` при необходимости); локальные копии
+  Go, `gopher-lua`, `coder/websocket`, `clipperhouse/displaywidth`/`uax14`,
+  `x/term`/`pty` при необходимости); локальные копии
   внешних модулей запрещены. Проверка: `make build`, `make check-external`.
 - `REQ-BUILD-002 (MUST)` Версия продукта MUST браться только из
   `VERSION.txt` (`0.0.1`), подставляться в сборку и совпадать с версией

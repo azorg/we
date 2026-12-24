@@ -146,8 +146,10 @@ index` нужен только для статических карт); гене
 
 Тулчейн: Go 1.27.5+ (`go.mod`: `go 1.27.0`, `toolchain go1.27.5`), основная платформа Linux;
 сборка — `CGO_ENABLED=0`, статический исполняемый файл в `bin/we`. Внешние
-зависимости — минимально: стандартная библиотека; из внешних —
-SQLite (pure Go) и Lua (`gopher-lua`) по обоснованию в SPEC/`pkg/EXTERNAL.md`.
+зависимости — минимально: стандартная библиотека; внешние модули — только из
+`pkg/EXTERNAL.md` (SQLite pure Go, Lua `gopher-lua`, YAML-пакеты,
+`azorg/xlog`, `azorg/cterm`, `coder/websocket`, `clipperhouse/displaywidth`
+и `uax14`; локальные копии запрещены).
 
 ```bash
 make check       # обязательные проверки перед коммитом (L0/L1)

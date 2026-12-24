@@ -141,7 +141,10 @@ func TestLongSessionAppendScaling(t *testing.T) {
 	const (
 		smallElements = 402
 		largeElements = 3202
-		appends       = 200
+		// A long append window smooths per-round scheduler and GC jitter:
+		// with 200 appends a single ~100µs stall pushed the timing ratio
+		// past 4 (BUG 0127) even though allocations stayed constant.
+		appends = 20000
 	)
 	allocSmall := longSessionAppendAllocs(smallElements)
 	allocLarge := longSessionAppendAllocs(largeElements)

@@ -2,6 +2,13 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-24 (AI-ассистент) <audit-0081> — полный аудит кода и документации перед релизом 0.0.1
+
+- Основание: указание Автора «проведем ПОЛНЫЙ аудит кода, документации, прогоним тесты перед подготовкой к релизу»; [аудит 0081](doc/ai/audit/0081.full-audit-before-release.md).
+- Ревизия: `develop@40f6dfd0` (docs-only коммит поверх `db054f03`, включая `e188e02c` BUG 0125 и `db054f03` BUG 0126); проверки: `make check` PASS (`we 0.0.1+40f6dfd`), `make test-race`, `e2e-matrix-check`, `ext-pilot-check` 12/12, `windows-check`, `build-linux-arm64`, `docs`, `redact-corpus-check`, `check-external` (9), `build-redact`, firefox-тег, доп. fuzz (mermaid/redact detect/redact); TRACE 329 PASS/7 PROC, PARITY 43 match/7 out-of-scope, техдолг 0; `make itest` SKIP (нет `tests/itest/smoke.sh`).
+- Найдено и исправлено: [BUG 0127](doc/ai/bugs/0127.flaky-long-session-append-scaling.md) — флейк `TestLongSessionAppendScaling` (ratio 4.47-5.17, 4/200; окно замера 200→20000 append без ослабления порога и проверки аллокаций, 60/60 PASS); дрейф `doc/ai/quality/SAFE-GO-WARNINGS.md` (407→412, 5 новых предупреждений классифицированы); дрейф перечня внешних зависимостей в `AGENTS.md`/`SPEC-A`/`SPEC`/`SPEC-O`/`SPEC-R` (добавлены `coder/websocket`, `clipperhouse/displaywidth`/`uax14`).
+- Остаток: релизная поставка/тег/merge/push — решение Автора (`D-07`/`D-10`); внешний аудит `D-170`; живой коридор/реальные терминалы/построчное ревью — вне локального объёма; нет конфигурации CI; наблюдение — артефакты Go в игнорируемом `build/` попадают в `go list ./...`. push не выполнялся (`D-07`).
+
 ## 2026-12-24 (AI-ассистент) <bug0125-image-geometry-race> — гонка ответа `CSI 16 t` и первого кадра
 
 - Дефект: [BUG 0125](doc/ai/bugs/0125.image-geometry-reply-race.md) ИСПРАВЛЕН по сообщению Автора «изображение искажено. Это bug» / «Это была гонка».

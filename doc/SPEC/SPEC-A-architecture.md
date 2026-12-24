@@ -20,7 +20,8 @@
   негативные тесты.
 - `REQ-ARCH-003 (MUST)` Внешние зависимости MUST быть ограничены
   `pkg/EXTERNAL.md` (xlog, yconf/confdoc/genconf, YAML-пакеты, SQLite,
-  gopher-lua, x/term/pty при необходимости); локальные копии внешних
+  gopher-lua, `coder/websocket`, `clipperhouse/displaywidth`/`uax14`,
+  x/term/pty при необходимости); локальные копии внешних
   модулей и Fyne/cgo-компоненты MUST NOT использоваться (`REQ-BUILD-001`).
 - `REQ-ARCH-004 (MUST)` Сессии/конфигурация/секреты MUST иметь раздельных
   владельцев и явные форматы с версией/миграцией (`SPEC-B`).

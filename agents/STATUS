@@ -1,1 +1,1 @@
-DONE image-ui 2026-12-24T15:30:59Z D-240: visible link/image actions, prompt hint, pkg/remoteimage; commit 8bc4c10d; targeted gates PASS
+DONE audit-0081 2026-12-24T17:57:35Z full pre-release audit: BUG 0127 flake fix, SAFE-GO-WARNINGS 412, dependency lists; all gates PASS
