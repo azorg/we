@@ -184,6 +184,17 @@ func TestSystemPromptOverrideSkipsBuiltinSections(t *testing.T) {
 	}
 }
 
+func TestInlineImagePromptDefaultOnly(t *testing.T) {
+	opts := Options{WorkDir: t.TempDir(), InlineImageHint: "Display a local PNG on its own line."}
+	if got := buildAgentSystemPrompt(opts.WorkDir, opts, nil, nil); !strings.Contains(got, opts.InlineImageHint) {
+		t.Fatalf("default prompt lacks the image hint: %q", got)
+	}
+	opts.SystemPrompt = "custom system"
+	if got := buildAgentSystemPrompt(opts.WorkDir, opts, nil, nil); got != opts.SystemPrompt {
+		t.Fatalf("custom system prompt changed: %q", got)
+	}
+}
+
 func TestSystemPromptNoContextFiles(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("project instructions body"), 0o644); err != nil {

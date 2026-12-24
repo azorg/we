@@ -766,7 +766,7 @@ func (s *session) handlePreviewRequest(args []string) string {
 	if err != nil {
 		return "error: " + err.Error()
 	}
-	out, err := s.opts.Previewer(s.webContext(context.Background()), expanded, attachments, s.history, s.effectiveModelRef())
+	out, err := s.opts.Previewer(s.requestContext(context.Background()), expanded, attachments, s.history, s.effectiveModelRef())
 	if err != nil {
 		return "error: " + err.Error()
 	}

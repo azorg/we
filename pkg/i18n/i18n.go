@@ -53,6 +53,12 @@ func Resolve(setting string) Lang {
 
 var catalogs = map[Lang]map[string]string{
 	EN: {
+		"link.copy":           "Copy link (Alt+L)",
+		"link.picker":         "Copy link: ↑/↓ Enter Esc ·",
+		"image.picker":        "Load photo: ↑/↓ Enter Esc ·",
+		"image.load":          "[Load photo (Alt+I)]",
+		"image.loading":       "[Loading photo…]",
+		"image.retry":         "[Load failed · retry (Alt+I)]",
 		"welcome.brief":       "Type /help for commands, /hotkeys for keys; Enter submit, Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit.",
 		"line.banner":         "we %s — line mode (non-TTY); type /help",
 		"regular.banner":      "we %s — regular mode (native scrollback); type /help",
@@ -74,6 +80,12 @@ var catalogs = map[Lang]map[string]string{
 		"lang.invalid":        "error: invalid language %q (auto|ru|en)",
 	},
 	RU: {
+		"link.copy":           "Копировать ссылку (Alt+L)",
+		"link.picker":         "Копировать ссылку: ↑/↓ Enter Esc ·",
+		"image.picker":        "Загрузить фото: ↑/↓ Enter Esc ·",
+		"image.load":          "[Загрузить фото (Alt+I)]",
+		"image.loading":       "[Фото загружается…]",
+		"image.retry":         "[Не загрузилось · повторить (Alt+I)]",
 		"welcome.brief":       "Введите /help для команд, /hotkeys для клавиш; Enter — отправить, Ctrl+J — новая строка, Esc — очистить, Ctrl+C/Ctrl+D — выход.",
 		"line.banner":         "we %s — построчный режим (без TTY); введите /help",
 		"regular.banner":      "we %s — обычный режим (нативный scrollback); введите /help",

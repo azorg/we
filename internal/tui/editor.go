@@ -1105,6 +1105,11 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	if s.handlePickerRawKeySeq(key) {
 		return
 	}
+	switch key {
+	case "alt+l", "alt+i":
+		s.pickVisibleLink(key == "alt+i")
+		return
+	}
 	if s.observing != "" && (key == "escape" || key == "esc") {
 		s.selectSubagentTab("")
 		return
@@ -1848,6 +1853,7 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 	}
 	// Drag selection motion events (bit 32).
 	if button&32 != 0 {
+		s.linkClick = false
 		if button&3 == 0 && s.scrollbarShown && x == s.renderedCols && y >= 1 && y <= s.renderedVisible {
 			s.jumpScrollbar(y)
 			return
@@ -1858,6 +1864,12 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		return
 	}
 	if !press {
+		click := s.linkClick
+		s.linkClick = false
+		if button == 0 && click && s.clickVisibleLink(x, y) {
+			s.clearSelection()
+			return
+		}
 		if button&3 == 0 && s.selection.drag {
 			s.finishSelection()
 		}
@@ -1932,6 +1944,7 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 	}
 	// Left click/drag in the transcript starts a text selection.
 	if button&3 == 0 && y >= 1 && y <= s.renderedVisible {
+		s.linkClick = button == 0
 		s.startSelection(x, y)
 	}
 }
@@ -2086,6 +2099,10 @@ func (s *session) pickerLabel() string {
 		return "tree> "
 	case "subagents":
 		return "subagents> "
+	case "copy-link":
+		return s.tr("link.picker") + " "
+	case "load-image":
+		return s.tr("image.picker") + " "
 	}
 	return "picker> "
 }
@@ -2195,6 +2212,11 @@ func (s *session) selectPickerIndex(idx int) string {
 	}
 	ref := s.pickerItems[idx]
 	kind := s.picker
+	if kind == "copy-link" || kind == "load-image" {
+		s.useVisibleLink(ref, kind == "load-image")
+		s.closePicker()
+		return ""
+	}
 	if kind == "session" && idx < len(s.pickerRefs) {
 		ref = s.pickerRefs[idx]
 	}

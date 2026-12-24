@@ -3,6 +3,7 @@
 package markdown
 
 import (
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -15,6 +16,7 @@ var (
 	headingRe       = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
 	listRe          = regexp.MustCompile(`^(\s*)([-*+]|\d+\.)\s+(.*)$`)
 	linkRe          = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
+	bareHTTPRe      = regexp.MustCompile(`https?://[^\s<>"\x00]+`)
 	codeRe          = regexp.MustCompile("`([^`]+)`")
 	imageLineRe     = regexp.MustCompile(`^!\[([^\]]*)\]\(([^)]+)\)$`)
 	imageInlineRe   = regexp.MustCompile(`!\[([^\]]*)\]\(([^)]+)\)`)
@@ -185,29 +187,54 @@ func inline(text string, style Style) string {
 	var out strings.Builder
 	start := 0
 	for _, loc := range linkRe.FindAllStringSubmatchIndex(text, -1) {
-		out.WriteString(emphasis(text[start:loc[0]], style))
-		label, url := text[loc[2]:loc[3]], text[loc[4]:loc[5]]
+		out.WriteString(inlineText(text[start:loc[0]], style))
+		label, target := text[loc[2]:loc[3]], text[loc[4]:loc[5]]
 		value := emphasis(label, style)
-		if url != "" && url != label {
-			if style.Hyperlinks && style.Colors {
-				value = osc8Link(value, url)
-			} else {
-				value += " (" + url + ")"
-			}
+		if target != "" && target != label && (!style.Hyperlinks || !style.Colors) {
+			value += " (" + target + ")"
+		}
+		if (style.LinkMetadata && httpLink(target)) || (target != label && style.Hyperlinks && style.Colors) {
+			value = osc8Link(value, target)
 		}
 		out.WriteString(wrapStyled(value, style.Link, style))
 		start = loc[1]
 	}
-	if start == 0 {
-		text = emphasis(text, style)
-	} else {
-		out.WriteString(emphasis(text[start:], style))
-		text = out.String()
-	}
+	out.WriteString(inlineText(text[start:], style))
+	text = out.String()
 	for i, code := range codes {
 		text = strings.ReplaceAll(text, "\x00"+strconv.Itoa(i)+"\x00", wrapStyled(code, style.Code, style))
 	}
 	return restoreInlineMath(text, mathValues)
+}
+
+func inlineText(text string, style Style) string {
+	if !style.LinkMetadata {
+		return emphasis(text, style)
+	}
+	var out strings.Builder
+	start := 0
+	for _, loc := range bareHTTPRe.FindAllStringIndex(text, -1) {
+		out.WriteString(emphasis(text[start:loc[0]], style))
+		raw := text[loc[0]:loc[1]]
+		target := strings.TrimRight(raw, ".,;:!?、。！？；，”’»")
+		for strings.HasSuffix(target, ")") && strings.Count(target, ")") > strings.Count(target, "(") {
+			target = strings.TrimSuffix(target, ")")
+		}
+		if httpLink(target) {
+			out.WriteString(osc8Link(target, target))
+			out.WriteString(raw[len(target):])
+		} else {
+			out.WriteString(raw)
+		}
+		start = loc[1]
+	}
+	out.WriteString(emphasis(text[start:], style))
+	return out.String()
+}
+
+func httpLink(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && u.Hostname() != "" && u.User == nil && (u.Scheme == "http" || u.Scheme == "https")
 }
 
 func emphasis(text string, style Style) string {

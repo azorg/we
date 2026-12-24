@@ -40,9 +40,14 @@ func hasTableCandidate(text string) bool {
 	return false
 }
 
+func hasLinkCandidate(line string) bool {
+	lower := strings.ToLower(line)
+	return strings.Contains(lower, "http://") || strings.Contains(lower, "https://")
+}
+
 // userPromptLines reserves two columns for the prompt prefix.
 func (s *session) userPromptLines(line string, width int) []string {
-	if !hasMermaidFence(line) && !hasTableCandidate(line) && !hasMarkdownImageLine(line) {
+	if !hasMermaidFence(line) && !hasTableCandidate(line) && !hasMarkdownImageLine(line) && !hasLinkCandidate(line) {
 		return []string{"You:", "> " + markdown.RenderInlineMath(sanitize(line), width)}
 	}
 	if width > 0 {

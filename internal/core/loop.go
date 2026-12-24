@@ -683,6 +683,9 @@ func buildAgentSystemPrompt(workDir string, opts Options, re *redact.Engine, reg
 		if block := environmentBlock(workDir, opts.Now); block != "" {
 			system = strings.TrimRight(system, "\n") + block
 		}
+		if hint := promptLine(opts.InlineImageHint); hint != "" {
+			system += hint + "\n"
+		}
 	}
 	if re != nil && re.Enabled() {
 		system = strings.TrimRight(system, "\n") + "\n" + redactionSystemContract

@@ -633,7 +633,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L567-L570>)
+## type [Loop](<interface.go#L570-L573>)
 
 Loop is the agent-loop component contract.
 
@@ -657,7 +657,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L391-L564>)
+## type [Options](<interface.go#L391-L567>)
 
 Options configures one agent loop run.
 
@@ -697,6 +697,9 @@ type Options struct {
 
 	// AppendSystemPrompt is appended to the effective system prompt.
 	AppendSystemPrompt string
+
+	// InlineImageHint describes the active TUI display in the default prompt.
+	InlineImageHint string
 
 	// Skills lists skills advertised in the system prompt catalog when a
 	// read tool is available.

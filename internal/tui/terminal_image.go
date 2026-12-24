@@ -685,6 +685,9 @@ type transcriptImage struct {
 	// Alt is the markdown image alt text (or source) used by the text
 	// fallback label; empty for user prompt image attachments.
 	Alt string
+
+	// FullWidth uses the available transcript width for an explicit preview.
+	FullWidth bool
 }
 
 // fallbackLabel is the text label shown when inline images are unavailable.
@@ -786,7 +789,7 @@ func (s *session) imageGraphicsRows(img *transcriptImage, width int) ([]string, 
 		return nil, false
 	}
 	maxWidth := s.inlineImageWidthCells()
-	if maxWidth == 0 {
+	if img.FullWidth || maxWidth == 0 {
 		maxWidth = width
 	} else if width > inlineImageWidthMargin && width-inlineImageWidthMargin < maxWidth {
 		maxWidth = width - inlineImageWidthMargin
@@ -1071,6 +1074,7 @@ func (s *session) markdownImageRows(lines []string, base viewRow) []viewRow {
 				row.text = img.fallbackLabel()
 			} else {
 				row.text = markdownImageFallbackLabel(src, alt)
+				row = s.remoteImageRow(row, src, alt)
 			}
 			rows = append(rows, row)
 			continue
@@ -1097,6 +1101,7 @@ func (s *session) applyMarkdownImageRows(rows []viewRow) []viewRow {
 			rows[i].text = img.fallbackLabel()
 		} else {
 			rows[i].text = markdownImageFallbackLabel(src, alt)
+			rows[i] = s.remoteImageRow(rows[i], src, alt)
 		}
 	}
 	return rows

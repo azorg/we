@@ -1,0 +1,134 @@
+// File: "remote_image.go"
+
+package tui
+
+import (
+	"context"
+	"encoding/base64"
+	"strings"
+
+	"github.com/azorg/we/pkg/remoteimage"
+)
+
+// InlineImageHintFrom returns the inline image instructions for this TUI request.
+func InlineImageHintFrom(ctx context.Context) string {
+	hint, _ := ctx.Value(inlineImageHintKey{}).(string)
+	return hint
+}
+
+type inlineImageHintKey struct{}
+
+func (s *session) inlineImageHint() string {
+	format := "PNG"
+	switch s.inlineImageProtocol() {
+	case ImageProtocolNone:
+		return ""
+	case ImageProtocolITerm2:
+		format = "PNG/JPEG/GIF"
+	}
+	hint := "Show a local " + format + " image on its own Markdown line: ![alt](path)."
+	if !s.regularMode {
+		hint += " For a direct web image, use ![alt](https://…); the user chooses whether to load it."
+	}
+	return hint
+}
+
+func (s *session) requestContext(ctx context.Context) context.Context {
+	return context.WithValue(s.webContext(ctx), inlineImageHintKey{}, s.inlineImageHint())
+}
+
+const maxRemoteImageCache = 4
+
+type remoteImageResult struct {
+	url string
+	img *transcriptImage
+	err error
+}
+
+type remoteImageState struct {
+	ctx     context.Context
+	done    chan remoteImageResult
+	pending string
+	cache   []remoteImageResult
+}
+
+func (s *session) remoteImageRow(row viewRow, src, alt string) viewRow {
+	if !s.rawMode || s.regularMode || s.inlineImageProtocol() == ImageProtocolNone || !transcriptHTTPLink(src) {
+		return row
+	}
+	label := strings.TrimSpace(alt)
+	if label == "" {
+		label = src
+	}
+	if s.remoteImages.pending == src {
+		row.text = s.tr("image.loading") + " " + label
+		return row
+	}
+	row.remoteImageURL = src
+	row.text = s.tr("image.load") + " " + label
+	for _, item := range s.remoteImages.cache {
+		if item.url != src {
+			continue
+		}
+		if item.img != nil {
+			img := *item.img
+			img.Alt = label
+			row.image, row.remoteImageURL = &img, ""
+			row.text = img.fallbackLabel()
+		} else {
+			row.text = s.tr("image.retry") + " " + label
+		}
+		break
+	}
+	return row
+}
+
+func (s *session) startRemoteImage(target string) {
+	state := &s.remoteImages
+	if state.ctx == nil || state.done == nil || state.pending != "" || s.inlineImageProtocol() == ImageProtocolNone {
+		return
+	}
+	state.pending = target
+	s.invalidateTranscriptRender()
+	ctx, done := state.ctx, state.done
+	go func() {
+		img, err := fetchRemoteImage(ctx, target)
+		select {
+		case done <- remoteImageResult{url: target, img: img, err: err}:
+		case <-ctx.Done():
+		}
+	}()
+}
+
+func (s *session) finishRemoteImage(result remoteImageResult) {
+	state := &s.remoteImages
+	state.pending = ""
+	for i, old := range state.cache {
+		if old.url == result.url {
+			state.cache = append(state.cache[:i], state.cache[i+1:]...)
+			break
+		}
+	}
+	if len(state.cache) == maxRemoteImageCache {
+		copy(state.cache, state.cache[1:])
+		state.cache = state.cache[:len(state.cache)-1]
+	}
+	state.cache = append(state.cache, result)
+	s.invalidateTranscriptRender()
+}
+
+func fetchRemoteImage(ctx context.Context, raw string) (*transcriptImage, error) {
+	preview, err := remoteimage.Fetch(ctx, raw)
+	if err != nil {
+		return nil, err
+	}
+	return &transcriptImage{
+		Data:      base64.StdEncoding.EncodeToString(preview.PNG),
+		MediaType: "image/png",
+		WidthPx:   preview.Width,
+		HeightPx:  preview.Height,
+		FullWidth: true,
+	}, nil
+}
+
+// EOF: "remote_image.go"

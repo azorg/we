@@ -37,7 +37,7 @@ func newLiveCtxSession(t *testing.T) *session {
 func TestFooterBaseContext(t *testing.T) {
 	s := newLiveCtxSession(t)
 	calls := 0
-	s.opts.BaseContextTokens = func(string, bool) int { calls++; return 6400 }
+	s.opts.BaseContextTokens = func(string, bool, string) int { calls++; return 6400 }
 	check := func(want string) {
 		t.Helper()
 		if got := s.contextUsageText(); got != want {
@@ -206,7 +206,7 @@ func TestFooterCtxIdleAndPromptStatesIgnoreLiveValue(t *testing.T) {
 // without usage after compaction.
 func TestFooterCtxResetsOnAutoCompaction(t *testing.T) {
 	s := newLiveCtxSession(t)
-	s.opts.BaseContextTokens = func(string, bool) int { return 6400 }
+	s.opts.BaseContextTokens = func(string, bool, string) int { return 6400 }
 	s.busy = true
 	s.handleStreamEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{
 		InputTokens: 1400000, OutputTokens: 1000, TotalTokens: 1401000,
@@ -242,7 +242,7 @@ func TestFooterCtxResetsOnAutoCompaction(t *testing.T) {
 // instead of the stale pre-compaction measurement.
 func TestFooterCtxCompactedTurnWithoutUsageFallsBackToEstimate(t *testing.T) {
 	s := newLiveCtxSession(t)
-	s.opts.BaseContextTokens = func(string, bool) int { return 6400 }
+	s.opts.BaseContextTokens = func(string, bool, string) int { return 6400 }
 	compacted := []llm.Message{{Role: "user", Content: strings.Repeat("h", 4000)}}
 	s.busy = true
 	s.handleStreamEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{
@@ -257,7 +257,7 @@ func TestFooterCtxCompactedTurnWithoutUsageFallsBackToEstimate(t *testing.T) {
 	}
 
 	s2 := newLiveCtxSession(t)
-	s2.opts.BaseContextTokens = func(string, bool) int { return 6400 }
+	s2.opts.BaseContextTokens = func(string, bool, string) int { return 6400 }
 	s2.busy = true
 	s2.handleStreamEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{
 		InputTokens: 1400000, OutputTokens: 1000, TotalTokens: 1401000,

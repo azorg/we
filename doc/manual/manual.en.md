@@ -1407,8 +1407,13 @@ and with `terminal.images: false` the text label `[image <mime>]` stays and
 no graphics escape is emitted. A Markdown image (a standalone line with
 `![alt]` followed by a path or URL in parentheses) is rendered inline the same way: a local file (absolute path, `~/...`,
 path relative to the session working directory), a `file://` URL or a
-`data:image/<mime>;base64,...` URI; remote URLs are never fetched; without
-graphics the text label `[image: <alt>]` stays. Keys: `terminal.showImages`
+`data:image/<mime>;base64,...` URI. For an HTTP(S) image in fullscreen,
+click **Load photo (Alt+I)** to fetch and fit it to the transcript width.
+Nothing is fetched automatically. Without graphics or in regular mode,
+the image stays a text label `[image: <alt>]`. Click an ordinary web
+link to copy its address, or use **Alt+L**. With several visible links or
+photos, the respective shortcut opens a picker: ↑/↓ to select, Enter to
+confirm, Esc to cancel. Off-screen links are not actionable. Keys: `terminal.showImages`
 (enable inline output, default
 `true`), `terminal.imageWidthCells` (width in cells, default `0` — full
 available transcript width; a positive value caps the width, clamped to 200),

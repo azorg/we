@@ -424,6 +424,9 @@ type Options struct {
 	// AppendSystemPrompt is appended to the effective system prompt.
 	AppendSystemPrompt string
 
+	// InlineImageHint describes the active TUI display in the default prompt.
+	InlineImageHint string
+
 	// Skills lists skills advertised in the system prompt catalog when a
 	// read tool is available.
 	Skills []SkillCatalogEntry

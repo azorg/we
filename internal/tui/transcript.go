@@ -533,7 +533,8 @@ func (s *session) markdownStyle(group string, width int) markdown.Style {
 	style.SyntaxString = firstNonEmpty(s.theme.SyntaxString, style.SyntaxString)
 	style.SyntaxComment = firstNonEmpty(s.theme.SyntaxComment, style.SyntaxComment)
 	style.SyntaxNumber = firstNonEmpty(s.theme.SyntaxNumber, style.SyntaxNumber)
-	style.Hyperlinks = s.colors && s.rawMode
+	style.Hyperlinks = s.colors && s.rawMode && s.cfg.Terminal.Hyperlinks != "false"
+	style.LinkMetadata = s.rawMode && !s.regularMode
 	return style
 }
 
@@ -615,13 +616,14 @@ func contextWithTimeout2s() (context.Context, context.CancelFunc) {
 
 // viewRow is one logical rendered transcript row before terminal wrapping.
 type viewRow struct {
-	text         string
-	group        string
-	role         string
-	kind         transcriptKind
-	intermediate bool
-	hint         bool
-	image        *transcriptImage
+	text           string
+	group          string
+	role           string
+	kind           transcriptKind
+	intermediate   bool
+	hint           bool
+	image          *transcriptImage
+	remoteImageURL string
 }
 
 // policy helpers
@@ -826,11 +828,13 @@ func (s *session) elementViewRowsPlain(el transcriptElement, regular bool) []vie
 // re-rendering persisted assistant markdown so display math can fall back to
 // raw source when the layout does not fit (D-148).
 func (s *session) elementViewRowsAt(el transcriptElement, regular bool, width int) []viewRow {
-	if el.Kind == entryUser && width > 0 && (hasTableCandidate(el.Markdown) || hasMermaidFence(el.Markdown) || hasMarkdownImageLine(el.Markdown)) {
+	if el.Kind == entryUser && width > 0 && (hasTableCandidate(el.Markdown) || hasMermaidFence(el.Markdown) || hasMarkdownImageLine(el.Markdown) || hasLinkCandidate(el.Markdown)) {
 		el.Lines = s.userPromptLines(el.Markdown, width)
 	}
 	if el.Kind == entryAssistant && strings.TrimSpace(el.Markdown) != "" && width > 0 {
-		lines := markdown.Render(el.Markdown, s.markdownImageStyle(el.Group, width))
+		style := s.markdownImageStyle(el.Group, width)
+		style.LinkMetadata = s.rawMode && !regular
+		lines := markdown.Render(el.Markdown, style)
 		return s.markdownImageRows(lines, viewRow{group: el.Group, role: rolePlain, kind: el.Kind, intermediate: el.Intermediate})
 	}
 	return s.elementViewRows(el, regular)

@@ -95,6 +95,8 @@
 | ADR-0074 | [0074-redaction-ask-value-replacement.md](0074-redaction-ask-value-replacement.md) | Диалог redaction approval: пары «значение → подстановка» без `***`, точная подстановка активного стиля, RPC `replacements` | ПРИНЯТО | D-233, план 0112, протокол 0087 |
 | ADR-0075 | [ADR-0075](0075-surrogate-invention-probability.md) | Вероятностная оценка изобретённых surrogate-значений (0..100%) по корреляции с выданным контекстом; `auto` default: порог 80% отменяет вызов инструмента | ПРИНЯТО | D-237, BUG 0120, ADR-0049, BUG 0083 |
 
+| ADR-0076 | [0076-visible-transcript-links.md](0076-visible-transcript-links.md) | Действия для видимых ссылок: копирование, загрузка фото, общий пикер | ПРИНЯТО | D-234/D-240, REQ-TUI-047 |
+
 ## Правила
 
 1. Новый ADR — новый номер `NNNN`; принятый не переписывается, замена —

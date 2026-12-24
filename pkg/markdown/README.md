@@ -103,7 +103,7 @@ func HiddenRune(r rune) bool
 ```
 
 <a name="IsImageLine"></a>
-## func [IsImageLine](<render.go#L414-L416>)
+## func [IsImageLine](<render.go#L441-L443>)
 
 IsImageLine reports whether a line is a standalone markdown image
 `![alt](src)` (optional surrounding spaces), the form Render hands to
@@ -114,7 +114,7 @@ func IsImageLine(line string) bool
 ```
 
 <a name="Render"></a>
-## func [Render](<render.go#L50-L166>)
+## func [Render](<render.go#L52-L168>)
 
 Render converts markdown text into sanitized display lines, applying ANSI
 styling when style.Colors is enabled. Fenced code blocks (including syntax
@@ -148,7 +148,7 @@ func RuneWidth(r rune) int
 ```
 
 <a name="Truncate"></a>
-## func [Truncate](<render.go#L421>)
+## func [Truncate](<render.go#L448>)
 
 Truncate limits a styled line to complete graphemes within the cell budget.
 
@@ -157,7 +157,7 @@ func Truncate(s string, width int) string
 ```
 
 <a name="VisibleWidth"></a>
-## func [VisibleWidth](<render.go#L418>)
+## func [VisibleWidth](<render.go#L445>)
 
 ```go
 func VisibleWidth(s string) int
@@ -173,7 +173,7 @@ func Wrap(s string, width int) []string
 ```
 
 <a name="Style"></a>
-## type [Style](<interface.go#L6-L76>)
+## type [Style](<interface.go#L6-L80>)
 
 Style configures ANSI styling for markdown rendering.
 
@@ -211,6 +211,10 @@ type Style struct {
 
 	// Hyperlinks enables OSC 8 clickable links when colors are enabled.
 	Hyperlinks bool
+
+	// LinkMetadata emits OSC 8 markers for HTTP(S) links, including bare URLs,
+	// even in plain style. The caller must strip markers before plain output.
+	LinkMetadata bool
 
 	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
@@ -252,7 +256,7 @@ type Style struct {
 ````
 
 <a name="DefaultStyle"></a>
-### func [DefaultStyle](<interface.go#L79-L98>)
+### func [DefaultStyle](<interface.go#L83-L102>)
 
 DefaultStyle returns a readable style (colors can be disabled for line mode).
 

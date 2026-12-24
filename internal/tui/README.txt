@@ -39,6 +39,10 @@ func HandbookCommandRefs() []handbook.TUICommand
     HandbookCommandRefs returns the built-in TUI slash command metadata for the
     embedded handbook reference generator.
 
+func InlineImageHintFrom(ctx context.Context) string
+    InlineImageHintFrom returns the inline image instructions for this TUI
+    request.
+
 func IsKeyAction(action string) bool
     IsKeyAction reports whether action is a known configurable action id.
 
@@ -233,7 +237,7 @@ type Options struct {
 	Summarizer Summarizer
 
 	// BaseContextTokens estimates the system prompt and active tool schemas.
-	BaseContextTokens func(modelRef string, webEnabled bool) int
+	BaseContextTokens func(modelRef string, webEnabled bool, imageHint string) int
 
 	// RequestAppenders supply optional manual compaction instructions.
 	RequestAppenders core.RequestAppenders

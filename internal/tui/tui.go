@@ -134,6 +134,7 @@ type session struct {
 	baseTokens            int
 	baseModel             string
 	baseWeb               bool
+	baseImageHint         string
 	baseReady             bool
 	skills                []ext.Skill
 	prompts               []ext.Prompt
@@ -255,6 +256,11 @@ type session struct {
 	lastFrameCols         int
 	lastFrameRows         int
 	renderedAll           []string
+	visibleLinks          []transcriptLink
+	renderedViews         []viewRow
+	renderedHasOverlay    bool
+	remoteImages          remoteImageState
+	linkClick             bool
 	renderedStart         int
 	renderedVisible       int
 	renderedPromptLines   []int
@@ -1151,7 +1157,7 @@ func (s *session) runPromptMode(ctx context.Context, line string, record bool) {
 	s.beginUserGroup(line)
 	s.appendUserImages(attachments)
 	approver := &tuiApprover{session: s}
-	ctx = s.webContext(ctx)
+	ctx = s.requestContext(ctx)
 	res, err := s.opts.Executor(ctx, expanded, attachments, s.history, s.mode, s.effectiveModelRef(), approver, nil)
 	if err != nil {
 		s.applyExecPartialResult(ctx, res)
@@ -1355,7 +1361,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.compactObserved = false
 	s.tps.Reset()
 	execCtx, cancel := context.WithCancel(ctx)
-	execCtx = s.webContext(execCtx)
+	execCtx = s.requestContext(execCtx)
 	s.execCancel = cancel
 	approver := &tuiApprover{session: s}
 	history := s.history
@@ -2062,6 +2068,9 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	s.redactionCh = make(chan redactionCall, 1)
 	s.clipboardPasteCh = make(chan clipboardPaste, 1)
 	s.execDone = make(chan execOutcome, 1)
+	imageCtx, cancelImages := context.WithCancel(ctx)
+	defer cancelImages()
+	s.remoteImages = remoteImageState{ctx: imageCtx, done: make(chan remoteImageResult, 1)}
 	defer func() {
 		if s.execCancel != nil {
 			s.execCancel()
@@ -2156,6 +2165,9 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 				}
 			case res := <-s.clipboardPasteCh:
 				s.applyClipboardPaste(in.Fd(), res)
+				renderDue(true)
+			case result := <-s.remoteImages.done:
+				s.finishRemoteImage(result)
 				renderDue(true)
 			case done := <-s.execDone:
 				s.finishExec(ctx, done)
@@ -2294,6 +2306,7 @@ func (s *session) renderRaw(out *os.File, input []rune) {
 
 func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.viewCols = cols
+	s.visibleLinks = s.visibleLinks[:0]
 	s.jumpRow, s.jumpCol, s.jumpWidth = 0, 0, 0
 	s.tabHits = nil
 	s.mainPrompt.ruleRow = 0
@@ -2798,6 +2811,14 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if len(allViews) == len(all) {
 		lineViews = allViews[start:end]
 	}
+	s.renderedViews = append(s.renderedViews[:0], lineViews...)
+	s.renderedHasOverlay = false
+	for _, overlay := range uiSnap.overlays {
+		if overlay.Visible {
+			s.renderedHasOverlay = true
+			break
+		}
+	}
 
 	var outRows []string
 	// Rule rows (editor rules, prompt panel rule, observation separator) are
@@ -2887,6 +2908,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		outRows = append(outRows, line)
 	}
+	s.collectVisibleLinks(outRows, lineViews, visible, uiSnap.overlays)
 	outRows = append(outRows, pendingLines...)
 	if showWidgets && uiSnap.widgetAbove != "" {
 		outRows = append(outRows, strings.Split(uiSnap.widgetAbove, "\n")...)
@@ -2979,10 +3001,16 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			bottomRule := strings.Repeat("─", cols)
 			toggleShown := !observing && !editorOverlay
 			if toggleShown && s.busy {
-				// The expand hotkey hint is shown only while the agent is
-				// working; in normal input mode the bottom editor rule is
-				// plain and Alt+Down stays a hidden easter egg (REQ-TUI-042).
+				// Keep the working prompt-panel action on the bottom rule.
 				bottomRule = promptPanelRuleLine(cols, promptPanelToggleLabel(promptPanelLabelExpand, s.promptPanelToggleHintText()))
+			}
+			if hint := s.visibleLinksHint(); hint != "" && toggleShown {
+				if s.busy {
+					top := len(outRows) - editorHeight - 1
+					outRows[top] = Paint(promptPanelRuleLine(cols, hint), ruleColor, s.colors)
+				} else {
+					bottomRule = promptPanelRuleLine(cols, hint)
+				}
 			}
 			outRows = append(outRows, paintRuleRow(Paint(bottomRule, ruleColor, s.colors)))
 			if toggleShown {
@@ -3063,6 +3091,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	for i := range outRows {
 		outRows[i] = fitTerminalRow(s.applyBaseBackground(outRows[i], cols), cols)
+	}
+	if !s.colors || s.cfg.Terminal.Hyperlinks == "false" {
+		for i := range outRows {
+			outRows[i] = stripLinkMetadata(outRows[i])
+		}
 	}
 	// Inline image placements (D-148): Kitty placements are sent after every
 	// text row so no clear or text write intersects them (terminals that store
@@ -3431,11 +3464,12 @@ func (s *session) refreshBaseContext() {
 		return
 	}
 	ref := s.effectiveModelRef()
-	if s.baseReady && s.baseModel == ref && s.baseWeb == s.webToolsEnabled {
+	imageHint := s.inlineImageHint()
+	if s.baseReady && s.baseModel == ref && s.baseWeb == s.webToolsEnabled && s.baseImageHint == imageHint {
 		return
 	}
-	s.baseTokens = s.opts.BaseContextTokens(ref, s.webToolsEnabled)
-	s.baseModel, s.baseWeb, s.baseReady = ref, s.webToolsEnabled, true
+	s.baseTokens = s.opts.BaseContextTokens(ref, s.webToolsEnabled, imageHint)
+	s.baseModel, s.baseWeb, s.baseReady, s.baseImageHint = ref, s.webToolsEnabled, true, imageHint
 	s.lastContext, s.liveContext, s.compactedContext = 0, 0, 0
 }
 

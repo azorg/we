@@ -120,6 +120,10 @@ type Style struct {
 	// Hyperlinks enables OSC 8 clickable links when colors are enabled.
 	Hyperlinks bool
 
+	// LinkMetadata emits OSC 8 markers for HTTP(S) links, including bare URLs,
+	// even in plain style. The caller must strip markers before plain output.
+	LinkMetadata bool
+
 	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
 

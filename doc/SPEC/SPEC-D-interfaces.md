@@ -1000,7 +1000,8 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
    provider: <provider>).`; пропущенные части опускаются, нет модели —
    секции нет;
 7. `# Environment` — `Working directory: <абсолютный путь>`,
-   `Platform: <GOOS>`, `Date: <YYYY-MM-DD>`;
+   `Platform: <GOOS>`, `Date: <YYYY-MM-DD>`; дополнительно только для
+   графического TUI — краткая подсказка о показе изображений (SPEC-T §5.12б);
 8. `# Redaction` — контракт placeholder-ов при включённом маскировании
    (`REQ-SEC-047`).
 
@@ -1020,7 +1021,8 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 - `--system-prompt` заменяет встроенный блок (пп. 1–3, 6–7), сохраняя
   `--append-system-prompt`, `# Skills` и `# Redaction`;
 - тот же состав и порядок — во всех режимах (`we run` text/json/rpc,
-  `we tui`, субагенты) и в `--preview-request`.
+  `we tui`, субагенты) и в `--preview-request`, кроме подсказки о
+  графике, доступной только main в TUI (включая `/preview-request`).
 
 Подробное обоснование и сравнение с аналогами (pi, opencode, codewhale) —
 ADR-0055 (`doc/ai/adr/0055-system-prompt.md`).

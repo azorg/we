@@ -13,6 +13,7 @@ import "github.com/azorg/we/internal/tui"
 - [func ComputeOverlayRect](#ComputeOverlayRect)
 - [func DefaultKeybindings](#DefaultKeybindings)
 - [func HandbookCommandRefs](#HandbookCommandRefs)
+- [func InlineImageHintFrom](#InlineImageHintFrom)
 - [func IsKeyAction](#IsKeyAction)
 - [func IsKnownTheme](#IsKnownTheme)
 - [func IsTerminal](#IsTerminal)
@@ -160,6 +161,15 @@ the embedded handbook reference generator.
 
 ```go
 func HandbookCommandRefs() []handbook.TUICommand
+```
+
+<a name="InlineImageHintFrom"></a>
+## func [InlineImageHintFrom](<remote_image.go#L14-L17>)
+
+InlineImageHintFrom returns the inline image instructions for this TUI request.
+
+```go
+func InlineImageHintFrom(ctx context.Context) string
 ```
 
 <a name="IsKeyAction"></a>
@@ -359,7 +369,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L306>)
+### func [New](<tui.go#L312>)
 
 New returns the default TUI App implementation.
 
@@ -573,7 +583,7 @@ type Options struct {
 	Summarizer Summarizer
 
 	// BaseContextTokens estimates the system prompt and active tool schemas.
-	BaseContextTokens func(modelRef string, webEnabled bool) int
+	BaseContextTokens func(modelRef string, webEnabled bool, imageHint string) int
 
 	// RequestAppenders supply optional manual compaction instructions.
 	RequestAppenders core.RequestAppenders
