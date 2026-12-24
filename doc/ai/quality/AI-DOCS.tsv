@@ -1,10 +1,4 @@
-doc/ai/bugs/0037.tui-editor-softwrap-arrows.md	number
-doc/ai/bugs/0038.tui-editor-ctrl-j-newline.md	number
 doc/ai/bugs/0103.release-pdf-build-md01.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Автор,field:Ветка,field:Задача,field:Инвариант,field:Назначен,field:Обнаружено,field:Объект/окружение,field:Триаж,field:Файл,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
 doc/ai/bugs/0105.todo-session-binding.md	evidence:9
 doc/ai/bugs/0107.footer-busy-usage-label-colors.md	evidence:9
 doc/ai/bugs/0108.tui-cd-display-path.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Автор,field:Ветка,field:Задача,field:Инвариант,field:Назначен,field:Обнаружено,field:Объект/окружение,field:Основание,field:Приоритет,field:Триаж,field:Файл,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/qa/0042.tool-schema-properties.md	number
-doc/ai/qa/0061.prompt-panel-scroll.md	number
-doc/ai/qa/0066.native-clipboard.md	number,status
-doc/ai/qa/0070.system-prompt.md	number

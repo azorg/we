@@ -373,7 +373,7 @@
   (статус, §4 — обе строки пробелов, §6), `D-170`. Красный флаг `DB-04`
   снят (`debt_check.py --check`: `active=3, findings=0` → после TD-026:
   `active=2, findings=0`).
-- `TD-026` ЗАКРЫТ (`D-176`, протокол `doc/ai/qa/0070.sound-notify-tui-and-api.md`):
+- `TD-026` ЗАКРЫТ (`D-176`, протокол `doc/ai/qa/0086.sound-notify-tui-and-api.md`):
   - tmux `UI-091` (`scripts/tui-tmux-test.py`, `doc/ai/qa/TUI-CHECKS.tsv`):
     TUI-путь `beep` — mock LLM с двумя субагентами, stub `paplay`, параметр
     `volume` задан `we ext config beep volume 32768`; `subagent_end` → 2 ×
@@ -1326,7 +1326,7 @@
 
 - По решению Автора: REQ-TUI-012, SPEC-T, ADR-0044, план 0100.
 - X11, Wayland data-control и WinAPI, резервные утилиты и OSC 52;
-  проверка и ограничения — doc/ai/qa/0066.native-clipboard.md.
+  проверка и ограничения — doc/ai/qa/0085.native-clipboard.md.
 
 ## 2026-12-22 [Вт] (AI-ассистент) <redaction-s1> — redaction S1: шаблонная библиотека и `pkg/redact` (`D-151`, ADR-0043/0045)
 
@@ -2020,7 +2020,7 @@
     §2.1.4/§2.1.9 д/ж/§3.2, `SPEC-Q` `AC-TUI-04`, `TRACE-MAP.tsv`/
     `TRACE.tsv`, ADR-0041 §9, `D-140`, план 0093 (`WE-0098`), реестры,
     руководства RU/EN и man RU/EN, `TUI-CHECKS.tsv`, протокол
-    `doc/ai/qa/0061.prompt-panel-scroll.md`.
+    `doc/ai/qa/0084.prompt-panel-scroll.md`.
 - Проверки: `go test ./internal/tui ./internal/config ./internal/cmd
   -count=1` — PASS; tmux-харнесс — 67/67 PASS (`UI-072`, `UI-057` и
   др.); `go run ./tools/spectrace -root . -check` — PASS (260 строк);
@@ -3036,7 +3036,7 @@
 - SPEC: `REQ-LLM-017` в `doc/SPEC/SPEC.md` §4.5, пункт в
   `doc/SPEC/SPEC-D-interfaces.md`, строка в `SPEC-H-traceability.md` и
   `TRACE-MAP.tsv`/`TRACE.tsv`; документация `doc/ai/bugs/0065.*`,
-  протокол `doc/ai/qa/0042.tool-schema-properties.md`; артефакты
+  протокол `doc/ai/qa/0083.tool-schema-properties.md`; артефакты
   `build/bugs/0065/` (вне git).
 - Прочее: `internal/redact/cmd_probe/main.go` (правка Автора в рабочем
   дереве) отформатирован `gofmt -w` — иначе падал гейт `fmt-check` в
@@ -6242,7 +6242,7 @@
 - Остаток: перенос редактора `we` по рунам, не word-aware (как pi) —
   отдельной задачей; полный `make tui-tmux-check`/`make check` на момент
   закрытия содержат несвязанные in-progress падения других задач.
-- `doc/ai/bugs/0037.tui-editor-softwrap-arrows.md` (P1, ИСПРАВЛЕН).
+- `doc/ai/bugs/0117.tui-editor-softwrap-arrows.md` (P1, ИСПРАВЛЕН).
 
 ## Сессия 2026-12-20: дефект 0038 — Ctrl+J не даёт видимой новой строки (ИСПРАВЛЕН)
 
@@ -6265,7 +6265,7 @@
   — PASS; tmux `UI-028` обновлён (файл внешнего редактора с `\n` в конце →
   2 визуальные строки, линейки `[18,21]`, пустая строка, курсор `(0,20)`).
 - Артефакты: `build/bugs/0038/`, `build/tui-tmux/UI-042.*`.
-- `doc/ai/bugs/0038.tui-editor-ctrl-j-newline.md` (P1, ИСПРАВЛЕН).
+- `doc/ai/bugs/0118.tui-editor-ctrl-j-newline.md` (P1, ИСПРАВЛЕН).
 
 ## Сессия 2026-12-20: ADR-0022 этапы 4.2–4.6 — синхронизация SPEC/QA/плана/ADR (4.7 в работе)
 

@@ -970,7 +970,7 @@
   (сверено с pi `wordWrapLine`), `TestEditorWrapWidthReservesCursorColumn`,
   `TestSoftWrapWordAwareUpDown`, tmux `UI-067` (обновлены `UI-003`/`UI-041`,
   `make tui-tmux-check` — 58/58 PASS); `SPEC-T` §2.1.4, протокол
-  `doc/ai/qa/0047.editor-word-wrap.md`, журнал BUG 0037 §12.
+  `doc/ai/qa/0047.editor-word-wrap.md`, журнал BUG 0117 §12.
 - `TD-012` ЗАКРЫТ (2026-12-21): tmux-чеки `UI-065` (окно прокрутки
   редактора: 25 строк через `Ctrl+J`, 19 видимых строк `line8..line25` +
   пустая строка `\n`, курсор `(0,bottom-1)`) и `UI-066` (ответ мастера
@@ -978,7 +978,7 @@
   редактор пустым); `scripts/tui-tmux-test.py` — 57/57 PASS
   (`build/tui-tmux/report.json`); `doc/ai/qa/TUI-CHECKS.tsv`,
   `.agents/skills/we-tui-testing/SKILL.md` (`UI-001..066`),
-  `doc/ai/qa/0001.tui-pi-parity.md`, журналы BUG 0038 §12 / BUG 0056 §12.
+  `doc/ai/qa/0001.tui-pi-parity.md`, журналы BUG 0118 §12 / BUG 0056 §12.
 - `TD-007` ЗАКРЫТ (2026-12-21): валидация вложенных типов JSON Schema
   инструментов расширений/MCP при загрузке — `validateToolSchema`
   (`internal/cmd/tool_schema.go`; корневой `type: object`, рекурсивные
@@ -1091,7 +1091,7 @@
   границе `internal/llm` в корректный JSON Schema object во всех 4 провайдерах
   и в обоих путях (`internal/llm/tools_schemas.go`), `REQ-LLM-017`;
   тесты `internal/llm/tools_schemas*_test.go`, протокол
-  `doc/ai/qa/0042.tool-schema-properties.md`; `make check` PASS.
+  `doc/ai/qa/0083.tool-schema-properties.md`; `make check` PASS.
 - Инициализирован репозиторий we, подключён `origin`
   `git@github.com:azorg/we.git` поверх начального коммита `Initial commit`.
 - Взят каркас `ai-rnd` (сценарий C, greenfield): `AGENTS.md`,
@@ -2757,15 +2757,15 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   (параллельная задача TUI-команд/скрипта tmux) и manual/man removed-commands
   drift; push не выполнялся (`D-07`).
 
-## Сессия 2026-12-20: BUG 0037/0038 — редактор: мягкий перенос и Ctrl+J (ИСПРАВЛЕНЫ)
+## Сессия 2026-12-20: BUG 0117/0038 — редактор: мягкий перенос и Ctrl+J (ИСПРАВЛЕНЫ)
 
-- `doc/ai/bugs/0037.tui-editor-softwrap-arrows.md` (P1): `Up/Down` в поле
+- `doc/ai/bugs/0117.tui-editor-softwrap-arrows.md` (P1): `Up/Down` в поле
   ввода `we` не двигали курсор по мягко перенесённым визуальным строкам
   одной логической строки (работали только по `\n`); pi 1.10.0 в tmux
   двигает по визуальным строкам с «липкой» колонкой, `Up` на первой
   визуальной строке при колонке >0 → начало логической строки, `Down` на
   последней → конец логической строки/история.
-- `doc/ai/bugs/0038.tui-editor-ctrl-j-newline.md` (P1): `Ctrl+J` вставлял
+- `doc/ai/bugs/0118.tui-editor-ctrl-j-newline.md` (P1): `Ctrl+J` вставлял
   `\n`, но `wrapEditorInput` терял завершающую пустую визуальную строку —
   курсор возвращался в начало строки, поле ввода не расширялось по
   вертикали; pi показывает пустую вторую визуальную строку и курсор на ней.

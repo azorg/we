@@ -152,7 +152,7 @@ func TestSoftWrapDownMovesToLineEnd(t *testing.T) {
 	}
 }
 
-// TestCtrlJInsertsVisibleNewlineRow covers BUG 0038: Ctrl+J adds a newline
+// TestCtrlJInsertsVisibleNewlineRow covers BUG 0118: Ctrl+J adds a newline
 // that renders as an extra visual row, with the cursor moved onto that row
 // instead of jumping to the start of the previous line.
 func TestCtrlJInsertsVisibleNewlineRow(t *testing.T) {
