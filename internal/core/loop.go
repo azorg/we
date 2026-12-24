@@ -151,7 +151,7 @@ func PreviewRequestContext(ctx context.Context, opts Options, prompt string) (ll
 	agent.messages = append(agent.messages, agent.userMessage(extended, opts.Attachments))
 	agent.inputAdded = extended != prompt
 	if len(opts.RequestAppenders) > 0 {
-		if err := agent.compactIfNeeded(ctx); err != nil {
+		if err := agent.compactIfNeeded(ctx, nil); err != nil {
 			return llm.Request{}, err
 		}
 	}

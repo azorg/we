@@ -3804,3 +3804,13 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 ## 2026-12-24 — DOC-01
 
 [Срез рабочих документов](quality/AI-DOCS.md): 412 из 501 требуют сверки. Открыты BUG 0113 и два аудита. Подключён make ai-docs-check, нужен комплект ai-rnd с изменениями L-31.
+
+## 2026-12-24 — BUG 0119 / D-236 (контекст после auto-compaction)
+
+Исправлено устаревшее значение заполненности контекста в футере после
+автоматической компакции: ядро эмитит `core.EventCompact` (`auto`/`overflow`,
+`ContextTokens`), TUI сбрасывает измерение и показывает локальную оценку `~`
+до следующего usage (включая завершение хода без usage после сжатия),
+субагентский observation footer сбрасывает `liveContext`. Регресс-тесты
+`TestFooterCtxResetsOnAutoCompaction` и др. PASS; BUG 0119 ИСПРАВЛЕН,
+протокол 0089; `REQ-TUI-029`/`SPEC-T` уточнены, `D-236` принято.

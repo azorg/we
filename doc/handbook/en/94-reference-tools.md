@@ -28,6 +28,7 @@ tags: [инструменты, события, хуки, манифест, пр�
 - `agent_start`
 - `before_agent_start`
 - `before_provider_request`
+- `compact`
 - `context`
 - `context_with_system`
 - `error`

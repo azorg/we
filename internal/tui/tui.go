@@ -128,6 +128,9 @@ type session struct {
 	childUsage            core.Usage
 	liveContext           int
 	lastContext           int
+	compactedContext      int
+	compactionPending     bool
+	compactObserved       bool
 	baseTokens            int
 	baseModel             string
 	baseWeb               bool
@@ -1344,6 +1347,9 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.childUsage = core.Usage{}
 	s.liveUsage = core.Usage{}
 	s.liveContext = 0
+	s.compactedContext = 0
+	s.compactionPending = false
+	s.compactObserved = false
 	s.tps.Reset()
 	execCtx, cancel := context.WithCancel(ctx)
 	execCtx = s.webContext(execCtx)
@@ -1438,6 +1444,8 @@ func (s *session) handleStreamEvent(ev core.Event) {
 		s.appendStreamDelta(entryThinking, ev.Delta)
 	case core.EventUsage:
 		s.noteLiveUsage(ev.Usage)
+	case core.EventCompact:
+		s.noteCompaction(ev)
 	case core.EventTurnEnd:
 		s.handleTurnEnd(ev)
 	case core.EventUserMessage:
@@ -1556,10 +1564,19 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 		}
 	}
 	s.busy = false
-	s.lastContext = s.liveContext
+	if s.compactionPending || (out.res.Outcome.Compactions > 0 && !s.compactObserved) {
+		// A compaction invalidated the previous usage measurement and no new
+		// usage arrived after it: fall back to the committed-history estimate.
+		s.lastContext = 0
+	} else {
+		s.lastContext = s.liveContext
+	}
 	s.childUsage = core.Usage{}
 	s.liveUsage = core.Usage{}
 	s.liveContext = 0
+	s.compactedContext = 0
+	s.compactionPending = false
+	s.compactObserved = false
 	s.execEvents = nil
 	s.streamText = ""
 	s.streamThinking = ""
@@ -3337,7 +3354,23 @@ func (s *session) noteLiveUsage(u core.Usage) {
 	s.childUsage = core.Usage{}
 	s.liveContext = contextFillTokens(prev, u)
 	s.lastContext = 0
+	s.compactedContext = 0
+	s.compactionPending = false
 	s.liveUsage = u
+}
+
+// noteCompaction resets the context measurement after an automatic compaction
+// replaced the history: the previous provider call no longer describes the
+// current context, so the footer shows the local estimate until the next
+// usage event arrives (REQ-TUI-029).
+func (s *session) noteCompaction(ev core.Event) {
+	s.liveContext = 0
+	s.lastContext = 0
+	s.compactedContext = 0
+	s.compactionPending = true
+	s.compactObserved = true
+	s.refreshBaseContext()
+	s.compactedContext = s.baseTokens + ev.ContextTokens
 }
 
 // contextFillTokens returns the context tokens of a single provider call from
@@ -3373,7 +3406,7 @@ func (s *session) refreshBaseContext() {
 	}
 	s.baseTokens = s.opts.BaseContextTokens(ref, s.webToolsEnabled)
 	s.baseModel, s.baseWeb, s.baseReady = ref, s.webToolsEnabled, true
-	s.lastContext, s.liveContext = 0, 0
+	s.lastContext, s.liveContext, s.compactedContext = 0, 0, 0
 }
 
 // contextEstimate prefers the latest call even when smaller than the estimate.
@@ -3384,6 +3417,9 @@ func (s *session) contextEstimate() int {
 	}
 	if s.lastContext > 0 {
 		return s.lastContext
+	}
+	if s.busy && s.compactedContext > 0 {
+		return s.compactedContext
 	}
 	return s.baseTokens + s.historyContextTokens()
 }

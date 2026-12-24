@@ -1169,7 +1169,10 @@ updates as token usage arrives (the fill is the last request's context, not
 a sum over the steps of a run) and remains visible after the response.
 At startup and after a context change, ~ before the percentage marks a local
 estimate of the system prompt, tool descriptions and schemas, and saved history.
-It makes no model request and does not increase ↑/↓. While the model works, the cost value (`$X.XXXX`/
+It makes no model request and does not increase ↑/↓. Automatic history
+compaction resets the stale measurement: the local `~` estimate is shown
+until the next provider response, including when the turn ends without
+usage after compaction. While the model works, the cost value (`$X.XXXX`/
 currency, without a `cost:` label) is shown
 after the context only when a tariff is configured and the whole line with
 the field fits the terminal width (otherwise the field is omitted and not

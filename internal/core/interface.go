@@ -69,6 +69,10 @@ type Event struct {
 	Window   int
 	MaxSteps int
 
+	// ContextTokens is the estimated conversation token count after
+	// compaction (EventCompact).
+	ContextTokens int
+
 	// HasToolCalls reports whether a finalized turn requested tool calls
 	// (EventTurnEnd); intermediate assistant text is associated with them.
 	HasToolCalls bool

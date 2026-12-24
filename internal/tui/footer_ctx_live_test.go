@@ -198,3 +198,75 @@ func TestFooterCtxIdleAndPromptStatesIgnoreLiveValue(t *testing.T) {
 }
 
 // EOF: "footer_ctx_live_test.go"
+
+// TestFooterCtxResetsOnAutoCompaction is the BUG 0119 regression: automatic
+// compaction replaces the measured history, so the footer must drop the stale
+// pre-compaction fill (which can exceed 100%) and show the local estimate until
+// the next usage event arrives, and keep the estimate when the turn ends
+// without usage after compaction.
+func TestFooterCtxResetsOnAutoCompaction(t *testing.T) {
+	s := newLiveCtxSession(t)
+	s.opts.BaseContextTokens = func(string, bool) int { return 6400 }
+	s.busy = true
+	s.handleStreamEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{
+		InputTokens: 1400000, OutputTokens: 1000, TotalTokens: 1401000,
+	}})
+	if got := s.contextUsageText(); got != "1094.5%/128K" {
+		t.Fatalf("pre-compaction ctx = %q, want 1094.5%%/128K", got)
+	}
+	s.handleStreamEvent(core.Event{Type: core.EventCompact, Delta: "auto", ContextTokens: 1000})
+	if got := s.contextUsageText(); got != "~5.8%/128K" {
+		t.Fatalf("ctx after compaction = %q, want local estimate ~5.8%%/128K", got)
+	}
+	if line := s.fullFooterLines(200)[0]; !strings.Contains(line, " ~5.8%/128K") {
+		t.Errorf("busy footer after compaction = %q, want estimate", line)
+	}
+	s.handleStreamEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{
+		InputTokens: 1408000, OutputTokens: 1500, TotalTokens: 1409500,
+	}})
+	if got := s.contextUsageText(); got != "6.6%/128K" {
+		t.Fatalf("ctx after post-compaction usage = %q, want 6.6%%/128K", got)
+	}
+	s.finishExec(context.Background(), execOutcome{res: core.Result{
+		Messages: []llm.Message{{Role: "user", Content: strings.Repeat("h", 4000)}},
+		Outcome:  core.Outcome{Compactions: 1},
+	}})
+	if got := s.contextUsageText(); got != "6.6%/128K" {
+		t.Errorf("ctx after compacted turn = %q, want measured 6.6%%/128K", got)
+	}
+}
+
+// TestFooterCtxCompactedTurnWithoutUsageFallsBackToEstimate covers a turn that
+// auto-compacted and then ended without a usage event (abort/provider error):
+// the committed history is compacted, so the footer must use the estimate
+// instead of the stale pre-compaction measurement.
+func TestFooterCtxCompactedTurnWithoutUsageFallsBackToEstimate(t *testing.T) {
+	s := newLiveCtxSession(t)
+	s.opts.BaseContextTokens = func(string, bool) int { return 6400 }
+	compacted := []llm.Message{{Role: "user", Content: strings.Repeat("h", 4000)}}
+	s.busy = true
+	s.handleStreamEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{
+		InputTokens: 1400000, OutputTokens: 1000, TotalTokens: 1401000,
+	}})
+	s.finishExec(context.Background(), execOutcome{
+		err: context.Canceled,
+		res: core.Result{Messages: compacted, Outcome: core.Outcome{Compactions: 1}},
+	})
+	if got := s.contextUsageText(); got != "~5.8%/128K" {
+		t.Fatalf("ctx after compacted error = %q, want estimate ~5.8%%/128K", got)
+	}
+
+	s2 := newLiveCtxSession(t)
+	s2.opts.BaseContextTokens = func(string, bool) int { return 6400 }
+	s2.busy = true
+	s2.handleStreamEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{
+		InputTokens: 1400000, OutputTokens: 1000, TotalTokens: 1401000,
+	}})
+	s2.handleStreamEvent(core.Event{Type: core.EventCompact, Delta: "auto", ContextTokens: 1000})
+	s2.finishExec(context.Background(), execOutcome{res: core.Result{
+		Messages: compacted, Outcome: core.Outcome{Compactions: 1},
+	}})
+	if got := s2.contextUsageText(); got != "~5.8%/128K" {
+		t.Fatalf("ctx after compacted turn without usage = %q, want estimate ~5.8%%/128K", got)
+	}
+}

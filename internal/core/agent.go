@@ -504,7 +504,7 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 		if err := a.drainQueuesIntoMessages(ctx, false, emit); err != nil {
 			return rollback(err)
 		}
-		if err := a.compactIfNeeded(ctx); err != nil {
+		if err := a.compactIfNeeded(ctx, emit); err != nil {
 			return rollback(err)
 		}
 		if err := a.transformContext(ctx); err != nil {
@@ -555,7 +555,7 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 				break
 			}
 			if !emitted && !overflowRetried && a.opts.CompactionEnabled && contextOverflowError(err) {
-				compacted, compactErr := a.compactForOverflow(ctx)
+				compacted, compactErr := a.compactForOverflow(ctx, emit)
 				if compactErr != nil {
 					return rollback(compactErr)
 				}
@@ -1102,7 +1102,7 @@ func (a *Agent) transformContext(ctx context.Context) error {
 	return nil
 }
 
-func (a *Agent) compactIfNeeded(ctx context.Context) error {
+func (a *Agent) compactIfNeeded(ctx context.Context, emit func(Event)) error {
 	if !a.opts.CompactionEnabled || a.opts.ContextWindow <= 0 || len(a.messages) == 0 {
 		return nil
 	}
@@ -1124,6 +1124,13 @@ func (a *Agent) compactIfNeeded(ctx context.Context) error {
 	if res.Removed > 0 {
 		a.messages = res.Messages
 		a.recordCompaction()
+		if emit != nil {
+			emit(Event{
+				Type:          EventCompact,
+				Delta:         "auto",
+				ContextTokens: estimateContextTokens(a.messages),
+			})
+		}
 		a.emitExtension("session_compact", map[string]any{
 			"removed": res.Removed, "kept": res.Kept, "messages": len(a.messages),
 		})

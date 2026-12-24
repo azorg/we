@@ -396,6 +396,8 @@ func (s *session) handleSubagentEvent(ev core.Event) {
 		st.usage = ev.Usage
 		st.info.Usage = ev.Usage
 		st.noteUsage(ev.Usage)
+	case core.EventCompact:
+		st.liveContext = 0
 	}
 	if s.picker == "subagents" {
 		s.refreshSubagentPicker("")

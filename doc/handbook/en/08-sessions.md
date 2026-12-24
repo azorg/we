@@ -36,7 +36,8 @@ we --resume <id> -p "continue"
 ## Context compaction
 
 - Automatic compaction at a threshold (`compaction.*`) and manual `/compact`;
-  the full history archive is kept.
+  the full history archive is kept. After compaction the footer shows the
+  `~` estimate until the next provider response.
 - The summary is produced by the model; settings live under `compaction` in
   `config.yaml` (`enabled`, `reserve`, `keep-recent`, threshold).
 - Branching and forking preserve extension state at the chosen message.

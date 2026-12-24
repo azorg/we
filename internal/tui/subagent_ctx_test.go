@@ -110,6 +110,22 @@ func TestSubagentObservationFooterCtxLiveAndFinal(t *testing.T) {
 	if got := s.fullObservationFooterLine1(st2, 200); !strings.Contains(got, " 5.0%/128K") {
 		t.Errorf("fallback observation footer line1 = %q, want 5.0%%/128K", got)
 	}
+
+	// Automatic compaction invalidates the subagent measurement until the next
+	// usage event (BUG 0119).
+	startSubagent(t, s, core.SubagentInfo{ID: "s3", Role: "helper", Model: "p/sub", Step: 1, MaxSteps: 5})
+	st3 := s.subagentByID("s3")
+	s.handleStreamEvent(core.Event{
+		Type: core.EventUsage, AgentID: "s3",
+		Usage: core.Usage{InputTokens: 12000, OutputTokens: 2000, TotalTokens: 14000},
+	})
+	if got := s.fullObservationFooterLine1(st3, 200); !strings.Contains(got, " 7.0%/200K") {
+		t.Fatalf("pre-compaction subagent footer = %q, want 7.0%%/200K", got)
+	}
+	s.handleStreamEvent(core.Event{Type: core.EventCompact, AgentID: "s3", Delta: "auto", ContextTokens: 1000})
+	if got := s.fullObservationFooterLine1(st3, 200); !strings.Contains(got, " 0.0%/200K") {
+		t.Errorf("subagent footer after compaction = %q, want reset 0.0%%/200K", got)
+	}
 }
 
 // EOF: "subagent_ctx_test.go"
