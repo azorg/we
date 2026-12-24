@@ -11,8 +11,6 @@
  We Extend the commons
 ```
 
-![We Extend (we) — лёгкий локальный ИИ-агент на Go](icon/we-icon.svg)
-
 `we` — лёгкий локальный ИИ-агент для терминала на Go: один статический
 исполняемый файл, облачные и локальные LLM (Anthropic, OpenAI-compatible,
 Google, Ollama), инструменты с правами, маскирование данных, расширения
