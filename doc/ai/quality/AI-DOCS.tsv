@@ -1,88 +1,7 @@
-doc/ai/adr/0008-multi-provider-models.md	section:3a,section:7a
-doc/ai/adr/0009-permissions-and-approval.md	section:3a,section:4a,section:7,section:7a
-doc/ai/adr/0010-sensitive-data-masking.md	section:3a,section:4a,section:7,section:7a
-doc/ai/adr/0011-multimodal-image-content-blocks.md	section:3a,section:7,section:7a
-doc/ai/adr/0012-default-model-selectors.md	section:3a,section:7,section:7a
-doc/ai/adr/0013-managed-policy.md	field:Автор,field:Номер,field:Область,field:Решение,field:Согласовано,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0014-model-cost-energy.md	section:3a,section:7,section:7a
-doc/ai/adr/0015-permission-directives.md	section:3a,section:4a,section:7,section:7a
-doc/ai/adr/0016-empty-default-config.md	section:3a,section:7,section:7a
-doc/ai/adr/0017-sensitive-masking-markers.md	section:3a,section:7,section:7a
-doc/ai/adr/0018-redaction-disable-key.md	section:3a,section:7,section:7a
-doc/ai/adr/0019-stateful-agent-core-loop.md	field:Согласовано,section:3a,section:7a
-doc/ai/adr/0020-shared-interactive-config-cli.md	field:Согласовано,section:3a,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0021-remove-legacy-single-provider.md	section:3a,section:7,section:7a
-doc/ai/adr/0022-schema-addressed-config-command.md	field:Согласовано
-doc/ai/adr/0023-config-lock-directory.md	section:3a,section:7,section:7a
-doc/ai/adr/0024-http-socks5-proxy.md	section:3a,section:7,section:7a
-doc/ai/adr/0025-builtin-web-search.md	section:3a,section:7a
-doc/ai/adr/0026-subagent-observation.md	section:3a,section:4a,section:7a
-doc/ai/adr/0027-external-mcp-extensions.md	section:3a,section:7
-doc/ai/adr/0028-config-branch-implicit.md	field:Согласовано,section:3a,section:4a,section:7,section:7a
-doc/ai/adr/0029-textual-toolcall-llm-boundary.md	field:Номер,field:Область,field:Согласовано,section:3a,section:4a,section:7,section:7a
-doc/ai/adr/0030-redaction-ask-policy.md	field:Номер,field:Область,field:Согласовано,section:3a,section:4a,section:7,section:7a
-doc/ai/adr/0031-mcp-browser-shared-pkg.md	section:3a,section:4a,section:7,section:7a
-doc/ai/adr/0032-remove-redaction-legacy.md	field:Номер,field:Область,field:Согласовано,section:3a,section:4a,section:6,section:7,section:7a
-doc/ai/adr/0033-run-controller-outcome-architecture.md	field:Номер,field:Согласовано,section:3a,section:4a,section:7,section:7a
-doc/ai/adr/0034-top-level-config-file-commands.md	field:Согласовано,section:3a,section:4a,section:6,section:7,section:7a
-doc/ai/adr/0035-transcript-output-architecture.md	field:Согласовано,section:3a,section:4a,section:7a
-doc/ai/adr/0036-lsp-deferred.md	section:3a,section:4a,section:7,section:7a
-doc/ai/adr/0037-redaction-observability-and-headless.md	field:Номер,field:Область,field:Согласовано,section:3a,section:4a,section:6,section:7,section:7a
-doc/ai/adr/0038-workspace-index-in-we.md	field:Согласовано,section:3a,section:4a,section:7a
-doc/ai/adr/0039-index-for-other-agents.md	field:Основание,field:Согласовано,section:3a,section:4a,section:7,section:7a
-doc/ai/adr/0040-llm-stream-header-timeout-retry.md	field:Согласовано,section:3a,section:4a,section:7,section:7a
-doc/ai/adr/0041-unified-prompt-panel.md	field:Согласовано,section:3a,section:4a,section:7a
-doc/ai/adr/0042-tls-insecure-opt-in.md	section:3a,section:4a,section:7a
-doc/ai/adr/0043-format-preserving-redaction.md	section:3a,section:4a,section:7a
-doc/ai/adr/0044-native-clipboard.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0045-redaction-template-library.md	section:3a,section:4a,section:7a
-doc/ai/adr/0046-lua-tool-call-decisions.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0047-lua-context-hooks.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0048-lua-extension-settings.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0049-surrogate-guard.md	field:Согласовано,section:3a,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0050-terminal-textwidth.md	field:Автор,field:Дата,field:Номер,field:Область,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0051-redaction-templates-settings-file.md	field:Согласовано,section:3a,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0052-lua-exec-time.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0053-lua-logging.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0054-lua-context-storage.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0055-system-prompt.md	field:Согласовано,section:3a,section:4a,section:6,section:7,section:7a
-doc/ai/adr/0056-lua-session-state.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0057-lua-usage-widgets.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0058-lua-net-ask.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0059-lua-sqlite.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0060-lua-model-api.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0061-lua-http-server.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0062-lua-http-client.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0063-lua-websocket.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0064-lua-ws-subprotocol-compression.md	field:Автор,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Файл,section:3a,section:4a,section:7a
-doc/ai/adr/0065-lua-dynamic-providers-auth.md	field:Автор,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Файл,section:3a,section:4a,section:7a
-doc/ai/adr/0066-lua-oauth-device-flow.md	field:Автор,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Файл,section:3a,section:4a,section:7a
-doc/ai/adr/0067-lua-oauth-pkce-browser.md	field:Автор,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Файл,section:3a,section:4a,section:7a
-doc/ai/adr/0068-lua-api-core.md	field:Автор,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Файл,section:3a,section:4a,section:6,section:7,section:7a
-doc/ai/adr/0069-lua-api-integrations.md	field:Автор,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Файл,section:3a,section:4a,section:7a
-doc/ai/adr/0070-tui-workdir-switch.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/adr/0072-embedded-handbook.md	section:4a
-doc/ai/adr/0073-handbook-public-links.md	field:Автор,field:Дата,field:Номер,field:Область,field:Основание,field:Решение,field:Согласовано,field:Статус,field:Файл,section:1,section:2,section:3,section:3a,section:4,section:4a,section:5,section:6,section:7,section:7a
-doc/ai/audit/0049.spec-compliance-gap.md	field:Плейбук,field:Статус,section:6a,section:7,section:8
-doc/ai/audit/0072.interim-spec-compliance-audit.md	field:Плейбук,section:6a
-doc/ai/audit/0075.final-spec-compliance-audit.md	field:Плейбук,section:6,section:6a,section:7,section:8
-doc/ai/audit/0076.we-high-cpu-observation.md	field:Исполнитель,field:Плейбук,field:Ревизия,field:Файл,section:6a
-doc/ai/audit/0077.unicode-terminal-width.md	field:Дата,field:Исполнитель,field:Плейбук,field:Ревизия,field:Статус,field:Файл,section:1,section:2,section:3,section:4,section:5,section:6,section:6a,section:7,section:8
-doc/ai/audit/0078.release-readiness-0.0.1.md	field:Плейбук,section:6a
-doc/ai/audit/0079.full-repository-review.md	field:Исполнитель,field:Плейбук,field:Ревизия,field:Файл,section:1,section:2,section:3,section:4,section:5,section:6,section:6a,section:7,section:8
-doc/ai/audit/2026-12-internal-audit.md	field:Плейбук,section:6a,section:7,section:8
-doc/ai/bugs/0001.tui-cursor-hidden.md	classification:Sweep класса,classification:Валидация меры,evidence:9,field:Ветка,field:Задача,field:Инвариант,field:Назначен,field:Обнаружено,field:Приоритет,field:Триаж,section:8a
-doc/ai/bugs/0002.tui-resize-no-redraw.md	classification:Sweep класса,classification:Валидация меры,evidence:9,field:Ветка,field:Задача,field:Инвариант,field:Назначен,field:Обнаружено,field:Приоритет,field:Триаж,section:8a
-doc/ai/bugs/0003.tui-picker-cursor-panic.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Ветка,field:Задача,field:Инвариант,field:Назначен,field:Обнаружено,field:Приоритет,field:Триаж,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/bugs/0004.tui-screen-scroll-cursor-offset.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Ветка,field:Задача,field:Инвариант,field:Назначен,field:Обнаружено,field:Приоритет,field:Триаж,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/bugs/0005.tui-word-wrap-and-footer-fields.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Ветка,field:Задача,field:Инвариант,field:Назначен,field:Обнаружено,field:Приоритет,field:Триаж,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/bugs/0006.tui-pi-layout-autocomplete-parity.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Ветка,field:Задача,field:Инвариант,field:Назначен,field:Обнаружено,field:Приоритет,field:Триаж,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/bugs/0007.tui-scrollbar-missing.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Ветка,field:Задача,field:Инвариант,field:Назначен,field:Обнаружено,field:Приоритет,field:Триаж,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
 doc/ai/bugs/0008.tui-testing-skill-stale-refs.md	section:8a
-doc/ai/bugs/0009.spec-readme-template-refs.md	closure,section:11,section:12
-doc/ai/bugs/0010.step-limit-loses-session.md	closure,evidence:9,section:11,section:12
-doc/ai/bugs/0011.max-tokens-truncation-stops-task.md	closure
-doc/ai/bugs/0013.service-messages-blank-lines.md	closure,section:11,section:12
+doc/ai/bugs/0009.spec-readme-template-refs.md	section:11,section:12
+doc/ai/bugs/0010.step-limit-loses-session.md	evidence:9,section:11,section:12
+doc/ai/bugs/0013.service-messages-blank-lines.md	section:11,section:12
 doc/ai/bugs/0014.trust-prompt-inline-input.md	section:10,section:11,section:12
 doc/ai/bugs/0015.step-limit-100-stops-completed-task.md	evidence:9,section:11,section:12
 doc/ai/bugs/0016.tui-stream-input-spinner-freeze.md	section:10,section:11,section:12
@@ -90,323 +9,105 @@ doc/ai/bugs/0018.config-setup-wrapped-prompt-flood.md	section:8
 doc/ai/bugs/0020.wizard-new-provider-keeps-old-model.md	section:10,section:8
 doc/ai/bugs/0021.wizard-enter-default-limits.md	section:10,section:8
 doc/ai/bugs/0022.wizard-thinking-tools.md	closure,section:10,section:8
-doc/ai/bugs/0025.tui-resume-explicit-id.md	closure
 doc/ai/bugs/0027.wizard-provider-tab-completion.md	closure
 doc/ai/bugs/0028.cli-completer-match-cycling.md	closure
-doc/ai/bugs/0029.tui-highlight-label-and-row-background.md	closure
 doc/ai/bugs/0030.tui-log-message-corrupts-layout.md	closure
-doc/ai/bugs/0031.assistant-style-regression.md	closure
-doc/ai/bugs/0032.default-ref-not-cleared.md	closure
-doc/ai/bugs/0033.tui-quoted-command-args.md	closure
-doc/ai/bugs/0034.light-theme-input-invisible.md	closure
-doc/ai/bugs/0035.subagent-parent-model-bare-id.md	closure
-doc/ai/bugs/0037.subagent-usage-not-accounted.md	closure
-doc/ai/bugs/0037.tui-editor-softwrap-arrows.md	closure,number
-doc/ai/bugs/0038.duplicate-agent-tool-result-event.md	closure
-doc/ai/bugs/0038.tui-editor-ctrl-j-newline.md	closure,evidence:9,number
-doc/ai/bugs/0039.tui-cost-live-update.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Назначен,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/bugs/0041.textual-toolcall-silent-stop.md	closure,evidence:9,section:10,section:11,section:12,section:8a
+doc/ai/bugs/0037.tui-editor-softwrap-arrows.md	number
+doc/ai/bugs/0038.tui-editor-ctrl-j-newline.md	evidence:9,number
+doc/ai/bugs/0041.textual-toolcall-silent-stop.md	evidence:9,section:10,section:11,section:12,section:8a
 doc/ai/bugs/0043.ui041-tmux-wrap-race.md	closure
-doc/ai/bugs/0044.dsml-textual-toolcall-session-stop.md	closure,evidence:9
+doc/ai/bugs/0044.dsml-textual-toolcall-session-stop.md	evidence:9
 doc/ai/bugs/0047.ui047-separator-check.md	closure
-doc/ai/bugs/0048.config-branch-implicit-test-drift.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:9,section:0
-doc/ai/bugs/0049.dsml-double-bar-envelope-stop.md	closure
-doc/ai/bugs/0050.tui-editor-rule-left-artifact.md	closure
+doc/ai/bugs/0048.config-branch-implicit-test-drift.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,evidence:9,section:0
 doc/ai/bugs/0051.redaction-placeholder-opacity.md	closure
 doc/ai/bugs/0052.tui-follow-end-scroll.md	closure
 doc/ai/bugs/0053.tui-redaction-policy-set-no-value.md	closure,evidence:9
-doc/ai/bugs/0054.provider-stream-error-stop.md	closure
-doc/ai/bugs/0056.tui-wizard-answers-in-chat-history.md	closure,evidence:9
-doc/ai/bugs/0057.tui-scrollbar-jump-row-gap.md	closure,evidence:9
+doc/ai/bugs/0056.tui-wizard-answers-in-chat-history.md	evidence:9
+doc/ai/bugs/0057.tui-scrollbar-jump-row-gap.md	evidence:9
 doc/ai/bugs/0058.tui-scrollbar-thumb-geometry.md	closure
 doc/ai/bugs/0059.pdf-features-table-overflow.md	closure,evidence:9
 doc/ai/bugs/0060.redaction-ask-noninteractive-fail-closed.md	closure,evidence:9,section:10,section:11,section:12,section:9
 doc/ai/bugs/0061.redaction-status-policy-mismatch.md	closure,evidence:9,section:10,section:11,section:12,section:9
 doc/ai/bugs/0062.redaction-card-false-positive-float.md	closure,evidence:9,section:10,section:11,section:12,section:9
 doc/ai/bugs/0063.redaction-ask-prompt-hides-values.md	closure,evidence:9,section:10,section:11,section:12,section:9
-doc/ai/bugs/0064.beep-wrong-event-agent-end.md	closure
-doc/ai/bugs/0065.tool-schema-properties.md	closure,evidence:9
+doc/ai/bugs/0065.tool-schema-properties.md	evidence:9
 doc/ai/bugs/0066.tui-editor-history-split.md	closure
-doc/ai/bugs/0067.command-grammar-set-verb-regression.md	closure,section:10,section:11,section:12,section:9
-doc/ai/bugs/0068.session-20261221-184-header-timeout.md	closure
-doc/ai/bugs/0069.transcript-keyword-highlight-all-output.md	closure
-doc/ai/bugs/0070.lua-empty-table-tool-schema.md	closure
-doc/ai/bugs/0071.subagent-separator-rule-color.md	closure
-doc/ai/bugs/0072.tui-ctrl-enter-newline.md	closure
-doc/ai/bugs/0073.tui-backslash-enter-newline.md	closure
-doc/ai/bugs/0074.subagent-rule-rows-stale-artifact.md	closure
+doc/ai/bugs/0067.command-grammar-set-verb-regression.md	section:10,section:11,section:12,section:9
 doc/ai/bugs/0075.redaction-path-user-geo-false-positives.md	evidence:6,evidence:9,section:10,section:11,section:12,section:6,section:7,section:8,section:8a,section:9
 doc/ai/bugs/0076.footer-ctx-not-updated-live.md	evidence:6,section:10,section:11,section:12,section:6,section:8,section:8a
-doc/ai/bugs/0079.manual-ru-md01-list-false-positive.md	closure
 doc/ai/bugs/0080.session-20261222-094-user-aborted.md	evidence:6,evidence:9,section:10,section:11,section:12,section:6,section:7,section:8,section:8a,section:9
 doc/ai/bugs/0082.long-session-append-quadratic.md	evidence:9
 doc/ai/bugs/0083.redaction-invented-placeholder-mass-reject.md	closure
-doc/ai/bugs/0084.markdown-table-width.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Автор,field:Ветка,field:Дата,field:Задача,field:Инвариант,field:Класс,field:Назначен,field:Обнаружено,field:Объект/окружение,field:Основание,field:Приоритет,field:Триаж,field:Файл,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/bugs/0085.markdown-checkmark-width.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Автор,field:Ветка,field:Задача,field:Инвариант,field:Класс,field:Назначен,field:Обнаружено,field:Объект/окружение,field:Триаж,field:Файл,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/bugs/0086.truncate-cluster.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Автор,field:Ветка,field:Дата,field:Задача,field:Инвариант,field:Класс,field:Назначен,field:Обнаружено,field:Объект/окружение,field:Основание,field:Приоритет,field:Триаж,field:Файл,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/bugs/0087.cli-editor-width.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Автор,field:Ветка,field:Дата,field:Задача,field:Инвариант,field:Класс,field:Назначен,field:Обнаружено,field:Объект/окружение,field:Основание,field:Приоритет,field:Триаж,field:Файл,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/bugs/0088.menu-truncate-width.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Автор,field:Ветка,field:Дата,field:Задача,field:Инвариант,field:Класс,field:Назначен,field:Обнаружено,field:Объект/окружение,field:Основание,field:Приоритет,field:Триаж,field:Файл,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/bugs/0089.redaction-surrogate-edge-defects.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Автор,field:Ветка,field:Дата,field:Задача,field:Инвариант,field:Класс,field:Назначен,field:Обнаружено,field:Объект/окружение,field:Основание,field:Приоритет,field:Триаж,field:Файл,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/bugs/0090.markdown-bold-link-ansi.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Автор,field:Ветка,field:Дата,field:Задача,field:Инвариант,field:Класс,field:Назначен,field:Обнаружено,field:Объект/окружение,field:Основание,field:Приоритет,field:Триаж,field:Файл,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/bugs/0091.terminal-keyboard-protocol-leak.md	closure
 doc/ai/bugs/0092.terminal-signal-restore.md	closure,evidence:6
-doc/ai/bugs/0093.terminal-panic-restore.md	closure
 doc/ai/bugs/0094.redaction-completion-path-hidden.md	closure
-doc/ai/bugs/0095.redaction-masked-local-display.md	closure
-doc/ai/bugs/0096.guard-pipe-to-shell-false-positive.md	closure
 doc/ai/bugs/0098.live-stream-frame-full-copy.md	closure,evidence:9,section:10,section:11,section:12
-doc/ai/bugs/0099.redaction-footer-scope-drift.md	closure
 doc/ai/bugs/0100.usage-cost-below-editor.md	closure
-doc/ai/bugs/0103.release-pdf-build-md01.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Автор,field:Ветка,field:Задача,field:Инвариант,field:Назначен,field:Обнаружено,field:Объект/окружение,field:Триаж,field:Файл,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/bugs/0105.todo-session-binding.md	closure,evidence:9,field:Назначен
-doc/ai/bugs/0106.c1-control-chars-not-sanitized.md	closure
-doc/ai/bugs/0107.footer-busy-usage-label-colors.md	evidence:9,field:Назначен
-doc/ai/bugs/0108.tui-cd-display-path.md	classification:Sweep класса,classification:Валидация меры,classification:Класс/CWE,classification:Мера предотвращения класса,classification:Повтор класса?,classification:Происхождение,closure,evidence:6,evidence:9,field:Автор,field:Ветка,field:Задача,field:Инвариант,field:Назначен,field:Обнаружено,field:Объект/окружение,field:Основание,field:Приоритет,field:Триаж,field:Файл,section:0,section:1,section:10,section:11,section:12,section:2,section:3,section:4,section:5,section:6,section:7,section:8,section:8a,section:9
-doc/ai/plans/0001.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0002.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0003.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0003.plan-cli-help-man.md	section:10,section:11,section:9
-doc/ai/plans/0004.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0004.plan-agent-security-permissions.md	section:10,section:11,section:2,section:2b,section:6,section:7,section:8,section:9
-doc/ai/plans/0005.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0005.plan-sensitive-data-masking.md	section:10,section:11,section:2,section:2b,section:7,section:8,section:9
-doc/ai/plans/0006.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0006.plan-tui-first-slice.md	section:10,section:11,section:2a,section:2b,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0007.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0007.plan-yaml-default-configs.md	section:10,section:11,section:2,section:2b,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0008.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0008.plan-config-management-tui.md	section:10,section:11,section:2,section:2b,section:6,section:7,section:8,section:9
-doc/ai/plans/0009.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0009.plan-session-doctor.md	section:10,section:11,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0010.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0010.plan-os-sandbox.md	section:10,section:11,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0011.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0011.plan-platform-windows.md	field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0012.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0012.plan-tui-parity-models-split.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0013.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0013.plan-pkg-markdown-diff.md	field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0014.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0014.plan-mcp-config.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0015.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0015.plan-parity-matrix-gate.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0016.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0016.plan-tui-queues-search.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0017.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0017.plan-ext-scaffold-lint.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0018.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0018.plan-ext-pack-install.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0019.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0019.plan-skills-prompts.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0020.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0020.plan-wrap-long-lines.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0021.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0021.plan-subagent-tool.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0022.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0022.plan-compaction.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0023.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0023.plan-tui-provider-wizard.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0024.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0024.plan-project-trust.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0025.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0025.plan-mcp-stdio-client.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0026.plan-tui-pty-smoke.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0027.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0027.plan-run-json-mode.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0028.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0028.plan-run-rpc-mode.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0029.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0029.plan-ext-runtime-client.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0030.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0030.plan-mcp-tools-core.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0031.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0031.plan-project-resources-trust.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0032.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0032.plan-streaming.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0033.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0033.plan-context-roles-trust.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0034.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0034.plan-doctor-mcp.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0035.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0035.plan-tui-session-store.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0036.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0036.plan-run-at-files-stdin.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0037.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0037.plan-system-prompt-flags.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0038.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0038.plan-tools-filter-flags.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0039.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0039.plan-session-html-export.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0040.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0040.plan-tui-pi-parity.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0041.plan-tui-testing-skill.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0042.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0042.plan-e2e-matrix.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0043.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0043.plan-cost-theme-home-permissions.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0044.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0044.plan-tui-residuals.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0045.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0045.plan-llm-retry.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0046.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0046.plan-thinking-payload.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0047.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0047.plan-ext-state.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0048.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0048.plan-lua-runtime.md	field:Ветка,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0050.plan-spec-traceability-gates.md	section:11,section:2,section:2b
-doc/ai/plans/0051.plan-config-settings-i18n.md	section:11,section:2b
-doc/ai/plans/0052.plan-tui-engine-pi-parity.md	section:11,section:2,section:2b
-doc/ai/plans/0053.plan-extensions-capabilities-mcp.md	section:11,section:2,section:2b
-doc/ai/plans/0054.plan-cli-surface.md	section:11,section:2,section:2b
-doc/ai/plans/0055.plan-security-observability-nfr.md	section:11,section:2,section:2b
-doc/ai/plans/0056.plan-subagents-sessions-compaction.md	section:11,section:2,section:2b
-doc/ai/plans/0057.plan-docs-ux-parity-release.md	section:11,section:2,section:2b
-doc/ai/plans/0058.plan-tui-command-registry-help-completion.md	section:10,section:11,section:2a,section:2b,section:8,section:9
-doc/ai/plans/0059.plan-tui-message-highlighting-research.md	section:10,section:11,section:2a,section:2b,section:8,section:9
-doc/ai/plans/0060.plan-corridor-testing-0.0.1.md	field:Приоритет,section:10,section:11,section:2a,section:2b,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0061.findings.md	field:Владелец,field:План
-doc/ai/plans/0061.plan-model-cost-energy.md	field:Ветка,section:10,section:11,section:2a,section:2b,section:9
-doc/ai/plans/0062.plan-glossary-ru-en.md	section:10,section:11,section:2a,section:2b,section:7,section:8,section:9
-doc/ai/plans/0063.plan-permission-directives.md	section:10,section:11,section:2a,section:2b,section:6,section:7,section:8,section:9
-doc/ai/plans/0064.plan-setup-area-wizard.md	section:10,section:11,section:2a,section:2b,section:6,section:7,section:8,section:9
-doc/ai/plans/0065.plan-config-interactive-cli.md	section:10,section:11,section:2a,section:2b,section:6,section:7,section:8,section:9
-doc/ai/plans/0066.plan-config-cli-tui-test-automation.md	section:10,section:11,section:2a,section:2b,section:7,section:8,section:9
-doc/ai/plans/0067.plan-config-schema-unified-commands.md	section:10,section:11,section:2a,section:2b
-doc/ai/plans/0068.plan-config-lock-directory.md	section:10,section:11,section:2a,section:2b,section:6,section:7,section:8,section:9
-doc/ai/plans/0069.plan-http-socks5-proxy.md	section:10,section:11,section:2a,section:2b,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0071.plan-tui-status-footer.md	section:10,section:11,section:2a,section:2b,section:6,section:7,section:8,section:9
-doc/ai/plans/0072.plan-subagent-observation-tabs.md	section:10,section:11,section:2a,section:2b,section:7,section:8,section:9
-doc/ai/plans/0073.findings.md	field:Владелец,field:План
-doc/ai/plans/0073.plan-catchup-spec-gaps.md	section:10,section:11,section:2a,section:2b
-doc/ai/plans/0074.plan-core-textual-toolcall.md	section:10,section:11,section:2a,section:2b,section:6,section:7,section:8,section:9
-doc/ai/plans/0075.plan-firefox-mcp.md	field:Автор,field:Ветка,field:Приоритет,field:Файл,section:10,section:11,section:2a,section:2b,section:8,section:9
-doc/ai/plans/0076.plan-external-mcp-firefox.md	field:Автор,field:Ветка,field:Приоритет,field:Файл,section:10,section:11,section:2a,section:2b,section:8,section:9
-doc/ai/plans/0077.plan-config-branch-implicit.md	section:10,section:11,section:2a,section:2b,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0078.plan-subagent-prompt-view.md	section:10,section:11,section:2a,section:2b,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0079.plan-textual-toolcall-class.md	section:2a,section:2b
-doc/ai/plans/0080.findings.md	field:Владелец,field:Дата,field:План
-doc/ai/plans/0080.plan-extensions-mcp-guide.md	section:10,section:11,section:2a,section:2b,section:7,section:8,section:9
-doc/ai/plans/0081.plan-redaction-ask-policy.md	section:10,section:11,section:2a,section:2b,section:8,section:9
-doc/ai/plans/0082.plan-external-mcp-chromium-parity.md	field:Автор,field:Ветка,field:Приоритет,field:Файл,section:10,section:11,section:2a,section:2b,section:8,section:9
-doc/ai/plans/0083.plan-tui-discoverability.md	section:10,section:11,section:2a,section:2b,section:7,section:8,section:9
-doc/ai/plans/0084.plan-agent-run-controller.md	field:Автор,field:Ветка,field:Приоритет,field:Файл,section:10,section:11,section:2a,section:2b,section:6,section:7,section:8,section:9
-doc/ai/plans/0085.plan-top-level-config-commands.md	field:Задача,section:10,section:11,section:2a,section:2b,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0086.plan-transcript-output.md	section:10,section:11,section:2a,section:2b,section:8,section:9
-doc/ai/plans/0087.plan-agent-benchmark-protocol.md	field:Автор,field:Ветка,field:Задача,field:Приоритет,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0088.plan-workspace-index.md	section:10,section:11,section:2a,section:2b,section:8,section:9
-doc/ai/plans/0089.plan-index-other-agents.md	section:10,section:11,section:2a,section:2b,section:6,section:7,section:8,section:9
-doc/ai/plans/0090.plan-config-option-accessibility.md	section:10,section:11,section:2a,section:2b
-doc/ai/plans/0091.plan-subagent-ext-events-beep.md	section:10,section:11,section:2a,section:2b,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0092.plan-main-prompt-panel.md	section:10,section:11,section:2a,section:2b,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0093.plan-prompt-panel-scroll.md	section:10,section:11,section:2a,section:2b,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0094.plan-prompt-panel-scrollbar.md	section:10,section:11,section:2a,section:2b,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0095.plan-prompt-panel-dynamic-hint.md	section:10,section:11,section:2a,section:2b,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0096.plan-terminal-stand-checks.md	section:10,section:11,section:2a,section:2b,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0097.plan-tls-insecure.md	section:10,section:11,section:2a,section:2b,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0098.plan-format-preserving-redaction.md	section:10,section:11,section:2a,section:2b,section:6,section:7,section:8,section:9
-doc/ai/plans/0099.plan-open16-terminal-rich.md	section:10,section:11,section:2a,section:2b,section:6,section:7,section:8,section:9
-doc/ai/plans/0100.plan-native-clipboard.md	field:Автор,field:Ветка,field:Дата,field:Задача,field:Приоритет,field:Статус,field:Файл,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0101.plan-lua-api.md	field:Автор,field:Ветка,field:Дата,field:Задача,field:Приоритет,field:Статус,field:Файл,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0102.plan-textwidth.md	field:Автор,field:Ветка,field:Дата,field:Задача,field:Приоритет,field:Статус,field:Файл,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0103.plan-redaction-templates-settings-file.md	section:10,section:11,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0104.plan-system-prompt.md	section:10,section:11,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0105.plan-lua-sqlite.md	field:Автор,field:Ветка,field:Дата,field:Задача,field:Приоритет,field:Статус,field:Файл,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0106.plan-tui-cd-command.md	field:Автор,field:Ветка,field:Дата,field:Задача,field:Приоритет,field:Статус,field:Файл,section:1,section:10,section:11,section:2,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0107.plan-redaction-demo-report.md	section:10,section:11,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0108.plan-asis-inline-marker.md	section:10,section:11,section:2a,section:2b,section:3,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0110.plan-test-coverage-gate.md	section:10,section:11,section:2a,section:2b,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/plans/0111.plan-embedded-handbook.md	section:10,section:11,section:2a,section:2b,section:4,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0001.tui-pi-parity.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Средства,field:Статус,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0002.e2e-protocol.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Средства,field:Статус,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0003.observability.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Средства,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0004.ext-pilot.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0005.ai-rnd-return.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0006.nfr.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Средства,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0007.ux-acceptance.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Средства,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0008.zero-config.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Средства,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0009.release-0.0.1.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Средства,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0010.glossary.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0011.secdev-index.md	field:Время,field:Исполнитель,field:Место,field:Объект,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0012.permissions-directives.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Средства,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0013.faq.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0014.sensitive-data.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0015.agent-benchmark.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Ревизия,field:Средства,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0016.corridor-0.0.1.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Ревизия,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:7,section:8,section:9
-doc/ai/qa/0017.config-surface.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Ревизия,field:Средства,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0018.config-lock-directory.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Средства,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0019.http-socks5-proxy.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Средства,field:Статус,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0020.config-tree.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0021.config-test-automation.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0022.subagent-observation.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0023.catchup-spec-gaps-s6.md	field:Время,field:Место,field:Методика,field:Объект,field:Средства,field:Статус,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0024.firefox-mcp.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0025.external-mcp-detach.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0026.external-mcp-firefox-live.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0027.close-open-plans.md	field:Время,field:Место,field:Методика,field:Объект,field:Средства,field:Статус,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0028.config-branch-implicit.md	field:Время,field:Место,field:Методика,field:Объект,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0029.subagent-prompt-view.md	field:Время,field:Место,field:Методика,field:Объект,field:Средства,field:Статус,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0030.textual-toolcall-class.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Средства,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:7,section:8,section:9
-doc/ai/qa/0031.mcp-extensions-guide.md	field:Время,field:Место,field:Методика,field:Объект,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0032.external-mcp-chromium-parity.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:8,section:9
-doc/ai/qa/0033.redaction-ask-policy.md	field:Время,field:Место,field:Методика,field:Объект,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0034.tui-follow-end-scroll.md	field:Время,field:Место,field:Методика,field:Объект,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0035.provider-stream-error-retry.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:7,section:8,section:9
-doc/ai/qa/0036.tui-discoverability.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0037.agent-run-controller.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0038.transcript-output.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Ревизия,field:Средства,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0039.tui-scrollbar-jump-row.md	field:Время,field:Место,field:Методика,field:Объект,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0040.theme-contrast.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Ревизия,field:Средства,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0041.tui-scrollbar-thumb-geometry.md	field:Время,field:Место,field:Методика,field:Объект,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0042.pdf-features-table-overflow.md	field:Время,field:Место,field:Методика,field:Объект,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0042.tool-schema-properties.md	field:Время,field:Место,field:Методика,field:Объект,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,number,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0043.agent-benchmark-protocol.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Ревизия,field:Средства,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a
-doc/ai/qa/0044.editor-history-split.md	field:Время,field:Место,field:Методика,field:Объект,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0045.redaction-observability.md	field:Время,field:Место,field:Методика,field:Объект,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0046.tui-transcript-cache.md	field:Время,field:Место,field:Методика,field:Объект,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0047.editor-word-wrap.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0048.llm-header-timeout-escalation.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0049.command-grammar-canonical.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0050.config-invariant-audit.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:7,section:8,section:9
-doc/ai/qa/0051.http-partial-outcome-live.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0052.lua-empty-table-tool-schema.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0053.tui-subagent-tab-cycle-hint-close.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0054.tui-discoverability-disc12-17.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:7,section:8,section:9
-doc/ai/qa/0055.workspace-index.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a
-doc/ai/qa/0056.parity-gaps-class-c.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0057.index-other-agents.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:9
-doc/ai/qa/0058.subagent-picker.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:9
-doc/ai/qa/0059.index-maps-gate.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0060.main-prompt-panel.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:7,section:8,section:9
-doc/ai/qa/0061.config-option-accessibility.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:7,section:8,section:9
-doc/ai/qa/0061.prompt-panel-scroll.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,number,section:4a,section:7,section:8,section:9
-doc/ai/qa/0062.prompt-panel-scrollbar.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:8,section:9
-doc/ai/qa/0063.prompt-panel-dynamic-hint.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:7,section:8,section:9
-doc/ai/qa/0064.terminal-stand-checks.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a
-doc/ai/qa/0065.tls-insecure.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0066.format-preserving-redaction.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Ревизия,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a
-doc/ai/qa/0066.native-clipboard.md	field:Время,field:Дата,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,number,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0067.terminal-rich-render.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:9
-doc/ai/qa/0068.terminal-textwidth.md	field:Время,field:Дата,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0069.subagent-copy-closed-history.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:7,section:8,section:9
-doc/ai/qa/0070.sound-notify-tui-and-api.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:7,section:8,section:9
-doc/ai/qa/0070.system-prompt.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,number,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0071.pdf-hyphenation.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:7,section:8,section:9
-doc/ai/qa/0072.textual-toolcall-live-replay.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:4a,section:7,section:8,section:9
-doc/ai/qa/0073.tui-cd-command.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Ревизия,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:6,section:7,section:8,section:9
-doc/ai/qa/0074.redaction-demo-report.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Ревизия,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0075.pdf-table-borders.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Ревизия,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0076.asis-inline-marker.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Ревизия,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0077.usage-status-widget-removal.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Ревизия,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0078.coverage-gate.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Ревизия,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0079.extension-user-guide.md	field:Время,field:Дата,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0080.unit-coverage-debt.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0081.handbook.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Основание,field:Ревизия,field:Средства,field:Точка раскатки,field:Чистота контура,field:Штамп артефакта,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/qa/0082.linux-readiness-follow-up.md	field:Время,field:Исполнитель,field:Место,field:Методика,field:Объект,field:Ревизия,field:Средства,field:Статус,field:Точка раскатки,field:Файл,field:Чистота контура,field:Штамп артефакта,section:1,section:2,section:3,section:4,section:4a,section:5,section:6,section:7,section:8,section:9
-doc/ai/research/0020.parity-scope-pi-commands.md	field:Статус
-doc/ai/research/0021.we-idx-vs-analogs.md	field:Статус
-doc/ai/research/0022.format-preserving-redaction.md	field:Статус
-doc/ai/research/0026.terminal-width-libraries.md	field:Дата
-doc/ai/research/0027.terminal-width-bcd.md	field:Дата,field:Статус
-doc/ai/research/0029.cd-command-analogs.md	field:Статус
-doc/ai/research/0030.footer-compact-notation.md	field:Статус
+doc/ai/plans/0001.findings.md	date
+doc/ai/plans/0002.findings.md	date
+doc/ai/plans/0003.findings.md	date
+doc/ai/plans/0004.findings.md	date
+doc/ai/plans/0006.findings.md	date
+doc/ai/plans/0006.plan-tui-first-slice.md	evidence
+doc/ai/plans/0007.findings.md	date
+doc/ai/plans/0008.findings.md	date
+doc/ai/plans/0009.findings.md	date
+doc/ai/plans/0009.plan-session-doctor.md	evidence
+doc/ai/plans/0010.findings.md	date
+doc/ai/plans/0011.findings.md	date
+doc/ai/plans/0012.findings.md	date
+doc/ai/plans/0013.findings.md	date
+doc/ai/plans/0014.findings.md	date
+doc/ai/plans/0014.plan-mcp-config.md	evidence
+doc/ai/plans/0015.findings.md	date
+doc/ai/plans/0016.findings.md	date
+doc/ai/plans/0017.findings.md	date
+doc/ai/plans/0017.plan-ext-scaffold-lint.md	evidence
+doc/ai/plans/0018.findings.md	date
+doc/ai/plans/0019.findings.md	date
+doc/ai/plans/0020.findings.md	date
+doc/ai/plans/0021.findings.md	date
+doc/ai/plans/0022.findings.md	date
+doc/ai/plans/0023.findings.md	date
+doc/ai/plans/0024.findings.md	date
+doc/ai/plans/0024.plan-project-trust.md	evidence
+doc/ai/plans/0027.findings.md	date
+doc/ai/plans/0028.findings.md	date
+doc/ai/plans/0029.findings.md	date
+doc/ai/plans/0030.findings.md	date
+doc/ai/plans/0031.findings.md	date
+doc/ai/plans/0032.findings.md	date
+doc/ai/plans/0033.findings.md	date
+doc/ai/plans/0034.findings.md	date
+doc/ai/plans/0035.findings.md	date
+doc/ai/plans/0036.findings.md	date
+doc/ai/plans/0037.findings.md	date
+doc/ai/plans/0038.findings.md	date
+doc/ai/plans/0039.findings.md	date
+doc/ai/plans/0040.findings.md	date
+doc/ai/plans/0042.findings.md	date
+doc/ai/plans/0044.findings.md	date
+doc/ai/plans/0045.findings.md	date
+doc/ai/plans/0046.findings.md	date
+doc/ai/plans/0047.findings.md	date
+doc/ai/plans/0048.findings.md	date
+doc/ai/plans/0080.findings.md	date
+doc/ai/plans/0100.plan-native-clipboard.md	status
+doc/ai/plans/0102.plan-textwidth.md	status
+doc/ai/qa/0002.e2e-protocol.md	status
+doc/ai/qa/0010.glossary.md	status
+doc/ai/qa/0011.secdev-index.md	status
+doc/ai/qa/0013.faq.md	status
+doc/ai/qa/0014.sensitive-data.md	status
+doc/ai/qa/0019.http-socks5-proxy.md	status
+doc/ai/qa/0028.config-branch-implicit.md	status
+doc/ai/qa/0029.subagent-prompt-view.md	status
+doc/ai/qa/0042.tool-schema-properties.md	number
+doc/ai/qa/0061.prompt-panel-scroll.md	number
+doc/ai/qa/0066.native-clipboard.md	number,status
+doc/ai/qa/0068.terminal-textwidth.md	status
+doc/ai/qa/0070.system-prompt.md	number
+doc/ai/research/0016.tui-output-verbosity.md	evidence
+doc/ai/research/0020.parity-scope-pi-commands.md	status
+doc/ai/research/0021.we-idx-vs-analogs.md	status
+doc/ai/research/0022.format-preserving-redaction.md	status
+doc/ai/research/0029.cd-command-analogs.md	evidence
