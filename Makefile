@@ -14,6 +14,8 @@ AI_RND       ?= ../ai-rnd
 READMES      ?= $(AI_RND)/tools/readme-txt.sh
 GO           ?= go
 PY           ?= python3
+SBOM_OUT     ?= dist/sbom.json
+REGRESSIONS  ?= doc/ai/quality/KNOWN-REGRESSIONS.tsv
 GO_FILES     := $(shell find . -name '*.go' -not -path './.git/*' -not -path './dist/*' 2>/dev/null)
 
 # Install layout (FHS, `make install`/`make uninstall`, root only).
@@ -43,7 +45,7 @@ export LC_ALL = C
         build-redact \
         build-mcp-firefox test-mcp-firefox build-mcp-chromium test-mcp-chromium \
         docs hooks check-external code-docrefs blanklines-check readme readme-check \
-        confdocs confdocs-check handbook handbook-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check index index-check index-test secdev-check safe-go-scan coverage-check fuzz-smoke config-matrix-check textual-toolcall-check gosec-check govulncheck-check \
+        confdocs confdocs-check handbook handbook-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check norm-map-check sbom sbom-check regressions-check agent-review-check release-check index index-check index-test secdev-check safe-go-scan coverage-check fuzz-smoke config-matrix-check textual-toolcall-check gosec-check govulncheck-check \
         install uninstall root-check redact-corpus-check
 
 help: ## show this help
@@ -59,7 +61,7 @@ ai-docs-check: ## verify numbered work documents and closure evidence (SKIP with
 		$(PY) "$(AI_RND)/tools/ai_docs_check.py" --root .; \
 	else echo "ai-docs-check: SKIP (ai-rnd ai_docs_check.py not found)"; fi
 
-check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check tui-width-check readme-check lint gosec-check govulncheck-check ## L0/L1 checks before commit
+check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check norm-map-check regressions-check agent-review-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check tui-width-check readme-check lint gosec-check govulncheck-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -102,6 +104,10 @@ docs-i18n-check: ## RU/EN docs pairs, structure, fences/tables/keys/links
 
 glossary-check: ## RU/EN glossary: forbidden jargon gate + negative self-test
 	@$(PY) scripts/check-glossary.py --root . --self-test
+
+norm-map-check: ## applicability matrix of external norms (SPEC-J, NORM-MAP.tsv)
+	@$(PY) scripts/check-norm-map.py --self-test
+	@$(PY) scripts/check-norm-map.py --root .
 
 debt-check: ## technical debt registry gate (REGULATION 5.7; SKIP without ai-rnd tool)
 	@if [ -f "$(AI_RND)/tools/debt_check.py" ]; then \
@@ -354,6 +360,26 @@ docs: ## release documents (TXT/ODT/PDF) and man pages RU/EN
 		mkdir -p dist/docs/$(VERSION)/man && cp doc/man/*.1 dist/docs/$(VERSION)/man/; \
 		echo "man pages copied: dist/docs/$(VERSION)/man"; \
 	fi
+
+sbom: ## generate deterministic SBOM (CycloneDX-like JSON, dist/sbom.json)
+	@$(PY) scripts/sbom.py --self-test
+	@$(PY) scripts/sbom.py --root . --out $(SBOM_OUT)
+
+sbom-check: ## verify SBOM freshness (dist/sbom.json)
+	@$(PY) scripts/sbom.py --self-test
+	@$(PY) scripts/sbom.py --root . --out $(SBOM_OUT) --check
+
+agent-review-check: ## self-test for agent review record checker
+	@$(PY) scripts/check-agent-review.py --self-test
+
+regressions-check: ## known regressions registry gate (SPEC-M)
+	@$(PY) scripts/check-regressions.py --self-test
+	@if [ -f "$(REGRESSIONS)" ]; then \
+		$(PY) scripts/check-regressions.py --check "$(REGRESSIONS)"; \
+	else echo "regressions-check: FAIL: no $(REGRESSIONS)" >&2; exit 1; fi
+
+release-check: check sbom-check regressions-check agent-review-check ## pre-flight release checks
+	@echo "release-check: ok ($(VERSION_STR))"
 
 hooks: ## install git hooks (.githooks)
 	@bash scripts/install-hooks.sh

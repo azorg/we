@@ -1,0 +1,6 @@
+# Реестр известных регрессий выпуска (SPEC-M, REGULATION §5.9).
+# Проверка: make regressions-check (scripts/check-regressions.py).
+# Статусы: triage | ship_with_note | resolved | blocking.
+# blocking требует owner и due; resolved требует resolved_in;
+# ship_with_note требует workaround (допустимо "нет").
+id	status	area	symptom	first_bad	last_good	resolved_in	workaround	fix	owner	due

@@ -2,6 +2,14 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-24 (AI-ассистент) <ai-rnd-remaining> — остаточные стандарты `ai-rnd` (`D-247`, план 0115)
+
+- Основание: указание Автора «Давай попробуем внедрить по пунктам. Начинай» после сверки `D-246`/план 0114.
+- Внедрено: `doc/SPEC/NORM-MAP.tsv` + `scripts/check-norm-map.py` (`make norm-map-check`); `scripts/sbom.py` (`make sbom`/`sbom-check`, CycloneDX-like `dist/sbom.json`); `checklists/agent-development.md`; `SPEC-R` §7–§8 (реестр ИИ-инструментов, ограничение ревизий, ИИ в сборке/выпуске не применяется); `scripts/check-regressions.py` + `doc/ai/quality/KNOWN-REGRESSIONS.tsv` (`make regressions-check`); `scripts/check-agent-review.py` (`make agent-review-check`); `checklists/ai-review.md` (ИИ-ревью-гейт в 0.0.1 не применяется); `make release-check`; `.agents/skills/full-project-audit/SKILL.md`; раздел «Процессы, сборка и поставка» в `checklists/secure-development.md`; правило фактов решения в `DECISIONS.md` §1.4.
+- Документы: `SPEC-F` (ссылки на чек-лист/скрипт/гейт), `SPEC-J` §3, `SPEC-M` (`REQ-REL-002`, SBOM/регрессии), `SPEC-R` §3/§6/§7/§8, `SPEC-N`, `doc/SECURITY.md` §4.3/§5.1/§6/§7.3, `templates/AGENT-REVIEW.md`, `scripts/secdev-check.py`, план 0115, `D-247`, `STATE`, `doc/ai/index/*`.
+- Проверки: `make norm-map-check`, `make sbom`, `make sbom-check`, `make regressions-check`, `make agent-review-check`, `make check`, `make release-check` — PASS (`we 0.0.1+ad15422` локальная база до коммита); push не выполнялся (`D-07`).
+- Остаток: автоматический ИИ-ревью-гейт не применяется (включается отдельным `D-*`/CR и `checklists/ai-review.md`); внешний аудит — `D-170`.
+
 ## 2026-12-24 (AI-ассистент) <bug0129-slash-history> — BUG 0129: `/`-строка листает историю команд по `Up/Down` напрямую
 
 - Основание: сообщение Автора 2026-12-24: «если первый символ строки /, то мы должны по стрелке вверх/вниз листать историю ввода команд, а не запросов к агенту/LLM. Мы кажется это делали. Но НЕ ДОДЕЛАЛИ».

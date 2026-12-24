@@ -7,9 +7,12 @@ Checks presence and completeness of normative artifacts:
   * doc/SPEC/SPEC-F-security.md - assets, threat model, classes C-01..C-12,
     Go profile, internal audit of errors, SSDF/ASVS references;
   * doc/SPEC/SPEC-J-external-norms.md - section 4a SSDF/ASVS, 4b classes;
+  * doc/SPEC/SPEC-R-tools.md - AI tool registry section 8;
   * doc/SPEC/SPEC-U-normative-refs.md - normative references;
   * checklists/secure-development.md - class, audit and zero-trust
     checklist;
+  * checklists/agent-development.md - AI code, registry, review and
+    negative checks;
   * templates/bug.md - "0. Classification" block;
   * templates/AGENT-REVIEW.md - independent review record fields;
   * doc/SPEC/SPEC.md - REQ-SEC-001..004, REQ-SEC-058;
@@ -76,6 +79,14 @@ def main(argv=None):
     ))
     require_tokens("templates/AGENT-REVIEW.md", (
         "Модель/версия", "Независимое ревью", "снимок", "PASS",
+    ))
+    require_tokens("checklists/agent-development.md", (
+        "Угрозы и границы", "ИИ-код", "AGENT-REVIEW", "Zero-trust",
+        "самоподписания",
+    ))
+    require_tokens("doc/SPEC/SPEC-R-tools.md", (
+        "Инструментальный реестр ИИ", "R-AI-01", "AGENT-REVIEW",
+        "не раскрывается", "поставку",
     ))
     require_tokens("doc/SPEC/SPEC.md", (
         "REQ-SEC-001", "REQ-SEC-002", "REQ-SEC-003", "REQ-SEC-004",

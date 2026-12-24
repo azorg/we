@@ -17,13 +17,20 @@
 - `REQ-REL-002 (MUST)` Тег/релиз — после полного набора проверок
   (SPEC-G/R), `make check`, тестов, паритета, документации; существующий
   тег не перезаписывается; релизные заметки — RU/EN (по мере).
+  Перед тегом MUST выполняться `make sbom` и `make release-check`
+  (`check`, `sbom-check`, `regressions-check`, `agent-review-check`);
+  известные регрессии ведутся в `doc/ai/quality/KNOWN-REGRESSIONS.tsv`
+  (`make regressions-check`), открытых `blocking` без явного решения
+  владельца нет, `ship_with_note` имеет обход и попадает в release notes.
 
 ## 2. Артефакты
 
 - `bin/we` (статический Linux amd64/arm64; `bin/we.exe` — Windows amd64
   кросс-сборка (опционально); дым в Wine — только явной целью `make wine-smoke` (по умолчанию выключен, иначе SKIP); macOS — только
   планы, не цель), `dist/` — архивы/документы/контрольные суммы/подпись
-  (`scripts/checksums.sh`), `dist/docs` — релизные документы.
+  (`scripts/checksums.sh`), `dist/docs` — релизные документы,
+  `dist/sbom.json` — детерминированный SBOM (`scripts/sbom.py`,
+  `make sbom`/`make sbom-check`).
 - В корне поставляются `FEATURES.md`/`FEATURES.pdf` (краткий перечень
   возможностей, `REQ-DOC-030`), `FAQ.md` (часто задаваемые вопросы
   RU/EN, `REQ-DOC-032`), `ROADMAP.md` (дорожная карта и хронологическая

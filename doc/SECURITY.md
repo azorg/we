@@ -567,9 +567,10 @@ ADR-0063..0067; `REQ-SEC-023/037`, `REQ-EXT-*`).
 - Новые границы доверия обязаны добавлять строку в матрицу `SPEC-F`
   §1.1, abuse-тесты и проверку в аудите; отсутствие — находка ревью и
   аудита.
-- Сборка/поставка и эксплуатационные процессы вне границ продукта
-  (SBOM, реестр ИИ-инструментов и т.п.) — отдельные остатки из аудита
-  standards `ai-rnd` 2026-12-24; см. `doc/ai/STATE.md`.
+- Процессы сборки/выпуска вне границ продукта закрыты остатками плана
+  0115: SBOM (`scripts/sbom.py`), реестр ИИ-инструментов (`SPEC-R` §8),
+  известные регрессии (`KNOWN-REGRESSIONS.tsv`), AI-review-чек-лист;
+  см. `doc/ai/STATE.md`.
 
 ## 5. Линтеры, security-сканеры и гейты
 
@@ -585,7 +586,11 @@ ADR-0063..0067; `REQ-SEC-023/037`, `REQ-EXT-*`).
 | `tools/safe_go_scan.py` | эвристические детекторы (правила D-001..D-024) по классам C-01..C-12 и CI (O_NOFOLLOW, `math/rand`, `exec.Command`, `InsecureSkipVerify`, echo ошибок, `curl|sh`, `@latest`, xargs и др.) с самотестом | `make safe-go-scan` (в `make check`), ошибки — храповик `SAFE-GO-BASELINE.tsv`, предупреждения классифицированы в `SAFE-GO-WARNINGS.md` |
 | `scripts/sast-gate.sh` | секреты и SAST с базой-храповиком; исключения из `SAST-EXCEPTIONS.tsv` с решением и сроком (истёкшее — FAIL) | `make sast-gate` (в `make check`) |
 | `scripts/check-external.sh` | реестр внешних модулей `pkg/EXTERNAL.md`: каждая прямая зависимость описана, версии/лицензии зафиксированы, запрет локальных дублей | `make check-external` (в `make test`) |
-| `scripts/secdev-check.py` | наличие обязательных артефактов безопасной разработки (`SPEC-F`, `SPEC-J`, `SPEC-U`, чек-лист, шаблоны дефекта и записи ревью, скилы, рамка zero-trust и матрица границ, отчёт внутреннего аудита) | `make secdev-check` (в `make check`) |
+| `scripts/secdev-check.py` | наличие обязательных артефактов безопасной разработки (`SPEC-F`, `SPEC-J`, `SPEC-U`, `SPEC-R` §8, чек-листы, шаблоны дефекта и записи ревью, скилы, рамка zero-trust и матрица границ, отчёт внутреннего аудита) | `make secdev-check` (в `make check`) |
+| `scripts/check-norm-map.py` | матрица применимости внешних норм `doc/SPEC/NORM-MAP.tsv`: поля, статусы, `APPLIED` → артефакт/доказательство, `NOT_APPLICABLE` → причина | `make norm-map-check` (в `make check`) |
+| `scripts/sbom.py` | детерминированный CycloneDX-like SBOM `dist/sbom.json` по `go.mod` (`--check`, self-test) | `make sbom`/`make sbom-check` (`release-check`) |
+| `scripts/check-regressions.py` | реестр известных регрессий выпуска `doc/ai/quality/KNOWN-REGRESSIONS.tsv` | `make regressions-check` (в `make check`, `release-check`) |
+| `scripts/check-agent-review.py` | поля записи независимого ревью: автор ≠ ревьюер, точный снимок, `PASS`, свидетельства | `make agent-review-check` (self-test в `make check`) |
 | `scripts/arch-check.sh` | архитектурные границы (в т.ч. `pkg/redact` — только stdlib, без `internal/*`) | `make arch-check` (в `make check`) |
 | `scripts/code-docrefs.sh` | запрет ссылок на `doc/ai` из кода продукта | `make code-docrefs` (в `make check`) |
 | `scripts/check-scaffold.sh` | обязательные документы, ссылки, версия, отпечаток PDF | `make scaffold-check` (в `make check`) |
@@ -618,6 +623,9 @@ ADR-0063..0067; `REQ-SEC-023/037`, `REQ-EXT-*`).
 - `scripts/checksums.sh`: SHA-256 `CHECKSUMS.txt` и отсоединённая подпись
   (`minisign`, иначе `gpg`), проверка перед публикацией; исполняемые файлы
   и артефакты в git не входят (в `.gitignore`).
+- `scripts/sbom.py`: детерминированный CycloneDX-like SBOM
+  (`dist/sbom.json`, `make sbom`/`sbom-check`) по `go.mod`; без
+  timestamp/серийных номеров; применяется при выпуске.
 - Git-хуки: `commit-msg` (Conventional Commits, ASCII-only), `pre-commit`/
   `pre-push` (лимит размера пакета, защита от случайного добавления
   больших файлов/архивов/баз).
@@ -632,6 +640,7 @@ ADR-0063..0067; `REQ-SEC-023/037`, `REQ-EXT-*`).
 |---|---|
 | `safe-go` | обязательная процедура для Go-изменений на доверенных границах: рамка zero-trust, классы C-01..C-12, пути/ФС, точка использования/TOCTOU, конкурентность, крипто/секреты, escape/инъекции, лимиты, сборка/зависимости, негативные/abuse-тесты/fuzz/`-race`, class-sweep |
 | `security-audit` | аудит соответствия: рамка, матрица «класс/REQ → код → тест/гейт → доказательство», проверка всех C-01..C-12 и Go-профиля, zero-trust по каждой границе, повторы/RG-01/RG-02, проверка фактического запуска гейтов, отчёт и план мер |
+| `full-project-audit` | полный периодический аудит всего проекта: история ошибок/находок, границы доверия, матрица классов/платформ, доказательные находки, class-sweep, RG-01/RG-02, отчёт и уроки |
 | `we-tui-testing` | проверка TUI в tmux 80x24, отображение/переносы/экранирование/интерактивность; регресс UI-дефектов |
 | `we-browser-mcp` | работа с браузерными MCP-серверами: redaction, отображение в видимом окне, ловушки сессий/портов/дисплеев |
 | `we-ext-sound-notify` | безопасное создание расширений уведомлений: права, рантайм, проверка без реального аудио |
@@ -658,6 +667,17 @@ ADR-0063..0067; `REQ-SEC-023/037`, `REQ-EXT-*`).
   `PASS`, свидетельства; без сырых промптов и секретов); применяется
   для ИИ-изменений по `SPEC-F` «Контроль изменений с участием ИИ» и
   `doc/CODING-STANDARD.md` §14.7.
+- `checklists/agent-development.md`: угрозы и границы агента, ИИ-код и
+  реестр инструментов, независимость и записи, негативные проверки
+  (prompt injection/самоподписание/секреты), ИИ-ревью-гейт если
+  применяется; дополняет `checklists/secure-development.md`.
+- `checklists/ai-review.md`: чек-лист ИИ-ревью-гейта (включение, гейт,
+  обратная связь, негативные проверки); в 0.0.1 не применяется, хранится
+  для подключения по решению Автора (`SPEC-R` §8.4).
+- `doc/SPEC/NORM-MAP.tsv`: матрица применимости внешних норм
+  (`make norm-map-check`, входит в `make check`).
+- `doc/ai/quality/KNOWN-REGRESSIONS.tsv`: известные регрессии выпуска
+  (`make regressions-check`, `make release-check`).
 - `doc/SPEC/SPEC-F-security.md` (§3–§6), `doc/SPEC/SPEC-J-external-norms.md`
   (§4/§4a/§4b), `doc/SPEC/SPEC-U-normative-refs.md`.
 - Реестры: `doc/ai/quality/SAST-BASELINE.tsv`, `SAST-EXCEPTIONS.tsv`,
@@ -726,9 +746,10 @@ ADR-0063..0067; `REQ-SEC-023/037`, `REQ-EXT-*`).
    `doc/ai/bugs/`/`doc/ai/audit/`.
 4. Провести следующий внутренний аудит (не позднее 2027-03-31) и
    пересмотреть внешний аудит при подготовке к релизу (`D-170`).
-5. Закрыть остатки сверки стандартов `ai-rnd` от 2026-12-24 (SBOM,
-   `NORM-MAP.tsv`, `checklists/agent-development.md`, реестр ИИ-инструментов,
-   AI-review/known-regressions — по применимости; см. `doc/ai/STATE.md`).
+5. Остатки плана 0115 (`NORM-MAP`, SBOM, чек-лист агентских изменений,
+   реестр ИИ-инструментов, известные регрессии, AI-review-чек-лист,
+   `full-project-audit`) внедрены; полный аудит по новым правилам —
+   не позднее 2027-03-31 (`D-170`, `D-247`).
 
 ## 8. Ссылки
 
