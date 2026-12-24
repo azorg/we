@@ -177,8 +177,8 @@ type TerminalConfig struct {
 	// ShowImages shows images when the terminal supports them (default true).
 	ShowImages bool `yaml:"showImages" json:"showImages"`
 
-	// ImageWidthCells is the preferred inline image width in terminal cells
-	// (0 uses the full available transcript width; default 0).
+	// ImageWidthCells is the maximum inline image width in terminal cells
+	// (0 uses the available transcript width; small images are not upscaled; default 0).
 	ImageWidthCells int `yaml:"imageWidthCells" json:"imageWidthCells"`
 
 	// ClearOnShrink clears empty terminal rows when content shrinks (default false).

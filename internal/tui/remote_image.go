@@ -5,6 +5,7 @@ package tui
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"strings"
 
 	"github.com/azorg/we/pkg/remoteimage"
@@ -76,7 +77,7 @@ func (s *session) remoteImageRow(row viewRow, src, alt string) viewRow {
 			row.image, row.remoteImageURL = &img, ""
 			row.text = img.fallbackLabel()
 		} else {
-			row.text = s.tr("image.retry") + " " + label
+			row.text = s.tr(remoteImageErrorKey(item.err)) + " " + label
 		}
 		break
 	}
@@ -115,6 +116,19 @@ func (s *session) finishRemoteImage(result remoteImageResult) {
 	}
 	state.cache = append(state.cache, result)
 	s.invalidateTranscriptRender()
+}
+
+func remoteImageErrorKey(err error) string {
+	switch {
+	case errors.Is(err, remoteimage.ErrTimeout):
+		return "image.timeout"
+	case errors.Is(err, remoteimage.ErrTooLarge):
+		return "image.unsupported"
+	case errors.Is(err, remoteimage.ErrInvalidImage):
+		return "image.invalid"
+	default:
+		return "image.retry"
+	}
 }
 
 func fetchRemoteImage(ctx context.Context, raw string) (*transcriptImage, error) {

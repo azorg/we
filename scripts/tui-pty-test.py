@@ -439,7 +439,7 @@ def image_escape_check(bin_path, tmp):
             if want_kitty:
                 if kitty_prefix.encode() not in data:
                     return "inline images (kitty): no Kitty graphics escape emitted"
-                for want in (b"a=T,f=100,q=2,C=1", b"c=20", b"r=", b"i=",
+                for want in (b"a=T,f=100,q=2,C=1", b"c=1", b"r=1", b"i=",
                              b"iVBORw0KGgo"):
                     if want not in data:
                         return f"inline images (kitty): escape missing {want.decode()}"

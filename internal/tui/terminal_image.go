@@ -206,8 +206,9 @@ func parseCellSizeResponse(seq string) (ImageCellSize, bool) {
 
 // calculateImageCellSize returns the terminal cells an image of the given pixel
 // size occupies when it is scaled into maxWidthCells x maxHeightCells
-// (pi-tui calculateImageCellSize). optimizeAspectRatio nudges the Kitty cell
-// count to the less distorted of the two neighbouring counts.
+// (pi-tui calculateImageCellSize). Small images are never upscaled past their
+// natural pixel size; optimizeAspectRatio nudges the Kitty cell count to the
+// less distorted of the two neighbouring counts.
 func calculateImageCellSize(widthPx, heightPx, maxWidthCells, maxHeightCells int, cell ImageCellSize, optimizeAspectRatio bool) (int, int) {
 	maxWidth := maxWidthCells
 	if maxWidth < 1 {
@@ -232,6 +233,9 @@ func calculateImageCellSize(widthPx, heightPx, maxWidthCells, maxHeightCells int
 	scale := widthScale
 	if heightScale < scale {
 		scale = heightScale
+	}
+	if scale > 1 {
+		scale = 1
 	}
 	scaledWidthPx := float64(imageWidth) * scale
 	scaledHeightPx := float64(imageHeight) * scale
@@ -686,7 +690,7 @@ type transcriptImage struct {
 	// fallback label; empty for user prompt image attachments.
 	Alt string
 
-	// FullWidth uses the available transcript width for an explicit preview.
+	// FullWidth uses the available transcript width as the upper bound for an explicit preview.
 	FullWidth bool
 }
 

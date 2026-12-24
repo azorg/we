@@ -10,6 +10,19 @@ const (
 	MaxBytes = 5 << 20
 )
 
+VARIABLES
+
+var (
+	// ErrTimeout reports that the image download or body read exceeded its time budget.
+	ErrTimeout = errors.New("image download timed out")
+
+	// ErrTooLarge reports an unsupported image format or exceeded size or dimension limits.
+	ErrTooLarge = errors.New("unsupported image or dimensions")
+
+	// ErrInvalidImage reports image data that could not be decoded.
+	ErrInvalidImage = errors.New("invalid image")
+)
+
 TYPES
 
 type Image struct {

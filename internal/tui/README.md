@@ -164,7 +164,7 @@ func HandbookCommandRefs() []handbook.TUICommand
 ```
 
 <a name="InlineImageHintFrom"></a>
-## func [InlineImageHintFrom](<remote_image.go#L14-L17>)
+## func [InlineImageHintFrom](<remote_image.go#L15-L18>)
 
 InlineImageHintFrom returns the inline image instructions for this TUI request.
 

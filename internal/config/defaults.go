@@ -177,8 +177,8 @@ const (
 	DefaultMarkdownCodeBlockIndent = "  "
 	// DefaultMarkdownMermaid renders Mermaid diagrams in the streaming mode.
 	DefaultMarkdownMermaid = "streaming"
-	// DefaultTerminalImageWidthCells is the preferred inline image width
-	// (0 means the full available transcript width).
+	// DefaultTerminalImageWidthCells is the maximum inline image width
+	// (0 means the available transcript width; small images keep their natural size).
 	DefaultTerminalImageWidthCells = 0
 )
 

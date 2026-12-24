@@ -130,7 +130,7 @@ tags: [конфигурация, ключи, config, models, mcp, permissions, r
 - `config markdown.codeBlockIndent` — indentation prefix for code blocks
 - `config markdown.mermaid` — Mermaid mode: off, final or streaming
 - `config terminal.showImages` — show images when terminal supports them
-- `config terminal.imageWidthCells` — preferred inline image width in cells (0 = full width)
+- `config terminal.imageWidthCells` — max inline image width in cells (0 = available width)
 - `config terminal.clearOnShrink` — clear empty rows when content shrinks
 - `config terminal.showTerminalProgress` — show OSC 9;4 terminal progress indicators
 - `config terminal.hyperlinks` — OSC 8 hyperlinks: auto, true or false

@@ -18,6 +18,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 )
 
 func pngBytes(t *testing.T, w, h int) []byte {
@@ -221,6 +222,99 @@ func TestDecodePreviewLimitsAndTransport(t *testing.T) {
 	}
 	if seen.Get("Referer") != "" || seen.Get("Cookie") != "" || seen.Get("Accept") != "image/png,image/jpeg,image/gif" || seen.Get("User-Agent") != "we-image-preview/1" {
 		t.Fatalf("headers = %#v", seen)
+	}
+}
+
+type slowBody struct {
+	ctx   context.Context
+	data  []byte
+	pos   int
+	chunk int
+	delay time.Duration
+}
+
+func (b *slowBody) Read(p []byte) (int, error) {
+	if b.pos >= len(b.data) {
+		return 0, io.EOF
+	}
+	select {
+	case <-b.ctx.Done():
+		return 0, b.ctx.Err()
+	case <-time.After(b.delay):
+	}
+	n := len(p)
+	if n > b.chunk {
+		n = b.chunk
+	}
+	if n > len(b.data)-b.pos {
+		n = len(b.data) - b.pos
+	}
+	copy(p, b.data[b.pos:b.pos+n])
+	b.pos += n
+	return n, nil
+}
+
+func (b *slowBody) Close() error { return nil }
+
+func installSlowingClient(t *testing.T, data []byte, chunk int, delay time.Duration) {
+	t.Helper()
+	oldClient := newHTTPClient
+	t.Cleanup(func() { newHTTPClient = oldClient })
+	newHTTPClient = func(http.RoundTripper) *http.Client {
+		return &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode:    http.StatusOK,
+				ContentLength: -1,
+				Body:          &slowBody{ctx: req.Context(), data: data, chunk: chunk, delay: delay},
+				Header:        http.Header{},
+				Request:       req,
+			}, nil
+		})}
+	}
+}
+
+func TestFetchSlowImageWithinIdleAndTotal(t *testing.T) {
+	t.Setenv("WE_OFFLINE", "0")
+	data := pngBytes(t, 20, 10)
+	installSlowingClient(t, data, 8, 5*time.Millisecond)
+	img, err := fetch(context.Background(), "https://example.com/a.png", 2*time.Second, 100*time.Millisecond)
+	if err != nil || img.Width != 20 || img.Height != 10 {
+		t.Fatalf("slow valid image: %+v %v", img, err)
+	}
+}
+
+func TestFetchTimeoutIsDistinctError(t *testing.T) {
+	t.Setenv("WE_OFFLINE", "0")
+	data := pngBytes(t, 20, 10)
+	cases := []struct {
+		name        string
+		chunk       int
+		delay       time.Duration
+		total, idle time.Duration
+	}{
+		{name: "idle", chunk: 8, delay: 100 * time.Millisecond, total: 2 * time.Second, idle: 20 * time.Millisecond},
+		{name: "total", chunk: 4, delay: 5 * time.Millisecond, total: 25 * time.Millisecond, idle: 100 * time.Millisecond},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			installSlowingClient(t, data, tc.chunk, tc.delay)
+			if _, err := fetch(context.Background(), "https://example.com/a.png", tc.total, tc.idle); !errors.Is(err, ErrTimeout) {
+				t.Fatalf("timeout error = %v, want ErrTimeout", err)
+			}
+			if _, err := fetch(context.Background(), "https://example.com/a.png", tc.total, tc.idle); errors.Is(err, ErrTooLarge) || errors.Is(err, ErrInvalidImage) {
+				t.Fatalf("timeout classified as image error: %v", err)
+			}
+		})
+	}
+}
+
+func TestDecodePreviewErrorCategories(t *testing.T) {
+	if _, err := decodePreview(bytes.NewReader([]byte("not an image"))); !errors.Is(err, ErrTooLarge) {
+		t.Fatalf("plain text error = %v, want ErrTooLarge", err)
+	}
+	full := pngBytes(t, 20, 10)
+	if _, err := decodePreview(bytes.NewReader(full[:len(full)/2])); !errors.Is(err, ErrInvalidImage) {
+		t.Fatalf("truncated PNG error = %v, want ErrInvalidImage", err)
 	}
 }
 

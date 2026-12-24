@@ -73,8 +73,8 @@ func TestInlineImageDefaultsToFullWidth(t *testing.T) {
 		t.Fatal("default full-width image did not emit graphics")
 	}
 	controls, _ := kittyRowControls(rows[0])
-	if got := kittyControlValue(controls, "c"); got != 80 {
-		t.Fatalf("default image columns = %d, want full width 80", got)
+	if got := kittyControlValue(controls, "c"); got != 45 {
+		t.Fatalf("default image columns = %d, want natural width 45", got)
 	}
 	s.cfg.Terminal.ImageWidthCells = 20
 	rows, ok = s.imageGraphicsRows(img, 80)
@@ -84,6 +84,42 @@ func TestInlineImageDefaultsToFullWidth(t *testing.T) {
 	controls, _ = kittyRowControls(rows[0])
 	if got := kittyControlValue(controls, "c"); got != 20 {
 		t.Fatalf("configured image columns = %d, want 20", got)
+	}
+}
+
+func TestInlineImageNaturalSizeAndDownscale(t *testing.T) {
+	useImageTestEnv(t, "TERM_PROGRAM", "kitty")
+	s := newImageTestSession(t, "image/png", testPNGBase64(16, 16))
+	for _, tc := range []struct {
+		name     string
+		widthPx  int
+		heightPx int
+		maxCells int
+		wantCols int
+		wantRows int
+	}{
+		{name: "small emoji stays small", widthPx: 16, heightPx: 16, maxCells: 0, wantCols: 2, wantRows: 1},
+		{name: "small ignores configured cap", widthPx: 16, heightPx: 16, maxCells: 40, wantCols: 2, wantRows: 1},
+		{name: "large scales down to width", widthPx: 1600, heightPx: 900, maxCells: 0, wantCols: 80, wantRows: 23},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s.cfg.Terminal.ImageWidthCells = tc.maxCells
+			img := &transcriptImage{
+				Data: testPNGBase64(tc.widthPx, tc.heightPx), MediaType: "image/png",
+				WidthPx: tc.widthPx, HeightPx: tc.heightPx,
+			}
+			rows, ok := s.imageGraphicsRows(img, 80)
+			if !ok {
+				t.Fatal("graphics rows not built")
+			}
+			controls, _ := kittyRowControls(rows[0])
+			if got := kittyControlValue(controls, "c"); got != tc.wantCols {
+				t.Errorf("columns = %d, want %d", got, tc.wantCols)
+			}
+			if got := kittyControlValue(controls, "r"); got != tc.wantRows {
+				t.Errorf("rows = %d, want %d", got, tc.wantRows)
+			}
+		})
 	}
 }
 
@@ -221,7 +257,7 @@ func TestInlineImageScrollbarColumnStaysIntact(t *testing.T) {
 		s.say(fmt.Sprintf("line-%03d", i))
 	}
 	s.beginUserGroup("look @pic.png")
-	s.appendUserImages([]llm.ContentBlock{{Type: "image", MediaType: "image/png", Data: testPNGBase64(100, 10)}})
+	s.appendUserImages([]llm.ContentBlock{{Type: "image", MediaType: "image/png", Data: testPNGBase64(100, 100)}})
 	const cols, rows = 80, 24
 	checkScrollbar := func(stage string) {
 		t.Helper()
@@ -407,6 +443,11 @@ func TestCalculateImageCellSizeCases(t *testing.T) {
 	columns, rows = calculateImageCellSize(100, 9000, 60, 30, cell, false)
 	if rows != 30 || columns < 1 {
 		t.Errorf("100x9000 = %dx%d, want rows 30", columns, rows)
+	}
+	// Small images keep their natural pixel size instead of stretching.
+	columns, rows = calculateImageCellSize(18, 36, 60, 30, cell, false)
+	if columns != 2 || rows != 2 {
+		t.Errorf("18x36 natural size = %dx%d, want 2x2", columns, rows)
 	}
 	// Degenerate geometry falls back to the default cell size without dividing
 	// by zero.

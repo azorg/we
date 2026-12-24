@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -24,14 +25,16 @@ const (
 	// MaxBytes is the maximum accepted input and encoded preview size.
 	MaxBytes = 5 << 20
 
-	fetchTimeout      = 12 * time.Second
-	maxPixels         = 8_000_000
-	maxSide           = 8192
-	maxRedirects      = 4
-	maxURLLength      = 4096
-	maxResolvedAddrs  = 32
-	dialTimeout       = 3 * time.Second
-	tlsHandshakeLimit = 4 * time.Second
+	fetchTimeout          = 120 * time.Second
+	readIdleTimeout       = 15 * time.Second
+	responseHeaderTimeout = 8 * time.Second
+	maxPixels             = 8_000_000
+	maxSide               = 8192
+	maxRedirects          = 4
+	maxURLLength          = 4096
+	maxResolvedAddrs      = 32
+	dialTimeout           = 3 * time.Second
+	tlsHandshakeLimit     = 4 * time.Second
 )
 
 // Image is a bounded, first-frame PNG preview of a fetched image.
@@ -47,8 +50,16 @@ type Image struct {
 }
 
 var (
+	// ErrTimeout reports that the image download or body read exceeded its time budget.
+	ErrTimeout = errors.New("image download timed out")
+
+	// ErrTooLarge reports an unsupported image format or exceeded size or dimension limits.
+	ErrTooLarge = errors.New("unsupported image or dimensions")
+
+	// ErrInvalidImage reports image data that could not be decoded.
+	ErrInvalidImage = errors.New("invalid image")
+
 	errAddress = errors.New("not a public HTTP(S) image address")
-	errTooBig  = errors.New("unsupported image or dimensions")
 )
 
 var nonPublicRanges = [...]netip.Prefix{
@@ -69,7 +80,7 @@ var (
 	lookupNetIP   = net.DefaultResolver.LookupNetIP
 	dialContext   = (&net.Dialer{Timeout: dialTimeout}).DialContext
 	newHTTPClient = func(transport http.RoundTripper) *http.Client {
-		return &http.Client{Transport: remoteImageTransport{base: transport}, Timeout: fetchTimeout, CheckRedirect: checkRedirect}
+		return &http.Client{Transport: remoteImageTransport{base: transport}, CheckRedirect: checkRedirect}
 	}
 )
 
@@ -165,6 +176,10 @@ func (t remoteImageTransport) RoundTrip(req *http.Request) (*http.Response, erro
 // Only public HTTP(S) addresses are contacted; credentials, cookies, proxies,
 // referrers, private-network targets and HTTPS downgrades are rejected.
 func Fetch(ctx context.Context, rawURL string) (Image, error) {
+	return fetch(ctx, rawURL, fetchTimeout, readIdleTimeout)
+}
+
+func fetch(ctx context.Context, rawURL string, total, idle time.Duration) (Image, error) {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("WE_OFFLINE"))) {
 	case "1", "true", "yes", "on":
 		return Image{}, errors.New("offline mode")
@@ -173,48 +188,101 @@ func Fetch(ctx context.Context, rawURL string) (Image, error) {
 	if err != nil {
 		return Image{}, err
 	}
+	fetchCtx, cancel := context.WithTimeout(ctx, total)
+	defer cancel()
 	transport := &http.Transport{
 		DialContext:            dialPublic,
 		DisableCompression:     true,
 		DisableKeepAlives:      true,
 		TLSHandshakeTimeout:    tlsHandshakeLimit,
+		ResponseHeaderTimeout:  responseHeaderTimeout,
 		MaxResponseHeaderBytes: 64 << 10,
 	}
 	defer transport.CloseIdleConnections()
 	// #nosec G107 -- URL and redirects are validated, and dialPublic connects only to a verified public IP.
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	req, err := http.NewRequestWithContext(fetchCtx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return Image{}, errAddress
 	}
 	resp, err := newHTTPClient(transport).Do(req)
 	if err != nil {
+		if isTimeout(err) || errors.Is(fetchCtx.Err(), context.DeadlineExceeded) {
+			return Image{}, ErrTimeout
+		}
 		return Image{}, errors.New("image download failed")
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK || resp.ContentLength > MaxBytes {
 		return Image{}, errors.New("image unavailable or too large")
 	}
-	return decodePreview(resp.Body)
+	var idleHit atomic.Bool
+	timer := time.AfterFunc(idle, func() {
+		idleHit.Store(true)
+		cancel()
+	})
+	data, err := readPreviewData(&progressReader{r: resp.Body, timer: timer, idle: idle})
+	timer.Stop()
+	if err != nil {
+		if idleHit.Load() || isTimeout(err) || errors.Is(fetchCtx.Err(), context.DeadlineExceeded) {
+			return Image{}, ErrTimeout
+		}
+		return Image{}, err
+	}
+	return decodePreviewData(data)
+}
+
+func isTimeout(err error) bool {
+	var netErr net.Error
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout())
+}
+
+type progressReader struct {
+	r     io.Reader
+	timer *time.Timer
+	idle  time.Duration
+}
+
+func (p *progressReader) Read(buf []byte) (int, error) {
+	n, err := p.r.Read(buf)
+	if n > 0 {
+		p.timer.Reset(p.idle)
+	}
+	return n, err
+}
+
+func readPreviewData(r io.Reader) ([]byte, error) {
+	data, err := io.ReadAll(io.LimitReader(r, MaxBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > MaxBytes {
+		return nil, ErrTooLarge
+	}
+	return data, nil
 }
 
 func decodePreview(r io.Reader) (Image, error) {
-	data, err := io.ReadAll(io.LimitReader(r, MaxBytes+1))
-	if err != nil || len(data) > MaxBytes {
-		return Image{}, errTooBig
+	data, err := readPreviewData(r)
+	if err != nil {
+		return Image{}, err
 	}
+	return decodePreviewData(data)
+}
+
+func decodePreviewData(data []byte) (Image, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || (format != "png" && format != "jpeg" && format != "gif") ||
 		cfg.Width < 1 || cfg.Height < 1 || cfg.Width > maxSide || cfg.Height > maxSide || cfg.Width*cfg.Height > maxPixels {
-		return Image{}, errTooBig
+		return Image{}, ErrTooLarge
 	}
 	decoded, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return Image{}, errors.New("invalid image")
+		return Image{}, ErrInvalidImage
 	}
 	var buf previewBuffer
 	enc := png.Encoder{CompressionLevel: png.BestSpeed}
 	if err := enc.Encode(&buf, decoded); err != nil {
-		return Image{}, errTooBig
+		return Image{}, ErrTooLarge
 	}
 	return Image{PNG: buf.Bytes(), Width: decoded.Bounds().Dx(), Height: decoded.Bounds().Dy()}, nil
 }
@@ -223,7 +291,7 @@ type previewBuffer struct{ bytes.Buffer }
 
 func (b *previewBuffer) Write(p []byte) (int, error) {
 	if len(p) > MaxBytes-b.Len() {
-		return 0, errTooBig
+		return 0, ErrTooLarge
 	}
 	return b.Buffer.Write(p)
 }

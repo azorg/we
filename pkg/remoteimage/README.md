@@ -12,6 +12,7 @@ bounded PNG previews without contacting private or local addresses.
 ## Index
 
 - [Constants](#constants)
+- [Variables](#variables)
 - [type Image](#Image)
   - [func Fetch](#Fetch)
 
@@ -24,19 +25,42 @@ const (
 	// MaxBytes is the maximum accepted input and encoded preview size.
 	MaxBytes = 5 << 20
 
-	fetchTimeout      = 12 * time.Second
-	maxPixels         = 8_000_000
-	maxSide           = 8192
-	maxRedirects      = 4
-	maxURLLength      = 4096
-	maxResolvedAddrs  = 32
-	dialTimeout       = 3 * time.Second
-	tlsHandshakeLimit = 4 * time.Second
+	fetchTimeout          = 120 * time.Second
+	readIdleTimeout       = 15 * time.Second
+	responseHeaderTimeout = 8 * time.Second
+	maxPixels             = 8_000_000
+	maxSide               = 8192
+	maxRedirects          = 4
+	maxURLLength          = 4096
+	maxResolvedAddrs      = 32
+	dialTimeout           = 3 * time.Second
+	tlsHandshakeLimit     = 4 * time.Second
+)
+```
+
+<a name="variables"></a>
+## Variables
+
+<a name="ErrTimeout"></a>
+<a name="ErrTooLarge"></a>
+<a name="ErrInvalidImage"></a>
+```go
+var (
+	// ErrTimeout reports that the image download or body read exceeded its time budget.
+	ErrTimeout = errors.New("image download timed out")
+
+	// ErrTooLarge reports an unsupported image format or exceeded size or dimension limits.
+	ErrTooLarge = errors.New("unsupported image or dimensions")
+
+	// ErrInvalidImage reports image data that could not be decoded.
+	ErrInvalidImage = errors.New("invalid image")
+
+	errAddress = errors.New("not a public HTTP(S) image address")
 )
 ```
 
 <a name="Image"></a>
-## type [Image](<remoteimage.go#L38-L47>)
+## type [Image](<remoteimage.go#L41-L50>)
 
 Image is a bounded, first-frame PNG preview of a fetched image.
 
@@ -54,7 +78,7 @@ type Image struct {
 ```
 
 <a name="Fetch"></a>
-### func [Fetch](<remoteimage.go#L167-L198>)
+### func [Fetch](<remoteimage.go#L178-L180>)
 
 Fetch downloads rawURL and returns a bounded PNG preview of its first frame.
 Only public HTTP(S) addresses are contacted; credentials, cookies, proxies,

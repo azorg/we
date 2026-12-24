@@ -257,8 +257,8 @@ const (
 	DefaultMarkdownCodeBlockIndent = "  "
 	// DefaultMarkdownMermaid renders Mermaid diagrams in the streaming mode.
 	DefaultMarkdownMermaid = "streaming"
-	// DefaultTerminalImageWidthCells is the preferred inline image width
-	// (0 means the full available transcript width).
+	// DefaultTerminalImageWidthCells is the maximum inline image width
+	// (0 means the available transcript width; small images keep their natural size).
 	DefaultTerminalImageWidthCells = 0
 )
     Default values returned by Default and used by CLI/TUI fallbacks. Every
@@ -1796,8 +1796,8 @@ type TerminalConfig struct {
 	// ShowImages shows images when the terminal supports them (default true).
 	ShowImages bool `yaml:"showImages" json:"showImages"`
 
-	// ImageWidthCells is the preferred inline image width in terminal cells
-	// (0 uses the full available transcript width; default 0).
+	// ImageWidthCells is the maximum inline image width in terminal cells
+	// (0 uses the available transcript width; small images are not upscaled; default 0).
 	ImageWidthCells int `yaml:"imageWidthCells" json:"imageWidthCells"`
 
 	// ClearOnShrink clears empty terminal rows when content shrinks (default false).

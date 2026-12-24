@@ -1408,15 +1408,19 @@ no graphics escape is emitted. A Markdown image (a standalone line with
 `![alt]` followed by a path or URL in parentheses) is rendered inline the same way: a local file (absolute path, `~/...`,
 path relative to the session working directory), a `file://` URL or a
 `data:image/<mime>;base64,...` URI. For an HTTP(S) image in fullscreen,
-click **Load photo (Alt+I)** to fetch and fit it to the transcript width.
-Nothing is fetched automatically. Without graphics or in regular mode,
+click **Load photo (Alt+I)** to fetch the photo: small images stay at their
+natural size (not stretched), large images are scaled down to the available
+transcript width with preserved proportions. Nothing is fetched automatically. A failed load shows a short reason
+(timeout, unsupported or too large, invalid image, or unavailable) and can
+be retried. Without graphics or in regular mode,
 the image stays a text label `[image: <alt>]`. Click an ordinary web
 link to copy its address, or use **Alt+L**. With several visible links or
 photos, the respective shortcut opens a picker: ↑/↓ to select, Enter to
 confirm, Esc to cancel. Off-screen links are not actionable. Keys: `terminal.showImages`
 (enable inline output, default
-`true`), `terminal.imageWidthCells` (width in cells, default `0` — full
-available transcript width; a positive value caps the width, clamped to 200),
+`true`), `terminal.imageWidthCells` (maximum width in cells, default `0` — the
+available transcript width; a positive value caps the width, clamped to 200;
+images are never stretched past their natural size),
 `terminal.images` (`auto|kitty|iterm2|false`, default `auto` — detected from
 the environment and the active probe; an explicit `kitty`/`iterm2`/`false`
 applies regardless of the environment, including tmux). The cell size is
