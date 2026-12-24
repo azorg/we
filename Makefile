@@ -57,7 +57,16 @@ brief: ## state summary for the agent's first reply
 ai-docs-check: ## verify numbered work documents and closure evidence
 	@python3 "$(AI_RND)/tools/ai_docs_check.py" --root .
 
-check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check tui-width-check readme-check lint gosec-check govulncheck-check ## L0/L1 checks before commit
+REGRESSIONS := doc/ai/quality/KNOWN-REGRESSIONS.tsv
+.PHONY: regressions-check release-check
+regressions-check: ## validate known release regressions
+	@$(PY) scripts/check-regressions.py --self-test
+	@$(PY) scripts/check-regressions.py --check $(REGRESSIONS)
+
+release-check: check ## pre-tag checks, including unresolved blockers
+	@$(PY) scripts/check-regressions.py --check $(REGRESSIONS) --release
+
+check: regressions-check ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check tui-width-check readme-check lint gosec-check govulncheck-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
