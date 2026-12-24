@@ -35,6 +35,7 @@ func Main(args []string, streams IO) int {
 	// action (SPEC-D section 2.5): --agent-dir and --tui-mode.
 	var globalTUIArgs []string
 	var globalResumeID string
+	var interactive tuiApp
 	for len(rest) > 0 {
 		if rest[0] == "--resume" || strings.HasPrefix(rest[0], "--resume=") {
 			var id string
@@ -74,10 +75,12 @@ func Main(args []string, streams IO) int {
 				outWriteln(streams.Stderr, "we: --workdir requires a directory")
 				return 2
 			}
-			if err := chdirWorkDir(dir); err != nil {
+			logical, err := chdirWorkDir(dir)
+			if err != nil {
 				outWritef(streams.Stderr, "we: --workdir: %v\n", err)
 				return 2
 			}
+			interactive.displayWorkDir = logical
 			continue
 		}
 		if rest[0] == "--agent-dir" || strings.HasPrefix(rest[0], "--agent-dir=") {
@@ -168,9 +171,9 @@ func Main(args []string, streams IO) int {
 		if globalResumeID != "" {
 			tuiArgs := append([]string{}, globalTUIArgs...)
 			tuiArgs = append(tuiArgs, "--session", globalResumeID)
-			return tuiApp{}.Run(context.Background(), streams, tuiArgs)
+			return interactive.Run(context.Background(), streams, tuiArgs)
 		}
-		if started, code := maybeStartTUI(context.Background(), streams, globalTUIArgs); started {
+		if started, code := interactive.maybeStart(context.Background(), streams, globalTUIArgs); started {
 			return code
 		}
 		printTopHelp(streams.Stdout, "full")
@@ -186,7 +189,7 @@ func Main(args []string, streams IO) int {
 			args := append([]string{}, globalTUIArgs...)
 			args = append(args, "--session", globalResumeID)
 			args = append(args, rest[1:]...)
-			return tuiApp{}.Run(context.Background(), streams, args)
+			return interactive.Run(context.Background(), streams, args)
 		case "-p", "--print":
 			return runApp{}.Run(context.Background(), streams, append([]string{"--session", globalResumeID}, rest[1:]...))
 		case "-h", "--h", "-help", "--help", "help", "-v", "--version", "version", "ls", "session":
@@ -227,8 +230,11 @@ func Main(args []string, streams IO) int {
 	if app, ok := apps[first]; ok {
 		ctx := context.Background()
 		appArgs := rest[1:]
-		if first == "tui" && len(globalTUIArgs) > 0 {
-			appArgs = append(append([]string(nil), globalTUIArgs...), appArgs...)
+		if first == "tui" {
+			app = interactive
+			if len(globalTUIArgs) > 0 {
+				appArgs = append(append([]string(nil), globalTUIArgs...), appArgs...)
+			}
 		}
 		return app.Run(ctx, streams, appArgs)
 	}

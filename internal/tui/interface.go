@@ -74,6 +74,9 @@ type Options struct {
 	Mode        core.PermissionMode
 	Executor    Executor
 
+	// DisplayWorkDir optionally preserves the logical startup path for the footer and /cd navigation.
+	DisplayWorkDir string
+
 	// ChangeWorkDir applies a working-directory switch to the host runtime
 	// (workspace config, permissions, tools and trust) for subsequent turns.
 	// The TUI calls it only while idle; a non-nil error aborts the switch.

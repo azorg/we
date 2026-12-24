@@ -667,7 +667,7 @@ func (s *session) compactFooterLine(cols, rows int) string {
 // colors. Self-describing values (path, model, mode, cost, context) are shown
 // bare; think:/sess: keep their labels.
 func (s *session) compactFooterSegments(cols, rows int) []footerSegment {
-	dir := displayHomePath(s.opts.WorkDir)
+	dir := s.footerWorkDir()
 	if strings.TrimSpace(dir) == "" {
 		dir = "."
 	}

@@ -35,6 +35,10 @@ func ComputeOverlayRect(spec OverlaySpec, cols, rows int) (x, y, w, h int)
 func DefaultKeybindings() map[string][]string
     DefaultKeybindings returns a copy of the built-in default key bindings.
 
+func HandbookCommandRefs() []handbook.TUICommand
+    HandbookCommandRefs returns the built-in TUI slash command metadata for the
+    embedded handbook reference generator.
+
 func IsKeyAction(action string) bool
     IsKeyAction reports whether action is a known configurable action id.
 
@@ -206,6 +210,9 @@ type Options struct {
 	Mode        core.PermissionMode
 	Executor    Executor
 
+	// DisplayWorkDir optionally preserves the logical startup path for the footer and /cd navigation.
+	DisplayWorkDir string
+
 	// ChangeWorkDir applies a working-directory switch to the host runtime
 	// (workspace config, permissions, tools and trust) for subsequent turns.
 	// The TUI calls it only while idle; a non-nil error aborts the switch.
@@ -244,6 +251,10 @@ type Options struct {
 
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
+
+	// NewSessionID reserves the session id announced at startup for a new
+	// session before its first save.
+	NewSessionID string
 
 	// SessionName sets the display name for a newly started session.
 	SessionName string

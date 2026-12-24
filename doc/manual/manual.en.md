@@ -1090,8 +1090,13 @@ session is busy; wait for the current turn to finish`); success prints
 `cwd: <canonical path>` and switches tools, `@` search, `/ls`/`/pwd`, the
 footer, workspace configuration/resources/permissions/trust/redaction (asking the
 trust prompt for an untrusted project with resources) and persists
-`Header.Cwd`; `TAB` completes directories only, including `~/`. The CLI
-equivalent is `we -C DIR ...` / `we --workdir DIR ...`. Without a TTY, line
+`Header.Cwd`; `TAB` completes directories only, including `~/`. The full
+and compact footers keep the logical path, including symlink names, just
+as when starting from that path or with `we -C DIR` / `we --workdir DIR`.
+Relative `/cd` paths, `..`, and directory completion follow that route
+while it still points to the workspace. `/pwd`, `cwd:`, and tools use the
+canonical path. An alias for the same directory updates the footer without
+reloading the workspace. Without a TTY, line
 mode is used; with a TTY stdin the line/regular editor supports cursor
 editing, history (Up/Down; two independent histories — LLM/agent prompts
 and `/` commands — selected by the current input: a `/` prefix browses

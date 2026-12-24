@@ -24,7 +24,9 @@ import (
 )
 
 // tuiApp implements the `we tui` (and no-args on a TTY) interactive UI.
-type tuiApp struct{}
+type tuiApp struct {
+	displayWorkDir string
+}
 
 // Name implements App.
 func (tuiApp) Name() string { return "tui" }
@@ -33,7 +35,7 @@ func (tuiApp) Name() string { return "tui" }
 func (tuiApp) Description() string { return "start the interactive terminal UI" }
 
 // Run implements App.
-func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
+func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	if handled, code := handleHierHelp(streams, "tui", args); handled {
 		printExtensionManifestHelp(streams.Stdout, args)
 		return code
@@ -115,6 +117,15 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	workDir, err := os.Getwd()
 	if err != nil {
 		outWritef(streams.Stderr, "we tui: determine working directory: %v\n", err)
+		return 1
+	}
+	displayWorkDir := a.displayWorkDir
+	if displayWorkDir == "" {
+		displayWorkDir = workDir
+	}
+	workDir, err = perm.CanonicalWorkspace(workDir)
+	if err != nil {
+		outWritef(streams.Stderr, "we tui: resolve working directory: %v\n", err)
 		return 1
 	}
 	trustedProject, err := resolveProjectTrust(workDir, approveProject, noApproveProject)
@@ -693,20 +704,21 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	promptPaths := append([]string(nil), resFlags.promptPaths...)
 	themePaths := append([]string(nil), resFlags.themePaths...)
 	err = tui.New().Run(ctx, tui.Options{
-		Streams:       tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
-		WorkDir:       workDir,
-		Config:        cfg,
-		Permissions:   permSvc,
-		Redaction:     engine,
-		ModelRef:      modelRef,
-		TuiMode:       tuiMode,
-		Thinking:      initialThinking,
-		Mode:          mode,
-		Executor:      executor,
-		ChangeWorkDir: changeWorkDir,
-		Queue:         queueCtrl,
-		Previewer:     previewer,
-		Summarizer:    summarizer,
+		Streams:        tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
+		WorkDir:        workDir,
+		DisplayWorkDir: displayWorkDir,
+		Config:         cfg,
+		Permissions:    permSvc,
+		Redaction:      engine,
+		ModelRef:       modelRef,
+		TuiMode:        tuiMode,
+		Thinking:       initialThinking,
+		Mode:           mode,
+		Executor:       executor,
+		ChangeWorkDir:  changeWorkDir,
+		Queue:          queueCtrl,
+		Previewer:      previewer,
+		Summarizer:     summarizer,
 
 		RequestAppenders:  extRes.appenders,
 		ExtensionSettings: extensionSettings,
@@ -775,15 +787,15 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	return 0
 }
 
-// maybeStartTUI starts the TUI for `we` with no arguments only when both
+// maybeStart starts the TUI for `we` with no arguments only when both
 // stdin and stdout are terminals; otherwise returns false so help is shown.
-func maybeStartTUI(ctx context.Context, streams IO, args []string) (bool, int) {
+func (a tuiApp) maybeStart(ctx context.Context, streams IO, args []string) (bool, int) {
 	in, ok1 := streams.Stdin.(*os.File)
 	out, ok2 := streams.Stdout.(*os.File)
 	if !ok1 || !ok2 || !tui.IsTerminal(in) || !tui.IsTerminal(out) {
 		return false, 0
 	}
-	return true, tuiApp{}.Run(ctx, streams, args)
+	return true, a.Run(ctx, streams, args)
 }
 
 // EOF: "tui.go"

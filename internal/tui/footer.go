@@ -297,7 +297,7 @@ func (s *session) fullFooterLines(cols int) []string {
 	s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
 	s.subBadgeFooterLine = 0
 	ctxText := s.contextUsageText()
-	path := sanitize(displayHomePath(s.opts.WorkDir))
+	path := s.footerWorkDir()
 	branch := strings.TrimSpace(s.gitBranch())
 	modelText, modelFG := s.footerModel()
 	line1Segs := []footerSegment{{path, s.theme.Header}}
