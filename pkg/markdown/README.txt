@@ -55,6 +55,11 @@ func HiddenRune(r rune) bool
     HiddenRune reports whether r is a bidirectional control or zero-width
     formatting character that can hide or spoof displayed text (REQ-SEC-036).
 
+func IsImageLine(line string) bool
+    IsImageLine reports whether a line is a standalone markdown image
+    `![alt](src)` (optional surrounding spaces), the form Render hands to
+    Style.Image instead of formatting it as a link.
+
 func Render(text string, style Style) []string
     Render converts markdown text into sanitized display lines, applying ANSI
     styling when style.Colors is enabled. Fenced code blocks (including syntax
@@ -75,9 +80,6 @@ func Truncate(s string, width int) string
     Truncate limits a styled line to complete graphemes within the cell budget.
 
 func VisibleWidth(s string) int
-    VisibleWidth returns the display width in terminal cells, excluding CSI and
-    OSC.
-
 func Wrap(s string, width int) []string
     Wrap splits styled text at word and Unicode boundaries in terminal cells.
 
@@ -120,6 +122,13 @@ type Style struct {
 
 	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
+
+	// Image renders a markdown image line `![alt](src)` that occupies the whole
+	// line (trimmed). It returns the output lines to emit verbatim (no
+	// styling, wrapping or prefixes); ok=false keeps the default text
+	// rendering as a link. Inline images inside a paragraph always render as
+	// links.
+	Image func(alt, src string) (lines []string, ok bool)
 
 	// Mermaid selects the fenced ```mermaid rendering mode: "off", "final" or
 	// "streaming" (empty means "streaming", the pi default). off keeps the

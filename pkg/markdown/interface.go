@@ -40,7 +40,7 @@ type Style struct {
 	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
 
-	// Image renders a markdown image line ![alt](src) that occupies the whole
+	// Image renders a markdown image line `![alt](src)` that occupies the whole
 	// line (trimmed). It returns the output lines to emit verbatim (no
 	// styling, wrapping or prefixes); ok=false keeps the default text
 	// rendering as a link. Inline images inside a paragraph always render as

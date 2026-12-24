@@ -408,9 +408,8 @@ func wrapStyled(text, sgr string, style Style) string {
 	return "\x1b[" + code + "m" + text + "\x1b[0m"
 }
 
-// VisibleWidth returns the display width in terminal cells, excluding CSI and OSC.
 // IsImageLine reports whether a line is a standalone markdown image
-// ![alt](src) (optional surrounding spaces), the form Render hands to
+// `![alt](src)` (optional surrounding spaces), the form Render hands to
 // Style.Image instead of formatting it as a link.
 func IsImageLine(line string) bool {
 	return imageLineRe.MatchString(strings.TrimSpace(line))

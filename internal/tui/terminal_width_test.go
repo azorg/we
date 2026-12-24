@@ -63,12 +63,12 @@ func TestTerminalStartupAppliesWidthProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 	out, err := os.CreateTemp(dir, "out")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer out.Close()
+	defer func() { _ = out.Close() }()
 	reply := widthReplies(widths) + "\033[?62;c"
 	if _, err := in.WriteString(reply); err != nil {
 		t.Fatal(err)

@@ -2,6 +2,14 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-24 (AI-ассистент) <audit-0080> — аудит готовности и зрелости, аудит кода и документации
+
+- Основание: указание Автора «провести все проверки готовности и зрелости проекта, аудит кода и документации»; `doc/ai/audit/0080.readiness-maturity-audit.md`.
+- Проверки на `develop@4e20bfe4` (правки Автора `ChangeLog`/`icon/we-icon.png` в индексе не изменялись, `D-08`): `make check` PASS; `make test-race`, `make e2e-matrix-check`, `make ext-pilot-check` 12/12, `make windows-check`, `make build-linux-arm64`, `make docs`, `make redact-corpus-check`, `make check-external` (9 модулей), `go test -tags we_firefox_mcp`, дополнительные fuzz-цели — PASS. `TRACE`: 332 строки (325 PASS, 7 PROC, 0 пропусков); `PARITY`: 43 match / 7 out-of-scope / 0 planned; техдолг 0.
+- Найдено и исправлено: `make lint` 5 замечаний `D-234` (`internal/tui/terminal_width*.go`, `transcript.go`) → `0 issues`; `make readme-check` (2 пакета) и битая ссылка `![alt](src)` в `pkg/markdown/README.md` из doc-комментария `IsImageLine` → пересборка README и правка комментария, `scaffold-check` PASS; расхождение `FEATURES.md` §2.14/`IDEA.md` `I-23` с SPEC по sixel (sixel-кодер не реализуется) и статус «план» → приведено к `D-234`/плану 0113/`SPEC-T`, перегенерированы `FEATURES.pdf`/`IDEA.pdf`/handbook; устаревший `PLAN.md` актуализирован; добавлена строка `REQ-TUI-045` в `EVIDENCE.tsv` и расширена матрица `SPEC-H` (TUI 001..046, `AC-TUI-07`).
+- Остаток: системный Go 1.27.4 уязвим по 4 stdlib (`GO-2026-7052/7051/7049/7038`), на `GOTOOLCHAIN=go1.27.5 govulncheck ./...` — `No vulnerabilities found`; 206 находок `gosec` (46 HIGH) и 403 предупреждения `safe-go-scan` не классифицированы; `make check` не включает `lint`/`readme-check`/`govulncheck`/e2e/ext-pilot/windows (рекомендация Автору); релизная поставка/тег/merge/push — зона Автора (`D-07`/`D-10`); внешний аудит `D-170`.
+- Документы: `doc/ai/audit/0080.readiness-maturity-audit.md`, `STATE.md`, `AGENT-LOG.md`; push не выполнялся (`D-07`).
+
 ## 2026-12-24 (AI-ассистент) <transcript-images> — изображения в транскрипте (D-234, план 0113)
 
 - `I-23`, `FEATURES.md` §2.14: inline-изображения в транскрипте — активная проба Kitty graphics (`ESC _G … a=q`), markdown-изображения `![alt](src)` (файл/`~/`/относительно WorkDir/`file://`/`data:`) и текстовая деградация на терминалах без графики/без OSC.

@@ -64,6 +64,12 @@ func KeyProtocolEnable(kitty bool) string
 func KeybindingsPath() string
     KeybindingsPath returns the effective keybindings file path.
 
+func KittyGraphicsQuery() string
+    KittyGraphicsQuery returns the Kitty graphics capability probe: a query
+    (a=q) for a 1x1 RGB image. Terminals implementing Kitty graphics (Kitty,
+    Ghostty, cterm, ...) answer ESC _G i=1;OK ESC\; other terminals ignore the
+    sequence, so the reply has to be handled without waiting for it.
+
 func Paint(text, code string, colors bool) string
     Paint wraps text in an SGR sequence; it returns plain text when code is
     empty or colors are disabled.
@@ -75,6 +81,10 @@ func PaletteQuery() string
 
 func ParseKeybindingList(action, raw string) ([]string, error)
     ParseKeybindingList parses and normalizes a keybinding list for an action.
+
+func ParseKittyGraphicsReply(data string) bool
+    ParseKittyGraphicsReply reports whether data carries a positive answer to
+    KittyGraphicsQuery (accepted with or without an image id).
 
 func RenderOverlayBox(spec OverlaySpec, cols, rows int, colors bool, borderColor string) ([]string, int, int)
     RenderOverlayBox draws a bordered overlay box sized w x h with content.

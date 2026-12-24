@@ -15,7 +15,7 @@ var terminalWidthSamples = []string{
 	"👩", "💻", "👩\u200d💻", "👍", "🏽", "👍🏽", "🏳", "🌈", "🏳\ufe0f\u200d🌈", "🇯🇵",
 }
 
-var cursorPositionReplyRe = regexp.MustCompile("\\x1b\\[(\\d+);(\\d+)R")
+var cursorPositionReplyRe = regexp.MustCompile(`\x1b\[(\d+);(\d+)R`)
 
 // terminalWidthProbeQuery measures emoji control graphemes in the terminal.
 func terminalWidthProbeQuery() string {
@@ -57,9 +57,9 @@ func parseTerminalWidthProfile(data string) textwidth.TerminalProfile {
 	default:
 		return textwidth.TerminalProfile{}
 	}
-	switch {
-	case widths[10] == 2:
-	case widths[10] == widths[8]+widths[9]:
+	switch widths[10] {
+	case 2:
+	case widths[8] + widths[9]:
 		p.AdditiveZWJ = true
 	default:
 		return textwidth.TerminalProfile{}

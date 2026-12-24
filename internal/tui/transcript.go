@@ -822,15 +822,6 @@ func (s *session) elementViewRowsPlain(el transcriptElement, regular bool) []vie
 	}
 }
 
-// assistantMessageRows builds view rows for pre-rendered assistant lines.
-func assistantMessageRows(el transcriptElement, lines []string) []viewRow {
-	rows := make([]viewRow, 0, len(lines))
-	for _, line := range lines {
-		rows = append(rows, viewRow{text: line, group: el.Group, role: rolePlain, kind: el.Kind, intermediate: el.Intermediate})
-	}
-	return rows
-}
-
 // elementViewRowsAt renders one element for the given transcript width,
 // re-rendering persisted assistant markdown so display math can fall back to
 // raw source when the layout does not fit (D-148).

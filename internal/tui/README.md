@@ -21,9 +21,11 @@ import "github.com/azorg/we/internal/tui"
 - [func KeyProtocolDisable](#KeyProtocolDisable)
 - [func KeyProtocolEnable](#KeyProtocolEnable)
 - [func KeybindingsPath](#KeybindingsPath)
+- [func KittyGraphicsQuery](#KittyGraphicsQuery)
 - [func Paint](#Paint)
 - [func PaletteQuery](#PaletteQuery)
 - [func ParseKeybindingList](#ParseKeybindingList)
+- [func ParseKittyGraphicsReply](#ParseKittyGraphicsReply)
 - [func RenderOverlayBox](#RenderOverlayBox)
 - [func ResolveAutomaticTheme](#ResolveAutomaticTheme)
 - [func TerminalCapabilitiesQuery](#TerminalCapabilitiesQuery)
@@ -206,7 +208,7 @@ func KeyActions() []string
 ```
 
 <a name="KeyProtocolDisable"></a>
-## func [KeyProtocolDisable](<terminal_protocol.go#L40-L45>)
+## func [KeyProtocolDisable](<terminal_protocol.go#L58-L63>)
 
 KeyProtocolDisable restores the previous keyboard protocol state.
 
@@ -215,7 +217,7 @@ func KeyProtocolDisable(kitty bool) string
 ```
 
 <a name="KeyProtocolEnable"></a>
-## func [KeyProtocolEnable](<terminal_protocol.go#L32-L37>)
+## func [KeyProtocolEnable](<terminal_protocol.go#L50-L55>)
 
 KeyProtocolEnable enables the Kitty keyboard protocol with flags 1+2+4
 (disambiguate/event types/alternate keys) or the modifyOtherKeys fallback.
@@ -231,6 +233,18 @@ KeybindingsPath returns the effective keybindings file path.
 
 ```go
 func KeybindingsPath() string
+```
+
+<a name="KittyGraphicsQuery"></a>
+## func [KittyGraphicsQuery](<terminal_protocol.go#L21-L23>)
+
+KittyGraphicsQuery returns the Kitty graphics capability probe: a query
+(a=q) for a 1x1 RGB image. Terminals implementing Kitty graphics (Kitty,
+Ghostty, cterm, ...) answer ESC _G i=1;OK ESC\; other terminals ignore the
+sequence, so the reply has to be handled without waiting for it.
+
+```go
+func KittyGraphicsQuery() string
 ```
 
 <a name="Paint"></a>
@@ -263,6 +277,16 @@ ParseKeybindingList parses and normalizes a keybinding list for an action.
 func ParseKeybindingList(action, raw string) ([]string, error)
 ```
 
+<a name="ParseKittyGraphicsReply"></a>
+## func [ParseKittyGraphicsReply](<terminal_protocol.go#L27-L29>)
+
+ParseKittyGraphicsReply reports whether data carries a positive answer to
+KittyGraphicsQuery (accepted with or without an image id).
+
+```go
+func ParseKittyGraphicsReply(data string) bool
+```
+
 <a name="RenderOverlayBox"></a>
 ## func [RenderOverlayBox](<custom_overlay.go#L235-L266>)
 
@@ -284,7 +308,7 @@ func ResolveAutomaticTheme(name string, pal TerminalPalette) string
 ```
 
 <a name="TerminalCapabilitiesQuery"></a>
-## func [TerminalCapabilitiesQuery](<terminal_protocol.go#L15-L28>)
+## func [TerminalCapabilitiesQuery](<terminal_protocol.go#L33-L46>)
 
 TerminalCapabilitiesQuery asks for Kitty keyboard protocol status and the
 terminal palette (OSC 10/11/4 + OSC 2031), terminated by a DA1 sentinel.
@@ -335,7 +359,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L302>)
+### func [New](<tui.go#L303>)
 
 New returns the default TUI App implementation.
 
@@ -428,7 +452,7 @@ type ExtensionCommand struct {
 ```
 
 <a name="ImageCellSize"></a>
-## type [ImageCellSize](<terminal_image.go#L66-L72>)
+## type [ImageCellSize](<terminal_image.go#L71-L77>)
 
 ImageCellSize is the pixel size of one terminal cell, needed to scale an
 image into terminal cells.
@@ -444,7 +468,7 @@ type ImageCellSize struct {
 ```
 
 <a name="ImageEnv"></a>
-## type [ImageEnv](<terminal_image.go#L80-L87>)
+## type [ImageEnv](<terminal_image.go#L85-L92>)
 
 ImageEnv is the terminal environment used for inline image capability
 detection; tests inject a fake environment instead of the process one.
@@ -461,7 +485,7 @@ type ImageEnv struct {
 ```
 
 <a name="ImageProtocol"></a>
-## type [ImageProtocol](<terminal_image.go#L16>)
+## type [ImageProtocol](<terminal_image.go#L21>)
 
 ImageProtocol names an inline image protocol a terminal can display.
 
@@ -880,7 +904,7 @@ func ParsePaletteResponses(data string) TerminalPalette
 ```
 
 <a name="ParseTerminalCapabilities"></a>
-### func [ParseTerminalCapabilities](<terminal_protocol.go#L49-L52>)
+### func [ParseTerminalCapabilities](<terminal_protocol.go#L67-L70>)
 
 ParseTerminalCapabilities parses capability/palette replies and reports
 whether Kitty keyboard protocol is supported.

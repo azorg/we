@@ -337,7 +337,7 @@ JWT — три base64url-сегмента, а `Unmask` возвращает ис
   двуязычного справочника по всем возможностям с полными руководствами и
   API-индексом, доступного offline и вызываемого агентом по запросу.
 
-### 2.14. Изображения в транскрипте: cterm, Kitty, iTerm2, sixel и Markdown (2026-12-24, план)
+### 2.14. Изображения в транскрипте: cterm, Kitty, iTerm2 и Markdown (2026-12-24, `D-234`, план 0113)
 
 - **Полноценные изображения в пределах транскрипта:** не только вложения
   пользователя (`@path`, файл из буфера обмена), но и картинки из Markdown
@@ -348,10 +348,10 @@ JWT — три base64url-сегмента, а `Unmask` возвращает ис
 - **Графические терминалы:** поддержка определяется не только окружением,
   но и активным опросом терминала (Kitty graphics `a=q`, DA1/DA2,
   `CSI 16 t` — геометрия ячейки); протоколы — Kitty graphics (`ESC _G`),
-  iTerm2 inline (`ESC ]1337;File=`), sixel (`DCS ... q`) — по
-  возможностям терминала: cterm, Kitty/Ghostty/WezTerm/Warp, iTerm2,
-  sixel-терминалы (xterm/foot/mlterm); масштабирование в ячейки с
-  сохранением пропорций.
+  iTerm2 inline (`ESC ]1337;File=`) — по возможностям терминала: cterm,
+  Kitty/Ghostty/WezTerm/Warp, iTerm2; масштабирование в ячейки с
+  сохранением пропорций. Sixel-кодер в `we` не реализуется: sixel-терминалы
+  без Kitty/iTerm2 остаются на текстовом fallback.
 - **Работа без графики и без OSC:** на терминалах без поддержки
   (tmux/screen, dumb, неизвестный, без OSC) `we` работает штатно —
   выводится текстовая метка (`alt`, путь или `[image <mime>]`) без
@@ -359,8 +359,9 @@ JWT — три base64url-сегмента, а `Unmask` возвращает ис
   обязательный канал.
 - **Markdown:** `![alt](src)` рендерится изображением при поддержке
   терминала и текстовой ссылкой/меткой иначе; сетевые URL не загружаются.
-- **Статус:** план; норматив — `REQ-TUI-011`, `REQ-TUI-017`, `IDEA.md`
-  (`I-23`).
+- **Статус:** реализовано (`D-234`, план 0113, `REQ-TUI-011`,
+  `REQ-TUI-017`, `IDEA.md` `I-23`); остаток — sixel-кодер и реальные
+  терминалы Kitty/iTerm2 (ограничение `D-143`).
 
 ## 3. Базовые возможности (сводно)
 
@@ -375,7 +376,7 @@ JWT — три base64url-сегмента, а `Unmask` возвращает ис
 | Встроенные веб-поиск/чтение страниц (`web_search`, `web_fetch`), выкл. по умолчанию, `/web on|off` | `REQ-TOOL-004`, `REQ-SEC-049`, `AC-TOOL-001`, `ADR-0025` | реализовано (`internal/tools`, сессия `web-tools-state`, CLI/TUI, тесты; не расширение, базовый Go-код) |
 | Права: chat default, approvals, `we permissions`, full-access | `REQ-SEC-003/004/030..043`, `D-24`, `ADR-0009` | реализовано: approval-режимы, guardrails, аудит; Linux `bwrap` для Go/Python; Seatbelt/Windows sandbox — после 0.0.1 |
 | Маскирование секретов/PII/путей default-on (все типы, `#hide[...]`, escaping, placeholder/surrogate) | `REQ-SEC-044..047`, `D-25`, `D-71`, `ADR-0010/0017` | реализовано: ядро, дерево `redaction.*`, маркеры/escape, CLI/TUI-настройка, streaming-декодер |
-| TUI (raw/line, `/config`, `/model`, `/preview-request`, `TAB`-дерево, rich-рендер) | `REQ-TUI-001..044`, `SPEC-T` | реализовано: палитра/темы, поиск, `/resume`/`/tree`, изображения, LaTeX, Mermaid, `/cd`; проверки tmux/PTY |
+| TUI (raw/line, `/config`, `/model`, `/preview-request`, `TAB`-дерево, rich-рендер) | `REQ-TUI-001..046`, `SPEC-T` | реализовано: палитра/темы, поиск, `/resume`/`/tree`, изображения, LaTeX, Mermaid, `/cd`, `/handbook`; проверки tmux/PTY |
 | Встроенные темы TUI (14, включая `pi`) и контроль контрастности токенов | `REQ-TUI-004/016/040`, `AC-TUI-02` | реализовано: YAML/JSON-темы, автотест контраста ≥3.0 (`rule` ≥4.5) |
 | Сессии JSONL (`-c`, `--session`, `--no-session`) | `REQ-SES-001` | реализовано: resume/fork/clone/name/import/export/compact/tree, branch-aware состояние расширений |
 | Расширения prompt/MCP/skill/Go/Lua/Python | `REQ-EXT-*`, `REQ-MCP-001`, `REQ-SKILL-001` | реализовано: все рантаймы, `.we-pack`, Lua API этап 1 (`ADR-0068/0069`), conformance, пилоты сообщества |
