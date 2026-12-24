@@ -129,7 +129,12 @@ func (s *session) contextWindowLimit() int {
 }
 
 func (s *session) contextUsageText() string {
-	return formatContextUsage(s.contextEstimate(), s.contextWindowLimit())
+	used := s.contextEstimate()
+	text := formatContextUsage(used, s.contextWindowLimit())
+	if s.opts.BaseContextTokens != nil && s.lastContext == 0 && s.liveContext == 0 {
+		return "~" + text
+	}
+	return text
 }
 
 func (s *session) pricing() (core.Pricing, bool) {

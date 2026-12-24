@@ -646,6 +646,22 @@ func toolDefinitions(reg *tools.Registry, includeAgent bool) []llm.Tool {
 	return out
 }
 
+// BaseContextTokens estimates the static request prefix without running hooks
+// or contacting a provider. The caller supplies the active tool registry.
+func BaseContextTokens(opts Options) int {
+	reg := opts.Registry
+	if reg == nil {
+		reg = tools.NewDefaultBuiltins()
+	}
+	tokens := approxTokenCount(buildAgentSystemPrompt(opts.WorkDir, opts, opts.Redaction, reg))
+	if defs := toolDefinitions(reg, opts.Subagents != nil); len(defs) > 0 {
+		if data, err := json.Marshal(defs); err == nil {
+			tokens += approxTokenCount(string(data))
+		}
+	}
+	return tokens
+}
+
 // buildAgentSystemPrompt assembles the system prompt from explicit/default
 // instructions, appended text, the skill catalog, the model and environment
 // sections and the redaction contract (SPEC-D 5.11, ADR-0055).

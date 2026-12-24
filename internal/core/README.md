@@ -18,6 +18,7 @@ on top of this core in later slices.
 
 - [Constants](#constants)
 - [Variables](#variables)
+- [func BaseContextTokens](#BaseContextTokens)
 - [func DirectoryCapability](#DirectoryCapability)
 - [func DirectoryGrantPlan](#DirectoryGrantPlan)
 - [func FormatRedactionCandidate](#FormatRedactionCandidate)
@@ -109,6 +110,16 @@ called; the caller must choose mask/send explicitly (BUG 0060).
 
 ```go
 var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive approver")
+```
+
+<a name="BaseContextTokens"></a>
+## func [BaseContextTokens](<loop.go#L651-L663>)
+
+BaseContextTokens estimates the static request prefix without running hooks
+or contacting a provider. The caller supplies the active tool registry.
+
+```go
+func BaseContextTokens(opts Options) int
 ```
 
 <a name="DirectoryCapability"></a>

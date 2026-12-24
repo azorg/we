@@ -34,6 +34,10 @@ var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive
 
 FUNCTIONS
 
+func BaseContextTokens(opts Options) int
+    BaseContextTokens estimates the static request prefix without running hooks
+    or contacting a provider. The caller supplies the active tool registry.
+
 func DirectoryCapability(tool string) string
     DirectoryCapability reports the directory-subtree capability for a tool:
     "read" for read/grep/find/ls/idx/handbook, "write" for write/edit, or ""

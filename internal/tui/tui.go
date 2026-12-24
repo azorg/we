@@ -124,7 +124,13 @@ type session struct {
 	jumpWidth             int
 	usage                 core.Usage
 	liveUsage             core.Usage
+	childUsage            core.Usage
 	liveContext           int
+	lastContext           int
+	baseTokens            int
+	baseModel             string
+	baseWeb               bool
+	baseReady             bool
 	skills                []ext.Skill
 	prompts               []ext.Prompt
 	busy                  bool
@@ -1272,6 +1278,8 @@ func (s *session) themeNames() []string {
 }
 
 func (s *session) loadResources() {
+	s.baseReady = false
+	s.lastContext = 0
 	res := resources.Resolve(resources.Options{
 		Config:      s.cfg,
 		WorkDir:     s.opts.WorkDir,
@@ -1332,6 +1340,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.iterRXBytes = 0
 	s.iterTXToks = s.approxTokens(s.busySent)
 	s.iterRXToks = 0
+	s.childUsage = core.Usage{}
 	s.liveUsage = core.Usage{}
 	s.liveContext = 0
 	s.tps.Reset()
@@ -1396,6 +1405,13 @@ func (s *session) clearRetryStatus() {
 
 func (s *session) handleStreamEvent(ev core.Event) {
 	if ev.Type == core.EventSubagentStart || ev.Type == core.EventSubagentEnd || ev.AgentID != "" {
+		if ev.Type == core.EventSubagentEnd && ev.Subagent != nil && ev.Subagent.Depth == 1 {
+			// The next parent usage includes these calls, but its context does not.
+			u := ev.Subagent.Usage
+			s.childUsage.InputTokens += u.InputTokens
+			s.childUsage.OutputTokens += u.OutputTokens
+			s.childUsage.TotalTokens += u.TotalTokens
+		}
 		s.handleSubagentEvent(ev)
 		return
 	}
@@ -1539,6 +1555,8 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 		}
 	}
 	s.busy = false
+	s.lastContext = s.liveContext
+	s.childUsage = core.Usage{}
 	s.liveUsage = core.Usage{}
 	s.liveContext = 0
 	s.execEvents = nil
@@ -3308,12 +3326,13 @@ func (s *session) gitBranch() string {
 }
 
 // noteLiveUsage records the context fill of the current Run from a cumulative
-// core.EventUsage value. The delta against the previous event is exactly one
-// provider call, so multi-step runs never sum the context of earlier steps.
+// core.EventUsage value, excluding intervening subagent calls.
 func (s *session) noteLiveUsage(u core.Usage) {
-	if fill := contextFillTokens(s.liveUsage, u); fill > 0 {
-		s.liveContext = fill
-	}
+	s.refreshBaseContext()
+	prev := addUsageForDisplay(s.liveUsage, s.childUsage)
+	s.childUsage = core.Usage{}
+	s.liveContext = contextFillTokens(prev, u)
+	s.lastContext = 0
 	s.liveUsage = u
 }
 
@@ -3339,16 +3358,30 @@ func contextFillTokens(prev, cur core.Usage) int {
 	return 0
 }
 
-// contextEstimate returns the context fill in tokens shown in the footer:
-// while a Run is busy the latest provider-reported call (input plus output)
-// wins over the committed-history estimate, so the context value grows as
-// usage events arrive; in idle states the committed history is used.
+// refreshBaseContext caches the prefix until resources, model or tools change.
+func (s *session) refreshBaseContext() {
+	if s.opts.BaseContextTokens == nil {
+		return
+	}
+	ref := s.effectiveModelRef()
+	if s.baseReady && s.baseModel == ref && s.baseWeb == s.webToolsEnabled {
+		return
+	}
+	s.baseTokens = s.opts.BaseContextTokens(ref, s.webToolsEnabled)
+	s.baseModel, s.baseWeb, s.baseReady = ref, s.webToolsEnabled, true
+	s.lastContext, s.liveContext = 0, 0
+}
+
+// contextEstimate prefers the latest call even when smaller than the estimate.
 func (s *session) contextEstimate() int {
-	est := s.historyContextTokens()
-	if s.busy && s.liveContext > est {
+	s.refreshBaseContext()
+	if s.busy && s.liveContext > 0 {
 		return s.liveContext
 	}
-	return est
+	if s.lastContext > 0 {
+		return s.lastContext
+	}
+	return s.baseTokens + s.historyContextTokens()
 }
 
 // historyContextTokens estimates the committed history size in tokens

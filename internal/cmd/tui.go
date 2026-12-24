@@ -723,6 +723,22 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Queue:          queueCtrl,
 		Previewer:      previewer,
 		Summarizer:     summarizer,
+		BaseContextTokens: func(ref string, webEnabled bool) int {
+			active := registry
+			if webEnabled {
+				active = webRegistry
+			}
+			resolved, _ := cfg.Resolve(ref)
+			skillCatalogMu.RLock()
+			catalog := append([]core.SkillCatalogEntry(nil), skillCatalog...)
+			skillCatalogMu.RUnlock()
+			return core.BaseContextTokens(core.Options{
+				WorkDir: workDir, Registry: active, Redaction: engine,
+				Model: resolved.Model, Provider: resolved.Provider, ModelName: resolved.ModelConfig.Name,
+				SystemPrompt: systemText, AppendSystemPrompt: appendText, NoContextFiles: noContext,
+				Skills: catalog, Subagents: newSubagents(core.PermissionChat, nil),
+			})
+		},
 
 		RequestAppenders:  extRes.appenders,
 		ExtensionSettings: extensionSettings,

@@ -685,6 +685,12 @@ func (s *session) compactFooterSegments(cols, rows int) []footerSegment {
 	}
 	dw := markdown.VisibleWidth(dir)
 	mw := markdown.VisibleWidth(model)
+	// Shorten the path before dropping the context on small screens.
+	if cols < footerModeCols {
+		if remaining := avail - 1 - markdown.VisibleWidth(s.contextUsageText()); remaining >= mw+4 {
+			avail = remaining
+		}
+	}
 	dirW, modelW := dw, mw
 	if dw+mw > avail {
 		// Prefer a readable model name and shorten the path first; keep at

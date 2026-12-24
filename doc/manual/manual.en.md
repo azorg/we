@@ -1163,8 +1163,10 @@ fill (`<used>%/<total>`) — these values are self-describing and shown without
 the same place — right after the model — in every state
 (input, working, picker, approval); while the model works, the context value
 updates as token usage arrives (the fill is the last request's context, not
-a sum over the steps of a run), and after the turn completes it is computed
-from the saved history; while the model works, the cost value (`$X.XXXX`/
+a sum over the steps of a run) and remains visible after the response.
+At startup and after a context change, ~ before the percentage marks a local
+estimate of the system prompt, tool descriptions and schemas, and saved history.
+It makes no model request and does not increase ↑/↓. While the model works, the cost value (`$X.XXXX`/
 currency, without a `cost:` label) is shown
 after the context only when a tariff is configured and the whole line with
 the field fits the terminal width (otherwise the field is omitted and not
@@ -1201,7 +1203,7 @@ plain/`NO_COLOR` mode values remain readable without color.
 - `<used>%/<total>` — context fill of the latest request, right after the
   model in every state; `total` is the model `context-window` (fallback
   `128K`), `K`/`M` multipliers; updated by `usage` events while working and
-  computed from saved history after the turn; no `ctx:` label;
+  retained after the turn; no `ctx:` label;
 - `<cost>` — while working (busy/`Retrying`) only, only with a configured
   tariff and if the whole line fits the terminal width: `$X.XXXX` for USD or
   `X.XXXXCUR` for another currency; no `cost:` label, may show an estimate

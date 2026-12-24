@@ -323,7 +323,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L188-L191>)
+## type [App](<interface.go#L191-L194>)
 
 App is the TUI component contract.
 
@@ -335,7 +335,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L296>)
+### func [New](<tui.go#L302>)
 
 New returns the default TUI App implementation.
 
@@ -519,7 +519,7 @@ type ModelState interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L65-L185>)
+## type [Options](<interface.go#L65-L188>)
 
 Options configures one TUI session.
 
@@ -547,6 +547,9 @@ type Options struct {
 	Queue      QueueController
 	Previewer  Previewer
 	Summarizer Summarizer
+
+	// BaseContextTokens estimates the system prompt and active tool schemas.
+	BaseContextTokens func(modelRef string, webEnabled bool) int
 
 	// RequestAppenders supply optional manual compaction instructions.
 	RequestAppenders core.RequestAppenders

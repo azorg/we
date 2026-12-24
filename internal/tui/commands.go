@@ -127,6 +127,7 @@ func (s *session) handleScopedModels() string {
 }
 
 func (s *session) handleNewSession() string {
+	s.lastContext = 0
 	s.history = nil
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
@@ -449,6 +450,7 @@ func (s *session) handleImport(args []string) string {
 		return "error: " + err.Error()
 	}
 	s.sess = sess
+	s.lastContext = 0
 	s.history = sess.Messages
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
@@ -518,6 +520,7 @@ func (s *session) forkSessionPrefix(kind string, keep int) string {
 		}
 	}
 	s.sess = fork
+	s.lastContext = 0
 	s.history = fork.Messages
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
@@ -572,6 +575,7 @@ func (s *session) handleResume(args []string) string {
 		}
 		if s.sess != nil && s.sess.Header.ID == id {
 			s.sess = nil
+			s.lastContext = 0
 			s.history = nil
 			s.syncPromptHistory()
 			s.resetMainPromptPanel()
@@ -595,6 +599,7 @@ func (s *session) loadSessionRef(ref string) string {
 		return "error: " + err.Error()
 	}
 	s.sess = sess
+	s.lastContext = 0
 	s.history = sess.Messages
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
@@ -841,6 +846,7 @@ func (s *session) handleCompact(args []string) (result string) {
 		opts.Summary = strings.TrimSpace(summary)
 		res = compaction.Compact(s.history, opts)
 	}
+	s.lastContext = 0
 	s.history = res.Messages
 	s.resetScrollFollow()
 	s.saveCurrentSession(context.Background())

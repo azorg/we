@@ -18,6 +18,17 @@ func fixedNow() time.Time {
 	return time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)
 }
 
+func TestBaseContextTokens(t *testing.T) {
+	opts := Options{WorkDir: t.TempDir(), SystemPrompt: strings.Repeat("a", 4000), Registry: tools.NewRegistry()}
+	if got := BaseContextTokens(opts); got != 1000 {
+		t.Fatalf("prompt alone = %d", got)
+	}
+	opts.Registry = tools.NewDefaultBuiltins()
+	if got := BaseContextTokens(opts); got <= 1000 {
+		t.Fatalf("missing tool schemas: %d", got)
+	}
+}
+
 func TestSystemPromptSectionsOrder(t *testing.T) {
 	dir := t.TempDir()
 	req, err := PreviewRequest(Options{

@@ -189,7 +189,7 @@ tags: [tui, команды, клавиши, футер, reference]
 
 - `<path> [(<branch>)]` — working directory (branch only inside a git repository; `~` for home)
 - `<model|not configured>` — session model or `not configured` before setup
-- `<used>%/<total>` — context usage
+- `<used>%/<total>` — latest call context; ~ before the percentage estimates the prompt, tools and history, not session usage
 - `<cost>` — session cost when a tariff is set
 - `<policy>/<source>` — redaction policy and source (`user|project|session`); `ask` is hidden
 - `sess:<id>` — session identifier

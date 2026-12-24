@@ -176,6 +176,7 @@ func (s *session) handleSessionPickerByte(b byte) bool {
 				s.pickerNotice = "deleted session " + id
 				if s.sess != nil && s.sess.Header.ID == id {
 					s.sess = nil
+					s.lastContext = 0
 					s.history = nil
 					s.syncPromptHistory()
 					s.resetMainPromptPanel()

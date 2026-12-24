@@ -368,6 +368,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(name, key="C-c")
             time.sleep(0.05)
 
+    estimated_context = re.compile(r"~(?!0\.0%)\d+\.\d%/128K")
+
     def initial(name="we"):
         lines = tmux.capture(name)
         check(len(lines) == 24, f"expected 24 rows, got {len(lines)}")
@@ -375,7 +377,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check(len(rules) == 2, f"expected 2 rules of width 80, got rows {rules}")
         check(rules == [19, 21], f"rules at rows {rules}, want [19, 21]")
         check(lines[22].startswith(ws + " "), f"footer line 1 path = {lines[22]!r}")
-        check("0.0%/128K" in lines[22] and "dir:" not in lines[22] and "model:" not in lines[22] and "ctx:" not in lines[22], f"footer line 1 not compact: {lines[22]!r}")
+        check(estimated_context.search(lines[22]) and "dir:" not in lines[22] and "model:" not in lines[22] and "ctx:" not in lines[22], f"footer line 1 not compact: {lines[22]!r}")
         check("sess:" in lines[23] and "cost:" not in lines[23] and "mode:" not in lines[23], f"footer = {lines[22]!r} / {lines[23]!r}")
         return lines
 
@@ -412,7 +414,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         for i, l in enumerate(lines):
             check(visible_len(l) <= 80, f"line {i+1} wider than 80: {l!r}")
         foot = lines[-2:]
-        check(foot[0].startswith(ws + " ") and "0.0%/128K" in foot[0] and "dir:" not in foot[0], f"footer line 1 split/bad: {foot[0]!r}")
+        check(foot[0].startswith(ws + " ") and estimated_context.search(foot[0]) and "dir:" not in foot[0], f"footer line 1 split/bad: {foot[0]!r}")
         check(foot[1].startswith("sess:") and "cost:" not in foot[1], f"footer line 2 split/bad: {foot[1]!r}")
         check(not any(l.startswith(":chat") or l.strip() == "gs" for l in lines), "footer/help broke mid-token")
         check(any(("┃" in l or "│" in l) for l in lines[:19]), "scrollbar missing for overflowing /help transcript")
@@ -725,7 +727,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         tmux.resize("we", 100, 30)
         tmux.wait_until("we", lambda l: tmux.size("we") == (100, 30), 3, "100x30 size")
         lines = tmux.wait_until("we", lambda ls: len(ls) == 30 and rule_rows(ls, 100) == [25, 27], 3, "100x30 layout")
-        check(lines[28].startswith(ws + " ") and "0.0%/128K" in lines[28] and "sess:" in lines[29], "100x30 footer rows wrong")
+        check(lines[28].startswith(ws + " ") and estimated_context.search(lines[28]) and "sess:" in lines[29], "100x30 footer rows wrong")
         check(tmux.cursor("we") == (0, 26), f"100x30 cursor {tmux.cursor('we')}, want (0, 26)")
         tmux.send("we", text="abc")
         tmux.wait_until("we", lambda l: tmux.cursor("we") == (3, 26), 2, "cursor after resize typing")
@@ -749,7 +751,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         tmux.new_session("wehome", cmd, proj, 80, 24)
         lines = tmux.wait_until("wehome", lambda ls: any(l.startswith("~/proj") for l in ls), 6, "home footer")
         foot = next(l for l in lines if l.startswith("~/proj"))
-        check(foot.startswith("~/proj ") and "0.0%/128K" in foot and "dir:" not in foot, f"home project footer = {foot!r}")
+        check(foot.startswith("~/proj ") and estimated_context.search(foot) and "dir:" not in foot, f"home project footer = {foot!r}")
         tmux.kill_session("wehome")
         return "home cwd shown as ~/proj; outside stays absolute"
 
@@ -990,7 +992,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(rules == [18, 21], f"rules after external editor at rows {rules}, want [18, 21]")
             check("external buffer line" in lines[19], f"editor buffer after external editor = {lines[19]!r}")
             check(lines[20] == "", f"trailing newline row after external editor = {lines[20]!r}")
-            check(lines[22].startswith(ws + " ") and "0.0%/128K" in lines[22], f"footer line 1 after external editor = {lines[22]!r}")
+            check(lines[22].startswith(ws + " ") and estimated_context.search(lines[22]), f"footer line 1 after external editor = {lines[22]!r}")
             check("sess:" in lines[23] and "ctx:" not in lines[22],
                   f"footer line 2 after external editor = {lines[23]!r}")
             check("We Extend the commons" in text, "welcome/transcript layout missing after external editor")
@@ -1296,12 +1298,12 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         start_we()
         tmux.resize("we", 40, 10)
         tmux.wait_until("we", lambda l: tmux.size("we") == (40, 10), 3, "40x10 size")
-        lines = tmux.wait_until("we", lambda ls: len(ls) == 10 and "0.0%/128K" in "\n".join(ls), 3, "40x10 compact redraw")
+        lines = tmux.wait_until("we", lambda ls: len(ls) == 10 and estimated_context.search("\n".join(ls)), 3, "40x10 compact redraw")
         check(len(lines) <= 10, f"40x10 rendered {len(lines)} rows")
         for i, l in enumerate(lines):
             check(visible_len(l) <= 40, f"40x10 row {i+1} wider than 40: {l!r}")
         text = "\n".join(lines)
-        check("0.0%/128K" in text and "dir:" not in text and "model:" not in text and "ctx:" not in text, "40x10 compact footer must show bare path/model/ctx")
+        check(estimated_context.search(text) and "dir:" not in text and "model:" not in text and "ctx:" not in text, "40x10 compact footer must show bare path/model/ctx")
         check("sess:" not in text and "cost:" not in text and "RXtok:" not in text and "TXtok:" not in text and "↑" not in text and "↓" not in text, "40x10 footer did not reduce extra fields")
         check(tmux.cursor("we")[1] <= 9, f"40x10 cursor row out of bounds: {tmux.cursor('we')}")
         tmux.resize("we", 80, 24)
@@ -2073,7 +2075,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             model_line = next(l for l in lines if "mock/m1" in l and "$" in l)
             status_line = next(l for l in lines if "Working" in l)
             check(model_line.startswith("~/w "), f"UI-040 model/cost line is not footer line 1: {model_line!r}")
-            check(model_line.find("mock/m1") < model_line.find("0.0%/128K") < model_line.find("$"),
+            check(model_line.find("mock/m1") < estimated_context.search(model_line).start() < model_line.find("$"),
                   f"UI-040 cost is not after model/context: {model_line!r}")
             check("$" not in status_line and "cost:" not in status_line, f"UI-040 duplicate cost on Working line: {status_line!r}")
             check(all(visible_len(l) <= 80 for l in lines), "UI-040 row wider than 80")
@@ -2961,7 +2963,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             )
             tmux.new_session(session_name, cmd, ws, cols, rows)
             tmux.wait_until(session_name, lambda ls: tmux.size(session_name) == (cols, rows), 3, f"{cols}x{rows} size")
-            tmux.wait_text(session_name, "0.0%/128K", 8)
+            tmux.wait_until(session_name, lambda ls: any(estimated_context.search(line) for line in ls), 8, "estimated context")
             tmux.send(session_name, text="delegate work")
             tmux.send(session_name, key="Enter")
             tmux.wait_until(
@@ -3243,7 +3245,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                   f"UI-072 prompt title wrong: {strip_ansi(lines[rules[0]])!r}")
             check(strip_ansi(lines[rules[1]]).startswith("─ hide Alt+Down "),
                   f"UI-072 idle expanded hide rule must carry the assigned Alt+Down hint: {strip_ansi(lines[rules[1]])!r}")
-            check(rules[1] == 21 and lines[22].startswith(ws + " ") and "0.0%/128K" in lines[22],
+            check(rules[1] == 21 and lines[22].startswith(ws + " ") and estimated_context.search(lines[22]),
                   f"UI-072 expanded panel shifted footer: hide={rules[1]} footer={lines[22]!r}")
             check("(no prompts)" in "\n".join(lines[rules[0] + 1:rules[1]]),
                   "UI-072 empty placeholder not between rules")
@@ -3313,7 +3315,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(between.index("--- 1 ---") < between.index("--- 2 ---")
                   and between.index("first prompt alpha") < between.index("second prompt beta"),
                   f"UI-072 prompt history is not chronological: {between!r}")
-            check(rules[1] + 1 < len(lines) and lines[rules[1] + 1].startswith(ws + " ") and "0.0%/128K" in lines[rules[1] + 1]
+            check(rules[1] + 1 < len(lines) and lines[rules[1] + 1].startswith(ws + " ") and estimated_context.search(lines[rules[1] + 1])
                   and any("sess:" in l for l in lines[rules[1] + 1:]),
                   f"UI-072 expanded history shifted footer: hide={rules[1]} tail={lines[rules[1] + 1:]!r}")
             check(all(visible_len(l) <= 80 for l in lines), "UI-072 expanded history wider than 80")
@@ -6784,7 +6786,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.resize(session, 60, 24)
             lines = tmux.wait_until(
                 session,
-                lambda ls: any("mask/project" in l and "0.0%/128K" in l for l in ls),
+                lambda ls: any("mask/project" in l and estimated_context.search(l) for l in ls),
                 5,
                 "compact footer marker and context",
             )
@@ -6902,6 +6904,29 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.kill_session(session)
 
     record("UI-096", ui096)
+
+    def ui097():
+        session = "wectx97"
+        prompt = os.path.join(work, "system97.txt")
+        with open(prompt, "w") as f:
+            f.write("x" * 16384)
+        cmd = (f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent)} "
+               f"TERM=xterm-256color LANG=C.UTF-8 {shlex.quote(bin_path)} tui "
+               f"--offline --no-tools --no-extensions --no-mcp --system-prompt {shlex.quote(prompt)}")
+        try:
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "sess:", 8)
+            lines = tmux.capture(session)
+            match = estimated_context.search(lines[22])
+            check(match and float(match.group()[1:-6]) >= 3.2, f"missing system context: {lines[22]}")
+            check("↑0 ↓0" in lines[23] and "tx:" not in lines[23] and "rx:" not in lines[23], lines[23])
+            save_artifact("UI-097", session)
+            return "system prompt counted without usage"
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-097", ui097)
 
     shutil.rmtree(work, ignore_errors=True)
     return results

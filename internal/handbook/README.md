@@ -36,7 +36,7 @@ manuals and term aliases. It works offline without configuration.
   - [func Topics](#Topics)
 
 <a name="Export"></a>
-## func [Export](<handbook.go#L589-L596>)
+## func [Export](<handbook.go#L596-L603>)
 
 Export renders the full handbook in md or txt format.
 
@@ -45,7 +45,7 @@ func Export(lang, format, versionInfo string) ([]byte, string)
 ```
 
 <a name="Full"></a>
-## func [Full](<handbook.go#L518-L557>)
+## func [Full](<handbook.go#L518-L564>)
 
 Full builds the complete handbook for lang (layer 1 + layer 2) with a
 deterministic header and table of contents.
@@ -101,7 +101,7 @@ func NormalizeLang(raw string) string
 ```
 
 <a name="PlainText"></a>
-## func [PlainText](<handbook.go#L560-L586>)
+## func [PlainText](<handbook.go#L567-L593>)
 
 PlainText converts markdown to a readable plain-text form for export.
 

@@ -316,7 +316,7 @@ func renderTUI(lang string) genTopic {
 	footers := []struct{ f, ru, en string }{
 		{"<path> [(<branch>)]", "рабочий каталог (ветка только в git-репозитории; `~` для домашнего каталога)", "working directory (branch only inside a git repository; `~` for home)"},
 		{"<model|not configured>", "модель сессии или `not configured` до настройки", "session model or `not configured` before setup"},
-		{"<used>%/<total>", "использование контекста", "context usage"},
+		{"<used>%/<total>", "контекст последнего вызова; ~ перед процентом — оценка промпта, инструментов и истории, не расход", "latest call context; ~ before the percentage estimates the prompt, tools and history, not session usage"},
 		{"<cost>", "стоимость сессии при заданном тарифе", "session cost when a tariff is set"},
 		{"<policy>/<source>", "политика маскирования и источник (`user|project|session`); `ask` не показывается", "redaction policy and source (`user|project|session`); `ask` is hidden"},
 		{"sess:<id>", "идентификатор сессии", "session identifier"},

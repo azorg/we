@@ -34,6 +34,42 @@ func newLiveCtxSession(t *testing.T) *session {
 	return s
 }
 
+func TestFooterBaseContext(t *testing.T) {
+	s := newLiveCtxSession(t)
+	calls := 0
+	s.opts.BaseContextTokens = func(string, bool) int { calls++; return 6400 }
+	check := func(want string) {
+		t.Helper()
+		if got := s.contextUsageText(); got != want {
+			t.Fatalf("context = %q, want %q", got, want)
+		}
+	}
+	check("~5.8%/128K")
+	check("~5.8%/128K")
+	if calls != 1 || s.usage.InputTokens != 0 || s.usage.RequestBytes != 0 {
+		t.Fatal("estimate was not cached or changed accounting")
+	}
+	s.busy = true
+	s.noteLiveUsage(core.Usage{InputTokens: 640})
+	check("0.5%/128K")
+	s.handleStreamEvent(core.Event{Type: core.EventSubagentEnd, Subagent: &core.SubagentInfo{
+		ID: "s1", Depth: 1, Usage: core.Usage{InputTokens: 10000},
+	}})
+	s.noteLiveUsage(core.Usage{InputTokens: 11280})
+	check("0.5%/128K")
+	s.finishExec(context.Background(), execOutcome{res: core.Result{Messages: s.history}})
+	check("0.5%/128K")
+	s.handleNewSession()
+	check("~5.0%/128K")
+	s.setWebTools(true)
+	check("~5.0%/128K")
+	s.modelRef = "p/other"
+	check("~5.0%/128K")
+	if calls < 3 {
+		t.Fatal("stale base after web or model change")
+	}
+}
+
 // TestFooterCtxUpdatesWhileBusyFromUsageEvents is the BUG 0076 regression:
 // The context fill (<used>%/<total>) used to stay frozen for the whole Run because it only
 // read the committed history. It must follow the latest provider call as
