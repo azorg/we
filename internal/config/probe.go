@@ -32,7 +32,7 @@ func ProbeEndpoint(baseURL string) (bool, string) {
 	if err != nil {
 		return false, "unreachable"
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= ProbeServerErrorMin {
 		return false, fmt.Sprintf("HTTP %d", resp.StatusCode)
 	}

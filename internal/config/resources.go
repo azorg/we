@@ -329,6 +329,7 @@ func (c Config) ResolveResources() ResolvedResources {
 func (res *ResolvedResources) addPackageResources(pkg PackageConfig, dir string) {
 	pkgName := filepath.Base(dir)
 	var manifest *piPackageSpec
+	// #nosec G304 -- workspace resource file path discovered under the project root
 	if data, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
 		var mf piPackageManifest
 		if err := json.Unmarshal(data, &mf); err != nil {
@@ -526,6 +527,7 @@ func newResourceCandidate(kind, pkgDir, p string) resourceCandidate {
 func extensionManifestName(dir string) string {
 	for _, name := range []string{"manifest.yaml", "manifest.yml", "manifest.json"} {
 		p := filepath.Join(dir, name)
+		// #nosec G304 -- workspace resource file path discovered under the project root
 		data, err := os.ReadFile(p)
 		if err != nil {
 			continue
@@ -550,6 +552,7 @@ func extensionManifestName(dir string) string {
 }
 
 func resourceFrontmatterName(file string) string {
+	// #nosec G304 -- workspace resource file path discovered under the project root
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return ""

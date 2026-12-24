@@ -5,7 +5,6 @@ package cmd
 import (
 	"context"
 	"flag"
-	"fmt"
 	"io"
 	"path/filepath"
 
@@ -42,12 +41,12 @@ func (snapshotApp) Run(_ context.Context, streams IO, args []string) int {
 		var asJSON bool
 		fs.BoolVar(&asJSON, "json", false, "print JSON")
 		if err := parseInterspersed(fs, rest); err != nil {
-			fmt.Fprintf(streams.Stderr, "we snapshot list: %v\n", err)
+			outWritef(streams.Stderr, "we snapshot list: %v\n", err)
 			return 2
 		}
 		entries, err := tools.ListSnapshots(snapshotDir())
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we snapshot list: %v\n", err)
+			outWritef(streams.Stderr, "we snapshot list: %v\n", err)
 			return 1
 		}
 		if asJSON {
@@ -57,7 +56,7 @@ func (snapshotApp) Run(_ context.Context, streams IO, args []string) int {
 			return writeJSON(streams, entries)
 		}
 		if len(entries) == 0 {
-			fmt.Fprintln(streams.Stdout, "no snapshots")
+			outWriteln(streams.Stdout, "no snapshots")
 			return 0
 		}
 		for _, e := range entries {
@@ -65,28 +64,28 @@ func (snapshotApp) Run(_ context.Context, streams IO, args []string) int {
 			if !e.Existed {
 				state = "created"
 			}
-			fmt.Fprintf(streams.Stdout, "%s\t%s\t%s\t%s\n", e.ID, e.Time, state, e.Path)
+			outWritef(streams.Stdout, "%s\t%s\t%s\t%s\n", e.ID, e.Time, state, e.Path)
 		}
 		return 0
 	case "restore":
 		if len(rest) != 1 {
-			fmt.Fprintln(streams.Stderr, "we snapshot restore: usage: we snapshot restore <id>")
+			outWriteln(streams.Stderr, "we snapshot restore: usage: we snapshot restore <id>")
 			return 2
 		}
 		meta, err := tools.RestoreSnapshot(snapshotDir(), rest[0])
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we snapshot restore: %v\n", err)
+			outWritef(streams.Stderr, "we snapshot restore: %v\n", err)
 			return 1
 		}
 		recordAuditEvent("snapshot", "restore", "snapshot_restore", "info")
 		if meta.Existed {
-			fmt.Fprintf(streams.Stdout, "restored: %s\n", meta.Path)
+			outWritef(streams.Stdout, "restored: %s\n", meta.Path)
 		} else {
-			fmt.Fprintf(streams.Stdout, "removed created file: %s\n", meta.Path)
+			outWritef(streams.Stdout, "removed created file: %s\n", meta.Path)
 		}
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we snapshot: unknown subcommand %q\n", sub)
+		outWritef(streams.Stderr, "we snapshot: unknown subcommand %q\n", sub)
 		return 2
 	}
 }

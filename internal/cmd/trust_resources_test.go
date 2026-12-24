@@ -40,7 +40,7 @@ func TestProjectContextAndRolesTrustGate(t *testing.T) {
 	defer srv.Close()
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	runOnce := func(extra ...string) string {
 		args := append([]string{"we", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session"}, extra...)
 		args = append(args, "hello")
@@ -131,7 +131,7 @@ func TestRunProjectConfigOverlayApproveOverride(t *testing.T) {
 	}
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	run := func(extra ...string) (int, string, string) {
 		args := []string{"we", "run", "--api-key", "k", "--model", "proj/m1", "--no-session"}
 		args = append(args, extra...)

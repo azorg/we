@@ -68,7 +68,10 @@ func handleIdx(ctx context.Context, workDir string, raw json.RawMessage, _ Polic
 	if limit > idx.MaxLimit {
 		limit = idx.MaxLimit
 	}
-	resp, err := idx.Run(root, action, query, limit)
+	resp, err := idx.RunContext(ctx, root, action, query, limit)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return Result{}, ctxErr
+	}
 	if err != nil {
 		return Result{Output: "idx: " + err.Error(), IsError: true}, nil
 	}

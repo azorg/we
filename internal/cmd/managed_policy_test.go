@@ -25,7 +25,7 @@ func TestManagedPolicyCLI(t *testing.T) {
 	if err := os.Chdir(ws); err != nil {
 		t.Fatal(err)
 	}
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	// Managed cap rejects raising the configured mode above ask.
 	if code, _, errOut := runMainWithIO(t, "", "permissions", "mode", "full-access"); code == 0 || !strings.Contains(errOut, "managed policy caps") {
 		t.Fatalf("permissions mode full-access: code=%d err=%q", code, errOut)

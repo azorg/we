@@ -35,6 +35,14 @@ func ComputeOverlayRect(spec OverlaySpec, cols, rows int) (x, y, w, h int)
 func DefaultKeybindings() map[string][]string
     DefaultKeybindings returns a copy of the built-in default key bindings.
 
+func HandbookCommandRefs() []handbook.TUICommand
+    HandbookCommandRefs returns the built-in TUI slash command metadata for the
+    embedded handbook reference generator.
+
+func InlineImageHintFrom(ctx context.Context) string
+    InlineImageHintFrom returns the inline image instructions for this TUI
+    request.
+
 func IsKeyAction(action string) bool
     IsKeyAction reports whether action is a known configurable action id.
 
@@ -60,6 +68,12 @@ func KeyProtocolEnable(kitty bool) string
 func KeybindingsPath() string
     KeybindingsPath returns the effective keybindings file path.
 
+func KittyGraphicsQuery() string
+    KittyGraphicsQuery returns the Kitty graphics capability probe: a query
+    (a=q) for a 1x1 RGB image. Terminals implementing Kitty graphics (Kitty,
+    Ghostty, cterm, ...) answer ESC _G i=1;OK ESC\; other terminals ignore the
+    sequence, so the reply has to be handled without waiting for it.
+
 func Paint(text, code string, colors bool) string
     Paint wraps text in an SGR sequence; it returns plain text when code is
     empty or colors are disabled.
@@ -71,6 +85,14 @@ func PaletteQuery() string
 
 func ParseKeybindingList(action, raw string) ([]string, error)
     ParseKeybindingList parses and normalizes a keybinding list for an action.
+
+func ParseKittyGraphicsReply(data string) bool
+    ParseKittyGraphicsReply reports whether data carries a positive answer to
+    KittyGraphicsQuery (accepted with or without an image id).
+
+func RenderHintFrom(ctx context.Context) string
+    RenderHintFrom returns the terminal rendering instructions for this TUI
+    request.
 
 func RenderOverlayBox(spec OverlaySpec, cols, rows int, colors bool, borderColor string) ([]string, int, int)
     RenderOverlayBox draws a bordered overlay box sized w x h with content.
@@ -145,12 +167,54 @@ type ExtensionCommand struct {
 }
     ExtensionCommand is a dynamic slash command contributed by an extension.
 
+type ImageCellSize struct {
+	// WidthPx is the cell width in pixels.
+	WidthPx int
+
+	// HeightPx is the cell height in pixels.
+	HeightPx int
+}
+    ImageCellSize is the pixel size of one terminal cell, needed to scale an
+    image into terminal cells.
+
+type ImageEnv struct {
+	// Getenv returns one environment variable (os.Getenv when nil).
+	Getenv func(string) string
+
+	// GOOS overrides the platform for Windows console detection (runtime.GOOS
+	// when empty).
+	GOOS string
+}
+    ImageEnv is the terminal environment used for inline image capability
+    detection; tests inject a fake environment instead of the process one.
+
+type ImageProtocol string
+    ImageProtocol names an inline image protocol a terminal can display.
+
+const (
+	// ImageProtocolNone means inline images are not available.
+	ImageProtocolNone ImageProtocol = ""
+
+	// ImageProtocolKitty selects the Kitty graphics protocol (ESC _G).
+	ImageProtocolKitty ImageProtocol = "kitty"
+
+	// ImageProtocolITerm2 selects the iTerm2 inline image protocol
+	// (ESC ]1337;File=).
+	ImageProtocolITerm2 ImageProtocol = "iterm2"
+)
 type Keybindings = config.Keybindings
     Keybindings maps action ids to key combinations.
 
 func LoadKeybindings(path string) *Keybindings
     LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as
     the second format) merged over defaults.
+
+type ModelState interface {
+	ModelCurrent() string
+	ModelSelect(ref string) error
+}
+    SessionState exposes branch-aware session state to extension host callbacks.
+    ModelState exposes the active model to extension host callbacks.
 
 type Options struct {
 	Streams     Streams
@@ -163,9 +227,31 @@ type Options struct {
 	Thinking    string
 	Mode        core.PermissionMode
 	Executor    Executor
-	Queue       QueueController
-	Previewer   Previewer
-	Summarizer  Summarizer
+
+	// DisplayWorkDir optionally preserves the logical startup path for the footer and /cd navigation.
+	DisplayWorkDir string
+
+	// ChangeWorkDir applies a working-directory switch to the host runtime
+	// (workspace config, permissions, tools and trust) for subsequent turns.
+	// The TUI calls it only while idle; a non-nil error aborts the switch.
+	ChangeWorkDir func(dir string, trusted bool) error
+
+	Queue      QueueController
+	Previewer  Previewer
+	Summarizer Summarizer
+
+	// BaseContextTokens estimates the system prompt and active tool schemas.
+	BaseContextTokens func(modelRef string, webEnabled bool, imageHint, renderHint string) int
+
+	// RequestAppenders supply optional manual compaction instructions.
+	RequestAppenders core.RequestAppenders
+
+	// ExtensionSettings and ExtensionChoices expose the shared settings service.
+	ExtensionSettings func([]string) (string, error)
+	ExtensionChoices  func([]string) []string
+
+	// ExtensionNames returns discovered extension names for /ext completion.
+	ExtensionNames func() []string
 
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
@@ -176,10 +262,20 @@ type Options struct {
 	// ExtensionEvent delivers lifecycle events (session_*, model_select,
 	// thinking_level_select, user_bash) to extension hooks.
 	ExtensionEvent func(name string, payload map[string]any)
-	SessionStore   *sessionpkg.FileStore
+
+	// ExtensionSessionState receives the active session state bridge once.
+	ExtensionSessionState func(SessionState)
+
+	// ExtensionModelState receives the active model state bridge once.
+	ExtensionModelState func(ModelState)
+	SessionStore        *sessionpkg.FileStore
 
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
+
+	// NewSessionID reserves the session id announced at startup for a new
+	// session before its first save.
+	NewSessionID string
 
 	// SessionName sets the display name for a newly started session.
 	SessionName string
@@ -323,6 +419,13 @@ type Renderer struct {
 }
     Renderer is one registered extension renderer callback (message, entry or
     tool). The TUI renderer consumes these registrations in the visual layer.
+
+type SessionState interface {
+	StateGet(extName, key string) (any, bool, error)
+	StateSet(extName, key string, value any) error
+	StateDelete(extName, key string) (bool, error)
+	StateList(extName string) ([]string, error)
+}
 
 type Streams struct {
 	Stdin  io.Reader

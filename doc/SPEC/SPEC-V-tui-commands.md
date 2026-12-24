@@ -6,7 +6,7 @@
 | Проект | We Extend (`we`), `github.com/azorg/we` |
 | Версия | 0.0.1 |
 | Дата | 2026-12-21 |
-| Статус | DRAFT |
+| Статус | ACTIVE |
 | Задача | `WE-0061`, `REQ-TUI-022`, план 0058; команды по файлам состояния — ADR-0034 (ранее ADR-0022) |
 
 ## 1. Назначение
@@ -22,12 +22,12 @@ man-страниц RU/EN. Единственный источник истины
 
 | Группа | Команды | Назначение |
 |---|---|---|
-| Models/settings | `/model`, `/thinking`, `/scoped-models`, `/config`, `/models`, `/keys`, `/mcp`, `/permissions`, `/trust`, `/auth`, `/redaction` | активная модель сессии (выбор через `pkg/menu`, без сохранения `default-model`), thinking, область моделей; команды по файлам состояния (`/<команда> [<путь> [<значение>]|unset <путь>|<операции>]`): `/config` (`config.yaml`), `/models` (`models.yaml`), `/keys` (`keybindings.yaml`), `/mcp` (`mcp.yaml`), `/permissions` (`permissions.yaml`), `/trust` (`trust.yaml`), `/auth` (`auth.yaml`), `/redaction` (операции политики) |
+| Models/settings | `/ext`, `/model`, `/thinking`, `/scoped-models`, `/config`, `/models`, `/keys`, `/mcp`, `/permissions`, `/trust`, `/auth`, `/redaction` | активная модель сессии (выбор через `pkg/menu`, без сохранения `default-model`), thinking, область моделей; команды по файлам состояния (`/<команда> [<путь> [<значение>]|unset <путь>|<операции>]`): `/config` (`config.yaml`), `/models` (`models.yaml`), `/keys` (`keybindings.yaml`), `/mcp` (`mcp.yaml`), `/permissions` (`permissions.yaml`), `/trust` (`trust.yaml`), `/auth` (`auth.yaml`), `/redaction` (операции политики) |
 | Privacy | `/preview-request` | предпросмотр маскированного запроса провайдеру без отправки |
-| Web | `/web` | встроенные `web_search`/`web_fetch`: `/web on` включает, `/web off` выключает в текущей сессии (по умолчанию при старте выключено; `REQ-TOOL-004`) |
+| Web | `/web` | встроенные `web_search`/`web_fetch`: `/web on` включает, `/web off` выключает в текущей сессии (по умолчанию при старте выключено; `REQ-TOOL-004`); переключение во время `Working` применяется к текущему `Run` со следующего шага модели (`D-158`) |
 | Sessions | `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | жизненный цикл сессии, выбор/импорт/экспорт |
 | Context | `/compact`, `/tree`, `/reload`, `/copy`, `/changelog` | контекст, история, перезагрузка, копирование, версия |
-| General | `/help`, `/debug`, `/search`, `/ls`, `/pwd`, `/quit`, `/exit` | справка, отладочная диагностика, поиск, просмотр каталога/рабочей папки, выход |
+| General | `/handbook`, `/help`, `/debug`, `/search`, `/cd`, `/ls`, `/pwd`, `/quit`, `/exit` | справка по `we` в read-only пейджере транскрипта с поиском/навигацией в стиле `less` (`REQ-TUI-046`, ADR-0072), справка по командам, отладочная диагностика, поиск, смена/просмотр каталога/рабочей папки, выход |
 | Custom | `/skill:<name>`, `/<prompt-template>` | динамические команды скилов и шаблонов промптов |
 
 Права, режим прав, доверие, MCP, credential, ключи клавиш, redaction и
@@ -109,6 +109,32 @@ prompt при старте/действии сохраняется и не яв�
   Для `/ls` подсказываются типовые флаги `ls` и пути (`TAB`-дополнение от
   рабочей папки, `~/`), для `/pwd` аргументов нет; обе команды в реестре,
   `/help`, руководстве RU/EN, man RU/EN и golden `/help`.
+- `/ext <list|enable|disable|uninstall|config|new|lint|test|invoke|pack|install|export|import|keygen>` —
+  управление расширениями с паритетом CLI `we ext`
+  (`REQ-TUI-045`, `REQ-EXT-054`): `list`/`ls`, `enable <name>`,
+  `disable <name>`, `uninstall <name> --yes` (без `--yes` —
+  `confirm: run /ext uninstall <name> --yes` без удаления), `config`
+  (`NAME [KEY [VALUE] | --unset KEY]`) и authoring-подкоманды; общий
+  applet-маршрут, те же сообщения (`extension enabled/disabled/uninstalled:
+  <name>`, `error: ...`), изменения загруженных расширений применяются со
+  следующего запуска TUI; `TAB` дополняет подкоманды, имена расширений
+  (`enable`/`disable`/`uninstall`), `--yes` и настройки `config`;
+  справка — `/help /ext`.
+- `/cd [path]` — смена рабочего каталога (проекта) сессии
+  (`REQ-TUI-044`, CLI-паритет `we -C DIR`/`--workdir DIR`, `REQ-CLI-007`):
+  без аргумента или `~` — домашний каталог; путь относительный/абсолютный
+  или `~`/`~/...` (`~user` отклоняется); цель должна существовать и быть
+  каталогом; лишние аргументы — ошибка usage; во время активного хода
+  (`Working`) команда отклоняется с `error: cd: session is busy; wait for
+  the current turn to finish`. Успех — `cwd: <канонический путь>`, смена
+  cwd сессии и инструментов, перезагрузка workspace-конфигурации/ресурсов/
+  прав/trust/redaction, сохранение `Header.Cwd`; вывод — служебный блок
+  транскрипта без LLM/approval; `TAB` дополняет только каталоги (с `/`),
+  включая `~/` и скрытые при вводе `.`; после перехода в непроверенный
+  проект с ресурсами запрашивается trust prompt. Уже загруженные MCP/
+  расширения и корень файловых прав запущенных Lua-рантаймов остаются от
+  стартового каталога (вне объёма). В реестре, `/help`, `/help /cd`,
+  руководстве RU/EN, man RU/EN и golden `/help`.
 - Неизвестная команда выдаёт понятную ошибку с ближайшими командами; для
   прежнего настроечного имени — подсказку канонической ветки/пути
   `/config` без выполнения действия.

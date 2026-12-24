@@ -5,7 +5,7 @@
 | Файл | `doc/SPEC/SPEC-B-data-model.md` |
 | Версия | 0.0.1 |
 | Дата | 2026-12-19 |
-| Статус | DRAFT |
+| Статус | ACTIVE |
 
 ## 1. Общие правила
 
@@ -53,6 +53,12 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
   удалено;
 - extensions state: `~/.we/extensions.yaml` (JSON `extensions.json`;
   enabled-флаги по имени);
+- `~/.we/logger.yaml` (JSON `logger.json`; опционально) — настройки журналов
+  ядра и расширений (`core`, `rotation`, `extensions.defaults`/`overrides`),
+  см. SPEC-D `REQ-EXT-056`; без файла действуют прежние `stderr`/`WE_LOG_FILE`;
+- журналы (данные, не конфигурация): `~/.we/logs/we.log` и
+  `~/.we/logs/ext/<name>.log` с ротацией, каталоги 0700, файлы/архивы 0600,
+  общий предел `~/.we/logs`;
 - темы: `~/.we/themes/*.yaml` (JSON `*.json` — второй вариант);
 - данные/каталоги состояния (не файлы конфигурации): `~/.we/sessions/`,
   `~/.we/ext/<name>/`, `~/.we/keys/we-signing.key`, `~/.we/trusted-keys/`,
@@ -148,14 +154,14 @@ defaults. Неизвестные ключи — предупреждение (и
   вопрос/промежуточно/ответ); смена темы применяется «на лету»;
 - `redaction`: `policy` (`ask` default | `mask` | `send`), `entities`,
   `allowlist`, `tags`, `style` (`placeholder`
-  default | `surrogate`), `markers.{enabled,prefix,close,escape}` (default
+  default | `surrogate`), `markers.{enabled,prefix,as-is-prefix,close,escape}` (default
   `true`/`#hide[`/`]`/`\`) — обратимое маскирование секретов/PII/путей и
   inline-маркеры на границе LLM с политикой `ASK`/решениями
   `once/session/project/global` (`REQ-SEC-044..047/050`, ADR-0010/0017/
   ADR-0030); проектные решения хранятся на стороне пользователя
   (`~/.we/redaction.yaml`, 0600, по каноническому workspace), проектный
   `.we/config.yaml` только ужесточает (`ask`/`mask`); сессии хранят
-  маскированный текст;
+  демаскированный текст (`D-178`);
 - `permission-mode`: `chat` (по умолчанию, zero-config), `ask`
   (алиас-директива `read-all`), `accept-edits`, `full-access`
   (алиас-директива `all`; при чтении алиасы нормализуются к
@@ -164,7 +170,9 @@ defaults. Неизвестные ключи — предупреждение (и
   каноническому пути workspace; `once`/`session` не persist); проектный
   `.we/permissions.yaml` (JSON второй; после trust) только deny/ask;
   managed policy — высший приоритет (`REQ-SEC-003/043`);
-- `tools`: `defaultTools` (read/bash/edit/write/...), allow/deny;
+- `tools`: `defaultTools` (read/bash/edit/write/...), allow/deny, `expandHome`
+  (bool, default true; раскрытие ведущего `~` в путях файловых инструментов,
+  `REQ-SEC-030`);
 - `sessions`: dir, compaction (`enabled`, `reserveTokens`,
   `keepRecentTokens`), branch summary;
 - `ui`: `tuiMode` (fullscreen|regular), тема, язык (`ru|en|auto`),
@@ -258,9 +266,14 @@ credential (без эха) → выбор/проверка модели → яз
   хранится обратно совместимой записью `custom` с ключом
   `web-tools-state` и полем `enabled` (bool); отсутствие записи означает
   выключенное состояние (`REQ-TOOL-004`). Глобальные файлы конфигурации
-  `/web on|off` не изменяют.
-- SQLite — опционально/после MVP (`OPEN-03`); экспорт/импорт JSONL
-  обязателен.
+  `/web on|off` не изменяют. Записи `custom` могут нести необязательные
+  `index` (число сообщений при записи; 0 — legacy) и `deleted` (tombstone)
+  для branch-aware состояния расширений (`REQ-EXT-058`); `ForkPrefix(keep)`
+  сохраняет записи с `index <= keep`.
+- SQLite — для сессий опционально/после MVP (`OPEN-03`); экспорт/импорт
+  JSONL обязателен. SQLite расширений — отдельно: изолированные файлы
+  `<agentDir>/ext-db/<имя-расширения>/<name>.sqlite` (0700/0600, право
+  `permissions.db`, `REQ-EXT-062`).
 - Действия: continue/resume/session-id/fork/clone/name/import/export/
   compact; `--no-session` — эфемерная сессия.
 - История/состояние TUI (вкладки, настройки отображения) — локально,
@@ -278,10 +291,21 @@ README.md / docs/         # документация RU/EN (для автора/
 ```
 Поля манифеста (минимум): `name`, `version` (SemVer), `api_version`,
 `runtime` (`prompt|lua|go|python|mcp|skill`), `description` (en/ru),
-`permissions` (fs/net/exec/secrets/model/tools), `limits`, `entry`,
+`permissions` (fs/net/exec/secrets/model/tools/db), `limits`, `entry`,
 `capabilities`/`provides`, `dependencies`, `ui` (если есть), `hash`/
 `signature` (в пакете). Схема/валидация — `we ext lint`; неизвестные поля —
 ошибка/предупреждение по api_version.
+
+Lua: `config` — карта имён параметров в описания. Поля `type`
+(`boolean`, `string`, `integer`, `number`) и типизированное `default`
+обязательны. Допустимы `description`, непустой `enum` без повторов,
+для чисел — включительные `minimum` и `maximum`. Числа конечны, целые
+в безопасном диапазоне Lua (±(2⁵³−1)). Повторы, неизвестные поля и
+некорректные значения отклоняются. Переопределения пользователя —
+`ext-config/<name>.yaml` (альтернатива JSON), отдельно от `ext-state`.
+Для `beep.volume` приоритет: явное значение, прежнее корректное значение
+до первого изменения или сброса, затем умолчание. Признак миграции
+не зависит от наличия значения. REQ-EXT-054.
 
 Права (`permissions`) по умолчанию пустые (deny); записи:
 - `fs`: `read`/`write` с путями/префиксами (только workspace/разрешённые);

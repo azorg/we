@@ -18,6 +18,8 @@ const (
 	DefaultQuietStartup = "false"
 	// DefaultEnableSkillCommands exposes SKILL.md resources as TUI commands.
 	DefaultEnableSkillCommands = true
+	// DefaultToolsExpandHome expands a leading ~ in file tool paths to home.
+	DefaultToolsExpandHome = true
 	// DefaultFullscreenScrollbar keeps the fullscreen scrollbar always visible.
 	DefaultFullscreenScrollbar = "always"
 	// DefaultScrollLines is the transcript scroll step per wheel notch and
@@ -123,6 +125,8 @@ const (
 	DefaultRedactionMarkersEnabled = true
 	// DefaultRedactionMarkerPrefix opens an inline masking marker.
 	DefaultRedactionMarkerPrefix = "#hide["
+	// DefaultRedactionMarkerAsIsPrefix opens an inline exemption marker.
+	DefaultRedactionMarkerAsIsPrefix = "#as-is["
 	// DefaultRedactionMarkerClose closes an inline masking marker.
 	DefaultRedactionMarkerClose = "]"
 	// DefaultRedactionMarkerEscape escapes a literal marker sequence.
@@ -173,8 +177,9 @@ const (
 	DefaultMarkdownCodeBlockIndent = "  "
 	// DefaultMarkdownMermaid renders Mermaid diagrams in the streaming mode.
 	DefaultMarkdownMermaid = "streaming"
-	// DefaultTerminalImageWidthCells is the preferred inline image width.
-	DefaultTerminalImageWidthCells = 60
+	// DefaultTerminalImageWidthCells is the maximum inline image width
+	// (0 means the available transcript width; small images keep their natural size).
+	DefaultTerminalImageWidthCells = 0
 )
 
 // EOF: "defaults.go"

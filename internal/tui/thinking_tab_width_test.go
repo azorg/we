@@ -10,7 +10,7 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 // terminalTabStops mirrors terminal behaviour: a literal tab advances the
@@ -48,7 +48,7 @@ func (ts *terminalTabStops) feed(data string) {
 			if i < len(data) && data[i] == '[' {
 				start := i + 1
 				j := start
-				for j < len(data) && !(data[j] >= '@' && data[j] <= '~') {
+				for j < len(data) && (data[j] < '@' || data[j] > '~') {
 					j++
 				}
 				if j >= len(data) {
@@ -154,7 +154,7 @@ func TestThinkingTabRowDoesNotSpillOntoRuleRow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s := newTabBugSession(f)
 	const cols, rows = 121, 30
 	s.renderRawAt(f, nil, cols, rows)
@@ -205,7 +205,7 @@ func TestSubagentSeparatorSurvivesTabIndentedThinking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s := newSubagentTestSession(t)
 	s.out = f
 	s.rawMode = true

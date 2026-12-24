@@ -54,6 +54,7 @@ func checkTree(root string) ([]string, int, error) {
 		if !strings.HasSuffix(path, ".go") {
 			return nil
 		}
+		// #nosec G122 G304 -- repository tree walk reads source files under the explicit root; single-user check
 		src, err := os.ReadFile(path)
 		if err != nil {
 			return err
@@ -94,7 +95,7 @@ func checkFile(fset *token.FileSet, path string, src []byte) ([]string, error) {
 			out = append(out, fmt.Sprintf("%s:%d: CODING-STANDARD §17: %s doc comment needs a preceding blank line", path, start, kind))
 		}
 	}
-	prevEnd := 0
+	prevEnd := fset.Position(f.Name.End()).Line
 	for _, decl := range f.Decls {
 		var doc *ast.CommentGroup
 		var end int

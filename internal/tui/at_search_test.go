@@ -148,10 +148,8 @@ func TestAtCompletionAsyncRawMode(t *testing.T) {
 		t.Fatalf("first async lookup should be pending, got %v", atValues(items))
 	}
 	deadline := time.Now().Add(3 * time.Second)
-	for {
-		if s.atNotifyPending() {
-			break
-		}
+	for !s.atNotifyPending() {
+
 		if time.Now().After(deadline) {
 			t.Fatal("async @ completion did not finish")
 		}
@@ -166,10 +164,8 @@ func TestAtCompletionAsyncRawMode(t *testing.T) {
 		t.Fatalf("new async query should be pending, got %v", atValues(items))
 	}
 	deadline = time.Now().Add(3 * time.Second)
-	for {
-		if s.atNotifyPending() {
-			break
-		}
+	for !s.atNotifyPending() {
+
 		if time.Now().After(deadline) {
 			t.Fatal("second async @ completion did not finish")
 		}

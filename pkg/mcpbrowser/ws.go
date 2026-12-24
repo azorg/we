@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/rand"
+	// #nosec G505 -- RFC 6455 WebSocket handshake requires SHA-1 for Sec-WebSocket-Accept
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/binary"
@@ -91,6 +92,7 @@ func dialWS(ctx context.Context, rawURL string, timeout time.Duration) (*wsConn,
 		_ = conn.Close()
 		return nil, fmt.Errorf("mcpbrowser: websocket handshake HTTP %d", resp.StatusCode)
 	}
+	// #nosec G401 -- RFC 6455 WebSocket handshake requires SHA-1 for Sec-WebSocket-Accept
 	sum := sha1.Sum([]byte(key + wsGUID))
 	wantAccept := base64.StdEncoding.EncodeToString(sum[:])
 	if strings.TrimSpace(resp.Header.Get("Sec-WebSocket-Accept")) != wantAccept {

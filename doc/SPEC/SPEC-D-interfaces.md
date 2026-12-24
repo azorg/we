@@ -5,7 +5,7 @@
 | Файл | `doc/SPEC/SPEC-D-interfaces.md` |
 | Версия | 0.0.1 |
 | Дата | 2026-12-19 |
-| Статус | DRAFT |
+| Статус | ACTIVE |
 | Основание | `IDEA.md`, `SPEC.md` §4, research 0001/0002 |
 
 ## 1. Общие положения
@@ -38,11 +38,17 @@ we <command> [options] [args...]
 | Сессии | `-c/--continue`, `-r/--resume`, `--session <path|id>`, `--session-id <id>`, `--fork <path|id>`, `--session-dir <dir>`, `--agent-dir <dir>`, `--no-session`, `-n/--name <name>` |
 | Инструменты | `-t/--tools <list>`, `-xt/--exclude-tools <list>`, `-nt/--no-tools`, `-nbt/--no-builtin-tools` |
 | Ресурсы | `-e/--extension <path>`, `-ne/--no-extensions`, `--no-mcp`, `--skill <path>`, `-ns/--no-skills`, `--prompt-template <path>`, `-np/--no-prompt-templates`, `--theme <path>`, `--use-theme <name>`, `--no-themes`, `-nc/--no-context-files` |
-| Промпт/процесс | `--system-prompt <text|path>`, `--append-system-prompt <text|path>` (повторяемый), `--tui-mode fullscreen|regular`, `--preview-request`, `--verbose`, `-a/--approve`, `-na/--no-approve`, `--offline`, `-h/--h`, `-help/--help`, `-v/--version` |
+| Промпт/процесс | `--system-prompt <text|path>`, `--append-system-prompt <text|path>` (повторяемый), `--tui-mode fullscreen|regular`, `-C/--workdir <dir>` (рабочий каталог команды; `we -C DIR tui`/`run`/любая команда; `~`/`~/` раскрываются, `~user` отклоняется; ошибка — код 2), `--preview-request`, `--verbose`, `-a/--approve`, `-na/--no-approve`, `--offline`, `-h/--h`, `-help/--help`, `-v/--version` |
 
 `--thinking`: `off|minimal|low|medium|high|xhigh|max` (клампится по
 способностям модели). `--models`: точные ID/`provider/model`, fuzzy/
-glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
+glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до команды,
+`--workdir=DIR`; `~`/`~/` раскрываются в домашний каталог, `~user`
+отклоняется fail-closed) меняет рабочий каталог процесса для этой
+команды/запуска и является CLI-паритетом TUI `/cd` (`REQ-CLI-007`,
+`REQ-TUI-044`): относительный путь разрешается от текущего каталога,
+цель должна существовать и быть каталогом, ошибка — `we: --workdir: ...`
+и код 2. `--tools`: allowlist или только `+name/-name`
 (меняет default); MCP-инструменты сохраняются, если нет `mcp__*`;
 `--exclude-tools` — denylist после всего. `--session*`: ограничения
 сочетаний как в pi (`--fork` не с `--session/-c/-r/--no-session`;
@@ -74,6 +80,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 | `idx` | индекс рабочего пространства: `build [--maps]`, `check`, `stats`, `search <text>`, `sym <name>`, `refs <name>`, `file <path>`, `map [filter]`, `docs [filter]`, `mcp` (stdio MCP-мост) |
 | `version` | вывод версии и метаданных сборки |
 | `help` | справка/`--help` |
+| `handbook` | встроенный двуязычный справочник: `list`/`<topic>`, `search <query>`, `manual|extensions|faq|features|readme|roadmap|man`, `full`/`all`, `export`, `--lang ru|en`, `--format md|txt`, `--json` (`REQ-CLI-008`, `REQ-DOC-035..037`, ADR-0072) |
 
 Коды возврата: `0` успех; `1` ошибка выполнения/проверки; `2` ошибка
 использования/аргументов (для `-h/--h`/`-help/--help`/`help` — 0; для
@@ -100,6 +107,22 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   английском языках (`doc/man/we.1`, `doc/man/we.ru.1` или
   эквивалентная схема RU/EN); исходный код — артефакты релиза
   (`REQ-DOC-001`, `REQ-CLI-005`).
+
+### 2.4b. Встроенный справочник `we handbook` (`REQ-CLI-008`, ADR-0072)
+
+- `we handbook` — список тем/разделов (`id`, заголовок, строка описания);
+  `we handbook <topic>` — тема слоя 1; `we handbook search <query>` —
+  поиск (алиасы глоссария); `we handbook
+  manual|extensions|faq|features|readme|roadmap|man [раздел|страница]` —
+  полный пользовательский документ слоя 2; `we handbook full`/`all` —
+  единый документ с оглавлением; `we handbook export [dir|file]` —
+  извлечение (`--format md|txt`, умолчание `md`) с шапкой
+  `we <version>+<hash>`, датой и оглавлением.
+- Опции: `--lang ru|en` (умолчание из `ui.lang`/локали, запасное `en`),
+  `--json` (метаданные тем/разделов). Офлайн, без файлов конфигурации и
+  секретов; вывод — stdout; перенос строк (`REQ-CLI-006`); коды 0/1/2.
+- TUI: `/handbook …` — модальный read-only пейджер в области транскрипта
+  с поиском/навигацией в стиле `less` (`REQ-TUI-046`). Детали — ADR-0072.
 
 ### 2.4a. Права, подтверждения и режимы (D-24/ADR-0009)
 
@@ -220,19 +243,26 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 - Библиотека: redaction — публичная библиотека `pkg/redact` (stdlib-only,
   без импортов `internal/*`): движок (`Engine`, `Options`, `Policy`,
   `Markers`, `Entity`, `Candidate`, `StreamDecoder`, `Mask`/`Unmask`/
-  `Unresolved`/`Preview`), детекторы `pkg/redact/detect` (реестр видов:
-  регулярные выражения + валидаторы/контрольные суммы), преобразование
-  `pkg/redact/transform` (прямое и обратное), словари `pkg/redact/dict`
-  (имена/фамилии RU/EN, города/улицы, логины, домены), vault в памяти
-  (`REQ-SEC-053`, `REQ-ARCH-007`, ADR-0043).
+  `Unresolved`/`Preview`/`Replacement`, `MaskValue`/`MaskFragments`), детекторы
+  `pkg/redact/detect` (реестр шаблонов: сложное выражение + `capture`(ы) +
+  валидаторы/контекст + правило замены; встроенная zero-config
+  `embedded.yaml` без словарей; внешние библиотеки YAML (основной формат)/JSON (резервный)/TXT —
+  `Load`/`LoadFile`/`Merge`, `Options.Libraries`/`Library`,
+  `Engine.LoadLibrary*`), преобразование `pkg/redact/transform` (правила
+  `Rule`: классы символов, `preserve`, контрольные суммы, структурные
+  генераторы), пользовательские словари `pkg/redact/dict` (встроенных
+  списков слов нет), vault в памяти (`REQ-SEC-053`, `REQ-SEC-055`,
+  `REQ-ARCH-007`, ADR-0043/ADR-0045). Формат библиотеки шаблонов и способы
+  маскировки документированы в руководстве RU/EN (приложение B).
 - Формат-сохраняющая маскировка (`REQ-SEC-054`): подстановка сохраняет
   форму и категорию значения (путь — вложенность/расширение; URL — схема/
   сегменты/имена query-параметров/порт/fragment; домен/email — `.invalid`/
   `.example`; ФИО/имя — человеческое имя; телефон — формат; ИНН/СНИЛС/
-  карта/IBAN/паспорт — длина/разделители и валидная контрольная сумма;
-  UUID — та же версия; IP — документационные диапазоны; MAC; секрет/токен —
-  префикс/длина/алфавит/структура; пароль — длина/класс; приватный ключ —
-  PEM того же типа); при отсутствии правила — «аналогичная белеберда» того
+  карта/IBAN/паспорт — длина/разделители и валидная контрольная сумма
+  (ИНН 10/12, СНИЛС, ОГРН/ОГРНИП, Луна, IBAN, контрольный ключ счёта по
+  БИК; БИК сохраняет последние 3 цифры); UUID — та же версия; IP —
+  документационные диапазоны; MAC; секрет/токен — префикс/длина/алфавит/
+  структура; пароль — длина/класс; приватный ключ — PEM того же типа); при отсутствии правила — «аналогичная белеберда» того
   же алфавита/длины/регистра/пунктуации; placeholder — крайний fallback;
   контракт системного промпта для surrogate-режима — «значения заменены
   синтетическими аналогами той же формы; используй как есть; не угадывай
@@ -240,15 +270,25 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 
 - Файл конфигурации: `redaction.policy` (`ask` default | `mask` | `send`),
   `redaction.entities`,
-  `redaction.allowlist`, `redaction.tags`, `redaction.style`
-  (`surrogate` — формат-сохраняющая маскировка, основной режим по
-  `REQ-SEC-054`; `placeholder` — fallback/совместимость; до реализации
-  плана `0098` действует `placeholder` по умолчанию),
-  `redaction.markers.{enabled,prefix,close,escape}`
+  `redaction.allowlist`, `redaction.tags`, `redaction.style`,
+  `redaction.surrogate-guard` (`auto|off|warn|reject`, default `auto`)
+  (`surrogate` — формат-сохраняющая маскировка, основной режим и default;
+  `placeholder` — fallback/совместимость; аварийное отключение/откат —
+  `style: placeholder`, `policy: send`, `Enabled: false`; интеграция в
+  `we` — план `0098` S2),
+  `redaction.markers.{enabled,prefix,as-is-prefix,close,escape}`
   (default `true`, `#hide[`, `]`, `\`); в командах — листья `config` (`redaction.*`)
   и операции команды `redaction`. Проектные политики — в пользовательском хранилище
   `~/.we/redaction.yaml` (0600, по каноническому workspace); проектный
   `.we/config.yaml` может только ужесточать (`ask`/`mask`), не `send`.
+- Шаблоны redaction: файл `<agentDir>/redaction-templates.yaml` (каталог
+  `WE_AGENT_DIR`/`paths.agentDir`/`~/.we`) — редактируемая копия встроенной
+  библиотеки; при наличии заменяет embedded как базовая, при отсутствии
+  используется embedded (`go:embed`); `we redaction templates --write`
+  (TUI `/redaction templates write`) создаёт копию умолчаний (атомарно, 0600;
+  без `--force` существующий файл не перезаписывается), `we redaction
+  templates` печатает embedded YAML; правка — обычным редактором, полнота
+  TUI/CLI-управления (`INV-CFG-002`) на файл не распространяется.
 - CLI: `we redaction status|policy|reset|preview` — статус
   (`redaction: enabled`, `policy`, `effective-policy`, `effective-source:
   user|project`, `project-policy`; `--json` — те же поля),
@@ -273,15 +313,19 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   inline-меню в едином стиле approval/trust (`[redaction]`, действие
   `m`/`a`/`d`/Esc и область `1 once`/`2 session`/`3 project`/
   `4 global`, `?` — справка; `m`/`a` + `2/3/4` = `maskAll`/`sendAll`),
-  кандидаты показываются с маскированными превью значений (первый/последний
-  символ, `***`, до четырёх на тип, без сырых значений),
+  кандидаты показываются в локальном диалоге парами «значение →
+  подстановка» (`KIND: "value" -> "replacement"`, до четырёх уникальных
+  на тип, без `***`; подстановка точная для `m`, для `a` — пометка «send
+  raw values without replacement»), сырые значения диалога не пишутся в
+  транскрипт/сессию/аудит/логи,
   один вопрос на исходящий запрос; при политике ≠ `ask` — индикатор в
   футере/статусе; `#[...]` при `prefix: "#["` — с предупреждением о
   Rust. В неинтерактивном режиме без approver'а `ask` — ошибка с
   указанием причины/типов и `--redaction-policy mask|send` без вызова
   провайдера; в RPC/расширениях — событие запроса решения (кандидаты:
-  `kind`, `count`, `previews`) и ответ `mask|send|cancel` + `scope` без
-  сырых значений; маскирование
+  `kind`, `count`, `replacements` = `[{value, replacement}]`, только
+  локальному клиенту для показа диалога, без записи в логи) и ответ
+  `mask|send|cancel` + `scope`; маскирование
   действует для всех провайдеров/режимов.
 
 ### 2.4d. Индекс рабочего пространства и MCP-мост (`we idx`, D-127/D-128)
@@ -344,9 +388,9 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 
 Расширения могут регистрировать long-флаги через манифест/API
 (`flags`); неизвестные short-флаги — ошибка. `--` завершает разбор.
-Глобальные флаги (`--log-*`, `--version`, `--help`, `--agent-dir`) — до
-команды; флаги команды — после команды; pass-through для `run`/`-p`
-(`SPEC-C` §2).
+Глобальные флаги (`--log-*`, `--version`, `--help`, `--agent-dir`,
+`-C/--workdir`) — до команды; флаги команды — после команды; pass-through
+для `run`/`-p` (`SPEC-C` §2).
 
 ## 3. TUI
 
@@ -443,9 +487,9 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 
 Поля: `name`, `version` (SemVer), `api_version` (`"1"`), `runtime`
 (`prompt|lua|go|python|mcp|skill`), `description` (`{ru,en}`), `entry`,
-`permissions` (fs/net/exec/secrets/model/tools/limits), `provides`
+`permissions` (fs/net/exec/secrets/model/tools/limits/log/net-ask/session-state/db/listen/providers/auth), `provides`
 (tools/commands/hooks/providers/renderers), `flags`, `dependencies`,
-`config` (схема параметров), `ui` (опционально), `hash`/`signature` в
+`config` (схема параметров), `logger` (подсказки `level`/`format`), `ui` (опционально), `hash`/`signature` в
 пакете. `provides` поддерживает ключи `tools`, `commands`, `hooks`,
 `providers`, `renderers` (записи `providers`/`renderers` — список карт с
 `name`; у `providers` — `api`, `base-url`, `api-key-env`, `headers`,
@@ -461,10 +505,20 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Команды | `registerCommand(name, {description, args?, handler, completion?})`; `registerShortcut(key, {handler, description})`; `registerFlag(name, {type, description})` |
 | События | `on(event, handler)`; список событий — §5.6 |
 | Файл конфигурации | `config.get(key)`, `config.set(key,value)` (в рамках разрешённой схемы), `config.schema()` |
-| Права/безопасность | `permissions` (read-only), `secrets.get(name)` (только разрешённые), `fs.read/write/list` (в пределах прав), `net.request` (домены прав), `exec.run` (командные права) |
-| Модель/агент | `model.complete(messages, opts)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
-| UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
-| Сервис | `we exec/argv` (если разрешено), `storage.get/set` (per-extension), `events.emit` (внутренние) |
+| Права/безопасность | `permissions` (read-only), `secrets.get(name)` (только разрешённые), `fs.read/write/list` (в пределах прав), `net.request` (домены прав; `net-ask` подтверждает неизвестный хост в UI), `exec.run` (командные права) |
+| HTTP-сервер | `we.http.serve({host?, port?, token?, tls?, routes})` → `url()`, `port()`, `stop()` (`permissions.listen`: `true` — только loopback, список `host:port`; Bearer-токен, TLS 1.2+, лимиты) |
+| WebSocket | `we.ws.connect(url, opts?)` → `send`/`receive`/`close`/`subprotocol`; `we.http.serve({..., ws={["/path"]=fn}, ws_subprotocols?, ws_compression?})` → события `open`/`message`/`close`, `conn.send/close/subprotocol` | `permissions.net`/`net-ask` (клиент), `permissions.listen` (сервер); TLS, Bearer, лимит 1 МиБ; subprotocols ≤16, сжатие `off`/`context`/`no-context` |
+| HTTP-клиент | `net.request(url, opts?)` с `timeout_ms`, `max_bytes`, `encoding` (`text`/`base64`), `body_base64`, `follow_redirects` | `permissions.net`/`net-ask`; redaction текста, same-host редиректы, лимиты |
+| Модель/агент | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
+| Провайдеры | `we.providers.register(spec)`, `we.providers.remove(name)` (`permissions.providers: true`; провайдер в памяти, владелец-расширение, конфликт с настроенным запрещён) |
+| Учётные данные | `we.auth.set(provider, type, secret)`, `we.auth.status(provider)`, `we.auth.delete(provider)` (`permissions.auth`: allowlist имён; `auth.yaml` 0600; секрет не возвращается) |
+| OAuth | `we.oauth.device_start(opts)`, `we.oauth.token(opts)` | `permissions.auth` (provider) + `permissions.net`/`net-ask` (endpoint); form POST, лимит 64 КиБ, `{error=code}` без утечки секретов |
+| OAuth browser PKCE | `we.oauth.authorize_start(opts)` → `{handle,url,redirect_uri,opened,expires_in}`, `authorize_poll(handle)` → `{pending}`/`{error}`/токен, `authorize_cancel(handle)` | `permissions.auth` + `permissions.net`/`net-ask`; loopback callback, state/PKCE S256, динамическая регистрация, таймаут 100..900000 мс |
+| Базы данных | `we.db.open(name)`, `we.db.list()` (`permissions.db`): `exec`, `query`, `transaction`, `user_version`/`set_user_version`, `close` (изолированные SQLite, `REQ-EXT-062`) |
+| UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `ui.setWidget`/`ui.clearWidget`, `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
+| Журналирование | `we.logger.flood/trace/debug/info/warn/error(message, fields?)` — Lua, `permissions.log: true`, `~/.we/logs/ext/<name>.log` |
+| Сервис | `we exec/argv` (если разрешено), `we.storage.get/set/delete/list/namespace` (per-extension), `we.session.state.get/set/delete/list` (`permissions.session-state`), `we.db.open/list` (`permissions.db`), `events.emit` (внутренние) |
+| Контекст | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` — обновляются хостом перед вызовом tool/command/flag/renderer/event/filter/request_append |
 
 Ограничения: никаких прямых `os/exec`/`net`/`fs` вне API; вызовы
 асинхронные; ошибки структурированные (`{code,message,details?}`); таймаут
@@ -473,10 +527,13 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 Уточнения реализованного контракта: `config.*` принимает канонические
 ключи команды `config` (`<key>`), `config.schema()`
 описывает дерево схемы, секретные листья маскируются; `net.request`
-учитывает `permissions.net`, offline/proxy и redaction; `model.complete`
+учитывает `permissions.net`, `permissions.net-ask` (подтверждение
+неизвестного хоста через UI, один раз на процесс), offline/proxy и redaction; `model.complete`
 разрешает модель через конфигурацию и зарегистрированные расширением
 провайдеры; `session.messages` — read-only копия; `storage.*` хранится в
-`~/.we/ext-state/<name>.json` (0600); `events.emit` доставляется
+`~/.we/ext-state/<name>.json` (0600); `we.db.*` хранится в
+`<agentDir>/ext-db/<name>/` (0700, файлы 0600, `REQ-EXT-062`);
+`events.emit` доставляется
 подписчикам хуков после возврата текущего вызова рантайма. Декларативные
 `providers` из `provides`/рантайма проверяются и сливаются в Resolve
 `we run`/`we tui` (настроенные провайдеры имеют приоритет, дубли и
@@ -496,6 +553,14 @@ warning/пропуск. UI-API (`ui.*`) доступен Lua, Go и Python ра�
 `parseExtTools` и при регистрации MCP-инструментов; остающаяся
 некорректной схема отклоняется с warning `has invalid schema`
 (BUG 0070).
+
+- `REQ-EXT-054 (MUST)` Схема параметров Lua по SPEC-B §4 проверяется до
+  исполнения. `we.settings.schema()` возвращает копию, `get(key)` — значение,
+  `set(key,value)` разрешён только с `permissions.settings-write: true`.
+  `we ext config NAME [KEY [VALUE]]` и `/ext config NAME [KEY [VALUE]]`
+  показывают параметры с источниками, читают и меняют без запуска Lua;
+  `NAME --unset KEY` сбрасывает. TUI дополняет имена, ключи и варианты.
+  Проверка — AC-EXT-06.
 
 ### 5.3. Prompt-расширения (декларативные)
 
@@ -525,6 +590,11 @@ MUST NOT содержать встроенных MCP-серверов/брауз
 `runtime: mcp` или запись
 `mcp.yaml` (`we mcp add firefox --command we-mcp-firefox`), либо
 сторонний сервер (например `@playwright/mcp --browser firefox`).
+Имя `command` без `/` разрешается в порядке: `PATH`, затем каталог
+MCP-серверов пользователя `<agent dir>/mcp` (`~/.we/mcp`), затем системный
+каталог `share/we/mcp` рядом с исполняемым файлом `we` (в него внешние
+серверы `we-mcp-*` устанавливает `make install`; `bin` содержит только
+`we`); `command` с `/` используется как есть.
 Подключение/замена сервера MUST требовать только конфигурации и установки
 внешнего сервера, без изменения и пересборки исполняемого файла `we`.
 
@@ -600,7 +670,7 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 `tool_execution_update`, `tool_execution_end`, `tool_call`, `tool_result`,
 `subagent_start`, `subagent_end`,
 `user_bash`, `input`, `context`, `context_with_system`,
-`before_provider_request`, `after_provider_response`,
+`before_provider_request`, `after_provider_response`, `usage`,
 `provider_stream_event`, `model_select`, `thinking_level_select`,
 `step_checkpoint`, `finalization_fallback`. Семантика: `agent_end` — конец
 одного низкоуровневого запуска агента; `agent_settled` — работа полностью
@@ -619,6 +689,9 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 `thinking_level_select.thinking`; `tool_*.tool`/`output`/`is_error`;
 `user_bash.command`/`send_to_model`; `step_checkpoint.window`/
 `checkpoint_steps`/`steps`/`tool_calls`/`text`;
+`usage.session_id`/`model`/`usage` (накопительные `input_tokens`,
+`output_tokens`, `total_tokens`, `request_bytes`, `response_bytes`,
+`duration_ms`, `energy_kwh`, `cost`, `cost_known`, `currency`);
 `agent_end.model`/`error`; `agent_settled.model`/`reason`/`error`/`steps`/`windows`/`tool_calls`/
 `retries`/`compactions`/`token_continuations`/`duration_ms` (расширение
 `core.Outcome`); `subagent_start`/`subagent_end.agent_id`/`agent_role`/`id`/
@@ -628,6 +701,27 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 (`step_limit`|`progress_stall`)/`step`/`max_steps`/`text` (для застоя —
 `repeats`/`tools`; `message_end`/`turn_end` при финализации несут
 `reason`); `flag.name`/`value`.
+
+- `REQ-EXT-053 (MUST)` Lua: явный список `permissions.request-append`
+  разрешает глобальную функцию `request_append(stage, data)` на выбранных
+  этапах. `input` получает маскированный `prompt` и число `attachments`,
+  `context` — число `messages` и `step` с нуля, `session_before_compact` —
+  число `messages` и `reason` (auto, overflow, manual). Наблюдатели прежние.
+  Ответ — `nil` или только `{append="текст"}`. В порядке загрузки с именем
+  расширения, не более 32 КиБ за этап и в пределах бюджета контекста.
+  Ввод дополняется один раз до записи, контекст — только в копии запроса
+  как текст пользователя, при повторе без нового вызова. Инструкции сводки
+  применяются только при компакции. Без изменения ролей, прав, команд и
+  инструментов. Маскирование и предпросмотр сохраняются; ошибка, отмена
+  и превышение лимитов исключают отправку частичного результата. AC-EXT-05.
+- REQ-EXT-051 (MUST) Lua: явная подписка provides.hooks: [tool_call_before]
+  в читаемом манифесте включает отдельную глобальную функцию
+  tool_call_before(call), не событие on/event. Копия call содержит id, tool,
+  resource с маскированием, без input. Ответ — таблица с единственным
+  полем action: pass (не возражать), ask (один вопрос хоста) или block.
+  По порядку загрузки block > ask > pass, остановка на запрете. Фильтр
+  не вызывает UI. Ошибка загрузки заявленного фильтра прерывает запуск.
+  Старые наблюдатели не принимают решений. Проверка: AC-EXT-03.
 
 ### 5.7. Команды управления расширениями
 
@@ -640,7 +734,14 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 `disable/enable` хранят флаг по имени в `~/.we/extensions.yaml` (JSON
 второй, 0600, по умолчанию enabled); `uninstall <name> --yes` удаляет только
 каталог под `~/.we/ext` после проверки манифеста (symlink/чужое имя
-отклоняются); `we ext export/import` — обмен. Флаги `flags` манифеста и
+отклоняются); `we ext export/import` — обмен. В TUI те же команды
+управления расширениями доступны через `/ext` (`REQ-TUI-045`,
+`INV-TERM-001`): `/ext config` — настройки (`REQ-EXT-054`),
+`/ext list`/`ls`, `/ext enable <name>`, `/ext disable <name>`,
+`/ext uninstall <name> --yes` (без `--yes` — подтверждение без удаления),
+`/ext new|lint|test|invoke|pack|export|install|import|keygen`; TUI вызывает
+общий applet-маршрут как CLI, сообщения и побочные эффекты совпадают,
+изменения загруженных расширений применяются со следующего запуска TUI. Флаги `flags` манифеста и
 `registerFlag` рантайма исполняются в `we run` и `we tui`: long-флаги
 `--name`/`--name=value` извлекаются до разбора встроенных флагов и
 передаются владельцу как `invoke("flag:<name>", {name, value})` либо
@@ -681,11 +782,269 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   `we ext lint` проверяет манифест/entry.
 - **MCP/Skill/Prompt**: см. §5.3–5.5; общий capability-реестр.
 
+- `REQ-EXT-055 (MUST)` Lua: `we.exec.capture(command, argv, opts?)` запускает
+  только разрешённую `permissions.exec` команду без оболочки в рабочем каталоге.
+  `argv` — плотный список строк. `opts` допускает `stdin` (строка), `env`
+  (только `LANG`, `LC_ALL`, `TZ` поверх очищенного окружения) и `timeout_ms`
+  в пределах срока вызова. Поля результата: `exit_code` (−1 при сигнале или
+  локальном таймауте), `stdout`, `stderr`, `stdout_truncated`, `stderr_truncated`,
+  `timed_out`, `duration_ms`. Ненулевой выход — результат; неверный ввод, отказ,
+  ошибка запуска или отмена хостом — ошибка без данных процесса. Ввод и суммарно
+  оба потока вывода ограничены каждый лимитом результата, лишние байты читаются
+  без накопления. Отмена завершает группу процессов на Linux. `we.exec.run`
+  сохраняет прежний строковый контракт. `we.time.unix_ms()` — время Unix,
+  `monotonic_ms()` — интервал от создания VM, `sleep_ms(n)` — отменяемая пауза;
+  длительности — целые неотрицательные миллисекунды. Проверка: `AC-EXT-07`.
+- `REQ-EXT-056 (MUST)` Lua: `we.logger.flood/trace/debug/info/warn/error(message, fields?)`
+  передаёт структурную запись хосту только при `permissions.log: true`.
+  Сообщение — строка до 4096 байт; `fields` — плоская таблица до 32 полей
+  (строки до 1024 байт, конечные числа, логические значения), ключ
+  `[A-Za-z_][A-Za-z0-9_.-]{0,63}`. Нарушение или отсутствие права — ошибка
+  Lua. Хост добавляет `extension`, `runtime`, `session_id`, префиксует поля
+  расширения `ext.`, удаляет чувствительные имена, маскирует сообщение и
+  строки встроенным redaction и заменяет управляющие символы; сбой записи
+  не прерывает расширение. Установленное расширение пишет лениво в
+  `<agentDir>/logs/ext/<name>.log` (0700/0600, без симлинков); неоднозначные
+  имена и внешние копии файл установленного пакета не используют; `ext test`
+  и `luatest` журнал не создают. Необязательный `~/.we/logger.yaml` (JSON
+  `logger.json`) задаёт `core.stderr`, `core.file`, общую `rotation`
+  (`max-size-mb`/`max-age-days`/`max-backups`/`max-total-mb`, по умолчанию
+  10 МБ/10 дней/5 архивов и общий предел `~/.we/logs` 100 МБ),
+  `extensions.defaults` и `extensions.overrides`. Приоритет: встроенные
+  значения → подсказки манифеста `logger` (`level` только `info`/`warn`/`error`,
+  `format` `logfmt`/`json`) → `defaults` → `overrides`; только пользователь
+  включает `debug`/`trace`/`flood`, меняет ротацию и отключает вывод.
+  Прежние `we.log`/`log`/`print` остаются буфером памяти. Проверка: `AC-EXT-08`.
+- `REQ-EXT-057 (MUST)` Lua: перед каждым вызовом (инструмент, команда, флаг,
+  рендерер, событие, `tool_call_before`, `request_append`) хост обновляет
+  `ctx.session_id` и `ctx.workdir`; без сессии `session_id` пуст, изменение
+  таблицы из Lua хост не меняет. `we.storage.delete(key)` возвращает признак
+  удаления; `we.storage.list(prefix?)` — отсортированный массив ключей;
+  `we.storage.namespace(name)` даёт таблицу `get/set/delete/list` с префиксом
+  `name .. ":"`, имя `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`; `list` пространства
+  имён возвращает имена без префикса. Пустой ключ и ошибка хоста — ошибка Lua;
+  файл `~/.we/ext-state/<name>.json` (0600), запись атомарна, ошибка
+  сохранения при удалении откатывается. Проверка: `AC-EXT-09`.
+- `REQ-EXT-058 (MUST)` Lua: `we.session.state.get/set/delete/list` при
+  `permissions.session-state: true` хранят branch-aware состояние в
+  `custom`-записях `ext-state:<extension>:<key>` с полем `index` (число
+  сообщений при записи) и tombstone `deleted`. Ключ — непустая строка до
+  128 байт без управляющих символов, значение — JSON до 64 КиБ; нарушение или
+  отсутствие права — ошибка Lua. `ForkPrefix(keep)` сохраняет записи с
+  `index <= keep` и legacy `index == 0`, поэтому ветвь видит состояние на
+  точке fork и откат удаления. Без активной сессии/моста — ошибка
+  `session state unavailable`. Проверка: `AC-EXT-10`.
+- `REQ-EXT-059 (MUST)` Ядро после каждого ответа провайдера с `EventUsage`
+  отправляет расширениям событие `usage` с `session_id`, `model` и
+  накопительным `usage` (`input_tokens`, `output_tokens`, `total_tokens`,
+  `request_bytes`, `response_bytes`, `duration_ms`, `energy_kwh`, `cost`,
+  `cost_known`, `currency`); подписка — `on`/`event` или хук `usage`.
+  `we.ui.clearWidget(position?)` очищает виджет `above`/`below` (по умолчанию
+  `below`); без UI — ошибка `ui unavailable`. Проверка: `AC-EXT-11`.
+- `REQ-EXT-060 (MUST)` Lua `we.net.request`: статический `permissions.net`
+  проверяется первым; при `permissions.net-ask: true` (boolean) неизвестный
+  хост передаётся хосту `NetRequestUnlisted`, который запрашивает
+  подтверждение через UI (`Allow extension "<name>" to access
+  <scheme>://<host>?`). Согласие запоминается в памяти процесса для пары
+  расширение+хост; отказ, ошибка подтверждения или отсутствие UI — отказ без
+  запроса. Подтверждённый запрос проходит offline/proxy/redaction/лимиты/
+  редиректы; wildcard в `net` запрещён; на диск allowlist не пишется.
+  Проверка: `AC-EXT-12`.
+- `REQ-EXT-062 (MUST)` Lua: `we.db.open(name)` и `we.db.list()` требуют
+  `permissions.db: true` (boolean). Базовый каталог —
+  `<agentDir>/ext-db/<имя-расширения>/` (0700, файлы 0600); имя базы —
+  `[a-z0-9][a-z0-9_-]{0,31}`, файл `<name>.sqlite`; симлинки, выход из
+  каталога, `ATTACH`/`DETACH`, `VACUUM`/`VACUUM INTO`, произвольные
+  `PRAGMA`, `load_extension` и несколько операторов в одном вызове
+  запрещены (authorizer + проверка одного оператора). Handle:
+  `exec(sql, params?)` → `{changes, last_insert_id}`,
+  `query(sql, params?, max_rows?)` (по умолчанию 500, 1..5000 строк,
+  результат ≤4 МиБ), `transaction(fn)` (`BEGIN IMMEDIATE`, `COMMIT`/
+  `ROLLBACK`, tx с `exec`/`query`/`user_version`/`set_user_version`),
+  `user_version()`/`set_user_version(n)` (0..2^31−1), `close()`.
+  Параметры — плотный массив скаляров (до 128); значения: NULL —
+  отсутствующее поле, целые вне ±(2^53−1) — десятичная строка, real —
+  number, text/BLOB — строка Lua. `permissions.limits.db-max-mb` (целое
+  1..256, по умолчанию 32) ограничивает каталог экземпляра
+  (`max_page_count` + проверка размера файлов `*.sqlite*`); до 4 открытых
+  баз на расширение; отмена/таймаут — ошибка без порчи данных. Без права —
+  ошибка `permission denied: db.*`. Проверка: `AC-EXT-14`.
+- `REQ-EXT-061 (MUST)` Lua `we.model.list()/current()/select(ref)` требуют
+  `permissions.model: true`. `list()` возвращает несекретные метаданные
+  моделей (`ref`, `provider`, `model`, `name`, `api`, `context_window`,
+  `max_tokens`, `thinking`, `tools`, `input`, `default`); `current()` —
+  текущий ref; `select(ref)` проверяет ref через конфигурацию, переключает
+  активную модель TUI для следующих ходов, обновляет `Session.Header.Model`,
+  отправляет `model_select` (`model`, `provider`, `source: "extension"`) и
+  возвращает `true`. Вне интерактивного TUI `select` — ошибка
+  `model.select: unavailable outside interactive TUI`; пустой ref, неизвестная
+  модель и ошибка конфигурации — ошибка Lua. Проверка: `AC-EXT-13`.
+- `REQ-EXT-063 (MUST)` Lua API conformance: фикстура `extensions/conformance`
+  (runtime `lua`, явные права без wildcard) вызывает ctx, storage/namespace,
+  session.state, fs, settings, db, ui, logger, secrets, config, net, exec,
+  model и события; Go-тест `TestLuaAPIConformance` устанавливает её как
+  `~/.we/ext/conformance` и сверяет результат с контрактом хоста, включая
+  маскирование лога и файл `output.txt`; `luatest` проверяет регистрацию и
+  события; `make lua-check` включает фикстуру. Проверка: `AC-EXT-15`.
+- `REQ-EXT-064 (MUST)` Lua `we.http.serve(opts)` требует `permissions.listen`:
+  `true` — только loopback-хосты и порт 0..65535; список `host:port` — точное
+  совпадение (порт 0 разрешает только эфемерный порт), non-loopback только
+  явным списком; wildcard запрещён, `we ext lint` проверяет адреса. Маршруты
+  `"METHOD /path"` (GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS/ANY), до 64, точный
+  путь; неизвестный путь — 404, другое method — 405 + `Allow`. `token`
+  требует `Authorization: Bearer` (constant-time, 401 до Lua); `tls`
+  (PEM cert/key) — TLS 1.2+. Запрос в Lua: `{method, path, query, headers,
+  body}`; ответ `{status?, headers?, body?}` (100..599, ≤32 заголовков без
+  CR/LF); ошибка обработчика — 500 `internal error` без деталей. Лимиты:
+  тело запроса/ответа 1 МиБ (413), заголовки 64 КиБ, таймауты чтения/записи
+  10 с и таймаут вызова Lua; `stop()` и `Shutdown`/`Close` останавливают
+  серверы (graceful до 2 с). Проверка: `AC-EXT-16`.
+- `REQ-EXT-065 (MUST)` Lua `we.net.request` принимает опции
+  `timeout_ms` (целое > 0, меньший из запрошенного и таймаута вызова),
+  `max_bytes` (целое 1..1294576, лимит чтения тела ответа; превышение —
+  `truncated = true`), `encoding` (`text` по умолчанию или `base64`: тело
+  ответа — base64 сырых байтов без redaction), `body_base64` (двоичное тело,
+  взаимоисключимо с `body`) и `follow_redirects` (boolean, по умолчанию true;
+  false возвращает 3xx без перехода). Неверные значения отклоняются до
+  запроса; права `permissions.net`/`net-ask`, offline, proxy, redaction и
+  same-host редиректы сохраняются. Проверка: `AC-EXT-17`.
+- `REQ-EXT-066 (MUST)` Lua WebSocket: `we.ws.connect(url, opts?)` для `ws`/
+  `wss` проверяет `permissions.net`/`net-ask`, поддерживает `headers`,
+  `subprotocols` (≤16), `timeout_ms`, `max_bytes` (1..1 МиБ, по умолчанию
+  1 МиБ), `tls` (`insecure`, `server_name`, `ca`, `cert`, `key`; только
+  `wss`), proxy/offline; объект соединения — `send(data, {binary?})`,
+  `receive({timeout_ms?})` → `{type, data}`, `close(code?, reason?)`
+  (best-effort; коды 1000..1003/1007..1014/3000..4999, reason ≤123 байт),
+  `subprotocol()`. `we.http.serve` принимает `ws = {["/path"]=fn}` (≤64,
+  конфликт с HTTP-путём запрещён): `fn(event, conn, payload)` события
+  `open` (поля запроса), `message` (`{type, data}`), `close` (`{code,
+  reason}`); `conn` — `send`/`close`/`subprotocol`, `receive` недоступна;
+  ошибка обработчика закрывает с 1011, `stop`/`Shutdown`/`Close` закрывают
+  соединения. Каждый HTTP/WS запрос получает `X-Request-ID` (`req-<hex>`),
+  `req.request_id`/`req.route` и `ctx.request_id`/`ctx.route`; `we.logger.*`
+  добавляет доверенные `request_id`/`route` (internal `_we_*` перезаписываются);
+  журналы расширения буферизуются в очереди 256 записей с non-blocking
+  отбрасыванием и докачкой при выгрузке до 2 с. Проверка: `AC-EXT-18`.
+- `REQ-EXT-067 (MUST)` WebSocket Lua: сервер `we.http.serve` принимает
+  `ws_subprotocols` (≤16 токенов: непустые, ≤64 байт, ASCII 0x21..0x7e, без
+  пробелов/запятых/управляющих) и `ws_compression` (`off` по умолчанию,
+  `context`, `no-context`); клиент `we.ws.connect` принимает
+  `compression` (`off`/`context`/`no-context`). Выбранный subprotocol
+  возвращает `conn:subprotocol()`; неверные значения отклоняются до
+  `listen`/dial; лимит сообщения 1 МиБ действует для сжатых сообщений.
+  Проверка: `AC-EXT-19`.
+- `REQ-EXT-068 (MUST)` Lua `we.providers.register(spec)`/`remove(name)`
+  (только `permissions.providers: true`) регистрируют/удаляют провайдера в
+  памяти процесса по правилам `provides.providers` (строгая проверка,
+  конфликт с настроенным провайдером и чужим владельцем запрещён,
+  повторная регистрация тем же расширением заменяет); `we.model.list()` и
+  `we.model.complete(...)` видят динамических провайдеров. `we.auth.set/
+  status/delete` доступны только для провайдеров из allowlist
+  `permissions.auth` (boolean не ограничивает список? нет: только имена из
+  списка/строки); `type` — `oauth`|`api_key`, `secret` — непустая строка
+  ≤8192 байт без управляющих символов; запись в `auth.yaml` (0600) через
+  штатное хранилище, `status` возвращает только `provider`/`stored`/`type`
+  без секрета; ошибки не раскрывают секреты. Проверка: `AC-EXT-20`.
+- `REQ-EXT-069 (MUST)` Lua `we.oauth.device_start(opts)` и
+  `we.oauth.token(opts)`: требуют `permissions.auth` для провайдера и
+  `permissions.net` (или `permissions.net-ask: true` с подтверждением хоста в UI по общему allowlist процесса) для http(s)-хоста endpoint; device_start POST-ит
+  `client_id`/`scope` и возвращает whitelisted `device_code`, `user_code`,
+  `verification_uri`, `verification_uri_complete`, `expires_in`, `interval`;
+  token поддерживает grant `refresh_token`,
+  `urn:ietf:params:oauth:grant-type:device_code`, `authorization_code`,
+  `client_credentials` и возвращает whitelisted `access_token`, `token_type`,
+  `scope`, `refresh_token`, `id_token`, `expires_in`. OAuth-ошибка HTTP
+  возвращается таблицей `{error=code}`; тело/секреты не попадают в ошибки;
+  лимит ответа 64 КиБ, offline/proxy/same-host редиректы и redaction ошибок
+  сохранены. Проверка: `AC-EXT-21`.
+- `REQ-EXT-070 (MUST)` Lua `we.oauth.authorize_start(opts)`/`authorize_poll
+  (handle)`/`authorize_cancel(handle)`: проверяют `permissions.auth` и
+  `permissions.net` (или `net-ask`) для metadata/authorization/token/registration endpoint;
+  поддерживают явные endpoint или `metadata_url`/`issuer` и динамическую
+  регистрацию клиента; поднимают loopback callback `127.0.0.1:0|callback_port`
+  с проверкой `state` constant-time и PKCE S256; открывают URL через opener
+  (`opened=false` при ошибке); flow неблокирующий, таймаут 100..900000 мс
+  (по умолчанию 300000), очистка по таймауту/отмене/завершении;
+  `authorize_poll` возвращает `{pending=true}`, `{error=code}` или
+  whitelisted токен (обмен `authorization_code` с `code_verifier`);
+  секреты не попадают в ошибки/логи. Проверка: `AC-EXT-22`.
+- REQ-EXT-052 (MUST) В Lua `permissions.limits.timeout-seconds` задаёт
+  положительное целое число секунд, представимое в `time.Duration`.
+  Некорректное значение отклоняется при проверке и запуске. Без параметра
+  действует лимит хоста, с параметром — меньший из двух (`ctx.timeout_ms`).
+  Более ранняя отмена или срок вызывающего контекста сохраняется, в том числе
+  при обращениях к сети, модели, субагенту и запуске процесса. AC-EXT-04.
+
 ### 5.10. Версионирование API
 
 `api_version: "1"` — совместимые расширения; несовместимые изменения —
 `api_version: "2"` и/или поле `min_we_version`; ядро отклоняет
 неподдерживаемые версии с понятной диагностикой.
+
+### 5.11. Системный промпт (`REQ-PRM-001`, ADR-0055)
+
+Системный промпт собирается ядром из секций в фиксированном порядке:
+
+1. преамбула (роль, правило «читать перед правкой», краткий итог);
+2. `# Tools` — короткие правила работы с инструментами по фактическому
+   набору реестра; пустой набор — секции нет; схемы инструментов не
+   дублируются (единственный источник — поле `tools` запроса);
+3. `# Project instructions` — содержимое `AGENTS.md`/`CLAUDE.md` от
+   рабочего каталога вверх (`--no-context-files` отключает);
+4. дополнение `--append-system-prompt` (если задано);
+5. `# Skills` — каталог `<available_skills>` (`REQ-SKILL-001`, §5.5) при
+   наличии инструмента `read`; в каталоге — `name`, `description`,
+   `location` и указание загрузить файл чтением и разрешать относительные
+   пути от каталога скила;
+6. `# Model` — одна строка `You are powered by the model <name> (id: <id>,
+   provider: <provider>).`; пропущенные части опускаются, нет модели —
+   секции нет;
+7. `# Environment` — `Working directory: <абсолютный путь>`,
+   `Platform: <GOOS>`, `Date: <YYYY-MM-DD>`; дополнительно только для
+   main-сессии графического TUI при доступном протоколе
+   inline-изображений — одна короткая подсказка о показе изображений с
+   точным перечнем форматов терминала (SPEC-T §5.12б); при недоступном
+   протоколе подсказки нет и системный промпт изображениями не
+   дополняется. В main-сессии TUI (в обоих режимах — fullscreen и
+   regular) добавляется также одна короткая подсказка о терминальном
+   рендеринге Mermaid-диаграмм в fenced-блоках `mermaid` (только когда
+   `markdown.mermaid` не `off`; при `off` подсказки нет); Markdown и
+   LaTeX-математика в подсказке не упоминаются — модели выводят их без
+   неё (протокол 0091); вне TUI подсказки нет, при `--system-prompt` она
+   заменяется вместе со встроенным блоком;
+8. `# Redaction` — контракт placeholder-ов при включённом маскировании
+   (`REQ-SEC-047`).
+
+Инварианты:
+
+- разметка — markdown-заголовки разделов и XML-подобные теги только для
+  перечислимых/внешних блоков (`<available_skills>`, `<skill>`, `<name>`,
+  `<description>`, `<location>`) с экранированием `&`, `<`, `>`, `"`;
+- значения, вставляемые в промпт (имя/id модели, провайдер, рабочий
+  каталог), нормализуются к одной строке без управляющих символов и не
+  могут внедрить новую секцию;
+- секции идут от стабильных к изменчивым (`# Model` и `# Environment` — в
+  конце); абсолютные пути установки и время в стабильные секции не
+  попадают;
+- время для `# Environment` инъектируется (`Options.Now`, nil →
+  `time.Now`), поэтому `--preview-request` и тесты детерминированы;
+- `--system-prompt` заменяет встроенный блок (пп. 1–3, 6–7), сохраняя
+  `--append-system-prompt`, `# Skills` и `# Redaction`;
+- тот же состав и порядок — во всех режимах (`we run` text/json/rpc,
+  `we tui`, субагенты) и в `--preview-request`, кроме подсказок
+  `# Environment`: подсказка о графике доступна только main-сессии TUI
+  (включая `/preview-request`) и только при доступном протоколе
+  inline-изображений; при недоступном протоколе и вне TUI подсказка
+  отсутствует, промпт не дополняется; подсказка о рендеринге
+  Mermaid-диаграмм (`markdown.mermaid` не `off`) доступна только
+  main-сессии TUI (включая `/preview-request`) в обоих режимах
+  (fullscreen и regular), вне TUI её нет; обе подсказки заменяются при
+  `--system-prompt`.
+
+Подробное обоснование и сравнение с аналогами (pi, opencode, codewhale) —
+ADR-0055 (`doc/ai/adr/0055-system-prompt.md`); подсказка о рендеринге Mermaid —
+ADR-0077 (`doc/ai/adr/0077-render-hint-system-prompt.md`), доказательная база —
+протокол `0091`.
 
 ## 6. Провайдеры LLM
 
@@ -715,7 +1074,7 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   `/models energy`; калибровка — `we models calibrate`/
   `/models calibrate` (`REQ-CFG-013/014`); учитываются в
   `usage`/футере (`REQ-LLM-012/014`, `REQ-CFG-011`); при отсутствии тарифа
-  поле `cost:` в футере не выводится, в JSON/RPC `cost_known=false`.
+  поле стоимости в футере не выводится, в JSON/RPC `cost_known=false`.
 - Идентификатор модели: `provider/model[:thinking]`; список/фильтр через
   `we models list [search]`/`--list-models`; `--provider`
   ограничивает поиск.

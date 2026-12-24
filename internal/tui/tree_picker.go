@@ -82,6 +82,7 @@ func (s *session) toggleTreeLabel(index int) {
 	if s.sess != nil {
 		_ = s.sess.SetLabel(index, label)
 		if s.store != nil {
+			s.applyPendingSessionID()
 			_ = s.store.Save(context.Background(), s.sess)
 		}
 	}
@@ -347,7 +348,7 @@ func (s *session) treeEntriesFiltered(filter string) ([]int, []string, error) {
 		if include && s.treeFold && hasTools {
 			include = false
 		}
-		preview := messageTreePreview(m)
+		preview := s.unmaskForDisplay(messageTreePreview(m))
 		if include && query != "" {
 			hay := strings.ToLower(fmt.Sprintf("%d %s %s", idx, m.Role, preview))
 			include = strings.Contains(hay, query)

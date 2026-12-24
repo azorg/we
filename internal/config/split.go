@@ -18,6 +18,7 @@ var modelKeys = []string{"provider", "model", "base-url", "default-model", "defa
 // have been moved to models.yaml/models.json, preserving YAML comments and
 // unknown keys.
 func stripModelKeys(path string) error {
+	// #nosec G304 -- split config file path under the fixed agent config directory
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -130,6 +131,7 @@ func removeKeyPaths(path string, paths ...string) error {
 		return err
 	}
 	path = resolved
+	// #nosec G304 -- split config file path under the fixed agent config directory
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -209,6 +211,7 @@ func removeKeyPathParts(path string, parts ...string) error {
 		return err
 	}
 	path = resolved
+	// #nosec G304 -- split config file path under the fixed agent config directory
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -396,6 +399,7 @@ func removeModelBoolFlags(path string, cfg Config) error {
 	if !clear {
 		return nil
 	}
+	// #nosec G304 -- split config file path under the fixed agent config directory
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {

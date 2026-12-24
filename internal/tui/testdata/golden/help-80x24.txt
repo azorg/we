@@ -1,11 +1,11 @@
  Commands:
-   Models/settings: /model /thinking /scoped-models /config /models /keys /mcp
- /permissions /trust /auth /redaction
+   Models/settings: /model /thinking /scoped-models /ext /config /models /keys
+ /mcp /permissions /trust /auth /redaction
    Privacy: /preview-request
    Web: /web
    Sessions: /new /session /name /resume /fork /clone /export /import
    Context: /compact /tree /reload /copy /changelog
-   General: /help /debug /search /ls /pwd /quit /exit
+   General: /handbook /help /debug /search /cd /ls /pwd /quit /exit
 
  Custom commands: none discovered (check ~/.we/skills, ~/.we/prompts, .we/)
 
@@ -20,6 +20,6 @@
 ────────────────────────────────────────────────────────────────────────────────
 
 ────────────────────────────────────────────────────────────────────────────────
-dir:/tmp/we-golden-ws  git:-  model:m  ctx:0.0%/128K
-sess:memory  RXtok:0  TXtok:0  mode:chat  think:  rules:0
+/tmp/we-golden-ws m 0.0%/128K
+sess:memory ↑0 ↓0 chat think: perm:0
 cursor=21,1

@@ -263,10 +263,10 @@ func Test_ParseDirectivesAndModeAliases(t *testing.T) {
 		}
 	}
 	dir, ok := ParseDirective("read-all")
-	if !ok || dir.Name != DirectiveReadAll || dir.Resource != DirectiveResource || len(dir.Tools) != 5 {
+	if !ok || dir.Name != DirectiveReadAll || dir.Resource != DirectiveResource || len(dir.Tools) != 6 {
 		t.Fatalf("read-all directive = %+v ok=%v", dir, ok)
 	}
-	for _, tool := range []string{"read", "grep", "find", "ls", "idx"} {
+	for _, tool := range []string{"read", "grep", "find", "ls", "idx", "handbook"} {
 		found := false
 		for _, got := range dir.Tools {
 			if got == tool {
@@ -278,7 +278,7 @@ func Test_ParseDirectivesAndModeAliases(t *testing.T) {
 		}
 	}
 	allDir, ok := ParseDirective("all")
-	if !ok || allDir.Name != DirectiveAll || allDir.Resource != DirectiveResource || len(allDir.Tools) != 8 {
+	if !ok || allDir.Name != DirectiveAll || allDir.Resource != DirectiveResource || len(allDir.Tools) != 9 {
 		t.Fatalf("all directive = %+v ok=%v", allDir, ok)
 	}
 	if _, ok := ParseDirective("bogus"); ok {
@@ -294,7 +294,7 @@ func Test_ServiceGrantRevokeDirectives(t *testing.T) {
 		t.Fatal(err)
 	}
 	rules, err := svc.GrantDirective(Project, "read-all", "", Allow)
-	if err != nil || len(rules) != 5 {
+	if err != nil || len(rules) != 6 {
 		t.Fatalf("GrantDirective read-all = %d rules err=%v", len(rules), err)
 	}
 	for _, rule := range rules {
@@ -302,7 +302,7 @@ func Test_ServiceGrantRevokeDirectives(t *testing.T) {
 			t.Errorf("read-all rule = %+v", rule)
 		}
 	}
-	for _, tool := range []string{"read", "grep", "find", "ls", "idx"} {
+	for _, tool := range []string{"read", "grep", "find", "ls", "idx", "handbook"} {
 		if eff, _, matched := svc.Decide(tool, "src/nested/file.txt"); !matched || eff != Allow {
 			t.Errorf("%s subtree decide = %q matched=%v", tool, eff, matched)
 		}
@@ -323,7 +323,7 @@ func Test_ServiceGrantRevokeDirectives(t *testing.T) {
 	}
 	// Custom resource restricts the expanded rules.
 	custom, err := svc2.GrantDirective(Session, "read-all", "src/**", Allow)
-	if err != nil || len(custom) != 5 || custom[0].Resource != "src/**" {
+	if err != nil || len(custom) != 6 || custom[0].Resource != "src/**" {
 		t.Fatalf("custom read-all = %+v err=%v", custom, err)
 	}
 	// Deny directive wins over allow rules and covers all built-in tools.
@@ -335,8 +335,8 @@ func Test_ServiceGrantRevokeDirectives(t *testing.T) {
 	}
 	// Revoke all removes project read-all and deny-all directive rules.
 	removed, err := svc2.RevokeDirective(Project, "all", "")
-	if err != nil || removed != 13 {
-		t.Errorf("RevokeDirective project all = %d err=%v, want 13", removed, err)
+	if err != nil || removed != 15 {
+		t.Errorf("RevokeDirective project all = %d err=%v, want 15", removed, err)
 	}
 	if _, _, matched := svc2.Decide("find", "deep/dir"); matched {
 		t.Errorf("revoked read-all still matches")
@@ -352,7 +352,7 @@ func Test_ServiceGrantRevokeDirectives(t *testing.T) {
 		t.Errorf("user all write decide = %q matched=%v", eff, matched)
 	}
 	removed, err = svc2.RevokeDirective(User, "all", "")
-	if err != nil || removed != 8 {
+	if err != nil || removed != 9 {
 		t.Errorf("RevokeDirective user all = %d err=%v", removed, err)
 	}
 	if _, _, matched := svc2.Decide("bash", "echo hi"); matched {
@@ -363,6 +363,66 @@ func Test_ServiceGrantRevokeDirectives(t *testing.T) {
 	}
 	if _, err := svc2.RevokeDirective(Project, "bogus", ""); err == nil {
 		t.Errorf("unknown directive revoke accepted")
+	}
+}
+
+func Test_ServiceSetWorkspace(t *testing.T) {
+	dir := t.TempDir()
+	base := t.TempDir()
+	ws1 := filepath.Join(base, "one")
+	ws2 := filepath.Join(base, "two")
+	if err := os.MkdirAll(ws1, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(ws2, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	svc, err := NewService(dir, ws1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Grant(Project, "bash", "pwd", Allow); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, matched := svc.Decide("bash", "pwd"); !matched {
+		t.Fatal("rule for first workspace did not match")
+	}
+	if err := svc.SetWorkspace(ws2); err != nil {
+		t.Fatalf("SetWorkspace: %v", err)
+	}
+	if svc.Workspace != ws2 {
+		t.Fatalf("Workspace = %q, want %q", svc.Workspace, ws2)
+	}
+	if _, _, matched := svc.Decide("bash", "pwd"); matched {
+		t.Fatal("first workspace rule matched after workspace switch")
+	}
+	if _, err := svc.Grant(Project, "read", "README.md", Allow); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := svc.List()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 || entries[0].Tool != "read" {
+		t.Fatalf("entries after switch = %+v", entries)
+	}
+	// Persistent project scope is keyed by the new canonical workspace.
+	ws3 := filepath.Join(base, "three")
+	if err := os.MkdirAll(ws3, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(base, "three-link")
+	if err := os.Symlink(ws3, link); err == nil {
+		if err := svc.SetWorkspace(link); err != nil {
+			t.Fatalf("SetWorkspace symlink: %v", err)
+		}
+		if svc.Workspace != ws3 {
+			t.Fatalf("symlink workspace = %q, want %q", svc.Workspace, ws3)
+		}
+	}
+	var nilSvc *Service
+	if err := nilSvc.SetWorkspace(ws1); err == nil {
+		t.Fatal("nil service SetWorkspace accepted")
 	}
 }
 

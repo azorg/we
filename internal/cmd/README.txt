@@ -60,6 +60,9 @@ const (
 	DefaultExtensionMaxResponseBytes = 1 << 20
 	// DefaultExtensionEventQueue bounds queued events.emit deliveries.
 	DefaultExtensionEventQueue = 64
+	// DefaultExtensionLogRate and DefaultExtensionLogBurst bound we.logger records.
+	DefaultExtensionLogRate  = 100
+	DefaultExtensionLogBurst = 200
 	// DefaultInputFileLimit bounds an explicit text attachment read.
 	DefaultInputFileLimit = 256 * 1024
 	// DefaultRPCScannerInitialBytes and DefaultRPCScannerMaxBytes bound RPC lines.
@@ -83,6 +86,10 @@ const O_NOFOLLOW = syscall.O_NOFOLLOW
 
 
 FUNCTIONS
+
+func HandbookCLIHelp() []handbook.CLIHelp
+    HandbookCLIHelp returns the CLI help metadata sorted by command name for the
+    embedded handbook reference generator.
 
 func Main(args []string, streams IO) int
     Main runs the we command dispatcher and returns a process exit code.

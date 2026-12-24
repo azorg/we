@@ -153,6 +153,11 @@ func (h *SplitHistory) Command() *History
 func (h *SplitHistory) Next() (string, bool)
     Next returns the next entry of the stream being browsed, if any.
 
+func (h *SplitHistory) NextFor(current string) (string, bool)
+    NextFor returns the next entry of the stream selected by current, resetting
+    browsing in the other stream so a slash line never advances prompt history
+    and a prompt line never advances command history.
+
 func (h *SplitHistory) Prev(current string) (string, bool)
     Prev returns the previous entry of the stream selected by current.
 

@@ -1,0 +1,162 @@
+---
+id: reference-api
+title: Референс API расширений
+summary: Однострочные сигнатуры API Lua, Go/Python-моста, событий и MCP
+tags: [api, lua, go, python, mcp, расширения, reference]
+---
+
+# Референс API расширений
+
+Однострочные сигнатуры с кратким описанием; полные параметры и примеры — в теме `extensions-guide` и полном руководстве `extensions`.
+
+## Lua API (основное)
+
+- `registerTool{name, description, schema, handler}` — зарегистрировать инструмент расширения (tools)
+- `registerCommand{name, description, handler}` — зарегистрировать команду /<name>
+- `registerShortcut{key, name, handler}` — зарегистрировать горячую клавишу
+- `registerFlag{name, description, handler}` — зарегистрировать длинную опцию
+- `registerProvider{name, ...}` — зарегистрировать провайдера (permissions.providers)
+- `registerRenderer{kind, ...} / registerMessageRenderer / registerEntryRenderer / registerToolRenderer` — пользовательский рендерер UI
+- `on(event, handler)` — подписаться на событие/хук (message_end, turn_end, tool_call, tool_call_before, agent_settled, subagent_start, subagent_end, session_before_compact, ...)
+- `we.permission(name)` — проверить право из манифеста
+- `we.config.get(key) / set(key, value) / schema()` — чтение/запись настроек we по схеме
+- `we.net.request(url|opts) / net.request(opts)` — HTTP(S)-запрос (permissions.net / net-ask)
+- `we.http.serve(opts) -> url(), port(), stop()` — HTTP(S)/WebSocket-сервер (permissions.listen)
+- `we.ws.connect(url, opts) -> send, receive, close, subprotocol` — WebSocket-клиент
+- `we.db.open(name) / we.db.list(); handle: exec, query, transaction, user_version, set_user_version, close` — SQLite в изолированном каталоге (permissions.db)
+- `we.model.complete(messages, opts) / list() / current() / select(ref)` — вызов модели (permissions.model)
+- `we.providers.register(spec) / remove(name)` — динамические провайдеры в памяти
+- `we.auth.set(provider, type, secret) / status(provider) / delete(provider)` — учётные данные провайдеров (permissions.auth)
+- `we.oauth.device_start / token / refresh; authorize_start / poll / cancel` — OAuth device-flow и браузерный PKCE
+- `we.agent.spawn(role, prompt, opts)` — запустить субагента по роли (permissions.agent)
+- `we.session.messages() / we.session.state.get|set|delete|list(key)` — сообщения сессии и состояние ветви сессии
+- `we.storage.get|set|delete|list|namespace` — хранилище расширения ~/.we/ext-state/<name>.json (0600)
+- `we.settings.get(key)` — значение параметра расширения из манифеста config
+- `we.fs.read(path) / write(path, content) / list(path)` — файловые операции в workspace (permissions.fs)
+- `we.exec.capture(command, argv, opts) / we.exec.run(command, args)` — запуск команды без оболочки (permissions.exec)
+- `we.secrets.get(name)` — значение окружения по allowlist (permissions.secrets)
+- `we.time.unix_ms() / monotonic_ms() / sleep_ms(n)` — время и пауза
+- `we.log(...) / we.logger.{flood,trace,debug,info,warn,error}(message, fields)` — журналирование расширения (permissions.log)
+- `we.events.emit(name, payload)` — отправить внутреннее событие
+- `we.ui.notify / setStatus / setWidget / clearWidget / setHeader / setFooter / setWorkingMessage / setWorkingIndicator / setHiddenThinkingLabel / select / confirm / input / editor` — UI-мост TUI: уведомления, виджеты, диалоги
+- `we.ui.custom / removeCustom` — пользовательский оверлей UI
+- `json.encode(value) / json.decode(text)` — JSON-помощники
+- `ctx.session_id / ctx.workdir / ctx.timeout_ms / ctx.request_id / ctx.route` — контекст вызова (только чтение)
+
+## Извлечённые символы Lua
+
+- `ctx` — функция/поле Lua API (подробнее — `extensions`)
+- `json` — функция/поле Lua API (подробнее — `extensions`)
+- `log` — функция/поле Lua API (подробнее — `extensions`)
+- `on` — функция/поле Lua API (подробнее — `extensions`)
+- `print` — функция/поле Lua API (подробнее — `extensions`)
+- `registerCommand` — функция/поле Lua API (подробнее — `extensions`)
+- `registerEntryRenderer` — функция/поле Lua API (подробнее — `extensions`)
+- `registerFlag` — функция/поле Lua API (подробнее — `extensions`)
+- `registerMessageRenderer` — функция/поле Lua API (подробнее — `extensions`)
+- `registerProvider` — функция/поле Lua API (подробнее — `extensions`)
+- `registerRenderer` — функция/поле Lua API (подробнее — `extensions`)
+- `registerShortcut` — функция/поле Lua API (подробнее — `extensions`)
+- `registerTool` — функция/поле Lua API (подробнее — `extensions`)
+- `registerToolRenderer` — функция/поле Lua API (подробнее — `extensions`)
+- `we` — функция/поле Lua API (подробнее — `extensions`)
+- `we.agent` — функция/поле Lua API (подробнее — `extensions`)
+- `we.agent.spawn` — функция/поле Lua API (подробнее — `extensions`)
+- `we.auth` — функция/поле Lua API (подробнее — `extensions`)
+- `we.auth.delete` — функция/поле Lua API (подробнее — `extensions`)
+- `we.auth.set` — функция/поле Lua API (подробнее — `extensions`)
+- `we.auth.status` — функция/поле Lua API (подробнее — `extensions`)
+- `we.config` — функция/поле Lua API (подробнее — `extensions`)
+- `we.config.get` — функция/поле Lua API (подробнее — `extensions`)
+- `we.config.schema` — функция/поле Lua API (подробнее — `extensions`)
+- `we.config.set` — функция/поле Lua API (подробнее — `extensions`)
+- `we.db` — функция/поле Lua API (подробнее — `extensions`)
+- `we.events` — функция/поле Lua API (подробнее — `extensions`)
+- `we.events.emit` — функция/поле Lua API (подробнее — `extensions`)
+- `we.events.on` — функция/поле Lua API (подробнее — `extensions`)
+- `we.exec` — функция/поле Lua API (подробнее — `extensions`)
+- `we.fs` — функция/поле Lua API (подробнее — `extensions`)
+- `we.fs.list` — функция/поле Lua API (подробнее — `extensions`)
+- `we.fs.read` — функция/поле Lua API (подробнее — `extensions`)
+- `we.fs.write` — функция/поле Lua API (подробнее — `extensions`)
+- `we.http` — функция/поле Lua API (подробнее — `extensions`)
+- `we.http.serve` — функция/поле Lua API (подробнее — `extensions`)
+- `we.json` — функция/поле Lua API (подробнее — `extensions`)
+- `we.json.decode` — функция/поле Lua API (подробнее — `extensions`)
+- `we.json.encode` — функция/поле Lua API (подробнее — `extensions`)
+- `we.log` — функция/поле Lua API (подробнее — `extensions`)
+- `we.logger` — функция/поле Lua API (подробнее — `extensions`)
+- `we.model` — функция/поле Lua API (подробнее — `extensions`)
+- `we.model.complete` — функция/поле Lua API (подробнее — `extensions`)
+- `we.model.current` — функция/поле Lua API (подробнее — `extensions`)
+- `we.model.list` — функция/поле Lua API (подробнее — `extensions`)
+- `we.model.select` — функция/поле Lua API (подробнее — `extensions`)
+- `we.monotonic_ms` — функция/поле Lua API (подробнее — `extensions`)
+- `we.net` — функция/поле Lua API (подробнее — `extensions`)
+- `we.net.request` — функция/поле Lua API (подробнее — `extensions`)
+- `we.oauth` — функция/поле Lua API (подробнее — `extensions`)
+- `we.oauth.authorize_cancel` — функция/поле Lua API (подробнее — `extensions`)
+- `we.oauth.authorize_poll` — функция/поле Lua API (подробнее — `extensions`)
+- `we.oauth.authorize_start` — функция/поле Lua API (подробнее — `extensions`)
+- `we.oauth.device_start` — функция/поле Lua API (подробнее — `extensions`)
+- `we.oauth.token` — функция/поле Lua API (подробнее — `extensions`)
+- `we.permission` — функция/поле Lua API (подробнее — `extensions`)
+- `we.providers` — функция/поле Lua API (подробнее — `extensions`)
+- `we.providers.register` — функция/поле Lua API (подробнее — `extensions`)
+- `we.providers.remove` — функция/поле Lua API (подробнее — `extensions`)
+- `we.secrets` — функция/поле Lua API (подробнее — `extensions`)
+- `we.secrets.get` — функция/поле Lua API (подробнее — `extensions`)
+- `we.session` — функция/поле Lua API (подробнее — `extensions`)
+- `we.session.messages` — функция/поле Lua API (подробнее — `extensions`)
+- `we.session.state.delete` — функция/поле Lua API (подробнее — `extensions`)
+- `we.session.state.get` — функция/поле Lua API (подробнее — `extensions`)
+- `we.session.state.list` — функция/поле Lua API (подробнее — `extensions`)
+- `we.session.state.set` — функция/поле Lua API (подробнее — `extensions`)
+- `we.settings` — функция/поле Lua API (подробнее — `extensions`)
+- `we.sleep_ms` — функция/поле Lua API (подробнее — `extensions`)
+- `we.storage` — функция/поле Lua API (подробнее — `extensions`)
+- `we.storage.delete` — функция/поле Lua API (подробнее — `extensions`)
+- `we.storage.get` — функция/поле Lua API (подробнее — `extensions`)
+- `we.storage.list` — функция/поле Lua API (подробнее — `extensions`)
+- `we.storage.namespace` — функция/поле Lua API (подробнее — `extensions`)
+- `we.storage.set` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.clearWidget` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.confirm` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.custom` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.editor` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.input` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.notify` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.removeCustom` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.select` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.setFooter` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.setHeader` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.setHiddenThinkingLabel` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.setStatus` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.setWidget` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.setWorkingIndicator` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.setWorkingMessage` — функция/поле Lua API (подробнее — `extensions`)
+- `we.unix_ms` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ws` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ws.connect` — функция/поле Lua API (подробнее — `extensions`)
+
+## Мост Go/Python (JSON-RPC)
+
+- `config.get / config.set / config.schema`
+- `net.request`
+- `model.complete`
+- `agent.spawn`
+- `session.messages`
+- `storage.get / storage.set`
+- `events.emit`
+- `permission`
+- `ui.notify / ui.status / ui.widget / ui.header / ui.footer / ui.workingMessage / ui.workingIndicator / ui.hiddenThinkingLabel / ui.select / ui.confirm / ui.input / ui.editor`
+
+## MCP — контракт сервера
+
+- `initialize`
+- `tools/list`
+- `tools/call`
+- `stdio: JSON-RPC 2.0 line-delimited on stdin/stdout`
+- `http: POST /rpc (JSON-RPC 2.0), OAuth login/logout`
+

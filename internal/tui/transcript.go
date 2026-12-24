@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/pkg/diff"
 	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/markdown"
@@ -31,6 +32,8 @@ const (
 	entryTool
 	// entryAssistant is assistant text (intermediate or final).
 	entryAssistant
+	// entryImage is an inline image attachment of a user prompt (D-148).
+	entryImage
 )
 
 // Element roles used by the renderer to derive styles without string prefix
@@ -63,6 +66,10 @@ type transcriptElement struct {
 	// Lines holds pre-rendered lines for user/assistant/service elements.
 	Lines []string
 
+	// Markdown stores the rich message source so transcript rows can be
+	// re-rendered with the current width (math layout width fallback, D-148).
+	Markdown string
+
 	// Roles optionally holds one style role per Line.
 	Roles []string
 
@@ -74,6 +81,9 @@ type transcriptElement struct {
 
 	// Tool stores the tool call snapshot.
 	Tool *toolEntry
+
+	// Image stores the inline image attachment of an entryImage element.
+	Image *transcriptImage
 
 	// Expanded records per-block expansion state.
 	Expanded bool
@@ -389,7 +399,7 @@ func (s *session) flatElementRows() ([]string, []int) {
 func (s *session) liveFlatRows() []string {
 	var out []string
 	for _, seg := range s.liveSegments() {
-		for _, row := range s.segmentViewRows(seg, false) {
+		for _, row := range s.segmentViewRows(seg, false, s.markdownWidth()) {
 			out = append(out, row.text)
 		}
 	}
@@ -464,7 +474,7 @@ func (s *session) sayMarkdown(text string) {
 		}
 	}
 	lines := s.renderMarkdownLines(text, group)
-	el := transcriptElement{Kind: entryAssistant, Group: group, Lines: lines}
+	el := transcriptElement{Kind: entryAssistant, Group: group, Lines: lines, Markdown: text}
 	if group == "intermediate" {
 		el.Intermediate = true
 	}
@@ -473,11 +483,39 @@ func (s *session) sayMarkdown(text string) {
 
 func (s *session) renderMarkdownLines(text, group string) []string {
 	s.separateWelcome()
+	return markdown.Render(text, s.markdownImageStyle(group, s.markdownWidth()))
+}
+
+// markdownWidth returns the conservative display width available to markdown
+// math layouts (two cells reserved for the row prefix and scrollbar).
+func (s *session) markdownWidth() int {
+	if s.viewCols <= 0 {
+		return 0
+	}
+	width := s.viewCols - 2
+	if width < 1 {
+		width = 1
+	}
+	return width
+}
+
+func (s *session) renderMarkdownLinesWidth(text, group string, width int) []string {
+	return markdown.Render(text, s.markdownStyle(group, width))
+}
+
+// markdownStyle builds the transcript markdown style for one chat group at
+// the given available width. The "user" group leaves the base text and
+// background to the transcript row styling.
+func (s *session) markdownStyle(group string, width int) markdown.Style {
 	style := markdown.DefaultStyle(s.colors && s.rawMode)
-	if group == "intermediate" {
+	style.Width = width
+	style.Mermaid = s.cfg.Markdown.Mermaid
+	switch group {
+	case "intermediate":
 		textCode, bg := s.intermediateMessageCodes()
 		style.Text, style.Background = textCode, bg
-	} else {
+	case "user":
+	default:
 		style.Text, style.Background = s.assistantMessageCodes()
 	}
 	style.Heading = firstNonEmpty(s.theme.MDHeading, s.theme.Header)
@@ -495,20 +533,35 @@ func (s *session) renderMarkdownLines(text, group string) []string {
 	style.SyntaxString = firstNonEmpty(s.theme.SyntaxString, style.SyntaxString)
 	style.SyntaxComment = firstNonEmpty(s.theme.SyntaxComment, style.SyntaxComment)
 	style.SyntaxNumber = firstNonEmpty(s.theme.SyntaxNumber, style.SyntaxNumber)
-	style.Hyperlinks = s.colors && s.rawMode
-	return markdown.Render(text, style)
+	style.Hyperlinks = s.colors && s.rawMode && s.cfg.Terminal.Hyperlinks != "false"
+	style.LinkMetadata = s.rawMode && !s.regularMode
+	return style
 }
 
 func (s *session) beginUserGroup(line string) {
 	s.ensureBlankLine()
 	s.appendElement(transcriptElement{
-		Kind:  entryUser,
-		Group: "user",
-		Lines: []string{"You:", "> " + sanitize(line)},
-		Roles: []string{roleLabelUser, rolePlain},
+		Kind:     entryUser,
+		Group:    "user",
+		Lines:    s.userPromptLines(line, s.markdownWidth()),
+		Markdown: line,
+		Roles:    []string{roleLabelUser, rolePlain},
 	})
 	s.chatGroup = "user"
 	s.intermediateOpen = false
+}
+
+// appendUserImages appends one inline image element per image attachment of a
+// user prompt (D-148). Each element renders as Kitty/iTerm2 graphics when the
+// terminal supports inline images and stays an [image <mime>] label otherwise.
+func (s *session) appendUserImages(attachments []llm.ContentBlock) {
+	for _, a := range attachments {
+		if a.Type != "image" || a.MediaType == "" || a.Data == "" {
+			continue
+		}
+		img := annotateTranscriptImage(&transcriptImage{Data: a.Data, MediaType: a.MediaType})
+		s.appendElement(transcriptElement{Kind: entryImage, Group: "user", Image: img})
+	}
 }
 
 func (s *session) ensureIntermediateGroup() {
@@ -563,12 +616,14 @@ func contextWithTimeout2s() (context.Context, context.CancelFunc) {
 
 // viewRow is one logical rendered transcript row before terminal wrapping.
 type viewRow struct {
-	text         string
-	group        string
-	role         string
-	kind         transcriptKind
-	intermediate bool
-	hint         bool
+	text           string
+	group          string
+	role           string
+	kind           transcriptKind
+	intermediate   bool
+	hint           bool
+	image          *transcriptImage
+	remoteImageURL string
 }
 
 // policy helpers
@@ -716,8 +771,14 @@ func (s *session) elementExpanded(el transcriptElement) bool {
 	return false
 }
 
-// elementViewRows produces the logical rows of one element.
+// elementViewRows produces the logical rows of one element; marker rows of
+// pre-rendered markdown images are resolved into inline image rows.
 func (s *session) elementViewRows(el transcriptElement, regular bool) []viewRow {
+	return s.applyMarkdownImageRows(s.elementViewRowsPlain(el, regular))
+}
+
+// elementViewRowsPlain produces the logical rows of one element.
+func (s *session) elementViewRowsPlain(el transcriptElement, regular bool) []viewRow {
 	switch el.Kind {
 	case entryUser:
 		rows := make([]viewRow, 0, len(el.Lines))
@@ -737,6 +798,14 @@ func (s *session) elementViewRows(el transcriptElement, regular bool) []viewRow 
 		return rows
 	case entryThinking:
 		return s.thinkingViewRows(el.Thinking, s.elementExpanded(el), s.effectiveThinkingMode(), regular)
+	case entryImage:
+		if el.Image == nil {
+			return nil
+		}
+		// The row text is the [image <mime>] label kept when the terminal
+		// cannot display inline graphics; appendTranscriptRow swaps it for the
+		// graphics escape rows when inline images are available.
+		return []viewRow{{text: el.Image.fallbackLabel(), group: "user", role: roleMuted, kind: entryImage, image: el.Image}}
 	case entryTool:
 		if el.Tool == nil {
 			return nil
@@ -753,6 +822,22 @@ func (s *session) elementViewRows(el transcriptElement, regular bool) []viewRow 
 		}
 		return rows
 	}
+}
+
+// elementViewRowsAt renders one element for the given transcript width,
+// re-rendering persisted assistant markdown so display math can fall back to
+// raw source when the layout does not fit (D-148).
+func (s *session) elementViewRowsAt(el transcriptElement, regular bool, width int) []viewRow {
+	if el.Kind == entryUser && width > 0 && (hasTableCandidate(el.Markdown) || hasMermaidFence(el.Markdown) || hasMarkdownImageLine(el.Markdown) || hasLinkCandidate(el.Markdown)) {
+		el.Lines = s.userPromptLines(el.Markdown, width)
+	}
+	if el.Kind == entryAssistant && strings.TrimSpace(el.Markdown) != "" && width > 0 {
+		style := s.markdownImageStyle(el.Group, width)
+		style.LinkMetadata = s.rawMode && !regular
+		lines := markdown.Render(el.Markdown, style)
+		return s.markdownImageRows(lines, viewRow{group: el.Group, role: rolePlain, kind: el.Kind, intermediate: el.Intermediate})
+	}
+	return s.elementViewRows(el, regular)
 }
 
 func (s *session) thinkingViewRows(text string, expanded bool, mode string, regular bool) []viewRow {
@@ -801,7 +886,7 @@ func (s *session) thinkingViewRows(text string, expanded bool, mode string, regu
 	return rows
 }
 
-func (s *session) segmentViewRows(seg streamSegment, regular bool) []viewRow {
+func (s *session) segmentViewRows(seg streamSegment, regular bool, width int) []viewRow {
 	if strings.TrimSpace(seg.Text) == "" {
 		return nil
 	}
@@ -810,6 +895,16 @@ func (s *session) segmentViewRows(seg streamSegment, regular bool) []viewRow {
 	}
 	if regular {
 		return nil
+	}
+	if seg.Kind == entryAssistant && (hasMermaidFence(seg.Text) || hasTableCandidate(seg.Text)) {
+		style := s.markdownStyle("assistant", width)
+		style.MermaidStreaming = true
+		lines := markdown.Render(seg.Text, style)
+		rows := make([]viewRow, 0, len(lines))
+		for _, line := range lines {
+			rows = append(rows, viewRow{text: line, group: "intermediate", role: rolePlain, kind: entryAssistant, intermediate: true})
+		}
+		return rows
 	}
 	rows := make([]viewRow, 0)
 	for _, line := range strings.Split(strings.TrimRight(seg.Text, "\n"), "\n") {
@@ -956,7 +1051,7 @@ func (s *session) toolViewRows(e toolEntry, expanded bool, regular bool) []viewR
 	for i := 0; i < limit; i++ {
 		rows = append(rows, viewRow{text: "  " + body[i], group: "intermediate", role: roleToolBody, kind: entryTool})
 	}
-	if limit < len(body) && !(regular && mode == "head") {
+	if limit < len(body) && (!regular || mode != "head") {
 		rows = append(rows, viewRow{
 			text:  fmt.Sprintf("  ... %d more lines (Ctrl+O to expand)", len(body)-limit),
 			group: "intermediate", role: roleToolBody, kind: entryTool,
@@ -1069,8 +1164,8 @@ func (s *session) toolBodyLines(e toolEntry) []string {
 		}
 		return ""
 	}
-	switch {
-	case name == "write":
+	switch name {
+	case "write":
 		if content := str("content"); content != "" {
 			lines := strings.Split(strings.TrimRight(content, "\n"), "\n")
 			for i := range lines {
@@ -1089,7 +1184,7 @@ func (s *session) toolBodyLines(e toolEntry) []string {
 			}
 			return out
 		}
-	case name == "edit":
+	case "edit":
 		path := sanitize(str("path"))
 		old := str("old")
 		newText := str("new")
@@ -1163,6 +1258,23 @@ type transcriptRenderData struct {
 	promptStarts []int
 }
 
+// liveTranscriptCache holds the combined committed-plus-live transcript for
+// one width, reused across redraws until the live stream text changes.
+type liveTranscriptCache struct {
+
+	// segments is the live tail the combined rows were built from.
+	segments []streamSegment
+
+	// baseRows is the committed row count kept at the start of data.
+	baseRows int
+
+	// baseStarts is the committed prompt-start count kept in data.
+	baseStarts int
+
+	// data is the combined render: committed base followed by live rows.
+	data transcriptRenderData
+}
+
 // transcriptRenderSignature identifies cached committed-transcript output.
 // Spinner ticks and live-stream frames reuse it until messages or view
 // settings change, avoiding a full markdown re-wrap on every redraw.
@@ -1215,6 +1327,19 @@ func (s *session) transcriptSignature(regular bool) transcriptRenderSignature {
 }
 
 func (s *session) appendTranscriptRow(out *transcriptRenderData, width int, vr viewRow) {
+	if vr.image != nil {
+		// Inline image rows are emitted verbatim: no wrap, no row prefix and no
+		// styling. Without graphics support the [image <mime>] label row below
+		// stays as the text fallback.
+		if rows, ok := s.imageGraphicsRows(vr.image, width); ok {
+			for _, row := range rows {
+				out.lines = append(out.lines, row)
+				out.groups = append(out.groups, "")
+				out.views = append(out.views, viewRow{kind: entryImage})
+			}
+			return
+		}
+	}
 	startIdx := len(out.lines)
 	for _, part := range strings.Split(vr.text, "\n") {
 		if part == "" {
@@ -1255,7 +1380,8 @@ func (s *session) appendTranscriptRow(out *transcriptRenderData, width int, vr v
 
 // buildTranscriptData wraps typed elements for a viewport width. Committed
 // elements are cached per width and re-wrapped only when the transcript or
-// view settings change; live stream segments are wrapped separately.
+// view settings change; live stream segments are wrapped separately and
+// appended incrementally to a reused combined buffer.
 func (s *session) buildTranscriptData(width int, regular bool) ([]string, []string, []viewRow, []int) {
 	if width < 1 {
 		width = 1
@@ -1265,30 +1391,77 @@ func (s *session) buildTranscriptData(width int, regular bool) ([]string, []stri
 	if s.transcriptCache == nil || s.transcriptCacheSig != sig {
 		s.transcriptCacheSig = sig
 		s.transcriptCache = make(map[int]transcriptRenderData)
+		s.liveTranscriptCache = nil
 	}
 	base, ok := s.transcriptCache[width]
 	if !ok {
 		for _, el := range s.elements {
-			for _, vr := range s.elementViewRows(el, regular) {
+			for _, vr := range s.elementViewRowsAt(el, regular, width) {
 				s.appendTranscriptRow(&base, width, vr)
 			}
 		}
 		s.transcriptCache[width] = base
+		if s.liveTranscriptCache != nil {
+			delete(s.liveTranscriptCache, width)
+		}
 	}
 	segments := s.liveSegments()
 	if len(segments) == 0 {
+		if s.liveTranscriptCache != nil {
+			delete(s.liveTranscriptCache, width)
+		}
 		return base.lines, base.groups, base.views, base.promptStarts
 	}
-	out := transcriptRenderData{
-		lines:        append([]string(nil), base.lines...),
-		groups:       append([]string(nil), base.groups...),
-		views:        append([]viewRow(nil), base.views...),
-		promptStarts: append([]int(nil), base.promptStarts...),
+	if s.liveTranscriptCache == nil {
+		s.liveTranscriptCache = make(map[int]*liveTranscriptCache)
+	}
+	lc := s.liveTranscriptCache[width]
+	if lc != nil && sameStreamSegments(lc.segments, segments) {
+		return lc.data.lines, lc.data.groups, lc.data.views, lc.data.promptStarts
+	}
+	if lc == nil {
+		lc = &liveTranscriptCache{
+			baseRows:   len(base.lines),
+			baseStarts: len(base.promptStarts),
+			data: transcriptRenderData{
+				lines:        append([]string(nil), base.lines...),
+				groups:       append([]string(nil), base.groups...),
+				views:        append([]viewRow(nil), base.views...),
+				promptStarts: append([]int(nil), base.promptStarts...),
+			},
+		}
+		s.liveTranscriptCache[width] = lc
+	} else {
+		// Drop the previous live tail in place and reuse the buffer capacity,
+		// so a streaming delta does not copy the committed transcript again.
+		clear(lc.data.lines[lc.baseRows:])
+		clear(lc.data.groups[lc.baseRows:])
+		clear(lc.data.views[lc.baseRows:])
+		clear(lc.data.promptStarts[lc.baseStarts:])
+		lc.data.lines = lc.data.lines[:lc.baseRows]
+		lc.data.groups = lc.data.groups[:lc.baseRows]
+		lc.data.views = lc.data.views[:lc.baseRows]
+		lc.data.promptStarts = lc.data.promptStarts[:lc.baseStarts]
 	}
 	for _, seg := range segments {
-		for _, vr := range s.segmentViewRows(seg, regular) {
-			s.appendTranscriptRow(&out, width, vr)
+		for _, vr := range s.segmentViewRows(seg, regular, width) {
+			s.appendTranscriptRow(&lc.data, width, vr)
 		}
 	}
-	return out.lines, out.groups, out.views, out.promptStarts
+	lc.segments = append(lc.segments[:0], segments...)
+	return lc.data.lines, lc.data.groups, lc.data.views, lc.data.promptStarts
+}
+
+// sameStreamSegments reports whether two live tails have the same kinds and
+// text, so cached live rows can be reused without re-wrapping.
+func sameStreamSegments(a, b []streamSegment) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i].Kind != b[i].Kind || a[i].Text != b[i].Text {
+			return false
+		}
+	}
+	return true
 }

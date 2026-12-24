@@ -18,10 +18,16 @@ on top of this core in later slices.
 
 - [Constants](#constants)
 - [Variables](#variables)
+- [func BaseContextTokens](#BaseContextTokens)
 - [func DirectoryCapability](#DirectoryCapability)
 - [func DirectoryGrantPlan](#DirectoryGrantPlan)
 - [func FormatRedactionCandidate](#FormatRedactionCandidate)
+- [func FormatRedactionKinds](#FormatRedactionKinds)
+- [func FormatRedactionSummaryLines](#FormatRedactionSummaryLines)
+- [func GuardPanic](#GuardPanic)
 - [func PreviewRequest](#PreviewRequest)
+- [func PreviewRequestContext](#PreviewRequestContext)
+- [func SetPanicHook](#SetPanicHook)
 - [type Agent](#Agent)
   - [func NewAgent](#NewAgent)
   - [func (*Agent) DequeueQueues](#Agent.DequeueQueues)
@@ -55,14 +61,19 @@ on top of this core in later slices.
   - [func (RedactionApproverFunc) ApproveRedaction](#RedactionApproverFunc.ApproveRedaction)
 - [type RedactionCandidateSummary](#RedactionCandidateSummary)
 - [type RedactionDecision](#RedactionDecision)
+- [type RedactionReplacement](#RedactionReplacement)
 - [type RedactionRequest](#RedactionRequest)
 - [type RedactionScope](#RedactionScope)
+- [type RequestAppender](#RequestAppender)
+- [type RequestAppenders](#RequestAppenders)
+  - [func (RequestAppenders) Compact](#RequestAppenders.Compact)
 - [type Result](#Result)
   - [func Run](#Run)
 - [type SkillCatalogEntry](#SkillCatalogEntry)
 - [type SubagentInfo](#SubagentInfo)
 - [type SubagentRequest](#SubagentRequest)
 - [type SubagentRunner](#SubagentRunner)
+- [type ToolFilter](#ToolFilter)
 - [type Turn](#Turn)
 - [type TurnDecision](#TurnDecision)
 - [type Usage](#Usage)
@@ -104,22 +115,32 @@ called; the caller must choose mask/send explicitly (BUG 0060).
 var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive approver")
 ```
 
+<a name="BaseContextTokens"></a>
+## func [BaseContextTokens](<loop.go#L651-L663>)
+
+BaseContextTokens estimates the static request prefix without running hooks
+or contacting a provider. The caller supplies the active tool registry.
+
+```go
+func BaseContextTokens(opts Options) int
+```
+
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L433-L442>)
+## func [DirectoryCapability](<loop.go#L547-L556>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
-"read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
+"read" for read/grep/find/ls/idx/handbook, "write" for write/edit, or "" otherwise.
 
 ```go
 func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L448-L485>)
+## func [DirectoryGrantPlan](<loop.go#L562-L599>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
-sharing that capability. Read grants cover read/grep/find/ls/idx; write
+sharing that capability. Read grants cover read/grep/find/ls/idx/handbook; write
 grants cover write/edit. Other tools cannot receive directory grants.
 
 ```go
@@ -127,17 +148,53 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
 ```
 
 <a name="FormatRedactionCandidate"></a>
-## func [FormatRedactionCandidate](<redaction_gate.go#L151-L165>)
+## func [FormatRedactionCandidate](<redaction_gate.go#L162-L177>)
 
-FormatRedactionCandidate renders one candidate summary for CLI/TUI prompts:
-kind, count when greater than one, and masked value previews (BUG 0063).
+FormatRedactionCandidate renders one candidate kind for the local ask dialog:
+kind, count when greater than one, and explicit value -> replacement pairs
+(never masked with asterisks).
 
 ```go
 func FormatRedactionCandidate(c RedactionCandidateSummary) string
 ```
 
+<a name="FormatRedactionKinds"></a>
+## func [FormatRedactionKinds](<redaction_gate.go#L198-L211>)
+
+FormatRedactionKinds renders candidate kinds and counts without values for
+transcript, session and audit-safe decision summaries.
+
+```go
+func FormatRedactionKinds(req RedactionRequest) string
+```
+
+<a name="FormatRedactionSummaryLines"></a>
+## func [FormatRedactionSummaryLines](<redaction_gate.go#L183-L194>)
+
+FormatRedactionSummaryLines renders the candidate list header and one line
+per kind for TUI/CLI local dialogs. The returned text contains raw candidate
+values and their replacements; callers must keep it in the local dialog and
+out of transcripts, sessions, audit and logs.
+
+```go
+func FormatRedactionSummaryLines(req RedactionRequest) []string
+```
+
+<a name="GuardPanic"></a>
+## func [GuardPanic](<panic_hook.go#L33-L46>)
+
+GuardPanic restores registered process state (the TUI terminal modes) and
+aborts with the panic message, stack and exit status 2 when the current
+goroutine panics. A panic in a background goroutine skips the event loop's
+deferred teardown and would leave the terminal raw; defer GuardPanic in
+every background worker that can panic while the TUI owns the terminal.
+
+```go
+func GuardPanic()
+```
+
 <a name="PreviewRequest"></a>
-## func [PreviewRequest](<loop.go#L109-L168>)
+## func [PreviewRequest](<loop.go#L102-L104>)
 
 PreviewRequest builds the first provider request for prompt with the same
 system prompt, history, tools and redaction as Run, without sending it.
@@ -146,8 +203,29 @@ system prompt, history, tools and redaction as Run, without sending it.
 func PreviewRequest(opts Options, prompt string) (llm.Request, error)
 ```
 
+<a name="PreviewRequestContext"></a>
+## func [PreviewRequestContext](<loop.go#L107-L175>)
+
+PreviewRequestContext applies request additions with the caller deadline.
+
+```go
+func PreviewRequestContext(ctx context.Context, opts Options, prompt string) (llm.Request, error)
+```
+
+<a name="SetPanicHook"></a>
+## func [SetPanicHook](<panic_hook.go#L20-L26>)
+
+SetPanicHook registers f to run before a recovered panic in a background
+worker aborts the process (nil clears the hook). The TUI registers its
+terminal restore so a panic outside the event loop still returns the
+terminal to its original state.
+
+```go
+func SetPanicHook(f func())
+```
+
 <a name="Agent"></a>
-## type [Agent](<agent.go#L75-L103>)
+## type [Agent](<agent.go#L75-L106>)
 
 Agent is a stateful agent-loop instance. It keeps the conversation,
 cumulative usage, steering/follow-up queues and hooks across Run calls.
@@ -163,6 +241,9 @@ type Agent struct {
 	re       *redact.Engine
 	messages []llm.Message
 	usage    Usage
+
+	// inputAdded tracks pending additions until the provider accepts the step.
+	inputAdded bool
 
 	// subagentUsage accumulates usage reported by subagent runs during the
 	// current step; runLoop folds it into the session usage and limits.
@@ -187,7 +268,7 @@ type Agent struct {
 ```
 
 <a name="NewAgent"></a>
-### func [NewAgent](<agent.go#L107-L164>)
+### func [NewAgent](<agent.go#L110-L167>)
 
 NewAgent validates options and creates a stateful agent with optional
 initial History. Call Run to execute a prompt.
@@ -208,7 +289,7 @@ func (a *Agent) DequeueQueues() (steering, followUps []string)
 ```
 
 <a name="Agent.FollowUp"></a>
-### func (*Agent) [FollowUp](<agent.go#L208-L210>)
+### func (*Agent) [FollowUp](<agent.go#L211-L213>)
 
 FollowUp queues a user message to run after the current turn would end.
 
@@ -217,7 +298,7 @@ func (a *Agent) FollowUp(prompt string, attachments []llm.ContentBlock) error
 ```
 
 <a name="Agent.Messages"></a>
-### func (*Agent) [Messages](<agent.go#L239-L243>)
+### func (*Agent) [Messages](<agent.go#L242-L246>)
 
 Messages returns a copy of the current masked conversation history.
 
@@ -226,7 +307,7 @@ func (a *Agent) Messages() []llm.Message
 ```
 
 <a name="Agent.QueuedPrompts"></a>
-### func (*Agent) [QueuedPrompts](<agent.go#L226-L236>)
+### func (*Agent) [QueuedPrompts](<agent.go#L229-L239>)
 
 QueuedPrompts returns the currently pending steering and follow-up prompts.
 
@@ -235,7 +316,7 @@ func (a *Agent) QueuedPrompts() (steering, followUps []string)
 ```
 
 <a name="Agent.Run"></a>
-### func (*Agent) [Run](<agent.go#L256-L306>)
+### func (*Agent) [Run](<agent.go#L259-L315>)
 
 Run executes one prompt through the stateful loop. Attachments are extra
 content blocks (for example images) for this prompt. Queued steering and
@@ -247,7 +328,7 @@ func (a *Agent) Run(ctx context.Context, prompt string, attachments []llm.Conten
 ```
 
 <a name="Agent.Steer"></a>
-### func (*Agent) [Steer](<agent.go#L203-L205>)
+### func (*Agent) [Steer](<agent.go#L206-L208>)
 
 Steer queues a user message to be delivered before the next model request
 while a Run is active (pi steering semantics).
@@ -257,7 +338,7 @@ func (a *Agent) Steer(prompt string, attachments []llm.ContentBlock) error
 ```
 
 <a name="Agent.Usage"></a>
-### func (*Agent) [Usage](<agent.go#L246-L250>)
+### func (*Agent) [Usage](<agent.go#L249-L253>)
 
 Usage returns the cumulative usage across all Run calls on this Agent.
 
@@ -266,7 +347,7 @@ func (a *Agent) Usage() Usage
 ```
 
 <a name="ApprovalDecision"></a>
-## type [ApprovalDecision](<interface.go#L213>)
+## type [ApprovalDecision](<interface.go#L223>)
 
 ApprovalDecision is the user's response to one approval request.
 
@@ -314,7 +395,7 @@ const (
 ```
 
 <a name="ApprovalRequest"></a>
-## type [ApprovalRequest](<interface.go#L216-L223>)
+## type [ApprovalRequest](<interface.go#L226-L236>)
 
 ApprovalRequest describes an action waiting for explicit user approval.
 
@@ -326,11 +407,14 @@ type ApprovalRequest struct {
 	Mode     PermissionMode
 	Input    string
 	Reason   string
+
+	// OnceOnly prevents offering or storing a persistent grant.
+	OnceOnly bool
 }
 ```
 
 <a name="Approver"></a>
-## type [Approver](<interface.go#L227-L229>)
+## type [Approver](<interface.go#L240-L242>)
 
 Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
 implement it; non-interactive runs pass nil (fail-closed).
@@ -342,7 +426,7 @@ type Approver interface {
 ```
 
 <a name="Event"></a>
-## type [Event](<interface.go#L25-L79>)
+## type [Event](<interface.go#L25-L83>)
 
 Event is a UI-agnostic notification emitted by the agent loop.
 
@@ -394,6 +478,10 @@ type Event struct {
 	Window   int
 	MaxSteps int
 
+	// ContextTokens is the estimated conversation token count after
+	// compaction (EventCompact).
+	ContextTokens int
+
 	// HasToolCalls reports whether a finalized turn requested tool calls
 	// (EventTurnEnd); intermediate assistant text is associated with them.
 	HasToolCalls bool
@@ -416,6 +504,7 @@ type EventType string
 <a name="EventTurnEnd"></a>
 <a name="EventUserMessage"></a>
 <a name="EventUsage"></a>
+<a name="EventCompact"></a>
 Additional stateful-agent event types used by interactive frontends to
 commit streamed assistant turns and queued user messages in order.
 
@@ -430,6 +519,12 @@ const (
 	// EventUsage is emitted after each provider call with cumulative usage
 	// for the current Run so interactive frontends can update live cost/counters.
 	EventUsage EventType = "usage"
+
+	// EventCompact is emitted after automatic context compaction replaced the
+	// conversation history (auto threshold or provider overflow recovery).
+	// Delta carries the compaction reason ("auto" or "overflow") and
+	// ContextTokens the estimated conversation tokens after compaction.
+	EventCompact EventType = "compact"
 )
 ```
 
@@ -471,7 +566,7 @@ const (
 ```
 
 <a name="FinishReason"></a>
-## type [FinishReason](<interface.go#L138>)
+## type [FinishReason](<interface.go#L142>)
 
 FinishReason classifies how an agent run ended (ADR-0033).
 
@@ -538,7 +633,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L520-L523>)
+## type [Loop](<interface.go#L573-L576>)
 
 Loop is the agent-loop component contract.
 
@@ -550,7 +645,7 @@ type Loop interface {
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<interface.go#L207-L210>)
+## type [MessagesClient](<interface.go#L211-L214>)
 
 MessagesClient is the LLM provider component used by the loop.
 
@@ -562,7 +657,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L367-L517>)
+## type [Options](<interface.go#L391-L570>)
 
 Options configures one agent loop run.
 
@@ -573,6 +668,18 @@ type Options struct {
 
 	// Model is the provider model identifier.
 	Model string
+
+	// Provider is the provider name shown in the system prompt Model section
+	// (SPEC-D 5.11); empty omits it.
+	Provider string
+
+	// ModelName is the human-readable model name shown in the system prompt
+	// Model section; empty falls back to Model.
+	ModelName string
+
+	// Now supplies the current time for the system prompt Environment date
+	// section; nil uses time.Now.
+	Now func() time.Time
 
 	// Thinking is the normalized thinking level (off..max) sent to providers.
 	Thinking string
@@ -590,6 +697,12 @@ type Options struct {
 
 	// AppendSystemPrompt is appended to the effective system prompt.
 	AppendSystemPrompt string
+
+	// InlineImageHint describes the active TUI display in the default prompt.
+	InlineImageHint string
+
+	// RenderHint describes the active TUI terminal rendering in the default prompt.
+	RenderHint string
 
 	// Skills lists skills advertised in the system prompt catalog when a
 	// read tool is available.
@@ -613,11 +726,17 @@ type Options struct {
 	// OnEvent receives UI-agnostic loop events; may be nil.
 	OnEvent func(Event)
 
+	// RequestAppenders add text to user input, transient context and summaries.
+	RequestAppenders RequestAppenders
+
 	// ExtensionEvent receives extension lifecycle/agent/tool events per
 	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
 	// context*, provider_*, tool_*, subagent_start/end); nil disables
 	// extension dispatch.
 	ExtensionEvent func(name string, payload map[string]any)
+
+	// ToolFilters are inherited by nested agent loops in registration order.
+	ToolFilters []ToolFilter
 
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
 	// may be nil (no rules configured).
@@ -682,6 +801,11 @@ type Options struct {
 	// ToolLimits configures built-in tool time/output/read limits.
 	ToolLimits tools.Limits
 
+	// DisableToolHomeExpansion treats a leading ~ in file tool paths as a
+	// literal workspace path instead of expanding it to the home directory
+	// (config tools.expandHome=false).
+	DisableToolHomeExpansion bool
+
 	// SessionMaxTokens caps total provider tokens for this run (0: unlimited).
 	SessionMaxTokens int
 
@@ -721,7 +845,7 @@ type Options struct {
 ```
 
 <a name="Outcome"></a>
-## type [Outcome](<interface.go#L161-L188>)
+## type [Outcome](<interface.go#L165-L192>)
 
 Outcome is the typed result metadata of one agent run (ADR-0033).
 
@@ -787,7 +911,7 @@ const (
 ```
 
 <a name="Pricing"></a>
-## type [Pricing](<interface.go#L84-L93>)
+## type [Pricing](<interface.go#L88-L97>)
 
 Pricing configures optional per-model API token prices (per 1M tokens) and
 local energy accounting: calibrated joules per token, or power in watts
@@ -807,7 +931,7 @@ type Pricing struct {
 ```
 
 <a name="Pricing.Configured"></a>
-### func (Pricing) [Configured](<interface.go#L111-L113>)
+### func (Pricing) [Configured](<interface.go#L115-L117>)
 
 Configured reports whether any cost or energy accounting input is present.
 
@@ -816,7 +940,7 @@ func (p Pricing) Configured() bool
 ```
 
 <a name="Pricing.CurrencyOrDefault"></a>
-### func (Pricing) [CurrencyOrDefault](<interface.go#L116-L121>)
+### func (Pricing) [CurrencyOrDefault](<interface.go#L120-L125>)
 
 CurrencyOrDefault returns the configured currency or USD.
 
@@ -825,7 +949,7 @@ func (p Pricing) CurrencyOrDefault() string
 ```
 
 <a name="Pricing.HasEnergyInput"></a>
-### func (Pricing) [HasEnergyInput](<interface.go#L101-L103>)
+### func (Pricing) [HasEnergyInput](<interface.go#L105-L107>)
 
 HasEnergyInput reports whether energy can be estimated from tokens or power.
 
@@ -834,7 +958,7 @@ func (p Pricing) HasEnergyInput() bool
 ```
 
 <a name="Pricing.HasMonetaryTariff"></a>
-### func (Pricing) [HasMonetaryTariff](<interface.go#L106-L108>)
+### func (Pricing) [HasMonetaryTariff](<interface.go#L110-L112>)
 
 HasMonetaryTariff reports whether a configured tariff yields a currency cost.
 
@@ -843,7 +967,7 @@ func (p Pricing) HasMonetaryTariff() bool
 ```
 
 <a name="Pricing.HasTokenPricing"></a>
-### func (Pricing) [HasTokenPricing](<interface.go#L96-L98>)
+### func (Pricing) [HasTokenPricing](<interface.go#L100-L102>)
 
 HasTokenPricing reports whether any per-token price is configured.
 
@@ -852,7 +976,7 @@ func (p Pricing) HasTokenPricing() bool
 ```
 
 <a name="RedactionAction"></a>
-## type [RedactionAction](<interface.go#L232>)
+## type [RedactionAction](<interface.go#L245>)
 
 RedactionAction is the user's decision for redaction candidates.
 
@@ -874,7 +998,7 @@ const (
 ```
 
 <a name="RedactionApprover"></a>
-## type [RedactionApprover](<interface.go#L275-L277>)
+## type [RedactionApprover](<interface.go#L296-L298>)
 
 RedactionApprover asks the user how to handle redaction candidates.
 
@@ -885,7 +1009,7 @@ type RedactionApprover interface {
 ```
 
 <a name="RedactionApproverFunc"></a>
-## type [RedactionApproverFunc](<interface.go#L280>)
+## type [RedactionApproverFunc](<interface.go#L301>)
 
 RedactionApproverFunc adapts a function to RedactionApprover.
 
@@ -894,7 +1018,7 @@ type RedactionApproverFunc func(ctx context.Context, req RedactionRequest) (Reda
 ```
 
 <a name="RedactionApproverFunc.ApproveRedaction"></a>
-### func (RedactionApproverFunc) [ApproveRedaction](<interface.go#L283-L285>)
+### func (RedactionApproverFunc) [ApproveRedaction](<interface.go#L304-L306>)
 
 ApproveRedaction implements RedactionApprover.
 
@@ -903,22 +1027,22 @@ func (f RedactionApproverFunc) ApproveRedaction(ctx context.Context, req Redacti
 ```
 
 <a name="RedactionCandidateSummary"></a>
-## type [RedactionCandidateSummary](<interface.go#L255-L259>)
+## type [RedactionCandidateSummary](<interface.go#L276-L280>)
 
-RedactionCandidateSummary describes one kind of redaction candidate without
-exposing its raw value. Previews holds masked hints (first/last rune with
-"***" in the middle) so the user can tell which values matched.
+RedactionCandidateSummary describes one kind of redaction candidate. Count
+is the number of candidate values and Replacements holds up to four distinct
+value -> substitution pairs for the local ask dialog.
 
 ```go
 type RedactionCandidateSummary struct {
-	Kind     string
-	Count    int
-	Previews []string
+	Kind         string
+	Count        int
+	Replacements []RedactionReplacement
 }
 ```
 
 <a name="RedactionDecision"></a>
-## type [RedactionDecision](<interface.go#L269-L272>)
+## type [RedactionDecision](<interface.go#L290-L293>)
 
 RedactionDecision is the user's redaction menu answer.
 
@@ -929,8 +1053,22 @@ type RedactionDecision struct {
 }
 ```
 
+<a name="RedactionReplacement"></a>
+## type [RedactionReplacement](<interface.go#L268-L271>)
+
+RedactionReplacement pairs one candidate value with the exact substitution
+masking would use for it. It is shown only in the local interactive ask
+dialog so the user can see what would be replaced with what.
+
+```go
+type RedactionReplacement struct {
+	Value       string
+	Replacement string
+}
+```
+
 <a name="RedactionRequest"></a>
-## type [RedactionRequest](<interface.go#L263-L266>)
+## type [RedactionRequest](<interface.go#L284-L287>)
 
 RedactionRequest asks the user to decide how to handle redaction candidates
 before an outbound provider request.
@@ -943,7 +1081,7 @@ type RedactionRequest struct {
 ```
 
 <a name="RedactionScope"></a>
-## type [RedactionScope](<interface.go#L242>)
+## type [RedactionScope](<interface.go#L255>)
 
 RedactionScope selects how long a redaction decision applies.
 
@@ -966,8 +1104,38 @@ const (
 )
 ```
 
+<a name="RequestAppender"></a>
+## type [RequestAppender](<request_append.go#L19-L22>)
+
+RequestAppender contributes text only. The host owns roles and attribution.
+
+```go
+type RequestAppender struct {
+	Name   string
+	Append func(context.Context, string, map[string]any) (string, error)
+}
+```
+
+<a name="RequestAppenders"></a>
+## type [RequestAppenders](<request_append.go#L25>)
+
+RequestAppenders runs in extension load order, independently of event observers.
+
+```go
+type RequestAppenders []RequestAppender
+```
+
+<a name="RequestAppenders.Compact"></a>
+### func (RequestAppenders) [Compact](<request_append.go#L75-L92>)
+
+Compact applies extra instructions only when there is a summary to build.
+
+```go
+func (hooks RequestAppenders) Compact(ctx context.Context, history []llm.Message, opts compaction.Options, reason string, window int) (compaction.Result, string, error)
+```
+
 <a name="Result"></a>
-## type [Result](<interface.go#L191-L204>)
+## type [Result](<interface.go#L195-L208>)
 
 Result is the outcome of one agent-loop run.
 
@@ -989,7 +1157,7 @@ type Result struct {
 ```
 
 <a name="Run"></a>
-### func [Run](<loop.go#L26-L28>)
+### func [Run](<loop.go#L27-L29>)
 
 Run executes one user prompt through the tool-using agent loop.
 
@@ -998,7 +1166,7 @@ func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 
 <a name="SkillCatalogEntry"></a>
-## type [SkillCatalogEntry](<interface.go#L355-L364>)
+## type [SkillCatalogEntry](<interface.go#L379-L388>)
 
 SkillCatalogEntry describes one skill advertised to the model in the
 system prompt <available_skills> catalog.
@@ -1017,7 +1185,7 @@ type SkillCatalogEntry struct {
 ```
 
 <a name="SubagentInfo"></a>
-## type [SubagentInfo](<interface.go#L289-L320>)
+## type [SubagentInfo](<interface.go#L310-L341>)
 
 SubagentInfo is a state snapshot of one subagent run, carried by
 subagent_start and subagent_end events (REQ-AGENT-005).
@@ -1058,12 +1226,15 @@ type SubagentInfo struct {
 ```
 
 <a name="SubagentRequest"></a>
-## type [SubagentRequest](<interface.go#L323-L348>)
+## type [SubagentRequest](<interface.go#L344-L372>)
 
 SubagentRequest asks a frontend runner to execute a subagent task.
 
 ```go
 type SubagentRequest struct {
+	// ToolFilters are inherited by nested agent loops in registration order.
+	ToolFilters []ToolFilter
+
 	// Role is the optional role name (agents/*.md).
 	Role string
 
@@ -1092,12 +1263,24 @@ type SubagentRequest struct {
 ```
 
 <a name="SubagentRunner"></a>
-## type [SubagentRunner](<interface.go#L351>)
+## type [SubagentRunner](<interface.go#L375>)
 
 SubagentRunner executes a subagent task (frontend wiring, model resolution).
 
 ```go
 type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, error)
+```
+
+<a name="ToolFilter"></a>
+## type [ToolFilter](<interface.go#L217-L220>)
+
+ToolFilter is a restrictive check on masked call metadata, not arguments.
+
+```go
+type ToolFilter struct {
+	Name  string
+	Check func(ctx context.Context, id, tool, resource string) string
+}
 ```
 
 <a name="Turn"></a>
@@ -1146,7 +1329,7 @@ const (
 ```
 
 <a name="Usage"></a>
-## type [Usage](<interface.go#L124-L135>)
+## type [Usage](<interface.go#L128-L139>)
 
 Usage holds accumulated token counts, latency and computed cost for a run.
 

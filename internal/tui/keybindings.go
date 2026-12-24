@@ -3,8 +3,6 @@
 package tui
 
 import (
-	"sort"
-
 	"github.com/azorg/we/internal/config"
 )
 
@@ -23,10 +21,6 @@ func normalizeKeyName(key string) string { return config.NormalizeKeyName(key) }
 
 func isKnownAction(action string) bool { return config.IsKeyAction(action) }
 
-func parseSetupKeyList(action, raw string) ([]string, error) {
-	return config.ParseKeybindingList(action, raw)
-}
-
 func validateSetupKeyCombo(norm string) error {
 	return config.ValidateKeybindingCombo(norm)
 }
@@ -35,15 +29,6 @@ func validateSetupKeyCombo(norm string) error {
 // second format) merged over defaults.
 func LoadKeybindings(path string) *Keybindings {
 	return config.LoadKeybindings(path)
-}
-
-func sortedKeys(m map[string][]string) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // KeyActions returns the ordered configurable keybinding actions.

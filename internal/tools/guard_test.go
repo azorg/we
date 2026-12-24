@@ -42,6 +42,13 @@ func Test_GuardBashCommandDenials(t *testing.T) {
 		{"network-wget", "wget http://example.com", "network command"},
 		{"network-nc", "nc 127.0.0.1 80", "network command"},
 		{"obfuscated", "echo aGk= | base64 -d | sh", "obfuscated"},
+		{"pipe-sh", "echo aGk= | sh", "obfuscated"},
+		{"pipe-sh-nospace", "echo aGk=|sh", "obfuscated"},
+		{"pipe-shell-nospace", "cat script.txt |bash", "obfuscated"},
+		{"pipe-bin-sh", "echo aGk= | /bin/sh -s", "obfuscated"},
+		{"pipe-quoted-shell", `echo aGk= | "zsh"`, "obfuscated"},
+		{"pipe-stderr-shell", "echo aGk= |& sh", "obfuscated"},
+		{"pipe-or-shell", "false || sh", "obfuscated"},
 		{"eval", "eval echo hi", "destructive"},
 		{"package-install", "npm install left-pad", "package installation"},
 		{"git-push-net", "git push origin main", "network/full-access"},
@@ -153,6 +160,25 @@ func Test_GuardBashCommandSafeAndPolicies(t *testing.T) {
 	}
 }
 
+// Test_GuardBashQuotedPipeIsNotShellPipe covers BUG 0096: a pipe character
+// inside a quoted or escaped argument (grep BRE alternation, awk program) is
+// literal text, not a pipe into a shell interpreter, and must be allowed.
+func Test_GuardBashQuotedPipeIsNotShellPipe(t *testing.T) {
+	dir := t.TempDir()
+	for _, cmd := range []string{
+		`grep -n "func .*ProcessRuntime\|StartProcess\|Persistent\|shutdown\|Close\|exec.Command" pkg/ext/runtime.go`,
+		`grep -n 'a|sh' README.md`,
+		`grep -n "a|bash|b" README.md`,
+		`grep -n a\|shutdown README.md`,
+		`grep -n -e "x|sh" -e "y|zsh" README.md`,
+		`grep -n "err|sh" README.md`,
+	} {
+		if err := checkBashCommand(dir, cmd, StrictPolicy()); err != nil {
+			t.Errorf("quoted pipe command %q rejected: %v", cmd, err)
+		}
+	}
+}
+
 func Test_GuardBashTimeoutBounded(t *testing.T) {
 	dir := t.TempDir()
 	reg := NewBuiltins()
@@ -167,6 +193,65 @@ func Test_GuardBashTimeoutBounded(t *testing.T) {
 	}
 	if elapsed > 2500*time.Millisecond {
 		t.Errorf("timeout took too long: %s", elapsed)
+	}
+}
+
+func Test_GuardTildeHomeExpansion(t *testing.T) {
+	reg := NewBuiltins()
+	ctx := context.Background()
+	dir := t.TempDir()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	probe := "weprobe_tilde.txt"
+	writeIn, _ := json.Marshal(map[string]string{
+		"path":    "~/" + probe,
+		"content": "ok",
+	})
+	readIn, _ := json.Marshal(map[string]string{"path": "~/" + probe})
+
+	// With outside-workspace access, ~ expands to the real home directory
+	// instead of creating a literal ~ directory inside the workspace.
+	res, err := reg.ExecuteWithPolicy(ctx, dir, "write", writeIn, ApprovedPolicy())
+	if err != nil || res.IsError {
+		t.Fatalf("write tilde path: %+v err=%v", res, err)
+	}
+	if _, err := os.Stat(filepath.Join(home, probe)); err != nil {
+		t.Errorf("file not found under home: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "~")); !os.IsNotExist(err) {
+		t.Errorf("literal ~ directory created inside workspace: %v", err)
+	}
+
+	// read expands ~ the same way.
+	res, _ = reg.ExecuteWithPolicy(ctx, dir, "read", readIn, ApprovedPolicy())
+	if res.IsError || res.Output != "ok" {
+		t.Errorf("read tilde path = %+v", res)
+	}
+
+	// Under the strict policy ~ points at home (outside the workspace) and
+	// is denied as an escape rather than silently resolving inside workDir.
+	res, _ = reg.Execute(ctx, dir, "write", writeIn)
+	if !res.IsError || !strings.Contains(res.Output, "escapes") {
+		t.Errorf("strict policy tilde write = %+v, want escape denial", res)
+	}
+
+	// tools.expandHome=false keeps ~ as a literal workspace path component.
+	off := ApprovedPolicy()
+	off.DisableExpandHome = true
+	res, err = reg.ExecuteWithPolicy(ctx, dir, "write", writeIn, off)
+	if err != nil || res.IsError {
+		t.Fatalf("write literal tilde path: %+v err=%v", res, err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "~", probe)); err != nil {
+		t.Errorf("literal ~ path not written inside workspace: %v", err)
+	}
+
+	// ~user syntax is rejected fail-closed when expansion is enabled.
+	badIn, _ := json.Marshal(map[string]string{"path": "~nouser/" + probe, "content": "x"})
+	res, _ = reg.ExecuteWithPolicy(ctx, dir, "write", badIn, ApprovedPolicy())
+	if !res.IsError || !strings.Contains(res.Output, "~username") {
+		t.Errorf("~user write = %+v, want ~username rejection", res)
 	}
 }
 

@@ -2,7 +2,11 @@
 
 package diff
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/azorg/we/pkg/textwidth"
+)
 
 // Render colorizes a unified diff (or a diff-like block) line by line.
 // Control characters are sanitized before styling.
@@ -31,13 +35,14 @@ func Render(text string, style Style) []string {
 }
 
 func sanitize(s string) string {
+	s = textwidth.StripANSI(s)
 	var b strings.Builder
 	for _, r := range s {
 		if r == '\t' {
 			b.WriteByte(' ')
 			continue
 		}
-		if r < minPrintableRune || r == maxASCIIRune {
+		if r < minPrintableRune || (r >= maxASCIIRune && r <= 0x9f) {
 			continue
 		}
 		b.WriteRune(r)

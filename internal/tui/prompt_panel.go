@@ -33,7 +33,7 @@ func promptPanelToggleLabel(label, hint string) string {
 	if hint == "" {
 		return label
 	}
-	return label + "  " + hint
+	return label + " " + hint
 }
 
 // promptPanelToggleHintText returns the display hint for the keybinding
@@ -327,26 +327,25 @@ func userPromptText(content any) (string, bool) {
 }
 
 // recordPrompt appends one user prompt sent to the model to the session
-// prompt history (REQ-TUI-042); the text is masked by the redaction engine.
+// prompt history (REQ-TUI-042). The history keeps the prompt as the user
+// entered it: the prompt panel is a local view of the user's own input and
+// shows it decoded (D-172), while masking applies to what leaves the process.
 func (s *session) recordPrompt(line string) {
 	line = strings.TrimSpace(line)
 	if line == "" {
 		return
-	}
-	if s.redaction != nil {
-		line = s.redaction.Mask(line)
 	}
 	s.promptHistory = append(s.promptHistory, line)
 }
 
 // syncPromptHistory rebuilds the session prompt history from the current
 // session messages (restored sessions, /resume, /import, /fork; REQ-TUI-042).
+// Session messages store masked text (REQ-SEC-045); known substitutions are
+// restored for local display (D-172) and unknown placeholders stay as stored.
 func (s *session) syncPromptHistory() {
 	s.promptHistory = nil
 	for _, prompt := range extractUserPrompts(s.history) {
-		if s.redaction != nil {
-			prompt = s.redaction.Mask(prompt)
-		}
+		prompt = s.unmaskForDisplay(prompt)
 		prompt = strings.TrimSpace(prompt)
 		if prompt == "" {
 			continue

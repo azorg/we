@@ -87,7 +87,7 @@ func TestConfigRedactionPolicyOperations(t *testing.T) {
 		{"config", "redaction.disable"},
 		{"config", "redaction.style", "format"},
 	} {
-		code, _, errOut = runMainWithIO(t, "", legacy...)
+		code, _, _ = runMainWithIO(t, "", legacy...)
 		if code == 0 {
 			t.Errorf("legacy command %v unexpectedly succeeded", legacy)
 		}

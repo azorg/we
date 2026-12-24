@@ -5,7 +5,7 @@
 | Файл | `doc/SPEC/SPEC-M-release-process.md` |
 | Версия | 0.0.1 |
 | Дата | 2026-12-19 |
-| Статус | DRAFT |
+| Статус | ACTIVE |
 
 ## 1. Версия
 
@@ -17,23 +17,41 @@
 - `REQ-REL-002 (MUST)` Тег/релиз — после полного набора проверок
   (SPEC-G/R), `make check`, тестов, паритета, документации; существующий
   тег не перезаписывается; релизные заметки — RU/EN (по мере).
+  Перед тегом MUST выполняться `make sbom` и `make release-check`
+  (`check`, `sbom-check`, `regressions-check`, `agent-review-check`);
+  известные регрессии ведутся в `doc/ai/quality/KNOWN-REGRESSIONS.tsv`
+  (`make regressions-check`), открытых `blocking` без явного решения
+  владельца нет, `ship_with_note` имеет обход и попадает в release notes.
 
 ## 2. Артефакты
 
 - `bin/we` (статический Linux amd64/arm64; `bin/we.exe` — Windows amd64
   кросс-сборка (опционально); дым в Wine — только явной целью `make wine-smoke` (по умолчанию выключен, иначе SKIP); macOS — только
   планы, не цель), `dist/` — архивы/документы/контрольные суммы/подпись
-  (`scripts/checksums.sh`), `dist/docs` — релизные документы.
+  (`scripts/checksums.sh`), `dist/docs` — релизные документы,
+  `dist/sbom.json` — детерминированный SBOM (`scripts/sbom.py`,
+  `make sbom`/`make sbom-check`).
 - В корне поставляются `FEATURES.md`/`FEATURES.pdf` (краткий перечень
-  возможностей, `REQ-DOC-030`) и `FAQ.md` (часто задаваемые вопросы
-  RU/EN, `REQ-DOC-032`). Эксплуатационная документация в `dist/docs` —
+  возможностей, `REQ-DOC-030`), `FAQ.md` (часто задаваемые вопросы
+  RU/EN, `REQ-DOC-032`), `ROADMAP.md` (дорожная карта и хронологическая
+  история, `REQ-DOC-033`) и информативный обзор безопасности
+  `doc/SECURITY.md` (`REQ-DOC-038`). Эксплуатационная документация в `dist/docs` —
   руководство по эксплуатации (manual RU/EN) с приложением-справочником
   команд/опций (`D-54`) и отдельное руководство автора расширений
   (extensions RU/EN) с PDF-артефактами `extensions.pdf`/
   `extensions.en.pdf` рядом с `manual.pdf`/`manual.en.pdf`
-  (`REQ-DOC-011/012`).
+  (`REQ-DOC-011/012`). Комплект `make docs` также включает руководство
+  пользователя по всем пилотным Lua- и MCP-расширениям: `extension-user-guide.pdf`
+  и `extension-user-guide.en.pdf`. Для каждого расширения руководство описывает
+  назначение, ближайший аналог или его отсутствие, сценарий работы, советы,
+  настройки, подключение и отключение. Проверка: `make docs-i18n-check`
+  (RU/EN и покрытие манифестов расширений), `make docs` (оба PDF).
 - В релиз входят man-страницы `we(1)`/подкоманд на RU и EN
   (`doc/man/`, `REQ-CLI-005`).
+- Встроенный справочник `we handbook` поставляется внутри исполняемого
+  файла (`REQ-DOC-035..037`); извлечение — `we handbook full`/`export`
+  (markdown/txt); включение экспорта в `dist/docs` при `make docs` — по
+  решению/плану реализации, исходные тексты слоя 1 — `doc/handbook/{ru,en}/`.
 - В git не входят исполняемые файлы/архивы/логи (`bin/`, `dist/` в `.gitignore`);
   артефакты выпуска — в `dist/`/релизе.
 - Проверка `--version` содержит версию и git hash (как `we 0.0.1+<sha>`).

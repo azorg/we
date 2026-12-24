@@ -17,6 +17,10 @@ const (
 )
     Default session storage locations.
 
+const CustomExtensionStatePrefix = "ext-state:"
+    CustomExtensionStatePrefix is the custom entry type prefix for branch-aware
+    extension state.
+
 const CustomLabel = "label"
     CustomLabel is the session custom entry type for tree message labels.
 
@@ -37,6 +41,13 @@ func ExportHTML(sess *Session, w io.Writer) error
     ExportHTML writes a self-contained HTML transcript of sess. All content is
     HTML-escaped (no scripts or remote assets) so it can be opened offline.
 
+func ExtensionStateExtPrefix(extName string) string
+    ExtensionStateExtPrefix returns the custom entry type prefix of one
+    extension.
+
+func ExtensionStateType(extName, key string) string
+    ExtensionStateType builds the custom entry type for one extension key.
+
 func NewID() string
     NewID returns a unique session identifier.
 
@@ -52,12 +63,23 @@ type CustomEntry struct {
 
 	// Data is the JSON-encoded state payload.
 	Data json.RawMessage `json:"data,omitempty"`
+
+	// Index is the message count when the entry was appended (0 = legacy global).
+	Index int `json:"index,omitempty"`
+
+	// Deleted marks a tombstone for branch-aware custom state.
+	Deleted bool `json:"deleted,omitempty"`
 }
     CustomEntry is an opaque session-scoped state record (for example the
     built-in web-tools-state toggle, REQ-TOOL-004).
 
 func CopyCustom(entries []CustomEntry) []CustomEntry
     CopyCustom returns a deep copy of custom entries.
+
+func CopyCustomBranch(entries []CustomEntry, keep int) []CustomEntry
+    CopyCustomBranch returns custom entries that belong to the branch ending at
+    message index keep. Legacy entries (Index 0) and full copies (keep <= 0) are
+    preserved.
 
 type FileStore struct {
 	// Dir is the sessions directory.
@@ -206,6 +228,17 @@ type Session struct {
 func (s *Session) CustomData(customType string) (json.RawMessage, bool)
     CustomData returns the latest payload for customType.
 
+func (s *Session) CustomState(customType string) (json.RawMessage, bool)
+    CustomState returns the latest branch-aware custom state payload for
+    customType. A tombstone or missing entry reports false.
+
+func (s *Session) CustomStateKeys(prefix string) []string
+    CustomStateKeys returns sorted effective custom state keys under prefix with
+    the prefix removed.
+
+func (s *Session) DeleteCustomState(customType string) (bool, error)
+    DeleteCustomState appends a tombstone when customType currently exists.
+
 func (s *Session) Labels() map[int]Label
     Labels returns the effective tree labels by 1-based message index.
 
@@ -215,6 +248,10 @@ func (s *Session) RunOutcome() (json.RawMessage, bool)
 func (s *Session) SetCustom(customType string, data any) error
     SetCustom appends a custom session state record with the given type and
     JSON-marshaled payload.
+
+func (s *Session) SetCustomState(customType string, value any) error
+    SetCustomState appends a branch-aware custom state entry stamped with the
+    current message count.
 
 func (s *Session) SetLabel(index int, label string) error
     SetLabel sets or clears a tree label for a 1-based message index.

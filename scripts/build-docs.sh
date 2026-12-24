@@ -265,11 +265,53 @@ run_pandoc_txt() { # $1 in $2 out $3 title
     fi
 }
 
+add_odt_table_borders() { # $1 odt
+    python3 - "$1" <<'PY'
+import os
+import re
+import sys
+import zipfile
+
+path = sys.argv[1]
+tmp = path + ".borders.tmp"
+border = "0.5pt solid #b9ceda"
+style_re = re.compile(
+    r'(<style:style\b[^>]*style:name="(?:TableHeaderRowCell|TableRowCell)"[^>]*>'
+    r'\s*<style:table-cell-properties\b)([^>]*)(/>)',
+    re.S,
+)
+
+def patch_attrs(m):
+    attrs = m.group(2)
+    if 'fo:border=' in attrs:
+        attrs = re.sub(r'fo:border="[^"]*"', 'fo:border="' + border + '"', attrs)
+    else:
+        attrs += ' fo:border="' + border + '"'
+    return m.group(1) + attrs + m.group(3)
+
+with zipfile.ZipFile(path, "r") as zin, zipfile.ZipFile(tmp, "w") as zout:
+    for item in zin.infolist():
+        data = zin.read(item.filename)
+        if item.filename == "content.xml":
+            text = data.decode("utf-8")
+            text, count = style_re.subn(patch_attrs, text)
+            # Add a border attribute to pandoc cell styles that omit it.
+            if count == 0:
+                text = re.sub(
+                    r'(style:family="table-cell"[^>]*>\s*<style:table-cell-properties\b)([^>]*)(/>)',
+                    patch_attrs, text, flags=re.S)
+            data = text.encode("utf-8")
+        zout.writestr(item, data)
+os.replace(tmp, path)
+PY
+}
+
 run_odt() { # $1 in $2 out $3 title
     [ "$PANDOC" -eq 1 ] || return 1
     pandoc -f markdown -t odt --toc --toc-depth=2 \
            --metadata title="$3" --metadata author="$PRODUCT" \
            --metadata date="$DATE" -o "$2" "$1" 2>>"$WORK/pandoc.log" || return 1
+    add_odt_table_borders "$2" || return 1
 }
 
 run_pdf() { # $1 md $2 odt $3 pdf $4 title
@@ -289,7 +331,15 @@ run_pdf() { # $1 md $2 odt $3 pdf $4 title
     fi
     # fallback 1: HTML -> weasyprint
     if [ "$PANDOC" -eq 1 ] && [ "$WEASY" -eq 1 ]; then
-        pandoc -f markdown -t html5 --standalone --toc \
+        cat >"$WORK/doc.css" <<'CSS'
+@page { size: A4; margin: 18mm 16mm; }
+body { font-family: "DejaVu Sans", sans-serif; font-size: 10pt; line-height: 1.4; }
+table { width: 100%; border-collapse: collapse; margin: 4mm 0 6mm; }
+th, td { border: 0.5pt solid #b9ceda; padding: 1.6mm 2mm; vertical-align: top; }
+th { background: #e8f1f6; text-align: left; }
+code, pre { font-family: "DejaVu Sans Mono", monospace; font-size: 8.5pt; }
+CSS
+        pandoc -f markdown -t html5 --standalone --toc --css "$WORK/doc.css" \
                --metadata title="$4" -o "$WORK/doc.html" "$1" 2>>"$WORK/pandoc.log" || return 1
         weasyprint "$WORK/doc.html" "$3" >>"$WORK/weasy.log" 2>&1 || return 1
         [ -f "$3" ] && return 0
@@ -342,9 +392,13 @@ for i in "${!SRC[@]}"; do
     if ! check_placeholders "$md"; then
         [ "$STRICT" -eq 1 ] && exit 3
     fi
-    if [ -f "$MD_LIST_CHECK" ] && ! python3 "$MD_LIST_CHECK" --check "$md"; then
-        FAILED+=("${BASE[$i]}.* (MD-01)")
-        [ "$STRICT" -eq 1 ] && exit 2
+    if [ -f "$MD_LIST_CHECK" ]; then
+        if ! python3 "$MD_LIST_CHECK" --check "$md"; then
+            FAILED+=("${BASE[$i]}.* (MD-01)")
+            [ "$STRICT" -eq 1 ] && exit 2
+        fi
+    else
+        warn "SKIP MD-01 list check (no $MD_LIST_CHECK)"
     fi
     build_one "$md" "${BASE[$i]}" "${TITLE_ITEM[$i]}" "${FMT_ITEM[$i]}"
 done
@@ -397,6 +451,7 @@ if [ ${#FAILED[@]} -gt 0 ]; then
     warn "failed: ${FAILED[*]}"
     if [ -f "$WORK/pandoc.log" ]; then tail -n 20 "$WORK/pandoc.log" >&2; fi
     if [ -f "$WORK/soffice.log" ]; then tail -n 20 "$WORK/soffice.log" >&2; fi
+    if [ -f "$WORK/weasy.log" ]; then tail -n 20 "$WORK/weasy.log" >&2; fi
     exit 2
 fi
 log "done: ${#PRODUCED[@]} file(s) in $OUT"

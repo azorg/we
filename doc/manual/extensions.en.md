@@ -21,18 +21,24 @@ a separate process, a third-party server or a built-in tool is needed:
 ## Quick start
 
 ```bash
-we ext new --runtime lua mytool
-we ext lint mytool
-we ext test mytool
-we ext invoke mytool mytool_echo '{"text":"hi"}'
-we ext list
+we ext new --runtime lua --dir . mytool
+we ext lint ./mytool
+we ext test ./mytool
+we ext invoke ./mytool mytool_echo '{"text":"hi"}'
 ```
+
+`ext test` checks that the extension loads and registers; `ext invoke`
+checks the tool itself. These commands take a filesystem path.
 
 Extensions created by `we ext new` live in `~/.we/ext/<name>` by default and
 are enabled unless disabled in `~/.we/extensions.yaml`. Project extensions
 under `.we/ext/<name>` load only after `we trust allow <path>`. Use
 `we ext disable <name>` / `we ext enable <name>` to toggle an extension and
-`we ext uninstall <name> --yes` to remove its directory.
+`we ext uninstall <name> --yes` to remove its directory. In the TUI the same
+operations are available through `/ext` (`list`/`ls`, `enable <name>`,
+`disable <name>`, `uninstall <name> --yes` with a confirm prompt without
+`--yes`, `config` and the authoring subcommands); changes to already-loaded
+extensions apply on the next TUI start.
 
 ## Manifest reference
 
@@ -48,6 +54,7 @@ the second format). The manifest is validated by `we ext lint`.
 | `description` | yes | String or `{ru: ..., en: ...}` mapping |
 | `entry` | yes | Entry file relative to the extension directory |
 | `permissions` | no | Explicit capability map (deny by default) |
+| `logger` | no | Log hints `level` (`info`/`warn`/`error`) and `format` (`logfmt`/`json`) |
 | `provides` | no | Declared tools, commands, hooks, providers and renderers |
 | `flags` | no | Long CLI flags registered by the extension |
 
@@ -72,6 +79,7 @@ permissions:
   model: true
   agent: [worker]
   storage: true
+  log: true
 provides:
   tools: [mytool_echo]
   commands: [mytool_info]
@@ -107,6 +115,21 @@ permissions:
   unless `permissions.net` is declared.
 - Without bubblewrap the process runtimes fail with an explicit
   `runtime unavailable` error; no unsandboxed fallback is used.
+- Network: `permissions.net` is an explicit domain list; with
+  `permissions.net-ask: true` an unlisted domain asks the user for confirmation
+  in the TUI and is remembered until the process exits (denied in
+  non-interactive runs).
+- HTTP server: `permissions.listen: true` allows only loopback
+  (`127.0.0.1`/`::1`/`localhost`); a `host:port` list allows exact addresses
+  (port 0 means ephemeral only); wildcards are rejected.
+- Providers and tokens: `permissions.providers: true` allows dynamic provider
+  registration; `permissions.auth: [provider, ...]` allows storing/deleting an
+  `oauth`/`api_key` token only for listed providers in `auth.yaml` (0600),
+  status without secrets; configured providers take precedence.
+- Databases: `permissions.db: true` opens isolated SQLite databases of the
+  extension under `~/.we/ext-db/<name>/` (directory 0700, files 0600;
+  `ATTACH`, `VACUUM`, `PRAGMA` and `load_extension` are denied; quota
+  `limits.db-max-mb`, default 32 MiB).
 - Extensions never expand the parent agent's permissions and cannot write
   agent configuration, trust or approval stores. Per-extension storage lives
   in `~/.we/ext-state/<name>.json` with mode `0600` and is only returned via
@@ -124,17 +147,23 @@ offline/proxy/redaction rules, and errors or timeouts never crash the core.
 | Group | Methods | Permission |
 |---|---|---|
 | Configuration | `config.get(key)`, `config.set(key, value)`, `config.schema()` | schema-checked `config.yaml` options; sensitive values are masked |
-| Network | `net.request(url)` or `net.request({method, url, body, headers})` | `permissions.net` domain patterns; offline/proxy/redaction-aware |
-| Model | `model.complete(messages, opts)` | `permissions.model`; resolves configured or extension providers |
+| Network | `net.request(url)` or `net.request({method, url, body, headers})` | `permissions.net` domains; `permissions.net-ask: true` confirms an unlisted host in the UI once per process; offline/proxy/redaction-aware |
+| HTTP server | `we.http.serve({host?, port?, token?, tls?, routes})` → `url()`, `port()`, `stop()` | `permissions.listen`; Bearer token, TLS 1.2+, limits |
+| Model | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` | `permissions.model`; resolves configured or extension providers; select — TUI only |
+| Providers | `providers.register(spec)`, `providers.remove(name)` | `permissions.providers: true`; in-memory dynamic provider owned by the extension |
+| Credentials | `auth.set(provider, type, secret)`, `auth.status(provider)`, `auth.delete(provider)` | `permissions.auth`: provider allowlist; `auth.yaml` 0600; status never returns secrets |
 | Agent | `agent.spawn(role, prompt, opts)` | `permissions.agent` role names; uses the subagent runner and roles |
 | Session | `session.messages()` | read-only copy of current session messages |
-| Storage | `storage.get(key)`, `storage.set(key, value)` | per-extension file `~/.we/ext-state/<name>.json`, mode `0600` |
+| Storage | `storage.get(key)`, `storage.set(key, value)`, `storage.delete(key)`, `storage.list(prefix?)`, `storage.namespace(name)` | per-extension file `~/.we/ext-state/<name>.json`, mode `0600` |
+| Databases | `we.db.open(name)`, `we.db.list()`, handle: `exec`, `query`, `transaction`, `user_version`, `set_user_version`, `close` | `permissions.db: true`; isolated directory `~/.we/ext-db/<name>/` (0700/0600), quota `limits.db-max-mb` (1..256, default 32) |
+| Context | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` | active session and workspace for the call |
 | Events | `events.emit(name, payload)`, `on(event, handler)` | internal events delivered to hook subscribers |
 | Filesystem | `we.fs.read(path)`, `we.fs.write(path, content)`, `we.fs.list(path)` | `permissions.fs` read/write paths inside the workspace |
 | Commands | `we.exec.run(command, args)` | `permissions.exec` commands |
 | Secrets | `we.secrets.get(name)` | `permissions.secrets` environment names |
 | Introspection | `we.permission(name)`, `we.log(...)`, `json.encode/decode` | sandbox logging and JSON helpers |
-| UI | `we.ui.notify`, `setStatus`, `setWidget`, `setHeader`, `setFooter`, `setWorkingMessage`, `setWorkingIndicator`, `setHiddenThinkingLabel`, `select`, `confirm`, `input`, `editor` | optional TUI UI bridge; dialogs require raw TUI mode |
+| Logging | `we.logger.flood/trace/debug/info/warn/error(message, fields)` | `permissions.log: true`; file `~/.we/logs/ext/<name>.log`, masking |
+| UI | `we.ui.notify`, `setStatus`, `setWidget`, `clearWidget`, `setHeader`, `setFooter`, `setWorkingMessage`, `setWorkingIndicator`, `setHiddenThinkingLabel`, `select`, `confirm`, `input`, `editor` | optional TUI UI bridge; dialogs require raw TUI mode |
 
 Lua extensions receive these helpers under `we` plus the global registration
 functions described below. Go and Python extensions call the same operations
@@ -291,7 +320,10 @@ the module driver. The extension packages are `extensions/firefox` and
   `command: we-mcp-chromium`; tools are registered as
   `mcp__chromium__browser_*`.
 
-Installation: `we ext pack extensions/firefox`,
+Installation: put the `we-mcp-firefox`/`we-mcp-chromium` server into
+`~/.we/mcp` (or into `share/we/mcp`, where `sudo make install` places it); a
+bare command name is looked up in `PATH`, then `~/.we/mcp` and `share/we/mcp`.
+Then `we ext pack extensions/firefox`,
 `we ext install firefox-0.1.0.we-pack --yes` (or
 `we mcp add firefox --command we-mcp-firefox`); for Chromium —
 `we ext pack extensions/chromium`,
@@ -320,6 +352,391 @@ not required. A third-party server connects the same way, for example
   `we doctor`.
 
 ### Lua API
+
+#### Processes and time
+
+`we.exec.capture(command, argv, opts)` runs a command allowed by `permissions.exec`
+without a shell. `argv` is a list of strings; the third table is optional.
+
+```lua
+local start = we.time.monotonic_ms()
+local result = we.exec.capture("git", {"diff", "--quiet"}, {
+  timeout_ms = 2000, stdin = "", env = {LANG = "C"}
+})
+local elapsed = we.time.monotonic_ms() - start
+```
+
+Results include `exit_code`, `stdout`, `stderr`, `stdout_truncated`,
+`stderr_truncated`, `timed_out` and `duration_ms`. Nonzero exits are results.
+A local timeout or signal gives code −1. Host cancellation, start failure,
+invalid input or missing permission raises a Lua error. The input and combined
+output each have the result size limit. Only `LANG`, `LC_ALL` and `TZ` may
+override the sanitized environment. Cancellation targets the process group on
+Linux and the direct child on Windows. `we.exec.run` still returns combined
+output or raises an error.
+
+`we.time.unix_ms()` returns Unix milliseconds; `monotonic_ms()` measures time
+since VM startup. `we.time.sleep_ms(n)` occupies the VM and respects cancellation.
+Durations are nonnegative whole milliseconds bounded by the host deadline.
+
+#### Call context and storage
+
+Before a tool, command, flag, renderer, event, `tool_call_before` filter or
+`request_append` call, Lua refreshes `ctx.session_id` and `ctx.workdir` (the
+active session and workspace; without a session `session_id` is empty).
+`ctx.timeout_ms` is the call deadline. Changing the table from Lua does not
+change the host.
+
+```lua
+local key = ctx.session_id .. ":" .. ctx.workdir
+we.storage.set(key, {ok = true})
+we.storage.list()
+local ns = we.storage.namespace("todo")
+ns.set("item", 1)
+we.session.state.set("plan", {step = 1})
+```
+
+`we.storage.delete(key)` returns `true` when the key existed, otherwise `false`.
+`we.storage.list(prefix?)` returns sorted keys (matching the optional prefix).
+`we.storage.namespace(name)` returns a table with `get`, `set`, `delete` and
+`list`; keys are stored with the `name .. ":"` prefix and `list` returns names
+without it. A name starts with a Latin letter or digit, continues with letters,
+digits, dots, hyphens or `_` and is at most 64 characters. Data lives in the
+same atomically written `~/.we/ext-state/<name>.json` (0600) file.
+
+Branch-aware session state is available through `we.session.state.get(key)`,
+`set(key, value)`, `delete(key)` and `list()` with
+`permissions.session-state: true`. A key is a non-empty string up to 128 bytes
+without control characters; a value is JSON up to 64 KiB; invalid input or
+missing permission raises a Lua error. Entries are stored in the session with
+the message count index; `/fork N` keeps the state at message N and deletion
+appends a tombstone. Without an active session the methods fail with
+`session state unavailable`. The older `we.storage` remains global to the
+extension.
+
+#### Extension settings
+
+Declare scalar settings in the manifest. Names use lowercase letters,
+digits, dots, underscores and hyphens, starting with a letter or digit.
+`type` (`boolean`, `integer`, `number`, `string`) and `default` are required.
+Optional fields are `description`, `enum` and inclusive numeric bounds.
+Use finite numbers and integers within ±(2^53−1). Never store secrets here.
+
+```yaml
+config:
+  volume:
+    type: integer
+    default: 65536
+    minimum: 0
+    maximum: 65536
+```
+
+`we.settings.get(key)` returns the effective value and its source;
+`we.settings.schema()` returns a copy. Only `permissions.settings-write: true`
+allows Lua to call `we.settings.set(key, value)`. User commands do not need
+this permission. `we.config` still addresses host settings.
+
+```sh
+we ext config beep
+we ext config beep volume
+we ext config beep volume 32768
+we ext config beep --unset volume
+```
+
+In the TUI use `/ext config` with the same arguments (the other `/ext` subcommands mirror `we ext`). Tab completes names,
+keys, boolean and enum choices. Quote spaces and empty strings. The command
+reads manifests without running scripts. Install under `~/.we/ext/NAME`;
+ambiguous names are rejected. Overrides go in `~/.we/ext-config/NAME.yaml`
+(or an existing JSON file), separate from `we.storage`. Project and external
+path copies, `ext test` and `ext invoke` use temporary settings. A valid legacy
+`beep.json` volume applies until the first set or reset. Reset restores 65536.
+
+#### Logging
+
+`we.logger.flood/trace/debug/info/warn/error(message, fields?)` sends one
+structured record to the host. It requires `permissions.log: true`. The
+message is a string up to 4096 bytes; `fields` is a flat table of up to 32
+string, number or boolean values. A key starts with a Latin letter or `_`,
+continues with letters, digits, dots, hyphens or `_` and is at most 64
+characters; a string value is at most 1024 bytes. Invalid input or missing
+permission raises a Lua error. The older `we.log`, `log` and `print` remain an
+in-memory buffer and never write files.
+
+The host adds `extension`, `runtime` and `session_id`, and prefixes extension
+fields with `ext.`. Sensitive field names (`password`, `token`, `secret`,
+`api_key`, `authorization`, `cookie`, `header`, `body` and similar) are
+dropped; the message and strings are masked by built-in redaction and control
+characters are removed. A write failure never interrupts the extension. An
+installed extension with the permission writes to `~/.we/logs/ext/NAME.log` on
+its first allowed record: directory 0700, file 0600, no symlinks, rotation
+10 MB / 10 days / 5 backups, and a shared `~/.we/logs` budget of 100 MB.
+Records are limited to 100 per second (burst 200); excess records are dropped.
+Ambiguous names and external copies do not use that file; `ext test` and
+`luatest` create no log.
+
+```yaml
+# ~/.we/logger.yaml
+core:
+  stderr: warn
+  file: {enabled: true, level: debug, format: logfmt}
+rotation: {max-size-mb: 10, max-age-days: 10, max-backups: 5, max-total-mb: 100}
+extensions:
+  defaults: {enabled: true, level: info, format: logfmt}
+  overrides:
+    webhook: {level: debug, format: json}
+    beep: {enabled: false}
+```
+
+Field precedence: built-in values → manifest `logger` hints (`level` only
+`info`/`warn`/`error`, `format` `logfmt`/`json`) → `defaults` → `overrides`.
+Only the user enables `debug`/`trace`/`flood`, changes rotation or disables
+output; `max-total-mb` applies to all of `~/.we/logs`. Without `logger.yaml`
+the core logs to `stderr` as before, and `WE_LOG_FILE` replaces it with a file.
+HTTP/WebSocket handlers get `ctx.request_id`, `ctx.route` and `X-Request-ID`
+(`req-<hex>`); `we.logger.*` adds trusted `request_id` and `route` (path
+template). Extension logs use a bounded queue (256), drop excess records and
+drain for up to 2 s on unload.
+
+#### Model routing
+
+`we.model.list()` returns metadata of configured models (`ref`, `provider`,
+`model`, `name`, `api`, `context_window`, `max_tokens`, `thinking`, `tools`,
+`input`, `default`) without URLs, headers or keys. `we.model.current()` returns
+the current ref. `we.model.select(ref)` switches the active TUI model for
+following turns, updates the session model and emits `model_select`; outside
+the interactive TUI it fails with
+`model.select: unavailable outside interactive TUI`. All methods require
+`permissions.model: true`; an unknown ref raises a Lua error.
+
+```lua
+local models = we.model.list()
+local current = we.model.current()
+if current ~= "mock/m2" then
+  we.model.select("mock/m2")
+end
+```
+
+#### SQLite databases
+
+With `permissions.db: true` an extension opens isolated SQLite databases
+under `<agentDir>/ext-db/<extension-name>/` (directory 0700, files 0600;
+separate from `ext-state/*.json`). Database names match
+`[a-z0-9][a-z0-9_-]{0,31}`; symlinks, directory escape,
+`ATTACH`/`DETACH`, `VACUUM`/`VACUUM INTO`, arbitrary `PRAGMA`,
+`load_extension` and multiple statements in one call are denied. The driver
+is pure Go (`zombiezen.com/go/sqlite`) and builds with `CGO_ENABLED=0`; a
+SQLite error may mention object names but not bound parameter values.
+
+```lua
+local db = we.db.open("notes")
+db:exec("CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, body TEXT)")
+local info = db:exec("INSERT INTO notes(body) VALUES(?)", {"hello"})
+local rows = db:query("SELECT id, body FROM notes WHERE id > ?", {0}, 100)
+db:transaction(function(tx)
+  tx:exec("INSERT INTO notes(body) VALUES(?)", {"tx"})
+end)
+if db:user_version() < 1 then
+  db:transaction(function(tx)
+    tx:exec("CREATE VIRTUAL TABLE notes_fts USING fts5(body)")
+    tx:set_user_version(1)
+  end)
+end
+local names = we.db.list()
+db:close()
+```
+
+- `exec(sql, params?)` returns `{changes = ..., last_insert_id = ...}`;
+  `params` is a dense array of up to 128 scalars (`nil`/boolean/number/string)
+  bound positionally to `?`. `query(sql, params?, max_rows?)` returns an array
+  of `{column = value}` rows; the default is 500 rows (1..5000) and the total
+  result is capped at 4 MiB. NULL is an absent field, integers outside
+  ±(2⁵³−1) are decimal strings, real values are numbers, text/BLOB are Lua
+  strings.
+- `transaction(fn)` runs `BEGIN IMMEDIATE`, passes `tx` with
+  `exec`/`query`/`user_version`/`set_user_version`, commits on success and
+  rolls back on error; nested transactions fail.
+- `user_version()`/`set_user_version(n)` (0..2³¹−1) are the migration
+  helpers instead of `PRAGMA user_version`. FTS5 works through
+  `CREATE VIRTUAL TABLE ... USING fts5(...)` and `MATCH`.
+- `we.db.list()` returns sorted names of existing databases of the extension.
+- Quota: `permissions.limits.db-max-mb` (1..256, default 32 MiB) per
+  extension directory via `max_page_count` and the size of `*.sqlite*` files;
+  at most 4 open databases per extension; `close()` closes a handle and
+  `shutdown()`/unload closes the rest. Timeout/cancellation interrupts the
+  statement (`SetInterrupt`) with a Lua error.
+- Without `permissions.db: true`, `we.db.*` calls fail with
+  `permission denied: db.open`/`db.list`.
+
+#### HTTP(S) client
+
+`we.net.request` accepts extra options: `timeout_ms` (positive integer; the
+smaller of the requested timeout and the extension call timeout applies),
+`max_bytes` (1..1294576, response read limit; overflow sets
+`truncated = true`), `encoding = "text"|"base64"` (base64 returns raw response
+bytes encoded, without masking), `body_base64` (raw-byte request body, mutually
+exclusive with `body`) and `follow_redirects` (boolean; `false` returns the 3xx
+response without following). Invalid options fail before the request;
+`permissions.net`/`net-ask`, offline, proxy, redaction and same-host redirects
+are unchanged.
+
+```lua
+local response = we.net.request({
+  method = "POST",
+  url = "https://api.example/upload",
+  body_base64 = "aGVsbG8=",
+  encoding = "base64",
+  timeout_ms = 2000,
+  max_bytes = 65536,
+  follow_redirects = false,
+})
+```
+
+#### HTTP(S) server
+
+`we.http.serve({host?, port?, token?, tls?, routes})` starts the built-in
+HTTP(S) server (`127.0.0.1:0` by default). `permissions.listen: true` allows
+only loopback; a `host:port` list allows exact addresses (port 0 means an
+ephemeral port only). `routes` is a table of `["METHOD /path"] = function(req)`,
+up to 64 routes (GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS/`ANY`). The request
+table is `{method, path, query, headers, body}` (lower-case header names) and
+the response is `{status?, headers?, body?}`. With `token`, requests need
+`Authorization: Bearer <token>`; `tls = {cert = "<PEM>", key = "<PEM>"}`
+enables TLS 1.2+. Limits: 1 MiB request and response body, 64 KiB headers,
+10 s read/write timeouts. `srv:url()`, `srv:port()`, `srv:stop()`; servers are
+stopped automatically when the extension unloads.
+
+```lua
+local srv = we.http.serve({
+  token = "hook-secret",
+  routes = {
+    ["GET /health"] = function(req) return {status = 200, body = "ok"} end,
+    ["POST /hook"] = function(req) return {status = 202, body = req.body} end,
+  },
+})
+local base = srv:url()
+```
+
+#### WebSocket
+
+Client: `we.ws.connect(url, opts?)` for `ws://`/`wss://` (`permissions.net`/
+`net-ask` like `net.request`). Options: `headers`, `subprotocols` (up to 16),
+`compression` (`off` by default, `context`, `no-context`), `timeout_ms`,
+`max_bytes` (1..1 MiB, default 1 MiB), `tls={insecure?, server_name?, ca?,
+cert?, key?}` (only `wss`). Connection methods (colon
+syntax): `send(data, {binary?})`, `receive({timeout_ms?})` →
+`{type="text"|"binary", data}`, `close(code?, reason?)` (default 1000, reason ≤123 bytes),
+`subprotocol()`. Runtime unload closes active connections.
+
+Server: add `ws = {["/path"] = function(event, conn, payload)}` to
+`we.http.serve` (up to 64 paths, no HTTP route conflict; `permissions.listen`,
+`token` and `tls` apply). `ws_subprotocols = {"chat"}` is an explicit list (up
+to 16 tokens); the selected one is available via `conn:subprotocol()`.
+`ws_compression = "off"|"context"|"no-context"` (default `off`) enables
+permessage-deflate. Compression costs CPU/memory; the 1 MiB message limit
+still applies to compressed data. Events: `open` (payload is the request fields),
+`message` (`payload.type`/`payload.data`), `close` (`payload.code`/
+`payload.reason`). `conn` provides `send`, `close`, `subprotocol`; `receive` is
+unavailable on the server. The message limit is 1 MiB; a handler error closes
+the connection with code 1011.
+
+```lua
+local conn = we.ws.connect("wss://api.example/ws", {subprotocols = {"chat"}, timeout_ms = 2000})
+conn:send("ping")
+local msg = conn:receive({timeout_ms = 1000})
+conn:close(1000, "bye")
+
+local srv = we.http.serve({
+  token = "tok",
+  ws = {
+    ["/ws"] = function(event, ws, payload)
+      if event == "message" then ws:send(payload.data) end
+    end,
+  },
+})
+```
+
+#### OAuth device flow and tokens
+
+`we.oauth.device_start(opts)` and `we.oauth.token(opts)` perform the OAuth
+exchange via the host: `permissions.auth` for `provider` and `permissions.net`
+(or `permissions.net-ask: true` with one UI confirmation per host/process) for
+the endpoint host (`http(s)` only) are required. `device_start` takes
+`provider`, `endpoint` (or `device_authorization_endpoint`), `client_id`,
+optional `scope` and returns `device_code`, `user_code`, `verification_uri`,
+`verification_uri_complete`, `expires_in`, `interval`. `token` takes
+`provider`, `endpoint` (or `token_endpoint`), `client_id`, `grant_type`
+(`refresh_token`, `urn:ietf:params:oauth:grant-type:device_code`,
+`authorization_code`, `client_credentials`), optional `client_secret` and the
+grant fields (`refresh_token`/`device_code`/`code`, optional `redirect_uri`,
+`code_verifier`), returning `access_token`, `token_type`, optional `scope`,
+`refresh_token`, `id_token`, `expires_in`. OAuth errors arrive as
+`{error="authorization_pending"}`; bodies and secrets never appear in errors.
+Store the token with `we.auth.set` (ADR-0065).
+
+```lua
+local d = we.oauth.device_start({provider = "dynoauth", endpoint = "https://auth.example/device",
+  client_id = "cid", scope = "read"})
+-- show d.user_code / d.verification_uri to the user
+local t = we.oauth.token({provider = "dynoauth", endpoint = "https://auth.example/token",
+  client_id = "cid", grant_type = "urn:ietf:params:oauth:grant-type:device_code",
+  device_code = d.device_code})
+if not t.error then we.auth.set("dynoauth", "oauth", t.access_token) end
+```
+
+Browser sign-in: `we.oauth.authorize_start({provider, issuer | metadata_url |
+authorization_endpoint+token_endpoint, client_id?, scope?, callback_port?,
+timeout_ms?})` performs metadata discovery/dynamic registration, starts a
+loopback `127.0.0.1` callback and opens the authorization URL (PKCE S256,
+`state`), returning `{handle, url, redirect_uri, opened, expires_in}`.
+`we.oauth.authorize_poll(handle)` returns `{pending=true}`, `{error=code}` or a
+whitelisted token; `we.oauth.authorize_cancel(handle)` closes the flow. The
+flow never blocks Lua, expires after `timeout_ms` (100..900000,
+default 300000) and requires `permissions.auth` + `permissions.net`/`net-ask`.
+
+#### Lua coding standard
+
+Lua extensions follow the profile [CODING-STANDARD-LUA.md](../CODING-STANDARD-LUA.md)
+(revision 0.2, `D-150`); it extends the project standard and is recommended
+for extension authors. Key requirements:
+
+- directory layout: `manifest.yaml`, entry point, optional `doc.lua`,
+  `<name>_test.lua` and generated `README.txt`/`README.md`; every Lua file is
+  framed by `-- File: "name.lua"` and `-- EOF: "name.lua"` separated by a
+  blank line;
+- documentation: `--` explains implementation, `---` starts documentation
+  text, `---@` introduces LuaLS annotations (`@class`, `@field`, `@param`,
+  `@return`, `@type`); a blank line precedes the block and none separates the
+  block from its declaration;
+- `doc.lua` is the `doc.go` analogue and contains only comments with the
+  module overview; the overview may use `---` lines or a multiline
+  `--[[ ... ]]` comment (`--[=[ ... ]=]`), and `luadoc` supports both;
+- names: `snake_case` for functions and variables, `UpperCamelCase` for
+  types, `UPPER_SNAKE_CASE` for constants; declare with `local`, keep no
+  mutable global state and validate inputs and permissions;
+- tests: `function Test_Topic_Case()` in `<name>_test.lua`, each in a fresh
+  VM; `we ext test` checks loading and registration only.
+
+Full rules, examples and the review checklist are in
+[CODING-STANDARD-LUA.md](../CODING-STANDARD-LUA.md). README generation is
+`luadoc`, test execution is `luatest` (see below).
+
+`we ext new --runtime lua` also creates `doc.lua`, `main_test.lua` and both
+READMEs. Edit the overview in `doc.lua` (`---` lines or a multiline
+`--[[ ... ]]` comment) and the script annotations, not the READMEs. From the
+`we` repository root, run:
+
+```sh
+go run ./tools/luadoc PATH
+go run ./tools/luadoc -check PATH
+go run ./tools/luatest PATH
+```
+
+Replace `PATH` with the extension directory. The generator never executes Lua
+and excludes `*_test.lua`. The runner calls each `Test_Topic_Case()` in a
+fresh VM with an empty `we` table and a two-second timeout. Install stubs
+before calling a handler. Run only reviewed code: this does not provide
+OS-level resource isolation. `we ext test` separately checks loading and
+registration with the host API.
 
 A Lua extension entry file defines lifecycle globals. `register()` returns
 tool definitions; `invoke(name, args)` executes a tool, command, flag or
@@ -473,8 +890,11 @@ end
 Sandbox: only the safe `string`, `table`, `math`, `coroutine` libraries,
 `json.encode`/`json.decode`, `we.log`, `we.permission(name)` are available;
 `os`, `io`, `require`, `dofile`, `loadfile`, `load`, `loadstring`, `module`
-and `collectgarbage` are removed. The default call timeout is 5 seconds
-(`permissions.limits.timeout-seconds`), the script and result size are capped
+and `collectgarbage` are removed. The host defaults to 5 seconds per call. A Lua manifest can lower this
+limit with `permissions.limits.timeout-seconds` (positive whole seconds).
+`ctx.timeout_ms` reports the smaller limit; an earlier caller deadline still
+applies. For a longer task, raise `limits.extension-timeout-seconds` in the
+host configuration and omit or raise the manifest limit. Script and result sizes are capped
 at 1 MiB, logs at 200 lines; `we.ui.*` dialogs are available only in an
 active TUI.
 
@@ -522,6 +942,65 @@ for structured diagnostics.
 
 ### Events and hooks
 
+**Lua request additions.** List only the required stages in the manifest
+and define `request_append` in the entry script. This permission is separate
+from `on` and `event` notifications.
+
+```yaml
+permissions:
+  request-append: [input, context, session_before_compact]
+```
+
+```lua
+---Add a reminder only to the current model request.
+---@param stage string Permitted stage name.
+---@param data table Stage metadata, never the conversation.
+---@return table|nil Text addition or no change.
+function request_append(stage, data)
+  if stage == "context" and data.step == 0 then
+    return {append = "Report which tests you ran."}
+  end
+  return nil
+end
+```
+
+- `input`: masked `data.prompt` and attachment count `data.attachments`.
+  Attributed text is saved once with the new input.
+- `context`: message count `data.messages` and zero-based `data.step`.
+  User text goes only into the request copy. Overflow retries reuse the
+  same result without adding it to history.
+- `session_before_compact`: `data.messages` and `data.reason` (`auto`, `overflow`,
+  `manual`). Text supplements summary instructions, including `/compact`.
+
+Return `nil` or a table with only an `append` field (UTF-8 string).
+Additions follow load order, with a combined limit of 32 KiB per stage
+including attribution. Errors and budget overruns stop request preparation.
+Host redaction rules apply; additions are not executed as commands.
+Preview also invokes the function, so avoid side effects.
+
+To enable a Lua filter, declare `provides: {hooks: [tool_call_before]}` in the
+manifest and define a global function in the entry script. This is not an
+`on` or `event` subscription: `tool_call` remains a notification. The function
+receives a masked copy of `id`, `tool` and `resource`, without arguments.
+Some tools have an empty resource. Do not assume that makes a call safe.
+
+```lua
+---Ask the host before a shell command. Do not prompt from the filter.
+---@param call table Masked id, tool and resource; no input arguments.
+---@return table Restriction applied by the host.
+function tool_call_before(call)
+  return {action = call.tool == "bash" and "ask" or "pass"}
+end
+```
+
+Return only `action`: `pass` grants no rights, `ask` requests one confirmation
+(in the TUI `1` allows once, `d` or Esc denies), and `block` denies the call.
+A denial takes priority over a prompt even in `full-access`. Filters run in
+load order until the first denial. The filter cannot call the UI. Without an
+approver (CLI/RPC), `ask` denies the call, as do errors, timeouts and invalid
+responses. Failure to load a declared filter stops startup. This restricts
+agent tools; it is not a sandbox for the extension itself.
+
 Extensions advertise hook names in `register()` (`hooks` array for Lua, or
 manifest `provides.hooks`). Supported events are:
 
@@ -535,7 +1014,7 @@ manifest `provides.hooks`). Supported events are:
   `tool_execution_start`, `tool_execution_update`, `tool_execution_end`,
   `subagent_start`, `subagent_end`, `user_bash`, `context`,
   `context_with_system`, `before_provider_request`,
-  `after_provider_response`, `provider_stream_event`, `model_select`,
+  `after_provider_response`, `usage`, `provider_stream_event`, `model_select`,
   `thinking_level_select`, `step_checkpoint`, `finalization_fallback`,
   `flag`.
 
@@ -547,7 +1026,11 @@ when a subagent starts and finishes (`agent` tool), including in `we run`
 without a JSON event stream; the payload carries `agent_id`/`agent_role`/
 `id`/`parent_id`/`role`/`model`/`depth`/`status`/`step`/`max_steps` and
 `usage` on `subagent_end`; subscribe a short per-subagent signal to
-`subagent_end`.
+`subagent_end`. `usage` fires after each provider response with `session_id`,
+`model` and cumulative `usage` (`input_tokens`/`output_tokens`/`total_tokens`,
+`cost`/`cost_known`/`currency`, `energy_kwh`, bytes and `duration_ms`); use it
+for a cost or status widget. `we.ui.clearWidget()` clears the `below` widget
+and `we.ui.clearWidget("above")` clears the upper one.
 
 Handlers receive `event` and `payload`; payloads contain only identifiers,
 counts and non-secret fields. `before_*` events are dispatched before the
@@ -668,7 +1151,8 @@ server.
   `we mcp add docs --url https://example.invalid/mcp --exposure deferred`,
   then `we mcp probe docs`, optionally
   `we mcp call docs <tool> '{}'` and use `tool_search`.
-- Firefox MCP (external server): install `we-mcp-firefox` in `PATH`, run
+- Firefox MCP (external server): install `we-mcp-firefox` (a bare command
+  name is looked up in `PATH`, `~/.we/mcp`, `share/we/mcp`), run
   `we ext pack extensions/firefox`, then
   `we ext install firefox-0.1.0.we-pack --yes` (or
   `we mcp add firefox --command we-mcp-firefox`); changing and
@@ -676,7 +1160,8 @@ server.
   third-party server, for example `npx -y @playwright/mcp --browser firefox`,
   in `servers.yaml`/`mcp.yaml`. A prompt using
   `mcp__firefox__browser_navigate`/`browser_snapshot`.
-- Chromium MCP (external server): install `we-mcp-chromium` in `PATH`, run
+- Chromium MCP (external server): install `we-mcp-chromium` (a bare command
+  name is looked up in `PATH`, `~/.we/mcp`, `share/we/mcp`), run
   `we ext pack extensions/chromium`, then
   `we ext install chromium-0.1.0.we-pack --yes` (or
   `we mcp add chromium --command we-mcp-chromium`); rebuilding the

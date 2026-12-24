@@ -25,6 +25,7 @@ func preserveConfigOwner(f *os.File, path string) {
 
 // syncConfigDir flushes directory metadata after rename (best-effort).
 func syncConfigDir(dir string) {
+	// #nosec G304 -- opens the fixed parent directory for an atomic rename
 	d, err := os.Open(dir)
 	if err != nil {
 		return

@@ -98,6 +98,8 @@ const (
 	DefaultQuietStartup = "false"
 	// DefaultEnableSkillCommands exposes SKILL.md resources as TUI commands.
 	DefaultEnableSkillCommands = true
+	// DefaultToolsExpandHome expands a leading ~ in file tool paths to home.
+	DefaultToolsExpandHome = true
 	// DefaultFullscreenScrollbar keeps the fullscreen scrollbar always visible.
 	DefaultFullscreenScrollbar = "always"
 	// DefaultScrollLines is the transcript scroll step per wheel notch and
@@ -203,6 +205,8 @@ const (
 	DefaultRedactionMarkersEnabled = true
 	// DefaultRedactionMarkerPrefix opens an inline masking marker.
 	DefaultRedactionMarkerPrefix = "#hide["
+	// DefaultRedactionMarkerAsIsPrefix opens an inline exemption marker.
+	DefaultRedactionMarkerAsIsPrefix = "#as-is["
 	// DefaultRedactionMarkerClose closes an inline masking marker.
 	DefaultRedactionMarkerClose = "]"
 	// DefaultRedactionMarkerEscape escapes a literal marker sequence.
@@ -253,8 +257,9 @@ const (
 	DefaultMarkdownCodeBlockIndent = "  "
 	// DefaultMarkdownMermaid renders Mermaid diagrams in the streaming mode.
 	DefaultMarkdownMermaid = "streaming"
-	// DefaultTerminalImageWidthCells is the preferred inline image width.
-	DefaultTerminalImageWidthCells = 60
+	// DefaultTerminalImageWidthCells is the maximum inline image width
+	// (0 means the available transcript width; small images keep their natural size).
+	DefaultTerminalImageWidthCells = 0
 )
     Default values returned by Default and used by CLI/TUI fallbacks. Every
     configuration default is declared here as an immutable constant; no default
@@ -296,6 +301,12 @@ const (
 
 const RedactionPolicyFileName = "redaction.yaml"
     RedactionPolicyFileName stores user-owned project-scope redaction policies.
+
+const RedactionTemplatesFileName = "redaction-templates.yaml"
+    RedactionTemplatesFileName is the user-editable redaction template library
+    in the effective agent directory. When it exists, it replaces the embedded
+    library as the base library (editing/deleting templates works directly);
+    when absent, the embedded library is used.
 
 
 VARIABLES
@@ -381,6 +392,13 @@ func DeleteAPIKey(dir, provider string) error
 
 func Docs() yconf.DocComments
     Docs returns English YAML key comments generated from Go doc comments.
+
+func EffectiveRedactionLibraries(c Config, dir string) (useEmbedded bool, libraries []string)
+    EffectiveRedactionLibraries resolves the base redaction library: when the
+    settings-directory templates file exists it becomes the base instead of
+    the embedded library (useEmbedded=false) and configured extra libraries are
+    merged over it; otherwise the embedded library is the base and configured
+    extra libraries are merged over the embedded library.
 
 func EffectiveRedactionPolicy(cfg Config, dir, workspace string) string
     EffectiveRedactionPolicy resolves the effective policy for workspace:
@@ -548,6 +566,10 @@ func RecordLastModel(dir, ref string) error
 
 func RedactionPolicyPath(dir string) string
     RedactionPolicyPath returns the user-owned project policy store path.
+
+func RedactionTemplatesPath(dir string) string
+    RedactionTemplatesPath returns the settings-directory path of the editable
+    redaction template library.
 
 func Render(cfg Config, format string, noComments bool) ([]byte, error)
     Render returns cfg as YAML (commented) or JSON bytes.
@@ -1457,23 +1479,39 @@ type RedactionConfig struct {
 	// Markers configures explicit inline masking markers.
 	Markers *RedactionMarkersConfig `yaml:"markers,omitempty" json:"markers,omitempty"`
 
-	// Style selects replacement style: placeholder (default) or surrogate.
+	// Style selects replacement style: surrogate (default) or placeholder
+	// (emergency fallback).
 	Style string `yaml:"style,omitempty" json:"style,omitempty"`
+
+	// SurrogateGuard selects handling of surrogate-shaped values missing from
+	// the vault: auto (default), off, warn or reject.
+	SurrogateGuard string `yaml:"surrogate-guard,omitempty" json:"surrogate-guard,omitempty"`
+
+	// Libraries lists external redaction template library files (YAML primary,
+	// JSON reserved, TXT) merged over the embedded library.
+	Libraries []string `yaml:"libraries,omitempty" json:"libraries,omitempty"`
+
+	// Dictionaries maps dictionary names to word lists used by template
+	// dictionary rules; no word lists are built in.
+	Dictionaries map[string][]string `yaml:"dictionaries,omitempty" json:"dictionaries,omitempty"`
 }
 
 func (r RedactionConfig) EffectivePolicy() string
     EffectivePolicy returns the normalized redaction policy (empty defaults to
     ask).
 
-func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, closeSeq, escape string)
+func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, asIsPrefix, closeSeq, escape string)
     EffectiveRedactionMarkers returns effective inline marker settings.
 
 type RedactionMarkersConfig struct {
-	// Enabled toggles inline markers (default true).
+	// Enabled toggles inline markers and #as-is[...] exemptions (default true).
 	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
 
 	// Prefix is the opening marker sequence including opening bracket (default "#hide[").
 	Prefix string `yaml:"prefix,omitempty" json:"prefix,omitempty"`
+
+	// AsIsPrefix is the opening exemption marker sequence including opening bracket (default "#as-is[").
+	AsIsPrefix string `yaml:"as-is-prefix,omitempty" json:"as-is-prefix,omitempty"`
 
 	// Close is the closing bracket sequence (default "]").
 	Close string `yaml:"close,omitempty" json:"close,omitempty"`
@@ -1481,7 +1519,8 @@ type RedactionMarkersConfig struct {
 	// Escape is the escape sequence for a literal prefix/close/escape (default "\").
 	Escape string `yaml:"escape,omitempty" json:"escape,omitempty"`
 }
-    RedactionMarkersConfig configures explicit inline masking markers.
+    RedactionMarkersConfig configures explicit inline masking markers and the
+    inverse #as-is[...] exemption marker.
 
 type RedactionPolicy = string
     RedactionPolicy is a local alias to keep policy values typed in this file.
@@ -1757,7 +1796,8 @@ type TerminalConfig struct {
 	// ShowImages shows images when the terminal supports them (default true).
 	ShowImages bool `yaml:"showImages" json:"showImages"`
 
-	// ImageWidthCells is the preferred inline image width in terminal cells (default 60).
+	// ImageWidthCells is the maximum inline image width in terminal cells
+	// (0 uses the available transcript width; small images are not upscaled; default 0).
 	ImageWidthCells int `yaml:"imageWidthCells" json:"imageWidthCells"`
 
 	// ClearOnShrink clears empty terminal rows when content shrinks (default false).
@@ -1803,6 +1843,10 @@ type ToolsConfig struct {
 
 	// Deny removes tool names or glob patterns from the default selection.
 	Deny []string `yaml:"deny,omitempty" json:"deny,omitempty"`
+
+	// ExpandHome expands a leading ~ in file tool paths to the user's home
+	// directory (default true); false treats ~ as a literal workspace path.
+	ExpandHome bool `yaml:"expandHome" json:"expandHome"`
 }
     ToolsConfig configures the default tool selection and allow/deny
     adjustments.

@@ -50,8 +50,6 @@ type Browser struct {
 	active   string
 	refs     map[string]map[string]string
 	nextRef  int
-
-	screenshotMu sync.Mutex
 }
 
 // NewBrowser returns a lazy browser controller for the given driver; no
@@ -138,6 +136,7 @@ func (b *Browser) launchLocked(ctx context.Context, port int) error {
 		return fmt.Errorf("%s: create profile dir: %w", b.engine(), err)
 	}
 	args := b.driver.LaunchArgs(b.cfg.ProfileDir, port, b.cfg.Headless)
+	// #nosec G204 -- browser binary resolved from config/PATH and launched with fixed args
 	cmd := exec.CommandContext(b.lifeCtx, binary, args...)
 	cmd.Stdin = nil
 	// Never let browser output leak into the MCP stdout protocol stream.
@@ -202,6 +201,7 @@ func (b *Browser) findBinary() (string, error) {
 		return path, nil
 	}
 	if env := strings.TrimSpace(os.Getenv(b.driver.BinaryEnv())); env != "" {
+		// #nosec G703 -- browser binary environment path is explicit user configuration
 		if info, err := os.Stat(env); err != nil || info.IsDir() {
 			return "", fmt.Errorf("%s: %s not found: %s", b.engine(), b.driver.BinaryEnv(), env)
 		}
@@ -753,7 +753,7 @@ func freePort() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	addr, ok := ln.Addr().(*net.TCPAddr)
 	if !ok {
 		return 0, errors.New("mcpbrowser: unexpected listener address")
@@ -779,13 +779,6 @@ func sleepCtx(ctx context.Context, d time.Duration) bool {
 	case <-t.C:
 		return true
 	}
-}
-
-func minDuration(a, b time.Duration) time.Duration {
-	if a <= 0 || a > b {
-		return b
-	}
-	return a
 }
 
 type tailBuffer struct {

@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/azorg/we/internal/llm"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 // TestRun_RedactionKeepsCodeIdentifiersInToolHistory verifies that a tool

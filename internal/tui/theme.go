@@ -173,6 +173,7 @@ func LookupTheme(name string) (Theme, bool) {
 // parseThemeFile loads one YAML/JSON theme file into a Theme with fallback
 // defaults applied.
 func parseThemeFile(path, fallbackName string) (Theme, bool) {
+	// #nosec G304 -- theme file path is explicit from config/theme selection
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return Theme{}, false

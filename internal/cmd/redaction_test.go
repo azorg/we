@@ -5,6 +5,8 @@ package cmd
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -21,7 +23,7 @@ func TestConfigRedactionStatusPreviewAndLeaves(t *testing.T) {
 		t.Fatalf("status: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, out, errOut = runMainWithIO(t, "", "redaction", "preview", "mail alice@example.com at /home/alice/project/file.txt")
-	if code != 0 || strings.Contains(out, "alice@example.com") || strings.Contains(out, "/home/alice/project") || !strings.Contains(out, "__WE_") {
+	if code != 0 || strings.Contains(out, "alice@example.com") || strings.Contains(out, "/home/alice/project") || !strings.Contains(out, "@") || !strings.Contains(out, "/redacted-") {
 		t.Fatalf("preview text: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, out, errOut = runMainWithIO(t, "", "redaction", "preview", "--json", "mail alice@example.com")
@@ -111,7 +113,7 @@ func TestConfigBranchImplicitRemovedHint(t *testing.T) {
 		t.Fatalf("we redaction status: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, out, errOut = runMainWithIO(t, "", "redaction", "preview", "mail alice@example.com")
-	if code != 0 || strings.Contains(out, "alice@example.com") || !strings.Contains(out, "__WE_") {
+	if code != 0 || strings.Contains(out, "alice@example.com") || !strings.Contains(out, "@") {
 		t.Fatalf("we redaction preview: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, out, errOut = runMainWithIO(t, "", "models", "list")
@@ -129,13 +131,51 @@ func TestConfigBranchImplicitRemovedHint(t *testing.T) {
 	}
 }
 
+func TestRedactionTemplatesCommandDumpsLoadableLibrary(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	code, out, errOut := runMainWithIO(t, "", "redaction", "templates")
+	if code != 0 || errOut != "" {
+		t.Fatalf("redaction templates: code=%d err=%q", code, errOut)
+	}
+	if !strings.Contains(out, "version: 1") || !strings.Contains(out, "templates:") || !strings.Contains(out, "- id: \"email\"") {
+		head := out
+		if len(head) > 200 {
+			head = head[:200]
+		}
+		t.Fatalf("templates output is not the YAML library: %q", head)
+	}
+	path := filepath.Join(dir, "templates.yaml")
+	if err := os.WriteFile(path, []byte(out), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfgPath := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(cfgPath, []byte("redaction:\n  libraries:\n    - "+path+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut = runMainWithIO(t, "", "redaction", "preview", "mail alice@example.com")
+	if code != 0 || !strings.Contains(out, "@") || strings.Contains(out, "alice@example.com") {
+		t.Fatalf("preview with external library: code=%d out=%q err=%q", code, out, errOut)
+	}
+	// A broken external library is reported, not silently ignored.
+	if err := os.WriteFile(path, []byte("templates:\n  - id: bad\n    kind: SECRET\n    pattern: '('\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, _, errOut = runMainWithIO(t, "", "redaction", "preview", "mail alice@example.com")
+	if code == 0 || !strings.Contains(errOut, "redaction") {
+		t.Fatalf("broken library must be reported: code=%d err=%q", code, errOut)
+	}
+}
+
 func TestConfigRedactionMarkersStyleAndEscaping(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
 	t.Setenv("WE_PROVIDER", "")
 	t.Setenv("WE_MODEL", "")
 	code, out, errOut := runMainWithIO(t, "", "redaction", "status")
-	if code != 0 || !strings.Contains(out, "style: placeholder") || !strings.Contains(out, "markers: enabled prefix=\"#hide[\"") {
+	if code != 0 || !strings.Contains(out, "style: surrogate") || !strings.Contains(out, "markers: enabled prefix=\"#hide[\"") {
 		t.Fatalf("status: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, out, errOut = runMainWithIO(t, "", "redaction", "preview", "use #hide[my-login] and #hide[+7 (926) 123-45-67]")
@@ -171,7 +211,7 @@ func TestConfigRedactionMarkersStyleAndEscaping(t *testing.T) {
 		t.Fatalf("style surrogate: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, out, errOut = runMainWithIO(t, "", "redaction", "preview", "mail alice@example.com")
-	if code != 0 || !strings.Contains(out, "redacted-") || strings.Contains(out, "alice@example.com") {
+	if code != 0 || !strings.Contains(out, ".invalid") || strings.Contains(out, "alice@example.com") {
 		t.Fatalf("surrogate preview: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, out, errOut = runMainWithIO(t, "", "config", "redaction.style", "placeholder")
@@ -224,6 +264,54 @@ func TestRedactionTreeInteractive(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "redaction: enabled") {
 		t.Errorf("tree status operation output = %q", out.String())
+	}
+}
+
+func TestRedactionPreviewAsIsMarker(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	code, out, errOut := runMainWithIO(t, "", "redaction", "preview",
+		"keep #as-is[alice@example.com] and bob@example.com")
+	if code != 0 {
+		t.Fatalf("preview as-is: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if !strings.Contains(out, "keep alice@example.com and ") || strings.Contains(out, "#as-is[") || strings.Contains(out, "bob@example.com") {
+		t.Fatalf("preview as-is output = %q", out)
+	}
+	code, out, errOut = runMainWithIO(t, "", "redaction", "preview", `literal \#as-is[alice@example.com]`)
+	if code != 0 || strings.Contains(out, "alice@example.com") || !strings.Contains(out, `#as-is[`) || strings.Contains(out, `\#as-is`) {
+		t.Fatalf("preview escaped as-is: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if code, out, errOut = runMainWithIO(t, "", "config", "redaction.markers.enabled", "false"); code != 0 {
+		t.Fatalf("disable markers: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "redaction", "preview", "#as-is[alice@example.com]")
+	if code != 0 || !strings.Contains(out, "#as-is[") || strings.Contains(out, "alice@example.com") {
+		t.Fatalf("preview disabled markers: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
+func TestRedactionPreviewCustomAsIsPrefix(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	code, out, errOut := runMainWithIO(t, "", "config", "redaction.markers.as-is-prefix", "#keep[")
+	if code != 0 || !strings.Contains(out, "config:redaction.markers.as-is-prefix: #keep[") {
+		t.Fatalf("set as-is prefix: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "redaction", "preview", "keep #keep[alice@example.com] and hide bob@example.com")
+	if code != 0 || !strings.Contains(out, "keep alice@example.com and hide ") || strings.Contains(out, "#keep[") || strings.Contains(out, "bob@example.com") {
+		t.Fatalf("preview custom as-is: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if code, out, errOut = runMainWithIO(t, "", "config", "unset", "redaction.markers.as-is-prefix"); code != 0 || !strings.Contains(out, "reset: config:redaction.markers.as-is-prefix") {
+		t.Fatalf("unset as-is prefix: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "redaction", "preview", "keep #keep[alice@example.com]")
+	if code != 0 || strings.Contains(out, "alice@example.com") {
+		t.Fatalf("preview after unset: code=%d out=%q err=%q", code, out, errOut)
 	}
 }
 

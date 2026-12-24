@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/azorg/we/internal/llm"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 type captureClient struct {
@@ -26,6 +26,24 @@ func (c *captureClient) Messages(_ context.Context, req llm.Request) (*llm.Respo
 	return c.next(len(c.reqs), req), nil
 }
 
+func TestRedactionPreservesJSONNumbers(t *testing.T) {
+	e := redact.NewDefault()
+	const input = `{"count":9007199254740993,"items":[1e999,"text"]}`
+	const masked = `{"count":9007199254740993,"items":[1e999,"replacement"]}`
+	if got := mapJSONStringValues(json.RawMessage(input), func(s string) string {
+		if s == "text" {
+			return "replacement"
+		}
+		return s
+	}); string(got) != masked {
+		t.Errorf("mask JSON = %s; want %s", got, masked)
+	}
+	const numeric = `{"count":9007199254740993}`
+	if got := unmaskJSON(e, json.RawMessage(numeric)); string(got) != numeric {
+		t.Errorf("unmask JSON = %s; want %s", got, numeric)
+	}
+}
+
 func TestRun_RedactionAtModelBoundaryAndDecodeOnReceive(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "note.txt"), []byte("my email is alice@example.com\n"), 0o644); err != nil {
@@ -36,7 +54,7 @@ func TestRun_RedactionAtModelBoundaryAndDecodeOnReceive(t *testing.T) {
 	// argument, proving tool arguments are restored before execution.
 	absNote := filepath.Join(dir, "note.txt")
 	pathToken := e.Mask(absNote)
-	if !strings.HasPrefix(pathToken, "__WE_") {
+	if pathToken == absNote || !strings.HasPrefix(pathToken, "/") {
 		t.Fatalf("path was not masked: %q", pathToken)
 	}
 	var capture captureClient
@@ -89,10 +107,15 @@ func TestRun_RedactionAtModelBoundaryAndDecodeOnReceive(t *testing.T) {
 	if !strings.Contains(res.Text, "alice@example.com") {
 		t.Errorf("final text was not unmasked: %q", res.Text)
 	}
-	// Stored history keeps masked content, not the raw email.
+	// Stored history (session) keeps decoded content: the user's raw email,
+	// tool results and assistant text (D-176); masking stays at the provider
+	// boundary asserted above.
 	stored, _ := json.Marshal(res.Messages)
-	if strings.Contains(string(stored), "alice@example.com") {
-		t.Errorf("stored messages leaked raw email: %s", stored)
+	if !strings.Contains(string(stored), "alice@example.com") {
+		t.Errorf("stored session messages are not decoded: %s", stored)
+	}
+	if strings.Contains(string(stored), "__WE_") {
+		t.Errorf("stored session messages kept a placeholder token: %s", stored)
 	}
 }
 

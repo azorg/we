@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 )
 
@@ -16,35 +17,31 @@ type redactionCall struct {
 	resp chan core.RedactionDecision
 }
 
-func redactionCandidatesText(req core.RedactionRequest) string {
-	parts := make([]string, 0, len(req.Candidates))
-	for _, c := range req.Candidates {
-		parts = append(parts, core.FormatRedactionCandidate(c))
-	}
-	if len(parts) == 0 {
-		return "none"
-	}
-	return strings.Join(parts, ", ")
-}
-
 func redactionPromptLines(req core.RedactionRequest, stage string, action core.RedactionAction) []string {
-	summary := redactionCandidatesText(req)
 	if stage == "scope" {
 		label := string(action)
+		detail := "send with the replacements shown below"
 		if action == core.RedactionActionSend {
 			label = "send as is"
+			detail = "send raw values without replacement"
 		}
-		return []string{
-			fmt.Sprintf("[redaction] %s · %s", label, summary),
+		lines := []string{fmt.Sprintf("[redaction] %s — %s", label, detail)}
+		for _, c := range req.Candidates {
+			lines = append(lines, "  "+core.FormatRedactionCandidate(c))
+		}
+		lines = append(lines,
 			"scope: 1=once 2=session 3=project 4=global",
 			"keys: Esc=back  d=cancel  ?=help",
-		}
+		)
+		return lines
 	}
-	return []string{
-		fmt.Sprintf("[redaction] found %d candidate(s): %s", req.Total, summary),
-		"action: m=mask  a=send as is  d/Esc=cancel",
-		"keys: ?=help",
-	}
+	lines := core.FormatRedactionSummaryLines(req)
+	lines = append(lines,
+		"m=mask — send with the values replaced as shown above",
+		"a=send as is — send raw values without replacement",
+		"d/Esc=cancel — do not send  ?=help",
+	)
+	return lines
 }
 
 func redactionFooterHint(stage string) string {
@@ -58,13 +55,15 @@ func redactionHelpText() string {
 	return strings.Join([]string{
 		"Redaction approval help",
 		"Values that look sensitive are not sent to the provider until you decide.",
-		"Candidates show masked value hints, for example PASSWORD \"h***2\" or CARD \"4***7\".",
-		"  m = mask candidates in this request and send",
-		"  a = send candidates as is (no masking) and send",
+		"Candidates are shown as VALUE -> REPLACEMENT: what the provider would receive under m.",
+		"These pairs are local to this dialog and are not written to the session, audit or logs.",
+		"  m = replace candidates with the shown replacements and send",
+		"  a = send raw candidate values as is (no replacement) and send",
 		"  d or Esc = cancel sending this request",
 		"Scope (after m/a): 1=once 2=session 3=project 4=global",
 		"  2/3/4 selects maskAll/sendAll for that scope until reset.",
 		"  Explicit #hide[...] values are always masked regardless of sendAll.",
+		"  Inverse #as-is[...] marker passes its enclosed literal text without redaction.",
 		"Use /redaction status|policy|reset to inspect or clear policies.",
 	}, "\n")
 }
@@ -77,14 +76,15 @@ func redactionDecisionLine(dec core.RedactionDecision, req core.RedactionRequest
 	case core.RedactionActionMask:
 		action = "masked"
 	}
+	kinds := core.FormatRedactionKinds(req)
 	if dec.Action == core.RedactionActionCancel || dec.Action == "" {
-		return fmt.Sprintf("redaction: cancelled (%s)", redactionCandidatesText(req))
+		return fmt.Sprintf("redaction: cancelled (%s)", kinds)
 	}
 	scope := string(dec.Scope)
 	if scope == "" || scope == string(core.RedactionScopeOnce) {
 		scope = "once"
 	}
-	return fmt.Sprintf("redaction: %s (%s) — %s", action, scope, redactionCandidatesText(req))
+	return fmt.Sprintf("redaction: %s (%s) — %s", action, scope, kinds)
 }
 
 func parseRedactionAction(raw string) (core.RedactionAction, bool) {
@@ -129,15 +129,15 @@ func (a *tuiApprover) ApproveRedaction(_ context.Context, req core.RedactionRequ
 	stage := "action"
 	var action core.RedactionAction
 	for {
-		fmt.Fprintln(s.out, strings.Join(redactionPromptLines(req, stage, action), "\n"))
-		fmt.Fprint(s.out, "redaction> ")
+		uiOutWriteln(s.out, strings.Join(redactionPromptLines(req, stage, action), "\n"))
+		uiOutWritestr(s.out, "redaction> ")
 		line, err := s.lineReader.ReadString('\n')
 		if err != nil && strings.TrimSpace(line) == "" {
 			return core.RedactionDecision{Action: core.RedactionActionCancel, Scope: core.RedactionScopeOnce}, err
 		}
 		raw := strings.TrimSpace(strings.ToLower(line))
 		if raw == "?" || raw == "h" || raw == "help" {
-			fmt.Fprintln(s.out, redactionHelpText())
+			uiOutWriteln(s.out, redactionHelpText())
 			continue
 		}
 		if stage == "action" {
@@ -149,7 +149,7 @@ func (a *tuiApprover) ApproveRedaction(_ context.Context, req core.RedactionRequ
 				stage = "scope"
 				continue
 			}
-			fmt.Fprintln(s.out, "press m, a, d or ?")
+			uiOutWriteln(s.out, "press m, a, d or ?")
 			continue
 		}
 		if raw == "esc" || raw == "escape" {
@@ -159,7 +159,7 @@ func (a *tuiApprover) ApproveRedaction(_ context.Context, req core.RedactionRequ
 		if sc, ok := parseRedactionScope(raw); ok {
 			return core.RedactionDecision{Action: action, Scope: sc}, nil
 		}
-		fmt.Fprintln(s.out, "press 1, 2, 3, 4, Esc or d")
+		uiOutWriteln(s.out, "press 1, 2, 3, 4, Esc or d")
 	}
 }
 
@@ -226,24 +226,38 @@ func (s *session) finishRedaction(dec core.RedactionDecision) {
 	}
 }
 
+// effectiveRedactionPolicy returns the effective policy and its source layer
+// (session|project|user), using the same resolver as /redaction status.
+func (s *session) effectiveRedactionPolicy() (string, string) {
+	policy, source := config.EffectiveRedactionPolicySource(s.cfg, s.agentDir(), s.opts.WorkDir)
+	if s.redaction != nil && s.redaction.SessionPolicy() != "" {
+		policy = string(s.redaction.SessionPolicy())
+		source = "session"
+	}
+	return policy, source
+}
+
 // redactionPolicyMarker returns the compact footer indicator when the
-// effective redaction policy is not ask.
+// effective redaction policy is not ask: "<policy>/<source>".
 func (s *session) redactionPolicyMarker() string {
 	if s.redaction == nil || !s.redaction.Enabled() {
 		return ""
 	}
-	pol := string(s.redaction.EffectivePolicy())
+	pol, source := s.effectiveRedactionPolicy()
 	if pol == "" || pol == "ask" {
 		return ""
 	}
-	if pol == "send" {
-		pol = "send"
+	return fmt.Sprintf("%s/%s", pol, source)
+}
+
+// redactionMarkerSegments returns the footer marker segment styled as a
+// warning, or nil when the effective policy is ask or redaction is disabled.
+func (s *session) redactionMarkerSegments() []footerSegment {
+	marker := s.redactionPolicyMarker()
+	if marker == "" {
+		return nil
 	}
-	scope := "global"
-	if s.redaction.SessionPolicy() != "" {
-		scope = "session"
-	}
-	return fmt.Sprintf("redaction:%s(%s)", pol, scope)
+	return []footerSegment{{" " + marker, s.theme.Warning}}
 }
 
 // EOF: "redaction_prompt.go"

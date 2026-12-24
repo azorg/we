@@ -34,6 +34,7 @@ import "github.com/azorg/we/internal/perm"
   - [func (*Service) Reset](#Service.Reset)
   - [func (*Service) Revoke](#Service.Revoke)
   - [func (*Service) RevokeDirective](#Service.RevokeDirective)
+  - [func (*Service) SetWorkspace](#Service.SetWorkspace)
 
 <a name="constants"></a>
 ## Constants
@@ -144,7 +145,7 @@ type Directive struct {
 ```
 
 <a name="ParseDirective"></a>
-### func [ParseDirective](<service.go#L234-L251>)
+### func [ParseDirective](<service.go#L252-L269>)
 
 ParseDirective parses a permission directive name (read-all or all).
 
@@ -178,7 +179,7 @@ const (
 ```
 
 <a name="ParseEffect"></a>
-### func [ParseEffect](<service.go#L202-L213>)
+### func [ParseEffect](<service.go#L220-L231>)
 
 ParseEffect validates an effect string.
 
@@ -242,7 +243,7 @@ const (
 ```
 
 <a name="ParseMode"></a>
-### func [ParseMode](<service.go#L218-L231>)
+### func [ParseMode](<service.go#L236-L249>)
 
 ParseMode validates a permission mode string. The short directives
 "read-all" (alias ask) and "all" (alias full-access) normalize to the
@@ -322,7 +323,7 @@ const (
 ```
 
 <a name="ParseScope"></a>
-### func [ParseScope](<service.go#L186-L199>)
+### func [ParseScope](<service.go#L204-L217>)
 
 ParseScope validates a scope string.
 
@@ -358,7 +359,7 @@ func NewService(dir, workspace string) (*Service, error)
 ```
 
 <a name="NewSessionService"></a>
-### func [NewSessionService](<service.go#L108-L114>)
+### func [NewSessionService](<service.go#L125-L131>)
 
 NewSessionService creates a Service with an in-memory workspace (tests).
 
@@ -367,7 +368,7 @@ func NewSessionService(workspace string) *Service
 ```
 
 <a name="Service.Decide"></a>
-### func (*Service) [Decide](<service.go#L618-L652>)
+### func (*Service) [Decide](<service.go#L637-L671>)
 
 Decide evaluates all active rules for a tool call. Deny always wins over
 ask, and ask wins over allow. A rule with scope Once is never persisted.
@@ -378,7 +379,7 @@ func (s *Service) Decide(tool, resource string) (Effect, Rule, bool)
 ```
 
 <a name="Service.Grant"></a>
-### func (*Service) [Grant](<service.go#L262-L316>)
+### func (*Service) [Grant](<service.go#L280-L334>)
 
 Grant adds a rule for tool/resource/effect in scope.
 
@@ -387,7 +388,7 @@ func (s *Service) Grant(scope Scope, tool, resource string, effect Effect) (Rule
 ```
 
 <a name="Service.GrantDirective"></a>
-### func (*Service) [GrantDirective](<service.go#L321-L378>)
+### func (*Service) [GrantDirective](<service.go#L339-L396>)
 
 GrantDirective adds all rules of a permission directive (read-all or all)
 atomically to scope. An empty resource uses the directive's recursive
@@ -398,7 +399,7 @@ func (s *Service) GrantDirective(scope Scope, directive, resource string, effect
 ```
 
 <a name="Service.List"></a>
-### func (*Service) [List](<service.go#L579-L613>)
+### func (*Service) [List](<service.go#L598-L632>)
 
 List returns all effective rules for the current workspace.
 
@@ -407,7 +408,7 @@ func (s *Service) List() ([]ListEntry, error)
 ```
 
 <a name="Service.Reset"></a>
-### func (*Service) [Reset](<service.go#L492-L531>)
+### func (*Service) [Reset](<service.go#L510-L549>)
 
 Reset removes all rules in scope for the current workspace (scope empty or
 "all" resets session, project workspace entry, and user rules).
@@ -417,7 +418,7 @@ func (s *Service) Reset(scope Scope) (int, error)
 ```
 
 <a name="Service.Revoke"></a>
-### func (*Service) [Revoke](<service.go#L408-L488>)
+### func (*Service) [Revoke](<service.go#L426-L506>)
 
 Revoke removes rules matching id or tool/resource across the given scope
 (empty scope searches all scopes). It returns the number removed.
@@ -427,7 +428,7 @@ func (s *Service) Revoke(scope Scope, id, tool, resource string) (int, error)
 ```
 
 <a name="Service.RevokeDirective"></a>
-### func (*Service) [RevokeDirective](<service.go#L383-L404>)
+### func (*Service) [RevokeDirective](<service.go#L401-L422>)
 
 RevokeDirective removes the rules created by a permission directive in scope
 (empty scope searches all scopes). A custom resource pattern may be given;
@@ -435,5 +436,16 @@ empty uses the directive default ("**"). It returns the number removed.
 
 ```go
 func (s *Service) RevokeDirective(scope Scope, directive, resource string) (int, error)
+```
+
+<a name="Service.SetWorkspace"></a>
+### func (*Service) [SetWorkspace](<service.go#L110-L122>)
+
+SetWorkspace switches the canonical workspace used for subsequent
+permission decisions without replacing the service pointer. Callers MUST
+NOT switch while an agent run is using the service.
+
+```go
+func (s *Service) SetWorkspace(workspace string) error
 ```
 

@@ -46,6 +46,7 @@ standard library is used so the static binary stays self-contained.
   - [func (*SplitHistory) Add](#SplitHistory.Add)
   - [func (*SplitHistory) Command](#SplitHistory.Command)
   - [func (*SplitHistory) Next](#SplitHistory.Next)
+  - [func (*SplitHistory) NextFor](#SplitHistory.NextFor)
   - [func (*SplitHistory) Prev](#SplitHistory.Prev)
   - [func (*SplitHistory) Prompt](#SplitHistory.Prompt)
   - [func (*SplitHistory) Reset](#SplitHistory.Reset)
@@ -90,7 +91,7 @@ func IsCommandLine(line string) bool
 ```
 
 <a name="IsTerminal"></a>
-## func [IsTerminal](<terminal_linux.go#L17-L24>)
+## func [IsTerminal](<terminal_linux.go#L17-L25>)
 
 IsTerminal reports whether f is connected to a terminal.
 
@@ -99,7 +100,7 @@ func IsTerminal(f *os.File) bool
 ```
 
 <a name="MakeRaw"></a>
-## func [MakeRaw](<terminal_linux.go#L27-L44>)
+## func [MakeRaw](<terminal_linux.go#L28-L47>)
 
 MakeRaw switches f into raw mode and returns a restore function.
 
@@ -108,7 +109,7 @@ func MakeRaw(f *os.File) (func(), error)
 ```
 
 <a name="NotifyResize"></a>
-## func [NotifyResize](<terminal_linux.go#L94-L98>)
+## func [NotifyResize](<terminal_linux.go#L100-L104>)
 
 NotifyResize delivers SIGWINCH notifications for terminal redraws.
 
@@ -117,7 +118,7 @@ func NotifyResize() (<-chan os.Signal, func())
 ```
 
 <a name="ReadByteTimeout"></a>
-## func [ReadByteTimeout](<terminal_linux.go#L71-L91>)
+## func [ReadByteTimeout](<terminal_linux.go#L77-L97>)
 
 ReadByteTimeout waits up to timeout for one input byte; ok=false means timeout.
 
@@ -126,7 +127,7 @@ func ReadByteTimeout(in *bufio.Reader, fd uintptr, timeout time.Duration) (byte,
 ```
 
 <a name="ReadInteractiveLine"></a>
-## func [ReadInteractiveLine](<lineedit.go#L273-L335>)
+## func [ReadInteractiveLine](<lineedit.go#L285-L347>)
 
 ReadInteractiveLine reads one line using a raw terminal line editor with
 cursor movement, history, TAB completion and Ctrl+C cancellation. On
@@ -157,7 +158,7 @@ func ReadSecret(f *os.File, out io.Writer, prompt string) (string, error)
 ```
 
 <a name="TermSize"></a>
-## func [TermSize](<terminal_linux.go#L101-L113>)
+## func [TermSize](<terminal_linux.go#L107-L120>)
 
 TermSize returns terminal width/height with safe defaults.
 
@@ -282,7 +283,7 @@ func (h *History) Reset()
 ```
 
 <a name="LineCompleter"></a>
-## type [LineCompleter](<lineedit.go#L21>)
+## type [LineCompleter](<lineedit.go#L23>)
 
 LineCompleter completes the current input line at the rune cursor position.
 It returns the updated line, cursor and whether a completion was applied.
@@ -368,6 +369,17 @@ Next returns the next entry of the stream being browsed, if any.
 func (h *SplitHistory) Next() (string, bool)
 ```
 
+<a name="SplitHistory.NextFor"></a>
+### func (*SplitHistory) [NextFor](<history.go#L195-L209>)
+
+NextFor returns the next entry of the stream selected by current, resetting
+browsing in the other stream so a slash line never advances prompt history
+and a prompt line never advances command history.
+
+```go
+func (h *SplitHistory) NextFor(current string) (string, bool)
+```
+
 <a name="SplitHistory.Prev"></a>
 ### func (*SplitHistory) [Prev](<history.go#L169-L182>)
 
@@ -387,7 +399,7 @@ func (h *SplitHistory) Prompt() *History
 ```
 
 <a name="SplitHistory.Reset"></a>
-### func (*SplitHistory) [Reset](<history.go#L193-L200>)
+### func (*SplitHistory) [Reset](<history.go#L212-L219>)
 
 Reset leaves history browsing in both streams.
 

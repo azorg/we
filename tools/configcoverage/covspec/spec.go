@@ -24,11 +24,11 @@ const (
 	AuthProvider = "p1"
 )
 
-// LeafCount is the number of option leaves of the live matrix: 269 leaves of
-// config.BuildMenuTree() (config 135, models 33, keys 65, mcp 13,
+// LeafCount is the number of option leaves of the live matrix: 273 leaves of
+// config.BuildMenuTree() (config 138, models 33, keys 66, mcp 13,
 // permissions 17, trust 3, auth 3) plus the redaction.yaml leaf
 // projects.<workspace>.policy.
-const LeafCount = 270
+const LeafCount = 274
 
 // TemplateLeafCount is the number of schema leaves with template segments
 // (<name>, <id>, <provider>, <workspace>, rules[]).
@@ -156,11 +156,12 @@ func ConcretePath(path, workspace string) string {
 var appletRoutedOps = map[string]bool{
 	"mcp:enable": true, "mcp:disable": true, "mcp:expose": true,
 	"mcp:probe": true, "mcp:call": true, "mcp:login": true, "mcp:logout": true,
-	"permissions:mode":  true,
-	"redaction:status":  true,
-	"redaction:policy":  true,
-	"redaction:reset":   true,
-	"redaction:preview": true,
+	"permissions:mode":    true,
+	"redaction:status":    true,
+	"redaction:policy":    true,
+	"redaction:reset":     true,
+	"redaction:preview":   true,
+	"redaction:templates": true,
 }
 
 // AppletRoutedOps returns a copy of the operation nodes routed by the shared

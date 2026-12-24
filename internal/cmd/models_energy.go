@@ -5,7 +5,6 @@ package cmd
 import (
 	"context"
 	"flag"
-	"fmt"
 	"io"
 	"strconv"
 	"strings"
@@ -46,14 +45,14 @@ func formatFloat(v float64) string {
 }
 
 func printEnergyView(w io.Writer, v energyView) {
-	fmt.Fprintf(w, "model: %s\n", v.Ref)
-	fmt.Fprintf(w, "power-watts: %s\n", formatFloat(v.PowerWatts))
-	fmt.Fprintf(w, "energy-price-kwh: %s\n", formatFloat(v.EnergyPriceKWh))
-	fmt.Fprintf(w, "energy-j-per-token: %s\n", formatFloat(v.EnergyJPerToken))
+	outWritef(w, "model: %s\n", v.Ref)
+	outWritef(w, "power-watts: %s\n", formatFloat(v.PowerWatts))
+	outWritef(w, "energy-price-kwh: %s\n", formatFloat(v.EnergyPriceKWh))
+	outWritef(w, "energy-j-per-token: %s\n", formatFloat(v.EnergyJPerToken))
 	if strings.TrimSpace(v.Currency) != "" {
-		fmt.Fprintf(w, "currency: %s\n", v.Currency)
+		outWritef(w, "currency: %s\n", v.Currency)
 	}
-	fmt.Fprintf(w, "method: %s\n", v.Method)
+	outWritef(w, "method: %s\n", v.Method)
 }
 
 func runModelsEnergy(streams IO, args []string) int {
@@ -70,18 +69,18 @@ func runModelsEnergy(streams IO, args []string) int {
 	fs.BoolVar(&clear, "clear", false, "clear power-watts, energy-price-kwh and energy-j-per-token")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we models energy: %v\n", err)
+		outWritef(streams.Stderr, "we models energy: %v\n", err)
 		return 2
 	}
 	if len(fs.Args()) == 0 || strings.TrimSpace(fs.Args()[0]) == "" {
-		fmt.Fprintln(streams.Stderr, "we models energy: model reference is required (provider/model)")
+		outWriteln(streams.Stderr, "we models energy: model reference is required (provider/model)")
 		return 2
 	}
 	ref := strings.TrimSpace(fs.Args()[0])
 	visited := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { visited[f.Name] = true })
 	if clear && (visited["power-watts"] || visited["energy-price-kwh"] || visited["energy-j-per-token"] || visited["currency"]) {
-		fmt.Fprintln(streams.Stderr, "we models energy: --clear cannot be combined with set flags")
+		outWriteln(streams.Stderr, "we models energy: --clear cannot be combined with set flags")
 		return 2
 	}
 	cfg, err := loadConfigForCLI(path)
@@ -148,11 +147,11 @@ func runModelsCalibrate(ctx context.Context, streams IO, args []string) int {
 	fs.IntVar(&runs, "runs", calibrate.DefaultRuns, "number of benchmark runs")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we models calibrate: %v\n", err)
+		outWritef(streams.Stderr, "we models calibrate: %v\n", err)
 		return 2
 	}
 	if len(fs.Args()) == 0 || strings.TrimSpace(fs.Args()[0]) == "" {
-		fmt.Fprintln(streams.Stderr, "we models calibrate: model reference is required (provider/model)")
+		outWriteln(streams.Stderr, "we models calibrate: model reference is required (provider/model)")
 		return 2
 	}
 	ref := strings.TrimSpace(fs.Args()[0])
@@ -171,7 +170,7 @@ func runModelsCalibrate(ctx context.Context, streams IO, args []string) int {
 		return printConfigError(streams, "we models calibrate", err)
 	}
 	if key == "" && llm.APIRequiresKey(resolved.API) {
-		fmt.Fprintf(streams.Stderr, "we models calibrate: missing API key for %s (set %s or run we auth set)\n", resolved.Ref, resolved.APIKeyEnv)
+		outWritef(streams.Stderr, "we models calibrate: missing API key for %s (set %s or run we auth set)\n", resolved.Ref, resolved.APIKeyEnv)
 		return 2
 	}
 	opts := calibrate.Options{
@@ -185,26 +184,26 @@ func runModelsCalibrate(ctx context.Context, streams IO, args []string) int {
 	}
 	res, err := calibrate.Run(ctx, opts)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we models calibrate: %v\n", err)
+		outWritef(streams.Stderr, "we models calibrate: %v\n", err)
 		return 1
 	}
 	if asJSON {
 		return writeJSON(streams, res)
 	}
-	fmt.Fprintf(streams.Stdout, "model: %s\n", res.Ref)
-	fmt.Fprintf(streams.Stdout, "benchmark: %s\n", res.Benchmark)
-	fmt.Fprintf(streams.Stdout, "context-tokens: %d\n", res.ContextTokens)
-	fmt.Fprintf(streams.Stdout, "runs: %d\n", res.Runs)
-	fmt.Fprintf(streams.Stdout, "power-watts: %s\n", formatFloat(res.PowerWatts))
-	fmt.Fprintf(streams.Stdout, "energy-j-per-token: %s\n", formatFloat(res.EnergyJPerToken))
-	fmt.Fprintf(streams.Stdout, "kwh-per-1m-tokens: %s\n", formatFloat(res.KWhPer1M))
-	fmt.Fprintf(streams.Stdout, "currency: %s\n", res.Currency)
+	outWritef(streams.Stdout, "model: %s\n", res.Ref)
+	outWritef(streams.Stdout, "benchmark: %s\n", res.Benchmark)
+	outWritef(streams.Stdout, "context-tokens: %d\n", res.ContextTokens)
+	outWritef(streams.Stdout, "runs: %d\n", res.Runs)
+	outWritef(streams.Stdout, "power-watts: %s\n", formatFloat(res.PowerWatts))
+	outWritef(streams.Stdout, "energy-j-per-token: %s\n", formatFloat(res.EnergyJPerToken))
+	outWritef(streams.Stdout, "kwh-per-1m-tokens: %s\n", formatFloat(res.KWhPer1M))
+	outWritef(streams.Stdout, "currency: %s\n", res.Currency)
 	if res.CostKnown {
-		fmt.Fprintf(streams.Stdout, "energy-price-kwh: %s\n", formatFloat(res.EnergyPriceKWh))
-		fmt.Fprintf(streams.Stdout, "estimated-cost-per-1m: %s\n", formatFloat(res.EstCostPer1M))
+		outWritef(streams.Stdout, "energy-price-kwh: %s\n", formatFloat(res.EnergyPriceKWh))
+		outWritef(streams.Stdout, "estimated-cost-per-1m: %s\n", formatFloat(res.EstCostPer1M))
 	}
 	for _, rr := range res.RunResults {
-		fmt.Fprintf(streams.Stdout, "run %d: duration-ms=%d tokens=%d j-per-token=%s\n", rr.Run, rr.DurationMs, rr.TotalTokens, formatFloat(rr.JPerToken))
+		outWritef(streams.Stdout, "run %d: duration-ms=%d tokens=%d j-per-token=%s\n", rr.Run, rr.DurationMs, rr.TotalTokens, formatFloat(rr.JPerToken))
 	}
 	return 0
 }

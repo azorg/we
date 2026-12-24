@@ -72,11 +72,15 @@ func TestStdioClientInitializeListCall(t *testing.T) {
 		Args:    []string{"-test.run=TestHelperMCPProcess"},
 		Env:     map[string]string{"WE_MCP_HELPER": "1"},
 	}
-	c, err := StartStdio(srv)
-	if err != nil {
-		t.Fatalf("StartStdio: %v", err)
+	c, err := StartClient(srv)
+	if err != nil || c == nil {
+		t.Fatalf("StartClient (stdio) = %v, %v; want non-nil client and no error", c, err)
 	}
-	defer c.Close()
+	t.Cleanup(func() {
+		if err := c.Close(); err != nil {
+			t.Errorf("Close: %v", err)
+		}
+	})
 	ctx := context.Background()
 	info, err := c.Initialize(ctx)
 	if err != nil || info.ServerName != "fake" || info.ProtocolVersion != "2024-11-05" {
@@ -89,6 +93,23 @@ func TestStdioClientInitializeListCall(t *testing.T) {
 	res, err := c.CallTool(ctx, "echo", map[string]any{"text": "hello"})
 	if err != nil || res.IsError || res.Text() != "echo:hello" {
 		t.Fatalf("CallTool = %+v err=%v", res, err)
+	}
+}
+
+func TestStartClientStartupError(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		server Server
+	}{
+		{name: "stdio", server: Server{}},
+		{name: "http", server: Server{URL: "ws://example.test/mcp"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, err := StartClient(tc.server)
+			if client != nil || err == nil {
+				t.Errorf("StartClient = %#v, %v; want nil Client and a startup error", client, err)
+			}
+		})
 	}
 }
 
@@ -155,7 +176,7 @@ func TestHTTPClientInitializeListCall(t *testing.T) {
 	if err != nil {
 		t.Fatalf("StartHTTP: %v", err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	ctx := context.Background()
 	info, err := c.Initialize(ctx)
 	if err != nil || info.ServerName != "httpmock" || info.ProtocolVersion != "2024-11-05" {
@@ -208,7 +229,7 @@ func TestHTTPClientSSEAndStatusError(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	if _, err := c.ListTools(context.Background()); err == nil || !strings.Contains(err.Error(), "401") {
 		t.Fatalf("expected HTTP 401 error, got %v", err)
 	}

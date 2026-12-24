@@ -5,7 +5,6 @@ package cmd
 import (
 	"bufio"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -94,7 +93,7 @@ func (p *cliPrompter) Line(prompt string, choices []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	fmt.Fprintln(p.out, line)
+	outWriteln(p.out, line)
 	return line, nil
 }
 
@@ -110,19 +109,19 @@ func (p *cliPrompter) Secret(prompt string) (string, error) {
 		return "", err
 	}
 	if strings.TrimSpace(line) == "" {
-		fmt.Fprintln(p.out, "(empty)")
+		outWriteln(p.out, "(empty)")
 	} else {
-		fmt.Fprintln(p.out, config.WizardMaskedSecret)
+		outWriteln(p.out, config.WizardMaskedSecret)
 	}
 	return line, nil
 }
 
 func flowInputError(streams IO, promptKind string, err error) int {
 	if errors.Is(err, cliui.ErrInterrupted) || errors.Is(err, io.EOF) {
-		fmt.Fprintln(streams.Stderr, promptKind+" cancelled")
+		outWriteln(streams.Stderr, promptKind+" cancelled")
 		return 1
 	}
-	fmt.Fprintf(streams.Stderr, "%s: %v\n", promptKind, err)
+	outWritef(streams.Stderr, "%s: %v\n", promptKind, err)
 	return 1
 }
 
@@ -158,11 +157,11 @@ func runConfigWizardWithPrompter(streams IO, p *cliPrompter, path string, noComm
 		}
 		_, done, serr := flow.Submit(line)
 		if errors.Is(serr, config.ErrFlowCancelled) {
-			fmt.Fprintln(streams.Stdout, "models cancelled")
+			outWriteln(streams.Stdout, "models cancelled")
 			return 0
 		}
 		if serr != nil {
-			fmt.Fprintf(streams.Stderr, "error: %v\n", serr)
+			outWritef(streams.Stderr, "error: %v\n", serr)
 			continue
 		}
 		if !done {
@@ -178,14 +177,14 @@ func runConfigWizardWithPrompter(streams IO, p *cliPrompter, path string, noComm
 		if resolved, rerr := updated.Resolve(""); rerr == nil {
 			defaultRef = resolved.Ref
 		}
-		fmt.Fprintf(streams.Stdout, "model saved: provider=%s api=%s model=%s default=%s\n",
+		outWritef(streams.Stdout, "model saved: provider=%s api=%s model=%s default=%s\n",
 			opts.Provider, updated.Providers[opts.Provider].API, opts.Model, defaultRef)
 		if opts.APIKey != "" {
 			authName := opts.AuthRef
 			if authName == "" {
 				authName = opts.Provider
 			}
-			fmt.Fprintf(streams.Stdout, "auth: saved credentials for %s\n", authName)
+			outWritef(streams.Stdout, "auth: saved credentials for %s\n", authName)
 		}
 		if probe {
 			okProbe, detail := config.ProbeEndpoint(updated.Providers[opts.Provider].BaseURL)
@@ -193,9 +192,9 @@ func runConfigWizardWithPrompter(streams IO, p *cliPrompter, path string, noComm
 			if okProbe {
 				status = "reachable"
 			}
-			fmt.Fprintf(streams.Stdout, "probe: %s (%s)\n", status, detail)
+			outWritef(streams.Stdout, "probe: %s (%s)\n", status, detail)
 		}
-		fmt.Fprintf(streams.Stdout, "config written: %s\n", config.ModelsPathFor(svc.FilePath()))
+		outWritef(streams.Stdout, "config written: %s\n", config.ModelsPathFor(svc.FilePath()))
 		return 0
 	}
 	return 0

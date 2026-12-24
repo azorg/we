@@ -104,6 +104,23 @@ func NewService(dir, workspace string) (*Service, error) {
 	return &Service{Dir: dir, Workspace: ws}, nil
 }
 
+// SetWorkspace switches the canonical workspace used for subsequent
+// permission decisions without replacing the service pointer. Callers MUST
+// NOT switch while an agent run is using the service.
+func (s *Service) SetWorkspace(workspace string) error {
+	if s == nil {
+		return errors.New("perm: nil service")
+	}
+	ws, err := CanonicalWorkspace(workspace)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.Workspace = ws
+	s.mu.Unlock()
+	return nil
+}
+
 // NewSessionService creates a Service with an in-memory workspace (tests).
 func NewSessionService(workspace string) *Service {
 	ws, err := CanonicalWorkspace(workspace)
@@ -115,6 +132,7 @@ func NewSessionService(workspace string) *Service {
 
 func (s *Service) loadFile() (File, error) {
 	path := StorePath(s.Dir)
+	// #nosec G304 -- permissions file path under the fixed user/project store
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -236,13 +254,13 @@ func ParseDirective(value string) (Directive, bool) {
 	case "read-all", "read_all", "readall":
 		return Directive{
 			Name:     DirectiveReadAll,
-			Tools:    []string{"read", "grep", "find", "ls", "idx"},
+			Tools:    []string{"read", "grep", "find", "ls", "idx", "handbook"},
 			Resource: DirectiveResource,
 		}, true
 	case "all":
 		return Directive{
 			Name:     DirectiveAll,
-			Tools:    []string{"read", "write", "edit", "bash", "grep", "find", "ls", "idx"},
+			Tools:    []string{"read", "write", "edit", "bash", "grep", "find", "ls", "idx", "handbook"},
 			Resource: DirectiveResource,
 		}, true
 	default:
@@ -545,6 +563,7 @@ func (s *Service) loadProjectLocal() []Rule {
 	if path == "" {
 		return nil
 	}
+	// #nosec G304 -- permissions file path under the fixed user/project store
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil

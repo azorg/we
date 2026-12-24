@@ -14,6 +14,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/azorg/cterm/pkg/expandhome"
 )
 
 const (
@@ -48,6 +50,93 @@ func (s *session) handlePWD(args []string) string {
 		return "error: pwd: " + err.Error()
 	}
 	return wd
+}
+
+// currentWorkDir returns the session working directory or the process cwd.
+func (s *session) currentWorkDir() string {
+	if wd := strings.TrimSpace(s.opts.WorkDir); wd != "" {
+		return wd
+	}
+	if wd, err := os.Getwd(); err == nil && wd != "" {
+		return wd
+	}
+	return "."
+}
+
+// footerWorkDir shows the logical route without using it as a workspace root.
+func (s *session) footerWorkDir() string {
+	dir := s.logicalWorkDir
+	if dir == "" {
+		dir = s.opts.WorkDir
+	}
+	return sanitize(displayHomePath(dir))
+}
+
+// cdBaseDir uses the logical route only while it still identifies the workspace.
+func (s *session) cdBaseDir() string {
+	physical := s.currentWorkDir()
+	if logical := s.logicalWorkDir; logical != "" && logical != physical {
+		alias, err := os.Stat(logical)
+		if err == nil {
+			actual, err := os.Stat(physical)
+			if err == nil && os.SameFile(alias, actual) {
+				return logical
+			}
+		}
+	}
+	return physical
+}
+
+// handleCD implements /cd [path]: switch the session working directory and
+// reload workspace-dependent state. Without a path it changes to $HOME.
+func (s *session) handleCD(args []string) string {
+	if s.busy {
+		return "error: cd: session is busy; wait for the current turn to finish"
+	}
+	if len(args) > 1 {
+		return "error: cd: too many arguments (usage: /cd [path])"
+	}
+	raw := ""
+	if len(args) == 1 {
+		raw = args[0]
+	}
+	var expanded string
+	if raw == "" {
+		home, err := os.UserHomeDir()
+		if err != nil || strings.TrimSpace(home) == "" {
+			return "error: cd: cannot determine home directory"
+		}
+		expanded = home
+	} else {
+		var err error
+		expanded, err = expandhome.ExpandHome(raw)
+		if err != nil {
+			return "error: cd: " + err.Error()
+		}
+	}
+	target := expanded
+	if !filepath.IsAbs(target) {
+		target = filepath.Join(s.cdBaseDir(), target)
+	}
+	target, err := filepath.Abs(target)
+	if err != nil {
+		return "error: cd: " + err.Error()
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return fmt.Sprintf("error: cd: %s: no such file or directory", raw)
+		}
+		return "error: cd: " + err.Error()
+	}
+	if !info.IsDir() {
+		return fmt.Sprintf("error: cd: %s: not a directory", raw)
+	}
+	canonical, err := s.switchWorkDir(target)
+	if err != nil {
+		return "error: cd: " + err.Error()
+	}
+	return "cwd: " + canonical
 }
 
 // expandTildeArg expands a leading ~/ (or bare ~) in one ls path argument.
@@ -102,6 +191,7 @@ func runSystemLS(workDir, lsPath string, args []string, timeout time.Duration) (
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	var stdout, stderr boundedOutput
+	// #nosec G204 -- ls path resolved from PATH for the /ls command
 	cmd := exec.CommandContext(ctx, lsPath, args...)
 	cmd.Dir = workDir
 	cmd.Stdout = &stdout
@@ -404,9 +494,14 @@ func humanLSSize(n int64) string {
 		v /= 1024
 		u++
 	}
+	if u < 1 || u > len(units) {
+		return fmt.Sprintf("%.0f", v)
+	}
 	if v >= 10 {
+		// #nosec G602 -- u is 1..len(units) after the loop guard; units[u-1] is safe
 		return fmt.Sprintf("%.0f%s", v, units[u-1])
 	}
+	// #nosec G602 -- u is 1..len(units) after the loop guard; units[u-1] is safe
 	return fmt.Sprintf("%.1f%s", v, units[u-1])
 }
 
@@ -426,6 +521,58 @@ var lsFlagCompletions = []struct {
 	{"-S", "sort by size"},
 	{"-d", "list directories themselves"},
 	{"--", "end of options"},
+}
+
+// completeDirArg offers directory-only completions for /cd: relative to the
+// session working directory, absolute, or with a leading tilde.
+func (s *session) completeDirArg(prefix string) []completionItem {
+	if prefix == "~" {
+		return []completionItem{commandItem("~/", "home dir")}
+	}
+	if strings.HasPrefix(prefix, "~") && !strings.HasPrefix(prefix, "~/") {
+		return nil
+	}
+	baseDir := s.cdBaseDir()
+	dirPrefix, namePrefix := "", prefix
+	if idx := strings.LastIndex(prefix, "/"); idx >= 0 {
+		dirPrefix = prefix[:idx+1]
+		namePrefix = prefix[idx+1:]
+	}
+	searchDir := dirPrefix
+	if strings.HasPrefix(dirPrefix, "~/") {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			searchDir = filepath.Join(home, filepath.FromSlash(strings.TrimPrefix(dirPrefix, "~/")))
+		}
+	}
+	fsDir := filepath.FromSlash(searchDir)
+	if !filepath.IsAbs(fsDir) {
+		fsDir = filepath.Join(baseDir, fsDir)
+	}
+	entries, err := os.ReadDir(fsDir)
+	if err != nil {
+		return nil
+	}
+	var out []completionItem
+	for _, e := range entries {
+		name := e.Name()
+		if strings.HasPrefix(name, ".") && !strings.HasPrefix(namePrefix, ".") {
+			continue
+		}
+		if !strings.HasPrefix(name, namePrefix) {
+			continue
+		}
+		isDir := e.IsDir()
+		if !isDir && e.Type()&os.ModeSymlink != 0 {
+			if info, serr := os.Stat(filepath.Join(fsDir, name)); serr == nil && info.IsDir() {
+				isDir = true
+			}
+		}
+		if !isDir {
+			continue
+		}
+		out = append(out, commandItem(dirPrefix+name+"/", "dir"))
+	}
+	return out
 }
 
 // completeLSArgs offers common ls flags and path completions for /ls.

@@ -1,0 +1,22 @@
+name: git-commit
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Commit workspace changes with the /git-commit command and optionally commit automatically when the agent settles
+  ru: Коммит изменений рабочего каталога командой /git-commit и необязательный авто-коммит при завершении агента
+entry: main.lua
+config:
+  auto:
+    type: boolean
+    default: false
+    description: Commit pending workspace changes automatically when the agent settles.
+  message:
+    type: string
+    default: "chore: agent changes"
+    description: Default commit message used when /git-commit receives no message argument.
+permissions:
+  exec: [git]
+provides:
+  commands: [git-commit]
+  hooks: [agent_settled]

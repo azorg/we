@@ -2,8 +2,15 @@
 
 package ext
 
+// ToolFilterHook is reserved for synchronous authorization, not event delivery.
+const ToolFilterHook = "tool_call_before"
+
 // Immutable extension contract, filesystem and sandbox constants.
 const (
+	// maxSettingInteger is the largest safe integer in Lua's float64 representation.
+	maxSettingInteger = 1<<53 - 1
+	// volumeMigrated prevents a reset from resurrecting legacy beep state.
+	volumeMigrated = "_volume_migrated"
 	// ManifestFileName is the default extension manifest filename.
 	ManifestFileName = "manifest.yaml"
 	// manifestAltYAMLFile and manifestJSONFile are alternate manifest names.

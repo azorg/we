@@ -5,7 +5,7 @@
 | Файл | `doc/SPEC/SPEC-O-contracts.md` |
 | Версия | 0.0.1 |
 | Дата | 2026-12-19 |
-| Статус | DRAFT |
+| Статус | ACTIVE |
 
 ## 1. Границы пакетов (целевые)
 
@@ -38,9 +38,11 @@
 `github.com/azorg/xlog` (логи), `github.com/azorg/cterm/pkg/{yconf,confdoc,
 genconf}` (+ `goccy/go-yaml`, `go.yaml.in/yaml/v3`) — файл конфигурации,
 `atomicwrite`/`duration`/`expandhome`/`flagoptional` — утилиты,
-`github.com/yuin/gopher-lua` — Lua, pure-Go SQLite — при необходимости,
-`golang.org/x/term`/`github.com/creack/pty` — CLI/REPL/PTY-тесты. Локальные
-копии запрещены; Fyne/cgo не используются.
+`github.com/yuin/gopher-lua` — Lua, `zombiezen.com/go/sqlite` (pure Go) —
+изолированные SQLite Lua-расширений, `github.com/coder/websocket` —
+WebSocket-клиент/сервер (RFC 6455), `github.com/clipperhouse/displaywidth`
+и `uax14` — графемы и переносы, `golang.org/x/term`/`github.com/creack/pty` —
+CLI/REPL/PTY-тесты. Локальные копии запрещены; Fyne/cgo не используются.
 
 ## 4. Контракты, не входящие в MVP
 

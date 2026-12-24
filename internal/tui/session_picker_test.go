@@ -157,4 +157,73 @@ func TestTreeLabelsFoldFiltersQueryAndTime(t *testing.T) {
 	}
 }
 
+func TestSessionPickerKeyNavigationAndEmptyPanel(t *testing.T) {
+	s := newSessionPickerTest(t)
+	if got := s.openSessionPickerQuery(""); got != "" || len(s.pickerRefs) != 3 {
+		t.Fatalf("open = %q, refs=%v", got, s.pickerRefs)
+	}
+	for _, tc := range []struct {
+		key  string
+		want int
+	}{{"up", 0}, {"down", 1}, {"pagedown", 2}, {"down", 2}, {"pageup", 0}} {
+		if handled := s.handleSessionPickerKey(tc.key); !handled || s.pickerIdx != tc.want {
+			t.Fatalf("%s: handled=%v index=%d, want handled at %d", tc.key, handled, s.pickerIdx, tc.want)
+		}
+	}
+	for _, want := range []string{"threaded", "name", "messages", "-recent", "recent"} {
+		if handled := s.handleSessionPickerKey("ctrl+s"); !handled || s.pickerSessionSort != want || len(s.pickerRefs) != 3 {
+			t.Fatalf("sort: handled=%v sort=%q refs=%v, want sort %q with all sessions", handled, s.pickerSessionSort, s.pickerRefs, want)
+		}
+	}
+	if got := s.openSessionPickerQuery("no-such-session"); got != "" || len(s.pickerRefs) != 0 {
+		t.Fatalf("empty search = %q, refs=%v", got, s.pickerRefs)
+	}
+	if handled := s.handleSessionPickerKey("pagedown"); !handled || s.pickerIdx != 0 || s.selectedSessionID() != "" {
+		t.Fatalf("empty page down: handled=%v index=%d refs=%v", handled, s.pickerIdx, s.pickerRefs)
+	}
+	lines := s.pickerPanelLines(80, 24)
+	if len(lines) != 2 || lines[0] != `session> query="no-such-session" no matches` || lines[1] != "no matching sessions" {
+		t.Fatalf("empty panel = %q", lines)
+	}
+	if handled := s.handleSessionPickerKey("enter"); !handled || s.picker != "" || s.sess != nil {
+		t.Fatalf("empty enter: handled=%v picker=%q session=%+v", handled, s.picker, s.sess)
+	}
+}
+
+func TestSessionPickerDeleteModalKeepsTargetUntilConfirmed(t *testing.T) {
+	s := newSessionPickerTest(t)
+	ctx := context.Background()
+	if got := s.openSessionPickerQuery("re:^s-two$"); got != "" || s.selectedSessionID() != "s-two" {
+		t.Fatalf("open = %q, refs=%v", got, s.pickerRefs)
+	}
+	if handled := s.handleSessionPickerKey("ctrl+d"); !handled || s.pickerMode != "confirm-delete" || s.pickerConfirmID != "s-two" {
+		t.Fatalf("delete: handled=%v mode=%q target=%q", handled, s.pickerMode, s.pickerConfirmID)
+	}
+	lines := s.pickerPanelLines(40, 10)
+	if len(lines) != 3 || !strings.HasPrefix(lines[0], "session> 1/1 ") || lines[1] != "delete session s-two? y/N" || !strings.HasPrefix(lines[2], "→ s-two") {
+		t.Fatalf("confirmation panel = %q", lines)
+	}
+	if handled := s.handleSessionPickerKey("down"); !handled || s.pickerIdx != 0 || s.pickerConfirmID != "s-two" {
+		t.Fatalf("down in modal: handled=%v index=%d target=%q", handled, s.pickerIdx, s.pickerConfirmID)
+	}
+	if handled := s.handleSessionPickerKey("escape"); !handled || s.picker != "session" || s.pickerMode != "" || s.pickerConfirmID != "" {
+		t.Fatalf("cancel: handled=%v picker=%q mode=%q target=%q", handled, s.picker, s.pickerMode, s.pickerConfirmID)
+	}
+	if loaded, err := s.store.Load(ctx, "s-two"); err != nil || loaded.Header.Name != "Beta feature" {
+		t.Fatalf("cancel changed target: session=%+v err=%v", loaded, err)
+	}
+	if handled := s.handleSessionPickerKey("ctrl+d"); !handled || s.pickerConfirmID != "s-two" {
+		t.Fatalf("reopen confirmation: handled=%v target=%q", handled, s.pickerConfirmID)
+	}
+	if handled := s.handleSessionPickerKey("enter"); !handled || s.pickerMode != "" || s.pickerConfirmID != "" || len(s.pickerRefs) != 0 {
+		t.Fatalf("confirm: handled=%v mode=%q target=%q refs=%v", handled, s.pickerMode, s.pickerConfirmID, s.pickerRefs)
+	}
+	if loaded, err := s.store.Load(ctx, "s-two"); err == nil || loaded != nil {
+		t.Fatalf("confirmed target still loads: session=%+v err=%v", loaded, err)
+	}
+	if loaded, err := s.store.Load(ctx, "s-one"); err != nil || loaded.Header.Name != "Alpha" {
+		t.Fatalf("confirmation changed another session: session=%+v err=%v", loaded, err)
+	}
+}
+
 // EOF: "session_picker_test.go"

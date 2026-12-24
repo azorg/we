@@ -14,22 +14,12 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/compaction"
 	"github.com/azorg/we/pkg/trust"
 	"github.com/azorg/we/version"
 )
-
-func baseName(p string) string {
-	if p == "" {
-		return "."
-	}
-	b := filepath.Base(p)
-	if b == "." || b == "/" {
-		return p
-	}
-	return b
-}
 
 func (s *session) sessionShort() string {
 	if s.sess != nil && s.sess.Header.ID != "" {
@@ -102,19 +92,6 @@ func (s *session) debugText() string {
 	}, "\n")
 }
 
-func (s *session) hotkeysText() string {
-	kb := s.bindings
-	if kb == nil {
-		kb = LoadKeybindings("")
-	}
-	var b strings.Builder
-	b.WriteString("Active keybindings (edit in /keys or ~/.we/keybindings.yaml):")
-	for _, action := range keyActions {
-		fmt.Fprintf(&b, "\n  %-34s %-34s %s", action, kb.KeysText(action), keyActionDesc[action])
-	}
-	return b.String()
-}
-
 func (s *session) handleThinking(args []string) string {
 	if len(args) == 0 {
 		return "thinking: " + s.thinking + " (available: " + strings.Join(thinkingLevels, "|") + ")"
@@ -150,14 +127,26 @@ func (s *session) handleScopedModels() string {
 }
 
 func (s *session) handleNewSession() string {
+	s.lastContext = 0
 	s.history = nil
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
 	s.resetScrollFollow()
-	s.webToolsEnabled = false
+	s.setWebTools(false)
 	if s.store != nil {
 		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: s.opts.WorkDir, Model: s.modelRef}}
+		s.pendingSessionID = sessionpkg.NewID()
+	} else {
+		s.pendingSessionID = ""
 	}
+	id, name := "", ""
+	if s.sess != nil {
+		id = s.effectiveSessionID()
+		name = s.sess.Header.Name
+	}
+	s.emitExtension("session_info_changed", map[string]any{
+		"session_id": id, "name": name, "cwd": s.opts.WorkDir, "model": s.modelRef,
+	})
 	return "new session started (history cleared)"
 }
 
@@ -177,7 +166,7 @@ func (s *session) handleWebCommand(args []string) string {
 	default:
 		return "usage: /web on|off"
 	}
-	s.webToolsEnabled = enabled
+	s.setWebTools(enabled)
 	cur := s.ensureSession()
 	if !enabled {
 		cur.Custom = removeLastCustom(cur.Custom, sessionpkg.CustomWebToolsState)
@@ -189,7 +178,13 @@ func (s *session) handleWebCommand(args []string) string {
 		s.saveCurrentSession(context.Background())
 	}
 	if enabled {
+		if s.busy {
+			return "web tools ON: web_search + web_fetch enabled for this session and applied to the next model step of the current run (network permissions still apply)"
+		}
 		return "web tools ON: web_search + web_fetch enabled for this session (network permissions still apply)"
+	}
+	if s.busy {
+		return "web tools OFF: web_search + web_fetch disabled for this session and removed from the next model step of the current run"
 	}
 	return "web tools OFF: web_search + web_fetch disabled for this session"
 }
@@ -216,10 +211,33 @@ func (s *session) recordRunOutcome(res core.Result) {
 	}
 }
 
+// effectiveSessionID returns the saved session id or the reserved id of a
+// new session before its first save.
+func (s *session) effectiveSessionID() string {
+	if s == nil {
+		return ""
+	}
+	if s.sess != nil && s.sess.Header.ID != "" {
+		return s.sess.Header.ID
+	}
+	return s.pendingSessionID
+}
+
+// applyPendingSessionID binds the reserved id to the session before saving,
+// keeping session_start/session_info_changed and the saved file consistent.
+func (s *session) applyPendingSessionID() {
+	if s == nil || s.sess == nil || s.sess.Header.ID != "" || s.pendingSessionID == "" {
+		return
+	}
+	s.sess.Header.ID = s.pendingSessionID
+	s.pendingSessionID = ""
+}
+
 func (s *session) saveCurrentSession(ctx context.Context) {
 	if s.store == nil || s.sess == nil {
 		return
 	}
+	s.applyPendingSessionID()
 	s.sess.Header.Cwd = s.opts.WorkDir
 	s.sess.Header.Model = s.modelRef
 	s.sess.Messages = s.history
@@ -280,7 +298,7 @@ func (s *session) handleName(args []string) string {
 	}
 	s.sess.Header.Name = strings.Join(args, " ")
 	s.emitExtension("session_info_changed", map[string]any{
-		"session_id": s.sess.Header.ID, "name": s.sess.Header.Name,
+		"session_id": s.effectiveSessionID(), "name": s.sess.Header.Name,
 		"cwd": s.sess.Header.Cwd, "model": s.modelRef,
 	})
 	return "name: " + s.sess.Header.Name
@@ -293,6 +311,76 @@ func (s *session) ensureSession() *sessionpkg.Session {
 	return s.sess
 }
 
+// switchWorkDir switches the session working directory to an existing
+// directory, applies the host runtime callback, reloads workspace-dependent
+// config/resources/trust/redaction and persists the session cwd.
+func (s *session) switchWorkDir(target string) (string, error) {
+	if s.busy {
+		return "", errors.New("session is busy; wait for the current turn to finish")
+	}
+	canonical, err := perm.CanonicalWorkspace(target)
+	if err != nil {
+		return "", err
+	}
+	if canonical == s.opts.WorkDir {
+		s.logicalWorkDir = target
+		if s.sess != nil {
+			s.sess.Header.Cwd = canonical
+		}
+		return canonical, nil
+	}
+	trusted := s.projectTrustedAt(canonical)
+	if _, err := config.LoadWorkspace("", canonical, trusted); err != nil {
+		return "", err
+	}
+	if s.opts.ChangeWorkDir != nil {
+		if err := s.opts.ChangeWorkDir(canonical, trusted); err != nil {
+			return "", err
+		}
+	}
+	oldDir := s.opts.WorkDir
+	s.opts.WorkDir = canonical
+	if s.sess != nil {
+		s.sess.Header.Cwd = canonical
+	}
+	if msg := s.reloadConfig(); strings.HasPrefix(msg, "error: ") {
+		s.opts.WorkDir = oldDir
+		if s.sess != nil {
+			s.sess.Header.Cwd = oldDir
+		}
+		if s.opts.ChangeWorkDir != nil {
+			_ = s.opts.ChangeWorkDir(oldDir, s.projectTrustedAt(oldDir))
+		}
+		_ = s.reloadConfig()
+		return "", errors.New(strings.TrimPrefix(msg, "error: "))
+	}
+	s.logicalWorkDir = target
+	if s.store != nil && s.sess != nil {
+		s.saveCurrentSession(context.Background())
+	} else {
+		id, name := "", ""
+		if s.sess != nil {
+			id, name = s.effectiveSessionID(), s.sess.Header.Name
+		}
+		s.emitExtension("session_info_changed", map[string]any{
+			"session_id": id, "name": name, "cwd": canonical, "model": s.modelRef,
+		})
+	}
+	s.maybeTrustPrompt()
+	return canonical, nil
+}
+
+// syncHostWorkDir propagates the current directory and trust decision to the
+// host runtime after an interactive trust prompt decision.
+func (s *session) syncHostWorkDir(trusted bool) {
+	if s.opts.ChangeWorkDir == nil {
+		return
+	}
+	if err := s.opts.ChangeWorkDir(s.opts.WorkDir, trusted); err != nil {
+		s.sayService("warning: workdir: " + err.Error())
+	}
+}
+
 func (s *session) handleExport(args []string) string {
 	if s.store == nil {
 		return "error: session store not configured"
@@ -301,6 +389,7 @@ func (s *session) handleExport(args []string) string {
 	cur.Header.Cwd = s.opts.WorkDir
 	cur.Header.Model = s.modelRef
 	cur.Messages = s.history
+	s.applyPendingSessionID()
 	if cur.Header.ID == "" {
 		cur.Header.ID = sessionpkg.NewID()
 	}
@@ -314,11 +403,12 @@ func (s *session) handleExport(args []string) string {
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(s.opts.WorkDir, path)
 		}
+		// #nosec G304 -- config/state path under the fixed agent config directory with O_NOFOLLOW
 		w, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, configFilePerm)
 		if err != nil {
 			return "error: " + err.Error()
 		}
-		defer w.Close()
+		defer func() { _ = w.Close() }()
 		lower := strings.ToLower(path)
 		if strings.HasSuffix(lower, ".html") || strings.HasSuffix(lower, ".htm") {
 			if err := sessionpkg.ExportHTML(cur, w); err != nil {
@@ -333,11 +423,12 @@ func (s *session) handleExport(args []string) string {
 	}
 	// Without a path export to a default file in the workspace.
 	path := filepath.Join(s.opts.WorkDir, "we-session-"+cur.Header.ID+".jsonl")
+	// #nosec G304 -- config/state path under the fixed agent config directory with O_NOFOLLOW
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, configFilePerm)
 	if err != nil {
 		return "error: " + err.Error()
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	if err := s.store.Export(context.Background(), cur.Header.ID, f); err != nil {
 		return "error: " + err.Error()
 	}
@@ -361,11 +452,12 @@ func (s *session) handleImport(args []string) string {
 		return "error: " + err.Error()
 	}
 	s.sess = sess
+	s.lastContext = 0
 	s.history = sess.Messages
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
 	s.modelRef = sess.Header.Model
-	s.webToolsEnabled = sess.WebToolsEnabled()
+	s.setWebTools(sess.WebToolsEnabled())
 	s.emitExtension("session_info_changed", map[string]any{
 		"session_id": sess.Header.ID, "name": sess.Header.Name,
 		"cwd": s.opts.WorkDir, "model": s.modelRef,
@@ -396,6 +488,7 @@ func (s *session) forkSessionPrefix(kind string, keep int) string {
 	cur.Header.Cwd = s.opts.WorkDir
 	cur.Header.Model = s.modelRef
 	cur.Messages = s.history
+	s.applyPendingSessionID()
 	if err := s.store.Save(context.Background(), cur); err != nil {
 		return "error: " + err.Error()
 	}
@@ -429,10 +522,11 @@ func (s *session) forkSessionPrefix(kind string, keep int) string {
 		}
 	}
 	s.sess = fork
+	s.lastContext = 0
 	s.history = fork.Messages
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
-	s.webToolsEnabled = fork.WebToolsEnabled()
+	s.setWebTools(fork.WebToolsEnabled())
 	s.emitExtension("session_tree", map[string]any{
 		"session_id": fork.Header.ID, "parent_id": cur.Header.ID, "kind": kind, "keep": keep,
 	})
@@ -483,6 +577,7 @@ func (s *session) handleResume(args []string) string {
 		}
 		if s.sess != nil && s.sess.Header.ID == id {
 			s.sess = nil
+			s.lastContext = 0
 			s.history = nil
 			s.syncPromptHistory()
 			s.resetMainPromptPanel()
@@ -506,15 +601,17 @@ func (s *session) loadSessionRef(ref string) string {
 		return "error: " + err.Error()
 	}
 	s.sess = sess
+	s.lastContext = 0
 	s.history = sess.Messages
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
-	s.webToolsEnabled = sess.WebToolsEnabled()
+	s.setWebTools(sess.WebToolsEnabled())
 	if sess.Header.Model != "" {
 		s.modelRef = sess.Header.Model
 	}
-	if sess.Header.Cwd != "" {
+	if sess.Header.Cwd != "" && sess.Header.Cwd != s.opts.WorkDir {
 		s.opts.WorkDir = sess.Header.Cwd
+		s.logicalWorkDir = ""
 	}
 	s.emitExtension("session_info_changed", map[string]any{
 		"session_id": sess.Header.ID, "name": sess.Header.Name,
@@ -593,31 +690,6 @@ func messageHasToolBlock(m llm.Message) bool {
 	return false
 }
 
-func (s *session) treeEntries(filter string) ([]int, []string, error) {
-	return s.treeEntriesFiltered(filter)
-}
-
-func (s *session) treeText() string {
-	if len(s.history) == 0 {
-		return "tree: empty session"
-	}
-	indices, entries, err := s.treeEntriesFiltered(s.effectiveTreeFilter(""))
-	if err != nil {
-		return "error: " + err.Error()
-	}
-	var lines []string
-	lines = append(lines, "session tree (linear):")
-	for i, entry := range entries {
-		idx := i + 1
-		if i < len(indices) {
-			idx = indices[i]
-		}
-		lines = append(lines, fmt.Sprintf("  %2d %s", idx, entry))
-	}
-	lines = append(lines, "we "+version.BuildInfo())
-	return strings.Join(lines, "\n")
-}
-
 func (s *session) openTreePicker(filter string) string {
 	if len(s.history) == 0 {
 		return "tree: empty session"
@@ -694,7 +766,7 @@ func (s *session) handlePreviewRequest(args []string) string {
 	if err != nil {
 		return "error: " + err.Error()
 	}
-	out, err := s.opts.Previewer(s.webContext(context.Background()), expanded, attachments, s.history, s.effectiveModelRef())
+	out, err := s.opts.Previewer(s.requestContext(context.Background()), expanded, attachments, s.history, s.effectiveModelRef())
 	if err != nil {
 		return "error: " + err.Error()
 	}
@@ -730,7 +802,11 @@ func (s *session) handleCompact(args []string) (result string) {
 	if opts.KeepRecentTokens > 0 {
 		opts.KeepRecent = 0
 	}
-	preview := compaction.Compact(s.history, opts)
+	preview, instructions, appendErr := s.opts.RequestAppenders.Compact(context.Background(), s.history, opts, "manual", s.contextWindowLimit())
+	if appendErr != nil {
+		return "compact: " + appendErr.Error()
+	}
+	opts.Instructions = instructions
 	if preview.Removed == 0 {
 		return "compact: nothing to compact"
 	}
@@ -740,6 +816,7 @@ func (s *session) handleCompact(args []string) (result string) {
 		cur.Header.Cwd = s.opts.WorkDir
 		cur.Header.Model = s.modelRef
 		cur.Messages = s.history
+		s.applyPendingSessionID()
 		if cur.Header.ID == "" {
 			cur.Header.ID = sessionpkg.NewID()
 		}
@@ -747,6 +824,7 @@ func (s *session) handleCompact(args []string) (result string) {
 			return "compact: save session: " + err.Error()
 		}
 		path := filepath.Join(s.store.Dir, cur.Header.ID+".archive-"+fmt.Sprint(time.Now().Unix())+".jsonl")
+		// #nosec G304 -- config/state path under the fixed agent config directory with O_NOFOLLOW
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, configFilePerm)
 		if err != nil {
 			return "compact: archive: " + err.Error()
@@ -771,6 +849,7 @@ func (s *session) handleCompact(args []string) (result string) {
 		opts.Summary = strings.TrimSpace(summary)
 		res = compaction.Compact(s.history, opts)
 	}
+	s.lastContext = 0
 	s.history = res.Messages
 	s.resetScrollFollow()
 	s.saveCurrentSession(context.Background())
@@ -787,8 +866,6 @@ func wizardStepIsSecret(key string) bool {
 }
 
 var wizardSteps = config.BaseWizardSteps()
-var cloudPricingSteps = config.CloudPricingSteps()
-var localEnergySteps = config.LocalEnergySteps()
 
 func (s *session) startWizard() string {
 	return s.startWizardForRef("")
@@ -822,10 +899,6 @@ func (s *session) wizardConfig() config.Config {
 	return cfg
 }
 
-func (s *session) wizardDefaultsFromConfig() map[string]string {
-	return s.wizardDefaultsFromConfigForRef("")
-}
-
 func (s *session) wizardDefaultsFromConfigForRef(ref string) map[string]string {
 	if strings.TrimSpace(ref) == "" {
 		ref = s.effectiveModelRef()
@@ -835,10 +908,6 @@ func (s *session) wizardDefaultsFromConfigForRef(ref string) map[string]string {
 
 func (s *session) wizardProviderNames() []string {
 	return s.wizardConfig().ProviderNames()
-}
-
-func wizardPrompt(key, def string) string {
-	return config.WizardPrompt(key, def)
 }
 
 func wizardChoices(key string, providers ...string) []string {

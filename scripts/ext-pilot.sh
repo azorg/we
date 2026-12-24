@@ -108,9 +108,9 @@ run_task() {
           fi
           ;;
         mcp)
-          if "$WE_BIN" config mcp add "$name" --command python3 --arg "$MCP_SCRIPT" --project "$WS" >/dev/null 2>"$TMP/$name.mcp.err" &&
-             "$WE_BIN" config mcp probe "$name" --project "$WS" 2>>"$TMP/$name.mcp.err" | grep -q 'echo' &&
-             call_out=$("$WE_BIN" config mcp call "$name" echo '{"text":"hi"}' --project "$WS" 2>>"$TMP/$name.mcp.err") &&
+          if "$WE_BIN" mcp --scope project --project "$WS" add "$name" --command python3 --arg "$MCP_SCRIPT" >/dev/null 2>"$TMP/$name.mcp.err" &&
+             "$WE_BIN" mcp --scope project --project "$WS" probe "$name" 2>>"$TMP/$name.mcp.err" | grep -q 'echo' &&
+             call_out=$("$WE_BIN" mcp --scope project --project "$WS" call "$name" echo '{"text":"hi"}' 2>>"$TMP/$name.mcp.err") &&
              [ "$call_out" = "echo:hi" ]; then
             invoke=ok
           fi

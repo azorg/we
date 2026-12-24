@@ -81,12 +81,14 @@ config.yaml	prompts	list	OK	FULL	OK	PASS
 config.yaml	quiet-startup	enum	OK	FULL	OK	PASS	
 config.yaml	redaction.allowlist	list	OK	FULL	OK	PASS	
 config.yaml	redaction.entities	list	OK	FULL	OK	PASS	
+config.yaml	redaction.markers.as-is-prefix	string	OK	FULL	OK	PASS	
 config.yaml	redaction.markers.close	string	OK	FULL	OK	PASS	
 config.yaml	redaction.markers.enabled	bool	OK	FULL	OK	PASS	
 config.yaml	redaction.markers.escape	string	OK	FULL	OK	PASS	
 config.yaml	redaction.markers.prefix	string	OK	FULL	OK	PASS	
 config.yaml	redaction.policy	enum	OK	FULL	OK	PASS	
 config.yaml	redaction.style	enum	OK	FULL	OK	PASS	
+config.yaml	redaction.surrogate-guard	enum	OK	FULL	OK	PASS	S2: guard синтетических surrogate-значений (auto|off|warn|reject, default auto; корреляция выданного контекста и порог 80%, ADR-0075/D-237) для write/edit/bash; UnresolvedSurrogateFindings/SurrogateInventionProbability
 config.yaml	redaction.tags	map	OK	FULL	OK	PASS	
 config.yaml	retry.baseDelayMs	int	OK	FULL	OK	PASS	
 config.yaml	retry.enabled	bool	OK	FULL	OK	PASS	
@@ -119,9 +121,9 @@ config.yaml	subagent-max-depth	int	OK	FULL	OK	PASS
 config.yaml	telemetry	bool	OK	SET_RESTRICTED	OK	PASS-OP	W-REQ-14: запись ограничена валидацией/операциями (чтение и сброс доступны); set: telemetry must remain disabled (telemetry is not supported)
 config.yaml	terminal.clearOnShrink	bool	OK	FULL	OK	PASS	
 config.yaml	terminal.hyperlinks	enum	OK	FULL	OK	PASS	
-config.yaml	terminal.imageWidthCells	int	OK	FULL	OK	PASS	
-config.yaml	terminal.images	enum	OK	FULL	OK	PASS	
-config.yaml	terminal.showImages	bool	OK	FULL	OK	PASS	
+config.yaml	terminal.imageWidthCells	int	OK	FULL	OK	PASS	D-148: ширина inline-изображения в ячейках (runtime: inlineImageWidthCells -> calculateImageCellSize), тесты TestCalculateImageCellSizeCases/TestTranscriptInlineImageKittyEscape, PTY inline-images
+config.yaml	terminal.images	enum	OK	FULL	OK	PASS	D-148: auto|kitty|iterm2|false, переопределяет детект по окружению (runtime: detectImageProtocol), тесты TestDetectImageProtocolEnvironments/TestDetectImageProtocolConfigOverrides, PTY inline-images
+config.yaml	terminal.showImages	bool	OK	FULL	OK	PASS	D-148: включает/выключает inline-изображения в TUI (runtime: internal/tui/terminal_image.go inlineImageProtocol + appendUserImages), тесты TestTranscriptInlineImage*, TestInlineImage*, tmux UI-083, PTY inline-images
 config.yaml	terminal.showTerminalProgress	bool	OK	FULL	OK	PASS	
 config.yaml	terminal.trueColor	enum	OK	FULL	OK	PASS	
 config.yaml	theme	enum	OK	FULL	OK	PASS	
@@ -134,6 +136,7 @@ config.yaml	timeout.requestMs	int	OK	FULL	OK	PASS
 config.yaml	tools.allow	list	OK	FULL	OK	PASS	
 config.yaml	tools.defaultTools	list	OK	FULL	OK	PASS	
 config.yaml	tools.deny	list	OK	FULL	OK	PASS	
+config.yaml	tools.expandHome	bool	OK	FULL	OK	PASS	
 config.yaml	tps-window-seconds	int	OK	FULL	OK	PASS	
 config.yaml	treeFilterMode	enum	OK	FULL	OK	PASS	
 config.yaml	tui-mode	enum	OK	FULL	OK	PASS	
@@ -157,6 +160,7 @@ keybindings.yaml	app.session.new	list	OK	FULL	OK	PASS
 keybindings.yaml	app.session.resume	list	OK	FULL	OK	PASS	
 keybindings.yaml	app.session.tree	list	OK	FULL	OK	PASS	
 keybindings.yaml	app.subagent.close	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.copyPrompt	list	OK	FULL	OK	PASS	
 keybindings.yaml	app.subagent.next	list	OK	FULL	OK	PASS	
 keybindings.yaml	app.subagent.picker	list	OK	FULL	OK	PASS	
 keybindings.yaml	app.subagent.prev	list	OK	FULL	OK	PASS	
@@ -270,9 +274,9 @@ trust.yaml	decisions.<workspace>.decision	enum	OK	FULL	OK	PASS
 trust.yaml	decisions.<workspace>.updated	string	OK	SET_RESTRICTED	OK	PASS-OP	W-REQ-14: запись ограничена валидацией/операциями (чтение и сброс доступны); set: config: trust updated timestamp is managed by allow/deny/reset
 trust.yaml	version	int	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: unknown or non-editable trust path ""version""; unset: config: unknown or non-editable trust path ""version"""
 redaction.yaml	projects.<workspace>.policy	enum	OK	FULL	OK	PASS	S2 (D-130 5.2): we redaction projects.<workspace>.policy [<value>] | /redaction ... | unset (файл удаляется при пустом store); дерево файла (существующие workspace + текущий, W-REQ-02); we redaction markers/style — ошибка с подсказкой use: we config redaction.markers.*
-config.yaml (project .we/config.yaml)	<все 135 листьев config.yaml>	-	CLI --path OK	FULL (--path)	OK (--path)	PASS	S3 (D-130 5.3, W-REQ-15): we config --path <ws>/.we/config.yaml [<path> [<value>]|unset|show|validate|reload] и /config --path <ws>/.we/config.yaml ... (включая корень/дерево); TAB предлагает --path и проектные файлы; S4: все 135 листьев (чтение/запись/сброс) проверяются гейтом make config-coverage-check в CLI и TUI
+config.yaml (project .we/config.yaml)	<все 138 листьев config.yaml>	-	CLI --path OK	FULL (--path)	OK (--path)	PASS	S3 (D-130 5.3, W-REQ-15): we config --path <ws>/.we/config.yaml [<path> [<value>]|unset|show|validate|reload] и /config --path <ws>/.we/config.yaml ... (включая корень/дерево); TAB предлагает --path и проектные файлы; S4: все 138 листьев (чтение/запись/сброс) проверяются гейтом make config-coverage-check в CLI и TUI
 models.yaml (project .we/models.yaml)	<33 лист models.yaml>	-	CLI --path OK	FULL (--path)	OK (--path)	PASS	S3 (D-130 5.3, W-REQ-15): we models --path <ws>/.we/models.yaml (или --path .we/config.yaml) и /models --path <ws>/.we/models.yaml ... (включая корень/дерево); TAB предлагает --path, проектные файлы и экземпляры шаблонов из адресованного файла; S4: все 33 листа проверяются гейтом make config-coverage-check в CLI и TUI
 mcp.yaml (project .we/mcp.yaml)	servers.<name>.* (13)	-	FULL	FULL (--scope project, --path)	OK (--scope/--project/--path)	PASS	S3 (D-130 5.3, W-REQ-15): we mcp --scope project [--project <ws>] [--path FILE] для операций (включая edit), путей servers.<name>.*, дерева и list; TUI /mcp --scope project ... и /mcp --path FILE ...; --path приоритетнее --scope; S4: все 13 листьев и шаблон servers.<name>.* (конкретные экземпляры из адресованного файла в TAB, включая unset) проверяются гейтом make config-coverage-check в CLI и TUI
 permissions.yaml (project .we/permissions.yaml)	projects.<ws>.rules[] (8)	-	READ-ONLY	READ-ONLY	-	PASS-RO	S3 (D-130 5.3, W-REQ-14): .we/permissions.yaml — документированное read-only исключение (политика сужения, только deny/ask); команды его не пишут, выдачи идут в пользовательский permissions.yaml по workspace; чтение — we permissions list --project <ws> (источник project-file)
-keybindings.yaml	<65 действия keyActions>	-	FULL	FULL	OK	PASS	we keys <action> / unset; /keys <action> / unset; операции list/reset/defaults; S4: 65 действий проверяются гейтом make config-coverage-check
-redaction.yaml (операции)	policy (операции status/policy/reset/preview)	-	FULL	FULL	OK	PASS	S2 (D-130 5.2): операции status/policy/reset/preview работают в CLI и TUI; листья файла (projects.<workspace>.policy) адресуемы путём и деревом (строка выше); S4: операции проверяются гейтом make config-coverage-check
+keybindings.yaml	<66 действия keyActions>	-	FULL	FULL	OK	PASS	we keys <action> / unset; /keys <action> / unset; операции list/reset/defaults; S4: 66 действий проверяются гейтом make config-coverage-check
+redaction.yaml (операции)	policy (операции status/policy/reset/preview/templates)	-	FULL	FULL	OK	PASS	S2 (D-130 5.2): операции status/policy/reset/preview работают в CLI и TUI; templates печатает встроенную библиотеку шаблонов (YAML)

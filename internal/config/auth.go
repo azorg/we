@@ -60,6 +60,7 @@ func readAuth(dir string) (map[string]authEntry, error) {
 	if path == "" {
 		return map[string]authEntry{}, nil
 	}
+	// #nosec G304 -- auth store path under the fixed agent config directory
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {

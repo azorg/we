@@ -14,6 +14,12 @@ const (
 	// EventUsage is emitted after each provider call with cumulative usage
 	// for the current Run so interactive frontends can update live cost/counters.
 	EventUsage EventType = "usage"
+
+	// EventCompact is emitted after automatic context compaction replaced the
+	// conversation history (auto threshold or provider overflow recovery).
+	// Delta carries the compaction reason ("auto" or "overflow") and
+	// ContextTokens the estimated conversation tokens after compaction.
+	EventCompact EventType = "compact"
 )
 
 // EOF: "agent_events.go"

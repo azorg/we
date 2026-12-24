@@ -90,6 +90,7 @@ func LoadSkills(roots ...string) []Skill {
 			} else {
 				continue
 			}
+			// #nosec G304 -- skill files under validated skill/extension roots
 			data, err := os.ReadFile(path)
 			if err != nil || seen[path] {
 				continue
@@ -132,6 +133,7 @@ func LoadPrompts(roots ...string) []Prompt {
 				continue
 			}
 			seen[path] = true
+			// #nosec G304 -- skill files under validated skill/extension roots
 			data, err := os.ReadFile(path)
 			if err != nil {
 				continue
@@ -154,6 +156,7 @@ func LoadPrompts(roots ...string) []Prompt {
 
 // loadSkillFromFile parses one SKILL.md or markdown skill file.
 func loadSkillFromFile(path string) (Skill, bool) {
+	// #nosec G304 -- skill files under validated skill/extension roots
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return Skill{}, false
@@ -231,6 +234,7 @@ func LoadSkillPaths(paths ...string) []Skill {
 
 // loadPromptFromFile parses one markdown prompt template file.
 func loadPromptFromFile(path string) (Prompt, bool) {
+	// #nosec G304 -- skill files under validated skill/extension roots
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return Prompt{}, false
@@ -305,6 +309,7 @@ func ResolveSkillFile(path string) string {
 // body. It returns the parsed skill even when diagnostics are present.
 func ValidateSkill(path string) (Skill, []Diagnostic, error) {
 	file := ResolveSkillFile(path)
+	// #nosec G304 -- skill files under validated skill/extension roots
 	data, err := os.ReadFile(file)
 	if err != nil {
 		return Skill{}, nil, err

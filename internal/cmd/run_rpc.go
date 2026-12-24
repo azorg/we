@@ -16,11 +16,11 @@ import (
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/policy"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/resources"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
+	"github.com/azorg/we/pkg/redact"
 	"github.com/azorg/we/version"
 )
 
@@ -28,11 +28,15 @@ import (
 // `we run --mode rpc`. Commands arrive on stdin; responses and prompt events
 // are written to stdout as JSONL with request correlation via `id`.
 type rpcSession struct {
+	appenders                  core.RequestAppenders
+	filters                    []core.ToolFilter
 	ctx                        context.Context
 	streams                    IO
 	out                        *jsonEventWriter
 	model                      string
 	modelRef                   string
+	provider                   string
+	modelName                  string
 	workDir                    string
 	maxTokens                  int
 	maxSteps                   int
@@ -55,6 +59,7 @@ type rpcSession struct {
 	extDispatch                func(context.Context, string, any)
 	maxParallelSubagents       int
 	toolLimits                 tools.Limits
+	disableToolHomeExpansion   bool
 	maxSessionTokens           int
 	maxSessionCost             float64
 	maxSessionDuration         time.Duration
@@ -207,6 +212,8 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 		res, err := core.Run(ctx, core.Options{
 			WorkDir:                    s.workDir,
 			Model:                      s.model,
+			Provider:                   s.provider,
+			ModelName:                  s.modelName,
 			MaxTokens:                  s.maxTokens,
 			MaxSteps:                   s.maxSteps,
 			Mode:                       s.mode,
@@ -226,10 +233,13 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			Pricing:                    s.pricing,
 			Thinking:                   s.thinking,
 			OnEvent:                    onEvent,
+			RequestAppenders:           s.appenders,
+			ToolFilters:                s.filters,
 			ExtensionEvent:             extensionEvent,
 			Audit:                      s.audit,
 			AuditActor:                 "main",
 			ToolLimits:                 s.toolLimits,
+			DisableToolHomeExpansion:   s.disableToolHomeExpansion,
 			SessionMaxTokens:           s.maxSessionTokens,
 			SessionMaxCost:             s.maxSessionCost,
 			SessionMaxDuration:         s.maxSessionDuration,
@@ -295,7 +305,11 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 func (s *rpcSession) approveRedaction(ctx context.Context, req core.RedactionRequest) (core.RedactionDecision, error) {
 	cands := make([]map[string]any, 0, len(req.Candidates))
 	for _, c := range req.Candidates {
-		cands = append(cands, map[string]any{"kind": c.Kind, "count": c.Count, "previews": c.Previews})
+		replacements := make([]map[string]any, 0, len(c.Replacements))
+		for _, r := range c.Replacements {
+			replacements = append(replacements, map[string]any{"value": r.Value, "replacement": r.Replacement})
+		}
+		cands = append(cands, map[string]any{"kind": c.Kind, "count": c.Count, "replacements": replacements})
 	}
 	ch := make(chan core.RedactionDecision, 1)
 	s.mu.Lock()

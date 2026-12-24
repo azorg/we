@@ -4,18 +4,30 @@ package ext // import "github.com/azorg/we/pkg/ext"
 CONSTANTS
 
 const (
+
 	// ManifestFileName is the default extension manifest filename.
 	ManifestFileName = "manifest.yaml"
 )
     Immutable extension contract, filesystem and sandbox constants.
 
 const (
+
 	// DefaultTimeout bounds each Lua call.
 	DefaultTimeout = 5 * time.Second
 	// DefaultMaxScriptBytes limits Lua/process entry script size.
 	DefaultMaxScriptBytes = 1 << 20
 	// DefaultMaxResultBytes limits values returned by extensions.
 	DefaultMaxResultBytes = 1 << 20
+	// DefaultMaxLogMessageBytes, DefaultMaxLogFields and the field bounds limit
+	// records sent through we.logger.
+	DefaultMaxLogMessageBytes    = 4096
+	DefaultMaxLogFields          = 32
+	DefaultMaxLogFieldKeyBytes   = 64
+	DefaultMaxLogFieldValueBytes = 1024
+	// DefaultSessionStateKeyBytes and DefaultSessionStateValueBytes bound
+	// branch-aware session state entries.
+	DefaultSessionStateKeyBytes   = 128
+	DefaultSessionStateValueBytes = 64 << 10
 	// DefaultMaxLogs caps retained extension log lines.
 	DefaultMaxLogs = 200
 	// DefaultProcessTimeout bounds each process-runtime RPC call.
@@ -36,6 +48,16 @@ const (
 )
     Default extension runtime and manifest values.
 
+const ManifestDBMaxMBDefault = 32
+    ManifestDBMaxMBDefault is the default per-extension SQLite quota in MiB.
+
+const ManifestDBMaxMBMax = 256
+    ManifestDBMaxMBMax is the maximum allowed per-extension SQLite quota.
+
+const ToolFilterHook = "tool_call_before"
+    ToolFilterHook is reserved for synchronous authorization, not event
+    delivery.
+
 
 FUNCTIONS
 
@@ -55,6 +77,9 @@ func GenerateSigningKey() (privPEM, pubPEM []byte, fingerprint string, err error
     GenerateSigningKey creates an Ed25519 private/public key pair in PEM form
     and returns the SHA-256 fingerprint of the public key.
 
+func HasToolFilter(m Manifest) bool
+    HasToolFilter reports explicit manifest opt-in, independent of register().
+
 func InspectPack(packPath, trustedKeysDir string) (Manifest, PackMeta, error)
     InspectPack verifies pack checksums/signature, parses the manifest,
     and reports the review hash and signature trust status without extracting.
@@ -73,6 +98,13 @@ func IsEnabled(dir, name string) bool
 func Lint(dir string) (Manifest, []Diagnostic, error)
     Lint validates the manifest and entry file in dir.
 
+func LoggerHint(m Manifest) (level, format string)
+    LoggerHint returns validated manifest logger hints (level, format).
+
+func ManifestDBMaxMB(m Manifest) (int, bool)
+    ManifestDBMaxMB parses permissions.limits.db-max-mb. The boolean result is
+    false for an invalid value; an absent field returns the default and true.
+
 func ManifestPath(dir string) string
     ManifestPath returns the manifest path in dir (YAML default, JSON second).
 
@@ -86,6 +118,12 @@ func New(baseDir, name, runtime string) (string, error)
 func ParseFrontmatter(text string) (map[string]string, string, error)
     ParseFrontmatter splits optional YAML-like frontmatter (--- ... ---) from
     markdown content and returns simple key:value fields.
+
+func PermissionAllowsHost(perms map[string]any, host string) bool
+    PermissionAllowsHost reports whether permissions.net allows host.
+
+func PermissionAllowsName(perms map[string]any, kind, name string) bool
+    PermissionAllowsName reports whether a manifest permission list allows name.
 
 func PublicKeyFingerprint(pub ed25519.PublicKey) string
     PublicKeyFingerprint returns the SHA-256 hex fingerprint of an Ed25519 key.
@@ -122,6 +160,38 @@ func ValidateSkill(path string) (Skill, []Diagnostic, error)
 
 
 TYPES
+
+type DBHandle interface {
+	// Exec runs one statement that returns no rows and reports changes and
+	// the last inserted row id.
+	Exec(ctx context.Context, query string, args []any) (changes int64, lastInsertID int64, err error)
+
+	// Query runs one SELECT-like statement and returns up to maxRows rows as
+	// column-name/value maps.
+	Query(ctx context.Context, query string, args []any, maxRows int) ([]map[string]any, error)
+
+	// Begin starts an immediate transaction on the handle.
+	Begin(ctx context.Context) error
+
+	// Commit commits the active transaction.
+	Commit(ctx context.Context) error
+
+	// Rollback rolls back the active transaction.
+	Rollback(ctx context.Context) error
+
+	// UserVersion returns PRAGMA user_version for migrations.
+	UserVersion(ctx context.Context) (int64, error)
+
+	// SetUserVersion sets PRAGMA user_version to a non-negative 31-bit value.
+	SetUserVersion(ctx context.Context, version int64) error
+
+	// Close closes the connection; further calls return an error.
+	Close() error
+}
+    DBHandle is one isolated SQLite handle exposed to a Lua extension through
+    we.db.open. The host implements SQL isolation, permissions, quotas,
+    transactions and statement limits; the Lua runtime only validates and
+    converts values.
 
 type Diagnostic struct {
 	Field   string `json:"field,omitempty"`
@@ -175,8 +245,27 @@ type LuaCapabilities struct {
 	// NetRequest performs one HTTP request to a domain allowed by permissions.net.
 	NetRequest func(ctx context.Context, method, url string, opts map[string]any) (any, error)
 
+	// NetRequestUnlisted asks the host to confirm a host not listed in
+	// permissions.net when permissions.net-ask is enabled.
+	NetRequestUnlisted func(ctx context.Context, method, url string, opts map[string]any) (any, error)
+
 	// ModelComplete runs one LLM completion when permissions.model is granted.
 	ModelComplete func(ctx context.Context, messages []any, opts map[string]any) (any, error)
+
+	// ModelList returns configured model metadata (non-secret fields).
+	ModelList func() (any, error)
+
+	// ModelCurrent returns the active model reference.
+	ModelCurrent func() (string, error)
+
+	// ModelSelect switches the active model in the interactive host.
+	ModelSelect func(ref string) error
+
+	// DBOpen opens one isolated SQLite database when permissions.db is granted.
+	DBOpen func(ctx context.Context, name string) (DBHandle, error)
+
+	// DBList returns sorted names of the extension SQLite databases.
+	DBList func(ctx context.Context) ([]string, error)
 
 	// AgentSpawn starts a subagent when permissions.agent allows the role.
 	AgentSpawn func(ctx context.Context, role, prompt string, opts map[string]any) (any, error)
@@ -184,9 +273,48 @@ type LuaCapabilities struct {
 	// SessionMessages returns the current session messages read-only.
 	SessionMessages func() (any, error)
 
-	// StorageGet/StorageSet persist per-extension storage values.
-	StorageGet func(key string) (any, bool, error)
-	StorageSet func(key string, value any) error
+	// SessionStateGet/Set/Delete/List access branch-aware session state.
+	SessionStateGet    func(key string) (any, bool, error)
+	SessionStateSet    func(key string, value any) error
+	SessionStateDelete func(key string) (bool, error)
+	SessionStateList   func() ([]string, error)
+
+	// Context returns the active session ID and workdir for ctx fields.
+	Context func() (sessionID, workdir string)
+
+	// WSDial dials one WebSocket URL allowed by permissions.net (or
+	// permissions.net-ask via WSDialUnlisted).
+	WSDial         func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
+	WSDialUnlisted func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
+
+	// OAuthPostForm posts one application/x-www-form-urlencoded OAuth request
+	// and returns the parsed JSON object (or {"error": code}).
+	OAuthPostForm func(ctx context.Context, endpoint string, form map[string]string) (map[string]any, error)
+
+	// OAuthAuthorizeStart/Poll/Cancel run the non-blocking browser PKCE flow.
+	OAuthAuthorizeStart  func(ctx context.Context, opts map[string]any) (map[string]any, error)
+	OAuthAuthorizePoll   func(ctx context.Context, handle string) (map[string]any, error)
+	OAuthAuthorizeCancel func(handle string) error
+
+	// ProviderRegister/ProviderRemove manage dynamic providers at runtime.
+	ProviderRegister func(spec map[string]any) error
+	ProviderRemove   func(name string) error
+
+	// AuthSet/AuthStatus/AuthDelete manage stored credentials without
+	// returning secret values.
+	AuthSet    func(provider, typ, secret string) error
+	AuthStatus func(provider string) (map[string]any, error)
+	AuthDelete func(provider string) error
+
+	// StorageGet/StorageSet/StorageDelete/StorageList persist per-extension
+	// storage values. List returns keys matching prefix, sorted.
+	StorageGet    func(key string) (any, bool, error)
+	StorageSet    func(key string, value any) error
+	StorageDelete func(key string) (bool, error)
+	StorageList   func(prefix string) ([]string, error)
+
+	// Log accepts one validated structured extension log record.
+	Log func(level, message string, fields map[string]any) error
 
 	// EmitEvent emits an internal extension event.
 	EmitEvent func(name string, payload any) error
@@ -210,6 +338,9 @@ type LuaOptions struct {
 
 	// WorkDir is the workspace root used by capability APIs (fs/exec).
 	WorkDir string
+
+	// SettingsDir is set only for verified user installations; empty means temporary.
+	SettingsDir string
 
 	// UI receives optional TUI/CLI UI API calls from the extension.
 	UI UI
@@ -240,6 +371,10 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
     Handler errors are collected without preventing remaining handlers from
     running.
 
+func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource string) string
+    FilterToolCall runs the decision function under the VM lock. An empty action
+    means failure; VM diagnostics never become tool results.
+
 func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]any) (json.RawMessage, error)
     Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -252,6 +387,11 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 
 func (r *LuaRuntime) Reload(ctx context.Context) error
     Reload re-initializes the Lua state and re-runs the entry script.
+
+func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[string]any) (string, error)
+    RequestAppend evaluates a permitted stage against an isolated metadata
+    table. The host never interprets a result as a message, command or tool
+    descriptor.
 
 func (r *LuaRuntime) Shutdown(ctx context.Context) error
     Shutdown calls shutdown() if present and closes the Lua state.
@@ -274,6 +414,12 @@ type Manifest struct {
 
 	// Entry is the entry file relative to the extension directory.
 	Entry string `yaml:"entry,omitempty" json:"entry,omitempty"`
+
+	// Config defines typed extension settings, not host configuration.
+	Config SettingSchema `yaml:"config,omitempty" json:"config,omitempty"`
+
+	// Logger holds optional manifest logger hints (level, format); user settings win.
+	Logger map[string]any `yaml:"logger,omitempty" json:"logger,omitempty"`
 
 	// Permissions lists explicit capabilities (default deny).
 	Permissions map[string]any `yaml:"permissions,omitempty" json:"permissions,omitempty"`
@@ -394,6 +540,27 @@ type RuntimeUnavailableError struct {
 
 func (e *RuntimeUnavailableError) Error() string
 
+type SettingSchema map[string]map[string]any
+    SettingSchema describes a flat set of scalar extension options.
+
+func (schema SettingSchema) Parse(key, text string) (any, error)
+    Parse converts a command argument without coercing strings or booleans.
+
+type Settings struct {
+	// Has unexported fields.
+}
+    Settings owns a validated schema and its overrides, never the host
+    configuration.
+
+func NewSettings(agentDir string, m Manifest) (*Settings, error)
+    NewSettings uses in-memory overrides when agentDir is empty.
+
+func (s *Settings) Get(key string) (any, string, error)
+    Get returns a scalar and its source: user, temporary, legacy or default.
+
+func (s *Settings) Set(key string, value any) error
+    Set validates the value before writing. A nil value resets the override.
+
 type Skill struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
@@ -428,4 +595,24 @@ type UI interface {
 	Input(ctx context.Context, title, defaultValue string) (string, error)
 }
     UI is the optional UI capability contract exposed to extensions.
+
+type WSConn interface {
+	// Read returns the next message, text=true for UTF-8 text frames.
+	Read(ctx context.Context) (text bool, data []byte, err error)
+
+	// Write sends one text or binary message.
+	Write(ctx context.Context, text bool, data []byte) error
+
+	// Close sends a close frame with code and reason and waits briefly.
+	Close(code int, reason string) error
+
+	// CloseNow closes the transport immediately without a close handshake.
+	CloseNow() error
+
+	// Subprotocol returns the negotiated subprotocol (empty when none).
+	Subprotocol() string
+}
+    WSConn is one open WebSocket connection exposed to Lua client/server
+    wrappers. Implementations are provided by the host for we.ws.connect and by
+    the built-in HTTP server for ws routes.
 

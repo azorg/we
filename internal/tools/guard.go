@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/azorg/cterm/pkg/expandhome"
 )
 
 // Policy controls the application-level safety guard for one tool call.
@@ -32,6 +34,11 @@ type Policy struct {
 
 	// AllowSecretReads permits reading known secret paths (.env, ~/.ssh, ...).
 	AllowSecretReads bool
+
+	// DisableExpandHome treats a leading ~ in file tool paths as a literal
+	// workspace path instead of expanding it to the home directory
+	// (config tools.expandHome=false).
+	DisableExpandHome bool
 }
 
 // StrictPolicy returns the default guard policy (everything restricted).
@@ -86,6 +93,8 @@ func CallResource(tool string, input json.RawMessage) string {
 			return "."
 		}
 		return strings.TrimSpace(in.Path)
+	case "handbook":
+		return "."
 	case WebSearchToolName:
 		return strings.TrimSpace(in.Query)
 	case WebFetchToolName:
@@ -138,6 +147,18 @@ func resolvePath(workDir, path string, pol Policy, write bool) (string, error) {
 	}
 	canonWork := canonicalPath(absWork)
 	clean := filepath.Clean(path)
+	// Expand a leading ~ to the user's home directory (Linux/macOS and
+	// Windows %USERPROFILE% via cterm expandhome) before resolving, matching
+	// the expansion already done for shell commands (isDangerousTarget).
+	// The config option tools.expandHome=false disables the expansion and
+	// keeps ~ as a literal workspace path component.
+	if !pol.DisableExpandHome {
+		expanded, err := expandhome.ExpandHome(clean)
+		if err != nil {
+			return "", err
+		}
+		clean = filepath.Clean(expanded)
+	}
 	target := clean
 	if !filepath.IsAbs(clean) {
 		target = filepath.Join(absWork, clean)
@@ -548,7 +569,6 @@ func checkShellObfuscation(lower, original string) error {
 	patterns := []string{
 		"base64 -d", "base64 --decode", "base32 -d",
 		"xxd -r", "xxd --revert",
-		"| sh", "|sh", "| bash", "|bash", "| zsh", "|zsh",
 		"$(", "`", "<(", "$'",
 	}
 	for _, pat := range patterns {
@@ -556,10 +576,70 @@ func checkShellObfuscation(lower, original string) error {
 			return obfuscatedShellError(pat)
 		}
 	}
+	if construct := shellPipeToShellConstruct(original); construct != "" {
+		return obfuscatedShellError(construct)
+	}
 	if (strings.Contains(lower, "printf") || strings.Contains(lower, "echo -e")) && hasHexEscape(original) {
 		return obfuscatedShellError(`\xNN hex escape`)
 	}
 	return nil
+}
+
+// shellPipeToShellConstruct returns the pipe operator and the shell command
+// it feeds (for example "| sh") when a pipe runs a shell interpreter that
+// would execute script text the guard cannot inspect. The scan honours quotes
+// and backslash escapes: a pipe character inside a quoted argument or escaped
+// as "\|" is a literal character (for example grep BRE alternation
+// "\|shutdown") and pipes nothing, so it is not reported.
+func shellPipeToShellConstruct(command string) string {
+	inSingle, inDouble, escaped := false, false, false
+	for i := 0; i < len(command); i++ {
+		c := command[i]
+		if escaped {
+			escaped = false
+			continue
+		}
+		if c == '\\' {
+			escaped = true
+			continue
+		}
+		if c == '\'' && !inDouble {
+			inSingle = !inSingle
+			continue
+		}
+		if c == '"' && !inSingle {
+			inDouble = !inDouble
+			continue
+		}
+		if inSingle || inDouble || c != '|' {
+			continue
+		}
+		// Consume the pipe operator ("|" or "||", plus bash "|&") and read
+		// the following command token.
+		start := i
+		for i+1 < len(command) && command[i+1] == '|' {
+			i++
+		}
+		if i == start && i+1 < len(command) && command[i+1] == '&' {
+			i++
+		}
+		j := i + 1
+		for j < len(command) && (command[j] == ' ' || command[j] == '\t') {
+			j++
+		}
+		var tok strings.Builder
+		for j < len(command) && !strings.ContainsRune(" \t\r\n;|&<>()", rune(command[j])) {
+			if command[j] != '\'' && command[j] != '"' && command[j] != '\\' {
+				tok.WriteByte(command[j])
+			}
+			j++
+		}
+		if name := strings.ToLower(baseCmd(tok.String())); name != "" && shellCommands[name] {
+			return command[start:j]
+		}
+		i = j - 1
+	}
+	return ""
 }
 
 func isObfuscationDecoder(cmdName string, args []string) bool {

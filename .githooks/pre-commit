@@ -11,6 +11,14 @@
 # Other limit:     AI_RND_MAX_MB=N git commit ...
 # Disable:         AI_RND_SKIP_SIZE_CHECK=1 git commit ...
 
+# CODING-STANDARD section 17: blank line before Go doc comments.
+if [ -f tools/blanklines/main.go ] && command -v go >/dev/null 2>&1; then
+    if ! out=$(go run ./tools/blanklines -root . 2>&1); then
+        printf '%s\n' "$out" "pre-commit: CODING-STANDARD section 17: run make blanklines-check" >&2
+        exit 1
+    fi
+fi
+
 [ "${AI_RND_SKIP_SIZE_CHECK:-0}" = "1" ] && exit 0
 limit_mb=${AI_RND_MAX_MB:-16}
 limit=$((limit_mb * 1024 * 1024))

@@ -5,7 +5,7 @@
 | Файл | `doc/SPEC/SPEC-H-traceability.md` |
 | Версия | 0.0.1 |
 | Дата | 2026-12-19 |
-| Статус | DRAFT |
+| Статус | ACTIVE |
 
 ## 1. Правила
 
@@ -34,12 +34,12 @@
 | `REQ-PROC-010`, `REQ-QA-010` | ревью/артефакты/гейты | `doc/ai/qa`, `doc/ai/plans`, EVIDENCE |
 | `REQ-PROC-020`, `AC-PROC-020` | ревью/запись в `AGENT-LOG`/плане | отчёт/ссылка на ai-rnd |
 | `REQ-COMPAT-001`, `AC-COMPAT-001` | `make parity`, матрица SPEC-C §5 | отчёт паритета |
-| `REQ-TEST-001..010`, `AC-E2E-001` | `make check`, `go test ./e2e`, `make e2e-matrix-check`, tmux/PTY | `build/e2e/report.json`, `E2E-MATRIX.tsv`, `0002.e2e-protocol.md` |
+| `REQ-TEST-001..011`, `AC-E2E-001` | `make check`, `go test ./e2e`, `make e2e-matrix-check`, `make coverage-check`, tmux/PTY | `build/e2e/report.json`, `build/coverage/report.tsv`, `COVERAGE-BASELINE.tsv`, `E2E-MATRIX.tsv`, `0002.e2e-protocol.md` |
 | `REQ-CFG-001/002/003/005/006/007/008/009/010/017/018/019` | тесты config/yconf/auth/perm YAML/JSON/меню/тем/confdocs, команды по файлам и грамматика `<команда> <путь> [<значение>]`/`unset <путь>` (ADR-0034), `pkg/menu`/`TAB`/алиасы, lock-каталог, `AC-CFG-01/02/03/04/05/08/09` | тесты/протокол CLI↔TUI, ≥4 API × ≥16 моделей, `CONFIG-SURFACE.tsv` |
 | `REQ-LLM-001/010/011/015` | mock+smoke тесты провайдеров, `we auth`, прокси-транспорт `pkg/proxy`/`internal/llm` | протоколы, `AC-CFG-10` |
-| `REQ-LLM-017` | unit `TestConvertSchemasNormalizesToolParameters` (`internal/llm/tools_schemas_test.go`), wire-тесты `TestOpenAIMessagesSendsObjectProperties`/`TestOpenAIMessagesStreamSendsObjectProperties` (`tools_schemas_wire_test.go`), `TestAnthropicMessagesSendsObjectSchema` (`tools_schemas_anthropic_test.go`), живой прогон на llama.cpp b13026 | `doc/ai/bugs/0065.tool-schema-properties.md`, `0042.tool-schema-properties.md` |
+| `REQ-LLM-017` | unit `TestConvertSchemasNormalizesToolParameters` (`internal/llm/tools_schemas_test.go`), wire-тесты `TestOpenAIMessagesSendsObjectProperties`/`TestOpenAIMessagesStreamSendsObjectProperties` (`tools_schemas_wire_test.go`), `TestAnthropicMessagesSendsObjectSchema` (`tools_schemas_anthropic_test.go`), живой прогон на llama.cpp b13026 | `doc/ai/bugs/0065.tool-schema-properties.md`, `0083.tool-schema-properties.md` |
 | `REQ-CLI-001..005` | тесты парсера/JSONL/RPC/подкоманд/справки | `AC-CLI-01..04`, man RU+EN |
-| `REQ-TUI-001..042`, `AC-TUI-01/02/03` | SPEC-T матрица, tmux/PTY, снимки, темы/контраст/pi/`~`/рендер/очереди/селекторы/жизненный цикл терминала, команды по файлам `/config`/`/models`/... и полный `TAB`/`Shift+Tab`/`Enter`/`Esc` (`REQ-TUI-005/028/037`), ASCII-арт приветствие/секции [Context]/[Extensions]/[Skill]/версия/краткая справка, автодополнение/справка всех команд TUI, интерактивная обнаруживаемость выбора значений без знания путей (`REQ-TUI-037`), типизированный вывод/thinking/per-tool рендер/`output.*` (`REQ-TUI-038/039`, `research/0017`), контрастность всех встроенных тем по всем семантическим токенам (`REQ-TUI-040`), панель промптов main и вкладок субагентов (`REQ-TUI-035/042`) / `/ls`/`/pwd` и рекурсивный `@`-поиск (`REQ-TUI-024/033`, план 0073 S7), явное содержимое строк футера в работе/вводе и `cost:` после `model:` при `Working` | `doc/ai/qa`/`TUI-CHECKS.tsv`/`0001.tui-pi-parity.md`/`research/0005` |
+| `REQ-TUI-001..047`, `AC-TUI-01/02/03/05/06/07/08` | SPEC-T матрица, tmux/PTY, снимки, темы/контраст/pi/`~`/рендер/очереди/селекторы/жизненный цикл терминала, команды по файлам `/config`/`/models`/... и полный `TAB`/`Shift+Tab`/`Enter`/`Esc` (`REQ-TUI-005/028/037`), ASCII-арт приветствие/секции [Context]/[Extensions]/[Skill]/версия/краткая справка, автодополнение/справка всех команд TUI, интерактивная обнаруживаемость выбора значений без знания путей (`REQ-TUI-037`), типизированный вывод/thinking/per-tool рендер/`output.*` (`REQ-TUI-038/039`, `research/0017`), контрастность всех встроенных тем по всем семантическим токенам (`REQ-TUI-040`), панель промптов main и вкладок субагентов (`REQ-TUI-035/042`) / `/ls`/`/pwd` и рекурсивный `@`-поиск (`REQ-TUI-024/033`, план 0073 S7), смена рабочего каталога `/cd` и CLI-паритет `-C/--workdir` (`REQ-TUI-044`, `REQ-CLI-007`, tmux `UI-093`), паритет `/ext` и `we ext` (`REQ-TUI-045`, tmux `UI-094`), `/handbook` (`REQ-TUI-046`, `AC-TUI-07`, tmux `UI-096`), действия видимых ссылок и явная загрузка фото (`REQ-TUI-047`, `AC-TUI-08`, `UI-099`), явное содержимое строк футера в работе/вводе и суммарная стоимость сессии только на строке 2 с живым обновлением в работе | `doc/ai/qa`/`TUI-CHECKS.tsv`/`0001.tui-pi-parity.md`/`research/0005` |
 | `REQ-CFG-011/013/014`, `REQ-LLM-012/014` | тесты pricing/energy/usage/футер, CLI/TUI настройка и калибровка | `AC-CFG-06`, `AC-E2E-001`, `TestModelPricing*`, `TestCostAccounting*`, `TestEnergy*`, `TestCalibrate*` |
 | `REQ-EXT-001/010/020/030`, `REQ-MCP-001/002/003`, `REQ-SKILL-001` | conformance, пилот, `AC-EXT-01`, `AC-MCP-01`, `AC-MCP-02` | тесты/отчёт пилота, `mcp_extension_test.go`, `mcp/we-mcp-*`, `pkg/mcpbrowser` |
 | `REQ-EXT-040` | unit `TestNormalizeToolSchemaEmptyTableArrays` (`internal/cmd/tool_schema_test.go`), регресс `TestRegisterExtensionEmptyTableProperties`/`TestRegisterMCPNormalizesEmptyArrayProperties` (`internal/cmd/tool_schema_load_test.go`), `TestValidateToolSchemaInvalid`, `TestRegisterExtensionRejectsInvalidToolSchema`, `TestRegisterMCPRejectsInvalidToolSchema`, `we run --preview-request` с `extensions/beep` | `doc/ai/bugs/0070.lua-empty-table-tool-schema.md`, `doc/ai/qa/0052.lua-empty-table-tool-schema.md` |
@@ -50,6 +50,7 @@
 | `REQ-AGENT-001/003` | mock-LLM сценарий/лимиты, выбор модели субагента | `AC-AGENT-01`, протокол |
 | `REQ-UX-001`, `AC-UX-001` | чек-лист/протокол UX | `SPEC-Q` |
 | `REQ-DOC-001/005/010/011/012/020/030/031/032` | линк-чекер/`glossary-check`/ревью/пилот/`FEATURES` fingerprint/FAQ/сборка PDF расширений | отчёт, `AC-DOC-02/03/04/05`, `doc/ai/qa/0010.glossary.md`, `doc/ai/qa/0013.faq.md` |
+| `REQ-PRM-001`, `AC-PRM-01` | unit `internal/core` (`TestSystemPromptSectionsOrder`/`ModelSection`/`ModelSanitized`/`ToolGuidance`/`OverrideSkipsBuiltinSections`/`NoContextFiles`/`DeterministicWithFixedNow`/`RenderHintPromptDefaultOnly`), `internal/tui` (`TestInlineImageRequestHint`/`TestRenderHintRequestPrompt`), `internal/cmd` (`TestRunPreviewRequestNoSendAndMasked`), `we run --preview-request`, протоколы `0070`, `0091` | ADR-0055, `D-171`, `D-244`, ADR-0077, план 0104, протокол `0091` |
 | `REQ-TERM-001/002` | ревью/PTY/тесты диспетчера | ADR-0004/тесты |
 | `REQ-ARCH-001..005` | arch-check/ревью ADR | ADR/ARCHITECTURE |
 

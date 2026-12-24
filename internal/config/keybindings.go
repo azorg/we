@@ -83,6 +83,7 @@ var keyActions = []string{
 	"app.subagent.tab9",
 	"app.subagent.prompt",
 	"app.subagent.close",
+	"app.subagent.copyPrompt",
 }
 
 var keyActionDesc = map[string]string{
@@ -151,6 +152,7 @@ var keyActionDesc = map[string]string{
 	"app.subagent.tab9":             "switch to subagent tab 9 (alt+9)",
 	"app.subagent.prompt":           "toggle prompt panel (alt+down)",
 	"app.subagent.close":            "close finished subagent tab(s) (alt+w)",
+	"app.subagent.copyPrompt":       "copy subagent prompt (alt+c)",
 }
 
 var defaultKeybindings = map[string][]string{
@@ -219,6 +221,7 @@ var defaultKeybindings = map[string][]string{
 	"app.subagent.tab9":             {"alt+9"},
 	"app.subagent.prompt":           {"alt+down"},
 	"app.subagent.close":            {"alt+w"},
+	"app.subagent.copyPrompt":       {"alt+c"},
 }
 
 // Keybindings maps action ids to key combinations.
@@ -264,6 +267,7 @@ func LoadKeybindings(path string) *Keybindings {
 			}
 		}
 	}
+	// #nosec G304 -- keybindings path under the fixed agent config directory
 	data, err := os.ReadFile(actual)
 	if err != nil {
 		return kb
@@ -431,6 +435,7 @@ func (kb *Keybindings) Save() error {
 		return err
 	}
 	tmp := path + ".tmp"
+	// #nosec G306 -- config files are intentionally group-readable 0640; secrets use auth.yaml 0600
 	if err := os.WriteFile(tmp, data, ConfigFilePerm); err != nil {
 		return err
 	}
@@ -481,19 +486,6 @@ func (kb *Keybindings) KeysText(action string) string {
 		return "(disabled)"
 	}
 	return strings.Join(keys, ", ")
-}
-
-func (kb *Keybindings) keysText(action string) string {
-	return kb.KeysText(action)
-}
-
-func sortedKeys(m map[string][]string) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	sort.Strings(out)
-	return out
 }
 
 // KeyActions returns the ordered configurable keybinding actions.

@@ -64,6 +64,7 @@ func LoadPath(path string) (*Policy, error) {
 	if strings.TrimSpace(path) == "" {
 		return nil, nil
 	}
+	// #nosec G304 -- managed policy config path from the user config store
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -221,6 +222,7 @@ func (p *Policy) RunHook(ctx context.Context, tool, resource string, input []byt
 	if err != nil {
 		return errors.New("managed hook: encode payload failed")
 	}
+	// #nosec G204 -- managed tool_call_before hook runs the configured shell command intentionally
 	cmd := exec.CommandContext(hctx, "/bin/sh", "-c", p.ToolCallBefore.Command)
 	cmd.Dir = workDir
 	cmd.Stdin = bytes.NewReader(append(data, '\n'))

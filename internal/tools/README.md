@@ -23,7 +23,9 @@ under the active permission mode before calling Execute.
 - [func WithLimits](#WithLimits)
 - [func WithWebAllowPrivate](#WithWebAllowPrivate)
 - [func WithWebTools](#WithWebTools)
+- [func WithWebToolsSwitch](#WithWebToolsSwitch)
 - [func WithWebTransport](#WithWebTransport)
+- [type AvailabilityFunc](#AvailabilityFunc)
 - [type Handler](#Handler)
 - [type Limits](#Limits)
 - [type Policy](#Policy)
@@ -34,17 +36,24 @@ under the active permission mode before calling Execute.
   - [func NewBuiltins](#NewBuiltins)
   - [func NewDefaultBuiltins](#NewDefaultBuiltins)
   - [func NewRegistry](#NewRegistry)
+  - [func (*Registry) DisabledReason](#Registry.DisabledReason)
   - [func (*Registry) Execute](#Registry.Execute)
   - [func (*Registry) ExecuteWithPolicy](#Registry.ExecuteWithPolicy)
   - [func (*Registry) Get](#Registry.Get)
   - [func (*Registry) Names](#Registry.Names)
   - [func (*Registry) Register](#Registry.Register)
+  - [func (*Registry) SetAvailability](#Registry.SetAvailability)
   - [func (*Registry) SortedNames](#Registry.SortedNames)
 - [type Result](#Result)
 - [type SnapshotMeta](#SnapshotMeta)
   - [func ListSnapshots](#ListSnapshots)
   - [func RestoreSnapshot](#RestoreSnapshot)
 - [type Tool](#Tool)
+- [type WebToolsSwitch](#WebToolsSwitch)
+  - [func NewWebToolsSwitch](#NewWebToolsSwitch)
+  - [func WebToolsSwitchFrom](#WebToolsSwitchFrom)
+  - [func (*WebToolsSwitch) Enabled](#WebToolsSwitch.Enabled)
+  - [func (*WebToolsSwitch) Set](#WebToolsSwitch.Set)
 
 <a name="constants"></a>
 ## Constants
@@ -101,7 +110,7 @@ const (
 ```
 
 <a name="CallResource"></a>
-## func [CallResource](<guard.go#L71-L96>)
+## func [CallResource](<guard.go#L78-L105>)
 
 CallResource extracts the permission resource (command or path) from a
 tool call's JSON input.
@@ -122,7 +131,7 @@ func ContainsSecretContent(data []byte) bool
 ```
 
 <a name="OptionalBuiltinNames"></a>
-## func [OptionalBuiltinNames](<web.go#L52-L54>)
+## func [OptionalBuiltinNames](<web.go#L53-L55>)
 
 OptionalBuiltinNames lists built-in tools that are registered but inactive
 by default until explicitly enabled (for example via /web on or --tools).
@@ -141,9 +150,11 @@ func SandboxKind() string
 ```
 
 <a name="WebToolsEnabled"></a>
-## func [WebToolsEnabled](<web.go#L78-L84>)
+## func [WebToolsEnabled](<web.go#L81-L90>)
 
-WebToolsEnabled reports whether built-in web tools are enabled in ctx.
+WebToolsEnabled reports whether built-in web tools are enabled in ctx. A
+mutable switch carried by ctx (WithWebToolsSwitch) wins over the static
+WithWebTools value.
 
 ```go
 func WebToolsEnabled(ctx context.Context) bool
@@ -159,7 +170,7 @@ func WithLimits(ctx context.Context, l Limits) context.Context
 ```
 
 <a name="WithWebAllowPrivate"></a>
-## func [WithWebAllowPrivate](<web.go#L88-L93>)
+## func [WithWebAllowPrivate](<web.go#L141-L146>)
 
 WithWebAllowPrivate permits private/local web_fetch targets for this call.
 By default private, loopback and metadata addresses are refused (SSRF).
@@ -169,7 +180,7 @@ func WithWebAllowPrivate(ctx context.Context, allow bool) context.Context
 ```
 
 <a name="WithWebTools"></a>
-## func [WithWebTools](<web.go#L68-L73>)
+## func [WithWebTools](<web.go#L69-L74>)
 
 WithWebTools marks whether built-in web tools are enabled for this call/session.
 
@@ -177,8 +188,17 @@ WithWebTools marks whether built-in web tools are enabled for this call/session.
 func WithWebTools(ctx context.Context, enabled bool) context.Context
 ```
 
+<a name="WithWebToolsSwitch"></a>
+## func [WithWebToolsSwitch](<web.go#L120-L125>)
+
+WithWebToolsSwitch attaches a mutable web-tools switch to ctx.
+
+```go
+func WithWebToolsSwitch(ctx context.Context, sw *WebToolsSwitch) context.Context
+```
+
 <a name="WithWebTransport"></a>
-## func [WithWebTransport](<web.go#L58-L63>)
+## func [WithWebTransport](<web.go#L59-L64>)
 
 WithWebTransport attaches an HTTP transport (for example a configured proxy
 transport) for web tools. Nil keeps http.DefaultTransport.
@@ -187,8 +207,20 @@ transport) for web tools. Nil keeps http.DefaultTransport.
 func WithWebTransport(ctx context.Context, rt http.RoundTripper) context.Context
 ```
 
+<a name="AvailabilityFunc"></a>
+## type [AvailabilityFunc](<interface.go#L42>)
+
+AvailabilityFunc reports whether a registered tool is currently available
+and, when it is not, a short reason shown to the model. Registries consult
+it on every call so a run in flight picks up tool-set changes (for example
+/web on|off) on its next model step.
+
+```go
+type AvailabilityFunc func(name string) (available bool, reason string)
+```
+
 <a name="Handler"></a>
-## type [Handler](<interface.go#L20>)
+## type [Handler](<interface.go#L21>)
 
 Handler executes a tool with raw JSON input under the given guard policy.
 
@@ -231,7 +263,7 @@ type Limits struct {
 ```
 
 <a name="Policy"></a>
-## type [Policy](<guard.go#L17-L35>)
+## type [Policy](<guard.go#L19-L42>)
 
 Policy controls the application-level safety guard for one tool call.
 The zero value is the strict default deny policy.
@@ -255,11 +287,16 @@ type Policy struct {
 
 	// AllowSecretReads permits reading known secret paths (.env, ~/.ssh, ...).
 	AllowSecretReads bool
+
+	// DisableExpandHome treats a leading ~ in file tool paths as a literal
+	// workspace path instead of expanding it to the home directory
+	// (config tools.expandHome=false).
+	DisableExpandHome bool
 }
 ```
 
 <a name="AllowAllPolicy"></a>
-### func [AllowAllPolicy](<guard.go#L41-L50>)
+### func [AllowAllPolicy](<guard.go#L48-L57>)
 
 AllowAllPolicy returns the full-access policy (explicit --full-access/--yolo).
 
@@ -268,7 +305,7 @@ func AllowAllPolicy() Policy
 ```
 
 <a name="ApprovedPolicy"></a>
-### func [ApprovedPolicy](<guard.go#L55-L61>)
+### func [ApprovedPolicy](<guard.go#L62-L68>)
 
 ApprovedPolicy returns the policy for an explicitly approved action: paths,
 network, and destructive commands are allowed, while privilege escalation,
@@ -279,7 +316,7 @@ func ApprovedPolicy() Policy
 ```
 
 <a name="StrictPolicy"></a>
-### func [StrictPolicy](<guard.go#L38>)
+### func [StrictPolicy](<guard.go#L45>)
 
 StrictPolicy returns the default guard policy (everything restricted).
 
@@ -288,7 +325,7 @@ func StrictPolicy() Policy
 ```
 
 <a name="Registry"></a>
-## type [Registry](<interface.go#L38-L41>)
+## type [Registry](<interface.go#L45-L49>)
 
 Registry is the tool registry component used by the agent loop.
 
@@ -296,11 +333,12 @@ Registry is the tool registry component used by the agent loop.
 type Registry struct {
 	tools map[string]Tool
 	order []string
+	avail atomic.Pointer[AvailabilityFunc]
 }
 ```
 
 <a name="NewBuiltins"></a>
-### func [NewBuiltins](<builtins.go#L24-L134>)
+### func [NewBuiltins](<builtins.go#L24-L135>)
 
 NewBuiltins returns a registry with read, write, edit, bash, grep, find,
 ls, idx, web_search and web_fetch. Web tools are optional and inactive by
@@ -311,7 +349,7 @@ func NewBuiltins() *Registry
 ```
 
 <a name="NewDefaultBuiltins"></a>
-### func [NewDefaultBuiltins](<builtins.go#L138-L154>)
+### func [NewDefaultBuiltins](<builtins.go#L139-L155>)
 
 NewDefaultBuiltins returns the default-active built-in tools without
 optional tools such as web_search/web_fetch (off by default, REQ-TOOL-004).
@@ -321,7 +359,7 @@ func NewDefaultBuiltins() *Registry
 ```
 
 <a name="NewRegistry"></a>
-### func [NewRegistry](<registry.go#L13-L15>)
+### func [NewRegistry](<registry.go#L14-L16>)
 
 NewRegistry returns an empty tool registry.
 
@@ -329,8 +367,18 @@ NewRegistry returns an empty tool registry.
 func NewRegistry() *Registry
 ```
 
+<a name="Registry.DisabledReason"></a>
+### func (*Registry) [DisabledReason](<registry.go#L53-L64>)
+
+DisabledReason reports why a registered tool is currently unavailable. It
+returns "" when the tool is available or not registered at all.
+
+```go
+func (r *Registry) DisabledReason(name string) string
+```
+
 <a name="Registry.Execute"></a>
-### func (*Registry) [Execute](<registry.go#L48-L50>)
+### func (*Registry) [Execute](<registry.go#L95-L97>)
 
 Execute runs a tool with raw JSON input under the strict guard policy.
 
@@ -339,7 +387,7 @@ func (r *Registry) Execute(ctx context.Context, workDir, name string, input json
 ```
 
 <a name="Registry.ExecuteWithPolicy"></a>
-### func (*Registry) [ExecuteWithPolicy](<registry.go#L53-L62>)
+### func (*Registry) [ExecuteWithPolicy](<registry.go#L100-L112>)
 
 ExecuteWithPolicy runs a tool with raw JSON input under pol.
 
@@ -348,7 +396,7 @@ func (r *Registry) ExecuteWithPolicy(ctx context.Context, workDir, name string, 
 ```
 
 <a name="Registry.Get"></a>
-### func (*Registry) [Get](<registry.go#L29-L32>)
+### func (*Registry) [Get](<registry.go#L67-L73>)
 
 Get returns a tool by name.
 
@@ -357,16 +405,16 @@ func (r *Registry) Get(name string) (Tool, bool)
 ```
 
 <a name="Registry.Names"></a>
-### func (*Registry) [Names](<registry.go#L35-L38>)
+### func (*Registry) [Names](<registry.go#L76-L85>)
 
-Names returns registered tool names in registration order.
+Names returns available registered tool names in registration order.
 
 ```go
 func (r *Registry) Names() []string
 ```
 
 <a name="Registry.Register"></a>
-### func (*Registry) [Register](<registry.go#L18-L26>)
+### func (*Registry) [Register](<registry.go#L19-L27>)
 
 Register adds or replaces a tool by name.
 
@@ -374,8 +422,19 @@ Register adds or replaces a tool by name.
 func (r *Registry) Register(tool Tool)
 ```
 
+<a name="Registry.SetAvailability"></a>
+### func (*Registry) [SetAvailability](<registry.go#L32-L38>)
+
+SetAvailability installs an optional availability filter that Names,
+SortedNames, Get and ExecuteWithPolicy consult on every call (TD-014). A
+nil filter makes every registered tool available.
+
+```go
+func (r *Registry) SetAvailability(fn AvailabilityFunc)
+```
+
 <a name="Registry.SortedNames"></a>
-### func (*Registry) [SortedNames](<registry.go#L41-L45>)
+### func (*Registry) [SortedNames](<registry.go#L88-L92>)
 
 SortedNames returns registered tool names sorted alphabetically.
 
@@ -384,7 +443,7 @@ func (r *Registry) SortedNames() []string
 ```
 
 <a name="Result"></a>
-## type [Result](<interface.go#L11-L17>)
+## type [Result](<interface.go#L12-L18>)
 
 Result is the outcome of one tool execution.
 
@@ -414,7 +473,7 @@ type SnapshotMeta struct {
 ```
 
 <a name="ListSnapshots"></a>
-### func [ListSnapshots](<snapshot.go#L68-L95>)
+### func [ListSnapshots](<snapshot.go#L70-L98>)
 
 ListSnapshots returns snapshot metadata sorted newest-first.
 
@@ -423,7 +482,7 @@ func ListSnapshots(dir string) ([]SnapshotMeta, error)
 ```
 
 <a name="RestoreSnapshot"></a>
-### func [RestoreSnapshot](<snapshot.go#L99-L137>)
+### func [RestoreSnapshot](<snapshot.go#L102-L144>)
 
 RestoreSnapshot restores one snapshot by ID. Existing files are overwritten
 atomically; files created after a non-existing snapshot are removed.
@@ -433,7 +492,7 @@ func RestoreSnapshot(dir, id string) (SnapshotMeta, error)
 ```
 
 <a name="Tool"></a>
-## type [Tool](<interface.go#L23-L35>)
+## type [Tool](<interface.go#L24-L36>)
 
 Tool is one registered tool.
 
@@ -451,5 +510,55 @@ type Tool struct {
 	// Handler executes the tool.
 	Handler Handler
 }
+```
+
+<a name="WebToolsSwitch"></a>
+## type [WebToolsSwitch](<web.go#L95-L97>)
+
+WebToolsSwitch is a thread-safe web-tools switch shared between the command
+loop (/web on|off) and a run in flight: the tool set of every model step is
+evaluated from it, so a toggle applies to the current run immediately.
+
+```go
+type WebToolsSwitch struct {
+	enabled atomic.Bool
+}
+```
+
+<a name="NewWebToolsSwitch"></a>
+### func [NewWebToolsSwitch](<web.go#L100-L104>)
+
+NewWebToolsSwitch returns a switch with the given initial state.
+
+```go
+func NewWebToolsSwitch(enabled bool) *WebToolsSwitch
+```
+
+<a name="WebToolsSwitchFrom"></a>
+### func [WebToolsSwitchFrom](<web.go#L129-L135>)
+
+WebToolsSwitchFrom returns the mutable web-tools switch carried by ctx, or
+nil when the caller only passed a static WithWebTools value.
+
+```go
+func WebToolsSwitchFrom(ctx context.Context) *WebToolsSwitch
+```
+
+<a name="WebToolsSwitch.Enabled"></a>
+### func (*WebToolsSwitch) [Enabled](<web.go#L107-L109>)
+
+Enabled reports the current switch state; safe for concurrent use.
+
+```go
+func (s *WebToolsSwitch) Enabled() bool
+```
+
+<a name="WebToolsSwitch.Set"></a>
+### func (*WebToolsSwitch) [Set](<web.go#L112-L117>)
+
+Set updates the switch state; safe for concurrent use.
+
+```go
+func (s *WebToolsSwitch) Set(enabled bool)
 ```
 

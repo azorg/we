@@ -25,6 +25,10 @@ type ToolsConfig struct {
 
 	// Deny removes tool names or glob patterns from the default selection.
 	Deny []string `yaml:"deny,omitempty" json:"deny,omitempty"`
+
+	// ExpandHome expands a leading ~ in file tool paths to the user's home
+	// directory (default true); false treats ~ as a literal workspace path.
+	ExpandHome bool `yaml:"expandHome" json:"expandHome"`
 }
 
 // SessionsConfig groups session-related aliases compatible with pi settings.
@@ -173,7 +177,8 @@ type TerminalConfig struct {
 	// ShowImages shows images when the terminal supports them (default true).
 	ShowImages bool `yaml:"showImages" json:"showImages"`
 
-	// ImageWidthCells is the preferred inline image width in terminal cells (default 60).
+	// ImageWidthCells is the maximum inline image width in terminal cells
+	// (0 uses the available transcript width; small images are not upscaled; default 0).
 	ImageWidthCells int `yaml:"imageWidthCells" json:"imageWidthCells"`
 
 	// ClearOnShrink clears empty terminal rows when content shrinks (default false).
@@ -453,8 +458,8 @@ func (c Config) validateExtended() error {
 	if err := validateEnum("terminal.trueColor", c.Terminal.TrueColor, "", "auto", "true", "false"); err != nil {
 		return err
 	}
-	if c.Terminal.ImageWidthCells <= 0 {
-		return fmt.Errorf("config: invalid terminal.imageWidthCells %d (must be positive)", c.Terminal.ImageWidthCells)
+	if c.Terminal.ImageWidthCells < 0 {
+		return fmt.Errorf("config: invalid terminal.imageWidthCells %d (must be non-negative)", c.Terminal.ImageWidthCells)
 	}
 	if err := validateEnum("markdown.mermaid", c.Markdown.Mermaid, "off", "final", "streaming"); err != nil {
 		return err

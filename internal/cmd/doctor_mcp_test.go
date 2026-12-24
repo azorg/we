@@ -30,7 +30,7 @@ func TestDoctorMCPReport(t *testing.T) {
 	}
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	code, out, errOut := runMainWithIO(t, "", "doctor", "--json", "--probe-mcp")
 	if code != 0 {
 		// broken server warning should not fail doctor without --strict

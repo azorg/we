@@ -37,7 +37,7 @@ func TestDefaultHTTPClientTimeoutAndSameHostRedirect(t *testing.T) {
 	if err != nil {
 		t.Fatalf("same-host redirect failed: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if gotKey != "same-host-secret" {
 		t.Errorf("same-host redirect lost header: %q", gotKey)
 	}
@@ -62,7 +62,7 @@ func TestDefaultHTTPClientRefusesCrossHostRedirect(t *testing.T) {
 	req.Header.Set("x-api-key", "secret-key")
 	resp, err := client.Do(req)
 	if err == nil {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		t.Fatalf("cross-host redirect was allowed")
 	}
 	if !strings.Contains(err.Error(), "cross-host redirect refused") {
@@ -82,7 +82,7 @@ func TestDefaultHTTPClientRedirectLimit(t *testing.T) {
 	client := defaultHTTPClient(nil)
 	resp, err := client.Get(srv.URL + "/loop")
 	if err == nil {
-		resp.Body.Close()
+		_ = resp.Body.Close()
 		t.Fatalf("redirect loop was not rejected")
 	}
 	if !strings.Contains(err.Error(), "too many redirects") {
@@ -108,7 +108,7 @@ func TestDefaultHTTPClientOfflineBlocksRemoteAllowsLoopback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("offline loopback request failed: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 }
 
 func TestProviderSpecTimeoutOverride(t *testing.T) {

@@ -5,7 +5,6 @@ package cmd
 import (
 	"context"
 	"flag"
-	"fmt"
 	"io"
 )
 
@@ -25,7 +24,7 @@ func (packApp) Run(ctx context.Context, streams IO, args []string) int {
 		return code
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we pack <path> [out] | we pack export <path> [out] | we pack import <pack> --yes")
+		outWriteln(streams.Stderr, "usage: we pack <path> [out] | we pack export <path> [out] | we pack import <pack> --yes")
 		return 2
 	}
 	switch args[0] {
@@ -138,10 +137,10 @@ func (updateApp) Run(_ context.Context, streams IO, args []string) int {
 	fs.BoolVar(&force, "force", false, "force update even when versions match")
 	fs.BoolVar(&self, "self", false, "update we itself")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we update: %v\n", err)
+		outWritef(streams.Stderr, "we update: %v\n", err)
 		return 2
 	}
-	fmt.Fprintln(streams.Stderr, "we update: no update channel configured (updates are not available in 0.0.1; self-hosting/update channel is an open decision)")
+	outWriteln(streams.Stderr, "we update: no update channel configured (updates are not available in 0.0.1; self-hosting/update channel is an open decision)")
 	return 1
 }
 

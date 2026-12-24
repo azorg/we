@@ -60,7 +60,7 @@ func (permissionsApp) Run(_ context.Context, streams IO, args []string) int {
 		return code
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we permissions <help|list|allow|deny|revoke|reset|mode|read-all|all> [options]")
+		outWriteln(streams.Stderr, "usage: we permissions <help|list|allow|deny|revoke|reset|mode|read-all|all> [options]")
 		return 2
 	}
 	sub := args[0]
@@ -81,7 +81,7 @@ func (permissionsApp) Run(_ context.Context, streams IO, args []string) int {
 	case "mode":
 		return runPermissionsMode(streams, args[1:])
 	default:
-		fmt.Fprintf(streams.Stderr, "we permissions: unknown subcommand %q\n", sub)
+		outWritef(streams.Stderr, "we permissions: unknown subcommand %q\n", sub)
 		return 2
 	}
 }
@@ -95,23 +95,23 @@ func runPermissionsList(streams IO, args []string) int {
 	fs.StringVar(&scopeFilter, "scope", "", "filter by scope: session, project, user")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions list: %v\n", err)
+		outWritef(streams.Stderr, "we permissions list: %v\n", err)
 		return 2
 	}
 	svc, err := permissionsService(project)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions list: %v\n", err)
+		outWritef(streams.Stderr, "we permissions list: %v\n", err)
 		return 1
 	}
 	entries, err := svc.List()
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions list: %v\n", err)
+		outWritef(streams.Stderr, "we permissions list: %v\n", err)
 		return 1
 	}
 	if strings.TrimSpace(scopeFilter) != "" {
 		want, err := perm.ParseScope(scopeFilter)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we permissions list: %v\n", err)
+			outWritef(streams.Stderr, "we permissions list: %v\n", err)
 			return 2
 		}
 		filtered := entries[:0]
@@ -142,15 +142,15 @@ func runPermissionsList(streams IO, args []string) int {
 	if asJSON {
 		return writeJSON(streams, payload)
 	}
-	fmt.Fprintf(streams.Stdout, "workspace: %s\n", svc.Workspace)
-	fmt.Fprintf(streams.Stdout, "mode: %s\n", mode)
+	outWritef(streams.Stdout, "workspace: %s\n", svc.Workspace)
+	outWritef(streams.Stdout, "mode: %s\n", mode)
 	if len(entries) == 0 {
-		fmt.Fprintln(streams.Stdout, "rules: none")
+		outWriteln(streams.Stdout, "rules: none")
 		return 0
 	}
-	fmt.Fprintln(streams.Stdout, "rules:")
+	outWriteln(streams.Stdout, "rules:")
 	for _, e := range entries {
-		fmt.Fprintf(streams.Stdout, "  [%s] %s %s %q id=%s\n", e.Source, e.Effect, e.Tool, e.Resource, e.ID)
+		outWritef(streams.Stdout, "  [%s] %s %s %q id=%s\n", e.Source, e.Effect, e.Tool, e.Resource, e.ID)
 	}
 	return 0
 }
@@ -165,12 +165,12 @@ func runPermissionsGrant(streams IO, effect string, args []string) int {
 	fs.StringVar(&scope, "scope", "project", "rule scope: session, project, user")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions %s: %v\n", effect, err)
+		outWritef(streams.Stderr, "we permissions %s: %v\n", effect, err)
 		return 2
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		fmt.Fprintf(streams.Stderr, "we permissions %s: tool name is required\n", effect)
+		outWritef(streams.Stderr, "we permissions %s: tool name is required\n", effect)
 		return 2
 	}
 	tool := rest[0]
@@ -179,12 +179,12 @@ func runPermissionsGrant(streams IO, effect string, args []string) int {
 	}
 	parsedScope, err := parseScopeFlag(scope, false)
 	if err != nil || parsedScope == perm.Once {
-		fmt.Fprintf(streams.Stderr, "we permissions %s: --scope must be session, project, or user\n", effect)
+		outWritef(streams.Stderr, "we permissions %s: --scope must be session, project, or user\n", effect)
 		return 2
 	}
 	svc, err := permissionsService(project)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions %s: %v\n", effect, err)
+		outWritef(streams.Stderr, "we permissions %s: %v\n", effect, err)
 		return 1
 	}
 	ruleEffect := perm.Allow
@@ -194,7 +194,7 @@ func runPermissionsGrant(streams IO, effect string, args []string) int {
 	if _, ok := perm.ParseDirective(tool); ok {
 		rules, derr := svc.GrantDirective(parsedScope, tool, resource, ruleEffect)
 		if derr != nil {
-			fmt.Fprintf(streams.Stderr, "we permissions %s: %v\n", effect, derr)
+			outWritef(streams.Stderr, "we permissions %s: %v\n", effect, derr)
 			return 1
 		}
 		recordAuditEvent("permission", effect, "permission_grant", "info")
@@ -202,20 +202,20 @@ func runPermissionsGrant(streams IO, effect string, args []string) int {
 			return writeJSON(streams, rules)
 		}
 		for _, rule := range rules {
-			fmt.Fprintf(streams.Stdout, "rule added: [%s] %s %s %q id=%s\n", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID)
+			outWritef(streams.Stdout, "rule added: [%s] %s %s %q id=%s\n", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID)
 		}
 		return 0
 	}
 	rule, err := svc.Grant(parsedScope, tool, resource, ruleEffect)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions %s: %v\n", effect, err)
+		outWritef(streams.Stderr, "we permissions %s: %v\n", effect, err)
 		return 1
 	}
 	recordAuditEvent("permission", effect, "permission_grant", "info")
 	if asJSON {
 		return writeJSON(streams, rule)
 	}
-	fmt.Fprintf(streams.Stdout, "rule added: [%s] %s %s %q id=%s\n", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID)
+	outWritef(streams.Stdout, "rule added: [%s] %s %s %q id=%s\n", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID)
 	return 0
 }
 
@@ -231,7 +231,7 @@ func runPermissionsDirective(streams IO, directive string, args []string) int {
 	fs.StringVar(&scope, "scope", "project", "rule scope: session, project, user")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions %s: %v\n", directive, err)
+		outWritef(streams.Stderr, "we permissions %s: %v\n", directive, err)
 		return 2
 	}
 	if rest := fs.Args(); len(rest) > 0 && resource == "" {
@@ -239,17 +239,17 @@ func runPermissionsDirective(streams IO, directive string, args []string) int {
 	}
 	parsedScope, err := parseScopeFlag(scope, false)
 	if err != nil || parsedScope == perm.Once {
-		fmt.Fprintf(streams.Stderr, "we permissions %s: --scope must be session, project, or user\n", directive)
+		outWritef(streams.Stderr, "we permissions %s: --scope must be session, project, or user\n", directive)
 		return 2
 	}
 	svc, err := permissionsService(project)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions %s: %v\n", directive, err)
+		outWritef(streams.Stderr, "we permissions %s: %v\n", directive, err)
 		return 1
 	}
 	rules, err := svc.GrantDirective(parsedScope, directive, resource, perm.Allow)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions %s: %v\n", directive, err)
+		outWritef(streams.Stderr, "we permissions %s: %v\n", directive, err)
 		return 1
 	}
 	recordAuditEvent("permission", "allow", "permission_grant", "info")
@@ -257,7 +257,7 @@ func runPermissionsDirective(streams IO, directive string, args []string) int {
 		return writeJSON(streams, rules)
 	}
 	for _, rule := range rules {
-		fmt.Fprintf(streams.Stdout, "rule added: [%s] %s %s %q id=%s\n", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID)
+		outWritef(streams.Stdout, "rule added: [%s] %s %s %q id=%s\n", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID)
 	}
 	return 0
 }
@@ -274,7 +274,7 @@ func runPermissionsRevoke(streams IO, args []string) int {
 	fs.StringVar(&resource, "resource", "", "resource pattern to match when revoking by tool")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions revoke: %v\n", err)
+		outWritef(streams.Stderr, "we permissions revoke: %v\n", err)
 		return 2
 	}
 	rest := fs.Args()
@@ -299,17 +299,17 @@ func runPermissionsRevoke(streams IO, args []string) int {
 		}
 	}
 	if id == "" && tool == "" {
-		fmt.Fprintln(streams.Stderr, "we permissions revoke: rule id or tool name is required")
+		outWriteln(streams.Stderr, "we permissions revoke: rule id or tool name is required")
 		return 2
 	}
 	parsedScope, err := parseScopeFlag(scope, true)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions revoke: %v\n", err)
+		outWritef(streams.Stderr, "we permissions revoke: %v\n", err)
 		return 2
 	}
 	svc, err := permissionsService(project)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions revoke: %v\n", err)
+		outWritef(streams.Stderr, "we permissions revoke: %v\n", err)
 		return 1
 	}
 	var removed int
@@ -323,14 +323,14 @@ func runPermissionsRevoke(streams IO, args []string) int {
 		removed, err = svc.Revoke(parsedScope, id, tool, resource)
 	}
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions revoke: %v\n", err)
+		outWritef(streams.Stderr, "we permissions revoke: %v\n", err)
 		return 1
 	}
 	recordAuditEvent("permission", "revoke", "permission_revoke", "info")
 	if asJSON {
 		return writeJSON(streams, map[string]any{"removed": removed})
 	}
-	fmt.Fprintf(streams.Stdout, "rules removed: %d\n", removed)
+	outWritef(streams.Stdout, "rules removed: %d\n", removed)
 	return 0
 }
 
@@ -343,29 +343,29 @@ func runPermissionsReset(streams IO, args []string) int {
 	fs.StringVar(&scope, "scope", "project", "scope to reset: session, project, user, all")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions reset: %v\n", err)
+		outWritef(streams.Stderr, "we permissions reset: %v\n", err)
 		return 2
 	}
 	parsedScope, err := parseScopeFlag(scope, true)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions reset: %v\n", err)
+		outWritef(streams.Stderr, "we permissions reset: %v\n", err)
 		return 2
 	}
 	svc, err := permissionsService(project)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions reset: %v\n", err)
+		outWritef(streams.Stderr, "we permissions reset: %v\n", err)
 		return 1
 	}
 	removed, err := svc.Reset(parsedScope)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions reset: %v\n", err)
+		outWritef(streams.Stderr, "we permissions reset: %v\n", err)
 		return 1
 	}
 	recordAuditEvent("permission", "reset", "permission_reset", "info")
 	if asJSON {
 		return writeJSON(streams, map[string]any{"removed": removed})
 	}
-	fmt.Fprintf(streams.Stdout, "rules reset: %d\n", removed)
+	outWritef(streams.Stdout, "rules reset: %d\n", removed)
 	return 0
 }
 
@@ -375,7 +375,7 @@ func runPermissionsMode(streams IO, args []string) int {
 	var asJSON bool
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions mode: %v\n", err)
+		outWritef(streams.Stderr, "we permissions mode: %v\n", err)
 		return 2
 	}
 	rest := fs.Args()
@@ -387,21 +387,21 @@ func runPermissionsMode(streams IO, args []string) int {
 		if asJSON {
 			return writeJSON(streams, map[string]string{"permission-mode": mode})
 		}
-		fmt.Fprintf(streams.Stdout, "permission-mode: %s\n", mode)
+		outWritef(streams.Stdout, "permission-mode: %s\n", mode)
 		return 0
 	}
 	mode, err := perm.ParseMode(rest[0])
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions mode: %v\n", err)
+		outWritef(streams.Stderr, "we permissions mode: %v\n", err)
 		return 2
 	}
 	canonical := string(mode)
 	if managed, err := policy.Load(); err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions mode: %v\n", err)
+		outWritef(streams.Stderr, "we permissions mode: %v\n", err)
 		return 1
 	} else if managed != nil {
 		if capped := managed.CapMode(canonical); capped != canonical {
-			fmt.Fprintf(streams.Stderr, "we permissions mode: managed policy caps permission mode to %s\n", capped)
+			outWritef(streams.Stderr, "we permissions mode: managed policy caps permission mode to %s\n", capped)
 			return 1
 		}
 	}
@@ -410,14 +410,14 @@ func runPermissionsMode(streams IO, args []string) int {
 		cfg.PermissionMode = canonical
 		return nil
 	}); err != nil {
-		fmt.Fprintf(streams.Stderr, "we permissions mode: %v\n", err)
+		outWritef(streams.Stderr, "we permissions mode: %v\n", err)
 		return 1
 	}
 	recordAuditEvent("permission", "mode", "permission_mode", "info")
 	if asJSON {
 		return writeJSON(streams, map[string]string{"permission-mode": canonical})
 	}
-	fmt.Fprintf(streams.Stdout, "permission-mode: %s\n", canonical)
+	outWritef(streams.Stdout, "permission-mode: %s\n", canonical)
 	return 0
 }
 

@@ -99,12 +99,12 @@ func rewritePack(t *testing.T, src, dst string, mutate func(string, []byte) []by
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer in.Close()
+	defer func() { _ = in.Close() }()
 	gzr, err := gzip.NewReader(in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer gzr.Close()
+	defer func() { _ = gzr.Close() }()
 	out, err := os.Create(dst)
 	if err != nil {
 		t.Fatal(err)

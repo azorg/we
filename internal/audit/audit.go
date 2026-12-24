@@ -26,6 +26,7 @@ type Entry struct {
 	Session        string `json:"session,omitempty"`
 	Actor          string `json:"actor,omitempty"`
 	Tool           string `json:"tool,omitempty"`
+	CallIDDigest   string `json:"call_id_digest,omitempty"`
 	ResourceDigest string `json:"resource_digest,omitempty"`
 	ArgsDigest     string `json:"args_digest,omitempty"`
 	Workspace      string `json:"workspace_digest,omitempty"`
@@ -97,7 +98,9 @@ func Open(dir string) (*Recorder, error) {
 	if err := os.MkdirAll(filepath.Dir(path), auditDirPerm); err != nil {
 		return nil, fmt.Errorf("audit: mkdir: %w", err)
 	}
+	// #nosec G302 -- audit directory is private 0700; Chmod enforces the directory mode
 	_ = os.Chmod(filepath.Dir(path), auditDirPerm)
+	// #nosec G304 -- audit journal path is fixed under the agent audit directory
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND|O_NOFOLLOW, auditFilePerm)
 	if err != nil {
 		return nil, fmt.Errorf("audit: open %s: %w", path, err)
@@ -166,6 +169,7 @@ func RecordFile(dir string, e Entry) error {
 // Read returns all valid journal entries in append order.
 func Read(dir string) ([]Entry, error) {
 	path := FilePath(dir)
+	// #nosec G304 -- audit journal path is fixed under the agent audit directory
 	f, err := os.Open(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -173,7 +177,7 @@ func Read(dir string) ([]Entry, error) {
 		}
 		return nil, fmt.Errorf("audit: read %s: %w", path, err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	var out []Entry
 	sc := bufio.NewScanner(f)
 	sc.Buffer(make([]byte, 0, scanInitialBuffer), scanMaxBuffer)

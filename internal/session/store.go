@@ -108,11 +108,12 @@ func (s *FileStore) Load(_ context.Context, id string) (*Session, error) {
 	if !strings.ContainsRune(id, os.PathSeparator) {
 		path = s.path(id)
 	}
+	// #nosec G304 -- session file path from an explicit session id under the session store
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("session: open: %w", err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, scannerInitialBuffer), scannerMaxBuffer)
 	var sess *Session
@@ -356,7 +357,7 @@ func (s *FileStore) ForkPrefix(ctx context.Context, id, name string, keep int) (
 			Version: sessionVersion,
 		},
 		Messages: msgs,
-		Custom:   CopyCustom(sess.Custom),
+		Custom:   CopyCustomBranch(sess.Custom, keep),
 	}
 	if err := s.Save(ctx, fork); err != nil {
 		return nil, err

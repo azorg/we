@@ -8,7 +8,6 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -123,21 +122,21 @@ func (diagApp) Run(_ context.Context, streams IO, args []string) int {
 	var output string
 	fs.StringVar(&output, "output", "", "output .tar.gz path (default we-diag-<timestamp>.tar.gz)")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we diag: %v\n", err)
+		outWritef(streams.Stderr, "we diag: %v\n", err)
 		return 2
 	}
 	if len(fs.Args()) > 0 {
-		fmt.Fprintf(streams.Stderr, "we diag: unexpected argument %q\n", fs.Args()[0])
+		outWritef(streams.Stderr, "we diag: unexpected argument %q\n", fs.Args()[0])
 		return 2
 	}
 	if output == "" {
 		output = "we-diag-" + time.Now().UTC().Format("20060102T150405Z") + ".tar.gz"
 	}
-	fmt.Fprintf(streams.Stderr, "we diag: warning: creating diagnostic bundle with version, platform, sanitized report (no secrets/prompts/raw arguments) and recent audit entries; review before sharing\n")
+	outWritef(streams.Stderr, "we diag: warning: creating diagnostic bundle with version, platform, sanitized report (no secrets/prompts/raw arguments) and recent audit entries; review before sharing\n")
 	rep := buildDiagReport()
 	reportJSON, err := json.MarshalIndent(rep, "", "  ")
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we diag: %v\n", err)
+		outWritef(streams.Stderr, "we diag: %v\n", err)
 		return 1
 	}
 	reportJSON = append(reportJSON, '\n')
@@ -156,10 +155,10 @@ func (diagApp) Run(_ context.Context, streams IO, args []string) int {
 		"report.json": reportJSON,
 		"audit.json":  auditData,
 	}); err != nil {
-		fmt.Fprintf(streams.Stderr, "we diag: %v\n", err)
+		outWritef(streams.Stderr, "we diag: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "diagnostic bundle written: %s\n", output)
+	outWritef(streams.Stdout, "diagnostic bundle written: %s\n", output)
 	return 0
 }
 
@@ -171,6 +170,7 @@ func writeDiagArchive(path string, files map[string][]byte) error {
 		}
 	}
 	tmp := path + ".tmp"
+	// #nosec G304 -- diagnostic output path is an explicit CLI path
 	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, DefaultFilePerm)
 	if err != nil {
 		return err

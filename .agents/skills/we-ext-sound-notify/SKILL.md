@@ -52,6 +52,19 @@ API расширений: `doc/manual/extensions.ru.md`, `doc/manual/extensions.
   окружение фиксировано `PATH`, `HOME=/tmp`, `TMPDIR=/tmp`, `LANG=C.UTF-8`
   (`lua.go:301`). Поэтому PulseAudio-клиенту нужен явный
   `--server=unix:<XDG_RUNTIME_DIR>/pulse/native`.
+- Громкость/приёмник (`TD-026`, research `0012` §10.2): `volume` — параметр
+  расширения (0..65536, `we.settings`/`we.storage` → `--volume=<N>`;
+  меняется `we ext config beep volume <N>` без запуска Lua); `PULSE_SINK`
+  не наследуется — выбор sink только `paplay --device=<sink>` (в `beep`
+  параметра нет, sink по умолчанию); сервер — `PULSE_SERVER` (секрет
+  манифеста) или `--server`.
+- TUI-путь проверен tmux-чеком `UI-091` (mock LLM + stub `paplay`:
+  2 × `pip.wav` на `subagent_end` и 1 × `beep.wav` на `agent_settled`;
+  `XDG_RUNTIME_DIR` — под `/run/user/<uid>`, манифест `beep` разрешает `fs`
+  read/write только под `/run/user`).
+- API-кандидаты `0012` §8 закрыты (`D-176`): `we.env.get`, `we.dir`,
+  `we.exec.spawn`, hooks `question`/`permission`, capability «звук/бип»,
+  `XDG_RUNTIME_DIR`/`PULSE_SERVER` в `we.exec.run` — не заводятся.
 - В Lua нет `getenv`/`getuid`/каталога расширения: путь к WAV — через
   `we.secrets.get("HOME")` (объявив `HOME` в `permissions.secrets`) или
   абсолютный путь в скрипте.
@@ -156,6 +169,8 @@ API расширений: `doc/manual/extensions.ru.md`, `doc/manual/extensions.
 - [ ] `we run` e2e с mock-LLM: ровно один вызов `paplay` на `agent_settled`
       (`e2e/testdata/sound-notify/`, `E2E-017`); при субагенте — один
       короткий «пип» на `subagent_end` до финального сигнала.
+- [ ] TUI-путь: tmux `UI-091` (`scripts/tui-tmux-test.py`: stub `paplay`,
+      `--volume` из параметра расширения, WAV в runtime-каталоге).
 - [ ] Реальный звук (короткий, ≤ 1 с) подтверждён Автором.
 - [ ] Права минимальны (`exec: [paplay]`, `secrets: [HOME,
       XDG_RUNTIME_DIR]`); секретов/путей вне нужды нет.

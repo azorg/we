@@ -66,7 +66,7 @@ func TestStartupResourceSections(t *testing.T) {
 	iSkill := strings.Index(joined, "[Skill]")
 	iVer := strings.Index(joined, " v")
 	iHelp := strings.Index(joined, "Type /help")
-	if !(iVer < iHelp && iHelp < iCtx && iCtx < iExt && iExt < iSkill) {
+	if iVer >= iHelp || iHelp >= iCtx || iCtx >= iExt || iExt >= iSkill {
 		t.Errorf("startup block order wrong ver=%d help=%d ctx=%d ext=%d skill=%d:\n%s", iVer, iHelp, iCtx, iExt, iSkill, joined)
 	}
 	// Blocks are separated by blank lines.

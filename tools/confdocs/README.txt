@@ -1,5 +1,3 @@
-File: "main.go"
-
 confdocs generates internal/config/docs_gen.go from Go doc comments of the
 configuration structs (approach borrowed from cterm confdoc/genconf).
 

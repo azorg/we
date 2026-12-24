@@ -11,7 +11,7 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func newFollowTestSession(t *testing.T, n int) (*session, *os.File) {

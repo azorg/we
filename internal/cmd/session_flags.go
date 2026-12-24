@@ -52,7 +52,7 @@ func (s sessionSelection) validate(prog string, streams IO) bool {
 		if len(set) == 0 {
 			return false
 		}
-		fmt.Fprintf(streams.Stderr, "%s: %s cannot be combined with %s\n", prog, flagName, strings.Join(set, ", "))
+		outWritef(streams.Stderr, "%s: %s cannot be combined with %s\n", prog, flagName, strings.Join(set, ", "))
 		return true
 	}
 	if s.fork != "" {
@@ -104,7 +104,7 @@ func (s sessionSelection) validate(prog string, streams IO) bool {
 		}
 	}
 	if s.continueLatest && s.resume {
-		fmt.Fprintf(streams.Stderr, "%s: --continue cannot be combined with --resume\n", prog)
+		outWritef(streams.Stderr, "%s: --continue cannot be combined with --resume\n", prog)
 		return false
 	}
 	return true

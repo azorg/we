@@ -18,9 +18,9 @@ import (
 
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/compaction"
+	"github.com/azorg/we/pkg/redact"
 )
 
 // TurnDecision controls whether the stateful agent loop ends or continues
@@ -80,6 +80,9 @@ type Agent struct {
 	re       *redact.Engine
 	messages []llm.Message
 	usage    Usage
+
+	// inputAdded tracks pending additions until the provider accepts the step.
+	inputAdded bool
 
 	// subagentUsage accumulates usage reported by subagent runs during the
 	// current step; runLoop folds it into the session usage and limits.
@@ -283,14 +286,20 @@ func (a *Agent) Run(ctx context.Context, prompt string, attachments []llm.Conten
 		runCtx, cancel = context.WithTimeout(ctx, a.opts.SessionMaxDuration)
 		defer cancel()
 	}
-	a.messages = append(a.messages, a.userMessage(prompt, attachments))
+	previous := a.messages
+	extended, err := a.extendPrompt(runCtx, prompt, len(attachments))
+	if err != nil {
+		return Result{}, err
+	}
+	a.messages = append(a.messages, a.userMessage(extended, attachments))
+	a.inputAdded = extended != prompt
 	stats := newRunStats()
 	a.stats = stats
 	defer func() { a.stats = nil }()
 	a.emitExtension("input", map[string]any{"prompt": prompt, "attachments": len(attachments)})
 	a.emitExtension("before_agent_start", map[string]any{"prompt": prompt, "model": a.opts.Model, "workdir": a.workDir})
 	a.emitExtension("agent_start", map[string]any{"model": a.opts.Model, "workdir": a.workDir})
-	res, err := a.runLoop(runCtx)
+	res, err := a.runLoop(runCtx, previous)
 	res.Outcome = a.finalizeOutcome(stats, err)
 	a.mu.Lock()
 	a.usage = mergeUsage(a.usage, res.Usage)
@@ -336,7 +345,7 @@ func (a *Agent) userMessage(prompt string, attachments []llm.ContentBlock) llm.M
 	return llm.Message{Role: "user", Content: userContent}
 }
 
-func (a *Agent) drainQueuesIntoMessages(includeFollowUps bool, emit func(Event)) {
+func (a *Agent) drainQueuesIntoMessages(ctx context.Context, includeFollowUps bool, emit func(Event)) error {
 	a.mu.Lock()
 	steering := a.steering
 	a.steering = nil
@@ -346,18 +355,18 @@ func (a *Agent) drainQueuesIntoMessages(includeFollowUps bool, emit func(Event))
 		a.followUps = nil
 	}
 	a.mu.Unlock()
-	for _, q := range steering {
+	for _, q := range append(steering, followUps...) {
+		prompt, err := a.extendPrompt(ctx, q.prompt, len(q.attachments))
+		if err != nil {
+			return err
+		}
 		if emit != nil {
 			emit(Event{Type: EventUserMessage, Delta: q.prompt})
 		}
-		a.messages = append(a.messages, a.userMessage(q.prompt, q.attachments))
+		a.inputAdded = a.inputAdded || prompt != q.prompt
+		a.messages = append(a.messages, a.userMessage(prompt, q.attachments))
 	}
-	for _, q := range followUps {
-		if emit != nil {
-			emit(Event{Type: EventUserMessage, Delta: q.prompt})
-		}
-		a.messages = append(a.messages, a.userMessage(q.prompt, q.attachments))
-	}
+	return nil
 }
 
 func (a *Agent) hasSteering() bool {
@@ -373,13 +382,14 @@ func (a *Agent) hasFollowUps() bool {
 }
 
 func (a *Agent) result(text string, usage Usage) Result {
-	return Result{Text: text, Messages: maskMessagesForOutput(a.re, a.messages), Usage: usage}
+	return Result{Text: text, Messages: unmaskMessagesForOutput(a.re, a.messages), Usage: usage}
 }
 
 // partialResult keeps the streamed assistant text of an aborted provider call
-// (TD-009): the masked text is appended to the session history so `we run` and
-// the TUI persist completed work on abort, and the decoded text becomes
-// Result.Text (the caller still reports the error).
+// (TD-009): the raw assistant text is appended to the session history (the
+// session stores decoded text, D-176) so `we run` and the TUI persist
+// completed work on abort, and the decoded text becomes Result.Text (the
+// caller still reports the error).
 func (a *Agent) partialResult(shown, raw string, usage Usage, emit func(Event)) Result {
 	if strings.TrimSpace(shown) == "" {
 		return a.result("", usage)
@@ -401,6 +411,26 @@ func (a *Agent) emitExtension(name string, payload map[string]any) {
 	safeExtensionEvent(a.opts.ExtensionEvent, name, payload)
 }
 
+// emitUsageExtension reports cumulative run usage/cost to extension hooks.
+func (a *Agent) emitUsageExtension(u Usage) {
+	a.emitExtension("usage", map[string]any{
+		"session_id": a.opts.SessionID,
+		"model":      a.opts.Model,
+		"usage": map[string]any{
+			"input_tokens":   u.InputTokens,
+			"output_tokens":  u.OutputTokens,
+			"total_tokens":   u.TotalTokens,
+			"request_bytes":  u.RequestBytes,
+			"response_bytes": u.ResponseBytes,
+			"duration_ms":    u.DurationMs,
+			"energy_kwh":     u.EnergyKWh,
+			"cost":           u.Cost,
+			"cost_known":     u.CostKnown,
+			"currency":       u.Currency,
+		},
+	})
+}
+
 func emitExtension(opts Options, name string, payload map[string]any) {
 	safeExtensionEvent(opts.ExtensionEvent, name, payload)
 }
@@ -415,7 +445,7 @@ func safeExtensionEvent(fn func(string, map[string]any), name string, payload ma
 	fn(name, payload)
 }
 
-func (a *Agent) runLoop(ctx context.Context) (Result, error) {
+func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, error) {
 	var usage Usage
 	stats := a.stats
 	if stats == nil {
@@ -429,6 +459,12 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		if a.opts.OnEvent != nil {
 			a.opts.OnEvent(ev)
 		}
+	}
+	rollback := func(err error) (Result, error) {
+		if len(a.opts.RequestAppenders) > 0 {
+			a.messages = previous
+		}
+		return a.result("", usage), err
 	}
 	continuingText := false
 	var truncatedText strings.Builder
@@ -465,12 +501,14 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		}
 		// Deliver steering messages queued while the previous request/tool batch
 		// was running before preparing the next model request.
-		a.drainQueuesIntoMessages(false, emit)
-		if err := a.compactIfNeeded(ctx); err != nil {
-			return a.result("", usage), err
+		if err := a.drainQueuesIntoMessages(ctx, false, emit); err != nil {
+			return rollback(err)
+		}
+		if err := a.compactIfNeeded(ctx, emit); err != nil {
+			return rollback(err)
 		}
 		if err := a.transformContext(ctx); err != nil {
-			return a.result("", usage), err
+			return rollback(err)
 		}
 		var toolDefs []llm.Tool
 		reqSystem := a.system
@@ -487,8 +525,12 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		}
 		if a.opts.Hooks.PrepareRequest != nil {
 			if err := a.opts.Hooks.PrepareRequest(ctx, &req); err != nil {
-				return a.result("", usage), err
+				return rollback(err)
 			}
+		}
+		extra, appendErr := a.extendRequest(ctx, &req, step)
+		if appendErr != nil {
+			return rollback(appendErr)
 		}
 		a.emitExtension("context", map[string]any{"messages": len(req.Messages), "step": step})
 		a.emitExtension("context_with_system", map[string]any{"system": len(req.System), "tools": len(req.Tools), "step": step})
@@ -497,7 +539,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		})
 		outbound, gateErr := a.prepareOutboundRequest(ctx, req)
 		if gateErr != nil {
-			return a.result("", usage), gateErr
+			return rollback(gateErr)
 		}
 		var resp *llm.Response
 		var callDur time.Duration
@@ -509,16 +551,26 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			var err error
 			resp, callDur, emitted, rawText, shownText, err = a.callProvider(ctx, outbound, emit)
 			if err == nil {
+				a.inputAdded = false
 				break
 			}
-			if !emitted && !overflowRetried && a.opts.CompactionEnabled && contextOverflowError(err) && a.compactForOverflow() {
-				overflowRetried = true
-				req.Messages = copyMessages(a.messages)
-				outbound, gateErr = a.prepareOutboundRequest(ctx, req)
-				if gateErr != nil {
-					return a.result("", usage), gateErr
+			if !emitted && !overflowRetried && a.opts.CompactionEnabled && contextOverflowError(err) {
+				compacted, compactErr := a.compactForOverflow(ctx, emit)
+				if compactErr != nil {
+					return rollback(compactErr)
 				}
-				continue
+				if compacted {
+					overflowRetried = true
+					req.Messages = copyMessages(a.messages)
+					if err := a.applyContext(&req, extra); err != nil {
+						return rollback(err)
+					}
+					outbound, gateErr = a.prepareOutboundRequest(ctx, req)
+					if gateErr != nil {
+						return rollback(gateErr)
+					}
+					continue
+				}
 			}
 			if !emitted && a.opts.AutoContinueAtUsageLimit && llm.IsUsageLimit(err) && usageLimitWaits < maxUsageLimitWaits {
 				delay, known := llm.UsageLimitRetryDelay(err, time.Now())
@@ -551,6 +603,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				usage.DurationMs += callDur.Milliseconds()
 				usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
 				emit(Event{Type: EventUsage, Usage: usage})
+				a.emitUsageExtension(usage)
 			}
 			return a.partialResult(shownText, rawText, usage, emit), err
 		}
@@ -568,6 +621,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		usage.DurationMs += callDur.Milliseconds()
 		usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
 		emit(Event{Type: EventUsage, Usage: usage})
+		a.emitUsageExtension(usage)
 		if err := a.checkSessionLimits(usage); err != nil {
 			return a.result("", usage), err
 		}
@@ -603,11 +657,11 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				if continuingText {
 					turnText = truncatedText.String() + text
 					truncatedText.Reset()
-					continuingText = false
 				}
 				emit(Event{Type: EventTurnEnd, Delta: turnText, HasToolCalls: true})
 				results := a.truncatedToolResults(calls, emit)
 				a.messages = append(a.messages, llm.Message{Role: "user", Content: results})
+				previous = a.messages
 				decision, err := a.finishTurn(ctx, sanitized, results, usage)
 				if err != nil {
 					return a.result("", usage), err
@@ -641,6 +695,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			// Keep streamed deltas for one combined assistant turn and ask the
 			// model to continue without repeating text already written.
 			a.messages = append(a.messages, llm.Message{Role: "user", Content: truncatedTextContinuePrompt})
+			previous = a.messages
 			continuingText = true
 			continue
 		}
@@ -660,6 +715,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		a.messages = append(a.messages, assistantMessage)
 		emit(Event{Type: EventTurnEnd, Delta: text, HasToolCalls: len(toolUses) > 0, Final: len(toolUses) == 0})
 		a.emitExtension("message_end", map[string]any{"role": "assistant", "text": text, "tool_calls": len(toolUses)})
+		previous = a.messages
 		if len(toolUses) == 0 {
 			if strings.TrimSpace(text) == "" {
 				return a.result("", usage), fmt.Errorf("core: model returned no text content")
@@ -676,7 +732,9 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				continue
 			}
 			if a.hasFollowUps() {
-				a.drainQueuesIntoMessages(true, emit)
+				if err := a.drainQueuesIntoMessages(ctx, true, emit); err != nil {
+					return rollback(err)
+				}
 				continue
 			}
 			return a.result(text, usage), nil
@@ -690,6 +748,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			return a.result("", usage), err
 		}
 		a.messages = append(a.messages, llm.Message{Role: "user", Content: results})
+		previous = a.messages
 		decision, err := a.finishTurn(ctx, assistantMessage, results, usage)
 		if err != nil {
 			return a.result("", usage), err
@@ -805,6 +864,7 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 			resource     string
 			out          authOutcome
 			nextSubagent func() (string, func(Event))
+			warnings     []string
 		}
 		sem := make(chan struct{}, a.opts.MaxParallelSubagents)
 		durations := make([]int64, len(toolUses))
@@ -822,6 +882,12 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 				results[i] = unresolvedPlaceholderResult(call, unresolved)
 				continue
 			}
+			surrogateFindings := surrogateGuardFindings(a.re, call.Name, call.Input)
+			if blocked := surrogateGuardBlocked(a.re, surrogateFindings); len(blocked) > 0 {
+				rejected[i] = true
+				results[i] = surrogateRejectionResult(call, a.re, blocked)
+				continue
+			}
 			if a.opts.Hooks.BeforeToolCall != nil {
 				if err := a.opts.Hooks.BeforeToolCall(ctx, decoded); err != nil {
 					blocked[i] = true
@@ -835,8 +901,8 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 				}
 			}
 			resource := beginToolCall(a.opts, decoded)
-			out := authorizeToolDetailed(ctx, a.opts, decoded, resource)
-			item := preparedCall{call: decoded, resource: resource, out: out}
+			out := authorizeToolDetailed(ctx, a.opts, a.reg, decoded, resource)
+			item := preparedCall{call: decoded, resource: resource, out: out, warnings: surrogateFindingValues(surrogateFindings)}
 			if out.err == nil && out.allowed && decoded.Name == "agent" && a.opts.Subagents != nil {
 				id, sink := a.subagentCall()
 				item.nextSubagent = func() (string, func(Event)) { return id, sink }
@@ -852,11 +918,13 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
+				defer GuardPanic()
 				sem <- struct{}{}
 				defer func() { <-sem }()
 				start := time.Now()
 				item := prepared[i]
 				result := executeAuthorizedTool(ctx, a.opts, a.reg, item.call, item.resource, item.out, item.nextSubagent)
+				result = appendSurrogateWarning(result, item.warnings, item.call.Name)
 				if a.opts.Hooks.AfterToolCall != nil {
 					a.opts.Hooks.AfterToolCall(ctx, item.call, result)
 				}
@@ -890,7 +958,14 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 			emit(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
 			result = unresolvedPlaceholderResult(call, unresolved)
 		} else {
-			result = a.executeToolWithHooks(ctx, decoded)
+			findings := surrogateGuardFindings(a.re, call.Name, call.Input)
+			if blocked := surrogateGuardBlocked(a.re, findings); len(blocked) > 0 {
+				emit(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
+				result = surrogateRejectionResult(call, a.re, blocked)
+			} else {
+				result = a.executeToolWithHooks(ctx, decoded)
+				result = appendSurrogateWarning(result, surrogateFindingValues(findings), decoded.Name)
+			}
 		}
 		duration := time.Since(start).Milliseconds()
 		if result.IsError {
@@ -1027,7 +1102,7 @@ func (a *Agent) transformContext(ctx context.Context) error {
 	return nil
 }
 
-func (a *Agent) compactIfNeeded(ctx context.Context) error {
+func (a *Agent) compactIfNeeded(ctx context.Context, emit func(Event)) error {
 	if !a.opts.CompactionEnabled || a.opts.ContextWindow <= 0 || len(a.messages) == 0 {
 		return nil
 	}
@@ -1042,10 +1117,20 @@ func (a *Agent) compactIfNeeded(ctx context.Context) error {
 		"messages": len(a.messages), "context_window": a.opts.ContextWindow,
 		"reserve_tokens": reserve, "keep_recent_tokens": a.opts.CompactionKeepRecentTokens,
 	})
-	res := compaction.Compact(a.messages, compaction.Options{KeepRecentTokens: a.opts.CompactionKeepRecentTokens})
+	res, _, err := a.opts.RequestAppenders.Compact(ctx, a.messages, compaction.Options{KeepRecentTokens: a.opts.CompactionKeepRecentTokens}, "auto", a.opts.ContextWindow)
+	if err != nil {
+		return err
+	}
 	if res.Removed > 0 {
 		a.messages = res.Messages
 		a.recordCompaction()
+		if emit != nil {
+			emit(Event{
+				Type:          EventCompact,
+				Delta:         "auto",
+				ContextTokens: estimateContextTokens(a.messages),
+			})
+		}
 		a.emitExtension("session_compact", map[string]any{
 			"removed": res.Removed, "kept": res.Kept, "messages": len(a.messages),
 		})

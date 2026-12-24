@@ -174,7 +174,7 @@ func renderConfigView(w io.Writer, v menu.View, clear bool) {
 		return
 	}
 	if clear {
-		fmt.Fprint(w, "\r\x1b[J")
+		outWritestr(w, "\r\x1b[J")
 	}
 	var b strings.Builder
 	path := v.Path
@@ -253,7 +253,7 @@ func writeViewQuiet(w io.Writer, s string) {
 func runConfigTreeInteractive(streams IO, svc *config.Service, startToken string) int {
 	kr, err := newTTYConfigKeyReader(streams)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config: %v\n", err)
+		outWritef(streams.Stderr, "we config: %v\n", err)
 		return 1
 	}
 	defer kr.Close()
@@ -265,7 +265,7 @@ func runConfigTreeInteractive(streams IO, svc *config.Service, startToken string
 func runRedactionTreeInteractive(streams IO) int {
 	kr, err := newTTYConfigKeyReader(streams)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we redaction: %v\n", err)
+		outWritef(streams.Stderr, "we redaction: %v\n", err)
 		return 1
 	}
 	defer kr.Close()
@@ -302,7 +302,7 @@ func (s *treeConfigSource) RunActionArgs(path string, args []string) (string, er
 		return s.MenuSource.RunActionArgs(path, args)
 	}
 	switch rest {
-	case "status", "policy", "reset", "preview":
+	case "status", "policy", "reset", "preview", "templates":
 		var out, errOut bytes.Buffer
 		io := IO{Stdin: s.streams.Stdin, Stdout: &out, Stderr: &errOut}
 		if code := runConfigRedactionBranch(io, append([]string{rest}, args...)); code != 0 {
@@ -327,12 +327,12 @@ func runMenuTreeWithKeys(streams IO, tree *menu.Tree, svc *config.Service, start
 	src := newTreeConfigSource(svc, streams)
 	session, err := menu.NewSession(tree, src)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config: %v\n", err)
+		outWritef(streams.Stderr, "we config: %v\n", err)
 		return 1
 	}
 	if strings.TrimSpace(startToken) != "" {
 		if _, gerr := session.Goto(startToken); gerr != nil {
-			fmt.Fprintf(streams.Stderr, "we config: %v\n", gerr)
+			outWritef(streams.Stderr, "we config: %v\n", gerr)
 			return 2
 		}
 	}
@@ -348,10 +348,10 @@ func runMenuTreeWithKeys(streams IO, tree *menu.Tree, svc *config.Service, start
 		key, kerr := kr.Next()
 		if kerr != nil {
 			if errors.Is(kerr, io.EOF) || errors.Is(kerr, cliui.ErrInterrupted) {
-				fmt.Fprintln(out, "config cancelled")
+				outWriteln(out, "config cancelled")
 				return 0
 			}
-			fmt.Fprintf(streams.Stderr, "we config: %v\n", kerr)
+			outWritef(streams.Stderr, "we config: %v\n", kerr)
 			return 1
 		}
 		if key == "" {
@@ -365,7 +365,7 @@ func runMenuTreeWithKeys(streams IO, tree *menu.Tree, svc *config.Service, start
 			view = session.Cycle(false)
 		case "ctrl+c":
 			session.Cancel()
-			fmt.Fprintln(out, "config cancelled")
+			outWriteln(out, "config cancelled")
 			return 0
 		case "escape":
 			filter = ""
@@ -373,7 +373,7 @@ func runMenuTreeWithKeys(streams IO, tree *menu.Tree, svc *config.Service, start
 			// service root with all branches (D-112/ADR-0028).
 			if !view.Editing && (view.Path == "" || session.Current() == tree.Root() || view.Path == top) {
 				session.Cancel()
-				fmt.Fprintln(out, "config cancelled")
+				outWriteln(out, "config cancelled")
 				return 0
 			}
 			view = session.Back()
@@ -388,10 +388,10 @@ func runMenuTreeWithKeys(streams IO, tree *menu.Tree, svc *config.Service, start
 				if serr != nil {
 					if errors.Is(serr, io.EOF) || errors.Is(serr, cliui.ErrInterrupted) {
 						session.Cancel()
-						fmt.Fprintln(out, "config cancelled")
+						outWriteln(out, "config cancelled")
 						return 0
 					}
-					fmt.Fprintf(streams.Stderr, "we config: %v\n", serr)
+					outWritef(streams.Stderr, "we config: %v\n", serr)
 					return 1
 				}
 				session.Input(secret)
@@ -416,10 +416,10 @@ func runMenuTreeWithKeys(streams IO, tree *menu.Tree, svc *config.Service, start
 				if serr != nil {
 					if errors.Is(serr, io.EOF) || errors.Is(serr, cliui.ErrInterrupted) {
 						session.Cancel()
-						fmt.Fprintln(out, "config cancelled")
+						outWriteln(out, "config cancelled")
 						return 0
 					}
-					fmt.Fprintf(streams.Stderr, "we config: %v\n", serr)
+					outWritef(streams.Stderr, "we config: %v\n", serr)
 					return 1
 				}
 				session.Input(secret)
@@ -452,42 +452,6 @@ func runMenuTreeWithKeys(streams IO, tree *menu.Tree, svc *config.Service, start
 			return 0
 		}
 	}
-}
-
-// runConfigValueInteractive prompts for a scalar option value on a TTY using
-// menu.Session when the canonical path is a static tree node and
-// cliui.CompletionCycle for dynamic paths.
-func runConfigValueInteractive(streams IO, src *config.MenuSource, canonical string) (string, bool, error) {
-	tree := config.BuildMenuTree()
-	node, treeErr := tree.Resolve(canonical)
-	if treeErr == nil && node.Kind == menu.KindOption {
-		return runConfigValueSession(streams, src, canonical)
-	}
-	return runConfigValueCycle(streams, src, canonical)
-}
-
-func runConfigValueSession(streams IO, src *config.MenuSource, canonical string) (string, bool, error) {
-	tree := config.BuildMenuTree()
-	session, err := menu.NewSession(tree, src)
-	if err != nil {
-		return "", false, err
-	}
-	if _, err := session.Goto(canonical); err != nil {
-		return "", false, err
-	}
-	view, err := session.Enter()
-	if err != nil {
-		return "", false, err
-	}
-	if !view.Editing {
-		return "", false, fmt.Errorf("%s is not editable", canonical)
-	}
-	kr, err := newTTYConfigKeyReader(streams)
-	if err != nil {
-		return "", false, err
-	}
-	defer kr.Close()
-	return runConfigValueSessionWithKeys(streams, session, view, kr)
 }
 
 func runConfigValueSessionWithKeys(streams IO, session *menu.Session, view menu.View, kr configKeyReader) (string, bool, error) {
@@ -531,120 +495,6 @@ func runConfigValueSessionWithKeys(streams IO, session *menu.Session, view menu.
 		}
 		renderConfigView(out, view, kr.Interactive())
 	}
-}
-
-func runConfigValueCycle(streams IO, src *config.MenuSource, canonical string) (string, bool, error) {
-	current, err := src.Get(canonical)
-	if err != nil {
-		return "", false, err
-	}
-	choices, _ := src.Choices(canonical)
-	values := make([]string, 0, len(choices))
-	for _, c := range choices {
-		values = append(values, c.Value)
-	}
-	kr, err := newTTYConfigKeyReader(streams)
-	if err != nil {
-		return "", false, err
-	}
-	defer kr.Close()
-	out := streams.Stdout
-	if out == nil {
-		out = io.Discard
-	}
-	input := current
-	filterPrefix := ""
-	cycling := false
-	var cycle cliui.CompletionCycle
-	render := func(i, total int) {
-		if kr.Interactive() {
-			fmt.Fprint(out, "\r\x1b[J")
-		}
-		fmt.Fprintf(out, "%s (current: %s)\n", canonical, current)
-		if len(values) > 0 {
-			fmt.Fprintf(out, "choices: %s\n", strings.Join(values, ", "))
-			if total > 0 {
-				fmt.Fprintf(out, "position: (%d/%d)\n", i, total)
-			}
-		}
-		fmt.Fprintf(out, "value: %s\nhint: TAB cycles choices, Enter applies, Esc cancels\n", input)
-	}
-	render(0, 0)
-	for {
-		key, kerr := kr.Next()
-		if kerr != nil {
-			if errors.Is(kerr, io.EOF) || errors.Is(kerr, cliui.ErrInterrupted) {
-				return "", true, nil
-			}
-			return "", false, kerr
-		}
-		if key == "" {
-			continue
-		}
-		switch key {
-		case "tab", "down", "shift+tab", "up":
-			delta := 1
-			if key == "shift+tab" || key == "up" {
-				delta = -1
-			}
-			prefix := input
-			if !cycling {
-				prefix = input
-				if input == current {
-					prefix = ""
-				}
-				filterPrefix = prefix
-				cycle.Reset()
-			} else {
-				prefix = filterPrefix
-			}
-			if next, i, total, ok := cycle.Next(prefix, values, delta); ok {
-				input = next
-				cycling = true
-				render(i, total)
-				continue
-			}
-		case "escape", "ctrl+c":
-			return "", true, nil
-		case "backspace":
-			input = trimLastRune(input)
-			cycling = false
-			filterPrefix = input
-			cycle.Reset()
-		case "enter":
-			return input, false, nil
-		default:
-			input += key
-			cycling = false
-			filterPrefix = input
-			cycle.Reset()
-		}
-		render(0, 0)
-	}
-}
-
-func readConfigSecret(streams IO, canonical string) (string, error) {
-	f, ok := streams.Stdin.(*os.File)
-	if !ok || !cliui.IsTerminal(f) {
-		return "", errors.New("secret input requires a TTY")
-	}
-	secret, err := cliui.ReadSecret(f, streams.Stdout, canonical+" (input hidden): ")
-	if err != nil {
-		return "", err
-	}
-	if strings.TrimSpace(secret) == "" {
-		return "", errors.New("secret is empty")
-	}
-	return secret, nil
-}
-
-func configInputError(streams IO, cmd string, err error) int {
-	if errors.Is(err, cliui.ErrInterrupted) || errors.Is(err, io.EOF) {
-		fmt.Fprintf(streams.Stderr, "%s: cancelled\n", cmd)
-		return 1
-	}
-	fmt.Fprintf(streams.Stderr, "%s: %v\n", cmd, err)
-	return 1
 }
 
 // EOF: "config_tree.go"

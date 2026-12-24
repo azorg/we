@@ -53,6 +53,12 @@ func TestRunPreviewRequestNoSendAndMasked(t *testing.T) {
 	if req["model"] != "m1" || req["system"] == nil || req["messages"] == nil || req["tools"] == nil {
 		t.Errorf("preview request fields = %+v", req)
 	}
+	system, _ := req["system"].(string)
+	for _, want := range []string{"\n# Tools\n", "\n# Model\nYou are powered by the model", "\n# Environment\n", "\nPlatform: ", "\nDate: "} {
+		if !strings.Contains(system, want) {
+			t.Errorf("preview system prompt missing %q:\n%s", want, system)
+		}
+	}
 }
 
 func TestTUIPreviewRequestCommand(t *testing.T) {

@@ -34,8 +34,44 @@ func newLiveCtxSession(t *testing.T) *session {
 	return s
 }
 
+func TestFooterBaseContext(t *testing.T) {
+	s := newLiveCtxSession(t)
+	calls := 0
+	s.opts.BaseContextTokens = func(string, bool, string, string) int { calls++; return 6400 }
+	check := func(want string) {
+		t.Helper()
+		if got := s.contextUsageText(); got != want {
+			t.Fatalf("context = %q, want %q", got, want)
+		}
+	}
+	check("~5.8%/128K")
+	check("~5.8%/128K")
+	if calls != 1 || s.usage.InputTokens != 0 || s.usage.RequestBytes != 0 {
+		t.Fatal("estimate was not cached or changed accounting")
+	}
+	s.busy = true
+	s.noteLiveUsage(core.Usage{InputTokens: 640})
+	check("0.5%/128K")
+	s.handleStreamEvent(core.Event{Type: core.EventSubagentEnd, Subagent: &core.SubagentInfo{
+		ID: "s1", Depth: 1, Usage: core.Usage{InputTokens: 10000},
+	}})
+	s.noteLiveUsage(core.Usage{InputTokens: 11280})
+	check("0.5%/128K")
+	s.finishExec(context.Background(), execOutcome{res: core.Result{Messages: s.history}})
+	check("0.5%/128K")
+	s.handleNewSession()
+	check("~5.0%/128K")
+	s.setWebTools(true)
+	check("~5.0%/128K")
+	s.modelRef = "p/other"
+	check("~5.0%/128K")
+	if calls < 3 {
+		t.Fatal("stale base after web or model change")
+	}
+}
+
 // TestFooterCtxUpdatesWhileBusyFromUsageEvents is the BUG 0076 regression:
-// ctx:<used>%/<total> used to stay frozen for the whole Run because it only
+// The context fill (<used>%/<total>) used to stay frozen for the whole Run because it only
 // read the committed history. It must follow the latest provider call as
 // cumulative core.EventUsage events arrive, without summing earlier steps.
 func TestFooterCtxUpdatesWhileBusyFromUsageEvents(t *testing.T) {
@@ -75,11 +111,14 @@ func TestFooterCtxUpdatesWhileBusyFromUsageEvents(t *testing.T) {
 	}
 	waitForCtx("3.9%/128K")
 	line1 := s.fullFooterLines(200)[0]
-	if !strings.Contains(line1, "model:p/m  ctx:3.9%/128K") {
-		t.Errorf("busy footer line 1 = %q, want ctx:3.9%%/128K right after model:", line1)
+	if !strings.Contains(line1, "p/m 3.9%/128K") {
+		t.Errorf("busy footer line 1 = %q, want 3.9%%/128K right after model:", line1)
 	}
-	if compact := s.compactFooterLines(80, 24)[0]; !strings.Contains(compact, "ctx:3.9%/128K") {
-		t.Errorf("busy compact footer = %q, want ctx:3.9%%/128K", compact)
+	if strings.Contains(line1, "ctx:") {
+		t.Errorf("busy footer line 1 still uses ctx: label: %q", line1)
+	}
+	if compact := s.compactFooterLines(80, 24)[0]; !strings.Contains(compact, " 3.9%/128K") {
+		t.Errorf("busy compact footer = %q, want 3.9%%/128K", compact)
 	}
 	if narrow := s.compactFooterLines(40, 10)[0]; markdown.VisibleWidth(narrow) > 40 {
 		t.Errorf("narrow busy compact footer exceeds cols: %q", narrow)
@@ -153,9 +192,81 @@ func TestFooterCtxIdleAndPromptStatesIgnoreLiveValue(t *testing.T) {
 	s.busy = true
 	s.pendingRedaction = nil
 	s.pendingApproval = &approvalCall{req: core.ApprovalRequest{Tool: "bash"}}
-	if line1 := s.fullFooterLines(200)[0]; !strings.Contains(line1, "ctx:7.0%/128K") {
-		t.Errorf("busy approval footer line 1 = %q, want live ctx:7.0%%/128K", line1)
+	if line1 := s.fullFooterLines(200)[0]; !strings.Contains(line1, "m 7.0%/128K") {
+		t.Errorf("busy approval footer line 1 = %q, want live 7.0%%/128K", line1)
 	}
 }
 
 // EOF: "footer_ctx_live_test.go"
+
+// TestFooterCtxResetsOnAutoCompaction is the BUG 0119 regression: automatic
+// compaction replaces the measured history, so the footer must drop the stale
+// pre-compaction fill (which can exceed 100%) and show the local estimate until
+// the next usage event arrives, and keep the estimate when the turn ends
+// without usage after compaction.
+func TestFooterCtxResetsOnAutoCompaction(t *testing.T) {
+	s := newLiveCtxSession(t)
+	s.opts.BaseContextTokens = func(string, bool, string, string) int { return 6400 }
+	s.busy = true
+	s.handleStreamEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{
+		InputTokens: 1400000, OutputTokens: 1000, TotalTokens: 1401000,
+	}})
+	if got := s.contextUsageText(); got != "1094.5%/128K" {
+		t.Fatalf("pre-compaction ctx = %q, want 1094.5%%/128K", got)
+	}
+	s.handleStreamEvent(core.Event{Type: core.EventCompact, Delta: "auto", ContextTokens: 1000})
+	if got := s.contextUsageText(); got != "~5.8%/128K" {
+		t.Fatalf("ctx after compaction = %q, want local estimate ~5.8%%/128K", got)
+	}
+	if line := s.fullFooterLines(200)[0]; !strings.Contains(line, " ~5.8%/128K") {
+		t.Errorf("busy footer after compaction = %q, want estimate", line)
+	}
+	s.handleStreamEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{
+		InputTokens: 1408000, OutputTokens: 1500, TotalTokens: 1409500,
+	}})
+	if got := s.contextUsageText(); got != "6.6%/128K" {
+		t.Fatalf("ctx after post-compaction usage = %q, want 6.6%%/128K", got)
+	}
+	s.finishExec(context.Background(), execOutcome{res: core.Result{
+		Messages: []llm.Message{{Role: "user", Content: strings.Repeat("h", 4000)}},
+		Outcome:  core.Outcome{Compactions: 1},
+	}})
+	if got := s.contextUsageText(); got != "6.6%/128K" {
+		t.Errorf("ctx after compacted turn = %q, want measured 6.6%%/128K", got)
+	}
+}
+
+// TestFooterCtxCompactedTurnWithoutUsageFallsBackToEstimate covers a turn that
+// auto-compacted and then ended without a usage event (abort/provider error):
+// the committed history is compacted, so the footer must use the estimate
+// instead of the stale pre-compaction measurement.
+func TestFooterCtxCompactedTurnWithoutUsageFallsBackToEstimate(t *testing.T) {
+	s := newLiveCtxSession(t)
+	s.opts.BaseContextTokens = func(string, bool, string, string) int { return 6400 }
+	compacted := []llm.Message{{Role: "user", Content: strings.Repeat("h", 4000)}}
+	s.busy = true
+	s.handleStreamEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{
+		InputTokens: 1400000, OutputTokens: 1000, TotalTokens: 1401000,
+	}})
+	s.finishExec(context.Background(), execOutcome{
+		err: context.Canceled,
+		res: core.Result{Messages: compacted, Outcome: core.Outcome{Compactions: 1}},
+	})
+	if got := s.contextUsageText(); got != "~5.8%/128K" {
+		t.Fatalf("ctx after compacted error = %q, want estimate ~5.8%%/128K", got)
+	}
+
+	s2 := newLiveCtxSession(t)
+	s2.opts.BaseContextTokens = func(string, bool, string, string) int { return 6400 }
+	s2.busy = true
+	s2.handleStreamEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{
+		InputTokens: 1400000, OutputTokens: 1000, TotalTokens: 1401000,
+	}})
+	s2.handleStreamEvent(core.Event{Type: core.EventCompact, Delta: "auto", ContextTokens: 1000})
+	s2.finishExec(context.Background(), execOutcome{res: core.Result{
+		Messages: compacted, Outcome: core.Outcome{Compactions: 1},
+	}})
+	if got := s2.contextUsageText(); got != "~5.8%/128K" {
+		t.Fatalf("ctx after compacted turn without usage = %q, want estimate ~5.8%%/128K", got)
+	}
+}

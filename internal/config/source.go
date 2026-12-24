@@ -293,8 +293,10 @@ var configScalarKeys = map[string]bool{
 	"ui.lang": true, "permission-mode": true, "theme": true,
 	"redaction.policy": true, "redaction.entities": true, "redaction.allowlist": true,
 	"redaction.tags": true, "redaction.style": true,
+	"redaction.surrogate-guard": true,
 	"redaction.markers.enabled": true, "redaction.markers.prefix": true,
-	"redaction.markers.close": true, "redaction.markers.escape": true,
+	"redaction.markers.as-is-prefix": true,
+	"redaction.markers.close":        true, "redaction.markers.escape": true,
 	"mouse": true, "fullscreen-scrollbar": true, "double-escape-action": true,
 	"enable-skill-commands": true, "scroll-lines": true, "tps-window-seconds": true,
 	"quiet-startup": true, "tui-mode": true, "log-level": true,
@@ -324,7 +326,7 @@ var configScalarKeys = map[string]bool{
 	"limits.bash-file-size-mb": true,
 	"defaultProvider":          true, "defaultThinkingLevel": true,
 	"thinkingBudgets": true, "modelThinkingLevels": true, "enabledModels": true,
-	"tools.defaultTools": true, "tools.allow": true, "tools.deny": true, "defaultTools": true,
+	"tools.defaultTools": true, "tools.allow": true, "tools.deny": true, "tools.expandHome": true, "defaultTools": true,
 	"extensions.dir": true, "extensions.paths": true, "extensions.sources": true,
 	"extensions.catalogs": true, "extensions.enabled": true, "extensions.disabled": true,
 	"extensions.defaultPermissions": true,
@@ -435,6 +437,8 @@ func (s *MenuSource) configChoiceValues(key string) ([]string, error) {
 		return []string{"ask", "mask", "send"}, nil
 	case "redaction.style":
 		return []string{"placeholder", "surrogate"}, nil
+	case "redaction.surrogate-guard":
+		return []string{"auto", "off", "warn", "reject"}, nil
 	case "defaultThinkingLevel":
 		return []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}, nil
 	case "output.level":

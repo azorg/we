@@ -3,19 +3,23 @@
 package markdown
 
 import (
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/azorg/we/pkg/diff"
+	"github.com/azorg/we/pkg/textwidth"
 )
 
 var (
 	headingRe       = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
 	listRe          = regexp.MustCompile(`^(\s*)([-*+]|\d+\.)\s+(.*)$`)
 	linkRe          = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
+	bareHTTPRe      = regexp.MustCompile(`https?://[^\s<>"\x00]+`)
 	codeRe          = regexp.MustCompile("`([^`]+)`")
+	imageLineRe     = regexp.MustCompile(`^!\[([^\]]*)\]\(([^)]+)\)$`)
+	imageInlineRe   = regexp.MustCompile(`!\[([^\]]*)\]\(([^)]+)\)`)
 	boldRe          = regexp.MustCompile(`\*\*([^*]+)\*\*`)
 	strikeRe        = regexp.MustCompile(`~~([^~\n]+)~~`)
 	italicStarRe    = regexp.MustCompile(`\*([^*\n]+)\*`)
@@ -40,11 +44,24 @@ var syntaxKeywords = map[string]bool{
 	"done": true, "elif": true, "local": true, "until": true, "while": true,
 }
 
+// fenceBackticks reports whether a trimmed line starts with a backtick code
+// fence run of at least three backticks and returns the run length.
+func fenceBackticks(trimmed string) (int, bool) {
+	n := 0
+	for n < len(trimmed) && trimmed[n] == '`' {
+		n++
+	}
+	if n < 3 {
+		return 0, false
+	}
+	return n, true
+}
+
 // Render converts markdown text into sanitized display lines, applying ANSI
 // styling when style.Colors is enabled. Fenced code blocks (including syntax
-// highlighting and LaTeX/Mermaid text fallback), diff blocks, headings, lists,
-// blockquotes, tables, links/OSC 8, hr, inline code and bold/italic/strike are
-// supported.
+// highlighting, Mermaid diagrams per style.Mermaid and LaTeX/Mermaid text
+// fallback), diff blocks, headings, lists, blockquotes, tables, links/OSC 8,
+// hr, inline code and bold/italic/strike are supported.
 func Render(text string, style Style) []string {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
@@ -60,8 +77,9 @@ func Render(text string, style Style) []string {
 	}
 	inFence := false
 	fenceLang := ""
+	fenceLen := 0
 	var fenceLines []string
-	flushFence := func() {
+	flushFence := func(closed bool) {
 		lang := strings.ToLower(strings.TrimSpace(fenceLang))
 		if strings.HasPrefix(lang, "diff") {
 			ds := diff.Style{Colors: style.Colors, Plus: style.Plus, Minus: style.Minus, Hunk: style.Hunk}
@@ -71,8 +89,14 @@ func Render(text string, style Style) []string {
 			fenceLines = nil
 			return
 		}
-		if lang == "mermaid" || lang == "latex" || lang == "math" || lang == "tex" {
-			emit(wrapStyled("  ["+lang+" text fallback]", style.Muted, style))
+		if firstField(lang) == "mermaid" && renderMermaidFence(fenceLines, closed, style, emit) {
+			fenceLines = nil
+			return
+		}
+		if firstField(lang) == "mermaid" || lang == "latex" || lang == "math" || lang == "tex" {
+			emitFallbackFence(lang, fenceLines, style, emit)
+			fenceLines = nil
+			return
 		}
 		for _, fl := range fenceLines {
 			line := sanitize(fl)
@@ -87,15 +111,25 @@ func Render(text string, style Style) []string {
 		raw := lines[i]
 		clean := sanitize(raw)
 		trim := strings.TrimSpace(clean)
-		if strings.HasPrefix(trim, "```") {
+		if n, ok := fenceBackticks(trim); ok {
 			if inFence {
-				flushFence()
-				inFence = false
-				fenceLang = ""
-			} else {
-				inFence = true
-				fenceLang = strings.TrimSpace(strings.TrimPrefix(trim, "```"))
+				// CommonMark: a closing fence is at least as long as the
+				// opening one and carries no info string; shorter runs (for
+				// example a nested ```mermaid block inside a ```` fence)
+				// stay literal code content.
+				if n >= fenceLen && strings.TrimSpace(trim[n:]) == "" {
+					flushFence(true)
+					inFence = false
+					fenceLang = ""
+					fenceLen = 0
+				} else {
+					fenceLines = append(fenceLines, clean)
+				}
+				continue
 			}
+			inFence = true
+			fenceLen = n
+			fenceLang = strings.TrimSpace(trim[n:])
 			continue
 		}
 		if inFence {
@@ -104,6 +138,13 @@ func Render(text string, style Style) []string {
 		}
 		if trim == "" {
 			emit("")
+			continue
+		}
+		if match, ok := matchBlockMath(strings.Join(lines[i:], "\n")); ok {
+			for _, ml := range renderMathBlock(match, style) {
+				emit(sanitize(ml))
+			}
+			i += match.consumed - 1
 			continue
 		}
 		if header, rows, consumed, ok := parseTable(lines, i); ok {
@@ -125,6 +166,14 @@ func Render(text string, style Style) []string {
 			emit(wrapStyled("│ "+inline(strings.TrimSpace(strings.TrimPrefix(trim, ">")), style), style.Muted, style))
 			continue
 		}
+		if style.Image != nil {
+			if m := imageLineRe.FindStringSubmatch(trim); m != nil {
+				if outLines, ok := style.Image(strings.TrimSpace(m[1]), strings.TrimSpace(m[2])); ok {
+					out = append(out, outLines...)
+					continue
+				}
+			}
+		}
 		if m := listRe.FindStringSubmatch(clean); m != nil {
 			indent := m[1]
 			bullet := "•"
@@ -137,12 +186,15 @@ func Render(text string, style Style) []string {
 		emit(inline(clean, style))
 	}
 	if inFence {
-		flushFence()
+		flushFence(false)
 	}
 	return out
 }
 
 func inline(text string, style Style) string {
+	// Images that share a line with other text render as ordinary links: drop
+	// the leading "!" so the link rule below formats alt (src)/OSC 8.
+	text = imageInlineRe.ReplaceAllString(text, "[$1]($2)")
 	var codes []string
 	text = codeRe.ReplaceAllStringFunc(text, func(m string) string {
 		sub := codeRe.FindStringSubmatch(m)
@@ -153,6 +205,63 @@ func inline(text string, style Style) string {
 		codes = append(codes, sub[1])
 		return "\x00" + strconv.Itoa(idx) + "\x00"
 	})
+	text, mathValues := tokenizeInlineMath(text, style.Width)
+	// Match links in the source, not in generated CSI sequences. Apply
+	// emphasis to visible text only, never to URLs.
+	var out strings.Builder
+	start := 0
+	for _, loc := range linkRe.FindAllStringSubmatchIndex(text, -1) {
+		out.WriteString(inlineText(text[start:loc[0]], style))
+		label, target := text[loc[2]:loc[3]], text[loc[4]:loc[5]]
+		value := emphasis(label, style)
+		if target != "" && target != label && (!style.Hyperlinks || !style.Colors) {
+			value += " (" + target + ")"
+		}
+		if (style.LinkMetadata && httpLink(target)) || (target != label && style.Hyperlinks && style.Colors) {
+			value = osc8Link(value, target)
+		}
+		out.WriteString(wrapStyled(value, style.Link, style))
+		start = loc[1]
+	}
+	out.WriteString(inlineText(text[start:], style))
+	text = out.String()
+	for i, code := range codes {
+		text = strings.ReplaceAll(text, "\x00"+strconv.Itoa(i)+"\x00", wrapStyled(code, style.Code, style))
+	}
+	return restoreInlineMath(text, mathValues)
+}
+
+func inlineText(text string, style Style) string {
+	if !style.LinkMetadata {
+		return emphasis(text, style)
+	}
+	var out strings.Builder
+	start := 0
+	for _, loc := range bareHTTPRe.FindAllStringIndex(text, -1) {
+		out.WriteString(emphasis(text[start:loc[0]], style))
+		raw := text[loc[0]:loc[1]]
+		target := strings.TrimRight(raw, ".,;:!?、。！？；，”’»")
+		for strings.HasSuffix(target, ")") && strings.Count(target, ")") > strings.Count(target, "(") {
+			target = strings.TrimSuffix(target, ")")
+		}
+		if httpLink(target) {
+			out.WriteString(osc8Link(target, target))
+			out.WriteString(raw[len(target):])
+		} else {
+			out.WriteString(raw)
+		}
+		start = loc[1]
+	}
+	out.WriteString(emphasis(text[start:], style))
+	return out.String()
+}
+
+func httpLink(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && u.Hostname() != "" && u.User == nil && (u.Scheme == "http" || u.Scheme == "https")
+}
+
+func emphasis(text string, style Style) string {
 	text = boldRe.ReplaceAllStringFunc(text, func(m string) string {
 		sub := boldRe.FindStringSubmatch(m)
 		if len(sub) < 2 {
@@ -181,24 +290,6 @@ func inline(text string, style Style) string {
 		}
 		return sub[1] + wrapStyled(sub[2], style.Italic, style) + sub[3]
 	})
-	text = linkRe.ReplaceAllStringFunc(text, func(m string) string {
-		sub := linkRe.FindStringSubmatch(m)
-		if len(sub) < 3 {
-			return m
-		}
-		label := sub[1]
-		url := sub[2]
-		if url == "" || url == label {
-			return wrapStyled(label, style.Link, style)
-		}
-		if style.Hyperlinks && style.Colors {
-			return wrapStyled(osc8Link(label, url), style.Link, style)
-		}
-		return wrapStyled(label+" ("+url+")", style.Link, style)
-	})
-	for i, code := range codes {
-		text = strings.ReplaceAll(text, "\x00"+strconv.Itoa(i)+"\x00", wrapStyled(code, style.Code, style))
-	}
 	return text
 }
 
@@ -330,79 +421,15 @@ func parseTable(lines []string, i int) ([]string, [][]string, int, bool) {
 	return header, rows, consumed, true
 }
 
-func renderTable(header []string, rows [][]string, style Style) []string {
-	cols := len(header)
-	widths := make([]int, cols)
-	for c, cell := range header {
-		widths[c] = maxInt(1, VisibleWidth(inline(cell, style)))
-	}
-	for _, row := range rows {
-		for c := 0; c < cols && c < len(row); c++ {
-			widths[c] = maxInt(widths[c], VisibleWidth(inline(row[c], style)))
-		}
-	}
-	border := func(left, mid, right string) string {
-		var b strings.Builder
-		b.WriteString(left)
-		for c, w := range widths {
-			b.WriteString(strings.Repeat("─", w+2))
-			if c < cols-1 {
-				b.WriteString(mid)
-			}
-		}
-		b.WriteString(right)
-		return wrapStyled(b.String(), style.Muted, style)
-	}
-	renderRow := func(cells []string, headerRow bool) string {
-		var b strings.Builder
-		for c := 0; c < cols; c++ {
-			cell := ""
-			if c < len(cells) {
-				cell = cells[c]
-			}
-			styled := inline(cell, style)
-			if headerRow && style.Colors && style.Bold != "" {
-				styled = wrapStyled(styled, style.Bold, style)
-			}
-			w := VisibleWidth(styled)
-			pad := widths[c] - w
-			if pad < 0 {
-				pad = 0
-			}
-			b.WriteString("│ ")
-			b.WriteString(styled)
-			b.WriteString(strings.Repeat(" ", pad))
-			b.WriteString(" ")
-		}
-		b.WriteString("│")
-		return b.String()
-	}
-	out := []string{border("┌", "┬", "┐"), renderRow(header, true)}
-	if len(rows) > 0 {
-		out = append(out, border("├", "┼", "┤"))
-		for _, row := range rows {
-			out = append(out, renderRow(row, false))
-		}
-	}
-	out = append(out, border("└", "┴", "┘"))
-	return out
-}
-
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
-}
-
 func sanitize(line string) string {
+	line = textwidth.StripANSI(line)
 	var b strings.Builder
 	for _, r := range line {
 		if r == '\t' {
 			b.WriteByte(' ')
 			continue
 		}
-		if r < minPrintableRune || r == maxASCIIRune || HiddenRune(r) {
+		if r < minPrintableRune || (r >= maxASCIIRune && r <= 0x9f) || HiddenRune(r) {
 			continue
 		}
 		b.WriteRune(r)
@@ -432,259 +459,16 @@ func wrapStyled(text, sgr string, style Style) string {
 	return "\x1b[" + code + "m" + text + "\x1b[0m"
 }
 
-// escapeLen returns the byte length of a CSI or OSC escape sequence starting
-// at i, or zero when no complete sequence starts there.
-func escapeLen(s string, i int) int {
-	if i+1 >= len(s) || s[i] != 0x1b {
-		return 0
-	}
-	switch s[i+1] {
-	case '[':
-		j := i + 2
-		for j < len(s) {
-			if s[j] >= 0x40 && s[j] <= 0x7e {
-				return j - i + 1
-			}
-			j++
-		}
-	case ']':
-		for j := i + 2; j < len(s); j++ {
-			if s[j] == 0x07 {
-				return j - i + 1
-			}
-			if s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\' {
-				return j - i + 2
-			}
-		}
-	}
-	return 0
+// IsImageLine reports whether a line is a standalone markdown image
+// `![alt](src)` (optional surrounding spaces), the form Render hands to
+// Style.Image instead of formatting it as a link.
+func IsImageLine(line string) bool {
+	return imageLineRe.MatchString(strings.TrimSpace(line))
 }
 
-// VisibleWidth returns the display width of a line ignoring ANSI SGR and OSC
-// escape sequences.
-func VisibleWidth(s string) int {
-	n := 0
-	for i := 0; i < len(s); {
-		if skip := escapeLen(s, i); skip > 0 {
-			i += skip
-			continue
-		}
-		r, size := utf8.DecodeRuneInString(s[i:])
-		if size == 0 {
-			size = 1
-		}
-		n += RuneWidth(r)
-		i += size
-	}
-	return n
-}
+func VisibleWidth(s string) int { return textwidth.Width(s) }
 
-// Truncate cuts a styled line to at most width visible runes, preserving
-// ANSI SGR/OSC sequences and appending a reset if any SGR escape was emitted.
-func Truncate(s string, width int) string {
-	if width <= 0 || VisibleWidth(s) <= width {
-		return s
-	}
-	var b strings.Builder
-	visible := 0
-	sawSGR := false
-	for i := 0; i < len(s); {
-		if skip := escapeLen(s, i); skip > 0 {
-			seq := s[i : i+skip]
-			b.WriteString(seq)
-			if strings.HasPrefix(seq, "\x1b[") {
-				sawSGR = true
-			}
-			i += skip
-			continue
-		}
-		r, size := utf8.DecodeRuneInString(s[i:])
-		if size == 0 {
-			size = 1
-		}
-		rw := RuneWidth(r)
-		if visible+rw > width {
-			break
-		}
-		b.WriteRune(r)
-		visible += rw
-		i += size
-	}
-	if sawSGR {
-		b.WriteString("\x1b[0m")
-	}
-	return b.String()
-}
-
-// Wrap splits a (possibly ANSI-styled) line into display lines no wider than
-// width visible runes. Long words are broken to fit the width.
-func Wrap(s string, width int) []string {
-	if width <= 0 {
-		return []string{s}
-	}
-	parts := strings.Split(s, "\n")
-	var out []string
-	for i, part := range parts {
-		if part == "" {
-			if i < len(parts)-1 || len(parts) == 1 {
-				out = append(out, "")
-			}
-			continue
-		}
-		out = append(out, wrapLine(part, width)...)
-	}
-	if len(out) == 0 {
-		out = []string{""}
-	}
-	return out
-}
-
-type wrapAtom struct {
-	text  string
-	width int
-	brk   bool
-	ansi  bool
-}
-
-func wrapAtoms(line string) []wrapAtom {
-	var atoms []wrapAtom
-	for i := 0; i < len(line); {
-		if skip := escapeLen(line, i); skip > 0 {
-			atoms = append(atoms, wrapAtom{text: line[i : i+skip], ansi: true})
-			i += skip
-			continue
-		}
-		r, size := utf8.DecodeRuneInString(line[i:])
-		if size == 0 {
-			size = 1
-		}
-		w := RuneWidth(r)
-		if r < 32 && r != '\t' {
-			i += size
-			continue
-		}
-		atoms = append(atoms, wrapAtom{text: line[i : i+size], width: w, brk: r == ' ' || r == '\t'})
-		i += size
-	}
-	return atoms
-}
-
-func atomsString(atoms []wrapAtom) string {
-	var b strings.Builder
-	for _, a := range atoms {
-		b.WriteString(a.text)
-	}
-	return b.String()
-}
-
-func atomsWidth(atoms []wrapAtom) int {
-	w := 0
-	for _, a := range atoms {
-		w += a.width
-	}
-	return w
-}
-
-func trimTrailingBreaks(atoms []wrapAtom) []wrapAtom {
-	end := len(atoms)
-	for end > 0 && atoms[end-1].brk {
-		end--
-	}
-	return atoms[:end]
-}
-
-func lastBreak(atoms []wrapAtom) int {
-	for i := len(atoms) - 1; i >= 0; i-- {
-		if atoms[i].brk {
-			return i
-		}
-	}
-	return -1
-}
-
-// wrapLine word-wraps one logical line at width, respecting ANSI SGR/OSC
-// sequences (width zero) and breaking long words only when unavoidable.
-func wrapLine(line string, width int) []string {
-	if VisibleWidth(line) <= width {
-		return []string{line}
-	}
-	atoms := wrapAtoms(line)
-	var out []string
-	var cur []wrapAtom
-	curW := 0
-	active := ""
-	emit := func(a []wrapAtom) {
-		lineAtoms := trimTrailingBreaks(a)
-		if atomsWidth(lineAtoms) == 0 && len(lineAtoms) == 0 {
-			return
-		}
-		out = append(out, atomsString(lineAtoms))
-	}
-	newLine := func() []wrapAtom {
-		if active == "" {
-			return nil
-		}
-		return []wrapAtom{{text: active, ansi: true}}
-	}
-	for _, a := range atoms {
-		if a.ansi {
-			cur = append(cur, a)
-			if strings.HasPrefix(a.text, "\x1b[") && strings.HasSuffix(a.text, "m") {
-				if a.text == "\x1b[0m" || a.text == "\x1b[m" {
-					active = ""
-				} else {
-					active = a.text
-				}
-			}
-			continue
-		}
-		for {
-			if curW+a.width <= width {
-				cur = append(cur, a)
-				curW += a.width
-				break
-			}
-			if a.brk {
-				// Drop the whitespace at the wrap boundary.
-				emit(cur)
-				cur = newLine()
-				curW = atomsWidth(cur)
-				break
-			}
-			if brk := lastBreak(cur); brk > 0 {
-				left := cur[:brk]
-				right := append([]wrapAtom(nil), cur[brk+1:]...)
-				emit(left)
-				cur = append(newLine(), right...)
-				curW = atomsWidth(cur)
-				continue
-			}
-			if len(cur) > 0 && atomsWidth(cur) > 0 {
-				emit(cur)
-				cur = newLine()
-				curW = atomsWidth(cur)
-				continue
-			}
-			// A single atom wider than the remaining width (wide rune); put it
-			// on its own line to make progress.
-			cur = append(cur, a)
-			curW += a.width
-			break
-		}
-	}
-	cur = trimTrailingBreaks(cur)
-	if len(cur) > 0 || len(out) == 0 {
-		out = append(out, atomsString(cur))
-	}
-	// Avoid emitting empty lines caused by accidental double breaks.
-	filtered := make([]string, 0, len(out))
-	for i, l := range out {
-		if l == "" && i < len(out)-1 && len(filtered) > 0 && filtered[len(filtered)-1] == "" {
-			continue
-		}
-		filtered = append(filtered, l)
-	}
-	return filtered
-}
+// Truncate limits a styled line to complete graphemes within the cell budget.
+func Truncate(s string, width int) string { return textwidth.Truncate(s, width) }
 
 // EOF: "render.go"

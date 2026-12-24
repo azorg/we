@@ -84,6 +84,7 @@ func (s *session) atCompletions(prefix string, quoted bool, force bool) []comple
 	workDir := s.atWorkDir()
 	s.atMu.Unlock()
 	go func() {
+		defer guardPanic()
 		items := computeAtCompletions(ctx, workDir, prefix, quoted)
 		s.atMu.Lock()
 		if c.seq == seq && c.key == key {
@@ -380,6 +381,7 @@ func readAtDirEntries(root string) []atEntry {
 }
 
 func loadIgnoreFile(dir, relBase string, rules *[]ignoreRule) {
+	// #nosec G304 -- reads .gitignore in the workspace directory during @ search
 	data, err := os.ReadFile(filepath.Join(dir, ".gitignore"))
 	if err != nil {
 		return

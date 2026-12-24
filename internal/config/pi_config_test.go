@@ -215,6 +215,9 @@ func TestPiConfigToolsAndValidationFailClosed(t *testing.T) {
 		t.Errorf("merge empty base = %v", got)
 	}
 	cfg := Default()
+	if cfg.Terminal.ImageWidthCells != 0 {
+		t.Errorf("default imageWidthCells = %d, want 0 (full transcript width)", cfg.Terminal.ImageWidthCells)
+	}
 	cfg.Tools.DefaultTools = []string{"read", "bash"}
 	cfg.Tools.Allow = []string{"edit"}
 	cfg.Tools.Deny = []string{"bash"}
@@ -235,7 +238,7 @@ func TestPiConfigToolsAndValidationFailClosed(t *testing.T) {
 		func(c *Config) { c.OutputPad = 2 },
 		func(c *Config) { c.AutocompleteMaxVisible = 2 },
 		func(c *Config) { c.HTTPIdleTimeoutMs = "-1" },
-		func(c *Config) { c.Terminal.ImageWidthCells = 0 },
+		func(c *Config) { c.Terminal.ImageWidthCells = -1 },
 		func(c *Config) { c.Terminal.Images = "bogus" },
 		func(c *Config) { c.Markdown.Mermaid = "bogus" },
 		func(c *Config) { c.ThinkingBudgets = map[string]int{"bogus": 100} },
@@ -408,6 +411,21 @@ func TestModelsAliasMergedOnLoadAndNormalizedOnWrite(t *testing.T) {
 	}
 	if _, err := src.Get("config:enabledModels"); err != nil {
 		t.Errorf("config:enabledModels not addressable: %v", err)
+	}
+}
+
+func Test_ToolsExpandHomeConfig(t *testing.T) {
+	if !Default().Tools.ExpandHome {
+		t.Fatal("default tools.expandHome must be true")
+	}
+	dir := t.TempDir()
+	path := writeTestConfig(t, dir, "config.yaml", "tools:\n  expandHome: false\n")
+	cfg, err := LoadFile(path)
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	if cfg.Tools.ExpandHome {
+		t.Errorf("tools.expandHome = true, want false")
 	}
 }
 

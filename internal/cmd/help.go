@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/azorg/we/pkg/markdown"
 	"github.com/azorg/we/version"
 )
 
@@ -97,6 +98,8 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "showconf", Desc: "print the effective configuration"},
 				{Name: "reset", Desc: "remove configuration files from the agent directory"},
 				{Name: "agent-dir", Type: "DIR", Desc: "override the agent directory before the command (same as WE_AGENT_DIR; also --agent-dir=DIR)"},
+				{Name: "workdir", Type: "DIR", Desc: "change the working directory before the command; leading tilde expands (alias -C)"},
+				{Name: "C", Type: "DIR", Desc: "alias for --workdir"},
 				{Name: "tui-mode", Type: "string", Desc: "TUI mode before the command: fullscreen (default) or regular"},
 				{Name: "resume", Type: "ID", Desc: "resume a saved session by ID: opens the TUI by default, or runs a prompt/command on it"},
 				{Name: "verbose", Desc: "force verbose startup diagnostics and debug logging"},
@@ -216,7 +219,7 @@ func helpSpecs() map[string]helpSpec {
 				{"permissions ...", "separate command for permissions.yaml (list/allow/deny/revoke/reset/read-all/all/mode)"},
 				{"trust ...", "separate command for trust.yaml (status/allow/deny/reset/list)"},
 				{"auth ...", "separate command for auth.yaml (status/set/login/logout/check/print-*)"},
-				{"redaction ...", "separate command for redaction.yaml (projects.<workspace>.policy, status/policy/reset/preview)"},
+				{"redaction ...", "separate command for redaction.yaml (projects.<workspace>.policy, status/policy/reset/preview/templates)"},
 			},
 			Env: globalEnv,
 			Flags: []helpFlag{
@@ -470,7 +473,7 @@ func helpSpecs() map[string]helpSpec {
 		"redaction": {
 			Usage:       "we redaction [<path> [<value>] | unset <path> | <operations>] [options]",
 			Summary:     "Redaction policy: redaction.yaml paths, status, policy, reset and masked preview",
-			Description: "Owns redaction.yaml (workspace-scope policy decisions): we redaction projects.<workspace>.policy prints the stored policy, we redaction projects.<workspace>.policy <ask|mask|send> stores it, we redaction unset projects.<workspace>.policy removes the entry (the file is deleted when the store becomes empty); without arguments on a TTY the interactive tree of redaction.yaml opens (stored workspaces plus the current one); a removed markers/style spelling points at the config.yaml leaves (we config redaction.markers.*). Operations on config.yaml leaves: status prints effective masking settings and policy; policy prints the effective policy, policy <ask|mask|send> [--scope user|project] sets it (verbs like show/set are rejected with a hint); reset clears project/user policy; preview masks text for the provider without sending it. Redaction settings use redaction.* leaves (we config redaction.policy ...).",
+			Description: "Owns redaction.yaml (workspace-scope policy decisions): we redaction projects.<workspace>.policy prints the stored policy, we redaction projects.<workspace>.policy <ask|mask|send> stores it, we redaction unset projects.<workspace>.policy removes the entry (the file is deleted when the store becomes empty); without arguments on a TTY the interactive tree of redaction.yaml opens (stored workspaces plus the current one); a removed markers/style spelling points at the config.yaml leaves (we config redaction.markers.*). Operations on config.yaml leaves: status prints effective masking settings and policy; policy prints the effective policy, policy <ask|mask|send> [--scope user|project] sets it (verbs like show/set are rejected with a hint); reset clears project/user policy; preview masks text for the provider without sending it; templates prints the embedded template library as YAML so it can be edited and loaded as an external library. Redaction settings use redaction.* leaves (we config redaction.policy ...).",
 			Commands: [][2]string{
 				{"<path>", "print a stored workspace policy (projects.<workspace>.policy)"},
 				{"<path> <value>", "store a workspace policy (ask|mask|send)"},
@@ -560,10 +563,11 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"ext": {
-			Usage:       "we ext <new|lint|test|invoke|list|pack|install|export|import|enable|disable|uninstall|keygen> [options]",
+			Usage:       "we ext <new|lint|test|invoke|config|list|pack|install|export|import|enable|disable|uninstall|keygen> [options]",
 			Summary:     "Scaffold, lint and list extensions",
 			Description: "Creates, validates, verifies and installs extension directories (manifest.yaml/json, runtime prompt|skill|lua|go|python|mcp, deny-by-default permissions). .we-pack carries MANIFEST.sha256/review-hash, optional detached Ed25519 MANIFEST.sig and is installed without executing its code; trusted keys live in ~/.we/trusted-keys (--trusted-keys). Enabled Lua extensions run in-process; Go/Python extensions run as JSON-RPC stdio processes inside Linux bubblewrap (D-36).",
 			Commands: [][2]string{
+				{"config NAME [KEY [VALUE] | --unset KEY]", "manage installed Lua settings without running code"},
 				{"new <name>", "create extension scaffold (--runtime, --dir)"},
 				{"lint <path>", "validate manifest/entry/permissions (--json)"},
 				{"list", "list discovered extensions (--dir, --json)"},
@@ -856,6 +860,37 @@ func helpSpecs() map[string]helpSpec {
 				`we idx mcp`,
 			},
 		},
+		"handbook": {
+			Usage:       "we handbook [<topic> | search <query> | manual|extensions|faq|features|readme|roadmap|man [section] | full|all | export [dir|file]] [--lang ru|en] [--format md|txt] [--json]",
+			Summary:     "Read the embedded bilingual we handbook",
+			Description: "Reads the handbook embedded in the executable file: compact layer-1 topics (features, concepts, how-to, reference, extension API), the generated terms glossary with understood colloquial forms, and full layer-2 user manuals (manual, extensions, extension-user-guide, FAQ, FEATURES, README, ROADMAP, man pages) in Russian and English. Works offline without configuration files or network. Export produces a deterministic markdown or plain-text document with the build version and table of contents.",
+			Commands: [][2]string{
+				{"<topic>", "show a layer-1 topic (overview, cli, tui, config, models, permissions, redaction, sessions, subagents, tools, mcp, extensions, api, index, troubleshooting, terms, reference-*)"},
+				{"search <query>", "search topics and documents, expanding glossary colloquial forms"},
+				{"manual [section]", "show the full user manual or a matching section"},
+				{"extensions [section]", "show the full extension author guide"},
+				{"extension-user-guide [section]", "show the bundled extensions user guide"},
+				{"faq | features | readme | roadmap", "show the corresponding full document"},
+				{"man [page]", "list man pages or show a man page"},
+				{"full | all", "print the complete handbook with a table of contents"},
+				{"export [dir|file]", "write the complete handbook to markdown or plain text"},
+			},
+			Flags: []helpFlag{
+				{Name: "lang", Type: "ru|en", Desc: "language (default from ui.lang and locale, fallback en)"},
+				{Name: "format", Type: "md|txt", Default: "md", Desc: "export format"},
+				{Name: "json", Type: "bool", Desc: "print JSON metadata/content"},
+				{Name: "limit", Type: "int", Default: "10", Desc: "maximum search results"},
+			},
+			Examples: []string{
+				`we handbook`,
+				`we handbook redaction`,
+				`we handbook search "proxy"`,
+				`we handbook manual "Providers"`,
+				`we handbook full > we-handbook.md`,
+				`we handbook export ./docs --format md --lang ru`,
+				`we handbook man we`,
+			},
+		},
 		"help": {
 			Usage:       "we help [command [subcommand...]]",
 			Summary:     "Show full help for we or a command",
@@ -866,62 +901,16 @@ func helpSpecs() map[string]helpSpec {
 	return specs
 }
 
-func wrapWords(text string, width int) []string {
-	if width <= 0 {
-		return []string{text}
-	}
-	words := strings.Fields(text)
-	if len(words) == 0 {
-		return []string{""}
-	}
-	var lines []string
-	cur := ""
-	appendWord := func(w string) {
-		if cur == "" {
-			cur = w
-			return
-		}
-		if len([]rune(cur))+1+len([]rune(w)) <= width {
-			cur += " " + w
-			return
-		}
-		lines = append(lines, cur)
-		cur = w
-	}
-	for _, w := range words {
-		if len([]rune(w)) <= width {
-			appendWord(w)
-			continue
-		}
-		if cur != "" {
-			lines = append(lines, cur)
-			cur = ""
-		}
-		runes := []rune(w)
-		for len(runes) > width {
-			lines = append(lines, string(runes[:width]))
-			runes = runes[width:]
-		}
-		if len(runes) > 0 {
-			cur = string(runes)
-		}
-	}
-	if cur != "" {
-		lines = append(lines, cur)
-	}
-	return lines
-}
-
 func printWrappedRow(w io.Writer, left, text string, width int) {
-	avail := width - len([]rune(left))
+	avail := width - markdown.VisibleWidth(left)
 	if avail < DefaultHelpMinAvail {
 		avail = DefaultHelpMinAvail
 	}
-	parts := wrapWords(text, avail)
-	fmt.Fprintf(w, "%s%s\n", left, parts[0])
-	pad := strings.Repeat(" ", len([]rune(left)))
+	parts := markdown.Wrap(text, avail)
+	outWritef(w, "%s%s\n", left, parts[0])
+	pad := strings.Repeat(" ", markdown.VisibleWidth(left))
 	for _, p := range parts[1:] {
-		fmt.Fprintf(w, "%s%s\n", pad, p)
+		outWritef(w, "%s%s\n", pad, p)
 	}
 }
 
@@ -942,54 +931,54 @@ func printHelp(w io.Writer, name, mode string) bool {
 		return false
 	}
 	if mode == "short" {
-		fmt.Fprintf(w, "we %s\n\n", version.BuildInfo())
-		fmt.Fprintf(w, "Usage:\n  %s\n\n", spec.Usage)
-		fmt.Fprintln(w, "Flags:")
+		outWritef(w, "we %s\n\n", version.BuildInfo())
+		outWritef(w, "Usage:\n  %s\n\n", spec.Usage)
+		outWriteln(w, "Flags:")
 		printHelpFlags(w, spec.Flags)
 		return true
 	}
-	fmt.Fprintf(w, "we %s\n", version.BuildInfo())
-	for _, l := range wrapWords(spec.Summary, DefaultHelpWidth) {
-		fmt.Fprintln(w, l)
+	outWritef(w, "we %s\n", version.BuildInfo())
+	for _, l := range markdown.Wrap(spec.Summary, DefaultHelpWidth) {
+		outWriteln(w, l)
 	}
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, "Usage:")
-	for _, l := range wrapWords(spec.Usage, DefaultHelpWrapWidth) {
-		fmt.Fprintf(w, "  %s\n", l)
+	outWriteln(w)
+	outWriteln(w, "Usage:")
+	for _, l := range markdown.Wrap(spec.Usage, DefaultHelpWrapWidth) {
+		outWritef(w, "  %s\n", l)
 	}
-	fmt.Fprintln(w)
+	outWriteln(w)
 	if spec.Description != "" {
-		fmt.Fprintln(w, "Description:")
-		for _, l := range wrapWords(spec.Description, DefaultHelpWrapWidth) {
-			fmt.Fprintf(w, "  %s\n", l)
+		outWriteln(w, "Description:")
+		for _, l := range markdown.Wrap(spec.Description, DefaultHelpWrapWidth) {
+			outWritef(w, "  %s\n", l)
 		}
-		fmt.Fprintln(w)
+		outWriteln(w)
 	}
 	if len(spec.Commands) > 0 {
-		fmt.Fprintln(w, "Commands:")
+		outWriteln(w, "Commands:")
 		for _, c := range spec.Commands {
 			printWrappedRow(w, fmt.Sprintf("  %-12s ", c[0]), c[1], DefaultHelpWidth)
 		}
-		fmt.Fprintln(w)
+		outWriteln(w)
 	}
 	if len(spec.Env) > 0 {
-		fmt.Fprintln(w, "Environment:")
+		outWriteln(w, "Environment:")
 		for _, e := range spec.Env {
 			printWrappedRow(w, fmt.Sprintf("  %-20s ", e[0]), e[1], DefaultHelpWidth)
 		}
-		fmt.Fprintln(w)
+		outWriteln(w)
 	}
 	if len(spec.Flags) > 0 {
-		fmt.Fprintln(w, "Flags:")
+		outWriteln(w, "Flags:")
 		printHelpFlags(w, spec.Flags)
-		fmt.Fprintln(w)
+		outWriteln(w)
 	}
 	if len(spec.Examples) > 0 {
-		fmt.Fprintln(w, "Examples:")
+		outWriteln(w, "Examples:")
 		for _, ex := range spec.Examples {
 			printWrappedRow(w, "  ", ex, DefaultHelpWidth)
 		}
-		fmt.Fprintln(w)
+		outWriteln(w)
 	}
 	return true
 }
@@ -997,30 +986,30 @@ func printHelp(w io.Writer, name, mode string) bool {
 func printTopHelp(w io.Writer, mode string) bool {
 	spec := helpSpecs()["we"]
 	if mode == "short" {
-		fmt.Fprintf(w, "we %s\n\n", version.BuildInfo())
-		fmt.Fprintf(w, "Usage:\n  %s\n\n", spec.Usage)
-		fmt.Fprintln(w, "Flags:")
+		outWritef(w, "we %s\n\n", version.BuildInfo())
+		outWritef(w, "Usage:\n  %s\n\n", spec.Usage)
+		outWriteln(w, "Flags:")
 		printHelpFlags(w, spec.Flags)
 		return true
 	}
-	for _, l := range wrapWords(spec.Summary, DefaultHelpWidth) {
-		fmt.Fprintln(w, l)
+	for _, l := range markdown.Wrap(spec.Summary, DefaultHelpWidth) {
+		outWriteln(w, l)
 	}
-	fmt.Fprintf(w, "version %s\n\n", version.BuildInfo())
-	fmt.Fprintln(w, "Usage:")
-	for _, l := range wrapWords(spec.Usage, DefaultHelpWrapWidth) {
-		fmt.Fprintf(w, "  %s\n", l)
+	outWritef(w, "version %s\n\n", version.BuildInfo())
+	outWriteln(w, "Usage:")
+	for _, l := range markdown.Wrap(spec.Usage, DefaultHelpWrapWidth) {
+		outWritef(w, "  %s\n", l)
 	}
-	for _, l := range wrapWords(`we [global flags] -p "<prompt>"`, DefaultHelpWrapWidth) {
-		fmt.Fprintf(w, "  %s\n", l)
+	for _, l := range markdown.Wrap(`we [global flags] -p "<prompt>"`, DefaultHelpWrapWidth) {
+		outWritef(w, "  %s\n", l)
 	}
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, "Description:")
-	for _, l := range wrapWords(spec.Description, DefaultHelpWrapWidth) {
-		fmt.Fprintf(w, "  %s\n", l)
+	outWriteln(w)
+	outWriteln(w, "Description:")
+	for _, l := range markdown.Wrap(spec.Description, DefaultHelpWrapWidth) {
+		outWritef(w, "  %s\n", l)
 	}
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, "Commands:")
+	outWriteln(w)
+	outWriteln(w, "Commands:")
 	apps := builtinApplets()
 	names := make([]string, 0, len(apps)+1)
 	for n := range apps {
@@ -1035,20 +1024,20 @@ func printTopHelp(w io.Writer, mode string) bool {
 		}
 		printWrappedRow(w, fmt.Sprintf("  %-10s ", n), desc, DefaultHelpWidth)
 	}
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, "Environment:")
+	outWriteln(w)
+	outWriteln(w, "Environment:")
 	for _, e := range spec.Env {
 		printWrappedRow(w, fmt.Sprintf("  %-20s ", e[0]), e[1], DefaultHelpWidth)
 	}
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, "Flags:")
+	outWriteln(w)
+	outWriteln(w, "Flags:")
 	printHelpFlags(w, spec.Flags)
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, "Examples:")
+	outWriteln(w)
+	outWriteln(w, "Examples:")
 	for _, ex := range spec.Examples {
 		printWrappedRow(w, "  ", ex, DefaultHelpWidth)
 	}
-	fmt.Fprintln(w)
+	outWriteln(w)
 	return true
 }
 
@@ -1060,13 +1049,13 @@ func printHelpFlags(w io.Writer, flags []helpFlag) {
 		} else if f.Type == "string" {
 			head += " string"
 		}
-		fmt.Fprintln(w, head)
+		outWriteln(w, head)
 		desc := f.Desc
 		if f.Default != "" {
 			desc += " (default " + f.Default + ")"
 		}
-		for _, l := range wrapWords(desc, DefaultHelpDescWrapWidth) {
-			fmt.Fprintf(w, "    \t%s\n", l)
+		for _, l := range markdown.Wrap(desc, DefaultHelpDescWrapWidth) {
+			outWritef(w, "    \t%s\n", l)
 		}
 	}
 }

@@ -51,7 +51,6 @@ func Test_Main_RunSessionSelectionFlags(t *testing.T) {
 		t.Fatalf("sess-one header=%+v messages=%d", sess.Header, len(sess.Messages))
 	}
 
-	out, errOut = "", ""
 	code, out, errOut = runMain(t, append(append([]string{}, common...), "--session", "sess-one", "--name", "renamed", "again")...)
 	if code != 0 || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("session run: code=%d out=%q err=%q", code, out, errOut)

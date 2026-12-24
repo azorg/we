@@ -19,8 +19,8 @@ import (
 	welog "github.com/azorg/we/internal/log"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/policy"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/redact"
 	"github.com/azorg/we/pkg/trust"
 )
 
@@ -229,7 +229,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 		if auditRec != nil {
 			_ = auditRec.Record(audit.Entry{
 				Kind: "subagent", Actor: role.Name, Tool: role.Name, Decision: "ok",
-				Mode: string(mode), Rule: "role", Code: "start",
+				Mode: string(subMode), Rule: "role", Code: "start",
 				Workspace: audit.Digest(workDir), ArgsDigest: audit.NormalizeArgs([]byte(req.Prompt)),
 			})
 		}
@@ -266,10 +266,12 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			WorkDir:                    workDir,
 			NoContextFiles:             noContext || !trusted,
 			Model:                      resolved.Model,
+			Provider:                   resolved.Provider,
+			ModelName:                  resolved.ModelConfig.Name,
 			MaxTokens:                  maxTokens,
 			MaxSteps:                   maxSteps,
 			SystemPrompt:               system,
-			Mode:                       mode,
+			Mode:                       subMode,
 			Registry:                   tools.NewDefaultBuiltins(),
 			Client:                     client,
 			Permissions:                perms,
@@ -277,6 +279,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			RedactionApprover:          redApprover,
 			RedactionPolicyUpdate:      redactionPolicyUpdate(workDir),
 			Subagents:                  nested,
+			ToolFilters:                req.ToolFilters,
 			SubagentEvents:             forward,
 			SubagentIDPrefix:           idPrefix,
 			OnEvent:                    onEvent,
@@ -294,6 +297,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			CompactionReserveTokens:    cfg.Compaction.ReserveTokens,
 			CompactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
 			AutoContinueAtUsageLimit:   cfg.AutoContinueAtUsageLimit,
+			DisableToolHomeExpansion:   !cfg.Tools.ExpandHome,
 		}, req.Prompt)
 		if req.ReportUsage != nil {
 			// Report the subagent's own usage (including partial usage before
@@ -323,7 +327,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 				if errors.Is(err, context.DeadlineExceeded) {
 					code = "timeout"
 				}
-				_ = auditRec.Record(audit.Entry{Kind: "subagent", Actor: role.Name, Tool: role.Name, Decision: "error", Mode: string(mode), Rule: "role", Code: code})
+				_ = auditRec.Record(audit.Entry{Kind: "subagent", Actor: role.Name, Tool: role.Name, Decision: "error", Mode: string(subMode), Rule: "role", Code: code})
 			}
 			if errors.Is(err, context.DeadlineExceeded) {
 				return "", fmt.Errorf("subagent timed out after %ds", role.MaxDurationSeconds)
@@ -335,7 +339,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 				"input_tokens", res.Usage.InputTokens, "output_tokens", res.Usage.OutputTokens, "duration_ms", res.Usage.DurationMs)
 		}
 		if auditRec != nil {
-			_ = auditRec.Record(audit.Entry{Kind: "subagent", Actor: role.Name, Tool: role.Name, Decision: "ok", Mode: string(mode), Rule: "role", Code: "finish"})
+			_ = auditRec.Record(audit.Entry{Kind: "subagent", Actor: role.Name, Tool: role.Name, Decision: "ok", Mode: string(subMode), Rule: "role", Code: "finish"})
 		}
 		return res.Text, nil
 	}

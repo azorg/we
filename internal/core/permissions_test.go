@@ -14,12 +14,6 @@ import (
 	"github.com/azorg/we/internal/perm"
 )
 
-type approvingClient struct{}
-
-func (approvingClient) Messages(context.Context, llm.Request) (*llm.Response, error) {
-	return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}, nil
-}
-
 type fakeApprover struct {
 	decision ApprovalDecision
 	reqs     []ApprovalRequest

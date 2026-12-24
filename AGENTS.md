@@ -10,6 +10,16 @@ CLI и TUI с паритетом команд, документация RU/EN. �
 
 - **Ответственность на человеке (Авторе).** Автор утверждает; агент —
   исполнитель, не утверждает свою работу и не подменяет роли.
+- **ИИ-код и независимое ревью.** Код и документы, изменённые ИИ,
+  проходят общие проверки по SPEC, тесты, гейты и независимое ревью;
+  предложенные ИИ зависимости сверяются с первоисточником
+  (существование, версия, API, лицензия), а запись ревью связывает
+  автора, ревьюера, точный снимок и свидетельства (`SPEC-F`
+  «Контроль изменений с участием ИИ», `templates/AGENT-REVIEW.md`,
+  `REQ-ROLE-001`). Автокоммит и
+  зелёный гейт не заменяют ревью; модель угроз пересматривается при
+  новом агенте/инструменте/MCP, смене провайдера, прав, границ доверия
+  и после инцидента.
 - **Правки Автора включаются в работу.** Всё, что Автор изменил в рабочем
   дереве/индексе (включая `ChangeLog`, `doc/CODING-STANDARD.md` и другие зоны),
   считается намеренным: агент не откатывает, не игнорирует и не исключает
@@ -94,7 +104,7 @@ index` нужен только для статических карт); гене
 | `doc/ai/plans/` | планы крупных задач (`NNNN.plan-<тема>.md`) |
 | `doc/ai/bugs/` | воспроизведённые дефекты (`NNNN.<тема>.md`) |
 | `doc/ai/audit/` | находки без воспроизведения |
-| `doc/ai/debt/` | техдолг + реестр |
+| `doc/ai/debt/` | техдолг: `NNNN.<тема>.md` + реестр `TECH-DEBT.md` |
 | `doc/ai/research/` | исследования/эксперименты |
 | `doc/ai/adr/` | архитектурные решения (ADR) |
 | `doc/ai/quality/` | `DECISIONS.md`, риски, метрики, реестры |
@@ -144,10 +154,12 @@ index` нужен только для статических карт); гене
 
 ## 5. Сборка, проверки, тесты
 
-Тулчейн: Go 1.27+ (`go.mod`, `go 1.27.0`), основная платформа Linux;
+Тулчейн: Go 1.27.5+ (`go.mod`: `go 1.27.0`, `toolchain go1.27.5`), основная платформа Linux;
 сборка — `CGO_ENABLED=0`, статический исполняемый файл в `bin/we`. Внешние
-зависимости — минимально: стандартная библиотека; из внешних —
-SQLite (pure Go) и Lua (`gopher-lua`) по обоснованию в SPEC/`pkg/EXTERNAL.md`.
+зависимости — минимально: стандартная библиотека; внешние модули — только из
+`pkg/EXTERNAL.md` (SQLite pure Go, Lua `gopher-lua`, YAML-пакеты,
+`azorg/xlog`, `azorg/cterm`, `coder/websocket`, `clipperhouse/displaywidth`
+и `uax14`; локальные копии запрещены).
 
 ```bash
 make check       # обязательные проверки перед коммитом (L0/L1)
@@ -158,7 +170,11 @@ make idea-check  # IDEA↔SPEC; активен после появления SPE
 make build       # bin/we (после появления cmd/we)
 make test        # go test ./... (после появления кода)
 make test-race   # go test -race -count=1 ./... (конкурентный код)
-make lint        # golangci-lint (если установлен; обязателен в CI)
+make coverage-check # покрытие ≥80% на Go-пакет + ratchet-baseline/TD (REQ-TEST-011, в make check)
+make lint        # golangci-lint (если установлен; обязателен в CI, входит в make check)
+make gosec-check # gosec с обязательными правилами/обоснованиями #nosec (входит в make check)
+make govulncheck-check # govulncheck (входит в make check)
+make readme-check # актуальность пакетных README (входит в make check)
 make docs        # релизные TXT/ODT/PDF (если есть)
 make hooks       # git-хуки: формат коммита, лимит размера
 make index       # пересобрать индекс и doc/ai/index/*.txt (we idx build --maps)
@@ -168,10 +184,17 @@ make safe-go-scan # детекторы безопасного Go с базой-�
 ```
 
 Правила: исполняемые файлы — только в `bin/`, артефакты — в `dist/`, временные — в
-`/tmp`; всё вне git — в `.gitignore`. Тесты не ослаблять. Текущее
-состояние каркаса: Go-кода ещё нет (сначала IDEA, затем SPEC) — `make
-check` проверяет документацию и каркас; Go-цели включаются при появлении
-кода.
+`/tmp`; всё вне git — в `.gitignore`. Тесты не ослаблять. Go-код
+присутствует, Go-цели активны; `make check` выполняет документацию, Go-,
+security- и TUI-проверки (см. `doc/ai/STATE.md`).
+
+CI: `.github/workflows/ci.yml` (GitHub Actions, `ubuntu-24.04`) — `make check`
+с закреплёнными `golangci-lint` v2.14.0 / `gosec` v2.29.0 / `govulncheck` v1.9.0,
+`test-race`, `e2e-matrix-check`, `ext-pilot-check`, `windows-check` (+Wine),
+`build-linux-arm64`, `docs`. В CI нет приватного `../ai-rnd`: `ai-docs-check`,
+`idea-check`, `debt-check`, `readme-check` и внешние Markdown-ссылки печатают
+явный `SKIP` (локально при наличии `../ai-rnd` выполняются). `tui-width-check`
+без эмуляторов — `SKIP`.
 
 ## 6. Архитектура и направления (кратко; детали — в SPEC)
 
@@ -200,6 +223,11 @@ check` проверяет документацию и каркас; Go-цели 
   `checklists/secure-development.md`, скилы `.agents/skills/safe-go` и
   `.agents/skills/security-audit`; гейты `make secdev-check` и
   `make safe-go-scan`; новый дефект классифицируется по `templates/bug.md`.
+- Zero-trust: доверие не наследуется от зоны/компонента/прежней
+  проверки; на каждой границе — недоверенный вход, проверка в точке
+  использования, перепроверка low-trust, fail-closed, минимум прав и
+  радиуса, abuse-тесты (`SPEC-F` §1.1, `REQ-SEC-058`; норма —
+  `ai-rnd` REGULATION §6.9).
 
 ## 7. Запреты
 

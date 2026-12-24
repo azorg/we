@@ -141,7 +141,7 @@ func TestRunUsesMCPTool(t *testing.T) {
 	ok := false
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
-	defer os.Chdir(old)
+	defer func() { _ = os.Chdir(old) }()
 	code := Main([]string{"we", "run", "--api-key", "k", "--base-url", llmSrv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "--auto", "use tool"}, IO{Stdout: &out, Stderr: &errOut})
 	if code == 0 && strings.TrimSpace(out.String()) == "done" && strings.Contains(secondBody, "mcp:hi") {
 		ok = true

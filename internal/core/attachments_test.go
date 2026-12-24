@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/azorg/we/internal/llm"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func TestRun_ImageAttachmentsAndModelInputCheck(t *testing.T) {

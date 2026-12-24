@@ -22,19 +22,24 @@ API рантаймов, вызовы возможностей, события, �
 ## Быстрый старт
 
 ```bash
-we ext new --runtime lua mytool
-we ext lint mytool
-we ext test mytool
-we ext invoke mytool mytool_echo '{"text":"hi"}'
-we ext list
+we ext new --runtime lua --dir . mytool
+we ext lint ./mytool
+we ext test ./mytool
+we ext invoke ./mytool mytool_echo '{"text":"hi"}'
 ```
+
+`ext test` проверяет загрузку и регистрацию расширения, а `ext invoke` —
+вызов инструмента. Эти команды принимают путь к каталогу.
 
 Расширения, созданные `we ext new`, по умолчанию находятся в
 `~/.we/ext/<name>` и включены, если не отключены в `~/.we/extensions.yaml`.
 Проектные расширения из `.we/ext/<name>` загружаются только после
 `we trust allow <path>`. Для переключения используйте
 `we ext disable <name>` / `we ext enable <name>`, для удаления каталога —
-`we ext uninstall <name> --yes`.
+`we ext uninstall <name> --yes`. В TUI те же операции доступны через `/ext`
+(`list`/`ls`, `enable <name>`, `disable <name>`, `uninstall <name> --yes`
+с подтверждением без `--yes`, `config` и authoring-подкоманды); изменения
+уже загруженных расширений применяются со следующего запуска TUI.
 
 ## Справочник манифеста
 
@@ -50,6 +55,7 @@ we ext list
 | `description` | да | Строка или отображение `{ru: ..., en: ...}` |
 | `entry` | да | Файл входа относительно каталога расширения |
 | `permissions` | нет | Явная карта возможностей (deny by default) |
+| `logger` | нет | Подсказки журнала `level` (`info`/`warn`/`error`) и `format` (`logfmt`/`json`) |
 | `provides` | нет | Объявленные tools, commands, hooks, providers и renderers |
 | `flags` | нет | Длинные CLI-флаги, регистрируемые расширением |
 
@@ -74,6 +80,7 @@ permissions:
   model: true
   agent: [worker]
   storage: true
+  log: true
 provides:
   tools: [mytool_echo]
   commands: [mytool_info]
@@ -109,6 +116,20 @@ permissions:
   не объявлен `permissions.net`.
 - Без bubblewrap процессные рантаймы завершаются явной ошибкой
   `runtime unavailable`; небезопасного fallback нет.
+- Сеть: `permissions.net` — явный список доменов; при `permissions.net-ask: true`
+  неизвестный домен запрашивает подтверждение пользователя в TUI и
+  запоминается до конца процесса (в неинтерактивном запуске — отказ).
+- HTTP-сервер: `permissions.listen: true` разрешает только loopback
+  (`127.0.0.1`/`::1`/`localhost`), список `host:port` — точные адреса
+  (порт 0 — только эфемерный); wildcard запрещён.
+- Провайдеры и токены: `permissions.providers: true` разрешает динамическую
+  регистрацию провайдера; `permissions.auth: [provider, ...]` — запись/удаление
+  `oauth`/`api_key`-токена только указанных провайдеров в `auth.yaml` (0600),
+  статус без секрета; настроенные провайдеры приоритетнее.
+- Базы данных: `permissions.db: true` открывает изолированные SQLite-базы
+  расширения в `~/.we/ext-db/<name>/` (каталог 0700, файлы 0600; `ATTACH`,
+  `VACUUM`, `PRAGMA` и `load_extension` запрещены; квота
+  `limits.db-max-mb`, по умолчанию 32 МиБ).
 - Расширения не расширяют права родительского агента и не могут писать
   конфигурацию агента, trust- или approval-хранилища. Хранилище расширения
   находится в `~/.we/ext-state/<name>.json` с режимом `0600` и доступно
@@ -127,17 +148,23 @@ permissions:
 | Группа | Методы | Право |
 |---|---|---|
 | Конфигурация | `config.get(key)`, `config.set(key, value)`, `config.schema()` | листья `config.yaml` по схеме; секретные значения маскируются |
-| Сеть | `net.request(url)` или `net.request({method, url, body, headers})` | шаблоны доменов `permissions.net`; учет offline/proxy/redaction |
-| Модель | `model.complete(messages, opts)` | `permissions.model`; resolves configured or extension providers |
+| Сеть | `net.request(url)` или `net.request({method, url, body, headers})` | домены `permissions.net`; `permissions.net-ask: true` подтверждает неизвестный хост в UI один раз за процесс; offline/proxy/redaction |
+| HTTP-сервер | `we.http.serve({host?, port?, token?, tls?, routes})` → `url()`, `port()`, `stop()` | `permissions.listen`; токен Bearer, TLS 1.2+, лимиты |
+| Модель | `model.complete(messages, opts)`, `model.list()`, `model.current()`, `model.select(ref)` | `permissions.model`; resolves configured or extension providers; select — только TUI |
+| Провайдеры | `providers.register(spec)`, `providers.remove(name)` | `permissions.providers: true`; динамический провайдер в памяти процесса, владелец-расширение |
+| Учётные данные | `auth.set(provider, type, secret)`, `auth.status(provider)`, `auth.delete(provider)` | `permissions.auth`: allowlist имён; `auth.yaml` 0600; секрет не возвращается |
 | Агент | `agent.spawn(role, prompt, opts)` | имена ролей `permissions.agent`; использует субагентский runner и роли |
 | Сессия | `session.messages()` | копия сообщений текущей сессии только для чтения |
-| Хранилище | `storage.get(key)`, `storage.set(key, value)` | файл расширения `~/.we/ext-state/<name>.json`, режим `0600` |
+| Хранилище | `storage.get(key)`, `storage.set(key, value)`, `storage.delete(key)`, `storage.list(prefix?)`, `storage.namespace(name)` | файл расширения `~/.we/ext-state/<name>.json`, режим `0600` |
+| Базы данных | `we.db.open(name)`, `we.db.list()`, handle: `exec`, `query`, `transaction`, `user_version`, `set_user_version`, `close` | `permissions.db: true`; изолированный каталог `~/.we/ext-db/<name>/` (0700/0600), квота `limits.db-max-mb` (1..256, умолч. 32) |
+| Контекст | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` | активная сессия и рабочий каталог на время вызова |
 | События | `events.emit(name, payload)`, `on(event, handler)` | внутренние события доставляются подписчикам хуков |
 | Файлы | `we.fs.read(path)`, `we.fs.write(path, content)`, `we.fs.list(path)` | пути чтения/записи `permissions.fs` внутри workspace |
 | Команды | `we.exec.run(command, args)` | команды `permissions.exec` |
 | Секреты | `we.secrets.get(name)` | имена окружения `permissions.secrets` |
 | Интроспекция | `we.permission(name)`, `we.log(...)`, `json.encode/decode` | песочница логов и JSON-помощники |
-| UI | `we.ui.notify`, `setStatus`, `setWidget`, `setHeader`, `setFooter`, `setWorkingMessage`, `setWorkingIndicator`, `setHiddenThinkingLabel`, `select`, `confirm`, `input`, `editor` | необязательный TUI UI-мост; диалоги требуют raw-режим TUI |
+| Логирование | `we.logger.flood/trace/debug/info/warn/error(message, fields)` | `permissions.log: true`; файл `~/.we/logs/ext/<name>.log`, маскирование |
+| UI | `we.ui.notify`, `setStatus`, `setWidget`, `clearWidget`, `setHeader`, `setFooter`, `setWorkingMessage`, `setWorkingIndicator`, `setHiddenThinkingLabel`, `select`, `confirm`, `input`, `editor` | необязательный TUI UI-мост; диалоги требуют raw-режим TUI |
 
 Lua-расширения получают эти помощники в `we` и глобальные функции
 регистрации, описанные ниже. Go- и Python-расширения вызывают те же
@@ -295,7 +322,10 @@ for line in sys.stdin:
   Google Chrome 136+), `servers.yaml` с `command: we-mcp-chromium`;
   инструменты регистрируются как `mcp__chromium__browser_*`.
 
-Установка: `we ext pack extensions/firefox`,
+Установка: сервер `we-mcp-firefox`/`we-mcp-chromium` кладётся в `~/.we/mcp`
+(или в `share/we/mcp` — туда его ставит `sudo make install`); имя команды
+без `/` ищется в `PATH`, затем в `~/.we/mcp` и `share/we/mcp`. Затем
+`we ext pack extensions/firefox`,
 `we ext install firefox-0.1.0.we-pack --yes` (или
 `we mcp add firefox --command we-mcp-firefox`); для Chromium —
 `we ext pack extensions/chromium`,
@@ -326,12 +356,395 @@ for line in sys.stdin:
 
 ### Lua API
 
+#### Процессы и время
+
+`we.exec.capture(command, argv, opts)` запускает разрешённую в `permissions.exec`
+команду без оболочки. `argv` — список строк; третья таблица необязательна.
+
+```lua
+local start = we.time.monotonic_ms()
+local result = we.exec.capture("git", {"diff", "--quiet"}, {
+  timeout_ms = 2000, stdin = "", env = {LANG = "C"}
+})
+local elapsed = we.time.monotonic_ms() - start
+```
+
+Ответ: `exit_code`, `stdout`, `stderr`, `stdout_truncated`, `stderr_truncated`,
+`timed_out`, `duration_ms`. Ненулевой код не вызывает исключения. Локальный
+таймаут или сигнал дают код −1. Отмена хостом, ошибка запуска, неверный ввод
+или отсутствие права — ошибка Lua. Ввод и суммарный вывод ограничены каждый
+лимитом результата. Окружение очищено, можно задать только `LANG`, `LC_ALL`,
+`TZ`. На Linux отмена завершает группу процессов, на Windows — прямой процесс.
+`we.exec.run` по-прежнему возвращает объединённую строку или ошибку.
+
+`we.time.unix_ms()` — время Unix, `monotonic_ms()` — миллисекунды от старта
+VM. `we.time.sleep_ms(n)` занимает VM на время паузы и прерывается при отмене.
+Длительности — целые неотрицательные миллисекунды в пределах срока хоста.
+
+#### Контекст вызова и хранилище
+
+Перед вызовом инструмента, команды, флага, рендерера, события, фильтра
+`tool_call_before` или `request_append` Lua обновляет `ctx.session_id` и
+`ctx.workdir` (активная сессия и рабочий каталог; без сессии `session_id`
+пуст). `ctx.timeout_ms` — срок вызова. Изменение таблицы из Lua хост не меняет.
+
+```lua
+local key = ctx.session_id .. ":" .. ctx.workdir
+we.storage.set(key, {ok = true})
+we.storage.list()
+local ns = we.storage.namespace("todo")
+ns.set("item", 1)
+we.session.state.set("plan", {step = 1})
+```
+
+`we.storage.delete(key)` возвращает `true`, если ключ был удалён, иначе `false`.
+`we.storage.list(prefix?)` — отсортированный список ключей (с префиксом, если
+он задан). `we.storage.namespace(name)` возвращает таблицу с `get`, `set`,
+`delete`, `list`; ключи хранятся с префиксом `name .. ":"`, а `list` возвращает
+имена без префикса. Имя — латинская буква или цифра, затем буквы, цифры,
+точки, дефисы и `_`, до 64 символов. Данные лежат в том же атомарно
+записываемом файле `~/.we/ext-state/<name>.json` (0600).
+
+Состояние ветви сессии доступно через `we.session.state.get(key)`,
+`set(key, value)`, `delete(key)` и `list()` при
+`permissions.session-state: true`. Ключ — непустая строка до 128 байт без
+управляющих символов, значение — JSON до 64 КиБ; ошибка или отсутствие права
+вызывает ошибку Lua. Записи хранятся в сессии с индексом числа сообщений;
+`/fork N` сохраняет состояние на момент N, а удаление добавляет tombstone.
+Без активной сессии методы возвращают ошибку `session state unavailable`.
+Старое `we.storage` остаётся глобальным для расширения.
+
+#### Параметры расширения
+
+Опишите скалярные параметры в манифесте. Имя начинается со строчной латинской
+буквы или цифры, далее допустимы также точки, подчёркивания и дефисы.
+Обязательны `type` (`boolean`, `integer`, `number`, `string`) и `default`.
+Допустимы `description`, `enum` и включительные числовые границы.
+Числа конечны, целые в пределах ±(2^53−1). Не храните здесь секреты.
+
+```yaml
+config:
+  volume:
+    type: integer
+    default: 65536
+    minimum: 0
+    maximum: 65536
+```
+
+`we.settings.get(key)` возвращает значение и его источник;
+`we.settings.schema()` — копию схемы. Для `we.settings.set(key, value)`
+нужно `permissions.settings-write: true`. Команды пользователя этого права
+не требуют. `we.config` по-прежнему обращается к настройкам хоста.
+
+```sh
+we ext config beep
+we ext config beep volume
+we ext config beep volume 32768
+we ext config beep --unset volume
+```
+
+В TUI используйте `/ext config` с теми же аргументами (остальные подкоманды `/ext` повторяют `we ext`). Tab дополняет имена,
+ключи, логические значения и варианты `enum`. Пробелы и пустую строку заключайте
+в кавычки. Команда читает манифест без запуска скрипта. Установите пакет
+в `~/.we/ext/NAME`; неоднозначные имена отклоняются. Переопределения хранятся
+в `~/.we/ext-config/NAME.yaml` (или существующем JSON) отдельно от `we.storage`.
+Проектные и внешние копии, `ext test` и `ext invoke` используют временные
+параметры. Корректная громкость из `beep.json` действует до первой записи
+или сброса. Сброс возвращает 65536.
+
+#### Журналирование
+
+`we.logger.flood/trace/debug/info/warn/error(message, fields?)` передаёт
+структурную запись хосту. Нужно `permissions.log: true`. Сообщение — строка
+до 4096 байт; `fields` — плоская таблица до 32 полей со строковыми, числовыми
+или логическими значениями. Ключ начинается с латинской буквы или `_`, далее
+допустимы буквы, цифры, точки, дефисы и `_`, длина до 64; строка значения —
+до 1024 байт. Нарушение или отсутствие права — ошибка Lua. Прежние `we.log`,
+`log` и `print` остаются буфером памяти и не пишут в файл.
+
+Хост добавляет `extension`, `runtime`, `session_id`, а поля расширения — с
+префиксом `ext.`. Чувствительные имена полей (`password`, `token`, `secret`,
+`api_key`, `authorization`, `cookie`, `header`, `body` и подобные) удаляются;
+сообщение и строки маскируются встроенным redaction и очищаются от управляющих
+символов. Сбой записи не прерывает работу расширения. Установленное расширение
+с правом пишет в `~/.we/logs/ext/NAME.log` при первой разрешённой записи:
+каталог 0700, файл 0600, без симлинков, ротация 10 МБ / 10 дней / 5 архивов,
+общий предел `~/.we/logs` 100 МБ. Записи ограничены 100 в секунду (запас 200);
+лишние отбрасываются. Неоднозначные имена и внешние копии этот файл не
+используют; `ext test` и `luatest` журнал не создают.
+
+```yaml
+# ~/.we/logger.yaml
+core:
+  stderr: warn
+  file: {enabled: true, level: debug, format: logfmt}
+rotation: {max-size-mb: 10, max-age-days: 10, max-backups: 5, max-total-mb: 100}
+extensions:
+  defaults: {enabled: true, level: info, format: logfmt}
+  overrides:
+    webhook: {level: debug, format: json}
+    beep: {enabled: false}
+```
+
+Порядок полей: встроенные значения → подсказки манифеста `logger` (`level`
+только `info`/`warn`/`error`, `format` — `logfmt`/`json`) → `defaults` →
+`overrides`. Только пользователь включает `debug`/`trace`/`flood`, меняет
+ротацию и отключает вывод; `max-total-mb` действует на весь `~/.we/logs`.
+Без `logger.yaml` ядро пишет в `stderr` как прежде, а `WE_LOG_FILE` заменяет
+его файлом. Для HTTP/WebSocket запросов обработчики получают `ctx.request_id`,
+`ctx.route` и `X-Request-ID` (`req-<hex>`); `we.logger.*` автоматически
+добавляет доверенные поля `request_id` и `route` (шаблон пути). Записи
+буферизуются в ограниченной очереди (256), лишние отбрасываются, при
+выгрузке очередь докачивается до 2 с.
+
+#### Модель и маршрутизация
+
+`we.model.list()` возвращает метаданные настроенных моделей (`ref`,
+`provider`, `model`, `name`, `api`, `context_window`, `max_tokens`, `thinking`,
+`tools`, `input`, `default`) без адресов, заголовков и ключей.
+`we.model.current()` — текущий ref. `we.model.select(ref)` переключает
+активную модель TUI для следующих ходов, обновляет модель сессии и отправляет
+событие `model_select`; вне интерактивного TUI — ошибка
+`model.select: unavailable outside interactive TUI`. Все методы требуют
+`permissions.model: true`; неизвестный ref — ошибка Lua.
+
+```lua
+local models = we.model.list()
+local current = we.model.current()
+if current ~= "mock/m2" then
+  we.model.select("mock/m2")
+end
+```
+
+#### SQLite-базы
+
+С `permissions.db: true` расширение открывает изолированные базы SQLite
+в `<agentDir>/ext-db/<имя-расширения>/` (каталог 0700, файлы 0600; каталог
+отдельный от `ext-state/*.json`). Имя базы — `[a-z0-9][a-z0-9_-]{0,31}`;
+симлинки, выход из каталога, `ATTACH`/`DETACH`, `VACUUM`/`VACUUM INTO`,
+произвольные `PRAGMA`, `load_extension` и несколько операторов в одном
+вызове запрещены. Драйвер pure-Go (`zombiezen.com/go/sqlite`), сборка
+`CGO_ENABLED=0`; полный текст SQLite-ошибки может содержать имя объекта,
+но не значения параметров.
+
+```lua
+local db = we.db.open("notes")
+db:exec("CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, body TEXT)")
+local info = db:exec("INSERT INTO notes(body) VALUES(?)", {"hello"})
+local rows = db:query("SELECT id, body FROM notes WHERE id > ?", {0}, 100)
+db:transaction(function(tx)
+  tx:exec("INSERT INTO notes(body) VALUES(?)", {"tx"})
+end)
+if db:user_version() < 1 then
+  db:transaction(function(tx)
+    tx:exec("CREATE VIRTUAL TABLE notes_fts USING fts5(body)")
+    tx:set_user_version(1)
+  end)
+end
+local names = we.db.list()
+db:close()
+```
+
+- `exec(sql, params?)` возвращает `{changes = ..., last_insert_id = ...}`;
+  `params` — плотный массив до 128 скаляров (`nil`/boolean/number/string),
+  позиционные `?`. `query(sql, params?, max_rows?)` возвращает массив
+  строк-таблиц `{column = value}`; по умолчанию 500 строк (1..5000),
+  суммарный размер результата до 4 МиБ. NULL — отсутствующее поле,
+  целые вне ±(2⁵³−1) — десятичная строка, real — number, text/BLOB —
+  строка Lua.
+- `transaction(fn)` выполняет `BEGIN IMMEDIATE`, передаёт `tx` с
+  `exec`/`query`/`user_version`/`set_user_version`, коммитит при успехе и
+  откатывает при ошибке; вложенные транзакции — ошибка.
+- `user_version()`/`set_user_version(n)` (0..2³¹−1) — миграции вместо
+  `PRAGMA user_version`. FTS5 доступен через `CREATE VIRTUAL TABLE ...
+  USING fts5(...)` и `MATCH`.
+- `we.db.list()` — отсортированные имена существующих баз экземпляра.
+- Квота — `permissions.limits.db-max-mb` (1..256, умолчанию 32 МиБ) на
+  каталог экземпляра; `max_page_count` и проверка размера файлов
+  `*.sqlite*`; не более 4 открытых баз; `close()` закрывает соединение,
+  `shutdown()`/выгрузка закрывают оставшиеся. Таймаут/отмена прерывает
+  запрос (`SetInterrupt`) с ошибкой Lua.
+- Без `permissions.db: true` вызовы `we.db.*` возвращают
+  `permission denied: db.open`/`db.list`.
+
+#### HTTP(S)-клиент
+
+`we.net.request` принимает дополнительные опции: `timeout_ms` (положительное
+целое, действует меньший из запрошенного и таймаута вызова), `max_bytes`
+(1..1294576, лимит чтения ответа, при превышении `truncated = true`),
+`encoding = "text"|"base64"` (в base64 тело ответа — base64 сырых байтов без
+маскирования), `body_base64` (двоичное тело запроса, нельзя вместе с `body`)
+и `follow_redirects` (boolean; `false` возвращает 3xx без перехода). Неверные
+опции отклоняются до запроса; права `permissions.net`/`net-ask`, offline,
+proxy, redaction и same-host редиректы сохраняются.
+
+```lua
+local response = we.net.request({
+  method = "POST",
+  url = "https://api.example/upload",
+  body_base64 = "aGVsbG8=",
+  encoding = "base64",
+  timeout_ms = 2000,
+  max_bytes = 65536,
+  follow_redirects = false,
+})
+```
+
+#### HTTP(S)-сервер
+
+`we.http.serve({host?, port?, token?, tls?, routes})` поднимает встроенный
+HTTP(S)-сервер (по умолчанию `127.0.0.1:0`). Право `permissions.listen: true`
+разрешает только loopback; список `host:port` — точные адреса (порт 0 разрешает
+эфемерный порт). `routes` — таблица `["METHOD /path"] = function(req)`, до 64
+маршрутов (методы GET/POST/PUT/PATCH/DELETE/HEAD/OPTIONS/`ANY`). Запрос
+приходит как `{method, path, query, headers, body}` (заголовки в нижнем
+регистре), ответ — `{status?, headers?, body?}`. При `token` нужен
+`Authorization: Bearer <token>`; `tls = {cert = "<PEM>", key = "<PEM>"}`
+включает TLS 1.2+. Лимиты: тело запроса и ответа 1 МиБ, 64 КиБ заголовков,
+таймауты чтения/записи 10 с. `srv:url()`, `srv:port()`, `srv:stop()`; при
+выгрузке расширения серверы останавливаются автоматически.
+
+```lua
+local srv = we.http.serve({
+  token = "hook-secret",
+  routes = {
+    ["GET /health"] = function(req) return {status = 200, body = "ok"} end,
+    ["POST /hook"] = function(req) return {status = 202, body = req.body} end,
+  },
+})
+local base = srv:url()
+```
+
+#### WebSocket
+
+Клиент: `we.ws.connect(url, opts?)` для `ws://`/`wss://` (права
+`permissions.net`/`net-ask` как у `net.request`). Опции: `headers`,
+`subprotocols` (до 16), `compression` (`off` по умолчанию, `context`,
+`no-context`), `timeout_ms`, `max_bytes` (1..1 МиБ, по умолчанию 1 МиБ),
+`tls={insecure?, server_name?, ca?, cert?, key?}` (только `wss`).
+Объект соединения (методы через `:`): `send(data, {binary?})`,
+`receive({timeout_ms?})` → `{type="text"|"binary", data}`, `close(code?,
+reason?)` (по умолчанию 1000; reason до 123 байт), `subprotocol()`. При
+выгрузке расширения соединения закрываются.
+
+Сервер: в `we.http.serve` добавьте `ws = {["/path"] = function(event, conn,
+payload)}` (до 64 путей, без конфликта с HTTP-маршрутом; действуют
+`permissions.listen`, `token` и `tls`). `ws_subprotocols = {"chat"}` —
+явный список subprotocols (до 16 токенов), выбранный доступен как
+`conn:subprotocol()`; `ws_compression = "off"|"context"|"no-context"`
+(по умолчанию `off`) включает permessage-deflate. Сжатие повышает
+CPU/память; лимит сообщения 1 МиБ действует и для сжатых данных. События: `open` (payload — поля
+запроса), `message` (`payload.type`/`payload.data`), `close` (`payload.code`/
+`payload.reason`). У `conn` есть `send`, `close`, `subprotocol`; `receive` на
+сервере недоступна. Лимит сообщения 1 МиБ; ошибка обработчика закрывает
+соединение кодом 1011.
+
+```lua
+local conn = we.ws.connect("wss://api.example/ws", {subprotocols = {"chat"}, timeout_ms = 2000})
+conn:send("ping")
+local msg = conn:receive({timeout_ms = 1000})
+conn:close(1000, "bye")
+
+local srv = we.http.serve({
+  token = "tok",
+  ws = {
+    ["/ws"] = function(event, ws, payload)
+      if event == "message" then ws:send(payload.data) end
+    end,
+  },
+})
+```
+
+#### OAuth device-flow и токены
+
+`we.oauth.device_start(opts)` и `we.oauth.token(opts)` выполняют OAuth-обмен
+через хост: требуются `permissions.auth` для `provider` и `permissions.net`
+(или `permissions.net-ask: true` с подтверждением хоста в UI один раз за
+процесс) для хоста endpoint (только `http(s)`). `device_start` принимает `provider`,
+`endpoint` (или `device_authorization_endpoint`), `client_id`, `scope?` и
+возвращает `device_code`, `user_code`, `verification_uri`,
+`verification_uri_complete`, `expires_in`, `interval`. `token` принимает
+`provider`, `endpoint` (или `token_endpoint`), `client_id`, `grant_type`
+(`refresh_token`, `urn:ietf:params:oauth:grant-type:device_code`,
+`authorization_code`, `client_credentials`), `client_secret?` и требуемые
+grant-поля (`refresh_token`/`device_code`/`code`, `redirect_uri?`,
+`code_verifier?`), возвращая `access_token`, `token_type`, `scope?`,
+`refresh_token?`, `id_token?`, `expires_in?`. OAuth-ошибка приходит таблицей
+`{error="authorization_pending"}`; тело и секреты не попадают в ошибки.
+Сохраняйте токен через `we.auth.set` (ADR-0065).
+
+```lua
+local d = we.oauth.device_start({provider = "dynoauth", endpoint = "https://auth.example/device",
+  client_id = "cid", scope = "read"})
+-- покажите d.user_code/d.verification_uri пользователю
+local t = we.oauth.token({provider = "dynoauth", endpoint = "https://auth.example/token",
+  client_id = "cid", grant_type = "urn:ietf:params:oauth:grant-type:device_code",
+  device_code = d.device_code})
+if not t.error then we.auth.set("dynoauth", "oauth", t.access_token) end
+```
+
+Браузерный вход: `we.oauth.authorize_start({provider, issuer | metadata_url |
+authorization_endpoint+token_endpoint, client_id?, scope?, callback_port?,
+timeout_ms?})` вызывает metadata discovery/динамическую регистрацию, поднимает
+loopback callback `127.0.0.1` и открывает authorization URL (PKCE S256,
+`state`); возвращает `{handle, url, redirect_uri, opened, expires_in}`.
+`we.oauth.authorize_poll(handle)` возвращает `{pending=true}`, `{error=code}`
+или токен (whitelisted поля); `we.oauth.authorize_cancel(handle)` закрывает
+flow. Flow не блокирует Lua, истекает по `timeout_ms` (100..900000, по
+умолчанию 300000) и требует `permissions.auth` + `permissions.net`/`net-ask`.
+
+#### Стандарт кодирования Lua
+
+Для Lua-расширений принят профиль [CODING-STANDARD-LUA.md](../CODING-STANDARD-LUA.md)
+(редакция 0.2, `D-150`); он дополняет общий стандарт проекта и
+рекомендован авторам расширений. Основные требования:
+
+- структура каталога: `manifest.yaml`, точка входа, при необходимости
+  `doc.lua`, `<имя>_test.lua` и сгенерированные `README.txt`/`README.md`;
+  каждый Lua-файл обрамляют `-- File: "имя.lua"` и `-- EOF: "имя.lua"`,
+  отделённые пустой строкой;
+- документация: `--` для пояснений реализации, `---` для текста
+  документации, `---@` для аннотаций LuaLS (`@class`, `@field`, `@param`,
+  `@return`, `@type`); перед блоком пустая строка, между блоком и
+  объявлением — ни одной;
+- `doc.lua` — аналог `doc.go`, только комментарии с обзором модуля; обзор
+  можно писать строками `---` или многострочным комментарием
+  `--[[ ... ]]` (`--[=[ ... ]=]`), `luadoc` поддерживает оба варианта;
+- имена: `snake_case` у функций и переменных, `UpperCamelCase` у типов,
+  `UPPER_SNAKE_CASE` у констант; объявления через `local`, без
+  изменяемого глобального состояния; входы и права проверяются;
+- тесты: `function Test_Тема_Сценарий()` в `<имя>_test.lua`, каждый в
+  отдельной ВМ; `we ext test` проверяет только загрузку и регистрацию.
+
+Полные правила, примеры и чек-лист ревью —
+[CODING-STANDARD-LUA.md](../CODING-STANDARD-LUA.md). Генерация README —
+`luadoc`, исполнение тестов — `luatest` (см. ниже).
+
+`we ext new --runtime lua` создаёт также `doc.lua`, `main_test.lua` и два
+README. Описание меняйте в `doc.lua` (строки `---` или многострочный
+комментарий `--[[ ... ]]`) и в аннотациях скрипта, а не в README. Из корня
+репозитория `we` выполните:
+
+```sh
+go run ./tools/luadoc PATH
+go run ./tools/luadoc -check PATH
+go run ./tools/luatest PATH
+```
+
+Замените `PATH` каталогом расширения. Генератор не исполняет Lua и исключает
+`*_test.lua`. Исполнитель запускает каждую функцию `Test_Topic_Case()` в
+новой виртуальной машине с пустой таблицей `we` и лимитом 2 секунды.
+Подставьте заглушки перед вызовом обработчика. Запускайте только проверенный
+код: это не изоляция ресурсов на уровне ОС. `we ext test` отдельно проверяет
+загрузку и регистрацию с API хоста.
+
 Файл входа Lua-расширения определяет глобальные функции жизненного цикла.
 `register()` возвращает определения инструментов; `invoke(name, args)`
 выполняет инструмент, команду, флаг или рендерер; `event(name, payload)`
 получает события жизненного цикла; `shutdown()` освобождает ресурсы.
 
 ```lua
+---Возвращает описание инструментов, команд и хуков расширения.
 function register()
   return {
     tools = {{
@@ -344,15 +757,18 @@ function register()
   }
 end
 
+---Выполняет инструмент, команду, флаг или рендерер.
 function invoke(name, args)
   we.log("invoke " .. tostring(name))
   return {tool = name, text = args.text or ""}
 end
 
+---Обрабатывает событие жизненного цикла.
 function event(name, payload)
   we.log("event: " .. tostring(name))
 end
 
+---Освобождает ресурсы расширения при выгрузке.
 function shutdown()
   we.log("shutdown")
 end
@@ -364,15 +780,19 @@ end
 `registerRenderer` и `on(event, handler)`. Пример:
 
 ```lua
+-- Регистрирует команду /hello и её обработчик.
 registerCommand("hello", {description = "say hello", handler = function(args)
   return "hello:" .. tostring((args.args or {})[1] or "")
 end})
+-- Регистрирует длинный CLI-флаг --demo-flag и его обработчик.
 registerFlag("--demo-flag", {type = "string", description = "demo", handler = function(args)
   return {flag = args.name, value = args.value}
 end})
+-- Регистрирует рендерер сообщений notice и его обработчик.
 registerMessageRenderer("notice", {description = "notice", handler = function(args)
   return "notice:" .. tostring(args.input)
 end})
+-- Объявляет локального провайдера моделей local-ext.
 registerProvider({name = "local-ext", api = "openai-completions",
   ["base-url"] = "http://127.0.0.1:8080/v1", models = {"m1"}})
 ```
@@ -432,6 +852,8 @@ flags: ["--mytool-mode"]
 Полный пример `main.lua` с инструментом, командой, хуком и capability-API:
 
 ```lua
+-- Регистрирует инструмент mytool_note: дописывает заметку в notes.txt
+-- и сохраняет счётчик вызовов в хранилище расширения.
 registerTool({
   name = "mytool_note",
   description = "Append a note and remember the last value",
@@ -442,6 +864,7 @@ registerTool({
     },
     required = {"text"},
   },
+  -- Обработчик инструмента: читает и дописывает файл, увеличивает счётчик.
   handler = function(args)
     local text = tostring(args.text or "")
     local path = "notes.txt"
@@ -456,22 +879,27 @@ registerTool({
   end,
 })
 
+-- Регистрирует команду /mytool-info для вывода состояния счётчика.
 registerCommand("mytool-info", {
   description = "Report the extension state",
+  -- Обработчик команды возвращает текущее количество заметок.
   handler = function(_)
     local count = tonumber(we.storage.get("count") or 0)
     return "notes:" .. tostring(count)
   end,
 })
 
+-- Вызывается хостом для инструментов, команд, флагов и рендереров.
 function invoke(name, args)
   return {name = name, args = args}
 end
 
+-- Подписывается на событие завершения работы агента.
 on("agent_settled", function(payload)
   we.log("event: " .. tostring(payload and payload.reason or "agent_settled"))
 end)
 
+-- Освобождает ресурсы расширения при выгрузке.
 function shutdown()
   we.log("shutdown")
 end
@@ -480,9 +908,12 @@ end
 Песочница: доступны только безопасные библиотеки `string`, `table`,
 `math`, `coroutine`, `json.encode`/`json.decode`, `we.log`,
 `we.permission(name)`; `os`, `io`, `require`, `dofile`, `loadfile`,
-`load`, `loadstring`, `module` и `collectgarbage` удалены. Таймаут
-вызова по умолчанию 5 секунд (`permissions.limits.timeout-seconds`),
-размер скрипта и результата — до 1 MiB, логов — до 200 строк; диалоги
+`load`, `loadstring`, `module` и `collectgarbage` удалены. Хост по умолчанию даёт
+5 секунд на вызов. В манифесте Lua можно сократить это время через
+`permissions.limits.timeout-seconds` (целое положительное число секунд).
+`ctx.timeout_ms` показывает меньший лимит; более ранний срок вызывающей
+стороны сохраняется. Для долгой задачи увеличьте `limits.extension-timeout-seconds`
+в настройках хоста и уберите или увеличьте лимит манифеста. Размер скрипта и результата — до 1 MiB, логов — до 200 строк; диалоги
 `we.ui.*` доступны только при активном TUI.
 
 Проверка и вызов:
@@ -530,6 +961,68 @@ Go-расширения должны предоставлять собранны
 
 ### События и хуки
 
+**Дополнения к запросу Lua.** Укажите в манифесте только нужные этапы
+и определите `request_append` в точке входа. Это отдельное право, не
+подписка на уведомления через `on` или `event`.
+
+```yaml
+permissions:
+  request-append: [input, context, session_before_compact]
+```
+
+```lua
+---Добавляет напоминание только в текущий запрос модели.
+---@param stage string Разрешённое имя этапа.
+---@param data table Метаданные этапа, без истории диалога.
+---@return table|nil Текст дополнения или отсутствие изменений.
+function request_append(stage, data)
+  -- Напоминание добавляется только на первом шаге этапа context.
+  if stage == "context" and data.step == 0 then
+    return {append = "Report which tests you ran."}
+  end
+  return nil
+end
+```
+
+- `input`: `data.prompt` после маскирования и число вложений `data.attachments`.
+  Текст с именем расширения сохраняется один раз вместе с новым вводом.
+- `context`: `data.messages` — число сообщений, `data.step` — шаг с нуля.
+  Текст пользователя добавляется только к копии запроса. При повторе после
+  переполнения используется тот же результат, в истории его нет.
+- `session_before_compact`: `data.messages` и `data.reason` (`auto`, `overflow`,
+  `manual`). Текст дополняет инструкции сводки, в том числе для `/compact`.
+
+Возвращайте `nil` или таблицу только с полем `append` (строка UTF-8).
+Порядок — по загрузке, общий предел на этап с подписями — 32 КиБ.
+Ошибка или превышение бюджета прерывает подготовку запроса. Дополнения
+проходят маскирование по правилам хоста и не исполняются как команды.
+Предпросмотр также вызывает функцию: избегайте побочных эффектов.
+
+Для фильтра Lua укажите `provides: {hooks: [tool_call_before]}` в манифесте
+и определите глобальную функцию в точке входа. Это не подписка `on` или
+`event`: прежний `tool_call` остаётся уведомлением. Функция получает копию
+`id`, `tool`, `resource` после маскирования, без аргументов. Для ряда
+инструментов ресурс пуст. Не считайте это признаком безопасности.
+
+```lua
+---Спрашивает разрешение хоста перед выполнением команды оболочки.
+---Не запрашивайте подтверждение из самого фильтра.
+---@param call table id, инструмент и ресурс после маскирования; без аргументов.
+---@return table Ограничение, применяемое хостом.
+function tool_call_before(call)
+  -- Для bash запрашиваем подтверждение, остальные вызовы пропускаем.
+  return {action = call.tool == "bash" and "ask" or "pass"}
+end
+```
+
+Возвращайте только `action`: `pass` не даёт прав, `ask` запрашивает одно
+подтверждение (в TUI `1` разрешает один раз, `d` или Esc отклоняет), `block`
+запрещает вызов. Запрет сильнее вопроса даже в `full-access`. Фильтры работают
+по порядку загрузки до первого запрета. Сам фильтр не вызывает UI. Без
+подтверждающего (CLI/RPC) `ask` означает отказ, как и ошибка, таймаут или
+неверный ответ. Ошибка загрузки заявленного фильтра прерывает запуск.
+Это ограничение инструментов агента, а не песочница для самого расширения.
+
 Расширения объявляют имена хуков в `register()` (массив `hooks` для Lua
 или `provides.hooks` манифеста). Поддерживаемые события:
 
@@ -543,7 +1036,7 @@ Go-расширения должны предоставлять собранны
   `tool_execution_start`, `tool_execution_update`, `tool_execution_end`,
   `subagent_start`, `subagent_end`,
   `user_bash`, `context`, `context_with_system`,
-  `before_provider_request`, `after_provider_response`,
+  `before_provider_request`, `after_provider_response`, `usage`,
   `provider_stream_event`, `model_select`, `thinking_level_select`,
   `step_checkpoint`, `finalization_fallback`, `flag`.
 
@@ -556,6 +1049,11 @@ Go-расширения должны предоставлять собранны
 содержит `agent_id`/`agent_role`/`id`/`parent_id`/`role`/`model`/`depth`/
 `status`/`step`/`max_steps`, у `subagent_end` также `usage`; короткий
 сигнал на завершение субагента подписывайте на `subagent_end`.
+`usage` приходит после каждого ответа провайдера с `session_id`, `model` и
+накопительным `usage` (`input_tokens`/`output_tokens`/`total_tokens`,
+`cost`/`cost_known`/`currency`, `energy_kwh`, байты и `duration_ms`);
+подпишитесь на него для виджета стоимости или статуса. `we.ui.clearWidget()`
+очищает виджет `below`, `we.ui.clearWidget("above")` — верхний.
 
 Обработчики получают `event` и `payload`; полезная нагрузка содержит только
 идентификаторы, счётчики и несекретные поля. События `before_*`
@@ -679,7 +1177,8 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
   `we mcp add docs --url https://example.invalid/mcp --exposure deferred`,
   затем `we mcp probe docs`, при необходимости
   `we mcp call docs <tool> '{}'` и используйте `tool_search`.
-- Firefox MCP (внешний сервер): установите `we-mcp-firefox` в `PATH`,
+- Firefox MCP (внешний сервер): установите `we-mcp-firefox` (имя команды
+  без `/` ищется в `PATH`, `~/.we/mcp`, `share/we/mcp`),
   выполните `we ext pack extensions/firefox`, затем
   `we ext install firefox-0.1.0.we-pack --yes` (или
   `we mcp add firefox --command we-mcp-firefox`); изменение и
@@ -687,7 +1186,8 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
   сервер, например `npx -y @playwright/mcp --browser firefox`, в
   `servers.yaml`/`mcp.yaml`. Запрос с
   `mcp__firefox__browser_navigate`/`browser_snapshot`.
-- Chromium MCP (внешний сервер): установите `we-mcp-chromium` в `PATH`,
+- Chromium MCP (внешний сервер): установите `we-mcp-chromium` (имя команды
+  без `/` ищется в `PATH`, `~/.we/mcp`, `share/we/mcp`),
   выполните `we ext pack extensions/chromium`, затем
   `we ext install chromium-0.1.0.we-pack --yes` (или
   `we mcp add chromium --command we-mcp-chromium`); пересборка

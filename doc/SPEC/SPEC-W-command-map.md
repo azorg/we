@@ -6,7 +6,7 @@
 | Проект | We Extend (`we`), `github.com/azorg/we` |
 | Версия | 0.0.1 |
 | Дата | 2026-12-21 |
-| Статус | DRAFT (нормативное приложение) |
+| Статус | ACTIVE (нормативное приложение) |
 | Основание | ADR-0034, D-122, D-99, SPEC-D §2.1–§2.4c, SPEC-V, `REQ-CFG-019`, `REQ-TUI-022` |
 | Связи | `doc/ai/bugs/0067.command-grammar-set-verb-regression.md` |
 
@@ -104,6 +104,12 @@
     сброс; включение запрещено), обязательные поля
     `models:providers.<name>.api` и `mcp:servers.<name>.url|command`
     (взаимоисключение/обязательность транспорта — не пробел доступности);
+  - `<agentDir>/redaction-templates.yaml` — не лист конфигурации и не
+    управляется через TUI/CLI: файл шаблонов редактируется обычным
+    редактором; команды `we redaction templates`/`/redaction templates`
+    только печатают embedded и создают копию умолчаний (`--write`/`write`);
+    при наличии файла он заменяет embedded, при отсутствии используется
+    embedded (`go:embed`); `INV-CFG-002` на файл не распространяется;
   - проектный `.we/permissions.yaml` — read-only исключение: файл
     политики сужения (может только запрещать/спрашивать: `deny`/`ask`,
     правила `allow` игнорируются) и командами не пишется — ни одной
@@ -142,6 +148,7 @@ we
 ├── -v | --version | version                # версия и метаданные сборки
 │
 ├── [глобальные опции — до команды]
+│   ├── -C DIR | --workdir DIR               # рабочий каталог команды (~/~/...; также --workdir=DIR)
 │   ├── --agent-dir DIR                     # = WE_AGENT_DIR; также --agent-dir=DIR
 │   ├── --tui-mode fullscreen|regular
 │   ├── --resume ID
@@ -252,6 +259,7 @@ we
 │   ├── policy <ask|mask|send> [--scope user|project]
 │   ├── reset [--scope project|user|all]
 │   ├── preview [<text>]
+│   ├── templates                         # встроенная библиотека шаблонов (YAML)
 │   └── опции: --json, --scope, --project PATH, --path FILE
 │
 ├── session
@@ -261,6 +269,7 @@ we
 │   └── опции: --session-dir DIR, --json, --overwrite, --name
 │
 ├── ext
+│   ├── config NAME [KEY [VALUE] | --unset KEY]
 │   ├── new <name> | lint <path> | list | test <path>
 │   ├── invoke <path> <tool> [json-args]
 │   ├── pack <path> [out] | install <pack> --yes | keygen [--out PREFIX]
@@ -288,6 +297,8 @@ we
 │   │   опции: --root DIR, --json, --limit N
 │   ├── map [filter] | docs [filter] [--root DIR] [--json] [--limit N]
 │   └── mcp [--root DIR]                    # stdio JSON-RPC 2.0 MCP-мост
+├── handbook [<topic|search|manual|extensions|faq|features|readme|roadmap|man|full|all|export>] [--lang ru|en] [--format md|txt] [--json] [--limit N]
+│   └── аргумент: тема/поиск/раздел/страница/файл экспорта; TUI /handbook — пейджер
 └── ls [--json] [--session-dir DIR]         # shortcut: we session list
 ```
 
@@ -296,9 +307,11 @@ we
 ```text
 /
 ├── General
+│   ├── /handbook [topic | search <query> | manual|extensions|faq|features|readme|roadmap|man [section]]
 │   ├── /help [command]
 │   ├── /debug
 │   ├── /search <text>
+│   ├── /cd [path]
 │   ├── /ls [ls-arguments...]
 │   ├── /pwd
 │   ├── /quit | /exit
@@ -317,6 +330,10 @@ we
 │   ├── /export [path]
 │   └── /import <path>
 ├── Models/settings
+│   ├── /ext
+│   │   ├── list | ls | enable <name> | disable <name> | uninstall <name> --yes
+│   │   ├── config NAME [KEY [VALUE] | --unset KEY]
+│   │   └── new | lint | test | invoke | pack | export | install | import | keygen
 │   ├── /model [provider/model[:thinking]|list]
 │   ├── /thinking [off|minimal|low|medium|high|xhigh|max]
 │   ├── /scoped-models
@@ -352,7 +369,8 @@ we
 │       ├── status
 │       ├── policy [<ask|mask|send> [session|project|global]]
 │       ├── reset [session|project|global|all]
-│       └── preview [<text>]
+│       ├── preview [<text>]
+│       └── templates
 ├── Privacy
 │   └── /preview-request <prompt...>
 ├── Web
@@ -373,8 +391,10 @@ we
 | `/permissions …` | `we permissions …` | |
 | `/trust …` | `we trust …` | |
 | `/auth …` | `we auth …` | секреты: статус/скрытый ввод |
-| `/redaction …` | `we redaction …` | `status, policy, reset, preview` |
+| `/redaction …` | `we redaction …` | `status, policy, reset, preview, templates` |
+| `/ext …` | `we ext …` | `list`, `enable`, `disable`, `uninstall --yes` (confirm без `--yes`), `config`, authoring-подкоманды; общий applet (`INV-TERM-001`) |
 | `/session`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | `we session <op>` | TUI-формы сессий |
+| `/handbook …` | `we handbook …` | TUI: read-only пейджер транскрипта (`less`-поиск/навигация); `full`/`export` — только CLI |
 | — | `we run …` | неинтерактивный запуск (TUI — интерактив) |
 | `/<command>` | `we <command>` | общий разбор токена (`pkg/menu.NormalizeToken`, ведущий `/` допускается) |
 
@@ -461,8 +481,12 @@ we
 | `redaction.allowlist` | `config.yaml:RedactionConfig.Allowlist — []string` |
 | `redaction.tags` | `config.yaml:RedactionConfig.Tags — map[string]string` |
 | `redaction.style` | `config.yaml:RedactionConfig.Style — string` |
+| `redaction.surrogate-guard` | `config.yaml:RedactionConfig.SurrogateGuard — string` |
+| `redaction.libraries` | `config.yaml:RedactionConfig.Libraries — []string` |
+| `redaction.dictionaries` | `config.yaml:RedactionConfig.Dictionaries — map[string][]string` |
 | `redaction.markers.enabled` | `config.yaml:RedactionMarkersConfig.Enabled — *bool` |
 | `redaction.markers.prefix` | `config.yaml:RedactionMarkersConfig.Prefix — string` |
+| `redaction.markers.as-is-prefix` | `config.yaml:RedactionMarkersConfig.AsIsPrefix — string` |
 | `redaction.markers.close` | `config.yaml:RedactionMarkersConfig.Close — string` |
 | `redaction.markers.escape` | `config.yaml:RedactionMarkersConfig.Escape — string` |
 | `compaction.enabled` | `config.yaml:CompactionConfig.Enabled — bool` |
@@ -475,6 +499,7 @@ we
 | `tools.defaultTools` | `config.yaml:ToolsConfig.DefaultTools — []string` |
 | `tools.allow` | `config.yaml:ToolsConfig.Allow — []string` |
 | `tools.deny` | `config.yaml:ToolsConfig.Deny — []string` |
+| `tools.expandHome` | `config.yaml:ToolsConfig.ExpandHome — bool` |
 | `sessions.dir` | `config.yaml:SessionsConfig.Dir — string` |
 | `sessions.compaction.enabled` | `config.yaml:SessionsCompactionConfig.Enabled — *bool` |
 | `sessions.compaction.reserveTokens` | `config.yaml:SessionsCompactionConfig.ReserveTokens — *int` |

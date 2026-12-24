@@ -108,7 +108,7 @@ func ServeMCP(ctx context.Context, cfg Config, driver Driver, version string, in
 ```
 
 <a name="Browser"></a>
-## type [Browser](<browser.go#L32-L55>)
+## type [Browser](<browser.go#L32-L53>)
 
 Browser drives one browser engine through a Driver: it launches or attaches
 to the browser, tracks tabs and snapshot refs, and implements the shared
@@ -136,13 +136,11 @@ type Browser struct {
 	active   string
 	refs     map[string]map[string]string
 	nextRef  int
-
-	screenshotMu sync.Mutex
 }
 ```
 
 <a name="NewBrowser"></a>
-### func [NewBrowser](<browser.go#L60-L72>)
+### func [NewBrowser](<browser.go#L58-L70>)
 
 NewBrowser returns a lazy browser controller for the given driver; no
 process is started or connection attempted until Ensure or the first
@@ -181,7 +179,7 @@ func (b *Browser) CloseTab(ctx context.Context, target string) error
 ```
 
 <a name="Browser.Ensure"></a>
-### func (*Browser) [Ensure](<browser.go#L78-L82>)
+### func (*Browser) [Ensure](<browser.go#L76-L80>)
 
 Ensure starts the browser (or attaches to a listening endpoint) and
 establishes a session.

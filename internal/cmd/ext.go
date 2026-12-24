@@ -26,11 +26,6 @@ func (extApp) Description() string {
 	return "scaffold, lint and list extensions (prompt/skill/lua/go/python/mcp)"
 }
 
-func extRoots(extra string) []string {
-	cfg := loadDefaultConfig()
-	return extRootsWithConfig(cfg, extra)
-}
-
 func extRootsWithConfig(cfg config.Config, extra string) []string {
 	var roots []string
 	if strings.TrimSpace(extra) != "" {
@@ -51,11 +46,19 @@ func (extApp) Run(_ context.Context, streams IO, args []string) int {
 		return code
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we ext <new|lint|list|test> [options]")
+		outWriteln(streams.Stderr, "usage: we ext <new|lint|list|test> [options]")
 		return 2
 	}
 	sub := args[0]
 	switch sub {
+	case "config":
+		out, err := extensionSettings(args[1:])
+		if err != nil {
+			outWriteln(streams.Stderr, "we ext config:", err)
+			return 1
+		}
+		outWriteln(streams.Stdout, out)
+		return 0
 	case "new":
 		return runExtNew(streams, args[1:])
 	case "lint":
@@ -77,7 +80,7 @@ func (extApp) Run(_ context.Context, streams IO, args []string) int {
 	case "keygen":
 		return runExtKeygen(streams, args[1:])
 	default:
-		fmt.Fprintf(streams.Stderr, "we ext: unknown subcommand %q\n", sub)
+		outWritef(streams.Stderr, "we ext: unknown subcommand %q\n", sub)
 		return 2
 	}
 }
@@ -89,12 +92,12 @@ func runExtNew(streams IO, args []string) int {
 	fs.StringVar(&runtime, "runtime", "prompt", "runtime: prompt|skill|lua|go|python|mcp")
 	fs.StringVar(&dir, "dir", "", "extensions root directory (default ~/.we/ext)")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext new: %v\n", err)
+		outWritef(streams.Stderr, "we ext new: %v\n", err)
 		return 2
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		fmt.Fprintln(streams.Stderr, "we ext new: extension name is required")
+		outWriteln(streams.Stderr, "we ext new: extension name is required")
 		return 2
 	}
 	base := dir
@@ -103,10 +106,10 @@ func runExtNew(streams IO, args []string) int {
 	}
 	path, err := ext.New(base, rest[0], runtime)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext new: %v\n", err)
+		outWritef(streams.Stderr, "we ext new: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "extension created: %s\n", path)
+	outWritef(streams.Stdout, "extension created: %s\n", path)
 	return 0
 }
 
@@ -117,12 +120,12 @@ func runExtLint(streams IO, args []string) int {
 	fs.BoolVar(&asJSON, "json", false, "print JSON diagnostics")
 	fs.BoolVar(&test, "test", false, "also run basic entry checks (smoke)")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext lint: %v\n", err)
+		outWritef(streams.Stderr, "we ext lint: %v\n", err)
 		return 2
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		fmt.Fprintln(streams.Stderr, "we ext lint: path is required")
+		outWriteln(streams.Stderr, "we ext lint: path is required")
 		return 2
 	}
 	dir := rest[0]
@@ -144,14 +147,14 @@ func runExtLint(streams IO, args []string) int {
 				return 0
 			}
 			if ok {
-				fmt.Fprintf(streams.Stdout, "skill ok: %s (%s)\n", sk.Name, sk.Path)
+				outWritef(streams.Stdout, "skill ok: %s (%s)\n", sk.Name, sk.Path)
 				return 0
 			}
 			for _, d := range sds {
 				if d.Field != "" {
-					fmt.Fprintf(streams.Stderr, "%s: %s\n", d.Field, d.Message)
+					outWritef(streams.Stderr, "%s: %s\n", d.Field, d.Message)
 				} else {
-					fmt.Fprintln(streams.Stderr, d.Message)
+					outWriteln(streams.Stderr, d.Message)
 				}
 			}
 			return 1
@@ -159,7 +162,7 @@ func runExtLint(streams IO, args []string) int {
 		if asJSON {
 			return writeJSON(streams, map[string]any{"ok": false, "path": dir, "error": err.Error()})
 		}
-		fmt.Fprintf(streams.Stderr, "we ext lint: %v\n", err)
+		outWritef(streams.Stderr, "we ext lint: %v\n", err)
 		return 1
 	}
 	// Basic smoke checks: entry must be readable/non-empty.
@@ -188,6 +191,7 @@ func runExtLint(streams IO, args []string) int {
 				var tempBin string
 				if strings.EqualFold(m.Runtime, "go") && strings.HasSuffix(strings.ToLower(m.Entry), ".go") {
 					tempBin = filepath.Join(dir, ".we-test-bin")
+					// #nosec G204 -- go build runs on the validated extension entry with fixed arguments
 					cmd := exec.CommandContext(context.Background(), "go", "build", "-o", tempBin, filepath.FromSlash(m.Entry))
 					cmd.Dir = dir
 					cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
@@ -199,6 +203,7 @@ func runExtLint(streams IO, args []string) int {
 						ds = append(ds, ext.Diagnostic{Field: "runtime", Message: "go build failed: " + berr.Error() + ": " + msg})
 						break
 					}
+					// #nosec G302 -- temporary extension binary must be executable for the runtime test
 					_ = os.Chmod(tempBin, DefaultGeneratedExtBinaryPerm)
 					testManifest.Entry = ".we-test-bin"
 				}
@@ -238,14 +243,14 @@ func runExtLint(streams IO, args []string) int {
 		return 0
 	}
 	if ok {
-		fmt.Fprintf(streams.Stdout, "ext ok: %s %s (%s)\n", m.Name, m.Version, m.Runtime)
+		outWritef(streams.Stdout, "ext ok: %s %s (%s)\n", m.Name, m.Version, m.Runtime)
 		return 0
 	}
 	for _, d := range ds {
 		if d.Field != "" {
-			fmt.Fprintf(streams.Stderr, "%s: %s\n", d.Field, d.Message)
+			outWritef(streams.Stderr, "%s: %s\n", d.Field, d.Message)
 		} else {
-			fmt.Fprintln(streams.Stderr, d.Message)
+			outWriteln(streams.Stderr, d.Message)
 		}
 	}
 	return 1
@@ -257,12 +262,12 @@ func runExtInvoke(streams IO, args []string) int {
 	var timeout time.Duration
 	fs.DurationVar(&timeout, "timeout", DefaultExtensionTimeout, "invoke timeout")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext invoke: %v\n", err)
+		outWritef(streams.Stderr, "we ext invoke: %v\n", err)
 		return 2
 	}
 	rest := fs.Args()
 	if len(rest) < 2 {
-		fmt.Fprintln(streams.Stderr, "we ext invoke: usage: we ext invoke <path> <tool> [json-args]")
+		outWriteln(streams.Stderr, "we ext invoke: usage: we ext invoke <path> <tool> [json-args]")
 		return 2
 	}
 	dir, toolName := rest[0], rest[1]
@@ -272,16 +277,16 @@ func runExtInvoke(streams IO, args []string) int {
 	}
 	argsMap := map[string]any{}
 	if err := json.Unmarshal([]byte(rawArgs), &argsMap); err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext invoke: invalid json arguments: %v\n", err)
+		outWritef(streams.Stderr, "we ext invoke: invalid json arguments: %v\n", err)
 		return 2
 	}
 	m, ds, err := ext.Lint(dir)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext invoke: %v\n", err)
+		outWritef(streams.Stderr, "we ext invoke: %v\n", err)
 		return 1
 	}
 	if len(ds) > 0 {
-		fmt.Fprintf(streams.Stderr, "we ext invoke: %s: %s\n", ds[0].Field, ds[0].Message)
+		outWritef(streams.Stderr, "we ext invoke: %s: %s\n", ds[0].Field, ds[0].Message)
 		return 1
 	}
 	m.Permissions = config.ApplyDefaultPermissions(m.Permissions, loadDefaultConfig().ResolveResources().DefaultPermissions)
@@ -293,58 +298,58 @@ func runExtInvoke(streams IO, args []string) int {
 	case "lua":
 		rt, err := ext.StartLua(dir, m, ext.LuaOptions{Timeout: timeout})
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we ext invoke: %v\n", err)
+			outWritef(streams.Stderr, "we ext invoke: %v\n", err)
 			return 1
 		}
 		defer rt.Close()
 		reg, err := rt.Register(ctx)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we ext invoke: register: %v\n", err)
+			outWritef(streams.Stderr, "we ext invoke: register: %v\n", err)
 			return 1
 		}
 		if !hasExtTool(parseExtTools(reg.Tools), toolName) {
-			fmt.Fprintf(streams.Stderr, "we ext invoke: unknown tool %q (not advertised by register)\n", toolName)
+			outWritef(streams.Stderr, "we ext invoke: unknown tool %q (not advertised by register)\n", toolName)
 			return 1
 		}
 		raw, err = rt.Invoke(ctx, toolName, argsMap)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we ext invoke: %v\n", err)
+			outWritef(streams.Stderr, "we ext invoke: %v\n", err)
 			return 1
 		}
 	case "go", "python":
 		rt, err := ext.StartRuntime(dir, m)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we ext invoke: %v\n", err)
+			outWritef(streams.Stderr, "we ext invoke: %v\n", err)
 			return 1
 		}
-		defer rt.Close()
+		defer func() { _ = rt.Close() }()
 		if _, err := rt.Initialize(ctx); err != nil {
-			fmt.Fprintf(streams.Stderr, "we ext invoke: initialize: %v\n", err)
+			outWritef(streams.Stderr, "we ext invoke: initialize: %v\n", err)
 			return 1
 		}
 		reg, err := rt.Register(ctx)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we ext invoke: register: %v\n", err)
+			outWritef(streams.Stderr, "we ext invoke: register: %v\n", err)
 			return 1
 		}
 		if !hasExtTool(parseExtTools(reg.Tools), toolName) {
-			fmt.Fprintf(streams.Stderr, "we ext invoke: unknown tool %q (not advertised by register)\n", toolName)
+			outWritef(streams.Stderr, "we ext invoke: unknown tool %q (not advertised by register)\n", toolName)
 			return 1
 		}
 		raw, err = rt.Invoke(ctx, toolName, argsMap)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we ext invoke: %v\n", err)
+			outWritef(streams.Stderr, "we ext invoke: %v\n", err)
 			return 1
 		}
 	default:
-		fmt.Fprintf(streams.Stderr, "we ext invoke: runtime %q does not expose tools (use lint/test or MCP probe)\n", m.Runtime)
+		outWritef(streams.Stderr, "we ext invoke: runtime %q does not expose tools (use lint/test or MCP probe)\n", m.Runtime)
 		return 2
 	}
 	if len(raw) == 0 {
-		fmt.Fprintln(streams.Stdout, "{}")
+		outWriteln(streams.Stdout, "{}")
 		return 0
 	}
-	fmt.Fprintln(streams.Stdout, string(raw))
+	outWriteln(streams.Stdout, string(raw))
 	return 0
 }
 
@@ -365,7 +370,7 @@ func runExtList(streams IO, args []string) int {
 	fs.StringVar(&dir, "dir", "", "extensions root directory")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext list: %v\n", err)
+		outWritef(streams.Stderr, "we ext list: %v\n", err)
 		return 2
 	}
 	cfg := loadDefaultConfig()
@@ -397,7 +402,7 @@ func runExtList(streams IO, args []string) int {
 		return writeJSON(streams, items)
 	}
 	if len(items) == 0 {
-		fmt.Fprintln(streams.Stdout, "no extensions found")
+		outWriteln(streams.Stdout, "no extensions found")
 		return 0
 	}
 	for _, it := range items {
@@ -408,7 +413,7 @@ func runExtList(streams IO, args []string) int {
 		if !ext.ExtensionEnabled(cfgRes.AgentDir, it.Name, cfgRes.Enabled, cfgRes.Disabled) {
 			status = "disabled"
 		}
-		fmt.Fprintf(streams.Stdout, "%s\t%s\t%s\t%s\t%s\n", it.Name, it.Version, it.Runtime, status, it.Path)
+		outWritef(streams.Stdout, "%s\t%s\t%s\t%s\t%s\n", it.Name, it.Version, it.Runtime, status, it.Path)
 	}
 	return 0
 }
@@ -446,11 +451,12 @@ func ensureSigningKey(streams IO, keyPath string) (string, error) {
 		return "", err
 	}
 	pubPath := publicKeyForPrivate(keyPath)
+	// #nosec G306 -- extension signing public key is public material (0644)
 	if err := os.WriteFile(pubPath, pub, DefaultSigningPubFilePerm); err != nil {
 		return "", err
 	}
-	fmt.Fprintf(streams.Stderr, "we: generated signing key %s (0600) and public key %s (0644); fingerprint: %s\n", keyPath, pubPath, fp)
-	fmt.Fprintf(streams.Stderr, "we: copy %s into ~/.we/trusted-keys/ to verify packages signed by this key\n", pubPath)
+	outWritef(streams.Stderr, "we: generated signing key %s (0600) and public key %s (0644); fingerprint: %s\n", keyPath, pubPath, fp)
+	outWritef(streams.Stderr, "we: copy %s into ~/.we/trusted-keys/ to verify packages signed by this key\n", pubPath)
 	return keyPath, nil
 }
 
@@ -463,12 +469,12 @@ func runExtPack(streams IO, sub string, args []string) int {
 	fs.BoolVar(&sign, "sign", false, "sign with the default signing key (auto-generates the key pair when missing)")
 	fs.StringVar(&signKey, "sign-key", "", "Ed25519 private key PEM for detached MANIFEST.sig (auto-generated when missing)")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+		outWritef(streams.Stderr, "we ext %s: %v\n", sub, err)
 		return 2
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		fmt.Fprintf(streams.Stderr, "we ext %s: path is required\n", sub)
+		outWritef(streams.Stderr, "we ext %s: path is required\n", sub)
 		return 2
 	}
 	if out == "" && len(rest) > 1 {
@@ -481,26 +487,26 @@ func runExtPack(streams IO, sub string, args []string) int {
 		var err error
 		signKey, err = ensureSigningKey(streams, signKey)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+			outWritef(streams.Stderr, "we ext %s: %v\n", sub, err)
 			return 1
 		}
 	}
 	path, m, err := ext.PackSigned(rest[0], out, signKey)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+		outWritef(streams.Stderr, "we ext %s: %v\n", sub, err)
 		return 1
 	}
 	magic, meta, ierr := ext.InspectPack(path, "")
-	fmt.Fprintf(streams.Stdout, "extension packed: %s (%s %s)\n", path, m.Name, m.Version)
+	outWritef(streams.Stdout, "extension packed: %s (%s %s)\n", path, m.Name, m.Version)
 	if ierr != nil {
-		fmt.Fprintf(streams.Stderr, "we ext %s: inspect: %v\n", sub, ierr)
+		outWritef(streams.Stderr, "we ext %s: inspect: %v\n", sub, ierr)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "review-hash: sha256:%s\n", meta.ReviewHash)
+	outWritef(streams.Stdout, "review-hash: sha256:%s\n", meta.ReviewHash)
 	if meta.Signed {
-		fmt.Fprintf(streams.Stdout, "signature: %s signer=%s\n", meta.SignatureStatus, meta.SignerFingerprint)
+		outWritef(streams.Stdout, "signature: %s signer=%s\n", meta.SignatureStatus, meta.SignerFingerprint)
 	} else {
-		fmt.Fprintln(streams.Stdout, "signature: none")
+		outWriteln(streams.Stdout, "signature: none")
 	}
 	_ = magic
 	return 0
@@ -517,12 +523,12 @@ func runExtInstall(streams IO, sub string, args []string) int {
 	fs.StringVar(&trustedKeysDir, "trusted-keys", "", "directory with trusted Ed25519 .pub keys (default ~/.we/trusted-keys)")
 	fs.StringVar(&reviewToken, "review-token", "", "expected review hash (sha256:<hex> or <hex>)")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+		outWritef(streams.Stderr, "we ext %s: %v\n", sub, err)
 		return 2
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		fmt.Fprintf(streams.Stderr, "we ext %s: .we-pack path is required\n", sub)
+		outWritef(streams.Stderr, "we ext %s: .we-pack path is required\n", sub)
 		return 2
 	}
 	cfg := loadDefaultConfig()
@@ -535,15 +541,15 @@ func runExtInstall(streams IO, sub string, args []string) int {
 	}
 	m, meta, err := ext.InspectPack(rest[0], trustedKeysDir)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+		outWritef(streams.Stderr, "we ext %s: %v\n", sub, err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "package: %s %s (%s)\n", m.Name, m.Version, m.Runtime)
-	fmt.Fprintf(streams.Stdout, "review-hash: sha256:%s\n", meta.ReviewHash)
+	outWritef(streams.Stdout, "package: %s %s (%s)\n", m.Name, m.Version, m.Runtime)
+	outWritef(streams.Stdout, "review-hash: sha256:%s\n", meta.ReviewHash)
 	if meta.Signed {
-		fmt.Fprintf(streams.Stdout, "signature: %s signer=%s\n", meta.SignatureStatus, meta.SignerFingerprint)
+		outWritef(streams.Stdout, "signature: %s signer=%s\n", meta.SignatureStatus, meta.SignerFingerprint)
 	} else {
-		fmt.Fprintln(streams.Stdout, "signature: none")
+		outWriteln(streams.Stdout, "signature: none")
 	}
 	if len(m.Permissions) > 0 {
 		keys := make([]string, 0, len(m.Permissions))
@@ -551,36 +557,36 @@ func runExtInstall(streams IO, sub string, args []string) int {
 			keys = append(keys, k)
 		}
 		sort.Strings(keys)
-		fmt.Fprintf(streams.Stdout, "permissions declared: %d (%s)\n", len(m.Permissions), strings.Join(keys, ", "))
+		outWritef(streams.Stdout, "permissions declared: %d (%s)\n", len(m.Permissions), strings.Join(keys, ", "))
 	} else {
-		fmt.Fprintln(streams.Stdout, "permissions: none declared (deny-by-default)")
+		outWriteln(streams.Stdout, "permissions: none declared (deny-by-default)")
 	}
 	if strings.TrimSpace(reviewToken) != "" {
 		want := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(reviewToken)), "sha256:")
 		if want != strings.ToLower(meta.ReviewHash) {
-			fmt.Fprintln(streams.Stderr, "we ext install: review token does not match package review hash")
+			outWriteln(streams.Stderr, "we ext install: review token does not match package review hash")
 			return 2
 		}
 	}
 	if meta.Signed && meta.SignatureStatus != "verified" {
-		fmt.Fprintln(streams.Stderr, "we ext install: warning: signing key is not in trusted-keys; explicit --yes required")
+		outWriteln(streams.Stderr, "we ext install: warning: signing key is not in trusted-keys; explicit --yes required")
 	}
 	// Review first without extracting? Install requires --yes after review.
 	if !yes {
-		fmt.Fprintf(streams.Stderr, "we ext %s: review the package and pass --yes to install (no code is executed on install)\n", sub)
+		outWritef(streams.Stderr, "we ext %s: review the package and pass --yes to install (no code is executed on install)\n", sub)
 		return 2
 	}
 	info, installed, installedMeta, err := ext.InstallWithOptions(rest[0], root, ext.InstallOptions{Overwrite: overwrite, TrustedKeysDir: trustedKeysDir})
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+		outWritef(streams.Stderr, "we ext %s: %v\n", sub, err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "extension installed: %s %s (%s) -> %s\n", info.Name, info.Version, info.Runtime, info.Path)
-	fmt.Fprintf(streams.Stdout, "review-hash: sha256:%s signature:%s\n", installedMeta.ReviewHash, installedMeta.SignatureStatus)
+	outWritef(streams.Stdout, "extension installed: %s %s (%s) -> %s\n", info.Name, info.Version, info.Runtime, info.Path)
+	outWritef(streams.Stdout, "review-hash: sha256:%s signature:%s\n", installedMeta.ReviewHash, installedMeta.SignatureStatus)
 	if len(installed.Permissions) > 0 {
-		fmt.Fprintf(streams.Stdout, "permissions declared: %d (review manifest)\n", len(installed.Permissions))
+		outWritef(streams.Stdout, "permissions declared: %d (review manifest)\n", len(installed.Permissions))
 	} else {
-		fmt.Fprintln(streams.Stdout, "permissions: none declared (deny-by-default)")
+		outWriteln(streams.Stdout, "permissions: none declared (deny-by-default)")
 	}
 	return 0
 }
@@ -591,7 +597,7 @@ func runExtKeygen(streams IO, args []string) int {
 	var out string
 	fs.StringVar(&out, "out", filepath.Join(loadDefaultConfig().EffectiveAgentDir(), "keys", "we-signing"), "output key prefix (creates <out>.key and <out>.pub)")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
+		outWritef(streams.Stderr, "we ext keygen: %v\n", err)
 		return 2
 	}
 	if len(fs.Args()) > 0 {
@@ -599,22 +605,24 @@ func runExtKeygen(streams IO, args []string) int {
 	}
 	priv, pub, fp, err := ext.GenerateSigningKey()
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
+		outWritef(streams.Stderr, "we ext keygen: %v\n", err)
 		return 1
 	}
+	// #nosec G301 -- extension key directory mode is intentional for extension tooling
 	if err := os.MkdirAll(filepath.Dir(out), DefaultGeneratedExtBinaryPerm); err != nil && filepath.Dir(out) != "." {
-		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
+		outWritef(streams.Stderr, "we ext keygen: %v\n", err)
 		return 1
 	}
 	if err := os.WriteFile(out+".key", priv, DefaultSigningKeyFilePerm); err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
+		outWritef(streams.Stderr, "we ext keygen: %v\n", err)
 		return 1
 	}
+	// #nosec G306 -- extension signing public key is public material (0644)
 	if err := os.WriteFile(out+".pub", pub, DefaultSigningPubFilePerm); err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
+		outWritef(streams.Stderr, "we ext keygen: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "signing key: %s.key (0600)\npublic key: %s.pub\nfingerprint: %s\n", out, out, fp)
+	outWritef(streams.Stdout, "signing key: %s.key (0600)\npublic key: %s.pub\nfingerprint: %s\n", out, out, fp)
 	return 0
 }
 
@@ -622,24 +630,24 @@ func runExtToggle(streams IO, sub string, args []string) int {
 	fs := flag.NewFlagSet("ext "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+		outWritef(streams.Stderr, "we ext %s: %v\n", sub, err)
 		return 2
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		fmt.Fprintf(streams.Stderr, "we ext %s: extension name is required\n", sub)
+		outWritef(streams.Stderr, "we ext %s: extension name is required\n", sub)
 		return 2
 	}
 	name := strings.TrimSpace(rest[0])
 	enable := sub == "enable"
 	if err := ext.SetEnabled(loadDefaultConfig().EffectiveAgentDir(), name, enable); err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+		outWritef(streams.Stderr, "we ext %s: %v\n", sub, err)
 		return 1
 	}
 	if enable {
-		fmt.Fprintf(streams.Stdout, "extension enabled: %s\n", name)
+		outWritef(streams.Stdout, "extension enabled: %s\n", name)
 	} else {
-		fmt.Fprintf(streams.Stdout, "extension disabled: %s\n", name)
+		outWritef(streams.Stdout, "extension disabled: %s\n", name)
 	}
 	return 0
 }
@@ -652,17 +660,17 @@ func runExtUninstall(streams IO, args []string) int {
 	fs.StringVar(&dir, "dir", "", "extensions root directory (default ~/.we/ext)")
 	fs.BoolVar(&yes, "yes", false, "confirm removing the extension directory")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext uninstall: %v\n", err)
+		outWritef(streams.Stderr, "we ext uninstall: %v\n", err)
 		return 2
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		fmt.Fprintln(streams.Stderr, "we ext uninstall: extension name is required")
+		outWriteln(streams.Stderr, "we ext uninstall: extension name is required")
 		return 2
 	}
 	name := strings.TrimSpace(rest[0])
 	if !yes {
-		fmt.Fprintln(streams.Stderr, "we ext uninstall: pass --yes to remove the installed extension directory")
+		outWriteln(streams.Stderr, "we ext uninstall: pass --yes to remove the installed extension directory")
 		return 2
 	}
 	cfg := loadDefaultConfig()
@@ -672,7 +680,7 @@ func runExtUninstall(streams IO, args []string) int {
 		root = cfg.EffectiveExtensionDir()
 	}
 	if err := ext.Uninstall(root, name); err != nil {
-		fmt.Fprintf(streams.Stderr, "we ext uninstall: %v\n", err)
+		outWritef(streams.Stderr, "we ext uninstall: %v\n", err)
 		return 1
 	}
 	// Drop any leftover enabled/disabled state for a removed extension.
@@ -682,7 +690,7 @@ func runExtUninstall(streams IO, args []string) int {
 			_ = ext.SaveState(agentDir, st)
 		}
 	}
-	fmt.Fprintf(streams.Stdout, "extension uninstalled: %s\n", name)
+	outWritef(streams.Stdout, "extension uninstalled: %s\n", name)
 	return 0
 }
 

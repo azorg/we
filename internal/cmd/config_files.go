@@ -43,7 +43,7 @@ var fileCommandSpecs = []fileCommandSpec{
 	{name: "auth", branch: config.BranchAuth, desc: "manage auth.yaml (provider credentials)",
 		ops: []string{"status", "set", "login", "logout", "check", "print-api-key", "print-bearer-token"}},
 	{name: "redaction", branch: config.BranchRedaction, desc: "manage redaction.yaml (workspace-scope policy)",
-		ops: []string{"status", "policy", "reset", "preview"},
+		ops: []string{"status", "policy", "reset", "preview", "templates"},
 		// redaction markers/style moved to the config command (D-130 §5.2).
 		retiredHints: map[string]string{
 			"markers": "we config redaction.markers.* (for example we config redaction.markers.prefix)",
@@ -151,14 +151,14 @@ func (a fileCommandApp) Run(ctx context.Context, streams IO, args []string) int 
 	}
 	rest, path, noComments, err := extractCommonConfigFlags(args)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we %s: %v\n", a.spec.name, err)
+		outWritef(streams.Stderr, "we %s: %v\n", a.spec.name, err)
 		return 2
 	}
 	var scope mcpScopeFlags
 	if a.spec.name == "mcp" {
 		rest, scope, err = extractMCPScopeFlags(rest)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we %s: %v\n", a.spec.name, err)
+			outWritef(streams.Stderr, "we %s: %v\n", a.spec.name, err)
 			return 2
 		}
 		if strings.TrimSpace(path) == "" && strings.EqualFold(scope.scope, "project") {
@@ -167,7 +167,7 @@ func (a fileCommandApp) Run(ctx context.Context, streams IO, args []string) int 
 	}
 	if len(rest) == 0 {
 		if !streamIsTerminal(streams) {
-			fmt.Fprintf(streams.Stderr, "we %s: interactive menu requires a TTY; use: we %s <path> [<value>], we %s unset <path> or we %s <%s> ...\n",
+			outWritef(streams.Stderr, "we %s: interactive menu requires a TTY; use: we %s <path> [<value>], we %s unset <path> or we %s <%s> ...\n",
 				a.spec.name, a.spec.name, a.spec.name, a.spec.name, strings.Join(a.spec.ops, "|"))
 			return 2
 		}
@@ -181,12 +181,12 @@ func (a fileCommandApp) Run(ctx context.Context, streams IO, args []string) int 
 		return a.runBranch(ctx, streams, rest, path, noComments, scope)
 	}
 	if first == "get" || first == "set" {
-		fmt.Fprintf(streams.Stderr, "we %s %s: the %s verb is not supported; use: we %s <path> [<value>] (reset: we %s unset <path>)\n",
+		outWritef(streams.Stderr, "we %s %s: the %s verb is not supported; use: we %s <path> [<value>] (reset: we %s unset <path>)\n",
 			a.spec.name, first, first, a.spec.name, a.spec.name)
 		return 2
 	}
 	if hint, ok := a.spec.retiredHints[first]; ok {
-		fmt.Fprintf(streams.Stderr, "we %s %s: command removed; use: %s\n", a.spec.name, rest[0], hint)
+		outWritef(streams.Stderr, "we %s %s: command removed; use: %s\n", a.spec.name, rest[0], hint)
 		return 2
 	}
 	return a.value(ctx, streams, rest, path, noComments)
@@ -222,7 +222,7 @@ func (a fileCommandApp) canonicalPath(raw string) (string, error) {
 func (a fileCommandApp) value(_ context.Context, streams IO, rest []string, path string, noComments bool) int {
 	canonical, err := a.canonicalPath(rest[0])
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we %s: %v\n", a.spec.name, err)
+		outWritef(streams.Stderr, "we %s: %v\n", a.spec.name, err)
 		return 2
 	}
 	label := "we " + a.spec.name
@@ -235,16 +235,16 @@ func (a fileCommandApp) value(_ context.Context, streams IO, rest []string, path
 // unset implements `we <cmd> unset <path>`.
 func (a fileCommandApp) unset(streams IO, args []string, path string, noComments bool) int {
 	if len(args) == 0 {
-		fmt.Fprintf(streams.Stderr, "we %s unset: path is required (for example: we %s unset <path>)\n", a.spec.name, a.spec.name)
+		outWritef(streams.Stderr, "we %s unset: path is required (for example: we %s unset <path>)\n", a.spec.name, a.spec.name)
 		return 2
 	}
 	if len(args) > 1 {
-		fmt.Fprintf(streams.Stderr, "we %s unset: unexpected argument %q\n", a.spec.name, args[1])
+		outWritef(streams.Stderr, "we %s unset: unexpected argument %q\n", a.spec.name, args[1])
 		return 2
 	}
 	canonical, err := a.canonicalPath(args[0])
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we %s unset: %v\n", a.spec.name, err)
+		outWritef(streams.Stderr, "we %s unset: %v\n", a.spec.name, err)
 		return 2
 	}
 	return configUnsetValue(streams, "we "+a.spec.name+" unset", canonical, path, noComments)
@@ -272,6 +272,12 @@ var appletOperations = map[string]map[string]bool{
 		"call": true, "login": true, "logout": true,
 	},
 	"permissions": {"mode": true},
+	"ext": {
+		"config": true, "list": true, "ls": true, "new": true, "lint": true,
+		"test": true, "invoke": true, "pack": true, "export": true,
+		"install": true, "import": true, "enable": true, "disable": true,
+		"uninstall": true, "keygen": true,
+	},
 }
 
 // runAppletOperation executes one per-file command operation through its CLI
@@ -294,6 +300,8 @@ func runAppletOperation(ctx context.Context, command, op string, args []string) 
 		code = mcpApp{}.Run(ctx, streams, full)
 	case "permissions":
 		code = permissionsApp{}.Run(ctx, streams, full)
+	case "ext":
+		code = extApp{}.Run(ctx, streams, full)
 	}
 	if code != 0 {
 		msg := strings.TrimSpace(errOut.String())

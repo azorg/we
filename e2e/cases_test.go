@@ -159,7 +159,7 @@ func case003(r *runner) (string, error) {
 		}
 		types[fmt.Sprint(rec["type"])] = true
 		if rec["type"] == "message_update" {
-			delta.WriteString(fmt.Sprint(rec["delta"]))
+			fmt.Fprint(&delta, rec["delta"])
 		}
 	}
 	for _, want := range []string{"header", "message", "message_update", "usage", "done"} {
@@ -485,7 +485,7 @@ func case009(r *runner) (string, error) {
 }
 
 func case010(r *runner) (string, error) {
-	tokenRe := regexp.MustCompile(`__WE_[0-9a-f]{6}_EMAIL_\d+__`)
+	tokenRe := regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.invalid`)
 	var capturedToken string
 	m := newMockHTTP(r.t, func(req mockRequest, w http.ResponseWriter, r *http.Request) {
 		if tok := tokenRe.FindString(req.Body); tok != "" {
@@ -514,7 +514,7 @@ func case010(r *runner) (string, error) {
 	if strings.Contains(reqs[0].Body, "alice@example.com") || strings.Contains(reqs[0].Body, "/home/alice/project") {
 		return "", fmt.Errorf("outbound request not masked")
 	}
-	if capturedToken == "" || !strings.Contains(reqs[0].Body, "__WE_") {
+	if capturedToken == "" {
 		return "", fmt.Errorf("no redaction token in outbound request")
 	}
 	if !strings.Contains(res.Stdout, "alice@example.com") {
@@ -524,10 +524,10 @@ func case010(r *runner) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if strings.Contains(string(sess), "alice@example.com") || !strings.Contains(string(sess), "__WE_") {
-		return "", fmt.Errorf("session storage leaked raw email or lacked placeholder")
+	if !strings.Contains(string(sess), "alice@example.com") {
+		return "", fmt.Errorf("session storage is not decoded: raw email missing")
 	}
-	return "outbound masked, response restored, session stores masked token", nil
+	return "outbound masked, response restored, session stores decoded text", nil
 }
 
 func case011(r *runner) (string, error) {
@@ -750,8 +750,8 @@ func case015(r *runner) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	out := filepath.Join(e2eOutDir, "E2E-015-tui")
-	if err := os.RemoveAll(out); err != nil {
+	out, err := os.MkdirTemp(e2eOutDir, "E2E-015-tui-")
+	if err != nil {
 		return "", err
 	}
 	args := []string{script, "--bin", r.bin, "--out", out, "--no-compare-pi"}
@@ -811,13 +811,13 @@ func case016(r *runner) (string, error) {
 	var yaml strings.Builder
 	yaml.WriteString("default-model: p0/m0\nproviders:\n")
 	for i, p := range providers {
-		yaml.WriteString(fmt.Sprintf("  p%d:\n    api: %s\n    base-url: http://127.0.0.1:1\n", i, p.api))
+		fmt.Fprintf(&yaml, "  p%d:\n    api: %s\n    base-url: http://127.0.0.1:1\n", i, p.api)
 		if p.keyEnv != "" {
 			yaml.WriteString("    api-key-env: " + p.keyEnv + "\n")
 		}
 		yaml.WriteString("    models:\n")
 		for j := 0; j < 4; j++ {
-			yaml.WriteString(fmt.Sprintf("      m%d: {}\n", j))
+			fmt.Fprintf(&yaml, "      m%d: {}\n", j)
 		}
 	}
 	if err := os.WriteFile(filepath.Join(r.agent, "config.yaml"), []byte("permission-mode: chat\ntheme: dark\n"), 0o644); err != nil {

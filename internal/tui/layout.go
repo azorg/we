@@ -12,7 +12,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/azorg/we/internal/linewrap"
 	"github.com/azorg/we/pkg/markdown"
+	"github.com/azorg/we/pkg/textwidth"
 )
 
 type completionItem struct {
@@ -153,7 +155,7 @@ func fuzzyMatchRank(name, query string) (int, bool) {
 	}
 	qi := 0
 	for _, r := range name {
-		if qi < len(query) && byte(r) == query[qi] {
+		if qi < len(query) && r == rune(query[qi]) {
 			qi++
 		}
 	}
@@ -161,77 +163,6 @@ func fuzzyMatchRank(name, query string) (int, bool) {
 		return 2, true
 	}
 	return 0, false
-}
-
-func (s *session) fileCompletions(prefix string, quoted bool) []completionItem {
-	baseDir := s.opts.WorkDir
-	if baseDir == "" {
-		baseDir = "."
-	}
-	expanded := prefix
-	if prefix == "~" || strings.HasPrefix(prefix, "~/") {
-		if home, err := os.UserHomeDir(); err == nil && home != "" {
-			expanded = home + strings.TrimPrefix(prefix, "~")
-		}
-	}
-	origDirPrefix := ""
-	if idx := strings.LastIndex(prefix, "/"); idx >= 0 {
-		origDirPrefix = prefix[:idx+1]
-	}
-	dirPrefix, filePrefix := "", expanded
-	if idx := strings.LastIndex(expanded, "/"); idx >= 0 {
-		dirPrefix = expanded[:idx+1]
-		filePrefix = expanded[idx+1:]
-	}
-	fsDir := filepath.FromSlash(dirPrefix)
-	if !filepath.IsAbs(fsDir) {
-		fsDir = filepath.Join(baseDir, fsDir)
-	}
-	entries, err := os.ReadDir(fsDir)
-	if err != nil {
-		return nil
-	}
-	type ranked struct {
-		item completionItem
-		rank int
-	}
-	var matches []ranked
-	for _, e := range entries {
-		name := e.Name()
-		if strings.HasPrefix(name, ".") && !strings.HasPrefix(filePrefix, ".") {
-			continue
-		}
-		rank, ok := fuzzyMatchRank(name, filePrefix)
-		if !ok {
-			continue
-		}
-		base := "@" + origDirPrefix + name
-		if quoted {
-			base = `@"` + origDirPrefix + name
-			if e.IsDir() {
-				base += "/"
-			}
-			base += `"`
-		} else if e.IsDir() {
-			base += "/"
-		}
-		desc := "file"
-		if e.IsDir() {
-			desc = "dir"
-		}
-		matches = append(matches, ranked{item: completionItem{Value: base, Label: base, Desc: desc}, rank: rank})
-	}
-	sort.SliceStable(matches, func(i, j int) bool {
-		if matches[i].rank != matches[j].rank {
-			return matches[i].rank < matches[j].rank
-		}
-		return matches[i].item.Value < matches[j].item.Value
-	})
-	items := make([]completionItem, 0, len(matches))
-	for _, m := range matches {
-		items = append(items, m.item)
-	}
-	return items
 }
 
 // stopCompletionCycle clears any active TAB cycle state.
@@ -480,14 +411,6 @@ func (s *session) acceptCompletion(items []completionItem) bool {
 	return true
 }
 
-func displayWidthRune(r rune) int {
-	w := markdown.RuneWidth(r)
-	if w < 0 {
-		return 0
-	}
-	return w
-}
-
 // editorVisualRow is one visual (soft-wrapped) row of the editor buffer.
 // start and end are rune indices into the buffer; end excludes a hard line
 // break ('\n'), so rows of the same logical line share a boundary while rows
@@ -507,62 +430,17 @@ func editorWrapWidthFor(cols int) int {
 	return cols - 1
 }
 
-// isCJKBreakRune reports whether adjacent runes around r may be split without
-// a whitespace boundary (matching pi cjkBreakRegex).
-func isCJKBreakRune(r rune) bool {
-	return unicode.Is(unicode.Han, r) || unicode.Is(unicode.Hiragana, r) ||
-		unicode.Is(unicode.Katakana, r) || unicode.Is(unicode.Hangul, r) ||
-		unicode.Is(unicode.Bopomofo, r)
-}
-
-// wrapEditorLine splits one logical line (input[lineStart:lineEnd], without
-// '\n') into word-aware visual rows matching pi wordWrapLine: break after the
-// last whitespace run before a word, allow breaks between CJK runes, and fall
-// back to a hard break when a word is wider than width.
+// wrapEditorLine preserves every rune for cursor movement and selection.
 func wrapEditorLine(input []rune, lineStart, lineEnd, width int) []editorVisualRow {
-	line := input[lineStart:lineEnd]
-	if len(line) == 0 || VisibleWidthLine(string(line)) <= width {
+	line := string(input[lineStart:lineEnd])
+	if VisibleWidthLine(line) <= width {
 		return []editorVisualRow{{start: lineStart, end: lineEnd}}
 	}
-	rows := make([]editorVisualRow, 0, len(line)/width+2)
-	chunkStart := 0
-	currentWidth := 0
-	wrapOpp := -1
-	wrapOppWidth := 0
-	for i, r := range line {
-		rw := displayWidthRune(r)
-		isWS := unicode.IsSpace(r)
-		if currentWidth+rw > width {
-			if wrapOpp >= 0 && currentWidth-wrapOppWidth+rw <= width {
-				rows = append(rows, editorVisualRow{start: lineStart + chunkStart, end: lineStart + wrapOpp})
-				chunkStart = wrapOpp
-				currentWidth -= wrapOppWidth
-			} else if chunkStart < i {
-				rows = append(rows, editorVisualRow{start: lineStart + chunkStart, end: lineStart + i})
-				chunkStart = i
-				currentWidth = 0
-			}
-			wrapOpp = -1
-		}
-		currentWidth += rw
-		if i+1 < len(line) {
-			next := line[i+1]
-			nextWS := unicode.IsSpace(next)
-			if isWS && !nextWS {
-				if i+1 > chunkStart {
-					wrapOpp = i + 1
-					wrapOppWidth = currentWidth
-				}
-			} else if !isWS && !nextWS && (isCJKBreakRune(r) || isCJKBreakRune(next)) {
-				if i+1 > chunkStart {
-					wrapOpp = i + 1
-					wrapOppWidth = currentWidth
-				}
-			}
-		}
-	}
-	if chunkStart < len(line) || len(rows) == 0 {
-		rows = append(rows, editorVisualRow{start: lineStart + chunkStart, end: lineEnd})
+	var rows []editorVisualRow
+	for _, part := range linewrap.Split(line, width, nil) {
+		end := lineStart + utf8.RuneCountInString(part)
+		rows = append(rows, editorVisualRow{start: lineStart, end: end})
+		lineStart = end
 	}
 	return rows
 }
@@ -605,20 +483,7 @@ func editorRowMaxVisualCol(input []rune, rows []editorVisualRow, i int) int {
 
 // editorRuneIndexAtVisualCol maps a visual column to a rune offset within rs,
 // never splitting a wide rune and clamping to the end of the slice.
-func editorRuneIndexAtVisualCol(rs []rune, col int) int {
-	if col <= 0 {
-		return 0
-	}
-	w := 0
-	for i, r := range rs {
-		rw := displayWidthRune(r)
-		if w+rw > col {
-			return i
-		}
-		w += rw
-	}
-	return len(rs)
-}
+func editorRuneIndexAtVisualCol(rs []rune, col int) int { return textwidth.RuneIndex(string(rs), col) }
 
 // editorCursorLayout maps the cursor to its visual position: the visual row
 // index (0-based) and the visual column on that row. The wrap width already
@@ -795,24 +660,37 @@ func (s *session) touchScrollbar() {
 // the shortened current directory and model name, and adds optional fields
 // only when the terminal is wide enough.
 func (s *session) compactFooterLine(cols, rows int) string {
-	dir := displayHomePath(s.opts.WorkDir)
+	return footerSegmentsPlain(s.compactFooterSegments(cols, rows))
+}
+
+// compactFooterSegments builds the adaptive compact footer with semantic
+// colors. Self-describing values (path, model, mode, cost, context) are shown
+// bare; think:/sess: keep their labels.
+func (s *session) compactFooterSegments(cols, rows int) []footerSegment {
+	dir := s.footerWorkDir()
 	if strings.TrimSpace(dir) == "" {
 		dir = "."
 	}
-	model, _ := s.footerModel()
+	model, modelFG := s.footerModel()
 	if i := strings.LastIndex(model, "/"); i >= 0 && i+1 < len(model) {
 		model = model[i+1:]
 	}
 	if strings.TrimSpace(model) == "" {
 		model = "-"
 	}
-	const prefixes = 4 + 8 // "dir:" + "  model:"
+	const prefixes = 1 // separator between the path and the model
 	avail := cols - prefixes
 	if avail < 2 {
-		return markdown.Truncate("dir:"+dir, cols)
+		return []footerSegment{{markdown.Truncate(dir, cols), s.theme.Header}}
 	}
 	dw := markdown.VisibleWidth(dir)
 	mw := markdown.VisibleWidth(model)
+	// Shorten the path before dropping the context on small screens.
+	if cols < footerModeCols {
+		if remaining := avail - 1 - markdown.VisibleWidth(s.contextUsageText()); remaining >= mw+4 {
+			avail = remaining
+		}
+	}
 	dirW, modelW := dw, mw
 	if dw+mw > avail {
 		// Prefer a readable model name and shorten the path first; keep at
@@ -841,36 +719,93 @@ func (s *session) compactFooterLine(cols, rows int) string {
 	}
 	dir = shortenFooterPath(dir, dirW)
 	model = markdown.Truncate(model, modelW)
-	line := "dir:" + dir + "  model:" + model
+	segs := []footerSegment{
+		{dir, s.theme.Header},
+		{" ", s.theme.Muted}, {model, modelFG},
+	}
+	width := footerSegmentsWidth(segs)
+	add := func(minCols int, part ...footerSegment) {
+		if cols < minCols {
+			return
+		}
+		partW := footerSegmentsWidth(part)
+		if width+partW <= cols {
+			segs = append(segs, part...)
+			width += partW
+		}
+	}
 	if rows >= footerWidthTierRow {
-		extras := []struct {
-			minCols int
-			text    string
-		}{
-			{footerModeCols, "  mode:" + string(s.mode)},
-			{footerThinkCols, "  think:" + s.thinking},
-			{footerSessCols, "  sess:" + s.sessionShort()},
+		add(footerModeCols,
+			footerSegment{" ", s.theme.Muted},
+			footerSegment{footerModeShort(s.mode), s.footerModeFG()},
+		)
+		// Reserve room for the redaction marker and the unified context suffix
+		// before optional fields so the security state is not dropped by
+		// think:/sess:/cost: when it fits with the mode and context.
+		reserve := 0
+		if marker := s.redactionMarkerSegments(); len(marker) > 0 {
+			ctx := []footerSegment{{" ", s.theme.Muted}, {s.contextUsageText(), s.theme.Text}}
+			suffixW := footerSegmentsWidth(marker) + footerSegmentsWidth(ctx)
+			if width+suffixW <= cols {
+				reserve = suffixW
+			}
 		}
+		addOptional := func(minCols int, part ...footerSegment) {
+			if cols < minCols {
+				return
+			}
+			partW := footerSegmentsWidth(part)
+			if width+partW+reserve <= cols {
+				segs = append(segs, part...)
+				width += partW
+			}
+		}
+		addOptional(footerThinkCols,
+			footerSegment{" think:", s.theme.Muted},
+			footerSegment{s.thinking, s.footerThinkingFG()},
+		)
+		addOptional(footerSessCols,
+			footerSegment{" sess:", s.theme.Muted},
+			footerSegment{s.sessionShort(), s.theme.Accent},
+		)
 		if cost, ok := s.costText(); ok {
-			extras = append(extras, struct {
-				minCols int
-				text    string
-			}{footerCostCols, "  cost:" + cost})
-		}
-		for _, extra := range extras {
-			if cols < extra.minCols {
-				continue
-			}
-			if markdown.VisibleWidth(line)+markdown.VisibleWidth(extra.text) <= cols {
-				line += extra.text
-			}
+			addOptional(footerCostCols,
+				footerSegment{" ", s.theme.Muted},
+				footerSegment{cost, s.footerCostFG()},
+			)
 		}
 	}
-	// ctx: is appended last in every state (unified position, fit-or-drop).
-	if ctx := "  ctx:" + s.contextUsageText(); markdown.VisibleWidth(line)+markdown.VisibleWidth(ctx) <= cols {
-		line += ctx
+	// The redaction marker (when it fits without displacing context) and the
+	// context suffix are appended last in every state (unified position,
+	// fit-or-drop).
+	segs = s.withCompactCtx(cols, segs)
+	if footerSegmentsWidth(segs) > cols {
+		return truncateFooterSegments(segs, cols)
 	}
-	return markdown.Truncate(line, cols)
+	return segs
+}
+
+// truncateFooterSegments clips a segment list to cols visible cells, adding
+// an ellipsis when the last segment is cut.
+func truncateFooterSegments(segs []footerSegment, cols int) []footerSegment {
+	if cols <= 0 {
+		return nil
+	}
+	out := make([]footerSegment, 0, len(segs))
+	used := 0
+	for _, seg := range segs {
+		w := markdown.VisibleWidth(seg.text)
+		if used+w <= cols {
+			out = append(out, seg)
+			used += w
+			continue
+		}
+		if avail := cols - used; avail > 0 {
+			out = append(out, footerSegment{truncateWithEllipsis(seg.text, avail), seg.fg})
+		}
+		break
+	}
+	return out
 }
 
 // shortenFooterPath shortens a directory path from the left while keeping

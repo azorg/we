@@ -1,0 +1,16 @@
+name: plan-mode
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Read-only plan mode with write-tool guard, /plan command, plan_write steps and a progress widget
+  ru: Режим планирования только для чтения с защитой инструментов записи, командой /plan, шагами plan_write и виджетом прогресса
+entry: main.lua
+permissions:
+  session-state: true
+  request-append: [input]
+provides:
+  tools: [plan_write]
+  commands: [plan]
+  hooks: [tool_call_before, session_start, session_info_changed, session_shutdown, message_end]
+flags: ["--plan"]

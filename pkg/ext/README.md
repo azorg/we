@@ -13,15 +13,20 @@ import "github.com/azorg/we/pkg/ext"
 - [func ExpandPrompt](#ExpandPrompt)
 - [func ExtensionEnabled](#ExtensionEnabled)
 - [func GenerateSigningKey](#GenerateSigningKey)
+- [func HasToolFilter](#HasToolFilter)
 - [func InspectPack](#InspectPack)
 - [func Install](#Install)
 - [func InstallWithOptions](#InstallWithOptions)
 - [func IsEnabled](#IsEnabled)
 - [func Lint](#Lint)
+- [func LoggerHint](#LoggerHint)
+- [func ManifestDBMaxMB](#ManifestDBMaxMB)
 - [func ManifestPath](#ManifestPath)
 - [func ManifestProvides](#ManifestProvides)
 - [func New](#New)
 - [func ParseFrontmatter](#ParseFrontmatter)
+- [func PermissionAllowsHost](#PermissionAllowsHost)
+- [func PermissionAllowsName](#PermissionAllowsName)
 - [func PublicKeyFingerprint](#PublicKeyFingerprint)
 - [func ResolveSkillFile](#ResolveSkillFile)
 - [func Runtimes](#Runtimes)
@@ -31,6 +36,7 @@ import "github.com/azorg/we/pkg/ext"
 - [func Uninstall](#Uninstall)
 - [func ValidateName](#ValidateName)
 - [func ValidateSkill](#ValidateSkill)
+- [type DBHandle](#DBHandle)
 - [type Diagnostic](#Diagnostic)
   - [func Validate](#Validate)
 - [type ExtensionState](#ExtensionState)
@@ -44,10 +50,12 @@ import "github.com/azorg/we/pkg/ext"
   - [func StartLua](#StartLua)
   - [func (*LuaRuntime) Close](#LuaRuntime.Close)
   - [func (*LuaRuntime) Event](#LuaRuntime.Event)
+  - [func (*LuaRuntime) FilterToolCall](#LuaRuntime.FilterToolCall)
   - [func (*LuaRuntime) Invoke](#LuaRuntime.Invoke)
   - [func (*LuaRuntime) Logs](#LuaRuntime.Logs)
   - [func (*LuaRuntime) Register](#LuaRuntime.Register)
   - [func (*LuaRuntime) Reload](#LuaRuntime.Reload)
+  - [func (*LuaRuntime) RequestAppend](#LuaRuntime.RequestAppend)
   - [func (*LuaRuntime) Shutdown](#LuaRuntime.Shutdown)
 - [type Manifest](#Manifest)
   - [func LoadManifest](#LoadManifest)
@@ -71,10 +79,17 @@ import "github.com/azorg/we/pkg/ext"
   - [func (*RuntimeClient) Shutdown](#RuntimeClient.Shutdown)
 - [type RuntimeUnavailableError](#RuntimeUnavailableError)
   - [func (*RuntimeUnavailableError) Error](#RuntimeUnavailableError.Error)
+- [type SettingSchema](#SettingSchema)
+  - [func (SettingSchema) Parse](#SettingSchema.Parse)
+- [type Settings](#Settings)
+  - [func NewSettings](#NewSettings)
+  - [func (*Settings) Get](#Settings.Get)
+  - [func (*Settings) Set](#Settings.Set)
 - [type Skill](#Skill)
   - [func LoadSkillPaths](#LoadSkillPaths)
   - [func LoadSkills](#LoadSkills)
 - [type UI](#UI)
+- [type WSConn](#WSConn)
 
 <a name="constants"></a>
 ## Constants
@@ -82,6 +97,12 @@ import "github.com/azorg/we/pkg/ext"
 <a name="DefaultTimeout"></a>
 <a name="DefaultMaxScriptBytes"></a>
 <a name="DefaultMaxResultBytes"></a>
+<a name="DefaultMaxLogMessageBytes"></a>
+<a name="DefaultMaxLogFields"></a>
+<a name="DefaultMaxLogFieldKeyBytes"></a>
+<a name="DefaultMaxLogFieldValueBytes"></a>
+<a name="DefaultSessionStateKeyBytes"></a>
+<a name="DefaultSessionStateValueBytes"></a>
 <a name="DefaultMaxLogs"></a>
 <a name="DefaultProcessTimeout"></a>
 <a name="DefaultCloseTimeout"></a>
@@ -95,12 +116,24 @@ Default extension runtime and manifest values.
 
 ```go
 const (
+	// luaPipeGrace bounds waits for inherited output descriptors.
+	luaPipeGrace = 250 * time.Millisecond
 	// DefaultTimeout bounds each Lua call.
 	DefaultTimeout = 5 * time.Second
 	// DefaultMaxScriptBytes limits Lua/process entry script size.
 	DefaultMaxScriptBytes = 1 << 20
 	// DefaultMaxResultBytes limits values returned by extensions.
 	DefaultMaxResultBytes = 1 << 20
+	// DefaultMaxLogMessageBytes, DefaultMaxLogFields and the field bounds limit
+	// records sent through we.logger.
+	DefaultMaxLogMessageBytes    = 4096
+	DefaultMaxLogFields          = 32
+	DefaultMaxLogFieldKeyBytes   = 64
+	DefaultMaxLogFieldValueBytes = 1024
+	// DefaultSessionStateKeyBytes and DefaultSessionStateValueBytes bound
+	// branch-aware session state entries.
+	DefaultSessionStateKeyBytes   = 128
+	DefaultSessionStateValueBytes = 64 << 10
 	// DefaultMaxLogs caps retained extension log lines.
 	DefaultMaxLogs = 200
 	// DefaultProcessTimeout bounds each process-runtime RPC call.
@@ -121,11 +154,29 @@ const (
 )
 ```
 
+<a name="ManifestDBMaxMBDefault"></a>
+ManifestDBMaxMBDefault is the default per-extension SQLite quota in MiB.
+
+```go
+const ManifestDBMaxMBDefault = 32
+```
+
+<a name="ManifestDBMaxMBMax"></a>
+ManifestDBMaxMBMax is the maximum allowed per-extension SQLite quota.
+
+```go
+const ManifestDBMaxMBMax = 256
+```
+
 <a name="ManifestFileName"></a>
 Immutable extension contract, filesystem and sandbox constants.
 
 ```go
 const (
+	// maxSettingInteger is the largest safe integer in Lua's float64 representation.
+	maxSettingInteger = 1<<53 - 1
+	// volumeMigrated prevents a reset from resurrecting legacy beep state.
+	volumeMigrated = "_volume_migrated"
 	// ManifestFileName is the default extension manifest filename.
 	ManifestFileName = "manifest.yaml"
 	// manifestAltYAMLFile and manifestJSONFile are alternate manifest names.
@@ -156,8 +207,15 @@ const (
 )
 ```
 
+<a name="ToolFilterHook"></a>
+ToolFilterHook is reserved for synchronous authorization, not event delivery.
+
+```go
+const ToolFilterHook = "tool_call_before"
+```
+
 <a name="DescriptionText"></a>
-## func [DescriptionText](<ext.go#L59-L77>)
+## func [DescriptionText](<ext.go#L69-L87>)
 
 DescriptionText returns a readable description (string or {ru,en}).
 
@@ -166,7 +224,7 @@ func DescriptionText(d any) string
 ```
 
 <a name="ExpandPrompt"></a>
-## func [ExpandPrompt](<skills.go#L349-L356>)
+## func [ExpandPrompt](<skills.go#L354-L361>)
 
 ExpandPrompt substitutes $ARGUMENTS and $1..$N placeholders.
 
@@ -175,7 +233,7 @@ func ExpandPrompt(content, args string) string
 ```
 
 <a name="ExtensionEnabled"></a>
-## func [ExtensionEnabled](<state.go#L152-L171>)
+## func [ExtensionEnabled](<state.go#L153-L172>)
 
 ExtensionEnabled reports the effective enabled state for name with
 config-level enabled/disabled lists merged over persisted state: an entry
@@ -187,7 +245,7 @@ func ExtensionEnabled(dir, name string, enabled, disabled []string) bool
 ```
 
 <a name="GenerateSigningKey"></a>
-## func [GenerateSigningKey](<pack.go#L43-L59>)
+## func [GenerateSigningKey](<pack.go#L41-L57>)
 
 GenerateSigningKey creates an Ed25519 private/public key pair in PEM form
 and returns the SHA-256 fingerprint of the public key.
@@ -196,8 +254,17 @@ and returns the SHA-256 fingerprint of the public key.
 func GenerateSigningKey() (privPEM, pubPEM []byte, fingerprint string, err error)
 ```
 
+<a name="HasToolFilter"></a>
+## func [HasToolFilter](<lua.go#L194-L204>)
+
+HasToolFilter reports explicit manifest opt-in, independent of register().
+
+```go
+func HasToolFilter(m Manifest) bool
+```
+
 <a name="InspectPack"></a>
-## func [InspectPack](<pack.go#L438-L444>)
+## func [InspectPack](<pack.go#L433-L439>)
 
 InspectPack verifies pack checksums/signature, parses the manifest, and
 reports the review hash and signature trust status without extracting.
@@ -207,7 +274,7 @@ func InspectPack(packPath, trustedKeysDir string) (Manifest, PackMeta, error)
 ```
 
 <a name="Install"></a>
-## func [Install](<pack.go#L516-L519>)
+## func [Install](<pack.go#L513-L516>)
 
 Install verifies and extracts a .we-pack into destRoot/<name> without
 executing its contents. Existing destination requires overwrite=true.
@@ -217,7 +284,7 @@ func Install(packPath, destRoot string, overwrite bool) (Info, Manifest, error)
 ```
 
 <a name="InstallWithOptions"></a>
-## func [InstallWithOptions](<pack.go#L454-L512>)
+## func [InstallWithOptions](<pack.go#L449-L509>)
 
 InstallWithOptions verifies, extracts and installs a .we-pack without
 executing its contents.
@@ -227,7 +294,7 @@ func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, M
 ```
 
 <a name="IsEnabled"></a>
-## func [IsEnabled](<state.go#L136-L146>)
+## func [IsEnabled](<state.go#L137-L147>)
 
 IsEnabled reports whether name is enabled (unset defaults to true).
 
@@ -236,7 +303,7 @@ func IsEnabled(dir, name string) bool
 ```
 
 <a name="Lint"></a>
-## func [Lint](<ext.go#L204-L223>)
+## func [Lint](<ext.go#L320-L339>)
 
 Lint validates the manifest and entry file in dir.
 
@@ -244,8 +311,27 @@ Lint validates the manifest and entry file in dir.
 func Lint(dir string) (Manifest, []Diagnostic, error)
 ```
 
+<a name="LoggerHint"></a>
+## func [LoggerHint](<interface.go#L61-L68>)
+
+LoggerHint returns validated manifest logger hints (level, format).
+
+```go
+func LoggerHint(m Manifest) (level, format string)
+```
+
+<a name="ManifestDBMaxMB"></a>
+## func [ManifestDBMaxMB](<db.go#L50-L86>)
+
+ManifestDBMaxMB parses permissions.limits.db-max-mb. The boolean result is
+false for an invalid value; an absent field returns the default and true.
+
+```go
+func ManifestDBMaxMB(m Manifest) (int, bool)
+```
+
 <a name="ManifestPath"></a>
-## func [ManifestPath](<ext.go#L29-L37>)
+## func [ManifestPath](<ext.go#L30-L38>)
 
 ManifestPath returns the manifest path in dir (YAML default, JSON second).
 
@@ -264,7 +350,7 @@ func ManifestProvides(m Manifest, key string) []any
 ```
 
 <a name="New"></a>
-## func [New](<ext.go#L226-L409>)
+## func [New](<ext.go#L342-L595>)
 
 New scaffolds a new extension directory with manifest, entry and README.
 
@@ -282,8 +368,26 @@ markdown content and returns simple key:value fields.
 func ParseFrontmatter(text string) (map[string]string, string, error)
 ```
 
+<a name="PermissionAllowsHost"></a>
+## func [PermissionAllowsHost](<lua.go#L1866-L1868>)
+
+PermissionAllowsHost reports whether permissions.net allows host.
+
+```go
+func PermissionAllowsHost(perms map[string]any, host string) bool
+```
+
+<a name="PermissionAllowsName"></a>
+## func [PermissionAllowsName](<lua.go#L1861-L1863>)
+
+PermissionAllowsName reports whether a manifest permission list allows name.
+
+```go
+func PermissionAllowsName(perms map[string]any, kind, name string) bool
+```
+
 <a name="PublicKeyFingerprint"></a>
-## func [PublicKeyFingerprint](<pack.go#L62-L65>)
+## func [PublicKeyFingerprint](<pack.go#L60-L63>)
 
 PublicKeyFingerprint returns the SHA-256 hex fingerprint of an Ed25519 key.
 
@@ -292,7 +396,7 @@ func PublicKeyFingerprint(pub ed25519.PublicKey) string
 ```
 
 <a name="ResolveSkillFile"></a>
-## func [ResolveSkillFile](<skills.go#L296-L301>)
+## func [ResolveSkillFile](<skills.go#L300-L305>)
 
 ResolveSkillFile returns the SKILL.md file for a skill directory or the
 given file path unchanged.
@@ -302,7 +406,7 @@ func ResolveSkillFile(path string) string
 ```
 
 <a name="Runtimes"></a>
-## func [Runtimes](<ext.go#L24-L26>)
+## func [Runtimes](<ext.go#L25-L27>)
 
 Runtimes lists supported extension runtimes.
 
@@ -311,7 +415,7 @@ func Runtimes() []string
 ```
 
 <a name="SaveState"></a>
-## func [SaveState](<state.go#L77-L111>)
+## func [SaveState](<state.go#L78-L112>)
 
 SaveState writes extension state atomically with 0600 permissions.
 
@@ -320,7 +424,7 @@ func SaveState(dir string, st ExtensionState) error
 ```
 
 <a name="SetEnabled"></a>
-## func [SetEnabled](<state.go#L122-L133>)
+## func [SetEnabled](<state.go#L123-L134>)
 
 SetEnabled persists the enabled flag for name.
 
@@ -339,7 +443,7 @@ func StatePath(dir string) string
 ```
 
 <a name="Uninstall"></a>
-## func [Uninstall](<state.go#L175-L212>)
+## func [Uninstall](<state.go#L176-L213>)
 
 Uninstall removes an installed extension directory under root after
 validating its name and manifest. It refuses symlinks and paths outside root.
@@ -349,7 +453,7 @@ func Uninstall(root, name string) error
 ```
 
 <a name="ValidateName"></a>
-## func [ValidateName](<state.go#L114-L119>)
+## func [ValidateName](<state.go#L115-L120>)
 
 ValidateName checks an extension identifier against the manifest rules.
 
@@ -358,7 +462,7 @@ func ValidateName(name string) error
 ```
 
 <a name="ValidateSkill"></a>
-## func [ValidateSkill](<skills.go#L306-L346>)
+## func [ValidateSkill](<skills.go#L310-L351>)
 
 ValidateSkill validates one SKILL.md file or skill directory: YAML
 frontmatter with a valid name and description plus a non-empty Markdown
@@ -368,8 +472,46 @@ body. It returns the parsed skill even when diagnostics are present.
 func ValidateSkill(path string) (Skill, []Diagnostic, error)
 ```
 
+<a name="DBHandle"></a>
+## type [DBHandle](<db.go#L14-L40>)
+
+DBHandle is one isolated SQLite handle exposed to a Lua extension through
+we.db.open. The host implements SQL isolation, permissions, quotas,
+transactions and statement limits; the Lua runtime only validates and
+converts values.
+
+```go
+type DBHandle interface {
+	// Exec runs one statement that returns no rows and reports changes and
+	// the last inserted row id.
+	Exec(ctx context.Context, query string, args []any) (changes int64, lastInsertID int64, err error)
+
+	// Query runs one SELECT-like statement and returns up to maxRows rows as
+	// column-name/value maps.
+	Query(ctx context.Context, query string, args []any, maxRows int) ([]map[string]any, error)
+
+	// Begin starts an immediate transaction on the handle.
+	Begin(ctx context.Context) error
+
+	// Commit commits the active transaction.
+	Commit(ctx context.Context) error
+
+	// Rollback rolls back the active transaction.
+	Rollback(ctx context.Context) error
+
+	// UserVersion returns PRAGMA user_version for migrations.
+	UserVersion(ctx context.Context) (int64, error)
+
+	// SetUserVersion sets PRAGMA user_version to a non-negative 31-bit value.
+	SetUserVersion(ctx context.Context, version int64) error
+
+	// Close closes the connection; further calls return an error.
+	Close() error
+}
+```
+
 <a name="Diagnostic"></a>
-## type [Diagnostic](<interface.go#L36-L39>)
+## type [Diagnostic](<interface.go#L44-L47>)
 
 Diagnostic is one lint/validation message.
 
@@ -381,7 +523,7 @@ type Diagnostic struct {
 ```
 
 <a name="Validate"></a>
-### func [Validate](<ext.go#L80-L114>)
+### func [Validate](<ext.go#L90-L230>)
 
 Validate checks manifest fields and permission safety (deny-by-default).
 
@@ -402,7 +544,7 @@ type ExtensionState struct {
 ```
 
 <a name="LoadState"></a>
-### func [LoadState](<state.go#L48-L74>)
+### func [LoadState](<state.go#L48-L75>)
 
 LoadState reads extension state (missing file => empty/default states).
 
@@ -411,7 +553,7 @@ func LoadState(dir string) (ExtensionState, error)
 ```
 
 <a name="Info"></a>
-## type [Info](<interface.go#L42-L50>)
+## type [Info](<interface.go#L50-L58>)
 
 Info describes a discovered extension.
 
@@ -428,7 +570,7 @@ type Info struct {
 ```
 
 <a name="List"></a>
-### func [List](<ext.go#L412-L455>)
+### func [List](<ext.go#L598-L641>)
 
 List discovers extensions in roots (directories containing manifest.yaml/json).
 
@@ -437,7 +579,7 @@ func List(roots ...string) []Info
 ```
 
 <a name="InstallOptions"></a>
-## type [InstallOptions](<pack.go#L447-L450>)
+## type [InstallOptions](<pack.go#L442-L445>)
 
 InstallOptions controls pack installation.
 
@@ -449,7 +591,7 @@ type InstallOptions struct {
 ```
 
 <a name="LuaCapabilities"></a>
-## type [LuaCapabilities](<lua.go#L50-L78>)
+## type [LuaCapabilities](<lua.go#L54-L140>)
 
 LuaCapabilities is the host-side capability contract exposed to Lua
 extensions (SPEC-D 5.2). All calls are checked against manifest permissions
@@ -469,8 +611,27 @@ type LuaCapabilities struct {
 	// NetRequest performs one HTTP request to a domain allowed by permissions.net.
 	NetRequest func(ctx context.Context, method, url string, opts map[string]any) (any, error)
 
+	// NetRequestUnlisted asks the host to confirm a host not listed in
+	// permissions.net when permissions.net-ask is enabled.
+	NetRequestUnlisted func(ctx context.Context, method, url string, opts map[string]any) (any, error)
+
 	// ModelComplete runs one LLM completion when permissions.model is granted.
 	ModelComplete func(ctx context.Context, messages []any, opts map[string]any) (any, error)
+
+	// ModelList returns configured model metadata (non-secret fields).
+	ModelList func() (any, error)
+
+	// ModelCurrent returns the active model reference.
+	ModelCurrent func() (string, error)
+
+	// ModelSelect switches the active model in the interactive host.
+	ModelSelect func(ref string) error
+
+	// DBOpen opens one isolated SQLite database when permissions.db is granted.
+	DBOpen func(ctx context.Context, name string) (DBHandle, error)
+
+	// DBList returns sorted names of the extension SQLite databases.
+	DBList func(ctx context.Context) ([]string, error)
 
 	// AgentSpawn starts a subagent when permissions.agent allows the role.
 	AgentSpawn func(ctx context.Context, role, prompt string, opts map[string]any) (any, error)
@@ -478,9 +639,48 @@ type LuaCapabilities struct {
 	// SessionMessages returns the current session messages read-only.
 	SessionMessages func() (any, error)
 
-	// StorageGet/StorageSet persist per-extension storage values.
-	StorageGet func(key string) (any, bool, error)
-	StorageSet func(key string, value any) error
+	// SessionStateGet/Set/Delete/List access branch-aware session state.
+	SessionStateGet    func(key string) (any, bool, error)
+	SessionStateSet    func(key string, value any) error
+	SessionStateDelete func(key string) (bool, error)
+	SessionStateList   func() ([]string, error)
+
+	// Context returns the active session ID and workdir for ctx fields.
+	Context func() (sessionID, workdir string)
+
+	// WSDial dials one WebSocket URL allowed by permissions.net (or
+	// permissions.net-ask via WSDialUnlisted).
+	WSDial         func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
+	WSDialUnlisted func(ctx context.Context, rawURL string, opts map[string]any) (WSConn, error)
+
+	// OAuthPostForm posts one application/x-www-form-urlencoded OAuth request
+	// and returns the parsed JSON object (or {"error": code}).
+	OAuthPostForm func(ctx context.Context, endpoint string, form map[string]string) (map[string]any, error)
+
+	// OAuthAuthorizeStart/Poll/Cancel run the non-blocking browser PKCE flow.
+	OAuthAuthorizeStart  func(ctx context.Context, opts map[string]any) (map[string]any, error)
+	OAuthAuthorizePoll   func(ctx context.Context, handle string) (map[string]any, error)
+	OAuthAuthorizeCancel func(handle string) error
+
+	// ProviderRegister/ProviderRemove manage dynamic providers at runtime.
+	ProviderRegister func(spec map[string]any) error
+	ProviderRemove   func(name string) error
+
+	// AuthSet/AuthStatus/AuthDelete manage stored credentials without
+	// returning secret values.
+	AuthSet    func(provider, typ, secret string) error
+	AuthStatus func(provider string) (map[string]any, error)
+	AuthDelete func(provider string) error
+
+	// StorageGet/StorageSet/StorageDelete/StorageList persist per-extension
+	// storage values. List returns keys matching prefix, sorted.
+	StorageGet    func(key string) (any, bool, error)
+	StorageSet    func(key string, value any) error
+	StorageDelete func(key string) (bool, error)
+	StorageList   func(prefix string) ([]string, error)
+
+	// Log accepts one validated structured extension log record.
+	Log func(level, message string, fields map[string]any) error
 
 	// EmitEvent emits an internal extension event.
 	EmitEvent func(name string, payload any) error
@@ -488,7 +688,7 @@ type LuaCapabilities struct {
 ```
 
 <a name="LuaOptions"></a>
-## type [LuaOptions](<lua.go#L22-L45>)
+## type [LuaOptions](<lua.go#L23-L49>)
 
 LuaOptions configures the in-process Lua runtime limits.
 
@@ -509,6 +709,9 @@ type LuaOptions struct {
 	// WorkDir is the workspace root used by capability APIs (fs/exec).
 	WorkDir string
 
+	// SettingsDir is set only for verified user installations; empty means temporary.
+	SettingsDir string
+
 	// UI receives optional TUI/CLI UI API calls from the extension.
 	UI UI
 
@@ -520,19 +723,27 @@ type LuaOptions struct {
 ```
 
 <a name="LuaRuntime"></a>
-## type [LuaRuntime](<lua.go#L97-L119>)
+## type [LuaRuntime](<lua.go#L159-L191>)
 
 LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
 deny-by-default environment (no os/io/package/dofile/loadfile).
 
 ```go
 type LuaRuntime struct {
-	dir  string
-	opts LuaOptions
-	man  Manifest
-	mu   sync.Mutex
-	L    *lua.LState
-	logs []string
+	settings    *Settings
+	dir         string
+	opts        LuaOptions
+	man         Manifest
+	mu          sync.Mutex
+	L           *lua.LState
+	ctxTable    *lua.LTable
+	logs        []string
+	httpMu      sync.Mutex
+	httpServers map[*luaHTTPServer]struct{}
+	wsMu        sync.Mutex
+	wsClients   map[*luaWSSession]struct{}
+	requestID   string
+	route       string
 
 	// Registrations collected through global register* helpers and storage
 	// keeps per-runtime values when no host storage callbacks are configured.
@@ -548,11 +759,13 @@ type LuaRuntime struct {
 	rendererHandlers    map[string]lua.LValue
 	eventHandlers       map[string][]lua.LValue
 	storage             map[string]any
+	dbHandles           map[string]DBHandle
+	dbTables            map[string]*lua.LTable
 }
 ```
 
 <a name="StartLua"></a>
-### func [StartLua](<lua.go#L122-L170>)
+### func [StartLua](<lua.go#L356-L415>)
 
 StartLua launches a Lua extension from its manifest entry.
 
@@ -561,7 +774,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L1591-L1598>)
+### func (*LuaRuntime) [Close](<lua.go#L2337-L2351>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -570,7 +783,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L1533-L1554>)
+### func (*LuaRuntime) [Event](<lua.go#L2274-L2296>)
 
 Event invokes registered event handlers and event(name, payload) if present.
 Handler errors are collected without preventing remaining handlers from running.
@@ -579,8 +792,18 @@ Handler errors are collected without preventing remaining handlers from running.
 func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
 ```
 
+<a name="LuaRuntime.FilterToolCall"></a>
+### func (*LuaRuntime) [FilterToolCall](<lua.go#L208-L246>)
+
+FilterToolCall runs the decision function under the VM lock. An empty
+action means failure; VM diagnostics never become tool results.
+
+```go
+func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource string) string
+```
+
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L1471-L1529>)
+### func (*LuaRuntime) [Invoke](<lua.go#L2211-L2270>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -589,7 +812,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L1568-L1572>)
+### func (*LuaRuntime) [Logs](<lua.go#L2312-L2316>)
 
 Logs returns retained extension log lines.
 
@@ -598,7 +821,7 @@ func (r *LuaRuntime) Logs() []string
 ```
 
 <a name="LuaRuntime.Register"></a>
-### func (*LuaRuntime) [Register](<lua.go#L1431-L1468>)
+### func (*LuaRuntime) [Register](<lua.go#L2171-L2208>)
 
 Register calls the script's register() function if present and merges
 registrations collected via global register* helpers.
@@ -608,7 +831,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L1557-L1565>)
+### func (*LuaRuntime) [Reload](<lua.go#L2299-L2309>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -616,8 +839,18 @@ Reload re-initializes the Lua state and re-runs the entry script.
 func (r *LuaRuntime) Reload(ctx context.Context) error
 ```
 
+<a name="LuaRuntime.RequestAppend"></a>
+### func (*LuaRuntime) [RequestAppend](<lua.go#L276-L314>)
+
+RequestAppend evaluates a permitted stage against an isolated metadata table.
+The host never interprets a result as a message, command or tool descriptor.
+
+```go
+func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[string]any) (string, error)
+```
+
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L1575-L1588>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L2319-L2334>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 
@@ -626,7 +859,7 @@ func (r *LuaRuntime) Shutdown(ctx context.Context) error
 ```
 
 <a name="Manifest"></a>
-## type [Manifest](<interface.go#L6-L33>)
+## type [Manifest](<interface.go#L8-L41>)
 
 Manifest is the extension manifest (manifest.yaml|json).
 
@@ -650,6 +883,12 @@ type Manifest struct {
 	// Entry is the entry file relative to the extension directory.
 	Entry string `yaml:"entry,omitempty" json:"entry,omitempty"`
 
+	// Config defines typed extension settings, not host configuration.
+	Config SettingSchema `yaml:"config,omitempty" json:"config,omitempty"`
+
+	// Logger holds optional manifest logger hints (level, format); user settings win.
+	Logger map[string]any `yaml:"logger,omitempty" json:"logger,omitempty"`
+
 	// Permissions lists explicit capabilities (default deny).
 	Permissions map[string]any `yaml:"permissions,omitempty" json:"permissions,omitempty"`
 
@@ -662,7 +901,7 @@ type Manifest struct {
 ```
 
 <a name="LoadManifest"></a>
-### func [LoadManifest](<ext.go#L40-L56>)
+### func [LoadManifest](<ext.go#L41-L49>)
 
 LoadManifest reads a manifest.yaml|json file.
 
@@ -671,7 +910,7 @@ func LoadManifest(path string) (Manifest, error)
 ```
 
 <a name="Pack"></a>
-### func [Pack](<pack.go#L267-L269>)
+### func [Pack](<pack.go#L270-L272>)
 
 Pack writes a .we-pack (tar.gz) with manifest, files and MANIFEST.sha256.
 
@@ -680,7 +919,7 @@ func Pack(dir, outPath string) (string, Manifest, error)
 ```
 
 <a name="PackSigned"></a>
-### func [PackSigned](<pack.go#L273-L275>)
+### func [PackSigned](<pack.go#L276-L278>)
 
 PackSigned writes a .we-pack and adds MANIFEST.sig signed by the Ed25519
 private key in keyPath.
@@ -690,7 +929,7 @@ func PackSigned(dir, outPath, keyPath string) (string, Manifest, error)
 ```
 
 <a name="PackMeta"></a>
-## type [PackMeta](<pack.go#L28-L33>)
+## type [PackMeta](<pack.go#L26-L31>)
 
 PackMeta describes the review hash and signature of a .we-pack.
 
@@ -717,7 +956,7 @@ type Prompt struct {
 ```
 
 <a name="LoadPromptPaths"></a>
-### func [LoadPromptPaths](<skills.go#L252-L292>)
+### func [LoadPromptPaths](<skills.go#L256-L296>)
 
 LoadPromptPaths loads explicit prompt template files or directories
 (--prompt-template). Directories contribute their direct markdown files.
@@ -727,7 +966,7 @@ func LoadPromptPaths(paths ...string) []Prompt
 ```
 
 <a name="LoadPrompts"></a>
-### func [LoadPrompts](<skills.go#L115-L153>)
+### func [LoadPrompts](<skills.go#L116-L155>)
 
 LoadPrompts discovers markdown prompt templates under roots/*.md.
 
@@ -792,7 +1031,7 @@ type RuntimeClient struct {
 ```
 
 <a name="StartRuntime"></a>
-### func [StartRuntime](<runtime.go#L118-L197>)
+### func [StartRuntime](<runtime.go#L118-L198>)
 
 StartRuntime validates and launches a Go or Python process extension.
 
@@ -807,7 +1046,7 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error)
 ```
 
 <a name="RuntimeClient.Close"></a>
-### func (*RuntimeClient) [Close](<runtime.go#L328-L347>)
+### func (*RuntimeClient) [Close](<runtime.go#L332-L351>)
 
 Close terminates the extension process and closes pipes.
 
@@ -816,7 +1055,7 @@ func (c *RuntimeClient) Close() error
 ```
 
 <a name="RuntimeClient.Event"></a>
-### func (*RuntimeClient) [Event](<runtime.go#L837-L855>)
+### func (*RuntimeClient) [Event](<runtime.go#L841-L859>)
 
 Event sends a lifecycle notification event to the extension.
 
@@ -825,7 +1064,7 @@ func (c *RuntimeClient) Event(ctx context.Context, name string, payload any) err
 ```
 
 <a name="RuntimeClient.File"></a>
-### func (*RuntimeClient) [File](<runtime.go#L325>)
+### func (*RuntimeClient) [File](<runtime.go#L329>)
 
 File returns the extension directory associated with the client.
 
@@ -834,7 +1073,7 @@ func (c *RuntimeClient) File() string
 ```
 
 <a name="RuntimeClient.Initialize"></a>
-### func (*RuntimeClient) [Initialize](<runtime.go#L780-L790>)
+### func (*RuntimeClient) [Initialize](<runtime.go#L784-L794>)
 
 Initialize performs the initialize handshake with manifest and permissions.
 
@@ -843,7 +1082,7 @@ func (c *RuntimeClient) Initialize(ctx context.Context) (map[string]any, error)
 ```
 
 <a name="RuntimeClient.Invoke"></a>
-### func (*RuntimeClient) [Invoke](<runtime.go#L822-L834>)
+### func (*RuntimeClient) [Invoke](<runtime.go#L826-L838>)
 
 Invoke calls one registered tool/command by name with arguments.
 
@@ -852,7 +1091,7 @@ func (c *RuntimeClient) Invoke(ctx context.Context, name string, args map[string
 ```
 
 <a name="RuntimeClient.Register"></a>
-### func (*RuntimeClient) [Register](<runtime.go#L805-L819>)
+### func (*RuntimeClient) [Register](<runtime.go#L809-L823>)
 
 Register calls register and returns advertised tools/commands/hooks plus
 manifest declares (provided tools/commands/hooks/providers/renderers).
@@ -881,7 +1120,7 @@ func (c *RuntimeClient) SetUI(ui UI)
 ```
 
 <a name="RuntimeClient.Shutdown"></a>
-### func (*RuntimeClient) [Shutdown](<runtime.go#L858-L865>)
+### func (*RuntimeClient) [Shutdown](<runtime.go#L862-L869>)
 
 Shutdown calls shutdown, closes the process, and waits for exit.
 
@@ -908,6 +1147,65 @@ type RuntimeUnavailableError struct {
 func (e *RuntimeUnavailableError) Error() string
 ```
 
+<a name="SettingSchema"></a>
+## type [SettingSchema](<settings.go#L20>)
+
+SettingSchema describes a flat set of scalar extension options.
+
+```go
+type SettingSchema map[string]map[string]any
+```
+
+<a name="SettingSchema.Parse"></a>
+### func (SettingSchema) [Parse](<settings.go#L159-L174>)
+
+Parse converts a command argument without coercing strings or booleans.
+
+```go
+func (schema SettingSchema) Parse(key, text string) (any, error)
+```
+
+<a name="Settings"></a>
+## type [Settings](<settings_store.go#L21-L26>)
+
+Settings owns a validated schema and its overrides, never the host configuration.
+
+```go
+type Settings struct {
+	mu        sync.Mutex
+	dir, name string
+	schema    SettingSchema
+	memory    map[string]any
+}
+```
+
+<a name="NewSettings"></a>
+### func [NewSettings](<settings_store.go#L29-L37>)
+
+NewSettings uses in-memory overrides when agentDir is empty.
+
+```go
+func NewSettings(agentDir string, m Manifest) (*Settings, error)
+```
+
+<a name="Settings.Get"></a>
+### func (*Settings) [Get](<settings_store.go#L124-L172>)
+
+Get returns a scalar and its source: user, temporary, legacy or default.
+
+```go
+func (s *Settings) Get(key string) (any, string, error)
+```
+
+<a name="Settings.Set"></a>
+### func (*Settings) [Set](<settings_store.go#L175-L249>)
+
+Set validates the value before writing. A nil value resets the override.
+
+```go
+func (s *Settings) Set(key string, value any) error
+```
+
 <a name="Skill"></a>
 ## type [Skill](<skills.go#L14-L22>)
 
@@ -926,7 +1224,7 @@ type Skill struct {
 ```
 
 <a name="LoadSkillPaths"></a>
-### func [LoadSkillPaths](<skills.go#L181-L230>)
+### func [LoadSkillPaths](<skills.go#L184-L233>)
 
 LoadSkillPaths loads explicit skill files or directories (--skill).
 A path may be a markdown skill file, a directory containing SKILL.md, or a
@@ -937,7 +1235,7 @@ func LoadSkillPaths(paths ...string) []Skill
 ```
 
 <a name="LoadSkills"></a>
-### func [LoadSkills](<skills.go#L73-L112>)
+### func [LoadSkills](<skills.go#L73-L113>)
 
 LoadSkills discovers SKILL.md files under roots/<name>/SKILL.md and
 root/<name>.md? (skills are directories with SKILL.md). Sorted by name.
@@ -947,7 +1245,7 @@ func LoadSkills(roots ...string) []Skill
 ```
 
 <a name="UI"></a>
-## type [UI](<lua.go#L81-L93>)
+## type [UI](<lua.go#L143-L155>)
 
 UI is the optional UI capability contract exposed to extensions.
 
@@ -964,6 +1262,32 @@ type UI interface {
 	Select(ctx context.Context, title string, options []string) (string, error)
 	Confirm(ctx context.Context, title string) (bool, error)
 	Input(ctx context.Context, title, defaultValue string) (string, error)
+}
+```
+
+<a name="WSConn"></a>
+## type [WSConn](<lua_ws.go#L21-L36>)
+
+WSConn is one open WebSocket connection exposed to Lua client/server
+wrappers. Implementations are provided by the host for we.ws.connect and by
+the built-in HTTP server for ws routes.
+
+```go
+type WSConn interface {
+	// Read returns the next message, text=true for UTF-8 text frames.
+	Read(ctx context.Context) (text bool, data []byte, err error)
+
+	// Write sends one text or binary message.
+	Write(ctx context.Context, text bool, data []byte) error
+
+	// Close sends a close frame with code and reason and waits briefly.
+	Close(code int, reason string) error
+
+	// CloseNow closes the transport immediately without a close handshake.
+	CloseNow() error
+
+	// Subprotocol returns the negotiated subprotocol (empty when none).
+	Subprotocol() string
 }
 ```
 

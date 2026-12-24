@@ -351,17 +351,34 @@ type RedactionConfig struct {
 	// Markers configures explicit inline masking markers.
 	Markers *RedactionMarkersConfig `yaml:"markers,omitempty" json:"markers,omitempty"`
 
-	// Style selects replacement style: placeholder (default) or surrogate.
+	// Style selects replacement style: surrogate (default) or placeholder
+	// (emergency fallback).
 	Style string `yaml:"style,omitempty" json:"style,omitempty"`
+
+	// SurrogateGuard selects handling of surrogate-shaped values missing from
+	// the vault: auto (default), off, warn or reject.
+	SurrogateGuard string `yaml:"surrogate-guard,omitempty" json:"surrogate-guard,omitempty"`
+
+	// Libraries lists external redaction template library files (YAML primary,
+	// JSON reserved, TXT) merged over the embedded library.
+	Libraries []string `yaml:"libraries,omitempty" json:"libraries,omitempty"`
+
+	// Dictionaries maps dictionary names to word lists used by template
+	// dictionary rules; no word lists are built in.
+	Dictionaries map[string][]string `yaml:"dictionaries,omitempty" json:"dictionaries,omitempty"`
 }
 
-// RedactionMarkersConfig configures explicit inline masking markers.
+// RedactionMarkersConfig configures explicit inline masking markers and the
+// inverse #as-is[...] exemption marker.
 type RedactionMarkersConfig struct {
-	// Enabled toggles inline markers (default true).
+	// Enabled toggles inline markers and #as-is[...] exemptions (default true).
 	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
 
 	// Prefix is the opening marker sequence including opening bracket (default "#hide[").
 	Prefix string `yaml:"prefix,omitempty" json:"prefix,omitempty"`
+
+	// AsIsPrefix is the opening exemption marker sequence including opening bracket (default "#as-is[").
+	AsIsPrefix string `yaml:"as-is-prefix,omitempty" json:"as-is-prefix,omitempty"`
 
 	// Close is the closing bracket sequence (default "]").
 	Close string `yaml:"close,omitempty" json:"close,omitempty"`
@@ -371,9 +388,10 @@ type RedactionMarkersConfig struct {
 }
 
 // EffectiveRedactionMarkers returns effective inline marker settings.
-func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, closeSeq, escape string) {
+func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, asIsPrefix, closeSeq, escape string) {
 	enabled = DefaultRedactionMarkersEnabled
 	prefix = DefaultRedactionMarkerPrefix
+	asIsPrefix = DefaultRedactionMarkerAsIsPrefix
 	closeSeq = DefaultRedactionMarkerClose
 	escape = DefaultRedactionMarkerEscape
 	if r.Markers == nil {
@@ -384,6 +402,9 @@ func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, clos
 	}
 	if r.Markers.Prefix != "" {
 		prefix = r.Markers.Prefix
+	}
+	if r.Markers.AsIsPrefix != "" {
+		asIsPrefix = r.Markers.AsIsPrefix
 	}
 	if r.Markers.Close != "" {
 		closeSeq = r.Markers.Close
@@ -429,6 +450,7 @@ func Default() Config {
 		TuiMode:             DefaultTuiMode,
 		QuietStartup:        DefaultQuietStartup,
 		EnableSkillCommands: DefaultEnableSkillCommands,
+		Tools:               ToolsConfig{ExpandHome: DefaultToolsExpandHome},
 		FullscreenScrollbar: DefaultFullscreenScrollbar,
 		ScrollLines:         DefaultScrollLines,
 		TpsWindowSeconds:    DefaultTpsWindowSeconds,
@@ -641,7 +663,7 @@ func narrowerRedaction(current, project RedactionConfig) RedactionConfig {
 	}
 	// Empty entities means all defaults (strongest). A project may only keep
 	// or widen the effective entity set, never narrow it.
-	if current.Entities == nil || len(current.Entities) == 0 {
+	if len(current.Entities) == 0 {
 		if len(project.Entities) > 0 {
 			out.Entities = current.Entities
 		}
@@ -903,15 +925,39 @@ func (c Config) Validate() error {
 	default:
 		return fmt.Errorf("config: invalid redaction.policy %q (ask|mask|send)", c.Redaction.Policy)
 	}
-	if c.Redaction.Markers != nil {
-		_, prefix, closeSeq, escape := c.Redaction.EffectiveRedactionMarkers()
-		if prefix == "" || closeSeq == "" || escape == "" {
-			return errors.New("config: redaction.markers prefix/close/escape must be non-empty")
+	switch strings.ToLower(strings.TrimSpace(c.Redaction.SurrogateGuard)) {
+	case "", "auto", "off", "warn", "reject":
+	default:
+		return fmt.Errorf("config: invalid redaction.surrogate-guard %q (auto|off|warn|reject)", c.Redaction.SurrogateGuard)
+	}
+	for _, lib := range c.Redaction.Libraries {
+		lib = strings.TrimSpace(lib)
+		if lib == "" || strings.ContainsRune(lib, 0) {
+			return errors.New("config: redaction.libraries entries must be non-empty file paths")
 		}
-		if prefix == closeSeq || prefix == escape || closeSeq == escape ||
-			strings.Contains(prefix, escape) || strings.Contains(closeSeq, escape) ||
-			strings.Contains(escape, prefix) || strings.Contains(escape, closeSeq) {
-			return errors.New("config: redaction.markers prefix/close/escape must be distinct and not contain each other")
+	}
+	for name, words := range c.Redaction.Dictionaries {
+		if strings.TrimSpace(name) == "" {
+			return errors.New("config: redaction.dictionaries names must be non-empty")
+		}
+		for _, w := range words {
+			if strings.TrimSpace(w) == "" {
+				return fmt.Errorf("config: redaction.dictionaries.%s contains an empty word", name)
+			}
+		}
+	}
+	if c.Redaction.Markers != nil {
+		_, prefix, asIsPrefix, closeSeq, escape := c.Redaction.EffectiveRedactionMarkers()
+		if prefix == "" || asIsPrefix == "" || closeSeq == "" || escape == "" {
+			return errors.New("config: redaction.markers prefix/as-is-prefix/close/escape must be non-empty")
+		}
+		if prefix == asIsPrefix || prefix == closeSeq || prefix == escape ||
+			asIsPrefix == closeSeq || asIsPrefix == escape || closeSeq == escape ||
+			strings.Contains(prefix, escape) || strings.Contains(asIsPrefix, escape) || strings.Contains(closeSeq, escape) ||
+			strings.Contains(escape, prefix) || strings.Contains(escape, asIsPrefix) || strings.Contains(escape, closeSeq) ||
+			strings.Contains(prefix, asIsPrefix) || strings.Contains(asIsPrefix, prefix) ||
+			strings.Contains(asIsPrefix, closeSeq) || strings.Contains(closeSeq, asIsPrefix) {
+			return errors.New("config: redaction.markers prefix/as-is-prefix/close/escape must be distinct and not contain each other")
 		}
 	}
 	for pname, p := range c.Providers {
@@ -951,7 +997,7 @@ func validateCurrency(raw string) error {
 		return fmt.Errorf("invalid currency %q (expected an ASCII code such as USD or EUR)", raw)
 	}
 	for _, r := range v {
-		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-') {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && r != '_' && r != '-' {
 			return fmt.Errorf("invalid currency %q (expected an ASCII code such as USD or EUR)", raw)
 		}
 	}
@@ -1097,6 +1143,9 @@ func saveSettingsFile(path string, cfg Config, noComments bool) error {
 			if cfg.Redaction.Markers.Prefix == "" {
 				clearPaths = append(clearPaths, "redaction.markers.prefix")
 			}
+			if cfg.Redaction.Markers.AsIsPrefix == "" {
+				clearPaths = append(clearPaths, "redaction.markers.as-is-prefix")
+			}
 			if cfg.Redaction.Markers.Close == "" {
 				clearPaths = append(clearPaths, "redaction.markers.close")
 			}
@@ -1106,6 +1155,9 @@ func saveSettingsFile(path string, cfg Config, noComments bool) error {
 		}
 		if strings.TrimSpace(cfg.Redaction.Style) == "" {
 			clearPaths = append(clearPaths, "redaction.style")
+		}
+		if strings.TrimSpace(cfg.Redaction.SurrogateGuard) == "" {
+			clearPaths = append(clearPaths, "redaction.surrogate-guard")
 		}
 		if strings.TrimSpace(cfg.HTTPProxy) == "" {
 			clearPaths = append(clearPaths, "http-proxy")

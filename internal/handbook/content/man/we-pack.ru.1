@@ -1,0 +1,118 @@
+.TH WE-PACK 1 "2026-12-21" "we 0.0.1" "Руководство We Extend (we)"
+.SH НАЗВАНИЕ
+we-pack \- упаковка, экспорт и импорт пакетов расширений
+.SH СИНТАКСИС
+.B we
+[\fIглобальные флаги\fR] \fBpack\fR <путь> [<out>] [\fIопции\fR]
+.br
+.B we
+[\fIглобальные флаги\fR] \fBpack\fR export <путь> [<out>] [\fIопции\fR]
+.br
+.B we
+[\fIглобальные флаги\fR] \fBpack\fR import <пакет> --yes [\fIопции\fR]
+.SH ОПИСАНИЕ
+.B we pack
+— верхнеуровневый алиас упаковки расширений. Он упаковывает каталог
+расширения в архив \fB.we-pack\fR (tar.gz с \fIMANIFEST.sha256\fR и review
+hash, опционально с detached Ed25519 подписью \fIMANIFEST.sig\fR) или
+импортирует и устанавливает проверенный пакет. Установка никогда не
+исполняет код расширения и требует явного \fB--yes\fR после ознакомления с
+хэшем пакета, подписью и правами.
+.PP
+Базовые команды — \fBwe ext pack\fR и \fBwe ext install\fR; \fBexport\fR и
+\fBimport\fR — их алиасы. Доверенные публичные ключи читаются из
+\fI~/.we/trusted-keys\fR или \fB--trusted-keys\fR. Без доверенного ключа
+требуется явный \fB--yes\fR; подменённый файл или неверная подпись
+отклоняются. Ключ подписи по умолчанию — \fI~/.we/keys/we-signing.key\fR
+(режим 0600), он создаётся автоматически при отсутствии. Полная английская
+справка —
+.B we pack --help
+(она же \fB\-help\fR/\fB\-\-help\fR), краткий список опций —
+.B we pack -h
+(\fB\-\-h\fR). Обе формы завершаются с кодом 0.
+.SH КОМАНДЫ
+.TP
+.B pack \fR<путь> [<out>]
+Создать архив \fB.we-pack\fR из каталога расширения; путь вывода задаётся
+позиционным аргументом или \fB--out\fR.
+.TP
+.B export \fR<путь> [<out>]
+Алиас для \fBpack\fR.
+.TP
+.B import \fR<пакет> --yes
+Проверить и установить архив \fB.we-pack\fR без исполнения его кода.
+.TP
+.B <путь> [<out>]
+Без явной подкоманды первый аргумент рассматривается как путь для упаковки.
+.SH ОПЦИИ
+.TP
+.BI \-\-out " PATH"
+Путь выходного архива \fB.we-pack\fR.
+.TP
+.B \-\-sign
+Подписать пакет ключом Ed25519 по умолчанию; пара ключей создаётся
+автоматически при отсутствии, пользователю сообщаются пути и отпечаток.
+.TP
+.BI \-\-sign\-key " FILE"
+Закрытый ключ Ed25519 в PEM для detached \fIMANIFEST.sig\fR; создаётся
+автоматически при отсутствии.
+.TP
+.B \-\-yes
+Подтвердить установку после проверки пакета и прав.
+.TP
+.B \-\-overwrite
+Перезаписать существующее расширение при \fBimport\fR.
+.TP
+.BI \-\-dir " DIR"
+Корень установки расширений для \fBimport\fR (по умолчанию \fI~/.we/ext\fR).
+.TP
+.BI \-\-trusted\-keys " DIR"
+Каталог доверенных публичных ключей Ed25519 \fI.pub\fR (по умолчанию
+\fI~/.we/trusted-keys\fR).
+.TP
+.BI \-\-review\-token " HASH"
+Ожидаемый review hash пакета: \fBsha256:<hex>\fR или \fB<hex>\fR.
+.TP
+.BI \-h ", " \-\-h
+Краткий список опций.
+.TP
+.BI \-help ", " \-\-help
+Полная справка: описание, команды, переменные окружения, флаги и примеры.
+.SH ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ
+.TP
+.B WE_AGENT_DIR
+Каталог агента (по умолчанию \fI~/.we\fR).
+.TP
+.B WE_LOG_LEVEL, WE_LOG_FILE
+Уровень логов и необязательный путь файла логов.
+.TP
+.B WE_OFFLINE
+Отключить сетевые операции запуска.
+.SH ФАЙЛЫ
+.TP
+.I *.we-pack
+Архив пакета расширения: tar.gz с \fIMANIFEST.sha256\fR и опционально
+detached \fIMANIFEST.sig\fR.
+.TP
+.I ~/.we/keys/we-signing.key
+Ключ подписи Ed25519 по умолчанию (режим 0600; публичный ключ рядом).
+.TP
+.I ~/.we/trusted-keys/*.pub
+Доверенные ключи проверки.
+.TP
+.I ~/.we/ext/
+Каталог установки расширений по умолчанию.
+.SH ПРИМЕРЫ
+.PP
+.nf
+we pack ~/.we/ext/hello
+we pack ~/.we/ext/hello --sign
+we pack export ~/.we/ext/hello out.we-pack
+we pack import out.we-pack --yes
+we pack import out.we-pack --yes --trusted-keys ~/.we/trusted-keys
+we pack --help
+.fi
+.SH СМ. ТАКЖЕ
+.BR we (1),
+.BR we-ext (1),
+.BR we-config (1)

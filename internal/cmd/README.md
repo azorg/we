@@ -19,6 +19,7 @@ of the same contract.
 ## Index
 
 - [Constants](#constants)
+- [func HandbookCLIHelp](#HandbookCLIHelp)
 - [func Main](#Main)
 - [type App](#App)
 - [type IO](#IO)
@@ -46,8 +47,6 @@ const (
 	DefaultFilePerm = 0o600
 	// DefaultPublicFilePerm is the mode for public key files.
 	DefaultPublicFilePerm = 0o644
-	// defaultDefaultExtensionTimeoutSeconds is the fallback extension timeout.
-	defaultDefaultExtensionTimeoutSeconds = 5
 )
 ```
 
@@ -68,6 +67,8 @@ const (
 <a name="DefaultStdinReadLimit"></a>
 <a name="DefaultExtensionMaxResponseBytes"></a>
 <a name="DefaultExtensionEventQueue"></a>
+<a name="DefaultExtensionLogRate"></a>
+<a name="DefaultExtensionLogBurst"></a>
 <a name="DefaultInputFileLimit"></a>
 <a name="DefaultRPCScannerInitialBytes"></a>
 <a name="DefaultRPCScannerMaxBytes"></a>
@@ -114,6 +115,9 @@ const (
 	DefaultExtensionMaxResponseBytes = 1 << 20
 	// DefaultExtensionEventQueue bounds queued events.emit deliveries.
 	DefaultExtensionEventQueue = 64
+	// DefaultExtensionLogRate and DefaultExtensionLogBurst bound we.logger records.
+	DefaultExtensionLogRate  = 100
+	DefaultExtensionLogBurst = 200
 	// DefaultInputFileLimit bounds an explicit text attachment read.
 	DefaultInputFileLimit = 256 * 1024
 	// DefaultRPCScannerInitialBytes and DefaultRPCScannerMaxBytes bound RPC lines.
@@ -139,8 +143,18 @@ file is created or opened for writing (SPEC-F C-01, D-001).
 const O_NOFOLLOW = syscall.O_NOFOLLOW
 ```
 
+<a name="HandbookCLIHelp"></a>
+## func [HandbookCLIHelp](<handbook_ref.go#L13-L39>)
+
+HandbookCLIHelp returns the CLI help metadata sorted by command name for
+the embedded handbook reference generator.
+
+```go
+func HandbookCLIHelp() []handbook.CLIHelp
+```
+
 <a name="Main"></a>
-## func [Main](<cmd.go#L20-L222>)
+## func [Main](<cmd.go#L19-L251>)
 
 Main runs the we command dispatcher and returns a process exit code.
 

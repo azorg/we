@@ -221,4 +221,36 @@ func withOptionalWebTools(base, all *tools.Registry, toolkit, exclude []string, 
 	return out
 }
 
+// withDynamicWebTools clones webTools and binds the optional built-in web
+// tools to sw: the registry offers them only while the switch is on, checked
+// on every call, so /web on|off during Working applies to the next model step
+// of the run in flight (TD-014, D-158).
+func withDynamicWebTools(webTools *tools.Registry, sw *tools.WebToolsSwitch) *tools.Registry {
+	out := cloneToolRegistry(webTools)
+	if sw == nil {
+		return out
+	}
+	out.SetAvailability(func(name string) (bool, string) {
+		if !isOptionalWebTool(name) {
+			return true, ""
+		}
+		if sw.Enabled() {
+			return true, ""
+		}
+		return false, "web tools are off; use /web on"
+	})
+	return out
+}
+
+// isOptionalWebTool reports whether name is a built-in web tool toggled by
+// /web on|off.
+func isOptionalWebTool(name string) bool {
+	for _, optional := range tools.OptionalBuiltinNames() {
+		if optional == name {
+			return true
+		}
+	}
+	return false
+}
+
 // EOF: "tools_filter.go"

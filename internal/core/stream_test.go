@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/azorg/we/internal/llm"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 type streamFakeClient struct {
@@ -98,8 +98,8 @@ func (f *partialErrClient) MessagesStream(ctx context.Context, req llm.Request, 
 }
 
 // TestRun_ProviderErrorKeepsPartialText is the TD-009 regression: streamed
-// assistant text is kept in the result and in the session history (masked)
-// when the provider call fails after deltas.
+// assistant text is kept in the result and in the session history (decoded,
+// D-176) when the provider call fails after deltas.
 func TestRun_ProviderErrorKeepsPartialText(t *testing.T) {
 	client := &partialErrClient{cut: "all"}
 	engine := redact.New(redact.Options{Enabled: true, Policy: redact.PolicyMask})
@@ -125,11 +125,11 @@ func TestRun_ProviderErrorKeepsPartialText(t *testing.T) {
 	if !ok || len(blocks) != 1 || blocks[0].Type != "text" {
 		t.Fatalf("partial assistant content = %#v", stored)
 	}
-	if strings.Contains(blocks[0].Text, "alice@example.com") {
-		t.Errorf("partial assistant text persisted unmasked: %q", blocks[0].Text)
+	if !strings.Contains(blocks[0].Text, "alice@example.com") {
+		t.Errorf("partial assistant session text is not decoded: %q", blocks[0].Text)
 	}
-	if !strings.Contains(blocks[0].Text, "__WE_") {
-		t.Errorf("partial assistant text = %q, want masked placeholder form", blocks[0].Text)
+	if blocks[0].Text != "mail alice@example.com now" {
+		t.Errorf("partial assistant text = %q, want decoded user text", blocks[0].Text)
 	}
 	sawTurnEnd := false
 	for _, ev := range events {

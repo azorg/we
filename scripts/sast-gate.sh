@@ -44,7 +44,7 @@ apply_exceptions() { # stdin: finding paths -> stdout: non-excepted; side effect
 }
 
 secret_hits=$(printf '%s\n' "$files" \
-    | xargs -r grep -IlE 'BEGIN [A-Z ]*PRIVATE KEY|glpat-[A-Za-z0-9_-]{15,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{32,}' 2>/dev/null \
+    | xargs -r -d '\n' grep -IlE 'BEGIN [A-Z ]*PRIVATE KEY|glpat-[A-Za-z0-9_-]{15,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|sk-[A-Za-z0-9]{32,}' 2>/dev/null \
     | grep -vE '(testdata|/test/|_test\.go$|/examples?/|\.example$)' | head -n 20)
 EXC_EXPIRED=0
 if [ -n "$secret_hits" ]; then

@@ -108,6 +108,7 @@ func writeMatrix(root string) error {
 	}
 	path := filepath.Join(root, filepath.FromSlash(matrixPath))
 	notes := map[key]string{}
+	// #nosec G304 -- reads repository matrix/config files under the explicit root
 	if data, rerr := os.ReadFile(path); rerr == nil {
 		if rows, perr := parseMatrix(string(data)); perr == nil {
 			for _, r := range rows {
@@ -134,6 +135,7 @@ func writeMatrix(root string) error {
 	if err := w.Error(); err != nil {
 		return err
 	}
+	// #nosec G306 -- writes a repository matrix file (0644)
 	return os.WriteFile(path, b.Bytes(), 0o644)
 }
 
@@ -185,6 +187,7 @@ func wreq14Citation(r row) string {
 
 // check verifies the live matrix against the code-derived expectations.
 func check(root string) (findings []string, total int, err error) {
+	// #nosec G304 -- reads repository matrix/config files under the explicit root
 	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(matrixPath)))
 	if err != nil {
 		return nil, 0, fmt.Errorf("read %s: %w", matrixPath, err)

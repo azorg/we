@@ -234,7 +234,7 @@ func NewClient(spec ProviderSpec, model string) (MessagesClient, error) {
 		if timeout <= 0 {
 			timeout = DefaultHTTPTimeout
 		}
-		var base http.RoundTripper = http.DefaultTransport
+		var base = http.DefaultTransport
 		if raw := strings.TrimSpace(spec.Proxy); raw != "" {
 			transport, err := proxy.NewTransport(raw)
 			if err != nil {
@@ -276,6 +276,7 @@ func insecureTLSTransport(rt http.RoundTripper) http.RoundTripper {
 	if clone.TLSClientConfig != nil {
 		cfg = clone.TLSClientConfig.Clone()
 	}
+	// #nosec G402 -- explicit tls-insecure user opt-in (REQ-CFG-021) logs a warning
 	cfg.InsecureSkipVerify = true
 	clone.TLSClientConfig = cfg
 	return clone

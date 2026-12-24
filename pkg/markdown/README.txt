@@ -55,28 +55,33 @@ func HiddenRune(r rune) bool
     HiddenRune reports whether r is a bidirectional control or zero-width
     formatting character that can hide or spoof displayed text (REQ-SEC-036).
 
+func IsImageLine(line string) bool
+    IsImageLine reports whether a line is a standalone markdown image
+    `![alt](src)` (optional surrounding spaces), the form Render hands to
+    Style.Image instead of formatting it as a link.
+
 func Render(text string, style Style) []string
     Render converts markdown text into sanitized display lines, applying ANSI
     styling when style.Colors is enabled. Fenced code blocks (including syntax
-    highlighting and LaTeX/Mermaid text fallback), diff blocks, headings, lists,
-    blockquotes, tables, links/OSC 8, hr, inline code and bold/italic/strike are
-    supported.
+    highlighting, Mermaid diagrams per style.Mermaid and LaTeX/Mermaid text
+    fallback), diff blocks, headings, lists, blockquotes, tables, links/OSC 8,
+    hr, inline code and bold/italic/strike are supported.
+
+func RenderInlineMath(text string, width int) string
+    RenderInlineMath renders inline LaTeX math in plain text (no markdown
+    formatting) at most width cells wide; width <= 0 disables the width check.
+    Unsupported, malformed, pending or over-wide formulas stay as raw source.
+    TUI user prompts use it to show math while keeping the `> ` prompt format.
 
 func RuneWidth(r rune) int
-    RuneWidth returns the display cell width of one rune: 0 for combining and
-    format controls, 2 for East Asian wide/emoji, 4 for tab, otherwise 1.
+    RuneWidth measures an isolated rune. Use VisibleWidth for complete strings.
 
 func Truncate(s string, width int) string
-    Truncate cuts a styled line to at most width visible runes, preserving ANSI
-    SGR/OSC sequences and appending a reset if any SGR escape was emitted.
+    Truncate limits a styled line to complete graphemes within the cell budget.
 
 func VisibleWidth(s string) int
-    VisibleWidth returns the display width of a line ignoring ANSI SGR and OSC
-    escape sequences.
-
 func Wrap(s string, width int) []string
-    Wrap splits a (possibly ANSI-styled) line into display lines no wider than
-    width visible runes. Long words are broken to fit the width.
+    Wrap splits styled text at word and Unicode boundaries in terminal cells.
 
 
 TYPES
@@ -115,8 +120,35 @@ type Style struct {
 	// Hyperlinks enables OSC 8 clickable links when colors are enabled.
 	Hyperlinks bool
 
+	// LinkMetadata emits OSC 8 markers for HTTP(S) links, including bare URLs,
+	// even in plain style. The caller must strip markers before plain output.
+	LinkMetadata bool
+
 	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
+
+	// Image renders a markdown image line `![alt](src)` that occupies the whole
+	// line (trimmed). It returns the output lines to emit verbatim (no
+	// styling, wrapping or prefixes); ok=false keeps the default text
+	// rendering as a link. Inline images inside a paragraph always render as
+	// links.
+	Image func(alt, src string) (lines []string, ok bool)
+
+	// Mermaid selects the fenced ```mermaid rendering mode: "off", "final" or
+	// "streaming" (empty means "streaming", the pi default). off keeps the
+	// text fallback, final renders closed blocks in completed text, and
+	// streaming also renders partial blocks while text is streaming.
+	Mermaid string
+
+	// MermaidStreaming marks the rendered text as still streaming, so the
+	// "final" mode keeps the fallback until the message completes and
+	// "streaming" mode tolerates incomplete diagrams with warnings.
+	MermaidStreaming bool
+
+	// Width limits tables, LaTeX math and Mermaid diagrams in display
+	// cells. Tables wrap inside cells; oversized math and diagrams fall
+	// back to source. Zero means unbounded rendering.
+	Width int
 
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.
 	Plus  string

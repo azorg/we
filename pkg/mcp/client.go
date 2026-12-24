@@ -55,9 +55,17 @@ var _ Client = (*StdioClient)(nil)
 // StartClient launches a stdio or HTTP MCP client based on the server entry.
 func StartClient(server Server) (Client, error) {
 	if strings.TrimSpace(server.URL) != "" {
-		return StartHTTP(server)
+		client, err := StartHTTP(server)
+		if err != nil {
+			return nil, err
+		}
+		return client, nil
 	}
-	return StartStdio(server)
+	client, err := StartStdio(server)
+	if err != nil {
+		return nil, err
+	}
+	return client, nil
 }
 
 // StartStdio launches a configured stdio MCP server.
@@ -65,7 +73,8 @@ func StartStdio(server Server) (*StdioClient, error) {
 	if strings.TrimSpace(server.Command) == "" {
 		return nil, errors.New("mcp: stdio server requires command")
 	}
-	cmd := exec.CommandContext(context.Background(), server.Command, server.Args...)
+	// #nosec G204 -- MCP stdio server command comes from trusted config and runs without a shell
+	cmd := exec.CommandContext(context.Background(), ResolveCommand(server.Command), server.Args...)
 	if server.Cwd != "" {
 		cmd.Dir = server.Cwd
 	}

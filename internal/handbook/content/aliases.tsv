@@ -1,0 +1,86 @@
+ru	compaction	сжатие контекста
+ru	hook	обработчик
+ru	limits	лимиты
+ru	lock-файл	файл блокировки
+ru	managed policy	внешняя политика
+ru	permission	разрешение
+ru	permission-режим	режим прав
+ru	prompt template	шаблон промпта
+ru	tool call	вызов инструмента
+ru	trust	доверие проекту
+ru	we doctor	диагностика
+ru	we idx	индекс рабочего пространства
+ru	zero-trust рамка	zero-trust
+ru	билд	сборка
+ru	бинарник	исполняемый файл
+ru	бинарь	исполняемый файл
+ru	бинаря	исполняемый файл
+ru	бинарём	исполняемый файл
+ru	булевый флаг	флаг
+ru	визард	мастер
+ru	дефолт	значение по умолчанию
+ru	директивы `read-all`/`all	директива прав
+ru	захардкоженный	жёстко заданный
+ru	индекс `we	индекс рабочего пространства
+ru	исходники	исходный код
+ru	исходный текст	исходный код
+ru	конфиг	файл конфигурации
+ru	конфиг (в значении совокупности)	конфигурация
+ru	конфиг-файл	файл конфигурации
+ru	конфига	файл конфигурации
+ru	конфиги	файл конфигурации
+ru	конфигом	файл конфигурации
+ru	конфигурационный файл	файл конфигурации
+ru	конфигурирование	управление конфигурацией
+ru	настройки	конфигурация
+ru	параметр командной строки	опция
+ru	пикер агентов	пикер субагентов
+ru	рантайм (техн.)	среда выполнения
+ru	селектор	пикер
+ru	статический исполняемый файл	исполняемый файл
+ru	умолчание	значение по умолчанию
+ru	флаг (в значении любой опции)	опция
+ru	хардкод	жёстко заданный
+en	compaction	compaction
+en	hook	hook
+en	limits	limits
+en	lock-файл	lock file
+en	managed policy	managed policy
+en	permission	permission/capability
+en	permission-режим	permission mode
+en	prompt template	prompt template
+en	tool call	tool call
+en	trust	project trust
+en	we doctor	doctor
+en	we idx	workspace index
+en	zero-trust рамка	нулевое доверие
+en	билд	build
+en	бинарник	executable file
+en	бинарь	executable file
+en	бинаря	executable file
+en	бинарём	executable file
+en	булевый флаг	flag
+en	визард	wizard
+en	дефолт	default
+en	директивы `read-all`/`all	permission directive
+en	захардкоженный	hard-coded
+en	индекс `we	workspace index
+en	исходники	source code
+en	исходный текст	source code
+en	конфиг	configuration file
+en	конфиг (в значении совокупности)	configuration
+en	конфиг-файл	configuration file
+en	конфига	configuration file
+en	конфиги	configuration file
+en	конфигом	configuration file
+en	конфигурационный файл	configuration file
+en	конфигурирование	configuration management
+en	настройки	configuration
+en	параметр командной строки	option
+en	пикер агентов	subagent picker
+en	рантайм (техн.)	runtime
+en	селектор	picker
+en	статический исполняемый файл	executable file
+en	умолчание	default
+en	флаг (в значении любой опции)	option
+en	хардкод	hard-coded

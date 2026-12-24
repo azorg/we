@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/azorg/we/internal/luadoc"
 	yaml "github.com/goccy/go-yaml"
 )
 
@@ -39,11 +40,20 @@ func ManifestPath(dir string) string {
 // LoadManifest reads a manifest.yaml|json file.
 func LoadManifest(path string) (Manifest, error) {
 	var m Manifest
+	// #nosec G304 -- extension manifest path under a validated extension root
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return m, fmt.Errorf("ext: read manifest: %w", err)
 	}
+	return decodeManifest(path, data)
+}
+
+func decodeManifest(path string, data []byte) (Manifest, error) {
+	var m Manifest
 	if strings.HasSuffix(strings.ToLower(path), ".json") {
+		if err := checkJSONKeys(data); err != nil {
+			return m, fmt.Errorf("ext: decode manifest: %w", err)
+		}
 		if err := json.Unmarshal(data, &m); err != nil {
 			return m, fmt.Errorf("ext: decode manifest: %w", err)
 		}
@@ -106,6 +116,112 @@ func Validate(m Manifest) []Diagnostic {
 			if k == "net" || k == "exec" || k == "secrets" || k == "fs" {
 				ds = append(ds, Diagnostic{Field: "permissions." + k, Message: "wildcard '*' permissions are forbidden; list explicit values"})
 			}
+		}
+	}
+	if len(m.Logger) > 0 {
+		for k, v := range m.Logger {
+			s, ok := v.(string)
+			switch k {
+			case "level":
+				s = strings.ToLower(strings.TrimSpace(s))
+				if !ok || (s != "info" && s != "warn" && s != "error") {
+					ds = append(ds, Diagnostic{Field: "logger.level", Message: "manifest hints allow only info, warn or error; use logger.yaml for debug/trace/flood"})
+				}
+			case "format":
+				s = strings.ToLower(strings.TrimSpace(s))
+				if !ok || (s != "logfmt" && s != "json") {
+					ds = append(ds, Diagnostic{Field: "logger.format", Message: "logger.format must be logfmt or json"})
+				}
+			default:
+				ds = append(ds, Diagnostic{Field: "logger." + k, Message: "unknown logger hint (allowed: level, format)"})
+			}
+		}
+	}
+	if v, ok := m.Permissions["log"]; ok {
+		if _, ok := v.(bool); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions.log", Message: "expected boolean"})
+		}
+	}
+	if v, ok := m.Permissions["session-state"]; ok {
+		if _, ok := v.(bool); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions.session-state", Message: "expected boolean"})
+		}
+	}
+	if v, ok := m.Permissions["net-ask"]; ok {
+		if _, ok := v.(bool); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions.net-ask", Message: "expected boolean"})
+		}
+	}
+	if v, ok := m.Permissions["providers"]; ok {
+		if _, ok := v.(bool); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions.providers", Message: "expected boolean"})
+		}
+	}
+	if v, ok := m.Permissions["auth"]; ok {
+		if _, isBool := v.(bool); !isBool {
+			names := make([]string, 0)
+			switch x := v.(type) {
+			case string:
+				names = append(names, x)
+			case []any:
+				for _, item := range x {
+					s, ok := item.(string)
+					if !ok {
+						ds = append(ds, Diagnostic{Field: "permissions.auth", Message: "expected boolean or list of provider names"})
+						names = nil
+						break
+					}
+					names = append(names, s)
+				}
+			case []string:
+				names = append(names, x...)
+			default:
+				ds = append(ds, Diagnostic{Field: "permissions.auth", Message: "expected boolean or list of provider names"})
+			}
+			for _, name := range names {
+				name = strings.TrimSpace(name)
+				if name == "" || len(name) > 64 || strings.ContainsAny(name, "/ \t\r\n") {
+					ds = append(ds, Diagnostic{Field: "permissions.auth", Message: fmt.Sprintf("invalid provider name %q", name)})
+				}
+			}
+		}
+	}
+	if v, ok := m.Permissions["listen"]; ok {
+		if _, isBool := v.(bool); !isBool {
+			specs, ok := listenPermissionSpecs(v)
+			if !ok {
+				ds = append(ds, Diagnostic{Field: "permissions.listen", Message: "expected boolean or list of host:port"})
+			} else {
+				for _, spec := range specs {
+					if !validListenSpec(spec) {
+						ds = append(ds, Diagnostic{Field: "permissions.listen", Message: fmt.Sprintf("invalid listen address %q (want host:port)", spec)})
+					}
+				}
+			}
+		}
+	}
+	if v, ok := m.Permissions["db"]; ok {
+		if _, ok := v.(bool); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions.db", Message: "expected boolean"})
+		}
+	}
+	if rt == "lua" {
+		if err := m.Config.validate(); err != nil {
+			ds = append(ds, Diagnostic{Field: "config", Message: err.Error()})
+		}
+		if v, ok := m.Permissions["settings-write"]; ok {
+			if _, ok := v.(bool); !ok {
+				ds = append(ds, Diagnostic{Field: "permissions.settings-write", Message: "expected boolean"})
+			}
+		}
+		if stages, ok := m.Permissions["request-append"]; ok && !validAppendStages(stages) {
+			ds = append(ds, Diagnostic{Field: "permissions.request-append", Message: "expected a nonempty list of input, context or session_before_compact"})
+		}
+		if _, ok := luaManifestTimeout(m); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions.limits.timeout-seconds", Message: "expected a positive whole number of seconds within the duration range"})
+		}
+		if _, ok := ManifestDBMaxMB(m); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions.limits.db-max-mb", Message: "expected a whole number 1..256"})
 		}
 	}
 	ds = append(ds, validateProvides(m.Provides)...)
@@ -235,23 +351,45 @@ func New(baseDir, name, runtime string) (string, error) {
 	if _, err := os.Stat(dir); err == nil {
 		return "", fmt.Errorf("ext: directory already exists: %s", dir)
 	}
+	// #nosec G301 -- extension scaffold directories are user-authored workspace files (0755)
 	if err := os.MkdirAll(dir, extensionDirPerm); err != nil {
 		return "", err
 	}
-	entry := "prompt.md"
+	var entry string
 	switch runtime {
 	case "prompt":
 		entry = "prompt.md"
+		// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 		_ = os.WriteFile(filepath.Join(dir, entry), []byte("# "+name+" prompt\n\nDescribe the prompt template or instructions for we.\n"), extensionFilePerm)
+		// #nosec G301 -- extension scaffold directories are user-authored workspace files (0755)
 		_ = os.MkdirAll(filepath.Join(dir, "prompts"), extensionDirPerm)
+		// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 		_ = os.WriteFile(filepath.Join(dir, "prompts", "example.md"), []byte("Example prompt template for /example.\n"), extensionFilePerm)
 	case "skill":
 		entry = "SKILL.md"
+		// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 		_ = os.WriteFile(filepath.Join(dir, entry), []byte("---\nname: "+name+"\ndescription: "+name+" skill\n---\n\nInstructions for the skill.\n"), extensionFilePerm)
 	case "lua":
 		entry = "main.lua"
-		lua := `-- we Lua extension example (in-process sandbox, D-33)
--- register() advertises tools/commands/hooks; invoke(name, args) handles tools.
+		lua := `-- File: "main.lua"
+
+---EchoArgs holds the input text.
+---@class EchoArgs
+---@field text? string Text to echo, empty by default.
+
+---EchoResult identifies the tool and returned text.
+---@class EchoResult
+---@field tool string Registered tool name.
+---@field text string Echoed text.
+
+---Registration lists the extension bindings.
+---@class Registration
+---@field tools table[] Tool descriptors.
+---@field commands string[] No commands.
+---@field hooks string[] No hooks.
+
+---Register the echo tool.
+---@return Registration Available tools and hooks.
 function register()
   return {
     tools = {{
@@ -264,20 +402,59 @@ function register()
   }
 end
 
+---Echo the supplied text and log the tool name.
+---@param name string Registered tool name.
+---@param args EchoArgs Input arguments.
+---@return EchoResult Tool name and text.
 function invoke(name, args)
   log("invoke " .. tostring(name))
   return {tool = name, text = args.text or ""}
 end
 
+---Log an event without exposing its payload.
+---@param name string Event name.
+---@param payload unknown Unused event data.
 function event(name, payload)
   log("event: " .. tostring(name))
 end
 
+---Log extension shutdown.
 function shutdown()
   log("shutdown")
 end
+
+-- EOF: "main.lua"
 `
-		_ = os.WriteFile(filepath.Join(dir, entry), []byte(lua), extensionFilePerm)
+		overview := `-- File: "doc.lua"
+
+---# ` + name + `
+---
+---The echo tool returns the input text. It needs no permissions or persistent state.
+---Call the registered tool with a text field, for example {text = "hello"}.
+
+-- EOF: "doc.lua"
+`
+		tests := `-- File: "main_test.lua"
+
+---Test_Invoke_Echo verifies the registered tool and its default text.
+function Test_Invoke_Echo()
+  log = function() end
+  local name = register().tools[1].name
+  assert(invoke(name, {text = "hello"}).text == "hello", "expected echoed text")
+  assert(invoke(name, {}).text == "", "expected empty default text")
+end
+
+-- EOF: "main_test.lua"
+`
+		for file, body := range map[string]string{entry: lua, "doc.lua": overview, "main_test.lua": tests} {
+			// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
+			if err := os.WriteFile(filepath.Join(dir, file), []byte(body), extensionFilePerm); err != nil {
+				return "", err
+			}
+		}
+		if err := luadoc.Generate(dir, false); err != nil {
+			return "", err
+		}
 	case "go":
 		entry = "main.go"
 		goSrc := `// Command main is a minimal we Go extension (JSON-RPC 2.0 over stdio).
@@ -342,7 +519,9 @@ func main() {
 	fmt.Fprintln(os.Stderr, "we Go extension: stdin closed")
 }
 `
+		// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 		_ = os.WriteFile(filepath.Join(dir, entry), []byte(goSrc), extensionFilePerm)
+		// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 		_ = os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/"+name+"\n\ngo 1.27\n"), extensionFilePerm)
 	case "python":
 		entry = "main.py"
@@ -392,18 +571,25 @@ def main():
 if __name__ == "__main__":
     main()
 `
+		// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 		_ = os.WriteFile(filepath.Join(dir, entry), []byte(py), extensionFilePerm)
 	case "mcp":
 		entry = "mcp.yaml"
+		// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 		_ = os.WriteFile(filepath.Join(dir, entry), []byte("servers: {}\n"), extensionFilePerm)
 	default:
 		_ = os.RemoveAll(dir)
 		return "", fmt.Errorf("ext: unsupported runtime %q (supported: %s)", runtime, strings.Join(Runtimes(), ", "))
 	}
 	manifest := fmt.Sprintf("name: %s\nversion: 0.1.0\napi_version: \"1\"\nruntime: %s\ndescription:\n  en: %s extension\n  ru: расширение %s\nentry: %s\npermissions: {}\nprovides: {}\n", name, runtime, name, name, entry)
+	// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 	if err := os.WriteFile(filepath.Join(dir, ManifestFileName), []byte(manifest), extensionFilePerm); err != nil {
 		return "", err
 	}
+	if runtime == "lua" {
+		return dir, nil
+	}
+	// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 	_ = os.WriteFile(filepath.Join(dir, "README.md"), []byte("# "+name+"\n\nRuntime: "+runtime+". Security: permissions are deny-by-default (explicit fs/net/exec/secrets only).\n"), extensionFilePerm)
 	return dir, nil
 }

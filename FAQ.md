@@ -158,16 +158,37 @@ tool call подставляется исходное значение. `#hide[.
   внутри значения.
 - Настройка: `prefix` по умолчанию `#hide[` (включая открывающую скобку),
   `close` — `]`, `escape` — `\`. Меняются в файле конфигурации
-  (`redaction.markers.{enabled,prefix,close,escape}`) или через дерево
+  (`redaction.markers.{enabled,prefix,as-is-prefix,close,escape}`) или через дерево
   `we config redaction.markers.<поле> <значение>` (в TUI —
   `/config redaction.markers.<поле> <значение>`); статус и
   предпросмотр — `we redaction status|preview ...`.
   `#[...]` доступно через `prefix: "#["`, но конфликтует с атрибутами
   Rust — по умолчанию не используется.
-- Стиль подмены: `redaction.style: placeholder` (по умолчанию — opaque
-  обратимые токены) или `surrogate` (формат-сохраняющая обратимая подмена);
-  переключается в файле конфигурации или
+- Отключение маскирования: `#as-is[текст]` передаёт заключённый текст в
+  LLM буквально (без ограничителей маркера) и отключает авто-детекторы,
+  теги и inline-маркеры для этого вхождения; экранирование
+  `\#as-is[...]` оставляет конструкцию буквально с работающими
+  авто-детекторами, `]` и `\` — литеральные `]` и `\`; работает при
+  `redaction.markers.enabled: true`; префикс маркера настраивается `redaction.markers.as-is-prefix` (по умолчанию `#as-is[`); для постоянного исключения
+  используйте `redaction.allowlist`; не применяйте к недоверенному
+  тексту.
+- Стиль подмены: `redaction.style: surrogate` (по умолчанию —
+  формат-сохраняющая обратимая подмена с валидными контрольными суммами)
+  или `placeholder` (аварийный fallback — opaque обратимые токены, старые
+  сессии); переключается в файле конфигурации или
   `we config redaction.style placeholder|surrogate`.
+- Guard «изобретённых» surrogate-значений: `redaction.surrogate-guard: auto|off|warn|reject`
+  (по умолчанию `auto`); для `write`/`edit`/`bash` синтетические пути
+  `redacted-...` и `.invalid`-домены не из vault оцениваются по корреляции
+  с выданными модели значениями (0–100% вероятности изобретения): при >=80%
+  вызов отклоняется без исполнения, ниже — предупреждение и исполнение;
+  `warn` только предупреждает, `reject` отклоняет все такие вызовы, `off`
+  отключает guard. Точные выданные значения не считаются изобретёнными.
+- Своя библиотека шаблонов: `we redaction templates > my.yaml` печатает
+  встроенную библиотеку (YAML с комментариями), файл можно править
+  (добавить шаблон, `disabled: true`, удалить) и подключить через
+  `we config redaction.libraries <путь>`; словари —
+  `redaction.dictionaries`. Формат описан в руководстве (приложение B).
 - Политика: `we config redaction.policy ask|mask|send` (при
   `send` — предупреждение и запись в аудит);
   `we redaction reset --scope project|user` сбрасывает решение.
@@ -421,17 +442,30 @@ recognized sensitive types.
   value.
 - Configuration: default `prefix` is `#hide[` (including the opening
   bracket), `close` is `]`, `escape` is `\`. They can be changed in the
-  configuration file (`redaction.markers.{enabled,prefix,close,escape}`) or
+  configuration file (`redaction.markers.{enabled,prefix,as-is-prefix,close,escape}`) or
   through the tree with
   `we config redaction.markers.<field> <value>` (in the TUI:
   `/config redaction.markers.<field> <value>`); status and
   preview are available via `we redaction status|preview ...`.
   `#[...]` is available via `prefix: "#["` but conflicts with Rust
   attributes, so it is not the default.
+- Disabling redaction: `#as-is[text]` sends the enclosed text to the LLM
+  literally (without the marker delimiters) and disables auto-detectors,
+  tags and inline markers for this occurrence; escaping `\#as-is[...]`
+  keeps the construction literal with auto-detectors still running, `]`
+  and `\` are literal `]` and `\`; active when
+  `redaction.markers.enabled: true`; the marker prefix is configured by `redaction.markers.as-is-prefix` (default `#as-is[`); use `redaction.allowlist` for a
+  persistent exception; do not use for untrusted text.
 - Substitution style: `redaction.style: placeholder` (default — opaque
   reversible tokens) or `surrogate` (format-preserving reversible
   substitution); switch in the configuration file or with
   `we config redaction.style placeholder|surrogate`.
+- Invented-surrogate guard: `redaction.surrogate-guard: auto|off|warn|reject`
+  (default `auto`); unresolved synthetic paths/`.invalid` domains in
+  `write`/`edit`/`bash` are correlated with issued values (0–100% invention
+  probability): >=80% rejects the call without execution, lower warns and
+  executes; `warn` only warns, `reject` denies all such calls, `off` disables
+  the guard.
 - Policy: `we config redaction.policy ask|mask|send` (`send`
   prints a warning and records an audit entry);
   `we redaction reset --scope project|user` clears a decision. In

@@ -14,6 +14,10 @@ import (
 // styleTranscriptLine paints one transcript row from its typed metadata.
 func (s *session) styleTranscriptLine(line string, vr viewRow, group string, cols int) (string, string) {
 	rowBG := ""
+	// Inline image rows carry terminal graphics escapes: they are never painted.
+	if isTerminalImageRow(line) {
+		return line, rowBG
+	}
 	if _, bg := s.messageGroupCodes(group); bg != "" {
 		rowBG = bg
 	}
@@ -97,7 +101,19 @@ func (s *session) regularNewHistory(cols int) []string {
 		if el.Kind == entryTool && el.Tool != nil && el.Tool.Running {
 			break
 		}
-		for _, vr := range s.elementViewRows(el, true) {
+		markdownWidth := cols - 2
+		if markdownWidth < 1 {
+			markdownWidth = 1
+		}
+		for _, vr := range s.elementViewRowsAt(el, true, markdownWidth) {
+			// Inline image rows go to the native scrollback verbatim: no wrap,
+			// no prefix, no styling (D-148).
+			if vr.image != nil {
+				if rows, ok := s.imageGraphicsRows(vr.image, cols); ok {
+					out = append(out, rows...)
+					continue
+				}
+			}
 			if vr.text == "" {
 				out = append(out, "")
 				continue
@@ -126,6 +142,7 @@ func (s *session) regularNewHistory(cols int) []string {
 // renderRegularRawAt redraws only the bottom input/status block and appends
 // newly committed transcript rows to the native terminal scrollback.
 func (s *session) renderRegularRawAt(out *os.File, inputRunes []rune, cur, cols, rows int, uiSnap uiSnapshot) {
+	s.viewCols = cols
 	s.scrollbarShown = false
 	if cols < 1 {
 		cols = 1

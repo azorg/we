@@ -10,3 +10,7 @@
 ../manual/manual.en.md	manual.en	Operating manual (EN)
 ../manual/extensions.ru.md	extensions	Руководство автора расширений (RU)	pdf
 ../manual/extensions.en.md	extensions.en	Extensions author guide (EN)	pdf
+../manual/extension-user-guide.ru.md	extension-user-guide	Руководство пользователя по расширениям Lua и MCP (RU)	pdf
+../manual/extension-user-guide.en.md	extension-user-guide.en	User guide to Lua and MCP extensions (EN)	pdf
+redaction-demo.ru.md	redaction-demo	Отчёт о redaction по умолчанию: шаблоны и подстановки (RU)	pdf
+redaction-demo.en.md	redaction-demo.en	Default redaction report: templates and substitutions (EN)	pdf

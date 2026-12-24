@@ -10,8 +10,8 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/pkg/markdown"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func renderColoredSession(t *testing.T, themeName string) string {
@@ -24,7 +24,7 @@ func renderColoredSession(t *testing.T, themeName string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s := &session{
 		out: f, mode: core.PermissionChat, modelRef: "m", themeName: themeName, theme: th,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, colors: true,
@@ -81,7 +81,7 @@ func TestCompactFooterColored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s := &session{
 		out: f, mode: core.PermissionChat, modelRef: "local/m", themeName: "dark", theme: th,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp/project"}, colors: true,
@@ -104,21 +104,24 @@ func TestFooterHidesModelUntilSetupComplete(t *testing.T) {
 		setupIncomplete: true, theme: th, opts: Options{WorkDir: "/tmp/project"},
 	}
 	full := strings.Join(s.fullFooterLines(200), "\n")
-	if !strings.Contains(full, "model:not configured") || strings.Contains(full, "cloud/model") {
+	if !strings.Contains(full, "/tmp/project not configured 0.0%/128K") || strings.Contains(full, "cloud/model") {
 		t.Errorf("incomplete setup footer must not show built-in model: %q", full)
 	}
 	compact := s.compactFooterLine(120, 24)
-	if !strings.Contains(compact, "model:not configured") || strings.Contains(compact, "cloud/model") {
+	if !strings.Contains(compact, "/tmp/project not configured chat") || strings.Contains(compact, "cloud/model") {
 		t.Errorf("incomplete compact footer must not show built-in model: %q", compact)
 	}
 	s.setupIncomplete = false
 	full = strings.Join(s.fullFooterLines(200), "\n")
-	if !strings.Contains(full, "model:cloud/model") {
+	if !strings.Contains(full, "/tmp/project cloud/model 0.0%/128K") {
 		t.Errorf("configured footer missing model: %q", full)
+	}
+	if strings.Contains(full, "model:") || strings.Contains(full, "ctx:") || strings.Contains(full, "dir:") {
+		t.Errorf("configured footer still has removed labels: %q", full)
 	}
 }
 
-func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
+func TestBusyFooterShowsSessionCostOnLine2Only(t *testing.T) {
 	th, _ := LookupTheme("dark")
 	cfg := config.Default()
 	cfg.Providers = map[string]config.Provider{
@@ -133,31 +136,35 @@ func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
 		usage:      core.Usage{CostKnown: true, Cost: 0.0123, Currency: "USD"},
 		iterRXToks: 1500, iterTXToks: 2000, iterRXBytes: 1048576, iterTXBytes: 1536,
 	}
-	base := "dir:/tmp/project  git:-  model:p/m  ctx:0.0%/128K"
-	costSeg := "  cost:$0.0173"
-	fitCols := markdown.VisibleWidth(base) + markdown.VisibleWidth(costSeg)
+	base := "/tmp/project p/m 0.0%/128K"
+	costSeg := " $0.0173"
 	lines := s.fullFooterLines(200)
 	if len(lines) != 2 {
 		t.Fatalf("busy full footer lines = %d, want 2: %q", len(lines), lines)
 	}
-	if lines[0] != base+costSeg {
-		t.Errorf("busy footer line 1 = %q, want %q", lines[0], base+costSeg)
-	}
-	if !strings.Contains(lines[1], "Working") || strings.Contains(lines[1], "cost:") {
-		t.Errorf("busy footer line 2 must show Working without cost: %q", lines[1])
-	}
-	// At the exact minimal width cost still fits; one column narrower it is
-	// omitted, not wrapped or truncated.
-	lines = s.fullFooterLines(fitCols)
-	if len(lines) < 2 || lines[0] != base+costSeg {
-		t.Errorf("fit-width busy footer line 1 = %q, want %q (lines=%q)", lines[0], base+costSeg, lines)
-	}
-	lines = s.fullFooterLines(fitCols - 1)
+	// Line 1 never carries the cost (REQ-TUI-029, D-243).
 	if lines[0] != base {
-		t.Errorf("narrow busy footer line 1 = %q, want %q", lines[0], base)
+		t.Errorf("busy footer line 1 = %q, want %q (no cost)", lines[0], base)
 	}
-	if strings.Contains(strings.Join(lines, "\n"), "cost:") {
-		t.Errorf("narrow busy footer leaked cost: %q", lines)
+	// Line 2 carries the live session cost before [Esc abort].
+	if !strings.Contains(lines[1], "Working") || !strings.Contains(lines[1], "$0.0173") || strings.Contains(lines[1], "cost:") {
+		t.Errorf("busy footer line 2 must show Working with live session cost: %q", lines[1])
+	}
+	if strings.Index(lines[1], "$0.0173") > strings.Index(lines[1], "[Esc abort]") {
+		t.Errorf("busy cost must precede [Esc abort]: %q", lines[1])
+	}
+	// Fit-or-drop on line 2: the cost drops when the line cannot fit it,
+	// never wraps or truncates. The fit check in fullFooterLines compares
+	// the segments without the trailing abort hint.
+	busyNoCostNoAbort := strings.Replace(strings.Replace(lines[1], costSeg, "", 1), " [Esc abort]", "", 1)
+	lines = s.fullFooterLines(markdown.VisibleWidth(busyNoCostNoAbort))
+	if len(lines) < 2 || lines[0] != base || strings.Contains(lines[1], "$0.0173") {
+		t.Errorf("fit-width busy footer must drop cost from line 2: lines=%q", lines)
+	}
+	// At the exact width where the cost fits it is still shown.
+	lines = s.fullFooterLines(markdown.VisibleWidth(busyNoCostNoAbort) + markdown.VisibleWidth(costSeg))
+	if len(lines) < 2 || lines[0] != base || !strings.Contains(lines[1], "$0.0173") {
+		t.Errorf("exact-width busy footer must keep cost on line 2: lines=%q", lines)
 	}
 	// When idle, line 1 stays model-only and cost remains on footer line 2.
 	s.busy = false
@@ -165,26 +172,30 @@ func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
 	if len(lines) != 2 || lines[0] != base {
 		t.Errorf("idle footer line 1 = %q, want %q (lines=%q)", lines[0], base, lines)
 	}
-	if !strings.Contains(lines[1], "cost:$0.0123") {
-		t.Errorf("idle footer line 2 missing cost: %q", lines[1])
+	if !strings.Contains(lines[1], " $0.0123 ") {
+		t.Errorf("idle footer line 2 missing bare cost: %q", lines[1])
+	}
+	if strings.Contains(lines[1], "cost:") {
+		t.Errorf("idle footer line 2 still uses cost: label: %q", lines[1])
 	}
 	// Without a configured tariff there is no cost field while busy.
 	s.busy = true
 	s.cfg = config.Default()
 	lines = s.fullFooterLines(200)
-	if strings.Contains(strings.Join(lines, "\n"), "cost:") {
+	if strings.Contains(strings.Join(lines, "\n"), "$0.0173") || strings.Contains(strings.Join(lines, "\n"), "cost:") {
 		t.Errorf("busy footer showed cost without tariff: %q", lines)
 	}
 	// Compact layout keeps its single-line Working status (no model/cost line).
 	compact := s.compactFooterLines(80, 24)[0]
-	if strings.Contains(compact, "model:") || strings.Contains(compact, "cost:") {
+	if strings.Contains(compact, "model:") || strings.Contains(compact, "cost:") || strings.Contains(compact, "$0.0173") {
 		t.Errorf("compact busy footer must not append model/cost: %q", compact)
 	}
 }
 
-// TestFooterCtxAlwaysVisibleAndUnified checks that ctx:<used>%/<total> is on
-// footer line 1 right after model: in every footer state (input, busy,
-// picker, approval, redaction) and is appended in compact footer states.
+// TestFooterCtxAlwaysVisibleAndUnified checks that the bare context fill
+// (<used>%/<total>) is on footer line 1 right after the model in every footer
+// state (input, busy, picker, approval, redaction) and is appended in compact
+// footer states.
 func TestFooterCtxAlwaysVisibleAndUnified(t *testing.T) {
 	th, _ := LookupTheme("dark")
 	newSession := func() *session {
@@ -195,7 +206,7 @@ func TestFooterCtxAlwaysVisibleAndUnified(t *testing.T) {
 		s.history = []llm.Message{{Role: "user", Content: strings.Repeat("x", 400)}}
 		return s
 	}
-	ctxWant := "  ctx:0.1%/128K"
+	ctxWant := " 0.1%/128K"
 	states := []struct {
 		name  string
 		apply func(*session)
@@ -210,18 +221,68 @@ func TestFooterCtxAlwaysVisibleAndUnified(t *testing.T) {
 		s := newSession()
 		st.apply(s)
 		lines := s.fullFooterLines(200)
-		if len(lines) < 1 || !strings.Contains(lines[0], "model:p/m"+ctxWant) {
-			t.Errorf("%s: footer line 1 missing unified ctx after model: %q", st.name, lines)
+		if len(lines) < 1 || !strings.Contains(lines[0], "p/m"+ctxWant) || strings.Contains(lines[0], "ctx:") {
+			t.Errorf("%s: footer line 1 missing unified bare ctx after model: %q", st.name, lines)
 		}
 		compact := s.compactFooterLines(120, 24)[0]
-		if !strings.Contains(compact, "ctx:0.1%/128K") {
-			t.Errorf("%s: compact footer missing ctx: %q", st.name, compact)
+		if !strings.Contains(compact, "0.1%/128K") || strings.Contains(compact, "ctx:") {
+			t.Errorf("%s: compact footer missing bare ctx: %q", st.name, compact)
 		}
 		// Narrow compact footer drops ctx (fit-or-drop), never overflows.
 		if got := s.compactFooterLines(40, 10)[0]; markdown.VisibleWidth(got) > 40 {
 			t.Errorf("%s: compact footer exceeds cols: %q", st.name, got)
 		}
 	}
+}
+
+// TestBusyFooterUsageLabelsUseMutedColor pins REQ-TUI-004/SPEC-T §2.1.6:
+// footer labels (↑, ↓, tx:, rx:) are muted and values are text in both idle
+// and busy modes (full and compact footers).
+func TestBusyFooterUsageLabelsUseMutedColor(t *testing.T) {
+	th, _ := LookupTheme("dark")
+	newSession := func(busy bool) *session {
+		return &session{
+			cfg: config.Default(), mode: core.PermissionChat, modelRef: "p/m",
+			themeName: "dark", theme: th, colors: true,
+			opts: Options{WorkDir: "/tmp/w"}, busy: busy,
+			usage: core.Usage{
+				InputTokens: 2000, OutputTokens: 1500,
+				RequestBytes: 1536, ResponseBytes: 700,
+			},
+		}
+	}
+	muted := "\x1b[" + th.Muted + ";" + th.Muted + "m"
+	text := "\x1b[" + th.Muted + ";" + th.Text + "m"
+	wants := []string{
+		muted + " ↑" + text + "2K",
+		muted + " ↓" + text + "1.5K",
+		muted + " tx:" + text + "1.50K",
+		muted + " rx:" + text + "700B",
+	}
+	check := func(name, line string, wants []string) {
+		t.Helper()
+		for _, want := range wants {
+			if !strings.Contains(line, want) {
+				t.Errorf("%s: missing muted-label/text-value %q in %q", name, want, line)
+			}
+		}
+	}
+	idle := newSession(false).fullFooterLines(200)
+	if len(idle) < 2 {
+		t.Fatalf("idle full footer lines = %d, want 2", len(idle))
+	}
+	check("idle full", idle[1], wants)
+	busy := newSession(true).fullFooterLines(200)
+	if len(busy) < 2 {
+		t.Fatalf("busy full footer lines = %d, want 2", len(busy))
+	}
+	check("busy full", busy[1], wants)
+	compact := newSession(true).compactFooterLines(80, 24)
+	if len(compact) != 1 {
+		t.Fatalf("busy compact footer lines = %d, want 1", len(compact))
+	}
+	// Compact busy shows only ↑/↓ tokens (SPEC-T §2.1.6), not tx:/rx:.
+	check("busy compact", compact[0], wants[:2])
 }
 
 // EOF: "footer_test.go"

@@ -1,1 +1,1 @@
-DONE session-tui 2026-12-22T11:40:46Z subagent observation footer: ctx: right after model: (D-138); SPEC/REQ-TUI-032/SPEC-T 2.1.9, tests, tmux UI-047; commit b17fc1c
+DONE stream-usage 2026-12-24T20:41:37Z BUG 0130 streaming usage fixed: stream_options.include_usage in OpenAI streaming request

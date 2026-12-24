@@ -1,0 +1,117 @@
+.TH WE-SESSION 1 "2026-12-21" "we 0.0.1" "We Extend (we) Manual"
+.SH NAME
+we-session \- manage saved JSONL sessions
+.SH SYNOPSIS
+.B we
+[\fIglobal flags\fR] \fBsession\fR \fIoperation\fR [\fIoptions\fR] [\fIargs\fR...]
+.br
+.B we
+[\fIglobal flags\fR] \fBls\fR [\fB--json\fR] [\fB--session-dir\fR \fIDIR\fR]
+.SH DESCRIPTION
+.B we session
+lists, shows, exports, imports, deletes, forks and renames local sessions
+stored as JSONL under the session directory. The directory is resolved in
+this order: \fB--session-dir\fR, \fBWE_SESSION_DIR\fR, the
+\fBsession-dir\fR configuration key, then \fI~/.we/sessions\fR. Each saved
+session keeps its header (ID, workspace, model, name, timestamps) and
+dialogue messages. Session files can also be resumed with
+\fBwe --resume <id>\fR, \fBwe run --resume\fR or
+\fBwe session ...\fR; \fBwe ls\fR is a shortcut for
+\fBwe session list\fR.
+.PP
+Sessions store masked content; raw secrets are not written to session
+files or logs. Use
+.B we session --help
+for full English help and
+.B we session -h
+for the short option list; both exit with status 0.
+.SH COMMANDS
+.TP
+.B list
+List all saved sessions with ID, update time, model, message count, working
+directory and optional name. \fBls\fR is an alias.
+.TP
+.B show \fR<id>
+Show session metadata and message count; \fB--json\fR prints the header and
+messages as JSON.
+.TP
+.B export \fR<id> [<file>]
+Export a session as JSONL (default) or HTML. HTML is selected by
+\fB--format html\fR or by a \fI.html\fR/\fI.htm\fR output file name; without a
+file the result goes to standard output.
+.TP
+.B import \fR<file>
+Import a JSONL session file. Existing sessions with the same ID are refused
+unless \fB--overwrite\fR is given.
+.TP
+.B delete \fR<id>
+Delete a session by ID.
+.TP
+.B fork \fR<id>
+Fork a session with a new ID into the current workspace, keeping the source
+messages; \fB--name\fR sets the display name.
+.TP
+.B rename \fR<id> <name>
+Rename a session; the name may contain spaces.
+.SH OPTIONS
+.TP
+.BI \-\-session\-dir " DIR"
+Session storage directory (overrides \fBWE_SESSION_DIR\fR and the
+\fBsession-dir\fR configuration key).
+.TP
+.B \-\-json
+Print JSON for \fBlist\fR and \fBshow\fR.
+.TP
+.BI \-\-format " FORMAT"
+Export format for \fBexport\fR: \fBjsonl\fR (default) or \fBhtml\fR.
+.TP
+.B \-\-overwrite
+Overwrite an existing session with the same ID on \fBimport\fR.
+.TP
+.BI \-\-name " NAME"
+Display name for a forked session.
+.TP
+.BI \-h ", " \-\-h
+Show the short option list.
+.TP
+.BI \-help ", " \-\-help
+Show full help with description, commands, environment variables, flags and
+examples.
+.SH ENVIRONMENT
+.TP
+.B WE_SESSION_DIR
+Session storage directory override.
+.TP
+.B WE_AGENT_DIR
+Agent directory (default \fI~/.we\fR).
+.TP
+.B WE_LOG_LEVEL, WE_LOG_FILE
+Logger level and optional log file path.
+.SH FILES
+.TP
+.I ~/.we/sessions/<id>.jsonl
+Saved JSONL session files (directory may be overridden).
+.TP
+.I ~/.we/sessions/
+Default session directory.
+.SH EXAMPLES
+.PP
+.nf
+we session list
+we ls
+we session list --json
+we session show 20261221T120000.000000000-abcd1234 --json
+we session export 20261221T120000.000000000-abcd1234 session.jsonl
+we session export 20261221T120000.000000000-abcd1234 session.html
+we session export 20261221T120000.000000000-abcd1234 --format html out.html
+we session import session.jsonl --overwrite
+we session fork 20261221T120000.000000000-abcd1234 --name experiment
+we session rename 20261221T120000.000000000-abcd1234 "my task"
+we session delete 20261221T120000.000000000-abcd1234
+we session --help
+.fi
+.SH SEE ALSO
+.BR we (1),
+.BR we-config (1),
+.BR we-run (1),
+.BR we-tui (1)

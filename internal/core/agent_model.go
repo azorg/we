@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/llm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/pkg/compaction"
+	"github.com/azorg/we/pkg/redact"
 )
 
 // callProvider performs one streaming or non-streaming provider call and
@@ -17,6 +17,7 @@ import (
 // plus the streamed assistant text: masked raw text (as stored in history)
 // and the decoded text shown to the user.
 func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit func(Event)) (resp *llm.Response, callDur time.Duration, emitted bool, rawText, shownText string, err error) {
+	markIssuedRequest(a.re, outbound)
 	var textDec, thinkDec *redact.StreamDecoder
 	var raw, shown strings.Builder
 	flushText := func() {
@@ -97,22 +98,32 @@ func contextOverflowError(err error) bool {
 
 // compactForOverflow folds the oldest messages once so the next provider call
 // can fit after a context-overflow error.
-func (a *Agent) compactForOverflow() bool {
+func (a *Agent) compactForOverflow(ctx context.Context, emit func(Event)) (bool, error) {
 	a.emitExtension("session_before_compact", map[string]any{
 		"messages": len(a.messages), "context_window": a.opts.ContextWindow,
 		"reason": "overflow", "keep_recent_tokens": a.opts.CompactionKeepRecentTokens,
 	})
-	res := compaction.Compact(a.messages, compaction.Options{KeepRecentTokens: a.opts.CompactionKeepRecentTokens})
+	res, _, err := a.opts.RequestAppenders.Compact(ctx, a.messages, compaction.Options{KeepRecentTokens: a.opts.CompactionKeepRecentTokens}, "overflow", a.opts.ContextWindow)
+	if err != nil {
+		return false, err
+	}
 	if res.Removed <= 0 {
 		a.emitExtension("session_compact_failed", map[string]any{"reason": "overflow", "messages": len(a.messages)})
-		return false
+		return false, nil
 	}
 	a.messages = res.Messages
 	a.recordCompaction()
+	if emit != nil {
+		emit(Event{
+			Type:          EventCompact,
+			Delta:         "overflow",
+			ContextTokens: estimateContextTokens(a.messages),
+		})
+	}
 	a.emitExtension("session_compact", map[string]any{
 		"removed": res.Removed, "kept": res.Kept, "messages": len(a.messages), "reason": "overflow",
 	})
-	return true
+	return true, nil
 }
 
 // sleepContext waits for d or returns early when ctx is canceled.

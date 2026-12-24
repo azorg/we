@@ -5,6 +5,7 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -22,7 +23,8 @@ func TestRun_ParallelSubagents(t *testing.T) {
 		}},
 		{Content: []llm.ContentBlock{{Type: "text", Text: "done"}}},
 	}}
-	var concurrent, maxSeen int32
+	var concurrent, maxSeen, started int32
+	both := make(chan struct{})
 	runner := func(_ context.Context, req SubagentRequest) (string, error) {
 		n := atomic.AddInt32(&concurrent, 1)
 		for {
@@ -31,17 +33,21 @@ func TestRun_ParallelSubagents(t *testing.T) {
 				break
 			}
 		}
-		time.Sleep(120 * time.Millisecond)
+		if atomic.AddInt32(&started, 1) == 2 {
+			close(both)
+		}
+		select {
+		case <-both:
+		case <-time.After(2 * time.Second):
+			atomic.AddInt32(&concurrent, -1)
+			return "", errors.New("subagents did not run concurrently")
+		}
 		atomic.AddInt32(&concurrent, -1)
 		return "res:" + req.Prompt, nil
 	}
-	start := time.Now()
 	res, err := Run(context.Background(), Options{WorkDir: dir, Model: "parent/m", Mode: PermissionFullAccess, Client: fc, Subagents: runner, MaxParallelSubagents: 2}, "go")
 	if err != nil || res.Text != "done" {
 		t.Fatalf("Run = %q err=%v", res.Text, err)
-	}
-	if elapsed := time.Since(start); elapsed > 210*time.Millisecond {
-		t.Errorf("subagents ran sequentially: %s", elapsed)
 	}
 	if maxSeen < 2 {
 		t.Errorf("max concurrent subagents = %d, want 2", maxSeen)

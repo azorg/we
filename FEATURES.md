@@ -3,7 +3,7 @@
 | Поле | Значение |
 |---|---|
 | Версия | 0.0.1 |
-| Дата | 2026-12-19 |
+| Дата | 2026-12-24 |
 | Статус | презентация возможностей; норматив — `doc/SPEC/` |
 | Лицензия | MIT |
 | Среда | Linux (любой современный дистрибутив); Windows — кросс-сборка + Wine smoke (SKIP без wine); macOS — только планы |
@@ -71,10 +71,22 @@
   (логин, пароль, токен, JWT, телефон и т.п.); `\#hide[...]` — передать
   маркер буквально без разбора; `prefix` (`#hide[`), `close` (`]`) и
   `escape` (`\`) настраиваются в файле конфигурации и команде
-  `we config`/`/config` (путь `redaction.markers.*`).
-- **Подстановки:** default `placeholder` — opaque обратимые токены; опция
-  `redaction.style: surrogate` — формат-сохраняющая обратимая подмена
-  (телефон/email/путь/URL/карта и др.) с проверкой коллизий.
+  `we config`/`/config` (путь `redaction.markers.*`, включая `as-is-prefix`).
+- **Обратный маркер `#as-is[...]`:** отключает маскирование для
+  заключённого текста (передаёт его в LLM буквально без ограничителей
+  маркера, авто-детекторы/теги/маркеры внутри не применяются);
+  экранирование `\#as-is[...]` передаёт конструкцию буквально с
+  работающими авто-детекторами; `]`/`\` — литеральные `]`/`\`;
+  префикс маркера настраивается `redaction.markers.as-is-prefix` (по умолчанию `#as-is[`); действует при `redaction.markers.enabled: true`; для постоянного
+  исключения — `redaction.allowlist`; не для недоверенного текста.
+- **Подстановки:** default `surrogate` — формат-сохраняющая обратимая подмена
+  (телефон/email/путь/URL/карта/ИНН/СНИЛС/IBAN и др.) с валидными
+  контрольными суммами и проверкой коллизий; `redaction.style: placeholder`
+  — аварийный fallback (opaque обратимые токены); `redaction.surrogate-guard`
+  (`auto|off|warn|reject`, default `auto`) оценивает вероятность изобретения
+  моделью по корреляции с выданными значениями и при >= 80% отклоняет
+  вызов `write`/`edit`/`bash` с выдуманными синтетическими путями или
+  `.invalid`-доменами (иначе предупреждает; `warn`/`off` ослабляют guard).
 - **Vault только локально/в памяти**; сессии/логи/аудит хранят
   маскированный текст; allowlist/теги/политика (`redaction.policy:
   ask|mask|send`, `we config redaction.policy send`,
@@ -88,6 +100,37 @@
   `/preview-request`; `we` расширяет это на PII/секреты/абсолютные пути/теги
   с явными inline-маркерами `#hide[...]`, escaping, двумя стилями
   подстановки и демаскированием на входе инструментов и ответе пользователю.
+
+**Примеры по умолчанию.** Реальный вывод `redact.NewDefault()` (подстановка
+`surrogate`, библиотека `we-embedded`; подробный отчёт — `redaction-demo`):
+
+```text
+До:
+паспорт 45 06 123456, СНИЛС 112-233-445 95, телефон +7 (926) 123-45-67
+почта alice@example.com, ключ sk-ant-abcdefghijklmnop1234567890
+путь /home/alice/project/internal/main.go
+
+После:
+паспорт 58 95 060122, СНИЛС 739-709-899 77, телефон +7 (494) 934-31-48
+почта fqjzq@qgnzkah.invalid, ключ sk-ant-ttmgoqfleheysoqz0851496221
+путь /redacted-1-4699/redacted-2-6c7d/redacted-3-b50d/redacted-4-465e/redacted-5-df7e.go
+```
+
+Телефон, email, токен и путь меняются на суррогат той же формы; СНИЛС
+сохраняет валидную контрольную сумму, пароль — длину и классы символов,
+JWT — три base64url-сегмента, а `Unmask` возвращает исходный текст.
+
+```text
+Ручной inline-маркер (значение не распознано детектором):
+До:    кодовое имя: #hide[project-codename]
+После: кодовое имя: gocnloy-rdxkafel
+```
+
+```text
+Обратный inline-маркер (redaction отключён для вхождения):
+До:    #as-is[alice@example.com]
+В LLM: alice@example.com
+```
 
 ### 2.3. Zero-config и простой один исполняемый файл (`I-01`, `I-07`, `D-02`, `D-18`)
 
@@ -153,6 +196,7 @@
   справка с описанием, командами, env, флагами и примерами.
 - Man-страницы `we(1)` на русском и английском (`doc/man/`), включены в
   `make docs`/`make check`.
+- Встроенный двуязычный (RU/EN) справочник `we handbook` — см. 2.13.
 - Коды возврата 0/1/2, `--` и pass-through, единый диспетчер апплетов.
 
 ### 2.7. Честность и приватность (`I-13`, `REQ-SEC-025`)
@@ -176,7 +220,9 @@
   у opencode `websearch`/`webfetch` встроены в ядро.
 - Единая модель расширений: prompt/MCP/skill + Go/Lua/Python (Lua —
   pure-Go sandbox, Go/Python — JSON-RPC-процессы); capability/permissions,
-  упаковка `.we-pack`, обмен, документация автора RU/EN (`REQ-EXT-*`).
+  упаковка `.we-pack`, обмен, документация автора RU/EN (`REQ-EXT-*`);
+  Lua API этап 1 (ядро и интеграции — `ADR-0068`/`ADR-0069`, `D-205`) и
+  пилоты сообщества (`extensions/`).
 - Субагенты/оркестрация разнородных LLM (облако+локально), лимиты и
   наблюдаемость (`REQ-AGENT-001/003`).
 - Матрица и автоматический гейт паритета с pi/opencode (`REQ-COMPAT-001`).
@@ -216,26 +262,130 @@
   коробки» нет; `we idx` не требует внешних зависимостей и сам
   поддерживает свежесть.
 
+### 2.11. Lua API и пилоты расширений (2026-12-22/23, `ADR-0068`/`ADR-0069`)
+
+- **Единый Lua API для популярных расширений pi/opencode:** хуки с
+  результатом (`tool_call_before` — `pass`/`block`/`ask`), дополнения
+  запроса (`input`/`context`/`session_before_compact` через
+  `request_append`), контекст вызова (`ctx.session_id`/`workdir`/`timeout_ms`/
+  `request_id`/`route`), branch-aware `we.session.state`, `we.storage` с
+  `delete`/`list`/`namespace`, `we.model.list/current/select`,
+  `we.ui.clearWidget`, событие `usage`.
+- **Интеграции:** `we.exec.capture` без shell, `we.time`, типизированные
+  `we.settings`; `we.logger.*` (ротация, маскирование, очередь 256);
+  `permissions.net`/`net-ask`; HTTP(S)-клиент (`timeout_ms`, `max_bytes`,
+  base64, управляемые редиректы) и сервер (`we.http.serve`, TLS, webhook,
+  лимиты); WebSocket-клиент/сервер (`ws`/`wss`, subprotocols,
+  permessage-deflate); SQLite (`we.db.*`, изолированные базы, квоты,
+  authorizer); динамические провайдеры (`we.providers.register/remove`) и
+  OAuth (`device_start`/`token`/`refresh`, неблокирующий browser PKCE
+  `authorize_start`/`poll`/`cancel`).
+- **Пилоты сообщества (`extensions/`):** `todo`, `plan-mode` (read-only
+  режим), `handoff`, `guard` (guardrails), `git-checkpoint`, `git-commit`,
+  `model-router`, `model-discovery`, `usage-status`, `prompt-rules`, `beep`,
+  `conformance` (сквозная проверка Lua API); все проходят `make lua-check`.
+
+### 2.12. TUI, системный промпт и наблюдаемость (2026-12-23)
+
+- **Rich TUI:** inline-изображения (Kitty/iTerm2 с fallback), LaTeX и
+  Mermaid в Unicode без внешних зависимостей, адаптивные Markdown-таблицы,
+  soft-wrap и Unicode-ширина, копирование/вставка с учётом платформ,
+  `-C/--workdir` и `/cd` со сменой проекта, закрытая история вкладок
+  субагентов, 14 тем с проверкой контрастности.
+- **Системный промпт:** секции `Tools`, `Project instructions`, `Skills`,
+  `Model`, `Environment`, `Redaction` в порядке «стабильные → изменчивые»,
+  экранирование и санитизация, детерминированный `Now` (`ADR-0055`).
+- **Наблюдаемость:** структурированные журналы расширений с ротацией и
+  маскированием, `request_id`/`route`, события `usage` для статус-виджетов,
+  аудит/сессии без секретов; MCP-серверы браузеров Firefox/Chromium как
+  внешние модули.
+
+### 2.13. Встроенный справочник `we handbook` (2026-12-24, ADR-0072)
+
+- **Всё о `we` в одном исполняемом файле:** двуязычный (RU/EN) справочник
+  встроен (`//go:embed`) — zero-config, offline, версия совпадает с
+  исполняемым файлом: компактные темы («что умеет», «что это и как работает», «как
+  настроить», диагностика) + сгенерированный из реестров референс (CLI,
+  TUI, футер, ключи конфигурации, клавиши, инструменты, события, манифест
+  расширений, однострочные сигнатуры Lua/Go/Python API, `provides`) +
+  полные руководства RU/EN как есть (manual, extensions,
+  extension-user-guide, FAQ, FEATURES, README, ROADMAP, man); внутренние
+  нормативы (`doc/SPEC`, `doc/ai`) не встраиваются.
+- **CLI и TUI:** `we handbook` (список тем, тема, `search`,
+  `manual|extensions|faq|features|readme|roadmap|man`, `full`/`all`,
+  `export` в markdown/txt, `--lang ru|en`, `--json`); `/handbook` в TUI
+  открывает в области транскрипта модальный read-only пейджер
+  (markdown-рендер) с поиском и навигацией в стиле `less`: `/` — поиск,
+  `Enter`/`n`/`N` — совпадения, `j`/`k`, `Space`/`b`, `g`/`G`, `q`/`Esc`
+  — закрыть; автодополнение; `/help` указывает на `/handbook`.
+- **LLM — только по запросу:** содержимое справочника не вставляется в
+  system prompt; доступен read-only инструмент `handbook`
+  (`list|search|read`, ограниченные результаты, без `full`/`export`) и
+  тонкий скил `we-handbook` (в каталоге только имя/описание, тело
+  читается по совпадению описания); отключаются штатными
+  `--no-skills`/`--tools`/`--exclude-tools`; `/handbook` и
+  `we handbook` в модель не отправляются.
+- **Гейт и источник истины:** референс генерируется из реестров
+  (`helpSpecs()`, `command_registry.go`, `docs_gen.go`, `keybindings.go`,
+  `pkg/ext`), темы — `doc/handbook/{ru,en}/`; `make handbook-check` в
+  `make check` проверяет покрытие инвентаря пользовательской поверхности,
+  свежесть, RU/EN parity, ссылки, бюджет объёма, отсутствие жаргонизмов
+  (термины по `doc/GLOSSARY.md`; единственное исключение — колонка
+  «понимаемые разговорные формы» генерируемой темы «Термины») и
+  внутренних нормативов/секретов; поиск понимает жаргонизмы пользователя
+  (`бинарь`, `конфиг` и др.) через алиасы из таблицы глоссария, ответы
+  используют нормативные термины.
+- **Отличие:** у pi/opencode/Claude Code нет встроенного в исполняемый файл
+  двуязычного справочника по всем возможностям с полными руководствами и
+  API-индексом, доступного offline и вызываемого агентом по запросу.
+
+### 2.14. Изображения в транскрипте: cterm, Kitty, iTerm2 и Markdown (2026-12-24, `D-234`, план 0113)
+
+- **Полноценные изображения в пределах транскрипта:** не только вложения
+  пользователя (`@path`, файл из буфера обмена), но и картинки из Markdown
+  (`![alt](src)` — локальные файлы, `file://`, `data:`-URI) и результаты
+  инструментов. Размещение привязано к строке текста: листается и
+  обрезается вместе с транскриптом, не перекрывает соседний текст;
+  прокрутка/перенос/оверлеи/выделение учитывают занятые строки.
+- **Графические терминалы:** поддержка определяется не только окружением,
+  но и активным опросом терминала (Kitty graphics `a=q`, DA1/DA2,
+  `CSI 16 t` — геометрия ячейки); протоколы — Kitty graphics (`ESC _G`),
+  iTerm2 inline (`ESC ]1337;File=`) — по возможностям терминала: cterm,
+  Kitty/Ghostty/WezTerm/Warp, iTerm2; масштабирование в ячейки с
+  сохранением пропорций. Sixel-кодер в `we` не реализуется: sixel-терминалы
+  без Kitty/iTerm2 остаются на текстовом fallback.
+- **Работа без графики и без OSC:** на терминалах без поддержки
+  (tmux/screen, dumb, неизвестный, без OSC) `we` работает штатно —
+  выводится текстовая метка (`alt`, путь или `[image <mime>]`) без
+  графических escape и без искажения вывода; OSC — желаемый, но не
+  обязательный канал.
+- **Markdown:** `![alt](src)` рендерится изображением при поддержке
+  терминала и текстовой ссылкой/меткой иначе; сетевые URL не загружаются.
+- **Статус:** реализовано (`D-234`, план 0113, `REQ-TUI-011`,
+  `REQ-TUI-017`, `IDEA.md` `I-23`); остаток — sixel-кодер и реальные
+  терминалы Kitty/iTerm2 (ограничение `D-143`).
+
 ## 3. Базовые возможности (сводно)
 
 | Возможность | Требования/решения | Статус 0.0.1 |
 |---|---|---|
 | CLI-диспетчер, `--help`/`--version`, `run`/`-p` | `REQ-CLI-001..005`, `D-14`, `D-22` | реализовано (help/man, run, команды по файлам состояния) |
-| Конфигурация YAML (JSON второй), комментарии go doc, zero-config | `REQ-CFG-001..010`, `D-03`, `D-18`, `D-26`, `D-27` | YAML/JSON, команды по файлам `we config|models|keys|mcp|permissions|trust|auth|redaction` и `/...` реализованы; confdocs — далее |
+| Конфигурация YAML (JSON второй), комментарии go doc, zero-config | `REQ-CFG-001..010`, `D-03`, `D-18`, `D-26`, `D-27` | YAML/JSON, команды по файлам `we config|models|keys|mcp|permissions|trust|auth|redaction` и `/...`, `confdocs-check` |
 | Провайдеры/модели (≥4 API × ≥16 моделей) | `REQ-CFG-006/007`, `REQ-LLM-001`, `ADR-0008` | реализовано (4 адаптера, CLI `we models`) |
 | HTTP/SOCKS5 прокси (глобально/провайдер/модель, авторизация/анонимно) | `REQ-CFG-020`, `REQ-LLM-015`, `AC-CFG-10`, `ADR-0024` | реализовано (`pkg/proxy`, конфигурация/CLI/TUI, тесты) |
 | Инструменты read/write/edit/bash/grep/find/ls | `REQ-TOOL-001..003` | реализовано + guardrails |
 | Встроенный индекс рабочего пространства (`we idx`, инструмент `idx`, `we idx mcp`), автосвежесть, stdio MCP для opencode/pi/codewhale) | `REQ-IDX-001..006`, `REQ-SEC-052`, `AC-IDX-001`, `ADR-0038/0039` | реализовано (`internal/idx`, CLI/TUI-инструмент/MCP; замеры и протокол `0055`) |
 | Встроенные веб-поиск/чтение страниц (`web_search`, `web_fetch`), выкл. по умолчанию, `/web on|off` | `REQ-TOOL-004`, `REQ-SEC-049`, `AC-TOOL-001`, `ADR-0025` | реализовано (`internal/tools`, сессия `web-tools-state`, CLI/TUI, тесты; не расширение, базовый Go-код) |
-| Права: chat default, approvals, `we permissions`, full-access | `REQ-SEC-003/004/030..043`, `D-24`, `ADR-0009` | MVP реализован; ОС-песочница/managed — далее |
+| Права: chat default, approvals, `we permissions`, full-access | `REQ-SEC-003/004/030..043`, `D-24`, `ADR-0009` | реализовано: approval-режимы, guardrails, аудит; Linux `bwrap` для Go/Python; Seatbelt/Windows sandbox — после 0.0.1 |
 | Маскирование секретов/PII/путей default-on (все типы, `#hide[...]`, escaping, placeholder/surrogate) | `REQ-SEC-044..047`, `D-25`, `D-71`, `ADR-0010/0017` | реализовано: ядро, дерево `redaction.*`, маркеры/escape, CLI/TUI-настройка, streaming-декодер |
-| TUI (raw/line, `/config` и команды файлов, `/model`, `/preview-request`, `TAB`-дерево) | `REQ-TUI-001..005`, `SPEC-T` | первый срез; полный паритет pi — далее |
+| TUI (raw/line, `/config`, `/model`, `/preview-request`, `TAB`-дерево, rich-рендер) | `REQ-TUI-001..046`, `SPEC-T` | реализовано: палитра/темы, поиск, `/resume`/`/tree`, изображения, LaTeX, Mermaid, `/cd`, `/handbook`; проверки tmux/PTY |
 | Встроенные темы TUI (14, включая `pi`) и контроль контрастности токенов | `REQ-TUI-004/016/040`, `AC-TUI-02` | реализовано: YAML/JSON-темы, автотест контраста ≥3.0 (`rule` ≥4.5) |
-| Сессии JSONL (`-c`, `--session`, `--no-session`) | `REQ-SES-001` | базовая реализация; `we session`, fork/tree/compact — далее |
-| Расширения prompt/MCP/skill/Go/Lua/Python | `REQ-EXT-*`, `REQ-MCP-001`, `REQ-SKILL-001` | этап 3 (план/пилот) |
-| Субагенты/оркестрация, выбор модели субагентом | `REQ-AGENT-001/003`, `D-20` | этап 4 |
-| Паритет/матрица с pi/opencode, пилот расширений | `REQ-COMPAT-001`, `AC-EXT-01` | этап 5 |
-| Документация RU/EN, man, FEATURES | `REQ-DOC-001/005/010/030`, `D-28` | README/руководство/man/FEATURES есть; расширяется |
+| Сессии JSONL (`-c`, `--session`, `--no-session`) | `REQ-SES-001` | реализовано: resume/fork/clone/name/import/export/compact/tree, branch-aware состояние расширений |
+| Расширения prompt/MCP/skill/Go/Lua/Python | `REQ-EXT-*`, `REQ-MCP-001`, `REQ-SKILL-001` | реализовано: все рантаймы, `.we-pack`, Lua API этап 1 (`ADR-0068/0069`), conformance, пилоты сообщества |
+| Субагенты/оркестрация, выбор модели субагентом | `REQ-AGENT-001/003`, `D-20` | реализовано: параллельные субагенты, лимиты/глубина/бюджеты, роли, наблюдаемость |
+| Паритет/матрица с pi/opencode, пилот расширений | `REQ-COMPAT-001`, `AC-EXT-01` | PASS: `PARITY.tsv` (0 planned), `ext-pilot-check` 12/12 |
+| Документация RU/EN, man, FEATURES | `REQ-DOC-001/005/010/030`, `D-28` | README/руководство/extensions/man/FEATURES RU+EN; гейты docs-i18n, commands, man |
+| Встроенный двуязычный справочник `we handbook` (полные руководства + компактные темы + референс/API, CLI/TUI, доступ LLM по запросу) | `REQ-CLI-008`, `REQ-DOC-035..037`, `REQ-TUI-046`, `REQ-TOOL-005`, `ADR-0072` | реализовано (ADR-0072, `D-224`–`D-228`; план 0111, протокол 0081) |
 | Телеметрия | `REQ-SEC-025` | отсутствует полностью |
 
 ## 4. Отличия и достоинства (кратко)
@@ -254,23 +404,32 @@
    произвольное число моделей, субагенты с выбором модели.
 6. **Честность:** нет телеметрии, fail-closed, явные ошибки/коды, полная
    трасса IDEA→SPEC→план→тест→гейты и открытая MIT-лицензия.
+7. **Знания о себе в одном файле:** встроенный двуязычный справочник
+   `we handbook` с полными руководствами, референсом команд/TUI/конфигурации
+   и API расширений — offline, вызванный пользователем или LLM по запросу
+   (в контекст без запроса не попадает).
 
 ## 5. Границы и не-цели
 
 - Нет собственного инференса/обучения моделей, облачного сервиса/аккаунтов/
   телеметрии, обязательных Node/Python venv, полного клона opencode.
 - Веб/GUI/desktop — вне замысла 0.0.1 (ядро UI-agnostic, `D-19`).
-- ОС-песочница (bubblewrap/Seatbelt), managed policy, полный TUI-паритет,
-  расширения и субагенты — по этапам (см. `TODO.md`/`doc/ai/plans`).
+- В 0.0.1 Linux `bwrap` изолирует Go/Python-расширения; ОС-песочница
+  инструментов/Seatbelt/Windows, managed policy и расширенный LSP/IDE —
+  после 0.0.1 (см. `doc/SPEC/SPEC-I-open-issues.md`).
 
 ## 6. Доказательства и проверки
 
 ```bash
-make check        # scripts/scaffold/man/versions/links/go/idea-check
-make build        # bin/we (CGO_ENABLED=0)
-make test         # go test ./...
-make docs         # релизные TXT/ODT/PDF + man RU/EN
-make features-pdf # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES-SHA256)
+make check            # L0/L1: скрипты/каркас/man/go/idea/trace/i18n/безопасность/TUI
+make build            # bin/we (CGO_ENABLED=0)
+make test             # go test ./...
+make test-race        # go test -race -count=1 ./...
+make e2e-matrix-check # E2E против реального bin/we
+make ext-pilot-check  # пилот авторов расширений (12 задач)
+make windows-check    # Windows cross-build + Wine smoke (SKIP без wine)
+make docs             # релизные TXT/ODT/PDF + man RU/EN
+make features-pdf     # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES-SHA256)
 ```
 
 Ссылки: `IDEA.md`, `doc/SPEC/SPEC.md`, `doc/SPEC/SPEC-F-security.md`,
@@ -332,7 +491,7 @@ make features-pdf # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES-SHA
 
 | Агент | Провайдеры/локальные модели | Расширения (MCP/skills/hooks/плагины) | Субагенты/оркестрация | Сессии/память/компакция | Веб-поиск/чтение | Встроенный индекс кода/документов | LSP/план-режим |
 |---|---|---|---|---|---|---|---|
-| **we** | 4 адаптера (Anthropic Messages, OpenAI-compatible, Google GenAI, Ollama); облако+локально, без лимита моделей | prompt/MCP/skill + Go/Lua/Python (этап 3) | этап 4 (выбор модели субагентом) | JSONL, `we session`; fork/compact — далее | встроенные `web_search`/`web_fetch`, выкл. по умолчанию, `/web on\|off`, без API-ключей | да: `we idx` (AST-`sym`/`refs`, `docs`/`map`, автосвежий кэш; CLI + инструмент `idx` + MCP `we idx mcp`) | нет в 0.0.1 |
+| **we** | 4 адаптера (Anthropic Messages, OpenAI-compatible, Google GenAI, Ollama); облако+локально, без лимита моделей | prompt/MCP/skill + Go/Lua/Python; Lua API этап 1, `.we-pack`, пилоты | да: параллельные субагенты, роли, выбор модели, лимиты/аудит | JSONL-дерево: resume/fork/clone/compact/tree/export/import | встроенные `web_search`/`web_fetch`, выкл. по умолчанию, `/web on\|off`, без API-ключей | да: `we idx` (AST-`sym`/`refs`, `docs`/`map`, автосвежий кэш; CLI + инструмент `idx` + MCP `we idx mcp`) | LSP нет; план-режим — пилот `plan-mode` |
 | pi | `pi-ai`: OpenAI, Anthropic, Google, Bedrock…, локальные | extensions (TS/JS), skills, prompt templates, темы, пакеты npm/git; MCP — встроенное расширение | нет встроенных (расширениями) | JSONL-дерево, fork/clone/compact/export | внешнее расширение `web.ts`, выкл. по умолчанию | нет (grep/ripgrep, find/fd; внешние индексы — MCP) | LSP нет; план-режим расширением |
 | opencode | 75+ провайдеров, локальные | plugins, MCP, skills, агенты | да (`plan`/`general`) | SQLite | встроенные `websearch`/`webfetch` | нет (grep/ripgrep, glob; LSP) | LSP да; plan-агент да |
 | codewhale | 30+ (DeepSeek по умолчанию, OpenRouter, HF, Ollama, vLLM/SGLang) | MCP, skills, hooks, plugins, workflows | да (sub-agents, Fleets) | receipts, `/undo`/`/restore`, `/goal` | веб-доступ инструментами/MCP | нет (grep_files/file_search; LSP) | LSP н/д; режим Accept Edits |
@@ -475,16 +634,17 @@ make features-pdf # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES-SHA
 
 - **Экосистема и зрелость:** у pi/opencode/codewhale/Claude Code —
   плагины/пакеты/маркетплейсы, сотни контрибьюторов; у `we` — 0.0.1.
-- **Расширения Go/Lua/Python и субагенты** — этапы 3–4 (у opencode,
-  codewhale, Qwen Code, Kimi Code, grok-cli — уже есть).
-- **LSP и план-режим** — у `we` нет (есть у opencode, Crush, Aider,
-  Qwen Code, Cline, Reasonix, Kimi Code).
-- **ОС-песочница** — у `we` в планах (есть у codewhale, Gemini CLI,
-  OpenHands, Open Interpreter, gptme, grok-cli, Octomind, Muse Code).
+- **Расширения Go/Lua/Python и субагенты** реализованы в 0.0.1 (Lua API
+  этап 1, Go/Python JSON-RPC, параллельные субагенты); отставание — в
+  зрелости экосистемы и готовых пакетах.
+- **LSP** — у `we` нет (есть у opencode, Crush, Aider, Qwen Code, Cline,
+  Reasonix, Kimi Code); план-режим реализован пилотом `plan-mode` (read-only).
+- **ОС-песочница:** Linux `bwrap` для Go/Python реализована; Seatbelt/Windows
+  sandbox и managed policy — после 0.0.1 (`OPEN-01`).
 - **Desktop/web/серверные интерфейсы и IDE-интеграции** — вне замысла
   0.0.1 (у opencode, codewhale, Qwen Code, Cline, OpenHands — есть).
-- **Компакция контекста/fork/дерево сессий** — у `we` базовая JSONL-сессия
-  (у pi, Tau, opencode, gptme, Mistral Vibe — развитые).
+- **Компакция/fork/дерево сессий** — у `we` реализованы JSONL-сессии с
+  compact/fork/tree; развитые память/stateful-режимы — вне 0.0.1.
 
 ### 7.6. Выводы
 

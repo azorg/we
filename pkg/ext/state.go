@@ -48,6 +48,7 @@ type ExtensionState struct {
 func LoadState(dir string) (ExtensionState, error) {
 	st := ExtensionState{Extensions: map[string]bool{}}
 	path := StatePath(dir)
+	// #nosec G304 -- extension state path under the fixed agent state directory
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {

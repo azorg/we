@@ -26,16 +26,12 @@ const (
 	inputReadTimeout = 100 * time.Millisecond
 	// pasteReadTimeout bounds reading a bracketed-paste chunk.
 	pasteReadTimeout = 250 * time.Millisecond
-	// sequenceReadTimeout bounds reading the bytes of an escape sequence.
-	sequenceReadTimeout = 50 * time.Millisecond
 	// doublePressWindow detects double Escape / Ctrl+C presses.
 	doublePressWindow = 500 * time.Millisecond
 	// scrollbarFlashDuration keeps the auto scrollbar visible after scrolling.
 	scrollbarFlashDuration = time.Second
 	// shellFallbackTimeout bounds a shell command when limits are zero.
 	shellFallbackTimeout = time.Duration(config.DefaultBashTimeoutMS) * time.Millisecond
-	// wizardKeyStep is the wizard step used to capture keybindings.
-	wizardKeyStep = 9
 	// maxKillRing bounds the editor kill ring.
 	maxKillRing = 50
 	// maxUndoStack bounds the editor undo history.
@@ -81,8 +77,6 @@ const (
 	// minPopupHeight and minPopupWidth bound the editor popup.
 	minPopupHeight = 2
 	minPopupWidth  = 20
-	// maxCompletionResults bounds completion candidate lists.
-	maxCompletionResults = 4
 	// maxVisibleCompletions bounds visible completion rows.
 	maxVisibleCompletions = 5
 	// footerWidthTierRow switches the footer to the three-row layout.

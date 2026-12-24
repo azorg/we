@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/azorg/we/pkg/markdown"
+	"github.com/azorg/we/pkg/textwidth"
 )
 
 // OverlaySpec describes a custom component/overlay registered by an
@@ -280,25 +281,35 @@ func (r *OverlayRegistry) OverlayIDs() []string {
 // composeOverlayLine replaces columns [startCol, startCol+len(box)) of base
 // with box content in visible cells, preserving the row width limit.
 func composeOverlayLine(base, box string, startCol, cols int) string {
+	// Inline image rows carry terminal graphics escapes, not text: compositing
+	// an overlay onto them would corrupt the sequence (D-148).
+	if isTerminalImageRow(base) {
+		return base
+	}
 	if startCol < 0 {
 		startCol = 0
 	}
 	if cols < 1 {
 		cols = 1
 	}
-	baseRunes := visibleLineRunes(base)
-	boxRunes := visibleLineRunes(box)
-	if len(baseRunes) < startCol+len(boxRunes) {
-		grow := startCol + len(boxRunes) - len(baseRunes)
-		baseRunes = append(baseRunes, []rune(strings.Repeat(" ", grow))...)
+	// Clear either half of a wide glyph intersected by the overlay edge.
+	base = string(visibleLineRunes(base))
+	box = string(visibleLineRunes(box))
+	startCol = min(startCol, cols)
+	left := ""
+	if startCol > 0 {
+		left = textwidth.Truncate(base, startCol)
 	}
-	for i, r := range boxRunes {
-		if startCol+i < len(baseRunes) {
-			baseRunes[startCol+i] = r
-		}
+	left += strings.Repeat(" ", startCol-textwidth.Width(left))
+	end := startCol + textwidth.Width(box)
+	col := 0
+	for len(base) > 0 && col < end {
+		n, w := textwidth.Next(base)
+		base = base[n:]
+		col += w
 	}
-	if len(baseRunes) > cols {
-		baseRunes = baseRunes[:cols]
+	if col > end {
+		base = strings.Repeat(" ", col-end) + base
 	}
-	return string(baseRunes)
+	return textwidth.Truncate(left+box+base, cols)
 }

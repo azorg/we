@@ -234,7 +234,6 @@ func streamTransport(rt http.RoundTripper, connectTimeout, headerTimeout time.Du
 	}
 	clone := tr.Clone()
 	origDial := clone.DialContext
-	legacyDial := clone.Dial
 	if connectTimeout > 0 {
 		clone.TLSHandshakeTimeout = connectTimeout
 		clone.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
@@ -246,9 +245,6 @@ func streamTransport(rt http.RoundTripper, connectTimeout, headerTimeout time.Du
 			}
 			if origDial != nil {
 				return origDial(dctx, network, addr)
-			}
-			if legacyDial != nil {
-				return legacyDial(network, addr)
 			}
 			return (&net.Dialer{Timeout: connectTimeout}).DialContext(dctx, network, addr)
 		}

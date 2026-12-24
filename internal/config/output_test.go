@@ -62,7 +62,7 @@ hide-thinking-block: true
 		t.Fatalf("alias output = %+v err=%v", cfg.Output, err)
 	}
 	// Environment overrides.
-	os.Remove(aliasPath)
+	_ = os.Remove(aliasPath)
 	t.Setenv("WE_OUTPUT_LEVEL", "quiet")
 	t.Setenv("WE_OUTPUT_PREVIEW_LINES", "9")
 	t.Setenv("WE_OUTPUT_THINKING_LINES", "3")

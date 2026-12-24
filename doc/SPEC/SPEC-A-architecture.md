@@ -5,7 +5,7 @@
 | Файл | `doc/SPEC/SPEC-A-architecture.md` |
 | Версия | 0.0.1 |
 | Дата | 2026-12-19 |
-| Статус | DRAFT |
+| Статус | ACTIVE |
 | Примечание | SPEC — требования; декомпозиция/ADR — `doc/ARCHITECTURE.md`, `doc/ai/adr/` |
 
 ## 1. Нормативные требования
@@ -20,7 +20,8 @@
   негативные тесты.
 - `REQ-ARCH-003 (MUST)` Внешние зависимости MUST быть ограничены
   `pkg/EXTERNAL.md` (xlog, yconf/confdoc/genconf, YAML-пакеты, SQLite,
-  gopher-lua, x/term/pty при необходимости); локальные копии внешних
+  gopher-lua, `coder/websocket`, `clipperhouse/displaywidth`/`uax14`,
+  x/term/pty при необходимости); локальные копии внешних
   модулей и Fyne/cgo-компоненты MUST NOT использоваться (`REQ-BUILD-001`).
 - `REQ-ARCH-004 (MUST)` Сессии/конфигурация/секреты MUST иметь раздельных
   владельцев и явные форматы с версией/миграцией (`SPEC-B`).
@@ -53,11 +54,13 @@
 - `REQ-ARCH-007 (MUST)` Маскирование чувствительных данных (redaction)
   MUST быть отдельной публичной библиотекой `pkg/redact` (stdlib-only, без
   импортов `internal/*`) с декомпозицией: движок (`pkg/redact`), библиотека
-  детекторов (`pkg/redact/detect`), библиотека прямого и обратного
-  преобразования (`pkg/redact/transform`), словари человекоподобных
-  подстановок (`pkg/redact/dict`), vault в памяти; интеграция с агентом —
-  через `internal/core` (`redaction_gate.go`), настройки — `internal/config`
-  (`REQ-SEC-053`, `REQ-SEC-054`, ADR-0043). Проверка: `make arch-check`,
+  детекторов и шаблонов (`pkg/redact/detect`), библиотека прямого и
+  обратного преобразования (`pkg/redact/transform`), пользовательские
+  словари (`pkg/redact/dict`, без встроенных списков слов), vault в
+  памяти; формат шаблонов и правила замены — `REQ-SEC-055`/ADR-0045;
+  интеграция с агентом — через `internal/core` (`redaction_gate.go`),
+  настройки — `internal/config` (`REQ-SEC-053`, `REQ-SEC-054`,
+  `REQ-SEC-055`, ADR-0043/ADR-0045). Проверка: `make arch-check`,
   `go test ./pkg/redact/...`, ревью границ.
 
 ## 2. Ограничения

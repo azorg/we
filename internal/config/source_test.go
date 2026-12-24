@@ -70,6 +70,7 @@ func TestMenuSourceConfigGetSetUnsetChoicesFailClosedAndScope(t *testing.T) {
 		{"config:redaction.style", "surrogate", "surrogate"},
 		{"config:redaction.markers.enabled", "false", "false"},
 		{"config:redaction.markers.prefix", "#tag[", "#tag["},
+		{"config:redaction.markers.as-is-prefix", "#keep[", "#keep["},
 		{"config:redaction.markers.close", "]", "]"},
 		{"config:redaction.markers.escape", "~", "~"},
 	} {
@@ -140,19 +141,22 @@ func TestMenuSourceConfigGetSetUnsetChoicesFailClosedAndScope(t *testing.T) {
 		t.Fatalf("bash timeout after unset = %q", got)
 	}
 	for _, path := range []string{
-		"config:redaction.markers.prefix", "config:redaction.markers.close",
+		"config:redaction.markers.prefix", "config:redaction.markers.as-is-prefix", "config:redaction.markers.close",
 		"config:redaction.markers.escape", "config:redaction.markers.enabled",
 	} {
 		if err := src.Unset(path); err != nil {
 			t.Fatalf("unset %s: %v", path, err)
 		}
 	}
-	prefix, closeSeq, escape := DefaultRedactionMarkerPrefix, DefaultRedactionMarkerClose, DefaultRedactionMarkerEscape
+	prefix, asIsPrefix, closeSeq, escape := DefaultRedactionMarkerPrefix, DefaultRedactionMarkerAsIsPrefix, DefaultRedactionMarkerClose, DefaultRedactionMarkerEscape
 	if got, _ := src.Get("config:redaction.markers.enabled"); got != "true" {
 		t.Fatalf("markers enabled after unset = %q", got)
 	}
 	if got, _ := src.Get("config:redaction.markers.prefix"); got != prefix {
 		t.Fatalf("markers prefix after unset = %q", got)
+	}
+	if got, _ := src.Get("config:redaction.markers.as-is-prefix"); got != asIsPrefix {
+		t.Fatalf("markers as-is-prefix after unset = %q", got)
 	}
 	if got, _ := src.Get("config:redaction.markers.close"); got != closeSeq {
 		t.Fatalf("markers close after unset = %q", got)
@@ -170,7 +174,7 @@ func TestMenuSourceConfigGetSetUnsetChoicesFailClosedAndScope(t *testing.T) {
 	if err := src.Unset("config:redaction.style"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := src.Get("config:redaction.style"); got != "placeholder" {
+	if got, _ := src.Get("config:redaction.style"); got != "surrogate" {
 		t.Fatalf("redaction style after unset = %q", got)
 	}
 

@@ -367,4 +367,132 @@ func FuzzResolve(f *testing.F) {
 	})
 }
 
+type featureSource struct {
+	fakeSource
+	childrenPath string
+	formPath     string
+	actionPath   string
+	actionArgs   []string
+	err          error
+}
+
+func (f *featureSource) Children(path string) ([]menu.Node, error) {
+	f.childrenPath = path
+	return []menu.Node{{ID: " "}, {ID: "current", Description: "Installed version", ValueKind: menu.ValueString}}, f.err
+}
+
+func (f *featureSource) Form(path string) (*menu.Form, error) {
+	f.formPath = path
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &menu.Form{Path: path, Title: "Calibration", Steps: []menu.Step{{ID: "level", ValueKind: menu.ValueInt}}}, nil
+}
+
+func (f *featureSource) RunActionArgs(path string, args []string) (string, error) {
+	f.actionPath, f.actionArgs = path, args
+	return "calibrated", f.err
+}
+
+func TestSessionDynamicChildrenAndRoot(t *testing.T) {
+	tr := testTree(t)
+	branch, err := tr.AddBranch("versions", "Versions", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := &featureSource{fakeSource: fakeSource{values: map[string]string{"versions:current": "1.2"}}}
+	s, err := menu.NewSession(tr, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := s.Goto("versions")
+	if err != nil || v.Path != "versions" || src.childrenPath != "versions" || len(v.Items) != 1 || v.Items[0] != (menu.Item{Value: "current", Label: "current", Description: "Installed version", Index: 1, Total: 1}) {
+		t.Fatalf("dynamic branch = %+v, %v; provider path = %q", v, err, src.childrenPath)
+	}
+	if s.Tree() != tr || s.Current() != branch || s.CandidateCount() != 1 {
+		t.Fatalf("unexpected tree/current/count: %p, %p, %d", s.Tree(), s.Current(), s.CandidateCount())
+	}
+	if v := s.Input("not present"); len(v.Items) != 0 || v.Selected != -1 {
+		t.Fatalf("unmatched filter = %+v", v)
+	}
+	if v, err := s.Enter(); err != nil || v.Path != "versions" || len(v.Items) != 0 || v.Editing {
+		t.Fatalf("enter without candidates = %+v, %v", v, err)
+	}
+	if v := s.Cycle(false); v.Selected != -1 || v.Position != "" {
+		t.Fatalf("cycle without candidates = %+v", v)
+	}
+	if v := s.Input(" INSTALLED "); len(v.Items) != 1 || v.Items[0].Value != "current" {
+		t.Fatalf("filter by description = %+v", v)
+	}
+	v, err = s.Enter()
+	if err != nil || v.Path != "versions:current" || v.Kind != menu.KindOption || !v.Editing || v.Input != "1.2" || v.Prompt != v.Path || strings.Join(v.Breadcrumb, "/") != "Versions/current" {
+		t.Fatalf("dynamic option = %+v, %v", v, err)
+	}
+	if s.Current().Parent != branch || len(branch.Children) != 0 {
+		t.Fatal("dynamic option has wrong parent or mutated the static tree")
+	}
+	if v := s.Root(); v.Path != "" || v.Editing || v.Input != "" || v.Selected != -1 || len(v.Items) != 3 || src.sets != 0 {
+		t.Fatalf("reset to root = %+v, Set calls = %d", v, src.sets)
+	}
+	src.err = errors.New("versions unavailable")
+	if v, err := s.Goto("versions"); err != nil || v.Path != "versions" || len(v.Items) != 0 {
+		t.Fatalf("failed provider returned candidates: %+v, %v", v, err)
+	}
+}
+
+func TestSessionOperationFormAndDispatch(t *testing.T) {
+	const path = "models:calibrate"
+	tr := testTree(t)
+	src := &featureSource{}
+	s, err := menu.NewSession(tr, src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, err := s.Select(path); err != nil || v.Path != path || v.Editing || v.Done || src.actionPath != "" {
+		t.Fatalf("direct navigation ran operation: %+v, %v; dispatch path = %q", v, err, src.actionPath)
+	}
+	form, err := s.Form()
+	if err != nil || form == nil || form.Path != path || form.Title != "Calibration" || len(form.Steps) != 1 || form.Steps[0].ID != "level" || form.Steps[0].ValueKind != menu.ValueInt || src.formPath != path {
+		t.Fatalf("form = %+v, %v; provider path = %q", form, err, src.formPath)
+	}
+	src.err = errors.New("operation unavailable")
+	if form, err := s.Form(); form != nil || !errors.Is(err, src.err) {
+		t.Errorf("unavailable form = %+v, %v", form, err)
+	}
+	if v, err := s.Submit(); !errors.Is(err, src.err) || v.Path != path || v.Error != src.err.Error() || v.Done || v.Message != "" {
+		t.Fatalf("failed operation = %+v, %v", v, err)
+	}
+	src.err = nil
+	if v, err := s.Enter(); err != nil || v.Path != path || v.Error != "" || !v.Done || v.Message != "calibrated" {
+		t.Fatalf("operation = %+v, %v", v, err)
+	}
+	if src.actionPath != path || src.actionArgs != nil || src.actions != 0 || src.sets != 0 {
+		t.Fatalf("unexpected action dispatch: %+v", src)
+	}
+}
+
+func TestSessionDirectSelectByAlias(t *testing.T) {
+	const path = "config:ui.lang"
+	src := &fakeSource{values: map[string]string{path: "en"}}
+	s, err := menu.NewSession(testTree(t), src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if form, err := s.Form(); form != nil || !errors.Is(err, menu.ErrNotFound) {
+		t.Errorf("form without provider = %+v, %v", form, err)
+	}
+	if v, err := s.Select("/lang"); err != nil || v.Path != path || !v.Editing || v.Input != "en" || src.sets != 0 {
+		t.Fatalf("direct alias select = %+v, %v; Set calls = %d", v, err, src.sets)
+	}
+	if v, err := s.Select("missing"); err == nil || err.Error() != `menu: unknown path "missing"` || v.Path != path || !v.Editing || v.Error != err.Error() || src.sets != 0 {
+		t.Fatalf("direct select of unknown path = %+v, %v; Set calls = %d", v, err, src.sets)
+	}
+	if v := s.Input("ru"); v.Input != "ru" || v.Error != "" || !v.Editing {
+		t.Fatalf("replacement input = %+v", v)
+	}
+	if v, err := s.Enter(); err != nil || v.Editing || v.Error != "" || v.Message != "applied: "+path || src.sets != 1 || src.values[path] != "ru" {
+		t.Fatalf("apply alias edit = %+v, %v; source = %+v", v, err, src)
+	}
+}
+
 // EOF: "menu_test.go"

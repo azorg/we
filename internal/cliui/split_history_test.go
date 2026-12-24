@@ -126,21 +126,21 @@ func TestLineEditorSplitHistoryRecall(t *testing.T) {
 	}
 
 	ed.setLine("")
-	ed.handleKey("up")
+	_, _, _ = ed.handleKey("up")
 	if got := string(ed.buf); got != "hello prompt" {
 		t.Fatalf("empty Up = %q, want hello prompt", got)
 	}
-	ed.handleKey("down")
+	_, _, _ = ed.handleKey("down")
 	if got := string(ed.buf); got != "" {
 		t.Fatalf("Down draft = %q, want empty", got)
 	}
 
 	ed.setLine("/")
-	ed.handleKey("up")
+	_, _, _ = ed.handleKey("up")
 	if got := string(ed.buf); got != "/help" {
 		t.Fatalf("slash Up = %q, want /help", got)
 	}
-	ed.handleKey("down")
+	_, _, _ = ed.handleKey("down")
 	if got := string(ed.buf); got != "/" {
 		t.Fatalf("slash Down draft = %q, want slash", got)
 	}
@@ -157,11 +157,79 @@ func TestReadInteractiveLineSplitHistoryFallback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	var out bytes.Buffer
 	line, err := ReadInteractiveLine(f, bufio.NewReader(f), &out, "> ", NewSplitHistory(10), nil)
 	if err != nil || line != "hello" || out.String() != "> " {
 		t.Fatalf("line = %q err=%v out=%q", line, err, out.String())
+	}
+}
+
+// TestSplitHistoryNextForUsesCurrentLineKind verifies that Down follows the
+// stream of the current line and never advances prompt history for a slash
+// line (or command history for a prompt line).
+func TestSplitHistoryNextForUsesCurrentLineKind(t *testing.T) {
+	h := NewSplitHistory(10)
+	h.Add("prompt one")
+	h.Add("prompt two")
+	h.Add("/help")
+	h.Add("/help keys")
+
+	if got, ok := h.Prev(""); !ok || got != "prompt two" {
+		t.Fatalf("Prev prompt = %q ok=%v", got, ok)
+	}
+	if got, ok := h.NextFor("/"); ok || got != "" {
+		t.Fatalf("NextFor slash after prompt browsing = %q ok=%v, want no movement", got, ok)
+	}
+	if got, ok := h.Prev("/"); !ok || got != "/help keys" {
+		t.Fatalf("Prev command after slash switch = %q ok=%v", got, ok)
+	}
+	if got, ok := h.NextFor("plain"); ok || got != "" {
+		t.Fatalf("NextFor prompt after command browsing = %q ok=%v, want no movement", got, ok)
+	}
+	if got, ok := h.Prev("/"); !ok || got != "/help keys" {
+		t.Fatalf("Prev command must restart after stream reset = %q ok=%v", got, ok)
+	}
+	if got, ok := h.Prev("/"); !ok || got != "/help" {
+		t.Fatalf("Prev older command = %q ok=%v", got, ok)
+	}
+	if got, ok := h.NextFor("/"); !ok || got != "/help keys" {
+		t.Fatalf("NextFor slash command = %q ok=%v, want /help keys", got, ok)
+	}
+	if got, ok := h.NextFor("/"); !ok || got != "/" {
+		t.Fatalf("NextFor slash draft = %q ok=%v, want draft", got, ok)
+	}
+}
+
+// TestLineEditorSlashDownDoesNotAdvancePromptHistory verifies the interactive
+// line editor keeps a slash line intact when prompt history was browsed before
+// and Down is pressed after switching the line to a command.
+func TestLineEditorSlashDownDoesNotAdvancePromptHistory(t *testing.T) {
+	var out bytes.Buffer
+	ed := &lineEditor{prompt: "> ", out: &out, history: NewSplitHistory(10)}
+	h := ed.history.(*SplitHistory)
+	h.Add("prompt one")
+	h.Add("prompt two")
+	h.Add("/help")
+	h.Add("/help keys")
+
+	ed.setLine("")
+	_, _, _ = ed.handleKey("up")
+	if got := string(ed.buf); got != "prompt two" {
+		t.Fatalf("empty Up = %q, want prompt two", got)
+	}
+	ed.setLine("/")
+	_, _, _ = ed.handleKey("down")
+	if got := string(ed.buf); got != "/" {
+		t.Fatalf("slash Down after prompt browsing = %q, want slash preserved", got)
+	}
+	_, _, _ = ed.handleKey("up")
+	if got := string(ed.buf); got != "/help keys" {
+		t.Fatalf("slash Up after prompt browsing = %q, want /help keys", got)
+	}
+	_, _, _ = ed.handleKey("down")
+	if got := string(ed.buf); got != "/" {
+		t.Fatalf("slash Down draft = %q, want slash", got)
 	}
 }
 

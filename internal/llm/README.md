@@ -345,7 +345,7 @@ func NormalizeThinking(level string) string
 ```
 
 <a name="Retryable"></a>
-## func [Retryable](<retry.go#L166-L205>)
+## func [Retryable](<retry.go#L166-L202>)
 
 Retryable reports whether err is a transient provider/network failure that
 may be retried before response bytes are received.
@@ -780,7 +780,7 @@ type OpenAIClient struct {
 ```
 
 <a name="OpenAIClient.Messages"></a>
-### func (*OpenAIClient) [Messages](<openai.go#L123-L184>)
+### func (*OpenAIClient) [Messages](<openai.go#L133-L194>)
 
 Messages sends an OpenAI chat completions request and decodes the response.
 
@@ -789,7 +789,7 @@ func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, er
 ```
 
 <a name="OpenAIClient.MessagesStream"></a>
-### func (*OpenAIClient) [MessagesStream](<openai.go#L373-L574>)
+### func (*OpenAIClient) [MessagesStream](<openai.go#L383-L585>)
 
 MessagesStream sends a streaming OpenAI chat completions request and
 invokes onDelta for incremental text/thinking updates.
@@ -799,7 +799,7 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 ```
 
 <a name="OpenAIClient.Send"></a>
-### func (*OpenAIClient) [Send](<openai.go#L111-L120>)
+### func (*OpenAIClient) [Send](<openai.go#L121-L130>)
 
 Send sends one user prompt to the provider.
 
@@ -974,7 +974,7 @@ func NewRetryClient(inner MessagesClient) *RetryClient
 ```
 
 <a name="RetryClient.Messages"></a>
-### func (*RetryClient) [Messages](<retry.go#L208-L226>)
+### func (*RetryClient) [Messages](<retry.go#L205-L223>)
 
 Messages sends req with retries for transient errors.
 
@@ -983,7 +983,7 @@ func (c *RetryClient) Messages(ctx context.Context, req Request) (*Response, err
 ```
 
 <a name="RetryClient.MessagesStream"></a>
-### func (*RetryClient) [MessagesStream](<retry.go#L231-L269>)
+### func (*RetryClient) [MessagesStream](<retry.go#L228-L266>)
 
 MessagesStream streams req with retries only while no delta has been
 emitted. Once any text/thinking delta was delivered, errors are returned

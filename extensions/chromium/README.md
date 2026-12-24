@@ -12,11 +12,13 @@ extensions).
 
 ## Requirements
 
-- An external Chromium MCP server in `PATH`, by default `we-mcp-chromium`
+- An external Chromium MCP server, by default `we-mcp-chromium`
   (standalone Go executable, separate module/release, plan 0082; it drives
   Chromium and other Chromium-based browsers through the DevTools Protocol
-  (CDP) on `127.0.0.1`). You can also put another server into
-  `servers.yaml`.
+  (CDP) on `127.0.0.1`). A bare `command` name is looked up in `PATH`, then
+  in `~/.we/mcp` and in `share/we/mcp` next to the `we` executable
+  (`sudo make install` places the servers there). You can also put another
+  server into `servers.yaml`.
 - A Chromium-based browser with remote debugging: `chromium`,
   `chromium-browser`, `google-chrome`, `google-chrome-stable` or `chrome`.
   Google Chrome 136+ requires a dedicated `--user-data-dir` for remote
@@ -29,7 +31,7 @@ extensions).
 ## Install and use
 
 ```sh
-# Build/install the external server separately so `we-mcp-chromium` is in PATH.
+# Build/install the external server separately into the user MCP directory.
 make build-mcp-chromium
 install -m 0755 bin/we-mcp-chromium "$HOME/.we/mcp/we-mcp-chromium"
 we ext pack extensions/chromium

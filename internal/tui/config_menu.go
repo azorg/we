@@ -12,8 +12,9 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/pkg/menu"
+	"github.com/azorg/we/pkg/redact"
+	"github.com/azorg/we/pkg/redact/detect"
 	"github.com/azorg/we/pkg/trust"
 )
 
@@ -193,10 +194,11 @@ type redactionMenuSource struct {
 
 func (r *redactionMenuSource) currentScope() string {
 	if r != nil && r.s != nil {
-		if r.s.redaction != nil && r.s.redaction.SessionPolicy() != "" {
+		_, source := r.s.effectiveRedactionPolicy()
+		switch source {
+		case "session":
 			return "session"
-		}
-		if proj, err := config.ProjectRedactionPolicy(r.s.agentDir(), r.s.opts.WorkDir); err == nil && proj != "" {
+		case "project":
 			return "project"
 		}
 	}
@@ -375,11 +377,6 @@ func resolveConfigSegments(n *menu.Node, segs []string) (*menu.Node, map[string]
 		}
 	}
 	return nil, nil
-}
-
-func matchNodeSegments(n *menu.Node, segs []string) *menu.Node {
-	resolved, _ := resolveConfigSegments(n, segs)
-	return resolved
 }
 
 // resolveConfigNode resolves a branch-relative concrete path against the
@@ -1056,18 +1053,19 @@ func (s *session) handleConfigMenuLine(line string) string {
 		}
 		return out
 	}
-	if lower == "" || lower == "enter" {
+	switch lower {
+	case "", "enter":
 		if out := s.configMenuKey("enter"); out != "" {
 			if s.cfgMenu == nil {
 				return out
 			}
 			return out + s.configMenuText(s.configMenuView())
 		}
-	} else if lower == "tab" || lower == "next" {
+	case "tab", "next":
 		s.configMenuKey("tab")
-	} else if lower == "shift+tab" || lower == "prev" || lower == "previous" {
+	case "shift+tab", "prev", "previous":
 		s.configMenuKey("shift+tab")
-	} else if lower == "esc" || lower == "escape" || lower == "back" {
+	case "esc", "escape", "back":
 		out := s.configMenuKey("escape")
 		if s.cfgMenu == nil {
 			return out
@@ -1075,7 +1073,7 @@ func (s *session) handleConfigMenuLine(line string) string {
 		if out != "" {
 			return out + "\n" + s.configMenuText(s.configMenuView())
 		}
-	} else {
+	default:
 		items := view.Items
 		idx := -1
 		if n := atoiPositive(trimmed); n >= 1 && n <= len(items) {
@@ -1214,6 +1212,25 @@ func (s *session) handleRedactionFileCommand(args []string) string {
 	switch first {
 	case "status", "policy", "reset", "preview":
 		return s.configRedactionOperation(args)
+	case "templates":
+		if len(args) > 1 && strings.EqualFold(args[1], "write") {
+			force := len(args) > 2 && strings.EqualFold(args[2], "force")
+			path := config.RedactionTemplatesPath(s.cfg.EffectiveAgentDir())
+			if !force {
+				if _, err := os.Lstat(path); err == nil {
+					return fmt.Sprintf("error: %s already exists (use /redaction templates write force)", path)
+				}
+			}
+			if err := detect.WriteEmbeddedYAML(path); err != nil {
+				return "error: " + err.Error()
+			}
+			return "redaction templates written: " + path
+		}
+		out := detect.EmbeddedYAML()
+		if out == "" {
+			return "error: embedded template library is unavailable"
+		}
+		return out
 	case "unset":
 		if len(args) < 2 {
 			return "error: usage: /redaction unset <path>"
@@ -1612,15 +1629,6 @@ func (s *session) configShowBranch(base *config.MenuSource, branch string) strin
 	return out
 }
 
-func (s *session) configBranchShow(base *config.MenuSource, branch string) string {
-	tree := config.BuildMenuTree()
-	node, err := tree.Find(branch)
-	if err != nil || node == nil {
-		return "error: unknown config branch " + branch
-	}
-	return s.configNodeShow(base, node)
-}
-
 func (s *session) configNodeShow(base *config.MenuSource, node *menu.Node) string {
 	var lines []string
 	file, _ := config.BranchFile(strings.Split(node.Path, ":")[0])
@@ -1722,6 +1730,8 @@ func (s *session) configAppliedOutput(realPath string, base *config.MenuSource) 
 		warning = "warning: redaction policy send; sensitive data may be sent to the LLM provider without prompting"
 	case path == "config:redaction.markers.prefix" && (value == "#" || value == "#["):
 		warning = "warning: prefix conflicts with Rust attributes (#[...]); escape literal markers with \\\\"
+	case path == "config:redaction.markers.as-is-prefix" && (value == "#" || value == "#["):
+		warning = "warning: exemption prefix conflicts with Rust attributes (#[...]); escape literal markers with \\\\"
 	}
 	if node != nil && node.RestartRequired && !node.Live {
 		out += " (next start)"
@@ -1803,16 +1813,12 @@ func (s *session) configRedactionOperation(args []string) string {
 	switch sub {
 	case "status":
 		cfg := s.cfg
-		markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
+		markersEnabled, prefix, asIsPrefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
 		style := strings.ToLower(strings.TrimSpace(cfg.Redaction.Style))
-		if style != "surrogate" {
-			style = "placeholder"
+		if style != "placeholder" {
+			style = "surrogate"
 		}
-		effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, s.agentDir(), s.opts.WorkDir)
-		if s.redaction != nil && s.redaction.SessionPolicy() != "" {
-			effective = string(s.redaction.SessionPolicy())
-			effectiveSource = "session"
-		}
+		effective, effectiveSource := s.effectiveRedactionPolicy()
 		lines := []string{
 			"redaction: " + enabledWord(true),
 			"policy: " + cfg.Redaction.EffectivePolicy(),
@@ -1822,8 +1828,9 @@ func (s *session) configRedactionOperation(args []string) string {
 			fmt.Sprintf("allowlist: %d", len(cfg.Redaction.Allowlist)),
 			fmt.Sprintf("tags: %d", len(cfg.Redaction.Tags)),
 			"style: " + style,
-			fmt.Sprintf("markers: %s prefix=%q close=%q escape=%q",
-				enabledWord(markersEnabled), prefix, closeSeq, escape),
+			"surrogate-guard: " + redact.NormalizeSurrogateGuard(cfg.Redaction.SurrogateGuard),
+			fmt.Sprintf("markers: %s prefix=%q as-is-prefix=%q close=%q escape=%q",
+				enabledWord(markersEnabled), prefix, asIsPrefix, closeSeq, escape),
 		}
 		if proj, err := config.ProjectRedactionPolicy(s.agentDir(), s.opts.WorkDir); err == nil && proj != "" {
 			lines = append(lines, "project-policy: "+proj)
@@ -1870,11 +1877,7 @@ func (s *session) configRedactionOperation(args []string) string {
 func (s *session) configRedactionPolicy(args []string) string {
 	const usage = "use: /redaction policy [ask|mask|send] [session|project|global]"
 	cfg := s.cfg
-	effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, s.agentDir(), s.opts.WorkDir)
-	if s.redaction != nil && s.redaction.SessionPolicy() != "" {
-		effective = string(s.redaction.SessionPolicy())
-		effectiveSource = "session"
-	}
+	effective, effectiveSource := s.effectiveRedactionPolicy()
 	show := func(prefix string) string {
 		lines := []string{
 			prefix + "policy: " + cfg.Redaction.EffectivePolicy(),
@@ -1905,7 +1908,7 @@ func (s *session) configRedactionPolicy(args []string) string {
 	default:
 		return fmt.Sprintf("error: invalid redaction policy %q (ask|mask|send); %s", args[0], usage)
 	}
-	if len(args) == 1 {
+	if len(args) < 2 {
 		out, err := s.openRedactionPicker("scope", value)
 		if err != nil {
 			return "error: " + err.Error()
@@ -2790,7 +2793,10 @@ func (s *session) completeRedactionArgs(prior []string) []completionItem {
 			commandItem("reset", "reset redaction policy in a scope"),
 			commandItem("preview", "mask text for the provider without sending it"),
 		}
+		// The concrete projects.<workspace>.policy leaf stays in the visible
+		// part of the menu (five rows) before the trailing operations.
 		out = append(out, s.redactionPathItems()...)
+		out = append(out, commandItem("templates", "print the embedded redaction templates YAML"))
 		return append(out, commandItem("unset", "reset a workspace policy to its default"))
 	}
 	if strings.ToLower(strings.TrimSpace(prior[0])) == "unset" {
@@ -2827,6 +2833,15 @@ func (s *session) completeRedactionArgs(prior []string) []completionItem {
 				commandItem("global", "clear user policy"),
 				commandItem("all", "clear all scopes"),
 			}
+		}
+	case "templates":
+		if len(prior) == 1 {
+			return []completionItem{
+				commandItem("write", "write the embedded templates file to the settings directory"),
+			}
+		}
+		if len(prior) == 2 && strings.EqualFold(strings.TrimSpace(prior[1]), "write") {
+			return []completionItem{commandItem("force", "overwrite an existing templates file")}
 		}
 	}
 	return nil
@@ -2875,25 +2890,6 @@ func (s *session) unsetLeafItems(base *config.MenuSource, branch string) []compl
 		}
 		seen[leaf.rel] = true
 		out = append(out, commandItem(leaf.rel, configNodeCompletionDesc(leaf.node)))
-	}
-	return out
-}
-
-func configPathItems(tree *menu.Tree, optionsOnly bool) []completionItem {
-	var out []completionItem
-	for _, path := range tree.Paths() {
-		node, err := tree.Find(path)
-		if err != nil || node == nil {
-			continue
-		}
-		if optionsOnly && node.Kind != menu.KindOption {
-			continue
-		}
-		desc := node.Description
-		if desc == "" {
-			desc = node.Title
-		}
-		out = append(out, completionItem{Value: path, Label: path, Desc: desc})
 	}
 	return out
 }

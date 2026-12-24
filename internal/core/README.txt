@@ -34,23 +34,55 @@ var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive
 
 FUNCTIONS
 
+func BaseContextTokens(opts Options) int
+    BaseContextTokens estimates the static request prefix without running hooks
+    or contacting a provider. The caller supplies the active tool registry.
+
 func DirectoryCapability(tool string) string
     DirectoryCapability reports the directory-subtree capability for a tool:
-    "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
+    "read" for read/grep/find/ls/idx/handbook, "write" for write/edit, or ""
+    otherwise.
 
 func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTools []string, ok bool)
     DirectoryGrantPlan normalizes a tool call resource into a directory glob
     pattern ("dir/**", or "*" for the workspace root) and the list of tools
-    sharing that capability. Read grants cover read/grep/find/ls/idx; write
-    grants cover write/edit. Other tools cannot receive directory grants.
+    sharing that capability. Read grants cover read/grep/find/ls/idx/handbook;
+    write grants cover write/edit. Other tools cannot receive directory grants.
 
 func FormatRedactionCandidate(c RedactionCandidateSummary) string
-    FormatRedactionCandidate renders one candidate summary for CLI/TUI prompts:
-    kind, count when greater than one, and masked value previews (BUG 0063).
+    FormatRedactionCandidate renders one candidate kind for the local ask
+    dialog: kind, count when greater than one, and explicit value -> replacement
+    pairs (never masked with asterisks).
+
+func FormatRedactionKinds(req RedactionRequest) string
+    FormatRedactionKinds renders candidate kinds and counts without values for
+    transcript, session and audit-safe decision summaries.
+
+func FormatRedactionSummaryLines(req RedactionRequest) []string
+    FormatRedactionSummaryLines renders the candidate list header and one line
+    per kind for TUI/CLI local dialogs. The returned text contains raw candidate
+    values and their replacements; callers must keep it in the local dialog and
+    out of transcripts, sessions, audit and logs.
+
+func GuardPanic()
+    GuardPanic restores registered process state (the TUI terminal modes) and
+    aborts with the panic message, stack and exit status 2 when the current
+    goroutine panics. A panic in a background goroutine skips the event loop's
+    deferred teardown and would leave the terminal raw; defer GuardPanic in
+    every background worker that can panic while the TUI owns the terminal.
 
 func PreviewRequest(opts Options, prompt string) (llm.Request, error)
     PreviewRequest builds the first provider request for prompt with the same
     system prompt, history, tools and redaction as Run, without sending it.
+
+func PreviewRequestContext(ctx context.Context, opts Options, prompt string) (llm.Request, error)
+    PreviewRequestContext applies request additions with the caller deadline.
+
+func SetPanicHook(f func())
+    SetPanicHook registers f to run before a recovered panic in a background
+    worker aborts the process (nil clears the hook). The TUI registers its
+    terminal restore so a panic outside the event loop still returns the
+    terminal to its original state.
 
 
 TYPES
@@ -129,6 +161,9 @@ type ApprovalRequest struct {
 	Mode     PermissionMode
 	Input    string
 	Reason   string
+
+	// OnceOnly prevents offering or storing a persistent grant.
+	OnceOnly bool
 }
     ApprovalRequest describes an action waiting for explicit user approval.
 
@@ -185,6 +220,10 @@ type Event struct {
 	Window   int
 	MaxSteps int
 
+	// ContextTokens is the estimated conversation token count after
+	// compaction (EventCompact).
+	ContextTokens int
+
 	// HasToolCalls reports whether a finalized turn requested tool calls
 	// (EventTurnEnd); intermediate assistant text is associated with them.
 	HasToolCalls bool
@@ -208,6 +247,12 @@ const (
 	// EventUsage is emitted after each provider call with cumulative usage
 	// for the current Run so interactive frontends can update live cost/counters.
 	EventUsage EventType = "usage"
+
+	// EventCompact is emitted after automatic context compaction replaced the
+	// conversation history (auto threshold or provider overflow recovery).
+	// Delta carries the compaction reason ("auto" or "overflow") and
+	// ContextTokens the estimated conversation tokens after compaction.
+	EventCompact EventType = "compact"
 )
     Additional stateful-agent event types used by interactive frontends to
     commit streamed assistant turns and queued user messages in order.
@@ -300,6 +345,18 @@ type Options struct {
 	// Model is the provider model identifier.
 	Model string
 
+	// Provider is the provider name shown in the system prompt Model section
+	// (SPEC-D 5.11); empty omits it.
+	Provider string
+
+	// ModelName is the human-readable model name shown in the system prompt
+	// Model section; empty falls back to Model.
+	ModelName string
+
+	// Now supplies the current time for the system prompt Environment date
+	// section; nil uses time.Now.
+	Now func() time.Time
+
 	// Thinking is the normalized thinking level (off..max) sent to providers.
 	Thinking string
 
@@ -316,6 +373,12 @@ type Options struct {
 
 	// AppendSystemPrompt is appended to the effective system prompt.
 	AppendSystemPrompt string
+
+	// InlineImageHint describes the active TUI display in the default prompt.
+	InlineImageHint string
+
+	// RenderHint describes the active TUI terminal rendering in the default prompt.
+	RenderHint string
 
 	// Skills lists skills advertised in the system prompt catalog when a
 	// read tool is available.
@@ -339,11 +402,17 @@ type Options struct {
 	// OnEvent receives UI-agnostic loop events; may be nil.
 	OnEvent func(Event)
 
+	// RequestAppenders add text to user input, transient context and summaries.
+	RequestAppenders RequestAppenders
+
 	// ExtensionEvent receives extension lifecycle/agent/tool events per
 	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
 	// context*, provider_*, tool_*, subagent_start/end); nil disables
 	// extension dispatch.
 	ExtensionEvent func(name string, payload map[string]any)
+
+	// ToolFilters are inherited by nested agent loops in registration order.
+	ToolFilters []ToolFilter
 
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
 	// may be nil (no rules configured).
@@ -407,6 +476,11 @@ type Options struct {
 
 	// ToolLimits configures built-in tool time/output/read limits.
 	ToolLimits tools.Limits
+
+	// DisableToolHomeExpansion treats a leading ~ in file tool paths as a
+	// literal workspace path instead of expanding it to the home directory
+	// (config tools.expandHome=false).
+	DisableToolHomeExpansion bool
 
 	// SessionMaxTokens caps total provider tokens for this run (0: unlimited).
 	SessionMaxTokens int
@@ -545,19 +619,27 @@ func (f RedactionApproverFunc) ApproveRedaction(ctx context.Context, req Redacti
     ApproveRedaction implements RedactionApprover.
 
 type RedactionCandidateSummary struct {
-	Kind     string
-	Count    int
-	Previews []string
+	Kind         string
+	Count        int
+	Replacements []RedactionReplacement
 }
-    RedactionCandidateSummary describes one kind of redaction candidate without
-    exposing its raw value. Previews holds masked hints (first/last rune with
-    "***" in the middle) so the user can tell which values matched.
+    RedactionCandidateSummary describes one kind of redaction candidate. Count
+    is the number of candidate values and Replacements holds up to four distinct
+    value -> substitution pairs for the local ask dialog.
 
 type RedactionDecision struct {
 	Action RedactionAction
 	Scope  RedactionScope
 }
     RedactionDecision is the user's redaction menu answer.
+
+type RedactionReplacement struct {
+	Value       string
+	Replacement string
+}
+    RedactionReplacement pairs one candidate value with the exact substitution
+    masking would use for it. It is shown only in the local interactive ask
+    dialog so the user can see what would be replaced with what.
 
 type RedactionRequest struct {
 	Candidates []RedactionCandidateSummary
@@ -576,6 +658,19 @@ const (
 	RedactionScopeGlobal  RedactionScope = "global"
 )
     Redaction decision scopes (mirroring permission scopes).
+
+type RequestAppender struct {
+	Name   string
+	Append func(context.Context, string, map[string]any) (string, error)
+}
+    RequestAppender contributes text only. The host owns roles and attribution.
+
+type RequestAppenders []RequestAppender
+    RequestAppenders runs in extension load order, independently of event
+    observers.
+
+func (hooks RequestAppenders) Compact(ctx context.Context, history []llm.Message, opts compaction.Options, reason string, window int) (compaction.Result, string, error)
+    Compact applies extra instructions only when there is a summary to build.
 
 type Result struct {
 	// Text is the final assistant text.
@@ -645,6 +740,9 @@ type SubagentInfo struct {
     subagent_start and subagent_end events (REQ-AGENT-005).
 
 type SubagentRequest struct {
+	// ToolFilters are inherited by nested agent loops in registration order.
+	ToolFilters []ToolFilter
+
 	// Role is the optional role name (agents/*.md).
 	Role string
 
@@ -674,6 +772,12 @@ type SubagentRequest struct {
 
 type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, error)
     SubagentRunner executes a subagent task (frontend wiring, model resolution).
+
+type ToolFilter struct {
+	Name  string
+	Check func(ctx context.Context, id, tool, resource string) string
+}
+    ToolFilter is a restrictive check on masked call metadata, not arguments.
 
 type Turn struct {
 	// Assistant is the masked assistant message stored in history.

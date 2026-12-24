@@ -132,4 +132,61 @@ func TestWebContextPropagation(t *testing.T) {
 	}
 }
 
+// TestWebCommandDuringWorkingAppliesToCurrentRun covers TD-014/D-158: /web
+// on|off typed while a run is Working publishes to the switch of the run in
+// flight, so the context the executor already holds reports the new state on
+// its next model step, and the transcript message states the immediate effect.
+func TestWebCommandDuringWorkingAppliesToCurrentRun(t *testing.T) {
+	s := registryTestSession(t)
+	// Run() starts every session with a disabled switch (see New/Run).
+	s.webSwitch = tools.NewWebToolsSwitch(false)
+	runCtx := s.webContext(context.Background())
+	if tools.WebToolsEnabled(runCtx) {
+		t.Fatal("web tools must start disabled")
+	}
+	s.busy = true
+	out := s.handleCommand("/web on")
+	if !strings.Contains(out, "web tools ON") || !strings.Contains(out, "next model step") {
+		t.Fatalf("/web on during Working = %q", out)
+	}
+	if !tools.WebToolsEnabled(runCtx) {
+		t.Fatal("run context did not pick up /web on during Working")
+	}
+	if sw := tools.WebToolsSwitchFrom(runCtx); sw == nil || !sw.Enabled() {
+		t.Fatal("run context carries no enabled web-tools switch")
+	}
+	out = s.handleCommand("/web off")
+	if !strings.Contains(out, "web tools OFF") || !strings.Contains(out, "next model step") {
+		t.Fatalf("/web off during Working = %q", out)
+	}
+	if tools.WebToolsEnabled(runCtx) {
+		t.Fatal("run context kept web tools enabled after /web off")
+	}
+	s.busy = false
+	if out := s.handleCommand("/web on"); strings.Contains(out, "next model step") {
+		t.Fatalf("idle /web on must not claim a current-run effect: %q", out)
+	}
+	if !tools.WebToolsEnabled(s.webContext(context.Background())) {
+		t.Fatal("next run context did not pick up /web on")
+	}
+}
+
+// TestWebCommandNewSessionResetsSwitch checks that /new disables the switch
+// published to later runs as well as the session flag.
+func TestWebCommandNewSessionResetsSwitch(t *testing.T) {
+	s := registryTestSession(t)
+	s.webSwitch = tools.NewWebToolsSwitch(false)
+	runCtx := s.webContext(context.Background())
+	if out := s.handleCommand("/web on"); !strings.Contains(out, "web tools ON") {
+		t.Fatalf("/web on = %q", out)
+	}
+	if !tools.WebToolsEnabled(runCtx) {
+		t.Fatal("switch not enabled before /new")
+	}
+	_ = s.handleCommand("/new")
+	if tools.WebToolsEnabled(runCtx) {
+		t.Fatal("/new kept the switch enabled for a run in flight")
+	}
+}
+
 // EOF: "web_test.go"

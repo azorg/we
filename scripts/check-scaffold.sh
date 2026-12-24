@@ -28,13 +28,16 @@ required=(
   README.md
   README.en.md
   FAQ.md
+  ROADMAP.md
   VERSION.txt
+  doc/SECURITY.md
   doc/SPEC/README.md
   doc/ai/README.md
   doc/ai/STATE.md
   doc/ai/quality/DECISIONS.md
   pkg/EXTERNAL.md
   tools/build_idea_pdf.py
+  tools/hyphen/hyph_ru_RU.dic
 )
 
 for rel in "${required[@]}"; do
@@ -59,6 +62,7 @@ if [ -s "$ROOT/VERSION.txt" ]; then
   }
   check_version_file "IDEA.md"
   check_version_file "FEATURES.md"
+  check_version_file "doc/SECURITY.md"
   check_version_file "doc/SPEC/README.md"
   for spec in "$ROOT"/doc/SPEC/SPEC*.md; do
     [ -f "$spec" ] || continue
@@ -112,6 +116,17 @@ pdf_layout_check() {
     err "$pdf has text past the right page margin (${overflow}pt overflow)"
   else
     note "$pdf layout check: ok"
+  fi
+  # Russian auto hyphenation must be active: Cyrillic word fragments split
+  # with a hyphen appear in the bbox text (the build registers the bundled
+  # dictionary tools/hyphen/hyph_ru_RU.dic with Pyphen).
+  local cyr
+  cyr=$(pdftotext -bbox "$pdf" - 2>/dev/null |
+    LC_ALL=C.UTF-8 grep -cP '>[^<]*\p{Cyrillic}[^<]*-</word>' || true)
+  if [ "${cyr:-0}" -lt 30 ]; then
+    err "$pdf Russian hyphenation is not active (${cyr:-0} Cyrillic hyphenated fragments; tools/hyphen/hyph_ru_RU.dic)"
+  else
+    note "$pdf hyphenation: ${cyr} Cyrillic hyphenated fragments"
   fi
 }
 pdf_layout_check "$ROOT/FEATURES.pdf"

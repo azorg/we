@@ -5,29 +5,18 @@ package cmd
 import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
+	redactcfg "github.com/azorg/we/redact/config"
 )
 
 // redactionOptions builds redaction engine options from configuration,
 // including effective inline marker settings and replacement style.
 func redactionOptions(cfg config.Config) redact.Options {
-	markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
-	return redact.Options{
-		Enabled:   true,
-		Entities:  cfg.Redaction.Entities,
-		Allowlist: cfg.Redaction.Allowlist,
-		Tags:      cfg.Redaction.Tags,
-		Markers:   &redact.Markers{Enabled: markersEnabled, Prefix: prefix, Close: closeSeq, Escape: escape},
-		Style:     cfg.Redaction.Style,
-		Policy:    redact.NormalizePolicy(cfg.Redaction.EffectivePolicy()),
-	}
+	return redactcfg.Options(cfg)
 }
 
 func redactionOptionsForWorkspace(cfg config.Config, workDir string) redact.Options {
-	opts := redactionOptions(cfg)
-	opts.Workspace = workDir
-	opts.Policy = redact.NormalizePolicy(config.EffectiveRedactionPolicy(cfg, cfg.EffectiveAgentDir(), workDir))
-	return opts
+	return redactcfg.OptionsForWorkspace(cfg, workDir)
 }
 
 func redactionPolicyUpdate(workDir string) func(core.RedactionScope, redact.Policy) error {

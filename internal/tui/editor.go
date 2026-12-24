@@ -16,6 +16,7 @@ import (
 	"github.com/azorg/we/internal/cliui"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/pkg/textwidth"
 )
 
 var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
@@ -48,7 +49,7 @@ func normalizePastedText(text string) string {
 				switch rs[i+1] {
 				case '[':
 					i += 2
-					for i < len(rs) && !(rs[i] >= 0x40 && rs[i] <= 0x7e) {
+					for i < len(rs) && (rs[i] < 0x40 || rs[i] > 0x7e) {
 						i++
 					}
 				case ']':
@@ -257,12 +258,6 @@ func (s *session) yankFromRing() {
 	s.yank = s.killRing[idx]
 }
 
-// externalEditorCommand resolves $VISUAL/$EDITOR (fallback vi) and reports
-// whether an explicit editor was configured.
-func externalEditorCommand() (parts []string, explicit bool, err error) {
-	return externalEditorCommandWith("")
-}
-
 // externalEditorCommandWith resolves the configured externalEditor setting,
 // then $VISUAL/$EDITOR (fallback vi).
 func externalEditorCommandWith(override string) (parts []string, explicit bool, err error) {
@@ -305,7 +300,7 @@ func (s *session) editExternally() error {
 		return err
 	}
 	path := tmp.Name()
-	defer os.Remove(path)
+	defer func() { _ = os.Remove(path) }()
 	if err := tmp.Chmod(configFilePerm); err != nil {
 		_ = tmp.Close()
 		return err
@@ -348,6 +343,7 @@ func (s *session) editExternally() error {
 			}
 		}
 	}
+	// #nosec G204 -- explicit user-configured editor command, no shell
 	cmd := exec.CommandContext(context.Background(), parts[0], append(parts[1:], path)...)
 	if s.rawIn != nil {
 		cmd.Stdin = s.rawIn
@@ -363,6 +359,7 @@ func (s *session) editExternally() error {
 	if runErr != nil {
 		return fmt.Errorf("%s: %w", parts[0], runErr)
 	}
+	// #nosec G304 -- explicit user-selected file path opened in the editor
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -447,55 +444,9 @@ func (s *session) insertText(text string) {
 	s.cursor += len(rs)
 }
 
-func isGraphemeExtend(r rune) bool {
-	if unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r) {
-		return true
-	}
-	if r == 0x200d || (r >= 0xfe00 && r <= 0xfe0f) || (r >= 0x1f3fb && r <= 0x1f3ff) {
-		return true
-	}
-	return false
-}
+func prevGrapheme(rs []rune, pos int) int { return textwidth.Previous(rs, pos) }
 
-func prevGrapheme(rs []rune, pos int) int {
-	if pos <= 0 {
-		return 0
-	}
-	if pos > len(rs) {
-		pos = len(rs)
-	}
-	i := pos - 1
-	for i > 0 {
-		if isGraphemeExtend(rs[i]) || rs[i] == 0x200d {
-			i--
-			continue
-		}
-		if rs[i-1] == 0x200d {
-			i--
-			continue
-		}
-		break
-	}
-	return i
-}
-
-func nextGrapheme(rs []rune, pos int) int {
-	if pos >= len(rs) {
-		return len(rs)
-	}
-	if pos < 0 {
-		pos = 0
-	}
-	i := pos + 1
-	for i < len(rs) {
-		if isGraphemeExtend(rs[i]) || rs[i] == 0x200d || rs[i-1] == 0x200d {
-			i++
-			continue
-		}
-		break
-	}
-	return i
-}
+func nextGrapheme(rs []rune, pos int) int { return textwidth.Following(rs, pos) }
 
 func (s *session) deleteBack() {
 	if s.cursor <= 0 {
@@ -664,7 +615,7 @@ func (s *session) moveToVisualRow(rows []editorVisualRow, row, col, targetRow in
 	}
 	targetMax := editorRowMaxVisualCol(s.editBuffer, rows, targetRow)
 	targetTooShort := targetMax < col
-	moveCol := col
+	var moveCol int
 	switch {
 	case !s.preferredVisualSet || col < sourceMax:
 		if targetTooShort {
@@ -698,6 +649,22 @@ func (s *session) inputHistoryDisabled() bool {
 	return s.ui != nil && s.ui.hasDialog()
 }
 
+// completionAtCommandName reports whether the cursor is inside the first
+// slash command token of a line, where the live menu offers command names.
+func (s *session) completionAtCommandName() bool {
+	cursor := s.cursor
+	if cursor < 0 {
+		cursor = 0
+	}
+	if cursor > len(s.editBuffer) {
+		cursor = len(s.editBuffer)
+	}
+	before := string(s.editBuffer[:cursor])
+	lineStart := strings.LastIndex(before, "\n") + 1
+	line := strings.TrimLeft(before[lineStart:], " \t")
+	return strings.HasPrefix(line, "/") && !strings.ContainsAny(line, " \t")
+}
+
 // historyStream returns the history entries, cursor and draft of the stream
 // selected by the editor content: slash commands (first non-space rune "/")
 // have their own history, all other lines share the LLM/agent prompt history.
@@ -725,6 +692,7 @@ func (s *session) historyBrowsing() bool {
 // and keeps the live completion menu closed so repeated Up/Down keep browsing
 // the history instead of moving the menu selection.
 func (s *session) setHistoryBuffer(text string) {
+	s.stopCompletionCycle()
 	s.editBuffer = []rune(text)
 	s.cursor = len(s.editBuffer)
 	s.completionKey = fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer))
@@ -765,7 +733,13 @@ func (s *session) historyNext() {
 	if s.inputHistoryDisabled() {
 		return
 	}
-	entries, idx, draft := s.historyStream(string(s.editBuffer))
+	text := string(s.editBuffer)
+	entries, idx, draft := s.historyStream(text)
+	if cliui.IsCommandLine(text) {
+		resetHistoryStream(&s.hist, &s.histIdx, &s.draft)
+	} else {
+		resetHistoryStream(&s.cmdHist, &s.cmdHistIdx, &s.cmdDraft)
+	}
 	if *idx < len(*entries)-1 {
 		*idx++
 		s.setHistoryBuffer((*entries)[*idx])
@@ -784,9 +758,14 @@ func (s *session) moveUp() {
 		s.moveToVisualRow(rows, row, col, row-1)
 		return
 	}
-	// First visual line: browse history when the cursor has no column left to
-	// move to (or history browsing is active), otherwise jump to the start of
-	// the logical line, as pi does.
+	// First visual line: slash commands browse the command history directly,
+	// regardless of the cursor column and an open command-name menu, so Up/Down
+	// never require a preliminary move to the line start. Other prompts keep
+	// the pi-style line-start step before browsing history.
+	if cliui.IsCommandLine(string(s.editBuffer)) {
+		s.historyPrevious()
+		return
+	}
 	if col == 0 || s.historyBrowsing() {
 		s.historyPrevious()
 		return
@@ -803,7 +782,7 @@ func (s *session) moveDown() {
 		s.moveToVisualRow(rows, row, col, row+1)
 		return
 	}
-	if s.historyBrowsing() {
+	if cliui.IsCommandLine(string(s.editBuffer)) || s.historyBrowsing() {
 		s.historyNext()
 		return
 	}
@@ -861,10 +840,6 @@ func (s *session) effectiveModelRef() string {
 		ref = ref + ":" + s.thinking
 	}
 	return ref
-}
-
-func (s *session) complete() {
-	s.cycleCompletion(true)
 }
 
 func byteKeyName(b byte) string {
@@ -957,6 +932,14 @@ func decodeRawRune(s *session, b byte) (rune, bool) {
 }
 
 func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.File) {
+	if s.handbookPager != nil {
+		if b == 27 {
+			s.handleRawEscape(ctx, fd, out)
+			return
+		}
+		s.handleHandbookRawByte(b)
+		return
+	}
 	if s.searchOpen {
 		s.handleRawSearchByte(b)
 		return
@@ -1113,8 +1096,30 @@ func (s *session) backslashLineContinuation() bool {
 	return true
 }
 
+// keyAction resolves the configured action for a normalized key name,
+// falling back to defaults when bindings were not initialized (e.g. tests).
+func (s *session) keyAction(key string) string {
+	if s.bindings != nil {
+		if action := s.bindings.Action(key); action != "" {
+			return action
+		}
+	}
+	for action, keys := range defaultKeybindings {
+		for _, k := range keys {
+			if k == key {
+				return action
+			}
+		}
+	}
+	return ""
+}
+
 func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
 	key = normalizeKeyName(key)
+	if s.handbookPager != nil {
+		s.handleHandbookKey(key)
+		return
+	}
 	if s.cfgMenu != nil {
 		s.handleConfigMenuKey(key)
 		return
@@ -1126,6 +1131,11 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		return
 	}
 	if s.handlePickerRawKeySeq(key) {
+		return
+	}
+	switch key {
+	case "alt+l", "alt+i":
+		s.pickVisibleLink(key == "alt+i")
 		return
 	}
 	if s.observing != "" && (key == "escape" || key == "esc") {
@@ -1181,6 +1191,11 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 				return
 			}
 		case "up":
+			if s.completionIdx == 0 && s.completionAtCommandName() &&
+				!s.inputHistoryDisabled() && len(s.cmdHist) > 0 {
+				s.historyPrevious()
+				return
+			}
 			if s.completionIdx > 0 {
 				s.completionIdx--
 			}
@@ -1216,20 +1231,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.suspendTerminal()
 		return
 	}
-	action := ""
-	if s.bindings != nil {
-		action = s.bindings.Action(key)
-	}
-	if action == "" {
-		// Fallback defaults if bindings were not initialized (e.g. tests).
-		for a, keys := range defaultKeybindings {
-			for _, k := range keys {
-				if k == key {
-					action = a
-				}
-			}
-		}
-	}
+	action := s.keyAction(key)
 	if s.observing != "" && s.scrollPromptPanelAction(action) {
 		// Expanded task prompt panel on the observation tab: scroll keys
 		// scroll the prompt panel instead of the transcript (REQ-TUI-035).
@@ -1241,7 +1243,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			"app.subagent.tab1", "app.subagent.tab2", "app.subagent.tab3",
 			"app.subagent.tab4", "app.subagent.tab5", "app.subagent.tab6",
 			"app.subagent.tab7", "app.subagent.tab8", "app.subagent.tab9",
-			"app.subagent.prompt", "app.subagent.close",
+			"app.subagent.prompt", "app.subagent.close", "app.subagent.copyPrompt",
 			"app.tool.toggle", "app.thinking.toggle", "app.search",
 			"app.scroll.top", "app.scroll.bottom",
 			"tui.altScreen.pageUp", "tui.altScreen.pageDown",
@@ -1506,6 +1508,8 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.togglePromptPanel()
 	case "app.subagent.close":
 		s.closeActiveSubagentTab()
+	case "app.subagent.copyPrompt":
+		s.sayService(s.handleCopySubagentPrompt())
 	default:
 		if key != "up" && key != "down" {
 			s.resetPreferredCol()
@@ -1558,6 +1562,22 @@ func (s *session) handleRawEscape(ctx context.Context, fd uintptr, out *os.File)
 			}
 		}
 		s.applyLatePaletteResponses(string(buf))
+		return
+	case '_':
+		// APC reply (Kitty graphics query): consume through ST and apply so
+		// the reply never reaches the editor as text (D-234).
+		buf := []byte{'\x1b', '_'}
+		for i := 0; i < 4096; i++ {
+			cb, ok, err := readInputByte(s.rawReader, fd, inputReadTimeout)
+			if err != nil || !ok {
+				break
+			}
+			buf = append(buf, cb)
+			if cb == '\\' && len(buf) >= 2 && buf[len(buf)-2] == 0x1b {
+				break
+			}
+		}
+		s.applyLateKittyGraphics(string(buf))
 		return
 	case 27:
 		// Two back-to-back Escape bytes: process both presses so the
@@ -1692,8 +1712,9 @@ func parseEscapeKeySequence(seq string) string {
 func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, out *os.File) {
 	if seq == "200~" {
 		paste := s.readBracketedPaste(fd)
-		// Read-only observation consumes pasted input without buffering it.
-		if s.observing != "" {
+		// Read-only observation and the handbook pager consume pasted input
+		// without buffering it into the hidden editor.
+		if s.observing != "" || s.handbookPager != nil {
 			return
 		}
 		s.insertPaste(paste)
@@ -1709,6 +1730,12 @@ func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, ou
 	// enable the protocol so modified keys such as Ctrl+Enter arrive.
 	if strings.HasPrefix(seq, "?") && kittyFlagsRe.MatchString("\x1b["+seq) {
 		s.enableLateKeyProtocol()
+		return
+	}
+	// Reply to the cell-size query (CSI 6 ; height ; width t): store the cell
+	// geometry so inline images scale to the real terminal cells (D-148).
+	if cell, ok := parseCellSizeResponse(seq); ok {
+		s.applyImageCellSize(cell)
 		return
 	}
 	key := ""
@@ -1822,6 +1849,19 @@ func parseSGRMouse(seq string) (button, x, y int, press bool, ok bool) {
 }
 
 func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
+	if s.handbookPager != nil {
+		// The modal handbook pager owns the wheel; other mouse events must not
+		// change the hidden transcript or selection.
+		if button&scrollWheelUp != 0 {
+			switch button & 3 {
+			case 0:
+				s.scrollHandbook(-s.scrollStep())
+			case 1:
+				s.scrollHandbook(s.scrollStep())
+			}
+		}
+		return
+	}
 	// Wheel events: 64 = up, 65 = down; ignore motion bit (32). The step is
 	// configurable (scroll-lines bounds/default from config) so chat scrolling is gentle.
 	if button&scrollWheelUp != 0 {
@@ -1846,6 +1886,7 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 	}
 	// Drag selection motion events (bit 32).
 	if button&32 != 0 {
+		s.linkClick = false
 		if button&3 == 0 && s.scrollbarShown && x == s.renderedCols && y >= 1 && y <= s.renderedVisible {
 			s.jumpScrollbar(y)
 			return
@@ -1856,6 +1897,12 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		return
 	}
 	if !press {
+		click := s.linkClick
+		s.linkClick = false
+		if button == 0 && click && s.clickVisibleLink(x, y) {
+			s.clearSelection()
+			return
+		}
 		if button&3 == 0 && s.selection.drag {
 			s.finishSelection()
 		}
@@ -1930,6 +1977,7 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 	}
 	// Left click/drag in the transcript starts a text selection.
 	if button&3 == 0 && y >= 1 && y <= s.renderedVisible {
+		s.linkClick = button == 0
 		s.startSelection(x, y)
 	}
 }
@@ -2084,6 +2132,10 @@ func (s *session) pickerLabel() string {
 		return "tree> "
 	case "subagents":
 		return "subagents> "
+	case "copy-link":
+		return s.tr("link.picker") + " "
+	case "load-image":
+		return s.tr("image.picker") + " "
 	}
 	return "picker> "
 }
@@ -2181,14 +2233,10 @@ func (s *session) pickerPanelLines(cols, rows int) []string {
 }
 
 func markdownTruncatePlain(s string, width int) string {
-	if width <= 0 || len([]rune(s)) <= width {
+	if width <= 0 {
 		return s
 	}
-	r := []rune(s)
-	if width <= 1 {
-		return "…"
-	}
-	return string(r[:width-1]) + "…"
+	return truncateWithEllipsis(s, width)
 }
 
 func (s *session) selectPickerIndex(idx int) string {
@@ -2197,6 +2245,11 @@ func (s *session) selectPickerIndex(idx int) string {
 	}
 	ref := s.pickerItems[idx]
 	kind := s.picker
+	if kind == "copy-link" || kind == "load-image" {
+		s.useVisibleLink(ref, kind == "load-image")
+		s.closePicker()
+		return ""
+	}
 	if kind == "session" && idx < len(s.pickerRefs) {
 		ref = s.pickerRefs[idx]
 	}
@@ -2262,6 +2315,9 @@ func (s *session) subagentPickerPanelLines(cols, rows int) []string {
 		if itemRows >= 1 {
 			lines = append(lines, truncateWithEllipsis("no subagents", wrap))
 		}
+		if s.pickerNotice != "" && len(lines) < maxHeight {
+			lines = append(lines, truncateWithEllipsis(s.pickerNotice, wrap))
+		}
 		if len(lines) < maxHeight {
 			lines = append(lines, truncateWithEllipsis(hint, wrap))
 		}
@@ -2269,6 +2325,9 @@ func (s *session) subagentPickerPanelLines(cols, rows int) []string {
 	}
 	if len(lines) < maxHeight {
 		lines = append(lines, truncateWithEllipsis(hint, wrap))
+	}
+	if s.pickerNotice != "" && len(lines) < maxHeight {
+		lines = append(lines, truncateWithEllipsis(s.pickerNotice, wrap))
 	}
 	itemRows = maxHeight - len(lines)
 	if itemRows < 1 {
@@ -2304,6 +2363,7 @@ func (s *session) handlePickerInput(line string) string {
 			s.picker = ""
 			s.pickerSubagentIDs = nil
 			s.pickerItems = nil
+			s.pickerNotice = ""
 			s.selectSubagentTab("")
 			return ""
 		}
@@ -2311,6 +2371,7 @@ func (s *session) handlePickerInput(line string) string {
 			s.picker = ""
 			s.pickerSubagentIDs = nil
 			s.pickerItems = nil
+			s.pickerNotice = ""
 			if s.observing != "" {
 				s.selectSubagentTab("")
 			}
@@ -2324,6 +2385,7 @@ func (s *session) handlePickerInput(line string) string {
 		s.picker = ""
 		s.pickerSubagentIDs = nil
 		s.pickerItems = nil
+		s.pickerNotice = ""
 		return "error: invalid subagent selection (use number or 0 cancel)"
 	}
 	if line == "" || line == "0" || strings.EqualFold(line, "q") || strings.EqualFold(line, "cancel") {
@@ -2373,6 +2435,9 @@ func (s *session) closePicker() {
 	}
 	if kind == "tree" {
 		s.treeQuery = ""
+	}
+	if kind == "subagents" {
+		s.pickerNotice = ""
 	}
 	if kind == "subagents" && s.observing != "" {
 		s.selectSubagentTab("")
@@ -2432,6 +2497,12 @@ func (s *session) handlePickerRawKeySeq(key string) bool {
 		return true
 	}
 	if s.picker == "tree" && s.handleTreePickerKey(key) {
+		return true
+	}
+	if s.picker == "subagents" && s.keyAction(key) == "app.subagent.copyPrompt" {
+		msg := s.handleCopySubagentPrompt()
+		s.pickerNotice = msg
+		s.sayService(msg)
 		return true
 	}
 	switch key {

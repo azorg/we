@@ -13,7 +13,7 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func editorTestSession() *session {
@@ -234,7 +234,7 @@ func TestCtrlGExternalEditorRestoresFullFrame(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer out.Close()
+	defer func() { _ = out.Close() }()
 	theme, _ := LookupTheme("dark")
 	s := &session{
 		out: out, rawMode: true, rawOut: out, mode: core.PermissionChat,

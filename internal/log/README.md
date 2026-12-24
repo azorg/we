@@ -17,8 +17,32 @@ provided by github.com/azorg/xlog. The package does not log secrets.
 - [Constants](#constants)
 - [func New](#New)
 - [func NewFile](#NewFile)
+- [func NewWriterLogger](#NewWriterLogger)
 - [func Nop](#Nop)
+- [type Config](#Config)
+  - [func LoadConfig](#LoadConfig)
+  - [func (Config) ResolveCore](#Config.ResolveCore)
+  - [func (Config) ResolveExtension](#Config.ResolveExtension)
+- [type CoreConfig](#CoreConfig)
+- [type CoreSettings](#CoreSettings)
+- [type ExtensionConfig](#ExtensionConfig)
+- [type ExtensionSettings](#ExtensionSettings)
+- [type ExtensionsConfig](#ExtensionsConfig)
+- [type FileConfig](#FileConfig)
 - [type Logger](#Logger)
+- [type MultiLogger](#MultiLogger)
+  - [func Multi](#Multi)
+  - [func (*MultiLogger) Debug](#MultiLogger.Debug)
+  - [func (*MultiLogger) Error](#MultiLogger.Error)
+  - [func (*MultiLogger) Flood](#MultiLogger.Flood)
+  - [func (*MultiLogger) Info](#MultiLogger.Info)
+  - [func (*MultiLogger) Trace](#MultiLogger.Trace)
+  - [func (*MultiLogger) Warn](#MultiLogger.Warn)
+- [type RotatingWriter](#RotatingWriter)
+  - [func NewRotatingWriter](#NewRotatingWriter)
+  - [func NewRotatingWriterBudget](#NewRotatingWriterBudget)
+  - [func (*RotatingWriter) Write](#RotatingWriter.Write)
+- [type RotationConfig](#RotationConfig)
 
 <a name="constants"></a>
 ## Constants
@@ -26,6 +50,7 @@ provided by github.com/azorg/xlog. The package does not log secrets.
 <a name="DefaultRotateMaxSize"></a>
 <a name="DefaultRotateMaxAge"></a>
 <a name="DefaultRotateMaxBackups"></a>
+<a name="DefaultRotateMaxTotalMB"></a>
 <a name="DefaultLevel"></a>
 Default file-logger rotation values.
 
@@ -37,9 +62,21 @@ const (
 	DefaultRotateMaxAge = 10
 	// DefaultRotateMaxBackups is the default number of retained backups.
 	DefaultRotateMaxBackups = 5
+	// DefaultRotateMaxTotalMB is the default total disk budget for logs/.
+	DefaultRotateMaxTotalMB = 100
 	// DefaultLevel is the fallback logger level.
 	DefaultLevel = "info"
+	// maxConfigBytes bounds logger.yaml/json size.
+	maxConfigBytes = 64 << 10
 )
+```
+
+<a name="O_NOFOLLOW"></a>
+O_NOFOLLOW is the open(2) flag that rejects a final symlink component when a
+file is created or opened for writing (SPEC-F C-01, D-001).
+
+```go
+const O_NOFOLLOW = syscall.O_NOFOLLOW
 ```
 
 <a name="New"></a>
@@ -63,13 +100,143 @@ The file is created on demand; errors are handled by xlog.
 func NewFile(level, path string, maxSizeMB, maxAgeDays, maxBackups int) *xlog.Logger
 ```
 
+<a name="NewWriterLogger"></a>
+## func [NewWriterLogger](<log.go#L66-L86>)
+
+NewWriterLogger writes records in logfmt or json format to w at level.
+
+```go
+func NewWriterLogger(level, format string, w io.Writer) *xlog.Logger
+```
+
 <a name="Nop"></a>
-## func [Nop](<log.go#L66-L68>)
+## func [Nop](<log.go#L147-L149>)
 
 Nop returns a logger that discards all records.
 
 ```go
 func Nop() *xlog.Logger
+```
+
+<a name="Config"></a>
+## type [Config](<config.go#L19-L23>)
+
+Config is the optional ~/.we/logger.yaml|json configuration.
+
+```go
+type Config struct {
+	Core       CoreConfig       `yaml:"core" json:"core"`
+	Rotation   *RotationConfig  `yaml:"rotation" json:"rotation"`
+	Extensions ExtensionsConfig `yaml:"extensions" json:"extensions"`
+}
+```
+
+<a name="LoadConfig"></a>
+### func [LoadConfig](<config.go#L85-L134>)
+
+LoadConfig reads logger.yaml or logger.json from dir. It returns found=false
+when neither exists; invalid files are rejected as a whole.
+
+```go
+func LoadConfig(dir string) (Config, bool, error)
+```
+
+<a name="Config.ResolveCore"></a>
+### func (Config) [ResolveCore](<config.go#L276-L293>)
+
+ResolveCore resolves the core logger settings.
+
+```go
+func (c Config) ResolveCore() CoreSettings
+```
+
+<a name="Config.ResolveExtension"></a>
+### func (Config) [ResolveExtension](<config.go#L296-L326>)
+
+ResolveExtension applies built-in defaults, manifest hints, user defaults and overrides.
+
+```go
+func (c Config) ResolveExtension(name, hintLevel, hintFormat string) ExtensionSettings
+```
+
+<a name="CoreConfig"></a>
+## type [CoreConfig](<config.go#L26-L29>)
+
+CoreConfig configures application diagnostics.
+
+```go
+type CoreConfig struct {
+	Stderr string     `yaml:"stderr" json:"stderr"`
+	File   FileConfig `yaml:"file" json:"file"`
+}
+```
+
+<a name="CoreSettings"></a>
+## type [CoreSettings](<config.go#L61-L67>)
+
+CoreSettings is the resolved core logging configuration.
+
+```go
+type CoreSettings struct {
+	StderrLevel string
+	FileEnabled bool
+	FileLevel   string
+	FileFormat  string
+	Rotation    RotationConfig
+}
+```
+
+<a name="ExtensionConfig"></a>
+## type [ExtensionConfig](<config.go#L53-L58>)
+
+ExtensionConfig configures one extension logger (or defaults).
+
+```go
+type ExtensionConfig struct {
+	Enabled  *bool           `yaml:"enabled" json:"enabled"`
+	Level    string          `yaml:"level" json:"level"`
+	Format   string          `yaml:"format" json:"format"`
+	Rotation *RotationConfig `yaml:"rotation" json:"rotation"`
+}
+```
+
+<a name="ExtensionSettings"></a>
+## type [ExtensionSettings](<config.go#L70-L75>)
+
+ExtensionSettings is the resolved logger configuration of one extension.
+
+```go
+type ExtensionSettings struct {
+	Enabled  bool
+	Level    string
+	Format   string
+	Rotation RotationConfig
+}
+```
+
+<a name="ExtensionsConfig"></a>
+## type [ExtensionsConfig](<config.go#L47-L50>)
+
+ExtensionsConfig configures extension log files.
+
+```go
+type ExtensionsConfig struct {
+	Defaults  ExtensionConfig            `yaml:"defaults" json:"defaults"`
+	Overrides map[string]ExtensionConfig `yaml:"overrides" json:"overrides"`
+}
+```
+
+<a name="FileConfig"></a>
+## type [FileConfig](<config.go#L32-L36>)
+
+FileConfig configures the core log file.
+
+```go
+type FileConfig struct {
+	Enabled *bool  `yaml:"enabled" json:"enabled"`
+	Level   string `yaml:"level" json:"level"`
+	Format  string `yaml:"format" json:"format"`
+}
 ```
 
 <a name="Logger"></a>
@@ -83,6 +250,142 @@ type Logger interface {
 	Info(msg string, args ...any)
 	Warn(msg string, args ...any)
 	Error(msg string, args ...any)
+}
+```
+
+<a name="MultiLogger"></a>
+## type [MultiLogger](<log.go#L89-L91>)
+
+MultiLogger forwards records to several xlog loggers with their own levels.
+
+```go
+type MultiLogger struct {
+	loggers []*xlog.Logger
+}
+```
+
+<a name="Multi"></a>
+### func [Multi](<log.go#L94-L102>)
+
+Multi builds a logger forwarding to every non-nil logger.
+
+```go
+func Multi(loggers ...*xlog.Logger) *MultiLogger
+```
+
+<a name="MultiLogger.Debug"></a>
+### func (*MultiLogger) [Debug](<log.go#L105-L109>)
+
+Debug logs at debug level on every sink.
+
+```go
+func (m *MultiLogger) Debug(msg string, args ...any)
+```
+
+<a name="MultiLogger.Error"></a>
+### func (*MultiLogger) [Error](<log.go#L126-L130>)
+
+Error logs at error level on every sink.
+
+```go
+func (m *MultiLogger) Error(msg string, args ...any)
+```
+
+<a name="MultiLogger.Flood"></a>
+### func (*MultiLogger) [Flood](<log.go#L133-L137>)
+
+Flood logs at flood level on every sink.
+
+```go
+func (m *MultiLogger) Flood(msg string, args ...any)
+```
+
+<a name="MultiLogger.Info"></a>
+### func (*MultiLogger) [Info](<log.go#L112-L116>)
+
+Info logs at info level on every sink.
+
+```go
+func (m *MultiLogger) Info(msg string, args ...any)
+```
+
+<a name="MultiLogger.Trace"></a>
+### func (*MultiLogger) [Trace](<log.go#L140-L144>)
+
+Trace logs at trace level on every sink.
+
+```go
+func (m *MultiLogger) Trace(msg string, args ...any)
+```
+
+<a name="MultiLogger.Warn"></a>
+### func (*MultiLogger) [Warn](<log.go#L119-L123>)
+
+Warn logs at warn level on every sink.
+
+```go
+func (m *MultiLogger) Warn(msg string, args ...any)
+```
+
+<a name="RotatingWriter"></a>
+## type [RotatingWriter](<rotating.go#L19-L28>)
+
+RotatingWriter appends bytes to dir/base with size/age/count rotation.
+Every write reopens the file under an inter-process lock, so concurrent
+`we` processes do not write to a renamed file after rotation.
+
+```go
+type RotatingWriter struct {
+	mu            sync.Mutex
+	dir           string
+	base          string
+	rot           RotationConfig
+	maxBytes      int64
+	maxTotalBytes int64
+	budgetRoot    string
+	now           func() time.Time
+}
+```
+
+<a name="NewRotatingWriter"></a>
+### func [NewRotatingWriter](<rotating.go#L31-L33>)
+
+NewRotatingWriter creates a lazy rotating writer (no file before first write).
+
+```go
+func NewRotatingWriter(dir, base string, rot RotationConfig) (*RotatingWriter, error)
+```
+
+<a name="NewRotatingWriterBudget"></a>
+### func [NewRotatingWriterBudget](<rotating.go#L37-L57>)
+
+NewRotatingWriterBudget creates a writer whose files share a total disk
+budget rooted at budgetRoot (for example ~/.we/logs for all log files).
+
+```go
+func NewRotatingWriterBudget(dir, base string, rot RotationConfig, budgetRoot string) (*RotatingWriter, error)
+```
+
+<a name="RotatingWriter.Write"></a>
+### func (*RotatingWriter) [Write](<rotating.go#L60-L125>)
+
+Write appends p as one record under the writer and inter-process locks.
+
+```go
+func (w *RotatingWriter) Write(p []byte) (int, error)
+```
+
+<a name="RotationConfig"></a>
+## type [RotationConfig](<config.go#L39-L44>)
+
+RotationConfig configures size/age/count based file rotation.
+
+```go
+type RotationConfig struct {
+	MaxSizeMB  int `yaml:"max-size-mb" json:"max-size-mb"`
+	MaxAgeDays int `yaml:"max-age-days" json:"max-age-days"`
+	MaxBackups int `yaml:"max-backups" json:"max-backups"`
+	MaxTotalMB int `yaml:"max-total-mb" json:"max-total-mb"`
 }
 ```
 

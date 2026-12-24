@@ -1,0 +1,12 @@
+name: guard
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Fail-closed permission gate for sensitive write/edit paths and destructive bash commands
+  ru: Отказоустойчивый шлюз для чувствительных путей write/edit и опасных команд bash
+entry: main.lua
+permissions: {}
+provides:
+  commands: [guard]
+  hooks: [tool_call_before]

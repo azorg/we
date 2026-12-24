@@ -43,7 +43,7 @@ func (h *headerFlags) Set(value string) error {
 }
 
 func printConfigError(streams IO, cmd string, err error) int {
-	fmt.Fprintf(streams.Stderr, "%s: %v\n", cmd, err)
+	outWritef(streams.Stderr, "%s: %v\n", cmd, err)
 	return 1
 }
 
@@ -84,7 +84,7 @@ func parseInterspersed(fs *flag.FlagSet, args []string) error {
 
 func runConfigProvider(streams IO, args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we models provider <add|edit|remove|list> [options]")
+		outWriteln(streams.Stderr, "usage: we models provider <add|edit|remove|list> [options]")
 		return 2
 	}
 	sub := args[0]
@@ -100,22 +100,17 @@ func runConfigProvider(streams IO, args []string) int {
 		fs.StringVar(&path, "path", "", "config file path")
 		fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
-			fmt.Fprintf(streams.Stderr, "we models provider remove: %v\n", err)
+			outWritef(streams.Stderr, "we models provider remove: %v\n", err)
 			return 2
 		}
 		if name == "" && len(fs.Args()) > 0 {
 			name = fs.Args()[0]
 		}
 		if strings.TrimSpace(name) == "" {
-			fmt.Fprintln(streams.Stderr, "we models provider remove: provider name is required")
+			outWriteln(streams.Stderr, "we models provider remove: provider name is required")
 			return 2
 		}
-		svc := &config.Service{Dir: config.DefaultDir(), Path: path, NoComments: noComments}
-		if _, err := svc.Update(func(cfg *config.Config) error { return cfg.RemoveProvider(name) }); err != nil {
-			return printConfigError(streams, "we models provider remove", err)
-		}
-		fmt.Fprintf(streams.Stdout, "provider removed: %s\n", name)
-		return 0
+		return runModelsRemoveAction(streams, "we models provider remove", []string{"--provider=" + name}, path, noComments)
 	case "list":
 		fs := flag.NewFlagSet("config models provider list", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
@@ -124,7 +119,7 @@ func runConfigProvider(streams IO, args []string) int {
 		fs.StringVar(&path, "path", "", "config file path")
 		fs.BoolVar(&asJSON, "json", false, "print JSON")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
-			fmt.Fprintf(streams.Stderr, "we models provider list: %v\n", err)
+			outWritef(streams.Stderr, "we models provider list: %v\n", err)
 			return 2
 		}
 		cfg, err := loadConfigForCLI(path)
@@ -136,15 +131,15 @@ func runConfigProvider(streams IO, args []string) int {
 			return writeJSON(streams, rows)
 		}
 		if len(rows) == 0 {
-			fmt.Fprintln(streams.Stdout, "no providers configured")
+			outWriteln(streams.Stdout, "no providers configured")
 			return 0
 		}
 		for _, r := range rows {
-			fmt.Fprintf(streams.Stdout, "%s\t%s\t%s\tmodels=%s\n", r.Name, r.API, r.BaseURL, strings.Join(r.Models, ","))
+			outWritef(streams.Stdout, "%s\t%s\t%s\tmodels=%s\n", r.Name, r.API, r.BaseURL, strings.Join(r.Models, ","))
 		}
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we models provider: unknown subcommand %q\n", sub)
+		outWritef(streams.Stderr, "we models provider: unknown subcommand %q\n", sub)
 		return 2
 	}
 }
@@ -166,14 +161,14 @@ func runConfigProviderSet(streams IO, sub string, args []string) int {
 	fs.StringVar(&path, "path", "", "config file path")
 	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we models provider %s: %v\n", sub, err)
+		outWritef(streams.Stderr, "we models provider %s: %v\n", sub, err)
 		return 2
 	}
 	if name == "" && len(fs.Args()) > 0 {
 		name = fs.Args()[0]
 	}
 	if strings.TrimSpace(name) == "" {
-		fmt.Fprintf(streams.Stderr, "we models provider %s: provider name is required\n", sub)
+		outWritef(streams.Stderr, "we models provider %s: provider name is required\n", sub)
 		return 2
 	}
 	visited := map[string]bool{}
@@ -222,13 +217,13 @@ func runConfigProviderSet(streams IO, sub string, args []string) int {
 	if err != nil {
 		return printConfigError(streams, "we models provider "+sub, err)
 	}
-	fmt.Fprintf(streams.Stdout, "provider %s: %s\n", map[string]string{"add": "added", "edit": "updated"}[sub], name)
+	outWritef(streams.Stdout, "provider %s: %s\n", map[string]string{"add": "added", "edit": "updated"}[sub], name)
 	return 0
 }
 
 func runConfigModel(streams IO, args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we models model <add|edit|remove|list|default> [options]")
+		outWriteln(streams.Stderr, "usage: we models model <add|edit|remove|list|default> [options]")
 		return 2
 	}
 	sub := args[0]
@@ -239,11 +234,13 @@ func runConfigModel(streams IO, args []string) int {
 		fs := flag.NewFlagSet("config models model remove", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		var provider, id, path string
+		var noComments bool
 		fs.StringVar(&provider, "provider", "", "provider name")
 		fs.StringVar(&id, "id", "", "model identifier")
 		fs.StringVar(&path, "path", "", "config file path")
+		fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
-			fmt.Fprintf(streams.Stderr, "we models model remove: %v\n", err)
+			outWritef(streams.Stderr, "we models model remove: %v\n", err)
 			return 2
 		}
 		rest := fs.Args()
@@ -255,15 +252,10 @@ func runConfigModel(streams IO, args []string) int {
 			id = rest[0]
 		}
 		if provider == "" || id == "" {
-			fmt.Fprintln(streams.Stderr, "we models model remove: provider and model id are required")
+			outWriteln(streams.Stderr, "we models model remove: provider and model id are required")
 			return 2
 		}
-		svc := &config.Service{Dir: config.DefaultDir(), Path: path}
-		if _, err := svc.Update(func(cfg *config.Config) error { return cfg.RemoveModel(provider, id) }); err != nil {
-			return printConfigError(streams, "we models model remove", err)
-		}
-		fmt.Fprintf(streams.Stdout, "model removed: %s/%s\n", provider, id)
-		return 0
+		return runModelsRemoveAction(streams, "we models model remove", []string{"--provider=" + provider, "--model=" + id}, path, noComments)
 	case "list":
 		fs := flag.NewFlagSet("config models model list", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
@@ -273,7 +265,7 @@ func runConfigModel(streams IO, args []string) int {
 		fs.StringVar(&provider, "provider", "", "filter by provider")
 		fs.BoolVar(&asJSON, "json", false, "print JSON")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
-			fmt.Fprintf(streams.Stderr, "we models model list: %v\n", err)
+			outWritef(streams.Stderr, "we models model list: %v\n", err)
 			return 2
 		}
 		cfg, err := loadConfigForCLI(path)
@@ -294,14 +286,14 @@ func runConfigModel(streams IO, args []string) int {
 		fs.StringVar(&ref, "ref", "", "model reference provider/model[:thinking]")
 		fs.StringVar(&path, "path", "", "config file path")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
-			fmt.Fprintf(streams.Stderr, "we models model default: %v\n", err)
+			outWritef(streams.Stderr, "we models model default: %v\n", err)
 			return 2
 		}
 		if ref == "" && len(fs.Args()) > 0 {
 			ref = fs.Args()[0]
 		}
 		if strings.TrimSpace(ref) == "" {
-			fmt.Fprintln(streams.Stderr, "we models model default: model reference is required")
+			outWriteln(streams.Stderr, "we models model default: model reference is required")
 			return 2
 		}
 		svc := &config.Service{Dir: config.DefaultDir(), Path: path}
@@ -309,10 +301,10 @@ func runConfigModel(streams IO, args []string) int {
 		if err != nil {
 			return printConfigError(streams, "we models model default", err)
 		}
-		fmt.Fprintf(streams.Stdout, "default-model: %s\n", cfg.DefaultModel)
+		outWritef(streams.Stdout, "default-model: %s\n", cfg.DefaultModel)
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we models model: unknown subcommand %q\n", sub)
+		outWritef(streams.Stderr, "we models model: unknown subcommand %q\n", sub)
 		return 2
 	}
 }
@@ -377,7 +369,7 @@ func runConfigModelSet(streams IO, sub string, args []string) int {
 	fs.StringVar(&path, "path", "", "config file path")
 	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we models model %s: %v\n", sub, err)
+		outWritef(streams.Stderr, "we models model %s: %v\n", sub, err)
 		return 2
 	}
 	rest := fs.Args()
@@ -389,7 +381,7 @@ func runConfigModelSet(streams IO, sub string, args []string) int {
 		id = rest[0]
 	}
 	if strings.TrimSpace(provider) == "" || strings.TrimSpace(id) == "" {
-		fmt.Fprintf(streams.Stderr, "we models model %s: provider and model id are required\n", sub)
+		outWritef(streams.Stderr, "we models model %s: provider and model id are required\n", sub)
 		return 2
 	}
 	visited := map[string]bool{}
@@ -481,7 +473,7 @@ func runConfigModelSet(streams IO, sub string, args []string) int {
 	if err != nil {
 		return printConfigError(streams, "we models model "+sub, err)
 	}
-	fmt.Fprintf(streams.Stdout, "model %s: %s/%s\n", map[string]string{"add": "added", "edit": "updated"}[sub], provider, id)
+	outWritef(streams.Stdout, "model %s: %s/%s\n", map[string]string{"add": "added", "edit": "updated"}[sub], provider, id)
 	return 0
 }
 
@@ -529,7 +521,7 @@ func runConfigModelsSave(streams IO, cmd, op string, args []string) int {
 	fs.BoolVar(&probe, "probe", false, "probe the provider base URL reachability after saving")
 	fs.BoolVar(&interactive, "interactive", false, "start the interactive model/provider wizard")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "%s: %v\n", cmd, err)
+		outWritef(streams.Stderr, "%s: %v\n", cmd, err)
 		return 2
 	}
 	opts.ContextWindow = contextWindow.value
@@ -563,7 +555,7 @@ func runConfigModelsSave(streams IO, cmd, op string, args []string) int {
 	})
 	if interactive {
 		if strings.TrimSpace(opts.Provider) != "" || strings.TrimSpace(opts.Model) != "" || hasDataFlag {
-			fmt.Fprintf(streams.Stderr, "%s: --interactive cannot be combined with model value flags or positional provider/model\n", cmd)
+			outWritef(streams.Stderr, "%s: --interactive cannot be combined with model value flags or positional provider/model\n", cmd)
 			return 2
 		}
 		return runConfigWizardInteractive(streams, path, noComments, true)
@@ -572,7 +564,7 @@ func runConfigModelsSave(streams IO, cmd, op string, args []string) int {
 		return runConfigWizardInteractive(streams, path, noComments, true)
 	}
 	if strings.TrimSpace(opts.Provider) == "" || strings.TrimSpace(opts.Model) == "" {
-		fmt.Fprintf(streams.Stderr, "%s: --provider and --model are required (or --interactive on a TTY)\n", cmd)
+		outWritef(streams.Stderr, "%s: --provider and --model are required (or --interactive on a TTY)\n", cmd)
 		return 2
 	}
 	opts.Headers = map[string]string(headers)
@@ -597,12 +589,12 @@ func runConfigModelsSave(streams IO, cmd, op string, args []string) int {
 	if apiKeyStdin {
 		data, err := io.ReadAll(streams.Stdin)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "%s: read stdin: %v\n", cmd, err)
+			outWritef(streams.Stderr, "%s: read stdin: %v\n", cmd, err)
 			return 1
 		}
 		opts.APIKey = strings.TrimSpace(string(data))
 		if opts.APIKey == "" {
-			fmt.Fprintf(streams.Stderr, "%s: empty API key on stdin\n", cmd)
+			outWritef(streams.Stderr, "%s: empty API key on stdin\n", cmd)
 			return 2
 		}
 	}
@@ -611,15 +603,15 @@ func runConfigModelsSave(streams IO, cmd, op string, args []string) int {
 	if err != nil {
 		return printConfigError(streams, cmd, err)
 	}
-	fmt.Fprintf(streams.Stdout, "model saved: provider=%s api=%s model=%s default=%s\n",
+	outWritef(streams.Stdout, "model saved: provider=%s api=%s model=%s default=%s\n",
 		opts.Provider, cfg.Providers[opts.Provider].API, opts.Model, cfg.DefaultModel)
-	fmt.Fprintf(streams.Stdout, "config written: %s\n", config.ModelsPathFor(svc.FilePath()))
+	outWritef(streams.Stdout, "config written: %s\n", config.ModelsPathFor(svc.FilePath()))
 	if opts.APIKey != "" {
 		authName := opts.AuthRef
 		if authName == "" {
 			authName = opts.Provider
 		}
-		fmt.Fprintf(streams.Stdout, "auth: saved credentials for %s\n", authName)
+		outWritef(streams.Stdout, "auth: saved credentials for %s\n", authName)
 	}
 	if probe {
 		ok, detail := config.ProbeEndpoint(cfg.Providers[opts.Provider].BaseURL)
@@ -627,7 +619,7 @@ func runConfigModelsSave(streams IO, cmd, op string, args []string) int {
 		if ok {
 			status = "reachable"
 		}
-		fmt.Fprintf(streams.Stdout, "probe: %s (%s)\n", status, detail)
+		outWritef(streams.Stdout, "probe: %s (%s)\n", status, detail)
 	}
 	return 0
 }
@@ -655,7 +647,7 @@ func filterModelsByProvider(entries []config.ModelEntry, provider string) []conf
 
 func printModelEntries(w io.Writer, entries []config.ModelEntry) {
 	if len(entries) == 0 {
-		fmt.Fprintln(w, "no models configured")
+		outWriteln(w, "no models configured")
 		return
 	}
 	for _, e := range entries {
@@ -667,19 +659,19 @@ func printModelEntries(w io.Writer, entries []config.ModelEntry) {
 		if e.Name != "" {
 			extra = "  " + e.Name
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\t%s%s\n", e.Ref, e.API, mark, e.BaseURL, extra)
+		outWritef(w, "%s\t%s\t%s\t%s%s\n", e.Ref, e.API, mark, e.BaseURL, extra)
 	}
 }
 
 func writeJSON(streams IO, v any) int {
 	data, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we: encode JSON: %v\n", err)
+		outWritef(streams.Stderr, "we: encode JSON: %v\n", err)
 		return 1
 	}
 	data = append(data, '\n')
 	if _, err := streams.Stdout.Write(data); err != nil {
-		fmt.Fprintf(streams.Stderr, "we: write JSON: %v\n", err)
+		outWritef(streams.Stderr, "we: write JSON: %v\n", err)
 		return 1
 	}
 	return 0

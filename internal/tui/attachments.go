@@ -102,6 +102,7 @@ func expandAtMentions(prompt, workDir string) (string, []llm.ContentBlock, error
 			if info.Size() > llm.MaxImageBytes {
 				return "", nil, fmt.Errorf("@%s: image exceeds %d bytes", raw, llm.MaxImageBytes)
 			}
+			// #nosec G304 -- explicit @path attachment from the user prompt
 			data, err := os.ReadFile(path)
 			if err != nil {
 				return "", nil, fmt.Errorf("@%s: %w", raw, err)
@@ -115,6 +116,7 @@ func expandAtMentions(prompt, workDir string) (string, []llm.ContentBlock, error
 			i = j
 			continue
 		}
+		// #nosec G304 -- explicit @path attachment from the user prompt
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return "", nil, fmt.Errorf("@%s: %w", raw, err)

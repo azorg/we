@@ -1,0 +1,21 @@
+name: handoff
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Session handoff note (/handoff) that summarizes the session with the model and writes handoff.md
+  ru: "Конспект сессии для следующей (/handoff): краткое резюме через модель и файл handoff.md"
+entry: main.lua
+config:
+  max_messages:
+    type: integer
+    default: 40
+    minimum: 1
+    maximum: 200
+    description: Number of recent session messages sent to the model for the summary.
+permissions:
+  model: true
+  fs:
+    write: [handoff.md]
+provides:
+  commands: [handoff]

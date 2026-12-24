@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/core"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func TestUIHostNonBlockingState(t *testing.T) {
@@ -91,7 +91,7 @@ func TestUIHostDialogsAndRender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	s := &session{out: f, ui: h, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, transcript: []string{"hello"}}
@@ -149,7 +149,7 @@ func TestUIHostCustomOverlayRenderAndBlocking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	s := &session{out: f, ui: h, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, transcript: []string{"hello"}}

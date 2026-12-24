@@ -62,6 +62,87 @@ func NewFile(level, path string, maxSizeMB, maxAgeDays, maxBackups int) *xlog.Lo
 	return xlog.New(cfg)
 }
 
+// NewWriterLogger writes records in logfmt or json format to w at level.
+func NewWriterLogger(level, format string, w io.Writer) *xlog.Logger {
+	if w == nil {
+		w = io.Discard
+	}
+	cfg := xlog.DefaultConfig()
+	if strings.TrimSpace(level) != "" {
+		cfg.Level = strings.TrimSpace(level)
+	}
+	if strings.TrimSpace(format) == "json" {
+		cfg.Format = "json"
+	} else {
+		cfg.Format = "logfmt"
+	}
+	cfg.Pipe = "null"
+	cfg.File = ""
+	cfg.Src = false
+	cfg.SrcPkg = false
+	cfg.ColorOff = true
+	cfg.Rotate.Enable = false
+	return xlog.NewWithWriter(cfg, w)
+}
+
+// MultiLogger forwards records to several xlog loggers with their own levels.
+type MultiLogger struct {
+	loggers []*xlog.Logger
+}
+
+// Multi builds a logger forwarding to every non-nil logger.
+func Multi(loggers ...*xlog.Logger) *MultiLogger {
+	var out []*xlog.Logger
+	for _, l := range loggers {
+		if l != nil {
+			out = append(out, l)
+		}
+	}
+	return &MultiLogger{loggers: out}
+}
+
+// Debug logs at debug level on every sink.
+func (m *MultiLogger) Debug(msg string, args ...any) {
+	for _, l := range m.loggers {
+		l.Debug(msg, args...)
+	}
+}
+
+// Info logs at info level on every sink.
+func (m *MultiLogger) Info(msg string, args ...any) {
+	for _, l := range m.loggers {
+		l.Info(msg, args...)
+	}
+}
+
+// Warn logs at warn level on every sink.
+func (m *MultiLogger) Warn(msg string, args ...any) {
+	for _, l := range m.loggers {
+		l.Warn(msg, args...)
+	}
+}
+
+// Error logs at error level on every sink.
+func (m *MultiLogger) Error(msg string, args ...any) {
+	for _, l := range m.loggers {
+		l.Error(msg, args...)
+	}
+}
+
+// Flood logs at flood level on every sink.
+func (m *MultiLogger) Flood(msg string, args ...any) {
+	for _, l := range m.loggers {
+		l.Flood(msg, args...)
+	}
+}
+
+// Trace logs at trace level on every sink.
+func (m *MultiLogger) Trace(msg string, args ...any) {
+	for _, l := range m.loggers {
+		l.Trace(msg, args...)
+	}
+}
+
 // Nop returns a logger that discards all records.
 func Nop() *xlog.Logger {
 	return xlog.NewNop()

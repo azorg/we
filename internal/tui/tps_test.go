@@ -12,7 +12,7 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func TestTokenRateTrackerSlidingWindow(t *testing.T) {
@@ -59,12 +59,13 @@ func TestWorkingStatusShowsTokenRateAfterWorking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	s := &session{
 		out: f, cfg: config.Default(), mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
 		busy: true, busyStart: time.Now(), iterRXToks: 1500, iterTXToks: 2000, iterRXBytes: 1048576, iterTXBytes: 1536,
+		usage: core.Usage{InputTokens: 2000, OutputTokens: 1500, RequestBytes: 1536, ResponseBytes: 1048576},
 	}
 	now := time.Now()
 	s.tps.AddBytes(now.Add(-2*time.Second), 16, s.tpsWindow())
@@ -78,12 +79,12 @@ func TestWorkingStatusShowsTokenRateAfterWorking(t *testing.T) {
 	}
 	workingAt := strings.Index(text, "Working")
 	rateAt := strings.Index(text, rate)
-	rtokAt := strings.Index(text, "RXtok:")
+	rtokAt := strings.Index(text, "↑2K")
 	if workingAt < 0 || rateAt < workingAt || rtokAt < rateAt {
-		t.Fatalf("tok/s order wrong in status: Working=%d rate=%d RXtok=%d text=%q", workingAt, rateAt, rtokAt, text)
+		t.Fatalf("tok/s order wrong in status: Working=%d rate=%d ↑2K=%d text=%q", workingAt, rateAt, rtokAt, text)
 	}
 
-	// Compact footer keeps the indicator after Working and before RXtok.
+	// Compact footer keeps the indicator after Working and before ↑ tokens.
 	if err := f.Truncate(0); err != nil {
 		t.Fatal(err)
 	}
@@ -96,8 +97,8 @@ func TestWorkingStatusShowsTokenRateAfterWorking(t *testing.T) {
 	if !strings.Contains(compact, "Working") || !strings.Contains(compact, "tok/s") {
 		t.Fatalf("compact Working status missing tok/s: %q", compact)
 	}
-	if strings.Index(compact, "tok/s") > strings.Index(compact, "RXtok:") {
-		t.Fatalf("compact tok/s not before RXtok: %q", compact)
+	if strings.Index(compact, "tok/s") > strings.Index(compact, "↑2K") {
+		t.Fatalf("compact tok/s not before ↑ tokens: %q", compact)
 	}
 
 	// Idle footer and busy state without streamed tokens omit tok/s.

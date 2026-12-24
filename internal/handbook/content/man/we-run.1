@@ -1,0 +1,268 @@
+.TH WE-RUN 1 "2026-12-21" "we 0.0.1" "We Extend (we) Manual"
+.SH NAME
+we-run \- run one prompt through the tool-using agent loop
+.SH SYNOPSIS
+.B we
+[\fIglobal flags\fR] \fBrun\fR [\fIoptions\fR] [\fB--\fR] [\fI@files\fR...] [\fIprompt\fR...]
+.br
+.B we
+[\fIglobal flags\fR] [\fB-p\fR] [\fIoptions\fR] [\fIprompt\fR...]
+.SH DESCRIPTION
+.B we run
+sends one prompt to the selected provider and model, runs built-in and
+configured tools when the model requests them, saves the session as JSONL
+and prints the final assistant text to standard output. Without a registered
+command, the first non-option argument of
+.B we
+is treated as a prompt for this command; print mode
+.B we -p
+is an alias. Use
+.B --
+before a prompt that starts with a dash.
+.PP
+An argument in the form
+.I @path
+attaches an existing text file or an image (up to 5 MiB when the model
+supports image input) to the message. When no prompt is given and
+.B --mode
+is not \fBrpc\fR, the prompt is read from standard input.
+.PP
+Output modes:
+.B text
+(default) prints assistant text;
+.B json
+prints newline-delimited JSON events;
+.B rpc
+reads JSONL commands (\fBinitialize\fR, \fBprompt\fR, \fBabort\fR,
+\fBshutdown\fR) on standard input and writes responses and events on
+standard output. In \fBjson\fR and \fBrpc\fR modes standard output carries
+only JSONL; diagnostics are written to standard error.
+.PP
+The default permission mode is \fBchat\fR: in a non-interactive run,
+tool actions that require approval are denied (fail-closed) unless a rule
+or mode allows them. Use
+.B --permission-mode
+or
+.B --full-access
+deliberately. Project resources are loaded only after a trusted decision or
+with
+.BR --approve .
+.PP
+Use
+.B we run --help
+for full English help and
+.B we run -h
+for the short option list. Both exit with status 0 without reading
+configuration, using the network or printing secrets.
+.SH OPTIONS
+.TP
+.BI \-\-provider " NAME"
+Provider name; defaults to the configured default provider.
+.TP
+.BI \-\-model " REF", " \-m " REF
+Model identifier or \fIprovider/model[:thinking]\fR.
+.TP
+.BI \-\-base\-url " URL"
+Override the provider API base URL.
+.TP
+.BI \-\-api\-key " KEY"
+Override the API key. Prefer environment variables or
+.BR "we auth set" .
+.TP
+.BI \-\-mode " MODE"
+Output mode: \fBtext\fR (default), \fBjson\fR (JSONL events) or \fBrpc\fR
+(JSONL stdin/stdout).
+.TP
+.BI \-\-permission\-mode " MODE"
+Permission mode: \fBchat\fR, \fBask\fR (alias \fBread\-all\fR),
+\fBaccept\-edits\fR or \fBfull\-access\fR (alias \fBall\fR).
+.TP
+.BI \-\-redaction\-policy " POLICY"
+Redaction policy for this run only: \fBask\fR, \fBmask\fR or \fBsend\fR;
+overrides the configuration without writing it (\fBsend\fR prints a
+warning; an invalid value exits with code 2). Non-interactive \fBask\fR
+without an approver fails closed without calling the provider.
+.TP
+.B \-\-full\-access, \-\-yolo, \-\-auto
+Grant all powers for this run (same as
+.BR "\-\-permission\-mode full\-access" );
+a warning is recorded.
+.TP
+.BI \-\-continue ", " \-c
+Continue the latest session for the current directory.
+.TP
+.BI \-\-resume ", " \-r
+Resume the latest session for the current directory.
+.TP
+.BI \-\-session " REF"
+Open or create a session by path or ID.
+.TP
+.BI \-\-session\-id " ID"
+Use this session ID and create it when missing. Cannot be combined with
+\fB\-\-session\fR, \fB\-\-continue\fR or \fB\-\-resume\fR.
+.TP
+.BI \-\-fork " REF"
+Fork a session by path or ID into the current directory. Cannot be
+combined with \fB\-\-session\fR, \fB\-\-session\-id\fR,
+\fB\-\-continue\fR, \fB\-\-resume\fR or \fB\-\-no\-session\fR.
+.TP
+.BI \-\-name " NAME", " \-n " NAME
+Set the session display name.
+.TP
+.B \-\-no\-session
+Do not load or save a session.
+.TP
+.BI \-\-session\-dir " DIR"
+Session storage directory (default \fI~/.we/sessions\fR).
+.TP
+.BI \-\-models " PATTERNS"
+Comma-separated model patterns for \fB/model\fR and Ctrl+P cycling.
+.TP
+.BI \-\-tui\-mode " MODE"
+TUI mode: \fBfullscreen\fR or \fBregular\fR (validated for compatibility).
+.TP
+.B \-\-no\-mcp
+Do not start configured MCP servers.
+.TP
+.BI \-\-no\-context\-files ", " \-nc
+Do not load \fIAGENTS.md\fR/\fICLAUDE.md\fR context files.
+.TP
+.B \-\-preview\-request
+Print the masked provider request and exit without sending it.
+.TP
+.BI \-\-extension " PATH", " \-e " PATH
+Load an extension directory or manifest (repeatable).
+.TP
+.BI \-\-no\-extensions ", " \-ne
+Disable extension discovery; explicit paths still load.
+.TP
+.BI \-\-skill " PATH"
+Load a skill file or directory (repeatable).
+.TP
+.BI \-\-no\-skills ", " \-ns
+Disable skill discovery; explicit paths still load.
+.TP
+.BI \-\-prompt\-template " PATH"
+Load a prompt template file or directory (repeatable).
+.TP
+.BI \-\-no\-prompt\-templates ", " \-np
+Disable prompt template discovery.
+.TP
+.BI \-\-theme " PATH"
+Load a theme file or directory (repeatable).
+.TP
+.BI \-\-use\-theme " NAME"
+Set the initial interactive theme for this run.
+.TP
+.B \-\-no\-themes
+Disable user theme discovery.
+.TP
+.BI \-\-approve ", " \-a
+Trust project resources for this run only without writing the trust store.
+.TP
+.BI \-\-no\-approve ", " \-na
+Do not trust project resources for this run only, even if a saved decision
+exists.
+.TP
+.BI \-\-system\-prompt " TEXT|FILE"
+System prompt text or file path (overrides the default).
+.TP
+.BI \-\-append\-system\-prompt " TEXT|FILE"
+Append text or a file path to the system prompt (repeatable).
+.TP
+.BI \-\-thinking " LEVEL"
+Thinking level: \fBoff\fR, \fBminimal\fR, \fBlow\fR, \fBmedium\fR,
+\fBhigh\fR, \fBxhigh\fR or \fBmax\fR; clamped to model capabilities.
+.TP
+.BI \-\-tools " LIST", " \-t " LIST
+Tool allowlist or \fB+name\fR/\fB\-name\fR adjustments (repeatable).
+.TP
+.BI \-\-exclude\-tools " LIST", " \-xt " LIST
+Exclude tools by name or glob (repeatable).
+.TP
+.BI \-\-no\-tools ", " \-nt
+Disable all tools.
+.TP
+.BI \-\-no\-builtin\-tools ", " \-nbt
+Disable built-in tools; MCP tools remain.
+.TP
+.B \-\-list\-models
+List configured models matching optional search text and exit.
+.TP
+.BI \-\-max\-tokens " N"
+Maximum response tokens per model call.
+.TP
+.BI \-\-max\-steps " N"
+Maximum model/tool steps before a final text-only summary.
+.TP
+.B \-\-verbose
+Force verbose startup diagnostics and debug logging.
+.TP
+.BI \-\-log\-level " LEVEL"
+Logger level: \fBdebug\fR, \fBinfo\fR, \fBwarn\fR or \fBerror\fR.
+.TP
+.B \-\-offline
+Disable startup network operations (same as \fBWE_OFFLINE=1\fR).
+.TP
+.BI \-h ", " \-\-h
+Show the short option list.
+.TP
+.BI \-help ", " \-\-help
+Show full help with description, environment variables, flags and examples.
+.SH ENVIRONMENT
+.TP
+.B WE_AGENT_DIR
+Agent directory (default \fI~/.we\fR).
+.TP
+.B WE_PROVIDER, WE_MODEL, WE_BASE_URL
+Override default provider, model and API base URL.
+.TP
+.B WE_PERMISSION_MODE
+Default tool permission mode.
+.TP
+.B WE_MAX_TOKENS, WE_MAX_STEPS
+Response token and step limits.
+.TP
+.B WE_SESSION_DIR
+Session storage directory override.
+.TP
+.B WE_LOG_LEVEL, WE_LOG_FILE
+Logger level and optional rotated log file path.
+.TP
+.B WE_OFFLINE, WE_VERBOSE
+Disable startup network operations and force verbose diagnostics.
+.TP
+.B OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_API_KEY, GEMINI_API_KEY
+Credentials for the corresponding providers.
+.SH EXIT STATUS
+.TP
+.B 0
+Success, including \fB\-h\fR/\fB\-\-h\fR, \fB\-help\fR/\fB\-\-help\fR and
+\fBwe help\fR.
+.TP
+.B 1
+Runtime or configuration failure.
+.TP
+.B 2
+Usage or argument error, including invalid flag values, conflicting session
+options and a missing prompt.
+.SH EXAMPLES
+.PP
+.nf
+we run "read README.md and summarize it"
+we run --model local/llama3.1 --auto "fix the failing test"
+we run --provider openai --model gpt-4o-mini "explain go.mod"
+we run -c "continue the previous session"
+we run --no-session -- "-prompt starting with a dash"
+we run @README.md "summarize this file"
+printf "explain go.mod" | we run
+we run --mode json "emit JSONL events"
+we run --tools read,grep --no-context-files "question"
+we run --list-models local
+we run --help
+.fi
+.SH SEE ALSO
+.BR we (1),
+.BR we-config (1),
+.BR we-tui (1),
+.BR we-session (1)

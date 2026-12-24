@@ -11,30 +11,34 @@ func boolPtr(v bool) *bool { return &v }
 
 func TestRedactionMarkersDefaultsAndValidation(t *testing.T) {
 	cfg := Default()
-	enabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
-	if !enabled || prefix != "#hide[" || closeSeq != "]" || escape != "\\" {
-		t.Fatalf("default markers = enabled=%v prefix=%q close=%q escape=%q", enabled, prefix, closeSeq, escape)
+	enabled, prefix, asIsPrefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
+	if !enabled || prefix != "#hide[" || asIsPrefix != "#as-is[" || closeSeq != "]" || escape != "\\" {
+		t.Fatalf("default markers = enabled=%v prefix=%q as-is-prefix=%q close=%q escape=%q", enabled, prefix, asIsPrefix, closeSeq, escape)
 	}
 	custom := Default()
 	custom.Redaction.Markers = &RedactionMarkersConfig{
-		Enabled: boolPtr(false),
-		Prefix:  "#[",
-		Close:   "]]",
-		Escape:  "~",
+		Enabled:    boolPtr(false),
+		Prefix:     "#[",
+		AsIsPrefix: "#asis[",
+		Close:      "]]",
+		Escape:     "~",
 	}
 	custom.Redaction.Style = "surrogate"
 	if err := custom.Validate(); err != nil {
 		t.Fatalf("custom markers Validate: %v", err)
 	}
-	enabled, prefix, closeSeq, escape = custom.Redaction.EffectiveRedactionMarkers()
-	if enabled || prefix != "#[" || closeSeq != "]]" || escape != "~" {
-		t.Fatalf("effective custom markers = %v %q %q %q", enabled, prefix, closeSeq, escape)
+	enabled, prefix, asIsPrefix, closeSeq, escape = custom.Redaction.EffectiveRedactionMarkers()
+	if enabled || prefix != "#[" || asIsPrefix != "#asis[" || closeSeq != "]]" || escape != "~" {
+		t.Fatalf("effective custom markers = %v %q %q %q %q", enabled, prefix, asIsPrefix, closeSeq, escape)
 	}
-	// Prefix/close/escape must be distinct and not contain the escape sequence.
+	// Prefix/as-is-prefix/close/escape must be distinct and not contain each other.
 	for _, bad := range []RedactionMarkersConfig{
 		{Prefix: "#[", Close: "#[", Escape: "\\"},
 		{Prefix: "#[", Close: "]", Escape: "#"},
 		{Prefix: "#[", Close: "]", Escape: "#[]"},
+		{Prefix: "#[", AsIsPrefix: "#[", Close: "]", Escape: "\\"},
+		{Prefix: "#keep[", AsIsPrefix: "#keep[inner[", Close: "]", Escape: "\\"},
+		{Prefix: "#[", AsIsPrefix: "#as-is[", Close: "#as-is[", Escape: "\\"},
 	} {
 		c := Default()
 		m := bad

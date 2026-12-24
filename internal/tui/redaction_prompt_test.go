@@ -8,7 +8,8 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/markdown"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func TestRedactionPromptMenuActionsAndScopes(t *testing.T) {
@@ -81,6 +82,9 @@ func TestRedactionPromptMenuActionsAndScopes(t *testing.T) {
 		t.Errorf("footer hint = %q", redactionFooterHint("scope"))
 	}
 	if !strings.Contains(redactionHelpText(), "Explicit #hide[...]") {
+		if !strings.Contains(redactionHelpText(), "Inverse #as-is[...]") {
+			t.Errorf("help text missing as-is note")
+		}
 		t.Errorf("help text missing #hide note")
 	}
 }
@@ -121,12 +125,64 @@ func TestConfigRedactionPolicyAndResetCommands(t *testing.T) {
 	}
 	// Footer marker appears when the effective policy is not ask.
 	s.redaction.SetSessionPolicy(redact.PolicyMask)
-	if marker := s.redactionPolicyMarker(); !strings.Contains(marker, "redaction:mask(session)") {
+	if marker := s.redactionPolicyMarker(); !strings.Contains(marker, "mask/session") {
 		t.Fatalf("policy marker = %q", marker)
 	}
 	s.redaction.SetSessionPolicy("")
 	if marker := s.redactionPolicyMarker(); marker != "" {
 		t.Fatalf("ask policy marker = %q", marker)
+	}
+}
+
+// TestRedactionFooterMarkerMatchesEffectiveSource is the BUG 0099 regression:
+// the footer marker must use the same effective-policy resolver as
+// /redaction status, distinguish user/project/session sources, and appear in
+// both the full and compact footers when the width allows.
+func TestRedactionFooterMarkerMatchesEffectiveSource(t *testing.T) {
+	s := setupTestSession(t)
+	s.opts.WorkDir = "/tmp/project"
+	s.cfg.Redaction.Policy = "send"
+	check := func(policy, source string) {
+		t.Helper()
+		want := policy + "/" + source
+		if got := s.redactionPolicyMarker(); got != want {
+			t.Fatalf("footer marker = %q, want %q", got, want)
+		}
+		status := s.handleCommand("/redaction status")
+		if !strings.Contains(status, "effective-policy: "+policy) ||
+			!strings.Contains(status, "effective-source: "+source) {
+			t.Fatalf("status does not match footer marker %q: %q", want, status)
+		}
+		full := strings.Join(s.fullFooterLines(80), "\n")
+		if !strings.Contains(full, want) {
+			t.Errorf("full footer missing %q: %q", want, full)
+		}
+		compact := s.compactFooterLines(60, 24)[0]
+		if !strings.Contains(compact, want) {
+			t.Errorf("compact footer missing %q: %q", want, compact)
+		}
+		if !strings.Contains(compact, "0.0%/128K") {
+			t.Errorf("compact footer with marker dropped context: %q", compact)
+		}
+	}
+	check("send", "user")
+	if err := config.SetProjectRedactionPolicy(s.agentDir(), s.opts.WorkDir, "mask"); err != nil {
+		t.Fatalf("set project redaction policy: %v", err)
+	}
+	check("mask", "project")
+	s.redaction.SetSessionPolicy(redact.PolicySend)
+	check("send", "session")
+	// In the narrow compact footer the marker is dropped without overflow and
+	// without displacing the context suffix when the context fits.
+	narrow := s.compactFooterLines(32, 10)[0]
+	if markdown.VisibleWidth(narrow) > 32 {
+		t.Errorf("narrow compact footer exceeds 32 cols: %q", narrow)
+	}
+	if strings.Contains(narrow, "send/session") {
+		t.Errorf("narrow compact footer kept the redaction marker: %q", narrow)
+	}
+	if !strings.Contains(narrow, "0.0%/128K") {
+		t.Errorf("narrow compact footer dropped context: %q", narrow)
 	}
 }
 
@@ -154,20 +210,54 @@ func TestRedactionStatusEnabledWithSendPolicy(t *testing.T) {
 	}
 }
 
-// TestRedactionPromptShowsMaskedPreviews is the BUG 0063 TUI regression: the
-// ask prompt renders masked value previews and never a raw value.
-func TestRedactionPromptShowsMaskedPreviews(t *testing.T) {
+// TestRedactionPromptShowsValueReplacements is the redaction dialog
+// regression: the ask prompt renders explicit value -> replacement pairs and
+// never asterisk-masked previews; the transcript decision line keeps only
+// kinds/counts.
+func TestRedactionPromptShowsValueReplacements(t *testing.T) {
 	req := core.RedactionRequest{
-		Candidates: []core.RedactionCandidateSummary{{Kind: "PASSWORD", Count: 1, Previews: []string{"h***2"}}},
-		Total:      1,
+		Candidates: []core.RedactionCandidateSummary{{
+			Kind:  "PASSWORD",
+			Count: 1,
+			Replacements: []core.RedactionReplacement{{
+				Value:       "hunter2",
+				Replacement: "gxkzjj8",
+			}},
+		}},
+		Total: 1,
 	}
+	pair := "\"" + req.Candidates[0].Replacements[0].Value + "\" -> \"" + req.Candidates[0].Replacements[0].Replacement + "\""
 	lines := strings.Join(redactionPromptLines(req, "action", ""), "\n")
-	if !strings.Contains(lines, `PASSWORD ("h***2")`) || strings.Contains(lines, "hunter2") {
-		t.Fatalf("prompt lines = %q", lines)
+	for _, want := range []string{
+		"[redaction] found 1 candidate(s):",
+		"  PASSWORD: " + pair,
+		"m=mask — send with the values replaced as shown above",
+		"a=send as is — send raw values without replacement",
+		"d/Esc=cancel — do not send",
+	} {
+		if !strings.Contains(lines, want) {
+			t.Errorf("prompt missing %q:\n%s", want, lines)
+		}
+	}
+	if strings.Contains(lines, "***") {
+		t.Fatalf("prompt still contains masked previews: %q", lines)
+	}
+	scope := strings.Join(redactionPromptLines(req, "scope", core.RedactionActionMask), "\n")
+	if !strings.Contains(scope, "PASSWORD: "+pair) || !strings.Contains(scope, "1=once 2=session 3=project 4=global") {
+		t.Fatalf("scope lines = %q", scope)
 	}
 	decision := redactionDecisionLine(core.RedactionDecision{Action: core.RedactionActionMask, Scope: core.RedactionScopeOnce}, req)
-	if !strings.Contains(decision, `PASSWORD ("h***2")`) {
+	if !strings.Contains(decision, "masked (once) — PASSWORD") {
 		t.Fatalf("decision line = %q", decision)
+	}
+	for _, leaked := range []string{
+		req.Candidates[0].Replacements[0].Value,
+		req.Candidates[0].Replacements[0].Replacement,
+		"***",
+	} {
+		if strings.Contains(decision, leaked) {
+			t.Fatalf("decision line leaked dialog value %q: %q", leaked, decision)
+		}
 	}
 }
 

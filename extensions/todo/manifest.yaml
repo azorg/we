@@ -1,0 +1,14 @@
+name: todo
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Session todo list tool (todo_write), /todo command and status widget for the agent
+  ru: Инструмент списка задач сессии (todo_write), команда /todo и виджет статуса агента
+entry: main.lua
+permissions:
+  storage: true
+provides:
+  tools: [todo_write]
+  commands: [todo]
+  hooks: [session_start, session_info_changed, session_shutdown]

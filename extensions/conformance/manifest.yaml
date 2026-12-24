@@ -1,0 +1,31 @@
+name: conformance
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Lua API conformance probe extension
+  ru: Пробное расширение соответствия Lua API
+entry: main.lua
+permissions:
+  fs:
+    read: ["."]
+    write: [output.txt]
+  net: [127.0.0.1]
+  net-ask: true
+  secrets: [CONFORMANCE_SECRET]
+  model: true
+  storage: true
+  session-state: true
+  settings-write: true
+  log: true
+  db: true
+  exec: [conformance-probe]
+config:
+  mode:
+    type: string
+    default: "standard"
+    enum: ["standard", "strict"]
+provides:
+  tools: [conformance_probe]
+  commands: [conformance]
+  hooks: [session_start, usage, agent_settled]

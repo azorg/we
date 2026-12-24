@@ -5,7 +5,7 @@
 | Файл | `doc/SPEC/SPEC-I-open-issues.md` |
 | Версия | 0.0.1 |
 | Дата | 2026-12-19 |
-| Статус | DRAFT |
+| Статус | ACTIVE |
 
 ## OPEN-вопросы
 
@@ -26,7 +26,7 @@
 | `OPEN-13` | Каталог/репозиторий расширений (индекс/поиск) — ЗАКРЫТ 2026-12-19: `D-48` (0.0.1: `.we-pack` + optional Ed25519 + review-hash + локальный индекс; хостинг каталога позже) | сообщество | Автор | 0.0.1 |
 | `OPEN-14` | Windows-терминал/PTY/ConPTY детали и клавиши; сейчас Windows — сборка + Wine smoke (SKIP без wine) | планы/переносимость | AI | после 0.0.1 |
 | `OPEN-15` | Права/политики сверх ask/accept-edits/full-access (plan/auto-review) | безопасность | Автор | после MVP |
-| `OPEN-16` | Терминальные возможности TUI: inline-изображения (Kitty/iTerm2), LaTeX/Mermaid, выделение/буфер/OSC 8, IME/клавиатурные протоколы (Kitty/modifyOtherKeys) — 2026-12-21: выделение/copy-on-select, OSC 8, OSC 133, Kitty+modifyOtherKeys, IME-маркер и текстовый LaTeX/Mermaid fallback реализованы (S3); 2026-12-22 (стендовые проверки `TD-027`, протокол `0064`): fallback подтверждён живьём — LaTeX/Mermaid выводятся как `[<lang> text fallback]` + исходный текст, inline-изображения не реализованы (метка `@path` + LLM image-блок, ключи `terminal.showImages/imageWidthCells/images` — только схема конфигурации, графических escape нет), tmux `UI-079`; остаются inline-изображения и rich-рендер формул/диаграмм — вопрос объёма и приоритета к Автору, реальные терминалы Kitty/iTerm2 недостижимы на стенде (`D-143`) | TUI/терминал | AI/Автор | этап 2–5 / 2027-01-22 |
+| `OPEN-16` | Терминальные возможности TUI: inline-изображения (Kitty/iTerm2), LaTeX/Mermaid, выделение/буфер/OSC 8, IME/клавиатурные протоколы (Kitty/modifyOtherKeys) — 2026-12-21: выделение/copy-on-select, OSC 8, OSC 133, Kitty+modifyOtherKeys, IME-маркер и текстовый LaTeX/Mermaid fallback реализованы (S3); 2026-12-22 (стендовые проверки `TD-027`, протокол `0064`): fallback подтверждён живьём — LaTeX/Mermaid выводятся как `[<lang> text fallback]` + исходный текст, inline-изображения не реализованы (метка `@path` + LLM image-блок, ключи `terminal.showImages/imageWidthCells/images` — только схема конфигурации, графических escape нет), tmux `UI-079`; **2026-12-22 (решение Автора A, `D-148`, план `0099`): `OPEN-16` закрывается в 0.0.1 тремя срезами; S1 (inline-изображения) — ВЫПОЛНЕНО**: детект возможностей по окружению (pi-матрица; tmux/screen → выключено), Kitty graphics (`ESC _G`, чанки base64, `c=`/`r=`/`i=`) и iTerm2 (`ESC ]1337;File=inline=1;…`), запрос геометрии ячейки `CSI 16 t` (умолч. 9x18 px), ключи `terminal.showImages`/`imageWidthCells`/`images` управляют рантаймом (`D-134` закрыт), при недоступности — метка `[image <mime>]` без графических escape, `SPEC-T` §5.12; тесты `internal/tui/terminal_image_test.go`, tmux `UI-083`, PTY `inline-images`; **S2 (Unicode-рендер LaTeX) — ВЫПОЛНЕНО**: `pkg/latex` (порт `pi-tui/dist/latex.js`, MIT-атрибуция) и интеграция `pkg/markdown` по семантике pi (`$...$`/`\(...\)`/`$$...$$`/`\[...]`, fallback исходным текстом при ошибке/ширине, fenced — код, без нового ключа `markdown.latex`), рендер в user/assistant, tmux `UI-084`, `SPEC-T` §5.13; **S3 (Unicode-рендер Mermaid) — ВЫПОЛНЕНО (2026-12-22)**: «Рендер Mermaid» (`lovely-mermaid` (pi, TS) — исследование рынка Go-рендереров 2026-12-22, ни один не покрывает паритет; полный порт `lovely-mermaid` 1.10.0/0.3.3 (Apache-2.0, копирайт в `pkg/mermaid/doc.go`/`PROVENANCE.md`) в `pkg/mermaid` без внешних зависимостей: 9 семейств (flowchart/graph+subgraph, sequence, class, state, ER, pie, mindmap, timeline, gitGraph), общие слои statements/canvas/labels/width/sourceBox/class-style/ANSI, best-effort парсинг с `Warnings`, лимиты 128 узлов/512 рёбер·событий·коммитов/24 групп/8 members, границы входа/выхода, 300+ эталонных фикстур `lovely-mermaid` и `FuzzRender`), интеграция `pkg/markdown` (`markdown.mermaid` `off|final|streaming`, умолч. `streaming`; `off` → `[mermaid text fallback]` + исходный код, `final` — только закрытые блоки вне стриминга, `streaming` — и незакрытые; завершённые диаграммы с предупреждениями не рендерятся (строка `Mermaid diagram not rendered: …`), ширина/ошибка → существующий fallback; роль-цвета и `classDef`/OSC 8 в цветном режиме, plain/`NO_COLOR` безопасен), TUI user/assistant/итоговые сводки (thinking — сырой), live-сегменты стриминга рендерят частичную диаграмму в режиме `streaming`; тесты `pkg/mermaid/*_test.go` (+`FuzzRender`), `pkg/markdown/mermaid_test.go`, `internal/tui/mermaid_test.go`, tmux `UI-085` (арт в 80 колонках; `markdown.mermaid off` → fallback; `UI-079` с `mermaid: off` сохраняет fallback), `SPEC-T` §5.14, протокол `0067`; **`OPEN-16` ЗАКРЫТ** (S1–S3 в 0.0.1; ограничение `D-143` по реальным терминалам Kitty/iTerm2 сохраняется, пересмотр 2027-01-22) | TUI/терминал | AI/Автор | этап 2–5 / 2027-01-22 |
 | `OPEN-17` | Подтвердить сохранение отличий `we` от pi 1.10.0: подписи футера (`D-42/D-44`), режим полосы прокрутки (`always` vs `auto`), `/help` как we-расширение — ЗАКРЫТ 2026-12-19: `D-49` (сохранены; `auto|hidden` доступны настройкой); 2026-12-22: отличия подтверждены стендовыми проверками `TD-027` (tmux `UI-079..UI-081`, протокол `0064`) — без изменений | TUI | Автор | 0.0.1 |
 | `OPEN-18` | Динамические тарифы peak/off-peak по UTC, реальная телеметрия энергии GPU/CPU (NVML/RAPL/DCGM/ваттметр), раздельные J/token для prefill/decode и автообновление цен | стоимость/энергия | Автор/AI | после коридорного теста 0.0.1 |
 
@@ -38,13 +38,17 @@
 
 ## Остатки/диспозиция
 
-- SPEC 0.0.1 — DRAFT; ожидает утверждения Автора.
+- SPEC 0.0.1 — ACTIVE (утверждено Автором 2026-12-23, D-214).
 - Код/тесты этапа 2–3 ведутся; трассировка и остатки — планы 0050–0057,
   `TODO.md`, `doc/ai/debt/TECH-DEBT.md`.
 - Закрытые вопросы `OPEN-04/06/11/13/17` — решения `D-48..D-51` (см.
   `DECISIONS.md`); остальные `OPEN-*` заводятся в `TODO.md`/планах.
 - `OPEN-16` (2026-12-22): fallback rich-рендера и изображений проверен
-  живьём (`doc/ai/qa/0064.terminal-stand-checks.md`); вопрос объёма
-  inline-изображений и rich-рендера LaTeX/Mermaid — на решение Автора;
-  недостижимые на стенде пункты (Kitty/iTerm2, Windows/WSL, браузерный
-  OAuth, медленная SSH-линия) — `D-143` (пересмотр 2027-01-22).
+  живьём (`doc/ai/qa/0064.terminal-stand-checks.md`); решение Автора A
+  (`D-148`): вопрос закрыт в 0.0.1 тремя срезами — S1
+  (inline-изображения) ВЫПОЛНЕНО (план `0099`, `SPEC-T` §5.12, tmux
+  `UI-083`, PTY `inline-images`), S2 (LaTeX) ВЫПОЛНЕНО (`SPEC-T` §5.13,
+  tmux `UI-084`), S3 (Mermaid) ВЫПОЛНЕНО (`pkg/mermaid`, `SPEC-T` §5.14,
+  tmux `UI-085`, протокол `0067.terminal-rich-render.md`); `OPEN-16`
+  ЗАКРЫТ; недостижимые на стенде пункты (Kitty/iTerm2, Windows/WSL,
+  браузерный OAuth, медленная SSH-линия) — `D-143` (пересмотр 2027-01-22).

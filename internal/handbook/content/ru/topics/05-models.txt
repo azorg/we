@@ -1,0 +1,65 @@
+---
+id: models
+title: Модели, провайдеры и стоимость
+summary: Подключение облачных и локальных моделей, ключи, цены, энергия, прокси
+tags: [модели, провайдеры, llm, стоимость, энергия, прокси, ключи]
+---
+
+# Модели, провайдеры и стоимость
+
+## Типы API и способы настройки
+
+Поддерживаются `anthropic-messages`, `openai-completions`,
+`google-generative-ai`, `ollama` (локальный сервер). Модель задаётся
+ссылкой `<провайдер>/<модель>[:thinking]`. Настроить можно тремя способами:
+
+1. **Мастер в TUI:** `/models` — провайдер, API, базовый URL, модель, ключ
+   (скрыто), цены и способности, проверка доступности, модель по умолчанию.
+2. **Команды CLI:**
+   ```bash
+   we models provider add local --api openai-completions --base-url http://127.0.0.1:8000/v1
+   we models model add local qwen --tools --context-window 128K
+   echo "$KEY" | we auth set --provider local --api-key-stdin
+   we models default-model local/qwen
+   we doctor --probe-local
+   ```
+3. **Файлы:** провайдер и модель — в `~/.we/models.yaml`, ключ — в
+   `~/.we/auth.yaml` (0600) или переменная окружения (`OPENAI_API_KEY`,
+   `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`).
+
+## Модель по умолчанию и thinking
+
+- `we models default-model <ссылка>`; селекторы `last`, `default`, `auto`.
+- `WE_PROVIDER` и `WE_MODEL` переопределяют выбор; `WE_BASE_URL` — адрес.
+- Уровень thinking: `/thinking <level>` или суффикс ссылки `:thinking`;
+  допустимые уровни — `off`, `minimal`, `low`, `medium`, `high`, `max`.
+- В сессии `/model` переключает только активную модель, не меняя
+  `default-model`.
+
+## Стоимость, энергия и калибровка
+
+- Тарифы модели: `input-cost`, `output-cost`, `cache-*`, `currency`;
+  задаются `we models model edit` или мастером.
+- Энергия локальных моделей: `power-watts`, `energy-price-kwh`,
+  `energy-j-per-token`; `we models calibrate` измеряет Дж/токен.
+- Футер показывает `used% / total` контекста, стоимость и токены сессии.
+
+## Прокси и TLS
+
+- HTTP/SOCKS5 прокси: глобально `http-proxy`, у провайдера
+  `providers.<имя>.proxy`, у модели `providers.<имя>.models.<модель>.proxy`;
+  приоритет — модель > провайдер > глобально. Формат
+  `http://[user:pass@]host[:port]` (порт по умолчанию 3128) или
+  `socks5://...` (порт 1080).
+- Для шлюза с самоподписанным сертификатом — явный opt-in `tls-insecure`
+  у провайдера или модели (по умолчанию false); предупреждение в логе и
+  `we doctor`.
+
+## Локальные модели и диагностика
+
+- Ollama: `we models provider add local --api ollama --base-url http://127.0.0.1:11434`.
+- OpenAI-совместимый сервер (llama.cpp, vLLM): `--api openai-completions` и
+  базовый URL с `/v1`.
+- Проверки: `we models list`, `we models list --json`, `we doctor`,
+  `we doctor --probe-local`, `we doctor --probe-api`.
+- Ошибки авторизации/доступа не содержат секретов; ключи не печатаются.

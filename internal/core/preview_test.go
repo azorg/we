@@ -9,8 +9,8 @@ import (
 	"testing"
 
 	"github.com/azorg/we/internal/llm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func TestPreviewRequestMatchesRunWithoutSending(t *testing.T) {

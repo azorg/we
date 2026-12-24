@@ -8,12 +8,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/llm"
-	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func askTestEngine() *redact.Engine {
@@ -50,8 +51,8 @@ func TestRunRedactionAskMaskSendCancel(t *testing.T) {
 		if strings.Contains(string(raw), "alice@example.com") {
 			t.Fatalf("mask decision leaked raw email: %s", raw)
 		}
-		if !strings.Contains(capture.reqs[0].System, "Redaction placeholders") {
-			t.Errorf("system prompt missing placeholder contract")
+		if !strings.Contains(capture.reqs[0].System, "# Redaction") || !strings.Contains(capture.reqs[0].System, "placeholder tokens") {
+			t.Errorf("system prompt missing redaction contract")
 		}
 		if engine.Decision("alice@example.com") != "mask" {
 			t.Errorf("value decision not remembered")
@@ -215,7 +216,7 @@ func TestRunRedactionAskOperationalContextAndAudit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer rec.Close()
+	defer func() { _ = rec.Close() }()
 	engine2 := askTestEngine()
 	capture2 := captureClient{next: func(int, llm.Request) *llm.Response {
 		return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}
@@ -248,9 +249,10 @@ func TestRunRedactionAskOperationalContextAndAudit(t *testing.T) {
 	}
 }
 
-// TestRunRedactionAskRequestPreviews is the BUG 0063 regression: the ask
-// request carries masked value previews (never raw values) so the user can
-// tell which values matched before deciding.
+// TestRunRedactionAskRequestPreviews is the BUG 0063 and redaction approval
+// dialog regression: the ask request carries explicit value -> replacement
+// pairs (never asterisk-masked previews) and the shown replacement is exactly
+// the one used when the user chooses mask.
 func TestRunRedactionAskRequestPreviews(t *testing.T) {
 	dir := t.TempDir()
 	engine := askTestEngine()
@@ -275,22 +277,44 @@ func TestRunRedactionAskRequestPreviews(t *testing.T) {
 		byKind[c.Kind] = c
 	}
 	pw, ok := byKind["PASSWORD"]
-	if !ok || len(pw.Previews) != 1 || pw.Previews[0] != "h***2" {
-		t.Fatalf("PASSWORD summary = %+v, want preview h***2", pw)
+	if !ok || len(pw.Replacements) != 1 || pw.Replacements[0].Value != "hunter2" || pw.Replacements[0].Replacement == "" {
+		t.Fatalf("PASSWORD summary = %+v", pw)
 	}
 	mail, ok := byKind["EMAIL"]
-	if !ok || len(mail.Previews) != 1 || mail.Previews[0] != "a***m" {
-		t.Fatalf("EMAIL summary = %+v, want preview a***m", mail)
+	if !ok || len(mail.Replacements) != 1 || mail.Replacements[0].Value != "alice@example.com" || mail.Replacements[0].Replacement == "" {
+		t.Fatalf("EMAIL summary = %+v", mail)
 	}
 	for _, c := range got.Candidates {
-		for _, p := range c.Previews {
-			if strings.Contains(p, "hunter2") || strings.Contains(p, "alice@example.com") {
-				t.Errorf("preview leaked raw value: %q", p)
+		for _, r := range c.Replacements {
+			if strings.Contains(r.Replacement, "***") || r.Replacement == r.Value {
+				t.Errorf("replacement = %q for %q", r.Replacement, r.Value)
 			}
 		}
 	}
-	if line := FormatRedactionCandidate(pw); !strings.Contains(line, `PASSWORD ("h***2")`) {
-		t.Errorf("formatted candidate = %q", line)
+	rawSent, _ := json.Marshal(capture.reqs[0].Messages)
+	sent := string(rawSent)
+	for _, r := range append(pw.Replacements, mail.Replacements...) {
+		if !strings.Contains(sent, r.Replacement) {
+			t.Errorf("sent request does not contain shown replacement %q: %s", r.Replacement, sent)
+		}
+		if strings.Contains(sent, r.Value) {
+			t.Errorf("sent request leaked raw value %q: %s", r.Value, sent)
+		}
+	}
+	wantPW := "PASSWORD: " + strconv.Quote(pw.Replacements[0].Value) + " -> " + strconv.Quote(pw.Replacements[0].Replacement)
+	if line := FormatRedactionCandidate(pw); !strings.Contains(line, wantPW) {
+		t.Errorf("formatted candidate = %q, want %q", line, wantPW)
+	}
+	wantMail := "EMAIL: " + strconv.Quote(mail.Replacements[0].Value) + " -> " + strconv.Quote(mail.Replacements[0].Replacement)
+	if line := FormatRedactionCandidate(mail); !strings.Contains(line, wantMail) {
+		t.Errorf("formatted candidate = %q, want %q", line, wantMail)
+	}
+	summary := strings.Join(FormatRedactionSummaryLines(got), "\n")
+	if strings.Contains(summary, "***") || !strings.Contains(summary, "hunter2") || !strings.Contains(summary, "alice@example.com") {
+		t.Errorf("summary = %q", summary)
+	}
+	if kinds := FormatRedactionKinds(got); kinds != "EMAIL, PASSWORD" {
+		t.Errorf("kinds = %q, want EMAIL, PASSWORD", kinds)
 	}
 }
 

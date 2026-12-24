@@ -17,6 +17,7 @@ import (
 // readConfigFile reads a YAML or JSON configuration file, normalizes
 // pi-compatible aliases in memory and unmarshals the result into cfg.
 func readConfigFile(cfg *Config, path string) error {
+	// #nosec G304 -- config path under the fixed agent config directory
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err

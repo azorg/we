@@ -39,6 +39,7 @@ func FormatUint(n uint64) string {
 // counts keep a leading minus sign.
 func Format(n int64) string {
 	if n < 0 {
+		// #nosec G115 -- uint64(-(n+1))+1 avoids signed overflow for MinInt64
 		u := uint64(-(n + 1)) + 1
 		return "-" + FormatUint(u)
 	}

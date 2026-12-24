@@ -21,19 +21,21 @@ import (
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/resources"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/markdown"
+	"github.com/azorg/we/pkg/redact"
+	"github.com/azorg/we/pkg/textwidth"
 	"github.com/azorg/we/pkg/trust"
 	"github.com/azorg/we/version"
 )
 
 type session struct {
 	opts                  Options
+	logicalWorkDir        string
 	out                   io.Writer
 	transcript            []string
 	elements              []transcriptElement
@@ -55,6 +57,7 @@ type session struct {
 	mode                  core.PermissionMode
 	modelRef              string
 	webToolsEnabled       bool
+	webSwitch             *tools.WebToolsSwitch
 	setupIncomplete       bool
 	lang                  i18n.Lang
 	cfg                   config.Config
@@ -64,10 +67,16 @@ type session struct {
 	rawReader             *bufio.Reader
 	lineReader            *bufio.Reader
 	kittyKeys             bool
+	modifyOtherKeys       bool
 	terminalPalette       TerminalPalette
+	imageCell             ImageCellSize
+	imageProbeKitty       bool
+	imageEscapes          map[imageEscapeKey]string
+	lastImageBlocks       []frameImageBlock
 	themeName             string
 	theme                 Theme
 	colors                bool
+	viewCols              int
 	cursor                int
 	preferredVisualCol    int
 	preferredVisualSet    bool
@@ -90,6 +99,7 @@ type session struct {
 	regularMode           bool
 	store                 *sessionpkg.FileStore
 	sess                  *sessionpkg.Session
+	pendingSessionID      string
 	lastResp              string
 	lastCtrlC             time.Time
 	yank                  string
@@ -113,10 +123,20 @@ type session struct {
 	jumpRow               int
 	jumpCol               int
 	jumpWidth             int
-	pendingKeyAction      string
 	usage                 core.Usage
 	liveUsage             core.Usage
+	childUsage            core.Usage
 	liveContext           int
+	lastContext           int
+	compactedContext      int
+	compactionPending     bool
+	compactObserved       bool
+	baseTokens            int
+	baseModel             string
+	baseWeb               bool
+	baseImageHint         string
+	baseRenderHint        string
+	baseReady             bool
 	skills                []ext.Skill
 	prompts               []ext.Prompt
 	busy                  bool
@@ -165,6 +185,7 @@ type session struct {
 	treeLabelTimes        map[int]string
 	subagents             map[string]*subagentState
 	subagentOrder         []string
+	subClosedSeq          uint64
 	observing             string
 	subBadgeRow           int
 	subBadgeCol           int
@@ -202,6 +223,7 @@ type session struct {
 	thinkingExpanded      bool
 	hideThinking          bool
 	atMu                  sync.Mutex
+	stateMu               sync.Mutex
 	atCache               *atCache
 	atForceSync           bool
 
@@ -230,10 +252,16 @@ type session struct {
 	searchQuery           string
 	searchMatches         []int
 	searchIdx             int
+	handbookPager         *handbookPager
 	lastFrame             []string
 	lastFrameCols         int
 	lastFrameRows         int
 	renderedAll           []string
+	visibleLinks          []transcriptLink
+	renderedViews         []viewRow
+	renderedHasOverlay    bool
+	remoteImages          remoteImageState
+	linkClick             bool
 	renderedStart         int
 	renderedVisible       int
 	renderedPromptLines   []int
@@ -241,6 +269,7 @@ type session struct {
 	transcriptRenderVer   uint64
 	transcriptCacheSig    transcriptRenderSignature
 	transcriptCache       map[int]transcriptRenderData
+	liveTranscriptCache   map[int]*liveTranscriptCache
 	scrollbarShown        bool
 	selection             textSelection
 	modelPatterns         []string
@@ -303,15 +332,16 @@ func (app) Run(ctx context.Context, opts Options) error {
 		opts.Redaction = redact.New(redactionOptionsForWorkspace(opts.Config, opts.WorkDir))
 	}
 	s := &session{
-		opts:        opts,
-		queue:       opts.Queue,
-		out:         opts.Streams.Stdout,
-		mode:        opts.Mode,
-		modelRef:    opts.ModelRef,
-		lang:        i18n.Resolve(opts.Config.UI.Lang),
-		cfg:         opts.Config,
-		permissions: opts.Permissions,
-		redaction:   opts.Redaction,
+		opts:           opts,
+		logicalWorkDir: opts.DisplayWorkDir,
+		queue:          opts.Queue,
+		out:            opts.Streams.Stdout,
+		mode:           opts.Mode,
+		modelRef:       opts.ModelRef,
+		lang:           i18n.Resolve(opts.Config.UI.Lang),
+		cfg:            opts.Config,
+		permissions:    opts.Permissions,
+		redaction:      opts.Redaction,
 		thinking: func() string {
 			if v := strings.TrimSpace(opts.Thinking); v != "" {
 				return v
@@ -333,6 +363,15 @@ func (app) Run(ctx context.Context, opts Options) error {
 		themePaths:         append([]string(nil), opts.ThemePaths...),
 		noThemes:           opts.NoThemes,
 		skillsChanged:      opts.SkillsChanged,
+		// The switch starts disabled and is published to runs in flight, so
+		// /web on|off during Working reaches the current Run (TD-014, D-158).
+		webSwitch: tools.NewWebToolsSwitch(false),
+	}
+	if opts.ExtensionSessionState != nil {
+		opts.ExtensionSessionState(s)
+	}
+	if opts.ExtensionModelState != nil {
+		opts.ExtensionModelState(s)
 	}
 	if s.ui == nil {
 		s.ui = NewUIHost()
@@ -352,7 +391,6 @@ func (app) Run(ctx context.Context, opts Options) error {
 	}
 	theme, ok := s.lookupTheme(lookupName)
 	if !ok {
-		lookupName = "dark"
 		theme, _ = s.lookupTheme("dark")
 		if !autoTheme {
 			themeName = "dark"
@@ -370,12 +408,16 @@ func (app) Run(ctx context.Context, opts Options) error {
 			}
 		} else {
 			s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: opts.WorkDir, Model: opts.ModelRef}}
+			s.pendingSessionID = strings.TrimSpace(opts.NewSessionID)
+			if s.pendingSessionID == "" {
+				s.pendingSessionID = sessionpkg.NewID()
+			}
 		}
 		if strings.TrimSpace(opts.SessionName) != "" {
 			s.ensureSession().Header.Name = strings.TrimSpace(opts.SessionName)
 		}
 		if s.sess != nil {
-			s.webToolsEnabled = s.sess.WebToolsEnabled()
+			s.setWebTools(s.sess.WebToolsEnabled())
 		}
 	}
 	if opts.Executor != nil && !opts.SkipSetupWizard {
@@ -755,6 +797,11 @@ func (s *session) applyBaseBackground(row string, cols int) string {
 	if !s.colors || bg == "" {
 		return row
 	}
+	// Inline image rows carry graphics escapes: padding or repainting them
+	// would corrupt the sequence.
+	if isTerminalImageRow(row) {
+		return row
+	}
 	seq := "\x1b[" + bg + "m"
 	row = strings.ReplaceAll(row, "\x1b[0m", "\x1b[0m"+seq)
 	if gap := cols - markdown.VisibleWidth(row); gap > 0 {
@@ -783,6 +830,11 @@ const terminalTabWidth = 4
 // visible cells so the terminal cannot auto-wrap the row onto the next line
 // (BUG 0050).
 func fitTerminalRow(row string, cols int) string {
+	// Inline image rows are variable-length escapes, not text: measuring or
+	// truncating them would corrupt the sequence.
+	if isTerminalImageRow(row) {
+		return row
+	}
 	if strings.ContainsRune(row, '\t') {
 		row = strings.ReplaceAll(row, "\t", strings.Repeat(" ", terminalTabWidth))
 	}
@@ -834,7 +886,7 @@ func containsSGR(s string) bool {
 			continue
 		}
 		j := i + 2
-		for j < len(s) && !(s[j] >= 0x40 && s[j] <= 0x7e) {
+		for j < len(s) && (s[j] < 0x40 || s[j] > 0x7e) {
 			j++
 		}
 		if j < len(s) && s[j] == 'm' {
@@ -854,13 +906,17 @@ func firstNonEmpty(vals ...string) string {
 }
 
 func sanitize(s string) string {
+	s = textwidth.StripANSI(s)
 	var b strings.Builder
 	for _, r := range s {
+		if r == '\r' {
+			continue
+		}
 		if r == '\t' {
 			b.WriteByte(' ')
 			continue
 		}
-		if r < 0x20 || r == 0x7f {
+		if r < 0x20 || (r >= 0x7f && r <= 0x9f) {
 			b.WriteRune('�')
 			continue
 		}
@@ -920,6 +976,7 @@ func (s *session) answerTrust(line string) {
 		s.trustPrompt = false
 		s.trustRetry = false
 		s.sayService(s.reloadConfig())
+		s.syncHostWorkDir(true)
 		s.sayService("trust: trusted " + s.opts.WorkDir)
 	case "n", "no", "deny":
 		_ = trust.Set(s.agentDir(), s.opts.WorkDir, trust.Denied)
@@ -1099,8 +1156,9 @@ func (s *session) runPromptMode(ctx context.Context, line string, record bool) {
 		s.recordPrompt(line)
 	}
 	s.beginUserGroup(line)
+	s.appendUserImages(attachments)
 	approver := &tuiApprover{session: s}
-	ctx = s.webContext(ctx)
+	ctx = s.requestContext(ctx)
 	res, err := s.opts.Executor(ctx, expanded, attachments, s.history, s.mode, s.effectiveModelRef(), approver, nil)
 	if err != nil {
 		s.applyExecPartialResult(ctx, res)
@@ -1111,12 +1169,34 @@ func (s *session) runPromptMode(ctx context.Context, line string, record bool) {
 	s.applyExecResult(ctx, res)
 }
 
+// webContext carries the session web-tools state into the executor together
+// with the thread-safe switch that runs in flight read on every model step, so
+// /web on|off during Working applies to the current Run (TD-014, D-158).
 func (s *session) webContext(ctx context.Context) context.Context {
-	return tools.WithWebTools(ctx, s.webToolsEnabled)
+	ctx = tools.WithWebTools(ctx, s.webToolsEnabled)
+	if s.webSwitch != nil {
+		ctx = tools.WithWebToolsSwitch(ctx, s.webSwitch)
+	}
+	return ctx
+}
+
+// setWebTools records the session web-tools flag and publishes it to the
+// switch shared with runs in flight.
+func (s *session) setWebTools(enabled bool) {
+	s.webToolsEnabled = enabled
+	if s.webSwitch == nil {
+		s.webSwitch = tools.NewWebToolsSwitch(enabled)
+		return
+	}
+	s.webSwitch.Set(enabled)
 }
 
 func (s *session) projectTrusted() bool {
-	ws := s.opts.WorkDir
+	return s.projectTrustedAt(s.opts.WorkDir)
+}
+
+func (s *session) projectTrustedAt(workDir string) bool {
+	ws := workDir
 	if ws == "" {
 		ws = "."
 	}
@@ -1212,6 +1292,8 @@ func (s *session) themeNames() []string {
 }
 
 func (s *session) loadResources() {
+	s.baseReady = false
+	s.lastContext = 0
 	res := resources.Resolve(resources.Options{
 		Config:      s.cfg,
 		WorkDir:     s.opts.WorkDir,
@@ -1257,6 +1339,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 		s.say("error: " + err.Error())
 		return
 	}
+	s.appendUserImages(attachments)
 	s.resetSubagents()
 	s.busy = true
 	s.busyStart = time.Now()
@@ -1271,11 +1354,15 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.iterRXBytes = 0
 	s.iterTXToks = s.approxTokens(s.busySent)
 	s.iterRXToks = 0
+	s.childUsage = core.Usage{}
 	s.liveUsage = core.Usage{}
 	s.liveContext = 0
+	s.compactedContext = 0
+	s.compactionPending = false
+	s.compactObserved = false
 	s.tps.Reset()
 	execCtx, cancel := context.WithCancel(ctx)
-	execCtx = s.webContext(execCtx)
+	execCtx = s.requestContext(execCtx)
 	s.execCancel = cancel
 	approver := &tuiApprover{session: s}
 	history := s.history
@@ -1314,6 +1401,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 		}
 	}
 	go func() {
+		defer core.GuardPanic()
 		res, err := s.opts.Executor(execCtx, expanded, attachments, history, mode, ref, approver, onEvent)
 		s.execDone <- execOutcome{line: line, res: res, err: err}
 	}()
@@ -1334,6 +1422,13 @@ func (s *session) clearRetryStatus() {
 
 func (s *session) handleStreamEvent(ev core.Event) {
 	if ev.Type == core.EventSubagentStart || ev.Type == core.EventSubagentEnd || ev.AgentID != "" {
+		if ev.Type == core.EventSubagentEnd && ev.Subagent != nil && ev.Subagent.Depth == 1 {
+			// The next parent usage includes these calls, but its context does not.
+			u := ev.Subagent.Usage
+			s.childUsage.InputTokens += u.InputTokens
+			s.childUsage.OutputTokens += u.OutputTokens
+			s.childUsage.TotalTokens += u.TotalTokens
+		}
 		s.handleSubagentEvent(ev)
 		return
 	}
@@ -1359,6 +1454,8 @@ func (s *session) handleStreamEvent(ev core.Event) {
 		s.appendStreamDelta(entryThinking, ev.Delta)
 	case core.EventUsage:
 		s.noteLiveUsage(ev.Usage)
+	case core.EventCompact:
+		s.noteCompaction(ev)
 	case core.EventTurnEnd:
 		s.handleTurnEnd(ev)
 	case core.EventUserMessage:
@@ -1372,7 +1469,7 @@ func (s *session) handleStreamEvent(ev core.Event) {
 	case core.EventToolStart:
 		s.clearRetryStatus()
 		s.ensureIntermediateGroup()
-		e := toolEntry{Name: ev.Tool, Input: ev.Input, Running: true, Start: time.Now()}
+		e := toolEntry{Name: ev.Tool, Input: s.decodeToolInputForDisplay(ev.Input), Running: true, Start: time.Now()}
 		s.toolEntries = append(s.toolEntries, e)
 		s.appendToolElement(e)
 	case core.EventToolEnd:
@@ -1380,7 +1477,7 @@ func (s *session) handleStreamEvent(ev core.Event) {
 		for i := len(s.toolEntries) - 1; i >= 0; i-- {
 			e := &s.toolEntries[i]
 			if e.Name == ev.Tool && e.Running {
-				e.Output = ev.Output
+				e.Output = s.unmaskForDisplay(ev.Output)
 				e.IsError = ev.IsError
 				e.Running = false
 				if ev.DurationMs > 0 {
@@ -1394,7 +1491,7 @@ func (s *session) handleStreamEvent(ev core.Event) {
 			}
 		}
 		if updated == nil {
-			cp := toolEntry{Name: ev.Tool, Input: ev.Input, Output: ev.Output, IsError: ev.IsError, Duration: time.Duration(ev.DurationMs) * time.Millisecond}
+			cp := toolEntry{Name: ev.Tool, Input: s.decodeToolInputForDisplay(ev.Input), Output: s.unmaskForDisplay(ev.Output), IsError: ev.IsError, Duration: time.Duration(ev.DurationMs) * time.Millisecond}
 			updated = &cp
 		}
 		if updated.Duration == 0 {
@@ -1477,8 +1574,19 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 		}
 	}
 	s.busy = false
+	if s.compactionPending || (out.res.Outcome.Compactions > 0 && !s.compactObserved) {
+		// A compaction invalidated the previous usage measurement and no new
+		// usage arrived after it: fall back to the committed-history estimate.
+		s.lastContext = 0
+	} else {
+		s.lastContext = s.liveContext
+	}
+	s.childUsage = core.Usage{}
 	s.liveUsage = core.Usage{}
 	s.liveContext = 0
+	s.compactedContext = 0
+	s.compactionPending = false
+	s.compactObserved = false
 	s.execEvents = nil
 	s.streamText = ""
 	s.streamThinking = ""
@@ -1703,18 +1811,6 @@ func (s *session) applyRedactionOptions(cfg config.Config) {
 	s.redaction.SetOptions(redactionOptionsForWorkspace(cfg, s.opts.WorkDir))
 }
 
-func splitSettingList(raw string) []string {
-	return config.SplitList(raw)
-}
-
-func parseRedactionTags(raw string) map[string]string {
-	return config.ParseRedactionTags(raw)
-}
-
-func formatRedactionTags(tags map[string]string) string {
-	return config.FormatRedactionTags(tags)
-}
-
 // tuiApprover implements core.Approver using the session input.
 type tuiApprover struct {
 	session *session
@@ -1736,8 +1832,8 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 	s.trustMenu = newApprovalTrustMenu(req)
 	defer func() { s.trustMenu = nil }()
 	for {
-		fmt.Fprintln(s.out, strings.Join(s.trustMenuLines(), "\n"))
-		fmt.Fprint(s.out, "approval> ")
+		uiOutWriteln(s.out, strings.Join(s.trustMenuLines(), "\n"))
+		uiOutWritestr(s.out, "approval> ")
 		line, err := s.lineReader.ReadString('\n')
 		if err != nil && line == "" {
 			return core.ApprovalDeny, err
@@ -1745,7 +1841,7 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 		line = strings.TrimSpace(line)
 		done, decision, output, close := s.handleTrustMenuKey(line)
 		if output != "" {
-			fmt.Fprintln(s.out, output)
+			uiOutWriteln(s.out, output)
 		}
 		if done {
 			return decision, nil
@@ -1785,7 +1881,7 @@ func (s *session) runLine(ctx context.Context) error {
 func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 	flush := func() {
 		for _, t := range s.transcript {
-			fmt.Fprintln(s.out, t)
+			uiOutWriteln(s.out, t)
 		}
 		s.transcript = nil
 		s.elements = nil
@@ -1940,14 +2036,8 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		writeTerminalQuiet(out, "\x1b[?25h\x1b[?2004h")
 	}
 	defer func() {
-		writeTerminalQuiet(out, KeyProtocolDisable(s.kittyKeys))
-		writeTerminalQuiet(out, "\x1b[?2004l")
-		if s.mouse && !regular {
-			writeTerminalQuiet(out, "\x1b[?1006l\x1b[?1000l")
-		}
-		writeTerminalQuiet(out, "\x1b[?25h")
+		s.writeTerminalTeardown(out, regular)
 		if !regular {
-			writeTerminalQuiet(out, "\x1b[?1049l")
 			// fullscreenExitOutput: leave a compact transcript tail and resume hint
 			// on the normal screen after leaving the alternate screen.
 			lines := s.transcript
@@ -1967,7 +2057,10 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	s.rawIn = in
 	s.rawOut = out
 	s.restoreTerminal = restore
+	core.SetPanicHook(s.panicRestore(out, restore, regular))
+	defer core.SetPanicHook(nil)
 	s.queryTerminalCapabilities()
+	defer textwidth.SetTerminalProfile(textwidth.TerminalProfile{})
 	if s.ui != nil {
 		s.ui.SetInteractive(true)
 		defer s.ui.SetInteractive(false)
@@ -1976,6 +2069,9 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	s.redactionCh = make(chan redactionCall, 1)
 	s.clipboardPasteCh = make(chan clipboardPaste, 1)
 	s.execDone = make(chan execOutcome, 1)
+	imageCtx, cancelImages := context.WithCancel(ctx)
+	defer cancelImages()
+	s.remoteImages = remoteImageState{ctx: imageCtx, done: make(chan remoteImageResult, 1)}
 	defer func() {
 		if s.execCancel != nil {
 			s.execCancel()
@@ -2070,6 +2166,9 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 				}
 			case res := <-s.clipboardPasteCh:
 				s.applyClipboardPaste(in.Fd(), res)
+				renderDue(true)
+			case result := <-s.remoteImages.done:
+				s.finishRemoteImage(result)
 				renderDue(true)
 			case done := <-s.execDone:
 				s.finishExec(ctx, done)
@@ -2207,6 +2306,8 @@ func (s *session) renderRaw(out *os.File, input []rune) {
 }
 
 func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
+	s.viewCols = cols
+	s.visibleLinks = s.visibleLinks[:0]
 	s.jumpRow, s.jumpCol, s.jumpWidth = 0, 0, 0
 	s.tabHits = nil
 	s.mainPrompt.ruleRow = 0
@@ -2311,6 +2412,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 
 	obsState := s.observationSubagent()
 	observing := obsState != nil
+	pager := s.handbookPager != nil
 	// editorOverlay reports whether an overlay/modal owns the editor area;
 	// the prompt panels (REQ-TUI-035, REQ-TUI-042) are hidden while it is
 	// open.
@@ -2318,10 +2420,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		s.trustPrompt || s.wizard || s.energyWizard || s.searchOpen || uiSnap.dialog != nil || s.trustMenu != nil
 	// mainPanel shows the session prompt history in the editor area on the
 	// main tab (REQ-TUI-042).
-	mainPanel := !observing && s.mainPrompt.expanded && !editorOverlay
+	mainPanel := !observing && !pager && s.mainPrompt.expanded && !editorOverlay
 	// Completion popup (pi-style live suggestions below the editor box).
 	compItems := s.syncCompletions()
-	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing || mainPanel {
+	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing || pager || mainPanel {
 		compItems = nil
 	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
@@ -2333,7 +2435,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// stays 0 (the block is already accounted for by footerHeight).
 	tabLine := ""
 	var tabZones []tabHitZone
-	if len(s.subagentOrder) > 0 || s.observing != "" {
+	if s.hasSubagentTabs() && !pager {
 		tabLine, tabZones = s.buildSubagentTabBar(cols)
 	}
 	tabHeight := 0
@@ -2341,21 +2443,23 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// Footer: 80x24+ keeps the two-line pi-style footer; smaller terminals
 	// adaptively reduce extra info down to a shortened dir + model name.
 	var footerLines []string
-	hasSubagents := len(s.subagentOrder) > 0 || s.observing != ""
-	if observing {
+	hasSubagents := s.hasSubagentTabs()
+	if pager {
+		footerLines = []string{s.handbookStatusLine(cols), s.handbookKeyLine(cols)}
+	} else if observing {
 		footerLines = s.observationFooterLines(cols, rows)
 	} else if fullLayout {
 		footerLines = s.fullFooterLines(cols)
 	} else {
 		footerLines = s.compactFooterLines(cols, rows)
 	}
-	if uiSnap.footer != "" && !hasSubagents {
+	if uiSnap.footer != "" && !hasSubagents && !pager {
 		footerLines = strings.Split(uiSnap.footer, "\n")
 	}
 	if uiSnap.status != "" {
 		footerLines = append(footerLines, " "+uiSnap.status)
 	}
-	if s.busy && !observing && (uiSnap.workingMessage != "" || uiSnap.workingIndicator != "") {
+	if s.busy && !observing && !pager && (uiSnap.workingMessage != "" || uiSnap.workingIndicator != "") {
 		line := strings.TrimSpace(uiSnap.workingIndicator + " " + uiSnap.workingMessage)
 		footerLines = append(footerLines, " "+line)
 	}
@@ -2370,7 +2474,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	sepOffset := -1
 	obsLine2Offset := -1
 	badgeShift := 0
-	if hasSubagents {
+	if hasSubagents && !pager {
 		dockBelow := 2
 		if !fullLayout {
 			dockBelow = 1
@@ -2423,7 +2527,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// The unified prompt panel occupies the editor area: on the observation
 	// tab it replaces the hidden editor (REQ-TUI-035), on the main tab it
 	// replaces the editor while expanded (REQ-TUI-042).
-	editorHidden := observing && !editorOverlay
+	editorHidden := (observing || pager) && !editorOverlay
 	var promptBlock []string
 	var promptRules map[int]bool
 	var promptStyled map[int]bool
@@ -2549,6 +2653,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			width = 1
 		}
 		promptStarts = nil
+		if pager {
+			return s.handbookPagerBuild(width)
+		}
 		if observing && obsState != nil {
 			var all, groups []string
 			for i, item := range s.subagentTranscriptLines(obsState, uiSnap.hiddenThinkingText) {
@@ -2603,8 +2710,13 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				}
 			}
 			offset := len(hAll)
-			for i := range starts {
-				starts[i] += offset
+			if len(starts) > 0 {
+				shifted := make([]int, len(starts))
+				for i, v := range starts {
+					shifted[i] = v + offset
+				}
+				starts = shifted
+				promptStarts = starts
 			}
 			all = append(hAll, all...)
 			groups = append(hGroups, groups...)
@@ -2632,35 +2744,58 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		// Without a visible scrollbar use the full transcript width.
 		all, allGroups, allViews = buildTranscript(cols)
 	}
-	if s.followPaused && len(s.renderedAll) > 0 {
-		// Manual scroll pins the top transcript line while new output or dock
-		// changes alter the visible height (pi ScrollView semantics).
-		s.scroll = len(all) - s.scrollAnchor - visible
+	if !pager {
+		if s.followPaused && len(s.renderedAll) > 0 {
+			// Manual scroll pins the top transcript line while new output or dock
+			// changes alter the visible height (pi ScrollView semantics).
+			s.scroll = len(all) - s.scrollAnchor - visible
+		}
+		maxScroll := len(all) - visible
+		if maxScroll < 0 {
+			maxScroll = 0
+		}
+		if s.scroll < 0 {
+			s.scroll = 0
+		}
+		if s.scroll > maxScroll {
+			s.scroll = maxScroll
+		}
+		if s.scroll == 0 {
+			// Reaching the end restores follow-end (pi ScrollView semantics).
+			s.followPaused = false
+		}
 	}
-	maxScroll := len(all) - visible
-	if maxScroll < 0 {
-		maxScroll = 0
-	}
-	if s.scroll < 0 {
-		s.scroll = 0
-	}
-	if s.scroll > maxScroll {
-		s.scroll = maxScroll
-	}
-	if s.scroll == 0 {
-		// Reaching the end restores follow-end (pi ScrollView semantics).
-		s.followPaused = false
-	}
-	end := len(all) - s.scroll
-	if end > len(all) {
-		end = len(all)
-	}
-	if end < 0 {
-		end = 0
-	}
-	start := end - visible
-	if start < 0 {
-		start = 0
+	var start, end int
+	if pager {
+		hp := s.handbookPager
+		hp.visible = visible
+		maxOff := len(all) - visible
+		if maxOff < 0 {
+			maxOff = 0
+		}
+		if hp.offset > maxOff {
+			hp.offset = maxOff
+		}
+		if hp.offset < 0 {
+			hp.offset = 0
+		}
+		start = hp.offset
+		end = start + visible
+		if end > len(all) {
+			end = len(all)
+		}
+	} else {
+		end = len(all) - s.scroll
+		if end > len(all) {
+			end = len(all)
+		}
+		if end < 0 {
+			end = 0
+		}
+		start = end - visible
+		if start < 0 {
+			start = 0
+		}
 	}
 	s.renderedAll = all
 	s.renderedStart = start
@@ -2669,10 +2804,21 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.scrollbarShown = showScroll
 	s.renderedPromptLines = append([]int(nil), promptStarts...)
 	lines := all[start:end]
-	lineGroups := allGroups[start:end]
+	var lineGroups []string
+	if len(allGroups) == len(all) {
+		lineGroups = allGroups[start:end]
+	}
 	var lineViews []viewRow
 	if len(allViews) == len(all) {
 		lineViews = allViews[start:end]
+	}
+	s.renderedViews = append(s.renderedViews[:0], lineViews...)
+	s.renderedHasOverlay = false
+	for _, overlay := range uiSnap.overlays {
+		if overlay.Visible {
+			s.renderedHasOverlay = true
+			break
+		}
 	}
 
 	var outRows []string
@@ -2684,12 +2830,20 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		ruleRows = append(ruleRows, len(outRows))
 		return row
 	}
-	showJump := s.scroll > 0 && visible >= 2
+	showJump := !pager && s.scroll > 0 && visible >= 2
 	// The scrollbar track spans the whole transcript viewport, including the
 	// jump-to-latest row, so its geometry never depends on the indicator.
 	barView := visible
 	if barView < 1 {
 		barView = 1
+	}
+	scrollCell := func(row int) (string, string) {
+		glyph := s.scrollbarGlyph(row, barView, len(all), start)
+		color := s.theme.Muted
+		if glyph == "┃" {
+			color = s.theme.Accent
+		}
+		return glyph, color
 	}
 	for i := 0; i < visible; i++ {
 		line := ""
@@ -2726,44 +2880,39 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			}
 			// Style transcript text from typed view metadata before appending
 			// scrollbar escapes so the glyph carries the row background.
-			if line != "" && s.colors {
+			if line != "" && s.colors && !isTerminalImageRow(line) {
 				var vr viewRow
 				if i < len(lineViews) {
 					vr = lineViews[i]
 				}
 				line, rowBG = s.styleTranscriptLine(line, vr, group, cols)
 			}
-			if s.selection.active && line != "" {
+			if s.selection.active && line != "" && !isTerminalImageRow(line) {
 				line = s.highlightSelectionLine(line, start+i)
 			}
 		}
-		if showScroll {
+		// Inline image rows keep the full row: they are neither padded nor
+		// truncated for the scrollbar column (D-148).
+		if showScroll && !isTerminalImageRow(line) {
 			gap := cols - 1 - markdown.VisibleWidth(line)
 			if gap > 0 {
 				line += strings.Repeat(" ", gap)
 			}
-			glyph := s.scrollbarGlyph(i, barView, len(all), start)
-			color := s.theme.Muted
-			if glyph == "┃" {
-				color = s.theme.Accent
-			}
+			glyph, color := scrollCell(i)
 			glyphCode := color
 			if rowBG != "" {
 				glyphCode = joinSGR(color, rowBG)
 			}
 			line = markdown.Truncate(line, cols-1) + Paint(glyph, glyphCode, s.colors)
-		} else if markdown.VisibleWidth(line) > cols {
+		} else if !isTerminalImageRow(line) && markdown.VisibleWidth(line) > cols {
 			line = markdown.Truncate(line, cols)
 		}
 		outRows = append(outRows, line)
 	}
-	for _, pl := range pendingLines {
-		outRows = append(outRows, pl)
-	}
+	s.collectVisibleLinks(outRows, lineViews, visible, uiSnap.overlays)
+	outRows = append(outRows, pendingLines...)
 	if showWidgets && uiSnap.widgetAbove != "" {
-		for _, wl := range strings.Split(uiSnap.widgetAbove, "\n") {
-			outRows = append(outRows, wl)
-		}
+		outRows = append(outRows, strings.Split(uiSnap.widgetAbove, "\n")...)
 	}
 	if len(promptBlock) > 0 {
 		for i, pl := range promptBlock {
@@ -2853,10 +3002,16 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			bottomRule := strings.Repeat("─", cols)
 			toggleShown := !observing && !editorOverlay
 			if toggleShown && s.busy {
-				// The expand hotkey hint is shown only while the agent is
-				// working; in normal input mode the bottom editor rule is
-				// plain and Alt+Down stays a hidden easter egg (REQ-TUI-042).
+				// Keep the working prompt-panel action on the bottom rule.
 				bottomRule = promptPanelRuleLine(cols, promptPanelToggleLabel(promptPanelLabelExpand, s.promptPanelToggleHintText()))
+			}
+			if hint := s.visibleLinksHint(); hint != "" && toggleShown {
+				if s.busy {
+					top := len(outRows) - editorHeight - 1
+					outRows[top] = Paint(promptPanelRuleLine(cols, hint), ruleColor, s.colors)
+				} else {
+					bottomRule = promptPanelRuleLine(cols, hint)
+				}
 			}
 			outRows = append(outRows, paintRuleRow(Paint(bottomRule, ruleColor, s.colors)))
 			if toggleShown {
@@ -2865,9 +3020,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 	}
 	if showWidgets && uiSnap.widgetBelow != "" {
-		for _, wl := range strings.Split(uiSnap.widgetBelow, "\n") {
-			outRows = append(outRows, wl)
-		}
+		outRows = append(outRows, strings.Split(uiSnap.widgetBelow, "\n")...)
 	}
 	for i, cl := range compLines {
 		if markdown.VisibleWidth(cl) > cols {
@@ -2940,11 +3093,53 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	for i := range outRows {
 		outRows[i] = fitTerminalRow(s.applyBaseBackground(outRows[i], cols), cols)
 	}
+	if !s.colors || s.cfg.Terminal.Hyperlinks == "false" {
+		for i := range outRows {
+			outRows[i] = stripLinkMetadata(outRows[i])
+		}
+	}
+	// Inline image placements (D-148): Kitty placements are sent after every
+	// text row so no clear or text write intersects them (terminals that store
+	// images in the cells they cover erase that part on EL); iTerm2 placements
+	// are written inline on their anchor row, since iTerm2 draws upward.
+	imageBlocks := frameImageLayout(all, outRows, start, visible)
+	kittyBlocks := kittyImageBlocks(imageBlocks)
+	// drawKittyImages sends the Kitty placements of this frame.
+	drawKittyImages := func(b *strings.Builder) {
+		for _, blk := range kittyBlocks {
+			if blk.Line == "" {
+				continue
+			}
+			fmt.Fprintf(b, "\x1b[%d;1H%s", blk.Anchor+1, blk.Line)
+		}
+	}
+	// Image rows keep the right scrollbar column intact: paint its cell after
+	// the text rows and Kitty placements, outside the image escape itself.
+	writeImageScrollbar := func(b *strings.Builder) {
+		if !showScroll || len(imageBlocks) == 0 {
+			return
+		}
+		seen := make([]bool, visible)
+		for _, blk := range imageBlocks {
+			for row := blk.First; row <= blk.Last; row++ {
+				if row < 0 || row >= visible || row >= len(seen) || seen[row] {
+					continue
+				}
+				seen[row] = true
+				glyph, color := scrollCell(row)
+				if glyph == "" {
+					continue
+				}
+				fmt.Fprintf(b, "\x1b[%d;%dH%s", row+1, cols, Paint(glyph, color, s.colors))
+			}
+		}
+	}
 	var b strings.Builder
 	// Differential line renderer with DEC 2026 synchronized output when the
 	// frame size is unchanged; full clear on first frame/resize.
 	if s.rawMode && s.lastFrame != nil && s.lastFrameCols == cols && s.lastFrameRows == rows {
 		b.WriteString("\x1b[?2026h")
+		changed := make([]bool, len(outRows))
 		for i, row := range outRows {
 			prev := ""
 			if i < len(s.lastFrame) {
@@ -2957,7 +3152,30 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 					break
 				}
 			}
-			if row == prev && !forced {
+			changed[i] = row != prev || forced
+		}
+		// A placement is re-sent when the image layout changed or when any row it
+		// covers changed; an unchanged frame never re-sends an image.
+		redrawImages := !frameImageBlocksEqual(imageBlocks, s.lastImageBlocks)
+		for _, blk := range kittyBlocks {
+			if frameImageRedraw(blk, changed) {
+				redrawImages = true
+			}
+		}
+		if redrawImages && (len(kittyBlocks) > 0 || len(kittyImageBlocks(s.lastImageBlocks)) > 0) {
+			// Placements are dropped before the text rows and re-sent after them so
+			// no placement survives at a stale position (including when the image
+			// scrolled out of the viewport).
+			b.WriteString(deleteAllKittyPlacements)
+		}
+		for i, row := range outRows {
+			if !changed[i] {
+				continue
+			}
+			if frameImageSuppressed(imageBlocks, i) {
+				// The row is covered by an inline image placement: clear it and let
+				// the placement draw over it.
+				fmt.Fprintf(&b, "\x1b[%d;1H\x1b[2K", i+1)
 				continue
 			}
 			fmt.Fprintf(&b, "\x1b[%d;1H\x1b[2K%s", i+1, row)
@@ -2965,17 +3183,27 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		for i := len(outRows); i < len(s.lastFrame); i++ {
 			fmt.Fprintf(&b, "\x1b[%d;1H\x1b[2K", i+1)
 		}
+		if redrawImages {
+			drawKittyImages(&b)
+		}
+		writeImageScrollbar(&b)
 		b.WriteString("\x1b[?2026l")
 	} else {
 		b.WriteString("\x1b[?2026h")
 		if s.regularMode {
 			b.WriteString(strings.Join(outRows, "\r\n"))
 		} else {
+			if len(kittyBlocks) > 0 {
+				b.WriteString(deleteAllKittyPlacements)
+			}
 			b.WriteString("\x1b[2J\x1b[H")
-			b.WriteString(strings.Join(outRows, "\r\n"))
+			b.WriteString(strings.Join(blankKittyImageRows(outRows, imageBlocks), "\r\n"))
+			drawKittyImages(&b)
+			writeImageScrollbar(&b)
 		}
 		b.WriteString("\x1b[?2026l")
 	}
+	s.lastImageBlocks = imageBlocks
 	s.lastFrame = append([]string(nil), outRows...)
 	s.lastFrameCols = cols
 	s.lastFrameRows = rows
@@ -3146,6 +3374,7 @@ func (s *session) gitBranch() string {
 			head := filepath.Join(gitPath, "HEAD")
 			if !info.IsDir() {
 				// Git worktree/submodule: .git is a file with "gitdir: ...".
+				// #nosec G304 -- .git file under the repository root discovered from the workdir
 				data, rerr := os.ReadFile(gitPath)
 				if rerr != nil {
 					return ""
@@ -3159,6 +3388,7 @@ func (s *session) gitBranch() string {
 					head = filepath.Join(gd, "HEAD")
 				}
 			}
+			// #nosec G304 G703 -- HEAD file under the .git directory resolved from the workdir
 			data, rerr := os.ReadFile(head)
 			if rerr != nil {
 				return ""
@@ -3181,13 +3411,30 @@ func (s *session) gitBranch() string {
 }
 
 // noteLiveUsage records the context fill of the current Run from a cumulative
-// core.EventUsage value. The delta against the previous event is exactly one
-// provider call, so multi-step runs never sum the context of earlier steps.
+// core.EventUsage value, excluding intervening subagent calls.
 func (s *session) noteLiveUsage(u core.Usage) {
-	if fill := contextFillTokens(s.liveUsage, u); fill > 0 {
-		s.liveContext = fill
-	}
+	s.refreshBaseContext()
+	prev := addUsageForDisplay(s.liveUsage, s.childUsage)
+	s.childUsage = core.Usage{}
+	s.liveContext = contextFillTokens(prev, u)
+	s.lastContext = 0
+	s.compactedContext = 0
+	s.compactionPending = false
 	s.liveUsage = u
+}
+
+// noteCompaction resets the context measurement after an automatic compaction
+// replaced the history: the previous provider call no longer describes the
+// current context, so the footer shows the local estimate until the next
+// usage event arrives (REQ-TUI-029).
+func (s *session) noteCompaction(ev core.Event) {
+	s.liveContext = 0
+	s.lastContext = 0
+	s.compactedContext = 0
+	s.compactionPending = true
+	s.compactObserved = true
+	s.refreshBaseContext()
+	s.compactedContext = s.baseTokens + ev.ContextTokens
 }
 
 // contextFillTokens returns the context tokens of a single provider call from
@@ -3212,16 +3459,35 @@ func contextFillTokens(prev, cur core.Usage) int {
 	return 0
 }
 
-// contextEstimate returns the context fill in tokens shown in the footer:
-// while a Run is busy the latest provider-reported call (input plus output)
-// wins over the committed-history estimate, so ctx: grows as usage events
-// arrive; in idle states the committed history is used.
+// refreshBaseContext caches the prefix until resources, model or tools change.
+func (s *session) refreshBaseContext() {
+	if s.opts.BaseContextTokens == nil {
+		return
+	}
+	ref := s.effectiveModelRef()
+	imageHint := s.inlineImageHint()
+	renderHint := s.renderingHint()
+	if s.baseReady && s.baseModel == ref && s.baseWeb == s.webToolsEnabled && s.baseImageHint == imageHint && s.baseRenderHint == renderHint {
+		return
+	}
+	s.baseTokens = s.opts.BaseContextTokens(ref, s.webToolsEnabled, imageHint, renderHint)
+	s.baseModel, s.baseWeb, s.baseReady, s.baseImageHint, s.baseRenderHint = ref, s.webToolsEnabled, true, imageHint, renderHint
+	s.lastContext, s.liveContext, s.compactedContext = 0, 0, 0
+}
+
+// contextEstimate prefers the latest call even when smaller than the estimate.
 func (s *session) contextEstimate() int {
-	est := s.historyContextTokens()
-	if s.busy && s.liveContext > est {
+	s.refreshBaseContext()
+	if s.busy && s.liveContext > 0 {
 		return s.liveContext
 	}
-	return est
+	if s.lastContext > 0 {
+		return s.lastContext
+	}
+	if s.busy && s.compactedContext > 0 {
+		return s.compactedContext
+	}
+	return s.baseTokens + s.historyContextTokens()
 }
 
 // historyContextTokens estimates the committed history size in tokens

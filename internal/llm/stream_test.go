@@ -125,6 +125,39 @@ func TestOpenAIMessagesStream(t *testing.T) {
 	}
 }
 
+func TestOpenAIMessagesStreamRequestsUsage(t *testing.T) {
+	var gotStreamOptions map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var raw map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
+			t.Errorf("decode request: %v", err)
+		}
+		gotStreamOptions, _ = raw["stream_options"].(map[string]any)
+		includeUsage, _ := gotStreamOptions["include_usage"].(bool)
+		w.Header().Set("Content-Type", "text/event-stream")
+		chunks := []string{
+			`data: {"id":"c1","model":"m1","choices":[{"delta":{"content":"hi"}}]}`,
+		}
+		if includeUsage {
+			chunks = append(chunks, `data: {"choices":[],"usage":{"prompt_tokens":23,"completion_tokens":8,"total_tokens":31}}`)
+		}
+		chunks = append(chunks, `data: [DONE]`)
+		_, _ = w.Write([]byte(strings.Join(chunks, "\n\n") + "\n\n"))
+	}))
+	defer srv.Close()
+	c := &OpenAIClient{BaseURL: srv.URL, APIKey: "k", Model: "m1"}
+	resp, err := c.MessagesStream(context.Background(), Request{Model: "m1", MaxTokens: 50, Messages: []Message{{Role: "user", Content: "hi"}}}, nil)
+	if err != nil {
+		t.Fatalf("MessagesStream: %v", err)
+	}
+	if gotStreamOptions["include_usage"] != true {
+		t.Errorf("stream_options = %#v, want include_usage=true", gotStreamOptions)
+	}
+	if resp.Usage["prompt_tokens"] != float64(23) || resp.Usage["completion_tokens"] != float64(8) {
+		t.Errorf("usage = %v, want prompt_tokens=23 completion_tokens=8", resp.Usage)
+	}
+}
+
 // EOF: "stream_test.go"
 
 func TestOllamaMessagesStream(t *testing.T) {

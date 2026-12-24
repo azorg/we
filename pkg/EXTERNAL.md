@@ -3,7 +3,7 @@
 | Поле | Значение |
 |---|---|
 | Файл | `pkg/EXTERNAL.md` |
-| Дата | 2026-12-19 |
+| Дата | 2026-12-23 |
 | Владелец | Автор |
 | Область | полный перечень зависимостей |
 | Основание | REGULATION §2.10 |
@@ -30,12 +30,27 @@
 
 | Модуль | Версия | Что берём | Зачем | Где |
 |---|---|---|---|---|
+| `github.com/clipperhouse/displaywidth` | v0.11.0 | MIT, измерение графем | единая геометрия терминала, ADR-0050 | `internal/linewrap`, `pkg/textwidth` |
+| `github.com/clipperhouse/uax14` | v0.1.0 | MIT, UAX #14 | границы переносов без словарей, ADR-0050 | `internal/linewrap` |
+| `github.com/clipperhouse/uax29/v2` | v2.7.0 | MIT, UAX #29 | косвенная (displaywidth) | — |
 | `github.com/azorg/xlog` | v1.5.0 | логгер/ротация | штатный логгер (`D-12`) | `internal/log` |
 | `github.com/azorg/cterm` | v0.0.6 | `pkg/yconf` (YAML/JSON с комментариями/миграцией) | конфигурация (`D-12`) | `internal/config` |
 | `github.com/goccy/go-yaml` | v1.19.2 | YAML-сериализация | yconf и YAML-хранилища `auth.yaml`/`permissions.yaml` (`D-26`) | `internal/config`, `internal/perm` |
 | `go.yaml.in/yaml/v3` | v3.0.6 | YAML-дерево | косвенная (yconf) | — |
 | `gopkg.in/natefinch/lumberjack.v2` | v2.2.1 | ротация логов | косвенная (xlog) | — |
 | `github.com/yuin/gopher-lua` | v1.1.1 | встроенный Lua 5.1 VM | Lua-рантайм расширений (`D-33`, `SPEC-D` §5.9) | `pkg/ext` |
+| `github.com/coder/websocket` | v1.8.15 | ISC, WebSocket-клиент/сервер (RFC 6455) | `we.ws.connect` и WS-маршруты `we.http.serve` (`ADR-0063`, `REQ-EXT-066`); pure Go, адаптация транспорта из наработок `cnet/conn/link/scheme/ws` | `pkg/ext/lua_ws.go`, `pkg/ext/lua_http.go`, `internal/cmd/ext_host.go` |
+| `zombiezen.com/go/sqlite` | v1.4.2 | ISC, обёртка SQLite с `SetAuthorizer`/`SetDefensive`/`SetInterrupt`/`Limit` | изолированные SQLite-базы Lua-расширений (`ADR-0059`, `REQ-EXT-062`); pure Go, `CGO_ENABLED=0` | `internal/cmd/ext_db.go` |
+| `modernc.org/sqlite` | v1.37.1 | BSD-3-Clause, транспилированный SQLite 3.49.2 (public domain) | транзитивно через `zombiezen.com/go/sqlite` | `internal/cmd/ext_db.go` |
+| `modernc.org/libc` | v1.65.7 | BSD-3-Clause | транзитивно (modernc sqlite) | — |
+| `modernc.org/mathutil` | v1.7.1 | BSD-3-Clause | транзитивно (modernc sqlite) | — |
+| `modernc.org/memory` | v1.11.0 | BSD-3-Clause | транзитивно (modernc sqlite) | — |
+| `golang.org/x/sys` | v0.50.0 | BSD-3-Clause | транзитивно (modernc sqlite) | — |
+| `golang.org/x/exp` | v0.0.0-20250408133849-7e4ce0ab07d0 | BSD-3-Clause | транзитивно (zombiezen) | — |
+| `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | транзитивно (modernc sqlite) | — |
+| `github.com/dustin/go-humanize` | v1.0.1 | MIT | транзитивно (modernc sqlite) | — |
+| `github.com/ncruces/go-strftime` | v0.1.9 | MIT | транзитивно (modernc sqlite) | — |
+| `github.com/remyoudompheng/bigfft` | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause | транзитивно (modernc sqlite) | — |
 
 Подключённые внешние модули (D-12; внешние модули — осознанный минимум):
 - `github.com/azorg/xlog` v1.5.0 — журналирование (штатный логгер, `D-12`);
@@ -48,10 +63,13 @@
 - `gopkg.in/natefinch/lumberjack.v2` v2.2.1 — ротация логов xlog
   (косвенная);
 - `github.com/yuin/gopher-lua` v1.1.1 — чистый Go Lua 5.1 VM для
-  in-process рантайма расширений (`D-33`).
+  in-process рантайма расширений (`D-33`);
+- `zombiezen.com/go/sqlite` v1.4.2 и `modernc.org/sqlite` v1.37.1 —
+  pure-Go SQLite для изолированных баз Lua-расширений (`ADR-0059`):
+  без CGO, статическая сборка, authorizer; подробности и сравнение —
+  `doc/ai/research/0028.sqlite-extension-api.md`.
 
 Планируемые к обоснованию в SPEC (подключать только после записи здесь):
-- pure-Go SQLite — если сессии/история потребуют SQLite (сейчас JSONL);
 - `golang.org/x/term` (и `github.com/creack/pty` для PTY-тестов) — для
   адаптированного CLI/REPL-слоя по мотивам `cnet/pkg/xterm` (`D-13`).
 
@@ -71,6 +89,7 @@
 |---|---|
 | `pkg/menu` | новый локальный публичный пакет `we` (UI-независимое ядро дерева/меню/`TAB`/`View`/`Source`/алиасов); не копия внешнего модуля, только stdlib |
 | `pkg/proxy` | новый локальный публичный пакет `we` (stdlib-only): разбор/валидация и редактирование HTTP/SOCKS5 proxy URL, HTTP-транспорт и SOCKS5-клиент; SOCKS5-часть адаптирована из `cnet/pkg/proxy/socks5` (ревизия `ff43d2bd5d908f3ab5ea8395f32a034b3363a2ee`) с указанием origin, не внешний модуль и не дубль зависимости |
+| `pkg/redact` (+`detect`/`transform`/`dict`) | новый локальный публичный пакет `we` (stdlib-only): шаблонная библиотека redaction (встроенная `embedded.json`, внешние YAML/JSON/TXT), правила формат-сохраняющей замены с контрольными суммами, пользовательские словари, vault в памяти (ADR-0043/ADR-0045) |
 
 ## 5. Обновление версии
 

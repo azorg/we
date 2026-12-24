@@ -4,7 +4,6 @@ package cmd
 
 import (
 	"context"
-	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -36,12 +35,13 @@ func Main(args []string, streams IO) int {
 	// action (SPEC-D section 2.5): --agent-dir and --tui-mode.
 	var globalTUIArgs []string
 	var globalResumeID string
+	var interactive tuiApp
 	for len(rest) > 0 {
 		if rest[0] == "--resume" || strings.HasPrefix(rest[0], "--resume=") {
 			var id string
 			if rest[0] == "--resume" {
 				if len(rest) < 2 {
-					fmt.Fprintln(streams.Stderr, "we: --resume requires a session id")
+					outWriteln(streams.Stderr, "we: --resume requires a session id")
 					return 2
 				}
 				id = strings.TrimSpace(rest[1])
@@ -51,17 +51,43 @@ func Main(args []string, streams IO) int {
 				rest = rest[1:]
 			}
 			if id == "" {
-				fmt.Fprintln(streams.Stderr, "we: --resume requires a session id")
+				outWriteln(streams.Stderr, "we: --resume requires a session id")
 				return 2
 			}
 			globalResumeID = id
+			continue
+		}
+		if rest[0] == "--workdir" || rest[0] == "-C" || strings.HasPrefix(rest[0], "--workdir=") {
+			var dir string
+			switch rest[0] {
+			case "--workdir", "-C":
+				if len(rest) < 2 {
+					outWriteln(streams.Stderr, "we: --workdir requires a directory")
+					return 2
+				}
+				dir = rest[1]
+				rest = rest[2:]
+			default:
+				dir = strings.TrimPrefix(rest[0], "--workdir=")
+				rest = rest[1:]
+			}
+			if strings.TrimSpace(dir) == "" {
+				outWriteln(streams.Stderr, "we: --workdir requires a directory")
+				return 2
+			}
+			logical, err := chdirWorkDir(dir)
+			if err != nil {
+				outWritef(streams.Stderr, "we: --workdir: %v\n", err)
+				return 2
+			}
+			interactive.displayWorkDir = logical
 			continue
 		}
 		if rest[0] == "--agent-dir" || strings.HasPrefix(rest[0], "--agent-dir=") {
 			var dir string
 			if rest[0] == "--agent-dir" {
 				if len(rest) < 2 {
-					fmt.Fprintln(streams.Stderr, "we: --agent-dir requires a directory")
+					outWriteln(streams.Stderr, "we: --agent-dir requires a directory")
 					return 2
 				}
 				dir = rest[1]
@@ -71,11 +97,11 @@ func Main(args []string, streams IO) int {
 				rest = rest[1:]
 			}
 			if strings.TrimSpace(dir) == "" {
-				fmt.Fprintln(streams.Stderr, "we: --agent-dir requires a directory")
+				outWriteln(streams.Stderr, "we: --agent-dir requires a directory")
 				return 2
 			}
 			if err := os.Setenv("WE_AGENT_DIR", dir); err != nil {
-				fmt.Fprintf(streams.Stderr, "we: set agent dir: %v\n", err)
+				outWritef(streams.Stderr, "we: set agent dir: %v\n", err)
 				return 1
 			}
 			continue
@@ -102,7 +128,7 @@ func Main(args []string, streams IO) int {
 			var level string
 			if rest[0] == "--log-level" {
 				if len(rest) < 2 {
-					fmt.Fprintln(streams.Stderr, "we: --log-level requires debug, info, warn or error")
+					outWriteln(streams.Stderr, "we: --log-level requires debug, info, warn or error")
 					return 2
 				}
 				level = rest[1]
@@ -112,7 +138,7 @@ func Main(args []string, streams IO) int {
 				rest = rest[1:]
 			}
 			if !validLogLevel(level) {
-				fmt.Fprintf(streams.Stderr, "we: invalid --log-level %q (debug|info|warn|error)\n", level)
+				outWritef(streams.Stderr, "we: invalid --log-level %q (debug|info|warn|error)\n", level)
 				return 2
 			}
 			_ = os.Setenv("WE_LOG_LEVEL", normalizeLogLevel(level))
@@ -122,7 +148,7 @@ func Main(args []string, streams IO) int {
 			var mode string
 			if rest[0] == "--tui-mode" {
 				if len(rest) < 2 {
-					fmt.Fprintln(streams.Stderr, "we: --tui-mode requires fullscreen or regular")
+					outWriteln(streams.Stderr, "we: --tui-mode requires fullscreen or regular")
 					return 2
 				}
 				mode = rest[1]
@@ -133,7 +159,7 @@ func Main(args []string, streams IO) int {
 			}
 			mode = strings.ToLower(strings.TrimSpace(mode))
 			if mode != "fullscreen" && mode != "regular" {
-				fmt.Fprintf(streams.Stderr, "we: invalid --tui-mode %q (fullscreen|regular)\n", mode)
+				outWritef(streams.Stderr, "we: invalid --tui-mode %q (fullscreen|regular)\n", mode)
 				return 2
 			}
 			globalTUIArgs = append(globalTUIArgs, "--tui-mode", mode)
@@ -145,9 +171,9 @@ func Main(args []string, streams IO) int {
 		if globalResumeID != "" {
 			tuiArgs := append([]string{}, globalTUIArgs...)
 			tuiArgs = append(tuiArgs, "--session", globalResumeID)
-			return tuiApp{}.Run(context.Background(), streams, tuiArgs)
+			return interactive.Run(context.Background(), streams, tuiArgs)
 		}
-		if started, code := maybeStartTUI(context.Background(), streams, globalTUIArgs); started {
+		if started, code := interactive.maybeStart(context.Background(), streams, globalTUIArgs); started {
 			return code
 		}
 		printTopHelp(streams.Stdout, "full")
@@ -163,19 +189,19 @@ func Main(args []string, streams IO) int {
 			args := append([]string{}, globalTUIArgs...)
 			args = append(args, "--session", globalResumeID)
 			args = append(args, rest[1:]...)
-			return tuiApp{}.Run(context.Background(), streams, args)
+			return interactive.Run(context.Background(), streams, args)
 		case "-p", "--print":
 			return runApp{}.Run(context.Background(), streams, append([]string{"--session", globalResumeID}, rest[1:]...))
 		case "-h", "--h", "-help", "--help", "help", "-v", "--version", "version", "ls", "session":
-			fmt.Fprintf(streams.Stderr, "we: --resume cannot be combined with %s\n", first)
+			outWritef(streams.Stderr, "we: --resume cannot be combined with %s\n", first)
 			return 2
 		}
 		if _, ok := builtinApplets()[first]; ok {
-			fmt.Fprintf(streams.Stderr, "we: --resume cannot be combined with %s\n", first)
+			outWritef(streams.Stderr, "we: --resume cannot be combined with %s\n", first)
 			return 2
 		}
 		if hint, ok := legacyTopLevelHint(first); ok {
-			fmt.Fprintf(streams.Stderr, "we %s: command removed (ADR-0022); use: %s\n", first, hint)
+			outWritef(streams.Stderr, "we %s: command removed (ADR-0022); use: %s\n", first, hint)
 			return 2
 		}
 		// Default action: one-shot prompt on the resumed session.
@@ -204,13 +230,16 @@ func Main(args []string, streams IO) int {
 	if app, ok := apps[first]; ok {
 		ctx := context.Background()
 		appArgs := rest[1:]
-		if first == "tui" && len(globalTUIArgs) > 0 {
-			appArgs = append(append([]string(nil), globalTUIArgs...), appArgs...)
+		if first == "tui" {
+			app = interactive
+			if len(globalTUIArgs) > 0 {
+				appArgs = append(append([]string(nil), globalTUIArgs...), appArgs...)
+			}
 		}
 		return app.Run(ctx, streams, appArgs)
 	}
 	if hint, ok := legacyTopLevelHint(first); ok {
-		fmt.Fprintf(streams.Stderr, "we %s: command removed (ADR-0022); use: %s\n", first, hint)
+		outWritef(streams.Stderr, "we %s: command removed (ADR-0022); use: %s\n", first, hint)
 		return 2
 	}
 
@@ -223,7 +252,7 @@ func Main(args []string, streams IO) int {
 
 // printVersion writes the build metadata line.
 func printVersion(w io.Writer) {
-	fmt.Fprintf(w, "we %s\n", version.BuildInfo())
+	outWritef(w, "we %s\n", version.BuildInfo())
 }
 
 // runHelpApplet handles "we help [command [subcommand...]]".
@@ -240,10 +269,6 @@ func runHelpApplet(streams IO, args []string) int {
 		printTopHelp(streams.Stdout, "full")
 		return 0
 	}
-	target := resolveHelpTarget("", args[1:])
-	if target != "" {
-		target = strings.TrimSpace(target)
-	}
 	name := strings.Join(args, " ")
 	if _, ok := lookupHelp(name); !ok {
 		// Fall back to the longest known prefix (for example
@@ -258,7 +283,7 @@ func runHelpApplet(streams IO, args []string) int {
 		}
 	}
 	if name == "" {
-		fmt.Fprintf(streams.Stderr, "we help: unknown command %q\n", args[0])
+		outWritef(streams.Stderr, "we help: unknown command %q\n", args[0])
 		return 2
 	}
 	printHelp(streams.Stdout, name, "full")
@@ -298,6 +323,7 @@ func builtinApplets() map[string]App {
 		"diag":      diagApp{},
 		"snapshot":  snapshotApp{},
 		"idx":       idxApp{},
+		"handbook":  handbookApp{},
 	}
 	for name, app := range fileCommandApplets() {
 		applets[name] = app
@@ -320,7 +346,7 @@ func (versionApp) Run(_ context.Context, streams IO, args []string) int {
 		return code
 	}
 	if len(args) > 0 {
-		fmt.Fprintf(streams.Stderr, "we version: unexpected argument %q\n", args[0])
+		outWritef(streams.Stderr, "we version: unexpected argument %q\n", args[0])
 		return 2
 	}
 	printVersion(streams.Stdout)

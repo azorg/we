@@ -40,6 +40,7 @@ func collectSpecIDs(specDir string) (map[string]bool, error) {
 	}
 	ids := map[string]bool{}
 	for _, path := range matches {
+		// #nosec G304 -- reads repository SPEC/TRACE files under the explicit root
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return nil, err
@@ -52,6 +53,7 @@ func collectSpecIDs(specDir string) (map[string]bool, error) {
 }
 
 func parseMap(path string) ([]traceRow, error) {
+	// #nosec G304 -- reads repository SPEC/TRACE files under the explicit root
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -64,7 +66,7 @@ func parseMap(path string) ([]traceRow, error) {
 		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
-		if n == 0 || line == "ID\tStatus\tEvidence\tNotes" {
+		if line == "ID\tStatus\tEvidence\tNotes" || (n == 0 && line == "ID\tStatus\tEvidence") {
 			continue
 		}
 		parts := strings.Split(line, "\t")
@@ -176,6 +178,7 @@ func main() {
 	out := renderTrace(rows)
 	tracePath := filepath.Join(specDir, "TRACE.tsv")
 	if *write {
+		// #nosec G306 -- writes the generated TRACE.tsv repository file (0644)
 		if err := os.WriteFile(tracePath, []byte(out), 0o644); err != nil {
 			fmt.Fprintln(os.Stderr, "spectrace:", err)
 			os.Exit(1)
@@ -183,6 +186,7 @@ func main() {
 		fmt.Println(summarize(rows))
 		return
 	}
+	// #nosec G304 -- reads repository SPEC/TRACE files under the explicit root
 	current, err := os.ReadFile(tracePath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "spectrace: missing %s (run go run ./tools/spectrace -write)\n", tracePath)

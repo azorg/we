@@ -54,7 +54,7 @@ for line in sys.stdin:
 	if err != nil {
 		t.Skipf("python runtime unavailable: %v", err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	ctx := context.Background()
 	info, err := c.Initialize(ctx)
 	if err != nil || info["protocol"] != "we-ext/1" {
@@ -149,7 +149,7 @@ for line in sys.stdin:
 	if err != nil {
 		t.Skipf("python3 unavailable: %v", err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	if _, err := c.Initialize(context.Background()); err != nil {
 		t.Fatalf("Initialize via built main: %v", err)
 	}
@@ -188,7 +188,7 @@ for line in sys.stdin:
 	if err != nil {
 		t.Skipf("python3 unavailable: %v", err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	if _, err := c.Initialize(context.Background()); err != nil {
 		t.Fatalf("Initialize: %v", err)
 	}
@@ -265,7 +265,7 @@ for line in sys.stdin:
 	if err != nil {
 		t.Skipf("python runtime unavailable: %v", err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	ui := &fakeUI{}
 	c.SetUI(ui)
 	c.SetCapabilities(LuaCapabilities{

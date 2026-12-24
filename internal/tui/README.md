@@ -12,6 +12,8 @@ import "github.com/azorg/we/internal/tui"
 - [Variables](#variables)
 - [func ComputeOverlayRect](#ComputeOverlayRect)
 - [func DefaultKeybindings](#DefaultKeybindings)
+- [func HandbookCommandRefs](#HandbookCommandRefs)
+- [func InlineImageHintFrom](#InlineImageHintFrom)
 - [func IsKeyAction](#IsKeyAction)
 - [func IsKnownTheme](#IsKnownTheme)
 - [func IsTerminal](#IsTerminal)
@@ -20,9 +22,12 @@ import "github.com/azorg/we/internal/tui"
 - [func KeyProtocolDisable](#KeyProtocolDisable)
 - [func KeyProtocolEnable](#KeyProtocolEnable)
 - [func KeybindingsPath](#KeybindingsPath)
+- [func KittyGraphicsQuery](#KittyGraphicsQuery)
 - [func Paint](#Paint)
 - [func PaletteQuery](#PaletteQuery)
 - [func ParseKeybindingList](#ParseKeybindingList)
+- [func ParseKittyGraphicsReply](#ParseKittyGraphicsReply)
+- [func RenderHintFrom](#RenderHintFrom)
 - [func RenderOverlayBox](#RenderOverlayBox)
 - [func ResolveAutomaticTheme](#ResolveAutomaticTheme)
 - [func TerminalCapabilitiesQuery](#TerminalCapabilitiesQuery)
@@ -38,8 +43,12 @@ import "github.com/azorg/we/internal/tui"
 - [type Component](#Component)
 - [type Executor](#Executor)
 - [type ExtensionCommand](#ExtensionCommand)
+- [type ImageCellSize](#ImageCellSize)
+- [type ImageEnv](#ImageEnv)
+- [type ImageProtocol](#ImageProtocol)
 - [type Keybindings](#Keybindings)
   - [func LoadKeybindings](#LoadKeybindings)
+- [type ModelState](#ModelState)
 - [type Options](#Options)
 - [type OverlayRegistry](#OverlayRegistry)
   - [func NewOverlayRegistry](#NewOverlayRegistry)
@@ -54,6 +63,7 @@ import "github.com/azorg/we/internal/tui"
 - [type Previewer](#Previewer)
 - [type QueueController](#QueueController)
 - [type Renderer](#Renderer)
+- [type SessionState](#SessionState)
 - [type Streams](#Streams)
 - [type Summarizer](#Summarizer)
 - [type TerminalPalette](#TerminalPalette)
@@ -126,7 +136,7 @@ var BuiltinThemeNames = []string{
 ```
 
 <a name="ComputeOverlayRect"></a>
-## func [ComputeOverlayRect](<custom_overlay.go#L145-L231>)
+## func [ComputeOverlayRect](<custom_overlay.go#L146-L232>)
 
 ComputeOverlayRect computes the 1-based screen rectangle (x, y, w, h) for a
 spec on a cols x rows terminal. Coordinates are clamped to the screen.
@@ -136,7 +146,7 @@ func ComputeOverlayRect(spec OverlaySpec, cols, rows int) (x, y, w, h int)
 ```
 
 <a name="DefaultKeybindings"></a>
-## func [DefaultKeybindings](<keybindings.go#L65-L67>)
+## func [DefaultKeybindings](<keybindings.go#L50-L52>)
 
 DefaultKeybindings returns a copy of the built-in default key bindings.
 
@@ -144,8 +154,27 @@ DefaultKeybindings returns a copy of the built-in default key bindings.
 func DefaultKeybindings() map[string][]string
 ```
 
+<a name="HandbookCommandRefs"></a>
+## func [HandbookCommandRefs](<handbook_ref.go#L13-L38>)
+
+HandbookCommandRefs returns the built-in TUI slash command metadata for
+the embedded handbook reference generator.
+
+```go
+func HandbookCommandRefs() []handbook.TUICommand
+```
+
+<a name="InlineImageHintFrom"></a>
+## func [InlineImageHintFrom](<remote_image.go#L15-L18>)
+
+InlineImageHintFrom returns the inline image instructions for this TUI request.
+
+```go
+func InlineImageHintFrom(ctx context.Context) string
+```
+
 <a name="IsKeyAction"></a>
-## func [IsKeyAction](<keybindings.go#L60-L62>)
+## func [IsKeyAction](<keybindings.go#L45-L47>)
 
 IsKeyAction reports whether action is a known configurable action id.
 
@@ -154,7 +183,7 @@ func IsKeyAction(action string) bool
 ```
 
 <a name="IsKnownTheme"></a>
-## func [IsKnownTheme](<theme.go#L635-L638>)
+## func [IsKnownTheme](<theme.go#L636-L639>)
 
 IsKnownTheme reports whether name resolves to a built-in or user theme.
 
@@ -172,7 +201,7 @@ func IsTerminal(f *os.File) bool
 ```
 
 <a name="KeyActionDesc"></a>
-## func [KeyActionDesc](<keybindings.go#L55-L57>)
+## func [KeyActionDesc](<keybindings.go#L40-L42>)
 
 KeyActionDesc returns the human description of a keybinding action.
 
@@ -181,7 +210,7 @@ func KeyActionDesc(action string) string
 ```
 
 <a name="KeyActions"></a>
-## func [KeyActions](<keybindings.go#L50-L52>)
+## func [KeyActions](<keybindings.go#L35-L37>)
 
 KeyActions returns the ordered configurable keybinding actions.
 
@@ -190,7 +219,7 @@ func KeyActions() []string
 ```
 
 <a name="KeyProtocolDisable"></a>
-## func [KeyProtocolDisable](<terminal_protocol.go#L40-L45>)
+## func [KeyProtocolDisable](<terminal_protocol.go#L58-L63>)
 
 KeyProtocolDisable restores the previous keyboard protocol state.
 
@@ -199,7 +228,7 @@ func KeyProtocolDisable(kitty bool) string
 ```
 
 <a name="KeyProtocolEnable"></a>
-## func [KeyProtocolEnable](<terminal_protocol.go#L32-L37>)
+## func [KeyProtocolEnable](<terminal_protocol.go#L50-L55>)
 
 KeyProtocolEnable enables the Kitty keyboard protocol with flags 1+2+4
 (disambiguate/event types/alternate keys) or the modifyOtherKeys fallback.
@@ -209,7 +238,7 @@ func KeyProtocolEnable(kitty bool) string
 ```
 
 <a name="KeybindingsPath"></a>
-## func [KeybindingsPath](<keybindings.go#L75-L77>)
+## func [KeybindingsPath](<keybindings.go#L60-L62>)
 
 KeybindingsPath returns the effective keybindings file path.
 
@@ -217,8 +246,20 @@ KeybindingsPath returns the effective keybindings file path.
 func KeybindingsPath() string
 ```
 
+<a name="KittyGraphicsQuery"></a>
+## func [KittyGraphicsQuery](<terminal_protocol.go#L21-L23>)
+
+KittyGraphicsQuery returns the Kitty graphics capability probe: a query
+(a=q) for a 1x1 RGB image. Terminals implementing Kitty graphics (Kitty,
+Ghostty, cterm, ...) answer ESC _G i=1;OK ESC\; other terminals ignore the
+sequence, so the reply has to be handled without waiting for it.
+
+```go
+func KittyGraphicsQuery() string
+```
+
 <a name="Paint"></a>
-## func [Paint](<theme.go#L642-L647>)
+## func [Paint](<theme.go#L643-L648>)
 
 Paint wraps text in an SGR sequence; it returns plain text when code is
 empty or colors are disabled.
@@ -239,7 +280,7 @@ func PaletteQuery() string
 ```
 
 <a name="ParseKeybindingList"></a>
-## func [ParseKeybindingList](<keybindings.go#L70-L72>)
+## func [ParseKeybindingList](<keybindings.go#L55-L57>)
 
 ParseKeybindingList parses and normalizes a keybinding list for an action.
 
@@ -247,8 +288,27 @@ ParseKeybindingList parses and normalizes a keybinding list for an action.
 func ParseKeybindingList(action, raw string) ([]string, error)
 ```
 
+<a name="ParseKittyGraphicsReply"></a>
+## func [ParseKittyGraphicsReply](<terminal_protocol.go#L27-L29>)
+
+ParseKittyGraphicsReply reports whether data carries a positive answer to
+KittyGraphicsQuery (accepted with or without an image id).
+
+```go
+func ParseKittyGraphicsReply(data string) bool
+```
+
+<a name="RenderHintFrom"></a>
+## func [RenderHintFrom](<render_hint.go#L11-L14>)
+
+RenderHintFrom returns the terminal rendering instructions for this TUI request.
+
+```go
+func RenderHintFrom(ctx context.Context) string
+```
+
 <a name="RenderOverlayBox"></a>
-## func [RenderOverlayBox](<custom_overlay.go#L234-L265>)
+## func [RenderOverlayBox](<custom_overlay.go#L235-L266>)
 
 RenderOverlayBox draws a bordered overlay box sized w x h with content.
 
@@ -257,7 +317,7 @@ func RenderOverlayBox(spec OverlaySpec, cols, rows int, colors bool, borderColor
 ```
 
 <a name="ResolveAutomaticTheme"></a>
-## func [ResolveAutomaticTheme](<palette.go#L193-L202>)
+## func [ResolveAutomaticTheme](<palette.go#L194-L203>)
 
 ResolveAutomaticTheme maps an automatic theme selector ("auto" or
 "automatic") to light/dark using the queried palette; explicit theme names
@@ -268,7 +328,7 @@ func ResolveAutomaticTheme(name string, pal TerminalPalette) string
 ```
 
 <a name="TerminalCapabilitiesQuery"></a>
-## func [TerminalCapabilitiesQuery](<terminal_protocol.go#L15-L28>)
+## func [TerminalCapabilitiesQuery](<terminal_protocol.go#L33-L46>)
 
 TerminalCapabilitiesQuery asks for Kitty keyboard protocol status and the
 terminal palette (OSC 10/11/4 + OSC 2031), terminated by a DA1 sentinel.
@@ -278,7 +338,7 @@ func TerminalCapabilitiesQuery() string
 ```
 
 <a name="TerminalColorDepth"></a>
-## func [TerminalColorDepth](<palette.go#L208-L223>)
+## func [TerminalColorDepth](<palette.go#L209-L224>)
 
 TerminalColorDepth detects the supported color depth from the environment:
 "truecolor", "256", or "16".
@@ -288,7 +348,7 @@ func TerminalColorDepth() string
 ```
 
 <a name="ThemeNames"></a>
-## func [ThemeNames](<theme.go#L603-L632>)
+## func [ThemeNames](<theme.go#L604-L633>)
 
 ThemeNames lists built-in and user theme names (sorted).
 
@@ -297,7 +357,7 @@ func ThemeNames() []string
 ```
 
 <a name="VisibleWidthLine"></a>
-## func [VisibleWidthLine](<layout.go#L680>)
+## func [VisibleWidthLine](<layout.go#L545>)
 
 VisibleWidthLine returns visible width of one line (exported wrapper used by
 tests via markdown).
@@ -307,7 +367,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L145-L148>)
+## type [App](<interface.go#L191-L194>)
 
 App is the TUI component contract.
 
@@ -319,7 +379,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L284>)
+### func [New](<tui.go#L313>)
 
 New returns the default TUI App implementation.
 
@@ -411,8 +471,67 @@ type ExtensionCommand struct {
 }
 ```
 
+<a name="ImageCellSize"></a>
+## type [ImageCellSize](<terminal_image.go#L71-L77>)
+
+ImageCellSize is the pixel size of one terminal cell, needed to scale an
+image into terminal cells.
+
+```go
+type ImageCellSize struct {
+	// WidthPx is the cell width in pixels.
+	WidthPx int
+
+	// HeightPx is the cell height in pixels.
+	HeightPx int
+}
+```
+
+<a name="ImageEnv"></a>
+## type [ImageEnv](<terminal_image.go#L85-L92>)
+
+ImageEnv is the terminal environment used for inline image capability
+detection; tests inject a fake environment instead of the process one.
+
+```go
+type ImageEnv struct {
+	// Getenv returns one environment variable (os.Getenv when nil).
+	Getenv func(string) string
+
+	// GOOS overrides the platform for Windows console detection (runtime.GOOS
+	// when empty).
+	GOOS string
+}
+```
+
+<a name="ImageProtocol"></a>
+## type [ImageProtocol](<terminal_image.go#L21>)
+
+ImageProtocol names an inline image protocol a terminal can display.
+
+```go
+type ImageProtocol string
+```
+
+<a name="ImageProtocolNone"></a>
+<a name="ImageProtocolKitty"></a>
+<a name="ImageProtocolITerm2"></a>
+```go
+const (
+	// ImageProtocolNone means inline images are not available.
+	ImageProtocolNone ImageProtocol = ""
+
+	// ImageProtocolKitty selects the Kitty graphics protocol (ESC _G).
+	ImageProtocolKitty ImageProtocol = "kitty"
+
+	// ImageProtocolITerm2 selects the iTerm2 inline image protocol
+	// (ESC ]1337;File=).
+	ImageProtocolITerm2 ImageProtocol = "iterm2"
+)
+```
+
 <a name="Keybindings"></a>
-## type [Keybindings](<keybindings.go#L12>)
+## type [Keybindings](<keybindings.go#L10>)
 
 Keybindings maps action ids to key combinations.
 
@@ -421,7 +540,7 @@ type Keybindings = config.Keybindings
 ```
 
 <a name="LoadKeybindings"></a>
-### func [LoadKeybindings](<keybindings.go#L36-L38>)
+### func [LoadKeybindings](<keybindings.go#L30-L32>)
 
 LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
 second format) merged over defaults.
@@ -430,8 +549,21 @@ second format) merged over defaults.
 func LoadKeybindings(path string) *Keybindings
 ```
 
+<a name="ModelState"></a>
+## type [ModelState](<interface.go#L52-L55>)
+
+SessionState exposes branch-aware session state to extension host callbacks.
+ModelState exposes the active model to extension host callbacks.
+
+```go
+type ModelState interface {
+	ModelCurrent() string
+	ModelSelect(ref string) error
+}
+```
+
 <a name="Options"></a>
-## type [Options](<interface.go#L51-L142>)
+## type [Options](<interface.go#L65-L188>)
 
 Options configures one TUI session.
 
@@ -447,9 +579,31 @@ type Options struct {
 	Thinking    string
 	Mode        core.PermissionMode
 	Executor    Executor
-	Queue       QueueController
-	Previewer   Previewer
-	Summarizer  Summarizer
+
+	// DisplayWorkDir optionally preserves the logical startup path for the footer and /cd navigation.
+	DisplayWorkDir string
+
+	// ChangeWorkDir applies a working-directory switch to the host runtime
+	// (workspace config, permissions, tools and trust) for subsequent turns.
+	// The TUI calls it only while idle; a non-nil error aborts the switch.
+	ChangeWorkDir func(dir string, trusted bool) error
+
+	Queue      QueueController
+	Previewer  Previewer
+	Summarizer Summarizer
+
+	// BaseContextTokens estimates the system prompt and active tool schemas.
+	BaseContextTokens func(modelRef string, webEnabled bool, imageHint, renderHint string) int
+
+	// RequestAppenders supply optional manual compaction instructions.
+	RequestAppenders core.RequestAppenders
+
+	// ExtensionSettings and ExtensionChoices expose the shared settings service.
+	ExtensionSettings func([]string) (string, error)
+	ExtensionChoices  func([]string) []string
+
+	// ExtensionNames returns discovered extension names for /ext completion.
+	ExtensionNames func() []string
 
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
@@ -460,10 +614,20 @@ type Options struct {
 	// ExtensionEvent delivers lifecycle events (session_*, model_select,
 	// thinking_level_select, user_bash) to extension hooks.
 	ExtensionEvent func(name string, payload map[string]any)
-	SessionStore   *sessionpkg.FileStore
+
+	// ExtensionSessionState receives the active session state bridge once.
+	ExtensionSessionState func(SessionState)
+
+	// ExtensionModelState receives the active model state bridge once.
+	ExtensionModelState func(ModelState)
+	SessionStore        *sessionpkg.FileStore
 
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
+
+	// NewSessionID reserves the session id announced at startup for a new
+	// session before its first save.
+	NewSessionID string
 
 	// SessionName sets the display name for a newly started session.
 	SessionName string
@@ -531,7 +695,7 @@ type Options struct {
 ```
 
 <a name="OverlayRegistry"></a>
-## type [OverlayRegistry](<custom_overlay.go#L42-L46>)
+## type [OverlayRegistry](<custom_overlay.go#L43-L47>)
 
 OverlayRegistry stores extension overlays in z-order (last wins).
 
@@ -544,7 +708,7 @@ type OverlayRegistry struct {
 ```
 
 <a name="NewOverlayRegistry"></a>
-### func [NewOverlayRegistry](<custom_overlay.go#L49-L51>)
+### func [NewOverlayRegistry](<custom_overlay.go#L50-L52>)
 
 NewOverlayRegistry returns an empty overlay registry.
 
@@ -553,7 +717,7 @@ func NewOverlayRegistry() *OverlayRegistry
 ```
 
 <a name="OverlayRegistry.Active"></a>
-### func (*OverlayRegistry) [Active](<custom_overlay.go#L122-L131>)
+### func (*OverlayRegistry) [Active](<custom_overlay.go#L123-L132>)
 
 Active returns visible overlays in z-order.
 
@@ -562,7 +726,7 @@ func (r *OverlayRegistry) Active() []OverlaySpec
 ```
 
 <a name="OverlayRegistry.Blocking"></a>
-### func (*OverlayRegistry) [Blocking](<custom_overlay.go#L134-L141>)
+### func (*OverlayRegistry) [Blocking](<custom_overlay.go#L135-L142>)
 
 Blocking reports whether any visible overlay blocks input.
 
@@ -571,7 +735,7 @@ func (r *OverlayRegistry) Blocking() bool
 ```
 
 <a name="OverlayRegistry.Clear"></a>
-### func (*OverlayRegistry) [Clear](<custom_overlay.go#L95-L103>)
+### func (*OverlayRegistry) [Clear](<custom_overlay.go#L96-L104>)
 
 Clear removes all overlays.
 
@@ -580,7 +744,7 @@ func (r *OverlayRegistry) Clear()
 ```
 
 <a name="OverlayRegistry.List"></a>
-### func (*OverlayRegistry) [List](<custom_overlay.go#L106-L119>)
+### func (*OverlayRegistry) [List](<custom_overlay.go#L107-L120>)
 
 List returns overlays in z-order (oldest to newest).
 
@@ -589,7 +753,7 @@ func (r *OverlayRegistry) List() []OverlaySpec
 ```
 
 <a name="OverlayRegistry.OverlayIDs"></a>
-### func (*OverlayRegistry) [OverlayIDs](<custom_overlay.go#L268-L276>)
+### func (*OverlayRegistry) [OverlayIDs](<custom_overlay.go#L269-L277>)
 
 OverlayIDs returns sorted overlay IDs (for deterministic diagnostics).
 
@@ -598,7 +762,7 @@ func (r *OverlayRegistry) OverlayIDs() []string
 ```
 
 <a name="OverlayRegistry.Remove"></a>
-### func (*OverlayRegistry) [Remove](<custom_overlay.go#L76-L92>)
+### func (*OverlayRegistry) [Remove](<custom_overlay.go#L77-L93>)
 
 Remove deletes one overlay by ID.
 
@@ -607,7 +771,7 @@ func (r *OverlayRegistry) Remove(id string)
 ```
 
 <a name="OverlayRegistry.Set"></a>
-### func (*OverlayRegistry) [Set](<custom_overlay.go#L54-L73>)
+### func (*OverlayRegistry) [Set](<custom_overlay.go#L55-L74>)
 
 Set adds or replaces an overlay (moving it to the top of the z-order).
 
@@ -616,7 +780,7 @@ func (r *OverlayRegistry) Set(spec OverlaySpec)
 ```
 
 <a name="OverlaySpec"></a>
-## type [OverlaySpec](<custom_overlay.go#L16-L39>)
+## type [OverlaySpec](<custom_overlay.go#L17-L40>)
 
 OverlaySpec describes a custom component/overlay registered by an
 extension (REQ-TUI-018): anchor, width/height, margin, visibility and
@@ -688,6 +852,18 @@ type Renderer struct {
 }
 ```
 
+<a name="SessionState"></a>
+## type [SessionState](<interface.go#L57-L62>)
+
+```go
+type SessionState interface {
+	StateGet(extName, key string) (any, bool, error)
+	StateSet(extName, key string, value any) error
+	StateDelete(extName, key string) (bool, error)
+	StateList(extName string) ([]string, error)
+}
+```
+
 <a name="Streams"></a>
 ## type [Streams](<interface.go#L18-L22>)
 
@@ -738,7 +914,7 @@ type TerminalPalette struct {
 ```
 
 <a name="ParsePaletteResponses"></a>
-### func [ParsePaletteResponses](<palette.go#L54-L133>)
+### func [ParsePaletteResponses](<palette.go#L54-L134>)
 
 ParsePaletteResponses parses OSC 10/11/4/2031 and DA1 replies accumulated
 from a terminal. Unknown or malformed sequences are ignored safely.
@@ -748,7 +924,7 @@ func ParsePaletteResponses(data string) TerminalPalette
 ```
 
 <a name="ParseTerminalCapabilities"></a>
-### func [ParseTerminalCapabilities](<terminal_protocol.go#L49-L52>)
+### func [ParseTerminalCapabilities](<terminal_protocol.go#L67-L70>)
 
 ParseTerminalCapabilities parses capability/palette replies and reports
 whether Kitty keyboard protocol is supported.
@@ -867,7 +1043,7 @@ type Theme struct {
 ```
 
 <a name="LoadThemePaths"></a>
-### func [LoadThemePaths](<theme.go#L337-L379>)
+### func [LoadThemePaths](<theme.go#L338-L380>)
 
 LoadThemePaths loads explicit theme files or directories (--theme).
 Directories contribute direct .yaml/.yml/.json files; the result is sorted

@@ -130,3 +130,23 @@ func TestRenderStripsHiddenUnicode(t *testing.T) {
 		t.Errorf("visible text lost: %q", joined)
 	}
 }
+
+func TestRenderStripsWholeAnsiSequences(t *testing.T) {
+	out := Render("hello \x1b[31mred\x1b[0m \x1b]0;title\x07plain", DefaultStyle(false))
+	joined := strings.Join(out, "\n")
+	if !strings.Contains(joined, "hello red plain") {
+		t.Errorf("visible text lost: %q", joined)
+	}
+	for _, leaked := range []string{"[31m", "[0m", "0;title", "�"} {
+		if strings.Contains(joined, leaked) {
+			t.Errorf("escape remnant %q leaked: %q", leaked, joined)
+		}
+	}
+}
+
+func TestRenderStripsC1Controls(t *testing.T) {
+	joined := strings.Join(Render("a\u0085b\u009cc", DefaultStyle(false)), "\n")
+	if joined != "abc" {
+		t.Errorf("C1 controls not stripped: %q", joined)
+	}
+}

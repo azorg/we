@@ -1,0 +1,15 @@
+# Applicability matrix for external norms (SPEC-J, make norm-map-check).
+# Columns: id source clause title status artifact evidence owner review reason
+id	source	clause	title	status	artifact	evidence	owner	review	reason
+N-01	GOST	5.1-5.25	ГОСТ Р 56939—2024: безопасная разработка	APPLIED	doc/SPEC/SPEC-F-security.md; checklists/secure-development.md; checklists/agent-development.md	make secdev-check; doc/ai/audit/2026-12-internal-audit.md	Автор	2027-03-31	Публичный OSS; соответствие не заявляется
+N-02	SSDF	PO/PS/PW/RV	SSDF (минимальный набор 8 + 7)	APPLIED	doc/SPEC/SPEC-J-external-norms.md §4a; checklists/secure-development.md	make secdev-check; doc/SPEC/SPEC-J-external-norms.md §4a	Автор	2027-03-31	Не полное соответствие, а минимальный проверяемый набор
+N-03	GOST	5.7	Адаптация: zero-trust и модель угроз агента	APPLIED	doc/SPEC/SPEC-F-security.md §1.1, §3; checklists/secure-development.md	REQ-SEC-058; AC-SEC-07; make secdev-check	Автор	2027-03-31	Адаптация ГОСТ, не заявление соответствия
+N-04	GOST	5.9	Адаптация: независимое ревью и ИИ-код	APPLIED	AGENTS.md §0; doc/SPEC/SPEC-F-security.md «Контроль изменений с участием ИИ»; templates/AGENT-REVIEW.md	scripts/secdev-check.py; doc/ai/plans/0114.plan-zero-trust.md	Автор	2027-03-31	Внутренний контроль
+N-05	GOST	5.4, 5.8	Адаптация: ИИ-код и учёт инструментов	APPLIED	doc/SPEC/SPEC-R-tools.md §8; doc/CODING-STANDARD.md §14.7	checklists/agent-development.md; make secdev-check; templates/AGENT-REVIEW.md	Автор	2027-03-31	Внутренний контроль; не заявление соответствия
+N-06	GOST	5.12-5.17, 5.20-5.25	Адаптация: ИИ в сборке, поставке и поддержке	APPLIED	doc/SPEC/SPEC-R-tools.md §8.4; doc/SPEC/SPEC-M-release-process.md	make secdev-check; checklists/secure-development.md	Автор	2027-03-31	ИИ в сборке/выпуске 0.0.1 не применяется; правило и запись допуска определены
+N-07	GOST	5.2	Адаптация: обучение сотрудников	NOT_APPLICABLE	—	—	Автор	2027-03-31	Публичный OSS; отдельных сотрудников и обучения не ведётся; пересмотр при изменении модели работы
+N-08	NIST-800-188	3-4	Обезличивание данных и redaction	INFORMATIVE	doc/SPEC/SPEC-F-security.md §2.3; pkg/redact	REQ-SEC-054..057; doc/release/redaction-demo.ru.md	Автор	2027-03-31	Ориентир; формальное соответствие и DP-гарантии не заявляются
+N-09	NIST-800-188	4.4.7	Формальные DP-гарантии	NOT_APPLICABLE	—	—	Автор	2027-03-31	Нет выпуска микроданных; пересмотр при изменении назначения
+N-10	GOST	5.22-5.25	Поддержка, выпуск и EOL	INFORMATIVE	doc/SPEC/SPEC-M-release-process.md; SPEC-R §6	scripts/checksums.sh	Автор	2027-03-31	0.0.1; EOL и SLA не определены
+N-11	SLSA	Build L1/L2	Целостность сборки и поставки	INFORMATIVE	doc/SPEC/SPEC-R-tools.md §6; scripts/checksums.sh	scripts/check-external.sh; .github/workflows/ci.yml	Автор	2027-03-31	Ориентир; уровень SLSA не заявляется
+N-12	OWASP	ASVS 7 тем	Минимальный чек-лист ASVS	APPLIED	doc/SPEC/SPEC-J-external-norms.md §4a; checklists/secure-development.md	make secdev-check; doc/ai/audit/2026-12-internal-audit.md	Автор	2027-03-31	Минимальный набор, не сертификация

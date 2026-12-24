@@ -146,7 +146,7 @@ func readRegularFile(path string, maxBytes int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	st, err := f.Stat()
 	if err != nil {
 		return nil, err
@@ -180,9 +180,12 @@ func countLines(data []byte) int {
 }
 
 // snapshotFiles stats all indexable files under root.
-func snapshotFiles(root string) (map[string]FileMeta, error) {
+func snapshotFiles(ctx context.Context, root string) (map[string]FileMeta, error) {
 	out := map[string]FileMeta{}
 	err := filepath.WalkDir(root, func(p string, d os.DirEntry, werr error) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
 		if werr != nil {
 			return nil
 		}
@@ -229,16 +232,16 @@ func sameSnapshot(cur map[string]FileMeta, files []FileMeta) bool {
 }
 
 // idxFresh reports whether the cached index matches files and git HEAD.
-func idxFresh(root string, idx *Index) bool {
+func idxFresh(ctx context.Context, root string, idx *Index) bool {
 	if idx == nil || idx.SchemaVersion != SchemaVersion ||
 		filepath.Clean(idx.Root) != root {
 		return false
 	}
-	cur, err := snapshotFiles(root)
+	cur, err := snapshotFiles(ctx, root)
 	if err != nil || !sameSnapshot(cur, idx.Files) {
 		return false
 	}
-	return gitCommit(root) == idx.Commit
+	return gitCommitContext(ctx, root) == idx.Commit
 }
 
 // Build performs a full index rebuild and saves the cache.
@@ -247,7 +250,7 @@ func Build(root string) (*Index, error) {
 	if err != nil {
 		return nil, err
 	}
-	idx, err := rebuild(abs, nil)
+	idx, err := rebuild(context.Background(), abs, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -255,7 +258,7 @@ func Build(root string) (*Index, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := saveIndex(cache, idx); err != nil {
+	if err := saveIndex(context.Background(), cache, idx); err != nil {
 		return nil, err
 	}
 	return idx, nil
@@ -277,6 +280,13 @@ func Load(root string) (*Index, error) {
 // LoadFresh returns a fresh index, rebuilding and saving it transparently
 // when the cache is missing, stale or has another schema version.
 func LoadFresh(root string) (*Index, error) {
+	return loadFresh(context.Background(), root)
+}
+
+func loadFresh(ctx context.Context, root string) (*Index, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	abs, err := canonicalRoot(root)
 	if err != nil {
 		return nil, err
@@ -286,19 +296,22 @@ func LoadFresh(root string) (*Index, error) {
 		return nil, err
 	}
 	idx, loadErr := loadIndex(cache)
-	if loadErr == nil && idxFresh(abs, idx) {
+	if loadErr == nil && idxFresh(ctx, abs, idx) {
 		return idx, nil
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	var old *Index
 	if loadErr == nil && idx != nil && idx.SchemaVersion == SchemaVersion &&
 		filepath.Clean(idx.Root) == abs {
 		old = idx
 	}
-	fresh, err := rebuild(abs, old)
+	fresh, err := rebuild(ctx, abs, old)
 	if err != nil {
 		return nil, err
 	}
-	if err := saveIndex(cache, fresh); err != nil {
+	if err := saveIndex(ctx, cache, fresh); err != nil {
 		return nil, err
 	}
 	return fresh, nil
@@ -324,7 +337,7 @@ func Check(root string) (bool, string, error) {
 	if idx.SchemaVersion != SchemaVersion || filepath.Clean(idx.Root) != abs {
 		return false, "index schema/root mismatch (run: we idx build)", nil
 	}
-	if !idxFresh(abs, idx) {
+	if !idxFresh(context.Background(), abs, idx) {
 		return false, "index stale: files or git HEAD changed (run: we idx build)", nil
 	}
 	return true, fmt.Sprintf("index ok (%d files, %d decls, %d docs)", len(idx.Files), len(idx.Decls), len(idx.Docs)), nil
@@ -364,7 +377,7 @@ func Inspect(root string) Status {
 	st.Sections = len(idx.Sections)
 	st.Docs = len(idx.Docs)
 	st.Packages = len(idx.Pkgs)
-	if idx.SchemaVersion != SchemaVersion || filepath.Clean(idx.Root) != abs || !idxFresh(abs, idx) {
+	if idx.SchemaVersion != SchemaVersion || filepath.Clean(idx.Root) != abs || !idxFresh(context.Background(), abs, idx) {
 		st.State = "stale"
 	} else {
 		st.State = "fresh"
@@ -373,9 +386,15 @@ func Inspect(root string) Status {
 }
 
 // saveIndex writes the cache atomically with mode 0600.
-func saveIndex(cache string, idx *Index) error {
+func saveIndex(ctx context.Context, cache string, idx *Index) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	data, err := json.Marshal(idx)
 	if err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if len(data) > MaxCacheBytes {
@@ -390,16 +409,19 @@ func saveIndex(cache string, idx *Index) error {
 		return err
 	}
 	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
+	defer func() { _ = os.Remove(tmpName) }()
 	if err := tmp.Chmod(0o600); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return err
 	}
 	if _, err := tmp.Write(data); err != nil {
-		tmp.Close()
+		_ = tmp.Close()
 		return err
 	}
 	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if err := os.Rename(tmpName, cache); err != nil {
@@ -414,7 +436,7 @@ func loadIndex(cache string) (*Index, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	st, err := f.Stat()
 	if err != nil {
 		return nil, err
@@ -440,8 +462,8 @@ func loadIndex(cache string) (*Index, error) {
 }
 
 // rebuild incrementally rebuilds the index from root using old when valid.
-func rebuild(root string, old *Index) (*Index, error) {
-	snap, err := snapshotFiles(root)
+func rebuild(ctx context.Context, root string, old *Index) (*Index, error) {
+	snap, err := snapshotFiles(ctx, root)
 	if err != nil {
 		return nil, err
 	}
@@ -480,6 +502,9 @@ func rebuild(root string, old *Index) (*Index, error) {
 		}
 		sort.Strings(parsePaths)
 		for _, rel := range parsePaths {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			parseOne(root, rel, snap[rel], idx)
 		}
 	} else {
@@ -489,8 +514,14 @@ func rebuild(root string, old *Index) (*Index, error) {
 		}
 		sort.Strings(paths)
 		for _, rel := range paths {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			parseOne(root, rel, snap[rel], idx)
 		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	sort.Slice(idx.Decls, func(i, j int) bool {
 		if idx.Decls[i].File != idx.Decls[j].File {
@@ -510,7 +541,7 @@ func rebuild(root string, old *Index) (*Index, error) {
 	sort.Slice(idx.Docs, func(i, j int) bool { return idx.Docs[i].Path < idx.Docs[j].Path })
 	sort.Slice(idx.Files, func(i, j int) bool { return idx.Files[i].Path < idx.Files[j].Path })
 	idx.Pkgs = buildPkgs(idx.Files, idx.Module)
-	idx.Commit = gitCommit(root)
+	idx.Commit = gitCommitContext(ctx, root)
 	idx.Built = time.Now().UTC()
 	return idx, nil
 }
@@ -875,6 +906,7 @@ func buildPkgs(files []FileMeta, module string) []Package {
 
 // readModule reads the module path from go.mod.
 func readModule(root string) string {
+	// #nosec G304 -- repository go.mod under the indexed workspace root
 	data, err := os.ReadFile(filepath.Join(root, "go.mod"))
 	if err != nil {
 		return ""
@@ -892,7 +924,11 @@ func readModule(root string) string {
 
 // gitCommit returns the short git hash of HEAD (empty when git is absent).
 func gitCommit(root string) string {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	return gitCommitContext(context.Background(), root)
+}
+
+func gitCommitContext(parent context.Context, root string) string {
+	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", "rev-parse", "--short", "HEAD")
 	cmd.Dir = root
@@ -971,11 +1007,13 @@ Agent queries:
 // WriteMaps regenerates the static package/document maps of the workspace.
 func WriteMaps(root string, idx *Index) error {
 	dir := filepath.Join(root, "doc", "ai", "index")
+	// #nosec G301 -- static index maps are repository docs (0755 directory)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
 	maps := RenderMaps(idx)
 	for _, name := range mapFiles {
+		// #nosec G306 -- static index maps are repository docs (0644)
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(maps.mapContent(name)), 0o644); err != nil {
 			return err
 		}
@@ -993,6 +1031,7 @@ func CheckMaps(root string, idx *Index) ([]string, error) {
 	var drift []string
 	for _, name := range mapFiles {
 		rel := path.Join("doc", "ai", "index", name)
+		// #nosec G304 -- reads generated index map under the repository index directory
 		data, err := os.ReadFile(filepath.Join(dir, name))
 		if err != nil {
 			if errors.Is(err, os.ErrNotExist) {

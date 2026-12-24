@@ -32,6 +32,8 @@ Most capabilities are equivalent in the TUI and CLI:
 | MCP | `/mcp` | `we mcp ...` |
 | Keys | `/keys` | `we keys ...` |
 | Sessions | `/session`, `/resume`, `/export`, `/import` | `we --resume`, `we session ...` |
+| Working directory/project | `/cd [path]` | `we -C DIR ...`, `we --workdir DIR ...` |
+| Extensions | `/ext list`, `/ext enable`, `/ext disable`, `/ext uninstall`, `/ext config` | `we ext list`, `we ext enable\|disable`, `we ext uninstall <name> --yes`, `we ext config ...` |
 
 The differences are presentation and interactivity: the TUI shows dialogs,
 history and hints and asks for approval on each action; the
@@ -54,10 +56,11 @@ we --version
 ```
 
 Optional system-wide installation (root only): `sudo make install` (default
-prefix `/usr/local`, overridden by `PREFIX=`/`DESTDIR=`) installs `we`
-and the external MCP servers into `bin`, extensions and SKILLs into
-`share/we/{extensions,skills}`, man pages into `share/man/man1`, documentation
-into `share/doc/we`; removal is `sudo make uninstall`.
+prefix `/usr/local`, overridden by `PREFIX=`/`DESTDIR=`) installs `we` into
+`bin`, the external MCP servers into `share/we/mcp` (a bare command name is
+looked up in `PATH`, then `~/.we/mcp` and `share/we/mcp`), extensions and
+SKILLs into `share/we/{extensions,skills}`, man pages into `share/man/man1`,
+documentation into `share/doc/we`; removal is `sudo make uninstall`.
 
 ## Quick start
 
@@ -164,9 +167,11 @@ we config reset                   # remove configuration files from the agent di
 
 File operations (`init`, `path`, `migrate`, `edit`, `reset`) stay in the
 CLI as file maintenance; option and command operations are available in
-both the CLI and the TUI. Global flags (`--agent-dir`, `--tui-mode`,
-`--offline`, `--verbose`, `--log-level`, `--resume`) work before a
-command.
+both the CLI and the TUI. Global flags (`--agent-dir`, `-C`/`--workdir`,
+`--tui-mode`, `--offline`, `--verbose`, `--log-level`, `--resume`) work
+before a command; `-C DIR`/`--workdir DIR` changes the command working
+directory (TUI `/cd` parity: `~`/`~/` expand, `~user` is rejected, the
+target must be an existing directory, errors exit 2).
 
 All `we` configuration files default to YAML; JSON is supported as the
 second format (`config.json`, `auth.json`, `permissions.json`). An existing
@@ -509,6 +514,21 @@ we run --mode json "emit JSONL events"  # machine-readable output (JSONL only on
 # In TUI, Anthropic/OpenAI responses stream incrementally (thinking/text preview; --mode json emits message_update)
 ```
 
+### System prompt
+
+The core assembles the system prompt from sections in a fixed order:
+
+1. Preamble — role, the “read before editing” rule and the concise summary rule.
+2. `# Tools` — short rules for the tools actually available; tool schemas are not duplicated (they live in the request `tools` field).
+3. `# Project instructions` — the contents of `AGENTS.md`/`CLAUDE.md` from the working directory upward; `--no-context-files` disables them.
+4. The `--append-system-prompt` addition (when set).
+5. `# Skills` — the `<available_skills>` catalog with each skill name, description and location when the `read` tool is available.
+6. `# Model` — one line with the model name, id and provider.
+7. `# Environment` — `Working directory`, `Platform`, `Date` (`YYYY-MM-DD`). Only the main TUI session with an available inline-image protocol appends one short hint here: the `![alt]` syntax with a path or URL in parentheses, the exact protocol and formats — Kitty graphics supports PNG only, iTerm2 supports PNG/JPEG/GIF — and that other formats are not displayed; in fullscreen it also mentions loading a web image by click or `Alt+I`. Without graphics support, in CLI/RPC and for subagents this line is absent — the system prompt is not extended with image instructions. The main TUI session (fullscreen and regular) also adds one short rendering hint: Mermaid diagrams in fenced `mermaid` blocks are rendered (with `markdown.mermaid: off` the hint is absent); Markdown and LaTeX math are rendered as well, but are not mentioned in the prompt because models already emit them without a hint (protocol `0091`). In CLI/RPC and for subagents the rendering hint is absent; `--system-prompt` replaces both hints.
+8. `# Redaction` — the substitution contract when masking is enabled: pass substitutions verbatim in tool arguments and do not try to guess or invent values.
+
+`--system-prompt` replaces the built-in block (items 1–3, 6–7) while keeping the addition, skills and `# Redaction`. The exact request without sending it is shown by `we run --preview-request` in the CLI and `/preview-request` in the TUI.
+
 Startup tools can be configured with `tools.defaultTools` (or the pi-compatible top-level `defaultTools`): plain tool names replace the built-in selection, `+name`/`-name` entries add or remove tools and cannot be mixed with plain names; `tools.allow`/`tools.deny` adjust the selection, while `--tools` overrides or adjusts it per run (`we config tools.defaultTools read,bash`).
 
 By default permission mode is `chat`: no tool (read/write/shell/network/
@@ -530,11 +550,11 @@ settings can be inspected and changed in both interfaces.
 | Mode | Allowed without approval | When to use |
 |---|---|---|
 | `chat` (default) | nothing; every tool requires an explicit rule or approval | first steps, untrusted projects |
-| `ask` | workspace reads (`read`, `grep`, `find`, `ls`, `idx`) | exploring and reading code |
+| `ask` | workspace reads (`read`, `grep`, `find`, `ls`, `idx`, `handbook`) | exploring and reading code |
 | `accept-edits` | workspace reads and edits (`write`, `edit`) | active coding, commands still ask |
 | `full-access` | all tools, approvals and guardrails bypassed (except managed policy) | deliberately, in an isolated environment |
 | `all` | same as `full-access` | short directive alias for `full-access` |
-| `read-all` | same as `ask`: all reads (`read`, `grep`, `find`, `ls`, `idx`) without approval, writes/commands still ask | short directive alias for `ask` |
+| `read-all` | same as `ask`: all reads (`read`, `grep`, `find`, `ls`, `idx`, `handbook`) without approval, writes/commands still ask | short directive alias for `ask` |
 
 The mode can be set as follows:
 
@@ -549,7 +569,7 @@ The mode can be set as follows:
 When the selected mode or a rule requires approval, the TUI opens the shared
 trust menu with `[approval] allow <tool> "<resource>"?`:
 
-- access: for `read/grep/find/ls/idx` choose `r` read-only or `w` read+write;
+- access: for `read/grep/find/ls/idx/handbook` choose `r` read-only or `w` read+write;
   for `write/edit` read+write is selected automatically; for `bash` shell
   is selected automatically (no files step);
 - scope: `1` once (current call only), `2` session, `3` project
@@ -572,7 +592,7 @@ Coverage and scope of the trust menu:
 - `3` project stores the rule for the current workspace in
   `~/.we/permissions.yaml`.
 - `4` global stores the rule for all user projects.
-- `r` read-only covers `read/grep/find/ls/idx`; `w` read+write covers those
+- `r` read-only covers `read/grep/find/ls/idx/handbook`; `w` read+write covers those
   plus `write/edit`; `b` shell covers `bash`.
 - For `r`/`w` with scope `2`/`3`/`4`: `c` grants only the exact resource
   from the request (for example `src/a.txt` or `src`), without other files
@@ -611,9 +631,9 @@ Short directives for typical work:
 `we permissions read-all` and `we permissions all` (the same names
 work as an argument of `allow`/`deny`/`revoke` and in the TUI
 `/permissions read-all`/`all`).
-`read-all` expands to `allow` rules for `read`, `grep`, `find`, `ls`, `idx` with
+`read-all` expands to `allow` rules for `read`, `grep`, `find`, `ls`, `idx`, `handbook` with
 resource `**` (all workspace files and subdirectories); `all` covers all
-built-in tools (`read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`, `idx`)
+built-in tools (`read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`, `idx`, `handbook`)
 with `**`. The scope is set by `--scope session|project|user` (default
 `project`); `revoke read-all`/`all` removes such rules, `deny` creates
 denials. Guard hard-denies (secrets, protected paths, privilege escalation)
@@ -644,7 +664,7 @@ we permissions deny bash "rm -rf *"
 we permissions revoke bash "git status *"
 we permissions reset --scope project
 we permissions mode full-access     # or chat|ask|read-all|accept-edits|full-access|all
-we permissions read-all             # read/grep/find/ls/idx on all files and subdirectories
+we permissions read-all             # read/grep/find/ls/idx/handbook on all files and subdirectories
 we permissions all --scope session  # all built-in tools on files and subdirectories
 we permissions revoke read-all
 ```
@@ -744,9 +764,12 @@ explicit error (reason: no interactive approver, candidate kinds and the
 `mask`/`send` policies need no dialog. `we run --redaction-policy
 ask|mask|send` overrides the policy for this run only (never persisted;
 `send` warns) — convenient for CI/benchmarks without editing
-`~/.we/config.yaml`. The `ask` menu shows masked previews of matched values
-(first/last character, `***`, for example `PASSWORD ("h***2")`); raw values
-are never logged or audited. `we redaction status` prints `redaction:
+`~/.we/config.yaml`. The `ask` menu locally shows up to four distinct
+"what is replaced -> what replaces it" pairs per candidate kind without
+asterisk masking — for example `PASSWORD: "old-value" -> "new-value"`; `m`
+sends exactly the shown replacements, while `a` sends raw values without
+replacement. The pairs exist only in this local dialog and are never written
+to the transcript, session, audit or logs. `we redaction status` prints `redaction:
 enabled`, `effective-policy` and `effective-source: user|project` (a
 project entry narrowed the user policy).
 
@@ -754,11 +777,12 @@ Operational context is neither masked nor questioned: the workspace/cwd and
 paths inside it, relative paths, code/file names, public URLs/domains without
 secrets, tool names, JSON keys, `permission-mode`/`redaction.*` and
 existing tokens. Substitutions
-are reversible (`placeholder` default or `surrogate`) and restored in
+are reversible (`surrogate` default — format-preserving substitution;
+`placeholder` — emergency fallback/compatibility) and restored in
 answers and before tool calls; the system prompt contains the placeholder
 contract (pass tokens verbatim in tool arguments, never guess/search them;
 unresolved tokens fail loudly). The vault stays local in memory;
-sessions/logs/audit store masked text.
+sessions store decoded text (`D-178`); logs and audit store masked text.
 
 The explicit inline marker `#hide[...]` (and `redaction.tags`) always masks
 the value, even under the `send` policy; escaping `\#hide[...]` sends the
@@ -766,8 +790,18 @@ literal marker without interpretation (auto-detectors still run); `\\` is
 a literal `\` and `\]` is a literal `]`. `prefix` (`#hide[` including the
 opening bracket), `close` (`]`) and `escape` (`\`) are configurable in the
 configuration file, CLI and TUI; `#[...]` is available via `prefix: "#["`
-with a Rust-attribute warning. Substitution style is `placeholder` (default)
-or `surrogate`.
+with a Rust-attribute warning. Substitution style is `surrogate` (default,
+format-preserving substitution; checksums are preserved) or `placeholder`
+(emergency fallback/compatibility); the template library format and masking
+methods are described in Appendix B. For mutating tools (write/edit/bash)
+`redaction.surrogate-guard` (`auto|off|warn|reject`, default `auto`) checks
+invented synthetic paths `redacted-<n>-<hex>` and `.invalid` domains outside
+the vault: `auto` estimates the model's invention probability (0–100%) by
+correlating with issued surrogate values and rejects the call without
+execution at >=80%, otherwise warns; `warn` warns and executes, `reject`
+rejects every such call, `off` disables the guard. Exact values presented to
+the model (including literal matches in system/user/tool messages) are not
+considered invented.
 
 ```bash
 we redaction status
@@ -780,18 +814,35 @@ we redaction preview "mail alice@example.com"
 we redaction preview "use #hide[my-login] and \#hide[literal]"
 we config redaction.policy ask          # ask|mask|send
 we config redaction.markers.prefix "#["  # warns about Rust
+we config redaction.markers.as-is-prefix "#keep["  # exemption marker prefix
 we config redaction.style surrogate
 we redaction projects./path/to/workspace.policy mask  # workspace policy (redaction.yaml)
 we run --preview-request "check @README.md"   # masked provider request, no send
 we run --redaction-policy mask "check @README.md"  # redaction policy for this run
 ```
 
+The inverse inline marker `#as-is[...]` disables masking for the enclosed
+text: for example, `#as-is[alice@example.com]` is sent to the LLM as
+`alice@example.com` without the marker delimiters, while another
+occurrence without the marker is masked. Auto-detectors, tags and inline
+markers inside `#as-is[...]` are not applied. The marker prefix is configured by `redaction.markers.as-is-prefix` (default `#as-is[`); the marker is active when
+`redaction.markers.enabled: true`; escaping `\#as-is[...]` sends the
+construction literally (auto-detectors still run), `]` and `\` are
+literal `]` and `\` inside the value, and an unclosed `#as-is[` or empty
+`#as-is[]` stays literal. The exemption applies to that occurrence of the
+source text; use `redaction.allowlist` for a persistent exception. Do not
+use `#as-is[...]` for untrusted content: the marker disables protection
+for its text.
+
 Configuration keys:
 
 ```yaml
 redaction:
   policy: ask          # ask (default) | mask | send
-  style: placeholder   # or surrogate
+  style: surrogate     # or placeholder (emergency fallback)
+  surrogate-guard: auto  # auto|off|warn|reject: guard of synthetic surrogate values
+  libraries: []        # external template libraries (YAML primary, JSON reserved, TXT)
+  dictionaries: {}     # dictionaries for dictionary rules (none built in)
   entities: []         # empty = all default candidate types
   allowlist: []        # values that are never masked
   tags:                # arbitrary literals -> tag (always masked)
@@ -799,6 +850,7 @@ redaction:
   markers:
     enabled: true
     prefix: "#hide["   # includes the opening bracket
+    as-is-prefix: "#as-is["  # opening exemption marker
     close: "]"
     escape: "\\"
 ```
@@ -828,8 +880,12 @@ are in the `/config` tree), `/preview-request`.
 applies immediately; `/redaction preview` without text opens a text
 input; the `set`/`show` verbs are rejected with a canonical hint
 (`ADR-0034`). When the effective policy is not
-`ask`, the footer shows `redaction:mask(session)` /
-`redaction:send(project)`; reset with `/redaction reset`. Project
+`ask`, the footer shows `<policy>/<source>` — for example
+`mask/session` or `send/project` — using the same
+`effective-policy`/`effective-source` (`session|project|user`) as
+`/redaction status`; in the full footer it is on line 1, in the compact footer
+before the context fill when it fits (fit-or-drop without displacing context).
+Reset with `/redaction reset`. Project
 redaction settings can only narrow user settings.
 
 `we "<prompt>"` is a shortcut for `we run "<prompt>"`: when the first
@@ -861,25 +917,37 @@ footer shows `sub:<running>/<total>` on the working line (and `sub:<total>`
 on the input line when it fits), and a tab bar `1 main | 2 <id> <role> <glyph>`
 (`●` running, `✓` done, `✗` error/timeout, `○` aborted) appears above the
 editor. `Alt+A` (or clicking `sub:`) opens the "Subagents" picker with
-`step`, elapsed time, `RXtok`/`TXtok`, `TX`/`RX`, `tok/s`, `cost:`, the last
-tool and `depth:`; `Up/Down` and `Enter` open a read-only tab with the live
+`step`, elapsed time, `↑`/`↓` (tokens), `tx:`/`rx:` (bytes), `tok/s`,
+cost (`$…`/currency), the last tool and `depth:`; `Up/Down` and `Enter` open a read-only tab with the live
 subagent transcript, `Tab`/`Shift+Tab` (while observing) and
 `Alt+]`/`Alt+[` cycle tabs, `Alt+1..9` select a tab directly (`1` is
 main), and `Esc` returns to the main tab. On a subagent
 tab the editor is hidden and input is ignored (scrolling and `Ctrl+O` stay
-available); the observation footer shows `sub:`, role, model, `ctx:` (the
-context fill of the subagent itself — it has its own agent and compaction;
-always shown right after `model:`), status, step,
-time and metrics in the uniform order `tok/s`, `RXtok:`, `TXtok:`, `TX:`,
-`RX:`, `cost:`. The subagent task prompt is shown in the editor
-area: collapsed it is a single `─ expand  Alt+Down ─…` rule above the tab bar, expanded
-it is two rules `─ prompt ─…` and `─ hide  Alt+Down ─…` with the task text between
+available); the observation footer shows `sub:`, role, model, the context
+fill `<used>%/<total>` (the context fill of the subagent itself — it has its
+own agent and compaction; always shown right after the model, without a
+`ctx:` label), status, step,
+time and metrics in the uniform order `tok/s`, `↑`, `↓`, `tx:`, `rx:`,
+`cost value` (without a `cost:` label). The subagent task prompt is shown in the editor
+area: collapsed it is a single `─ expand Alt+Down ─…` rule above the tab bar, expanded
+it is two rules `─ prompt ─…` and `─ hide Alt+Down ─…` with the task text between
 them; toggle with `Alt+Down` (`app.subagent.prompt`) or by clicking the lower
-rule (`expand`/`hide`); the hints on the `expand`/`hide` rules reflect the assigned `app.subagent.prompt` combination (default `Alt+Down`) and are omitted when the action is disabled. The text scrolls with keys (`Up`/`Down`, `PageUp`/`PageDown`, `Ctrl+Home`/`Ctrl+End`) and the mouse wheel and starts at the beginning by default; a single prompt is not numbered; when not all lines fit the window, a scrollbar is shown on the right (track `│`, thumb `┃`), otherwise there is no scrollbar. The same prompt panel works on the main tab: in normal input mode the editor bottom rule stays plain (the assigned `app.subagent.prompt` hint, `─ expand  Alt+Down ─…` by default, appears only while the agent is working, and `Alt+Down` or clicking the lower rule is a hidden easter egg); expanded, it replaces the editor with `─ prompt ─…` / prompt history / `─ hide  Alt+Down ─…` (the assigned combination hint on the `hide` rule is always shown) keeping the draft; it lists all user prompts sent to the model in the current session in chronological order (including those restored from the session file), marked with `> ` and numbered `--- N ---` when there is more than one prompt; scrolling (`Up`/`Down`, `PageUp`/`PageDown`, `Ctrl+Home`/`Ctrl+End`, mouse wheel) goes from the start of the chat through the whole history (the `│`/`┃` scrollbar on the right appears only when not all prompts fit the window), toggled with `Alt+Down` or by clicking the lower rule, and the state resets on `/new`, `/resume`, `/import`, `/fork`, `/tree`. Finished subagent tabs can be closed with `Alt+W`
+rule (`expand`/`hide`); the hints on the `expand`/`hide` rules reflect the assigned `app.subagent.prompt` combination (default `Alt+Down`) and are omitted when the action is disabled. The text scrolls with keys (`Up`/`Down`, `PageUp`/`PageDown`, `Ctrl+Home`/`Ctrl+End`) and the mouse wheel and starts at the beginning by default; a single prompt is not numbered; when not all lines fit the window, a scrollbar is shown on the right (track `│`, thumb `┃`), otherwise there is no scrollbar. The same prompt panel works on the main tab: in normal input mode the editor bottom rule stays plain (the assigned `app.subagent.prompt` hint, `─ expand Alt+Down ─…` by default, appears only while the agent is working, and `Alt+Down` or clicking the lower rule is a hidden easter egg); expanded, it replaces the editor with `─ prompt ─…` / prompt history / `─ hide Alt+Down ─…` (the assigned combination hint on the `hide` rule is always shown) keeping the draft; it lists all user prompts sent to the model in the current session in chronological order (including those restored from the session file), marked with `> ` and numbered `--- N ---` when there is more than one prompt; scrolling (`Up`/`Down`, `PageUp`/`PageDown`, `Ctrl+Home`/`Ctrl+End`, mouse wheel) goes from the start of the chat through the whole history (the `│`/`┃` scrollbar on the right appears only when not all prompts fit the window), toggled with `Alt+Down` or by clicking the lower rule, and the state resets on `/new`, `/resume`, `/import`, `/fork`, `/tree`. Finished subagent tabs can be closed with `Alt+W`
 (`app.subagent.close`): on a subagent tab it closes that tab and returns to
 main, on main it closes all finished tabs; a running subagent tab is not
 closed. The full observation footer shows the `Alt+W:close` hint; clicking
-that hint with the left mouse button closes the tab like `Alt+W`. Transcripts
+that hint with the left mouse button closes the tab like `Alt+W`. A closed
+tab stays as a closed history entry in the TUI memory of the current turn
+(at most 32 entries, the oldest dropped first): it is absent from the tab
+bar and from the `sub:` badge counter, but the "Subagents" picker lists it
+with status `closed`, `Enter` opens it read-only (the transcript and task
+prompt are kept, footer `status:closed`), and `Alt+W` on that open entry
+drops it permanently; a new main turn clears the history. The subagent task
+prompt can be copied to the clipboard with `app.subagent.copyPrompt`
+(default `Alt+C`): on the observation tab or for the selected picker item;
+the confirmation `copied subagent prompt` (or `copied subagent prompt
+(OSC 52)`) is written to the main transcript, and the picker shows it as a
+panel notice. Transcripts
 are kept in memory only (up to
 2000 lines per subagent) and cleared when the turn ends; the session keeps
 the final text and usage. Multiple subagents can run in parallel
@@ -899,8 +967,9 @@ by the list for the duration of the selection (`REQ-TUI-031`).
   subagents of the turn; with no subagents it is `subagents> ` plus the
   `no subagents` row;
 - hint `select subagent (type number or 0 cancel):`;
-- items in a fixed order: `<id> <role>  <status>  <step:N/M>  <time>  <rate>tok/s  RXtok:<out>  TXtok:<in>  TX:<..>  RX:<..>  cost:<..>  tool:<name>  depth:<d>`
-  (optional parts are omitted when there is no value); the list refreshes
+- items in a fixed order: `<id> <role> <status> step:N/M <time> <rate>tok/s ↑<in> ↓<out> tx:<..> rx:<..> <cost> tool:<name> depth:<d>`
+  (optional parts are omitted when there is no value; status `closed` is a
+  closed history entry, see above); the list refreshes
   live, the selected item is marked `→`, and the selection stays on the
   same subagent.
 
@@ -913,13 +982,16 @@ Picker keys:
 | `Enter` | open the read-only observation tab of the selected subagent |
 | `0` | cancel the selection and close the picker |
 | `Esc`, `Ctrl+C` | close the picker without side effects and return to the editor |
+| `Alt+C` (`app.subagent.copyPrompt`) | copy the prompt of the selected subagent to the clipboard |
 
 Every item occupies exactly one row: on a narrow terminal the row is
 truncated with `…`, there is no wrapping inside the list, so the dock list
 never splits. The picker also opens from an observation tab; `Esc`, `0`,
 `Ctrl+C` (or a click on the `1 main` tab in the tab bar) return to the main
 tab. The picker never changes how a subagent works: it only shows the live
-state and opens the observation tab. When the current turn has no
+state and opens the observation tab. `Alt+C` copies the prompt of the
+selected item (including a closed history entry) and shows a notice in the
+picker panel. When the current turn has no
 subagents, the list shows `no subagents` and closes with the same keys
 (`0`, `Enter`, `Esc`, `Ctrl+C`).
 
@@ -1003,12 +1075,19 @@ or `we config enable-skill-commands false`) disables
 resource. Full TUI command list (`/help`, `SPEC-V-tui-commands.md`):
 Models/settings — `/model`, `/thinking`, `/scoped-models`, `/config`;
 Privacy — `/preview-request`; Web — `/web`
-(`/web on` enables built-in `web_search`/`web_fetch` in the current session,
-`/web off` disables them; off by default at startup); Sessions — `/new`, `/session`,
+(`/web on` enables built-in `web_search`/`web_fetch` in the current session
+and applies immediately, including the run in flight (`Working`): the tools
+join the next model step; `/web off` removes them from the next step and a
+call to a disabled tool is rejected; off by default at startup); Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
-`/compact`, `/tree`, `/reload`, `/copy`, `/changelog`; General — `/help`,
-`/search`, `/debug`, `/ls`, `/pwd`, `/quit`, `/exit`; Custom —
-`/skill:<name>`, `/<prompt-template>`. Local read-only commands without an
+`/compact`, `/tree`, `/reload`, `/copy`, `/changelog`; General — `/handbook`, `/help`,
+`/search`, `/debug`, `/cd`, `/ls`, `/pwd`, `/quit`, `/exit`; Custom —
+`/skill:<name>`, `/<prompt-template>`. The embedded handbook —
+`/handbook [topic | search <query> | manual <section> | ...]` — opens a
+modal read-only pager in the transcript area with `less`-style search and
+navigation (`/` search, `Enter`, `n`/`N` matches, `?` reverse search,
+`j`/`k`/`Space`/`b`/`g`/`G`, `q`/`Esc` close); the transcript and session
+are unchanged and nothing is sent to the model. Local read-only commands without an
 LLM call: `/pwd` shows the absolute session working directory, `/ls
 [ls-arguments...]` accepts the same arguments as `ls` (`-l`, `-h`, `-a`,
 `-1`, `-R`, `--` and more) and passes them without a shell to the system
@@ -1017,11 +1096,29 @@ a built-in fallback is used when `ls` is unavailable); for `/ls` the
 `-h`/`--help` flags go to `ls`, while `we` help is `/help /ls`. Output is
 a transcript service block (≤200 lines); `@` at input searches files
 recursively across the project tree (pi-style ranking, `.git` excluded,
-`.gitignore` respected, menu shows name and path). Without a TTY, line
+`.gitignore` respected, menu shows name and path).
+Changing the session working directory/project uses `/cd [path]`: no
+argument or `~` goes to the home directory; the path may be relative,
+absolute or `~/...` (`~user` is rejected); the target must exist and be a
+directory; while a turn is active the command is rejected (`error: cd:
+session is busy; wait for the current turn to finish`); success prints
+`cwd: <canonical path>` and switches tools, `@` search, `/ls`/`/pwd`, the
+footer, workspace configuration/resources/permissions/trust/redaction (asking the
+trust prompt for an untrusted project with resources) and persists
+`Header.Cwd`; `TAB` completes directories only, including `~/`. The full
+and compact footers keep the logical path, including symlink names, just
+as when starting from that path or with `we -C DIR` / `we --workdir DIR`.
+Relative `/cd` paths, `..`, and directory completion follow that route
+while it still points to the workspace. `/pwd`, `cwd:`, and tools use the
+canonical path. An alias for the same directory updates the footer without
+reloading the workspace. Without a TTY, line
 mode is used; with a TTY stdin the line/regular editor supports cursor
 editing, history (Up/Down; two independent histories — LLM/agent prompts
-and `/` commands — selected by the current input: a `/` prefix browses
-commands, anything else browses prompts), TAB completion of
+and `/` commands — selected by the current input: a `/` line browses
+commands directly on Up/Down at the first/last visual row, including Up on
+the first command-name menu item, anything else browses prompts; Down
+follows the current line kind without mixing streams; argument menus and
+Tab/Shift+Tab/PageUp/PageDown keep menu selection), TAB completion of
 commands/arguments/`@` paths and Ctrl+C cancellation. The TUI language (`ui.lang`, default `en`;
 `auto` detects `WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`) is set with
 `/config ui.lang <auto|ru|en>` or
@@ -1061,39 +1158,166 @@ name) and continue to the hidden secret input, `/mcp add` asks for the server
 name and then for its endpoint (http(s) URL or stdio executable) and continues
 to the regular `add` flow, `/mcp edit` and `/mcp remove` list the existing
 servers, `/permissions allow` and `/permissions deny` offer the tools (`read`,
-`write`, `edit`, `bash`, `grep`, `find`, `ls`, `idx`, `read-all`, `all`), and
+`write`, `edit`, `bash`, `grep`, `find`, `ls`, `idx`, `handbook`, `read-all`, `all`), and
 `/permissions revoke` lists the existing rules; `Esc` always cancels without
 writing, and `TAB` completion lists the same values (never the verbs `get`
 and `set`).
 
 In raw mode, while an LLM request is running, the status line shows a spinner
-and `Working` (like pi) with current-iteration `RXtok:`/`TXtok:` human
-token counters (`K`/`M`) and `TX:`/`RX:` human-readable byte counters
-(`B`/`K`/`M`, 1024-based, two decimal places, no space after `:` or before
-the suffix; reset for every request/iteration); while tokens stream, the
+and `Working` (like pi) with cumulative session counters `↑`/`↓` (total input
+and output tokens, including subagent usage; human `K`/`M`) and `tx:`/`rx:`
+(cumulative request/response human-readable bytes, `B`/`K`/`M`, 1024-based,
+two decimal places, no space after `:` or before the suffix; not reset per
+request/iteration and updated as usage arrives); while tokens stream, the
 current output rate is shown after `Working` as `<rate>tok/s` (one decimal,
 for example `12.3tok/s`) from a sliding window `tps-window-seconds` (1..60,
 default 5; `we config tps-window-seconds 5`, `/config tps-window-seconds 5`),
-in both full and compact footers; cumulative session totals
-stay in the footer using the same labels and human format; typing continues (Enter queues a message)
-and Esc aborts. In the full footer (80x24+) the first line shows
-`dir:`/`git:`/`model:`/`ctx:`: the context fill (`ctx:<used>%/<total>`) is
-always visible in the same place — right after `model:` — in every state
-(input, working, picker, approval); while the model works, `ctx:` updates as
-token usage arrives (the fill is the last request's context, not a sum over
-the steps of a run), and after the turn completes it is computed from the
-saved history; while the model works, `cost:` is shown
-after `ctx:` only when a tariff is configured and the whole line with the
-field fits the terminal width (otherwise the field is omitted and not
-wrapped).
+in both full and compact footers; the same cumulative session totals
+stay in the footer using the same notation (`↑`/`↓`) and human format; typing continues (Enter queues a message)
+and Esc aborts. In the full footer (80x24+) the first line shows the path,
+the branch in parentheses (only inside a git repository; outside a repository no parentheses and no branch are shown), the model, and the context
+fill (`<used>%/<total>`) — these values are self-describing and shown without
+`dir:`/`git:`/`model:`/`ctx:` labels. The context fill is always visible in
+the same place — right after the model — in every state
+(input, working, picker, approval); while the model works, the context value
+updates as token usage arrives (the fill is the last request's context, not
+a sum over the steps of a run) and remains visible after the response.
+At startup and after a context change, ~ before the percentage marks a local
+estimate of the system prompt, tool descriptions and schemas, and saved history.
+It makes no model request and does not increase ↑/↓. Automatic history
+compaction resets the stale measurement: the local `~` estimate is shown
+until the next provider response, including when the turn ends without
+usage after compaction. The session cost (`$X.XXXX`/currency, without a
+`cost:` label) is shown only on the second line, in both modes: while the
+model works it updates as provider usage arrives (with an estimate for the
+current iteration until exact usage arrives) so its growth is observable
+live; line 1 never carries the cost.
 The second line while working is the spinner + `Working`/`Retrying`, optional
-`tok/s`, then `RXtok:`/`TXtok:`/`TX:`/`RX:` and `[Esc abort]`; in input mode
-it is `sess:`/`RXtok:`/`TXtok:`, optional `TX:`/`RX:` for traffic,
-`cost:` with a tariff, then `mode:`/`think:`/`rules:`. The compact footer is
-one line: while working `Working`/`Retrying` + `tok/s` + `RXtok:`/`TXtok:`
-(no `model:`/`cost:`), in input mode shortened `dir:`/`model:` plus extra
-fields as width allows; `ctx:` is appended to the end of the line in every
+`tok/s`, then `↑<in> ↓<out> tx:<..> rx:<..>` (cumulative session counters) and `[Esc abort]`; in input mode
+it is `sess:`, `↑<in>`, `↓<out>`, optional `tx:`/`rx:` for traffic,
+the cost value with a tariff, then `<mode>` (canonical `chat`, `ask`,
+`accept-edits`, `full-access`, without a `mode:` label), `think:`, `perm:`.
+Fields are separated by one space. The compact footer is
+one line: while working `Working`/`Retrying` + `tok/s` + `↑<in> ↓<out>`
+(no path/model/cost), in input mode shortened path and model (without
+provider) plus extra fields as width allows (short modes: `accept`/`full`);
+the context fill is appended to the end of the line in every
 state when it fits the width.
+### Footer parameters
+
+The TUI footer shows session and agent state. The full footer (80x24 and
+larger) has two lines, the compact footer (<80 columns or <24 rows) has one;
+on a subagent tab the main footer is replaced by the observation footer (two
+lines in the full layout, one in the compact layout). Fields are separated by
+one space; self-describing values are shown without `dir:`, `git:`, `model:`,
+`ctx:`, `cost:` or `mode:` labels, and `↑`/`↓` mean input/output tokens. In
+plain/`NO_COLOR` mode values remain readable without color.
+
+**Full footer line 1** (input, working, picker, approval, redaction):
+
+- `path` — current working directory: inside `$HOME` shortened to `~` /
+  `~/...`, outside home shown as the full absolute path;
+- `(branch)` — the git branch in parentheses right after the path; absent
+  outside a git repository (detached HEAD is `detached@<sha>`);
+- `model` — `provider/model` or `not configured` (warning until setup
+  completes); no `model:` label;
+- `<used>%/<total>` — context fill of the latest request, right after the
+  model in every state; `total` is the model `context-window` (fallback
+  `128K`), `K`/`M` multipliers; updated by `usage` events while working and
+  retained after the turn; no `ctx:` label;
+- `<cost>` — **not shown**: line 1 never carries the cost; the cumulative
+  session cost is shown on line 2 (see below);
+- `<policy>/<source>` — indicator when the effective policy is not
+  `ask`: policy `mask`/`send` and source `session`/`project`/`user`
+  (`effective-source` from `/redaction status`; `user` is `config.yaml`,
+  `project` is `redaction.yaml`, `session` is the current session),
+  `warning`, when it fits; in the full footer it follows context on
+  line 1, in the compact footer it precedes the context fill (fit-or-drop,
+  never displacing ` <used>%/<total>`).
+
+**Full footer line 2, input mode (not busy):**
+
+- `sess:<short>` — session id/name, or `memory` for an in-memory session;
+- `↑<in>` `↓<out>` — **total session tokens**: total input and output tokens
+  (human `K`/`M`, including subagent usage folded by core into the parent
+  usage; not a single step; updated as `usage` arrives and not reset per
+  request/iteration);
+- `tx:<bytes>` `rx:<bytes>` — total LLM request/response bytes (`B`/`K`/`M`/…,
+  1024-based, two decimals), shown only when traffic exists;
+- `<cost>` — cumulative (total) cost of the whole session: only with a
+  configured tariff (`$X.XXXX` for USD, `X.XXXXCUR` for another currency),
+  no label; dropped when the line does not fit (fit-or-drop);
+- `<mode>` — canonical `chat`, `ask`, `accept-edits`, `full-access` without a
+  `mode:` label; colored by mode;
+- `think:<level>` — thinking level (`muted` for empty/`off`);
+- `perm:<N>` — active permission rules count (`success` at 0, `warning` at
+  >0);
+- `sub:<N>` — when active subagents exist for the current turn and the field
+  fits.
+
+**Full footer line 2, working (busy/`Retrying`):**
+
+- spinner and `Working`; on retry — `Retrying (i/n) in Ns... (Esc to
+  cancel)`;
+- `<rate>tok/s` — when an estimate exists in the `tps-window-seconds` window
+  (one decimal, `12.3tok/s`);
+- `↑<in>` `↓<out>` — the same **total session tokens** as in input mode
+  (including subagents), not per-step counters;
+- `tx:<bytes>` `rx:<bytes>` — total request/response bytes;
+- `sub:<running>/<total>` — when active subagents exist and the field fits;
+- `<cost>` — the same cumulative session cost as in input mode, in the same
+  place (line 2, before `[Esc abort]`): while working it updates as
+  provider `usage` arrives and may show an estimate for the current
+  iteration until exact usage arrives (live growth); dropped when the width
+  is insufficient;
+- `[Esc abort]` — abort.
+
+**Compact footer** (<80 columns or <24 rows, one line):
+
+- input: shortened `path` (`…/base` or `base` when space is short) and
+  `model` without provider; with `rows>=10` extra fields in order: short mode
+  (`accept` for `accept-edits`, `full` for `full-access`, otherwise
+  `chat`/`ask`) from 50 columns, `think:` from 58, `sess:` from 66, cost from
+  80 (with a tariff and if it fits);
+- busy: spinner + `Working`/`Retrying`, optional `tok/s`, `↑<in> ↓<out>`
+  (total session tokens); no path/model/cost/`[Esc abort]`;
+- picker/approval/redaction: action hint;
+- when the redaction policy is not `ask`, `<policy>/<source>` is
+  shown before the context fill; the marker and context are reserved when they
+  fit with the mode and are not displaced by `think:`/`sess:`/cost
+  (fit-or-drop);
+- `<used>%/<total>` (context fill) is appended at the end of the line in
+  every state when it fits; fields beyond the width are dropped
+  (fit-or-drop), the line never exceeds the terminal width.
+
+**Subagent observation footer** (subagent tab; full — two lines, compact —
+one):
+
+- line 1: `sub:<id> role:<role> <model> <used>%/<total> status:<status>
+  [step:<N>/<M>] [time:<M:SS|H:MM:SS>]`; context comes right after the model
+  and is always present; model and context have no `model:`/`ctx:` labels;
+  when space is short, fields drop from the end in order `time:`, then
+  `step:`, then `role:`; the model is truncated with `…`; statuses
+  `running`/`done`/`error`/`timeout`/`aborted`/`closed` use semantic colors;
+- line 2: `[<rate>tok/s] ↑<in> ↓<out> [tx:<bytes> rx:<bytes>] [<cost>]
+  read-only Esc:back Tab:next Alt+W:close`; optional fields (rate, bytes,
+  cost) are added by width; the hint is always present; clicking
+  `Alt+W:close` closes the tab; `↑`/`↓` are total tokens of the subagent run
+  (not a single step);
+- compact: `sub:<id> <role> <status> <used>%/<total> [<rate>tok/s]
+  [↑<in> ↓<out>]`; context is always after status; metrics drop from the end
+  (`↓`, then `↑`, then rate), no hint.
+
+**Subagents picker** (one line per item, truncated with `…`):
+`<id> <role> <status> step:N/M <time> [<rate>tok/s] ↑<in> ↓<out>
+[tx:<bytes> rx:<bytes>] [<cost>] [tool:<name>] [depth:<d>]`; tokens and bytes
+are totals for that subagent; optional parts are omitted when absent.
+
+**Uniform metric order:** `<rate>tok/s` → `↑<in>` → `↓<out>` → `tx:` → `rx:`
+→ `<cost>` across all surfaces (busy line, compact footer, observation,
+picker); missing or non-fitting fields are dropped without changing the
+order.
+
 If the model returns a tool call as text in a `<tool_calls>...</tool_calls>`
 envelope instead of a structured `tool_use`, core recovers those calls and
 runs them through the normal permission/limit checks; a malformed or
@@ -1117,6 +1341,7 @@ inserted as an atomic `[paste #N <N> lines]` marker and expanded on submit.
 `Ctrl+V` (`app.input.paste`; `Alt+V` is also bound by default on Windows/WSL)
 pastes from the clipboard in pi's order — files, then an image, then text
 (the read runs asynchronously, so the TUI never blocks):
+
 - file drop paths: macOS `osascript`, Windows/WSL PowerShell
   `GetFileDropList` (WSL converts them with `wslpath -u`); paths with control
   characters are rejected, the remaining paths are inserted as-is, one per
@@ -1138,11 +1363,17 @@ pastes from the clipboard in pi's order — files, then an image, then text
 
 Terminal bracketed paste (for example `Ctrl+Shift+V`) still works unchanged.
 Copying (`Ctrl+X`, `/copy`, copy-on-select, right click) writes to the native
-clipboard first (`pbcopy`; Windows/WSL PowerShell `Set-Clipboard` through a
+clipboard directly. Local X11 and Wayland (where data-control is allowed)
+serve text until replaced or we exits; a clipboard manager may retain it.
+Windows uses WinAPI. These built-in paths also read text and images (registered
+PNG on Windows). The utilities listed for those formats are optional fallbacks
+(`pbcopy`; Windows/WSL PowerShell `Set-Clipboard` through a
 UTF-8 temp file; `termux-clipboard-set`; `wl-copy -t text/plain`; `xclip`;
 `xsel`) and also emits OSC 52 for remote sessions (`SSH_CONNECTION`,
 `SSH_CLIENT`, `MOSH_CONNECTION`, `WE_CLIPBOARD_OSC52=1`) and headless
-terminals without a display; when nothing works it reports
+terminals without a display. Desktop Linux terminals (nonempty TERM other
+than dumb, excluding Termux) also get OSC 52 if local writes fail. The
+terminal may ignore it; verify by pasting. When nothing works it reports
 `Clipboard unavailable: ...` instead of failing. `Ctrl+Y`/`Alt+Y` cycle the kill-ring, and `Ctrl+G` opens the buffer in the
 external editor (`$VISUAL`/`$EDITOR`, falling back to `vi`). A newline in the
 editor: `Ctrl+J` (works in any terminal), `Shift+Enter`/`Ctrl+Enter` (where
@@ -1179,18 +1410,52 @@ token boundary (start/space/`([{<``), supports fuzzy matching, `~/`,
 quoted `@"path with spaces"` and multiple mentions; on submit an existing
 text file's content or an image (image content block, up to 5 MiB, when
 the model supports `image` in `input`) is attached to the message/context
-(missing path is an error). When the transcript overflows, a scrollbar
+(missing path is an error). An image attachment is rendered inline in the
+transcript according to the terminal capabilities: Kitty graphics (`ESC _G`)
+in Kitty/Ghostty/WezTerm/Warp/Herdr/Rex/Orca (`ORCA_IMAGE_PROTOCOL=kitty`)
+and iTerm2 (`ESC ]1337;File=`) in iTerm2, as well as in terminals that
+answered the active Kitty graphics probe (`ESC _G … a=q` → `OK`), for
+example `cterm`; under tmux/screen, in unknown terminals without a probe
+answer, with `terminal.showImages: false` (or the `showImages: false` alias)
+and with `terminal.images: false` the text label `[image <mime>]` stays and
+no graphics escape is emitted. A Markdown image (a standalone line with
+`![alt]` followed by a path or URL in parentheses) is rendered inline the same way: a local file (absolute path, `~/...`,
+path relative to the session working directory), a `file://` URL or a
+`data:image/<mime>;base64,...` URI. For an HTTP(S) image in fullscreen,
+click **Load photo (Alt+I)** to fetch the photo: small images stay at their
+natural size (not stretched), large images are scaled down to the available
+transcript width with preserved proportions. Nothing is fetched automatically. A failed load shows a short reason
+(timeout, unsupported or too large, invalid image, or unavailable) and can
+be retried. Without graphics or in regular mode,
+the image stays a text label `[image: <alt>]`. Click an ordinary web
+link to copy its address, or use **Alt+L**. With several visible links or
+photos, the respective shortcut opens a picker: ↑/↓ to select, Enter to
+confirm, Esc to cancel. Off-screen links are not actionable. Keys: `terminal.showImages`
+(enable inline output, default
+`true`), `terminal.imageWidthCells` (maximum width in cells, default `0` — the
+available transcript width; a positive value caps the width, clamped to 200;
+images are never stretched past their natural size),
+`terminal.images` (`auto|kitty|iterm2|false`, default `auto` — detected from
+the environment and the active probe; an explicit `kitty`/`iterm2`/`false`
+applies regardless of the environment, including tmux). The cell size is
+computed from the image pixel size and the terminal cell geometry (`CSI 16 t`
+query, 9x18 px until the answer arrives); unknown geometry, non-PNG images
+under Kitty and images over 5 MiB fall back to the same label. When the
+transcript overflows, a scrollbar
 (`│`/`┃`) appears on the right; the thumb follows PageUp/PageDown/wheel, while
 Ctrl+Up/Down scroll smoothly by the `scroll-lines` step (1..8, default 2;
-`we config scroll-lines 2`), and is hidden when content fits. Scrolling up (`PageUp`/wheel/`Ctrl+Up`/scrollbar) pauses auto-follow and pins the visible rows (streaming output and turn completion do not move the view) until you return to the end (`PageDown`/`Ctrl+End`/clicking the indicator/bottom of the scrollbar). When scrolled away from the tail, the `↓ Jump to latest message · Ctrl+End` indicator is shown; click it or press `Ctrl+End` to return to the latest message. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the configuration file, via `we config fullscreen-scrollbar <mode>` (in the TUI — `/config fullscreen-scrollbar <mode>`). `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. `/config` configures `config.yaml`: bare `/config` opens the file tree (`TAB`/`Shift+Tab` cycle sections/leaves with `(i/N)`, `Enter` opens/applies, `Esc` goes back/cancels without writing, typing filters), `/config <path>` reads a value, `/config <path> <value>` writes it, `/config unset <path>` resets it, `/config show`, `/config validate`, `/config reload` check and reload settings. Tool calls/results are shown as collapsible components (`Ctrl+O` expands tool output), thinking blocks collapse/expand with `Ctrl+T` (or `hide-thinking-block: true` hides them), and `!command`/`!!command` run a bounded user shell component (`!!` also sends output to the model). `we config <path> [<value>]`/`unset <path>` in the CLI and `/config <path> [<value>]`/`unset <path>` in the TUI use schema paths and apply redaction changes live; when `max-steps` is reached, a productive window continues automatically at a step checkpoint (status message, no hard stop), while a non-productive window falls back to a normal status with a `continue` hint (not an error); hard limits are resource budgets, progress stall, a provider error after retries and user abort; the run outcome is persisted in the session (`run-outcome`) and shown in the HTML session export (`outcome: <reason> (steps=…, tool_calls=…, retries=…)`); when a provider error or user abort interrupts a streaming turn, the already streamed assistant text is kept in the transcript, saved to the session (masked) and printed by `we run` before the error; a `max-tokens` truncated response is recoverable: truncated visible text continues in the same run without tools (up to 8 continuations), a truncated `tool_use` is not executed — the model gets an error `tool_result` and re-issues the call in smaller parts, thinking-only truncation remains an explicit error (default `max-tokens: 32768`); automatic compaction triggers before a request when the estimated context exceeds `context-window − reserve-tokens`, and `/compact` uses an LLM summary when the model is reachable (with archive and rollback on error). Setting `auto-continue-at-usage-limit: true` (default `false`, `we config auto-continue-at-usage-limit true`, `/config auto-continue-at-usage-limit true`) makes `we` wait for a provider usage/rate-limit reset (parsed from `Retry-After`, rate-limit reset headers or the error text; bounded and cancellable with `Esc`) and retry the same request automatically instead of failing the run; the status line shows `Retrying (i/n) in Ns...`. Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
+`we config scroll-lines 2`), and is hidden when content fits. The scrollbar
+stays continuous across rows occupied by an inline image (including its
+anchor row). Scrolling up (`PageUp`/wheel/`Ctrl+Up`/scrollbar) pauses auto-follow and pins the visible rows (streaming output and turn completion do not move the view) until you return to the end (`PageDown`/`Ctrl+End`/clicking the indicator/bottom of the scrollbar). When scrolled away from the tail, the `↓ Jump to latest message · Ctrl+End` indicator is shown; click it or press `Ctrl+End` to return to the latest message. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the configuration file, via `we config fullscreen-scrollbar <mode>` (in the TUI — `/config fullscreen-scrollbar <mode>`). `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. `/config` configures `config.yaml`: bare `/config` opens the file tree (`TAB`/`Shift+Tab` cycle sections/leaves with `(i/N)`, `Enter` opens/applies, `Esc` goes back/cancels without writing, typing filters), `/config <path>` reads a value, `/config <path> <value>` writes it, `/config unset <path>` resets it, `/config show`, `/config validate`, `/config reload` check and reload settings. Tool calls/results are shown as collapsible components (`Ctrl+O` expands tool output), thinking blocks collapse/expand with `Ctrl+T` (or `hide-thinking-block: true` hides them), and `!command`/`!!command` run a bounded user shell component (`!!` also sends output to the model). `we config <path> [<value>]`/`unset <path>` in the CLI and `/config <path> [<value>]`/`unset <path>` in the TUI use schema paths and apply redaction changes live; when `max-steps` is reached, a productive window continues automatically at a step checkpoint (status message, no hard stop), while a non-productive window falls back to a normal status with a `continue` hint (not an error); hard limits are resource budgets, progress stall, a provider error after retries and user abort; the run outcome is persisted in the session (`run-outcome`) and shown in the HTML session export (`outcome: <reason> (steps=…, tool_calls=…, retries=…)`); when a provider error or user abort interrupts a streaming turn, the already streamed assistant text is kept in the transcript, saved to the session (decoded) and printed by `we run` before the error; a `max-tokens` truncated response is recoverable: truncated visible text continues in the same run without tools (up to 8 continuations), a truncated `tool_use` is not executed — the model gets an error `tool_result` and re-issues the call in smaller parts, thinking-only truncation remains an explicit error (default `max-tokens: 32768`); automatic compaction triggers before a request when the estimated context exceeds `context-window − reserve-tokens`, and `/compact` uses an LLM summary when the model is reachable (with archive and rollback on error). Setting `auto-continue-at-usage-limit: true` (default `false`, `we config auto-continue-at-usage-limit true`, `/config auto-continue-at-usage-limit true`) makes `we` wait for a provider usage/rate-limit reset (parsed from `Retry-After`, rate-limit reset headers or the error text; bounded and cancellable with `Esc`) and retry the same request automatically instead of failing the run; the status line shows `Retrying (i/n) in Ns...`. Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, per 1M tokens); for
 local models — `power-watts`, `energy-price-kwh` and
 `energy-j-per-token` (`we models energy`, `we models calibrate`, TUI
 `/models energy`/`calibrate`; J/token takes precedence over power × duration). The footer
-`cost:` field is shown **only when a tariff is configured in model
-settings** (`cost:$...`); without a tariff it is omitted. JSON/RPC `usage` includes `cost`, `cost_known`, `currency`,
+cost field is shown **only when a tariff is configured in model
+settings** (`$...`/currency, without a `cost:` label); without a tariff it is omitted. JSON/RPC `usage` includes `cost`, `cost_known`, `currency`,
 `energy_kwh`, `duration_ms`. Context is shown as
-`ctx:<used>%/<total>` with `K`/`M` multipliers (for example `12.5%/128K`);
+`<used>%/<total>` with `K`/`M` multipliers (for example `12.5%/128K`,
+without a `ctx:` label);
 `total` is the model `context-window`, or `128K` as a documented fallback
 when it is not configured, so the fill percentage is always shown.
 
@@ -1202,8 +1467,8 @@ The startup greeting consists of five blocks separated by blank lines:
 (5) `[Skill]` (SKILL.md). Sections show `user`/`project`/`global` scope or
 `none` (no file contents or secrets); `quiet-startup: false|true|header`
 hides the greeting (`header` keeps only the version line). The two bottom
-footer lines show directory/git/model and
-session/context/`RXtok:`/`TXtok:`/`TX:`/`RX:`/cost/mode/thinking/rules (mode/theme live in
+footer lines show directory/branch/model and
+session/context/`↑`/`↓`/`tx:`/`rx:`/cost/mode/thinking/perm (mode/theme live in
 `/config permission-mode`/`/config theme`, bindings in `/keys list`); footer values are colored with the active
 theme's semantic colors, and the editor rules use the contrast `rule`
 color.
@@ -1214,6 +1479,39 @@ with color and background accents (all colors come from the theme; themes
 `dark`…`pi` are available).
 
 TUI output is an ordered typed transcript (REQ-TUI-038): `user`/`thinking`/`tool`/`assistant`/`service` elements are rendered in event chronology, thinking persists after `turn_end` and collapses/expands with `Ctrl+T` (a `thinking:` marker in plain/`NO_COLOR`; hidden mode keeps `thinking: hidden (Ctrl+T to show)`), intermediate assistant text stays in the intermediate group without `Assistant:`, and `Assistant:` labels only the final answer. Tools use per-tool renderers (`read` — path/range, `write` — path and content preview, `edit` — diff, `bash` — command and output, `grep`/`find`/`ls`/MCP/`agent`, generic fallback): header `[tool] <name> (<status>) [<duration>] <summary>`, result preview `output.preview-lines` (default 8) with `... N more lines (Ctrl+O to expand)`, errors always visible with cause/`exit code`; raw JSON is never the primary output. In `regular` mode the transcript is printed append-only into native scrollback with the full history and no preview truncation (`quiet`/`hidden` keep a marker without a body), and `Ctrl+T`/`Ctrl+O` never redraw already printed history. Verbosity policy lives in the `output` section of `config.yaml`/`config.json`: `output.level` (`quiet|normal|verbose|debug`, default `normal`), `output.thinking`/`output.tools` (`inherit|hidden|head|full`, default `inherit`), `output.timings` (`off|steps|steps+tools|full`, default `steps+tools`), `output.preview-lines` (1..100, default 8), `output.thinking-lines` (1..100, default 4), `output.expand-all` (bool, default `false`); settings apply live via `/config output.level <value>` / `we config output.level <value>` (and `unset`) and the `output` section of the `/config` tree; pi-compatible `hide-thinking-block: true` equals `output.thinking: hidden` when `inherit`/unset, and explicit `output.thinking` takes precedence. `quiet` keeps question/answer/markers/errors plus the `steps: N · time: Xs` summary, `normal` uses 4/8-line heads and tool durations, `verbose` uses 12/20-line heads and per-step lines, and `debug` shows full bodies and raw arguments.
+
+Cursor positions, selection and clipping use terminal cells and preserve
+whole graphemes. Text wraps at word boundaries first. Long tokens use Unicode break hints
+before a forced split. Markdown tables wrap headers and values inside each
+column. Resizing the full-screen view reflows the table. Very narrow views
+remove padding and show columns in groups, without clipping the text. At startup the width of emoji and composite graphemes is measured in your terminal through cursor position, so table borders and padding match actual cells; if the terminal does not answer, the standard calculation is used. The source message text is unchanged.
+
+LaTeX math in the transcript (`SPEC-T` §5.13, `D-148`): inline
+`$...$`/`\(...\)` and display `$$...$$`/`\[...]` in user and assistant
+messages render as Unicode (Greek letters, operators, fractions, roots,
+matrices/`cases`, limits, `\text`) with no external programs and no
+separate setting (pi 1.10.0 has no `markdown.latex`; rendering is on by
+default like pi). Unsupported or malformed formulas, layouts wider than
+the available width, and unterminated formulas while streaming stay as
+raw LaTeX; fenced code blocks stay code (for `latex|math|tex` the
+`[<lang> text fallback]` + source text fallback is kept); thinking stays
+raw; plain/`NO_COLOR` is safe and rows never exceed the terminal width.
+
+Mermaid diagrams in the transcript (`SPEC-T` §5.14, `D-148`): fenced
+`mermaid` blocks (flowchart/graph with `subgraph`, sequence, class,
+state, ER, pie, mindmap, timeline, gitGraph) in user messages, assistant
+answers and final summaries render as Unicode art (`pkg/mermaid`, a port
+of `lovely-mermaid` with no external programs; thinking is not
+rendered). The `markdown.mermaid` setting in `config.yaml` selects the
+mode (`off` — always the `[mermaid text fallback]` + source text,
+`final` — only completed blocks, `streaming` — the default, including
+during streaming when an unterminated block updates as it arrives). A
+diagram wider than the available width, a render error, or a completed
+diagram with parser warnings falls back to the text fallback (warnings
+add a `Mermaid diagram not rendered: <warning>` line); in color mode
+roles (borders, text, lines, edge labels, title) and `classDef`/`click`
+links are styled with the transcript theme; plain/`NO_COLOR` is safe and
+rows never exceed the terminal width.
 
 History is a structured human↔LLM dialogue (`REQ-TUI-023`, `D-66`):
 three groups separated by blank lines — your question (`You:` + `> `),
@@ -1252,7 +1550,14 @@ call timeout; `we ext test` runs lint plus runtime smoke: Lua init/register, Go/
 The enabled flag is stored in `~/.we/extensions.yaml` (JSON `extensions.json`
 is the second format; 0600, default enabled). `we ext uninstall <name> --yes
 [--dir]` removes only the installed extension directory after validating the
-manifest (symlinks/name mismatch refused).
+manifest (symlinks/name mismatch refused). In the TUI the same management
+commands are available through `/ext`: `/ext list`/`ls`, `/ext enable <name>`,
+`/ext disable <name>`, `/ext uninstall <name> --yes` (without `--yes` — a
+`confirm: run /ext uninstall <name> --yes` prompt and no removal),
+`/ext config ...` and the authoring subcommands
+`new|lint|test|invoke|pack|export|install|import|keygen`; changes to enabled
+or removed already-loaded extensions apply on the next TUI start
+(`REQ-TUI-045`).
 
 `.we-pack` verification (D-48): `we ext keygen --out ./signer` creates an
 Ed25519 key pair (`signer.key` 0600, `signer.pub`), `we ext pack <dir> --sign`
@@ -1493,6 +1798,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we ext ...` | `new/lint/test/pack/install/export/import/list/enable/disable/uninstall/keygen` |
 | `we doctor` | diagnose configuration, providers, permissions and paths |
 | `we idx ...` | workspace index: `build/check/stats/search/sym/refs/file/map/docs/mcp` (auto-refreshed cache outside git) |
+| `we handbook ...` | embedded bilingual handbook: `list`, `<topic>`, `search <query>`, `manual/extensions/faq/features/readme/roadmap/man`, `full/all`, `export`, `--lang`, `--format`, `--json` |
 | `we help [command]` | full help |
 
 ### Main options
@@ -1513,6 +1819,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `--system-prompt`, `--append-system-prompt` | system prompt (text/file) |
 | `--list-models [text]` | list models matching text and exit |
 | `--agent-dir DIR` | global state/configuration directory before a command |
+| `-C DIR`, `--workdir DIR` | global command working directory before the command (`~`/`~/` expand; `/cd` parity) |
 | `--tui-mode fullscreen\|regular` | global TUI mode before a command |
 | `--offline` | disable startup network operations (same as `WE_OFFLINE=1`) |
 | `--verbose` | enable verbose diagnostics and debug logging |
@@ -1525,3 +1832,184 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `WE_PERMISSION_MODE`, `WE_MAX_TOKENS`, `WE_MAX_STEPS` | permission mode and run limits |
 | `WE_SESSION_DIR`, `WE_LOG_LEVEL` | session directory and logger level |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_API_KEY` | provider keys (or `~/.we/auth.yaml`, 0600, or custom `api-key-env`) |
+
+## Appendix B. Redaction template library format
+
+The template library describes what counts as a sensitive fragment and how
+to replace it. A template defines a complex expression, the sensitive part
+inside it (one or more captures), validators and a replacement rule. The
+embedded library (`pkg/redact/detect/embedded.yaml`, 56 templates) works
+without configuration; external YAML, JSON or TXT libraries are merged over
+it by template `id`.
+
+### B.1. Template
+
+| Field | Purpose |
+|---|---|
+| `id` | Unique template identifier; an external template with the same `id` overrides the embedded one |
+| `kind` | Entity kind (`INN`, `PASSPORT`, `PATH`, `EMAIL`, ...) |
+| `description` | Diagnostic description |
+| `pattern` | RE2 expression of the complex context (for example, `паспорт ... (серия) ... (номер)`) |
+| `capture` | Group number or name to replace; the `secret` group is used by default, otherwise the whole match |
+| `captures` | List of groups (numbers/names) for several sensitive parts of one expression |
+| `validators` | Named value/context validators (checksums, format, false-positive rejection) |
+| `validate_full` | Run `validators` on the full match (needed for expressions with several `capture` items) |
+| `context` | Declarative context checks: `window`, `before_any`, `after_any`, `reject_before`, `reject_after` |
+| `replace` | Replacement rule (`transform.Rule`, see B.2) |
+| `priority` | Priority for equal spans (higher wins) |
+| `disabled` | Disable a template (including an embedded one) |
+| `dictionary` | Dictionary name for a word-list template (when `pattern` is empty) |
+| `ignore_case` | Case-insensitive matching for a word-list template |
+| `words` | Inline word list for a word-list template (external templates; not used by the embedded library) |
+
+Example of a template with a sensitive part inside a complex expression:
+
+```yaml
+- id: ru-passport
+  kind: PASSPORT
+  description: Russian internal passport series and number
+  pattern: '(?i)паспорт[^\n]{0,60}?(?P<series>\d{2}\s?\d{2})\D{0,20}?(?P<number>\d{6})(?:[^\d]|$)'
+  captures: ["series", "number"]
+  validate_full: true
+  validators: ["passport_rf"]
+  replace:
+    kind: chars
+    classes:
+      "0-9": "0-9"
+```
+
+### B.2. Replacement rule (transform.Rule)
+
+| Field | Purpose |
+|---|---|
+| `kind` | Generator: `auto`, `chars`, `digits`, `letters`, `path`, `url`, `email`, `domain`, `uuid`, `ip`, `ipv4`, `ipv6`, `mac`, `secret`, `password`, `pem`, `geo`, `address`, `phone`, `person`, `login`, `bik`, `iban`, `account`, `bank`, `inn`, `snils`, `card`, `ogrn`, `ogrnip`, `dictionary`, `keep` |
+| `classes` | Mapping "source class -> target class" (for example, `"0-9": "0-9"`, `"A-Z": "A-Z"`, `"А-Я": "А-Я"`); characters outside classes are preserved |
+| `preserve` | Literal characters that are always preserved |
+| `checksum` | Which checksum to recalculate: `inn`, `inn10`, `inn12`, `snils`, `luhn`, `iban`, `ogrn`, `ogrnip`, `account` |
+| `dictionary` | Dictionary name for the `dictionary` rule |
+| `bik` | Explicit BIK for the bank account control key (otherwise the BIK is searched in the surrounding text) |
+
+Named character classes: `digit`/`digits`, `latin_lower`, `latin_upper`,
+`latin`, `cyrillic_lower`, `cyrillic_upper`, `cyrillic`, `greek_lower`,
+`greek_upper`, `hex_lower`, `hex_upper`, `alnum`, `alpha`, `word`; ranges
+and literals (`0-9`, `a-z`, `А-Я`, `0-9A-F`) are also accepted. Case,
+script and punctuation are preserved; digits become digits, Cyrillic stays
+Cyrillic and Latin stays Latin. When no structural substitution applies, a
+same-script/same-length/same-case/same-punctuation gibberish substitute is
+used; a placeholder token `__WE_<nonce>_<KIND>_<n>__` is only the last-resort
+fallback. Checksums (INN 10/12, SNILS, OGRN/OGRNIP, Luhn, IBAN, the Russian
+bank account control key derived from the BIK) remain valid; the BIK
+substitute keeps its last three digits so the account pair stays valid.
+
+### B.3. External YAML/JSON/TXT libraries
+
+An external library provides `version`, `name`, `templates`, `dictionaries`
+and is loaded through `pkg/redact/detect.Load`/`LoadFile`/`Merge`,
+`Options.Libraries`/`Options.Library`, `Engine.LoadLibraryFile` or
+`Engine.LoadLibrary`; unknown fields, duplicate `id` values, invalid templates,
+rules and exceeded limits are rejected (fail-closed), and the file is read as
+a regular non-symlink file only. YAML supports a restricted subset: block
+mappings and sequences, plain and quoted scalars, comments, empty `[]`/`{}`;
+anchors, aliases, tags and block scalars are not supported.
+
+```yaml
+version: 1
+name: my-templates
+dictionaries:
+  names: ["Иван", "Пётр", "Сергей"]
+templates:
+  - id: my-name
+    kind: FIO
+    dictionary: names
+    replace:
+      kind: dictionary
+      dictionary: names
+  - id: my-number
+    kind: CUSTOM
+    pattern: 'ID-(\d{6})'
+    capture: 1
+    replace:
+      kind: digits
+```
+
+```json
+{"version":1,"templates":[{"id":"my-email","kind":"EMAIL","pattern":"[a-z]+@example\.org","replace":{"kind":"email"}}]}
+```
+
+```text
+SECRET	my-literal-token
+CUSTOM	ID-([0-9]{6})	1	digits
+```
+
+TXT format: one line per template; fields are tab-separated; `#` starts a
+comment; form 1: `KIND<TAB>literal` (exact value with word boundaries);
+form 2: `KIND<TAB>regex<TAB>[capture][<TAB>rule][<TAB>validators]`.
+
+### B.4. Embedded library, dictionaries, style and disabling
+
+- The embedded library (`embedded.yaml`) covers Russian documents and
+  requisites (INN, SNILS, Russian passports, birth/marriage certificates,
+  BIK, bank account, KPP, OGRN/OGRNIP, IBAN, postal index), international
+  identifiers and contacts (cards, email, URLs and URL passwords, phones,
+  addresses, postal codes, GPS, UUID, IP, MAC), Linux/macOS/Windows/UNC
+  paths, secrets/tokens/JWT/Bearer/Basic, passwords and PEM keys.
+- No dictionaries of names, surnames, cities, languages or car brands are
+  embedded; dictionaries are supplied by an external library
+  (`dictionaries`) or configuration (`Options.Dictionaries`) and used by the
+  `dictionary` rule; the substitute picks another dictionary word and keeps
+  the original case pattern.
+- The default style is `surrogate` (format-preserving reversible
+  substitution); `placeholder` is the emergency fallback and legacy session
+  compatibility mode (sessions saved before the default changed contain
+  old placeholder tokens: on resume they stay in the history, and unknown
+  ones fail the tool call loudly with an `unresolved redaction placeholder`
+  error asking you to repeat the value; nothing is guessed); emergency
+  disabling/rollback is `redaction.style:
+  placeholder`, `redaction.policy: send`, `Enabled: false`.
+- The vault (`value <-> substitution`) stays in process memory only;
+  `Unmask`, `StreamDecoder` and `Unresolved` support both styles; a
+  substitution is deterministic within the engine, unique, never equal to the
+  source, and repeated masking is idempotent.
+- Arbitrary user fragments are masked by the inline marker
+  (`prefix`/`close`/`escape`), `redaction.tags`, and in the API by
+  `MaskValue`/`MaskFragments`; `UnmaskValue` restores one substitution.
+
+### B.5. Dumping and editing the template library
+
+The embedded library (`pkg/redact/detect/embedded.yaml`, 56 commented
+templates) is built into the executable file (`go:embed`) and is used when
+the settings directory has no `redaction-templates.yaml` file (directory:
+`WE_AGENT_DIR`, `paths.agentDir` or `~/.we`). The settings file is the main customization
+path: when present it replaces the embedded library as the base (so deleting
+a template from the file really removes the rule), while `redaction.libraries`
+still merges additional libraries over it.
+
+Create the defaults file (a copy of the embedded library) and edit it in a
+normal editor:
+
+```bash
+we redaction templates --write            # create ~/.we/redaction-templates.yaml
+we redaction templates --write --force    # overwrite an existing file with defaults
+/redaction templates write                # the same in the TUI
+we redaction templates                   # print the embedded YAML to stdout
+we redaction preview "mail alice@example.com"  # check the result without sending
+```
+
+- Editing is done in a normal editor (`$EDITOR`, `vim`, ...) only: the full
+  CLI/TUI configuration accessibility requirement (`INV-CFG-002`) does not
+  apply to this file; CLI/TUI only create the embedded copy and print it.
+- Delete a rule by removing the `- id: ...` item from `templates`; disable it
+  without deleting via `disabled: true`; add a rule by adding an `- id: ...`
+  item with `pattern`, `capture`, `validators`/`context` and `replace`.
+- After editing, validate the file via `we redaction preview`; invalid input
+  (invalid regex, unknown field, exceeded limits) is an explicit error, never
+  silently ignored.
+- To return to the embedded library, delete the `redaction-templates.yaml`
+  file (or recreate it with `--force`).
+
+Risk reduction: start with `we redaction templates --write`, remove or disable
+templates that cause false positives in your context, add your own rules; for
+sensitive data use `redaction.allowlist`, `redaction.surrogate-guard: reject`
+to deny all unresolved surrogate shapes when needed (`warn`/`off` relax the
+guard), and `we redaction preview` before real tasks. JSON/TXT
+remain reserved formats for external libraries.

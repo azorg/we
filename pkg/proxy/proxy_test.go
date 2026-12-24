@@ -3,7 +3,6 @@
 package proxy
 
 import (
-	"crypto/tls"
 	"encoding/base64"
 	"io"
 	"net"
@@ -176,7 +175,7 @@ func TestHTTPProxyPlainAndConnectAuthAndAnonymous(t *testing.T) {
 		t.Fatalf("plain HTTP via proxy: %v", err)
 	}
 	body, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if string(body) != "plain-ok" {
 		t.Fatalf("plain body = %q", body)
 	}
@@ -190,7 +189,7 @@ func TestHTTPProxyPlainAndConnectAuthAndAnonymous(t *testing.T) {
 		t.Fatalf("HTTPS CONNECT via proxy: %v", err)
 	}
 	body, _ = io.ReadAll(resp.Body)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if string(body) != "secure-ok" {
 		t.Fatalf("secure body = %q", body)
 	}
@@ -210,13 +209,13 @@ func TestHTTPProxyPlainAndConnectAuthAndAnonymous(t *testing.T) {
 	if err != nil {
 		t.Fatalf("anonymous plain proxy: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	anon.TLSClientConfig = dest.Client().Transport.(*http.Transport).TLSClientConfig.Clone()
 	resp, err = anonClient.Get(dest.URL + "/secure")
 	if err != nil {
 		t.Fatalf("anonymous CONNECT proxy: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	if len(gotAuth) != 1 || gotAuth[0] != "" || len(connectAuth) != 1 || connectAuth[0] != "" {
 		t.Fatalf("anonymous proxy sent auth: plain=%v connect=%v", gotAuth, connectAuth)
 	}
@@ -240,7 +239,7 @@ func handleConnect(t *testing.T, w http.ResponseWriter, r *http.Request) {
 	}
 	conn, buf, err := hj.Hijack()
 	if err != nil {
-		upstream.Close()
+		_ = upstream.Close()
 		return
 	}
 	_, _ = buf.WriteString("HTTP/1.1 200 Connection Established\r\n\r\n")
@@ -274,7 +273,7 @@ func TestHTTPProxyPercentEncodedCredentialsTransport(t *testing.T) {
 	if err != nil {
 		t.Fatalf("HTTP proxy with encoded credentials: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	want := "Basic " + base64.StdEncoding.EncodeToString([]byte("user:1:"+password))
 	mu.Lock()
 	defer mu.Unlock()
@@ -316,7 +315,7 @@ func TestTransportCloneKeepsSettings(t *testing.T) {
 			t.Fatalf("%s: default transport settings not cloned", raw)
 		}
 		if tr.TLSClientConfig != nil {
-			var _ *tls.Config = tr.TLSClientConfig
+			var _ = tr.TLSClientConfig
 			if tr.TLSClientConfig.InsecureSkipVerify {
 				t.Fatalf("%s: InsecureSkipVerify set", raw)
 			}

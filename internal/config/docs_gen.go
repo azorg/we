@@ -95,12 +95,15 @@ func generatedDocs() yconf.DocComments {
 		},
 		"github.com/azorg/we/internal/config.RedactionConfig": {
 			Fields: map[string][]string{
-				"Allowlist": {"Allowlist lists literal values that must never be masked."},
-				"Entities":  {"Entities limits auto-detected entity types (empty: all defaults)."},
-				"Markers":   {"Markers configures explicit inline masking markers."},
-				"Policy":    {"Policy selects how redaction candidates are handled: ask (default), mask or send."},
-				"Style":     {"Style selects replacement style: placeholder (default) or surrogate."},
-				"Tags":      {"Tags maps literal values to custom entity tags."},
+				"Allowlist":      {"Allowlist lists literal values that must never be masked."},
+				"Dictionaries":   {"Dictionaries maps dictionary names to word lists used by template", "dictionary rules; no word lists are built in."},
+				"Entities":       {"Entities limits auto-detected entity types (empty: all defaults)."},
+				"Libraries":      {"Libraries lists external redaction template library files (YAML primary,", "JSON reserved, TXT) merged over the embedded library."},
+				"Markers":        {"Markers configures explicit inline masking markers."},
+				"Policy":         {"Policy selects how redaction candidates are handled: ask (default), mask or send."},
+				"Style":          {"Style selects replacement style: surrogate (default) or placeholder", "(emergency fallback)."},
+				"SurrogateGuard": {"SurrogateGuard selects handling of surrogate-shaped values missing from", "the vault: auto (default), off, warn or reject."},
+				"Tags":           {"Tags maps literal values to custom entity tags."},
 			},
 		},
 		"github.com/azorg/we/internal/config.CompactionConfig": {
@@ -133,6 +136,7 @@ func generatedDocs() yconf.DocComments {
 				"Allow":        {"Allow adds tool names or glob patterns to the default selection."},
 				"DefaultTools": {"DefaultTools selects the tools enabled at startup using pi-compatible", "rules: plain names replace the built-in selection; +name and -name", "entries add or remove tools and cannot be mixed with plain names."},
 				"Deny":         {"Deny removes tool names or glob patterns from the default selection."},
+				"ExpandHome":   {"ExpandHome expands a leading ~ in file tool paths to the user's home", "directory (default true); false treats ~ as a literal workspace path."},
 			},
 		},
 		"github.com/azorg/we/internal/config.SessionsConfig": {
@@ -218,7 +222,7 @@ func generatedDocs() yconf.DocComments {
 			Fields: map[string][]string{
 				"ClearOnShrink":        {"ClearOnShrink clears empty terminal rows when content shrinks (default false)."},
 				"Hyperlinks":           {"Hyperlinks enables OSC 8 hyperlinks: auto, true or false."},
-				"ImageWidthCells":      {"ImageWidthCells is the preferred inline image width in terminal cells (default 60)."},
+				"ImageWidthCells":      {"ImageWidthCells is the maximum inline image width in terminal cells", "(0 uses the available transcript width; small images are not upscaled; default 0)."},
 				"Images":               {"Images selects the image protocol: auto, kitty, iterm2 or false."},
 				"ShowImages":           {"ShowImages shows images when the terminal supports them (default true)."},
 				"ShowTerminalProgress": {"ShowTerminalProgress shows OSC 9;4 terminal progress indicators (default false)."},

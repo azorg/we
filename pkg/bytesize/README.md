@@ -31,7 +31,7 @@ const Base = 1024
 ```
 
 <a name="Format"></a>
-## func [Format](<format.go#L40-L46>)
+## func [Format](<format.go#L40-L47>)
 
 Format formats a signed byte count with human-readable units. Negative
 counts keep a leading minus sign.

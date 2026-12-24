@@ -3,8 +3,8 @@
 #
 # REGULATION §5.1: at session start the agent reads AGENTS.md and gives a
 # brief summary of open work instead of starting edits. Summary contents:
-# TODO, tech debt, plans, open audits, unimplemented ADR; priority order —
-# §5.14b.
+# TODO, tech debt, plans, open audits, open bugs, unimplemented ADR;
+# priority order — §5.14b.
 #
 #   scripts/brief.sh [path]        # defaults to the current directory
 #
@@ -40,26 +40,17 @@ for tool in "$ROOT/tools/debt_check.py" "${AI_RND:-../ai-rnd}/tools/debt_check.p
 	fi
 done
 if [ -z "$debt_brief" ]; then
-for f in doc/ai/debt/TECH-DEBT.md doc/ai/debt/TECH-DEBT.txt doc/ai/debt/*.md; do
+for f in doc/ai/debt/[0-9][0-9][0-9][0-9].*.md; do
 	[ -f "$f" ] || continue
-	ids=$(grep -oE 'TD-[0-9]+' "$f" 2>/dev/null | sort -u | tr '\n' ' ')
-	for id in $ids; do
-		# registry entry is a paragraph starting with the ID (up to a blank
-		# line); status at the end
-		line=$(awk -v id="$id" '
-			index($0, id ".") == 1 { p = 1 }
-			p { print; if ($0 ~ /^[[:space:]]*$/) exit }
-			' "$f" 2>/dev/null || true)
-		# no entry (mention/transfer) — not open debt
-		[ -z "$line" ] && continue
-		if printf '%s' "$line" | grep -qiE \
-			'закрыт|принят|передан|отмен|решён|решен'; then
-			:
-		else
-			debt=$((debt + 1)); debt_ids="$debt_ids$id "
-		fi
-	done
-	break
+	case "$(basename "$f")" in 0000.*) continue ;; esac
+	id=$(grep -m1 -oE 'TD-[0-9]{3,}' "$f" 2>/dev/null | head -1 || true)
+	[ -n "$id" ] || continue
+	st=$(grep -m1 -E '^- Статус:' "$f" 2>/dev/null \
+		| sed 's/^- Статус:[[:space:]]*//' || true)
+	if printf '%s' "$st" | grep -qE \
+		'^(ОТКРЫТ|В РАБОТЕ|ЗАБЛОКИРОВАН)([[:space:]]|$)'; then
+		debt=$((debt + 1)); debt_ids="$debt_ids$id "
+	fi
 done
 fi
 
@@ -86,9 +77,30 @@ audits=0
 for f in doc/ai/audit/*.md doc/ai/audit/*.txt; do
 	[ -f "$f" ] || continue
 	case "$(basename "$f")" in README*) continue ;; esac
-	if grep -qiE 'Статус[:|][^|]*\b(ОТКРЫТ|В РАБОТЕ|НЕ ЗАКРЫТ)' "$f" 2>/dev/null; then
+	if grep -qiE '^[|* -]*Статус[ *]*[:|][ *]*(ОТКРЫТ|В РАБОТЕ|НЕ ЗАКРЫТ)' "$f" 2>/dev/null; then
 		audits=$((audits + 1))
 	fi
+done
+
+bugs=0; bugs_ids=""
+for f in doc/ai/bugs/*.md doc/ai/bugs/*.txt; do
+	[ -f "$f" ] || continue
+	case "$(basename "$f")" in README*) continue ;; esac
+	# Only an explicit status field can close a report. Ignore narrative text.
+	st=''
+	rows=0
+	while IFS= read -r line; do
+		((++rows <= 20)) || break
+		[[ $line == '## '* ]] && break
+		if [[ $line =~ ^[\|*\ -]*Статус[\ *]*[:\|][\ *]*([^\|]*) ]]; then
+			st=${BASH_REMATCH[1]}
+			break
+		fi
+	done < "$f"
+	case "$st" in
+		ИСПРАВЛЕН*|ЗАКРЫТ*|РЕШЕН*|РЕШЁН*|ОТМЕН*|ПРИНЯТ*|НЕ\ ВОСПРОИЗВЕДЁН*|НЕ\ ВОСПРОИЗВЕДЕН*) continue ;;
+	esac
+	bugs=$((bugs + 1)); bugs_ids="$bugs_ids$(basename "$f" | grep -oE '^[0-9]+' || true) "
 done
 
 adr=0; adr_ids=""
@@ -102,7 +114,7 @@ for f in doc/ai/adr/*.md; do
 done
 
 debt=${debt:-0}
-[ -n "$debt_ids" ] && debt_ids=$(printf '%s' "$debt_ids" | xargs || true)
+[ -n "$debt_ids" ] && debt_ids=$(printf '%s' "$debt_ids" | xargs -r -d '\n' || true)
 # The external debt tool prints Russian YES/NO labels; display English.
 debt_flag_disp=""
 case "$debt_flag" in
@@ -112,12 +124,12 @@ case "$debt_flag" in
 	*) debt_flag_disp="$debt_flag" ;;
 esac
 echo "[BRIEF] TODO: $todo${todo_top:+ (${todo_top% })} | debt: $debt${debt_ids:+ [$debt_ids]}${debt_flag_disp:+ | red flag: $debt_flag_disp}"
-echo "Plans: $plans${plans_ids:+ [${plans_ids% }]}${drafts:+ +${drafts} draft} | audits: $audits | ADR: $adr${adr_ids:+ [${adr_ids% }]}"
+echo "Plans: $plans${plans_ids:+ [${plans_ids% }]}${drafts:+ +${drafts} draft} | audits: $audits | bugs: $bugs${bugs_ids:+ [${bugs_ids% }]} | ADR: $adr${adr_ids:+ [${adr_ids% }]}"
 if [ "$todo" -gt 6 ]; then
 	echo "Warning: more than 6 open items — §5.14a (the list became storage)"
 fi
 if [ "$debt_flag" = "ДА" ]; then
 	echo "DEBT RED FLAG: do not take new features until the owner decides (§5.7.5)."
 fi
-echo "Order: class I (no decisions) -> II (§5.14b): TODO, debt, audit, plans, leftovers."
+echo "Order: class I (no decisions) -> II (§5.14b): TODO, bugs, debt, audit, plans, leftovers."
 # EOF: "brief.sh"

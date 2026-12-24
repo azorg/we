@@ -1,0 +1,220 @@
+-- File: "main_test.lua"
+
+-- In-memory host stubs for the todo extension tests. Each test runs in a
+-- fresh Lua VM, so creating stubs per test keeps state isolated.
+
+---todo_stub installs in-memory storage and a widget recorder.
+---@return table Stub state with store, widgets and session helpers.
+local function todo_stub()
+  local state = {store = {}, widgets = {}}
+
+  ---storage_get returns a stored value by key.
+  ---@param key string Storage key.
+  ---@return unknown Stored value or nil.
+  local function storage_get(key)
+    return state.store[key]
+  end
+
+  ---storage_set stores a value by key.
+  ---@param key string Storage key.
+  ---@param value unknown Value to store.
+  local function storage_set(key, value)
+    state.store[key] = value
+  end
+
+  ---set_widget records a widget update.
+  ---@param position string Widget position.
+  ---@param text string Widget text.
+  local function set_widget(position, text)
+    state.widgets[#state.widgets + 1] = {position = position, text = text}
+  end
+
+  we.storage = {get = storage_get, set = storage_set}
+  we.ui = {setWidget = set_widget}
+  return state
+end
+
+---Test_Register_Commands verifies the tool, command and hook registration.
+function Test_Register_Commands()
+  local spec = register()
+  assert(#spec.tools == 1, "expected one tool")
+  assert(spec.tools[1].name == "todo_write", "tool name: " .. tostring(spec.tools[1].name))
+  assert(spec.tools[1].schema.type == "object", "schema type")
+  assert(spec.tools[1].schema.required[1] == "todos", "schema must require todos")
+  assert(spec.tools[1].schema.properties.todos.type == "array", "todos property type")
+  assert(#spec.commands == 1, "expected one command")
+  assert(spec.commands[1].name == "todo", "command name: " .. tostring(spec.commands[1].name))
+  assert(table.concat(spec.hooks, ",") == "session_start,session_info_changed,session_shutdown", "hooks mismatch")
+end
+
+---Test_Todo_WriteAndList checks todo_write, /todo list and the widget.
+function Test_Todo_WriteAndList()
+  local state = todo_stub()
+  event("session_start", {session_id = "s1"})
+  local out = invoke("todo_write", {
+    todos = {
+      {text = "Write tests", done = false},
+      {text = "Run gates", done = true},
+    },
+  })
+  assert(out == "[ ] 1. Write tests\n[x] 2. Run gates", "tool output: " .. tostring(out))
+  assert(state.store["todos:s1"][2].done == true, "item not stored")
+  local list = invoke("command:todo", {args = {"list"}})
+  assert(list == out, "command list: " .. tostring(list))
+  local widget = state.widgets[#state.widgets]
+  assert(widget.position == "below", "widget position: " .. tostring(widget.position))
+  assert(string.find(widget.text, "Todo 1/2 done", 1, true), "widget text: " .. tostring(widget.text))
+end
+
+---Test_Todo_CommandEdits checks add/done/undone/rm/clear edits.
+function Test_Todo_CommandEdits()
+  local state = todo_stub()
+  event("session_start", {session_id = "s2"})
+  invoke("command:todo", {args = {"add", "First", "task"}})
+  invoke("command:todo", {args = {"add", "Second"}})
+  local out = invoke("command:todo", {args = {"done", "1"}})
+  assert(out == "[x] 1. First task\n[ ] 2. Second", "done output: " .. tostring(out))
+  out = invoke("command:todo", {args = {"undone", "1"}})
+  assert(out == "[ ] 1. First task\n[ ] 2. Second", "undone output: " .. tostring(out))
+  out = invoke("command:todo", {args = {"rm", "2"}})
+  assert(out == "[ ] 1. First task", "rm output: " .. tostring(out))
+  out = invoke("command:todo", {args = {"clear"}})
+  assert(out == "Cleared todos.", "clear output: " .. tostring(out))
+  assert(#state.store["todos:s2"] == 0, "clear must store empty list")
+  assert(invoke("command:todo", {args = {}}) == "No todos.", "empty list output")
+  assert(state.widgets[#state.widgets].text == "", "clear must empty widget")
+end
+
+---Test_Todo_SessionIsolation checks per-session storage keys and defaults.
+function Test_Todo_SessionIsolation()
+  todo_stub()
+  event("session_start", {session_id = "a"})
+  invoke("todo_write", {todos = {{text = "Only A"}}})
+  event("session_start", {session_id = "b"})
+  assert(invoke("command:todo", {args = {}}) == "No todos.", "session b sees session a todos")
+  invoke("todo_write", {todos = {{text = "Only B"}}})
+  event("session_start", {session_id = "a"})
+  assert(invoke("command:todo", {args = {}}) == "[ ] 1. Only A", "session a lost todos")
+  event("session_shutdown", {})
+  event("session_start", {})
+  assert(invoke("command:todo", {args = {"add", "Default"}}) == "[ ] 1. Default",
+    "default session add failed")
+end
+
+---Test_Todo_SessionInfoChanged checks that session switches announced by
+---session_info_changed load the todo list of the new session.
+function Test_Todo_SessionInfoChanged()
+  local state = todo_stub()
+  event("session_start", {session_id = "a"})
+  invoke("todo_write", {todos = {{text = "A"}}})
+  event("session_info_changed", {session_id = "b"})
+  assert(invoke("command:todo", {args = {}}) == "No todos.", "session b inherited session a todos")
+  assert(state.widgets[#state.widgets].text == "", "widget not cleared on session switch")
+  invoke("command:todo", {args = {"add", "B"}})
+  event("session_info_changed", {session_id = "a"})
+  assert(invoke("command:todo", {args = {}}) == "[ ] 1. A", "session a lost todos")
+  assert(string.find(state.widgets[#state.widgets].text, "A", 1, true), "widget not refreshed on switch back")
+end
+
+---Test_Todo_ValidationErrors checks fail-closed validation of tool and command input.
+function Test_Todo_ValidationErrors()
+  local state = todo_stub()
+  event("session_start", {session_id = "v"})
+  invoke("todo_write", {todos = {{text = "Keep"}}})
+  local function expect_error(fn, want)
+    local ok, err = pcall(fn)
+    assert(not ok, "expected error containing: " .. want)
+    assert(string.find(tostring(err), want, 1, true),
+      "error " .. tostring(err) .. " does not contain " .. want)
+  end
+  expect_error(function()
+    invoke("todo_write", {todos = "bad"})
+  end, "todos must be an array")
+  expect_error(function()
+    invoke("todo_write", {todos = {foo = "bar"}})
+  end, "todos must be an array")
+  expect_error(function()
+    invoke("todo_write", {todos = {{text = "   "}}})
+  end, "text is required")
+  expect_error(function()
+    invoke("todo_write", {todos = {{text = "x", done = "yes"}}})
+  end, "done must be a boolean")
+  expect_error(function()
+    invoke("command:todo", {args = {"done", "9"}})
+  end, "needs an item number")
+  expect_error(function()
+    invoke("command:todo", {args = {"frobnicate"}})
+  end, "unknown action")
+  expect_error(function()
+    invoke("command:todo", {args = {"add"}})
+  end, "/todo add <text>")
+  expect_error(function()
+    invoke("todo_write", {todos = {{text = string.rep("x", 201)}}})
+  end, "text exceeds 200 characters")
+  expect_error(function()
+    invoke("command:todo", {args = {"add", string.rep("y", 201)}})
+  end, "text exceeds 200 characters")
+  local many = {}
+  for i = 1, 51 do
+    many[i] = {text = "t" .. i}
+  end
+  expect_error(function()
+    invoke("todo_write", {todos = many})
+  end, "at most 50 todos")
+  assert(state.store["todos:v"][1].text == "Keep", "failed write clobbered the list")
+end
+
+---Test_Todo_WidgetLimit checks the widget summary, item cap and truncation.
+function Test_Todo_WidgetLimit()
+  local state = todo_stub()
+  event("session_start", {session_id = "w"})
+  local todos = {}
+  for i = 1, 6 do
+    todos[i] = {text = string.rep("a", 100), done = i <= 2}
+  end
+  invoke("todo_write", {todos = todos})
+  local text = state.widgets[#state.widgets].text
+  local lines = 0
+  for line in string.gmatch(text, "[^\n]+") do
+    lines = lines + 1
+    assert(#line <= 80, "widget line too long: " .. #line)
+  end
+  assert(lines == 6, "widget line count: " .. lines .. " text: " .. text)
+  assert(string.find(text, "Todo 2/6 done", 1, true), "widget header: " .. text)
+  assert(string.find(text, "... +2 more", 1, true), "overflow marker: " .. text)
+end
+
+---Test_Todo_NoUI checks that tool and command work without a TUI host.
+function Test_Todo_NoUI()
+  todo_stub()
+  we.ui = nil
+  event("session_start", {session_id = "n"})
+  local out = invoke("todo_write", {todos = {{text = "Works without UI"}}})
+  assert(out == "[ ] 1. Works without UI", "output: " .. tostring(out))
+  assert(invoke("command:todo", {args = {"clear"}}) == "Cleared todos.", "clear without UI")
+end
+
+---Test_Todo_StorageError checks that storage failures surface to the caller.
+function Test_Todo_StorageError()
+  todo_stub()
+  we.storage = {
+    get = function()
+      return nil
+    end,
+    set = function()
+      error("disk full")
+    end,
+  }
+  event("session_start", {session_id = "e"})
+  local ok, err = pcall(invoke, "todo_write", {todos = {{text = "x"}}})
+  assert(not ok, "expected storage error")
+  assert(string.find(tostring(err), "storage.set failed", 1, true), "error: " .. tostring(err))
+end
+
+---Test_Todo_UnknownInvocation checks the fallback result for unknown names.
+function Test_Todo_UnknownInvocation()
+  local out = invoke("nope", {})
+  assert(string.find(out, "unknown invocation", 1, true), "unexpected result: " .. tostring(out))
+end
+
+-- EOF: "main_test.lua"

@@ -37,8 +37,35 @@ type Style struct {
 	// Hyperlinks enables OSC 8 clickable links when colors are enabled.
 	Hyperlinks bool
 
+	// LinkMetadata emits OSC 8 markers for HTTP(S) links, including bare URLs,
+	// even in plain style. The caller must strip markers before plain output.
+	LinkMetadata bool
+
 	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
+
+	// Image renders a markdown image line `![alt](src)` that occupies the whole
+	// line (trimmed). It returns the output lines to emit verbatim (no
+	// styling, wrapping or prefixes); ok=false keeps the default text
+	// rendering as a link. Inline images inside a paragraph always render as
+	// links.
+	Image func(alt, src string) (lines []string, ok bool)
+
+	// Mermaid selects the fenced ```mermaid rendering mode: "off", "final" or
+	// "streaming" (empty means "streaming", the pi default). off keeps the
+	// text fallback, final renders closed blocks in completed text, and
+	// streaming also renders partial blocks while text is streaming.
+	Mermaid string
+
+	// MermaidStreaming marks the rendered text as still streaming, so the
+	// "final" mode keeps the fallback until the message completes and
+	// "streaming" mode tolerates incomplete diagrams with warnings.
+	MermaidStreaming bool
+
+	// Width limits tables, LaTeX math and Mermaid diagrams in display
+	// cells. Tables wrap inside cells; oversized math and diagrams fall
+	// back to source. Zero means unbounded rendering.
+	Width int
 
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.
 	Plus  string

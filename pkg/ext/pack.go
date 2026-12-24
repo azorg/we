@@ -20,8 +20,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-
-	yaml "github.com/goccy/go-yaml"
 )
 
 // PackMeta describes the review hash and signature of a .we-pack.
@@ -116,6 +114,7 @@ func loadTrustedKeys(dir string) ([]ed25519.PublicKey, error) {
 		if !strings.HasSuffix(name, ".pub") && !strings.HasSuffix(name, ".pem") {
 			continue
 		}
+		// #nosec G304 -- pack reads extension files under the validated extension root
 		data, err := os.ReadFile(filepath.Join(dir, e.Name()))
 		if err != nil {
 			return nil, err
@@ -142,6 +141,7 @@ func packInternal(dir, outPath, signKeyPath string) (string, Manifest, error) {
 	}
 	var priv ed25519.PrivateKey
 	if strings.TrimSpace(signKeyPath) != "" {
+		// #nosec G304 -- explicit signing key path from the CLI option
 		data, err := os.ReadFile(signKeyPath)
 		if err != nil {
 			return "", Manifest{}, fmt.Errorf("ext: read signing key: %w", err)
@@ -180,14 +180,16 @@ func packInternal(dir, outPath, signKeyPath string) (string, Manifest, error) {
 		return "", Manifest{}, err
 	}
 	sort.Strings(files)
+	// #nosec G301 -- extension pack/install creates destination directories (0755)
 	if err := os.MkdirAll(filepath.Dir(outPath), extensionDirPerm); err != nil {
 		return "", Manifest{}, err
 	}
-	tmp := outPath + ".tmp"
-	f, err := os.Create(tmp)
+	// #nosec G304 -- pack creates a temporary output file in the target directory
+	f, err := os.CreateTemp(filepath.Dir(outPath), ".we-pack-*.tmp")
 	if err != nil {
 		return "", Manifest{}, err
 	}
+	tmp := f.Name()
 	gz := gzip.NewWriter(f)
 	tw := tar.NewWriter(gz)
 	cleanupErr := func(err error) (string, Manifest, error) {
@@ -208,6 +210,7 @@ func packInternal(dir, outPath, signKeyPath string) (string, Manifest, error) {
 	}
 	for _, rel := range files {
 		path := filepath.Join(dir, filepath.FromSlash(rel))
+		// #nosec G304 -- pack reads extension files under the validated extension root
 		data, err := os.ReadFile(path)
 		if err != nil {
 			return cleanupErr(err)
@@ -275,16 +278,17 @@ func PackSigned(dir, outPath, keyPath string) (string, Manifest, error) {
 }
 
 func readPackEntries(packPath string) (map[string][]byte, map[string]int64, error) {
+	// #nosec G304 -- pack path from an explicit CLI argument
 	f, err := os.Open(packPath)
 	if err != nil {
 		return nil, nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	gz, err := gzip.NewReader(f)
 	if err != nil {
 		return nil, nil, fmt.Errorf("ext: invalid pack: %w", err)
 	}
-	defer gz.Close()
+	defer func() { _ = gz.Close() }()
 	tr := tar.NewReader(gz)
 	entries := map[string][]byte{}
 	modes := map[string]int64{}
@@ -303,7 +307,7 @@ func readPackEntries(packPath string) (map[string][]byte, map[string]int64, erro
 		if hdr.Typeflag == tar.TypeDir {
 			continue
 		}
-		if hdr.Typeflag != tar.TypeReg && hdr.Typeflag != tar.TypeRegA {
+		if hdr.Typeflag != tar.TypeReg && hdr.Typeflag != 0 {
 			return nil, nil, fmt.Errorf("ext: unsupported entry type in pack: %s", hdr.Name)
 		}
 		limit := int64(DefaultMaxPackEntryBytes)
@@ -400,23 +404,14 @@ func verifyPackEntries(entries map[string][]byte, trustedKeysDir string) (Manife
 			}
 		}
 	}
-	var m Manifest
-	rawManifest, ok := entries["manifest.yaml"]
-	if !ok {
-		rawManifest, ok = entries["manifest.yml"]
-	}
-	if !ok {
-		rawManifest, ok = entries["manifest.json"]
-	}
+	name := findExistingName(entries)
+	rawManifest, ok := entries[name]
 	if !ok {
 		return Manifest{}, PackMeta{}, errors.New("ext: pack missing manifest.yaml/json")
 	}
-	if strings.HasSuffix(strings.ToLower(findExistingName(entries)), ".json") {
-		if err := json.Unmarshal(rawManifest, &m); err != nil {
-			return Manifest{}, PackMeta{}, fmt.Errorf("ext: decode manifest: %w", err)
-		}
-	} else if err := yaml.Unmarshal(rawManifest, &m); err != nil {
-		return Manifest{}, PackMeta{}, fmt.Errorf("ext: decode manifest: %w", err)
+	m, err := decodeManifest(name, rawManifest)
+	if err != nil {
+		return Manifest{}, PackMeta{}, err
 	}
 	if ds := Validate(m); len(ds) > 0 {
 		return Manifest{}, PackMeta{}, fmt.Errorf("ext: invalid packed manifest: %s", ds[0].Message)
@@ -425,7 +420,7 @@ func verifyPackEntries(entries map[string][]byte, trustedKeysDir string) (Manife
 }
 
 func findExistingName(entries map[string][]byte) string {
-	for _, n := range []string{"manifest.json", "manifest.yaml", "manifest.yml"} {
+	for _, n := range []string{ManifestFileName, manifestAltYAMLFile, manifestJSONFile} {
 		if _, ok := entries[n]; ok {
 			return n
 		}
@@ -463,6 +458,7 @@ func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, M
 	if err != nil {
 		return Info{}, Manifest{}, PackMeta{}, err
 	}
+	// #nosec G301 -- extension pack/install creates destination directories (0755)
 	if err := os.MkdirAll(destRoot, extensionDirPerm); err != nil {
 		return Info{}, Manifest{}, PackMeta{}, err
 	}
@@ -470,7 +466,7 @@ func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, M
 	if err != nil {
 		return Info{}, Manifest{}, PackMeta{}, err
 	}
-	defer os.RemoveAll(tmpDir)
+	defer func() { _ = os.RemoveAll(tmpDir) }()
 	for name, data := range entries {
 		if name == "MANIFEST.sha256" || name == "MANIFEST.sig" {
 			continue
@@ -479,9 +475,11 @@ func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, M
 			return Info{}, Manifest{}, PackMeta{}, err
 		}
 		dest := filepath.Join(tmpDir, filepath.FromSlash(name))
+		// #nosec G301 -- extension pack/install creates destination directories (0755)
 		if err := os.MkdirAll(filepath.Dir(dest), extensionDirPerm); err != nil {
 			return Info{}, Manifest{}, PackMeta{}, err
 		}
+		// #nosec G115 -- tar header mode is masked to 0777 in the modes map
 		mode := os.FileMode(modes[name])
 		if mode == 0 {
 			mode = extensionFilePerm
@@ -507,7 +505,6 @@ func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, M
 	if err := os.Rename(tmpDir, final); err != nil {
 		return Info{}, Manifest{}, PackMeta{}, err
 	}
-	tmpDir = ""
 	return Info{Name: m.Name, Version: m.Version, Runtime: m.Runtime, Path: final, Valid: true, Entry: m.Entry}, m, meta, nil
 }
 

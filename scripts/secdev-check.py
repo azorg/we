@@ -7,11 +7,17 @@ Checks presence and completeness of normative artifacts:
   * doc/SPEC/SPEC-F-security.md - assets, threat model, classes C-01..C-12,
     Go profile, internal audit of errors, SSDF/ASVS references;
   * doc/SPEC/SPEC-J-external-norms.md - section 4a SSDF/ASVS, 4b classes;
+  * doc/SPEC/SPEC-R-tools.md - AI tool registry section 8;
   * doc/SPEC/SPEC-U-normative-refs.md - normative references;
-  * checklists/secure-development.md - class and audit checklist;
+  * checklists/secure-development.md - class, audit and zero-trust
+    checklist;
+  * checklists/agent-development.md - AI code, registry, review and
+    negative checks;
   * templates/bug.md - "0. Classification" block;
-  * doc/SPEC/SPEC.md - REQ-SEC-001..004;
-  * .agents/skills/safe-go and security-audit;
+  * templates/AGENT-REVIEW.md - independent review record fields;
+  * doc/SPEC/SPEC.md - REQ-SEC-001..004, REQ-SEC-058;
+  * doc/CODING-STANDARD.md, AGENTS.md - zero-trust and AI review rules;
+  * .agents/skills/safe-go and security-audit - zero-trust frame;
   * internal audit report doc/ai/audit/*internal-audit*.md when bugs or
     findings exist.
 
@@ -51,30 +57,54 @@ def main(argv=None):
 
     require_tokens("doc/SPEC/SPEC-F-security.md", (
         "Активы", "Модель угроз", "C-01", "C-12", "Go-профиль",
-        "Внутренний аудит", "SSDF", "ASVS",
+        "Внутренний аудит", "SSDF", "ASVS", "Zero-trust",
+        "REQ-SEC-058", "недоверенный вход", "точке использования",
+        "перепровер",
     ))
     require_tokens("doc/SPEC/SPEC-J-external-norms.md", (
         "4a.", "SSDF", "ASVS", "4b.", "C-01", "NOT_APPLICABLE",
+        "Zero-trust",
     ))
     require_tokens("doc/SPEC/SPEC-U-normative-refs.md", (
         "ISO 9001", "ГОСТ Р 56939", "NIST SSDF", "OWASP ASVS", "CWE",
     ))
     require_tokens("checklists/secure-development.md", (
         "Внутренний аудит", "Повторяющийся класс", "C-01", "C-12",
-        "Go-профиль", "RG-01", "RG-02",
+        "Go-профиль", "RG-01", "RG-02", "Zero-trust", "недоверенный",
+        "точке использования", "abuse",
     ))
     require_tokens("templates/bug.md", (
         "Классификация ошибки", "Класс/CWE",
         "Мера предотвращения класса", "Повтор класса?",
     ))
+    require_tokens("templates/AGENT-REVIEW.md", (
+        "Модель/версия", "Независимое ревью", "снимок", "PASS",
+    ))
+    require_tokens("checklists/agent-development.md", (
+        "Угрозы и границы", "ИИ-код", "AGENT-REVIEW", "Zero-trust",
+        "самоподписания",
+    ))
+    require_tokens("doc/SPEC/SPEC-R-tools.md", (
+        "Инструментальный реестр ИИ", "R-AI-01", "AGENT-REVIEW",
+        "не раскрывается", "поставку",
+    ))
     require_tokens("doc/SPEC/SPEC.md", (
         "REQ-SEC-001", "REQ-SEC-002", "REQ-SEC-003", "REQ-SEC-004",
+        "REQ-SEC-058",
+    ))
+    require_tokens("doc/CODING-STANDARD.md", (
+        "Zero-trust", "14.7", "AGENT-REVIEW",
+    ))
+    require_tokens("AGENTS.md", (
+        "Zero-trust", "AGENT-REVIEW", "ИИ-код",
     ))
     require_tokens(".agents/skills/safe-go/SKILL.md", (
-        "C-01", "C-12", "Go", "safe_go_scan",
+        "C-01", "C-12", "Go", "safe_go_scan", "Zero-trust",
+        "point of use", "abuse", "REQ-SEC-058",
     ))
     require_tokens(".agents/skills/security-audit/SKILL.md", (
-        "C-01", "C-12", "RG-01", "RG-02",
+        "C-01", "C-12", "RG-01", "RG-02", "Zero-trust",
+        "point of use", "abuse", "REQ-SEC-058",
     ))
 
     # Internal audit of all errors: report required when bugs/findings exist.

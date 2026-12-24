@@ -13,8 +13,8 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/pkg/i18n"
+	"github.com/azorg/we/pkg/redact"
 )
 
 func TestToolEntriesCollapseExpandAndFlush(t *testing.T) {
@@ -45,7 +45,7 @@ func TestThinkingCollapseAndHide(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	s := &session{
 		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
@@ -189,7 +189,7 @@ func TestChatGroupsUseThemeMessageStyles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	s := &session{
 		out: f, rawMode: true, colors: true, mode: core.PermissionChat, modelRef: "m",
 		themeName: "structured", theme: th, redaction: redact.NewDefault(),
@@ -266,7 +266,7 @@ func TestDifferentialRenderDEC2026(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	s := &session{
 		out: f, rawMode: true, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
@@ -351,7 +351,7 @@ func TestRetryAndPendingZoneRender(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	s := &session{
 		out: f, busy: true, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
@@ -374,7 +374,7 @@ func TestCursorRowWithPendingZoneAndWidgetAbove(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	theme, _ := LookupTheme("dark")
 	host := NewUIHost()
 	host.SetWidget("above", "widget above")

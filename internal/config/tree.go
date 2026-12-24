@@ -141,9 +141,11 @@ func BuildMenuTree() *menu.Tree {
 	addOption("config:redaction", "allowlist", "Allowlist", "literal values never masked", menu.ValueList, true, false, false)
 	addOption("config:redaction", "tags", "Tags", "literal:TAG mapping", menu.ValueMap, true, false, false)
 	addOption("config:redaction", "style", "Style", "replacement style: placeholder or surrogate", menu.ValueEnum, true, false, false)
+	addOption("config:redaction", "surrogate-guard", "Surrogate guard", "synthetic surrogate guard: auto, off, warn or reject", menu.ValueEnum, true, false, false)
 	addSection("config:redaction", "markers", "Inline markers", "explicit inline masking markers", true, false)
 	addOption("config:redaction.markers", "enabled", "Markers enabled", "enable inline masking markers", menu.ValueBool, true, false, false)
 	addOption("config:redaction.markers", "prefix", "Marker prefix", "opening marker sequence", menu.ValueString, true, false, false)
+	addOption("config:redaction.markers", "as-is-prefix", "Exemption marker prefix", "opening exemption marker sequence", menu.ValueString, true, false, false)
 	addOption("config:redaction.markers", "close", "Marker close", "closing marker sequence", menu.ValueString, true, false, false)
 	addOption("config:redaction.markers", "escape", "Marker escape", "escape sequence for literal markers", menu.ValueString, true, false, false)
 
@@ -191,6 +193,7 @@ func BuildMenuTree() *menu.Tree {
 	addOption("config:tools", "defaultTools", "Default tools", "pi-compatible default tool selection (plain names or +name/-name)", menu.ValueList, false, true, false)
 	addOption("config:tools", "allow", "Allow tools", "tool names/patterns added to the default selection", menu.ValueList, false, true, false)
 	addOption("config:tools", "deny", "Deny tools", "tool names/patterns removed from the default selection", menu.ValueList, false, true, false)
+	addOption("config:tools", "expandHome", "Expand home paths", "expand leading ~ in file tool paths to the home directory", menu.ValueBool, false, true, false)
 
 	addSection(BranchConfig, "sessions", "Sessions", "session storage and compaction aliases", false, true)
 	addOption("config:sessions", "dir", "Session directory", "session storage directory (alias of session-dir)", menu.ValueString, false, true, false)
@@ -251,7 +254,7 @@ func BuildMenuTree() *menu.Tree {
 
 	addSection(BranchConfig, "terminal", "Terminal", "terminal rendering and capability settings", false, true)
 	addOption("config:terminal", "showImages", "Show images", "show images when terminal supports them", menu.ValueBool, false, true, false)
-	addOption("config:terminal", "imageWidthCells", "Image width", "preferred inline image width in cells", menu.ValueInt, false, true, false)
+	addOption("config:terminal", "imageWidthCells", "Image width", "max inline image width in cells (0 = available width)", menu.ValueInt, false, true, false)
 	addOption("config:terminal", "clearOnShrink", "Clear on shrink", "clear empty rows when content shrinks", menu.ValueBool, false, true, false)
 	addOption("config:terminal", "showTerminalProgress", "Terminal progress", "show OSC 9;4 terminal progress indicators", menu.ValueBool, false, true, false)
 	addOption("config:terminal", "hyperlinks", "Hyperlinks", "OSC 8 hyperlinks: auto, true or false", menu.ValueEnum, false, true, false)
@@ -427,6 +430,7 @@ func BuildRedactionMenuTree(dir, workspace string) *menu.Tree {
 		{"policy", "Policy", "show the effective redaction policy"},
 		{"reset", "Reset", "reset the workspace redaction policy"},
 		{"preview", "Preview", "mask text for the provider without sending it"},
+		{"templates", "Templates", "print the embedded template library (YAML)"},
 	} {
 		must(tr.Add(BranchRedaction, menu.Node{
 			ID: op.id, Kind: menu.KindOperation, Title: op.title, Description: op.desc, Live: true,

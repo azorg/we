@@ -1,0 +1,115 @@
+---
+id: extensions-guide
+title: Расширения: типы, манифест, установка и примеры
+summary: prompt, skill, MCP, Go, Lua, Python; манифест, права, упаковка, команды
+tags: [расширения, манифест, skill, prompt, Lua, Go, Python, we-pack]
+---
+
+# Расширения: типы, манифест, установка и примеры
+
+## Типы и рантаймы
+
+| Рантайм | Что это |
+|---|---|
+| `prompt` | шаблон промпта/команды (Markdown) |
+| `skill` | навык `SKILL.md` (инструкция + front matter) |
+| `mcp` | внешний MCP-сервер через манифест (`entry`) |
+| `lua` | скрипт на Lua (API `we`, `on`, `register*`) |
+| `go` | внешний процесс Go, JSON-RPC мост к хосту |
+| `python` | внешний процесс Python, JSON-RPC мост к хосту |
+
+Права расширений — явные, по умолчанию запрещены: `permissions.fs`,
+`net`, `exec`, `secrets`, `model`, `tools`, `providers`, `auth`, `db`,
+`listen`, `log`, `limits` и др.
+
+## Манифест
+
+```yaml
+name: hello
+version: 0.1.0
+api_version: "1"
+runtime: lua
+entry: main.lua
+description: {ru: "Пример", en: "Example"}
+permissions:
+  log: true
+config:
+  volume:
+    type: integer
+    default: 100
+provides:
+  tools: [hello]
+```
+
+Поля и их назначение — тема `reference-tools` и полное руководство
+`extensions`.
+
+## Команды управления
+
+```bash
+we ext new --runtime lua --dir . hello
+we ext lint ./hello
+we ext test ./hello
+we ext pack ./hello
+```
+
+Просмотрите сведения командой `we ext install ./hello-0.1.0.we-pack`.
+Она не устанавливает пакет и возвращает код 2. Если всё в порядке:
+
+```bash
+we ext install --yes ./hello-0.1.0.we-pack
+we ext list
+we ext enable hello
+we ext disable hello
+we ext uninstall hello --yes
+```
+
+- Упаковка/обмен: `.we-pack` (архив + манифест + SHA-256).
+- В TUI: `/ext list|enable|disable|uninstall|config|new|lint|test|pack|...`.
+- Установленные расширения: `~/.we/ext`, пакеты — `we pack export|import`.
+
+## Короткие примеры
+
+**Prompt-шаблон** (`prompts/review.md`):
+
+```markdown
+---
+name: review
+description: Code review checklist
+---
+Review the diff for bugs, security and missing tests.
+```
+
+**Skill** (`skills/review/SKILL.md`):
+
+```markdown
+---
+name: review
+description: Review changes for bugs
+---
+Read the diff, check edge cases and report findings with file:line.
+```
+
+**Lua-расширение**:
+
+```lua
+registerTool{
+  name = "echo",
+  description = "Echo text",
+  schema = {type = "object", properties = {text = {type = "string"}}},
+  handler = function(args) return args.text end,
+}
+on("agent_settled", function(ev) we.log("done") end)
+```
+
+**Go/Python**: внешний процесс, обменивается с хостом JSON-RPC строками
+(методы `config.get`, `net.request`, `model.complete`, `ui.notify` и др.);
+протокол описан в полном руководстве `extensions`, поля — в `reference-api`.
+
+## Безопасность и отладка
+
+- `we ext lint` проверяет манифест, права и точки входа.
+- Логи расширений — `~/.we/logs/ext/<имя>.log` с маскированием.
+- Ошибки прав/таймауты возвращаются структурированно, не роняя ядро.
+- Подробности: полное руководство `extensions` (способы расширения,
+  Capability API, Lua API, MCP, Go/Python, упаковка, рецепты).

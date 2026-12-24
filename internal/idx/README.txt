@@ -205,6 +205,10 @@ type Response struct {
 func Run(root, action, query string, limit int) (Response, error)
     Run executes one index query against a fresh index.
 
+func RunContext(ctx context.Context, root, action, query string, limit int) (Response, error)
+    RunContext executes a query with cancellable index refresh and reference
+    scan.
+
 func (r Response) Text() string
     Text formats a response for CLI/tool/MCP output.
 

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -16,8 +17,8 @@ import (
 	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/redact"
 )
 
 type runner struct{}
@@ -56,14 +57,6 @@ func finalizationCauseText(cause string, causeErr error) string {
 		return "The final summary request failed: provider error."
 	}
 	return ""
-}
-
-func stepLimitFallbackResult(re *redact.Engine, maxSteps int, messages []llm.Message, usage Usage) Result {
-	text := stepLimitFallbackText(maxSteps)
-	messages = append(messages, maskMessage(re, llm.Message{
-		Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
-	}))
-	return Result{Text: text, Messages: messages, Usage: usage}
 }
 
 // validateAttachments checks image attachments and model input capabilities.
@@ -107,6 +100,11 @@ func validateAttachments(opts Options) error {
 // PreviewRequest builds the first provider request for prompt with the same
 // system prompt, history, tools and redaction as Run, without sending it.
 func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
+	return PreviewRequestContext(context.Background(), opts, prompt)
+}
+
+// PreviewRequestContext applies request additions with the caller deadline.
+func PreviewRequestContext(ctx context.Context, opts Options, prompt string) (llm.Request, error) {
 	if strings.TrimSpace(prompt) == "" {
 		return llm.Request{}, fmt.Errorf("core: empty prompt")
 	}
@@ -144,14 +142,20 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 	for _, msg := range opts.History {
 		messages = append(messages, unmaskMessage(re, msg))
 	}
-	var userContent any = prompt
-	if len(opts.Attachments) > 0 {
-		blocks := make([]llm.ContentBlock, 0, len(opts.Attachments)+1)
-		blocks = append(blocks, llm.ContentBlock{Type: "text", Text: prompt})
-		blocks = append(blocks, opts.Attachments...)
-		userContent = blocks
+	agent := Agent{opts: opts, re: re, messages: messages}
+	agent.opts.ExtensionEvent = nil // Preview must not announce an actual compaction.
+	extended, err := agent.extendPrompt(ctx, prompt, len(opts.Attachments))
+	if err != nil {
+		return llm.Request{}, err
 	}
-	messages = append(messages, llm.Message{Role: "user", Content: userContent})
+	agent.messages = append(agent.messages, agent.userMessage(extended, opts.Attachments))
+	agent.inputAdded = extended != prompt
+	if len(opts.RequestAppenders) > 0 {
+		if err := agent.compactIfNeeded(ctx, nil); err != nil {
+			return llm.Request{}, err
+		}
+	}
+	messages = agent.messages
 	req := llm.Request{
 		Model:     opts.Model,
 		MaxTokens: opts.MaxTokens,
@@ -159,6 +163,9 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 		Messages:  messages,
 		Tools:     toolDefs,
 		Thinking:  opts.Thinking,
+	}
+	if _, err := agent.extendRequest(ctx, &req, 0); err != nil {
+		return llm.Request{}, err
 	}
 	if re == nil || !re.Enabled() {
 		return req, nil
@@ -184,8 +191,22 @@ func beginToolCall(opts Options, call llm.ContentBlock) string {
 // call (the parent loop owns the identifier counter).
 func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock, nextSubagent func() (string, func(Event))) llm.ContentBlock {
 	resource := beginToolCall(opts, call)
-	out := authorizeToolDetailed(ctx, opts, call, resource)
+	out := authorizeToolDetailed(ctx, opts, reg, call, resource)
 	return executeAuthorizedTool(ctx, opts, reg, call, resource, out, nextSubagent)
+}
+
+// toolAvailabilityDenial reports a fail-closed denial for a tool that is
+// registered but unavailable in the current tool set, so callers never prompt
+// the user for a tool the model could not have been offered.
+func toolAvailabilityDenial(reg *tools.Registry, name string) (string, bool) {
+	if reg == nil {
+		return "", false
+	}
+	reason := reg.DisabledReason(name)
+	if reason == "" {
+		return "", false
+	}
+	return fmt.Sprintf("tool disabled: %s (%s)", name, reason), true
 }
 
 // executeAuthorizedTool runs one already-authorized tool call, recording audit
@@ -235,7 +256,7 @@ func executeAuthorizedTool(ctx context.Context, opts Options, reg *tools.Registr
 		// duration; emitting another one here duplicated tool_result records.
 		return result
 	}
-	toolOut, err := reg.ExecuteWithPolicy(tools.WithLimits(ctx, opts.ToolLimits), opts.WorkDir, call.Name, call.Input, out.policy)
+	toolOut, err := reg.ExecuteWithPolicy(tools.WithLimits(ctx, opts.ToolLimits), opts.WorkDir, call.Name, call.Input, withToolPathOptions(out.policy, opts))
 	if err != nil {
 		result.Content = truncateToolOutput("tool error: " + err.Error())
 		result.IsError = true
@@ -246,13 +267,20 @@ func executeAuthorizedTool(ctx context.Context, opts Options, reg *tools.Registr
 	return result
 }
 
+// withToolPathOptions applies path-handling options from Options to the
+// per-call guard policy before tool execution.
+func withToolPathOptions(pol tools.Policy, opts Options) tools.Policy {
+	pol.DisableExpandHome = opts.DisableToolHomeExpansion
+	return pol
+}
+
 // newSubagentRequest builds the runner request for one "agent" tool call,
 // assigning the subagent identifier and the event sink that forwards subagent
 // events to Options.SubagentEvents.
 func newSubagentRequest(opts Options, role, model, prompt string, nextSubagent func() (string, func(Event))) SubagentRequest {
 	req := SubagentRequest{
 		Role: role, Model: model, Prompt: prompt, ParentModel: opts.Model,
-		ReportUsage: opts.SubagentUsage,
+		ReportUsage: opts.SubagentUsage, ToolFilters: opts.ToolFilters,
 	}
 	if nextSubagent != nil {
 		req.ID, req.Emit = nextSubagent()
@@ -296,6 +324,7 @@ func recordToolAudit(opts Options, call llm.ContentBlock, resource string, out a
 		Session:        opts.SessionID,
 		Actor:          actor,
 		Tool:           call.Name,
+		CallIDDigest:   audit.Digest(call.ID),
 		ResourceDigest: audit.Digest(strings.TrimSpace(resource)),
 		ArgsDigest:     audit.NormalizeArgs(call.Input),
 		Workspace:      audit.Digest(opts.WorkDir),
@@ -310,11 +339,17 @@ func recordToolAudit(opts Options, call llm.ContentBlock, resource string, out a
 // authorizeTool applies full-access, explicit rules, mode policy, and the
 // interactive approver in a deterministic fail-closed order.
 func authorizeTool(ctx context.Context, opts Options, call llm.ContentBlock, resource string) (bool, tools.Policy, string, error) {
-	out := authorizeToolDetailed(ctx, opts, call, resource)
+	out := authorizeToolDetailed(ctx, opts, nil, call, resource)
 	return out.allowed, out.policy, out.denial, out.err
 }
 
-func authorizeToolDetailed(ctx context.Context, opts Options, call llm.ContentBlock, resource string) authOutcome {
+func authorizeToolDetailed(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock, resource string) authOutcome {
+	// A registered tool that the active tool set does not offer right now (for
+	// example web tools after /web off during a run) is rejected fail-closed
+	// before any approval prompt (TD-014).
+	if denial, blocked := toolAvailabilityDenial(reg, call.Name); blocked {
+		return authOutcome{policy: tools.StrictPolicy(), denial: denial, rule: "toolset", approver: "toolset", code: "tool_disabled"}
+	}
 	if opts.ManagedPolicy != nil {
 		if ok, code := opts.ManagedPolicy.Check(call.Name, resource); !ok {
 			return authOutcome{policy: tools.StrictPolicy(), denial: fmt.Sprintf("permission denied: managed policy (%s) for %s", code, call.Name), rule: "managed", approver: "managed", code: code}
@@ -323,6 +358,26 @@ func authorizeToolDetailed(ctx context.Context, opts Options, call llm.ContentBl
 			return authOutcome{policy: tools.StrictPolicy(), denial: "permission denied: " + err.Error(), rule: "managed-hook", approver: "managed", code: "managed_hook_denied"}
 		}
 	}
+	base := baseAuthorization(opts, call, resource)
+	if base.denial != "" {
+		return base
+	}
+	if len(opts.ToolFilters) > 0 {
+		if reg != nil && (call.Name != "agent" || opts.Subagents == nil) {
+			if _, ok := reg.Get(call.Name); !ok {
+				return authOutcome{denial: "permission denied: unknown tool", code: "unknown_tool"}
+			}
+		}
+		return filterAuthorization(ctx, opts, call, resource, base)
+	}
+	if base.allowed {
+		return base
+	}
+	return askApprovalDetailed(ctx, opts, call, resource)
+}
+
+// baseAuthorization defers any prompt until all filters have run.
+func baseAuthorization(opts Options, call llm.ContentBlock, resource string) authOutcome {
 	if opts.Mode == PermissionFullAccess {
 		return authOutcome{allowed: true, policy: tools.AllowAllPolicy(), rule: "mode:full-access", approver: "full-access"}
 	}
@@ -335,14 +390,73 @@ func authorizeToolDetailed(ctx context.Context, opts Options, call llm.ContentBl
 			case perm.Allow:
 				return authOutcome{allowed: true, policy: tools.ApprovedPolicy(), rule: rule.Source, approver: "rule"}
 			case perm.Ask:
-				return askApprovalDetailed(ctx, opts, call, resource)
+				return authOutcome{}
 			}
 		}
 	}
 	if modeAllows(opts.Mode, call.Name) {
 		return authOutcome{allowed: true, policy: tools.StrictPolicy(), rule: "mode:" + string(opts.Mode), approver: "mode"}
 	}
-	return askApprovalDetailed(ctx, opts, call, resource)
+	return authOutcome{}
+}
+
+// filterAuthorization never promotes an already allowed call to a wider policy.
+func filterAuthorization(ctx context.Context, opts Options, call llm.ContentBlock, resource string, base authOutcome) authOutcome {
+	mask := opts.Redaction
+	if !mask.Enabled() {
+		mask = redact.NewDefault()
+	}
+	id, name, target := mask.Mask(call.ID), mask.Mask(call.Name), mask.Mask(resource)
+	ask := ""
+	for _, filter := range opts.ToolFilters {
+		action := checkFilter(ctx, filter, id, name, target)
+		if ctx.Err() != nil {
+			action = ""
+		}
+		switch action {
+		case "pass":
+		case "ask":
+			if ask == "" {
+				ask = filter.Name
+			}
+		case "block":
+			return filterDenial(filter.Name, "filter_blocked")
+		default:
+			return filterDenial(filter.Name, "filter_failed")
+		}
+	}
+	if ask == "" {
+		if base.allowed {
+			return base
+		}
+		return askApprovalDetailed(ctx, opts, call, resource)
+	}
+	if opts.Approver == nil {
+		return filterDenial(ask, "filter_approval_required")
+	}
+	decision, err := opts.Approver.Approve(ctx, ApprovalRequest{Tool: call.Name, Resource: resource, Input: string(call.Input), WorkDir: opts.WorkDir, Mode: opts.Mode, Reason: ask, OnceOnly: true})
+	if err != nil || ctx.Err() != nil || decision != ApprovalOnce {
+		return filterDenial(ask, "filter_approval_denied")
+	}
+	if !base.allowed {
+		base.policy = tools.ApprovedPolicy()
+	}
+	base.allowed = true
+	base.rule = "filter:" + ask
+	base.approver = "user"
+	return base
+}
+
+func checkFilter(ctx context.Context, f ToolFilter, id, name, target string) string {
+	defer func() { _ = recover() }()
+	if f.Name == "" || ctx.Err() != nil {
+		return ""
+	}
+	return f.Check(ctx, id, name, target)
+}
+
+func filterDenial(name, code string) authOutcome {
+	return authOutcome{denial: "permission denied: " + code, rule: "filter:" + name, approver: "filter", code: code}
 }
 
 func askApprovalDetailed(ctx context.Context, opts Options, call llm.ContentBlock, resource string) authOutcome {
@@ -429,10 +543,10 @@ func askApprovalDetailed(ctx context.Context, opts Options, call llm.ContentBloc
 }
 
 // DirectoryCapability reports the directory-subtree capability for a tool:
-// "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
+// "read" for read/grep/find/ls/idx/handbook, "write" for write/edit, or "" otherwise.
 func DirectoryCapability(tool string) string {
 	switch tool {
-	case "read", "grep", "find", "ls", "idx":
+	case "read", "grep", "find", "ls", "idx", "handbook":
 		return "read"
 	case "write", "edit":
 		return "write"
@@ -443,12 +557,12 @@ func DirectoryCapability(tool string) string {
 
 // DirectoryGrantPlan normalizes a tool call resource into a directory glob
 // pattern ("dir/**", or "*" for the workspace root) and the list of tools
-// sharing that capability. Read grants cover read/grep/find/ls/idx; write
+// sharing that capability. Read grants cover read/grep/find/ls/idx/handbook; write
 // grants cover write/edit. Other tools cannot receive directory grants.
 func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTools []string, ok bool) {
 	switch DirectoryCapability(tool) {
 	case "read":
-		allowTools = []string{"read", "grep", "find", "ls", "idx"}
+		allowTools = []string{"read", "grep", "find", "ls", "idx", "handbook"}
 	case "write":
 		allowTools = []string{"write", "edit"}
 	default:
@@ -487,7 +601,7 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
 // modeAllows enforces non-interactive mode policy when no rule matches.
 func modeAllows(mode PermissionMode, name string) bool {
 	switch name {
-	case "read", "grep", "find", "ls", "idx":
+	case "read", "grep", "find", "ls", "idx", "handbook":
 		return mode == PermissionAsk || mode == PermissionAcceptEdits || mode == PermissionFullAccess
 	case "write", "edit":
 		return mode == PermissionAcceptEdits || mode == PermissionFullAccess
@@ -532,12 +646,29 @@ func toolDefinitions(reg *tools.Registry, includeAgent bool) []llm.Tool {
 	return out
 }
 
+// BaseContextTokens estimates the static request prefix without running hooks
+// or contacting a provider. The caller supplies the active tool registry.
+func BaseContextTokens(opts Options) int {
+	reg := opts.Registry
+	if reg == nil {
+		reg = tools.NewDefaultBuiltins()
+	}
+	tokens := approxTokenCount(buildAgentSystemPrompt(opts.WorkDir, opts, opts.Redaction, reg))
+	if defs := toolDefinitions(reg, opts.Subagents != nil); len(defs) > 0 {
+		if data, err := json.Marshal(defs); err == nil {
+			tokens += approxTokenCount(string(data))
+		}
+	}
+	return tokens
+}
+
 // buildAgentSystemPrompt assembles the system prompt from explicit/default
-// instructions, appended text, the skill catalog and the redaction contract.
+// instructions, appended text, the skill catalog, the model and environment
+// sections and the redaction contract (SPEC-D 5.11, ADR-0055).
 func buildAgentSystemPrompt(workDir string, opts Options, re *redact.Engine, reg *tools.Registry) string {
 	system := opts.SystemPrompt
 	if system == "" {
-		system = buildSystemPrompt(workDir, opts.NoContextFiles)
+		system = buildSystemPrompt(workDir, opts.NoContextFiles, reg)
 	}
 	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
 		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
@@ -545,10 +676,127 @@ func buildAgentSystemPrompt(workDir string, opts Options, re *redact.Engine, reg
 	if block := skillCatalogBlock(reg, opts.Skills); block != "" {
 		system = strings.TrimRight(system, "\n") + block
 	}
+	if opts.SystemPrompt == "" {
+		if block := modelBlock(opts); block != "" {
+			system = strings.TrimRight(system, "\n") + block
+		}
+		if block := environmentBlock(workDir, opts.Now); block != "" {
+			system = strings.TrimRight(system, "\n") + block
+		}
+		if hint := promptLine(opts.RenderHint); hint != "" {
+			system += hint + "\n"
+		}
+		if hint := promptLine(opts.InlineImageHint); hint != "" {
+			system += hint + "\n"
+		}
+	}
 	if re != nil && re.Enabled() {
 		system = strings.TrimRight(system, "\n") + "\n" + redactionSystemContract
 	}
 	return system
+}
+
+// toolGuidanceBlock returns short tool-usage rules for the tools present in
+// the registry (SPEC-D 5.11); it returns "" without tools.
+func toolGuidanceBlock(reg *tools.Registry) string {
+	if reg == nil {
+		return ""
+	}
+	has := func(name string) bool {
+		_, ok := reg.Get(name)
+		return ok
+	}
+	var rules []string
+	if has("read") && has("bash") {
+		parts := []string{"`read` to inspect files"}
+		if has("find") || has("grep") || has("ls") {
+			parts = append(parts, "`find`/`grep`/`ls` for search")
+		}
+		if has("edit") {
+			parts = append(parts, "`edit` for targeted changes")
+		}
+		if has("write") {
+			parts = append(parts, "`write` only for new files or complete rewrites")
+		}
+		rules = append(rules, "Prefer dedicated tools over shell commands: "+strings.Join(parts, ", ")+".")
+	}
+	if has("idx") {
+		rules = append(rules, "Use `idx` before `grep` to navigate code and documentation by index (search, sym, refs, file, map, docs).")
+	}
+	if has("handbook") {
+		rules = append(rules, "Use `handbook` only when the user asks about `we` itself (commands, TUI, footer, configuration, models, MCP, redaction, subagents, extensions API); never for project code.")
+	}
+	if has("edit") {
+		rules = append(rules, "Batch related edits to one file in a single `edit` call.")
+	}
+	if has("bash") {
+		rules = append(rules, "Do not chain shell commands with separators such as `echo \"====\";`; the output becomes noisy for the user.")
+	}
+	if len(rules) == 0 {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n# Tools\n")
+	for _, rule := range rules {
+		b.WriteString("- ")
+		b.WriteString(rule)
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+// modelBlock renders the model identity section (SPEC-D 5.11, ADR-0055); it
+// returns "" without a model.
+func modelBlock(opts Options) string {
+	name := promptLine(opts.ModelName)
+	id := promptLine(opts.Model)
+	provider := promptLine(opts.Provider)
+	if name == "" && id == "" {
+		return ""
+	}
+	var details []string
+	if name != "" && id != "" && name != id {
+		details = append(details, "id: "+id)
+	}
+	if provider != "" {
+		details = append(details, "provider: "+provider)
+	}
+	display := name
+	if display == "" {
+		display = id
+	}
+	line := "You are powered by the model " + display
+	if len(details) > 0 {
+		line += " (" + strings.Join(details, ", ") + ")"
+	}
+	return "\n\n# Model\n" + line + ".\n"
+}
+
+// environmentBlock renders the environment section with the working
+// directory, platform and current date (SPEC-D 5.11, ADR-0055).
+func environmentBlock(workDir string, now func() time.Time) string {
+	t := time.Now()
+	if now != nil {
+		t = now()
+	}
+	var b strings.Builder
+	b.WriteString("\n\n# Environment\n")
+	b.WriteString("Working directory: " + promptLine(workDir) + "\n")
+	b.WriteString("Platform: " + runtime.GOOS + "\n")
+	b.WriteString("Date: " + t.Format("2006-01-02") + "\n")
+	return b.String()
+}
+
+// promptLine normalizes an interpolated prompt value to one line without
+// control characters so config values cannot inject prompt sections.
+func promptLine(s string) string {
+	s = strings.TrimSpace(s)
+	return strings.Map(func(r rune) rune {
+		if r == '\n' || r == '\r' || r == '\t' || r < 0x20 || r == 0x7f {
+			return ' '
+		}
+		return r
+	}, s)
 }
 
 // skillCatalogBlock renders the <available_skills> system prompt catalog
@@ -568,8 +816,9 @@ func skillCatalogBlock(reg *tools.Registry, skills []SkillCatalogEntry) string {
 			continue
 		}
 		if count == 0 {
-			b.WriteString("\n# Skills\n<available_skills>\n")
+			b.WriteString("\n\n# Skills\n<available_skills>\n")
 			b.WriteString("Use the read tool to load a skill file when its description matches the task.\n")
+			b.WriteString("Resolve relative paths against the skill's directory (parent of SKILL.md).\n")
 		}
 		count++
 		b.WriteString("<skill>\n")
@@ -586,20 +835,19 @@ func skillCatalogBlock(reg *tools.Registry, skills []SkillCatalogEntry) string {
 }
 
 func skillCatalogEscape(s string) string {
-	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "\"", "&quot;").Replace(s)
 }
 
-// buildSystemPrompt returns the default coding-agent instructions plus any
-// AGENTS.md/CLAUDE.md context files found from workDir upwards.
-func buildSystemPrompt(workDir string, noContext bool) string {
+// buildSystemPrompt returns the default coding-agent instructions, the tool
+// guidance and any AGENTS.md/CLAUDE.md context files found from workDir
+// upwards; the model/environment sections are added by buildAgentSystemPrompt.
+func buildSystemPrompt(workDir string, noContext bool, reg *tools.Registry) string {
 	var b strings.Builder
 	b.WriteString("You are we, a lightweight coding agent working in a terminal.\n")
 	b.WriteString("Use the provided tools to inspect and modify files. Read files before editing them; ")
 	b.WriteString("keep changes minimal and verify work with tests or commands when useful.\n")
 	b.WriteString("When the task is complete, reply with a concise summary of what you did.\n")
-	b.WriteString("Working directory: ")
-	b.WriteString(workDir)
-	b.WriteString("\n")
+	b.WriteString(toolGuidanceBlock(reg))
 	if noContext {
 		return b.String()
 	}
@@ -624,6 +872,7 @@ func loadContextFiles(workDir string) string {
 				continue
 			}
 			seen[path] = true
+			// #nosec G304 -- explicit @file attachment path checked for size and redaction
 			data, err := os.ReadFile(path)
 			if err != nil {
 				continue
@@ -676,6 +925,9 @@ func findUsageInt(raw map[string]any, keys ...string) int {
 				case int64:
 					return int(n), true
 				case uint64:
+					if n > uint64(int(^uint(0)>>1)) {
+						return 0, false
+					}
 					return int(n), true
 				case json.Number:
 					if x, err := n.Int64(); err == nil {
@@ -800,19 +1052,10 @@ func maskMessage(re *redact.Engine, msg llm.Message) llm.Message {
 }
 
 func unmaskJSON(re *redact.Engine, raw json.RawMessage) json.RawMessage {
-	if re == nil || !re.Enabled() || len(raw) == 0 {
+	if re == nil || !re.Enabled() {
 		return raw
 	}
-	var value any
-	if err := json.Unmarshal(raw, &value); err != nil {
-		return json.RawMessage(re.Unmask(string(raw)))
-	}
-	value = mapJSONStrings(value, re.Unmask)
-	data, err := json.Marshal(value)
-	if err != nil {
-		return raw
-	}
-	return data
+	return mapJSONStringValues(raw, re.Unmask)
 }
 
 // decodeToolInput unmasks known placeholders in raw tool arguments and

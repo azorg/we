@@ -144,7 +144,7 @@ func TestMCPScopeProjectAndPathFlags(t *testing.T) {
 		t.Fatalf("mcp list --scope project: code=%d out=%q err=%q", code, out, errOut)
 	}
 	// The user file does not see the project-only server.
-	code, _, errOut = runMainWithIO(t, "", "mcp", "servers.proj.command")
+	code, _, _ = runMainWithIO(t, "", "mcp", "servers.proj.command")
 	if code == 0 {
 		t.Fatalf("global mcp path read a project-only server")
 	}

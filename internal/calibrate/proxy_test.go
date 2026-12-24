@@ -43,7 +43,7 @@ func TestRunUsesResolvedProxyAndNoPasswordLeak(t *testing.T) {
 		t.Fatal(err)
 	}
 	go func() { _ = proxySrv.Serve(ln) }()
-	defer proxySrv.Close()
+	defer func() { _ = proxySrv.Close() }()
 	proxyURL := "http://puser:" + pass + "@" + ln.Addr().String()
 
 	cfg := config.Default()

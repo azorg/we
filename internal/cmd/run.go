@@ -19,10 +19,10 @@ import (
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/resources"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/redact"
 	"github.com/azorg/we/version"
 )
 
@@ -95,20 +95,20 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.IntVar(&maxSteps, "max-steps", 0, "maximum tool/model steps (0: config/default)")
 	cleanArgs, extFlagVals, ferr := extractExtensionFlags(fs, args, false)
 	if ferr != nil {
-		fmt.Fprintf(streams.Stderr, "we run: %v (try --help)\n", ferr)
+		outWritef(streams.Stderr, "we run: %v (try --help)\n", ferr)
 		return 2
 	}
 	if err := fs.Parse(cleanArgs); err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: %v (try --help)\n", err)
+		outWritef(streams.Stderr, "we run: %v (try --help)\n", err)
 		return 2
 	}
 	prompt := strings.Join(fs.Args(), " ")
 	if mode != "text" && mode != "json" && mode != "rpc" {
-		fmt.Fprintf(streams.Stderr, "we run: unsupported --mode %q (supported: text, json, rpc)\n", mode)
+		outWritef(streams.Stderr, "we run: unsupported --mode %q (supported: text, json, rpc)\n", mode)
 		return 2
 	}
 	if approveProject && noApproveProject {
-		fmt.Fprintln(streams.Stderr, "we run: --approve and --no-approve cannot be combined")
+		outWriteln(streams.Stderr, "we run: --approve and --no-approve cannot be combined")
 		return 2
 	}
 	if !sessSel.validate("we run", streams) {
@@ -119,24 +119,24 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	resFlags.applyProcessFlags()
 	if tuiMode != "" && tuiMode != "fullscreen" && tuiMode != "regular" {
-		fmt.Fprintf(streams.Stderr, "we run: invalid --tui-mode %q (fullscreen|regular)\n", tuiMode)
+		outWritef(streams.Stderr, "we run: invalid --tui-mode %q (fullscreen|regular)\n", tuiMode)
 		return 2
 	}
 	redactionPolicy = strings.ToLower(strings.TrimSpace(redactionPolicy))
 	if redactionPolicy != "" && redactionPolicy != string(redact.PolicyAsk) &&
 		redactionPolicy != string(redact.PolicyMask) && redactionPolicy != string(redact.PolicySend) {
-		fmt.Fprintf(streams.Stderr, "we run: invalid --redaction-policy %q (ask|mask|send)\n", redactionPolicy)
+		outWritef(streams.Stderr, "we run: invalid --redaction-policy %q (ask|mask|send)\n", redactionPolicy)
 		return 2
 	}
 	modelPatterns := config.ParseModelPatterns(modelsPatterns)
 	workDir, err := os.Getwd()
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: determine working directory: %v\n", err)
+		outWritef(streams.Stderr, "we run: determine working directory: %v\n", err)
 		return 1
 	}
 	trustedProject, err := resolveProjectTrust(workDir, approveProject, noApproveProject)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		outWritef(streams.Stderr, "we run: %v\n", err)
 		return 2
 	}
 	cfg, err := config.LoadWorkspace("", workDir, trustedProject)
@@ -166,20 +166,19 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	host := newExtHost(workDir, trustedProject, extTimeout, nil)
 	if !noTools {
 		for _, w := range applyManifestProvidersToConfig(&cfg, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions) {
-			fmt.Fprintf(streams.Stderr, "we run: %s\n", w)
+			outWritef(streams.Stderr, "we run: %s\n", w)
 		}
 	}
 
 	if permission == "" {
 		permission = cfg.PermissionMode
 	}
-	permMode := core.PermissionChat
 	parsedMode, modeErr := perm.ParseMode(permission)
 	if modeErr != nil {
-		fmt.Fprintf(streams.Stderr, "we run: invalid --permission-mode %q (chat|ask|read-all|accept-edits|full-access|all)\n", permission)
+		outWritef(streams.Stderr, "we run: invalid --permission-mode %q (chat|ask|read-all|accept-edits|full-access|all)\n", permission)
 		return 2
 	}
-	permMode = core.PermissionMode(parsedMode)
+	permMode := core.PermissionMode(parsedMode)
 	if auto || fullAccess || yolo {
 		permMode = core.PermissionFullAccess
 	}
@@ -189,41 +188,45 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	if managed != nil {
 		if capped := managed.CapMode(string(permMode)); capped != string(permMode) {
-			fmt.Fprintf(streams.Stderr, "we run: managed policy caps permission-mode to %s\n", capped)
+			outWritef(streams.Stderr, "we run: managed policy caps permission-mode to %s\n", capped)
 			permMode = core.PermissionMode(capped)
 		}
 	}
 	systemText, err := loadPromptFlag(systemPrompt)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: system-prompt: %v\n", err)
+		outWritef(streams.Stderr, "we run: system-prompt: %v\n", err)
 		return 1
 	}
 	appendText, err := joinAppendPrompts(appendPrompts)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: append-system-prompt: %v\n", err)
+		outWritef(streams.Stderr, "we run: append-system-prompt: %v\n", err)
 		return 1
 	}
-	redaction := redact.New(redactionOptionsForWorkspace(cfg, workDir))
+	redaction, err := redact.NewChecked(redactionOptionsForWorkspace(cfg, workDir))
+	if err != nil {
+		outWritef(streams.Stderr, "we run: redaction configuration: %v\n", err)
+		return 1
+	}
 	if redactionPolicy != "" {
 		redaction.SetPolicy(redact.Policy(redactionPolicy))
 		if redactionPolicy == string(redact.PolicySend) {
-			fmt.Fprintln(streams.Stderr, "we run: warning: redaction policy send for this run (candidates are sent to the provider unmasked)")
+			outWriteln(streams.Stderr, "we run: warning: redaction policy send for this run (candidates are sent to the provider unmasked)")
 		}
 	}
 	redApprover := newCLIRedactionApprover(streams)
 	permSvc, err := perm.NewService(agentDir, workDir)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: permissions: %v\n", err)
+		outWritef(streams.Stderr, "we run: permissions: %v\n", err)
 		return 1
 	}
 	auditRec, auditErr := audit.Open(auditDirFor(agentDir))
 	if auditErr != nil {
-		fmt.Fprintf(streams.Stderr, "we run: audit: %v\n", auditErr)
+		outWritef(streams.Stderr, "we run: audit: %v\n", auditErr)
 	} else {
-		defer auditRec.Close()
+		defer func() { _ = auditRec.Close() }()
 	}
 	if permMode == core.PermissionFullAccess {
-		fmt.Fprintln(streams.Stderr, "we run: warning: full-access granted (all tool approvals and guardrails bypassed)")
+		outWriteln(streams.Stderr, "we run: warning: full-access granted (all tool approvals and guardrails bypassed)")
 	}
 	roles := loadAgentRolesWithTrust(workDir, trustedProject)
 	noContext := noContextFiles || !trustedProject
@@ -235,11 +238,11 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		var mcpWarnings []string
 		mcpCleanup, mcpWarnings, err = registerMCPToolsWithOptions(registry, workDir, trustedProject, resFlags.noExtensions)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we run: mcp config: %v\n", err)
+			outWritef(streams.Stderr, "we run: mcp config: %v\n", err)
 			return 1
 		}
 		for _, w := range mcpWarnings {
-			fmt.Fprintf(streams.Stderr, "we run: %s\n", w)
+			outWritef(streams.Stderr, "we run: %s\n", w)
 		}
 	}
 	defer mcpCleanup()
@@ -256,15 +259,15 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if !noTools {
 		extRes, err = registerExtensionToolsFullHost(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extTimeout, host)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we run: extensions: %v\n", err)
+			outWritef(streams.Stderr, "we run: extensions: %v\n", err)
 			return 1
 		}
 		defer extRes.cleanup()
 		for _, w := range extRes.warnings {
-			fmt.Fprintf(streams.Stderr, "we run: %s\n", w)
+			outWritef(streams.Stderr, "we run: %s\n", w)
 		}
 		for _, w := range host.applyProvidersToConfig(&cfg) {
-			fmt.Fprintf(streams.Stderr, "we run: %s\n", w)
+			outWritef(streams.Stderr, "we run: %s\n", w)
 		}
 	}
 	extDispatch := extRes.dispatch
@@ -309,7 +312,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if mode != "rpc" && strings.TrimSpace(prompt) != "" {
 		if out, ok, cerr := executeExtensionCommand(ctx, extRes.commands, prompt); ok {
 			if cerr != nil {
-				fmt.Fprintf(streams.Stderr, "we run: %v\n", cerr)
+				outWritef(streams.Stderr, "we run: %v\n", cerr)
 				return 1
 			}
 			if mode == "json" {
@@ -317,7 +320,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 				jsonOut.emit("message", map[string]any{"role": "assistant", "text": out})
 				jsonOut.emit("done", map[string]any{"text": out})
 			} else {
-				fmt.Fprintln(streams.Stdout, out)
+				outWriteln(streams.Stdout, out)
 			}
 			emit("session_shutdown", map[string]any{"reason": "command"})
 			return 0
@@ -329,19 +332,19 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 	if mode != "rpc" && strings.TrimSpace(prompt) == "" {
-		fmt.Fprintln(streams.Stderr, "we run: missing prompt (usage: we run [flags] <prompt...>)")
+		outWriteln(streams.Stderr, "we run: missing prompt (usage: we run [flags] <prompt...>)")
 		return 2
 	}
 	ref, err := resolveRunRef(cfg, provider, model)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		outWritef(streams.Stderr, "we run: %v\n", err)
 		return 2
 	}
 	resolved, err := cfg.Resolve(ref)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		outWritef(streams.Stderr, "we run: %v\n", err)
 		if len(cfg.ListModels()) == 0 {
-			fmt.Fprintln(streams.Stderr, "we run: hint: no providers or models configured; run `we models` or `we tui`")
+			outWriteln(streams.Stderr, "we run: hint: no providers or models configured; run `we models` or `we tui`")
 		}
 		return 2
 	}
@@ -358,7 +361,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if thinkingFlag != "" {
 		norm := llm.NormalizeThinking(thinkingFlag)
 		if norm == "" {
-			fmt.Fprintf(streams.Stderr, "we run: invalid --thinking %q (off|minimal|low|medium|high|xhigh|max)\n", thinkingFlag)
+			outWritef(streams.Stderr, "we run: invalid --thinking %q (off|minimal|low|medium|high|xhigh|max)\n", thinkingFlag)
 			return 2
 		}
 		thinking = norm
@@ -380,7 +383,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		if key == "" {
 			resolvedKey, err := config.ResolveAPIKey(resolved, agentDir)
 			if err != nil {
-				fmt.Fprintf(streams.Stderr, "we run: resolve credentials: %v\n", err)
+				outWritef(streams.Stderr, "we run: resolve credentials: %v\n", err)
 				return 1
 			}
 			key = resolvedKey
@@ -390,8 +393,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			if envHint == "" {
 				envHint = "the provider API key env"
 			}
-			fmt.Fprintf(streams.Stderr, "we run: missing API key for %s (set %s, pass --api-key, or run we auth set)\n", resolved.Ref, envHint)
-			fmt.Fprintf(streams.Stderr, "we run: hint: no provider credential is configured; run `we models` (CLI), `we tui`, or `we auth set --provider %s --api-key-stdin`\n", resolved.Provider)
+			outWritef(streams.Stderr, "we run: missing API key for %s (set %s, pass --api-key, or run we auth set)\n", resolved.Ref, envHint)
+			outWritef(streams.Stderr, "we run: hint: no provider credential is configured; run `we models` (CLI), `we tui`, or `we auth set --provider %s --api-key-stdin`\n", resolved.Provider)
 			return 2
 		}
 	}
@@ -402,7 +405,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if mode != "rpc" {
 		expanded, att, err := expandAtInput(prompt, workDir)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+			outWritef(streams.Stderr, "we run: %v\n", err)
 			return 1
 		}
 		prompt = expanded
@@ -414,7 +417,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if !sessSel.noSession {
 		sess, err = resolveSessionSelection(ctx, store, workDir, resolved.Ref, sessSel)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+			outWritef(streams.Stderr, "we run: %v\n", err)
 			return 1
 		}
 		if sess == nil {
@@ -458,12 +461,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}()
 	toolSelection, err := effectiveToolSelection(cfg, toolkit)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		outWritef(streams.Stderr, "we run: %v\n", err)
 		return 2
 	}
 	registry, err = filterToolRegistry(registry, builtinToolNames(), toolSelection, excludeTools, noTools, noBuiltinTools)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		outWritef(streams.Stderr, "we run: %v\n", err)
 		return 2
 	}
 	if noTools {
@@ -472,9 +475,17 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	printVerboseStartup(streams, "we run", resolved.Ref, workDir, len(registry.SortedNames()))
 	logger.Debug("run start", "model", resolved.Ref, "workdir", workDir, "mode", string(permMode), "tools", len(registry.SortedNames()), "offline", offlineMode())
 	if previewRequest {
-		req, err := core.PreviewRequest(core.Options{
+		req, err := core.PreviewRequestContext(ctx, core.Options{
+			RequestAppenders:           extRes.appenders,
+			ContextWindow:              resolved.ContextWindow,
+			CompactionEnabled:          cfg.Compaction.Enabled,
+			CompactionReserveTokens:    cfg.Compaction.ReserveTokens,
+			CompactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
+
 			WorkDir:            workDir,
 			Model:              resolved.Model,
+			Provider:           resolved.Provider,
+			ModelName:          resolved.ModelConfig.Name,
 			MaxTokens:          maxTokens,
 			Mode:               permMode,
 			Registry:           registry,
@@ -490,15 +501,15 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			ModelInput:         resolved.ModelConfig.Input,
 		}, prompt)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we run: preview: %v\n", err)
+			outWritef(streams.Stderr, "we run: preview: %v\n", err)
 			return 1
 		}
 		data, err := json.MarshalIndent(req, "", "  ")
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we run: preview: %v\n", err)
+			outWritef(streams.Stderr, "we run: preview: %v\n", err)
 			return 1
 		}
-		fmt.Fprintln(streams.Stdout, string(data))
+		outWriteln(streams.Stdout, string(data))
 		return 0
 	}
 	client, err := newProviderClient(cfg, llm.ProviderSpec{
@@ -511,14 +522,14 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		Timeout:     llmTimeoutFromConfig(cfg),
 	}, resolved.Model)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		outWritef(streams.Stderr, "we run: %v\n", err)
 		return 2
 	}
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	sigCtx, err = withWebTransport(sigCtx, cfg)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		outWritef(streams.Stderr, "we run: %v\n", err)
 		return 2
 	}
 	extensionEvent := func(name string, payload map[string]any) {
@@ -530,13 +541,16 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			rpcHistory = sess.Messages
 		}
 		rs := &rpcSession{
-			ctx: sigCtx, streams: streams, model: resolved.Model, modelRef: resolved.Ref,
+			appenders: extRes.appenders,
+			filters:   extRes.filters,
+			ctx:       sigCtx, streams: streams, model: resolved.Model, modelRef: resolved.Ref,
+			provider: resolved.Provider, modelName: resolved.ModelConfig.Name,
 			workDir: workDir, maxTokens: maxTokens, maxSteps: maxSteps, mode: permMode,
 			client: client, registry: registry, permissions: permSvc,
 			redaction: redaction, subagents: subagents, sess: sess, store: store,
 			noSession: sessSel.noSession, noContext: noContext, systemPrompt: systemText,
 			appendSystem: appendText, pricing: pricingFromModel(resolved.ModelConfig), thinking: thinking, history: rpcHistory, audit: auditRec,
-			toolLimits: toolLimitsFromConfig(cfg), maxSessionTokens: cfg.Limits.SessionMaxTokens,
+			toolLimits: toolLimitsFromConfig(cfg), disableToolHomeExpansion: !cfg.Tools.ExpandHome, maxSessionTokens: cfg.Limits.SessionMaxTokens,
 			maxSessionCost: cfg.Limits.SessionMaxCost, maxSessionDuration: sessionMaxDurationFromConfig(cfg), managed: managed, extDispatch: extDispatch, maxParallelSubagents: cfg.Limits.ParallelSubagents,
 			compactionEnabled: cfg.Compaction.Enabled, contextWindow: resolved.ContextWindow,
 			compactionReserveTokens: cfg.Compaction.ReserveTokens, compactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
@@ -568,7 +582,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			return
 		}
 		if ev.Type == core.EventToolStart {
-			fmt.Fprintf(streams.Stderr, "[tool] %s\n", ev.Tool)
+			outWritef(streams.Stderr, "[tool] %s\n", ev.Tool)
 		}
 	}
 	if mode == "json" {
@@ -584,6 +598,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	res, err := core.Run(sigCtx, core.Options{
 		WorkDir:               workDir,
 		Model:                 resolved.Model,
+		Provider:              resolved.Provider,
+		ModelName:             resolved.ModelConfig.Name,
 		MaxTokens:             maxTokens,
 		MaxSteps:              maxSteps,
 		Mode:                  permMode,
@@ -608,6 +624,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		Pricing:                    pricingFromModel(resolved.ModelConfig),
 		Thinking:                   thinking,
 		OnEvent:                    onEvent,
+		RequestAppenders:           extRes.appenders,
+		ToolFilters:                extRes.filters,
 		ExtensionEvent:             extensionEvent,
 		Attachments:                attachments,
 		ModelInput:                 resolved.ModelConfig.Input,
@@ -616,6 +634,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		SessionID:                  jsonSessionID,
 		ManagedPolicy:              managed,
 		ToolLimits:                 toolLimitsFromConfig(cfg),
+		DisableToolHomeExpansion:   !cfg.Tools.ExpandHome,
 		SessionMaxTokens:           cfg.Limits.SessionMaxTokens,
 		SessionMaxCost:             cfg.Limits.SessionMaxCost,
 		SessionMaxDuration:         sessionMaxDurationFromConfig(cfg),
@@ -636,7 +655,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 				_ = sess.SetRunOutcome(res.Outcome)
 			}
 			if saveErr := store.Save(ctx, sess); saveErr != nil {
-				fmt.Fprintf(streams.Stderr, "we run: save session: %v\n", saveErr)
+				outWritef(streams.Stderr, "we run: save session: %v\n", saveErr)
 			}
 		}
 		if jsonOut != nil {
@@ -646,9 +665,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			jsonOut.emit("error", map[string]any{"source": "run", "message": err.Error(), "outcome": res.Outcome})
 		} else if strings.TrimSpace(res.Text) != "" {
 			// Keep the streamed partial answer visible before the error (TD-009).
-			fmt.Fprintln(streams.Stdout, res.Text)
+			outWriteln(streams.Stdout, res.Text)
 		}
-		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		outWritef(streams.Stderr, "we run: %v\n", err)
 		return 1
 	}
 	logger.Debug("run finish", "model", resolved.Ref, "input_tokens", res.Usage.InputTokens, "output_tokens", res.Usage.OutputTokens, "duration_ms", res.Usage.DurationMs)
@@ -663,7 +682,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			if jsonOut != nil {
 				jsonOut.emit("error", map[string]any{"source": "session", "message": err.Error()})
 			}
-			fmt.Fprintf(streams.Stderr, "we run: save session: %v\n", err)
+			outWritef(streams.Stderr, "we run: save session: %v\n", err)
 			return 1
 		}
 		emit("session_info_changed", map[string]any{
@@ -677,7 +696,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		jsonOut.emit("done", map[string]any{"text": res.Text, "outcome": res.Outcome})
 		return 0
 	}
-	fmt.Fprintln(streams.Stdout, res.Text)
+	outWriteln(streams.Stdout, res.Text)
 	return 0
 }
 

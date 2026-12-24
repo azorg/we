@@ -11,8 +11,8 @@ import (
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/policy"
-	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/redact"
 )
 
 // PermissionMode controls which tools may run non-interactively.
@@ -68,6 +68,10 @@ type Event struct {
 	Step     int
 	Window   int
 	MaxSteps int
+
+	// ContextTokens is the estimated conversation token count after
+	// compaction (EventCompact).
+	ContextTokens int
 
 	// HasToolCalls reports whether a finalized turn requested tool calls
 	// (EventTurnEnd); intermediate assistant text is associated with them.
@@ -209,6 +213,12 @@ type MessagesClient interface {
 	Messages(ctx context.Context, req llm.Request) (*llm.Response, error)
 }
 
+// ToolFilter is a restrictive check on masked call metadata, not arguments.
+type ToolFilter struct {
+	Name  string
+	Check func(ctx context.Context, id, tool, resource string) string
+}
+
 // ApprovalDecision is the user's response to one approval request.
 type ApprovalDecision string
 
@@ -220,6 +230,9 @@ type ApprovalRequest struct {
 	Mode     PermissionMode
 	Input    string
 	Reason   string
+
+	// OnceOnly prevents offering or storing a persistent grant.
+	OnceOnly bool
 }
 
 // Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
@@ -249,13 +262,21 @@ const (
 	RedactionScopeGlobal  RedactionScope = "global"
 )
 
-// RedactionCandidateSummary describes one kind of redaction candidate without
-// exposing its raw value. Previews holds masked hints (first/last rune with
-// "***" in the middle) so the user can tell which values matched.
+// RedactionReplacement pairs one candidate value with the exact substitution
+// masking would use for it. It is shown only in the local interactive ask
+// dialog so the user can see what would be replaced with what.
+type RedactionReplacement struct {
+	Value       string
+	Replacement string
+}
+
+// RedactionCandidateSummary describes one kind of redaction candidate. Count
+// is the number of candidate values and Replacements holds up to four distinct
+// value -> substitution pairs for the local ask dialog.
 type RedactionCandidateSummary struct {
-	Kind     string
-	Count    int
-	Previews []string
+	Kind         string
+	Count        int
+	Replacements []RedactionReplacement
 }
 
 // RedactionRequest asks the user to decide how to handle redaction candidates
@@ -321,6 +342,9 @@ type SubagentInfo struct {
 
 // SubagentRequest asks a frontend runner to execute a subagent task.
 type SubagentRequest struct {
+	// ToolFilters are inherited by nested agent loops in registration order.
+	ToolFilters []ToolFilter
+
 	// Role is the optional role name (agents/*.md).
 	Role string
 
@@ -371,6 +395,18 @@ type Options struct {
 	// Model is the provider model identifier.
 	Model string
 
+	// Provider is the provider name shown in the system prompt Model section
+	// (SPEC-D 5.11); empty omits it.
+	Provider string
+
+	// ModelName is the human-readable model name shown in the system prompt
+	// Model section; empty falls back to Model.
+	ModelName string
+
+	// Now supplies the current time for the system prompt Environment date
+	// section; nil uses time.Now.
+	Now func() time.Time
+
 	// Thinking is the normalized thinking level (off..max) sent to providers.
 	Thinking string
 
@@ -387,6 +423,12 @@ type Options struct {
 
 	// AppendSystemPrompt is appended to the effective system prompt.
 	AppendSystemPrompt string
+
+	// InlineImageHint describes the active TUI display in the default prompt.
+	InlineImageHint string
+
+	// RenderHint describes the active TUI terminal rendering in the default prompt.
+	RenderHint string
 
 	// Skills lists skills advertised in the system prompt catalog when a
 	// read tool is available.
@@ -410,11 +452,17 @@ type Options struct {
 	// OnEvent receives UI-agnostic loop events; may be nil.
 	OnEvent func(Event)
 
+	// RequestAppenders add text to user input, transient context and summaries.
+	RequestAppenders RequestAppenders
+
 	// ExtensionEvent receives extension lifecycle/agent/tool events per
 	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
 	// context*, provider_*, tool_*, subagent_start/end); nil disables
 	// extension dispatch.
 	ExtensionEvent func(name string, payload map[string]any)
+
+	// ToolFilters are inherited by nested agent loops in registration order.
+	ToolFilters []ToolFilter
 
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
 	// may be nil (no rules configured).
@@ -478,6 +526,11 @@ type Options struct {
 
 	// ToolLimits configures built-in tool time/output/read limits.
 	ToolLimits tools.Limits
+
+	// DisableToolHomeExpansion treats a leading ~ in file tool paths as a
+	// literal workspace path instead of expanding it to the home directory
+	// (config tools.expandHome=false).
+	DisableToolHomeExpansion bool
 
 	// SessionMaxTokens caps total provider tokens for this run (0: unlimited).
 	SessionMaxTokens int

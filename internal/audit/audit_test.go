@@ -47,7 +47,7 @@ func TestRecorderReadFilterAndNoRawSecrets(t *testing.T) {
 	if got[0].Time == "" {
 		t.Errorf("time not filled")
 	}
-	if got[0].ArgsDigest != got[0].ArgsDigest || len(got[0].ArgsDigest) != 64 {
+	if got[0].ArgsDigest != entries[0].ArgsDigest || len(got[0].ArgsDigest) != 64 {
 		t.Errorf("bad args digest %q", got[0].ArgsDigest)
 	}
 	// Canonical JSON order must not affect the digest.

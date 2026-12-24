@@ -18,6 +18,8 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
+	welog "github.com/azorg/we/internal/log"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
 )
@@ -56,12 +58,14 @@ type extFlagDecl struct {
 }
 
 type extLoadResult struct {
-	cleanup  func()
-	warnings []string
-	dispatch func(context.Context, string, any)
-	commands []extCommand
-	flags    map[string]*extFlagDecl
-	host     *extHost
+	appenders core.RequestAppenders
+	filters   []core.ToolFilter
+	cleanup   func()
+	warnings  []string
+	dispatch  func(context.Context, string, any)
+	commands  []extCommand
+	flags     map[string]*extFlagDecl
+	host      *extHost
 }
 
 func parseExtCommands(items []any) []extCommand {
@@ -379,9 +383,7 @@ func discoverExtensionManifestProviders(workspace string, trusted bool, explicit
 		if err != nil {
 			continue
 		}
-		for _, raw := range ext.ManifestProvides(m, "providers") {
-			out = append(out, raw)
-		}
+		out = append(out, ext.ManifestProvides(m, "providers")...)
 	}
 	return out, warnings, nil
 }
@@ -446,6 +448,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 	warnings := append([]string(nil), discoveryWarnings...)
 	var commands []extCommand
 	var runtimes []extToolRuntime
+	var logSinks []*extLogSink
 	var targetOrder []*extRuntimeTarget
 	cleanup := func() {
 		for _, rt := range runtimes {
@@ -453,6 +456,10 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 			_ = rt.Shutdown(ctx)
 			cancel()
 		}
+		for _, sink := range logSinks {
+			sink.Close(extLogDrainTimeout)
+		}
+		host.closeDBs()
 	}
 	dispatch := func(ctx context.Context, event string, payload any) {
 		for _, ht := range targetOrder {
@@ -469,15 +476,39 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		host.flushEvents(ctx)
 	}
 	host.setDispatch(dispatch)
+	filterFailure := func() (*extLoadResult, error) {
+		cleanup()
+		return nil, errors.New("extensions: cannot load declared tool_call_before filter or request appender")
+	}
+	userCfg, userErr := config.Load("")
+	logAgentDir := config.Default().EffectiveAgentDir()
+	if userErr == nil {
+		logAgentDir = userCfg.EffectiveAgentDir()
+	}
+	logCfg, _, logErr := welog.LoadConfig(logAgentDir)
+	if logErr != nil {
+		warnings = append(warnings, fmt.Sprintf("logger config ignored: %v", logErr))
+		logCfg = welog.Config{}
+	}
+	counts := map[string]int{}
+	for _, it := range infoList {
+		counts[it.Name]++
+	}
 	used := map[string]bool{}
 	for _, it := range infoList {
+		m, err := ext.LoadManifest(ext.ManifestPath(it.Path))
+		filter := ext.HasToolFilter(m)
+		_, appender := m.Permissions["request-append"]
+		appender = appender && strings.EqualFold(strings.TrimSpace(m.Runtime), "lua")
+		if (filter || appender) && (!it.Valid || err != nil || !strings.EqualFold(strings.TrimSpace(m.Runtime), "lua")) {
+			return filterFailure()
+		}
 		if !it.Valid {
 			if strings.TrimSpace(it.ErrorText) != "" {
 				warnings = append(warnings, fmt.Sprintf("extension %q skipped: %s", it.Name, it.ErrorText))
 			}
 			continue
 		}
-		m, err := ext.LoadManifest(ext.ManifestPath(it.Path))
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("extension %q manifest: %v", it.Name, err))
 			continue
@@ -488,12 +519,45 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		switch runtimeName {
 		case "lua":
 			caps := host.capabilities(m.Name, m, nil)
-			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps})
+			settingsDir := ""
+			if len(m.Config) > 0 {
+				if counts[m.Name] > 1 {
+					cleanup()
+					return nil, fmt.Errorf("ambiguous extension settings: %s", m.Name)
+				}
+				if userErr == nil && installedSettings(userCfg.EffectiveAgentDir(), it.Path, m) {
+					settingsDir = userCfg.EffectiveAgentDir()
+				}
+			}
+			if m.Name == "beep" && len(m.Config) > 0 && settingsDir == "" {
+				// A project copy must not reach legacy settings by reusing the installed name.
+				caps.StorageGet = nil
+				caps.StorageSet = nil
+			}
+			if m.Permissions["log"] == true && counts[m.Name] == 1 && installedSettings(logAgentDir, it.Path, m) {
+				sink, sinkErr := newExtensionLogSink(logAgentDir, m, logCfg, host.sessionID)
+				if sinkErr != nil {
+					warnings = append(warnings, fmt.Sprintf("extension %q logger: %v", m.Name, sinkErr))
+				} else {
+					caps.Log = sink.Log
+					logSinks = append(logSinks, sink)
+				}
+			}
+			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps, SettingsDir: settingsDir})
+			if err != nil && (filter || appender) {
+				return filterFailure()
+			}
 			if err != nil {
 				warnings = append(warnings, fmt.Sprintf("extension %q start: %v", it.Name, err))
 				continue
 			}
 			rt = lr
+			if appender {
+				res.appenders = append(res.appenders, core.RequestAppender{Name: m.Name, Append: lr.RequestAppend})
+			}
+			if filter {
+				res.filters = append(res.filters, core.ToolFilter{Name: m.Name, Check: lr.FilterToolCall})
+			}
 		case "go", "python":
 			rc, err := ext.StartRuntime(it.Path, m)
 			if err != nil {
@@ -520,11 +584,15 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		regResp, err := rt.Register(ctx)
 		cancel()
+		if (filter || appender) && err != nil {
+			return filterFailure()
+		}
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("extension %q register: %v", it.Name, err))
 			continue
 		}
 		if hooks := parseExtHookNames(regResp.Hooks); len(hooks) > 0 {
+			delete(hooks, ext.ToolFilterHook)
 			target.hooks = hooks
 		}
 		registerExtFlags(res, host, target, m, regResp.Flags)
@@ -642,7 +710,9 @@ func (h *extHost) applyProvidersToConfig(cfg *config.Config) []string {
 }
 
 func providerEqual(a, b config.Provider) bool {
+	// #nosec G117 -- APIKeyEnv is an environment variable name, not a secret value
 	ja, err1 := json.Marshal(a)
+	// #nosec G117 -- APIKeyEnv is an environment variable name, not a secret value
 	jb, err2 := json.Marshal(b)
 	return err1 == nil && err2 == nil && string(ja) == string(jb)
 }
@@ -728,7 +798,7 @@ func validateExtensionFlagConflicts(res *extLoadResult, fs *flag.FlagSet, prog s
 	sort.Strings(names)
 	for _, name := range names {
 		if fs.Lookup(strings.TrimPrefix(name, "--")) != nil {
-			fmt.Fprintf(streams.Stderr, "%s: extension flag %s conflicts with a built-in flag; rename the extension flag or disable the extension\n", prog, name)
+			outWritef(streams.Stderr, "%s: extension flag %s conflicts with a built-in flag; rename the extension flag or disable the extension\n", prog, name)
 			return 2, false
 		}
 	}
@@ -748,11 +818,11 @@ func applyExtensionFlags(ctx context.Context, res *extLoadResult, fs *flag.FlagS
 	for _, fv := range deferred {
 		_, ok := res.flags[fv.Name]
 		if !ok {
-			fmt.Fprintf(streams.Stderr, "%s: flag provided but not defined: -%s (try --help)\n", prog, strings.TrimPrefix(fv.Name, "--"))
+			outWritef(streams.Stderr, "%s: flag provided but not defined: -%s (try --help)\n", prog, strings.TrimPrefix(fv.Name, "--"))
 			return 2, false
 		}
 		if fs != nil && fs.Lookup(strings.TrimPrefix(fv.Name, "--")) != nil {
-			fmt.Fprintf(streams.Stderr, "%s: extension flag %s conflicts with a built-in flag; use a different name or disable the extension\n", prog, fv.Name)
+			outWritef(streams.Stderr, "%s: extension flag %s conflicts with a built-in flag; use a different name or disable the extension\n", prog, fv.Name)
 			return 2, false
 		}
 	}
@@ -790,7 +860,7 @@ func applyExtensionFlags(ctx context.Context, res *extLoadResult, fs *flag.FlagS
 			res.host.flushEvents(ctx)
 		}
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "%s: extension flag %s failed: %v\n", prog, decl.Name, err)
+			outWritef(streams.Stderr, "%s: extension flag %s failed: %v\n", prog, decl.Name, err)
 			return 1, false
 		}
 	}
@@ -912,7 +982,7 @@ func printExtensionManifestHelp(w io.Writer, args []string) {
 		}
 		return flags[i].Name < flags[j].Name
 	})
-	fmt.Fprintln(w)
-	fmt.Fprintln(w, "Extension flags:")
+	outWriteln(w)
+	outWriteln(w, "Extension flags:")
 	printHelpFlags(w, flags)
 }

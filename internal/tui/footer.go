@@ -129,7 +129,12 @@ func (s *session) contextWindowLimit() int {
 }
 
 func (s *session) contextUsageText() string {
-	return formatContextUsage(s.contextEstimate(), s.contextWindowLimit())
+	used := s.contextEstimate()
+	text := formatContextUsage(used, s.contextWindowLimit())
+	if s.opts.BaseContextTokens != nil && s.lastContext == 0 && s.liveContext == 0 {
+		return "~" + text
+	}
+	return text
 }
 
 func (s *session) pricing() (core.Pricing, bool) {
@@ -270,31 +275,49 @@ func footerSegmentsWidth(segs []footerSegment) int {
 	return width
 }
 
+// tokenUsageSegments renders the session token counters with muted arrows
+// and text values (REQ-TUI-004).
+func (s *session) tokenUsageSegments(u core.Usage) []footerSegment {
+	return []footerSegment{
+		{" ↑", s.theme.Muted}, {formatTokenCount(u.InputTokens), s.theme.Text},
+		{" ↓", s.theme.Muted}, {formatTokenCount(u.OutputTokens), s.theme.Text},
+	}
+}
+
+// byteUsageSegments renders the LLM byte counters with muted labels and text
+// values (REQ-TUI-004).
+func (s *session) byteUsageSegments(u core.Usage) []footerSegment {
+	return []footerSegment{
+		{" tx:", s.theme.Muted}, {bytesize.Format(int64(u.RequestBytes)), s.theme.Text},
+		{" rx:", s.theme.Muted}, {bytesize.Format(int64(u.ResponseBytes)), s.theme.Text},
+	}
+}
+
 // fullFooterLines builds the two-line 80x24+ footer with semantic colors from
 // the active theme (labels muted, values highlighted; status-specific colors).
+// Self-describing values are shown without labels: path (branch), model,
+// context, and cost; sess:/think:/perm:/sub: and byte labels remain
+// explicit; input/output tokens use pi-style arrows (↑ input, ↓ output).
 func (s *session) fullFooterLines(cols int) []string {
 	s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
 	s.subBadgeFooterLine = 0
 	ctxText := s.contextUsageText()
-	path := sanitize(displayHomePath(s.opts.WorkDir))
-	branch := displayOr(s.gitBranch(), "-")
+	path := s.footerWorkDir()
+	branch := strings.TrimSpace(s.gitBranch())
 	modelText, modelFG := s.footerModel()
-	line1Segs := []footerSegment{
-		{"dir:", s.theme.Muted}, {path, s.theme.Header},
-		{"  git:", s.theme.Muted}, {branch, s.theme.Success},
-		{"  model:", s.theme.Muted}, {modelText, modelFG},
-		{"  ctx:", s.theme.Muted}, {ctxText, s.theme.Text},
+	line1Segs := []footerSegment{{path, s.theme.Header}}
+	if branch != "" {
+		line1Segs = append(line1Segs,
+			footerSegment{" (", s.theme.Muted},
+			footerSegment{branch, s.theme.Success},
+			footerSegment{")", s.theme.Muted},
+		)
 	}
-	if s.busy {
-		if cost, ok := s.costText(); ok {
-			costSegs := []footerSegment{{"  cost:", s.theme.Muted}, {cost, s.footerCostFG()}}
-			if footerSegmentsWidth(line1Segs)+footerSegmentsWidth(costSegs) <= cols {
-				line1Segs = append(line1Segs, costSegs...)
-			}
-		}
-	}
-	if marker := s.redactionPolicyMarker(); marker != "" {
-		markerSegs := []footerSegment{{"  " + marker, s.theme.Warning}}
+	line1Segs = append(line1Segs,
+		footerSegment{" ", s.theme.Muted}, footerSegment{modelText, modelFG},
+		footerSegment{" ", s.theme.Muted}, footerSegment{ctxText, s.theme.Text},
+	)
+	if markerSegs := s.redactionMarkerSegments(); len(markerSegs) > 0 {
 		if footerSegmentsWidth(line1Segs)+footerSegmentsWidth(markerSegs) <= cols {
 			line1Segs = append(line1Segs, markerSegs...)
 		}
@@ -308,7 +331,7 @@ func (s *session) fullFooterLines(cols int) []string {
 			valueFG = s.theme.Accent
 		}
 		return []footerSegment{
-			{"  sub:", s.theme.Muted},
+			{" sub:", s.theme.Muted},
 			{fmt.Sprintf("%d/%d", running, total), valueFG},
 		}
 	}
@@ -327,16 +350,23 @@ func (s *session) fullFooterLines(cols int) []string {
 		if s.retryTotal > 0 {
 			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s... (Esc to cancel)", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
-		rest := fmt.Sprintf("  RXtok:%s  TXtok:%s  TX:%s  RX:%s",
-			formatTokenCount(s.iterRXToks), formatTokenCount(s.iterTXToks),
-			bytesize.Format(int64(s.iterTXBytes)), bytesize.Format(int64(s.iterRXBytes)))
+		u := s.displayUsage()
 		segs := []footerSegment{{prefix, s.theme.Accent}}
 		if rate := s.tokenRateText(time.Now()); rate != "" {
-			segs = append(segs, footerSegment{"  " + rate, s.theme.Text})
+			segs = append(segs, footerSegment{" " + rate, s.theme.Text})
 		}
-		segs = append(segs, footerSegment{rest, s.theme.Text})
-		abortSeg := footerSegment{"  [Esc abort]", s.theme.Text}
-		total := len(s.subagentOrder)
+		segs = append(segs, s.tokenUsageSegments(u)...)
+		segs = append(segs, s.byteUsageSegments(u)...)
+		// Session cost stays on line 2 in both modes (REQ-TUI-029): the
+		// same cumulative value, live-updated while busy, fit-or-drop.
+		if cost, ok := s.costText(); ok {
+			costSegs := []footerSegment{{" ", s.theme.Muted}, {cost, s.footerCostFG()}}
+			if footerSegmentsWidth(segs)+footerSegmentsWidth(costSegs) <= cols {
+				segs = append(segs, costSegs...)
+			}
+		}
+		abortSeg := footerSegment{" [Esc abort]", s.theme.Text}
+		total := s.activeSubagentCount()
 		if total > 0 {
 			badge := subBadgeSegs(s.subagentRunningCount(), total)
 			bw := footerSegmentsWidth(badge)
@@ -355,33 +385,30 @@ func (s *session) fullFooterLines(cols int) []string {
 		if rules > 0 {
 			rulesFG = s.theme.Warning
 		}
+		u := s.displayUsage()
 		segs := []footerSegment{
 			{"sess:", s.theme.Muted}, {s.sessionShort(), s.theme.Accent},
-			{"  RXtok:", s.theme.Muted}, {formatTokenCount(s.usage.OutputTokens), s.theme.Text},
-			{"  TXtok:", s.theme.Muted}, {formatTokenCount(s.usage.InputTokens), s.theme.Text},
 		}
-		if s.usage.RequestBytes > 0 || s.usage.ResponseBytes > 0 {
-			segs = append(segs,
-				footerSegment{"  TX:", s.theme.Muted}, footerSegment{bytesize.Format(int64(s.usage.RequestBytes)), s.theme.Text},
-				footerSegment{"  RX:", s.theme.Muted}, footerSegment{bytesize.Format(int64(s.usage.ResponseBytes)), s.theme.Text},
-			)
+		segs = append(segs, s.tokenUsageSegments(u)...)
+		if u.RequestBytes > 0 || u.ResponseBytes > 0 {
+			segs = append(segs, s.byteUsageSegments(u)...)
 		}
 		if cost, ok := s.costText(); ok {
-			segs = append(segs, footerSegment{"  cost:", s.theme.Muted}, footerSegment{cost, s.footerCostFG()})
+			segs = append(segs, footerSegment{" ", s.theme.Muted}, footerSegment{cost, s.footerCostFG()})
 		}
 		segs = append(segs,
-			footerSegment{"  mode:", s.theme.Muted}, footerSegment{string(s.mode), s.footerModeFG()},
-			footerSegment{"  think:", s.theme.Muted}, footerSegment{s.thinking, s.footerThinkingFG()},
-			footerSegment{"  rules:", s.theme.Muted}, footerSegment{fmt.Sprintf("%d", rules), rulesFG},
+			footerSegment{" ", s.theme.Muted}, footerSegment{string(s.mode), s.footerModeFG()},
+			footerSegment{" think:", s.theme.Muted}, footerSegment{s.thinking, s.footerThinkingFG()},
+			footerSegment{" perm:", s.theme.Muted}, footerSegment{fmt.Sprintf("%d", rules), rulesFG},
 		)
-		total := len(s.subagentOrder)
+		total := s.activeSubagentCount()
 		if total > 0 {
 			valueFG := s.theme.Text
 			if s.subagentRunningCount() > 0 {
 				valueFG = s.theme.Accent
 			}
 			badge := []footerSegment{
-				{"  sub:", s.theme.Muted},
+				{" sub:", s.theme.Muted},
 				{fmt.Sprintf("%d", total), valueFG},
 			}
 			if footerSegmentsWidth(segs)+footerSegmentsWidth(badge) <= cols {
@@ -403,57 +430,9 @@ func (s *session) fullFooterLines(cols int) []string {
 	return footerResetLines(lines, s.colors)
 }
 
-func (s *session) compactFooterValueFG(label string) string {
-	switch label {
-	case "dir:":
-		return s.theme.Header
-	case "model:":
-		if s.setupIncomplete {
-			return s.theme.Warning
-		}
-		return s.theme.Prompt
-	case "mode:":
-		return s.footerModeFG()
-	case "think:":
-		return s.footerThinkingFG()
-	case "sess:":
-		return s.theme.Accent
-	case "ctx:":
-		return s.theme.Text
-	case "cost:":
-		return s.footerCostFG()
-	default:
-		return s.theme.Text
-	}
-}
-
-func (s *session) styleFooterCompact(line string) string {
-	if !s.colors || line == "" {
-		return line
-	}
-	parts := strings.Split(line, "  ")
-	var segs []footerSegment
-	for i, part := range parts {
-		if i > 0 {
-			segs = append(segs, footerSegment{"  ", s.theme.Muted})
-		}
-		idx := strings.Index(part, ":")
-		if idx < 0 {
-			segs = append(segs, footerSegment{part, s.theme.Text})
-			continue
-		}
-		label := part[:idx+1]
-		segs = append(segs,
-			footerSegment{label, s.theme.Muted},
-			footerSegment{part[idx+1:], s.compactFooterValueFG(label)},
-		)
-	}
-	return s.renderFooterLine(segs)
-}
-
 // compactFooterLines builds the adaptive single-line footer for small
-// terminals with semantic colors. The ctx: suffix is appended uniformly in
-// every state when the line with it still fits cols.
+// terminals with semantic colors. The context suffix is appended uniformly
+// in every state when the line with it still fits cols.
 func (s *session) compactFooterLines(cols, rows int) []string {
 	s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
 	s.subBadgeFooterLine = 0
@@ -471,27 +450,59 @@ func (s *session) compactFooterLines(cols, rows int) []string {
 		if s.retryTotal > 0 {
 			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s...", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
-		rest := fmt.Sprintf(" RXtok:%s TXtok:%s", formatTokenCount(s.iterRXToks), formatTokenCount(s.iterTXToks))
+		u := s.displayUsage()
 		segs := []footerSegment{{prefix, s.theme.Accent}}
 		if rate := s.tokenRateText(time.Now()); rate != "" {
 			segs = append(segs, footerSegment{" " + rate, s.theme.Text})
 		}
-		segs = append(segs, footerSegment{rest, s.theme.Text})
+		segs = append(segs, s.tokenUsageSegments(u)...)
 		line = s.renderFooterLine(s.withCompactCtx(cols, segs))
 	default:
-		line = s.styleFooterCompact(s.compactFooterLine(cols, rows))
+		line = s.renderFooterLine(s.compactFooterSegments(cols, rows))
 	}
 	return []string{markdown.Truncate(line, cols)}
 }
 
-// withCompactCtx appends the unified ctx:<used>%/<total> suffix when it fits
-// in cols; otherwise the state line is returned unchanged.
+// withCompactCtx appends the redaction marker when it does not displace the
+// unified context suffix, then the context suffix when it fits in cols;
+// fields that do not fit are dropped (fit-or-drop).
 func (s *session) withCompactCtx(cols int, segs []footerSegment) []footerSegment {
-	ctx := []footerSegment{{"  ctx:", s.theme.Muted}, {s.contextUsageText(), s.theme.Text}}
-	if footerSegmentsWidth(segs)+footerSegmentsWidth(ctx) <= cols {
+	ctx := []footerSegment{{" ", s.theme.Muted}, {s.contextUsageText(), s.theme.Text}}
+	ctxW := footerSegmentsWidth(ctx)
+	width := footerSegmentsWidth(segs)
+	if marker := s.redactionMarkerSegments(); len(marker) > 0 {
+		markerW := footerSegmentsWidth(marker)
+		if width+markerW+ctxW <= cols || (width+ctxW > cols && width+markerW <= cols) {
+			segs = append(segs, marker...)
+			width += markerW
+		}
+	}
+	if width+ctxW <= cols {
 		return append(segs, ctx...)
 	}
 	return segs
+}
+
+// footerModeShort returns the compact mode label used in the small-terminal
+// footer; the full footer keeps the canonical mode value.
+func footerModeShort(mode core.PermissionMode) string {
+	switch mode {
+	case core.PermissionAcceptEdits:
+		return "accept"
+	case core.PermissionFullAccess:
+		return "full"
+	default:
+		return string(mode)
+	}
+}
+
+// footerSegmentsPlain concatenates footer segments without ANSI styling.
+func footerSegmentsPlain(segs []footerSegment) string {
+	var b strings.Builder
+	for _, seg := range segs {
+		b.WriteString(seg.text)
+	}
+	return b.String()
 }
 
 // EOF: "footer.go"

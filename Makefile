@@ -14,6 +14,8 @@ AI_RND       ?= ../ai-rnd
 READMES      ?= $(AI_RND)/tools/readme-txt.sh
 GO           ?= go
 PY           ?= python3
+SBOM_OUT     ?= dist/sbom.json
+REGRESSIONS  ?= doc/ai/quality/KNOWN-REGRESSIONS.tsv
 GO_FILES     := $(shell find . -name '*.go' -not -path './.git/*' -not -path './dist/*' 2>/dev/null)
 
 # Install layout (FHS, `make install`/`make uninstall`, root only).
@@ -24,6 +26,7 @@ INSTALL_PROG     ?= $(INSTALL) -m 0755
 INSTALL_DATA     ?= $(INSTALL) -m 0644
 BINDIR           ?= $(DESTDIR)$(PREFIX)/bin
 DATADIR          ?= $(DESTDIR)$(PREFIX)/share/$(PROJECT)
+MCPDIR           ?= $(DATADIR)/mcp
 MANDIR           ?= $(DESTDIR)$(PREFIX)/share/man/man1
 DOCDIR           ?= $(DESTDIR)$(PREFIX)/share/doc/$(PROJECT)
 MCP_BINS         := $(PROJECT)-mcp-firefox $(PROJECT)-mcp-chromium
@@ -37,12 +40,13 @@ export LC_ALL = C
 .DEFAULT_GOAL := build
 
 .PHONY: help brief check scripts-check scaffold-check man-check go-check fmt-check fmt \
-        simplify vet lint test test-race build build-windows windows-check wine-smoke \
+        simplify vet lint test test-race coverage-check build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
+        build-redact \
         build-mcp-firefox test-mcp-firefox build-mcp-chromium test-mcp-chromium \
         docs hooks check-external code-docrefs blanklines-check readme readme-check \
-        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check index index-check index-test secdev-check safe-go-scan fuzz-smoke config-matrix-check textual-toolcall-check \
-        install uninstall root-check
+        confdocs confdocs-check handbook handbook-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check norm-map-check sbom sbom-check regressions-check agent-review-check release-check index index-check index-test secdev-check safe-go-scan coverage-check fuzz-smoke config-matrix-check textual-toolcall-check gosec-check govulncheck-check \
+        install uninstall root-check redact-corpus-check
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -51,7 +55,13 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
+.PHONY: ai-docs-check
+ai-docs-check: ## verify numbered work documents and closure evidence (SKIP without ai-rnd)
+	@if [ -f "$(AI_RND)/tools/ai_docs_check.py" ]; then \
+		$(PY) "$(AI_RND)/tools/ai_docs_check.py" --root .; \
+	else echo "ai-docs-check: SKIP (ai-rnd ai_docs_check.py not found)"; fi
+
+check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check norm-map-check regressions-check agent-review-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check tui-width-check readme-check lint gosec-check govulncheck-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -69,6 +79,12 @@ confdocs: ## regenerate YAML comments from Go doc comments
 
 confdocs-check: ## verify YAML comment docs match Go doc comments
 	@$(GO) run ./tools/confdocs -check -out internal/config/docs_gen.go
+
+handbook: ## regenerate embedded handbook reference topics and content tree
+	@$(GO) run ./tools/handbook -root .
+
+handbook-check: ## verify embedded handbook freshness, terminology, parity, links and inventory
+	@$(GO) run ./tools/handbook -root . -check
 
 parity: ## parity matrix gate (AC-COMPAT-001: classified rows, no open items)
 	@bash scripts/parity-check.sh --root .
@@ -88,6 +104,10 @@ docs-i18n-check: ## RU/EN docs pairs, structure, fences/tables/keys/links
 
 glossary-check: ## RU/EN glossary: forbidden jargon gate + negative self-test
 	@$(PY) scripts/check-glossary.py --root . --self-test
+
+norm-map-check: ## applicability matrix of external norms (SPEC-J, NORM-MAP.tsv)
+	@$(PY) scripts/check-norm-map.py --self-test
+	@$(PY) scripts/check-norm-map.py --root .
 
 debt-check: ## technical debt registry gate (REGULATION 5.7; SKIP without ai-rnd tool)
 	@if [ -f "$(AI_RND)/tools/debt_check.py" ]; then \
@@ -118,6 +138,16 @@ lint: ## run golangci-lint if installed
 		golangci-lint run ./...; \
 	else echo "lint: SKIP (golangci-lint not installed; required in CI)"; fi
 
+gosec-check: ## run gosec with required rule/justification annotations if installed
+	@if command -v gosec >/dev/null 2>&1; then \
+		gosec -quiet -nosec-require-justification -nosec-require-rules ./... && echo "gosec-check: ok"; \
+	else echo "gosec-check: SKIP (gosec not installed; required in CI)"; fi
+
+govulncheck-check: ## run govulncheck if installed
+	@if command -v govulncheck >/dev/null 2>&1; then \
+		govulncheck ./...; \
+	else echo "govulncheck-check: SKIP (govulncheck not installed; required in CI)"; fi
+
 test: ## unit tests + external modules registry check
 	@$(GO) test ./...
 	@$(MAKE) --no-print-directory check-external
@@ -125,12 +155,23 @@ test: ## unit tests + external modules registry check
 test-race: ## tests with the race detector
 	@$(GO) test -race -count=1 ./...
 
+coverage-check: ## coverage gate: >=80% per package or TD baseline, strict result checks (REQ-TEST-011)
+	@mkdir -p build/coverage
+	@set -e; pkgs=$$($(GO) list ./... | grep -v '/e2e$$'); \
+		$(GO) test -covermode=count -coverprofile=build/coverage/coverage.out -count=1 $$pkgs
+	@$(GO) run ./tools/coveragegate -profile build/coverage/coverage.out \
+		-baseline doc/ai/quality/COVERAGE-BASELINE.tsv -threshold 80 \
+		-report build/coverage/report.tsv
+
 fuzz-smoke: ## short fuzz smoke for parsers, state machines and line editor (TD-004)
-	@set -e; for spec in ./internal/config:FuzzConfigLoad ./internal/config:FuzzWizardSubmit ./internal/cliui:FuzzLineEditorHandleKey ./pkg/menu:FuzzResolve ./internal/session:FuzzSessionImport ./pkg/ext:FuzzManifestAndFrontmatter ./internal/llm:FuzzTextualToolCallNormalize; do \
+	@set -e; for spec in ./internal/config:FuzzConfigLoad ./internal/config:FuzzWizardSubmit ./internal/cliui:FuzzLineEditorHandleKey ./pkg/menu:FuzzResolve ./internal/session:FuzzSessionImport ./pkg/ext:FuzzManifestAndFrontmatter ./internal/llm:FuzzTextualToolCallNormalize ./pkg/latex:FuzzRender ./redact/cli:FuzzDictionaryParse ./redact/cli:FuzzParseArgs; do \
 		pkg=$${spec%%:*}; fn=$${spec##*:}; \
 		echo "fuzz-smoke: $$fn"; \
 		$(GO) test -run=^$$ -fuzz=$$fn -fuzztime=1s $$pkg >/dev/null || { echo "fuzz-smoke: FAIL $$fn" >&2; exit 1; }; \
-	done; echo "fuzz-smoke: ok (7 targets)"
+	done; echo "fuzz-smoke: ok (10 targets)"
+
+redact-corpus-check: ## redact synthetic document corpus tests
+	@$(GO) test ./redact/cli -run Corpus -count=1
 
 config-matrix-check: ## verify TD-004 configuration test coverage matrix
 	@bash scripts/check-config-test-matrix.sh .
@@ -149,12 +190,16 @@ build-linux-arm64: ## cross-build bin/we-linux-arm64 (Linux arm64, CGO_ENABLED=0
 		-o bin/$(PROJECT)-linux-arm64 ./cmd/$(PROJECT)
 	@ls -lh bin/$(PROJECT)-linux-arm64 | awk '{print ">>> bin/$(PROJECT)-linux-arm64:", $$5}'
 
-build-windows: ## cross-build bin/we.exe (Windows amd64, CGO_ENABLED=0)
+build-windows: ## cross-build bin/we.exe and bin/redact.exe (Windows amd64, CGO_ENABLED=0)
 	@mkdir -p bin
 	@CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build -trimpath \
 		-ldflags "-s -w -X $(MODULE)/version.Version=$(VERSION) -X $(MODULE)/version.GitHash=$(GIT_HASH) -X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
 		-o bin/$(PROJECT).exe ./cmd/$(PROJECT)
 	@ls -lh bin/$(PROJECT).exe | awk '{print ">>> bin/$(PROJECT).exe:", $$5}'
+	@CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build -trimpath \
+		-ldflags "-s -w -X $(MODULE)/version.Version=$(VERSION) -X $(MODULE)/version.GitHash=$(GIT_HASH) -X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
+		-o bin/redact.exe ./cmd/redact
+	@ls -lh bin/redact.exe | awk '{print ">>> bin/redact.exe:", $$5}'
 
 wine-smoke: ## run Windows CLI smoke under Wine (optional special target; SKIP when wine is absent)
 	@bash scripts/wine-smoke.sh .
@@ -168,6 +213,15 @@ cli-pty-check: build ## CLI PTY test (hidden secret prompt, no echo, saved crede
 
 tui-tmux-check: build ## TUI tmux checks (80x24 layout/wrap/cursor/autocomplete/scrollbar/pi parity)
 	@$(PY) scripts/tui-tmux-test.py --bin bin/$(PROJECT) --out build/tui-tmux
+
+tui-width-check: ## Real terminal emulator grapheme width matrix (Xvfb/dbus optional, SKIP when absent)
+	@if command -v xvfb-run >/dev/null 2>&1 && command -v dbus-run-session >/dev/null 2>&1; then \
+		LC_ALL=C.UTF-8 LANG=C.UTF-8 xvfb-run -a dbus-run-session -- $(PY) scripts/tui-width-matrix.py; \
+	elif [ -n "$DISPLAY" ]; then \
+		LC_ALL=C.UTF-8 LANG=C.UTF-8 $(PY) scripts/tui-width-matrix.py; \
+	else \
+		echo "tui-width-check: SKIP (no DISPLAY/Xvfb/dbus)"; \
+	fi
 
 ext-pilot-check: build ## Extension authoring pilot (12 tasks, RU/EN, all runtimes)
 	@WE_BIN=bin/$(PROJECT) bash scripts/ext-pilot.sh
@@ -184,6 +238,16 @@ build: ## build bin/we (CGO_ENABLED=0, version+hash in ldflags)
 		-X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
 		-o bin/$(PROJECT) ./cmd/$(PROJECT)
 	@ls -lh bin/$(PROJECT) | awk '{print ">>> bin/$(PROJECT):", $$5}'
+
+build-redact: ## build bin/redact (CGO_ENABLED=0, version+hash in ldflags)
+	@mkdir -p bin
+	@CGO_ENABLED=0 $(GO) build -trimpath \
+		-ldflags "-s -w \
+		-X $(MODULE)/version.Version=$(VERSION) \
+		-X $(MODULE)/version.GitHash=$(GIT_HASH) \
+		-X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
+		-o bin/redact ./cmd/redact
+	@ls -lh bin/redact | awk '{print ">>> bin/redact:", $$5}'
 
 build-mcp-firefox: ## build external bin/we-mcp-firefox (separate Go module)
 	@mkdir -p bin
@@ -211,11 +275,13 @@ idea-pdf: ## generate IDEA.pdf from IDEA.md (version from VERSION.txt, SHA-256 s
 features-pdf: ## generate FEATURES.pdf from FEATURES.md (SHA-256 stamp)
 	@$(PY) tools/build_idea_pdf.py --profile features
 
-idea-check: ## check IDEA↔SPEC consistency (after doc/SPEC/SPEC.md exists)
-	@if [ -f doc/SPEC/SPEC.md ]; then \
+idea-check: ## check IDEA↔SPEC consistency (SKIP without ai-rnd tool)
+	@if [ -f doc/SPEC/SPEC.md ] && [ -f "$(AI_RND)/tools/idea_check.py" ]; then \
 		$(PY) "$(AI_RND)/tools/idea_check.py" --check --root .; \
+	elif [ ! -f doc/SPEC/SPEC.md ]; then \
+		echo "idea-check: SKIP (doc/SPEC/SPEC.md not created yet - next step)"; \
 	else \
-		echo "idea-check: SKIP (doc/SPEC/SPEC.md not created yet — next step)"; \
+		echo "idea-check: SKIP (ai-rnd idea_check.py not found)"; \
 	fi
 
 check-external: ## check external modules registry pkg/EXTERNAL.md
@@ -260,14 +326,28 @@ trace: ## regenerate doc/SPEC/TRACE.tsv from TRACE-MAP.tsv and SPEC IDs
 trace-check: ## verify TRACE-MAP coverage and generated TRACE.tsv
 	@$(GO) run ./tools/spectrace -root . -check
 
-readme: ## generate package READMEs (README.md + README.txt) from go doc
+LUA_DIRS := $(sort $(dir $(wildcard extensions/*/*.lua)))
+.PHONY: lua-readme lua-readme-check lua-test lua-check
+lua-readme: ## Generate Lua extension documentation
+	@set -e; for d in $(LUA_DIRS); do $(GO) run ./tools/luadoc "$$d"; done
+
+lua-readme-check: ## Check Lua extension documentation without writing
+	@set -e; for d in $(LUA_DIRS); do $(GO) run ./tools/luadoc -check "$$d"; done
+
+lua-test: ## Run isolated Lua extension unit tests
+	@set -e; for d in $(LUA_DIRS); do $(GO) run ./tools/luatest "$$d"; done
+
+lua-check: lua-readme-check lua-test ## Check Lua extensions and tooling
+	$(GO) test ./internal/luadoc ./tools/luatest
+
+readme: lua-readme ## generate package READMEs (README.md + README.txt) from go doc
 	@if [ -x "$(AI_RND)/bin/godocmd" ]; then \
 		"$(AI_RND)/bin/godocmd" -all -outdir . -links relative; \
 	else echo "readme: SKIP (no $(AI_RND)/bin/godocmd)"; fi
 	@if [ -f "$(READMES)" ]; then bash "$(READMES)" .; \
 	else echo "readme: SKIP (no $(READMES))"; fi
 
-readme-check: ## package README gate (README.md + README.txt)
+readme-check: lua-readme-check ## package README gate (README.md + README.txt)
 	@if [ -x "$(AI_RND)/bin/godocmd" ]; then \
 		"$(AI_RND)/bin/godocmd" -all -outdir . -links relative -check; \
 	else echo "readme-check: SKIP (no $(AI_RND)/bin/godocmd)"; fi
@@ -281,6 +361,26 @@ docs: ## release documents (TXT/ODT/PDF) and man pages RU/EN
 		echo "man pages copied: dist/docs/$(VERSION)/man"; \
 	fi
 
+sbom: ## generate deterministic SBOM (CycloneDX-like JSON, dist/sbom.json)
+	@$(PY) scripts/sbom.py --self-test
+	@$(PY) scripts/sbom.py --root . --out $(SBOM_OUT)
+
+sbom-check: ## verify SBOM freshness (dist/sbom.json)
+	@$(PY) scripts/sbom.py --self-test
+	@$(PY) scripts/sbom.py --root . --out $(SBOM_OUT) --check
+
+agent-review-check: ## self-test for agent review record checker
+	@$(PY) scripts/check-agent-review.py --self-test
+
+regressions-check: ## known regressions registry gate (SPEC-M)
+	@$(PY) scripts/check-regressions.py --self-test
+	@if [ -f "$(REGRESSIONS)" ]; then \
+		$(PY) scripts/check-regressions.py --check "$(REGRESSIONS)"; \
+	else echo "regressions-check: FAIL: no $(REGRESSIONS)" >&2; exit 1; fi
+
+release-check: check sbom-check regressions-check agent-review-check ## pre-flight release checks
+	@echo "release-check: ok ($(VERSION_STR))"
+
 hooks: ## install git hooks (.githooks)
 	@bash scripts/install-hooks.sh
 
@@ -290,16 +390,17 @@ root-check: ## require root (uid 0) for install/uninstall
 		exit 1; \
 	fi
 
-install: root-check build build-mcp-firefox build-mcp-chromium ## install we, MCP servers, extensions, skills, man pages, docs (root)
+install: root-check build build-redact build-mcp-firefox build-mcp-chromium ## install we, redact, MCP servers, extensions, skills, man pages, docs (root)
 	@if [ "$$(id -u)" -ne 0 ]; then \
 		echo "install: root privileges required (uid 0); run with sudo" >&2; \
 		exit 1; \
 	fi
-	@$(INSTALL) -d "$(BINDIR)" "$(DATADIR)/extensions" "$(DATADIR)/skills" \
+	@$(INSTALL) -d "$(BINDIR)" "$(MCPDIR)" "$(DATADIR)/extensions" "$(DATADIR)/skills" \
 		"$(MANDIR)" "$(DOCDIR)/manual"
 	@$(INSTALL_PROG) bin/$(PROJECT) "$(BINDIR)/$(PROJECT)"
+	@$(INSTALL_PROG) bin/redact "$(BINDIR)/redact"
 	@for b in $(MCP_BINS); do \
-		$(INSTALL) -m 0755 "bin/$$b" "$(BINDIR)/$$b"; \
+		$(INSTALL_PROG) "bin/$$b" "$(MCPDIR)/$$b"; \
 	done
 	@for d in $(EXTENSIONS); do \
 		rm -rf "$(DATADIR)/extensions/$$(basename $$d)"; \
@@ -322,7 +423,9 @@ uninstall: root-check ## remove installed we files (root)
 		exit 1; \
 	fi
 	@rm -f "$(BINDIR)/$(PROJECT)"
-	@for b in $(MCP_BINS); do rm -f "$(BINDIR)/$$b"; done
+	@rm -f "$(BINDIR)/redact"
+	@for b in $(MCP_BINS); do rm -f "$(MCPDIR)/$$b"; done
+	@rmdir "$(MCPDIR)" 2>/dev/null || true
 	@for d in $(EXTENSIONS); do rm -rf "$(DATADIR)/extensions/$$(basename $$d)"; done
 	@for d in $(SKILLS); do rm -rf "$(DATADIR)/skills/$$(basename $$d)"; done
 	@rmdir "$(DATADIR)/extensions" "$(DATADIR)/skills" 2>/dev/null || true

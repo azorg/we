@@ -47,16 +47,16 @@ func runConfigKeysDefaults(streams IO) int {
 	kb.Path = kbPath
 	kb.Bindings = config.DefaultKeybindings()
 	if err := kb.Save(); err != nil {
-		fmt.Fprintf(streams.Stderr, "we keys: %v\n", err)
+		outWritef(streams.Stderr, "we keys: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "keybindings defaults written: %s\n", kb.Path)
+	outWritef(streams.Stdout, "keybindings defaults written: %s\n", kb.Path)
 	return 0
 }
 
 func runConfigKeysInteractive(streams IO, p *cliPrompter, requireTTY bool) int {
 	if requireTTY && !streamIsTerminal(streams) {
-		fmt.Fprintln(streams.Stderr, "we keys: interactive keybindings editor requires a TTY; use: we keys <action> <keys|default|disable>")
+		outWriteln(streams.Stderr, "we keys: interactive keybindings editor requires a TTY; use: we keys <action> <keys|default|disable>")
 		return 2
 	}
 	if p == nil {
@@ -69,14 +69,14 @@ func runConfigKeysInteractive(streams IO, p *cliPrompter, requireTTY bool) int {
 	if _, err := os.Stat(kb.Path); err != nil {
 		created = true
 		if err := kb.Save(); err != nil {
-			fmt.Fprintf(streams.Stderr, "we keys: %v\n", err)
+			outWritef(streams.Stderr, "we keys: %v\n", err)
 			return 1
 		}
 	}
 	if created {
-		fmt.Fprintf(streams.Stdout, "keybindings created: %s\n\n", kb.Path)
+		outWritef(streams.Stdout, "keybindings created: %s\n\n", kb.Path)
 	}
-	fmt.Fprintln(streams.Stdout, keybindingsListText(kb))
+	outWriteln(streams.Stdout, keybindingsListText(kb))
 	clone := cloneKeybindingsDefaults(kb)
 	changed := 0
 	for _, action := range config.KeyActions() {
@@ -93,7 +93,7 @@ func runConfigKeysInteractive(streams IO, p *cliPrompter, requireTTY bool) int {
 			}
 			trimmed := strings.TrimSpace(line)
 			if strings.EqualFold(trimmed, "cancel") || trimmed == "/cancel" {
-				fmt.Fprintln(streams.Stdout, "config cancelled")
+				outWriteln(streams.Stdout, "config cancelled")
 				return 0
 			}
 			if trimmed == "" {
@@ -101,7 +101,7 @@ func runConfigKeysInteractive(streams IO, p *cliPrompter, requireTTY bool) int {
 			}
 			keys, perr := config.ParseKeybindingList(action, trimmed)
 			if perr != nil {
-				fmt.Fprintf(streams.Stderr, "error: %v\n", perr)
+				outWritef(streams.Stderr, "error: %v\n", perr)
 				continue
 			}
 			if !keysEqual(keys, clone.Bindings[action]) {
@@ -112,14 +112,14 @@ func runConfigKeysInteractive(streams IO, p *cliPrompter, requireTTY bool) int {
 		}
 	}
 	if changed == 0 {
-		fmt.Fprintln(streams.Stdout, "applied: keybindings unchanged")
+		outWriteln(streams.Stdout, "applied: keybindings unchanged")
 		return 0
 	}
 	if err := clone.Save(); err != nil {
-		fmt.Fprintf(streams.Stderr, "we keys: %v\n", err)
+		outWritef(streams.Stderr, "we keys: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(streams.Stdout, "applied: keybindings changed=%d path=%s\n", changed, clone.Path)
+	outWritef(streams.Stdout, "applied: keybindings changed=%d path=%s\n", changed, clone.Path)
 	return 0
 }
 

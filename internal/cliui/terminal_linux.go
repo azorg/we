@@ -19,6 +19,7 @@ func IsTerminal(f *os.File) bool {
 		return false
 	}
 	var termios syscall.Termios
+	// #nosec G103 -- termios and winsize ioctl require syscall with unsafe.Pointer
 	_, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCGETS, uintptr(unsafe.Pointer(&termios)), 0, 0, 0)
 	return errno == 0
 }
@@ -26,6 +27,7 @@ func IsTerminal(f *os.File) bool {
 // MakeRaw switches f into raw mode and returns a restore function.
 func MakeRaw(f *os.File) (func(), error) {
 	var old syscall.Termios
+	// #nosec G103 -- termios and winsize ioctl require syscall with unsafe.Pointer
 	if _, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCGETS, uintptr(unsafe.Pointer(&old)), 0, 0, 0); errno != 0 {
 		return nil, errno
 	}
@@ -37,6 +39,7 @@ func MakeRaw(f *os.File) (func(), error) {
 	raw.Cflag |= syscall.CS8
 	raw.Cc[syscall.VMIN] = 1
 	raw.Cc[syscall.VTIME] = 0
+	// #nosec G103 -- termios and winsize ioctl require syscall with unsafe.Pointer
 	if _, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCSETS, uintptr(unsafe.Pointer(&raw)), 0, 0, 0); errno != 0 {
 		return nil, errno
 	}
@@ -46,11 +49,13 @@ func MakeRaw(f *os.File) (func(), error) {
 // disableEcho turns off terminal echo while keeping canonical line input.
 func disableEcho(f *os.File) (func(), error) {
 	var old syscall.Termios
+	// #nosec G103 -- termios and winsize ioctl require syscall with unsafe.Pointer
 	if _, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCGETS, uintptr(unsafe.Pointer(&old)), 0, 0, 0); errno != 0 {
 		return nil, errno
 	}
 	noEcho := old
 	noEcho.Lflag &^= syscall.ECHO | syscall.ECHONL
+	// #nosec G103 -- termios and winsize ioctl require syscall with unsafe.Pointer
 	if _, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCSETS, uintptr(unsafe.Pointer(&noEcho)), 0, 0, 0); errno != 0 {
 		return nil, errno
 	}
@@ -59,6 +64,7 @@ func disableEcho(f *os.File) (func(), error) {
 
 // restoreTermios puts the saved terminal state back on f.
 func restoreTermios(f *os.File, old *syscall.Termios) {
+	// #nosec G103 -- termios and winsize ioctl require syscall with unsafe.Pointer
 	_, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCSETS, uintptr(unsafe.Pointer(old)), 0, 0, 0)
 	if errno != 0 {
 		// Best-effort: the terminal may already be gone and the restore
@@ -104,6 +110,7 @@ func TermSize(f *os.File) (int, int) {
 	}
 	var ws winsize
 	if f != nil {
+		// #nosec G103 -- termios and winsize ioctl require syscall with unsafe.Pointer
 		_, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TIOCGWINSZ, uintptr(unsafe.Pointer(&ws)), 0, 0, 0)
 		if errno == 0 && ws.Col > 0 && ws.Row > 0 {
 			return int(ws.Col), int(ws.Row)

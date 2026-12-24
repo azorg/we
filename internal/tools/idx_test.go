@@ -12,6 +12,37 @@ import (
 	"time"
 )
 
+// cancelOnPoll cancels a synchronous scan at a deterministic checkpoint.
+type cancelOnPoll struct {
+	context.Context
+	cancel    context.CancelFunc
+	remaining int
+}
+
+func (c *cancelOnPoll) Err() error {
+	c.remaining--
+	if c.remaining == 0 {
+		c.cancel()
+	}
+	return c.Context.Err()
+}
+
+func TestIdxAbortDuringRefresh(t *testing.T) {
+	root := writeIdxFixture(t)
+	cache := t.TempDir()
+	t.Setenv("WEIDX_CACHE", cache)
+	base, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	ctx := &cancelOnPoll{base, cancel, 5}
+	_, err := handleIdx(ctx, root, json.RawMessage(`{"action":"map"}`), Policy{})
+	if err != context.Canceled {
+		t.Fatalf("refresh ignored cancellation: %v", err)
+	}
+	if files, err := os.ReadDir(cache); err != nil || len(files) != 0 {
+		t.Fatalf("unexpected cache after cancellation: %v, %v", files, err)
+	}
+}
+
 // writeIdxFixture creates a tiny workspace for the idx tool tests.
 func writeIdxFixture(t *testing.T) string {
 	t.Helper()

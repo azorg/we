@@ -103,7 +103,7 @@ func TestNewClientHTTPProxyRoutesAdapterWithAuthAndAnonymous(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":"chatcmpl-proxy","model":"m1","choices":[{"message":{"role":"assistant","content":"via-proxy"},"finish_reason":"stop"}]}`))
 	})
 	go func() { _ = proxySrv.Serve(ln) }()
-	defer proxySrv.Close()
+	defer func() { _ = proxySrv.Close() }()
 	proxyAddr := ln.Addr().String()
 
 	c, err := NewClient(ProviderSpec{
@@ -169,7 +169,7 @@ func TestNewClientOfflineBlocksBeforeProxy(t *testing.T) {
 		t.Fatal(err)
 	}
 	go func() { _ = proxySrv.Serve(ln) }()
-	defer proxySrv.Close()
+	defer func() { _ = proxySrv.Close() }()
 	c, err := NewClient(ProviderSpec{
 		API: APIOpenAICompletions, BaseURL: "http://remote-target.invalid/v1", APIKey: "k",
 		Proxy: "http://" + ln.Addr().String(), Timeout: 2 * time.Second,
@@ -195,7 +195,7 @@ func TestNewClientOfflineBlocksBeforeSOCKS5Proxy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	accepted := make(chan struct{}, 1)
 	go func() {
 		if conn, err := ln.Accept(); err == nil {
@@ -230,7 +230,7 @@ func TestNewClientSOCKS5ProxyRoutesAdapter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer ln.Close()
+	defer func() { _ = ln.Close() }()
 	var mu sync.Mutex
 	var gotUser, gotPass, gotHost string
 	var gotPort int
@@ -242,7 +242,7 @@ func TestNewClientSOCKS5ProxyRoutesAdapter(t *testing.T) {
 				return
 			}
 			go func(c net.Conn) {
-				defer c.Close()
+				defer func() { _ = c.Close() }()
 				h := make([]byte, 2)
 				if _, err := io.ReadFull(c, h); err != nil || h[0] != 5 {
 					return

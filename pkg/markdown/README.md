@@ -10,7 +10,9 @@ import "github.com/azorg/we/pkg/markdown"
 
 - [Constants](#constants)
 - [func HiddenRune](#HiddenRune)
+- [func IsImageLine](#IsImageLine)
 - [func Render](#Render)
+- [func RenderInlineMath](#RenderInlineMath)
 - [func RuneWidth](#RuneWidth)
 - [func Truncate](#Truncate)
 - [func VisibleWidth](#VisibleWidth)
@@ -100,61 +102,78 @@ formatting character that can hide or spoof displayed text (REQ-SEC-036).
 func HiddenRune(r rune) bool
 ```
 
+<a name="IsImageLine"></a>
+## func [IsImageLine](<render.go#L465-L467>)
+
+IsImageLine reports whether a line is a standalone markdown image
+`![alt](src)` (optional surrounding spaces), the form Render hands to
+Style.Image instead of formatting it as a link.
+
+```go
+func IsImageLine(line string) bool
+```
+
 <a name="Render"></a>
-## func [Render](<render.go#L48-L143>)
+## func [Render](<render.go#L65-L192>)
 
 Render converts markdown text into sanitized display lines, applying ANSI
 styling when style.Colors is enabled. Fenced code blocks (including syntax
-highlighting and LaTeX/Mermaid text fallback), diff blocks, headings, lists,
-blockquotes, tables, links/OSC 8, hr, inline code and bold/italic/strike are
-supported.
+highlighting, Mermaid diagrams per style.Mermaid and LaTeX/Mermaid text
+fallback), diff blocks, headings, lists, blockquotes, tables, links/OSC 8,
+hr, inline code and bold/italic/strike are supported.
 
 ```go
 func Render(text string, style Style) []string
 ```
 
-<a name="RuneWidth"></a>
-## func [RuneWidth](<width.go#L23-L51>)
+<a name="RenderInlineMath"></a>
+## func [RenderInlineMath](<math.go#L241-L244>)
 
-RuneWidth returns the display cell width of one rune: 0 for combining and
-format controls, 2 for East Asian wide/emoji, 4 for tab, otherwise 1.
+RenderInlineMath renders inline LaTeX math in plain text (no markdown
+formatting) at most width cells wide; width <= 0 disables the width check.
+Unsupported, malformed, pending or over-wide formulas stay as raw source.
+TUI user prompts use it to show math while keeping the `> ` prompt format.
+
+```go
+func RenderInlineMath(text string, width int) string
+```
+
+<a name="RuneWidth"></a>
+## func [RuneWidth](<width.go#L22>)
+
+RuneWidth measures an isolated rune. Use VisibleWidth for complete strings.
 
 ```go
 func RuneWidth(r rune) int
 ```
 
 <a name="Truncate"></a>
-## func [Truncate](<render.go#L484-L517>)
+## func [Truncate](<render.go#L472>)
 
-Truncate cuts a styled line to at most width visible runes, preserving
-ANSI SGR/OSC sequences and appending a reset if any SGR escape was emitted.
+Truncate limits a styled line to complete graphemes within the cell budget.
 
 ```go
 func Truncate(s string, width int) string
 ```
 
 <a name="VisibleWidth"></a>
-## func [VisibleWidth](<render.go#L465-L480>)
-
-VisibleWidth returns the display width of a line ignoring ANSI SGR and OSC
-escape sequences.
+## func [VisibleWidth](<render.go#L469>)
 
 ```go
 func VisibleWidth(s string) int
 ```
 
 <a name="Wrap"></a>
-## func [Wrap](<render.go#L521-L540>)
+## func [Wrap](<wrap.go#L8>)
 
-Wrap splits a (possibly ANSI-styled) line into display lines no wider than
-width visible runes. Long words are broken to fit the width.
+Wrap splits styled text at word and Unicode boundaries in terminal cells.
 
 ```go
 func Wrap(s string, width int) []string
 ```
 
 <a name="Style"></a>
-## type [Style](<interface.go#L6-L53>)
+## type [Style](<interface.go#L6-L80>)
 
 Style configures ANSI styling for markdown rendering.
 
@@ -193,8 +212,35 @@ type Style struct {
 	// Hyperlinks enables OSC 8 clickable links when colors are enabled.
 	Hyperlinks bool
 
+	// LinkMetadata emits OSC 8 markers for HTTP(S) links, including bare URLs,
+	// even in plain style. The caller must strip markers before plain output.
+	LinkMetadata bool
+
 	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
+
+	// Image renders a markdown image line `![alt](src)` that occupies the whole
+	// line (trimmed). It returns the output lines to emit verbatim (no
+	// styling, wrapping or prefixes); ok=false keeps the default text
+	// rendering as a link. Inline images inside a paragraph always render as
+	// links.
+	Image func(alt, src string) (lines []string, ok bool)
+
+	// Mermaid selects the fenced ```mermaid rendering mode: "off", "final" or
+	// "streaming" (empty means "streaming", the pi default). off keeps the
+	// text fallback, final renders closed blocks in completed text, and
+	// streaming also renders partial blocks while text is streaming.
+	Mermaid string
+
+	// MermaidStreaming marks the rendered text as still streaming, so the
+	// "final" mode keeps the fallback until the message completes and
+	// "streaming" mode tolerates incomplete diagrams with warnings.
+	MermaidStreaming bool
+
+	// Width limits tables, LaTeX math and Mermaid diagrams in display
+	// cells. Tables wrap inside cells; oversized math and diagrams fall
+	// back to source. Zero means unbounded rendering.
+	Width int
 
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.
 	Plus  string
@@ -210,7 +256,7 @@ type Style struct {
 ````
 
 <a name="DefaultStyle"></a>
-### func [DefaultStyle](<interface.go#L56-L75>)
+### func [DefaultStyle](<interface.go#L83-L102>)
 
 DefaultStyle returns a readable style (colors can be disabled for line mode).
 

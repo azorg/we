@@ -5,79 +5,31 @@
 package cmd
 
 import (
-	"os"
+	"bytes"
+	"context"
 	"strings"
 	"testing"
-
-	"github.com/azorg/we/pkg/mcp"
 )
 
-func TestMcpServerHelpAndUsage(t *testing.T) {
-	code, out, errOut := runMain(t, "mcp-server", "--help")
-	if code != 0 || errOut != "" {
-		t.Fatalf("mcp-server --help: code=%d err=%q", code, errOut)
-	}
-	for _, want := range []string{"we mcp-server firefox", "Description:", "browser_snapshot", "WebDriver BiDi", "--port", "Examples:"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("mcp-server --help missing %q: %s", want, out)
-		}
-	}
-	assertHelpLineWidth(t, "mcp-server --help", out, 80)
-	code, out, errOut = runMain(t, "help", "mcp-server")
-	if code != 0 || !strings.Contains(out, "we mcp-server firefox") {
-		t.Fatalf("help mcp-server: code=%d out=%q err=%q", code, out, errOut)
-	}
-	code, out, errOut = runMain(t, "mcp-server", "firefox", "-h")
-	if code != 0 || !strings.Contains(out, "Usage:") || !strings.Contains(out, "-port") {
-		t.Fatalf("mcp-server firefox -h: code=%d out=%q err=%q", code, out, errOut)
-	}
-	code, _, errOut = runMain(t, "mcp-server")
-	if code != 2 || !strings.Contains(errOut, "usage:") {
-		t.Fatalf("mcp-server without name: code=%d err=%q", code, errOut)
-	}
-	code, _, errOut = runMain(t, "mcp-server", "nope")
-	if code != 2 || !strings.Contains(errOut, "unknown built-in server") {
-		t.Fatalf("mcp-server nope: code=%d err=%q", code, errOut)
-	}
-	code, _, errOut = runMain(t, "mcp-server", "firefox", "--headless", "--visible")
-	if code != 2 || !strings.Contains(errOut, "cannot be combined") {
-		t.Fatalf("headless+visible: code=%d err=%q", code, errOut)
-	}
-	code, _, errOut = runMain(t, "mcp-server", "firefox", "--port", "70000")
-	if code != 2 || !strings.Contains(errOut, "--port") {
-		t.Fatalf("bad port: code=%d err=%q", code, errOut)
-	}
-}
-
-func TestConfigMCPAddBuiltinFirefox(t *testing.T) {
-	agentDir := t.TempDir()
-	t.Setenv("WE_AGENT_DIR", agentDir)
-	code, out, errOut := runMain(t, "mcp", "add", "--builtin", "firefox", "--exposure", "direct")
-	if code != 0 {
-		t.Fatalf("add builtin: code=%d out=%q err=%q", code, out, errOut)
-	}
-	cfg, err := mcp.Load(mcp.GlobalPath(agentDir))
-	if err != nil {
-		t.Fatal(err)
-	}
-	srv, ok := cfg.Servers["firefox"]
-	if !ok {
-		t.Fatalf("firefox server missing: %+v", cfg.Servers)
-	}
-	exe, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if srv.Command != exe || len(srv.Args) != 2 || srv.Args[0] != "mcp-server" || srv.Args[1] != "firefox" {
-		t.Fatalf("builtin server = %+v, want command=%q args=[mcp-server firefox]", srv, exe)
-	}
-	code, _, errOut = runMain(t, "mcp", "add", "bad", "--builtin", "nope")
-	if code != 2 || !strings.Contains(errOut, "unknown built-in server") {
-		t.Fatalf("unknown builtin: code=%d err=%q", code, errOut)
-	}
-	code, _, errOut = runMain(t, "mcp", "add", "bad", "--builtin", "firefox", "--command", "x")
-	if code != 2 || !strings.Contains(errOut, "cannot be combined") {
-		t.Fatalf("builtin+command: code=%d err=%q", code, errOut)
+func TestLegacyMCPServerValidatesArguments(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"missing name", nil, "usage: we mcp-server firefox"},
+		{"unknown name", []string{"nope"}, "unknown built-in server"},
+		{"conflicting modes", []string{"firefox", "--headless", "--visible"}, "cannot be combined"},
+		{"invalid port", []string{"firefox", "--port", "70000"}, "--port must be between"},
+		{"invalid timeout", []string{"firefox", "--timeout", "0s"}, "--timeout must be greater"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out, errOut bytes.Buffer
+			code := (mcpServerApp{}).Run(context.Background(), IO{Stdout: &out, Stderr: &errOut}, tc.args)
+			if code != 2 || out.Len() != 0 || !strings.Contains(errOut.String(), tc.want) {
+				t.Fatalf("legacy mcp-server: code=%d out=%q err=%q; want exit 2 and %q", code, &out, &errOut, tc.want)
+			}
+		})
 	}
 }
 

@@ -10,8 +10,8 @@ import (
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/redact"
 	sessionpkg "github.com/azorg/we/internal/session"
+	"github.com/azorg/we/pkg/redact"
 )
 
 // Streams groups the terminal streams used by the TUI.
@@ -47,6 +47,20 @@ type ExtensionCommand struct {
 	Run         func(args []string) (string, error)
 }
 
+// SessionState exposes branch-aware session state to extension host callbacks.
+// ModelState exposes the active model to extension host callbacks.
+type ModelState interface {
+	ModelCurrent() string
+	ModelSelect(ref string) error
+}
+
+type SessionState interface {
+	StateGet(extName, key string) (any, bool, error)
+	StateSet(extName, key string, value any) error
+	StateDelete(extName, key string) (bool, error)
+	StateList(extName string) ([]string, error)
+}
+
 // Options configures one TUI session.
 type Options struct {
 	Streams     Streams
@@ -59,9 +73,31 @@ type Options struct {
 	Thinking    string
 	Mode        core.PermissionMode
 	Executor    Executor
-	Queue       QueueController
-	Previewer   Previewer
-	Summarizer  Summarizer
+
+	// DisplayWorkDir optionally preserves the logical startup path for the footer and /cd navigation.
+	DisplayWorkDir string
+
+	// ChangeWorkDir applies a working-directory switch to the host runtime
+	// (workspace config, permissions, tools and trust) for subsequent turns.
+	// The TUI calls it only while idle; a non-nil error aborts the switch.
+	ChangeWorkDir func(dir string, trusted bool) error
+
+	Queue      QueueController
+	Previewer  Previewer
+	Summarizer Summarizer
+
+	// BaseContextTokens estimates the system prompt and active tool schemas.
+	BaseContextTokens func(modelRef string, webEnabled bool, imageHint, renderHint string) int
+
+	// RequestAppenders supply optional manual compaction instructions.
+	RequestAppenders core.RequestAppenders
+
+	// ExtensionSettings and ExtensionChoices expose the shared settings service.
+	ExtensionSettings func([]string) (string, error)
+	ExtensionChoices  func([]string) []string
+
+	// ExtensionNames returns discovered extension names for /ext completion.
+	ExtensionNames func() []string
 
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
@@ -72,10 +108,20 @@ type Options struct {
 	// ExtensionEvent delivers lifecycle events (session_*, model_select,
 	// thinking_level_select, user_bash) to extension hooks.
 	ExtensionEvent func(name string, payload map[string]any)
-	SessionStore   *sessionpkg.FileStore
+
+	// ExtensionSessionState receives the active session state bridge once.
+	ExtensionSessionState func(SessionState)
+
+	// ExtensionModelState receives the active model state bridge once.
+	ExtensionModelState func(ModelState)
+	SessionStore        *sessionpkg.FileStore
 
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
+
+	// NewSessionID reserves the session id announced at startup for a new
+	// session before its first save.
+	NewSessionID string
 
 	// SessionName sets the display name for a newly started session.
 	SessionName string

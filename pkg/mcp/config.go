@@ -57,6 +57,7 @@ func defaultAgentDir() string {
 // Load reads a config file (missing file => empty config).
 func Load(path string) (Config, error) {
 	cfg := Config{Servers: map[string]Server{}}
+	// #nosec G304 -- MCP config path under the fixed agent/project config
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
