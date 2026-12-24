@@ -3,12 +3,14 @@
 package tui
 
 import (
+	"bufio"
 	"encoding/base64"
 	"encoding/binary"
 	"fmt"
 	"os"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/azorg/we/internal/llm"
@@ -824,5 +826,55 @@ func TestInlineImageDisabledInLineMode(t *testing.T) {
 	lines, _, _, _ := s.buildTranscriptData(80, false)
 	if joined := strings.Join(lines, "\n"); strings.Contains(joined, kittyImagePrefix) {
 		t.Errorf("graphics escape in line mode")
+	}
+}
+
+func TestQueryTerminalCapabilitiesWaitsForCellGeometry(t *testing.T) {
+	useImageTestEnv(t, "TERM_PROGRAM", "kitty")
+	inR, inW, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := os.CreateTemp(t.TempDir(), "caps-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &session{
+		rawIn: inR, rawOut: out, rawReader: bufio.NewReader(inR),
+		rawMode: true, themeName: "dark", noThemes: true,
+	}
+	s.cfg.ShowImages = true
+	s.cfg.Terminal.ShowImages = true
+	s.cfg.Terminal.Images = "kitty"
+	writerDone := make(chan struct{})
+	go func() {
+		defer close(writerDone)
+		_, _ = inW.Write([]byte("\x1b[?62;22c"))
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			data, _ := os.ReadFile(out.Name())
+			if strings.Contains(string(data), "\x1b[16t") {
+				// Delay the geometry reply so a renderer that does not wait
+				// for it would start with the 9x18 fallback cell.
+				time.Sleep(20 * time.Millisecond)
+				_, _ = inW.Write([]byte("\x1b[1;1R\x1b[6;22;11t"))
+				_ = inW.Close()
+				return
+			}
+			time.Sleep(2 * time.Millisecond)
+		}
+		_ = inW.Close()
+	}()
+	s.queryTerminalCapabilities()
+	got := s.imageCell
+	wantPending := "\x1b[1;1R"
+	pending, _ := s.rawReader.Peek(len(wantPending))
+	_ = inR.Close()
+	<-writerDone
+	if got != (ImageCellSize{WidthPx: 11, HeightPx: 22}) {
+		t.Fatalf("cell geometry = %+v, want 11x22 before first render", got)
+	}
+	if string(pending) != wantPending {
+		t.Fatalf("preserved input = %q, want %q", pending, wantPending)
 	}
 }

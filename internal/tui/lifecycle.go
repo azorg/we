@@ -4,6 +4,8 @@ package tui
 
 import (
 	"bufio"
+	"bytes"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -70,6 +72,11 @@ func (s *session) queryTerminalCapabilities() {
 		if err := s.writeRawOut(imageCellSizeQuery()); err != nil {
 			return
 		}
+		// Apply the geometry reply before the first frame is rendered so an
+		// image is never laid out with the 9x18 fallback cell while the answer
+		// is still in flight. Bytes read around the reply are pushed back for
+		// the event loop.
+		s.waitForImageCellSize(imageCellSizeReplyWait)
 	}
 	if strings.TrimSpace(s.themeName) == "auto" || strings.TrimSpace(s.themeName) == "automatic" {
 		resolved := ResolveAutomaticTheme(s.themeName, pal)
@@ -248,6 +255,47 @@ func (s *session) suspendTerminal() {
 	}
 }
 
+// imageCellSizeReplyWait bounds the startup wait for the CSI 6;h;wt cell
+// geometry reply. Supported terminals answer immediately; terminals that
+// ignore CSI 16 t pay at most this delay once before the first frame.
+const imageCellSizeReplyWait = 80 * time.Millisecond
+
+// waitForImageCellSize reads terminal input until the cell geometry reply is
+// parsed or timeout elapses. Any bytes before/besides the reply are pushed
+// back to rawReader so late capability replies and user input are not lost.
+func (s *session) waitForImageCellSize(timeout time.Duration) {
+	var pending []byte
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		b, ok, err := readInputByte(s.rawReader, s.rawIn.Fd(), 10*time.Millisecond)
+		if err != nil {
+			break
+		}
+		if !ok {
+			continue
+		}
+		pending = append(pending, b)
+		idx := bytes.LastIndex(pending, []byte("\x1b[6;"))
+		if idx >= 0 {
+			if cell, parsed := parseCellSizeResponse(string(pending[idx:])); parsed {
+				s.applyImageCellSize(cell)
+				pending = pending[:idx]
+				break
+			}
+		} else if cell, parsed := parseCellSizeResponse(string(pending)); parsed {
+			s.applyImageCellSize(cell)
+			pending = nil
+			break
+		}
+		if len(pending) > 512 {
+			break
+		}
+	}
+	if len(pending) > 0 {
+		s.rawReader = bufio.NewReader(io.MultiReader(bytes.NewReader(pending), s.rawReader))
+	}
+}
+
 // applyImageCellSize stores the terminal cell geometry reported for the
 // cell-size query and forces a redraw so inline images rescale to it.
 func (s *session) applyImageCellSize(cell ImageCellSize) {
@@ -261,6 +309,7 @@ func (s *session) applyImageCellSize(cell ImageCellSize) {
 	s.imageEscapes = nil
 	s.invalidateTranscriptRender()
 	s.lastFrame = nil
+	s.lastImageBlocks = nil
 }
 
 func (s *session) writeRawOut(text string) error {

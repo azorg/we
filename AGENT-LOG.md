@@ -2,6 +2,13 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-24 (AI-ассистент) <bug0125-image-geometry-race> — гонка ответа `CSI 16 t` и первого кадра
+
+- Дефект: [BUG 0125](doc/ai/bugs/0125.image-geometry-reply-race.md) ИСПРАВЛЕН по сообщению Автора «изображение искажено. Это bug» / «Это была гонка».
+- Причина: `queryTerminalCapabilities` отправлял `CSI 16 t` и возвращался до чтения ответа; первый кадр раскладывал inline-изображение по запасной клетке 9x18, пока `CSI 6;h;wt` был в очереди ввода.
+- Исправление: `internal/tui/lifecycle.go` — `waitForImageCellSize` ждёт ответ геометрии до 80 мс до первого кадра, применяет его и возвращает прочитанные посторонние байты в `rawReader`; `applyImageCellSize` сбрасывает и `lastImageBlocks`; поздний путь `applyLateKittyGraphics` сохраняет перерисовку. SPEC-T §5.12 уточнён.
+- Регресс: `TestQueryTerminalCapabilitiesWaitsForCellGeometry` — FAIL до / PASS после (`build/bugs/0125/repro-*.log`); `go test ./internal/tui -count=1`, `go test -race ./internal/tui -run ...`, `python3 scripts/tui-pty-test.py --bin bin/we`, `make blanklines-check trace-check` PASS; push не выполнялся (`D-07`).
+
 ## 2026-12-24 (AI-ассистент) <bug0122-image-width> — ширина inline-изображений по умолчанию и полоса прокрутки
 
 - Основание: указания Автора 2026-12-24 («Величина по умолчанию ДОЛЖНА быть не 60, а 0 и это означает "по всей ширине". Уточни спецификацию и ADR, если есть. Переделай. Потом исправь и BUG»; «в месте отображения изображения при прокрутке рвется линия scroll-bar»).

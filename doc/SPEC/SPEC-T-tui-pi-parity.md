@@ -1399,8 +1399,10 @@ pi-совместимом алиасе `showImages` выключает выво�
 (смайлик, эмоция) занимает натуральное число ячеек, а крупное MUST
 уменьшаться с сохранением пропорций до доступной ширины и предела высоты;
 TUI MUST запрашивать геометрию ячейки
-`CSI 16 t` и поглощать ответ `CSI 6 ; height ; width t` без блокировки
-цикла событий (до ответа — значение по умолчанию); строки изображения
+`CSI 16 t` и поглощать ответ `CSI 6 ; height ; width t`: в стартовом окне
+до первого кадра ответ MAY ожидаться с коротким таймаутом (иначе — значение
+по умолчанию 9x18 px), а опоздавший ответ применяется без блокировки цикла
+событий с перерисовкой кадра; строки изображения
 MUST выводиться дословно (без переноса, стилизации, обрезки, вставки
 скроллбара в графическую строку, выделения и композиции оверлеев),
 занимать `r` строк в раскладке и в fullscreen рисоваться после всех
@@ -1416,7 +1418,7 @@ MUST выводиться дословно (без переноса, стили�
 `[image <mime>]` (в плоском зеркале транскрипта — всегда метка) и НЕ
 должно быть графических escape. Проверка: `internal/tui/terminal_image_test.go`
 (`TestInlineImageDefaultsToFullWidth`, `TestInlineImageNaturalSizeAndDownscale`,
-`TestInlineImageScrollbarColumnStaysIntact`),
+`TestInlineImageScrollbarColumnStaysIntact`, `TestQueryTerminalCapabilitiesWaitsForCellGeometry`),
 tmux `UI-083` (в tmux — метка и отсутствие `ESC _G`/`]1337;`), PTY
 `inline-images` (без `TMUX` + `TERM_PROGRAM=kitty`: `CSI 16 t` и `ESC _G`
 с загрузкой base64).
