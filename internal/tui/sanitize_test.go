@@ -65,9 +65,35 @@ func TestSanitizeStripsWholeAnsiSequences(t *testing.T) {
 			in:   "a\u202eb\u200bc",
 			want: "abc",
 		},
+		{
+			name: "carriage return is not displayed",
+			in:   "a\rb",
+			want: "ab",
+		},
 	} {
 		if got := sanitize(tc.in); got != tc.want {
 			t.Errorf("%s: sanitize(%q) = %q, want %q", tc.name, tc.in, got, tc.want)
+		}
+	}
+}
+
+func TestTranscriptCarriageReturnNotDisplayed(t *testing.T) {
+	s := newTranscriptTestSession(t)
+	e := toolEntry{Name: "bash", Input: "{}", Output: "first\r\nsecond\r\n"}
+	rows := s.toolViewRows(e, true, false)
+	body := make([]string, 0, len(rows))
+	for _, row := range rows {
+		if row.role == roleToolBody {
+			body = append(body, row.text)
+		}
+	}
+	want := []string{"  first", "  second"}
+	if len(body) != len(want) {
+		t.Fatalf("tool body rows = %q, want %q", body, want)
+	}
+	for i := range want {
+		if body[i] != want[i] {
+			t.Errorf("tool body row %d = %q, want %q", i, body[i], want[i])
 		}
 	}
 }

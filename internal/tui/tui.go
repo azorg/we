@@ -902,6 +902,9 @@ func sanitize(s string) string {
 	s = textwidth.StripANSI(s)
 	var b strings.Builder
 	for _, r := range s {
+		if r == '\r' {
+			continue
+		}
 		if r == '\t' {
 			b.WriteByte(' ')
 			continue
