@@ -15,7 +15,7 @@ Package linewrap chooses terminal line breaks without changing source text.
 - [func Split](#Split)
 
 <a name="Next"></a>
-## func [Next](<split.go#L21-L31>)
+## func [Next](<split.go#L22-L32>)
 
 Next returns the byte length and cell count of the first plain grapheme.
 
@@ -24,7 +24,7 @@ func Next(s string) (int, int)
 ```
 
 <a name="Space"></a>
-## func [Space](<split.go#L16-L18>)
+## func [Space](<split.go#L17-L19>)
 
 Space reports a removable word separator, excluding non-breaking spaces.
 
@@ -33,7 +33,7 @@ func Space(r rune) bool
 ```
 
 <a name="Split"></a>
-## func [Split](<split.go#L37-L99>)
+## func [Split](<split.go#L38-L100>)
 
 Split returns contiguous slices of one logical line. A nil escape scanner
 selects lossless editor mode; display mode can trim a separator at the margin.

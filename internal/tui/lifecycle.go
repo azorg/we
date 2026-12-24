@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/pkg/textwidth"
 )
 
 // queryTerminalCapabilities sends the combined Kitty/palette query and waits
@@ -16,6 +17,11 @@ import (
 func (s *session) queryTerminalCapabilities() {
 	if s.rawIn == nil || s.rawOut == nil || s.rawReader == nil {
 		return
+	}
+	if !s.regularMode && os.Getenv("TERM") != "dumb" {
+		if err := s.writeRawOut(terminalWidthProbeQuery()); err != nil {
+			return
+		}
 	}
 	if err := s.writeRawOut(TerminalCapabilitiesQuery()); err != nil {
 		return
@@ -37,6 +43,7 @@ func (s *session) queryTerminalCapabilities() {
 		}
 	}
 	pal, kitty := ParseTerminalCapabilities(buf.String())
+	textwidth.SetTerminalProfile(parseTerminalWidthProfile(buf.String()))
 	s.kittyKeys = kitty
 	s.modifyOtherKeys = !kitty
 	s.terminalPalette = pal

@@ -170,7 +170,7 @@ func TestTerminalStartupNegotiatesExactlyOneKeyboardProtocol(t *testing.T) {
 				t.Errorf("resume sequence = %q, want %q", got, enable)
 			}
 			data, err := os.ReadFile(out.Name())
-			if want := TerminalCapabilitiesQuery() + enable; err != nil || string(data) != want {
+			if want := terminalWidthProbeQuery() + TerminalCapabilitiesQuery() + enable; err != nil || string(data) != want {
 				t.Fatalf("terminal output = %q, err=%v; want %q", data, err, want)
 			}
 		})

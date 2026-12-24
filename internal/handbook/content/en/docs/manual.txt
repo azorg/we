@@ -1438,7 +1438,7 @@ Cursor positions, selection and clipping use terminal cells and preserve
 whole graphemes. Text wraps at word boundaries first. Long tokens use Unicode break hints
 before a forced split. Markdown tables wrap headers and values inside each
 column. Resizing the full-screen view reflows the table. Very narrow views
-remove padding and show columns in groups, without clipping the text.
+remove padding and show columns in groups, without clipping the text. At startup the width of emoji and composite graphemes is measured in your terminal through cursor position, so table borders and padding match actual cells; if the terminal does not answer, the standard calculation is used. The source message text is unchanged.
 
 LaTeX math in the transcript (`SPEC-T` §5.13, `D-148`): inline
 `$...$`/`\(...\)` and display `$$...$$`/`\[...]` in user and assistant

@@ -18,13 +18,16 @@ sequences as a unit; it does not sanitize other untrusted input.
 - [func Previous](#Previous)
 - [func RuneIndex](#RuneIndex)
 - [func RuneWidth](#RuneWidth)
+- [func SetTerminalProfile](#SetTerminalProfile)
 - [func StripANSI](#StripANSI)
 - [func Truncate](#Truncate)
 - [func Width](#Width)
 - [func Wrap](#Wrap)
+- [type TerminalProfile](#TerminalProfile)
+  - [func CurrentTerminalProfile](#CurrentTerminalProfile)
 
 <a name="EscapeLen"></a>
-## func [EscapeLen](<width.go#L107-L137>)
+## func [EscapeLen](<width.go#L108-L138>)
 
 EscapeLen returns the byte length of a CSI or OSC escape sequence starting
 at i, or zero when no complete sequence starts there.
@@ -34,7 +37,7 @@ func EscapeLen(s string, i int) int
 ```
 
 <a name="Following"></a>
-## func [Following](<width.go#L240-L255>)
+## func [Following](<width.go#L251-L266>)
 
 Following returns the next grapheme boundary from a rune cursor.
 
@@ -43,7 +46,7 @@ func Following(rs []rune, pos int) int
 ```
 
 <a name="Next"></a>
-## func [Next](<width.go#L140>)
+## func [Next](<width.go#L141>)
 
 Next returns the byte length and width of the first plain grapheme.
 
@@ -52,7 +55,7 @@ func Next(s string) (int, int)
 ```
 
 <a name="Previous"></a>
-## func [Previous](<width.go#L215-L237>)
+## func [Previous](<width.go#L226-L248>)
 
 Previous returns the start of the grapheme preceding a rune cursor.
 Only the current logical line can affect a grapheme boundary.
@@ -62,7 +65,7 @@ func Previous(rs []rune, pos int) int
 ```
 
 <a name="RuneIndex"></a>
-## func [RuneIndex](<width.go#L174-L188>)
+## func [RuneIndex](<width.go#L185-L199>)
 
 RuneIndex maps a zero-based column in plain text to a rune offset, rounding
 toward the start of a grapheme if the column falls inside a wide glyph.
@@ -72,7 +75,7 @@ func RuneIndex(s string, col int) int
 ```
 
 <a name="RuneWidth"></a>
-## func [RuneWidth](<width.go#L143-L148>)
+## func [RuneWidth](<width.go#L144-L149>)
 
 RuneWidth measures an isolated rune, counting a tab as four cells.
 
@@ -80,8 +83,17 @@ RuneWidth measures an isolated rune, counting a tab as four cells.
 func RuneWidth(r rune) int
 ```
 
+<a name="SetTerminalProfile"></a>
+## func [SetTerminalProfile](<width.go#L158>)
+
+SetTerminalProfile installs the measured terminal width profile.
+
+```go
+func SetTerminalProfile(p TerminalProfile)
+```
+
 <a name="StripANSI"></a>
-## func [StripANSI](<width.go#L22-L38>)
+## func [StripANSI](<width.go#L23-L39>)
 
 StripANSI removes complete ANSI escape sequences together with their
 parameters and terminators: CSI, OSC (including OSC 8 hyperlinks), DCS,
@@ -95,7 +107,7 @@ func StripANSI(s string) string
 ```
 
 <a name="Truncate"></a>
-## func [Truncate](<width.go#L192-L211>)
+## func [Truncate](<width.go#L203-L222>)
 
 Truncate keeps a prefix of whole graphemes, closing styles and links at
 the cut. A nonpositive width preserves the unbounded Markdown convention.
@@ -105,8 +117,9 @@ func Truncate(s string, width int) string
 ```
 
 <a name="Width"></a>
-## func [Width](<width.go#L151-L170>)
+## func [Width](<width.go#L162-L181>)
 
+Width counts terminal cells in one styled line. A tab represents four spaces.
 Width counts terminal cells in one styled line. A tab represents four spaces.
 
 ```go
@@ -121,5 +134,23 @@ keeping common combining and emoji sequences intact even on narrow lines.
 
 ```go
 func Wrap(s string, width int) []string
+```
+
+<a name="TerminalProfile"></a>
+## type [TerminalProfile](<width.go#L152>)
+
+TerminalProfile is the terminal grapheme width behavior measured during startup.
+
+```go
+type TerminalProfile = cellwidth.Profile
+```
+
+<a name="CurrentTerminalProfile"></a>
+### func [CurrentTerminalProfile](<width.go#L155>)
+
+CurrentTerminalProfile returns the active terminal width profile.
+
+```go
+func CurrentTerminalProfile() TerminalProfile
 ```
 

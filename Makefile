@@ -57,7 +57,7 @@ brief: ## state summary for the agent's first reply
 ai-docs-check: ## verify numbered work documents and closure evidence
 	@python3 "$(AI_RND)/tools/ai_docs_check.py" --root .
 
-check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
+check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check tui-width-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -195,6 +195,15 @@ cli-pty-check: build ## CLI PTY test (hidden secret prompt, no echo, saved crede
 
 tui-tmux-check: build ## TUI tmux checks (80x24 layout/wrap/cursor/autocomplete/scrollbar/pi parity)
 	@$(PY) scripts/tui-tmux-test.py --bin bin/$(PROJECT) --out build/tui-tmux
+
+tui-width-check: ## Real terminal emulator grapheme width matrix (Xvfb/dbus optional, SKIP when absent)
+	@if command -v xvfb-run >/dev/null 2>&1 && command -v dbus-run-session >/dev/null 2>&1; then \
+		LC_ALL=C.UTF-8 LANG=C.UTF-8 xvfb-run -a dbus-run-session -- $(PY) scripts/tui-width-matrix.py; \
+	elif [ -n "$DISPLAY" ]; then \
+		LC_ALL=C.UTF-8 LANG=C.UTF-8 $(PY) scripts/tui-width-matrix.py; \
+	else \
+		echo "tui-width-check: SKIP (no DISPLAY/Xvfb/dbus)"; \
+	fi
 
 ext-pilot-check: build ## Extension authoring pilot (12 tasks, RU/EN, all runtimes)
 	@WE_BIN=bin/$(PROJECT) bash scripts/ext-pilot.sh

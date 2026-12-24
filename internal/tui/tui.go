@@ -2032,6 +2032,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	core.SetPanicHook(s.panicRestore(out, restore, regular))
 	defer core.SetPanicHook(nil)
 	s.queryTerminalCapabilities()
+	defer textwidth.SetTerminalProfile(textwidth.TerminalProfile{})
 	if s.ui != nil {
 		s.ui.SetInteractive(true)
 		defer s.ui.SetInteractive(false)

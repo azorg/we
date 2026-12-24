@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/azorg/we/internal/cellwidth"
 	"github.com/azorg/we/internal/linewrap"
 	"github.com/clipperhouse/displaywidth"
 )
@@ -147,15 +148,25 @@ func RuneWidth(r rune) int {
 	return displaywidth.Rune(r)
 }
 
+// TerminalProfile is the terminal grapheme width behavior measured during startup.
+type TerminalProfile = cellwidth.Profile
+
+// CurrentTerminalProfile returns the active terminal width profile.
+func CurrentTerminalProfile() TerminalProfile { return cellwidth.CurrentProfile() }
+
+// SetTerminalProfile installs the measured terminal width profile.
+func SetTerminalProfile(p TerminalProfile) { cellwidth.SetProfile(p) }
+
+// Width counts terminal cells in one styled line. A tab represents four spaces.
 // Width counts terminal cells in one styled line. A tab represents four spaces.
 func Width(s string) int {
 	total := 0
 	for len(s) > 0 {
 		j := strings.IndexAny(s, "\x1b\t")
 		if j < 0 {
-			return total + displaywidth.String(s)
+			return total + cellwidth.StringWidth(s)
 		}
-		total += displaywidth.String(s[:j])
+		total += cellwidth.StringWidth(s[:j])
 		s = s[j:]
 		if n := EscapeLen(s, 0); n > 0 {
 			s = s[n:]

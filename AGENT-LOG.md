@@ -13,6 +13,12 @@
 - Проверки: `go test ./internal/tui -count=1` (`dist/context-tui.log`), tmux UI-097 (системный промпт без трафика). На первом прогоне UI-020 выявил нехватку одной колонки; добавлено сокращение пути.
 - Повтор `make tui-pty-check tui-tmux-check` успешен (`dist/context-ui.log`, `build/tui-tmux/UI-097.txt`: `~3.3%/128K ↑0 ↓0`). `make check` остановлен на покрытии параллельно изменяемого `internal/idx` (79,46%, `dist/context-check2.log`).
 
+## 2026-12-24 (AI-ассистент) <width0116> — BUG 0116: ширина emoji в таблицах
+
+- D-232, REQ-TUI-006: добавлен `internal/cellwidth` и стартовая проба CSI 6n по 18 контрольным графемам; профили VS16, аддитивных ZWJ и модификаторов тона кожи применяются через `pkg/textwidth`/`internal/linewrap`; неполный ответ даёт стандартный профиль.
+- Регресс: unit Go PASS (`dist/width-unit.log`), реальная матрица `scripts/tui-width-matrix.py` 7/7 PASS (`dist/width-matrix4.log`), PTY/tmux PASS (`UI-097`, `UI-098` PASS). Ветка `fix/0116-width`.
+- Руководства RU/EN, handbook, README/index обновлены; полный `make check` — PASS (`dist/width-check3.log`, check: PASS).
+
 ## 2026-12-24 (AI-ассистент) <linux-readiness> — повторная проверка 0079
 
 - Linux проверен на пользовательском Go 1.27.5; системный симлинк не переключён из-за прав. `govulncheck`, lint, README и сфокусированный Firefox-tag прошли. Windows исключён по указанию Автора.

@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/azorg/we/internal/cellwidth"
 	"github.com/clipperhouse/displaywidth"
 	"github.com/clipperhouse/uax14"
 )
@@ -27,7 +28,7 @@ func Next(s string) (int, int) {
 	}
 	g := displaywidth.StringGraphemes(s)
 	g.Next()
-	return len(g.Value()), g.Width()
+	return len(g.Value()), cellwidth.GraphemeWidth(g.Value(), g.Width())
 }
 
 // Split returns contiguous slices of one logical line. A nil escape scanner

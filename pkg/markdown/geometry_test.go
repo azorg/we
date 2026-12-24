@@ -5,6 +5,8 @@ package markdown
 import (
 	"strings"
 	"testing"
+
+	"github.com/azorg/we/pkg/textwidth"
 )
 
 func TestCellGeometry(t *testing.T) {
@@ -29,6 +31,21 @@ func TestCellGeometry(t *testing.T) {
 	got := Render(src, DefaultStyle(false))
 	if got[3] != "│ 1  │ ✅   │" || got[4] != "│ 2  │ 🖥    │" {
 		t.Fatalf("cell padding: %q", got)
+	}
+}
+
+func TestCellGeometryCalibratedProfile(t *testing.T) {
+	t.Cleanup(func() { textwidth.SetTerminalProfile(textwidth.TerminalProfile{}) })
+	textwidth.SetTerminalProfile(textwidth.TerminalProfile{AdditiveZWJ: true})
+	src := "| Test | B |\n|---|---|\n| ⚠️ | B |\n| 🖥️ | B |\n| 👩‍💻 | B |"
+	got := Render(src, DefaultStyle(false))
+	if len(got) < 6 {
+		t.Fatalf("rendered table too short: %q", got)
+	}
+	for i, line := range got {
+		if w := VisibleWidth(line); w != 12 {
+			t.Errorf("row %d width = %d, want 12: %q", i, w, line)
+		}
 	}
 }
 

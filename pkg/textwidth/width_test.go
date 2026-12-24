@@ -28,6 +28,25 @@ func TestGeometry(t *testing.T) {
 	}
 }
 
+func TestCalibratedProfile(t *testing.T) {
+	t.Cleanup(func() { SetTerminalProfile(TerminalProfile{}) })
+	SetTerminalProfile(TerminalProfile{IgnoreVariationSelector16: true, AdditiveZWJ: true, AdditiveModifiers: true})
+	for s, want := range map[string]int{"⚠️": 1, "🖥️": 1, "👩‍💻": 4, "👍🏽": 4, "✅": 2} {
+		if got := Width(s); got != want {
+			t.Errorf("Width(%q) = %d, want %d", s, got, want)
+		}
+		if got, _ := Next(s); got != len(s) {
+			t.Errorf("Next(%q) advanced %d bytes", s, got)
+		}
+	}
+	if got := strings.Join(Wrap("A⚠️B", 2), "|"); got != "A⚠️|B" {
+		t.Errorf("calibrated wrap = %q", got)
+	}
+	if got := Truncate("A⚠️B", 2); got != "A⚠️" {
+		t.Errorf("calibrated truncate = %q", got)
+	}
+}
+
 func BenchmarkLongToken(b *testing.B) {
 	for _, n := range []int{8192, 32768, 131072} {
 		b.Run("x"+strconv.Itoa(n), func(b *testing.B) {

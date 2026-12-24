@@ -27,6 +27,9 @@ func RuneIndex(s string, col int) int
 func RuneWidth(r rune) int
     RuneWidth measures an isolated rune, counting a tab as four cells.
 
+func SetTerminalProfile(p TerminalProfile)
+    SetTerminalProfile installs the measured terminal width profile.
+
 func StripANSI(s string) string
     StripANSI removes complete ANSI escape sequences together with their
     parameters and terminators: CSI, OSC (including OSC 8 hyperlinks), DCS,
@@ -41,9 +44,20 @@ func Truncate(s string, width int) string
 
 func Width(s string) int
     Width counts terminal cells in one styled line. A tab represents four
-    spaces.
+    spaces. Width counts terminal cells in one styled line. A tab represents
+    four spaces.
 
 func Wrap(s string, width int) []string
     Wrap splits text at word boundaries, then Unicode break opportunities,
     keeping common combining and emoji sequences intact even on narrow lines.
+
+
+TYPES
+
+type TerminalProfile = cellwidth.Profile
+    TerminalProfile is the terminal grapheme width behavior measured during
+    startup.
+
+func CurrentTerminalProfile() TerminalProfile
+    CurrentTerminalProfile returns the active terminal width profile.
 
