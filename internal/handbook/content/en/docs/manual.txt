@@ -1184,11 +1184,11 @@ estimate of the system prompt, tool descriptions and schemas, and saved history.
 It makes no model request and does not increase ↑/↓. Automatic history
 compaction resets the stale measurement: the local `~` estimate is shown
 until the next provider response, including when the turn ends without
-usage after compaction. While the model works, the cost value (`$X.XXXX`/
-currency, without a `cost:` label) is shown
-after the context only when a tariff is configured and the whole line with
-the field fits the terminal width (otherwise the field is omitted and not
-wrapped).
+usage after compaction. The session cost (`$X.XXXX`/currency, without a
+`cost:` label) is shown only on the second line, in both modes: while the
+model works it updates as provider usage arrives (with an estimate for the
+current iteration until exact usage arrives) so its growth is observable
+live; line 1 never carries the cost.
 The second line while working is the spinner + `Working`/`Retrying`, optional
 `tok/s`, then `↑<in> ↓<out> tx:<..> rx:<..>` (cumulative session counters) and `[Esc abort]`; in input mode
 it is `sess:`, `↑<in>`, `↓<out>`, optional `tx:`/`rx:` for traffic,
@@ -1222,15 +1222,13 @@ plain/`NO_COLOR` mode values remain readable without color.
   model in every state; `total` is the model `context-window` (fallback
   `128K`), `K`/`M` multipliers; updated by `usage` events while working and
   retained after the turn; no `ctx:` label;
-- `<cost>` — while working (busy/`Retrying`) only, only with a configured
-  tariff and if the whole line fits the terminal width: `$X.XXXX` for USD or
-  `X.XXXXCUR` for another currency; no `cost:` label, may show an estimate
-  before exact usage, and is not duplicated on line 2;
+- `<cost>` — **not shown**: line 1 never carries the cost; the cumulative
+  session cost is shown on line 2 (see below);
 - `<policy>/<source>` — indicator when the effective policy is not
   `ask`: policy `mask`/`send` and source `session`/`project`/`user`
   (`effective-source` from `/redaction status`; `user` is `config.yaml`,
   `project` is `redaction.yaml`, `session` is the current session),
-  `warning`, when it fits; in the full footer it follows context/cost on
+  `warning`, when it fits; in the full footer it follows context on
   line 1, in the compact footer it precedes the context fill (fit-or-drop,
   never displacing ` <used>%/<total>`).
 
@@ -1243,7 +1241,9 @@ plain/`NO_COLOR` mode values remain readable without color.
   request/iteration);
 - `tx:<bytes>` `rx:<bytes>` — total LLM request/response bytes (`B`/`K`/`M`/…,
   1024-based, two decimals), shown only when traffic exists;
-- `<cost>` — with a configured tariff (`$X.XXXX`/`X.XXXXCUR`), no label;
+- `<cost>` — cumulative (total) cost of the whole session: only with a
+  configured tariff (`$X.XXXX` for USD, `X.XXXXCUR` for another currency),
+  no label; dropped when the line does not fit (fit-or-drop);
 - `<mode>` — canonical `chat`, `ask`, `accept-edits`, `full-access` without a
   `mode:` label; colored by mode;
 - `think:<level>` — thinking level (`muted` for empty/`off`);
@@ -1262,7 +1262,12 @@ plain/`NO_COLOR` mode values remain readable without color.
   (including subagents), not per-step counters;
 - `tx:<bytes>` `rx:<bytes>` — total request/response bytes;
 - `sub:<running>/<total>` — when active subagents exist and the field fits;
-- `[Esc abort]` — abort; cost is not duplicated here.
+- `<cost>` — the same cumulative session cost as in input mode, in the same
+  place (line 2, before `[Esc abort]`): while working it updates as
+  provider `usage` arrives and may show an estimate for the current
+  iteration until exact usage arrives (live growth); dropped when the width
+  is insufficient;
+- `[Esc abort]` — abort.
 
 **Compact footer** (<80 columns or <24 rows, one line):
 

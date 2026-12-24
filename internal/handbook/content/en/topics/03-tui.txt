@@ -37,9 +37,11 @@ offers the same actions as the CLI (`/config`, `/models`, `/mcp`,
 ## Footer
 
 Full footer (80x24+), line 1: `<path> [(<branch>)] <model|not configured>
-<used>%/<total> [<cost>] [<policy>/<source>]`; line 2: `sess:<id>
+<used>%/<total> [<policy>/<source>]`; line 2: `sess:<id>
 ↑<in> ↓<out> [tx:<bytes> rx:<bytes>] [<cost>] <mode> think:<level>
-perm:<N> [sub:<running>/<total>]`. While working it adds `Working/Retrying`,
+perm:<N> [sub:<running>/<total>]`. The session cost is shown only on line
+2; while working it updates in real time (cumulative, with a live estimate
+until exact usage arrives). While working it adds `Working/Retrying`,
 `tok/s` and `[Esc abort]`. The branch appears in brackets only inside a git
 repository; the home directory is shortened to `~`. The compact footer drops
 fields by terminal width. Full field list: `reference-tui`.

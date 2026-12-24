@@ -2037,7 +2037,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             if tmux.has_session("welight"):
                 tmux.kill_session("welight")
 
-    # UI-040 busy footer keeps cost after model on the first line when it fits
+    # UI-040 busy footer keeps the cumulative session cost on the second line
     def ui040():
         mock = MockBurstStreamLLM(duration=2.0)
         try:
@@ -2068,20 +2068,23 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.wait_until(
                 "wecost",
                 lambda ls: any("Working" in l for l in ls)
-                and any("mock/m1" in l and re.search(r"\$[0-9]+\.[0-9]{4}", l) for l in ls),
+                and any("Working" in l and re.search(r"\$[0-9]+\.[0-9]{4}", l) for l in ls),
                 5,
-                "Working status with cost on footer line 1",
+                "Working status with session cost on footer line 2",
             )
-            model_line = next(l for l in lines if "mock/m1" in l and "$" in l)
             status_line = next(l for l in lines if "Working" in l)
-            check(model_line.startswith("~/w "), f"UI-040 model/cost line is not footer line 1: {model_line!r}")
-            check(model_line.find("mock/m1") < estimated_context.search(model_line).start() < model_line.find("$"),
-                  f"UI-040 cost is not after model/context: {model_line!r}")
-            check("$" not in status_line and "cost:" not in status_line, f"UI-040 duplicate cost on Working line: {status_line!r}")
+            model_line = next(l for l in lines if "mock/m1" in l)
+            check(model_line.startswith("~/w "), f"UI-040 model line is not footer line 1: {model_line!r}")
+            check("$" not in model_line and "cost:" not in model_line, f"UI-040 line 1 must not carry the cost: {model_line!r}")
+            m = re.search(r"\$[0-9]+\.[0-9]{4}", status_line)
+            check(m is not None, f"UI-040 Working line has no cost value: {status_line!r}")
+            check(status_line.find("$") < status_line.find("[Esc abort]") if "[Esc abort]" in status_line else True,
+                  f"UI-040 cost must precede [Esc abort]: {status_line!r}")
+            check("cost:" not in status_line, f"UI-040 Working line still uses the cost: label: {status_line!r}")
             check(all(visible_len(l) <= 80 for l in lines), "UI-040 row wider than 80")
             save_artifact("UI-040", "wecost")
             tmux.send("wecost", key="Escape")
-            return "Working footer line 1 shows cost after context when width fits"
+            return "Working footer line 2 shows the live cumulative session cost"
         finally:
             mock.close()
             if tmux.has_session("wecost"):

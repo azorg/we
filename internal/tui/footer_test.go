@@ -121,7 +121,7 @@ func TestFooterHidesModelUntilSetupComplete(t *testing.T) {
 	}
 }
 
-func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
+func TestBusyFooterShowsSessionCostOnLine2Only(t *testing.T) {
 	th, _ := LookupTheme("dark")
 	cfg := config.Default()
 	cfg.Providers = map[string]config.Provider{
@@ -138,29 +138,33 @@ func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
 	}
 	base := "/tmp/project p/m 0.0%/128K"
 	costSeg := " $0.0173"
-	fitCols := markdown.VisibleWidth(base) + markdown.VisibleWidth(costSeg)
 	lines := s.fullFooterLines(200)
 	if len(lines) != 2 {
 		t.Fatalf("busy full footer lines = %d, want 2: %q", len(lines), lines)
 	}
-	if lines[0] != base+costSeg {
-		t.Errorf("busy footer line 1 = %q, want %q", lines[0], base+costSeg)
-	}
-	if !strings.Contains(lines[1], "Working") || strings.Contains(lines[1], "$0.0173") || strings.Contains(lines[1], "cost:") {
-		t.Errorf("busy footer line 2 must show Working without cost: %q", lines[1])
-	}
-	// At the exact minimal width cost still fits; one column narrower it is
-	// omitted, not wrapped or truncated.
-	lines = s.fullFooterLines(fitCols)
-	if len(lines) < 2 || lines[0] != base+costSeg {
-		t.Errorf("fit-width busy footer line 1 = %q, want %q (lines=%q)", lines[0], base+costSeg, lines)
-	}
-	lines = s.fullFooterLines(fitCols - 1)
+	// Line 1 never carries the cost (REQ-TUI-029, D-243).
 	if lines[0] != base {
-		t.Errorf("narrow busy footer line 1 = %q, want %q", lines[0], base)
+		t.Errorf("busy footer line 1 = %q, want %q (no cost)", lines[0], base)
 	}
-	if strings.Contains(strings.Join(lines, "\n"), "$0.0173") || strings.Contains(strings.Join(lines, "\n"), "cost:") {
-		t.Errorf("narrow busy footer leaked cost: %q", lines)
+	// Line 2 carries the live session cost before [Esc abort].
+	if !strings.Contains(lines[1], "Working") || !strings.Contains(lines[1], "$0.0173") || strings.Contains(lines[1], "cost:") {
+		t.Errorf("busy footer line 2 must show Working with live session cost: %q", lines[1])
+	}
+	if strings.Index(lines[1], "$0.0173") > strings.Index(lines[1], "[Esc abort]") {
+		t.Errorf("busy cost must precede [Esc abort]: %q", lines[1])
+	}
+	// Fit-or-drop on line 2: the cost drops when the line cannot fit it,
+	// never wraps or truncates. The fit check in fullFooterLines compares
+	// the segments without the trailing abort hint.
+	busyNoCostNoAbort := strings.Replace(strings.Replace(lines[1], costSeg, "", 1), " [Esc abort]", "", 1)
+	lines = s.fullFooterLines(markdown.VisibleWidth(busyNoCostNoAbort))
+	if len(lines) < 2 || lines[0] != base || strings.Contains(lines[1], "$0.0173") {
+		t.Errorf("fit-width busy footer must drop cost from line 2: lines=%q", lines)
+	}
+	// At the exact width where the cost fits it is still shown.
+	lines = s.fullFooterLines(markdown.VisibleWidth(busyNoCostNoAbort) + markdown.VisibleWidth(costSeg))
+	if len(lines) < 2 || lines[0] != base || !strings.Contains(lines[1], "$0.0173") {
+		t.Errorf("exact-width busy footer must keep cost on line 2: lines=%q", lines)
 	}
 	// When idle, line 1 stays model-only and cost remains on footer line 2.
 	s.busy = false

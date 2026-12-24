@@ -317,14 +317,6 @@ func (s *session) fullFooterLines(cols int) []string {
 		footerSegment{" ", s.theme.Muted}, footerSegment{modelText, modelFG},
 		footerSegment{" ", s.theme.Muted}, footerSegment{ctxText, s.theme.Text},
 	)
-	if s.busy {
-		if cost, ok := s.costText(); ok {
-			costSegs := []footerSegment{{" ", s.theme.Muted}, {cost, s.footerCostFG()}}
-			if footerSegmentsWidth(line1Segs)+footerSegmentsWidth(costSegs) <= cols {
-				line1Segs = append(line1Segs, costSegs...)
-			}
-		}
-	}
 	if markerSegs := s.redactionMarkerSegments(); len(markerSegs) > 0 {
 		if footerSegmentsWidth(line1Segs)+footerSegmentsWidth(markerSegs) <= cols {
 			line1Segs = append(line1Segs, markerSegs...)
@@ -365,6 +357,14 @@ func (s *session) fullFooterLines(cols int) []string {
 		}
 		segs = append(segs, s.tokenUsageSegments(u)...)
 		segs = append(segs, s.byteUsageSegments(u)...)
+		// Session cost stays on line 2 in both modes (REQ-TUI-029): the
+		// same cumulative value, live-updated while busy, fit-or-drop.
+		if cost, ok := s.costText(); ok {
+			costSegs := []footerSegment{{" ", s.theme.Muted}, {cost, s.footerCostFG()}}
+			if footerSegmentsWidth(segs)+footerSegmentsWidth(costSegs) <= cols {
+				segs = append(segs, costSegs...)
+			}
+		}
 		abortSeg := footerSegment{" [Esc abort]", s.theme.Text}
 		total := s.activeSubagentCount()
 		if total > 0 {

@@ -2,6 +2,15 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-24 (AI-ассистент) <footer-cost-line2> — стоимость сессии в футере только на строке 2 (`D-243`)
+
+- Основание: сообщения Автора 2026-12-24: «Почему ты пишешь, что стоимость и в первой и во второй строке?», «Не лучше ли ВСЕГДА выводить стоимость НА ОДНОЙ строке?», «уточни как у pi/opencode/codewhale», «нам важно "итого"», «Для субагентов стоимость отображать тоже суммарную», «Давай норматив уточним. Выводим стоимость ТОЛЬКО на второй строке. Это итоговая стоимость ВСЕЙ сессии. Там же выводим стоимость в процессе работы (суммарную, но обновляющуюся в реальном времени). Утверждаю. Реализуй».
+- Сравнение аналогов (research 0030/0005): pi 1.10.0 — одна позиция (строка 2, накопленная стоимость сессии); opencode — в ядре футера стоимости нет, популярен плагин opencode-statusbar с live per-session итогом; codewhale 0.10.4 — стоимости в футере нет.
+- Норматив: `REQ-TUI-029` (`doc/SPEC/SPEC.md`) — поле стоимости только на строке 2 в обоих режимах (busy и ввод), значение — суммарная стоимость всей сессии, live-обновление по usage и оценке итерации, fit-or-drop; строка 1 — без стоимости. `SPEC-T` §2.1.6/§5.7, `AC-TUI-01`, `SPEC-H`, TRACE/TRACE-MAP/EVIDENCE обновлены. Решение — `D-243` (`doc/ai/quality/DECISIONS.md`).
+- Код: `internal/tui/footer.go` `fullFooterLines` — удалён cost из busy-строки 1, добавлен в busy-строку 2 перед `[Esc abort]` (fit-or-drop); idle-ветка без изменений (стоимость уже на строке 2). Субагент: стоимость в наблюдении/пикере — суммарный `Usage` субагента (итого), код не менялся (уже суммарный).
+- Тесты: `TestBusyFooterShowsSessionCostOnLine2Only` (вместо `TestBusyFooterShowsCostAfterModelOnlyWhenItFits`); `go test ./internal/tui ./internal/cmd -count=1` PASS; tmux `UI-040` обновлён (`scripts/tui-tmux-test.py`), `make tui-tmux-check` — 86/86 PASS; `TUI-CHECKS.tsv` (`UI-040`) обновлён.
+- Документы: handbook RU/EN (`03-tui`, `92-reference-tui` через `tools/handbook`), manual RU/EN, `doc/ai/STATE.md`, `doc/ai/index/*` (`make index`); `make handbook-check`, `make trace-check`, `make docs-i18n-check`, `make man-check`, `make blanklines-check`, `make tui-width-check` PASS; push не выполнялся (`D-07`).
+
 ## 2026-12-24 (AI-ассистент) <bug0128-startup-input> — стартовый опрос TUI больше не теряет пользовательский ввод
 
 - Дефект: [BUG 0128](doc/ai/bugs/0128.startup-query-swallows-input.md) ИСПРАВЛЕН по вопросу Автора «`queryTerminalCapabilities` — что это за проблема? Я бы разобрал» (наблюдение аудита 0081 §3.4): цикл стартового опроса читал ответы до `DA1` в локальный буфер и выбрасывал не-ответные байты, теряя набранный текст/вставку (а без `DA1` — до 80 мс ожидания).
