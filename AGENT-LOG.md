@@ -2,6 +2,16 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-24 (AI-ассистент) <pre-release-ci-fixes> — пред-релизная подготовка 0.0.1: красные CI-прогоны `develop` (`D-248`)
+
+- Основание: указание Автора 2026-12-24: «Давай проведем предрелизную подготовку и зальем develop в main»; далее «Я поправил README — возьми его в commit», «Работай в ветке develop».
+- Диагностика: CI run 51664746527 (`develop@ad15422d`) — 3 красных дjobs. `gates`/`race-e2e`: `TestE2EMatrix/E2E-013` FAIL — `ext test` (Python-расширение) возвращает `runtime unavailable: python (no OS sandbox (bubblewrap) available: bwrap not found in PATH)`: `bubblewrap` ставился только в дjob `extensions`, а процессные расширения fail-closed без ОС-песочницы (это корректное поведение, не дефект кода). `docs`: все 8 PDF FAIL — `weasyprint` 62.3 при импорте `dlopen`-ит `libgobject-2.0`/`libfontconfig`/`libpangoft2`; в раннере отсутствовали `libglib2.0-0` и `libfontconfig1`. Данные race-детектора: `ok` по всем пакетам, гонки нет.
+- Исправление: `.github/workflows/ci.yml` — `bubblewrap` + `sysctl kernel.apparmor_restrict_unprivileged_userns=0` в дjobs `gates` и `race-e2e`; в дjob `docs` добавлены `libglib2.0-0`, `libfontconfig1` и smoke-проверка `import weasyprint` сразу после установки; `scripts/build-docs.sh` — при FAIL печатается хвост `weasy.log` (раньше только `pandoc.log`/`soffice.log`). Код и тесты `we` не менялись.
+- Правки Автора: удаление строки с иконкой `icon/we-icon.svg` из `README.md`/`README.en.md` — включено как есть (`D-08`); пересобраны встроенные handbook-топики (`make handbook`) и карты индекса (`make index`).
+- Проверки: `make check` PASS (`we 0.0.1+7fb5c34`, `build/0131-check-develop3.log`); `make release-check` PASS (`build/0131-release-check-develop.log`); `make test-race` PASS на том же Go-коде (`build/0131-test-race.log`); `make docs` PASS локально (12 файлов, 8 PDF); `make blanklines-check`, `make readme-check`, `make docs-i18n-check`, `make scaffold-check` PASS. Воспроизведение E2E-013 с `WE_BWRAP=/usr/bin/bwrap` — PASS (`build/bugs/0131/repro-after.log`); без `bwrap` в PATH — FAIL (подтверждение причины).
+- Документы: `D-248` в `DECISIONS.md`, запись в `STATE.md`, `SPEC-R` §6 обновлён (bubblewrap в `gates`/`race-e2e`, библиотеки Pango/GLib/Fontconfig в `docs`).
+- Остаток: push и merge `develop`→`main` — по указанию Автора (`D-07`/`D-10`); тег `v0.0.1` и release-поставка — после merge и решения Автора.
+
 ## 2026-12-24 (AI-ассистент) <ai-rnd-remaining> — остаточные стандарты `ai-rnd` (`D-247`, план 0115)
 
 - Основание: указание Автора «Давай попробуем внедрить по пунктам. Начинай» после сверки `D-246`/план 0114.

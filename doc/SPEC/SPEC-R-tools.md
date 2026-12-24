@@ -82,16 +82,20 @@ Linux (любой современный дистрибутив, без спис
 Конфигурация: `.github/workflows/ci.yml`; запуск на `ubuntu-24.04` по push и
 pull request в `develop`/`main`, права только `contents: read`.
 
-- `gates`: системные `tmux` и `poppler-utils`, закреплённые `golangci-lint`
-  v2.14.0, `gosec` v2.29.0, `govulncheck` v1.9.0; цель `make check` (L0/L1).
+- `gates`: системные `tmux`, `poppler-utils` и `bubblewrap` (E2E-013
+  запускает процессное расширение в ОС-песочнице), закреплённые
+  `golangci-lint` v2.14.0, `gosec` v2.29.0, `govulncheck` v1.9.0;
+  цель `make check` (L0/L1).
 - `race-e2e`: `make test-race`, `make e2e-matrix-check`,
   `make redact-corpus-check`, тесты с `-tags we_firefox_mcp`, дополнительные
-  fuzz-цели (`FuzzRender`, `FuzzLoadLibrary`, `FuzzMaskRoundTrip`).
+  fuzz-цели (`FuzzRender`, `FuzzLoadLibrary`, `FuzzMaskRoundTrip`);
+  системные `gcc`, `tmux` и `bubblewrap` (E2E-013).
 - `extensions`: `bubblewrap` (при необходимости разрешение user namespaces),
   `make ext-pilot-check` (12 задач, RU/EN), `make check-external`.
 - `windows`: `wine` и `xvfb`, `make windows-check` (кросс-сборка Windows и
   Wine smoke), `make build-linux-arm64`.
-- `docs`: `pandoc`, `weasyprint`, `pyphen`; `make docs` (TXT/ODT/PDF).
+- `docs`: `pandoc`, `weasyprint`, `pyphen` и системные библиотеки
+  Pango/GLib/Fontconfig (импорт `weasyprint`); `make docs` (TXT/ODT/PDF).
 
 Приватный комплект `../ai-rnd` в GitHub-раннере недоступен: `ai-docs-check`,
 `idea-check`, `debt-check`, `readme-check` и проверка внешних Markdown-ссылок
