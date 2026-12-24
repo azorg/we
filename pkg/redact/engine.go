@@ -710,6 +710,19 @@ func (e *Engine) UnmaskValue(token string) (string, bool) {
 	return value, ok
 }
 
+// Replacement returns the known substitution for value from the vault. It is
+// used by local approval dialogs to show what masking would replace a value
+// with without generating a second, different substitution.
+func (e *Engine) Replacement(value string) (string, bool) {
+	if e == nil || value == "" {
+		return "", false
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	replacement, ok := e.valueTo[value]
+	return replacement, ok
+}
+
 // Unresolved returns placeholder-shaped tokens in text that are not present in
 // the vault, in order of first appearance. Known tokens are ignored, so callers
 // can check for leftovers after Unmask (for example placeholders from a resumed

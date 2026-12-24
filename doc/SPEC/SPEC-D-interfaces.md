@@ -243,7 +243,7 @@ glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до 
 - Библиотека: redaction — публичная библиотека `pkg/redact` (stdlib-only,
   без импортов `internal/*`): движок (`Engine`, `Options`, `Policy`,
   `Markers`, `Entity`, `Candidate`, `StreamDecoder`, `Mask`/`Unmask`/
-  `Unresolved`/`Preview`, `MaskValue`/`MaskFragments`), детекторы
+  `Unresolved`/`Preview`/`Replacement`, `MaskValue`/`MaskFragments`), детекторы
   `pkg/redact/detect` (реестр шаблонов: сложное выражение + `capture`(ы) +
   валидаторы/контекст + правило замены; встроенная zero-config
   `embedded.yaml` без словарей; внешние библиотеки YAML (основной формат)/JSON (резервный)/TXT —
@@ -313,15 +313,19 @@ glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до 
   inline-меню в едином стиле approval/trust (`[redaction]`, действие
   `m`/`a`/`d`/Esc и область `1 once`/`2 session`/`3 project`/
   `4 global`, `?` — справка; `m`/`a` + `2/3/4` = `maskAll`/`sendAll`),
-  кандидаты показываются с маскированными превью значений (первый/последний
-  символ, `***`, до четырёх на тип, без сырых значений),
+  кандидаты показываются в локальном диалоге парами «значение →
+  подстановка» (`KIND: "value" -> "replacement"`, до четырёх уникальных
+  на тип, без `***`; подстановка точная для `m`, для `a` — пометка «send
+  raw values without replacement»), сырые значения диалога не пишутся в
+  транскрипт/сессию/аудит/логи,
   один вопрос на исходящий запрос; при политике ≠ `ask` — индикатор в
   футере/статусе; `#[...]` при `prefix: "#["` — с предупреждением о
   Rust. В неинтерактивном режиме без approver'а `ask` — ошибка с
   указанием причины/типов и `--redaction-policy mask|send` без вызова
   провайдера; в RPC/расширениях — событие запроса решения (кандидаты:
-  `kind`, `count`, `previews`) и ответ `mask|send|cancel` + `scope` без
-  сырых значений; маскирование
+  `kind`, `count`, `replacements` = `[{value, replacement}]`, только
+  локальному клиенту для показа диалога, без записи в логи) и ответ
+  `mask|send|cancel` + `scope`; маскирование
   действует для всех провайдеров/режимов.
 
 ### 2.4d. Индекс рабочего пространства и MCP-мост (`we idx`, D-127/D-128)

@@ -758,9 +758,12 @@ explicit error (reason: no interactive approver, candidate kinds and the
 `mask`/`send` policies need no dialog. `we run --redaction-policy
 ask|mask|send` overrides the policy for this run only (never persisted;
 `send` warns) — convenient for CI/benchmarks without editing
-`~/.we/config.yaml`. The `ask` menu shows masked previews of matched values
-(first/last character, `***`, for example `PASSWORD ("h***2")`); raw values
-are never logged or audited. `we redaction status` prints `redaction:
+`~/.we/config.yaml`. The `ask` menu locally shows up to four distinct
+"what is replaced -> what replaces it" pairs per candidate kind without
+asterisk masking — for example `PASSWORD: "old-value" -> "new-value"`; `m`
+sends exactly the shown replacements, while `a` sends raw values without
+replacement. The pairs exist only in this local dialog and are never written
+to the transcript, session, audit or logs. `we redaction status` prints `redaction:
 enabled`, `effective-policy` and `effective-source: user|project` (a
 project entry narrowed the user policy).
 

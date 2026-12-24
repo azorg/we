@@ -50,8 +50,19 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
     write grants cover write/edit. Other tools cannot receive directory grants.
 
 func FormatRedactionCandidate(c RedactionCandidateSummary) string
-    FormatRedactionCandidate renders one candidate summary for CLI/TUI prompts:
-    kind, count when greater than one, and masked value previews (BUG 0063).
+    FormatRedactionCandidate renders one candidate kind for the local ask
+    dialog: kind, count when greater than one, and explicit value -> replacement
+    pairs (never masked with asterisks).
+
+func FormatRedactionKinds(req RedactionRequest) string
+    FormatRedactionKinds renders candidate kinds and counts without values for
+    transcript, session and audit-safe decision summaries.
+
+func FormatRedactionSummaryLines(req RedactionRequest) []string
+    FormatRedactionSummaryLines renders the candidate list header and one line
+    per kind for TUI/CLI local dialogs. The returned text contains raw candidate
+    values and their replacements; callers must keep it in the local dialog and
+    out of transcripts, sessions, audit and logs.
 
 func GuardPanic()
     GuardPanic restores registered process state (the TUI terminal modes) and
@@ -592,19 +603,27 @@ func (f RedactionApproverFunc) ApproveRedaction(ctx context.Context, req Redacti
     ApproveRedaction implements RedactionApprover.
 
 type RedactionCandidateSummary struct {
-	Kind     string
-	Count    int
-	Previews []string
+	Kind         string
+	Count        int
+	Replacements []RedactionReplacement
 }
-    RedactionCandidateSummary describes one kind of redaction candidate without
-    exposing its raw value. Previews holds masked hints (first/last rune with
-    "***" in the middle) so the user can tell which values matched.
+    RedactionCandidateSummary describes one kind of redaction candidate. Count
+    is the number of candidate values and Replacements holds up to four distinct
+    value -> substitution pairs for the local ask dialog.
 
 type RedactionDecision struct {
 	Action RedactionAction
 	Scope  RedactionScope
 }
     RedactionDecision is the user's redaction menu answer.
+
+type RedactionReplacement struct {
+	Value       string
+	Replacement string
+}
+    RedactionReplacement pairs one candidate value with the exact substitution
+    masking would use for it. It is shown only in the local interactive ask
+    dialog so the user can see what would be replaced with what.
 
 type RedactionRequest struct {
 	Candidates []RedactionCandidateSummary

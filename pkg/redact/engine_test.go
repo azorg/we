@@ -578,6 +578,21 @@ func Test_PreviewValue(t *testing.T) {
 	}
 }
 
+func Test_EngineReplacementReadsVault(t *testing.T) {
+	e := NewDefault()
+	if _, ok := e.Replacement("hjb@isdffza.invalid"); ok {
+		t.Fatalf("unknown value has a replacement")
+	}
+	masked := e.Mask("mail hjb@isdffza.invalid")
+	repl, ok := e.Replacement("hjb@isdffza.invalid")
+	if !ok || repl == "" || repl == "hjb@isdffza.invalid" || !strings.Contains(masked, repl) {
+		t.Fatalf("Replacement = %q, %v (masked %q)", repl, ok, masked)
+	}
+	if got, ok := e.UnmaskValue(repl); !ok || got != "hjb@isdffza.invalid" {
+		t.Fatalf("UnmaskValue = %q, %v", got, ok)
+	}
+}
+
 func Test_DetectKindForMarkers(t *testing.T) {
 	e := NewDefault()
 	m := DefaultMarkers()

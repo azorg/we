@@ -258,13 +258,21 @@ const (
 	RedactionScopeGlobal  RedactionScope = "global"
 )
 
-// RedactionCandidateSummary describes one kind of redaction candidate without
-// exposing its raw value. Previews holds masked hints (first/last rune with
-// "***" in the middle) so the user can tell which values matched.
+// RedactionReplacement pairs one candidate value with the exact substitution
+// masking would use for it. It is shown only in the local interactive ask
+// dialog so the user can see what would be replaced with what.
+type RedactionReplacement struct {
+	Value       string
+	Replacement string
+}
+
+// RedactionCandidateSummary describes one kind of redaction candidate. Count
+// is the number of candidate values and Replacements holds up to four distinct
+// value -> substitution pairs for the local ask dialog.
 type RedactionCandidateSummary struct {
-	Kind     string
-	Count    int
-	Previews []string
+	Kind         string
+	Count        int
+	Replacements []RedactionReplacement
 }
 
 // RedactionRequest asks the user to decide how to handle redaction candidates

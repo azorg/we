@@ -9601,3 +9601,11 @@
 ## 2026-12-24 — режим 1, сценарий B, DOC-01
 
 Сверка 501 документа: 412 требуют ручного разбора. Исправлены шаблон дефекта, сводка и явные статусы, см. doc/ai/quality/AI-DOCS.md. Урок L-31 внедрён отдельно в ai-rnd и отправлен в main. В we отправка не выполнялась.
+
+## 2026-12-24 (AI-ассистент) — диалог redaction approval: «что заменяется → чем заменяется» (ADR-0074, D-233)
+
+- Основание: указание Автора: при политике `ask` видеть, ЧТО заменяется на ЧТО, без звёздочек; сделать качественный TUI-диалог redaction approval; закрепить в SPEC.
+- Реализовано: `RedactionReplacement{Value, Replacement}` и `RedactionCandidateSummary.Replacements` (замена `Previews`); `Engine.Replacement`; в `prepareOutboundRequest` подстановки материализуются до показа диалога, чтобы показанная замена совпадала с фактической при `m`; `FormatRedactionSummaryLines`/`FormatRedactionCandidate`/`FormatRedactionKinds`; TUI-диалог (список пар и пояснения `m`/`a`/`d`), CLI-меню, RPC `redaction_ask` с `replacements`; строка решения в транскрипте — только типы/количество; help обновлён.
+- SPEC/документы: `REQ-SEC-050/051`, `AC-SEC-05/06`, `SPEC-C` §4.0a, `SPEC-D` §2.4b/§3, `SPEC-T` §5.3a, `doc/manual/manual.{ru,en}.md`, встроенный справочник, `doc/ai/adr/0074-redaction-ask-value-replacement.md`, план `0112`, протокол `0087`, `D-233`, TRACE-MAP/TRACE, EVIDENCE, TUI-CHECKS `UI-059`.
+- Тесты: `Test_EngineReplacementReadsVault`, `TestRunRedactionAskRequestPreviews` (обновлён), `TestRedactionCandidateSummaryReplacements`, `TestRPCApproveRedactionEmitsReplacements`, `TestRedactionPromptShowsValueReplacements`, tmux `UI-059` (пары и отсутствие `***`).
+- Проверки: `go test ./pkg/redact ./internal/core ./internal/cmd ./internal/tui -count=1` PASS; `make tui-tmux-check` ok (86 checks); `make coverage-check` ok (53 packages ≥80%); `make check` PASS; push не выполнялся (`D-07`).

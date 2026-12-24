@@ -305,7 +305,11 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 func (s *rpcSession) approveRedaction(ctx context.Context, req core.RedactionRequest) (core.RedactionDecision, error) {
 	cands := make([]map[string]any, 0, len(req.Candidates))
 	for _, c := range req.Candidates {
-		cands = append(cands, map[string]any{"kind": c.Kind, "count": c.Count, "previews": c.Previews})
+		replacements := make([]map[string]any, 0, len(c.Replacements))
+		for _, r := range c.Replacements {
+			replacements = append(replacements, map[string]any{"value": r.Value, "replacement": r.Replacement})
+		}
+		cands = append(cands, map[string]any{"kind": c.Kind, "count": c.Count, "replacements": replacements})
 	}
 	ch := make(chan core.RedactionDecision, 1)
 	s.mu.Lock()

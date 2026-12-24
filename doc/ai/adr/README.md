@@ -92,6 +92,7 @@
 | ADR-0072 | [0072-embedded-handbook.md](0072-embedded-handbook.md) | Встроенный двуязычный (RU/EN) справочник `we handbook`: компактный слой тем + сгенерированный референс из реестров + полные пользовательские руководства как есть (manual/extensions/FAQ/FEATURES/README/ROADMAP/man), команда CLI/TUI `/handbook` в транскрипт, экспорт markdown/txt, гейт `handbook-check`; внутренние нормативы не публикуются | ПРИНЯТО (проект, реализация — план 0111) | `D-224`, план 0111 |
 
 | ADR-0073 | [ADR-0073](0073-handbook-public-links.md) | Очистка внутренних ссылок при встраивании, уточнение ADR-0072 | ПРИНЯТО | D-229 |
+| ADR-0074 | [0074-redaction-ask-value-replacement.md](0074-redaction-ask-value-replacement.md) | Диалог redaction approval: пары «значение → подстановка» без `***`, точная подстановка активного стиля, RPC `replacements` | ПРИНЯТО | D-233, план 0112, протокол 0087 |
 
 ## Правила
 

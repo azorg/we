@@ -82,7 +82,12 @@ func (a *Agent) prepareOutboundRequest(ctx context.Context, req llm.Request) (ll
 		kinds := candidateKinds(ask)
 		return llm.Request{}, fmt.Errorf("%w for %s (policy ask, non-interactive); use --redaction-policy mask|send or set redaction.policy", ErrRedactionNoApprover, kinds)
 	}
-	decision, err := a.opts.RedactionApprover.ApproveRedaction(ctx, buildRedactionRequest(ask))
+	// Materialize the exact substitutions for this request before showing the
+	// dialog. tokenFor registers each value in the vault, so choosing mask
+	// afterwards reuses exactly the replacements the user saw; the temporary
+	// masked request is discarded.
+	_ = maskRequestCandidates(re, prepared, nil)
+	decision, err := a.opts.RedactionApprover.ApproveRedaction(ctx, buildRedactionRequest(ask, re))
 	if err != nil {
 		return llm.Request{}, fmt.Errorf("core: redaction decision: %w", err)
 	}
@@ -147,47 +152,87 @@ func candidateKinds(cands []redact.Candidate) string {
 	return strings.Join(names, ", ")
 }
 
-// redactionPreviewMax caps masked value previews shown per candidate kind.
-const redactionPreviewMax = 4
+// redactionReplacementMax caps distinct value -> replacement pairs shown per
+// candidate kind in the local ask dialog.
+const redactionReplacementMax = 4
 
-// FormatRedactionCandidate renders one candidate summary for CLI/TUI prompts:
-// kind, count when greater than one, and masked value previews (BUG 0063).
+// FormatRedactionCandidate renders one candidate kind for the local ask dialog:
+// kind, count when greater than one, and explicit value -> replacement pairs
+// (never masked with asterisks).
 func FormatRedactionCandidate(c RedactionCandidateSummary) string {
 	var b strings.Builder
 	b.WriteString(c.Kind)
 	if c.Count > 1 {
 		fmt.Fprintf(&b, " x%d", c.Count)
 	}
-	if len(c.Previews) > 0 {
-		quoted := make([]string, 0, len(c.Previews))
-		for _, p := range c.Previews {
-			quoted = append(quoted, strconv.Quote(p))
+	if len(c.Replacements) > 0 {
+		pairs := make([]string, 0, len(c.Replacements))
+		for _, r := range c.Replacements {
+			pairs = append(pairs, strconv.Quote(r.Value)+" -> "+strconv.Quote(r.Replacement))
 		}
-		fmt.Fprintf(&b, " (%s)", strings.Join(quoted, ", "))
+		b.WriteString(": ")
+		b.WriteString(strings.Join(pairs, "; "))
 	}
 	return b.String()
 }
 
-func buildRedactionRequest(cands []redact.Candidate) RedactionRequest {
+// FormatRedactionSummaryLines renders the candidate list header and one line
+// per kind for TUI/CLI local dialogs. The returned text contains raw candidate
+// values and their replacements; callers must keep it in the local dialog and
+// out of transcripts, sessions, audit and logs.
+func FormatRedactionSummaryLines(req RedactionRequest) []string {
+	header := fmt.Sprintf("[redaction] found %d candidate(s):", req.Total)
+	if len(req.Candidates) == 0 {
+		return []string{header + " none"}
+	}
+	lines := make([]string, 0, len(req.Candidates)+1)
+	lines = append(lines, header)
+	for _, c := range req.Candidates {
+		lines = append(lines, "  "+FormatRedactionCandidate(c))
+	}
+	return lines
+}
+
+// FormatRedactionKinds renders candidate kinds and counts without values for
+// transcript, session and audit-safe decision summaries.
+func FormatRedactionKinds(req RedactionRequest) string {
+	if len(req.Candidates) == 0 {
+		return "none"
+	}
+	parts := make([]string, 0, len(req.Candidates))
+	for _, c := range req.Candidates {
+		part := c.Kind
+		if c.Count > 1 {
+			part = fmt.Sprintf("%s x%d", part, c.Count)
+		}
+		parts = append(parts, part)
+	}
+	return strings.Join(parts, ", ")
+}
+
+func buildRedactionRequest(cands []redact.Candidate, re *redact.Engine) RedactionRequest {
 	counts := map[string]int{}
-	previews := map[string][]string{}
-	seenPreview := map[string]map[string]bool{}
+	replacements := map[string][]RedactionReplacement{}
+	seenValue := map[string]map[string]bool{}
 	total := 0
 	for _, c := range cands {
 		counts[c.Kind]++
 		total++
-		p := redact.PreviewValue(c.Value)
-		if p == "" {
+		if re == nil {
 			continue
 		}
-		if seenPreview[c.Kind] == nil {
-			seenPreview[c.Kind] = map[string]bool{}
-		}
-		if seenPreview[c.Kind][p] {
+		replacement, ok := re.Replacement(c.Value)
+		if !ok || replacement == "" {
 			continue
 		}
-		seenPreview[c.Kind][p] = true
-		previews[c.Kind] = append(previews[c.Kind], p)
+		if seenValue[c.Kind] == nil {
+			seenValue[c.Kind] = map[string]bool{}
+		}
+		if seenValue[c.Kind][c.Value] {
+			continue
+		}
+		seenValue[c.Kind][c.Value] = true
+		replacements[c.Kind] = append(replacements[c.Kind], RedactionReplacement{Value: c.Value, Replacement: replacement})
 	}
 	kinds := make([]string, 0, len(counts))
 	for k := range counts {
@@ -196,12 +241,12 @@ func buildRedactionRequest(cands []redact.Candidate) RedactionRequest {
 	sort.Strings(kinds)
 	summaries := make([]RedactionCandidateSummary, 0, len(kinds))
 	for _, k := range kinds {
-		ps := previews[k]
-		sort.Strings(ps)
-		if len(ps) > redactionPreviewMax {
-			ps = ps[:redactionPreviewMax]
+		rs := replacements[k]
+		sort.Slice(rs, func(i, j int) bool { return rs[i].Value < rs[j].Value })
+		if len(rs) > redactionReplacementMax {
+			rs = rs[:redactionReplacementMax]
 		}
-		summaries = append(summaries, RedactionCandidateSummary{Kind: k, Count: counts[k], Previews: ps})
+		summaries = append(summaries, RedactionCandidateSummary{Kind: k, Count: counts[k], Replacements: rs})
 	}
 	return RedactionRequest{Candidates: summaries, Total: total}
 }

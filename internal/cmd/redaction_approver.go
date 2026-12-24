@@ -26,15 +26,22 @@ func newCLIRedactionApprover(streams IO) core.RedactionApprover {
 		var action core.RedactionAction
 		for {
 			if stage == "action" {
-				outWritef(streams.Stdout, "[redaction] found %d candidate(s): %s\n", req.Total, summary)
-				outWriteln(streams.Stdout, "action: m=mask  a=send as is  d/Esc=cancel  ?=help")
+				outWriteln(streams.Stdout, summary)
+				outWriteln(streams.Stdout, "m=mask — send with the values replaced as shown above")
+				outWriteln(streams.Stdout, "a=send as is — send raw values without replacement")
+				outWriteln(streams.Stdout, "d/Esc=cancel — do not send  ?=help")
 				outWritestr(streams.Stdout, "redaction> ")
 			} else {
 				label := string(action)
+				detail := "send with the replacements shown below"
 				if action == core.RedactionActionSend {
 					label = "send as is"
+					detail = "send raw values without replacement"
 				}
-				outWritef(streams.Stdout, "[redaction] %s · %s\n", label, summary)
+				outWritef(streams.Stdout, "[redaction] %s — %s · %d candidate(s)\n", label, detail, req.Total)
+				for _, c := range req.Candidates {
+					outWriteln(streams.Stdout, "  "+core.FormatRedactionCandidate(c))
+				}
 				outWriteln(streams.Stdout, "scope: 1=once 2=session 3=project 4=global | Esc=back d=cancel")
 				outWritestr(streams.Stdout, "scope> ")
 			}
@@ -44,7 +51,8 @@ func newCLIRedactionApprover(streams IO) core.RedactionApprover {
 			}
 			raw := strings.ToLower(strings.TrimSpace(line))
 			if raw == "?" || raw == "h" || raw == "help" {
-				outWriteln(streams.Stdout, "m=mask, a=send as is, d/Esc=cancel; scope 1=once 2=session 3=project 4=global; explicit #hide[...] is always masked")
+				outWriteln(streams.Stdout, "candidates are shown as VALUE -> REPLACEMENT (local to this dialog; never logged)")
+				outWriteln(streams.Stdout, "m=mask (replace as shown), a=send as is (raw), d/Esc=cancel; scope 1=once 2=session 3=project 4=global; explicit #hide[...] is always masked")
 				continue
 			}
 			if stage == "action" {
@@ -80,14 +88,10 @@ func newCLIRedactionApprover(streams IO) core.RedactionApprover {
 	})
 }
 
-// redactionCandidateSummary renders candidate kinds, counts and masked value
-// previews for the interactive CLI redaction menu.
+// redactionCandidateSummary renders the candidate dialog block (header plus
+// value -> replacement pairs) for the interactive CLI redaction menu.
 func redactionCandidateSummary(req core.RedactionRequest) string {
-	parts := make([]string, 0, len(req.Candidates))
-	for _, c := range req.Candidates {
-		parts = append(parts, core.FormatRedactionCandidate(c))
-	}
-	return strings.Join(parts, ", ")
+	return strings.Join(core.FormatRedactionSummaryLines(req), "\n")
 }
 
 // EOF: "redaction_approver.go"

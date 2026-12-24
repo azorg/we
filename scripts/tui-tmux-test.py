@@ -3768,13 +3768,17 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
                 session,
-                lambda ls: any("[redaction] found 1 candidate(s): EMAIL" in l for l in ls)
-                and any("action: m=mask  a=send as is  d/Esc=cancel" in l for l in ls),
+                lambda ls: any("[redaction] found 1 candidate(s):" in l for l in ls)
+                and any("EMAIL:" in l and " -> " in l for l in ls)
+                and any("m=mask — send with the values replaced as shown above" in l for l in ls),
                 5,
                 "redaction ASK action prompt",
             )
             check(len(mock.request_bodies()) == 0, "provider called before redaction decision")
             check(all(visible_len(l) <= 80 for l in lines), "UI-059 action prompt wider than 80")
+            check(not any("***" in l for l in lines), "UI-059 redaction prompt contains masked asterisk preview")
+            check(any("alice@example.com" in l and " -> " in l for l in lines),
+                  "UI-059 redaction prompt does not show value -> replacement")
             tmux.send(session, text="a")
             lines = tmux.wait_until(
                 session,

@@ -22,6 +22,8 @@ on top of this core in later slices.
 - [func DirectoryCapability](#DirectoryCapability)
 - [func DirectoryGrantPlan](#DirectoryGrantPlan)
 - [func FormatRedactionCandidate](#FormatRedactionCandidate)
+- [func FormatRedactionKinds](#FormatRedactionKinds)
+- [func FormatRedactionSummaryLines](#FormatRedactionSummaryLines)
 - [func GuardPanic](#GuardPanic)
 - [func PreviewRequest](#PreviewRequest)
 - [func PreviewRequestContext](#PreviewRequestContext)
@@ -59,6 +61,7 @@ on top of this core in later slices.
   - [func (RedactionApproverFunc) ApproveRedaction](#RedactionApproverFunc.ApproveRedaction)
 - [type RedactionCandidateSummary](#RedactionCandidateSummary)
 - [type RedactionDecision](#RedactionDecision)
+- [type RedactionReplacement](#RedactionReplacement)
 - [type RedactionRequest](#RedactionRequest)
 - [type RedactionScope](#RedactionScope)
 - [type RequestAppender](#RequestAppender)
@@ -145,13 +148,36 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
 ```
 
 <a name="FormatRedactionCandidate"></a>
-## func [FormatRedactionCandidate](<redaction_gate.go#L155-L169>)
+## func [FormatRedactionCandidate](<redaction_gate.go#L162-L177>)
 
-FormatRedactionCandidate renders one candidate summary for CLI/TUI prompts:
-kind, count when greater than one, and masked value previews (BUG 0063).
+FormatRedactionCandidate renders one candidate kind for the local ask dialog:
+kind, count when greater than one, and explicit value -> replacement pairs
+(never masked with asterisks).
 
 ```go
 func FormatRedactionCandidate(c RedactionCandidateSummary) string
+```
+
+<a name="FormatRedactionKinds"></a>
+## func [FormatRedactionKinds](<redaction_gate.go#L198-L211>)
+
+FormatRedactionKinds renders candidate kinds and counts without values for
+transcript, session and audit-safe decision summaries.
+
+```go
+func FormatRedactionKinds(req RedactionRequest) string
+```
+
+<a name="FormatRedactionSummaryLines"></a>
+## func [FormatRedactionSummaryLines](<redaction_gate.go#L183-L194>)
+
+FormatRedactionSummaryLines renders the candidate list header and one line
+per kind for TUI/CLI local dialogs. The returned text contains raw candidate
+values and their replacements; callers must keep it in the local dialog and
+out of transcripts, sessions, audit and logs.
+
+```go
+func FormatRedactionSummaryLines(req RedactionRequest) []string
 ```
 
 <a name="GuardPanic"></a>
@@ -596,7 +622,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L555-L558>)
+## type [Loop](<interface.go#L563-L566>)
 
 Loop is the agent-loop component contract.
 
@@ -620,7 +646,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L379-L552>)
+## type [Options](<interface.go#L387-L560>)
 
 Options configures one agent loop run.
 
@@ -955,7 +981,7 @@ const (
 ```
 
 <a name="RedactionApprover"></a>
-## type [RedactionApprover](<interface.go#L284-L286>)
+## type [RedactionApprover](<interface.go#L292-L294>)
 
 RedactionApprover asks the user how to handle redaction candidates.
 
@@ -966,7 +992,7 @@ type RedactionApprover interface {
 ```
 
 <a name="RedactionApproverFunc"></a>
-## type [RedactionApproverFunc](<interface.go#L289>)
+## type [RedactionApproverFunc](<interface.go#L297>)
 
 RedactionApproverFunc adapts a function to RedactionApprover.
 
@@ -975,7 +1001,7 @@ type RedactionApproverFunc func(ctx context.Context, req RedactionRequest) (Reda
 ```
 
 <a name="RedactionApproverFunc.ApproveRedaction"></a>
-### func (RedactionApproverFunc) [ApproveRedaction](<interface.go#L292-L294>)
+### func (RedactionApproverFunc) [ApproveRedaction](<interface.go#L300-L302>)
 
 ApproveRedaction implements RedactionApprover.
 
@@ -984,22 +1010,22 @@ func (f RedactionApproverFunc) ApproveRedaction(ctx context.Context, req Redacti
 ```
 
 <a name="RedactionCandidateSummary"></a>
-## type [RedactionCandidateSummary](<interface.go#L264-L268>)
+## type [RedactionCandidateSummary](<interface.go#L272-L276>)
 
-RedactionCandidateSummary describes one kind of redaction candidate without
-exposing its raw value. Previews holds masked hints (first/last rune with
-"***" in the middle) so the user can tell which values matched.
+RedactionCandidateSummary describes one kind of redaction candidate. Count
+is the number of candidate values and Replacements holds up to four distinct
+value -> substitution pairs for the local ask dialog.
 
 ```go
 type RedactionCandidateSummary struct {
-	Kind     string
-	Count    int
-	Previews []string
+	Kind         string
+	Count        int
+	Replacements []RedactionReplacement
 }
 ```
 
 <a name="RedactionDecision"></a>
-## type [RedactionDecision](<interface.go#L278-L281>)
+## type [RedactionDecision](<interface.go#L286-L289>)
 
 RedactionDecision is the user's redaction menu answer.
 
@@ -1010,8 +1036,22 @@ type RedactionDecision struct {
 }
 ```
 
+<a name="RedactionReplacement"></a>
+## type [RedactionReplacement](<interface.go#L264-L267>)
+
+RedactionReplacement pairs one candidate value with the exact substitution
+masking would use for it. It is shown only in the local interactive ask
+dialog so the user can see what would be replaced with what.
+
+```go
+type RedactionReplacement struct {
+	Value       string
+	Replacement string
+}
+```
+
 <a name="RedactionRequest"></a>
-## type [RedactionRequest](<interface.go#L272-L275>)
+## type [RedactionRequest](<interface.go#L280-L283>)
 
 RedactionRequest asks the user to decide how to handle redaction candidates
 before an outbound provider request.
@@ -1109,7 +1149,7 @@ func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 
 <a name="SkillCatalogEntry"></a>
-## type [SkillCatalogEntry](<interface.go#L367-L376>)
+## type [SkillCatalogEntry](<interface.go#L375-L384>)
 
 SkillCatalogEntry describes one skill advertised to the model in the
 system prompt <available_skills> catalog.
@@ -1128,7 +1168,7 @@ type SkillCatalogEntry struct {
 ```
 
 <a name="SubagentInfo"></a>
-## type [SubagentInfo](<interface.go#L298-L329>)
+## type [SubagentInfo](<interface.go#L306-L337>)
 
 SubagentInfo is a state snapshot of one subagent run, carried by
 subagent_start and subagent_end events (REQ-AGENT-005).
@@ -1169,7 +1209,7 @@ type SubagentInfo struct {
 ```
 
 <a name="SubagentRequest"></a>
-## type [SubagentRequest](<interface.go#L332-L360>)
+## type [SubagentRequest](<interface.go#L340-L368>)
 
 SubagentRequest asks a frontend runner to execute a subagent task.
 
@@ -1206,7 +1246,7 @@ type SubagentRequest struct {
 ```
 
 <a name="SubagentRunner"></a>
-## type [SubagentRunner](<interface.go#L363>)
+## type [SubagentRunner](<interface.go#L371>)
 
 SubagentRunner executes a subagent task (frontend wiring, model resolution).
 

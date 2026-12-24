@@ -197,6 +197,11 @@ func (e *Engine) RememberDecision(value, decision string)
     RememberDecision records a per-value mask/send decision for the session so
     the same value is not asked about repeatedly. Only a digest is stored.
 
+func (e *Engine) Replacement(value string) (string, bool)
+    Replacement returns the known substitution for value from the vault.
+    It is used by local approval dialogs to show what masking would replace a
+    value with without generating a second, different substitution.
+
 func (e *Engine) ScanCandidates(text string) []Candidate
     ScanCandidates returns automatic redaction candidates found in text using
     the safe candidate policy (workspace paths, public URLs/domains and code

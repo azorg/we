@@ -71,6 +71,7 @@ its enclosed literal text to the provider without redaction.
   - [func (*Engine) MaskValue](#Engine.MaskValue)
   - [func (*Engine) Policy](#Engine.Policy)
   - [func (*Engine) RememberDecision](#Engine.RememberDecision)
+  - [func (*Engine) Replacement](#Engine.Replacement)
   - [func (*Engine) ScanCandidates](#Engine.ScanCandidates)
   - [func (*Engine) SessionPolicy](#Engine.SessionPolicy)
   - [func (*Engine) SetEnabled](#Engine.SetEnabled)
@@ -294,7 +295,7 @@ func (e *Engine) Enabled() bool
 ```
 
 <a name="Engine.Entities"></a>
-### func (*Engine) [Entities](<engine.go#L743-L771>)
+### func (*Engine) [Entities](<engine.go#L756-L784>)
 
 Entities returns the masked values seen so far (type + token, no raw values).
 
@@ -457,6 +458,17 @@ the same value is not asked about repeatedly. Only a digest is stored.
 func (e *Engine) RememberDecision(value, decision string)
 ```
 
+<a name="Engine.Replacement"></a>
+### func (*Engine) [Replacement](<engine.go#L716-L724>)
+
+Replacement returns the known substitution for value from the vault. It is
+used by local approval dialogs to show what masking would replace a value
+with without generating a second, different substitution.
+
+```go
+func (e *Engine) Replacement(value string) (string, bool)
+```
+
 <a name="Engine.ScanCandidates"></a>
 ### func (*Engine) [ScanCandidates](<policy.go#L153-L168>)
 
@@ -528,7 +540,7 @@ func (e *Engine) SetWorkspace(workspace string)
 ```
 
 <a name="Engine.StreamDecoder"></a>
-### func (*Engine) [StreamDecoder](<engine.go#L957-L959>)
+### func (*Engine) [StreamDecoder](<engine.go#L970-L972>)
 
 StreamDecoder returns a decoder bound to this engine's substitution vault.
 
@@ -573,7 +585,7 @@ func (e *Engine) UnmaskValue(token string) (string, bool)
 ```
 
 <a name="Engine.Unresolved"></a>
-### func (*Engine) [Unresolved](<engine.go#L717-L740>)
+### func (*Engine) [Unresolved](<engine.go#L730-L753>)
 
 Unresolved returns placeholder-shaped tokens in text that are not present in
 the vault, in order of first appearance. Known tokens are ignored, so callers
@@ -748,7 +760,7 @@ func NormalizePolicy(value string) Policy
 ```
 
 <a name="StreamDecoder"></a>
-## type [StreamDecoder](<engine.go#L951-L954>)
+## type [StreamDecoder](<engine.go#L964-L967>)
 
 StreamDecoder restores substitutions incrementally across split chunks while
 never emitting partial substitutions. One decoder should be used per
@@ -762,7 +774,7 @@ type StreamDecoder struct {
 ```
 
 <a name="StreamDecoder.Flush"></a>
-### func (*StreamDecoder) [Flush](<engine.go#L1026-L1033>)
+### func (*StreamDecoder) [Flush](<engine.go#L1039-L1046>)
 
 Flush returns any buffered remainder and resets the decoder.
 
@@ -771,7 +783,7 @@ func (d *StreamDecoder) Flush() string
 ```
 
 <a name="StreamDecoder.Write"></a>
-### func (*StreamDecoder) [Write](<engine.go#L964-L1023>)
+### func (*StreamDecoder) [Write](<engine.go#L977-L1036>)
 
 Write consumes an incremental chunk and returns safe restored text. A
 trailing prefix of any known substitution is buffered until the next Write

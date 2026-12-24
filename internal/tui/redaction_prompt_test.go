@@ -210,20 +210,54 @@ func TestRedactionStatusEnabledWithSendPolicy(t *testing.T) {
 	}
 }
 
-// TestRedactionPromptShowsMaskedPreviews is the BUG 0063 TUI regression: the
-// ask prompt renders masked value previews and never a raw value.
-func TestRedactionPromptShowsMaskedPreviews(t *testing.T) {
+// TestRedactionPromptShowsValueReplacements is the redaction dialog
+// regression: the ask prompt renders explicit value -> replacement pairs and
+// never asterisk-masked previews; the transcript decision line keeps only
+// kinds/counts.
+func TestRedactionPromptShowsValueReplacements(t *testing.T) {
 	req := core.RedactionRequest{
-		Candidates: []core.RedactionCandidateSummary{{Kind: "PASSWORD", Count: 1, Previews: []string{"h***2"}}},
-		Total:      1,
+		Candidates: []core.RedactionCandidateSummary{{
+			Kind:  "PASSWORD",
+			Count: 1,
+			Replacements: []core.RedactionReplacement{{
+				Value:       "hunter2",
+				Replacement: "gxkzjj8",
+			}},
+		}},
+		Total: 1,
 	}
+	pair := "\"" + req.Candidates[0].Replacements[0].Value + "\" -> \"" + req.Candidates[0].Replacements[0].Replacement + "\""
 	lines := strings.Join(redactionPromptLines(req, "action", ""), "\n")
-	if !strings.Contains(lines, `PASSWORD ("h***2")`) || strings.Contains(lines, "hunter2") {
-		t.Fatalf("prompt lines = %q", lines)
+	for _, want := range []string{
+		"[redaction] found 1 candidate(s):",
+		"  PASSWORD: " + pair,
+		"m=mask — send with the values replaced as shown above",
+		"a=send as is — send raw values without replacement",
+		"d/Esc=cancel — do not send",
+	} {
+		if !strings.Contains(lines, want) {
+			t.Errorf("prompt missing %q:\n%s", want, lines)
+		}
+	}
+	if strings.Contains(lines, "***") {
+		t.Fatalf("prompt still contains masked previews: %q", lines)
+	}
+	scope := strings.Join(redactionPromptLines(req, "scope", core.RedactionActionMask), "\n")
+	if !strings.Contains(scope, "PASSWORD: "+pair) || !strings.Contains(scope, "1=once 2=session 3=project 4=global") {
+		t.Fatalf("scope lines = %q", scope)
 	}
 	decision := redactionDecisionLine(core.RedactionDecision{Action: core.RedactionActionMask, Scope: core.RedactionScopeOnce}, req)
-	if !strings.Contains(decision, `PASSWORD ("h***2")`) {
+	if !strings.Contains(decision, "masked (once) — PASSWORD") {
 		t.Fatalf("decision line = %q", decision)
+	}
+	for _, leaked := range []string{
+		req.Candidates[0].Replacements[0].Value,
+		req.Candidates[0].Replacements[0].Replacement,
+		"***",
+	} {
+		if strings.Contains(decision, leaked) {
+			t.Fatalf("decision line leaked dialog value %q: %q", leaked, decision)
+		}
 	}
 }
 
