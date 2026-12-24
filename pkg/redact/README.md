@@ -59,8 +59,11 @@ its enclosed literal text to the provider without redaction.
   - [func (*Engine) Err](#Engine.Err)
   - [func (*Engine) FinalizeAsIs](#Engine.FinalizeAsIs)
   - [func (*Engine) ImportVault](#Engine.ImportVault)
+  - [func (*Engine) InventedSurrogates](#Engine.InventedSurrogates)
   - [func (*Engine) LoadLibrary](#Engine.LoadLibrary)
   - [func (*Engine) LoadLibraryFile](#Engine.LoadLibraryFile)
+  - [func (*Engine) MarkIssuedSubstitutions](#Engine.MarkIssuedSubstitutions)
+  - [func (*Engine) MarkIssuedSurrogates](#Engine.MarkIssuedSurrogates)
   - [func (*Engine) Mask](#Engine.Mask)
   - [func (*Engine) MaskCandidates](#Engine.MaskCandidates)
   - [func (*Engine) MaskCandidatesWhere](#Engine.MaskCandidatesWhere)
@@ -82,9 +85,12 @@ its enclosed literal text to the provider without redaction.
   - [func (*Engine) StreamDecoder](#Engine.StreamDecoder)
   - [func (*Engine) Style](#Engine.Style)
   - [func (*Engine) SurrogateGuard](#Engine.SurrogateGuard)
+  - [func (*Engine) SurrogateInventionProbability](#Engine.SurrogateInventionProbability)
+  - [func (*Engine) SurrogateSimilarity](#Engine.SurrogateSimilarity)
   - [func (*Engine) Unmask](#Engine.Unmask)
   - [func (*Engine) UnmaskValue](#Engine.UnmaskValue)
   - [func (*Engine) Unresolved](#Engine.Unresolved)
+  - [func (*Engine) UnresolvedSurrogateFindings](#Engine.UnresolvedSurrogateFindings)
   - [func (*Engine) UnresolvedSurrogates](#Engine.UnresolvedSurrogates)
   - [func (*Engine) Vault](#Engine.Vault)
 - [type Entity](#Entity)
@@ -96,6 +102,7 @@ its enclosed literal text to the provider without redaction.
 - [type StreamDecoder](#StreamDecoder)
   - [func (*StreamDecoder) Flush](#StreamDecoder.Flush)
   - [func (*StreamDecoder) Write](#StreamDecoder.Write)
+- [type SurrogateFinding](#SurrogateFinding)
 - [type VaultEntry](#VaultEntry)
 
 <a name="constants"></a>
@@ -112,6 +119,8 @@ its enclosed literal text to the provider without redaction.
 <a name="SurrogateGuardOff"></a>
 <a name="SurrogateGuardWarn"></a>
 <a name="SurrogateGuardReject"></a>
+<a name="SurrogateGuardAuto"></a>
+<a name="SurrogateInventionThreshold"></a>
 <a name="DefaultSurrogateGuard"></a>
 Default values used when Options omits a field.
 
@@ -142,13 +151,20 @@ const (
 	// SurrogateGuardReject rejects tool calls with surrogate-shaped values
 	// missing from the vault.
 	SurrogateGuardReject = "reject"
+	// SurrogateGuardAuto rejects surrogate-shaped values whose estimated
+	// invention probability reaches SurrogateInventionThreshold and warns on
+	// the remaining unresolved surrogate-shaped values.
+	SurrogateGuardAuto = "auto"
+	// SurrogateInventionThreshold is the estimated invention probability in
+	// percent at or above which the auto guard rejects the tool call.
+	SurrogateInventionThreshold = 80
 	// DefaultSurrogateGuard is the default guard mode.
-	DefaultSurrogateGuard = SurrogateGuardWarn
+	DefaultSurrogateGuard = SurrogateGuardAuto
 )
 ```
 
 <a name="FormatSurrogateFindings"></a>
-## func [FormatSurrogateFindings](<surrogate_guard.go#L81-L101>)
+## func [FormatSurrogateFindings](<surrogate_guard.go#L130-L150>)
 
 FormatSurrogateFindings renders surrogate findings for a tool result
 warning or error: bounded count and per-value length, so a long invented
@@ -159,7 +175,7 @@ func FormatSurrogateFindings(findings []string) string
 ```
 
 <a name="NormalizeSurrogateGuard"></a>
-## func [NormalizeSurrogateGuard](<engine.go#L317-L326>)
+## func [NormalizeSurrogateGuard](<engine.go#L318-L331>)
 
 ```go
 func NormalizeSurrogateGuard(guard string) string
@@ -200,7 +216,7 @@ type Candidate struct {
 ```
 
 <a name="Engine"></a>
-## type [Engine](<engine.go#L34-L61>)
+## type [Engine](<engine.go#L34-L62>)
 
 Engine performs reversible masking of sensitive data at the model boundary.
 The vault mapping never leaves the process unless explicitly exported by the
@@ -218,6 +234,7 @@ type Engine struct {
 	valueTo        map[string]string
 	tokenTo        map[string]string
 	keepTo         map[string]string
+	issued         map[string]bool
 	keepSeq        int
 	kindFor        map[string]string
 	counter        map[string]int
@@ -238,7 +255,7 @@ type Engine struct {
 ```
 
 <a name="New"></a>
-### func [New](<engine.go#L66-L100>)
+### func [New](<engine.go#L67-L101>)
 
 New creates an Engine with options. External library load errors do not
 disable the embedded zero-config library; use NewChecked to fail closed on
@@ -249,7 +266,7 @@ func New(opts Options) *Engine
 ```
 
 <a name="NewChecked"></a>
-### func [NewChecked](<engine.go#L104-L129>)
+### func [NewChecked](<engine.go#L105-L130>)
 
 NewChecked creates an Engine and returns any external library, dictionary
 or template compilation error.
@@ -259,7 +276,7 @@ func NewChecked(opts Options) (*Engine, error)
 ```
 
 <a name="NewDefault"></a>
-### func [NewDefault](<engine.go#L132-L134>)
+### func [NewDefault](<engine.go#L133-L135>)
 
 NewDefault returns a default enabled redaction engine.
 
@@ -286,7 +303,7 @@ func (e *Engine) EffectivePolicy() Policy
 ```
 
 <a name="Engine.Enabled"></a>
-### func (*Engine) [Enabled](<engine.go#L227-L234>)
+### func (*Engine) [Enabled](<engine.go#L228-L235>)
 
 Enabled reports whether masking is active.
 
@@ -295,7 +312,7 @@ func (e *Engine) Enabled() bool
 ```
 
 <a name="Engine.Entities"></a>
-### func (*Engine) [Entities](<engine.go#L756-L784>)
+### func (*Engine) [Entities](<engine.go#L761-L789>)
 
 Entities returns the masked values seen so far (type + token, no raw values).
 
@@ -304,7 +321,7 @@ func (e *Engine) Entities() []Entity
 ```
 
 <a name="Engine.Err"></a>
-### func (*Engine) [Err](<engine.go#L182-L189>)
+### func (*Engine) [Err](<engine.go#L183-L190>)
 
 Err returns the external library load/compile error stored by New, if any.
 
@@ -313,7 +330,7 @@ func (e *Engine) Err() error
 ```
 
 <a name="Engine.FinalizeAsIs"></a>
-### func (*Engine) [FinalizeAsIs](<engine.go#L408-L415>)
+### func (*Engine) [FinalizeAsIs](<engine.go#L413-L420>)
 
 FinalizeAsIs restores the literal contents of #as-is[...] exemptions that
 were kept as internal placeholders by MaskExplicitForScan. The marker
@@ -335,8 +352,18 @@ return an error.
 func (e *Engine) ImportVault(entries []VaultEntry) error
 ```
 
+<a name="Engine.InventedSurrogates"></a>
+### func (*Engine) [InventedSurrogates](<surrogate_guard.go#L116-L125>)
+
+InventedSurrogates returns unresolved surrogate-shaped values in text whose
+estimated invention probability reaches SurrogateInventionThreshold percent.
+
+```go
+func (e *Engine) InventedSurrogates(text string) []string
+```
+
 <a name="Engine.LoadLibrary"></a>
-### func (*Engine) [LoadLibrary](<engine.go#L192-L211>)
+### func (*Engine) [LoadLibrary](<engine.go#L193-L212>)
 
 LoadLibrary merges an extra template library and recompiles the matcher.
 
@@ -345,7 +372,7 @@ func (e *Engine) LoadLibrary(extra detect.Library) error
 ```
 
 <a name="Engine.LoadLibraryFile"></a>
-### func (*Engine) [LoadLibraryFile](<engine.go#L215-L224>)
+### func (*Engine) [LoadLibraryFile](<engine.go#L216-L225>)
 
 LoadLibraryFile loads and merges an external YAML, JSON or TXT template
 library file.
@@ -354,8 +381,32 @@ library file.
 func (e *Engine) LoadLibraryFile(path string) error
 ```
 
+<a name="Engine.MarkIssuedSubstitutions"></a>
+### func (*Engine) [MarkIssuedSubstitutions](<surrogate_similarity.go#L70-L80>)
+
+MarkIssuedSubstitutions records only known substitution tokens present in
+text. It is used for replayed assistant messages, whose own invented
+surrogate-shaped literals must not be mistaken for values issued to the
+model by the runtime.
+
+```go
+func (e *Engine) MarkIssuedSubstitutions(text string)
+```
+
+<a name="Engine.MarkIssuedSurrogates"></a>
+### func (*Engine) [MarkIssuedSurrogates](<surrogate_similarity.go#L45-L64>)
+
+MarkIssuedSurrogates records surrogate-shaped values and known substitutions
+in text as presented to the model (system prompt, user input, tool results,
+tool definitions). Later unresolved surrogate-shaped values are correlated
+with this set to estimate whether the model invented them.
+
+```go
+func (e *Engine) MarkIssuedSurrogates(text string)
+```
+
 <a name="Engine.Mask"></a>
-### func (*Engine) [Mask](<engine.go#L357-L369>)
+### func (*Engine) [Mask](<engine.go#L362-L374>)
 
 Mask replaces explicit marked/tagged values and safe automatic candidates
 with stable reversible substitutions. It preserves escape syntax so
@@ -397,7 +448,7 @@ func (e *Engine) MaskExplicitForProvider(text string) string
 ```
 
 <a name="Engine.MaskExplicitForScan"></a>
-### func (*Engine) [MaskExplicitForScan](<engine.go#L392-L403>)
+### func (*Engine) [MaskExplicitForScan](<engine.go#L397-L408>)
 
 MaskExplicitForScan masks explicit inline markers and configured tags like
 MaskExplicitForProvider, but keeps #as-is[...] exemptions as internal
@@ -409,7 +460,7 @@ func (e *Engine) MaskExplicitForScan(text string) string
 ```
 
 <a name="Engine.MaskForProvider"></a>
-### func (*Engine) [MaskForProvider](<engine.go#L373-L386>)
+### func (*Engine) [MaskForProvider](<engine.go#L378-L391>)
 
 MaskForProvider returns the masked representation sent to the LLM, decoding
 escaped markers to their literal form without interpreting them as markers.
@@ -419,7 +470,7 @@ func (e *Engine) MaskForProvider(text string) string
 ```
 
 <a name="Engine.MaskFragments"></a>
-### func (*Engine) [MaskFragments](<engine.go#L437-L467>)
+### func (*Engine) [MaskFragments](<engine.go#L442-L472>)
 
 MaskFragments masks occurrences of literal user-supplied fragments in text.
 The fragments map contains value to kind; empty kind defaults to CUSTOM.
@@ -429,7 +480,7 @@ func (e *Engine) MaskFragments(text string, fragments map[string]string) string
 ```
 
 <a name="Engine.MaskValue"></a>
-### func (*Engine) [MaskValue](<engine.go#L420-L433>)
+### func (*Engine) [MaskValue](<engine.go#L425-L438>)
 
 MaskValue substitutes an arbitrary user-supplied value and stores it in the
 vault. An empty kind defaults to CUSTOM. It returns the value unchanged when
@@ -459,7 +510,7 @@ func (e *Engine) RememberDecision(value, decision string)
 ```
 
 <a name="Engine.Replacement"></a>
-### func (*Engine) [Replacement](<engine.go#L716-L724>)
+### func (*Engine) [Replacement](<engine.go#L721-L729>)
 
 Replacement returns the known substitution for value from the vault. It is
 used by local approval dialogs to show what masking would replace a value
@@ -491,7 +542,7 @@ func (e *Engine) SessionPolicy() Policy
 ```
 
 <a name="Engine.SetEnabled"></a>
-### func (*Engine) [SetEnabled](<engine.go#L237-L244>)
+### func (*Engine) [SetEnabled](<engine.go#L238-L245>)
 
 SetEnabled toggles masking for subsequent calls.
 
@@ -500,7 +551,7 @@ func (e *Engine) SetEnabled(enabled bool)
 ```
 
 <a name="Engine.SetOptions"></a>
-### func (*Engine) [SetOptions](<engine.go#L249-L264>)
+### func (*Engine) [SetOptions](<engine.go#L250-L265>)
 
 SetOptions replaces masking options for subsequent calls while preserving
 the in-memory token vault. External libraries are not reloaded; use
@@ -540,7 +591,7 @@ func (e *Engine) SetWorkspace(workspace string)
 ```
 
 <a name="Engine.StreamDecoder"></a>
-### func (*Engine) [StreamDecoder](<engine.go#L970-L972>)
+### func (*Engine) [StreamDecoder](<engine.go#L975-L977>)
 
 StreamDecoder returns a decoder bound to this engine's substitution vault.
 
@@ -549,7 +600,7 @@ func (e *Engine) StreamDecoder() *StreamDecoder
 ```
 
 <a name="Engine.Style"></a>
-### func (*Engine) [Style](<engine.go#L339-L346>)
+### func (*Engine) [Style](<engine.go#L344-L351>)
 
 Style returns the configured substitution style.
 
@@ -558,7 +609,7 @@ func (e *Engine) Style() string
 ```
 
 <a name="Engine.SurrogateGuard"></a>
-### func (*Engine) [SurrogateGuard](<engine.go#L329-L336>)
+### func (*Engine) [SurrogateGuard](<engine.go#L334-L341>)
 
 SurrogateGuard returns the configured surrogate guard mode.
 
@@ -566,8 +617,31 @@ SurrogateGuard returns the configured surrogate guard mode.
 func (e *Engine) SurrogateGuard() string
 ```
 
+<a name="Engine.SurrogateInventionProbability"></a>
+### func (*Engine) [SurrogateInventionProbability](<surrogate_similarity.go#L145-L155>)
+
+SurrogateInventionProbability returns an estimated probability in percent
+(0..100) that value was invented by the model rather than being a known
+substitution or a literal value previously presented to it. Known
+substitutions, allowlisted values and exact issued literals score 0.
+
+```go
+func (e *Engine) SurrogateInventionProbability(value string) int
+```
+
+<a name="Engine.SurrogateSimilarity"></a>
+### func (*Engine) [SurrogateSimilarity](<surrogate_similarity.go#L101-L115>)
+
+SurrogateSimilarity returns the best similarity in percent (0..100) between
+value and surrogate-shaped values previously issued to the model. It is the
+correlation step used by SurrogateInventionProbability.
+
+```go
+func (e *Engine) SurrogateSimilarity(value string) int
+```
+
 <a name="Engine.Unmask"></a>
-### func (*Engine) [Unmask](<engine.go#L677-L700>)
+### func (*Engine) [Unmask](<engine.go#L682-L705>)
 
 Unmask restores substitutions back to their original values.
 
@@ -576,7 +650,7 @@ func (e *Engine) Unmask(text string) string
 ```
 
 <a name="Engine.UnmaskValue"></a>
-### func (*Engine) [UnmaskValue](<engine.go#L703-L711>)
+### func (*Engine) [UnmaskValue](<engine.go#L708-L716>)
 
 UnmaskValue restores one known substitution to its original value.
 
@@ -585,7 +659,7 @@ func (e *Engine) UnmaskValue(token string) (string, bool)
 ```
 
 <a name="Engine.Unresolved"></a>
-### func (*Engine) [Unresolved](<engine.go#L730-L753>)
+### func (*Engine) [Unresolved](<engine.go#L735-L758>)
 
 Unresolved returns placeholder-shaped tokens in text that are not present in
 the vault, in order of first appearance. Known tokens are ignored, so callers
@@ -596,15 +670,25 @@ session whose in-memory vault was not persisted, or invented by the model).
 func (e *Engine) Unresolved(text string) []string
 ```
 
-<a name="Engine.UnresolvedSurrogates"></a>
-### func (*Engine) [UnresolvedSurrogates](<surrogate_guard.go#L36-L76>)
+<a name="Engine.UnresolvedSurrogateFindings"></a>
+### func (*Engine) [UnresolvedSurrogateFindings](<surrogate_guard.go#L70-L98>)
 
-UnresolvedSurrogates returns high-confidence surrogate-shaped values in
-text that are not present in the vault (for example an invented
-/redacted-1-abcd/file path or an address in the reserved .invalid zone).
-Known substitutions produced by this engine, allowlisted values and
-placeholder tokens are not reported. The result preserves document order
-and contains unique values.
+UnresolvedSurrogateFindings returns high-confidence surrogate-shaped values
+in text that are not present in the vault, together with their estimated
+invention probability in percent. Values already issued to the model as
+literal text, known substitutions, allowlisted values and placeholder
+tokens are not reported. The result preserves document order and contains
+unique values.
+
+```go
+func (e *Engine) UnresolvedSurrogateFindings(text string) []SurrogateFinding
+```
+
+<a name="Engine.UnresolvedSurrogates"></a>
+### func (*Engine) [UnresolvedSurrogates](<surrogate_guard.go#L102-L112>)
+
+UnresolvedSurrogates returns the values of UnresolvedSurrogateFindings in
+document order.
 
 ```go
 func (e *Engine) UnresolvedSurrogates(text string) []string
@@ -658,7 +742,7 @@ type Markers struct {
 ```
 
 <a name="DefaultMarkers"></a>
-### func [DefaultMarkers](<engine.go#L349-L351>)
+### func [DefaultMarkers](<engine.go#L354-L356>)
 
 DefaultMarkers returns the default marker settings.
 
@@ -760,7 +844,7 @@ func NormalizePolicy(value string) Policy
 ```
 
 <a name="StreamDecoder"></a>
-## type [StreamDecoder](<engine.go#L964-L967>)
+## type [StreamDecoder](<engine.go#L969-L972>)
 
 StreamDecoder restores substitutions incrementally across split chunks while
 never emitting partial substitutions. One decoder should be used per
@@ -774,7 +858,7 @@ type StreamDecoder struct {
 ```
 
 <a name="StreamDecoder.Flush"></a>
-### func (*StreamDecoder) [Flush](<engine.go#L1039-L1046>)
+### func (*StreamDecoder) [Flush](<engine.go#L1044-L1051>)
 
 Flush returns any buffered remainder and resets the decoder.
 
@@ -783,7 +867,7 @@ func (d *StreamDecoder) Flush() string
 ```
 
 <a name="StreamDecoder.Write"></a>
-### func (*StreamDecoder) [Write](<engine.go#L977-L1036>)
+### func (*StreamDecoder) [Write](<engine.go#L982-L1041>)
 
 Write consumes an incremental chunk and returns safe restored text. A
 trailing prefix of any known substitution is buffered until the next Write
@@ -791,6 +875,23 @@ or Flush.
 
 ```go
 func (d *StreamDecoder) Write(chunk string) string
+```
+
+<a name="SurrogateFinding"></a>
+## type [SurrogateFinding](<surrogate_similarity.go#L32-L39>)
+
+SurrogateFinding is one unresolved surrogate-shaped value with its
+estimated invention probability in percent (0..100).
+
+```go
+type SurrogateFinding struct {
+	// Value is the surrogate-shaped token found in tool arguments.
+	Value string
+
+	// Probability is the estimated probability in percent that the model
+	// invented the value instead of using what was issued to it.
+	Probability int
+}
 ```
 
 <a name="VaultEntry"></a>

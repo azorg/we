@@ -83,8 +83,10 @@
   (телефон/email/путь/URL/карта/ИНН/СНИЛС/IBAN и др.) с валидными
   контрольными суммами и проверкой коллизий; `redaction.style: placeholder`
   — аварийный fallback (opaque обратимые токены); `redaction.surrogate-guard`
-  (`off|warn|reject`, default `warn`) предупреждает/отклоняет выдуманные
-  синтетические пути и `.invalid`-домены в `write`/`edit`/`bash`.
+  (`auto|off|warn|reject`, default `auto`) оценивает вероятность изобретения
+  моделью по корреляции с выданными значениями и при >= 80% отклоняет
+  вызов `write`/`edit`/`bash` с выдуманными синтетическими путями или
+  `.invalid`-доменами (иначе предупреждает; `warn`/`off` ослабляют guard).
 - **Vault только локально/в памяти**; сессии/логи/аудит хранят
   маскированный текст; allowlist/теги/политика (`redaction.policy:
   ask|mask|send`, `we config redaction.policy send`,

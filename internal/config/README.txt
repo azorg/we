@@ -1481,7 +1481,7 @@ type RedactionConfig struct {
 	Style string `yaml:"style,omitempty" json:"style,omitempty"`
 
 	// SurrogateGuard selects handling of surrogate-shaped values missing from
-	// the vault: off, warn (default) or reject.
+	// the vault: auto (default), off, warn or reject.
 	SurrogateGuard string `yaml:"surrogate-guard,omitempty" json:"surrogate-guard,omitempty"`
 
 	// Libraries lists external redaction template library files (YAML primary,

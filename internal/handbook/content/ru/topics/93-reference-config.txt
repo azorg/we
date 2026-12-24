@@ -44,7 +44,7 @@ tags: [конфигурация, ключи, config, models, mcp, permissions, r
 - `config redaction.allowlist` — literal values never masked
 - `config redaction.tags` — literal:TAG mapping
 - `config redaction.style` — replacement style: placeholder or surrogate
-- `config redaction.surrogate-guard` — synthetic surrogate guard: off, warn or reject
+- `config redaction.surrogate-guard` — synthetic surrogate guard: auto, off, warn or reject
 - `config redaction.markers.enabled` — enable inline masking markers
 - `config redaction.markers.prefix` — opening marker sequence
 - `config redaction.markers.close` — closing marker sequence

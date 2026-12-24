@@ -437,7 +437,7 @@ func (s *MenuSource) configChoiceValues(key string) ([]string, error) {
 	case "redaction.style":
 		return []string{"placeholder", "surrogate"}, nil
 	case "redaction.surrogate-guard":
-		return []string{"off", "warn", "reject"}, nil
+		return []string{"auto", "off", "warn", "reject"}, nil
 	case "defaultThinkingLevel":
 		return []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}, nil
 	case "output.level":

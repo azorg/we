@@ -61,8 +61,15 @@ const (
 	// SurrogateGuardReject rejects tool calls with surrogate-shaped values
 	// missing from the vault.
 	SurrogateGuardReject = "reject"
+	// SurrogateGuardAuto rejects surrogate-shaped values whose estimated
+	// invention probability reaches SurrogateInventionThreshold and warns on
+	// the remaining unresolved surrogate-shaped values.
+	SurrogateGuardAuto = "auto"
+	// SurrogateInventionThreshold is the estimated invention probability in
+	// percent at or above which the auto guard rejects the tool call.
+	SurrogateInventionThreshold = 80
 	// DefaultSurrogateGuard is the default guard mode.
-	DefaultSurrogateGuard = SurrogateGuardWarn
+	DefaultSurrogateGuard = SurrogateGuardAuto
 )
     Default values used when Options omits a field.
 
@@ -146,12 +153,28 @@ func (e *Engine) ImportVault(entries []VaultEntry) error
     win when they are identical; conflicting source or token mappings return an
     error.
 
+func (e *Engine) InventedSurrogates(text string) []string
+    InventedSurrogates returns unresolved surrogate-shaped values in text whose
+    estimated invention probability reaches SurrogateInventionThreshold percent.
+
 func (e *Engine) LoadLibrary(extra detect.Library) error
     LoadLibrary merges an extra template library and recompiles the matcher.
 
 func (e *Engine) LoadLibraryFile(path string) error
     LoadLibraryFile loads and merges an external YAML, JSON or TXT template
     library file.
+
+func (e *Engine) MarkIssuedSubstitutions(text string)
+    MarkIssuedSubstitutions records only known substitution tokens present
+    in text. It is used for replayed assistant messages, whose own invented
+    surrogate-shaped literals must not be mistaken for values issued to the
+    model by the runtime.
+
+func (e *Engine) MarkIssuedSurrogates(text string)
+    MarkIssuedSurrogates records surrogate-shaped values and known substitutions
+    in text as presented to the model (system prompt, user input, tool results,
+    tool definitions). Later unresolved surrogate-shaped values are correlated
+    with this set to estimate whether the model invented them.
 
 func (e *Engine) Mask(text string) string
     Mask replaces explicit marked/tagged values and safe automatic candidates
@@ -239,6 +262,17 @@ func (e *Engine) Style() string
 func (e *Engine) SurrogateGuard() string
     SurrogateGuard returns the configured surrogate guard mode.
 
+func (e *Engine) SurrogateInventionProbability(value string) int
+    SurrogateInventionProbability returns an estimated probability in
+    percent (0..100) that value was invented by the model rather than being
+    a known substitution or a literal value previously presented to it. Known
+    substitutions, allowlisted values and exact issued literals score 0.
+
+func (e *Engine) SurrogateSimilarity(value string) int
+    SurrogateSimilarity returns the best similarity in percent (0..100) between
+    value and surrogate-shaped values previously issued to the model. It is the
+    correlation step used by SurrogateInventionProbability.
+
 func (e *Engine) Unmask(text string) string
     Unmask restores substitutions back to their original values.
 
@@ -252,13 +286,17 @@ func (e *Engine) Unresolved(text string) []string
     from a resumed session whose in-memory vault was not persisted, or invented
     by the model).
 
+func (e *Engine) UnresolvedSurrogateFindings(text string) []SurrogateFinding
+    UnresolvedSurrogateFindings returns high-confidence surrogate-shaped values
+    in text that are not present in the vault, together with their estimated
+    invention probability in percent. Values already issued to the model as
+    literal text, known substitutions, allowlisted values and placeholder tokens
+    are not reported. The result preserves document order and contains unique
+    values.
+
 func (e *Engine) UnresolvedSurrogates(text string) []string
-    UnresolvedSurrogates returns high-confidence surrogate-shaped values
-    in text that are not present in the vault (for example an invented
-    /redacted-1-abcd/file path or an address in the reserved .invalid zone).
-    Known substitutions produced by this engine, allowlisted values and
-    placeholder tokens are not reported. The result preserves document order and
-    contains unique values.
+    UnresolvedSurrogates returns the values of UnresolvedSurrogateFindings in
+    document order.
 
 func (e *Engine) Vault() []VaultEntry
     Vault returns a deterministic snapshot of the engine vault. It contains
@@ -375,6 +413,17 @@ func (d *StreamDecoder) Write(chunk string) string
     Write consumes an incremental chunk and returns safe restored text.
     A trailing prefix of any known substitution is buffered until the next Write
     or Flush.
+
+type SurrogateFinding struct {
+	// Value is the surrogate-shaped token found in tool arguments.
+	Value string
+
+	// Probability is the estimated probability in percent that the model
+	// invented the value instead of using what was issued to it.
+	Probability int
+}
+    SurrogateFinding is one unresolved surrogate-shaped value with its estimated
+    invention probability in percent (0..100).
 
 type VaultEntry struct {
 	// Source is the original sensitive value.

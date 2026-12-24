@@ -271,7 +271,7 @@ glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до 
 - Файл конфигурации: `redaction.policy` (`ask` default | `mask` | `send`),
   `redaction.entities`,
   `redaction.allowlist`, `redaction.tags`, `redaction.style`,
-  `redaction.surrogate-guard` (`off|warn|reject`, default `warn`)
+  `redaction.surrogate-guard` (`auto|off|warn|reject`, default `auto`)
   (`surrogate` — формат-сохраняющая маскировка, основной режим и default;
   `placeholder` — fallback/совместимость; аварийное отключение/откат —
   `style: placeholder`, `policy: send`, `Enabled: false`; интеграция в

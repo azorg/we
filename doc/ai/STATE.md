@@ -146,9 +146,11 @@
   встроенная библиотека расширена до 56 шаблонов (`address-uk`,
   `address-eu`, `address-ru-region`); ADR-0049/`D-162`: guard
   «изобретённых» surrogate-значений (`redaction.surrogate-guard:
-  off|warn|reject`, default `warn`) для `write`/`edit`/`bash` —
-  `UnresolvedSurrogates` (пути `redacted-<n>-<hex>`, `.invalid`-домены
-  вне vault), warn/reject в tool args, статус/конфиг/руководство;
+  auto|off|warn|reject`, default `auto`, ADR-0075/`D-237`, BUG 0120) для
+  `write`/`edit`/`bash` — корреляция с выданным контекстом, вероятность
+  изобретения 0..100%, при >=80% вызов отменяется без исполнения,
+  иначе предупреждение; пути `redacted-<n>-<hex>`, `.invalid`-домены
+  вне vault, статус/конфиг/руководство;
   вопрос 4.4 плана `0098` решён; ADR-0051/`D-165`: файл шаблонов
   `<agentDir>/redaction-templates.yaml` (копия embedded через `we redaction
   templates --write`, правка обычным редактором, embedded fallback).

@@ -45,8 +45,11 @@ reach sessions, logs or the audit journal.
   disables masking for the span; `#hide[...]` passes a marker literally;
   escaping — `\`; configured in `redaction.markers.*`.
 - `redaction.allowlist` — permanent exceptions (paths, domains, values).
-- `redaction.surrogate-guard` (`off|warn|reject`, default `warn`) protects
-  changing tools from invented synthetic paths and `.invalid` domains.
+- `redaction.surrogate-guard` (`auto|off|warn|reject`, default `auto`) protects
+  changing tools from invented synthetic paths and `.invalid` domains; `auto`
+  estimates invention probability (0..100%) by correlating with values issued
+  to the model and cancels the call at >=80%, otherwise warns; `warn` only
+  warns, `reject` denies all such calls, `off` disables the guard.
 
 ## Templates, dictionaries and the redact utility
 

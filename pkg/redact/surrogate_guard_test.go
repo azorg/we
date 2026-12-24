@@ -9,15 +9,17 @@ import (
 
 func Test_SurrogateGuardDefaultAndNormalize(t *testing.T) {
 	e := NewDefault()
-	if got := e.SurrogateGuard(); got != SurrogateGuardWarn {
-		t.Fatalf("default surrogate guard = %q, want warn", got)
+	if got := e.SurrogateGuard(); got != SurrogateGuardAuto {
+		t.Fatalf("default surrogate guard = %q, want auto", got)
 	}
 	for _, tc := range []struct{ in, want string }{
+		{"auto", SurrogateGuardAuto},
+		{"AUTO", SurrogateGuardAuto},
 		{"off", SurrogateGuardOff},
 		{"WARN", SurrogateGuardWarn},
 		{"reject", SurrogateGuardReject},
-		{"", SurrogateGuardWarn},
-		{"bogus", SurrogateGuardWarn},
+		{"", SurrogateGuardAuto},
+		{"bogus", SurrogateGuardAuto},
 	} {
 		e := New(Options{Enabled: true, SurrogateGuard: tc.in})
 		if got := e.SurrogateGuard(); got != tc.want {

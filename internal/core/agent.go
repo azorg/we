@@ -883,9 +883,9 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 				continue
 			}
 			surrogateFindings := surrogateGuardFindings(a.re, call.Name, call.Input)
-			if len(surrogateFindings) > 0 && a.re != nil && a.re.SurrogateGuard() == redact.SurrogateGuardReject {
+			if blocked := surrogateGuardBlocked(a.re, surrogateFindings); len(blocked) > 0 {
 				rejected[i] = true
-				results[i] = unresolvedSurrogateResult(call, surrogateFindings)
+				results[i] = surrogateRejectionResult(call, a.re, blocked)
 				continue
 			}
 			if a.opts.Hooks.BeforeToolCall != nil {
@@ -902,7 +902,7 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 			}
 			resource := beginToolCall(a.opts, decoded)
 			out := authorizeToolDetailed(ctx, a.opts, a.reg, decoded, resource)
-			item := preparedCall{call: decoded, resource: resource, out: out, warnings: surrogateFindings}
+			item := preparedCall{call: decoded, resource: resource, out: out, warnings: surrogateFindingValues(surrogateFindings)}
 			if out.err == nil && out.allowed && decoded.Name == "agent" && a.opts.Subagents != nil {
 				id, sink := a.subagentCall()
 				item.nextSubagent = func() (string, func(Event)) { return id, sink }
@@ -959,12 +959,12 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 			result = unresolvedPlaceholderResult(call, unresolved)
 		} else {
 			findings := surrogateGuardFindings(a.re, call.Name, call.Input)
-			if len(findings) > 0 && a.re != nil && a.re.SurrogateGuard() == redact.SurrogateGuardReject {
+			if blocked := surrogateGuardBlocked(a.re, findings); len(blocked) > 0 {
 				emit(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
-				result = unresolvedSurrogateResult(call, findings)
+				result = surrogateRejectionResult(call, a.re, blocked)
 			} else {
 				result = a.executeToolWithHooks(ctx, decoded)
-				result = appendSurrogateWarning(result, findings, decoded.Name)
+				result = appendSurrogateWarning(result, surrogateFindingValues(findings), decoded.Name)
 			}
 		}
 		duration := time.Since(start).Milliseconds()

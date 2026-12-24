@@ -356,7 +356,7 @@ type RedactionConfig struct {
 	Style string `yaml:"style,omitempty" json:"style,omitempty"`
 
 	// SurrogateGuard selects handling of surrogate-shaped values missing from
-	// the vault: off, warn (default) or reject.
+	// the vault: auto (default), off, warn or reject.
 	SurrogateGuard string `yaml:"surrogate-guard,omitempty" json:"surrogate-guard,omitempty"`
 
 	// Libraries lists external redaction template library files (YAML primary,
@@ -919,9 +919,9 @@ func (c Config) Validate() error {
 		return fmt.Errorf("config: invalid redaction.policy %q (ask|mask|send)", c.Redaction.Policy)
 	}
 	switch strings.ToLower(strings.TrimSpace(c.Redaction.SurrogateGuard)) {
-	case "", "off", "warn", "reject":
+	case "", "auto", "off", "warn", "reject":
 	default:
-		return fmt.Errorf("config: invalid redaction.surrogate-guard %q (off|warn|reject)", c.Redaction.SurrogateGuard)
+		return fmt.Errorf("config: invalid redaction.surrogate-guard %q (auto|off|warn|reject)", c.Redaction.SurrogateGuard)
 	}
 	for _, lib := range c.Redaction.Libraries {
 		lib = strings.TrimSpace(lib)

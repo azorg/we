@@ -177,10 +177,13 @@ tool call подставляется исходное значение. `#hide[.
   или `placeholder` (аварийный fallback — opaque обратимые токены, старые
   сессии); переключается в файле конфигурации или
   `we config redaction.style placeholder|surrogate`.
-- Guard «изобретённых» surrogate-значений: `redaction.surrogate-guard: off|warn|reject`
-  (по умолчанию `warn`); для `write`/`edit`/`bash` синтетические пути
-  `redacted-...` и `.invalid`-домены не из vault дают предупреждение в
-  tool result, `reject` отклоняет вызов, `off` отключает guard.
+- Guard «изобретённых» surrogate-значений: `redaction.surrogate-guard: auto|off|warn|reject`
+  (по умолчанию `auto`); для `write`/`edit`/`bash` синтетические пути
+  `redacted-...` и `.invalid`-домены не из vault оцениваются по корреляции
+  с выданными модели значениями (0–100% вероятности изобретения): при >=80%
+  вызов отклоняется без исполнения, ниже — предупреждение и исполнение;
+  `warn` только предупреждает, `reject` отклоняет все такие вызовы, `off`
+  отключает guard. Точные выданные значения не считаются изобретёнными.
 - Своя библиотека шаблонов: `we redaction templates > my.yaml` печатает
   встроенную библиотеку (YAML с комментариями), файл можно править
   (добавить шаблон, `disabled: true`, удалить) и подключить через
@@ -455,6 +458,12 @@ recognized sensitive types.
   reversible tokens) or `surrogate` (format-preserving reversible
   substitution); switch in the configuration file or with
   `we config redaction.style placeholder|surrogate`.
+- Invented-surrogate guard: `redaction.surrogate-guard: auto|off|warn|reject`
+  (default `auto`); unresolved synthetic paths/`.invalid` domains in
+  `write`/`edit`/`bash` are correlated with issued values (0–100% invention
+  probability): >=80% rejects the call without execution, lower warns and
+  executes; `warn` only warns, `reject` denies all such calls, `off` disables
+  the guard.
 - Policy: `we config redaction.policy ask|mask|send` (`send`
   prints a warning and records an audit entry);
   `we redaction reset --scope project|user` clears a decision. In

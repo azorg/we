@@ -87,7 +87,7 @@ config.yaml	redaction.markers.escape	string	OK	FULL	OK	PASS
 config.yaml	redaction.markers.prefix	string	OK	FULL	OK	PASS	
 config.yaml	redaction.policy	enum	OK	FULL	OK	PASS	
 config.yaml	redaction.style	enum	OK	FULL	OK	PASS	
-config.yaml	redaction.surrogate-guard	enum	OK	FULL	OK	PASS	S2: guard синтетических surrogate-значений (off|warn|reject, default warn) для write/edit/bash; UnresolvedSurrogates
+config.yaml	redaction.surrogate-guard	enum	OK	FULL	OK	PASS	S2: guard синтетических surrogate-значений (auto|off|warn|reject, default auto; корреляция выданного контекста и порог 80%, ADR-0075/D-237) для write/edit/bash; UnresolvedSurrogateFindings/SurrogateInventionProbability
 config.yaml	redaction.tags	map	OK	FULL	OK	PASS	
 config.yaml	retry.baseDelayMs	int	OK	FULL	OK	PASS	
 config.yaml	retry.enabled	bool	OK	FULL	OK	PASS	

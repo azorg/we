@@ -873,10 +873,14 @@ URL/домены без секретов, имена инструментов, J
 (по умолчанию, формат-сохраняющая подмена; контрольные суммы сохраняются)
 или `placeholder` (аварийный fallback/совместимость); формат библиотеки
 шаблонов и способы маскировки — приложение B. Для изменяющих инструментов
-(write/edit/bash) `redaction.surrogate-guard` (`off|warn|reject`, default
-`warn`) проверяет выдуманные синтетические пути `redacted-<n>-<hex>` и
-`.invalid`-домены вне vault: `warn` добавляет предупреждение в tool result,
-`reject` отклоняет вызов, `off` отключает guard.
+(write/edit/bash) `redaction.surrogate-guard` (`auto|off|warn|reject`, default
+`auto`) проверяет выдуманные синтетические пути `redacted-<n>-<hex>` и
+`.invalid`-домены вне vault: `auto` оценивает вероятность изобретения
+моделью (0–100%) по корреляции с выданными ей surrogate-значениями и
+отклоняет вызов без исполнения при >=80%, иначе предупреждает; `warn`
+добавляет предупреждение и исполняет, `reject` отклоняет все такие вызовы,
+`off` отключает guard. Точные значения, выданные модели (включая буквальные
+совпадения в system/user/tool-сообщениях), не считаются изобретёнными.
 
 ```bash
 we redaction status
@@ -915,7 +919,7 @@ we run --redaction-policy mask "проверь @README.md"  # политика r
 redaction:
   policy: ask          # ask (default) | mask | send
   style: surrogate     # или placeholder (аварийный fallback)
-  surrogate-guard: warn  # off|warn|reject: guard синтетических surrogate-значений
+  surrogate-guard: auto  # auto|off|warn|reject: guard синтетических surrogate-значений
   libraries: []        # внешние библиотеки шаблонов (YAML основной, JSON резервный, TXT)
   dictionaries: {}     # словари для правил dictionary (встроенных нет)
   entities: []         # пусто = все типы кандидатов
@@ -2113,6 +2117,7 @@ we redaction preview "mail alice@example.com"  # проверить резуль
 Снижение рисков: начните с `we redaction templates --write`, удалите или
 отключите шаблоны, дающие ложные срабатывания в вашем контексте, добавьте
 свои правила; для чувствительных данных используйте `redaction.allowlist`,
-`redaction.surrogate-guard: reject` для изменяющих инструментов и
+при необходимости `redaction.surrogate-guard: reject` (запрещать все
+неразрешённые surrogate-формы; `warn`/`off` ослабляют guard) и
 `we redaction preview` перед реальными задачами. JSON/TXT остаются
 резервными форматами внешних библиотек.

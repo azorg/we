@@ -80,7 +80,7 @@ var setupAreaDefs = []SetupAreaDef{
 			{Name: "entities", Key: "redaction.entities", Label: "Redaction entities (comma-separated, none to clear)", Kind: "list"},
 			{Name: "allowlist", Key: "redaction.allowlist", Label: "Redaction allowlist (comma-separated, none to clear)", Kind: "list"},
 			{Name: "tags", Key: "redaction.tags", Label: "Redaction tags (literal:TAG, comma-separated, none to clear)", Kind: "tags"},
-			{Name: "surrogate-guard", Key: "redaction.surrogate-guard", Label: "Surrogate guard", Choices: []string{"off", "warn", "reject"}, Kind: "enum"},
+			{Name: "surrogate-guard", Key: "redaction.surrogate-guard", Label: "Surrogate guard", Choices: []string{"auto", "off", "warn", "reject"}, Kind: "enum"},
 		},
 	},
 	{
@@ -503,7 +503,7 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error {
 		}
 		c.Redaction.Style = v
 	case "redaction.surrogate-guard":
-		v, err := ParseEnum(key, raw, []string{"off", "warn", "reject"})
+		v, err := ParseEnum(key, raw, []string{"auto", "off", "warn", "reject"})
 		if err != nil {
 			return err
 		}
@@ -789,7 +789,7 @@ func SetupConfigValue(cfg Config, key string) string {
 		return cfg.Redaction.Style
 	case "redaction.surrogate-guard":
 		if strings.TrimSpace(cfg.Redaction.SurrogateGuard) == "" {
-			return "warn"
+			return "auto"
 		}
 		return cfg.Redaction.SurrogateGuard
 	case "redaction.markers.enabled":

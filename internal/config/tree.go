@@ -141,7 +141,7 @@ func BuildMenuTree() *menu.Tree {
 	addOption("config:redaction", "allowlist", "Allowlist", "literal values never masked", menu.ValueList, true, false, false)
 	addOption("config:redaction", "tags", "Tags", "literal:TAG mapping", menu.ValueMap, true, false, false)
 	addOption("config:redaction", "style", "Style", "replacement style: placeholder or surrogate", menu.ValueEnum, true, false, false)
-	addOption("config:redaction", "surrogate-guard", "Surrogate guard", "synthetic surrogate guard: off, warn or reject", menu.ValueEnum, true, false, false)
+	addOption("config:redaction", "surrogate-guard", "Surrogate guard", "synthetic surrogate guard: auto, off, warn or reject", menu.ValueEnum, true, false, false)
 	addSection("config:redaction", "markers", "Inline markers", "explicit inline masking markers", true, false)
 	addOption("config:redaction.markers", "enabled", "Markers enabled", "enable inline masking markers", menu.ValueBool, true, false, false)
 	addOption("config:redaction.markers", "prefix", "Marker prefix", "opening marker sequence", menu.ValueString, true, false, false)

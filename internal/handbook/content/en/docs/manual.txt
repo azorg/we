@@ -788,10 +788,14 @@ with a Rust-attribute warning. Substitution style is `surrogate` (default,
 format-preserving substitution; checksums are preserved) or `placeholder`
 (emergency fallback/compatibility); the template library format and masking
 methods are described in Appendix B. For mutating tools (write/edit/bash)
-`redaction.surrogate-guard` (`off|warn|reject`, default `warn`) checks
+`redaction.surrogate-guard` (`auto|off|warn|reject`, default `auto`) checks
 invented synthetic paths `redacted-<n>-<hex>` and `.invalid` domains outside
-the vault: `warn` appends a warning to the tool result, `reject` rejects the
-call, `off` disables the guard.
+the vault: `auto` estimates the model's invention probability (0–100%) by
+correlating with issued surrogate values and rejects the call without
+execution at >=80%, otherwise warns; `warn` warns and executes, `reject`
+rejects every such call, `off` disables the guard. Exact values presented to
+the model (including literal matches in system/user/tool messages) are not
+considered invented.
 
 ```bash
 we redaction status
@@ -829,7 +833,7 @@ Configuration keys:
 redaction:
   policy: ask          # ask (default) | mask | send
   style: surrogate     # or placeholder (emergency fallback)
-  surrogate-guard: warn  # off|warn|reject: guard of synthetic surrogate values
+  surrogate-guard: auto  # auto|off|warn|reject: guard of synthetic surrogate values
   libraries: []        # external template libraries (YAML primary, JSON reserved, TXT)
   dictionaries: {}     # dictionaries for dictionary rules (none built in)
   entities: []         # empty = all default candidate types
@@ -1978,5 +1982,6 @@ we redaction preview "mail alice@example.com"  # check the result without sendin
 Risk reduction: start with `we redaction templates --write`, remove or disable
 templates that cause false positives in your context, add your own rules; for
 sensitive data use `redaction.allowlist`, `redaction.surrogate-guard: reject`
-for mutating tools, and `we redaction preview` before real tasks. JSON/TXT
+to deny all unresolved surrogate shapes when needed (`warn`/`off` relax the
+guard), and `we redaction preview` before real tasks. JSON/TXT
 remain reserved formats for external libraries.
