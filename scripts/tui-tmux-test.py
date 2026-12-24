@@ -1264,7 +1264,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("westatus", key="Enter")
             lines = tmux.wait_until("westatus", lambda ls: any("Working" in l for l in ls), 4, "Working status")
             text = "\n".join(lines)
-            for token in ["Working", "↑", "↓", "TX:", "RX:"]:
+            for token in ["Working", "↑", "↓", "tx:", "rx:"]:
                 check(token in text, f"Working status missing {token!r}:\n{text}")
             check("working " not in text, "lowercase working status must not be rendered")
             tmux.send("westatus", key="Escape")
@@ -3789,7 +3789,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             )
             tmux.wait_until(
                 session,
-                lambda ls: any("redaction:send(session)" in l for l in ls),
+                lambda ls: any("send/session" in l for l in ls),
                 5,
                 "redaction send policy footer indicator",
             )
@@ -3814,7 +3814,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.capture(session)
             check(all(visible_len(l) <= 80 for l in lines), "UI-059 layout wider than 80")
             save_artifact("UI-059", session)
-            return "ASK prompt m/a/d and 1..4 scope; sendAll session sends raw and suppresses later prompts; footer indicator redaction:send(session)"
+            return "ASK prompt m/a/d and 1..4 scope; sendAll session sends raw and suppresses later prompts; footer indicator send/session"
         finally:
             if tmux.has_session(session):
                 tmux.kill_session(session)
@@ -3984,7 +3984,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             )
             tmux.wait_until(
                 session,
-                lambda ls: any("redaction:mask(session)" in l for l in ls),
+                lambda ls: any("mask/session" in l for l in ls),
                 4,
                 "redaction mask session footer indicator",
             )
@@ -6743,11 +6743,11 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.new_session(session, cmd, short_ws, 80, 24)
             lines = tmux.wait_until(
                 session,
-                lambda ls: any("redaction:mask(project)" in l for l in ls),
+                lambda ls: any("mask/project" in l for l in ls),
                 8,
                 "project redaction marker in full footer",
             )
-            check(not any("redaction:mask(global)" in l or "redaction:send(global)" in l for l in lines),
+            check(not any("mask/global" in l or "send/global" in l for l in lines),
                   "UI-095 footer marker kept the stale global scope")
             for _ in range(4):
                 tmux.send(session, key="C-u")
@@ -6766,7 +6766,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.resize(session, 60, 24)
             lines = tmux.wait_until(
                 session,
-                lambda ls: any("redaction:mask(project)" in l and "0.0%/128K" in l for l in ls),
+                lambda ls: any("mask/project" in l and "0.0%/128K" in l for l in ls),
                 5,
                 "compact footer marker and context",
             )
@@ -6779,7 +6779,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, key="Enter")
             tmux.wait_until(
                 session,
-                lambda ls: any("redaction:send(user)" in l for l in ls),
+                lambda ls: any("send/user" in l for l in ls),
                 5,
                 "user redaction marker after project reset",
             )
@@ -6793,22 +6793,89 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 session,
                 lambda ls: any("effective-policy: send" in l for l in ls)
                 and any("effective-source: user" in l for l in ls)
-                and any("redaction:send(user)" in l for l in ls),
+                and any("send/user" in l for l in ls),
                 5,
                 "user redaction status and footer marker",
             )
             check(all(visible_len(l) <= 60 for l in lines), "UI-095 compact user layout wider than 60")
             save_artifact("UI-095", session)
             return (
-                "project policy shows redaction:mask(project) matching /redaction status "
+                "project policy shows mask/project matching /redaction status "
                 "at 80x24 and in the 60-column compact footer with context; resetting "
-                "the project policy falls back to redaction:send(user)"
+                "the project policy falls back to send/user"
             )
         finally:
             if tmux.has_session(session):
                 tmux.kill_session(session)
 
     record("UI-095", ui095)
+
+    def ui096():
+        session = "wehb96"
+        root = os.path.join(work, "agent_hb96")
+        os.makedirs(root, exist_ok=True)
+        shutil.copyfile(os.path.join(agent, "models.yaml"), os.path.join(root, "models.yaml"))
+        with open(os.path.join(root, "config.yaml"), "w") as f:
+            f.write("theme: dark\nquiet-startup: true\n")
+        cmd = (f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(root)} "
+               f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 "
+               f"{shlex.quote(bin_path)} tui --no-extensions --no-mcp")
+        try:
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "sess:", 8)
+            for _ in range(4):
+                tmux.send(session, key="C-u")
+                tmux.send(session, key="C-k")
+                tmux.send(session, key="BSpace")
+            time.sleep(0.03)
+            tmux.send(session, text="/handbook redaction")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("handbook:" in l for l in ls)
+                and any("Sensitive data masking" in l for l in ls),
+                6,
+                "handbook pager content and status",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-096 pager layout wider than 80")
+            tmux.send(session, text="/")
+            tmux.send(session, text="surrogate")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("handbook:" in l and "surrogate (" in l for l in ls),
+                5,
+                "handbook pager search status",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-096 search layout wider than 80")
+            tmux.send(session, text="n")
+            tmux.send(session, text="N")
+            tmux.send(session, key="PageDown")
+            tmux.send(session, key="PageUp")
+            tmux.send(session, text="g")
+            tmux.send(session, text="G")
+            time.sleep(0.1)
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("handbook:" in l for l in ls),
+                3,
+                "handbook pager navigation status",
+            )
+            tmux.send(session, text="q")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("sess:" in l for l in ls) and not any("handbook:" in l for l in ls),
+                5,
+                "handbook pager close",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-096 layout wider than 80 after close")
+            save_artifact("UI-096", session)
+            return "handbook pager opens in transcript with less-style search/navigation and closes"
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-096", ui096)
 
     shutil.rmtree(work, ignore_errors=True)
     return results

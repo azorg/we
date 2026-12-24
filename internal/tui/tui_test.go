@@ -2242,12 +2242,12 @@ func TestWorkingStatusShowsSessionUsageCounters(t *testing.T) {
 	s.renderRawAt(f, nil, 80, 24)
 	data, _ := os.ReadFile(f.Name())
 	text := string(data)
-	for _, want := range []string{"Working", "↑900", "↓800", "TX:1.50K", "RX:700B", "Esc abort"} {
+	for _, want := range []string{"Working", "↑900", "↓800", "tx:1.50K", "rx:700B", "Esc abort"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("working status missing %q", want)
 		}
 	}
-	if strings.Contains(text, "working ") || strings.Contains(text, "↑2K") || strings.Contains(text, "↓1.5K") || strings.Contains(text, "RX:1.00M") {
+	if strings.Contains(text, "working ") || strings.Contains(text, "↑2K") || strings.Contains(text, "↓1.5K") || strings.Contains(text, "rx:1.00M") {
 		t.Errorf("busy status must use capitalized Working and cumulative session counters, not per-iteration counters")
 	}
 	compact := s.compactFooterLines(80, 24)[0]
@@ -2280,12 +2280,12 @@ func TestFooterUsesUniformHumanRXAndTXCounters(t *testing.T) {
 		},
 	}
 	text := strings.Join(s.fullFooterLines(200), "\n")
-	for _, want := range []string{"↑1.5K", "↓2K", "TX:1.50K", "RX:1.00M"} {
+	for _, want := range []string{"↑1.5K", "↓2K", "tx:1.50K", "rx:1.00M"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("footer missing %q: %q", want, text)
 		}
 	}
-	for _, bad := range []string{" tok:", "bytes:", "↑1.5K/↓2K", "TX:1536"} {
+	for _, bad := range []string{" tok:", "bytes:", "↑1.5K/↓2K", "tx:1536"} {
 		if strings.Contains(text, bad) {
 			t.Errorf("footer still uses raw/inconsistent counters %q: %q", bad, text)
 		}

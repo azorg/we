@@ -240,7 +240,7 @@ func (s *session) effectiveRedactionPolicy() (string, string) {
 }
 
 // redactionPolicyMarker returns the compact footer indicator when the
-// effective redaction policy is not ask.
+// effective redaction policy is not ask: "<policy>/<source>".
 func (s *session) redactionPolicyMarker() string {
 	if s.redaction == nil || !s.redaction.Enabled() {
 		return ""
@@ -249,7 +249,7 @@ func (s *session) redactionPolicyMarker() string {
 	if pol == "" || pol == "ask" {
 		return ""
 	}
-	return fmt.Sprintf("redaction:%s(%s)", pol, source)
+	return fmt.Sprintf("%s/%s", pol, source)
 }
 
 // redactionMarkerSegments returns the footer marker segment styled as a

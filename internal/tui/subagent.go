@@ -746,8 +746,8 @@ func (s *session) subagentPickerItem(st *subagentState, now time.Time) string {
 		formatTokenCount(st.usage.OutputTokens),
 	)
 	if st.usage.RequestBytes > 0 || st.usage.ResponseBytes > 0 {
-		b.WriteString(" TX:" + bytesize.Format(int64(st.usage.RequestBytes)))
-		b.WriteString(" RX:" + bytesize.Format(int64(st.usage.ResponseBytes)))
+		b.WriteString(" tx:" + bytesize.Format(int64(st.usage.RequestBytes)))
+		b.WriteString(" rx:" + bytesize.Format(int64(st.usage.ResponseBytes)))
 	}
 	if st.usage.CostKnown {
 		b.WriteString(" " + formatCost(st.usage))
@@ -1009,8 +1009,8 @@ func (s *session) fullObservationFooterLine2(st *subagentState, cols int) string
 	var optional []optionalGroup
 	if st.usage.RequestBytes > 0 || st.usage.ResponseBytes > 0 {
 		optional = append(optional, optionalGroup{
-			{" TX:", s.theme.Muted}, {bytesize.Format(int64(st.usage.RequestBytes)), s.theme.Text},
-			{" RX:", s.theme.Muted}, {bytesize.Format(int64(st.usage.ResponseBytes)), s.theme.Text},
+			{" tx:", s.theme.Muted}, {bytesize.Format(int64(st.usage.RequestBytes)), s.theme.Text},
+			{" rx:", s.theme.Muted}, {bytesize.Format(int64(st.usage.ResponseBytes)), s.theme.Text},
 		})
 	}
 	if st.usage.CostKnown {

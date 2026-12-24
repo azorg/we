@@ -1,0 +1,204 @@
+---
+id: reference-tui
+title: TUI reference
+summary: Slash commands, keys and footer fields
+tags: [tui, команды, клавиши, футер, reference]
+---
+
+# TUI reference
+
+## Slash commands
+
+- `/changelog` — show version/changelog pointer
+  - Show the we version and pointers to ChangeLog/CHANGELOG.md and documentation.
+- `/compact` — compact context with archive (`/compact [instructions]`)
+  - arg `instructions` — optional compaction instructions
+  - Compact older conversation history into a local summary while archiving the full session.
+- `/copy` — copy last assistant message
+  - Copy the last assistant response to the clipboard (native utility, or OSC 52 in raw mode).
+- `/reload` — reload config and resources
+  - Reload configuration, theme, skills, prompts and explicit resources from disk.
+- `/tree` — navigate session history (`/tree [filter]`)
+  - arg `filter` — default|all|user|assistant|noTools|labeledOnly|tools|cycle
+  - Open the interactive session history picker (or print it in non-interactive mode); selecting a message forks the session from that prefix. Keys: Shift+L label, Shift+T label time, Ctrl+Left/Right fold/unfold, Ctrl+D/T/U/L/A/O filter (default/noTools/userOnly/labeledOnly/all/cycle), typing searches; filters: default, all, user, assistant, noTools, labeledOnly, tools, cycle.
+- `/cd` — change session working directory (`/cd [path]`)
+  - arg `path` — directory to switch to (leading tilde expands to home; TAB completes directories)
+  - Change the session working directory (project): with a path, switch to that directory; without a path, switch to the home directory. Leading ~ or ~/ expands to home; relative paths resolve against the current session directory; the target must exist and be a directory. Switches workspace config, permissions, trust and redaction for subsequent turns, updates the session cwd, and prints cwd: <absolute>. TAB completes directories only. Rejected while a turn is running.
+- `/debug` — show debug diagnostics
+  - Show non-secret debug diagnostics: version, model, session, working directory, permission mode, theme, thinking level, redaction, scroll step, trust and loaded resource counts.
+- `/exit` — exit the TUI (alias)
+  - Alias for /quit: exit the interactive TUI session.
+- `/handbook` — read the embedded handbook in a pager (`/handbook [topic | search <query> | manual|extensions|faq|features|readme|roadmap|man [section]]`)
+  - arg `topic` — topic id, search <query>, or a document (manual [section], extensions, faq, features, readme, roadmap, man [page])
+  - Open the embedded bilingual we handbook in a modal read-only pager over the transcript area: compact topics, generated reference, terms glossary and full manuals. less-style search and navigation: / and Enter search, n/N next/previous match, ? reverse search, j/k and arrows, Space/f/b and PageUp/PageDown, g/G first/last, q/Esc close. The transcript and session are unchanged and nothing is sent to the model. full/export are available in the CLI (we handbook).
+- `/help` — show commands and keys (`/help [command]`)
+  - arg `command` — command name (with or without leading /)
+  - List all available TUI commands grouped by category and editor keys, or show detailed help for one command without executing it.
+- `/ls` — list directory contents with ls arguments (`/ls [ls-arguments...]`)
+  - arg `ls-arguments` — ls flags and paths (for example -l, -h, -a, -1, -R, --)
+  - Run ls with the given arguments in the session working directory: the same flags and paths as ls (-l, -h, -a, -A, -1, -F, -R, -t, -r, -S, -d, --) are passed as argv without a shell to the system ls from PATH (leading ~/ expands), with a built-in fallback when ls is unavailable. -h/--help go to ls; use /help /ls for we help. Output is a read-only transcript block (max 200 lines); no model call and no approval.
+- `/pwd` — show session working directory
+  - Show the absolute path of the session working directory without LLM or tool calls; arguments are not accepted.
+- `/quit` — exit the TUI
+  - Exit the interactive TUI session.
+- `/search` — search transcript (`/search <text>`)
+  - arg `text` — search query
+  - Search the transcript case-insensitively and list matching lines.
+- `/auth` — edit auth.yaml (`/auth [<path> [<value>]|unset <path>|<operations>]`)
+  - arg `path|operation` — option path, unset, or an operation (TAB completes)
+  - arg `value` — new value (TAB cycles the allowed values)
+  - Edit auth.yaml: bare /auth opens the interactive tree; /auth <path> prints a credential status (values stay hidden), /auth <path> <value> sets it hidden, /auth unset <path> resets it; operations: status, set, login, logout, check, print-api-key, print-bearer-token.
+- `/config` — edit config.yaml (`/config [--path FILE] [<path> [<value>]|unset <path>|<operations>]`)
+  - arg `path|operation` — option path, unset, or an operation (TAB completes)
+  - arg `value` — new value (TAB cycles the allowed values)
+  - Edit config.yaml: bare /config opens the interactive tree (TAB/Shift+Tab cycles, Enter opens/applies, Esc goes back/cancels); /config <path> prints a value, /config <path> <value> sets it, /config unset <path> resets it; operations: show, validate, reload; --path FILE addresses another file (for example the project .we/config.yaml), before the path, operation or bare root. Every other state file has its own command: /models, /keys, /mcp, /permissions, /trust, /auth, /redaction.
+- `/ext` — manage extensions (list, enable, disable, uninstall, config) (`/ext <list|enable|disable|uninstall|config|new|lint|test|invoke|pack|install|export|import|keygen> [args]`)
+  - arg `subcommand` — list, enable, disable, uninstall, config, new, lint, test, invoke, pack, install, export, import, or keygen
+  - arg `args` — extension name, settings key/value, pack path, or subcommand flags
+  - Manage installed extensions with the same commands as we ext: /ext list, /ext enable <name>, /ext disable <name>, /ext uninstall <name> --yes, /ext config NAME [KEY [VALUE] | --unset KEY], plus authoring commands new, lint, test, invoke, pack, install, export, import and keygen. Enable, disable and uninstall apply on the next TUI start.
+- `/keys` — edit keybindings.yaml (`/keys [<path> [<value>]|unset <path>|<operations>]`)
+  - arg `path|operation` — option path, unset, or an operation (TAB completes)
+  - arg `value` — new value (TAB cycles the allowed values)
+  - Edit keybindings.yaml: bare /keys opens the interactive tree; /keys <path> prints a binding, /keys <path> <value> sets it, /keys unset <path> resets it; operations: list, reset, --defaults.
+- `/mcp` — edit mcp.yaml (`/mcp [--scope project|global] [--project <ws>] [--path FILE] [<path> [<value>]|unset <path>|<operations>]`)
+  - arg `path|operation` — option path, unset, or an operation (TAB completes)
+  - arg `value` — new value (TAB cycles the allowed values)
+  - Edit mcp.yaml: bare /mcp opens the interactive tree; /mcp <path> prints a value, /mcp <path> <value> sets it, /mcp unset <path> resets it; operations: list, add, remove, edit, enable, disable, expose, probe, call, login, logout; --scope project [--project <ws>] addresses the project .we/mcp.yaml (including edit and paths) and --path FILE addresses an explicit file.
+- `/model` — select active session model (`/model [provider/model[:thinking]|list]`)
+  - arg `model` — model reference, 'list', or empty for picker
+  - Pick or set the active session model as provider/model[:thinking]; with no arguments or 'list' opens the shared selection menu restricted by --models. This switches only the active session model and runtime last-model, never models:default-model.
+- `/models` — edit models.yaml (`/models [--path FILE] [<path> [<value>]|unset <path>|<operations>]`)
+  - arg `path|operation` — option path, unset, or an operation (TAB completes)
+  - arg `value` — new value (TAB cycles the allowed values)
+  - Edit models.yaml: bare /models opens the interactive tree and the provider/model wizard; /models <path> prints a value, /models <path> <value> sets it, /models unset <path> resets it; operations: list, add, edit, remove, provider, model, energy, calibrate; --path FILE addresses another file (for example the project .we/models.yaml).
+- `/permissions` — edit permissions.yaml (`/permissions [<path> [<value>]|unset <path>|<operations>]`)
+  - arg `path|operation` — option path, unset, or an operation (TAB completes)
+  - arg `value` — new value (TAB cycles the allowed values)
+  - Edit permissions.yaml: bare /permissions opens the interactive tree; /permissions <path> prints a value, /permissions <path> <value> sets it, /permissions unset <path> resets it; operations: list, allow, deny, revoke, reset, read-all, all, mode. The project .we/permissions.yaml is a read-only narrowing policy: commands never write it and grants go to the user permissions.yaml keyed by workspace.
+- `/redaction` — redaction policy (`/redaction [<path> [<value>]|unset <path>|<operations>]`)
+  - arg `path|operation` — option path, unset, or an operation (TAB completes)
+  - arg `value` — new value (TAB cycles the allowed values)
+  - Redaction policy (redaction.yaml): bare /redaction opens the workspace policy tree; /redaction projects.<workspace>.policy prints a stored workspace policy, <path> <value> sets it (ask|mask|send), unset <path> resets it; operations: status, policy, reset, preview, templates (print embedded YAML; templates write [force] creates the settings-directory file). Grammar: /redaction policy [<ask|mask|send> [session|project|global]]; bare policy prints the effective policy, a value without a scope opens the scope picker, verbs show/set are rejected with a hint. Settings live in config.yaml as redaction.* (reachable with /config redaction.policy etc.).
+- `/scoped-models` — configure model cycle scope
+  - List configured models matching the active --models pattern scope.
+- `/thinking` — set thinking level (`/thinking [off|minimal|low|medium|high|xhigh|max]`)
+  - arg `level` — thinking level
+  - Show or set the reasoning/thinking level, clamped by the model when payloads are built.
+- `/trust` — edit trust.yaml (`/trust [<path> [<value>]|unset <path>|<operations>]`)
+  - arg `path|operation` — option path, unset, or an operation (TAB completes)
+  - arg `value` — new value (TAB cycles the allowed values)
+  - Edit trust.yaml: bare /trust opens the interactive tree; /trust <path> prints a decision, /trust <path> <value> sets it, /trust unset <path> resets it; operations: status, allow, deny, reset, list.
+- `/preview-request` — preview masked provider request (`/preview-request <prompt...>`)
+  - arg `prompt` — prompt text (supports @path mentions)
+  - Build and print the masked provider request for the prompt (including history, system prompt, tools and @path attachments) without sending it.
+- `/clone` — clone current session
+  - Alias for /fork: save the current session and fork it into a new session.
+- `/export` — export session JSONL/HTML (`/export [path]`)
+  - arg `path` — output file path
+  - Save and export the current session as JSONL (or HTML when the path ends with .html).
+- `/fork` — fork current session (`/fork [message-index]`)
+  - arg `message-index` — 1-based message index prefix to keep
+  - Save the current session and fork it into a new session with copied history; /fork <index> keeps the prefix up to message index.
+- `/import` — import a JSONL session (`/import <path>`)
+  - arg `path` — session JSONL path
+  - Import a JSONL session file into the session store and switch to it.
+- `/name` — set session name (`/name [name]`)
+  - arg `name` — session display name
+  - Show or set the human-readable display name of the current session.
+- `/new` — start a new session
+  - Clear the transcript/history and start a fresh session while keeping configuration and resources.
+- `/resume` — resume a saved session (`/resume [id|query|rename <id> <name>|delete <id> --yes]`)
+  - arg `id` — saved session ID or filter
+  - Open the searchable session picker (re:/"phrase", Tab scope current/all, Ctrl+P path, Ctrl+S sort, Ctrl+N named, Ctrl+R rename, Ctrl+D delete with confirmation) or resume a saved session by ID; rename/delete also via /resume rename <id> <name> and /resume delete <id> --yes.
+- `/session` — show current session
+  - Show the current session ID, file path, cwd, model and message count.
+- `/web` — enable/disable built-in web tools (`/web on|off`)
+  - arg `on|off` — enable or disable web_search and web_fetch
+  - Enable or disable the built-in web_search and web_fetch tools for this session. They are off by default and are not exposed to the model until enabled; network requests still require permissions/approval.
+
+## Keys and actions
+
+- `app.clear` (ctrl+c) — ctrl+c: clear editor, then exit
+- `app.editor.external` (ctrl+g) — edit buffer in external editor ($VISUAL/$EDITOR)
+- `app.exit` (ctrl+d) — ctrl+d: exit when editor empty
+- `app.input.paste` (ctrl+v) — paste files on macOS, images, or text from clipboard
+- `app.interrupt` (escape) — escape: clear editor / close overlay
+- `app.message.copy` (ctrl+x) — copy last assistant message (ctrl+x)
+- `app.message.dequeue` (alt+up) — return queued messages to editor (alt+up)
+- `app.message.followUp` (alt+enter) — queue follow-up message (alt+enter)
+- `app.model.cycle` (ctrl+p) — cycle scoped models forward (ctrl+p)
+- `app.model.cycleBackward` (ctrl+shift+p, alt+p) — cycle scoped models backward (ctrl+shift+p / alt+p)
+- `app.model.select` (ctrl+l) — open model selector (/model, ctrl+l)
+- `app.scroll.bottom` (ctrl+end) — scroll transcript to bottom (ctrl+end)
+- `app.scroll.top` (ctrl+home) — scroll transcript to top (ctrl+home)
+- `app.search` (ctrl+shift+f, alt+s) — search transcript overlay (ctrl+shift+f / alt+s)
+- `app.session.fork` () — fork current session (/fork)
+- `app.session.new` () — start a new session (/new)
+- `app.session.resume` () — open session resume picker (/resume)
+- `app.session.tree` () — open session tree navigator (/tree)
+- `app.subagent.close` (alt+w) — close finished subagent tab(s) (alt+w)
+- `app.subagent.copyPrompt` (alt+c) — copy subagent prompt (alt+c)
+- `app.subagent.next` (alt+]) — next subagent tab (alt+])
+- `app.subagent.picker` (alt+a) — open subagent picker (alt+a)
+- `app.subagent.prev` (alt+[) — previous subagent tab (alt+[)
+- `app.subagent.prompt` (alt+down) — toggle prompt panel (alt+down)
+- `app.subagent.tab1` (alt+1) — switch to main tab (alt+1)
+- `app.subagent.tab2` (alt+2) — switch to subagent tab 2 (alt+2)
+- `app.subagent.tab3` (alt+3) — switch to subagent tab 3 (alt+3)
+- `app.subagent.tab4` (alt+4) — switch to subagent tab 4 (alt+4)
+- `app.subagent.tab5` (alt+5) — switch to subagent tab 5 (alt+5)
+- `app.subagent.tab6` (alt+6) — switch to subagent tab 6 (alt+6)
+- `app.subagent.tab7` (alt+7) — switch to subagent tab 7 (alt+7)
+- `app.subagent.tab8` (alt+8) — switch to subagent tab 8 (alt+8)
+- `app.subagent.tab9` (alt+9) — switch to subagent tab 9 (alt+9)
+- `app.thinking.cycle` (shift+tab) — cycle thinking level
+- `app.thinking.toggle` (ctrl+t) — toggle thinking block expansion (ctrl+t)
+- `app.tool.toggle` (ctrl+o) — toggle tool output expansion (ctrl+o)
+- `tui.altScreen.halfPageDown` (shift+pagedown) — scroll transcript down half a page
+- `tui.altScreen.halfPageUp` (shift+pageup) — scroll transcript up half a page
+- `tui.altScreen.lineDown` (ctrl+down) — scroll transcript down by one step (scroll-lines)
+- `tui.altScreen.lineUp` (ctrl+up) — scroll transcript up by one step (scroll-lines)
+- `tui.altScreen.pageDown` (pagedown, ctrl+pagedown) — scroll transcript down
+- `tui.altScreen.pageUp` (pageup, ctrl+pageup) — scroll transcript up
+- `tui.altScreen.promptDown` (ctrl+shift+down) — jump to next prompt boundary (OSC 133)
+- `tui.altScreen.promptUp` (ctrl+shift+up) — jump to previous prompt boundary (OSC 133)
+- `tui.editor.cursorDown` (down) — move cursor down / history next
+- `tui.editor.cursorLeft` (left, ctrl+b) — move cursor left
+- `tui.editor.cursorLineEnd` (end, ctrl+e) — move to line end
+- `tui.editor.cursorLineStart` (home, ctrl+a) — move to line start
+- `tui.editor.cursorRight` (right, ctrl+f) — move cursor right
+- `tui.editor.cursorUp` (up) — move cursor up / history previous
+- `tui.editor.cursorWordLeft` (alt+left, ctrl+left, alt+b) — move cursor word left
+- `tui.editor.cursorWordRight` (alt+right, ctrl+right, alt+f) — move cursor word right
+- `tui.editor.deleteCharBackward` (backspace, shift+backspace) — delete character backward
+- `tui.editor.deleteCharForward` (delete, shift+delete, ctrl+d) — delete character forward
+- `tui.editor.deleteToLineEnd` (ctrl+k) — delete to line end
+- `tui.editor.deleteToLineStart` (ctrl+u) — delete to line start
+- `tui.editor.deleteWordBackward` (ctrl+w, alt+backspace) — delete word backward
+- `tui.editor.deleteWordForward` (alt+d, alt+delete) — delete word forward
+- `tui.editor.redo` (ctrl+shift+z) — redo editor change
+- `tui.editor.undo` (ctrl+z, ctrl+-) — undo editor change
+- `tui.editor.yank` (ctrl+y, alt+y) — yank deleted text (repeat/alt+y cycles kill ring)
+- `tui.input.newLine` (shift+enter, ctrl+j, ctrl+enter) — insert newline
+- `tui.input.submit` (enter) — submit input
+- `tui.input.tab` (tab) — tab / autocomplete
+- `tui.select.down` (down) — history next
+- `tui.select.up` (up) — history previous
+
+## Footer fields
+
+- `<path> [(<branch>)]` — working directory (branch only inside a git repository; `~` for home)
+- `<model|not configured>` — session model or `not configured` before setup
+- `<used>%/<total>` — context usage
+- `<cost>` — session cost when a tariff is set
+- `<policy>/<source>` — redaction policy and source (`user|project|session`); `ask` is hidden
+- `sess:<id>` — session identifier
+- `↑<in> ↓<out>` — session total tokens (input/output, including subagents)
+- `tx:<bytes> rx:<bytes>` — transferred/received bytes
+- `<mode>` — permission mode (chat/ask/accept/full-access)
+- `think:<level>` — thinking level (off..max)
+- `rules:<N>` — number of active permission rules
+- `sub:<running>/<total>` — subagents of the current turn
+- `Working / Retrying / tok/s` — working/retry indicator and output speed
+- `↓ Jump to latest message · Ctrl+End` — jump-to-latest hint
+

@@ -129,6 +129,7 @@ func NewBuiltins() *Registry {
 		},
 		Handler: handleIdx,
 	})
+	registerHandbookTool(r)
 	registerWebTools(r)
 	return r
 }

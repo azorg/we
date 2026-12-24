@@ -56,6 +56,11 @@ func TestSanitizeStripsWholeAnsiSequences(t *testing.T) {
 			want: "a b�c",
 		},
 		{
+			name: "c1 controls",
+			in:   "a\u0085b\u009cc",
+			want: "a�b�c",
+		},
+		{
 			name: "hidden unicode",
 			in:   "a\u202eb\u200bc",
 			want: "abc",

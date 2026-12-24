@@ -1,0 +1,116 @@
+.TH WE-SESSION 1 "2026-12-21" "we 0.0.1" "Руководство We Extend (we)"
+.SH НАЗВАНИЕ
+we-session \- управление сохранёнными сессиями JSONL
+.SH СИНТАКСИС
+.B we
+[\fIглобальные флаги\fR] \fBsession\fR \fIоперация\fR [\fIопции\fR] [\fIаргументы\fR...]
+.br
+.B we
+[\fIглобальные флаги\fR] \fBls\fR [\fB--json\fR] [\fB--session-dir\fR \fIDIR\fR]
+.SH ОПИСАНИЕ
+.B we session
+показывает список, сведения, экспорт, импорт, удаление, форк и переименование
+локальных сессий, хранящихся в JSONL в каталоге сессий. Каталог выбирается в
+порядке: \fB--session-dir\fR, \fBWE_SESSION_DIR\fR, ключ конфигурации
+\fBsession-dir\fR, затем \fI~/.we/sessions\fR. Сохранённая сессия хранит
+заголовок (ID, workspace, модель, имя, отметки времени) и сообщения диалога.
+Сессии также можно продолжать через \fBwe --resume <id>\fR,
+\fBwe run --resume\fR или \fBwe session ...\fR; \fBwe ls\fR — сокращение для
+\fBwe session list\fR.
+.PP
+Сессии хранят замаскированное содержимое; сырые секреты не записываются в
+файлы сессий и логи. Полная английская справка —
+.B we session --help
+(она же \fB\-help\fR/\fB\-\-help\fR), краткий список опций —
+.B we session -h
+(\fB\-\-h\fR). Обе формы завершаются с кодом 0.
+.SH КОМАНДЫ
+.TP
+.B list
+Показать все сохранённые сессии с ID, временем обновления, моделью, числом
+сообщений, рабочим каталогом и необязательным именем. \fBls\fR — алиас.
+.TP
+.B show \fR<id>
+Показать метаданные сессии и число сообщений; \fB--json\fR печатает заголовок
+и сообщения в JSON.
+.TP
+.B export \fR<id> [<файл>]
+Экспортировать сессию в JSONL (по умолчанию) или HTML. HTML выбирается
+\fB--format html\fR или расширением \fI.html\fR/\fI.htm\fR выходного файла;
+без файла результат идёт в стандартный вывод.
+.TP
+.B import \fR<файл>
+Импортировать файл сессии JSONL. Существующая сессия с тем же ID
+отклоняется, если не задан \fB--overwrite\fR.
+.TP
+.B delete \fR<id>
+Удалить сессию по ID.
+.TP
+.B fork \fR<id>
+Ответвить сессию с новым ID в текущем workspace с сохранением сообщений
+источника; \fB--name\fR задаёт отображаемое имя.
+.TP
+.B rename \fR<id> <имя>
+Переименовать сессию; имя может содержать пробелы.
+.SH ОПЦИИ
+.TP
+.BI \-\-session\-dir " DIR"
+Каталог хранения сессий (переопределяет \fBWE_SESSION_DIR\fR и ключ
+конфигурации \fBsession-dir\fR).
+.TP
+.B \-\-json
+Печатать JSON для \fBlist\fR и \fBshow\fR.
+.TP
+.BI \-\-format " FORMAT"
+Формат экспорта для \fBexport\fR: \fBjsonl\fR (по умолчанию) или
+\fBhtml\fR.
+.TP
+.B \-\-overwrite
+Перезаписать существующую сессию с тем же ID при \fBimport\fR.
+.TP
+.BI \-\-name " ИМЯ"
+Отображаемое имя для ответвлённой сессии.
+.TP
+.BI \-h ", " \-\-h
+Краткий список опций.
+.TP
+.BI \-help ", " \-\-help
+Полная справка: описание, команды, переменные окружения, флаги и примеры.
+.SH ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ
+.TP
+.B WE_SESSION_DIR
+Каталог хранения сессий.
+.TP
+.B WE_AGENT_DIR
+Каталог агента (по умолчанию \fI~/.we\fR).
+.TP
+.B WE_LOG_LEVEL, WE_LOG_FILE
+Уровень логов и необязательный путь файла логов.
+.SH ФАЙЛЫ
+.TP
+.I ~/.we/sessions/<id>.jsonl
+Сохранённые файлы сессий JSONL (каталог может быть переопределён).
+.TP
+.I ~/.we/sessions/
+Каталог сессий по умолчанию.
+.SH ПРИМЕРЫ
+.PP
+.nf
+we session list
+we ls
+we session list --json
+we session show 20261221T120000.000000000-abcd1234 --json
+we session export 20261221T120000.000000000-abcd1234 session.jsonl
+we session export 20261221T120000.000000000-abcd1234 session.html
+we session export 20261221T120000.000000000-abcd1234 --format html out.html
+we session import session.jsonl --overwrite
+we session fork 20261221T120000.000000000-abcd1234 --name experiment
+we session rename 20261221T120000.000000000-abcd1234 "моя задача"
+we session delete 20261221T120000.000000000-abcd1234
+we session --help
+.fi
+.SH СМ. ТАКЖЕ
+.BR we (1),
+.BR we-config (1),
+.BR we-run (1),
+.BR we-tui (1)

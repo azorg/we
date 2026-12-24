@@ -43,7 +43,7 @@ export LC_ALL = C
         build-redact \
         build-mcp-firefox test-mcp-firefox build-mcp-chromium test-mcp-chromium \
         docs hooks check-external code-docrefs blanklines-check readme readme-check \
-        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check index index-check index-test secdev-check safe-go-scan coverage-check fuzz-smoke config-matrix-check textual-toolcall-check \
+        confdocs confdocs-check handbook handbook-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check index index-check index-test secdev-check safe-go-scan coverage-check fuzz-smoke config-matrix-check textual-toolcall-check \
         install uninstall root-check redact-corpus-check
 
 help: ## show this help
@@ -53,7 +53,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: lua-check scripts-check scaffold-check man-check confdocs-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
+check: lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -71,6 +71,12 @@ confdocs: ## regenerate YAML comments from Go doc comments
 
 confdocs-check: ## verify YAML comment docs match Go doc comments
 	@$(GO) run ./tools/confdocs -check -out internal/config/docs_gen.go
+
+handbook: ## regenerate embedded handbook reference topics and content tree
+	@$(GO) run ./tools/handbook -root .
+
+handbook-check: ## verify embedded handbook freshness, terminology, parity, links and inventory
+	@$(GO) run ./tools/handbook -root . -check
 
 parity: ## parity matrix gate (AC-COMPAT-001: classified rows, no open items)
 	@bash scripts/parity-check.sh --root .

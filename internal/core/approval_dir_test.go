@@ -65,7 +65,7 @@ func TestDirectoryGrantReadAndWrite(t *testing.T) {
 	}
 	// Directory plan helpers.
 	pat, toolsOut, ok := DirectoryGrantPlan(ws, "ls", "src")
-	if !ok || pat != "src/**" || len(toolsOut) != 5 {
+	if !ok || pat != "src/**" || len(toolsOut) != 6 {
 		t.Fatalf("DirectoryGrantPlan ls = %q %v %v", pat, toolsOut, ok)
 	}
 	pat, _, ok = DirectoryGrantPlan(ws, "write", "top.txt")

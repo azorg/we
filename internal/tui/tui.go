@@ -239,6 +239,7 @@ type session struct {
 	searchQuery           string
 	searchMatches         []int
 	searchIdx             int
+	handbookPager         *handbookPager
 	lastFrame             []string
 	lastFrameCols         int
 	lastFrameRows         int
@@ -893,7 +894,7 @@ func sanitize(s string) string {
 			b.WriteByte(' ')
 			continue
 		}
-		if r < 0x20 || r == 0x7f {
+		if r < 0x20 || (r >= 0x7f && r <= 0x9f) {
 			b.WriteRune('�')
 			continue
 		}
@@ -2355,6 +2356,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 
 	obsState := s.observationSubagent()
 	observing := obsState != nil
+	pager := s.handbookPager != nil
 	// editorOverlay reports whether an overlay/modal owns the editor area;
 	// the prompt panels (REQ-TUI-035, REQ-TUI-042) are hidden while it is
 	// open.
@@ -2362,10 +2364,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		s.trustPrompt || s.wizard || s.energyWizard || s.searchOpen || uiSnap.dialog != nil || s.trustMenu != nil
 	// mainPanel shows the session prompt history in the editor area on the
 	// main tab (REQ-TUI-042).
-	mainPanel := !observing && s.mainPrompt.expanded && !editorOverlay
+	mainPanel := !observing && !pager && s.mainPrompt.expanded && !editorOverlay
 	// Completion popup (pi-style live suggestions below the editor box).
 	compItems := s.syncCompletions()
-	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing || mainPanel {
+	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing || pager || mainPanel {
 		compItems = nil
 	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
@@ -2377,7 +2379,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// stays 0 (the block is already accounted for by footerHeight).
 	tabLine := ""
 	var tabZones []tabHitZone
-	if s.hasSubagentTabs() {
+	if s.hasSubagentTabs() && !pager {
 		tabLine, tabZones = s.buildSubagentTabBar(cols)
 	}
 	tabHeight := 0
@@ -2386,20 +2388,22 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// adaptively reduce extra info down to a shortened dir + model name.
 	var footerLines []string
 	hasSubagents := s.hasSubagentTabs()
-	if observing {
+	if pager {
+		footerLines = []string{s.handbookStatusLine(cols)}
+	} else if observing {
 		footerLines = s.observationFooterLines(cols, rows)
 	} else if fullLayout {
 		footerLines = s.fullFooterLines(cols)
 	} else {
 		footerLines = s.compactFooterLines(cols, rows)
 	}
-	if uiSnap.footer != "" && !hasSubagents {
+	if uiSnap.footer != "" && !hasSubagents && !pager {
 		footerLines = strings.Split(uiSnap.footer, "\n")
 	}
 	if uiSnap.status != "" {
 		footerLines = append(footerLines, " "+uiSnap.status)
 	}
-	if s.busy && !observing && (uiSnap.workingMessage != "" || uiSnap.workingIndicator != "") {
+	if s.busy && !observing && !pager && (uiSnap.workingMessage != "" || uiSnap.workingIndicator != "") {
 		line := strings.TrimSpace(uiSnap.workingIndicator + " " + uiSnap.workingMessage)
 		footerLines = append(footerLines, " "+line)
 	}
@@ -2414,7 +2418,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	sepOffset := -1
 	obsLine2Offset := -1
 	badgeShift := 0
-	if hasSubagents {
+	if hasSubagents && !pager {
 		dockBelow := 2
 		if !fullLayout {
 			dockBelow = 1
@@ -2467,7 +2471,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// The unified prompt panel occupies the editor area: on the observation
 	// tab it replaces the hidden editor (REQ-TUI-035), on the main tab it
 	// replaces the editor while expanded (REQ-TUI-042).
-	editorHidden := observing && !editorOverlay
+	editorHidden := (observing || pager) && !editorOverlay
 	var promptBlock []string
 	var promptRules map[int]bool
 	var promptStyled map[int]bool
@@ -2593,6 +2597,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			width = 1
 		}
 		promptStarts = nil
+		if pager {
+			return s.handbookPagerBuild(width)
+		}
 		if observing && obsState != nil {
 			var all, groups []string
 			for i, item := range s.subagentTranscriptLines(obsState, uiSnap.hiddenThinkingText) {
@@ -2681,35 +2688,58 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		// Without a visible scrollbar use the full transcript width.
 		all, allGroups, allViews = buildTranscript(cols)
 	}
-	if s.followPaused && len(s.renderedAll) > 0 {
-		// Manual scroll pins the top transcript line while new output or dock
-		// changes alter the visible height (pi ScrollView semantics).
-		s.scroll = len(all) - s.scrollAnchor - visible
+	if !pager {
+		if s.followPaused && len(s.renderedAll) > 0 {
+			// Manual scroll pins the top transcript line while new output or dock
+			// changes alter the visible height (pi ScrollView semantics).
+			s.scroll = len(all) - s.scrollAnchor - visible
+		}
+		maxScroll := len(all) - visible
+		if maxScroll < 0 {
+			maxScroll = 0
+		}
+		if s.scroll < 0 {
+			s.scroll = 0
+		}
+		if s.scroll > maxScroll {
+			s.scroll = maxScroll
+		}
+		if s.scroll == 0 {
+			// Reaching the end restores follow-end (pi ScrollView semantics).
+			s.followPaused = false
+		}
 	}
-	maxScroll := len(all) - visible
-	if maxScroll < 0 {
-		maxScroll = 0
-	}
-	if s.scroll < 0 {
-		s.scroll = 0
-	}
-	if s.scroll > maxScroll {
-		s.scroll = maxScroll
-	}
-	if s.scroll == 0 {
-		// Reaching the end restores follow-end (pi ScrollView semantics).
-		s.followPaused = false
-	}
-	end := len(all) - s.scroll
-	if end > len(all) {
-		end = len(all)
-	}
-	if end < 0 {
-		end = 0
-	}
-	start := end - visible
-	if start < 0 {
-		start = 0
+	var start, end int
+	if pager {
+		hp := s.handbookPager
+		hp.visible = visible
+		maxOff := len(all) - visible
+		if maxOff < 0 {
+			maxOff = 0
+		}
+		if hp.offset > maxOff {
+			hp.offset = maxOff
+		}
+		if hp.offset < 0 {
+			hp.offset = 0
+		}
+		start = hp.offset
+		end = start + visible
+		if end > len(all) {
+			end = len(all)
+		}
+	} else {
+		end = len(all) - s.scroll
+		if end > len(all) {
+			end = len(all)
+		}
+		if end < 0 {
+			end = 0
+		}
+		start = end - visible
+		if start < 0 {
+			start = 0
+		}
 	}
 	s.renderedAll = all
 	s.renderedStart = start
@@ -2718,7 +2748,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.scrollbarShown = showScroll
 	s.renderedPromptLines = append([]int(nil), promptStarts...)
 	lines := all[start:end]
-	lineGroups := allGroups[start:end]
+	var lineGroups []string
+	if len(allGroups) == len(all) {
+		lineGroups = allGroups[start:end]
+	}
 	var lineViews []viewRow
 	if len(allViews) == len(all) {
 		lineViews = allViews[start:end]
@@ -2733,7 +2766,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		ruleRows = append(ruleRows, len(outRows))
 		return row
 	}
-	showJump := s.scroll > 0 && visible >= 2
+	showJump := !pager && s.scroll > 0 && visible >= 2
 	// The scrollbar track spans the whole transcript viewport, including the
 	// jump-to-latest row, so its geometry never depends on the indicator.
 	barView := visible

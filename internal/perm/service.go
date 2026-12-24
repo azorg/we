@@ -253,13 +253,13 @@ func ParseDirective(value string) (Directive, bool) {
 	case "read-all", "read_all", "readall":
 		return Directive{
 			Name:     DirectiveReadAll,
-			Tools:    []string{"read", "grep", "find", "ls", "idx"},
+			Tools:    []string{"read", "grep", "find", "ls", "idx", "handbook"},
 			Resource: DirectiveResource,
 		}, true
 	case "all":
 		return Directive{
 			Name:     DirectiveAll,
-			Tools:    []string{"read", "write", "edit", "bash", "grep", "find", "ls", "idx"},
+			Tools:    []string{"read", "write", "edit", "bash", "grep", "find", "ls", "idx", "handbook"},
 			Resource: DirectiveResource,
 		}, true
 	default:

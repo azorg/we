@@ -1,0 +1,181 @@
+.TH WE-EXT 1 "2026-12-21" "we 0.0.1" "We Extend (we) Manual"
+.SH NAME
+we-ext \- scaffold, validate, inspect, pack and install extensions
+.SH SYNOPSIS
+.B we
+[\fIglobal flags\fR] \fBext\fR \fIoperation\fR [\fIoptions\fR] [\fIargs\fR...]
+.SH DESCRIPTION
+.B we ext
+creates, validates, verifies, installs and manages extension directories with
+a manifest (\fImanifest.yaml\fR or \fImanifest.json\fR), runtime
+\fBprompt\fR, \fBskill\fR, \fBlua\fR, \fBgo\fR, \fBpython\fR or \fBmcp\fR,
+and deny-by-default permissions. Lua extensions run in-process in the pure-Go
+gopher-lua sandbox without \fBos/io/require\fR; Go and Python extensions run
+as JSON-RPC 2.0 stdio processes inside Linux bubblewrap and are unavailable
+without it.
+.PP
+A \fB.we-pack\fR archive is a tar.gz package with \fIMANIFEST.sha256\fR and a
+review hash, optionally carrying a detached Ed25519 \fIMANIFEST.sig\fR.
+Installation inspects the review hash, signature and permissions, requires
+explicit \fB--yes\fR after review, and never executes extension code.
+Trusted public keys live in \fI~/.we/trusted-keys\fR (or
+\fB--trusted-keys\fR). The enabled flag is stored in \fI~/.we/extensions.yaml\fR
+(JSON \fIextensions.json\fR is the second format, mode 0600, enabled by
+default). Project extensions require a trusted project decision.
+.PP
+Top-level aliases are \fBwe pack\fR, \fBwe list\fR, \fBwe install\fR,
+\fBwe remove\fR and \fBwe uninstall\fR. Use
+.B we ext --help
+for full English help and
+.B we ext -h
+for the short option list; both exit with status 0.
+.SH COMMANDS
+.TP
+.B new \fR<name>
+Create an extension scaffold (\fB--runtime\fR, \fB--dir\fR). Scaffolds are
+working minimal examples for all runtimes.
+.TP
+.B lint \fR<path>
+Validate manifest, entry and permissions; \fB--json\fR prints diagnostics and
+\fB--test\fR also runs basic entry smoke checks.
+.TP
+.B config NAME [KEY [VALUE] | \-\-unset KEY]
+Read, set or reset installed Lua settings without running extension code.
+.TP
+.B list
+List discovered extensions from user, project and \fB--dir\fR roots with
+name, version, runtime, state and path.
+.TP
+.B test \fR<path>
+Run lint plus runtime smoke: Lua init/register, Go/Python sandboxed
+initialize/register. Go source must be built first (for example
+\fBgo build -o main main.go\fR).
+.TP
+.B invoke \fR<path> <tool> [<json>]
+Invoke a registered Lua, Go or Python tool directly for diagnostics;
+\fB--timeout\fR bounds the call.
+.TP
+.B pack \fR<path> [<out>]
+Create a \fB.we-pack\fR archive (tar.gz plus \fIMANIFEST.sha256\fR) from an
+extension directory; optional Ed25519 signature via \fB--sign\fR or
+\fB--sign-key\fR.
+.TP
+.B install \fR<pack> --yes
+Inspect review hash, signature and permissions, then verify and extract the
+package without execution. Supports \fB--overwrite\fR, \fB--trusted-keys\fR
+and \fB--review-token\fR.
+.TP
+.B keygen \fR[\-\-out \fIPREFIX\fR]
+Generate an Ed25519 signing key pair for \fB.we-pack\fR:
+\fI<prefix>.key\fR (0600) and \fI<prefix>.pub\fR (0644).
+.TP
+.B export, import
+Aliases for \fBpack\fR and \fBinstall\fR.
+.TP
+.B enable \fR<name>, \fBdisable \fR<name>
+Persist the enabled flag in \fI~/.we/extensions.yaml\fR.
+.TP
+.B uninstall \fR<name> --yes
+Remove an installed extension directory after manifest validation (symlinks
+and name mismatches are refused); \fB--dir\fR overrides the root.
+.SH OPTIONS
+.TP
+.BI \-\-runtime " RUNTIME"
+Runtime for \fBnew\fR: \fBprompt\fR (default), \fBskill\fR, \fBlua\fR,
+\fBgo\fR, \fBpython\fR or \fBmcp\fR.
+.TP
+.BI \-\-dir " DIR"
+Extensions root directory (default \fI~/.we/ext\fR) for \fBnew\fR,
+\fBlist\fR, \fBinstall\fR and \fBuninstall\fR.
+.TP
+.B \-\-json
+Print JSON (lint diagnostics, list and test).
+.TP
+.B \-\-test
+Also run basic entry smoke checks in \fBlint\fR.
+.TP
+.BI \-\-out " PATH"
+Output \fB.we-pack\fR path for \fBpack\fR, or key prefix for \fBkeygen\fR.
+.TP
+.B \-\-sign
+Sign a package with the default Ed25519 key; the key pair is generated
+automatically when missing (default prefix
+\fI~/.we/keys/we-signing.key\fR, reported with its fingerprint).
+.TP
+.BI \-\-sign\-key " FILE"
+Ed25519 private key PEM used for detached \fIMANIFEST.sig\fR; generated
+automatically when missing.
+.TP
+.B \-\-yes
+Confirm installation after reviewing the package and permissions, or confirm
+removal of an extension directory.
+.TP
+.B \-\-overwrite
+Overwrite an existing extension on \fBinstall\fR.
+.TP
+.BI \-\-trusted\-keys " DIR"
+Directory with trusted Ed25519 \fI.pub\fR keys for \fBinstall\fR (default
+\fI~/.we/trusted-keys\fR).
+.TP
+.BI \-\-review\-token " HASH"
+Expected package review hash for \fBinstall\fR:
+\fBsha256:<hex>\fR or \fB<hex>\fR.
+.TP
+.BI \-\-timeout " DURATION"
+Invoke timeout for \fBinvoke\fR (default \fB5s\fR).
+.TP
+.BI \-h ", " \-\-h
+Show the short option list.
+.TP
+.BI \-help ", " \-\-help
+Show full help with description, commands, environment variables, flags and
+examples.
+.SH ENVIRONMENT
+.TP
+.B WE_AGENT_DIR
+Agent directory (default \fI~/.we\fR).
+.TP
+.B WE_LOG_LEVEL, WE_LOG_FILE
+Logger level and optional log file path.
+.TP
+.B WE_OFFLINE
+Disable startup network operations.
+.SH FILES
+.TP
+.I ~/.we/ext/<name>/
+Installed extensions.
+.TP
+.I ~/.we/extensions.yaml
+Extension enabled flags (JSON \fIextensions.json\fR is the second format;
+mode 0600).
+.TP
+.I ~/.we/keys/we-signing.key
+Default Ed25519 signing key (mode 0600; public key alongside it).
+.TP
+.I ~/.we/trusted-keys/*.pub
+Trusted verification keys for \fB.we-pack\fR archives.
+.TP
+.I .we/ext/
+Project extension directory (loaded only after a trusted decision).
+.SH EXAMPLES
+.PP
+.nf
+we ext new hello --runtime prompt
+we ext new calc --runtime lua --dir ~/.we/ext
+we ext lint ~/.we/ext/hello --json
+we ext test ~/.we/ext/hello
+we ext invoke ~/.we/ext/calc calc_echo '{"text":"hi"}'
+we ext list
+we ext pack ~/.we/ext/hello
+we ext keygen --out ./signer
+we ext pack ~/.we/ext/hello --sign-key ./signer.key
+we ext install hello-0.1.0.we-pack --yes --trusted-keys ~/.we/trusted-keys
+we ext enable hello
+we ext disable hello
+we ext uninstall hello --yes
+we ext --help
+.fi
+.SH SEE ALSO
+.BR we (1),
+.BR we-pack (1),
+.BR we-config (1)

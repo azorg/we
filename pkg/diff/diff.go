@@ -42,7 +42,7 @@ func sanitize(s string) string {
 			b.WriteByte(' ')
 			continue
 		}
-		if r < minPrintableRune || r == maxASCIIRune {
+		if r < minPrintableRune || (r >= maxASCIIRune && r <= 0x9f) {
 			continue
 		}
 		b.WriteRune(r)

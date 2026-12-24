@@ -865,8 +865,8 @@ are in the `/config` tree), `/preview-request`.
 applies immediately; `/redaction preview` without text opens a text
 input; the `set`/`show` verbs are rejected with a canonical hint
 (`ADR-0034`). When the effective policy is not
-`ask`, the footer shows `redaction:<policy>(<source>)` — for example
-`redaction:mask(session)` or `redaction:send(project)` — using the same
+`ask`, the footer shows `<policy>/<source>` — for example
+`mask/session` or `send/project` — using the same
 `effective-policy`/`effective-source` (`session|project|user`) as
 `/redaction status`; in the full footer it is on line 1, in the compact footer
 before the context fill when it fits (fit-or-drop without displacing context).
@@ -902,7 +902,7 @@ footer shows `sub:<running>/<total>` on the working line (and `sub:<total>`
 on the input line when it fits), and a tab bar `1 main | 2 <id> <role> <glyph>`
 (`●` running, `✓` done, `✗` error/timeout, `○` aborted) appears above the
 editor. `Alt+A` (or clicking `sub:`) opens the "Subagents" picker with
-`step`, elapsed time, `↑`/`↓` (tokens), `TX:`/`RX:` (bytes), `tok/s`,
+`step`, elapsed time, `↑`/`↓` (tokens), `tx:`/`rx:` (bytes), `tok/s`,
 cost (`$…`/currency), the last tool and `depth:`; `Up/Down` and `Enter` open a read-only tab with the live
 subagent transcript, `Tab`/`Shift+Tab` (while observing) and
 `Alt+]`/`Alt+[` cycle tabs, `Alt+1..9` select a tab directly (`1` is
@@ -912,7 +912,7 @@ available); the observation footer shows `sub:`, role, model, the context
 fill `<used>%/<total>` (the context fill of the subagent itself — it has its
 own agent and compaction; always shown right after the model, without a
 `ctx:` label), status, step,
-time and metrics in the uniform order `tok/s`, `↑`, `↓`, `TX:`, `RX:`,
+time and metrics in the uniform order `tok/s`, `↑`, `↓`, `tx:`, `rx:`,
 `cost value` (without a `cost:` label). The subagent task prompt is shown in the editor
 area: collapsed it is a single `─ expand Alt+Down ─…` rule above the tab bar, expanded
 it is two rules `─ prompt ─…` and `─ hide Alt+Down ─…` with the task text between
@@ -952,7 +952,7 @@ by the list for the duration of the selection (`REQ-TUI-031`).
   subagents of the turn; with no subagents it is `subagents> ` plus the
   `no subagents` row;
 - hint `select subagent (type number or 0 cancel):`;
-- items in a fixed order: `<id> <role> <status> step:N/M <time> <rate>tok/s ↑<in> ↓<out> TX:<..> RX:<..> <cost> tool:<name> depth:<d>`
+- items in a fixed order: `<id> <role> <status> step:N/M <time> <rate>tok/s ↑<in> ↓<out> tx:<..> rx:<..> <cost> tool:<name> depth:<d>`
   (optional parts are omitted when there is no value; status `closed` is a
   closed history entry, see above); the list refreshes
   live, the selected item is marked `→`, and the selection stays on the
@@ -1065,9 +1065,14 @@ and applies immediately, including the run in flight (`Working`): the tools
 join the next model step; `/web off` removes them from the next step and a
 call to a disabled tool is rejected; off by default at startup); Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
-`/compact`, `/tree`, `/reload`, `/copy`, `/changelog`; General — `/help`,
+`/compact`, `/tree`, `/reload`, `/copy`, `/changelog`; General — `/handbook`, `/help`,
 `/search`, `/debug`, `/cd`, `/ls`, `/pwd`, `/quit`, `/exit`; Custom —
-`/skill:<name>`, `/<prompt-template>`. Local read-only commands without an
+`/skill:<name>`, `/<prompt-template>`. The embedded handbook —
+`/handbook [topic | search <query> | manual <section> | ...]` — opens a
+modal read-only pager in the transcript area with `less`-style search and
+navigation (`/` search, `Enter`, `n`/`N` matches, `?` reverse search,
+`j`/`k`/`Space`/`b`/`g`/`G`, `q`/`Esc` close); the transcript and session
+are unchanged and nothing is sent to the model. Local read-only commands without an
 LLM call: `/pwd` shows the absolute session working directory, `/ls
 [ls-arguments...]` accepts the same arguments as `ls` (`-l`, `-h`, `-a`,
 `-1`, `-R`, `--` and more) and passes them without a shell to the system
@@ -1137,7 +1142,7 @@ and `set`).
 
 In raw mode, while an LLM request is running, the status line shows a spinner
 and `Working` (like pi) with cumulative session counters `↑`/`↓` (total input
-and output tokens, including subagent usage; human `K`/`M`) and `TX:`/`RX:`
+and output tokens, including subagent usage; human `K`/`M`) and `tx:`/`rx:`
 (cumulative request/response human-readable bytes, `B`/`K`/`M`, 1024-based,
 two decimal places, no space after `:` or before the suffix; not reset per
 request/iteration and updated as usage arrives); while tokens stream, the
@@ -1160,8 +1165,8 @@ after the context only when a tariff is configured and the whole line with
 the field fits the terminal width (otherwise the field is omitted and not
 wrapped).
 The second line while working is the spinner + `Working`/`Retrying`, optional
-`tok/s`, then `↑<in> ↓<out> TX:<..> RX:<..>` (cumulative session counters) and `[Esc abort]`; in input mode
-it is `sess:`, `↑<in>`, `↓<out>`, optional `TX:`/`RX:` for traffic,
+`tok/s`, then `↑<in> ↓<out> tx:<..> rx:<..>` (cumulative session counters) and `[Esc abort]`; in input mode
+it is `sess:`, `↑<in>`, `↓<out>`, optional `tx:`/`rx:` for traffic,
 the cost value with a tariff, then `<mode>` (canonical `chat`, `ask`,
 `accept-edits`, `full-access`, without a `mode:` label), `think:`, `rules:`.
 Fields are separated by one space. The compact footer is
@@ -1181,6 +1186,7 @@ one space; self-describing values are shown without `dir:`, `git:`, `model:`,
 plain/`NO_COLOR` mode values remain readable without color.
 
 **Full footer line 1** (input, working, picker, approval, redaction):
+
 - `path` — current working directory: inside `$HOME` shortened to `~` /
   `~/...`, outside home shown as the full absolute path;
 - `(branch)` — the git branch in parentheses right after the path; absent
@@ -1195,7 +1201,7 @@ plain/`NO_COLOR` mode values remain readable without color.
   tariff and if the whole line fits the terminal width: `$X.XXXX` for USD or
   `X.XXXXCUR` for another currency; no `cost:` label, may show an estimate
   before exact usage, and is not duplicated on line 2;
-- `redaction:<policy>(<source>)` — indicator when the effective policy is not
+- `<policy>/<source>` — indicator when the effective policy is not
   `ask`: policy `mask`/`send` and source `session`/`project`/`user`
   (`effective-source` from `/redaction status`; `user` is `config.yaml`,
   `project` is `redaction.yaml`, `session` is the current session),
@@ -1204,12 +1210,13 @@ plain/`NO_COLOR` mode values remain readable without color.
   never displacing ` <used>%/<total>`).
 
 **Full footer line 2, input mode (not busy):**
+
 - `sess:<short>` — session id/name, or `memory` for an in-memory session;
 - `↑<in>` `↓<out>` — **total session tokens**: total input and output tokens
   (human `K`/`M`, including subagent usage folded by core into the parent
   usage; not a single step; updated as `usage` arrives and not reset per
   request/iteration);
-- `TX:<bytes>` `RX:<bytes>` — total LLM request/response bytes (`B`/`K`/`M`/…,
+- `tx:<bytes>` `rx:<bytes>` — total LLM request/response bytes (`B`/`K`/`M`/…,
   1024-based, two decimals), shown only when traffic exists;
 - `<cost>` — with a configured tariff (`$X.XXXX`/`X.XXXXCUR`), no label;
 - `<mode>` — canonical `chat`, `ask`, `accept-edits`, `full-access` without a
@@ -1221,17 +1228,19 @@ plain/`NO_COLOR` mode values remain readable without color.
   fits.
 
 **Full footer line 2, working (busy/`Retrying`):**
+
 - spinner and `Working`; on retry — `Retrying (i/n) in Ns... (Esc to
   cancel)`;
 - `<rate>tok/s` — when an estimate exists in the `tps-window-seconds` window
   (one decimal, `12.3tok/s`);
 - `↑<in>` `↓<out>` — the same **total session tokens** as in input mode
   (including subagents), not per-step counters;
-- `TX:<bytes>` `RX:<bytes>` — total request/response bytes;
+- `tx:<bytes>` `rx:<bytes>` — total request/response bytes;
 - `sub:<running>/<total>` — when active subagents exist and the field fits;
 - `[Esc abort]` — abort; cost is not duplicated here.
 
 **Compact footer** (<80 columns or <24 rows, one line):
+
 - input: shortened `path` (`…/base` or `base` when space is short) and
   `model` without provider; with `rows>=10` extra fields in order: short mode
   (`accept` for `accept-edits`, `full` for `full-access`, otherwise
@@ -1240,7 +1249,7 @@ plain/`NO_COLOR` mode values remain readable without color.
 - busy: spinner + `Working`/`Retrying`, optional `tok/s`, `↑<in> ↓<out>`
   (total session tokens); no path/model/cost/`[Esc abort]`;
 - picker/approval/redaction: action hint;
-- when the redaction policy is not `ask`, `redaction:<policy>(<source>)` is
+- when the redaction policy is not `ask`, `<policy>/<source>` is
   shown before the context fill; the marker and context are reserved when they
   fit with the mode and are not displaced by `think:`/`sess:`/cost
   (fit-or-drop);
@@ -1250,13 +1259,14 @@ plain/`NO_COLOR` mode values remain readable without color.
 
 **Subagent observation footer** (subagent tab; full — two lines, compact —
 one):
+
 - line 1: `sub:<id> role:<role> <model> <used>%/<total> status:<status>
   [step:<N>/<M>] [time:<M:SS|H:MM:SS>]`; context comes right after the model
   and is always present; model and context have no `model:`/`ctx:` labels;
   when space is short, fields drop from the end in order `time:`, then
   `step:`, then `role:`; the model is truncated with `…`; statuses
   `running`/`done`/`error`/`timeout`/`aborted`/`closed` use semantic colors;
-- line 2: `[<rate>tok/s] ↑<in> ↓<out> [TX:<bytes> RX:<bytes>] [<cost>]
+- line 2: `[<rate>tok/s] ↑<in> ↓<out> [tx:<bytes> rx:<bytes>] [<cost>]
   read-only Esc:back Tab:next Alt+W:close`; optional fields (rate, bytes,
   cost) are added by width; the hint is always present; clicking
   `Alt+W:close` closes the tab; `↑`/`↓` are total tokens of the subagent run
@@ -1267,10 +1277,10 @@ one):
 
 **Subagents picker** (one line per item, truncated with `…`):
 `<id> <role> <status> step:N/M <time> [<rate>tok/s] ↑<in> ↓<out>
-[TX:<bytes> RX:<bytes>] [<cost>] [tool:<name>] [depth:<d>]`; tokens and bytes
+[tx:<bytes> rx:<bytes>] [<cost>] [tool:<name>] [depth:<d>]`; tokens and bytes
 are totals for that subagent; optional parts are omitted when absent.
 
-**Uniform metric order:** `<rate>tok/s` → `↑<in>` → `↓<out>` → `TX:` → `RX:`
+**Uniform metric order:** `<rate>tok/s` → `↑<in>` → `↓<out>` → `tx:` → `rx:`
 → `<cost>` across all surfaces (busy line, compact footer, observation,
 picker); missing or non-fitting fields are dropped without changing the
 order.
@@ -1405,7 +1415,7 @@ The startup greeting consists of five blocks separated by blank lines:
 `none` (no file contents or secrets); `quiet-startup: false|true|header`
 hides the greeting (`header` keeps only the version line). The two bottom
 footer lines show directory/branch/model and
-session/context/`↑`/`↓`/`TX:`/`RX:`/cost/mode/thinking/rules (mode/theme live in
+session/context/`↑`/`↓`/`tx:`/`rx:`/cost/mode/thinking/rules (mode/theme live in
 `/config permission-mode`/`/config theme`, bindings in `/keys list`); footer values are colored with the active
 theme's semantic colors, and the editor rules use the contrast `rule`
 color.
@@ -1735,6 +1745,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we ext ...` | `new/lint/test/pack/install/export/import/list/enable/disable/uninstall/keygen` |
 | `we doctor` | diagnose configuration, providers, permissions and paths |
 | `we idx ...` | workspace index: `build/check/stats/search/sym/refs/file/map/docs/mcp` (auto-refreshed cache outside git) |
+| `we handbook ...` | embedded bilingual handbook: `list`, `<topic>`, `search <query>`, `manual/extensions/faq/features/readme/roadmap/man`, `full/all`, `export`, `--lang`, `--format`, `--json` |
 | `we help [command]` | full help |
 
 ### Main options

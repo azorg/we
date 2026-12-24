@@ -317,6 +317,7 @@ func builtinApplets() map[string]App {
 		"diag":      diagApp{},
 		"snapshot":  snapshotApp{},
 		"idx":       idxApp{},
+		"handbook":  handbookApp{},
 	}
 	for name, app := range fileCommandApplets() {
 		applets[name] = app

@@ -543,10 +543,10 @@ func askApprovalDetailed(ctx context.Context, opts Options, call llm.ContentBloc
 }
 
 // DirectoryCapability reports the directory-subtree capability for a tool:
-// "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
+// "read" for read/grep/find/ls/idx/handbook, "write" for write/edit, or "" otherwise.
 func DirectoryCapability(tool string) string {
 	switch tool {
-	case "read", "grep", "find", "ls", "idx":
+	case "read", "grep", "find", "ls", "idx", "handbook":
 		return "read"
 	case "write", "edit":
 		return "write"
@@ -557,12 +557,12 @@ func DirectoryCapability(tool string) string {
 
 // DirectoryGrantPlan normalizes a tool call resource into a directory glob
 // pattern ("dir/**", or "*" for the workspace root) and the list of tools
-// sharing that capability. Read grants cover read/grep/find/ls/idx; write
+// sharing that capability. Read grants cover read/grep/find/ls/idx/handbook; write
 // grants cover write/edit. Other tools cannot receive directory grants.
 func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTools []string, ok bool) {
 	switch DirectoryCapability(tool) {
 	case "read":
-		allowTools = []string{"read", "grep", "find", "ls", "idx"}
+		allowTools = []string{"read", "grep", "find", "ls", "idx", "handbook"}
 	case "write":
 		allowTools = []string{"write", "edit"}
 	default:
@@ -601,7 +601,7 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
 // modeAllows enforces non-interactive mode policy when no rule matches.
 func modeAllows(mode PermissionMode, name string) bool {
 	switch name {
-	case "read", "grep", "find", "ls", "idx":
+	case "read", "grep", "find", "ls", "idx", "handbook":
 		return mode == PermissionAsk || mode == PermissionAcceptEdits || mode == PermissionFullAccess
 	case "write", "edit":
 		return mode == PermissionAcceptEdits || mode == PermissionFullAccess
@@ -700,6 +700,9 @@ func toolGuidanceBlock(reg *tools.Registry) string {
 	}
 	if has("idx") {
 		rules = append(rules, "Use `idx` before `grep` to navigate code and documentation by index (search, sym, refs, file, map, docs).")
+	}
+	if has("handbook") {
+		rules = append(rules, "Use `handbook` only when the user asks about `we` itself (commands, TUI, footer, configuration, models, MCP, redaction, subagents, extensions API); never for project code.")
 	}
 	if has("edit") {
 		rules = append(rules, "Batch related edits to one file in a single `edit` call.")

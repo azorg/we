@@ -215,7 +215,7 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 
 	line2 := s.fullObservationFooterLine2(st1, 200)
 	for _, want := range []string{
-		"↑1.2K", "↓567", "TX:" + bytesize.Format(2048), "RX:" + bytesize.Format(1024),
+		"↑1.2K", "↓567", "tx:" + bytesize.Format(2048), "rx:" + bytesize.Format(1024),
 		"tok/s", "$0.0012", "read-only Esc:back Tab:next Alt+W:close",
 	} {
 		if !strings.Contains(line2, want) {
@@ -226,8 +226,8 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 	// Metric order matches the main footer and picker (SPEC-T §2.1.9):
 	// tok/s first, then ↑ input, ↓ output, TX, RX, cost.
 	if idx("tok/s") >= idx("↑1.2K") || idx("↑1.2K") >= idx("↓567") ||
-		idx("↓567") >= idx("TX:") || idx("TX:") >= idx("RX:") ||
-		idx("RX:") >= idx("$0.0012") || idx("$0.0012") >= idx("read-only") {
+		idx("↓567") >= idx("tx:") || idx("tx:") >= idx("rx:") ||
+		idx("rx:") >= idx("$0.0012") || idx("$0.0012") >= idx("read-only") {
 		t.Errorf("observation footer line2 field order wrong: %q", line2)
 	}
 	if strings.Contains(line2, "cost:") {
@@ -307,23 +307,23 @@ func TestMetricOrderUniformAcrossFootersAndPicker(t *testing.T) {
 	s.usage = core.Usage{InputTokens: 2000, OutputTokens: 1500, RequestBytes: 1536, ResponseBytes: 1048576}
 	s.iterRXToks, s.iterTXToks, s.iterRXBytes, s.iterTXBytes = 1500, 2000, 1048576, 1536
 	fullMain := s.fullFooterLines(240)[1]
-	assertOrder("main busy full", fullMain, []string{"Working", "tok/s", "↑2K", "↓1.5K", "TX:", "RX:"})
+	assertOrder("main busy full", fullMain, []string{"Working", "tok/s", "↑2K", "↓1.5K", "tx:", "rx:"})
 	compactMain := s.compactFooterLines(40, 10)[0]
 	assertOrder("main busy compact", compactMain, []string{"Working", "tok/s", "↑2K", "↓1.5K"})
 
 	// Subagent surfaces share the same metric order.
 	obsFull := s.fullObservationFooterLine2(st, 240)
-	assertOrder("observation full", obsFull, []string{"tok/s", "↑1.2K", "↓567", "TX:", "RX:", "$0.0012", "read-only"})
+	assertOrder("observation full", obsFull, []string{"tok/s", "↑1.2K", "↓567", "tx:", "rx:", "$0.0012", "read-only"})
 	obsCompact := s.compactObservationFooterLine(st, 200)
 	assertOrder("observation compact", obsCompact, []string{"sub:s1", "tok/s", "↑1.2K", "↓567"})
 	picker := s.subagentPickerItem(st, time.Now())
-	assertOrder("picker", picker, []string{"s1 helper", "tok/s", "↑1.2K", "↓567", "TX:", "RX:", "$0.0012", "depth:"})
+	assertOrder("picker", picker, []string{"s1 helper", "tok/s", "↑1.2K", "↓567", "tx:", "rx:", "$0.0012", "depth:"})
 
 	// Main input footer uses the same counter order (without a rate).
 	s.busy = false
 	s.usage = core.Usage{InputTokens: 1234, OutputTokens: 567, RequestBytes: 2048, ResponseBytes: 1024}
 	inputFull := s.fullFooterLines(240)[1]
-	assertOrder("main input full", inputFull, []string{"↑1.2K", "↓567", "TX:", "RX:", "chat", "think:", "rules:"})
+	assertOrder("main input full", inputFull, []string{"↑1.2K", "↓567", "tx:", "rx:", "chat", "think:", "rules:"})
 	if strings.Contains(inputFull, "mode:") || strings.Contains(inputFull, "cost:") {
 		t.Fatalf("main input footer still uses removed labels: %q", inputFull)
 	}
@@ -508,7 +508,7 @@ func TestSubagentPickerLiveAndEmpty(t *testing.T) {
 			t.Errorf("picker item missing %q: %q", want, item)
 		}
 	}
-	for _, unwanted := range []string{"tok/s", "TX:", "RX:", "cost:", "tool:"} {
+	for _, unwanted := range []string{"tok/s", "tx:", "rx:", "cost:", "tool:"} {
 		if strings.Contains(item, unwanted) {
 			t.Errorf("picker item has unexpected optional %q: %q", unwanted, item)
 		}
@@ -1172,7 +1172,7 @@ func TestSubagentObservationFooterMandatoryFieldsAndOptionalFit(t *testing.T) {
 		t.Errorf("minimal observation line2 = %q, want %q", minLine, requiredHint)
 	}
 	fullLine := s.fullObservationFooterLine2(st, 240)
-	for _, want := range []string{" TX:", " RX:", "tok/s", " $0.0100", "read-only Esc:back Tab:next Alt+W:close"} {
+	for _, want := range []string{" tx:", " rx:", "tok/s", " $0.0100", "read-only Esc:back Tab:next Alt+W:close"} {
 		if !strings.Contains(fullLine, want) {
 			t.Errorf("full observation line2 missing %q: %q", want, fullLine)
 		}

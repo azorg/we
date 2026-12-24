@@ -125,7 +125,7 @@ func TestConfigRedactionPolicyAndResetCommands(t *testing.T) {
 	}
 	// Footer marker appears when the effective policy is not ask.
 	s.redaction.SetSessionPolicy(redact.PolicyMask)
-	if marker := s.redactionPolicyMarker(); !strings.Contains(marker, "redaction:mask(session)") {
+	if marker := s.redactionPolicyMarker(); !strings.Contains(marker, "mask/session") {
 		t.Fatalf("policy marker = %q", marker)
 	}
 	s.redaction.SetSessionPolicy("")
@@ -144,7 +144,7 @@ func TestRedactionFooterMarkerMatchesEffectiveSource(t *testing.T) {
 	s.cfg.Redaction.Policy = "send"
 	check := func(policy, source string) {
 		t.Helper()
-		want := "redaction:" + policy + "(" + source + ")"
+		want := policy + "/" + source
 		if got := s.redactionPolicyMarker(); got != want {
 			t.Fatalf("footer marker = %q, want %q", got, want)
 		}
@@ -174,11 +174,11 @@ func TestRedactionFooterMarkerMatchesEffectiveSource(t *testing.T) {
 	check("send", "session")
 	// In the narrow compact footer the marker is dropped without overflow and
 	// without displacing the context suffix when the context fits.
-	narrow := s.compactFooterLines(40, 10)[0]
-	if markdown.VisibleWidth(narrow) > 40 {
-		t.Errorf("narrow compact footer exceeds 40 cols: %q", narrow)
+	narrow := s.compactFooterLines(32, 10)[0]
+	if markdown.VisibleWidth(narrow) > 32 {
+		t.Errorf("narrow compact footer exceeds 32 cols: %q", narrow)
 	}
-	if strings.Contains(narrow, "redaction:") {
+	if strings.Contains(narrow, "send/session") {
 		t.Errorf("narrow compact footer kept the redaction marker: %q", narrow)
 	}
 	if !strings.Contains(narrow, "0.0%/128K") {

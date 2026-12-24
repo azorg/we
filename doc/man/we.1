@@ -121,6 +121,13 @@ itself from file size/mtime and git HEAD before queries. Results use compact
 indexed and secret-like values are redacted. \fBwe idx mcp\fR runs a stdio
 JSON-RPC 2.0 MCP server for other agents.
 .TP
+.B handbook \fR[<topic> | search <query> | manual|extensions|faq|features|readme|roadmap|man [section] | full|all | export [dir|file]] [options]
+Read the embedded bilingual we handbook (RU/EN): compact layer-1 topics,
+generated reference, terms glossary with understood colloquial forms, and
+full user manuals. Options: \fB\-\-lang ru|en\fR, \fB\-\-format md|txt\fR,
+\fB\-\-json\fR, \fB\-\-limit N\fR. Offline; no configuration files or network
+required.
+.TP
 .B version
 Print version, git hash and build time.
 .TP
@@ -339,7 +346,14 @@ Sessions: \fB/new\fR, \fB/session\fR, \fB/name\fR, \fB/resume\fR, \fB/fork\fR, \
 .PP
 Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/copy\fR, \fB/changelog\fR.
 .PP
-General: \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/cd\fR, \fB/ls\fR, \fB/pwd\fR, \fB/quit\fR, \fB/exit\fR.
+General: \fB/handbook\fR, \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/cd\fR, \fB/ls\fR, \fB/pwd\fR, \fB/quit\fR, \fB/exit\fR.
+.PP
+Embedded handbook: \fB/handbook [topic | search <query> | manual [section] | ...]\fR
+opens a modal read-only pager in the transcript area with less-style search
+and navigation: \fB/\fR and Enter search, \fBn\fR/\fBN\fR next/previous match,
+\fB?\fR reverse search, \fBj\fR/\fBk\fR and arrows, \fBSpace\fR/\fBf\fR/\fBb\fR
+and PageUp/PageDown, \fBg\fR/\fBG\fR first/last, \fBq\fR/\fBEsc\fR close. The
+transcript and session are unchanged and nothing is sent to the model.
 .PP
 Changing the session working directory: \fB/cd [path]\fR switches the
 working directory/project for subsequent turns (no argument or \fB~\fR —

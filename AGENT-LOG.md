@@ -2,6 +2,51 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-24 (AI-ассистент) <footer-byte-labels> — подписи байтов в футере строчными буквами
+
+- По указанию Автора подписи счётчиков запросов/ответов — `tx:`/`rx:` в основном футере, футере субагента и пикере; значения и порядок метрик не меняются.
+- Обновлены SPEC, руководства RU/EN, глоссарий, справочник и проверки unit/tmux. Исторические записи сохранены.
+
+## 2026-12-24 (AI-ассистент) <bug-0106-c1-controls> — BUG 0106: управляющие символы C1 не санитизировались в транскрипте/Markdown/diff
+
+- Сообщение Автора: «Почему-то попадает управляющий символ»; после BUG 0104 вырезаются ANSI-последовательности и C0/DEL, но C1 (`U+0080–U+009F`) проходили через `sanitize`.
+- Репро: `sanitize("a\u0085b\u009cc")` возвращал строку без изменений (TUI, `pkg/markdown`, `pkg/diff`) — регресс-тесты FAIL до фикса (`build/bugs/0106/repro-before.log`).
+- Исправление: расширены проверки control-символов до `0x7f–0x9f` в `internal/tui/tui.go` (замена на `�`), `pkg/markdown/render.go` и `pkg/diff/diff.go` (удаление); `pkg/mermaid`/`ext_logger` уже покрывали C1.
+- Тесты: `TestSanitizeStripsWholeAnsiSequences` (кейс `c1 controls`), `TestRenderStripsC1Controls` (markdown/diff) PASS после фикса (`build/bugs/0106/repro-after.log`); `go test ./internal/tui ./pkg/markdown ./pkg/diff ./pkg/textwidth -count=1` PASS.
+- Отчёт: `doc/ai/bugs/0106.c1-control-chars-not-sanitized.md`; push не выполнялся (`D-07`).
+
+## 2026-12-24 (AI-ассистент) <redaction-footer-slash> — индикатор redaction в футере: `<policy>/<source>`
+
+- Предложение Автора: выводить `A/B`, где `A` — политика (`send|ask|mask`), `B` — источник (`user|project|session` из `effective-source`, без `global`); пересмотр `D-222` (`D-223`).
+- Код: `redactionPolicyMarker()` (`internal/tui/redaction_prompt.go`) возвращает `<policy>/<source>` (`mask/project`, `send/user`, `mask/session`); политика `ask` (дефолт) по-прежнему не показывается (`REQ-SEC-051`); `warning`, fit-or-drop и резерв контекста не изменились.
+- SPEC/руководства: `SPEC-F` (`REQ-SEC-051`), `SPEC-Q` (`AC-SEC-06`), `SPEC-T` §2.1.6/§5.3a, `TRACE-MAP.tsv`/`TRACE.tsv`, `EVIDENCE.tsv`, `TUI-CHECKS.tsv` (UI-059/UI-061/UI-095), `manual.{ru,en}.md`; статус (`redaction: enabled`), `[redaction]` и `/redaction` не менялись; `D-223`.
+- Тесты: `TestRedactionFooterMarkerMatchesEffectiveSource` (`want = policy + "/" + source`, узкий футер для drop — 32 колонки), `scripts/tui-tmux-test.py` (UI-059/UI-061/UI-095).
+- push не выполнялся (`D-07`).
+
+## 2026-12-24 (AI-ассистент) <redaction-footer-bare> — индикатор redaction в футере без префикса: `<policy>(<source>)`
+
+- Замечание Автора: «восклицательный знак мы выбрали плохо» — пересмотр `D-221` (`D-222`).
+- Код: `redactionPolicyMarker()` (`internal/tui/redaction_prompt.go`) возвращает `<policy>(<source>)` (`mask(project)`, `send(user)`) без префикса; источник `session|project|user` без `global`, `warning`, fit-or-drop и резерв контекста не изменились.
+- SPEC/руководства: `SPEC-F` (`REQ-SEC-051`), `SPEC-Q` (`AC-SEC-06`), `SPEC-T` §2.1.6/§5.3a, `TRACE-MAP.tsv`/`TRACE.tsv`, `EVIDENCE.tsv`, `TUI-CHECKS.tsv` (UI-059/UI-061/UI-095), `manual.{ru,en}.md`; статус (`redaction: enabled`), `[redaction]` и `/redaction` не менялись; `D-222`.
+- Тесты: `TestRedactionFooterMarkerMatchesEffectiveSource` (`want = policy + "(" + source + ")"`, узкий футер для drop — 32 колонки), `scripts/tui-tmux-test.py` (UI-059/UI-061/UI-095).
+- push не выполнялся (`D-07`).
+
+## 2026-12-24 (AI-ассистент) <redaction-footer-compact> — индикатор redaction в футере: `redaction:<policy>(<source>)` → `!<policy>(<source>)`
+
+- Указания Автора: сделать вывод redaction в футере компактнее; вариант `!mask(project)` (один символ-якорь) выбран Автором.
+- Код: `redactionPolicyMarker()` (`internal/tui/redaction_prompt.go`) возвращает `!<policy>(<source>)` (было `redaction:<policy>(<source>)`), источник `session|project|user` без `global` и fit-or-drop/резерв контекста не изменились.
+- SPEC/руководства: `SPEC-F` (`REQ-SEC-051`), `SPEC-Q` (`AC-SEC-06`), `SPEC-T` §2.1.6/§5.3a, `TRACE-MAP.tsv`/`TRACE.tsv`, `EVIDENCE.tsv`, `TUI-CHECKS.tsv` (UI-059/UI-061/UI-095), `manual.{ru,en}.md`; статус (`redaction: enabled`), `[redaction]` и команда `/redaction` не менялись; решение `D-221`.
+- Тесты: `TestRedactionFooterMarkerMatchesEffectiveSource` (`want = "!" + policy + "(" + source + ")"`, узкий футер для проверки drop — 32 колонки), `scripts/tui-tmux-test.py` (UI-059/UI-061/UI-095); `go test ./internal/tui -run 'Redaction|Footer' -count=1` PASS.
+- push не выполнялся (`D-07`).
+
+## 2026-12-24 (AI-ассистент) <redact-single-dash-flags> — BUG 0001: `redact` принимает длинные опции с одним дефисом
+
+- Указание Автора: `redact` не обрабатывает `-render` (только `--render`); Go-приложения обычно используют `flag`, которому безразлично число дефисов; считать BUG.
+- Воспроизведение: `printf '# Title\n\n**bold**\n' | redact -render` → `unknown option -render`, exit 2; до фикса оба регресс-теста FAIL.
+- Причина: самописный `parseArgs` (`redact/cli/flags.go`) распознавал длинные опции только по префиксу `--`.
+- Исправление: перед разбором длинных опций `-name`/`-name=value` с известным именем (`isLongOption`) нормализуется в `--name`; короткие опции и слитные значения (`-d FILE`, `-Cproject`, `-w=24`) сохранены; `--` по-прежнему завершает опции. Обновлены `REQ-REDACT-013`, man RU/EN `redact.{1,ru.1}`, отчёт `redact/doc/ai/bugs/0001.single-dash-long-options.md`.
+- Регресс-тесты: `TestParseArgsAcceptsSingleDashLongOptions`, `TestSingleDashLongRenderOption` (ДО FAIL, ПОСЛЕ PASS); `go test ./redact/... ./pkg/redact/... ./cmd/redact -count=1`, `go test -race ./redact/...`, `go vet`, `scripts/check-man.sh`, `make blanklines-check`, `make code-docrefs`, `make safe-go-scan` (errors=0), `make index`/`make index-check` — PASS. Отчёт: `redact/doc/ai/bugs/0001.single-dash-long-options.md`. Push не выполнялся (`D-07`).
+
 ## 2026-12-23 (AI-ассистент) <lint-spec-active> — все замечания линтера закрыты, SPEC 0.0.1 ACTIVE
 
 - Указания Автора: закрыть все замечания `golangci-lint`; тег пока не ставить; снять DRAFT из SPEC; внешний аудит отложить, внутренний — с разными моделями; исправить EVIDENCE.
@@ -9489,3 +9534,27 @@
 ## 2026-12-24 — сборка руководств RU/EN
 
 - Закрыт [BUG 0103](doc/ai/bugs/0103.release-pdf-build-md01.md): добавлены пять пустых строк между абзацами о футере и списками в каждой языковой версии. `MD-01`: 0 замечаний. `make docs` и `sha256sum -c SHA256SUMS`: PASS (12 файлов; ревизия `fb70333` с правкой, журналы `build/bugs/0103/`). Пункт руководства по Lua/MCP в `ROADMAP.md` закрыт.
+
+## 2026-12-24 (AI-ассистент) <handbook> — ADR-0072, SPEC-дельта, IDEA/ROADMAP/FEATURES, план 0111
+
+- Основание: указания Автора 2026-12-24: нужен способ отвечать на любые вопросы о `we`; из вариантов A/B/C выбран C (встроенный справочник); встраивать полную пользовательскую документацию; API — однострочные сигнатуры с кратким описанием; короткие примеры; внутренние нормативы не выдаём; имя команды `handbook`; два языка RU/EN (пока); LLM — доступ только по запросу без перегрузки контекста; обновить ROADMAP и FEATURES; handbook без жаргонизмов, но запросы пользователя с жаргонизмами понимаются (глоссарий с жаргонизмами в самом handbook); поиск и навигация при открытии handbook в области транскрипта в стиле `less`; решение в SPEC коротко, в ADR подробно.
+- Решение: ADR-0072 (`doc/ai/adr/0072-embedded-handbook.md`, строка в `doc/ai/adr/README.md`), `D-224`..`D-227`. Слой 1 (`doc/handbook/{ru,en}/`): компактные темы + сгенерированный из реестров референс (CLI/TUI/футер/клавиши/инструменты/ключи конфигурации/события/манифест/однострочные сигнатуры API Lua/Go/Python/`provides`) + короткие примеры + генерируемая тема «Термины» из `doc/GLOSSARY.md` с колонкой «понимаемые разговорные формы» (жаргонизм → термин); слой 2 — полные пользовательские документы как есть (manual, extensions, extension-user-guide, FAQ, FEATURES, README, ROADMAP, man RU/EN); внутренние нормативы (`doc/SPEC`, `doc/ai`, `AGENTS.md`, `doc/CODING-STANDARD*.md`, `checklists/`, `templates/`, `doc/GLOSSARY.md` как файл, `doc/release/`) не встраиваются. CLI `we handbook` (`list`/тема/`search`/`manual|extensions|faq|features|readme|roadmap|man`/`full`/`all`/`export`, `--lang ru|en`, `--format md|txt`, `--json`, офлайн, коды 0/1/2); TUI `/handbook` — модальный read-only пейджер в области транскрипта (markdown-рендер) с поиском/навигацией в стиле `less` (`/`, `Enter`, `n`/`N`, `?`, подсветка, `j`/`k`/`↓`/`↑`, `Space`/`f`/`b`/`PageDown`/`PageUp`, `g`/`Home`, `G`/`End`, `q`/`Esc`), без изменения транскрипта/сессии и без отправки в LLM; доступ LLM только по запросу — read-only инструмент `handbook` (`list|search|read`, лимиты, без `full`/`export`) + тонкий скил `we-handbook`, без инъекции в системный промпт, отключение `--no-skills`/`--tools`/`--exclude-tools`; тексты handbook без жаргонизмов (скан глоссария; исключение — колонка темы «Термины»), поиск понимает жаргонизмы через алиасы глоссария. Генератор `tools/handbook` + гейт `make handbook-check` (в `make check`); замер размера: `bin/we` 21 897 376 байт, пользовательский набор 790 381 байт (gzip 241 229), пробный embed 592 201 байт → +684 032 байта; ожидаемо +1,2–1,8 МБ (~5–8%).
+- Внесено: `IDEA.md` (+ `IDEA.pdf`), `ROADMAP.md` (открытая цель 2026-12-24), `FEATURES.md`/`FEATURES.pdf` (§2.13, §2.6, §3, §4), `doc/SPEC/SPEC.md` (`REQ-CLI-008`, `REQ-TUI-046`, `REQ-TOOL-005`, `REQ-DOC-035..037`; обновлены `REQ-CLI-005`, `REQ-DOC-001`, `REQ-DOC-005`), `SPEC-D` §2.3/§2.4b, `SPEC-V` (`/handbook`), `SPEC-N` (`doc/handbook/{ru,en}/`, `content_gen.go`), `SPEC-M`, `SPEC-Q` (`AC-DOC-08`, `AC-TUI-07`, `AC-TOOL-002`), `TRACE-MAP.tsv`/`TRACE.tsv` (PLANNED=9), `EVIDENCE.tsv`, план 0111 (`doc/ai/plans/0111.plan-embedded-handbook.md`) и строка в `doc/ai/plans/README.md`, `STATE.md`, `.agents/skills/we-tui-testing/SKILL.md` (диапазон `REQ-TUI-001..046`, `AC-TUI-07`), `doc/ai/index/DOCS.txt` (`make index`).
+- Реализация (этапы S2–S9 плана 0111: `tools/handbook`, `internal/handbook`, слой 2 embed, CLI, TUI-пейджер, контент тем RU/EN, инструмент/скил, тесты/протокол) — впереди; `SPEC-W`/golden `/help` обновляются вместе с кодом (S4/S5).
+- Проверки: `make glossary-check` PASS (docs=68), `make scaffold-check` ok (ссылки 1333, 0 битых; PDF layout/отпечатки), `make idea-check` PASS (principles=22 mapped=22), `make trace-check` ok (332 строки: PASS=316, PLANNED=9, PROC=7), `make index-check` ok, `make commands-check` ok (35 команд), `make command-map-check` ok, `make docs-i18n-check` ok; push не выполнялся (`D-07`).
+
+## 2026-12-24 (AI-ассистент) — BUG 0107: метки `↑ ↓ tx: rx:` в busy-футере (`muted`)
+
+- Основание: сообщение Автора «tx:, rx:, стрелки вверх/вниз в футере имеют приятный темный оттенок в режиме ожидания и яркий … цвет в режиме работы … нужно сделать везде одинаково (мне нравится выделение темным)» и уточнение «почему дрейф? надо было единую функцию делать для форматирования фрагментов футера».
+- Инвариант: `REQ-TUI-004` и SPEC-T §2.1.6 — метки справочных данных футера `muted`, значения семантические. Idle-футер и футер наблюдения субагента соответствовали; busy-ветки main (`fullFooterLines`, `compactFooterLines`) собирали `↑ ↓ tx: rx:` одной строкой `fmt.Sprintf` в сегменте `theme.Text`.
+- Первопричина: дублирование форматирования фрагмента в ветках (одиночный сегмент `rest` появился в `4588230`, обновлён в `9630f35`), отсутствие общей функции и теста на цвета меток.
+- Фикс: `internal/tui/footer.go` — общие `tokenUsageSegments`/`byteUsageSegments` (метки `muted`, значения `text`), применены в idle/busy полного и busy компактного футера; plain-вывод и golden не изменились.
+- Регресс: `internal/tui/footer_test.go` `TestBusyFooterUsageLabelsUseMutedColor` (idle full, busy full, busy compact); ДО FAIL (`build/bugs/0107/repro-before.log`), ПОСЛЕ PASS (`build/bugs/0107/repro-after.log`), `go test ./internal/tui -count=1` PASS (`build/bugs/0107/tests.log`).
+- Документы: `doc/ai/bugs/0107.footer-busy-usage-label-colors.md`, `STATE.md`; push не выполнялся (`D-07`).
+
+## 2026-12-24 (AI-ассистент) <handbook> — реализация встроенного справочника `we handbook` (ADR-0072, план 0111, протокол 0081)
+
+- Основание: указание Автора «реализуй» по ADR-0072/плану 0111 (`D-224`..`D-227`); требования `REQ-CLI-008`, `REQ-DOC-035..037`, `REQ-TUI-046`, `REQ-TOOL-005`, `AC-DOC-08`, `AC-TUI-07`, `AC-TOOL-002`.
+- Реализовано: `internal/handbook` (embed слоя 1 тем RU/EN, сгенерированного референса, темы «Термины» из `doc/GLOSSARY.md` с колонкой «понимаемые разговорные формы», слоя 2 полных пользовательских руководств как есть, man RU/EN и `aliases.tsv`; API `List`/`Topics`/`Show`/`Search` с алиасами глоссария/`Section`/`Full`/`PlainText`/`Export`/`ManPages`/`ManContent`/`ListMarkdown`/`SearchMarkdown`/`ResolveLang`); `tools/handbook` (генератор и `-check`: `make handbook`/`make handbook-check` в `make check`; покрытие инвентаря CLI/TUI/конфигурации/клавиш/инструментов/событий/манифеста/Lua API/`provides`/режимов прав/футера, RU/EN parity, ссылки, бюджет, скан жаргонизмов с исключением темы «Термины», embed-слой 2, отсутствие `doc/ai`/`SPEC`-ссылок); `we handbook` (`internal/cmd/handbook.go`: список, `<topic>`, `search`, `manual|extensions|extension-user-guide|faq|features|readme|roadmap|man`, `full`/`all`, `export` md/txt, `--lang`, `--json`, `--limit`, офлайн, коды 0/1/2); TUI `/handbook` (`internal/tui/handbook.go`: модальный read-only пейджер в области транскрипта, markdown-рендер, поиск/навигация в стиле `less` — `/`, `Enter`, `n`/`N`, `?`, подсветка, `j`/`k`/стрелки, `Space`/`f`/`b`/`PageUp`/`PageDown`, `d`/`u`, `g`/`G`, `q`/`Esc`, статусная строка; транскрипт/сессия не изменяются); LLM-доступ только по запросу — `internal/tools/handbook.go` (`handbook` `list|search|read`, лимит 12 КиБ, раздел через `query`, без `full`/`export`, без сети/подтверждений; read-only списки прав в `perm`/`core`; guidance в системном промпте; тесты), тонкий скил `.agents/skills/we-handbook/SKILL.md`.
+- Документы: `doc/handbook/README.md` + авторские темы `doc/handbook/{ru,en}/01..15-*.md`; сгенерированные `doc/handbook/{ru,en}/{90-terms,91-reference-cli,92-reference-tui,93-reference-config,94-reference-tools,95-reference-api}.md` и `internal/handbook/content/*` + `content_gen.go`; `SPEC-D/V/W/N/M/Q`, `TRACE-MAP`/`TRACE` (9 ID PASS), `EVIDENCE.tsv`, IDEA/ROADMAP/FEATURES (+PDF), руководство RU/EN, man `we.{1,ru.1}`, golden `/help`, `TUI-CHECKS.tsv` (`UI-096`), `scripts/tui-tmux-test.py`, `.agents/skills/we-tui-testing/SKILL.md`, план 0111, протокол `0081`, `D-228`, `STATE.md`, `doc/ai/index/*`.
+- Проверки: `make check` — PASS (`we 0.0.1+b5d57a8`), включая `handbook-check` ok, `commands-check` ok (36), `command-map-check`, `docs-i18n-check`, `man-check`, `glossary-check`, `scaffold-check` (links 1335/0), `trace-check` (332: PASS=325, PROC=7), `coverage-check` (52 packages ≥80%; `internal/handbook` 94.6%, `tools/handbook` 92.6%), `go test ./...`, `tui-pty-check`, `cli-pty-check`, `tui-tmux-check` (85 checks, `UI-096` PASS); `make build` — `bin/we` 23M. Коммит не выполнялся; push не выполнялся (`D-07`).

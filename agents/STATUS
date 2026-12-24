@@ -1,1 +1,1 @@
-WORKING ansi-sanitize 2026-12-23T22:06:29Z BUG 0104: strip full ANSI escape sequences in TUI/markdown/diff sanitizers
+DONE footer-labels 2026-12-23T23:39:53Z Lowercase byte labels and update footer examples; focused tests and tmux passed

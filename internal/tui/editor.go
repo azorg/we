@@ -902,6 +902,14 @@ func decodeRawRune(s *session, b byte) (rune, bool) {
 }
 
 func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.File) {
+	if s.handbookPager != nil {
+		if b == 27 {
+			s.handleRawEscape(ctx, fd, out)
+			return
+		}
+		s.handleHandbookRawByte(b)
+		return
+	}
 	if s.searchOpen {
 		s.handleRawSearchByte(b)
 		return
@@ -1078,6 +1086,10 @@ func (s *session) keyAction(key string) string {
 
 func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
 	key = normalizeKeyName(key)
+	if s.handbookPager != nil {
+		s.handleHandbookKey(key)
+		return
+	}
 	if s.cfgMenu != nil {
 		s.handleConfigMenuKey(key)
 		return

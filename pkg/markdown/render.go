@@ -365,7 +365,7 @@ func sanitize(line string) string {
 			b.WriteByte(' ')
 			continue
 		}
-		if r < minPrintableRune || r == maxASCIIRune || HiddenRune(r) {
+		if r < minPrintableRune || (r >= maxASCIIRune && r <= 0x9f) || HiddenRune(r) {
 			continue
 		}
 		b.WriteRune(r)

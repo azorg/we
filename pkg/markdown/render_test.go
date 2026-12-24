@@ -143,3 +143,10 @@ func TestRenderStripsWholeAnsiSequences(t *testing.T) {
 		}
 	}
 }
+
+func TestRenderStripsC1Controls(t *testing.T) {
+	joined := strings.Join(Render("a\u0085b\u009cc", DefaultStyle(false)), "\n")
+	if joined != "abc" {
+		t.Errorf("C1 controls not stripped: %q", joined)
+	}
+}

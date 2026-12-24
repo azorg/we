@@ -80,6 +80,7 @@ glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до 
 | `idx` | индекс рабочего пространства: `build [--maps]`, `check`, `stats`, `search <text>`, `sym <name>`, `refs <name>`, `file <path>`, `map [filter]`, `docs [filter]`, `mcp` (stdio MCP-мост) |
 | `version` | вывод версии и метаданных сборки |
 | `help` | справка/`--help` |
+| `handbook` | встроенный двуязычный справочник: `list`/`<topic>`, `search <query>`, `manual|extensions|faq|features|readme|roadmap|man`, `full`/`all`, `export`, `--lang ru|en`, `--format md|txt`, `--json` (`REQ-CLI-008`, `REQ-DOC-035..037`, ADR-0072) |
 
 Коды возврата: `0` успех; `1` ошибка выполнения/проверки; `2` ошибка
 использования/аргументов (для `-h/--h`/`-help/--help`/`help` — 0; для
@@ -106,6 +107,22 @@ glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до 
   английском языках (`doc/man/we.1`, `doc/man/we.ru.1` или
   эквивалентная схема RU/EN); исходный код — артефакты релиза
   (`REQ-DOC-001`, `REQ-CLI-005`).
+
+### 2.4b. Встроенный справочник `we handbook` (`REQ-CLI-008`, ADR-0072)
+
+- `we handbook` — список тем/разделов (`id`, заголовок, строка описания);
+  `we handbook <topic>` — тема слоя 1; `we handbook search <query>` —
+  поиск (алиасы глоссария); `we handbook
+  manual|extensions|faq|features|readme|roadmap|man [раздел|страница]` —
+  полный пользовательский документ слоя 2; `we handbook full`/`all` —
+  единый документ с оглавлением; `we handbook export [dir|file]` —
+  извлечение (`--format md|txt`, умолчание `md`) с шапкой
+  `we <version>+<hash>`, датой и оглавлением.
+- Опции: `--lang ru|en` (умолчание из `ui.lang`/локали, запасное `en`),
+  `--json` (метаданные тем/разделов). Офлайн, без файлов конфигурации и
+  секретов; вывод — stdout; перенос строк (`REQ-CLI-006`); коды 0/1/2.
+- TUI: `/handbook …` — модальный read-only пейджер в области транскрипта
+  с поиском/навигацией в стиле `less` (`REQ-TUI-046`). Детали — ADR-0072.
 
 ### 2.4a. Права, подтверждения и режимы (D-24/ADR-0009)
 

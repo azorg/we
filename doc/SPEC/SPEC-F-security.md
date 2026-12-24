@@ -487,7 +487,7 @@
   совпадающие с политикой, реально применяемой гейтом исходящих
   запросов; сужение проектной записью MUST быть видно как источник
   `project`. Индикатор политики в футере TUI MUST выводиться как
-  `redaction:<policy>(<source>)` с теми же `effective-policy` и
+  `<policy>/<source>` с теми же `effective-policy` и
   `effective-source` (`session|project|user`), что и `/redaction status`
   (единый резолвер, без `global` в индикаторе), в полном футере (строка 1)
   и в компактном футере при помещении в ширину `cols` (fit-or-drop, не

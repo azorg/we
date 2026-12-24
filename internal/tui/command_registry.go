@@ -537,6 +537,19 @@ func builtinCommandSpecs() []commandSpec {
 			},
 		},
 		{
+			Name: "/handbook", Category: "General", Short: "read the embedded handbook in a pager",
+			Description: "Open the embedded bilingual we handbook in a modal read-only pager over the transcript area: compact topics, generated reference, terms glossary and full manuals. less-style search and navigation: / and Enter search, n/N next/previous match, ? reverse search, j/k and arrows, Space/f/b and PageUp/PageDown, g/G first/last, q/Esc close. The transcript and session are unchanged and nothing is sent to the model. full/export are available in the CLI (we handbook).",
+			Usage:       "/handbook [topic | search <query> | manual|extensions|faq|features|readme|roadmap|man [section]]",
+			Args: []commandArgHint{{Name: "topic", Description: "topic id, search <query>, or a document (manual [section], extensions, faq, features, readme, roadmap, man [page])", Values: func(s *session, _ []string) []completionItem {
+				return s.completeHandbookArg(nil, "")
+			}}},
+			Complete: func(s *session, prior []string, prefix string) []completionItem {
+				return s.completeHandbookArg(prior, prefix)
+			},
+			Examples: []string{"/handbook", "/handbook redaction", "/handbook search proxy", "/handbook manual Providers"},
+			Handler:  func(s *session, args []string) string { return s.handleHandbookCommand(args) },
+		},
+		{
 			Name: "/help", Category: "General", Short: "show commands and keys",
 			Description: "List all available TUI commands grouped by category and editor keys, or show detailed help for one command without executing it.",
 			Usage:       "/help [command]",

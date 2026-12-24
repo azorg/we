@@ -52,10 +52,15 @@
 
 ## 2026-12-24
 
-- [ ] Исчерпывающее руководство пользователя RU/EN по всем входящим Lua- и
+- [x] Исчерпывающее руководство пользователя RU/EN по всем входящим Lua- и
   MCP-расширениям (`extensions/*`: `beep`, `conformance`, `git-checkpoint`,
   `git-commit`, `guard`, `handoff`, `model-discovery`, `model-router`,
   `plan-mode`, `prompt-rules`, `todo`; `mcp/we-mcp-*`: `firefox`,
   `chromium`): по каждому — назначение, ближайший аналог у других агентов,
   как пользоваться, лайфхаки и советы, как настраивать, как подключить и
   отключить; включить в `make docs` с PDF-артефактами RU и EN
+- [x] Встроенный двуязычный справочник `we handbook`: компактные темы и
+  сгенерированный референс (CLI/TUI/конфигурация/API расширений) + полные
+  руководства RU/EN в едином исполняемом файле, команда `we handbook` и TUI
+  `/handbook`, доступ LLM только по запросу, гейт `handbook-check`
+  ([ADR-0072](doc/ai/adr/0072-embedded-handbook.md))

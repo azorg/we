@@ -93,6 +93,8 @@ func CallResource(tool string, input json.RawMessage) string {
 			return "."
 		}
 		return strings.TrimSpace(in.Path)
+	case "handbook":
+		return "."
 	case WebSearchToolName:
 		return strings.TrimSpace(in.Query)
 	case WebFetchToolName:
