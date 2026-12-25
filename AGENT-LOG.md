@@ -9857,3 +9857,10 @@
 - `go run ./tools/luatest extensions/plan-mode`: `Test_Widget_UTF8` FAIL до, 14/14 после; `make lua-check` PASS. См. `doc/ai/bugs/0134.plan-widget-utf8.md`.
 - При завершении работы повторно подтверждён FAIL на `e6155c72` и PASS с исправлением, добавлена проверка границы 200/201 при восстановлении. Независимое ревью Lua-правок описано в отчёте BUG 0134.
 - `make check` с версиями инструментов из CI завершился с кодом 0; `tui-width-check` — SKIP без DISPLAY. На предыдущем прогоне `internal/tui` получил 79,97% покрытия при пороге 80%; на повторном гейт прошёл без правок TUI или порога. Артефакты в `dist/bugs/0134/`.
+
+## 2026-12-25 (AI-ассистент) — BUG 0135: UTF-8 в Lua-расширениях
+
+- По сообщению Автора о `�...` в русских пунктах виджета todo исправлена байтовая обрезка UTF-8: в `todo` лимиты считаются по символам (`overflow_at`), обрезка виджета и восстановление списка сохраняют целые символы.
+- Sweep класса по Lua-расширениям: тот же байтовый срез исправлен в `model-discovery` (`sanitize_error`), `git-commit` и `git-checkpoint` (`excerpt`) через `cut_utf8_bytes`; `plan-mode`, `prompt-rules`, `handoff`, `model-router`, `guard`, `conformance`, `beep` проверены и не требуют изменений.
+- Регресс: `Test_Todo_UTF8`, `Test_Error_Truncation_UTF8`, `Test_Command_GitErrors_UTF8`, `Test_Command_Validation_UTF8` (FAIL до / PASS после, `dist/bugs/0135/before-*.log`, `after-*.log`); `make lua-check`, `make blanklines-check`, `make index-check` PASS.
+- Документы: `doc/ai/bugs/0135.lua-utf8-truncation.md`, `doc/ai/STATE.md`; push не выполнялся (`D-07`).

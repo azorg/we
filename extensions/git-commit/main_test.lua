@@ -165,6 +165,49 @@ function Test_Command_GitErrors()
   assert(string.find(tostring(err), "permission denied", 1, true), "error: " .. tostring(err))
 end
 
+---valid_utf8 reports whether text contains only complete UTF-8 sequences.
+---@param text string Text to validate.
+---@return boolean True when every code point is complete and valid.
+local function valid_utf8(text)
+  local index = 1
+  while index <= #text do
+    local first = string.byte(text, index)
+    local extra = 0
+    if first < 0x80 then
+      extra = 0
+    elseif first >= 0xC2 and first <= 0xDF then
+      extra = 1
+    elseif first >= 0xE0 and first <= 0xEF then
+      extra = 2
+    elseif first >= 0xF0 and first <= 0xF4 then
+      extra = 3
+    else
+      return false
+    end
+    for offset = 1, extra do
+      local byte = string.byte(text, index + offset)
+      if byte == nil or byte < 0x80 or byte > 0xBF then
+        return false
+      end
+    end
+    index = index + extra + 1
+  end
+  return true
+end
+
+---Test_Command_GitErrors_UTF8 checks error excerpts keep complete UTF-8 characters.
+function Test_Command_GitErrors_UTF8()
+  local state = git_stub()
+  state.results.status = {exit_code = 1, stdout = "",
+    stderr = "a" .. string.rep("я", 100)}
+  local ok, err = pcall(invoke, "command:git-commit", {args = {"chore: test"}})
+  assert(not ok, "expected a git status error")
+  assert(valid_utf8(tostring(err)), "git error excerpt broke UTF-8")
+  assert(string.find(tostring(err), "git status failed", 1, true), "error: " .. tostring(err))
+  assert(string.find(tostring(err), "exit 1: a" .. string.rep("я", 99), 1, true),
+    "truncated excerpt content: " .. tostring(err))
+end
+
 ---Test_Command_MessageValidation checks fail-closed message validation.
 function Test_Command_MessageValidation()
   local state = git_stub()

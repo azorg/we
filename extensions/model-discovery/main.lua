@@ -156,6 +156,28 @@ local function replace_plain(text, needle, replacement)
   return table.concat(parts)
 end
 
+---Cut valid UTF-8 text to at most a byte limit without splitting a character.
+---@param text string Valid UTF-8 text.
+---@param limit integer Maximum number of bytes to keep.
+---@return string Text of at most limit bytes without a broken sequence.
+local function cut_utf8_bytes(text, limit)
+  if limit <= 0 then
+    return ""
+  end
+  if #text <= limit then
+    return text
+  end
+  local cut = limit
+  while cut > 0 do
+    local byte = string.byte(text, cut + 1)
+    if byte == nil or byte < 0x80 or byte > 0xBF then
+      break
+    end
+    cut = cut - 1
+  end
+  return string.sub(text, 1, cut)
+end
+
 ---Mask a secret, flatten newlines and truncate an error for display.
 ---@param raw unknown Error text or value raised by the host.
 ---@param secret string|nil Secret to mask in the text (token or device code).
@@ -168,7 +190,7 @@ local function sanitize_error(raw, secret)
   text = string.gsub(text, "[%c]+", " ")
   text = trim_text(text)
   if #text > ERROR_TEXT_LIMIT then
-    text = string.sub(text, 1, ERROR_TEXT_LIMIT) .. "..."
+    text = cut_utf8_bytes(text, ERROR_TEXT_LIMIT) .. "..."
   end
   return text
 end

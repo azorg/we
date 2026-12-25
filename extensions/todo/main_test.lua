@@ -184,6 +184,34 @@ function Test_Todo_WidgetLimit()
   assert(string.find(text, "... +2 more", 1, true), "overflow marker: " .. text)
 end
 
+---Test_Todo_UTF8 checks character limits and widget truncation preserve UTF-8.
+function Test_Todo_UTF8()
+  local state = todo_stub()
+  event("session_start", {session_id = "utf8"})
+  local prefix = string.rep("я", 73)
+  local exact = prefix .. "A中😀"
+  invoke("todo_write", {todos = {{text = exact}, {text = exact .. "!", done = true}}})
+  local text = state.widgets[#state.widgets].text
+  assert(text == "Todo 1/2 done\n[ ] " .. exact .. "\n[x] " .. prefix .. "...",
+    "utf8 widget: " .. tostring(text))
+  local longest = string.rep("я", 200)
+  local out = invoke("todo_write", {todos = {{text = longest}}})
+  assert(out == "[ ] 1. " .. longest, "200 cyrillic characters must be accepted")
+  local over_limit = "!" .. longest
+  local ok, err = pcall(invoke, "todo_write", {todos = {{text = over_limit}}})
+  assert(not ok, "expected a text limit error")
+  assert(string.find(tostring(err), "text exceeds 200 characters", 1, true),
+    "error: " .. tostring(err))
+  ok, err = pcall(invoke, "command:todo", {args = {"add", over_limit}})
+  assert(not ok, "expected a command text limit error")
+  assert(string.find(tostring(err), "text exceeds 200 characters", 1, true),
+    "command error: " .. tostring(err))
+  state.store["todos:utf8-restored"] = {{text = longest}, {text = over_limit}}
+  event("session_info_changed", {session_id = "utf8-restored"})
+  assert(invoke("command:todo", {args = {}}) == "[ ] 1. " .. longest,
+    "restore must keep only valid UTF-8 items within the character limit")
+end
+
 ---Test_Todo_NoUI checks that tool and command work without a TUI host.
 function Test_Todo_NoUI()
   todo_stub()

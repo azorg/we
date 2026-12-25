@@ -187,6 +187,14 @@ Trim leading and trailing ASCII whitespace from a value.
 - `@param raw unknown Value to trim; non-strings become an empty string.`
 - `@return string Trimmed text or an empty string.`
 
+### `local overflow_at(text, limit)`
+
+Find the first byte beyond a UTF-8 character limit by counting leading bytes.
+
+- `@param text string UTF-8 text.`
+- `@param limit integer Maximum number of code points.`
+- `@return integer|nil Byte offset of the first excess character, or nil if all fit.`
+
 ### `local storage_key(session)`
 
 Build the storage key of one session todo list.

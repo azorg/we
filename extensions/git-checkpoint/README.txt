@@ -307,6 +307,14 @@ Trim leading and trailing ASCII whitespace from a value.
 - @param raw unknown Value to trim; non-strings become an empty string.
 - @return string Trimmed text or an empty string.
 
+local cut_utf8_bytes(text, limit)
+
+Cut valid UTF-8 text to at most a byte limit without splitting a character.
+
+- @param text string Valid UTF-8 text.
+- @param limit integer Maximum number of bytes to keep.
+- @return string Text of at most limit bytes without a broken sequence.
+
 local excerpt(raw)
 
 Clip text to one bounded line: control bytes become spaces, length is capped.

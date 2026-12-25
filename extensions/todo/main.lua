@@ -77,6 +77,27 @@ local function trim_text(raw)
   return s
 end
 
+---Find the first byte beyond a UTF-8 character limit by counting leading bytes.
+---@param text string UTF-8 text.
+---@param limit integer Maximum number of code points.
+---@return integer|nil Byte offset of the first excess character, or nil if all fit.
+local function overflow_at(text, limit)
+  if #text <= limit then
+    return nil
+  end
+  local count = 0
+  for index = 1, #text do
+    local byte = string.byte(text, index)
+    if byte < 128 or byte >= 192 then
+      count = count + 1
+      if count > limit then
+        return index
+      end
+    end
+  end
+  return nil
+end
+
 ---Build the storage key of one session todo list.
 ---@param session string Session namespace returned by session_start.
 ---@return string Storage key for the session list.
@@ -112,9 +133,12 @@ local function load_items(session)
   for index = 1, #raw do
     local entry = raw[index]
     if type(entry) == "table" and type(entry.text) == "string" then
-      items[#items + 1] = {text = entry.text, done = entry.done == true}
-      if #items >= MAX_ITEMS then
-        break
+      local text = trim_text(entry.text)
+      if text ~= "" and not overflow_at(text, MAX_TEXT_CHARS) then
+        items[#items + 1] = {text = text, done = entry.done == true}
+        if #items >= MAX_ITEMS then
+          break
+        end
       end
     end
   end
@@ -175,8 +199,9 @@ local function widget_text(items)
       mark = "[x]"
     end
     local line = mark .. " " .. item.text
-    if #line > WIDGET_LINE_CHARS then
-      line = string.sub(line, 1, WIDGET_LINE_CHARS - 3) .. "..."
+    if overflow_at(line, WIDGET_LINE_CHARS) then
+      local cut = overflow_at(line, WIDGET_LINE_CHARS - 3)
+      line = string.sub(line, 1, cut - 1) .. "..."
     end
     lines[#lines + 1] = line
   end
@@ -225,7 +250,7 @@ local function validate_items(raw)
     if text == "" then
       error(string.format("todo_write: item %d text is required", index))
     end
-    if #text > MAX_TEXT_CHARS then
+    if overflow_at(text, MAX_TEXT_CHARS) then
       error(string.format("todo_write: item %d text exceeds %d characters", index, MAX_TEXT_CHARS))
     end
     local done = entry.done
@@ -285,7 +310,7 @@ local function todo_command(args)
     if text == "" then
       error("todo: usage: /todo add <text>")
     end
-    if #text > MAX_TEXT_CHARS then
+    if overflow_at(text, MAX_TEXT_CHARS) then
       error(string.format("todo: text exceeds %d characters", MAX_TEXT_CHARS))
     end
     if #items >= MAX_ITEMS then

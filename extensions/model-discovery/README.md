@@ -351,6 +351,14 @@ Replace every plain occurrence of needle in text.
 - `@param replacement string Replacement text.`
 - `@return string Text with every occurrence replaced.`
 
+### `local cut_utf8_bytes(text, limit)`
+
+Cut valid UTF-8 text to at most a byte limit without splitting a character.
+
+- `@param text string Valid UTF-8 text.`
+- `@param limit integer Maximum number of bytes to keep.`
+- `@return string Text of at most limit bytes without a broken sequence.`
+
 ### `local sanitize_error(raw, secret)`
 
 Mask a secret, flatten newlines and truncate an error for display.

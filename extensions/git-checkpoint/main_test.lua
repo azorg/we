@@ -329,6 +329,48 @@ function Test_Command_Validation()
   assert(string.find(tostring(err), "not a git repository", 1, true), "error: " .. tostring(err))
 end
 
+---valid_utf8 reports whether text contains only complete UTF-8 sequences.
+---@param text string Text to validate.
+---@return boolean True when every code point is complete and valid.
+local function valid_utf8(text)
+  local index = 1
+  while index <= #text do
+    local first = string.byte(text, index)
+    local extra = 0
+    if first < 0x80 then
+      extra = 0
+    elseif first >= 0xC2 and first <= 0xDF then
+      extra = 1
+    elseif first >= 0xE0 and first <= 0xEF then
+      extra = 2
+    elseif first >= 0xF0 and first <= 0xF4 then
+      extra = 3
+    else
+      return false
+    end
+    for offset = 1, extra do
+      local byte = string.byte(text, index + offset)
+      if byte == nil or byte < 0x80 or byte > 0xBF then
+        return false
+      end
+    end
+    index = index + extra + 1
+  end
+  return true
+end
+
+---Test_Command_Validation_UTF8 checks error excerpts keep complete UTF-8 characters.
+function Test_Command_Validation_UTF8()
+  checkpoint_stub()
+  local ok, err = pcall(invoke, "command:checkpoint",
+    {args = {"a" .. string.rep("я", 100)}})
+  assert(not ok, "expected an unknown action error")
+  assert(valid_utf8(tostring(err)), "checkpoint error excerpt broke UTF-8")
+  assert(string.find(tostring(err), "unknown action", 1, true), "error: " .. tostring(err))
+  assert(string.find(tostring(err), "a" .. string.rep("я", 99) .. ";", 1, true),
+    "truncated excerpt content: " .. tostring(err))
+end
+
 ---Test_Hook_Auto checks the inert default, the opt-in hook and error swallowing.
 function Test_Hook_Auto()
   local state = checkpoint_stub()

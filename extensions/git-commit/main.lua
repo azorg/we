@@ -64,6 +64,28 @@ local function trim_text(raw)
   return s
 end
 
+---Cut valid UTF-8 text to at most a byte limit without splitting a character.
+---@param text string Valid UTF-8 text.
+---@param limit integer Maximum number of bytes to keep.
+---@return string Text of at most limit bytes without a broken sequence.
+local function cut_utf8_bytes(text, limit)
+  if limit <= 0 then
+    return ""
+  end
+  if #text <= limit then
+    return text
+  end
+  local cut = limit
+  while cut > 0 do
+    local byte = string.byte(text, cut + 1)
+    if byte == nil or byte < 0x80 or byte > 0xBF then
+      break
+    end
+    cut = cut - 1
+  end
+  return string.sub(text, 1, cut)
+end
+
 ---Clip text to one bounded line: control bytes become spaces, length is capped.
 ---@param raw unknown Text to clean; non-strings become an empty string.
 ---@return string Trimmed single-line excerpt.
@@ -71,7 +93,7 @@ local function excerpt(raw)
   if type(raw) ~= "string" then
     return ""
   end
-  local head = string.sub(raw, 1, MAX_EXCERPT_BYTES)
+  local head = cut_utf8_bytes(raw, MAX_EXCERPT_BYTES)
   local cleaned = string.gsub(head, "%c", " ")
   return trim_text(cleaned)
 end
