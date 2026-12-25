@@ -54,4 +54,37 @@ func TestFullscreenEditorPanelsAnchor(t *testing.T) {
 	}
 }
 
+// TestWidgetNewlineSplitsRows checks extension widget newlines become rows.
+func TestWidgetNewlineSplitsRows(t *testing.T) {
+	out, err := os.CreateTemp(t.TempDir(), "frame-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = out.Close() })
+	s := &session{cfg: config.Default(), ui: NewUIHost()}
+	s.editBuffer = []rune("draft")
+	s.cursor = len(s.editBuffer)
+	s.renderRawAt(out, s.editBuffer, 80, 24)
+	s.ui.SetWidget("below", "Todo 0/6 done\n[ ] Собрать метрики")
+	s.renderRawAt(out, s.editBuffer, 80, 24)
+	row := slices.IndexFunc(s.lastFrame, func(line string) bool {
+		return strings.Contains(line, "Todo 0/6 done")
+	})
+	if row < 0 {
+		t.Fatalf("widget header not rendered: %q", s.lastFrame)
+	}
+	if strings.Contains(s.lastFrame[row], "\n") {
+		t.Fatalf("widget header row contains a raw newline: %q", s.lastFrame[row])
+	}
+	if row+1 >= len(s.lastFrame) {
+		t.Fatalf("widget item row missing after %d: %q", row, s.lastFrame)
+	}
+	if strings.Contains(s.lastFrame[row+1], "\n") {
+		t.Fatalf("widget item row contains a raw newline: %q", s.lastFrame[row+1])
+	}
+	if got := strings.TrimSpace(s.lastFrame[row+1]); got != "[ ] Собрать метрики" {
+		t.Fatalf("widget item row = %q, want %q", got, "[ ] Собрать метрики")
+	}
+}
+
 // EOF: "editor_panels_test.go"

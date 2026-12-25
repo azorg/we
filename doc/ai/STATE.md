@@ -21,6 +21,8 @@
 
 ## Текущий контекст (передача сессии 2026-12-22, перед пересборкой/перезапуском `we`)
 
+- **2026-12-25: TODO-виджет: перевод строки (`BUG 0138`)**: в `internal/tui/layout.go` `editorWidgetLines` двойное экранирование `\n` не разделяло строки виджета; исправлено на реальный разделитель, регресс `TestWidgetNewlineSplitsRows` (`before.log` FAIL на `f150fd93` → `after.log` PASS); подробности — [BUG 0138](bugs/0138.todo-widget-newline.md).
+
 - **2026-12-25: TODO-напоминания (`BUG 0136`, `we-todo-reminder`)**: `todo_write` получил короткое описание, строку-напоминание в результате и `request_append("context")` (`request-append: [context]`) при открытых пунктах; тесты `extensions/todo` 12/12 PASS, `--preview-request` показывает `[TODO]`; обновлены README/руководство RU/EN и все 13 установленных расширений в `~/.we/ext`; подробности — [BUG 0136](bugs/0136.todo-close-reminder.md). `tools/luaskill` lint-исправление — `a1e0e20f`. Событие `retry_ready` из параллельного изменения d252 требует обновления инвентаря SKILL по `REQ-EXT-071` в его коммите.
 
 - **2026-12-25: автоскрытие полосы прокрутки отложено (`D-255`, `ADR-0078`)**: по решению Автора автоскрытие пока не реализуется, ADR сохранён на будущее; реализация `1a41441e` откатана (включая `fullscreen-scrollbar-idle-seconds`), сохранено исправление передачи событий перетаскивания мыши (`?1002`) и встроенного выделения без `Shift`. Проверка `UI-101` — `deferred`; тесты `TestMouseDragSelectionWithoutShift`, `TestTranscriptScrollbarDragKeepsGesture`.

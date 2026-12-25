@@ -594,7 +594,7 @@ func editorWidgetLines(snap uiSnapshot, limit int) []string {
 			break
 		}
 		if text != "" {
-			parts := strings.SplitN(text, "\\n", room+1)
+			parts := strings.SplitN(text, "\n", room+1)
 			lines = append(lines, parts[:min(room, len(parts))]...)
 		}
 	}

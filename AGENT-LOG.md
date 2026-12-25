@@ -2,6 +2,12 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-25 (AI-ассистент) <bug0138-todo-widget-newline> — TODO-виджет: `\n` не разделялся на строки
+
+- Причина (`f150fd93`): в `internal/tui/layout.go:597` `editorWidgetLines` использовал `strings.SplitN(text, "\n", room+1)` — в Go-литерале `"\n"` это два символа `\` и `n`, поэтому текст виджета не делился на строки; сырой LF попадал в одну строку кадра, и терминал без CR сдвигал продолжение на ширину заголовка `Todo 0/6 done` (13 колонок).
+- Фикс: одиночное экранирование `strings.SplitN(text, "\n", room+1)`; виджет снова разбивается на отдельные строки в fullscreen и regular TUI; формат/контракт расширения `todo` и `SetWidget` не менялись. Регресс `TestWidgetNewlineSplitsRows` (`internal/tui/editor_panels_test.go`) FAIL на `f150fd93` (`dist/bugs/0138/before.log`), PASS после (`after.log`); отчёт `doc/ai/bugs/0138.todo-widget-newline.md`.
+- Проверки: `go test ./internal/tui -run 'TestWidgetNewlineSplitsRows|TestFullscreenEditorPanelsAnchor'`, `make lua-check` — PASS на чистом worktree; push не выполнялся (`D-07`).
+
 ## 2026-12-25 (AI-ассистент) <we-todo-reminder> — TODO: короткие напоминания о закрытии пунктов; обновлены установленные расширения
 
 - Замечание Автора: LLM забывает отмечать выполненные пункты TODO. В `extensions/todo/main.lua` описание `todo_write` сокращено до прямой инструкции (всегда полный список, `done=true` сразу, `todos=[]` для очистки, не оставлять устаревшие `[ ]`); результат `todo_write` дополняется короткой строкой `TODO: N open...` или `TODO: all items done...`; добавлен `request_append("context", …)` с коротким напоминанием `[TODO] N of M items still open...` при открытых пунктах и `nil`, когда их нет.
