@@ -1099,10 +1099,12 @@ func (s *session) backslashLineContinuation() bool {
 // keyAction resolves the configured action for a normalized key name,
 // falling back to defaults when bindings were not initialized (e.g. tests).
 func (s *session) keyAction(key string) string {
-	if s.bindings != nil {
-		if action := s.bindings.Action(key); action != "" {
-			return action
-		}
+	// An explicitly loaded keybinding map is authoritative: remapping or
+	// disabling an action (empty key list) also removes its built-in default
+	// combination (REQ-TUI-002, SPEC-T §3). Fall back to the defaults only
+	// when no bindings map is present (e.g. headless unit sessions).
+	if s.bindings != nil && s.bindings.Bindings != nil {
+		return s.bindings.Action(key)
 	}
 	for action, keys := range defaultKeybindings {
 		for _, k := range keys {

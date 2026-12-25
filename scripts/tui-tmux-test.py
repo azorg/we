@@ -6964,6 +6964,92 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-097", ui097)
 
+    # UI-100 main-tab Alt+W closes every finished subagent tab in one action
+    # (REQ-TUI-036).
+    def ui100():
+        mock = MockSubagentThreeLLM()
+        session = "wesub100"
+        sub_agent = os.path.join(work, "agent_sub100")
+        sessions_dir = os.path.join(work, "sessions_sub100")
+        os.makedirs(os.path.join(sub_agent, "agents"), exist_ok=True)
+        os.makedirs(sessions_dir, exist_ok=True)
+        with open(os.path.join(sub_agent, "agents", "helper.md"), "w") as f:
+            f.write("---\nname: helper\ndescription: helper role\n---\nBe brief.\n")
+        with open(os.path.join(sub_agent, "agents", "reviewer.md"), "w") as f:
+            f.write("---\nname: reviewer\ndescription: reviewer role\n---\nReview.\n")
+        with open(os.path.join(sub_agent, "agents", "worker.md"), "w") as f:
+            f.write("---\nname: worker\ndescription: worker role\n---\nWork.\n")
+        with open(os.path.join(sub_agent, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nmax-steps: 5\n")
+        with open(os.path.join(sub_agent, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(sub_agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "sess:", 8)
+            tmux.send(session, text="delegate work")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("sub:3/3" in l for l in ls)
+                and any("1 main | 2 s1 helper ● | 3 s2 reviewer ● | 4 s3 worker ●" in l for l in ls),
+                10,
+                "three subagents start for main close check",
+            )
+            mock.release_first.set()
+            mock.release_second.set()
+            tmux.wait_until(
+                session,
+                lambda ls: any("sub:1/3" in l for l in ls)
+                and any("1 main | 2 s1 helper ✓ | 3 s2 reviewer ✓ | 4 s3 worker ●" in l for l in ls),
+                10,
+                "two finished subagents in the tab bar while s3 runs",
+            )
+            tmux.send(session, key="M-w")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("sub:1/1" in l for l in ls)
+                and any("1 main | 2 s3 worker ●" in l for l in ls)
+                and not any("s1 helper" in l for l in ls)
+                and not any("s2 reviewer" in l for l in ls),
+                5,
+                "main Alt+W closed both finished tabs and kept running s3",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-100 closed layout wider than 80")
+            tmux.send(session, key="M-a")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("subagents> 1/3") for l in ls)
+                and any("s1 helper closed" in strip_ansi(l) for l in ls)
+                and any("s2 reviewer closed" in strip_ansi(l) for l in ls)
+                and any("s3 worker running" in strip_ansi(l) for l in ls),
+                5,
+                "picker shows both closed history entries and running s3",
+            )
+            save_artifact("UI-100", session)
+            return "main Alt+W closed both finished tabs at once, kept running s3, s1/s2 visible as closed in picker"
+        finally:
+            mock.release_first.set()
+            mock.release_second.set()
+            mock.release_third.set()
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+
+    record("UI-100", ui100)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 
@@ -7610,6 +7696,101 @@ class MockSubagentLLM:
                 else:
                     outer.release_second.wait(timeout=15)
                     content = [{"type": "text", "text": "SUB2-DONE"}]
+                    stop = "end_turn"
+                payload = json.dumps({
+                    "id": f"msg_sub_{main_n}_{sub_n}", "type": "message", "role": "assistant",
+                    "model": "m1", "content": content, "stop_reason": stop,
+                    "usage": {"input_tokens": 12, "output_tokens": 5},
+                })
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload.encode())
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class MockSubagentThreeLLM:
+    """Anthropic JSON mock: main delegates to three parallel subagents.
+
+    The first two subagents can be released independently; the third stays
+    running so a main-tab Alt+W batch close happens while the turn is busy.
+    """
+
+    def __init__(self):
+        self.requests = []
+        self.lock = threading.Lock()
+        self.main_count = 0
+        self.sub_count = 0
+        self.release_first = threading.Event()
+        self.release_second = threading.Event()
+        self.release_third = threading.Event()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(n).decode("utf-8", "replace")
+                try:
+                    data = json.loads(body)
+                except Exception:
+                    data = {}
+                tool_names = [t.get("name") for t in data.get("tools", []) if isinstance(t, dict)]
+                is_main = "agent" in tool_names
+                with outer.lock:
+                    outer.requests.append(body)
+                    if is_main:
+                        outer.main_count += 1
+                        main_n = outer.main_count
+                        sub_n = 0
+                    else:
+                        outer.sub_count += 1
+                        sub_n = outer.sub_count
+                        main_n = 0
+                if is_main and main_n == 1:
+                    content = [
+                        {
+                            "type": "tool_use", "id": "call_s1", "name": "agent",
+                            "input": {"prompt": "first task", "role": "helper"},
+                        },
+                        {
+                            "type": "tool_use", "id": "call_s2", "name": "agent",
+                            "input": {"prompt": "second task", "role": "reviewer"},
+                        },
+                        {
+                            "type": "tool_use", "id": "call_s3", "name": "agent",
+                            "input": {"prompt": "third task", "role": "worker"},
+                        },
+                    ]
+                    stop = "tool_use"
+                elif is_main:
+                    content = [{"type": "text", "text": "ALL-DONE"}]
+                    stop = "end_turn"
+                elif "first task" in body:
+                    outer.release_first.wait(timeout=15)
+                    content = [{"type": "text", "text": "SUB1-DONE"}]
+                    stop = "end_turn"
+                elif "second task" in body:
+                    outer.release_second.wait(timeout=15)
+                    content = [{"type": "text", "text": "SUB2-DONE"}]
+                    stop = "end_turn"
+                else:
+                    outer.release_third.wait(timeout=15)
+                    content = [{"type": "text", "text": "SUB3-DONE"}]
                     stop = "end_turn"
                 payload = json.dumps({
                     "id": f"msg_sub_{main_n}_{sub_n}", "type": "message", "role": "assistant",

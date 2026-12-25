@@ -933,9 +933,9 @@ area: collapsed it is a single `─ expand Alt+Down ─…` rule above the tab b
 it is two rules `─ prompt ─…` and `─ hide Alt+Down ─…` with the task text between
 them; toggle with `Alt+Down` (`app.subagent.prompt`) or by clicking the lower
 rule (`expand`/`hide`); the hints on the `expand`/`hide` rules reflect the assigned `app.subagent.prompt` combination (default `Alt+Down`) and are omitted when the action is disabled. The text scrolls with keys (`Up`/`Down`, `PageUp`/`PageDown`, `Ctrl+Home`/`Ctrl+End`) and the mouse wheel and starts at the beginning by default; a single prompt is not numbered; when not all lines fit the window, a scrollbar is shown on the right (track `│`, thumb `┃`), otherwise there is no scrollbar. The same prompt panel works on the main tab: in normal input mode the editor bottom rule stays plain (the assigned `app.subagent.prompt` hint, `─ expand Alt+Down ─…` by default, appears only while the agent is working, and `Alt+Down` or clicking the lower rule is a hidden easter egg); expanded, it replaces the editor with `─ prompt ─…` / prompt history / `─ hide Alt+Down ─…` (the assigned combination hint on the `hide` rule is always shown) keeping the draft; it lists all user prompts sent to the model in the current session in chronological order (including those restored from the session file), marked with `> ` and numbered `--- N ---` when there is more than one prompt; scrolling (`Up`/`Down`, `PageUp`/`PageDown`, `Ctrl+Home`/`Ctrl+End`, mouse wheel) goes from the start of the chat through the whole history (the `│`/`┃` scrollbar on the right appears only when not all prompts fit the window), toggled with `Alt+Down` or by clicking the lower rule, and the state resets on `/new`, `/resume`, `/import`, `/fork`, `/tree`. Finished subagent tabs can be closed with `Alt+W`
-(`app.subagent.close`): on a subagent tab it closes that tab and returns to
-main, on main it closes all finished tabs; a running subagent tab is not
-closed. The full observation footer shows the `Alt+W:close` hint; clicking
+(`app.subagent.close`, rebindable): on a subagent tab it closes that tab and
+returns to main, on main it closes every open finished tab in one press
+(running tabs stay); a running subagent tab is not closed. The full observation footer shows the `Alt+W:close` hint; clicking
 that hint with the left mouse button closes the tab like `Alt+W`. A closed
 tab stays as a closed history entry in the TUI memory of the current turn
 (at most 32 entries, the oldest dropped first): it is absent from the tab

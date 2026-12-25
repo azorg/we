@@ -8,7 +8,7 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
 `REQ-TUI-001..047`, `REQ-LLM-016`, `REQ-TEST-006/009`, `AC-TUI-01/02/03/04/05/06/07/08`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..099`; новые чеки добавляются по мере реализации без
+(`UI-001..100`; новые чеки добавляются по мере реализации без
 переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
@@ -290,16 +290,24 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   `─ prompt ─…` и `─ hide ─…` с текстом промпта между ними; переключение
   `Alt+Down` (`app.subagent.prompt`) или клик по нижней линии, полоса
   вкладок остаётся на месте; закрытие завершённых вкладок `Alt+W`
-  (`app.subagent.close`, `REQ-TUI-036`, running-вкладка не закрывается)
-  или кликом по подсказке `Alt+W:close` в полном футере наблюдения;
+  (`app.subagent.close`, `REQ-TUI-036`, running-вкладка не закрывается; на
+  main одним нажатием закрываются все открытые завершённые вкладки,
+  running и родители с running-вложенными остаются; переназначение/
+  отключение снимает действие с прежней комбинации умолчания) или кликом
+  по подсказке `Alt+W:close` в полном футере наблюдения;
   закрытая вкладка остаётся записью закрытой истории (≤32; вне полосы и
   бейджа `sub:`, в пикере статус `closed`, read-only по `Enter`, снятие
   `Alt+W`, сброс новым ходом), копирование промпта задания —
   `app.subagent.copyPrompt` (умолч. `Alt+C`, `REQ-TUI-043`) из вкладки
-  наблюдения/пикера; tmux `UI-090`;
+  наблюдения/пикера; tmux `UI-090`/`UI-100` (main закрывает все
+  завершённые одним `Alt+W`, running остаётся);
   клавиши `alt+]`/`alt+[`/`alt+1..9`, `Tab`/`Shift+Tab` в наблюдении,
   клики по вкладкам/бейджу; unit
-  `TestSubagentObservationTabKeyHintAndMouseClose`, tmux
+  `TestSubagentObservationTabKeyHintAndMouseClose`,
+  `TestSubagentMainCloseAllFinishedTabs`,
+  `TestSubagentMainCloseAllFinishedTabsHistoryCap`,
+  `TestSubagentMainCloseKeybindingRemapAndDisable`,
+  `TestKeyActionRespectsRemapAndDisable`, tmux
   `UI-047`/`UI-057`/`UI-058`.
 
 - **Скорость вывода (`REQ-TUI-027`, `UI-034`):** во время стриминга после

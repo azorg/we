@@ -1743,4 +1743,382 @@ func TestSubagentClosedHistoryCap(t *testing.T) {
 	}
 }
 
+// TestSubagentMainCloseAllFinishedTabs exercises the main-tab branch of
+// app.subagent.close exhaustively: one press closes every open finished tab
+// (done/error/timeout/aborted) at once, leaves running tabs and parents with
+// running descendants, keeps closed history, preserves the main draft,
+// transcript, prompt history and usage, and is a no-op when nothing finished
+// is open (REQ-TUI-036, SPEC-T §2.1.9 е).
+func TestSubagentMainCloseAllFinishedTabs(t *testing.T) {
+	s := newSubagentTestSession(t)
+	finish := func(id, role, status string) {
+		s.handleStreamEvent(core.Event{
+			Type: core.EventSubagentEnd, AgentID: id, AgentRole: role,
+			Subagent: &core.SubagentInfo{ID: id, Role: role, Model: "p/m", Depth: 1, Status: status, MaxSteps: 5},
+		})
+	}
+
+	// Main with no subagents: a no-op.
+	if s.closeActiveSubagentTab() {
+		t.Fatal("closeActiveSubagentTab reported a close with no subagents")
+	}
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if s.observing != "" || len(s.subagentOrder) != 0 || s.closedSubagentCount() != 0 {
+		t.Fatalf("main close with no subagents changed state: observing=%q order=%v closed=%d", s.observing, s.subagentOrder, s.closedSubagentCount())
+	}
+
+	// Main state that must survive the close action unchanged.
+	s.recordPrompt("first main prompt")
+	s.transcript = append(s.transcript, "main transcript line")
+	s.editBuffer = []rune("unsent draft")
+	s.cursor = len("unsent")
+	s.liveUsage = core.Usage{InputTokens: 10, OutputTokens: 20, TotalTokens: 30}
+	s.childUsage = core.Usage{InputTokens: 40, OutputTokens: 50, TotalTokens: 90}
+	transcriptBefore := append([]string(nil), s.transcript...)
+	promptHistoryBefore := append([]string(nil), s.promptHistory...)
+	liveUsageBefore := s.liveUsage
+	childUsageBefore := s.childUsage
+
+	// Close one finished tab from its observation tab first, so the main
+	// batch close has an existing closed-history entry to preserve.
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Prompt: "one"})
+	s.handleStreamEvent(core.Event{Type: core.EventTextDelta, AgentID: "s1", Delta: "s1 retained output"})
+	finish("s1", "helper", "done")
+	s.selectSubagentTab("s1")
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if s.observing != "" {
+		t.Fatalf("closing observed s1 left observing=%q", s.observing)
+	}
+	if st := s.subagentByID("s1"); st == nil || !st.closed {
+		t.Fatalf("s1 not kept as closed history: %+v", st)
+	}
+
+	// Three more finished tabs with every terminal status plus two running
+	// tabs; all finished ones must close in a single main-tab Alt+W.
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s3", Role: "worker"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s4", Role: "tester"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s5", Role: "writer"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s6", Role: "runner"})
+	finish("s2", "reviewer", "error")
+	finish("s3", "worker", "timeout")
+	finish("s4", "tester", "aborted")
+
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if s.observing != "" {
+		t.Errorf("main batch close left observing=%q", s.observing)
+	}
+	if active := s.activeSubagentIDs(); len(active) != 2 || active[0] != "s5" || active[1] != "s6" {
+		t.Errorf("active after main batch close = %v, want [s5 s6]", active)
+	}
+	for _, id := range []string{"s1", "s2", "s3", "s4"} {
+		st := s.subagentByID(id)
+		if st == nil || !st.closed {
+			t.Errorf("%s not kept as closed history after main batch close: %+v", id, st)
+		}
+	}
+	for _, id := range []string{"s5", "s6"} {
+		st := s.subagentByID(id)
+		if st == nil || st.closed {
+			t.Errorf("running %s was closed by main batch close: %+v", id, st)
+		}
+	}
+	wantOrder := []string{"s1", "s2", "s3", "s4", "s5", "s6"}
+	if strings.Join(s.subagentOrder, ",") != strings.Join(wantOrder, ",") {
+		t.Errorf("subagent order after main batch close = %v, want %v", s.subagentOrder, wantOrder)
+	}
+	if tab, _ := s.buildSubagentTabBar(200); tab != "1 main | 2 s5 writer ● | 3 s6 runner ●" {
+		t.Errorf("tab bar after main batch close = %q", tab)
+	}
+	footer := strings.Join(s.fullFooterLines(200), "\n")
+	if !strings.Contains(footer, "sub:2") || strings.Contains(footer, "sub:6") {
+		t.Errorf("main badge after batch close = %q, want active-only sub:2", footer)
+	}
+	if string(s.editBuffer) != "unsent draft" || s.cursor != len("unsent") {
+		t.Errorf("main editor draft changed: buffer=%q cursor=%d", s.editBuffer, s.cursor)
+	}
+	if strings.Join(s.transcript, "\n") != strings.Join(transcriptBefore, "\n") {
+		t.Errorf("main transcript changed by batch close: %v", s.transcript)
+	}
+	if strings.Join(s.promptHistory, "\n") != strings.Join(promptHistoryBefore, "\n") {
+		t.Errorf("main prompt history changed by batch close: %v", s.promptHistory)
+	}
+	if s.liveUsage != liveUsageBefore || s.childUsage != childUsageBefore {
+		t.Errorf("main usage changed by batch close: live=%+v child=%+v", s.liveUsage, s.childUsage)
+	}
+	if !s.subagentTabClosable("s5") && s.subagentByID("s5").closed {
+		t.Errorf("running s5 reported closed")
+	}
+
+	// The picker keeps the fixed order and shows finished entries as closed
+	// and the remaining running tabs as running.
+	s.handleKeyName(context.Background(), "alt+a", 0, nil)
+	if s.picker != "subagents" || strings.Join(s.pickerSubagentIDs, ",") != strings.Join(wantOrder, ",") {
+		t.Fatalf("picker after batch close: picker=%q ids=%v", s.picker, s.pickerSubagentIDs)
+	}
+	for i, id := range wantOrder {
+		switch {
+		case i < 4:
+			if !strings.Contains(s.pickerItems[i], id+" ") || !strings.Contains(s.pickerItems[i], " closed ") {
+				t.Errorf("picker item for closed %s = %q", id, s.pickerItems[i])
+			}
+		default:
+			if !strings.Contains(s.pickerItems[i], " running ") {
+				t.Errorf("picker item for running %s = %q", id, s.pickerItems[i])
+			}
+		}
+	}
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+
+	// Nothing finished is open now: another main Alt+W is a no-op and does
+	// not drop closed history or touch the running tabs.
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if active := s.activeSubagentIDs(); len(active) != 2 || active[0] != "s5" || active[1] != "s6" {
+		t.Errorf("no-op main close changed active tabs: %v", active)
+	}
+	if s.closedSubagentCount() != 4 || len(s.subagentOrder) != 6 {
+		t.Errorf("no-op main close changed closed history: closed=%d order=%v", s.closedSubagentCount(), s.subagentOrder)
+	}
+
+	// Finishing the remaining tabs and pressing Alt+W on main closes them
+	// too: no active tabs, hidden tab bar, collapsed task prompt panel.
+	finish("s5", "writer", "done")
+	finish("s6", "runner", "done")
+	s.subPrompt.expanded = true
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if active := s.activeSubagentIDs(); len(active) != 0 {
+		t.Errorf("active after closing remaining finished tabs = %v, want none", active)
+	}
+	if s.closedSubagentCount() != 6 {
+		t.Errorf("closed history after closing all = %d, want 6", s.closedSubagentCount())
+	}
+	if tab, _ := s.buildSubagentTabBar(200); tab != "" {
+		t.Errorf("tab bar remained with only closed history: %q", tab)
+	}
+	if s.subPrompt.expanded {
+		t.Errorf("task prompt panel remained expanded after closing all tabs")
+	}
+	if string(s.editBuffer) != "unsent draft" {
+		t.Errorf("main editor draft lost after closing all: %q", s.editBuffer)
+	}
+	if strings.Join(s.transcript, "\n") != strings.Join(transcriptBefore, "\n") {
+		t.Errorf("main transcript changed after closing all: %v", s.transcript)
+	}
+
+	// A final main Alt+W with only closed history is a no-op (history stays).
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if s.closedSubagentCount() != 6 || len(s.subagentOrder) != 6 {
+		t.Errorf("main Alt+W dropped closed history: closed=%d order=%v", s.closedSubagentCount(), s.subagentOrder)
+	}
+
+	// Nested tabs: a finished leaf closes, while its finished parent with a
+	// running child stays; once the child finishes, both close together.
+	startSubagent(t, s, core.SubagentInfo{ID: "s7", Role: "helper"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s7.1", Role: "reviewer"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s7.2", Role: "tester"})
+	finish("s7", "helper", "done")
+	finish("s7.2", "tester", "done")
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if active := s.activeSubagentIDs(); len(active) != 2 || active[0] != "s7" || active[1] != "s7.1" {
+		t.Errorf("active after nested main close = %v, want [s7 s7.1]", active)
+	}
+	if st := s.subagentByID("s7"); st == nil || st.closed {
+		t.Errorf("finished parent with running child was closed: %+v", st)
+	}
+	if st := s.subagentByID("s7.2"); st == nil || !st.closed {
+		t.Errorf("finished nested leaf s7.2 was not closed: %+v", st)
+	}
+	finish("s7.1", "reviewer", "done")
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if active := s.activeSubagentIDs(); len(active) != 0 {
+		t.Errorf("active after nested child finished and main close = %v, want none", active)
+	}
+	for _, id := range []string{"s7", "s7.1"} {
+		if st := s.subagentByID(id); st == nil || !st.closed {
+			t.Errorf("nested finished %s was not closed: %+v", id, st)
+		}
+	}
+}
+
+// TestSubagentMainCloseAllFinishedTabsHistoryCap checks that closing more
+// finished tabs in one main-tab action enforces the closed-history cap (32)
+// by dropping the oldest closed entries first (REQ-TUI-036).
+func TestSubagentMainCloseAllFinishedTabsHistoryCap(t *testing.T) {
+	s := newSubagentTestSession(t)
+	total := maxClosedSubagentHistory + 8
+	for i := 1; i <= total; i++ {
+		id := fmt.Sprintf("s%d", i)
+		startSubagent(t, s, core.SubagentInfo{ID: id, Role: "helper"})
+		finishSubagentForTest(s, id, "helper", "done")
+	}
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if active := s.activeSubagentIDs(); len(active) != 0 {
+		t.Errorf("active after batch close cap = %v, want none", active)
+	}
+	if got := s.closedSubagentCount(); got != maxClosedSubagentHistory {
+		t.Errorf("closed history after batch close = %d, want %d", got, maxClosedSubagentHistory)
+	}
+	// The oldest 8 closed entries must be dropped; the newest 32 survive in
+	// their original order.
+	for i := 1; i <= total-maxClosedSubagentHistory; i++ {
+		if st := s.subagentByID(fmt.Sprintf("s%d", i)); st != nil {
+			t.Errorf("oldest closed entry s%d not dropped: %+v", i, st)
+		}
+	}
+	want := make([]string, 0, maxClosedSubagentHistory)
+	for i := total - maxClosedSubagentHistory + 1; i <= total; i++ {
+		id := fmt.Sprintf("s%d", i)
+		want = append(want, id)
+		st := s.subagentByID(id)
+		if st == nil || !st.closed {
+			t.Errorf("newest closed entry %s missing/not closed: %+v", id, st)
+		}
+	}
+	if strings.Join(s.subagentOrder, ",") != strings.Join(want, ",") {
+		t.Errorf("order after batch close cap = %v, want %v", s.subagentOrder, want)
+	}
+}
+
+// TestSubagentMainCloseKeybindingRemapAndDisable pins that app.subagent.close
+// follows the configured keybinding: the default Alt+W stops acting after a
+// remap, a remapped combination closes all finished tabs on main, an empty
+// binding list disables the action entirely, and an expanded main prompt
+// panel does not block the action (REQ-TUI-002, REQ-TUI-036).
+func TestSubagentMainCloseKeybindingRemapAndDisable(t *testing.T) {
+	s := newSubagentTestSession(t)
+	finish := func(id, role string) {
+		finishSubagentForTest(s, id, role, "done")
+	}
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer"})
+	finish("s1", "helper")
+	finish("s2", "reviewer")
+
+	// Remap to Alt+Q: Alt+W must no longer close; Alt+Q closes all finished
+	// tabs on main even while the main prompt panel is expanded.
+	s.bindings.Bindings["app.subagent.close"] = []string{"alt+q"}
+	if got := s.keyAction("alt+w"); got != "" {
+		t.Fatalf("remapped action still bound to old Alt+W: %q", got)
+	}
+	if got := s.keyAction("alt+q"); got != "app.subagent.close" {
+		t.Fatalf("remapped Alt+Q action = %q, want app.subagent.close", got)
+	}
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if active := s.activeSubagentIDs(); len(active) != 2 {
+		t.Fatalf("old Alt+W still closed tabs after remap: active=%v", active)
+	}
+	s.mainPrompt.expanded = true
+	s.handleKeyName(context.Background(), "alt+q", 0, nil)
+	if active := s.activeSubagentIDs(); len(active) != 0 {
+		t.Errorf("remapped Alt+Q did not close all finished tabs: active=%v", active)
+	}
+	if !s.mainPrompt.expanded {
+		t.Errorf("closing finished tabs collapsed the expanded main prompt panel")
+	}
+	s.mainPrompt.expanded = false
+
+	// Disable the action: neither the old default nor the remapped key acts.
+	startSubagent(t, s, core.SubagentInfo{ID: "s3", Role: "worker"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s4", Role: "tester"})
+	finish("s3", "worker")
+	finish("s4", "tester")
+	s.bindings.Bindings["app.subagent.close"] = []string{}
+	for _, key := range []string{"alt+w", "alt+q"} {
+		if got := s.keyAction(key); got != "" {
+			t.Errorf("disabled action still bound to %s: %q", key, got)
+		}
+		s.handleKeyName(context.Background(), key, 0, nil)
+		if active := s.activeSubagentIDs(); len(active) != 2 {
+			t.Errorf("disabled action key %s closed tabs: active=%v", key, active)
+		}
+	}
+}
+
+// TestSubagentTabSelectionHelpers covers tab navigation, stale observation
+// cleanup and search/picker interactions around closing subagent tabs
+// (REQ-TUI-030..032, REQ-TUI-036).
+func TestSubagentTabSelectionHelpers(t *testing.T) {
+	if got := subagentStatus(&subagentState{}); got != "running" {
+		t.Errorf("empty subagent status = %q, want running", got)
+	}
+	if got := subagentRole(&subagentState{}); got != "-" {
+		t.Errorf("empty subagent role = %q, want -", got)
+	}
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Prompt: "first"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer", Prompt: "second"})
+
+	// Invalid direct selection is ignored; number selection covers main,
+	// both tabs and out-of-range numbers.
+	s.selectSubagentTab("missing")
+	if s.observing != "" {
+		t.Errorf("invalid tab selection set observing=%q", s.observing)
+	}
+	s.selectSubagentTabNumber(1)
+	if s.observing != "" {
+		t.Errorf("Alt+1/tab1 observing=%q, want main", s.observing)
+	}
+	s.selectSubagentTabNumber(2)
+	if s.observing != "s1" {
+		t.Errorf("tab2 observing=%q, want s1", s.observing)
+	}
+	s.selectSubagentTabNumber(3)
+	if s.observing != "s2" {
+		t.Errorf("tab3 observing=%q, want s2", s.observing)
+	}
+	s.selectSubagentTabNumber(9)
+	if s.observing != "s2" {
+		t.Errorf("out-of-range tab9 changed observing=%q", s.observing)
+	}
+	s.selectSubagentTabNumber(0)
+	if s.observing != "" {
+		t.Errorf("tab0 observing=%q, want main", s.observing)
+	}
+
+	// Tab cycling includes main and wraps in both directions.
+	s.cycleSubagentTab(-1)
+	if s.observing != "s2" {
+		t.Errorf("cycle -1 from main observing=%q, want s2", s.observing)
+	}
+	s.cycleSubagentTab(1)
+	if s.observing != "" {
+		t.Errorf("cycle +1 from s2 observing=%q, want main", s.observing)
+	}
+
+	// Selecting a tab closes an open subagent picker.
+	s.openSubagentPicker()
+	s.selectSubagentTab("s1")
+	if s.observing != "s1" || s.picker != "" || len(s.pickerItems) != 0 {
+		t.Errorf("select tab with picker open: observing=%q picker=%q items=%v", s.observing, s.picker, s.pickerItems)
+	}
+
+	// A stale observation id is cleared; a valid one stays.
+	s.observing = "ghost"
+	if s.openSubagentObservation() {
+		t.Errorf("stale observation reported open")
+	}
+	if s.observing != "" {
+		t.Errorf("stale observation left observing=%q", s.observing)
+	}
+	s.selectSubagentTab("s1")
+	if !s.openSubagentObservation() {
+		t.Errorf("valid observation not detected")
+	}
+
+	// Closing an observed tab while the transcript search overlay is open
+	// resets search state and returns to main.
+	s.searchOpen = true
+	s.searchQuery = "output"
+	s.searchIdx = 3
+	finishSubagentForTest(s, "s1", "helper", "done")
+	s.selectSubagentTab("s1") // selection refreshes matches while search is open
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if s.observing != "" {
+		t.Errorf("closing searched observed tab left observing=%q", s.observing)
+	}
+	if s.searchIdx != 0 || len(s.searchMatches) != 0 {
+		t.Errorf("closing searched observed tab left search state idx=%d matches=%v", s.searchIdx, s.searchMatches)
+	}
+}
+
 // EOF: "subagent_test.go"

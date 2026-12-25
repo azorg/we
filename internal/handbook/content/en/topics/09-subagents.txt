@@ -30,9 +30,9 @@ providers (cloud and local models).
   `Alt+A`, or a click on the `sub:` badge in the footer).
 - The observation tab is read-only: metrics, status, steps, time, task prompt
   and output; typing into a subagent is impossible.
-- `Tab`/`Shift+Tab` switch tabs; `Alt+W` closes a finished tab (the record
-  stays in closed history); `app.subagent.copyPrompt` (default `Alt+C`) copies
-  the task prompt.
+- `Tab`/`Shift+Tab` switch tabs; `Alt+W` closes a finished tab, and on main
+  closes every open finished tab (the record stays in closed history);
+  `app.subagent.copyPrompt` (default `Alt+C`) copies the task prompt.
 - The main footer shows `sub:<running>/<total>`; subagent usage is folded into
   session usage.
 
