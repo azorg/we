@@ -1,1 +1,1 @@
-DONE stream-usage 2026-12-24T20:41:37Z BUG 0130 streaming usage fixed: stream_options.include_usage in OpenAI streaming request
+DONE assistant 2026-12-25T00:43:36Z BUG 0131 fixed: redaction scan cache + parallel template scan + single PolicyMask pass
