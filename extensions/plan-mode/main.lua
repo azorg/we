@@ -41,8 +41,7 @@ local WIDGET_STEPS = 4
 ---@type integer
 local WIDGET_LINE_CHARS = 80
 
----Widget position passed to we.ui.setWidget (above the editor, so the todo
----widget below the editor remains intact).
+---First widget slot, independent from the todo widget in the second slot.
 ---@type string
 local WIDGET_POSITION = "above"
 

@@ -2,7 +2,7 @@
 
 -- Session todo list extension: the model calls todo_write with the complete
 -- list, the user manages it with /todo, and the TUI shows a compact widget
--- below the editor. Items are stored per session in we.storage.
+-- above the editor. Items are stored per session in we.storage.
 -- Permissions: storage true.
 
 ---Default storage namespace when the host reports no session id.
@@ -25,7 +25,7 @@ local WIDGET_ITEMS = 4
 ---@type integer
 local WIDGET_LINE_CHARS = 80
 
----Widget position passed to we.ui.setWidget.
+---Second widget slot, displayed above the editor without replacing plan mode.
 ---@type string
 local WIDGET_POSITION = "below"
 
@@ -251,7 +251,7 @@ local function widget_text(items)
   return table.concat(lines, "\n")
 end
 
----Update the TUI widget below the editor; UI-less runs skip it silently.
+---Update the TUI widget above the editor; UI-less runs skip it silently.
 ---@param items TodoItem[] List to display.
 local function update_widget(items)
   if type(we.ui) ~= "table" or type(we.ui.setWidget) ~= "function" then

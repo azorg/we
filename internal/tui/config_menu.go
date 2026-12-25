@@ -628,6 +628,10 @@ func configMenuClip(line string, cols int) string {
 }
 
 func (s *session) configMenuPanelLines(view menu.View, cols, rows int) []string {
+	return s.configMenuPanel(view, cols, rows, nil)
+}
+
+func (s *session) configMenuPanel(view menu.View, cols, rows int, input *string) []string {
 	if cols > 0 && cols < minPopupWidth {
 		cols = minPopupWidth
 	}
@@ -658,19 +662,26 @@ func (s *session) configMenuPanelLines(view menu.View, cols, rows int) []string 
 	} else if view.Message != "" {
 		lines = append(lines, configMenuClip("  "+view.Message, cols))
 	}
-	if s.cfgMenu != nil && !view.Editing && len(s.cfgMenu.input) > 0 {
-		lines = append(lines, configMenuClip("  filter: "+string(s.cfgMenu.input), cols))
+	field := "  filter: "
+	hasFilter := s.cfgMenu != nil && len(s.cfgMenu.input) > 0
+	if hasFilter {
+		field += string(s.cfgMenu.input)
 	}
 	if view.Editing {
 		if view.Sensitive || view.ValueKind == menu.ValueSecret {
-			lines = append(lines, "  value> "+configMaskedSecret()+" [hidden]")
+			field = "  value> " + configMaskedSecret() + " [hidden]"
 		} else {
-			input := view.Input
+			value := view.Input
 			if s.cfgMenu != nil {
-				input = string(s.cfgMenu.input)
+				value = string(s.cfgMenu.input)
 			}
-			lines = append(lines, configMenuClip("  value> "+input, cols))
+			field = "  value> " + value
 		}
+	}
+	if input != nil {
+		*input = configMenuClip(field, cols)
+	} else if view.Editing || hasFilter {
+		lines = append(lines, configMenuClip(field, cols))
 	}
 	maxItems := rows / maxPopupHeightDivisor
 	if maxItems < minPopupHeight {

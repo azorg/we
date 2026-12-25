@@ -2325,13 +2325,15 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	// Overlays replace the editor display without mutating the edit buffer.
 	displayCursor := -1
+	var menuLines []string
+	var menuInput string
 	if s.cfgMenu != nil {
-		lines := s.configMenuPanelLines(s.configMenuView(), cols, rows)
-		input = []rune(strings.Join(lines, "\n"))
+		menuLines = s.configMenuPanel(s.configMenuView(), editorWrapWidthFor(cols), rows, &menuInput)
+		input = []rune(menuInput)
 		displayCursor = len(input)
 	} else if s.modelMenu != nil {
-		lines := s.modelMenuPanelLines(s.modelMenuView(), cols, rows)
-		input = []rune(strings.Join(lines, "\n"))
+		menuLines = s.modelMenuPanel(s.modelMenuView(), editorWrapWidthFor(cols), rows, &menuInput)
+		input = []rune(menuInput)
 		displayCursor = len(input)
 	} else if s.picker != "" {
 		lines := s.pickerPanelLines(cols, rows)
@@ -2386,6 +2388,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		input = []rune(strings.Join(lines, "\n"))
 		displayCursor = len([]rune(lines[len(lines)-1]))
 	}
+	if menuOverlay || s.searchOpen || uiSnap.dialog != nil {
+		menuLines = nil
+	}
 	prefix := ""
 	if (s.trustPrompt || s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && s.pendingRedaction == nil && !s.searchOpen && uiSnap.dialog == nil {
 		prefix = s.inputPromptPrefix()
@@ -2407,7 +2412,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		cur = len(inputRunes)
 	}
 	if s.regularMode {
-		s.renderRegularRawAt(out, inputRunes, cur, cols, rows, uiSnap)
+		s.renderRegularRawAt(out, inputRunes, cur, cols, rows, uiSnap, menuLines)
 		return
 	}
 
@@ -2422,7 +2427,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// mainPanel shows the session prompt history in the editor area on the
 	// main tab (REQ-TUI-042).
 	mainPanel := !observing && !pager && s.mainPrompt.expanded && !editorOverlay
-	// Completion popup (pi-style live suggestions below the editor box).
+	// Do not show live suggestions when another panel owns the input.
 	compItems := s.syncCompletions()
 	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing || pager || mainPanel {
 		compItems = nil
@@ -2515,15 +2520,6 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	footerHeight := len(footerLines)
 
-	compLines := s.completionDisplayLines(compItems, cols)
-	maxComp := rows - (2 + 1 + footerHeight + tabHeight + len(compLines))
-	if maxComp < 0 {
-		maxComp = 0
-	}
-	if len(compLines) > maxComp {
-		compLines = compLines[:maxComp]
-	}
-
 	// Editor visual lines (soft-wrap, correct visual cursor position).
 	// The unified prompt panel occupies the editor area: on the observation
 	// tab it replaces the hidden editor (REQ-TUI-035), on the main tab it
@@ -2589,15 +2585,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	var editorLines []string
 	if !editorHidden {
 		editorLines, cursorRow, cursorCol = wrapEditorInput(inputRunes, cur, editorWrapWidthFor(cols))
-		rulesHeight := 2
-		if s.regularMode {
-			rulesHeight = 0
-		}
-		baseFixed := rulesHeight + len(compLines) + footerHeight + tabHeight + 1 // rules + completion + footer + transcript min
-		maxEditor := rows - baseFixed
-		if maxEditor < 1 {
-			maxEditor = 1
-		}
+		// Reserve the editor before auxiliary panels, including both rules
+		// and one transcript row.
+		maxEditor := max(1, rows-2-footerHeight-tabHeight-1)
 		editorHeight = len(editorLines)
 		if editorHeight > maxEditor {
 			editorHeight = maxEditor
@@ -2619,30 +2609,21 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if observing {
 		pendingLines = nil
 	}
-	pendingHeight := len(pendingLines)
-	widgetHeight := 0
-	widgetAboveHeight := 0
-	showWidgets := !editorHidden
-	if showWidgets {
-		if uiSnap.widgetAbove != "" {
-			widgetAboveHeight = len(strings.Split(uiSnap.widgetAbove, "\n"))
-			widgetHeight += widgetAboveHeight
-		}
-		if uiSnap.widgetBelow != "" {
-			widgetHeight += len(strings.Split(uiSnap.widgetBelow, "\n"))
-		}
-	}
-	editorBlock := 0
+	editorBlock := len(promptBlock)
+	var widgetLines, panelLines []string
 	if !editorHidden {
-		if s.regularMode {
-			editorBlock = editorHeight
-		} else {
-			editorBlock = 2 + editorHeight
+		editorBlock = 2 + editorHeight
+		panelLines = menuLines
+		if panelLines == nil {
+			panelLines = s.completionDisplayLines(compItems, cols)
 		}
-	} else if len(promptBlock) > 0 {
-		editorBlock = len(promptBlock)
+		available := max(0, rows-editorBlock-footerHeight-tabHeight-1)
+		pendingLines = pendingLines[:min(len(pendingLines), available)]
+		available -= len(pendingLines)
+		panelLines = panelLines[:min(len(panelLines), available)]
+		widgetLines = editorWidgetLines(uiSnap, available-len(panelLines))
 	}
-	visible := rows - (editorBlock + len(compLines) + footerHeight + widgetHeight + pendingHeight + tabHeight)
+	visible := rows - (editorBlock + len(panelLines) + footerHeight + len(widgetLines) + len(pendingLines) + tabHeight)
 	if visible < 1 {
 		visible = 1
 	}
@@ -2912,8 +2893,12 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	s.collectVisibleLinks(outRows, lineViews, visible, uiSnap.overlays)
 	outRows = append(outRows, pendingLines...)
-	if showWidgets && uiSnap.widgetAbove != "" {
-		outRows = append(outRows, strings.Split(uiSnap.widgetAbove, "\n")...)
+	outRows = append(outRows, widgetLines...)
+	for _, line := range panelLines {
+		if menuLines == nil {
+			line = s.paintCompletionLine(line)
+		}
+		outRows = append(outRows, line)
 	}
 	if len(promptBlock) > 0 {
 		for i, pl := range promptBlock {
@@ -2949,6 +2934,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		s.tabHits = hits
 	}
+	editorTop := 0
 	if !editorHidden {
 		modeLabel, modeColor := s.inputModeIndicator()
 		ruleColor := s.ruleCode()
@@ -2972,9 +2958,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		if modeColor != "" && !menuOverlay {
 			editorColor = modeColor
 		}
-		if !s.regularMode {
-			outRows = append(outRows, paintRuleRow(Paint(topRule, ruleColor, s.colors)))
-		}
+		outRows = append(outRows, paintRuleRow(Paint(topRule, ruleColor, s.colors)))
+		editorTop = len(outRows) + 1
 		for i := 0; i < editorHeight; i++ {
 			idx := editorWinStart + i
 			text := ""
@@ -3019,25 +3004,6 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				s.mainPrompt.ruleRow = len(outRows)
 			}
 		}
-	}
-	if showWidgets && uiSnap.widgetBelow != "" {
-		outRows = append(outRows, strings.Split(uiSnap.widgetBelow, "\n")...)
-	}
-	for i, cl := range compLines {
-		if markdown.VisibleWidth(cl) > cols {
-			cl = markdown.Truncate(cl, cols)
-		}
-		selected := i == 0 && strings.HasPrefix(cl, "→")
-		if i < len(compLines) {
-			// Selected item may wrap; approximate style by arrow prefix.
-			selected = strings.HasPrefix(cl, "→")
-		}
-		if selected {
-			cl = Paint(cl, s.theme.Prompt, s.colors)
-		} else {
-			cl = Paint(cl, s.theme.Muted, s.colors)
-		}
-		outRows = append(outRows, cl)
 	}
 	footerStartRow := len(outRows) + 1
 	if observing && sepOffset >= 0 {
@@ -3208,12 +3174,6 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.lastFrame = append([]string(nil), outRows...)
 	s.lastFrameCols = cols
 	s.lastFrameRows = rows
-	// The editor sits below the visible transcript, the pending queue zone,
-	// extension widgetAbove lines, the subagent tab bar and the top rule.
-	editorTop := visible + pendingHeight + widgetAboveHeight + tabHeight + 2
-	if s.regularMode {
-		editorTop = visible + pendingHeight + widgetAboveHeight + tabHeight + 1
-	}
 	cursorRowAbs := editorTop + (cursorRow - editorWinStart)
 	if editorHidden {
 		cursorRowAbs = rows

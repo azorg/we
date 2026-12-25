@@ -646,6 +646,87 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         save_artifact("UI-005", "we")
         return "@file/@root/@dir completion: cycle no space, (i/N), menu stays open"
 
+    # UI-102: changing candidate count must not move the fullscreen editor.
+    def ui102():
+        start_we()
+        anchor = tmux.cursor("we")[1]
+
+        def state(text, candidate=None, absent=None, x=None):
+            lines = tmux.wait_until(
+                "we", lambda ls: any(l.strip() == text for l in ls)
+                and (candidate is None or any(candidate in l for l in ls))
+                and (absent is None or not any(absent in l for l in ls)),
+                4, f"UI-102 {text} / {candidate}",
+            )
+            row = next(i for i, line in enumerate(lines) if line.strip() == text)
+            cursor = tmux.cursor("we")
+            check(row == anchor and cursor[1] == anchor,
+                  f"UI-102 input {text!r}: row={row}, cursor={cursor}, baseline={anchor}")
+            if x is not None:
+                check(cursor[0] == x, f"UI-102 input {text!r}: cursor={cursor}, expected x={x}")
+            if candidate is not None:
+                check(any(candidate in l for l in lines[:row]), f"UI-102 {candidate!r} not above input")
+
+        tmux.send("we", text="@")
+        state("@", "(1/4)", x=1)
+        save_artifact("UI-102-files-many", "we")
+        tmux.send("we", text="al")
+        state("@al", "(1/1)", absent="@beta.md", x=3)
+        save_artifact("UI-102-files-one", "we")
+        tmux.send("we", text="zzz")
+        state("@alzzz", absent="(1/1)", x=6)
+        save_artifact("UI-102-files-none", "we")
+        for _ in range(3):
+            tmux.send("we", key="BSpace")
+        state("@al", "(1/1)", x=3)
+        tmux.send("we", key="Escape")
+        state("@al", absent="(1/1)", x=3)
+        clear_editor()
+
+        tmux.send("we", text="/model")
+        tmux.send("we", key="Enter")
+        state("filter:", "model>")
+        tmux.send("we", text="zzz")
+        state("filter: zzz", "model>", absent="1) local/m")
+        save_artifact("UI-102-model", "we")
+        tmux.send("we", key="Escape")
+        tmux.wait_gone("we", "filter: zzz")
+        check(tmux.cursor("we")[1] == anchor, "UI-102 editor moved after closing model picker")
+
+        tmux.send("we", text="/config")
+        tmux.send("we", key="Enter")
+        state("filter:", "[config]")
+        tmux.send("we", text="zzzz")
+        state("filter: zzzz", "[config]", absent="1) theme")
+        save_artifact("UI-102-config", "we")
+        tmux.send("we", key="Escape")
+        tmux.wait_gone("we", "filter: zzzz")
+        check(tmux.cursor("we")[1] == anchor, "UI-102 editor moved after closing config picker")
+
+        name = "we-panels-regular"
+        command = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent)} "
+            f"TERM=xterm-256color LANG=C.UTF-8 {shlex.quote(bin_path)} tui --tui-mode regular"
+        )
+        tmux.new_session(name, command, ws, 80, 24)
+        try:
+            tmux.wait_text(name, "regular mode (native scrollback)")
+            tmux.send(name, text="@al")
+            lines = tmux.wait_until(name, lambda ls: any("(1/1)" in line for line in ls), 4, "regular completion")
+            row = next(i for i, line in enumerate(lines) if line.strip() == "@al")
+            check(any("@alpha.txt" in line for line in lines[:row]), "UI-102 regular completion not above input")
+            check(tmux.cursor(name) == (3, row), "UI-102 regular cursor not on input")
+            tmux.send(name, key="Escape")
+            tmux.wait_gone(name, "(1/1)")
+            history = "\n".join(tmux.capture_scrollback(name))
+            check(history.count("regular mode (native scrollback)") == 1, "UI-102 regular history duplicated or erased")
+            save_artifact("UI-102-regular", name)
+        finally:
+            tmux.kill_session(name)
+        return "@ candidates 4→1→0→1→closed and model filtering keep fullscreen cursor row; regular list above input"
+
+    record("UI-102", ui102)
+
     # UI-006 interactivity
     def ui006():
         start_we()

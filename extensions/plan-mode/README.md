@@ -189,8 +189,7 @@ Maximum characters per widget line.
 
 ### `local WIDGET_POSITION`
 
-Widget position passed to we.ui.setWidget (above the editor, so the todo
-widget below the editor remains intact).
+First widget slot, independent from the todo widget in the second slot.
 
 - `@type string`
 

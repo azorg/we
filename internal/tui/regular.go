@@ -141,7 +141,7 @@ func (s *session) regularNewHistory(cols int) []string {
 
 // renderRegularRawAt redraws only the bottom input/status block and appends
 // newly committed transcript rows to the native terminal scrollback.
-func (s *session) renderRegularRawAt(out *os.File, inputRunes []rune, cur, cols, rows int, uiSnap uiSnapshot) {
+func (s *session) renderRegularRawAt(out *os.File, inputRunes []rune, cur, cols, rows int, uiSnap uiSnapshot, panelLines []string) {
 	s.viewCols = cols
 	s.scrollbarShown = false
 	if cols < 1 {
@@ -201,26 +201,6 @@ func (s *session) renderRegularRawAt(out *os.File, inputRunes []rune, cur, cols,
 	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || s.observationSubagent() != nil {
 		compItems = nil
 	}
-	compLines := s.completionDisplayLines(compItems, cols)
-	maxComp := rows - len(bottom) - 1
-	if maxComp < 0 {
-		maxComp = 0
-	}
-	if len(compLines) > maxComp {
-		compLines = compLines[:maxComp]
-	}
-	for _, cl := range compLines {
-		if s.colors {
-			cl = Paint(cl, s.theme.Muted, true)
-		}
-		bottom = append(bottom, cl)
-	}
-	for _, pl := range s.pendingZoneLines() {
-		if markdown.VisibleWidth(pl) > cols {
-			pl = markdown.Truncate(pl, cols)
-		}
-		bottom = append(bottom, pl)
-	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
 	var footerLines []string
 	if fullLayout {
@@ -237,6 +217,30 @@ func (s *session) renderRegularRawAt(out *os.File, inputRunes []rune, cur, cols,
 	if s.busy && (uiSnap.workingMessage != "" || uiSnap.workingIndicator != "") {
 		footerLines = append(footerLines, " "+strings.TrimSpace(uiSnap.workingIndicator+" "+uiSnap.workingMessage))
 	}
+	// Keep space for the editor and footer before adding any auxiliary rows.
+	available := max(0, rows-len(bottom)-len(footerLines))
+	pending := s.pendingZoneLines()
+	pending = pending[:min(len(pending), available)]
+	available -= len(pending)
+	if panelLines == nil {
+		panelLines = s.completionDisplayLines(compItems, cols)
+		panelLines = panelLines[:min(len(panelLines), available)]
+		for i, line := range panelLines {
+			panelLines[i] = s.paintCompletionLine(line)
+		}
+	} else {
+		panelLines = panelLines[:min(len(panelLines), available)]
+	}
+	above := append(pending, editorWidgetLines(uiSnap, available-len(panelLines))...)
+	above = append(above, panelLines...)
+	for i, line := range above {
+		if markdown.VisibleWidth(line) > cols {
+			above[i] = markdown.Truncate(line, cols)
+		}
+	}
+	editorTop := len(above) + 1
+	editorIndex += len(above)
+	bottom = append(above, bottom...)
 	for _, fl := range footerLines {
 		if markdown.VisibleWidth(fl) > cols {
 			fl = markdown.Truncate(fl, cols)
@@ -296,7 +300,7 @@ func (s *session) renderRegularRawAt(out *os.File, inputRunes []rune, cur, cols,
 	s.regularEditorIndex = editorIndex
 	s.editorRow = len(bottom)
 	s.editorCol = cursorCol + 1
-	s.editorTop = editorIndex + 1
+	s.editorTop = editorTop
 }
 
 var _ = config.DefaultOutputLevel
