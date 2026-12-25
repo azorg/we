@@ -49,12 +49,12 @@ func (a *Agent) prepareOutboundRequest(ctx context.Context, req llm.Request) (ll
 	if policy == redact.PolicySend {
 		return finalizeAsIsRequest(re, prepared), nil
 	}
+	if policy == redact.PolicyMask {
+		return finalizeAsIsRequest(re, maskRequestCandidates(re, prepared, nil)), nil
+	}
 	candidates := scanRequestCandidates(re, prepared)
 	if len(candidates) == 0 {
 		return finalizeAsIsRequest(re, prepared), nil
-	}
-	if policy == redact.PolicyMask {
-		return finalizeAsIsRequest(re, maskRequestCandidates(re, prepared, nil)), nil
 	}
 	// Policy ask: skip candidates already decided in this session.
 	unique := map[string]redact.Candidate{}

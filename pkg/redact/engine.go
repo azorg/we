@@ -58,6 +58,9 @@ type Engine struct {
 	compiled       *detect.Compiled
 	dicts          *dict.Set
 	ruleCache      map[string]*transform.Compiled
+	scanCache      map[string][]detect.Match
+	scanCacheOrder []string
+	scanCacheBytes int
 	loadErr        error
 }
 
@@ -170,6 +173,7 @@ func (e *Engine) buildLibraryLocked(opts Options) error {
 	}
 	e.lib = lib
 	e.compiled = compiled
+	e.clearScanCacheLocked()
 	return nil
 }
 
@@ -208,6 +212,7 @@ func (e *Engine) LoadLibrary(extra detect.Library) error {
 	}
 	e.lib = merged
 	e.compiled = compiled
+	e.clearScanCacheLocked()
 	return nil
 }
 
@@ -286,6 +291,7 @@ func (e *Engine) setOptionsLocked(opts Options) {
 			e.entities[strings.ToUpper(ent)] = true
 		}
 	}
+	e.clearScanCacheLocked()
 }
 
 func resolveMarkers(m *Markers) markerSettings {

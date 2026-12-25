@@ -175,7 +175,8 @@ func Compile(lib Library, dicts *dict.Set) (*Compiled, error)
 
 func (c *Compiled) Scan(text string, opts ScanOptions) []Match
     Scan finds all template matches in text. Matches are returned in document
-    order with longer spans first at the same start offset.
+    order with longer spans first at the same start offset. Large inputs scan
+    templates in parallel; the result is identical to sequential scanning.
 
 func (c *Compiled) Templates() []string
     Templates returns the IDs of compiled templates in library order.

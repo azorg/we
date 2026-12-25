@@ -26,6 +26,9 @@ const (
 	MaxYAMLLines = 200000
 	// MaxYAMLValueLen bounds a YAML scalar in bytes.
 	MaxYAMLValueLen = 1 << 20
+	// parallelScanMinBytes is the input size from which Scan distributes
+	// templates across workers.
+	parallelScanMinBytes = 64 << 10
 
 	// TLD lengths used by domain validation.
 	domainTLDMinLen = 2

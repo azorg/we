@@ -5,8 +5,10 @@ package detect
 import (
 	"errors"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/azorg/we/pkg/redact/dict"
 	"github.com/azorg/we/pkg/redact/transform"
@@ -220,52 +222,114 @@ func resolveGroups(re *regexp.Regexp, t Template) ([]int, error) {
 }
 
 // Scan finds all template matches in text. Matches are returned in document
-// order with longer spans first at the same start offset.
+// order with longer spans first at the same start offset. Large inputs scan
+// templates in parallel; the result is identical to sequential scanning.
 func (c *Compiled) Scan(text string, opts ScanOptions) []Match {
 	if c == nil || text == "" {
 		return nil
 	}
-	var out []Match
+	indices := make([]int, 0, len(c.templates))
 	for i := range c.templates {
-		ct := &c.templates[i]
-		if len(opts.Kinds) > 0 && !opts.Kinds[ct.tpl.Kind] {
+		if len(opts.Kinds) > 0 && !opts.Kinds[c.templates[i].tpl.Kind] {
 			continue
 		}
-		locs := ct.re.FindAllStringSubmatchIndex(text, -1)
-		if len(locs) == 0 {
-			continue
-		}
-		for _, loc := range locs {
-			fullStart, fullEnd := loc[0], loc[1]
-			for _, g := range ct.groups {
-				pair := 2 * g
-				if pair+1 >= len(loc) {
-					continue
-				}
-				start, end := loc[pair], loc[pair+1]
-				if start < 0 || end < 0 || start >= end || end > len(text) {
-					continue
-				}
-				if ct.wordBoundary && !wordBoundaryOK(text, start, end) {
-					continue
-				}
-				if !ct.matchAllowed(text, fullStart, fullEnd, start, end) {
-					continue
-				}
-				out = append(out, Match{
-					TemplateID: ct.tpl.ID,
-					Kind:       ct.tpl.Kind,
-					Start:      start,
-					End:        end,
-					Value:      text[start:end],
-					Rule:       ct.rule,
-					Priority:   ct.tpl.Priority,
-					FullStart:  fullStart,
-					FullEnd:    fullEnd,
-				})
-			}
+		indices = append(indices, i)
+	}
+	if len(indices) == 0 {
+		return nil
+	}
+	var out []Match
+	if len(text) >= parallelScanMinBytes && len(indices) > 1 && runtime.GOMAXPROCS(0) > 1 {
+		out = c.scanParallel(indices, text)
+	} else {
+		for _, i := range indices {
+			out = c.templates[i].scan(text, out)
 		}
 	}
+	sortMatches(out)
+	return out
+}
+
+// scanParallel distributes template scans across workers for large inputs.
+func (c *Compiled) scanParallel(indices []int, text string) []Match {
+	workers := runtime.GOMAXPROCS(0)
+	if workers > len(indices) {
+		workers = len(indices)
+	}
+	if workers < 1 {
+		workers = 1
+	}
+	jobs := make(chan int, len(indices))
+	for _, i := range indices {
+		jobs <- i
+	}
+	close(jobs)
+	parts := make([][]Match, workers)
+	var wg sync.WaitGroup
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func(w int) {
+			defer wg.Done()
+			var local []Match
+			for i := range jobs {
+				local = c.templates[i].scan(text, local)
+			}
+			parts[w] = local
+		}(w)
+	}
+	wg.Wait()
+	total := 0
+	for _, part := range parts {
+		total += len(part)
+	}
+	out := make([]Match, 0, total)
+	for _, part := range parts {
+		out = append(out, part...)
+	}
+	return out
+}
+
+// scan finds all matches for one template in text and appends them to out.
+func (ct *compiledTemplate) scan(text string, out []Match) []Match {
+	locs := ct.re.FindAllStringSubmatchIndex(text, -1)
+	if len(locs) == 0 {
+		return out
+	}
+	for _, loc := range locs {
+		fullStart, fullEnd := loc[0], loc[1]
+		for _, g := range ct.groups {
+			pair := 2 * g
+			if pair+1 >= len(loc) {
+				continue
+			}
+			start, end := loc[pair], loc[pair+1]
+			if start < 0 || end < 0 || start >= end || end > len(text) {
+				continue
+			}
+			if ct.wordBoundary && !wordBoundaryOK(text, start, end) {
+				continue
+			}
+			if !ct.matchAllowed(text, fullStart, fullEnd, start, end) {
+				continue
+			}
+			out = append(out, Match{
+				TemplateID: ct.tpl.ID,
+				Kind:       ct.tpl.Kind,
+				Start:      start,
+				End:        end,
+				Value:      text[start:end],
+				Rule:       ct.rule,
+				Priority:   ct.tpl.Priority,
+				FullStart:  fullStart,
+				FullEnd:    fullEnd,
+			})
+		}
+	}
+	return out
+}
+
+// sortMatches orders matches by position, span length, priority and template.
+func sortMatches(out []Match) {
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Start != out[j].Start {
 			return out[i].Start < out[j].Start
@@ -278,7 +342,6 @@ func (c *Compiled) Scan(text string, opts ScanOptions) []Match {
 		}
 		return out[i].TemplateID < out[j].TemplateID
 	})
-	return out
 }
 
 func (ct *compiledTemplate) matchAllowed(text string, fullStart, fullEnd, start, end int) bool {

@@ -98,6 +98,9 @@ const (
 	MaxYAMLLines = 200000
 	// MaxYAMLValueLen bounds a YAML scalar in bytes.
 	MaxYAMLValueLen = 1 << 20
+	// parallelScanMinBytes is the input size from which Scan distributes
+	// templates across workers.
+	parallelScanMinBytes = 64 << 10
 
 	// TLD lengths used by domain validation.
 	domainTLDMinLen = 2
@@ -332,7 +335,7 @@ func (c *Capture) UnmarshalJSON(data []byte) error
 ```
 
 <a name="Compiled"></a>
-## type [Compiled](<compile.go#L53-L55>)
+## type [Compiled](<compile.go#L55-L57>)
 
 Compiled is a compiled template library ready for scanning.
 
@@ -343,7 +346,7 @@ type Compiled struct {
 ```
 
 <a name="Compile"></a>
-### func [Compile](<compile.go#L68-L85>)
+### func [Compile](<compile.go#L70-L87>)
 
 Compile validates a library and returns a compiled matcher.
 
@@ -352,17 +355,18 @@ func Compile(lib Library, dicts *dict.Set) (*Compiled, error)
 ```
 
 <a name="Compiled.Scan"></a>
-### func (*Compiled) [Scan](<compile.go#L224-L282>)
+### func (*Compiled) [Scan](<compile.go#L227-L251>)
 
 Scan finds all template matches in text. Matches are returned in document
-order with longer spans first at the same start offset.
+order with longer spans first at the same start offset. Large inputs scan
+templates in parallel; the result is identical to sequential scanning.
 
 ```go
 func (c *Compiled) Scan(text string, opts ScanOptions) []Match
 ```
 
 <a name="Compiled.Templates"></a>
-### func (*Compiled) [Templates](<compile.go#L312-L321>)
+### func (*Compiled) [Templates](<compile.go#L375-L384>)
 
 Templates returns the IDs of compiled templates in library order.
 
@@ -459,7 +463,7 @@ func Merge(base, extra Library) Library
 ```
 
 <a name="Match"></a>
-## type [Match](<compile.go#L20-L44>)
+## type [Match](<compile.go#L22-L46>)
 
 Match is one detected sensitive span.
 
@@ -492,7 +496,7 @@ type Match struct {
 ```
 
 <a name="ScanOptions"></a>
-## type [ScanOptions](<compile.go#L47-L50>)
+## type [ScanOptions](<compile.go#L49-L52>)
 
 ScanOptions filters candidate matches.
 

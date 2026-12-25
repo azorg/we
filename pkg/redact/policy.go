@@ -258,12 +258,53 @@ func (e *Engine) maskCandidatesLocked(text string) string {
 	return b.String()
 }
 
+// scanMatchesLocked returns cached detector matches for text. The cache holds
+// raw template matches; filtering by allowlist, workspace and protected spans
+// runs per call so vault growth does not invalidate the cache.
+func (e *Engine) scanMatchesLocked(text string, kinds map[string]bool) []detect.Match {
+	if matches, ok := e.scanCache[text]; ok {
+		return matches
+	}
+	matches := e.compiled.Scan(text, detect.ScanOptions{Kinds: kinds})
+	e.cacheScanMatchesLocked(text, matches)
+	return matches
+}
+
+// cacheScanMatchesLocked stores raw detector matches in a FIFO-bounded cache.
+func (e *Engine) cacheScanMatchesLocked(text string, matches []detect.Match) {
+	if len(text) > scanCacheMaxBytes {
+		return
+	}
+	if e.scanCache == nil {
+		e.scanCache = make(map[string][]detect.Match)
+	}
+	for len(e.scanCache) >= scanCacheMaxEntries || e.scanCacheBytes+len(text) > scanCacheMaxBytes {
+		if len(e.scanCacheOrder) == 0 {
+			break
+		}
+		old := e.scanCacheOrder[0]
+		e.scanCacheOrder[0] = ""
+		e.scanCacheOrder = e.scanCacheOrder[1:]
+		delete(e.scanCache, old)
+		e.scanCacheBytes -= len(old)
+	}
+	e.scanCache[text] = matches
+	e.scanCacheOrder = append(e.scanCacheOrder, text)
+	e.scanCacheBytes += len(text)
+}
+
+// clearScanCacheLocked drops cached detector matches after a template
+// library or scan-affecting option change.
+func (e *Engine) clearScanCacheLocked() {
+	e.scanCache = nil
+	e.scanCacheOrder = nil
+	e.scanCacheBytes = 0
+}
+
 func (e *Engine) candidateSpansLocked(text string) []candidateSpan {
 	if text == "" || e.compiled == nil {
 		return nil
 	}
-	protected := e.protectedIntervals(text)
-	protected = append(protected, workspaceIntervals(text, e.workspace)...)
 	var kinds map[string]bool
 	if len(e.entities) > 0 {
 		kinds = make(map[string]bool, len(e.entities))
@@ -271,10 +312,12 @@ func (e *Engine) candidateSpansLocked(text string) []candidateSpan {
 			kinds[k] = true
 		}
 	}
-	matches := e.compiled.Scan(text, detect.ScanOptions{Kinds: kinds})
+	matches := e.scanMatchesLocked(text, kinds)
 	if len(matches) == 0 {
 		return nil
 	}
+	protected := e.protectedIntervals(text)
+	protected = append(protected, workspaceIntervals(text, e.workspace)...)
 	spans := make([]candidateSpan, 0, len(matches))
 	pos := 0
 	for _, m := range matches {

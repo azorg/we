@@ -15,6 +15,10 @@ const (
 	// maxTokenAttempts bounds surrogate generation retries before the opaque
 	// placeholder fallback is used.
 	maxTokenAttempts = 64
+	// scanCacheMaxEntries bounds cached per-text detector scan results.
+	scanCacheMaxEntries = 4096
+	// scanCacheMaxBytes bounds total cached detector scan input bytes.
+	scanCacheMaxBytes = 64 << 20
 )
 
 // EOF: "const.go"
