@@ -1514,6 +1514,30 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.wait_until("we", lambda ls: any('@"my file.txt"' in l for l in ls), 3, "quoted @ completion")
             tmux.send("we", key="Escape")
             clear_editor()
+            with tempfile.TemporaryDirectory(prefix=".at-early-", dir=home) as early:
+                for i in range(4000):
+                    with open(os.path.join(early, f"item-{i:04d}"), "w"):
+                        pass
+                target = os.path.join(home, "zz-at-home-target.txt")
+                try:
+                    with open(target, "w") as f:
+                        f.write("home fixture\n")
+                    tmux.send("we", text="@~/zz-at-home")
+                    tmux.wait_text("we", "@zz-at-home-target.txt")
+                    tmux.send("we", key="Tab")
+                    accepted = "@~/zz-at-home-target.txt"
+                    tmux.wait_until(
+                        "we",
+                        lambda ls: any(l.strip() == accepted for l in ls)
+                        and tmux.cursor("we")[0] == len(accepted),
+                        3,
+                        "home @ file Tab accept",
+                    )
+                    save_artifact("UI-024-home", "we")
+                finally:
+                    os.remove(target)
+            tmux.send("we", key="Escape")
+            clear_editor()
             tmux.send("we", text="@missing.txt")
             tmux.send("we", key="Enter")
             tmux.wait_text("we", "file not found")

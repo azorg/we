@@ -308,7 +308,9 @@ func walkAtEntries(ctx context.Context, root string) ([]atEntry, bool) {
 	entries := make([]atEntry, 0, 64)
 	visited := 0
 	rootOK := true
-	walkErr := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	var directDirs []string
+	listingRoot := true
+	walk := func(path string, d fs.DirEntry, err error) error {
 		if ctx.Err() != nil {
 			return fs.SkipAll
 		}
@@ -343,7 +345,11 @@ func walkAtEntries(ctx context.Context, root string) ([]atEntry, bool) {
 			return nil
 		}
 		if isDir {
-			loadIgnoreFile(path, rel, &rules)
+			if listingRoot {
+				directDirs = append(directDirs, path)
+			} else {
+				loadIgnoreFile(path, rel, &rules)
+			}
 		}
 		if len(entries) < atMaxCandidates {
 			entries = append(entries, atEntry{rel: rel, isDir: isDir, depth: strings.Count(rel, "/") + 1})
@@ -352,8 +358,34 @@ func walkAtEntries(ctx context.Context, root string) ([]atEntry, bool) {
 		if visited >= atMaxWalkEntries || len(entries) >= atMaxCandidates {
 			return fs.SkipAll
 		}
+		if listingRoot && isDir {
+			return fs.SkipDir
+		}
 		return nil
-	})
+	}
+	// Spend the scan budget on the requested directory before its subtrees.
+	walkErr := filepath.WalkDir(root, walk)
+	listingRoot = false
+	for _, dir := range directDirs {
+		if ctx.Err() != nil || visited >= atMaxWalkEntries || len(entries) >= atMaxCandidates {
+			break
+		}
+		_ = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+			if path == dir {
+				if err != nil || ctx.Err() != nil || !d.IsDir() {
+					return fs.SkipAll
+				}
+				// The directory itself was already counted in the first pass.
+				rel, err := filepath.Rel(root, path)
+				if err != nil {
+					return fs.SkipAll
+				}
+				loadIgnoreFile(path, filepath.ToSlash(rel), &rules)
+				return nil
+			}
+			return walk(path, d, err)
+		})
+	}
 	if !rootOK {
 		return nil, false
 	}

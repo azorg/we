@@ -5,6 +5,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -108,6 +109,37 @@ func TestAtCompletionRecursiveProjectSearch(t *testing.T) {
 	}
 	if excluded := atValues(atItems(t, s, "@alpha")); len(excluded) == 0 || excluded[0] != "@alpha.txt" {
 		t.Fatalf("@alpha = %v", excluded)
+	}
+}
+
+func TestAtCompletionScopedRootBeforeRecursiveCap(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	ws := t.TempDir()
+	s := &session{opts: Options{WorkDir: ws}}
+	for i := 0; i < atMaxCandidates; i++ {
+		writeAtTestFile(t, filepath.Join(home, ".early", "item-"+strconv.Itoa(i)), "")
+	}
+	writeAtTestFile(t, filepath.Join(home, "zz-target.txt"), "home")
+	writeAtTestFile(t, filepath.Join(home, "zz-dir", "child.txt"), "home child")
+	writeAtTestFile(t, filepath.Join(ws, "zz-target.txt"), "workspace")
+	writeAtTestFile(t, filepath.Join(home, ".gitignore"), "zz-ignored.txt\n")
+	writeAtTestFile(t, filepath.Join(home, "zz-ignored.txt"), "ignored")
+	if got := atValues(atItems(t, s, "@~/zz-target.txt")); len(got) != 1 || got[0] != "@~/zz-target.txt" {
+		t.Errorf("exact home completion = %v", got)
+	}
+	if got := atValues(atItems(t, s, "@~/zz-d")); len(got) == 0 || got[0] != "@~/zz-dir/" {
+		t.Errorf("home directory completion = %v", got)
+	}
+	if got := atValues(atItems(t, s, "@~/zz-dir/ch")); len(got) != 1 || got[0] != "@~/zz-dir/child.txt" {
+		t.Errorf("scoped home completion = %v", got)
+	}
+	if got := atValues(atItems(t, s, "@~/zz-ignored.txt")); len(got) != 0 {
+		t.Errorf("ignored home completion = %v", got)
+	}
+	if got := atValues(atItems(t, s, "@zz-target")); len(got) != 1 || got[0] != "@zz-target.txt" {
+		t.Errorf("workspace completion = %v", got)
 	}
 }
 

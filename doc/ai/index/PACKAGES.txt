@@ -26,7 +26,7 @@ internal/policy                                     3      2    451
 internal/resources                                  1      1    387
 internal/session                                    7      7   1605
 internal/tools                                     16     11   5005
-internal/tui                                       62    111  54259
+internal/tui                                       62    111  54323
 mcp/we-mcp-chromium                                 2      3   1318
 mcp/we-mcp-firefox                                  2      3   1034
 pkg/bytesize                                        3      1    112
