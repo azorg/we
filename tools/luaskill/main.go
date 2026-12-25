@@ -52,37 +52,46 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
-// writef writes formatted output while intentionally ignoring short-write errors.
-func writef(w io.Writer, format string, args ...any) {
-	_, _ = fmt.Fprintf(w, format, args...)
-}
-
 // run parses flags and executes the drift check, returning the process code.
 func run(args []string, stdout, stderr io.Writer) int {
+	if code, err := runCheck(args, stdout, stderr); err == nil {
+		return code
+	} else if _, reportErr := fmt.Fprintf(stderr, "lua-skill-check: %v\n", err); reportErr != nil {
+		return 2
+	}
+	return 2
+}
+
+func runCheck(args []string, stdout, stderr io.Writer) (int, error) {
 	fs := flag.NewFlagSet("luaskill", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	root := fs.String("root", ".", "repository root")
 	if err := fs.Parse(args); err != nil {
-		return 2
+		return 2, nil
 	}
 	problems, err := check(*root)
 	if err != nil {
-		writef(stderr, "lua-skill-check: %v\n", err)
-		return 2
+		return 2, err
 	}
 	if len(problems) > 0 {
 		for _, problem := range problems {
-			writef(stderr, "lua-skill-check: %s\n", problem)
+			if _, err := fmt.Fprintf(stderr, "lua-skill-check: %s\n", problem); err != nil {
+				return 2, err
+			}
 		}
-		writef(stderr, "lua-skill-check: FAIL (findings=%d; update %s)\n",
-			len(problems), skillRelativePath)
-		return 1
+		if _, err := fmt.Fprintf(stderr, "lua-skill-check: FAIL (findings=%d; update %s)\n",
+			len(problems), skillRelativePath); err != nil {
+			return 2, err
+		}
+		return 1, nil
 	}
 	symbols, _ := extapi.LuaSymbols(*root)
 	events, _ := extapi.Events(*root)
-	writef(stdout, "lua-skill-check: ok (%d Lua symbols, %d events)\n",
-		len(symbols), len(events))
-	return 0
+	if _, err := fmt.Fprintf(stdout, "lua-skill-check: ok (%d Lua symbols, %d events)\n",
+		len(symbols), len(events)); err != nil {
+		return 2, err
+	}
+	return 0, nil
 }
 
 // check compares the skill inventories and anchors with the extracted API.

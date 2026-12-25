@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -147,6 +148,28 @@ func TestRunSuccess(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "lua-skill-check: ok (4 Lua symbols, 1 events)") {
 		t.Fatalf("unexpected stdout: %q", out.String())
+	}
+}
+
+type failedOutput struct{}
+
+func (failedOutput) Write([]byte) (int, error) {
+	return 0, io.ErrClosedPipe
+}
+
+func TestRunOutputFailure(t *testing.T) {
+	root := writeSkillFixture(t, fixtureSource, fixtureEvents, fixtureSkill)
+	var errOut bytes.Buffer
+	if code := run([]string{"-root", root}, failedOutput{}, &errOut); code != 2 {
+		t.Fatalf("code=%d, want 2 on output failure", code)
+	}
+	if !strings.Contains(errOut.String(), io.ErrClosedPipe.Error()) {
+		t.Fatalf("missing output error: %q", errOut.String())
+	}
+	drift := writeSkillFixture(t, fixtureSource, fixtureEvents,
+		strings.Replace(fixtureSkill, "REQ-EXT-071", "", 1))
+	if code := run([]string{"-root", drift}, io.Discard, failedOutput{}); code != 2 {
+		t.Fatalf("code=%d, want 2 on diagnostic failure", code)
 	}
 }
 
