@@ -132,6 +132,27 @@ local function trim_text(raw)
   return s
 end
 
+---Find the first byte beyond a UTF-8 character limit by counting leading bytes.
+---@param text string UTF-8 text.
+---@param limit integer Maximum number of code points.
+---@return integer|nil Byte offset of the first excess character, or nil if all fit.
+local function overflow_at(text, limit)
+  if #text <= limit then
+    return nil
+  end
+  local count = 0
+  for i = 1, #text do
+    local byte = string.byte(text, i)
+    if byte < 128 or byte >= 192 then
+      count = count + 1
+      if count > limit then
+        return i
+      end
+    end
+  end
+  return nil
+end
+
 ---Check whether a table is a dense array without string keys.
 ---@param raw unknown Candidate sequence/cartesian value.
 ---@return boolean True for a table with only dense numeric keys 1..n.
@@ -230,7 +251,7 @@ local function restore_state(raw)
       local entry = raw.steps[index]
       if type(entry) == "table" and type(entry.text) == "string" then
         local text = trim_text(entry.text)
-        if text ~= "" and #text <= MAX_TEXT_CHARS then
+        if text ~= "" and not overflow_at(text, MAX_TEXT_CHARS) then
           steps[#steps + 1] = {text = text, done = entry.done == true}
           if #steps >= MAX_STEPS then
             break
@@ -268,7 +289,7 @@ local function validate_steps(raw)
     if text == "" then
       error(string.format("plan_write: step %d text is required", index))
     end
-    if #text > MAX_TEXT_CHARS then
+    if overflow_at(text, MAX_TEXT_CHARS) then
       error(string.format("plan_write: step %d text exceeds %d characters", index, MAX_TEXT_CHARS))
     end
     local done = entry.done
@@ -360,8 +381,9 @@ local function widget_text()
       mark = "[x]"
     end
     local line = mark .. " " .. current_steps[index].text
-    if #line > WIDGET_LINE_CHARS then
-      line = string.sub(line, 1, WIDGET_LINE_CHARS - 3) .. "..."
+    if overflow_at(line, WIDGET_LINE_CHARS) then
+      local cut = overflow_at(line, WIDGET_LINE_CHARS - 3)
+      line = string.sub(line, 1, cut - 1) .. "..."
     end
     lines[#lines + 1] = line
   end

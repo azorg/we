@@ -1,1 +1,1 @@
-DONE assistant 2026-12-25T00:43:36Z BUG 0131 fixed: redaction scan cache + parallel template scan + single PolicyMask pass
+DONE we-finish 2026-12-25T12:39:45Z BUG 0134 verified: Lua 14/14, CI-pinned make check PASS; width check SKIP (no DISPLAY)

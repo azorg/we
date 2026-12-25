@@ -9850,3 +9850,10 @@
 - Исправление: кэш сырых `detect.Match` в `redact.Engine` (FIFO 4096 записей / 64 МиБ, сброс при смене библиотеки/опций; фильтрация allowlist/workspace/protected вне кэша), параллельный обход шаблонов в `Compiled.Scan` для текста ≥64 КиБ, для `PolicyMask` сразу `maskRequestCandidates` без предсканирования.
 - Регресс: `pkg/redact/policy_cache_test.go` `Test_ScanCacheReusesAndInvalidates` (FAIL до / PASS после, `build/bugs/0131/repro-before.log`), `pkg/redact/detect/scan_parallel_test.go` `Test_ScanParallelMatchesSequential`; `go test ./pkg/redact/... -race -count=1`, `go test ./internal/core -count=1` PASS; замеры `build/bugs/0131/perf-before.log` → `perf-after.log`: 3.7 МБ scan1 22.89 с → 2.18 с, повторный scan 22.95 с → 151 µs, mask1 22.94 с → 91.6 мс.
 - Документы: `doc/ai/bugs/0131.redaction-rescan-long-history.md`, `doc/ai/STATE.md`; push не выполнялся (`D-07`).
+
+## 2026-12-25 (AI-ассистент) — BUG 0134: UTF-8 в plan-mode
+
+- По сообщению Автора воспроизведён разрыв кириллицы перед многоточием. Исправлены обрезка виджета и проверка длины шага при записи и восстановлении.
+- `go run ./tools/luatest extensions/plan-mode`: `Test_Widget_UTF8` FAIL до, 14/14 после; `make lua-check` PASS. См. `doc/ai/bugs/0134.plan-widget-utf8.md`.
+- При завершении работы повторно подтверждён FAIL на `e6155c72` и PASS с исправлением, добавлена проверка границы 200/201 при восстановлении. Независимое ревью Lua-правок описано в отчёте BUG 0134.
+- `make check` с версиями инструментов из CI завершился с кодом 0; `tui-width-check` — SKIP без DISPLAY. На предыдущем прогоне `internal/tui` получил 79,97% покрытия при пороге 80%; на повторном гейт прошёл без правок TUI или порога. Артефакты в `dist/bugs/0134/`.

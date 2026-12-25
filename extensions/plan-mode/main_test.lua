@@ -221,6 +221,29 @@ function Test_Widget_Limit()
   assert(string.find(widget.text, "... +2 more", 1, true), "overflow marker: " .. widget.text)
 end
 
+---Check exact UTF-8 boundaries with and without the widget suffix.
+function Test_Widget_UTF8()
+  local env = plan_stub()
+  event("session_start", {session_id = "utf8"})
+  invoke("command:plan", {args = {"on"}})
+  local prefix = string.rep("я", 73)
+  local exact = prefix .. "A中😀"
+  invoke("plan_write", {steps = {{text = exact}, {text = exact .. "!", done = true}}})
+  assert(last_widget(env) == "Plan mode: planning (2 steps)\n[ ] " .. exact .. "\n[x] " .. prefix .. "...")
+  local text = string.rep("я", 200)
+  invoke("plan_write", {steps = {{text = text}}})
+  assert(string.find(invoke("command:plan", {args = {"status"}}), text, 1, true))
+  local over_limit = "!" .. text
+  expect_error(function()
+    invoke("plan_write", {steps = {{text = over_limit}}})
+  end, "exceeds 200 characters")
+  env.store["plan-mode"] = {mode = "plan", steps = {{text = text}, {text = over_limit}}}
+  event("session_info_changed", {session_id = "utf8-restored"})
+  local status = invoke("command:plan", {args = {"status"}})
+  assert(status:find(text, 1, true), "valid UTF-8 step was not restored")
+  assert(not status:find(over_limit, 1, true), "over-limit step was restored")
+end
+
 ---Test_ValidationErrors checks fail-closed validation of tool and command input.
 function Test_Validation_Errors()
   plan_stub()
