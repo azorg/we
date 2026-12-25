@@ -2,6 +2,14 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-25 (AI-ассистент) <we-ext-lua-skill> — SKILL внесён в SPEC и защищён от дрейфа Lua API (`REQ-EXT-071`)
+
+- Нормативное требование `REQ-EXT-071` добавлено в `doc/SPEC/SPEC.md` §4.8 и `doc/SPEC/SPEC-D-interfaces.md` §5.9: `.agents/skills/we-ext-lua/SKILL.md` — нормативный авторский скил Lua-расширений; при изменении Lua API/событий он MUST обновляться в том же изменении. Обновлены `doc/CODING-STANDARD-LUA.md`, `SPEC-H`, `TRACE-MAP.tsv`/`TRACE.tsv` (339 строк).
+- Общий извлекатель `internal/extapi` (`LuaSymbols`, `ExtractLuaSymbols`, `Events`) вынесен из `tools/handbook` и уточнён: публичные символы Lua API (111) из `pkg/ext/*.go` (включая `db_lua.go`/`settings.go`, `we.time.*`, `we.exec.*`, `we.logger.*`, `we.db.*`, `we.settings.*`) и события/хуки (37) из `internal/core`/`pkg/ext/const.go`; `tools/handbook` использует тот же извлекатель, сгенерированные `95-reference-api.md` и встроенные темы обновлены.
+- Гейт `tools/luaskill` → `make lua-skill-check` (входит в `make lua-check`/`make check`): сверяет блоки `<!-- lua-api:begin|end -->` и `<!-- lua-events:begin|end -->` в SKILL с исходниками и обязательные якоря; при добавлении/удалении/переименовании API или события возвращает код 1. Тесты: `internal/extapi` (`TestLuaSymbolsCurrent`, `TestLuaSymbolsRegistrations`, `TestEvents`), `tools/luaskill` (`TestCheckRepository`, `TestCheckDetectsAPIDrift`, `TestCheckDetectsStructuralDrift`, `TestRunSuccess/Findings/Errors`); покрытие `internal/extapi` 85.4%, `tools/luaskill` 96.3%.
+- SKILL дополнен секцией «Инвентарь Lua API и событий» (169 строк, 11771 байт, SHA-256 `8b36792b53dc8a80ddbbb214dfbbd8160d787675d6242aabbcc527bde3ed66fb`); правила пилота не менялись; `doc/ai/research/0032.lua-extension-skill.md` обновлён (§2/§2a). Сгенерированы README `internal/extapi` и `tools/luaskill`.
+- Проверки: `go test ./internal/extapi ./tools/luaskill ./tools/handbook`, `make lua-check`, `make lua-skill-check`, `make trace-check`, `make handbook-check`, `make readme-check`, `make blanklines-check`, `make scaffold-check`, `make glossary-check`, `make code-docrefs`, `make secdev-check` — PASS. Push не выполнялся (`D-07`).
+
 ## 2026-12-25 (AI-ассистент) <we-ext-lua-skill> — SKILL разработки Lua-расширений и пилот на `bigpc-q4`
 
 - Основание: указание Автора 2026-12-25 написать короткий SKILL по разработке Lua-расширений с учётом найденных ошибок и доказать субагентами на слабой модели `bigpc-q4/qwen4-35b-a3b`, что с ним ошибок меньше или нет.

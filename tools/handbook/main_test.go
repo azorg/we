@@ -203,18 +203,6 @@ func TestHelpers(t *testing.T) {
 	if got := extractMatch(re, "x1 x2 x1"); strings.Join(got, ",") != "1,2" {
 		t.Errorf("extractMatch = %v", got)
 	}
-	if got := luaTableModule("weTable"); got != "" {
-		t.Errorf("luaTableModule weTable = %q", got)
-	}
-	if got := luaTableModule("jsonTable"); got != "json" {
-		t.Errorf("luaTableModule jsonTable = %q", got)
-	}
-	if got := luaTableModule("netTable"); got != "net" {
-		t.Errorf("luaTableModule netTable = %q", got)
-	}
-	if got := luaTableModule("other"); got != "" {
-		t.Errorf("luaTableModule other = %q", got)
-	}
 	clean := stripCode(stripFrontMatter("---\na: b\n---\n# H\n`config` text\n```\n# code\n```\n"))
 	if strings.Contains(clean, "config") || strings.Contains(clean, "# code") || strings.Contains(clean, "a: b") {
 		t.Errorf("stripCode/stripFrontMatter = %q", clean)

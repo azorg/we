@@ -2381,6 +2381,26 @@ pi/opencode/codewhale.
   `TestRegisterExtensionRejectsInvalidToolSchema`,
   `TestRegisterMCPRejectsInvalidToolSchema`; `REQ-LLM-017`, BUG 0070.
 
+- `REQ-EXT-071 (MUST)` **Нормативный Lua-скил и защита от дрейфа Lua
+  API.** `.agents/skills/we-ext-lua/SKILL.md` MUST быть нормативным
+  авторским скилом Lua-расширений (`SPEC-D` §5.2/§5.6/§5.9,
+  `doc/CODING-STANDARD-LUA.md`) и MUST содержать правила контракта
+  `register`/`invoke`/`event`, семантику событий, схему инструмента,
+  UTF-8-лимиты, сессии/хранилище, права, тесты/документацию, а также
+  машинно-проверяемые инвентари публичных символов Lua API
+  (`pkg/ext/*.go`) и событий/хуков (`internal/core`, `pkg/ext/const.go`)
+  между маркерами `lua-api:begin/end` и `lua-events:begin/end`. При
+  изменении Lua API или событий SKILL MUST обновляться в том же
+  изменении; гейт `make lua-skill-check` (`tools/luaskill`,
+  `internal/extapi`, входит в `make lua-check`/`make check`) MUST
+  завершаться кодом 1 при расхождении инвентаря, отсутствии маркеров или
+  обязательных якорей; те же проверки обязаны ловить добавление,
+  удаление и переименование символа/события. Проверка: unit
+  `TestLuaSymbolsCurrent`, `TestLuaSymbolsRegistrations`, `TestEvents`
+  (`internal/extapi`), `TestCheckRepository`,
+  `TestCheckDetectsAPIDrift`, `TestCheckDetectsStructuralDrift`
+  (`tools/luaskill`), `make lua-skill-check`.
+
 ### 4.9. Субагенты и оркестрация
 
 - `REQ-AGENT-001 (MUST)` MUST поддерживать субагентов/роли и оркестрацию

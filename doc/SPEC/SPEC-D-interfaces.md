@@ -975,6 +975,28 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   Более ранняя отмена или срок вызывающего контекста сохраняется, в том числе
   при обращениях к сети, модели, субагенту и запуске процесса. AC-EXT-04.
 
+- `REQ-EXT-071 (MUST)` **Нормативный Lua-скил и защита от дрейфа API.**
+  `.agents/skills/we-ext-lua/SKILL.md` MUST быть нормативным авторским
+  скилом Lua-расширений (`SPEC-D` §5.2/§5.6/§5.9,
+  `doc/CODING-STANDARD-LUA.md`) и MUST содержать правила контракта
+  `register`/`invoke`/`event`, семантику событий, схему инструмента,
+  UTF-8-лимиты, сессии/хранилище, права, тесты/документацию, а также
+  машинно-проверяемые инвентари между маркерами:
+  - `<!-- lua-api:begin -->`/`<!-- lua-api:end -->` — все публичные символы
+    Lua API, извлечённые из `pkg/ext/*.go` (`internal/extapi`);
+  - `<!-- lua-events:begin -->`/`<!-- lua-events:end -->` — все имена
+    событий/хуков, извлечённые из `internal/core` и `pkg/ext/const.go`.
+  При любом изменении Lua API или списка событий (добавление, удаление,
+  переименование) SKILL MUST обновляться в том же изменении; гейт
+  `make lua-skill-check` (`tools/luaskill`, входит в `make lua-check` и
+  `make check`) MUST завершаться кодом 1 при расхождении инвентаря,
+  отсутствии маркеров или обязательных якорей (`REQ-EXT-071`, `SPEC-D`,
+  §5.2/§5.6/§5.9, `agent_settled`/`agent_end`, `properties`,
+  `storage: true`, `utf8_cut`). Проверка: unit-тесты `internal/extapi`
+  (`TestLuaSymbolsCurrent`, `TestLuaSymbolsRegistrations`, `TestEvents`),
+  `tools/luaskill` (`TestCheckRepository`, `TestCheckDetectsAPIDrift`,
+  `TestCheckDetectsStructuralDrift`), `make lua-skill-check`.
+
 ### 5.10. Версионирование API
 
 `api_version: "1"` — совместимые расширения; несовместимые изменения —

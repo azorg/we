@@ -6,7 +6,7 @@ description: 'Разработка и правка Lua-расширений we: 
 # Lua-расширение `we`
 
 Нормы: `doc/CODING-STANDARD-LUA.md`, `doc/manual/extensions.ru.md`
-(§Lua API). Образцы: `extensions/todo`, `extensions/plan-mode`,
+(§Lua API), `SPEC-D` §5.2/§5.6/§5.9, `REQ-EXT-071`. Образцы: `extensions/todo`, `extensions/plan-mode`,
 `extensions/beep`.
 
 ## Порядок
@@ -109,6 +109,45 @@ description: 'Разработка и правка Lua-расширений we: 
   изменился. Проверить `register().commands[i].name` и строковый возврат
   команды.
 
+## Инвентарь Lua API и событий (гейт `make lua-skill-check`)
+
+Блоки ниже MUST совпадать с публичными Lua-символами `pkg/ext/*.go` и
+событиями `internal/core`; при добавлении, удалении или переименовании
+Lua API обновите правила выше и этот инвентарь. Норматив — `SPEC-D`
+§5.2/§5.6/§5.9, `REQ-EXT-071`; проверка — `make lua-skill-check`.
+
+<!-- lua-api:begin -->
+`ctx` `json` `json.decode` `json.encode` `log` `on`
+`print` `registerCommand` `registerEntryRenderer` `registerFlag` `registerMessageRenderer` `registerProvider`
+`registerRenderer` `registerShortcut` `registerTool` `registerToolRenderer` `we` `we.agent`
+`we.agent.spawn` `we.auth` `we.auth.delete` `we.auth.set` `we.auth.status` `we.config`
+`we.config.get` `we.config.schema` `we.config.set` `we.db` `we.db.list` `we.db.open`
+`we.events` `we.events.emit` `we.events.on` `we.exec` `we.exec.capture` `we.exec.run`
+`we.fs` `we.fs.list` `we.fs.read` `we.fs.write` `we.http` `we.http.serve`
+`we.json` `we.json.decode` `we.json.encode` `we.log` `we.logger` `we.logger.debug`
+`we.logger.error` `we.logger.flood` `we.logger.info` `we.logger.trace` `we.logger.warn` `we.model`
+`we.model.complete` `we.model.current` `we.model.list` `we.model.select` `we.net` `we.net.request`
+`we.oauth` `we.oauth.authorize_cancel` `we.oauth.authorize_poll` `we.oauth.authorize_start` `we.oauth.device_start` `we.oauth.token`
+`we.permission` `we.providers` `we.providers.register` `we.providers.remove` `we.secrets` `we.secrets.get`
+`we.session` `we.session.messages` `we.session.state` `we.session.state.delete` `we.session.state.get` `we.session.state.list`
+`we.session.state.set` `we.settings` `we.settings.get` `we.settings.schema` `we.settings.set` `we.storage`
+`we.storage.delete` `we.storage.get` `we.storage.list` `we.storage.namespace` `we.storage.set` `we.time`
+`we.time.monotonic_ms` `we.time.sleep_ms` `we.time.unix_ms` `we.ui` `we.ui.clearWidget` `we.ui.confirm`
+`we.ui.custom` `we.ui.editor` `we.ui.input` `we.ui.notify` `we.ui.removeCustom` `we.ui.select`
+`we.ui.setFooter` `we.ui.setHeader` `we.ui.setHiddenThinkingLabel` `we.ui.setStatus` `we.ui.setWidget` `we.ui.setWorkingIndicator`
+`we.ui.setWorkingMessage` `we.ws` `we.ws.connect`
+<!-- lua-api:end -->
+
+<!-- lua-events:begin -->
+`after_provider_response` `agent_end` `agent_settled` `agent_start` `before_agent_start` `before_provider_request`
+`compact` `context` `context_with_system` `error` `finalization_fallback` `input`
+`message_end` `message_start` `message_update` `provider_stream_event` `retry` `session_before_compact`
+`session_compact` `session_compact_failed` `step_checkpoint` `subagent_end` `subagent_start` `text_delta`
+`thinking_delta` `tool_call` `tool_call_before` `tool_end` `tool_execution_end` `tool_execution_start`
+`tool_execution_update` `tool_result` `tool_start` `turn_end` `turn_start` `usage`
+`user_message`
+<!-- lua-events:end -->
+
 ## DoD
 
 - [ ] `we ext lint`, `we ext test`, `we ext invoke` — PASS.
@@ -117,6 +156,8 @@ description: 'Разработка и правка Lua-расширений we: 
 - [ ] `agent_settled` (не `agent_end`), нет дубля футера, права минимальны.
 - [ ] `commands` — таблицы с `name`, `invoke` команды возвращает строку;
       `storage: true` при использовании `we.storage`.
+- [ ] `make lua-skill-check` PASS: инвентарь API/событий совпадает с
+      исходниками, обязательные якоря на месте.
 - [ ] В манифесте/коде нет заглушек, секретов и недокументированных
       глобальных имён.
 
