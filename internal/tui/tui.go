@@ -912,7 +912,7 @@ func sanitize(s string) string {
 		if r == '\r' {
 			continue
 		}
-		if r == '\t' {
+		if r == '\n' || r == '\t' {
 			b.WriteByte(' ')
 			continue
 		}

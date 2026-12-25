@@ -2,6 +2,14 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-25 (AI-ассистент) <bug0132-tool-summary-newline> — BUG 0132: `\n` в заголовке `[tool] agent` показывался как `�`
+
+- Основание: сообщение Автора 2026-12-25 с фрагментом TUI-сессии: `[tool] agent (running) ... ClearSSH│ (...)��Твоя зона ...` («Вероятно это BUG, который нужно подтвердить и исправить»).
+- Первопричина: `toolSummary` (`internal/tui/transcript.go`) вызывает `truncateLine(sanitize(role+": "+prompt), maxDebugInputRunes)`; `sanitize` (`internal/tui/tui.go`) заменял `\n` (C0 `< 0x20`) на `U+FFFD` раньше, чем `truncateLine` сворачивал переводы строк в пробел, поэтому многострочный промпт субагента давал `��` в однострочном заголовке.
+- Исправление: в `sanitize` `\n` отображается в пробел вместе с `\t` (`if r == '\n' || r == '\t'`); `\r` удаляется (BUG 0123), остальные контролы → `�` (BUG 0106); порядок вызовов не менялся.
+- Регресс: кейс `line feed becomes space` в `TestSanitizeStripsWholeAnsiSequences` и `TestTranscriptToolSummaryMultilinePromptNotReplacementChar` (`internal/tui/sanitize_test.go`); FAIL до / PASS после (`build/bugs/0132/repro-{before,after}.log`); `go test ./internal/tui -count=1` PASS; `make blanklines-check` PASS.
+- Документы: `doc/ai/bugs/0132.tool-summary-newline-replacement.md`, `doc/ai/STATE.md`; `REQ-TUI-017` уже покрывает поведение (изменение SPEC не требуется); push не выполнялся (`D-07`).
+
 ## 2026-12-25 (AI-ассистент) <release-0.0.1-to-0.0.2> — тег `v0.0.1` и переход `develop` к 0.0.2 (`D-249`)
 
 - Основание: указание Автора 2026-12-25: «Давай поставим тэг на ПЕРВЫЙ релиз v0.0.1 и ПЕРЕЙДЕМ в ветке develop к разработке v0.0.2».

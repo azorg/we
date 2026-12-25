@@ -2,7 +2,10 @@
 
 package tui
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestSanitizeStripsWholeAnsiSequences(t *testing.T) {
 	for _, tc := range []struct {
@@ -70,6 +73,11 @@ func TestSanitizeStripsWholeAnsiSequences(t *testing.T) {
 			in:   "a\rb",
 			want: "ab",
 		},
+		{
+			name: "line feed becomes space",
+			in:   "a\nb",
+			want: "a b",
+		},
 	} {
 		if got := sanitize(tc.in); got != tc.want {
 			t.Errorf("%s: sanitize(%q) = %q, want %q", tc.name, tc.in, got, tc.want)
@@ -95,6 +103,23 @@ func TestTranscriptCarriageReturnNotDisplayed(t *testing.T) {
 		if body[i] != want[i] {
 			t.Errorf("tool body row %d = %q, want %q", i, body[i], want[i])
 		}
+	}
+}
+
+func TestTranscriptToolSummaryMultilinePromptNotReplacementChar(t *testing.T) {
+	s := newTranscriptTestSession(t)
+	e := toolEntry{Name: "agent", Input: `{"role":"worker","prompt":"line one\n\nline two"}`, Running: true}
+	rows := s.toolViewRows(e, false, false)
+	if len(rows) != 1 {
+		t.Fatalf("tool header rows = %d, want 1: %+v", len(rows), rows)
+	}
+	got := rows[0].text
+	want := "[tool] agent (running) worker: line one  line two"
+	if got != want {
+		t.Fatalf("tool header = %q, want %q", got, want)
+	}
+	if strings.Contains(got, "�") {
+		t.Errorf("tool header contains replacement character: %q", got)
 	}
 }
 
