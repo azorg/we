@@ -2,6 +2,14 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-25 (AI-ассистент) <we-ext-lua-skill> — SKILL разработки Lua-расширений и пилот на `bigpc-q4`
+
+- Основание: указание Автора 2026-12-25 написать короткий SKILL по разработке Lua-расширений с учётом найденных ошибок и доказать субагентами на слабой модели `bigpc-q4/qwen4-35b-a3b`, что с ним ошибок меньше или нет.
+- Создан `.agents/skills/we-ext-lua/SKILL.md` (128 строк): scaffold и точные команды; контракт `register()`/`invoke()`/`event()` (`commands` — таблицы `{name, description}`, команда возвращает строку); семантика событий (`agent_settled`, не `agent_end`); JSON Schema и пустая `properties = {}`; UTF-8-хелперы `utf8_len`/`utf8_cut` и лимит всей строки виджета с префиксом; сессии `session_start`/`session_info_changed` и `default`; запрет дубля `Usage`/`Cost`/`Energy`; минимальные права (`storage: true`, `we.log` без `permissions.log`) и `provides`; маркеры/аннотации/luadoc; тесты с неверным вводом, map вместо массива и UTF-8-границами.
+- Доказательная база: `doc/ai/research/0032.lua-extension-skill.md`, артефакты `dist/lua-skill-eval/` (`summary.tsv/json`, `results/`, `runs/`, `prompts/`, `hidden/`, `eval.py`, `SHA256SUMS`). Пилот: 2 задачи (`todo-lite`, `notify-hook`) × 3 прогона × 2 группы (control без `--skill`, skill с `--skill`), изолированные `/tmp`-каталоги без доступа к репозиторию; модель `bigpc-q4/qwen4-35b-a3b`, `we run --mode json`, лимит 180 с; оценка — скрытые `luatest`-тесты (7 и 5), `we ext lint/test/invoke`, `luadoc -check`, маркеры, manifest, авторские тесты.
+- Результат: суммарно 20 ошибок в control против 6 в skill; скрытые проверки 24/36 против 35/36; скил прочитан 6/6 в skill и 0/6 в control. `todo-lite`: 19 против 5 ошибок, скрытые 9/21 против 20/21 (UTF-8, сессии, валидация, контракт команд). `notify-hook`: 1 против 1, среднее время 80,4 с против 42,0 с. Ограничения: все `todo-lite`-прогоны упирались в лимит 180 с (артефакты оценивались на остановке); одна модель, по 3 прогона.
+- Проверки: `make ai-docs-check`, `make glossary-check`, `make scripts-check`, `make blanklines-check`, `make scaffold-check`, `make index-check` PASS; скил загружается в `--preview-request`; `we idx build --maps` обновлены (`DOCS.txt`/`PACKAGES.txt`). Push не выполнялся (`D-07`).
+
 ## 2026-12-25 (AI-ассистент) <transcript-scrollbar-auto-hide> — автоскрытие без горячей клавиши
 
 - `D-251` / ADR-0078: `auto` по умолчанию, `fullscreen-scrollbar-idle-seconds` (1..60, умолч. 5), режимы `always`/`hidden` сохранены. Таймер не меняет переносы и позицию; встроенное выделение скрывает полосу на время жеста. Нативное выделение терминалом работает после автоскрытия.
