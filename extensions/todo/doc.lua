@@ -22,8 +22,15 @@ The tool returns the numbered list with `[ ]`/`[x]` markers and updates the
 widget. Keep the list current as work progresses: call `todo_write` again
 with the complete list, set `done: true` for finished items, and pass an
 empty `todos` array to clear the list when the work is complete or
-abandoned. Do not leave stale unchecked items after a task. The user
-command accepts:
+abandoned. Do not leave stale unchecked items after a task.
+
+To make this hard to miss, the extension gives the model a short reminder
+in every `todo_write` result (while items are open, and when all are done)
+and injects a short reminder into the request context copy while any item
+remains open (`permissions.request-append: [context]`). The reminder says
+to mark finished items `done=true` and to clear the list with `todos=[]`
+when the work is done; it disappears as soon as no open items remain. The
+user command accepts:
 
 - `/todo` or `/todo list` - show the numbered list of the session;
 - `/todo add <text>` - append a pending item;
@@ -46,8 +53,8 @@ items; other UI modes simply skip the widget. Items are plain text up to
 
 | File | Purpose |
 |---|---|
-| `manifest.yaml` | Extension manifest: `lua` runtime, `storage` permission, `todo_write` tool, `todo` command, session hooks |
-| `main.lua` | Lua entry point: `register()`, `invoke()`, `event()`, `shutdown()` |
+| `manifest.yaml` | Extension manifest: `lua` runtime, `storage` and `request-append` permissions, `todo_write` tool, `todo` command, session hooks |
+| `main.lua` | Lua entry point: `register()`, `invoke()`, `request_append()`, `event()`, `shutdown()` |
 | `doc.lua` | This overview |
 | `main_test.lua` | Lua unit tests run by `luatest` |
 | `README.txt` | Generated plain-text documentation (do not edit) |
@@ -55,9 +62,11 @@ items; other UI modes simply skip the widget. Items are plain text up to
 
 ## Permissions and security
 
-The manifest is deny-by-default and requests only per-extension storage:
+The manifest is deny-by-default and requests only per-extension storage and
+a transient context reminder:
 
 - `storage: true` - the session todo list in `~/.we/ext-state/todo.json`;
+- `request-append: [context]` - a short reminder while open items remain;
 - no filesystem, network, process, secret, model or agent access.
 
 Validation is fail-closed: a non-array `todos` value, a missing or empty

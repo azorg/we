@@ -8,6 +8,7 @@ description:
 entry: main.lua
 permissions:
   storage: true
+  request-append: [context]
 provides:
   tools: [todo_write]
   commands: [todo]

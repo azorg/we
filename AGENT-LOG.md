@@ -2,6 +2,13 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-25 (AI-ассистент) <we-todo-reminder> — TODO: короткие напоминания о закрытии пунктов; обновлены установленные расширения
+
+- Замечание Автора: LLM забывает отмечать выполненные пункты TODO. В `extensions/todo/main.lua` описание `todo_write` сокращено до прямой инструкции (всегда полный список, `done=true` сразу, `todos=[]` для очистки, не оставлять устаревшие `[ ]`); результат `todo_write` дополняется короткой строкой `TODO: N open...` или `TODO: all items done...`; добавлен `request_append("context", …)` с коротким напоминанием `[TODO] N of M items still open...` при открытых пунктах и `nil`, когда их нет.
+- `extensions/todo/manifest.yaml`: право `request-append: [context]`; обновлены `doc.lua`, README (`luadoc`), `doc/manual/extension-user-guide.{ru,en}.md`; заведён `doc/ai/bugs/0136.todo-close-reminder.md`; артефакты `dist/bugs/0136/{before,after,preview}.log`.
+- Проверки: `luatest extensions/todo` 12/12 PASS (до фикса 3 FAIL), `we ext lint/test extensions/todo`, `luadoc -check extensions/todo`, `--preview-request` показывает `[TODO]` и новое описание; `~/.we/ext/*` — все 13 установленных расширений синхронизированы с `extensions/*` (diff пуст), `we ext list` — все `ok`. Дополнительно исправлены 3 `errcheck` в `tools/luaskill/main.go` (коммит `a1e0e20f`).
+- Примечание: в рабочем дереве параллельно появилось событие `retry_ready` (`internal/core/provider_resume.go`, d252) — гейт `REQ-EXT-071` требует обновить инвентарь SKILL в этом изменении; чистый коммит этой задачи проверяется отдельно.
+
 ## 2026-12-25 (AI-ассистент) <scrollbar-auto-hide-deferred> — ADR-0078 отложен, автоскрытие откатано
 
 - Решение Автора (`D-255`): после перезапуска `we` встроенное выделение мышью без `Shift` работает; автоскрытие полосы прокрутки пока не реализовывать, [ADR-0078](doc/ai/adr/0078-transcript-scrollbar-auto-hide.md) сохранить на будущее.

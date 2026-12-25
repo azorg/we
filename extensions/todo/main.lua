@@ -29,6 +29,18 @@ local WIDGET_LINE_CHARS = 80
 ---@type string
 local WIDGET_POSITION = "below"
 
+---Short reminder appended to a todo_write result while items remain open.
+---@type string
+local TOOL_REMINDER_OPEN = "TODO: %d open. Call todo_write: mark finished items done=true; use todos=[] when done."
+
+---Short reminder appended to a todo_write result after all items are done.
+---@type string
+local TOOL_REMINDER_DONE = "TODO: all items done. Clear the list with todos=[]."
+
+---Short reminder injected into the request context while items remain open.
+---@type string
+local CONTEXT_REMINDER = "[TODO] %d of %d items still open. Call todo_write with the complete list: mark finished items done=true; use todos=[] when done."
+
 ---One stored todo item.
 ---@class TodoItem
 ---@field text string Task text, 1..200 characters.
@@ -174,6 +186,34 @@ local function format_items(items)
   return table.concat(lines, "\n")
 end
 
+---Count items that are not marked done.
+---@param items TodoItem[] List to inspect.
+---@return integer Number of open items.
+local function open_count(items)
+  local open = 0
+  for index = 1, #items do
+    if not items[index].done then
+      open = open + 1
+    end
+  end
+  return open
+end
+
+---Build the todo_write result with a short closing reminder.
+---@param items TodoItem[] List written by the model.
+---@return string Numbered list and reminder text.
+local function format_tool_result(items)
+  local text = format_items(items)
+  if #items == 0 then
+    return text
+  end
+  local open = open_count(items)
+  if open > 0 then
+    return text .. "\n" .. string.format(TOOL_REMINDER_OPEN, open)
+  end
+  return text .. "\n" .. TOOL_REMINDER_DONE
+end
+
 ---Build the compact TUI widget text for one list.
 ---@param items TodoItem[] List to show.
 ---@return string Widget text or an empty string for an empty list.
@@ -274,7 +314,7 @@ local function todo_write(args)
   local items = validate_items(args.todos)
   save_items(active_session, items)
   update_widget(items)
-  return format_items(items)
+  return format_tool_result(items)
 end
 
 ---Execute the /todo command against the active session list.
@@ -340,16 +380,32 @@ local function todo_command(args)
   error("todo: unknown action; use list, add, done, undone, rm or clear")
 end
 
+---Append a short reminder while TODO items remain open.
+---@param stage string Request stage supplied by the host.
+---@param data table|nil Stage metadata supplied by the host.
+---@return table|nil Append payload with the reminder, or nil when all done.
+function request_append(stage, data)
+  if stage ~= "context" then
+    return nil
+  end
+  local _ = data
+  local items = load_items(active_session)
+  local open = open_count(items)
+  if open == 0 then
+    return nil
+  end
+  return {append = string.format(CONTEXT_REMINDER, open, #items)}
+end
+
 ---Register the todo_write tool, /todo command and session hooks.
 ---@return TodoRegistration Host bindings for the tool, command and hooks.
 function register()
   return {
     tools = {{
       name = "todo_write",
-      description = "Replace the session todo list. Pass the complete ordered list; "
-        .. "each item has text and done (optional boolean). Keep the list current: "
-        .. "set done=true when an item is finished, and pass an empty todos array "
-        .. "to clear the list when the work is complete or abandoned. "
+      description = "Session TODO list. Always pass the complete list: mark finished "
+        .. "items done=true immediately, and send todos=[] when all work is "
+        .. "finished or abandoned. Never leave stale unchecked items. "
         .. "Returns the numbered list.",
       schema = {
         type = "object",

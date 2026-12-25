@@ -21,8 +21,15 @@ The tool returns the numbered list with [ ]/[x] markers and updates the
 widget. Keep the list current as work progresses: call todo_write again
 with the complete list, set done: true for finished items, and pass an
 empty todos array to clear the list when the work is complete or
-abandoned. Do not leave stale unchecked items after a task. The user
-command accepts:
+abandoned. Do not leave stale unchecked items after a task.
+
+To make this hard to miss, the extension gives the model a short reminder
+in every todo_write result (while items are open, and when all are done)
+and injects a short reminder into the request context copy while any item
+remains open (permissions.request-append: [context]). The reminder says
+to mark finished items done=true and to clear the list with todos=[]
+when the work is done; it disappears as soon as no open items remain. The
+user command accepts:
 
 - /todo or /todo list - show the numbered list of the session;
 - /todo add <text> - append a pending item;
@@ -46,9 +53,10 @@ Files
 +---------------+--------------------------------------------------------------+
 | File          | Purpose                                                      |
 +---------------+--------------------------------------------------------------+
-| manifest.yaml | Extension manifest: lua runtime, storage permission,         |
-|               | todo_write tool, todo command, session hooks                 |
-| main.lua      | Lua entry point: register(), invoke(), event(), shutdown()   |
+| manifest.yaml | Extension manifest: lua runtime, storage and request-append  |
+|               | permissions, todo_write tool, todo command, session hooks    |
+| main.lua      | Lua entry point: register(), invoke(), request_append(),     |
+|               | event(), shutdown()                                          |
 | doc.lua       | This overview                                                |
 | main_test.lua | Lua unit tests run by luatest                                |
 | README.txt    | Generated plain-text documentation (do not edit)             |
@@ -57,9 +65,11 @@ Files
 
 Permissions and security
 
-The manifest is deny-by-default and requests only per-extension storage:
+The manifest is deny-by-default and requests only per-extension storage and
+a transient context reminder:
 
 - storage: true - the session todo list in ~/.we/ext-state/todo.json;
+- request-append: [context] - a short reminder while open items remain;
 - no filesystem, network, process, secret, model or agent access.
 
 Validation is fail-closed: a non-array todos value, a missing or empty
@@ -175,6 +185,24 @@ Widget position passed to we.ui.setWidget.
 
 - @type string
 
+local TOOL_REMINDER_OPEN
+
+Short reminder appended to a todo_write result while items remain open.
+
+- @type string
+
+local TOOL_REMINDER_DONE
+
+Short reminder appended to a todo_write result after all items are done.
+
+- @type string
+
+local CONTEXT_REMINDER
+
+Short reminder injected into the request context while items remain open.
+
+- @type string
+
 local active_session
 
 Session id of the active session from session_start.
@@ -235,6 +263,20 @@ Render the numbered list returned by the tool and the command.
 - @param items TodoItem[] List to render.
 - @return string Text with "[ ]"/"[x]" markers, or "No todos.".
 
+local open_count(items)
+
+Count items that are not marked done.
+
+- @param items TodoItem[] List to inspect.
+- @return integer Number of open items.
+
+local format_tool_result(items)
+
+Build the todo_write result with a short closing reminder.
+
+- @param items TodoItem[] List written by the model.
+- @return string Numbered list and reminder text.
+
 local widget_text(items)
 
 Build the compact TUI widget text for one list.
@@ -268,6 +310,14 @@ Execute the /todo command against the active session list.
 
 - @param args table Command payload with args string[] from the host.
 - @return string Command output shown to the user.
+
+request_append(stage, data)
+
+Append a short reminder while TODO items remain open.
+
+- @param stage string Request stage supplied by the host.
+- @param data table|nil Stage metadata supplied by the host.
+- @return table|nil Append payload with the reminder, or nil when all done.
 
 register()
 
