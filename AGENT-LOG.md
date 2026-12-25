@@ -2,6 +2,12 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-25 (AI-ассистент) <scrollbar-auto-hide-deferred> — ADR-0078 отложен, автоскрытие откатано
+
+- Решение Автора (`D-255`): после перезапуска `we` встроенное выделение мышью без `Shift` работает; автоскрытие полосы прокрутки пока не реализовывать, [ADR-0078](doc/ai/adr/0078-transcript-scrollbar-auto-hide.md) сохранить на будущее.
+- Реализация `1a41441e` откатана: восстановлены `fullscreen-scrollbar: always` по умолчанию, прежняя логика `auto`/`hidden`, конфигурация без `fullscreen-scrollbar-idle-seconds`, спецификация/руководство/handbook и проверка `UI-101` (статус `deferred`). Сохранено исправление передачи событий перетаскивания мыши (`?1002`) и встроенного выделения без `Shift`.
+- Тесты: `TestMouseDragSelectionWithoutShift`, `TestTranscriptScrollbarDragKeepsGesture`; `go test ./internal/config ./internal/tui ./internal/cmd -count=1` PASS.
+
 ## 2026-12-25 (AI-ассистент) <we-ext-lua-skill> — SKILL внесён в SPEC и защищён от дрейфа Lua API (`REQ-EXT-071`)
 
 - Нормативное требование `REQ-EXT-071` добавлено в `doc/SPEC/SPEC.md` §4.8 и `doc/SPEC/SPEC-D-interfaces.md` §5.9: `.agents/skills/we-ext-lua/SKILL.md` — нормативный авторский скил Lua-расширений; при изменении Lua API/событий он MUST обновляться в том же изменении. Обновлены `doc/CODING-STANDARD-LUA.md`, `SPEC-H`, `TRACE-MAP.tsv`/`TRACE.tsv` (339 строк).

@@ -28,6 +28,8 @@ const (
 	pasteReadTimeout = 250 * time.Millisecond
 	// doublePressWindow detects double Escape / Ctrl+C presses.
 	doublePressWindow = 500 * time.Millisecond
+	// scrollbarFlashDuration keeps the auto scrollbar visible after scrolling.
+	scrollbarFlashDuration = time.Second
 	// shellFallbackTimeout bounds a shell command when limits are zero.
 	shellFallbackTimeout = time.Duration(config.DefaultBashTimeoutMS) * time.Millisecond
 	// maxKillRing bounds the editor kill ring.

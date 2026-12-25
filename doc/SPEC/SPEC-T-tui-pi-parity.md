@@ -43,9 +43,9 @@
   модель, контекст, стоимость, режим) без подписей и сохраняет
   `sess:`/`think:`/`perm:`/`sub:` и метки байт `tx:`/`rx:` (`D-16/D-42/D-44`);
   `we` MUST отдавать эквивалентную информацию;
-- полоса прокрутки pi и `we` по умолчанию `auto` (транзиентная); `we`
-  настраивает задержку (`D-251`) и сохраняет режимы `always` (как в `D-42`)
-  и `hidden`;
+- полоса прокрутки pi по умолчанию `auto` (транзиентная); `we` по
+  `D-42` показывает её при переполнении (`always`), режимы
+  `auto`/`always`/`hidden` MUST поддерживаться настройкой;
 - встроенная тема `pi` — we-вдохновлённая палитра (`D-45`), не
   побайтовая копия; `we` сохраняет набор тем `cterm`-стиля;
 - наблюдение за субагентами (`I-22`, `ADR-0026`, `REQ-TUI-030..032`):
@@ -1594,11 +1594,7 @@ pie, mindmap, timeline, gitGraph; общий слой statements, canvas, labels
 `defaultTools`, `sessionDir`, `compaction.*`, `branchSummary.*`, `theme`,
 `quietStartup` (`false`/`true`/`"header"`), `tuiMode` (`fullscreen`/
 `regular`), `fullscreenExitOutput` (`transcript`/`resume-hint`),
-`fullscreen-scrollbar` (`auto`/`always`/`hidden`, умолч. `auto`),
-`fullscreen-scrollbar-idle-seconds` (1..60, умолч. 5, только для `auto`;
-скрытая полоса не принимает клики и при переполнении сохраняет правый
-столбец без перепереноса; пейджер handbook и панель промптов не используют
-этот таймер, `REQ-TUI-014`), `scroll-lines` (1..8, умолч. 2),
+`fullscreenScrollbar` (`auto`/`always`/`hidden`), `scroll-lines` (1..8, умолч. 2),
 `tps-window-seconds` (1..60, умолч. 5), `fullscreenCopyOnSelect`,
 `fullscreenWheelScrollLines` (`auto`/1..100), `editorPaddingX` (0..3),
 `outputPad` (0/1), `autocompleteMaxVisible` (3..20, умолч. 5),
@@ -1906,5 +1902,5 @@ ANSI, значение окрашено семантически темой; п�
   Mermaid реализован (§5.14, tmux `UI-085`); `OPEN-16` закрыт (§5.12–5.14).
 - `OPEN-17`: подтвердить/сохранить отличия `we` от pi 1.10.0 по
   подписям футера (`D-42/D-44`), режиму полосы прокрутки по умолчанию
-  (исторически `always` по `D-42`; заменено на `auto` в `D-251`) и `/help`
-  как we-расширению (`SPEC-I`).
+  (`always` по `D-42` против `auto` у pi) и `/help` как we-расширению
+  (`SPEC-I`).

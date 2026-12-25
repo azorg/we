@@ -58,13 +58,13 @@ const (
 ```
 
 <a name="LeafCount"></a>
-LeafCount is the number of option leaves of the live matrix: 274 leaves of
-config.BuildMenuTree() (config 139, models 33, keys 66, mcp 13,
+LeafCount is the number of option leaves of the live matrix: 273 leaves of
+config.BuildMenuTree() (config 138, models 33, keys 66, mcp 13,
 permissions 17, trust 3, auth 3) plus the redaction.yaml leaf
 projects.<workspace>.policy.
 
 ```go
-const LeafCount = 275
+const LeafCount = 274
 ```
 
 <a name="TemplateLeafCount"></a>

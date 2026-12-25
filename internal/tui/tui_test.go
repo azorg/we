@@ -1162,7 +1162,6 @@ func TestPiLayoutScrollbarAndRows(t *testing.T) {
 	for i := 0; i < 40; i++ {
 		s.say("transcript line " + strings.Repeat("word ", 12) + "end")
 	}
-	s.scrollbarMode = "always"
 	s.cursor = 5
 	s.renderRawAt(f, []rune("hello"), 80, 24)
 	data, _ := os.ReadFile(f.Name())

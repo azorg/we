@@ -283,32 +283,6 @@ func TestInlineImageScrollbarColumnStaysIntact(t *testing.T) {
 	checkScrollbar("scrolled")
 }
 
-func TestInlineImageScrollbarCellsClearOnIdle(t *testing.T) {
-	useImageTestEnv(t, "TERM_PROGRAM", "kitty")
-	s := newTranscriptTestSession(t)
-	s.rawMode = true
-	s.scrollbarMode = "auto"
-	for range 40 {
-		s.say("transcript line")
-	}
-	s.beginUserGroup("look @pic.png")
-	s.appendUserImages([]llm.ContentBlock{{Type: "image", MediaType: "image/png", Data: testPNGBase64(100, 100)}})
-	const cols, rows = 80, 24
-	s.scrollBottom()
-	shown := renderFrameRaw(t, s, cols, rows)
-	if len(s.lastImageBlocks) == 0 || !s.scrollbarShown {
-		t.Fatal("test requires a visible image and scrollbar")
-	}
-	s.scrollbarVisibleUntil = time.Now().Add(-time.Second)
-	hidden := renderFrameRaw(t, s, cols, rows)
-	grid := simulateFrame(shown+hidden, cols, rows)
-	for row := 0; row < s.renderedVisible; row++ {
-		if cell := grid[row][cols-1]; cell == '│' || cell == '┃' {
-			t.Errorf("row %d still has scrollbar cell %q (image=%v)", row, cell, isImageCovered(s.lastImageBlocks, row))
-		}
-	}
-}
-
 func isImageCovered(blocks []frameImageBlock, row int) bool {
 	for _, blk := range blocks {
 		if row >= blk.First && row <= blk.Last {

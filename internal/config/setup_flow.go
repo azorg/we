@@ -561,12 +561,6 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error {
 			return err
 		}
 		c.FullscreenScrollbar = v
-	case "fullscreen-scrollbar-idle-seconds":
-		n, err := ParseInt(key, raw, MinFullscreenScrollbarIdleSeconds, false)
-		if err != nil || n > MaxFullscreenScrollbarIdleSeconds {
-			return fmt.Errorf("%s must be %d..%d", key, MinFullscreenScrollbarIdleSeconds, MaxFullscreenScrollbarIdleSeconds)
-		}
-		c.FullscreenScrollbarIdleSeconds = n
 	case "double-escape-action":
 		v, err := ParseEnum(key, raw, []string{"tree", "fork", "none"})
 		if err != nil {
@@ -825,8 +819,6 @@ func SetupConfigValue(cfg Config, key string) string {
 		return strconv.FormatBool(cfg.Mouse)
 	case "fullscreen-scrollbar":
 		return cfg.FullscreenScrollbar
-	case "fullscreen-scrollbar-idle-seconds":
-		return strconv.Itoa(cfg.FullscreenScrollbarIdleSeconds)
 	case "double-escape-action":
 		return cfg.DoubleEscapeAction
 	case "enable-skill-commands":
@@ -963,8 +955,6 @@ func UnsetSetupKey(c *Config, key string) error {
 		c.Mouse = def.Mouse
 	case "fullscreen-scrollbar":
 		c.FullscreenScrollbar = def.FullscreenScrollbar
-	case "fullscreen-scrollbar-idle-seconds":
-		c.FullscreenScrollbarIdleSeconds = def.FullscreenScrollbarIdleSeconds
 	case "double-escape-action":
 		c.DoubleEscapeAction = def.DoubleEscapeAction
 	case "enable-skill-commands":

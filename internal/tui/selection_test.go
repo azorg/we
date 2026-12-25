@@ -115,7 +115,6 @@ func TestSoftwareCursorAndScrollbarDrag(t *testing.T) {
 		themeName: "dark", theme: th, redaction: redact.NewDefault(),
 		opts: Options{WorkDir: t.TempDir()}, transcript: many,
 	}
-	s.scrollbarMode = "always"
 	s.renderRawAt(f, []rune("abc"), 80, 24)
 	if !s.scrollbarShown {
 		t.Fatalf("expected overflow scrollbar for long transcript")

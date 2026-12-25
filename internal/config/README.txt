@@ -100,14 +100,8 @@ const (
 	DefaultEnableSkillCommands = true
 	// DefaultToolsExpandHome expands a leading ~ in file tool paths to home.
 	DefaultToolsExpandHome = true
-	// DefaultFullscreenScrollbar shows the fullscreen scrollbar during navigation.
-	DefaultFullscreenScrollbar = "auto"
-	// DefaultFullscreenScrollbarIdleSeconds is the delay before hiding the auto scrollbar.
-	DefaultFullscreenScrollbarIdleSeconds = 5
-	// MinFullscreenScrollbarIdleSeconds is the shortest auto-hide delay.
-	MinFullscreenScrollbarIdleSeconds = 1
-	// MaxFullscreenScrollbarIdleSeconds is the longest auto-hide delay.
-	MaxFullscreenScrollbarIdleSeconds = 60
+	// DefaultFullscreenScrollbar keeps the fullscreen scrollbar always visible.
+	DefaultFullscreenScrollbar = "always"
 	// DefaultScrollLines is the transcript scroll step per wheel notch and
 	// Ctrl+Up/Down.
 	DefaultScrollLines = 2
@@ -757,11 +751,8 @@ type Config struct {
 	// EnableSkillCommands registers SKILL.md resources as /skill:<name> TUI commands (default true).
 	EnableSkillCommands bool `yaml:"enable-skill-commands" json:"enable-skill-commands"`
 
-	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto (default), always, or hidden.
+	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
 	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
-
-	// FullscreenScrollbarIdleSeconds sets the auto scrollbar hide delay after navigation (1..60 seconds, default 5).
-	FullscreenScrollbarIdleSeconds int `yaml:"fullscreen-scrollbar-idle-seconds" json:"fullscreen-scrollbar-idle-seconds"`
 
 	// ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..8, default 2).
 	ScrollLines int `yaml:"scroll-lines" json:"scroll-lines"`

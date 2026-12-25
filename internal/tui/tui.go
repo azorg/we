@@ -2000,7 +2000,7 @@ func (s *session) advanceWorkingSpinner(now, lastTick time.Time) (time.Time, boo
 	if now.Sub(lastTick) < spinnerTickInterval {
 		return lastTick, false
 	}
-	if !s.busy && s.pendingApproval == nil && s.pendingRedaction == nil {
+	if !s.busy && s.pendingApproval == nil && s.pendingRedaction == nil && !s.scrollbarExpired() {
 		return now, false
 	}
 	s.spinner++
@@ -2127,7 +2127,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		renderFrame()
 	}
 	workActive := func() bool {
-		return s.busy || s.pendingApproval != nil || s.pendingRedaction != nil
+		return s.busy || s.pendingApproval != nil || s.pendingRedaction != nil || s.scrollbarExpired()
 	}
 	for !s.exited {
 		tick, advanced := s.advanceWorkingSpinner(time.Now(), lastTick)
@@ -2207,17 +2207,6 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		if ctx.Err() != nil {
 			break
 		}
-		// A hidden scrollbar needs no polling beyond the existing idle loop.
-		// When visible, bound the read by its deadline so it clears without input.
-		if s.scrollbarShown && !s.scrollbarDragging && s.handbookPager == nil &&
-			s.scrollbarMode == "auto" && !s.scrollbarVisibleUntil.IsZero() {
-			remaining := time.Until(s.scrollbarVisibleUntil)
-			if remaining <= 0 {
-				renderDue(true)
-			} else if remaining < wait {
-				wait = remaining
-			}
-		}
 		b, ok, err := readInputByte(s.rawReader, in.Fd(), wait)
 		if err != nil {
 			return nil
@@ -2295,7 +2284,6 @@ func (s *session) handleRawSearchByte(b byte) {
 }
 
 func (s *session) scrollToTranscriptLine(idx int) {
-	s.touchScrollbar()
 	sourceLen := len(s.searchSourceLines())
 	if idx < 0 {
 		idx = 0
@@ -2738,20 +2726,25 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		return all, groups, views
 	}
 	mode := normalizeScrollbarMode(s.scrollbarMode)
-	if pager && mode == "auto" {
-		// The modal pager has no transcript navigation deadline of its own.
-		mode = "always"
-	}
 	all, allGroups, allViews := buildTranscript(cols - 1)
 	overflow := len(all) > visible || s.scroll > 0
-	reserveScroll := overflow && mode != "hidden" && !s.regularMode
-	if reserveScroll {
+	showScroll := overflow && mode != "hidden"
+	if s.regularMode {
+		showScroll = false
+	}
+	if showScroll && mode == "auto" {
+		showScroll = !s.scrollbarVisibleUntil.IsZero() && time.Now().Before(s.scrollbarVisibleUntil)
+		if !showScroll {
+			s.scrollbarVisibleUntil = time.Time{}
+		}
+	}
+	if showScroll {
 		all, allGroups, allViews = buildTranscript(cols - 2)
+		showScroll = len(all) > visible || s.scroll > 0
 	} else if overflow {
+		// Without a visible scrollbar use the full transcript width.
 		all, allGroups, allViews = buildTranscript(cols)
 	}
-	showScroll := reserveScroll && (pager || !s.selection.drag) &&
-		(mode == "always" || s.scrollbarDragging || time.Now().Before(s.scrollbarVisibleUntil))
 	if !pager {
 		if s.followPaused && len(s.renderedAll) > 0 {
 			// Manual scroll pins the top transcript line while new output or dock
@@ -2809,7 +2802,6 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.renderedStart = start
 	s.renderedVisible = visible
 	s.renderedCols = cols
-	scrollbarWasShown := s.scrollbarShown
 	s.scrollbarShown = showScroll
 	s.renderedPromptLines = append([]int(nil), promptStarts...)
 	lines := all[start:end]
@@ -2863,7 +2855,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			// scrollbar column so the track/thumb cell stays on the row.
 			jump := "↓ Jump to latest message · Ctrl+End"
 			avail := cols
-			if reserveScroll {
+			if showScroll {
 				avail = cols - 1
 			}
 			if markdown.VisibleWidth(jump) > avail {
@@ -3162,15 +3154,6 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				}
 			}
 			changed[i] = row != prev || forced
-		}
-		if scrollbarWasShown && !showScroll {
-			// Image rows paint their scrollbar cells outside outRows.
-			// Redraw those rows so the old cells are erased as well.
-			for _, blk := range imageBlocks {
-				for row := max(0, blk.First); row <= blk.Last && row < len(changed); row++ {
-					changed[row] = true
-				}
-			}
 		}
 		// A placement is re-sent when the image layout changed or when any row it
 		// covers changed; an unchanged frame never re-sends an image.

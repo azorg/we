@@ -357,7 +357,7 @@ func ThemeNames() []string
 ```
 
 <a name="VisibleWidthLine"></a>
-## func [VisibleWidthLine](<layout.go#L546>)
+## func [VisibleWidthLine](<layout.go#L545>)
 
 VisibleWidthLine returns visible width of one line (exported wrapper used by
 tests via markdown).

@@ -16,7 +16,7 @@ var configTopKeys = map[string]bool{
 	"defaultModel": true, "defaultRef": true, "lastModel": true,
 	"providers": true, "http-proxy": true, "httpProxy": true, "theme": true, "tui-mode": true, "tuiMode": true,
 	"quiet-startup": true, "quietStartup": true, "enable-skill-commands": true, "enableSkillCommands": true,
-	"fullscreen-scrollbar": true, "fullscreenScrollbar": true, "fullscreen-scrollbar-idle-seconds": true,
+	"fullscreen-scrollbar": true, "fullscreenScrollbar": true,
 	"scroll-lines": true, "scrollLines": true, "tps-window-seconds": true, "tpsWindowSeconds": true,
 	"double-escape-action": true, "doubleEscapeAction": true, "hide-thinking-block": true, "hideThinkingBlock": true,
 	"mouse": true, "redaction": true, "output": true, "permission-mode": true, "permissionMode": true,

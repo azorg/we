@@ -16,7 +16,6 @@ A path is addressed as `<command> <path>` (for example `we config ui.lang ru`, i
 - `config quiet-startup` — startup banner: false, true or header
 - `config enable-skill-commands` — expose SKILL.md resources as commands
 - `config fullscreen-scrollbar` — fullscreen scrollbar visibility
-- `config fullscreen-scrollbar-idle-seconds` — auto-hide delay after scrolling (1..60 seconds)
 - `config scroll-lines` — transcript lines per wheel notch (1..8)
 - `config tps-window-seconds` — sliding window for tokens/sec (1..60)
 - `config double-escape-action` — action on double Escape
