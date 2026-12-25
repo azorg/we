@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/linewrap"
 	"github.com/azorg/we/pkg/markdown"
 	"github.com/azorg/we/pkg/textwidth"
@@ -639,21 +640,19 @@ func normalizeScrollbarMode(mode string) string {
 	case "auto", "always", "hidden":
 		return strings.ToLower(strings.TrimSpace(mode))
 	default:
-		return "always"
+		return config.DefaultFullscreenScrollbar
 	}
-}
-
-func (s *session) scrollbarExpired() bool {
-	if normalizeScrollbarMode(s.scrollbarMode) != "auto" {
-		return false
-	}
-	return !s.scrollbarVisibleUntil.IsZero() && !time.Now().Before(s.scrollbarVisibleUntil)
 }
 
 func (s *session) touchScrollbar() {
-	if normalizeScrollbarMode(s.scrollbarMode) == "auto" {
-		s.scrollbarVisibleUntil = time.Now().Add(scrollbarFlashDuration)
+	if s.regularMode || normalizeScrollbarMode(s.scrollbarMode) != "auto" {
+		return
 	}
+	seconds := s.cfg.FullscreenScrollbarIdleSeconds
+	if seconds < config.MinFullscreenScrollbarIdleSeconds || seconds > config.MaxFullscreenScrollbarIdleSeconds {
+		seconds = config.DefaultFullscreenScrollbarIdleSeconds
+	}
+	s.scrollbarVisibleUntil = time.Now().Add(time.Duration(seconds) * time.Second)
 }
 
 // compactFooterLine returns one-line footer for small terminals: it keeps

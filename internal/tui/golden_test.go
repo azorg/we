@@ -89,6 +89,7 @@ func TestGoldenFrames(t *testing.T) {
 			for i := 1; i <= 30; i++ {
 				s.transcript = append(s.transcript, "transcript line "+itoa3(i))
 			}
+			s.scrollbarMode = "always" // Keep the geometry fixture independent of time.
 			s.scroll = 12
 			return s
 		}, 80, 24},

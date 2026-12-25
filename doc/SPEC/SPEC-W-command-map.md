@@ -419,6 +419,7 @@ we
 | `quiet-startup` | `config.yaml:Config.QuietStartup — string` |
 | `enable-skill-commands` | `config.yaml:Config.EnableSkillCommands — bool` |
 | `fullscreen-scrollbar` | `config.yaml:Config.FullscreenScrollbar — string` |
+| `fullscreen-scrollbar-idle-seconds` | `config.yaml:Config.FullscreenScrollbarIdleSeconds — int` |
 | `scroll-lines` | `config.yaml:Config.ScrollLines — int` |
 | `tps-window-seconds` | `config.yaml:Config.TpsWindowSeconds — int` |
 | `double-escape-action` | `config.yaml:Config.DoubleEscapeAction — string` |

@@ -417,9 +417,9 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check(foot[0].startswith(ws + " ") and estimated_context.search(foot[0]) and "dir:" not in foot[0], f"footer line 1 split/bad: {foot[0]!r}")
         check(foot[1].startswith("sess:") and "cost:" not in foot[1], f"footer line 2 split/bad: {foot[1]!r}")
         check(not any(l.startswith(":chat") or l.strip() == "gs" for l in lines), "footer/help broke mid-token")
-        check(any(("┃" in l or "│" in l) for l in lines[:19]), "scrollbar missing for overflowing /help transcript")
+        check(not any(l.rstrip().endswith(("┃", "│")) for l in lines[:19]), "default auto scrollbar must stay hidden without scrolling")
         save_artifact("UI-002", "we")
-        return "words/fields intact, scrollbar visible"
+        return "words/fields intact, auto scrollbar initially hidden"
 
     # UI-003 editor cursor, multiline, soft-wrap
     def ui003():
@@ -695,8 +695,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Enter")
             tmux.wait_text("we", "Editor keys:")
             clear_editor()
-        time.sleep(0.1)
-        lines = tmux.capture("we")
+        tmux.send("we", key="C-End")
+        lines = tmux.wait_until("we", lambda ls: any(l.endswith("┃") for l in ls[:19]), 2, "scrollbar after Ctrl+End")
         first = "\n".join(lines)
         check(any("┃" in l for l in lines[:19]), "scrollbar thumb missing after overflow")
         check(any("│" in l for l in lines[:19]), "scrollbar track missing after overflow")
@@ -1179,7 +1179,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Enter")
             tmux.wait_text("we", "Editor keys:")
             clear_editor()
-        we_scroll = tmux.capture("we")
+        tmux.send("we", key="PageUp")
+        we_scroll = tmux.wait_until("we", lambda ls: any(l.endswith("┃") for l in ls[:19]), 2, "we scrollbar")
         check(any(("│" in l or "┃" in l) for l in pi_scroll), "pi scrollbar missing")
         check(any(("│" in l or "┃" in l) for l in we_scroll), "we scrollbar missing in parity check")
         save_artifact("UI-009-pi", "pi")
@@ -1866,7 +1867,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             sessions_dir = os.path.join(work, "sessions_style")
             os.makedirs(sessions_dir, exist_ok=True)
             with open(os.path.join(style_agent, "config.yaml"), "w") as f:
-                f.write("permission-mode: full-access\ntheme: dark\n")
+                f.write("permission-mode: full-access\ntheme: dark\nfullscreen-scrollbar: always\n")
             with open(os.path.join(style_agent, "models.yaml"), "w") as f:
                 f.write(
                     f"default-model: mock/m1\nproviders:\n  mock:\n"
@@ -2233,13 +2234,13 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Enter")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls),
+                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls),
                 3,
                 "bare /config opens the implicit config branch tree",
             )
             text = "\n".join(lines)
             for item in ("1) config:show", "2) config:validate", "3) config:reload",
-                         "4) config:theme", "10) config:tps-window-seconds"):
+                         "4) config:theme", "9) config:fullscreen-scrollbar-idle-seconds", "10) config:scroll-lines"):
                 check(item in text, f"config branch tree missing {item!r}:\n{text}")
             for old in ("1) config ", "2) models", "7) auth"):
                 check(old not in text, f"removed config root branch list still shown {old!r}:\n{text}")
@@ -2249,7 +2250,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Tab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 1) config:show") for l in ls),
                 2,
                 "config branch TAB selects first child",
@@ -2257,7 +2258,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Tab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (2/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (2/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 2) config:validate") for l in ls),
                 2,
                 "config branch TAB selects second child",
@@ -2265,7 +2266,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="BTab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 1) config:show") for l in ls),
                 2,
                 "config branch Shift+Tab selects first child",
@@ -2273,15 +2274,15 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="BTab")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (68/68)" in l for l in ls)
-                and any(l.strip().startswith("→ 68) config:limits") for l in ls),
+                lambda ls: any("[config] Configuration (config) (69/69)" in l for l in ls)
+                and any(l.strip().startswith("→ 69) config:limits") for l in ls),
                 2,
                 "config branch Shift+Tab wraps to limits",
             )
             tmux.send("we", key="Tab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 1) config:show") for l in ls),
                 2,
                 "config branch TAB wraps to first child",
@@ -2291,7 +2292,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.send("we", key="Tab")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (4/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (4/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 4) config:theme") for l in ls),
                 2,
                 "config branch TAB to theme",
@@ -2384,7 +2385,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(not os.path.exists(cfg_path), "/redaction preview wrote config.yaml")
             check(all(visible_len(l) <= 80 for l in lines), "UI-043 row wider than 80")
             save_artifact("UI-043", "we")
-            return "bare /config opens config.yaml branch (1/68); TAB/Shift+Tab cycles children and wraps; Enter theme/TAB values; Esc cancels no-write; /config config hint fails closed; /redaction status|preview mask without write"
+            return "bare /config opens config.yaml branch (1/69); TAB/Shift+Tab cycles children and wraps; Enter theme/TAB values; Esc cancels no-write; /config config hint fails closed; /redaction status|preview mask without write"
         finally:
             if tmux.has_session("we"):
                 tmux.kill_session("we")
@@ -3857,7 +3858,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("wefollow", key="Enter")
             tmux.wait_until(
                 "wefollow",
-                lambda ls: any("Working" in l for l in ls) and any("┃" in l for l in ls[:19]),
+                lambda ls: any("Working" in l for l in ls) and any("stream-line-" in l for l in ls[:19]),
                 6,
                 "overflowing stream",
             )
@@ -5088,7 +5089,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, text="/config --path .we/config.yaml ")
             lines = tmux.wait_until(
                 session,
-                lambda ls: any("(1/143)" in l for l in ls) and any(l.strip().startswith("→ show") for l in ls),
+                lambda ls: any("(1/144)" in l for l in ls) and any(l.strip().startswith("→ show") for l in ls),
                 5,
                 "/config --path completes the addressed file leaves",
             )
@@ -7049,6 +7050,60 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             mock.close()
 
     record("UI-100", ui100)
+
+    def ui101():
+        cfg_path = os.path.join(agent, "config.yaml")
+        original_cfg = None
+        if os.path.exists(cfg_path):
+            with open(cfg_path, "rb") as f:
+                original_cfg = f.read()
+        with open(cfg_path, "w") as f:
+            f.write("fullscreen-scrollbar-idle-seconds: 2\n")
+
+        def has_bar(lines):
+            return any(l.endswith(("│", "┃")) for l in lines[:19])
+
+        def text(lines):
+            return [l.removesuffix("│").removesuffix("┃").rstrip() for l in lines[:19]]
+
+        try:
+            start_we()
+            for _ in range(3):
+                tmux.send("we", text="/help")
+                tmux.send("we", key="Enter")
+                tmux.wait_text("we", "Editor keys:")
+                clear_editor()
+            check(not has_bar(tmux.capture("we")), "scrollbar shown before scrolling")
+            tmux.send("we", key="PageUp")
+            shown = tmux.wait_until("we", has_bar, 2, "scrollbar after PageUp")
+            save_artifact("UI-101-visible", "we")
+            tmux.send("we", text="\x1b[<0;3;1M")
+            tmux.wait_until("we", lambda ls: not has_bar(ls), 1, "scrollbar to hide during built-in selection")
+            tmux.send("we", text="\x1b[<0;3;1m")
+            tmux.wait_until("we", has_bar, 1, "scrollbar to return after releasing selection")
+            tmux.send("we", key="C-End")
+            tmux.wait_until("we", lambda ls: has_bar(ls) and text(ls) != text(shown), 2, "Ctrl+End")
+            # Repeat navigation after some of the interval and measure
+            # expiry relative to the last action, not the first one.
+            time.sleep(0.8)
+            tmux.send("we", key="PageUp")
+            again = tmux.wait_until("we", lambda ls: has_bar(ls) and text(ls) == text(shown), 2, "second PageUp")
+            reset_at = time.monotonic()
+            hidden = tmux.wait_until("we", lambda ls: not has_bar(ls), 3, "scrollbar to disappear without input")
+            check(time.monotonic() - reset_at >= 1.6, "scrollbar did not honor or restart the configured delay")
+            check(text(hidden) == text(again), "idle hide changed the visible transcript")
+            save_artifact("UI-101", "we")
+            tmux.send("we", key="PageDown")
+            tmux.wait_until("we", has_bar, 2, "scrollbar to reappear after hiding")
+            return "initially hidden, shows on PageUp, restarts the idle delay, hides without changing text, reappears"
+        finally:
+            if original_cfg is None:
+                os.remove(cfg_path)
+            else:
+                with open(cfg_path, "wb") as f:
+                    f.write(original_cfg)
+
+    record("UI-101", ui101)
 
     shutil.rmtree(work, ignore_errors=True)
     return results

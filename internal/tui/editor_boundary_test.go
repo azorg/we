@@ -130,7 +130,7 @@ func TestExternalEditorRestoresTerminalAndKeepsDraftOnFailure(t *testing.T) {
 				t.Error("terminal or differential frame was not reset after returning from the editor")
 			}
 			got, err := os.ReadFile(out.Name())
-			want := "\x1b[?2004l\x1b[?1006l\x1b[?1000l\x1b[?25h\x1b[?1049l\x1b[?1049h\x1b[?25h\x1b[?2004h\x1b[?1000h\x1b[?1006h"
+			want := "\x1b[?2004l\x1b[?1006l\x1b[?1002l\x1b[?25h\x1b[?1049l\x1b[?1049h\x1b[?25h\x1b[?2004h\x1b[?1002h\x1b[?1006h"
 			if err != nil || string(got) != want {
 				t.Errorf("terminal transitions = %q, %v; want %q", got, err, want)
 			}

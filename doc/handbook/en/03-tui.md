@@ -63,7 +63,12 @@ fields by terminal width. Full field list: `reference-tui`.
 
 - `Ctrl+Shift+F`/`Alt+S` — transcript search (`Enter` next, `Esc` close);
   `/search <text>` — list matching lines.
-- Scrolling with wheel and keys, scrollbar, jump to latest (`Ctrl+End`).
+- Scrolling with wheel and keys; `Ctrl+End` jumps to the latest message.
+  In fullscreen, the scrollbar appears on scroll and hides after 5 seconds
+  by default. Wait for it to disappear before using terminal selection so
+  the scrollbar characters are not copied. Set the delay (1–60 seconds)
+  with `/config fullscreen-scrollbar-idle-seconds 3`; set the mode with
+  `/config fullscreen-scrollbar auto|always|hidden`.
 - Themes are selected with `/config theme <name>` (14 built-in themes,
   including `pi`); custom themes live in `~/.we/themes/*.yaml`.
 - Interface language — `/config ui.lang ru|en|auto`.

@@ -52,8 +52,11 @@ type Config struct {
 	// EnableSkillCommands registers SKILL.md resources as /skill:<name> TUI commands (default true).
 	EnableSkillCommands bool `yaml:"enable-skill-commands" json:"enable-skill-commands"`
 
-	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
+	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto (default), always, or hidden.
 	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
+
+	// FullscreenScrollbarIdleSeconds sets the auto scrollbar hide delay after navigation (1..60 seconds, default 5).
+	FullscreenScrollbarIdleSeconds int `yaml:"fullscreen-scrollbar-idle-seconds" json:"fullscreen-scrollbar-idle-seconds"`
 
 	// ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..8, default 2).
 	ScrollLines int `yaml:"scroll-lines" json:"scroll-lines"`
@@ -445,17 +448,18 @@ func NewStore(dir string) *Store {
 // Default returns zero-config defaults.
 func Default() Config {
 	return Config{
-		PermissionMode:      DefaultPermissionMode,
-		Theme:               DefaultTheme,
-		TuiMode:             DefaultTuiMode,
-		QuietStartup:        DefaultQuietStartup,
-		EnableSkillCommands: DefaultEnableSkillCommands,
-		Tools:               ToolsConfig{ExpandHome: DefaultToolsExpandHome},
-		FullscreenScrollbar: DefaultFullscreenScrollbar,
-		ScrollLines:         DefaultScrollLines,
-		TpsWindowSeconds:    DefaultTpsWindowSeconds,
-		DoubleEscapeAction:  DefaultDoubleEscapeAction,
-		HideThinkingBlock:   DefaultHideThinkingBlock,
+		PermissionMode:                 DefaultPermissionMode,
+		Theme:                          DefaultTheme,
+		TuiMode:                        DefaultTuiMode,
+		QuietStartup:                   DefaultQuietStartup,
+		EnableSkillCommands:            DefaultEnableSkillCommands,
+		Tools:                          ToolsConfig{ExpandHome: DefaultToolsExpandHome},
+		FullscreenScrollbar:            DefaultFullscreenScrollbar,
+		FullscreenScrollbarIdleSeconds: DefaultFullscreenScrollbarIdleSeconds,
+		ScrollLines:                    DefaultScrollLines,
+		TpsWindowSeconds:               DefaultTpsWindowSeconds,
+		DoubleEscapeAction:             DefaultDoubleEscapeAction,
+		HideThinkingBlock:              DefaultHideThinkingBlock,
 		Output: OutputConfig{
 			Level:         DefaultOutputLevel,
 			Thinking:      DefaultOutputThinking,
@@ -873,6 +877,9 @@ func (c Config) Validate() error {
 	case "", "auto", "always", "hidden":
 	default:
 		return fmt.Errorf("config: invalid fullscreen-scrollbar %q (auto|always|hidden)", c.FullscreenScrollbar)
+	}
+	if c.FullscreenScrollbarIdleSeconds < MinFullscreenScrollbarIdleSeconds || c.FullscreenScrollbarIdleSeconds > MaxFullscreenScrollbarIdleSeconds {
+		return fmt.Errorf("config: invalid fullscreen-scrollbar-idle-seconds %d (want %d..%d)", c.FullscreenScrollbarIdleSeconds, MinFullscreenScrollbarIdleSeconds, MaxFullscreenScrollbarIdleSeconds)
 	}
 	if c.ScrollLines < MinScrollLines || c.ScrollLines > MaxScrollLines {
 		return fmt.Errorf("config: invalid scroll-lines %d (want %d..%d)", c.ScrollLines, MinScrollLines, MaxScrollLines)

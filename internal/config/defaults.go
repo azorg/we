@@ -20,8 +20,14 @@ const (
 	DefaultEnableSkillCommands = true
 	// DefaultToolsExpandHome expands a leading ~ in file tool paths to home.
 	DefaultToolsExpandHome = true
-	// DefaultFullscreenScrollbar keeps the fullscreen scrollbar always visible.
-	DefaultFullscreenScrollbar = "always"
+	// DefaultFullscreenScrollbar shows the fullscreen scrollbar during navigation.
+	DefaultFullscreenScrollbar = "auto"
+	// DefaultFullscreenScrollbarIdleSeconds is the delay before hiding the auto scrollbar.
+	DefaultFullscreenScrollbarIdleSeconds = 5
+	// MinFullscreenScrollbarIdleSeconds is the shortest auto-hide delay.
+	MinFullscreenScrollbarIdleSeconds = 1
+	// MaxFullscreenScrollbarIdleSeconds is the longest auto-hide delay.
+	MaxFullscreenScrollbarIdleSeconds = 60
 	// DefaultScrollLines is the transcript scroll step per wheel notch and
 	// Ctrl+Up/Down.
 	DefaultScrollLines = 2

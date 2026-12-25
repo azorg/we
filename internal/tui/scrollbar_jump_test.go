@@ -105,6 +105,7 @@ func scrollbarColumn(t *testing.T, rows []string, visible, cols int) (string, in
 // the indicator appears or hides while scrolling.
 func TestScrollbarKeepsJumpIndicatorRow(t *testing.T) {
 	s, f := newFollowTestSession(t, 60)
+	s.scrollbarMode = "always"
 	s.colors = true
 	s.bindings = LoadKeybindings("")
 	rows := renderPlainFrame(t, s, f, 80, 24)

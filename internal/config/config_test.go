@@ -204,7 +204,7 @@ func Test_FullscreenScrollbarConfigValidation(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
 	cfg, err := Load("")
-	if err != nil || cfg.FullscreenScrollbar != "always" {
+	if err != nil || cfg.FullscreenScrollbar != "auto" {
 		t.Fatalf("default scrollbar=%q err=%v", cfg.FullscreenScrollbar, err)
 	}
 	for _, mode := range []string{"auto", "always", "hidden"} {
@@ -216,6 +216,34 @@ func Test_FullscreenScrollbarConfigValidation(t *testing.T) {
 	cfg.FullscreenScrollbar = "bogus"
 	if err := cfg.Validate(); err == nil {
 		t.Fatal("invalid fullscreen-scrollbar accepted")
+	}
+}
+
+func Test_FullscreenScrollbarIdleSeconds(t *testing.T) {
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	if got := Default().FullscreenScrollbarIdleSeconds; got != 5 {
+		t.Fatalf("default idle delay = %d, want 5", got)
+	}
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	for _, tc := range []struct {
+		value string
+		want  int
+	}{
+		{"1", 1}, {"60", 60}, {"0", 0}, {"-1", 0}, {"61", 0}, {"1.5", 0}, {"nope", 0},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			if err := os.WriteFile(path, []byte("strict-config: true\nfullscreen-scrollbar-idle-seconds: "+tc.value+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := Load(path)
+			if tc.want == 0 {
+				if err == nil {
+					t.Fatal("accepted invalid YAML delay")
+				}
+			} else if err != nil || cfg.FullscreenScrollbarIdleSeconds != tc.want {
+				t.Fatalf("idle delay = %d, error = %v, want %d", cfg.FullscreenScrollbarIdleSeconds, err, tc.want)
+			}
+		})
 	}
 }
 

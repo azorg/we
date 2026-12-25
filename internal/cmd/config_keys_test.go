@@ -36,6 +36,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"config:tui-mode", "regular", "regular"},
 		{"config:quiet-startup", "header", "header"},
 		{"config:hide-thinking-block", "true", "true"},
+		{"config:fullscreen-scrollbar-idle-seconds", "7", "7"},
 		{"config:tps-window-seconds", "7", "7"},
 		{"config:mouse", "false", "false"},
 		{"config:log-level", "warn", "warn"},

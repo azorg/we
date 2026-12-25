@@ -99,6 +99,8 @@
 
 | ADR-0077 | [0077-render-hint-system-prompt.md](0077-render-hint-system-prompt.md) | Подсказка о рендеринге Mermaid в системном промпте TUI (только main-сессия; Markdown/LaTeX не дублируются по A/B-эксперименту) | ПРИНЯТО | `D-244`, протокол 0091 |
 
+| ADR-0078 | [0078-transcript-scrollbar-auto-hide.md](0078-transcript-scrollbar-auto-hide.md) | Автоскрытие полосы прокрутки транскрипта | На утверждении Автора | `D-251` |
+
 ## Правила
 
 1. Новый ADR — новый номер `NNNN`; принятый не переписывается, замена —

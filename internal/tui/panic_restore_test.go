@@ -24,7 +24,7 @@ func TestPanicRestoreResetsTerminalModes(t *testing.T) {
 			s:    &session{kittyKeys: true, modifyOtherKeys: true, mouse: true},
 			want: []string{
 				KeyProtocolDisable(true), KeyProtocolDisable(false),
-				"\x1b[?2004l", "\x1b[?1006l\x1b[?1000l", "\x1b[?25h", "\x1b[?1049l",
+				"\x1b[?2004l", "\x1b[?1006l\x1b[?1002l", "\x1b[?25h", "\x1b[?1049l",
 			},
 			absent: []string{KeyProtocolEnable(true), KeyProtocolEnable(false), "\x1b[?1049h"},
 		},

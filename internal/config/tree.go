@@ -107,6 +107,7 @@ func BuildMenuTree() *menu.Tree {
 	addOption(BranchConfig, "quiet-startup", "Quiet startup", "startup banner: false, true or header", menu.ValueEnum, false, true, false)
 	addOption(BranchConfig, "enable-skill-commands", "Skill commands", "expose SKILL.md resources as commands", menu.ValueBool, false, true, false)
 	addOption(BranchConfig, "fullscreen-scrollbar", "Scrollbar", "fullscreen scrollbar visibility", menu.ValueEnum, false, true, false)
+	addOption(BranchConfig, "fullscreen-scrollbar-idle-seconds", "Scrollbar idle delay", "auto-hide delay after scrolling (1..60 seconds)", menu.ValueInt, true, false, false)
 	addOption(BranchConfig, "scroll-lines", "Scroll lines", "transcript lines per wheel notch (1..8)", menu.ValueInt, false, true, false)
 	addOption(BranchConfig, "tps-window-seconds", "Tokens/sec window", "sliding window for tokens/sec (1..60)", menu.ValueInt, false, true, false)
 	addOption(BranchConfig, "double-escape-action", "Double Escape action", "action on double Escape", menu.ValueEnum, false, true, false)
