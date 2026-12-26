@@ -1118,6 +1118,19 @@ func (s *session) keyAction(key string) string {
 
 func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
 	key = normalizeKeyName(key)
+	if s.compacting != nil {
+		switch s.keyAction(key) {
+		case "app.interrupt":
+			s.compacting.cancel()
+			return
+		case "tui.input.submit", "app.message.followUp",
+			"app.session.new", "app.session.tree", "app.session.fork", "app.session.resume",
+			"app.model.select", "app.model.cycle", "app.model.cycleBackward", "app.thinking.cycle",
+			"app.editor.external", "app.search":
+			s.sayService(s.tr("compact.wait"))
+			return
+		}
+	}
 	if s.handbookPager != nil {
 		s.handleHandbookKey(key)
 		return
@@ -1226,7 +1239,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			return
 		}
 	}
-	if key == "ctrl+z" && len(s.editBuffer) == 0 && !s.busy && !s.wizard && !s.energyWizard && s.cfgMenu == nil && s.modelMenu == nil && s.picker == "" && s.trustMenu == nil && s.pendingApproval == nil {
+	if key == "ctrl+z" && len(s.editBuffer) == 0 && !s.busy && s.compacting == nil && !s.wizard && !s.energyWizard && s.cfgMenu == nil && s.modelMenu == nil && s.picker == "" && s.trustMenu == nil && s.pendingApproval == nil {
 		s.suspendTerminal()
 		return
 	}

@@ -210,7 +210,9 @@ func (s *session) renderRegularRawAt(out *os.File, inputRunes []rune, cur, cols,
 	} else {
 		footerLines = s.compactFooterLines(cols, rows)
 	}
-	if uiSnap.footer != "" {
+	if s.compacting != nil {
+		footerLines[len(footerLines)-1] = s.compactionFooter(cols)
+	} else if uiSnap.footer != "" {
 		footerLines = strings.Split(uiSnap.footer, "\n")
 	}
 	if uiSnap.status != "" {

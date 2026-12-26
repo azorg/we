@@ -161,6 +161,7 @@ type session struct {
 	redactionAction       core.RedactionAction
 	execDone              chan execOutcome
 	execCancel            context.CancelFunc
+	compacting            *compactRun
 	pendingApproval       *approvalCall
 	trustMenu             *trustMenu
 	queue                 QueueController
@@ -932,6 +933,13 @@ func sanitize(s string) string {
 }
 
 func (s *session) handleCommand(line string) string {
+	return s.handleCommandContext(context.Background(), line)
+}
+
+func (s *session) handleCommandContext(ctx context.Context, line string) string {
+	if s.compacting != nil {
+		return s.tr("compact.wait")
+	}
 	fields := splitCommandFields(line)
 	if len(fields) == 0 {
 		return ""
@@ -953,6 +961,9 @@ func (s *session) handleCommand(line string) string {
 	}
 	if spec.Handler == nil {
 		return s.unknownCommandText(cmd)
+	}
+	if cmd == "/compact" {
+		return s.runCompact(ctx, args)
 	}
 	return spec.Handler(s, args)
 }
@@ -994,6 +1005,10 @@ func (s *session) answerTrust(line string) {
 }
 
 func (s *session) submit(ctx context.Context, line string) {
+	if s.compacting != nil {
+		s.sayService(s.tr("compact.wait"))
+		return
+	}
 	line = strings.TrimSpace(line)
 	if line == "" && !s.wizard && !s.energyWizard && s.trustMenu == nil && s.cfgMenu == nil && s.modelMenu == nil {
 		return
@@ -1063,7 +1078,7 @@ func (s *session) submit(ctx context.Context, line string) {
 				return
 			}
 		}
-		if out := s.handleCommand(line); out != "" {
+		if out := s.handleCommandContext(ctx, line); out != "" {
 			if isHelpInvocation(line) {
 				s.sayHighlightedCommands(out)
 			} else {
@@ -2006,7 +2021,7 @@ func (s *session) advanceWorkingSpinner(now, lastTick time.Time) (time.Time, boo
 	if now.Sub(lastTick) < spinnerTickInterval {
 		return lastTick, false
 	}
-	if !s.busy && s.pendingApproval == nil && s.pendingRedaction == nil && !s.scrollbarExpired() {
+	if !s.busy && s.compacting == nil && s.pendingApproval == nil && s.pendingRedaction == nil && !s.scrollbarExpired() {
 		return now, false
 	}
 	s.spinner++
@@ -2083,6 +2098,9 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		if s.execCancel != nil {
 			s.execCancel()
 		}
+		if s.compacting != nil {
+			s.compacting.cancel()
+		}
 	}()
 	// Welcome window: colored ASCII-art banner, build version and brief help.
 	// The banner itself lives in the version package; the fixed footer keeps
@@ -2133,8 +2151,9 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		renderFrame()
 	}
 	workActive := func() bool {
-		return s.busy || s.pendingApproval != nil || s.pendingRedaction != nil || s.scrollbarExpired()
+		return s.busy || s.compacting != nil || s.pendingApproval != nil || s.pendingRedaction != nil || s.scrollbarExpired()
 	}
+	var compactReady *compactOutcome
 	for !s.exited {
 		tick, advanced := s.advanceWorkingSpinner(time.Now(), lastTick)
 		lastTick = tick
@@ -2177,6 +2196,8 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 			case result := <-s.remoteImages.done:
 				s.finishRemoteImage(result)
 				renderDue(true)
+			case result := <-s.compactDone():
+				compactReady = &result
 			case done := <-s.execDone:
 				s.finishExec(ctx, done)
 				renderDue(true)
@@ -2213,11 +2234,21 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		if ctx.Err() != nil {
 			break
 		}
+		// Give an already pending key (in particular Escape) a chance to
+		// cancel a ready summary before committing it to the session.
+		if compactReady != nil {
+			wait = 0
+		}
 		b, ok, err := readInputByte(s.rawReader, in.Fd(), wait)
 		if err != nil {
 			return nil
 		}
 		if !ok {
+			if compactReady != nil {
+				s.finishCompaction(*compactReady)
+				compactReady = nil
+				renderDue(true)
+			}
 			continue
 		}
 		if s.pendingRedaction != nil {
@@ -2465,7 +2496,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	} else {
 		footerLines = s.compactFooterLines(cols, rows)
 	}
-	if uiSnap.footer != "" && !hasSubagents && !pager {
+	if s.compacting != nil {
+		footerLines[len(footerLines)-1] = s.compactionFooter(cols)
+	}
+	if uiSnap.footer != "" && !hasSubagents && !pager && s.compacting == nil {
 		footerLines = strings.Split(uiSnap.footer, "\n")
 	}
 	if uiSnap.status != "" {

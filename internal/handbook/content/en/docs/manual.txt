@@ -1113,6 +1113,12 @@ call to a disabled tool is rejected; off by default at startup); Sessions — `/
 model context, or saved history. Run it when idle. In regular mode it clears
 only the visible terminal page, not scrollback; without a TTY, past output
 cannot be erased. Use `/new` to start a new conversation.
+
+In fullscreen and regular mode, `/compact` shows a spinner while the model
+prepares a summary. Press `Esc` (the default interrupt key) once to cancel
+without losing your draft or changing the session history. You can edit the
+draft while waiting; submit it after compaction finishes.
+
 The embedded handbook —
 `/handbook [topic | search <query> | manual <section> | ...]` — opens a
 modal read-only pager in the transcript area with `less`-style search and

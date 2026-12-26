@@ -850,6 +850,98 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-104", ui104)
 
+    def ui105():
+        entered, release = threading.Event(), threading.Event()
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                pass
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers.get("Content-Length", "0")))
+                gate = release
+                entered.set()
+                gate.wait()
+                body = json.dumps({"choices": [{"message": {"content": "Mock summary"}}]}).encode()
+                try:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                except OSError:
+                    pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            for mode in ("fullscreen", "regular"):
+                name = "compact-" + mode
+                entered, release = threading.Event(), threading.Event()
+                isolated = os.path.join(work, name)
+                sessions = os.path.join(isolated, "sessions")
+                os.makedirs(sessions)
+                with open(os.path.join(isolated, "models.yaml"), "w") as f:
+                    f.write("default-model: mock/m\nproviders:\n  mock:\n    api: openai-completions\n"
+                            f"    base-url: http://127.0.0.1:{server.server_port}/v1\n"
+                            "    api-key-env: MOCK_KEY\n    models:\n      m: {}\n")
+                with open(os.path.join(isolated, "config.yaml"), "w") as f:
+                    f.write("language: en\ncompaction:\n  keep-recent-tokens: 10\n")
+                sid = "compact-fixture"
+                path = os.path.join(sessions, sid + ".jsonl")
+                messages = [{"role": "user", "content": f"Original message {i} with enough text"} for i in range(8)]
+                with open(path, "w") as f:
+                    f.write(json.dumps({"type": "header", "id": sid, "version": 1, "cwd": ws, "model": "mock/m"}) + "\n")
+                    for msg in messages:
+                        f.write(json.dumps(msg) + "\n")
+                command = (f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(isolated)} "
+                           f"TERM=xterm-256color LANG=C.UTF-8 MOCK_KEY=test-key {shlex.quote(bin_path)} "
+                           f"tui --tui-mode {mode} --session-dir {shlex.quote(sessions)} --session {sid}")
+                tmux.new_session(name, command, ws, 80, 24)
+                try:
+                    tmux.wait_text(name, "sess:", 8)
+                    tmux.send(name, text="/compact")
+                    tmux.send(name, key="Enter")
+                    check(entered.wait(4), f"UI-105 {mode}: summary request did not reach provider")
+                    status = "Compacting context… [Esc cancel]"
+                    lines = tmux.wait_until(name, lambda ls: any(status in line for line in ls), 3, status)
+                    first = next(line for line in lines if status in line)
+                    tmux.wait_until(name, lambda ls: any(status in line and line != first for line in ls),
+                                    3, "compaction spinner advances")
+                    tmux.send(name, text="@al")
+                    tmux.wait_text(name, "@alpha.txt", 3)
+                    save_artifact("UI-105-" + mode + "-busy", name)
+                    tmux.send(name, key="Escape")
+                    tmux.wait_text(name, "Compaction cancelled", 3)
+                    tmux.wait_gone(name, status)
+                    check(any(line.strip() == "@al" for line in tmux.capture(name)), "UI-105 draft lost on Esc")
+                    with open(path) as f:
+                        check([json.loads(line) for line in f][1:] == messages, "UI-105 cancelled compaction changed history")
+                    save_artifact("UI-105-" + mode + "-cancelled", name)
+                    tmux.send(name, key="C-u")
+                    release.set()
+                    entered, release = threading.Event(), threading.Event()
+                    tmux.send(name, text="/compact")
+                    tmux.send(name, key="Enter")
+                    check(entered.wait(4), f"UI-105 {mode}: retry did not reach provider")
+                    release.set()
+                    tmux.wait_text(name, "compacted: removed=", 4)
+                    archives = [entry for entry in os.listdir(sessions) if ".archive-" in entry]
+                    check(len(archives) == 1, f"UI-105 unexpected archives: {archives}")
+                    with open(os.path.join(sessions, archives[0])) as f:
+                        check([json.loads(line) for line in f][1:] == messages, "UI-105 archive lost original history")
+                    with open(path) as f:
+                        check("Mock summary" in f.read(), "UI-105 successful summary not persisted")
+                finally:
+                    tmux.kill_session(name)
+        finally:
+            release.set()
+            server.shutdown()
+            server.server_close()
+        return "fullscreen and regular: spinner, one Esc with completion open, original history, successful retry"
+
+    record("UI-105", ui105)
+
     # UI-006 interactivity
     def ui006():
         start_we()

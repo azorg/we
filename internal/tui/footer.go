@@ -306,6 +306,27 @@ func (s *session) byteUsageSegments(u core.Usage) []footerSegment {
 	}
 }
 
+func (s *session) workingSpinnerFrame() string {
+	frames := [...]string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+	return frames[s.spinner%len(frames)]
+}
+
+func (s *session) compactionFooter(cols int) string {
+	status := s.tr("compact.working")
+	if s.compacting.ctx.Err() != nil {
+		status = s.tr("compact.cancelling")
+	} else {
+		keys := defaultKeybindings["app.interrupt"]
+		if s.bindings != nil && s.bindings.Bindings != nil {
+			keys = s.bindings.Bindings["app.interrupt"]
+		}
+		if len(keys) > 0 {
+			status += " " + s.tr("compact.cancel_hint", formatKeyHint(keys[0]))
+		}
+	}
+	return markdown.Truncate(s.renderFooterLine([]footerSegment{{s.workingSpinnerFrame() + " " + status, s.theme.Accent}}), cols)
+}
+
 // fullFooterLines builds the two-line 80x24+ footer with semantic colors from
 // the active theme (labels muted, values highlighted; status-specific colors).
 // Self-describing values are shown without labels: path (branch), model,
@@ -358,12 +379,12 @@ func (s *session) fullFooterLines(cols int) []string {
 		text := s.approvalFooterHint(s.pendingApproval.req)
 		line2 = s.renderFooterLine([]footerSegment{{text, s.theme.Warning}})
 	case s.busy:
-		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-		prefix := fmt.Sprintf("%s Working", frames[s.spinner%len(frames)])
+		frame := s.workingSpinnerFrame()
+		prefix := fmt.Sprintf("%s Working", frame)
 		if !s.providerRetryAt.IsZero() {
-			prefix = frames[s.spinner%len(frames)] + " " + s.providerRetryStatus(s.providerRetryAt, true)
+			prefix = frame + " " + s.providerRetryStatus(s.providerRetryAt, true)
 		} else if s.retryTotal > 0 {
-			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s... (Esc to cancel)", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
+			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s... (Esc to cancel)", frame, s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
 		u := s.displayUsage()
 		segs := []footerSegment{{prefix, s.theme.Accent}}
@@ -463,12 +484,12 @@ func (s *session) compactFooterLines(cols, rows int) []string {
 	case s.pendingApproval != nil:
 		line = s.renderFooterLine(s.withCompactCtx(cols, []footerSegment{{s.approvalFooterHint(s.pendingApproval.req), s.theme.Warning}}))
 	case s.busy:
-		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-		prefix := fmt.Sprintf("%s Working", frames[s.spinner%len(frames)])
+		frame := s.workingSpinnerFrame()
+		prefix := fmt.Sprintf("%s Working", frame)
 		if !s.providerRetryAt.IsZero() {
-			prefix = frames[s.spinner%len(frames)] + " " + s.providerRetryStatus(s.providerRetryAt, true)
+			prefix = frame + " " + s.providerRetryStatus(s.providerRetryAt, true)
 		} else if s.retryTotal > 0 {
-			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s...", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
+			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s...", frame, s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
 		u := s.displayUsage()
 		segs := []footerSegment{{prefix, s.theme.Accent}}

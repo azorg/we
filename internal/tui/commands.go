@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
@@ -852,92 +851,6 @@ func (s *session) handlePreviewRequest(args []string) string {
 		return "error: " + err.Error()
 	}
 	return out
-}
-
-func (s *session) handleCompact(args []string) (result string) {
-	s.emitExtension("session_before_compact", map[string]any{
-		"messages": len(s.history), "instructions": strings.Join(args, " "),
-	})
-	defer func() {
-		switch {
-		case strings.HasPrefix(result, "compacted:"):
-			s.emitExtension("session_compact", map[string]any{
-				"output": result, "messages": len(s.history),
-			})
-		case strings.HasPrefix(result, "compact:") || strings.HasPrefix(result, "error:"):
-			s.emitExtension("session_compact_failed", map[string]any{"error": result})
-		}
-	}()
-	if s.busy {
-		return "compact: wait for the current request to finish"
-	}
-	before := len(s.history)
-	if s.cfg.Compaction.KeepRecentTokens <= 0 && before <= compaction.DefaultKeepRecent {
-		return fmt.Sprintf("compact: nothing to compact (messages: %d, keep: %d)", before, compaction.DefaultKeepRecent)
-	}
-	opts := compaction.Options{
-		KeepRecent:       compaction.DefaultKeepRecent,
-		KeepRecentTokens: s.cfg.Compaction.KeepRecentTokens,
-		Instructions:     strings.Join(args, " "),
-	}
-	if opts.KeepRecentTokens > 0 {
-		opts.KeepRecent = 0
-	}
-	preview, instructions, appendErr := s.opts.RequestAppenders.Compact(context.Background(), s.history, opts, "manual", s.contextWindowLimit())
-	if appendErr != nil {
-		return "compact: " + appendErr.Error()
-	}
-	opts.Instructions = instructions
-	if preview.Removed == 0 {
-		return "compact: nothing to compact"
-	}
-	archive := ""
-	if s.store != nil {
-		cur := s.ensureSession()
-		cur.Header.Cwd = s.opts.WorkDir
-		cur.Header.Model = s.modelRef
-		cur.Messages = s.history
-		s.applyPendingSessionID()
-		if cur.Header.ID == "" {
-			cur.Header.ID = sessionpkg.NewID()
-		}
-		if err := s.store.Save(context.Background(), cur); err != nil {
-			return "compact: save session: " + err.Error()
-		}
-		path := filepath.Join(s.store.Dir, cur.Header.ID+".archive-"+fmt.Sprint(time.Now().Unix())+".jsonl")
-		// #nosec G304 -- config/state path under the fixed agent config directory with O_NOFOLLOW
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, configFilePerm)
-		if err != nil {
-			return "compact: archive: " + err.Error()
-		}
-		err = s.store.Export(context.Background(), cur.Header.ID, f)
-		_ = f.Close()
-		if err != nil {
-			return "compact: archive: " + err.Error()
-		}
-		archive = path
-	}
-	res := preview
-	if s.opts.Summarizer != nil {
-		prompt := compaction.SummaryPrompt(preview.RemovedMessages, opts.Instructions)
-		summary, err := s.opts.Summarizer(context.Background(), s.effectiveModelRef(), prompt)
-		if err != nil {
-			return "compact: summarize: " + err.Error()
-		}
-		if strings.TrimSpace(summary) == "" {
-			return "compact: summarize: empty summary"
-		}
-		opts.Summary = strings.TrimSpace(summary)
-		res = compaction.Compact(s.history, opts)
-	}
-	s.lastContext = 0
-	s.history = res.Messages
-	s.resetScrollFollow()
-	s.saveCurrentSession(context.Background())
-	if archive != "" {
-		return fmt.Sprintf("compacted: removed=%d kept=%d archived=%s", res.Removed, res.Kept, archive)
-	}
-	return fmt.Sprintf("compacted: removed=%d kept=%d (no session archive configured)", res.Removed, res.Kept)
 }
 
 type wizardStep = config.WizardStep
