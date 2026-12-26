@@ -54,6 +54,9 @@ func WebToolsEnabled(ctx context.Context) bool
 func WithLimits(ctx context.Context, l Limits) context.Context
     WithLimits attaches tool limits to ctx.
 
+func WithPrivGuard(ctx context.Context, g *PrivGuard) context.Context
+    WithPrivGuard carries the guard to the shell execution boundary.
+
 func WithWebAllowPrivate(ctx context.Context, allow bool) context.Context
     WithWebAllowPrivate permits private/local web_fetch targets for this call.
     By default private, loopback and metadata addresses are refused (SSRF).
@@ -138,15 +141,32 @@ type Policy struct {
 
 func AllowAllPolicy() Policy
     AllowAllPolicy returns the full-access policy (explicit
-    --full-access/--yolo).
+    --full-access/--yolo). The built-in Bash tool independently enforces the
+    operator's privilege guard.
 
 func ApprovedPolicy() Policy
     ApprovedPolicy returns the policy for an explicitly approved action: paths,
-    network, and destructive commands are allowed, while privilege escalation,
-    protected config writes, and secret reads still require full-access.
+    network, and destructive commands are allowed. Protected config writes
+    and secret reads still require full-access; the Bash privilege guard is
+    independent.
 
 func StrictPolicy() Policy
     StrictPolicy returns the default guard policy (everything restricted).
+
+type PrivGuard struct {
+	// Has unexported fields.
+}
+    PrivGuard carries the operator's process-local shell privilege setting.
+    Its zero value, or an absent guard, keeps the protection on.
+
+func PrivGuardFrom(ctx context.Context) *PrivGuard
+    PrivGuardFrom returns the guard carried by ctx, or nil for the default.
+
+func (g *PrivGuard) Off() bool
+    Off reports whether the operator disabled the application-level check.
+
+func (g *PrivGuard) SetOff(off bool)
+    SetOff updates the guard for subsequent shell calls.
 
 type Registry struct {
 	// Has unexported fields.

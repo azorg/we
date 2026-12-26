@@ -218,16 +218,17 @@ type ModelState interface {
     ModelState exposes the active model to extension host callbacks.
 
 type Options struct {
-	Streams     Streams
-	WorkDir     string
-	Config      config.Config
-	Permissions *perm.Service
-	Redaction   *redact.Engine
-	ModelRef    string
-	TuiMode     string
-	Thinking    string
-	Mode        core.PermissionMode
-	Executor    Executor
+	Streams       Streams
+	WorkDir       string
+	Config        config.Config
+	Permissions   *perm.Service
+	ManagedPolicy *policy.Policy
+	Redaction     *redact.Engine
+	ModelRef      string
+	TuiMode       string
+	Thinking      string
+	Mode          core.PermissionMode
+	Executor      Executor
 
 	// DisplayWorkDir optionally preserves the logical startup path for the footer and /cd navigation.
 	DisplayWorkDir string

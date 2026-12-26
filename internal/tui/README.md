@@ -165,7 +165,7 @@ func HandbookCommandRefs() []handbook.TUICommand
 ```
 
 <a name="InlineImageHintFrom"></a>
-## func [InlineImageHintFrom](<remote_image.go#L15-L18>)
+## func [InlineImageHintFrom](<remote_image.go#L16-L19>)
 
 InlineImageHintFrom returns the inline image instructions for this TUI request.
 
@@ -367,7 +367,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L198-L201>)
+## type [App](<interface.go#L200-L203>)
 
 App is the TUI component contract.
 
@@ -379,7 +379,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L317>)
+### func [New](<tui.go#L318>)
 
 New returns the default TUI App implementation.
 
@@ -449,7 +449,7 @@ type Component interface {
 ```
 
 <a name="Executor"></a>
-## type [Executor](<interface.go#L27>)
+## type [Executor](<interface.go#L28>)
 
 Executor runs one prompt through the agent core using the requested mode,
 model and approver. It is provided by cmd/we so the TUI reuses the core.
@@ -459,7 +459,7 @@ type Executor func(ctx context.Context, prompt string, attachments []llm.Content
 ```
 
 <a name="ExtensionCommand"></a>
-## type [ExtensionCommand](<interface.go#L45-L50>)
+## type [ExtensionCommand](<interface.go#L46-L51>)
 
 ExtensionCommand is a dynamic slash command contributed by an extension.
 
@@ -551,7 +551,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="ModelState"></a>
-## type [ModelState](<interface.go#L54-L57>)
+## type [ModelState](<interface.go#L55-L58>)
 
 SessionState exposes branch-aware session state to extension host callbacks.
 ModelState exposes the active model to extension host callbacks.
@@ -564,22 +564,23 @@ type ModelState interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L67-L195>)
+## type [Options](<interface.go#L68-L197>)
 
 Options configures one TUI session.
 
 ```go
 type Options struct {
-	Streams     Streams
-	WorkDir     string
-	Config      config.Config
-	Permissions *perm.Service
-	Redaction   *redact.Engine
-	ModelRef    string
-	TuiMode     string
-	Thinking    string
-	Mode        core.PermissionMode
-	Executor    Executor
+	Streams       Streams
+	WorkDir       string
+	Config        config.Config
+	Permissions   *perm.Service
+	ManagedPolicy *policy.Policy
+	Redaction     *redact.Engine
+	ModelRef      string
+	TuiMode       string
+	Thinking      string
+	Mode          core.PermissionMode
+	Executor      Executor
 
 	// DisplayWorkDir optionally preserves the logical startup path for the footer and /cd navigation.
 	DisplayWorkDir string
@@ -820,7 +821,7 @@ type OverlaySpec struct {
 ```
 
 <a name="Previewer"></a>
-## type [Previewer](<interface.go#L39>)
+## type [Previewer](<interface.go#L40>)
 
 Previewer builds a masked provider request preview without sending it.
 
@@ -829,7 +830,7 @@ type Previewer func(ctx context.Context, prompt string, attachments []llm.Conten
 ```
 
 <a name="QueueController"></a>
-## type [QueueController](<interface.go#L31-L36>)
+## type [QueueController](<interface.go#L32-L37>)
 
 QueueController exposes the core Agent steering/follow-up queues to the
 TUI without keeping a duplicate queue in the UI layer.
@@ -859,7 +860,7 @@ type Renderer struct {
 ```
 
 <a name="SessionState"></a>
-## type [SessionState](<interface.go#L59-L64>)
+## type [SessionState](<interface.go#L60-L65>)
 
 ```go
 type SessionState interface {
@@ -871,7 +872,7 @@ type SessionState interface {
 ```
 
 <a name="Streams"></a>
-## type [Streams](<interface.go#L19-L23>)
+## type [Streams](<interface.go#L20-L24>)
 
 Streams groups the terminal streams used by the TUI.
 
@@ -884,7 +885,7 @@ type Streams struct {
 ```
 
 <a name="Summarizer"></a>
-## type [Summarizer](<interface.go#L42>)
+## type [Summarizer](<interface.go#L43>)
 
 Summarizer asks the selected model for a compaction summary.
 

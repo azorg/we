@@ -10,6 +10,7 @@ import (
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/policy"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/redact"
@@ -65,16 +66,17 @@ type SessionState interface {
 
 // Options configures one TUI session.
 type Options struct {
-	Streams     Streams
-	WorkDir     string
-	Config      config.Config
-	Permissions *perm.Service
-	Redaction   *redact.Engine
-	ModelRef    string
-	TuiMode     string
-	Thinking    string
-	Mode        core.PermissionMode
-	Executor    Executor
+	Streams       Streams
+	WorkDir       string
+	Config        config.Config
+	Permissions   *perm.Service
+	ManagedPolicy *policy.Policy
+	Redaction     *redact.Engine
+	ModelRef      string
+	TuiMode       string
+	Thinking      string
+	Mode          core.PermissionMode
+	Executor      Executor
 
 	// DisplayWorkDir optionally preserves the logical startup path for the footer and /cd navigation.
 	DisplayWorkDir string

@@ -942,6 +942,22 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-105", ui105)
 
+    def ui106():
+        start_we()
+        for command, output, count in (
+            ("/priv-guard", "priv-guard: ON", 1),
+            ("/priv-guard-off", "warning: priv-guard is OFF", 1),
+            ("/priv-guard", "priv-guard: OFF", 1),
+            ("/priv-guard-on", "priv-guard: ON", 2),
+        ):
+            tmux.send("we", text=command)
+            tmux.send("we", key="Enter")
+            tmux.wait_until("we", lambda lines: sum(output in line for line in lines) >= count, 4, command)
+        save_artifact("UI-106", "we")
+        return "local slash commands report ON, warn on disable, report OFF and restore ON"
+
+    record("UI-106", ui106)
+
     # UI-006 interactivity
     def ui006():
         start_we()

@@ -30,6 +30,9 @@ CLI. Сессии, выбор модели, горячие клавиши и ф�
 (\fB\-\-h\fR). Обе формы завершаются с кодом 0.
 .SH ОПЦИИ
 .TP
+.B \-priv\-guard\-off
+Отключить защиту shell от повышения привилегий до конца процесса. Подтверждения и ограничения ОС сохраняются.
+.TP
 .BI \-\-model " ССЫЛКА"
 Ссылка на модель \fIпровайдер/модель[:thinking]\fR.
 .TP
@@ -166,6 +169,8 @@ trust-хранилище.
 \fB/trust\fR, \fB/auth\fR, \fB/redaction\fR.
 .PP
 Приватность: \fB/preview-request\fR.
+.PP
+Защита: /priv-guard показывает состояние; /priv-guard-off и /priv-guard-on меняют его до конца процесса.
 .PP
 Сеть: \fB/web\fR; \fB/web on\fR включает встроенные \fBweb_search\fR и
 \fBweb_fetch\fR в текущей сессии, \fB/web off\fR выключает их (по

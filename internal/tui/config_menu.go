@@ -1740,7 +1740,7 @@ func (s *session) configAppliedOutput(realPath string, base *config.MenuSource) 
 	var warning string
 	switch {
 	case path == "config:permission-mode" && (value == "full-access" || value == "all"):
-		warning = "warning: full-access granted (all approvals and guardrails bypassed)"
+		warning = "warning: full-access granted (tool approvals bypassed; priv-guard is independent)"
 	case path == "config:redaction.policy" && strings.EqualFold(value, "send"):
 		warning = "warning: redaction policy send; sensitive data may be sent to the LLM provider without prompting"
 	case path == "config:redaction.markers.prefix" && (value == "#" || value == "#["):

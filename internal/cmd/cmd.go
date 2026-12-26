@@ -33,10 +33,20 @@ func Main(args []string, streams IO) int {
 	}
 	// Global flags may appear before the command or before the default
 	// action (SPEC-D section 2.5): --agent-dir and --tui-mode.
+	ctx := context.Background()
 	var globalTUIArgs []string
 	var globalResumeID string
 	var interactive tuiApp
 	for len(rest) > 0 {
+		if matched, off, err := parseGlobalPrivGuard(rest[0]); matched {
+			if err != nil {
+				outWritef(streams.Stderr, "we: invalid value for --%s: expected a boolean\n", privGuardOffFlag)
+				return 2
+			}
+			ctx = withPrivGuard(ctx, off)
+			rest = rest[1:]
+			continue
+		}
 		if rest[0] == "--resume" || strings.HasPrefix(rest[0], "--resume=") {
 			var id string
 			if rest[0] == "--resume" {
@@ -171,9 +181,9 @@ func Main(args []string, streams IO) int {
 		if globalResumeID != "" {
 			tuiArgs := append([]string{}, globalTUIArgs...)
 			tuiArgs = append(tuiArgs, "--session", globalResumeID)
-			return interactive.Run(context.Background(), streams, tuiArgs)
+			return interactive.Run(ctx, streams, tuiArgs)
 		}
-		if started, code := interactive.maybeStart(context.Background(), streams, globalTUIArgs); started {
+		if started, code := interactive.maybeStart(ctx, streams, globalTUIArgs); started {
 			return code
 		}
 		printTopHelp(streams.Stdout, "full")
@@ -184,14 +194,14 @@ func Main(args []string, streams IO) int {
 	if globalResumeID != "" {
 		switch first {
 		case "run":
-			return runApp{}.Run(context.Background(), streams, append([]string{"--session", globalResumeID}, rest[1:]...))
+			return runApp{}.Run(ctx, streams, append([]string{"--session", globalResumeID}, rest[1:]...))
 		case "tui":
 			args := append([]string{}, globalTUIArgs...)
 			args = append(args, "--session", globalResumeID)
 			args = append(args, rest[1:]...)
-			return interactive.Run(context.Background(), streams, args)
+			return interactive.Run(ctx, streams, args)
 		case "-p", "--print":
-			return runApp{}.Run(context.Background(), streams, append([]string{"--session", globalResumeID}, rest[1:]...))
+			return runApp{}.Run(ctx, streams, append([]string{"--session", globalResumeID}, rest[1:]...))
 		case "-h", "--h", "-help", "--help", "help", "-v", "--version", "version", "ls", "session":
 			outWritef(streams.Stderr, "we: --resume cannot be combined with %s\n", first)
 			return 2
@@ -205,7 +215,7 @@ func Main(args []string, streams IO) int {
 			return 2
 		}
 		// Default action: one-shot prompt on the resumed session.
-		return runApp{}.Run(context.Background(), streams, append([]string{"--session", globalResumeID}, rest...))
+		return runApp{}.Run(ctx, streams, append([]string{"--session", globalResumeID}, rest...))
 	}
 	switch first {
 	case "-h", "--h":
@@ -220,7 +230,7 @@ func Main(args []string, streams IO) int {
 		printVersion(streams.Stdout)
 		return 0
 	case "-p", "--print":
-		return runApp{}.Run(context.Background(), streams, rest[1:])
+		return runApp{}.Run(ctx, streams, rest[1:])
 	}
 	if handled, code := handleConfigFlags(streams, rest); handled {
 		return code
@@ -228,7 +238,6 @@ func Main(args []string, streams IO) int {
 
 	apps := builtinApplets()
 	if app, ok := apps[first]; ok {
-		ctx := context.Background()
 		appArgs := rest[1:]
 		if first == "tui" {
 			app = interactive
@@ -247,7 +256,7 @@ func Main(args []string, streams IO) int {
 	// prompt (or an option for the default run command), matching pi and
 	// SPEC-D section 2.1. Arguments are passed through unchanged so that
 	// leading run flags and "--" keep their flag-package semantics.
-	return runApp{}.Run(context.Background(), streams, rest)
+	return runApp{}.Run(ctx, streams, rest)
 }
 
 // printVersion writes the build metadata line.

@@ -29,6 +29,9 @@ for full English help and
 for the short option list; both exit with status 0.
 .SH OPTIONS
 .TP
+.B \-priv\-guard\-off
+Disable the shell privilege guard for this process; tool approvals and OS restrictions still apply.
+.TP
 .BI \-\-model " REF"
 Model reference \fIprovider/model[:thinking]\fR.
 .TP
@@ -163,6 +166,8 @@ Models and settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR,
 \fB/trust\fR, \fB/auth\fR, \fB/redaction\fR.
 .PP
 Privacy: \fB/preview-request\fR.
+.PP
+Security: /priv-guard shows the state; /priv-guard-off and /priv-guard-on change it for the current process.
 .PP
 Web: \fB/web\fR; \fB/web on\fR enables built-in \fBweb_search\fR and
 \fBweb_fetch\fR in the current session and \fB/web off\fR disables them

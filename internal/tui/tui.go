@@ -59,6 +59,7 @@ type session struct {
 	modelRef              string
 	webToolsEnabled       bool
 	webSwitch             *tools.WebToolsSwitch
+	privGuard             *tools.PrivGuard
 	setupIncomplete       bool
 	lang                  i18n.Lang
 	cfg                   config.Config
@@ -335,7 +336,12 @@ func (app) Run(ctx context.Context, opts Options) error {
 	if opts.Redaction == nil {
 		opts.Redaction = redact.New(redactionOptionsForWorkspace(opts.Config, opts.WorkDir))
 	}
+	guard := tools.PrivGuardFrom(ctx)
+	if guard == nil {
+		guard = &tools.PrivGuard{}
+	}
 	s := &session{
+		privGuard:      guard,
 		opts:           opts,
 		logicalWorkDir: opts.DisplayWorkDir,
 		queue:          opts.Queue,
@@ -1108,8 +1114,6 @@ func (s *session) runUserBash(ctx context.Context, line string) {
 	if timeout <= 0 {
 		timeout = shellFallbackTimeout
 	}
-	runCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
 	raw, _ := json.Marshal(map[string]string{"command": cmd})
 	limits := tools.Limits{
 		BashTimeout:    timeout,
@@ -1118,7 +1122,7 @@ func (s *session) runUserBash(ctx context.Context, line string) {
 		MaxSearchLines: s.cfg.Limits.SearchMaxLines,
 	}
 	start := time.Now()
-	res, err := tools.NewBuiltins().ExecuteWithPolicy(tools.WithLimits(runCtx, limits), s.opts.WorkDir, "bash", raw, tools.StrictPolicy())
+	res, err := s.executeUserBash(ctx, limits, cmd, raw)
 	e := toolEntry{Name: "bash (!)", Input: cmd, Start: start}
 	if err != nil {
 		e.Output = err.Error()

@@ -419,6 +419,27 @@ func builtinCommandSpecs() []commandSpec {
 			Handler:     func(s *session, args []string) string { return s.handlePreviewRequest(args) },
 		},
 		{
+			Name: "/priv-guard", Category: "Privacy", Short: "show shell privilege guard status",
+			Description: "Show whether the built-in shell privilege guard is on or off without changing it.",
+			Usage:       "/priv-guard",
+			Examples:    []string{"/priv-guard"},
+			Handler:     func(s *session, args []string) string { return s.handlePrivGuard("/priv-guard", args) },
+		},
+		{
+			Name: "/priv-guard-off", Category: "Privacy", Short: "disable the shell privilege guard for this process",
+			Description: "Disable the built-in shell privilege guard until it is restored or the process exits. Tool approvals and OS restrictions still apply.",
+			Usage:       "/priv-guard-off",
+			Examples:    []string{"/priv-guard-off"},
+			Handler:     func(s *session, args []string) string { return s.handlePrivGuard("/priv-guard-off", args) },
+		},
+		{
+			Name: "/priv-guard-on", Category: "Privacy", Short: "restore the shell privilege guard",
+			Description: "Restore the built-in shell privilege guard for subsequent commands.",
+			Usage:       "/priv-guard-on",
+			Examples:    []string{"/priv-guard-on"},
+			Handler:     func(s *session, args []string) string { return s.handlePrivGuard("/priv-guard-on", args) },
+		},
+		{
 			Name: "/web", Category: "Web", Short: "enable/disable built-in web tools",
 			Description: "Enable or disable the built-in web_search and web_fetch tools for this session. They are off by default and are not exposed to the model until enabled; network requests still require permissions/approval.",
 			Usage:       "/web on|off",

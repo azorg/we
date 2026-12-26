@@ -50,7 +50,7 @@ func initSandbox() {
 // policies. Approved and full-access calls run without the wrapper so an
 // explicit user approval can grant outside/network/destructive operations.
 func sandboxedCommand(workDir, command string, pol Policy) (string, []string) {
-	if runtime.GOOS != "linux" || pol.fullAccess() ||
+	if runtime.GOOS != "linux" || pol.allOtherChecksOff() ||
 		(pol.AllowOutsideWorkspace && pol.AllowDestructive && pol.AllowNetwork) {
 		return "bash", []string{"-lc", command}
 	}

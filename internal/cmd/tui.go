@@ -42,6 +42,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
+	privGuardOff := bindPrivGuard(ctx, fs)
 	var modelRef, permission, sessionDir, systemPrompt, tuiMode, thinkingFlag, modelsPatterns string
 	var appendPrompts stringListFlag
 	var sessSel sessionSelection
@@ -51,7 +52,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	var toolkit, excludeTools stringListFlag
 	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask|read-all, accept-edits, full-access|all")
-	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this TUI run (same as --permission-mode full-access)")
+	fs.BoolVar(&fullAccess, "full-access", false, "skip tool approvals for this TUI run (same as --permission-mode full-access)")
 	fs.BoolVar(&yolo, "yolo", false, "alias for --full-access")
 	fs.BoolVar(&auto, "auto", false, "alias for --full-access")
 	fs.StringVar(&tuiMode, "tui-mode", "", "TUI mode: fullscreen (default) or regular (native scrollback)")
@@ -185,8 +186,9 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	mode = core.PermissionMode(parsedMode)
 	if fullAccess || yolo || auto {
 		mode = core.PermissionFullAccess
-		outWriteln(streams.Stderr, "we tui: warning: full-access granted (all tool approvals and guardrails bypassed)")
+		outWriteln(streams.Stderr, "we tui: warning: full-access granted (tool approvals bypassed; priv-guard is independent)")
 	}
+	ctx = startPrivGuard(ctx, *privGuardOff, streams, "we tui")
 	managed, ok := loadManagedPolicy(streams, "we tui")
 	if !ok {
 		return 1
@@ -747,6 +749,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		DisplayWorkDir: displayWorkDir,
 		Config:         cfg,
 		Permissions:    permSvc,
+		ManagedPolicy:  managed,
 		Redaction:      engine,
 		ModelRef:       modelRef,
 		TuiMode:        tuiMode,

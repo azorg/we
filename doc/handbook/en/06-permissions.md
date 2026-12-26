@@ -47,9 +47,11 @@ tags: [permissions, approvals, trust, policy, security]
 
 - Managed policy: `/etc/we/policy.yaml` or `WE_MANAGED_POLICY` overrides user
   rules; policy hooks are fail-closed.
-- Guards forbid privilege escalation (`su`, `sudo`, `doas`), leaving the
-  workspace, writing protected files, reading secrets and destructive
-  commands; hits are recorded in the audit journal.
+- The shell privilege guard starts ON even in `full-access`. Use
+  `--priv-guard-off` at launch or `/priv-guard-off` in the TUI to turn it
+  off for the process. `/priv-guard` shows the current state without
+  changing it; `/priv-guard-on` restores protection. There is no configuration key.
+  This does not grant tool approval or bypass managed policy or OS restrictions.
 - `we audit` — decision/action journal (`~/.we/audit/audit.jsonl`) with
   argument digests and no secrets; `we snapshot` — pre-change file snapshots.
 

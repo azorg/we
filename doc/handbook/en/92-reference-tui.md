@@ -93,6 +93,12 @@ tags: [tui, команды, клавиши, футер, reference]
 - `/preview-request` — preview masked provider request (`/preview-request <prompt...>`)
   - arg `prompt` — prompt text (supports @path mentions)
   - Build and print the masked provider request for the prompt (including history, system prompt, tools and @path attachments) without sending it.
+- `/priv-guard` — show shell privilege guard status
+  - Show whether the built-in shell privilege guard is on or off without changing it.
+- `/priv-guard-off` — disable the shell privilege guard for this process
+  - Disable the built-in shell privilege guard until it is restored or the process exits. Tool approvals and OS restrictions still apply.
+- `/priv-guard-on` — restore the shell privilege guard
+  - Restore the built-in shell privilege guard for subsequent commands.
 - `/clone` — clone current session
   - Alias for /fork: save the current session and fork it into a new session.
 - `/export` — export session JSONL/HTML (`/export [--html] [path]`)

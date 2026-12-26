@@ -139,6 +139,9 @@ git в \fI${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json\fR и сам
 Полная справка на английском языке.
 .SH ОПЦИИ
 .TP
+.B \-priv\-guard\-off
+Отключить защиту shell от повышения привилегий до конца процесса. Подтверждения и ограничения ОС сохраняются.
+.TP
 .BI \-h ", " \-\-h
 Краткий список опций для we или команды.
 .TP
@@ -333,6 +336,8 @@ we run --help
 Models/settings: \fB/ext\fR, \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR, \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR, \fB/redaction\fR.
 .PP
 Privacy: \fB/preview-request\fR.
+.PP
+Защита: /priv-guard показывает состояние; /priv-guard-off и /priv-guard-on меняют его до конца процесса.
 .PP
 Web: \fB/web\fR (\fBon\fR включает встроенные web_search/web_fetch в текущей сессии, \fBoff\fR выключает их; по умолчанию при старте выключено).
 .PP

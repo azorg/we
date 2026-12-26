@@ -293,6 +293,7 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	if strings.TrimSpace(in.Command) == "" {
 		return Result{Output: "command is required", IsError: true}, nil
 	}
+	pol.AllowPrivilegeEscalation = PrivGuardFrom(ctx).Off()
 	if err := checkBashCommand(workDir, in.Command, pol); err != nil {
 		return Result{Output: err.Error(), IsError: true}, nil
 	}

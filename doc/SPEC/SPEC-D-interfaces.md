@@ -34,7 +34,7 @@ we <command> [options] [args...]
 |---|---|
 | Режим/вывод | `-p/--print`, `--mode text|json|rpc`, `--export <file> [out]` |
 | Модель | `--provider <name>`, `--model <pattern>`, `--models <patterns>`, `--thinking <level>`, `--api-key <key>`, `--list-models [search]` |
-| Права/режим | `--permission-mode chat|ask|accept-edits|full-access`, `--full-access`, `--yolo`, `--auto` (алиас full-access), `--redaction-policy ask|mask|send` (переопределение политики redaction на запуск, `REQ-SEC-051`, ADR-0037), `we permissions ...` |
+| Права/режим | `--permission-mode chat|ask|accept-edits|full-access`, `--full-access`, `--yolo`, `--auto` (алиас full-access), `--priv-guard-off` (только процесс, `REQ-SEC-059`), `--redaction-policy ask|mask|send` (переопределение политики redaction на запуск, `REQ-SEC-051`, ADR-0037), `we permissions ...` |
 | Сессии | `-c/--continue`, `-r/--resume`, `--session <path|id>`, `--session-id <id>`, `--fork <path|id>`, `--session-dir <dir>`, `--agent-dir <dir>`, `--no-session`, `-n/--name <name>` |
 | Инструменты | `-t/--tools <list>`, `-xt/--exclude-tools <list>`, `-nt/--no-tools`, `-nbt/--no-builtin-tools` |
 | Ресурсы | `-e/--extension <path>`, `-ne/--no-extensions`, `--no-mcp`, `--skill <path>`, `-ns/--no-skills`, `--prompt-template <path>`, `-np/--no-prompt-templates`, `--theme <path>`, `--use-theme <name>`, `--no-themes`, `-nc/--no-context-files` |
@@ -156,6 +156,9 @@ glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до 
   одношаговое предоставление любых полномочий без ритуалов/правки файлов
   конфигурации; отзыв/сброс — теми же командами/деревом `config`; факт
   включения и предупреждение фиксируются в сессии/аудите.
+  Защита от повышения привилегий управляется отдельно: CLI
+  `--priv-guard-off` (перед командой или в `run`/`tui`), TUI
+  `/priv-guard-off`, `/priv-guard-on`, `/priv-guard` (`REQ-SEC-059`).
 
 ### 2.4c. Полное управление конфигурацией из CLI/TUI (D-27, ADR-0034)
 

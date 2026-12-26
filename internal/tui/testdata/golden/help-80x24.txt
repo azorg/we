@@ -1,7 +1,7 @@
  Commands:
    Models/settings: /model /thinking /scoped-models /ext /config /models /keys
  /mcp /permissions /trust /auth /redaction
-   Privacy: /preview-request
+   Privacy: /preview-request /priv-guard /priv-guard-off /priv-guard-on
    Web: /web
    Sessions: /new /session /name /resume /fork /clone /export /import
    Context: /compact /tree /reload /copy /clr /changelog

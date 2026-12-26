@@ -135,6 +135,9 @@ Print version, git hash and build time.
 Print full English help.
 .SH OPTIONS
 .TP
+.B \-priv\-guard\-off
+Disable the shell privilege guard for this process; tool approvals and OS restrictions still apply.
+.TP
 .BI \-h ", " \-\-h
 Show the short option list for we or a command.
 .TP
@@ -339,6 +342,8 @@ live completion and built-in help through \fB/help\fR, \fB/help <command>\fR and
 Models/settings: \fB/ext\fR, \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR, \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR, \fB/redaction\fR.
 .PP
 Privacy: \fB/preview-request\fR.
+.PP
+Security: /priv-guard shows the state; /priv-guard-off and /priv-guard-on change it for the current process.
 .PP
 Web: \fB/web\fR (\fBon\fR enables built-in web_search/web_fetch in the current session, \fBoff\fR disables them; off by default at startup).
 .PP

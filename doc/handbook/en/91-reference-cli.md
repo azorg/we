@@ -852,7 +852,8 @@ tags: [cli, команды, флаги, env, reference]
   - `--api-key <string>` — API key override (prefer env or we auth set)
   - `--mode <string> = text` — output mode: text, json (JSONL events) or rpc (JSONL stdin/stdout)
   - `--permission-mode <string> = chat` — permission mode: chat, ask (alias read-all), accept-edits, full-access (alias all)
-  - `--full-access <bool>` — grant all powers for this run (same as --permission-mode full-access)
+  - `--priv-guard-off <bool>` — disable the shell privilege guard for this process
+  - `--full-access <bool>` — skip tool approvals for this run (same as --permission-mode full-access)
   - `--yolo <bool>` — alias for --full-access
   - `--auto <bool>` — allow all tools (same as --permission-mode full-access)
   - `--continue <bool>` — continue the latest session for this directory
@@ -1047,7 +1048,8 @@ tags: [cli, команды, флаги, env, reference]
   - `--model <string>` — model reference provider/model[:thinking]
   - `--models <string>` — comma-separated model patterns for /model and Ctrl+P cycling
   - `--permission-mode <string> = chat` — permission mode: chat, ask (alias read-all), accept-edits, full-access (alias all)
-  - `--full-access <bool>` — grant all powers for this TUI run (same as --permission-mode full-access)
+  - `--priv-guard-off <bool>` — disable the shell privilege guard for this process
+  - `--full-access <bool>` — skip tool approvals for this TUI run (same as --permission-mode full-access)
   - `--yolo <bool>` — alias for --full-access
   - `--auto <bool>` — alias for --full-access
   - `--tui-mode <string> = fullscreen` — TUI mode: fullscreen (alternate screen) or regular (native scrollback)
@@ -1200,6 +1202,7 @@ tags: [cli, команды, флаги, env, reference]
   - `--showconf` — print the effective configuration
   - `--reset` — remove configuration files from the agent directory
   - `--agent-dir <DIR>` — override the agent directory before the command (same as WE_AGENT_DIR; also --agent-dir=DIR)
+  - `--priv-guard-off <bool>` — disable the shell privilege guard for this process
   - `--workdir <DIR>` — change the working directory before the command; leading tilde expands (alias -C)
   - `--C <DIR>` — alias for --workdir
   - `--tui-mode <string>` — TUI mode before the command: fullscreen (default) or regular

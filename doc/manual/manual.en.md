@@ -574,7 +574,7 @@ settings can be inspected and changed in both interfaces.
 | `chat` (default) | nothing; every tool requires an explicit rule or approval | first steps, untrusted projects |
 | `ask` | workspace reads (`read`, `grep`, `find`, `ls`, `idx`, `handbook`) | exploring and reading code |
 | `accept-edits` | workspace reads and edits (`write`, `edit`) | active coding, commands still ask |
-| `full-access` | all tools, approvals and guardrails bypassed (except managed policy) | deliberately, in an isolated environment |
+| `full-access` | all tools without approvals; the privilege guard and managed policy still apply | deliberately, in an isolated environment |
 | `all` | same as `full-access` | short directive alias for `full-access` |
 | `read-all` | same as `ask`: all reads (`read`, `grep`, `find`, `ls`, `idx`, `handbook`) without approval, writes/commands still ask | short directive alias for `ask` |
 
@@ -697,12 +697,22 @@ The working directory is the workspace root; file tools are confined to it
 and symlink escapes are blocked. Even with an explicit approval (except
 explicit `full-access`) the following are denied:
 
-- privilege escalation (`su`, `sudo`, `doas`, `pkexec`, setuid, etc.);
 - writes to protected paths: `.we/`, `.git/`, rules and instructions (`AGENTS.md`, `CLAUDE.md`, `*.rules`), hooks, CI (`.github/workflows`, GitLab CI), secrets (`.env`, `*.pem`, `*.key`, `id_rsa*`, `auth.yaml`);
 - reads of known secret paths (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gcloud`, keychain);
 - destructive commands (`rm -rf`, `dd`, `mkfs`, `git reset --hard`, `git push --force`, history rewriting);
 - network and exfiltration commands (`curl`, `wget`, `nc`, `ssh`, `scp`, etc.) by default; cloud metadata, privileged sockets and SSH/credential helper access are blocked;
 - dynamic/obfuscated constructs (`base64 -d`, `| sh`, `$(...)`, backticks) require explicit approval or `full-access`.
+
+The built-in `bash` privilege guard (`su`, `sudo`, `doas`, `pkexec`, etc.)
+starts ON even in `full-access`. Use `we --priv-guard-off` on a terminal,
+`we tui --priv-guard-off`, or `we run --priv-guard-off <prompt>` to start
+with it OFF. In the TUI, `/priv-guard` reports the state without changing
+it, `/priv-guard-off` turns it off with a warning, and `/priv-guard-on`
+restores it for subsequent shell calls. There is no configuration key and
+the setting does not survive restart. Disabling it neither grants tool
+approval nor bypasses managed policy or the OS sandbox; the shell tool does
+not provide an interactive TTY for password prompts. Uninspectable shell
+syntax is rejected when the privilege guard is ON, even in `full-access`.
 
 Shell commands run in a sanitized environment (secrets and `WE_*`
 removed) with time/output/memory/process limits (see "Resource limits");

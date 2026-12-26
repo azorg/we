@@ -154,7 +154,7 @@ func HandbookCLIHelp() []handbook.CLIHelp
 ```
 
 <a name="Main"></a>
-## func [Main](<cmd.go#L19-L251>)
+## func [Main](<cmd.go#L19-L260>)
 
 Main runs the we command dispatcher and returns a process exit code.
 

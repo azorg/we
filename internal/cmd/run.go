@@ -46,6 +46,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
+	privGuardOff := bindPrivGuard(ctx, fs)
 	var provider, model, baseURL, apiKey, mode, permission, systemPrompt, thinkingFlag string
 	var redactionPolicy string
 	var appendPrompts stringListFlag
@@ -70,7 +71,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask|read-all, accept-edits, full-access|all")
 	fs.StringVar(&redactionPolicy, "redaction-policy", "", "redaction policy for this run: ask, mask, send (overrides config)")
 	fs.BoolVar(&auto, "auto", false, "allow all tools (same as --permission-mode full-access)")
-	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this run (same as --permission-mode full-access)")
+	fs.BoolVar(&fullAccess, "full-access", false, "skip tool approvals for this run (same as --permission-mode full-access)")
 	fs.BoolVar(&yolo, "yolo", false, "alias for --full-access")
 	sessSel.bind(fs)
 	resFlags.bind(fs)
@@ -188,6 +189,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if auto || fullAccess || yolo {
 		permMode = core.PermissionFullAccess
 	}
+	ctx = startPrivGuard(ctx, *privGuardOff, streams, "we run")
 	managed, ok := loadManagedPolicy(streams, "we run")
 	if !ok {
 		return 1
@@ -232,7 +234,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		defer func() { _ = auditRec.Close() }()
 	}
 	if permMode == core.PermissionFullAccess {
-		outWriteln(streams.Stderr, "we run: warning: full-access granted (all tool approvals and guardrails bypassed)")
+		outWriteln(streams.Stderr, "we run: warning: full-access granted (tool approvals bypassed; priv-guard is independent)")
 	}
 	roles := loadAgentRolesWithTrust(workDir, trustedProject)
 	noContext := noContextFiles || !trustedProject

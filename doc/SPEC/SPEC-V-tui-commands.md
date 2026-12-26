@@ -27,6 +27,7 @@ man-страниц RU/EN. Единственный источник истины
 | Группа | Команды | Назначение |
 |---|---|---|
 | Models/settings | `/ext`, `/model`, `/thinking`, `/scoped-models`, `/config`, `/models`, `/keys`, `/mcp`, `/permissions`, `/trust`, `/auth`, `/redaction` | активная модель сессии (выбор через `pkg/menu`, без сохранения `default-model`), thinking, область моделей; команды по файлам состояния (`/<команда> [<путь> [<значение>]|unset <путь>|<операции>]`): `/config` (`config.yaml`), `/models` (`models.yaml`), `/keys` (`keybindings.yaml`), `/mcp` (`mcp.yaml`), `/permissions` (`permissions.yaml`), `/trust` (`trust.yaml`), `/auth` (`auth.yaml`), `/redaction` (операции политики) |
+| Privacy | `/priv-guard`, `/priv-guard-off`, `/priv-guard-on` | показать, отключить или включить защиту `bash` от повышения привилегий до конца процесса; без аргументов и записи в конфигурацию (`REQ-SEC-059`) |
 | Privacy | `/preview-request` | предпросмотр маскированного запроса провайдеру без отправки |
 | Web | `/web` | встроенные `web_search`/`web_fetch`: `/web on` включает, `/web off` выключает в текущей сессии (по умолчанию при старте выключено; `REQ-TOOL-004`); переключение во время `Working` применяется к текущему `Run` со следующего шага модели (`D-158`) |
 | Sessions | `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | жизненный цикл сессии, выбор/импорт/экспорт |

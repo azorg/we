@@ -373,7 +373,10 @@ we
 │       ├── preview [<text>]
 │       └── templates
 ├── Privacy
-│   └── /preview-request <prompt...>
+│   ├── /preview-request <prompt...>
+│   ├── /priv-guard
+│   ├── /priv-guard-off
+│   └── /priv-guard-on
 ├── Web
 │   └── /web on|off
 └── Custom
