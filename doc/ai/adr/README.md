@@ -101,7 +101,7 @@
 
 | ADR-0081 | [0081-editor-panels-above.md](0081-editor-panels-above.md) | Списки и виджеты над полем ввода TUI | На утверждении Автора | `D-254` |
 
-| ADR-0082 | [0082-agents-md-init.md](0082-agents-md-init.md) | Создание проектных инструкций `AGENTS.md`: CLI `we init` и TUI `/init` с подтверждением; защита `REQ-SEC-030` не ослабляется | ПРЕДЛОЖЕНО | `D-260`, план 0119 |
+| ADR-0083 | [0083-agents-md-init.md](0083-agents-md-init.md) | Создание проектных инструкций `AGENTS.md`: CLI `we init` и TUI `/init` с подтверждением; защита `REQ-SEC-030` не ослабляется | ПРЕДЛОЖЕНО | `D-261`, план 0119 |
 
 | ADR-0078 | [0078-transcript-scrollbar-auto-hide.md](0078-transcript-scrollbar-auto-hide.md) | Автоскрытие полосы прокрутки транскрипта | ОТЛОЖЕНО (не реализуется пока) | `D-251`, `D-255` |
 

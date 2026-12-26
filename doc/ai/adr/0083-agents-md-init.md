@@ -1,13 +1,13 @@
-# ADR-0082: Создание проектных инструкций `AGENTS.md` — CLI `we init` и TUI `/init`
+# ADR-0083: Создание проектных инструкций `AGENTS.md` — CLI `we init` и TUI `/init`
 
 | Поле | Значение |
 |---|---|
-| Номер | ADR-0082 |
-| Файл | `doc/ai/adr/0082-agents-md-init.md` |
+| Номер | ADR-0083 |
+| Файл | `doc/ai/adr/0083-agents-md-init.md` |
 | Дата | 2026-12-26 |
 | Автор | AI-ассистент (по указанию Автора) |
 | Статус | ПРЕДЛОЖЕНО |
-| Решение | `D-260` (`doc/ai/quality/DECISIONS.md`) |
+| Решение | `D-261` (`doc/ai/quality/DECISIONS.md`) |
 | Область | `internal/cmd` (новая команда `init`), `internal/tui` (новая slash-команда `/init`), `internal/core` (перечитывание контекста), `SPEC` (REQ/AC), документация RU/EN, man, handbook |
 | Заменяет | — |
 | Заменён | — |
