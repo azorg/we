@@ -66,26 +66,34 @@ func extractMCPScopeFlags(args []string) ([]string, mcpScopeFlags, error) {
 	var flags mcpScopeFlags
 	for i := 0; i < len(args); i++ {
 		a := args[i]
-		switch {
-		case a == "--scope":
-			if i+1 >= len(args) {
-				return nil, flags, errors.New("--scope requires a value (global|project)")
+		name, value, hasValue, isOption := splitOption(a)
+		if isOption {
+			switch name {
+			case "scope":
+				if hasValue {
+					flags.scope = value
+					continue
+				}
+				if i+1 >= len(args) {
+					return nil, flags, errors.New("--scope requires a value (global|project)")
+				}
+				i++
+				flags.scope = args[i]
+				continue
+			case "project":
+				if hasValue {
+					flags.project = value
+					continue
+				}
+				if i+1 >= len(args) {
+					return nil, flags, errors.New("--project requires a workspace path")
+				}
+				i++
+				flags.project = args[i]
+				continue
 			}
-			i++
-			flags.scope = args[i]
-		case strings.HasPrefix(a, "--scope="):
-			flags.scope = strings.TrimPrefix(a, "--scope=")
-		case a == "--project":
-			if i+1 >= len(args) {
-				return nil, flags, errors.New("--project requires a workspace path")
-			}
-			i++
-			flags.project = args[i]
-		case strings.HasPrefix(a, "--project="):
-			flags.project = strings.TrimPrefix(a, "--project=")
-		default:
-			rest = append(rest, a)
 		}
+		rest = append(rest, a)
 	}
 	switch strings.ToLower(strings.TrimSpace(flags.scope)) {
 	case "", "global", "project":

@@ -2,6 +2,12 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-26 (AI-ассистент) <single-dash-flags> — BUG 0146: длинные флаги с одним дефисом
+
+- [BUG 0146](doc/ai/bugs/0146.single-dash-long-flags.md): ручные парсеры флагов CLI/TUI (`internal/cmd`, `internal/config`, `internal/tui`) признавали только `--name`; `-html` в `/export` становился путём. Добавлен helper `splitOption` (Go `flag`-соглашение: `-name` ≡ `--name`, `-name=value` ≡ `--name=value`, `-` — операнд, `--` — конец опций) и переведены все ручные парсеры, включая long-флаги расширений и completion.
+- Регресс: `internal/{cmd,config,tui}/single_dash_flags_test.go` (`Test*SingleDash*`, `TestSplitOption`); до исправления `TestSessionTransferSingleDashHTMLFlag` падал (`dist/bugs/0146/before.log`), после — PASS (`after.log`); Go-тесты пакетов и полный `PATH=$PWD/bin:$PATH make check` PASS (`dist/bug0146-check.log`).
+- Документы: `REQ-CLI-009`, `SPEC-D` §2.5, `SPEC-C`, `TRACE-MAP`/`TRACE`, manual RU/EN, handbook; push не выполнялся (`D-07`).
+
 ## 2026-12-26 (AI-ассистент) <priv-guard> — процессная защита Bash перенесена из ветки
 
 - `--priv-guard-off`, `/priv-guard-off`, `/priv-guard-on`, `/priv-guard`: состояние процесса, не сохраняется между запусками, режим прав его не меняет; предупреждение при отключении; `/priv-guard` только показывает состояние.

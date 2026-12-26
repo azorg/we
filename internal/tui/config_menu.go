@@ -76,34 +76,45 @@ func extractConfigFileTarget(branch string, args []string) ([]string, configFile
 	var rest []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
-		switch {
-		case a == "--path":
-			if i+1 >= len(args) {
-				return nil, target, errors.New("--path requires a value")
+		name, value, hasValue, isOption := splitOption(a)
+		if isOption {
+			switch {
+			case name == "path":
+				if hasValue {
+					target.path = value
+					continue
+				}
+				if i+1 >= len(args) {
+					return nil, target, errors.New("--path requires a value")
+				}
+				i++
+				target.path = args[i]
+				continue
+			case branch == config.BranchMCP && name == "scope":
+				if hasValue {
+					target.scope = value
+					continue
+				}
+				if i+1 >= len(args) {
+					return nil, target, errors.New("--scope requires a value (global|project)")
+				}
+				i++
+				target.scope = args[i]
+				continue
+			case branch == config.BranchMCP && name == "project":
+				if hasValue {
+					target.project = value
+					continue
+				}
+				if i+1 >= len(args) {
+					return nil, target, errors.New("--project requires a workspace path")
+				}
+				i++
+				target.project = args[i]
+				continue
 			}
-			i++
-			target.path = args[i]
-		case strings.HasPrefix(a, "--path="):
-			target.path = strings.TrimPrefix(a, "--path=")
-		case branch == config.BranchMCP && a == "--scope":
-			if i+1 >= len(args) {
-				return nil, target, errors.New("--scope requires a value (global|project)")
-			}
-			i++
-			target.scope = args[i]
-		case branch == config.BranchMCP && strings.HasPrefix(a, "--scope="):
-			target.scope = strings.TrimPrefix(a, "--scope=")
-		case branch == config.BranchMCP && a == "--project":
-			if i+1 >= len(args) {
-				return nil, target, errors.New("--project requires a workspace path")
-			}
-			i++
-			target.project = args[i]
-		case branch == config.BranchMCP && strings.HasPrefix(a, "--project="):
-			target.project = strings.TrimPrefix(a, "--project=")
-		default:
-			rest = append(rest, a)
 		}
+		rest = append(rest, a)
 	}
 	switch strings.ToLower(strings.TrimSpace(target.scope)) {
 	case "", "global", "project":
@@ -1763,18 +1774,19 @@ func (s *session) startAuthHiddenInput(args []string) string {
 	var provider string
 	for i := 0; i < len(args); i++ {
 		a := strings.TrimSpace(args[i])
-		if strings.HasPrefix(a, "--provider=") {
-			provider = strings.TrimPrefix(a, "--provider=")
-			continue
-		}
-		if a == "--provider" {
-			if i+1 < len(args) {
-				i++
-				provider = args[i]
+		if name, value, hasValue, isOption := splitOption(a); isOption {
+			if name == "provider" {
+				if hasValue {
+					provider = value
+				} else if i+1 < len(args) {
+					i++
+					provider = args[i]
+				}
+				continue
 			}
-			continue
+			return "error: auth secret input is hidden; use /auth set <provider>"
 		}
-		if strings.HasPrefix(a, "-") || strings.HasPrefix(a, "--") {
+		if strings.HasPrefix(a, "-") {
 			return "error: auth secret input is hidden; use /auth set <provider>"
 		}
 		if provider == "" {
@@ -1790,12 +1802,17 @@ func (s *session) startAuthHiddenInput(args []string) string {
 	field := "key"
 	for i := 0; i < len(args); i++ {
 		a := strings.TrimSpace(args[i])
-		if a == "--type" && i+1 < len(args) {
-			if strings.EqualFold(args[i+1], "oauth") {
+		name, value, hasValue, isOption := splitOption(a)
+		if !isOption || name != "type" {
+			continue
+		}
+		if hasValue {
+			if strings.EqualFold(value, "oauth") {
 				field = "token"
 			}
+			continue
 		}
-		if strings.HasPrefix(a, "--type=") && strings.EqualFold(strings.TrimPrefix(a, "--type="), "oauth") {
+		if i+1 < len(args) && strings.EqualFold(args[i+1], "oauth") {
 			field = "token"
 		}
 	}
@@ -2009,7 +2026,7 @@ func (s *session) configKeysOperation(args []string) string {
 	}
 	first := strings.TrimSpace(args[0])
 	lower := strings.ToLower(first)
-	if first == "--defaults" {
+	if first == "--defaults" || first == "-defaults" {
 		if len(args) > 1 {
 			return "error: usage: /keys --defaults"
 		}
@@ -2669,12 +2686,15 @@ func (s *session) fileTargetCompletionItems(branch string, prior []string, prefi
 	value := prefix
 	if len(prior) > 0 {
 		flag = prior[len(prior)-1]
+		if name, _, hasValue, ok := splitOption(flag); ok && !hasValue {
+			flag = "--" + name
+		}
 	}
-	if strings.HasPrefix(prefix, "--") {
+	if name, rest, hasValue, ok := splitOption(prefix); ok {
 		// The option and its value are one token (--path=FILE).
-		flag, value = prefix, ""
-		if name, rest, ok := strings.Cut(prefix, "="); ok {
-			flag, value = name+"=", rest
+		flag, value = "--"+name, ""
+		if hasValue {
+			flag, value = "--"+name+"=", rest
 		}
 	}
 	switch {
@@ -2733,22 +2753,35 @@ func fileTargetFromArgs(branch string, args []string) configFileTarget {
 	}
 	for i := 0; i < len(args); i++ {
 		a := args[i]
+		if a == "--" {
+			break
+		}
+		name, value, hasValue, isOption := splitOption(a)
+		if !isOption {
+			continue
+		}
 		switch {
-		case a == "--path" && i+1 < len(args):
-			i++
-			target.path = args[i]
-		case strings.HasPrefix(a, "--path="):
-			target.path = strings.TrimPrefix(a, "--path=")
-		case branch == config.BranchMCP && a == "--scope" && i+1 < len(args):
-			i++
-			target.scope = args[i]
-		case branch == config.BranchMCP && strings.HasPrefix(a, "--scope="):
-			target.scope = strings.TrimPrefix(a, "--scope=")
-		case branch == config.BranchMCP && a == "--project" && i+1 < len(args):
-			i++
-			target.project = args[i]
-		case branch == config.BranchMCP && strings.HasPrefix(a, "--project="):
-			target.project = strings.TrimPrefix(a, "--project=")
+		case name == "path":
+			if hasValue {
+				target.path = value
+			} else if i+1 < len(args) {
+				i++
+				target.path = args[i]
+			}
+		case branch == config.BranchMCP && name == "scope":
+			if hasValue {
+				target.scope = value
+			} else if i+1 < len(args) {
+				i++
+				target.scope = args[i]
+			}
+		case branch == config.BranchMCP && name == "project":
+			if hasValue {
+				target.project = value
+			} else if i+1 < len(args) {
+				i++
+				target.project = args[i]
+			}
 		}
 	}
 	return target
@@ -2763,16 +2796,19 @@ func stripFileTargetArgs(branch string, prior []string) []string {
 	out := make([]string, 0, len(prior))
 	for i := 0; i < len(prior); i++ {
 		a := prior[i]
-		switch {
-		case a == "--path":
-			i++
-		case strings.HasPrefix(a, "--path="):
-		case branch == config.BranchMCP && (a == "--scope" || a == "--project"):
-			i++
-		case branch == config.BranchMCP && (strings.HasPrefix(a, "--scope=") || strings.HasPrefix(a, "--project=")):
-		default:
-			out = append(out, a)
+		if a == "--" {
+			out = append(out, prior[i:]...)
+			break
 		}
+		name, _, hasValue, isOption := splitOption(a)
+		if isOption && (name == "path" ||
+			(branch == config.BranchMCP && (name == "scope" || name == "project"))) {
+			if !hasValue && i+1 < len(prior) {
+				i++
+			}
+			continue
+		}
+		out = append(out, a)
 	}
 	return out
 }

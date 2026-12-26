@@ -150,7 +150,7 @@ func (s *session) handleExtCommand(args []string) string {
 		}
 		confirmed := false
 		for _, arg := range args[2:] {
-			if arg == "--yes" || arg == "-y" {
+			if name, _, hasValue, ok := splitOption(arg); ok && !hasValue && (name == "yes" || name == "y") {
 				confirmed = true
 				break
 			}
@@ -162,7 +162,7 @@ func (s *session) handleExtCommand(args []string) string {
 	appletArgs := append([]string(nil), args[1:]...)
 	if sub == "uninstall" {
 		for i, arg := range appletArgs {
-			if arg == "-y" {
+			if name, _, hasValue, ok := splitOption(arg); ok && !hasValue && name == "y" {
 				appletArgs[i] = "--yes"
 			}
 		}
@@ -790,7 +790,11 @@ func isBuiltinCommand(name string) bool {
 
 func hasHelpFlag(args []string) bool {
 	for _, a := range args {
-		if a == "-h" || a == "--help" {
+		if a == "--" {
+			return false
+		}
+		name, _, hasValue, ok := splitOption(a)
+		if ok && !hasValue && (name == "h" || name == "help") {
 			return true
 		}
 	}

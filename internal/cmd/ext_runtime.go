@@ -902,7 +902,7 @@ func extractExtensionFlags(fs *flag.FlagSet, args []string, interspersed bool) (
 		if idx := strings.Index(body, "="); idx >= 0 {
 			name, rawVal, hasEq = body[:idx], body[idx+1:], true
 		}
-		isLong := strings.HasPrefix(a, "--")
+		isLong := strings.HasPrefix(a, "--") || (strings.HasPrefix(a, "-") && len(name) > 1)
 		f := fs.Lookup(name)
 		if f != nil {
 			remaining = append(remaining, a)
@@ -1081,24 +1081,7 @@ func printExtensionManifestHelp(w io.Writer, args []string) {
 	trusted := projectTrusted(ws)
 	var paths []string
 	noDiscovery := false
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case a == "--extension" || a == "-e":
-			if i+1 < len(args) {
-				i++
-				paths = append(paths, args[i])
-			}
-		case strings.HasPrefix(a, "--extension="):
-			paths = append(paths, strings.TrimPrefix(a, "--extension="))
-		case a == "--no-extensions" || a == "-ne":
-			noDiscovery = true
-		case a == "--approve" || a == "-a":
-			trusted = true
-		case a == "--no-approve" || a == "-na":
-			trusted = false
-		}
-	}
+
 	infos, _, err := extensionDiscoveryInfos(ws, trusted, paths, noDiscovery)
 	if err != nil {
 		return

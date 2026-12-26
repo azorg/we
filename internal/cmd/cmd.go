@@ -47,18 +47,23 @@ func Main(args []string, streams IO) int {
 			rest = rest[1:]
 			continue
 		}
-		if rest[0] == "--resume" || strings.HasPrefix(rest[0], "--resume=") {
+		name, value, hasValue, isOption := splitOption(rest[0])
+		if !isOption {
+			break
+		}
+		switch {
+		case name == "resume":
 			var id string
-			if rest[0] == "--resume" {
+			if hasValue {
+				id = strings.TrimSpace(value)
+				rest = rest[1:]
+			} else {
 				if len(rest) < 2 {
 					outWriteln(streams.Stderr, "we: --resume requires a session id")
 					return 2
 				}
 				id = strings.TrimSpace(rest[1])
 				rest = rest[2:]
-			} else {
-				id = strings.TrimSpace(strings.TrimPrefix(rest[0], "--resume="))
-				rest = rest[1:]
 			}
 			if id == "" {
 				outWriteln(streams.Stderr, "we: --resume requires a session id")
@@ -66,20 +71,18 @@ func Main(args []string, streams IO) int {
 			}
 			globalResumeID = id
 			continue
-		}
-		if rest[0] == "--workdir" || rest[0] == "-C" || strings.HasPrefix(rest[0], "--workdir=") {
+		case name == "workdir" || name == "C":
 			var dir string
-			switch rest[0] {
-			case "--workdir", "-C":
+			if hasValue {
+				dir = value
+				rest = rest[1:]
+			} else {
 				if len(rest) < 2 {
 					outWriteln(streams.Stderr, "we: --workdir requires a directory")
 					return 2
 				}
 				dir = rest[1]
 				rest = rest[2:]
-			default:
-				dir = strings.TrimPrefix(rest[0], "--workdir=")
-				rest = rest[1:]
 			}
 			if strings.TrimSpace(dir) == "" {
 				outWriteln(streams.Stderr, "we: --workdir requires a directory")
@@ -92,19 +95,18 @@ func Main(args []string, streams IO) int {
 			}
 			interactive.displayWorkDir = logical
 			continue
-		}
-		if rest[0] == "--agent-dir" || strings.HasPrefix(rest[0], "--agent-dir=") {
+		case name == "agent-dir":
 			var dir string
-			if rest[0] == "--agent-dir" {
+			if hasValue {
+				dir = value
+				rest = rest[1:]
+			} else {
 				if len(rest) < 2 {
 					outWriteln(streams.Stderr, "we: --agent-dir requires a directory")
 					return 2
 				}
 				dir = rest[1]
 				rest = rest[2:]
-			} else {
-				dir = strings.TrimPrefix(rest[0], "--agent-dir=")
-				rest = rest[1:]
 			}
 			if strings.TrimSpace(dir) == "" {
 				outWriteln(streams.Stderr, "we: --agent-dir requires a directory")
@@ -115,37 +117,33 @@ func Main(args []string, streams IO) int {
 				return 1
 			}
 			continue
-		}
-		if rest[0] == "--offline" {
+		case name == "offline" && !hasValue:
 			_ = os.Setenv("WE_OFFLINE", "1")
 			rest = rest[1:]
 			continue
-		}
-		if rest[0] == "--export" {
-			return runExportCommand(context.Background(), streams, rest[1:])
-		}
-		if strings.HasPrefix(rest[0], "--export=") {
-			args := append([]string{strings.TrimPrefix(rest[0], "--export=")}, rest[1:]...)
+		case name == "export":
+			args := rest[1:]
+			if hasValue {
+				args = append([]string{value}, args...)
+			}
 			return runExportCommand(context.Background(), streams, args)
-		}
-		if rest[0] == "--verbose" {
+		case name == "verbose" && !hasValue:
 			_ = os.Setenv("WE_VERBOSE", "1")
 			_ = os.Setenv("WE_LOG_LEVEL", "debug")
 			rest = rest[1:]
 			continue
-		}
-		if rest[0] == "--log-level" || strings.HasPrefix(rest[0], "--log-level=") {
+		case name == "log-level":
 			var level string
-			if rest[0] == "--log-level" {
+			if hasValue {
+				level = value
+				rest = rest[1:]
+			} else {
 				if len(rest) < 2 {
 					outWriteln(streams.Stderr, "we: --log-level requires debug, info, warn or error")
 					return 2
 				}
 				level = rest[1]
 				rest = rest[2:]
-			} else {
-				level = strings.TrimPrefix(rest[0], "--log-level=")
-				rest = rest[1:]
 			}
 			if !validLogLevel(level) {
 				outWritef(streams.Stderr, "we: invalid --log-level %q (debug|info|warn|error)\n", level)
@@ -153,19 +151,18 @@ func Main(args []string, streams IO) int {
 			}
 			_ = os.Setenv("WE_LOG_LEVEL", normalizeLogLevel(level))
 			continue
-		}
-		if rest[0] == "--tui-mode" || strings.HasPrefix(rest[0], "--tui-mode=") {
+		case name == "tui-mode":
 			var mode string
-			if rest[0] == "--tui-mode" {
+			if hasValue {
+				mode = value
+				rest = rest[1:]
+			} else {
 				if len(rest) < 2 {
 					outWriteln(streams.Stderr, "we: --tui-mode requires fullscreen or regular")
 					return 2
 				}
 				mode = rest[1]
 				rest = rest[2:]
-			} else {
-				mode = strings.TrimPrefix(rest[0], "--tui-mode=")
-				rest = rest[1:]
 			}
 			mode = strings.ToLower(strings.TrimSpace(mode))
 			if mode != "fullscreen" && mode != "regular" {
@@ -200,9 +197,9 @@ func Main(args []string, streams IO) int {
 			args = append(args, "--session", globalResumeID)
 			args = append(args, rest[1:]...)
 			return interactive.Run(ctx, streams, args)
-		case "-p", "--print":
+		case "-p", "--print", "-print":
 			return runApp{}.Run(ctx, streams, append([]string{"--session", globalResumeID}, rest[1:]...))
-		case "-h", "--h", "-help", "--help", "help", "-v", "--version", "version", "ls", "session":
+		case "-h", "--h", "-help", "--help", "help", "-v", "--version", "-version", "version", "ls", "session":
 			outWritef(streams.Stderr, "we: --resume cannot be combined with %s\n", first)
 			return 2
 		}
@@ -226,10 +223,10 @@ func Main(args []string, streams IO) int {
 		return 0
 	case "help":
 		return runHelpApplet(streams, rest[1:])
-	case "-v", "--version":
+	case "-v", "--version", "-version":
 		printVersion(streams.Stdout)
 		return 0
-	case "-p", "--print":
+	case "-p", "--print", "-print":
 		return runApp{}.Run(ctx, streams, rest[1:])
 	}
 	if handled, code := handleConfigFlags(streams, rest); handled {

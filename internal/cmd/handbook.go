@@ -47,50 +47,65 @@ func (handbookApp) Run(ctx context.Context, streams IO, args []string) int {
 	var pos []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
-		switch {
-		case a == "--lang":
+		if a == "--" {
+			pos = append(pos, args[i+1:]...)
+			break
+		}
+		name, value, hasValue, isOption := splitOption(a)
+		if !isOption {
+			if strings.HasPrefix(a, "-") && a != "-" {
+				outWritef(streams.Stderr, "we handbook: unknown option %s\n", a)
+				return 2
+			}
+			pos = append(pos, a)
+			continue
+		}
+		switch name {
+		case "lang":
+			if hasValue {
+				langFlag = value
+				continue
+			}
 			if i+1 >= len(args) {
 				outWriteln(streams.Stderr, "we handbook: --lang requires ru or en")
 				return 2
 			}
 			i++
 			langFlag = args[i]
-		case strings.HasPrefix(a, "--lang="):
-			langFlag = strings.TrimPrefix(a, "--lang=")
-		case a == "--format":
+		case "format":
+			if hasValue {
+				format = value
+				continue
+			}
 			if i+1 >= len(args) {
 				outWriteln(streams.Stderr, "we handbook: --format requires md or txt")
 				return 2
 			}
 			i++
 			format = args[i]
-		case strings.HasPrefix(a, "--format="):
-			format = strings.TrimPrefix(a, "--format=")
-		case a == "--json":
+		case "json":
+			if hasValue {
+				outWritef(streams.Stderr, "we handbook: unknown option %s\n", a)
+				return 2
+			}
 			jsonOut = true
-		case a == "--limit":
-			if i+1 >= len(args) {
-				outWriteln(streams.Stderr, "we handbook: --limit requires a number")
-				return 2
+		case "limit":
+			raw := value
+			if !hasValue {
+				if i+1 >= len(args) {
+					outWriteln(streams.Stderr, "we handbook: --limit requires a number")
+					return 2
+				}
+				i++
+				raw = args[i]
 			}
-			i++
-			if _, err := fmt.Sscanf(args[i], "%d", &limit); err != nil || limit <= 0 {
+			if _, err := fmt.Sscanf(raw, "%d", &limit); err != nil || limit <= 0 {
 				outWriteln(streams.Stderr, "we handbook: invalid --limit")
 				return 2
 			}
-		case strings.HasPrefix(a, "--limit="):
-			if _, err := fmt.Sscanf(strings.TrimPrefix(a, "--limit="), "%d", &limit); err != nil || limit <= 0 {
-				outWriteln(streams.Stderr, "we handbook: invalid --limit")
-				return 2
-			}
-		case a == "--":
-			pos = append(pos, args[i+1:]...)
-			i = len(args)
-		case strings.HasPrefix(a, "-") && a != "-":
+		default:
 			outWritef(streams.Stderr, "we handbook: unknown option %s\n", a)
 			return 2
-		default:
-			pos = append(pos, a)
 		}
 	}
 	lang := handbookDefaultLang()

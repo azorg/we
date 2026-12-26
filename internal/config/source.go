@@ -1341,11 +1341,12 @@ func (s *MenuSource) runModelsAction(op string, args []string) (string, error) {
 func (s *MenuSource) modelsList(args []string) (string, error) {
 	asJSON := false
 	for _, a := range args {
-		if a == "--json" {
-			asJSON = true
-			continue
-		}
-		if strings.HasPrefix(a, "-") {
+		name, _, hasValue, isOption := splitOption(a)
+		if isOption {
+			if name == "json" && !hasValue {
+				asJSON = true
+				continue
+			}
 			return "", fmt.Errorf("models list: unknown option %q", a)
 		}
 		return "", fmt.Errorf("models list: unexpected argument %q", a)
@@ -1667,7 +1668,8 @@ func (s *MenuSource) runKeysAction(op string, args []string) (string, error) {
 	case "list":
 		asJSON := false
 		for _, a := range args {
-			if a == "--json" {
+			name, _, hasValue, isOption := splitOption(a)
+			if isOption && name == "json" && !hasValue {
 				asJSON = true
 				continue
 			}
@@ -1713,6 +1715,28 @@ func jsonMarshalIndent(v any) ([]byte, error) {
 	return append(data, '\n'), nil
 }
 
+// splitOption parses an option token written with one or two leading dashes
+// (the Go flag package convention): -name, --name, -name=value and
+// --name=value. It returns ok=false for operands, the bare "-" argument, the
+// "--" separator and malformed dash prefixes.
+func splitOption(arg string) (name, value string, hasValue, ok bool) {
+	if len(arg) < 2 || arg[0] != '-' || arg == "--" {
+		return "", "", false, false
+	}
+	body := arg[1:]
+	if body[0] == '-' {
+		body = body[1:]
+	}
+	if body == "" || body[0] == '-' {
+		return "", "", false, false
+	}
+	name, value, hasValue = strings.Cut(body, "=")
+	if name == "" {
+		return "", "", false, false
+	}
+	return name, value, hasValue, true
+}
+
 func parseOperationFlags(args []string) (map[string]string, error) {
 	out := map[string]string{}
 	for i := 0; i < len(args); i++ {
@@ -1724,12 +1748,12 @@ func parseOperationFlags(args []string) (map[string]string, error) {
 			}
 			break
 		}
-		if !strings.HasPrefix(a, "--") || len(a) == 2 {
+		name, value, hasValue, isOption := splitOption(a)
+		if !isOption || (!strings.HasPrefix(a, "--") && len(name) == 1) {
 			return nil, fmt.Errorf("unexpected argument %q", a)
 		}
-		name := strings.TrimPrefix(a, "--")
-		if key, val, ok := strings.Cut(name, "="); ok {
-			out[key] = val
+		if hasValue {
+			out[name] = value
 			continue
 		}
 		if name == "json" || name == "clear" || name == "disabled" {

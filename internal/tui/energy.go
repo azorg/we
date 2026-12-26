@@ -69,13 +69,16 @@ func parseEnergyFlags(args []string) (positional []string, values map[string]str
 		if a == "" {
 			continue
 		}
-		if strings.HasPrefix(a, "--") {
-			raw := strings.TrimPrefix(a, "--")
-			name, val, has := strings.Cut(raw, "=")
+		if a == "--" {
+			positional = append(positional, args[i+1:]...)
+			break
+		}
+		name, val, hasVal, isOption := splitOption(a)
+		if isOption {
 			if !allowed[name] {
-				return nil, nil, fmt.Errorf("unknown option --%s", name)
+				return nil, nil, fmt.Errorf("unknown option %s", a)
 			}
-			if !has {
+			if !hasVal {
 				if i+1 >= len(args) {
 					return nil, nil, fmt.Errorf("--%s requires a value", name)
 				}
@@ -84,6 +87,9 @@ func parseEnergyFlags(args []string) (positional []string, values map[string]str
 			}
 			values[name] = strings.TrimSpace(val)
 			continue
+		}
+		if strings.HasPrefix(a, "-") && a != "-" {
+			return nil, nil, fmt.Errorf("unknown option %s", a)
 		}
 		positional = append(positional, a)
 	}

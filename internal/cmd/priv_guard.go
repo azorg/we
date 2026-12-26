@@ -6,7 +6,6 @@ import (
 	"context"
 	"flag"
 	"strconv"
-	"strings"
 
 	"github.com/azorg/we/internal/tools"
 )
@@ -19,15 +18,15 @@ func bindPrivGuard(ctx context.Context, fs *flag.FlagSet) *bool {
 }
 
 func parseGlobalPrivGuard(arg string) (matched, off bool, err error) {
-	flagName := "--" + privGuardOffFlag
-	if arg == flagName {
+	name, value, hasValue, ok := splitOption(arg)
+	if !ok || name != privGuardOffFlag {
+		return false, false, nil
+	}
+	if !hasValue {
 		return true, true, nil
 	}
-	if value, ok := strings.CutPrefix(arg, flagName+"="); ok {
-		off, err := strconv.ParseBool(value)
-		return true, off, err
-	}
-	return false, false, nil
+	off, err = strconv.ParseBool(value)
+	return true, off, err
 }
 
 func withPrivGuard(ctx context.Context, off bool) context.Context {

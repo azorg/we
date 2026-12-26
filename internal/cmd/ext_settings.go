@@ -80,7 +80,7 @@ func extensionSettings(args []string) (string, error) {
 	keys := slices.Sorted(maps.Keys(m.Config))
 	if len(args) > 1 {
 		key := args[1]
-		if key == "--unset" {
+		if key == "--unset" || key == "-unset" {
 			if len(args) != 3 {
 				return "", errors.New("--unset requires a key")
 			}
@@ -170,7 +170,7 @@ func extensionSettingsChoices(prior []string) []string {
 	if len(prior) != 2 {
 		return nil
 	}
-	if prior[1] == "--unset" {
+	if prior[1] == "--unset" || prior[1] == "-unset" {
 		return slices.Sorted(maps.Keys(m.Config))
 	}
 	rule := m.Config[prior[1]]

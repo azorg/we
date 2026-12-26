@@ -22,20 +22,28 @@ func newConfigService(path string, noComments bool) *config.Service {
 func extractCommonConfigFlags(args []string) (rest []string, path string, noComments bool, err error) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
-		switch {
-		case a == "--path":
-			if i+1 >= len(args) {
-				return nil, "", false, errors.New("--path requires a value")
+		name, value, hasValue, isOption := splitOption(a)
+		if isOption {
+			switch name {
+			case "path":
+				if hasValue {
+					path = value
+					continue
+				}
+				if i+1 >= len(args) {
+					return nil, "", false, errors.New("--path requires a value")
+				}
+				i++
+				path = args[i]
+				continue
+			case "no-comments":
+				if !hasValue {
+					noComments = true
+					continue
+				}
 			}
-			i++
-			path = args[i]
-		case strings.HasPrefix(a, "--path="):
-			path = strings.TrimPrefix(a, "--path=")
-		case a == "--no-comments":
-			noComments = true
-		default:
-			rest = append(rest, a)
 		}
+		rest = append(rest, a)
 	}
 	return rest, path, noComments, nil
 }
@@ -121,7 +129,7 @@ func runConfigModelsBranch(ctx context.Context, streams IO, args []string, path 
 		return runConfigWizardInteractive(streams, path, noComments, true)
 	}
 	if strings.HasPrefix(args[0], "-") {
-		if args[0] == "--interactive" {
+		if args[0] == "--interactive" || args[0] == "-interactive" {
 			if len(args) > 1 {
 				outWriteln(streams.Stderr, "we models: --interactive cannot be combined with wizard value flags or positional provider/model")
 				return 2
@@ -216,13 +224,13 @@ func runConfigKeysBranch(streams IO, args []string, path string) int {
 	}
 	first := strings.TrimSpace(args[0])
 	switch first {
-	case "--defaults", "defaults":
+	case "--defaults", "-defaults", "defaults":
 		if len(args) > 1 {
 			outWriteln(streams.Stderr, "we keys --defaults takes no arguments")
 			return 2
 		}
 		return runConfigKeysDefaults(streams)
-	case "--interactive":
+	case "--interactive", "-interactive":
 		if len(args) > 1 {
 			outWriteln(streams.Stderr, "we keys --interactive takes no arguments")
 			return 2

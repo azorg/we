@@ -536,6 +536,12 @@ we run --mode json "emit JSONL events"  # machine-readable output (JSONL only on
 # In TUI, Anthropic/OpenAI responses stream incrementally (thinking/text preview; --mode json emits message_update)
 ```
 
+Long options of built-in CLI commands and TUI slash commands follow the Go
+`flag` package convention: one or two leading dashes are equivalent
+(`-html` is the same as `--html`, `-path FILE`/`-path=FILE` as
+`--path FILE`/`--path=FILE`). A single `-` remains an operand and `--` ends
+option parsing.
+
 ### System prompt
 
 The core assembles the system prompt from sections in a fixed order:

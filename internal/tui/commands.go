@@ -405,13 +405,22 @@ func (s *session) syncHostWorkDir(trusted bool) {
 	s.publishExtensionSessionScope()
 }
 
-// takeHTMLFlag extracts the --html switch from session transfer arguments
-// and returns the remaining positional arguments.
+// takeHTMLFlag extracts the --html switch (also spelled -html) from session
+// transfer arguments and returns the remaining positional arguments.
 func takeHTMLFlag(args []string) ([]string, bool) {
 	rest := make([]string, 0, len(args))
 	asHTML := false
+	end := false
 	for _, arg := range args {
-		if arg == "--html" {
+		if end {
+			rest = append(rest, arg)
+			continue
+		}
+		if arg == "--" {
+			end = true
+			continue
+		}
+		if name, _, hasValue, ok := splitOption(arg); ok && name == "html" && !hasValue {
 			asHTML = true
 			continue
 		}
@@ -636,7 +645,13 @@ func (s *session) handleResume(args []string) string {
 			return "usage: /resume delete <id> --yes"
 		}
 		id := args[1]
-		confirmed := len(args) >= 3 && (args[2] == "--yes" || args[2] == "-y")
+		confirmed := false
+		for _, arg := range args[2:] {
+			if name, _, hasValue, ok := splitOption(arg); ok && !hasValue && (name == "yes" || name == "y") {
+				confirmed = true
+				break
+			}
+		}
 		if !confirmed {
 			return fmt.Sprintf("confirm: run `/resume delete %s --yes`", id)
 		}
