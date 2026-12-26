@@ -290,6 +290,7 @@ func (s *MenuSource) choiceList(values []string, current string) []menu.Choice {
 }
 
 var configScalarKeys = map[string]bool{
+	"provider-auto-resume.disable": true, "provider-auto-resume.delay": true, "provider-auto-resume.max-delay": true,
 	"ui.lang": true, "permission-mode": true, "theme": true,
 	"redaction.policy": true, "redaction.entities": true, "redaction.allowlist": true,
 	"redaction.tags": true, "redaction.style": true,
@@ -377,20 +378,30 @@ func (s *MenuSource) getConfig(key string) (string, error) {
 	return SetupConfigValue(cfg, key), nil
 }
 
-func (s *MenuSource) setConfig(key, value string) error {
+func (s *MenuSource) validateConfigEdit(key string) error {
 	if !configScalarKeys[key] {
 		return fmt.Errorf("config: unknown configuration option %q", key)
 	}
+	if strings.HasPrefix(key, providerResumeKey+".") && isProjectConfigEdit(s.workspace(), s.service().Path) {
+		return fmt.Errorf("config: %s is user-only", providerResumeKey)
+	}
+	return nil
+}
+
+func (s *MenuSource) setConfig(key, value string) error {
+	if err := s.validateConfigEdit(key); err != nil {
+		return err
+	}
 	themes := s.themes()
 	_, err := s.service().Update(func(c *Config) error {
-		return ApplySetupKey(c, key, strings.TrimSpace(value), themes)
+		return ApplySetupKey(c, key, value, themes)
 	})
 	return err
 }
 
 func (s *MenuSource) unsetConfig(key string) error {
-	if !configScalarKeys[key] {
-		return fmt.Errorf("config: unknown configuration option %q", key)
+	if err := s.validateConfigEdit(key); err != nil {
+		return err
 	}
 	_, err := s.service().Update(func(c *Config) error {
 		return UnsetSetupKey(c, key)
@@ -487,7 +498,8 @@ func (s *MenuSource) configChoiceValues(key string) ([]string, error) {
 }
 
 var configBoolKeys = map[string]bool{
-	"redaction.policy": true, "redaction.markers.enabled": true, "mouse": true,
+	"provider-auto-resume.disable": true,
+	"redaction.policy":             true, "redaction.markers.enabled": true, "mouse": true,
 	"enable-skill-commands": true, "auto-continue-at-usage-limit": true,
 	"compaction.enabled": true, "compaction.branch-summary": true, "compaction.branchSummary": true,
 	"sessions.compaction.enabled":    true,

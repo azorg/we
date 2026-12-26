@@ -89,6 +89,9 @@ func DefaultAPIKeyEnv(api string) string
 func DefaultBaseURL(api string) string
     DefaultBaseURL returns the built-in API base URL for canonical api.
 
+func HasResponseOutput(resp *Response) bool
+    HasResponseOutput reports known response content, not usage or ambiguity.
+
 func HasTextualToolCallMarker(text string) bool
     HasTextualToolCallMarker reports whether text contains a textual
     tool-call envelope or malformed envelope candidate that must fail loud if
@@ -110,6 +113,10 @@ func IsUsageLimit(err error) bool
     IsUsageLimit reports whether err represents a provider rate, usage or quota
     limit that may clear after waiting for the provider reset window.
 
+func NewClient(spec ProviderSpec, model string) (MessagesClient, error)
+    NewClient constructs the provider client and wraps it with the bounded
+    transient-retry policy (429/502/503/504 and network errors before output).
+
 func NormalizeAPI(api string) (string, bool)
     NormalizeAPI maps an API identifier or alias to its canonical form.
 
@@ -123,9 +130,31 @@ func NormalizeThinking(level string) string
     (off/minimal/low/medium/high/xhigh/max) to its canonical lowercase form;
     unknown/empty returns "".
 
+func OutputStarted(resp *Response, err error) bool
+    OutputStarted reports a visible, buffered or indeterminate response barrier.
+    The caller must also track every delta callback.
+
+func ParseTextualToolCallEnvelope(text string) (prefix string, calls []TextualToolCall, detected bool, err error)
+    ParseTextualToolCallEnvelope parses the textual tool-call envelope at the
+    end of text. detected=false means ordinary assistant text; detected=true
+    with err!=nil means a malformed or unsupported envelope.
+
+func ProviderResumeCandidate(err error, now time.Time) (time.Time, bool)
+    ProviderResumeCandidate reports explicit pre-output evidence and the latest
+    provider not-before time for a strictly classified transient error.
+
+func ProviderResumeReason(err error) string
+    ProviderResumeReason returns the closed classification of a transient
+    pre-output error. It returns an empty string unless the same evidence and
+    classification accepted by ProviderResumeCandidate apply.
+
 func Retryable(err error) bool
     Retryable reports whether err is a transient provider/network failure that
     may be retried before response bytes are received.
+
+func ServerAllowsRetryNow(err error, now time.Time) bool
+    ServerAllowsRetryNow reports whether the provider's not-before time, if any,
+    has been reached. An unrepresentable time does not permit a retry.
 
 func SupportedAPIs() []string
     SupportedAPIs returns the canonical API identifiers in stable order.
@@ -300,6 +329,8 @@ type HTTPError struct {
 
 	// ResetAt is the absolute reset time parsed from provider limit headers/body.
 	ResetAt time.Time
+
+	// Has unexported fields.
 }
     HTTPError describes a non-2xx provider response without exposing secrets.
 
@@ -320,10 +351,6 @@ type MessagesClient interface {
 	Messages(ctx context.Context, req Request) (*Response, error)
 }
     MessagesClient is the provider-neutral messages client contract.
-
-func NewClient(spec ProviderSpec, model string) (MessagesClient, error)
-    NewClient constructs the provider client and wraps it with the bounded
-    transient-retry policy (429/502/503/504 and network errors before output).
 
 type OllamaClient struct {
 	// BaseURL is the API base (default http://localhost:11434).
@@ -408,6 +435,22 @@ type Provider interface {
 	Send(ctx context.Context, prompt string) (*Response, error)
 }
     Provider is the chat completion component contract.
+
+type ProviderCall struct {
+	// OnRetryUsage accounts for a discarded response before the short retry.
+	// Returning an error stops the retry without returning the response again.
+	OnRetryUsage func(*Response, time.Duration) error
+
+	// Has unexported fields.
+}
+    ProviderCall keeps the response-header budget of one prepared request.
+    Its owner may invoke the short phase once and then make single attempts.
+
+func NewProviderCall(client MessagesClient) *ProviderCall
+    NewProviderCall prepares per-request attempt state without sending anything.
+
+func (p *ProviderCall) Call(ctx context.Context, req Request, onDelta DeltaHandler, single bool) (*Response, error)
+    Call sends a prepared request, optionally bypassing the short retry phase.
 
 type ProviderSpec struct {
 	// API is the API identifier (canonical or alias).
@@ -517,6 +560,10 @@ type RetryClient struct {
 	// BaseDelay is the first backoff delay; subsequent delays double (or 3x).
 	BaseDelay time.Duration
 
+	// MaxServerDelay can lower the 30-second ceiling on server-directed
+	// waits in the short phase; zero uses the ceiling.
+	MaxServerDelay time.Duration
+
 	// HeaderMaxTimeout caps escalated response-header timeouts for streaming
 	// retries (zero uses DefaultHeaderMaxTimeout).
 	HeaderMaxTimeout time.Duration
@@ -531,9 +578,8 @@ func (c *RetryClient) Messages(ctx context.Context, req Request) (*Response, err
     Messages sends req with retries for transient errors.
 
 func (c *RetryClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
-    MessagesStream streams req with retries only while no delta has been
-    emitted. Once any text/thinking delta was delivered, errors are returned
-    immediately (no duplicate content).
+    MessagesStream streams req with retries only before a delta or partial
+    content.
 
 type RetryInfo struct {
 	Attempt int
@@ -556,11 +602,6 @@ type TextualToolCall struct {
 	Params map[string]string
 }
     TextualToolCall is one parsed textual tool invocation.
-
-func ParseTextualToolCallEnvelope(text string) (prefix string, calls []TextualToolCall, detected bool, err error)
-    ParseTextualToolCallEnvelope parses the textual tool-call envelope at the
-    end of text. detected=false means ordinary assistant text; detected=true
-    with err!=nil means a malformed or unsupported envelope.
 
 type TextualToolCallEnvelope struct {
 	// Prefix is the visible assistant text before the envelope.

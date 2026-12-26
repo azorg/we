@@ -28,6 +28,7 @@ on top of this core in later slices.
 - [func PreviewRequest](#PreviewRequest)
 - [func PreviewRequestContext](#PreviewRequestContext)
 - [func SetPanicHook](#SetPanicHook)
+- [func WithHeadlessProviderResume](#WithHeadlessProviderResume)
 - [type Agent](#Agent)
   - [func NewAgent](#NewAgent)
   - [func (*Agent) DequeueQueues](#Agent.DequeueQueues)
@@ -55,6 +56,11 @@ on top of this core in later slices.
   - [func (Pricing) HasEnergyInput](#Pricing.HasEnergyInput)
   - [func (Pricing) HasMonetaryTariff](#Pricing.HasMonetaryTariff)
   - [func (Pricing) HasTokenPricing](#Pricing.HasTokenPricing)
+- [type ProviderResumePolicy](#ProviderResumePolicy)
+- [type RecoveryProposalDecision](#RecoveryProposalDecision)
+- [type RecoveryProposalInput](#RecoveryProposalInput)
+- [type RecoveryProposalSnapshot](#RecoveryProposalSnapshot)
+- [type RecoveryProposalSource](#RecoveryProposalSource)
 - [type RedactionAction](#RedactionAction)
 - [type RedactionApprover](#RedactionApprover)
 - [type RedactionApproverFunc](#RedactionApproverFunc)
@@ -93,6 +99,13 @@ const (
 	// DefaultMaxSteps limits model/tool iterations.
 	DefaultMaxSteps = 100
 )
+```
+
+<a name="ProviderResumePhase"></a>
+ProviderResumePhase identifies the long phase in retry events.
+
+```go
+const ProviderResumePhase = "provider_auto_resume"
 ```
 
 <a name="variables"></a>
@@ -224,6 +237,16 @@ terminal to its original state.
 func SetPanicHook(f func())
 ```
 
+<a name="WithHeadlessProviderResume"></a>
+## func [WithHeadlessProviderResume](<provider_resume.go#L34-L36>)
+
+WithHeadlessProviderResume selects the finite admission window and passes
+that mode through to child turns without changing their parent deadline.
+
+```go
+func WithHeadlessProviderResume(ctx context.Context) context.Context
+```
+
 <a name="Agent"></a>
 ## type [Agent](<agent.go#L75-L106>)
 
@@ -316,7 +339,7 @@ func (a *Agent) QueuedPrompts() (steering, followUps []string)
 ```
 
 <a name="Agent.Run"></a>
-### func (*Agent) [Run](<agent.go#L259-L315>)
+### func (*Agent) [Run](<agent.go#L259-L317>)
 
 Run executes one prompt through the stateful loop. Attachments are extra
 content blocks (for example images) for this prompt. Queued steering and
@@ -347,7 +370,7 @@ func (a *Agent) Usage() Usage
 ```
 
 <a name="ApprovalDecision"></a>
-## type [ApprovalDecision](<interface.go#L223>)
+## type [ApprovalDecision](<interface.go#L226>)
 
 ApprovalDecision is the user's response to one approval request.
 
@@ -395,7 +418,7 @@ const (
 ```
 
 <a name="ApprovalRequest"></a>
-## type [ApprovalRequest](<interface.go#L226-L236>)
+## type [ApprovalRequest](<interface.go#L229-L239>)
 
 ApprovalRequest describes an action waiting for explicit user approval.
 
@@ -414,7 +437,7 @@ type ApprovalRequest struct {
 ```
 
 <a name="Approver"></a>
-## type [Approver](<interface.go#L240-L242>)
+## type [Approver](<interface.go#L243-L245>)
 
 Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
 implement it; non-interactive runs pass nil (fail-closed).
@@ -426,7 +449,7 @@ type Approver interface {
 ```
 
 <a name="Event"></a>
-## type [Event](<interface.go#L25-L83>)
+## type [Event](<interface.go#L25-L86>)
 
 Event is a UI-agnostic notification emitted by the agent loop.
 
@@ -454,6 +477,9 @@ type Event struct {
 	RetryAttempt int
 	RetryTotal   int
 	DelayMs      int64
+
+	// RetryPhase distinguishes long provider recovery from existing retries.
+	RetryPhase string
 
 	// DurationMs is the elapsed tool execution time for tool events.
 	DurationMs int64
@@ -565,8 +591,15 @@ const (
 )
 ```
 
+<a name="EventRetryReady"></a>
+EventRetryReady clears waiting status without counting another retry.
+
+```go
+const EventRetryReady EventType = "retry_ready"
+```
+
 <a name="FinishReason"></a>
-## type [FinishReason](<interface.go#L142>)
+## type [FinishReason](<interface.go#L145>)
 
 FinishReason classifies how an agent run ended (ADR-0033).
 
@@ -633,7 +666,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L573-L576>)
+## type [Loop](<interface.go#L583-L586>)
 
 Loop is the agent-loop component contract.
 
@@ -645,7 +678,7 @@ type Loop interface {
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<interface.go#L211-L214>)
+## type [MessagesClient](<interface.go#L214-L217>)
 
 MessagesClient is the LLM provider component used by the loop.
 
@@ -657,7 +690,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L391-L570>)
+## type [Options](<interface.go#L394-L580>)
 
 Options configures one agent loop run.
 
@@ -841,11 +874,18 @@ type Options struct {
 	// AutoContinueAtUsageLimit waits for a provider usage/rate limit reset and
 	// retries the same request instead of failing the run.
 	AutoContinueAtUsageLimit bool
+
+	// ProviderResume configures recovery for the current prepared model request.
+	ProviderResume ProviderResumePolicy
+
+	// RecoveryProposals supplies bounded delay/deny proposals for an admitted
+	// long retry; nil keeps the Go-only recovery path unchanged.
+	RecoveryProposals RecoveryProposalSource
 }
 ```
 
 <a name="Outcome"></a>
-## type [Outcome](<interface.go#L165-L192>)
+## type [Outcome](<interface.go#L168-L195>)
 
 Outcome is the typed result metadata of one agent run (ADR-0033).
 
@@ -911,7 +951,7 @@ const (
 ```
 
 <a name="Pricing"></a>
-## type [Pricing](<interface.go#L88-L97>)
+## type [Pricing](<interface.go#L91-L100>)
 
 Pricing configures optional per-model API token prices (per 1M tokens) and
 local energy accounting: calibrated joules per token, or power in watts
@@ -931,7 +971,7 @@ type Pricing struct {
 ```
 
 <a name="Pricing.Configured"></a>
-### func (Pricing) [Configured](<interface.go#L115-L117>)
+### func (Pricing) [Configured](<interface.go#L118-L120>)
 
 Configured reports whether any cost or energy accounting input is present.
 
@@ -940,7 +980,7 @@ func (p Pricing) Configured() bool
 ```
 
 <a name="Pricing.CurrencyOrDefault"></a>
-### func (Pricing) [CurrencyOrDefault](<interface.go#L120-L125>)
+### func (Pricing) [CurrencyOrDefault](<interface.go#L123-L128>)
 
 CurrencyOrDefault returns the configured currency or USD.
 
@@ -949,7 +989,7 @@ func (p Pricing) CurrencyOrDefault() string
 ```
 
 <a name="Pricing.HasEnergyInput"></a>
-### func (Pricing) [HasEnergyInput](<interface.go#L105-L107>)
+### func (Pricing) [HasEnergyInput](<interface.go#L108-L110>)
 
 HasEnergyInput reports whether energy can be estimated from tokens or power.
 
@@ -958,7 +998,7 @@ func (p Pricing) HasEnergyInput() bool
 ```
 
 <a name="Pricing.HasMonetaryTariff"></a>
-### func (Pricing) [HasMonetaryTariff](<interface.go#L110-L112>)
+### func (Pricing) [HasMonetaryTariff](<interface.go#L113-L115>)
 
 HasMonetaryTariff reports whether a configured tariff yields a currency cost.
 
@@ -967,7 +1007,7 @@ func (p Pricing) HasMonetaryTariff() bool
 ```
 
 <a name="Pricing.HasTokenPricing"></a>
-### func (Pricing) [HasTokenPricing](<interface.go#L100-L102>)
+### func (Pricing) [HasTokenPricing](<interface.go#L103-L105>)
 
 HasTokenPricing reports whether any per-token price is configured.
 
@@ -975,8 +1015,88 @@ HasTokenPricing reports whether any per-token price is configured.
 func (p Pricing) HasTokenPricing() bool
 ```
 
+<a name="ProviderResumePolicy"></a>
+## type [ProviderResumePolicy](<provider_resume.go#L21-L28>)
+
+ProviderResumePolicy configures long retries for prepared model requests.
+A zero policy leaves them off for callers that do not opt in.
+
+```go
+type ProviderResumePolicy struct {
+
+	// Delay is the initial interval before a long retry.
+	Delay time.Duration
+
+	// MaxDelay caps local backoff, not the provider not-before time.
+	MaxDelay time.Duration
+}
+```
+
+<a name="RecoveryProposalDecision"></a>
+## type [RecoveryProposalDecision](<recovery_proposals.go#L26-L33>)
+
+RecoveryProposalDecision is one callback's strict decision. The zero value
+abstains; a denial or delay never grants permission to retry.
+
+```go
+type RecoveryProposalDecision struct {
+
+	// Kind is "", "abstain", "deny" or "delay"; other values fail closed.
+	Kind string
+
+	// DelayMS is the required bounded positive delay for kind "delay".
+	DelayMS int64
+}
+```
+
+<a name="RecoveryProposalInput"></a>
+## type [RecoveryProposalInput](<recovery_proposals.go#L14-L22>)
+
+RecoveryProposalInput is the closed, minimal input passed to every
+recovery proposal callback.
+
+```go
+type RecoveryProposalInput struct {
+
+	// Reason is the closed transient-error classification (network,
+	// header_timeout or provider_unavailable).
+	Reason string
+
+	// Attempt is the one-based number of the next long retry attempt.
+	Attempt int
+}
+```
+
+<a name="RecoveryProposalSnapshot"></a>
+## type [RecoveryProposalSnapshot](<recovery_proposals.go#L38-L45>)
+
+RecoveryProposalSnapshot is one ordered, immutable snapshot of active
+authorized participants. Current reports whether every captured scope,
+grant and runtime generation remains valid.
+
+```go
+type RecoveryProposalSnapshot struct {
+
+	// Current rechecks the captured scope and exact participant identities.
+	Current func(context.Context) bool
+
+	// Calls are evaluated once in order; nil entries fail closed.
+	Calls []func(context.Context, RecoveryProposalInput) (RecoveryProposalDecision, error)
+}
+```
+
+<a name="RecoveryProposalSource"></a>
+## type [RecoveryProposalSource](<recovery_proposals.go#L49>)
+
+RecoveryProposalSource supplies the snapshot for one admitted candidate.
+A nil source leaves the Go-only path unchanged; an error fails closed.
+
+```go
+type RecoveryProposalSource func(context.Context) (RecoveryProposalSnapshot, error)
+```
+
 <a name="RedactionAction"></a>
-## type [RedactionAction](<interface.go#L245>)
+## type [RedactionAction](<interface.go#L248>)
 
 RedactionAction is the user's decision for redaction candidates.
 
@@ -998,7 +1118,7 @@ const (
 ```
 
 <a name="RedactionApprover"></a>
-## type [RedactionApprover](<interface.go#L296-L298>)
+## type [RedactionApprover](<interface.go#L299-L301>)
 
 RedactionApprover asks the user how to handle redaction candidates.
 
@@ -1009,7 +1129,7 @@ type RedactionApprover interface {
 ```
 
 <a name="RedactionApproverFunc"></a>
-## type [RedactionApproverFunc](<interface.go#L301>)
+## type [RedactionApproverFunc](<interface.go#L304>)
 
 RedactionApproverFunc adapts a function to RedactionApprover.
 
@@ -1018,7 +1138,7 @@ type RedactionApproverFunc func(ctx context.Context, req RedactionRequest) (Reda
 ```
 
 <a name="RedactionApproverFunc.ApproveRedaction"></a>
-### func (RedactionApproverFunc) [ApproveRedaction](<interface.go#L304-L306>)
+### func (RedactionApproverFunc) [ApproveRedaction](<interface.go#L307-L309>)
 
 ApproveRedaction implements RedactionApprover.
 
@@ -1027,7 +1147,7 @@ func (f RedactionApproverFunc) ApproveRedaction(ctx context.Context, req Redacti
 ```
 
 <a name="RedactionCandidateSummary"></a>
-## type [RedactionCandidateSummary](<interface.go#L276-L280>)
+## type [RedactionCandidateSummary](<interface.go#L279-L283>)
 
 RedactionCandidateSummary describes one kind of redaction candidate. Count
 is the number of candidate values and Replacements holds up to four distinct
@@ -1042,7 +1162,7 @@ type RedactionCandidateSummary struct {
 ```
 
 <a name="RedactionDecision"></a>
-## type [RedactionDecision](<interface.go#L290-L293>)
+## type [RedactionDecision](<interface.go#L293-L296>)
 
 RedactionDecision is the user's redaction menu answer.
 
@@ -1054,7 +1174,7 @@ type RedactionDecision struct {
 ```
 
 <a name="RedactionReplacement"></a>
-## type [RedactionReplacement](<interface.go#L268-L271>)
+## type [RedactionReplacement](<interface.go#L271-L274>)
 
 RedactionReplacement pairs one candidate value with the exact substitution
 masking would use for it. It is shown only in the local interactive ask
@@ -1068,7 +1188,7 @@ type RedactionReplacement struct {
 ```
 
 <a name="RedactionRequest"></a>
-## type [RedactionRequest](<interface.go#L284-L287>)
+## type [RedactionRequest](<interface.go#L287-L290>)
 
 RedactionRequest asks the user to decide how to handle redaction candidates
 before an outbound provider request.
@@ -1081,7 +1201,7 @@ type RedactionRequest struct {
 ```
 
 <a name="RedactionScope"></a>
-## type [RedactionScope](<interface.go#L255>)
+## type [RedactionScope](<interface.go#L258>)
 
 RedactionScope selects how long a redaction decision applies.
 
@@ -1135,7 +1255,7 @@ func (hooks RequestAppenders) Compact(ctx context.Context, history []llm.Message
 ```
 
 <a name="Result"></a>
-## type [Result](<interface.go#L195-L208>)
+## type [Result](<interface.go#L198-L211>)
 
 Result is the outcome of one agent-loop run.
 
@@ -1166,7 +1286,7 @@ func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 
 <a name="SkillCatalogEntry"></a>
-## type [SkillCatalogEntry](<interface.go#L379-L388>)
+## type [SkillCatalogEntry](<interface.go#L382-L391>)
 
 SkillCatalogEntry describes one skill advertised to the model in the
 system prompt <available_skills> catalog.
@@ -1185,7 +1305,7 @@ type SkillCatalogEntry struct {
 ```
 
 <a name="SubagentInfo"></a>
-## type [SubagentInfo](<interface.go#L310-L341>)
+## type [SubagentInfo](<interface.go#L313-L344>)
 
 SubagentInfo is a state snapshot of one subagent run, carried by
 subagent_start and subagent_end events (REQ-AGENT-005).
@@ -1226,7 +1346,7 @@ type SubagentInfo struct {
 ```
 
 <a name="SubagentRequest"></a>
-## type [SubagentRequest](<interface.go#L344-L372>)
+## type [SubagentRequest](<interface.go#L347-L375>)
 
 SubagentRequest asks a frontend runner to execute a subagent task.
 
@@ -1263,7 +1383,7 @@ type SubagentRequest struct {
 ```
 
 <a name="SubagentRunner"></a>
-## type [SubagentRunner](<interface.go#L375>)
+## type [SubagentRunner](<interface.go#L378>)
 
 SubagentRunner executes a subagent task (frontend wiring, model resolution).
 
@@ -1272,7 +1392,7 @@ type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, erro
 ```
 
 <a name="ToolFilter"></a>
-## type [ToolFilter](<interface.go#L217-L220>)
+## type [ToolFilter](<interface.go#L220-L223>)
 
 ToolFilter is a restrictive check on masked call metadata, not arguments.
 
@@ -1329,7 +1449,7 @@ const (
 ```
 
 <a name="Usage"></a>
-## type [Usage](<interface.go#L128-L139>)
+## type [Usage](<interface.go#L131-L142>)
 
 Usage holds accumulated token counts, latency and computed cost for a run.
 

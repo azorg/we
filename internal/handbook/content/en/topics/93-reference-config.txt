@@ -31,6 +31,9 @@ A path is addressed as `<command> <path>` (for example `we config ui.lang ru`, i
 - `config log-level` — CLI diagnostics log level
 - `config strict-config` — treat unknown keys as errors
 - `config http-proxy` — global HTTP/SOCKS5 proxy: http://user:password@host:port or socks5://user:password@host:port (anonymous omits credentials; default ports 3128/1080; em…
+- `config provider-auto-resume.disable` — disable long provider retries only
+- `config provider-auto-resume.delay` — duration with units (default 1m)
+- `config provider-auto-resume.max-delay` — duration with units (default 5m)
 - `config output.level` — verbosity: quiet, normal, verbose or debug
 - `config output.thinking` — reasoning visibility: inherit, hidden, head or full
 - `config output.tools` — tool result visibility: inherit, hidden, head or full

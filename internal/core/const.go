@@ -119,4 +119,25 @@ const (
 	truncatedTextContinuePrompt = "Your previous response was truncated by the provider output token limit. Continue from the exact point where it stopped; do not repeat already written text and do not call tools."
 )
 
+// Recovery proposal bounds and closed decision vocabulary (SPEC-D §5.6/5.9).
+const (
+	maxRecoveryProposalParticipants = 8
+	maxRecoveryProposalEvaluations  = 16
+	maxRecoveryProposalCallback     = 100 * time.Millisecond
+	maxRecoveryProposalTraversal    = 500 * time.Millisecond
+	minRecoveryProposalDelayMS      = 1
+	maxRecoveryProposalDelayMS      = 300_000
+	maxRecoveryProposalAttempt      = 1<<53 - 1 // Exactly representable in Lua numbers.
+
+	recoveryProposalNetwork             recoveryProposalReason = "network"
+	recoveryProposalHeaderTimeout       recoveryProposalReason = "header_timeout"
+	recoveryProposalProviderUnavailable recoveryProposalReason = "provider_unavailable"
+)
+
+const (
+	recoveryProposalAbstain recoveryProposalKind = iota
+	recoveryProposalDeny
+	recoveryProposalDelay
+)
+
 // EOF: "const.go"

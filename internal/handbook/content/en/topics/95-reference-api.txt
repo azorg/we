@@ -30,6 +30,7 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.oauth.device_start / token / refresh; authorize_start / poll / cancel` — OAuth device flow and browser PKCE
 - `we.agent.spawn(role, prompt, opts)` — spawn a subagent by role (permissions.agent)
 - `we.session.messages() / we.session.state.get|set|delete|list(key)` — session messages and branch session state
+- `we.session.timer.after(ms, fn) / we.session.timer.cancel(id)` — one-shot live session timers with an explicit grant
 - `we.storage.get|set|delete|list|namespace` — extension storage ~/.we/ext-state/<name>.json (0600)
 - `we.settings.get(key)` — extension setting value from manifest config
 - `we.fs.read(path) / write(path, content) / list(path)` — file operations in workspace (permissions.fs)
@@ -124,6 +125,9 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.session.state.get` — Lua API function/field (details in `extensions`)
 - `we.session.state.list` — Lua API function/field (details in `extensions`)
 - `we.session.state.set` — Lua API function/field (details in `extensions`)
+- `we.session.timer` — Lua API function/field (details in `extensions`)
+- `we.session.timer.after` — Lua API function/field (details in `extensions`)
+- `we.session.timer.cancel` — Lua API function/field (details in `extensions`)
 - `we.settings` — Lua API function/field (details in `extensions`)
 - `we.settings.get` — Lua API function/field (details in `extensions`)
 - `we.settings.schema` — Lua API function/field (details in `extensions`)

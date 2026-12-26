@@ -436,7 +436,12 @@ function register()
     tools = {},
     commands = {{
       name = COMMAND_NAME,
-      description = "Show the project rules file and settings: [status|show|path]",
+      description = "Show the project rules file and settings",
+      subcommands = {
+        {name = "status", description = "Show rules settings"},
+        {name = "show", description = "Print the rules file"},
+        {name = "path", description = "Show the rules file path"},
+      },
     }},
     hooks = {},
   }

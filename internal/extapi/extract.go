@@ -25,7 +25,7 @@ var (
 	reCoreEvent = regexp.MustCompile(`Event\w+\s+EventType\s*=\s*"([a-z0-9_]+)"`)
 	reCoreEmit  = regexp.MustCompile(`emitExtension\("([a-z0-9_]+)"`)
 	reCompact   = regexp.MustCompile(`collect\([^\n]*"([a-z0-9_]+_compact)"`)
-	reFilter    = regexp.MustCompile(`ToolFilterHook\s*=\s*"([a-z0-9_]+)"`)
+	reFilter    = regexp.MustCompile(`(?:ToolFilterHook|LuaRecoveryHook)\s*=\s*"([a-z0-9_]+)"`)
 )
 
 // LuaSymbols returns the sorted public Lua API symbol names declared in
@@ -52,7 +52,7 @@ func ExtractLuaSymbols(text string) []string {
 		if path == "" {
 			continue
 		}
-		if path == "we.session.state" {
+		if path == "we.session.state" || path == "we.session.timer" {
 			out = append(out, path)
 		}
 		if path == "we.json" {
@@ -100,9 +100,10 @@ func Events(root string) ([]string, error) {
 	out = append(out, matchesFirst(reCoreEvent, coreText)...)
 	out = append(out, matchesFirst(reCoreEmit, coreText)...)
 	out = append(out, matchesFirst(reCompact, coreText)...)
-	extConst, err := readFile(root, "pkg/ext/const.go")
-	if err == nil {
-		out = append(out, matchesFirst(reFilter, extConst)...)
+	for _, path := range []string{"pkg/ext/const.go", "pkg/ext/lua_recovery.go"} {
+		if text, err := readFile(root, path); err == nil {
+			out = append(out, matchesFirst(reFilter, text)...)
+		}
 	}
 	return uniqueSorted(out), nil
 }
@@ -120,6 +121,8 @@ func receiverPath(receiver, text string, pos int) string {
 		return "we.json"
 	case "sessionState":
 		return "we.session.state"
+	case "sessionTimers":
+		return "we.session.timer"
 	case "clock":
 		return "we.time"
 	case "exec":

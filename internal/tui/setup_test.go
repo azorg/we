@@ -56,19 +56,19 @@ func TestConfigBareOpensTreeAndTabNavigation(t *testing.T) {
 	if label, _ := s.inputModeIndicator(); !strings.Contains(label, "Config") || !strings.Contains(label, "TAB") {
 		t.Errorf("config mode indicator = %q", label)
 	}
-	if !strings.Contains(out, "(1/68)") {
+	if !strings.Contains(out, "(1/69)") {
 		t.Errorf("root view missing position counter: %q", out)
 	}
 	// Repeated TAB cycles config branch children and wraps; it never writes editor text.
 	s.handleKeyName(ctx, "tab", 0, nil)
-	if got := s.configMenuView(); got.Selected != 0 || got.Position != "(1/68)" {
+	if got := s.configMenuView(); got.Selected != 0 || got.Position != "(1/69)" {
 		t.Fatalf("first TAB selected=%d pos=%q", got.Selected, got.Position)
 	}
 	if len(s.editBuffer) != 0 {
 		t.Errorf("TAB in config tree changed editor buffer: %q", string(s.editBuffer))
 	}
 	s.handleKeyName(ctx, "tab", 0, nil)
-	if got := s.configMenuView(); got.Selected != 1 || got.Position != "(2/68)" {
+	if got := s.configMenuView(); got.Selected != 1 || got.Position != "(2/69)" {
 		t.Errorf("second TAB selected=%d pos=%q", got.Selected, got.Position)
 	}
 	s.handleKeyName(ctx, "shift+tab", 0, nil)
@@ -77,7 +77,7 @@ func TestConfigBareOpensTreeAndTabNavigation(t *testing.T) {
 	}
 	// Wrap backwards from the first child to the last.
 	s.handleKeyName(ctx, "shift+tab", 0, nil)
-	if got := s.configMenuView(); got.Selected != 67 || got.Position != "(68/68)" {
+	if got := s.configMenuView(); got.Selected != 68 || got.Position != "(69/69)" {
 		t.Errorf("Shift+Tab wrap selected=%d pos=%q", got.Selected, got.Position)
 	}
 	s.handleKeyName(ctx, "tab", 0, nil)

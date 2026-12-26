@@ -40,4 +40,9 @@ const (
 	maxPackMetaBytes = 1 << 20
 )
 
+const (
+	minLuaRecoveryDelayMS = 1
+	maxLuaRecoveryDelayMS = 300_000
+)
+
 // EOF: "const.go"

@@ -247,6 +247,12 @@ func TestConfigCoverageCLIProjectFiles(t *testing.T) {
 				}
 				setCode, _, setErr := runMainWithIO(t, "", lead(t, concrete, probe)...)
 				unsetCode, _, unsetErr := runMainWithIO(t, "", lead(t, "unset", concrete)...)
+				if strings.HasPrefix(leaf.Path, "config:provider-auto-resume.") {
+					if setCode == 0 || unsetCode == 0 || !strings.Contains(setErr, "user-only") || !strings.Contains(unsetErr, "user-only") {
+						t.Errorf("project mutation %s: want user-only errors, got set=%d %q unset=%d %q", leaf.Path, setCode, setErr, unsetCode, unsetErr)
+					}
+					continue
+				}
 				if rule.SetAllowed() && setCode != 0 {
 					t.Errorf("project write %s (%s) = %q: code=%d err=%q", leaf.Path, concrete, probe, setCode, setErr)
 				}

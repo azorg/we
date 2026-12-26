@@ -357,7 +357,7 @@ func ThemeNames() []string
 ```
 
 <a name="VisibleWidthLine"></a>
-## func [VisibleWidthLine](<layout.go#L545>)
+## func [VisibleWidthLine](<layout.go#L521>)
 
 VisibleWidthLine returns visible width of one line (exported wrapper used by
 tests via markdown).
@@ -367,7 +367,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L191-L194>)
+## type [App](<interface.go#L198-L201>)
 
 App is the TUI component contract.
 
@@ -379,7 +379,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L314>)
+### func [New](<tui.go#L316>)
 
 New returns the default TUI App implementation.
 
@@ -449,7 +449,7 @@ type Component interface {
 ```
 
 <a name="Executor"></a>
-## type [Executor](<interface.go#L26>)
+## type [Executor](<interface.go#L27>)
 
 Executor runs one prompt through the agent core using the requested mode,
 model and approver. It is provided by cmd/we so the TUI reuses the core.
@@ -459,7 +459,7 @@ type Executor func(ctx context.Context, prompt string, attachments []llm.Content
 ```
 
 <a name="ExtensionCommand"></a>
-## type [ExtensionCommand](<interface.go#L44-L48>)
+## type [ExtensionCommand](<interface.go#L45-L50>)
 
 ExtensionCommand is a dynamic slash command contributed by an extension.
 
@@ -467,6 +467,7 @@ ExtensionCommand is a dynamic slash command contributed by an extension.
 type ExtensionCommand struct {
 	Name        string
 	Description string
+	Subcommands []ext.CommandSubcommand
 	Run         func(args []string) (string, error)
 }
 ```
@@ -550,7 +551,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="ModelState"></a>
-## type [ModelState](<interface.go#L52-L55>)
+## type [ModelState](<interface.go#L54-L57>)
 
 SessionState exposes branch-aware session state to extension host callbacks.
 ModelState exposes the active model to extension host callbacks.
@@ -563,7 +564,7 @@ type ModelState interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L65-L188>)
+## type [Options](<interface.go#L67-L195>)
 
 Options configures one TUI session.
 
@@ -614,6 +615,11 @@ type Options struct {
 	// ExtensionEvent delivers lifecycle events (session_*, model_select,
 	// thinking_level_select, user_bash) to extension hooks.
 	ExtensionEvent func(name string, payload map[string]any)
+
+	// ExtensionSessionScope clears the old timer generation before a session
+	// transition and publishes the new identity and history after it completes.
+	// An empty ID keeps the timer scope closed.
+	ExtensionSessionScope func(id, workdir string, history []llm.Message)
 
 	// ExtensionSessionState receives the active session state bridge once.
 	ExtensionSessionState func(SessionState)
@@ -814,7 +820,7 @@ type OverlaySpec struct {
 ```
 
 <a name="Previewer"></a>
-## type [Previewer](<interface.go#L38>)
+## type [Previewer](<interface.go#L39>)
 
 Previewer builds a masked provider request preview without sending it.
 
@@ -823,7 +829,7 @@ type Previewer func(ctx context.Context, prompt string, attachments []llm.Conten
 ```
 
 <a name="QueueController"></a>
-## type [QueueController](<interface.go#L30-L35>)
+## type [QueueController](<interface.go#L31-L36>)
 
 QueueController exposes the core Agent steering/follow-up queues to the
 TUI without keeping a duplicate queue in the UI layer.
@@ -853,7 +859,7 @@ type Renderer struct {
 ```
 
 <a name="SessionState"></a>
-## type [SessionState](<interface.go#L57-L62>)
+## type [SessionState](<interface.go#L59-L64>)
 
 ```go
 type SessionState interface {
@@ -865,7 +871,7 @@ type SessionState interface {
 ```
 
 <a name="Streams"></a>
-## type [Streams](<interface.go#L18-L22>)
+## type [Streams](<interface.go#L19-L23>)
 
 Streams groups the terminal streams used by the TUI.
 
@@ -878,7 +884,7 @@ type Streams struct {
 ```
 
 <a name="Summarizer"></a>
-## type [Summarizer](<interface.go#L41>)
+## type [Summarizer](<interface.go#L42>)
 
 Summarizer asks the selected model for a compaction summary.
 

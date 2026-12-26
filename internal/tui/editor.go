@@ -1224,9 +1224,6 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.completionCycleActive = false
 			s.completionCycle.Reset()
 			return
-		case "enter":
-			// Accept the selected suggestion and submit in one step.
-			s.acceptCompletion(comps)
 		}
 	}
 	if key == "ctrl+z" && len(s.editBuffer) == 0 && !s.busy && !s.wizard && !s.energyWizard && s.cfgMenu == nil && s.modelMenu == nil && s.picker == "" && s.trustMenu == nil && s.pendingApproval == nil {

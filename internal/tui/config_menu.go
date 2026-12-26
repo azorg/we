@@ -1563,7 +1563,11 @@ func (s *session) configUnsetWith(src *tuiConfigSource, rawPath string) string {
 	if err := src.Unset(path); err != nil {
 		return "error: " + err.Error()
 	}
-	return "unset: " + path
+	out := "unset: " + path
+	if strings.HasPrefix(path, "config:provider-auto-resume.") {
+		out += "\n" + s.tr("provider_retry.restart")
+	}
+	return out
 }
 
 func (s *session) configActionDirect(path string, args []string) string {
@@ -1744,7 +1748,9 @@ func (s *session) configAppliedOutput(realPath string, base *config.MenuSource) 
 	case path == "config:redaction.markers.as-is-prefix" && (value == "#" || value == "#["):
 		warning = "warning: exemption prefix conflicts with Rust attributes (#[...]); escape literal markers with \\\\"
 	}
-	if node != nil && node.RestartRequired && !node.Live {
+	if strings.HasPrefix(path, "config:provider-auto-resume.") {
+		out += "\n" + s.tr("provider_retry.restart")
+	} else if node != nil && node.RestartRequired && !node.Live {
 		out += " (next start)"
 	}
 	if warning != "" {

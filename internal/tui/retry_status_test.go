@@ -3,6 +3,7 @@
 package tui
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -24,6 +25,29 @@ func TestStreamRetryEventUpdatesAndClearsStatus(t *testing.T) {
 	s.handleStreamEvent(core.Event{Type: core.EventTurnEnd, Delta: "done"})
 	if s.retryTotal != 0 {
 		t.Fatalf("retry status not cleared after turn end: %+v", s.retryTotal)
+	}
+}
+
+func TestProviderResumeStatusIsAddressedAndCleared(t *testing.T) {
+	s := &session{busy: true, redaction: redact.NewDefault()}
+	wait := core.Event{Type: core.EventRetry, RetryPhase: core.ProviderResumePhase, RetryAttempt: 1, DelayMs: 60000}
+	s.handleStreamEvent(wait)
+	if !strings.Contains(strings.Join(s.fullFooterLines(80), " "), "Provider unavailable") || !strings.Contains(s.compactFooterLines(45, 15)[0], "Provider unavailable") {
+		t.Fatal("main wait not rendered")
+	}
+	s.handleStreamEvent(core.Event{Type: core.EventRetryReady, RetryPhase: core.ProviderResumePhase})
+	if !s.providerRetryAt.IsZero() {
+		t.Fatal("main wait not cleared")
+	}
+	wait.AgentID = "s1"
+	s.handleStreamEvent(wait)
+	s.observing = "s1"
+	if !s.providerRetryAt.IsZero() || !strings.Contains(strings.Join(s.observationFooterLines(80, 24), " "), "Provider unavailable") {
+		t.Fatal("child wait not isolated")
+	}
+	s.handleStreamEvent(core.Event{Type: core.EventRetryReady, RetryPhase: core.ProviderResumePhase, AgentID: "s1"})
+	if !s.subagentByID("s1").providerRetryAt.IsZero() {
+		t.Fatal("child wait not cleared")
 	}
 }
 

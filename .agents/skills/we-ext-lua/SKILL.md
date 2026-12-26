@@ -84,6 +84,26 @@ description: 'Разработка и правка Lua-расширений we: 
   валидировать записи и обновлять виджет; ошибка записи не должна портить
   прежний список. Описание инструмента прямо говорит модели передавать
   полный список, отмечать `done = true` и очищать выполненное.
+- **Таймеры сессии (REQ-EXT-072).** `we.session.timer.after(ms, fn)`
+  возвращает непрозрачный ID или `nil, {code=...}`; `cancel(id)` отменяет
+  только ожидающий таймер. Нужны `permissions.session-timers: true`, доверие
+  к проекту и точный пользовательский `allow` для пути установленного
+  расширения. Не считать постановку гарантией вызова. Таймер не переживает
+  смену сессии, ветви или рабочего каталога, отзыв и завершение процесса;
+  не заменяет `we.time.sleep_ms` или восстановление провайдера.
+- **Предложение при восстановлении (REQ-EXT-073).** При
+  `permissions.recovery-proposal: true` и
+  `provides.hooks: [provider_recovery_proposal]` укажите
+  `provides.recovery-proposal: recovery.lua` (имя файла относительно
+  каталога расширения). Файл — только тело функции `function(input)` до
+  2 КиБ без вызовов, циклов, глобальных имён, замыканий, строковой
+  конкатенации и динамических таблиц. Доступны `input.reason`
+  (`network`, `header_timeout`, `provider_unavailable`) и
+  `input.attempt`; ответ — `nil` (воздержание), `{kind="deny"}` или
+  `{kind="delay", delay_ms=N}` (1…300000). Нужно точное пользовательское
+  `we permissions allow recovery-proposal --resource <путь установки>`.
+  Хук только откладывает или запрещает уже допустимый Go-повтор и не
+  заменяет его; ошибка или невалидный файл закрывают автопуть.
 - **UI.** Встроенный футер уже показывает `Usage:`/`Cost:`/`Energy:`;
   виджет расширения не должен их дублировать. Вызывать `we.ui.*` только
   после проверки наличия моста и через `pcall`; в `we run` UI нет.
@@ -130,7 +150,8 @@ Lua API обновите правила выше и этот инвентарь.
 `we.oauth` `we.oauth.authorize_cancel` `we.oauth.authorize_poll` `we.oauth.authorize_start` `we.oauth.device_start` `we.oauth.token`
 `we.permission` `we.providers` `we.providers.register` `we.providers.remove` `we.secrets` `we.secrets.get`
 `we.session` `we.session.messages` `we.session.state` `we.session.state.delete` `we.session.state.get` `we.session.state.list`
-`we.session.state.set` `we.settings` `we.settings.get` `we.settings.schema` `we.settings.set` `we.storage`
+`we.session.state.set` `we.session.timer` `we.session.timer.after` `we.session.timer.cancel` `we.settings` `we.settings.get`
+`we.settings.schema` `we.settings.set` `we.storage`
 `we.storage.delete` `we.storage.get` `we.storage.list` `we.storage.namespace` `we.storage.set` `we.time`
 `we.time.monotonic_ms` `we.time.sleep_ms` `we.time.unix_ms` `we.ui` `we.ui.clearWidget` `we.ui.confirm`
 `we.ui.custom` `we.ui.editor` `we.ui.input` `we.ui.notify` `we.ui.removeCustom` `we.ui.select`
@@ -141,7 +162,7 @@ Lua API обновите правила выше и этот инвентарь.
 <!-- lua-events:begin -->
 `after_provider_response` `agent_end` `agent_settled` `agent_start` `before_agent_start` `before_provider_request`
 `compact` `context` `context_with_system` `error` `finalization_fallback` `input`
-`message_end` `message_start` `message_update` `provider_stream_event` `retry` `session_before_compact`
+`message_end` `message_start` `message_update` `provider_recovery_proposal` `provider_stream_event` `retry` `retry_ready` `session_before_compact`
 `session_compact` `session_compact_failed` `step_checkpoint` `subagent_end` `subagent_start` `text_delta`
 `thinking_delta` `tool_call` `tool_call_before` `tool_end` `tool_execution_end` `tool_execution_start`
 `tool_execution_update` `tool_result` `tool_start` `turn_end` `turn_start` `usage`

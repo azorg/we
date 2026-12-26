@@ -679,7 +679,19 @@ function register()
     }},
     commands = {{
       name = "plan",
-      description = "Plan mode: /plan [on|off|execute|clear|status|done N|undone N]",
+      description = "Manage the session plan",
+      subcommands = {
+        {name = "on", description = "Enable plan mode"},
+        {name = "off", description = "Disable plan mode"},
+        {name = "toggle", description = "Toggle plan mode"},
+        {name = "execute", description = "Execute the current plan"},
+        {name = "clear", description = "Clear the current plan"},
+        {name = "status", description = "Show plan status"},
+        {name = "show", description = "Alias for status"},
+        {name = "list", description = "Alias for status"},
+        {name = "done", description = "Complete a step: done N"},
+        {name = "undone", description = "Reopen a step: undone N"},
+      },
     }},
     hooks = {"session_start", "session_info_changed", "session_shutdown", "message_end"},
   }

@@ -281,10 +281,12 @@ func (a *Agent) Run(ctx context.Context, prompt string, attachments []llm.Conten
 		a.mu.Unlock()
 	}()
 	runCtx := ctx
-	if a.opts.SessionMaxDuration > 0 {
-		var cancel context.CancelFunc
-		runCtx, cancel = context.WithTimeout(ctx, a.opts.SessionMaxDuration)
-		defer cancel()
+	if limit := a.opts.SessionMaxDuration; limit > 0 {
+		if deadline, ok := ctx.Deadline(); !ok || time.Until(deadline) > limit {
+			var cancel context.CancelFunc
+			runCtx, cancel = context.WithTimeoutCause(ctx, limit, fmt.Errorf("core: session duration limit exceeded (%s)", limit))
+			defer cancel()
+		}
 	}
 	previous := a.messages
 	extended, err := a.extendPrompt(runCtx, prompt, len(attachments))
@@ -447,6 +449,7 @@ func safeExtensionEvent(fn func(string, map[string]any), name string, payload ma
 
 func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, error) {
 	var usage Usage
+	var resumeWindow providerResumeWindow
 	stats := a.stats
 	if stats == nil {
 		stats = newRunStats()
@@ -459,6 +462,24 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 		if a.opts.OnEvent != nil {
 			a.opts.OnEvent(ev)
 		}
+	}
+	accountProviderUsage := func(resp *llm.Response, dur time.Duration) {
+		usage = addUsage(usage, resp.Usage)
+		usage.ResponseBytes += resp.WireBytes
+		usage.DurationMs += dur.Milliseconds()
+		usage = accountCost(usage, a.opts.Pricing, resp.Usage, dur)
+		emit(Event{Type: EventUsage, Usage: usage})
+		a.emitUsageExtension(usage)
+	}
+	var accountedRetryTime time.Duration
+	newProviderCall := func() *llm.ProviderCall {
+		calls := llm.NewProviderCall(a.opts.Client)
+		calls.OnRetryUsage = func(resp *llm.Response, dur time.Duration) error {
+			accountedRetryTime += dur
+			accountProviderUsage(resp, dur)
+			return a.checkSessionLimits(usage)
+		}
+		return calls
 	}
 	rollback := func(err error) (Result, error) {
 		if len(a.opts.RequestAppenders) > 0 {
@@ -494,10 +515,7 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 		stats.steps++
 		a.emitExtension("turn_start", map[string]any{"step": step})
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			if a.opts.SessionMaxDuration > 0 {
-				return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
-			}
-			return a.result("", usage), ctx.Err()
+			return a.result("", usage), context.Cause(ctx)
 		}
 		// Deliver steering messages queued while the previous request/tool batch
 		// was running before preparing the next model request.
@@ -537,6 +555,7 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 		a.emitExtension("before_provider_request", map[string]any{
 			"model": req.Model, "messages": len(req.Messages), "tools": len(req.Tools), "max_tokens": req.MaxTokens, "thinking": req.Thinking,
 		})
+		resumeRedaction := a.recoveryRedaction()
 		outbound, gateErr := a.prepareOutboundRequest(ctx, req)
 		if gateErr != nil {
 			return rollback(gateErr)
@@ -545,16 +564,37 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 		var callDur time.Duration
 		overflowRetried := false
 		usageLimitWaits := 0
+		calls := newProviderCall()
+		markIssuedRequest(a.re, outbound)
+		resumeAttempt := 0
+		var resumeDelay time.Duration
+		var resumeBlocked bool
 		for {
-			var emitted bool
+			var knownOutput, attemptBarrier bool
 			var rawText, shownText string
 			var err error
-			resp, callDur, emitted, rawText, shownText, err = a.callProvider(ctx, outbound, emit)
+			accountedRetryTime = 0
+			resp, callDur, knownOutput, attemptBarrier, rawText, shownText, err = a.callProvider(ctx, outbound, calls, resumeAttempt > 0, emit)
+			callDur -= accountedRetryTime
+			resumeBlocked = resumeBlocked || attemptBarrier
 			if err == nil {
 				a.inputAdded = false
 				break
 			}
-			if !emitted && !overflowRetried && a.opts.CompactionEnabled && contextOverflowError(err) {
+			if resp != nil && (len(resp.Usage) > 0 || resp.WireBytes > 0) {
+				accountProviderUsage(resp, callDur)
+			}
+			if ctx.Err() == nil {
+				if limitErr := a.checkSessionLimits(usage); limitErr != nil {
+					return a.partialResult(shownText, rawText, usage, emit), limitErr
+				}
+			}
+			// Overflow recovery may issue a provider call for compaction itself.
+			// It does not own a wait: leave the original error if the server
+			// does not yet permit another request.
+			overflow := !knownOutput && !overflowRetried && a.opts.CompactionEnabled && contextOverflowError(err)
+			overflowBlocked := overflow && !llm.ServerAllowsRetryNow(err, time.Now())
+			if ctx.Err() == nil && overflow && !overflowBlocked {
 				compacted, compactErr := a.compactForOverflow(ctx, emit)
 				if compactErr != nil {
 					return rollback(compactErr)
@@ -565,19 +605,26 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 					if err := a.applyContext(&req, extra); err != nil {
 						return rollback(err)
 					}
+					resumeRedaction = a.recoveryRedaction()
 					outbound, gateErr = a.prepareOutboundRequest(ctx, req)
 					if gateErr != nil {
 						return rollback(gateErr)
 					}
+					calls = newProviderCall()
+					markIssuedRequest(a.re, outbound)
+					resumeAttempt, resumeDelay, resumeBlocked = 0, 0, false
 					continue
 				}
 			}
-			if !emitted && a.opts.AutoContinueAtUsageLimit && llm.IsUsageLimit(err) && usageLimitWaits < maxUsageLimitWaits {
-				delay, known := llm.UsageLimitRetryDelay(err, time.Now())
-				if !known || delay <= 0 {
+			if !overflowBlocked && !knownOutput && a.opts.AutoContinueAtUsageLimit && llm.IsUsageLimit(err) && usageLimitWaits < maxUsageLimitWaits {
+				now := time.Now()
+				delay, known := llm.UsageLimitRetryDelay(err, now)
+				if !known {
 					delay = llm.DefaultUsageLimitWait
 				}
-				if delay <= maxUsageLimitWait {
+				deadline, bounded := ctx.Deadline()
+				wake := now.Add(delay)
+				if ctx.Err() == nil && delay <= maxUsageLimitWait && (!bounded || wake.Before(deadline)) {
 					usageLimitWaits++
 					emit(Event{
 						Type:         EventRetry,
@@ -585,25 +632,60 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 						RetryTotal:   maxUsageLimitWaits,
 						DelayMs:      delay.Milliseconds(),
 					})
-					if serr := sleepContext(ctx, delay); serr != nil {
-						if errors.Is(ctx.Err(), context.DeadlineExceeded) && a.opts.SessionMaxDuration > 0 {
-							return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
-						}
-						return a.result("", usage), ctx.Err()
+					if serr := sleepContext(ctx, time.Until(wake)); serr != nil {
+						return a.result("", usage), context.Cause(ctx)
 					}
 					continue
 				}
 			}
-			if errors.Is(ctx.Err(), context.DeadlineExceeded) && a.opts.SessionMaxDuration > 0 {
-				return a.partialResult(shownText, rawText, usage, emit), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
+			if policy := a.opts.ProviderResume; !resumeBlocked && policy.enabled() {
+				candidateAt := time.Now()
+				if at, ok := llm.ProviderResumeCandidate(err, candidateAt); ok {
+					resumeDelay = policy.nextDelay(resumeDelay)
+					if a.opts.RecoveryProposals == nil {
+						ready, waitErr := resumeWindow.wait(ctx, candidateAt, at, resumeDelay, resumeAttempt+1, emit, func() error {
+							return a.checkProviderResume(usage, resumeRedaction)
+						})
+						if ready {
+							resumeAttempt++
+							continue
+						}
+						if waitErr != nil {
+							err = waitErr
+						}
+					} else if reason, known := recoveryProposalReasonFromString(llm.ProviderResumeReason(err)); known {
+						if preflightErr := a.checkProviderResume(usage, resumeRedaction); preflightErr != nil {
+							err = preflightErr
+						} else {
+							attempt := resumeAttempt + 1
+							deadline := resumeWindow.deadlineFor(ctx, candidateAt)
+							notBefore := at
+							if local := candidateAt.Add(resumeDelay); local.After(notBefore) {
+								notBefore = local
+							}
+							plan, planErr := evaluateRecoveryProposals(ctx, recoveryProposalCandidate{
+								input:     recoveryProposalInput{reason: reason, attempt: attempt},
+								notBefore: notBefore,
+								deadline:  deadline,
+							}, adaptRecoveryProposalSource(a.opts.RecoveryProposals))
+							if planErr == nil {
+								ready, waitErr := resumeWindow.waitPlan(ctx, deadline, plan, attempt, emit, func() error {
+									return a.checkProviderResume(usage, resumeRedaction)
+								})
+								if ready {
+									resumeAttempt++
+									continue
+								}
+								if waitErr != nil {
+									err = waitErr
+								}
+							}
+						}
+					}
+				}
 			}
-			if resp != nil && resp.Usage != nil {
-				usage = addUsage(usage, resp.Usage)
-				usage.ResponseBytes += resp.WireBytes
-				usage.DurationMs += callDur.Milliseconds()
-				usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
-				emit(Event{Type: EventUsage, Usage: usage})
-				a.emitUsageExtension(usage)
+			if ctx.Err() != nil {
+				err = context.Cause(ctx)
 			}
 			return a.partialResult(shownText, rawText, usage, emit), err
 		}
@@ -616,12 +698,7 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 		if reqJSON, err := json.Marshal(outbound); err == nil {
 			usage.RequestBytes += len(reqJSON)
 		}
-		usage = addUsage(usage, resp.Usage)
-		usage.ResponseBytes += resp.WireBytes
-		usage.DurationMs += callDur.Milliseconds()
-		usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
-		emit(Event{Type: EventUsage, Usage: usage})
-		a.emitUsageExtension(usage)
+		accountProviderUsage(resp, callDur)
 		if err := a.checkSessionLimits(usage); err != nil {
 			return a.result("", usage), err
 		}

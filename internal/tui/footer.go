@@ -17,6 +17,19 @@ type footerSegment struct {
 	fg   string
 }
 
+func (s *session) providerRetryStatus(at time.Time, abortHint bool) string {
+	remaining := max(0, time.Until(at))
+	rounded := remaining.Round(time.Second)
+	if rounded < remaining {
+		rounded += time.Second
+	}
+	status := s.tr("provider_retry.status", rounded)
+	if abortHint {
+		status += " [" + s.tr("provider_retry.cancel") + "]"
+	}
+	return status
+}
+
 // footerSGR combines the base footer style (including any background) with a
 // semantic foreground style. Later foreground parameters win in SGR.
 func (s *session) footerSGR(fg string) string {
@@ -347,7 +360,9 @@ func (s *session) fullFooterLines(cols int) []string {
 	case s.busy:
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 		prefix := fmt.Sprintf("%s Working", frames[s.spinner%len(frames)])
-		if s.retryTotal > 0 {
+		if !s.providerRetryAt.IsZero() {
+			prefix = frames[s.spinner%len(frames)] + " " + s.providerRetryStatus(s.providerRetryAt, true)
+		} else if s.retryTotal > 0 {
 			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s... (Esc to cancel)", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
 		u := s.displayUsage()
@@ -366,6 +381,9 @@ func (s *session) fullFooterLines(cols int) []string {
 			}
 		}
 		abortSeg := footerSegment{" [Esc abort]", s.theme.Text}
+		if !s.providerRetryAt.IsZero() {
+			abortSeg.text = ""
+		}
 		total := s.activeSubagentCount()
 		if total > 0 {
 			badge := subBadgeSegs(s.subagentRunningCount(), total)
@@ -447,7 +465,9 @@ func (s *session) compactFooterLines(cols, rows int) []string {
 	case s.busy:
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 		prefix := fmt.Sprintf("%s Working", frames[s.spinner%len(frames)])
-		if s.retryTotal > 0 {
+		if !s.providerRetryAt.IsZero() {
+			prefix = frames[s.spinner%len(frames)] + " " + s.providerRetryStatus(s.providerRetryAt, true)
+		} else if s.retryTotal > 0 {
 			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s...", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
 		u := s.displayUsage()

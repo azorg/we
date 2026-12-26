@@ -46,6 +46,9 @@ type Event struct {
 	RetryTotal   int
 	DelayMs      int64
 
+	// RetryPhase distinguishes long provider recovery from existing retries.
+	RetryPhase string
+
 	// DurationMs is the elapsed tool execution time for tool events.
 	DurationMs int64
 
@@ -567,6 +570,13 @@ type Options struct {
 	// AutoContinueAtUsageLimit waits for a provider usage/rate limit reset and
 	// retries the same request instead of failing the run.
 	AutoContinueAtUsageLimit bool
+
+	// ProviderResume configures recovery for the current prepared model request.
+	ProviderResume ProviderResumePolicy
+
+	// RecoveryProposals supplies bounded delay/deny proposals for an admitted
+	// long retry; nil keeps the Go-only recovery path unchanged.
+	RecoveryProposals RecoveryProposalSource
 }
 
 // Loop is the agent-loop component contract.

@@ -507,6 +507,7 @@ var apiCurated = []struct{ sig, ru, en string }{
 	{"we.oauth.device_start / token / refresh; authorize_start / poll / cancel", "OAuth device-flow и браузерный PKCE", "OAuth device flow and browser PKCE"},
 	{"we.agent.spawn(role, prompt, opts)", "запустить субагента по роли (permissions.agent)", "spawn a subagent by role (permissions.agent)"},
 	{"we.session.messages() / we.session.state.get|set|delete|list(key)", "сообщения сессии и состояние ветви сессии", "session messages and branch session state"},
+	{"we.session.timer.after(ms, fn) / we.session.timer.cancel(id)", "одноразовые таймеры живой сессии с явным разрешением", "one-shot live session timers with an explicit grant"},
 	{"we.storage.get|set|delete|list|namespace", "хранилище расширения ~/.we/ext-state/<name>.json (0600)", "extension storage ~/.we/ext-state/<name>.json (0600)"},
 	{"we.settings.get(key)", "значение параметра расширения из манифеста config", "extension setting value from manifest config"},
 	{"we.fs.read(path) / write(path, content) / list(path)", "файловые операции в workspace (permissions.fs)", "file operations in workspace (permissions.fs)"},

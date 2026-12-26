@@ -142,6 +142,23 @@ func TestCommandRegistryCompleteAndSingleSource(t *testing.T) {
 	}
 }
 
+func TestCommandRegistryCompletionMatchesNamePrefix(t *testing.T) {
+	s := registryTestSession(t)
+	s.skills = append(s.skills, ext.Skill{Name: "we-local-llm"})
+	for _, query := range []string{"/cl", "/CL"} {
+		items := atItems(t, s, query)
+		if got := strings.Join(atValues(items), ","); got != "/clone,/clr" {
+			t.Errorf("%s menu = %s, want /clone,/clr", query, got)
+		}
+	}
+	if items := atItems(t, s, "/skll"); len(items) != 0 {
+		t.Errorf("typo unexpectedly offered live completions: %v", atValues(items))
+	}
+	if items := atItems(t, s, "/skill:r"); len(items) != 1 || items[0].Value != "/skill:review" {
+		t.Errorf("dynamic command menu = %v, want /skill:review", atValues(items))
+	}
+}
+
 func TestCommandHelpUnknownAndNoExecution(t *testing.T) {
 	s := registryTestSession(t)
 	out := s.handleCommand("/model --help")

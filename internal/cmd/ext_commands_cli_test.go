@@ -105,4 +105,30 @@ end
 	}
 }
 
+func TestRunExtensionSessionTimersFailClosed(t *testing.T) {
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	writeExtFiles(t, filepath.Join(agentDir, "ext"), "timer-cli", `name: timer-cli
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description: CLI timer capability test
+entry: main.lua
+permissions:
+  session-timers: true
+provides: {}
+`, `
+registerCommand("timer-check", {handler=function()
+  local id, err = we.session.timer.after(86400000, function() error("unexpected delivery") end)
+  assert(id == nil and err.code == "unavailable")
+  return err.code
+end})
+`)
+	var out, errOut bytes.Buffer
+	code := Main([]string{"we", "run", "--no-session", "/timer-check"}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 0 || strings.TrimSpace(out.String()) != "unavailable" {
+		t.Fatalf("run without live timer host: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+}
+
 // EOF: "ext_commands_cli_test.go"

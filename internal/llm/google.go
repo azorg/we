@@ -6,10 +6,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -99,6 +101,16 @@ type googleRequest struct {
 	GenerationConfig  *googleGenerationConfig `json:"generationConfig,omitempty"`
 }
 
+type googleError struct {
+	Status  string `json:"status"`
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+func (e *googleError) asStreamError(h http.Header, received time.Time) error {
+	return newStreamErrorWithCode(h, received, e.Status, strconv.Itoa(e.Code), e.Message)
+}
+
 type googleResponse struct {
 	Candidates []struct {
 		Content struct {
@@ -108,6 +120,11 @@ type googleResponse struct {
 		FinishReason string `json:"finishReason"`
 	} `json:"candidates"`
 	UsageMetadata map[string]any `json:"usageMetadata,omitempty"`
+}
+
+type googleStreamResponse struct {
+	googleResponse
+	Error *googleError `json:"error"`
 }
 
 // Send sends one user prompt to the provider.
@@ -174,15 +191,15 @@ func (c *GoogleClient) Messages(ctx context.Context, req Request) (*Response, er
 	httpReq.Header.Set("User-Agent", ua)
 	resp, err := defaultHTTPClient(c.HTTPClient).Do(httpReq)
 	if err != nil {
-		return nil, fmt.Errorf("llm: request failed: %w", err)
+		return nil, beforeOutput(fmt.Errorf("llm: request failed: %w", err))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		return readHTTPError(resp)
+	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 	if err != nil {
-		return nil, fmt.Errorf("llm: read response: %w", err)
-	}
-	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-		return nil, newHTTPError(resp, raw)
+		return nil, afterOutput(fmt.Errorf("llm: read response: %w", err))
 	}
 	var out googleResponse
 	if err := json.Unmarshal(raw, &out); err != nil {
@@ -379,63 +396,75 @@ func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	httpReq.Header.Set("User-Agent", ua)
 	resp, err := doStreamRequest(ctx, defaultHTTPClient(c.HTTPClient), httpReq, c.ConnectTimeout, c.IdleTimeout)
 	if err != nil {
-		return nil, fmt.Errorf("llm: request failed: %w", err)
+		return nil, beforeOutput(fmt.Errorf("llm: request failed: %w", err))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		return readHTTPError(resp)
+	}
 	if !isEventStream(resp.Header.Get("Content-Type")) {
-		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
+		received := time.Now()
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody+1))
 		if err != nil {
-			return nil, fmt.Errorf("llm: read response: %w", err)
+			return nil, afterOutput(fmt.Errorf("llm: read response: %w", err))
 		}
-		if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-			return nil, newHTTPError(resp, raw)
+		if len(raw) > maxResponseBody {
+			return nil, afterOutput(fmt.Errorf("llm: response body exceeds %d bytes", maxResponseBody))
 		}
-		var out googleResponse
+		var out googleStreamResponse
 		if err := json.Unmarshal(raw, &out); err != nil {
-			return nil, fmt.Errorf("llm: decode response: %w", err)
+			return nil, afterOutput(fmt.Errorf("llm: decode response: %w", err))
 		}
-		respOut := convertGoogleResponse(&out, model)
+		respOut := convertGoogleResponse(&out.googleResponse, model)
 		respOut.WireBytes = len(raw)
+		if out.Error != nil {
+			return mixedJSONFailure(respOut, out.Error.asStreamError(resp.Header, received), len(out.Candidates) != 0, onDelta)
+		}
 		if err := NormalizeTextualToolCalls(respOut); err != nil {
 			return textualToolCallErrorResponse(respOut, err)
 		}
 		return respOut, nil
 	}
-	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorResponseBody))
-		return nil, newHTTPError(resp, raw)
-	}
-	var text, thinking strings.Builder
+	var text, thinking, visible strings.Builder
 	var calls []googleCall
 	var usage map[string]any
 	var finish string
-	var streamErr string
-	var streamErrType string
-	gate := newTextualToolCallStreamGate(onDelta)
+	gate := newTextualToolCallStreamGate(func(d Delta) {
+		visible.WriteString(d.Text)
+		if onDelta != nil {
+			onDelta(d)
+		}
+	})
 	var gateErr error
+	var unclear bool
 	handle := func(_ string, data string) error {
 		data = strings.TrimSpace(data)
 		if data == "" || data == "[DONE]" {
 			return nil
 		}
-		var chunk struct {
-			googleResponse
-			Error *struct {
-				Status  string `json:"status"`
-				Message string `json:"message"`
-			} `json:"error"`
-		}
+		var chunk googleStreamResponse
 		if err := json.Unmarshal([]byte(data), &chunk); err != nil {
-			return nil
-		}
-		if chunk.Error != nil && chunk.Error.Message != "" {
-			streamErr = chunk.Error.Message
-			streamErrType = chunk.Error.Status
+			unclear = true
 			return nil
 		}
 		if chunk.UsageMetadata != nil {
 			usage = chunk.UsageMetadata
 		}
+		if chunk.Error != nil {
+			received := time.Now()
+			unclear = unclear || len(chunk.Candidates) != 0
+			if len(chunk.Candidates) > 0 {
+				for _, part := range chunk.Candidates[0].Content.Parts {
+					if part.FunctionCall == nil && !part.Thought {
+						_ = gate.Write(part.Text)
+					}
+				}
+			}
+			return chunk.Error.asStreamError(resp.Header, received)
+		}
+		// Parts outside the display model or an unrecognized event are not
+		// evidence that the provider produced no output.
+		unclear = true
 		if len(chunk.Candidates) == 0 {
 			return nil
 		}
@@ -460,6 +489,8 @@ func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta 
 					gateErr = werr
 					return werr
 				}
+			default:
+				unclear = true
 			}
 		}
 		return nil
@@ -472,10 +503,13 @@ func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta 
 				Usage: usage, WireBytes: wireBytes,
 			}, err)
 		}
-		return nil, err
-	}
-	if streamErr != "" {
-		return nil, &streamError{Type: streamErrType, Message: streamErr}
+		var providerErr *streamError
+		if errors.As(err, &providerErr) {
+			_ = gate.Flush()
+		}
+		partial := &Response{Usage: usage, WireBytes: wireBytes}
+		keepPartialText(partial, visible.String())
+		return streamFailure(partial, err, unclear || text.Len() > 0 || thinking.Len() > 0 || len(calls) > 0)
 	}
 	out := &Response{Type: "message", Role: "assistant", Model: model, Usage: usage, WireBytes: wireBytes}
 	if thinking.Len() > 0 {

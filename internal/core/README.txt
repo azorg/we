@@ -19,6 +19,9 @@ const (
 )
     Default agent-loop limits used when Options fields are zero.
 
+const ProviderResumePhase = "provider_auto_resume"
+    ProviderResumePhase identifies the long phase in retry events.
+
 
 VARIABLES
 
@@ -83,6 +86,10 @@ func SetPanicHook(f func())
     worker aborts the process (nil clears the hook). The TUI registers its
     terminal restore so a panic outside the event loop still returns the
     terminal to its original state.
+
+func WithHeadlessProviderResume(ctx context.Context) context.Context
+    WithHeadlessProviderResume selects the finite admission window and passes
+    that mode through to child turns without changing their parent deadline.
 
 
 TYPES
@@ -197,6 +204,9 @@ type Event struct {
 	RetryTotal   int
 	DelayMs      int64
 
+	// RetryPhase distinguishes long provider recovery from existing retries.
+	RetryPhase string
+
 	// DurationMs is the elapsed tool execution time for tool events.
 	DurationMs int64
 
@@ -281,6 +291,9 @@ const (
 	EventSubagentEnd EventType = "subagent_end"
 )
     Agent-loop event types.
+
+const EventRetryReady EventType = "retry_ready"
+    EventRetryReady clears waiting status without counting another retry.
 
 type FinishReason string
     FinishReason classifies how an agent run ended (ADR-0033).
@@ -517,6 +530,13 @@ type Options struct {
 	// AutoContinueAtUsageLimit waits for a provider usage/rate limit reset and
 	// retries the same request instead of failing the run.
 	AutoContinueAtUsageLimit bool
+
+	// ProviderResume configures recovery for the current prepared model request.
+	ProviderResume ProviderResumePolicy
+
+	// RecoveryProposals supplies bounded delay/deny proposals for an admitted
+	// long retry; nil keeps the Go-only recovery path unchanged.
+	RecoveryProposals RecoveryProposalSource
 }
     Options configures one agent loop run.
 
@@ -596,6 +616,56 @@ func (p Pricing) HasMonetaryTariff() bool
 
 func (p Pricing) HasTokenPricing() bool
     HasTokenPricing reports whether any per-token price is configured.
+
+type ProviderResumePolicy struct {
+
+	// Delay is the initial interval before a long retry.
+	Delay time.Duration
+
+	// MaxDelay caps local backoff, not the provider not-before time.
+	MaxDelay time.Duration
+}
+    ProviderResumePolicy configures long retries for prepared model requests.
+    A zero policy leaves them off for callers that do not opt in.
+
+type RecoveryProposalDecision struct {
+
+	// Kind is "", "abstain", "deny" or "delay"; other values fail closed.
+	Kind string
+
+	// DelayMS is the required bounded positive delay for kind "delay".
+	DelayMS int64
+}
+    RecoveryProposalDecision is one callback's strict decision. The zero value
+    abstains; a denial or delay never grants permission to retry.
+
+type RecoveryProposalInput struct {
+
+	// Reason is the closed transient-error classification (network,
+	// header_timeout or provider_unavailable).
+	Reason string
+
+	// Attempt is the one-based number of the next long retry attempt.
+	Attempt int
+}
+    RecoveryProposalInput is the closed, minimal input passed to every recovery
+    proposal callback.
+
+type RecoveryProposalSnapshot struct {
+
+	// Current rechecks the captured scope and exact participant identities.
+	Current func(context.Context) bool
+
+	// Calls are evaluated once in order; nil entries fail closed.
+	Calls []func(context.Context, RecoveryProposalInput) (RecoveryProposalDecision, error)
+}
+    RecoveryProposalSnapshot is one ordered, immutable snapshot of active
+    authorized participants. Current reports whether every captured scope,
+    grant and runtime generation remains valid.
+
+type RecoveryProposalSource func(context.Context) (RecoveryProposalSnapshot, error)
+    RecoveryProposalSource supplies the snapshot for one admitted candidate.
+    A nil source leaves the Go-only path unchanged; an error fails closed.
 
 type RedactionAction string
     RedactionAction is the user's decision for redaction candidates.

@@ -21,6 +21,7 @@ GO_FILES     := $(shell find . -name '*.go' -not -path './.git/*' -not -path './
 # Install layout (FHS, `make install`/`make uninstall`, root only).
 PREFIX           ?= /usr/local
 DESTDIR          ?=
+comma            := ,
 INSTALL          ?= install
 INSTALL_PROG     ?= $(INSTALL) -m 0755
 INSTALL_DATA     ?= $(INSTALL) -m 0644
@@ -418,7 +419,7 @@ install: root-check build build-redact build-mcp-firefox build-mcp-chromium ## i
 	@$(INSTALL_DATA) $(MAN_PAGES) "$(MANDIR)/"
 	@$(INSTALL_DATA) $(DOC_FILES) "$(DOCDIR)/"
 	@$(INSTALL_DATA) $(MANUAL_FILES) "$(DOCDIR)/manual/"
-	@echo "install: ok (prefix $(PREFIX), destdir $(DESTDIR))"
+	@echo "install: ok (prefix $(PREFIX)$(if $(strip $(DESTDIR)),$(comma) destdir $(DESTDIR)))"
 
 uninstall: root-check ## remove installed we files (root)
 	@if [ "$$(id -u)" -ne 0 ]; then \
@@ -436,7 +437,7 @@ uninstall: root-check ## remove installed we files (root)
 	@rm -f $(addprefix $(DOCDIR)/,$(notdir $(DOC_FILES)))
 	@rm -f $(addprefix $(DOCDIR)/manual/,$(notdir $(MANUAL_FILES)))
 	@rmdir "$(DOCDIR)/manual" "$(DOCDIR)" "$(DATADIR)" 2>/dev/null || true
-	@echo "uninstall: ok (prefix $(PREFIX), destdir $(DESTDIR))"
+	@echo "uninstall: ok (prefix $(PREFIX)$(if $(strip $(DESTDIR)),$(comma) destdir $(DESTDIR)))"
 
 clean: ## remove build artifacts
 	@rm -rf bin dist

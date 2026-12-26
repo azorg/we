@@ -9,7 +9,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
+	"net/url"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -192,12 +195,27 @@ func doStreamRequest(ctx context.Context, base *http.Client, req *http.Request, 
 	streamClient := *base
 	streamClient.Timeout = 0
 	streamClient.Transport = streamTransport(base.Transport, connectTimeout, headerBudget)
-	reqCtx, cancel := context.WithCancel(ctx)
+	if ctx.Value(singleProviderAttemptKey{}) == true {
+		// An admitted long retry may send only the prepared POST to its
+		// original endpoint. Do not follow redirects or replay the body.
+		streamClient.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		req = req.Clone(ctx)
+		req.GetBody = nil
+	}
+	var received, written atomic.Bool
+	trace := &httptrace.ClientTrace{
+		WroteRequest:         func(info httptrace.WroteRequestInfo) { written.Store(info.Err == nil) },
+		GotFirstResponseByte: func() { received.Store(true) },
+	}
+	reqCtx, cancel := context.WithCancel(httptrace.WithClientTrace(ctx, trace))
 	resp, err := streamClient.Do(req.WithContext(reqCtx))
 	if err != nil {
 		cancel()
-		if ctx.Err() == nil && isNetTimeout(err) {
-			return nil, &TimeoutError{Op: "stream response header", Budget: headerBudget, Err: context.DeadlineExceeded}
+		if received.Load() || resp != nil {
+			return nil, afterOutput(err)
+		}
+		if ctx.Err() == nil && written.Load() && isResponseHeaderTimeout(err) {
+			return nil, &TimeoutError{Op: "stream response header", Budget: headerBudget, Err: err}
 		}
 		return nil, err
 	}
@@ -206,12 +224,22 @@ func doStreamRequest(ctx context.Context, base *http.Client, req *http.Request, 
 	return resp, nil
 }
 
-func isNetTimeout(err error) bool {
-	if errors.Is(err, context.DeadlineExceeded) {
-		return true
+func isResponseHeaderTimeout(err error) bool {
+	var ue *url.Error
+	if !errors.As(err, &ue) {
+		return false
 	}
 	var ne net.Error
-	return errors.As(err, &ne) && ne.Timeout()
+	if !errors.As(ue.Err, &ne) || !ne.Timeout() {
+		return false
+	}
+	// net/http does not export its HTTP/1 and HTTP/2 header timer errors.
+	// Match those causes exactly; a generic timeout after a write is not proof.
+	switch ue.Err.Error() {
+	case "net/http: timeout awaiting response headers", "http2: timeout awaiting response headers":
+		return true
+	}
+	return false
 }
 
 // streamTransport clones a standard transport and applies connect/TLS/header
@@ -237,12 +265,8 @@ func streamTransport(rt http.RoundTripper, connectTimeout, headerTimeout time.Du
 	if connectTimeout > 0 {
 		clone.TLSHandshakeTimeout = connectTimeout
 		clone.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
-			dctx := ctx
-			var cancel context.CancelFunc
-			if _, hasDeadline := ctx.Deadline(); !hasDeadline {
-				dctx, cancel = context.WithTimeout(ctx, connectTimeout)
-				defer cancel()
-			}
+			dctx, cancel := context.WithTimeout(ctx, connectTimeout)
+			defer cancel()
 			if origDial != nil {
 				return origDial(dctx, network, addr)
 			}

@@ -102,6 +102,19 @@ registerTool{
 on("agent_settled", function(ev) we.log("done") end)
 ```
 
+**Lua session timers** use `we.session.timer.after(ms, fn)` and `cancel(id)`.
+They need `permissions.session-timers: true`, a trusted workspace and an exact
+`we permissions allow session-timers --resource <absolute-install-path>` rule.
+No timers are carried across session changes or shutdown. See **Session timers**
+in the full `extensions` manual for limits and cancellation semantics.
+
+**Recovery proposals** (`permissions.recovery-proposal: true`,
+`provides.hooks: [provider_recovery_proposal]`, `recovery.lua`) can only delay or
+forbid an already eligible Go retry; grant the exact installed path with
+`we permissions allow recovery-proposal --resource <path>`. The hook has no
+`ctx` or host effects, and an invalid active hook fails closed. See the
+`extensions` manual for the example and details.
+
 **Go/Python**: an external process exchanging JSON-RPC lines with the host
 (methods `config.get`, `net.request`, `model.complete`, `ui.notify`, etc.);
 protocol in the full `extensions` manual, fields in `reference-api`.

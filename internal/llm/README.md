@@ -24,6 +24,7 @@ selection and should not include API keys in error messages or logs.
 - [func APIRequiresKey](#APIRequiresKey)
 - [func DefaultAPIKeyEnv](#DefaultAPIKeyEnv)
 - [func DefaultBaseURL](#DefaultBaseURL)
+- [func HasResponseOutput](#HasResponseOutput)
 - [func HasTextualToolCallMarker](#HasTextualToolCallMarker)
 - [func ImageMediaType](#ImageMediaType)
 - [func IsContextOverflow](#IsContextOverflow)
@@ -32,7 +33,11 @@ selection and should not include API keys in error messages or logs.
 - [func NormalizeAPI](#NormalizeAPI)
 - [func NormalizeTextualToolCalls](#NormalizeTextualToolCalls)
 - [func NormalizeThinking](#NormalizeThinking)
+- [func OutputStarted](#OutputStarted)
+- [func ProviderResumeCandidate](#ProviderResumeCandidate)
+- [func ProviderResumeReason](#ProviderResumeReason)
 - [func Retryable](#Retryable)
+- [func ServerAllowsRetryNow](#ServerAllowsRetryNow)
 - [func SupportedAPIs](#SupportedAPIs)
 - [func TextualToolCallMarkupError](#TextualToolCallMarkupError)
 - [func ThinkingBudget](#ThinkingBudget)
@@ -64,6 +69,9 @@ selection and should not include API keys in error messages or logs.
   - [func (*OpenAIClient) MessagesStream](#OpenAIClient.MessagesStream)
   - [func (*OpenAIClient) Send](#OpenAIClient.Send)
 - [type Provider](#Provider)
+- [type ProviderCall](#ProviderCall)
+  - [func NewProviderCall](#NewProviderCall)
+  - [func (*ProviderCall) Call](#ProviderCall.Call)
 - [type ProviderSpec](#ProviderSpec)
 - [type Request](#Request)
 - [type Response](#Response)
@@ -126,8 +134,6 @@ const (
 	retryStatusBadGateway      = 502
 	retryStatusUnavailable     = 503
 	retryStatusGatewayTimeout  = 504
-	// httpStatusPaymentRequired marks quota/billing failures.
-	httpStatusPaymentRequired = 402
 	// httpStatusBadRequest, httpStatusPayloadTooLarge and
 	// httpStatusUnprocessableEntity may carry context-overflow errors.
 	httpStatusBadRequest          = 400
@@ -264,6 +270,15 @@ DefaultBaseURL returns the built-in API base URL for canonical api.
 func DefaultBaseURL(api string) string
 ```
 
+<a name="HasResponseOutput"></a>
+## func [HasResponseOutput](<provider_resume.go#L36-L38>)
+
+HasResponseOutput reports known response content, not usage or ambiguity.
+
+```go
+func HasResponseOutput(resp *Response) bool
+```
+
 <a name="HasTextualToolCallMarker"></a>
 ## func [HasTextualToolCallMarker](<textual_tool_calls.go#L62-L65>)
 
@@ -284,7 +299,7 @@ func ImageMediaType(path string) (string, bool)
 ```
 
 <a name="IsContextOverflow"></a>
-## func [IsContextOverflow](<limits.go#L81-L102>)
+## func [IsContextOverflow](<limits.go#L128-L139>)
 
 IsContextOverflow reports whether err represents a provider context
 window overflow that can be recovered by compacting history and retrying
@@ -295,7 +310,7 @@ func IsContextOverflow(err error) bool
 ```
 
 <a name="IsTimeout"></a>
-## func [IsTimeout](<timeout.go#L48-L61>)
+## func [IsTimeout](<timeout.go#L51-L64>)
 
 IsTimeout reports whether err is a classified timeout. User context
 cancellation (context.Canceled) is not a timeout.
@@ -305,7 +320,7 @@ func IsTimeout(err error) bool
 ```
 
 <a name="IsUsageLimit"></a>
-## func [IsUsageLimit](<limits.go#L49-L76>)
+## func [IsUsageLimit](<limits.go#L98-L114>)
 
 IsUsageLimit reports whether err represents a provider rate, usage or quota
 limit that may clear after waiting for the provider reset window.
@@ -344,14 +359,55 @@ to its canonical lowercase form; unknown/empty returns "".
 func NormalizeThinking(level string) string
 ```
 
+<a name="OutputStarted"></a>
+## func [OutputStarted](<provider_resume.go#L42-L46>)
+
+OutputStarted reports a visible, buffered or indeterminate response barrier.
+The caller must also track every delta callback.
+
+```go
+func OutputStarted(resp *Response, err error) bool
+```
+
+<a name="ProviderResumeCandidate"></a>
+## func [ProviderResumeCandidate](<provider_resume.go#L95-L102>)
+
+ProviderResumeCandidate reports explicit pre-output evidence and the latest
+provider not-before time for a strictly classified transient error.
+
+```go
+func ProviderResumeCandidate(err error, now time.Time) (time.Time, bool)
+```
+
+<a name="ProviderResumeReason"></a>
+## func [ProviderResumeReason](<provider_resume.go#L107-L120>)
+
+ProviderResumeReason returns the closed classification of a transient
+pre-output error. It returns an empty string unless the same evidence and
+classification accepted by ProviderResumeCandidate apply.
+
+```go
+func ProviderResumeReason(err error) string
+```
+
 <a name="Retryable"></a>
-## func [Retryable](<retry.go#L166-L202>)
+## func [Retryable](<retry.go#L211-L250>)
 
 Retryable reports whether err is a transient provider/network failure that
 may be retried before response bytes are received.
 
 ```go
 func Retryable(err error) bool
+```
+
+<a name="ServerAllowsRetryNow"></a>
+## func [ServerAllowsRetryNow](<limits.go#L189-L192>)
+
+ServerAllowsRetryNow reports whether the provider's not-before time, if
+any, has been reached. An unrepresentable time does not permit a retry.
+
+```go
+func ServerAllowsRetryNow(err error, now time.Time) bool
 ```
 
 <a name="SupportedAPIs"></a>
@@ -383,7 +439,7 @@ func ThinkingBudget(level string) int
 ```
 
 <a name="UsageLimitRetryDelay"></a>
-## func [UsageLimitRetryDelay](<limits.go#L107-L128>)
+## func [UsageLimitRetryDelay](<limits.go#L157-L185>)
 
 UsageLimitRetryDelay returns how long to wait before retrying a usage-limit
 error. The bool result reports whether the provider supplied an explicit
@@ -394,7 +450,7 @@ func UsageLimitRetryDelay(err error, now time.Time) (time.Duration, bool)
 ```
 
 <a name="WithRetryCallback"></a>
-## func [WithRetryCallback](<retry.go#L67-L72>)
+## func [WithRetryCallback](<retry.go#L106-L111>)
 
 WithRetryCallback attaches a callback invoked before each retry sleep.
 
@@ -403,7 +459,7 @@ func WithRetryCallback(ctx context.Context, fn func(RetryInfo)) context.Context
 ```
 
 <a name="AnthropicClient"></a>
-## type [AnthropicClient](<anthropic.go#L54-L83>)
+## type [AnthropicClient](<anthropic.go#L62-L91>)
 
 AnthropicClient calls an Anthropic Messages-compatible endpoint.
 
@@ -441,7 +497,7 @@ type AnthropicClient struct {
 ```
 
 <a name="AnthropicClient.Messages"></a>
-### func (*AnthropicClient) [Messages](<anthropic.go#L102-L177>)
+### func (*AnthropicClient) [Messages](<anthropic.go#L110-L185>)
 
 Messages sends a Messages API request and decodes the response.
 
@@ -450,7 +506,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 ```
 
 <a name="AnthropicClient.MessagesStream"></a>
-### func (*AnthropicClient) [MessagesStream](<anthropic.go#L245-L474>)
+### func (*AnthropicClient) [MessagesStream](<anthropic.go#L253-L484>)
 
 MessagesStream sends a streaming Messages API request and invokes onDelta
 for incremental text/thinking updates, returning the finalized response.
@@ -461,7 +517,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 ```
 
 <a name="AnthropicClient.Send"></a>
-### func (*AnthropicClient) [Send](<anthropic.go#L86-L99>)
+### func (*AnthropicClient) [Send](<anthropic.go#L94-L107>)
 
 Send sends one user prompt to the provider.
 
@@ -552,7 +608,7 @@ type DeltaHandler func(Delta)
 ```
 
 <a name="GoogleClient"></a>
-## type [GoogleClient](<google.go#L20-L46>)
+## type [GoogleClient](<google.go#L22-L48>)
 
 GoogleClient calls the Google Generative Language generateContent API.
 
@@ -587,7 +643,7 @@ type GoogleClient struct {
 ```
 
 <a name="GoogleClient.Messages"></a>
-### func (*GoogleClient) [Messages](<google.go#L126-L197>)
+### func (*GoogleClient) [Messages](<google.go#L143-L214>)
 
 Messages sends a generateContent request and decodes the response.
 
@@ -596,7 +652,7 @@ func (c *GoogleClient) Messages(ctx context.Context, req Request) (*Response, er
 ```
 
 <a name="GoogleClient.MessagesStream"></a>
-### func (*GoogleClient) [MessagesStream](<google.go#L331-L506>)
+### func (*GoogleClient) [MessagesStream](<google.go#L348-L540>)
 
 MessagesStream sends a streaming generateContent request (SSE) and invokes
 onDelta for incremental text/thinking updates.
@@ -606,7 +662,7 @@ func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta 
 ```
 
 <a name="GoogleClient.Send"></a>
-### func (*GoogleClient) [Send](<google.go#L114-L123>)
+### func (*GoogleClient) [Send](<google.go#L131-L140>)
 
 Send sends one user prompt to the provider.
 
@@ -615,7 +671,7 @@ func (c *GoogleClient) Send(ctx context.Context, prompt string) (*Response, erro
 ```
 
 <a name="HTTPError"></a>
-## type [HTTPError](<anthropic.go#L31-L43>)
+## type [HTTPError](<anthropic.go#L31-L51>)
 
 HTTPError describes a non-2xx provider response without exposing secrets.
 
@@ -632,11 +688,19 @@ type HTTPError struct {
 
 	// ResetAt is the absolute reset time parsed from provider limit headers/body.
 	ResetAt time.Time
+
+	receivedAt         time.Time
+	retryAfterPresent  bool
+	retryBlocked       bool
+	usageLimit         bool
+	resumeConflict     bool
+	structuredTerminal bool
+	embeddedStatus     int
 }
 ```
 
 <a name="HTTPError.Error"></a>
-### func (*HTTPError) [Error](<anthropic.go#L46-L51>)
+### func (*HTTPError) [Error](<anthropic.go#L54-L59>)
 
 Error implements error.
 
@@ -726,7 +790,7 @@ func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, er
 ```
 
 <a name="OllamaClient.MessagesStream"></a>
-### func (*OllamaClient) [MessagesStream](<ollama.go#L293-L389>)
+### func (*OllamaClient) [MessagesStream](<ollama.go#L293-L401>)
 
 MessagesStream sends a streaming Ollama /api/chat request (NDJSON) and
 invokes onDelta for incremental content/thinking updates.
@@ -745,7 +809,7 @@ func (c *OllamaClient) Send(ctx context.Context, prompt string) (*Response, erro
 ```
 
 <a name="OpenAIClient"></a>
-## type [OpenAIClient](<openai.go#L19-L45>)
+## type [OpenAIClient](<openai.go#L20-L46>)
 
 OpenAIClient calls an OpenAI-compatible chat completions endpoint.
 
@@ -780,7 +844,7 @@ type OpenAIClient struct {
 ```
 
 <a name="OpenAIClient.Messages"></a>
-### func (*OpenAIClient) [Messages](<openai.go#L133-L194>)
+### func (*OpenAIClient) [Messages](<openai.go#L158-L219>)
 
 Messages sends an OpenAI chat completions request and decodes the response.
 
@@ -789,7 +853,7 @@ func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, er
 ```
 
 <a name="OpenAIClient.MessagesStream"></a>
-### func (*OpenAIClient) [MessagesStream](<openai.go#L383-L585>)
+### func (*OpenAIClient) [MessagesStream](<openai.go#L408-L625>)
 
 MessagesStream sends a streaming OpenAI chat completions request and
 invokes onDelta for incremental text/thinking updates.
@@ -799,7 +863,7 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 ```
 
 <a name="OpenAIClient.Send"></a>
-### func (*OpenAIClient) [Send](<openai.go#L121-L130>)
+### func (*OpenAIClient) [Send](<openai.go#L146-L155>)
 
 Send sends one user prompt to the provider.
 
@@ -817,6 +881,41 @@ type Provider interface {
 	// Send sends one user prompt and returns the assistant response.
 	Send(ctx context.Context, prompt string) (*Response, error)
 }
+```
+
+<a name="ProviderCall"></a>
+## type [ProviderCall](<provider_resume.go#L202-L209>)
+
+ProviderCall keeps the response-header budget of one prepared request. Its
+owner may invoke the short phase once and then make single attempts.
+
+```go
+type ProviderCall struct {
+	// OnRetryUsage accounts for a discarded response before the short retry.
+	// Returning an error stops the retry without returning the response again.
+	OnRetryUsage func(*Response, time.Duration) error
+
+	client        MessagesClient
+	headerTimeout time.Duration
+}
+```
+
+<a name="NewProviderCall"></a>
+### func [NewProviderCall](<provider_resume.go#L212>)
+
+NewProviderCall prepares per-request attempt state without sending anything.
+
+```go
+func NewProviderCall(client MessagesClient) *ProviderCall
+```
+
+<a name="ProviderCall.Call"></a>
+### func (*ProviderCall) [Call](<provider_resume.go#L217-L238>)
+
+Call sends a prepared request, optionally bypassing the short retry phase.
+
+```go
+func (p *ProviderCall) Call(ctx context.Context, req Request, onDelta DeltaHandler, single bool) (*Response, error)
 ```
 
 <a name="ProviderSpec"></a>
@@ -942,7 +1041,7 @@ func (r *Response) Text() string
 ```
 
 <a name="RetryClient"></a>
-## type [RetryClient](<retry.go#L82-L95>)
+## type [RetryClient](<retry.go#L121-L138>)
 
 RetryClient wraps a MessagesClient/StreamingClient with bounded retries for
 transient failures before any response bytes are emitted.
@@ -958,6 +1057,10 @@ type RetryClient struct {
 	// BaseDelay is the first backoff delay; subsequent delays double (or 3x).
 	BaseDelay time.Duration
 
+	// MaxServerDelay can lower the 30-second ceiling on server-directed
+	// waits in the short phase; zero uses the ceiling.
+	MaxServerDelay time.Duration
+
 	// HeaderMaxTimeout caps escalated response-header timeouts for streaming
 	// retries (zero uses DefaultHeaderMaxTimeout).
 	HeaderMaxTimeout time.Duration
@@ -965,7 +1068,7 @@ type RetryClient struct {
 ```
 
 <a name="NewRetryClient"></a>
-### func [NewRetryClient](<retry.go#L98-L103>)
+### func [NewRetryClient](<retry.go#L141-L146>)
 
 NewRetryClient wraps inner with the default retry policy.
 
@@ -974,7 +1077,7 @@ func NewRetryClient(inner MessagesClient) *RetryClient
 ```
 
 <a name="RetryClient.Messages"></a>
-### func (*RetryClient) [Messages](<retry.go#L205-L223>)
+### func (*RetryClient) [Messages](<retry.go#L253-L255>)
 
 Messages sends req with retries for transient errors.
 
@@ -983,18 +1086,16 @@ func (c *RetryClient) Messages(ctx context.Context, req Request) (*Response, err
 ```
 
 <a name="RetryClient.MessagesStream"></a>
-### func (*RetryClient) [MessagesStream](<retry.go#L228-L266>)
+### func (*RetryClient) [MessagesStream](<retry.go#L258-L260>)
 
-MessagesStream streams req with retries only while no delta has been
-emitted. Once any text/thinking delta was delivered, errors are returned
-immediately (no duplicate content).
+MessagesStream streams req with retries only before a delta or partial content.
 
 ```go
 func (c *RetryClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
 ```
 
 <a name="RetryInfo"></a>
-## type [RetryInfo](<retry.go#L58-L62>)
+## type [RetryInfo](<retry.go#L97-L101>)
 
 RetryInfo describes one scheduled retry (for UI status indicators).
 
@@ -1064,7 +1165,7 @@ type TextualToolCallEnvelope struct {
 ```
 
 <a name="TimeoutError"></a>
-## type [TimeoutError](<timeout.go#L17-L26>)
+## type [TimeoutError](<timeout.go#L20-L29>)
 
 TimeoutError classifies a timeout of a bounded request/stream phase.
 
@@ -1082,7 +1183,7 @@ type TimeoutError struct {
 ```
 
 <a name="TimeoutError.Error"></a>
-### func (*TimeoutError) [Error](<timeout.go#L29-L34>)
+### func (*TimeoutError) [Error](<timeout.go#L32-L37>)
 
 Error implements error.
 
@@ -1091,7 +1192,7 @@ func (e *TimeoutError) Error() string
 ```
 
 <a name="TimeoutError.Timeout"></a>
-### func (*TimeoutError) [Timeout](<timeout.go#L42-L44>)
+### func (*TimeoutError) [Timeout](<timeout.go#L45-L47>)
 
 Timeout reports that the error is a timeout.
 
@@ -1100,7 +1201,7 @@ func (e *TimeoutError) Timeout() bool
 ```
 
 <a name="TimeoutError.Unwrap"></a>
-### func (*TimeoutError) [Unwrap](<timeout.go#L37-L39>)
+### func (*TimeoutError) [Unwrap](<timeout.go#L40-L42>)
 
 Unwrap returns the underlying cause for errors.Is/errors.As.
 

@@ -379,6 +379,90 @@ output or raises an error.
 since VM startup. `we.time.sleep_ms(n)` occupies the VM and respects cancellation.
 Durations are nonnegative whole milliseconds bounded by the host deadline.
 
+#### Session timers
+
+A main session in CLI, TUI or RPC can use `we.session.timer.after(ms, fn)`
+with `permissions.session-timers: true`. This declaration is not a grant.
+In a trusted workspace, explicitly allow the exact path of the verified user
+installation (not the manifest name or a wildcard):
+
+```bash
+we permissions allow session-timers --scope project --resource "$HOME/.we/ext/hello"
+```
+
+Use the actual absolute path for a custom agent directory. Revoke the rule
+with `we permissions revoke --id <rule-id>` (see `we permissions list`), or
+add an explicit deny. A project-local allow, full-access mode, or an
+ambiguous copy of the extension does not authorize timers.
+
+```lua
+local id, err = we.session.timer.after(250, function(fired_id)
+  we.log("timer fired for session", ctx.session_id)
+end)
+if not id then return err.code end
+```
+
+The delay is a whole number from 100 through 86,400,000 milliseconds. The
+call returns immediately; the opaque ID is not a guarantee of delivery.
+`cancel(id)` returns `true` before admission or `false, {code="not_pending"}`
+for unknown, foreign, stale or already admitted work. Each callback receives
+only its ID, runs at most once with a fresh context and has at most one second
+of VM time. The host may discard overdue or over-quota work. It cancels work
+on a session/branch/workspace change or shutdown; callbacks are not saved or
+replayed. CLI exits without waiting for pending deadlines. A timer does not
+replace `sleep_ms` or participate in provider recovery.
+
+Deferred callbacks cannot enqueue extension events, start an HTTP listener
+or browser authorization, transfer execution to a coroutine, or register
+callbacks. The frontend session-state and active-model bridges are unavailable
+from deferred workers. A TUI session resumed in another workspace has no timer
+scope until the frontend binds that workspace.
+
+#### Provider recovery proposal
+
+A Lua extension may propose to delay or forbid an **already eligible**
+`provider-auto-resume` Go retry. It needs `permissions.recovery-proposal: true`,
+an explicit `provides.hooks: [provider_recovery_proposal]` subscription, a
+function-body file declared as `provides.recovery-proposal: recovery.lua`, and
+an exact user grant for the installed path (the same shape as timers, using
+the `recovery-proposal` permission):
+
+```bash
+we permissions allow recovery-proposal --scope project --resource "$HOME/.we/ext/hello"
+```
+
+```yaml
+permissions: {recovery-proposal: true}
+provides:
+  hooks: [provider_recovery_proposal]
+  recovery-proposal: recovery.lua
+```
+
+`recovery.lua` contains only the body of a Lua `function(input)` (up to 2 KiB),
+for example:
+
+```lua
+if input.reason == "provider_unavailable" and input.attempt <= 2 then
+  return { kind = "delay", delay_ms = 60000 }
+end
+if input.attempt > 5 then return { kind = "deny" } end
+return nil
+```
+
+Only `input.reason` (`network`, `header_timeout`, `provider_unavailable`) and
+`input.attempt` (the next long retry number) are available. Return `nil` to
+abstain, `{kind="delay", delay_ms=N}` (integer 1…300000), or
+`{kind="deny"}`. The hook runs in a separate library-free Lua VM without
+`ctx`, files, network, events, timers or `we.*`; calls, loops, closures, globals,
+string concatenation and dynamic tables are rejected. Delays do not add up:
+the maximum delay from the traversal start is used. An error loading or
+compiling an active subscriber, a timeout or an invalid answer fails closed
+without exposing payload or provider errors. The grant and participant
+validity are checked before and after a call and again before the request is
+sent. The hook cannot resume a turn, replay tools or replace the Go path; with
+no subscriber the original Go retry remains. A broken ungranted extension does
+not affect it.
+
 #### Call context and storage
 
 Before a tool, command, flag, renderer, event, `tool_call_before` filter or
@@ -1056,6 +1140,24 @@ are available as `/name args` in the TUI and as `we run /name args` in the CLI.
 Invoking a command sends `invoke` with `name = "command:<name>"` and
 `arguments = {"args": [...]}`; command output is printed or emitted as JSONL
 in `--mode json`. Commands work without configuring a model.
+
+Lua commands with fixed actions can declare first-argument hints in `register()`:
+
+```lua
+commands = {{
+  name = "todo",
+  description = "Show or edit session todos",
+  subcommands = {{name = "clear", description = "Clear all session tasks"}},
+}}
+```
+
+`/todo cle<Tab>` fills in `clear` without running it; `/help todo` lists the
+same hints. No Lua is called while completing. The field is optional: omit it
+for free-form arguments. The host reads up to 32 entries, accepts names of
+1–64 ASCII letters, digits, underscores or hyphens (starting with a letter or
+digit), keeps the first case-insensitive duplicate, and drops malformed hints.
+Descriptions are optional, printable, and at most 160 characters. No manifest
+change is needed. The handler still validates all arguments on Enter.
 
 ### Providers and renderers (`provides`)
 

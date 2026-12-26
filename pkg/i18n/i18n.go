@@ -53,6 +53,11 @@ func Resolve(setting string) Lang {
 
 var catalogs = map[Lang]map[string]string{
 	EN: {
+		"provider_retry.cli":     "Provider unavailable; retrying in %s.",
+		"provider_retry.status":  "Provider unavailable; retry in %s",
+		"provider_retry.cancel":  "Esc: abort",
+		"provider_retry.restart": "Restart we to apply provider auto-resume changes.",
+
 		"link.copy":           "Copy link (Alt+L)",
 		"link.picker":         "Copy link: ↑/↓ Enter Esc ·",
 		"image.picker":        "Load photo: ↑/↓ Enter Esc ·",
@@ -83,6 +88,11 @@ var catalogs = map[Lang]map[string]string{
 		"lang.invalid":        "error: invalid language %q (auto|ru|en)",
 	},
 	RU: {
+		"provider_retry.cli":     "Провайдер недоступен; повтор через %s.",
+		"provider_retry.status":  "Провайдер недоступен; повтор через %s",
+		"provider_retry.cancel":  "Esc: отмена",
+		"provider_retry.restart": "Перезапустите we, чтобы применить настройки автоповтора провайдера.",
+
 		"link.copy":           "Копировать ссылку (Alt+L)",
 		"link.picker":         "Копировать ссылку: ↑/↓ Enter Esc ·",
 		"image.picker":        "Загрузить фото: ↑/↓ Enter Esc ·",

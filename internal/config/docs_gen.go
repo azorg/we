@@ -51,6 +51,7 @@ func generatedDocs() yconf.DocComments {
 				"Paths":                      {"Paths overrides we data directories using pi-compatible names."},
 				"PermissionMode":             {"PermissionMode is chat (default), ask (or directive read-all), accept-edits, or full-access (or directive all)."},
 				"Prompts":                    {"Prompts lists local prompt template files or directories."},
+				"ProviderAutoResume":         {"ProviderAutoResume sets the restart-only recovery policy for temporary provider failures."},
 				"Providers":                  {"Providers maps provider names to their API endpoints and models."},
 				"QuietStartup":               {"QuietStartup controls the TUI startup block: false shows banner, resource sections and help; header shows only the compact version header; true hides the startup block."},
 				"Redaction":                  {"Redaction controls reversible masking of sensitive data at the LLM boundary."},

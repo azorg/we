@@ -127,7 +127,7 @@ type Browser struct {
 	closed   bool
 	sess     Session
 	cmd      *exec.Cmd
-	procDone chan error
+	procDone chan struct{}
 	stderr   *tailBuffer
 	owned    bool
 	attached bool
@@ -151,7 +151,7 @@ func NewBrowser(cfg Config, driver Driver) *Browser
 ```
 
 <a name="Browser.Click"></a>
-### func (*Browser) [Click](<browser.go#L486-L512>)
+### func (*Browser) [Click](<browser.go#L490-L516>)
 
 Click selects and clicks an element by snapshot ref or CSS selector.
 
@@ -160,7 +160,7 @@ func (b *Browser) Click(ctx context.Context, ref, selector string, waitMS int) e
 ```
 
 <a name="Browser.Close"></a>
-### func (*Browser) [Close](<browser.go#L242-L283>)
+### func (*Browser) [Close](<browser.go#L246-L287>)
 
 Close ends the browser session, closes the transport and stops the browser
 process when it was launched by this controller.
@@ -170,7 +170,7 @@ func (b *Browser) Close() error
 ```
 
 <a name="Browser.CloseTab"></a>
-### func (*Browser) [CloseTab](<browser.go#L394-L425>)
+### func (*Browser) [CloseTab](<browser.go#L398-L429>)
 
 CloseTab closes the tab matching target and activates another tab.
 
@@ -189,7 +189,7 @@ func (b *Browser) Ensure(ctx context.Context) error
 ```
 
 <a name="Browser.Evaluate"></a>
-### func (*Browser) [Evaluate](<browser.go#L550-L571>)
+### func (*Browser) [Evaluate](<browser.go#L554-L575>)
 
 Evaluate executes a JavaScript expression in the active tab and returns its
 string value or compact JSON encoding.
@@ -199,7 +199,7 @@ func (b *Browser) Evaluate(ctx context.Context, expr string) (string, error)
 ```
 
 <a name="Browser.Navigate"></a>
-### func (*Browser) [Navigate](<browser.go#L428-L451>)
+### func (*Browser) [Navigate](<browser.go#L432-L455>)
 
 Navigate loads rawURL in the active tab and waits for the load event.
 
@@ -208,7 +208,7 @@ func (b *Browser) Navigate(ctx context.Context, rawURL string) (Page, error)
 ```
 
 <a name="Browser.NewTab"></a>
-### func (*Browser) [NewTab](<browser.go#L340-L371>)
+### func (*Browser) [NewTab](<browser.go#L344-L375>)
 
 NewTab opens a new tab, optionally navigates to rawURL and makes it active.
 
@@ -217,7 +217,7 @@ func (b *Browser) NewTab(ctx context.Context, rawURL string) (Tab, error)
 ```
 
 <a name="Browser.Screenshot"></a>
-### func (*Browser) [Screenshot](<browser.go#L575-L619>)
+### func (*Browser) [Screenshot](<browser.go#L579-L623>)
 
 Screenshot captures the active tab as PNG and returns the saved path. An
 empty path writes into ScreenshotDir.
@@ -227,7 +227,7 @@ func (b *Browser) Screenshot(ctx context.Context, path string) (string, int, err
 ```
 
 <a name="Browser.Snapshot"></a>
-### func (*Browser) [Snapshot](<browser.go#L455-L483>)
+### func (*Browser) [Snapshot](<browser.go#L459-L487>)
 
 Snapshot returns title, URL, visible text and interactive elements with
 short refs usable by Click and Type.
@@ -237,7 +237,7 @@ func (b *Browser) Snapshot(ctx context.Context) (Snapshot, error)
 ```
 
 <a name="Browser.Status"></a>
-### func (*Browser) [Status](<browser.go#L286-L306>)
+### func (*Browser) [Status](<browser.go#L290-L310>)
 
 Status ensures the browser is connected and returns connection and tab data.
 
@@ -246,7 +246,7 @@ func (b *Browser) Status(ctx context.Context) (Status, error)
 ```
 
 <a name="Browser.SwitchTab"></a>
-### func (*Browser) [SwitchTab](<browser.go#L375-L391>)
+### func (*Browser) [SwitchTab](<browser.go#L379-L395>)
 
 SwitchTab makes the tab matching target (id, unique prefix or 1-based
 index) active.
@@ -256,7 +256,7 @@ func (b *Browser) SwitchTab(ctx context.Context, target string) error
 ```
 
 <a name="Browser.Tabs"></a>
-### func (*Browser) [Tabs](<browser.go#L309-L316>)
+### func (*Browser) [Tabs](<browser.go#L313-L320>)
 
 Tabs returns the current top-level tabs.
 
@@ -265,7 +265,7 @@ func (b *Browser) Tabs(ctx context.Context) ([]Tab, error)
 ```
 
 <a name="Browser.Type"></a>
-### func (*Browser) [Type](<browser.go#L516-L546>)
+### func (*Browser) [Type](<browser.go#L520-L550>)
 
 Type focuses an element and enters text. clear replaces the current value;
 submit requests form submission or presses Enter on the focused element.
@@ -275,7 +275,7 @@ func (b *Browser) Type(ctx context.Context, ref, selector, text string, clear, s
 ```
 
 <a name="Browser.Wait"></a>
-### func (*Browser) [Wait](<browser.go#L622-L676>)
+### func (*Browser) [Wait](<browser.go#L626-L680>)
 
 Wait pauses for ms milliseconds or waits until selector matches.
 

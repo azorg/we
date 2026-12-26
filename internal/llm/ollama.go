@@ -146,15 +146,15 @@ func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, er
 	httpReq.Header.Set("User-Agent", ua)
 	resp, err := defaultHTTPClient(c.HTTPClient).Do(httpReq)
 	if err != nil {
-		return nil, fmt.Errorf("llm: request failed: %w", err)
+		return nil, beforeOutput(fmt.Errorf("llm: request failed: %w", err))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		return readHTTPError(resp)
+	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 	if err != nil {
-		return nil, fmt.Errorf("llm: read response: %w", err)
-	}
-	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-		return nil, newHTTPError(resp, raw)
+		return nil, afterOutput(fmt.Errorf("llm: read response: %w", err))
 	}
 	var out ollamaResponse
 	if err := json.Unmarshal(raw, &out); err != nil {
@@ -326,12 +326,11 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	httpReq.Header.Set("User-Agent", ua)
 	resp, err := doStreamRequest(ctx, defaultHTTPClient(c.HTTPClient), httpReq, c.ConnectTimeout, c.IdleTimeout)
 	if err != nil {
-		return nil, fmt.Errorf("llm: request failed: %w", err)
+		return nil, beforeOutput(fmt.Errorf("llm: request failed: %w", err))
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorResponseBody))
-		return nil, newHTTPError(resp, raw)
+		return readHTTPError(resp)
 	}
 	cr := &countingReader{r: resp.Body}
 	sc := bufio.NewScanner(cr)
@@ -339,7 +338,12 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	var text, thinking strings.Builder
 	var toolCalls []ollamaToolCall
 	var final ollamaResponse
+	var usage map[string]any
+	var sawChunk bool
 	gate := newTextualToolCallStreamGate(onDelta)
+	failure := func(err error, unclear bool) (*Response, error) {
+		return streamFailure(&Response{Usage: usage, WireBytes: cr.n}, err, unclear || sawChunk)
+	}
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" {
@@ -347,16 +351,24 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		}
 		var chunk ollamaResponse
 		if err := json.Unmarshal([]byte(line), &chunk); err != nil {
-			return nil, fmt.Errorf("llm: decode stream: %w", err)
+			return failure(fmt.Errorf("llm: decode stream: %w", err), true)
 		}
+		var frameErr error
 		if chunk.Error != "" {
-			return nil, &streamError{Message: chunk.Error}
+			frameErr = newStreamError(resp.Header, time.Now(), "", chunk.Error)
 		}
+		if chunk.PromptEvalCnt != 0 || chunk.EvalCount != 0 || chunk.Done {
+			usage = convertOllamaResponse(&chunk, model).Usage
+		}
+		if frameErr != nil {
+			return failure(frameErr, chunk.Message.Content != "" || chunk.Message.Thinking != "" || len(chunk.Message.ToolCalls) > 0)
+		}
+		sawChunk = true
 		if chunk.Message.Content != "" {
 			text.WriteString(chunk.Message.Content)
 			if werr := gate.Write(chunk.Message.Content); werr != nil {
 				return textualToolCallErrorResponse(&Response{
-					Type: "message", Role: "assistant", Model: model, WireBytes: cr.n,
+					Type: "message", Role: "assistant", Model: model, Usage: usage, WireBytes: cr.n,
 				}, werr)
 			}
 		}
@@ -372,7 +384,7 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		final = chunk
 	}
 	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("llm: read stream: %w", err)
+		return failure(fmt.Errorf("llm: read stream: %w", err), true)
 	}
 	final.Message.Content = text.String()
 	final.Message.Thinking = thinking.String()

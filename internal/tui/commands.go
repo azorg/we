@@ -448,8 +448,11 @@ func (s *session) handleExport(args []string) string {
 			path = filepath.Join(s.opts.WorkDir, path)
 		}
 		// #nosec G304 -- config/state path under the fixed agent config directory with O_NOFOLLOW
-		w, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, configFilePerm)
+		w, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL|O_NOFOLLOW, configFilePerm)
 		if err != nil {
+			if errors.Is(err, os.ErrExist) {
+				return "error: refusing to overwrite existing file: " + path
+			}
 			return "error: " + err.Error()
 		}
 		defer func() { _ = w.Close() }()

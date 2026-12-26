@@ -123,6 +123,11 @@ func BuildMenuTree() *menu.Tree {
 	addOption(BranchConfig, "strict-config", "Strict config", "treat unknown keys as errors", menu.ValueBool, false, true, false)
 	addOption(BranchConfig, "http-proxy", "HTTP proxy", "global HTTP/SOCKS5 proxy: http://user:password@host:port or socks5://user:password@host:port (anonymous omits credentials; default ports 3128/1080; empty inherits environment; not needed by default)", menu.ValueString, false, true, true)
 
+	addSection(BranchConfig, "provider-auto-resume", "Provider auto-resume", "retry the same request before output; restart required", false, true)
+	addOption("config:provider-auto-resume", "disable", "Disable", "disable long provider retries only", menu.ValueBool, false, true, false)
+	addOption("config:provider-auto-resume", "delay", "Initial delay", "duration with units (default 1m)", menu.ValueString, false, true, false)
+	addOption("config:provider-auto-resume", "max-delay", "Maximum local delay", "duration with units (default 5m)", menu.ValueString, false, true, false)
+
 	addSection(BranchConfig, "output", "Output", "transcript verbosity, collapse and timings", true, false)
 	addOption("config:output", "level", "Level", "verbosity: quiet, normal, verbose or debug", menu.ValueEnum, true, false, false)
 	addOption("config:output", "thinking", "Thinking", "reasoning visibility: inherit, hidden, head or full", menu.ValueEnum, true, false, false)

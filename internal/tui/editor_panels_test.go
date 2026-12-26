@@ -54,6 +54,41 @@ func TestFullscreenEditorPanelsAnchor(t *testing.T) {
 	}
 }
 
+func TestFullscreenCompletionGap(t *testing.T) {
+	out, err := os.CreateTemp(t.TempDir(), "frame-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = out.Close() })
+	s := &session{cfg: config.Default(), scrollbarMode: "always"}
+	for range 30 {
+		s.say("Transcript output")
+	}
+	render := func(input string, rows int) {
+		s.editBuffer = []rune(input)
+		s.cursor = len(s.editBuffer)
+		s.renderRawAt(out, s.editBuffer, 80, rows)
+	}
+	render("draft", 24)
+	anchor, visible := s.editorRow, s.renderedVisible
+	render("/thinking ", 24)
+	row := slices.IndexFunc(s.lastFrame, func(line string) bool { return strings.Contains(line, "→ off") })
+	if row != s.renderedVisible+1 || row < 2 || strings.TrimSpace(s.lastFrame[row-1]) != "" || !strings.Contains(s.lastFrame[row-2], "Transcript output") {
+		t.Fatalf("want transcript and a blank row before options: %q", s.lastFrame)
+	}
+	if s.editorRow != anchor {
+		t.Fatalf("editor row = %d, want %d", s.editorRow, anchor)
+	}
+	render("draft", 24)
+	if s.renderedVisible != visible {
+		t.Fatalf("closed menu did not restore transcript height: got %d, want %d", s.renderedVisible, visible)
+	}
+	render("/thinking ", 6)
+	if !slices.ContainsFunc(s.lastFrame, func(line string) bool { return strings.Contains(line, "→ off") }) {
+		t.Fatalf("separator displaced the only option row in a small terminal: %q", s.lastFrame)
+	}
+}
+
 // TestWidgetNewlineSplitsRows checks extension widget newlines become rows.
 func TestWidgetNewlineSplitsRows(t *testing.T) {
 	out, err := os.CreateTemp(t.TempDir(), "frame-*")

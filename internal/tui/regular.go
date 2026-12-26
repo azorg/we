@@ -203,7 +203,9 @@ func (s *session) renderRegularRawAt(out *os.File, inputRunes []rune, cur, cols,
 	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
 	var footerLines []string
-	if fullLayout {
+	if s.observationSubagent() != nil {
+		footerLines = s.observationFooterLines(cols, rows)
+	} else if fullLayout {
 		footerLines = s.fullFooterLines(cols)
 	} else {
 		footerLines = s.compactFooterLines(cols, rows)
@@ -222,16 +224,24 @@ func (s *session) renderRegularRawAt(out *os.File, inputRunes []rune, cur, cols,
 	pending := s.pendingZoneLines()
 	pending = pending[:min(len(pending), available)]
 	available -= len(pending)
-	if panelLines == nil {
+	isCompletion := panelLines == nil
+	if isCompletion {
 		panelLines = s.completionDisplayLines(compItems, cols)
-		panelLines = panelLines[:min(len(panelLines), available)]
+	}
+	panelGap := len(panelLines) > 0 && available >= 2
+	if panelGap {
+		available--
+	}
+	panelLines = panelLines[:min(len(panelLines), available)]
+	if isCompletion {
 		for i, line := range panelLines {
 			panelLines[i] = s.paintCompletionLine(line)
 		}
-	} else {
-		panelLines = panelLines[:min(len(panelLines), available)]
 	}
 	above := append(pending, editorWidgetLines(uiSnap, available-len(panelLines))...)
+	if panelGap {
+		above = append(above, "")
+	}
 	above = append(above, panelLines...)
 	for i, line := range above {
 		if markdown.VisibleWidth(line) > cols {
@@ -261,7 +271,10 @@ func (s *session) renderRegularRawAt(out *os.File, inputRunes []rune, cur, cols,
 	}
 	var b strings.Builder
 	b.WriteString("\x1b[?2026h")
-	if s.regularStarted {
+	if s.regularClearPending {
+		b.WriteString("\x1b[2J\x1b[H")
+		s.regularClearPending = false
+	} else if s.regularStarted {
 		if s.regularEditorIndex > 0 {
 			fmt.Fprintf(&b, "\x1b[%dA", s.regularEditorIndex)
 		}

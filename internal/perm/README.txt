@@ -185,6 +185,10 @@ func (s *Service) Decide(tool, resource string) (Effect, Rule, bool)
     ask, and ask wins over allow. A rule with scope Once is never persisted.
     The last matching allow/ask/deny rule is reported for display.
 
+func (s *Service) DecideExplicit(tool, resource string) (Effect, Rule, bool)
+    DecideExplicit applies the same deny and ask rules as Decide, but requires
+    an exact allow with a stored rule identity. Wildcards cannot grant access.
+
 func (s *Service) Grant(scope Scope, tool, resource string, effect Effect) (Rule, error)
     Grant adds a rule for tool/resource/effect in scope.
 

@@ -49,7 +49,28 @@ tags: [configuration, settings, zero-config, config.yaml, wizard]
 
 - `ui` (language, theme, footer, local settings), `output`, `markdown`,
   `redaction`, `permission-mode`, `http-proxy`, `limits`, `sessions`,
-  `extensions`, `paths`, `images`, `retry`, `timeout`.
+  `extensions`, `paths`, `images`, `retry`, `provider-auto-resume`, `timeout`.
 - Full list of paths with descriptions: topic `reference-config`.
 - Secrets are not stored openly in state files: keys live in `auth.yaml`
   (mode 0600) or provider environment variables.
+
+## Provider auto-resume
+
+After short retries, provider auto-resume retries only the current prepared request
+when the provider is temporarily unavailable and no output (including hidden thinking,
+tool fragments or usage) was received. It does not rerun tools, continue an interrupted
+stream or recover a stopped process. A provider may charge for more than one attempt.
+Local waits default to 1, 2, 4, then 5 minutes; a later server retry time takes priority.
+CLI and RPC without another deadline admit retries for up to 15 minutes from the
+first eligible failure in a turn. Already admitted requests keep their normal timeouts.
+TUI waits can be cancelled with Esc (return to the main tab first if observing a child),
+CLI with Ctrl+C, and RPC with `abort`. Text status goes to stderr; JSONL/RPC use
+`retry` with `phase: provider_auto_resume`.
+
+In the user configuration only, `provider-auto-resume.delay` and `provider-auto-resume.max-delay`
+accept durations with units (1s to 24h, initial delay no greater than the maximum).
+Omission, numeric `0`, and strings `"0"` and `"0s"` select the respective 1m/5m defaults.
+To opt out, run `we config config:provider-auto-resume.disable true` or
+`/config provider-auto-resume.disable true`, then restart `we`; `reload` is not enough.
+`retry.enabled: false` disables both short and long retries. The independent
+`auto-continue-at-usage-limit` option remains off unless enabled explicitly.

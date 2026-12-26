@@ -16,7 +16,7 @@ runtime sources so documentation and skills can be checked for drift.
 - [func LuaSymbols](#LuaSymbols)
 
 <a name="Events"></a>
-## func [Events](<extract.go#L94-L108>)
+## func [Events](<extract.go#L94-L109>)
 
 Events returns sorted extension event and hook names extracted from core and
 extension sources under root.

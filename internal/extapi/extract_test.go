@@ -50,6 +50,9 @@ func TestLuaSymbolsCurrent(t *testing.T) {
 		"we.exec.run",
 		"we.logger.warn",
 		"we.session.state.get",
+		"we.session.timer",
+		"we.session.timer.after",
+		"we.session.timer.cancel",
 		"we.settings.get",
 		"we.storage.get",
 		"we.time.sleep_ms",
@@ -136,17 +139,20 @@ func collect() { collect("session_before_compact") }
 		"pkg/ext/const.go": `package ext
 const ToolFilterHook = "tool_call_before"
 `,
+		"pkg/ext/lua_recovery.go": `package ext
+const LuaRecoveryHook = "provider_recovery_proposal"
+`,
 	})
 	events, err := Events(root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"agent_settled", "session_start", "custom_event", "session_before_compact", "tool_call_before"} {
+	for _, want := range []string{"agent_settled", "session_start", "custom_event", "session_before_compact", "tool_call_before", "provider_recovery_proposal"} {
 		if !hasSymbol(events, want) {
 			t.Errorf("missing event %q in %v", want, events)
 		}
 	}
-	if strings.Join(events, ",") != "agent_settled,custom_event,session_before_compact,session_start,tool_call_before" {
+	if strings.Join(events, ",") != "agent_settled,custom_event,provider_recovery_proposal,session_before_compact,session_start,tool_call_before" {
 		t.Errorf("events = %v", events)
 	}
 }

@@ -16,9 +16,12 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	lua "github.com/yuin/gopher-lua"
 )
 
 const httpProbeScript = `
@@ -266,6 +269,107 @@ func TestValidateListenPermission(t *testing.T) {
 		if ds := Validate(m); len(ds) == 0 {
 			t.Errorf("listen %#v accepted", value)
 		}
+	}
+}
+
+type gatedLuaHTTPBody struct {
+	started chan struct{}
+	resume  chan struct{}
+}
+
+func (b gatedLuaHTTPBody) Read([]byte) (int, error) {
+	close(b.started)
+	<-b.resume
+	return 0, io.EOF
+}
+
+func (b gatedLuaHTTPBody) Close() error { return nil }
+
+func TestLuaHTTPCallbacksRejectStaleVM(t *testing.T) {
+	for _, action := range []string{"reload", "unload", "stop"} {
+		t.Run(action, func(t *testing.T) {
+			dir, m := makeLuaExt(t, `
+local timer = we.session.timer
+local server
+local function handler()
+  assert(timer.after(60000, function() end))
+  return {status=200, body="ran"}
+end
+function invoke(name)
+  if name == "start" then
+    server = we.http.serve({routes={["POST /http"]=handler}, ws={["/ws"]=handler}})
+    return true
+  elseif name == "stop" then
+    return server:stop()
+  end
+  return handler().body
+end`)
+			m.Permissions["listen"] = true
+			m.Permissions[luaTimerPermission] = true
+			h := timerTestHost()
+			defer h.Close()
+			h.SetScope("session", "branch", dir, true)
+			h.SetGrant(m.Name, true)
+			r := startTimerTest(t, h, dir, m, LuaOptions{})
+			defer r.Close()
+			if raw, err := r.Invoke(t.Context(), "start", nil); err != nil || string(raw) != "true" {
+				t.Fatalf("server start: %s %v", raw, err)
+			}
+			var old *luaHTTPServer
+			for s := range r.httpServers {
+				old = s
+			}
+			if old == nil {
+				t.Fatal("missing server")
+			}
+			// Hold a matched HTTP request in body IO and a captured WS event at
+			// the dispatch boundary, then release both only after cutover.
+			body := gatedLuaHTTPBody{make(chan struct{}), make(chan struct{})}
+			req := httptest.NewRequest(http.MethodPost, "/http", body)
+			resp := httptest.NewRecorder()
+			httpDone := make(chan struct{})
+			go func() {
+				defer close(httpDone)
+				old.ServeHTTP(resp, req)
+			}()
+			wsReady := make(chan struct{})
+			wsDone := make(chan error, 1)
+			go func() {
+				handler := old.wsRoutes["/ws"]
+				close(wsReady)
+				<-body.resume
+				var connTable *lua.LTable
+				wsDone <- old.wsCallEvent("message", handler, &luaWSSession{}, &connTable, nil)
+			}()
+			<-body.started
+			<-wsReady
+			var cutoverErr error
+			switch action {
+			case "reload":
+				cutoverErr = r.Reload(t.Context())
+			case "unload":
+				r.Close()
+			case "stop":
+				_, cutoverErr = r.Invoke(t.Context(), "stop", nil)
+			}
+			close(body.resume)
+			<-httpDone
+			wsErr := <-wsDone
+			if cutoverErr != nil {
+				t.Fatal(cutoverErr)
+			}
+			if live, ready := timerCounts(h.scheduler); live != 0 || ready != 0 || resp.Code != http.StatusServiceUnavailable || wsErr == nil {
+				t.Fatalf("stale dispatch: jobs=%d ready=%d HTTP=%d WS=%v", live, ready, resp.Code, wsErr)
+			}
+			if len(r.httpServers) != 0 || len(old.wsConns) != 0 {
+				t.Fatal("stopped server or WebSocket retained")
+			}
+			if action == "reload" {
+				if out, err := r.Invoke(t.Context(), "fresh", nil); err != nil || string(out) != `"ran"` {
+					t.Fatalf("fresh VM lost timer authority: %s %v", out, err)
+				}
+			}
+		})
 	}
 }
 

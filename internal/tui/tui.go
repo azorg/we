@@ -49,6 +49,7 @@ type session struct {
 	turnStart             time.Time
 	regularElementIdx     int
 	regularStarted        bool
+	regularClearPending   bool
 	regularBottomRows     int
 	regularEditorIndex    int
 	thinkingRevealed      bool
@@ -152,6 +153,7 @@ type session struct {
 	retryAttempt          int
 	retryTotal            int
 	retryDelay            time.Duration
+	providerRetryAt       time.Time
 	approvalCh            chan approvalCall
 	redactionCh           chan redactionCall
 	pendingRedaction      *redactionCall
@@ -1377,9 +1379,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.streamCommitted = false
 	s.turnSteps = 0
 	s.turnStart = time.Now()
-	s.retryAttempt = 0
-	s.retryTotal = 0
-	s.retryDelay = 0
+	s.clearRetryStatus()
 	onEvent := func(ev core.Event) {
 		// Fast path: never drop an event while the channel has room.
 		select {
@@ -1416,6 +1416,7 @@ func (s *session) approxTokens(bytes int) int {
 }
 
 func (s *session) clearRetryStatus() {
+	s.providerRetryAt = time.Time{}
 	s.retryAttempt = 0
 	s.retryTotal = 0
 	s.retryDelay = 0
@@ -1435,9 +1436,14 @@ func (s *session) handleStreamEvent(ev core.Event) {
 	}
 	switch ev.Type {
 	case core.EventRetry:
+		if ev.RetryPhase == core.ProviderResumePhase {
+			s.providerRetryAt = time.Now().Add(time.Duration(ev.DelayMs) * time.Millisecond)
+		}
 		s.retryAttempt = ev.RetryAttempt
 		s.retryTotal = ev.RetryTotal
 		s.retryDelay = time.Duration(ev.DelayMs) * time.Millisecond
+	case core.EventRetryReady:
+		s.clearRetryStatus()
 	case core.EventStepCheckpoint:
 		s.clearRetryStatus()
 		s.flushToolEntries()
@@ -2611,6 +2617,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	editorBlock := len(promptBlock)
 	var widgetLines, panelLines []string
+	panelGap := 0
 	if !editorHidden {
 		editorBlock = 2 + editorHeight
 		panelLines = menuLines
@@ -2620,10 +2627,14 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		available := max(0, rows-editorBlock-footerHeight-tabHeight-1)
 		pendingLines = pendingLines[:min(len(pendingLines), available)]
 		available -= len(pendingLines)
+		if len(panelLines) > 0 && available >= 2 {
+			panelGap = 1
+			available--
+		}
 		panelLines = panelLines[:min(len(panelLines), available)]
 		widgetLines = editorWidgetLines(uiSnap, available-len(panelLines))
 	}
-	visible := rows - (editorBlock + len(panelLines) + footerHeight + len(widgetLines) + len(pendingLines) + tabHeight)
+	visible := rows - (editorBlock + len(panelLines) + panelGap + footerHeight + len(widgetLines) + len(pendingLines) + tabHeight)
 	if visible < 1 {
 		visible = 1
 	}
@@ -2894,6 +2905,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.collectVisibleLinks(outRows, lineViews, visible, uiSnap.overlays)
 	outRows = append(outRows, pendingLines...)
 	outRows = append(outRows, widgetLines...)
+	if panelGap > 0 {
+		outRows = append(outRows, "")
+	}
 	for _, line := range panelLines {
 		if menuLines == nil {
 			line = s.paintCompletionLine(line)

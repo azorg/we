@@ -92,7 +92,7 @@ CLI-команда `codewhale init`, создающая `AGENTS.md` в теку�
 1. Реализовать `we init` (`internal/cmd`) — отв. AI-ассистент — план 0119.
 2. Реализовать `/init` (`internal/tui`) — отв. AI-ассистент — план 0119.
 3. Перечитывание контекста после создания — отв. AI-ассистент — план 0119.
-4. SPEC-дельта (`REQ-CLI-009`, `REQ-TUI-048`, `AC-CLI-05`, `AC-TUI-09`,
+4. SPEC-дельта (`REQ-CLI-009`, `REQ-TUI-049`, `AC-CLI-05`, `AC-TUI-10`,
    `SPEC-V`, `SPEC-W`), документация RU/EN, man, handbook — отв.
    AI-ассистент — план 0119.
 5. Приёмка Автором — до merging в `main`.
@@ -105,8 +105,8 @@ CLI-команда `codewhale init`, создающая `AGENTS.md` в теку�
   TUI вызывает её сам); поведение системного промпта не меняется;
 - защита `REQ-SEC-030` сохраняется; создание инструкций — легальный
   путь, документируемый в руководстве;
-- нормативные требования: `REQ-CLI-009`, `REQ-TUI-048`, `AC-CLI-05`,
-  `AC-TUI-09`; проверка — unit `internal/cmd`/`internal/tui`,
+- нормативные требования: `REQ-CLI-009`, `REQ-TUI-049`, `AC-CLI-05`,
+  `AC-TUI-10`; проверка — unit `internal/cmd`/`internal/tui`,
   `make commands-check`, `make check`.
 
 ## 5. Проверка

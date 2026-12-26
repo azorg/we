@@ -42,6 +42,18 @@ type LuaOptions struct {
 	// UI receives optional TUI/CLI UI API calls from the extension.
 	UI UI
 
+	// TimerHost is the explicit authority for deferred session callbacks.
+	// Nil disables timers even when the manifest opts in.
+	TimerHost *LuaTimerHost
+
+	// TimerGrant returns the current explicit grant identity for the captured
+	// workspace, or empty on denial. It must be safe for concurrent calls.
+	TimerGrant func(workspace string) string
+
+	// TimerFrontendOwned blocks direct calls into unsynchronized UI-thread state
+	// from the deferred worker. It does not affect ordinary Lua invocations.
+	TimerFrontendOwned bool
+
 	// Capabilities provides host callbacks for config/net/model/agent/
 	// session/storage/events capability APIs. Missing callbacks fail closed
 	// with a structured "unavailable" error.
@@ -161,7 +173,7 @@ type LuaRuntime struct {
 	dir         string
 	opts        LuaOptions
 	man         Manifest
-	mu          sync.Mutex
+	mu          luaVMLock
 	L           *lua.LState
 	ctxTable    *lua.LTable
 	logs        []string
@@ -171,6 +183,15 @@ type LuaRuntime struct {
 	wsClients   map[*luaWSSession]struct{}
 	requestID   string
 	route       string
+
+	timerDeclared   bool
+	timerCall       luaTimerCall
+	timerOwner      luaTimerOwner
+	timerGeneration uint64
+	timerEnabled    bool
+	timerClosed     bool
+	timerRestricted bool
+	timerWorkDir    string
 
 	// Registrations collected through global register* helpers and storage
 	// keeps per-runtime values when no host storage callbacks are configured.
@@ -210,6 +231,8 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 	defer cancel()
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.bindTimerCall()
+	defer r.clearTimerCall()
 	if r.L == nil || ctx.Err() != nil {
 		return ""
 	}
@@ -225,7 +248,8 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 	// The host prompts only after all VMs have released their locks.
 	ui := r.opts.UI
 	r.opts.UI = nil
-	defer func() { r.opts.UI = ui }()
+	r.timerRestricted = true
+	defer func() { r.opts.UI = ui; r.timerRestricted = false }()
 	v, err := r.callFunction(ctx, fn, []lua.LValue{call}, 1)
 	result, ok := v.(*lua.LTable)
 	if err != nil || !ok || ctx.Err() != nil {
@@ -279,6 +303,8 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.bindTimerCall()
+	defer r.clearTimerCall()
 	invalid := errors.New("lua: request_append failed")
 	if r.L == nil || ctx.Err() != nil {
 		return "", invalid
@@ -290,7 +316,8 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
 	r.updateCallContext()
 	ui := r.opts.UI
 	r.opts.UI = nil
-	defer func() { r.opts.UI = ui }()
+	r.timerRestricted = true
+	defer func() { r.opts.UI = ui; r.timerRestricted = false }()
 	v, err := r.callFunction(ctx, fn, []lua.LValue{lua.LString(stage), goToLua(r.L, data, 0)}, 1)
 	if err != nil || ctx.Err() != nil {
 		return "", invalid
@@ -408,13 +435,30 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 		httpServers: map[*luaHTTPServer]struct{}{},
 		wsClients:   map[*luaWSSession]struct{}{},
 	}
-	if err := r.init(context.Background()); err != nil {
+	r.timerDeclared, _ = m.Permissions[luaTimerPermission].(bool)
+	if opts.TimerHost != nil && r.timerDeclared {
+		r.timerOwner = luaTimerOwner{opts.TimerHost, m.Name}
+		r.mu.timers = opts.TimerHost.timers()
+	}
+	r.mu.Lock()
+	err = r.init(context.Background())
+	if err == nil {
+		r.resumeTimers(0)
+	}
+	r.mu.Unlock()
+	if err != nil {
 		return nil, err
 	}
 	return r, nil
 }
 
 func (r *LuaRuntime) init(ctx context.Context) error {
+	defer func() {
+		if r.L == nil {
+			r.closeHTTPServers(false)
+			r.closeWSClientsNow()
+		}
+	}()
 	L := lua.NewState(lua.Options{SkipOpenLibs: true, CallStackSize: luaCallStackSize, RegistrySize: luaRegistrySize, RegistryMaxSize: luaRegistryMaxSize, RegistryGrowStep: luaRegistryGrowStep})
 	// Open only safe standard libraries; no os/io/debug/package.
 	for _, lib := range []struct {
@@ -456,10 +500,12 @@ func (r *LuaRuntime) init(ctx context.Context) error {
 	data, err := os.ReadFile(filepath.Join(r.dir, filepath.FromSlash(r.man.Entry)))
 	if err != nil {
 		L.Close()
+		r.L = nil
 		return fmt.Errorf("ext: read lua entry: %w", err)
 	}
 	if err := r.runProtected(ctx, string(data), "init"); err != nil {
 		L.Close()
+		r.L = nil
 		return err
 	}
 	if _, enabled := r.man.Permissions["request-append"]; enabled {
@@ -1007,6 +1053,7 @@ func (r *LuaRuntime) installAPI() {
 		return 1
 	}))
 	sessionTable.RawSetString("state", sessionState)
+	r.installSessionTimers(sessionTable)
 
 	// Storage capability API: per-extension key/value store.
 	storageGet := func(key string) (any, bool, error) {
@@ -1180,6 +1227,7 @@ func (r *LuaRuntime) installAPI() {
 			L.Push(out)
 			return 1
 		}))
+		r.fenceTimerFunctions(ns, false, false)
 		L.Push(ns)
 		return 1
 	}))
@@ -1651,6 +1699,54 @@ func (r *LuaRuntime) installAPI() {
 	L.SetGlobal("print", L.NewFunction(logFn))
 	L.SetGlobal("we", weTable)
 	L.SetGlobal("ctx", ctxTable)
+
+	// The UI-thread model/state bridge is shared with raw and line mode, neither
+	// of which can safely service a reentrant synchronous call from the worker.
+	r.fenceTimerFunctions(weTable, false, false)
+	weTable.ForEach(func(key, v lua.LValue) {
+		table, ok := v.(*lua.LTable)
+		if !ok {
+			return
+		}
+		switch key.String() {
+		case "session":
+			r.fenceTimerFunctions(table, false, false)
+			r.fenceTimerFunctions(sessionState, false, true)
+		case "model":
+			table.ForEach(func(key, value lua.LValue) {
+				if fn, ok := value.(*lua.LFunction); ok && fn.IsG {
+					r.fenceTimerFunction(fn, key.String() == "current" || key.String() == "select")
+				}
+			})
+		case "events", "http":
+			// These can enqueue work which would run beyond the timer's fence.
+			r.fenceDeferredTimerFunctions(table)
+		default:
+			r.fenceTimerFunctions(table, true, false)
+		}
+	})
+	r.fenceDeferredTimerFunction(oauthTable.RawGetString("authorize_start"))
+	// Existing coroutines retain the context of their creator, not the timer's
+	// deadline. Resume and wrap are unavailable in a timer invocation.
+	if co, ok := L.GetGlobal("coroutine").(*lua.LTable); ok {
+		r.fenceDeferredTimerFunction(co.RawGetString("resume"))
+		wrap, ok := co.RawGetString("wrap").(*lua.LFunction)
+		if ok && r.mu.timers != nil {
+			create := wrap.GFunction
+			wrap.GFunction = func(L *lua.LState) int {
+				if r.isTimerCall() {
+					L.RaiseError("coroutine wrap unavailable in timer callback")
+					return 0
+				}
+				n := create(L)
+				r.fenceDeferredTimerFunction(L.Get(-1))
+				return n
+			}
+		}
+	}
+	for _, name := range []string{"on", "registerTool", "registerCommand", "registerShortcut", "registerFlag", "registerProvider", "registerRenderer", "registerMessageRenderer", "registerEntryRenderer", "registerToolRenderer"} {
+		r.fenceDeferredTimerFunction(L.GetGlobal(name))
+	}
 }
 
 func validSessionStateKey(key string) bool {
@@ -1696,6 +1792,10 @@ func (r *LuaRuntime) updateCallContext() {
 			workdir = s
 		}
 	}
+	r.setCallContext(sessionID, workdir)
+}
+
+func (r *LuaRuntime) setCallContext(sessionID, workdir string) {
 	r.ctxTable.RawSetString("session_id", lua.LString(sessionID))
 	r.ctxTable.RawSetString("workdir", lua.LString(workdir))
 	r.ctxTable.RawSetString("request_id", lua.LString(r.requestID))
@@ -1894,6 +1994,9 @@ func permissionAllowsName(perms map[string]any, kind, name string) bool {
 }
 
 func (r *LuaRuntime) workDir() string {
+	if r.timerWorkDir != "" {
+		return r.timerWorkDir
+	}
 	if strings.TrimSpace(r.opts.WorkDir) != "" {
 		return r.opts.WorkDir
 	}
@@ -2171,6 +2274,8 @@ func (r *LuaRuntime) callFunction(ctx context.Context, fn lua.LValue, args []lua
 func (r *LuaRuntime) Register(ctx context.Context) (Registration, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.bindTimerCall()
+	defer r.clearTimerCall()
 	if r.L == nil {
 		return Registration{}, errors.New("lua: runtime closed")
 	}
@@ -2217,6 +2322,8 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.bindTimerCall()
+	defer r.clearTimerCall()
 	if r.L == nil {
 		return nil, errors.New("lua: runtime closed")
 	}
@@ -2277,6 +2384,8 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error 
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.bindTimerCall()
+	defer r.clearTimerCall()
 	if r.L == nil {
 		return errors.New("lua: runtime closed")
 	}
@@ -2297,15 +2406,27 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error 
 
 // Reload re-initializes the Lua state and re-runs the entry script.
 func (r *LuaRuntime) Reload(ctx context.Context) error {
+	generation := r.suspendTimers(false)
 	r.closeHTTPServers(false)
 	r.closeWSClientsNow()
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if !r.currentTimerReload(generation) {
+		return errors.New("lua: reload superseded")
+	}
+	// Drain resources registered after the pre-lock snapshot, before replacing
+	// their owning VM. The second sweep must not wait for Lua callbacks.
+	r.closeHTTPServers(false)
+	r.closeWSClientsNow()
 	if r.L != nil {
 		r.L.Close()
 		r.L = nil
 	}
-	return r.init(ctx)
+	if err := r.init(ctx); err != nil {
+		return err
+	}
+	r.resumeTimers(generation)
+	return nil
 }
 
 // Logs returns retained extension log lines.
@@ -2317,6 +2438,7 @@ func (r *LuaRuntime) Logs() []string {
 
 // Shutdown calls shutdown() if present and closes the Lua state.
 func (r *LuaRuntime) Shutdown(ctx context.Context) error {
+	r.suspendTimers(true)
 	r.closeHTTPServers(true)
 	r.closeWSClientsNow()
 	r.mu.Lock()
@@ -2328,6 +2450,8 @@ func (r *LuaRuntime) Shutdown(ctx context.Context) error {
 	if r.L.GetGlobal("shutdown") != lua.LNil {
 		_, callErr = r.callGlobal(ctx, "shutdown", nil, 0)
 	}
+	r.closeHTTPServers(false)
+	r.closeWSClientsNow()
 	r.L.Close()
 	r.L = nil
 	return callErr
@@ -2335,10 +2459,13 @@ func (r *LuaRuntime) Shutdown(ctx context.Context) error {
 
 // Close closes the runtime without invoking shutdown().
 func (r *LuaRuntime) Close() {
+	r.suspendTimers(true)
 	r.closeHTTPServers(false)
 	r.closeWSClientsNow()
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.closeHTTPServers(false)
+	r.closeWSClientsNow()
 	for _, h := range r.dbHandles {
 		_ = h.Close()
 	}

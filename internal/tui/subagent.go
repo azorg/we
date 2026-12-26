@@ -35,20 +35,21 @@ type subagentViewLine struct {
 
 // subagentState holds the live observation state of one subagent run.
 type subagentState struct {
-	info           core.SubagentInfo
-	usage          core.Usage
-	liveUsage      core.Usage
-	liveContext    int
-	lines          []string
-	toolEntries    []toolEntry
-	streamText     string
-	streamThinking string
-	lastTool       string
-	startedAt      time.Time
-	finishedAt     time.Time
-	tps            tokenRateTracker
-	closed         bool
-	closedSeq      uint64
+	info            core.SubagentInfo
+	usage           core.Usage
+	liveUsage       core.Usage
+	liveContext     int
+	lines           []string
+	toolEntries     []toolEntry
+	streamText      string
+	streamThinking  string
+	lastTool        string
+	startedAt       time.Time
+	finishedAt      time.Time
+	providerRetryAt time.Time
+	tps             tokenRateTracker
+	closed          bool
+	closedSeq       uint64
 }
 
 // tabHitZone is one clickable tab item on the subagent tab bar.
@@ -336,7 +337,14 @@ func (s *session) handleSubagentEvent(ev core.Event) {
 			st.info.Status = "running"
 		}
 		st.appendLines(fmt.Sprintf("[subagent] %s %s", id, st.info.Status))
+	case core.EventRetry:
+		if ev.RetryPhase == core.ProviderResumePhase {
+			st.providerRetryAt = now.Add(time.Duration(ev.DelayMs) * time.Millisecond)
+		}
+	case core.EventRetryReady:
+		st.providerRetryAt = time.Time{}
 	case core.EventSubagentEnd:
+		st.providerRetryAt = time.Time{}
 		s.flushSubagentStreams(st, ev.Delta)
 		if ev.Subagent != nil {
 			prevPrompt := st.info.Prompt
@@ -388,6 +396,7 @@ func (s *session) handleSubagentEvent(ev core.Event) {
 			st.toolEntries = append(st.toolEntries, e)
 		}
 	case core.EventTurnEnd:
+		st.providerRetryAt = time.Time{}
 		s.flushSubagentStreams(st, ev.Delta)
 		if st.info.Status == "" || st.info.Status == "running" {
 			st.info.Step++
@@ -923,6 +932,13 @@ func (s *session) observationFooterLines(cols, rows int) []string {
 	st := s.observationSubagent()
 	if st == nil {
 		return nil
+	}
+	if !st.providerRetryAt.IsZero() {
+		wait := s.renderFooterLine([]footerSegment{{s.providerRetryStatus(st.providerRetryAt, false) + " [Esc: back]", s.theme.Accent}})
+		if cols < fullTerminalCols || rows < fullTerminalRows {
+			return []string{truncateWithEllipsis(wait, cols)}
+		}
+		return []string{s.fullObservationFooterLine1(st, cols), truncateWithEllipsis(wait, cols)}
 	}
 	if cols < fullTerminalCols || rows < fullTerminalRows {
 		return []string{s.compactObservationFooterLine(st, cols)}

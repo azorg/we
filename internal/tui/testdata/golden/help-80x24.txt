@@ -4,7 +4,7 @@
    Privacy: /preview-request
    Web: /web
    Sessions: /new /session /name /resume /fork /clone /export /import
-   Context: /compact /tree /reload /copy /changelog
+   Context: /compact /tree /reload /copy /clr /changelog
    General: /handbook /help /debug /search /cd /ls /pwd /quit /exit
 
  Custom commands: none discovered (check ~/.we/skills, ~/.we/prompts, .we/)

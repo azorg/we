@@ -12,7 +12,8 @@ import (
 )
 
 var configTopKeys = map[string]bool{
-	"default-model": true, "default-ref": true, "last-model": true,
+	providerResumeKey: true,
+	"default-model":   true, "default-ref": true, "last-model": true,
 	"defaultModel": true, "defaultRef": true, "lastModel": true,
 	"providers": true, "http-proxy": true, "httpProxy": true, "theme": true, "tui-mode": true, "tuiMode": true,
 	"quiet-startup": true, "quietStartup": true, "enable-skill-commands": true, "enableSkillCommands": true,
@@ -40,6 +41,7 @@ var configTopKeys = map[string]bool{
 }
 
 var configChildKeys = map[string]map[string]bool{
+	providerResumeKey:   {"disable": true, "delay": true, "max-delay": true},
 	"redaction":         {"policy": true, "entities": true, "allowlist": true, "tags": true, "markers": true, "style": true, "libraries": true, "dictionaries": true, "surrogate-guard": true},
 	"redaction.markers": {"enabled": true, "prefix": true, "as-is-prefix": true, "close": true, "escape": true},
 	"compaction": {"enabled": true, "reserve-tokens": true, "keep-recent-tokens": true, "branch-summary": true,

@@ -452,6 +452,17 @@ func TestConfigCoverageTUIProjectFiles(t *testing.T) {
 				if rule.Telemetry {
 					probe = "false"
 				}
+				if !unsetVals[concrete] {
+					t.Errorf("%s unset completion missing concrete leaf %q (schema %s)", head, concrete, leaf.Path)
+				}
+				if strings.HasPrefix(leaf.Path, "config:provider-auto-resume.") {
+					for _, command := range []string{prefix + " " + concrete + " " + probe, prefix + " unset " + concrete} {
+						if out := s.handleCommand(command); !strings.Contains(out, "user-only") {
+							t.Errorf("%s: want user-only error, got %q", command, out)
+						}
+					}
+					continue
+				}
 				setOut := s.handleCommand(prefix + " " + concrete + " " + probe)
 				if rule.SetAllowed() && strings.Contains(setOut, "error:") {
 					t.Errorf("%s write %s = %q: %q", head, leaf.Path, probe, setOut)
@@ -465,9 +476,6 @@ func TestConfigCoverageTUIProjectFiles(t *testing.T) {
 				}
 				if !rule.UnsetAllowed() && !strings.Contains(unsetOut, "error:") {
 					t.Errorf("%s unset %s unexpectedly succeeded (whitelisted, W-REQ-14)", head, leaf.Path)
-				}
-				if !unsetVals[concrete] {
-					t.Errorf("%s unset completion missing concrete leaf %q (schema %s)", head, concrete, leaf.Path)
 				}
 			}
 			if checked == 0 {

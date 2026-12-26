@@ -1368,7 +1368,9 @@ and `@` completions, model/option lists, and widgets such as `todo` above the
 input. In fullscreen, filtering and widget updates leave the input row and
 cursor in place unless the input itself wraps. `Tab`/`Shift+Tab` cycle
 suggestions; Up/Down and PageUp/PageDown select, Esc closes the menu, and
-Enter accepts and submits. Paste is normalized
+Enter submits the text exactly as typed — an open completion never changes
+the command (`Tab`/`Shift+Tab` are the explicit way to accept a candidate).
+Paste is normalized
 (CRLF/tab/control characters); large pastes (>10 lines or >1000 runes) are
 inserted as an atomic `[paste #N <N> lines]` marker and expanded on submit.
 `Ctrl+V` (`app.input.paste`; `Alt+V` is also bound by default on Windows/WSL)

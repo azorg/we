@@ -612,8 +612,17 @@ function register()
     tools = {},
     commands = {{
       name = COMMAND_NAME,
-      description = "Model router: /router [status|list|use <fast|strong|ref>"
-        .. "|fast [ref]|strong [ref]|auto [threshold]|off|reset]",
+      description = "Configure automatic model routing with /router",
+      subcommands = {
+        {name = "status", description = "Show routing status"},
+        {name = "list", description = "List available models"},
+        {name = "use", description = "Select a model: use <fast|strong|ref>"},
+        {name = "fast", description = "Show or set the fast model"},
+        {name = "strong", description = "Show or set the strong model"},
+        {name = "auto", description = "Enable routing: auto [threshold]"},
+        {name = "off", description = "Disable automatic routing"},
+        {name = "reset", description = "Reset routing state"},
+      },
     }},
     hooks = {HOOK_NAME},
   }

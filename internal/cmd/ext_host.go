@@ -59,6 +59,8 @@ type extHost struct {
 	perms        *perm.Service
 	logger       extLogger
 	audit        *audit.Recorder
+	timers       *ext.LuaTimerHost
+	recovery     *ext.LuaRecoveryHost
 
 	mu       sync.Mutex
 	dispatch func(context.Context, string, any)
@@ -1161,7 +1163,7 @@ func (h *extHost) modelComplete(ctx context.Context, messages []any, opts map[st
 		return nil, fmt.Errorf("model.complete: %w", err)
 	}
 	h.applyProvidersToConfig(&cfg)
-	ref := strings.TrimSpace(h.modelRef)
+	ref := strings.TrimSpace(h.getModelRef())
 	if raw := optString(opts, "model"); raw != "" {
 		ref = raw
 	}
@@ -1259,11 +1261,11 @@ func (h *extHost) agentSpawn(ctx context.Context, role, prompt string, opts map[
 		if logger == nil {
 			logger = newStderrLogger(cfg, io.Discard)
 		}
-		runner = makeSubagentRunner(cfg, h.workspace, h.mode, perms, engine, nil, roles, false, h.trusted, logger, h.audit)
+		runner = makeSubagentRunner(cfg, h.workspace, h.mode, perms, engine, nil, roles, false, h.trusted, logger, h.audit, h.recoverySource())
 	}
 	model := optString(opts, "model")
 	req := core.SubagentRequest{
-		Role: role, Prompt: prompt, Model: model, ParentModel: h.modelRef,
+		Role: role, Prompt: prompt, Model: model, ParentModel: h.getModelRef(),
 		ReportUsage: func(core.Usage) {},
 		Emit:        func(core.Event) {},
 	}
@@ -1327,7 +1329,7 @@ func (h *extHost) modelCurrent() (string, error) {
 		}
 	}
 	if h != nil {
-		return h.modelRef, nil
+		return h.getModelRef(), nil
 	}
 	return "", errors.New("model.current: unavailable")
 }
@@ -1348,7 +1350,7 @@ func (h *extHost) modelSelect(ref string) error {
 		return err
 	}
 	if cur := st.ModelCurrent(); cur != "" {
-		h.modelRef = cur
+		h.setModelRef(cur)
 	}
 	return nil
 }

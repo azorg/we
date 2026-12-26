@@ -112,6 +112,50 @@ func TestAtCompletionRecursiveProjectSearch(t *testing.T) {
 	}
 }
 
+func TestAtCompletionTabCyclesRankedMatches(t *testing.T) {
+	ws := t.TempDir()
+	writeAtTestFile(t, filepath.Join(ws, "sub", "alpha"), "")
+	writeAtTestFile(t, filepath.Join(ws, "alpha.txt"), "")
+	s := &session{opts: Options{WorkDir: ws}}
+	items := atItems(t, s, "@alpha")
+	if got := strings.Join(atValues(items), ","); got != "@sub/alpha,@alpha.txt" {
+		t.Fatalf("live menu = %s, want exact basename before path prefix", got)
+	}
+	for _, step := range []struct {
+		forward bool
+		want    string
+	}{
+		{true, "@sub/alpha"},
+		{true, "@alpha.txt"},
+		{false, "@sub/alpha"},
+	} {
+		if !s.cycleCompletion(step.forward) || string(s.editBuffer) != step.want {
+			t.Errorf("Tab (forward=%t) = %q, want %q", step.forward, s.editBuffer, step.want)
+		}
+		if got := strings.Join(atValues(s.syncCompletions()), ","); got != "@sub/alpha,@alpha.txt" {
+			t.Errorf("cycle menu = %s, want same candidates as live menu", got)
+		}
+	}
+}
+
+func TestAtCompletionReplacesQuotedToken(t *testing.T) {
+	s, _ := atSearchTestSession(t)
+	const input = `See @"sub dir/my f`
+	const want = `See @"sub dir/my file.txt"`
+	items := atItems(t, s, input)
+	if !s.cycleCompletion(true) || string(s.editBuffer) != want {
+		t.Errorf("Tab = %q, want %q", s.editBuffer, want)
+	}
+	s.stopCompletionCycle()
+	atItems(t, s, input)
+	if !s.acceptCompletion(items) || string(s.editBuffer) != want {
+		t.Errorf("accept = %q, want %q", s.editBuffer, want)
+	}
+	if got := atItems(t, s, `literal@"sub dir/my f`); len(got) != 0 {
+		t.Errorf("embedded @ opened file menu: %v", atValues(got))
+	}
+}
+
 func TestAtCompletionScopedRootBeforeRecursiveCap(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)

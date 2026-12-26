@@ -85,6 +85,9 @@ type Config struct {
 	// MaxSteps is the step checkpoint interval (productive windows continue automatically; ADR-0033).
 	MaxSteps int `yaml:"max-steps" json:"max-steps"`
 
+	// ProviderAutoResume sets the restart-only recovery policy for temporary provider failures.
+	ProviderAutoResume ProviderAutoResumeConfig `yaml:"provider-auto-resume,omitempty" json:"provider-auto-resume,omitzero"`
+
 	// AutoContinueAtUsageLimit waits for a provider usage-limit reset and continues automatically (default false).
 	AutoContinueAtUsageLimit bool `yaml:"auto-continue-at-usage-limit" json:"auto-continue-at-usage-limit"`
 
@@ -738,7 +741,7 @@ func loadScoped(path, workspace string, trusted, useEnv bool) (Config, error) {
 	if trusted && strings.TrimSpace(workspace) != "" {
 		if projPath := projectConfigFind(workspace); projPath != "" {
 			proj := cfg
-			if err := yconf.Read(&proj, projPath); err != nil {
+			if err := readScopedConfigFile(&proj, projPath, true); err != nil {
 				return cfg, fmt.Errorf("config: read project %s: %w", projPath, err)
 			}
 			if err := checkUnknownKeys(&proj, projPath, "config"); err != nil {
@@ -833,6 +836,9 @@ func (s *Store) Load(path string) (Config, error) {
 
 // Validate checks configuration values.
 func (c Config) Validate() error {
+	if err := c.ProviderAutoResume.validate(); err != nil {
+		return err
+	}
 	if err := c.validateModels(); err != nil {
 		return err
 	}
@@ -1249,6 +1255,7 @@ func Reset(dir string) ([]string, error) {
 
 // Render returns cfg as YAML (commented) or JSON bytes.
 func Render(cfg Config, format string, noComments bool) ([]byte, error) {
+	cfg.ProviderAutoResume = cfg.ProviderAutoResume.withDefaults()
 	switch strings.ToLower(format) {
 	case "", "yaml", "yml":
 		docs := Docs()

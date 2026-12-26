@@ -428,7 +428,17 @@ function register()
     }},
     commands = {{
       name = "todo",
-      description = "Show or edit session todos: [list|add <text>|done N|undone N|rm N|clear]",
+      description = "Show or edit session todos",
+      subcommands = {
+        {name = "list", description = "Show tasks"},
+        {name = "show", description = "Alias for list"},
+        {name = "add", description = "Add a task: add <text>"},
+        {name = "done", description = "Complete a task: done N"},
+        {name = "undone", description = "Reopen a task: undone N"},
+        {name = "rm", description = "Remove a task: rm N"},
+        {name = "remove", description = "Alias for rm"},
+        {name = "clear", description = "Clear all session tasks"},
+      },
     }},
     hooks = {"session_start", "session_info_changed", "session_shutdown"},
   }

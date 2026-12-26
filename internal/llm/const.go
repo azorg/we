@@ -40,8 +40,6 @@ const (
 	retryStatusBadGateway      = 502
 	retryStatusUnavailable     = 503
 	retryStatusGatewayTimeout  = 504
-	// httpStatusPaymentRequired marks quota/billing failures.
-	httpStatusPaymentRequired = 402
 	// httpStatusBadRequest, httpStatusPayloadTooLarge and
 	// httpStatusUnprocessableEntity may carry context-overflow errors.
 	httpStatusBadRequest          = 400

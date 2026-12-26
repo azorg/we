@@ -3,6 +3,7 @@
 package tui
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -79,6 +80,35 @@ func TestLSCommandSystemOrFallback(t *testing.T) {
 	help := s.handleCommand("/help /ls")
 	if !strings.Contains(help, "Usage: /ls [ls-arguments...]") {
 		t.Fatalf("/help /ls = %q", help)
+	}
+}
+
+func TestLSSubmitWithCursorInsideCommand(t *testing.T) {
+	for _, tc := range []struct{ draft, prefix, want string }{
+		{"ls", "/", "ls"},
+		{"ls -a", "/", "ls -a"},
+		{"ls", "/l", "lls"},
+	} {
+		t.Run(tc.want, func(t *testing.T) {
+			s, _ := lsTestSession(t)
+			s.bindings = LoadKeybindings("")
+			ctx := context.Background()
+			s.insertText(tc.draft)
+			s.handleKeyName(ctx, "home", 0, nil)
+			s.insertText(tc.prefix)
+			s.handleKeyName(ctx, "enter", 0, nil)
+			out := transcriptText(s)
+			if tc.want == "lls" {
+				if !strings.Contains(out, `unknown command "/lls"`) {
+					t.Fatalf("unknown slash command was not submitted as typed: %q", out)
+				}
+				return
+			}
+			if !strings.Contains(out, "alpha.txt") || strings.Contains(out, "error:") ||
+				strings.Contains(out, ".hidden") != (tc.want == "ls -a") {
+				t.Fatalf("/%s output = %q", tc.want, out)
+			}
+		})
 	}
 }
 

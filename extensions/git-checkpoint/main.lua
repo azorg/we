@@ -668,7 +668,15 @@ function register()
     tools = {},
     commands = {{
       name = "checkpoint",
-      description = "Working tree checkpoints: " .. USAGE,
+      description = "Manage working tree checkpoints with /checkpoint",
+      subcommands = {
+        {name = "create", description = "Create a checkpoint"},
+        {name = "list", description = "List checkpoints"},
+        {name = "show", description = "Show a checkpoint: show <id>"},
+        {name = "restore", description = "Restore a checkpoint: restore <id>"},
+        {name = "drop", description = "Delete a checkpoint: drop <id>"},
+        {name = "status", description = "Show checkpoint status"},
+      },
     }},
     hooks = {"agent_settled"},
   }

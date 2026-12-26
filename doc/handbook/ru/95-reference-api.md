@@ -30,6 +30,7 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.oauth.device_start / token / refresh; authorize_start / poll / cancel` — OAuth device-flow и браузерный PKCE
 - `we.agent.spawn(role, prompt, opts)` — запустить субагента по роли (permissions.agent)
 - `we.session.messages() / we.session.state.get|set|delete|list(key)` — сообщения сессии и состояние ветви сессии
+- `we.session.timer.after(ms, fn) / we.session.timer.cancel(id)` — одноразовые таймеры живой сессии с явным разрешением
 - `we.storage.get|set|delete|list|namespace` — хранилище расширения ~/.we/ext-state/<name>.json (0600)
 - `we.settings.get(key)` — значение параметра расширения из манифеста config
 - `we.fs.read(path) / write(path, content) / list(path)` — файловые операции в workspace (permissions.fs)
@@ -124,6 +125,9 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.session.state.get` — функция/поле Lua API (подробнее — `extensions`)
 - `we.session.state.list` — функция/поле Lua API (подробнее — `extensions`)
 - `we.session.state.set` — функция/поле Lua API (подробнее — `extensions`)
+- `we.session.timer` — функция/поле Lua API (подробнее — `extensions`)
+- `we.session.timer.after` — функция/поле Lua API (подробнее — `extensions`)
+- `we.session.timer.cancel` — функция/поле Lua API (подробнее — `extensions`)
 - `we.settings` — функция/поле Lua API (подробнее — `extensions`)
 - `we.settings.get` — функция/поле Lua API (подробнее — `extensions`)
 - `we.settings.schema` — функция/поле Lua API (подробнее — `extensions`)

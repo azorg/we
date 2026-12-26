@@ -36,8 +36,12 @@ we --resume <id> -p "continue"
   hidden>` block with canonical JSON lets `we session import out.html`
   (`--html`) or `/import out.html` restore messages and session state.
   Without a file: CLI prints to stdout, TUI writes `<id>.jsonl` or
-  `<id>.html` in the workspace. Images are not embedded in HTML (use JSONL
-  for full fidelity).
+  `<id>.html` in the workspace. An explicit TUI path never overwrites an
+  existing file (error `refusing to overwrite existing file`), while the
+  no-path target updates `<id>.jsonl`/`<id>.html`. `Enter` submits the text
+  exactly as typed: open completion never inserts anything; accept a
+  candidate only with explicit `Tab`/`Shift+Tab` (`REQ-TUI-048`).
+  Images are not embedded in HTML (use JSONL for full fidelity).
 - `we ls` — a short session list; the message tree — `/tree`.
 
 ## Context compaction

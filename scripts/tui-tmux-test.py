@@ -455,7 +455,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         tmux.send("we", text="/th")
         lines = tmux.wait_until(
             "we",
-            lambda ls: any("thinking" in l for l in ls) and any("(1/2)" in l for l in ls),
+            lambda ls: any("thinking" in l for l in ls) and any("(1/1)" in l for l in ls),
             2,
             "/th suggestion",
         )
@@ -554,6 +554,30 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             "/he suggestion",
         )
         tmux.send("we", key="Enter")
+        lines = tmux.wait_until(
+            "we",
+            lambda ls: any('unknown command "/he"' in l for l in ls),
+            2,
+            "Enter submits /he without applying completion",
+        )
+        check(not any("Commands:" in l for l in lines), "Enter applied /help completion to /he")
+        clear_editor()
+        tmux.send("we", text="/he")
+        tmux.wait_until(
+            "we",
+            lambda ls: any(l.strip() == "/he" for l in ls)
+            and any(l.strip().startswith("→ help") for l in ls),
+            2,
+            "/he suggestion for Tab",
+        )
+        tmux.send("we", key="Tab")
+        tmux.wait_until(
+            "we",
+            lambda ls: any(l.strip() == "/help" for l in ls),
+            2,
+            "Tab accepts /help",
+        )
+        tmux.send("we", key="Enter")
         tmux.wait_text("we", "Commands:")
         clear_editor()
         tmux.send("we", text="/t")
@@ -574,7 +598,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check(any(l.strip() == "/t" for l in lines), "Esc cleared editor instead of dismissing menu")
         check(all(visible_len(l) <= 80 for l in tmux.capture("we")), "UI-004 row wider than 80")
         save_artifact("UI-004", "we")
-        return "live menu with (i/N), Tab/Shift+Tab cycle no space/no close, arrows, typing reset, Esc dismiss, Enter submit"
+        return "live menu with (i/N), Tab/Shift+Tab cycle no space/no close, arrows, typing reset, Esc dismiss, Enter submits typed text unchanged (no completion applied)"
 
     # UI-005 @file autocomplete (cycle protocol)
     def ui005():
@@ -646,10 +670,14 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         save_artifact("UI-005", "we")
         return "@file/@root/@dir completion: cycle no space, (i/N), menu stays open"
 
-    # UI-102: changing candidate count must not move the fullscreen editor.
+    # UI-102: panels stay separated from the transcript without moving the fullscreen editor.
     def ui102():
         start_we()
         anchor = tmux.cursor("we")[1]
+
+        def check_gap(lines, headers, row):
+            panel = next((i for i in range(row - 1, -1, -1) if lines[i].lstrip().startswith(headers)), -1)
+            check(panel > 0 and not lines[panel - 1].strip(), f"UI-102 missing blank row above {headers!r}: {lines[:row]!r}")
 
         def state(text, candidate=None, absent=None, x=None):
             lines = tmux.wait_until(
@@ -666,14 +694,19 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 check(cursor[0] == x, f"UI-102 input {text!r}: cursor={cursor}, expected x={x}")
             if candidate is not None:
                 check(any(candidate in l for l in lines[:row]), f"UI-102 {candidate!r} not above input")
+                headers = "→ " if candidate.startswith("(") else candidate
+                check_gap(lines, headers, row)
 
         tmux.send("we", text="@")
         state("@", "(1/4)", x=1)
         save_artifact("UI-102-files-many", "we")
         tmux.send("we", text="al")
         state("@al", "(1/1)", absent="@beta.md", x=3)
+        tmux.send("we", key="Tab")
+        state("@alpha.txt", "(1/1)", x=len("@alpha.txt"))
         save_artifact("UI-102-files-one", "we")
-        tmux.send("we", text="zzz")
+        clear_editor()
+        tmux.send("we", text="@alzzz")
         state("@alzzz", absent="(1/1)", x=6)
         save_artifact("UI-102-files-none", "we")
         for _ in range(3):
@@ -715,17 +748,107 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.wait_until(name, lambda ls: any("(1/1)" in line for line in ls), 4, "regular completion")
             row = next(i for i, line in enumerate(lines) if line.strip() == "@al")
             check(any("@alpha.txt" in line for line in lines[:row]), "UI-102 regular completion not above input")
+            check_gap(lines, "→ @alpha.txt", row)
             check(tmux.cursor(name) == (3, row), "UI-102 regular cursor not on input")
+            save_artifact("UI-102-regular", name)
             tmux.send(name, key="Escape")
             tmux.wait_gone(name, "(1/1)")
             history = "\n".join(tmux.capture_scrollback(name))
             check(history.count("regular mode (native scrollback)") == 1, "UI-102 regular history duplicated or erased")
-            save_artifact("UI-102-regular", name)
         finally:
             tmux.kill_session(name)
-        return "@ candidates 4→1→0→1→closed and model filtering keep fullscreen cursor row; regular list above input"
+        return "blank row above file/model/config panels; fullscreen input stays fixed; regular scrollback is preserved"
 
     record("UI-102", ui102)
+
+    def ui103():
+        def submit(name, command):
+            tmux.send(name, text=command)
+            tmux.send(name, key="Enter")
+
+        def session_line(name):
+            lines = tmux.wait_until(name, lambda ls: any("session: " in line for line in ls), 3, "session ID")
+            return next(line.split("session: ", 1)[1].split()[0] for line in lines if "session: " in line)
+
+        marker = "permission-mode="
+        start_we()
+        submit("we", "/name clr-test")
+        tmux.wait_text("we", "name: clr-test")
+        submit("we", "/session")
+        before = session_line("we")
+        submit("we", "/config permission-mode")
+        tmux.wait_text("we", marker)
+        submit("we", "/clr")
+        tmux.wait_gone("we", "session: ")
+        tmux.wait_gone("we", marker)
+        submit("we", "/session")
+        after = session_line("we")
+        check(after == before, f"UI-103 /clr changed the session ID: {before!r} -> {after!r}")
+        submit("we", "/name")
+        tmux.wait_text("we", "name: clr-test")
+        submit("we", "/help clr")
+        tmux.wait_text("we", "Clear the main transcript display")
+        save_artifact("UI-103", "we")
+
+        name = "we-clr-regular"
+        command = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent)} "
+            f"TERM=xterm-256color LANG=C.UTF-8 {shlex.quote(bin_path)} tui --tui-mode regular"
+        )
+        tmux.new_session(name, command, ws, 80, 24)
+        try:
+            tmux.wait_text(name, "regular mode (native scrollback)")
+            submit(name, "/config permission-mode")
+            tmux.wait_text(name, marker)
+            # Push the first line into native scrollback before clearing the page.
+            for _ in range(28):
+                submit(name, "/config permission-mode")
+            tmux.wait_until(name, lambda _: sum(marker in row for row in tmux.capture_scrollback(name)) >= 29,
+                            6, "regular scrollback fixture")
+            submit(name, "/clr")
+            tmux.wait_gone(name, marker)
+            check(any(marker in row for row in tmux.capture_scrollback(name)), "UI-103 erased terminal scrollback")
+            submit(name, "/help clr")
+            tmux.wait_text(name, "Clear the main transcript display")
+            save_artifact("UI-103-regular", name)
+        finally:
+            tmux.kill_session(name)
+        return "visible transcript cleared in both modes; session and regular scrollback preserved"
+
+    record("UI-103", ui103)
+
+    def ui104():
+        dst = os.path.join(agent, "ext", "todo")
+        shutil.copytree(os.path.join(ROOT, "extensions", "todo"), dst)
+        try:
+            start_we()
+            tmux.send("we", text="/todo add completion-probe")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "[ ] completion-probe")
+            tmux.send("we", text="/todo cle")
+            tmux.wait_text("we", "Clear all session tasks")
+            tmux.send("we", key="Tab")
+            lines = tmux.wait_until("we", lambda ls: any(l.strip() == "/todo clear" for l in ls), 3,
+                                    "inserted todo subcommand")
+            check(any("[ ] completion-probe" in l for l in lines), "UI-104 Tab cleared the task")
+            check(not any("Cleared todos." in l for l in lines), "UI-104 Tab executed Lua")
+            save_artifact("UI-104-tab", "we")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "Cleared todos.")
+            tmux.send("we", text="/todo list")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "No todos.")
+            tmux.send("we", text="/help todo")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "clear — Clear all session")
+            save_artifact("UI-104", "we")
+        finally:
+            if tmux.has_session("we"):
+                tmux.kill_session("we")
+            shutil.rmtree(dst)
+        return "Lua todo subcommands complete without execution; Enter runs clear; help matches"
+
+    record("UI-104", ui104)
 
     # UI-006 interactivity
     def ui006():
@@ -924,6 +1047,50 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             return f"stream partial/working + steering queue ({mock.count} requests)"
         finally:
             mock.close()
+
+    # Provider auto-resume uses the same cancellable status in both layouts.
+    def provider_resume_layout(mode):
+        mock = MockUsageLimitLLM(failures=100, provider_unavailable=True)
+        name = "resume-" + mode
+        try:
+            resume_agent = os.path.join(work, "agent_" + name)
+            os.makedirs(resume_agent, exist_ok=True)
+            with open(os.path.join(resume_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: chat\nretry: {maxRetries: 0}\n"
+                        "provider-auto-resume: {delay: 30s}\n")
+            with open(os.path.join(resume_agent, "models.yaml"), "w") as f:
+                f.write(f"default-model: mock/m1\nproviders:\n  mock:\n    api: anthropic-messages\n"
+                        f"    base-url: http://localhost:{mock.port}\n"
+                        "    api-key-env: MOCK_KEY\n    models: {m1: {}}\n")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(resume_agent)} "
+                f"MOCK_KEY=test-key TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 "
+                f"{shlex.quote(bin_path)} tui --tui-mode {mode}"
+            )
+            tmux.new_session(name, cmd, ws, 80, 24)
+            tmux.wait_text(name, "sess:", 8)
+            tmux.send(name, text="provider wait")
+            tmux.send(name, key="Enter")
+            tmux.wait_text(name, "Provider unavailable; retry in", 6)
+            lines = tmux.capture(name)
+            check(any("Esc: abort" in line for line in lines), "provider wait lacks abort hint")
+            save_artifact("provider-auto-resume-" + mode, name)
+            tmux.send(name, text="draft")
+            tmux.wait_text(name, "draft", 3)
+            tmux.send(name, key="Escape")
+            tmux.wait_until(name, lambda ls: not any("Provider unavailable" in l for l in ls)
+                           and any("sess:" in l for l in ls), 5, "provider wait cancelled")
+            check(mock.count == 1, f"cancelled provider wait sent {mock.count} requests")
+        finally:
+            if tmux.has_session(name):
+                tmux.kill_session(name)
+            mock.close()
+
+    def ui015_with_provider_resume():
+        result = ui015()
+        for mode in ("fullscreen", "regular"):
+            provider_resume_layout(mode)
+        return result + "; provider auto-resume stays responsive and cancels in both layouts"
 
     # UI-026 step checkpoint auto-continues productive work, preserves session/outcome and continuation
     def ui026():
@@ -2338,7 +2505,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Enter")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls),
+                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls),
                 3,
                 "bare /config opens the implicit config branch tree",
             )
@@ -2354,7 +2521,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Tab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 1) config:show") for l in ls),
                 2,
                 "config branch TAB selects first child",
@@ -2362,7 +2529,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Tab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (2/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (2/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 2) config:validate") for l in ls),
                 2,
                 "config branch TAB selects second child",
@@ -2370,7 +2537,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="BTab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 1) config:show") for l in ls),
                 2,
                 "config branch Shift+Tab selects first child",
@@ -2378,15 +2545,15 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="BTab")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (68/68)" in l for l in ls)
-                and any(l.strip().startswith("→ 68) config:limits") for l in ls),
+                lambda ls: any("[config] Configuration (config) (69/69)" in l for l in ls)
+                and any(l.strip().startswith("→ 69) config:limits") for l in ls),
                 2,
                 "config branch Shift+Tab wraps to limits",
             )
             tmux.send("we", key="Tab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 1) config:show") for l in ls),
                 2,
                 "config branch TAB wraps to first child",
@@ -2396,7 +2563,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.send("we", key="Tab")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (4/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (4/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 4) config:theme") for l in ls),
                 2,
                 "config branch TAB to theme",
@@ -2489,7 +2656,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(not os.path.exists(cfg_path), "/redaction preview wrote config.yaml")
             check(all(visible_len(l) <= 80 for l in lines), "UI-043 row wider than 80")
             save_artifact("UI-043", "we")
-            return "bare /config opens config.yaml branch (1/68); TAB/Shift+Tab cycles children and wraps; Enter theme/TAB values; Esc cancels no-write; /config config hint fails closed; /redaction status|preview mask without write"
+            return "bare /config opens config.yaml branch (1/69); TAB/Shift+Tab cycles children and wraps; Enter theme/TAB values; Esc cancels no-write; /config config hint fails closed; /redaction status|preview mask without write"
         finally:
             if tmux.has_session("we"):
                 tmux.kill_session("we")
@@ -2874,7 +3041,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-012", ui012)
     record("UI-013", ui013)
     record("UI-014", ui014)
-    record("UI-015", ui015)
+    record("UI-015", ui015_with_provider_resume)
     record("UI-016", ui016)
     record("UI-017", ui017)
     record("UI-018", ui018)
@@ -4357,6 +4524,17 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 "/pwd output",
             )
             clear_editor()
+            tmux.send("we", text="ls -1a")
+            tmux.send("we", key="Home")
+            tmux.send("we", text="/")
+            tmux.send("we", key="Enter")
+            tmux.wait_until(
+                "we",
+                lambda ls: any(l.strip().rstrip("┃│ ").strip() == "lscheck.dat" for l in ls),
+                3,
+                "/ls output after inserting slash at Home",
+            )
+            clear_editor()
             tmux.send("we", text="/ls -lh lscheck.dat")
             tmux.send("we", key="Enter")
             tmux.wait_until(
@@ -5193,7 +5371,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, text="/config --path .we/config.yaml ")
             lines = tmux.wait_until(
                 session,
-                lambda ls: any("(1/143)" in l for l in ls) and any(l.strip().startswith("→ show") for l in ls),
+                lambda ls: any("(1/146)" in l for l in ls) and any(l.strip().startswith("→ show") for l in ls),
                 5,
                 "/config --path completes the addressed file leaves",
             )
@@ -7483,7 +7661,7 @@ class MockTruncatedThinkingLLM:
 class MockUsageLimitLLM:
     """Anthropic JSON mock: HTTP 429 usage-limit for transient retries, then text."""
 
-    def __init__(self, failures=3):
+    def __init__(self, failures=3, provider_unavailable=False):
         self.requests = []
         self.lock = threading.Lock()
         self.failures = failures
@@ -7504,7 +7682,9 @@ class MockUsageLimitLLM:
                         '{"type":"error","error":{"type":"rate_limit_error",'
                         '"message":"You have reached your usage limit; try again in 1 second"}}'
                     ).encode()
-                    self.send_response(429)
+                    if provider_unavailable:
+                        payload = b"temporary service unavailable"
+                    self.send_response(503 if provider_unavailable else 429)
                     self.send_header("Content-Type", "application/json")
                     self.send_header("retry-after-ms", "10")
                     self.send_header("Content-Length", str(len(payload)))

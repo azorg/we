@@ -5,4 +5,4 @@
 `doc/ai/debt/NNNN.<тема>.md` (`TD-NNN`) и реестр `doc/ai/debt/TECH-DEBT.md`
 — единственный источник состояния техдолга (очередь FIFO там же).
 
-Открытых задач нет на 2026-12-24; история — git, `AGENT-LOG.md`, `doc/ai/quality/DECISIONS.md`, `ROADMAP.md`.
+Открытых задач нет на 2026-12-26; история — git, `AGENT-LOG.md`, `doc/ai/quality/DECISIONS.md`, `ROADMAP.md`.

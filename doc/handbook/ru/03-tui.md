@@ -20,7 +20,9 @@ scrollback. В TUI те же действия, что в CLI (`/config`, `/model
 - Приватность и сеть: `/preview-request`, `/web on|off`.
 - Сессии: `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`,
   `/export`, `/import`.
-- Контекст: `/compact`, `/tree`, `/reload`, `/copy`, `/changelog`.
+- Контекст: `/compact`, `/tree`, `/reload`, `/copy`, `/clr`, `/changelog`.
+- `/clr` между ходами очищает основной транскрипт, сохраняя сессию,
+  контекст модели и историю прокрутки в `regular`. Для нового диалога — `/new`.
 - Общие: `/handbook`, `/help`, `/debug`, `/search`, `/cd`, `/ls`, `/pwd`,
   `/quit`, `/exit`; динамические `/skill:<name>` и шаблоны промптов.
 - `/help <команда>` и `/<команда> --help` показывают справку без исполнения.

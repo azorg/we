@@ -319,8 +319,8 @@ func TestConfigCoverageRedactionLeafGuard(t *testing.T) {
 
 // TestConfigCoverageProjectFiles asserts the project analogues of the
 // editable state files (W-REQ-15): every leaf of config.yaml, models.yaml and
-// mcp.yaml is reachable for read/write/reset when the service is bound to the
-// project file .we/<file> of the workspace.
+// mcp.yaml is reachable through the project file of the workspace, with
+// REQ-CFG-022's user-only leaves readable but not writable or resettable.
 func TestConfigCoverageProjectFiles(t *testing.T) {
 	for _, branch := range []string{BranchConfig, BranchModels, BranchMCP} {
 		branch := branch
@@ -368,6 +368,14 @@ func TestConfigCoverageProjectFiles(t *testing.T) {
 				}
 				rule, _ := covspec.RuleFor(leaf.Path)
 				probe := coverageProbeValue(t, psrc, coverageLeaf{Path: leaf.Path, Concrete: concrete, Kind: leaf.Kind, Node: leaf.Node})
+				if strings.HasPrefix(leaf.Path, "config:provider-auto-resume.") {
+					for _, err := range []error{psrc.Set(concrete, probe), psrc.Unset(concrete)} {
+						if err == nil || !strings.Contains(err.Error(), "user-only") {
+							t.Errorf("project mutation %s: want user-only error, got %v", leaf.Path, err)
+						}
+					}
+					continue
+				}
 				setErr := psrc.Set(concrete, probe)
 				if setErr == nil && rule.OpOnly {
 					t.Errorf("project set %s unexpectedly succeeded (OP_ONLY, W-REQ-14)", leaf.Path)

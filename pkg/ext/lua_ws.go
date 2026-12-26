@@ -264,6 +264,7 @@ func (s *luaWSSession) table(withReceive bool) *lua.LTable {
 		L.Push(lua.LString(s.conn.Subprotocol()))
 		return 1
 	}))
+	s.rt.fenceTimerFunctions(t, false, false)
 	return t
 }
 

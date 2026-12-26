@@ -170,18 +170,26 @@ func (s *session) handleSessionPickerByte(b byte) bool {
 				s.pickerNotice = "delete: no session selected"
 				break
 			}
+			current := s.sess != nil && s.sess.Header.ID == id
+			if current {
+				s.clearExtensionSessionScope()
+			}
 			if err := s.store.Delete(context.Background(), id); err != nil {
 				s.pickerNotice = "delete: " + err.Error()
 			} else {
 				s.pickerNotice = "deleted session " + id
-				if s.sess != nil && s.sess.Header.ID == id {
+				if current {
 					s.sess = nil
+					s.pendingSessionID = ""
 					s.lastContext = 0
 					s.history = nil
 					s.syncPromptHistory()
 					s.resetMainPromptPanel()
 				}
 				s.refreshSessionPicker()
+			}
+			if current {
+				s.publishExtensionSessionScope()
 			}
 		case 'n', 'N', 27:
 			s.pickerMode = ""
