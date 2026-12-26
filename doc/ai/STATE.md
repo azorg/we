@@ -2,7 +2,8 @@
 
 | Поле | Значение |
 |---|---|
-| Дата | 2026-12-25 |
+| Дата | 2026-12-26 |
+| Архитектура | В [§3а](../ARCHITECTURE.md) описаны цикл ReAct, рост контекста, лимит вывода инструмента, кэш и компакция. Поведение агента не менялось. |
 | План | D-252/0116: [план 0116](plans/0116.plan-provider-auto-resume.md) ВЫПОЛНЕНО, приёмка [QA-0099](qa/0099.provider-auto-resume-acceptance.md); D-253/0117: [план 0117](plans/0117.plan-lua-deferred-recovery.md) ВЫПОЛНЕНО, приёмка [QA-0101](qa/0101.lua-deferred-recovery-acceptance.md). |
 | Ручное сжатие | [BUG 0145](bugs/0145.compact-tui-freeze.md): спиннер, Esc и сохранение черновика; `UI-105` в fullscreen/regular. [QA-0102](qa/0102.compact-tui.md). |
 | Защита Bash | D-262 / REQ-SEC-059: процессный переключатель CLI/TUI, проверен без повышения прав; [протокол 0103](qa/0103.priv-guard.md). |
