@@ -41,6 +41,7 @@ type Engine struct {
 	nonceRaw       []byte
 	valueTo        map[string]string
 	tokenTo        map[string]string
+	tokenTrie      *tokenTrieNode
 	keepTo         map[string]string
 	issued         map[string]bool
 	keepSeq        int
@@ -673,12 +674,59 @@ func (e *Engine) decodeEscapesLocked(text string) string {
 	return b.String()
 }
 
+// tokenTrieNode is one byte node of the vault token prefix index. A node with
+// a non-empty token terminates one substitution token.
+type tokenTrieNode struct {
+	children map[byte]*tokenTrieNode
+	token    string
+}
+
+// tokenTrieLocked returns the vault token prefix index, building it on first
+// use. The index is cleared whenever the vault token map changes.
+func (e *Engine) tokenTrieLocked() *tokenTrieNode {
+	if len(e.tokenTo) == 0 {
+		return nil
+	}
+	if e.tokenTrie != nil {
+		return e.tokenTrie
+	}
+	root := &tokenTrieNode{}
+	for token := range e.tokenTo {
+		if token == "" {
+			continue
+		}
+		node := root
+		for i := 0; i < len(token); i++ {
+			if node.children == nil {
+				node.children = make(map[byte]*tokenTrieNode)
+			}
+			child := node.children[token[i]]
+			if child == nil {
+				child = &tokenTrieNode{}
+				node.children[token[i]] = child
+			}
+			node = child
+		}
+		node.token = token
+	}
+	e.tokenTrie = root
+	return root
+}
+
 // tokenAtLocked returns the longest known substitution starting at byte i.
 func (e *Engine) tokenAtLocked(text string, i int) (string, bool) {
+	node := e.tokenTrieLocked()
+	if node == nil {
+		return "", false
+	}
 	best := ""
-	for token := range e.tokenTo {
-		if len(token) > len(best) && strings.HasPrefix(text[i:], token) {
-			best = token
+	for j := i; j < len(text); j++ {
+		node = node.children[text[j]]
+		if node == nil {
+			break
+		}
+		if node.token != "" {
+			best = node.token
 		}
 	}
 	if best == "" {
@@ -903,6 +951,7 @@ func (e *Engine) registerLocked(value, token, kind string) {
 	e.valueTo[value] = token
 	e.tokenTo[token] = value
 	e.kindFor[token] = kind
+	e.tokenTrie = nil
 }
 
 func randomNonce() ([]byte, string) {
