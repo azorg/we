@@ -17,6 +17,16 @@ const (
 )
     Default session storage locations.
 
+const (
+	// ImportFormatAuto selects the format by extension and content sniffing.
+	ImportFormatAuto = "auto"
+	// ImportFormatJSONL selects the JSONL session file format.
+	ImportFormatJSONL = "jsonl"
+	// ImportFormatHTML selects the self-contained HTML session format.
+	ImportFormatHTML = "html"
+)
+    Session interchange format names accepted by FileStore.ImportFormat.
+
 const CustomExtensionStatePrefix = "ext-state:"
     CustomExtensionStatePrefix is the custom entry type prefix for branch-aware
     extension state.
@@ -38,8 +48,10 @@ func DefaultDir() string
     DefaultDir returns the session directory (WE_SESSION_DIR or ~/.we/sessions).
 
 func ExportHTML(sess *Session, w io.Writer) error
-    ExportHTML writes a self-contained HTML transcript of sess. All content is
-    HTML-escaped (no scripts or remote assets) so it can be opened offline.
+    ExportHTML writes a self-contained HTML transcript of sess. All visible
+    content is HTML-escaped (no scripts or remote assets) so it can be opened
+    offline; a hidden canonical JSON payload enables stable HTML import back
+    into a session while image base64 data stays omitted (REQ-LLM-013).
 
 func ExtensionStateExtPrefix(extName string) string
     ExtensionStateExtPrefix returns the custom entry type prefix of one
@@ -106,8 +118,14 @@ func (s *FileStore) ForkPrefix(ctx context.Context, id, name string, keep int) (
     messages (keep <= 0 keeps the full history).
 
 func (s *FileStore) Import(ctx context.Context, path string, overwrite bool) (*Session, error)
-    Import reads a JSONL session from path and stores it, preserving its ID/cwd.
+    Import reads a JSONL or HTML session from path and stores it, preserving
+    its ID/cwd. The format is detected automatically from extension/content.
     When the ID already exists, a new ID is assigned unless overwrite is true.
+
+func (s *FileStore) ImportFormat(ctx context.Context, path, format string, overwrite bool) (*Session, error)
+    ImportFormat reads a JSONL or HTML session from path and stores it,
+    preserving its ID/cwd. When the ID already exists, a new ID is assigned
+    unless overwrite is true. format is "auto" (default), "jsonl" or "html".
 
 func (s *FileStore) Latest(ctx context.Context, cwd string) (*Session, error)
     Latest returns the most recently updated session for cwd.
@@ -117,6 +135,10 @@ func (s *FileStore) List(ctx context.Context) ([]Info, error)
 
 func (s *FileStore) Load(_ context.Context, id string) (*Session, error)
     Load reads a session by ID or path.
+
+func (s *FileStore) LoadFile(ctx context.Context, path string) (*Session, error)
+    LoadFile loads a session from a JSONL or HTML session file path. Stored
+    session IDs are loaded through Load instead.
 
 func (s *FileStore) Rename(ctx context.Context, id, name string) (*Session, error)
     Rename sets the human-readable name of a session.
@@ -224,6 +246,11 @@ type Session struct {
 	Custom []CustomEntry
 }
     Session is one stored conversation.
+
+func ParseHTML(data []byte) (*Session, error)
+    ParseHTML extracts and strictly validates the embedded session payload from
+    a self-contained HTML session export. It never interprets or executes the
+    visible HTML markup.
 
 func (s *Session) CustomData(customType string) (json.RawMessage, bool)
     CustomData returns the latest payload for customType.

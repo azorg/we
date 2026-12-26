@@ -585,6 +585,30 @@ func (s *session) completionDisplayLines(items []completionItem, cols int) []str
 	return out
 }
 
+// editorWidgetLines the two independent widget slots above the input.
+func editorWidgetLines(snap uiSnapshot, limit int) []string {
+	var lines []string
+	for _, text := range []string{snap.widgetAbove, snap.widgetBelow} {
+		room := limit - len(lines)
+		if room <= 0 {
+			break
+		}
+		if text != "" {
+			parts := strings.SplitN(text, "\n", room+1)
+			lines = append(lines, parts[:min(room, len(parts))]...)
+		}
+	}
+	return lines
+}
+
+func (s *session) paintCompletionLine(line string) string {
+	color := s.theme.Muted
+	if strings.HasPrefix(line, "→") {
+		color = s.theme.Prompt
+	}
+	return Paint(line, color, s.colors)
+}
+
 // roundDiv divides a by b rounding to nearest (half up), matching JS
 // Math.round for non-negative operands.
 func roundDiv(a, b int) int {

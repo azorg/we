@@ -266,7 +266,7 @@ we
 │   ├── list | ls
 │   ├── show | import | delete | fork | rename
 │   ├── export <id> [file]
-│   └── опции: --session-dir DIR, --json, --overwrite, --name
+│   └── опции: --session-dir DIR, --json, --overwrite, --name, --html
 │
 ├── ext
 │   ├── config NAME [KEY [VALUE] | --unset KEY]
@@ -317,6 +317,7 @@ we
 │   ├── /quit | /exit
 │   ├── /changelog
 │   ├── /copy
+│   ├── /clr
 │   └── /reload
 ├── Context / Sessions
 │   ├── /compact [instructions]

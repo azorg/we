@@ -128,6 +128,10 @@ func modelMenuClip(line string, cols int) string {
 }
 
 func (s *session) modelMenuPanelLines(view menu.View, cols, rows int) []string {
+	return s.modelMenuPanel(view, cols, rows, nil)
+}
+
+func (s *session) modelMenuPanel(view menu.View, cols, rows int, input *string) []string {
 	if cols > 0 && cols < minPopupWidth {
 		cols = minPopupWidth
 	}
@@ -162,8 +166,14 @@ func (s *session) modelMenuPanelLines(view menu.View, cols, rows int) []string {
 	if view.Error != "" {
 		lines = append(lines, modelMenuClip("  error: "+view.Error, cols))
 	}
-	if s.modelMenu != nil && len(s.modelMenu.input) > 0 {
-		lines = append(lines, modelMenuClip("  filter: "+string(s.modelMenu.input), cols))
+	filter := "  filter: "
+	if s.modelMenu != nil {
+		filter += string(s.modelMenu.input)
+	}
+	if input != nil {
+		*input = modelMenuClip(filter, cols)
+	} else if s.modelMenu != nil && len(s.modelMenu.input) > 0 {
+		lines = append(lines, modelMenuClip(filter, cols))
 	}
 	maxItems := rows / maxPopupHeightDivisor
 	if maxItems < minPopupHeight {

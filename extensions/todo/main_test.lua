@@ -42,6 +42,11 @@ function Test_Register_Commands()
   assert(spec.tools[1].schema.type == "object", "schema type")
   assert(spec.tools[1].schema.required[1] == "todos", "schema must require todos")
   assert(spec.tools[1].schema.properties.todos.type == "array", "todos property type")
+  assert(string.find(spec.tools[1].description, "done=true", 1, true),
+    "tool description must tell the model to mark done items")
+  assert(string.find(spec.tools[1].description, "todos=[]", 1, true),
+    "tool description must tell the model to clear finished lists")
+  assert(type(request_append) == "function", "request_append missing")
   assert(#spec.commands == 1, "expected one command")
   assert(spec.commands[1].name == "todo", "command name: " .. tostring(spec.commands[1].name))
   assert(table.concat(spec.hooks, ",") == "session_start,session_info_changed,session_shutdown", "hooks mismatch")
@@ -57,10 +62,12 @@ function Test_Todo_WriteAndList()
       {text = "Run gates", done = true},
     },
   })
-  assert(out == "[ ] 1. Write tests\n[x] 2. Run gates", "tool output: " .. tostring(out))
+  local expected = "[ ] 1. Write tests\n[x] 2. Run gates"
+  assert(string.sub(out, 1, #expected) == expected, "tool output: " .. tostring(out))
+  assert(string.find(out, "TODO: 1 open", 1, true), "missing open reminder: " .. tostring(out))
   assert(state.store["todos:s1"][2].done == true, "item not stored")
   local list = invoke("command:todo", {args = {"list"}})
-  assert(list == out, "command list: " .. tostring(list))
+  assert(list == expected, "command list: " .. tostring(list))
   local widget = state.widgets[#state.widgets]
   assert(widget.position == "below", "widget position: " .. tostring(widget.position))
   assert(string.find(widget.text, "Todo 1/2 done", 1, true), "widget text: " .. tostring(widget.text))
@@ -196,7 +203,8 @@ function Test_Todo_UTF8()
     "utf8 widget: " .. tostring(text))
   local longest = string.rep("я", 200)
   local out = invoke("todo_write", {todos = {{text = longest}}})
-  assert(out == "[ ] 1. " .. longest, "200 cyrillic characters must be accepted")
+  assert(string.sub(out, 1, #longest + 7) == "[ ] 1. " .. longest,
+    "200 cyrillic characters must be accepted")
   local over_limit = "!" .. longest
   local ok, err = pcall(invoke, "todo_write", {todos = {{text = over_limit}}})
   assert(not ok, "expected a text limit error")
@@ -218,7 +226,8 @@ function Test_Todo_NoUI()
   we.ui = nil
   event("session_start", {session_id = "n"})
   local out = invoke("todo_write", {todos = {{text = "Works without UI"}}})
-  assert(out == "[ ] 1. Works without UI", "output: " .. tostring(out))
+  assert(string.sub(out, 1, #"[ ] 1. Works without UI") == "[ ] 1. Works without UI",
+    "output: " .. tostring(out))
   assert(invoke("command:todo", {args = {"clear"}}) == "Cleared todos.", "clear without UI")
 end
 
@@ -237,6 +246,28 @@ function Test_Todo_StorageError()
   local ok, err = pcall(invoke, "todo_write", {todos = {{text = "x"}}})
   assert(not ok, "expected storage error")
   assert(string.find(tostring(err), "storage.set failed", 1, true), "error: " .. tostring(err))
+end
+
+---Test_Todo_Reminder checks the tool and context reminders about closing items.
+function Test_Todo_Reminder()
+  todo_stub()
+  event("session_start", {session_id = "remind"})
+  assert(request_append("input", {}) == nil, "input stage must be ignored")
+  assert(request_append("context", {step = 0}) == nil, "empty list must not remind")
+  local out = invoke("todo_write", {todos = {{text = "Open"}, {text = "Closed", done = true}}})
+  assert(string.find(out, "TODO: 1 open", 1, true), "tool open reminder: " .. tostring(out))
+  local appended = request_append("context", {step = 1, messages = 2})
+  assert(type(appended) == "table" and type(appended.append) == "string",
+    "context reminder missing")
+  assert(string.find(appended.append, "1 of 2", 1, true), "wrong open count: " .. appended.append)
+  assert(string.find(appended.append, "done=true", 1, true), "missing done=true")
+  assert(string.find(appended.append, "todos=[]", 1, true), "missing todos=[]")
+  invoke("todo_write", {todos = {{text = "Closed", done = true}}})
+  assert(request_append("context", {step = 2}) == nil, "all done must not remind")
+  out = invoke("todo_write", {todos = {{text = "Closed", done = true}}})
+  assert(string.find(out, "all items done", 1, true), "done reminder: " .. tostring(out))
+  event("session_info_changed", {session_id = "other"})
+  assert(request_append("context", {step = 0}) == nil, "other session must not remind")
 end
 
 ---Test_Todo_UnknownInvocation checks the fallback result for unknown names.

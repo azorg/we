@@ -316,7 +316,7 @@ func (s *session) editExternally() error {
 	if s.rawMode && s.rawOut != nil {
 		writeTerminalQuiet(s.rawOut, "\x1b[?2004l")
 		if s.mouse {
-			writeTerminalQuiet(s.rawOut, "\x1b[?1006l\x1b[?1000l")
+			writeTerminalQuiet(s.rawOut, "\x1b[?1006l\x1b[?1002l")
 		}
 		writeTerminalQuiet(s.rawOut, "\x1b[?25h\x1b[?1049l")
 		if s.restoreTerminal != nil {
@@ -339,7 +339,7 @@ func (s *session) editExternally() error {
 		if s.rawOut != nil {
 			writeTerminalQuiet(s.rawOut, "\x1b[?1049h\x1b[?25h\x1b[?2004h")
 			if s.mouse {
-				writeTerminalQuiet(s.rawOut, "\x1b[?1000h\x1b[?1006h")
+				writeTerminalQuiet(s.rawOut, "\x1b[?1002h\x1b[?1006h")
 			}
 		}
 	}
@@ -1886,14 +1886,18 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		}
 		return
 	}
-	// Drag selection motion events (bit 32).
+	if button&3 == 0 && !press && s.scrollbarDragging {
+		s.scrollbarDragging = false
+		s.touchScrollbar()
+		return
+	}
+	// Drag motion belongs to the gesture that began at mouse-down, even
+	// if the pointer crosses between the text and the scrollbar column.
 	if button&32 != 0 {
 		s.linkClick = false
-		if button&3 == 0 && s.scrollbarShown && x == s.renderedCols && y >= 1 && y <= s.renderedVisible {
+		if s.scrollbarDragging && button&3 == 0 {
 			s.jumpScrollbar(y)
-			return
-		}
-		if s.selection.active && s.selection.drag {
+		} else if s.selection.active && s.selection.drag {
 			s.extendSelection(x, y)
 		}
 		return
@@ -1910,11 +1914,10 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		}
 		return
 	}
-	if button&3 == 0 && button&32 != 0 && s.scrollbarShown && x == s.renderedCols && y >= 1 && y <= s.renderedVisible {
-		s.jumpScrollbar(y)
-		return
-	}
+	s.scrollbarDragging = false
 	if button&3 == 0 && s.scrollbarShown && x == s.renderedCols && y >= 1 && y <= s.renderedVisible {
+		s.clearSelection()
+		s.scrollbarDragging = true
 		s.jumpScrollbar(y)
 		return
 	}

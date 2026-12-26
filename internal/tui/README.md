@@ -379,7 +379,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L313>)
+### func [New](<tui.go#L314>)
 
 New returns the default TUI App implementation.
 

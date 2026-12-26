@@ -21,8 +21,8 @@ tags: [sessions, context, compaction, resume, fork, export]
 ```bash
 we session list
 we session show <id>
-we session export <id> [file.md|.jsonl]
-we session import <file.jsonl>
+we session export <id> [file.html|.jsonl] [--html]
+we session import <file.jsonl|.html> [--html]
 we session fork <id> [index]
 we session rename <id> <name>
 we session delete <id>
@@ -31,6 +31,13 @@ we --resume <id> -p "continue"
 
 - In the TUI: `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`,
   `/export`, `/import`.
+- `we session export <id> out.html` (or `--html`) creates a self-contained
+  HTML page for browser viewing; a hidden `<pre id="we-session-data"
+  hidden>` block with canonical JSON lets `we session import out.html`
+  (`--html`) or `/import out.html` restore messages and session state.
+  Without a file: CLI prints to stdout, TUI writes `<id>.jsonl` or
+  `<id>.html` in the workspace. Images are not embedded in HTML (use JSONL
+  for full fidelity).
 - `we ls` — a short session list; the message tree — `/tree`.
 
 ## Context compaction
@@ -52,5 +59,8 @@ we --resume <id> -p "continue"
 ## Frequent questions
 
 - **Where are sessions stored?** `~/.we/sessions` (`we config path`).
-- **How do I move a dialog?** `we session export` and `we session import`.
+- **How do I move a dialog?** `we session export` and `we session import`
+  (`--html` selects HTML; without a file CLI prints to stdout and TUI
+  writes `<id>.jsonl` or `<id>.html` in the workspace; HTML opens in a
+  browser and imports back, JSONL keeps full fidelity including images).
 - **How do I start clean?** `/new` or `we --no-session`.

@@ -327,7 +327,7 @@ trace-check: ## verify TRACE-MAP coverage and generated TRACE.tsv
 	@$(GO) run ./tools/spectrace -root . -check
 
 LUA_DIRS := $(sort $(dir $(wildcard extensions/*/*.lua)))
-.PHONY: lua-readme lua-readme-check lua-test lua-check
+.PHONY: lua-readme lua-readme-check lua-test lua-skill-check lua-check
 lua-readme: ## Generate Lua extension documentation
 	@set -e; for d in $(LUA_DIRS); do $(GO) run ./tools/luadoc "$$d"; done
 
@@ -337,8 +337,11 @@ lua-readme-check: ## Check Lua extension documentation without writing
 lua-test: ## Run isolated Lua extension unit tests
 	@set -e; for d in $(LUA_DIRS); do $(GO) run ./tools/luatest "$$d"; done
 
-lua-check: lua-readme-check lua-test ## Check Lua extensions and tooling
-	$(GO) test ./internal/luadoc ./tools/luatest
+lua-skill-check: ## Check Lua skill inventory against extracted Lua API and events (REQ-EXT-071)
+	@$(GO) run ./tools/luaskill -root .
+
+lua-check: lua-skill-check lua-readme-check lua-test ## Check Lua extensions, skill and tooling
+	$(GO) test ./internal/luadoc ./internal/extapi ./tools/luatest ./tools/luaskill
 
 readme: lua-readme ## generate package READMEs (README.md + README.txt) from go doc
 	@if [ -x "$(AI_RND)/bin/godocmd" ]; then \

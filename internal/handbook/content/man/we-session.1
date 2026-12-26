@@ -37,12 +37,15 @@ messages as JSON.
 .TP
 .B export \fR<id> [<file>]
 Export a session as JSONL (default) or HTML. HTML is selected by
-\fB--format html\fR or by a \fI.html\fR/\fI.htm\fR output file name; without a
-file the result goes to standard output.
+\fB--html\fR or by a \fI.html\fR/\fI.htm\fR output file name; without a
+file the result goes to standard output. HTML is a self-contained browser
+page; its hidden canonical JSON block makes it importable again, but
+base64 images are not embedded in HTML (use JSONL for them).
 .TP
 .B import \fR<file>
-Import a JSONL session file. Existing sessions with the same ID are refused
-unless \fB--overwrite\fR is given.
+Import a JSONL or HTML session file (the format is detected by extension
+and content; \fB--html\fR forces HTML). Existing sessions
+with the same ID are refused unless \fB--overwrite\fR is given.
 .TP
 .B delete \fR<id>
 Delete a session by ID.
@@ -62,8 +65,9 @@ Session storage directory (overrides \fBWE_SESSION_DIR\fR and the
 .B \-\-json
 Print JSON for \fBlist\fR and \fBshow\fR.
 .TP
-.BI \-\-format " FORMAT"
-Export format for \fBexport\fR: \fBjsonl\fR (default) or \fBhtml\fR.
+.B --html
+Force HTML format: export stays JSONL without it (unless the output name is
+.html/.htm), and import auto-detects the format without it.
 .TP
 .B \-\-overwrite
 Overwrite an existing session with the same ID on \fBimport\fR.
@@ -103,8 +107,9 @@ we session list --json
 we session show 20261221T120000.000000000-abcd1234 --json
 we session export 20261221T120000.000000000-abcd1234 session.jsonl
 we session export 20261221T120000.000000000-abcd1234 session.html
-we session export 20261221T120000.000000000-abcd1234 --format html out.html
+we session export 20261221T120000.000000000-abcd1234 --html out.data
 we session import session.jsonl --overwrite
+we session import session.html --html
 we session fork 20261221T120000.000000000-abcd1234 --name experiment
 we session rename 20261221T120000.000000000-abcd1234 "my task"
 we session delete 20261221T120000.000000000-abcd1234

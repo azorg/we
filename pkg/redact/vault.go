@@ -112,6 +112,7 @@ func (e *Engine) ImportVault(entries []VaultEntry) error {
 		e.tokenTo[token] = source
 		e.kindFor[token] = kind
 		e.counter[kind]++
+		e.tokenTrie = nil
 	}
 	return nil
 }

@@ -43,6 +43,7 @@
 | `REQ-CFG-011/013/014`, `REQ-LLM-012/014` | тесты pricing/energy/usage/футер, CLI/TUI настройка и калибровка | `AC-CFG-06`, `AC-E2E-001`, `TestModelPricing*`, `TestCostAccounting*`, `TestEnergy*`, `TestCalibrate*` |
 | `REQ-EXT-001/010/020/030`, `REQ-MCP-001/002/003`, `REQ-SKILL-001` | conformance, пилот, `AC-EXT-01`, `AC-MCP-01`, `AC-MCP-02` | тесты/отчёт пилота, `mcp_extension_test.go`, `mcp/we-mcp-*`, `pkg/mcpbrowser` |
 | `REQ-EXT-040` | unit `TestNormalizeToolSchemaEmptyTableArrays` (`internal/cmd/tool_schema_test.go`), регресс `TestRegisterExtensionEmptyTableProperties`/`TestRegisterMCPNormalizesEmptyArrayProperties` (`internal/cmd/tool_schema_load_test.go`), `TestValidateToolSchemaInvalid`, `TestRegisterExtensionRejectsInvalidToolSchema`, `TestRegisterMCPRejectsInvalidToolSchema`, `we run --preview-request` с `extensions/beep` | `doc/ai/bugs/0070.lua-empty-table-tool-schema.md`, `doc/ai/qa/0052.lua-empty-table-tool-schema.md` |
+| `REQ-EXT-071` | `TestLuaSymbolsCurrent`/`TestLuaSymbolsRegistrations`/`TestEvents` (`internal/extapi`), `TestCheckRepository`/`TestCheckDetectsAPIDrift`/`TestCheckDetectsStructuralDrift` (`tools/luaskill`), `make lua-skill-check`, `make lua-check` | `.agents/skills/we-ext-lua/SKILL.md`, `doc/ai/research/0032.lua-extension-skill.md` |
 | `REQ-SEC-001/002/003/004/010`, `REQ-SEC-020..050` | негативные тесты guard/прав/песочницы/маскирования/директив/ASK-меню/SSRF-веб-инструментов/скан/ревью | `AC-SEC-01/02/03/04/05`, `AC-TOOL-001`, отчёты |
 | `REQ-TOOL-001..004`, `AC-TOOL-001` | unit/CLI/TUI/интеграционные тесты встроенных веб-инструментов (mock поиск/HTTP/DNS, выкл. по умолчанию, `/web on|off`, SSRF/лимиты/прокси/redaction) | тесты, протокол приёмки |
 | `REQ-IDX-001..006`, `REQ-SEC-052`, `AC-IDX-001` | unit/CLI/интеграционные тесты `internal/idx`/`internal/cmd`/`internal/tools`/`internal/perm`/`internal/core` (AST/секции, симлинки/секреты, права кэша, автосвежесть, 200 тыс. строк, MCP stdio + `pkg/mcp`) | тесты, протокол `0055.workspace-index.md` |
@@ -53,6 +54,12 @@
 | `REQ-PRM-001`, `AC-PRM-01` | unit `internal/core` (`TestSystemPromptSectionsOrder`/`ModelSection`/`ModelSanitized`/`ToolGuidance`/`OverrideSkipsBuiltinSections`/`NoContextFiles`/`DeterministicWithFixedNow`/`RenderHintPromptDefaultOnly`), `internal/tui` (`TestInlineImageRequestHint`/`TestRenderHintRequestPrompt`), `internal/cmd` (`TestRunPreviewRequestNoSendAndMasked`), `we run --preview-request`, протоколы `0070`, `0091` | ADR-0055, `D-171`, `D-244`, ADR-0077, план 0104, протокол `0091` |
 | `REQ-TERM-001/002` | ревью/PTY/тесты диспетчера | ADR-0004/тесты |
 | `REQ-ARCH-001..005` | arch-check/ревью ADR | ADR/ARCHITECTURE |
+| `REQ-CFG-022` | `AC-CFG-12` (включая `INV-CFG-002` и исключение restart-only к `AC-CFG-05`) | PLANNED: D-252 / 0116 |
+| `REQ-LLM-018`, `INV-LLM-001` | `AC-LLM-02`; бюджеты `REQ-SEC-038` | PLANNED: D-252 / 0116 |
+| `REQ-LLM-019/020` | `AC-LLM-03/04`; дельта срока `REQ-LLM-010`, граница доверия `REQ-SEC-058` | PLANNED: D-252 / 0116 |
+| `REQ-EXT-072`, `INV-EXT-003` | `AC-EXT-23/24` | PLANNED: D-253 / 0117, первый срез |
+| `REQ-EXT-073`, `INV-EXT-004` | `AC-EXT-25/26`; `REQ-SEC-058` | PLANNED: D-253 / 0117, после таймеров и D-252 |
+| `REQ-SES-003`, `AC-SES-001` | `internal/session` round-trip/ошибки/лимит/symlink/fuzz, CLI/TUI HTML import, `make trace-check` | D-258, план 0118, исследование 0033, протокол 0100 |
 
 ## 3. Статусы
 

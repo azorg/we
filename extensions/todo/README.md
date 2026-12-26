@@ -3,7 +3,7 @@
 # Todo list for the current session
 
 The `todo` extension gives the model a `todo_write` tool and the user a
-`/todo` command, plus a compact widget below the TUI editor. It keeps a
+`/todo` command, plus a compact widget above the TUI editor. It keeps a
 short, ordered list of tasks for the active session so long tasks stay
 visible across steps: the model replaces the list with `todo_write`, while
 `/todo` inspects and edits it manually.
@@ -21,8 +21,15 @@ The tool returns the numbered list with `[ ]`/`[x]` markers and updates the
 widget. Keep the list current as work progresses: call `todo_write` again
 with the complete list, set `done: true` for finished items, and pass an
 empty `todos` array to clear the list when the work is complete or
-abandoned. Do not leave stale unchecked items after a task. The user
-command accepts:
+abandoned. Do not leave stale unchecked items after a task.
+
+To make this hard to miss, the extension gives the model a short reminder
+in every `todo_write` result (while items are open, and when all are done)
+and injects a short reminder into the request context copy while any item
+remains open (`permissions.request-append: [context]`). The reminder says
+to mark finished items `done=true` and to clear the list with `todos=[]`
+when the work is done; it disappears as soon as no open items remain. The
+user command accepts:
 
 - `/todo` or `/todo list` - show the numbered list of the session;
 - `/todo add <text>` - append a pending item;
@@ -37,7 +44,7 @@ a session switch shows the matching list. Items are stored through
 `we.storage` in `~/.we/ext-state/todo.json` (mode 0600), so a resumed
 session shows its saved list again. `/todo clear` stores an empty list.
 
-The TUI widget below the editor shows the list summary and up to four
+The TUI widget above the editor shows the list summary and up to four
 items; other UI modes simply skip the widget. Items are plain text up to
 200 characters, at most 50 items per session.
 
@@ -45,8 +52,8 @@ items; other UI modes simply skip the widget. Items are plain text up to
 
 | File | Purpose |
 |---|---|
-| `manifest.yaml` | Extension manifest: `lua` runtime, `storage` permission, `todo_write` tool, `todo` command, session hooks |
-| `main.lua` | Lua entry point: `register()`, `invoke()`, `event()`, `shutdown()` |
+| `manifest.yaml` | Extension manifest: `lua` runtime, `storage` and `request-append` permissions, `todo_write` tool, `todo` command, session hooks |
+| `main.lua` | Lua entry point: `register()`, `invoke()`, `request_append()`, `event()`, `shutdown()` |
 | `doc.lua` | This overview |
 | `main_test.lua` | Lua unit tests run by `luatest` |
 | `README.txt` | Generated plain-text documentation (do not edit) |
@@ -54,9 +61,11 @@ items; other UI modes simply skip the widget. Items are plain text up to
 
 ## Permissions and security
 
-The manifest is deny-by-default and requests only per-extension storage:
+The manifest is deny-by-default and requests only per-extension storage and
+a transient context reminder:
 
 - `storage: true` - the session todo list in `~/.we/ext-state/todo.json`;
+- `request-append: [context]` - a short reminder while open items remain;
 - no filesystem, network, process, secret, model or agent access.
 
 Validation is fail-closed: a non-array `todos` value, a missing or empty
@@ -168,7 +177,25 @@ Maximum characters per widget item line.
 
 ### `local WIDGET_POSITION`
 
-Widget position passed to we.ui.setWidget.
+Second widget slot, displayed above the editor without replacing plan mode.
+
+- `@type string`
+
+### `local TOOL_REMINDER_OPEN`
+
+Short reminder appended to a todo_write result while items remain open.
+
+- `@type string`
+
+### `local TOOL_REMINDER_DONE`
+
+Short reminder appended to a todo_write result after all items are done.
+
+- `@type string`
+
+### `local CONTEXT_REMINDER`
+
+Short reminder injected into the request context while items remain open.
 
 - `@type string`
 
@@ -232,6 +259,20 @@ Render the numbered list returned by the tool and the command.
 - `@param items TodoItem[] List to render.`
 - `@return string Text with "[ ]"/"[x]" markers, or "No todos.".`
 
+### `local open_count(items)`
+
+Count items that are not marked done.
+
+- `@param items TodoItem[] List to inspect.`
+- `@return integer Number of open items.`
+
+### `local format_tool_result(items)`
+
+Build the todo_write result with a short closing reminder.
+
+- `@param items TodoItem[] List written by the model.`
+- `@return string Numbered list and reminder text.`
+
 ### `local widget_text(items)`
 
 Build the compact TUI widget text for one list.
@@ -241,7 +282,7 @@ Build the compact TUI widget text for one list.
 
 ### `local update_widget(items)`
 
-Update the TUI widget below the editor; UI-less runs skip it silently.
+Update the TUI widget above the editor; UI-less runs skip it silently.
 
 - `@param items TodoItem[] List to display.`
 
@@ -265,6 +306,14 @@ Execute the /todo command against the active session list.
 
 - `@param args table Command payload with args string[] from the host.`
 - `@return string Command output shown to the user.`
+
+### `request_append(stage, data)`
+
+Append a short reminder while TODO items remain open.
+
+- `@param stage string Request stage supplied by the host.`
+- `@param data table|nil Stage metadata supplied by the host.`
+- `@return table|nil Append payload with the reminder, or nil when all done.`
 
 ### `register()`
 

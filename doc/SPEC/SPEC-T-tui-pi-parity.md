@@ -74,7 +74,17 @@ UI-API расширений. Требования — `REQ-TUI-001..042`.
 2.1.1. **Документ + док (fullscreen).** Экран раскладывается как
 вертикальный стек: прокручиваемый документ (заголовок запуска +
 загруженные ресурсы + транскрипт) и закреплённый док (pending-зона,
-статусы, виджеты сверху, редактор/селектор, виджеты снизу, футер).
+статусы, виджеты, списки подсказок или выбора, редактор/строка ввода
+меню, футер). В обоих режимах списки `/`, `@`, аргументов, выбора
+модели и настроек MUST отображаться над полем ввода (`D-254`), как и
+виджеты обоих слотов (`above`, затем совместимый `below`). Перед
+открытым списком MUST быть пустая строка, отделяющая его от транскрипта
+и остальных строк над списком, если хватает места и для списка, и для
+разделителя. В fullscreen изменение числа строк этих панелей MUST NOT
+смещать поле ввода и курсор при неизменной раскладке самого ввода и
+футера. При нехватке места панели уступают место редактору; в `regular` сохраняется
+нативный scrollback без перезаписи напечатанной истории. Проверка:
+`AC-TUI-01`, `UI-102`.
 Документ следует за хвостом (follow-end), если пользователь не
 прокрутил вверх. Ручная прокрутка от хвоста MUST прекращать follow-end и
 закреплять верхнюю видимую строку: новые/стримящиеся строки, завершение
@@ -251,9 +261,9 @@ UTF8_STRING/STRING, INCR), Windows (WinAPI, Unicode и зарегистриро�
   bracketed paste терминала без изменений (`UI-082`). Живое
 автодополнение `/`
 (в начале сообщения) и `@`/пути/аргументы (`/model`, `/thinking`,
-`/config`): меню под нижней линейкой, `→` у выбранного, описание, до
-`autocompleteMaxVisible` (умолч. 5) + `(i/N)`, `Tab` принимает (команды/
-файлы с пробелом, каталоги без), `Esc` закрывает без очистки ввода,
+`/config`): меню над редактором, `→` у выбранного, описание, до
+`autocompleteMaxVisible` (умолч. 5) + `(i/N)`, `Tab`/`Shift+Tab`
+перебирают варианты без автопробела, `Esc` закрывает без очистки ввода,
 `Enter` принимает и отправляет, стрелки/`PageUp/Down` выбирают; в
 процессе работы в верхней линейке/статусе — индикатор `Working`/
 `Retrying...`/`Compacting...` (`REQ-TUI-013`), рядом с `Working` — текущая
@@ -1041,8 +1051,8 @@ SGR/OSC 8, ширина в одну ячейку и повторная раск�
 | `/llama` | pi | llama.cpp-роутер — `OPEN-06`/адаптация |
 | `/new`, `/resume`, `/name [name]`, `/session` | pi | сессии, имя, информация/статистика — MVP |
 | `/tree`, `/fork`, `/clone` | pi | дерево/ветвление/копия ветки — MVP |
-| `/compact [instructions]`, `/import <path>` | pi | сжатие/импорт JSONL (ID/cwd) — MVP |
-| `/copy`, `/export [path]`, `/share`, `/bug` | pi | экспорт HTML/JSONL, копирование; `/share`,`/bug` — `OPEN-06` |
+| `/compact [instructions]`, `/import <path>` | pi | сжатие/импорт JSONL или HTML (`/import [--html] <path>`; автоопределение формата, `--html` принудительно; `REQ-SES-003`) — MVP |
+| `/copy`, `/export [path]`, `/share`, `/bug` | pi | экспорт HTML (`/export [--html] [path]`; без пути — `<id>.jsonl|.html` в рабочем каталоге; просмотр в браузере + устойчивый импорт, `REQ-SES-003`)/JSONL, копирование; `/share`,`/bug` — `OPEN-06` |
 | `/trust`, `/mcp`, `/reload`, `/changelog`, `/quit` | pi | в `we`: `/reload`, `/changelog`, `/quit` остаются командами; доверие — команда `/trust` (`status`/`allow`/`deny`/`reset`/`list`), MCP — команда `/mcp` (`list`/`add`/`remove`/`enable`/`disable`/`expose`/`probe`/`call`/`login`/`logout`), привязки — `/keys`; отдельные `/trust`/`/mcp`/`/hotkeys` удалены — MVP |
 | `/permissions ...` | we | команда `permissions`: единый просмотр/корректировка прав (session/project/user), источник правил (ADR-0009/D-24); операции `list`/`allow`/`deny`/`revoke`/`reset`/`mode`/`read-all`/`all`; директивы `read-all`/`all` раскрываются в правила `**` (`REQ-SEC-048`, ADR-0015); отдельные `/perm`/`/mode`/`/full-access` удалены, режим — `/config permission-mode <mode>` (warning для full-access) — MVP |
 | `/config redaction.*`, `/redaction status|policy|reset|preview` | we | управление маскированием: настройки — листья `redaction.*` (`policy`, `entities`, `allowlist`, `tags`, `style`, `markers.*`), статус/политика/сброс/preview — `we redaction ...` в CLI и `/redaction ...` в TUI (плюс `/preview-request`); при `policy: ask` — inline-меню `[redaction]` в стиле approval (`m`/`a`/`d`, область `1..4`, `REQ-SEC-050`) — MVP |
@@ -1081,7 +1091,7 @@ fuzzy-автодополнение на границе токена (в нача
 имени → подстрока имени → подстрока пути, каталоги выше, ≤20
 кандидатов), элемент меню — `@` + имя и описание-путь, сканирование
 асинхронное/отменяемое (ввод не блокируется; fallback на список
-текущего каталога), меню под нижней линейкой редактора,
+текущего каталога), меню над редактором,
 `Tab`/`Shift+Tab` — цикл без автопробела/закрытия, `Enter` — принять и
 отправить, `Esc` — закрыть меню без очистки ввода, `Tab` при закрытом
 меню — запустить подсказку; файл вставляется как `@path`, каталог — как
@@ -1107,7 +1117,9 @@ threaded/recent/fuzzy, path, rename, delete с подтверждением);
 фильтры default/noTools/userOnly/labeledOnly/all/cycle, поиск);
 `/fork` — новая сессия от сообщения; `/clone` — копия текущей;
 `/compact` — сжатие (порог/резерв/keepRecent как настройки pi);
-`/import` — JSONL с сохранением ID/cwd; `/export` — HTML/JSONL;
+`/import` — JSONL или HTML с сохранением ID/cwd (`/import [--html] <path>`;
+HTML — `REQ-SES-003`, автоопределение формата); `/export [--html] [path]` —
+HTML/JSONL (без пути — `<id>.jsonl|.html` в рабочем каталоге);
 `/session` — ID/файл/сообщения/токены/стоимость/кэш; `/name` — имя.
 При отсутствии каталога сессии — запрос `Continue`/`Fork`/`Cancel` как в
 pi (в интерактивном режиме), без молчаливой потери cwd.
@@ -1370,7 +1382,7 @@ plain/`NO_COLOR` маркеры категорий сохраняются.
 5.11. UI-API расширений: `ui.select`/`confirm`/`input`/`editor`/
 `custom` (компонент/оверлей с anchor/width/height/margin/visible/
 blocked), `notify` (info/warning/error), `setStatus`, `setWidget`
-(above/below editor), замена header/footer,
+(слоты `above`/`below`, оба над редактором, §2.1.1), замена header/footer,
 `setWorkingMessage`/`setWorkingIndicator`, `setHiddenThinkingLabel`,
 `registerToolRenderer`/
 `MessageRenderer`/`EntryRenderer`; оверлеи композитится поверх

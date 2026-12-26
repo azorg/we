@@ -8,6 +8,100 @@
 - Ревизия веток: `fix/0108-cd-display-path` и `fix/0116-terminal-width-calibration` уже полностью в `develop`; `chore/0081-ai-rnd` (коммит `00912580`) и его merge-обёртки (`chore/0081-integration`, `chore/0081-pr-update`) — не перенесены. Гейты реестра регрессий из `00912580` в `develop` уже действуют в переписанной форме (`c947119a`, `b0862b2b`), поэтому перенесены только отсутствовавшие части: `SPEC-G` §6, `SPEC-M` §6 (детали статусов реестра), «Решения и ревью» в `AGENTS.md`, «Решения и ИИ-ревью» в `checklists/secure-development.md`.
 - Отчёт аудита перенесён под новым номером 0136 (номер 0081 в `doc/ai/audit/` занят `0081.full-audit-before-release.md`); ветки `chore/0081-*` и `fix/0108-*`, `fix/0116-*` удалены (в `develop` изменения есть полностью или перенесены).
 - Документы: `doc/ai/audit/0136.ai-process-audit.md`, `doc/ai/STATE.md`, `AGENT-LOG.md`; `doc/SPEC/SPEC-G-test-basis.md`, `doc/SPEC/SPEC-M-release-process.md`, `AGENTS.md`, `checklists/secure-development.md`; push не выполнялся (`D-07`).
+## 2026-12-26 (AI-ассистент) <d252-0116> — план 0116 выполнен и принят
+
+- `AC-CFG-12` и `AC-LLM-02/03/04` переведены в PASS; [QA-0099](doc/ai/qa/0099.provider-auto-resume-acceptance.md), план 0116 ВЫПОЛНЕНО, ADR-0079 и `D-252` закрыты. Реализованы строгий `provider-auto-resume` с общим veto `retry.enabled: false`, длинная фаза 1/2/4/5…, headless-окно 15 минут, защита от повтора после барьера/превышения бюджета и паритет статусов CLI/TUI/RPC.
+- Независимое ревью и повторные регрессы подтвердили исправления TLS/header timeout, JSON error envelope, overflow/not-before, quota veto, timestamp кадра, 30s ceiling, сохранение partial и сессионного бюджета. `go test ./internal/llm ./internal/core ./internal/config` и профильный `-race` PASS; `make ai-docs-check trace-check index-check blanklines-check readme-check` PASS.
+- Общий `make check` остановился на независимом `UI-004` (`/th` показывает `(1/1)`, тест ждёт `(1/2)`); `UI-015` provider scenario PASS в fullscreen и regular (`dist/d252-final/check.log`). Живые провайдеры не запускались; следующий последовательный этап — план 0117.
+
+## 2026-12-26 (AI-ассистент) <d252-0116> — отметка времени кадра и совместимость восстановления
+
+- Anthropic/Ollama привязывают `Retry-After` к кадру ошибки. Барьер длинной фазы не блокирует прежние короткие повторы, overflow и usage-limit; известный вывод защищён, доступный usage учитывается однократно. Проверены два регресса с виртуальными часами и профильный `-race`; свидетельства и блокировка общего гейта — в [QA-0098](doc/ai/qa/0098.provider-auto-resume-rereview.md). План 0117 не менялся, коммит не выполнялся.
+
+## 2026-12-25 (AI-ассистент) <resume-coord> — реализация и остатки D-252/D-253
+
+- SPEC и трассировка внесены до реализации; 17 новых ID оставлены `PLANNED`. Подключены Go-восстановление и сессионные Lua-таймеры. Независимые проверки привели к исправлениям сроков, частичного вывода, классификации ошибок и жизненного цикла таймеров. См. [QA-0097](doc/ai/qa/0097.provider-auto-resume-rework.md), [QA-0098](doc/ai/qa/0098.provider-auto-resume-rereview.md) и [QA-0095](doc/ai/qa/0095.lua-session-timers.md).
+- Recovery-хук не активирован: агрегатор и декодер не обеспечивают ресурсную изоляцию исполнения Lua. Перед подключением отдельное решение об ограниченном контракте регистрации/исполнения, проверка отзыва в точке допуска и сквозная приёмка. См. [QA-0096](doc/ai/qa/0096.lua-recovery-proposal-primitives.md).
+- На базе `45938b0d` с рабочими изменениями прошли целевые Go-пакеты `internal/llm`, `internal/core`, `internal/config`, `pkg/ext` и `make ai-docs-check trace-check lua-skill-check`. Проектный tmux-сценарий `UI-015` прошёл, полный сценарный прогон — нет (`UI-004`). Исправления повторяемости CLI/RPC timer fixture проверены независимым агентом во временном overlay, файл fixture держит параллельный исполнитель. Полный `make check` и приёмка обоих планов не закрыты.
+
+
+## 2026-12-26 (AI-ассистент) <slash-enter> — Enter внутри имени slash-команды
+
+- [BUG 0141](doc/ai/bugs/0141.tui-slash-enter-mid-token.md): после `ls`, Home и `/` Enter отправляет `/ls`, не подставляя подсказку перед `ls`. Регресс Go и `UI-056` упали до исправления и прошли после. Полный tmux-прогон: 89 прошли, `UI-004` падает и до правки; общий гейт блокирует протокол 0097.
+
+## 2026-12-26 (AI-ассистент) <tab-menu-gap> — пустая строка перед списком над вводом
+
+- [BUG 0139](doc/ai/bugs/0139.tui-menu-transcript-gap.md): пустая строка перед выбором файла, модели и опции в fullscreen и regular. Регресс Go и `UI-102` упали до исправления; после прошли пакет `internal/tui` и все 90 проверок tmux с pi (`dist/bugs/0139/`). `make check` блокирует протокол 0097.
+
+## 2026-12-26 (AI-ассистент) <lua-completion> — автодополнение подкоманд Lua
+
+- `D-257`, `SPEC-D` §5.7: необязательные `subcommands` в регистрации используются для первого аргумента и `/help`, без вызова Lua на вводе и без изменения манифеста. Все семь Lua-пилотов с фиксированными подкомандами переведены; команды со свободным текстом или без аргументов остались без подсказок.
+- `make lua-check` прошёл; Go-тесты `TestLuaPilotSubcommands`, `TestExtensionSubcommandCompletion`, `TestRegisterExtensionCommands` с `-race` и весь tmux-прогон (90 проверок, `UI-104`) прошли в изолированном дереве на `45938b0d` с изменениями `/clr` и D-257. Артефакты `dist/lua-subcommands-*`. Общий гейт рабочего дерева блокирует протокол 0097; нормативный Lua-скил заблокирован параллельным агентом, запрос на актуализацию отправлен.
+
+## 2026-12-25 (AI-ассистент) <clr> — очистка отображения транскрипта без сброса сессии
+
+- `D-256`, `SPEC-V` §2.1: `/clr` очищает основной транскрипт между ходами; сессия, контекст и native scrollback в `regular` сохраняются. Обновлены общий реестр, справочник, документация RU/EN и golden `/help`.
+- На изолированном `45938b0d` с изменениями `/clr`: целевые Go-тесты с `-race`, проверки реестра/документации и 89 проверок tmux с `UI-103` прошли (`dist/clr-tmux/`). Общий `make check` в рабочем дереве остановился на `status` в параллельном протоколе 0097 (`dist/clr-check.log`).
+
+## 2026-12-25 (AI-ассистент) <bug0137> — прямые элементы каталога в подсказках `@~/`
+
+- [BUG 0137](doc/ai/bugs/0137.tui-at-home-completion.md): прямые элементы выбранного каталога учитываются до расходования бюджета на поддеревья. Регресс Go и `UI-024` падали до исправления и прошли после; изолированный tmux-прогон на `f150fd93` с исправлением — 88 проверок. Артефакты: `dist/bugs/0137/`.
+
+## 2026-12-25 (AI-ассистент) <bug0138-todo-widget-newline> — TODO-виджет: `\n` не разделялся на строки
+
+- Причина (`f150fd93`): в `internal/tui/layout.go:597` `editorWidgetLines` использовал `strings.SplitN(text, "\n", room+1)` — в Go-литерале `"\n"` это два символа `\` и `n`, поэтому текст виджета не делился на строки; сырой LF попадал в одну строку кадра, и терминал без CR сдвигал продолжение на ширину заголовка `Todo 0/6 done` (13 колонок).
+- Фикс: одиночное экранирование `strings.SplitN(text, "\n", room+1)`; виджет снова разбивается на отдельные строки в fullscreen и regular TUI; формат/контракт расширения `todo` и `SetWidget` не менялись. Регресс `TestWidgetNewlineSplitsRows` (`internal/tui/editor_panels_test.go`) FAIL на `f150fd93` (`dist/bugs/0138/before.log`), PASS после (`after.log`); отчёт `doc/ai/bugs/0138.todo-widget-newline.md`.
+- Проверки: `go test ./internal/tui -run 'TestWidgetNewlineSplitsRows|TestFullscreenEditorPanelsAnchor'`, `make lua-check` — PASS на чистом worktree; push не выполнялся (`D-07`).
+
+## 2026-12-25 (AI-ассистент) <we-todo-reminder> — TODO: короткие напоминания о закрытии пунктов; обновлены установленные расширения
+
+- Замечание Автора: LLM забывает отмечать выполненные пункты TODO. В `extensions/todo/main.lua` описание `todo_write` сокращено до прямой инструкции (всегда полный список, `done=true` сразу, `todos=[]` для очистки, не оставлять устаревшие `[ ]`); результат `todo_write` дополняется короткой строкой `TODO: N open...` или `TODO: all items done...`; добавлен `request_append("context", …)` с коротким напоминанием `[TODO] N of M items still open...` при открытых пунктах и `nil`, когда их нет.
+- `extensions/todo/manifest.yaml`: право `request-append: [context]`; обновлены `doc.lua`, README (`luadoc`), `doc/manual/extension-user-guide.{ru,en}.md`; заведён `doc/ai/bugs/0136.todo-close-reminder.md`; артефакты `dist/bugs/0136/{before,after,preview}.log`.
+- Проверки: `luatest extensions/todo` 12/12 PASS (до фикса 3 FAIL), `we ext lint/test extensions/todo`, `luadoc -check extensions/todo`, `--preview-request` показывает `[TODO]` и новое описание; `~/.we/ext/*` — все 13 установленных расширений синхронизированы с `extensions/*` (diff пуст), `we ext list` — все `ok`. Дополнительно исправлены 3 `errcheck` в `tools/luaskill/main.go` (коммит `a1e0e20f`).
+- Примечание: в рабочем дереве параллельно появилось событие `retry_ready` (`internal/core/provider_resume.go`, d252) — гейт `REQ-EXT-071` требует обновить инвентарь SKILL в этом изменении; чистый коммит этой задачи проверяется отдельно.
+
+## 2026-12-25 (AI-ассистент) <resume-spec> — проекты SPEC по D-252 и D-253
+
+- Две задачи делегированы отдельно; после проверки обе возвращены на доработку. Повторно сверены совместимость opt-out, минимальная правка `Retry-After`, граница отмены Lua-таймера и изоляция хука. Исправленные проекты: [план 0116: находки](doc/ai/plans/0116.findings.md) и [план 0117: находки](doc/ai/plans/0117.findings.md).
+- Кандидаты REQ/INV/AC и трассировка не перенесены в действующую SPEC: общие файлы были заняты параллельной задачей, а детали отмечены на утверждении Автора. `make ai-docs-check`, `make index-check` и `git diff --check` — без замечаний на базе `2ffea1a6` с рабочими изменениями; тесты реализации не запускались.
+
+## 2026-12-25 (AI-ассистент) <we-ext-lua-skill> — SKILL внесён в SPEC и защищён от дрейфа Lua API (`REQ-EXT-071`)
+
+- Нормативное требование `REQ-EXT-071` добавлено в `doc/SPEC/SPEC.md` §4.8 и `doc/SPEC/SPEC-D-interfaces.md` §5.9: `.agents/skills/we-ext-lua/SKILL.md` — нормативный авторский скил Lua-расширений; при изменении Lua API/событий он MUST обновляться в том же изменении. Обновлены `doc/CODING-STANDARD-LUA.md`, `SPEC-H`, `TRACE-MAP.tsv`/`TRACE.tsv` (339 строк).
+- Общий извлекатель `internal/extapi` (`LuaSymbols`, `ExtractLuaSymbols`, `Events`) вынесен из `tools/handbook` и уточнён: публичные символы Lua API (111) из `pkg/ext/*.go` (включая `db_lua.go`/`settings.go`, `we.time.*`, `we.exec.*`, `we.logger.*`, `we.db.*`, `we.settings.*`) и события/хуки (37) из `internal/core`/`pkg/ext/const.go`; `tools/handbook` использует тот же извлекатель, сгенерированные `95-reference-api.md` и встроенные темы обновлены.
+- Гейт `tools/luaskill` → `make lua-skill-check` (входит в `make lua-check`/`make check`): сверяет блоки `<!-- lua-api:begin|end -->` и `<!-- lua-events:begin|end -->` в SKILL с исходниками и обязательные якоря; при добавлении/удалении/переименовании API или события возвращает код 1. Тесты: `internal/extapi` (`TestLuaSymbolsCurrent`, `TestLuaSymbolsRegistrations`, `TestEvents`), `tools/luaskill` (`TestCheckRepository`, `TestCheckDetectsAPIDrift`, `TestCheckDetectsStructuralDrift`, `TestRunSuccess/Findings/Errors`); покрытие `internal/extapi` 85.4%, `tools/luaskill` 96.3%.
+- SKILL дополнен секцией «Инвентарь Lua API и событий» (169 строк, 11771 байт, SHA-256 `8b36792b53dc8a80ddbbb214dfbbd8160d787675d6242aabbcc527bde3ed66fb`); правила пилота не менялись; `doc/ai/research/0032.lua-extension-skill.md` обновлён (§2/§2a). Сгенерированы README `internal/extapi` и `tools/luaskill`.
+- Проверки: `go test ./internal/extapi ./tools/luaskill ./tools/handbook`, `make lua-check`, `make lua-skill-check`, `make trace-check`, `make handbook-check`, `make readme-check`, `make blanklines-check`, `make scaffold-check`, `make glossary-check`, `make code-docrefs`, `make secdev-check` — PASS. Push не выполнялся (`D-07`).
+
+## 2026-12-25 (AI-ассистент) <scrollbar-auto-hide-deferred> — ADR-0078 отложен, автоскрытие откатано
+
+- Решение Автора (`D-255`): после перезапуска `we` встроенное выделение мышью без `Shift` работает; автоскрытие полосы прокрутки пока не реализовывать, [ADR-0078](doc/ai/adr/0078-transcript-scrollbar-auto-hide.md) сохранить на будущее.
+- Реализация `1a41441e` откатана: восстановлены `fullscreen-scrollbar: always` по умолчанию, прежняя логика `auto`/`hidden`, конфигурация без `fullscreen-scrollbar-idle-seconds`, спецификация/руководство/handbook и проверка `UI-101` (статус `deferred`). Сохранено исправление передачи событий перетаскивания мыши (`?1002`) и встроенного выделения без `Shift`.
+- Тесты: `TestMouseDragSelectionWithoutShift`, `TestTranscriptScrollbarDragKeepsGesture`; `go test ./internal/config ./internal/tui ./internal/cmd -count=1` PASS.
+
+## 2026-12-25 (AI-ассистент) <resume-docs> — две задачи: автовозобновление в Go и расширение Lua API
+
+- Раздельно делегированы и сверены [ADR-0079 / план 0116](doc/ai/adr/0079-provider-auto-resume.md) и [ADR-0080 / план 0117](doc/ai/adr/0080-lua-deferred-recovery.md). Стоящие отдельно Lua-таймеры не зависят от Go-восстановления; хук расширяет только уже разрешённую Go попытку. Зафиксированы остановка/отмена, отсутствие повторного выполнения инструментов, предел headless и отдельные права Lua.
+- `go list` и `go test github.com/azorg/cterm/pkg/duration` подтвердили наличие и тесты пакета в закреплённом `cterm v0.0.6`; проверка границы YAML/JSON описана в ADR-0079. SPEC, код продукта и зависимости в этой задаче не изменены. Независимое ревью и реализация не начаты.
+- Проверка 2026-12-25 на базе `0be77f18`: `make ai-docs-check` — 0 замечаний. Полный `make check` заблокирован в `coverage-check` дублирующим объявлением `extractLuaAPI` в параллельной незавершённой правке `tools/handbook/main.go`; воспроизведено через `go test -cover ./tools/handbook`. Карта пакетов также меняется параллельно (`internal/extapi`); чужие файлы не исправлялись, коммит отложен.
+
+## 2026-12-25 (AI-ассистент) <we-ext-lua-skill> — SKILL разработки Lua-расширений и пилот на `bigpc-q4`
+
+- Основание: указание Автора 2026-12-25 написать короткий SKILL по разработке Lua-расширений с учётом найденных ошибок и доказать субагентами на слабой модели `bigpc-q4/qwen4-35b-a3b`, что с ним ошибок меньше или нет.
+- Создан `.agents/skills/we-ext-lua/SKILL.md` (128 строк): scaffold и точные команды; контракт `register()`/`invoke()`/`event()` (`commands` — таблицы `{name, description}`, команда возвращает строку); семантика событий (`agent_settled`, не `agent_end`); JSON Schema и пустая `properties = {}`; UTF-8-хелперы `utf8_len`/`utf8_cut` и лимит всей строки виджета с префиксом; сессии `session_start`/`session_info_changed` и `default`; запрет дубля `Usage`/`Cost`/`Energy`; минимальные права (`storage: true`, `we.log` без `permissions.log`) и `provides`; маркеры/аннотации/luadoc; тесты с неверным вводом, map вместо массива и UTF-8-границами.
+- Доказательная база: `doc/ai/research/0032.lua-extension-skill.md`, артефакты `dist/lua-skill-eval/` (`summary.tsv/json`, `results/`, `runs/`, `prompts/`, `hidden/`, `eval.py`, `SHA256SUMS`). Пилот: 2 задачи (`todo-lite`, `notify-hook`) × 3 прогона × 2 группы (control без `--skill`, skill с `--skill`), изолированные `/tmp`-каталоги без доступа к репозиторию; модель `bigpc-q4/qwen4-35b-a3b`, `we run --mode json`, лимит 180 с; оценка — скрытые `luatest`-тесты (7 и 5), `we ext lint/test/invoke`, `luadoc -check`, маркеры, manifest, авторские тесты.
+- Результат: суммарно 20 ошибок в control против 6 в skill; скрытые проверки 24/36 против 35/36; скил прочитан 6/6 в skill и 0/6 в control. `todo-lite`: 19 против 5 ошибок, скрытые 9/21 против 20/21 (UTF-8, сессии, валидация, контракт команд). `notify-hook`: 1 против 1, среднее время 80,4 с против 42,0 с. Ограничения: все `todo-lite`-прогоны упирались в лимит 180 с (артефакты оценивались на остановке); одна модель, по 3 прогона.
+- Проверки: `make ai-docs-check`, `make glossary-check`, `make scripts-check`, `make blanklines-check`, `make scaffold-check`, `make index-check` PASS; скил загружается в `--preview-request`; `we idx build --maps` обновлены (`DOCS.txt`/`PACKAGES.txt`). Push не выполнялся (`D-07`).
+
+## 2026-12-25 (AI-ассистент) <transcript-scrollbar-auto-hide> — автоскрытие без горячей клавиши
+
+- `D-251` / ADR-0078: `auto` по умолчанию, `fullscreen-scrollbar-idle-seconds` (1..60, умолч. 5), режимы `always`/`hidden` сохранены. Таймер не меняет переносы и позицию; встроенное выделение скрывает полосу на время жеста. Нативное выделение терминалом работает после автоскрытия.
+- Уточнены `REQ-TUI-007/014`, `SPEC-T`, `AC-TUI-03` и карта конфигурации; руководство и handbook обновлены на RU/EN. Испытания и остатки — [протокол 0093](doc/ai/qa/0093.transcript-scrollbar-auto-hide.md).
+
+## 2026-12-25 (AI-ассистент) — Панели над редактором (`D-254`)
+
+- По запросу Автора оформлен [ADR-0081](doc/ai/adr/0081-editor-panels-above.md). Подсказки, списки модели/настроек и оба слота виджетов находятся над вводом. В fullscreen меняется высота транскрипта, не строка курсора; в `regular` сохраняется неизменяемая история.
+- Регресс FAIL до / PASS после, `go test ./internal/tui -count=1` и tmux (89 проверок, `UI-102`); [протокол 0094](doc/ai/qa/0094.editor-panels-above.md). Уточнены SPEC, руководства и handbook RU/EN.
 
 ## 2026-12-25 (AI-ассистент) <main-close-all-finished-subagents> — `Alt+W` на main закрывает все завершённые вкладки; авторитетность переназначения клавиш (`D-250`, `BUG 0133`)
 
@@ -9871,3 +9965,27 @@
 - Sweep класса по Lua-расширениям: тот же байтовый срез исправлен в `model-discovery` (`sanitize_error`), `git-commit` и `git-checkpoint` (`excerpt`) через `cut_utf8_bytes`; `plan-mode`, `prompt-rules`, `handoff`, `model-router`, `guard`, `conformance`, `beep` проверены и не требуют изменений.
 - Регресс: `Test_Todo_UTF8`, `Test_Error_Truncation_UTF8`, `Test_Command_GitErrors_UTF8`, `Test_Command_Validation_UTF8` (FAIL до / PASS после, `dist/bugs/0135/before-*.log`, `after-*.log`); `make lua-check`, `make blanklines-check`, `make index-check` PASS.
 - Документы: `doc/ai/bugs/0135.lua-utf8-truncation.md`, `doc/ai/STATE.md`; push не выполнялся (`D-07`).
+
+
+## 2026-12-26 (AI-ассистент) <redact-token-scan> — квадратичный поиск токенов redaction vault (BUG 0142)
+
+- Основание: сообщение Автора о процессе `we`, утилизирующем CPU. Диагностика живого `we tui --resume memory` (PID 2626803, бинарник `f150fd93`+dirty): ~102% одного ядра при простаивающей сессии; стек горячего потока из core-дампа — `Agent.runLoop` -> `prepareOutboundRequest` -> `maskExplicitRequest` -> `mapMessageStrings` -> `redact.(*Engine).MaskExplicitForScan` -> `maskExplicitLocked` -> `decodeEscapesLocked` -> `tokenAtLocked`; RIP в `decodeEscapesLocked` (`pkg/redact/engine.go:679/680`) и `runtime/maps.(*Iter).Next`/`memeqbody`.
+- Первопричина: `tokenAtLocked` на каждом байте текста перебирал весь map `tokenTo` (vault) — O(длина текста x число токенов vault). Воспроизведено overlay-тестом: текст 1,04 МБ, N=1000 токенов — 23,0 с на один вызов `MaskExplicitForScan` (N=0 — 0,36 с); `Test_MaskExplicitForScanLargeVaultStaysFast` (180 КБ, 2000 токенов) — FAIL 7,76 с на `HEAD`.
+- Исправление: префиксный trie по байтам (`tokenTrieNode`, ленивая постройка) для `tokenAtLocked` с сохранением semantics longest match; инвалидация в `registerLocked` (`pkg/redact/engine.go`) и `ImportVault` (`pkg/redact/vault.go`).
+- Регресс: `pkg/redact/token_index_test.go` (`Test_TokenIndexLongestMatchAndEscapeParity`, `Test_TokenIndexInvalidatedOnVaultChange`, `Test_MaskExplicitForScanLargeVaultStaysFast`), FAIL до / PASS после (`dist/bugs/0142/before.log`, `after.log`); после: 1,04 МБ с 4000 токенов — 0,39 с; `go test ./pkg/redact ./internal/core -count=1` PASS.
+- Документы: `doc/ai/bugs/0142.redact-token-scan-cpu.md`, `doc/ai/STATE.md`; живые процессы не останавливались; push не выполнялся (`D-07`).
+
+## 2026-12-26 (AI-ассистент) — HTML-обмен сессиями (`REQ-SES-003`, `D-258`, план 0118)
+
+- Основание: указания Автора о человекочитаемом машинночитаемом экспорте/импорте сессий без новых команд и об HTML для просмотра в браузере; исследование 0033 (YAML/Markdown/XML/HTML), выбран HTML с встроенным каноническим payload.
+- Реализация: `internal/session/html_interchange.go` (скрытый `<pre id="we-session-data" hidden>`, `ParseHTML`, строгая проверка/лимит/ошибки), `import_format.go` (`ImportFormat` auto|jsonl|html, `LoadFile`, symlink/regular-file guard), CLI `session import --format`, `--export` HTML-вход через `LoadFile`, TUI `/import` и описания `/export`/`/import`; `REQ-LLM-013` соблюдён (base64 не встраивается, `images_omitted` fail-closed).
+- Проверки: unit `internal/session` (round-trip, ошибки, лимит, auto-detect/overwrite/symlink, fuzz HTML), CLI `TestSessionHTMLImportRoundTrip`, TUI `TestSessionHTMLImportRoundTrip` — PASS; `make go-check`/`make check` блокированы предсуществующим падением `TestGoldenFrames/autocomplete-80x24` и `E2E-015`/`UI-004` из-за незакоммиченной правки `internal/tui/layout.go` (`prefixCommandCompletions`), не из этой задачи; остальные проверяемые гейты PASS (см. протокол 0100).
+- Документы: `doc/SPEC/` (`REQ-SES-003`, `AC-SES-001`, SPEC-B/D/Q/T/W/H), `TRACE-MAP.tsv`/`TRACE.tsv`/`EVIDENCE.tsv`, `IDEA.md`, `FEATURES.md`, handbook/manual/man RU/EN, `D-258`, план 0118, исследование 0033, протокол 0100; push не выполнялся (`D-07`).
+
+## 2026-12-26 (AI-ассистент) — уточнение CLI/TUI: флаг `--html` и пути экспорта по умолчанию
+
+- По указанию Автора: `--format` заменён коротким флагом `--html` в `we session export/import` и TUI `/export`/`/import` (`--format` теперь отклоняется кодом 2); `--html` выбирает/принудительно задаёт HTML, импорт без флага автоопределяет формат, TUI-экспорт по `.html/.htm` остаётся HTML.
+- Пути по умолчанию: CLI `we session export <id>` без файла — stdout (JSONL или HTML с `--html`); TUI `/export` без пути — `<id>.jsonl` или `<id>.html` в рабочем каталоге (имя как в каталоге сессий, расширение по формату).
+- Проверки: `go test ./internal/session ./internal/cmd` PASS; `go test ./internal/tui -run 'TestSessionTransfer|TestSessionHTMLImport|TestCommandRegistry'` PASS; обновлены docs/SPEC/handbook/manual/man/FEATURES, `D-259`; push не выполнялся (`D-07`).
+
+`D-259` ПРИНЯТО И РЕАЛИЗОВАНО 2026-12-26 (уточнения Автора: «добавим лишь флаг --html. Так будет короче»; «в CLI без файла — stdout, в TUI — такое же имя файла как в каталоге сессий, только с требуемым расширением (jsonl или html)»). Синтаксис `we session export/import` и TUI `/export`/`/import`: флаг `--html` заменяет `--format` (`export [--html] [file]`, `import [--html] [file]`; `/export [--html] [path]`, `/import [--html] <path>`); без `--html` экспорт — JSONL (TUI-экспорт по `.html/.htm` — HTML), импорт автоопределяет формат, `--html` принудительно задаёт HTML; CLI-экспорт без файла пишет в stdout, TUI без пути — `<id>.jsonl` или `<id>.html` в рабочем каталоге (как имя файла в каталоге сессий). Обновлены `REQ-SES-003`, `AC-SES-001`, `SPEC-B/D/T/W/Q`, справка, handbook/manual/man RU/EN, `FEATURES.md`, план 0118, QA 0100; тесты `TestSessionExportHTML`, `TestSessionHTMLImportRoundTrip`, `TestSessionTransferRoundTrip`; push не выполнялся (`D-07`).

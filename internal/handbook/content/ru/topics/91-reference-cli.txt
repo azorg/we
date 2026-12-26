@@ -918,8 +918,8 @@ tags: [cli, команды, флаги, env, reference]
   - `list` — list sessions (--json for machine output)
   - `ls` — alias for list (shortcut: we ls)
   - `show` — show session metadata/messages (--json)
-  - `export <id> [file]` — export a session as JSONL (default) or HTML (--format html / .html)
-  - `import` — import a JSONL session (--overwrite)
+  - `export <id> [file]` — export a session as JSONL (default) or HTML for browser viewing/import (--html / .html)
+  - `import <file>` — import a JSONL or HTML session (--html forces HTML, --overwrite)
   - `delete` — delete a session by id
   - `fork` — fork a session with a new id (--name)
   - `rename` — rename a session
@@ -943,6 +943,7 @@ tags: [cli, команды, флаги, env, reference]
 - опции:
   - `--session-dir <string>` — session storage directory
   - `--json <bool>` — print JSON (list/show)
+  - `--html <bool>` — use HTML format for export/import
   - `--overwrite <bool>` — overwrite existing session on import
   - `--name <string>` — name for fork
 - примеры:
@@ -951,7 +952,9 @@ tags: [cli, команды, флаги, env, reference]
   - `we session list --json`
   - `we session show <id> --json`
   - `we session export <id> session.jsonl`
+  - `we session export --html <id> session.html`
   - `we session import session.jsonl --overwrite`
+  - `we session import --html session.html`
   - `we session fork <id> --name experiment`
   - `we session rename <id> "my task"`
   - `we session delete <id>`

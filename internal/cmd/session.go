@@ -138,9 +138,10 @@ func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
 	case "export":
 		fs := flag.NewFlagSet("session export", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
-		var dir, format string
+		var dir string
+		var asHTML bool
 		fs.StringVar(&dir, "session-dir", "", "session storage directory")
-		fs.StringVar(&format, "format", "", "export format: jsonl (default) or html (auto by .html extension)")
+		fs.BoolVar(&asHTML, "html", false, "export self-contained HTML (also selected by .html/.htm output)")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
 			outWritef(streams.Stderr, "we session export: %v\n", err)
 			return 2
@@ -150,19 +151,11 @@ func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
 			outWriteln(streams.Stderr, "we session export: session id is required")
 			return 2
 		}
-		format = strings.ToLower(strings.TrimSpace(format))
-		if format == "" && len(rest) > 1 {
+		if !asHTML && len(rest) > 1 {
 			lower := strings.ToLower(rest[1])
 			if strings.HasSuffix(lower, ".html") || strings.HasSuffix(lower, ".htm") {
-				format = "html"
+				asHTML = true
 			}
-		}
-		if format == "" {
-			format = "jsonl"
-		}
-		if format != "jsonl" && format != "html" {
-			outWritef(streams.Stderr, "we session export: unknown --format %q (jsonl|html)\n", format)
-			return 2
 		}
 		store, _ := sessionStore(dir)
 		var w = streams.Stdout
@@ -177,7 +170,7 @@ func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
 			w = f
 		}
 		var err error
-		if format == "html" {
+		if asHTML {
 			var sess *session.Session
 			sess, err = store.Load(ctx, rest[0])
 			if err == nil {
@@ -201,8 +194,9 @@ func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
 		fs := flag.NewFlagSet("session import", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		var dir string
-		var overwrite bool
+		var overwrite, asHTML bool
 		fs.StringVar(&dir, "session-dir", "", "session storage directory")
+		fs.BoolVar(&asHTML, "html", false, "import as self-contained HTML (otherwise auto-detected)")
 		fs.BoolVar(&overwrite, "overwrite", false, "overwrite an existing session with the same ID")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
 			outWritef(streams.Stderr, "we session import: %v\n", err)
@@ -212,8 +206,12 @@ func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
 			outWriteln(streams.Stderr, "we session import: file path is required")
 			return 2
 		}
+		format := ""
+		if asHTML {
+			format = session.ImportFormatHTML
+		}
 		store, _ := sessionStore(dir)
-		sess, err := store.Import(ctx, fs.Args()[0], overwrite)
+		sess, err := store.ImportFormat(ctx, fs.Args()[0], format, overwrite)
 		if err != nil {
 			outWritef(streams.Stderr, "we session import: %v\n", err)
 			return 1

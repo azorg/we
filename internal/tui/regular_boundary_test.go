@@ -50,7 +50,7 @@ func TestRegularRenderClippedEditorAndExtensionFooter(t *testing.T) {
 	s.cfg.Output.Level = "normal"
 	s.renderRegularRawAt(f, []rune("old\nmiddle\nlast"), 15, 10, 4, uiSnapshot{
 		footer: "extension-footer", status: "status", workingIndicator: "*", workingMessage: "running",
-	})
+	}, nil)
 	first, err := os.ReadFile(f.Name())
 	if err != nil {
 		t.Fatal(err)
@@ -58,12 +58,12 @@ func TestRegularRenderClippedEditorAndExtensionFooter(t *testing.T) {
 	if want := "\x1b[?2026h\r\x1b[37mmiddle\x1b[0m\r\n\x1b[37mlast\x1b[0m\r\n\x1b[36mextension-\x1b[0m\r\n\x1b[36m status\x1b[0m\r\x1b[2A\x1b[4C\x1b[?25h\x1b[?2026l"; string(first) != want {
 		t.Errorf("first redraw = %q, want %q", first, want)
 	}
-	if !s.regularStarted || s.regularBottomRows != 4 || s.regularEditorIndex != 1 || s.editorTop != 2 || s.editorCol != 5 || s.scrollbarShown {
+	if !s.regularStarted || s.regularBottomRows != 4 || s.regularEditorIndex != 1 || s.editorTop != 1 || s.editorCol != 5 || s.scrollbarShown {
 		t.Errorf("regular cursor/bottom = %d/%d, top %d, size %d, scrollbar = %t", s.regularEditorIndex, s.editorCol, s.editorTop, s.regularBottomRows, s.scrollbarShown)
 	}
 	s.renderRegularRawAt(f, nil, 0, 10, 4, uiSnapshot{
 		footer: "custom", status: "status", workingIndicator: "*", workingMessage: "running",
-	})
+	}, nil)
 	all, err := os.ReadFile(f.Name())
 	if err != nil {
 		t.Fatal(err)

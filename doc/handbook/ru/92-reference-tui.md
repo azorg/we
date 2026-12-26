@@ -11,6 +11,8 @@ tags: [tui, команды, клавиши, футер, reference]
 
 - `/changelog` — show version/changelog pointer
   - Show the we version and pointers to ChangeLog/CHANGELOG.md and documentation.
+- `/clr` — clear the visible transcript
+  - Clear the main transcript display without starting a new session or changing model context. Run when idle. In regular mode terminal scrollback is preserved; without a TTY past output cannot be erased.
 - `/compact` — compact context with archive (`/compact [instructions]`)
   - arg `instructions` — optional compaction instructions
   - Compact older conversation history into a local summary while archiving the full session.
@@ -93,15 +95,15 @@ tags: [tui, команды, клавиши, футер, reference]
   - Build and print the masked provider request for the prompt (including history, system prompt, tools and @path attachments) without sending it.
 - `/clone` — clone current session
   - Alias for /fork: save the current session and fork it into a new session.
-- `/export` — export session JSONL/HTML (`/export [path]`)
-  - arg `path` — output file path
-  - Save and export the current session as JSONL (or HTML when the path ends with .html).
+- `/export` — export session JSONL/HTML (`/export [--html] [path]`)
+  - arg `path` — output file path (--html selects HTML)
+  - Save and export the current session as JSONL (or self-contained HTML with --html or a .html/.htm path; HTML opens in a browser and can be re-imported).
 - `/fork` — fork current session (`/fork [message-index]`)
   - arg `message-index` — 1-based message index prefix to keep
   - Save the current session and fork it into a new session with copied history; /fork <index> keeps the prefix up to message index.
-- `/import` — import a JSONL session (`/import <path>`)
-  - arg `path` — session JSONL path
-  - Import a JSONL session file into the session store and switch to it.
+- `/import` — import a JSONL/HTML session (`/import [--html] <path>`)
+  - arg `path` — session JSONL or HTML path (--html forces HTML)
+  - Import a JSONL or HTML session file into the session store and switch to it (format is auto-detected; --html forces HTML).
 - `/name` — set session name (`/name [name]`)
   - arg `name` — session display name
   - Show or set the human-readable display name of the current session.
