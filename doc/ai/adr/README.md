@@ -83,7 +83,7 @@
 | ADR-0064 | [0064-lua-ws-subprotocol-compression.md](0064-lua-ws-subprotocol-compression.md) | WebSocket Lua: subprotocols и сжатие | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-197, D-198, план 0101 |
 | ADR-0065 | [0065-lua-dynamic-providers-auth.md](0065-lua-dynamic-providers-auth.md) | Динамические провайдеры и OAuth-хранилище для Lua | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-199, D-200, план 0101 |
 | ADR-0066 | [0066-lua-oauth-device-flow.md](0066-lua-oauth-device-flow.md) | OAuth device-flow, token и refresh для Lua | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-201, D-202, план 0101 |
-| ADR-0067 | [0067-lua-oauth-pkce-browser.md](0067-lua-oauth-pkce-browser.md) | Браузерный OAuth-PKCE flow для Lua | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-203, план 0101 |
+| ADR-0067 | [0067-lua-oauth-pkce-browser.md](0067-lua-oauth-pkce-browser.md) | Браузерный OAuth-PKCE flow для Lua | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) (D-205); реализовано (D-203, D-204) | D-203, план 0101 |
 | ADR-0068 | [0068-lua-api-core.md](0068-lua-api-core.md) | Lua API расширений: ядро, контекст, состояние и наблюдаемость (консолидация 0046–0060) | ДЕЙСТВУЕТ | D-205 |
 | ADR-0069 | [0069-lua-api-integrations.md](0069-lua-api-integrations.md) | Lua API расширений: сеть, HTTP/WebSocket, SQLite и OAuth-провайдеры (консолидация 0059–0067) | ДЕЙСТВУЕТ | D-205 |
 | ADR-0070 | [0070-tui-workdir-switch.md](0070-tui-workdir-switch.md) | Смена рабочего каталога в TUI (`/cd`) и CLI (`-C`/`--workdir`) | ПРИНЯТО (реализовано, план 0106 ВЫПОЛНЕНО) | D-206, план 0106 |
