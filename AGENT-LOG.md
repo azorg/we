@@ -2,6 +2,11 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-26 (AI-ассистент) <small-tails> — закрыты мелкие остатки: UI-107 и EOF-маркеры
+
+- `/init`: добавлен tmux-сценарий `UI-107` (`scripts/tui-tmux-test.py`, `TUI-CHECKS.tsv`): fullscreen `/init` (отмена `n`, подтверждение `y`, `created:`, `[Context] project AGENTS.md`, повторный отказ) и regular `/init CLAUDE.md`; `make tui-tmux-check` PASS — 93 проверки. Обновлены `QA-0104`, план 0119 (`UI-107`), `we-tui-testing` SKILL (`UI-001..107`, `/init`), `TRACE-MAP`/`TRACE`, `EVIDENCE`.
+- Маркеры исходников: `// EOF: "<имя>"` добавлены в 61 Go-файл без маркера; `tools/confdocs` теперь генерирует `// File: "docs_gen.go"`/`// EOF: "docs_gen.go"`, `docs_gen.go` перегенерирован; все Go-файлы имеют `// File:` и `// EOF:`.
+
 ## 2026-12-26 (AI-ассистент) <bug-0147-fix> — BUG 0147 закрыт: изоляция WE_OFFLINE в тесте
 
 - [BUG 0147](doc/ai/bugs/0147.cli-test-offline-env-leak.md): в `TestStartupRejectsMissingRedactionLibrary` добавлен `t.Setenv("WE_OFFLINE", "")`; `--offline` больше не оставляет переменную окружения процессу и не ломает последующие тесты `internal/cmd` (doctor/proxy, многократный прогон). Регресс: `go test -count=2 -tags we_firefox_mcp ./internal/cmd` PASS (`dist/bugs/0147/before.log` FAIL до, `after.log` PASS после); `go test -count=2 ./internal/cmd` и целевой `-race` PASS; `make ai-docs-check`/`index-check` PASS; push не выполнялся.
