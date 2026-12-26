@@ -94,6 +94,9 @@ func TestHandbookToolErrorsAndLang(t *testing.T) {
 	if got := CallResource("handbook", json.RawMessage(`{"action":"list"}`)); got != "." {
 		t.Errorf("CallResource(handbook) = %q, want .", got)
 	}
+	if got := handbookSuggestions("en", "redaction"); !strings.Contains(got, "redaction") {
+		t.Errorf("handbookSuggestions(redaction) = %q, want a redaction topic", got)
+	}
 }
 
 // EOF: "handbook_test.go"

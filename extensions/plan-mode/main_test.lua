@@ -84,6 +84,8 @@ function Test_Register_Commands()
   assert(spec.tools[1].name == "plan_write", "tool name: " .. tostring(spec.tools[1].name))
   assert(spec.tools[1].schema.type == "object", "schema type")
   assert(spec.tools[1].schema.required[1] == "steps", "schema must require steps")
+  assert(string.find(spec.tools[1].description, "do not retry", 1, true),
+    "tool description must tell the model not to retry inactive plan mode")
   assert(spec.tools[1].schema.properties.steps.type == "array", "steps property type")
   assert(#spec.commands == 1, "expected one command")
   assert(spec.commands[1].name == "plan", "command name: " .. tostring(spec.commands[1].name))

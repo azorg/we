@@ -453,7 +453,7 @@ local function plan_write(args)
     error("plan_write: arguments must be a table")
   end
   if current_mode == MODE_OFF then
-    error("plan_write: plan mode is not active; use /plan on first")
+    error("plan_write: plan mode is not active; ask the user to run /plan first (do not retry)")
   end
   current_steps = validate_steps(args.steps)
   save_session_state()
@@ -656,8 +656,9 @@ function register()
     tools = {{
       name = "plan_write",
       description = "Record the complete ordered plan for this session. "
-        .. "Allowed in plan and execute modes; each step has text and an optional done boolean. "
-        .. "Returns the numbered plan steps.",
+        .. "Requires active plan mode or execute mode; if plan mode is not active, "
+        .. "ask the user to run /plan and do not retry. Each step has text and an "
+        .. "optional done boolean. Returns the numbered plan steps.",
       schema = {
         type = "object",
         properties = {

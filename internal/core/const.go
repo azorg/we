@@ -95,6 +95,10 @@ const (
 	// loop stops early because identical tool calls repeat with unchanged
 	// results; it is not an execution error (D-90 style status).
 	progressStallText = "Stopped early: progress stall, the same tool call(s) repeated %d times in a row with identical results (%s). Partial work is preserved in the transcript; send another message (for example \"continue\") to continue."
+	// progressStallFailureText is a normal assistant status message used when
+	// the same deterministic failure class repeats across tool batches without
+	// a successful result (including alternating commands/resources).
+	progressStallFailureText = "Stopped early: progress stall, the same failure class (%s) repeated %d times in a row without a successful tool result (%s). Partial work is preserved in the transcript; change the approach or ask the user, then send another message (for example \"continue\") to continue."
 	// finalizationReason* label why the step budget was finalized in
 	// message_end/turn_end/finalization_fallback event payloads.
 	finalizationReasonStepLimit     = "step_limit"

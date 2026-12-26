@@ -288,7 +288,7 @@ local function validate_items(raw)
     end
     local text = trim_text(entry.text)
     if text == "" then
-      error(string.format("todo_write: item %d text is required", index))
+      error(string.format("todo_write: item %d text is required (use field text, 1..200 characters; do not use content)", index))
     end
     if overflow_at(text, MAX_TEXT_CHARS) then
       error(string.format("todo_write: item %d text exceeds %d characters", index, MAX_TEXT_CHARS))
@@ -406,7 +406,8 @@ function register()
       description = "Session TODO list. Always pass the complete list: mark finished "
         .. "items done=true immediately, and send todos=[] when all work is "
         .. "finished or abandoned. Never leave stale unchecked items. "
-        .. "Returns the numbered list.",
+        .. "Each item is {text: string (1..200 characters), done: boolean}; use the field "
+        .. "text, not content. Returns the numbered list.",
       schema = {
         type = "object",
         properties = {

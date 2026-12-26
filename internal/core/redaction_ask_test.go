@@ -51,7 +51,7 @@ func TestRunRedactionAskMaskSendCancel(t *testing.T) {
 		if strings.Contains(string(raw), "alice@example.com") {
 			t.Fatalf("mask decision leaked raw email: %s", raw)
 		}
-		if !strings.Contains(capture.reqs[0].System, "# Redaction") || !strings.Contains(capture.reqs[0].System, "placeholder tokens") {
+		if !strings.Contains(capture.reqs[0].System, "# Redaction") || !strings.Contains(capture.reqs[0].System, "placeholder tokens") || !strings.Contains(capture.reqs[0].System, "do not retry with another guessed variant") {
 			t.Errorf("system prompt missing redaction contract")
 		}
 		if engine.Decision("alice@example.com") != "mask" {

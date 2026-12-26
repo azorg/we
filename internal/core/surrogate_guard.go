@@ -89,7 +89,7 @@ func surrogateFindingValues(findings []redact.SurrogateFinding) []string {
 // unresolvedSurrogateResult rejects a mutating tool call in strict reject
 // mode when arguments contain surrogate-shaped values missing from the vault.
 func unresolvedSurrogateResult(call llm.ContentBlock, findings []string) llm.ContentBlock {
-	message := fmt.Sprintf("error: unresolved redaction surrogate(s) in %s arguments: %s; tool not executed (ask the user to repeat the value)", call.Name, redact.FormatSurrogateFindings(findings))
+	message := fmt.Sprintf("error: unresolved redaction surrogate(s) in %s arguments: %s; tool not executed (use the literal value from the user/tool output or ask the user; do not retry with modified values)", call.Name, redact.FormatSurrogateFindings(findings))
 	return llm.ContentBlock{
 		Type:      "tool_result",
 		ToolUseID: call.ID,
@@ -112,7 +112,7 @@ func surrogateRejectionResult(call llm.ContentBlock, re *redact.Engine, findings
 // estimated probability that the model invented an unresolved surrogate shape
 // reaches redact.SurrogateInventionThreshold.
 func inventedSurrogateResult(call llm.ContentBlock, findings []string) llm.ContentBlock {
-	message := fmt.Sprintf("error: invented redaction surrogate(s) in %s arguments (estimated probability >= %d%%): %s; tool not executed (ask the user to repeat the value)", call.Name, redact.SurrogateInventionThreshold, redact.FormatSurrogateFindings(findings))
+	message := fmt.Sprintf("error: invented redaction surrogate(s) in %s arguments (estimated probability >= %d%%): %s; tool not executed (use the literal value from the user/tool output or ask the user; do not retry with modified values)", call.Name, redact.SurrogateInventionThreshold, redact.FormatSurrogateFindings(findings))
 	return llm.ContentBlock{
 		Type:      "tool_result",
 		ToolUseID: call.ID,

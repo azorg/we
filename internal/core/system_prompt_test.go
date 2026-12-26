@@ -71,6 +71,9 @@ func TestSystemPromptSectionsOrder(t *testing.T) {
 		"`read` to inspect files",
 		"`idx` before `grep`",
 		"Batch related edits to one file in a single `edit` call.",
+		"Shell guard: command substitution `$(...)`",
+		"Never read or copy secret-like paths",
+		"`grep`/`rg` exit code 1 with no output means no matches",
 		"Resolve relative paths against the skill's directory",
 		"<description>code &quot;review&quot; &amp; checks</description>",
 	} {

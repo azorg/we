@@ -675,4 +675,102 @@ func TestRun_ProviderErrorPreservesPartialMessages(t *testing.T) {
 	}
 }
 
+func TestRun_AlternatingFailureClassTriggersProgressGuard(t *testing.T) {
+	dir := t.TempDir()
+	reg := tools.NewRegistry()
+	reg.Register(tools.Tool{
+		Name:        "probe",
+		Description: "returns a deterministic guard failure for the target",
+		Schema:      map[string]any{"type": "object"},
+		Handler: func(_ context.Context, _ string, raw json.RawMessage, _ tools.Policy) (tools.Result, error) {
+			var in struct {
+				Target string `json:"target"`
+			}
+			_ = json.Unmarshal(raw, &in)
+			return tools.Result{
+				Output:  fmt.Sprintf("secret path: access to %s is denied", in.Target),
+				IsError: true,
+			}, nil
+		},
+	})
+	const maxSteps = 20
+	fc := &fakeClient{}
+	for i := 0; i <= maxSteps; i++ {
+		target := "one.key"
+		if i%2 == 1 {
+			target = "two.pem"
+		}
+		input, _ := json.Marshal(map[string]string{"target": target})
+		fc.responses = append(fc.responses, &llm.Response{Content: []llm.ContentBlock{{
+			Type: "tool_use", ID: fmt.Sprintf("call_%d", i), Name: "probe", Input: input,
+		}}})
+	}
+	var fallbacks []map[string]any
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: maxSteps,
+		Client: fc, Registry: reg,
+		ExtensionEvent: func(name string, payload map[string]any) {
+			if name == "finalization_fallback" {
+				fallbacks = append(fallbacks, payload)
+			}
+		},
+	}, "alternating failures")
+	if err != nil {
+		t.Fatalf("err = %v, want stall status", err)
+	}
+	if len(fc.reqs) != progressStallRepeatLimit {
+		t.Fatalf("provider requests = %d, want %d (alternating failure guard)", len(fc.reqs), progressStallRepeatLimit)
+	}
+	for _, want := range []string{"Stopped early", "progress stall", "guard:path", "probe"} {
+		if !strings.Contains(res.Text, want) {
+			t.Errorf("stall status = %q, want substring %q", res.Text, want)
+		}
+	}
+	if res.Outcome.Reason != FinishProgressStall || res.Outcome.ToolCalls != progressStallRepeatLimit {
+		t.Errorf("outcome = %+v, want progress_stall tool_calls=%d", res.Outcome, progressStallRepeatLimit)
+	}
+	if len(fallbacks) != 1 || fallbacks[0]["reason"] != finalizationReasonProgressStall ||
+		fallbacks[0]["failure_class"] != "guard:path" || fallbacks[0]["repeats"] != progressStallRepeatLimit {
+		t.Errorf("finalization_fallback payloads = %+v, want one progress_stall guard:path", fallbacks)
+	}
+}
+
+func TestRun_SuccessResetsFailureClassStreak(t *testing.T) {
+	dir := t.TempDir()
+	reg := tools.NewRegistry()
+	reg.Register(tools.Tool{
+		Name:        "probe",
+		Description: "returns failure or success based on mode",
+		Schema:      map[string]any{"type": "object"},
+		Handler: func(_ context.Context, _ string, raw json.RawMessage, _ tools.Policy) (tools.Result, error) {
+			var in struct {
+				Mode string `json:"mode"`
+			}
+			_ = json.Unmarshal(raw, &in)
+			if in.Mode == "ok" {
+				return tools.Result{Output: "progress"}, nil
+			}
+			return tools.Result{Output: "secret path: access to one.key is denied", IsError: true}, nil
+		},
+	})
+	fc := &fakeClient{}
+	for i, mode := range []string{"fail", "fail", "ok", "fail", "fail"} {
+		input, _ := json.Marshal(map[string]string{"mode": mode})
+		fc.responses = append(fc.responses, &llm.Response{Content: []llm.ContentBlock{{
+			Type: "tool_use", ID: fmt.Sprintf("call_%d", i), Name: "probe", Input: input,
+		}}})
+	}
+	fc.responses = append(fc.responses, &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "done"}}})
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: 10,
+		Client: fc, Registry: reg,
+	}, "failure class reset")
+	if err != nil || res.Text != "done" {
+		t.Fatalf("Run = %q err=%v, want done without a false stall", res.Text, err)
+	}
+	if len(fc.reqs) != 6 || res.Outcome.Reason != FinishCompleted || res.Outcome.ToolCalls != 5 {
+		t.Errorf("requests=%d outcome=%+v, want 6 completed tool_calls=5", len(fc.reqs), res.Outcome)
+	}
+}
+
 // EOF: "loop_test.go"

@@ -99,8 +99,40 @@ func TestBashCancelResultIncludesCauseAndDuration(t *testing.T) {
 	if err != nil {
 		t.Fatalf("bash timeout err = %v", err)
 	}
-	if !res.IsError || !strings.Contains(res.Output, "command timed out after") || !strings.Contains(res.Output, "elapsed") || !strings.Contains(res.Output, "cause: context deadline exceeded") {
+	if !res.IsError || !strings.Contains(res.Output, "command timed out after") || !strings.Contains(res.Output, "elapsed") || !strings.Contains(res.Output, "cause: context deadline exceeded") || !strings.Contains(res.Output, "timeout_ms") {
 		t.Fatalf("timeout output = %q", res.Output)
+	}
+}
+
+func TestBashRedirectedEmptyOutputHint(t *testing.T) {
+	dir := t.TempDir()
+	reg := NewBuiltins()
+	res, err := reg.Execute(context.Background(), dir, "bash", json.RawMessage(`{"command":"echo hidden > out.log 2>&1; exit 3"}`))
+	if err != nil {
+		t.Fatalf("bash error: %v", err)
+	}
+	if !res.IsError || !strings.Contains(res.Output, "exit code 3") || !strings.Contains(res.Output, "read that log") {
+		t.Errorf("redirected empty exit output = %+v", res)
+	}
+	// Empty non-redirected output stays unadorned.
+	res, _ = reg.Execute(context.Background(), dir, "bash", json.RawMessage(`{"command":"exit 4"}`))
+	if !res.IsError || strings.Contains(res.Output, "read that log") {
+		t.Errorf("plain exit output = %+v", res)
+	}
+}
+
+func TestEditOldTextNotFoundHint(t *testing.T) {
+	dir := t.TempDir()
+	reg := NewBuiltins()
+	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("one\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := reg.Execute(context.Background(), dir, "edit", json.RawMessage(`{"path":"notes.txt","old":"missing","new":"x"}`))
+	if err != nil || !res.IsError {
+		t.Fatalf("edit missing old text: %+v err=%v", res, err)
+	}
+	if !strings.Contains(res.Output, "old text not found") || !strings.Contains(res.Output, "retry once with the exact text") {
+		t.Errorf("edit error = %q", res.Output)
 	}
 }
 

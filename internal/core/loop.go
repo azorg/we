@@ -731,6 +731,9 @@ func toolGuidanceBlock(reg *tools.Registry) string {
 	}
 	if has("bash") {
 		rules = append(rules, "Do not chain shell commands with separators such as `echo \"====\";`; the output becomes noisy for the user.")
+		rules = append(rules, "Shell guard: command substitution `$(...)`, backticks, process substitution `<(...)`, ANSI-C `$'...'` quoting, base64/hex decoding, and pipes into shells are rejected unless the user explicitly approved full access. If `bash` rejects a construct, do not retry variations: rewrite the command without it or use dedicated file tools.")
+		rules = append(rules, "Never read or copy secret-like paths (`*.key`, `*.pem`, `auth.yaml`, `credentials`, `~/.ssh`); if a path is denied as secret, do not retry variations: ask the user or use a non-secret path.")
+		rules = append(rules, "`grep`/`rg` exit code 1 with no output means no matches, not a tool failure. If a command exits non-zero with empty output, inspect any redirected log file or rerun without redirecting output.")
 	}
 	if len(rules) == 0 {
 		return ""

@@ -492,6 +492,8 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 	truncations := 0
 	lastProgressSig := ""
 	progressRepeats := 0
+	lastFailureClass := ""
+	failureRepeats := 0
 	for step := 0; ; step++ {
 		if a.opts.MaxSteps > 0 && step >= a.opts.MaxSteps {
 			if stats.windowProductive {
@@ -845,6 +847,20 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 		if progressRepeats >= progressStallRepeatLimit {
 			return a.progressStallFallback(usage, step, progressRepeats, toolBatchNames(toolUses), emit), nil
 		}
+		failureClass := toolBatchFailureClass(results)
+		switch failureClass {
+		case "":
+			lastFailureClass = ""
+			failureRepeats = 0
+		case lastFailureClass:
+			failureRepeats++
+		default:
+			lastFailureClass = failureClass
+			failureRepeats = 1
+		}
+		if failureRepeats >= progressStallRepeatLimit {
+			return a.progressStallFailureFallback(usage, step, failureRepeats, toolBatchNames(toolUses), failureClass, emit), nil
+		}
 		// Steering queued during the tool batch is drained at the top of the next iteration.
 	}
 }
@@ -913,7 +929,7 @@ func maxTokensContinuationError(maxTokens int) error {
 }
 
 func unresolvedPlaceholderResult(call llm.ContentBlock, tokens []string) llm.ContentBlock {
-	message := fmt.Sprintf("error: unresolved redaction placeholder(s) in %s arguments: %s; tool not executed (ask the user to repeat the value)", call.Name, strings.Join(tokens, ", "))
+	message := fmt.Sprintf("error: unresolved redaction placeholder(s) in %s arguments: %s; tool not executed (use the literal value from the user/tool output or ask the user; do not retry with modified values)", call.Name, strings.Join(tokens, ", "))
 	return llm.ContentBlock{
 		Type:      "tool_result",
 		ToolUseID: call.ID,
@@ -1296,6 +1312,36 @@ func (a *Agent) progressStallFallback(usage Usage, step, repeats int, toolNames 
 		"reason": finalizationReasonProgressStall,
 		"step":   step, "max_steps": a.opts.MaxSteps,
 		"repeats": repeats, "tools": strings.Join(toolNames, ", "), "text": text,
+	})
+	return a.result(text, usage)
+}
+
+// progressStallFailureFallback stops the run before the step limit when the
+// same deterministic failure class repeats across consecutive tool batches
+// without a successful result, including alternating commands or resources.
+// The partial history and usage are preserved; the stall is an explicit status
+// (not an execution error) and its cause is reported through events/extensions.
+func (a *Agent) progressStallFailureFallback(usage Usage, step, repeats int, toolNames []string, failureClass string, emit func(Event)) Result {
+	if a.stats != nil {
+		a.stats.reason = FinishProgressStall
+	}
+	text := fmt.Sprintf(progressStallFailureText, failureClass, repeats, strings.Join(toolNames, ", "))
+	a.messages = append(a.messages, llm.Message{
+		Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
+	})
+	emit(Event{Type: EventTurnEnd, Delta: text, Final: true})
+	a.emitExtension("message_end", map[string]any{
+		"role": "assistant", "text": text, "reason": finalizationReasonProgressStall,
+	})
+	a.emitExtension("turn_end", map[string]any{
+		"step": step, "text": text, "reason": finalizationReasonProgressStall,
+		"has_tool_calls": false, "final": true,
+	})
+	a.emitExtension("finalization_fallback", map[string]any{
+		"reason": finalizationReasonProgressStall,
+		"step":   step, "max_steps": a.opts.MaxSteps,
+		"repeats": repeats, "tools": strings.Join(toolNames, ", "),
+		"failure_class": failureClass, "text": text,
 	})
 	return a.result(text, usage)
 }

@@ -46,6 +46,8 @@ function Test_Register_Commands()
     "tool description must tell the model to mark done items")
   assert(string.find(spec.tools[1].description, "todos=[]", 1, true),
     "tool description must tell the model to clear finished lists")
+  assert(string.find(spec.tools[1].description, "not content", 1, true),
+    "tool description must name the text field")
   assert(type(request_append) == "function", "request_append missing")
   assert(#spec.commands == 1, "expected one command")
   assert(spec.commands[1].name == "todo", "command name: " .. tostring(spec.commands[1].name))

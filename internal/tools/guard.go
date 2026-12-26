@@ -520,7 +520,7 @@ var shellCommands = map[string]bool{
 }
 
 func obfuscatedShellError(construct string) error {
-	return fmt.Errorf("command rejected: dynamic/obfuscated shell construct %q cannot be inspected safely", construct)
+	return fmt.Errorf("command rejected: dynamic/obfuscated shell construct %q cannot be inspected safely; rewrite without it or use dedicated file tools (retrying variants will be denied)", construct)
 }
 
 func isHexDigit(c byte) bool {
@@ -570,15 +570,24 @@ func checkForbiddenShellTargets(command string) error {
 }
 
 func checkShellObfuscation(lower, original string) error {
-	patterns := []string{
+	for _, pat := range []string{
 		"base64 -d", "base64 --decode", "base32 -d",
 		"xxd -r", "xxd --revert",
-		"$(", "`", "<(", "$'",
-	}
-	for _, pat := range patterns {
+	} {
 		if strings.Contains(lower, pat) {
 			return obfuscatedShellError(pat)
 		}
+	}
+	active := scanActiveShellConstructs(original)
+	switch {
+	case active.dollarParen:
+		return obfuscatedShellError("$(")
+	case active.backtick:
+		return obfuscatedShellError("`")
+	case active.processSub:
+		return obfuscatedShellError("<(")
+	case active.ansiCQuote:
+		return obfuscatedShellError("$'")
 	}
 	if construct := shellPipeToShellConstruct(original); construct != "" {
 		return obfuscatedShellError(construct)
@@ -1086,8 +1095,10 @@ func checkBashCommand(workDir, command string, pol Policy) error {
 				}
 			}
 		}
-		// Scan arguments (not the executable token unless it is a path target)
-		for _, a := range args {
+		// Scan arguments (not the executable token unless it is a path target).
+		// grep/rg patterns are not paths; only pattern files and search paths
+		// are checked against the secret-path policy.
+		for _, a := range shellPathCheckArgs(cmdName, args) {
 			if strings.HasPrefix(a, "-") && !strings.Contains(a, "/") {
 				continue
 			}
