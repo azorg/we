@@ -99,7 +99,7 @@
 
 | ADR-0077 | [0077-render-hint-system-prompt.md](0077-render-hint-system-prompt.md) | Подсказка о рендеринге Mermaid в системном промпте TUI (только main-сессия; Markdown/LaTeX не дублируются по A/B-эксперименту) | ПРИНЯТО | `D-244`, протокол 0091 |
 
-| ADR-0081 | [0081-editor-panels-above.md](0081-editor-panels-above.md) | Списки и виджеты над полем ввода TUI | На утверждении Автора | `D-254` |
+| ADR-0081 | [0081-editor-panels-above.md](0081-editor-panels-above.md) | Списки и виджеты над полем ввода TUI | ПРИНЯТО (реализовано) | `D-254` |
 | ADR-0082 | [0082-tui-autocomplete-submit.md](0082-tui-autocomplete-submit.md) | ENTER отправляет строку редактора без применения автодополнения; Tab/Shift+Tab — явное принятие | ПРИНЯТО | `D-260`, `REQ-TUI-048` |
 
 | ADR-0083 | [0083-agents-md-init.md](0083-agents-md-init.md) | Создание проектных инструкций `AGENTS.md`: CLI `we init` и TUI `/init` с подтверждением; защита `REQ-SEC-030` не ослабляется | ПРИНЯТО (реализовано, план 0119 ВЫПОЛНЕНО, QA-0104) | `D-261`, план 0119 |
