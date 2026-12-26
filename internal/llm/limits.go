@@ -240,12 +240,11 @@ func decimalDelay(v string, unit time.Duration) (delay time.Duration, valid, blo
 	if v == "" || strings.IndexFunc(v, func(r rune) bool { return r < '0' || r > '9' }) >= 0 {
 		return 0, false, false
 	}
-	v = strings.TrimLeft(v, "0")
-	if v == "" {
-		return 0, true, false
+	if unit <= 0 {
+		return 0, true, true
 	}
-	n, err := strconv.ParseUint(v, 10, 64)
-	if err != nil || n > uint64(math.MaxInt64/int64(unit)) {
+	n, err := strconv.ParseInt(v, 10, 64)
+	if err != nil || n > math.MaxInt64/int64(unit) {
 		return 0, true, true
 	}
 	return time.Duration(n) * unit, true, false

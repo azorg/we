@@ -10,6 +10,33 @@ import (
 	"time"
 )
 
+func TestDecimalDelayBounds(t *testing.T) {
+	for _, tc := range []struct {
+		input   string
+		unit    time.Duration
+		want    time.Duration
+		valid   bool
+		blocked bool
+	}{
+		{"9223372036854775807", time.Nanosecond, 1<<63 - 1, true, false},
+		{"9223372036854775808", time.Nanosecond, 0, true, true},
+		{"18446744073709551616", time.Second, 0, true, true},
+		{"0009223372036", time.Second, 9223372036 * time.Second, true, false},
+		{"9223372037", time.Second, 0, true, true},
+		{"000", time.Millisecond, 0, true, false},
+		{"+1", time.Second, 0, false, false},
+		{"-1", time.Second, 0, false, false},
+		{"1", -time.Second, 0, true, true},
+		{"1", 0, 0, true, true},
+	} {
+		got, valid, blocked := decimalDelay(tc.input, tc.unit)
+		if got != tc.want || valid != tc.valid || blocked != tc.blocked {
+			t.Errorf("decimalDelay(%q, %v) = (%v, %t, %t), want (%v, %t, %t)",
+				tc.input, tc.unit, got, valid, blocked, tc.want, tc.valid, tc.blocked)
+		}
+	}
+}
+
 func TestNewHTTPErrorParsesRetryAndResetHeaders(t *testing.T) {
 	now := time.Now()
 	resp := &http.Response{

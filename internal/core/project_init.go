@@ -75,7 +75,7 @@ func CreateProjectInstructions(dir string, names ...string) ([]string, error) {
 	}
 	for _, name := range cleaned {
 		path := filepath.Join(dir, name)
-		// #nosec G304 -- explicit project instruction path created with O_EXCL|O_NOFOLLOW
+		// #nosec G302 G304 -- Shared project documentation uses a static, non-sensitive template and exclusive creation with O_EXCL|O_NOFOLLOW.
 		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL|O_NOFOLLOW, 0o644)
 		if err != nil {
 			cleanup()
