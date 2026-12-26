@@ -2,6 +2,10 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-26 (AI-ассистент) <adr-0055-approved> — Автор утвердил ADR-0055
+
+- Автор 2026-12-26 утвердил ADR-0055 (системный промпт: гибридная разметка, секции `# Tools`/`# Model`/`# Environment`). Статус ADR-0055 и строка `adr/README.md` → `ПРИНЯТО (реализовано, план 0104 ВЫПОЛНЕНО)`; `D-171` → `ПРИНЯТО И РЕАЛИЗОВАНО`; план 0104 добавлен в реестр `plans/README.md`.
+
 ## 2026-12-26 (AI-ассистент) <pre-release-check> — цель make pre-release-check
 
 - Добавлена цель `make pre-release-check`: последовательно запускает `sbom`, `release-check`, `test-race`, `e2e-matrix-check`, `redact-corpus-check`, `ext-pilot-check`, `check-external`, `itest`, firefox-tag тесты, дополнительные fuzz-цели, `windows-check`, `build-linux-arm64`, `build-redact`, `docs`; PATH дополняется `$(CURDIR)/bin` для закреплённых инструментов; цель добавлена в `.PHONY`/help, описана в `AGENTS.md`, `SPEC-M`, `SPEC-R`.

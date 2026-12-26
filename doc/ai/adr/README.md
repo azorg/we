@@ -71,7 +71,7 @@
 | ADR-0052 | [0052-lua-exec-time.md](0052-lua-exec-time.md) | Структурированный запуск процессов и время в Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-166 |
 | ADR-0053 | [0053-lua-logging.md](0053-lua-logging.md) | Журналы Lua через логгер хоста | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-169, план 0101 |
 | ADR-0054 | [0054-lua-context-storage.md](0054-lua-context-storage.md) | Контекст вызова и расширенное хранилище Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-174, план 0101 |
-| ADR-0055 | [0055-system-prompt.md](0055-system-prompt.md) | Системный промпт: гибридная разметка, секции `# Tools`/`# Model`/`# Environment`, порядок «стабильные → изменчивые», сравнение с pi/opencode/codewhale | ПРОЕКТ РЕАЛИЗОВАН | D-171, план 0104 |
+| ADR-0055 | [0055-system-prompt.md](0055-system-prompt.md) | Системный промпт: гибридная разметка, секции `# Tools`/`# Model`/`# Environment`, порядок «стабильные → изменчивые», сравнение с pi/opencode/codewhale | ПРИНЯТО (реализовано, план 0104 ВЫПОЛНЕНО) | D-171, план 0104 |
 | ADR-0056 | [0056-lua-session-state.md](0056-lua-session-state.md) | Branch-aware состояние сессии Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-173, D-175, план 0101 |
 | ADR-0057 | [0057-lua-usage-widgets.md](0057-lua-usage-widgets.md) | Событие usage и очистка виджетов Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-179, D-180, план 0101 |
 | ADR-0058 | [0058-lua-net-ask.md](0058-lua-net-ask.md) | Подтверждение и динамический allowlist сети Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-181, D-182, план 0101 |
