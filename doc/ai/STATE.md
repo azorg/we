@@ -24,6 +24,8 @@
 
 ## Текущий контекст (передача сессии 2026-12-22, перед пересборкой/перезапуском `we`)
 
+- **2026-12-26**: цель `make pre-release-check`: полный предполётный прогон репозитория (sbom, release-check, race, e2e, redact corpus, ext-pilot, external modules, itest, firefox-tag тесты, доп. fuzz, windows/Linux arm64 cross-build, build-redact, docs); PATH дополняется `$(CURDIR)/bin`; описано в SPEC-M/SPEC-R/AGENTS.md; компоненты проверены в чистом worktree; push не выполнялся (`D-07`).
+
 - **2026-12-26: research 0035 / план 0120 — ошибки инструментов и устойчивость**: контекстный shell guard (кавычки/heredoc, `$(`/backtick/`<(`/`$'`, шаблоны `grep`/`rg`), progress stall по повтору класса отказа (A/B-циклы), подсказки системного промпта/redaction/ошибок, handbook topics и описания plan/todo; SPEC `REQ-SEC-032/038/047`; подробности — [research 0035](research/0035.tool-error-recovery-analysis.md), [план 0120](plans/0120.plan-tool-error-recovery.md).
 
 - **2026-12-26: `we init` и `/init` (`D-261`, [ADR-0083](adr/0083-agents-md-init.md), [план 0119](plans/0119.plan-agents-md-init.md), [QA-0104](qa/0104.agents-md-init.md))**: проектные инструкции `AGENTS.md`/`CLAUDE.md` создаются явными хостовыми действиями (CLI `--yes`/TTY-подтверждение; TUI диалог `y/n` с перечитыванием контекста и `[Context]`), без перезаписи и без ослабления `REQ-SEC-030`; `REQ-CLI-010`/`REQ-TUI-049`/`AC-CLI-05`/`AC-TUI-10`; SPEC-D/F/V/W/Q, TRACE/EVIDENCE, manual/man/handbook/golden обновлены.

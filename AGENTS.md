@@ -163,6 +163,7 @@ index` нужен только для статических карт); гене
 
 ```bash
 make check       # обязательные проверки перед коммитом (L0/L1)
+make pre-release-check # все предрелизные проверки репозитория (release, race, e2e, extensions, windows, docs)
 make blanklines-check # CODING-STANDARD §17 (входит в make check)
 make brief       # сводка состояния
 make idea-pdf    # IDEA.md -> IDEA.pdf (производный, с отпечатком)
@@ -194,7 +195,9 @@ CI: `.github/workflows/ci.yml` (GitHub Actions, `ubuntu-24.04`) — `make check`
 `build-linux-arm64`, `docs`. В CI нет приватного `../ai-rnd`: `ai-docs-check`,
 `idea-check`, `debt-check`, `readme-check` и внешние Markdown-ссылки печатают
 явный `SKIP` (локально при наличии `../ai-rnd` выполняются). `tui-width-check`
-без эмуляторов — `SKIP`.
+без эмуляторов — `SKIP`. Полный локальный набор всех CI-джобов и
+предполётных проверок — `make pre-release-check` (включает `make sbom` и
+`make release-check`).
 
 ## 6. Архитектура и направления (кратко; детали — в SPEC)
 

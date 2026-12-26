@@ -2,6 +2,11 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-26 (AI-ассистент) <pre-release-check> — цель make pre-release-check
+
+- Добавлена цель `make pre-release-check`: последовательно запускает `sbom`, `release-check`, `test-race`, `e2e-matrix-check`, `redact-corpus-check`, `ext-pilot-check`, `check-external`, `itest`, firefox-tag тесты, дополнительные fuzz-цели, `windows-check`, `build-linux-arm64`, `build-redact`, `docs`; PATH дополняется `$(CURDIR)/bin` для закреплённых инструментов; цель добавлена в `.PHONY`/help, описана в `AGENTS.md`, `SPEC-M`, `SPEC-R`.
+- Проверены компоненты цели в отдельном чистом worktree: release-check PASS (check PASS), test-race PASS, e2e-matrix-check/redact-corpus-check/ext-pilot-check/check-external/itest/windows-check/build-linux-arm64/build-redact/docs PASS; дополнительные fuzz-цели PASS; push не выполнялся (`D-07`).
+
 ## 2026-12-26 (AI-ассистент) <we-init> — `we init` и `/init` закрывают ADR-0083 и план 0119
 
 - ADR-0083 принято, план 0119 выполнен (7/7), протокол [QA-0104](doc/ai/qa/0104.agents-md-init.md); `D-261` — ПРИНЯТО И РЕАЛИЗОВАНО. Номер требования исправлен: `REQ-CLI-010` (номер `REQ-CLI-009` занят единым синтаксисом длинных флагов, BUG 0146), `REQ-TUI-049`, `AC-CLI-05`, `AC-TUI-10`.

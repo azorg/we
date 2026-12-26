@@ -46,7 +46,7 @@ export LC_ALL = C
         build-redact \
         build-mcp-firefox test-mcp-firefox build-mcp-chromium test-mcp-chromium \
         docs hooks check-external code-docrefs blanklines-check readme readme-check \
-        confdocs confdocs-check handbook handbook-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check norm-map-check sbom sbom-check regressions-check agent-review-check release-check index index-check index-test secdev-check safe-go-scan coverage-check fuzz-smoke config-matrix-check textual-toolcall-check gosec-check govulncheck-check \
+        confdocs confdocs-check handbook handbook-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check norm-map-check sbom sbom-check regressions-check agent-review-check release-check pre-release-check index index-check index-test secdev-check safe-go-scan coverage-check fuzz-smoke config-matrix-check textual-toolcall-check gosec-check govulncheck-check \
         install uninstall root-check redact-corpus-check
 
 help: ## show this help
@@ -384,6 +384,39 @@ regressions-check: ## known regressions registry gate (SPEC-M)
 
 release-check: check sbom-check regressions-check agent-review-check ## pre-flight release checks
 	@echo "release-check: ok ($(VERSION_STR))"
+
+pre-release-check: ## run all pre-release repository checks (CI + release)
+	@echo "pre-release-check: sbom"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory sbom
+	@echo "pre-release-check: release-check"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory release-check
+	@echo "pre-release-check: test-race"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory test-race
+	@echo "pre-release-check: e2e-matrix-check"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory e2e-matrix-check
+	@echo "pre-release-check: redact-corpus-check"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory redact-corpus-check
+	@echo "pre-release-check: ext-pilot-check"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory ext-pilot-check
+	@echo "pre-release-check: check-external"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory check-external
+	@echo "pre-release-check: itest"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory itest
+	@echo "pre-release-check: firefox-tag tests"
+	@$(GO) test -count=1 -tags we_firefox_mcp ./internal/firefox ./internal/cmd
+	@echo "pre-release-check: extra fuzz smoke"
+	@$(GO) test -run=^$$ -fuzz=FuzzRender -fuzztime=1s ./pkg/mermaid
+	@$(GO) test -run=^$$ -fuzz=FuzzLoadLibrary -fuzztime=1s ./pkg/redact/detect
+	@$(GO) test -run=^$$ -fuzz=FuzzMaskRoundTrip -fuzztime=1s ./pkg/redact
+	@echo "pre-release-check: windows-check"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory windows-check
+	@echo "pre-release-check: build-linux-arm64"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory build-linux-arm64
+	@echo "pre-release-check: build-redact"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory build-redact
+	@echo "pre-release-check: docs"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory docs
+	@echo "pre-release-check: ok ($(VERSION_STR))"
 
 hooks: ## install git hooks (.githooks)
 	@bash scripts/install-hooks.sh
