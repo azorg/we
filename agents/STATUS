@@ -1,1 +1,1 @@
-DONE limitsfix 2026-12-26T21:16:06Z G115/G302 resolved, make check passed; Windows matrix recorded, native acceptance deferred
+DONE winentry 2026-12-26T21:26:10Z S0 complete, S0a entry point and Wine test moved; windows-check and make check passed

@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// TestWindowsWineSmoke cross-builds cmd/we for Windows and runs basic CLI
+// TestWindowsWineSmoke cross-builds windows/cmd/we for Windows and runs basic CLI
 // checks under Wine when Wine is installed. Without Wine it is SKIP.
 func TestWindowsWineSmoke(t *testing.T) {
 	if runtime.GOOS != "linux" {
@@ -34,13 +34,13 @@ func TestWindowsWineSmoke(t *testing.T) {
 	if _, err := exec.LookPath("go"); err != nil {
 		t.Skip("go tool not found")
 	}
-	root, err := filepath.Abs(filepath.Join("..", ".."))
+	root, err := filepath.Abs(filepath.Join("..", "..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
 	tmp := t.TempDir()
 	exe := filepath.Join(tmp, "we.exe")
-	build := exec.Command("go", "build", "-trimpath", "-o", exe, "./cmd/we")
+	build := exec.Command("go", "build", "-trimpath", "-o", exe, "./windows/cmd/we")
 	build.Dir = root
 	build.Env = append(os.Environ(), "GOOS=windows", "GOARCH=amd64", "CGO_ENABLED=0")
 	if out, err := build.CombinedOutput(); err != nil {

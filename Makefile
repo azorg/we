@@ -195,7 +195,7 @@ build-windows: ## cross-build bin/we.exe and bin/redact.exe (Windows amd64, CGO_
 	@mkdir -p bin
 	@CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build -trimpath \
 		-ldflags "-s -w -X $(MODULE)/version.Version=$(VERSION) -X $(MODULE)/version.GitHash=$(GIT_HASH) -X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
-		-o bin/$(PROJECT).exe ./cmd/$(PROJECT)
+		-o bin/$(PROJECT).exe ./windows/cmd/$(PROJECT)
 	@ls -lh bin/$(PROJECT).exe | awk '{print ">>> bin/$(PROJECT).exe:", $$5}'
 	@CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build -trimpath \
 		-ldflags "-s -w -X $(MODULE)/version.Version=$(VERSION) -X $(MODULE)/version.GitHash=$(GIT_HASH) -X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
@@ -204,7 +204,7 @@ build-windows: ## cross-build bin/we.exe and bin/redact.exe (Windows amd64, CGO_
 
 wine-smoke: ## run Windows CLI smoke under Wine (optional special target; SKIP when wine is absent)
 	@bash scripts/wine-smoke.sh .
-	@WE_WINE_SMOKE=1 $(GO) test ./cmd/we -run TestWindowsWineSmoke -count=1
+	@WE_WINE_SMOKE=1 $(GO) test ./windows/cmd/we -run TestWindowsWineSmoke -count=1
 
 tui-pty-check: build ## TUI PTY smoke test (start/help/hotkeys/model/redaction/resize/quit)
 	@$(PY) scripts/tui-pty-test.py --bin bin/$(PROJECT)
