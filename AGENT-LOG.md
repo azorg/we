@@ -2,6 +2,10 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-26 (AI-ассистент) <bug-0147-fix> — BUG 0147 закрыт: изоляция WE_OFFLINE в тесте
+
+- [BUG 0147](doc/ai/bugs/0147.cli-test-offline-env-leak.md): в `TestStartupRejectsMissingRedactionLibrary` добавлен `t.Setenv("WE_OFFLINE", "")`; `--offline` больше не оставляет переменную окружения процессу и не ломает последующие тесты `internal/cmd` (doctor/proxy, многократный прогон). Регресс: `go test -count=2 -tags we_firefox_mcp ./internal/cmd` PASS (`dist/bugs/0147/before.log` FAIL до, `after.log` PASS после); `go test -count=2 ./internal/cmd` и целевой `-race` PASS; `make ai-docs-check`/`index-check` PASS; push не выполнялся.
+
 ## 2026-12-26 (AI-ассистент) <plan-0101-closed> — Автор закрыл план 0101
 
 - Автор 2026-12-26 утвердил закрытие плана 0101 (зрелость Lua API, обязательные этапы 1–2): статус → `ВЫПОЛНЕНО (этапы 1–2; этап 3 — ROADMAP)`, строка `plans/README.md` обновлена, в план добавлена запись о закрытии. Этап 3 (`handoff`, `git-checkpoint`, `git-commit`, `guard`, `model-router`) остаётся в `ROADMAP.md`.
