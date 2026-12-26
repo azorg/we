@@ -252,6 +252,8 @@ type session struct {
 	redoStack             []editSnapshot
 	trustPrompt           bool
 	trustRetry            bool
+	initPrompt            *initRequest
+	contextAfterTrust     bool
 	ui                    *UIHost
 	searchOpen            bool
 	searchQuery           string
@@ -670,6 +672,8 @@ func (s *session) inputModeIndicator() (string, string) {
 		return fmt.Sprintf("Energy %s %d/%d · %s · Enter=ok, Esc=cancel", mode, step, total, key), s.theme.Prompt
 	case s.trustPrompt:
 		return "Trust project · type y or n", s.theme.Warning
+	case s.initPrompt != nil:
+		return "Init project instructions · type y or n", s.theme.Warning
 	case s.picker != "":
 		return "Picker · arrows/Enter select, Esc cancel", s.theme.Accent
 	case s.trustMenu != nil:
@@ -711,6 +715,8 @@ func (s *session) inputPromptPrefix() string {
 		if s.trustRetry {
 			prompt = "Please answer y (trust) or n (deny). " + prompt
 		}
+	case s.initPrompt != nil:
+		prompt = fmt.Sprintf("Create %s in %s? Type y to create, or n to cancel. [y/n]:", strings.Join(s.initPrompt.names, ", "), s.initPrompt.dir)
 	case s.pendingRedaction != nil:
 		prompt = "redaction>"
 	case s.trustMenu != nil:
@@ -998,6 +1004,10 @@ func (s *session) answerTrust(line string) {
 		s.sayService(s.reloadConfig())
 		s.syncHostWorkDir(true)
 		s.sayService("trust: trusted " + s.opts.WorkDir)
+		if s.contextAfterTrust {
+			s.contextAfterTrust = false
+			s.sayService(formatResourceSection("Context", s.contextResourceItems()))
+		}
 	case "n", "no", "deny":
 		_ = trust.Set(s.agentDir(), s.opts.WorkDir, trust.Denied)
 		v := false
@@ -1016,7 +1026,7 @@ func (s *session) submit(ctx context.Context, line string) {
 		return
 	}
 	line = strings.TrimSpace(line)
-	if line == "" && !s.wizard && !s.energyWizard && s.trustMenu == nil && s.cfgMenu == nil && s.modelMenu == nil {
+	if line == "" && !s.wizard && !s.energyWizard && s.trustMenu == nil && s.cfgMenu == nil && s.modelMenu == nil && s.initPrompt == nil {
 		return
 	}
 	line = s.expandPastes(line)
@@ -1043,6 +1053,12 @@ func (s *session) submit(ctx context.Context, line string) {
 	}
 	if s.trustPrompt {
 		s.answerTrust(line)
+		return
+	}
+	if s.initPrompt != nil {
+		if out := s.answerInit(line); out != "" {
+			s.sayService(out)
+		}
 		return
 	}
 	if s.wizard {
@@ -2433,7 +2449,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		menuLines = nil
 	}
 	prefix := ""
-	if (s.trustPrompt || s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && s.pendingRedaction == nil && !s.searchOpen && uiSnap.dialog == nil {
+	if (s.trustPrompt || s.initPrompt != nil || s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && s.pendingRedaction == nil && !s.searchOpen && uiSnap.dialog == nil {
 		prefix = s.inputPromptPrefix()
 	}
 	prefixRunes := []rune(prefix)
@@ -2464,13 +2480,13 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// the prompt panels (REQ-TUI-035, REQ-TUI-042) are hidden while it is
 	// open.
 	editorOverlay := s.picker != "" || menuOverlay || s.cfgMenu != nil || s.modelMenu != nil ||
-		s.trustPrompt || s.wizard || s.energyWizard || s.searchOpen || uiSnap.dialog != nil || s.trustMenu != nil
+		s.trustPrompt || s.initPrompt != nil || s.wizard || s.energyWizard || s.searchOpen || uiSnap.dialog != nil || s.trustMenu != nil
 	// mainPanel shows the session prompt history in the editor area on the
 	// main tab (REQ-TUI-042).
 	mainPanel := !observing && !pager && s.mainPrompt.expanded && !editorOverlay
 	// Do not show live suggestions when another panel owns the input.
 	compItems := s.syncCompletions()
-	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing || pager || mainPanel {
+	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.initPrompt != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing || pager || mainPanel {
 		compItems = nil
 	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
@@ -3029,6 +3045,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				case menuOverlay:
 					text = s.styleTrustMenuLine(text, editorColor)
 				case s.trustPrompt:
+					text = s.styleTrustPromptLine(text, editorColor)
+				case s.initPrompt != nil:
 					text = s.styleTrustPromptLine(text, editorColor)
 				default:
 					text = Paint(text, editorColor, s.colors)

@@ -614,6 +614,19 @@ func builtinCommandSpecs() []commandSpec {
 			Handler:     func(s *session, args []string) string { return s.handleSearch(args) },
 		},
 		{
+			Name: "/init", Category: "General", Short: "create project instructions (AGENTS.md)",
+			Description: "Create project instructions (AGENTS.md; CLAUDE.md optionally) from a starter template in the session working directory after y/n confirmation. The TUI host writes the files directly, so agent file tools keep refusing writes to AGENTS.md/CLAUDE.md; existing files are never overwritten. After creation the context is reloaded and the [Context] section lists the new file for subsequent turns (the trust prompt may ask first in an untrusted project). Use CLAUDE.md or --claude to create CLAUDE.md as well.",
+			Usage:       "/init [AGENTS.md|CLAUDE.md] [--claude]",
+			Args: []commandArgHint{{Name: "file", Description: "instruction file to create: AGENTS.md (default) or CLAUDE.md", Values: func(_ *session, _ []string) []completionItem {
+				return []completionItem{
+					commandItem("AGENTS.md", "project instructions"),
+					commandItem("CLAUDE.md", "Claude project instructions"),
+				}
+			}}},
+			Examples: []string{"/init", "/init --claude", "/init CLAUDE.md"},
+			Handler:  func(s *session, args []string) string { return s.handleInit(args) },
+		},
+		{
 			Name: "/cd", Category: "General", Short: "change session working directory",
 			Description: "Change the session working directory (project): with a path, switch to that directory; without a path, switch to the home directory. Leading ~ or ~/ expands to home; relative paths resolve against the current session directory; the target must exist and be a directory. Switches workspace config, permissions, trust and redaction for subsequent turns, updates the session cwd, and prints cwd: <absolute>. TAB completes directories only. Rejected while a turn is running.",
 			Usage:       "/cd [path]",

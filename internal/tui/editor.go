@@ -640,7 +640,7 @@ func (s *session) moveToVisualRow(rows []editorVisualRow, row, col, targetRow in
 // question whose answers must not be stored in or recalled from the shared
 // chat input history.
 func (s *session) inputHistoryDisabled() bool {
-	if s.wizard || s.energyWizard || s.trustPrompt || s.trustMenu != nil ||
+	if s.wizard || s.energyWizard || s.trustPrompt || s.initPrompt != nil || s.trustMenu != nil ||
 		s.cfgMenu != nil || s.modelMenu != nil || s.picker != "" ||
 		s.pendingApproval != nil || s.pendingRedaction != nil ||
 		s.searchOpen || s.observing != "" {
@@ -979,6 +979,20 @@ func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.
 			return
 		case 'n', 'N':
 			s.answerTrust("n")
+			return
+		}
+	}
+	if s.initPrompt != nil && len(s.editBuffer) == 0 {
+		switch b {
+		case 'y', 'Y':
+			if out := s.answerInit("y"); out != "" {
+				s.sayService(out)
+			}
+			return
+		case 'n', 'N':
+			if out := s.answerInit("n"); out != "" {
+				s.sayService(out)
+			}
 			return
 		}
 	}

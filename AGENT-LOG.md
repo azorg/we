@@ -2,6 +2,12 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-26 (AI-ассистент) <we-init> — `we init` и `/init` закрывают ADR-0083 и план 0119
+
+- ADR-0083 принято, план 0119 выполнен (7/7), протокол [QA-0104](doc/ai/qa/0104.agents-md-init.md); `D-261` — ПРИНЯТО И РЕАЛИЗОВАНО. Номер требования исправлен: `REQ-CLI-010` (номер `REQ-CLI-009` занят единым синтаксисом длинных флагов, BUG 0146), `REQ-TUI-049`, `AC-CLI-05`, `AC-TUI-10`.
+- `internal/core/project_init.go`: шаблон `ProjectInstructionsTemplate`, `CreateProjectInstructions` (preflight + `O_EXCL`, без перезаписи, без частичного создания), `ContextFiles`; `internal/cmd/init.go`: `we init [dir] [--yes] [--claude]` (TUI-диалог на TTY, `--yes`, коды 0/1/2, `~`); `internal/tui/init.go`: `/init [AGENTS.md|CLAUDE.md] [--claude]` с подтверждением y/n, перечитыванием контекста, блоком `[Context]` и запросом доверия для недоверенного проекта. `internal/tools/guard.go` не менялся — hard-deny `REQ-SEC-030` сохранён.
+- Тесты: `internal/core/project_init_test.go`, `internal/cmd/init_test.go`, `internal/tui/init_command_test.go`; обновлены SPEC (ядро, `SPEC-D`/`F`/`V`/`W`/`Q`), `TRACE-MAP`/`TRACE`, `EVIDENCE`, manual RU/EN, man RU/EN, handbook и golden `/help`; `make commands-check`, `make trace-check`, `make handbook-check`, `make docs-i18n-check`, `make man-check` PASS; цели `make check` до локального `gosec` PASS; push не выполнялся (`D-07`).
+
 ## 2026-12-26 (AI-ассистент) <single-dash-flags> — BUG 0146: длинные флаги с одним дефисом
 
 - [BUG 0146](doc/ai/bugs/0146.single-dash-long-flags.md): ручные парсеры флагов CLI/TUI (`internal/cmd`, `internal/config`, `internal/tui`) признавали только `--name`; `-html` в `/export` становился путём. Добавлен helper `splitOption` (Go `flag`-соглашение: `-name` ≡ `--name`, `-name=value` ≡ `--name=value`, `-` — операнд, `--` — конец опций) и переведены все ручные парсеры, включая long-флаги расширений и completion.

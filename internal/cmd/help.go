@@ -897,6 +897,20 @@ func helpSpecs() map[string]helpSpec {
 				`we handbook man we`,
 			},
 		},
+		"init": {
+			Usage:       "we init [dir] [--yes] [--claude]",
+			Summary:     "Create project instructions (AGENTS.md)",
+			Description: "Creates AGENTS.md (and CLAUDE.md with --claude) from a starter template in the current or given directory. This is an explicit host action: agent file tools still refuse to write AGENTS.md/CLAUDE.md, and existing files are never overwritten (error and exit code 1). On a terminal the command asks for y/N confirmation; non-interactive use requires --yes.",
+			Flags: []helpFlag{
+				{Name: "yes", Type: "bool", Desc: "confirm creating the files without an interactive prompt"},
+				{Name: "claude", Type: "bool", Desc: "also create CLAUDE.md"},
+			},
+			Examples: []string{
+				`we init`,
+				`we init --yes`,
+				`we init ./project --yes --claude`,
+			},
+		},
 		"help": {
 			Usage:       "we help [command [subcommand...]]",
 			Summary:     "Show full help for we or a command",

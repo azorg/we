@@ -19,6 +19,8 @@ on top of this core in later slices.
 - [Constants](#constants)
 - [Variables](#variables)
 - [func BaseContextTokens](#BaseContextTokens)
+- [func ContextFiles](#ContextFiles)
+- [func CreateProjectInstructions](#CreateProjectInstructions)
 - [func DirectoryCapability](#DirectoryCapability)
 - [func DirectoryGrantPlan](#DirectoryGrantPlan)
 - [func FormatRedactionCandidate](#FormatRedactionCandidate)
@@ -101,6 +103,37 @@ const (
 )
 ```
 
+<a name="O_NOFOLLOW"></a>
+O_NOFOLLOW is the open(2) flag that rejects a final symlink component when a
+file is created or opened for writing (SPEC-F C-01, D-001).
+
+```go
+const O_NOFOLLOW = syscall.O_NOFOLLOW
+```
+
+<a name="ProjectInstructionsTemplate"></a>
+ProjectInstructionsTemplate is the starting content of a new project
+instructions file created by `we init` and the TUI /init command.
+
+```go
+const ProjectInstructionsTemplate = `# Project instructions
+
+Guidance for AI coding agents working in this repository.
+
+## Overview
+
+Describe what this project does and who uses it.
+
+## Build, test and run
+
+List the commands for building, testing and running the project.
+
+## Conventions
+
+Record project-specific rules and constraints here.
+`
+```
+
 <a name="ProviderResumePhase"></a>
 ProviderResumePhase identifies the long phase in retry events.
 
@@ -138,6 +171,29 @@ or contacting a provider. The caller supplies the active tool registry.
 func BaseContextTokens(opts Options) int
 ```
 
+<a name="ContextFiles"></a>
+## func [ContextFiles](<project_init.go#L105-L107>)
+
+ContextFiles returns the AGENTS.md/CLAUDE.md project instructions loaded
+from workDir and its parents, limited as in the system prompt.
+
+```go
+func ContextFiles(workDir string) string
+```
+
+<a name="CreateProjectInstructions"></a>
+## func [CreateProjectInstructions](<project_init.go#L37-L101>)
+
+CreateProjectInstructions creates the named project instruction files
+(AGENTS.md and/or CLAUDE.md) in dir without overwriting existing files.
+When names is empty, AGENTS.md is created. It returns the created paths.
+The caller performs this as an explicit host action; agent file tools keep
+their protected-path denial for these files.
+
+```go
+func CreateProjectInstructions(dir string, names ...string) ([]string, error)
+```
+
 <a name="DirectoryCapability"></a>
 ## func [DirectoryCapability](<loop.go#L547-L556>)
 
@@ -161,7 +217,7 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
 ```
 
 <a name="FormatRedactionCandidate"></a>
-## func [FormatRedactionCandidate](<redaction_gate.go#L162-L177>)
+## func [FormatRedactionCandidate](<redaction_gate.go#L164-L179>)
 
 FormatRedactionCandidate renders one candidate kind for the local ask dialog:
 kind, count when greater than one, and explicit value -> replacement pairs
@@ -172,7 +228,7 @@ func FormatRedactionCandidate(c RedactionCandidateSummary) string
 ```
 
 <a name="FormatRedactionKinds"></a>
-## func [FormatRedactionKinds](<redaction_gate.go#L198-L211>)
+## func [FormatRedactionKinds](<redaction_gate.go#L200-L213>)
 
 FormatRedactionKinds renders candidate kinds and counts without values for
 transcript, session and audit-safe decision summaries.
@@ -182,7 +238,7 @@ func FormatRedactionKinds(req RedactionRequest) string
 ```
 
 <a name="FormatRedactionSummaryLines"></a>
-## func [FormatRedactionSummaryLines](<redaction_gate.go#L183-L194>)
+## func [FormatRedactionSummaryLines](<redaction_gate.go#L185-L196>)
 
 FormatRedactionSummaryLines renders the candidate list header and one line
 per kind for TUI/CLI local dialogs. The returned text contains raw candidate

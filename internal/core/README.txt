@@ -19,6 +19,29 @@ const (
 )
     Default agent-loop limits used when Options fields are zero.
 
+const O_NOFOLLOW = syscall.O_NOFOLLOW
+    O_NOFOLLOW is the open(2) flag that rejects a final symlink component when a
+    file is created or opened for writing (SPEC-F C-01, D-001).
+
+const ProjectInstructionsTemplate = `# Project instructions
+
+Guidance for AI coding agents working in this repository.
+
+## Overview
+
+Describe what this project does and who uses it.
+
+## Build, test and run
+
+List the commands for building, testing and running the project.
+
+## Conventions
+
+Record project-specific rules and constraints here.
+`
+    ProjectInstructionsTemplate is the starting content of a new project
+    instructions file created by `we init` and the TUI /init command.
+
 const ProviderResumePhase = "provider_auto_resume"
     ProviderResumePhase identifies the long phase in retry events.
 
@@ -40,6 +63,17 @@ FUNCTIONS
 func BaseContextTokens(opts Options) int
     BaseContextTokens estimates the static request prefix without running hooks
     or contacting a provider. The caller supplies the active tool registry.
+
+func ContextFiles(workDir string) string
+    ContextFiles returns the AGENTS.md/CLAUDE.md project instructions loaded
+    from workDir and its parents, limited as in the system prompt.
+
+func CreateProjectInstructions(dir string, names ...string) ([]string, error)
+    CreateProjectInstructions creates the named project instruction files
+    (AGENTS.md and/or CLAUDE.md) in dir without overwriting existing files.
+    When names is empty, AGENTS.md is created. It returns the created paths.
+    The caller performs this as an explicit host action; agent file tools keep
+    their protected-path denial for these files.
 
 func DirectoryCapability(tool string) string
     DirectoryCapability reports the directory-subtree capability for a tool:

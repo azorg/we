@@ -164,6 +164,18 @@ pi/opencode/codewhale.
   ошибка. Проверка: `AC-CLI-01`, unit-тесты
   `Test*SingleDash*`/`TestSplitOption` в `internal/cmd`, `internal/config`,
   `internal/tui`.
+- `REQ-CLI-010 (MUST)` **Команда инициализации проекта `we init`.**
+  CLI MUST предоставлять `we init [dir] [--yes] [--claude]`: создать
+  `AGENTS.md` (и `CLAUDE.md` при `--claude`) по шаблону в текущем или
+  указанном каталоге (`~`/`~/` раскрывается); существующий файл MUST NOT
+  перезаписываться — ошибка `we: init: <файл> already exists`, код 1;
+  подтверждение — явный `--yes`, на TTY опрос `y/N`, без TTY без `--yes`
+  ошибка кода 2 с упоминанием `--yes`; каталог проверяется на
+  существование/тип (код 1), ошибки использования — код 2. Создание
+  выполняет хост напрямую, не через файловые инструменты агента; hard-deny
+  записи агентом в `AGENTS.md`/`CLAUDE.md` (`REQ-SEC-030`) MUST NOT
+  ослабляться. Детали — ADR-0083; проверка: `AC-CLI-05`, unit-тесты
+  `internal/cmd` (`TestInitCommand*`), `make commands-check`.
 - `REQ-CLI-005 (MUST)` Справка CLI разделена на два режима:
   `-h`/`--h` — короткий список опций в стиле пакета `flag` (имя, тип,
   значение по умолчанию, краткое описание); `-help`/`--help`/`help` —
@@ -1529,6 +1541,23 @@ pi/opencode/codewhale.
   пункт. Детали и границы — ADR-0082, `D-260`, SPEC-T §2.1.1/§2.1.4/§3.1;
   проверка — `AC-TUI-09`, unit-тесты `TestEnterSubmitsTypedInputWithoutApplyingCompletion`
   и `TestPathCompletionStillOffersWorkspaceFiles`, tmux `UI-004`.
+
+- `REQ-TUI-049 (MUST)` **Команда `/init` — проектные инструкции из TUI.**
+  Slash-команда `/init [AGENTS.md|CLAUDE.md] [--claude]` MUST создавать
+  проектные инструкции в рабочем каталоге сессии по шаблону после явного
+  подтверждения `y/n` (модальный вопрос редактора/транскрипта; `n`/иной
+  ответ отменяет без записи; `--yes` допускается для явного
+  неинтерактивного подтверждения); существующий файл MUST NOT
+  перезаписываться (`error: init: <файл> already exists`); запись
+  выполняет хост TUI напрямую, не файловыми инструментами агента, поэтому
+  hard-deny `REQ-SEC-030` для `AGENTS.md`/`CLAUDE.md` MUST NOT
+  ослабляться; во время активного хода команда MUST отказать. После
+  создания TUI MUST перечитать контекст и показать блок `[Context]` с
+  новым файлом (в недоверенном проекте — запросить доверие, не загружая
+  файл до решения), чтобы секция `# Project instructions` вступила в силу
+  на следующем ходе без перезапуска. Детали — ADR-0083; проверка:
+  `AC-TUI-10`, unit-тесты `internal/tui` (`TestInitCommand*`),
+  `make commands-check`.
 
 ### 4.3. Совместимость и паритет с аналогами
 

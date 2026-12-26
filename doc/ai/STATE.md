@@ -4,7 +4,7 @@
 |---|---|
 | Дата | 2026-12-26 |
 | Архитектура | В [§3а](../ARCHITECTURE.md) описаны цикл ReAct, рост контекста, лимит вывода инструмента, кэш и компакция. Поведение агента не менялось. |
-| План | D-252/0116: [план 0116](plans/0116.plan-provider-auto-resume.md) ВЫПОЛНЕНО, приёмка [QA-0099](qa/0099.provider-auto-resume-acceptance.md); D-253/0117: [план 0117](plans/0117.plan-lua-deferred-recovery.md) ВЫПОЛНЕНО, приёмка [QA-0101](qa/0101.lua-deferred-recovery-acceptance.md). |
+| План | D-252/0116: [план 0116](plans/0116.plan-provider-auto-resume.md) ВЫПОЛНЕНО, приёмка [QA-0099](qa/0099.provider-auto-resume-acceptance.md); D-253/0117: [план 0117](plans/0117.plan-lua-deferred-recovery.md) ВЫПОЛНЕНО, приёмка [QA-0101](qa/0101.lua-deferred-recovery-acceptance.md); D-261/0119: [план 0119](plans/0119.plan-agents-md-init.md) ВЫПОЛНЕНО, приёмка [QA-0104](qa/0104.agents-md-init.md) (`we init`/`/init`, ADR-0083 ПРИНЯТО). |
 | Ручное сжатие | [BUG 0145](bugs/0145.compact-tui-freeze.md): спиннер, Esc и сохранение черновика; `UI-105` в fullscreen/regular. [QA-0102](qa/0102.compact-tui.md). |
 | Защита Bash | D-262 / REQ-SEC-059: процессный переключатель CLI/TUI, проверен без повышения прав; [протокол 0103](qa/0103.priv-guard.md). |
 | Футер и отмена | Счётчик правил `perm:<N>`; [BUG 0115](bugs/0115.escape-idx.md) — встроенный `idx` учитывает отмену хода при обновлении индекса. |
@@ -23,6 +23,8 @@
 | Команда | `we`; полное имя **We Extend** (`D-01`) |
 
 ## Текущий контекст (передача сессии 2026-12-22, перед пересборкой/перезапуском `we`)
+
+- **2026-12-26: `we init` и `/init` (`D-261`, [ADR-0083](adr/0083-agents-md-init.md), [план 0119](plans/0119.plan-agents-md-init.md), [QA-0104](qa/0104.agents-md-init.md))**: проектные инструкции `AGENTS.md`/`CLAUDE.md` создаются явными хостовыми действиями (CLI `--yes`/TTY-подтверждение; TUI диалог `y/n` с перечитыванием контекста и `[Context]`), без перезаписи и без ослабления `REQ-SEC-030`; `REQ-CLI-010`/`REQ-TUI-049`/`AC-CLI-05`/`AC-TUI-10`; SPEC-D/F/V/W/Q, TRACE/EVIDENCE, manual/man/handbook/golden обновлены.
 
 - **2026-12-26: единый синтаксис длинных флагов ([BUG 0146](bugs/0146.single-dash-long-flags.md), `REQ-CLI-009`)**: `-html` в `/export`, `-lang`/`-path`/`-scope`/`-defaults`/`-yes` и другие длинные флаги CLI/TUI/расширений принимаются с одним или двумя дефисами (`-name` ≡ `--name`, `-name=value` ≡ `--name=value`; `-` — операнд, `--` — конец опций). Ручные парсеры `internal/cmd`, `internal/config`, `internal/tui` переведены на `splitOption`; регресс `internal/{cmd,config,tui}/single_dash_flags_test.go`, до/после `dist/bugs/0146/{before,after}.log`; полный `PATH=$PWD/bin:$PATH make check` PASS; обновлены SPEC-D §2.5, manual RU/EN, handbook, TRACE; push не выполнялся (`D-07`).
 

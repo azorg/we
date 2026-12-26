@@ -36,6 +36,9 @@ tags: [tui, команды, клавиши, футер, reference]
 - `/help` — show commands and keys (`/help [command]`)
   - arg `command` — command name (with or without leading /)
   - List all available TUI commands grouped by category and editor keys, or show detailed help for one command without executing it.
+- `/init` — create project instructions (AGENTS.md) (`/init [AGENTS.md|CLAUDE.md] [--claude]`)
+  - arg `file` — instruction file to create: AGENTS.md (default) or CLAUDE.md
+  - Create project instructions (AGENTS.md; CLAUDE.md optionally) from a starter template in the session working directory after y/n confirmation. The TUI host writes the files directly, so agent file tools keep refusing writes to AGENTS.md/CLAUDE.md; existing files are never overwritten. After creation the context is reloaded and the [Context] section lists the new file for subsequent turns (the trust prompt may ask first in an untrusted project). Use CLAUDE.md or --claude to create CLAUDE.md as well.
 - `/ls` — list directory contents with ls arguments (`/ls [ls-arguments...]`)
   - arg `ls-arguments` — ls flags and paths (for example -l, -h, -a, -1, -R, --)
   - Run ls with the given arguments in the session working directory: the same flags and paths as ls (-l, -h, -a, -A, -1, -F, -R, -t, -r, -S, -d, --) are passed as argv without a shell to the system ls from PATH (leading ~/ expands), with a built-in fallback when ls is unavailable. -h/--help go to ls; use /help /ls for we help. Output is a read-only transcript block (max 200 lines); no model call and no approval.

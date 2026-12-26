@@ -1122,13 +1122,26 @@ and applies immediately, including the run in flight (`Working`): the tools
 join the next model step; `/web off` removes them from the next step and a
 call to a disabled tool is rejected; off by default at startup); Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
-`/compact`, `/tree`, `/reload`, `/copy`, `/clr`, `/changelog`; General — `/handbook`, `/help`,
+`/compact`, `/tree`, `/reload`, `/copy`, `/clr`, `/changelog`; General — `/handbook`, `/init`, `/help`,
 `/search`, `/debug`, `/cd`, `/ls`, `/pwd`, `/quit`, `/exit`; Custom —
 `/skill:<name>`, `/<prompt-template>`.
 `/clr` clears the main transcript display without resetting the session,
 model context, or saved history. Run it when idle. In regular mode it clears
 only the visible terminal page, not scrollback; without a TTY, past output
 cannot be erased. Use `/new` to start a new conversation.
+Creating project instructions uses `/init [AGENTS.md|CLAUDE.md] [--claude]`:
+without arguments it creates `AGENTS.md`; `--claude` adds `CLAUDE.md`; a
+positional `CLAUDE.md` creates that file only. The TUI asks for `y/n`
+confirmation and `n` cancels without writing. Existing files are never
+overwritten (`error: init: AGENTS.md already exists`). The host writes the
+files directly rather than through the agent file tools, so protected-path
+rules for `AGENTS.md`/`CLAUDE.md` still apply to the agent; the context is
+then reloaded and `[Context]` prints the new file, and the next request
+includes `# Project instructions` without a restart. In an untrusted
+project the trust prompt is shown first and the file is not loaded until
+you trust the project. CLI equivalent: `we init [dir] [--yes] [--claude]`
+(`--yes` confirms non-interactively; on a TTY it asks `y/N`; without
+`--yes` outside a TTY it fails with a hint).
 
 In fullscreen and regular mode, `/compact` shows a spinner while the model
 prepares a summary. Press `Esc` (the default interrupt key) once to cancel
@@ -1856,6 +1869,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we doctor` | diagnose configuration, providers, permissions and paths |
 | `we idx ...` | workspace index: `build/check/stats/search/sym/refs/file/map/docs/mcp` (auto-refreshed cache outside git) |
 | `we handbook ...` | embedded bilingual handbook: `list`, `<topic>`, `search <query>`, `manual/extensions/faq/features/readme/roadmap/man`, `full/all`, `export`, `--lang`, `--format`, `--json` |
+| `we init [dir] [--yes] [--claude]` | create project instructions `AGENTS.md` (and `CLAUDE.md` with `--claude`); explicit confirmation, no overwrite |
 | `we help [command]` | full help |
 
 ### Main options

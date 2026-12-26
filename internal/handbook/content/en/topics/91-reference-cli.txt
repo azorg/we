@@ -444,6 +444,19 @@ tags: [cli, команды, флаги, env, reference]
   - `we idx docs SPEC`
   - `we idx mcp`
 
+## `we init`
+
+- usage: `we init [dir] [--yes] [--claude]`
+- Create project instructions (AGENTS.md)
+- Creates AGENTS.md (and CLAUDE.md with --claude) from a starter template in the current or given directory. This is an explicit host action: agent file tools still refuse to write AGENTS.md/CLAUDE.md, and existing files are never overwritten (error and exit code 1). On a terminal the command asks for y/N confirmation; non-interactive use requires --yes.
+- options:
+  - `--yes <bool>` — confirm creating the files without an interactive prompt
+  - `--claude <bool>` — also create CLAUDE.md
+- examples:
+  - `we init`
+  - `we init --yes`
+  - `we init ./project --yes --claude`
+
 ## `we install`
 
 - usage: `we install <pack> --yes [--overwrite] [--trusted-keys DIR]`

@@ -444,7 +444,7 @@ func (s *session) mainPromptPanelActive() bool {
 // editorModalOpen reports whether a transient modal prompt or overlay owns
 // the editor area; the prompt panels are hidden while it is open.
 func (s *session) editorModalOpen() bool {
-	if s.wizard || s.energyWizard || s.trustPrompt || s.trustMenu != nil ||
+	if s.wizard || s.energyWizard || s.trustPrompt || s.initPrompt != nil || s.trustMenu != nil ||
 		s.cfgMenu != nil || s.modelMenu != nil || s.picker != "" ||
 		s.pendingApproval != nil || s.pendingRedaction != nil || s.searchOpen {
 		return true
