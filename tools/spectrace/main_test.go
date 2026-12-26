@@ -113,3 +113,5 @@ func TestCollectSpecIDsTwoDigitACAndNoFalsePositives(t *testing.T) {
 		}
 	}
 }
+
+// EOF: "main_test.go"

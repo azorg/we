@@ -165,3 +165,5 @@ func TestFlatMirrorFollowsIncrementalAppends(t *testing.T) {
 		t.Fatalf("rebuild changed wrapped roles: rows %d vs %d", len(beforeViews), len(afterViews))
 	}
 }
+
+// EOF: "transcript_mirror_test.go"

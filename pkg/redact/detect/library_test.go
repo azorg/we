@@ -219,3 +219,5 @@ func Test_WriteEmbeddedYAML(t *testing.T) {
 		t.Errorf("WriteEmbeddedYAML must reject a symlink target")
 	}
 }
+
+// EOF: "library_test.go"

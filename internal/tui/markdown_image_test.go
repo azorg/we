@@ -276,3 +276,5 @@ func TestMarkdownImageHelpers(t *testing.T) {
 		t.Errorf("alt label = %q", got)
 	}
 }
+
+// EOF: "markdown_image_test.go"

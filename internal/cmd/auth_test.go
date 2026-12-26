@@ -72,3 +72,5 @@ func Test_Main_AuthSurface(t *testing.T) {
 		t.Fatalf("check unknown: code=%d err=%q", code, errOut)
 	}
 }
+
+// EOF: "auth_test.go"

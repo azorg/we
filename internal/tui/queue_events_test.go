@@ -33,3 +33,5 @@ func TestStreamTurnEndAndQueuedUserMessage(t *testing.T) {
 		t.Errorf("committed streamed text was duplicated: %q", strings.Join(s.transcript, "\n"))
 	}
 }
+
+// EOF: "queue_events_test.go"

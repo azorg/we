@@ -121,3 +121,5 @@ func TestDoctorWarnsTLSInsecure(t *testing.T) {
 		t.Errorf("doctor still warns after clearing: err=%q", errOut)
 	}
 }
+
+// EOF: "tls_insecure_test.go"

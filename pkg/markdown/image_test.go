@@ -99,3 +99,5 @@ func TestIsImageLine(t *testing.T) {
 		}
 	}
 }
+
+// EOF: "image_test.go"

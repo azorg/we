@@ -1487,3 +1487,5 @@ func sameStreamSegments(a, b []streamSegment) bool {
 	}
 	return true
 }
+
+// EOF: "transcript.go"

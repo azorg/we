@@ -496,3 +496,5 @@ func (s *session) activePromptRuleRow() int {
 	}
 	return s.mainPrompt.ruleRow
 }
+
+// EOF: "prompt_panel.go"

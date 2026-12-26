@@ -878,3 +878,5 @@ func TestQueryTerminalCapabilitiesWaitsForCellGeometry(t *testing.T) {
 		t.Fatalf("preserved input = %q, want %q", pending, wantPending)
 	}
 }
+
+// EOF: "terminal_image_test.go"

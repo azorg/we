@@ -238,3 +238,5 @@ for line in sys.stdin:
 		t.Fatalf("properties = %#v, want empty object", tool.Schema["properties"])
 	}
 }
+
+// EOF: "tool_schema_load_test.go"

@@ -77,3 +77,5 @@ func containsLine(lines []string, want string) bool {
 	}
 	return false
 }
+
+// EOF: "transcript_cache_test.go"

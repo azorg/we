@@ -80,3 +80,5 @@ func TestMessageBackgroundFillsFullWidth(t *testing.T) {
 		t.Fatalf("empty background changed line: %q", got)
 	}
 }
+
+// EOF: "theme_assistant_test.go"

@@ -28,3 +28,5 @@ func TestProbeEndpoint(t *testing.T) {
 		t.Errorf("probe invalid = %v %q", ok, detail)
 	}
 }
+
+// EOF: "probe_test.go"

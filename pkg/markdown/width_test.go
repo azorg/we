@@ -31,3 +31,5 @@ func TestCyrillicWideCombiningTypography(t *testing.T) {
 		}
 	}
 }
+
+// EOF: "width_test.go"

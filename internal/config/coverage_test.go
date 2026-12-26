@@ -424,3 +424,5 @@ func TestConfigCoverageWhitelistCitesSpec(t *testing.T) {
 	}
 	t.Logf("W-REQ-14 exception set: %s", strings.Join(paths, ", "))
 }
+
+// EOF: "coverage_test.go"

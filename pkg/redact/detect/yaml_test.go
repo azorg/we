@@ -89,3 +89,5 @@ func Test_ParseYAMLIndentlessSequence(t *testing.T) {
 		t.Errorf("after = %#v", root["after"])
 	}
 }
+
+// EOF: "yaml_test.go"

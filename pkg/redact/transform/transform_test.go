@@ -358,3 +358,5 @@ func Test_DeterminismAndUniqueness(t *testing.T) {
 		t.Errorf("surrogate equals original")
 	}
 }
+
+// EOF: "transform_test.go"

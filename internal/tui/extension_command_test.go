@@ -29,3 +29,5 @@ func TestExtensionCommandRegistryAndRun(t *testing.T) {
 		t.Errorf("extension command help = %q", out)
 	}
 }
+
+// EOF: "extension_command_test.go"

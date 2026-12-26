@@ -958,6 +958,57 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-106", ui106)
 
+    def ui107():
+        cases = (
+            ("fullscreen", "we-init-fullscreen", "AGENTS.md", "/init", "AGENTS.md"),
+            ("regular", "we-init-regular", "CLAUDE.md", "/init CLAUDE.md", "CLAUDE.md"),
+        )
+        for mode, name, target, first_command, requested in cases:
+            workdir = os.path.join(work, "init-" + mode)
+            agentdir = os.path.join(work, "init-agent-" + mode)
+            os.makedirs(workdir, exist_ok=True)
+            os.makedirs(agentdir, exist_ok=True)
+            with open(os.path.join(agentdir, "models.yaml"), "w") as f:
+                f.write("default-model: local/m\nproviders:\n  local:\n"
+                        "    api: ollama\n    base-url: http://127.0.0.1:1\n    models:\n      m: {}\n")
+            target_path = os.path.join(workdir, target)
+            command = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agentdir)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui "
+                f"--tui-mode {mode} --approve --no-tools --no-extensions --no-session --no-mcp"
+            )
+            tmux.new_session(name, command, workdir, 80, 24)
+            try:
+                tmux.wait_text(name, "sess:", 8)
+                # Cancel first, then confirm the requested creation.
+                tmux.send(name, text="/init")
+                tmux.send(name, key="Enter")
+                tmux.wait_text(name, "confirm: create", 4)
+                check(not os.path.exists(target_path), f"UI-107 {mode}: {target} created before confirmation")
+                tmux.send(name, key="n")
+                tmux.wait_text(name, "init: cancelled", 4)
+                check(not os.path.exists(target_path), f"UI-107 {mode}: {target} created after cancel")
+                tmux.send(name, text=first_command)
+                tmux.send(name, key="Enter")
+                tmux.wait_text(name, "confirm: create", 4)
+                tmux.send(name, key="y")
+                tmux.wait_text(name, "created: ", 4)
+                tmux.wait_text(name, "[Context] project " + requested, 4)
+                with open(target_path) as f:
+                    check("# Project instructions" in f.read(), f"UI-107 {mode}: {target} template missing")
+                if mode == "fullscreen":
+                    check(not os.path.exists(os.path.join(workdir, "CLAUDE.md")),
+                          "UI-107 fullscreen: CLAUDE.md created without request")
+                    tmux.send(name, text="/init")
+                    tmux.send(name, key="Enter")
+                    tmux.wait_text(name, "error: init: AGENTS.md already exists", 4)
+                save_artifact("UI-107" if mode == "fullscreen" else "UI-107-regular", name)
+            finally:
+                tmux.kill_session(name)
+        return "fullscreen /init AGENTS.md and regular /init CLAUDE.md: cancel, confirm, template, [Context], no overwrite"
+
+    record("UI-107", ui107)
+
     # UI-006 interactivity
     def ui006():
         start_we()

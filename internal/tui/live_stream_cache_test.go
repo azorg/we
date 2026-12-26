@@ -123,3 +123,5 @@ func TestLiveStreamCacheStaleness(t *testing.T) {
 	}
 	_ = os.DevNull
 }
+
+// EOF: "live_stream_cache_test.go"

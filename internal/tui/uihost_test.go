@@ -196,3 +196,5 @@ func TestExtensionRenderersUsedByTUI(t *testing.T) {
 		t.Errorf("entry renderer missing")
 	}
 }
+
+// EOF: "uihost_test.go"

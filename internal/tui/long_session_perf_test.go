@@ -365,3 +365,5 @@ func BenchmarkLongSessionScrollWheel(b *testing.B) {
 		s.renderRawAt(f, nil, 80, 24)
 	}
 }
+
+// EOF: "long_session_perf_test.go"

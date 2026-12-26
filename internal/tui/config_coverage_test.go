@@ -554,3 +554,5 @@ func TestConfigCoverageTUIFileCommands(t *testing.T) {
 		}
 	}
 }
+
+// EOF: "config_coverage_test.go"

@@ -390,3 +390,5 @@ end
 		t.Fatalf("command output = %q err=%v", out, err)
 	}
 }
+
+// EOF: "ext_runtime_test.go"

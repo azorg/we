@@ -43,3 +43,5 @@ func TestRedactionTemplatesWriteCommand(t *testing.T) {
 		t.Fatalf("force write = %q", out)
 	}
 }
+
+// EOF: "redaction_templates_test.go"

@@ -47,3 +47,5 @@ func Test_UnresolvedFindsLegacyPlaceholdersInResumedHistory(t *testing.T) {
 		t.Errorf("own placeholder reported unresolved: %v (%q)", got, masked)
 	}
 }
+
+// EOF: "unresolved_test.go"

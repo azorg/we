@@ -24,6 +24,8 @@
 
 ## Текущий контекст (передача сессии 2026-12-22, перед пересборкой/перезапуском `we`)
 
+- **2026-12-26: малые остатки закрыты**: `/init` получил tmux-проверку `UI-107` (fullscreen/regular, отмена/подтверждение/`[Context]`/повторный отказ; `make tui-tmux-check` 93 PASS), все Go-файлы имеют маркеры `// File:`/`// EOF:`, `tools/confdocs` генерирует маркеры для `docs_gen.go`; обновлены QA-0104, план 0119, SKILL `we-tui-testing`, TRACE/EVIDENCE.
+
 - **2026-12-26**: цель `make pre-release-check`: полный предполётный прогон репозитория (sbom, release-check, race, e2e, redact corpus, ext-pilot, external modules, itest, firefox-tag тесты, доп. fuzz, windows/Linux arm64 cross-build, build-redact, docs); PATH дополняется `$(CURDIR)/bin`; описано в SPEC-M/SPEC-R/AGENTS.md; компоненты проверены в чистом worktree; push не выполнялся (`D-07`).
 
 - **2026-12-26: research 0035 / план 0120 — ошибки инструментов и устойчивость**: контекстный shell guard (кавычки/heredoc, `$(`/backtick/`<(`/`$'`, шаблоны `grep`/`rg`), progress stall по повтору класса отказа (A/B-циклы), подсказки системного промпта/redaction/ошибок, handbook topics и описания plan/todo; SPEC `REQ-SEC-032/038/047`; подробности — [research 0035](research/0035.tool-error-recovery-analysis.md), [план 0120](plans/0120.plan-tool-error-recovery.md).

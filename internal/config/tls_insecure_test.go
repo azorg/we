@@ -290,3 +290,5 @@ func TestServiceWizardAppliesTLSInsecure(t *testing.T) {
 		t.Fatalf("cleared tls-insecure still set: %+v", cfg.Providers["gw"])
 	}
 }
+
+// EOF: "tls_insecure_test.go"

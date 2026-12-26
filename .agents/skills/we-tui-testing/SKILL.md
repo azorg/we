@@ -8,7 +8,7 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
 `REQ-TUI-001..049`, `REQ-LLM-016`, `REQ-TEST-006/009`, `AC-TUI-01/02/03/04/05/06/07/08/09/10`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..106`; новые чеки добавляются по мере реализации без
+(`UI-001..107`; новые чеки добавляются по мере реализации без
 переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
@@ -115,6 +115,13 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   busy; wait for the current turn to finish`; `TAB` дополняет только
   каталоги (включая `~/`, скрытые при `.`), без второго аргумента;
   tmux `UI-093`, unit `TestCDCommand*`/`Test_Main_Workdir*`.
+  **Инициализация проектных инструкций `/init`** (`REQ-TUI-049`,
+  ADR-0083, план 0119): `/init`/`/init CLAUDE.md`/`/init --claude`
+  показывают подтверждение `y/n`, `n` отменяет без записи, `y` создаёт
+  `AGENTS.md`/`CLAUDE.md` по шаблону, печатает `created:` и
+  `[Context] project ...`, следующий ход получает `# Project
+  instructions`; существующий файл не перезаписывается (`error: init:
+  ... already exists`); tmux `UI-107`, unit `TestInitCommand*`.
 - **Интерактивность:** `/config redaction.policy` (или
   `/redaction status`), `/thinking low`,
   `/config permission-mode ask`, `/model` (TAB/Enter/Esc),

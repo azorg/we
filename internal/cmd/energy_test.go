@@ -175,3 +175,5 @@ func TestModelsCalibrateCommand(t *testing.T) {
 		t.Fatalf("calibrate without power code=%d err=%q", code, errOut)
 	}
 }
+
+// EOF: "energy_test.go"

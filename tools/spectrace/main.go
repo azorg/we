@@ -202,3 +202,5 @@ func main() {
 	}
 	fmt.Println(summarize(rows))
 }
+
+// EOF: "main.go"

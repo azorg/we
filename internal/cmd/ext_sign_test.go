@@ -100,3 +100,5 @@ func Test_Main_ExtPackAutoGeneratesSigningKey(t *testing.T) {
 		t.Fatalf("auto pub missing: %v", err)
 	}
 }
+
+// EOF: "ext_sign_test.go"

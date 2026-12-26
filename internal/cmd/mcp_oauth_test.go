@@ -106,3 +106,5 @@ exec python3 -c 'import sys,urllib.request; urllib.request.urlopen(sys.argv[1]).
 		t.Errorf("token still stored after logout")
 	}
 }
+
+// EOF: "mcp_oauth_test.go"

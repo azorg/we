@@ -29,3 +29,5 @@ func FuzzLoadLibrary(f *testing.F) {
 		}
 	})
 }
+
+// EOF: "fuzz_test.go"

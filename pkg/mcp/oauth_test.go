@@ -108,3 +108,5 @@ func TestHTTPClientBearerTokenHeader(t *testing.T) {
 		t.Errorf("Authorization = %q", gotAuth)
 	}
 }
+
+// EOF: "oauth_test.go"

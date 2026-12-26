@@ -338,3 +338,5 @@ func TestTUIWizardNewProviderResetsOldModelDefaults(t *testing.T) {
 		t.Fatalf("default-model changed to %q", cfg.DefaultModel)
 	}
 }
+
+// EOF: "energy_test.go"

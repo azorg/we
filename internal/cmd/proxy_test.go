@@ -414,3 +414,5 @@ func TestProxyPasswordNotLeakedInCLIOutputs(t *testing.T) {
 		}
 	}
 }
+
+// EOF: "proxy_test.go"
