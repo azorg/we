@@ -123,3 +123,5 @@ func Test_Main_WorkdirFlagErrors(t *testing.T) {
 		}
 	}
 }
+
+// EOF: "workdir_test.go"

@@ -70,3 +70,5 @@ func Test_AddWordsFile(t *testing.T) {
 		t.Fatalf("symlink word file must be rejected")
 	}
 }
+
+// EOF: "dict_test.go"

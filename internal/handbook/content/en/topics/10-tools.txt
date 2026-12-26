@@ -38,7 +38,8 @@ tags: [tools, bash, web_search, web_fetch, audit, snapshots]
 
 ## Guards and boundaries
 
-- Guardrails: privilege escalation, leaving the workspace, protected
+- Shell privilege checks are ON by default; see `permissions` for `--priv-guard-off`.
+- Other guardrails cover leaving the workspace, protected
   configuration files, secret paths, destructive commands, unparsable shell
   syntax — deny or ask.
 - Secrets are not read without explicit permission; tool output is bounded by

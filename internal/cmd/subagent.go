@@ -119,7 +119,11 @@ func subagentParentRef(cfg config.Config, raw string) (string, error) {
 	return "", fmt.Errorf("subagent: parent model %q is neither a configured provider/model reference nor a configured model identifier (pass a model override)", raw)
 }
 
-func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionMode, perms *perm.Service, red *redact.Engine, redApprover core.RedactionApprover, roles []agent.Role, noContext, trusted bool, logger welog.Logger, auditRec *audit.Recorder) core.SubagentRunner {
+func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionMode, perms *perm.Service, red *redact.Engine, redApprover core.RedactionApprover, roles []agent.Role, noContext, trusted bool, logger welog.Logger, auditRec *audit.Recorder, recovery ...core.RecoveryProposalSource) core.SubagentRunner {
+	var recoveryProposals core.RecoveryProposalSource
+	if len(recovery) > 0 {
+		recoveryProposals = recovery[0]
+	}
 	maxDepth := cfg.SubagentMaxDepth
 	if maxDepth < 1 {
 		maxDepth = 1
@@ -183,8 +187,9 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 		system := role.SystemPrompt
 		runCtx := ctx
 		cancel := func() {}
+		roleTimeout := fmt.Errorf("subagent timed out after %ds", role.MaxDurationSeconds)
 		if role.MaxDurationSeconds > 0 {
-			runCtx, cancel = context.WithTimeout(ctx, time.Duration(role.MaxDurationSeconds)*time.Second)
+			runCtx, cancel = context.WithTimeoutCause(ctx, time.Duration(role.MaxDurationSeconds)*time.Second, roleTimeout)
 		}
 		defer cancel()
 		runCtx = context.WithValue(runCtx, subagentDepthKey{}, depth+1)
@@ -297,6 +302,8 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			CompactionReserveTokens:    cfg.Compaction.ReserveTokens,
 			CompactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
 			AutoContinueAtUsageLimit:   cfg.AutoContinueAtUsageLimit,
+			ProviderResume:             providerResumePolicy(cfg),
+			RecoveryProposals:          recoveryProposals,
 			DisableToolHomeExpansion:   !cfg.Tools.ExpandHome,
 		}, req.Prompt)
 		if req.ReportUsage != nil {
@@ -305,11 +312,12 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			// enforces its token/cost limits.
 			req.ReportUsage(res.Usage)
 		}
+		timedOut := err != nil && (errors.Is(err, roleTimeout) || errors.Is(runCtx.Err(), context.DeadlineExceeded))
 		if forward != nil {
 			status := "done"
 			switch {
 			case err == nil:
-			case errors.Is(err, context.DeadlineExceeded):
+			case timedOut:
 				status = "timeout"
 			case errors.Is(err, context.Canceled):
 				status = "aborted"
@@ -324,14 +332,12 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			}
 			if auditRec != nil {
 				code := "error"
-				if errors.Is(err, context.DeadlineExceeded) {
+				if timedOut {
 					code = "timeout"
 				}
 				_ = auditRec.Record(audit.Entry{Kind: "subagent", Actor: role.Name, Tool: role.Name, Decision: "error", Mode: string(subMode), Rule: "role", Code: code})
 			}
-			if errors.Is(err, context.DeadlineExceeded) {
-				return "", fmt.Errorf("subagent timed out after %ds", role.MaxDurationSeconds)
-			}
+
 			return "", err
 		}
 		if logger != nil {

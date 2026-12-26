@@ -28,6 +28,7 @@ import "github.com/azorg/we/internal/perm"
   - [func NewService](#NewService)
   - [func NewSessionService](#NewSessionService)
   - [func (*Service) Decide](#Service.Decide)
+  - [func (*Service) DecideExplicit](#Service.DecideExplicit)
   - [func (*Service) Grant](#Service.Grant)
   - [func (*Service) GrantDirective](#Service.GrantDirective)
   - [func (*Service) List](#Service.List)
@@ -368,7 +369,7 @@ func NewSessionService(workspace string) *Service
 ```
 
 <a name="Service.Decide"></a>
-### func (*Service) [Decide](<service.go#L637-L671>)
+### func (*Service) [Decide](<service.go#L637-L639>)
 
 Decide evaluates all active rules for a tool call. Deny always wins over
 ask, and ask wins over allow. A rule with scope Once is never persisted.
@@ -376,6 +377,16 @@ The last matching allow/ask/deny rule is reported for display.
 
 ```go
 func (s *Service) Decide(tool, resource string) (Effect, Rule, bool)
+```
+
+<a name="Service.DecideExplicit"></a>
+### func (*Service) [DecideExplicit](<service.go#L643-L645>)
+
+DecideExplicit applies the same deny and ask rules as Decide, but requires
+an exact allow with a stored rule identity. Wildcards cannot grant access.
+
+```go
+func (s *Service) DecideExplicit(tool, resource string) (Effect, Rule, bool)
 ```
 
 <a name="Service.Grant"></a>

@@ -635,6 +635,16 @@ func (s *Service) List() ([]ListEntry, error) {
 // ask, and ask wins over allow. A rule with scope Once is never persisted.
 // The last matching allow/ask/deny rule is reported for display.
 func (s *Service) Decide(tool, resource string) (Effect, Rule, bool) {
+	return s.decide(tool, resource, false)
+}
+
+// DecideExplicit applies the same deny and ask rules as Decide, but requires
+// an exact allow with a stored rule identity. Wildcards cannot grant access.
+func (s *Service) DecideExplicit(tool, resource string) (Effect, Rule, bool) {
+	return s.decide(tool, resource, true)
+}
+
+func (s *Service) decide(tool, resource string, explicit bool) (Effect, Rule, bool) {
 	if s == nil {
 		return "", Rule{}, false
 	}
@@ -655,7 +665,9 @@ func (s *Service) Decide(tool, resource string) (Effect, Rule, bool) {
 		case Ask:
 			askRule, hasAsk = r, true
 		case Allow:
-			allowRule, hasAllow = r, true
+			if !explicit || (r.Tool == tool && r.Resource == resource && r.ID != "") {
+				allowRule, hasAllow = r, true
+			}
 		}
 	}
 	if hasDeny {

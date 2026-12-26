@@ -163,6 +163,7 @@ index` нужен только для статических карт); гене
 
 ```bash
 make check       # обязательные проверки перед коммитом (L0/L1)
+make pre-release-check # все предрелизные проверки репозитория (release, race, e2e, extensions, windows, docs)
 make blanklines-check # CODING-STANDARD §17 (входит в make check)
 make brief       # сводка состояния
 make idea-pdf    # IDEA.md -> IDEA.pdf (производный, с отпечатком)
@@ -194,7 +195,9 @@ CI: `.github/workflows/ci.yml` (GitHub Actions, `ubuntu-24.04`) — `make check`
 `build-linux-arm64`, `docs`. В CI нет приватного `../ai-rnd`: `ai-docs-check`,
 `idea-check`, `debt-check`, `readme-check` и внешние Markdown-ссылки печатают
 явный `SKIP` (локально при наличии `../ai-rnd` выполняются). `tui-width-check`
-без эмуляторов — `SKIP`.
+без эмуляторов — `SKIP`. Полный локальный набор всех CI-джобов и
+предполётных проверок — `make pre-release-check` (включает `make sbom` и
+`make release-check`).
 
 ## 6. Архитектура и направления (кратко; детали — в SPEC)
 
@@ -228,6 +231,16 @@ CI: `.github/workflows/ci.yml` (GitHub Actions, `ubuntu-24.04`) — `make check`
   использования, перепроверка low-trust, fail-closed, минимум прав и
   радиуса, abuse-тесты (`SPEC-F` §1.1, `REQ-SEC-058`; норма —
   `ai-rnd` REGULATION §6.9).
+
+### Решения и ревью
+
+В новых D-* и ADR с внешними основаниями приводить таблицу
+`Факт | Источник (URL или файл:строка) | Дата сверки | Уверенность`.
+Указать условие и крайний срок пересмотра не позже истечения источника.
+Не опираться на непроверенные и устаревшие утверждения.
+Перед слиянием — [чек-лист ревью](checklists/secure-development.md),
+для тестов стыков и оценок моделей — SPEC-G §6. Перед тегом —
+`make release-check` и ручная сверка по SPEC-M §6.
 
 ## 7. Запреты
 

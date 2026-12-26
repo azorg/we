@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -14,11 +16,16 @@ import (
 // streamError is an error event sent by a provider inside a streaming
 // response (SSE "error" event or an error chunk in NDJSON/SSE).
 type streamError struct {
-	// Type is the provider error type/code when available.
+	// Type is the provider error type/status when available.
 	Type string
+
+	// Code is the provider's secondary error classification, when present.
+	Code string
 
 	// Message is the provider error message.
 	Message string
+
+	hints *HTTPError
 }
 
 // Error implements error, preserving the provider message without secrets.
@@ -30,13 +37,45 @@ func (e *streamError) Error() string {
 	return "llm: stream error: " + msg
 }
 
+// structuredStatus reads an HTTP status encoded as a provider error code.
+func structuredStatus(code string) int {
+	if code = strings.TrimSpace(code); len(code) == 3 {
+		status, err := strconv.Atoi(code)
+		if err == nil && status >= 400 && status < 600 {
+			return status
+		}
+	}
+	return 0
+}
+
+func usageStatus(status int) bool {
+	return status == http.StatusTooManyRequests || status == http.StatusPaymentRequired
+}
+
+func terminalStatus(status int) bool {
+	return status >= 400 && status < 500 && status != http.StatusRequestTimeout && !usageStatus(status)
+}
+
+func terminalStreamKind(kind string) bool {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "invalid_request_error", "authentication_error", "permission_error",
+		"not_found_error", "request_too_large", "invalid_argument", "unauthenticated", "permission_denied":
+		return true
+	}
+	return false
+}
+
+func (e *streamError) terminal() bool {
+	return terminalStatus(structuredStatus(e.Code)) || terminalStreamKind(e.Type) || terminalStreamKind(e.Code)
+}
+
 // transient reports whether the provider stream error is a transient
 // network/overload failure that may be retried before any delta was emitted.
 func (e *streamError) transient() bool {
-	switch strings.ToLower(strings.TrimSpace(e.Type)) {
-	case "invalid_request_error", "authentication_error", "permission_error",
-		"not_found_error", "request_too_large", "invalid_argument":
+	if e.terminal() || structuredStatus(e.Code) == http.StatusPaymentRequired {
 		return false
+	}
+	switch strings.ToLower(strings.TrimSpace(e.Type)) {
 	case "overloaded_error", "api_error", "rate_limit_error", "server_error",
 		"service_unavailable", "unavailable", "timeout", "network_error",
 		"connection_error":
@@ -88,6 +127,10 @@ type RetryClient struct {
 
 	// BaseDelay is the first backoff delay; subsequent delays double (or 3x).
 	BaseDelay time.Duration
+
+	// MaxServerDelay can lower the 30-second ceiling on server-directed
+	// waits in the short phase; zero uses the ceiling.
+	MaxServerDelay time.Duration
 
 	// HeaderMaxTimeout caps escalated response-header timeouts for streaming
 	// retries (zero uses DefaultHeaderMaxTimeout).
@@ -142,12 +185,14 @@ func (c *RetryClient) delay(attempt int) time.Duration {
 	if base <= 0 {
 		base = DefaultRetryBaseDelay
 	}
-	// attempt 0 -> base, 1 -> 2*base, 2 -> 4*base (bounded).
-	d := base << attempt
-	if d > maxRetryDelay {
-		d = maxRetryDelay
+	for attempt > 0 && base <= maxRetryDelay/2 {
+		base *= 2
+		attempt--
 	}
-	return d
+	if attempt > 0 {
+		return maxRetryDelay
+	}
+	return min(base, maxRetryDelay)
 }
 
 func sleepContext(ctx context.Context, d time.Duration) error {
@@ -183,6 +228,9 @@ func Retryable(err error) bool {
 	}
 	var he *HTTPError
 	if errors.As(err, &he) {
+		if he.structuredTerminal || he.embeddedStatus == http.StatusPaymentRequired {
+			return false
+		}
 		switch he.StatusCode {
 		case retryStatusTooManyRequests, retryStatusBadGateway, retryStatusUnavailable, retryStatusGatewayTimeout:
 			return true
@@ -203,66 +251,106 @@ func Retryable(err error) bool {
 
 // Messages sends req with retries for transient errors.
 func (c *RetryClient) Messages(ctx context.Context, req Request) (*Response, error) {
-	var lastErr error
-	for attempt := 0; attempt <= c.retries(); attempt++ {
-		resp, err := c.Inner.Messages(ctx, req)
-		if err == nil {
-			return resp, nil
-		}
-		lastErr = err
-		if !Retryable(err) || attempt == c.retries() {
-			return resp, err
-		}
-		delay := c.delay(attempt)
-		notifyRetry(ctx, RetryInfo{Attempt: attempt + 1, Total: c.retries() + 1, Delay: delay})
-		if serr := sleepContext(ctx, delay); serr != nil {
-			return nil, serr
-		}
-	}
-	return nil, lastErr
+	return c.call(ctx, req, nil, false, c.retries(), new(time.Duration), nil)
 }
 
-// MessagesStream streams req with retries only while no delta has been
-// emitted. Once any text/thinking delta was delivered, errors are returned
-// immediately (no duplicate content).
+// MessagesStream streams req with retries only before a delta or partial content.
 func (c *RetryClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error) {
+	return c.call(ctx, req, onDelta, true, c.retries(), new(time.Duration), nil)
+}
+
+func (c *RetryClient) call(ctx context.Context, req Request, onDelta DeltaHandler, streaming bool, retries int, headerTimeout *time.Duration, onUsage func(*Response, time.Duration) error) (_ *Response, callErr error) {
 	sc, ok := c.Inner.(StreamingClient)
-	if !ok {
-		return c.Messages(ctx, req)
-	}
-	var lastErr error
-	var headerTimeout time.Duration
-	for attempt := 0; attempt <= c.retries(); attempt++ {
-		emitted := false
-		wrapped := func(d Delta) {
-			emitted = true
-			if onDelta != nil {
-				onDelta(d)
+	resumeBlocked := false
+	defer func() {
+		if callErr != nil && resumeBlocked {
+			callErr = afterOutput(callErr)
+		}
+	}()
+	for attempt := 0; ; attempt++ {
+		if attempt > 0 {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			if deadline, ok := ctx.Deadline(); ok && !time.Now().Before(deadline) {
+				return nil, context.DeadlineExceeded
 			}
 		}
-		attemptCtx := ctx
-		if headerTimeout > 0 {
-			attemptCtx = withHeaderTimeout(ctx, headerTimeout)
+		var resp *Response
+		var err error
+		start := time.Now()
+		emitted := false
+		if streaming && ok {
+			resp, err = sc.MessagesStream(withHeaderTimeout(ctx, *headerTimeout), req, func(d Delta) {
+				emitted = true
+				if onDelta != nil {
+					onDelta(d)
+				}
+			})
+		} else {
+			resp, err = c.Inner.Messages(ctx, req)
 		}
-		resp, err := sc.MessagesStream(attemptCtx, req, wrapped)
 		if err == nil {
 			return resp, nil
 		}
-		lastErr = err
-		if emitted || !Retryable(err) || attempt == c.retries() {
+		attemptDur := time.Since(start)
+		// The legacy retry stops at delivered output, not at the adapter's
+		// fail-closed evidence for long retries. Keep that evidence separately.
+		delivered := emitted || HasResponseOutput(resp)
+		resumeBlocked = resumeBlocked || delivered || OutputStarted(resp, err)
+		if delivered || !Retryable(err) {
 			return resp, err
 		}
 		var te *TimeoutError
 		if errors.As(err, &te) && te.Op == "stream response header" {
-			headerTimeout = nextHeaderTimeout(te.Budget, c.headerMaxTimeout())
+			*headerTimeout = nextHeaderTimeout(te.Budget, c.headerMaxTimeout())
 		}
-		delay := c.delay(attempt)
-		notifyRetry(ctx, RetryInfo{Attempt: attempt + 1, Total: c.retries() + 1, Delay: delay})
-		if serr := sleepContext(ctx, delay); serr != nil {
+		if attempt >= retries {
+			return resp, err
+		}
+		now := time.Now()
+		at, blocked := serverRetryAt(err, now)
+		serverDelay := at.Sub(now)
+		cap := maxRetryDelay
+		if c.MaxServerDelay > 0 {
+			cap = min(cap, c.MaxServerDelay)
+		}
+		if blocked || serverDelay > cap {
+			return resp, err
+		}
+		delay := max(c.delay(attempt), serverDelay)
+		wake := now.Add(delay)
+		if deadline, ok := ctx.Deadline(); ok && !wake.Before(deadline) {
+			return resp, err
+		}
+		if err := ctx.Err(); err != nil {
+			return resp, err
+		}
+		// Account for the discarded response before announcing or waiting for a
+		// retry, even if a callback or the wait subsequently cancels the call.
+		if onUsage != nil && resp != nil && (len(resp.Usage) > 0 || resp.WireBytes > 0) {
+			if err := onUsage(resp, attemptDur); err != nil {
+				return nil, err
+			}
+			resp = nil
+		}
+		if err := ctx.Err(); err != nil {
+			return resp, err
+		}
+		if deadline, ok := ctx.Deadline(); ok && !time.Now().Before(deadline) {
+			return resp, context.DeadlineExceeded
+		}
+		notifyRetry(ctx, RetryInfo{Attempt: attempt + 1, Total: retries + 1, Delay: delay})
+		if err := ctx.Err(); err != nil {
+			return resp, err
+		}
+		if deadline, ok := ctx.Deadline(); ok && !time.Now().Before(deadline) {
+			return resp, context.DeadlineExceeded
+		}
+		if serr := sleepContext(ctx, time.Until(wake)); serr != nil {
 			return nil, serr
 		}
 	}
-	return nil, lastErr
 }
 
 var _ MessagesClient = (*RetryClient)(nil)

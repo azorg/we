@@ -5,6 +5,7 @@ package tui
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -108,6 +109,81 @@ func TestAtCompletionRecursiveProjectSearch(t *testing.T) {
 	}
 	if excluded := atValues(atItems(t, s, "@alpha")); len(excluded) == 0 || excluded[0] != "@alpha.txt" {
 		t.Fatalf("@alpha = %v", excluded)
+	}
+}
+
+func TestAtCompletionTabCyclesRankedMatches(t *testing.T) {
+	ws := t.TempDir()
+	writeAtTestFile(t, filepath.Join(ws, "sub", "alpha"), "")
+	writeAtTestFile(t, filepath.Join(ws, "alpha.txt"), "")
+	s := &session{opts: Options{WorkDir: ws}}
+	items := atItems(t, s, "@alpha")
+	if got := strings.Join(atValues(items), ","); got != "@sub/alpha,@alpha.txt" {
+		t.Fatalf("live menu = %s, want exact basename before path prefix", got)
+	}
+	for _, step := range []struct {
+		forward bool
+		want    string
+	}{
+		{true, "@sub/alpha"},
+		{true, "@alpha.txt"},
+		{false, "@sub/alpha"},
+	} {
+		if !s.cycleCompletion(step.forward) || string(s.editBuffer) != step.want {
+			t.Errorf("Tab (forward=%t) = %q, want %q", step.forward, s.editBuffer, step.want)
+		}
+		if got := strings.Join(atValues(s.syncCompletions()), ","); got != "@sub/alpha,@alpha.txt" {
+			t.Errorf("cycle menu = %s, want same candidates as live menu", got)
+		}
+	}
+}
+
+func TestAtCompletionReplacesQuotedToken(t *testing.T) {
+	s, _ := atSearchTestSession(t)
+	const input = `See @"sub dir/my f`
+	const want = `See @"sub dir/my file.txt"`
+	items := atItems(t, s, input)
+	if !s.cycleCompletion(true) || string(s.editBuffer) != want {
+		t.Errorf("Tab = %q, want %q", s.editBuffer, want)
+	}
+	s.stopCompletionCycle()
+	atItems(t, s, input)
+	if !s.acceptCompletion(items) || string(s.editBuffer) != want {
+		t.Errorf("accept = %q, want %q", s.editBuffer, want)
+	}
+	if got := atItems(t, s, `literal@"sub dir/my f`); len(got) != 0 {
+		t.Errorf("embedded @ opened file menu: %v", atValues(got))
+	}
+}
+
+func TestAtCompletionScopedRootBeforeRecursiveCap(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	ws := t.TempDir()
+	s := &session{opts: Options{WorkDir: ws}}
+	for i := 0; i < atMaxCandidates; i++ {
+		writeAtTestFile(t, filepath.Join(home, ".early", "item-"+strconv.Itoa(i)), "")
+	}
+	writeAtTestFile(t, filepath.Join(home, "zz-target.txt"), "home")
+	writeAtTestFile(t, filepath.Join(home, "zz-dir", "child.txt"), "home child")
+	writeAtTestFile(t, filepath.Join(ws, "zz-target.txt"), "workspace")
+	writeAtTestFile(t, filepath.Join(home, ".gitignore"), "zz-ignored.txt\n")
+	writeAtTestFile(t, filepath.Join(home, "zz-ignored.txt"), "ignored")
+	if got := atValues(atItems(t, s, "@~/zz-target.txt")); len(got) != 1 || got[0] != "@~/zz-target.txt" {
+		t.Errorf("exact home completion = %v", got)
+	}
+	if got := atValues(atItems(t, s, "@~/zz-d")); len(got) == 0 || got[0] != "@~/zz-dir/" {
+		t.Errorf("home directory completion = %v", got)
+	}
+	if got := atValues(atItems(t, s, "@~/zz-dir/ch")); len(got) != 1 || got[0] != "@~/zz-dir/child.txt" {
+		t.Errorf("scoped home completion = %v", got)
+	}
+	if got := atValues(atItems(t, s, "@~/zz-ignored.txt")); len(got) != 0 {
+		t.Errorf("ignored home completion = %v", got)
+	}
+	if got := atValues(atItems(t, s, "@zz-target")); len(got) != 1 || got[0] != "@zz-target.txt" {
+		t.Errorf("workspace completion = %v", got)
 	}
 }
 

@@ -307,6 +307,28 @@ func levelsFromLines(lines []string) string {
 	return level
 }
 
+// clearTranscriptView drops UI output without touching the conversation or store.
+func (s *session) clearTranscriptView() {
+	s.transcript = nil
+	s.elements = nil
+	s.flatMirror = nil
+	s.resetFlatMirror()
+	s.streamSegments = nil
+	s.transcriptCache = nil
+	s.liveTranscriptCache = nil
+	s.invalidateTranscriptRender()
+	s.regularElementIdx = 0
+	s.regularClearPending = s.rawMode && s.regularMode
+	s.welcomeSeparator = false
+	s.resetScrollFollow()
+	s.clearSelection()
+	s.searchOpen = false
+	s.searchQuery = ""
+	s.searchMatches = nil
+	s.searchIdx = 0
+	s.visibleLinks = nil
+}
+
 // appendElement appends one typed element and refreshes the flat mirror.
 func (s *session) appendElement(el transcriptElement) {
 	s.ensureElements()
@@ -1465,3 +1487,5 @@ func sameStreamSegments(a, b []streamSegment) bool {
 	}
 	return true
 }
+
+// EOF: "transcript.go"

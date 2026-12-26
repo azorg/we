@@ -1,11 +1,11 @@
  Commands:
    Models/settings: /model /thinking /scoped-models /ext /config /models /keys
  /mcp /permissions /trust /auth /redaction
-   Privacy: /preview-request
+   Privacy: /preview-request /priv-guard /priv-guard-off /priv-guard-on
    Web: /web
    Sessions: /new /session /name /resume /fork /clone /export /import
-   Context: /compact /tree /reload /copy /changelog
-   General: /handbook /help /debug /search /cd /ls /pwd /quit /exit
+   Context: /compact /tree /reload /copy /clr /changelog
+   General: /handbook /help /debug /search /init /cd /ls /pwd /quit /exit
 
  Custom commands: none discovered (check ~/.we/skills, ~/.we/prompts, .we/)
 

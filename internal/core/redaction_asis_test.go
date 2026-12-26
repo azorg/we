@@ -77,3 +77,5 @@ func TestRunRedactionAsIsMarker(t *testing.T) {
 		}
 	})
 }
+
+// EOF: "redaction_asis_test.go"

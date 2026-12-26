@@ -51,14 +51,12 @@ func newHTTPRequestID() string {
 
 type luaHTTPServer struct {
 	rt     *LuaRuntime
+	vm     *lua.LState // Immutable identity of the VM that owns the routes.
 	srv    *http.Server
 	ln     net.Listener
 	scheme string
 	addr   string
 	token  string
-
-	mu      sync.Mutex
-	stopped bool
 
 	routes    map[string]lua.LValue // "METHOD\x00/path" -> handler
 	anyRoutes map[string]lua.LValue // "/path" -> ANY handler
@@ -71,33 +69,39 @@ type luaHTTPServer struct {
 	ctx     context.Context
 	cancel  context.CancelFunc
 	wsMu    sync.Mutex
+	stopped bool // Guarded by wsMu together with wsConns.
 	wsConns map[*luaWSSession]struct{}
 }
 
+// callbackAvailable is called with rt.mu held, before touching Lua values.
+func (hs *luaHTTPServer) callbackAvailable() bool {
+	hs.wsMu.Lock()
+	defer hs.wsMu.Unlock()
+	return !hs.stopped && hs.vm == hs.rt.L
+}
+
 func (hs *luaHTTPServer) stop(graceful bool) {
-	hs.mu.Lock()
+	hs.wsMu.Lock()
 	if hs.stopped {
-		hs.mu.Unlock()
+		hs.wsMu.Unlock()
 		return
 	}
 	hs.stopped = true
-	hs.mu.Unlock()
-	if hs.cancel != nil {
-		hs.cancel()
-	}
-	hs.wsMu.Lock()
 	conns := make([]*luaWSSession, 0, len(hs.wsConns))
 	for c := range hs.wsConns {
 		conns = append(conns, c)
 	}
-	hs.wsConns = map[*luaWSSession]struct{}{}
+	hs.wsConns = nil
 	hs.wsMu.Unlock()
+	hs.cancel()
 	for _, c := range conns {
 		c.closeNow()
 	}
 	if graceful {
 		ctx, cancel := context.WithTimeout(context.Background(), httpStopTimeout)
-		_ = hs.srv.Shutdown(ctx)
+		if err := hs.srv.Shutdown(ctx); err != nil {
+			_ = hs.srv.Close()
+		}
 		cancel()
 	} else {
 		_ = hs.srv.Close()
@@ -354,6 +358,7 @@ func (r *LuaRuntime) httpServe(L *lua.LState) int {
 	routesTable, routesOK := opts.RawGetString("routes").(*lua.LTable)
 	wsTable, wsOK := opts.RawGetString("ws").(*lua.LTable)
 	hs := &luaHTTPServer{
+		vm: r.L,
 		rt: r, scheme: "http", token: token,
 		wsSubprotocols: wsSubprotocols, wsCompression: wsCompression,
 		routes: map[string]lua.LValue{}, anyRoutes: map[string]lua.LValue{},
@@ -523,6 +528,7 @@ func (r *LuaRuntime) httpServe(L *lua.LState) int {
 		L.Push(lua.LTrue)
 		return 1
 	}))
+	r.fenceTimerFunctions(out, false, false)
 	L.Push(out)
 	return 1
 }
@@ -576,10 +582,12 @@ func (hs *luaHTTPServer) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 
 	hs.rt.mu.Lock()
 	defer hs.rt.mu.Unlock()
-	if hs.rt.L == nil {
+	if !hs.callbackAvailable() {
 		http.Error(w, "unavailable", http.StatusServiceUnavailable)
 		return
 	}
+	hs.rt.bindTimerCall()
+	defer hs.rt.clearTimerCall()
 	oldRequestID, oldRoute := hs.rt.requestID, hs.rt.route
 	hs.rt.requestID, hs.rt.route = requestID, req.URL.Path
 	defer func() { hs.rt.requestID, hs.rt.route = oldRequestID, oldRoute }()
@@ -655,12 +663,17 @@ func wsRequestPayload(req *http.Request, requestID, route string) map[string]any
 	}
 }
 
-func (hs *luaHTTPServer) wsCallEvent(event string, handler lua.LValue, session *luaWSSession, connTable *lua.LTable, payload map[string]any) error {
+func (hs *luaHTTPServer) wsCallEvent(event string, handler lua.LValue, session *luaWSSession, connTable **lua.LTable, payload map[string]any) error {
 	r := hs.rt
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.L == nil {
-		return errors.New("runtime closed")
+	if !hs.callbackAvailable() {
+		return errors.New("runtime unavailable")
+	}
+	r.bindTimerCall()
+	defer r.clearTimerCall()
+	if *connTable == nil {
+		*connTable = session.table(false)
 	}
 	oldRequestID, oldRoute := r.requestID, r.route
 	r.requestID, r.route = session.requestID, session.route
@@ -676,7 +689,7 @@ func (hs *luaHTTPServer) wsCallEvent(event string, handler lua.LValue, session *
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
-	_, err := r.callFunction(ctx, handler, []lua.LValue{lua.LString(event), connTable, p}, 0)
+	_, err := r.callFunction(ctx, handler, []lua.LValue{lua.LString(event), *connTable, p}, 0)
 	return err
 }
 
@@ -710,8 +723,8 @@ func (hs *luaHTTPServer) serveWebSocket(w http.ResponseWriter, req *http.Request
 		hs.wsMu.Unlock()
 		_ = wsConn.CloseNow()
 	}()
-	connTable := session.table(false)
-	if err := hs.wsCallEvent("open", handler, session, connTable, wsRequestPayload(req, requestID, route)); err != nil {
+	var connTable *lua.LTable
+	if err := hs.wsCallEvent("open", handler, session, &connTable, wsRequestPayload(req, requestID, route)); err != nil {
 		_ = wsConn.Close(websocket.StatusInternalError, "handler error")
 		return
 	}
@@ -723,18 +736,18 @@ func (hs *luaHTTPServer) serveWebSocket(w http.ResponseWriter, req *http.Request
 				code = 1006
 			}
 			if hs.ctx.Err() != nil {
-				code = int(websocket.StatusGoingAway)
+				return
 			}
-			_ = hs.wsCallEvent("close", handler, session, connTable, map[string]any{"code": code, "reason": ""})
+			_ = hs.wsCallEvent("close", handler, session, &connTable, map[string]any{"code": code, "reason": ""})
 			return
 		}
 		msgType := "binary"
 		if typ == websocket.MessageText {
 			msgType = "text"
 		}
-		if err := hs.wsCallEvent("message", handler, session, connTable, map[string]any{"type": msgType, "data": string(data)}); err != nil {
+		if err := hs.wsCallEvent("message", handler, session, &connTable, map[string]any{"type": msgType, "data": string(data)}); err != nil {
 			_ = wsConn.Close(websocket.StatusInternalError, "handler error")
-			_ = hs.wsCallEvent("close", handler, session, connTable, map[string]any{"code": int(websocket.StatusInternalError), "reason": "handler error"})
+			_ = hs.wsCallEvent("close", handler, session, &connTable, map[string]any{"code": int(websocket.StatusInternalError), "reason": "handler error"})
 			return
 		}
 	}

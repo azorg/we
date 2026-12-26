@@ -231,7 +231,7 @@ func TestGuardBlocksRealToolCallsInRun(t *testing.T) {
 			defer srv.Close()
 
 			var out, diagnostics bytes.Buffer
-			args := []string{"we", "run", "--auto", "--no-session", "--no-mcp", "--extension", guardDir,
+			args := []string{"we", "run", "--auto", "--priv-guard-off", "--no-session", "--no-mcp", "--extension", guardDir,
 				"--provider", "anthropic-messages", "--model", "m1", "--api-key", "k", "--base-url", srv.URL, "hi"}
 			if code := Main(args, IO{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &diagnostics}); code != 0 {
 				t.Fatalf("run exit %d: %s %s", code, out.String(), diagnostics.String())

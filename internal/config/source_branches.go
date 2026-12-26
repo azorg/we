@@ -1227,24 +1227,34 @@ func (s *MenuSource) trustChoices(rest string) ([]menu.Choice, error) {
 func parseTrustArgs(args []string) (workspace string, asJSON bool, err error) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
-		switch {
-		case a == "--json":
-			asJSON = true
-		case a == "--workspace":
-			if i+1 >= len(args) {
-				return "", false, errors.New("--workspace requires a value")
+		name, value, hasValue, isOption := splitOption(a)
+		if isOption {
+			switch {
+			case name == "json" && !hasValue:
+				asJSON = true
+				continue
+			case name == "workspace":
+				if hasValue {
+					workspace = value
+					continue
+				}
+				if i+1 >= len(args) {
+					return "", false, errors.New("--workspace requires a value")
+				}
+				i++
+				workspace = args[i]
+				continue
 			}
-			i++
-			workspace = args[i]
-		case strings.HasPrefix(a, "--workspace="):
-			workspace = strings.TrimPrefix(a, "--workspace=")
-		case strings.HasPrefix(a, "-"):
 			return "", false, fmt.Errorf("unknown option %q", a)
-		case workspace == "":
-			workspace = a
-		default:
-			return "", false, fmt.Errorf("unexpected argument %q", a)
 		}
+		if strings.HasPrefix(a, "-") {
+			return "", false, fmt.Errorf("unknown option %q", a)
+		}
+		if workspace == "" {
+			workspace = a
+			continue
+		}
+		return "", false, fmt.Errorf("unexpected argument %q", a)
 	}
 	return workspace, asJSON, nil
 }
@@ -1447,42 +1457,54 @@ func parseAuthArgs(args []string, positionalSecret bool) (authArgs, error) {
 	var pos []string
 	for i := 0; i < len(args); i++ {
 		a := args[i]
-		switch {
-		case a == "--json":
-			out.asJSON = true
-		case a == "--provider":
-			if i+1 >= len(args) {
-				return out, errors.New("--provider requires a value")
+		name, value, hasValue, isOption := splitOption(a)
+		if isOption {
+			switch name {
+			case "json":
+				if !hasValue {
+					out.asJSON = true
+					continue
+				}
+			case "provider":
+				if hasValue {
+					out.provider = value
+					continue
+				}
+				if i+1 >= len(args) {
+					return out, errors.New("--provider requires a value")
+				}
+				i++
+				out.provider = args[i]
+				continue
+			case "type":
+				if hasValue {
+					out.typ = value
+					continue
+				}
+				if i+1 >= len(args) {
+					return out, errors.New("--type requires a value")
+				}
+				i++
+				out.typ = args[i]
+				continue
+			case "secret", "api-key", "token":
+				if hasValue {
+					out.secret = value
+					continue
+				}
+				if i+1 >= len(args) {
+					return out, fmt.Errorf("--%s requires a value", name)
+				}
+				i++
+				out.secret = args[i]
+				continue
 			}
-			i++
-			out.provider = args[i]
-		case strings.HasPrefix(a, "--provider="):
-			out.provider = strings.TrimPrefix(a, "--provider=")
-		case a == "--type":
-			if i+1 >= len(args) {
-				return out, errors.New("--type requires a value")
-			}
-			i++
-			out.typ = args[i]
-		case strings.HasPrefix(a, "--type="):
-			out.typ = strings.TrimPrefix(a, "--type=")
-		case a == "--secret" || a == "--api-key" || a == "--token":
-			if i+1 >= len(args) {
-				return out, fmt.Errorf("%s requires a value", a)
-			}
-			i++
-			out.secret = args[i]
-		case strings.HasPrefix(a, "--secret="):
-			out.secret = strings.TrimPrefix(a, "--secret=")
-		case strings.HasPrefix(a, "--api-key="):
-			out.secret = strings.TrimPrefix(a, "--api-key=")
-		case strings.HasPrefix(a, "--token="):
-			out.secret = strings.TrimPrefix(a, "--token=")
-		case strings.HasPrefix(a, "-"):
 			return out, fmt.Errorf("unknown option %q", a)
-		default:
-			pos = append(pos, a)
 		}
+		if strings.HasPrefix(a, "-") {
+			return out, fmt.Errorf("unknown option %q", a)
+		}
+		pos = append(pos, a)
 	}
 	if out.provider == "" && len(pos) > 0 {
 		out.provider = pos[0]

@@ -34,3 +34,5 @@ func FuzzMaskRoundTrip(f *testing.F) {
 		}
 	})
 }
+
+// EOF: "fuzz_test.go"

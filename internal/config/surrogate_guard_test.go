@@ -53,3 +53,5 @@ func TestEffectiveRedactionLibrariesSettingsFile(t *testing.T) {
 		t.Fatalf("existing settings file: embedded=%v libs=%v", useEmbedded, libs)
 	}
 }
+
+// EOF: "surrogate_guard_test.go"

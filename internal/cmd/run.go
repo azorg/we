@@ -12,7 +12,9 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
+	"time"
 
 	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/config"
@@ -22,6 +24,7 @@ import (
 	"github.com/azorg/we/internal/resources"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/redact"
 	"github.com/azorg/we/version"
 )
@@ -43,6 +46,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
+	privGuardOff := bindPrivGuard(ctx, fs)
 	var provider, model, baseURL, apiKey, mode, permission, systemPrompt, thinkingFlag string
 	var redactionPolicy string
 	var appendPrompts stringListFlag
@@ -67,7 +71,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask|read-all, accept-edits, full-access|all")
 	fs.StringVar(&redactionPolicy, "redaction-policy", "", "redaction policy for this run: ask, mask, send (overrides config)")
 	fs.BoolVar(&auto, "auto", false, "allow all tools (same as --permission-mode full-access)")
-	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this run (same as --permission-mode full-access)")
+	fs.BoolVar(&fullAccess, "full-access", false, "skip tool approvals for this run (same as --permission-mode full-access)")
 	fs.BoolVar(&yolo, "yolo", false, "alias for --full-access")
 	sessSel.bind(fs)
 	resFlags.bind(fs)
@@ -164,6 +168,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 
 	extTimeout := extensionTimeoutFromConfig(cfg)
 	host := newExtHost(workDir, trustedProject, extTimeout, nil)
+	if !noTools && !sessSel.noSession && !previewRequest {
+		host.enableSessionTimers()
+	}
 	if !noTools {
 		for _, w := range applyManifestProvidersToConfig(&cfg, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions) {
 			outWritef(streams.Stderr, "we run: %s\n", w)
@@ -182,6 +189,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if auto || fullAccess || yolo {
 		permMode = core.PermissionFullAccess
 	}
+	ctx = startPrivGuard(ctx, *privGuardOff, streams, "we run")
 	managed, ok := loadManagedPolicy(streams, "we run")
 	if !ok {
 		return 1
@@ -226,12 +234,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		defer func() { _ = auditRec.Close() }()
 	}
 	if permMode == core.PermissionFullAccess {
-		outWriteln(streams.Stderr, "we run: warning: full-access granted (all tool approvals and guardrails bypassed)")
+		outWriteln(streams.Stderr, "we run: warning: full-access granted (tool approvals bypassed; priv-guard is independent)")
 	}
 	roles := loadAgentRolesWithTrust(workDir, trustedProject)
 	noContext := noContextFiles || !trustedProject
 	logger := newStderrLogger(cfg, streams.Stderr)
-	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, redApprover, roles, noContext, trustedProject, logger, auditRec)
+	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, redApprover, roles, noContext, trustedProject, logger, auditRec, host.recoverySource())
 	registry := tools.NewBuiltins()
 	mcpCleanup := func() {}
 	if !noMCP && !noTools {
@@ -254,6 +262,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	host.logger = logger
 	host.audit = auditRec
 	var sess *session.Session
+	// Expose a stable snapshot during a run; persist the completed result only
+	// after closing timer admission. RPC updates history independently.
 	host.session = func() *session.Session { return sess }
 	extRes := &extLoadResult{cleanup: func() {}, flags: map[string]*extFlagDecl{}, host: host, dispatch: func(context.Context, string, any) {}}
 	if !noTools {
@@ -443,6 +453,14 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if sess != nil {
 		sessionID = sess.Header.ID
 	}
+	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	defer host.watchTimerShutdown(sigCtx)()
+	// Explicit session selection can load a session from a different workspace.
+	// Do not grant its timers authority over this workspace's host capabilities.
+	if sigCtx.Err() == nil && sess != nil && sess.Header.Cwd == workDir {
+		host.setTimerSession(sessionID)
+	}
 	emit("session_start", map[string]any{
 		"session_id": sessionID, "workdir": workDir, "model": resolved.Ref,
 		"no_session": sessSel.noSession, "resumed": sessSel.resume || sessSel.continueLatest,
@@ -457,6 +475,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		emit("session_tree", map[string]any{"session_id": sessionID, "source": sessSel.fork, "kind": "fork"})
 	}
 	defer func() {
+		host.stopSessionTimers()
 		emit("session_shutdown", map[string]any{"session_id": sessionID, "reason": "run"})
 	}()
 	toolSelection, err := effectiveToolSelection(cfg, toolkit)
@@ -525,8 +544,6 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		outWritef(streams.Stderr, "we run: %v\n", err)
 		return 2
 	}
-	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	sigCtx, err = withWebTransport(sigCtx, cfg)
 	if err != nil {
 		outWritef(streams.Stderr, "we run: %v\n", err)
@@ -535,12 +552,14 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	extensionEvent := func(name string, payload map[string]any) {
 		extDispatch(sigCtx, name, payload)
 	}
+	sigCtx = core.WithHeadlessProviderResume(sigCtx)
 	if mode == "rpc" {
 		var rpcHistory []llm.Message
 		if sess != nil {
 			rpcHistory = sess.Messages
 		}
 		rs := &rpcSession{
+			extHost:   host,
 			appenders: extRes.appenders,
 			filters:   extRes.filters,
 			ctx:       sigCtx, streams: streams, model: resolved.Model, modelRef: resolved.Ref,
@@ -555,6 +574,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			compactionEnabled: cfg.Compaction.Enabled, contextWindow: resolved.ContextWindow,
 			compactionReserveTokens: cfg.Compaction.ReserveTokens, compactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
 			autoContinueAtUsageLimit: cfg.AutoContinueAtUsageLimit,
+			providerResume:           providerResumePolicy(cfg),
+			recoveryProposals:        host.recoverySource(),
 			skills:                   cmdRes.Skills, prompts: cmdRes.Prompts,
 			enableSkillCommands: cfg.EnableSkillCommands,
 			skillCatalog:        resources.SkillCatalog(cmdRes.Skills),
@@ -566,6 +587,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		jsonSessionID = sess.Header.ID
 	}
 	var jsonOut *jsonEventWriter
+	var textEventMu sync.Mutex
 	onEvent := func(ev core.Event) {
 		switch ev.Type {
 		case core.EventToolStart:
@@ -581,8 +603,17 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			jsonOut.event(ev)
 			return
 		}
-		if ev.Type == core.EventToolStart {
+		textEventMu.Lock()
+		defer textEventMu.Unlock()
+		switch {
+		case ev.Type == core.EventToolStart && ev.AgentID == "":
 			outWritef(streams.Stderr, "[tool] %s\n", ev.Tool)
+		case ev.Type == core.EventRetry && ev.RetryPhase == core.ProviderResumePhase:
+			status := i18n.T(i18n.Resolve(cfg.UI.Lang), "provider_retry.cli", time.Duration(ev.DelayMs)*time.Millisecond)
+			if ev.AgentID != "" {
+				status = "[" + ev.AgentID + "] " + status
+			}
+			outWriteln(streams.Stderr, status)
 		}
 	}
 	if mode == "json" {
@@ -596,30 +627,25 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		jsonOut.emit("message", map[string]any{"role": "user", "text": prompt})
 	}
 	res, err := core.Run(sigCtx, core.Options{
-		WorkDir:               workDir,
-		Model:                 resolved.Model,
-		Provider:              resolved.Provider,
-		ModelName:             resolved.ModelConfig.Name,
-		MaxTokens:             maxTokens,
-		MaxSteps:              maxSteps,
-		Mode:                  permMode,
-		Registry:              registry,
-		Client:                client,
-		History:               history,
-		Permissions:           permSvc,
-		Redaction:             redaction,
-		RedactionApprover:     redApprover,
-		RedactionPolicyUpdate: redactionPolicyUpdate(workDir),
-		SystemPrompt:          systemText,
-		AppendSystemPrompt:    appendText,
-		Skills:                resources.SkillCatalog(cmdRes.Skills),
-		Subagents:             subagents,
-		SubagentEvents: func() func(core.Event) {
-			if jsonOut != nil {
-				return onEvent
-			}
-			return nil
-		}(),
+		WorkDir:                    workDir,
+		Model:                      resolved.Model,
+		Provider:                   resolved.Provider,
+		ModelName:                  resolved.ModelConfig.Name,
+		MaxTokens:                  maxTokens,
+		MaxSteps:                   maxSteps,
+		Mode:                       permMode,
+		Registry:                   registry,
+		Client:                     client,
+		History:                    history,
+		Permissions:                permSvc,
+		Redaction:                  redaction,
+		RedactionApprover:          redApprover,
+		RedactionPolicyUpdate:      redactionPolicyUpdate(workDir),
+		SystemPrompt:               systemText,
+		AppendSystemPrompt:         appendText,
+		Skills:                     resources.SkillCatalog(cmdRes.Skills),
+		Subagents:                  subagents,
+		SubagentEvents:             onEvent,
 		NoContextFiles:             noContext,
 		Pricing:                    pricingFromModel(resolved.ModelConfig),
 		Thinking:                   thinking,
@@ -644,7 +670,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		CompactionReserveTokens:    cfg.Compaction.ReserveTokens,
 		CompactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
 		AutoContinueAtUsageLimit:   cfg.AutoContinueAtUsageLimit,
+		ProviderResume:             providerResumePolicy(cfg),
+		RecoveryProposals:          host.recoverySource(),
 	}, prompt)
+	// Close admission before updating or saving the completed session. A timer
+	// admitted while the agent was running may still be using the old snapshot.
+	host.stopSessionTimers()
 	if err != nil {
 		logger.Debug("run error", "model", resolved.Ref)
 		if !sessSel.noSession && sess != nil && len(res.Messages) > 0 {

@@ -51,7 +51,11 @@
   (`doc/ai/quality/KNOWN-REGRESSIONS.tsv`); `make agent-review-check`
   (self-test проверки полей записи ревью); `make release-check`
   (предполётная проверка выпуска: `check`, `sbom-check`,
-  `regressions-check`, `agent-review-check`).
+  `regressions-check`, `agent-review-check`); `make pre-release-check`
+  (полный предполётный прогон: `sbom`, `release-check`, race/e2e/redact
+  corpus/extension pilot/external modules/itest, firefox-tag тесты,
+  дополнительные fuzz-цели, windows/Linux arm64 cross-build, `build-redact`
+  и `docs`).
 
 ## 4. Окружение разработки/эксплуатации
 
@@ -102,6 +106,9 @@ pull request в `develop`/`main`, права только `contents: read`.
 печатают явный `SKIP`; локально с `../ai-rnd` они выполняются без изменений.
 `make tui-width-check` без `DISPLAY`/эмуляторов печатает `SKIP`. Секреты в
 workflow не используются; инструменты ставятся закреплёнными версиями.
+
+Локальный эквивалент всех перечисленных jobs (включая `make sbom` и
+`make release-check`) — `make pre-release-check`.
 
 ## 7. Обновление инструментов
 

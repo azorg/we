@@ -103,9 +103,12 @@ func (j *jsonEventWriter) eventFor(ev core.Event, requestID any) {
 			"role": "assistant", "kind": "thinking", "delta": ev.Delta,
 		}, ev), requestID)
 	case core.EventRetry:
-		j.emitFor("retry", map[string]any{
-			"attempt": ev.RetryAttempt, "total": ev.RetryTotal, "delay_ms": ev.DelayMs,
-		}, requestID)
+		record := map[string]any{"attempt": ev.RetryAttempt, "total": ev.RetryTotal, "delay_ms": ev.DelayMs}
+		if ev.RetryPhase == core.ProviderResumePhase {
+			record["phase"] = ev.RetryPhase
+			addAgentFields(record, ev)
+		}
+		j.emitFor("retry", record, requestID)
 	case core.EventStepCheckpoint:
 		j.emitFor("step_checkpoint", addAgentFields(map[string]any{
 			"text": ev.Delta, "step": ev.Step, "window": ev.Window, "max_steps": ev.MaxSteps,

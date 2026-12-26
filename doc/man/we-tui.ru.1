@@ -30,6 +30,9 @@ CLI. Сессии, выбор модели, горячие клавиши и ф�
 (\fB\-\-h\fR). Обе формы завершаются с кодом 0.
 .SH ОПЦИИ
 .TP
+.B \-priv\-guard\-off
+Отключить защиту shell от повышения привилегий до конца процесса. Подтверждения и ограничения ОС сохраняются.
+.TP
 .BI \-\-model " ССЫЛКА"
 Ссылка на модель \fIпровайдер/модель[:thinking]\fR.
 .TP
@@ -167,6 +170,8 @@ trust-хранилище.
 .PP
 Приватность: \fB/preview-request\fR.
 .PP
+Защита: /priv-guard показывает состояние; /priv-guard-off и /priv-guard-on меняют его до конца процесса.
+.PP
 Сеть: \fB/web\fR; \fB/web on\fR включает встроенные \fBweb_search\fR и
 \fBweb_fetch\fR в текущей сессии, \fB/web off\fR выключает их (по
 умолчанию при старте выключено).
@@ -175,7 +180,8 @@ trust-хранилище.
 \fB/fork\fR, \fB/clone\fR, \fB/export\fR, \fB/import\fR.
 .PP
 Контекст: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/copy\fR,
-\fB/changelog\fR.
+\fB/clr\fR, \fB/changelog\fR.
+\fB/clr\fR между ходами очищает экран, не меняя сессию и её контекст; история прокрутки в regular сохраняется.
 .PP
 Общие: \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/quit\fR,
 \fB/exit\fR. Динамические при включении: \fB/skill:<name>\fR и

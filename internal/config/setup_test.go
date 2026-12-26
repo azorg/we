@@ -41,3 +41,5 @@ func TestMissingSetupZeroConfigAndLocalProvider(t *testing.T) {
 		t.Fatalf("empty models issue = %+v", issue)
 	}
 }
+
+// EOF: "setup_test.go"

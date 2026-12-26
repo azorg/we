@@ -1,1 +1,1 @@
-DONE we-finish 2026-12-25T12:39:45Z BUG 0134 verified: Lua 14/14, CI-pinned make check PASS; width check SKIP (no DISPLAY)
+DONE recovery-hook-c 2026-12-26T11:18:49Z Plan 0117 D253 hook part C: production CLI/JSON/RPC/TUI wiring, explicit grants, recoverySource; targeted race + full cmd + pkg/ext + core, vet, lint, blanklines PASS; no commit/stage

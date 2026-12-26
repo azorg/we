@@ -128,12 +128,23 @@ full user manuals. Options: \fB\-\-lang ru|en\fR, \fB\-\-format md|txt\fR,
 \fB\-\-json\fR, \fB\-\-limit N\fR. Offline; no configuration files or network
 required.
 .TP
+.B init \fR[dir] [--yes] [--claude]
+Create project instructions \fIAGENTS.md\fR (and \fICLAUDE.md\fR with
+\fB--claude\fR) in the current or given directory from a starter template.
+Existing files are never overwritten (\fBwe: init: AGENTS.md already exists\fR,
+exit code 1). On a TTY without \fB--yes\fR the command asks y/N; non-interactive
+use requires \fB--yes\fR. The host writes the files directly, so the agent's
+protected-path denial for \fIAGENTS.md\fR/\fICLAUDE.md\fR is unchanged.
+.TP
 .B version
 Print version, git hash and build time.
 .TP
 .B help \fR[command [subcommand...]]
 Print full English help.
 .SH OPTIONS
+.TP
+.B \-priv\-guard\-off
+Disable the shell privilege guard for this process; tool approvals and OS restrictions still apply.
 .TP
 .BI \-h ", " \-\-h
 Show the short option list for we or a command.
@@ -340,13 +351,22 @@ Models/settings: \fB/ext\fR, \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR
 .PP
 Privacy: \fB/preview-request\fR.
 .PP
+Security: /priv-guard shows the state; /priv-guard-off and /priv-guard-on change it for the current process.
+.PP
 Web: \fB/web\fR (\fBon\fR enables built-in web_search/web_fetch in the current session, \fBoff\fR disables them; off by default at startup).
 .PP
 Sessions: \fB/new\fR, \fB/session\fR, \fB/name\fR, \fB/resume\fR, \fB/fork\fR, \fB/clone\fR, \fB/export\fR, \fB/import\fR.
 .PP
-Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/copy\fR, \fB/changelog\fR.
+Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/copy\fR, \fB/clr\fR, \fB/changelog\fR.
+\fB/clr\fR clears the display when idle without changing the session or its context.
 .PP
-General: \fB/handbook\fR, \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/cd\fR, \fB/ls\fR, \fB/pwd\fR, \fB/quit\fR, \fB/exit\fR.
+General: \fB/handbook\fR, \fB/init\fR, \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/cd\fR, \fB/ls\fR, \fB/pwd\fR, \fB/quit\fR, \fB/exit\fR.
+.PP
+Project instructions: \fB/init [AGENTS.md|CLAUDE.md] [--claude]\fR creates
+\fIAGENTS.md\fR (and optionally \fICLAUDE.md\fR) after y/n confirmation without
+overwriting existing files; the host writes them, reloads the context and
+prints the updated \fB[Context]\fR section. Existing protected-path rules for
+agent tools are unchanged.
 .PP
 Embedded handbook: \fB/handbook [topic | search <query> | manual [section] | ...]\fR
 opens a modal read-only pager in the transcript area with less-style search

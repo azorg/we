@@ -36,12 +36,15 @@ we-session \- управление сохранёнными сессиями JSO
 .TP
 .B export \fR<id> [<файл>]
 Экспортировать сессию в JSONL (по умолчанию) или HTML. HTML выбирается
-\fB--format html\fR или расширением \fI.html\fR/\fI.htm\fR выходного файла;
-без файла результат идёт в стандартный вывод.
+\fB--html\fR или расширением \fI.html\fR/\fI.htm\fR выходного файла;
+без файла результат идёт в стандартный вывод. HTML — автономная страница
+для браузера; скрытый блок с каноническим JSON позволяет импортировать её
+обратно, но base64-изображения в HTML не встраиваются (для них — JSONL).
 .TP
 .B import \fR<файл>
-Импортировать файл сессии JSONL. Существующая сессия с тем же ID
-отклоняется, если не задан \fB--overwrite\fR.
+Импортировать файл сессии JSONL или HTML (формат определяется по расширению
+и содержимому; \fB--html\fR принудительно задаёт HTML). Существующая
+сессия с тем же ID отклоняется, если не задан \fB--overwrite\fR.
 .TP
 .B delete \fR<id>
 Удалить сессию по ID.
@@ -61,9 +64,9 @@ we-session \- управление сохранёнными сессиями JSO
 .B \-\-json
 Печатать JSON для \fBlist\fR и \fBshow\fR.
 .TP
-.BI \-\-format " FORMAT"
-Формат экспорта для \fBexport\fR: \fBjsonl\fR (по умолчанию) или
-\fBhtml\fR.
+.B --html
+Принудительно использовать HTML: экспорт без него — JSONL (если имя файла
+не .html/.htm), импорт без него автоопределяет формат.
 .TP
 .B \-\-overwrite
 Перезаписать существующую сессию с тем же ID при \fBimport\fR.
@@ -102,8 +105,9 @@ we session list --json
 we session show 20261221T120000.000000000-abcd1234 --json
 we session export 20261221T120000.000000000-abcd1234 session.jsonl
 we session export 20261221T120000.000000000-abcd1234 session.html
-we session export 20261221T120000.000000000-abcd1234 --format html out.html
+we session export 20261221T120000.000000000-abcd1234 --html out.data
 we session import session.jsonl --overwrite
+we session import session.html --html
 we session fork 20261221T120000.000000000-abcd1234 --name experiment
 we session rename 20261221T120000.000000000-abcd1234 "моя задача"
 we session delete 20261221T120000.000000000-abcd1234

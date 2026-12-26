@@ -211,6 +211,7 @@ func (r *LuaRuntime) luaDBHandleTable(handle DBHandle, name string, allowTransac
 	}))
 
 	if !allowTransaction {
+		r.fenceTimerFunctions(table, false, false)
 		return table
 	}
 	table.RawSetString("close", L.NewFunction(func(L *lua.LState) int {
@@ -256,6 +257,7 @@ func (r *LuaRuntime) luaDBHandleTable(handle DBHandle, name string, allowTransac
 		}
 		return 1
 	}))
+	r.fenceTimerFunctions(table, false, false)
 	return table
 }
 

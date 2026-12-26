@@ -12,12 +12,11 @@ import (
 	"github.com/azorg/we/pkg/redact"
 )
 
-// callProvider performs one streaming or non-streaming provider call and
-// returns whether any delta was emitted (used to decide overflow recovery)
-// plus the streamed assistant text: masked raw text (as stored in history)
-// and the decoded text shown to the user.
-func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit func(Event)) (resp *llm.Response, callDur time.Duration, emitted bool, rawText, shownText string, err error) {
-	markIssuedRequest(a.re, outbound)
+// callProvider runs the short phase or one admitted retry. Legacy recovery
+// guards known output; long recovery also guards empty callbacks and ambiguous
+// or buffered output. Streamed text remains masked for history and decoded
+// for display.
+func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, calls *llm.ProviderCall, single bool, emit func(Event)) (resp *llm.Response, callDur time.Duration, emitted, resumeBlocked bool, rawText, shownText string, err error) {
 	var textDec, thinkDec *redact.StreamDecoder
 	var raw, shown strings.Builder
 	flushText := func() {
@@ -34,6 +33,7 @@ func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit fun
 		a.emitExtension("provider_stream_event", map[string]any{"type": "text", "delta": rest})
 	}
 	onDelta := func(d llm.Delta) {
+		resumeBlocked = true
 		if d.Text == "" {
 			return
 		}
@@ -69,15 +69,13 @@ func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit fun
 		})
 	})
 	start := time.Now()
-	if sc, ok := a.opts.Client.(llm.StreamingClient); ok {
-		resp, err = sc.MessagesStream(retryCtx, outbound, onDelta)
-	} else {
-		resp, err = a.opts.Client.Messages(retryCtx, outbound)
-	}
+	resp, err = calls.Call(retryCtx, outbound, onDelta, single)
+	emitted = emitted || llm.HasResponseOutput(resp)
+	resumeBlocked = resumeBlocked || llm.OutputStarted(resp, err)
 	callDur = time.Since(start)
 	if err != nil {
 		flushText()
-		return resp, callDur, emitted, raw.String(), shown.String(), err
+		return resp, callDur, emitted, resumeBlocked, raw.String(), shown.String(), err
 	}
 	flushText()
 	if thinkDec != nil {
@@ -87,7 +85,7 @@ func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit fun
 			a.emitExtension("provider_stream_event", map[string]any{"type": "thinking", "delta": rest})
 		}
 	}
-	return resp, callDur, emitted, raw.String(), shown.String(), nil
+	return resp, callDur, emitted, resumeBlocked, raw.String(), shown.String(), nil
 }
 
 // contextOverflowError delegates provider overflow classification to the

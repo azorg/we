@@ -316,7 +316,7 @@ func (s *session) editExternally() error {
 	if s.rawMode && s.rawOut != nil {
 		writeTerminalQuiet(s.rawOut, "\x1b[?2004l")
 		if s.mouse {
-			writeTerminalQuiet(s.rawOut, "\x1b[?1006l\x1b[?1000l")
+			writeTerminalQuiet(s.rawOut, "\x1b[?1006l\x1b[?1002l")
 		}
 		writeTerminalQuiet(s.rawOut, "\x1b[?25h\x1b[?1049l")
 		if s.restoreTerminal != nil {
@@ -339,7 +339,7 @@ func (s *session) editExternally() error {
 		if s.rawOut != nil {
 			writeTerminalQuiet(s.rawOut, "\x1b[?1049h\x1b[?25h\x1b[?2004h")
 			if s.mouse {
-				writeTerminalQuiet(s.rawOut, "\x1b[?1000h\x1b[?1006h")
+				writeTerminalQuiet(s.rawOut, "\x1b[?1002h\x1b[?1006h")
 			}
 		}
 	}
@@ -640,7 +640,7 @@ func (s *session) moveToVisualRow(rows []editorVisualRow, row, col, targetRow in
 // question whose answers must not be stored in or recalled from the shared
 // chat input history.
 func (s *session) inputHistoryDisabled() bool {
-	if s.wizard || s.energyWizard || s.trustPrompt || s.trustMenu != nil ||
+	if s.wizard || s.energyWizard || s.trustPrompt || s.initPrompt != nil || s.trustMenu != nil ||
 		s.cfgMenu != nil || s.modelMenu != nil || s.picker != "" ||
 		s.pendingApproval != nil || s.pendingRedaction != nil ||
 		s.searchOpen || s.observing != "" {
@@ -982,6 +982,20 @@ func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.
 			return
 		}
 	}
+	if s.initPrompt != nil && len(s.editBuffer) == 0 {
+		switch b {
+		case 'y', 'Y':
+			if out := s.answerInit("y"); out != "" {
+				s.sayService(out)
+			}
+			return
+		case 'n', 'N':
+			if out := s.answerInit("n"); out != "" {
+				s.sayService(out)
+			}
+			return
+		}
+	}
 	if s.trustMenu != nil {
 		if s.trustMenu.stage == "resource" {
 			if b == 27 {
@@ -1118,6 +1132,19 @@ func (s *session) keyAction(key string) string {
 
 func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
 	key = normalizeKeyName(key)
+	if s.compacting != nil {
+		switch s.keyAction(key) {
+		case "app.interrupt":
+			s.compacting.cancel()
+			return
+		case "tui.input.submit", "app.message.followUp",
+			"app.session.new", "app.session.tree", "app.session.fork", "app.session.resume",
+			"app.model.select", "app.model.cycle", "app.model.cycleBackward", "app.thinking.cycle",
+			"app.editor.external", "app.search":
+			s.sayService(s.tr("compact.wait"))
+			return
+		}
+	}
 	if s.handbookPager != nil {
 		s.handleHandbookKey(key)
 		return
@@ -1224,12 +1251,9 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.completionCycleActive = false
 			s.completionCycle.Reset()
 			return
-		case "enter":
-			// Accept the selected suggestion and submit in one step.
-			s.acceptCompletion(comps)
 		}
 	}
-	if key == "ctrl+z" && len(s.editBuffer) == 0 && !s.busy && !s.wizard && !s.energyWizard && s.cfgMenu == nil && s.modelMenu == nil && s.picker == "" && s.trustMenu == nil && s.pendingApproval == nil {
+	if key == "ctrl+z" && len(s.editBuffer) == 0 && !s.busy && s.compacting == nil && !s.wizard && !s.energyWizard && s.cfgMenu == nil && s.modelMenu == nil && s.picker == "" && s.trustMenu == nil && s.pendingApproval == nil {
 		s.suspendTerminal()
 		return
 	}
@@ -1886,14 +1910,18 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		}
 		return
 	}
-	// Drag selection motion events (bit 32).
+	if button&3 == 0 && !press && s.scrollbarDragging {
+		s.scrollbarDragging = false
+		s.touchScrollbar()
+		return
+	}
+	// Drag motion belongs to the gesture that began at mouse-down, even
+	// if the pointer crosses between the text and the scrollbar column.
 	if button&32 != 0 {
 		s.linkClick = false
-		if button&3 == 0 && s.scrollbarShown && x == s.renderedCols && y >= 1 && y <= s.renderedVisible {
+		if s.scrollbarDragging && button&3 == 0 {
 			s.jumpScrollbar(y)
-			return
-		}
-		if s.selection.active && s.selection.drag {
+		} else if s.selection.active && s.selection.drag {
 			s.extendSelection(x, y)
 		}
 		return
@@ -1910,11 +1938,10 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		}
 		return
 	}
-	if button&3 == 0 && button&32 != 0 && s.scrollbarShown && x == s.renderedCols && y >= 1 && y <= s.renderedVisible {
-		s.jumpScrollbar(y)
-		return
-	}
+	s.scrollbarDragging = false
 	if button&3 == 0 && s.scrollbarShown && x == s.renderedCols && y >= 1 && y <= s.renderedVisible {
+		s.clearSelection()
+		s.scrollbarDragging = true
 		s.jumpScrollbar(y)
 		return
 	}

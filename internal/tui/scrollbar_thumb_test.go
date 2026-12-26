@@ -111,3 +111,5 @@ func TestScrollbarThumbGlyphWidth(t *testing.T) {
 		t.Fatalf("empty viewport: glyph = %q, want empty", got)
 	}
 }
+
+// EOF: "scrollbar_thumb_test.go"

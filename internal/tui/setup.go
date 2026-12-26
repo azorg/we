@@ -46,9 +46,9 @@ func (s *session) applyConfigLive(path string, updated config.Config) {
 	s.hideThinking = updated.HideThinkingBlock
 	s.mouse = updated.Mouse
 	if s.rawMode && s.out != nil && prevMouse != s.mouse {
-		seq := "\x1b[?1006l\x1b[?1000l"
+		seq := "\x1b[?1006l\x1b[?1002l"
 		if s.mouse {
-			seq = "\x1b[?1000h\x1b[?1006h"
+			seq = "\x1b[?1002h\x1b[?1006h"
 		}
 		if _, err := fmt.Fprint(s.out, seq); err != nil {
 			s.sayService("error: terminal mouse mode: " + err.Error())

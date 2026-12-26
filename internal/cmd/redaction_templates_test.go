@@ -52,3 +52,5 @@ func TestRedactionTemplatesSettingsFileWriteAndOverride(t *testing.T) {
 		t.Fatalf("embedded baseline not restored: code=%d out=%q err=%q", code, out, errOut)
 	}
 }
+
+// EOF: "redaction_templates_test.go"

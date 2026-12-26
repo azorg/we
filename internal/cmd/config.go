@@ -490,58 +490,61 @@ func handleConfigFlags(streams IO, args []string) (bool, int) {
 	)
 	for i := 0; i < len(args); i++ {
 		a := args[i]
-		switch {
-		case a == "--genconf":
-			action, format, target = "genconf", "yaml", ""
-			sawFlag = true
-		case a == "--genconf-yaml":
-			action, format, target = "genconf", "yaml", ""
-			sawFlag = true
-		case strings.HasPrefix(a, "--genconf-yaml="):
-			action, format, target = "genconf", "yaml", strings.TrimPrefix(a, "--genconf-yaml=")
-			sawFlag = true
-		case a == "--genconf-json":
-			action, format, target = "genconf", "json", ""
-			sawFlag = true
-		case strings.HasPrefix(a, "--genconf-json="):
-			action, format, target = "genconf", "json", strings.TrimPrefix(a, "--genconf-json=")
-			sawFlag = true
-		case a == "--showconf":
-			action = "showconf"
-			sawFlag = true
-		case a == "--mkconf":
-			action = "mkconf"
-			sawFlag = true
-		case a == "--updateconf":
-			action = "updateconf"
-			sawFlag = true
-		case a == "--backup":
-			backup = true
-			sawFlag = true
-		case a == "--no-comments":
-			noComments = true
-			sawFlag = true
-		case a == "--reset":
-			action = "reset"
-			sawFlag = true
-		case a == "--agent-dir":
-			if i+1 >= len(args) {
-				outWriteln(streams.Stderr, "we: --agent-dir requires a directory")
-				return true, 2
-			}
-			i++
-			agentDir = args[i]
-			sawFlag = true
-		default:
-			if action != "" || !sawFlag {
-				if action != "" {
-					unsupported = a
+		name, value, hasValue, isOption := splitOption(a)
+		handled := false
+		if isOption {
+			switch {
+			case name == "genconf" && !hasValue:
+				action, format, target = "genconf", "yaml", ""
+				sawFlag, handled = true, true
+			case name == "genconf-yaml":
+				action, format, target = "genconf", "yaml", value
+				sawFlag, handled = true, true
+			case name == "genconf-json":
+				action, format, target = "genconf", "json", value
+				sawFlag, handled = true, true
+			case name == "showconf" && !hasValue:
+				action = "showconf"
+				sawFlag, handled = true, true
+			case name == "mkconf" && !hasValue:
+				action = "mkconf"
+				sawFlag, handled = true, true
+			case name == "updateconf" && !hasValue:
+				action = "updateconf"
+				sawFlag, handled = true, true
+			case name == "backup" && !hasValue:
+				backup = true
+				sawFlag, handled = true, true
+			case name == "no-comments" && !hasValue:
+				noComments = true
+				sawFlag, handled = true, true
+			case name == "reset" && !hasValue:
+				action = "reset"
+				sawFlag, handled = true, true
+			case name == "agent-dir":
+				if !hasValue {
+					if i+1 >= len(args) {
+						outWriteln(streams.Stderr, "we: --agent-dir requires a directory")
+						return true, 2
+					}
+					i++
+					value = args[i]
 				}
-				i = len(args)
-			} else {
-				unsupported = a
-				i = len(args)
+				agentDir = value
+				sawFlag, handled = true, true
 			}
+		}
+		if handled {
+			continue
+		}
+		if action != "" || !sawFlag {
+			if action != "" {
+				unsupported = a
+			}
+			i = len(args)
+		} else {
+			unsupported = a
+			i = len(args)
 		}
 	}
 	if !sawFlag {

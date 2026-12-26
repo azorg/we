@@ -40,3 +40,5 @@ func TestDrainBodyIgnoresReadError(t *testing.T) {
 func TestWriteCallbackQuietIgnoresWriteError(t *testing.T) {
 	writeCallbackQuiet(failingResponseWriter{}, "we: OAuth complete.\n")
 }
+
+// EOF: "quiet_io_test.go"

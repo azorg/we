@@ -147,6 +147,16 @@ func Validate(m Manifest) []Diagnostic {
 			ds = append(ds, Diagnostic{Field: "permissions.session-state", Message: "expected boolean"})
 		}
 	}
+	if v, ok := m.Permissions[luaTimerPermission]; ok {
+		if _, ok := v.(bool); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions." + luaTimerPermission, Message: "expected boolean"})
+		}
+	}
+	if v, ok := m.Permissions[LuaRecoveryPermission]; ok {
+		if _, ok := v.(bool); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions." + LuaRecoveryPermission, Message: "expected boolean"})
+		}
+	}
 	if v, ok := m.Permissions["net-ask"]; ok {
 		if _, ok := v.(bool); !ok {
 			ds = append(ds, Diagnostic{Field: "permissions.net-ask", Message: "expected boolean"})
@@ -235,7 +245,7 @@ func validateProvides(provides map[string]any) []Diagnostic {
 	if len(provides) == 0 {
 		return nil
 	}
-	allowed := map[string]bool{"tools": true, "commands": true, "hooks": true, "providers": true, "renderers": true}
+	allowed := map[string]bool{"tools": true, "commands": true, "hooks": true, "providers": true, "renderers": true, LuaRecoveryManifestKey: true}
 	var ds []Diagnostic
 	keys := make([]string, 0, len(provides))
 	for k := range provides {

@@ -440,7 +440,17 @@ function register()
     tools = {},
     commands = {{
       name = "guard",
-      description = "Guard rules: /guard [status|check <path>|command <command>|<path|command>]",
+      description = "Inspect guard rules without executing commands",
+      subcommands = {
+        {name = "status", description = "Show active guard rules"},
+        {name = "rules", description = "Alias for status"},
+        {name = "help", description = "Alias for status"},
+        {name = "check", description = "Check a path: check <path>"},
+        {name = "path", description = "Alias for check"},
+        {name = "command", description = "Classify a shell command: command <text>"},
+        {name = "bash", description = "Alias for command"},
+        {name = "sh", description = "Alias for command"},
+      },
     }},
     hooks = {},
   }

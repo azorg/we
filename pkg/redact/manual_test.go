@@ -81,3 +81,5 @@ func extractFencedYAML(text, marker string) string {
 	}
 	return ""
 }
+
+// EOF: "manual_test.go"

@@ -57,6 +57,7 @@ type rpcSession struct {
 	audit                      *audit.Recorder
 	managed                    *policy.Policy
 	extDispatch                func(context.Context, string, any)
+	extHost                    *extHost
 	maxParallelSubagents       int
 	toolLimits                 tools.Limits
 	disableToolHomeExpansion   bool
@@ -68,6 +69,8 @@ type rpcSession struct {
 	compactionReserveTokens    int
 	compactionKeepRecentTokens int
 	autoContinueAtUsageLimit   bool
+	providerResume             core.ProviderResumePolicy
+	recoveryProposals          core.RecoveryProposalSource
 	skills                     []ext.Skill
 	prompts                    []ext.Prompt
 	enableSkillCommands        bool
@@ -132,6 +135,9 @@ func (s *rpcSession) run() int {
 			}
 			s.respond(req.ID, map[string]any{"aborted": active})
 		case "shutdown":
+			if s.extHost != nil {
+				s.extHost.stopSessionTimers()
+			}
 			s.mu.Lock()
 			cancel := s.cancel
 			s.mu.Unlock()
@@ -145,7 +151,10 @@ func (s *rpcSession) run() int {
 			s.respondError(req.ID, "unknown_method", "unknown method: "+method)
 		}
 	}
-	// EOF on stdin: let an in-flight prompt finish and exit cleanly.
+	// EOF on stdin: no more timer work, but let an in-flight prompt finish.
+	if s.extHost != nil {
+		s.extHost.stopSessionTimers()
+	}
 	s.wg.Wait()
 	return 0
 }
@@ -250,6 +259,8 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			CompactionReserveTokens:    s.compactionReserveTokens,
 			CompactionKeepRecentTokens: s.compactionKeepRecentTokens,
 			AutoContinueAtUsageLimit:   s.autoContinueAtUsageLimit,
+			ProviderResume:             s.providerResume,
+			RecoveryProposals:          s.recoveryProposals,
 		}, prompt)
 		if err != nil {
 			if len(res.Messages) > 0 {

@@ -40,6 +40,14 @@ type HTTPError struct {
 
 	// ResetAt is the absolute reset time parsed from provider limit headers/body.
 	ResetAt time.Time
+
+	receivedAt         time.Time
+	retryAfterPresent  bool
+	retryBlocked       bool
+	usageLimit         bool
+	resumeConflict     bool
+	structuredTerminal bool
+	embeddedStatus     int
 }
 
 // Error implements error.
@@ -155,15 +163,15 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 	client := defaultHTTPClient(c.HTTPClient)
 	resp, err := client.Do(httpReq)
 	if err != nil {
-		return nil, fmt.Errorf("llm: request failed: %w", err)
+		return nil, beforeOutput(fmt.Errorf("llm: request failed: %w", err))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		return readHTTPError(resp)
+	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 	if err != nil {
-		return nil, fmt.Errorf("llm: read response: %w", err)
-	}
-	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-		return nil, newHTTPError(resp, raw)
+		return nil, afterOutput(fmt.Errorf("llm: read response: %w", err))
 	}
 	var out Response
 	if err := json.Unmarshal(raw, &out); err != nil {
@@ -297,16 +305,16 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 	httpReq.Header.Set("User-Agent", ua)
 	resp, err := doStreamRequest(ctx, defaultHTTPClient(c.HTTPClient), httpReq, c.ConnectTimeout, c.IdleTimeout)
 	if err != nil {
-		return nil, fmt.Errorf("llm: request failed: %w", err)
+		return nil, beforeOutput(fmt.Errorf("llm: request failed: %w", err))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		return readHTTPError(resp)
+	}
 	if !isEventStream(resp.Header.Get("Content-Type")) {
 		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 		if err != nil {
-			return nil, fmt.Errorf("llm: read response: %w", err)
-		}
-		if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-			return nil, newHTTPError(resp, raw)
+			return nil, afterOutput(fmt.Errorf("llm: read response: %w", err))
 		}
 		var out Response
 		if err := json.Unmarshal(raw, &out); err != nil {
@@ -317,10 +325,6 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 			return textualToolCallErrorResponse(&out, err)
 		}
 		return &out, nil
-	}
-	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorResponseBody))
-		return nil, newHTTPError(resp, raw)
 	}
 	type blockState struct {
 		kind      string
@@ -333,10 +337,9 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 	out := &Response{Type: "message", Role: "assistant", Model: req.Model, Usage: map[string]any{}}
 	blocks := map[int]*blockState{}
 	var order []int
-	var errorMessage string
-	var errorType string
 	gate := newTextualToolCallStreamGate(onDelta)
 	var gateErr error
+	var unclear bool
 	handle := func(_ string, data string) error {
 		data = strings.TrimSpace(data)
 		if data == "" {
@@ -346,9 +349,10 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 			Type    string `json:"type"`
 			Index   int    `json:"index"`
 			Message struct {
-				ID    string         `json:"id"`
-				Model string         `json:"model"`
-				Usage map[string]any `json:"usage"`
+				ID      string            `json:"id"`
+				Model   string            `json:"model"`
+				Usage   map[string]any    `json:"usage"`
+				Content []json.RawMessage `json:"content"`
 			} `json:"message"`
 			ContentBlock struct {
 				Type     string `json:"type"`
@@ -371,10 +375,12 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 			} `json:"error"`
 		}
 		if err := json.Unmarshal([]byte(data), &env); err != nil {
+			unclear = true
 			return nil
 		}
 		switch env.Type {
 		case "message_start":
+			unclear = unclear || len(env.Message.Content) != 0
 			if env.Message.ID != "" {
 				out.ID = env.Message.ID
 			}
@@ -424,11 +430,18 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 				out.Usage[k] = v
 			}
 		case "error":
-			errorMessage = env.Error.Message
-			errorType = env.Error.Type
-			if errorMessage == "" {
-				errorMessage = "stream error"
+			observed := time.Now()
+			for k, v := range env.Message.Usage {
+				out.Usage[k] = v
 			}
+			for k, v := range env.Usage {
+				out.Usage[k] = v
+			}
+			unclear = unclear || len(env.Message.Content) != 0 || env.ContentBlock.Type != "" || env.Delta.Type != ""
+			return newStreamError(resp.Header, observed, env.Error.Type, env.Error.Message)
+		case "ping", "message_stop":
+		default:
+			unclear = true
 		}
 		return nil
 	}
@@ -438,10 +451,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 		if gateErr != nil {
 			return textualToolCallErrorResponse(out, err)
 		}
-		return nil, err
-	}
-	if errorMessage != "" {
-		return nil, &streamError{Type: errorType, Message: errorMessage}
+		return streamFailure(out, err, unclear || len(blocks) > 0)
 	}
 	for _, idx := range order {
 		bs := blocks[idx]

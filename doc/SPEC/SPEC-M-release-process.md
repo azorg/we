@@ -17,8 +17,15 @@
 - `REQ-REL-002 (MUST)` Тег/релиз — после полного набора проверок
   (SPEC-G/R), `make check`, тестов, паритета, документации; существующий
   тег не перезаписывается; релизные заметки — RU/EN (по мере).
-  Перед тегом MUST выполняться `make sbom` и `make release-check`
-  (`check`, `sbom-check`, `regressions-check`, `agent-review-check`);
+  Перед тегом и merge `develop`→`main` MUST выполняться `make sbom`,
+  `make release-check` (`check`, `sbom-check`, `regressions-check`,
+  `agent-review-check`) и полный предполётный прогон
+  `make pre-release-check` (последовательно запускает `sbom`,
+  `release-check`, `test-race`, `e2e-matrix-check`, `redact-corpus-check`,
+  `ext-pilot-check`, `check-external`, `itest`, тесты
+  `-tags we_firefox_mcp`, дополнительные fuzz-цели, `windows-check`,
+  `build-linux-arm64`, `build-redact`, `docs`); отсутствующие системные
+  инструменты дают явный `SKIP` (`wine`, Xvfb/DISPLAY, `../ai-rnd`);
   известные регрессии ведутся в `doc/ai/quality/KNOWN-REGRESSIONS.tsv`
   (`make regressions-check`), открытых `blocking` без явного решения
   владельца нет, `ship_with_note` имеет обход и попадает в release notes.
@@ -80,3 +87,21 @@
 
 Миграции файла конфигурации/сессий — с бэкапом/`--backup`/`PREVIEW`; откат версии не
 ломает данные (совместимость чтения); инциденты — в `doc/ai/bugs`/отчёт.
+
+## 6. Известные регрессии выпуска (REQ-REL-002)
+
+Перед тегом и merge `develop`→`main` ответственный за выпуск выполняет
+`make pre-release-check` (включает `make release-check`) и сверяет
+[реестр](../ai/quality/KNOWN-REGRESSIONS.tsv) с дефектами и
+заметками RU/EN. В реестре — поломки относительно рабочего выпуска,
+не падения тестов (`KNOWN-FAILURES.tsv`) и не все дефекты разработки.
+
+- `triage`: записать симптом, область, первую плохую и последнюю рабочую
+  версии, владельца. До выпуска разобрать каждую такую запись.
+- `blocking`: указать срок; выпуск остановлен. Изменение статуса без
+  исправления — только по подписанному решению Автора с причиной,
+  сроком, владельцем и ссылкой в `fix`.
+- `ship_with_note`: перенести симптом и обход из `workaround` в обе
+  версии заметок; сверка человеком обязательна.
+- `resolved`: сохранить запись, указать версию исправления в `resolved_in`
+  и подтверждение в `fix`. Не удалять историю после выпуска.

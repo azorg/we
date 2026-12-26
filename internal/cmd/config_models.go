@@ -47,6 +47,28 @@ func printConfigError(streams IO, cmd string, err error) int {
 	return 1
 }
 
+// splitOption parses an option token written with one or two leading dashes
+// (the Go flag package convention): -name, --name, -name=value and
+// --name=value. It returns ok=false for operands, the bare "-" argument, the
+// "--" separator and malformed dash prefixes.
+func splitOption(arg string) (name, value string, hasValue, ok bool) {
+	if len(arg) < 2 || arg[0] != '-' || arg == "--" {
+		return "", "", false, false
+	}
+	body := arg[1:]
+	if body[0] == '-' {
+		body = body[1:]
+	}
+	if body == "" || body[0] == '-' {
+		return "", "", false, false
+	}
+	name, value, hasValue = strings.Cut(body, "=")
+	if name == "" {
+		return "", "", false, false
+	}
+	return name, value, hasValue, true
+}
+
 // parseInterspersed parses flags that may appear before or after positional
 // arguments (the standard flag package stops at the first positional arg).
 func parseInterspersed(fs *flag.FlagSet, args []string) error {

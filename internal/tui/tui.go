@@ -49,6 +49,7 @@ type session struct {
 	turnStart             time.Time
 	regularElementIdx     int
 	regularStarted        bool
+	regularClearPending   bool
 	regularBottomRows     int
 	regularEditorIndex    int
 	thinkingRevealed      bool
@@ -58,6 +59,7 @@ type session struct {
 	modelRef              string
 	webToolsEnabled       bool
 	webSwitch             *tools.WebToolsSwitch
+	privGuard             *tools.PrivGuard
 	setupIncomplete       bool
 	lang                  i18n.Lang
 	cfg                   config.Config
@@ -91,6 +93,7 @@ type session struct {
 	scrollAnchor          int
 	scrollbarMode         string
 	scrollbarVisibleUntil time.Time
+	scrollbarDragging     bool
 	welcomeSeparator      bool
 	doubleEscapeAction    string
 	lastEscape            time.Time
@@ -151,6 +154,7 @@ type session struct {
 	retryAttempt          int
 	retryTotal            int
 	retryDelay            time.Duration
+	providerRetryAt       time.Time
 	approvalCh            chan approvalCall
 	redactionCh           chan redactionCall
 	pendingRedaction      *redactionCall
@@ -158,6 +162,7 @@ type session struct {
 	redactionAction       core.RedactionAction
 	execDone              chan execOutcome
 	execCancel            context.CancelFunc
+	compacting            *compactRun
 	pendingApproval       *approvalCall
 	trustMenu             *trustMenu
 	queue                 QueueController
@@ -247,6 +252,8 @@ type session struct {
 	redoStack             []editSnapshot
 	trustPrompt           bool
 	trustRetry            bool
+	initPrompt            *initRequest
+	contextAfterTrust     bool
 	ui                    *UIHost
 	searchOpen            bool
 	searchQuery           string
@@ -331,7 +338,12 @@ func (app) Run(ctx context.Context, opts Options) error {
 	if opts.Redaction == nil {
 		opts.Redaction = redact.New(redactionOptionsForWorkspace(opts.Config, opts.WorkDir))
 	}
+	guard := tools.PrivGuardFrom(ctx)
+	if guard == nil {
+		guard = &tools.PrivGuard{}
+	}
 	s := &session{
+		privGuard:      guard,
 		opts:           opts,
 		logicalWorkDir: opts.DisplayWorkDir,
 		queue:          opts.Queue,
@@ -660,6 +672,8 @@ func (s *session) inputModeIndicator() (string, string) {
 		return fmt.Sprintf("Energy %s %d/%d · %s · Enter=ok, Esc=cancel", mode, step, total, key), s.theme.Prompt
 	case s.trustPrompt:
 		return "Trust project · type y or n", s.theme.Warning
+	case s.initPrompt != nil:
+		return "Init project instructions · type y or n", s.theme.Warning
 	case s.picker != "":
 		return "Picker · arrows/Enter select, Esc cancel", s.theme.Accent
 	case s.trustMenu != nil:
@@ -701,6 +715,8 @@ func (s *session) inputPromptPrefix() string {
 		if s.trustRetry {
 			prompt = "Please answer y (trust) or n (deny). " + prompt
 		}
+	case s.initPrompt != nil:
+		prompt = fmt.Sprintf("Create %s in %s? Type y to create, or n to cancel. [y/n]:", strings.Join(s.initPrompt.names, ", "), s.initPrompt.dir)
 	case s.pendingRedaction != nil:
 		prompt = "redaction>"
 	case s.trustMenu != nil:
@@ -929,6 +945,13 @@ func sanitize(s string) string {
 }
 
 func (s *session) handleCommand(line string) string {
+	return s.handleCommandContext(context.Background(), line)
+}
+
+func (s *session) handleCommandContext(ctx context.Context, line string) string {
+	if s.compacting != nil {
+		return s.tr("compact.wait")
+	}
 	fields := splitCommandFields(line)
 	if len(fields) == 0 {
 		return ""
@@ -950,6 +973,9 @@ func (s *session) handleCommand(line string) string {
 	}
 	if spec.Handler == nil {
 		return s.unknownCommandText(cmd)
+	}
+	if cmd == "/compact" {
+		return s.runCompact(ctx, args)
 	}
 	return spec.Handler(s, args)
 }
@@ -978,6 +1004,10 @@ func (s *session) answerTrust(line string) {
 		s.sayService(s.reloadConfig())
 		s.syncHostWorkDir(true)
 		s.sayService("trust: trusted " + s.opts.WorkDir)
+		if s.contextAfterTrust {
+			s.contextAfterTrust = false
+			s.sayService(formatResourceSection("Context", s.contextResourceItems()))
+		}
 	case "n", "no", "deny":
 		_ = trust.Set(s.agentDir(), s.opts.WorkDir, trust.Denied)
 		v := false
@@ -991,8 +1021,12 @@ func (s *session) answerTrust(line string) {
 }
 
 func (s *session) submit(ctx context.Context, line string) {
+	if s.compacting != nil {
+		s.sayService(s.tr("compact.wait"))
+		return
+	}
 	line = strings.TrimSpace(line)
-	if line == "" && !s.wizard && !s.energyWizard && s.trustMenu == nil && s.cfgMenu == nil && s.modelMenu == nil {
+	if line == "" && !s.wizard && !s.energyWizard && s.trustMenu == nil && s.cfgMenu == nil && s.modelMenu == nil && s.initPrompt == nil {
 		return
 	}
 	line = s.expandPastes(line)
@@ -1019,6 +1053,12 @@ func (s *session) submit(ctx context.Context, line string) {
 	}
 	if s.trustPrompt {
 		s.answerTrust(line)
+		return
+	}
+	if s.initPrompt != nil {
+		if out := s.answerInit(line); out != "" {
+			s.sayService(out)
+		}
 		return
 	}
 	if s.wizard {
@@ -1060,7 +1100,7 @@ func (s *session) submit(ctx context.Context, line string) {
 				return
 			}
 		}
-		if out := s.handleCommand(line); out != "" {
+		if out := s.handleCommandContext(ctx, line); out != "" {
 			if isHelpInvocation(line) {
 				s.sayHighlightedCommands(out)
 			} else {
@@ -1090,8 +1130,6 @@ func (s *session) runUserBash(ctx context.Context, line string) {
 	if timeout <= 0 {
 		timeout = shellFallbackTimeout
 	}
-	runCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
 	raw, _ := json.Marshal(map[string]string{"command": cmd})
 	limits := tools.Limits{
 		BashTimeout:    timeout,
@@ -1100,7 +1138,7 @@ func (s *session) runUserBash(ctx context.Context, line string) {
 		MaxSearchLines: s.cfg.Limits.SearchMaxLines,
 	}
 	start := time.Now()
-	res, err := tools.NewBuiltins().ExecuteWithPolicy(tools.WithLimits(runCtx, limits), s.opts.WorkDir, "bash", raw, tools.StrictPolicy())
+	res, err := s.executeUserBash(ctx, limits, cmd, raw)
 	e := toolEntry{Name: "bash (!)", Input: cmd, Start: start}
 	if err != nil {
 		e.Output = err.Error()
@@ -1376,9 +1414,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.streamCommitted = false
 	s.turnSteps = 0
 	s.turnStart = time.Now()
-	s.retryAttempt = 0
-	s.retryTotal = 0
-	s.retryDelay = 0
+	s.clearRetryStatus()
 	onEvent := func(ev core.Event) {
 		// Fast path: never drop an event while the channel has room.
 		select {
@@ -1415,6 +1451,7 @@ func (s *session) approxTokens(bytes int) int {
 }
 
 func (s *session) clearRetryStatus() {
+	s.providerRetryAt = time.Time{}
 	s.retryAttempt = 0
 	s.retryTotal = 0
 	s.retryDelay = 0
@@ -1434,9 +1471,14 @@ func (s *session) handleStreamEvent(ev core.Event) {
 	}
 	switch ev.Type {
 	case core.EventRetry:
+		if ev.RetryPhase == core.ProviderResumePhase {
+			s.providerRetryAt = time.Now().Add(time.Duration(ev.DelayMs) * time.Millisecond)
+		}
 		s.retryAttempt = ev.RetryAttempt
 		s.retryTotal = ev.RetryTotal
 		s.retryDelay = time.Duration(ev.DelayMs) * time.Millisecond
+	case core.EventRetryReady:
+		s.clearRetryStatus()
 	case core.EventStepCheckpoint:
 		s.clearRetryStatus()
 		s.flushToolEntries()
@@ -1999,7 +2041,7 @@ func (s *session) advanceWorkingSpinner(now, lastTick time.Time) (time.Time, boo
 	if now.Sub(lastTick) < spinnerTickInterval {
 		return lastTick, false
 	}
-	if !s.busy && s.pendingApproval == nil && s.pendingRedaction == nil && !s.scrollbarExpired() {
+	if !s.busy && s.compacting == nil && s.pendingApproval == nil && s.pendingRedaction == nil && !s.scrollbarExpired() {
 		return now, false
 	}
 	s.spinner++
@@ -2030,7 +2072,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	if !regular {
 		writeTerminalQuiet(out, "\x1b[?1049h\x1b[?25h\x1b[?2004h")
 		if s.mouse {
-			writeTerminalQuiet(out, "\x1b[?1000h\x1b[?1006h")
+			writeTerminalQuiet(out, "\x1b[?1002h\x1b[?1006h")
 		}
 	} else {
 		writeTerminalQuiet(out, "\x1b[?25h\x1b[?2004h")
@@ -2075,6 +2117,9 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	defer func() {
 		if s.execCancel != nil {
 			s.execCancel()
+		}
+		if s.compacting != nil {
+			s.compacting.cancel()
 		}
 	}()
 	// Welcome window: colored ASCII-art banner, build version and brief help.
@@ -2126,8 +2171,9 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		renderFrame()
 	}
 	workActive := func() bool {
-		return s.busy || s.pendingApproval != nil || s.pendingRedaction != nil || s.scrollbarExpired()
+		return s.busy || s.compacting != nil || s.pendingApproval != nil || s.pendingRedaction != nil || s.scrollbarExpired()
 	}
+	var compactReady *compactOutcome
 	for !s.exited {
 		tick, advanced := s.advanceWorkingSpinner(time.Now(), lastTick)
 		lastTick = tick
@@ -2170,6 +2216,8 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 			case result := <-s.remoteImages.done:
 				s.finishRemoteImage(result)
 				renderDue(true)
+			case result := <-s.compactDone():
+				compactReady = &result
 			case done := <-s.execDone:
 				s.finishExec(ctx, done)
 				renderDue(true)
@@ -2206,11 +2254,21 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		if ctx.Err() != nil {
 			break
 		}
+		// Give an already pending key (in particular Escape) a chance to
+		// cancel a ready summary before committing it to the session.
+		if compactReady != nil {
+			wait = 0
+		}
 		b, ok, err := readInputByte(s.rawReader, in.Fd(), wait)
 		if err != nil {
 			return nil
 		}
 		if !ok {
+			if compactReady != nil {
+				s.finishCompaction(*compactReady)
+				compactReady = nil
+				renderDue(true)
+			}
 			continue
 		}
 		if s.pendingRedaction != nil {
@@ -2324,13 +2382,15 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	// Overlays replace the editor display without mutating the edit buffer.
 	displayCursor := -1
+	var menuLines []string
+	var menuInput string
 	if s.cfgMenu != nil {
-		lines := s.configMenuPanelLines(s.configMenuView(), cols, rows)
-		input = []rune(strings.Join(lines, "\n"))
+		menuLines = s.configMenuPanel(s.configMenuView(), editorWrapWidthFor(cols), rows, &menuInput)
+		input = []rune(menuInput)
 		displayCursor = len(input)
 	} else if s.modelMenu != nil {
-		lines := s.modelMenuPanelLines(s.modelMenuView(), cols, rows)
-		input = []rune(strings.Join(lines, "\n"))
+		menuLines = s.modelMenuPanel(s.modelMenuView(), editorWrapWidthFor(cols), rows, &menuInput)
+		input = []rune(menuInput)
 		displayCursor = len(input)
 	} else if s.picker != "" {
 		lines := s.pickerPanelLines(cols, rows)
@@ -2385,8 +2445,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		input = []rune(strings.Join(lines, "\n"))
 		displayCursor = len([]rune(lines[len(lines)-1]))
 	}
+	if menuOverlay || s.searchOpen || uiSnap.dialog != nil {
+		menuLines = nil
+	}
 	prefix := ""
-	if (s.trustPrompt || s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && s.pendingRedaction == nil && !s.searchOpen && uiSnap.dialog == nil {
+	if (s.trustPrompt || s.initPrompt != nil || s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && s.pendingRedaction == nil && !s.searchOpen && uiSnap.dialog == nil {
 		prefix = s.inputPromptPrefix()
 	}
 	prefixRunes := []rune(prefix)
@@ -2406,7 +2469,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		cur = len(inputRunes)
 	}
 	if s.regularMode {
-		s.renderRegularRawAt(out, inputRunes, cur, cols, rows, uiSnap)
+		s.renderRegularRawAt(out, inputRunes, cur, cols, rows, uiSnap, menuLines)
 		return
 	}
 
@@ -2417,13 +2480,13 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// the prompt panels (REQ-TUI-035, REQ-TUI-042) are hidden while it is
 	// open.
 	editorOverlay := s.picker != "" || menuOverlay || s.cfgMenu != nil || s.modelMenu != nil ||
-		s.trustPrompt || s.wizard || s.energyWizard || s.searchOpen || uiSnap.dialog != nil || s.trustMenu != nil
+		s.trustPrompt || s.initPrompt != nil || s.wizard || s.energyWizard || s.searchOpen || uiSnap.dialog != nil || s.trustMenu != nil
 	// mainPanel shows the session prompt history in the editor area on the
 	// main tab (REQ-TUI-042).
 	mainPanel := !observing && !pager && s.mainPrompt.expanded && !editorOverlay
-	// Completion popup (pi-style live suggestions below the editor box).
+	// Do not show live suggestions when another panel owns the input.
 	compItems := s.syncCompletions()
-	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing || pager || mainPanel {
+	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.initPrompt != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing || pager || mainPanel {
 		compItems = nil
 	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
@@ -2453,7 +2516,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	} else {
 		footerLines = s.compactFooterLines(cols, rows)
 	}
-	if uiSnap.footer != "" && !hasSubagents && !pager {
+	if s.compacting != nil {
+		footerLines[len(footerLines)-1] = s.compactionFooter(cols)
+	}
+	if uiSnap.footer != "" && !hasSubagents && !pager && s.compacting == nil {
 		footerLines = strings.Split(uiSnap.footer, "\n")
 	}
 	if uiSnap.status != "" {
@@ -2513,15 +2579,6 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 	}
 	footerHeight := len(footerLines)
-
-	compLines := s.completionDisplayLines(compItems, cols)
-	maxComp := rows - (2 + 1 + footerHeight + tabHeight + len(compLines))
-	if maxComp < 0 {
-		maxComp = 0
-	}
-	if len(compLines) > maxComp {
-		compLines = compLines[:maxComp]
-	}
 
 	// Editor visual lines (soft-wrap, correct visual cursor position).
 	// The unified prompt panel occupies the editor area: on the observation
@@ -2588,15 +2645,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	var editorLines []string
 	if !editorHidden {
 		editorLines, cursorRow, cursorCol = wrapEditorInput(inputRunes, cur, editorWrapWidthFor(cols))
-		rulesHeight := 2
-		if s.regularMode {
-			rulesHeight = 0
-		}
-		baseFixed := rulesHeight + len(compLines) + footerHeight + tabHeight + 1 // rules + completion + footer + transcript min
-		maxEditor := rows - baseFixed
-		if maxEditor < 1 {
-			maxEditor = 1
-		}
+		// Reserve the editor before auxiliary panels, including both rules
+		// and one transcript row.
+		maxEditor := max(1, rows-2-footerHeight-tabHeight-1)
 		editorHeight = len(editorLines)
 		if editorHeight > maxEditor {
 			editorHeight = maxEditor
@@ -2618,30 +2669,26 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if observing {
 		pendingLines = nil
 	}
-	pendingHeight := len(pendingLines)
-	widgetHeight := 0
-	widgetAboveHeight := 0
-	showWidgets := !editorHidden
-	if showWidgets {
-		if uiSnap.widgetAbove != "" {
-			widgetAboveHeight = len(strings.Split(uiSnap.widgetAbove, "\n"))
-			widgetHeight += widgetAboveHeight
-		}
-		if uiSnap.widgetBelow != "" {
-			widgetHeight += len(strings.Split(uiSnap.widgetBelow, "\n"))
-		}
-	}
-	editorBlock := 0
+	editorBlock := len(promptBlock)
+	var widgetLines, panelLines []string
+	panelGap := 0
 	if !editorHidden {
-		if s.regularMode {
-			editorBlock = editorHeight
-		} else {
-			editorBlock = 2 + editorHeight
+		editorBlock = 2 + editorHeight
+		panelLines = menuLines
+		if panelLines == nil {
+			panelLines = s.completionDisplayLines(compItems, cols)
 		}
-	} else if len(promptBlock) > 0 {
-		editorBlock = len(promptBlock)
+		available := max(0, rows-editorBlock-footerHeight-tabHeight-1)
+		pendingLines = pendingLines[:min(len(pendingLines), available)]
+		available -= len(pendingLines)
+		if len(panelLines) > 0 && available >= 2 {
+			panelGap = 1
+			available--
+		}
+		panelLines = panelLines[:min(len(panelLines), available)]
+		widgetLines = editorWidgetLines(uiSnap, available-len(panelLines))
 	}
-	visible := rows - (editorBlock + len(compLines) + footerHeight + widgetHeight + pendingHeight + tabHeight)
+	visible := rows - (editorBlock + len(panelLines) + panelGap + footerHeight + len(widgetLines) + len(pendingLines) + tabHeight)
 	if visible < 1 {
 		visible = 1
 	}
@@ -2911,8 +2958,15 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	s.collectVisibleLinks(outRows, lineViews, visible, uiSnap.overlays)
 	outRows = append(outRows, pendingLines...)
-	if showWidgets && uiSnap.widgetAbove != "" {
-		outRows = append(outRows, strings.Split(uiSnap.widgetAbove, "\n")...)
+	outRows = append(outRows, widgetLines...)
+	if panelGap > 0 {
+		outRows = append(outRows, "")
+	}
+	for _, line := range panelLines {
+		if menuLines == nil {
+			line = s.paintCompletionLine(line)
+		}
+		outRows = append(outRows, line)
 	}
 	if len(promptBlock) > 0 {
 		for i, pl := range promptBlock {
@@ -2948,6 +3002,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		s.tabHits = hits
 	}
+	editorTop := 0
 	if !editorHidden {
 		modeLabel, modeColor := s.inputModeIndicator()
 		ruleColor := s.ruleCode()
@@ -2971,9 +3026,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		if modeColor != "" && !menuOverlay {
 			editorColor = modeColor
 		}
-		if !s.regularMode {
-			outRows = append(outRows, paintRuleRow(Paint(topRule, ruleColor, s.colors)))
-		}
+		outRows = append(outRows, paintRuleRow(Paint(topRule, ruleColor, s.colors)))
+		editorTop = len(outRows) + 1
 		for i := 0; i < editorHeight; i++ {
 			idx := editorWinStart + i
 			text := ""
@@ -2991,6 +3045,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				case menuOverlay:
 					text = s.styleTrustMenuLine(text, editorColor)
 				case s.trustPrompt:
+					text = s.styleTrustPromptLine(text, editorColor)
+				case s.initPrompt != nil:
 					text = s.styleTrustPromptLine(text, editorColor)
 				default:
 					text = Paint(text, editorColor, s.colors)
@@ -3018,25 +3074,6 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				s.mainPrompt.ruleRow = len(outRows)
 			}
 		}
-	}
-	if showWidgets && uiSnap.widgetBelow != "" {
-		outRows = append(outRows, strings.Split(uiSnap.widgetBelow, "\n")...)
-	}
-	for i, cl := range compLines {
-		if markdown.VisibleWidth(cl) > cols {
-			cl = markdown.Truncate(cl, cols)
-		}
-		selected := i == 0 && strings.HasPrefix(cl, "→")
-		if i < len(compLines) {
-			// Selected item may wrap; approximate style by arrow prefix.
-			selected = strings.HasPrefix(cl, "→")
-		}
-		if selected {
-			cl = Paint(cl, s.theme.Prompt, s.colors)
-		} else {
-			cl = Paint(cl, s.theme.Muted, s.colors)
-		}
-		outRows = append(outRows, cl)
 	}
 	footerStartRow := len(outRows) + 1
 	if observing && sepOffset >= 0 {
@@ -3207,12 +3244,6 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.lastFrame = append([]string(nil), outRows...)
 	s.lastFrameCols = cols
 	s.lastFrameRows = rows
-	// The editor sits below the visible transcript, the pending queue zone,
-	// extension widgetAbove lines, the subagent tab bar and the top rule.
-	editorTop := visible + pendingHeight + widgetAboveHeight + tabHeight + 2
-	if s.regularMode {
-		editorTop = visible + pendingHeight + widgetAboveHeight + tabHeight + 1
-	}
 	cursorRowAbs := editorTop + (cursorRow - editorWinStart)
 	if editorHidden {
 		cursorRowAbs = rows

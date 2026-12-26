@@ -128,3 +128,5 @@ func TestTuiModeConfigValidation(t *testing.T) {
 		t.Fatalf("invalid TuiMode Validate = %v", err)
 	}
 }
+
+// EOF: "pricing_test.go"

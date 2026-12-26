@@ -95,6 +95,10 @@ const (
 	// loop stops early because identical tool calls repeat with unchanged
 	// results; it is not an execution error (D-90 style status).
 	progressStallText = "Stopped early: progress stall, the same tool call(s) repeated %d times in a row with identical results (%s). Partial work is preserved in the transcript; send another message (for example \"continue\") to continue."
+	// progressStallFailureText is a normal assistant status message used when
+	// the same deterministic failure class repeats across tool batches without
+	// a successful result (including alternating commands/resources).
+	progressStallFailureText = "Stopped early: progress stall, the same failure class (%s) repeated %d times in a row without a successful tool result (%s). Partial work is preserved in the transcript; change the approach or ask the user, then send another message (for example \"continue\") to continue."
 	// finalizationReason* label why the step budget was finalized in
 	// message_end/turn_end/finalization_fallback event payloads.
 	finalizationReasonStepLimit     = "step_limit"
@@ -117,6 +121,27 @@ const (
 	// truncatedTextContinuePrompt asks the model to continue a response cut off
 	// by the output token limit without repeating already written text.
 	truncatedTextContinuePrompt = "Your previous response was truncated by the provider output token limit. Continue from the exact point where it stopped; do not repeat already written text and do not call tools."
+)
+
+// Recovery proposal bounds and closed decision vocabulary (SPEC-D §5.6/5.9).
+const (
+	maxRecoveryProposalParticipants = 8
+	maxRecoveryProposalEvaluations  = 16
+	maxRecoveryProposalCallback     = 100 * time.Millisecond
+	maxRecoveryProposalTraversal    = 500 * time.Millisecond
+	minRecoveryProposalDelayMS      = 1
+	maxRecoveryProposalDelayMS      = 300_000
+	maxRecoveryProposalAttempt      = 1<<53 - 1 // Exactly representable in Lua numbers.
+
+	recoveryProposalNetwork             recoveryProposalReason = "network"
+	recoveryProposalHeaderTimeout       recoveryProposalReason = "header_timeout"
+	recoveryProposalProviderUnavailable recoveryProposalReason = "provider_unavailable"
+)
+
+const (
+	recoveryProposalAbstain recoveryProposalKind = iota
+	recoveryProposalDeny
+	recoveryProposalDelay
 )
 
 // EOF: "const.go"

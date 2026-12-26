@@ -41,6 +41,7 @@ func TestStartupRejectsMissingRedactionLibrary(t *testing.T) {
 		t.Run(subcommand, func(t *testing.T) {
 			dir := t.TempDir()
 			t.Setenv("WE_AGENT_DIR", dir)
+			t.Setenv("WE_OFFLINE", "")
 			cfg := config.Default()
 			t.Setenv("WE_PROVIDER", "anthropic-messages")
 			t.Setenv("WE_MODEL", "offline-test")

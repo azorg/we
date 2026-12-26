@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/menu"
 )
 
@@ -230,6 +231,7 @@ func configSetValue(streams IO, label, rawPath, value, filePath string, noCommen
 		recordAuditEvent("config", canonical, "config_set", "info")
 	}
 	emitConfigSetWarnings(streams, canonical, value)
+	providerResumeRestartNotice(streams, canonical)
 	return 0
 }
 
@@ -247,7 +249,14 @@ func configUnsetValue(streams IO, label, rawPath, filePath string, noComments bo
 	}
 	outWritef(streams.Stdout, "reset: %s\n", canonical)
 	recordAuditEvent("config", canonical, "config_unset", "info")
+	providerResumeRestartNotice(streams, canonical)
 	return 0
+}
+
+func providerResumeRestartNotice(streams IO, path string) {
+	if strings.HasPrefix(path, "config:provider-auto-resume.") {
+		outWriteln(streams.Stderr, i18n.T(i18n.Resolve("auto"), "provider_retry.restart"))
+	}
 }
 
 // EOF: "config_kv.go"

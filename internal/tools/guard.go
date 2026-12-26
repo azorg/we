@@ -45,6 +45,7 @@ type Policy struct {
 func StrictPolicy() Policy { return Policy{} }
 
 // AllowAllPolicy returns the full-access policy (explicit --full-access/--yolo).
+// The built-in Bash tool independently enforces the operator's privilege guard.
 func AllowAllPolicy() Policy {
 	return Policy{
 		AllowOutsideWorkspace:    true,
@@ -57,8 +58,8 @@ func AllowAllPolicy() Policy {
 }
 
 // ApprovedPolicy returns the policy for an explicitly approved action: paths,
-// network, and destructive commands are allowed, while privilege escalation,
-// protected config writes, and secret reads still require full-access.
+// network, and destructive commands are allowed. Protected config writes and
+// secret reads still require full-access; the Bash privilege guard is independent.
 func ApprovedPolicy() Policy {
 	return Policy{
 		AllowOutsideWorkspace: true,
@@ -68,9 +69,12 @@ func ApprovedPolicy() Policy {
 }
 
 func (p Policy) fullAccess() bool {
+	return p.AllowPrivilegeEscalation && p.allOtherChecksOff()
+}
+
+func (p Policy) allOtherChecksOff() bool {
 	return p.AllowOutsideWorkspace && p.AllowProtectedWrites &&
-		p.AllowPrivilegeEscalation && p.AllowDestructive &&
-		p.AllowNetwork && p.AllowSecretReads
+		p.AllowDestructive && p.AllowNetwork && p.AllowSecretReads
 }
 
 // CallResource extracts the permission resource (command or path) from a
@@ -505,7 +509,7 @@ var wrapperCommands = map[string]bool{
 	"time": true, "nohup": true, "command": true, "builtin": true,
 	"exec": true, "env": true, "nice": true, "timeout": true,
 	"setsid": true, "stdbuf": true, "ionice": true, "xargs": true,
-	"busybox": true, "sudo": true, "doas": true, "runas": true,
+	"busybox": true, "sudo": true, "doas": true, "pkexec": true, "runas": true,
 	"gosu": true, "setpriv": true, "chroot": true, "nsenter": true,
 	"unshare": true,
 }
@@ -516,7 +520,7 @@ var shellCommands = map[string]bool{
 }
 
 func obfuscatedShellError(construct string) error {
-	return fmt.Errorf("command rejected: dynamic/obfuscated shell construct %q requires explicit approval or full-access", construct)
+	return fmt.Errorf("command rejected: dynamic/obfuscated shell construct %q cannot be inspected safely; rewrite without it or use dedicated file tools (retrying variants will be denied)", construct)
 }
 
 func isHexDigit(c byte) bool {
@@ -566,15 +570,24 @@ func checkForbiddenShellTargets(command string) error {
 }
 
 func checkShellObfuscation(lower, original string) error {
-	patterns := []string{
+	for _, pat := range []string{
 		"base64 -d", "base64 --decode", "base32 -d",
 		"xxd -r", "xxd --revert",
-		"$(", "`", "<(", "$'",
-	}
-	for _, pat := range patterns {
+	} {
 		if strings.Contains(lower, pat) {
 			return obfuscatedShellError(pat)
 		}
+	}
+	active := scanActiveShellConstructs(original)
+	switch {
+	case active.dollarParen:
+		return obfuscatedShellError("$(")
+	case active.backtick:
+		return obfuscatedShellError("`")
+	case active.processSub:
+		return obfuscatedShellError("<(")
+	case active.ansiCQuote:
+		return obfuscatedShellError("$'")
 	}
 	if construct := shellPipeToShellConstruct(original); construct != "" {
 		return obfuscatedShellError(construct)
@@ -717,6 +730,8 @@ func advanceWrapper(name string, tokens []string, idx int) int {
 			case "-u", "-g", "-C", "-h", "-p", "-r", "-t", "-T", "-U", "-D", "-R", "-a":
 				return true
 			}
+		case "pkexec":
+			return arg == "--user"
 		case "doas":
 			switch arg {
 			case "-C", "-u":
@@ -881,8 +896,10 @@ func checkBashCommand(workDir, command string, pol Policy) error {
 	// Cloud metadata endpoints, privileged sockets, and agent/credential
 	// references are denied even under one-shot approval; only full-access
 	// bypasses the guard.
-	if err := checkForbiddenShellTargets(command); err != nil {
-		return err
+	if !pol.allOtherChecksOff() {
+		if err := checkForbiddenShellTargets(command); err != nil {
+			return err
+		}
 	}
 	// Decode/obfuscation patterns and command substitution are not safely
 	// inspectable; fail closed unless full access.
@@ -908,7 +925,7 @@ func checkBashCommand(workDir, command string, pol Policy) error {
 			}
 			name := shellCmdName(tokens[idx])
 			if privilegeCommands[name] && !pol.AllowPrivilegeEscalation {
-				return fmt.Errorf("command rejected: privilege escalation %q is denied (use --full-access only if intended)", name)
+				return fmt.Errorf("command rejected: privilege escalation %q is denied by priv-guard", name)
 			}
 			if name == "command" && hasCommandQueryFlag(tokens[idx+1:]) {
 				break
@@ -936,10 +953,8 @@ func checkBashCommand(workDir, command string, pol Policy) error {
 			return obfuscatedShellError(cmdName + " decode flag")
 		}
 
-		if privilegeCommands[cmdName] {
-			if !pol.AllowPrivilegeEscalation {
-				return fmt.Errorf("command rejected: privilege escalation %q is denied (use --full-access only if intended)", cmdName)
-			}
+		if privilegeCommands[cmdName] && !pol.AllowPrivilegeEscalation {
+			return fmt.Errorf("command rejected: privilege escalation %q is denied by priv-guard", cmdName)
 		}
 		if strings.HasPrefix(cmdName, "mkfs") || destructiveCommands[cmdName] {
 			if !pol.AllowDestructive {
@@ -1080,8 +1095,10 @@ func checkBashCommand(workDir, command string, pol Policy) error {
 				}
 			}
 		}
-		// Scan arguments (not the executable token unless it is a path target)
-		for _, a := range args {
+		// Scan arguments (not the executable token unless it is a path target).
+		// grep/rg patterns are not paths; only pattern files and search paths
+		// are checked against the secret-path policy.
+		for _, a := range shellPathCheckArgs(cmdName, args) {
 			if strings.HasPrefix(a, "-") && !strings.Contains(a, "/") {
 				continue
 			}

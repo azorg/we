@@ -112,11 +112,15 @@ func (c *StdioClient) Close() error {
 	c.closed = true
 	_ = c.stdin.Close()
 	c.mu.Unlock()
-	done := make(chan error, 1)
-	go func() { done <- c.cmd.Wait() }()
+	done := make(chan struct{}, 1)
+	var waitErr error
+	go func() {
+		waitErr = c.cmd.Wait()
+		done <- struct{}{}
+	}()
 	select {
-	case err := <-done:
-		return err
+	case <-done:
+		return waitErr
 	case <-time.After(DefaultCloseTimeout):
 		_ = c.cmd.Process.Kill()
 		<-done

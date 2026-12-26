@@ -155,3 +155,5 @@ func Test_AsIsMarkerCustomPrefix(t *testing.T) {
 		t.Errorf("escaped custom as-is marker must stay literal and auto-detect content: %q", escaped)
 	}
 }
+
+// EOF: "asis_test.go"

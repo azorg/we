@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -102,6 +103,25 @@ type openAIStreamOptions struct {
 	IncludeUsage bool `json:"include_usage"`
 }
 
+type openAIError struct {
+	Type    string          `json:"type"`
+	Code    json.RawMessage `json:"code"`
+	Message string          `json:"message"`
+}
+
+func providerErrorCode(raw json.RawMessage) string {
+	var code string
+	if err := json.Unmarshal(raw, &code); err != nil {
+		// Some providers send numeric instead of string codes.
+		return string(raw)
+	}
+	return code
+}
+
+func (e *openAIError) asStreamError(h http.Header, received time.Time) error {
+	return newStreamErrorWithCode(h, received, e.Type, providerErrorCode(e.Code), e.Message)
+}
+
 type openAIResponse struct {
 	ID      string `json:"id"`
 	Model   string `json:"model"`
@@ -115,6 +135,11 @@ type openAIResponse struct {
 		FinishReason string `json:"finish_reason"`
 	} `json:"choices"`
 	Usage map[string]any `json:"usage,omitempty"`
+}
+
+type openAIJSONResponse struct {
+	openAIResponse
+	Error *openAIError `json:"error"`
 }
 
 // Send sends one user prompt to the provider.
@@ -171,15 +196,15 @@ func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, er
 	httpReq.Header.Set("User-Agent", ua)
 	resp, err := defaultHTTPClient(c.HTTPClient).Do(httpReq)
 	if err != nil {
-		return nil, fmt.Errorf("llm: request failed: %w", err)
+		return nil, beforeOutput(fmt.Errorf("llm: request failed: %w", err))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		return readHTTPError(resp)
+	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 	if err != nil {
-		return nil, fmt.Errorf("llm: read response: %w", err)
-	}
-	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-		return nil, newHTTPError(resp, raw)
+		return nil, afterOutput(fmt.Errorf("llm: read response: %w", err))
 	}
 	var out openAIResponse
 	if err := json.Unmarshal(raw, &out); err != nil {
@@ -422,31 +447,34 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	httpReq.Header.Set("User-Agent", ua)
 	resp, err := doStreamRequest(ctx, defaultHTTPClient(c.HTTPClient), httpReq, c.ConnectTimeout, c.IdleTimeout)
 	if err != nil {
-		return nil, fmt.Errorf("llm: request failed: %w", err)
+		return nil, beforeOutput(fmt.Errorf("llm: request failed: %w", err))
 	}
 	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		return readHTTPError(resp)
+	}
 	if !isEventStream(resp.Header.Get("Content-Type")) {
-		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
+		received := time.Now()
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody+1))
 		if err != nil {
-			return nil, fmt.Errorf("llm: read response: %w", err)
+			return nil, afterOutput(fmt.Errorf("llm: read response: %w", err))
 		}
-		if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-			return nil, newHTTPError(resp, raw)
+		if len(raw) > maxResponseBody {
+			return nil, afterOutput(fmt.Errorf("llm: response body exceeds %d bytes", maxResponseBody))
 		}
-		var out openAIResponse
+		var out openAIJSONResponse
 		if err := json.Unmarshal(raw, &out); err != nil {
-			return nil, fmt.Errorf("llm: decode response: %w", err)
+			return nil, afterOutput(fmt.Errorf("llm: decode response: %w", err))
 		}
-		respOut := convertOpenAIResponse(&out, model)
+		respOut := convertOpenAIResponse(&out.openAIResponse, model)
 		respOut.WireBytes = len(raw)
+		if out.Error != nil {
+			return mixedJSONFailure(respOut, out.Error.asStreamError(resp.Header, received), len(out.Choices) != 0, onDelta)
+		}
 		if err := NormalizeTextualToolCalls(respOut); err != nil {
 			return textualToolCallErrorResponse(respOut, err)
 		}
 		return respOut, nil
-	}
-	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorResponseBody))
-		return nil, newHTTPError(resp, raw)
 	}
 	type callState struct {
 		id   string
@@ -456,12 +484,16 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	out := &Response{Type: "message", Role: "assistant", Model: model, Usage: map[string]any{}}
 	calls := map[int]*callState{}
 	var callOrder []int
-	var text, reasoning strings.Builder
+	var text, reasoning, visible strings.Builder
 	var finishReason string
-	var streamErr string
-	var streamErrType string
-	gate := newTextualToolCallStreamGate(onDelta)
+	gate := newTextualToolCallStreamGate(func(d Delta) {
+		visible.WriteString(d.Text)
+		if onDelta != nil {
+			onDelta(d)
+		}
+	})
 	var gateErr error
+	var unclear bool
 	handle := func(_ string, data string) error {
 		data = strings.TrimSpace(data)
 		if data == "" || data == "[DONE]" {
@@ -486,17 +518,10 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 				FinishReason string `json:"finish_reason"`
 			} `json:"choices"`
 			Usage map[string]any `json:"usage"`
-			Error *struct {
-				Type    string `json:"type"`
-				Message string `json:"message"`
-			} `json:"error"`
+			Error *openAIError   `json:"error"`
 		}
 		if err := json.Unmarshal([]byte(data), &chunk); err != nil {
-			return nil
-		}
-		if chunk.Error != nil && chunk.Error.Message != "" {
-			streamErr = chunk.Error.Message
-			streamErrType = chunk.Error.Type
+			unclear = true
 			return nil
 		}
 		if chunk.ID != "" {
@@ -508,9 +533,22 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		for k, v := range chunk.Usage {
 			out.Usage[k] = v
 		}
+		if chunk.Error != nil {
+			received := time.Now()
+			unclear = unclear || len(chunk.Choices) != 0
+			if len(chunk.Choices) > 0 {
+				// Keep text in the selected delta, not structured calls in the failed chunk.
+				_ = gate.Write(chunk.Choices[0].Delta.Content)
+			}
+			return chunk.Error.asStreamError(resp.Header, received)
+		}
 		if len(chunk.Choices) == 0 {
+			// Do not claim absence of output for an unrecognized JSON event.
+			unclear = unclear || chunk.ID == "" && chunk.Model == "" && chunk.Usage == nil
 			return nil
 		}
+		// Unselected choices and fields outside our display model can contain output.
+		unclear = true
 		ch := chunk.Choices[0]
 		if ch.Delta.Content != "" {
 			text.WriteString(ch.Delta.Content)
@@ -551,10 +589,12 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		if gateErr != nil {
 			return textualToolCallErrorResponse(out, err)
 		}
-		return nil, err
-	}
-	if streamErr != "" {
-		return nil, &streamError{Type: streamErrType, Message: streamErr}
+		var providerErr *streamError
+		if errors.As(err, &providerErr) {
+			_ = gate.Flush()
+		}
+		keepPartialText(out, visible.String())
+		return streamFailure(out, err, unclear || text.Len() > 0 || reasoning.Len() > 0 || len(calls) > 0)
 	}
 	if reasoning.Len() > 0 {
 		out.Content = append(out.Content, ContentBlock{Type: "thinking", Thinking: reasoning.String()})

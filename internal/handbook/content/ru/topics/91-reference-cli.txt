@@ -444,6 +444,19 @@ tags: [cli, команды, флаги, env, reference]
   - `we idx docs SPEC`
   - `we idx mcp`
 
+## `we init`
+
+- usage: `we init [dir] [--yes] [--claude]`
+- Create project instructions (AGENTS.md)
+- Creates AGENTS.md (and CLAUDE.md with --claude) from a starter template in the current or given directory. This is an explicit host action: agent file tools still refuse to write AGENTS.md/CLAUDE.md, and existing files are never overwritten (error and exit code 1). On a terminal the command asks for y/N confirmation; non-interactive use requires --yes.
+- опции:
+  - `--yes <bool>` — confirm creating the files without an interactive prompt
+  - `--claude <bool>` — also create CLAUDE.md
+- примеры:
+  - `we init`
+  - `we init --yes`
+  - `we init ./project --yes --claude`
+
 ## `we install`
 
 - usage: `we install <pack> --yes [--overwrite] [--trusted-keys DIR]`
@@ -852,7 +865,8 @@ tags: [cli, команды, флаги, env, reference]
   - `--api-key <string>` — API key override (prefer env or we auth set)
   - `--mode <string> = text` — output mode: text, json (JSONL events) or rpc (JSONL stdin/stdout)
   - `--permission-mode <string> = chat` — permission mode: chat, ask (alias read-all), accept-edits, full-access (alias all)
-  - `--full-access <bool>` — grant all powers for this run (same as --permission-mode full-access)
+  - `--priv-guard-off <bool>` — disable the shell privilege guard for this process
+  - `--full-access <bool>` — skip tool approvals for this run (same as --permission-mode full-access)
   - `--yolo <bool>` — alias for --full-access
   - `--auto <bool>` — allow all tools (same as --permission-mode full-access)
   - `--continue <bool>` — continue the latest session for this directory
@@ -918,8 +932,8 @@ tags: [cli, команды, флаги, env, reference]
   - `list` — list sessions (--json for machine output)
   - `ls` — alias for list (shortcut: we ls)
   - `show` — show session metadata/messages (--json)
-  - `export <id> [file]` — export a session as JSONL (default) or HTML (--format html / .html)
-  - `import` — import a JSONL session (--overwrite)
+  - `export <id> [file]` — export a session as JSONL (default) or HTML for browser viewing/import (--html / .html)
+  - `import <file>` — import a JSONL or HTML session (--html forces HTML, --overwrite)
   - `delete` — delete a session by id
   - `fork` — fork a session with a new id (--name)
   - `rename` — rename a session
@@ -943,6 +957,7 @@ tags: [cli, команды, флаги, env, reference]
 - опции:
   - `--session-dir <string>` — session storage directory
   - `--json <bool>` — print JSON (list/show)
+  - `--html <bool>` — use HTML format for export/import
   - `--overwrite <bool>` — overwrite existing session on import
   - `--name <string>` — name for fork
 - примеры:
@@ -951,7 +966,9 @@ tags: [cli, команды, флаги, env, reference]
   - `we session list --json`
   - `we session show <id> --json`
   - `we session export <id> session.jsonl`
+  - `we session export --html <id> session.html`
   - `we session import session.jsonl --overwrite`
+  - `we session import --html session.html`
   - `we session fork <id> --name experiment`
   - `we session rename <id> "my task"`
   - `we session delete <id>`
@@ -1044,7 +1061,8 @@ tags: [cli, команды, флаги, env, reference]
   - `--model <string>` — model reference provider/model[:thinking]
   - `--models <string>` — comma-separated model patterns for /model and Ctrl+P cycling
   - `--permission-mode <string> = chat` — permission mode: chat, ask (alias read-all), accept-edits, full-access (alias all)
-  - `--full-access <bool>` — grant all powers for this TUI run (same as --permission-mode full-access)
+  - `--priv-guard-off <bool>` — disable the shell privilege guard for this process
+  - `--full-access <bool>` — skip tool approvals for this TUI run (same as --permission-mode full-access)
   - `--yolo <bool>` — alias for --full-access
   - `--auto <bool>` — alias for --full-access
   - `--tui-mode <string> = fullscreen` — TUI mode: fullscreen (alternate screen) or regular (native scrollback)
@@ -1197,6 +1215,7 @@ tags: [cli, команды, флаги, env, reference]
   - `--showconf` — print the effective configuration
   - `--reset` — remove configuration files from the agent directory
   - `--agent-dir <DIR>` — override the agent directory before the command (same as WE_AGENT_DIR; also --agent-dir=DIR)
+  - `--priv-guard-off <bool>` — disable the shell privilege guard for this process
   - `--workdir <DIR>` — change the working directory before the command; leading tilde expands (alias -C)
   - `--C <DIR>` — alias for --workdir
   - `--tui-mode <string>` — TUI mode before the command: fullscreen (default) or regular

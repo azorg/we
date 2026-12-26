@@ -14,12 +14,12 @@
 
 
 
+
+→ thinking  set thinking level
+(1/1)
 ────────────────────────────────────────────────────────────────────────────────
 /th
 ────────────────────────────────────────────────────────────────────────────────
-→ thinking  set thinking level
-  auth  edit auth.yaml
-(1/2)
 /tmp/we-golden-ws m 0.0%/128K
 sess:memory ↑0 ↓0 chat think: perm:0
-cursor=18,4
+cursor=21,4

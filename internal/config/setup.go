@@ -57,3 +57,5 @@ func MissingSetup(cfg Config, agentDir string) *SetupIssue {
 	}
 	return nil
 }
+
+// EOF: "setup.go"

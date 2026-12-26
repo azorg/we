@@ -21,6 +21,7 @@ GO_FILES     := $(shell find . -name '*.go' -not -path './.git/*' -not -path './
 # Install layout (FHS, `make install`/`make uninstall`, root only).
 PREFIX           ?= /usr/local
 DESTDIR          ?=
+comma            := ,
 INSTALL          ?= install
 INSTALL_PROG     ?= $(INSTALL) -m 0755
 INSTALL_DATA     ?= $(INSTALL) -m 0644
@@ -45,7 +46,7 @@ export LC_ALL = C
         build-redact \
         build-mcp-firefox test-mcp-firefox build-mcp-chromium test-mcp-chromium \
         docs hooks check-external code-docrefs blanklines-check readme readme-check \
-        confdocs confdocs-check handbook handbook-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check norm-map-check sbom sbom-check regressions-check agent-review-check release-check index index-check index-test secdev-check safe-go-scan coverage-check fuzz-smoke config-matrix-check textual-toolcall-check gosec-check govulncheck-check \
+        confdocs confdocs-check handbook handbook-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check norm-map-check sbom sbom-check regressions-check agent-review-check release-check pre-release-check index index-check index-test secdev-check safe-go-scan coverage-check fuzz-smoke config-matrix-check textual-toolcall-check gosec-check govulncheck-check \
         install uninstall root-check redact-corpus-check
 
 help: ## show this help
@@ -327,7 +328,7 @@ trace-check: ## verify TRACE-MAP coverage and generated TRACE.tsv
 	@$(GO) run ./tools/spectrace -root . -check
 
 LUA_DIRS := $(sort $(dir $(wildcard extensions/*/*.lua)))
-.PHONY: lua-readme lua-readme-check lua-test lua-check
+.PHONY: lua-readme lua-readme-check lua-test lua-skill-check lua-check
 lua-readme: ## Generate Lua extension documentation
 	@set -e; for d in $(LUA_DIRS); do $(GO) run ./tools/luadoc "$$d"; done
 
@@ -337,8 +338,11 @@ lua-readme-check: ## Check Lua extension documentation without writing
 lua-test: ## Run isolated Lua extension unit tests
 	@set -e; for d in $(LUA_DIRS); do $(GO) run ./tools/luatest "$$d"; done
 
-lua-check: lua-readme-check lua-test ## Check Lua extensions and tooling
-	$(GO) test ./internal/luadoc ./tools/luatest
+lua-skill-check: ## Check Lua skill inventory against extracted Lua API and events (REQ-EXT-071)
+	@$(GO) run ./tools/luaskill -root .
+
+lua-check: lua-skill-check lua-readme-check lua-test ## Check Lua extensions, skill and tooling
+	$(GO) test ./internal/luadoc ./internal/extapi ./tools/luatest ./tools/luaskill
 
 readme: lua-readme ## generate package READMEs (README.md + README.txt) from go doc
 	@if [ -x "$(AI_RND)/bin/godocmd" ]; then \
@@ -381,6 +385,39 @@ regressions-check: ## known regressions registry gate (SPEC-M)
 release-check: check sbom-check regressions-check agent-review-check ## pre-flight release checks
 	@echo "release-check: ok ($(VERSION_STR))"
 
+pre-release-check: ## run all pre-release repository checks (CI + release)
+	@echo "pre-release-check: sbom"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory sbom
+	@echo "pre-release-check: release-check"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory release-check
+	@echo "pre-release-check: test-race"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory test-race
+	@echo "pre-release-check: e2e-matrix-check"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory e2e-matrix-check
+	@echo "pre-release-check: redact-corpus-check"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory redact-corpus-check
+	@echo "pre-release-check: ext-pilot-check"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory ext-pilot-check
+	@echo "pre-release-check: check-external"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory check-external
+	@echo "pre-release-check: itest"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory itest
+	@echo "pre-release-check: firefox-tag tests"
+	@$(GO) test -count=1 -tags we_firefox_mcp ./internal/firefox ./internal/cmd
+	@echo "pre-release-check: extra fuzz smoke"
+	@$(GO) test -run=^$$ -fuzz=FuzzRender -fuzztime=1s ./pkg/mermaid
+	@$(GO) test -run=^$$ -fuzz=FuzzLoadLibrary -fuzztime=1s ./pkg/redact/detect
+	@$(GO) test -run=^$$ -fuzz=FuzzMaskRoundTrip -fuzztime=1s ./pkg/redact
+	@echo "pre-release-check: windows-check"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory windows-check
+	@echo "pre-release-check: build-linux-arm64"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory build-linux-arm64
+	@echo "pre-release-check: build-redact"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory build-redact
+	@echo "pre-release-check: docs"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory docs
+	@echo "pre-release-check: ok ($(VERSION_STR))"
+
 hooks: ## install git hooks (.githooks)
 	@bash scripts/install-hooks.sh
 
@@ -415,7 +452,7 @@ install: root-check build build-redact build-mcp-firefox build-mcp-chromium ## i
 	@$(INSTALL_DATA) $(MAN_PAGES) "$(MANDIR)/"
 	@$(INSTALL_DATA) $(DOC_FILES) "$(DOCDIR)/"
 	@$(INSTALL_DATA) $(MANUAL_FILES) "$(DOCDIR)/manual/"
-	@echo "install: ok (prefix $(PREFIX), destdir $(DESTDIR))"
+	@echo "install: ok (prefix $(PREFIX)$(if $(strip $(DESTDIR)),$(comma) destdir $(DESTDIR)))"
 
 uninstall: root-check ## remove installed we files (root)
 	@if [ "$$(id -u)" -ne 0 ]; then \
@@ -433,7 +470,7 @@ uninstall: root-check ## remove installed we files (root)
 	@rm -f $(addprefix $(DOCDIR)/,$(notdir $(DOC_FILES)))
 	@rm -f $(addprefix $(DOCDIR)/manual/,$(notdir $(MANUAL_FILES)))
 	@rmdir "$(DOCDIR)/manual" "$(DOCDIR)" "$(DATADIR)" 2>/dev/null || true
-	@echo "uninstall: ok (prefix $(PREFIX), destdir $(DESTDIR))"
+	@echo "uninstall: ok (prefix $(PREFIX)$(if $(strip $(DESTDIR)),$(comma) destdir $(DESTDIR)))"
 
 clean: ## remove build artifacts
 	@rm -rf bin dist

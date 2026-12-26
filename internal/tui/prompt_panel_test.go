@@ -973,3 +973,5 @@ func TestPromptPanelHintFollowsBinding(t *testing.T) {
 		}
 	}
 }
+
+// EOF: "prompt_panel_test.go"

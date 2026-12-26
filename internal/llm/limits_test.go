@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -17,7 +18,7 @@ func TestNewHTTPErrorParsesRetryAndResetHeaders(t *testing.T) {
 			"Retry-After": {"120"},
 		},
 	}
-	he := newHTTPError(resp, []byte(`{"error":{"message":"rate limit"}}`))
+	he := httpErrorAt(resp, []byte(`{"error":{"message":"rate limit"}}`), now)
 	if he.RetryAfter != 120*time.Second {
 		t.Errorf("RetryAfter = %v, want 2m", he.RetryAfter)
 	}
@@ -31,7 +32,7 @@ func TestNewHTTPErrorParsesRetryAndResetHeaders(t *testing.T) {
 			"Anthropic-Ratelimit-Unified-Reset": {now.Add(3 * time.Minute).UTC().Format(time.RFC3339)},
 		},
 	}
-	he = newHTTPError(resp, []byte(`{"error":{"message":"usage limit reached"}}`))
+	he = httpErrorAt(resp, []byte(`{"error":{"message":"usage limit reached"}}`), now)
 	if he.ResetAt.IsZero() || he.ResetAt.Sub(now) < 2*time.Minute {
 		t.Errorf("ResetAt = %v (now %v)", he.ResetAt, now)
 	}
@@ -78,6 +79,38 @@ func TestUsageLimitRetryDelayResetInPastUsesSkew(t *testing.T) {
 	delay, known := UsageLimitRetryDelay(he, now)
 	if !known || delay != usageLimitResetSkew {
 		t.Errorf("past reset delay = %v known=%v, want %v", delay, known, usageLimitResetSkew)
+	}
+}
+
+func TestUsageLimitRetryAfterSatisfiedIsExplicit(t *testing.T) {
+	past := time.Unix(0, 0).UTC().Format(http.TimeFormat)
+	for _, tc := range []struct {
+		name   string
+		header http.Header
+		body   string
+		delay  time.Duration
+		known  bool
+	}{
+		{"absent", nil, "busy", DefaultUsageLimitWait, false},
+		{"invalid", http.Header{"Retry-After": {"invalid"}}, "busy", DefaultUsageLimitWait, false},
+		{"invalid uses body", http.Header{"Retry-After": {"invalid"}}, "busy; retry in 5 minutes", 5 * time.Minute, true},
+		{"zero seconds", http.Header{"Retry-After": {"0"}}, "busy; retry in 5 minutes", 0, true},
+		{"zero milliseconds", http.Header{"Retry-After-Ms": {"0"}}, "busy; retry in 5 minutes", 0, true},
+		{"past date", http.Header{"Retry-After": {past}}, "busy; retry in 5 minutes", 0, true},
+		{"later reset wins", http.Header{"Retry-After": {"0"}, "X-Ratelimit-Reset-Requests": {"2s"}}, "busy", 2 * time.Second, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				clock := time.Now()
+				he := httpErrorAt(&http.Response{StatusCode: http.StatusTooManyRequests, Header: tc.header}, []byte(tc.body), clock)
+				se := newStreamErrorWithCode(tc.header, clock, "overloaded_error", "429", tc.body)
+				for _, err := range []error{he, se} {
+					if delay, known := UsageLimitRetryDelay(err, clock); delay != tc.delay || known != tc.known {
+						t.Fatalf("%T delay=%v known=%v, want %v, %v", err, delay, known, tc.delay, tc.known)
+					}
+				}
+			})
+		})
 	}
 }
 

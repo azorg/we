@@ -21,8 +21,8 @@ tags: [сессии, контекст, сжатие, resume, fork, экспор�
 ```bash
 we session list
 we session show <id>
-we session export <id> [файл.md|.jsonl]
-we session import <файл.jsonl>
+we session export <id> [файл.html|.jsonl] [--html]
+we session import <файл.jsonl|.html> [--html]
 we session fork <id> [индекс]
 we session rename <id> <имя>
 we session delete <id>
@@ -31,6 +31,18 @@ we --resume <id> -p "продолжи"
 
 - В TUI: `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`,
   `/export`, `/import`.
+- `we session export <id> out.html` (или `--html`) создаёт автономный HTML
+  для просмотра в браузере; скрытый блок `<pre id="we-session-data"
+  hidden>` с каноническим JSON позволяет импортировать файл обратно
+  (`we session import out.html` / `--html`, или `/import out.html`),
+  сохраняя сообщения и состояние сессии. Без файла: CLI печатает в stdout,
+  TUI сохраняет `<id>.jsonl` или `<id>.html` в рабочем каталоге.
+  Явный путь в TUI не перезаписывает существующий файл (ошибка
+  `refusing to overwrite existing file`), без пути — обновляет
+  `<id>.jsonl`/`<id>.html`. `Enter` отправляет введённый текст как есть:
+  открытое автодополнение не подставляется; принять кандидата можно
+  только явным `Tab`/`Shift+Tab` (`REQ-TUI-048`).
+  Изображения в HTML не встраиваются (нужен JSONL для полной точности).
 - `we ls` — короткий список сессий; дерево сообщений — `/tree`.
 
 ## Сжатие контекста
@@ -52,5 +64,8 @@ we --resume <id> -p "продолжи"
 ## Частые вопросы
 
 - **Где лежат сессии?** `~/.we/sessions` (`we config path`).
-- **Как перенести диалог?** `we session export` и `we session import`.
+- **Как перенести диалог?** `we session export` и `we session import`
+  (`--html` выбирает HTML; без файла CLI — stdout, TUI — `<id>.jsonl`
+  или `<id>.html` в рабочем каталоге; HTML открывается в браузере и
+  импортируется обратно, JSONL — полная точность, включая изображения).
 - **Как начать с чистого листа?** `/new` или `we --no-session`.

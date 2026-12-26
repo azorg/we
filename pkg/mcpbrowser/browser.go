@@ -41,7 +41,7 @@ type Browser struct {
 	closed   bool
 	sess     Session
 	cmd      *exec.Cmd
-	procDone chan error
+	procDone chan struct{}
 	stderr   *tailBuffer
 	owned    bool
 	attached bool
@@ -146,8 +146,12 @@ func (b *Browser) launchLocked(ctx context.Context, port int) error {
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("%s: start %s: %w", b.engine(), binary, err)
 	}
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
+	done := make(chan struct{}, 1)
+	var waitErr error
+	go func() {
+		waitErr = cmd.Wait()
+		done <- struct{}{}
+	}()
 	b.cmd = cmd
 	b.procDone = done
 	b.binary = binary
@@ -158,14 +162,14 @@ func (b *Browser) launchLocked(ctx context.Context, port int) error {
 	var lastErr error
 	for {
 		select {
-		case werr := <-done:
+		case <-done:
 			b.procDone = nil
 			b.cmd = nil
 			msg := strings.TrimSpace(b.stderr.String())
 			if msg != "" {
 				msg = "; stderr: " + truncateUTF8(msg, 600)
 			}
-			return fmt.Errorf("%s: exited during startup (%v)%s", b.engine(), werr, msg)
+			return fmt.Errorf("%s: exited during startup (%v)%s", b.engine(), waitErr, msg)
 		default:
 		}
 		if ctx.Err() != nil {

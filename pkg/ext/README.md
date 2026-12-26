@@ -36,6 +36,7 @@ import "github.com/azorg/we/pkg/ext"
 - [func Uninstall](#Uninstall)
 - [func ValidateName](#ValidateName)
 - [func ValidateSkill](#ValidateSkill)
+- [type CommandSubcommand](#CommandSubcommand)
 - [type DBHandle](#DBHandle)
 - [type Diagnostic](#Diagnostic)
   - [func Validate](#Validate)
@@ -46,6 +47,16 @@ import "github.com/azorg/we/pkg/ext"
 - [type InstallOptions](#InstallOptions)
 - [type LuaCapabilities](#LuaCapabilities)
 - [type LuaOptions](#LuaOptions)
+- [type LuaRecoveryHost](#LuaRecoveryHost)
+  - [func (*LuaRecoveryHost) Close](#LuaRecoveryHost.Close)
+  - [func (*LuaRecoveryHost) FailClosed](#LuaRecoveryHost.FailClosed)
+  - [func (*LuaRecoveryHost) Register](#LuaRecoveryHost.Register)
+  - [func (*LuaRecoveryHost) Remove](#LuaRecoveryHost.Remove)
+  - [func (*LuaRecoveryHost) SetScope](#LuaRecoveryHost.SetScope)
+  - [func (*LuaRecoveryHost) Snapshot](#LuaRecoveryHost.Snapshot)
+- [type LuaRecoveryProgram](#LuaRecoveryProgram)
+  - [func CompileLuaRecoveryProgram](#CompileLuaRecoveryProgram)
+- [type LuaRecoverySnapshot](#LuaRecoverySnapshot)
 - [type LuaRuntime](#LuaRuntime)
   - [func StartLua](#StartLua)
   - [func (*LuaRuntime) Close](#LuaRuntime.Close)
@@ -57,6 +68,10 @@ import "github.com/azorg/we/pkg/ext"
   - [func (*LuaRuntime) Reload](#LuaRuntime.Reload)
   - [func (*LuaRuntime) RequestAppend](#LuaRuntime.RequestAppend)
   - [func (*LuaRuntime) Shutdown](#LuaRuntime.Shutdown)
+- [type LuaTimerHost](#LuaTimerHost)
+  - [func (*LuaTimerHost) Close](#LuaTimerHost.Close)
+  - [func (*LuaTimerHost) SetGrant](#LuaTimerHost.SetGrant)
+  - [func (*LuaTimerHost) SetScope](#LuaTimerHost.SetScope)
 - [type Manifest](#Manifest)
   - [func LoadManifest](#LoadManifest)
   - [func Pack](#Pack)
@@ -152,6 +167,28 @@ const (
 	// DefaultStateFileName is the default extension state filename.
 	DefaultStateFileName = "extensions.yaml"
 )
+```
+
+<a name="LuaRecoveryHook"></a>
+LuaRecoveryHook is the provides.hooks name for the recovery proposal hook.
+
+```go
+const LuaRecoveryHook = "provider_recovery_proposal"
+```
+
+<a name="LuaRecoveryManifestKey"></a>
+LuaRecoveryManifestKey is the manifest key that declares the hook.
+
+```go
+const LuaRecoveryManifestKey = "recovery-proposal"
+```
+
+<a name="LuaRecoveryPermission"></a>
+LuaRecoveryPermission is the manifest permission required for the recovery
+proposal hook. It is independent from the session timer permission.
+
+```go
+const LuaRecoveryPermission = "recovery-proposal"
 ```
 
 <a name="ManifestDBMaxMBDefault"></a>
@@ -255,7 +292,7 @@ func GenerateSigningKey() (privPEM, pubPEM []byte, fingerprint string, err error
 ```
 
 <a name="HasToolFilter"></a>
-## func [HasToolFilter](<lua.go#L194-L204>)
+## func [HasToolFilter](<lua.go#L215-L225>)
 
 HasToolFilter reports explicit manifest opt-in, independent of register().
 
@@ -303,7 +340,7 @@ func IsEnabled(dir, name string) bool
 ```
 
 <a name="Lint"></a>
-## func [Lint](<ext.go#L320-L339>)
+## func [Lint](<ext.go#L330-L349>)
 
 Lint validates the manifest and entry file in dir.
 
@@ -350,7 +387,7 @@ func ManifestProvides(m Manifest, key string) []any
 ```
 
 <a name="New"></a>
-## func [New](<ext.go#L342-L595>)
+## func [New](<ext.go#L352-L605>)
 
 New scaffolds a new extension directory with manifest, entry and README.
 
@@ -369,7 +406,7 @@ func ParseFrontmatter(text string) (map[string]string, string, error)
 ```
 
 <a name="PermissionAllowsHost"></a>
-## func [PermissionAllowsHost](<lua.go#L1866-L1868>)
+## func [PermissionAllowsHost](<lua.go#L1966-L1968>)
 
 PermissionAllowsHost reports whether permissions.net allows host.
 
@@ -378,7 +415,7 @@ func PermissionAllowsHost(perms map[string]any, host string) bool
 ```
 
 <a name="PermissionAllowsName"></a>
-## func [PermissionAllowsName](<lua.go#L1861-L1863>)
+## func [PermissionAllowsName](<lua.go#L1961-L1963>)
 
 PermissionAllowsName reports whether a manifest permission list allows name.
 
@@ -472,6 +509,18 @@ body. It returns the parsed skill even when diagnostics are present.
 func ValidateSkill(path string) (Skill, []Diagnostic, error)
 ```
 
+<a name="CommandSubcommand"></a>
+## type [CommandSubcommand](<runtime.go#L24-L27>)
+
+CommandSubcommand describes a static first-argument hint for an extension command.
+
+```go
+type CommandSubcommand struct {
+	Name        string
+	Description string
+}
+```
+
 <a name="DBHandle"></a>
 ## type [DBHandle](<db.go#L14-L40>)
 
@@ -523,7 +572,7 @@ type Diagnostic struct {
 ```
 
 <a name="Validate"></a>
-### func [Validate](<ext.go#L90-L230>)
+### func [Validate](<ext.go#L90-L240>)
 
 Validate checks manifest fields and permission safety (deny-by-default).
 
@@ -570,7 +619,7 @@ type Info struct {
 ```
 
 <a name="List"></a>
-### func [List](<ext.go#L598-L641>)
+### func [List](<ext.go#L608-L651>)
 
 List discovers extensions in roots (directories containing manifest.yaml/json).
 
@@ -591,7 +640,7 @@ type InstallOptions struct {
 ```
 
 <a name="LuaCapabilities"></a>
-## type [LuaCapabilities](<lua.go#L54-L140>)
+## type [LuaCapabilities](<lua.go#L66-L152>)
 
 LuaCapabilities is the host-side capability contract exposed to Lua
 extensions (SPEC-D 5.2). All calls are checked against manifest permissions
@@ -688,7 +737,7 @@ type LuaCapabilities struct {
 ```
 
 <a name="LuaOptions"></a>
-## type [LuaOptions](<lua.go#L23-L49>)
+## type [LuaOptions](<lua.go#L23-L61>)
 
 LuaOptions configures the in-process Lua runtime limits.
 
@@ -715,6 +764,18 @@ type LuaOptions struct {
 	// UI receives optional TUI/CLI UI API calls from the extension.
 	UI UI
 
+	// TimerHost is the explicit authority for deferred session callbacks.
+	// Nil disables timers even when the manifest opts in.
+	TimerHost *LuaTimerHost
+
+	// TimerGrant returns the current explicit grant identity for the captured
+	// workspace, or empty on denial. It must be safe for concurrent calls.
+	TimerGrant func(workspace string) string
+
+	// TimerFrontendOwned blocks direct calls into unsynchronized UI-thread state
+	// from the deferred worker. It does not affect ordinary Lua invocations.
+	TimerFrontendOwned bool
+
 	// Capabilities provides host callbacks for config/net/model/agent/
 	// session/storage/events capability APIs. Missing callbacks fail closed
 	// with a structured "unavailable" error.
@@ -722,8 +783,144 @@ type LuaOptions struct {
 }
 ```
 
+<a name="LuaRecoveryHost"></a>
+## type [LuaRecoveryHost](<lua_recovery.go#L354-L363>)
+
+LuaRecoveryHost is the explicit host-side authority for the recovery
+proposal hook. Its zero value has no live scope and grants. One instance is
+used per host, not per Lua VM. Before changing live scope, update it with
+SetScope; publish it only when the session, branch, and workspace are ready.
+Active failures (bad compile or grant registration) must fail closed through
+FailClosed and cannot be cleared on the same host instance.
+
+```go
+type LuaRecoveryHost struct {
+	mu      sync.Mutex
+	closed  bool
+	failed  bool
+	scope   *luaRecoveryScope
+	trusted bool
+	epoch   uint64
+	order   []string
+	entries map[string]*luaRecoveryEntry
+}
+```
+
+<a name="LuaRecoveryHost.Close"></a>
+### func (*LuaRecoveryHost) [Close](<lua_recovery.go#L471-L482>)
+
+Close permanently closes the host and invalidates all snapshots. It clears
+entries and scope and cannot be undone.
+
+```go
+func (h *LuaRecoveryHost) Close()
+```
+
+<a name="LuaRecoveryHost.FailClosed"></a>
+### func (*LuaRecoveryHost) [FailClosed](<lua_recovery.go#L462-L467>)
+
+FailClosed permanently marks this host as unsafe for automatic recovery.
+A failure from an active subscriber (including compile or grant failure)
+must call FailClosed rather than disappear as an empty subscriber set.
+
+```go
+func (h *LuaRecoveryHost) FailClosed()
+```
+
+<a name="LuaRecoveryHost.Register"></a>
+### func (*LuaRecoveryHost) [Register](<lua_recovery.go#L411-L437>)
+
+Register adds one hook participant at the next stable order position. The
+grant callback must be safe for concurrent calls and return the current
+explicit grant identity for the captured workspace, or empty on denial.
+Invalid compile or grant inputs call FailClosed; duplicate names and the
+eight participant limit are rejected without changing existing entries.
+
+```go
+func (h *LuaRecoveryHost) Register(name string, program *LuaRecoveryProgram, grantID string, grant func(workdir string) string) error
+```
+
+<a name="LuaRecoveryHost.Remove"></a>
+### func (*LuaRecoveryHost) [Remove](<lua_recovery.go#L441-L457>)
+
+Remove deletes one participant and invalidates snapshots by advancing the
+host epoch. Removing an unknown name still invalidates old snapshots.
+
+```go
+func (h *LuaRecoveryHost) Remove(name string)
+```
+
+<a name="LuaRecoveryHost.SetScope"></a>
+### func (*LuaRecoveryHost) [SetScope](<lua_recovery.go#L391-L404>)
+
+SetScope replaces the live scope and invalidates all previous snapshots,
+even when reopening the same session or branch. Empty session, branch, or
+workdir clears the scope. The trusted flag is stored with the scope.
+
+```go
+func (h *LuaRecoveryHost) SetScope(sessionID, branch, workdir string, trusted bool)
+```
+
+<a name="LuaRecoveryHost.Snapshot"></a>
+### func (*LuaRecoveryHost) [Snapshot](<lua_recovery.go#L488-L546>)
+
+Snapshot returns a stable ordered snapshot of at most eight registered
+participants. Missing scope, missing trust, closed or failed hosts, more
+than eight participants, a canceled context, or a stale grant fail closed
+with an error. Authoritative emptiness returns an empty Calls slice.
+
+```go
+func (h *LuaRecoveryHost) Snapshot(ctx context.Context) (LuaRecoverySnapshot, error)
+```
+
+<a name="LuaRecoveryProgram"></a>
+## type [LuaRecoveryProgram](<lua_recovery.go#L100-L103>)
+
+LuaRecoveryProgram is a compiled and validated pure Lua recovery proposal
+hook. It is immutable after compilation and safe for concurrent evaluation.
+Every evaluation uses a fresh restricted Lua state without libraries.
+
+```go
+type LuaRecoveryProgram struct {
+	proto *lua.FunctionProto
+	valid bool
+}
+```
+
+<a name="CompileLuaRecoveryProgram"></a>
+### func [CompileLuaRecoveryProgram](<lua_recovery.go#L109-L136>)
+
+CompileLuaRecoveryProgram compiles a hook body and strongly validates the
+resulting gopher-lua prototypes before accepting it. The body is wrapped as
+return function(input) ... end and must be at most 2 KiB. Only pure
+conditionals, local tables, and primitive constants are allowed.
+
+```go
+func CompileLuaRecoveryProgram(source []byte) (program *LuaRecoveryProgram, err error)
+```
+
+<a name="LuaRecoverySnapshot"></a>
+## type [LuaRecoverySnapshot](<lua_recovery.go#L339-L346>)
+
+LuaRecoverySnapshot is an immutable ordered snapshot of granted hook
+participants. Current revalidates the captured scope, trust, lifecycle,
+epoch, and grants. Calls return a proposal kind ("delay" or "deny"), or an
+empty kind for abstention, with the delay in milliseconds. Errors fail
+closed; callers must not interpret them as abstention.
+
+```go
+type LuaRecoverySnapshot struct {
+	// Current reports whether the captured scope and participants are still
+	// valid for this call.
+	Current func(context.Context) bool
+
+	// Calls are ordered by registration order and bounded by eight entries.
+	Calls []func(context.Context, string, int) (string, int64, error)
+}
+```
+
 <a name="LuaRuntime"></a>
-## type [LuaRuntime](<lua.go#L159-L191>)
+## type [LuaRuntime](<lua.go#L171-L212>)
 
 LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
 deny-by-default environment (no os/io/package/dofile/loadfile).
@@ -734,7 +931,7 @@ type LuaRuntime struct {
 	dir         string
 	opts        LuaOptions
 	man         Manifest
-	mu          sync.Mutex
+	mu          luaVMLock
 	L           *lua.LState
 	ctxTable    *lua.LTable
 	logs        []string
@@ -744,6 +941,15 @@ type LuaRuntime struct {
 	wsClients   map[*luaWSSession]struct{}
 	requestID   string
 	route       string
+
+	timerDeclared   bool
+	timerCall       luaTimerCall
+	timerOwner      luaTimerOwner
+	timerGeneration uint64
+	timerEnabled    bool
+	timerClosed     bool
+	timerRestricted bool
+	timerWorkDir    string
 
 	// Registrations collected through global register* helpers and storage
 	// keeps per-runtime values when no host storage callbacks are configured.
@@ -765,7 +971,7 @@ type LuaRuntime struct {
 ```
 
 <a name="StartLua"></a>
-### func [StartLua](<lua.go#L356-L415>)
+### func [StartLua](<lua.go#L383-L453>)
 
 StartLua launches a Lua extension from its manifest entry.
 
@@ -774,7 +980,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L2337-L2351>)
+### func (*LuaRuntime) [Close](<lua.go#L2461-L2478>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -783,7 +989,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L2274-L2296>)
+### func (*LuaRuntime) [Event](<lua.go#L2381-L2405>)
 
 Event invokes registered event handlers and event(name, payload) if present.
 Handler errors are collected without preventing remaining handlers from running.
@@ -793,7 +999,7 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
 ```
 
 <a name="LuaRuntime.FilterToolCall"></a>
-### func (*LuaRuntime) [FilterToolCall](<lua.go#L208-L246>)
+### func (*LuaRuntime) [FilterToolCall](<lua.go#L229-L270>)
 
 FilterToolCall runs the decision function under the VM lock. An empty
 action means failure; VM diagnostics never become tool results.
@@ -803,7 +1009,7 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 ```
 
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L2211-L2270>)
+### func (*LuaRuntime) [Invoke](<lua.go#L2316-L2377>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -812,7 +1018,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L2312-L2316>)
+### func (*LuaRuntime) [Logs](<lua.go#L2433-L2437>)
 
 Logs returns retained extension log lines.
 
@@ -821,7 +1027,7 @@ func (r *LuaRuntime) Logs() []string
 ```
 
 <a name="LuaRuntime.Register"></a>
-### func (*LuaRuntime) [Register](<lua.go#L2171-L2208>)
+### func (*LuaRuntime) [Register](<lua.go#L2274-L2313>)
 
 Register calls the script's register() function if present and merges
 registrations collected via global register* helpers.
@@ -831,7 +1037,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L2299-L2309>)
+### func (*LuaRuntime) [Reload](<lua.go#L2408-L2430>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -840,7 +1046,7 @@ func (r *LuaRuntime) Reload(ctx context.Context) error
 ```
 
 <a name="LuaRuntime.RequestAppend"></a>
-### func (*LuaRuntime) [RequestAppend](<lua.go#L276-L314>)
+### func (*LuaRuntime) [RequestAppend](<lua.go#L300-L341>)
 
 RequestAppend evaluates a permitted stage against an isolated metadata table.
 The host never interprets a result as a message, command or tool descriptor.
@@ -850,12 +1056,65 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
 ```
 
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L2319-L2334>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L2440-L2458>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 
 ```go
 func (r *LuaRuntime) Shutdown(ctx context.Context) error
+```
+
+<a name="LuaTimerHost"></a>
+## type [LuaTimerHost](<lua_timers.go#L37-L43>)
+
+LuaTimerHost is the explicit host-side timer authority. Its zero value has
+neither a live scope nor grants. Use one instance per host, not per Lua VM.
+Before mutating live host state, clear the scope; publish the new scope only
+when the session, branch, workspace and capability sinks are ready. Canceling
+a callback does not roll back its effects. Hosts must fence their capability
+sinks against stale session state and honor callback cancellation. A name grant
+must be bound by the host to a verified, unambiguous extension identity.
+
+```go
+type LuaTimerHost struct {
+	scheduler *luaTimerScheduler // Immutable; nil selects the process scheduler.
+	closed    bool
+	scope     *luaTimerScope
+	trusted   bool
+	grants    map[string]*luaTimerGrant
+}
+```
+
+<a name="LuaTimerHost.Close"></a>
+### func (*LuaTimerHost) [Close](<lua_timers.go#L97-L106>)
+
+Close permanently stops scheduling and cancels and drains admitted callbacks.
+It has the same calling restrictions as SetScope.
+
+```go
+func (h *LuaTimerHost) Close()
+```
+
+<a name="LuaTimerHost.SetGrant"></a>
+### func (*LuaTimerHost) [SetGrant](<lua_timers.go#L75-L93>)
+
+SetGrant changes the explicit grant for a manifest name. Revocation cancels
+pending and executing work and cannot be undone for already scheduled timers.
+
+```go
+func (h *LuaTimerHost) SetGrant(name string, allowed bool)
+```
+
+<a name="LuaTimerHost.SetScope"></a>
+### func (*LuaTimerHost) [SetScope](<lua_timers.go#L56-L71>)
+
+SetScope replaces the live scope and invalidates all previous work, even
+when reopening the same session or branch. Empty fields clear the scope.
+It cancels and drains previously admitted callbacks. Do not call it from
+those callbacks or while holding a lock needed by their capability sinks.
+
+```go
+func (h *LuaTimerHost) SetScope(sessionID, branch, workdir string, trusted bool)
 ```
 
 <a name="Manifest"></a>
@@ -975,7 +1234,7 @@ func LoadPrompts(roots ...string) []Prompt
 ```
 
 <a name="Registration"></a>
-## type [Registration](<runtime.go#L24-L45>)
+## type [Registration](<runtime.go#L30-L51>)
 
 Registration is the normalized register response from a process extension.
 
@@ -1005,7 +1264,7 @@ type Registration struct {
 ```
 
 <a name="RuntimeClient"></a>
-## type [RuntimeClient](<runtime.go#L49-L65>)
+## type [RuntimeClient](<runtime.go#L55-L71>)
 
 RuntimeClient is a JSON-RPC 2.0 stdio client for process extensions
 (Go and Python runtimes per SPEC-D 5.9). Every call is line-delimited JSON.
@@ -1031,7 +1290,7 @@ type RuntimeClient struct {
 ```
 
 <a name="StartRuntime"></a>
-### func [StartRuntime](<runtime.go#L118-L198>)
+### func [StartRuntime](<runtime.go#L124-L204>)
 
 StartRuntime validates and launches a Go or Python process extension.
 
@@ -1046,7 +1305,7 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error)
 ```
 
 <a name="RuntimeClient.Close"></a>
-### func (*RuntimeClient) [Close](<runtime.go#L332-L351>)
+### func (*RuntimeClient) [Close](<runtime.go#L338-L359>)
 
 Close terminates the extension process and closes pipes.
 
@@ -1055,7 +1314,7 @@ func (c *RuntimeClient) Close() error
 ```
 
 <a name="RuntimeClient.Event"></a>
-### func (*RuntimeClient) [Event](<runtime.go#L841-L859>)
+### func (*RuntimeClient) [Event](<runtime.go#L849-L867>)
 
 Event sends a lifecycle notification event to the extension.
 
@@ -1064,7 +1323,7 @@ func (c *RuntimeClient) Event(ctx context.Context, name string, payload any) err
 ```
 
 <a name="RuntimeClient.File"></a>
-### func (*RuntimeClient) [File](<runtime.go#L329>)
+### func (*RuntimeClient) [File](<runtime.go#L335>)
 
 File returns the extension directory associated with the client.
 
@@ -1073,7 +1332,7 @@ func (c *RuntimeClient) File() string
 ```
 
 <a name="RuntimeClient.Initialize"></a>
-### func (*RuntimeClient) [Initialize](<runtime.go#L784-L794>)
+### func (*RuntimeClient) [Initialize](<runtime.go#L792-L802>)
 
 Initialize performs the initialize handshake with manifest and permissions.
 
@@ -1082,7 +1341,7 @@ func (c *RuntimeClient) Initialize(ctx context.Context) (map[string]any, error)
 ```
 
 <a name="RuntimeClient.Invoke"></a>
-### func (*RuntimeClient) [Invoke](<runtime.go#L826-L838>)
+### func (*RuntimeClient) [Invoke](<runtime.go#L834-L846>)
 
 Invoke calls one registered tool/command by name with arguments.
 
@@ -1091,7 +1350,7 @@ func (c *RuntimeClient) Invoke(ctx context.Context, name string, args map[string
 ```
 
 <a name="RuntimeClient.Register"></a>
-### func (*RuntimeClient) [Register](<runtime.go#L809-L823>)
+### func (*RuntimeClient) [Register](<runtime.go#L817-L831>)
 
 Register calls register and returns advertised tools/commands/hooks plus
 manifest declares (provided tools/commands/hooks/providers/renderers).
@@ -1101,7 +1360,7 @@ func (c *RuntimeClient) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="RuntimeClient.SetCapabilities"></a>
-### func (*RuntimeClient) [SetCapabilities](<runtime.go#L95-L99>)
+### func (*RuntimeClient) [SetCapabilities](<runtime.go#L101-L105>)
 
 SetCapabilities installs optional host capability callbacks for process
 extensions (config/net/model/agent/session/storage/events).
@@ -1111,7 +1370,7 @@ func (c *RuntimeClient) SetCapabilities(caps LuaCapabilities)
 ```
 
 <a name="RuntimeClient.SetUI"></a>
-### func (*RuntimeClient) [SetUI](<runtime.go#L87-L91>)
+### func (*RuntimeClient) [SetUI](<runtime.go#L93-L97>)
 
 SetUI installs the optional UI API bridge for process extensions.
 
@@ -1120,7 +1379,7 @@ func (c *RuntimeClient) SetUI(ui UI)
 ```
 
 <a name="RuntimeClient.Shutdown"></a>
-### func (*RuntimeClient) [Shutdown](<runtime.go#L862-L869>)
+### func (*RuntimeClient) [Shutdown](<runtime.go#L870-L877>)
 
 Shutdown calls shutdown, closes the process, and waits for exit.
 
@@ -1129,7 +1388,7 @@ func (c *RuntimeClient) Shutdown(ctx context.Context) error
 ```
 
 <a name="RuntimeUnavailableError"></a>
-## type [RuntimeUnavailableError](<runtime.go#L102-L105>)
+## type [RuntimeUnavailableError](<runtime.go#L108-L111>)
 
 RuntimeUnavailableError reports a missing or unsupported runtime.
 
@@ -1141,7 +1400,7 @@ type RuntimeUnavailableError struct {
 ```
 
 <a name="RuntimeUnavailableError.Error"></a>
-### func (*RuntimeUnavailableError) [Error](<runtime.go#L107-L109>)
+### func (*RuntimeUnavailableError) [Error](<runtime.go#L113-L115>)
 
 ```go
 func (e *RuntimeUnavailableError) Error() string
@@ -1245,7 +1504,7 @@ func LoadSkills(roots ...string) []Skill
 ```
 
 <a name="UI"></a>
-## type [UI](<lua.go#L143-L155>)
+## type [UI](<lua.go#L155-L167>)
 
 UI is the optional UI capability contract exposed to extensions.
 

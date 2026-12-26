@@ -266,7 +266,7 @@ we
 │   ├── list | ls
 │   ├── show | import | delete | fork | rename
 │   ├── export <id> [file]
-│   └── опции: --session-dir DIR, --json, --overwrite, --name
+│   └── опции: --session-dir DIR, --json, --overwrite, --name, --html
 │
 ├── ext
 │   ├── config NAME [KEY [VALUE] | --unset KEY]
@@ -299,6 +299,7 @@ we
 │   └── mcp [--root DIR]                    # stdio JSON-RPC 2.0 MCP-мост
 ├── handbook [<topic|search|manual|extensions|faq|features|readme|roadmap|man|full|all|export>] [--lang ru|en] [--format md|txt] [--json] [--limit N]
 │   └── аргумент: тема/поиск/раздел/страница/файл экспорта; TUI /handbook — пейджер
+├── init [dir] [--yes] [--claude]           # AGENTS.md (+ CLAUDE.md); без перезаписи
 └── ls [--json] [--session-dir DIR]         # shortcut: we session list
 ```
 
@@ -308,6 +309,7 @@ we
 /
 ├── General
 │   ├── /handbook [topic | search <query> | manual|extensions|faq|features|readme|roadmap|man [section]]
+│   ├── /init [AGENTS.md|CLAUDE.md] [--claude]
 │   ├── /help [command]
 │   ├── /debug
 │   ├── /search <text>
@@ -317,6 +319,7 @@ we
 │   ├── /quit | /exit
 │   ├── /changelog
 │   ├── /copy
+│   ├── /clr
 │   └── /reload
 ├── Context / Sessions
 │   ├── /compact [instructions]
@@ -372,7 +375,10 @@ we
 │       ├── preview [<text>]
 │       └── templates
 ├── Privacy
-│   └── /preview-request <prompt...>
+│   ├── /preview-request <prompt...>
+│   ├── /priv-guard
+│   ├── /priv-guard-off
+│   └── /priv-guard-on
 ├── Web
 │   └── /web on|off
 └── Custom
@@ -395,6 +401,7 @@ we
 | `/ext …` | `we ext …` | `list`, `enable`, `disable`, `uninstall --yes` (confirm без `--yes`), `config`, authoring-подкоманды; общий applet (`INV-TERM-001`) |
 | `/session`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | `we session <op>` | TUI-формы сессий |
 | `/handbook …` | `we handbook …` | TUI: read-only пейджер транскрипта (`less`-поиск/навигация); `full`/`export` — только CLI |
+| `/init …` | `we init …` | создание `AGENTS.md`/`CLAUDE.md` после подтверждения; hard-deny агента не меняется |
 | — | `we run …` | неинтерактивный запуск (TUI — интерактив) |
 | `/<command>` | `we <command>` | общий разбор токена (`pkg/menu.NormalizeToken`, ведущий `/` допускается) |
 

@@ -33,22 +33,37 @@ func Main(args []string, streams IO) int {
 	}
 	// Global flags may appear before the command or before the default
 	// action (SPEC-D section 2.5): --agent-dir and --tui-mode.
+	ctx := context.Background()
 	var globalTUIArgs []string
 	var globalResumeID string
 	var interactive tuiApp
 	for len(rest) > 0 {
-		if rest[0] == "--resume" || strings.HasPrefix(rest[0], "--resume=") {
+		if matched, off, err := parseGlobalPrivGuard(rest[0]); matched {
+			if err != nil {
+				outWritef(streams.Stderr, "we: invalid value for --%s: expected a boolean\n", privGuardOffFlag)
+				return 2
+			}
+			ctx = withPrivGuard(ctx, off)
+			rest = rest[1:]
+			continue
+		}
+		name, value, hasValue, isOption := splitOption(rest[0])
+		if !isOption {
+			break
+		}
+		switch {
+		case name == "resume":
 			var id string
-			if rest[0] == "--resume" {
+			if hasValue {
+				id = strings.TrimSpace(value)
+				rest = rest[1:]
+			} else {
 				if len(rest) < 2 {
 					outWriteln(streams.Stderr, "we: --resume requires a session id")
 					return 2
 				}
 				id = strings.TrimSpace(rest[1])
 				rest = rest[2:]
-			} else {
-				id = strings.TrimSpace(strings.TrimPrefix(rest[0], "--resume="))
-				rest = rest[1:]
 			}
 			if id == "" {
 				outWriteln(streams.Stderr, "we: --resume requires a session id")
@@ -56,20 +71,18 @@ func Main(args []string, streams IO) int {
 			}
 			globalResumeID = id
 			continue
-		}
-		if rest[0] == "--workdir" || rest[0] == "-C" || strings.HasPrefix(rest[0], "--workdir=") {
+		case name == "workdir" || name == "C":
 			var dir string
-			switch rest[0] {
-			case "--workdir", "-C":
+			if hasValue {
+				dir = value
+				rest = rest[1:]
+			} else {
 				if len(rest) < 2 {
 					outWriteln(streams.Stderr, "we: --workdir requires a directory")
 					return 2
 				}
 				dir = rest[1]
 				rest = rest[2:]
-			default:
-				dir = strings.TrimPrefix(rest[0], "--workdir=")
-				rest = rest[1:]
 			}
 			if strings.TrimSpace(dir) == "" {
 				outWriteln(streams.Stderr, "we: --workdir requires a directory")
@@ -82,19 +95,18 @@ func Main(args []string, streams IO) int {
 			}
 			interactive.displayWorkDir = logical
 			continue
-		}
-		if rest[0] == "--agent-dir" || strings.HasPrefix(rest[0], "--agent-dir=") {
+		case name == "agent-dir":
 			var dir string
-			if rest[0] == "--agent-dir" {
+			if hasValue {
+				dir = value
+				rest = rest[1:]
+			} else {
 				if len(rest) < 2 {
 					outWriteln(streams.Stderr, "we: --agent-dir requires a directory")
 					return 2
 				}
 				dir = rest[1]
 				rest = rest[2:]
-			} else {
-				dir = strings.TrimPrefix(rest[0], "--agent-dir=")
-				rest = rest[1:]
 			}
 			if strings.TrimSpace(dir) == "" {
 				outWriteln(streams.Stderr, "we: --agent-dir requires a directory")
@@ -105,37 +117,33 @@ func Main(args []string, streams IO) int {
 				return 1
 			}
 			continue
-		}
-		if rest[0] == "--offline" {
+		case name == "offline" && !hasValue:
 			_ = os.Setenv("WE_OFFLINE", "1")
 			rest = rest[1:]
 			continue
-		}
-		if rest[0] == "--export" {
-			return runExportCommand(context.Background(), streams, rest[1:])
-		}
-		if strings.HasPrefix(rest[0], "--export=") {
-			args := append([]string{strings.TrimPrefix(rest[0], "--export=")}, rest[1:]...)
+		case name == "export":
+			args := rest[1:]
+			if hasValue {
+				args = append([]string{value}, args...)
+			}
 			return runExportCommand(context.Background(), streams, args)
-		}
-		if rest[0] == "--verbose" {
+		case name == "verbose" && !hasValue:
 			_ = os.Setenv("WE_VERBOSE", "1")
 			_ = os.Setenv("WE_LOG_LEVEL", "debug")
 			rest = rest[1:]
 			continue
-		}
-		if rest[0] == "--log-level" || strings.HasPrefix(rest[0], "--log-level=") {
+		case name == "log-level":
 			var level string
-			if rest[0] == "--log-level" {
+			if hasValue {
+				level = value
+				rest = rest[1:]
+			} else {
 				if len(rest) < 2 {
 					outWriteln(streams.Stderr, "we: --log-level requires debug, info, warn or error")
 					return 2
 				}
 				level = rest[1]
 				rest = rest[2:]
-			} else {
-				level = strings.TrimPrefix(rest[0], "--log-level=")
-				rest = rest[1:]
 			}
 			if !validLogLevel(level) {
 				outWritef(streams.Stderr, "we: invalid --log-level %q (debug|info|warn|error)\n", level)
@@ -143,19 +151,18 @@ func Main(args []string, streams IO) int {
 			}
 			_ = os.Setenv("WE_LOG_LEVEL", normalizeLogLevel(level))
 			continue
-		}
-		if rest[0] == "--tui-mode" || strings.HasPrefix(rest[0], "--tui-mode=") {
+		case name == "tui-mode":
 			var mode string
-			if rest[0] == "--tui-mode" {
+			if hasValue {
+				mode = value
+				rest = rest[1:]
+			} else {
 				if len(rest) < 2 {
 					outWriteln(streams.Stderr, "we: --tui-mode requires fullscreen or regular")
 					return 2
 				}
 				mode = rest[1]
 				rest = rest[2:]
-			} else {
-				mode = strings.TrimPrefix(rest[0], "--tui-mode=")
-				rest = rest[1:]
 			}
 			mode = strings.ToLower(strings.TrimSpace(mode))
 			if mode != "fullscreen" && mode != "regular" {
@@ -171,9 +178,9 @@ func Main(args []string, streams IO) int {
 		if globalResumeID != "" {
 			tuiArgs := append([]string{}, globalTUIArgs...)
 			tuiArgs = append(tuiArgs, "--session", globalResumeID)
-			return interactive.Run(context.Background(), streams, tuiArgs)
+			return interactive.Run(ctx, streams, tuiArgs)
 		}
-		if started, code := interactive.maybeStart(context.Background(), streams, globalTUIArgs); started {
+		if started, code := interactive.maybeStart(ctx, streams, globalTUIArgs); started {
 			return code
 		}
 		printTopHelp(streams.Stdout, "full")
@@ -184,15 +191,15 @@ func Main(args []string, streams IO) int {
 	if globalResumeID != "" {
 		switch first {
 		case "run":
-			return runApp{}.Run(context.Background(), streams, append([]string{"--session", globalResumeID}, rest[1:]...))
+			return runApp{}.Run(ctx, streams, append([]string{"--session", globalResumeID}, rest[1:]...))
 		case "tui":
 			args := append([]string{}, globalTUIArgs...)
 			args = append(args, "--session", globalResumeID)
 			args = append(args, rest[1:]...)
-			return interactive.Run(context.Background(), streams, args)
-		case "-p", "--print":
-			return runApp{}.Run(context.Background(), streams, append([]string{"--session", globalResumeID}, rest[1:]...))
-		case "-h", "--h", "-help", "--help", "help", "-v", "--version", "version", "ls", "session":
+			return interactive.Run(ctx, streams, args)
+		case "-p", "--print", "-print":
+			return runApp{}.Run(ctx, streams, append([]string{"--session", globalResumeID}, rest[1:]...))
+		case "-h", "--h", "-help", "--help", "help", "-v", "--version", "-version", "version", "ls", "session":
 			outWritef(streams.Stderr, "we: --resume cannot be combined with %s\n", first)
 			return 2
 		}
@@ -205,7 +212,7 @@ func Main(args []string, streams IO) int {
 			return 2
 		}
 		// Default action: one-shot prompt on the resumed session.
-		return runApp{}.Run(context.Background(), streams, append([]string{"--session", globalResumeID}, rest...))
+		return runApp{}.Run(ctx, streams, append([]string{"--session", globalResumeID}, rest...))
 	}
 	switch first {
 	case "-h", "--h":
@@ -216,11 +223,11 @@ func Main(args []string, streams IO) int {
 		return 0
 	case "help":
 		return runHelpApplet(streams, rest[1:])
-	case "-v", "--version":
+	case "-v", "--version", "-version":
 		printVersion(streams.Stdout)
 		return 0
-	case "-p", "--print":
-		return runApp{}.Run(context.Background(), streams, rest[1:])
+	case "-p", "--print", "-print":
+		return runApp{}.Run(ctx, streams, rest[1:])
 	}
 	if handled, code := handleConfigFlags(streams, rest); handled {
 		return code
@@ -228,7 +235,6 @@ func Main(args []string, streams IO) int {
 
 	apps := builtinApplets()
 	if app, ok := apps[first]; ok {
-		ctx := context.Background()
 		appArgs := rest[1:]
 		if first == "tui" {
 			app = interactive
@@ -247,7 +253,7 @@ func Main(args []string, streams IO) int {
 	// prompt (or an option for the default run command), matching pi and
 	// SPEC-D section 2.1. Arguments are passed through unchanged so that
 	// leading run flags and "--" keep their flag-package semantics.
-	return runApp{}.Run(context.Background(), streams, rest)
+	return runApp{}.Run(ctx, streams, rest)
 }
 
 // printVersion writes the build metadata line.
@@ -324,6 +330,7 @@ func builtinApplets() map[string]App {
 		"snapshot":  snapshotApp{},
 		"idx":       idxApp{},
 		"handbook":  handbookApp{},
+		"init":      initApp{},
 	}
 	for name, app := range fileCommandApplets() {
 		applets[name] = app

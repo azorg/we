@@ -150,7 +150,7 @@ func (s *session) handleExtCommand(args []string) string {
 		}
 		confirmed := false
 		for _, arg := range args[2:] {
-			if arg == "--yes" || arg == "-y" {
+			if name, _, hasValue, ok := splitOption(arg); ok && !hasValue && (name == "yes" || name == "y") {
 				confirmed = true
 				break
 			}
@@ -162,7 +162,7 @@ func (s *session) handleExtCommand(args []string) string {
 	appletArgs := append([]string(nil), args[1:]...)
 	if sub == "uninstall" {
 		for i, arg := range appletArgs {
-			if arg == "-y" {
+			if name, _, hasValue, ok := splitOption(arg); ok && !hasValue && name == "y" {
 				appletArgs[i] = "--yes"
 			}
 		}
@@ -419,6 +419,27 @@ func builtinCommandSpecs() []commandSpec {
 			Handler:     func(s *session, args []string) string { return s.handlePreviewRequest(args) },
 		},
 		{
+			Name: "/priv-guard", Category: "Privacy", Short: "show shell privilege guard status",
+			Description: "Show whether the built-in shell privilege guard is on or off without changing it.",
+			Usage:       "/priv-guard",
+			Examples:    []string{"/priv-guard"},
+			Handler:     func(s *session, args []string) string { return s.handlePrivGuard("/priv-guard", args) },
+		},
+		{
+			Name: "/priv-guard-off", Category: "Privacy", Short: "disable the shell privilege guard for this process",
+			Description: "Disable the built-in shell privilege guard until it is restored or the process exits. Tool approvals and OS restrictions still apply.",
+			Usage:       "/priv-guard-off",
+			Examples:    []string{"/priv-guard-off"},
+			Handler:     func(s *session, args []string) string { return s.handlePrivGuard("/priv-guard-off", args) },
+		},
+		{
+			Name: "/priv-guard-on", Category: "Privacy", Short: "restore the shell privilege guard",
+			Description: "Restore the built-in shell privilege guard for subsequent commands.",
+			Usage:       "/priv-guard-on",
+			Examples:    []string{"/priv-guard-on"},
+			Handler:     func(s *session, args []string) string { return s.handlePrivGuard("/priv-guard-on", args) },
+		},
+		{
 			Name: "/web", Category: "Web", Short: "enable/disable built-in web tools",
 			Description: "Enable or disable the built-in web_search and web_fetch tools for this session. They are off by default and are not exposed to the model until enabled; network requests still require permissions/approval.",
 			Usage:       "/web on|off",
@@ -474,24 +495,24 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/export", Category: "Sessions", Short: "export session JSONL/HTML",
-			Description: "Save and export the current session as JSONL (or HTML when the path ends with .html).",
-			Usage:       "/export [path]",
-			Args:        []commandArgHint{{Name: "path", Description: "output file path"}},
+			Description: "Save and export the current session as JSONL (or self-contained HTML with --html or a .html/.htm path; HTML opens in a browser and can be re-imported).",
+			Usage:       "/export [--html] [path]",
+			Args:        []commandArgHint{{Name: "path", Description: "output file path (--html selects HTML)"}},
 			Complete: func(s *session, _ []string, prefix string) []completionItem {
 				return s.completePathArg(prefix)
 			},
-			Examples: []string{"/export", "/export out.jsonl"},
+			Examples: []string{"/export", "/export out.jsonl", "/export out.html", "/export --html out.data"},
 			Handler:  func(s *session, args []string) string { return s.handleExport(args) },
 		},
 		{
-			Name: "/import", Category: "Sessions", Short: "import a JSONL session",
-			Description: "Import a JSONL session file into the session store and switch to it.",
-			Usage:       "/import <path>",
-			Args:        []commandArgHint{{Name: "path", Description: "session JSONL path"}},
+			Name: "/import", Category: "Sessions", Short: "import a JSONL/HTML session",
+			Description: "Import a JSONL or HTML session file into the session store and switch to it (format is auto-detected; --html forces HTML).",
+			Usage:       "/import [--html] <path>",
+			Args:        []commandArgHint{{Name: "path", Description: "session JSONL or HTML path (--html forces HTML)"}},
 			Complete: func(s *session, _ []string, prefix string) []completionItem {
 				return s.completePathArg(prefix)
 			},
-			Examples: []string{"/import session.jsonl"},
+			Examples: []string{"/import session.jsonl", "/import session.html", "/import --html session.data"},
 			Handler:  func(s *session, args []string) string { return s.handleImport(args) },
 		},
 		{
@@ -527,6 +548,21 @@ func builtinCommandSpecs() []commandSpec {
 			Description: "Copy the last assistant response to the clipboard (native utility, or OSC 52 in raw mode).",
 			Usage:       "/copy", Examples: []string{"/copy"},
 			Handler: func(s *session, _ []string) string { return s.handleCopy() },
+		},
+		{
+			Name: "/clr", Category: "Context", Short: "clear the visible transcript",
+			Description: "Clear the main transcript display without starting a new session or changing model context. Run when idle. In regular mode terminal scrollback is preserved; without a TTY past output cannot be erased.",
+			Usage:       "/clr", Examples: []string{"/clr"},
+			Handler: func(s *session, args []string) string {
+				if len(args) != 0 {
+					return "usage: /clr"
+				}
+				if s.busy {
+					return "error: clr: session is busy; wait for the current turn to finish"
+				}
+				s.clearTranscriptView()
+				return ""
+			},
 		},
 		{
 			Name: "/changelog", Category: "Context", Short: "show version/changelog pointer",
@@ -576,6 +612,19 @@ func builtinCommandSpecs() []commandSpec {
 			Args:        []commandArgHint{{Name: "text", Description: "search query"}},
 			Examples:    []string{"/search model"},
 			Handler:     func(s *session, args []string) string { return s.handleSearch(args) },
+		},
+		{
+			Name: "/init", Category: "General", Short: "create project instructions (AGENTS.md)",
+			Description: "Create project instructions (AGENTS.md; CLAUDE.md optionally) from a starter template in the session working directory after y/n confirmation. The TUI host writes the files directly, so agent file tools keep refusing writes to AGENTS.md/CLAUDE.md; existing files are never overwritten. After creation the context is reloaded and the [Context] section lists the new file for subsequent turns (the trust prompt may ask first in an untrusted project). Use CLAUDE.md or --claude to create CLAUDE.md as well.",
+			Usage:       "/init [AGENTS.md|CLAUDE.md] [--claude]",
+			Args: []commandArgHint{{Name: "file", Description: "instruction file to create: AGENTS.md (default) or CLAUDE.md", Values: func(_ *session, _ []string) []completionItem {
+				return []completionItem{
+					commandItem("AGENTS.md", "project instructions"),
+					commandItem("CLAUDE.md", "Claude project instructions"),
+				}
+			}}},
+			Examples: []string{"/init", "/init --claude", "/init CLAUDE.md"},
+			Handler:  func(s *session, args []string) string { return s.handleInit(args) },
 		},
 		{
 			Name: "/cd", Category: "General", Short: "change session working directory",
@@ -661,7 +710,7 @@ func (s *session) commandRegistry() []commandSpec {
 			desc = "extension command " + name
 		}
 		cmd := ec
-		specs = append(specs, commandSpec{
+		spec := commandSpec{
 			Name: name, Category: "Custom", Short: desc,
 			Description: "Run extension command " + name + ": " + desc,
 			Usage:       name + " [arguments]",
@@ -675,7 +724,27 @@ func (s *session) commandRegistry() []commandSpec {
 				}
 				return out
 			},
-		})
+		}
+		if len(cmd.Subcommands) != 0 {
+			choices := make([]completionItem, 0, len(cmd.Subcommands))
+			names := make([]string, 0, len(cmd.Subcommands))
+			help := make([]string, 0, len(cmd.Subcommands))
+			for _, sub := range cmd.Subcommands {
+				choices = append(choices, commandItem(sub.Name, sub.Description))
+				names = append(names, sub.Name)
+				detail := sub.Name
+				if sub.Description != "" {
+					detail += " — " + sub.Description
+				}
+				help = append(help, detail)
+			}
+			spec.Usage = name + " [" + strings.Join(names, "|") + "] [arguments]"
+			spec.Args = []commandArgHint{
+				{Name: "subcommand", Description: strings.Join(help, "; "), Values: func(_ *session, _ []string) []completionItem { return choices }},
+				{Name: "arguments", Description: "arguments to the selected subcommand"},
+			}
+		}
+		specs = append(specs, spec)
 	}
 	for _, pr := range s.prompts {
 		name := "/" + pr.Name
@@ -734,7 +803,11 @@ func isBuiltinCommand(name string) bool {
 
 func hasHelpFlag(args []string) bool {
 	for _, a := range args {
-		if a == "-h" || a == "--help" {
+		if a == "--" {
+			return false
+		}
+		name, _, hasValue, ok := splitOption(a)
+		if ok && !hasValue && (name == "h" || name == "help") {
 			return true
 		}
 	}

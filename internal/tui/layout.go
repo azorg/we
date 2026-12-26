@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -24,7 +23,7 @@ type completionItem struct {
 }
 
 func (s *session) computeCompletions() []completionItem {
-	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil {
+	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || s.initPrompt != nil {
 		return nil
 	}
 	pos := s.cursor
@@ -49,7 +48,7 @@ func (s *session) computeCompletions() []completionItem {
 			rest := line[afterStart:]
 			endsSpace := strings.HasSuffix(rest, " ") || strings.HasSuffix(rest, "\t")
 			if len(fields) == 1 && !endsSpace {
-				return rankCommandCompletions(s, cmdToken)
+				return prefixCommandCompletions(s, cmdToken)
 			}
 			if _, ok := s.lookupCommand(cmdToken); ok {
 				parts := strings.Fields(rest)
@@ -65,78 +64,49 @@ func (s *session) computeCompletions() []completionItem {
 			}
 		}
 	}
-	if prefix, quoted, ok := atCompletionContext(before); ok {
+	if _, prefix, quoted, ok := atCompletionContext(before); ok {
 		return s.atCompletions(prefix, quoted, s.atForceSync)
 	}
 	s.atCancelPending()
-	if token == "" {
-		return nil
+	if strings.HasPrefix(token, "/") {
+		return prefixCommandCompletions(s, token)
 	}
-	var items []completionItem
-	if strings.HasPrefix(token, "/") && !strings.ContainsAny(token, " \t\n") {
-		return rankCommandCompletions(s, token)
-	}
-	return items
+	return nil
 }
 
-func rankCommandCompletions(s *session, query string) []completionItem {
-	type ranked struct {
-		item completionItem
-		rank int
-	}
-	var matches []ranked
+func prefixCommandCompletions(s *session, query string) []completionItem {
+	lowQuery := strings.ToLower(query)
+	var items []completionItem
 	for _, spec := range s.commandRegistry() {
-		rank, ok := fuzzyMatchRank(spec.Name, query)
-		if !ok {
+		if !strings.HasPrefix(strings.ToLower(spec.Name), lowQuery) {
 			continue
 		}
-		matches = append(matches, ranked{item: completionItem{
+		items = append(items, completionItem{
 			Value: spec.Name,
 			Label: strings.TrimPrefix(spec.Name, "/"),
 			Desc:  spec.Short,
-		}, rank: rank})
-	}
-	sort.SliceStable(matches, func(i, j int) bool {
-		return matches[i].rank < matches[j].rank
-	})
-	items := make([]completionItem, 0, len(matches))
-	for _, m := range matches {
-		items = append(items, m.item)
+		})
 	}
 	return items
 }
 
-// atCompletionContext detects an active @path token at the cursor. It returns
-// the path prefix typed so far and whether the token is inside @"...".
-func atCompletionContext(before string) (prefix string, quoted bool, ok bool) {
+// atCompletionContext returns the byte offset of an active @ token at the
+// cursor, the path prefix typed so far and whether it is inside @"...".
+func atCompletionContext(before string) (start int, prefix string, quoted bool, ok bool) {
 	lineStart := strings.LastIndex(before, "\n") + 1
 	line := before[lineStart:]
-	if q := strings.LastIndex(line, `@"`); q >= 0 {
+	if q := strings.LastIndex(line, `@"`); q >= 0 && tokenStartBefore(line[:q+1]) == q {
 		after := line[q+2:]
 		if !strings.Contains(after, `"`) {
-			return after, true, true
+			return lineStart + q, after, true, true
 		}
 	}
-	end := len(line)
-	start := end
-	for start > 0 {
-		r, size := utf8.DecodeLastRuneInString(line[:start])
-		if unicode.IsSpace(r) || strings.ContainsRune("([{<`", r) {
-			break
-		}
-		start -= size
-	}
+	start = tokenStartBefore(line)
 	token := line[start:]
-	if !strings.HasPrefix(token, "@") {
-		return "", false, false
+	if !strings.HasPrefix(token, "@") || strings.HasPrefix(token, `@"`) {
+		return 0, "", false, false
 	}
-	if strings.HasPrefix(token, `@"`) {
-		if strings.Contains(token[2:], `"`) {
-			return "", false, false
-		}
-		return token[2:], true, true
-	}
-	return token[1:], false, true
+	return lineStart + start, token[1:], false, true
 }
 
 // fuzzyMatchRank reports whether query matches name fuzzily: exact prefix
@@ -191,8 +161,11 @@ func (s *session) completionContext() (start int, prefix, base, suffix string) {
 	}
 	beforeRunes := s.editBuffer[:cursor]
 	beforeStr := string(beforeRunes)
-	startByte := tokenStartBefore(beforeStr)
-	start = len([]rune(beforeStr[:startByte]))
+	startByte, _, _, isAt := atCompletionContext(beforeStr)
+	if !isAt {
+		startByte = tokenStartBefore(beforeStr)
+	}
+	start = utf8.RuneCountInString(beforeStr[:startByte])
 	prefix = string(beforeRunes[start:])
 	base = string(s.editBuffer[:start])
 	suffix = string(s.editBuffer[cursor:])
@@ -272,7 +245,10 @@ func (s *session) cycleCompletion(forward bool) bool {
 		values[i] = it.Value
 	}
 	cyclePrefix := prefix
-	if prefix != "" {
+	if strings.HasPrefix(prefix, "@") {
+		// The file search has already filtered and ranked these paths.
+		cyclePrefix = ""
+	} else if prefix != "" {
 		anyPrefix := false
 		low := strings.ToLower(prefix)
 		for _, it := range items {
@@ -583,6 +559,30 @@ func (s *session) completionDisplayLines(items []completionItem, cols int) []str
 	}
 	out = append(out, fmt.Sprintf("(%d/%d)", idx+1, len(items)))
 	return out
+}
+
+// editorWidgetLines the two independent widget slots above the input.
+func editorWidgetLines(snap uiSnapshot, limit int) []string {
+	var lines []string
+	for _, text := range []string{snap.widgetAbove, snap.widgetBelow} {
+		room := limit - len(lines)
+		if room <= 0 {
+			break
+		}
+		if text != "" {
+			parts := strings.SplitN(text, "\n", room+1)
+			lines = append(lines, parts[:min(room, len(parts))]...)
+		}
+	}
+	return lines
+}
+
+func (s *session) paintCompletionLine(line string) string {
+	color := s.theme.Muted
+	if strings.HasPrefix(line, "→") {
+		color = s.theme.Prompt
+	}
+	return Paint(line, color, s.colors)
 }
 
 // roundDiv divides a by b rounding to nearest (half up), matching JS

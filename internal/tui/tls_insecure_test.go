@@ -87,3 +87,5 @@ func TestTUIWizardTLSInsecurePromptsDefaultsAndSave(t *testing.T) {
 		t.Errorf("wizardEcho tls-insecure = %q", echo)
 	}
 }
+
+// EOF: "tls_insecure_test.go"

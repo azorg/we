@@ -238,7 +238,7 @@ func (s *session) writeTerminalTeardown(out *os.File, regular bool) {
 	writeTerminalQuiet(out, s.keyProtocolDisable())
 	writeTerminalQuiet(out, "\x1b[?2004l")
 	if s.mouse && !regular {
-		writeTerminalQuiet(out, "\x1b[?1006l\x1b[?1000l")
+		writeTerminalQuiet(out, "\x1b[?1006l\x1b[?1002l")
 	}
 	writeTerminalQuiet(out, "\x1b[?25h")
 	if !regular {
@@ -277,7 +277,7 @@ func (s *session) suspendTerminal() {
 			return
 		}
 		if s.mouse {
-			if err := s.writeRawOut("\x1b[?1006l\x1b[?1000l"); err != nil {
+			if err := s.writeRawOut("\x1b[?1006l\x1b[?1002l"); err != nil {
 				return
 			}
 		}
@@ -299,7 +299,7 @@ func (s *session) suspendTerminal() {
 			return
 		}
 		if s.mouse {
-			if err := s.writeRawOut("\x1b[?1000h\x1b[?1006h"); err != nil {
+			if err := s.writeRawOut("\x1b[?1002h\x1b[?1006h"); err != nil {
 				return
 			}
 		}

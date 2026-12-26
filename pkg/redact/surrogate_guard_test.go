@@ -71,3 +71,5 @@ func Test_FormatSurrogateFindings(t *testing.T) {
 		t.Errorf("long value not bounded: %d %q", len(got), got)
 	}
 }
+
+// EOF: "surrogate_guard_test.go"

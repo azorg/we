@@ -63,7 +63,7 @@ func Test_SurrogateGuardAutoRejectsInventedEmailAndCancelsTool(t *testing.T) {
 		t.Fatalf("requests = %d, want 2", len(capture.reqs))
 	}
 	second, _ := json.Marshal(capture.reqs[1].Messages)
-	if !strings.Contains(string(second), "invented redaction surrogate") || !strings.Contains(string(second), "tool not executed") {
+	if !strings.Contains(string(second), "invented redaction surrogate") || !strings.Contains(string(second), "tool not executed") || !strings.Contains(string(second), "do not retry with modified values") {
 		t.Fatalf("second request lacks auto rejection: %s", second)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "blocked.txt")); !os.IsNotExist(err) {

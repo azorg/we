@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
@@ -33,6 +35,7 @@ type extLuaTool struct {
 type extCommand struct {
 	Name        string
 	Description string
+	Subcommands []ext.CommandSubcommand
 	Run         func(args []string) (string, error)
 }
 
@@ -81,7 +84,34 @@ func parseExtCommands(items []any) []extCommand {
 			continue
 		}
 		desc, _ := m["description"].(string)
-		out = append(out, extCommand{Name: name, Description: desc})
+		out = append(out, extCommand{Name: name, Description: desc, Subcommands: parseExtSubcommands(m["subcommands"])})
+	}
+	return out
+}
+
+var extSubcommandName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
+
+func parseExtSubcommands(raw any) []ext.CommandSubcommand {
+	items, _ := raw.([]any)
+	var out []ext.CommandSubcommand
+	seen := map[string]bool{}
+	for _, item := range items[:min(len(items), 32)] {
+		entry, _ := item.(map[string]any)
+		name, _ := entry["name"].(string)
+		if len(name) > 64 || !extSubcommandName.MatchString(name) {
+			continue
+		}
+		key := strings.ToLower(name)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		desc, _ := entry["description"].(string)
+		if len(desc) > 160*utf8.UTFMax || !utf8.ValidString(desc) || utf8.RuneCountInString(desc) > 160 ||
+			strings.ContainsFunc(desc, func(r rune) bool { return !unicode.IsPrint(r) }) {
+			desc = ""
+		}
+		out = append(out, ext.CommandSubcommand{Name: name, Description: strings.TrimSpace(desc)})
 	}
 	return out
 }
@@ -110,6 +140,59 @@ func parseExtHookNames(items []any) map[string]bool {
 		}
 	}
 	return out
+}
+
+const maxExtRecoveryHookBytes = 2 << 10
+
+func readExtRecoveryHook(path string, m ext.Manifest) ([]byte, error) {
+	raw, ok := m.Provides[ext.LuaRecoveryManifestKey]
+	if !ok {
+		return nil, errors.New("missing recovery-proposal hook file")
+	}
+	name, ok := raw.(string)
+	if !ok {
+		return nil, errors.New("recovery-proposal hook file must be a string")
+	}
+	name = strings.TrimSpace(name)
+	if name == "" || strings.ContainsRune(name, 0) {
+		return nil, errors.New("invalid recovery-proposal hook file")
+	}
+	if filepath.IsAbs(name) || filepath.VolumeName(name) != "" {
+		return nil, errors.New("recovery-proposal hook file must be local")
+	}
+	rel := filepath.FromSlash(name)
+	if !filepath.IsLocal(rel) {
+		return nil, errors.New("recovery-proposal hook file must be local")
+	}
+	target := filepath.Join(path, rel)
+	if rel, err := filepath.Rel(path, target); err != nil || !filepath.IsLocal(rel) {
+		return nil, errors.New("recovery-proposal hook file must be local")
+	}
+	resolved, err := filepath.EvalSymlinks(target)
+	if err != nil || resolved != filepath.Clean(target) {
+		return nil, errors.New("recovery-proposal hook file must not be a symlink")
+	}
+	info, err := os.Lstat(target)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, errors.New("recovery-proposal hook file must be regular")
+	}
+	if info.Size() > maxExtRecoveryHookBytes {
+		return nil, errors.New("recovery-proposal hook file exceeds 2 KiB")
+	}
+	// #nosec G304 -- recovery-proposal hook path was cleaned, symlink-checked, stat-ed as a regular file and size-limited above
+	file, err := os.Open(target)
+	if err != nil {
+		return nil, errors.New("cannot read recovery-proposal hook file")
+	}
+	defer func() { _ = file.Close() }()
+	data, err := io.ReadAll(io.LimitReader(file, maxExtRecoveryHookBytes+1))
+	if err != nil {
+		return nil, errors.New("cannot read recovery-proposal hook file")
+	}
+	if len(data) > maxExtRecoveryHookBytes {
+		return nil, errors.New("recovery-proposal hook file exceeds 2 KiB")
+	}
+	return data, nil
 }
 
 func parseExtTools(items []any) []extLuaTool {
@@ -450,7 +533,14 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 	var runtimes []extToolRuntime
 	var logSinks []*extLogSink
 	var targetOrder []*extRuntimeTarget
+	var recoveryParticipants []string
 	cleanup := func() {
+		if host.recovery != nil {
+			for _, name := range recoveryParticipants {
+				host.recovery.Remove(name)
+			}
+		}
+		host.stopSessionTimers()
 		for _, rt := range runtimes {
 			ctx, cancel := context.WithTimeout(context.Background(), DefaultLuaTimeout)
 			_ = rt.Shutdown(ctx)
@@ -513,8 +603,12 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 			warnings = append(warnings, fmt.Sprintf("extension %q manifest: %v", it.Name, err))
 			continue
 		}
+		declaresTimers := m.Permissions[sessionTimerCapability] == true
+		declaresRecovery := m.Permissions[ext.LuaRecoveryPermission] == true
+		declaresRecoveryHook := parseExtHookNames(ext.ManifestProvides(m, "hooks"))[ext.LuaRecoveryHook]
 		m.Permissions = config.ApplyDefaultPermissions(m.Permissions, cfgRes.DefaultPermissions)
 		runtimeName := strings.ToLower(strings.TrimSpace(m.Runtime))
+		recoveryRegistered := false
 		var rt extToolRuntime
 		switch runtimeName {
 		case "lua":
@@ -543,13 +637,60 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 					logSinks = append(logSinks, sink)
 				}
 			}
-			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps, SettingsDir: settingsDir})
+			luaOpts := ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps, SettingsDir: settingsDir}
+			if declaresTimers && counts[m.Name] == 1 && userErr == nil {
+				if grant := host.timerGrant(userCfg.EffectiveAgentDir(), it.Path, m); grant != nil {
+					luaOpts.TimerHost, luaOpts.TimerGrant = host.timers, grant
+					luaOpts.TimerFrontendOwned = true
+				}
+			}
+			var recoveryGrantID string
+			var recoveryGrant func(string) string
+			var recoveryProgram *ext.LuaRecoveryProgram
+			recoveryAdmitted := declaresRecovery && declaresRecoveryHook && host.recovery != nil && counts[m.Name] == 1 && userErr == nil
+			if recoveryAdmitted {
+				recoveryGrantID, recoveryGrant = host.recoveryGrant(userCfg.EffectiveAgentDir(), it.Path, m)
+				if recoveryGrant == nil || recoveryGrantID == "" {
+					recoveryAdmitted = false
+				}
+			}
+			if recoveryAdmitted {
+				source, readErr := readExtRecoveryHook(it.Path, m)
+				if readErr != nil {
+					host.recovery.FailClosed()
+					warnings = append(warnings, fmt.Sprintf("extension %q recovery hook: %v", m.Name, readErr))
+					recoveryAdmitted = false
+				} else if program, compileErr := ext.CompileLuaRecoveryProgram(source); compileErr != nil {
+					host.recovery.FailClosed()
+					warnings = append(warnings, fmt.Sprintf("extension %q recovery hook: %v", m.Name, compileErr))
+					recoveryAdmitted = false
+				} else {
+					recoveryProgram = program
+				}
+			}
+			lr, err := ext.StartLua(it.Path, m, luaOpts)
 			if err != nil && (filter || appender) {
 				return filterFailure()
 			}
 			if err != nil {
 				warnings = append(warnings, fmt.Sprintf("extension %q start: %v", it.Name, err))
+				if recoveryAdmitted {
+					host.recovery.FailClosed()
+					warnings = append(warnings, fmt.Sprintf("extension %q recovery hook: failed closed after start error", m.Name))
+				}
 				continue
+			}
+			if luaOpts.TimerHost != nil {
+				host.timers.SetGrant(m.Name, true)
+			}
+			if recoveryAdmitted {
+				if registerErr := host.recovery.Register(m.Name, recoveryProgram, recoveryGrantID, recoveryGrant); registerErr != nil {
+					host.recovery.FailClosed()
+					warnings = append(warnings, fmt.Sprintf("extension %q recovery hook: %v", m.Name, registerErr))
+				} else {
+					recoveryRegistered = true
+					recoveryParticipants = append(recoveryParticipants, m.Name)
+				}
 			}
 			rt = lr
 			if appender {
@@ -589,6 +730,15 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		}
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("extension %q register: %v", it.Name, err))
+			if declaresTimers && host.timers != nil {
+				host.timers.SetGrant(m.Name, false)
+			}
+			if recoveryRegistered && host.recovery != nil {
+				host.recovery.Remove(m.Name)
+				host.recovery.FailClosed()
+				warnings = append(warnings, fmt.Sprintf("extension %q recovery hook: failed closed after register error", m.Name))
+				recoveryRegistered = false
+			}
 			continue
 		}
 		if hooks := parseExtHookNames(regResp.Hooks); len(hooks) > 0 {
@@ -608,7 +758,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 			}
 			cmdRuntime := rt
 			cmdName := cmd.Name
-			commands = append(commands, extCommand{Name: cmdName, Description: cmd.Description, Run: func(args []string) (string, error) {
+			commands = append(commands, extCommand{Name: cmdName, Description: cmd.Description, Subcommands: cmd.Subcommands, Run: func(args []string) (string, error) {
 				ctx, cancel := context.WithTimeout(context.Background(), timeout)
 				defer cancel()
 				raw, err := cmdRuntime.Invoke(ctx, "command:"+cmdName, map[string]any{"args": args})
@@ -752,7 +902,7 @@ func extractExtensionFlags(fs *flag.FlagSet, args []string, interspersed bool) (
 		if idx := strings.Index(body, "="); idx >= 0 {
 			name, rawVal, hasEq = body[:idx], body[idx+1:], true
 		}
-		isLong := strings.HasPrefix(a, "--")
+		isLong := strings.HasPrefix(a, "--") || (strings.HasPrefix(a, "-") && len(name) > 1)
 		f := fs.Lookup(name)
 		if f != nil {
 			remaining = append(remaining, a)
@@ -931,24 +1081,7 @@ func printExtensionManifestHelp(w io.Writer, args []string) {
 	trusted := projectTrusted(ws)
 	var paths []string
 	noDiscovery := false
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		switch {
-		case a == "--extension" || a == "-e":
-			if i+1 < len(args) {
-				i++
-				paths = append(paths, args[i])
-			}
-		case strings.HasPrefix(a, "--extension="):
-			paths = append(paths, strings.TrimPrefix(a, "--extension="))
-		case a == "--no-extensions" || a == "-ne":
-			noDiscovery = true
-		case a == "--approve" || a == "-a":
-			trusted = true
-		case a == "--no-approve" || a == "-na":
-			trusted = false
-		}
-	}
+
 	infos, _, err := extensionDiscoveryInfos(ws, trusted, paths, noDiscovery)
 	if err != nil {
 		return

@@ -328,6 +328,7 @@ func expectedRows() ([]expectation, error) {
 		walk(branch)
 	}
 	perFile := map[string]int{}
+	projectConfigLeaves := 0
 	perBranch := map[string]int{}
 	var out []expectation
 	leafKeys := map[key]bool{}
@@ -342,6 +343,9 @@ func expectedRows() ([]expectation, error) {
 			return nil, fmt.Errorf("schema leaf %q has no state file", node.Path)
 		}
 		perFile[file]++
+		if file == config.ConfigFileName && !strings.HasPrefix(rel, "provider-auto-resume.") {
+			projectConfigLeaves++
+		}
 		perBranch[branch]++
 		exp := expectation{row: row{
 			File: file, Path: rel, Type: string(node.ValueKind),
@@ -393,7 +397,7 @@ func expectedRows() ([]expectation, error) {
 		expectation{
 			row: row{
 				File: "config.yaml (project .we/config.yaml)",
-				Path: fmt.Sprintf("<все %d листьев config.yaml>", perFile[config.ConfigFileName]),
+				Path: fmt.Sprintf("<%d листьев config.yaml, кроме provider-auto-resume.*>", projectConfigLeaves),
 				Type: "-", CLI: "CLI --path OK", TUI: "FULL (--path)", Completion: "OK (--path)", Status: "PASS",
 			},
 			noteRequired: true,

@@ -23,9 +23,11 @@ const redactionSystemContract = "\n# Redaction\n" +
 	"with a valid checksum) or, in the emergency fallback style, by placeholder tokens such as " +
 	"__WE_<nonce>_<KIND>_<n>__. Use substituted values as they are: pass them verbatim in tool arguments " +
 	"where the original value is needed; the runtime restores the original before executing tools and " +
-	"before showing the final answer. Do not try to discover, reveal, guess or invent substituted values " +
-	"or placeholder tokens. If a placeholder token is rejected as unresolved, tell the user and ask them " +
-	"to repeat the value.\n"
+	"before showing the final answer. Literal values you already know are allowed. Do not try to discover, " +
+	"reveal, guess, alter, or invent substituted values or placeholder tokens; never change digits, hex, " +
+	"or suffixes of a synthetic value. If a call is rejected because a value is unresolved or invented, " +
+	"do not retry with another guessed variant: use the literal value given in the user message or tool " +
+	"output, or ask the user to repeat it.\n"
 
 // ErrRedactionCancelled is returned when the user cancels an outbound request
 // at the redaction prompt. The provider is not called.

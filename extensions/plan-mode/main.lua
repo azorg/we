@@ -41,8 +41,7 @@ local WIDGET_STEPS = 4
 ---@type integer
 local WIDGET_LINE_CHARS = 80
 
----Widget position passed to we.ui.setWidget (above the editor, so the todo
----widget below the editor remains intact).
+---First widget slot, independent from the todo widget in the second slot.
 ---@type string
 local WIDGET_POSITION = "above"
 
@@ -454,7 +453,7 @@ local function plan_write(args)
     error("plan_write: arguments must be a table")
   end
   if current_mode == MODE_OFF then
-    error("plan_write: plan mode is not active; use /plan on first")
+    error("plan_write: plan mode is not active; ask the user to run /plan first (do not retry)")
   end
   current_steps = validate_steps(args.steps)
   save_session_state()
@@ -657,8 +656,9 @@ function register()
     tools = {{
       name = "plan_write",
       description = "Record the complete ordered plan for this session. "
-        .. "Allowed in plan and execute modes; each step has text and an optional done boolean. "
-        .. "Returns the numbered plan steps.",
+        .. "Requires active plan mode or execute mode; if plan mode is not active, "
+        .. "ask the user to run /plan and do not retry. Each step has text and an "
+        .. "optional done boolean. Returns the numbered plan steps.",
       schema = {
         type = "object",
         properties = {
@@ -680,7 +680,19 @@ function register()
     }},
     commands = {{
       name = "plan",
-      description = "Plan mode: /plan [on|off|execute|clear|status|done N|undone N]",
+      description = "Manage the session plan",
+      subcommands = {
+        {name = "on", description = "Enable plan mode"},
+        {name = "off", description = "Disable plan mode"},
+        {name = "toggle", description = "Toggle plan mode"},
+        {name = "execute", description = "Execute the current plan"},
+        {name = "clear", description = "Clear the current plan"},
+        {name = "status", description = "Show plan status"},
+        {name = "show", description = "Alias for status"},
+        {name = "list", description = "Alias for status"},
+        {name = "done", description = "Complete a step: done N"},
+        {name = "undone", description = "Reopen a step: undone N"},
+      },
     }},
     hooks = {"session_start", "session_info_changed", "session_shutdown", "message_end"},
   }

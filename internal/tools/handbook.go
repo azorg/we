@@ -111,12 +111,12 @@ func handleHandbook(_ context.Context, _ string, raw json.RawMessage, _ Policy) 
 		}
 		content, ok := handbook.Show(lang, topic)
 		if !ok {
-			return Result{Output: fmt.Sprintf("handbook: unknown topic %q; use list or search first", topic), IsError: true}, nil
+			return Result{Output: fmt.Sprintf("handbook: unknown topic %q; use list or search first%s", topic, handbookSuggestions(lang, topic)), IsError: true}, nil
 		}
 		if filter := strings.TrimSpace(in.Query); filter != "" {
 			section := handbook.Section(content, filter)
 			if section == "" {
-				return Result{Output: fmt.Sprintf("handbook: section %q not found in %s; try list or search", filter, topic), IsError: true}, nil
+				return Result{Output: fmt.Sprintf("handbook: section %q not found in %s; try list or search%s", filter, topic, handbookSuggestions(lang, filter)), IsError: true}, nil
 			}
 			content = section
 		}
@@ -131,6 +131,25 @@ func handleHandbook(_ context.Context, _ string, raw json.RawMessage, _ Policy) 
 	default:
 		return Result{Output: fmt.Sprintf("handbook: unknown action %q (use list, search or read)", in.Action), IsError: true}, nil
 	}
+}
+
+// handbookSuggestions returns compact topic suggestions for a failed read so
+// the model can correct a guessed topic/section instead of retrying variants.
+func handbookSuggestions(lang, query string) string {
+	hits := handbook.Search(lang, query, 3)
+	if len(hits) == 0 {
+		return ""
+	}
+	ids := make([]string, 0, len(hits))
+	for _, hit := range hits {
+		if hit.ID != "" {
+			ids = append(ids, hit.ID)
+		}
+	}
+	if len(ids) == 0 {
+		return ""
+	}
+	return "; suggested topics: " + strings.Join(ids, ", ")
 }
 
 // EOF: "handbook.go"

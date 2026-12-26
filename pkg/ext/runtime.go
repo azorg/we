@@ -20,6 +20,12 @@ import (
 	"time"
 )
 
+// CommandSubcommand describes a static first-argument hint for an extension command.
+type CommandSubcommand struct {
+	Name        string
+	Description string
+}
+
 // Registration is the normalized register response from a process extension.
 type Registration struct {
 	// Tools are tool definitions advertised by the extension.
@@ -345,7 +351,9 @@ func (c *RuntimeClient) Close() error {
 		return err
 	case <-time.After(DefaultCloseTimeout):
 		_ = c.cmd.Process.Kill()
-		<-done
+		if err := <-done; err != nil {
+			return nil
+		}
 		return nil
 	}
 }

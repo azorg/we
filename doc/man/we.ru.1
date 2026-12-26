@@ -132,12 +132,23 @@ git в \fI${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json\fR и сам
 \fB\-\-format md|txt\fR, \fB\-\-json\fR, \fB\-\-limit N\fR. Работает офлайн,
 без файлов конфигурации и сети.
 .TP
+.B init \fR[dir] [--yes] [--claude]
+Создать проектные инструкции \fIAGENTS.md\fR (и \fICLAUDE.md\fR с
+\fB--claude\fR) в текущем или указанном каталоге по шаблону. Существующие
+файлы не перезаписываются (\fBwe: init: AGENTS.md already exists\fR, код 1).
+На TTY без \fB--yes\fR команда спрашивает y/N; для неинтерактивного
+использования нужен \fB--yes\fR. Файлы пишет хост напрямую, поэтому запрет
+записи агентом в \fIAGENTS.md\fR/\fICLAUDE.md\fR не меняется.
+.TP
 .B version
 Вывод версии, git-хеша и времени сборки.
 .TP
 .B help \fR[команда [подкоманда...]]
 Полная справка на английском языке.
 .SH ОПЦИИ
+.TP
+.B \-priv\-guard\-off
+Отключить защиту shell от повышения привилегий до конца процесса. Подтверждения и ограничения ОС сохраняются.
 .TP
 .BI \-h ", " \-\-h
 Краткий список опций для we или команды.
@@ -334,13 +345,22 @@ Models/settings: \fB/ext\fR, \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR
 .PP
 Privacy: \fB/preview-request\fR.
 .PP
+Защита: /priv-guard показывает состояние; /priv-guard-off и /priv-guard-on меняют его до конца процесса.
+.PP
 Web: \fB/web\fR (\fBon\fR включает встроенные web_search/web_fetch в текущей сессии, \fBoff\fR выключает их; по умолчанию при старте выключено).
 .PP
 Sessions: \fB/new\fR, \fB/session\fR, \fB/name\fR, \fB/resume\fR, \fB/fork\fR, \fB/clone\fR, \fB/export\fR, \fB/import\fR.
 .PP
-Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/copy\fR, \fB/changelog\fR.
+Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/copy\fR, \fB/clr\fR, \fB/changelog\fR.
+\fB/clr\fR между ходами очищает экран, не меняя сессию и её контекст.
 .PP
-General: \fB/handbook\fR, \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/cd\fR, \fB/ls\fR, \fB/pwd\fR, \fB/quit\fR, \fB/exit\fR.
+General: \fB/handbook\fR, \fB/init\fR, \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/cd\fR, \fB/ls\fR, \fB/pwd\fR, \fB/quit\fR, \fB/exit\fR.
+.PP
+Проектные инструкции: \fB/init [AGENTS.md|CLAUDE.md] [--claude]\fR создаёт
+\fIAGENTS.md\fR (и при необходимости \fICLAUDE.md\fR) после подтверждения
+y/n, не перезаписывая существующие файлы; файлы пишет хост, контекст
+перечитывается и выводится обновлённый блок \fB[Context]\fR. Запрет
+защищённых путей для инструментов агента не меняется.
 .PP
 Встроенный справочник: \fB/handbook [тема | search <запрос> | manual [раздел] | ...]\fR
 открывает в области транскрипта модальный read-only пейджер с поиском и

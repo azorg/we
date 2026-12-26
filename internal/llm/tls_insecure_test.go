@@ -94,3 +94,5 @@ func TestInsecureTLSTransportPreservesTransportSettings(t *testing.T) {
 		t.Errorf("original transport disabled verification")
 	}
 }
+
+// EOF: "tls_insecure_test.go"

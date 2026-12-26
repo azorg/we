@@ -9,7 +9,6 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
@@ -126,7 +125,24 @@ func (s *session) handleScopedModels() string {
 	return strings.Join(lines, "\n")
 }
 
+func (s *session) clearExtensionSessionScope() {
+	if f := s.opts.ExtensionSessionScope; f != nil {
+		f("", s.opts.WorkDir, nil)
+	}
+}
+
+func (s *session) publishExtensionSessionScope() {
+	if f := s.opts.ExtensionSessionScope; f != nil {
+		id := ""
+		if s.store != nil && s.sess != nil {
+			id = s.effectiveSessionID()
+		}
+		f(id, s.opts.WorkDir, s.history)
+	}
+}
+
 func (s *session) handleNewSession() string {
+	s.clearExtensionSessionScope()
 	s.lastContext = 0
 	s.history = nil
 	s.syncPromptHistory()
@@ -144,6 +160,7 @@ func (s *session) handleNewSession() string {
 		id = s.effectiveSessionID()
 		name = s.sess.Header.Name
 	}
+	s.publishExtensionSessionScope()
 	s.emitExtension("session_info_changed", map[string]any{
 		"session_id": id, "name": name, "cwd": s.opts.WorkDir, "model": s.modelRef,
 	})
@@ -333,8 +350,10 @@ func (s *session) switchWorkDir(target string) (string, error) {
 	if _, err := config.LoadWorkspace("", canonical, trusted); err != nil {
 		return "", err
 	}
+	s.clearExtensionSessionScope()
 	if s.opts.ChangeWorkDir != nil {
 		if err := s.opts.ChangeWorkDir(canonical, trusted); err != nil {
+			s.publishExtensionSessionScope()
 			return "", err
 		}
 	}
@@ -352,9 +371,11 @@ func (s *session) switchWorkDir(target string) (string, error) {
 			_ = s.opts.ChangeWorkDir(oldDir, s.projectTrustedAt(oldDir))
 		}
 		_ = s.reloadConfig()
+		s.publishExtensionSessionScope()
 		return "", errors.New(strings.TrimPrefix(msg, "error: "))
 	}
 	s.logicalWorkDir = target
+	s.publishExtensionSessionScope()
 	if s.store != nil && s.sess != nil {
 		s.saveCurrentSession(context.Background())
 	} else {
@@ -376,12 +397,43 @@ func (s *session) syncHostWorkDir(trusted bool) {
 	if s.opts.ChangeWorkDir == nil {
 		return
 	}
+	s.clearExtensionSessionScope()
 	if err := s.opts.ChangeWorkDir(s.opts.WorkDir, trusted); err != nil {
 		s.sayService("warning: workdir: " + err.Error())
+		return
 	}
+	s.publishExtensionSessionScope()
+}
+
+// takeHTMLFlag extracts the --html switch (also spelled -html) from session
+// transfer arguments and returns the remaining positional arguments.
+func takeHTMLFlag(args []string) ([]string, bool) {
+	rest := make([]string, 0, len(args))
+	asHTML := false
+	end := false
+	for _, arg := range args {
+		if end {
+			rest = append(rest, arg)
+			continue
+		}
+		if arg == "--" {
+			end = true
+			continue
+		}
+		if name, _, hasValue, ok := splitOption(arg); ok && name == "html" && !hasValue {
+			asHTML = true
+			continue
+		}
+		rest = append(rest, arg)
+	}
+	return rest, asHTML
 }
 
 func (s *session) handleExport(args []string) string {
+	args, asHTML := takeHTMLFlag(args)
+	if len(args) > 1 {
+		return "usage: /export [--html] [path]"
+	}
 	if s.store == nil {
 		return "error: session store not configured"
 	}
@@ -404,13 +456,16 @@ func (s *session) handleExport(args []string) string {
 			path = filepath.Join(s.opts.WorkDir, path)
 		}
 		// #nosec G304 -- config/state path under the fixed agent config directory with O_NOFOLLOW
-		w, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, configFilePerm)
+		w, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_EXCL|O_NOFOLLOW, configFilePerm)
 		if err != nil {
+			if errors.Is(err, os.ErrExist) {
+				return "error: refusing to overwrite existing file: " + path
+			}
 			return "error: " + err.Error()
 		}
 		defer func() { _ = w.Close() }()
 		lower := strings.ToLower(path)
-		if strings.HasSuffix(lower, ".html") || strings.HasSuffix(lower, ".htm") {
+		if asHTML || strings.HasSuffix(lower, ".html") || strings.HasSuffix(lower, ".htm") {
 			if err := sessionpkg.ExportHTML(cur, w); err != nil {
 				return "error: " + err.Error()
 			}
@@ -421,14 +476,25 @@ func (s *session) handleExport(args []string) string {
 		}
 		return "session exported: " + path
 	}
-	// Without a path export to a default file in the workspace.
-	path := filepath.Join(s.opts.WorkDir, "we-session-"+cur.Header.ID+".jsonl")
+	// Without a path export to <id>.jsonl or <id>.html in the workspace,
+	// matching the session file name stored in the session directory.
+	ext := ".jsonl"
+	if asHTML {
+		ext = ".html"
+	}
+	path := filepath.Join(s.opts.WorkDir, cur.Header.ID+ext)
 	// #nosec G304 -- config/state path under the fixed agent config directory with O_NOFOLLOW
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, configFilePerm)
 	if err != nil {
 		return "error: " + err.Error()
 	}
 	defer func() { _ = f.Close() }()
+	if asHTML {
+		if err := sessionpkg.ExportHTML(cur, f); err != nil {
+			return "error: " + err.Error()
+		}
+		return "session exported (html): " + path
+	}
 	if err := s.store.Export(context.Background(), cur.Header.ID, f); err != nil {
 		return "error: " + err.Error()
 	}
@@ -436,8 +502,9 @@ func (s *session) handleExport(args []string) string {
 }
 
 func (s *session) handleImport(args []string) string {
-	if len(args) == 0 {
-		return "usage: /import <path>"
+	args, asHTML := takeHTMLFlag(args)
+	if len(args) == 0 || len(args) > 1 {
+		return "usage: /import [--html] <path>"
 	}
 	if s.store == nil {
 		return "error: session store not configured"
@@ -446,18 +513,25 @@ func (s *session) handleImport(args []string) string {
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(s.opts.WorkDir, path)
 	}
+	format := ""
+	if asHTML {
+		format = sessionpkg.ImportFormatHTML
+	}
 	s.emitExtension("session_before_switch", map[string]any{"import": path, "workdir": s.opts.WorkDir})
-	sess, err := s.store.Import(context.Background(), path, false)
+	sess, err := s.store.ImportFormat(context.Background(), path, format, false)
 	if err != nil {
 		return "error: " + err.Error()
 	}
+	s.clearExtensionSessionScope()
 	s.sess = sess
+	s.pendingSessionID = ""
 	s.lastContext = 0
 	s.history = sess.Messages
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
 	s.modelRef = sess.Header.Model
 	s.setWebTools(sess.WebToolsEnabled())
+	s.publishExtensionSessionScope()
 	s.emitExtension("session_info_changed", map[string]any{
 		"session_id": sess.Header.ID, "name": sess.Header.Name,
 		"cwd": s.opts.WorkDir, "model": s.modelRef,
@@ -521,12 +595,15 @@ func (s *session) forkSessionPrefix(kind string, keep int) string {
 			}
 		}
 	}
+	s.clearExtensionSessionScope()
 	s.sess = fork
+	s.pendingSessionID = ""
 	s.lastContext = 0
 	s.history = fork.Messages
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
 	s.setWebTools(fork.WebToolsEnabled())
+	s.publishExtensionSessionScope()
 	s.emitExtension("session_tree", map[string]any{
 		"session_id": fork.Header.ID, "parent_id": cur.Header.ID, "kind": kind, "keep": keep,
 	})
@@ -568,19 +645,34 @@ func (s *session) handleResume(args []string) string {
 			return "usage: /resume delete <id> --yes"
 		}
 		id := args[1]
-		confirmed := len(args) >= 3 && (args[2] == "--yes" || args[2] == "-y")
+		confirmed := false
+		for _, arg := range args[2:] {
+			if name, _, hasValue, ok := splitOption(arg); ok && !hasValue && (name == "yes" || name == "y") {
+				confirmed = true
+				break
+			}
+		}
 		if !confirmed {
 			return fmt.Sprintf("confirm: run `/resume delete %s --yes`", id)
 		}
+		current := s.sess != nil && s.sess.Header.ID == id
+		if current {
+			s.clearExtensionSessionScope()
+		}
 		if err := s.store.Delete(context.Background(), id); err != nil {
+			if current {
+				s.publishExtensionSessionScope()
+			}
 			return "error: " + err.Error()
 		}
-		if s.sess != nil && s.sess.Header.ID == id {
+		if current {
 			s.sess = nil
+			s.pendingSessionID = ""
 			s.lastContext = 0
 			s.history = nil
 			s.syncPromptHistory()
 			s.resetMainPromptPanel()
+			s.publishExtensionSessionScope()
 		}
 		return "deleted session: " + id
 	}
@@ -600,7 +692,9 @@ func (s *session) loadSessionRef(ref string) string {
 	if err != nil {
 		return "error: " + err.Error()
 	}
+	s.clearExtensionSessionScope()
 	s.sess = sess
+	s.pendingSessionID = ""
 	s.lastContext = 0
 	s.history = sess.Messages
 	s.syncPromptHistory()
@@ -613,6 +707,7 @@ func (s *session) loadSessionRef(ref string) string {
 		s.opts.WorkDir = sess.Header.Cwd
 		s.logicalWorkDir = ""
 	}
+	s.publishExtensionSessionScope()
 	s.emitExtension("session_info_changed", map[string]any{
 		"session_id": sess.Header.ID, "name": sess.Header.Name,
 		"cwd": s.opts.WorkDir, "model": s.modelRef,
@@ -771,92 +866,6 @@ func (s *session) handlePreviewRequest(args []string) string {
 		return "error: " + err.Error()
 	}
 	return out
-}
-
-func (s *session) handleCompact(args []string) (result string) {
-	s.emitExtension("session_before_compact", map[string]any{
-		"messages": len(s.history), "instructions": strings.Join(args, " "),
-	})
-	defer func() {
-		switch {
-		case strings.HasPrefix(result, "compacted:"):
-			s.emitExtension("session_compact", map[string]any{
-				"output": result, "messages": len(s.history),
-			})
-		case strings.HasPrefix(result, "compact:") || strings.HasPrefix(result, "error:"):
-			s.emitExtension("session_compact_failed", map[string]any{"error": result})
-		}
-	}()
-	if s.busy {
-		return "compact: wait for the current request to finish"
-	}
-	before := len(s.history)
-	if s.cfg.Compaction.KeepRecentTokens <= 0 && before <= compaction.DefaultKeepRecent {
-		return fmt.Sprintf("compact: nothing to compact (messages: %d, keep: %d)", before, compaction.DefaultKeepRecent)
-	}
-	opts := compaction.Options{
-		KeepRecent:       compaction.DefaultKeepRecent,
-		KeepRecentTokens: s.cfg.Compaction.KeepRecentTokens,
-		Instructions:     strings.Join(args, " "),
-	}
-	if opts.KeepRecentTokens > 0 {
-		opts.KeepRecent = 0
-	}
-	preview, instructions, appendErr := s.opts.RequestAppenders.Compact(context.Background(), s.history, opts, "manual", s.contextWindowLimit())
-	if appendErr != nil {
-		return "compact: " + appendErr.Error()
-	}
-	opts.Instructions = instructions
-	if preview.Removed == 0 {
-		return "compact: nothing to compact"
-	}
-	archive := ""
-	if s.store != nil {
-		cur := s.ensureSession()
-		cur.Header.Cwd = s.opts.WorkDir
-		cur.Header.Model = s.modelRef
-		cur.Messages = s.history
-		s.applyPendingSessionID()
-		if cur.Header.ID == "" {
-			cur.Header.ID = sessionpkg.NewID()
-		}
-		if err := s.store.Save(context.Background(), cur); err != nil {
-			return "compact: save session: " + err.Error()
-		}
-		path := filepath.Join(s.store.Dir, cur.Header.ID+".archive-"+fmt.Sprint(time.Now().Unix())+".jsonl")
-		// #nosec G304 -- config/state path under the fixed agent config directory with O_NOFOLLOW
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC|O_NOFOLLOW, configFilePerm)
-		if err != nil {
-			return "compact: archive: " + err.Error()
-		}
-		err = s.store.Export(context.Background(), cur.Header.ID, f)
-		_ = f.Close()
-		if err != nil {
-			return "compact: archive: " + err.Error()
-		}
-		archive = path
-	}
-	res := preview
-	if s.opts.Summarizer != nil {
-		prompt := compaction.SummaryPrompt(preview.RemovedMessages, opts.Instructions)
-		summary, err := s.opts.Summarizer(context.Background(), s.effectiveModelRef(), prompt)
-		if err != nil {
-			return "compact: summarize: " + err.Error()
-		}
-		if strings.TrimSpace(summary) == "" {
-			return "compact: summarize: empty summary"
-		}
-		opts.Summary = strings.TrimSpace(summary)
-		res = compaction.Compact(s.history, opts)
-	}
-	s.lastContext = 0
-	s.history = res.Messages
-	s.resetScrollFollow()
-	s.saveCurrentSession(context.Background())
-	if archive != "" {
-		return fmt.Sprintf("compacted: removed=%d kept=%d archived=%s", res.Removed, res.Kept, archive)
-	}
-	return fmt.Sprintf("compacted: removed=%d kept=%d (no session archive configured)", res.Removed, res.Kept)
 }
 
 type wizardStep = config.WizardStep

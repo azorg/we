@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/policy"
 	"github.com/azorg/we/internal/tools"
@@ -76,12 +77,27 @@ func newProviderClient(cfg config.Config, spec llm.ProviderSpec, model string) (
 	if rc, ok := client.(*llm.RetryClient); ok {
 		_, maxRetries, baseDelay := cfg.RetryClientPolicy()
 		rc.MaxRetries = maxRetries
+		serverDelay := cfg.Retry.MaxDelayMs
+		if cfg.Retry.Provider != nil && cfg.Retry.Provider.MaxRetryDelayMs > 0 {
+			serverDelay = cfg.Retry.Provider.MaxRetryDelayMs
+		}
+		if serverDelay > 0 && int64(serverDelay) <= int64(time.Duration(1<<63-1)/time.Millisecond) {
+			rc.MaxServerDelay = time.Duration(serverDelay) * time.Millisecond
+		}
 		if baseDelay > 0 {
 			rc.BaseDelay = baseDelay
 		}
 		rc.HeaderMaxTimeout = llmHeaderMaxTimeoutFromConfig(cfg)
 	}
 	return client, nil
+}
+
+func providerResumePolicy(cfg config.Config) core.ProviderResumePolicy {
+	if cfg.ProviderAutoResume.Disable || !cfg.Retry.Enabled {
+		return core.ProviderResumePolicy{}
+	}
+	delay, limit := cfg.ProviderAutoResume.Delays()
+	return core.ProviderResumePolicy{Delay: delay, MaxDelay: limit}
 }
 
 func extensionTimeoutFromConfig(cfg config.Config) time.Duration {

@@ -70,10 +70,11 @@ func (a *Agent) classifyOutcome(stats *runStats, err error) FinishReason {
 	if errors.Is(err, context.Canceled) || errors.Is(err, ErrRedactionCancelled) {
 		return FinishUserAborted
 	}
+	var providerTimeout *llm.TimeoutError
+	if errors.As(err, &providerTimeout) {
+		return FinishProviderError
+	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		if a.opts.SessionMaxDuration > 0 {
-			return FinishSessionLimit
-		}
 		return FinishError
 	}
 	lower := strings.ToLower(err.Error())
@@ -90,10 +91,6 @@ func (a *Agent) classifyOutcome(stats *runStats, err error) FinishReason {
 	}
 	var he *llm.HTTPError
 	if errors.As(err, &he) {
-		return FinishProviderError
-	}
-	var te *llm.TimeoutError
-	if errors.As(err, &te) {
 		return FinishProviderError
 	}
 	if strings.HasPrefix(lower, "llm:") || strings.Contains(lower, "provider") {

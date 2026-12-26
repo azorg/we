@@ -290,6 +290,7 @@ func (s *MenuSource) choiceList(values []string, current string) []menu.Choice {
 }
 
 var configScalarKeys = map[string]bool{
+	"provider-auto-resume.disable": true, "provider-auto-resume.delay": true, "provider-auto-resume.max-delay": true,
 	"ui.lang": true, "permission-mode": true, "theme": true,
 	"redaction.policy": true, "redaction.entities": true, "redaction.allowlist": true,
 	"redaction.tags": true, "redaction.style": true,
@@ -377,20 +378,30 @@ func (s *MenuSource) getConfig(key string) (string, error) {
 	return SetupConfigValue(cfg, key), nil
 }
 
-func (s *MenuSource) setConfig(key, value string) error {
+func (s *MenuSource) validateConfigEdit(key string) error {
 	if !configScalarKeys[key] {
 		return fmt.Errorf("config: unknown configuration option %q", key)
 	}
+	if strings.HasPrefix(key, providerResumeKey+".") && isProjectConfigEdit(s.workspace(), s.service().Path) {
+		return fmt.Errorf("config: %s is user-only", providerResumeKey)
+	}
+	return nil
+}
+
+func (s *MenuSource) setConfig(key, value string) error {
+	if err := s.validateConfigEdit(key); err != nil {
+		return err
+	}
 	themes := s.themes()
 	_, err := s.service().Update(func(c *Config) error {
-		return ApplySetupKey(c, key, strings.TrimSpace(value), themes)
+		return ApplySetupKey(c, key, value, themes)
 	})
 	return err
 }
 
 func (s *MenuSource) unsetConfig(key string) error {
-	if !configScalarKeys[key] {
-		return fmt.Errorf("config: unknown configuration option %q", key)
+	if err := s.validateConfigEdit(key); err != nil {
+		return err
 	}
 	_, err := s.service().Update(func(c *Config) error {
 		return UnsetSetupKey(c, key)
@@ -487,7 +498,8 @@ func (s *MenuSource) configChoiceValues(key string) ([]string, error) {
 }
 
 var configBoolKeys = map[string]bool{
-	"redaction.policy": true, "redaction.markers.enabled": true, "mouse": true,
+	"provider-auto-resume.disable": true,
+	"redaction.policy":             true, "redaction.markers.enabled": true, "mouse": true,
 	"enable-skill-commands": true, "auto-continue-at-usage-limit": true,
 	"compaction.enabled": true, "compaction.branch-summary": true, "compaction.branchSummary": true,
 	"sessions.compaction.enabled":    true,
@@ -1329,11 +1341,12 @@ func (s *MenuSource) runModelsAction(op string, args []string) (string, error) {
 func (s *MenuSource) modelsList(args []string) (string, error) {
 	asJSON := false
 	for _, a := range args {
-		if a == "--json" {
-			asJSON = true
-			continue
-		}
-		if strings.HasPrefix(a, "-") {
+		name, _, hasValue, isOption := splitOption(a)
+		if isOption {
+			if name == "json" && !hasValue {
+				asJSON = true
+				continue
+			}
 			return "", fmt.Errorf("models list: unknown option %q", a)
 		}
 		return "", fmt.Errorf("models list: unexpected argument %q", a)
@@ -1655,7 +1668,8 @@ func (s *MenuSource) runKeysAction(op string, args []string) (string, error) {
 	case "list":
 		asJSON := false
 		for _, a := range args {
-			if a == "--json" {
+			name, _, hasValue, isOption := splitOption(a)
+			if isOption && name == "json" && !hasValue {
 				asJSON = true
 				continue
 			}
@@ -1701,6 +1715,28 @@ func jsonMarshalIndent(v any) ([]byte, error) {
 	return append(data, '\n'), nil
 }
 
+// splitOption parses an option token written with one or two leading dashes
+// (the Go flag package convention): -name, --name, -name=value and
+// --name=value. It returns ok=false for operands, the bare "-" argument, the
+// "--" separator and malformed dash prefixes.
+func splitOption(arg string) (name, value string, hasValue, ok bool) {
+	if len(arg) < 2 || arg[0] != '-' || arg == "--" {
+		return "", "", false, false
+	}
+	body := arg[1:]
+	if body[0] == '-' {
+		body = body[1:]
+	}
+	if body == "" || body[0] == '-' {
+		return "", "", false, false
+	}
+	name, value, hasValue = strings.Cut(body, "=")
+	if name == "" {
+		return "", "", false, false
+	}
+	return name, value, hasValue, true
+}
+
 func parseOperationFlags(args []string) (map[string]string, error) {
 	out := map[string]string{}
 	for i := 0; i < len(args); i++ {
@@ -1712,12 +1748,12 @@ func parseOperationFlags(args []string) (map[string]string, error) {
 			}
 			break
 		}
-		if !strings.HasPrefix(a, "--") || len(a) == 2 {
+		name, value, hasValue, isOption := splitOption(a)
+		if !isOption || (!strings.HasPrefix(a, "--") && len(name) == 1) {
 			return nil, fmt.Errorf("unexpected argument %q", a)
 		}
-		name := strings.TrimPrefix(a, "--")
-		if key, val, ok := strings.Cut(name, "="); ok {
-			out[key] = val
+		if hasValue {
+			out[name] = value
 			continue
 		}
 		if name == "json" || name == "clear" || name == "disabled" {

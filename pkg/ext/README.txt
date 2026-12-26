@@ -48,6 +48,16 @@ const (
 )
     Default extension runtime and manifest values.
 
+const LuaRecoveryHook = "provider_recovery_proposal"
+    LuaRecoveryHook is the provides.hooks name for the recovery proposal hook.
+
+const LuaRecoveryManifestKey = "recovery-proposal"
+    LuaRecoveryManifestKey is the manifest key that declares the hook.
+
+const LuaRecoveryPermission = "recovery-proposal"
+    LuaRecoveryPermission is the manifest permission required for the recovery
+    proposal hook. It is independent from the session timer permission.
+
 const ManifestDBMaxMBDefault = 32
     ManifestDBMaxMBDefault is the default per-extension SQLite quota in MiB.
 
@@ -160,6 +170,13 @@ func ValidateSkill(path string) (Skill, []Diagnostic, error)
 
 
 TYPES
+
+type CommandSubcommand struct {
+	Name        string
+	Description string
+}
+    CommandSubcommand describes a static first-argument hint for an extension
+    command.
 
 type DBHandle interface {
 	// Exec runs one statement that returns no rows and reports changes and
@@ -345,12 +362,92 @@ type LuaOptions struct {
 	// UI receives optional TUI/CLI UI API calls from the extension.
 	UI UI
 
+	// TimerHost is the explicit authority for deferred session callbacks.
+	// Nil disables timers even when the manifest opts in.
+	TimerHost *LuaTimerHost
+
+	// TimerGrant returns the current explicit grant identity for the captured
+	// workspace, or empty on denial. It must be safe for concurrent calls.
+	TimerGrant func(workspace string) string
+
+	// TimerFrontendOwned blocks direct calls into unsynchronized UI-thread state
+	// from the deferred worker. It does not affect ordinary Lua invocations.
+	TimerFrontendOwned bool
+
 	// Capabilities provides host callbacks for config/net/model/agent/
 	// session/storage/events capability APIs. Missing callbacks fail closed
 	// with a structured "unavailable" error.
 	Capabilities LuaCapabilities
 }
     LuaOptions configures the in-process Lua runtime limits.
+
+type LuaRecoveryHost struct {
+	// Has unexported fields.
+}
+    LuaRecoveryHost is the explicit host-side authority for the recovery
+    proposal hook. Its zero value has no live scope and grants. One instance is
+    used per host, not per Lua VM. Before changing live scope, update it with
+    SetScope; publish it only when the session, branch, and workspace are ready.
+    Active failures (bad compile or grant registration) must fail closed through
+    FailClosed and cannot be cleared on the same host instance.
+
+func (h *LuaRecoveryHost) Close()
+    Close permanently closes the host and invalidates all snapshots. It clears
+    entries and scope and cannot be undone.
+
+func (h *LuaRecoveryHost) FailClosed()
+    FailClosed permanently marks this host as unsafe for automatic recovery.
+    A failure from an active subscriber (including compile or grant failure)
+    must call FailClosed rather than disappear as an empty subscriber set.
+
+func (h *LuaRecoveryHost) Register(name string, program *LuaRecoveryProgram, grantID string, grant func(workdir string) string) error
+    Register adds one hook participant at the next stable order position.
+    The grant callback must be safe for concurrent calls and return the current
+    explicit grant identity for the captured workspace, or empty on denial.
+    Invalid compile or grant inputs call FailClosed; duplicate names and the
+    eight participant limit are rejected without changing existing entries.
+
+func (h *LuaRecoveryHost) Remove(name string)
+    Remove deletes one participant and invalidates snapshots by advancing the
+    host epoch. Removing an unknown name still invalidates old snapshots.
+
+func (h *LuaRecoveryHost) SetScope(sessionID, branch, workdir string, trusted bool)
+    SetScope replaces the live scope and invalidates all previous snapshots,
+    even when reopening the same session or branch. Empty session, branch,
+    or workdir clears the scope. The trusted flag is stored with the scope.
+
+func (h *LuaRecoveryHost) Snapshot(ctx context.Context) (LuaRecoverySnapshot, error)
+    Snapshot returns a stable ordered snapshot of at most eight registered
+    participants. Missing scope, missing trust, closed or failed hosts, more
+    than eight participants, a canceled context, or a stale grant fail closed
+    with an error. Authoritative emptiness returns an empty Calls slice.
+
+type LuaRecoveryProgram struct {
+	// Has unexported fields.
+}
+    LuaRecoveryProgram is a compiled and validated pure Lua recovery proposal
+    hook. It is immutable after compilation and safe for concurrent evaluation.
+    Every evaluation uses a fresh restricted Lua state without libraries.
+
+func CompileLuaRecoveryProgram(source []byte) (program *LuaRecoveryProgram, err error)
+    CompileLuaRecoveryProgram compiles a hook body and strongly validates the
+    resulting gopher-lua prototypes before accepting it. The body is wrapped
+    as return function(input) ... end and must be at most 2 KiB. Only pure
+    conditionals, local tables, and primitive constants are allowed.
+
+type LuaRecoverySnapshot struct {
+	// Current reports whether the captured scope and participants are still
+	// valid for this call.
+	Current func(context.Context) bool
+
+	// Calls are ordered by registration order and bounded by eight entries.
+	Calls []func(context.Context, string, int) (string, int64, error)
+}
+    LuaRecoverySnapshot is an immutable ordered snapshot of granted hook
+    participants. Current revalidates the captured scope, trust, lifecycle,
+    epoch, and grants. Calls return a proposal kind ("delay" or "deny"),
+    or an empty kind for abstention, with the delay in milliseconds. Errors fail
+    closed; callers must not interpret them as abstention.
 
 type LuaRuntime struct {
 	L *lua.LState
@@ -395,6 +492,33 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
 
 func (r *LuaRuntime) Shutdown(ctx context.Context) error
     Shutdown calls shutdown() if present and closes the Lua state.
+
+type LuaTimerHost struct {
+	// Has unexported fields.
+}
+    LuaTimerHost is the explicit host-side timer authority. Its zero value has
+    neither a live scope nor grants. Use one instance per host, not per Lua VM.
+    Before mutating live host state, clear the scope; publish the new scope
+    only when the session, branch, workspace and capability sinks are ready.
+    Canceling a callback does not roll back its effects. Hosts must fence
+    their capability sinks against stale session state and honor callback
+    cancellation. A name grant must be bound by the host to a verified,
+    unambiguous extension identity.
+
+func (h *LuaTimerHost) Close()
+    Close permanently stops scheduling and cancels and drains admitted
+    callbacks. It has the same calling restrictions as SetScope.
+
+func (h *LuaTimerHost) SetGrant(name string, allowed bool)
+    SetGrant changes the explicit grant for a manifest name. Revocation cancels
+    pending and executing work and cannot be undone for already scheduled
+    timers.
+
+func (h *LuaTimerHost) SetScope(sessionID, branch, workdir string, trusted bool)
+    SetScope replaces the live scope and invalidates all previous work, even
+    when reopening the same session or branch. Empty fields clear the scope.
+    It cancels and drains previously admitted callbacks. Do not call it from
+    those callbacks or while holding a lock needed by their capability sinks.
 
 type Manifest struct {
 	// Name is the extension identifier.

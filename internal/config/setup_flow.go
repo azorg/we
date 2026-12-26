@@ -449,7 +449,7 @@ func SetupStepEcho(step SetupStep, val string) string {
 // NormalizeSetupValue validates and canonicalizes a value for a config key.
 func NormalizeSetupValue(key, raw string, st SetupState) (string, error) {
 	cfg := st.Config
-	if err := ApplySetupKey(&cfg, key, strings.TrimSpace(raw), st.Themes); err != nil {
+	if err := ApplySetupKey(&cfg, key, raw, st.Themes); err != nil {
 		return "", err
 	}
 	if err := cfg.Validate(); err != nil {
@@ -460,6 +460,10 @@ func NormalizeSetupValue(key, raw string, st SetupState) (string, error) {
 
 // ApplySetupKey validates and applies one canonical configuration key.
 func ApplySetupKey(c *Config, key, raw string, themes []string) error {
+	switch key {
+	case "provider-auto-resume.disable", "provider-auto-resume.delay", "provider-auto-resume.max-delay":
+		return applyResumeOption(c, strings.TrimPrefix(key, providerResumeKey+"."), raw)
+	}
 	raw = strings.TrimSpace(raw)
 	switch key {
 	case "ui.lang":
@@ -837,6 +841,14 @@ func SetupConfigValue(cfg Config, key string) string {
 		return strconv.Itoa(cfg.MaxTokens)
 	case "max-steps":
 		return strconv.Itoa(cfg.MaxSteps)
+	case "provider-auto-resume.disable":
+		return strconv.FormatBool(cfg.ProviderAutoResume.Disable)
+	case "provider-auto-resume.delay":
+		d, _ := cfg.ProviderAutoResume.Delays()
+		return d.String()
+	case "provider-auto-resume.max-delay":
+		_, d := cfg.ProviderAutoResume.Delays()
+		return d.String()
 	case "auto-continue-at-usage-limit":
 		return strconv.FormatBool(cfg.AutoContinueAtUsageLimit)
 	case "session-dir":
@@ -973,6 +985,10 @@ func UnsetSetupKey(c *Config, key string) error {
 		c.MaxTokens = def.MaxTokens
 	case "max-steps":
 		c.MaxSteps = def.MaxSteps
+	case "provider-auto-resume.disable":
+		return applyResumeOption(c, "disable", "false")
+	case "provider-auto-resume.delay", "provider-auto-resume.max-delay":
+		return applyResumeOption(c, strings.TrimPrefix(key, providerResumeKey+"."), "0")
 	case "auto-continue-at-usage-limit":
 		c.AutoContinueAtUsageLimit = def.AutoContinueAtUsageLimit
 	case "session-dir":

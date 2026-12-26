@@ -644,3 +644,5 @@ func (s *session) applyTrustMenuResult(done bool, decision core.ApprovalDecision
 		s.sayService(strings.Join(s.trustMenuLines(), "\n"))
 	}
 }
+
+// EOF: "trust_menu.go"

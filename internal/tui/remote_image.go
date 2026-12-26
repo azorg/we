@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/remoteimage"
 )
 
@@ -41,7 +42,7 @@ func (s *session) inlineImageHint() string {
 
 func (s *session) requestContext(ctx context.Context) context.Context {
 	ctx = context.WithValue(s.webContext(ctx), renderHintKey{}, s.renderingHint())
-	return context.WithValue(ctx, inlineImageHintKey{}, s.inlineImageHint())
+	return tools.WithPrivGuard(context.WithValue(ctx, inlineImageHintKey{}, s.inlineImageHint()), s.privGuard)
 }
 
 const maxRemoteImageCache = 4

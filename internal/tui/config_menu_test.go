@@ -265,7 +265,7 @@ func TestConfigMenuRender80x24PlainAndNoColor(t *testing.T) {
 	}
 	defer func() { _ = f.Close() }()
 	s.out = f
-	if out := s.handleCommand("/config"); !strings.Contains(out, "[config] Configuration (config) (1/68)") {
+	if out := s.handleCommand("/config"); !strings.Contains(out, "[config] Configuration (config) (1/69)") {
 		t.Fatalf("/config view = %q", out)
 	}
 	s.renderRawAt(f, nil, 80, 24)
@@ -276,7 +276,7 @@ func TestConfigMenuRender80x24PlainAndNoColor(t *testing.T) {
 	raw := string(data)
 	plain := ansiAnyRE.ReplaceAllString(raw, "")
 	plain = strings.ReplaceAll(plain, "\r\n", "\n")
-	for _, want := range []string{"[config]", "Configuration", "config:show", "config:theme", "(1/68)", "TAB/Shift+Tab"} {
+	for _, want := range []string{"[config]", "Configuration", "config:show", "config:theme", "(1/69)", "TAB/Shift+Tab"} {
 		if !strings.Contains(plain, want) {
 			t.Errorf("80x24 plain config menu missing %q:\n%s", want, plain)
 		}

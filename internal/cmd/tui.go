@@ -42,6 +42,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
+	privGuardOff := bindPrivGuard(ctx, fs)
 	var modelRef, permission, sessionDir, systemPrompt, tuiMode, thinkingFlag, modelsPatterns string
 	var appendPrompts stringListFlag
 	var sessSel sessionSelection
@@ -51,7 +52,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	var toolkit, excludeTools stringListFlag
 	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask|read-all, accept-edits, full-access|all")
-	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this TUI run (same as --permission-mode full-access)")
+	fs.BoolVar(&fullAccess, "full-access", false, "skip tool approvals for this TUI run (same as --permission-mode full-access)")
 	fs.BoolVar(&yolo, "yolo", false, "alias for --full-access")
 	fs.BoolVar(&auto, "auto", false, "alias for --full-access")
 	fs.StringVar(&tuiMode, "tui-mode", "", "TUI mode: fullscreen (default) or regular (native scrollback)")
@@ -149,6 +150,10 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	extTimeout := extensionTimeoutFromConfig(cfg)
 	uiHost := tui.NewUIHost()
 	host := newExtHost(workDir, trustedProject, extTimeout, uiHost)
+	if !noTools && !sessSel.noSession {
+		host.enableSessionTimers()
+		defer host.watchTimerShutdown(ctx)()
+	}
 	if !noTools {
 		for _, w := range applyManifestProvidersToConfig(&cfg, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions) {
 			outWritef(streams.Stderr, "we tui: %s\n", w)
@@ -181,8 +186,9 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	mode = core.PermissionMode(parsedMode)
 	if fullAccess || yolo || auto {
 		mode = core.PermissionFullAccess
-		outWriteln(streams.Stderr, "we tui: warning: full-access granted (all tool approvals and guardrails bypassed)")
+		outWriteln(streams.Stderr, "we tui: warning: full-access granted (tool approvals bypassed; priv-guard is independent)")
 	}
+	ctx = startPrivGuard(ctx, *privGuardOff, streams, "we tui")
 	managed, ok := loadManagedPolicy(streams, "we tui")
 	if !ok {
 		return 1
@@ -235,11 +241,19 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			outWritef(streams.Stderr, "we tui: %s\n", w)
 		}
 	}
+	// Recovery is restart-only, including the common retry veto. Take a
+	// process snapshot before workspace changes and per-prompt config reads.
+	resumeConfig, resumeVeto := cfg.ProviderAutoResume, cfg.Retry.Enabled
+	withStartupResume := func(c config.Config) config.Config {
+		c.ProviderAutoResume = resumeConfig
+		c.Retry.Enabled = resumeVeto
+		return c
+	}
 	newSubagents := func(runMode core.PermissionMode, redApprover core.RedactionApprover) core.SubagentRunner {
 		if noTools {
 			return nil
 		}
-		return makeSubagentRunner(cfg, workDir, runMode, permSvc, engine, redApprover, roles, noContext, trustedProject, logger, auditRec)
+		return makeSubagentRunner(withStartupResume(cfg), workDir, runMode, permSvc, engine, redApprover, roles, noContext, trustedProject, logger, auditRec, host.recoverySource())
 	}
 	host.redaction = engine
 	host.subagents = newSubagents(mode, nil)
@@ -251,6 +265,8 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	var sessionMu sync.RWMutex
 	var currentHistory []llm.Message
 	var currentSessionID string
+	var sessionWorkDir = workDir
+	var sessionModelRef = modelRef
 	var sessionStateMu sync.RWMutex
 	var sessionStateBridge extensionSessionState
 	host.sessionState = func() extensionSessionState {
@@ -268,12 +284,25 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	host.session = func() *session.Session {
 		sessionMu.RLock()
 		h := append([]llm.Message(nil), currentHistory...)
-		id := currentSessionID
+		id, cwd, ref := currentSessionID, sessionWorkDir, sessionModelRef
 		sessionMu.RUnlock()
 		if id == "" && len(h) == 0 {
 			return nil
 		}
-		return &session.Session{Header: session.Header{ID: id, Cwd: workDir, Model: modelRef}, Messages: h}
+		return &session.Session{Header: session.Header{ID: id, Cwd: cwd, Model: ref}, Messages: h}
+	}
+	publishSession := func(id, cwd string, history []llm.Message) {
+		// Close admission and drain old effects before rebinding the host sinks.
+		host.setTimerSession("")
+		sessionMu.Lock()
+		currentSessionID, sessionWorkDir = id, cwd
+		currentHistory = append([]llm.Message(nil), history...)
+		sessionMu.Unlock()
+		// Sessions loaded from a different workspace do not have an equivalent
+		// host workspace binding until an explicit workspace transition.
+		if cwd == host.workspace {
+			host.setTimerSession(id)
+		}
 	}
 	extRes := &extLoadResult{cleanup: func() {}, flags: map[string]*extFlagDecl{}, host: host, dispatch: func(context.Context, string, any) {}}
 	if !noTools {
@@ -306,6 +335,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		if err != nil {
 			return err
 		}
+		host.setTimerSession("")
 		_ = host.applyProvidersToConfig(&newCfg)
 		if permSvc != nil {
 			if err := permSvc.SetWorkspace(canonical); err != nil {
@@ -353,6 +383,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		})
 	}
 	defer func() {
+		host.stopSessionTimers()
 		sessionMu.RLock()
 		id := currentSessionID
 		sessionMu.RUnlock()
@@ -374,7 +405,8 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			_ = config.RecordLastModel(agentDir, modelRef)
 		}
 	}
-	host.modelRef = modelRef
+	host.setModelRef(modelRef)
+	sessionModelRef = modelRef
 	initialThinking := llm.NormalizeThinking(thinkingFlag)
 	if initialThinking == "" {
 		if p, m, th, perr := config.ParseModelRef(modelRef); perr == nil {
@@ -536,11 +568,12 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			return core.Result{}, fmt.Errorf("missing API key for %s (set %s or run /models to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
 		}
 		cfg = curCfg
-		host.modelRef = resolved.Ref
+		host.setModelRef(resolved.Ref)
 		sessionMu.Lock()
+		sessionModelRef = resolved.Ref
 		currentHistory = append([]llm.Message(nil), history...)
 		sessionMu.Unlock()
-		client, err := newProviderClient(cfg, llm.ProviderSpec{
+		client, err := newProviderClient(withStartupResume(cfg), llm.ProviderSpec{
 			API:         resolved.API,
 			BaseURL:     resolved.BaseURL,
 			APIKey:      key,
@@ -643,6 +676,8 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			CompactionReserveTokens:    curCfg.Compaction.ReserveTokens,
 			CompactionKeepRecentTokens: curCfg.Compaction.KeepRecentTokens,
 			AutoContinueAtUsageLimit:   curCfg.AutoContinueAtUsageLimit,
+			ProviderResume:             providerResumePolicy(withStartupResume(curCfg)),
+			RecoveryProposals:          host.recoverySource(),
 		})
 		if agentErr != nil {
 			return core.Result{}, agentErr
@@ -682,12 +717,9 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 	if initialSess != nil {
-		currentSessionID = initialSess.Header.ID
-		sessionMu.Lock()
-		currentHistory = append([]llm.Message(nil), initialSess.Messages...)
-		sessionMu.Unlock()
+		publishSession(initialSess.Header.ID, initialSess.Header.Cwd, initialSess.Messages)
 	} else if pendingSessionID != "" {
-		currentSessionID = pendingSessionID
+		publishSession(pendingSessionID, workDir, nil)
 	}
 	emit("session_start", map[string]any{
 		"session_id": currentSessionID, "workdir": workDir, "model": modelRef,
@@ -717,6 +749,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		DisplayWorkDir: displayWorkDir,
 		Config:         cfg,
 		Permissions:    permSvc,
+		ManagedPolicy:  managed,
 		Redaction:      engine,
 		ModelRef:       modelRef,
 		TuiMode:        tuiMode,
@@ -752,7 +785,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		ExtensionCommands: func() []tui.ExtensionCommand {
 			out := make([]tui.ExtensionCommand, 0, len(extRes.commands))
 			for _, c := range extRes.commands {
-				out = append(out, tui.ExtensionCommand{Name: c.Name, Description: c.Description, Run: c.Run})
+				out = append(out, tui.ExtensionCommand{Name: c.Name, Description: c.Description, Subcommands: c.Subcommands, Run: c.Run})
 			}
 			return out
 		}(),
@@ -760,6 +793,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		ExtensionEvent: func(name string, payload map[string]any) {
 			extDispatch(ctx, name, payload)
 		},
+		ExtensionSessionScope: publishSession,
 		ExtensionSessionState: func(st tui.SessionState) {
 			sessionStateMu.Lock()
 			sessionStateBridge = st

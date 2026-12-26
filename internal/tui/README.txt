@@ -163,6 +163,7 @@ type Executor func(ctx context.Context, prompt string, attachments []llm.Content
 type ExtensionCommand struct {
 	Name        string
 	Description string
+	Subcommands []ext.CommandSubcommand
 	Run         func(args []string) (string, error)
 }
     ExtensionCommand is a dynamic slash command contributed by an extension.
@@ -217,16 +218,17 @@ type ModelState interface {
     ModelState exposes the active model to extension host callbacks.
 
 type Options struct {
-	Streams     Streams
-	WorkDir     string
-	Config      config.Config
-	Permissions *perm.Service
-	Redaction   *redact.Engine
-	ModelRef    string
-	TuiMode     string
-	Thinking    string
-	Mode        core.PermissionMode
-	Executor    Executor
+	Streams       Streams
+	WorkDir       string
+	Config        config.Config
+	Permissions   *perm.Service
+	ManagedPolicy *policy.Policy
+	Redaction     *redact.Engine
+	ModelRef      string
+	TuiMode       string
+	Thinking      string
+	Mode          core.PermissionMode
+	Executor      Executor
 
 	// DisplayWorkDir optionally preserves the logical startup path for the footer and /cd navigation.
 	DisplayWorkDir string
@@ -262,6 +264,11 @@ type Options struct {
 	// ExtensionEvent delivers lifecycle events (session_*, model_select,
 	// thinking_level_select, user_bash) to extension hooks.
 	ExtensionEvent func(name string, payload map[string]any)
+
+	// ExtensionSessionScope clears the old timer generation before a session
+	// transition and publishes the new identity and history after it completes.
+	// An empty ID keeps the timer scope closed.
+	ExtensionSessionScope func(id, workdir string, history []llm.Message)
 
 	// ExtensionSessionState receives the active session state bridge once.
 	ExtensionSessionState func(SessionState)

@@ -334,3 +334,5 @@ func TestCDCommandCompletionDirectoriesAndTilde(t *testing.T) {
 		t.Fatal("empty home")
 	}
 }
+
+// EOF: "cd_command_test.go"

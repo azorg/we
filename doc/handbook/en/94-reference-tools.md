@@ -37,8 +37,10 @@ tags: [инструменты, события, хуки, манифест, пр�
 - `message_end`
 - `message_start`
 - `message_update`
+- `provider_recovery_proposal`
 - `provider_stream_event`
 - `retry`
+- `retry_ready`
 - `session_before_compact`
 - `session_compact`
 - `session_compact_failed`

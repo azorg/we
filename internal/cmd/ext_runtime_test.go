@@ -284,6 +284,63 @@ end
 	}
 }
 
+func TestLuaPilotSubcommands(t *testing.T) {
+	pilots := []struct {
+		path, command, example string
+	}{
+		{"beep", "", ""},
+		{"conformance", "conformance", ""},
+		{"git-checkpoint", "checkpoint", "restore"},
+		{"git-commit", "git-commit", ""},
+		{"guard", "guard", "check"},
+		{"handoff", "handoff", ""},
+		{"model-discovery", "model-discovery", "poll"},
+		{"model-router", "router", "auto"},
+		{"plan-mode", "plan", "execute"},
+		{"prompt-rules", "rules", "status"},
+		{"todo", "todo", "clear"},
+	}
+	for _, pilot := range pilots {
+		t.Run(pilot.path, func(t *testing.T) {
+			dir := filepath.Join("..", "..", "extensions", pilot.path)
+			manifest, err := ext.LoadManifest(ext.ManifestPath(dir))
+			if err != nil {
+				t.Fatal(err)
+			}
+			rt, err := ext.StartLua(dir, manifest, ext.LuaOptions{Timeout: 2 * time.Second})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := rt.Shutdown(context.Background()); err != nil {
+					t.Error(err)
+				}
+			})
+			reg, err := rt.Register(context.Background())
+			if err != nil {
+				t.Fatal(err)
+			}
+			commands := parseExtCommands(reg.Commands)
+			if pilot.command == "" && len(commands) == 0 {
+				return
+			}
+			if len(commands) != 1 || commands[0].Name != pilot.command {
+				t.Fatalf("commands = %+v, want %q", commands, pilot.command)
+			}
+			choices := commands[0].Subcommands
+			if pilot.example == "" && len(choices) == 0 {
+				return
+			}
+			for _, sub := range choices {
+				if sub.Name == pilot.example && sub.Description != "" {
+					return
+				}
+			}
+			t.Fatalf("subcommands = %+v, want example %q", choices, pilot.example)
+		})
+	}
+}
+
 func TestRegisterExtensionCommands(t *testing.T) {
 	agent := t.TempDir()
 	ws := t.TempDir()
@@ -294,7 +351,12 @@ func TestRegisterExtensionCommands(t *testing.T) {
 	}
 	manifest := "name: cmdext\nversion: 0.1.0\napi_version: \"1\"\nruntime: lua\ndescription: cmd test\nentry: main.lua\npermissions: {}\n"
 	luaSrc := `function register()
-  return {tools = {}, commands = {{name = "hello", description = "say hello"}}}
+  return {tools = {}, commands = {{name = "hello", description = "say hello", subcommands = {
+    {name = "one", description = "First choice"},
+    {name = "ONE", description = "Duplicate"},
+    {name = "bad token"},
+    {name = "two", description = "bad\ntext"},
+  }}}}
 end
 function invoke(name, args)
   if name == "command:hello" then
@@ -319,8 +381,14 @@ end
 	if len(commands) != 1 || commands[0].Name != "hello" {
 		t.Fatalf("commands = %+v warnings=%v", commands, warnings)
 	}
+	if choices := commands[0].Subcommands; len(choices) != 2 || choices[0].Name != "one" ||
+		choices[0].Description != "First choice" || choices[1].Name != "two" || choices[1].Description != "" {
+		t.Fatalf("unexpected subcommands: %+v", choices)
+	}
 	out, err := commands[0].Run([]string{"one", "two"})
 	if err != nil || out != "cmd:one:two" {
 		t.Fatalf("command output = %q err=%v", out, err)
 	}
 }
+
+// EOF: "ext_runtime_test.go"

@@ -448,7 +448,7 @@ func StartStdio(server Server) (*StdioClient, error)
 ```
 
 <a name="StdioClient.CallTool"></a>
-### func (*StdioClient) [CallTool](<client.go#L252-L264>)
+### func (*StdioClient) [CallTool](<client.go#L256-L268>)
 
 CallTool calls tools/call with arguments.
 
@@ -457,7 +457,7 @@ func (c *StdioClient) CallTool(ctx context.Context, name string, args map[string
 ```
 
 <a name="StdioClient.Close"></a>
-### func (*StdioClient) [Close](<client.go#L106-L125>)
+### func (*StdioClient) [Close](<client.go#L106-L129>)
 
 Close shuts down the server process and closes pipes.
 
@@ -466,7 +466,7 @@ func (c *StdioClient) Close() error
 ```
 
 <a name="StdioClient.Initialize"></a>
-### func (*StdioClient) [Initialize](<client.go#L215-L238>)
+### func (*StdioClient) [Initialize](<client.go#L219-L242>)
 
 Initialize performs the MCP initialize handshake and returns server info.
 
@@ -475,7 +475,7 @@ func (c *StdioClient) Initialize(ctx context.Context) (ServerInfo, error)
 ```
 
 <a name="StdioClient.ListTools"></a>
-### func (*StdioClient) [ListTools](<client.go#L241-L249>)
+### func (*StdioClient) [ListTools](<client.go#L245-L253>)
 
 ListTools calls tools/list.
 

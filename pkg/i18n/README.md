@@ -20,7 +20,7 @@ catalogs provide localized user-facing text with English fallback.
   - [func Resolve](#Resolve)
 
 <a name="Catalog"></a>
-## func [Catalog](<i18n.go#L140-L153>)
+## func [Catalog](<i18n.go#L168-L181>)
 
 Catalog returns a copy of the catalog for lang (English fallback).
 
@@ -29,7 +29,7 @@ func Catalog(lang Lang) map[string]string
 ```
 
 <a name="Keys"></a>
-## func [Keys](<i18n.go#L156-L163>)
+## func [Keys](<i18n.go#L184-L191>)
 
 Keys returns sorted catalog keys.
 
@@ -38,7 +38,7 @@ func Keys() []string
 ```
 
 <a name="T"></a>
-## func [T](<i18n.go#L119-L137>)
+## func [T](<i18n.go#L147-L165>)
 
 T returns the localized string for key, formatting args when present.
 It falls back to English and then to the key itself.

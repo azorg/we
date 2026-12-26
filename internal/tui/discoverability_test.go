@@ -766,21 +766,22 @@ func assertNoLiteralTemplateTokens(t *testing.T, label string, items []completio
 // segment normalization. Representative roots cover all schema groups.
 func TestConfigNestedLeafCompletionDottedPath(t *testing.T) {
 	groups := map[string]string{
-		"redaction":     "redaction.markers.prefix",
-		"limits":        "limits.bash-timeout-ms",
-		"sessions":      "sessions.dir",
-		"retry":         "retry.enabled",
-		"compaction":    "compaction.reserve-tokens",
-		"extensions":    "extensions.dir",
-		"output":        "output.level",
-		"terminal":      "terminal.showImages",
-		"timeout":       "timeout.requestMs",
-		"branchSummary": "branchSummary.enabled",
-		"paths":         "paths.extensionDir",
-		"tools":         "tools.defaultTools",
-		"images":        "images.autoResize",
-		"markdown":      "markdown.mermaid",
-		"ui":            "ui.lang",
+		"redaction":            "redaction.markers.prefix",
+		"limits":               "limits.bash-timeout-ms",
+		"sessions":             "sessions.dir",
+		"retry":                "retry.enabled",
+		"provider-auto-resume": "provider-auto-resume.delay",
+		"compaction":           "compaction.reserve-tokens",
+		"extensions":           "extensions.dir",
+		"output":               "output.level",
+		"terminal":             "terminal.showImages",
+		"timeout":              "timeout.requestMs",
+		"branchSummary":        "branchSummary.enabled",
+		"paths":                "paths.extensionDir",
+		"tools":                "tools.defaultTools",
+		"images":               "images.autoResize",
+		"markdown":             "markdown.mermaid",
+		"ui":                   "ui.lang",
 	}
 	root := completionValues(setupTestSession(t), "/config ")
 	for group, path := range groups {
@@ -817,8 +818,8 @@ func TestConfigNestedLeafCompletionDottedPath(t *testing.T) {
 			t.Errorf("/config completion missing nested leaf dotted path %q", rel)
 		}
 	}
-	if nested != 88 {
-		t.Errorf("nested config leaves = %d, want 88", nested)
+	if nested != 91 {
+		t.Errorf("nested config leaves = %d, want 91", nested)
 	}
 	assertNoLiteralTemplateTokens(t, "/config completion", completionList(setupTestSession(t), "/config "))
 }
@@ -859,8 +860,8 @@ func TestConfigUnsetNestedLeafCompletion(t *testing.T) {
 			nested++
 		}
 	}
-	if nested != 88 {
-		t.Errorf("/config unset nested leaves = %d, want 88", nested)
+	if nested != 91 {
+		t.Errorf("/config unset nested leaves = %d, want 91", nested)
 	}
 	items := completionList(s, "/config unset ")
 	assertNoLiteralTemplateTokens(t, "/config unset completion", items)

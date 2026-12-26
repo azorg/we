@@ -371,4 +371,83 @@ func Test_OS_SandboxLinuxBwrap(t *testing.T) {
 	}
 }
 
+func Test_GuardBashDynamicConstructsQuoteAware(t *testing.T) {
+	dir := t.TempDir()
+	safe := []string{
+		"grep -nE '^\\| *`?(REQ|INV)-[A-Z]+' doc/SPEC/SPEC.md",
+		"sed -i 's/`SIGN_KEY=...` herself/`SIGN_KEY=...` сама/' doc/file.md",
+		"grep -n '^TestName$' internal/tui/example_test.go",
+		"grep -n 'literal <(text) and $(text)' README.md",
+		"cat <<\"EOF\"\nliteral $(cmd) and `tick`\nEOF\n",
+		"cat <<-\"EOF\"\n\tliteral $(cmd) and `tick`\n\tEOF\n",
+		"cat <<< 'literal $(cmd) and `tick`'",
+		"echo \"literal $' anchor\"",
+		"echo \\$(not-executed) \\`not-executed\\`",
+		"# comment with `backtick` and $(substitution)",
+		"cat >> file.md <<'EOF'\nliteral `tick`, $(cmd), <(sub), and $'\\x41'\nEOF\n",
+		"cat <<\\EOF\nliteral $(cmd) and `tick`\nEOF\n",
+	}
+	for _, cmd := range safe {
+		if err := checkBashCommand(dir, cmd, StrictPolicy()); err != nil {
+			t.Errorf("literal dynamic-looking command %q rejected: %v", cmd, err)
+		}
+	}
+	denied := []struct {
+		cmd  string
+		want string
+	}{
+		{"echo $(date)", "$("},
+		{"echo \"$(date)\"", "$("},
+		{"echo `date`", "`"},
+		{"echo \"`date`\"", "`"},
+		{"cat <(echo hi)", "<("},
+		{"echo $'\\x41'", "$'"},
+		{"cat <<EOF\n$(date)\nEOF\n", "$("},
+		{"cat <<EOF\n`date`\nEOF\n", "`"},
+		{"cat <<-EOF\n\t$(date)\n\tEOF\n", "$("},
+		{"cat <<'EOF'\nliteral\nEOF\necho $(date)", "$("},
+	}
+	for _, tc := range denied {
+		err := checkBashCommand(dir, tc.cmd, StrictPolicy())
+		if err == nil || !strings.Contains(err.Error(), "dynamic/obfuscated") || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("active construct command %q = %v, want dynamic denial containing %q", tc.cmd, err, tc.want)
+		}
+	}
+}
+
+func Test_GuardBashSearchPatternIsNotSecretPath(t *testing.T) {
+	dir := t.TempDir()
+	safe := []string{
+		"grep -rn \"conf/itc\\|SIGN_KEY\\|itc.key\" scripts/",
+		"grep -n \"auth.yaml\" README.md",
+		"rg \"credentials\" internal/",
+		"grep -e \"itc.key\" README.md",
+		"grep --regexp=itc.key README.md",
+		"grep -n -e \"auth.yaml\" -e \"itc.key\" README.md",
+		"grep -rn \"itc.key\" -- README.md",
+	}
+	for _, cmd := range safe {
+		if err := checkBashCommand(dir, cmd, StrictPolicy()); err != nil {
+			t.Errorf("search pattern command %q rejected: %v", cmd, err)
+		}
+	}
+	denied := []string{
+		"grep -n \"pattern\" conf/itc.key",
+		"grep -r \"pattern\" .env",
+		"grep -f secrets.key README.md",
+		"grep -f auth.yaml README.md",
+		"grep --file=.env README.md",
+		"rg \"pattern\" auth.yaml",
+		"grep -e \"pattern\" credentials",
+		"grep -rn \"itc.key\" conf/itc.key",
+		"git ls-files conf/itc.key",
+		"ls conf/itc.key",
+	}
+	for _, cmd := range denied {
+		if err := checkBashCommand(dir, cmd, StrictPolicy()); err == nil || !strings.Contains(err.Error(), "secret path") {
+			t.Errorf("secret path command %q = %v, want secret path denial", cmd, err)
+		}
+	}
+}
+
 // EOF: "guard_test.go"

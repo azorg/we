@@ -12,11 +12,17 @@ import (
 	"github.com/azorg/we/internal/llm"
 )
 
-// ExportHTML writes a self-contained HTML transcript of sess. All content is
-// HTML-escaped (no scripts or remote assets) so it can be opened offline.
+// ExportHTML writes a self-contained HTML transcript of sess. All visible
+// content is HTML-escaped (no scripts or remote assets) so it can be opened
+// offline; a hidden canonical JSON payload enables stable HTML import back
+// into a session while image base64 data stays omitted (REQ-LLM-013).
 func ExportHTML(sess *Session, w io.Writer) error {
 	if sess == nil {
 		return fmt.Errorf("session: nil session")
+	}
+	payload, err := marshalHTMLPayload(sess)
+	if err != nil {
+		return err
 	}
 	title := sess.Header.Name
 	if strings.TrimSpace(title) == "" {
@@ -78,8 +84,11 @@ func ExportHTML(sess *Session, w io.Writer) error {
 		b.WriteString(html.EscapeString(messageText(msg)))
 		b.WriteString("</pre></div>\n")
 	}
+	b.WriteString("<pre id=\"" + htmlPayloadID + "\" hidden>")
+	b.Write(payload)
+	b.WriteString("</pre>\n")
 	b.WriteString("</body>\n</html>\n")
-	_, err := io.WriteString(w, b.String())
+	_, err = io.WriteString(w, b.String())
 	return err
 }
 

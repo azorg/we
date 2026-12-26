@@ -26,3 +26,5 @@ func TestSessionLabels(t *testing.T) {
 		t.Fatalf("zero index accepted")
 	}
 }
+
+// EOF: "custom_test.go"

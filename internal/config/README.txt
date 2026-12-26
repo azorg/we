@@ -784,6 +784,9 @@ type Config struct {
 	// MaxSteps is the step checkpoint interval (productive windows continue automatically; ADR-0033).
 	MaxSteps int `yaml:"max-steps" json:"max-steps"`
 
+	// ProviderAutoResume sets the restart-only recovery policy for temporary provider failures.
+	ProviderAutoResume ProviderAutoResumeConfig `yaml:"provider-auto-resume,omitempty" json:"provider-auto-resume,omitzero"`
+
 	// AutoContinueAtUsageLimit waits for a provider usage-limit reset and continues automatically (default false).
 	AutoContinueAtUsageLimit bool `yaml:"auto-continue-at-usage-limit" json:"auto-continue-at-usage-limit"`
 
@@ -1452,6 +1455,25 @@ type Provider struct {
 	Models map[string]Model `yaml:"models,omitempty" json:"models,omitempty"`
 }
     Provider describes one configured LLM provider endpoint and its models.
+
+type ProviderAutoResumeConfig struct {
+
+	// Disable turns off the long retry phase only.
+	Disable bool `yaml:"disable" json:"disable"`
+
+	// Delay is the first long retry delay (default 1m).
+	Delay duration.Duration `yaml:"delay" json:"delay"`
+
+	// MaxDelay caps local backoff (default 5m), not a provider's retry hint.
+	MaxDelay duration.Duration `yaml:"max-delay" json:"max-delay"`
+}
+    ProviderAutoResumeConfig controls long retries of the current model request.
+
+func (c ProviderAutoResumeConfig) Delays() (delay, limit time.Duration)
+    Delays returns the local backoff intervals after applying defaults.
+
+func (c *ProviderAutoResumeConfig) UnmarshalJSON(data []byte) error
+    UnmarshalJSON checks the original scalar type and lexeme before conversion.
 
 type ProviderInfo struct {
 	Name      string   `json:"name"`

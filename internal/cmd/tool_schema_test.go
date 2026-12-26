@@ -169,3 +169,5 @@ func TestNormalizeToolSchemaEmptyTableArrays(t *testing.T) {
 		}
 	})
 }
+
+// EOF: "tool_schema_test.go"

@@ -95,3 +95,5 @@ func Test_SurrogateGuardWarnsAndExecutes(t *testing.T) {
 		t.Errorf("warn guard must execute write: %q err=%v", b, err)
 	}
 }
+
+// EOF: "surrogate_guard_test.go"

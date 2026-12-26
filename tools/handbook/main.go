@@ -19,6 +19,7 @@ import (
 
 	"github.com/azorg/we/internal/cmd"
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/extapi"
 	"github.com/azorg/we/internal/tui"
 	"github.com/azorg/we/pkg/menu"
 )
@@ -443,18 +444,12 @@ func uniqueSorted(in []string) []string {
 
 // extractEvents returns event/hook names emitted by the core and extensions.
 func extractEvents(root string) ([]string, error) {
-	coreText, err := fileTexts(root, "internal/core/*.go", func(name string) bool { return strings.HasSuffix(name, "_test.go") })
-	if err != nil {
-		return nil, err
-	}
-	events := extractMatch(regexp.MustCompile(`Event\w+\s+EventType\s*=\s*"([a-z0-9_]+)"`), coreText)
-	events = append(events, extractMatch(regexp.MustCompile(`emitExtension\("([a-z0-9_]+)"`), coreText)...)
-	events = append(events, extractMatch(regexp.MustCompile(`collect\([^\n]*"([a-z0-9_]+_compact)"`), coreText)...)
-	extConst, err := readFile(root, "pkg/ext/const.go")
-	if err == nil {
-		events = append(events, extractMatch(regexp.MustCompile(`ToolFilterHook\s*=\s*"([a-z0-9_]+)"`), extConst)...)
-	}
-	return uniqueSorted(events), nil
+	return extapi.Events(root)
+}
+
+// extractLuaAPI returns global functions and we module functions from source.
+func extractLuaAPI(root string) ([]string, error) {
+	return extapi.LuaSymbols(root)
 }
 
 // extractManifestFields returns Manifest yaml field names and comments.
@@ -491,62 +486,6 @@ func extractManifestFields(root string) ([][2]string, error) {
 	return out, nil
 }
 
-// luaTableModule maps a Go table variable to its we module name.
-func luaTableModule(v string) string {
-	switch v {
-	case "weTable":
-		return ""
-	case "jsonTable":
-		return "json"
-	}
-	if strings.HasSuffix(v, "Table") {
-		return strings.ToLower(strings.TrimSuffix(v, "Table"))
-	}
-	return ""
-}
-
-// extractLuaAPI returns global functions and we module functions from source.
-func extractLuaAPI(root string) ([]string, error) {
-	text, err := fileTexts(root, "pkg/ext/lua*.go", func(name string) bool { return strings.HasSuffix(name, "_test.go") })
-	if err != nil {
-		return nil, err
-	}
-	var syms []string
-	syms = append(syms, extractMatch(regexp.MustCompile(`L\.SetGlobal\("([A-Za-z0-9_]+)"`), text)...)
-	reBlock := regexp.MustCompile(`(?s)setLuaFields\((\w+),\s*map\[string\]lua\.LValue\{(.*?)\n\t\}\)`)
-	reKey := regexp.MustCompile(`"([A-Za-z0-9_]+)":`)
-	for _, m := range reBlock.FindAllStringSubmatch(text, -1) {
-		mod := luaTableModule(m[1])
-		for _, k := range extractMatch(reKey, m[2]) {
-			if mod == "" {
-				if m[1] == "weTable" {
-					syms = append(syms, "we."+k)
-				} else {
-					syms = append(syms, "we."+k)
-				}
-			} else {
-				syms = append(syms, "we."+mod+"."+k)
-			}
-		}
-	}
-	reRaw := regexp.MustCompile(`(\w+)\.RawSetString\("([A-Za-z0-9_]+)",\s*L\.NewFunction`)
-	for _, m := range reRaw.FindAllStringSubmatch(text, -1) {
-		mod := luaTableModule(m[1])
-		switch m[1] {
-		case "sessionState":
-			syms = append(syms, "we.session.state."+m[2])
-		case "weTable", "jsonTable", "sessionTable", "storageTable", "netTable", "httpTable", "wsTable",
-			"providersTable", "authTable", "oauthTable", "modelTable", "agentTable", "configTable", "eventsTable":
-			if mod == "" {
-				syms = append(syms, "we."+m[2])
-			} else {
-				syms = append(syms, "we."+mod+"."+m[2])
-			}
-		}
-	}
-	return uniqueSorted(syms), nil
-}
-
 // apiCurated holds curated one-line API signatures with RU/EN descriptions.
 var apiCurated = []struct{ sig, ru, en string }{
 	{"registerTool{name, description, schema, handler}", "зарегистрировать инструмент расширения (tools)", "register an extension tool"},
@@ -568,6 +507,7 @@ var apiCurated = []struct{ sig, ru, en string }{
 	{"we.oauth.device_start / token / refresh; authorize_start / poll / cancel", "OAuth device-flow и браузерный PKCE", "OAuth device flow and browser PKCE"},
 	{"we.agent.spawn(role, prompt, opts)", "запустить субагента по роли (permissions.agent)", "spawn a subagent by role (permissions.agent)"},
 	{"we.session.messages() / we.session.state.get|set|delete|list(key)", "сообщения сессии и состояние ветви сессии", "session messages and branch session state"},
+	{"we.session.timer.after(ms, fn) / we.session.timer.cancel(id)", "одноразовые таймеры живой сессии с явным разрешением", "one-shot live session timers with an explicit grant"},
 	{"we.storage.get|set|delete|list|namespace", "хранилище расширения ~/.we/ext-state/<name>.json (0600)", "extension storage ~/.we/ext-state/<name>.json (0600)"},
 	{"we.settings.get(key)", "значение параметра расширения из манифеста config", "extension setting value from manifest config"},
 	{"we.fs.read(path) / write(path, content) / list(path)", "файловые операции в workspace (permissions.fs)", "file operations in workspace (permissions.fs)"},

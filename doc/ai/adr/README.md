@@ -71,7 +71,7 @@
 | ADR-0052 | [0052-lua-exec-time.md](0052-lua-exec-time.md) | Структурированный запуск процессов и время в Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-166 |
 | ADR-0053 | [0053-lua-logging.md](0053-lua-logging.md) | Журналы Lua через логгер хоста | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-169, план 0101 |
 | ADR-0054 | [0054-lua-context-storage.md](0054-lua-context-storage.md) | Контекст вызова и расширенное хранилище Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-174, план 0101 |
-| ADR-0055 | [0055-system-prompt.md](0055-system-prompt.md) | Системный промпт: гибридная разметка, секции `# Tools`/`# Model`/`# Environment`, порядок «стабильные → изменчивые», сравнение с pi/opencode/codewhale | ПРОЕКТ РЕАЛИЗОВАН | D-171, план 0104 |
+| ADR-0055 | [0055-system-prompt.md](0055-system-prompt.md) | Системный промпт: гибридная разметка, секции `# Tools`/`# Model`/`# Environment`, порядок «стабильные → изменчивые», сравнение с pi/opencode/codewhale | ПРИНЯТО (реализовано, план 0104 ВЫПОЛНЕНО) | D-171, план 0104 |
 | ADR-0056 | [0056-lua-session-state.md](0056-lua-session-state.md) | Branch-aware состояние сессии Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-173, D-175, план 0101 |
 | ADR-0057 | [0057-lua-usage-widgets.md](0057-lua-usage-widgets.md) | Событие usage и очистка виджетов Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-179, D-180, план 0101 |
 | ADR-0058 | [0058-lua-net-ask.md](0058-lua-net-ask.md) | Подтверждение и динамический allowlist сети Lua | ЗАМЕНЕНО [ADR-0068](0068-lua-api-core.md) | D-181, D-182, план 0101 |
@@ -83,13 +83,13 @@
 | ADR-0064 | [0064-lua-ws-subprotocol-compression.md](0064-lua-ws-subprotocol-compression.md) | WebSocket Lua: subprotocols и сжатие | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-197, D-198, план 0101 |
 | ADR-0065 | [0065-lua-dynamic-providers-auth.md](0065-lua-dynamic-providers-auth.md) | Динамические провайдеры и OAuth-хранилище для Lua | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-199, D-200, план 0101 |
 | ADR-0066 | [0066-lua-oauth-device-flow.md](0066-lua-oauth-device-flow.md) | OAuth device-flow, token и refresh для Lua | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-201, D-202, план 0101 |
-| ADR-0067 | [0067-lua-oauth-pkce-browser.md](0067-lua-oauth-pkce-browser.md) | Браузерный OAuth-PKCE flow для Lua | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) | D-203, план 0101 |
+| ADR-0067 | [0067-lua-oauth-pkce-browser.md](0067-lua-oauth-pkce-browser.md) | Браузерный OAuth-PKCE flow для Lua | ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md) (D-205); реализовано (D-203, D-204) | D-203, план 0101 |
 | ADR-0068 | [0068-lua-api-core.md](0068-lua-api-core.md) | Lua API расширений: ядро, контекст, состояние и наблюдаемость (консолидация 0046–0060) | ДЕЙСТВУЕТ | D-205 |
 | ADR-0069 | [0069-lua-api-integrations.md](0069-lua-api-integrations.md) | Lua API расширений: сеть, HTTP/WebSocket, SQLite и OAuth-провайдеры (консолидация 0059–0067) | ДЕЙСТВУЕТ | D-205 |
-| ADR-0070 | [0070-tui-workdir-switch.md](0070-tui-workdir-switch.md) | Смена рабочего каталога в TUI (`/cd`) и CLI (`-C`/`--workdir`) | ПРОЕКТ РЕАЛИЗОВАН | D-206, план 0106 |
+| ADR-0070 | [0070-tui-workdir-switch.md](0070-tui-workdir-switch.md) | Смена рабочего каталога в TUI (`/cd`) и CLI (`-C`/`--workdir`) | ПРИНЯТО (реализовано, план 0106 ВЫПОЛНЕНО) | D-206, план 0106 |
 
 | ADR-0071 | [ADR-0071: redact CLI](../../../redact/doc/ai/adr/0071-redact-cli-subproject.md) | Подпроект `redact`: обратимый CLI-фильтр (mask/restore), рендер Markdown только по `--render`, YAML-словарь (JSON запасной, без шифрования), zero-config `we-embedded`, справка/man RU+EN, расширение шаблонов (страны, VIN/SERIAL, PKI, SSH, `login@host`), консервативность и тесты на широком корпусе документов | ПРИНЯТО (базовое ядро реализовано, план 0109) | D-217, план 0109, исследование `redact/doc/ai/research/0001` |
-| ADR-0072 | [0072-embedded-handbook.md](0072-embedded-handbook.md) | Встроенный двуязычный (RU/EN) справочник `we handbook`: компактный слой тем + сгенерированный референс из реестров + полные пользовательские руководства как есть (manual/extensions/FAQ/FEATURES/README/ROADMAP/man), команда CLI/TUI `/handbook` в транскрипт, экспорт markdown/txt, гейт `handbook-check`; внутренние нормативы не публикуются | ПРИНЯТО (проект, реализация — план 0111) | `D-224`, план 0111 |
+| ADR-0072 | [0072-embedded-handbook.md](0072-embedded-handbook.md) | Встроенный двуязычный (RU/EN) справочник `we handbook`: компактный слой тем + сгенерированный референс из реестров + полные пользовательские руководства как есть (manual/extensions/FAQ/FEATURES/README/ROADMAP/man), команда CLI/TUI `/handbook` в транскрипт, экспорт markdown/txt, гейт `handbook-check`; внутренние нормативы не публикуются | ПРИНЯТО (реализовано, план 0111 ВЫПОЛНЕНО) | `D-224`, план 0111 |
 
 | ADR-0073 | [ADR-0073](0073-handbook-public-links.md) | Очистка внутренних ссылок при встраивании, уточнение ADR-0072 | ПРИНЯТО | D-229 |
 | ADR-0074 | [0074-redaction-ask-value-replacement.md](0074-redaction-ask-value-replacement.md) | Диалог redaction approval: пары «значение → подстановка» без `***`, точная подстановка активного стиля, RPC `replacements` | ПРИНЯТО | D-233, план 0112, протокол 0087 |
@@ -98,6 +98,15 @@
 | ADR-0076 | [0076-visible-transcript-links.md](0076-visible-transcript-links.md) | Действия для видимых ссылок: копирование, загрузка фото, общий пикер | ПРИНЯТО | D-234/D-240, REQ-TUI-047 |
 
 | ADR-0077 | [0077-render-hint-system-prompt.md](0077-render-hint-system-prompt.md) | Подсказка о рендеринге Mermaid в системном промпте TUI (только main-сессия; Markdown/LaTeX не дублируются по A/B-эксперименту) | ПРИНЯТО | `D-244`, протокол 0091 |
+
+| ADR-0081 | [0081-editor-panels-above.md](0081-editor-panels-above.md) | Списки и виджеты над полем ввода TUI | ПРИНЯТО (реализовано) | `D-254` |
+| ADR-0082 | [0082-tui-autocomplete-submit.md](0082-tui-autocomplete-submit.md) | ENTER отправляет строку редактора без применения автодополнения; Tab/Shift+Tab — явное принятие | ПРИНЯТО | `D-260`, `REQ-TUI-048` |
+
+| ADR-0083 | [0083-agents-md-init.md](0083-agents-md-init.md) | Создание проектных инструкций `AGENTS.md`: CLI `we init` и TUI `/init` с подтверждением; защита `REQ-SEC-030` не ослабляется | ПРИНЯТО (реализовано, план 0119 ВЫПОЛНЕНО, QA-0104) | `D-261`, план 0119 |
+
+| ADR-0078 | [0078-transcript-scrollbar-auto-hide.md](0078-transcript-scrollbar-auto-hide.md) | Автоскрытие полосы прокрутки транскрипта | ОТЛОЖЕНО (не реализуется пока) | `D-251`, `D-255` |
+| ADR-0079 | [0079-provider-auto-resume.md](0079-provider-auto-resume.md) | Встроенное автовозобновление после временного сбоя провайдера | ПРИНЯТО (реализовано, план 0116 ВЫПОЛНЕНО, QA-0099) | `D-252`, план 0116 |
+| ADR-0080 | [0080-lua-deferred-recovery.md](0080-lua-deferred-recovery.md) | Сессионные Lua-таймеры и хук предложений при восстановлении | ПРИНЯТО (реализовано, план 0117 ВЫПОЛНЕНО, QA-0101) | `D-253`, план 0117 |
 
 ## Правила
 

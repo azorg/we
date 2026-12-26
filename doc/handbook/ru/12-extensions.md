@@ -102,6 +102,19 @@ registerTool{
 on("agent_settled", function(ev) we.log("done") end)
 ```
 
+**Таймеры Lua-сессии** используют `we.session.timer.after(ms, fn)` и `cancel(id)`.
+Нужны `permissions.session-timers: true`, доверенный проект и точное правило
+`we permissions allow session-timers --resource <абсолютный-путь-установки>`.
+Таймеры не переносятся в другую сессию и отменяются при завершении хоста.
+Лимиты и условия отмены — в разделе **Таймеры сессии** руководства `extensions`.
+
+**Предложение при восстановлении** (`permissions.recovery-proposal: true`,
+`provides.hooks: [provider_recovery_proposal]`, файл `recovery.lua`) может
+только отложить или запретить уже допустимый Go-повтор; точный путь установки
+разрешается через `we permissions allow recovery-proposal --resource <путь>`.
+Он не получает `ctx` и эффектов, а невалидный активный хук закрывает
+автоматическую попытку. Подробности и пример — в руководстве `extensions`.
+
 **Go/Python**: внешний процесс, обменивается с хостом JSON-RPC строками
 (методы `config.get`, `net.request`, `model.complete`, `ui.notify` и др.);
 протокол описан в полном руководстве `extensions`, поля — в `reference-api`.

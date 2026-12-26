@@ -20,7 +20,9 @@ offers the same actions as the CLI (`/config`, `/models`, `/mcp`,
 - Privacy and web: `/preview-request`, `/web on|off`.
 - Sessions: `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`,
   `/export`, `/import`.
-- Context: `/compact`, `/tree`, `/reload`, `/copy`, `/changelog`.
+- Context: `/compact`, `/tree`, `/reload`, `/copy`, `/clr`, `/changelog`.
+- `/clr` clears the main transcript display when idle, preserving the session,
+  model context and regular terminal scrollback. Use `/new` for a new conversation.
 - General: `/handbook`, `/help`, `/debug`, `/search`, `/cd`, `/ls`, `/pwd`,
   `/quit`, `/exit`; dynamic `/skill:<name>` and prompt templates.
 - `/help <command>` and `/<command> --help` show help without executing.
@@ -31,6 +33,8 @@ offers the same actions as the CLI (`/config`, `/models`, `/mcp`,
 - `Enter` sends; `Ctrl+J` inserts a newline; `Esc` clears/aborts.
 - `Up`/`Down` history; `Tab` completes commands, paths and arguments.
 - `@` searches workspace files; `Ctrl+V` pastes text or a file.
+- Suggestions, model/option lists and widgets (such as `todo`) are above
+  the input. In fullscreen, a list changing height does not move the cursor.
 - While working, `Esc` aborts the turn and keeps queued messages.
 - Keys are remapped in `~/.we/keybindings.yaml` (`we keys list`).
 

@@ -11,19 +11,25 @@ import (
 	"strings"
 
 	"github.com/azorg/cterm/pkg/yconf"
+	yamlgoccy "github.com/goccy/go-yaml"
 	yamlv3 "go.yaml.in/yaml/v3"
 )
 
 // readConfigFile reads a YAML or JSON configuration file, normalizes
 // pi-compatible aliases in memory and unmarshals the result into cfg.
 func readConfigFile(cfg *Config, path string) error {
+	return readScopedConfigFile(cfg, path, false)
+}
+
+func readScopedConfigFile(cfg *Config, path string, project bool) error {
 	// #nosec G304 -- config path under the fixed agent config directory
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
 	var root map[string]any
-	if yconf.IsJSON(path) {
+	isJSON := yconf.IsJSON(path)
+	if isJSON {
 		dec := json.NewDecoder(bytes.NewReader(data))
 		dec.UseNumber()
 		if err := dec.Decode(&root); err != nil {
@@ -37,6 +43,42 @@ func readConfigFile(cfg *Config, path string) error {
 	if root == nil {
 		return nil
 	}
+	if _, present := root[providerResumeKey]; present {
+		if project {
+			return fmt.Errorf("config: %s is user-only", providerResumeKey)
+		}
+		var policy ProviderAutoResumeConfig
+		if isJSON {
+			policy, err = decodeResumeJSON(data)
+			if err != nil {
+				return err
+			}
+		} else {
+			policy, err = decodeResumeYAML(data)
+			if err != nil {
+				return err
+			}
+		}
+		cfg.ProviderAutoResume = policy
+		delete(root, providerResumeKey)
+	}
+
+	// Preserve the established project overlay merge/alias semantics while
+	// rejecting the user-only key from the same immutable input snapshot.
+	if project {
+		if isJSON {
+			return json.Unmarshal(data, cfg)
+		}
+		var actual map[string]any
+		if err := decodeProjectYAML(data, &actual); err != nil {
+			return err
+		}
+		if _, present := actual[providerResumeKey]; present {
+			return fmt.Errorf("config: %s is user-only", providerResumeKey)
+		}
+		return decodeProjectYAML(data, cfg)
+	}
+
 	if err := normalizeConfigAliases(root); err != nil {
 		return err
 	}
@@ -45,6 +87,17 @@ func readConfigFile(cfg *Config, path string) error {
 		return err
 	}
 	return json.Unmarshal(normalized, cfg)
+}
+
+// Mirror yconf's defensive recovery for the project-overlay decoder. The
+// raw key check and the applied overlay must operate on the same bytes.
+func decodeProjectYAML(data []byte, target any) (err error) {
+	defer func() {
+		if recover() != nil {
+			err = yconf.ErrDecodePanic
+		}
+	}()
+	return yamlgoccy.Unmarshal(data, target)
 }
 
 var configTopAliases = map[string]string{

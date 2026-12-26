@@ -182,7 +182,7 @@ func TestToolCallWithUnresolvedPlaceholderRejected(t *testing.T) {
 	if len(results) != 1 || !results[0].IsError {
 		t.Fatalf("tool result = %+v, want IsError", results)
 	}
-	if !strings.Contains(results[0].Content, "unresolved redaction placeholder") || !strings.Contains(results[0].Content, unknown) || !strings.Contains(results[0].Content, "tool not executed") {
+	if !strings.Contains(results[0].Content, "unresolved redaction placeholder") || !strings.Contains(results[0].Content, unknown) || !strings.Contains(results[0].Content, "tool not executed") || !strings.Contains(results[0].Content, "do not retry with modified values") {
 		t.Errorf("error result = %q", results[0].Content)
 	}
 	var sawStart, sawEnd, sawError bool

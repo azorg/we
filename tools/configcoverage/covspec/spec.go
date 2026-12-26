@@ -24,11 +24,11 @@ const (
 	AuthProvider = "p1"
 )
 
-// LeafCount is the number of option leaves of the live matrix: 273 leaves of
-// config.BuildMenuTree() (config 138, models 33, keys 66, mcp 13,
+// LeafCount is the number of option leaves of the live matrix: 276 leaves of
+// config.BuildMenuTree() (config 141, models 33, keys 66, mcp 13,
 // permissions 17, trust 3, auth 3) plus the redaction.yaml leaf
 // projects.<workspace>.policy.
-const LeafCount = 274
+const LeafCount = 277
 
 // TemplateLeafCount is the number of schema leaves with template segments
 // (<name>, <id>, <provider>, <workspace>, rules[]).
@@ -178,6 +178,8 @@ func AppletRoutedOps() map[string]bool {
 // whose setter validates the value shape, so the write reaches the real
 // domain setter instead of failing on parsing.
 var fallbackValues = map[string]string{
+	"config:provider-auto-resume.delay":                 "90s",
+	"config:provider-auto-resume.max-delay":             "6m",
 	"config:defaultProvider":                            "p1",
 	"config:defaultThinkingLevel":                       "low",
 	"config:thinkingBudgets":                            "high=8192",

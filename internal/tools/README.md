@@ -21,6 +21,7 @@ under the active permission mode before calling Execute.
 - [func SandboxKind](#SandboxKind)
 - [func WebToolsEnabled](#WebToolsEnabled)
 - [func WithLimits](#WithLimits)
+- [func WithPrivGuard](#WithPrivGuard)
 - [func WithWebAllowPrivate](#WithWebAllowPrivate)
 - [func WithWebTools](#WithWebTools)
 - [func WithWebToolsSwitch](#WithWebToolsSwitch)
@@ -32,6 +33,10 @@ under the active permission mode before calling Execute.
   - [func AllowAllPolicy](#AllowAllPolicy)
   - [func ApprovedPolicy](#ApprovedPolicy)
   - [func StrictPolicy](#StrictPolicy)
+- [type PrivGuard](#PrivGuard)
+  - [func PrivGuardFrom](#PrivGuardFrom)
+  - [func (*PrivGuard) Off](#PrivGuard.Off)
+  - [func (*PrivGuard) SetOff](#PrivGuard.SetOff)
 - [type Registry](#Registry)
   - [func NewBuiltins](#NewBuiltins)
   - [func NewDefaultBuiltins](#NewDefaultBuiltins)
@@ -110,7 +115,7 @@ const (
 ```
 
 <a name="CallResource"></a>
-## func [CallResource](<guard.go#L78-L105>)
+## func [CallResource](<guard.go#L82-L109>)
 
 CallResource extracts the permission resource (command or path) from a
 tool call's JSON input.
@@ -167,6 +172,15 @@ WithLimits attaches tool limits to ctx.
 
 ```go
 func WithLimits(ctx context.Context, l Limits) context.Context
+```
+
+<a name="WithPrivGuard"></a>
+## func [WithPrivGuard](<priv_guard.go#L21-L23>)
+
+WithPrivGuard carries the guard to the shell execution boundary.
+
+```go
+func WithPrivGuard(ctx context.Context, g *PrivGuard) context.Context
 ```
 
 <a name="WithWebAllowPrivate"></a>
@@ -296,20 +310,21 @@ type Policy struct {
 ```
 
 <a name="AllowAllPolicy"></a>
-### func [AllowAllPolicy](<guard.go#L48-L57>)
+### func [AllowAllPolicy](<guard.go#L49-L58>)
 
 AllowAllPolicy returns the full-access policy (explicit --full-access/--yolo).
+The built-in Bash tool independently enforces the operator's privilege guard.
 
 ```go
 func AllowAllPolicy() Policy
 ```
 
 <a name="ApprovedPolicy"></a>
-### func [ApprovedPolicy](<guard.go#L62-L68>)
+### func [ApprovedPolicy](<guard.go#L63-L69>)
 
 ApprovedPolicy returns the policy for an explicitly approved action: paths,
-network, and destructive commands are allowed, while privilege escalation,
-protected config writes, and secret reads still require full-access.
+network, and destructive commands are allowed. Protected config writes and
+secret reads still require full-access; the Bash privilege guard is independent.
 
 ```go
 func ApprovedPolicy() Policy
@@ -322,6 +337,43 @@ StrictPolicy returns the default guard policy (everything restricted).
 
 ```go
 func StrictPolicy() Policy
+```
+
+<a name="PrivGuard"></a>
+## type [PrivGuard](<priv_guard.go#L12>)
+
+PrivGuard carries the operator's process-local shell privilege setting.
+Its zero value, or an absent guard, keeps the protection on.
+
+```go
+type PrivGuard struct{ off atomic.Bool }
+```
+
+<a name="PrivGuardFrom"></a>
+### func [PrivGuardFrom](<priv_guard.go#L26-L29>)
+
+PrivGuardFrom returns the guard carried by ctx, or nil for the default.
+
+```go
+func PrivGuardFrom(ctx context.Context) *PrivGuard
+```
+
+<a name="PrivGuard.Off"></a>
+### func (*PrivGuard) [Off](<priv_guard.go#L15>)
+
+Off reports whether the operator disabled the application-level check.
+
+```go
+func (g *PrivGuard) Off() bool
+```
+
+<a name="PrivGuard.SetOff"></a>
+### func (*PrivGuard) [SetOff](<priv_guard.go#L18>)
+
+SetOff updates the guard for subsequent shell calls.
+
+```go
+func (g *PrivGuard) SetOff(off bool)
 ```
 
 <a name="Registry"></a>

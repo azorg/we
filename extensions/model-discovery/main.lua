@@ -971,8 +971,15 @@ function register()
     tools = {},
     commands = {{
       name = COMMAND_NAME,
-      description = "Model discovery: /model-discovery"
-        .. " [status|start|login|poll|cancel|remove]",
+      description = "Manage provider discovery and login with /model-discovery",
+      subcommands = {
+        {name = "status", description = "Show discovery status"},
+        {name = "start", description = "Start device login"},
+        {name = "login", description = "Start browser login"},
+        {name = "poll", description = "Check pending login"},
+        {name = "cancel", description = "Cancel pending login"},
+        {name = "remove", description = "Remove stored login"},
+      },
     }},
     hooks = {},
   }

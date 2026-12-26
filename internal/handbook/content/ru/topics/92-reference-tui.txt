@@ -11,6 +11,8 @@ tags: [tui, команды, клавиши, футер, reference]
 
 - `/changelog` — show version/changelog pointer
   - Show the we version and pointers to ChangeLog/CHANGELOG.md and documentation.
+- `/clr` — clear the visible transcript
+  - Clear the main transcript display without starting a new session or changing model context. Run when idle. In regular mode terminal scrollback is preserved; without a TTY past output cannot be erased.
 - `/compact` — compact context with archive (`/compact [instructions]`)
   - arg `instructions` — optional compaction instructions
   - Compact older conversation history into a local summary while archiving the full session.
@@ -34,6 +36,9 @@ tags: [tui, команды, клавиши, футер, reference]
 - `/help` — show commands and keys (`/help [command]`)
   - arg `command` — command name (with or without leading /)
   - List all available TUI commands grouped by category and editor keys, or show detailed help for one command without executing it.
+- `/init` — create project instructions (AGENTS.md) (`/init [AGENTS.md|CLAUDE.md] [--claude]`)
+  - arg `file` — instruction file to create: AGENTS.md (default) or CLAUDE.md
+  - Create project instructions (AGENTS.md; CLAUDE.md optionally) from a starter template in the session working directory after y/n confirmation. The TUI host writes the files directly, so agent file tools keep refusing writes to AGENTS.md/CLAUDE.md; existing files are never overwritten. After creation the context is reloaded and the [Context] section lists the new file for subsequent turns (the trust prompt may ask first in an untrusted project). Use CLAUDE.md or --claude to create CLAUDE.md as well.
 - `/ls` — list directory contents with ls arguments (`/ls [ls-arguments...]`)
   - arg `ls-arguments` — ls flags and paths (for example -l, -h, -a, -1, -R, --)
   - Run ls with the given arguments in the session working directory: the same flags and paths as ls (-l, -h, -a, -A, -1, -F, -R, -t, -r, -S, -d, --) are passed as argv without a shell to the system ls from PATH (leading ~/ expands), with a built-in fallback when ls is unavailable. -h/--help go to ls; use /help /ls for we help. Output is a read-only transcript block (max 200 lines); no model call and no approval.
@@ -91,17 +96,23 @@ tags: [tui, команды, клавиши, футер, reference]
 - `/preview-request` — preview masked provider request (`/preview-request <prompt...>`)
   - arg `prompt` — prompt text (supports @path mentions)
   - Build and print the masked provider request for the prompt (including history, system prompt, tools and @path attachments) without sending it.
+- `/priv-guard` — show shell privilege guard status
+  - Show whether the built-in shell privilege guard is on or off without changing it.
+- `/priv-guard-off` — disable the shell privilege guard for this process
+  - Disable the built-in shell privilege guard until it is restored or the process exits. Tool approvals and OS restrictions still apply.
+- `/priv-guard-on` — restore the shell privilege guard
+  - Restore the built-in shell privilege guard for subsequent commands.
 - `/clone` — clone current session
   - Alias for /fork: save the current session and fork it into a new session.
-- `/export` — export session JSONL/HTML (`/export [path]`)
-  - arg `path` — output file path
-  - Save and export the current session as JSONL (or HTML when the path ends with .html).
+- `/export` — export session JSONL/HTML (`/export [--html] [path]`)
+  - arg `path` — output file path (--html selects HTML)
+  - Save and export the current session as JSONL (or self-contained HTML with --html or a .html/.htm path; HTML opens in a browser and can be re-imported).
 - `/fork` — fork current session (`/fork [message-index]`)
   - arg `message-index` — 1-based message index prefix to keep
   - Save the current session and fork it into a new session with copied history; /fork <index> keeps the prefix up to message index.
-- `/import` — import a JSONL session (`/import <path>`)
-  - arg `path` — session JSONL path
-  - Import a JSONL session file into the session store and switch to it.
+- `/import` — import a JSONL/HTML session (`/import [--html] <path>`)
+  - arg `path` — session JSONL or HTML path (--html forces HTML)
+  - Import a JSONL or HTML session file into the session store and switch to it (format is auto-detected; --html forces HTML).
 - `/name` — set session name (`/name [name]`)
   - arg `name` — session display name
   - Show or set the human-readable display name of the current session.

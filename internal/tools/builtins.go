@@ -67,7 +67,7 @@ func NewBuiltins() *Registry {
 	})
 	r.Register(Tool{
 		Name:        "bash",
-		Description: "Run a shell command in the working directory and return combined stdout/stderr and exit code.",
+		Description: "Run a shell command in the working directory and return combined stdout/stderr and exit code. Use timeout_ms for long-running commands; grep/rg exit code 1 means no matches.",
 		Schema: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -255,7 +255,7 @@ func handleEdit(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	text := string(data)
 	count := strings.Count(text, in.Old)
 	if count == 0 {
-		return Result{Output: fmt.Sprintf("edit %s: old text not found", in.Path), IsError: true}, nil
+		return Result{Output: fmt.Sprintf("edit %s: old text not found; read the file or relevant lines and retry once with the exact text", in.Path), IsError: true}, nil
 	}
 	if count > 1 && !in.ReplaceAll {
 		return Result{Output: fmt.Sprintf("edit %s: old text occurs %d times (use replace_all)", in.Path, count), IsError: true}, nil
@@ -293,6 +293,7 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	if strings.TrimSpace(in.Command) == "" {
 		return Result{Output: "command is required", IsError: true}, nil
 	}
+	pol.AllowPrivilegeEscalation = PrivGuardFrom(ctx).Off()
 	if err := checkBashCommand(workDir, in.Command, pol); err != nil {
 		return Result{Output: err.Error(), IsError: true}, nil
 	}
@@ -339,7 +340,7 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	elapsed := time.Since(start).Round(time.Millisecond)
 	output := buf.String()
 	if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
-		return Result{Output: fmt.Sprintf("command timed out after %s (elapsed %s, cause: %v); process group killed\n%s", timeout, elapsed, runCtx.Err(), output), IsError: true}, nil
+		return Result{Output: fmt.Sprintf("command timed out after %s (elapsed %s, cause: %v); process group killed\n%s\nhint: for long-running commands set timeout_ms explicitly or split the command into smaller steps.", timeout, elapsed, runCtx.Err(), output), IsError: true}, nil
 	}
 	if runCtx.Err() != nil {
 		return Result{Output: fmt.Sprintf("command canceled after %s (cause: %v); process group killed\n%s", elapsed, runCtx.Err(), output), IsError: true}, nil
@@ -350,7 +351,11 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 		if errors.As(err, &ee) {
 			code = ee.ExitCode()
 		}
-		return Result{Output: fmt.Sprintf("exit code %d\n%s", code, output), IsError: true}, nil
+		result := fmt.Sprintf("exit code %d\n%s", code, output)
+		if strings.TrimSpace(output) == "" && shellHasOutputRedirect(in.Command) {
+			result += "\nhint: command exited non-zero with no output; if output was redirected to a file, read that log or rerun without redirecting output."
+		}
+		return Result{Output: result, IsError: true}, nil
 	}
 	return Result{Output: output}, nil
 }

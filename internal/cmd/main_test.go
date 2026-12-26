@@ -8,19 +8,27 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	dir, err := os.MkdirTemp("", "we-test-sessions-*")
-	if err == nil {
-		_ = os.Setenv("WE_SESSION_DIR", dir)
+	dir := os.Getenv("WE_SESSION_DIR")
+	ownSessions := false
+	if dir == "" {
+		if created, err := os.MkdirTemp("", "we-test-sessions-*"); err == nil {
+			dir, ownSessions = created, true
+			_ = os.Setenv("WE_SESSION_DIR", dir)
+		}
 	}
-	agentDir, err2 := os.MkdirTemp("", "we-test-agent-*")
-	if err2 == nil {
-		_ = os.Setenv("WE_AGENT_DIR", agentDir)
+	agentDir := os.Getenv("WE_AGENT_DIR")
+	ownAgent := false
+	if agentDir == "" {
+		if created, err := os.MkdirTemp("", "we-test-agent-*"); err == nil {
+			agentDir, ownAgent = created, true
+			_ = os.Setenv("WE_AGENT_DIR", agentDir)
+		}
 	}
 	code := m.Run()
-	if dir != "" {
+	if ownSessions {
 		_ = os.RemoveAll(dir)
 	}
-	if agentDir != "" {
+	if ownAgent {
 		_ = os.RemoveAll(agentDir)
 	}
 	os.Exit(code)

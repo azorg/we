@@ -497,6 +497,28 @@ outcome (`completed`, `progress_stall`, `budget_exhausted`, `session_limit`,
 session (`run-outcome`); provider errors are classified at the
 `internal/llm` boundary.
 
+After short retries, provider auto-resume retries only the current prepared request
+when the provider is temporarily unavailable and no output (including hidden thinking,
+tool fragments or usage) was received. It does not rerun tools, continue an interrupted
+stream or recover a stopped process. A provider may charge for more than one attempt.
+Local waits default to 1, 2, 4, then 5 minutes; a later server retry time takes priority.
+CLI and RPC without another deadline admit retries for up to 15 minutes from the
+first eligible failure in a turn. Already admitted requests keep their normal timeouts.
+TUI waits can be cancelled with Esc (return to the main tab first if observing a child),
+CLI with Ctrl+C, and RPC with `abort`. Text status goes to stderr; JSONL/RPC use
+`retry` with `phase: provider_auto_resume`.
+
+In the user configuration only, `provider-auto-resume.delay` and `provider-auto-resume.max-delay`
+accept durations with units (1s to 24h, initial delay no greater than the maximum).
+Omission, numeric `0`, and strings `"0"` and `"0s"` select the respective 1m/5m defaults.
+To opt out, run `we config config:provider-auto-resume.disable true` or
+`/config provider-auto-resume.disable true`, then restart `we`; `reload` is not enough.
+`retry.enabled: false` disables both short and long retries. A server-directed wait
+above 30 seconds skips the short retry, even if `retry.maxDelayMs` or
+`retry.provider.maxRetryDelayMs` is set higher. The next eligible phase honors
+that deadline without shortening it. The independent `auto-continue-at-usage-limit`
+option remains off unless enabled explicitly.
+
 ## Running tasks
 
 ```bash
@@ -513,6 +535,12 @@ we run --mode json "emit JSONL events"  # machine-readable output (JSONL only on
 # RPC: JSONL initialize/prompt/abort/shutdown commands on stdin, responses/events on stdout
 # In TUI, Anthropic/OpenAI responses stream incrementally (thinking/text preview; --mode json emits message_update)
 ```
+
+Long options of built-in CLI commands and TUI slash commands follow the Go
+`flag` package convention: one or two leading dashes are equivalent
+(`-html` is the same as `--html`, `-path FILE`/`-path=FILE` as
+`--path FILE`/`--path=FILE`). A single `-` remains an operand and `--` ends
+option parsing.
 
 ### System prompt
 
@@ -552,7 +580,7 @@ settings can be inspected and changed in both interfaces.
 | `chat` (default) | nothing; every tool requires an explicit rule or approval | first steps, untrusted projects |
 | `ask` | workspace reads (`read`, `grep`, `find`, `ls`, `idx`, `handbook`) | exploring and reading code |
 | `accept-edits` | workspace reads and edits (`write`, `edit`) | active coding, commands still ask |
-| `full-access` | all tools, approvals and guardrails bypassed (except managed policy) | deliberately, in an isolated environment |
+| `full-access` | all tools without approvals; the privilege guard and managed policy still apply | deliberately, in an isolated environment |
 | `all` | same as `full-access` | short directive alias for `full-access` |
 | `read-all` | same as `ask`: all reads (`read`, `grep`, `find`, `ls`, `idx`, `handbook`) without approval, writes/commands still ask | short directive alias for `ask` |
 
@@ -675,12 +703,22 @@ The working directory is the workspace root; file tools are confined to it
 and symlink escapes are blocked. Even with an explicit approval (except
 explicit `full-access`) the following are denied:
 
-- privilege escalation (`su`, `sudo`, `doas`, `pkexec`, setuid, etc.);
 - writes to protected paths: `.we/`, `.git/`, rules and instructions (`AGENTS.md`, `CLAUDE.md`, `*.rules`), hooks, CI (`.github/workflows`, GitLab CI), secrets (`.env`, `*.pem`, `*.key`, `id_rsa*`, `auth.yaml`);
 - reads of known secret paths (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gcloud`, keychain);
 - destructive commands (`rm -rf`, `dd`, `mkfs`, `git reset --hard`, `git push --force`, history rewriting);
 - network and exfiltration commands (`curl`, `wget`, `nc`, `ssh`, `scp`, etc.) by default; cloud metadata, privileged sockets and SSH/credential helper access are blocked;
 - dynamic/obfuscated constructs (`base64 -d`, `| sh`, `$(...)`, backticks) require explicit approval or `full-access`.
+
+The built-in `bash` privilege guard (`su`, `sudo`, `doas`, `pkexec`, etc.)
+starts ON even in `full-access`. Use `we --priv-guard-off` on a terminal,
+`we tui --priv-guard-off`, or `we run --priv-guard-off <prompt>` to start
+with it OFF. In the TUI, `/priv-guard` reports the state without changing
+it, `/priv-guard-off` turns it off with a warning, and `/priv-guard-on`
+restores it for subsequent shell calls. There is no configuration key and
+the setting does not survive restart. Disabling it neither grants tool
+approval nor bypasses managed policy or the OS sandbox; the shell tool does
+not provide an interactive TTY for password prompts. Uninspectable shell
+syntax is rejected when the privilege guard is ON, even in `full-access`.
 
 Shell commands run in a sanitized environment (secrets and `WE_*`
 removed) with time/output/memory/process limits (see "Resource limits");
@@ -892,7 +930,11 @@ redaction settings can only narrow user settings.
 argument is not a registered command, it is treated as a prompt (use `--`
 for prompts that start with a dash). Sessions: `we ls` (list saved sessions,
 `--json`), `we --resume <id> "<prompt>"` or `we --resume <id> run ...`
-(continue a saved session), `we session ...`. Extension packages:
+(continue a saved session), `we session ...` (including `export` to
+JSONL/HTML; `--html` selects or forces HTML; without a file CLI prints to
+stdout and TUI writes `<id>.jsonl`/`<id>.html` in the workspace; the HTML
+page opens in a browser and imports back via `we session import`/`/import`;
+images stay JSONL-only). Extension packages:
 `we pack`/`export`/`import`, `we list`, `we install`, `we remove`/`uninstall`;
 `we update` explicitly reports that no update channel is configured in 0.0.1.
 
@@ -1080,9 +1122,33 @@ and applies immediately, including the run in flight (`Working`): the tools
 join the next model step; `/web off` removes them from the next step and a
 call to a disabled tool is rejected; off by default at startup); Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
-`/compact`, `/tree`, `/reload`, `/copy`, `/changelog`; General — `/handbook`, `/help`,
+`/compact`, `/tree`, `/reload`, `/copy`, `/clr`, `/changelog`; General — `/handbook`, `/init`, `/help`,
 `/search`, `/debug`, `/cd`, `/ls`, `/pwd`, `/quit`, `/exit`; Custom —
-`/skill:<name>`, `/<prompt-template>`. The embedded handbook —
+`/skill:<name>`, `/<prompt-template>`.
+`/clr` clears the main transcript display without resetting the session,
+model context, or saved history. Run it when idle. In regular mode it clears
+only the visible terminal page, not scrollback; without a TTY, past output
+cannot be erased. Use `/new` to start a new conversation.
+Creating project instructions uses `/init [AGENTS.md|CLAUDE.md] [--claude]`:
+without arguments it creates `AGENTS.md`; `--claude` adds `CLAUDE.md`; a
+positional `CLAUDE.md` creates that file only. The TUI asks for `y/n`
+confirmation and `n` cancels without writing. Existing files are never
+overwritten (`error: init: AGENTS.md already exists`). The host writes the
+files directly rather than through the agent file tools, so protected-path
+rules for `AGENTS.md`/`CLAUDE.md` still apply to the agent; the context is
+then reloaded and `[Context]` prints the new file, and the next request
+includes `# Project instructions` without a restart. In an untrusted
+project the trust prompt is shown first and the file is not loaded until
+you trust the project. CLI equivalent: `we init [dir] [--yes] [--claude]`
+(`--yes` confirms non-interactively; on a TTY it asks `y/N`; without
+`--yes` outside a TTY it fails with a hint).
+
+In fullscreen and regular mode, `/compact` shows a spinner while the model
+prepares a summary. Press `Esc` (the default interrupt key) once to cancel
+without losing your draft or changing the session history. You can edit the
+draft while waiting; submit it after compaction finishes.
+
+The embedded handbook —
 `/handbook [topic | search <query> | manual <section> | ...]` — opens a
 modal read-only pager in the transcript area with `less`-style search and
 navigation (`/` search, `Enter`, `n`/`N` matches, `?` reverse search,
@@ -1331,11 +1397,15 @@ filters); it switches only the active session model and runtime
 `last-model` and never changes `default-model` (the default is set
 via `/models default-model <ref>`). Saving the default model via Ctrl+S has been removed.
 
-The layout matches pi: transcript with padding and word wrap, editor framed by
-two `─` rules without a `> ` prefix, long editor lines soft-wrap with the
-cursor at the visual cell, and live `/` (commands) and `@` (files/dirs)
-autocomplete below the editor: `Tab` accepts, Up/Down and PageUp/PageDown
-select, Esc closes the menu, Enter accepts and submits. Paste is normalized
+The transcript has padding and word wrap, and the fullscreen editor has two
+`─` rules, no `> ` prefix, and soft wrapping. Unlike pi, `we` shows live `/`
+and `@` completions, model/option lists, and widgets such as `todo` above the
+input. In fullscreen, filtering and widget updates leave the input row and
+cursor in place unless the input itself wraps. `Tab`/`Shift+Tab` cycle
+suggestions; Up/Down and PageUp/PageDown select, Esc closes the menu, and
+Enter submits the text exactly as typed — an open completion never changes
+the command (`Tab`/`Shift+Tab` are the explicit way to accept a candidate).
+Paste is normalized
 (CRLF/tab/control characters); large pastes (>10 lines or >1000 runes) are
 inserted as an atomic `[paste #N <N> lines]` marker and expanded on submit.
 `Ctrl+V` (`app.input.paste`; `Alt+V` is also bound by default on Windows/WSL)
@@ -1799,6 +1869,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we doctor` | diagnose configuration, providers, permissions and paths |
 | `we idx ...` | workspace index: `build/check/stats/search/sym/refs/file/map/docs/mcp` (auto-refreshed cache outside git) |
 | `we handbook ...` | embedded bilingual handbook: `list`, `<topic>`, `search <query>`, `manual/extensions/faq/features/readme/roadmap/man`, `full/all`, `export`, `--lang`, `--format`, `--json` |
+| `we init [dir] [--yes] [--claude]` | create project instructions `AGENTS.md` (and `CLAUDE.md` with `--claude`); explicit confirmation, no overwrite |
 | `we help [command]` | full help |
 
 ### Main options
