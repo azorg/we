@@ -90,6 +90,7 @@ AC-TUI-08	PASS	`REQ-TUI-047`, `D-240`: unit `pkg/remoteimage` (публичны�
 AC-TUI-09	PASS	REQ-TUI-048, D-260, ADR-0082: unit internal/tui (TestEnterSubmitsTypedInputWithoutApplyingCompletion, TestPathCompletionStillOffersWorkspaceFiles, TestHandleExportRefusesExistingExplicitTarget, TestExtensionSubcommandCompletionDoesNotInvoke), internal/cliui, tmux UI-004, аудит 0082	BUG 0143/0144
 AC-TUI-10	PASS	`REQ-TUI-049`, ADR-0083: unit `internal/tui` (`TestInitCommand*`), `internal/core` (`TestContextFilesReloadAfterCreate`), tmux `UI-107`, `make commands-check`	-
 AC-UX-001	PASS	`doc/ai/qa/0007.ux-acceptance.md`: чистый HOME/копия бинаря, `--version/--help`, CLI/TUI wizard cloud+local, mock сценарий, RU/EN, доступность/tmux UI-001..024, понятные ошибки; финальное утверждение Автора	-
+AC-WIN-01	PLANNED	План 0121 S0a–S6: графы зависимостей, кросс-сборка и отдельная нативная приёмка	-
 AC-ZERO-001	PASS	`doc/ai/qa/0008.zero-config.md`: копирование бинаря в PATH, пустой HOME, `--version/--help`, `we -p` с mock env, TUI старт/отмена мастера/quit; E2E-001	-
 INV-BUILD-001	PASS	`CGO_ENABLED=0`, 5 внешних модулей в `pkg/EXTERNAL.md`, `check-external` PASS	-
 INV-BUILD-002	PASS	версия только из `VERSION.txt`, проверяется `check-scaffold.sh`	-
@@ -174,6 +175,7 @@ REQ-E-004	PASS	`limits.*`: bash timeout/output/read/grep, memory/process/file-si
 REQ-E-010	PASS	Go 1.27+, CGO_ENABLED=0, Linux amd64 build/tests, arm64/Windows cross-build, Windows Wine smoke PASS, macOS plan-only; build-tags для платформенного кода	-
 REQ-E-011	PASS	80x24 и 40x10 layout (UI-020), resize/NO_COLOR/TERM=dumb, PTY/tmux `make tui-pty-check`/`tui-tmux-check`; без TTY line-режим	-
 REQ-E-012	PASS	`--offline` блокирует non-loopback HTTP (`offlineTransport`), локальный ollama без токена, тесты `TestDefaultHTTPClientOffline*`/`Test_Main_Run*`	-
+REQ-E-013	PLANNED	ADR-0084, план 0121 S0a: изоляция Windows в корневом дереве windows/	-
 REQ-E-020	PASS	полное клавиатурное управление, `/keys`/`keybindings.yaml`, pi-горячие клавиши (`ctrl+l`=/model, `ctrl+p`/`ctrl+shift+p`/`alt+p` цикл моделей, `ctrl+x` copy, session actions; без `app.model.save`/Ctrl+S-сохранения default), нормализация/переназначение и CSI-u/modifyOtherKeys (`TestPiHotkeysAndKeybindingRemapping`), контраст/NO_COLOR/plain, 40x10; ограничения экранных дикторов/изображений — `OPEN-07` явно	-
 REQ-E-021	PASS	TUI pi-уровень: fullscreen/regular, лейаут/редактор/графемы/autocomplete/скроллбар/поиск/очереди/streaming/retry/pending/tool/thinking/темы/команды/trust-модал/UI-API; `make tui-tmux-check` UI-001..024, PTY/golden; расширенные терминальные возможности — `OPEN-16`	-
 REQ-E-022	PASS	ошибки с контекстом/подсказками (config/run/auth/doctor), JSON-ошибки `error`/коды в json/rpc, без секретов; тесты/логи	-

@@ -5,4 +5,4 @@
 `doc/ai/debt/NNNN.<тема>.md` (`TD-NNN`) и реестр `doc/ai/debt/TECH-DEBT.md`
 — единственный источник состояния техдолга (очередь FIFO там же).
 
-Открытых задач нет на 2026-12-26; история — git, `AGENT-LOG.md`, `doc/ai/quality/DECISIONS.md`, `ROADMAP.md`.
+- [~] WIN-0121 — [ADR-0084](doc/ai/adr/0084-windows-native.md) принят; матрица утверждена, завершить требования и модель угроз S0: [план 0121](doc/ai/plans/0121.plan-windows-native.md). Нативная приёмка отложена.

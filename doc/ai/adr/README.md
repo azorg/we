@@ -103,6 +103,7 @@
 | ADR-0082 | [0082-tui-autocomplete-submit.md](0082-tui-autocomplete-submit.md) | ENTER отправляет строку редактора без применения автодополнения; Tab/Shift+Tab — явное принятие | ПРИНЯТО | `D-260`, `REQ-TUI-048` |
 
 | ADR-0083 | [0083-agents-md-init.md](0083-agents-md-init.md) | Создание проектных инструкций `AGENTS.md`: CLI `we init` и TUI `/init` с подтверждением; защита `REQ-SEC-030` не ослабляется | ПРИНЯТО (реализовано, план 0119 ВЫПОЛНЕНО, QA-0104) | `D-261`, план 0119 |
+| ADR-0084 | [0084-windows-native.md](0084-windows-native.md) | Нативная Windows: кросс-сборка на Linux, отложенная приёмка | ПРИНЯТО | `D-263`, план 0121 |
 
 | ADR-0078 | [0078-transcript-scrollbar-auto-hide.md](0078-transcript-scrollbar-auto-hide.md) | Автоскрытие полосы прокрутки транскрипта | ОТЛОЖЕНО (не реализуется пока) | `D-251`, `D-255` |
 | ADR-0079 | [0079-provider-auto-resume.md](0079-provider-auto-resume.md) | Встроенное автовозобновление после временного сбоя провайдера | ПРИНЯТО (реализовано, план 0116 ВЫПОЛНЕНО, QA-0099) | `D-252`, план 0116 |
