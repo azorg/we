@@ -3,7 +3,7 @@
 | Поле | Значение |
 |---|---|
 | Дата | 2026-12-25 |
-| План | [BUG 0135](bugs/0135.lua-utf8-truncation.md): обрезка текста в Lua-расширениях сохраняет UTF-8, лимиты считаются по символам. |
+| План | D-252/0116: [план 0116](plans/0116.plan-provider-auto-resume.md) ВЫПОЛНЕНО, приёмка [QA-0099](qa/0099.provider-auto-resume-acceptance.md); D-253/0117: [план 0117](plans/0117.plan-lua-deferred-recovery.md) — таймеры подключены, Lua-хук не активирован до решения по изоляции. |
 | Футер и отмена | Счётчик правил `perm:<N>`; [BUG 0115](bugs/0115.escape-idx.md) — встроенный `idx` учитывает отмену хода при обновлении индекса. |
 | Ширина графем | D-232, REQ-TUI-006: стартовая калибровка ширины по CSI 6n; BUG 0116 исправлен, профили VS16/ZWJ/модификаторов и fallback; UI-098 — 7 эмуляторов PASS |
 | Контекст main | D-230: до usage оценка с `~` включает системный промпт, инструменты и историю; затем сохраняется измерение последнего вызова. Проверка UI-097. |
@@ -21,15 +21,27 @@
 
 ## Текущий контекст (передача сессии 2026-12-22, перед пересборкой/перезапуском `we`)
 
+- **2026-12-26: HTML-обмен сессиями (`REQ-SES-003`, `D-258`, `D-259`, план 0118)**: HTML-экспорт содержит скрытый канонический JSON payload (`<pre id="we-session-data" hidden>`) и импортируется обратно без разбора вёрстки; флаг `--html` для `we session export`/`import` и TUI `/export`/`/import` (вместо `--format`); CLI без файла — stdout, TUI без пути — `<id>.jsonl`/`<id>.html` в рабочем каталоге; изображения в HTML не встраиваются (`REQ-LLM-013`) — fail-closed с указанием JSONL; тесты `internal/session/html_interchange_test.go`, CLI/TUI; подробности — [протокол 0100](qa/0100.session-html-interchange.md), [исследование 0033](research/0033.session-interchange-format.md).
+
+- **2026-12-26: CPU redaction vault ([BUG 0142](bugs/0142.redact-token-scan-cpu.md))**: `decodeEscapesLocked` -> `tokenAtLocked` перебирал весь `tokenTo` на каждый байт текста; добавлен ленивый байтовый trie и инвалидация в `registerLocked`/`ImportVault`; регресс `pkg/redact/token_index_test.go` (FAIL 7,76 с до / PASS 0,07 с после, `dist/bugs/0142/`).
+
+- **2026-12-26: Enter внутри slash-команды ([BUG 0141](bugs/0141.tui-slash-enter-mid-token.md))**: после вставки `/` перед `ls` Enter запускает `/ls` без подстановки подсказки; регресс Go и `UI-056` прошли.
+
+- **2026-12-26: разделитель меню ([BUG 0139](bugs/0139.tui-menu-transcript-gap.md))**: перед списком над полем ввода добавляется пустая строка; `UI-102` проверяет файл, модель и настройки, не меняя строку ввода в fullscreen.
+
+- **2026-12-26: Lua-подкоманды (`D-257`)**: `register().commands[].subcommands` позволяет дополнить `/todo cle` и аналогичные команды без вызова Lua на Tab. Обновлены семь пилотов с фиксированными действиями; `UI-104` прошёл.
+
+- **2026-12-25: `/clr` (`D-256`)**: локальная очистка основного транскрипта без сброса контекста и сессии; в `regular` сохраняется история терминала. Проверка `UI-103` и полный изолированный tmux-прогон — 89 проверок.
+
 - **2026-12-25: автодополнение домашнего каталога ([BUG 0137](bugs/0137.tui-at-home-completion.md))**: поиск `@~/` учитывает прямых потомков каталога до обхода поддеревьев; регресс в Go и tmux `UI-024` подтвердил исправление.
 
 - **2026-12-25: TODO-виджет: перевод строки (`BUG 0138`)**: в `internal/tui/layout.go` `editorWidgetLines` двойное экранирование `\n` не разделяло строки виджета; исправлено на реальный разделитель, регресс `TestWidgetNewlineSplitsRows` (`before.log` FAIL на `f150fd93` → `after.log` PASS); подробности — [BUG 0138](bugs/0138.todo-widget-newline.md).
 
 - **2026-12-25: TODO-напоминания (`BUG 0136`, `we-todo-reminder`)**: `todo_write` получил короткое описание, строку-напоминание в результате и `request_append("context")` (`request-append: [context]`) при открытых пунктах; тесты `extensions/todo` 12/12 PASS, `--preview-request` показывает `[TODO]`; обновлены README/руководство RU/EN и все 13 установленных расширений в `~/.we/ext`; подробности — [BUG 0136](bugs/0136.todo-close-reminder.md). `tools/luaskill` lint-исправление — `a1e0e20f`. Событие `retry_ready` из параллельного изменения d252 требует обновления инвентаря SKILL по `REQ-EXT-071` в его коммите.
 
-- **2026-12-25: автоскрытие полосы прокрутки отложено (`D-255`, `ADR-0078`)**: по решению Автора автоскрытие пока не реализуется, ADR сохранён на будущее; реализация `1a41441e` откатана (включая `fullscreen-scrollbar-idle-seconds`), сохранено исправление передачи событий перетаскивания мыши (`?1002`) и встроенного выделения без `Shift`. Проверка `UI-101` — `deferred`; тесты `TestMouseDragSelectionWithoutShift`, `TestTranscriptScrollbarDragKeepsGesture`.
-
 - **2026-12-25: SKILL внесён в SPEC, дрейф Lua API закрыт (`REQ-EXT-071`)**: `.agents/skills/we-ext-lua/SKILL.md` объявлен нормативным авторским скилом (`SPEC.md` §4.8, `SPEC-D` §5.9), содержит инвентарь Lua API (111 символов) и событий (37 имён); общий извлекатель `internal/extapi` используется `tools/handbook` и новым гейтом `tools/luaskill` (`make lua-skill-check` в `make lua-check`/`make check`). Тесты дрейфа добавления/удаления/переименования API и событий — `internal/extapi`, `tools/luaskill`; `95-reference-api` перегенерирован; подробности — [research 0032](research/0032.lua-extension-skill.md) §2a. Гейты `lua-check`, `trace-check`, `handbook-check`, `readme-check`, `blanklines-check`, `scaffold-check`, `glossary-check`, `code-docrefs`, `secdev-check` PASS; push не выполнялся.
+
+- **2026-12-25: автоскрытие полосы прокрутки отложено (`D-255`, `ADR-0078`)**: по решению Автора автоскрытие пока не реализуется, ADR сохранён на будущее; реализация `1a41441e` откатана (включая `fullscreen-scrollbar-idle-seconds`), сохранено исправление передачи событий перетаскивания мыши (`?1002`) и встроенного выделения без `Shift`. Проверка `UI-101` — `deferred`; тесты `TestMouseDragSelectionWithoutShift`, `TestTranscriptScrollbarDragKeepsGesture`.
 
 - **2026-12-25: SKILL Lua-расширений и доказательная база (`we-ext-lua`)**: добавлен [`.agents/skills/we-ext-lua/SKILL.md`](../../.agents/skills/we-ext-lua/SKILL.md) (128 строк) по дефектам 0064/0070/0102/0105/0111/0134/0135 и находкам пилота (контракт `commands`/строковый возврат, `provides`, `we.storage` ↔ `storage: true`, UTF-8-границы, сессии, тесты). Пилот на `bigpc-q4/qwen4-35b-a3b`: `todo-lite` и `notify-hook` × 3 прогона × control/skill; суммарно 20 ошибок против 6, скрытые проверки 24/36 против 35/36, `skill_read` 0/6 против 6/6; подробности и ограничения — [research 0032](research/0032.lua-extension-skill.md), артефакты — `dist/lua-skill-eval/`. Гейты `ai-docs`, `glossary`, `scripts`, `blanklines`, `scaffold`, `index-check` PASS; push не выполнялся.
 - **2026-12-25: Автоскрытие полосы прокрутки (`D-251`, ADR-0078)**: fullscreen по умолчанию показывает полосу после ручной прокрутки и гасит её через 5 секунд без изменения переносов; задержка `fullscreen-scrollbar-idle-seconds` (1..60), режимы `always`/`hidden` сохранены. SPEC и справка RU/EN обновлены; сценарий `UI-101` и unit-тесты описаны в [протоколе 0093](qa/0093.transcript-scrollbar-auto-hide.md). ADR на утверждении Автора.

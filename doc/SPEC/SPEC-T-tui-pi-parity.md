@@ -77,10 +77,12 @@ UI-API расширений. Требования — `REQ-TUI-001..042`.
 статусы, виджеты, списки подсказок или выбора, редактор/строка ввода
 меню, футер). В обоих режимах списки `/`, `@`, аргументов, выбора
 модели и настроек MUST отображаться над полем ввода (`D-254`), как и
-виджеты обоих слотов (`above`, затем совместимый `below`). В fullscreen
-изменение числа строк этих панелей MUST NOT смещать поле ввода и
-курсор при неизменной раскладке самого ввода и футера. При нехватке
-места панели уступают место редактору; в `regular` сохраняется
+виджеты обоих слотов (`above`, затем совместимый `below`). Перед
+открытым списком MUST быть пустая строка, отделяющая его от транскрипта
+и остальных строк над списком, если хватает места и для списка, и для
+разделителя. В fullscreen изменение числа строк этих панелей MUST NOT
+смещать поле ввода и курсор при неизменной раскладке самого ввода и
+футера. При нехватке места панели уступают место редактору; в `regular` сохраняется
 нативный scrollback без перезаписи напечатанной истории. Проверка:
 `AC-TUI-01`, `UI-102`.
 Документ следует за хвостом (follow-end), если пользователь не
@@ -1049,8 +1051,8 @@ SGR/OSC 8, ширина в одну ячейку и повторная раск�
 | `/llama` | pi | llama.cpp-роутер — `OPEN-06`/адаптация |
 | `/new`, `/resume`, `/name [name]`, `/session` | pi | сессии, имя, информация/статистика — MVP |
 | `/tree`, `/fork`, `/clone` | pi | дерево/ветвление/копия ветки — MVP |
-| `/compact [instructions]`, `/import <path>` | pi | сжатие/импорт JSONL (ID/cwd) — MVP |
-| `/copy`, `/export [path]`, `/share`, `/bug` | pi | экспорт HTML/JSONL, копирование; `/share`,`/bug` — `OPEN-06` |
+| `/compact [instructions]`, `/import <path>` | pi | сжатие/импорт JSONL или HTML (`/import [--html] <path>`; автоопределение формата, `--html` принудительно; `REQ-SES-003`) — MVP |
+| `/copy`, `/export [path]`, `/share`, `/bug` | pi | экспорт HTML (`/export [--html] [path]`; без пути — `<id>.jsonl|.html` в рабочем каталоге; просмотр в браузере + устойчивый импорт, `REQ-SES-003`)/JSONL, копирование; `/share`,`/bug` — `OPEN-06` |
 | `/trust`, `/mcp`, `/reload`, `/changelog`, `/quit` | pi | в `we`: `/reload`, `/changelog`, `/quit` остаются командами; доверие — команда `/trust` (`status`/`allow`/`deny`/`reset`/`list`), MCP — команда `/mcp` (`list`/`add`/`remove`/`enable`/`disable`/`expose`/`probe`/`call`/`login`/`logout`), привязки — `/keys`; отдельные `/trust`/`/mcp`/`/hotkeys` удалены — MVP |
 | `/permissions ...` | we | команда `permissions`: единый просмотр/корректировка прав (session/project/user), источник правил (ADR-0009/D-24); операции `list`/`allow`/`deny`/`revoke`/`reset`/`mode`/`read-all`/`all`; директивы `read-all`/`all` раскрываются в правила `**` (`REQ-SEC-048`, ADR-0015); отдельные `/perm`/`/mode`/`/full-access` удалены, режим — `/config permission-mode <mode>` (warning для full-access) — MVP |
 | `/config redaction.*`, `/redaction status|policy|reset|preview` | we | управление маскированием: настройки — листья `redaction.*` (`policy`, `entities`, `allowlist`, `tags`, `style`, `markers.*`), статус/политика/сброс/preview — `we redaction ...` в CLI и `/redaction ...` в TUI (плюс `/preview-request`); при `policy: ask` — inline-меню `[redaction]` в стиле approval (`m`/`a`/`d`, область `1..4`, `REQ-SEC-050`) — MVP |
@@ -1115,7 +1117,9 @@ threaded/recent/fuzzy, path, rename, delete с подтверждением);
 фильтры default/noTools/userOnly/labeledOnly/all/cycle, поиск);
 `/fork` — новая сессия от сообщения; `/clone` — копия текущей;
 `/compact` — сжатие (порог/резерв/keepRecent как настройки pi);
-`/import` — JSONL с сохранением ID/cwd; `/export` — HTML/JSONL;
+`/import` — JSONL или HTML с сохранением ID/cwd (`/import [--html] <path>`;
+HTML — `REQ-SES-003`, автоопределение формата); `/export [--html] [path]` —
+HTML/JSONL (без пути — `<id>.jsonl|.html` в рабочем каталоге);
 `/session` — ID/файл/сообщения/токены/стоимость/кэш; `/name` — имя.
 При отсутствии каталога сессии — запрос `Continue`/`Fork`/`Cancel` как в
 pi (в интерактивном режиме), без молчаливой потери cwd.

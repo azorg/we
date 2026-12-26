@@ -380,7 +380,7 @@ JWT — три base64url-сегмента, а `Unmask` возвращает ис
 | Маскирование секретов/PII/путей default-on (все типы, `#hide[...]`, escaping, placeholder/surrogate) | `REQ-SEC-044..047`, `D-25`, `D-71`, `ADR-0010/0017` | реализовано: ядро, дерево `redaction.*`, маркеры/escape, CLI/TUI-настройка, streaming-декодер |
 | TUI (raw/line, `/config`, `/model`, `/preview-request`, `TAB`-дерево, rich-рендер) | `REQ-TUI-001..046`, `SPEC-T` | реализовано: палитра/темы, поиск, `/resume`/`/tree`, изображения, LaTeX, Mermaid, `/cd`, `/handbook`; проверки tmux/PTY |
 | Встроенные темы TUI (14, включая `pi`) и контроль контрастности токенов | `REQ-TUI-004/016/040`, `AC-TUI-02` | реализовано: YAML/JSON-темы, автотест контраста ≥3.0 (`rule` ≥4.5) |
-| Сессии JSONL (`-c`, `--session`, `--no-session`) | `REQ-SES-001` | реализовано: resume/fork/clone/name/import/export/compact/tree, branch-aware состояние расширений |
+| Сессии JSONL (`-c`, `--session`, `--no-session`) | `REQ-SES-001`, `REQ-SES-003`, `AC-SES-001` | реализовано: resume/fork/clone/name/import/export/compact/tree, branch-aware состояние расширений; HTML-экспорт для браузера и устойчивый импорт (`--html`, встроенный payload; без файла CLI — stdout, TUI — `<id>.jsonl\|.html`; изображения — только JSONL) |
 | Расширения prompt/MCP/skill/Go/Lua/Python | `REQ-EXT-*`, `REQ-MCP-001`, `REQ-SKILL-001` | реализовано: все рантаймы, `.we-pack`, Lua API этап 1 (`ADR-0068/0069`), conformance, пилоты сообщества |
 | Субагенты/оркестрация, выбор модели субагентом | `REQ-AGENT-001/003`, `D-20` | реализовано: параллельные субагенты, лимиты/глубина/бюджеты, роли, наблюдаемость |
 | Паритет/матрица с pi/opencode, пилот расширений | `REQ-COMPAT-001`, `AC-EXT-01` | PASS: `PARITY.tsv` (0 planned), `ext-pilot-check` 12/12 |

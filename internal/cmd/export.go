@@ -39,7 +39,7 @@ func loadExportSession(ctx context.Context, store *session.FileStore, input stri
 		if err != nil {
 			return nil, err
 		}
-		return store.Load(ctx, abs)
+		return store.LoadFile(ctx, abs)
 	}
 	return store.Load(ctx, input)
 }

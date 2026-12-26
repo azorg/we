@@ -54,6 +54,12 @@
 | `REQ-PRM-001`, `AC-PRM-01` | unit `internal/core` (`TestSystemPromptSectionsOrder`/`ModelSection`/`ModelSanitized`/`ToolGuidance`/`OverrideSkipsBuiltinSections`/`NoContextFiles`/`DeterministicWithFixedNow`/`RenderHintPromptDefaultOnly`), `internal/tui` (`TestInlineImageRequestHint`/`TestRenderHintRequestPrompt`), `internal/cmd` (`TestRunPreviewRequestNoSendAndMasked`), `we run --preview-request`, протоколы `0070`, `0091` | ADR-0055, `D-171`, `D-244`, ADR-0077, план 0104, протокол `0091` |
 | `REQ-TERM-001/002` | ревью/PTY/тесты диспетчера | ADR-0004/тесты |
 | `REQ-ARCH-001..005` | arch-check/ревью ADR | ADR/ARCHITECTURE |
+| `REQ-CFG-022` | `AC-CFG-12` (включая `INV-CFG-002` и исключение restart-only к `AC-CFG-05`) | PLANNED: D-252 / 0116 |
+| `REQ-LLM-018`, `INV-LLM-001` | `AC-LLM-02`; бюджеты `REQ-SEC-038` | PLANNED: D-252 / 0116 |
+| `REQ-LLM-019/020` | `AC-LLM-03/04`; дельта срока `REQ-LLM-010`, граница доверия `REQ-SEC-058` | PLANNED: D-252 / 0116 |
+| `REQ-EXT-072`, `INV-EXT-003` | `AC-EXT-23/24` | PLANNED: D-253 / 0117, первый срез |
+| `REQ-EXT-073`, `INV-EXT-004` | `AC-EXT-25/26`; `REQ-SEC-058` | PLANNED: D-253 / 0117, после таймеров и D-252 |
+| `REQ-SES-003`, `AC-SES-001` | `internal/session` round-trip/ошибки/лимит/symlink/fuzz, CLI/TUI HTML import, `make trace-check` | D-258, план 0118, исследование 0033, протокол 0100 |
 
 ## 3. Статусы
 

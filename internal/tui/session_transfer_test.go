@@ -25,12 +25,19 @@ func TestSessionTransferRoundTrip(t *testing.T) {
 		sess: &sessionpkg.Session{Header: sessionpkg.Header{ID: "transfer", Name: "Round trip"}},
 	}
 	_ = s.sess.SetWebToolsEnabled(true)
-	path := filepath.Join(ws, "we-session-transfer.jsonl")
+	path := filepath.Join(ws, "transfer.jsonl")
 	if got := s.handleExport(nil); got != "session exported: "+path {
 		t.Fatalf("default export = %q", got)
 	}
 	if got := s.handleExport([]string{"copy.jsonl"}); got != "session exported: "+filepath.Join(ws, "copy.jsonl") {
 		t.Fatalf("relative export = %q", got)
+	}
+	defaultHTML := filepath.Join(ws, "transfer.html")
+	if got := s.handleExport([]string{"--html"}); got != "session exported (html): "+defaultHTML {
+		t.Fatalf("default HTML export = %q", got)
+	}
+	if raw, err := os.ReadFile(defaultHTML); err != nil || !strings.Contains(string(raw), "<!DOCTYPE html>") {
+		t.Errorf("default HTML export = %q, err=%v", raw, err)
 	}
 	html := filepath.Join(ws, "session.HTM")
 	if got := s.handleExport([]string{html}); got != "session exported (html): "+html {
@@ -76,12 +83,84 @@ func TestSessionTransferRoundTrip(t *testing.T) {
 	}
 }
 
+func TestSessionHTMLImportRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	ws := t.TempDir()
+	store := sessionpkg.NewFileStore(t.TempDir())
+	source := &sessionpkg.Session{
+		Header: sessionpkg.Header{Type: "header", Version: 1, ID: "html-src", Name: "HTML source", Cwd: ws, Model: "p/source"},
+		Messages: []llm.Message{
+			{Role: "user", Content: "hello"},
+			{Role: "assistant", Content: "world"},
+		},
+	}
+	if err := source.SetWebToolsEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(ctx, source); err != nil {
+		t.Fatal(err)
+	}
+	htmlPath := filepath.Join(ws, "export.HTM")
+	f, err := os.OpenFile(htmlPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sessionpkg.ExportHTML(source, f); err != nil {
+		_ = f.Close()
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	dst := &session{store: store, opts: Options{WorkDir: ws}}
+	got := dst.handleImport([]string{"export.HTM"})
+	if dst.sess == nil || dst.sess.Header.ID == "" || dst.sess.Header.ID == "html-src" ||
+		got != "session imported: "+dst.sess.Header.ID+" (messages: 2)" {
+		t.Fatalf("HTML import = %q, session = %+v", got, dst.sess)
+	}
+	if dst.sess.Header.Name != "HTML source" || dst.modelRef != "p/source" || !dst.sess.WebToolsEnabled() ||
+		!reflect.DeepEqual(dst.history, source.Messages) {
+		t.Fatalf("HTML imported state = %+v / %q / %+v", dst.sess, dst.modelRef, dst.history)
+	}
+
+	// --html forces HTML even for a .jsonl path, while exporting --html overrides a non-HTML extension.
+	rawHTML, err := os.ReadFile(htmlPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forcedJSONL := filepath.Join(ws, "forced.jsonl")
+	if err := os.WriteFile(forcedJSONL, rawHTML, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	forced := &session{store: store, opts: Options{WorkDir: ws}}
+	if got := forced.handleImport([]string{"--html", "forced.jsonl"}); forced.sess == nil ||
+		dst.sess.Header.ID == "" || !strings.HasPrefix(got, "session imported: ") || !strings.Contains(got, "(messages: 2)") {
+		t.Fatalf("forced HTML import = %q, session = %+v", got, forced.sess)
+	}
+	auto := &session{store: store, opts: Options{WorkDir: ws}}
+	if got := auto.handleImport([]string{"forced.jsonl"}); !strings.HasPrefix(got, "error: ") || auto.sess != nil {
+		t.Fatalf("auto JSONL import of HTML = %q, session = %+v", got, auto.sess)
+	}
+	forcedOut := filepath.Join(ws, "forced.data")
+	exporter := &session{store: store, opts: Options{WorkDir: ws}, modelRef: "p/source", history: source.Messages, sess: source}
+	if got := exporter.handleExport([]string{"--html", "forced.data"}); got != "session exported (html): "+forcedOut {
+		t.Fatalf("forced HTML export = %q", got)
+	}
+	rawOut, err := os.ReadFile(forcedOut)
+	if err != nil || !strings.Contains(string(rawOut), "<!DOCTYPE html>") {
+		t.Fatalf("forced HTML output = %q, err=%v", rawOut, err)
+	}
+}
+
 func TestSessionTransferFailuresKeepActiveSession(t *testing.T) {
 	ws := t.TempDir()
 	active := &sessionpkg.Session{Header: sessionpkg.Header{ID: "active"}}
 	s := &session{opts: Options{WorkDir: ws}, sess: active, modelRef: "p/active"}
-	if got := s.handleImport(nil); got != "usage: /import <path>" {
+	if got := s.handleImport(nil); got != "usage: /import [--html] <path>" {
 		t.Errorf("import usage = %q", got)
+	}
+	if got := s.handleImport([]string{"--html"}); got != "usage: /import [--html] <path>" {
+		t.Errorf("import flag-only usage = %q", got)
 	}
 	if got := s.handleImport([]string{"missing.jsonl"}); got != "error: session store not configured" {
 		t.Errorf("import without store = %q", got)

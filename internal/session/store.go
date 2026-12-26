@@ -392,23 +392,11 @@ func (s *FileStore) Export(ctx context.Context, id string, w io.Writer) error {
 	return nil
 }
 
-// Import reads a JSONL session from path and stores it, preserving its ID/cwd.
+// Import reads a JSONL or HTML session from path and stores it, preserving
+// its ID/cwd. The format is detected automatically from extension/content.
 // When the ID already exists, a new ID is assigned unless overwrite is true.
 func (s *FileStore) Import(ctx context.Context, path string, overwrite bool) (*Session, error) {
-	sess, err := s.Load(ctx, path)
-	if err != nil {
-		return nil, err
-	}
-	if sess.Header.ID == "" {
-		sess.Header.ID = NewID()
-	}
-	if _, statErr := os.Stat(s.path(sess.Header.ID)); statErr == nil && !overwrite {
-		sess.Header.ID = NewID()
-	}
-	if err := s.Save(ctx, sess); err != nil {
-		return nil, err
-	}
-	return sess, nil
+	return s.ImportFormat(ctx, path, ImportFormatAuto, overwrite)
 }
 
 // normalizeMessageContent restores structured content blocks after JSON

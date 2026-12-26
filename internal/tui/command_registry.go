@@ -474,24 +474,24 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/export", Category: "Sessions", Short: "export session JSONL/HTML",
-			Description: "Save and export the current session as JSONL (or HTML when the path ends with .html).",
-			Usage:       "/export [path]",
-			Args:        []commandArgHint{{Name: "path", Description: "output file path"}},
+			Description: "Save and export the current session as JSONL (or self-contained HTML with --html or a .html/.htm path; HTML opens in a browser and can be re-imported).",
+			Usage:       "/export [--html] [path]",
+			Args:        []commandArgHint{{Name: "path", Description: "output file path (--html selects HTML)"}},
 			Complete: func(s *session, _ []string, prefix string) []completionItem {
 				return s.completePathArg(prefix)
 			},
-			Examples: []string{"/export", "/export out.jsonl"},
+			Examples: []string{"/export", "/export out.jsonl", "/export out.html", "/export --html out.data"},
 			Handler:  func(s *session, args []string) string { return s.handleExport(args) },
 		},
 		{
-			Name: "/import", Category: "Sessions", Short: "import a JSONL session",
-			Description: "Import a JSONL session file into the session store and switch to it.",
-			Usage:       "/import <path>",
-			Args:        []commandArgHint{{Name: "path", Description: "session JSONL path"}},
+			Name: "/import", Category: "Sessions", Short: "import a JSONL/HTML session",
+			Description: "Import a JSONL or HTML session file into the session store and switch to it (format is auto-detected; --html forces HTML).",
+			Usage:       "/import [--html] <path>",
+			Args:        []commandArgHint{{Name: "path", Description: "session JSONL or HTML path (--html forces HTML)"}},
 			Complete: func(s *session, _ []string, prefix string) []completionItem {
 				return s.completePathArg(prefix)
 			},
-			Examples: []string{"/import session.jsonl"},
+			Examples: []string{"/import session.jsonl", "/import session.html", "/import --html session.data"},
 			Handler:  func(s *session, args []string) string { return s.handleImport(args) },
 		},
 		{
@@ -527,6 +527,21 @@ func builtinCommandSpecs() []commandSpec {
 			Description: "Copy the last assistant response to the clipboard (native utility, or OSC 52 in raw mode).",
 			Usage:       "/copy", Examples: []string{"/copy"},
 			Handler: func(s *session, _ []string) string { return s.handleCopy() },
+		},
+		{
+			Name: "/clr", Category: "Context", Short: "clear the visible transcript",
+			Description: "Clear the main transcript display without starting a new session or changing model context. Run when idle. In regular mode terminal scrollback is preserved; without a TTY past output cannot be erased.",
+			Usage:       "/clr", Examples: []string{"/clr"},
+			Handler: func(s *session, args []string) string {
+				if len(args) != 0 {
+					return "usage: /clr"
+				}
+				if s.busy {
+					return "error: clr: session is busy; wait for the current turn to finish"
+				}
+				s.clearTranscriptView()
+				return ""
+			},
 		},
 		{
 			Name: "/changelog", Category: "Context", Short: "show version/changelog pointer",
@@ -661,7 +676,7 @@ func (s *session) commandRegistry() []commandSpec {
 			desc = "extension command " + name
 		}
 		cmd := ec
-		specs = append(specs, commandSpec{
+		spec := commandSpec{
 			Name: name, Category: "Custom", Short: desc,
 			Description: "Run extension command " + name + ": " + desc,
 			Usage:       name + " [arguments]",
@@ -675,7 +690,27 @@ func (s *session) commandRegistry() []commandSpec {
 				}
 				return out
 			},
-		})
+		}
+		if len(cmd.Subcommands) != 0 {
+			choices := make([]completionItem, 0, len(cmd.Subcommands))
+			names := make([]string, 0, len(cmd.Subcommands))
+			help := make([]string, 0, len(cmd.Subcommands))
+			for _, sub := range cmd.Subcommands {
+				choices = append(choices, commandItem(sub.Name, sub.Description))
+				names = append(names, sub.Name)
+				detail := sub.Name
+				if sub.Description != "" {
+					detail += " — " + sub.Description
+				}
+				help = append(help, detail)
+			}
+			spec.Usage = name + " [" + strings.Join(names, "|") + "] [arguments]"
+			spec.Args = []commandArgHint{
+				{Name: "subcommand", Description: strings.Join(help, "; "), Values: func(_ *session, _ []string) []completionItem { return choices }},
+				{Name: "arguments", Description: "arguments to the selected subcommand"},
+			}
+		}
+		specs = append(specs, spec)
 	}
 	for _, pr := range s.prompts {
 		name := "/" + pr.Name

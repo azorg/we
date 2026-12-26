@@ -4,8 +4,10 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -44,15 +46,20 @@ func TestSessionExportHTML(t *testing.T) {
 	if !strings.Contains(text, "demo &lt;name&gt;") {
 		t.Errorf("title/name not escaped: %s", text)
 	}
-	// format flag html to stdout
-	code, out, errOut = runMainWithIO(t, "", "session", "export", "--session-dir", dir, "--format", "html", "html-sess")
+	// --html exports HTML to stdout regardless of a filename.
+	code, out, errOut = runMainWithIO(t, "", "session", "export", "--session-dir", dir, "--html", "html-sess")
 	if code != 0 || !strings.Contains(out, "<!DOCTYPE html>") {
 		t.Errorf("stdout html: code=%d err=%q out=%q", code, errOut, out[:min(200, len(out))])
 	}
-	// invalid format
-	code, _, errOut = runMainWithIO(t, "", "session", "export", "--session-dir", dir, "--format", "pdf", "html-sess")
-	if code != 2 || !strings.Contains(errOut, "unknown --format") {
-		t.Errorf("invalid format: code=%d err=%q", code, errOut)
+	// Without an output file JSONL goes to stdout without a status line.
+	code, out, errOut = runMainWithIO(t, "", "session", "export", "--session-dir", dir, "html-sess")
+	if code != 0 || errOut != "" || !strings.Contains(out, `"id":"html-sess"`) || strings.Contains(out, "session exported:") {
+		t.Errorf("stdout jsonl: code=%d err=%q out=%q", code, errOut, out[:min(200, len(out))])
+	}
+	// --format is no longer accepted; the shorter --html switch replaced it.
+	code, _, errOut = runMainWithIO(t, "", "session", "export", "--session-dir", dir, "--format", "html", "html-sess")
+	if code != 2 || !strings.Contains(errOut, "format") {
+		t.Errorf("removed --format: code=%d err=%q", code, errOut)
 	}
 	// JSONL still default
 	jsonlFile := filepath.Join(t.TempDir(), "session.jsonl")
@@ -63,6 +70,75 @@ func TestSessionExportHTML(t *testing.T) {
 	data, _ := os.ReadFile(jsonlFile)
 	if !strings.Contains(string(data), `"id":"html-sess"`) {
 		t.Errorf("jsonl export = %q", string(data))
+	}
+}
+
+func TestSessionHTMLImportRoundTrip(t *testing.T) {
+	ctx := context.Background()
+	srcDir := t.TempDir()
+	src := session.NewFileStore(srcDir)
+	srcSess := &session.Session{
+		Header: session.Header{ID: "html-rt", Name: "HTML round trip", Cwd: "/ws", Model: "m1"},
+		Messages: []llm.Message{
+			{Role: "user", Content: "hello <tag> & world"},
+			{Role: "assistant", Content: []llm.ContentBlock{
+				{Type: "text", Text: "reply"},
+				{Type: "tool_use", ID: "call_1", Name: "read", Input: json.RawMessage(`{"path":"a.go"}`)},
+			}},
+		},
+	}
+	if err := srcSess.SetWebToolsEnabled(true); err != nil {
+		t.Fatal(err)
+	}
+	if err := src.Save(ctx, srcSess); err != nil {
+		t.Fatal(err)
+	}
+	htmlPath := filepath.Join(t.TempDir(), "session.html")
+	code, out, errOut := runMainWithIO(t, "", "session", "export", "--session-dir", srcDir, "html-rt", htmlPath)
+	if code != 0 || !strings.Contains(out, "session exported: ") {
+		t.Fatalf("export HTML: code=%d out=%q err=%q", code, out, errOut)
+	}
+	dstDir := t.TempDir()
+	code, out, errOut = runMainWithIO(t, "", "session", "import", "--session-dir", dstDir, htmlPath)
+	if code != 0 || out != "session imported: html-rt\n" {
+		t.Fatalf("import HTML (auto): code=%d out=%q err=%q", code, out, errOut)
+	}
+	dst := session.NewFileStore(dstDir)
+	got, err := dst.Load(ctx, "html-rt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Header.Name != "HTML round trip" || got.Header.Model != "m1" || len(got.Messages) != 2 ||
+		!reflect.DeepEqual(got.Messages[0].Content, "hello <tag> & world") || !got.WebToolsEnabled() {
+		t.Fatalf("imported session = %+v", got)
+	}
+	code, out, errOut = runMainWithIO(t, "", "session", "import", "--session-dir", dstDir, "--html", "--overwrite", htmlPath)
+	if code != 0 || out != "session imported: html-rt\n" {
+		t.Fatalf("import HTML (--html --overwrite): code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, _, errOut = runMainWithIO(t, "", "session", "import", "--session-dir", dstDir, "--format", "yaml", htmlPath)
+	if code != 2 || !strings.Contains(errOut, "format") {
+		t.Fatalf("removed --format on import: code=%d err=%q", code, errOut)
+	}
+
+	// Image data is not embedded into HTML (REQ-LLM-013): import fails closed.
+	imgSess := &session.Session{
+		Header: session.Header{ID: "html-img", Cwd: "/ws"},
+		Messages: []llm.Message{{Role: "user", Content: []llm.ContentBlock{
+			{Type: "image", MediaType: "image/png", Data: "UE5HREFUQQ=="},
+		}}},
+	}
+	if err := src.Save(ctx, imgSess); err != nil {
+		t.Fatal(err)
+	}
+	imgPath := filepath.Join(t.TempDir(), "image.html")
+	code, _, errOut = runMainWithIO(t, "", "session", "export", "--session-dir", srcDir, "html-img", imgPath)
+	if code != 0 {
+		t.Fatalf("export image HTML: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = runMainWithIO(t, "", "session", "import", "--session-dir", dstDir, imgPath)
+	if code != 1 || !strings.Contains(errOut, "omits image data") || !strings.Contains(errOut, "JSONL") {
+		t.Fatalf("import image HTML: code=%d err=%q", code, errOut)
 	}
 }
 

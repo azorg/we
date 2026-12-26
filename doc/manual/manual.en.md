@@ -497,6 +497,28 @@ outcome (`completed`, `progress_stall`, `budget_exhausted`, `session_limit`,
 session (`run-outcome`); provider errors are classified at the
 `internal/llm` boundary.
 
+After short retries, provider auto-resume retries only the current prepared request
+when the provider is temporarily unavailable and no output (including hidden thinking,
+tool fragments or usage) was received. It does not rerun tools, continue an interrupted
+stream or recover a stopped process. A provider may charge for more than one attempt.
+Local waits default to 1, 2, 4, then 5 minutes; a later server retry time takes priority.
+CLI and RPC without another deadline admit retries for up to 15 minutes from the
+first eligible failure in a turn. Already admitted requests keep their normal timeouts.
+TUI waits can be cancelled with Esc (return to the main tab first if observing a child),
+CLI with Ctrl+C, and RPC with `abort`. Text status goes to stderr; JSONL/RPC use
+`retry` with `phase: provider_auto_resume`.
+
+In the user configuration only, `provider-auto-resume.delay` and `provider-auto-resume.max-delay`
+accept durations with units (1s to 24h, initial delay no greater than the maximum).
+Omission, numeric `0`, and strings `"0"` and `"0s"` select the respective 1m/5m defaults.
+To opt out, run `we config config:provider-auto-resume.disable true` or
+`/config provider-auto-resume.disable true`, then restart `we`; `reload` is not enough.
+`retry.enabled: false` disables both short and long retries. A server-directed wait
+above 30 seconds skips the short retry, even if `retry.maxDelayMs` or
+`retry.provider.maxRetryDelayMs` is set higher. The next eligible phase honors
+that deadline without shortening it. The independent `auto-continue-at-usage-limit`
+option remains off unless enabled explicitly.
+
 ## Running tasks
 
 ```bash
@@ -892,7 +914,11 @@ redaction settings can only narrow user settings.
 argument is not a registered command, it is treated as a prompt (use `--`
 for prompts that start with a dash). Sessions: `we ls` (list saved sessions,
 `--json`), `we --resume <id> "<prompt>"` or `we --resume <id> run ...`
-(continue a saved session), `we session ...`. Extension packages:
+(continue a saved session), `we session ...` (including `export` to
+JSONL/HTML; `--html` selects or forces HTML; without a file CLI prints to
+stdout and TUI writes `<id>.jsonl`/`<id>.html` in the workspace; the HTML
+page opens in a browser and imports back via `we session import`/`/import`;
+images stay JSONL-only). Extension packages:
 `we pack`/`export`/`import`, `we list`, `we install`, `we remove`/`uninstall`;
 `we update` explicitly reports that no update channel is configured in 0.0.1.
 
@@ -1080,9 +1106,14 @@ and applies immediately, including the run in flight (`Working`): the tools
 join the next model step; `/web off` removes them from the next step and a
 call to a disabled tool is rejected; off by default at startup); Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
-`/compact`, `/tree`, `/reload`, `/copy`, `/changelog`; General — `/handbook`, `/help`,
+`/compact`, `/tree`, `/reload`, `/copy`, `/clr`, `/changelog`; General — `/handbook`, `/help`,
 `/search`, `/debug`, `/cd`, `/ls`, `/pwd`, `/quit`, `/exit`; Custom —
-`/skill:<name>`, `/<prompt-template>`. The embedded handbook —
+`/skill:<name>`, `/<prompt-template>`.
+`/clr` clears the main transcript display without resetting the session,
+model context, or saved history. Run it when idle. In regular mode it clears
+only the visible terminal page, not scrollback; without a TTY, past output
+cannot be erased. Use `/new` to start a new conversation.
+The embedded handbook —
 `/handbook [topic | search <query> | manual <section> | ...]` — opens a
 modal read-only pager in the transcript area with `less`-style search and
 navigation (`/` search, `Enter`, `n`/`N` matches, `?` reverse search,
