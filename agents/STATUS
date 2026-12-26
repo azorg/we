@@ -1,1 +1,1 @@
-DONE winentry 2026-12-26T21:26:10Z S0 complete, S0a entry point and Wine test moved; windows-check and make check passed
+DONE winlock 2026-12-26T23:21:20Z S0a graph and Wine rotation checks; lock migration pending wiring decision

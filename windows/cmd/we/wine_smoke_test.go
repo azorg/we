@@ -47,7 +47,7 @@ func TestWindowsWineSmoke(t *testing.T) {
 		t.Fatalf("windows cross build failed: %v\n%s", err, out)
 	}
 	env := append(os.Environ(), "WINEDEBUG=-all", "WINEPREFIX="+filepath.Join(tmp, "wineprefix"))
-	runWine := func(args ...string) string {
+	runWine := func(exe string, args ...string) string {
 		ctxCmd := exec.Command(wine, append([]string{exe}, args...)...)
 		ctxCmd.Env = env
 		type result struct {
@@ -71,7 +71,7 @@ func TestWindowsWineSmoke(t *testing.T) {
 			return ""
 		}
 	}
-	ver := runWine("--version")
+	ver := runWine(exe, "--version")
 	foundVersion := false
 	for _, line := range strings.Split(ver, "\n") {
 		if strings.HasPrefix(strings.TrimSpace(line), "we ") {
@@ -81,9 +81,22 @@ func TestWindowsWineSmoke(t *testing.T) {
 	if !foundVersion {
 		t.Errorf("windows --version = %q", ver)
 	}
-	help := runWine("-h")
+	help := runWine(exe, "-h")
 	if !strings.Contains(help, "Usage:") || !strings.Contains(help, "version") {
 		t.Errorf("windows -h output missing Usage/version: %q", help)
+	}
+
+	// Exercise the log package outside the CLI's startup path.
+	logTest := filepath.Join(tmp, "log.test.exe")
+	compile := exec.CommandContext(t.Context(), "go", "test", "-c", "-o", logTest, "./internal/log")
+	compile.Dir, compile.Env = root, build.Env
+	if out, err := compile.CombinedOutput(); err != nil {
+		t.Fatalf("Windows log test build: %v\n%s", err, out)
+	}
+	const testName = "TestRotatingWriterRotationAndPrune"
+	out := runWine(logTest, "-test.run=^"+testName+"$", "-test.v")
+	if !strings.Contains(out, "--- PASS"+": "+testName) {
+		t.Fatalf("Windows log rotation did not run: %s", out)
 	}
 }
 
