@@ -1205,7 +1205,8 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	}
 	// Live completion menu (pi-style): Tab accepts the selected suggestion,
 	// Up/Down moves selection, Esc dismisses without clearing the editor.
-	if comps := s.syncCompletions(); s.observing == "" && !panelOpen && len(comps) > 0 {
+	comps := s.syncCompletions()
+	if s.observing == "" && !panelOpen && len(comps) > 0 {
 		switch key {
 		case "tab":
 			s.completeToken()
@@ -1288,6 +1289,16 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		}
 		if action == "" || action == "app.input.paste" || strings.HasPrefix(action, "tui.editor.") ||
 			strings.HasPrefix(action, "tui.input.") || strings.HasPrefix(action, "tui.select.") {
+			return
+		}
+	}
+	if run := s.opts.ExtensionShortcuts[key]; run != nil && action == "" && !s.busy && s.compacting == nil &&
+		len(comps) == 0 && !s.inputHistoryDisabled() && !s.ui.OverlayBlocking() {
+		mod, letter, _ := strings.Cut(key, "+")
+		if (mod == "ctrl" || mod == "alt") && len(letter) == 1 && letter[0] >= 'a' && letter[0] <= 'z' {
+			if err := run(ctx); err != nil {
+				s.sayService(s.tr("shortcut.failed"))
+			}
 			return
 		}
 	}

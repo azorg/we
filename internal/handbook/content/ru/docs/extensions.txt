@@ -860,6 +860,14 @@ function shutdown()
 end
 ```
 
+В интерактивном TUI пользовательское Lua-расширение с уникальным именем может назначить свободное сочетание Ctrl или Alt с латинской буквой. Штатные действия имеют приоритет. Если несколько обработчиков претендуют на одно сочетание, оно отключается. Терминал должен передать клавишу приложению. В меню, при автодополнении, во время работы агента и вне основного редактора сочетания не активны. Обработчик получает нормализованную клавишу, а не текст редактора. Делайте его коротким: вызов синхронный, бюджет Lua до секунды, `we.events.emit` недоступен, при занятой VM нет очереди. Не открывайте блокирующие диалоги.
+
+```lua
+registerShortcut("ctrl+q", {description = "Show a status", handler = function(args)
+  we.ui.setStatus(args.key)
+end})
+```
+
 Глобальные функции регистрации: `registerTool`, `registerCommand`,
 `registerShortcut`, `registerFlag`, `registerProvider`,
 `registerMessageRenderer`, `registerEntryRenderer`, `registerToolRenderer`,

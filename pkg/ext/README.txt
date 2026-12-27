@@ -490,6 +490,10 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
     table. The host never interprets a result as a message, command or tool
     descriptor.
 
+func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string) error
+    ShortcutHandlers snapshots registered functions for interactive hosts only.
+    The host supplies a canonical key, never editor contents or raw input.
+
 func (r *LuaRuntime) Shutdown(ctx context.Context) error
     Shutdown calls shutdown() if present and closes the Lua state.
 

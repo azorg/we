@@ -67,6 +67,7 @@ type extLoadResult struct {
 	warnings  []string
 	dispatch  func(context.Context, string, any)
 	commands  []extCommand
+	shortcuts map[string]func(context.Context) error
 	flags     map[string]*extFlagDecl
 	host      *extHost
 }
@@ -746,6 +747,24 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 			target.hooks = hooks
 		}
 		registerExtFlags(res, host, target, m, regResp.Flags)
+		if lr, ok := rt.(*ext.LuaRuntime); ok && host.ui != nil && counts[m.Name] == 1 && userErr == nil && installedSettings(logAgentDir, it.Path, m) {
+			for raw, handler := range lr.ShortcutHandlers() {
+				key := config.NormalizeKeyName(raw)
+				if res.shortcuts == nil {
+					res.shortcuts = make(map[string]func(context.Context) error)
+				}
+				if _, conflict := res.shortcuts[key]; conflict || handler == nil {
+					res.shortcuts[key] = nil
+					warnings = append(warnings, "conflicting extension shortcut disabled")
+					continue
+				}
+				res.shortcuts[key] = func(parent context.Context) error {
+					ctx, cancel := context.WithTimeout(parent, time.Second)
+					defer cancel()
+					return handler(ctx, key)
+				}
+			}
+		}
 		for _, raw := range regResp.Providers {
 			_ = host.registerProvider(m.Name, raw, nil)
 		}

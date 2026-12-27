@@ -27,6 +27,11 @@ ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 # UI_PROBE_LUA is the Lua extension fixture of UI-080: the command renders
 # notify/status/widgets/header/footer, the tool opens a blocking select dialog.
 UI_PROBE_LUA = """-- we Lua extension fixture (UI-080/UI-081): extension UI host probe.
+local hits = 0
+registerShortcut("Control+Q", {description="shortcut probe", handler=function(args)
+  hits = hits + 1
+  we.ui.setWidget("above", "shortcut " .. args.key .. " hit " .. hits)
+end})
 function register()
   return {
     tools = {
@@ -5809,6 +5814,11 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 6, "idle widget cleared without input",
             )
             tmux.send(session, text="run the probe tool")
+            for hit in (1, 2):
+                tmux.send(session, key="C-q")
+                tmux.wait_text(session, f"shortcut ctrl+q hit {hit}")
+                tmux.wait_text(session, "run the probe tool")
+            save_artifact("UI-080-shortcut", session)
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
                 session,

@@ -778,10 +778,11 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			})
 		},
 
-		RequestAppenders:  extRes.appenders,
-		ExtensionSettings: extensionSettings,
-		ExtensionChoices:  extensionSettingsChoices,
-		ExtensionNames:    extensionManagementNames,
+		RequestAppenders:   extRes.appenders,
+		ExtensionSettings:  extensionSettings,
+		ExtensionChoices:   extensionSettingsChoices,
+		ExtensionNames:     extensionManagementNames,
+		ExtensionShortcuts: extRes.shortcuts,
 		ExtensionCommands: func() []tui.ExtensionCommand {
 			out := make([]tui.ExtensionCommand, 0, len(extRes.commands))
 			for _, c := range extRes.commands {

@@ -442,4 +442,45 @@ func TestLuaNetworkInheritsCancellation(t *testing.T) {
 	}
 }
 
+func TestLuaShortcutIsolation(t *testing.T) {
+	dir, m := makeLuaExt(t, `
+registerShortcut("ctrl+x", {description="metadata"})
+registerShortcut("ctrl+s", {handler=function() error("first") end})
+registerShortcut("ctrl+s", {handler=function() error("second") end})
+registerShortcut("ctrl+q", {handler=function(args)
+  assert(args.key == "ctrl+q")
+  assert(not pcall(we.events.emit, "ping"))
+end})
+`)
+	r, err := StartLua(dir, m, LuaOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	handlers := r.ShortcutHandlers()
+	if handlers["ctrl+s"] != nil || handlers["ctrl+x"] != nil {
+		t.Fatal("ambiguous or inert handler enabled")
+	}
+	run := handlers["ctrl+q"]
+	if run == nil {
+		t.Fatal("missing shortcut")
+	}
+	r.mu.Lock()
+	err = run(t.Context(), "ctrl+q")
+	r.mu.Unlock()
+	if err == nil {
+		t.Fatal("busy VM accepted shortcut")
+	}
+	if err = run(t.Context(), "ctrl+q"); err != nil {
+		t.Fatal(err)
+	}
+	if r.opts.Capabilities.EmitEvent != nil {
+		t.Fatal("callback not restored")
+	}
+	r.Close()
+	if run(t.Context(), "ctrl+q") == nil {
+		t.Fatal("closed VM accepted shortcut")
+	}
+}
+
 // EOF: "lua_test.go"

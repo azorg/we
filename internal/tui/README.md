@@ -367,7 +367,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L200-L203>)
+## type [App](<interface.go#L203-L206>)
 
 App is the TUI component contract.
 
@@ -564,7 +564,7 @@ type ModelState interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L68-L197>)
+## type [Options](<interface.go#L68-L200>)
 
 Options configures one TUI session.
 
@@ -606,6 +606,9 @@ type Options struct {
 
 	// ExtensionNames returns discovered extension names for /ext completion.
 	ExtensionNames func() []string
+
+	// ExtensionShortcuts maps normalized editor chords to interactive handlers.
+	ExtensionShortcuts map[string]func(context.Context) error
 
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand

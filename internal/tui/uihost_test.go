@@ -13,6 +13,29 @@ import (
 	"github.com/azorg/we/pkg/redact"
 )
 
+func TestExtensionShortcutEditorScope(t *testing.T) {
+	calls := 0
+	hit := func(context.Context) error { calls++; return nil }
+	s := &session{ui: NewUIHost(), editBuffer: []rune("draft"), cursor: 3}
+	s.opts.ExtensionShortcuts = map[string]func(context.Context) error{"ctrl+q": hit, "ctrl+a": hit, "left": hit}
+	press := func(key string) { s.handleKeyName(t.Context(), key, 0, nil) }
+	press("ctrl+q")
+	if calls != 1 || string(s.editBuffer) != "draft" || s.cursor != 3 {
+		t.Fatal("shortcut changed draft or was not delivered")
+	}
+	s.busy = true
+	press("ctrl+q")
+	s.busy = false
+	s.wizard = true
+	press("ctrl+q")
+	s.wizard = false
+	press("left")
+	press("ctrl+a")
+	if calls != 1 || s.cursor != 0 {
+		t.Fatal("shortcut displaced a built-in action or ran outside editor scope")
+	}
+}
+
 func TestIdleWidgetInvalidation(t *testing.T) {
 	h := NewUIHost()
 	for _, slot := range []string{"above", "below"} {

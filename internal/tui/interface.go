@@ -103,6 +103,9 @@ type Options struct {
 	// ExtensionNames returns discovered extension names for /ext completion.
 	ExtensionNames func() []string
 
+	// ExtensionShortcuts maps normalized editor chords to interactive handlers.
+	ExtensionShortcuts map[string]func(context.Context) error
+
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
 

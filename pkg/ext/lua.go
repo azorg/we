@@ -203,6 +203,7 @@ type LuaRuntime struct {
 	registeredRenderers []map[string]any
 	toolHandlers        map[string]lua.LValue
 	commandHandlers     map[string]lua.LValue
+	shortcutHandlers    map[string]lua.LValue
 	flagHandlers        map[string]lua.LValue
 	rendererHandlers    map[string]lua.LValue
 	eventHandlers       map[string][]lua.LValue
@@ -483,6 +484,7 @@ func (r *LuaRuntime) init(ctx context.Context) error {
 	r.registeredTools = nil
 	r.registeredCommands = nil
 	r.registeredShortcuts = nil
+	r.shortcutHandlers = nil
 	r.registeredFlags = nil
 	r.registeredProviders = nil
 	r.registeredRenderers = nil
@@ -1310,9 +1312,15 @@ func (r *LuaRuntime) installAPI() {
 			L.RaiseError("registerShortcut: key is required")
 			return 0
 		}
-		_, m, _ := r.luaNamedRegistration(L, 2, "")
-		if m == nil {
-			m = map[string]any{}
+		_, m, handler := r.luaNamedRegistration(L, 2, "")
+		if handler != nil {
+			if r.shortcutHandlers == nil {
+				r.shortcutHandlers = make(map[string]lua.LValue)
+			}
+			if _, duplicate := r.shortcutHandlers[key]; duplicate {
+				handler = nil
+			}
+			r.shortcutHandlers[key] = handler
 		}
 		m["key"] = key
 		r.registeredShortcuts = append(r.registeredShortcuts, m)
@@ -2310,6 +2318,41 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error) {
 	reg.Renderers = appendUniqueMaps(reg.Renderers, extra.Renderers, "name")
 	reg.Hooks = append(reg.Hooks, extra.Hooks...)
 	return mergeManifestProvides(reg, r.man), nil
+}
+
+// ShortcutHandlers snapshots registered functions for interactive hosts only.
+// The host supplies a canonical key, never editor contents or raw input.
+func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make(map[string]func(context.Context, string) error, len(r.shortcutHandlers))
+	for name, fn := range r.shortcutHandlers {
+		if fn == nil {
+			out[name] = nil
+			continue
+		}
+		out[name] = func(ctx context.Context, key string) error {
+			if !r.mu.TryLock() {
+				return errors.New("lua: shortcut runtime busy")
+			}
+			defer r.mu.Unlock()
+			if r.L == nil || r.shortcutHandlers[name] != fn {
+				return errors.New("lua: shortcut unavailable")
+			}
+			r.bindTimerCall()
+			defer r.clearTimerCall()
+			r.updateCallContext()
+			// Never synchronously dispatch a second VM from the input loop.
+			emit := r.opts.Capabilities.EmitEvent
+			r.opts.Capabilities.EmitEvent = func(string, any) error { return errors.New("unavailable in shortcut handler") }
+			defer func() { r.opts.Capabilities.EmitEvent = emit }()
+			arg := r.L.NewTable()
+			arg.RawSetString("key", lua.LString(key))
+			_, err := r.callFunction(ctx, fn, []lua.LValue{arg}, 0)
+			return err
+		}
+	}
+	return out
 }
 
 // Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
