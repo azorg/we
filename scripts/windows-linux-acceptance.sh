@@ -8,7 +8,7 @@ mkdir -p "$out"
 rm -f "$out/PASS"
 exec > >(tee "$out/run.log") 2>&1
 [[ $(uname -s) == Linux ]] || { echo 'Linux required'; exit 1; }
-for tool in go git make python3 wine wineserver tmux sha256sum; do
+for tool in go git make python3 wine wineserver tmux sha256sum xvfb-run Xvfb xauth xclip; do
     command -v "$tool" >/dev/null || { echo "BLOCKED: missing $tool"; exit 1; }
 done
 git rev-parse HEAD > "$out/revision.txt"
@@ -28,9 +28,10 @@ grep -q '^--- PASS[:] TestCommandDependencies ' "$out/graph.log"
 WE_WINE_SMOKE=1 go test -v -count=1 -run '^TestWindowsWineSmoke$' ./windows/cmd/we | tee "$out/wine.log"
 grep -q '^--- PASS[:] TestWindowsWineSmoke ' "$out/wine.log"
 python3 scripts/wine-cli-acceptance.py
+python3 scripts/wine-tui-smoke.py --clipboard
 sha256sum -c dist/windows-tests/SHA256SUMS
 cp dist/windows-tests/SHA256SUMS "$out/"
-for screen in start model selected current cancelled typed deleted unicode resized exit reopened exit-reopened; do
+for screen in clipboard paste-text paste-image start model selected current cancelled typed deleted unicode resized exit reopened exit-reopened; do
     test -s "dist/wine-tui/$screen.txt"
     cp "dist/wine-tui/$screen.txt" "$out/"
 done
