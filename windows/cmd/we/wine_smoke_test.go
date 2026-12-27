@@ -95,6 +95,7 @@ func TestWindowsWineSmoke(t *testing.T) {
 		{"./internal/log", []string{"TestRotatingWriterRotationAndPrune"}},
 		{"./windows/cmd/we", []string{
 			"TestWindowsSettingsLockedReplacement",
+			"TestWindowsSettingsUTF8CRLF",
 			"TestWindowsLogConcurrentProcesses",
 			"TestWindowsSessionReopen",
 			"TestWindowsIndexRoundTrip",

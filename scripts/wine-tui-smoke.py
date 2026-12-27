@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+# File: "wine-tui-smoke.py"
+"""Exercise the offline Windows TUI in a private tmux server and Wine prefix."""
+
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+EXE = ROOT / "bin/we.exe"
+OUT = ROOT / "dist/wine-tui"
+
+
+def smoke(tmp):
+    env = dict(PATH=os.environ["PATH"], HOME=str(tmp), LANG="C.UTF-8",
+               TERM="xterm-256color", WINEPREFIX=str(tmp / "prefix"),
+               WINEDEBUG="-all", WINEDLLOVERRIDES="mscoree,mshtml=",
+               WE_AGENT_DIR="C:/we-smoke")
+    conf = tmp / "tmux.conf"
+    conf.write_text("set -g status off\nsetw -g remain-on-exit on\n")
+
+    def tmux(*args, check=True):
+        return subprocess.run(["tmux", "-S", tmp / "sock", "-f", conf, *args],
+                              env=env, cwd=tmp, encoding="utf-8", stdout=subprocess.PIPE,
+                              check=check, timeout=10).stdout
+
+    def wait(stage, width=80, height=24, text=""):
+        deadline = time.monotonic() + (90 if stage == "start" else 10)
+        while True:
+            screen = tmux("capture-pane", "-p")
+            (OUT / f"{stage}.txt").write_text(screen, encoding="utf-8")
+            if "line mode" in screen or "построчный режим" in screen:
+                raise SystemExit(f"{stage}: line mode detected")
+            status = tmux("display-message", "-p", "#{pane_dead}:#{pane_dead_status}").strip()
+            if status.startswith("1:"):
+                if stage == "exit" and status == "1:0":
+                    return
+                raise SystemExit(f"{stage}: unexpected pane exit ({status})")
+            rows = screen.splitlines()
+            rules = [i for i, row in enumerate(rows) if len(row) == width and row.endswith("─" * 32)]
+            if stage != "exit" and len(rows) == height and len(rules) >= 2:
+                editor = "\n".join(rows[rules[-2] + 1:rules[-1]])
+                if stage == "deleted" and editor == text:
+                    return
+                if stage != "deleted" and text in editor:
+                    return editor
+            if time.monotonic() >= deadline:
+                raise SystemExit(f"{stage}: timed out; see {OUT}/{stage}.txt")
+            time.sleep(0.1)
+
+    try:
+        tmux("new-session", "-d", "-x", "80", "-y", "24", "python3", ROOT / "scripts/we-wine.py", "--offline", "tui")
+        empty = wait("start")
+        tmux("send-keys", "-l", "wx")
+        wait("typed", text="wx")
+        tmux("send-keys", "BSpace", "BSpace")
+        wait("deleted", text=empty)
+        tmux("resize-window", "-x", "100", "-y", "30")
+        wait("resized", 100, 30)
+        tmux("send-keys", "/quit", "Enter")
+        wait("exit")
+    finally:
+        tmux("kill-server", check=False)
+        subprocess.run(["wineserver", "-k"], env=env, cwd=tmp, timeout=10)
+
+
+if __name__ == "__main__":
+    for tool in ("wine", "wineserver", "tmux"):
+        if not shutil.which(tool):
+            print(f"wine-tui: SKIP ({tool} not installed)")
+            raise SystemExit(0)
+    if not EXE.is_file():
+        raise SystemExit("Missing bin/we.exe; run make build-windows first")
+    OUT.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="we-wine-", dir="/tmp") as directory:
+        smoke(Path(directory))
+    print(f"wine-tui: ok ({OUT})")
+
+# EOF: "wine-tui-smoke.py"

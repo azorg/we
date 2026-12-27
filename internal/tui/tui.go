@@ -2095,7 +2095,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	}()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	s.rawMode = true
-	s.rawReader = bufio.NewReader(in)
+	s.rawReader = rawInputReader(in)
 	s.rawIn = in
 	s.rawOut = out
 	s.restoreTerminal = restore

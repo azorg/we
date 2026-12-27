@@ -82,6 +82,11 @@ MCP/Lua/Python, CLI и TUI.
   `wine` — дымовые тесты Windows-сборки только отдельной целью `make wine-smoke` (по умолчанию не запускаются);
   `golangci-lint`, `gosec`, `govulncheck` — линтер и security-проверки
   (входят в `make check` при наличии; обязательны в CI).
+- Экспериментальный TUI под Wine: после `make build-windows` запустите
+  `python3 scripts/we-wine.py --offline tui` в терминале Linux. Обёртка
+  передаёт клавиши и размер окна без преобразования консолью Wine. Нужен
+  стандартный диск Z: Wine. Для отдельного профиля задайте `WE_AGENT_DIR`
+  в формате Windows. Проверка: `make wine-tui-check` (tmux).
 - Windows: кросс-сборка (`make build-windows`), дым `make wine-smoke` при
   наличии wine; macOS — только в планах, не цель.
 

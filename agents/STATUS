@@ -1,1 +1,1 @@
-DONE winstate 2026-12-27T01:28:16Z S2 state, paths and index; BUG 0148 fixed; make check and windows-check passed
+DONE wineui 2026-12-27T02:36:19Z Wine TUI tested with model selection and resize; make check and windows-check passed. Plan 0121 remains open.

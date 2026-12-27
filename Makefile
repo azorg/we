@@ -186,7 +186,11 @@ textual-toolcall-check: ## verify textual tool-call class matrix and single norm
 windows-test-build: build-windows ## cross-compile Windows test binaries without running them
 	@bash scripts/windows-test-build.sh "$(GO)"
 
-windows-check: build-windows windows-test-build wine-smoke ## Windows cross-build, test compilation and optional Wine smoke
+.PHONY: wine-tui-check
+wine-tui-check: build-windows ## exercise the Wine TUI in an isolated tmux terminal
+	@$(PY) scripts/wine-tui-smoke.py
+
+windows-check: build-windows windows-test-build wine-smoke wine-tui-check ## Windows cross-build, test compilation and optional Wine smoke
 	@echo "windows-check: done"
 
 build-linux-arm64: ## cross-build bin/we-linux-arm64 (Linux arm64, CGO_ENABLED=0)
