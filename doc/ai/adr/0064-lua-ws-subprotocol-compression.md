@@ -4,7 +4,7 @@
 |---|---|
 | Статус | **ПРИНЯТО** (реализовано; `D-197`, `D-198`) |
 | Дата | 2026-12-23 |
-| Связанные | [ADR-0063](0063-lua-websocket.md), [план 0101](../plans/0101.plan-lua-api.md), [ROADMAP](../../../ROADMAP.md) |
+| Связанные | [ADR-0063](0063-lua-websocket.md), [PLAN-0101](../plans/0101.plan-lua-api.md), [ROADMAP](../../../ROADMAP.md) |
 
 ## 1. Контекст
 
@@ -120,7 +120,7 @@ v1.8.15 (тот же пакет, что в наработках `cnet/conn/link/
   значение для клиента и сервера; изменений контракта методов нет.
 - Документация: `SPEC-D` `REQ-EXT-067`, `SPEC-Q` `AC-EXT-19`,
   `doc/manual/extensions.{ru,en}.md`, `TRACE-MAP`/`TRACE`, `ROADMAP`,
-  план 0101, `DECISIONS`.
+  PLAN-0101, `DECISIONS`.
 
 ## 8. Проверки
 

@@ -1,8 +1,8 @@
 # ADR-0070 — Смена рабочего каталога в TUI (`/cd`) и CLI (`-C`/`--workdir`)
 
-2026-12-23 · **ПРИНЯТО** (реализовано, D-206, план 0106) ·
-[План 0106](../plans/0106.plan-tui-cd-command.md) ·
-[Исследование 0029](../research/0029.cd-command-analogs.md)
+2026-12-23 · **ПРИНЯТО** (реализовано, D-206, PLAN-0106) ·
+[PLAN-0106](../plans/0106.plan-tui-cd-command.md) ·
+[RS-0029](../research/0029.cd-command-analogs.md)
 
 ## Задача
 
@@ -58,7 +58,7 @@ redaction. CLI должен предоставлять паритетную во
 - `we tui`/`we run`/файловые команды получают явный выбор каталога в CLI.
 - Нормативные требования: `REQ-TUI-044`, `REQ-CLI-007`, `AC-TUI-05`,
   `AC-CLI-01`; проверка — unit `internal/tui`/`internal/cmd`/
-  `internal/perm`, tmux `UI-093`, `make commands-check`, протокол `0073`.
+  `internal/perm`, tmux `UI-093`, `make commands-check`, `QA-0073`.
 
 ## Риски и пересмотр
 

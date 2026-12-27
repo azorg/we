@@ -6,7 +6,7 @@
 | Файл | `doc/ai/adr/0028-config-branch-implicit.md` |
 | Дата | 2026-12-21 |
 | Автор | AI-ассистент |
-| Статус | ПРИНЯТО; реализовано 2026-12-21 (план 0077) |
+| Статус | ПРИНЯТО; реализовано 2026-12-21 (PLAN-0077) |
 | Решение | `D-112` |
 | Область | `internal/tui`, `internal/cmd`, SPEC/документация/тесты |
 | Заменяет | — |
@@ -101,4 +101,4 @@ man, FAQ, руководства, реестры и PTY/tmux-тесты обно
 
 ADR-0022, `D-99`, `D-112`, `REQ-TUI-005/015/028`, `REQ-CFG-019`,
 `REQ-SEC-046`, `SPEC-D` §2.4b/§2.4c, `SPEC-T` §4.2, `SPEC-V`,
-план `0077`, `doc/ai/qa/0028.config-branch-implicit.md`.
+`PLAN-0077`, `doc/ai/qa/0028.config-branch-implicit.md`.

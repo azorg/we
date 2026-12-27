@@ -3,7 +3,7 @@
 | Поле | Значение |
 |---|---|
 | Дата | 2026-12-24 |
-| Ревизия | `develop` после аудита 0080 (исправления `gosec`/Go 1.27.5) |
+| Ревизия | `develop` после AUDIT-0080 (исправления `gosec`/Go 1.27.5) |
 | Инструмент | `python3 tools/safe_go_scan.py --root . --gate --baseline=doc/ai/quality/SAFE-GO-BASELINE.tsv` |
 | Результат | `findings=412 errors=0 warnings=412`, gate PASS (baseline ошибок пуст) |
 | Статус | REVIEW COMPLETE — все предупреждения классифицированы по правилам |

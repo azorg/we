@@ -10,7 +10,7 @@
 | Решение | `D-128` |
 | План | `doc/ai/plans/0089.plan-index-other-agents.md` (`WE-0093`) |
 | Область | `internal/cmd` (`we idx mcp`), `doc/SPEC` (контракт MCP-моста), `doc/manual` RU/EN, шаблоны инструкций |
-| Связь | ADR-0038/`D-127` (индекс — подсистема `we`), research `0019` (замеры), research `0013` (MCP у pi/opencode), ADR-0027/ADR-0031 (внешние MCP-серверы) |
+| Связь | ADR-0038/`D-127` (индекс — подсистема `we`), `RS-0019` (замеры), `RS-0013` (MCP у pi/opencode), ADR-0027/ADR-0031 (внешние MCP-серверы) |
 | Заменяет | — |
 
 ## 1. Контекст
@@ -21,7 +21,7 @@
 
 1.2. Другие агенты (`opencode v2.2.7`, `pi`, `codewhale`) имеют
 встроенные средства навигации (`grep`/`glob`/`fs.find`, `shell`/`bash`/
-`read`) и **умеют MCP stdio**. Факты замера (research `0019`):
+`read`) и **умеют MCP stdio**. Факты замера (`RS-0019`):
 
 - opencode: 2 MCP-сервера индекса подключены на каждом запуске
   (`mcp connected`, 297+290 строк лога) — вызовов **0** на 487 сессий и
@@ -55,7 +55,7 @@
 `we idx mcp` — stdio JSON-RPC 2.0 (по одному сообщению на строку):
 
 - методы: `initialize` (эхо версии клиента — как у MCP-серверов
-  индекса из практики, research `0019`),
+  индекса из практики, `RS-0019`),
   `tools/list`, `tools/call`, `ping`; уведомления без `id` игнорируются;
 - инструменты (имена как в CLI): `search`, `symbol`, `refs`, `file`,
   `map`, `docs`, `stats`; аргументы `query|name|path|limit`; ответ —
@@ -136,4 +136,4 @@ cwd); кэш 0600 вне git; `O_NOFOLLOW`; секреты не индексир
 ## 6. Порядок работ
 
 Фазы S0–S5 — план `doc/ai/plans/0089.plan-index-other-agents.md`. Мост
-реализуется после `internal/idx` и `we idx` (план 0088, S2–S3).
+реализуется после `internal/idx` и `we idx` (PLAN-0088, S2–S3).

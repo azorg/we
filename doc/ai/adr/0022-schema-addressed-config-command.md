@@ -468,7 +468,7 @@ flow переиспользуются) или если меню окажется
 - Этап 4.2: `pkg/menu` реализован (дерево/`Node`/`Source`/`Session`/
   `View`/`TAB`-цикл/выбор/операции/алиасы/`NormalizeToken`), покрыт
   black-box/fuzz-тестами; интеграция в `internal/config`/CLI/TUI —
-  следующие этапы плана 0067.
+  следующие этапы PLAN-0067.
 - Этапы 4.3–4.6 реализованы 2026-12-20 (код, без изменения формата
   данных): в `internal/config` — каталог схемы `we` (`tree.go`),
   `MenuSource` (`source.go`, `source_branches.go`) и wiring `Service`;
@@ -498,7 +498,7 @@ flow переиспользуются) или если меню окажется
   руководства RU+EN, man RU+EN, `TUI-CHECKS.tsv`/протоколы; `commands-check`
   PASS (включая negative-check старых команд); tmux 43/43 PASS (UI-043/044),
   CLI/TUI PTY PASS, `go test ./...` (e2e 17/17) PASS, `make check` PASS.
-  Отчёт до/после и остатки — в плане 0067 §9; активные алиасы остаются
+  Отчёт до/после и остатки — в PLAN-0067 §9; активные алиасы остаются
   пустыми (движок и тесты готовы к явным алиасам).
 - Активные алиасы: карта `pkg/menu` по умолчанию пуста; движок
   поддерживает явные алиасы (`Tree.AddAlias`/`ResolveAlias`/`Resolve`)

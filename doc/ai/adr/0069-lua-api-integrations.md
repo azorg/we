@@ -5,7 +5,7 @@
 | Статус | **ДЕЙСТВУЕТ** (консолидация; `D-205`) |
 | Дата | 2026-12-23 |
 | Заменяет | ADR-0059, ADR-0061, ADR-0062, ADR-0063, ADR-0064, ADR-0065, ADR-0066, ADR-0067 |
-| Связанные | [ADR-0068](0068-lua-api-core.md), [план 0101](../plans/0101.plan-lua-api.md), [ROADMAP](../../../ROADMAP.md) |
+| Связанные | [ADR-0068](0068-lua-api-core.md), [PLAN-0101](../plans/0101.plan-lua-api.md), [ROADMAP](../../../ROADMAP.md) |
 
 Объединяет контракты интеграций Lua: SQLite, HTTP(S)-клиент/сервер,
 WebSocket, динамические провайдеры и OAuth. Детали — в заменённых ADR.

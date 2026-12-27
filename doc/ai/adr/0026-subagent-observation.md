@@ -11,7 +11,7 @@
 | Область | `internal/core`, `internal/cmd`, `internal/tui`, `internal/config` (keybindings), SPEC, руководства, `doc/ai` |
 | Заменяет | — (дополняет ADR-0019/ADR-0008 в части субагентов) |
 | Заменён | — |
-| Основание | `I-22` (`IDEA.md`), `REQ-AGENT-001`, `REQ-AGENT-004`, `REQ-AGENT-005`, `REQ-SEC-042`, `SPEC-C` §7, audit `0049` §3.5, план `0072` (`WE-0075`) |
+| Основание | `I-22` (`IDEA.md`), `REQ-AGENT-001`, `REQ-AGENT-004`, `REQ-AGENT-005`, `REQ-SEC-042`, `SPEC-C` §7, `AUDIT-0049` §3.5, `PLAN-0072` (`WE-0075`) |
 | Согласовано | Автор (подтверждение 2026-12-20) |
 
 ## 1. Контекст

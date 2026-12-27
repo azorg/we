@@ -53,20 +53,20 @@
 | Категория | Канонический ID | Файл | Пример ссылки |
 |---|---|---|---|
 | Архитектурное решение | `ADR-NNNN` | `doc/ai/adr/NNNN.<slug>.md` | `ADR-0069` |
-| План | `план NNNN` (`PLAN-NNNN`) | `doc/ai/plans/NNNN.plan-<slug>.md` | `план 0101` |
-| Дефект | `BUG NNNN` (`BUG-NNNN`) | `doc/ai/bugs/NNNN.<slug>.md` | `BUG 0097` |
-| Исследование | `research NNNN` (`RESEARCH-NNNN`, рус. `исследование NNNN`) | `doc/ai/research/NNNN.<slug>.md` | `исследование 0024` |
+| План | `план NNNN` (`PLAN-NNNN`) | `doc/ai/plans/NNNN.plan-<slug>.md` | `PLAN-0101` |
+| Дефект | `BUG NNNN` (`BUG-NNNN`) | `doc/ai/bugs/NNNN.<slug>.md` | `BUG-0097` |
+| Исследование | `research NNNN` (`RESEARCH-NNNN`, рус. `исследование NNNN`) | `doc/ai/research/NNNN.<slug>.md` | `RS-0024` |
 | Техдолг | `TD-NNN` | `doc/ai/debt/NNNN.<slug>.md` (4 цифры = NNN) | `TD-020` |
-| Протокол/отчёт QA | `протокол NNNN` (`QA-NNNN`) | `doc/ai/qa/NNNN.<slug>.md` | `протокол 0070` |
+| Протокол/отчёт QA | `протокол NNNN` (`QA-NNNN`) | `doc/ai/qa/NNNN.<slug>.md` | `QA-0070` |
 | Решение | `D-NNN` | `doc/ai/quality/DECISIONS.md` | `D-205` |
 
 - В прозе, таблицах, ROADMAP, `AGENT-LOG`, `DECISIONS`, коммитах и
   сообщениях агента ссылка MUST содержать категорию и номер
-  (`ADR-0069`, `план 0101`, `BUG 0097`, `исследование 0024`, `TD-020`);
+  (`ADR-0069`, `PLAN-0101`, `BUG-0097`, `RS-0024`, `TD-020`);
   голое `0024`/`0101`/`0068` запрещено вне столбца/раздела с явной
   категорией.
 - Markdown-ссылка MUST указывать на файл своей категории: например
-  `[исследование 0024](../research/0024.lua-api-maturity-pilot.md)`, а не
+  `[RS-0024](../research/0024.lua-api-maturity-pilot.md)`, а не
   `[0024](...)`.
 - Номера сквозные внутри категории, не переиспользуются; совпадение
   номеров разных категорий допустимо и различается префиксом.

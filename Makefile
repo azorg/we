@@ -40,7 +40,7 @@ MANUAL_FILES     := $(sort $(wildcard doc/manual/*.md))
 export LC_ALL = C
 .DEFAULT_GOAL := build
 
-.PHONY: help brief check scripts-check scaffold-check man-check go-check fmt-check fmt \
+.PHONY: help brief check backlog-check doc-ids-check doc-ids-fix doc-ids-suggest scripts-check scaffold-check man-check go-check fmt-check fmt \
         simplify vet lint test test-race coverage-check build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
         build-redact \
@@ -62,7 +62,7 @@ ai-docs-check: ## verify numbered work documents and closure evidence (SKIP with
 		$(PY) "$(AI_RND)/tools/ai_docs_check.py" --root .; \
 	else echo "ai-docs-check: SKIP (ai-rnd ai_docs_check.py not found)"; fi
 
-check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check norm-map-check regressions-check agent-review-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check tui-width-check readme-check lint gosec-check govulncheck-check ## L0/L1 checks before commit
+check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check norm-map-check regressions-check agent-review-check parity debt-check backlog-check doc-ids-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check tui-width-check readme-check lint gosec-check govulncheck-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -115,6 +115,30 @@ debt-check: ## technical debt registry gate (REGULATION 5.7; SKIP without ai-rnd
 	@if [ -f "$(AI_RND)/tools/debt_check.py" ]; then \
 		$(PY) "$(AI_RND)/tools/debt_check.py" --check --root .; \
 	else echo "debt-check: SKIP (ai-rnd debt_check.py not found)"; fi
+
+backlog-check: ## backlog registry gate (BL-NNNN; SKIP without ai-rnd tool)
+	@if [ -d doc/ai/backlog ]; then \
+		if [ -f "$(AI_RND)/tools/backlog_check.py" ]; then \
+			$(PY) "$(AI_RND)/tools/backlog_check.py" --check --root .; \
+		else echo "backlog-check: SKIP (ai-rnd backlog_check.py not found)"; fi; \
+	else echo "backlog-check: SKIP (no doc/ai/backlog)"; fi
+
+doc-ids-check: ## strict document IDs gate (PREFIX-NNNN; REGULATION 4.2.1)
+	@if [ -d doc/ai ]; then \
+		if [ -f "$(AI_RND)/tools/doc_ids.py" ]; then \
+			$(PY) "$(AI_RND)/tools/doc_ids.py" --check --root . --baseline doc/ai/quality/DOC-IDS.tsv; \
+		else echo "doc-ids-check: SKIP (ai-rnd doc_ids.py not found)"; fi; \
+	else echo "doc-ids-check: SKIP (no doc/ai)"; fi
+
+doc-ids-fix: ## fix unambiguous document ID references (manual)
+	@if [ -d doc/ai ] && [ -f "$(AI_RND)/tools/doc_ids.py" ]; then \
+		$(PY) "$(AI_RND)/tools/doc_ids.py" --fix --root .; \
+	else echo "doc-ids-fix: SKIP"; fi
+
+doc-ids-suggest: ## list suspicious bare document numbers
+	@if [ -d doc/ai ] && [ -f "$(AI_RND)/tools/doc_ids.py" ]; then \
+		$(PY) "$(AI_RND)/tools/doc_ids.py" --suggest --root .; \
+	else echo "doc-ids-suggest: SKIP"; fi
 
 go-check: ## Go checks (activate when .go files appear)
 	@if [ -n "$(GO_FILES)" ]; then \

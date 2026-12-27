@@ -4,7 +4,7 @@
 |---|---|
 | Статус | **ЗАМЕНЕНО [ADR-0069](0069-lua-api-integrations.md)** (D-205); **ПРИНЯТО И РЕАЛИЗОВАНО** (D-203, D-204; подтверждено Автором 2026-12-26) |
 | Дата | 2026-12-23 |
-| Связанные | [ADR-0065](0065-lua-dynamic-providers-auth.md), [ADR-0066](0066-lua-oauth-device-flow.md), [план 0101](../plans/0101.plan-lua-api.md), [ROADMAP](../../../ROADMAP.md) |
+| Связанные | [ADR-0065](0065-lua-dynamic-providers-auth.md), [ADR-0066](0066-lua-oauth-device-flow.md), [PLAN-0101](../plans/0101.plan-lua-api.md), [ROADMAP](../../../ROADMAP.md) |
 
 ## 1. Контекст
 
@@ -128,7 +128,7 @@ ADR-0066 дал Lua `we.oauth.device_start/token` (device-flow и refresh), но
   `oauthDrop`, poll с token-обменом через `oauthPostForm`.
 - Документация: `SPEC-D` `REQ-EXT-070`, `SPEC-Q` `AC-EXT-22`,
   `doc/manual/extensions.{ru,en}.md`, `TRACE-MAP`/`TRACE`, `ROADMAP`,
-  план 0101, `DECISIONS`.
+  PLAN-0101, `DECISIONS`.
 
 ## 8. Проверки
 

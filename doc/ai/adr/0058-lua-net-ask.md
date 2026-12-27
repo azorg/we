@@ -1,7 +1,7 @@
 # ADR-0058 — Подтверждение и динамический allowlist сети Lua
 
 2026-12-23 · **ПРИНЯТО** (реализовано; D-181, D-182) ·
-[План 0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
+[PLAN-0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
 
 ## Задача
 

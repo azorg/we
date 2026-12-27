@@ -4,7 +4,7 @@
 |---|---|
 | Статус | **ПРИНЯТО** (реализовано; `D-201`, `D-202`) |
 | Дата | 2026-12-23 |
-| Связанные | [ADR-0065](0065-lua-dynamic-providers-auth.md), [план 0101](../plans/0101.plan-lua-api.md), [ROADMAP](../../../ROADMAP.md) |
+| Связанные | [ADR-0065](0065-lua-dynamic-providers-auth.md), [PLAN-0101](../plans/0101.plan-lua-api.md), [ROADMAP](../../../ROADMAP.md) |
 
 ## 1. Контекст
 
@@ -14,7 +14,7 @@ ADR-0065 дал Lua динамическую регистрацию провай
 `application/x-www-form-urlencoded`, разбирать ответы token endpoint,
 различать `authorization_pending`/`slow_down` и не логировать секреты.
 Device-flow (RFC 8628) и refresh — базовые сценарии OAuth-провайдеров
-(класс Antigravity/Cursor Auth из исследования `0024`), которым нужен
+(класс Antigravity/Cursor Auth из `RS-0024`), которым нужен
 безопасный типовой помощник.
 
 ## 2. Требования
@@ -123,7 +123,7 @@ Device-flow (RFC 8628) и refresh — базовые сценарии OAuth-пр
   маскирование ошибок.
 - Документация: `SPEC-D` `REQ-EXT-069`, `SPEC-Q` `AC-EXT-21`,
   `doc/manual/extensions.{ru,en}.md`, `TRACE-MAP`/`TRACE`, `ROADMAP`,
-  план 0101, `DECISIONS`.
+  PLAN-0101, `DECISIONS`.
 
 ## 8. Проверки
 

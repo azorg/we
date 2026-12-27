@@ -6,7 +6,7 @@
 | Версия | 0.0.2 |
 | Дата | 2026-12-19 |
 | Статус | ACTIVE |
-| Основание | `IDEA.md`, `SPEC.md` §4, research 0001/0002 |
+| Основание | `IDEA.md`, `SPEC.md` §4, RS-0001/0002 |
 
 ## 1. Общие положения
 
@@ -298,7 +298,7 @@ glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до 
   (`surrogate` — формат-сохраняющая маскировка, основной режим и default;
   `placeholder` — fallback/совместимость; аварийное отключение/откат —
   `style: placeholder`, `policy: send`, `Enabled: false`; интеграция в
-  `we` — план `0098` S2),
+  `we` — `PLAN-0098` S2),
   `redaction.markers.{enabled,prefix,as-is-prefix,close,escape}`
   (default `true`, `#hide[`, `]`, `\`); в командах — листья `config` (`redaction.*`)
   и операции команды `redaction`. Проектные политики — в пользовательском хранилище
@@ -578,7 +578,7 @@ warning/пропуск. UI-API (`ui.*`) доступен Lua, Go и Python ра�
 (`internal/cmd/tool_schema.go`: `normalizeToolSchema`), вызывается в
 `parseExtTools` и при регистрации MCP-инструментов; остающаяся
 некорректной схема отклоняется с warning `has invalid schema`
-(BUG 0070).
+(BUG-0070).
 
 - `REQ-EXT-054 (MUST)` Схема параметров Lua по SPEC-B §4 проверяется до
   исполнения. `we.settings.schema()` возвращает копию, `get(key)` — значение,
@@ -1157,7 +1157,7 @@ Go MUST сериализовать операции с Lua-значениями,
    рендеринге Mermaid-диаграмм в fenced-блоках `mermaid` (только когда
    `markdown.mermaid` не `off`; при `off` подсказки нет); Markdown и
    LaTeX-математика в подсказке не упоминаются — модели выводят их без
-   неё (протокол 0091); вне TUI подсказки нет, при `--system-prompt` она
+   неё (QA-0091); вне TUI подсказки нет, при `--system-prompt` она
    заменяется вместе со встроенным блоком;
 8. `# Redaction` — контракт placeholder-ов при включённом маскировании
    (`REQ-SEC-047`): использовать выданные значения дословно, литеральные
@@ -1193,7 +1193,7 @@ Go MUST сериализовать операции с Lua-значениями,
 Подробное обоснование и сравнение с аналогами (pi, opencode, codewhale) —
 ADR-0055 (`doc/ai/adr/0055-system-prompt.md`); подсказка о рендеринге Mermaid —
 ADR-0077 (`doc/ai/adr/0077-render-hint-system-prompt.md`), доказательная база —
-протокол `0091`.
+`QA-0091`.
 
 ## 6. Провайдеры LLM
 
@@ -1283,7 +1283,7 @@ ADR-0077 (`doc/ai/adr/0077-render-hint-system-prompt.md`), доказатель�
   `normalizeToolSchema`); пустая/некорректная схема (например
   `"properties": []`) заменяется на корректную, исходная карта не
   изменяется; llama.cpp `b13026` на некорректной схеме отвечает `HTTP 500
-  JSON schema error at #: properties must be an object` (BUG 0065).
+  JSON schema error at #: properties must be an object` (BUG-0065).
 - Текстовая разметка tool-call (`REQ-LLM-016`, ADR-0029): граница
   `internal/llm` нормализует `text`-блок/`text_delta` с XML/DSML-конвертом
   в структурные `tool_use` (`ContentBlock.Textual=true`,

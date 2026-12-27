@@ -11,7 +11,7 @@
 | Область | `internal/redact`, `internal/core`, `internal/config`, `internal/cmd`, `internal/tui`, `internal/session` |
 | Заменяет | — |
 | Заменён | — |
-| Основание | указания Автора 2026-12-19; research 0004; `REQ-SEC-044..047` |
+| Основание | указания Автора 2026-12-19; RS-0004; `REQ-SEC-044..047` |
 | Согласовано | Автор |
 
 ## 1. Контекст

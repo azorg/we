@@ -6,7 +6,7 @@
 | Файл | `doc/ai/adr/0031-mcp-browser-shared-pkg.md` |
 | Дата | 2026-12-21 |
 | Автор | AI-ассистент |
-| Статус | ПРИНЯТО; реализовано 2026-12-21 (план 0082) |
+| Статус | ПРИНЯТО; реализовано 2026-12-21 (PLAN-0082) |
 | Решение | `D-119` |
 | Область | `pkg/mcpbrowser`, `mcp/we-mcp-firefox`, `mcp/we-mcp-chromium`, `extensions/firefox`, `extensions/chromium`, Makefile, SPEC/документация/тесты |
 | Заменяет | — |
