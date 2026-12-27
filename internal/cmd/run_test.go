@@ -127,7 +127,7 @@ func Test_Main_RunStepCheckpointAutoContinuesAndSavesSession(t *testing.T) {
 		t.Fatalf("partial session not saved: %v", err)
 	}
 	text := string(data)
-	for _, want := range []string{"start work", `"type":"tool_use"`, "final status", `"customType":"run-outcome"`, `"reason":"completed"`, `"windows":2`} {
+	for _, want := range []string{"start work", `"type":"tool_use"`, "final status", `"custom-type":"run-outcome"`, `"reason":"completed"`, `"windows":2`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("serialized session missing %q:\n%s", want, text)
 		}

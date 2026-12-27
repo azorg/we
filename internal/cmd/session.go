@@ -35,7 +35,7 @@ func (sessionApp) Description() string {
 }
 
 // resolveSessionDir applies the precedence: explicit --session-dir >
-// WE_SESSION_DIR > config session-dir/sessions.dir/paths.sessionDir >
+// WE_SESSION_DIR > config session-dir (legacy: sessions.dir/paths.sessionDir) >
 // <effective agent dir>/sessions (paths.agentDir aware).
 func resolveSessionDir(flagDir string, cfg config.Config) string {
 	if dir := strings.TrimSpace(flagDir); dir != "" {

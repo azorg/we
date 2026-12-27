@@ -55,14 +55,15 @@ func ExportHTML(sess *Session, w io.Writer) error {
 	writeMeta("updated", sess.Header.Updated)
 	if raw, ok := sess.RunOutcome(); ok {
 		var oc struct {
-			Reason    string `json:"reason"`
-			Error     string `json:"error"`
-			Steps     int    `json:"steps"`
-			ToolCalls int    `json:"tool_calls"`
-			Retries   int    `json:"retries"`
+			Reason       string `json:"reason"`
+			Error        string `json:"error"`
+			Steps        int    `json:"steps"`
+			ToolCalls    int    `json:"tool-calls"`
+			ToolCallsOld int    `json:"tool_calls"`
+			Retries      int    `json:"retries"`
 		}
 		if err := json.Unmarshal(raw, &oc); err == nil && strings.TrimSpace(oc.Reason) != "" {
-			line := fmt.Sprintf("%s (steps=%d, tool_calls=%d, retries=%d)", oc.Reason, oc.Steps, oc.ToolCalls, oc.Retries)
+			line := fmt.Sprintf("%s (steps=%d, tool_calls=%d, retries=%d)", oc.Reason, oc.Steps, max(oc.ToolCalls, oc.ToolCallsOld), oc.Retries)
 			if strings.TrimSpace(oc.Error) != "" {
 				line += ": " + oc.Error
 			}

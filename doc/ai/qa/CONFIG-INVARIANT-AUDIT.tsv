@@ -3,45 +3,41 @@ auth.yaml	entries.<provider>.key	secret	OK	FULL	OK	PASS
 auth.yaml	entries.<provider>.token	secret	OK	FULL	OK	PASS	
 auth.yaml	entries.<provider>.type	enum	OK	SET_RESTRICTED	OK	PASS-OP	W-REQ-14: запись ограничена валидацией/операциями (чтение и сброс доступны); set: config: auth credential type is managed by set/login with a secret
 config.yaml	auto-continue-at-usage-limit	bool	OK	FULL	OK	PASS	
-config.yaml	autocompleteMaxVisible	int	OK	FULL	OK	PASS	
-config.yaml	branchSummary.enabled	bool	OK	FULL	OK	PASS	
-config.yaml	branchSummary.keepRecentTokens	int	OK	FULL	OK	PASS	
-config.yaml	branchSummary.reserveTokens	int	OK	FULL	OK	PASS	
-config.yaml	branchSummary.skipPrompt	bool	OK	FULL	OK	PASS	
-config.yaml	clearOnShrink	bool	OK	FULL	OK	PASS	
+config.yaml	autocomplete-max-visible	int	OK	FULL	OK	PASS	
+config.yaml	branch-summary.enabled	bool	OK	FULL	OK	PASS	
+config.yaml	branch-summary.keep-recent-tokens	int	OK	FULL	OK	PASS	
+config.yaml	branch-summary.reserve-tokens	int	OK	FULL	OK	PASS	
+config.yaml	branch-summary.skip-prompt	bool	OK	FULL	OK	PASS	
+config.yaml	clear-on-shrink	bool	OK	FULL	OK	PASS	
 config.yaml	compaction.branch-summary	bool	OK	FULL	OK	PASS	
-config.yaml	compaction.branchSummary	bool	OK	FULL	OK	PASS	
 config.yaml	compaction.enabled	bool	OK	FULL	OK	PASS	
 config.yaml	compaction.keep-recent-tokens	int	OK	FULL	OK	PASS	
-config.yaml	compaction.keepRecentTokens	int	OK	FULL	OK	PASS	
 config.yaml	compaction.reserve-tokens	int	OK	FULL	OK	PASS	
-config.yaml	compaction.reserveTokens	int	OK	FULL	OK	PASS	
 config.yaml	default-project-trust	enum	OK	FULL	OK	PASS	
-config.yaml	defaultProvider	string	OK	FULL	OK	PASS	
-config.yaml	defaultThinkingLevel	enum	OK	FULL	OK	PASS	
-config.yaml	defaultTools	list	OK	FULL	OK	PASS	
+config.yaml	default-provider	string	OK	FULL	OK	PASS	
+config.yaml	default-thinking-level	enum	OK	FULL	OK	PASS	
 config.yaml	double-escape-action	enum	OK	FULL	OK	PASS	
-config.yaml	editorPaddingX	int	OK	FULL	OK	PASS	
+config.yaml	editor-padding-x	int	OK	FULL	OK	PASS	
 config.yaml	enable-skill-commands	bool	OK	FULL	OK	PASS	
-config.yaml	enabledModels	list	OK	FULL	OK	PASS	
+config.yaml	enabled-models	list	OK	FULL	OK	PASS	
 config.yaml	extensions.catalogs	list	OK	FULL	OK	PASS	
-config.yaml	extensions.defaultPermissions	list	OK	FULL	OK	PASS	
+config.yaml	extensions.default-permissions	list	OK	FULL	OK	PASS	
 config.yaml	extensions.dir	string	OK	FULL	OK	PASS	
 config.yaml	extensions.disabled	list	OK	FULL	OK	PASS	
 config.yaml	extensions.enabled	list	OK	FULL	OK	PASS	
 config.yaml	extensions.paths	list	OK	FULL	OK	PASS	
 config.yaml	extensions.sources	list	OK	FULL	OK	PASS	
-config.yaml	externalEditor	string	OK	FULL	OK	PASS	
-config.yaml	followUpMode	enum	OK	FULL	OK	PASS	
+config.yaml	external-editor	string	OK	FULL	OK	PASS	
+config.yaml	follow-up-mode	enum	OK	FULL	OK	PASS	
+config.yaml	fullscreen-copy-on-select	bool	OK	FULL	OK	PASS	
+config.yaml	fullscreen-exit-output	enum	OK	FULL	OK	PASS	
 config.yaml	fullscreen-scrollbar	enum	OK	FULL	OK	PASS	
-config.yaml	fullscreenCopyOnSelect	bool	OK	FULL	OK	PASS	
-config.yaml	fullscreenExitOutput	enum	OK	FULL	OK	PASS	
-config.yaml	fullscreenWheelScrollLines	string	OK	FULL	OK	PASS	
+config.yaml	fullscreen-wheel-scroll-lines	string	OK	FULL	OK	PASS	
 config.yaml	hide-thinking-block	bool	OK	FULL	OK	PASS	
+config.yaml	http-idle-timeout-ms	string	OK	FULL	OK	PASS	
 config.yaml	http-proxy	string	OK	FULL	OK	PASS	
-config.yaml	httpIdleTimeoutMs	string	OK	FULL	OK	PASS	
-config.yaml	images.autoResize	bool	OK	FULL	OK	PASS	
-config.yaml	images.blockImages	bool	OK	FULL	OK	PASS	
+config.yaml	images.auto-resize	bool	OK	FULL	OK	PASS	
+config.yaml	images.block-images	bool	OK	FULL	OK	PASS	
 config.yaml	limits.bash-file-size-mb	int	OK	FULL	OK	PASS	
 config.yaml	limits.bash-max-output-bytes	int	OK	FULL	OK	PASS	
 config.yaml	limits.bash-memory-mb	int	OK	FULL	OK	PASS	
@@ -56,14 +52,15 @@ config.yaml	limits.session-max-cost	float	OK	FULL	OK	PASS
 config.yaml	limits.session-max-duration-seconds	int	OK	FULL	OK	PASS	
 config.yaml	limits.session-max-tokens	int	OK	FULL	OK	PASS	
 config.yaml	log-level	enum	OK	FULL	OK	PASS	
-config.yaml	markdown.codeBlockIndent	string	OK	FULL	OK	PASS	
+config.yaml	markdown.code-block-indent	string	OK	FULL	OK	PASS	
 config.yaml	markdown.mermaid	enum	OK	FULL	OK	PASS	
 config.yaml	max-steps	int	OK	FULL	OK	PASS	
 config.yaml	max-tokens	int	OK	FULL	OK	PASS	
-config.yaml	modelThinkingLevels	map	OK	FULL	OK	PASS	
+config.yaml	model-thinking-levels	map	OK	FULL	OK	PASS	
 config.yaml	models	alias	ALIAS	ALIAS	OK	PASS	S2 (D-130 5.1): лист снят с дерева и configScalarKeys; models — входной YAML-алиас enabledModels, сливается при загрузке и нормализуется в enabledModels при записи; we config models / /config models — retired-hint без исполнения
 config.yaml	mouse	bool	OK	FULL	OK	PASS	
 config.yaml	offline	bool	OK	FULL	OK	PASS	
+config.yaml	output-pad	int	OK	FULL	OK	PASS	
 config.yaml	output.expand-all	bool	OK	FULL	OK	PASS	
 config.yaml	output.level	enum	OK	FULL	OK	PASS	
 config.yaml	output.preview-lines	int	OK	FULL	OK	PASS	
@@ -71,11 +68,9 @@ config.yaml	output.thinking	enum	OK	FULL	OK	PASS
 config.yaml	output.thinking-lines	int	OK	FULL	OK	PASS	
 config.yaml	output.timings	enum	OK	FULL	OK	PASS	
 config.yaml	output.tools	enum	OK	FULL	OK	PASS	
-config.yaml	outputPad	int	OK	FULL	OK	PASS	
 config.yaml	packages	list	OK	FULL	OK	PASS	
-config.yaml	paths.agentDir	string	OK	FULL	OK	PASS	
-config.yaml	paths.extensionDir	string	OK	FULL	OK	PASS	
-config.yaml	paths.sessionDir	string	OK	FULL	OK	PASS	
+config.yaml	paths.agent-dir	string	OK	FULL	OK	PASS	
+config.yaml	paths.extension-dir	string	OK	FULL	OK	PASS	
 config.yaml	permission-mode	enum	OK	FULL	OK	PASS	
 config.yaml	prompts	list	OK	FULL	OK	PASS	
 config.yaml	provider-auto-resume.delay	string	OK	FULL	OK	PASS	D-252: пользовательская настройка; действует после перезапуска
@@ -93,55 +88,46 @@ config.yaml	redaction.policy	enum	OK	FULL	OK	PASS
 config.yaml	redaction.style	enum	OK	FULL	OK	PASS	
 config.yaml	redaction.surrogate-guard	enum	OK	FULL	OK	PASS	S2: guard синтетических surrogate-значений (auto|off|warn|reject, default auto; корреляция выданного контекста и порог 80%, ADR-0075/D-237) для write/edit/bash; UnresolvedSurrogateFindings/SurrogateInventionProbability
 config.yaml	redaction.tags	map	OK	FULL	OK	PASS	
-config.yaml	retry.baseDelayMs	int	OK	FULL	OK	PASS	
+config.yaml	retry.base-delay-ms	int	OK	FULL	OK	PASS	
 config.yaml	retry.enabled	bool	OK	FULL	OK	PASS	
-config.yaml	retry.maxAgentDelayMs	int	OK	FULL	OK	PASS	
-config.yaml	retry.maxDelayMs	int	OK	FULL	OK	PASS	
-config.yaml	retry.maxRetries	int	OK	FULL	OK	PASS	
-config.yaml	retry.provider.maxRetries	int	OK	FULL	OK	PASS	
-config.yaml	retry.provider.maxRetryDelayMs	int	OK	FULL	OK	PASS	
-config.yaml	retry.provider.timeoutMs	int	OK	FULL	OK	PASS	
+config.yaml	retry.max-agent-delay-ms	int	OK	FULL	OK	PASS	
+config.yaml	retry.max-delay-ms	int	OK	FULL	OK	PASS	
+config.yaml	retry.max-retries	int	OK	FULL	OK	PASS	
+config.yaml	retry.provider.max-retries	int	OK	FULL	OK	PASS	
+config.yaml	retry.provider.max-retry-delay-ms	int	OK	FULL	OK	PASS	
+config.yaml	retry.provider.timeout-ms	int	OK	FULL	OK	PASS	
 config.yaml	scroll-lines	int	OK	FULL	OK	PASS	
 config.yaml	session-dir	string	OK	FULL	OK	PASS	
-config.yaml	sessionDir	string	OK	FULL	OK	PASS	
-config.yaml	sessions.branchSummary.enabled	bool	OK	FULL	OK	PASS	
-config.yaml	sessions.branchSummary.keepRecentTokens	int	OK	FULL	OK	PASS	
-config.yaml	sessions.branchSummary.reserveTokens	int	OK	FULL	OK	PASS	
-config.yaml	sessions.branchSummary.skipPrompt	bool	OK	FULL	OK	PASS	
-config.yaml	sessions.compaction.enabled	bool	OK	FULL	OK	PASS	
-config.yaml	sessions.compaction.keepRecentTokens	int	OK	FULL	OK	PASS	
-config.yaml	sessions.compaction.reserveTokens	int	OK	FULL	OK	PASS	
-config.yaml	sessions.dir	string	OK	FULL	OK	PASS	
-config.yaml	shellCommandPrefix	string	OK	FULL	OK	PASS	
-config.yaml	shellPath	string	OK	FULL	OK	PASS	
-config.yaml	showHardwareCursor	bool	OK	FULL	OK	PASS	
-config.yaml	showImages	bool	OK	FULL	OK	PASS	
-config.yaml	showTerminalProgress	bool	OK	FULL	OK	PASS	
+config.yaml	shell-command-prefix	string	OK	FULL	OK	PASS	
+config.yaml	shell-path	string	OK	FULL	OK	PASS	
+config.yaml	show-hardware-cursor	bool	OK	FULL	OK	PASS	
+config.yaml	show-images	bool	OK	FULL	OK	PASS	
+config.yaml	show-terminal-progress	bool	OK	FULL	OK	PASS	
 config.yaml	skills	list	OK	FULL	OK	PASS	
-config.yaml	steeringMode	enum	OK	FULL	OK	PASS	
+config.yaml	steering-mode	enum	OK	FULL	OK	PASS	
 config.yaml	strict-config	bool	OK	FULL	OK	PASS	
 config.yaml	subagent-max-depth	int	OK	FULL	OK	PASS	
 config.yaml	telemetry	bool	OK	SET_RESTRICTED	OK	PASS-OP	W-REQ-14: запись ограничена валидацией/операциями (чтение и сброс доступны); set: telemetry must remain disabled (telemetry is not supported)
-config.yaml	terminal.clearOnShrink	bool	OK	FULL	OK	PASS	
+config.yaml	terminal.clear-on-shrink	bool	OK	FULL	OK	PASS	
 config.yaml	terminal.hyperlinks	enum	OK	FULL	OK	PASS	
-config.yaml	terminal.imageWidthCells	int	OK	FULL	OK	PASS	D-148: ширина inline-изображения в ячейках (runtime: inlineImageWidthCells -> calculateImageCellSize), тесты TestCalculateImageCellSizeCases/TestTranscriptInlineImageKittyEscape, PTY inline-images
+config.yaml	terminal.image-width-cells	int	OK	FULL	OK	PASS	
 config.yaml	terminal.images	enum	OK	FULL	OK	PASS	D-148: auto|kitty|iterm2|false, переопределяет детект по окружению (runtime: detectImageProtocol), тесты TestDetectImageProtocolEnvironments/TestDetectImageProtocolConfigOverrides, PTY inline-images
-config.yaml	terminal.showImages	bool	OK	FULL	OK	PASS	D-148: включает/выключает inline-изображения в TUI (runtime: internal/tui/terminal_image.go inlineImageProtocol + appendUserImages), тесты TestTranscriptInlineImage*, TestInlineImage*, tmux UI-083, PTY inline-images
-config.yaml	terminal.showTerminalProgress	bool	OK	FULL	OK	PASS	
-config.yaml	terminal.trueColor	enum	OK	FULL	OK	PASS	
+config.yaml	terminal.show-images	bool	OK	FULL	OK	PASS	
+config.yaml	terminal.show-terminal-progress	bool	OK	FULL	OK	PASS	
+config.yaml	terminal.true-color	enum	OK	FULL	OK	PASS	
 config.yaml	theme	enum	OK	FULL	OK	PASS	
 config.yaml	themes	list	OK	FULL	OK	PASS	
-config.yaml	thinkingBudgets	map	OK	FULL	OK	PASS	
-config.yaml	timeout.connectMs	int	OK	FULL	OK	PASS	
-config.yaml	timeout.headerMaxMs	int	OK	FULL	OK	PASS	
-config.yaml	timeout.idleMs	int	OK	FULL	OK	PASS	
-config.yaml	timeout.requestMs	int	OK	FULL	OK	PASS	
+config.yaml	thinking-budgets	map	OK	FULL	OK	PASS	
+config.yaml	timeout.connect-ms	int	OK	FULL	OK	PASS	
+config.yaml	timeout.header-max-ms	int	OK	FULL	OK	PASS	
+config.yaml	timeout.idle-ms	int	OK	FULL	OK	PASS	
+config.yaml	timeout.request-ms	int	OK	FULL	OK	PASS	
 config.yaml	tools.allow	list	OK	FULL	OK	PASS	
-config.yaml	tools.defaultTools	list	OK	FULL	OK	PASS	
+config.yaml	tools.default-tools	list	OK	FULL	OK	PASS	
 config.yaml	tools.deny	list	OK	FULL	OK	PASS	
-config.yaml	tools.expandHome	bool	OK	FULL	OK	PASS	
+config.yaml	tools.expand-home	bool	OK	FULL	OK	PASS	
 config.yaml	tps-window-seconds	int	OK	FULL	OK	PASS	
-config.yaml	treeFilterMode	enum	OK	FULL	OK	PASS	
+config.yaml	tree-filter-mode	enum	OK	FULL	OK	PASS	
 config.yaml	tui-mode	enum	OK	FULL	OK	PASS	
 config.yaml	ui.lang	enum	OK	FULL	OK	PASS	
 keybindings.yaml	app.clear	list	OK	FULL	OK	PASS	
@@ -277,7 +263,7 @@ trust.yaml	decisions.<workspace>.decision	enum	OK	FULL	OK	PASS
 trust.yaml	decisions.<workspace>.updated	string	OK	SET_RESTRICTED	OK	PASS-OP	W-REQ-14: запись ограничена валидацией/операциями (чтение и сброс доступны); set: config: trust updated timestamp is managed by allow/deny/reset
 trust.yaml	version	int	OK	OP_ONLY	OK	PASS-OP	"W-REQ-14: operation-only лист (управление операциями; чтение и подсказки доступны); set: config: unknown or non-editable trust path ""version""; unset: config: unknown or non-editable trust path ""version"""
 redaction.yaml	projects.<workspace>.policy	enum	OK	FULL	OK	PASS	S2 (D-130 5.2): we redaction projects.<workspace>.policy [<value>] | /redaction ... | unset (файл удаляется при пустом store); дерево файла (существующие workspace + текущий, W-REQ-02); we redaction markers/style — ошибка с подсказкой use: we config redaction.markers.*
-config.yaml (project .we/config.yaml)	<138 листьев config.yaml, кроме provider-auto-resume.*>	-	CLI --path OK	FULL (--path)	OK (--path)	PASS	S3 (D-130 5.3, W-REQ-15): адресация через --path; D-252: секция provider-auto-resume запрещена в проектном overlay
+config.yaml (project .we/config.yaml)	<124 листьев config.yaml, кроме provider-auto-resume.*>	-	CLI --path OK	FULL (--path)	OK (--path)	PASS	S3 (D-130 5.3, W-REQ-15): we config --path <ws>/.we/config.yaml и /config --path ... покрывают все листья config.yaml, кроме provider-auto-resume.* (user-only); S4: гейт make config-coverage-check
 models.yaml (project .we/models.yaml)	<33 лист models.yaml>	-	CLI --path OK	FULL (--path)	OK (--path)	PASS	S3 (D-130 5.3, W-REQ-15): we models --path <ws>/.we/models.yaml (или --path .we/config.yaml) и /models --path <ws>/.we/models.yaml ... (включая корень/дерево); TAB предлагает --path, проектные файлы и экземпляры шаблонов из адресованного файла; S4: все 33 листа проверяются гейтом make config-coverage-check в CLI и TUI
 mcp.yaml (project .we/mcp.yaml)	servers.<name>.* (13)	-	FULL	FULL (--scope project, --path)	OK (--scope/--project/--path)	PASS	S3 (D-130 5.3, W-REQ-15): we mcp --scope project [--project <ws>] [--path FILE] для операций (включая edit), путей servers.<name>.*, дерева и list; TUI /mcp --scope project ... и /mcp --path FILE ...; --path приоритетнее --scope; S4: все 13 листьев и шаблон servers.<name>.* (конкретные экземпляры из адресованного файла в TAB, включая unset) проверяются гейтом make config-coverage-check в CLI и TUI
 permissions.yaml (project .we/permissions.yaml)	projects.<ws>.rules[] (8)	-	READ-ONLY	READ-ONLY	-	PASS-RO	S3 (D-130 5.3, W-REQ-14): .we/permissions.yaml — документированное read-only исключение (политика сужения, только deny/ask); команды его не пишут, выдачи идут в пользовательский permissions.yaml по workspace; чтение — we permissions list --project <ws> (источник project-file)

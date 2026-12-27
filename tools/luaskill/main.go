@@ -22,9 +22,11 @@ import (
 const (
 	// skillRelativePath is the normative Lua extension authoring skill.
 	skillRelativePath = ".agents/skills/we-ext-lua/SKILL.md"
+
 	// apiBegin/apiEnd delimit the checked Lua API inventory in the skill.
 	apiBegin = "<!-- lua-api:begin -->"
 	apiEnd   = "<!-- lua-api:end -->"
+
 	// eventsBegin/eventsEnd delimit the checked lifecycle event inventory.
 	eventsBegin = "<!-- lua-events:begin -->"
 	eventsEnd   = "<!-- lua-events:end -->"

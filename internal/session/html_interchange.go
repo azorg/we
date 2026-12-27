@@ -19,10 +19,13 @@ import (
 const (
 	// htmlPayloadFormat identifies the embedded machine-readable payload.
 	htmlPayloadFormat = "we-session"
+
 	// htmlPayloadVersion is the current HTML payload schema version.
 	htmlPayloadVersion = 1
+
 	// htmlPayloadID is the DOM id of the hidden payload element.
 	htmlPayloadID = "we-session-data"
+
 	// htmlImportMaxBytes bounds an imported HTML session file.
 	htmlImportMaxBytes = 64 << 20
 )
@@ -30,6 +33,7 @@ const (
 var (
 	// htmlPayloadOpenRE matches the hidden payload opening tag.
 	htmlPayloadOpenRE = regexp.MustCompile(`(?is)<pre\b[^>]*\bid\s*=\s*["']` + htmlPayloadID + `["'][^>]*>`)
+
 	// htmlPayloadCloseRE matches the closing pre tag.
 	htmlPayloadCloseRE = regexp.MustCompile(`(?is)</pre\s*>`)
 )
@@ -52,7 +56,7 @@ type htmlPayloadEncode struct {
 	Custom []CustomEntry `json:"custom,omitempty"`
 
 	// ImagesOmitted reports that image payloads were not embedded.
-	ImagesOmitted bool `json:"images_omitted,omitempty"`
+	ImagesOmitted bool `json:"images-omitted,omitempty"`
 }
 
 // htmlPayloadDecode is the strict decoding shape of the HTML payload.
@@ -73,7 +77,7 @@ type htmlPayloadDecode struct {
 	Custom []CustomEntry `json:"custom,omitempty"`
 
 	// ImagesOmitted reports that image payloads were not embedded.
-	ImagesOmitted bool `json:"images_omitted,omitempty"`
+	ImagesOmitted bool `json:"images-omitted,omitempty"`
 }
 
 // htmlPayloadMessage is the strict decoding shape of one message.
@@ -87,7 +91,7 @@ type htmlPayloadMessage struct {
 
 // marshalHTMLPayload builds the hidden canonical JSON payload for sess.
 // Image base64 payloads are omitted per REQ-LLM-013 and reported through
-// images_omitted so import can fail closed instead of losing data silently.
+// images-omitted so import can fail closed instead of losing data silently.
 func marshalHTMLPayload(sess *Session) ([]byte, error) {
 	header := sess.Header
 	if header.Type == "" {
@@ -168,10 +172,31 @@ func parseHTMLWithLimit(data []byte, maxBytes int) (*Session, error) {
 	return parseHTMLPayload([]byte(raw))
 }
 
+// normalizeHTMLPayloadKeys accepts the legacy images_omitted key and maps it
+// to the canonical images-omitted name before strict payload decoding.
+func normalizeHTMLPayloadKeys(data []byte) ([]byte, error) {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return data, nil
+	}
+	if v, ok := raw["images_omitted"]; ok {
+		if _, exists := raw["images-omitted"]; !exists {
+			raw["images-omitted"] = v
+		}
+		delete(raw, "images_omitted")
+		return json.Marshal(raw)
+	}
+	return data, nil
+}
+
 // parseHTMLPayload decodes and validates one canonical payload document.
 func parseHTMLPayload(data []byte) (*Session, error) {
+	normalized, err := normalizeHTMLPayloadKeys(data)
+	if err != nil {
+		return nil, fmt.Errorf("session: decode HTML payload: %w", err)
+	}
 	var payload htmlPayloadDecode
-	dec := json.NewDecoder(bytes.NewReader(data))
+	dec := json.NewDecoder(bytes.NewReader(normalized))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&payload); err != nil {
 		return nil, fmt.Errorf("session: decode HTML payload: %w", err)
@@ -211,7 +236,7 @@ func parseHTMLPayload(data []byte) (*Session, error) {
 	}
 	for _, entry := range payload.Custom {
 		if strings.TrimSpace(entry.CustomType) == "" {
-			return nil, errors.New("session: HTML custom entry missing customType")
+			return nil, errors.New("session: HTML custom entry missing custom-type")
 		}
 		entry.Type = "custom"
 		sess.Custom = append(sess.Custom, entry)

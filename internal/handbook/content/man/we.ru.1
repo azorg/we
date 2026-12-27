@@ -118,7 +118,7 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 .TP
 .B idx \fR<build|check|stats|search|sym|refs|file|map|docs|mcp> [опции]
 Построение и запросы индекса рабочего пространства (объявления Go и
-документы Markdown/текст). JSON-кэш (schema_version, режим 0600) лежит вне
+документы Markdown/текст). JSON-кэш (schema-version, режим 0600) лежит вне
 git в \fI${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json\fR и сам
 обновляется по размеру/mtime файлов и git HEAD перед запросами. Вывод —
 компактные диапазоны \fBpath:start\-end\fR; симлинки, двоичные файлы и секретные

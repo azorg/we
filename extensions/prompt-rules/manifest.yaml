@@ -1,6 +1,6 @@
 name: prompt-rules
 version: 0.1.0
-api_version: "1"
+api-version: "1"
 runtime: lua
 description:
   en: Project rules file (.we/rules.md) appended to the request context copy and /rules command

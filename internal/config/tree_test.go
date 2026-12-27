@@ -151,8 +151,8 @@ func TestBuildMenuTreeSchemaSurface(t *testing.T) {
 	if configScalarKeys["models"] {
 		t.Error("configScalarKeys still lists the removed models alias")
 	}
-	if node, err := tree.Find("config:enabledModels"); err != nil || node == nil || node.Kind != menu.KindOption {
-		t.Errorf("config:enabledModels missing: node=%v err=%v", node, err)
+	if node, err := tree.Find("config:enabled-models"); err != nil || node == nil || node.Kind != menu.KindOption {
+		t.Errorf("config:enabled-models missing: node=%v err=%v", node, err)
 	}
 	for _, op := range []string{"mcp:enable", "mcp:disable", "mcp:expose", "mcp:probe", "mcp:call", "mcp:login", "mcp:logout", "permissions:mode"} {
 		node, err := tree.Find(op)

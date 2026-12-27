@@ -830,7 +830,7 @@ func helpSpecs() map[string]helpSpec {
 		"idx": {
 			Usage:       "we idx <build|check|stats|search|sym|refs|file|map|docs|mcp> [options]",
 			Summary:     "Build and query the workspace index (code and documents)",
-			Description: "Indexes Go declarations and Markdown/text documents into a JSON cache outside git (schema_version, mode 0600) and refreshes it automatically from file size/mtime and git HEAD before queries. Results use compact path:start-end ranges; symlinks, non-text files and secret files are not indexed and secret-like values are redacted. Subcommands: build (full rebuild; --maps regenerates static package/document maps), check (exit 1 when missing or stale), stats, search <text>, sym <name>, refs <name>, file <path>, map [filter], docs [filter] and mcp (stdio JSON-RPC 2.0 MCP server for other agents with tools search, symbol, refs, file, map, docs, stats).",
+			Description: "Indexes Go declarations and Markdown/text documents into a JSON cache outside git (schema-version, mode 0600) and refreshes it automatically from file size/mtime and git HEAD before queries. Results use compact path:start-end ranges; symlinks, non-text files and secret files are not indexed and secret-like values are redacted. Subcommands: build (full rebuild; --maps regenerates static package/document maps), check (exit 1 when missing or stale), stats, search <text>, sym <name>, refs <name>, file <path>, map [filter], docs [filter] and mcp (stdio JSON-RPC 2.0 MCP server for other agents with tools search, symbol, refs, file, map, docs, stats).",
 			Commands: [][2]string{
 				{"build", "rebuild the index cache (--maps writes static index maps)"},
 				{"check", "exit 1 when the cache is missing or stale"},

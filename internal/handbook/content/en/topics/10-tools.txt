@@ -23,7 +23,7 @@ tags: [tools, bash, web_search, web_fetch, audit, snapshots]
 | `web_search`, `web_fetch` | web search and page fetch (off at startup) |
 
 - Tool selection: `--tools` (`-t`), `--exclude-tools` (`-xt`),
-  `--no-tools`, `--no-builtin-tools`, `defaultTools` in configuration.
+  `--no-tools`, `--no-builtin-tools`, `default-tools` in configuration.
 - Every call obeys permissions and guards (`permissions`).
 
 ## Web tools

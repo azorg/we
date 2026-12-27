@@ -113,7 +113,7 @@ func runIdxBuild(streams IO, args []string) int {
 		rep := struct {
 			Root          string `json:"root"`
 			Cache         string `json:"cache"`
-			SchemaVersion int    `json:"schema_version"`
+			SchemaVersion int    `json:"schema-version"`
 			Files         int    `json:"files"`
 			Decls         int    `json:"decls"`
 			Docs          int    `json:"docs"`

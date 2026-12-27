@@ -14,21 +14,25 @@ import (
 const (
 	// ProviderName is the fixture provider name (models.yaml).
 	ProviderName = "p1"
+
 	// ModelID is the fixture model id under ProviderName (models.yaml).
 	ModelID = "m1"
+
 	// MCPServerStdio is the fixture stdio MCP server name (mcp.yaml).
 	MCPServerStdio = "srv1"
+
 	// MCPServerHTTP is the fixture HTTP MCP server name (mcp.yaml).
 	MCPServerHTTP = "srv2"
+
 	// AuthProvider is the fixture auth.yaml entry provider.
 	AuthProvider = "p1"
 )
 
-// LeafCount is the number of option leaves of the live matrix: 276 leaves of
-// config.BuildMenuTree() (config 141, models 33, keys 66, mcp 13,
+// LeafCount is the number of option leaves of the live matrix: 262 leaves of
+// config.BuildMenuTree() (config 127, models 33, keys 66, mcp 13,
 // permissions 17, trust 3, auth 3) plus the redaction.yaml leaf
 // projects.<workspace>.policy.
-const LeafCount = 277
+const LeafCount = 263
 
 // TemplateLeafCount is the number of schema leaves with template segments
 // (<name>, <id>, <provider>, <workspace>, rules[]).
@@ -180,35 +184,31 @@ func AppletRoutedOps() map[string]bool {
 var fallbackValues = map[string]string{
 	"config:provider-auto-resume.delay":                 "90s",
 	"config:provider-auto-resume.max-delay":             "6m",
-	"config:defaultProvider":                            "p1",
-	"config:defaultThinkingLevel":                       "low",
-	"config:thinkingBudgets":                            "high=8192",
-	"config:modelThinkingLevels":                        "p1/m1=high",
+	"config:default-provider":                           "p1",
+	"config:default-thinking-level":                     "low",
+	"config:thinking-budgets":                           "high=8192",
+	"config:model-thinking-levels":                      "p1/m1=high",
 	"config:extensions.dir":                             "extensions",
 	"config:extensions.paths":                           "extensions/one",
 	"config:extensions.sources":                         "extensions/a",
 	"config:extensions.catalogs":                        "extensions/catalog",
 	"config:extensions.enabled":                         "one",
 	"config:extensions.disabled":                        "two",
-	"config:extensions.defaultPermissions":              "read",
-	"config:paths.extensionDir":                         "extensions",
-	"config:paths.agentDir":                             "agent",
-	"config:externalEditor":                             "vi",
-	"config:shellPath":                                  "/bin/sh",
-	"config:shellCommandPrefix":                         "true",
-	"config:httpIdleTimeoutMs":                          "1000",
+	"config:extensions.default-permissions":             "read",
+	"config:paths.extension-dir":                        "extensions",
+	"config:paths.agent-dir":                            "agent",
+	"config:external-editor":                            "vi",
+	"config:shell-path":                                 "/bin/sh",
+	"config:shell-command-prefix":                       "true",
+	"config:http-idle-timeout-ms":                       "1000",
 	"config:http-proxy":                                 "",
 	"config:session-dir":                                "default",
-	"config:sessionDir":                                 "default",
-	"config:sessions.dir":                               "default",
-	"config:paths.sessionDir":                           "default",
 	"config:packages":                                   "pack/one",
 	"config:skills":                                     "skills/one",
 	"config:prompts":                                    "prompts/one",
 	"config:themes":                                     "themes/one",
-	"config:enabledModels":                              "p1/m1",
-	"config:defaultTools":                               "read",
-	"config:tools.defaultTools":                         "read",
+	"config:enabled-models":                             "p1/m1",
+	"config:tools.default-tools":                        "read",
 	"config:tools.allow":                                "read",
 	"config:tools.deny":                                 "bash",
 	"config:redaction.entities":                         "EMAIL",

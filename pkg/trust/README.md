@@ -30,6 +30,7 @@ Default trust store locations.
 const (
 	// DefaultAgentDirName is the fallback agent directory name.
 	DefaultAgentDirName = ".we"
+
 	// DefaultTrustFile is the default trust store filename.
 	DefaultTrustFile = "trust.yaml"
 )
@@ -99,8 +100,10 @@ Decision is a saved project trust decision.
 const (
 	// Ask requires a decision (default).
 	Ask Decision = "ask"
+
 	// Trusted loads project resources.
 	Trusted Decision = "trusted"
+
 	// Denied blocks project resources.
 	Denied Decision = "denied"
 )

@@ -12,6 +12,7 @@ CONSTANTS
 const (
 	// DefaultAgentDirName is the fallback agent directory name.
 	DefaultAgentDirName = ".we"
+
 	// DefaultSessionsDirName is the session subdirectory name.
 	DefaultSessionsDirName = "sessions"
 )
@@ -20,8 +21,10 @@ const (
 const (
 	// ImportFormatAuto selects the format by extension and content sniffing.
 	ImportFormatAuto = "auto"
+
 	// ImportFormatJSONL selects the JSONL session file format.
 	ImportFormatJSONL = "jsonl"
+
 	// ImportFormatHTML selects the self-contained HTML session format.
 	ImportFormatHTML = "html"
 )
@@ -71,7 +74,7 @@ type CustomEntry struct {
 	Type string `json:"type"`
 
 	// CustomType identifies the record kind.
-	CustomType string `json:"customType"`
+	CustomType string `json:"custom-type"`
 
 	// Data is the JSON-encoded state payload.
 	Data json.RawMessage `json:"data,omitempty"`
@@ -92,6 +95,13 @@ func CopyCustomBranch(entries []CustomEntry, keep int) []CustomEntry
     CopyCustomBranch returns custom entries that belong to the branch ending at
     message index keep. Legacy entries (Index 0) and full copies (keep <= 0) are
     preserved.
+
+func (e *CustomEntry) LegacyUnmarshalJSON(data []byte) error
+    LegacyUnmarshalJSON decodes a custom entry accepting legacy key names.
+
+func (e *CustomEntry) UnmarshalJSON(data []byte) error
+    UnmarshalJSON decodes a custom entry with both the canonical custom-type key
+    and the legacy customType alias.
 
 type FileStore struct {
 	// Dir is the sessions directory.

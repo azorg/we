@@ -204,10 +204,13 @@ var _ Provider = (*AnthropicClient)(nil)
 const (
 	// APIAnthropicMessages is the Anthropic Messages API.
 	APIAnthropicMessages = "anthropic-messages"
+
 	// APIOpenAICompletions is the OpenAI chat completions API.
 	APIOpenAICompletions = "openai-completions"
+
 	// APIGoogleGenerative is the Google Generative Language API.
 	APIGoogleGenerative = "google-generative-ai"
+
 	// APIOllama is the native Ollama chat API.
 	APIOllama = "ollama"
 )

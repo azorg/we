@@ -14,8 +14,10 @@ import (
 const (
 	// ImportFormatAuto selects the format by extension and content sniffing.
 	ImportFormatAuto = "auto"
+
 	// ImportFormatJSONL selects the JSONL session file format.
 	ImportFormatJSONL = "jsonl"
+
 	// ImportFormatHTML selects the self-contained HTML session format.
 	ImportFormatHTML = "html"
 )

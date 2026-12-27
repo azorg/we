@@ -44,7 +44,7 @@ type CustomEntry struct {
 	Type string `json:"type"`
 
 	// CustomType identifies the record kind.
-	CustomType string `json:"customType"`
+	CustomType string `json:"custom-type"`
 
 	// Data is the JSON-encoded state payload.
 	Data json.RawMessage `json:"data,omitempty"`
@@ -54,6 +54,37 @@ type CustomEntry struct {
 
 	// Deleted marks a tombstone for branch-aware custom state.
 	Deleted bool `json:"deleted,omitempty"`
+}
+
+// UnmarshalJSON decodes a custom entry with both the canonical custom-type
+// key and the legacy customType alias.
+func (e *CustomEntry) UnmarshalJSON(data []byte) error {
+	return e.LegacyUnmarshalJSON(data)
+}
+
+// LegacyUnmarshalJSON decodes a custom entry accepting legacy key names.
+func (e *CustomEntry) LegacyUnmarshalJSON(data []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if v, ok := raw["customType"]; ok {
+		if _, exists := raw["custom-type"]; !exists {
+			raw["custom-type"] = v
+		}
+		delete(raw, "customType")
+	}
+	normalized, err := json.Marshal(raw)
+	if err != nil {
+		return err
+	}
+	type alias CustomEntry
+	var out alias
+	if err := json.Unmarshal(normalized, &out); err != nil {
+		return err
+	}
+	*e = CustomEntry(out)
+	return nil
 }
 
 // Session is one stored conversation.

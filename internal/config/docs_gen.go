@@ -43,7 +43,7 @@ func generatedDocs() yconf.DocComments {
 				"MaxSteps":                   {"MaxSteps is the step checkpoint interval (productive windows continue automatically; ADR-0033)."},
 				"MaxTokens":                  {"MaxTokens limits each model response."},
 				"ModelThinkingLevels":        {"ModelThinkingLevels maps provider/model references to default thinking levels."},
-				"Models":                     {"Models lists optional model patterns accepted as aliases for enabledModels."},
+				"Models":                     {"Models lists optional model patterns accepted as aliases for enabled-models."},
 				"Mouse":                      {"Mouse enables SGR mouse reporting (click/wheel) in the raw TUI."},
 				"Offline":                    {"Offline disables startup network operations (same as --offline/WE_OFFLINE)."},
 				"Output":                     {"Output controls transcript verbosity, per-category visibility and timings."},
@@ -144,7 +144,7 @@ func generatedDocs() yconf.DocComments {
 		"github.com/azorg/we/internal/config.SessionsConfig": {
 			Doc: []string{"SessionsConfig groups session-related aliases compatible with pi settings."},
 			Fields: map[string][]string{
-				"BranchSummary": {"BranchSummary configures branch summarization (alias of branchSummary.*)."},
+				"BranchSummary": {"BranchSummary configures branch summarization (alias of branch-summary.*)."},
 				"Compaction":    {"Compaction configures nested session compaction settings (alias of compaction.*)."},
 				"Dir":           {"Dir overrides the session storage directory (alias of session-dir)."},
 			},

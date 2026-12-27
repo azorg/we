@@ -46,25 +46,29 @@ provider. The gate tests seed exactly these names.
 const (
 	// ProviderName is the fixture provider name (models.yaml).
 	ProviderName = "p1"
+
 	// ModelID is the fixture model id under ProviderName (models.yaml).
 	ModelID = "m1"
+
 	// MCPServerStdio is the fixture stdio MCP server name (mcp.yaml).
 	MCPServerStdio = "srv1"
+
 	// MCPServerHTTP is the fixture HTTP MCP server name (mcp.yaml).
 	MCPServerHTTP = "srv2"
+
 	// AuthProvider is the fixture auth.yaml entry provider.
 	AuthProvider = "p1"
 )
 ```
 
 <a name="LeafCount"></a>
-LeafCount is the number of option leaves of the live matrix: 276 leaves of
-config.BuildMenuTree() (config 141, models 33, keys 66, mcp 13,
+LeafCount is the number of option leaves of the live matrix: 262 leaves of
+config.BuildMenuTree() (config 127, models 33, keys 66, mcp 13,
 permissions 17, trust 3, auth 3) plus the redaction.yaml leaf
 projects.<workspace>.policy.
 
 ```go
-const LeafCount = 277
+const LeafCount = 263
 ```
 
 <a name="TemplateLeafCount"></a>
@@ -76,7 +80,7 @@ const TemplateLeafCount = 64
 ```
 
 <a name="AppletRoutedOps"></a>
-## func [AppletRoutedOps](<spec.go#L169-L175>)
+## func [AppletRoutedOps](<spec.go#L173-L179>)
 
 AppletRoutedOps returns a copy of the operation nodes routed by the shared
 CLI/TUI applet layer rather than the menu source.
@@ -86,7 +90,7 @@ func AppletRoutedOps() map[string]bool
 ```
 
 <a name="ConcretePath"></a>
-## func [ConcretePath](<spec.go#L129-L151>)
+## func [ConcretePath](<spec.go#L133-L155>)
 
 ConcretePath expands the template placeholders of a schema leaf path to the
 fixture instances: provider "p1", model "m1", stdio server "srv1", HTTP
@@ -122,7 +126,7 @@ func ProbeValue(path string) (string, bool)
 ```
 
 <a name="Whitelist"></a>
-## func [Whitelist](<spec.go#L101-L107>)
+## func [Whitelist](<spec.go#L105-L111>)
 
 Whitelist returns a copy of the W-REQ-14 exception set (path -> rule).
 
@@ -144,7 +148,7 @@ type ProbeSource interface {
 ```
 
 <a name="Rule"></a>
-## type [Rule](<spec.go#L40-L61>)
+## type [Rule](<spec.go#L44-L65>)
 
 Rule describes the accessibility exception of one leaf that is exempt from
 the full read+write+reset contract of INV-CFG-002. The only allowed
@@ -176,7 +180,7 @@ type Rule struct {
 ```
 
 <a name="RuleFor"></a>
-### func [RuleFor](<spec.go#L110-L113>)
+### func [RuleFor](<spec.go#L114-L117>)
 
 RuleFor returns the W-REQ-14 rule of a schema leaf path, if any.
 
@@ -185,7 +189,7 @@ func RuleFor(path string) (Rule, bool)
 ```
 
 <a name="Rule.SetAllowed"></a>
-### func (Rule) [SetAllowed](<spec.go#L118>)
+### func (Rule) [SetAllowed](<spec.go#L122>)
 
 SetAllowed reports whether a leaf must be writable (W-REQ-14 leaves may
 reject set; the telemetry leaf is asserted separately because it accepts
@@ -196,7 +200,7 @@ func (r Rule) SetAllowed() bool
 ```
 
 <a name="Rule.UnsetAllowed"></a>
-### func (Rule) [UnsetAllowed](<spec.go#L122>)
+### func (Rule) [UnsetAllowed](<spec.go#L126>)
 
 UnsetAllowed reports whether a leaf must be resettable (W-REQ-14 leaves may
 reject unset).

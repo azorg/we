@@ -27,31 +27,43 @@ CONSTANTS
 const (
 	// MaxLibraryBytes bounds one external library file or byte slice.
 	MaxLibraryBytes = 4 << 20
+
 	// MaxTemplates bounds the number of templates in one library.
 	MaxTemplates = 2048
+
 	// MaxDictionaries bounds the number of dictionaries in one library.
 	MaxDictionaries = 256
+
 	// MaxDictionaryWords bounds words per dictionary in one library.
 	MaxDictionaryWords = 100000
+
 	// MaxPatternLen bounds a template regular expression.
 	MaxPatternLen = 8192
+
 	// MaxTemplateIDLen bounds a template identifier.
 	MaxTemplateIDLen = 128
+
 	// MaxContextWindow bounds a context keyword window in runes.
 	MaxContextWindow = 512
+
 	// DefaultContextWindow is the default context keyword window in runes.
 	DefaultContextWindow = 48
+
 	// MaxYAMLDepth bounds YAML nesting depth.
 	MaxYAMLDepth = 32
+
 	// MaxYAMLLines bounds YAML lines parsed from one library.
 	MaxYAMLLines = 200000
+
 	// MaxYAMLValueLen bounds a YAML scalar in bytes.
 	MaxYAMLValueLen = 1 << 20
 
 	// MaxDomainLabelLen bounds one domain label.
 	MaxDomainLabelLen = 63
+
 	// DomainContextPrefix is how many bytes before a match are inspected.
 	DomainContextPrefix = 24
+
 	// MaxDecimalDigits fits a uint64 decimal representation.
 	MaxDecimalDigits = 20
 )
@@ -60,54 +72,79 @@ const (
 const (
 	// KindPhone is a phone number.
 	KindPhone = "PHONE"
+
 	// KindEmail is an email address.
 	KindEmail = "EMAIL"
+
 	// KindURL is a URL with credentials or secret query/fragment values.
 	KindURL = "URL"
+
 	// KindDomain is a domain name.
 	KindDomain = "DOMAIN"
+
 	// KindPath is a file path.
 	KindPath = "PATH"
+
 	// KindFIO is a full person name.
 	KindFIO = "FIO"
+
 	// KindAddress is a postal address.
 	KindAddress = "ADDRESS"
+
 	// KindGeo is a geographic coordinate pair.
 	KindGeo = "GEO"
+
 	// KindPassport is a Russian passport (internal or foreign).
 	KindPassport = "PASSPORT"
+
 	// KindBirthCert is a Russian birth certificate.
 	KindBirthCert = "BIRTH_CERT"
+
 	// KindMarriageCert is a Russian marriage certificate.
 	KindMarriageCert = "MARRIAGE_CERT"
+
 	// KindSNILS is a Russian SNILS number.
 	KindSNILS = "SNILS"
+
 	// KindINN is a Russian INN.
 	KindINN = "INN"
+
 	// KindCard is a payment card number.
 	KindCard = "CARD"
+
 	// KindBANK is a bank detail (IBAN, BIK, account, KPP, OGRN, SWIFT).
 	KindBANK = "BANK"
+
 	// KindSecret is an API key, token, JWT or credential assignment.
 	KindSecret = "SECRET"
+
 	// KindPassword is a password value.
 	KindPassword = "PASSWORD"
+
 	// KindLogin is a login or username value.
 	KindLogin = "LOGIN"
+
 	// KindUser is an @-mention username.
 	KindUser = "USER"
+
 	// KindPrivateKey is a PEM private key.
 	KindPrivateKey = "PRIVATE_KEY"
+
 	// KindUUID is a UUID.
 	KindUUID = "UUID"
+
 	// KindIP is an IPv4 or IPv6 address.
 	KindIP = "IP"
+
 	// KindMAC is a MAC address.
 	KindMAC = "MAC"
+
 	// KindPostal is a postal code (ZIP, postal index, postcode).
 	KindPostal = "POSTAL"
+
 	// KindMarked is an explicitly marked value without a detected kind.
 	KindMarked = "MARKED"
+
 	// KindCustom is a user-tagged value.
 	KindCustom = "CUSTOM"
 )
@@ -117,8 +154,10 @@ const (
 	// DefaultCaptureName is the capture group name preferred when a template
 	// does not set capture or captures.
 	DefaultCaptureName = "secret"
+
 	// DefaultPriority is the default template priority.
 	DefaultPriority = 0
+
 	// EmbeddedVersion is the version of the embedded library format.
 	EmbeddedVersion = 1
 )
@@ -131,6 +170,12 @@ func EmbeddedYAML() string
     EmbeddedYAML returns the embedded library source (YAML with comments) so
     users can dump it, edit it (add templates, disable or delete troublesome
     ones) and load it back as an external library.
+
+func MigrateLegacyYAMLFile(path string) (bool, error)
+    MigrateLegacyYAMLFile rewrites legacy snake_case keys of a YAML redaction
+    library (before_any/after_any/reject_before/reject_after/ignore_case/
+    validate_full) to their canonical kebab-case names while preserving comments
+    and formatting. It returns whether the file changed.
 
 func ValidatorNames() []string
     ValidatorNames returns the sorted names of registered validators.
@@ -186,18 +231,22 @@ type ContextSpec struct {
 	Window int `json:"window,omitempty" yaml:"window,omitempty"`
 
 	// BeforeAny requires at least one substring in the window before the match.
-	BeforeAny []string `json:"before_any,omitempty" yaml:"before_any,omitempty"`
+	BeforeAny []string `json:"before-any,omitempty" yaml:"before-any,omitempty"`
 
 	// AfterAny requires at least one substring in the window after the match.
-	AfterAny []string `json:"after_any,omitempty" yaml:"after_any,omitempty"`
+	AfterAny []string `json:"after-any,omitempty" yaml:"after-any,omitempty"`
 
 	// RejectBefore rejects a match when a substring occurs before it.
-	RejectBefore []string `json:"reject_before,omitempty" yaml:"reject_before,omitempty"`
+	RejectBefore []string `json:"reject-before,omitempty" yaml:"reject-before,omitempty"`
 
 	// RejectAfter rejects a match when a substring occurs after it.
-	RejectAfter []string `json:"reject_after,omitempty" yaml:"reject_after,omitempty"`
+	RejectAfter []string `json:"reject-after,omitempty" yaml:"reject-after,omitempty"`
 }
     ContextSpec describes declarative context checks around a match.
+
+func (c *ContextSpec) UnmarshalJSON(data []byte) error
+    UnmarshalJSON decodes a context specification with both canonical kebab-case
+    keys and legacy snake_case aliases.
 
 type Library struct {
 	// Version is the library format version.
@@ -306,14 +355,18 @@ type Template struct {
 	Dictionary string `json:"dictionary,omitempty"`
 
 	// IgnoreCase enables case-insensitive dictionary word matching.
-	IgnoreCase bool `json:"ignore_case,omitempty"`
+	IgnoreCase bool `json:"ignore-case,omitempty"`
 
 	// Words is an inline word list for a word-list template.
 	Words []string `json:"words,omitempty"`
 
 	// ValidateFull runs validators against the full match instead of the
 	// capture span.
-	ValidateFull bool `json:"validate_full,omitempty"`
+	ValidateFull bool `json:"validate-full,omitempty"`
 }
     Template is one declarative detection template.
+
+func (t *Template) UnmarshalJSON(data []byte) error
+    UnmarshalJSON decodes a template with both canonical kebab-case keys and
+    legacy snake_case aliases.
 

@@ -13,7 +13,7 @@ type Manifest struct {
 	Version string `yaml:"version" json:"version"`
 
 	// APIVersion must be "1".
-	APIVersion string `yaml:"api_version" json:"api_version"`
+	APIVersion string `yaml:"api-version" json:"api-version"`
 
 	// Runtime is prompt, lua, go, python, mcp, or skill.
 	Runtime string `yaml:"runtime" json:"runtime"`

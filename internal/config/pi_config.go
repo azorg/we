@@ -18,7 +18,7 @@ type ToolsConfig struct {
 	// DefaultTools selects the tools enabled at startup using pi-compatible
 	// rules: plain names replace the built-in selection; +name and -name
 	// entries add or remove tools and cannot be mixed with plain names.
-	DefaultTools []string `yaml:"defaultTools,omitempty" json:"defaultTools,omitempty"`
+	DefaultTools []string `yaml:"default-tools,omitempty" json:"default-tools,omitempty"`
 
 	// Allow adds tool names or glob patterns to the default selection.
 	Allow []string `yaml:"allow,omitempty" json:"allow,omitempty"`
@@ -28,7 +28,7 @@ type ToolsConfig struct {
 
 	// ExpandHome expands a leading ~ in file tool paths to the user's home
 	// directory (default true); false treats ~ as a literal workspace path.
-	ExpandHome bool `yaml:"expandHome" json:"expandHome"`
+	ExpandHome bool `yaml:"expand-home" json:"expand-home"`
 }
 
 // SessionsConfig groups session-related aliases compatible with pi settings.
@@ -39,8 +39,8 @@ type SessionsConfig struct {
 	// Compaction configures nested session compaction settings (alias of compaction.*).
 	Compaction *SessionsCompactionConfig `yaml:"compaction,omitempty" json:"compaction,omitempty"`
 
-	// BranchSummary configures branch summarization (alias of branchSummary.*).
-	BranchSummary *BranchSummaryConfig `yaml:"branchSummary,omitempty" json:"branchSummary,omitempty"`
+	// BranchSummary configures branch summarization (alias of branch-summary.*).
+	BranchSummary *BranchSummaryConfig `yaml:"branch-summary,omitempty" json:"branch-summary,omitempty"`
 }
 
 // SessionsCompactionConfig holds pi-compatible nested compaction thresholds.
@@ -49,10 +49,10 @@ type SessionsCompactionConfig struct {
 	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
 
 	// ReserveTokens is the context window reserve kept for the response.
-	ReserveTokens *int `yaml:"reserveTokens,omitempty" json:"reserveTokens,omitempty"`
+	ReserveTokens *int `yaml:"reserve-tokens,omitempty" json:"reserve-tokens,omitempty"`
 
 	// KeepRecentTokens is the approximate recent-message token budget kept verbatim.
-	KeepRecentTokens *int `yaml:"keepRecentTokens,omitempty" json:"keepRecentTokens,omitempty"`
+	KeepRecentTokens *int `yaml:"keep-recent-tokens,omitempty" json:"keep-recent-tokens,omitempty"`
 }
 
 // BranchSummaryConfig configures branch summarization behavior.
@@ -61,13 +61,13 @@ type BranchSummaryConfig struct {
 	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
 
 	// ReserveTokens reserves tokens for the branch summary prompt and response.
-	ReserveTokens int `yaml:"reserveTokens" json:"reserveTokens"`
+	ReserveTokens int `yaml:"reserve-tokens" json:"reserve-tokens"`
 
 	// KeepRecentTokens keeps a recent-token budget for branch summaries.
-	KeepRecentTokens int `yaml:"keepRecentTokens" json:"keepRecentTokens"`
+	KeepRecentTokens int `yaml:"keep-recent-tokens" json:"keep-recent-tokens"`
 
 	// SkipPrompt skips the interactive branch summary confirmation prompt.
-	SkipPrompt bool `yaml:"skipPrompt" json:"skipPrompt"`
+	SkipPrompt bool `yaml:"skip-prompt" json:"skip-prompt"`
 }
 
 // ExtensionsConfig controls extension discovery sources and default policy.
@@ -91,19 +91,19 @@ type ExtensionsConfig struct {
 	Disabled []string `yaml:"disabled,omitempty" json:"disabled,omitempty"`
 
 	// DefaultPermissions lists default capability names granted to extensions.
-	DefaultPermissions []string `yaml:"defaultPermissions,omitempty" json:"defaultPermissions,omitempty"`
+	DefaultPermissions []string `yaml:"default-permissions,omitempty" json:"default-permissions,omitempty"`
 }
 
 // PathsConfig overrides we data directories using pi-compatible names.
 type PathsConfig struct {
 	// SessionDir overrides the session storage directory (alias of session-dir).
-	SessionDir string `yaml:"sessionDir" json:"sessionDir"`
+	SessionDir string `yaml:"session-dir,omitempty" json:"session-dir,omitempty"`
 
 	// ExtensionDir overrides the extension discovery directory.
-	ExtensionDir string `yaml:"extensionDir" json:"extensionDir"`
+	ExtensionDir string `yaml:"extension-dir" json:"extension-dir"`
 
 	// AgentDir overrides the user agent directory.
-	AgentDir string `yaml:"agentDir" json:"agentDir"`
+	AgentDir string `yaml:"agent-dir" json:"agent-dir"`
 }
 
 // RetryConfig controls provider transient retry and usage-limit waits.
@@ -112,16 +112,16 @@ type RetryConfig struct {
 	Enabled bool `yaml:"enabled" json:"enabled"`
 
 	// MaxRetries is the number of additional provider attempts.
-	MaxRetries int `yaml:"maxRetries" json:"maxRetries"`
+	MaxRetries int `yaml:"max-retries" json:"max-retries"`
 
 	// BaseDelayMs is the first exponential-backoff delay in milliseconds.
-	BaseDelayMs int `yaml:"baseDelayMs" json:"baseDelayMs"`
+	BaseDelayMs int `yaml:"base-delay-ms" json:"base-delay-ms"`
 
 	// MaxDelayMs is an optional upper bound for retry delays in milliseconds.
-	MaxDelayMs int `yaml:"maxDelayMs" json:"maxDelayMs"`
+	MaxDelayMs int `yaml:"max-delay-ms" json:"max-delay-ms"`
 
 	// MaxAgentDelayMs bounds agent-level usage-limit waits in milliseconds.
-	MaxAgentDelayMs int `yaml:"maxAgentDelayMs" json:"maxAgentDelayMs"`
+	MaxAgentDelayMs int `yaml:"max-agent-delay-ms" json:"max-agent-delay-ms"`
 
 	// Provider groups provider SDK timeout and retry settings.
 	Provider *RetryProviderConfig `yaml:"provider,omitempty" json:"provider,omitempty"`
@@ -130,43 +130,43 @@ type RetryConfig struct {
 // RetryProviderConfig groups provider SDK retry and timeout settings.
 type RetryProviderConfig struct {
 	// TimeoutMs is the provider request timeout in milliseconds (0: default).
-	TimeoutMs int `yaml:"timeoutMs" json:"timeoutMs"`
+	TimeoutMs int `yaml:"timeout-ms" json:"timeout-ms"`
 
 	// MaxRetries is the provider SDK retry count (0: default).
-	MaxRetries int `yaml:"maxRetries" json:"maxRetries"`
+	MaxRetries int `yaml:"max-retries" json:"max-retries"`
 
 	// MaxRetryDelayMs is the maximum server-requested retry delay in milliseconds.
-	MaxRetryDelayMs int `yaml:"maxRetryDelayMs" json:"maxRetryDelayMs"`
+	MaxRetryDelayMs int `yaml:"max-retry-delay-ms" json:"max-retry-delay-ms"`
 }
 
 // TimeoutConfig configures provider and tool timeout budgets.
 type TimeoutConfig struct {
 	// RequestMs overrides the provider request timeout in milliseconds (0: default).
-	RequestMs int `yaml:"requestMs" json:"requestMs"`
+	RequestMs int `yaml:"request-ms" json:"request-ms"`
 
 	// ConnectMs sets a connection timeout in milliseconds (0: default).
-	ConnectMs int `yaml:"connectMs" json:"connectMs"`
+	ConnectMs int `yaml:"connect-ms" json:"connect-ms"`
 
 	// IdleMs sets an HTTP idle timeout in milliseconds (0: default).
-	IdleMs int `yaml:"idleMs" json:"idleMs"`
+	IdleMs int `yaml:"idle-ms" json:"idle-ms"`
 
 	// HeaderMaxMs caps streaming response-header timeout escalation in milliseconds (0: default 300000).
-	HeaderMaxMs int `yaml:"headerMaxMs" json:"headerMaxMs"`
+	HeaderMaxMs int `yaml:"header-max-ms" json:"header-max-ms"`
 }
 
 // ImagesConfig controls image attachment handling.
 type ImagesConfig struct {
 	// AutoResize resizes large images for model compatibility (default true).
-	AutoResize bool `yaml:"autoResize" json:"autoResize"`
+	AutoResize bool `yaml:"auto-resize" json:"auto-resize"`
 
 	// BlockImages prevents images from being sent to LLM providers (default false).
-	BlockImages bool `yaml:"blockImages" json:"blockImages"`
+	BlockImages bool `yaml:"block-images" json:"block-images"`
 }
 
 // MarkdownConfig controls markdown rendering behavior.
 type MarkdownConfig struct {
 	// CodeBlockIndent is the indentation prefix for rendered code blocks (default two spaces).
-	CodeBlockIndent string `yaml:"codeBlockIndent" json:"codeBlockIndent"`
+	CodeBlockIndent string `yaml:"code-block-indent" json:"code-block-indent"`
 
 	// Mermaid selects Mermaid rendering mode: off, final or streaming.
 	Mermaid string `yaml:"mermaid" json:"mermaid"`
@@ -175,17 +175,17 @@ type MarkdownConfig struct {
 // TerminalConfig controls terminal rendering and capability settings.
 type TerminalConfig struct {
 	// ShowImages shows images when the terminal supports them (default true).
-	ShowImages bool `yaml:"showImages" json:"showImages"`
+	ShowImages bool `yaml:"show-images" json:"show-images"`
 
 	// ImageWidthCells is the maximum inline image width in terminal cells
 	// (0 uses the available transcript width; small images are not upscaled; default 0).
-	ImageWidthCells int `yaml:"imageWidthCells" json:"imageWidthCells"`
+	ImageWidthCells int `yaml:"image-width-cells" json:"image-width-cells"`
 
 	// ClearOnShrink clears empty terminal rows when content shrinks (default false).
-	ClearOnShrink bool `yaml:"clearOnShrink" json:"clearOnShrink"`
+	ClearOnShrink bool `yaml:"clear-on-shrink" json:"clear-on-shrink"`
 
 	// ShowTerminalProgress shows OSC 9;4 terminal progress indicators (default false).
-	ShowTerminalProgress bool `yaml:"showTerminalProgress" json:"showTerminalProgress"`
+	ShowTerminalProgress bool `yaml:"show-terminal-progress" json:"show-terminal-progress"`
 
 	// Hyperlinks enables OSC 8 hyperlinks: auto, true or false.
 	Hyperlinks string `yaml:"hyperlinks" json:"hyperlinks"`
@@ -194,7 +194,7 @@ type TerminalConfig struct {
 	Images string `yaml:"images" json:"images"`
 
 	// TrueColor enables true-color output: auto, true or false.
-	TrueColor string `yaml:"trueColor" json:"trueColor"`
+	TrueColor string `yaml:"true-color" json:"true-color"`
 }
 
 // PackageConfig describes one configured package source and optional filters.
@@ -218,25 +218,25 @@ type PackageConfig struct {
 	Themes []string `yaml:"themes" json:"themes"`
 }
 
-// ValidateDefaultTools validates pi-compatible defaultTools entries.
+// ValidateDefaultTools validates pi-compatible default-tools entries.
 func ValidateDefaultTools(entries []string) error {
 	hasPlain := false
 	hasModifier := false
 	for _, raw := range entries {
 		entry := strings.TrimSpace(raw)
 		if entry == "" {
-			return errors.New("config: defaultTools entries must be non-empty")
+			return errors.New("config: default-tools entries must be non-empty")
 		}
 		if strings.ContainsAny(entry, " \t\r\n") {
-			return fmt.Errorf("config: defaultTools entry %q must not contain whitespace", entry)
+			return fmt.Errorf("config: default-tools entry %q must not contain whitespace", entry)
 		}
 		if strings.HasPrefix(entry, "+") || strings.HasPrefix(entry, "-") {
 			name := strings.TrimSpace(entry[1:])
 			if name == "" {
-				return fmt.Errorf("config: defaultTools modifier %q is missing a tool name", entry)
+				return fmt.Errorf("config: default-tools modifier %q is missing a tool name", entry)
 			}
 			if strings.ContainsAny(name, "*?[") {
-				return fmt.Errorf("config: defaultTools modifier %q must use an exact tool name, not a pattern", entry)
+				return fmt.Errorf("config: default-tools modifier %q must use an exact tool name, not a pattern", entry)
 			}
 			hasModifier = true
 			continue
@@ -244,12 +244,12 @@ func ValidateDefaultTools(entries []string) error {
 		hasPlain = true
 	}
 	if hasPlain && hasModifier {
-		return errors.New("config: defaultTools cannot mix plain tool names with +name/-name entries")
+		return errors.New("config: default-tools cannot mix plain tool names with +name/-name entries")
 	}
 	return nil
 }
 
-// MergeDefaultTools combines a base defaultTools selection with CLI overrides
+// MergeDefaultTools combines a base default-tools selection with CLI overrides
 // using pi-compatible merge rules: plain overrides replace the base, while
 // +name/-name overrides adjust the inherited base selection.
 func MergeDefaultTools(base, overrides []string) []string {
@@ -276,7 +276,7 @@ func MergeDefaultTools(base, overrides []string) []string {
 }
 
 // ToolSelectionSpecs returns the combined tool selection specifications from
-// tools.defaultTools, tools.allow and tools.deny.
+// tools.default-tools, tools.allow and tools.deny.
 func (c Config) ToolSelectionSpecs() ([]string, error) {
 	if err := ValidateDefaultTools(c.Tools.DefaultTools); err != nil {
 		return nil, err
@@ -300,7 +300,7 @@ func (c Config) ToolSelectionSpecs() ([]string, error) {
 }
 
 // EffectiveSessionDir returns the effective configured session directory with
-// precedence config.session-dir > sessions.dir > paths.sessionDir > empty.
+// precedence config.session-dir > sessions.dir > paths.session-dir > empty.
 func (c Config) EffectiveSessionDir() string {
 	for _, candidate := range []string{c.SessionDir, c.Sessions.Dir, c.Paths.SessionDir} {
 		if dir := strings.TrimSpace(candidate); dir != "" {
@@ -377,38 +377,38 @@ func (c Config) validateExtended() error {
 		}
 	}
 	if v := strings.TrimSpace(c.DefaultProvider); v != "" && strings.ContainsAny(v, "/ \t\r\n") {
-		return fmt.Errorf("config: invalid defaultProvider %q", c.DefaultProvider)
+		return fmt.Errorf("config: invalid default-provider %q", c.DefaultProvider)
 	}
 	if v := strings.TrimSpace(c.DefaultThinkingLevel); v != "" && llm.NormalizeThinking(v) == "" {
-		return fmt.Errorf("config: invalid defaultThinkingLevel %q (off|minimal|low|medium|high|xhigh|max)", c.DefaultThinkingLevel)
+		return fmt.Errorf("config: invalid default-thinking-level %q (off|minimal|low|medium|high|xhigh|max)", c.DefaultThinkingLevel)
 	}
 	for pattern, level := range c.ThinkingBudgets {
 		if !thinkingBudgetKeyAllowed(pattern) {
-			return fmt.Errorf("config: invalid thinkingBudgets key %q (minimal|low|medium|high|xhigh|max)", pattern)
+			return fmt.Errorf("config: invalid thinking-budgets key %q (minimal|low|medium|high|xhigh|max)", pattern)
 		}
 		if level <= 0 {
-			return fmt.Errorf("config: thinkingBudgets.%s must be positive", pattern)
+			return fmt.Errorf("config: thinking-budgets.%s must be positive", pattern)
 		}
 	}
 	for ref, level := range c.ModelThinkingLevels {
 		if !validModelThinkingRef(ref) {
-			return fmt.Errorf("config: invalid modelThinkingLevels key %q (want provider/model)", ref)
+			return fmt.Errorf("config: invalid model-thinking-levels key %q (want provider/model)", ref)
 		}
 		if llm.NormalizeThinking(level) == "" {
-			return fmt.Errorf("config: invalid modelThinkingLevels value %q for %s", level, ref)
+			return fmt.Errorf("config: invalid model-thinking-levels value %q for %s", level, ref)
 		}
 	}
 	for _, raw := range append(append([]string(nil), c.Models...), c.EnabledModels...) {
 		if strings.TrimSpace(raw) == "" {
-			return errors.New("config: models/enabledModels entries must be non-empty")
+			return errors.New("config: models/enabled-models entries must be non-empty")
 		}
 	}
 	if c.Sessions.Compaction != nil {
 		if c.Sessions.Compaction.ReserveTokens != nil && *c.Sessions.Compaction.ReserveTokens < 0 {
-			return errors.New("config: sessions.compaction.reserveTokens must be non-negative")
+			return errors.New("config: compaction.reserve-tokens must be non-negative")
 		}
 		if c.Sessions.Compaction.KeepRecentTokens != nil && *c.Sessions.Compaction.KeepRecentTokens < 0 {
-			return errors.New("config: sessions.compaction.keepRecentTokens must be non-negative")
+			return errors.New("config: compaction.keep-recent-tokens must be non-negative")
 		}
 	}
 	if c.Sessions.BranchSummary != nil {
@@ -422,29 +422,29 @@ func (c Config) validateExtended() error {
 	if c.Telemetry {
 		return errors.New("config: telemetry must remain disabled (telemetry is not supported)")
 	}
-	if err := validateEnum("steeringMode", c.SteeringMode, "one-at-a-time", "all"); err != nil {
+	if err := validateEnum("steering-mode", c.SteeringMode, "one-at-a-time", "all"); err != nil {
 		return err
 	}
-	if err := validateEnum("followUpMode", c.FollowUpMode, "one-at-a-time", "all"); err != nil {
+	if err := validateEnum("follow-up-mode", c.FollowUpMode, "one-at-a-time", "all"); err != nil {
 		return err
 	}
-	if err := validateEnum("treeFilterMode", c.TreeFilterMode, "default", "no-tools", "user-only", "labeled-only", "all"); err != nil {
+	if err := validateEnum("tree-filter-mode", c.TreeFilterMode, "default", "no-tools", "user-only", "labeled-only", "all"); err != nil {
 		return err
 	}
-	if err := validateEnum("fullscreenExitOutput", c.FullscreenExitOutput, "transcript", "resume-hint"); err != nil {
+	if err := validateEnum("fullscreen-exit-output", c.FullscreenExitOutput, "transcript", "resume-hint"); err != nil {
 		return err
 	}
 	if err := validateWheelScrollLines(c.FullscreenWheelScrollLines); err != nil {
 		return err
 	}
 	if c.EditorPaddingX < MinEditorPaddingX || c.EditorPaddingX > MaxEditorPaddingX {
-		return fmt.Errorf("config: invalid editorPaddingX %d (want %d..%d)", c.EditorPaddingX, MinEditorPaddingX, MaxEditorPaddingX)
+		return fmt.Errorf("config: invalid editor-padding-x %d (want %d..%d)", c.EditorPaddingX, MinEditorPaddingX, MaxEditorPaddingX)
 	}
 	if c.OutputPad != 0 && c.OutputPad != 1 {
-		return fmt.Errorf("config: invalid outputPad %d (want 0 or 1)", c.OutputPad)
+		return fmt.Errorf("config: invalid output-pad %d (want 0 or 1)", c.OutputPad)
 	}
 	if c.AutocompleteMaxVisible < MinAutocompleteMaxVisible || c.AutocompleteMaxVisible > MaxAutocompleteMaxVisible {
-		return fmt.Errorf("config: invalid autocompleteMaxVisible %d (want %d..%d)", c.AutocompleteMaxVisible, MinAutocompleteMaxVisible, MaxAutocompleteMaxVisible)
+		return fmt.Errorf("config: invalid autocomplete-max-visible %d (want %d..%d)", c.AutocompleteMaxVisible, MinAutocompleteMaxVisible, MaxAutocompleteMaxVisible)
 	}
 	if err := validateHTTPIdleTimeout(c.HTTPIdleTimeoutMs); err != nil {
 		return err
@@ -455,17 +455,17 @@ func (c Config) validateExtended() error {
 	if err := validateEnum("terminal.images", c.Terminal.Images, "", "auto", "kitty", "iterm2", "false"); err != nil {
 		return err
 	}
-	if err := validateEnum("terminal.trueColor", c.Terminal.TrueColor, "", "auto", "true", "false"); err != nil {
+	if err := validateEnum("terminal.true-color", c.Terminal.TrueColor, "", "auto", "true", "false"); err != nil {
 		return err
 	}
 	if c.Terminal.ImageWidthCells < 0 {
-		return fmt.Errorf("config: invalid terminal.imageWidthCells %d (must be non-negative)", c.Terminal.ImageWidthCells)
+		return fmt.Errorf("config: invalid terminal.image-width-cells %d (must be non-negative)", c.Terminal.ImageWidthCells)
 	}
 	if err := validateEnum("markdown.mermaid", c.Markdown.Mermaid, "off", "final", "streaming"); err != nil {
 		return err
 	}
 	if strings.ContainsAny(c.Markdown.CodeBlockIndent, "\r\n") {
-		return errors.New("config: markdown.codeBlockIndent must be a single-line string")
+		return errors.New("config: markdown.code-block-indent must be a single-line string")
 	}
 	if err := validatePaths(c.Paths); err != nil {
 		return err
@@ -548,10 +548,10 @@ func (c Config) EffectiveToolsMode() string {
 
 func validateBranchSummary(b BranchSummaryConfig) error {
 	if b.ReserveTokens < 0 {
-		return errors.New("config: branchSummary.reserveTokens must be non-negative")
+		return errors.New("config: branch-summary.reserve-tokens must be non-negative")
 	}
 	if b.KeepRecentTokens < 0 {
-		return errors.New("config: branchSummary.keepRecentTokens must be non-negative")
+		return errors.New("config: branch-summary.keep-recent-tokens must be non-negative")
 	}
 	return nil
 }
@@ -579,7 +579,7 @@ func validateWheelScrollLines(raw string) error {
 	}
 	n, err := strconv.Atoi(v)
 	if err != nil || n < 1 || n > MaxFullscreenWheelScrollLines {
-		return fmt.Errorf("config: invalid fullscreenWheelScrollLines %q (auto or %d..%d)", raw, 1, MaxFullscreenWheelScrollLines)
+		return fmt.Errorf("config: invalid fullscreen-wheel-scroll-lines %q (auto or %d..%d)", raw, 1, MaxFullscreenWheelScrollLines)
 	}
 	return nil
 }
@@ -591,16 +591,16 @@ func validateHTTPIdleTimeout(raw string) error {
 	}
 	n, err := strconv.Atoi(v)
 	if err != nil || n < 0 {
-		return fmt.Errorf("config: invalid httpIdleTimeoutMs %q (disabled or non-negative milliseconds)", raw)
+		return fmt.Errorf("config: invalid http-idle-timeout-ms %q (disabled or non-negative milliseconds)", raw)
 	}
 	return nil
 }
 
 func validatePaths(p PathsConfig) error {
 	for name, raw := range map[string]string{
-		"paths.sessionDir":   p.SessionDir,
-		"paths.extensionDir": p.ExtensionDir,
-		"paths.agentDir":     p.AgentDir,
+		"paths.session-dir":   p.SessionDir,
+		"paths.extension-dir": p.ExtensionDir,
+		"paths.agent-dir":     p.AgentDir,
 	} {
 		v := strings.TrimSpace(raw)
 		if v == "" {
@@ -618,12 +618,12 @@ func validateExtensions(e ExtensionsConfig) error {
 		return fmt.Errorf("config: invalid extensions.dir %q", e.Dir)
 	}
 	for name, values := range map[string][]string{
-		"extensions.paths":              e.Paths,
-		"extensions.sources":            e.Sources,
-		"extensions.catalogs":           e.Catalogs,
-		"extensions.enabled":            e.Enabled,
-		"extensions.disabled":           e.Disabled,
-		"extensions.defaultPermissions": e.DefaultPermissions,
+		"extensions.paths":               e.Paths,
+		"extensions.sources":             e.Sources,
+		"extensions.catalogs":            e.Catalogs,
+		"extensions.enabled":             e.Enabled,
+		"extensions.disabled":            e.Disabled,
+		"extensions.default-permissions": e.DefaultPermissions,
 	} {
 		for _, raw := range values {
 			if strings.TrimSpace(raw) == "" {
@@ -761,16 +761,16 @@ func emptyPiConfigPaths(cfg Config) []string {
 		out = append(out, "models")
 	}
 	if len(cfg.ThinkingBudgets) == 0 {
-		out = append(out, "thinkingBudgets")
+		out = append(out, "thinking-budgets")
 	}
 	if len(cfg.ModelThinkingLevels) == 0 {
-		out = append(out, "modelThinkingLevels")
+		out = append(out, "model-thinking-levels")
 	}
 	if len(cfg.EnabledModels) == 0 {
-		out = append(out, "enabledModels")
+		out = append(out, "enabled-models")
 	}
 	if len(cfg.Tools.DefaultTools) == 0 {
-		out = append(out, "tools.defaultTools")
+		out = append(out, "tools.default-tools")
 	}
 	if len(cfg.Tools.Allow) == 0 {
 		out = append(out, "tools.allow")
@@ -782,31 +782,28 @@ func emptyPiConfigPaths(cfg Config) []string {
 		out = append(out, "sessions.compaction")
 	}
 	if cfg.Sessions.BranchSummary == nil {
-		out = append(out, "sessions.branchSummary")
-	}
-	if strings.TrimSpace(cfg.Sessions.Dir) == "" {
-		out = append(out, "sessions.dir")
+		out = append(out, "sessions.branch-summary")
 	}
 	if cfg.Retry.Provider == nil {
 		out = append(out, "retry.provider")
 	}
 	if cfg.BranchSummary.Enabled == nil {
-		out = append(out, "branchSummary.enabled")
+		out = append(out, "branch-summary.enabled")
 	}
 	for path, values := range map[string][]string{
-		"extensions.paths":              cfg.Extensions.Paths,
-		"extensions.sources":            cfg.Extensions.Sources,
-		"extensions.catalogs":           cfg.Extensions.Catalogs,
-		"extensions.enabled":            cfg.Extensions.Enabled,
-		"extensions.disabled":           cfg.Extensions.Disabled,
-		"extensions.defaultPermissions": cfg.Extensions.DefaultPermissions,
+		"extensions.paths":               cfg.Extensions.Paths,
+		"extensions.sources":             cfg.Extensions.Sources,
+		"extensions.catalogs":            cfg.Extensions.Catalogs,
+		"extensions.enabled":             cfg.Extensions.Enabled,
+		"extensions.disabled":            cfg.Extensions.Disabled,
+		"extensions.default-permissions": cfg.Extensions.DefaultPermissions,
 	} {
 		if len(values) == 0 {
 			out = append(out, path)
 		}
 	}
 	if strings.TrimSpace(cfg.Paths.SessionDir) == "" {
-		out = append(out, "paths.sessionDir")
+		out = append(out, "paths.session-dir")
 	}
 	if len(cfg.Packages) == 0 {
 		out = append(out, "packages")

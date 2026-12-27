@@ -15,26 +15,26 @@ func TestConfigTreePiSettingsSetGetAndValidation(t *testing.T) {
 		path  string
 		value string
 	}{
-		{"config:defaultProvider", "local"},
-		{"config:defaultThinkingLevel", "high"},
-		{"config:thinkingBudgets", "medium=12000"},
-		{"config:modelThinkingLevels", "local/m1=low"},
-		{"config:enabledModels", "local/*"},
-		{"config:tools.defaultTools", "read,bash"},
-		{"config:sessions.compaction.reserveTokens", "2048"},
-		{"config:branchSummary.skipPrompt", "true"},
+		{"config:default-provider", "local"},
+		{"config:default-thinking-level", "high"},
+		{"config:thinking-budgets", "medium=12000"},
+		{"config:model-thinking-levels", "local/m1=low"},
+		{"config:enabled-models", "local/*"},
+		{"config:tools.default-tools", "read,bash"},
+		{"config:compaction.reserve-tokens", "2048"},
+		{"config:branch-summary.skip-prompt", "true"},
 		{"config:extensions.enabled", "ext1"},
-		{"config:paths.extensionDir", "/tmp/ext"},
+		{"config:paths.extension-dir", "/tmp/ext"},
 		{"config:retry.enabled", "false"},
-		{"config:timeout.requestMs", "1500"},
-		{"config:timeout.headerMaxMs", "250000"},
+		{"config:timeout.request-ms", "1500"},
+		{"config:timeout.header-max-ms", "250000"},
 		{"config:offline", "true"},
-		{"config:steeringMode", "all"},
-		{"config:fullscreenExitOutput", "resume-hint"},
-		{"config:editorPaddingX", "2"},
-		{"config:httpIdleTimeoutMs", "disabled"},
-		{"config:terminal.showImages", "false"},
-		{"config:images.blockImages", "true"},
+		{"config:steering-mode", "all"},
+		{"config:fullscreen-exit-output", "resume-hint"},
+		{"config:editor-padding-x", "2"},
+		{"config:http-idle-timeout-ms", "disabled"},
+		{"config:terminal.show-images", "false"},
+		{"config:images.block-images", "true"},
 		{"config:markdown.mermaid", "final"},
 		{"config:packages", "npm:pkg1"},
 		{"config:skills", "/tmp/skill"},
@@ -56,10 +56,10 @@ func TestConfigTreePiSettingsSetGetAndValidation(t *testing.T) {
 		t.Errorf("live config not applied: %+v", s.cfg)
 	}
 	for _, tc := range []struct{ path, want string }{
-		{"config:tools.defaultTools", "read,bash"},
-		{"config:paths.extensionDir", "/tmp/ext"},
+		{"config:tools.default-tools", "read,bash"},
+		{"config:paths.extension-dir", "/tmp/ext"},
 		{"config:markdown.mermaid", "final"},
-		{"config:terminal.showImages", "false"},
+		{"config:terminal.show-images", "false"},
 	} {
 		out := s.handleCommand("/config " + strings.TrimPrefix(tc.path, "config:"))
 		if !strings.Contains(out, tc.want) {
@@ -80,7 +80,7 @@ func TestConfigTreePiSettingsSetGetAndValidation(t *testing.T) {
 	if before.Tools.DefaultTools[1] != after.Tools.DefaultTools[1] || after.Telemetry || after.EditorPaddingX != 2 {
 		t.Errorf("invalid TUI settings modified config: before=%+v after=%+v", before, after)
 	}
-	for _, path := range []string{"config:tools.defaultTools", "config:defaultProvider", "config:markdown.mermaid", "config:packages"} {
+	for _, path := range []string{"config:tools.default-tools", "config:default-provider", "config:markdown.mermaid", "config:packages"} {
 		if out := s.handleCommand("/config unset " + strings.TrimPrefix(path, "config:")); !strings.Contains(out, "unset: "+path) {
 			t.Errorf("unset %s -> %q", path, out)
 		}

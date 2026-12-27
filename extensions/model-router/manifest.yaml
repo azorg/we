@@ -1,6 +1,6 @@
 name: model-router
 version: 0.1.0
-api_version: "1"
+api-version: "1"
 runtime: lua
 description:
   en: Model router with a /router command, fast/strong model settings and a prompt-length threshold for automatic switching

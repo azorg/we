@@ -98,25 +98,25 @@ type Config struct {
 	Compaction CompactionConfig `yaml:"compaction" json:"compaction"`
 
 	// BranchSummary configures branch summarization prompts and token budgets.
-	BranchSummary BranchSummaryConfig `yaml:"branchSummary" json:"branchSummary"`
+	BranchSummary BranchSummaryConfig `yaml:"branch-summary" json:"branch-summary"`
 
 	// DefaultProvider selects the fallback provider name for bare model references.
-	DefaultProvider string `yaml:"defaultProvider" json:"defaultProvider"`
+	DefaultProvider string `yaml:"default-provider" json:"default-provider"`
 
 	// DefaultThinkingLevel selects the default thinking level when no model suffix or flag overrides it.
-	DefaultThinkingLevel string `yaml:"defaultThinkingLevel" json:"defaultThinkingLevel"`
+	DefaultThinkingLevel string `yaml:"default-thinking-level" json:"default-thinking-level"`
 
-	// Models lists optional model patterns accepted as aliases for enabledModels.
+	// Models lists optional model patterns accepted as aliases for enabled-models.
 	Models []string `yaml:"models,omitempty" json:"models,omitempty"`
 
 	// ThinkingBudgets maps thinking level names to custom token budgets.
-	ThinkingBudgets map[string]int `yaml:"thinkingBudgets,omitempty" json:"thinkingBudgets,omitempty"`
+	ThinkingBudgets map[string]int `yaml:"thinking-budgets,omitempty" json:"thinking-budgets,omitempty"`
 
 	// ModelThinkingLevels maps provider/model references to default thinking levels.
-	ModelThinkingLevels map[string]string `yaml:"modelThinkingLevels,omitempty" json:"modelThinkingLevels,omitempty"`
+	ModelThinkingLevels map[string]string `yaml:"model-thinking-levels,omitempty" json:"model-thinking-levels,omitempty"`
 
 	// EnabledModels lists model patterns available for CLI/TUI model cycling.
-	EnabledModels []string `yaml:"enabledModels,omitempty" json:"enabledModels,omitempty"`
+	EnabledModels []string `yaml:"enabled-models,omitempty" json:"enabled-models,omitempty"`
 
 	// Tools configures default tool selection and allow/deny adjustments.
 	Tools ToolsConfig `yaml:"tools" json:"tools"`
@@ -143,55 +143,55 @@ type Config struct {
 	Telemetry bool `yaml:"telemetry" json:"telemetry"`
 
 	// SteeringMode selects queued steering delivery: one-at-a-time or all.
-	SteeringMode string `yaml:"steeringMode" json:"steeringMode"`
+	SteeringMode string `yaml:"steering-mode" json:"steering-mode"`
 
 	// FollowUpMode selects queued follow-up delivery: one-at-a-time or all.
-	FollowUpMode string `yaml:"followUpMode" json:"followUpMode"`
+	FollowUpMode string `yaml:"follow-up-mode" json:"follow-up-mode"`
 
 	// ExternalEditor overrides the $VISUAL/$EDITOR command used by Ctrl+G.
-	ExternalEditor string `yaml:"externalEditor" json:"externalEditor"`
+	ExternalEditor string `yaml:"external-editor" json:"external-editor"`
 
 	// TreeFilterMode selects the default /tree filter preset.
-	TreeFilterMode string `yaml:"treeFilterMode" json:"treeFilterMode"`
+	TreeFilterMode string `yaml:"tree-filter-mode" json:"tree-filter-mode"`
 
 	// FullscreenExitOutput selects transcript or resume-hint output after leaving fullscreen.
-	FullscreenExitOutput string `yaml:"fullscreenExitOutput" json:"fullscreenExitOutput"`
+	FullscreenExitOutput string `yaml:"fullscreen-exit-output" json:"fullscreen-exit-output"`
 
 	// FullscreenCopyOnSelect enables copy-on-select behavior in fullscreen mode.
-	FullscreenCopyOnSelect bool `yaml:"fullscreenCopyOnSelect" json:"fullscreenCopyOnSelect"`
+	FullscreenCopyOnSelect bool `yaml:"fullscreen-copy-on-select" json:"fullscreen-copy-on-select"`
 
 	// FullscreenWheelScrollLines sets fullscreen wheel scroll lines (auto or 1..100).
-	FullscreenWheelScrollLines string `yaml:"fullscreenWheelScrollLines" json:"fullscreenWheelScrollLines"`
+	FullscreenWheelScrollLines string `yaml:"fullscreen-wheel-scroll-lines" json:"fullscreen-wheel-scroll-lines"`
 
 	// EditorPaddingX sets horizontal padding for the input editor (0..3).
-	EditorPaddingX int `yaml:"editorPaddingX" json:"editorPaddingX"`
+	EditorPaddingX int `yaml:"editor-padding-x" json:"editor-padding-x"`
 
 	// OutputPad sets horizontal padding for transcript content (0 or 1).
-	OutputPad int `yaml:"outputPad" json:"outputPad"`
+	OutputPad int `yaml:"output-pad" json:"output-pad"`
 
 	// AutocompleteMaxVisible sets the maximum visible autocomplete items (3..20).
-	AutocompleteMaxVisible int `yaml:"autocompleteMaxVisible" json:"autocompleteMaxVisible"`
+	AutocompleteMaxVisible int `yaml:"autocomplete-max-visible" json:"autocomplete-max-visible"`
 
 	// ShowHardwareCursor shows the terminal cursor while positioning it for IME.
-	ShowHardwareCursor bool `yaml:"showHardwareCursor" json:"showHardwareCursor"`
+	ShowHardwareCursor bool `yaml:"show-hardware-cursor" json:"show-hardware-cursor"`
 
 	// ClearOnShrink clears empty terminal rows when content shrinks.
-	ClearOnShrink bool `yaml:"clearOnShrink" json:"clearOnShrink"`
+	ClearOnShrink bool `yaml:"clear-on-shrink" json:"clear-on-shrink"`
 
 	// ShowTerminalProgress shows OSC 9;4 terminal progress indicators.
-	ShowTerminalProgress bool `yaml:"showTerminalProgress" json:"showTerminalProgress"`
+	ShowTerminalProgress bool `yaml:"show-terminal-progress" json:"show-terminal-progress"`
 
 	// ShellPath overrides the shell executable used for bash tool commands.
-	ShellPath string `yaml:"shellPath" json:"shellPath"`
+	ShellPath string `yaml:"shell-path" json:"shell-path"`
 
 	// ShellCommandPrefix prepends a prefix to every bash tool command.
-	ShellCommandPrefix string `yaml:"shellCommandPrefix" json:"shellCommandPrefix"`
+	ShellCommandPrefix string `yaml:"shell-command-prefix" json:"shell-command-prefix"`
 
 	// HTTPIdleTimeoutMs sets the HTTP header/body idle timeout in milliseconds or disabled.
-	HTTPIdleTimeoutMs string `yaml:"httpIdleTimeoutMs" json:"httpIdleTimeoutMs"`
+	HTTPIdleTimeoutMs string `yaml:"http-idle-timeout-ms" json:"http-idle-timeout-ms"`
 
 	// ShowImages shows images when the terminal supports them.
-	ShowImages bool `yaml:"showImages" json:"showImages"`
+	ShowImages bool `yaml:"show-images" json:"show-images"`
 
 	// Images controls image attachment handling.
 	Images ImagesConfig `yaml:"images" json:"images"`
@@ -332,8 +332,10 @@ type LimitsConfig struct {
 const (
 	// RedactionPolicyAsk asks the user before sending suspicious candidates.
 	RedactionPolicyAsk = "ask"
+
 	// RedactionPolicyMask masks suspicious candidates silently.
 	RedactionPolicyMask = "mask"
+
 	// RedactionPolicySend sends suspicious candidates without masking.
 	RedactionPolicySend = "send"
 )
@@ -1121,6 +1123,9 @@ func saveSettingsFile(path string, cfg Config, noComments bool) error {
 	settings.LastModel = ""
 	settings.Providers = nil
 	return withConfigLock(path, func() error {
+		if err := migrateConfigFileKeys(path); err != nil {
+			return fmt.Errorf("config: migrate legacy keys %s: %w", path, err)
+		}
 		if err := updateConfigFileLocked(settings, path, false, docs, false); err != nil {
 			return fmt.Errorf("config: write %s: %w", path, err)
 		}
@@ -1210,6 +1215,9 @@ func Migrate(path string, backup, noComments bool) error {
 	settings.LastModel = ""
 	settings.Providers = nil
 	return withConfigLock(path, func() error {
+		if err := migrateConfigFileKeys(path); err != nil {
+			return fmt.Errorf("config: migrate legacy keys %s: %w", path, err)
+		}
 		if err := updateConfigFileLocked(settings, path, backup, docs, true); err != nil {
 			return fmt.Errorf("config: migrate %s: %w", path, err)
 		}

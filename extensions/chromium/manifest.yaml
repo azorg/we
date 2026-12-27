@@ -1,6 +1,6 @@
 name: chromium
 version: 0.1.0
-api_version: "1"
+api-version: "1"
 runtime: mcp
 description:
   en: Chromium and Google Chrome browser access through CDP (MCP stdio server)

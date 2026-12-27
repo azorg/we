@@ -180,22 +180,28 @@ keys produce a warning (shown by `we config validate/show`) and are preserved
 on save; set `strict-config: true` or `WE_STRICT_CONFIG=true` to fail closed
 with an error instead.
 
+Project-owned YAML/JSON files use `kebab-case` keys and struct tags
+(`config.yaml`, `models.yaml`, themes, extension manifests, redaction
+libraries). Legacy `camelCase`/`snake_case` keys are accepted as read aliases
+and rewritten to canonical `kebab-case` by `we config migrate` or on the next
+save; values and comments are preserved.
+
 ### pi-compatible resource settings
 
 `config.yaml` accepts pi-compatible resource keys and applies them at runtime
 in `we run`, `we tui`, `we ext ...`, `we mcp ...` and `we doctor`:
-`extensions.dir` and `paths.extensionDir` override the user extension
+`extensions.dir` and `paths.extension-dir` override the user extension
 discovery directory (`extensions.dir` wins), `extensions.paths` adds explicit
 local extension files/directories with `-e/--extension` semantics,
 `extensions.sources` and `extensions.catalogs` add local discovery roots,
 `extensions.enabled`/`extensions.disabled` filter enabled extensions together
 with `extensions.yaml` (`disabled` wins; a non-empty `enabled` list enables
-only those extensions), and `extensions.defaultPermissions` grants the listed
+only those extensions), and `extensions.default-permissions` grants the listed
 capability names (`fs`, `net`, `exec`, `secrets`, `model`, `agent`, `session`,
 `storage`, `events`, `ui`, `config`) in addition to manifest permissions
 (manifest entries win; unknown names warn and are ignored). Non-local sources
 (`npm:`, `git:`, `http(s)://`, `ssh://`) are skipped with a warning because
-`we` never fetches packages or runs Node (`D-48`). `paths.agentDir` sets the
+`we` never fetches packages or runs Node (`D-48`). `paths.agent-dir` sets the
 effective agent directory for resources, state, sessions and diagnostics when
 `--agent-dir`/`WE_AGENT_DIR` is unset; the configuration file location itself
 stays where it was loaded.
@@ -260,7 +266,7 @@ completes configured ones), `api` (`anthropic-messages`,
 `openai-completions`, `google-generative-ai`, `ollama`), `base-url`,
 `provider-proxy`, `provider-tls-insecure`, `model`, `proxy`,
 `tls-insecure`, `name`, `context-window`,
-`max-tokens`, `thinking`, `tools`, `api-key` (hidden input; empty keeps
+`max-tokens`, `thinking`, `tools`, `api_key` (hidden input; empty keeps
 the existing key), `pricing` (1 — cloud tariff, 2 — local energy, 3 —
 skip), then `save` (`Y`/`last`/`default`/`auto`/`n`). `Enter` accepts
 the suggested value in brackets, `Esc` cancels the step without writing;
@@ -477,15 +483,15 @@ limits:
   bash-file-size-mb: 0            # 0 = unlimited; ulimit -f for shell writes
 ```
 
-`limits.llm-timeout-seconds` (or `timeout.requestMs`) sets the total budget
+`limits.llm-timeout-seconds` (or `timeout.request-ms`) sets the total budget
 for a non-streaming request and, for streaming, the base connect/response-header
 and idle budget between stream events: an active stream with incoming deltas
-is not cut by total elapsed time; `timeout.connectMs` bounds connect/TLS,
-`timeout.idleMs` bounds silence between events (0 = request budget), and
-`timeout.headerMaxMs` caps response-header timeout escalation (0 = 300000 ms).
+is not cut by total elapsed time; `timeout.connect-ms` bounds connect/TLS,
+`timeout.idle-ms` bounds silence between events (0 = request budget), and
+`timeout.header-max-ms` caps response-header timeout escalation (0 = 300000 ms).
 A response-header timeout before the first bytes/deltas is retried within
-`retry.maxRetries` (default 2) with backoff/cancellation; after each
-header timeout the header budget doubles up to `timeout.headerMaxMs`
+`retry.max-retries` (default 2) with backoff/cancellation; after each
+header timeout the header budget doubles up to `timeout.header-max-ms`
 (default 300000 ms = 300 s); stream idle and errors after the first delta
 are not retried. `max-steps` is a soft step checkpoint: reaching the window continues
 productive work automatically in the next tool-enabled window (status
@@ -514,8 +520,8 @@ Omission, numeric `0`, and strings `"0"` and `"0s"` select the respective 1m/5m 
 To opt out, run `we config config:provider-auto-resume.disable true` or
 `/config provider-auto-resume.disable true`, then restart `we`; `reload` is not enough.
 `retry.enabled: false` disables both short and long retries. A server-directed wait
-above 30 seconds skips the short retry, even if `retry.maxDelayMs` or
-`retry.provider.maxRetryDelayMs` is set higher. The next eligible phase honors
+above 30 seconds skips the short retry, even if `retry.max-delay-ms` or
+`retry.provider.max-retry-delay-ms` is set higher. The next eligible phase honors
 that deadline without shortening it. The independent `auto-continue-at-usage-limit`
 option remains off unless enabled explicitly.
 
@@ -557,7 +563,7 @@ The core assembles the system prompt from sections in a fixed order:
 
 `--system-prompt` replaces the built-in block (items 1–3, 6–7) while keeping the addition, skills and `# Redaction`. The exact request without sending it is shown by `we run --preview-request` in the CLI and `/preview-request` in the TUI.
 
-Startup tools can be configured with `tools.defaultTools` (or the pi-compatible top-level `defaultTools`): plain tool names replace the built-in selection, `+name`/`-name` entries add or remove tools and cannot be mixed with plain names; `tools.allow`/`tools.deny` adjust the selection, while `--tools` overrides or adjusts it per run (`we config tools.defaultTools read,bash`).
+Startup tools can be configured with `tools.default-tools` (or the pi-compatible top-level `default-tools`): plain tool names replace the built-in selection, `+name`/`-name` entries add or remove tools and cannot be mixed with plain names; `tools.allow`/`tools.deny` adjust the selection, while `--tools` overrides or adjusts it per run (`we config tools.default-tools read,bash`).
 
 By default permission mode is `chat`: no tool (read/write/shell/network/
 extensions) runs without explicit approval. In the interactive TUI
@@ -1489,7 +1495,7 @@ in Kitty/Ghostty/WezTerm/Warp/Herdr/Rex/Orca (`ORCA_IMAGE_PROTOCOL=kitty`)
 and iTerm2 (`ESC ]1337;File=`) in iTerm2, as well as in terminals that
 answered the active Kitty graphics probe (`ESC _G … a=q` → `OK`), for
 example `cterm`; under tmux/screen, in unknown terminals without a probe
-answer, with `terminal.showImages: false` (or the `showImages: false` alias)
+answer, with `terminal.show-images: false` (or the `show-images: false` alias)
 and with `terminal.images: false` the text label `[image <mime>]` stays and
 no graphics escape is emitted. A Markdown image (a standalone line with
 `![alt]` followed by a path or URL in parentheses) is rendered inline the same way: a local file (absolute path, `~/...`,
@@ -1503,9 +1509,9 @@ be retried. Without graphics or in regular mode,
 the image stays a text label `[image: <alt>]`. Click an ordinary web
 link to copy its address, or use **Alt+L**. With several visible links or
 photos, the respective shortcut opens a picker: ↑/↓ to select, Enter to
-confirm, Esc to cancel. Off-screen links are not actionable. Keys: `terminal.showImages`
+confirm, Esc to cancel. Off-screen links are not actionable. Keys: `terminal.show-images`
 (enable inline output, default
-`true`), `terminal.imageWidthCells` (maximum width in cells, default `0` — the
+`true`), `terminal.image-width-cells` (maximum width in cells, default `0` — the
 available transcript width; a positive value caps the width, clamped to 200;
 images are never stretched past their natural size),
 `terminal.images` (`auto|kitty|iterm2|false`, default `auto` — detected from
@@ -1591,7 +1597,7 @@ three groups separated by blank lines — your question (`You:` + `> `),
 intermediate output between question and answer (thinking, tools, approval,
 statuses, errors, queues) and the final assistant answer (`Assistant:` +
 markdown). The theme sets tone and background for question and answer
-(`userMessageText`/`userMessageBg`, `assistantMessageText`/`assistantMessageBg`).
+(`user-message-text`/`user-message-bg`, `assistant-message-text`/`assistant-message-bg`).
 The `light` theme also sets its own light base background (`background`) and
 paints it across the whole screen so dark input text stays readable on any
 terminal background.
@@ -1604,7 +1610,7 @@ bold colored style for the "who is speaking" category on their group
 background. When a group has a background, it covers the entire row —
 including trailing spaces and the scrollbar cell;
 intermediate output is muted with a lower-contrast theme color
-(`intermediateText`/`intermediateBg`, fallback `muted`). Markers stay
+(`intermediate-text`/`intermediate-bg`, fallback `muted`). Markers stay
 readable without color; plain/`NO_COLOR` remains readable. The layout adapts to terminal size (`REQ-TUI-020`): 80x24 and larger keep
 the full two-line footer; small terminals down to 40x10 use a compact
 one-line footer with the shortened directory and model name (extra fields
@@ -1697,7 +1703,7 @@ Both methods, formats and examples are described in detail in the
 and go/ast; Markdown/text/man headings and sections; package map) without
 external dependencies. The JSON cache lives outside git in
 `${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json` (mode 0600,
-schema_version) and refreshes itself from file size/mtime and git HEAD
+schema-version) and refreshes itself from file size/mtime and git HEAD
 before every query — no manual `make index` step is required.
 
 - CLI: `we idx build|check|stats|search <text>|sym <name>|refs <name>|file <path>|map [filter]|docs [filter]|mcp`; options `--root DIR`, `--json`, `--limit N` (default 200, max 500), `build --maps` regenerates `project documentation{PACKAGES,DOCS,README}.txt`.
@@ -1787,8 +1793,8 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
 
 - `~/.we/config.yaml` (`config.json`) — settings: theme, permissions,
   redaction, limits, TUI/mouse, `session-dir`; the pi alias `models` is
-  an input-only alias of `enabledModels` (merged on load, written back
-  as `enabledModels`; it has no separate leaf or command);
+  an input-only alias of `enabled-models` (merged on load, written back
+  as `enabled-models`; it has no separate leaf or command);
 - `~/.we/models.yaml` (`models.json`) — providers and models
   (`default-model`, `default-ref`, `last-model`, `providers`, cost/energy);
   `default-model` accepts `provider/model[:thinking]`, `last`, `default`
@@ -1927,13 +1933,13 @@ it by template `id`.
 | `capture` | Group number or name to replace; the `secret` group is used by default, otherwise the whole match |
 | `captures` | List of groups (numbers/names) for several sensitive parts of one expression |
 | `validators` | Named value/context validators (checksums, format, false-positive rejection) |
-| `validate_full` | Run `validators` on the full match (needed for expressions with several `capture` items) |
-| `context` | Declarative context checks: `window`, `before_any`, `after_any`, `reject_before`, `reject_after` |
+| `validate-full` | Run `validators` on the full match (needed for expressions with several `capture` items) |
+| `context` | Declarative context checks: `window`, `before-any`, `after-any`, `reject-before`, `reject-after` |
 | `replace` | Replacement rule (`transform.Rule`, see B.2) |
 | `priority` | Priority for equal spans (higher wins) |
 | `disabled` | Disable a template (including an embedded one) |
 | `dictionary` | Dictionary name for a word-list template (when `pattern` is empty) |
-| `ignore_case` | Case-insensitive matching for a word-list template |
+| `ignore-case` | Case-insensitive matching for a word-list template |
 | `words` | Inline word list for a word-list template (external templates; not used by the embedded library) |
 
 Example of a template with a sensitive part inside a complex expression:
@@ -1944,7 +1950,7 @@ Example of a template with a sensitive part inside a complex expression:
   description: Russian internal passport series and number
   pattern: '(?i)паспорт[^\n]{0,60}?(?P<series>\d{2}\s?\d{2})\D{0,20}?(?P<number>\d{6})(?:[^\d]|$)'
   captures: ["series", "number"]
-  validate_full: true
+  validate-full: true
   validators: ["passport_rf"]
   replace:
     kind: chars
@@ -2053,7 +2059,7 @@ form 2: `KIND<TAB>regex<TAB>[capture][<TAB>rule][<TAB>validators]`.
 The embedded library (`pkg/redact/detect/embedded.yaml`, 56 commented
 templates) is built into the executable file (`go:embed`) and is used when
 the settings directory has no `redaction-templates.yaml` file (directory:
-`WE_AGENT_DIR`, `paths.agentDir` or `~/.we`). The settings file is the main customization
+`WE_AGENT_DIR`, `paths.agent-dir` or `~/.we`). The settings file is the main customization
 path: when present it replaces the embedded library as the base (so deleting
 a template from the file really removes the rule), while `redaction.libraries`
 still merges additional libraries over it.

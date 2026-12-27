@@ -37,86 +37,86 @@ type Theme struct {
 	// Message group styles. Text is a foreground SGR code, Bg is a
 	// background SGR code. Empty values fall back to Prompt/Text/Muted
 	// (and no background) so existing user themes keep working.
-	UserMessageText      string `yaml:"userMessageText,omitempty" json:"userMessageText,omitempty"`
-	UserMessageBg        string `yaml:"userMessageBg,omitempty" json:"userMessageBg,omitempty"`
-	AssistantMessageText string `yaml:"assistantMessageText,omitempty" json:"assistantMessageText,omitempty"`
-	AssistantMessageBg   string `yaml:"assistantMessageBg,omitempty" json:"assistantMessageBg,omitempty"`
-	IntermediateText     string `yaml:"intermediateText,omitempty" json:"intermediateText,omitempty"`
-	IntermediateBg       string `yaml:"intermediateBg,omitempty" json:"intermediateBg,omitempty"`
+	UserMessageText      string `yaml:"user-message-text,omitempty" json:"user-message-text,omitempty"`
+	UserMessageBg        string `yaml:"user-message-bg,omitempty" json:"user-message-bg,omitempty"`
+	AssistantMessageText string `yaml:"assistant-message-text,omitempty" json:"assistant-message-text,omitempty"`
+	AssistantMessageBg   string `yaml:"assistant-message-bg,omitempty" json:"assistant-message-bg,omitempty"`
+	IntermediateText     string `yaml:"intermediate-text,omitempty" json:"intermediate-text,omitempty"`
+	IntermediateBg       string `yaml:"intermediate-bg,omitempty" json:"intermediate-bg,omitempty"`
 
 	// Dim is the subdued secondary foreground token.
 	Dim string `yaml:"dim,omitempty" json:"dim,omitempty"`
 
 	// Border, BorderAccent and BorderMuted are the frame/border tokens.
 	Border       string `yaml:"border,omitempty" json:"border,omitempty"`
-	BorderAccent string `yaml:"borderAccent,omitempty" json:"borderAccent,omitempty"`
-	BorderMuted  string `yaml:"borderMuted,omitempty" json:"borderMuted,omitempty"`
+	BorderAccent string `yaml:"border-accent,omitempty" json:"border-accent,omitempty"`
+	BorderMuted  string `yaml:"border-muted,omitempty" json:"border-muted,omitempty"`
 
 	// ThinkingText colors reasoning/thinking runs.
-	ThinkingText string `yaml:"thinkingText,omitempty" json:"thinkingText,omitempty"`
+	ThinkingText string `yaml:"thinking-text,omitempty" json:"thinking-text,omitempty"`
 
 	// SelectedBg is the selected-list-item background.
-	SelectedBg string `yaml:"selectedBg,omitempty" json:"selectedBg,omitempty"`
+	SelectedBg string `yaml:"selected-bg,omitempty" json:"selected-bg,omitempty"`
 
 	// SearchMatch and SearchMatchCurrent highlight search matches.
-	SearchMatch        string `yaml:"searchMatch,omitempty" json:"searchMatch,omitempty"`
-	SearchMatchCurrent string `yaml:"searchMatchCurrent,omitempty" json:"searchMatchCurrent,omitempty"`
+	SearchMatch        string `yaml:"search-match,omitempty" json:"search-match,omitempty"`
+	SearchMatchCurrent string `yaml:"search-match-current,omitempty" json:"search-match-current,omitempty"`
 
 	// ScrollbarTrack and ScrollbarThumb style the transcript scrollbar.
-	ScrollbarTrack string `yaml:"scrollbarTrack,omitempty" json:"scrollbarTrack,omitempty"`
-	ScrollbarThumb string `yaml:"scrollbarThumb,omitempty" json:"scrollbarThumb,omitempty"`
+	ScrollbarTrack string `yaml:"scrollbar-track,omitempty" json:"scrollbar-track,omitempty"`
+	ScrollbarThumb string `yaml:"scrollbar-thumb,omitempty" json:"scrollbar-thumb,omitempty"`
 
 	// CustomMessageText/Bg style custom extension messages.
-	CustomMessageText string `yaml:"customMessageText,omitempty" json:"customMessageText,omitempty"`
-	CustomMessageBg   string `yaml:"customMessageBg,omitempty" json:"customMessageBg,omitempty"`
+	CustomMessageText string `yaml:"custom-message-text,omitempty" json:"custom-message-text,omitempty"`
+	CustomMessageBg   string `yaml:"custom-message-bg,omitempty" json:"custom-message-bg,omitempty"`
 
 	// Tool component tokens for pending/success/error states, title and output.
-	ToolPendingBg string `yaml:"toolPendingBg,omitempty" json:"toolPendingBg,omitempty"`
-	ToolSuccessBg string `yaml:"toolSuccessBg,omitempty" json:"toolSuccessBg,omitempty"`
-	ToolErrorBg   string `yaml:"toolErrorBg,omitempty" json:"toolErrorBg,omitempty"`
-	ToolTitle     string `yaml:"toolTitle,omitempty" json:"toolTitle,omitempty"`
-	ToolOutput    string `yaml:"toolOutput,omitempty" json:"toolOutput,omitempty"`
+	ToolPendingBg string `yaml:"tool-pending-bg,omitempty" json:"tool-pending-bg,omitempty"`
+	ToolSuccessBg string `yaml:"tool-success-bg,omitempty" json:"tool-success-bg,omitempty"`
+	ToolErrorBg   string `yaml:"tool-error-bg,omitempty" json:"tool-error-bg,omitempty"`
+	ToolTitle     string `yaml:"tool-title,omitempty" json:"tool-title,omitempty"`
+	ToolOutput    string `yaml:"tool-output,omitempty" json:"tool-output,omitempty"`
 
 	// Markdown tokens.
-	MDHeading     string `yaml:"mdHeading,omitempty" json:"mdHeading,omitempty"`
-	MDBold        string `yaml:"mdBold,omitempty" json:"mdBold,omitempty"`
-	MDItalic      string `yaml:"mdItalic,omitempty" json:"mdItalic,omitempty"`
-	MDStrike      string `yaml:"mdStrike,omitempty" json:"mdStrike,omitempty"`
-	MDCode        string `yaml:"mdCode,omitempty" json:"mdCode,omitempty"`
-	MDCodeBlock   string `yaml:"mdCodeBlock,omitempty" json:"mdCodeBlock,omitempty"`
-	MDLink        string `yaml:"mdLink,omitempty" json:"mdLink,omitempty"`
-	MDQuote       string `yaml:"mdQuote,omitempty" json:"mdQuote,omitempty"`
-	MDList        string `yaml:"mdList,omitempty" json:"mdList,omitempty"`
-	MDTableBorder string `yaml:"mdTableBorder,omitempty" json:"mdTableBorder,omitempty"`
-	MDHr          string `yaml:"mdHr,omitempty" json:"mdHr,omitempty"`
+	MDHeading     string `yaml:"md-heading,omitempty" json:"md-heading,omitempty"`
+	MDBold        string `yaml:"md-bold,omitempty" json:"md-bold,omitempty"`
+	MDItalic      string `yaml:"md-italic,omitempty" json:"md-italic,omitempty"`
+	MDStrike      string `yaml:"md-strike,omitempty" json:"md-strike,omitempty"`
+	MDCode        string `yaml:"md-code,omitempty" json:"md-code,omitempty"`
+	MDCodeBlock   string `yaml:"md-code-block,omitempty" json:"md-code-block,omitempty"`
+	MDLink        string `yaml:"md-link,omitempty" json:"md-link,omitempty"`
+	MDQuote       string `yaml:"md-quote,omitempty" json:"md-quote,omitempty"`
+	MDList        string `yaml:"md-list,omitempty" json:"md-list,omitempty"`
+	MDTableBorder string `yaml:"md-table-border,omitempty" json:"md-table-border,omitempty"`
+	MDHr          string `yaml:"md-hr,omitempty" json:"md-hr,omitempty"`
 
 	// Tool diff tokens.
-	ToolDiffAdded   string `yaml:"toolDiffAdded,omitempty" json:"toolDiffAdded,omitempty"`
-	ToolDiffRemoved string `yaml:"toolDiffRemoved,omitempty" json:"toolDiffRemoved,omitempty"`
-	ToolDiffContext string `yaml:"toolDiffContext,omitempty" json:"toolDiffContext,omitempty"`
+	ToolDiffAdded   string `yaml:"tool-diff-added,omitempty" json:"tool-diff-added,omitempty"`
+	ToolDiffRemoved string `yaml:"tool-diff-removed,omitempty" json:"tool-diff-removed,omitempty"`
+	ToolDiffContext string `yaml:"tool-diff-context,omitempty" json:"tool-diff-context,omitempty"`
 
 	// Code syntax highlighting tokens.
-	SyntaxKeyword     string `yaml:"syntaxKeyword,omitempty" json:"syntaxKeyword,omitempty"`
-	SyntaxString      string `yaml:"syntaxString,omitempty" json:"syntaxString,omitempty"`
-	SyntaxComment     string `yaml:"syntaxComment,omitempty" json:"syntaxComment,omitempty"`
-	SyntaxNumber      string `yaml:"syntaxNumber,omitempty" json:"syntaxNumber,omitempty"`
-	SyntaxFunction    string `yaml:"syntaxFunction,omitempty" json:"syntaxFunction,omitempty"`
-	SyntaxVariable    string `yaml:"syntaxVariable,omitempty" json:"syntaxVariable,omitempty"`
-	SyntaxOperator    string `yaml:"syntaxOperator,omitempty" json:"syntaxOperator,omitempty"`
-	SyntaxType        string `yaml:"syntaxType,omitempty" json:"syntaxType,omitempty"`
-	SyntaxPunctuation string `yaml:"syntaxPunctuation,omitempty" json:"syntaxPunctuation,omitempty"`
+	SyntaxKeyword     string `yaml:"syntax-keyword,omitempty" json:"syntax-keyword,omitempty"`
+	SyntaxString      string `yaml:"syntax-string,omitempty" json:"syntax-string,omitempty"`
+	SyntaxComment     string `yaml:"syntax-comment,omitempty" json:"syntax-comment,omitempty"`
+	SyntaxNumber      string `yaml:"syntax-number,omitempty" json:"syntax-number,omitempty"`
+	SyntaxFunction    string `yaml:"syntax-function,omitempty" json:"syntax-function,omitempty"`
+	SyntaxVariable    string `yaml:"syntax-variable,omitempty" json:"syntax-variable,omitempty"`
+	SyntaxOperator    string `yaml:"syntax-operator,omitempty" json:"syntax-operator,omitempty"`
+	SyntaxType        string `yaml:"syntax-type,omitempty" json:"syntax-type,omitempty"`
+	SyntaxPunctuation string `yaml:"syntax-punctuation,omitempty" json:"syntax-punctuation,omitempty"`
 
 	// Thinking level tokens (off..max).
-	ThinkingOff     string `yaml:"thinkingOff,omitempty" json:"thinkingOff,omitempty"`
-	ThinkingMinimal string `yaml:"thinkingMinimal,omitempty" json:"thinkingMinimal,omitempty"`
-	ThinkingLow     string `yaml:"thinkingLow,omitempty" json:"thinkingLow,omitempty"`
-	ThinkingMedium  string `yaml:"thinkingMedium,omitempty" json:"thinkingMedium,omitempty"`
-	ThinkingHigh    string `yaml:"thinkingHigh,omitempty" json:"thinkingHigh,omitempty"`
-	ThinkingXHigh   string `yaml:"thinkingXHigh,omitempty" json:"thinkingXHigh,omitempty"`
-	ThinkingMax     string `yaml:"thinkingMax,omitempty" json:"thinkingMax,omitempty"`
+	ThinkingOff     string `yaml:"thinking-off,omitempty" json:"thinking-off,omitempty"`
+	ThinkingMinimal string `yaml:"thinking-minimal,omitempty" json:"thinking-minimal,omitempty"`
+	ThinkingLow     string `yaml:"thinking-low,omitempty" json:"thinking-low,omitempty"`
+	ThinkingMedium  string `yaml:"thinking-medium,omitempty" json:"thinking-medium,omitempty"`
+	ThinkingHigh    string `yaml:"thinking-high,omitempty" json:"thinking-high,omitempty"`
+	ThinkingXHigh   string `yaml:"thinking-x-high,omitempty" json:"thinking-x-high,omitempty"`
+	ThinkingMax     string `yaml:"thinking-max,omitempty" json:"thinking-max,omitempty"`
 
 	// BashMode colors the editor frame in !/!! bash input mode.
-	BashMode string `yaml:"bashMode,omitempty" json:"bashMode,omitempty"`
+	BashMode string `yaml:"bash-mode,omitempty" json:"bash-mode,omitempty"`
 }
 
 // BuiltinThemeNames lists the built-in themes (cterm-inspired palette set).
@@ -170,6 +170,101 @@ func LookupTheme(name string) (Theme, bool) {
 	return Theme{}, false
 }
 
+// MigrateThemeFile rewrites legacy camelCase theme keys to canonical
+// kebab-case while preserving comments and formatting. It returns whether the
+// file changed.
+func MigrateThemeFile(path string) (bool, error) {
+	// #nosec G304 -- theme file path from explicit theme directory
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return false, nil
+		}
+		return false, err
+	}
+	lines := strings.Split(string(data), "\n")
+	changed := false
+	for i, line := range lines {
+		trimmed := strings.TrimLeft(line, " \t")
+		indent := line[:len(line)-len(trimmed)]
+		key, rest, ok := strings.Cut(trimmed, ":")
+		if !ok || key == "" {
+			continue
+		}
+		kebab := themeKeyToKebab(key)
+		if kebab != key {
+			lines[i] = indent + kebab + ":" + rest
+			changed = true
+		}
+	}
+	if !changed {
+		return false, nil
+	}
+	info, _ := os.Stat(path)
+	mode := os.FileMode(0o644)
+	if info != nil {
+		mode = info.Mode().Perm()
+	}
+	// #nosec G304 G703 -- explicit theme file path from the theme directory
+	return true, os.WriteFile(path, []byte(strings.Join(lines, "\n")), mode)
+}
+
+// MigrateThemeDir migrates every theme file in dir, returning the number of
+// changed files.
+func MigrateThemeDir(dir string) (int, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return 0, nil
+		}
+		return 0, err
+	}
+	count := 0
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		switch strings.ToLower(filepath.Ext(entry.Name())) {
+		case ".yaml", ".yml", ".json":
+		default:
+			continue
+		}
+		changed, err := MigrateThemeFile(filepath.Join(dir, entry.Name()))
+		if err != nil {
+			return count, err
+		}
+		if changed {
+			count++
+		}
+	}
+	return count, nil
+}
+
+// themeKeyToKebab converts a legacy camelCase theme key to kebab-case.
+func themeKeyToKebab(key string) string {
+	if key == "" || strings.ToLower(key) == key {
+		return key
+	}
+	if !strings.ContainsAny(key, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
+		return key
+	}
+	if strings.HasPrefix(key, "MD") {
+		key = "md" + key[2:]
+	}
+	var b strings.Builder
+	for i, r := range key {
+		if r >= 'A' && r <= 'Z' {
+			if i > 0 {
+				b.WriteByte('-')
+			}
+			b.WriteRune(r + ('a' - 'A'))
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
 // parseThemeFile loads one YAML/JSON theme file into a Theme with fallback
 // defaults applied.
 func parseThemeFile(path, fallbackName string) (Theme, bool) {
@@ -191,7 +286,9 @@ func parseThemeFile(path, fallbackName string) (Theme, bool) {
 	t := Theme{Name: fallbackName}
 	for k, v := range raw {
 		code := sgrFromColor(v)
-		switch strings.ToLower(k) {
+		// Accept canonical kebab-case keys and legacy camelCase keys.
+		k = strings.ToLower(strings.NewReplacer("-", "", "_", "").Replace(k))
+		switch k {
 		case "name":
 			if v != "" {
 				t.Name = v

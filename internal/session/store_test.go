@@ -149,7 +149,7 @@ func TestFileStore_CustomEntriesWebToolsState(t *testing.T) {
 	if err := store.Export(ctx, sess.Header.ID, &buf); err != nil {
 		t.Fatalf("export: %v", err)
 	}
-	if !strings.Contains(buf.String(), `"customType":"web-tools-state"`) {
+	if !strings.Contains(buf.String(), `"custom-type":"web-tools-state"`) {
 		t.Errorf("export missing custom state: %s", buf.String())
 	}
 }

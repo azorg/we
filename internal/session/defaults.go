@@ -6,6 +6,7 @@ package session
 const (
 	// DefaultAgentDirName is the fallback agent directory name.
 	DefaultAgentDirName = ".we"
+
 	// DefaultSessionsDirName is the session subdirectory name.
 	DefaultSessionsDirName = "sessions"
 )

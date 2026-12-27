@@ -986,7 +986,7 @@ PACKAGES.txt - package map of the module (files, tests, lines).
 DOCS.txt     - document index (path, lines, title).
 
 Update: make index (we idx build --maps).
-The index cache (JSON, schema_version=1) lives outside git:
+The index cache (JSON, schema-version=2) lives outside git:
 ${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json (mode 0600).
 
 Agent queries:

@@ -14,6 +14,7 @@ const (
 	// DefaultMaxTokens limits one model response; aligned with the
 	// new-model wizard default so long answers fit without truncation.
 	DefaultMaxTokens = 32768
+
 	// DefaultMaxSteps limits model/tool iterations.
 	DefaultMaxSteps = 100
 )
@@ -173,16 +174,22 @@ type ApprovalDecision string
 const (
 	// ApprovalOnce allows exactly this call once.
 	ApprovalOnce ApprovalDecision = "once"
+
 	// ApprovalSession allows matching calls until the session ends.
 	ApprovalSession ApprovalDecision = "session"
+
 	// ApprovalProject allows matching calls for this project (persisted).
 	ApprovalProject ApprovalDecision = "project"
+
 	// ApprovalGlobal allows matching calls globally for this user (persisted).
 	ApprovalGlobal ApprovalDecision = "global"
+
 	// ApprovalShellSession allows all shell (bash) commands for this session.
 	ApprovalShellSession ApprovalDecision = "shell-session"
+
 	// ApprovalShellProject allows all shell (bash) commands for this project.
 	ApprovalShellProject ApprovalDecision = "shell-project"
+
 	// ApprovalDeny rejects the call.
 	ApprovalDeny ApprovalDecision = "deny"
 
@@ -285,9 +292,11 @@ const (
 	// EventTurnEnd is emitted after an assistant message is finalized; Delta
 	// carries the unmasked assistant text for this turn (may be empty).
 	EventTurnEnd EventType = "turn_end"
+
 	// EventUserMessage is emitted when a queued steering/follow-up prompt is
 	// delivered into the conversation; Delta carries the prompt text.
 	EventUserMessage EventType = "user_message"
+
 	// EventUsage is emitted after each provider call with cumulative usage
 	// for the current Run so interactive frontends can update live cost/counters.
 	EventUsage EventType = "usage"
@@ -304,22 +313,30 @@ const (
 const (
 	// EventToolStart is emitted before a tool executes.
 	EventToolStart EventType = "tool_start"
+
 	// EventToolEnd is emitted after a tool finishes.
 	EventToolEnd EventType = "tool_end"
+
 	// EventError is emitted when a tool fails or is denied.
 	EventError EventType = "error"
+
 	// EventTextDelta is emitted for incremental assistant text during streaming.
 	EventTextDelta EventType = "text_delta"
+
 	// EventThinkingDelta is emitted for incremental thinking content.
 	EventThinkingDelta EventType = "thinking_delta"
+
 	// EventRetry is emitted when a provider request is scheduled for retry.
 	EventRetry EventType = "retry"
+
 	// EventStepCheckpoint is emitted when a productive step window reaches
 	// MaxSteps and the run continues automatically (ADR-0033).
 	EventStepCheckpoint EventType = "step_checkpoint"
+
 	// EventSubagentStart is emitted when a subagent run starts; Subagent
 	// carries the initial state snapshot.
 	EventSubagentStart EventType = "subagent_start"
+
 	// EventSubagentEnd is emitted when a subagent run finishes; Subagent
 	// carries the final state snapshot.
 	EventSubagentEnd EventType = "subagent_end"
@@ -335,18 +352,25 @@ type FinishReason string
 const (
 	// FinishCompleted means the model produced a final answer normally.
 	FinishCompleted FinishReason = "completed"
+
 	// FinishProgressStall means identical tool batches stopped making progress.
 	FinishProgressStall FinishReason = "progress_stall"
+
 	// FinishBudgetExhausted means a step checkpoint had no productive progress.
 	FinishBudgetExhausted FinishReason = "budget_exhausted"
+
 	// FinishSessionLimit means a session resource budget was exceeded.
 	FinishSessionLimit FinishReason = "session_limit"
+
 	// FinishProviderError means a provider/transport failure ended the run.
 	FinishProviderError FinishReason = "provider_error"
+
 	// FinishProtocolError means malformed protocol/tool-call content ended the run.
 	FinishProtocolError FinishReason = "protocol_error"
+
 	// FinishUserAborted means the user cancelled the run via context.
 	FinishUserAborted FinishReason = "user_aborted"
+
 	// FinishError means another execution error ended the run.
 	FinishError FinishReason = "error"
 )
@@ -588,7 +612,7 @@ type Outcome struct {
 	Windows int `json:"windows,omitempty"`
 
 	// ToolCalls is the number of tool_use calls requested across the run.
-	ToolCalls int `json:"tool_calls,omitempty"`
+	ToolCalls int `json:"tool-calls,omitempty"`
 
 	// Retries is the number of provider retry attempts.
 	Retries int `json:"retries,omitempty"`
@@ -597,12 +621,16 @@ type Outcome struct {
 	Compactions int `json:"compactions,omitempty"`
 
 	// TokenContinuations is the number of max-tokens continuation recoveries.
-	TokenContinuations int `json:"token_continuations,omitempty"`
+	TokenContinuations int `json:"token-continuations,omitempty"`
 
 	// DurationMs is the wall-clock duration of the run.
-	DurationMs int64 `json:"duration_ms,omitempty"`
+	DurationMs int64 `json:"duration-ms,omitempty"`
 }
     Outcome is the typed result metadata of one agent run (ADR-0033).
+
+func (o *Outcome) UnmarshalJSON(data []byte) error
+    UnmarshalJSON decodes an Outcome with both canonical kebab-case keys and
+    legacy snake_case aliases stored in older sessions.
 
 type PermissionMode string
     PermissionMode controls which tools may run non-interactively.
@@ -611,11 +639,14 @@ const (
 	// PermissionChat is the zero-config default: no tool call runs without
 	// explicit approval; non-interactive runs fail closed.
 	PermissionChat PermissionMode = "chat"
+
 	// PermissionAsk allows read-only workspace tools and denies writes/shell
 	// commands in non-interactive mode.
 	PermissionAsk PermissionMode = "ask"
+
 	// PermissionAcceptEdits allows writes/edits but denies shell commands.
 	PermissionAcceptEdits PermissionMode = "accept-edits"
+
 	// PermissionFullAccess allows all built-in tools.
 	PermissionFullAccess PermissionMode = "full-access"
 )
@@ -905,6 +936,7 @@ type TurnDecision string
 const (
 	// TurnEnd stops the current Run after the completed turn.
 	TurnEnd TurnDecision = "end"
+
 	// TurnContinue asks the loop to make another model call even without a
 	// tool call or queued message.
 	TurnContinue TurnDecision = "continue"

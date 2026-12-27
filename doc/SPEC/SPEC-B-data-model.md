@@ -9,8 +9,18 @@
 
 ## 1. Общие правила
 
-- Версионирование форматов: поле `version`/`api_version`; обратная
+- Версионирование форматов: поле `version`/`api-version`; обратная
   совместимость — по возможности, миграции сохраняют данные.
+- **Имена ключей и тегов (`REQ-CFG-023`):** ключи собственных YAML/JSON-
+  форматов `we` (конфигурация, манифесты расширений, темы, библиотеки
+  redaction, манифест/кэш/сессии) и Go-теги `yaml`/`json` MUST быть в
+  `kebab-case` (`[a-z0-9]+(-[a-z0-9]+)*`); исключение — поля внешних
+  wire-протоколов/API (адаптеры LLM-провайдеров, MCP, CDP, JSON-RPC) и
+  JSON Schema аргументов инструментов LLM, где имена заданы внешним
+  контрактом. Legacy-ключи `camelCase`/`snake_case` принимаются только
+  как алиасы на чтение и MUST мигрировать при записи/`we config migrate`
+  (миграция текущих конфигураций пользователя); значения и комментарии
+  сохраняются. Проверка — `make tags-check`, регресс-тесты миграции.
 - Секреты не хранятся в файлах конфигурации/сессиях/манифестах в открытом виде;
   ссылки на секреты — только по имени/ключу (`SPEC-F`).
 - Данные пользователя — в `~/.we/` (user) и `<project>/.we/` (project);
@@ -139,8 +149,8 @@ defaults. Неизвестные ключи — предупреждение (и
 некорректные значения — fail-closed.
 
 Обязательные группы полей MVP (детали — `SPEC-D` §4):
-- `defaultProvider`, `defaultModel`, `defaultThinkingLevel`, `models`
-  (паттерны/список), `thinkingBudgets`, `modelThinkingLevels`;
+- `default-provider`, `default-model`, `default-thinking-level`, `models`
+  (паттерны/список), `thinking-budgets`, `model-thinking-levels`;
 - `providers`/`modelsConfig`: endpoint/baseUrl, apiKey/env/secret-ref,
   headers, capabilities, context/output limits, streaming;
 - `mouse`: SGR mouse reporting (click/wheel) в raw TUI (по умолчанию
@@ -149,8 +159,8 @@ defaults. Неизвестные ключи — предупреждение (и
   `dark`; встроенные — light/gost/green-unix/youth/cyberpunk/dracula/
   gruvbox/nord/catppuccin/tokyo-night/one-dark/one-half/pi; пользовательские
   темы — YAML `~/.we/themes/*.yaml`, JSON — второй вариант; необязательные
-  `rule`/`footer` SGR с фоном, а также `userMessageText/Bg`,
-  `assistantMessageText/Bg`, `intermediateText/Bg` для групп диалога
+  `rule`/`footer` SGR с фоном, а также `user-message-text/Bg`,
+  `assistant-message-text/Bg`, `intermediate-text/Bg` для групп диалога
   вопрос/промежуточно/ответ); смена темы применяется «на лету»;
 - `redaction`: `policy` (`ask` default | `mask` | `send`), `entities`,
   `allowlist`, `tags`, `style` (`placeholder`
@@ -170,13 +180,13 @@ defaults. Неизвестные ключи — предупреждение (и
   каноническому пути workspace; `once`/`session` не persist); проектный
   `.we/permissions.yaml` (JSON второй; после trust) только deny/ask;
   managed policy — высший приоритет (`REQ-SEC-003/043`);
-- `tools`: `defaultTools` (read/bash/edit/write/...), allow/deny, `expandHome`
+- `tools`: `default-tools` (read/bash/edit/write/...), allow/deny, `expand-home`
   (bool, default true; раскрытие ведущего `~` в путях файловых инструментов,
   `REQ-SEC-030`);
-- `sessions`: dir, compaction (`enabled`, `reserveTokens`,
-  `keepRecentTokens`), branch summary;
-- `ui`: `tuiMode` (fullscreen|regular), тема, язык (`ru|en|auto`),
-  quietStartup, showImages, scrollback/мышь/вставка; `scroll-lines` (1..8,
+- `sessions`: dir, compaction (`enabled`, `reserve-tokens`,
+  `keep-recent-tokens`), branch summary;
+- `ui`: `tui-mode` (fullscreen|regular), тема, язык (`ru|en|auto`),
+  quiet-startup, show-images, scrollback/мышь/вставка; `scroll-lines` (1..8,
   умолч. 2) — шаг плавной прокрутки колесом и `Ctrl+Up/Down`;
   `tps-window-seconds` (1..60, умолч. 5) — окно скользящего среднего
   для показателя `<rate>tok/s` в статусе `Working` (`REQ-TUI-027`);
@@ -220,7 +230,7 @@ defaults. Неизвестные ключи — предупреждение (и
   YAML alias/merge не обходят проверку. Длительности записываются строками
   с единицами; `github.com/azorg/cterm/pkg/duration` из закреплённой версии
   используется после строгой входной проверки, не вместо неё.
-- `paths`: sessionDir, extensionDir, agentDir.
+- `paths`: session-dir, extension-dir, agent-dir.
 
 2.1. **Мульти-провайдеры и модели (ADR-0008/D-20).** Допускается
 произвольное число провайдеров/моделей (без жёсткого лимита; приёмка —
@@ -242,7 +252,7 @@ defaults. Неизвестные ключи — предупреждение (и
   (цена за 1M токенов), `currency` (USD по умолчанию), `power-watts`/
   `energy-price-kwh`/`energy-j-per-token` (Вт, цена/кВт·ч и Дж/токен для
   локальных моделей; `REQ-CFG-011/013/014`, `REQ-LLM-014`));
-- `models`/`modelThinkingLevels` — совместимые алиасы/настройки;
+- `models`/`model-thinking-levels` — совместимые алиасы/настройки;
 - `default-ref` — явная ссылка модели по умолчанию для fallback при
   селекторах `default-model: last|default|auto`; legacy single-provider
   поля `provider`/`model`/`base-url` удалены (`D-96`); секреты — только
@@ -291,8 +301,8 @@ credential (без эха) → выбор/проверка модели → яз
   просмотровый документ (inline CSS, без исполняемых скриптов/внешних
   ресурсов) плюс скрытый `<pre id="we-session-data" hidden>` с
   каноническим JSON `{format:"we-session", version:1, header, messages,
-  custom, images_omitted}` (поля/типы те же, что в JSONL; `header.type`
-  = `header`, `header.version` = 1; `images_omitted: true`, если
+  custom, images-omitted}` (поля/типы те же, что в JSONL; `header.type`
+  = `header`, `header.version` = 1; `images-omitted: true`, если
   base64-изображения пропущены по `REQ-LLM-013`). Экспорт без файла:
   CLI — stdout, TUI — `<id>.jsonl` или `<id>.html` в рабочем каталоге
   (как имя файла в каталоге сессий, с расширением формата); флаг `--html`
@@ -300,7 +310,7 @@ credential (без эха) → выбор/проверка модели → яз
   один блок, декодирует HTML-сущности, строго разбирает JSON (версия 1,
   запрет неизвестных полей сверх `encoding/json`-полей, лимит файла
   64 МиБ, regular file без symlink), восстанавливает типизированные
-  content blocks; при `images_omitted`/image без data — явная ошибка
+  content blocks; при `images-omitted`/image без data — явная ошибка
   (нужен JSONL). Вёрстка HTML не исполняется и не разбирается. Формат
   хранения остаётся JSONL; HTML — формат обмена/просмотра.
 - Действия: continue/resume/session-id/fork/clone/name/import/export/
@@ -312,18 +322,18 @@ credential (без эха) → выбор/проверка модели → яз
 
 Каталог расширения (или zip-пакет):
 ```text
-manifest.yaml|json        # имя, версия, api_version, runtime, permissions, entry
+manifest.yaml|json        # имя, версия, api-version, runtime, permissions, entry
 prompts/                  # промпты/шаблоны/команды (prompt-рантайм)
 tools/*.lua|*.go|*.py     # скрипты/модули рантаймов
 skills/<name>/SKILL.md    # скилы
 README.md / docs/         # документация RU/EN (для автора/пользователя)
 ```
-Поля манифеста (минимум): `name`, `version` (SemVer), `api_version`,
+Поля манифеста (минимум): `name`, `version` (SemVer), `api-version`,
 `runtime` (`prompt|lua|go|python|mcp|skill`), `description` (en/ru),
 `permissions` (fs/net/exec/secrets/model/tools/db), `limits`, `entry`,
 `capabilities`/`provides`, `dependencies`, `ui` (если есть), `hash`/
 `signature` (в пакете). Схема/валидация — `we ext lint`; неизвестные поля —
-ошибка/предупреждение по api_version.
+ошибка/предупреждение по api-version.
 
 Lua: `config` — карта имён параметров в описания. Поля `type`
 (`boolean`, `string`, `integer`, `number`) и типизированное `default`
@@ -350,7 +360,7 @@ Lua: `config` — карта имён параметров в описания. 
 `.we-pack` (tar.gz/zip) с манифестом, содержимым, `MANIFEST.sha256` и
 опциональной подписью; экспорт/импорт без автозапуска; при установке
 показываются права и запрашивается подтверждение; секреты не входят в
-пакет. `api_version` определяет совместимость; каталог/индекс — по
+пакет. `api-version` определяет совместимость; каталог/индекс — по
 желанию/позже (`SPEC-I`).
 
 ## 6. Миграции

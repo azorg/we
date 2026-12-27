@@ -84,14 +84,19 @@ type Kind string
 const (
 	// KindBranch is a top-level branch mapped to a file or domain.
 	KindBranch Kind = "branch"
+
 	// KindSection groups child nodes inside a branch or section.
 	KindSection Kind = "section"
+
 	// KindOption is a scalar editable leaf.
 	KindOption Kind = "option"
+
 	// KindCollection is a dynamic collection opened through Source choices.
 	KindCollection Kind = "collection"
+
 	// KindOperation is a branch/section action executed by Source (optional Actioner).
 	KindOperation Kind = "operation"
+
 	// KindSelection is a dynamic item selector (for example an action menu such as /model).
 	KindSelection Kind = "selection"
 )

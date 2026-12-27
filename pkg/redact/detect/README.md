@@ -33,6 +33,7 @@ pkg/redact/transform package through the root engine.
 
 - [Constants](#constants)
 - [func EmbeddedYAML](#EmbeddedYAML)
+- [func MigrateLegacyYAMLFile](#MigrateLegacyYAMLFile)
 - [func ValidatorNames](#ValidatorNames)
 - [func WriteEmbeddedYAML](#WriteEmbeddedYAML)
 - [type Capture](#Capture)
@@ -46,6 +47,7 @@ pkg/redact/transform package through the root engine.
   - [func (*Compiled) Scan](#Compiled.Scan)
   - [func (*Compiled) Templates](#Compiled.Templates)
 - [type ContextSpec](#ContextSpec)
+  - [func (*ContextSpec) UnmarshalJSON](#ContextSpec.UnmarshalJSON)
 - [type Library](#Library)
   - [func Embedded](#Embedded)
   - [func Load](#Load)
@@ -54,6 +56,7 @@ pkg/redact/transform package through the root engine.
 - [type Match](#Match)
 - [type ScanOptions](#ScanOptions)
 - [type Template](#Template)
+  - [func (*Template) UnmarshalJSON](#Template.UnmarshalJSON)
 
 <a name="constants"></a>
 ## Constants
@@ -78,26 +81,37 @@ Limits, structural constants and entity kind names.
 const (
 	// MaxLibraryBytes bounds one external library file or byte slice.
 	MaxLibraryBytes = 4 << 20
+
 	// MaxTemplates bounds the number of templates in one library.
 	MaxTemplates = 2048
+
 	// MaxDictionaries bounds the number of dictionaries in one library.
 	MaxDictionaries = 256
+
 	// MaxDictionaryWords bounds words per dictionary in one library.
 	MaxDictionaryWords = 100000
+
 	// MaxPatternLen bounds a template regular expression.
 	MaxPatternLen = 8192
+
 	// MaxTemplateIDLen bounds a template identifier.
 	MaxTemplateIDLen = 128
+
 	// MaxContextWindow bounds a context keyword window in runes.
 	MaxContextWindow = 512
+
 	// DefaultContextWindow is the default context keyword window in runes.
 	DefaultContextWindow = 48
+
 	// MaxYAMLDepth bounds YAML nesting depth.
 	MaxYAMLDepth = 32
+
 	// MaxYAMLLines bounds YAML lines parsed from one library.
 	MaxYAMLLines = 200000
+
 	// MaxYAMLValueLen bounds a YAML scalar in bytes.
 	MaxYAMLValueLen = 1 << 20
+
 	// parallelScanMinBytes is the input size from which Scan distributes
 	// templates across workers.
 	parallelScanMinBytes = 64 << 10
@@ -105,10 +119,13 @@ const (
 	// TLD lengths used by domain validation.
 	domainTLDMinLen = 2
 	domainTDMaxLen  = 24
+
 	// MaxDomainLabelLen bounds one domain label.
 	MaxDomainLabelLen = 63
+
 	// DomainContextPrefix is how many bytes before a match are inspected.
 	DomainContextPrefix = 24
+
 	// MaxDecimalDigits fits a uint64 decimal representation.
 	MaxDecimalDigits = 20
 
@@ -116,26 +133,33 @@ const (
 	phoneMinDigits = 10
 	phoneMaxDigits = 15
 	ruPhoneDigits  = 11
+
 	// ruPhoneLocalPrefix and ruPhoneIntlPrefix are accepted RU prefixes.
 	ruPhoneLocalPrefix = "8"
 	ruPhoneIntlPrefix  = "+7"
 
 	// passportRFDigits is the number of digits in a Russian internal passport.
 	passportRFDigits = 10
+
 	// passportIntlDigits is the number of digits in a Russian foreign passport.
 	passportIntlDigits = 9
+
 	// accountDigits is the number of digits in a Russian bank account.
 	accountDigits = 20
+
 	// kppLen is the length of a Russian KPP.
 	kppLen = 9
+
 	// swiftMinLen and swiftMaxLen bound a SWIFT/BIC code.
 	swiftMinLen = 8
 	swiftMaxLen = 11
+
 	// geoLatMin/Max and geoLonMin/Max bound coordinates.
 	geoLatMin = -90.0
 	geoLatMax = 90.0
 	geoLonMin = -180.0
 	geoLonMax = 180.0
+
 	// geoMaxFractionDigits bounds decimal fractional digits.
 	geoMaxFractionDigits = 8
 )
@@ -173,54 +197,79 @@ Entity kind names used by the embedded library and templates.
 const (
 	// KindPhone is a phone number.
 	KindPhone = "PHONE"
+
 	// KindEmail is an email address.
 	KindEmail = "EMAIL"
+
 	// KindURL is a URL with credentials or secret query/fragment values.
 	KindURL = "URL"
+
 	// KindDomain is a domain name.
 	KindDomain = "DOMAIN"
+
 	// KindPath is a file path.
 	KindPath = "PATH"
+
 	// KindFIO is a full person name.
 	KindFIO = "FIO"
+
 	// KindAddress is a postal address.
 	KindAddress = "ADDRESS"
+
 	// KindGeo is a geographic coordinate pair.
 	KindGeo = "GEO"
+
 	// KindPassport is a Russian passport (internal or foreign).
 	KindPassport = "PASSPORT"
+
 	// KindBirthCert is a Russian birth certificate.
 	KindBirthCert = "BIRTH_CERT"
+
 	// KindMarriageCert is a Russian marriage certificate.
 	KindMarriageCert = "MARRIAGE_CERT"
+
 	// KindSNILS is a Russian SNILS number.
 	KindSNILS = "SNILS"
+
 	// KindINN is a Russian INN.
 	KindINN = "INN"
+
 	// KindCard is a payment card number.
 	KindCard = "CARD"
+
 	// KindBANK is a bank detail (IBAN, BIK, account, KPP, OGRN, SWIFT).
 	KindBANK = "BANK"
+
 	// KindSecret is an API key, token, JWT or credential assignment.
 	KindSecret = "SECRET"
+
 	// KindPassword is a password value.
 	KindPassword = "PASSWORD"
+
 	// KindLogin is a login or username value.
 	KindLogin = "LOGIN"
+
 	// KindUser is an @-mention username.
 	KindUser = "USER"
+
 	// KindPrivateKey is a PEM private key.
 	KindPrivateKey = "PRIVATE_KEY"
+
 	// KindUUID is a UUID.
 	KindUUID = "UUID"
+
 	// KindIP is an IPv4 or IPv6 address.
 	KindIP = "IP"
+
 	// KindMAC is a MAC address.
 	KindMAC = "MAC"
+
 	// KindPostal is a postal code (ZIP, postal index, postcode).
 	KindPostal = "POSTAL"
+
 	// KindMarked is an explicitly marked value without a detected kind.
 	KindMarked = "MARKED"
+
 	// KindCustom is a user-tagged value.
 	KindCustom = "CUSTOM"
 )
@@ -236,15 +285,17 @@ const (
 	// DefaultCaptureName is the capture group name preferred when a template
 	// does not set capture or captures.
 	DefaultCaptureName = "secret"
+
 	// DefaultPriority is the default template priority.
 	DefaultPriority = 0
+
 	// EmbeddedVersion is the version of the embedded library format.
 	EmbeddedVersion = 1
 )
 ```
 
 <a name="EmbeddedYAML"></a>
-## func [EmbeddedYAML](<library.go#L199-L205>)
+## func [EmbeddedYAML](<library.go#L272-L278>)
 
 EmbeddedYAML returns the embedded library source (YAML with comments) so
 users can dump it, edit it (add templates, disable or delete troublesome
@@ -252,6 +303,18 @@ ones) and load it back as an external library.
 
 ```go
 func EmbeddedYAML() string
+```
+
+<a name="MigrateLegacyYAMLFile"></a>
+## func [MigrateLegacyYAMLFile](<library.go#L391-L443>)
+
+MigrateLegacyYAMLFile rewrites legacy snake_case keys of a YAML redaction
+library (before_any/after_any/reject_before/reject_after/ignore_case/
+validate_full) to their canonical kebab-case names while preserving
+comments and formatting. It returns whether the file changed.
+
+```go
+func MigrateLegacyYAMLFile(path string) (bool, error)
 ```
 
 <a name="ValidatorNames"></a>
@@ -264,7 +327,7 @@ func ValidatorNames() []string
 ```
 
 <a name="WriteEmbeddedYAML"></a>
-## func [WriteEmbeddedYAML](<library.go#L211-L260>)
+## func [WriteEmbeddedYAML](<library.go#L284-L333>)
 
 WriteEmbeddedYAML writes the embedded library YAML (with comments) to path
 atomically with 0600 permissions, creating parent directories 0700. It
@@ -385,21 +448,31 @@ type ContextSpec struct {
 	Window int `json:"window,omitempty" yaml:"window,omitempty"`
 
 	// BeforeAny requires at least one substring in the window before the match.
-	BeforeAny []string `json:"before_any,omitempty" yaml:"before_any,omitempty"`
+	BeforeAny []string `json:"before-any,omitempty" yaml:"before-any,omitempty"`
 
 	// AfterAny requires at least one substring in the window after the match.
-	AfterAny []string `json:"after_any,omitempty" yaml:"after_any,omitempty"`
+	AfterAny []string `json:"after-any,omitempty" yaml:"after-any,omitempty"`
 
 	// RejectBefore rejects a match when a substring occurs before it.
-	RejectBefore []string `json:"reject_before,omitempty" yaml:"reject_before,omitempty"`
+	RejectBefore []string `json:"reject-before,omitempty" yaml:"reject-before,omitempty"`
 
 	// RejectAfter rejects a match when a substring occurs after it.
-	RejectAfter []string `json:"reject_after,omitempty" yaml:"reject_after,omitempty"`
+	RejectAfter []string `json:"reject-after,omitempty" yaml:"reject-after,omitempty"`
 }
 ```
 
+<a name="ContextSpec.UnmarshalJSON"></a>
+### func (*ContextSpec) [UnmarshalJSON](<library.go#L183-L205>)
+
+UnmarshalJSON decodes a context specification with both canonical
+kebab-case keys and legacy snake_case aliases.
+
+```go
+func (c *ContextSpec) UnmarshalJSON(data []byte) error
+```
+
 <a name="Library"></a>
-## type [Library](<library.go#L159-L171>)
+## type [Library](<library.go#L232-L244>)
 
 Library is a serializable collection of templates and dictionaries.
 
@@ -420,7 +493,7 @@ type Library struct {
 ```
 
 <a name="Embedded"></a>
-### func [Embedded](<library.go#L174-L189>)
+### func [Embedded](<library.go#L247-L262>)
 
 Embedded returns the built-in zero-config template library.
 
@@ -429,7 +502,7 @@ func Embedded() Library
 ```
 
 <a name="Load"></a>
-### func [Load](<library.go#L267-L312>)
+### func [Load](<library.go#L340-L385>)
 
 Load parses a template library from JSON, YAML or TXT data. Format is
 "yaml"/"yml" (the primary configuration format, also used by the embedded
@@ -442,7 +515,7 @@ func Load(data []byte, format string) (Library, error)
 ```
 
 <a name="LoadFile"></a>
-### func [LoadFile](<library.go#L316-L347>)
+### func [LoadFile](<library.go#L447-L478>)
 
 LoadFile reads and parses a library file. Only regular non-symlink files
 within MaxLibraryBytes are accepted.
@@ -452,7 +525,7 @@ func LoadFile(path string) (Library, error)
 ```
 
 <a name="Merge"></a>
-### func [Merge](<library.go#L457-L486>)
+### func [Merge](<library.go#L588-L617>)
 
 Merge combines two libraries: templates from extra replace templates with
 the same ID in base and are appended otherwise; dictionaries are merged by
@@ -553,14 +626,24 @@ type Template struct {
 	Dictionary string `json:"dictionary,omitempty"`
 
 	// IgnoreCase enables case-insensitive dictionary word matching.
-	IgnoreCase bool `json:"ignore_case,omitempty"`
+	IgnoreCase bool `json:"ignore-case,omitempty"`
 
 	// Words is an inline word list for a word-list template.
 	Words []string `json:"words,omitempty"`
 
 	// ValidateFull runs validators against the full match instead of the
 	// capture span.
-	ValidateFull bool `json:"validate_full,omitempty"`
+	ValidateFull bool `json:"validate-full,omitempty"`
 }
+```
+
+<a name="Template.UnmarshalJSON"></a>
+### func (*Template) [UnmarshalJSON](<library.go#L209-L229>)
+
+UnmarshalJSON decodes a template with both canonical kebab-case keys and
+legacy snake_case aliases.
+
+```go
+func (t *Template) UnmarshalJSON(data []byte) error
 ```
 

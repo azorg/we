@@ -49,7 +49,7 @@ the second format). The manifest is validated by `we ext lint`.
 |---|---|---|
 | `name` | yes | Lowercase identifier matching `[a-z0-9][a-z0-9._-]*` |
 | `version` | yes | SemVer 2.0.0 (`1.0.0`) |
-| `api_version` | yes | Must be `"1"` |
+| `api-version` | yes | Must be `"1"` |
 | `runtime` | yes | `prompt`, `skill`, `lua`, `go`, `python` or `mcp` |
 | `description` | yes | String or `{ru: ..., en: ...}` mapping |
 | `entry` | yes | Entry file relative to the extension directory |
@@ -60,12 +60,13 @@ the second format). The manifest is validated by `we ext lint`.
 
 Unknown or invalid values are reported by `we ext lint`; `--json` prints
 machine-readable diagnostics. Wildcard `*` values in `fs`, `net`, `exec` and
-`secrets` permissions are rejected.
+`secrets` permissions are rejected. The legacy `api_version` key is accepted
+as a read alias and rewritten to `api-version` by `we config migrate`.
 
 ```yaml
 name: mytool
 version: 0.1.0
-api_version: "1"
+api-version: "1"
 runtime: lua
 description:
   en: Example tool
@@ -230,7 +231,7 @@ servers. An invalid extension server is skipped with a warning.
 ```yaml
 name: echo-mcp
 version: 0.1.0
-api_version: "1"
+api-version: "1"
 runtime: mcp
 description: Echo MCP server
 entry: servers.yaml
@@ -909,7 +910,7 @@ Full Lua extension manifest with permissions:
 ```yaml
 name: mytool
 version: 0.1.0
-api_version: "1"
+api-version: "1"
 runtime: lua
 description:
   en: Example Lua tool

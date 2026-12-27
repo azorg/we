@@ -14,35 +14,47 @@ const (
 
 	// DefaultTimeout bounds each Lua call.
 	DefaultTimeout = 5 * time.Second
+
 	// DefaultMaxScriptBytes limits Lua/process entry script size.
 	DefaultMaxScriptBytes = 1 << 20
+
 	// DefaultMaxResultBytes limits values returned by extensions.
 	DefaultMaxResultBytes = 1 << 20
+
 	// DefaultMaxLogMessageBytes, DefaultMaxLogFields and the field bounds limit
 	// records sent through we.logger.
 	DefaultMaxLogMessageBytes    = 4096
 	DefaultMaxLogFields          = 32
 	DefaultMaxLogFieldKeyBytes   = 64
 	DefaultMaxLogFieldValueBytes = 1024
+
 	// DefaultSessionStateKeyBytes and DefaultSessionStateValueBytes bound
 	// branch-aware session state entries.
 	DefaultSessionStateKeyBytes   = 128
 	DefaultSessionStateValueBytes = 64 << 10
+
 	// DefaultMaxLogs caps retained extension log lines.
 	DefaultMaxLogs = 200
+
 	// DefaultProcessTimeout bounds each process-runtime RPC call.
 	DefaultProcessTimeout = 15 * time.Second
+
 	// DefaultCloseTimeout bounds graceful runtime shutdown.
 	DefaultCloseTimeout = 2 * time.Second
+
 	// DefaultMaxPackEntryBytes caps one unpacked pack entry.
 	DefaultMaxPackEntryBytes = 64 << 20
+
 	// DefaultMaxPackMetaBytes caps pack metadata entries.
 	DefaultMaxPackMetaBytes = 1 << 20
+
 	// DefaultScannerInitialBytes and DefaultScannerMaxBytes bound line scanning.
 	DefaultScannerInitialBytes = 64 * 1024
 	DefaultScannerMaxBytes     = 1024 * 1024
+
 	// DefaultAgentDirName is the fallback agent directory name.
 	DefaultAgentDirName = ".we"
+
 	// DefaultStateFileName is the default extension state filename.
 	DefaultStateFileName = "extensions.yaml"
 )
@@ -121,6 +133,11 @@ func ManifestPath(dir string) string
 func ManifestProvides(m Manifest, key string) []any
     ManifestProvides returns normalized entries for one provides key
     (tools/commands/hooks/providers/renderers) from a manifest.
+
+func MigrateManifestFile(path string) (bool, error)
+    MigrateManifestFile rewrites the legacy api_version manifest key to the
+    canonical api-version while preserving YAML comments and unrelated lines.
+    It returns whether the file changed.
 
 func New(baseDir, name, runtime string) (string, error)
     New scaffolds a new extension directory with manifest, entry and README.
@@ -535,7 +552,7 @@ type Manifest struct {
 	Version string `yaml:"version" json:"version"`
 
 	// APIVersion must be "1".
-	APIVersion string `yaml:"api_version" json:"api_version"`
+	APIVersion string `yaml:"api-version" json:"api-version"`
 
 	// Runtime is prompt, lua, go, python, mcp, or skill.
 	Runtime string `yaml:"runtime" json:"runtime"`

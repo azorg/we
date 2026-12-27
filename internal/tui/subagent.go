@@ -17,10 +17,12 @@ const (
 	// maxSubagentTranscriptLines bounds the in-memory transcript buffer kept
 	// for each subagent (SPEC-T §2.1.9, ADR-0026 §3.7).
 	maxSubagentTranscriptLines = 2000
+
 	// maxSubagentStreamBytes bounds the live streaming tail kept before it is
 	// flushed into the bounded transcript, so a subagent cannot grow memory
 	// without limit before turn_end.
 	maxSubagentStreamBytes = 256 * 1024
+
 	// maxClosedSubagentHistory bounds the in-session closed-tab history kept
 	// for the current turn (option C', D-160); the oldest closed entries are
 	// dropped first.

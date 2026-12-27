@@ -110,8 +110,8 @@ func TestConfigImplicitBranchTreeAndEscCancelNoWrite(t *testing.T) {
 		t.Fatalf("implicit branch escape: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	text := out.String()
-	if !strings.Contains(text, "Configuration  [config]") || !strings.Contains(text, "(1/69) Show configuration") ||
-		!strings.Contains(text, "Provider auto-resume") || !strings.Contains(text, "(69/69) Limits") {
+	if !strings.Contains(text, "Configuration  [config]") || !strings.Contains(text, "(1/66) Show configuration") ||
+		!strings.Contains(text, "Provider auto-resume") || !strings.Contains(text, "(66/66) Limits") {
 		t.Fatalf("implicit config branch tree missing expected children: %q", text)
 	}
 	if !strings.Contains(text, "config cancelled") {

@@ -115,7 +115,7 @@
   (config/ext/mcp/AGENTS.md) загружаются только после trust
   (`--approve`, `/trust`, настройка); нет тихой загрузки. Проектные
   настройки безопасности могут только ужесточать (deny/ask), но не
-  расширять allow/режим/full-access; `defaultProjectTrust` по умолчанию
+  расширять allow/режим/full-access; `default-project-trust` по умолчанию
   `ask`.
 - `REQ-SEC-022 (MUST)` Инструменты: опасные операции (запись/удаление/
   shell/сеть) требуют разрешения по режиму/правилам; пути ограничены
@@ -172,7 +172,7 @@
   проходит ту же проверку границы workspace (в strict-режиме `~/…` вне
   workspace — отказ-escape, а не запись в `<workspace>/~/`); синтаксис
   `~user` MUST отклоняться (fail-closed). Раскрытие отключается опцией
-  `tools.expandHome=false` (default true; тогда `~` — литеральный
+  `tools.expand-home=false` (default true; тогда `~` — литеральный
   сегмент пути относительно workspace). Проверка:
   `Test_GuardTildeHomeExpansion`, `Test_ToolsExpandHomeConfig`.
 - `REQ-SEC-031 (MUST)` **Запрет повышения привилегий.** По умолчанию

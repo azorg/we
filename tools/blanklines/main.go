@@ -2,8 +2,8 @@
 
 // Command blanklines checks the blank-line rule for Go documentation
 // comments: a blank line separates a documented top-level declaration,
-// struct field or interface method from the preceding declaration, while
-// grouped declarations keep their elements adjacent to their comments.
+// struct field, interface method or member of a top-level const, var or
+// type group from the preceding declaration.
 package main
 
 import (
@@ -106,6 +106,18 @@ func checkFile(fset *token.FileSet, path string, src []byte) ([]string, error) {
 		case *ast.GenDecl:
 			doc = d.Doc
 			end = fset.Position(d.End()).Line
+			for i, spec := range d.Specs {
+				if i == 0 || d.Tok == token.IMPORT {
+					continue
+				}
+				prev := fset.Position(d.Specs[i-1].End()).Line
+				switch s := spec.(type) {
+				case *ast.ValueSpec:
+					checkDoc(d.Tok.String()+" element", prev, s.Doc)
+				case *ast.TypeSpec:
+					checkDoc("type element", prev, s.Doc)
+				}
+			}
 		}
 		checkDoc("top-level declaration", prevEnd, doc)
 		prevEnd = end

@@ -14,7 +14,7 @@
 
 CLI/TUI используют общее ядро действий. Сообщения/ошибки/логи/справка —
 English; пользовательские руководства — RU+EN; `IDEA`/SPEC/`doc/ai` —
-русский (`D-11`). Версии контрактов явные (`api_version`, `version`).
+русский (`D-11`). Версии контрактов явные (`api-version`, `version`).
 
 ## 2. CLI
 
@@ -305,7 +305,7 @@ glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до 
   `~/.we/redaction.yaml` (0600, по каноническому workspace); проектный
   `.we/config.yaml` может только ужесточать (`ask`/`mask`), не `send`.
 - Шаблоны redaction: файл `<agentDir>/redaction-templates.yaml` (каталог
-  `WE_AGENT_DIR`/`paths.agentDir`/`~/.we`) — редактируемая копия встроенной
+  `WE_AGENT_DIR`/`paths.agent-dir`/`~/.we`) — редактируемая копия встроенной
   библиотеки; при наличии заменяет embedded как базовая, при отсутствии
   используется embedded (`go:embed`); `we redaction templates --write`
   (TUI `/redaction templates write`) создаёт копию умолчаний (атомарно, 0600;
@@ -353,18 +353,18 @@ glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до 
 
 ### 2.4d. Индекс рабочего пространства и MCP-мост (`we idx`, D-127/D-128)
 
-- **Хранилище.** Кэш индекса — JSON `schema_version` (1) вне
+- **Хранилище.** Кэш индекса — JSON `schema-version` (1) вне
   репозитория: `${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json`
   (`WEIDX_CACHE` переопределяет каталог), файл 0600, каталог 0700,
   атомарная запись через временный файл, чтение с `O_NOFOLLOW`.
   Содержимое: `root`, `module`, `commit` (git HEAD), `built`, `files`
-  (путь/размер/`mtime_ns`/kind/строки/пакет/импорты), `decls`
+  (путь/размер/`mtime-ns`/kind/строки/пакет/импорты), `decls`
   (имя/вид `func|method|type|const|var`/получатель/файл/строка/конец/doc),
   `sections` (путь/заголовок/уровень/начало/конец), `docs`
   (путь/строки/заголовок), `pkgs` (импорт-путь/файлы/тесты/строки/импорты).
   Формат открытый: другие агенты MAY читать кэш самостоятельно.
 - **Свежесть.** Перед запросом сверяются снимок файлов (размер+`mtime`)
-  и git `HEAD`; отсутствие/устаревание/другой `schema_version`
+  и git `HEAD`; отсутствие/устаревание/другой `schema-version`
   пересобирает индекс инкрементально автоматически (ручной `make index`
   нужен только для статических карт `doc/ai/index/`).
 - **Карты `doc/ai/index/`.** Статические карты MUST соответствовать
@@ -380,7 +380,7 @@ glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до 
   использования/аргументов. `build` печатает сводку (`files/decls/docs/
   packages`, путь кэша), `--maps` пересобирает
   `doc/ai/index/{PACKAGES,DOCS,README}.txt`. `check` проверяет без
-  пересборки; `stats` печатает состояние/`schema_version`/размеры.
+  пересборки; `stats` печатает состояние/`schema-version`/размеры.
   Вывод попаданий: объявления/секции/документы — компактный
   `path:start-end`, упоминания (`refs`) — `path:line` с текстом строки;
   `map` — строка пакета (`files=`, `tests=`, `lines=`); `docs` — документ.
@@ -461,9 +461,9 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 
 ### 4.1. pi-совместимые ключи ресурсов (D-134)
 
-- `extensions.dir` (string) и `paths.extensionDir` (string) переопределяют
+- `extensions.dir` (string) и `paths.extension-dir` (string) переопределяют
   каталог обнаружения пользовательских расширений (приоритет:
-  `extensions.dir` > `paths.extensionDir` > `<agentDir>/ext`); применяются в
+  `extensions.dir` > `paths.extension-dir` > `<agentDir>/ext`); применяются в
   обнаружении расширений, `we ext`, MCP-расширениях, TUI-ресурсах и `we doctor`.
 - `extensions.paths` ([]string) — дополнительные локальные файлы/каталоги
   расширений с семантикой явных `-e/--extension` путей (объединяются с CLI,
@@ -477,13 +477,13 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
   `enabled` включает только перечисленные расширения; иначе действует
   сохранённое состояние (по умолчанию включено). Учитывается в загрузчике
   расширений, MCP, TUI-ресурсах и `we ext list`.
-- `extensions.defaultPermissions` ([]string) — имена способностей, выдаваемых
+- `extensions.default-permissions` ([]string) — имена способностей, выдаваемых
   расширениям дополнительно к манифесту: `fs`, `net`, `exec`, `secrets`,
   `model`, `agent`, `session`, `storage`, `events`, `ui`, `config`. Записи
   манифеста приоритетнее (значение манифеста не расширяется); неизвестные имена
   дают предупреждение и игнорируются; способности вне явного списка не
   выдаются (deny-by-default сохраняется).
-- `paths.agentDir` (string) — эффективный каталог агента для ресурсов,
+- `paths.agent-dir` (string) — эффективный каталог агента для ресурсов,
   состояния (extensions/MCP/auth/trust/permissions), сессий и `we doctor`,
   когда не заданы `--agent-dir`/`WE_AGENT_DIR` (они приоритетнее).
   Расположение загружаемого файла конфигурации при этом не меняется.
@@ -511,7 +511,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 
 ### 5.1. Манифест (`manifest.yaml|json`)
 
-Поля: `name`, `version` (SemVer), `api_version` (`"1"`), `runtime`
+Поля: `name`, `version` (SemVer), `api-version` (`"1"`), `runtime`
 (`prompt|lua|go|python|mcp|skill`), `description` (`{ru,en}`), `entry`,
 `permissions` (fs/net/exec/secrets/model/tools/limits/log/net-ask/session-state/db/listen/providers/auth), `provides`
 (tools/commands/hooks/providers/renderers), `flags`, `dependencies`,
@@ -581,7 +581,7 @@ Ctrl/Alt с латинской буквой. Штатные назначения
 
 Ограничения: никаких прямых `os/exec`/`net`/`fs` вне API; вызовы
 асинхронные; ошибки структурированные (`{code,message,details?}`); таймаут
-и отмена через `ctx.signal`/`ctx.cancel()`; версия API — `api_version`.
+и отмена через `ctx.signal`/`ctx.cancel()`; версия API — `api-version`.
 
 Уточнения реализованного контракта: `config.*` принимает канонические
 ключи команды `config` (`<key>`), `config.schema()`
@@ -863,7 +863,7 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 (review-hash = SHA-256 от него), опциональной detached Ed25519-подписью
 `MANIFEST.sig` и доверенными ключами в `~/.we/trusted-keys/` (`D-48`);
 установка печатает review-hash/подпись/permissions, требует `--yes` без
-доверенного ключа и не исполняет код; `api_version` проверяется; секреты
+доверенного ключа и не исполняет код; `api-version` проверяется; секреты
 запрещены в пакете; каталог/индекс/репозиторий — локальный индекс в 0.0.1
 (`D-48`), хостинг позже; экспорт = тот же формат.
 
@@ -1153,8 +1153,8 @@ Go MUST сериализовать операции с Lua-значениями,
 
 ### 5.10. Версионирование API
 
-`api_version: "1"` — совместимые расширения; несовместимые изменения —
-`api_version: "2"` и/или поле `min_we_version`; ядро отклоняет
+`api-version: "1"` — совместимые расширения; несовместимые изменения —
+`api-version: "2"` и/или поле `min_we_version`; ядро отклоняет
 неподдерживаемые версии с понятной диагностикой.
 
 ### 5.11. Системный промпт (`REQ-PRM-001`, ADR-0055)

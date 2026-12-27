@@ -43,7 +43,7 @@ Unified `we` term glossary (derived from the project glossary). The "understood 
 | сжатие контекста (compaction) | Сжатие контекста сессии в сводку с архивом полной истории. | compaction | — |
 | ветвление / дерево / форк (branching/tree/fork) | Дерево сообщений и сессий; форк сессии от выбранного префикса. | — | — |
 | расширение (extension) | Модуль prompt/MCP/skill/Go/Lua/Python с манифестом. | — | — |
-| манифест (manifest) | Описание расширения: `api_version`, среда выполнения, права, точка входа. | — | — |
+| манифест (manifest) | Описание расширения: `api-version`, среда выполнения, права, точка входа. | — | — |
 | capability-API | Единый API возможностей для расширений и инструментов. | — | — |
 | разрешение (permission/capability) | Право на действие или ресурс (`fs`, `net`, `exec`, `secrets`, `model`, `tools`, `limits`). | permission | — |
 | среда выполнения (runtime) | Механизм исполнения расширения: prompt/MCP/skill/Lua/Go/Python. | рантайм (техн.) | — |

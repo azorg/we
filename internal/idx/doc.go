@@ -5,7 +5,7 @@
 // The package parses Go declarations through go/parser and go/ast,
 // collects document headings and sections for Markdown/text/man files,
 // and stores a compact JSON cache outside the repository with mode 0600
-// and schema_version. Cache freshness is verified from file size, mtime
+// and schema-version. Cache freshness is verified from file size, mtime
 // and the git HEAD commit before queries; stale caches are refreshed
 // incrementally without a manual build step.
 //

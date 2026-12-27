@@ -28,8 +28,8 @@
 | JSONL-события (`json`/`rpc`) | поле `version`/`type`; новые поля аддитивно (`omitempty` осознанно) |
 | Файл конфигурации YAML/JSON | `version`/миграции (yconf), сохранение комментариев/неизвестных ключей |
 | Сессии JSONL | `version`/типы записей (`SPEC-B` §3), миграции/чтение старых |
-| Манифест/пакет расширения | `api_version: "1"`; несовместимое — новая версия |
-| Протокол Go/Python-рантайма | JSON-RPC 2.0 (`initialize/register/invoke/event/shutdown`), `api_version` |
+| Манифест/пакет расширения | `api-version: "1"`; несовместимое — новая версия |
+| Протокол Go/Python-рантайма | JSON-RPC 2.0 (`initialize/register/invoke/event/shutdown`), `api-version` |
 | MCP | спецификация MCP, файл конфигурации mcp.yaml (JSON mcp.json — второй вариант; global/project) |
 | Внешние модули | `pkg/EXTERNAL.md` — единственный реестр; версии в `go.mod` |
 

@@ -261,8 +261,10 @@ const (
 	// DefaultModelLast selects the last user-selected model, falling back to
 	// the default model when it is absent or unavailable.
 	DefaultModelLast = "last"
+
 	// DefaultModelDefault selects the explicit default model or the built-in one.
 	DefaultModelDefault = "default"
+
 	// DefaultModelAuto selects the first available configured model in
 	// deterministic provider/model order.
 	DefaultModelAuto = "auto"
@@ -397,9 +399,9 @@ func ParseModelRef(ref string) (provider, model, thinking string, err error) {
 func (c *Config) Normalize() {
 	c.HTTPProxy = strings.TrimSpace(c.HTTPProxy)
 	c.NormalizeExtended()
-	// "models" is an input-only pi alias of "enabledModels" (D-130 §5.1):
+	// "models" is an input-only pi alias of "enabled-models" (D-130 §5.1):
 	// merge it into the effective list and drop it so reads see one list and
-	// writes normalize to the canonical "enabledModels" key.
+	// writes normalize to the canonical "enabled-models" key.
 	if len(c.Models) > 0 {
 		seen := make(map[string]bool, len(c.EnabledModels)+len(c.Models))
 		merged := make([]string, 0, len(c.EnabledModels)+len(c.Models))

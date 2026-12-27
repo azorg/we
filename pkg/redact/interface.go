@@ -16,8 +16,10 @@ type Policy string
 const (
 	// PolicyAsk requires an explicit user decision when candidates are found.
 	PolicyAsk Policy = "ask"
+
 	// PolicyMask masks all detected candidates without prompting.
 	PolicyMask Policy = "mask"
+
 	// PolicySend sends detected candidates without masking or prompting.
 	PolicySend Policy = "send"
 )

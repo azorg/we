@@ -35,18 +35,25 @@ Immutable calibration limits and benchmark constants.
 const (
 	// NeedleCode is the deterministic hidden code used by the benchmark.
 	NeedleCode = "NEEDLE-WE-7F3A9C"
+
 	// MaxRuns caps repeated benchmark calls.
 	MaxRuns = 100
+
 	// MaxContextTokens caps the approximate prompt token budget.
 	MaxContextTokens = 1_000_000
+
 	// MinContextTokens is the minimum accepted context token budget.
 	MinContextTokens = 64
+
 	// MinMaxTokens is the minimum model max-tokens for the benchmark.
 	MinMaxTokens = 32
+
 	// MinRuns is the minimum accepted number of calibration runs.
 	MinRuns = 1
+
 	// needleMinLines and needleDefaultLines bound prompt construction lines.
 	needleMinLines = 2
+
 	// needleWordsPerLine is the number of words per generated prompt line.
 	needleWordsPerLine = 12
 )
@@ -62,10 +69,13 @@ Default calibration benchmark parameters.
 const (
 	// DefaultContextTokens is the default approximate prompt token budget.
 	DefaultContextTokens = 4096
+
 	// DefaultRuns is the default number of benchmark runs.
 	DefaultRuns = 3
+
 	// DefaultMaxTokens leaves room for reasoning models to emit the answer.
 	DefaultMaxTokens = 512
+
 	// DefaultTimeout bounds each provider request during calibration.
 	DefaultTimeout = time.Duration(config.DefaultLLMTimeoutSeconds) * time.Second
 )
@@ -157,16 +167,16 @@ type Result struct {
 	Provider        string      `json:"provider"`
 	Model           string      `json:"model"`
 	Benchmark       string      `json:"benchmark"`
-	ContextTokens   int         `json:"context_tokens"`
+	ContextTokens   int         `json:"context-tokens"`
 	Runs            int         `json:"runs"`
-	PowerWatts      float64     `json:"power_watts"`
-	EnergyPriceKWh  float64     `json:"energy_price_kwh,omitempty"`
+	PowerWatts      float64     `json:"power-watts"`
+	EnergyPriceKWh  float64     `json:"energy-price-kwh,omitempty"`
 	Currency        string      `json:"currency"`
-	EnergyJPerToken float64     `json:"energy_j_per_token"`
-	KWhPer1M        float64     `json:"kwh_per_1m_tokens"`
-	EstCostPer1M    float64     `json:"estimated_cost_per_1m,omitempty"`
-	CostKnown       bool        `json:"cost_known"`
-	RunResults      []RunResult `json:"run_results"`
+	EnergyJPerToken float64     `json:"energy-j-per-token"`
+	KWhPer1M        float64     `json:"kwh-per-1m-tokens"`
+	EstCostPer1M    float64     `json:"estimated-cost-per-1m,omitempty"`
+	CostKnown       bool        `json:"cost-known"`
+	RunResults      []RunResult `json:"run-results"`
 }
 ```
 
@@ -188,14 +198,14 @@ RunResult holds one benchmark call result.
 ```go
 type RunResult struct {
 	Run          int     `json:"run"`
-	DurationMs   int64   `json:"duration_ms"`
-	InputTokens  int     `json:"input_tokens"`
-	OutputTokens int     `json:"output_tokens"`
-	TotalTokens  int     `json:"total_tokens"`
-	EnergyJ      float64 `json:"energy_j"`
-	JPerToken    float64 `json:"j_per_token"`
+	DurationMs   int64   `json:"duration-ms"`
+	InputTokens  int     `json:"input-tokens"`
+	OutputTokens int     `json:"output-tokens"`
+	TotalTokens  int     `json:"total-tokens"`
+	EnergyJ      float64 `json:"energy-j"`
+	JPerToken    float64 `json:"j-per-token"`
 	KWh          float64 `json:"kwh"`
-	NeedleFound  bool    `json:"needle_found"`
+	NeedleFound  bool    `json:"needle-found"`
 }
 ```
 

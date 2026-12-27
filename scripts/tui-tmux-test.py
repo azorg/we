@@ -1041,6 +1041,60 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-108", ui108)
 
+    def ui109():
+        workdir = os.path.join(work, "migrate-config")
+        agentdir = os.path.join(work, "migrate-config-agent")
+        os.makedirs(workdir, exist_ok=True)
+        os.makedirs(os.path.join(agentdir, "themes"), exist_ok=True)
+        os.makedirs(os.path.join(agentdir, "ext", "demo"), exist_ok=True)
+        cfg_path = os.path.join(agentdir, "config.yaml")
+        with open(cfg_path, "w") as f:
+            f.write("# migration comment\n"
+                    "theme: dark\n"
+                    "defaultProvider: local\n"
+                    "branchSummary:\n"
+                    "  reserveTokens: 8000\n"
+                    "  skipPrompt: true\n"
+                    "tools:\n"
+                    "  defaultTools: [read]\n")
+        theme_path = os.path.join(agentdir, "themes", "custom.yaml")
+        with open(theme_path, "w") as f:
+            f.write("# custom theme\nheader: \"38;5;39;1\"\nuserMessageText: \"38;5;39;1\"\n")
+        lib_path = os.path.join(agentdir, "redaction-templates.yaml")
+        with open(lib_path, "w") as f:
+            f.write("# user library\nversion: 1\nname: user\ntemplates:\n  - id: email\n    kind: EMAIL\n    pattern: \"[a-z]+@[a-z]+\"\n    validate_full: true\n")
+        manifest_path = os.path.join(agentdir, "ext", "demo", "manifest.yaml")
+        with open(manifest_path, "w") as f:
+            f.write("# demo manifest\nname: demo\nversion: 0.1.0\napi_version: \"1\"\nruntime: prompt\ndescription: demo\nentry: prompt.md\n")
+        name = "we109"
+        command = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agentdir)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} config migrate; sleep 5"
+        )
+        tmux.new_session(name, command, workdir, 80, 24)
+        try:
+            tmux.wait_text(name, "config updated:", 8)
+            cfg_text = open(cfg_path).read()
+            for old in ("defaultProvider", "reserveTokens", "skipPrompt", "defaultTools"):
+                check(old not in cfg_text, f"UI-109 config.yaml still has legacy key {old!r}:\n{cfg_text}")
+            for canonical in ("# migration comment", "default-provider: local", "branch-summary:", "reserve-tokens: 8000", "skip-prompt: true", "default-tools: [read]"):
+                check(canonical in cfg_text, f"UI-109 config.yaml missing {canonical!r}:\n{cfg_text}")
+            theme_text = open(theme_path).read()
+            check("userMessageText" not in theme_text and "user-message-text:" in theme_text and "# custom theme" in theme_text,
+                  f"UI-109 theme not migrated: {theme_text!r}")
+            lib_text = open(lib_path).read()
+            check("validate_full" not in lib_text and "validate-full: true" in lib_text and "# user library" in lib_text,
+                  f"UI-109 redaction library not migrated: {lib_text!r}")
+            manifest_text = open(manifest_path).read()
+            check("api_version" not in manifest_text and 'api-version: "1"' in manifest_text and "# demo manifest" in manifest_text,
+                  f"UI-109 manifest not migrated: {manifest_text!r}")
+            save_artifact("UI-109", name)
+        finally:
+            tmux.kill_session(name)
+        return "config migrate rewrites legacy camelCase/snake_case keys in config, theme, redaction library and extension manifest while preserving comments and values"
+
+    record("UI-109", ui109)
+
     # UI-006 interactivity
     def ui006():
         start_we()
@@ -1247,7 +1301,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             resume_agent = os.path.join(work, "agent_" + name)
             os.makedirs(resume_agent, exist_ok=True)
             with open(os.path.join(resume_agent, "config.yaml"), "w") as f:
-                f.write("permission-mode: chat\nretry: {maxRetries: 0}\n"
+                f.write("permission-mode: chat\nretry: {max-retries: 0}\n"
                         "provider-auto-resume: {delay: 30s}\n")
             with open(os.path.join(resume_agent, "models.yaml"), "w") as f:
                 f.write(f"default-model: mock/m1\nproviders:\n  mock:\n    api: anthropic-messages\n"
@@ -1323,7 +1377,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             with open(os.path.join(sessions_dir, files[0])) as f:
                 saved = f.read()
             check("start task" in saved and '"tool_result"' in saved, "saved session missing partial tool history")
-            check('"customType":"run-outcome"' in saved and '"reason":"completed"' in saved, "saved session missing run outcome")
+            check('"custom-type":"run-outcome"' in saved and '"reason":"completed"' in saved, "saved session missing run outcome")
             reqs = mock.request_bodies()
             check(len(reqs) == 3, f"tool-loop + checkpoint continuation requests={len(reqs)}, want 3")
             check('"tools"' in reqs[2], "continued window request must expose tools")
@@ -2702,7 +2756,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Enter")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls),
+                lambda ls: any("[config] Configuration (config) (1/66)" in l for l in ls),
                 3,
                 "bare /config opens the implicit config branch tree",
             )
@@ -2718,7 +2772,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Tab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (1/66)" in l for l in ls)
                 and any(l.strip().startswith("→ 1) config:show") for l in ls),
                 2,
                 "config branch TAB selects first child",
@@ -2726,7 +2780,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Tab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (2/69)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (2/66)" in l for l in ls)
                 and any(l.strip().startswith("→ 2) config:validate") for l in ls),
                 2,
                 "config branch TAB selects second child",
@@ -2734,7 +2788,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="BTab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (1/66)" in l for l in ls)
                 and any(l.strip().startswith("→ 1) config:show") for l in ls),
                 2,
                 "config branch Shift+Tab selects first child",
@@ -2742,15 +2796,15 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="BTab")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (69/69)" in l for l in ls)
-                and any(l.strip().startswith("→ 69) config:limits") for l in ls),
+                lambda ls: any("[config] Configuration (config) (66/66)" in l for l in ls)
+                and any(l.strip().startswith("→ 66) config:limits") for l in ls),
                 2,
                 "config branch Shift+Tab wraps to limits",
             )
             tmux.send("we", key="Tab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (1/66)" in l for l in ls)
                 and any(l.strip().startswith("→ 1) config:show") for l in ls),
                 2,
                 "config branch TAB wraps to first child",
@@ -2760,7 +2814,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.send("we", key="Tab")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (4/69)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (4/66)" in l for l in ls)
                 and any(l.strip().startswith("→ 4) config:theme") for l in ls),
                 2,
                 "config branch TAB to theme",
@@ -2853,7 +2907,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(not os.path.exists(cfg_path), "/redaction preview wrote config.yaml")
             check(all(visible_len(l) <= 80 for l in lines), "UI-043 row wider than 80")
             save_artifact("UI-043", "we")
-            return "bare /config opens config.yaml branch (1/69); TAB/Shift+Tab cycles children and wraps; Enter theme/TAB values; Esc cancels no-write; /config config hint fails closed; /redaction status|preview mask without write"
+            return "bare /config opens config.yaml branch (1/66); TAB/Shift+Tab cycles children and wraps; Enter theme/TAB values; Esc cancels no-write; /config config hint fails closed; /redaction status|preview mask without write"
         finally:
             if tmux.has_session("we"):
                 tmux.kill_session("we")
@@ -3644,7 +3698,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         os.makedirs(agent, exist_ok=True)
         os.makedirs(sessions_dir, exist_ok=True)
         with open(os.path.join(agent, "config.yaml"), "w") as f:
-            f.write("permission-mode: full-access\ntheme: dark\nquiet-startup: true\nfullscreenCopyOnSelect: false\n")
+            f.write("permission-mode: full-access\ntheme: dark\nquiet-startup: true\nfullscreen-copy-on-select: false\n")
         with open(os.path.join(agent, "models.yaml"), "w") as f:
             f.write(
                 f"default-model: mock/m1\nproviders:\n  mock:\n"
@@ -5560,7 +5614,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, text="/config --path .we/config.yaml ")
             lines = tmux.wait_until(
                 session,
-                lambda ls: any("(1/146)" in l for l in ls) and any(l.strip().startswith("→ show") for l in ls),
+                lambda ls: any("(1/132)" in l for l in ls) and any(l.strip().startswith("→ show") for l in ls),
                 5,
                 "/config --path completes the addressed file leaves",
             )
@@ -5673,7 +5727,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     # UI-079 rich render fallback (TD-027): LaTeX and Mermaid fences fall back
     # to labelled source text, an @image stays a filename label, and no
     # terminal graphics protocol output (Kitty/iTerm2) is emitted even when
-    # terminal.showImages is on; OSC 133 prompt markers stay in color mode
+    # terminal.show-images is on; OSC 133 prompt markers stay in color mode
     def ui079():
         mock = MockRichMarkdownLLM()
         session = "werich79"
@@ -5757,7 +5811,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             os.makedirs(d, exist_ok=True)
         with open(os.path.join(ext80, "manifest.yaml"), "w") as f:
             f.write(
-                "name: uiprobe\nversion: 0.1.0\napi_version: \"1\"\nruntime: lua\n"
+                "name: uiprobe\nversion: 0.1.0\napi-version: \"1\"\nruntime: lua\n"
                 "description:\n  en: uiprobe extension\n  ru: расширение uiprobe\n"
                 "entry: main.lua\npermissions: {session-timers: true, editor-read: true, editor-write: true, editor-submit: true}\nprovides: {}\n"
             )
@@ -5886,7 +5940,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             os.makedirs(d, exist_ok=True)
         with open(os.path.join(ext81, "manifest.yaml"), "w") as f:
             f.write(
-                "name: uiprobe\nversion: 0.1.0\napi_version: \"1\"\nruntime: lua\n"
+                "name: uiprobe\nversion: 0.1.0\napi-version: \"1\"\nruntime: lua\n"
                 "description:\n  en: uiprobe extension\n  ru: расширение uiprobe\n"
                 "entry: main.lua\npermissions: {}\nprovides: {}\n"
             )
@@ -6425,7 +6479,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         ext_dir = os.path.join(root, "ext", "review")
         os.makedirs(ext_dir)
         with open(os.path.join(ext_dir, "manifest.yaml"), "w") as f:
-            f.write('name: review\nversion: 0.1.0\napi_version: "1"\nruntime: lua\n'
+            f.write('name: review\nversion: 0.1.0\napi-version: "1"\nruntime: lua\n'
                     'entry: main.lua\ndescription: Review\nprovides:\n  hooks: [tool_call_before]\n')
         with open(os.path.join(ext_dir, "main.lua"), "w") as f:
             f.write('function tool_call_before(call) return {action="ask"} end\n')
@@ -7168,7 +7222,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         shutil.copyfile(os.path.join(agent, "models.yaml"), os.path.join(root, "models.yaml"))
         with open(os.path.join(root, "ext", "demo", "manifest.yaml"), "w") as f:
             f.write(
-                "name: demo\nversion: 1.0.0\napi_version: \"1\"\nruntime: lua\n"
+                "name: demo\nversion: 1.0.0\napi-version: \"1\"\nruntime: lua\n"
                 "entry: main.lua\ndescription: Parity test\npermissions: {}\n"
             )
         with open(os.path.join(root, "ext", "demo", "main.lua"), "w") as f:

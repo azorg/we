@@ -1,6 +1,6 @@
 name: git-commit
 version: 0.1.0
-api_version: "1"
+api-version: "1"
 runtime: lua
 description:
   en: Commit workspace changes with the /git-commit command and optionally commit automatically when the agent settles

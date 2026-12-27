@@ -128,43 +128,56 @@ Default values used when Options omits a field.
 const (
 	// DefaultMarkerPrefix opens an inline masking marker.
 	DefaultMarkerPrefix = "#" + "hide["
+
 	// DefaultMarkerClose closes an inline masking marker.
 	DefaultMarkerClose = "]"
+
 	// DefaultMarkerEscape escapes a literal marker sequence.
 	DefaultMarkerEscape = `\`
+
 	// DefaultAsIsPrefix opens an inline exemption marker that disables
 	// redaction for the enclosed literal text.
 	DefaultAsIsPrefix = "#" + "as-is["
+
 	// DefaultEnabled keeps masking enabled when Options is zero.
 	DefaultEnabled = true
+
 	// DefaultStyle is the default substitution style (format-preserving).
 	DefaultStyle = "surrogate"
+
 	// PlaceholderStyle is the opaque-token fallback style.
 	PlaceholderStyle = "placeholder"
+
 	// SurrogateStyle is the format-preserving style.
 	SurrogateStyle = "surrogate"
+
 	// SurrogateGuardOff disables the surrogate-shaped value guard.
 	SurrogateGuardOff = "off"
+
 	// SurrogateGuardWarn warns on surrogate-shaped values missing from the
 	// vault and still executes the tool.
 	SurrogateGuardWarn = "warn"
+
 	// SurrogateGuardReject rejects tool calls with surrogate-shaped values
 	// missing from the vault.
 	SurrogateGuardReject = "reject"
+
 	// SurrogateGuardAuto rejects surrogate-shaped values whose estimated
 	// invention probability reaches SurrogateInventionThreshold and warns on
 	// the remaining unresolved surrogate-shaped values.
 	SurrogateGuardAuto = "auto"
+
 	// SurrogateInventionThreshold is the estimated invention probability in
 	// percent at or above which the auto guard rejects the tool call.
 	SurrogateInventionThreshold = 80
+
 	// DefaultSurrogateGuard is the default guard mode.
 	DefaultSurrogateGuard = SurrogateGuardAuto
 )
 ```
 
 <a name="FormatSurrogateFindings"></a>
-## func [FormatSurrogateFindings](<surrogate_guard.go#L130-L150>)
+## func [FormatSurrogateFindings](<surrogate_guard.go#L131-L151>)
 
 FormatSurrogateFindings renders surrogate findings for a tool result
 warning or error: bounded count and per-value length, so a long invented
@@ -194,7 +207,7 @@ func PreviewValue(value string) string
 ```
 
 <a name="Candidate"></a>
-## type [Candidate](<interface.go#L119-L132>)
+## type [Candidate](<interface.go#L121-L134>)
 
 Candidate describes one unmasked automatic redaction candidate span.
 
@@ -357,7 +370,7 @@ func (e *Engine) ImportVault(entries []VaultEntry) error
 ```
 
 <a name="Engine.InventedSurrogates"></a>
-### func (*Engine) [InventedSurrogates](<surrogate_guard.go#L116-L125>)
+### func (*Engine) [InventedSurrogates](<surrogate_guard.go#L117-L126>)
 
 InventedSurrogates returns unresolved surrogate-shaped values in text whose
 estimated invention probability reaches SurrogateInventionThreshold percent.
@@ -386,7 +399,7 @@ func (e *Engine) LoadLibraryFile(path string) error
 ```
 
 <a name="Engine.MarkIssuedSubstitutions"></a>
-### func (*Engine) [MarkIssuedSubstitutions](<surrogate_similarity.go#L70-L80>)
+### func (*Engine) [MarkIssuedSubstitutions](<surrogate_similarity.go#L72-L82>)
 
 MarkIssuedSubstitutions records only known substitution tokens present in
 text. It is used for replayed assistant messages, whose own invented
@@ -398,7 +411,7 @@ func (e *Engine) MarkIssuedSubstitutions(text string)
 ```
 
 <a name="Engine.MarkIssuedSurrogates"></a>
-### func (*Engine) [MarkIssuedSurrogates](<surrogate_similarity.go#L45-L64>)
+### func (*Engine) [MarkIssuedSurrogates](<surrogate_similarity.go#L47-L66>)
 
 MarkIssuedSurrogates records surrogate-shaped values and known substitutions
 in text as presented to the model (system prompt, user input, tool results,
@@ -622,7 +635,7 @@ func (e *Engine) SurrogateGuard() string
 ```
 
 <a name="Engine.SurrogateInventionProbability"></a>
-### func (*Engine) [SurrogateInventionProbability](<surrogate_similarity.go#L145-L155>)
+### func (*Engine) [SurrogateInventionProbability](<surrogate_similarity.go#L147-L157>)
 
 SurrogateInventionProbability returns an estimated probability in percent
 (0..100) that value was invented by the model rather than being a known
@@ -634,7 +647,7 @@ func (e *Engine) SurrogateInventionProbability(value string) int
 ```
 
 <a name="Engine.SurrogateSimilarity"></a>
-### func (*Engine) [SurrogateSimilarity](<surrogate_similarity.go#L101-L115>)
+### func (*Engine) [SurrogateSimilarity](<surrogate_similarity.go#L103-L117>)
 
 SurrogateSimilarity returns the best similarity in percent (0..100) between
 value and surrogate-shaped values previously issued to the model. It is the
@@ -675,7 +688,7 @@ func (e *Engine) Unresolved(text string) []string
 ```
 
 <a name="Engine.UnresolvedSurrogateFindings"></a>
-### func (*Engine) [UnresolvedSurrogateFindings](<surrogate_guard.go#L70-L98>)
+### func (*Engine) [UnresolvedSurrogateFindings](<surrogate_guard.go#L71-L99>)
 
 UnresolvedSurrogateFindings returns high-confidence surrogate-shaped values
 in text that are not present in the vault, together with their estimated
@@ -689,7 +702,7 @@ func (e *Engine) UnresolvedSurrogateFindings(text string) []SurrogateFinding
 ```
 
 <a name="Engine.UnresolvedSurrogates"></a>
-### func (*Engine) [UnresolvedSurrogates](<surrogate_guard.go#L102-L112>)
+### func (*Engine) [UnresolvedSurrogates](<surrogate_guard.go#L103-L113>)
 
 UnresolvedSurrogates returns the values of UnresolvedSurrogateFindings in
 document order.
@@ -709,7 +722,7 @@ func (e *Engine) Vault() []VaultEntry
 ```
 
 <a name="Entity"></a>
-## type [Entity](<interface.go#L113-L116>)
+## type [Entity](<interface.go#L115-L118>)
 
 Entity describes one masked occurrence.
 
@@ -721,7 +734,7 @@ type Entity struct {
 ```
 
 <a name="Markers"></a>
-## type [Markers](<interface.go#L39-L59>)
+## type [Markers](<interface.go#L41-L61>)
 
 Markers configures explicit inline masking markers.
 
@@ -759,7 +772,7 @@ func DefaultMarkers() Markers
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L62-L110>)
+## type [Options](<interface.go#L64-L112>)
 
 Options configures the sensitive-data masking engine.
 
@@ -834,15 +847,17 @@ Supported redaction policies.
 const (
 	// PolicyAsk requires an explicit user decision when candidates are found.
 	PolicyAsk Policy = "ask"
+
 	// PolicyMask masks all detected candidates without prompting.
 	PolicyMask Policy = "mask"
+
 	// PolicySend sends detected candidates without masking or prompting.
 	PolicySend Policy = "send"
 )
 ```
 
 <a name="NormalizePolicy"></a>
-### func [NormalizePolicy](<interface.go#L27-L36>)
+### func [NormalizePolicy](<interface.go#L29-L38>)
 
 NormalizePolicy maps configuration values to a supported redaction policy.
 Empty or unknown values fall back to PolicyAsk (the safe default).
@@ -886,7 +901,7 @@ func (d *StreamDecoder) Write(chunk string) string
 ```
 
 <a name="SurrogateFinding"></a>
-## type [SurrogateFinding](<surrogate_similarity.go#L32-L39>)
+## type [SurrogateFinding](<surrogate_similarity.go#L34-L41>)
 
 SurrogateFinding is one unresolved surrogate-shaped value with its
 estimated invention probability in percent (0..100).

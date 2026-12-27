@@ -4,7 +4,7 @@ Package idx implements the built-in workspace index of We Extend.
 
 The package parses Go declarations through go/parser and go/ast, collects
 document headings and sections for Markdown/text/man files, and stores a
-compact JSON cache outside the repository with mode 0600 and schema_version.
+compact JSON cache outside the repository with mode 0600 and schema-version.
 Cache freshness is verified from file size, mtime and the git HEAD commit before
 queries; stale caches are refreshed incrementally without a manual build step.
 
@@ -18,17 +18,23 @@ CONSTANTS
 
 const (
 	// SchemaVersion is the cache JSON format version.
-	SchemaVersion = 1
+	SchemaVersion = 2
+
 	// DefaultLimit is the default maximum number of result hits.
 	DefaultLimit = 200
+
 	// MaxLimit caps an explicit result limit.
 	MaxLimit = 500
+
 	// MaxSourceBytes caps one indexed source file.
 	MaxSourceBytes = 4 << 20
+
 	// MaxDocBytes caps one indexed document file.
 	MaxDocBytes = 4 << 20
+
 	// MaxCacheBytes caps the JSON cache size.
 	MaxCacheBytes = 64 << 20
+
 	// MaxOutputBytes caps formatted query output.
 	MaxOutputBytes = 64 << 10
 )
@@ -103,7 +109,7 @@ type Doc struct {
 type FileMeta struct {
 	Path    string   `json:"path"`
 	Size    int64    `json:"size"`
-	ModTime int64    `json:"mtime_ns"`
+	ModTime int64    `json:"mtime-ns"`
 	Kind    string   `json:"kind,omitempty"` // go|doc|binary|skipped
 	Lines   int      `json:"lines,omitempty"`
 	Pkg     string   `json:"pkg,omitempty"`
@@ -149,7 +155,7 @@ func Sym(idx *Index, name string, limit int) []Hit
     Sym returns declarations of a symbol (exact name, else substring).
 
 type Index struct {
-	SchemaVersion int        `json:"schema_version"`
+	SchemaVersion int        `json:"schema-version"`
 	Module        string     `json:"module,omitempty"`
 	Commit        string     `json:"commit"`
 	Built         time.Time  `json:"built"`
@@ -226,10 +232,10 @@ type Status struct {
 	Module        string    `json:"module,omitempty"`
 	Cache         string    `json:"cache"`
 	State         string    `json:"state"` // fresh|stale|missing|error
-	SchemaVersion int       `json:"schema_version,omitempty"`
+	SchemaVersion int       `json:"schema-version,omitempty"`
 	Commit        string    `json:"commit,omitempty"`
 	Built         time.Time `json:"built,omitempty"`
-	CacheBytes    int64     `json:"cache_bytes,omitempty"`
+	CacheBytes    int64     `json:"cache-bytes,omitempty"`
 	Files         int       `json:"files"`
 	Decls         int       `json:"decls"`
 	Sections      int       `json:"sections"`

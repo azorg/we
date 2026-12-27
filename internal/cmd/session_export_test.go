@@ -149,7 +149,7 @@ func TestSessionExportHTMLIncludesOutcome(t *testing.T) {
 		Reason    string `json:"reason"`
 		Error     string `json:"error,omitempty"`
 		Steps     int    `json:"steps"`
-		ToolCalls int    `json:"tool_calls,omitempty"`
+		ToolCalls int    `json:"tool-calls,omitempty"`
 		Retries   int    `json:"retries,omitempty"`
 	}
 	sess := &session.Session{

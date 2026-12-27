@@ -460,6 +460,7 @@ func NormalizeSetupValue(key, raw string, st SetupState) (string, error) {
 
 // ApplySetupKey validates and applies one canonical configuration key.
 func ApplySetupKey(c *Config, key, raw string, themes []string) error {
+	key = CanonicalConfigKey(key)
 	switch key {
 	case "provider-auto-resume.disable", "provider-auto-resume.delay", "provider-auto-resume.max-delay":
 		return applyResumeOption(c, strings.TrimPrefix(key, providerResumeKey+"."), raw)
@@ -777,6 +778,7 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error {
 
 // SetupConfigValue returns a canonical string representation of a config key.
 func SetupConfigValue(cfg Config, key string) string {
+	key = CanonicalConfigKey(key)
 	switch key {
 	case "ui.lang":
 		return cfg.UI.Lang
@@ -913,6 +915,7 @@ func UnsetSetupKey(c *Config, key string) error {
 	if c == nil {
 		return errors.New("config: nil config")
 	}
+	key = CanonicalConfigKey(key)
 	def := Default()
 	switch key {
 	case "ui.lang":

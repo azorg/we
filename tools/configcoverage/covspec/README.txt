@@ -15,12 +15,16 @@ CONSTANTS
 const (
 	// ProviderName is the fixture provider name (models.yaml).
 	ProviderName = "p1"
+
 	// ModelID is the fixture model id under ProviderName (models.yaml).
 	ModelID = "m1"
+
 	// MCPServerStdio is the fixture stdio MCP server name (mcp.yaml).
 	MCPServerStdio = "srv1"
+
 	// MCPServerHTTP is the fixture HTTP MCP server name (mcp.yaml).
 	MCPServerHTTP = "srv2"
+
 	// AuthProvider is the fixture auth.yaml entry provider.
 	AuthProvider = "p1"
 )
@@ -28,9 +32,9 @@ const (
     one model, one stdio MCP server, one HTTP MCP server and one credential
     provider. The gate tests seed exactly these names.
 
-const LeafCount = 277
+const LeafCount = 263
     LeafCount is the number of option leaves of the live matrix:
-    276 leaves of config.BuildMenuTree() (config 141, models 33, keys 66,
+    262 leaves of config.BuildMenuTree() (config 127, models 33, keys 66,
     mcp 13, permissions 17, trust 3, auth 3) plus the redaction.yaml leaf
     projects.<workspace>.policy.
 
