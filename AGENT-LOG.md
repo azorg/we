@@ -6,6 +6,18 @@
 
 D-264, [RS-0036: исследование 0036](doc/ai/research/0036.tab-completion.md), база `df7326c2`. До исправления `TestConfigCommandLineThemeTabBranch` получал `catppuccin`, `TestAtCompletionHiddenBranch` терял 21-й вариант. После: `go test ./internal/tui ./internal/cmd ./internal/cliui`, `make tui-tmux-check` (UI-004/036/044). Субагенты помогли с CLI, line-редактором, SPEC, руководствами и tmux.
 
+## 2026-12-27 (AI-ассистент) — PLAN-0121: оболочки S3
+
+База `ea77a2a6`. Подготовлен проект [ADR-0085](doc/ai/adr/0085-windows-shell-contract.md). `make windows-check` под Wine проверил команду `cmd.exe` через Job Object, окружение, CRLF, stdout/stderr и код завершения. Две пробы PowerShell кросс-компилируются; исполнение отложено. Продуктовые контракты не менялись.
+
+## 2026-12-27 (AI-ассистент) — PLAN-0121: файловые проверки S2
+
+База `39e8711a`. `make windows-check` проверил границу рабочего каталога через встроенный `write`. Добавлены нативные тесты NTFS и проверка их наличия в манифесте; запуски ACL и junction отложены до S6. Инструкция — [QA-0105](doc/ai/qa/0105.windows-linux-acceptance.md).
+
+## 2026-12-27 (AI-ассистент) — PLAN-0121: обязательная изоляция
+
+На базе `df7326c2` `python3 scripts/wine-cli-acceptance.py` проверил отказ запуска `run` и `tui` при обязательной, но отсутствующей системной изоляции, код 1 и отсутствие запросов к провайдеру. Контрольные CLI/JSON/RPC без временной политики прошли. Изменены только тесты и документы.
+
 ## 2026-12-27 (AI-ассистент) — S3: отмена дерева процессов
 
 [BUG-0150](doc/ai/bugs/0150.windows-job-cancel.md) воспроизведён на базе `eb783f0f`: живой потомок, код ожидания 258. Для `windows/cmd/we` добавлен Job Object. После ревью проверены владелец потока и завершение при закрытии Job. `WE_WINE_SMOKE=1 go test -count=2 ./windows/cmd/we -run TestWindowsWineSmoke` прошёл. Остаток: нативная приёмка, PowerShell и отдельные контракты расширений.

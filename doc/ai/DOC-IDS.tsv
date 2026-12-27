@@ -11,6 +11,7 @@ AUDIT	doc	audit/	находка/отчёт аудита	NNNN	canon
 BL	doc	backlog/	карточка бэклога	NNNN	planned
 BUG	doc	bugs/	дефект	NNNN	canon
 CHG	doc	changes/	пакет изменения SPEC	NNNN	canon
+LESSON	doc	lessons/	урок (отмеченный факт → мера)	NNNN	canon
 DEPT	doc	debt/	технический долг	NNNN	canon
 PLAN	doc	plans/	план	NNNN	canon
 QA	doc	qa/	протокол/отчёт QA	NNNN	canon

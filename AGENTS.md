@@ -126,7 +126,8 @@ index` нужен только для статических карт); гене
 номером (`PLAN-NNNN`, `BUG-NNNN`, `RS-NNNN`, `DEPT-NNNN`, `BL-NNNN`,
 `QA-NNNN`, `AUDIT-NNNN`, `ADR-NNNN`; реестр `doc/ai/DOC-IDS.tsv`; гейт
 `make doc-ids-check`); бэклог — живой реестр `doc/ai/backlog/` с
-гейтом `make backlog-check`; `NNNN` не переиспользуется; один файл — одна проблема;
+гейтом `make backlog-check`; уроки — карточки `doc/ai/lessons/`
+(`LESSON-NNNN`) с гейтом `make lessons-check`; `NNNN` не переиспользуется; один файл — одна проблема;
 документы `doc/ai/qa/` (`*.md`) нумеруются хронологически
 `NNNN.<тема>.md` (при одновременном появлении — по алфавиту; реестры
 `TUI-CHECKS.tsv`/`E2E-MATRIX.tsv` сохраняют фиксированные имена);

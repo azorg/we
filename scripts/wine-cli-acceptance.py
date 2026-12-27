@@ -65,6 +65,18 @@ def exercise(tmp, server):
         return proc.stdout
 
     try:
+        # A process job controls lifetime, not isolation. Never treat it as a sandbox.
+        policy = tmp / "managed.yaml"
+        policy.write_text("version: 1\nrequire-sandbox: true\n", encoding="utf-8")
+        restricted = dict(env, WE_MANAGED_POLICY="Z:" + str(policy))
+        for command, args in [("run", ["print probe"]), ("tui", [])]:
+            result = subprocess.run(["wine", EXE, command, *args], cwd=work, env=restricted,
+                                    input="", capture_output=True, encoding="utf-8", timeout=90)
+            reason = f"we {command}: managed policy requires an OS sandbox, but none is available"
+            if result.returncode != 1 or reason not in result.stderr or server.calls:
+                raise SystemExit(f"{command}: missing sandbox did not block startup as expected: "
+                                 f"exit {result.returncode}, requests {server.calls}, stderr {result.stderr}")
+        print("wine-policy: required sandbox blocked run and tui before provider access")
         text = run("-p", "print probe")
         if text.strip() != REPLIES["print probe"] or server.calls != ["print probe"]:
             raise SystemExit(f"Unexpected print output: {text!r}, requests: {server.calls}")
