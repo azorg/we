@@ -104,6 +104,7 @@
 
 | ADR-0083 | [0083-agents-md-init.md](0083-agents-md-init.md) | Создание проектных инструкций `AGENTS.md`: CLI `we init` и TUI `/init` с подтверждением; защита `REQ-SEC-030` не ослабляется | ПРИНЯТО (реализовано, PLAN-0119 ВЫПОЛНЕНО, QA-0104) | `D-261`, PLAN-0119 |
 | ADR-0084 | [0084-windows-native.md](0084-windows-native.md) | Нативная Windows: кросс-сборка на Linux, отложенная приёмка | ПРИНЯТО | `D-263`, PLAN-0121 |
+| ADR-0085 | [0085-windows-shell-contract.md](0085-windows-shell-contract.md) | Контракт PowerShell без подмены Bash | ПРОЕКТ | На рассмотрении, PLAN-0121 |
 
 | ADR-0078 | [0078-transcript-scrollbar-auto-hide.md](0078-transcript-scrollbar-auto-hide.md) | Автоскрытие полосы прокрутки транскрипта | ОТЛОЖЕНО (не реализуется пока) | `D-251`, `D-255` |
 | ADR-0079 | [0079-provider-auto-resume.md](0079-provider-auto-resume.md) | Встроенное автовозобновление после временного сбоя провайдера | ПРИНЯТО (реализовано, PLAN-0116 ВЫПОЛНЕНО, QA-0099) | `D-252`, PLAN-0116 |

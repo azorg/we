@@ -29,7 +29,7 @@ WE_WINE_SMOKE=1 go test -v -count=1 -run '^TestWindowsWineSmoke$' ./windows/cmd/
 grep -q '^--- PASS[:] TestWindowsWineSmoke ' "$out/wine.log"
 python3 scripts/wine-cli-acceptance.py
 python3 scripts/wine-tui-smoke.py --clipboard
-for name in TestWindowsNativeACL TestWindowsNativeJunction; do
+for name in TestWindowsNativeACL TestWindowsNativeJunction TestWindowsNativePowerShell51 TestWindowsNativePowerShell7; do
     grep -Fx "github.com/azorg/we/windows/cmd/we.$name" dist/windows-tests/windows-cmd-we.tests
     echo "Compiled only (S6): $name"
 done
