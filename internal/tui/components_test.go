@@ -15,6 +15,7 @@ import (
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/redact"
+	"github.com/azorg/we/version"
 )
 
 func TestToolEntriesCollapseExpandAndFlush(t *testing.T) {
@@ -256,6 +257,58 @@ func TestFullscreenExitOutputLeadingBlankLineBeforeBanner(t *testing.T) {
 	}
 	if got := formatFullscreenExitOutputMode(lines, "abc", "resume-hint"); got != "resume: we tui --resume abc\r\n" {
 		t.Errorf("resume-hint output changed: %q", got)
+	}
+}
+
+func TestFullscreenExitOutputKeepsCompleteBannerWithoutModels(t *testing.T) {
+	sections := []string{"[Context] none", "[Extensions] none", "[Skill] none"}
+	lines := buildStartupWelcome(false, sections)
+	lines = append(lines, "",
+		"warning: LLM is not configured.",
+		"  TUI: /models — connect a provider and model (cancel to skip)",
+		"  CLI: we models add --provider <name> --model <id> --api-key-stdin",
+		"  CLI: we auth set --provider <name> --api-key-stdin",
+		"Type /models to start, or /help for all commands.",
+		"", "Press Ctrl+C again or Ctrl+D to exit.", "")
+	if len(lines) <= maxResourceLines {
+		t.Fatalf("fixture has %d lines, want > %d", len(lines), maxResourceLines)
+	}
+	out := formatFullscreenExitOutput(lines, "memory")
+	banner := version.Banner(false)
+	if !strings.HasPrefix(out, "\r\n"+banner[0]+"\r\n") {
+		t.Errorf("exit output does not start with the complete banner: %q", out)
+	}
+	for _, l := range banner {
+		if strings.TrimSpace(l) != "" && !strings.Contains(out, l) {
+			t.Errorf("exit output lost banner line %q: %q", l, out)
+		}
+	}
+	for _, want := range []string{" " + welcomeVersionLine(), "warning: LLM is not configured.", "resume: we tui --resume memory"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("exit output lacks %q: %q", want, out)
+		}
+	}
+	for _, unwanted := range []string{startupBrief(i18n.EN), "[Context]", "[Extensions]", "[Skill]"} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("exit output contains %q: %q", unwanted, out)
+		}
+	}
+}
+
+func TestLimitExitTranscriptLinesKeepsBannerAndLatestTail(t *testing.T) {
+	lines := []string{" ██╗", " We Extend the commons", " " + welcomeVersionLine()}
+	for i := 0; i < 40; i++ {
+		lines = append(lines, "line-"+strconv.Itoa(i))
+	}
+	got := limitExitTranscriptLines(lines)
+	if len(got) > maxResourceLines {
+		t.Errorf("limited exit transcript has %d lines, want <= %d", len(got), maxResourceLines)
+	}
+	if len(got) < 3 || got[0] != " ██╗" || got[1] != " We Extend the commons" || got[2] != " "+welcomeVersionLine() {
+		t.Errorf("limited exit transcript lost banner/version: %q", got)
+	}
+	if got[len(got)-1] != "line-39" {
+		t.Errorf("limited exit transcript tail = %q, want line-39", got[len(got)-1])
 	}
 }
 

@@ -42,6 +42,10 @@ function register()
         description = "extension UI probe (notify/status/widgets)",
       },
       {
+        name = "uiprobe-idle",
+        description = "update a widget after the command returns",
+      },
+      {
         name = "uiprobe-overlay",
         description = "show an extension overlay",
       },
@@ -62,6 +66,15 @@ function invoke(name, args)
     we.ui.setWidget("below", "probe widget below")
     we.ui.setFooter("probe footer")
     return "probe: command done"
+  end
+  if name == "command:uiprobe-idle" then
+    assert(we.session.timer.after(500, function()
+      we.ui.setWidget("above", "idle widget ready")
+      assert(we.session.timer.after(1200, function()
+        we.ui.clearWidget("above")
+      end))
+    end))
+    return "idle timer armed"
   end
   if name == "command:uiprobe-overlay" then
     we.ui.custom({id = "probe", anchor = "center", width = 40, height = 3, text = "probe overlay line"})
@@ -983,6 +996,41 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         return "fullscreen /init AGENTS.md and regular /init CLAUDE.md: cancel, confirm, template, [Context], no overwrite"
 
     record("UI-107", ui107)
+
+    def ui108():
+        workdir = os.path.join(work, "exit-banner")
+        agentdir = os.path.join(work, "exit-banner-agent")
+        os.makedirs(workdir, exist_ok=True)
+        os.makedirs(agentdir, exist_ok=True)
+        name = "we108"
+        command = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agentdir)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui; sleep 5"
+        )
+        tmux.new_session(name, command, workdir, 80, 24)
+        try:
+            tmux.wait_text(name, "warning: LLM is not configured.", 8)
+            tmux.send(name, key="C-c")
+            tmux.wait_text(name, "Press Ctrl+C again or Ctrl+D to exit.", 3)
+            tmux.send(name, key="C-c")
+            lines = tmux.wait_until(
+                name,
+                lambda ls: any("resume: we tui --resume" in l for l in ls),
+                4,
+                "fullscreen exit output",
+            )
+            text = "\n".join(lines)
+            check("██╗    ██╗ ███████╗" in text, f"exit banner is clipped at the top:\n{text}")
+            check("╚══╝╚══╝  ╚══════╝" in text, f"exit banner is clipped at the bottom:\n{text}")
+            check("We Extend the commons" in text and "warning: LLM is not configured." in text,
+                  f"exit banner/version or setup warning missing:\n{text}")
+            check("Type /help for commands" not in text, f"startup help leaked into exit output:\n{text}")
+            save_artifact("UI-108", name)
+        finally:
+            tmux.kill_session(name)
+        return "fullscreen exit without models keeps the complete banner/version and setup warning, resume hint present"
+
+    record("UI-108", ui108)
 
     # UI-006 interactivity
     def ui006():
@@ -5702,7 +5750,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             f.write(
                 "name: uiprobe\nversion: 0.1.0\napi_version: \"1\"\nruntime: lua\n"
                 "description:\n  en: uiprobe extension\n  ru: расширение uiprobe\n"
-                "entry: main.lua\npermissions: {}\nprovides: {}\n"
+                "entry: main.lua\npermissions: {session-timers: true}\nprovides: {}\n"
             )
         with open(os.path.join(ext80, "main.lua"), "w") as f:
             f.write(UI_PROBE_LUA)
@@ -5716,6 +5764,10 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"    api-key-env: MOCK_KEY\n"
                 f"    models:\n      m1: {{}}\n"
             )
+        subprocess.run(
+            [bin_path, "permissions", "allow", "session-timers", "--scope", "project", "--resource", ext80],
+            cwd=ws, env=dict(os.environ, HOME=home, WE_AGENT_DIR=agent80), check=True, stdout=subprocess.PIPE,
+        )
         if tmux.has_session(session):
             tmux.kill_session(session)
         try:
@@ -5724,7 +5776,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"WE_SESSION_DIR={shlex.quote(sessions80)} MOCK_KEY=test-key "
                 f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
-            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.new_session(session, cmd + " --session-id ui-widget", ws, 80, 24)
             tmux.wait_text(session, "sess:", 8)
             tmux.send(session, text="/uiprobe")
             tmux.send(session, key="Enter")
@@ -5742,6 +5794,17 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check("probe footer" in text and "probe-status" in text,
                   f"UI-080 extension footer/status missing:\n{text}")
             check(all(visible_len(l) <= 80 for l in lines), "UI-080 command layout wider than 80")
+            tmux.send(session, text="/uiprobe-idle")
+            tmux.send(session, key="Enter")
+            tmux.wait_text(session, "idle timer armed")
+            tmux.wait_text(session, "idle widget ready")
+            save_artifact("UI-080-idle-widget", session)
+            tmux.wait_until(
+                session,
+                lambda ls: not any("idle widget ready" in l for l in ls)
+                and any("probe widget below" in l for l in ls),
+                6, "idle widget cleared without input",
+            )
             tmux.send(session, text="run the probe tool")
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(

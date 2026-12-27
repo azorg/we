@@ -2073,15 +2073,11 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		if !regular {
 			// fullscreenExitOutput: leave a compact transcript tail and resume hint
 			// on the normal screen after leaving the alternate screen.
-			lines := s.transcript
-			if len(lines) > maxResourceLines {
-				lines = lines[len(lines)-maxResourceLines:]
-			}
 			sid := "memory"
 			if s.sess != nil && s.sess.Header.ID != "" {
 				sid = s.sess.Header.ID
 			}
-			writeTerminalQuiet(out, formatFullscreenExitOutputMode(lines, sid, s.cfg.FullscreenExitOutput))
+			writeTerminalQuiet(out, formatFullscreenExitOutputMode(s.transcript, sid, s.cfg.FullscreenExitOutput))
 		}
 	}()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
@@ -2216,7 +2212,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 				break drain
 			}
 		}
-		if s.atNotifyPending() {
+		if s.atNotifyPending() || s.ui.widgetPending() {
 			dirty = true
 		}
 		renderDue(false)
@@ -3314,6 +3310,38 @@ func filterExitTranscriptLines(lines []string) []string {
 	return out
 }
 
+// limitExitTranscriptLines bounds the exit transcript to maxResourceLines
+// lines while keeping the startup banner/version block intact and retaining
+// the newest conversation lines.
+func limitExitTranscriptLines(lines []string) []string {
+	if len(lines) <= maxResourceLines {
+		return lines
+	}
+	header := 0
+	for i, l := range lines {
+		if isWelcomeVersionLine(l) {
+			header = i + 1
+			break
+		}
+	}
+	if header <= 0 {
+		return lines[len(lines)-maxResourceLines:]
+	}
+	keep := maxResourceLines - header
+	if keep <= 0 {
+		return lines[:header]
+	}
+	tail := lines[len(lines)-keep:]
+	out := make([]string, 0, header+keep)
+	out = append(out, lines[:header]...)
+	if keep > 1 && strings.TrimSpace(tail[0]) != "" {
+		out = append(out, "")
+		tail = tail[1:]
+	}
+	out = append(out, tail...)
+	return out
+}
+
 // formatFullscreenExitOutput renders the transcript tail and resume hint
 // shown on the normal screen after leaving the alternate screen. Startup
 // help and resource sections are omitted; a blank line separates the
@@ -3329,7 +3357,7 @@ func formatFullscreenExitOutput(lines []string, sid string) string {
 func formatFullscreenExitOutputMode(lines []string, sid, mode string) string {
 	var b strings.Builder
 	if !strings.EqualFold(strings.TrimSpace(mode), "resume-hint") {
-		lines = filterExitTranscriptLines(lines)
+		lines = limitExitTranscriptLines(filterExitTranscriptLines(lines))
 		if len(lines) > 0 {
 			b.WriteString("\r\n")
 		}
