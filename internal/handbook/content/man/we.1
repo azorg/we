@@ -114,7 +114,7 @@ sanitized report and recent audit entries; prints a warning about content.
 .TP
 .B idx \fR<build|check|stats|search|sym|refs|file|map|docs|mcp> [options]
 Build and query the workspace index (Go declarations and Markdown/text
-documents). The JSON cache (schema_version, mode 0600) lives outside git in
+documents). The JSON cache (schema-version, mode 0600) lives outside git in
 \fI${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json\fR and refreshes
 itself from file size/mtime and git HEAD before queries. Results use compact
 \fBpath:start\-end\fR ranges; symlinks, non-text files and secret files are not

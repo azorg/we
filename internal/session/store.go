@@ -145,7 +145,7 @@ func (s *FileStore) Load(_ context.Context, id string) (*Session, error) {
 				return nil, fmt.Errorf("session: decode custom entry: %w", err)
 			}
 			if strings.TrimSpace(entry.CustomType) == "" {
-				return nil, errors.New("session: custom entry missing customType")
+				return nil, errors.New("session: custom entry missing custom-type")
 			}
 			sess.Custom = append(sess.Custom, entry)
 			continue

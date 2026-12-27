@@ -81,7 +81,7 @@ func TestFileStoreLoadRejectsMalformedJSONL(t *testing.T) {
 		{name: "wrong header type", data: `{"type":"custom"}`, want: "invalid header"},
 		{name: "broken entry JSON", data: header + "{\n", want: "decode entry"},
 		{name: "invalid custom payload", data: header + `{"type":"custom","index":"one"}`, want: "decode custom entry"},
-		{name: "blank custom type", data: header + `{"type":"custom","customType":" "}`, want: "missing customType"},
+		{name: "blank custom type", data: header + `{"type":"custom","customType":" "}`, want: "missing custom-type"},
 		{name: "invalid message role", data: header + `{"role":42,"content":"hello"}`, want: "decode message"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

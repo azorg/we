@@ -588,7 +588,7 @@ type Outcome struct {
 	Windows int `json:"windows,omitempty"`
 
 	// ToolCalls is the number of tool_use calls requested across the run.
-	ToolCalls int `json:"tool_calls,omitempty"`
+	ToolCalls int `json:"tool-calls,omitempty"`
 
 	// Retries is the number of provider retry attempts.
 	Retries int `json:"retries,omitempty"`
@@ -597,12 +597,16 @@ type Outcome struct {
 	Compactions int `json:"compactions,omitempty"`
 
 	// TokenContinuations is the number of max-tokens continuation recoveries.
-	TokenContinuations int `json:"token_continuations,omitempty"`
+	TokenContinuations int `json:"token-continuations,omitempty"`
 
 	// DurationMs is the wall-clock duration of the run.
-	DurationMs int64 `json:"duration_ms,omitempty"`
+	DurationMs int64 `json:"duration-ms,omitempty"`
 }
     Outcome is the typed result metadata of one agent run (ADR-0033).
+
+func (o *Outcome) UnmarshalJSON(data []byte) error
+    UnmarshalJSON decodes an Outcome with both canonical kebab-case keys and
+    legacy snake_case aliases stored in older sessions.
 
 type PermissionMode string
     PermissionMode controls which tools may run non-interactively.

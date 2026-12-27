@@ -380,12 +380,12 @@ func TestConfigModelsAliasRetiredHint(t *testing.T) {
 		!strings.Contains(out, "use /models") {
 		t.Fatalf("/config models = %q, want retired branch hint", out)
 	}
-	if out := s.handleCommand("/config enabledModels local/*"); strings.Contains(out, "error:") ||
-		!strings.Contains(out, "applied: config:enabledModels=local/*") {
+	if out := s.handleCommand("/config enabled-models local/*"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "applied: config:enabled-models=local/*") {
 		t.Fatalf("/config enabledModels = %q", out)
 	}
-	if out := s.handleCommand("/config enabledModels"); strings.Contains(out, "error:") ||
-		!strings.Contains(out, "config:enabledModels=local/*") {
+	if out := s.handleCommand("/config enabled-models"); strings.Contains(out, "error:") ||
+		!strings.Contains(out, "config:enabled-models=local/*") {
 		t.Fatalf("/config enabledModels read = %q", out)
 	}
 	if got := completionValues(s, "/config "); got["models"] {
@@ -402,15 +402,15 @@ func TestConfigModelsAliasRetiredHint(t *testing.T) {
 func TestConfigUnsetPickerInteractive(t *testing.T) {
 	s := setupTestSession(t)
 	ctx := context.Background()
-	if out := s.handleCommand("/config scroll-lines 4"); strings.Contains(out, "error:") {
-		t.Fatalf("/config scroll-lines 4 = %q", out)
+	if out := s.handleCommand("/config tps-window-seconds 7"); strings.Contains(out, "error:") {
+		t.Fatalf("/config tps-window-seconds 7 = %q", out)
 	}
 	out := s.handleCommand("/config unset")
 	if strings.Contains(out, "error:") {
 		t.Fatalf("bare /config unset dead-ended: %q", out)
 	}
 	if s.cfgMenu == nil || !strings.Contains(out, "[config] Configuration (config)") ||
-		!strings.Contains(out, "Enter unset") || !strings.Contains(out, "config:scroll-lines") {
+		!strings.Contains(out, "Enter unset") || !strings.Contains(out, "config:tps-window-seconds") {
 		t.Fatalf("bare /config unset view = %q", out)
 	}
 	// Operations are not offered by the picker.
@@ -421,19 +421,19 @@ func TestConfigUnsetPickerInteractive(t *testing.T) {
 		}
 	}
 	// Filter to one leaf, then Enter unsets it.
-	for _, r := range "scroll-lines" {
+	for _, r := range "tps-window" {
 		s.handleKeyName(ctx, string(r), 0, nil)
 	}
-	if got := s.configMenuView(); len(got.Items) != 1 || got.Items[0].Value != "scroll-lines" {
+	if got := s.configMenuView(); len(got.Items) != 1 || got.Items[0].Value != "tps-window-seconds" {
 		t.Fatalf("filtered unset view = %+v", got.Items)
 	}
-	if out := s.configUnsetMenuEnter(ctx); !strings.Contains(out, "unset: config:scroll-lines") {
+	if out := s.configUnsetMenuEnter(ctx); !strings.Contains(out, "unset: config:tps-window-seconds") {
 		t.Fatalf("Enter on unset leaf = %q", out)
 	}
 	if s.cfgMenu != nil {
 		t.Fatalf("unset picker did not close after Enter")
 	}
-	if cfg := readTUIStateFile(t, "config.yaml"); strings.Contains(cfg, "scroll-lines: 4") {
+	if cfg := readTUIStateFile(t, "config.yaml"); strings.Contains(cfg, "tps-window-seconds: 7") {
 		t.Errorf("unset did not reset scroll-lines: %q", cfg)
 	}
 	// Esc cancels a fresh picker without writing anything.
@@ -768,18 +768,17 @@ func TestConfigNestedLeafCompletionDottedPath(t *testing.T) {
 	groups := map[string]string{
 		"redaction":            "redaction.markers.prefix",
 		"limits":               "limits.bash-timeout-ms",
-		"sessions":             "sessions.dir",
 		"retry":                "retry.enabled",
 		"provider-auto-resume": "provider-auto-resume.delay",
 		"compaction":           "compaction.reserve-tokens",
 		"extensions":           "extensions.dir",
 		"output":               "output.level",
-		"terminal":             "terminal.showImages",
-		"timeout":              "timeout.requestMs",
-		"branchSummary":        "branchSummary.enabled",
-		"paths":                "paths.extensionDir",
-		"tools":                "tools.defaultTools",
-		"images":               "images.autoResize",
+		"terminal":             "terminal.show-images",
+		"timeout":              "timeout.request-ms",
+		"branch-summary":       "branch-summary.enabled",
+		"paths":                "paths.extension-dir",
+		"tools":                "tools.default-tools",
+		"images":               "images.auto-resize",
 		"markdown":             "markdown.mermaid",
 		"ui":                   "ui.lang",
 	}
@@ -818,8 +817,8 @@ func TestConfigNestedLeafCompletionDottedPath(t *testing.T) {
 			t.Errorf("/config completion missing nested leaf dotted path %q", rel)
 		}
 	}
-	if nested != 91 {
-		t.Errorf("nested config leaves = %d, want 91", nested)
+	if nested != 79 {
+		t.Errorf("nested config leaves = %d, want 79", nested)
 	}
 	assertNoLiteralTemplateTokens(t, "/config completion", completionList(setupTestSession(t), "/config "))
 }
@@ -860,8 +859,8 @@ func TestConfigUnsetNestedLeafCompletion(t *testing.T) {
 			nested++
 		}
 	}
-	if nested != 91 {
-		t.Errorf("/config unset nested leaves = %d, want 91", nested)
+	if nested != 79 {
+		t.Errorf("/config unset nested leaves = %d, want 79", nested)
 	}
 	items := completionList(s, "/config unset ")
 	assertNoLiteralTemplateTokens(t, "/config unset completion", items)

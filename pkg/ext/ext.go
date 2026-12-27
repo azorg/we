@@ -3,6 +3,7 @@
 package ext
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -54,15 +55,110 @@ func decodeManifest(path string, data []byte) (Manifest, error) {
 		if err := checkJSONKeys(data); err != nil {
 			return m, fmt.Errorf("ext: decode manifest: %w", err)
 		}
-		if err := json.Unmarshal(data, &m); err != nil {
+		normalized, err := normalizeManifestJSON(data)
+		if err != nil {
+			return m, fmt.Errorf("ext: decode manifest: %w", err)
+		}
+		if err := json.Unmarshal(normalized, &m); err != nil {
 			return m, fmt.Errorf("ext: decode manifest: %w", err)
 		}
 	} else {
-		if err := yaml.Unmarshal(data, &m); err != nil {
+		normalized, err := normalizeManifestYAML(data)
+		if err != nil {
+			return m, fmt.Errorf("ext: decode manifest: %w", err)
+		}
+		if err := yaml.Unmarshal(normalized, &m); err != nil {
 			return m, fmt.Errorf("ext: decode manifest: %w", err)
 		}
 	}
 	return m, nil
+}
+
+// normalizeManifestJSON renames the legacy snake_case api_version key to the
+// canonical api-version before strict manifest decoding.
+func normalizeManifestJSON(data []byte) ([]byte, error) {
+	var root map[string]json.RawMessage
+	if err := json.Unmarshal(data, &root); err != nil {
+		return data, nil
+	}
+	if old, ok := root["api_version"]; ok {
+		if _, exists := root["api-version"]; !exists {
+			root["api-version"] = old
+		}
+		delete(root, "api_version")
+		return json.Marshal(root)
+	}
+	return data, nil
+}
+
+// normalizeManifestYAML renames the legacy snake_case api_version key to the
+// canonical api-version before manifest decoding.
+func normalizeManifestYAML(data []byte) ([]byte, error) {
+	var root map[string]any
+	if err := yaml.Unmarshal(data, &root); err != nil {
+		return data, nil
+	}
+	if old, ok := root["api_version"]; ok {
+		if _, exists := root["api-version"]; !exists {
+			root["api-version"] = old
+		}
+		delete(root, "api_version")
+		out, err := yaml.Marshal(root)
+		if err != nil {
+			return data, nil
+		}
+		return out, nil
+	}
+	return data, nil
+}
+
+// MigrateManifestFile rewrites the legacy api_version manifest key to the
+// canonical api-version while preserving YAML comments and unrelated lines.
+// It returns whether the file changed.
+func MigrateManifestFile(path string) (bool, error) {
+	// #nosec G304 -- manifest path under a validated extension root
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	lower := strings.ToLower(path)
+	var out []byte
+	if strings.HasSuffix(lower, ".json") {
+		normalized, nerr := normalizeManifestJSON(data)
+		if nerr != nil {
+			return false, nerr
+		}
+		if bytes.Equal(normalized, data) {
+			return false, nil
+		}
+		out = normalized
+	} else {
+		lines := strings.Split(string(data), "\n")
+		changed := false
+		for i, line := range lines {
+			trimmed := strings.TrimLeft(line, " \t")
+			indent := line[:len(line)-len(trimmed)]
+			key, rest, ok := strings.Cut(trimmed, ":")
+			if ok && key == "api_version" {
+				lines[i] = indent + "api-version:" + rest
+				changed = true
+			}
+		}
+		if !changed {
+			return false, nil
+		}
+		out = []byte(strings.Join(lines, "\n"))
+	}
+	info, _ := os.Stat(path)
+	mode := os.FileMode(0o644)
+	if info != nil {
+		mode = info.Mode().Perm()
+	}
+	// #nosec G304 G703 -- explicit extension manifest path under a validated root
+	return true, os.WriteFile(path, out, mode)
 }
 
 // DescriptionText returns a readable description (string or {ru,en}).
@@ -96,7 +192,7 @@ func Validate(m Manifest) []Diagnostic {
 		ds = append(ds, Diagnostic{Field: "version", Message: "version must be SemVer (X.Y.Z)"})
 	}
 	if strings.TrimSpace(m.APIVersion) != "1" {
-		ds = append(ds, Diagnostic{Field: "api_version", Message: `api_version must be "1"`})
+		ds = append(ds, Diagnostic{Field: "api-version", Message: `api-version must be "1"`})
 	}
 	rt := strings.ToLower(strings.TrimSpace(m.Runtime))
 	known := false
@@ -591,7 +687,7 @@ if __name__ == "__main__":
 		_ = os.RemoveAll(dir)
 		return "", fmt.Errorf("ext: unsupported runtime %q (supported: %s)", runtime, strings.Join(Runtimes(), ", "))
 	}
-	manifest := fmt.Sprintf("name: %s\nversion: 0.1.0\napi_version: \"1\"\nruntime: %s\ndescription:\n  en: %s extension\n  ru: расширение %s\nentry: %s\npermissions: {}\nprovides: {}\n", name, runtime, name, name, entry)
+	manifest := fmt.Sprintf("name: %s\nversion: 0.1.0\napi-version: \"1\"\nruntime: %s\ndescription:\n  en: %s extension\n  ru: расширение %s\nentry: %s\npermissions: {}\nprovides: {}\n", name, runtime, name, name, entry)
 	// #nosec G306 -- extension scaffold files are user-authored source/template files (0644)
 	if err := os.WriteFile(filepath.Join(dir, ManifestFileName), []byte(manifest), extensionFilePerm); err != nil {
 		return "", err

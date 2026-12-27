@@ -57,88 +57,74 @@ tags: [конфигурация, ключи, config, models, mcp, permissions, r
 - `config compaction.reserve-tokens` — context reserve kept for response
 - `config compaction.keep-recent-tokens` — recent message budget (0=default)
 - `config compaction.branch-summary` — include branch summary when forking
-- `config compaction.reserveTokens` — pi-compatible reserve tokens alias
-- `config compaction.keepRecentTokens` — pi-compatible keep recent tokens alias
-- `config compaction.branchSummary` — pi-compatible branch-summary alias
-- `config defaultProvider` — fallback provider for bare model references
-- `config defaultThinkingLevel` — default thinking level when no model suffix or flag is set
-- `config thinkingBudgets` — custom token budgets per thinking level (level=tokens)
-- `config modelThinkingLevels` — per-model thinking levels (provider/model=level)
-- `config enabledModels` — model patterns for CLI/TUI model cycling
-- `config defaultTools` — pi-compatible default tool selection (plain names or +name/-name)
-- `config sessionDir` — session storage directory (pi alias)
+- `config branch-summary.enabled` — include branch summary when forking
+- `config branch-summary.reserve-tokens` — tokens reserved for prompt and response
+- `config branch-summary.keep-recent-tokens` — recent token budget for branch summaries
+- `config branch-summary.skip-prompt` — skip branch summary confirmation prompt
+- `config default-provider` — fallback provider for bare model references
+- `config default-thinking-level` — default thinking level when no model suffix or flag is set
+- `config thinking-budgets` — custom token budgets per thinking level (level=tokens)
+- `config model-thinking-levels` — per-model thinking levels (provider/model=level)
+- `config enabled-models` — model patterns for CLI/TUI model cycling
 - `config offline` — disable startup network operations
 - `config telemetry` — telemetry is always disabled
-- `config steeringMode` — queued steering delivery: one-at-a-time or all
-- `config followUpMode` — queued follow-up delivery: one-at-a-time or all
-- `config externalEditor` — command for Ctrl+G external editor
-- `config treeFilterMode` — default /tree filter preset
-- `config fullscreenExitOutput` — transcript or resume-hint after leaving fullscreen
-- `config fullscreenCopyOnSelect` — copy-on-select in fullscreen mode
-- `config fullscreenWheelScrollLines` — fullscreen wheel scroll step: auto or 1..100
-- `config editorPaddingX` — horizontal editor padding (0..3)
-- `config outputPad` — horizontal transcript padding (0 or 1)
-- `config autocompleteMaxVisible` — maximum visible autocomplete items (3..20)
-- `config showHardwareCursor` — show terminal cursor while positioning for IME
-- `config clearOnShrink` — clear empty rows when terminal content shrinks
-- `config showTerminalProgress` — show OSC 9;4 terminal progress indicators
-- `config shellPath` — shell executable for bash tool commands
-- `config shellCommandPrefix` — prefix prepended to every bash command
-- `config httpIdleTimeoutMs` — HTTP idle timeout in milliseconds or disabled
-- `config showImages` — show images when terminal supports them
+- `config steering-mode` — queued steering delivery: one-at-a-time or all
+- `config follow-up-mode` — queued follow-up delivery: one-at-a-time or all
+- `config external-editor` — command for Ctrl+G external editor
+- `config tree-filter-mode` — default /tree filter preset
+- `config fullscreen-exit-output` — transcript or resume-hint after leaving fullscreen
+- `config fullscreen-copy-on-select` — copy-on-select in fullscreen mode
+- `config fullscreen-wheel-scroll-lines` — fullscreen wheel scroll step: auto or 1..100
+- `config editor-padding-x` — horizontal editor padding (0..3)
+- `config output-pad` — horizontal transcript padding (0 or 1)
+- `config autocomplete-max-visible` — maximum visible autocomplete items (3..20)
+- `config show-hardware-cursor` — show terminal cursor while positioning for IME
+- `config clear-on-shrink` — clear empty rows when terminal content shrinks
+- `config show-terminal-progress` — show OSC 9;4 terminal progress indicators
+- `config shell-path` — shell executable for bash tool commands
+- `config shell-command-prefix` — prefix prepended to every bash command
+- `config http-idle-timeout-ms` — HTTP idle timeout in milliseconds or disabled
+- `config show-images` — show images when terminal supports them
 - `config packages` — package sources (comma-separated)
 - `config skills` — local skill files or directories
 - `config prompts` — local prompt template files or directories
 - `config themes` — local theme files or directories
-- `config tools.defaultTools` — pi-compatible default tool selection (plain names or +name/-name)
+- `config tools.default-tools` — pi-compatible default tool selection (plain names or +name/-name)
 - `config tools.allow` — tool names/patterns added to the default selection
 - `config tools.deny` — tool names/patterns removed from the default selection
-- `config tools.expandHome` — expand leading ~ in file tool paths to the home directory
-- `config sessions.dir` — session storage directory (alias of session-dir)
-- `config sessions.compaction.enabled` — enable automatic compaction
-- `config sessions.compaction.reserveTokens` — context reserve kept for response
-- `config sessions.compaction.keepRecentTokens` — recent message budget
-- `config sessions.branchSummary.enabled` — include branch summary when forking
-- `config sessions.branchSummary.reserveTokens` — tokens reserved for prompt and response
-- `config sessions.branchSummary.keepRecentTokens` — recent token budget for branch summaries
-- `config sessions.branchSummary.skipPrompt` — skip branch summary confirmation prompt
-- `config branchSummary.enabled` — include branch summary when forking
-- `config branchSummary.reserveTokens` — tokens reserved for prompt and response
-- `config branchSummary.keepRecentTokens` — recent token budget for branch summaries
-- `config branchSummary.skipPrompt` — skip branch summary confirmation prompt
+- `config tools.expand-home` — expand leading ~ in file tool paths to the home directory
 - `config extensions.dir` — extension discovery catalog directory
 - `config extensions.paths` — additional local extension files or directories
 - `config extensions.sources` — package or catalog sources
 - `config extensions.catalogs` — extension catalog locations
 - `config extensions.enabled` — explicitly enabled extension names
 - `config extensions.disabled` — explicitly disabled extension names
-- `config extensions.defaultPermissions` — default capability names granted to extensions
-- `config paths.sessionDir` — session storage directory (alias of session-dir)
-- `config paths.extensionDir` — extension discovery directory
-- `config paths.agentDir` — user agent directory
+- `config extensions.default-permissions` — default capability names granted to extensions
+- `config paths.extension-dir` — extension discovery directory
+- `config paths.agent-dir` — user agent directory
 - `config retry.enabled` — enable automatic provider retries
-- `config retry.maxRetries` — number of additional provider attempts
-- `config retry.baseDelayMs` — first exponential-backoff delay in milliseconds
-- `config retry.maxDelayMs` — upper bound for retry delays in milliseconds
-- `config retry.maxAgentDelayMs` — agent usage-limit wait bound in milliseconds
-- `config retry.provider.timeoutMs` — provider request timeout in milliseconds
-- `config retry.provider.maxRetries` — provider SDK retry count
-- `config retry.provider.maxRetryDelayMs` — maximum server-requested retry delay
-- `config timeout.requestMs` — provider request timeout in milliseconds
-- `config timeout.connectMs` — connection timeout in milliseconds
-- `config timeout.idleMs` — HTTP idle timeout in milliseconds
-- `config timeout.headerMaxMs` — maximum streaming response-header timeout in milliseconds
-- `config images.autoResize` — resize large images for model compatibility
-- `config images.blockImages` — prevent images from being sent to LLM providers
-- `config markdown.codeBlockIndent` — indentation prefix for code blocks
+- `config retry.max-retries` — number of additional provider attempts
+- `config retry.base-delay-ms` — first exponential-backoff delay in milliseconds
+- `config retry.max-delay-ms` — upper bound for retry delays in milliseconds
+- `config retry.max-agent-delay-ms` — agent usage-limit wait bound in milliseconds
+- `config retry.provider.timeout-ms` — provider request timeout in milliseconds
+- `config retry.provider.max-retries` — provider SDK retry count
+- `config retry.provider.max-retry-delay-ms` — maximum server-requested retry delay
+- `config timeout.request-ms` — provider request timeout in milliseconds
+- `config timeout.connect-ms` — connection timeout in milliseconds
+- `config timeout.idle-ms` — HTTP idle timeout in milliseconds
+- `config timeout.header-max-ms` — maximum streaming response-header timeout in milliseconds
+- `config images.auto-resize` — resize large images for model compatibility
+- `config images.block-images` — prevent images from being sent to LLM providers
+- `config markdown.code-block-indent` — indentation prefix for code blocks
 - `config markdown.mermaid` — Mermaid mode: off, final or streaming
-- `config terminal.showImages` — show images when terminal supports them
-- `config terminal.imageWidthCells` — max inline image width in cells (0 = available width)
-- `config terminal.clearOnShrink` — clear empty rows when content shrinks
-- `config terminal.showTerminalProgress` — show OSC 9;4 terminal progress indicators
+- `config terminal.show-images` — show images when terminal supports them
+- `config terminal.image-width-cells` — max inline image width in cells (0 = available width)
+- `config terminal.clear-on-shrink` — clear empty rows when content shrinks
+- `config terminal.show-terminal-progress` — show OSC 9;4 terminal progress indicators
 - `config terminal.hyperlinks` — OSC 8 hyperlinks: auto, true or false
 - `config terminal.images` — image protocol: auto, kitty, iterm2 or false
-- `config terminal.trueColor` — true-color output: auto, true or false
+- `config terminal.true-color` — true-color output: auto, true or false
 - `config limits.bash-timeout-ms` — shell command timeout in milliseconds
 - `config limits.bash-max-output-bytes` — shell output cap in bytes
 - `config limits.read-max-bytes` — read tool byte cap

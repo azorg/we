@@ -1,6 +1,6 @@
 name: model-discovery
 version: 0.1.0
-api_version: "1"
+api-version: "1"
 runtime: lua
 description:
   en: OAuth sign-in (device or browser flow) and vendor model discovery that registers the dynoauth provider

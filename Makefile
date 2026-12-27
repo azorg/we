@@ -40,7 +40,7 @@ MANUAL_FILES     := $(sort $(wildcard doc/manual/*.md))
 export LC_ALL = C
 .DEFAULT_GOAL := build
 
-.PHONY: help brief check backlog-check lessons-check doc-ids-check doc-ids-fix doc-ids-suggest scripts-check scaffold-check man-check go-check fmt-check fmt \
+.PHONY: help brief check backlog-check lessons-check doc-ids-check doc-ids-fix doc-ids-suggest scripts-check scaffold-check man-check go-check fmt-check fmt tags-check \
         simplify vet lint test test-race coverage-check build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
         build-redact \
@@ -62,7 +62,7 @@ ai-docs-check: ## verify numbered work documents and closure evidence (SKIP with
 		$(PY) "$(AI_RND)/tools/ai_docs_check.py" --root .; \
 	else echo "ai-docs-check: SKIP (ai-rnd ai_docs_check.py not found)"; fi
 
-check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check norm-map-check regressions-check agent-review-check parity debt-check backlog-check lessons-check doc-ids-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check tui-width-check readme-check lint gosec-check govulncheck-check ## L0/L1 checks before commit
+check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-check handbook-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check norm-map-check regressions-check agent-review-check parity debt-check backlog-check lessons-check doc-ids-check trace-check arch-check code-docrefs blanklines-check tags-check sast-gate secdev-check safe-go-scan index-check index-test go-check coverage-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check tui-width-check readme-check lint gosec-check govulncheck-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -154,6 +154,9 @@ go-check: ## Go checks (activate when .go files appear)
 		echo "go-check: SKIP (no Go code yet: IDEA first, then SPEC)"; \
 	fi
 
+
+tags-check: ## JSON/YAML struct tag naming gate (CODING-STANDARD §8.6)
+	@$(GO) run ./tools/tagcheck -root .
 fmt-check: ## gofmt -s check without rewriting
 	@gofmt -l -s . | grep -v '^$$' >/dev/null && { echo "gofmt -s needed:" >&2; gofmt -l -s . >&2; exit 1; } || true
 

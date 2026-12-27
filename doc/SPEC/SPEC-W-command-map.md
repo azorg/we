@@ -81,7 +81,7 @@
   `<команда> unset <путь>` (или эквивалентная операция команды);
   вложенный путь адресуется в точечной форме (`redaction.markers.prefix`,
   `limits.bash-timeout-ms`); канонический адрес pi-алиаса — канонический
-  лист (`models` в `config.yaml` — алиас `enabledModels`, отдельного пути
+  лист (`models` в `config.yaml` — алиас `enabled-models`, отдельного пути
   и команды не имеет; `we config models` остаётся retired-hint);
   интерактивное дерево и `TAB`-автодополнение MUST доводить до
   листа/значения без тупика, предлагая полные точечные пути и конкретные
@@ -435,33 +435,33 @@ we
 | `max-tokens` | `config.yaml:Config.MaxTokens — int` |
 | `max-steps` | `config.yaml:Config.MaxSteps — int` |
 | `auto-continue-at-usage-limit` | `config.yaml:Config.AutoContinueAtUsageLimit — bool` |
-| `session-dir` / `sessionDir` | `config.yaml:Config.SessionDir — string` (pi-алиас ключа) |
-| `defaultProvider` | `config.yaml:Config.DefaultProvider — string` |
-| `defaultThinkingLevel` | `config.yaml:Config.DefaultThinkingLevel — string` |
-| `models` (YAML-алиас `enabledModels`; отдельного пути/листа нет) | `config.yaml:Config.Models — []string` |
-| `thinkingBudgets` | `config.yaml:Config.ThinkingBudgets — map[string]int` |
-| `modelThinkingLevels` | `config.yaml:Config.ModelThinkingLevels — map[string]string` |
-| `enabledModels` | `config.yaml:Config.EnabledModels — []string` |
-| `defaultTools` | `config.yaml:ToolsConfig.DefaultTools — []string` (pi-алиас `tools.defaultTools`) |
+| `session-dir` | `config.yaml:Config.SessionDir — string` (legacy-алиасы: `sessionDir`, `sessions.dir`, `paths.sessionDir`) |
+| `default-provider` | `config.yaml:Config.DefaultProvider — string` |
+| `default-thinking-level` | `config.yaml:Config.DefaultThinkingLevel — string` |
+| `models` (YAML-алиас `enabled-models`; отдельного пути/листа нет) | `config.yaml:Config.Models — []string` |
+| `thinking-budgets` | `config.yaml:Config.ThinkingBudgets — map[string]int` |
+| `model-thinking-levels` | `config.yaml:Config.ModelThinkingLevels — map[string]string` |
+| `enabled-models` | `config.yaml:Config.EnabledModels — []string` |
+| `tools.default-tools` | `config.yaml:ToolsConfig.DefaultTools — []string` (legacy-алиасы: `defaultTools`, `tools.defaultTools`, `default-tools`) |
 | `offline` | `config.yaml:Config.Offline — bool` |
 | `telemetry` | `config.yaml:Config.Telemetry — bool` |
-| `steeringMode` | `config.yaml:Config.SteeringMode — string` |
-| `followUpMode` | `config.yaml:Config.FollowUpMode — string` |
-| `externalEditor` | `config.yaml:Config.ExternalEditor — string` |
-| `treeFilterMode` | `config.yaml:Config.TreeFilterMode — string` |
-| `fullscreenExitOutput` | `config.yaml:Config.FullscreenExitOutput — string` |
-| `fullscreenCopyOnSelect` | `config.yaml:Config.FullscreenCopyOnSelect — bool` |
-| `fullscreenWheelScrollLines` | `config.yaml:Config.FullscreenWheelScrollLines — string` |
-| `editorPaddingX` | `config.yaml:Config.EditorPaddingX — int` |
-| `outputPad` | `config.yaml:Config.OutputPad — int` |
-| `autocompleteMaxVisible` | `config.yaml:Config.AutocompleteMaxVisible — int` |
-| `showHardwareCursor` | `config.yaml:Config.ShowHardwareCursor — bool` |
-| `clearOnShrink` | `config.yaml:Config.ClearOnShrink — bool` |
-| `showTerminalProgress` | `config.yaml:Config.ShowTerminalProgress — bool` |
-| `shellPath` | `config.yaml:Config.ShellPath — string` |
-| `shellCommandPrefix` | `config.yaml:Config.ShellCommandPrefix — string` |
-| `httpIdleTimeoutMs` | `config.yaml:Config.HTTPIdleTimeoutMs — string` |
-| `showImages` | `config.yaml:Config.ShowImages — bool` |
+| `steering-mode` | `config.yaml:Config.SteeringMode — string` |
+| `follow-up-mode` | `config.yaml:Config.FollowUpMode — string` |
+| `external-editor` | `config.yaml:Config.ExternalEditor — string` |
+| `tree-filter-mode` | `config.yaml:Config.TreeFilterMode — string` |
+| `fullscreen-exit-output` | `config.yaml:Config.FullscreenExitOutput — string` |
+| `fullscreen-copy-on-select` | `config.yaml:Config.FullscreenCopyOnSelect — bool` |
+| `fullscreen-wheel-scroll-lines` | `config.yaml:Config.FullscreenWheelScrollLines — string` |
+| `editor-padding-x` | `config.yaml:Config.EditorPaddingX — int` |
+| `output-pad` | `config.yaml:Config.OutputPad — int` |
+| `autocomplete-max-visible` | `config.yaml:Config.AutocompleteMaxVisible — int` |
+| `show-hardware-cursor` | `config.yaml:Config.ShowHardwareCursor — bool` |
+| `clear-on-shrink` | `config.yaml:Config.ClearOnShrink — bool` |
+| `show-terminal-progress` | `config.yaml:Config.ShowTerminalProgress — bool` |
+| `shell-path` | `config.yaml:Config.ShellPath — string` |
+| `shell-command-prefix` | `config.yaml:Config.ShellCommandPrefix — string` |
+| `http-idle-timeout-ms` | `config.yaml:Config.HTTPIdleTimeoutMs — string` |
+| `show-images` | `config.yaml:Config.ShowImages — bool` |
 | `packages` | `config.yaml:Config.Packages — []PackageConfig` |
 | `skills` | `config.yaml:Config.Skills — []string` |
 | `prompts` | `config.yaml:Config.Prompts — []string` |
@@ -500,57 +500,57 @@ we
 | `compaction.reserve-tokens` | `config.yaml:CompactionConfig.ReserveTokens — int` |
 | `compaction.keep-recent-tokens` | `config.yaml:CompactionConfig.KeepRecentTokens — int` |
 | `compaction.branch-summary` | `config.yaml:CompactionConfig.BranchSummary — bool` |
-| `compaction.reserveTokens` | `config.yaml:CompactionConfig.ReserveTokens — int` (pi-алиас `reserve-tokens`) |
-| `compaction.keepRecentTokens` | `config.yaml:CompactionConfig.KeepRecentTokens — int` (pi-алиас `keep-recent-tokens`) |
-| `compaction.branchSummary` | `config.yaml:CompactionConfig.BranchSummary — bool` (pi-алиас `branch-summary`) |
-| `tools.defaultTools` | `config.yaml:ToolsConfig.DefaultTools — []string` |
+| `compaction.reserve-tokens` | `config.yaml:CompactionConfig.ReserveTokens — int` (pi-алиас `reserve-tokens`) |
+| `compaction.keep-recent-tokens` | `config.yaml:CompactionConfig.KeepRecentTokens — int` (pi-алиас `keep-recent-tokens`) |
+| `compaction.branch-summary` | `config.yaml:CompactionConfig.BranchSummary — bool` (pi-алиас `branch-summary`) |
+| `tools.default-tools` | `config.yaml:ToolsConfig.DefaultTools — []string` |
 | `tools.allow` | `config.yaml:ToolsConfig.Allow — []string` |
 | `tools.deny` | `config.yaml:ToolsConfig.Deny — []string` |
-| `tools.expandHome` | `config.yaml:ToolsConfig.ExpandHome — bool` |
+| `tools.expand-home` | `config.yaml:ToolsConfig.ExpandHome — bool` |
 | `sessions.dir` | `config.yaml:SessionsConfig.Dir — string` |
 | `sessions.compaction.enabled` | `config.yaml:SessionsCompactionConfig.Enabled — *bool` |
-| `sessions.compaction.reserveTokens` | `config.yaml:SessionsCompactionConfig.ReserveTokens — *int` |
-| `sessions.compaction.keepRecentTokens` | `config.yaml:SessionsCompactionConfig.KeepRecentTokens — *int` |
-| `sessions.branchSummary.enabled` | `config.yaml:BranchSummaryConfig.Enabled — *bool` |
-| `sessions.branchSummary.reserveTokens` | `config.yaml:BranchSummaryConfig.ReserveTokens — int` |
-| `sessions.branchSummary.keepRecentTokens` | `config.yaml:BranchSummaryConfig.KeepRecentTokens — int` |
-| `sessions.branchSummary.skipPrompt` | `config.yaml:BranchSummaryConfig.SkipPrompt — bool` |
-| `branchSummary.enabled` | `config.yaml:BranchSummaryConfig.Enabled — *bool` |
-| `branchSummary.reserveTokens` | `config.yaml:BranchSummaryConfig.ReserveTokens — int` |
-| `branchSummary.keepRecentTokens` | `config.yaml:BranchSummaryConfig.KeepRecentTokens — int` |
-| `branchSummary.skipPrompt` | `config.yaml:BranchSummaryConfig.SkipPrompt — bool` |
+| `sessions.compaction.reserve-tokens` | `config.yaml:SessionsCompactionConfig.ReserveTokens — *int` |
+| `sessions.compaction.keep-recent-tokens` | `config.yaml:SessionsCompactionConfig.KeepRecentTokens — *int` |
+| `sessions.branch-summary.enabled` | `config.yaml:BranchSummaryConfig.Enabled — *bool` |
+| `sessions.branch-summary.reserve-tokens` | `config.yaml:BranchSummaryConfig.ReserveTokens — int` |
+| `sessions.branch-summary.keep-recent-tokens` | `config.yaml:BranchSummaryConfig.KeepRecentTokens — int` |
+| `sessions.branch-summary.skip-prompt` | `config.yaml:BranchSummaryConfig.SkipPrompt — bool` |
+| `branch-summary.enabled` | `config.yaml:BranchSummaryConfig.Enabled — *bool` |
+| `branch-summary.reserve-tokens` | `config.yaml:BranchSummaryConfig.ReserveTokens — int` |
+| `branch-summary.keep-recent-tokens` | `config.yaml:BranchSummaryConfig.KeepRecentTokens — int` |
+| `branch-summary.skip-prompt` | `config.yaml:BranchSummaryConfig.SkipPrompt — bool` |
 | `extensions.dir` | `config.yaml:ExtensionsConfig.Dir — string` |
 | `extensions.paths` | `config.yaml:ExtensionsConfig.Paths — []string` |
 | `extensions.sources` | `config.yaml:ExtensionsConfig.Sources — []string` |
 | `extensions.catalogs` | `config.yaml:ExtensionsConfig.Catalogs — []string` |
 | `extensions.enabled` | `config.yaml:ExtensionsConfig.Enabled — []string` |
 | `extensions.disabled` | `config.yaml:ExtensionsConfig.Disabled — []string` |
-| `extensions.defaultPermissions` | `config.yaml:ExtensionsConfig.DefaultPermissions — []string` |
-| `paths.sessionDir` | `config.yaml:PathsConfig.SessionDir — string` |
-| `paths.extensionDir` | `config.yaml:PathsConfig.ExtensionDir — string` |
-| `paths.agentDir` | `config.yaml:PathsConfig.AgentDir — string` |
+| `extensions.default-permissions` | `config.yaml:ExtensionsConfig.DefaultPermissions — []string` |
+| `paths.session-dir` | `config.yaml:PathsConfig.SessionDir — string` |
+| `paths.extension-dir` | `config.yaml:PathsConfig.ExtensionDir — string` |
+| `paths.agent-dir` | `config.yaml:PathsConfig.AgentDir — string` |
 | `retry.enabled` | `config.yaml:RetryConfig.Enabled — bool` |
-| `retry.maxRetries` | `config.yaml:RetryConfig.MaxRetries — int` |
-| `retry.baseDelayMs` | `config.yaml:RetryConfig.BaseDelayMs — int` |
-| `retry.maxDelayMs` | `config.yaml:RetryConfig.MaxDelayMs — int` |
-| `retry.maxAgentDelayMs` | `config.yaml:RetryConfig.MaxAgentDelayMs — int` |
-| `retry.provider.timeoutMs` | `config.yaml:RetryProviderConfig.TimeoutMs — int` |
-| `retry.provider.maxRetries` | `config.yaml:RetryProviderConfig.MaxRetries — int` |
-| `retry.provider.maxRetryDelayMs` | `config.yaml:RetryProviderConfig.MaxRetryDelayMs — int` |
-| `timeout.requestMs` | `config.yaml:TimeoutConfig.RequestMs — int` |
-| `timeout.connectMs` | `config.yaml:TimeoutConfig.ConnectMs — int` |
-| `timeout.idleMs` | `config.yaml:TimeoutConfig.IdleMs — int` |
-| `images.autoResize` | `config.yaml:ImagesConfig.AutoResize — bool` |
-| `images.blockImages` | `config.yaml:ImagesConfig.BlockImages — bool` |
-| `markdown.codeBlockIndent` | `config.yaml:MarkdownConfig.CodeBlockIndent — string` |
+| `retry.max-retries` | `config.yaml:RetryConfig.MaxRetries — int` |
+| `retry.base-delay-ms` | `config.yaml:RetryConfig.BaseDelayMs — int` |
+| `retry.max-delay-ms` | `config.yaml:RetryConfig.MaxDelayMs — int` |
+| `retry.max-agent-delay-ms` | `config.yaml:RetryConfig.MaxAgentDelayMs — int` |
+| `retry.provider.timeout-ms` | `config.yaml:RetryProviderConfig.TimeoutMs — int` |
+| `retry.provider.max-retries` | `config.yaml:RetryProviderConfig.MaxRetries — int` |
+| `retry.provider.max-retry-delay-ms` | `config.yaml:RetryProviderConfig.MaxRetryDelayMs — int` |
+| `timeout.request-ms` | `config.yaml:TimeoutConfig.RequestMs — int` |
+| `timeout.connect-ms` | `config.yaml:TimeoutConfig.ConnectMs — int` |
+| `timeout.idle-ms` | `config.yaml:TimeoutConfig.IdleMs — int` |
+| `images.auto-resize` | `config.yaml:ImagesConfig.AutoResize — bool` |
+| `images.block-images` | `config.yaml:ImagesConfig.BlockImages — bool` |
+| `markdown.code-block-indent` | `config.yaml:MarkdownConfig.CodeBlockIndent — string` |
 | `markdown.mermaid` | `config.yaml:MarkdownConfig.Mermaid — string` |
-| `terminal.showImages` | `config.yaml:TerminalConfig.ShowImages — bool` |
-| `terminal.imageWidthCells` | `config.yaml:TerminalConfig.ImageWidthCells — int` |
-| `terminal.clearOnShrink` | `config.yaml:TerminalConfig.ClearOnShrink — bool` |
-| `terminal.showTerminalProgress` | `config.yaml:TerminalConfig.ShowTerminalProgress — bool` |
+| `terminal.show-images` | `config.yaml:TerminalConfig.ShowImages — bool` |
+| `terminal.image-width-cells` | `config.yaml:TerminalConfig.ImageWidthCells — int` |
+| `terminal.clear-on-shrink` | `config.yaml:TerminalConfig.ClearOnShrink — bool` |
+| `terminal.show-terminal-progress` | `config.yaml:TerminalConfig.ShowTerminalProgress — bool` |
 | `terminal.hyperlinks` | `config.yaml:TerminalConfig.Hyperlinks — string` |
 | `terminal.images` | `config.yaml:TerminalConfig.Images — string` |
-| `terminal.trueColor` | `config.yaml:TerminalConfig.TrueColor — string` |
+| `terminal.true-color` | `config.yaml:TerminalConfig.TrueColor — string` |
 | `limits.bash-timeout-ms` | `config.yaml:LimitsConfig.BashTimeoutMS — int` |
 | `limits.bash-max-output-bytes` | `config.yaml:LimitsConfig.BashMaxOutputBytes — int` |
 | `limits.read-max-bytes` | `config.yaml:LimitsConfig.ReadMaxBytes — int` |

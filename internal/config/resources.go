@@ -35,9 +35,9 @@ func ExpandUserPath(raw string) string {
 }
 
 // EffectiveAgentDir returns the effective agent directory: WE_AGENT_DIR
-// (also set by --agent-dir) wins, then paths.agentDir, then the default
+// (also set by --agent-dir) wins, then paths.agent-dir, then the default
 // ~/.we. The configuration file location itself is unchanged by
-// paths.agentDir.
+// paths.agent-dir.
 func (c Config) EffectiveAgentDir() string {
 	if dir := strings.TrimSpace(os.Getenv("WE_AGENT_DIR")); dir != "" {
 		return ExpandUserPath(dir)
@@ -49,7 +49,7 @@ func (c Config) EffectiveAgentDir() string {
 }
 
 // EffectiveExtensionDir returns the effective user extension discovery
-// directory: extensions.dir > paths.extensionDir > <agentDir>/ext.
+// directory: extensions.dir > paths.extension-dir > <agentDir>/ext.
 func (c Config) EffectiveExtensionDir() string {
 	for _, raw := range []string{c.Extensions.Dir, c.Paths.ExtensionDir} {
 		if dir := ExpandUserPath(raw); dir != "" {
@@ -86,7 +86,7 @@ func NormalizeDefaultPermissions(raw []string) ([]string, []string) {
 			continue
 		}
 		if !valid[name] {
-			warnings = append(warnings, fmt.Sprintf("extensions.defaultPermissions: unknown capability %q ignored", entry))
+			warnings = append(warnings, fmt.Sprintf("extensions.default-permissions: unknown capability %q ignored", entry))
 			continue
 		}
 		if seen[name] {

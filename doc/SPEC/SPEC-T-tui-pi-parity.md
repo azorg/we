@@ -118,7 +118,7 @@ build-данные — по `--version`/`-v`); (2) краткая справка
 full startup help and loaded resources.`, онбординг; по `Ctrl+O` —
 расширенный список клавиш и загруженные ресурсы (инструкции/контекст,
 скилы, шаблоны, расширения, темы/MCP) с областями/источниками;
-`quietStartup` (`true` скрывает заголовок, секции и список, `header` —
+`quiet-startup` (`true` скрывает заголовок, секции и список, `header` —
 оставляет компактный заголовок); при отсутствии моделей —
 предупреждение с подсказкой входа/конфигурации (до загрузки
 ресурсов/сообщений). Проверка: `UI-001`, `UI-019`, `AC-TUI-01/02`.
@@ -135,7 +135,7 @@ per-tool рендерером (сводка вызова, превью резу�
 markdown в `Intermediate:` без заголовка `Assistant:`, `Assistant:` —
 только финальный ответ; `!`/`!!` bash-блоки, ошибки/предупреждения/
 статусы (`service`), markdown/код/диффы/таблицы/ссылки; левый
-отступ `outputPad` (по умолчанию 1); follow-tail (ручная прокрутка
+отступ `output-pad` (по умолчанию 1); follow-tail (ручная прокрутка
 вверх прекращает автопрокрутку и закрепляет видимую область; возврат к
 концу возобновляет follow-end) и переход к метке
 `↓ Jump to latest message · <клавиша клавиши>` в нижней строке
@@ -157,7 +157,7 @@ scrollback (полная история не стирается; thinking/tool �
 эквивалентный fallback, `REQ-TUI-038`).
 
 2.1.4. **Редактор pi-стиля**: две горизонтальные линейки `─` на всю
-ширину вокруг многострочного ввода (без префикса `> `, `editorPaddingX`
+ширину вокруг многострочного ввода (без префикса `> `, `editor-padding-x`
 0..3), линейки MUST быть контрастно подсвечены цветом `rule` активной
 темы (`REQ-TUI-004`, контраст ≥4.5, не `muted`), рамка окрашена по
 уровню thinking/режиму `bash`; нижняя линейка редактора на вкладке main
@@ -262,7 +262,7 @@ UTF8_STRING/STRING, INCR), Windows (WinAPI, Unicode и зарегистриро�
 автодополнение `/`
 (в начале сообщения) и `@`/пути/аргументы (`/model`, `/thinking`,
 `/config`): меню над редактором, `→` у выбранного, описание, до
-`autocompleteMaxVisible` (умолч. 5) + `(i/N)`, `Tab` дополняет токен
+`autocomplete-max-visible` (умолч. 5) + `(i/N)`, `Tab` дополняет токен
 до общего префикса без автопробела. Начальная подсветка не считается
 выбором; повторный `Tab` и `Shift+Tab` не перебирают варианты.
 После явного выбора стрелками или `PageUp/Down` `Tab` принимает его, `Esc` закрывает
@@ -767,7 +767,7 @@ thinking модели MAY оставаться маскированным (де�
   нативный scrollback); смена режима сохраняет дерево/фокус/транскрипт.
 - Выход из fullscreen печатает в основной экран финальный транскрипт и
   подсказку возобновления (`<we> --session <id>`) по настройке
-  `fullscreenExitOutput` (`transcript`/`resume-hint`; в exit-транскрипте
+  `fullscreen-exit-output` (`transcript`/`resume-hint`; в exit-транскрипте
 опускаются startup help и секции `[Context]`/`[Extensions]`/`[Skill]`,
 баннер с версией и диалог сохраняются; перед баннером/exit-транскриптом
 пустая строка, отделяющая его от строки приглашения оболочки; перед
@@ -962,9 +962,9 @@ SGR/OSC 8, ширина в одну ячейку и повторная раск�
   default-model`/команду `/models`.
 - отображение/сообщения: `Ctrl+O` — свернуть/развернуть tool output
   (и стартовый заголовок); `Ctrl+X` — копировать сообщение/выделение/
-  URL (`fullscreenCopyOnSelect=false`); `Alt+Enter` (`Ctrl+Q` Windows/
+  URL (`fullscreen-copy-on-select=false`); `Alt+Enter` (`Ctrl+Q` Windows/
   WSL) — follow-up; `Alt+Up` (`Alt+Q`) — вернуть очередь в редактор;
-  двойной `Esc` на пустом редакторе (≤500 мс) — `doubleEscapeAction`
+  двойной `Esc` на пустом редакторе (≤500 мс) — `double-escape-action`
   (`tree`/`fork`/`none`, по умолчанию `tree`).
 - дерево: `Ctrl+Left`/`Alt+Left`, `Ctrl+Right`/`Alt+Right` — fold/unfold;
   `Shift+L` — метка; `Shift+T` — время меток; `Ctrl+D/T/U/L/A/O/
@@ -1082,7 +1082,7 @@ edit all queued messages`) и не пишется в транскрипт до �
 `Alt+Up` возвращает очередь в редактор (steering, затем follow-up,
 соединяя с текущим черновиком через пустую строку; при отсутствии
 очереди — статус); `Esc` прерывает выполнение/retry/компакцию и
-возвращает очередь в редактор. `steeringMode`/`followUpMode` —
+возвращает очередь в редактор. `steering-mode`/`follow-up-mode` —
 `one-at-a-time`/`all` (по умолчанию `one-at-a-time`). Команды расширений
 во время стрима/компакции выполняются немедленно.
 
@@ -1257,13 +1257,13 @@ runtime `last-model`, не `default-model`; при выборе — статус
 уровни текущей сессии; `/scoped-models` — область цикла моделей
 (без `Ctrl+S`-сохранения default); `default-model` меняется только
 через `/models set default-model`; per-model
-`modelThinkingLevels`; thinking-блоки сворачиваются `Ctrl+T`, отображение
-— по `hideThinkingBlock`.
+`model-thinking-levels`; thinking-блоки сворачиваются `Ctrl+T`, отображение
+— по `hide-thinking-block`.
 
 5.5. Доверие/ресурсы: при старте — проверка project trust после
 завершения настройки доступа к LLM (при неполной конфигурации вопрос
 доверия откладывается до успешной настройки)
-(`--approve`/`--no-approve`, `defaultProjectTrust` ask/always/never);
+(`--approve`/`--no-approve`, `default-project-trust` ask/always/never);
 если решает пользователь — вопрос доверия задаётся inline в поле ввода
 (текст вопроса с путём/объяснением и ответ `y`/`n` в одном месте, а
 невалидный ответ остаётся inline-подсказкой) до загрузки проектных
@@ -1331,7 +1331,7 @@ DSML любой наблюдённой формы, `REQ-LLM-016`), TUI MUST NOT 
 5.8. Выход/жизненный цикл терминала: `Ctrl+C` дважды в пределах 500 мс,
 `Ctrl+D` на пустом редакторе, `/quit` — корректный выход (отмена
 активных запросов/дочерних процессов, сохранение сессии, снятие
-спиннера); из fullscreen по `fullscreenExitOutput` печатается транскрипт
+спиннера); из fullscreen по `fullscreen-exit-output` печатается транскрипт
 и/или подсказка `<we> --session <id>`; курсор, мышь, bracketed paste,
 autowrap, alt-screen и клавиатурные протоколы восстанавливаются при
 нормальном выходе, сигналах и панике (в том числе при панике в фоновой
@@ -1422,8 +1422,8 @@ iTerm2 (`ESC ]1337;File=`); `WT_SESSION`, Alacritty, VSCode, Zed, JetBrains,
 Конфигурация переопределяет окружение: `terminal.images`
 (`auto|kitty|iterm2|false`, умолч. `auto`; явное `kitty`/`iterm2`/`false`
 действует независимо от окружения, включая tmux — как `PI_IMAGE_PROTOCOL`
-у pi), `terminal.showImages` (ложь в `terminal.showImages` или в
-pi-совместимом алиасе `showImages` выключает вывод), `terminal.imageWidthCells`
+у pi), `terminal.show-images` (ложь в `terminal.show-images` или в
+pi-совместимом алиасе `show-images` выключает вывод), `terminal.image-width-cells`
 (предельная ширина в ячейках, умолч. `0` — доступная ширина транскрипта;
 положительное значение ограничивает ширину, кламп 200). При включённых
 изображениях TUI MUST:
@@ -1435,8 +1435,8 @@ pi-совместимом алиасе `showImages` выключает выво�
 изображения не-PNG MUST оставаться текстовой меткой (конвертера в `we`
 нет); размер в ячейках MUST считаться из пиксельных размеров изображения
 (PNG/JPEG/GIF/WebP) и геометрии ячейки (по умолчанию 9x18 px); доступная
-ширина — ширина транскрипта при `imageWidthCells=0`, иначе ограничена
-`imageWidthCells` (кламп 200) и шириной транскрипта, лимит размера —
+ширина — ширина транскрипта при `image-width-cells=0`, иначе ограничена
+`image-width-cells` (кламп 200) и шириной транскрипта, лимит размера —
 `llm.MaxImageBytes`; изображение MUST NOT растягиваться сверх натурального
 размера (1 пиксель источника = 1 пиксель экрана): небольшое изображение
 (смайлик, эмоция) занимает натуральное число ячеек, а крупное MUST
@@ -1475,7 +1475,7 @@ graphics: если матрица окружения не назвала про�
 протокол Kitty graphics (так определяются cterm и другие терминалы без
 переменных окружения), отрицательный или отсутствующий — оставляет
 текстовый fallback; при `TMUX`/`TERM=tmux*`/`TERM=screen*` проба не
-проводится, а `terminal.images: false` и `showImages: false` игнорируют её
+проводится, а `terminal.images: false` и `show-images: false` игнорируют её
 результат; ответ пробы MUST поглощаться (не попадать в редактор и не
 отображаться в транскрипте). Опоздавший ответ включает изображения на
 ходу (перезапрос `CSI 16 t` и перерисовка транскрипта). TUI MUST рендерить
@@ -1514,7 +1514,7 @@ Kitty graphics — только PNG, для iTerm2 — PNG, JPEG, GIF; подс�
 сообщать о загрузке веб-изображения `![alt](https://…)` действием
 пользователя (клик/`Alt+I`), в `regular` — только локальный синтаксис.
 При недоступном протоколе (включая `terminal.images: false`,
-`showImages: false`, tmux/screen без явно заданного протокола) и вне
+`show-images: false`, tmux/screen без явно заданного протокола) и вне
 main-сессии TUI (CLI/RPC, субагенты) подсказка MUST отсутствовать:
 системный промпт изображениями не дополняется.
 В fullscreen для отдельной HTTP(S)-картинки MUST показываться действие
@@ -1573,7 +1573,7 @@ Markdown-ссылки MUST распознаваться без зависимо�
 `[<lang> text fallback]` + исходный текст для `latex|math|tex` сохраняется);
 вывод plain/`NO_COLOR`-безопасен и не превышает ширину терминала.
 Ключа `markdown.latex` нет (в pi 1.10.0 схема `markdown.*` содержит
-только `codeBlockIndent` и `mermaid`; рендер включён как
+только `code-block-indent` и `mermaid`; рендер включён как
 `renderLatex !== false` у pi). Проверка: `pkg/latex/*_test.go`,
 `pkg/markdown/math_test.go`, `internal/tui/latex_test.go`, tmux `UI-084`.
 
@@ -1613,48 +1613,48 @@ pie, mindmap, timeline, gitGraph; общий слой statements, canvas, labels
 
 ## 6. Настройки TUI (pi-совместимый минимум)
 
-`permissionMode` (`chat` по умолчанию), `defaultProvider`, `defaultModel`,
-`defaultThinkingLevel`, `modelThinkingLevels`, `thinkingBudgets`,
-`enabledModels`, `hideThinkingBlock`, `steeringMode` (`one-at-a-time`/
-`all`), `followUpMode` (`one-at-a-time`/`all`), `externalEditor`,
-`doubleEscapeAction` (`tree`/`fork`/`none`, умолч. `tree`),
-`treeFilterMode`, `defaultProjectTrust` (`ask`/`always`/`never`),
-`defaultTools`, `sessionDir`, `compaction.*`, `branchSummary.*`, `theme`,
-`quietStartup` (`false`/`true`/`"header"`), `tuiMode` (`fullscreen`/
-`regular`), `fullscreenExitOutput` (`transcript`/`resume-hint`),
+`permission-mode` (`chat` по умолчанию), `default-provider`, `default-model`,
+`default-thinking-level`, `model-thinking-levels`, `thinking-budgets`,
+`enabled-models`, `hide-thinking-block`, `steering-mode` (`one-at-a-time`/
+`all`), `follow-up-mode` (`one-at-a-time`/`all`), `external-editor`,
+`double-escape-action` (`tree`/`fork`/`none`, умолч. `tree`),
+`tree-filter-mode`, `default-project-trust` (`ask`/`always`/`never`),
+`default-tools`, `session-dir`, `compaction.*`, `branch-summary.*`, `theme`,
+`quiet-startup` (`false`/`true`/`"header"`), `tui-mode` (`fullscreen`/
+`regular`), `fullscreen-exit-output` (`transcript`/`resume-hint`),
 `fullscreenScrollbar` (`auto`/`always`/`hidden`), `scroll-lines` (1..8, умолч. 2),
-`tps-window-seconds` (1..60, умолч. 5), `fullscreenCopyOnSelect`,
-`fullscreenWheelScrollLines` (`auto`/1..100), `editorPaddingX` (0..3),
-`outputPad` (0/1), `autocompleteMaxVisible` (3..20, умолч. 5),
-`showHardwareCursor`, `clearOnShrink`, `showTerminalProgress`,
+`tps-window-seconds` (1..60, умолч. 5), `fullscreen-copy-on-select`,
+`fullscreen-wheel-scroll-lines` (`auto`/1..100), `editor-padding-x` (0..3),
+`output-pad` (0/1), `autocomplete-max-visible` (3..20, умолч. 5),
+`show-hardware-cursor`, `clear-on-shrink`, `show-terminal-progress`,
 `output` (`level` `quiet|normal|verbose|debug` умолч. `normal`,
 `thinking`/`tools` `inherit|hidden|head|full` умолч. `inherit`,
 `timings` `off|steps|steps+tools|full` умолч. `steps+tools`,
 `preview-lines` 1..100 умолч. 8, `thinking-lines` 1..100 умолч. 4,
 `expand-all` bool умолч. `false`; `hide-thinking-block` — совместимый
 ключ, `REQ-TUI-039`),
-`terminal.showImages/imageWidthCells/hyperlinks/images/trueColor`
-(`showImages`/`imageWidthCells`/`images` управляют рантаймом inline-изображений,
-§5.12, `D-148`; `imageWidthCells` умолч. `0` — доступная ширина транскрипта
+`terminal.show-images/image-width-cells/hyperlinks/images/true-color`
+(`show-images`/`image-width-cells`/`images` управляют рантаймом inline-изображений,
+§5.12, `D-148`; `image-width-cells` умолч. `0` — доступная ширина транскрипта
 как верхняя граница, небольшое изображение не растягивается (натуральный
 размер), крупное уменьшается, `D-241`),
-`images.*`, `markdown.codeBlockIndent/mermaid` (ключа `markdown.latex`
+`images.*`, `markdown.code-block-indent/mermaid` (ключа `markdown.latex`
 в pi 1.10.0 нет; LaTeX включён всегда, §5.13; `markdown.mermaid`
 `off|final|streaming` управляет рендером диаграмм, §5.14), `retry.*`, `httpProxy`
 (в we — `http-proxy`, глобальный HTTP/SOCKS5 прокси; у провайдера/модели —
 `proxy` с приоритетом модель > провайдер > глобальный и подсказками
-форматов/портов 3128/1080, `REQ-CFG-020`), `httpIdleTimeoutMs`,
-`shellPath`, `shellCommandPrefix`, `packages`/
+форматов/портов 3128/1080, `REQ-CFG-020`), `http-idle-timeout-ms`,
+`shell-path`, `shell-command-prefix`, `packages`/
 `extensions`/`skills`/`prompts`/`themes`, `enableSkillCommands`.
 (Полный список/типы/умолчания — в SPEC-D §4 и `SPEC-B` §2; имена
 сохраняем pi-совместимыми; we-дополнения — `ui.lang`, `redaction.*`,
 `permissions.*` и т.п.)
 
 pi-совместимые ключи ресурсов подключены к рантайму (не «форма без
-возможности», `D-134`, SPEC-D §4.1): `extensions.dir`/`paths.extensionDir`/
+возможности», `D-134`, SPEC-D §4.1): `extensions.dir`/`paths.extension-dir`/
 `extensions.paths`/`extensions.sources`/`extensions.catalogs`/
-`extensions.enabled`/`extensions.disabled`/`extensions.defaultPermissions`,
-`paths.agentDir` (`--agent-dir`/`WE_AGENT_DIR` приоритетнее; файл
+`extensions.enabled`/`extensions.disabled`/`extensions.default-permissions`,
+`paths.agent-dir` (`--agent-dir`/`WE_AGENT_DIR` приоритетнее; файл
 конфигурации остаётся на месте загрузки) и локальные `packages` (со
 стандартными `extensions/`/`skills/`/`prompts/`/`themes/`, `package.json`
 `pi`-манифестом, `autoload` и фильтрами пакета) участвуют в обнаружении
@@ -1730,7 +1730,7 @@ unit-тесты реестра, golden/PTY/tmux `UI-004/006/022`,
 Thinking-блоки MUST сохраняться в истории после `turn_end`, иметь маркер
 `thinking:` в plain/`NO_COLOR` и сворачиваться/раскрываться `Ctrl+T`
 (`REQ-TUI-038/039`). Тон/фон запроса и ответа задаются темой
-(`userMessageText/Bg`, `assistantMessageText/Bg`); при наличии фона у
+(`user-message-text/Bg`, `assistant-message-text/Bg`); при наличии фона у
 группы фон MUST применяться безусловно ко всей строке целиком — включая
 пробелы после текста, пустые участки до правого края терминала и ячейку
 полосы прокрутки, — а не только под символами. Метки говорящего `You:` и
@@ -1740,7 +1740,7 @@ MUST быть достаточно контрастным. Промежуточ�
 thinking/reasoning, tool/bash-компоненты, промежуточный текст,
 approval/denied, статусы/ошибки, очереди) MUST быть более бледным и менее
 заметным, чем вопрос и ответ: приглушённая низкоконтрастная раскраска темы
-(`intermediateText/Bg`, fallback `muted`), без ярких акцентов и
+(`intermediate-text/Bg`, fallback `muted`), без ярких акцентов и
 контрастного фона; промежуточные сообщения MUST NOT быть контрастными и не
 должны конкурировать с вопросом/ответом, сохраняя смысловые маркеры.
 Итоговый ответ модели (`Assistant:` + markdown) MUST быть достаточно
@@ -1816,15 +1816,15 @@ round-trip config, `commands-check`, `confdocs-check`; `ADR-0035`, план
 относительно его эффективного фона: `background` темы, если задан, иначе
 фон терминала по умолчанию (проверка — тёмный `16,16,16`, WCAG 2.1).
 Контраст MUST быть ≥3.0 для всех цветовых токенов и ≥4.5 для `rule`
-(`REQ-TUI-004`), а для пар «текст/фон» — `userMessageText`/`userMessageBg`,
-`assistantMessageText`/`assistantMessageBg`,
-`intermediateText`/`intermediateBg`, `customMessageText`/`customMessageBg`,
-`toolTitle`/`toolOutput` на `toolPendingBg` и `toolSuccessBg`, `error` на
-`toolErrorBg`, `text` на `selectedBg`, а также собственных фонов
-составных токенов (`header`/`prompt`/`rule`/`footer`/`searchMatch*`) —
-≥3.0. Токены без цвета (`mdBold`/`mdItalic`/`mdStrike`) наследуют цвет
+(`REQ-TUI-004`), а для пар «текст/фон» — `user-message-text`/`user-message-bg`,
+`assistant-message-text`/`assistant-message-bg`,
+`intermediate-text`/`intermediate-bg`, `custom-message-text`/`custom-message-bg`,
+`tool-title`/`tool-output` на `tool-pending-bg` и `tool-success-bg`, `error` на
+`tool-error-bg`, `text` на `selected-bg`, а также собственных фонов
+составных токенов (`header`/`prompt`/`rule`/`footer`/`search-match*`) —
+≥3.0. Токены без цвета (`md-bold`/`md-italic`/`md-strike`) наследуют цвет
 текста; пустые значения недопустимы, кроме необязательного
-`intermediateBg`. Автотест MUST обходить все встроенные темы и все
+`intermediate-bg`. Автотест MUST обходить все встроенные темы и все
 строковые поля `Theme` (защита от пропуска нового токена/темы) и падать
 при любом нарушении; проверка — `TestThemeContrastAllBuiltins`
 (`internal/tui/theme_contrast_test.go`), `make check`, `AC-TUI-01/02`.

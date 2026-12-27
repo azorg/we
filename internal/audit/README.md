@@ -81,7 +81,7 @@ func FilePath(dir string) string
 ```
 
 <a name="FormatEntry"></a>
-## func [FormatEntry](<audit.go#L224-L259>)
+## func [FormatEntry](<audit.go#L251-L286>)
 
 FormatEntry renders one entry as a compact single-line human record.
 
@@ -109,7 +109,7 @@ func RecordFile(dir string, e Entry) error
 ```
 
 <a name="SortedKeys"></a>
-## func [SortedKeys](<audit.go#L262-L269>)
+## func [SortedKeys](<audit.go#L289-L296>)
 
 SortedKeys returns map keys in deterministic order (helper for tests/tools).
 
@@ -131,10 +131,10 @@ type Entry struct {
 	Session        string `json:"session,omitempty"`
 	Actor          string `json:"actor,omitempty"`
 	Tool           string `json:"tool,omitempty"`
-	CallIDDigest   string `json:"call_id_digest,omitempty"`
-	ResourceDigest string `json:"resource_digest,omitempty"`
-	ArgsDigest     string `json:"args_digest,omitempty"`
-	Workspace      string `json:"workspace_digest,omitempty"`
+	CallIDDigest   string `json:"call-id-digest,omitempty"`
+	ResourceDigest string `json:"resource-digest,omitempty"`
+	ArgsDigest     string `json:"args-digest,omitempty"`
+	Workspace      string `json:"workspace-digest,omitempty"`
 	Mode           string `json:"mode,omitempty"`
 	Rule           string `json:"rule,omitempty"`
 	Decision       string `json:"decision"`
@@ -144,7 +144,7 @@ type Entry struct {
 ```
 
 <a name="Filter"></a>
-### func [Filter](<audit.go#L203-L221>)
+### func [Filter](<audit.go#L230-L248>)
 
 Filter selects entries by kind/tool/decision (empty means any) and limits
 the result to the most recent limit entries (0 means all).
@@ -154,7 +154,7 @@ func Filter(entries []Entry, kind, tool, decision string, limit int) []Entry
 ```
 
 <a name="Read"></a>
-### func [Read](<audit.go#L170-L199>)
+### func [Read](<audit.go#L170-L226>)
 
 Read returns all valid journal entries in append order.
 

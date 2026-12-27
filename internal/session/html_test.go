@@ -31,7 +31,7 @@ func TestExportHTMLEscapesTranscript(t *testing.T) {
 		},
 	}
 	if err := sess.SetRunOutcome(map[string]any{
-		"reason": "failed", "error": "bad <input>", "steps": 2, "tool_calls": 1, "retries": 0,
+		"reason": "failed", "error": "bad <input>", "steps": 2, "tool-calls": 1, "retries": 0,
 	}); err != nil {
 		t.Fatal(err)
 	}

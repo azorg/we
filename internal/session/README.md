@@ -25,6 +25,8 @@ can share it.
 - [type CustomEntry](#CustomEntry)
   - [func CopyCustom](#CopyCustom)
   - [func CopyCustomBranch](#CopyCustomBranch)
+  - [func (*CustomEntry) LegacyUnmarshalJSON](#CustomEntry.LegacyUnmarshalJSON)
+  - [func (*CustomEntry) UnmarshalJSON](#CustomEntry.UnmarshalJSON)
 - [type FileStore](#FileStore)
   - [func NewFileStore](#NewFileStore)
   - [func (*FileStore) Delete](#FileStore.Delete)
@@ -133,7 +135,7 @@ func DefaultDir() string
 ```
 
 <a name="ExportHTML"></a>
-## func [ExportHTML](<html.go#L19-L93>)
+## func [ExportHTML](<html.go#L19-L94>)
 
 ExportHTML writes a self-contained HTML transcript of sess. All visible
 content is HTML-escaped (no scripts or remote assets) so it can be opened
@@ -183,7 +185,7 @@ type CustomEntry struct {
 	Type string `json:"type"`
 
 	// CustomType identifies the record kind.
-	CustomType string `json:"customType"`
+	CustomType string `json:"custom-type"`
 
 	// Data is the JSON-encoded state payload.
 	Data json.RawMessage `json:"data,omitempty"`
@@ -214,6 +216,25 @@ preserved.
 
 ```go
 func CopyCustomBranch(entries []CustomEntry, keep int) []CustomEntry
+```
+
+<a name="CustomEntry.LegacyUnmarshalJSON"></a>
+### func (*CustomEntry) [LegacyUnmarshalJSON](<interface.go#L66-L88>)
+
+LegacyUnmarshalJSON decodes a custom entry accepting legacy key names.
+
+```go
+func (e *CustomEntry) LegacyUnmarshalJSON(data []byte) error
+```
+
+<a name="CustomEntry.UnmarshalJSON"></a>
+### func (*CustomEntry) [UnmarshalJSON](<interface.go#L61-L63>)
+
+UnmarshalJSON decodes a custom entry with both the canonical custom-type
+key and the legacy customType alias.
+
+```go
+func (e *CustomEntry) UnmarshalJSON(data []byte) error
 ```
 
 <a name="FileStore"></a>
@@ -395,7 +416,7 @@ type Header struct {
 ```
 
 <a name="Info"></a>
-## type [Info](<interface.go#L96-L120>)
+## type [Info](<interface.go#L127-L151>)
 
 Info is lightweight session metadata for lists.
 
@@ -428,7 +449,7 @@ type Info struct {
 ```
 
 <a name="Label"></a>
-## type [Label](<interface.go#L84-L93>)
+## type [Label](<interface.go#L115-L124>)
 
 Label marks one message index in the session tree.
 
@@ -446,7 +467,7 @@ type Label struct {
 ```
 
 <a name="SearchOptions"></a>
-## type [SearchOptions](<interface.go#L123-L140>)
+## type [SearchOptions](<interface.go#L154-L171>)
 
 SearchOptions filters and sorts stored sessions for session pickers.
 
@@ -472,7 +493,7 @@ type SearchOptions struct {
 ```
 
 <a name="Session"></a>
-## type [Session](<interface.go#L60-L69>)
+## type [Session](<interface.go#L91-L100>)
 
 Session is one stored conversation.
 
@@ -613,7 +634,7 @@ func (s *Session) WebToolsEnabled() bool
 ```
 
 <a name="Store"></a>
-## type [Store](<interface.go#L143-L155>)
+## type [Store](<interface.go#L174-L186>)
 
 Store is the session persistence component contract.
 
@@ -634,7 +655,7 @@ type Store interface {
 ```
 
 <a name="WebToolsState"></a>
-## type [WebToolsState](<interface.go#L72-L75>)
+## type [WebToolsState](<interface.go#L103-L106>)
 
 WebToolsState is the payload of the web-tools-state custom entry.
 

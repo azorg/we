@@ -26,10 +26,10 @@ type Entry struct {
 	Session        string `json:"session,omitempty"`
 	Actor          string `json:"actor,omitempty"`
 	Tool           string `json:"tool,omitempty"`
-	CallIDDigest   string `json:"call_id_digest,omitempty"`
-	ResourceDigest string `json:"resource_digest,omitempty"`
-	ArgsDigest     string `json:"args_digest,omitempty"`
-	Workspace      string `json:"workspace_digest,omitempty"`
+	CallIDDigest   string `json:"call-id-digest,omitempty"`
+	ResourceDigest string `json:"resource-digest,omitempty"`
+	ArgsDigest     string `json:"args-digest,omitempty"`
+	Workspace      string `json:"workspace-digest,omitempty"`
 	Mode           string `json:"mode,omitempty"`
 	Rule           string `json:"rule,omitempty"`
 	Decision       string `json:"decision"`
@@ -189,6 +189,33 @@ func Read(dir string) ([]Entry, error) {
 		var e Entry
 		if err := json.Unmarshal([]byte(line), &e); err != nil {
 			continue
+		}
+		// Accept legacy snake_case digest keys in existing append-only journals.
+		var legacy map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(line), &legacy); err == nil {
+			changed := false
+			for from, to := range map[string]string{
+				"call_id_digest":   "call-id-digest",
+				"resource_digest":  "resource-digest",
+				"args_digest":      "args-digest",
+				"workspace_digest": "workspace-digest",
+			} {
+				if v, ok := legacy[from]; ok {
+					if _, exists := legacy[to]; !exists {
+						legacy[to] = v
+					}
+					delete(legacy, from)
+					changed = true
+				}
+			}
+			if changed {
+				if normalized, merr := json.Marshal(legacy); merr == nil {
+					var ne Entry
+					if uerr := json.Unmarshal(normalized, &ne); uerr == nil {
+						e = ne
+					}
+				}
+			}
 		}
 		out = append(out, e)
 	}

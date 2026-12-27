@@ -23,7 +23,7 @@ tags: [инструменты, bash, web_search, web_fetch, аудит, сним
 | `web_search`, `web_fetch` | веб-поиск и чтение страниц (выключены при старте) |
 
 - Выбор инструментов: `--tools` (`-t`), `--exclude-tools` (`-xt`),
-  `--no-tools`, `--no-builtin-tools`, `defaultTools` в конфигурации.
+  `--no-tools`, `--no-builtin-tools`, `default-tools` в конфигурации.
 - Каждый вызов подчиняется правам и защитным механизмам (`permissions`).
 
 ## Веб-инструменты

@@ -1,6 +1,6 @@
 name: firefox
 version: 0.1.0
-api_version: "1"
+api-version: "1"
 runtime: mcp
 description:
   en: Firefox browser access through WebDriver BiDi (MCP stdio server)

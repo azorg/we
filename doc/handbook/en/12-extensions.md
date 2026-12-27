@@ -27,7 +27,7 @@ Extension permissions are explicit and denied by default: `permissions.fs`,
 ```yaml
 name: hello
 version: 0.1.0
-api_version: "1"
+api-version: "1"
 runtime: lua
 entry: main.lua
 description: {ru: "Пример", en: "Example"}

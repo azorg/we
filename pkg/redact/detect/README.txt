@@ -132,6 +132,12 @@ func EmbeddedYAML() string
     users can dump it, edit it (add templates, disable or delete troublesome
     ones) and load it back as an external library.
 
+func MigrateLegacyYAMLFile(path string) (bool, error)
+    MigrateLegacyYAMLFile rewrites legacy snake_case keys of a YAML redaction
+    library (before_any/after_any/reject_before/reject_after/ignore_case/
+    validate_full) to their canonical kebab-case names while preserving comments
+    and formatting. It returns whether the file changed.
+
 func ValidatorNames() []string
     ValidatorNames returns the sorted names of registered validators.
 
@@ -186,18 +192,22 @@ type ContextSpec struct {
 	Window int `json:"window,omitempty" yaml:"window,omitempty"`
 
 	// BeforeAny requires at least one substring in the window before the match.
-	BeforeAny []string `json:"before_any,omitempty" yaml:"before_any,omitempty"`
+	BeforeAny []string `json:"before-any,omitempty" yaml:"before-any,omitempty"`
 
 	// AfterAny requires at least one substring in the window after the match.
-	AfterAny []string `json:"after_any,omitempty" yaml:"after_any,omitempty"`
+	AfterAny []string `json:"after-any,omitempty" yaml:"after-any,omitempty"`
 
 	// RejectBefore rejects a match when a substring occurs before it.
-	RejectBefore []string `json:"reject_before,omitempty" yaml:"reject_before,omitempty"`
+	RejectBefore []string `json:"reject-before,omitempty" yaml:"reject-before,omitempty"`
 
 	// RejectAfter rejects a match when a substring occurs after it.
-	RejectAfter []string `json:"reject_after,omitempty" yaml:"reject_after,omitempty"`
+	RejectAfter []string `json:"reject-after,omitempty" yaml:"reject-after,omitempty"`
 }
     ContextSpec describes declarative context checks around a match.
+
+func (c *ContextSpec) UnmarshalJSON(data []byte) error
+    UnmarshalJSON decodes a context specification with both canonical kebab-case
+    keys and legacy snake_case aliases.
 
 type Library struct {
 	// Version is the library format version.
@@ -306,14 +316,18 @@ type Template struct {
 	Dictionary string `json:"dictionary,omitempty"`
 
 	// IgnoreCase enables case-insensitive dictionary word matching.
-	IgnoreCase bool `json:"ignore_case,omitempty"`
+	IgnoreCase bool `json:"ignore-case,omitempty"`
 
 	// Words is an inline word list for a word-list template.
 	Words []string `json:"words,omitempty"`
 
 	// ValidateFull runs validators against the full match instead of the
 	// capture span.
-	ValidateFull bool `json:"validate_full,omitempty"`
+	ValidateFull bool `json:"validate-full,omitempty"`
 }
     Template is one declarative detection template.
+
+func (t *Template) UnmarshalJSON(data []byte) error
+    UnmarshalJSON decodes a template with both canonical kebab-case keys and
+    legacy snake_case aliases.
 

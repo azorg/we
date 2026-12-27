@@ -553,7 +553,7 @@ def config_tree_tmux_check(bin_path, tmp):
         if r.returncode != 0:
             print("cli-pty-check: FAIL: config tree tmux start: " + r.stderr.strip())
             return False
-        text = wait_text("tree", "selected: (1/69)")
+        text = wait_text("tree", "selected: (1/66)")
         if not text:
             return False
         if "hint: TAB/arrows cycle, Enter opens, Esc goes back" not in text:
@@ -562,9 +562,9 @@ def config_tree_tmux_check(bin_path, tmp):
         full = capture("tree", scrollback=True)
         for expected in (
             "Configuration  [config]",
-            "(1/69) Show configuration",
-            "(4/69) Theme",
-            "(69/69) Limits",
+            "(1/66) Show configuration",
+            "(4/66) Theme",
+            "(66/66) Limits",
         ):
             if expected not in full:
                 print(f"cli-pty-check: FAIL: implicit config branch tree missing {expected!r}: {full[-1600:]!r}")
@@ -575,22 +575,22 @@ def config_tree_tmux_check(bin_path, tmp):
                 return False
 
         tmux("send-keys", "-t", "tree", "BTab")
-        text = wait_text("tree", "selected: (69/69)")
+        text = wait_text("tree", "selected: (66/66)")
         if not text:
             return False
-        if "> (69/69) Limits" not in text:
+        if "> (66/66) Limits" not in text:
             print(f"cli-pty-check: FAIL: config branch Shift+Tab wrap missing selected item: {text[-1200:]!r}")
             return False
         tmux("send-keys", "-t", "tree", "Tab")
-        text = wait_text("tree", "selected: (1/69)")
+        text = wait_text("tree", "selected: (1/66)")
         if not text:
             return False
         tmux("send-keys", "-t", "tree", "Tab")
-        text = wait_text("tree", "selected: (2/69)")
+        text = wait_text("tree", "selected: (2/66)")
         if not text:
             return False
         tmux("send-keys", "-t", "tree", "BTab")
-        text = wait_text("tree", "selected: (1/69)")
+        text = wait_text("tree", "selected: (1/66)")
         if not text:
             return False
         if text.count("selected:") != 1 or text.count("hint: TAB/arrows cycle") != 1:
@@ -622,7 +622,7 @@ def config_tree_tmux_check(bin_path, tmp):
         if r.returncode != 0:
             print("cli-pty-check: FAIL: config value tmux start: " + r.stderr.strip())
             return False
-        if not wait_text("value", "selected: (1/69)"):
+        if not wait_text("value", "selected: (1/66)"):
             return False
         tmux("send-keys", "-t", "value", "-l", "theme")
         tmux("send-keys", "-t", "value", "Tab")

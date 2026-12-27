@@ -263,27 +263,27 @@ func TestPiConfigToolsAndValidationFailClosed(t *testing.T) {
 func TestPiConfigTreeAndMenuSourceRoundTrip(t *testing.T) {
 	tree := BuildMenuTree()
 	for _, path := range []string{
-		"config:defaultProvider", "config:defaultThinkingLevel",
-		"config:thinkingBudgets", "config:modelThinkingLevels", "config:enabledModels",
-		"config:tools.defaultTools", "config:tools.allow", "config:tools.deny",
-		"config:sessions.dir", "config:sessions.compaction.enabled",
-		"config:sessions.compaction.reserveTokens", "config:sessions.compaction.keepRecentTokens",
-		"config:sessions.branchSummary.enabled", "config:sessions.branchSummary.reserveTokens",
-		"config:sessions.branchSummary.skipPrompt",
-		"config:branchSummary.enabled", "config:extensions.paths", "config:extensions.enabled",
-		"config:paths.sessionDir", "config:paths.extensionDir", "config:paths.agentDir",
-		"config:retry.enabled", "config:retry.maxRetries", "config:retry.provider.timeoutMs",
-		"config:timeout.requestMs", "config:timeout.headerMaxMs", "config:offline", "config:telemetry",
-		"config:steeringMode", "config:followUpMode", "config:externalEditor",
-		"config:treeFilterMode", "config:fullscreenExitOutput", "config:fullscreenCopyOnSelect",
-		"config:fullscreenWheelScrollLines", "config:editorPaddingX", "config:outputPad",
-		"config:autocompleteMaxVisible", "config:showHardwareCursor", "config:clearOnShrink",
-		"config:showTerminalProgress", "config:shellPath", "config:shellCommandPrefix",
-		"config:httpIdleTimeoutMs", "config:showImages", "config:images.autoResize",
-		"config:images.blockImages", "config:markdown.codeBlockIndent", "config:markdown.mermaid",
-		"config:terminal.showImages", "config:terminal.imageWidthCells",
-		"config:terminal.clearOnShrink", "config:terminal.showTerminalProgress",
-		"config:terminal.hyperlinks", "config:terminal.images", "config:terminal.trueColor",
+		"config:default-provider", "config:default-thinking-level",
+		"config:thinking-budgets", "config:model-thinking-levels", "config:enabled-models",
+		"config:tools.default-tools", "config:tools.allow", "config:tools.deny",
+		"config:session-dir", "config:compaction.enabled",
+		"config:compaction.reserve-tokens", "config:compaction.keep-recent-tokens",
+		"config:branch-summary.enabled", "config:branch-summary.reserve-tokens",
+		"config:branch-summary.skip-prompt",
+		"config:branch-summary.enabled", "config:extensions.paths", "config:extensions.enabled",
+		"config:session-dir", "config:paths.extension-dir", "config:paths.agent-dir",
+		"config:retry.enabled", "config:retry.max-retries", "config:retry.provider.timeout-ms",
+		"config:timeout.request-ms", "config:timeout.header-max-ms", "config:offline", "config:telemetry",
+		"config:steering-mode", "config:follow-up-mode", "config:external-editor",
+		"config:tree-filter-mode", "config:fullscreen-exit-output", "config:fullscreen-copy-on-select",
+		"config:fullscreen-wheel-scroll-lines", "config:editor-padding-x", "config:output-pad",
+		"config:autocomplete-max-visible", "config:show-hardware-cursor", "config:clear-on-shrink",
+		"config:show-terminal-progress", "config:shell-path", "config:shell-command-prefix",
+		"config:http-idle-timeout-ms", "config:show-images", "config:images.auto-resize",
+		"config:images.block-images", "config:markdown.code-block-indent", "config:markdown.mermaid",
+		"config:terminal.show-images", "config:terminal.image-width-cells",
+		"config:terminal.clear-on-shrink", "config:terminal.show-terminal-progress",
+		"config:terminal.hyperlinks", "config:terminal.images", "config:terminal.true-color",
 		"config:packages", "config:skills", "config:prompts", "config:themes",
 	} {
 		node, err := tree.Find(path)
@@ -296,32 +296,32 @@ func TestPiConfigTreeAndMenuSourceRoundTrip(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	src := NewMenuSource(NewService(dir))
 	for _, tc := range []struct{ path, value, want string }{
-		{"config:defaultProvider", "local", "local"},
-		{"config:defaultThinkingLevel", "high", "high"},
-		{"config:thinkingBudgets", "medium=12000,high=24000", "high=24000,medium=12000"},
-		{"config:modelThinkingLevels", "local/m1=low", "local/m1=low"},
-		{"config:enabledModels", "local/*", "local/*"},
-		{"config:tools.defaultTools", "read,bash", "read,bash"},
-		{"config:defaultTools", "+web_search,-bash", "+web_search,-bash"},
-		{"config:sessions.dir", "/tmp/sessions", "/tmp/sessions"},
-		{"config:sessions.compaction.reserveTokens", "4096", "4096"},
-		{"config:branchSummary.skipPrompt", "true", "true"},
+		{"config:default-provider", "local", "local"},
+		{"config:default-thinking-level", "high", "high"},
+		{"config:thinking-budgets", "medium=12000,high=24000", "high=24000,medium=12000"},
+		{"config:model-thinking-levels", "local/m1=low", "local/m1=low"},
+		{"config:enabled-models", "local/*", "local/*"},
+		{"config:tools.default-tools", "read,bash", "read,bash"},
+		{"config:tools.default-tools", "+web_search,-bash", "+web_search,-bash"},
+		{"config:session-dir", "/tmp/sessions", "/tmp/sessions"},
+		{"config:compaction.reserve-tokens", "4096", "4096"},
+		{"config:branch-summary.skip-prompt", "true", "true"},
 		{"config:extensions.paths", "./ext1", "./ext1"},
-		{"config:paths.extensionDir", "/tmp/ext", "/tmp/ext"},
-		{"config:retry.maxRetries", "5", "5"},
-		{"config:retry.provider.timeoutMs", "2500", "2500"},
-		{"config:timeout.requestMs", "1500", "1500"},
-		{"config:timeout.headerMaxMs", "250000", "250000"},
+		{"config:paths.extension-dir", "/tmp/ext", "/tmp/ext"},
+		{"config:retry.max-retries", "5", "5"},
+		{"config:retry.provider.timeout-ms", "2500", "2500"},
+		{"config:timeout.request-ms", "1500", "1500"},
+		{"config:timeout.header-max-ms", "250000", "250000"},
 		{"config:offline", "true", "true"},
-		{"config:steeringMode", "all", "all"},
-		{"config:externalEditor", "nano", "nano"},
-		{"config:fullscreenWheelScrollLines", "auto", "auto"},
-		{"config:editorPaddingX", "2", "2"},
-		{"config:outputPad", "0", "0"},
-		{"config:httpIdleTimeoutMs", "disabled", "disabled"},
-		{"config:showImages", "false", "false"},
-		{"config:terminal.showImages", "true", "true"},
-		{"config:images.blockImages", "true", "true"},
+		{"config:steering-mode", "all", "all"},
+		{"config:external-editor", "nano", "nano"},
+		{"config:fullscreen-wheel-scroll-lines", "auto", "auto"},
+		{"config:editor-padding-x", "2", "2"},
+		{"config:output-pad", "0", "0"},
+		{"config:http-idle-timeout-ms", "disabled", "disabled"},
+		{"config:show-images", "false", "false"},
+		{"config:terminal.show-images", "true", "true"},
+		{"config:images.block-images", "true", "true"},
 		{"config:markdown.mermaid", "final", "final"},
 		{"config:terminal.hyperlinks", "auto", "auto"},
 		{"config:packages", "npm:pkg1,npm:pkg2", "npm:pkg1,npm:pkg2"},
@@ -346,19 +346,19 @@ func TestPiConfigTreeAndMenuSourceRoundTrip(t *testing.T) {
 		loaded.Retry.Provider.TimeoutMs != 2500 {
 		t.Errorf("persisted config not updated: %+v", loaded)
 	}
-	for _, path := range []string{"config:tools.defaultTools", "config:defaultProvider", "config:markdown.mermaid", "config:packages"} {
+	for _, path := range []string{"config:tools.default-tools", "config:default-provider", "config:markdown.mermaid", "config:packages"} {
 		if err := src.Unset(path); err != nil {
 			t.Errorf("Unset(%s): %v", path, err)
 		}
 	}
 	for _, bad := range []struct{ path, value string }{
-		{"config:tools.defaultTools", "read,+bash"},
+		{"config:tools.default-tools", "read,+bash"},
 		{"config:telemetry", "true"},
-		{"config:editorPaddingX", "4"},
-		{"config:outputPad", "2"},
-		{"config:autocompleteMaxVisible", "2"},
-		{"config:fullscreenWheelScrollLines", "101"},
-		{"config:steeringMode", "bogus"},
+		{"config:editor-padding-x", "4"},
+		{"config:output-pad", "2"},
+		{"config:autocomplete-max-visible", "2"},
+		{"config:fullscreen-wheel-scroll-lines", "101"},
+		{"config:steering-mode", "bogus"},
 	} {
 		if err := src.Set(bad.path, bad.value); err == nil {
 			t.Errorf("Set(%s,%s) unexpectedly succeeded", bad.path, bad.value)
@@ -401,7 +401,7 @@ func TestModelsAliasMergedOnLoadAndNormalizedOnWrite(t *testing.T) {
 	if strings.Contains(text, "\nmodels:") || strings.HasPrefix(text, "models:") {
 		t.Errorf("written config still uses the alias key:\n%s", text)
 	}
-	if !strings.Contains(text, "enabledModels:") || !strings.Contains(text, "alias/*") || !strings.Contains(text, "both/*") {
+	if !strings.Contains(text, "enabled-models:") || !strings.Contains(text, "alias/*") || !strings.Contains(text, "both/*") {
 		t.Errorf("written config lost the merged enabledModels list:\n%s", text)
 	}
 	// The removed menu leaf stays unknown; only enabledModels is addressable.
@@ -409,8 +409,8 @@ func TestModelsAliasMergedOnLoadAndNormalizedOnWrite(t *testing.T) {
 	if _, err := src.Get("config:models"); err == nil {
 		t.Error("config:models is still addressable through MenuSource")
 	}
-	if _, err := src.Get("config:enabledModels"); err != nil {
-		t.Errorf("config:enabledModels not addressable: %v", err)
+	if _, err := src.Get("config:enabled-models"); err != nil {
+		t.Errorf("config:enabled-models not addressable: %v", err)
 	}
 }
 

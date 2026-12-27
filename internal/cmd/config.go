@@ -12,7 +12,10 @@ import (
 	"strings"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/tui"
+	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/menu"
+	"github.com/azorg/we/pkg/redact/detect"
 )
 
 // configApp implements the `we config` command family (config.yaml).
@@ -152,6 +155,9 @@ func (configApp) Run(ctx context.Context, streams IO, args []string) int {
 		if err := config.Migrate(path, backup, noComments); err != nil {
 			outWritef(streams.Stderr, "we config migrate: %v\n", err)
 			return 1
+		}
+		for _, merr := range migrateAuxConfigFiles(dir) {
+			outWritef(streams.Stderr, "we config migrate: %v\n", merr)
 		}
 		outWritef(streams.Stdout, "config updated: %s\n", path)
 		return 0
@@ -625,6 +631,9 @@ func handleConfigFlags(streams IO, args []string) (bool, int) {
 			outWritef(streams.Stderr, "we: %v\n", err)
 			return true, 1
 		}
+		for _, merr := range migrateAuxConfigFiles(dir) {
+			outWritef(streams.Stderr, "we: %v\n", merr)
+		}
 		outWritef(streams.Stdout, "config updated: %s\n", path)
 		return true, 0
 	case "reset":
@@ -644,6 +653,38 @@ func handleConfigFlags(streams IO, args []string) (bool, int) {
 	default:
 		return false, 0
 	}
+}
+
+// migrateAuxConfigFiles rewrites legacy keys in user-owned auxiliary config
+// files (themes, redaction library, extension manifests) during an explicit
+// config migration. Errors are reported but do not hide a completed primary
+// config migration.
+func migrateAuxConfigFiles(dir string) []error {
+	var errs []error
+	if _, err := tui.MigrateThemeDir(filepath.Join(dir, "themes")); err != nil {
+		errs = append(errs, err)
+	}
+	if _, err := detect.MigrateLegacyYAMLFile(config.RedactionTemplatesPath(dir)); err != nil {
+		errs = append(errs, err)
+	}
+	extDir := filepath.Join(dir, "ext")
+	entries, err := os.ReadDir(extDir)
+	if err != nil {
+		if !os.IsNotExist(err) {
+			errs = append(errs, err)
+		}
+		return errs
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		manifest := ext.ManifestPath(filepath.Join(extDir, entry.Name()))
+		if _, err := ext.MigrateManifestFile(manifest); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errs
 }
 
 // EOF: "config.go"

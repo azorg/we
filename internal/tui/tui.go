@@ -2071,7 +2071,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	defer func() {
 		s.writeTerminalTeardown(out, regular)
 		if !regular {
-			// fullscreenExitOutput: leave a compact transcript tail and resume hint
+			// fullscreen-exit-output: leave a compact transcript tail and resume hint
 			// on the normal screen after leaving the alternate screen.
 			sid := "memory"
 			if s.sess != nil && s.sess.Header.ID != "" {

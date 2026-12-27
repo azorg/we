@@ -66,7 +66,7 @@ tags: [инструменты, события, хуки, манифест, пр�
 
 - `name` — Name is the extension identifier.
 - `version` — Version is the SemVer version.
-- `api_version` — APIVersion must be "1".
+- `api-version` — APIVersion must be "1".
 - `runtime` — Runtime is prompt, lua, go, python, mcp, or skill.
 - `description` — Description is a string or {ru,en} mapping.
 - `entry` — Entry is the entry file relative to the extension directory.

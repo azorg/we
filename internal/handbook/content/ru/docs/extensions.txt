@@ -50,7 +50,7 @@ we ext invoke ./mytool mytool_echo '{"text":"hi"}'
 |---|---|---|
 | `name` | да | Идентификатор в нижнем регистре `[a-z0-9][a-z0-9._-]*` |
 | `version` | да | SemVer 2.0.0 (`1.0.0`) |
-| `api_version` | да | Должно быть `"1"` |
+| `api-version` | да | Должно быть `"1"` |
 | `runtime` | да | `prompt`, `skill`, `lua`, `go`, `python` или `mcp` |
 | `description` | да | Строка или отображение `{ru: ..., en: ...}` |
 | `entry` | да | Файл входа относительно каталога расширения |
@@ -61,12 +61,13 @@ we ext invoke ./mytool mytool_echo '{"text":"hi"}'
 
 Неизвестные или неверные значения сообщает `we ext lint`; `--json` печатает
 машиночитаемую диагностику. Wildcard-значения `*` в правах `fs`, `net`,
-`exec` и `secrets` отклоняются.
+`exec` и `secrets` отклоняются. Legacy-ключ `api_version` принимается как
+алиас на чтение и переписывается в `api-version` командой `we config migrate`.
 
 ```yaml
 name: mytool
 version: 0.1.0
-api_version: "1"
+api-version: "1"
 runtime: lua
 description:
   en: Example tool
@@ -233,7 +234,7 @@ HTTP-endpoint'ам, но не содержит встроенного MCP-сер
 ```yaml
 name: echo-mcp
 version: 0.1.0
-api_version: "1"
+api-version: "1"
 runtime: mcp
 description: Echo MCP server
 entry: servers.yaml
@@ -894,7 +895,7 @@ string/table/math/coroutine.
 ```yaml
 name: mytool
 version: 0.1.0
-api_version: "1"
+api-version: "1"
 runtime: lua
 description:
   en: Example Lua tool

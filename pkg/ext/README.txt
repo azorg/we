@@ -122,6 +122,11 @@ func ManifestProvides(m Manifest, key string) []any
     ManifestProvides returns normalized entries for one provides key
     (tools/commands/hooks/providers/renderers) from a manifest.
 
+func MigrateManifestFile(path string) (bool, error)
+    MigrateManifestFile rewrites the legacy api_version manifest key to the
+    canonical api-version while preserving YAML comments and unrelated lines.
+    It returns whether the file changed.
+
 func New(baseDir, name, runtime string) (string, error)
     New scaffolds a new extension directory with manifest, entry and README.
 
@@ -528,7 +533,7 @@ type Manifest struct {
 	Version string `yaml:"version" json:"version"`
 
 	// APIVersion must be "1".
-	APIVersion string `yaml:"api_version" json:"api_version"`
+	APIVersion string `yaml:"api-version" json:"api-version"`
 
 	// Runtime is prompt, lua, go, python, mcp, or skill.
 	Runtime string `yaml:"runtime" json:"runtime"`

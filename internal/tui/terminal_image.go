@@ -748,7 +748,7 @@ func (s *session) imageProbeAllowed() bool {
 }
 
 // inlineImageWidthCells is the configured inline image width in terminal cells
-// (terminal.imageWidthCells). Zero means the full available transcript width;
+// (terminal.image-width-cells). Zero means the full available transcript width;
 // positive values are clamped to a sane range.
 func (s *session) inlineImageWidthCells() int {
 	n := s.cfg.Terminal.ImageWidthCells

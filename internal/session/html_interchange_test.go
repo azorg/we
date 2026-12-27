@@ -93,7 +93,7 @@ func TestHTMLExportOmitsImageDataAndImportFailsClosed(t *testing.T) {
 	if strings.Contains(doc, "UE5HREFUQQ==") {
 		t.Fatalf("HTML embedded image base64 data")
 	}
-	if !strings.Contains(doc, `"images_omitted":true`) {
+	if !strings.Contains(doc, `"images-omitted":true`) {
 		t.Fatalf("HTML payload did not mark omitted images: %s", doc)
 	}
 	if _, err := ParseHTML([]byte(doc)); err == nil || !strings.Contains(err.Error(), "omits image data") {
@@ -163,7 +163,7 @@ func TestParseHTMLErrors(t *testing.T) {
 		{name: "unknown block field", data: wrap(`{"format":"we-session","version":1,"header":{"type":"header","version":1},"messages":[{"role":"user","content":[{"type":"text","text":"x","extra":1}]}]}`), want: "decode HTML message"},
 		{name: "missing block type", data: wrap(`{"format":"we-session","version":1,"header":{"type":"header","version":1},"messages":[{"role":"user","content":[{"text":"x"}]}]}`), want: "missing type"},
 		{name: "invalid content value", data: wrap(`{"format":"we-session","version":1,"header":{"type":"header","version":1},"messages":[{"role":"user","content":tru}]}`), want: "decode HTML payload"},
-		{name: "missing customType", data: wrap(`{"format":"we-session","version":1,"header":{"type":"header","version":1},"custom":[{"type":"custom","data":1}]}`), want: "missing customType"},
+		{name: "missing customType", data: wrap(`{"format":"we-session","version":1,"header":{"type":"header","version":1},"custom":[{"type":"custom","data":1}]}`), want: "missing custom-type"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

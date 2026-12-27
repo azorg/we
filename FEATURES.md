@@ -242,7 +242,7 @@ JWT — три base64url-сегмента, а `Unmask` возвращает ис
   внешних зависимостей и без сервера в проекте): объявления Go через
   `go/parser`/`go/ast`, заголовки/секции Markdown/текст/man, карта
   пакетов; JSON-кэш `${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json`
-  (0600, `schema_version`, вне git) пересобирается сам по размеру/`mtime`
+  (0600, `schema-version`, вне git) пересобирается сам по размеру/`mtime`
   и git `HEAD` перед запросом — ручной `make index` не нужен.
 - **Три поверхности из одного кода:** CLI `we idx build|check|stats|search|sym|refs|file|map|docs|mcp`
   (`--root`, `--json`, `--limit`; компактные диапазоны `path:start-end`),

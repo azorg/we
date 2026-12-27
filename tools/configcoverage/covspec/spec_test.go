@@ -144,7 +144,7 @@ func TestProbe(t *testing.T) {
 		src          *stubSource
 		want         string
 	}{
-		{"first different choice beats pin", "config:defaultProvider", menu.ValueString, &stubSource{current: "original", choices: []menu.Choice{{Value: "original"}, {Value: "next"}, {Value: "later"}}}, "next"},
+		{"first different choice beats pin", "config:default-provider", menu.ValueString, &stubSource{current: "original", choices: []menu.Choice{{Value: "original"}, {Value: "next"}, {Value: "later"}}}, "next"},
 		{"only current choice", "", menu.ValueString, &stubSource{current: "original", choices: []menu.Choice{{Value: "original"}}}, "original"},
 		{"failed read ignores returned value", "", menu.ValueString, &stubSource{current: "original", getErr: unavailable, choices: []menu.Choice{{Value: "original"}, {Value: "next"}}}, "original"},
 		{"failed choices uses schema pin", "models:providers.<name>.headers", menu.ValueMap, &stubSource{current: "Other=2", choicesErr: unavailable, choices: []menu.Choice{{Value: "ignore"}}}, "X-Test=1"},

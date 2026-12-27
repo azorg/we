@@ -23,6 +23,7 @@ import "github.com/azorg/we/pkg/ext"
 - [func ManifestDBMaxMB](#ManifestDBMaxMB)
 - [func ManifestPath](#ManifestPath)
 - [func ManifestProvides](#ManifestProvides)
+- [func MigrateManifestFile](#MigrateManifestFile)
 - [func New](#New)
 - [func ParseFrontmatter](#ParseFrontmatter)
 - [func PermissionAllowsHost](#PermissionAllowsHost)
@@ -252,7 +253,7 @@ const ToolFilterHook = "tool_call_before"
 ```
 
 <a name="DescriptionText"></a>
-## func [DescriptionText](<ext.go#L69-L87>)
+## func [DescriptionText](<ext.go#L165-L183>)
 
 DescriptionText returns a readable description (string or {ru,en}).
 
@@ -340,7 +341,7 @@ func IsEnabled(dir, name string) bool
 ```
 
 <a name="Lint"></a>
-## func [Lint](<ext.go#L330-L349>)
+## func [Lint](<ext.go#L426-L445>)
 
 Lint validates the manifest and entry file in dir.
 
@@ -368,7 +369,7 @@ func ManifestDBMaxMB(m Manifest) (int, bool)
 ```
 
 <a name="ManifestPath"></a>
-## func [ManifestPath](<ext.go#L30-L38>)
+## func [ManifestPath](<ext.go#L31-L39>)
 
 ManifestPath returns the manifest path in dir (YAML default, JSON second).
 
@@ -386,8 +387,19 @@ ManifestProvides returns normalized entries for one provides key
 func ManifestProvides(m Manifest, key string) []any
 ```
 
+<a name="MigrateManifestFile"></a>
+## func [MigrateManifestFile](<ext.go#L118-L162>)
+
+MigrateManifestFile rewrites the legacy api_version manifest key to the
+canonical api-version while preserving YAML comments and unrelated lines.
+It returns whether the file changed.
+
+```go
+func MigrateManifestFile(path string) (bool, error)
+```
+
 <a name="New"></a>
-## func [New](<ext.go#L352-L605>)
+## func [New](<ext.go#L448-L701>)
 
 New scaffolds a new extension directory with manifest, entry and README.
 
@@ -443,7 +455,7 @@ func ResolveSkillFile(path string) string
 ```
 
 <a name="Runtimes"></a>
-## func [Runtimes](<ext.go#L25-L27>)
+## func [Runtimes](<ext.go#L26-L28>)
 
 Runtimes lists supported extension runtimes.
 
@@ -572,7 +584,7 @@ type Diagnostic struct {
 ```
 
 <a name="Validate"></a>
-### func [Validate](<ext.go#L90-L240>)
+### func [Validate](<ext.go#L186-L336>)
 
 Validate checks manifest fields and permission safety (deny-by-default).
 
@@ -619,7 +631,7 @@ type Info struct {
 ```
 
 <a name="List"></a>
-### func [List](<ext.go#L608-L651>)
+### func [List](<ext.go#L704-L747>)
 
 List discovers extensions in roots (directories containing manifest.yaml/json).
 
@@ -1131,7 +1143,7 @@ type Manifest struct {
 	Version string `yaml:"version" json:"version"`
 
 	// APIVersion must be "1".
-	APIVersion string `yaml:"api_version" json:"api_version"`
+	APIVersion string `yaml:"api-version" json:"api-version"`
 
 	// Runtime is prompt, lua, go, python, mcp, or skill.
 	Runtime string `yaml:"runtime" json:"runtime"`
@@ -1160,7 +1172,7 @@ type Manifest struct {
 ```
 
 <a name="LoadManifest"></a>
-### func [LoadManifest](<ext.go#L41-L49>)
+### func [LoadManifest](<ext.go#L42-L50>)
 
 LoadManifest reads a manifest.yaml|json file.
 

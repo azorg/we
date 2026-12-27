@@ -188,24 +188,30 @@ JSON читается и сохраняет формат при обновлен
 сохраняются при записи; `strict-config: true` или
 `WE_STRICT_CONFIG=true` включает fail-closed ошибку вместо предупреждения.
 
+Собственные YAML/JSON-файлы используют ключи и теги в `kebab-case`
+(`config.yaml`, `models.yaml`, темы, манифесты расширений, библиотеки
+redaction). Старые ключи `camelCase`/`snake_case` принимаются как алиасы на
+чтение и переписываются в канонический `kebab-case` командой `we config
+migrate` или при следующей записи; значения и комментарии сохраняются.
+
 ### pi-совместимые настройки ресурсов
 
 `config.yaml` принимает pi-совместимые ключи ресурсов и применяет их в
 рантайме в `we run`, `we tui`, `we ext ...`, `we mcp ...` и `we doctor`:
-`extensions.dir` и `paths.extensionDir` переопределяют каталог обнаружения
+`extensions.dir` и `paths.extension-dir` переопределяют каталог обнаружения
 пользовательских расширений (побеждает `extensions.dir`), `extensions.paths`
 добавляет явные локальные файлы/каталоги расширений с семантикой
 `-e/--extension`, `extensions.sources` и `extensions.catalogs` добавляют
 локальные корни обнаружения, `extensions.enabled`/`extensions.disabled`
 фильтруют включённые расширения вместе с `extensions.yaml` (побеждает
 `disabled`; непустой `enabled` включает только перечисленные расширения), а
-`extensions.defaultPermissions` предоставляет перечисленные имена
+`extensions.default-permissions` предоставляет перечисленные имена
 способностей (`fs`, `net`, `exec`, `secrets`, `model`, `agent`, `session`,
 `storage`, `events`, `ui`, `config`) дополнительно к правам манифеста (записи
 манифеста приоритетнее; неизвестные имена дают предупреждение и игнорируются).
 Нелокальные источники (`npm:`, `git:`, `http(s)://`, `ssh://`) пропускаются
 с предупреждением, потому что `we` никогда не скачивает пакеты и не запускает
-Node (`D-48`). `paths.agentDir` задаёт эффективный каталог агента для
+Node (`D-48`). `paths.agent-dir` задаёт эффективный каталог агента для
 ресурсов, состояния, сессий и диагностики, когда `--agent-dir`/`WE_AGENT_DIR`
 не заданы; расположение самого файла конфигурации остаётся прежним.
 
@@ -269,7 +275,7 @@ OAuth остаётся по `D-35`.
 `openai-completions`, `google-generative-ai`, `ollama`), `base-url`,
 `provider-proxy`, `provider-tls-insecure`, `model`, `proxy`,
 `tls-insecure`, `name`, `context-window`,
-`max-tokens`, `thinking`, `tools`, `api-key` (скрытый ввод; пусто —
+`max-tokens`, `thinking`, `tools`, `api_key` (скрытый ввод; пусто —
 сохранить существующий ключ), `pricing` (1 — облачный тариф, 2 —
 локальная энергия, 3 — пропустить), затем `save` (`Y`/`last`/`default`/
 `auto`/`n`). `Enter` принимает предложенное значение в скобках, `Esc`
@@ -489,16 +495,16 @@ limits:
   bash-file-size-mb: 0            # 0 = без лимита; ulimit -f для записи shell
 ```
 
-`limits.llm-timeout-seconds` (или `timeout.requestMs`) задаёт суммарный
+`limits.llm-timeout-seconds` (или `timeout.request-ms`) задаёт суммарный
 бюджет не-streaming запроса, а для streaming — базовый бюджет ожидания
 подключения/заголовков и простоя между событиями потока: активный поток с
-идущими дельтами не обрывается по суммарному времени; `timeout.connectMs`
-ограничивает подключение/TLS, `timeout.idleMs` — простой между событиями
-(0 = бюджет запроса), `timeout.headerMaxMs` — потолок эскалации бюджета
+идущими дельтами не обрывается по суммарному времени; `timeout.connect-ms`
+ограничивает подключение/TLS, `timeout.idle-ms` — простой между событиями
+(0 = бюджет запроса), `timeout.header-max-ms` — потолок эскалации бюджета
 заголовков (0 = 300000 мс). Таймаут ожидания заголовков до получения
-первых байт/дельт повторяется в пределах `retry.maxRetries` (по умолчанию 2)
+первых байт/дельт повторяется в пределах `retry.max-retries` (по умолчанию 2)
 с backoff/отменой; после каждого header-таймаута бюджет заголовков
-удваивается до `timeout.headerMaxMs` (по умолчанию 300000 мс = 300 с);
+удваивается до `timeout.header-max-ms` (по умолчанию 300000 мс = 300 с);
 простой потока (`stream idle`) и ошибки после первой дельты не
 повторяются. `max-steps` — мягкая контрольная точка шагов: при
 достижении окна продуктивная работа продолжается автоматически следующим
@@ -531,7 +537,7 @@ JSONL/RPC передают `retry` с `phase: provider_auto_resume`.
 `/config provider-auto-resume.disable true`, затем перезапуск `we`; `reload`
 недостаточно. `retry.enabled: false` отключает короткие и длинные повторы.
 Если провайдер требует ждать больше 30 секунд, короткий повтор пропускается,
-даже если `retry.maxDelayMs` или `retry.provider.maxRetryDelayMs` заданы выше.
+даже если `retry.max-delay-ms` или `retry.provider.max-retry-delay-ms` заданы выше.
 Следующая допустимая фаза соблюдает этот срок без сокращения.
 Независимая настройка `auto-continue-at-usage-limit` по умолчанию выключена.
 
@@ -573,7 +579,7 @@ we run --mode json "дай JSONL-события"  # машиночитаемый
 
 `--system-prompt` заменяет встроенный блок (пп. 1–3, 6–7), сохраняя дополнение, скилы и `# Redaction`. Точный запрос без отправки показывает `we run --preview-request` в CLI и `/preview-request` в TUI.
 
-Инструменты на старте задаются `tools.defaultTools` (или pi-совместимым верхнеуровневым `defaultTools`): обычные имена заменяют встроенный набор, записи `+name`/`-name` добавляют или убирают инструменты и не смешиваются с обычными именами; `tools.allow`/`tools.deny` корректируют выбор, а `--tools` переопределяет или уточняет его на запуск (`we config tools.defaultTools read,bash`).
+Инструменты на старте задаются `tools.default-tools` (или pi-совместимым верхнеуровневым `default-tools`): обычные имена заменяют встроенный набор, записи `+name`/`-name` добавляют или убирают инструменты и не смешиваются с обычными именами; `tools.allow`/`tools.deny` корректируют выбор, а `--tools` переопределяет или уточняет его на запуск (`we config tools.default-tools read,bash`).
 
 По умолчанию действует режим `chat`: ни один инструмент (чтение/запись/
 команды/сеть/расширения) не выполняется без явного разрешения. В
@@ -1621,7 +1627,7 @@ Kitty/Ghostty/WezTerm/Warp/Herdr/Rex/Orca (`ORCA_IMAGE_PROTOCOL=kitty`) и
 iTerm2 (`ESC ]1337;File=`) в iTerm2, а также в терминалах, ответивших на
 активную пробу Kitty graphics (`ESC _G … a=q` → `OK`), например в `cterm`;
 в tmux/screen, неизвестных терминалах без ответа на пробу,
-при `terminal.showImages: false` (или алиасе `showImages: false`) и
+при `terminal.show-images: false` (или алиасе `show-images: false`) и
 `terminal.images: false` остаётся текстовая метка `[image <mime>]` без
 графических escape. Изображение в Markdown (отдельная строка вида
 `![alt]` + путь или URL в круглых скобках) выводится так же inline: локальный файл (абсолютный путь,
@@ -1635,9 +1641,9 @@ iTerm2 (`ESC ]1337;File=`) в iTerm2, а также в терминалах, о�
 `regular` остаётся текстовая метка `[image: <alt>]`. Обычная веб-ссылка
 копируется кликом или **Alt+L**. Если видно несколько ссылок или фото,
 соответствующая клавиша открывает меню: ↑/↓ — выбор, Enter — подтвердить,
-Esc — отменить. Ссылки за пределами экрана недоступны. Ключи: `terminal.showImages`
+Esc — отменить. Ссылки за пределами экрана недоступны. Ключи: `terminal.show-images`
 (включить вывод, умолч.
-`true`), `terminal.imageWidthCells` (предельная ширина в ячейках, умолч. `0` —
+`true`), `terminal.image-width-cells` (предельная ширина в ячейках, умолч. `0` —
 доступная ширина транскрипта; положительное значение ограничивает
 ширину, кламп 200; изображение не растягивается сверх натурального размера),
 `terminal.images` (`auto|kitty|iterm2|false`, умолч. `auto` — определение по
@@ -1733,9 +1739,9 @@ rendered: <warning>`); в цветном режиме роли (рамки, те
 промежуточный вывод между вопросом и ответом (thinking, инструменты,
 approval, статусы, ошибки, очереди) и итоговый ответ ассистента
 (`Assistant:` + markdown). Тема задаёт тон и фон вопроса и ответа
-(`userMessageText`/`userMessageBg`, `assistantMessageText`/`assistantMessageBg`);
+(`user-message-text`/`user-message-bg`, `assistant-message-text`/`assistant-message-bg`);
 промежуточный вывод приглушается менее контрастным цветом темы
-(`intermediateText`/`intermediateBg`, fallback `muted`). Маркеры читаемы
+(`intermediate-text`/`intermediate-bg`, fallback `muted`). Маркеры читаемы
 без цвета; plain/`NO_COLOR` остаётся читаемым. Раскладка адаптируется к размеру терминала (`REQ-TUI-020`): 80x24 и
 больше сохраняют полный двухстрочный футер; малые терминалы вплоть до
 40x10 используют компактный однострочный футер с сокращённым каталогом и
@@ -1828,7 +1834,7 @@ capability-API (`we.fs`, `we.exec`, `we.secrets`, `we.config`, `we.net`,
 go/parser и go/ast; заголовки и секции Markdown/текст/man; карта
 пакетов) без внешних зависимостей. JSON-кэш лежит вне git в
 `${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json` (режим 0600,
-schema_version) и обновляется сам по размеру/`mtime` файлов и git HEAD
+schema-version) и обновляется сам по размеру/`mtime` файлов и git HEAD
 перед каждым запросом — ручной шаг `make index` не требуется.
 
 - CLI: `we idx build|check|stats|search <text>|sym <name>|refs <name>|file <path>|map [filter]|docs [filter]|mcp`; опции `--root DIR`, `--json`, `--limit N` (по умолчанию 200, максимум 500), `build --maps` пересобирает `doc/ai/index/{PACKAGES,DOCS,README}.txt`.
@@ -1836,7 +1842,7 @@ schema_version) и обновляется сам по размеру/`mtime` ф�
 - Встроенный инструмент агента `idx` (только чтение): действия `search|sym|refs|file|map|docs|stats`, вход `action`/`query`/`limit`; входит в read-only класс прав (`ask`/`accept-edits`/`full-access`, директивы `read-all`/`all`, read-гранты каталогов).
 - Другие агенты: `we idx mcp` запускает stdio JSON-RPC 2.0 MCP-сервер (`initialize` с эхом protocolVersion, `ping`, `tools/list`, `tools/call`) с инструментами `search|symbol|refs|file|map|docs|stats` и без сетевых портов; открытый JSON-кэш можно читать и напрямую.
 - Безопасность: симлинки, двоичные файлы и секретные файлы не индексируются; секретоподобные значения редактируются в выводе CLI/JSON/инструмента/MCP; кэш 0600/0700, записывается атомарно и читается с O_NOFOLLOW.
-- `we doctor` и `we idx stats` показывают состояние кэша, schema_version и счётчики.
+- `we doctor` и `we idx stats` показывают состояние кэша, schema-version и счётчики.
 - Лимиты и критерии: сборка ≤2 с на ≤200 тыс. строк, кэш ≤5 МБ на 100 тыс. строк, p95 запроса in-process ≤50 мс; размеры вывода и запроса ограничены.
 
 ```bash
@@ -1919,8 +1925,8 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 
 - `~/.we/config.yaml` (`config.json`) — настройки: тема, права,
   маскирование, лимиты, TUI/мышь, `session-dir`; pi-алиас `models` —
-  только входной алиас `enabledModels` (сливается при загрузке,
-  записывается как `enabledModels`; отдельного листа и команды нет);
+  только входной алиас `enabled-models` (сливается при загрузке,
+  записывается как `enabled-models`; отдельного листа и команды нет);
 - `~/.we/models.yaml` (`models.json`) — провайдеры и модели
   (`default-model`, `default-ref`, `last-model`, `providers`, цены/энергия);
   `default-model` принимает `provider/model[:thinking]`, `last`, `default`
@@ -2063,13 +2069,13 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `capture` | Номер или имя группы, которую нужно заменить; по умолчанию группа `secret`, иначе всё совпадение |
 | `captures` | Список групп (номеров/имён) для нескольких чувствительных частей одного выражения |
 | `validators` | Именованные проверки значения/контекста (контрольные суммы, формат, отсев ложных срабатываний) |
-| `validate_full` | Проверять `validators` на полном совпадении (нужно для выражения с несколькими `capture`) |
-| `context` | Декларативные проверки контекста: `window`, `before_any`, `after_any`, `reject_before`, `reject_after` |
+| `validate-full` | Проверять `validators` на полном совпадении (нужно для выражения с несколькими `capture`) |
+| `context` | Декларативные проверки контекста: `window`, `before-any`, `after-any`, `reject-before`, `reject-after` |
 | `replace` | Правило замены (`transform.Rule`, см. B.2) |
 | `priority` | Приоритет при совпадающих диапазонах (больше — раньше) |
 | `disabled` | Отключить шаблон (в том числе встроенный) |
 | `dictionary` | Имя словаря для слово-шаблона (когда `pattern` пуст) |
-| `ignore_case` | Регистронезависимое совпадение слово-шаблона |
+| `ignore-case` | Регистронезависимое совпадение слово-шаблона |
 | `words` | Встроенный список слов слово-шаблона (во внешнем шаблоне; во встроенной библиотеке не используется) |
 
 Пример шаблона с чувствительной частью внутри сложного выражения:
@@ -2080,7 +2086,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
   description: Russian internal passport series and number
   pattern: '(?i)паспорт[^\n]{0,60}?(?P<series>\d{2}\s?\d{2})\D{0,20}?(?P<number>\d{6})(?:[^\d]|$)'
   captures: ["series", "number"]
-  validate_full: true
+  validate-full: true
   validators: ["passport_rf"]
   replace:
     kind: chars
@@ -2192,7 +2198,7 @@ TXT-формат: одна строка — один шаблон; поля ра
 Встроенная библиотека (`pkg/redact/detect/embedded.yaml`, 56 шаблонов с
 комментариями) встроена в исполняемый файл (`go:embed`) и используется, если в
 каталоге настроек нет файла `redaction-templates.yaml` (каталог: `WE_AGENT_DIR`,
-`paths.agentDir` или `~/.we`). Файл в каталоге настроек — основной способ
+`paths.agent-dir` или `~/.we`). Файл в каталоге настроек — основной способ
 настройки: при его наличии он заменяет встроенную библиотеку как базовую
 (поэтому удаление шаблона из файла действительно удаляет правило), а
 `redaction.libraries` по-прежнему подключает дополнительные библиотеки поверх.

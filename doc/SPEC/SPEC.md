@@ -365,7 +365,7 @@ pi/opencode/codewhale.
   пересчитывается при resize/новых сообщениях/смене размера и скрыта,
   когда контент помещается целиком. Проверка: `UI-007`, `AC-TUI-02`.
 - `REQ-TUI-008 (MUST)` **Паритет отображения с pi.** Fullscreen-лейаут MUST
-  соответствовать pi с оговорёнными отклонениями (`SPEC-T`): транскрипт с outputPad 1 и переносом по словам;
+  соответствовать pi с оговорёнными отклонениями (`SPEC-T`): транскрипт с output-pad 1 и переносом по словам;
   редактор обрамлён двумя горизонтальными линейками (`─` на всю ширину),
   без префикса `> `, с мягким переносом длинных строк; аппаратный курсор
   ровно в визуальной позиции текста (для 100 символов на 80 колонках —
@@ -399,13 +399,13 @@ pi/opencode/codewhale.
   рендерера (включая библиотечные диагностические записи `slog`/yconf в
   интерактивном TUI: они подавляются, а значимый результат операции
   остаётся в транскрипте) и не оставлять мусора/мерцания; при выходе из fullscreen
-  выводить транскрипт и подсказку возобновления (`fullscreenExitOutput`);
+  выводить транскрипт и подсказку возобновления (`fullscreen-exit-output`);
   MUST выводить inline-изображения вложений пользователя и markdown-изображений
   (`![alt](src)`: локальные файлы, `file://`, `data:`-URI; внешние URL не
   загружаются) по возможностям терминала (окружение и активная проба Kitty
   graphics `ESC _G ... a=q`; Kitty graphics `ESC _G` / iTerm2
   `ESC ]1337;File=`, `SPEC-T` §5.12): при недоступном протоколе (tmux,
-  screen, неизвестный терминал, `terminal.showImages: false`/
+  screen, неизвестный терминал, `terminal.show-images: false`/
   `terminal.images: false`) MUST оставаться текстовая метка
   `[image <mime>]`/`[image: <alt>]` без графических escape. Небольшие
   изображения MUST выводиться в натуральном размере без растягивания
@@ -476,7 +476,7 @@ pi/opencode/codewhale.
   `Enter` — отправить введённый текст без изменений (автодополнение не
   подставляется, `REQ-TUI-048`), `Tab` без меню — запустить подсказку;
   `Ctrl+C` дважды в пределах 500 мс — выход, иначе очистка; `Ctrl+D` —
-  выход только при пустом редакторе; двойной `Esc` — `doubleEscapeAction`
+  выход только при пустом редакторе; двойной `Esc` — `double-escape-action`
   (`tree`/`fork`/`none`). Проверка: `UI-003..UI-005`, `UI-014`, golden/
   PTY-сценарии, `AC-TUI-01/02`.
 - `REQ-TUI-013 (MUST)` **Потоки выполнения, инструменты, очереди и
@@ -485,7 +485,7 @@ pi/opencode/codewhale.
   инструментов — отдельные компоненты с аргументами/статусом/результатом/
   ошибкой/длительностью и сворачиванием (`Ctrl+O`, превью ~10–20 строк с
   `N more lines`), thinking-блоки — сворачиваемые (`Ctrl+T`, настройка
-  `hideThinkingBlock`); очередь сообщений MUST отображаться в зоне над
+  `hide-thinking-block`); очередь сообщений MUST отображаться в зоне над
   редактором (`Steering:`/`Follow-up:` + подсказка `Alt+Up`), а не как
   сообщения транскрипта; `Enter` во время работы — steering, `Alt+Enter`
   — follow-up (`one-at-a-time`/`all`), `Alt+Up` — вернуть очередь в
@@ -573,13 +573,13 @@ pi/opencode/codewhale.
   `AC-TUI-01/02`.
 - `REQ-TUI-016 (MUST)` **Семантические токены тем и возможности
   терминала.** TUI MUST использовать семантические цветовые токены
-  (accent/border*, success/error/warning, muted/dim/text, thinkingText,
-  selectedBg/searchMatch*, scrollbar*, userMessageText/Bg,
-  assistantMessageText/Bg, intermediateText/Bg, customMessage*, background
+  (accent/border*, success/error/warning, muted/dim/text, thinking-text,
+  selected-bg/search-match*, scrollbar*, user-message-text/Bg,
+  assistant-message-text/Bg, intermediate-text/Bg, custom-message-*, background
   (необязательный базовый фон экрана: светлая тема задаёт светлый фон,
   которым покрываются все строки/пустые ячейки, чтобы тёмный текст ввода
   оставался читаемым на любом фоне терминала; пустое значение оставляет
-  фон терминала), toolPending/Success/ErrorBg/toolTitle/toolOutput, md*, toolDiff*,
+  фон терминала), tool-pending/success/error-bg/tool-title/tool-output, md*, toolDiff*,
   syntax*, thinkingOff..Max, bashMode) с fallback-цепочками и
   пользовательскими YAML/JSON-темами (пустые message-токены наследуют
   `prompt`/`text`/`muted` и не задают фон); MUST запрашивать палитру
@@ -662,7 +662,7 @@ pi/opencode/codewhale.
   (пользовательский/проектный/глобальный, имя/путь) либо `none`, если
   элементов нет; секреты и значения секретов не выводятся. Блоки MUST не
   ломать 80x24/переносы, курсор, линейки, футер и скроллбар; при
-  `quietStartup` (`true`) приветствие скрывается, `header` — оставляет
+  `quiet-startup` (`true`) приветствие скрывается, `header` — оставляет
   только компактную строку версии. Проверка: golden `startup-80x24`,
   `UI-001`/`UI-021`, `AC-TUI-01/02/03`.
 - `REQ-TUI-022 (MUST)` **Автодополнение и справка для ВСЕХ команд TUI.**
@@ -705,7 +705,7 @@ pi/opencode/codewhale.
   после завершения хода (не только во время стриминга), иметь маркер
   `thinking:` в plain/`NO_COLOR` и сворачиваться/раскрываться `Ctrl+T`
   (см. `REQ-TUI-038/039`). Тон/фон запроса и ответа MUST задаваться темой
-  (`userMessageText/Bg`, `assistantMessageText/Bg`; fallback
+  (`user-message-text/Bg`, `assistant-message-text/Bg`; fallback
   `prompt`/`text`); при наличии фона у группы фон MUST применяться
   безусловно ко всей строке целиком — включая пробелы после текста, пустые
   участки до правого края терминала и ячейку полосы прокрутки, — а не
@@ -716,7 +716,7 @@ pi/opencode/codewhale.
   tool/bash-компоненты, промежуточный текст, approval/denied,
   статусы/ошибки, очереди) MUST быть более бледным и менее заметным, чем
   вопрос и ответ: приглушённая низкоконтрастная раскраска темы
-  (`intermediateText/Bg`; fallback `muted`), без ярких акцентов и
+  (`intermediate-text/Bg`; fallback `muted`), без ярких акцентов и
   контрастного фона; промежуточные сообщения MUST NOT быть контрастными и
   не должны конкурировать с вопросом/ответом, сохраняя смысловые маркеры.
   Итоговый ответ модели (`Assistant:` + markdown) MUST быть достаточно
@@ -797,15 +797,15 @@ pi/opencode/codewhale.
   относительно его эффективного фона: `background` темы, если задан, иначе
   фон терминала по умолчанию (проверка — тёмный `16,16,16`, WCAG 2.1).
   Контраст MUST быть ≥3.0 для всех цветовых токенов и ≥4.5 для `rule`
-  (`REQ-TUI-004`), а для пар «текст/фон» — `userMessageText`/`userMessageBg`,
-  `assistantMessageText`/`assistantMessageBg`,
-  `intermediateText`/`intermediateBg`, `customMessageText`/`customMessageBg`,
-  `toolTitle`/`toolOutput` на `toolPendingBg` и `toolSuccessBg`, `error` на
-  `toolErrorBg`, `text` на `selectedBg`, а также собственных фонов
-  составных токенов (`header`/`prompt`/`rule`/`footer`/`searchMatch*`) —
-  ≥3.0. Токены без цвета (`mdBold`/`mdItalic`/`mdStrike`) наследуют цвет
+  (`REQ-TUI-004`), а для пар «текст/фон» — `user-message-text`/`user-message-bg`,
+  `assistant-message-text`/`assistant-message-bg`,
+  `intermediate-text`/`intermediate-bg`, `custom-message-text`/`custom-message-bg`,
+  `tool-title`/`tool-output` на `tool-pending-bg` и `tool-success-bg`, `error` на
+  `tool-error-bg`, `text` на `selected-bg`, а также собственных фонов
+  составных токенов (`header`/`prompt`/`rule`/`footer`/`search-match*`) —
+  ≥3.0. Токены без цвета (`md-bold`/`md-italic`/`md-strike`) наследуют цвет
   текста; пустые значения недопустимы, кроме необязательного
-  `intermediateBg`. Автотест MUST обходить все встроенные темы и все
+  `intermediate-bg`. Автотест MUST обходить все встроенные темы и все
   строковые поля `Theme` (защита от пропуска нового токена/темы) и падать
   при любом нарушении. Проверка: `TestThemeContrastAllBuiltins`
   (`internal/tui/theme_contrast_test.go`), `make check`, `AC-TUI-01/02`.
@@ -832,7 +832,7 @@ pi/opencode/codewhale.
   глубина/длина пути, выдача ограничена (≤20 кандидатов); элемент меню —
   имя (`label` = `@` + имя, каталог с `/`; при пробелах/кавычках —
   значение `@"..."`) и описание — относительный путь; меню
-  показывается над редактором (до `autocompleteMaxVisible`
+  показывается над редактором (до `autocomplete-max-visible`
   строк + `(i/N)`, `→` у выбранного); сканирование MUST быть
   асинхронным/отменяемым (новый ввод отменяет предыдущий проход, ввод не
   блокируется; при недоступности рекурсивного обхода — fallback на список
@@ -1604,6 +1604,17 @@ pi/opencode/codewhale.
   второй поддерживаемый формат; неизвестные ключи — предупреждение/ошибка
   по режиму; секреты не хранятся в файле конфигурации в открытом виде. Проверка:
   тесты конфигурации, `AC-CFG-01`.
+- `REQ-CFG-023 (MUST)` **Kebab-case для тегов JSON/YAML и ключей
+  собственных форматов.** Теги `yaml`/`json` собственных файловых форматов
+  `we` (конфигурация, темы, манифесты, библиотеки redaction, кэш, сессии,
+  журнал аудита, JSON-вывод CLI) MUST использовать `kebab-case`
+  (`[a-z0-9]+(-[a-z0-9]+)*`); внешние wire-протоколы/API (LLM-провайдеры,
+  MCP, CDP, BiDi, JSON-RPC) и JSON Schema аргументов инструментов LLM
+  сохраняют имена по внешнему контракту. Legacy-ключи `camelCase`/
+  `snake_case` принимаются на чтение как алиасы; конфигурации, темы,
+  манифесты и библиотеки мигрируют при записи/`we config migrate`
+  (значения и комментарии сохраняются). Проверка: `make tags-check`,
+  round-trip/алиас/миграция-тесты, `UI-109`.
 - `REQ-CFG-002 (MUST)` **Пути и все файлы конфигурации.** Пользовательский
   каталог по умолчанию — `~/.we/` (`WE_AGENT_DIR`/`--agent-dir`), проектный
   — `<project>/.we/`. Файлы конфигурации/политик (YAML по умолчанию, JSON
@@ -2006,7 +2017,7 @@ pi/opencode/codewhale.
   попадают в логи; офлайн/локальный режим работает без сети. Короткие
   повторы (с учётом `REQ-CFG-022`) — только до получения первых байт/дельт
   ответа для HTTP 429/502/503/504 и сетевых ошибок: в пределах
-  `retry.maxRetries` (по умолчанию 2), с экспоненциальным backoff и
+  `retry.max-retries` (по умолчанию 2), с экспоненциальным backoff и
   уважением `context`; после первой streaming-delta повтора нет; таймаут
   по умолчанию 90s: для не-streaming запроса — суммарный бюджет; для
   streaming — бюджет подключения/TLS и ожидания заголовков, а также
@@ -2016,14 +2027,14 @@ pi/opencode/codewhale.
   timeout; отмена пользователем через `context` остаётся `context
   canceled`/`aborted`). Таймаут ожидания заголовков до получения первых
   байт/дельт (`TimeoutError{Op:"stream response header"}`) MUST ретраиться
-  в разрешённой короткой фазе в пределах `retry.maxRetries` (по умолчанию 2) с backoff/context и
-  эскалацией бюджета заголовков `min(2×предыдущий, timeout.headerMaxMs)`;
-  `timeout.headerMaxMs` по умолчанию 300000 мс (300s), 0 = значение по
+  в разрешённой короткой фазе в пределах `retry.max-retries` (по умолчанию 2) с backoff/context и
+  эскалацией бюджета заголовков `min(2×предыдущий, timeout.header-max-ms)`;
+  `timeout.header-max-ms` по умолчанию 300000 мс (300s), 0 = значение по
   умолчанию; `TimeoutError` простоя потока (`Op:"stream idle"`) и ошибки
-  после первой дельты MUST NOT ретраиться. `timeout.requestMs`/
+  после первой дельты MUST NOT ретраиться. `timeout.request-ms`/
   `limits.llm-timeout-seconds` задают базовый бюджет,
-  `timeout.connectMs` — подключение/TLS, `timeout.idleMs` — простой
-  между событиями (0 = бюджет запроса), `timeout.headerMaxMs` — потолок
+  `timeout.connect-ms` — подключение/TLS, `timeout.idle-ms` — простой
+  между событиями (0 = бюджет запроса), `timeout.header-max-ms` — потолок
   эскалации бюджета заголовков (0 = 300000 мс).
   Классификация ошибок провайдера (включая context overflow
   `IsContextOverflow`, usage/quota/rate-limit `IsUsageLimit`, stream error
@@ -2059,7 +2070,7 @@ pi/opencode/codewhale.
   `TestUsageLimitClassificationAndBodyReset`,
   `TestAgentAutoContinueUsageLimit*`, tmux `UI-032`.
 - `REQ-LLM-011 (SHOULD)` Поддержка команды `we auth` (login/logout/
-  status/api-key/set, скрытый ввод и явные `print-api-key`/
+  status/api_key/set, скрытый ввод и явные `print-api-key`/
   `print-bearer-token`) и env-переменных провайдеров; экспорт
   credentials — только по явному запросу и без логов. Проверка:
   тесты/сценарии.
@@ -2288,7 +2299,7 @@ pi/opencode/codewhale.
   для просмотра в браузере (без исполняемых скриптов, внешних ресурсов и
   base64-изображений) и MUST содержать скрытый машиночитаемый канонический
   блок `<pre id="we-session-data" hidden>` с JSON `{format:"we-session",
-  version:1, header, messages, custom, images_omitted}`. Импорт HTML
+  version:1, header, messages, custom, images-omitted}`. Импорт HTML
   (`we session import <file> [--html]`, TUI `/import [--html] <path>`)
   MUST извлекать ровно один блок, декодировать HTML-сущности и строго
   валидировать JSON (версия 1, запрет неизвестных полей, лимит размера
@@ -2296,7 +2307,7 @@ pi/opencode/codewhale.
   без `--html` формат автоопределяется по расширению/содержимому;
   round-trip MUST сохранять header, сообщения
   (text/thinking/tool_use/tool_result и флаги/подписи) и `custom`-записи,
-  а при пропуске base64 image-блоков (`REQ-LLM-013`, `images_omitted`/image
+  а при пропуске base64 image-блоков (`REQ-LLM-013`, `images-omitted`/image
   без data) импорт MUST завершаться явной ошибкой с указанием JSONL; JSONL
   остаётся каноническим хранилищем и форматом полной точности. Проверка:
   `AC-SES-001`, unit/CLI/TUI/fuzz-тесты.
@@ -2307,7 +2318,7 @@ pi/opencode/codewhale.
   `bash` (Linux; на Windows — по мере развития/планов), `edit`,
   `write`, `grep`, `find`, `ls`; включение/исключение через
   `--tools/-t`, `--exclude-tools/-xt`, `--no-tools/-nt`,
-  `--no-builtin-tools/-nbt` и `defaultTools` (pi-совместимые правила).
+  `--no-builtin-tools/-nbt` и `default-tools` (pi-совместимые правила).
   Проверка: тесты выбора инструментов.
 - `REQ-TOOL-002 (MUST)` Действия инструментов подчиняются permission-
   режимам (`chat`, `ask`/`read-all`, `accept-edits`, `full-access`/`all` в MVP;
@@ -2394,7 +2405,7 @@ pi/opencode/codewhale.
   (заголовок, секции/диапазоны строк, счётчики строк), а также карта
   пакетов (файлы/тесты/строки/импорты). Симлинки, двоичные файлы
   (NUL-байты) и секретные файлы (`.env*`, `*.pem`, `*.key`, `id_rsa*` и
-  др.) MUST NOT индексироваться. Кэш — открытый JSON с `schema_version`
+  др.) MUST NOT индексироваться. Кэш — открытый JSON с `schema-version`
   вне репозитория (`${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json`,
   `WEIDX_CACHE` — переопределение каталога), файл 0600, каталог 0700,
   атомарная запись, чтение через `O_NOFOLLOW`, лимиты размера файлов и
@@ -2402,7 +2413,7 @@ pi/opencode/codewhale.
   секреты, права кэша).
 - `REQ-IDX-002 (MUST)` **Автосвежесть индекса.** Перед запросом MUST
   сверяться снимок файлов (размер+`mtime`) и git `HEAD` с кэшем;
-  устаревший/отсутствующий кэш или другой `schema_version` MUST
+  устаревший/отсутствующий кэш или другой `schema-version` MUST
   пересобираться автоматически (инкрементально по изменённым файлам) без
   ручного шага `make index`; удалённые/новые файлы MUST учитываться.
   `we idx check` MUST сообщать состояние (0 — свежий, 1 — устарел/нет) без
@@ -2439,7 +2450,7 @@ pi/opencode/codewhale.
   текстовым выводом `path:start-end`; ошибки инструментов возвращаются
   как результат с `isError=true`, ошибки протокола — коды JSON-RPC
   (`-32700`, `-32600`, `-32601`, `-32602`). Формат кэша
-  (`schema_version`) — открытый и документированный. Проверка: тесты
+  (`schema-version`) — открытый и документированный. Проверка: тесты
   `internal/idx` (raw stdio и через `pkg/mcp` клиент), `internal/cmd`,
   `AC-IDX-001`.
 - `REQ-IDX-006 (MUST)` **Критерии производительности и полноты индекса.**
@@ -2461,7 +2472,7 @@ pi/opencode/codewhale.
 ### 4.8. Расширения (API — обязательно)
 
 - `REQ-EXT-001 (MUST)` Должна быть единая модель расширений: prompt-
-  манифест, MCP, skills, Go, Lua, Python; единый манифест/`api_version`,
+  манифест, MCP, skills, Go, Lua, Python; единый манифест/`api-version`,
   capability/permissions, жизненный цикл, обработчики событий, команды,
   инструменты, провайдеры/рендереры — по `SPEC-D` §5. Проверка:
   conformance-тесты рантаймов.
@@ -2472,7 +2483,7 @@ pi/opencode/codewhale.
   исходного кода ядра. Проверка: пилот из ≥12 задач, цель ≥80% успеха
   (`AC-EXT-01`).
 - `REQ-EXT-020 (MUST)` Должен быть формат пакета/обмена расширениями:
-  `we ext pack/install/export/import`, `api_version`, permissions, хэш/
+  `we ext pack/install/export/import`, `api-version`, permissions, хэш/
   подпись, отсутствие неявного исполнения при установке; каталог/
   сообщество (`SPEC-D` §5.8). Проверка: round-trip/негативы.
 - `REQ-SEC-010 (MUST)` Права расширений MUST быть явными и проверяемыми:

@@ -4,6 +4,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -179,7 +180,7 @@ type Outcome struct {
 	Windows int `json:"windows,omitempty"`
 
 	// ToolCalls is the number of tool_use calls requested across the run.
-	ToolCalls int `json:"tool_calls,omitempty"`
+	ToolCalls int `json:"tool-calls,omitempty"`
 
 	// Retries is the number of provider retry attempts.
 	Retries int `json:"retries,omitempty"`
@@ -188,10 +189,42 @@ type Outcome struct {
 	Compactions int `json:"compactions,omitempty"`
 
 	// TokenContinuations is the number of max-tokens continuation recoveries.
-	TokenContinuations int `json:"token_continuations,omitempty"`
+	TokenContinuations int `json:"token-continuations,omitempty"`
 
 	// DurationMs is the wall-clock duration of the run.
-	DurationMs int64 `json:"duration_ms,omitempty"`
+	DurationMs int64 `json:"duration-ms,omitempty"`
+}
+
+// UnmarshalJSON decodes an Outcome with both canonical kebab-case keys and
+// legacy snake_case aliases stored in older sessions.
+func (o *Outcome) UnmarshalJSON(data []byte) error {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	for from, to := range map[string]string{
+		"tool_calls":          "tool-calls",
+		"token_continuations": "token-continuations",
+		"duration_ms":         "duration-ms",
+	} {
+		if v, ok := raw[from]; ok {
+			if _, exists := raw[to]; !exists {
+				raw[to] = v
+			}
+			delete(raw, from)
+		}
+	}
+	normalized, err := json.Marshal(raw)
+	if err != nil {
+		return err
+	}
+	type alias Outcome
+	var out alias
+	if err := json.Unmarshal(normalized, &out); err != nil {
+		return err
+	}
+	*o = Outcome(out)
+	return nil
 }
 
 // Result is the outcome of one agent-loop run.

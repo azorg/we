@@ -1,6 +1,6 @@
 name: git-checkpoint
 version: 0.1.0
-api_version: "1"
+api-version: "1"
 runtime: lua
 description:
   en: Working tree checkpoints with the /checkpoint command and optional automatic checkpoints when the agent settles

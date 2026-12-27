@@ -55,7 +55,7 @@ func TestMain_IdxCLI(t *testing.T) {
 	}
 	var buildRep struct {
 		Root          string `json:"root"`
-		SchemaVersion int    `json:"schema_version"`
+		SchemaVersion int    `json:"schema-version"`
 		Decls         int    `json:"decls"`
 		Docs          int    `json:"docs"`
 	}
