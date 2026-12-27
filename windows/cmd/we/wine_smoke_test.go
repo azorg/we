@@ -95,11 +95,15 @@ func TestWindowsWineSmoke(t *testing.T) {
 		{"./internal/log", []string{"TestRotatingWriterRotationAndPrune"}},
 		{"./windows/cmd/we", []string{
 			"TestWindowsSettingsLockedReplacement",
+			"TestWindowsSettingsUTF8CRLF",
 			"TestWindowsLogConcurrentProcesses",
 			"TestWindowsSessionReopen",
 			"TestWindowsIndexRoundTrip",
 			"TestWindowsAgentPaths",
 			"TestWindowsModelsFileCase",
+			"TestWindowsProcessCapture",
+			"TestWindowsLuaExtension",
+			"TestWindowsMCPStdio",
 		}},
 	} {
 		testExe := filepath.Join(tmp, filepath.Base(suite.pkg)+".test.exe")
@@ -113,6 +117,7 @@ func TestWindowsWineSmoke(t *testing.T) {
 			if !strings.Contains(out, "--- PASS"+": "+name+" ") {
 				t.Fatalf("Windows test %s did not pass: %s", name, out)
 			}
+			t.Logf("Wine executed %s", name)
 		}
 	}
 }

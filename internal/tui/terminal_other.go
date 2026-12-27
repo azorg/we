@@ -12,8 +12,12 @@ import (
 	"github.com/azorg/we/internal/cliui"
 )
 
-// IsTerminal reports whether f is connected to a terminal (not implemented on
-// this platform; line mode is used).
+// Console event translation may turn query replies into ordinary keystrokes.
+func supportsTerminalQueries() bool { return false }
+
+func rawInputReader(f *os.File) *bufio.Reader { return cliui.ConsoleReader(f) }
+
+// IsTerminal reports whether f is connected to a terminal.
 func IsTerminal(f *os.File) bool { return cliui.IsTerminal(f) }
 
 func makeRaw(f *os.File) (func(), error) { return cliui.MakeRaw(f) }

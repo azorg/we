@@ -10,14 +10,15 @@ import (
 )
 
 type textSelection struct {
-	active bool
-	drag   bool
-	anchor int
-	alines int
-	acol   int
-	head   int
-	hline  int
-	hcol   int
+	active  bool
+	history bool
+	drag    bool
+	anchor  int
+	alines  int
+	acol    int
+	head    int
+	hline   int
+	hcol    int
 }
 
 func (s *session) selectionRange() (l1, c1, l2, c2 int, ok bool) {
@@ -35,20 +36,39 @@ func (s *session) clearSelection() {
 	s.selection = textSelection{}
 }
 
+func (s *session) historyCell(x, y int) (line, col int, ok bool) {
+	p := &s.mainPrompt
+	height := min(p.viewport, len(s.renderedHistory))
+	row := y - (p.ruleRow - height)
+	if !p.expanded || row < 0 || row >= height || x < 1 || (p.total > p.viewport && x >= s.renderedCols) {
+		return 0, 0, false
+	}
+	line = p.scroll + row
+	return line, x - 1, line >= 0 && line < len(s.renderedHistory)
+}
+
 func (s *session) startSelection(x, y int) {
-	line, col, ok := s.screenToTranscriptCell(x, y)
+	line, col, history := s.historyCell(x, y)
+	ok := history
+	if !history {
+		line, col, ok = s.screenToTranscriptCell(x, y)
+	}
 	if !ok {
 		s.clearSelection()
 		return
 	}
-	s.selection = textSelection{active: true, drag: true, anchor: line, alines: line, acol: col, head: line, hline: line, hcol: col}
+	s.selection = textSelection{active: true, history: history, drag: true, anchor: line, alines: line, acol: col, head: line, hline: line, hcol: col}
 }
 
 func (s *session) extendSelection(x, y int) {
 	if !s.selection.active || !s.selection.drag {
 		return
 	}
-	line, col, ok := s.screenToTranscriptCell(x, y)
+	cell := s.screenToTranscriptCell
+	if s.selection.history {
+		cell = s.historyCell
+	}
+	line, col, ok := cell(x, y)
 	if !ok {
 		return
 	}
@@ -87,15 +107,19 @@ func (s *session) screenToTranscriptCell(x, y int) (line, col int, ok bool) {
 }
 
 func (s *session) selectedText() string {
+	lines := s.renderedAll
+	if s.selection.history {
+		lines = s.renderedHistory
+	}
 	l1, c1, l2, c2, ok := s.selectionRange()
-	if !ok || len(s.renderedAll) == 0 {
+	if !ok || len(lines) == 0 {
 		return ""
 	}
 	if l1 < 0 {
 		l1 = 0
 	}
-	if l2 >= len(s.renderedAll) {
-		l2 = len(s.renderedAll) - 1
+	if l2 >= len(lines) {
+		l2 = len(lines) - 1
 	}
 	if l1 > l2 {
 		return ""
@@ -104,7 +128,7 @@ func (s *session) selectedText() string {
 	for line := l1; line <= l2; line++ {
 		var part strings.Builder
 		col := 0
-		for text := s.renderedAll[line]; len(text) > 0; {
+		for text := lines[line]; len(text) > 0; {
 			if n := textwidth.EscapeLen(text, 0); n > 0 {
 				text = text[n:]
 				continue

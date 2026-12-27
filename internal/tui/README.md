@@ -192,7 +192,7 @@ func IsKnownTheme(name string) bool
 ```
 
 <a name="IsTerminal"></a>
-## func [IsTerminal](<terminal_linux.go#L18>)
+## func [IsTerminal](<terminal_linux.go#L22>)
 
 IsTerminal reports whether f is connected to a terminal.
 
@@ -379,7 +379,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L320>)
+### func [New](<tui.go#L321>)
 
 New returns the default TUI App implementation.
 

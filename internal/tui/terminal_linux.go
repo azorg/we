@@ -14,6 +14,10 @@ import (
 	"github.com/azorg/we/internal/cliui"
 )
 
+func supportsTerminalQueries() bool { return true }
+
+func rawInputReader(f *os.File) *bufio.Reader { return bufio.NewReader(f) }
+
 // IsTerminal reports whether f is connected to a terminal.
 func IsTerminal(f *os.File) bool { return cliui.IsTerminal(f) }
 

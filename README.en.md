@@ -86,6 +86,11 @@ mission is to feed generalized lessons and improvements back into
   `wine` — Windows build smoke tests only via explicit target `make wine-smoke` (not run by default);
   `golangci-lint`, `gosec`, `govulncheck` — linter and security checks
   (run by `make check` when installed; required in CI).
+- Experimental Wine TUI: after `make build-windows`, run
+  `python3 scripts/we-wine.py --offline tui` in a Linux terminal. The wrapper
+  forwards keys and window size without Wine console translation. It needs
+  the standard Wine Z: drive. Use a Windows path in `WE_AGENT_DIR` for a
+  separate profile. Test with `make wine-tui-check` (tmux).
 - Windows: cross-build (`make build-windows`), smoke `make wine-smoke` when
   wine is installed; macOS is planned only, not a target.
 

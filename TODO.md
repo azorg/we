@@ -5,4 +5,4 @@
 `doc/ai/debt/NNNN.<тема>.md` (`TD-NNN`) и реестр `doc/ai/debt/TECH-DEBT.md`
 — единственный источник состояния техдолга (очередь FIFO там же).
 
-- [~] WIN-0121 — [ADR-0084](doc/ai/adr/0084-windows-native.md) принят; матрица утверждена, S0a: перенести адаптеры и проверить границы, см. [PLAN-0121](doc/ai/plans/0121.plan-windows-native.md). Нативная приёмка отложена.
+- [~] WIN-0121 — [ADR-0084](doc/ai/adr/0084-windows-native.md) принят; матрица утверждена, S0a–S5: изоляция адаптеров, права, отмена дерева процессов, буфер обмена и поставка; критерии [QA-0105](doc/ai/qa/0105.windows-linux-acceptance.md), см. [PLAN-0121](doc/ai/plans/0121.plan-windows-native.md). Нативная приёмка отложена.

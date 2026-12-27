@@ -68,7 +68,7 @@ func capabilityInputRemainder(data []byte) []byte {
 // queryTerminalCapabilities sends the combined Kitty/palette query and waits
 // briefly for replies; late responses are applied by handleRawEscape.
 func (s *session) queryTerminalCapabilities() {
-	if s.rawIn == nil || s.rawOut == nil || s.rawReader == nil {
+	if !supportsTerminalQueries() || s.rawIn == nil || s.rawOut == nil || s.rawReader == nil {
 		return
 	}
 	if !s.regularMode && os.Getenv("TERM") != "dumb" {
@@ -293,7 +293,7 @@ func (s *session) suspendTerminal() {
 	if err == nil {
 		s.restoreTerminal = restore
 	}
-	s.rawReader = bufio.NewReader(s.rawIn)
+	s.rawReader = rawInputReader(s.rawIn)
 	if s.rawMode {
 		if err := s.writeRawOut("\x1b[?1049h\x1b[?25h\x1b[?2004h"); err != nil {
 			return

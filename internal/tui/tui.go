@@ -264,6 +264,7 @@ type session struct {
 	lastFrameCols         int
 	lastFrameRows         int
 	renderedAll           []string
+	renderedHistory       []string
 	visibleLinks          []transcriptLink
 	renderedViews         []viewRow
 	renderedHasOverlay    bool
@@ -2095,7 +2096,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	}()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	s.rawMode = true
-	s.rawReader = bufio.NewReader(in)
+	s.rawReader = rawInputReader(in)
 	s.rawIn = in
 	s.rawOut = out
 	s.restoreTerminal = restore
@@ -2369,6 +2370,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.jumpRow, s.jumpCol, s.jumpWidth = 0, 0, 0
 	s.tabHits = nil
 	s.mainPrompt.ruleRow = 0
+	s.renderedHistory = nil
 	s.subPrompt.ruleRow = 0
 	s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth = 0, 0, 0
 	if s.picker == "subagents" {
@@ -2585,6 +2587,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// tab it replaces the hidden editor (REQ-TUI-035), on the main tab it
 	// replaces the editor while expanded (REQ-TUI-042).
 	editorHidden := (observing || pager) && !editorOverlay
+	if s.selection.history && (!mainPanel || cols != s.renderedCols) {
+		s.clearSelection()
+	}
 	var promptBlock []string
 	var promptRules map[int]bool
 	var promptStyled map[int]bool
@@ -2606,6 +2611,16 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		start, end := p.window(len(lines), maxPromptLines)
 		visible := lines[start:end]
+		if mainPanel {
+			s.renderedHistory = lines
+			if s.selection.history {
+				// Highlight only content, before adding the scrollbar.
+				visible = append([]string(nil), visible...)
+				for i, line := range visible {
+					visible[i] = s.highlightSelectionLine(line, start+i)
+				}
+			}
+		}
 		if p.total > p.viewport {
 			visible = s.promptPanelScrollbarLines(visible, p.scroll, p.viewport, p.total, cols)
 			if promptStyled == nil {
@@ -2934,7 +2949,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				}
 				line, rowBG = s.styleTranscriptLine(line, vr, group, cols)
 			}
-			if s.selection.active && line != "" && !isTerminalImageRow(line) {
+			if s.selection.active && !s.selection.history && line != "" && !isTerminalImageRow(line) {
 				line = s.highlightSelectionLine(line, start+i)
 			}
 		}
