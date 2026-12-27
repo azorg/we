@@ -181,7 +181,11 @@ textual-toolcall-check: ## verify textual tool-call class matrix and single norm
 	@bash scripts/check-textual-toolcall-matrix.sh .
 	@bash scripts/check-textual-toolcall-single-normalizer.sh .
 
-windows-check: build-windows wine-smoke ## Windows cross-build + Wine smoke (SKIP without wine)
+.PHONY: windows-test-build
+windows-test-build: build-windows ## cross-compile Windows test binaries without running them
+	@bash scripts/windows-test-build.sh "$(GO)"
+
+windows-check: build-windows windows-test-build wine-smoke ## Windows cross-build, test compilation and optional Wine smoke
 	@echo "windows-check: done"
 
 build-linux-arm64: ## cross-build bin/we-linux-arm64 (Linux arm64, CGO_ENABLED=0)

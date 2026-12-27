@@ -1,1 +1,1 @@
-DONE winlock 2026-12-26T23:21:20Z S0a graph and Wine rotation checks; lock migration pending wiring decision
+DONE wins1 2026-12-27T00:01:42Z S1 Windows test cross-build, manifests and gates passed; S0a pending architecture decision
