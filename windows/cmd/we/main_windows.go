@@ -8,10 +8,17 @@ import (
 
 	"github.com/azorg/we/internal/cliui"
 	"github.com/azorg/we/internal/cmd"
+	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/windows/internal/process"
 	"github.com/azorg/we/windows/internal/terminal"
 )
 
+func installPlatform() {
+	tools.InstallShellRunner(process.Run)
+}
+
 func main() {
+	installPlatform()
 	cliui.InstallConsole(terminal.New())
 	os.Exit(cmd.Main(os.Args, cmd.IO{
 		Stdin:  os.Stdin,

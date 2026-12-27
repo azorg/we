@@ -17,6 +17,7 @@ under the active permission mode before calling Execute.
 - [Constants](#constants)
 - [func CallResource](#CallResource)
 - [func ContainsSecretContent](#ContainsSecretContent)
+- [func InstallShellRunner](#InstallShellRunner)
 - [func OptionalBuiltinNames](#OptionalBuiltinNames)
 - [func SandboxKind](#SandboxKind)
 - [func WebToolsEnabled](#WebToolsEnabled)
@@ -133,6 +134,15 @@ even when the file name looks harmless (REQ-SEC-035).
 
 ```go
 func ContainsSecretContent(data []byte) bool
+```
+
+<a name="InstallShellRunner"></a>
+## func [InstallShellRunner](<process.go#L24-L29>)
+
+InstallShellRunner binds a native process supervisor once before CLI dispatch.
+
+```go
+func InstallShellRunner(run func(*exec.Cmd) error)
 ```
 
 <a name="OptionalBuiltinNames"></a>

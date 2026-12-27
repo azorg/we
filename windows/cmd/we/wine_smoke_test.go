@@ -102,6 +102,7 @@ func TestWindowsWineSmoke(t *testing.T) {
 			"TestWindowsAgentPaths",
 			"TestWindowsModelsFileCase",
 			"TestWindowsProcessCapture",
+			"TestWindowsCancelTree",
 			"TestWindowsLuaExtension",
 			"TestWindowsMCPStdio",
 		}},

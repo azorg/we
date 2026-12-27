@@ -39,6 +39,10 @@ func ContainsSecretContent(data []byte) bool
     value (private key block, cloud/API token) that must not be read by default
     even when the file name looks harmless (REQ-SEC-035).
 
+func InstallShellRunner(run func(*exec.Cmd) error)
+    InstallShellRunner binds a native process supervisor once before CLI
+    dispatch.
+
 func OptionalBuiltinNames() []string
     OptionalBuiltinNames lists built-in tools that are registered but inactive
     by default until explicitly enabled (for example via /web on or --tools).

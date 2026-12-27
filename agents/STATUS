@@ -1,1 +1,1 @@
-DONE winimage 2026-12-27T13:33:37Z L7 validates masked image submission and response under Wine; integrated clipboard tests into develop
+DONE winjob 2026-12-27T14:18:06Z BUG 0150 Windows Job Object cancellation and timeout tests, make check and tools race passed

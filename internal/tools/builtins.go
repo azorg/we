@@ -320,10 +320,6 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	prog, args := sandboxedCommand(workDir, shellCommand, pol)
 	// #nosec G204 -- bash tool explicitly runs the guarded shell command
 	cmd := exec.CommandContext(runCtx, prog, args...)
-	// Kill the whole process group on timeout/cancel so background children do
-	// not survive the tool call (REQ-SEC-033/038).
-	configureProcessGroup(cmd)
-	cmd.Cancel = func() error { return killProcessGroup(cmd) }
 	// Bound the wait for inherited stdout/stderr pipes after cancellation so
 	// background children cannot keep the tool call hanging past its timeout.
 	cmd.WaitDelay = bashWaitDelay
@@ -336,7 +332,9 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	cmd.Stdout = buf
 	cmd.Stderr = buf
 	start := time.Now()
-	err := cmd.Run()
+	// Kill the whole process group on timeout/cancel so background children do
+	// not survive the tool call (REQ-SEC-033/038).
+	err := shellRunner(cmd)
 	elapsed := time.Since(start).Round(time.Millisecond)
 	output := buf.String()
 	if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
