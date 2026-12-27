@@ -2544,7 +2544,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		dock := make([]string, 0, len(footerLines)+2)
 		dock = append(dock, footerLines[:split]...)
 		inserted := 0
-		if observing {
+		if observing && s.picker != "subagents" {
 			label := promptPanelLabelExpand
 			if s.subPrompt.expanded {
 				label = promptPanelLabelHide

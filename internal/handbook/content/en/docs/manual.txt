@@ -984,7 +984,10 @@ rule (`expand`/`hide`); the hints on the `expand`/`hide` rules reflect the assig
 (`app.subagent.close`, rebindable): on a subagent tab it closes that tab and
 returns to main, on main it closes every open finished tab in one press
 (running tabs stay); a running subagent tab is not closed. The full observation footer shows the `Alt+W:close` hint; clicking
-that hint with the left mouse button closes the tab like `Alt+W`. A closed
+that hint with the left mouse button closes the tab like `Alt+W`.
+On a subagent tab, the picker replaces the task prompt. `Alt+Down` shows
+the task instead of the picker. `Alt+W` closes the finished tab and its
+picker regardless of which row is highlighted. A closed
 tab stays as a closed history entry in the TUI memory of the current turn
 (at most 32 entries, the oldest dropped first): it is absent from the tab
 bar and from the `sub:` badge counter, but the "Subagents" picker lists it
