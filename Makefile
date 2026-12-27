@@ -182,6 +182,10 @@ textual-toolcall-check: ## verify textual tool-call class matrix and single norm
 	@bash scripts/check-textual-toolcall-matrix.sh .
 	@bash scripts/check-textual-toolcall-single-normalizer.sh .
 
+.PHONY: windows-linux-acceptance
+windows-linux-acceptance: ## run mandatory Linux and Wine acceptance with evidence
+	@bash scripts/windows-linux-acceptance.sh
+
 .PHONY: windows-test-build
 windows-test-build: build-windows ## cross-compile Windows test binaries without running them
 	@bash scripts/windows-test-build.sh "$(GO)"

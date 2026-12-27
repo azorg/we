@@ -17,8 +17,14 @@ OUT = ROOT / "dist/wine-tui"
 def smoke(tmp):
     env = dict(PATH=os.environ["PATH"], HOME=str(tmp), LANG="C.UTF-8",
                TERM="xterm-256color", WINEPREFIX=str(tmp / "prefix"),
-               WINEDEBUG="-all", WINEDLLOVERRIDES="mscoree,mshtml=",
-               WE_AGENT_DIR="C:/we-smoke")
+               WINEDEBUG="-all", WINEDLLOVERRIDES="mscoree,mshtml=")
+    agent = tmp / "agent"
+    agent.mkdir()
+    env["WE_AGENT_DIR"] = "Z:" + str(agent)
+    (agent / "models.yaml").write_text(
+        "default-model: last\nlast-model: mock/alpha\nproviders:\n  mock:\n"
+        "    api: openai-completions\n    base-url: http://localhost:1/v1\n"
+        "    models: {alpha: {}, beta: {}}\n", encoding="utf-8")
     conf = tmp / "tmux.conf"
     conf.write_text("set -g status off\nsetw -g remain-on-exit on\n")
 
@@ -27,7 +33,7 @@ def smoke(tmp):
                               env=env, cwd=tmp, encoding="utf-8", stdout=subprocess.PIPE,
                               check=check, timeout=10).stdout
 
-    def wait(stage, width=80, height=24, text=""):
+    def wait(stage, width=80, height=24, text="", marker=""):
         deadline = time.monotonic() + (90 if stage == "start" else 10)
         while True:
             screen = tmux("capture-pane", "-p")
@@ -36,12 +42,12 @@ def smoke(tmp):
                 raise SystemExit(f"{stage}: line mode detected")
             status = tmux("display-message", "-p", "#{pane_dead}:#{pane_dead_status}").strip()
             if status.startswith("1:"):
-                if stage == "exit" and status == "1:0":
+                if stage.startswith("exit") and status == "1:0":
                     return
                 raise SystemExit(f"{stage}: unexpected pane exit ({status})")
             rows = screen.splitlines()
             rules = [i for i, row in enumerate(rows) if len(row) == width and row.endswith("─" * 32)]
-            if stage != "exit" and len(rows) == height and len(rules) >= 2:
+            if not stage.startswith("exit") and len(rows) == height and len(rules) >= 2 and marker in screen:
                 editor = "\n".join(rows[rules[-2] + 1:rules[-1]])
                 if stage == "deleted" and editor == text:
                     return
@@ -53,15 +59,32 @@ def smoke(tmp):
 
     try:
         tmux("new-session", "-d", "-x", "80", "-y", "24", "python3", ROOT / "scripts/we-wine.py", "--offline", "tui")
-        empty = wait("start")
+        empty = wait("start", marker="mock/alpha")
+        if empty.strip():
+            raise SystemExit("Unexpected startup input")
+        tmux("send-keys", "C-l")
+        wait("model", marker="mock/alpha (current)")
+        tmux("send-keys", "beta", "Enter")
+        wait("selected", marker="model: mock/beta")
+        tmux("send-keys", "C-l")
+        wait("current", marker="mock/beta (current)")
+        tmux("send-keys", "Escape")
+        wait("cancelled", marker="model selection cancelled")
         tmux("send-keys", "-l", "wx")
         wait("typed", text="wx")
         tmux("send-keys", "BSpace", "BSpace")
         wait("deleted", text=empty)
+        tmux("send-keys", "-l", "Привет")
+        wait("unicode", text="Привет")
         tmux("resize-window", "-x", "100", "-y", "30")
-        wait("resized", 100, 30)
+        wait("resized", 100, 30, text="Привет")
+        tmux("send-keys", "C-u")
         tmux("send-keys", "/quit", "Enter")
         wait("exit")
+        tmux("respawn-pane", "python3", ROOT / "scripts/we-wine.py", "--offline", "tui")
+        wait("reopened", 100, 30, marker="mock/beta")
+        tmux("send-keys", "/quit", "Enter")
+        wait("exit-reopened")
     finally:
         tmux("kill-server", check=False)
         subprocess.run(["wineserver", "-k"], env=env, cwd=tmp, timeout=10)

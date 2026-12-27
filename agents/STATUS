@@ -1,1 +1,1 @@
-DONE wineui 2026-12-27T02:36:19Z Wine TUI tested with model selection and resize; make check and windows-check passed. Plan 0121 remains open.
+DONE linuxqa 2026-12-27T09:19:45Z Linux acceptance criteria QA-0105, Wine functional scenarios; native testing deferred
