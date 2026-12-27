@@ -888,9 +888,7 @@ func (s *session) startWizardForRef(ref string) string {
 	s.wizardSteps = s.prepareWizardSteps(wizardSteps)
 	s.editBuffer = nil
 	s.cursor = 0
-	s.wizardTabMatches = nil
-	s.wizardTabIdx = 0
-	s.wizardTabLast = ""
+	s.stopCompletionCycle()
 	return ""
 }
 
@@ -935,39 +933,6 @@ func (s *session) currentInputChoices() []string {
 		return nil
 	}
 	return nil
-}
-
-// completeWizardInput applies prefix Tab completion for the current wizard
-// step; repeated Tab cycles through multiple matching choices.
-func (s *session) completeWizardInput() bool {
-	choices := s.currentInputChoices()
-	if len(choices) == 0 {
-		return false
-	}
-	cur := strings.TrimSpace(string(s.editBuffer))
-	if cur == s.wizardTabLast && len(s.wizardTabMatches) > 0 {
-		matches := s.wizardTabMatches
-		s.wizardTabIdx = (s.wizardTabIdx + 1) % len(matches)
-	} else {
-		var matches []string
-		for _, c := range choices {
-			if strings.HasPrefix(strings.ToLower(c), strings.ToLower(cur)) {
-				matches = append(matches, c)
-			}
-		}
-		if len(matches) == 0 {
-			s.wizardTabMatches = nil
-			s.wizardTabLast = ""
-			return false
-		}
-		s.wizardTabMatches = matches
-		s.wizardTabIdx = 0
-	}
-	next := s.wizardTabMatches[s.wizardTabIdx]
-	s.editBuffer = []rune(next)
-	s.cursor = len(s.editBuffer)
-	s.wizardTabLast = next
-	return true
 }
 
 func (s *session) handleWizardInput(line string) string {

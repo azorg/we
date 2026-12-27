@@ -109,7 +109,7 @@ SPEC/документации/`show`; секретные листья (`auth` ke
 (`status|set|login|logout|check|print-api-key|print-bearer-token`),
 `redaction` (`status|preview`);
 TUI `/<команда>` поддерживает корень/`<путь> [<значение>]`/`unset`/операции,
-полный цикл `TAB`/`Shift+Tab` с `(i/N)`, `Enter` —
+в отдельном меню — полный цикл `TAB`/`Shift+Tab` с `(i/N)`, `Enter` —
 вход/применение, `Esc` — назад/отмена, фильтрацию вводом. Глобальные
 флаги `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`
 сохраняются. Старые формы (`/config <ветка>`, `we config <ветка>`,

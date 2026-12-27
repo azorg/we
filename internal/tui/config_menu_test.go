@@ -12,67 +12,39 @@ import (
 	"github.com/azorg/we/internal/config"
 )
 
-func TestConfigCommandLineSetThemeTabCycle(t *testing.T) {
+func TestConfigCommandLineThemeTabBranch(t *testing.T) {
 	s := setupTestSession(t)
 	s.bindings = LoadKeybindings("")
-	s.editBuffer = []rune("/config theme ")
-	s.cursor = len(s.editBuffer)
-	s.stopCompletionCycle()
-
+	const input = "/config theme "
 	themes := s.themeNames()
-	first := themes[0]
-	s.handleKeyName(context.Background(), "tab", 0, nil)
-	if got := string(s.editBuffer); got != "/config theme "+first {
-		t.Fatalf("first TAB = %q, want %q", got, "/config theme "+first)
-	}
-	if strings.HasSuffix(string(s.editBuffer), " ") {
-		t.Fatalf("TAB forced trailing space: %q", string(s.editBuffer))
-	}
-	if s.completionDismissed || !s.completionCycleActive {
-		t.Fatalf("TAB closed completion cycle: dismissed=%v active=%v", s.completionDismissed, s.completionCycleActive)
-	}
-	items := s.syncCompletions()
-	lines := s.completionDisplayLines(items, 80)
-	if len(lines) == 0 || !strings.Contains(strings.Join(lines, "\n"), "(1/") {
-		t.Fatalf("completion display missing counter: %q", lines)
-	}
-	// Repeated TAB cycles all theme values in order and wraps without spaces.
-	for i := 1; i < len(themes); i++ {
-		s.handleKeyName(context.Background(), "tab", 0, nil)
-		want := "/config theme " + themes[i]
-		got := string(s.editBuffer)
-		if got != want {
-			t.Fatalf("TAB %d = %q, want %q", i+1, got, want)
+	for i, theme := range themes {
+		s.stopCompletionCycle()
+		s.editBuffer = []rune(input)
+		s.cursor = len(s.editBuffer)
+		key := func(k string) { s.handleKeyName(context.Background(), k, 0, nil) }
+		for _, k := range []string{"tab", "tab", "shift+tab"} {
+			key(k)
+			if got := string(s.editBuffer); got != input {
+				t.Fatalf("%s picked %q", k, got)
+			}
 		}
-		if strings.HasSuffix(got, " ") {
-			t.Fatalf("TAB %d added space: %q", i+1, got)
+		items := s.syncCompletions()
+		if len(items) != len(themes) || !strings.Contains(strings.Join(s.completionDisplayLines(items, 80), "\n"), "(1/") {
+			t.Fatalf("missing theme menu: %v", items)
 		}
-	}
-	s.handleKeyName(context.Background(), "tab", 0, nil)
-	if got := string(s.editBuffer); got != "/config theme "+first {
-		t.Fatalf("TAB wrap = %q, want first %q", got, first)
-	}
-	// Shift+Tab goes backwards.
-	s.handleKeyName(context.Background(), "shift+tab", 0, nil)
-	if got := string(s.editBuffer); got != "/config theme "+themes[len(themes)-1] {
-		t.Fatalf("Shift+Tab = %q, want last %q", got, themes[len(themes)-1])
-	}
-	if s.completionDismissed {
-		t.Fatalf("Shift+Tab dismissed completion menu")
-	}
-	// Typing resets the cycle.
-	s.stopCompletionCycle()
-	s.editBuffer = []rune("/config theme g")
-	s.cursor = len(s.editBuffer)
-	s.handleKeyName(context.Background(), "tab", 0, nil)
-	got := string(s.editBuffer)
-	if !strings.HasPrefix(got, "/config theme g") || strings.HasSuffix(got, " ") {
-		t.Fatalf("typed-prefix TAB = %q", got)
-	}
-	s.handleKeyName(context.Background(), "tab", 0, nil)
-	second := string(s.editBuffer)
-	if second == got {
-		t.Fatalf("repeated prefix TAB did not cycle: %q", second)
+		if i == 0 {
+			key("up")
+		}
+		for j := 0; j < i; j++ {
+			key("down")
+		}
+		if string(s.editBuffer) != input {
+			t.Fatal("arrow applied suggestion")
+		}
+		key("tab")
+		if got := string(s.editBuffer); got != input+theme {
+			t.Fatalf("choice %d: got %q, want %q", i, got, theme)
+		}
 	}
 }
 

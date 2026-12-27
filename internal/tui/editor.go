@@ -1190,11 +1190,6 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.exited = true
 		return
 	}
-	if key == "tab" && s.wizard {
-		if s.completeWizardInput() {
-			return
-		}
-	}
 	if key == "escape" && (s.wizard || s.energyWizard) {
 		s.editBuffer = nil
 		s.cursor = 0
@@ -1213,12 +1208,10 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	if comps := s.syncCompletions(); s.observing == "" && !panelOpen && len(comps) > 0 {
 		switch key {
 		case "tab":
-			s.cycleCompletion(true)
+			s.completeToken()
 			return
 		case "shift+tab":
-			if s.cycleCompletion(false) {
-				return
-			}
+			return
 		case "up":
 			if s.completionIdx == 0 && s.completionAtCommandName() &&
 				!s.inputHistoryDisabled() && len(s.cmdHist) > 0 {
@@ -1228,28 +1221,31 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			if s.completionIdx > 0 {
 				s.completionIdx--
 			}
+			s.completionChoice = comps[s.completionIdx].Value
 			return
 		case "down":
 			if s.completionIdx < len(comps)-1 {
 				s.completionIdx++
 			}
+			s.completionChoice = comps[s.completionIdx].Value
 			return
 		case "pageup":
 			s.completionIdx -= 5
 			if s.completionIdx < 0 {
 				s.completionIdx = 0
 			}
+			s.completionChoice = comps[s.completionIdx].Value
 			return
 		case "pagedown":
 			s.completionIdx += 5
 			if s.completionIdx >= len(comps) {
 				s.completionIdx = len(comps) - 1
 			}
+			s.completionChoice = comps[s.completionIdx].Value
 			return
 		case "escape":
 			s.completionDismissed = true
-			s.completionCycleActive = false
-			s.completionCycle.Reset()
+			s.completionChoice = ""
 			return
 		}
 	}
@@ -1357,7 +1353,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	case "tui.input.newLine":
 		s.insertText("\n")
 	case "tui.input.tab":
-		if !s.cycleCompletion(true) {
+		if !s.completeToken() {
 			s.syncCompletions()
 		}
 	case "tui.altScreen.pageUp":
@@ -2083,9 +2079,7 @@ func (s *session) filteredModels() []config.ModelEntry {
 	return rows
 }
 
-// completeLine cycles completions for the line-mode editor at the rune cursor
-// position using the shared CompletionCycle (commands, arguments, /config tree
-// paths/values and @paths); TAB does not append a space or close the menu.
+// completeLine uses the same branch boundary as the fullscreen editor.
 func (s *session) completeLine(line string, cursor int) (string, int, bool) {
 	runes := []rune(line)
 	if cursor < 0 {
@@ -2096,13 +2090,7 @@ func (s *session) completeLine(line string, cursor int) (string, int, bool) {
 	}
 	s.editBuffer = runes
 	s.cursor = cursor
-	if s.wizard {
-		if s.completeWizardInput() {
-			return string(s.editBuffer), len(s.editBuffer), true
-		}
-		return line, cursor, false
-	}
-	if !s.cycleCompletion(true) {
+	if !s.completeToken() {
 		return line, cursor, false
 	}
 	return string(s.editBuffer), s.cursor, true

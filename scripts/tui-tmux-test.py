@@ -449,7 +449,34 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         save_artifact("UI-003", "we")
         return "multiline and 100-char soft-wrap cursor exact"
 
-    # UI-004 slash autocomplete (cycle protocol)
+    def check_branch(text, first, second, count):
+        def selected(lines, index, label):
+            x, y = tmux.cursor("we")
+            return (x == len(text) and lines[y].strip() == text.rstrip()
+                    and any(f"({index}/{count})" in l for l in lines)
+                    and any(l.strip().startswith("→ " + label) for l in lines))
+
+        for key in ("Tab", "Tab", "BTab"):
+            tmux.send("we", key=key)
+            # A no-op must not pass on the frame preceding the keystroke.
+            time.sleep(0.1)
+            lines = tmux.capture("we")
+            check(selected(lines, 1, first), f"{key} changed ambiguous {text!r}: {lines[10:22]}")
+        for key, index, label in (("Down", 2, second), ("Up", 1, first)):
+            tmux.send("we", key=key)
+            tmux.wait_until("we", lambda ls: selected(ls, index, label), 2, f"{key} selects {label} only")
+
+    def accept_choice(text, label):
+        tmux.send("we", key="Tab")
+        lines = tmux.wait_until(
+            "we", lambda ls: any(l.strip() == text for l in ls)
+            and any(l.strip().startswith("→ " + label) for l in ls)
+            and any("(1/1)" in l for l in ls), 2, f"Tab accepts {text}",
+        )
+        row = next(i for i, l in enumerate(lines) if l.strip() == text)
+        check(tmux.cursor("we") == (len(text), row), f"wrong cursor after accepting {text}")
+
+    # UI-004 slash autocomplete
     def ui004():
         start_we()
         tmux.send("we", text="/th")
@@ -488,61 +515,31 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             "/tr suggestions",
         )
         check(any(l.strip().startswith("→ trust") for l in lines), f"/tr initial selection missing: {lines[13:22]}")
+        check_branch("/tr", "trust", "tree", 2)
+        accept_choice("/trust", "trust")
+        clear_editor()
+        tmux.send("we", text="/tr")
+        tmux.wait_text("we", "(1/2)")
         tmux.send("we", key="Down")
-        tmux.wait_until(
-            "we",
-            lambda ls: any(l.strip().startswith("→ tree") for l in ls) and any("(2/" in l for l in ls),
-            2,
-            "Down selection",
-        )
-        tmux.send("we", key="Up")
-        tmux.wait_until(
-            "we",
-            lambda ls: any(l.strip().startswith("→ trust") for l in ls) and any("(1/" in l for l in ls),
-            2,
-            "Up selection",
-        )
-        tmux.send("we", key="Tab")
-        tmux.wait_until(
-            "we",
-            lambda ls: any(l.strip() == "/trust" for l in ls)
-            and tmux.cursor("we")[0] == len("/trust")
-            and any("(1/2)" in l for l in ls),
-            2,
-            "Tab cycle 1/2 /trust",
-        )
-        tmux.send("we", key="Tab")
-        tmux.wait_until(
-            "we",
-            lambda ls: any(l.strip() == "/tree" for l in ls)
-            and tmux.cursor("we")[0] == len("/tree")
-            and any("(2/2)" in l for l in ls),
-            2,
-            "Tab cycle 2/2 /tree",
-        )
-        tmux.send("we", key="BTab")
-        tmux.wait_until(
-            "we",
-            lambda ls: any(l.strip() == "/trust" for l in ls) and any("(1/2)" in l for l in ls),
-            2,
-            "Shift+Tab cycle back to /trust",
-        )
-        tmux.send("we", key="Tab")
-        tmux.wait_until(
-            "we",
-            lambda ls: any(l.strip() == "/tree" for l in ls) and any("(2/2)" in l for l in ls),
-            2,
-            "Tab cycle to /tree again",
-        )
+        tmux.wait_text("we", "(2/2)")
+        accept_choice("/tree", "tree")
         tmux.send("we", text="h")
         lines = tmux.wait_until(
             "we",
             lambda ls: any(l.strip() == "/treeh" for l in ls)
-            and not any("(1/2)" in l or "(2/2)" in l for l in ls),
+            and not any("(1/1)" in l or "(1/2)" in l or "(2/2)" in l for l in ls),
             2,
-            "typing resets completion cycle",
+            "typing resets completion selection",
         )
-        check(any(l.strip() == "/treeh" for l in lines), "typing after cycle lost the token")
+        check(any(l.strip() == "/treeh" for l in lines), "typing after completion lost the token")
+
+        clear_editor()
+        tmux.send("we", text="/tr")
+        tmux.wait_text("we", "(1/2)")
+        tmux.send("we", key="Down")
+        tmux.wait_text("we", "(2/2)")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", 'unknown command "/tr"')
 
         clear_editor()
         tmux.send("we", text="/he")
@@ -598,9 +595,9 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check(any(l.strip() == "/t" for l in lines), "Esc cleared editor instead of dismissing menu")
         check(all(visible_len(l) <= 80 for l in tmux.capture("we")), "UI-004 row wider than 80")
         save_artifact("UI-004", "we")
-        return "live menu with (i/N), Tab/Shift+Tab cycle no space/no close, arrows, typing reset, Esc dismiss, Enter submits typed text unchanged (no completion applied)"
+        return "Tab common prefix or explicit choice, no cycling, typing reset, Esc dismiss, Enter submits actual input"
 
-    # UI-005 @file autocomplete (cycle protocol)
+    # UI-005 @ file autocomplete
     def ui005():
         start_we()
         tmux.send("we", text="@al")
@@ -628,32 +625,10 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             2,
             "@ root suggestions",
         )
-        tmux.send("we", key="Tab")
-        tmux.wait_until(
-            "we",
-            lambda ls: any(l.strip() == "@alpha.txt" for l in ls)
-            and tmux.cursor("we")[0] == len("@alpha.txt")
-            and any("(1/4)" in l for l in ls),
-            2,
-            "@ Tab 1/4",
-        )
-        tmux.send("we", key="Tab")
-        tmux.wait_until(
-            "we",
-            lambda ls: any(l.strip() == "@beta.md" for l in ls)
-            and tmux.cursor("we")[0] == len("@beta.md")
-            and any("(2/4)" in l for l in ls),
-            2,
-            "@ Tab 2/4",
-        )
-        tmux.send("we", key="BTab")
-        tmux.wait_until(
-            "we",
-            lambda ls: any(l.strip() == "@alpha.txt" for l in ls) and any("(1/4)" in l for l in ls),
-            2,
-            "@ Shift+Tab 1/4",
-        )
-        check(any("(1/4)" in l for l in tmux.capture("we")), "@ completion menu closed after Tab cycle")
+        check_branch("@", "@alpha.txt", "@beta.md", 4)
+        tmux.send("we", key="Down")
+        tmux.wait_text("we", "(2/4)")
+        accept_choice("@beta.md", "@beta.md")
 
         clear_editor()
         tmux.send("we", text="@sub")
@@ -668,7 +643,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check(any(l.strip() == "@subdir/" for l in lines), "directory completion added trailing space or closed editor")
         check(all(visible_len(l) <= 80 for l in lines), "UI-005 row wider than 80")
         save_artifact("UI-005", "we")
-        return "@file/@root/@dir completion: cycle no space, (i/N), menu stays open"
+        return "@file/@root/@dir: arrows select, Tab accepts without space, (i/N), menu stays open"
 
     # UI-102: panels stay separated from the transcript without moving the fullscreen editor.
     def ui102():
@@ -1532,9 +1507,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
               f"rule geometry mismatch we={we_rules} pi={pi_rules}")
         check(tmux.cursor("pi")[1] == 20 and tmux.cursor("we")[1] == 20,
               f"startup editor row mismatch pi={tmux.cursor('pi')} we={tmux.cursor('we')}")
-        # Completion: both show the live suggestion; we uses the ADR-0022
-        # cycle protocol (Tab replaces the token without trailing space and
-        # keeps the popup open with an (i/N) counter).
+        # Both show the live suggestion; we accepts a unique match without
+        # trailing space and keeps the popup open with an (i/N) counter.
         tmux.send("pi", text="/think")
         tmux.wait_until("pi", lambda ls: any("thinking" in l for l in ls), 3, "pi /think suggestion")
         tmux.send("pi", key="Tab")
@@ -1591,7 +1565,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check(any(("│" in l or "┃" in l) for l in we_scroll), "we scrollbar missing in parity check")
         save_artifact("UI-009-pi", "pi")
         save_artifact("UI-009-we", "we")
-        return "geometry, live popup, we cycle-Tab protocol, multiline cursor and scrollbar match pi"
+        return "geometry, live popup, we unique Tab completion, multiline cursor and scrollbar match pi"
 
     # UI-010 ANSI
     def ui010():
@@ -2230,7 +2204,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             if tmux.has_session("weorder"):
                 tmux.kill_session("weorder")
 
-    # UI-036 /models add provider step Tab-cycles configured providers
+    # UI-036 /models add provider step: explicit selection and unique prefix
     def ui036():
         prov_agent = os.path.join(work, "agent_wizard_providers")
         os.makedirs(prov_agent, exist_ok=True)
@@ -2271,19 +2245,26 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             rule = next((l for l in lines[18:22] if
                          "Setup wizard 1/16 · provider · Enter=ok, Esc=cancel, Tab=complete" in l), "")
             check(rule != "", "UI-036 provider Tab hint missing from top rule:\n" + "\n".join(lines[17:22]))
+            prompt = "Provider name [opencode-go]:"
+            for key in ("Tab", "Tab", "BTab"):
+                tmux.send("weprov", key=key)
+                time.sleep(0.1)
+                lines = tmux.capture("weprov")
+                check(any(l.strip() == prompt for l in lines), f"{key} chose a provider: {lines[17:22]}")
+                check(all(visible_len(l) <= 80 for l in lines), "UI-036 row wider than 80")
+            tmux.send("weprov", key="Down")
             tmux.send("weprov", key="Tab")
-            lines = tmux.wait_until(
-                "weprov", lambda ls: any("Provider name [opencode-go]: backpc-q4" in l for l in ls), 2,
-                "first provider Tab completion")
+            tmux.wait_text("weprov", prompt + " bigpc-q4")
+            tmux.send("weprov", key="C-u")
+            tmux.send("weprov", text="ba")
+            tmux.send("weprov", key="Tab")
+            lines = tmux.wait_until("weprov", lambda ls: any(l.strip() == prompt + " backpc-q4" for l in ls),
+                                    2, "unique provider prefix")
             check(all(visible_len(l) <= 80 for l in lines), "UI-036 row wider than 80")
-            tmux.send("weprov", key="Tab")
-            tmux.wait_until(
-                "weprov", lambda ls: any("Provider name [opencode-go]: bigpc-q4" in l for l in ls), 2,
-                "second provider Tab completion")
             save_artifact("UI-036", "weprov")
             tmux.send("weprov", key="Escape")
             tmux.wait_text("weprov", "wizard cancelled")
-            return "provider Tab cycles backpc-q4 -> bigpc-q4 -> opencode-go with Tab=complete (/models add)"
+            return "provider Tab leaves ambiguous input alone and accepts arrow selection (/models add)"
         finally:
             if tmux.has_session("weprov"):
                 tmux.kill_session("weprov")
@@ -2820,7 +2801,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             if tmux.has_session("we"):
                 tmux.kill_session("we")
 
-    # UI-044 /config value TAB cycle without space/menu close and /models branch
+    # UI-044 /config value completion without space/menu close and /models branch
     def ui044():
         branch_agent = os.path.join(work, "agent_cfg_branch")
         os.makedirs(branch_agent, exist_ok=True)
@@ -2858,42 +2839,12 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             for value in ("catppuccin", "cyberpunk", "dark"):
                 check(value in text, f"theme completion value {value!r} missing:\n{text}")
             prefix = "/config theme "
-            tmux.send("we", key="Tab")
-            lines = tmux.wait_until(
-                "we",
-                lambda ls: any(l.strip() == prefix + "catppuccin" for l in ls)
-                and tmux.cursor("we")[0] == len(prefix + "catppuccin")
-                and any("(1/14)" in l for l in ls),
-                2,
-                "value TAB 1 catppuccin",
-            )
-            erow = next(i for i, l in enumerate(lines) if l.strip() == prefix + "catppuccin")
-            check(tmux.cursor("we") == (len(prefix + "catppuccin"), erow),
-                  f"value Tab cursor {tmux.cursor('we')}, want ({len(prefix + 'catppuccin')},{erow})")
-            check(any(l.strip().startswith("→ catppuccin") for l in lines),
-                  "value completion menu closed after first Tab")
-            tmux.send("we", key="Tab")
-            lines = tmux.wait_until(
-                "we",
-                lambda ls: any(l.strip() == prefix + "cyberpunk" for l in ls)
-                and tmux.cursor("we")[0] == len(prefix + "cyberpunk")
-                and any("(2/14)" in l for l in ls),
-                2,
-                "value TAB 2 cyberpunk",
-            )
-            check(any(l.strip().startswith("→ cyberpunk") for l in lines), "value TAB did not move selection")
-            tmux.send("we", key="BTab")
-            lines = tmux.wait_until(
-                "we",
-                lambda ls: any(l.strip() == prefix + "catppuccin" for l in ls)
-                and any("(1/14)" in l for l in ls),
-                2,
-                "value Shift+Tab back to catppuccin",
-            )
+            check_branch(prefix, "catppuccin", "cyberpunk", 14)
+            accept_choice(prefix + "catppuccin", "catppuccin")
             tmux.send("we", key="Escape")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: not any("(1/14)" in l for l in ls)
+                lambda ls: not any("(1/1)" in l for l in ls)
                 and any(l.strip() == prefix + "catppuccin" for l in ls),
                 2,
                 "Esc dismiss value menu without clearing editor",
@@ -2943,7 +2894,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Escape")
             tmux.wait_text("we", "wizard cancelled")
             check(not os.path.exists(cfg_path), "cancelled /models branch wrote config.yaml")
-            return "/config theme TAB cycles values with (i/N) no space/menu close; Esc no-write; /models branch entry/add"
+            return "/config theme arrows select, Tab accepts without space/menu close; Esc no-write; /models branch entry/add"
         finally:
             if tmux.has_session("we"):
                 tmux.kill_session("we")
@@ -5048,7 +4999,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         return strip_ansi(line).strip().rstrip("┃│").strip()
 
     # UI-073 /config completion chain for nested leaves (INV-CFG-002,
-    # W-REQ-13, D-130 5.2): /config redaction <TAB> reaches markers.prefix and
+    # W-REQ-13, D-130 5.2): /config redaction with arrows and Tab reaches markers.prefix and
     # the accepted form writes, reads and resets the leaf; the segment form
     # normalizes to the same dotted path.
     def ui073():
@@ -5079,16 +5030,21 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 5,
                 "/config redaction offers the 11 leaves",
             )
-            for _ in range(8):
-                tmux.send(session, key="Tab")
-                time.sleep(0.05)
+            for i in range(2, 9):
+                tmux.send(session, key="Down")
+                tmux.wait_text(session, f"({i}/11)")
+            lines = tmux.capture(session)
+            check(any(plain_row(l) == "/config redaction" for l in lines)
+                  and any(l.strip().startswith("→ markers.prefix") for l in lines),
+                  "Down should select markers.prefix without replacing the input")
+            tmux.send(session, key="Tab")
             tmux.wait_until(
                 session,
                 lambda ls: any(plain_row(l) == "/config redaction markers.prefix" for l in ls)
                 and any(l.strip().startswith("→ markers.prefix") for l in ls)
-                and any("(8/11)" in l for l in ls),
+                and any("(1/1)" in l for l in ls),
                 5,
-                "TAB chain reaches markers.prefix",
+                "Tab accepts markers.prefix",
             )
             tmux.send(session, text=" <")
             tmux.send(session, key="Enter")
@@ -5137,7 +5093,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(all(visible_len(l) <= 80 for l in lines), "UI-073 layout wider than 80")
             save_artifact("UI-073", session)
             return (
-                "/config redaction TAB offers the 11 leaves and reaches markers.prefix (8/11); the "
+                "/config redaction offers 11 leaves; Down and Tab accept markers.prefix (8/11); the "
                 "accepted form applies, reads and unsets config:redaction.markers.prefix; the "
                 "segment spelling redaction markers prefix normalizes to the same dotted leaf"
             )
@@ -5179,6 +5135,13 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             )
             text = "\n".join(lines)
             check("<name>" not in text and "<id>" not in text, "UI-074 literal template token offered by completion")
+            tmux.send(session, key="Tab")
+            tmux.wait_until(session, lambda ls: any(plain_row(l) == "/models providers local" for l in ls)
+                            and any("(1/31)" in l for l in ls), 5, "provider common prefix")
+            tmux.send(session, key="Down")
+            tmux.wait_text(session, "(2/31)")
+            tmux.send(session, key="Up")
+            tmux.wait_text(session, "(1/31)")
             tmux.send(session, key="Tab")
             tmux.wait_until(
                 session,
@@ -5241,7 +5204,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(all(visible_len(l) <= 80 for l in lines), "UI-074 layout wider than 80")
             save_artifact("UI-074", session)
             return (
-                "/models providers TAB expands the template to local.api (no literal <name>) and the "
+                "/models providers TAB inserts local, arrows and TAB accept local.api (no literal <name>) and the "
                 "accepted leaf reads models:providers.local.api=ollama; /models provider list and "
                 "/models model list run through the shared CLI models applet"
             )

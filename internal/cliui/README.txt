@@ -30,6 +30,13 @@ var ErrInterrupted = errors.New("cliui: input interrupted")
 
 FUNCTIONS
 
+func CommonCandidates(prefix string, matches []string) string
+    CommonCandidates keeps every prefiltered alternative, including fuzzy hits.
+
+func CommonCompletion(prefix string, values []string) string
+    CommonCompletion completes a case-insensitive prefix without choosing a
+    branch.
+
 func IsCommandLine(line string) bool
     IsCommandLine reports whether line is a slash-command input: its first
     non-space rune is "/".
@@ -51,6 +58,11 @@ func ReadInteractiveLine(f *os.File, r *bufio.Reader, out io.Writer, prompt stri
     ReadInteractiveLine reads one line using a raw terminal line editor
     with cursor movement, history, TAB completion and Ctrl+C cancellation.
     On non-terminal or unsupported input it falls back to ReadLine.
+
+func ReadInteractiveLineWithChoices(f *os.File, r *bufio.Reader, out io.Writer, prompt string, history LineHistory, complete LineCompleter, choices func(string, int) []string) (string, error)
+    ReadInteractiveLineWithChoices adds an optional menu after ordinary Tab
+    completion. Choices are full lines preserving the suffix at the rune cursor.
+    Up/Down select, Tab accepts, Escape dismisses and Enter submits the buffer.
 
 func ReadLine(r *bufio.Reader, prompt string, out io.Writer) (string, error)
     ReadLine prints prompt (when non-empty) to out and reads one line from r.

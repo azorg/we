@@ -321,6 +321,13 @@ def models_provider_tab_pty_check(bin_path, tmp):
         if "Provider name [zeta]:" not in total:
             print(f"cli-pty-check: FAIL: provider TAB prompt not shown: {total[-1200:]!r}")
             return False
+        for key, marker in [(b"\t", "  alpha"), (b"\t", "  alpha"), (b"\x1b[B", "> alpha")]:
+            os.write(master, key)
+            chunk = read_until(master, "  zeta", 4)
+            if (marker not in chunk or "  zeta" not in chunk or
+                    "Provider name [zeta]:alpha" in chunk or "Provider name [zeta]:zeta" in chunk):
+                print(f"cli-pty-check: FAIL: unexpected provider branch: {chunk[-1200:]!r}")
+                return False
         os.write(master, b"\t")
         chunk = read_until(master, "Provider name [zeta]:alpha", 4)
         total += chunk

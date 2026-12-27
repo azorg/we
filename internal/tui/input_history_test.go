@@ -37,8 +37,9 @@ func TestWizardAnswersNotInChatHistory(t *testing.T) {
 	if !s.wizard {
 		t.Fatalf("wizard finished after provider answer")
 	}
-	// Choose an API answer from the wizard completion menu (Tab + Enter).
+	// Choose an API answer from the wizard completion menu (Up, Tab, Enter).
 	s.insertText("o")
+	s.handleKeyName(ctx, "up", 0, nil)
 	s.handleKeyName(ctx, "tab", 0, nil)
 	if got := string(s.editBuffer); got != "openai-completions" {
 		t.Fatalf("wizard menu selection = %q, want openai-completions", got)

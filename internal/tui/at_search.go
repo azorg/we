@@ -4,6 +4,7 @@ package tui
 
 import (
 	"context"
+	"github.com/azorg/we/internal/cliui"
 	"io/fs"
 	"os"
 	pathpkg "path"
@@ -49,7 +50,7 @@ type ignoreRule struct {
 
 // atCompletions returns @ path completion items. In raw TUI mode the
 // recursive scan runs asynchronously (nil is returned until it finishes and
-// the main loop is notified); line mode and Tab cycles force a sync scan.
+// the main loop is notified); line mode and Tab force a sync scan.
 func (s *session) atCompletions(prefix string, quoted bool, force bool) []completionItem {
 	if force || !s.rawMode {
 		return s.atCompletionsSync(prefix, quoted)
@@ -245,10 +246,9 @@ func computeAtCompletions(ctx context.Context, workDir, prefix string, quoted bo
 		}
 		return a.entry.rel < b.entry.rel
 	})
-	if len(cands) > atMaxResults {
-		cands = cands[:atMaxResults]
-	}
-	items := make([]completionItem, 0, len(cands))
+	items := make([]completionItem, 0, min(len(cands), atMaxResults))
+	// Ranking limits the menu, not the set of branches used by Tab.
+	var common string
 	for _, c := range cands {
 		display := displayBase + c.entry.rel
 		if c.entry.isDir {
@@ -264,7 +264,19 @@ func computeAtCompletions(ctx context.Context, workDir, prefix string, quoted bo
 			value = `@"` + display + `"`
 			label = value
 		}
-		items = append(items, completionItem{Value: value, Label: label, Desc: display})
+		if len(cands) > atMaxResults {
+			if len(items) == 0 {
+				common = value
+			} else if common != "" {
+				common = cliui.CommonCandidates("", []string{common, value})
+			}
+		}
+		if len(items) < atMaxResults {
+			items = append(items, completionItem{Value: value, Label: label, Desc: display})
+		}
+	}
+	if len(cands) > atMaxResults {
+		items[0].allPrefix = common
 	}
 	return items
 }

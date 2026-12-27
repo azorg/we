@@ -3,6 +3,7 @@
 package tui
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -112,7 +113,7 @@ func TestAtCompletionRecursiveProjectSearch(t *testing.T) {
 	}
 }
 
-func TestAtCompletionTabCyclesRankedMatches(t *testing.T) {
+func TestAtCompletionTabPreservesRankedAlternatives(t *testing.T) {
 	ws := t.TempDir()
 	writeAtTestFile(t, filepath.Join(ws, "sub", "alpha"), "")
 	writeAtTestFile(t, filepath.Join(ws, "alpha.txt"), "")
@@ -121,20 +122,18 @@ func TestAtCompletionTabCyclesRankedMatches(t *testing.T) {
 	if got := strings.Join(atValues(items), ","); got != "@sub/alpha,@alpha.txt" {
 		t.Fatalf("live menu = %s, want exact basename before path prefix", got)
 	}
-	for _, step := range []struct {
-		forward bool
-		want    string
-	}{
-		{true, "@sub/alpha"},
-		{true, "@alpha.txt"},
-		{false, "@sub/alpha"},
-	} {
-		if !s.cycleCompletion(step.forward) || string(s.editBuffer) != step.want {
-			t.Errorf("Tab (forward=%t) = %q, want %q", step.forward, s.editBuffer, step.want)
+	for range 2 {
+		if !s.completeToken() || string(s.editBuffer) != "@alpha" {
+			t.Fatalf("ranking picked %q", string(s.editBuffer))
 		}
 		if got := strings.Join(atValues(s.syncCompletions()), ","); got != "@sub/alpha,@alpha.txt" {
-			t.Errorf("cycle menu = %s, want same candidates as live menu", got)
+			t.Fatalf("lost alternatives: %s", got)
 		}
+	}
+	s.handleKeyName(context.Background(), "down", 0, nil)
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if string(s.editBuffer) != "@alpha.txt" {
+		t.Fatalf("explicit file choice = %q", string(s.editBuffer))
 	}
 }
 
@@ -143,7 +142,7 @@ func TestAtCompletionReplacesQuotedToken(t *testing.T) {
 	const input = `See @"sub dir/my f`
 	const want = `See @"sub dir/my file.txt"`
 	items := atItems(t, s, input)
-	if !s.cycleCompletion(true) || string(s.editBuffer) != want {
+	if !s.completeToken() || string(s.editBuffer) != want {
 		t.Errorf("Tab = %q, want %q", s.editBuffer, want)
 	}
 	s.stopCompletionCycle()
@@ -184,6 +183,21 @@ func TestAtCompletionScopedRootBeforeRecursiveCap(t *testing.T) {
 	}
 	if got := atValues(atItems(t, s, "@zz-target")); len(got) != 1 || got[0] != "@zz-target.txt" {
 		t.Errorf("workspace completion = %v", got)
+	}
+}
+
+func TestAtCompletionHiddenBranch(t *testing.T) {
+	ws := t.TempDir()
+	for i := 0; i < atMaxResults; i++ {
+		writeAtTestFile(t, filepath.Join(ws, "common-a"+string(rune('a'+i))), "x")
+	}
+	writeAtTestFile(t, filepath.Join(ws, "common-b-long"), "x")
+	s := &session{opts: Options{WorkDir: ws}}
+	atItems(t, s, "@com")
+	for range 2 {
+		if !s.completeToken() || string(s.editBuffer) != "@common-" {
+			t.Fatalf("hidden branch lost: %q", string(s.editBuffer))
+		}
 	}
 }
 

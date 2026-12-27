@@ -46,35 +46,28 @@ func newCLIPrompter(streams IO) *cliPrompter {
 	return p
 }
 
-// cliCompleter adapts the shared cliui.CompletionCycle to the line editor
-// callback so repeated TAB cycles candidates without appending a space.
-type cliCompleter struct {
-	choices []string
-	cycle   cliui.CompletionCycle
-	last    string
-	prefix  string
-}
+type cliChoices []string
 
-func (c *cliCompleter) complete(line string, cursor int) (string, int, bool) {
-	cur := strings.TrimSpace(line)
-	if c.last != "" && cur == c.last {
-		next, _, _, ok := c.cycle.Next(c.prefix, c.choices, 1)
-		if !ok {
-			c.last = ""
-			return line, cursor, false
-		}
-		c.last = next
-		return next, len(next), true
-	}
-	c.prefix = cur
-	c.cycle.Reset()
-	next, _, _, ok := c.cycle.Next(cur, c.choices, 1)
-	if !ok {
-		c.last = ""
+func (c cliChoices) complete(line string, cursor int) (string, int, bool) {
+	runes := []rune(line)
+	prefix := string(runes[:cursor])
+	next := cliui.CommonCompletion(prefix, c)
+	if next == prefix {
 		return line, cursor, false
 	}
-	c.last = next
-	return next, len(next), true
+	return next + string(runes[cursor:]), len([]rune(next)), true
+}
+
+func (c cliChoices) matches(line string, cursor int) []string {
+	runes := []rune(line)
+	prefix, suffix := strings.ToLower(string(runes[:cursor])), string(runes[cursor:])
+	var matches []string
+	for _, value := range c {
+		if strings.HasPrefix(strings.ToLower(value), prefix) {
+			matches = append(matches, value+suffix)
+		}
+	}
+	return matches
 }
 
 func (p *cliPrompter) Line(prompt string, choices []string) (string, error) {
@@ -82,12 +75,11 @@ func (p *cliPrompter) Line(prompt string, choices []string) (string, error) {
 		return "", io.EOF
 	}
 	if p.tty && p.file != nil {
-		var complete cliui.LineCompleter
 		if len(choices) > 0 {
-			c := &cliCompleter{choices: choices}
-			complete = c.complete
+			c := cliChoices(choices)
+			return cliui.ReadInteractiveLineWithChoices(p.file, p.buf, p.out, prompt, p.history, c.complete, c.matches)
 		}
-		return cliui.ReadInteractiveLine(p.file, p.buf, p.out, prompt, p.history, complete)
+		return cliui.ReadInteractiveLine(p.file, p.buf, p.out, prompt, p.history, nil)
 	}
 	line, err := cliui.ReadLine(p.buf, prompt, p.out)
 	if err != nil {

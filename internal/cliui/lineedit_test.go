@@ -171,4 +171,114 @@ func TestLineEditorWrappedPromptRedrawClearsPreviousRows(t *testing.T) {
 	}
 }
 
+func TestLineEditorExplicitChoices(t *testing.T) {
+	for _, tc := range []struct {
+		keys   string
+		want   string
+		cursor int
+	}{
+		{"tab", "ёж界", 2},
+		{"down tab", "ёжик界", 4},
+		{"up tab", "ёжики界", 5},
+		{"pagedown pagedown tab", "ёжики界", 5},
+		{"up pageup shift+tab tab", "ёжик界", 4},
+		{"down down up tab", "ёжик界", 4},
+		{"up enter", "ёж界", 2},
+		{"down escape tab", "ёж界", 2},
+		{"down x tab", "ёжx界", 3},
+	} {
+		t.Run(tc.keys, func(t *testing.T) {
+			h := NewHistory(5)
+			h.Add("old")
+			ed := lineEditor{history: h, complete: func(s string, pos int) (string, int, bool) {
+				return "ёж界", 2, s == "ё界" && pos == 1
+			}, choices: func(s string, pos int) []string {
+				if s == "ёж界" && pos == 2 {
+					return []string{"ёжик界", "ёжики界"}
+				}
+				return nil
+			}}
+			ed.setLine("ё界")
+			ed.cursor = 1
+			for _, key := range strings.Fields("tab " + tc.keys) {
+				line, submit, err := ed.handleKey(key)
+				if err != nil || submit != (key == "enter") || submit && line != tc.want {
+					t.Fatalf("%s: line=%q submit=%v err=%v", key, line, submit, err)
+				}
+				if (key == "up" || key == "down") && string(ed.buf) != "ёж界" {
+					t.Fatalf("%s changed input: %q", key, string(ed.buf))
+				}
+			}
+			if string(ed.buf) != tc.want || ed.cursor != tc.cursor {
+				t.Fatalf("got %q at %d, want %q at %d", string(ed.buf), ed.cursor, tc.want, tc.cursor)
+			}
+		})
+	}
+}
+
+func TestLineEditorChoiceDisplay(t *testing.T) {
+	var out bytes.Buffer
+	const unsafeLine = "a\x1b[31m\n\u009b"
+	ed := lineEditor{out: &out, choices: func(string, int) []string {
+		return []string{unsafeLine, "another"}
+	}}
+	for _, key := range []string{"tab", "down", "tab"} {
+		out.Reset()
+		_, _, _ = ed.handleKey(key)
+		if err := ed.redraw(); err != nil {
+			t.Fatal(err)
+		}
+		got := out.String()
+		if strings.Contains(got, "\x1b[31m") || strings.ContainsAny(strings.ReplaceAll(got, "\r\n", ""), "\n\u009b") {
+			t.Fatalf("unsafe output: %q", got)
+		}
+		if strings.Contains(got, "another") != (len(ed.buf) == 0) || !strings.Contains(got, "a") {
+			t.Fatalf("unexpected menu after %s: %q", key, got)
+		}
+	}
+	if string(ed.buf) != unsafeLine {
+		t.Fatalf("escaped the value instead of the display: %q", string(ed.buf))
+	}
+}
+
+func TestLineEditorMenuEscapeAndSubmit(t *testing.T) {
+	for _, cancel := range []bool{false, true} {
+		var out bytes.Buffer
+		ed := lineEditor{out: &out, rows: 2, cols: 8, choices: func(string, int) []string {
+			return []string{"first", "second choice"}
+		}}
+		raw := "x\t\x1b[A"
+		if cancel {
+			raw += "\x1b"
+		}
+		r := bufio.NewReader(strings.NewReader(raw + "\r"))
+		for {
+			key, ok, err := readInteractiveKey(r, 0)
+			if !ok || err != nil {
+				t.Fatalf("read key: %q %v", key, err)
+			}
+			out.Reset()
+			line, submit, err := ed.handleKey(key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if submit {
+				if err := ed.finishLine(); err != nil || line != "x" || strings.Contains(out.String(), "\x1b[J") == cancel {
+					t.Fatalf("finish: line=%q out=%q err=%v", line, out.String(), err)
+				}
+				break
+			}
+			if err := ed.redraw(); err != nil {
+				t.Fatal(err)
+			}
+			if key == "up" && !strings.Contains(out.String(), "\r\n> second\r\x1b[1A") {
+				t.Fatalf("selected row: %q", out.String())
+			}
+			if key == "escape" && len(ed.menu) != 0 {
+				t.Fatal("escape left menu open")
+			}
+		}
+	}
+}
+
 // EOF: "lineedit_test.go"

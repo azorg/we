@@ -307,13 +307,15 @@ func TestWizardTabCompletion(t *testing.T) {
 	if s.cursor != len([]rune("anthropic-messages")) {
 		t.Errorf("cursor after Tab = %d", s.cursor)
 	}
-	// Multiple matches cycle on repeated Tab.
+	// Only explicit navigation crosses the branch.
 	s.editBuffer = []rune("o")
 	s.cursor = 1
 	s.handleKeyName(context.Background(), "tab", 0, nil)
-	if got := string(s.editBuffer); got != "openai-completions" {
-		t.Fatalf("first cycle = %q, want openai-completions", got)
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if got := string(s.editBuffer); got != "o" {
+		t.Fatalf("ambiguous API = %q", got)
 	}
+	s.handleKeyName(context.Background(), "down", 0, nil)
 	s.handleKeyName(context.Background(), "tab", 0, nil)
 	if got := string(s.editBuffer); got != "ollama" {
 		t.Fatalf("second cycle = %q, want ollama", got)
@@ -354,9 +356,10 @@ func TestWizardProviderTabCompletionFromConfig(t *testing.T) {
 		t.Fatalf("provider choices = %v, want [bigpc-q4 opencode-go]", got)
 	}
 	s.handleKeyName(context.Background(), "tab", 0, nil)
-	if got := string(s.editBuffer); got != "bigpc-q4" {
-		t.Fatalf("first provider Tab = %q, want bigpc-q4", got)
+	if len(s.editBuffer) != 0 {
+		t.Fatal("Tab chose a provider")
 	}
+	s.handleKeyName(context.Background(), "down", 0, nil)
 	s.handleKeyName(context.Background(), "tab", 0, nil)
 	if got := string(s.editBuffer); got != "opencode-go" {
 		t.Fatalf("second provider Tab = %q, want opencode-go", got)

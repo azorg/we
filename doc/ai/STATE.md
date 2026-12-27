@@ -3,6 +3,7 @@
 | Поле | Значение |
 |---|---|
 | Дата | 2026-12-27 |
+| Автодополнение | D-264, [RS-0036](research/0036.tab-completion.md): Tab до развилки, выбор стрелками с принятием по Tab. |
 | TUI | [BUG-0149](bugs/0149.prompt-selection.md): в истории Alt+Down работает выделение мышью, включая прокрученную панель (UI-072). |
 | gosec | G115: проверка границ задержки (`TestDecimalDelayBounds`); G302: обоснованы `0644` для общего шаблона `we init`. `make gosec-check` прошёл. |
 | Приёмка Linux | [QA-0105](qa/0105.windows-linux-acceptance.md): `make windows-linux-acceptance` проверяет сборку, Wine, TUI, CLI/JSON/RPC, процессы, расширения и вставку PNG в Xvfb с отправкой локальному провайдеру и разовым маскированием пути (L7); не заменяет S6. |

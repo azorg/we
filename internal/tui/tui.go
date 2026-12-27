@@ -208,87 +208,77 @@ type session struct {
 	wizardData            map[string]string
 	wizardSteps           []wizardStep
 	wizardDefaults        map[string]string
-	wizardTabMatches      []string
-	wizardTabIdx          int
-	wizardTabLast         string
-	energyWizard          bool
-	energyMode            string
-	energyModelRef        string
-	energyData            map[string]string
-	energySteps           []energyPrompt
-	energyStep            int
-	execEvents            chan core.Event
-	streamText            string
-	streamCommitted       bool
-	chatGroup             string
-	intermediateOpen      bool
-	streamThinking        string
-	toolEntries           []toolEntry
-	toolExpanded          bool
-	thinkingExpanded      bool
-	hideThinking          bool
-	atMu                  sync.Mutex
-	stateMu               sync.Mutex
-	atCache               *atCache
-	atForceSync           bool
 
-	completionKey         string
-	completionIdx         int
-	completionDismissed   bool
-	completionCycle       cliui.CompletionCycle
-	completionCycleActive bool
-	completionCyclePrefix string
-	completionCycleBase   string
-	completionCycleSuffix string
-	completionCycleStart  int
-	completionCycleToken  string
-	completionCycleItems  []completionItem
-	completionCycleAll    []completionItem
-	cfgMenu               *configMenuState
-	configFilePath        string
-	modelMenu             *modelMenuState
-	editorTop             int
-	undoStack             []editSnapshot
-	redoStack             []editSnapshot
-	trustPrompt           bool
-	trustRetry            bool
-	initPrompt            *initRequest
-	contextAfterTrust     bool
-	ui                    *UIHost
-	searchOpen            bool
-	searchQuery           string
-	searchMatches         []int
-	searchIdx             int
-	handbookPager         *handbookPager
-	lastFrame             []string
-	lastFrameCols         int
-	lastFrameRows         int
-	renderedAll           []string
-	renderedHistory       []string
-	visibleLinks          []transcriptLink
-	renderedViews         []viewRow
-	renderedHasOverlay    bool
-	remoteImages          remoteImageState
-	linkClick             bool
-	renderedStart         int
-	renderedVisible       int
-	renderedPromptLines   []int
-	renderedCols          int
-	transcriptRenderVer   uint64
-	transcriptCacheSig    transcriptRenderSignature
-	transcriptCache       map[int]transcriptRenderData
-	liveTranscriptCache   map[int]*liveTranscriptCache
-	scrollbarShown        bool
-	selection             textSelection
-	modelPatterns         []string
-	skillPaths            []string
-	noSkills              bool
-	promptPaths           []string
-	noPrompts             bool
-	themePaths            []string
-	noThemes              bool
-	extraThemes           map[string]Theme
-	skillsChanged         func([]core.SkillCatalogEntry)
+	energyWizard     bool
+	energyMode       string
+	energyModelRef   string
+	energyData       map[string]string
+	energySteps      []energyPrompt
+	energyStep       int
+	execEvents       chan core.Event
+	streamText       string
+	streamCommitted  bool
+	chatGroup        string
+	intermediateOpen bool
+	streamThinking   string
+	toolEntries      []toolEntry
+	toolExpanded     bool
+	thinkingExpanded bool
+	hideThinking     bool
+	atMu             sync.Mutex
+	stateMu          sync.Mutex
+	atCache          *atCache
+	atForceSync      bool
+
+	completionKey       string
+	completionIdx       int
+	completionDismissed bool
+	completionChoice    string
+	cfgMenu             *configMenuState
+	configFilePath      string
+	modelMenu           *modelMenuState
+	editorTop           int
+	undoStack           []editSnapshot
+	redoStack           []editSnapshot
+	trustPrompt         bool
+	trustRetry          bool
+	initPrompt          *initRequest
+	contextAfterTrust   bool
+	ui                  *UIHost
+	searchOpen          bool
+	searchQuery         string
+	searchMatches       []int
+	searchIdx           int
+	handbookPager       *handbookPager
+	lastFrame           []string
+	lastFrameCols       int
+	lastFrameRows       int
+	renderedAll         []string
+	renderedHistory     []string
+	visibleLinks        []transcriptLink
+	renderedViews       []viewRow
+	renderedHasOverlay  bool
+	remoteImages        remoteImageState
+	linkClick           bool
+	renderedStart       int
+	renderedVisible     int
+	renderedPromptLines []int
+	renderedCols        int
+	transcriptRenderVer uint64
+	transcriptCacheSig  transcriptRenderSignature
+	transcriptCache     map[int]transcriptRenderData
+	liveTranscriptCache map[int]*liveTranscriptCache
+	scrollbarShown      bool
+	selection           textSelection
+	modelPatterns       []string
+	skillPaths          []string
+	noSkills            bool
+	promptPaths         []string
+	noPrompts           bool
+	themePaths          []string
+	noThemes            bool
+	extraThemes         map[string]Theme
+	skillsChanged       func([]core.SkillCatalogEntry)
 }
 
 type toolEntry struct {
@@ -1948,7 +1938,7 @@ func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 			if s.inputHistoryDisabled() {
 				hist = nil
 			}
-			line, err = cliui.ReadInteractiveLine(inFile, s.lineReader, s.out, prompt, hist, s.completeLine)
+			line, err = cliui.ReadInteractiveLineWithChoices(inFile, s.lineReader, s.out, prompt, hist, s.completeLine, s.lineChoices)
 		} else {
 			line, err = cliui.ReadLine(s.lineReader, prompt, s.out)
 		}
@@ -2488,7 +2478,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	mainPanel := !observing && !pager && s.mainPrompt.expanded && !editorOverlay
 	// Do not show live suggestions when another panel owns the input.
 	compItems := s.syncCompletions()
-	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.initPrompt != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing || pager || mainPanel {
+	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.initPrompt != nil || s.cfgMenu != nil || s.modelMenu != nil || observing || pager || mainPanel {
 		compItems = nil
 	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows

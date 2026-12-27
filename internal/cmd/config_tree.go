@@ -114,8 +114,14 @@ func (k *ttyConfigKeyReader) Next() (string, error) {
 			return "end", nil
 		case 'Z':
 			return "shift+tab", nil
-		case '3':
+		case '3', '5', '6':
 			if b4, ok, _ := cliui.ReadByteTimeout(k.r, k.f.Fd(), configEscapeTimeout); ok && b4 == '~' {
+				switch b3 {
+				case '5':
+					return "pageup", nil
+				case '6':
+					return "pagedown", nil
+				}
 				return "delete", nil
 			}
 		case '1', '7':
@@ -238,6 +244,54 @@ func renderConfigView(w io.Writer, v menu.View, clear bool) {
 		fmt.Fprintf(&b, "hint: %s\n", v.Hint)
 	}
 	writeViewQuiet(w, b.String())
+}
+
+func configHasChoices(view menu.View) bool {
+	return view.Editing && view.Kind == menu.KindOption && !view.Sensitive && len(view.Items) > 0
+}
+
+func configChoiceKey(session *menu.Session, view menu.View, key string) menu.View {
+	forward := key == "tab" || key == "down" || key == "pagedown"
+	if !view.Editing || view.Kind != menu.KindOption {
+		return session.Cycle(forward)
+	}
+	if !configHasChoices(view) || key == "shift+tab" {
+		return view
+	}
+	if key != "tab" {
+		// Cycle writes the option value. Keep the highlight in the view only.
+		i, n := view.Selected, len(view.Items)
+		if i < 0 {
+			for j, item := range view.Items {
+				if item.Value == view.Input || item.Current {
+					i = j
+					break
+				}
+			}
+		}
+		if forward {
+			i = (i + 1) % n
+		} else {
+			i = (max(i, 0) + n - 1) % n
+		}
+		view.Selected = i
+		view.Position = fmt.Sprintf("(%d/%d)", i+1, n)
+		for j := range view.Items {
+			view.Items[j].Selected = j == i
+		}
+		return view
+	}
+	if view.Selected >= 0 {
+		return session.Input(view.Items[view.Selected].Value)
+	}
+	values := make([]string, len(view.Items))
+	for i, item := range view.Items {
+		values[i] = item.Value
+	}
+	if next := cliui.CommonCompletion(view.Input, values); next != view.Input {
+		return session.Input(next)
+	}
+	return view
 }
 
 // writeViewQuiet writes a rendered configuration view to w. The interactive
@@ -459,7 +513,13 @@ func runConfigValueSessionWithKeys(streams IO, session *menu.Session, view menu.
 	if out == nil {
 		out = io.Discard
 	}
-	renderConfigView(out, view, true)
+	render := func(clear bool) {
+		if configHasChoices(view) {
+			view.Hint = "Arrows highlight, TAB accepts or completes the common prefix, Enter applies input, Esc dismisses or cancels"
+		}
+		renderConfigView(out, view, clear)
+	}
+	render(true)
 	for {
 		key, kerr := kr.Next()
 		if kerr != nil {
@@ -473,11 +533,13 @@ func runConfigValueSessionWithKeys(streams IO, session *menu.Session, view menu.
 			continue
 		}
 		switch key {
-		case "tab", "down":
-			view = session.Cycle(true)
-		case "shift+tab", "up":
-			view = session.Cycle(false)
+		case "tab", "shift+tab", "down", "up", "pageup", "pagedown":
+			view = configChoiceKey(session, view, key)
 		case "escape", "ctrl+c":
+			if key == "escape" && configHasChoices(view) && view.Selected >= 0 {
+				view = session.View()
+				break
+			}
 			session.Cancel()
 			return "", true, nil
 		case "backspace":
@@ -493,7 +555,7 @@ func runConfigValueSessionWithKeys(streams IO, session *menu.Session, view menu.
 				view = session.Input(view.Input + key)
 			}
 		}
-		renderConfigView(out, view, kr.Interactive())
+		render(kr.Interactive())
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -29,6 +30,11 @@ type lineEditor struct {
 	cursor   int
 	history  LineHistory
 	complete LineCompleter
+	choices  func(string, int) []string
+	menu     []string
+	selected int
+	rows     int
+	menuRows int
 
 	// cols is the terminal width used for wrapped-line redraws (0 uses the
 	// safe fallback width); curRow/endRow track the rendered rows relative to
@@ -58,11 +64,11 @@ func (e *lineEditor) cursorCells() int {
 	if cursor > len(e.buf) {
 		cursor = len(e.buf)
 	}
-	return e.cellWidth(e.prompt) + e.cellWidth(string(e.buf[:cursor]))
+	return e.cellWidth(e.prompt) + e.cellWidth(lineDisplay(string(e.buf[:cursor])))
 }
 
 func (e *lineEditor) totalCells() int {
-	return e.cellWidth(e.prompt) + e.cellWidth(string(e.buf))
+	return e.cellWidth(e.prompt) + e.cellWidth(lineDisplay(string(e.buf)))
 }
 
 func (e *lineEditor) positionFor(cells, cols int) (row, col int) {
@@ -73,6 +79,45 @@ func (e *lineEditor) positionFor(cells, cols int) (row, col int) {
 		return cells/cols - 1, cols - 1
 	}
 	return cells / cols, cells % cols
+}
+
+// lineDisplay escapes terminal controls without changing the editable value.
+func lineDisplay(s string) string {
+	if strings.IndexFunc(s, unicode.IsControl) < 0 {
+		return s
+	}
+	var b strings.Builder
+	for _, r := range s {
+		if unicode.IsControl(r) {
+			q := strconv.QuoteRune(r)
+			b.WriteString(q[1 : len(q)-1])
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func (e *lineEditor) drawChoices(b *strings.Builder, endRow int) int {
+	n := min(6, len(e.menu))
+	if e.rows > 0 {
+		n = min(n, max(0, e.rows-endRow-1))
+	}
+	if n == 0 || e.widthCols() <= 2 {
+		// Never intercept history keys or accept an invisible choice.
+		e.menu = nil
+		return 0
+	}
+	start := max(0, e.selected-n+1)
+	for i := start; i < start+n; i++ {
+		marker := "  "
+		if i == e.selected {
+			marker = "> "
+		}
+		b.WriteString("\r\n")
+		b.WriteString(textwidth.Truncate(marker+lineDisplay(e.menu[i]), e.widthCols()))
+	}
+	return n
 }
 
 func (e *lineEditor) redraw() error {
@@ -87,19 +132,21 @@ func (e *lineEditor) redraw() error {
 	}
 	b.WriteString("\x1b[J")
 	b.WriteString(e.prompt)
-	b.WriteString(string(e.buf))
+	b.WriteString(lineDisplay(string(e.buf)))
 	total := e.totalCells()
 	endRow := 0
 	if total > 0 {
 		endRow = (total - 1) / cols
 	}
 	cursorRow, cursorCol := e.positionFor(e.cursorCells(), cols)
+	e.menuRows = e.drawChoices(&b, endRow)
 	b.WriteString("\r")
+	renderEnd := endRow + e.menuRows
 	switch {
-	case endRow > cursorRow:
-		fmt.Fprintf(&b, "\x1b[%dA", endRow-cursorRow)
-	case endRow < cursorRow:
-		fmt.Fprintf(&b, "\x1b[%dB", cursorRow-endRow)
+	case renderEnd > cursorRow:
+		fmt.Fprintf(&b, "\x1b[%dA", renderEnd-cursorRow)
+	case renderEnd < cursorRow:
+		fmt.Fprintf(&b, "\x1b[%dB", cursorRow-renderEnd)
 	}
 	if cursorCol > 0 {
 		fmt.Fprintf(&b, "\x1b[%dC", cursorCol)
@@ -119,6 +166,9 @@ func (e *lineEditor) finishLine() error {
 		fmt.Fprintf(&b, "\x1b[%dB", e.endRow-e.curRow)
 	}
 	b.WriteString("\r\n")
+	if e.menuRows > 0 {
+		b.WriteString("\x1b[J")
+	}
 	_, err := io.WriteString(e.out, b.String())
 	return err
 }
@@ -175,6 +225,39 @@ func (e *lineEditor) setLine(line string) {
 // handleKey applies one editing key. For a printable key, key is the rune
 // itself; special keys use names such as "enter", "tab", "up", "ctrl+c".
 func (e *lineEditor) handleKey(key string) (line string, submit bool, err error) {
+	if len(e.menu) > 0 {
+		switch key {
+		case "shift+tab":
+			return "", false, nil
+		case "pageup", "pagedown":
+			step := max(1, e.menuRows)
+			if key == "pageup" {
+				step = -step
+			}
+			e.selected = min(len(e.menu)-1, max(0, e.selected+step))
+			return "", false, nil
+		case "up", "down":
+			if key == "up" {
+				e.selected = (max(0, e.selected) + len(e.menu) - 1) % len(e.menu)
+			} else {
+				e.selected = (e.selected + 1) % len(e.menu)
+			}
+			return "", false, nil
+		case "tab":
+			if e.selected >= 0 {
+				value := e.menu[e.selected]
+				e.menu = nil
+				suffix := string(e.buf[e.cursor:])
+				if strings.HasSuffix(value, suffix) {
+					tail := len(e.buf) - e.cursor
+					e.setLine(value)
+					e.cursor -= tail
+				}
+				return "", false, nil
+			}
+		}
+		e.menu = nil
+	}
 	switch key {
 	case "enter":
 		line = string(e.buf)
@@ -266,6 +349,11 @@ func (e *lineEditor) handleKey(key string) (line string, submit bool, err error)
 				e.cursor = cursor
 			}
 		}
+		if e.choices != nil {
+			if values := e.choices(string(e.buf), e.cursor); len(values) > 1 {
+				e.menu, e.selected = values, -1
+			}
+		}
 		return "", false, nil
 	case "escape":
 		return "", false, nil
@@ -283,6 +371,13 @@ func (e *lineEditor) handleKey(key string) (line string, submit bool, err error)
 // cursor movement, history, TAB completion and Ctrl+C cancellation. On
 // non-terminal or unsupported input it falls back to ReadLine.
 func ReadInteractiveLine(f *os.File, r *bufio.Reader, out io.Writer, prompt string, history LineHistory, complete LineCompleter) (string, error) {
+	return ReadInteractiveLineWithChoices(f, r, out, prompt, history, complete, nil)
+}
+
+// ReadInteractiveLineWithChoices adds an optional menu after ordinary Tab
+// completion. Choices are full lines preserving the suffix at the rune cursor.
+// Up/Down select, Tab accepts, Escape dismisses and Enter submits the buffer.
+func ReadInteractiveLineWithChoices(f *os.File, r *bufio.Reader, out io.Writer, prompt string, history LineHistory, complete LineCompleter, choices func(string, int) []string) (string, error) {
 	if f == nil {
 		return "", errors.New("cliui: nil input")
 	}
@@ -300,11 +395,8 @@ func ReadInteractiveLine(f *os.File, r *bufio.Reader, out io.Writer, prompt stri
 		return ReadLine(r, prompt, out)
 	}
 	defer restore()
-	cols := DefaultTermCols
-	if w, _ := TermSize(f); w > 0 {
-		cols = w
-	}
-	ed := &lineEditor{prompt: prompt, out: out, history: history, complete: complete, cols: cols}
+	cols, rows := TermSize(f)
+	ed := &lineEditor{prompt: prompt, out: out, history: history, complete: complete, choices: choices, cols: cols, rows: rows}
 	if err := ed.redraw(); err != nil {
 		return "", err
 	}
@@ -378,6 +470,7 @@ func readInteractiveKey(r *bufio.Reader, fd uintptr) (string, bool, error) {
 			return "escape", true, nil
 		}
 		if b2 != '[' && b2 != 'O' {
+			_ = r.UnreadByte()
 			return "escape", true, nil
 		}
 		b3, ok, err := ReadByteTimeout(r, fd, escapeSequenceTimeout)
@@ -397,8 +490,16 @@ func readInteractiveKey(r *bufio.Reader, fd uintptr) (string, bool, error) {
 			return "home", true, nil
 		case 'F':
 			return "end", true, nil
-		case '3':
+		case 'Z':
+			return "shift+tab", true, nil
+		case '3', '5', '6':
 			if b4, ok, _ := ReadByteTimeout(r, fd, escapeSequenceTimeout); ok && b4 == '~' {
+				if b3 == '5' {
+					return "pageup", true, nil
+				}
+				if b3 == '6' {
+					return "pagedown", true, nil
+				}
 				return "delete", true, nil
 			}
 		case '1', '7':

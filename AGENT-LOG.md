@@ -2,6 +2,10 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-27 (AI-ассистент) — Tab до развилки
+
+D-264, [RS-0036: исследование 0036](doc/ai/research/0036.tab-completion.md), база `df7326c2`. До исправления `TestConfigCommandLineThemeTabBranch` получал `catppuccin`, `TestAtCompletionHiddenBranch` терял 21-й вариант. После: `go test ./internal/tui ./internal/cmd ./internal/cliui`, `make tui-tmux-check` (UI-004/036/044). Субагенты помогли с CLI, line-редактором, SPEC, руководствами и tmux.
+
 ## 2026-12-27 (AI-ассистент) — S3: отмена дерева процессов
 
 [BUG-0150](doc/ai/bugs/0150.windows-job-cancel.md) воспроизведён на базе `eb783f0f`: живой потомок, код ожидания 258. Для `windows/cmd/we` добавлен Job Object. После ревью проверены владелец потока и завершение при закрытии Job. `WE_WINE_SMOKE=1 go test -count=2 ./windows/cmd/we -run TestWindowsWineSmoke` прошёл. Остаток: нативная приёмка, PowerShell и отдельные контракты расширений.

@@ -127,7 +127,36 @@ func TestConfigImplicitBranchTreeAndEscCancelNoWrite(t *testing.T) {
 	}
 }
 
-func TestConfigValueInteractiveTABCycleAndCancel(t *testing.T) {
+func TestConfigValueTabCompletesWithoutCycling(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	src := config.NewMenuSource(config.NewService(dir))
+	tree := config.BuildMenuTree()
+	for _, tc := range []struct{ input, keys, want string }{
+		{"", "tab tab", ""}, {"o", "tab tab", "one-"}, {"da", "tab tab", "dark"},
+		{"dark", "tab tab", "dark"}, {"unknown", "tab tab", "unknown"},
+		{"da", "down", "da"}, {"o", "up shift+tab", "o"}, {"o", "down escape", "o"},
+		{"da", "pagedown", "da"}, {"da", "pageup", "da"}, {"d", "down a tab", "dark"},
+	} {
+		session, err := menu.NewSession(tree, src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := session.Goto("config:theme"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := session.Enter(); err != nil {
+			t.Fatal(err)
+		}
+		kr := &scriptConfigKeys{keys: append(strings.Fields(tc.keys), "enter")}
+		got, cancelled, err := runConfigValueSessionWithKeys(IO{}, session, session.Input(tc.input), kr)
+		if err != nil || cancelled || got != tc.want {
+			t.Errorf("%s on %q = %q cancelled=%v err=%v, want %q", tc.keys, tc.input, got, cancelled, err, tc.want)
+		}
+	}
+}
+
+func TestConfigValueInteractiveArrowCycleAndCancel(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
 	src := config.NewMenuSource(config.NewService(dir))
@@ -160,7 +189,7 @@ func TestConfigValueInteractiveTABCycleAndCancel(t *testing.T) {
 	}
 	want := choices[(idx+1)%len(choices)].Value
 	var out, errOut bytes.Buffer
-	kr := &scriptConfigKeys{keys: []string{"tab", "enter"}}
+	kr := &scriptConfigKeys{keys: []string{"down", "tab", "tab", "enter"}}
 	value, cancelled, err := runConfigValueSessionWithKeys(IO{Stdout: &out, Stderr: &errOut}, session, view, kr)
 	if err != nil || cancelled || value != want {
 		t.Fatalf("value session = %q cancelled=%v err=%v want=%q out=%q", value, cancelled, err, want, out.String())

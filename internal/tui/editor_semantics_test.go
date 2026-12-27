@@ -282,10 +282,12 @@ func TestTabClosedCompletionAndCommandArgumentCompletion(t *testing.T) {
 		expect string
 		values []string
 	}{
-		{name: "model", input: "/model ", expect: "/model list", values: []string{"list", "p1/m1", "p1/m2"}},
-		{name: "model prefix", input: "/model p1/m", expect: "/model p1/m1", values: []string{"p1/m1", "p1/m2"}},
+		{name: "command", input: "/mo", expect: "/model", values: []string{"/model", "/models"}},
+		{name: "provider", input: "/model p1/", expect: "/model p1/m", values: []string{"p1/m1", "p1/m2"}},
+		{name: "model", input: "/model ", expect: "/model ", values: []string{"list", "p1/m1", "p1/m2"}},
+		{name: "model prefix", input: "/model p1/m", expect: "/model p1/m", values: []string{"p1/m1", "p1/m2"}},
 		{name: "thinking", input: "/thinking hi", expect: "/thinking high", values: []string{"high"}},
-		{name: "config values", input: "/config theme ", expect: "/config theme catppuccin", values: []string{"dark", "gost", "pi"}},
+		{name: "config values", input: "/config theme ", expect: "/config theme ", values: []string{"dark", "gost", "pi"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -320,9 +322,13 @@ func TestTabClosedCompletionAndCommandArgumentCompletion(t *testing.T) {
 				t.Errorf("cursor = %d, want %d", s.cursor, len([]rune(tc.expect)))
 			}
 			if s.completionDismissed {
-				t.Errorf("tab must keep the completion menu open for cycling")
+				t.Errorf("tab must keep the completion menu open for navigation")
 			}
-			if strings.HasSuffix(string(s.editBuffer), " ") {
+			s.handleKeyName(ctx, "tab", 0, nil)
+			if string(s.editBuffer) != tc.expect {
+				t.Fatalf("repeated Tab crossed branch: %q", string(s.editBuffer))
+			}
+			if strings.HasSuffix(string(s.editBuffer), " ") && !strings.HasSuffix(tc.input, " ") {
 				t.Errorf("tab must not force a trailing space: %q", string(s.editBuffer))
 			}
 		})

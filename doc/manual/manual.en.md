@@ -118,7 +118,7 @@ command, without a prefix, matching the file schema exactly:
 `we mcp servers.<name>.url`, `we permissions user.rules[].effect`,
 `we trust decisions.<workspace>.decision`,
 `we auth entries.<provider>.type`. An optional leading `/` is accepted.
-At every level in the TUI and CLI, `TAB`/`Shift+Tab` cycle candidates
+In separate TUI and CLI menus, `TAB`/`Shift+Tab` cycle candidates
 with `(i/N)`, `Enter` opens/applies, `Esc` goes back/cancels without
 writing, and typing filters. Old commands and aliases are inactive:
 `we config models ...`, `we config get <branch:path>`, `/config models`,
@@ -129,7 +129,7 @@ future activation by a separate decision.
 Direct CLI forms (no `get`/`set` verbs): `we <command> <path>` reads,
 `we <command> <path> <value>` writes (values with spaces need quotes; an
 empty string is a value, not a reset), `we <command> unset <path>` resets;
-`TAB` on a path hints the schema path, `TAB` on a value cycles the allowed
+`TAB` on a path hints the schema path, `TAB` on a value lists the allowed
 values (`/config ui.lang <TAB>` -> `auto|ru|en`). `we config show [target]`,
 `we config validate [target]`, and `we config reload`. Command operations:
 `we config show|validate|reload`;
@@ -146,7 +146,7 @@ The interactive CLI mirrors the TUI master on the shared engine: on a
 TTY `we models` without flags (or with `--interactive`) runs the
 provider/model configuration steps (prefilled values, `Enter` keeps the
 current value, `K/M` suffix sizes, hidden API-key input, pricing/energy
-steps, default selector, probe; on the `provider` step `TAB` cycles
+steps, default selector, probe; on the `provider` step `TAB` suggests
 configured providers, and a new name can still be typed). On a TTY,
 bare `we keys` opens the interactive keybinding editor. Without a TTY
 and without `--interactive`, commands never wait for input and return an
@@ -1184,7 +1184,7 @@ and `/` commands — selected by the current input: a `/` line browses
 commands directly on Up/Down at the first/last visual row, including Up on
 the first command-name menu item, anything else browses prompts; Down
 follows the current line kind without mixing streams; argument menus and
-Tab/Shift+Tab/PageUp/PageDown keep menu selection), TAB completion of
+PageUp/PageDown keep menu selection), TAB completion of
 commands/arguments/`@` paths and Ctrl+C cancellation. The TUI language (`ui.lang`, default `en`;
 `auto` detects `WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`) is set with
 `/config ui.lang <auto|ru|en>` or
@@ -1199,7 +1199,7 @@ opens the `config.yaml` tree, `/models` — `models.yaml`, `/keys` —
 `/redaction` — redaction policy operations. `/config <path>` prints a
 value, `/config <path> <value>` writes it, `/config unset <path>` resets
 it; `/config show [target]`, `/config validate`, `/config reload` work as
-in the CLI. Full `TAB` at every level: `TAB`/`Shift+Tab` cycle
+in the CLI. In separate menus at every level: `TAB`/`Shift+Tab` cycle
 children and candidates with `(i/N)` without auto-space and without
 closing, `Enter` opens/applies, `Esc` goes back/cancels without writing,
 typing filters. The command line completes schema paths and values
@@ -1401,10 +1401,13 @@ The transcript has padding and word wrap, and the fullscreen editor has two
 `─` rules, no `> ` prefix, and soft wrapping. Unlike pi, `we` shows live `/`
 and `@` completions, model/option lists, and widgets such as `todo` above the
 input. In fullscreen, filtering and widget updates leave the input row and
-cursor in place unless the input itself wraps. `Tab`/`Shift+Tab` cycle
-suggestions; Up/Down and PageUp/PageDown select, Esc closes the menu, and
-Enter submits the text exactly as typed — an open completion never changes
-the command (`Tab`/`Shift+Tab` are the explicit way to accept a candidate).
+cursor in place unless the input itself wraps. While editing, `Tab` completes
+only the common prefix of all matches (the full text for a single match).
+The initial highlight is not a selection. Neither repeated `Tab` nor
+`Shift+Tab` cycles through matches. Select a suggestion with `Up/Down` or
+`PageUp/PageDown`, then press `Tab` to insert it. `Enter` submits the
+current text without inserting even a selected suggestion. `Esc` closes
+the suggestions without changing the input.
 Paste is normalized
 (CRLF/tab/control characters); large pastes (>10 lines or >1000 runes) are
 inserted as an atomic `[paste #N <N> lines]` marker and expanded on submit.
@@ -1459,7 +1462,7 @@ Hotkeys follow pi defaults: `Ctrl+L` opens the model selector (`/model`),
 output, `Ctrl+T` toggles thinking, `Ctrl+X` copies the last assistant
 message, `Ctrl+V` pastes clipboard files, an image or text
 (`app.input.paste`), `Ctrl+G` opens
-the external editor, `Shift+Tab` cycles thinking,
+the external editor, outside completion `Shift+Tab` cycles thinking,
 `Alt+Enter` queues a follow-up and `Alt+Up` returns the queue to the editor.
 Session actions `app.session.new`/`tree`/`fork`/`resume` are available for
 assignment (unbound by default). `/keys list` shows the active

@@ -11,19 +11,21 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/azorg/we/internal/cliui"
 	"github.com/azorg/we/internal/linewrap"
 	"github.com/azorg/we/pkg/markdown"
 	"github.com/azorg/we/pkg/textwidth"
 )
 
 type completionItem struct {
-	Value string
-	Label string
-	Desc  string
+	Value     string
+	Label     string
+	Desc      string
+	allPrefix string // Shared prefix before the file menu size limit.
 }
 
 func (s *session) computeCompletions() []completionItem {
-	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || s.initPrompt != nil {
+	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.cfgMenu != nil || s.modelMenu != nil || s.initPrompt != nil {
 		return nil
 	}
 	pos := s.cursor
@@ -34,6 +36,15 @@ func (s *session) computeCompletions() []completionItem {
 		pos = len(s.editBuffer)
 	}
 	before := string(s.editBuffer[:pos])
+	if s.wizard {
+		var items []completionItem
+		for _, v := range s.currentInputChoices() {
+			if strings.HasPrefix(strings.ToLower(v), strings.ToLower(before)) {
+				items = append(items, completionItem{Value: v, Label: v})
+			}
+		}
+		return items
+	}
 	start := strings.LastIndexAny(before, " \t\n") + 1
 	token := before[start:]
 	lineStart := strings.LastIndex(before, "\n") + 1
@@ -135,17 +146,9 @@ func fuzzyMatchRank(name, query string) (int, bool) {
 	return 0, false
 }
 
-// stopCompletionCycle clears any active TAB cycle state.
+// stopCompletionCycle clears the explicit selection when input changes.
 func (s *session) stopCompletionCycle() {
-	s.completionCycleActive = false
-	s.completionCycle.Reset()
-	s.completionCyclePrefix = ""
-	s.completionCycleBase = ""
-	s.completionCycleSuffix = ""
-	s.completionCycleStart = 0
-	s.completionCycleToken = ""
-	s.completionCycleItems = nil
-	s.completionCycleAll = nil
+	s.completionChoice = ""
 	s.completionKey = ""
 	s.completionDismissed = false
 	s.completionIdx = 0
@@ -172,71 +175,13 @@ func (s *session) completionContext() (start int, prefix, base, suffix string) {
 	return start, prefix, base, suffix
 }
 
-func (s *session) completionContextValid() bool {
-	if !s.completionCycleActive {
-		return false
-	}
-	cursor := s.cursor
-	if cursor < 0 || cursor > len(s.editBuffer) || cursor < s.completionCycleStart {
-		return false
-	}
-	if string(s.editBuffer[:s.completionCycleStart]) != s.completionCycleBase {
-		return false
-	}
-	if string(s.editBuffer[s.completionCycleStart:cursor]) != s.completionCycleToken {
-		return false
-	}
-	return string(s.editBuffer[cursor:]) == s.completionCycleSuffix
-}
-
-func matchedCompletionItems(items []completionItem, prefix string) []completionItem {
-	if prefix == "" {
-		return append([]completionItem(nil), items...)
-	}
-	low := strings.ToLower(prefix)
-	out := make([]completionItem, 0, len(items))
-	for _, it := range items {
-		if strings.HasPrefix(strings.ToLower(it.Value), low) {
-			out = append(out, it)
-		}
-	}
-	return out
-}
-
-// cycleCompletion advances the shared TAB/Shift+Tab completion cycle for the
-// token at the cursor. It replaces the token without appending a space or
-// dismissing the completion menu; repeated TAB wraps over all matches.
-func (s *session) cycleCompletion(forward bool) bool {
-	delta := 1
-	if !forward {
-		delta = -1
-	}
-	start, prefix, base, suffix := s.completionContext()
-	if s.completionCycleActive && s.completionContextValid() {
-		values := make([]string, len(s.completionCycleAll))
-		for i, it := range s.completionCycleAll {
-			values[i] = it.Value
-		}
-		candidate, pos, _, ok := s.completionCycle.Next(s.completionCyclePrefix, values, delta)
-		if !ok {
-			return false
-		}
-		s.replaceCompletionToken(start, candidate)
-		s.completionCycleToken = candidate
-		s.completionIdx = pos - 1
-		if s.completionIdx < 0 {
-			s.completionIdx = 0
-		}
-		s.completionDismissed = false
-		s.completionKey = fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer))
-		s.resetYankCycle()
-		s.resetPreferredCol()
-		return true
-	}
-	prevForce := s.atForceSync
+// completeToken never treats initial highlighting or ranking as consent.
+func (s *session) completeToken() bool {
+	start, prefix, _, _ := s.completionContext()
+	prev := s.atForceSync
 	s.atForceSync = true
 	items := s.computeCompletions()
-	s.atForceSync = prevForce
+	s.atForceSync = prev
 	if len(items) == 0 {
 		return false
 	}
@@ -244,53 +189,41 @@ func (s *session) cycleCompletion(forward bool) bool {
 	for i, it := range items {
 		values[i] = it.Value
 	}
-	cyclePrefix := prefix
-	if strings.HasPrefix(prefix, "@") {
-		// The file search has already filtered and ranked these paths.
-		cyclePrefix = ""
-	} else if prefix != "" {
-		anyPrefix := false
-		low := strings.ToLower(prefix)
-		for _, it := range items {
-			if strings.HasPrefix(strings.ToLower(it.Value), low) {
-				anyPrefix = true
+	if items[0].allPrefix != "" {
+		values = append(values, items[0].allPrefix)
+	}
+	candidate := cliui.CommonCandidates(prefix, values)
+	if s.completionChoice != "" && s.completionKey == fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer)) {
+		for _, v := range values[:len(items)] {
+			if v == s.completionChoice {
+				candidate = v
 				break
 			}
 		}
-		if !anyPrefix {
-			cyclePrefix = ""
-		}
 	}
-	s.completionCycle.Reset()
-	s.completionCyclePrefix = cyclePrefix
-	s.completionCycleAll = append([]completionItem(nil), items...)
-	candidate, pos, total, ok := s.completionCycle.Next(cyclePrefix, values, delta)
-	if !ok {
-		return false
+	s.stopCompletionCycle()
+	if candidate != prefix {
+		s.replaceCompletionToken(start, candidate)
+		s.resetYankCycle()
+		s.resetPreferredCol()
 	}
-	matched := matchedCompletionItems(items, cyclePrefix)
-	if len(matched) == 0 {
-		matched = append([]completionItem(nil), items...)
-	}
-	s.completionCycleItems = matched
-	s.completionCycleActive = true
-	s.completionCycleBase = base
-	s.completionCycleSuffix = suffix
-	s.completionCycleStart = start
-	s.replaceCompletionToken(start, candidate)
-	s.completionCycleToken = candidate
-	s.completionIdx = pos - 1
-	if s.completionIdx < 0 {
-		s.completionIdx = 0
-	}
-	if total > 0 && s.completionIdx >= total {
-		s.completionIdx = total - 1
-	}
-	s.completionDismissed = false
-	s.completionKey = fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer))
-	s.resetYankCycle()
-	s.resetPreferredCol()
 	return true
+}
+
+// lineChoices returns complete lines for the line editor's independent menu.
+func (s *session) lineChoices(line string, cursor int) []string {
+	s.editBuffer = []rune(line)
+	s.cursor = cursor
+	_, _, base, suffix := s.completionContext()
+	prev := s.atForceSync
+	s.atForceSync = true
+	items := s.computeCompletions()
+	s.atForceSync = prev
+	values := make([]string, len(items))
+	for i, it := range items {
+		values[i] = base + it.Value + suffix
+	}
+	return values
 }
 
 func (s *session) replaceCompletionToken(start int, value string) {
@@ -318,24 +251,10 @@ func (s *session) replaceCompletionToken(start int, value string) {
 // syncCompletions refreshes completion state for the current editor buffer,
 // resetting selection when the buffer/cursor changed.
 func (s *session) syncCompletions() []completionItem {
-	if s.completionCycleActive {
-		if !s.completionContextValid() {
-			s.completionCycleActive = false
-			s.completionCycle.Reset()
-			s.completionKey = ""
-		} else if len(s.completionCycleItems) > 0 {
-			if s.completionIdx < 0 {
-				s.completionIdx = 0
-			}
-			if s.completionIdx >= len(s.completionCycleItems) {
-				s.completionIdx = 0
-			}
-			return s.completionCycleItems
-		}
-	}
 	key := fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer))
 	if key != s.completionKey {
 		s.completionKey = key
+		s.completionChoice = ""
 		s.completionIdx = 0
 		s.completionDismissed = false
 	}
@@ -377,8 +296,7 @@ func (s *session) acceptCompletion(items []completionItem) bool {
 	item := items[s.completionIdx]
 	start, _, _, _ := s.completionContext()
 	s.replaceCompletionToken(start, item.Value)
-	s.completionCycleActive = false
-	s.completionCycle.Reset()
+	s.completionChoice = ""
 	s.completionKey = fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer))
 	s.completionDismissed = true
 	s.completionIdx = 0
