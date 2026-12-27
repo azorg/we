@@ -15,12 +15,16 @@ CONSTANTS
 const (
 	// ProviderName is the fixture provider name (models.yaml).
 	ProviderName = "p1"
+
 	// ModelID is the fixture model id under ProviderName (models.yaml).
 	ModelID = "m1"
+
 	// MCPServerStdio is the fixture stdio MCP server name (mcp.yaml).
 	MCPServerStdio = "srv1"
+
 	// MCPServerHTTP is the fixture HTTP MCP server name (mcp.yaml).
 	MCPServerHTTP = "srv2"
+
 	// AuthProvider is the fixture auth.yaml entry provider.
 	AuthProvider = "p1"
 )

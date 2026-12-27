@@ -6,6 +6,7 @@ package trust
 const (
 	// DefaultAgentDirName is the fallback agent directory name.
 	DefaultAgentDirName = ".we"
+
 	// DefaultTrustFile is the default trust store filename.
 	DefaultTrustFile = "trust.yaml"
 )

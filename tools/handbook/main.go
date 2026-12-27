@@ -27,6 +27,7 @@ import (
 const (
 	// maxAuthoredTopicLines bounds one authored topic file (compactness).
 	maxAuthoredTopicLines = 170
+
 	// maxHandbookLines bounds the total topic lines per language.
 	maxHandbookLines = 4000
 )

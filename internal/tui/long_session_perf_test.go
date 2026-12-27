@@ -33,12 +33,15 @@ const longSessionBenchTurns = 1200
 const (
 	// longSessionWrapBudget bounds the cold wrap of the whole transcript.
 	longSessionWrapBudget = 20 * time.Second
+
 	// longSessionFrameBudget bounds the mean cost of one cached 80x24 frame.
 	longSessionFrameBudget = 250 * time.Millisecond
+
 	// longSessionAppendBudget bounds the whole append pass of the session.
 	// It was tightened after BUG 0082 (from 60s): appends are incremental
 	// per element, so 600 turns stay in the low milliseconds.
 	longSessionAppendBudget = 1 * time.Second
+
 	// longSessionFrameAllocs bounds allocations of one cached frame.
 	longSessionFrameAllocs = 4000
 )

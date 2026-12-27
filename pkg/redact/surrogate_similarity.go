@@ -14,11 +14,13 @@ const (
 	// surrogatePathPrior is the base invention probability for an unresolved
 	// path-shaped surrogate (redacted-<index>-<hex> in a path).
 	surrogatePathPrior = 0.85
+
 	// surrogateInvalidPrior is the base invention probability for an
 	// unresolved email or domain in the reserved .invalid zone. The .invalid
 	// zone is common in documentation and tests, so correlation with issued
 	// surrogates decides whether it crosses the blocking threshold.
 	surrogateInvalidPrior = 0.30
+
 	// surrogateSimilarityMaxInput caps the bytes compared by the edit-distance
 	// similarity so a pathological tool argument cannot make the guard slow.
 	surrogateSimilarityMaxInput = 256

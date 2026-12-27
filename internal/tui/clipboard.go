@@ -24,44 +24,62 @@ const (
 	// clipboardTextTimeout bounds one text clipboard utility (wl-paste, xclip,
 	// xsel, pbpaste, termux-clipboard-get).
 	clipboardTextTimeout = 2 * time.Second
+
 	// clipboardListTimeout bounds a clipboard type list (wl-paste --list-types,
 	// xclip -t TARGETS -o, wslpath, osascript file list).
 	clipboardListTimeout = time.Second
+
 	// clipboardImageTimeout bounds reading image bytes from the clipboard.
 	clipboardImageTimeout = 5 * time.Second
+
 	// clipboardPowerShellTimeout bounds a Windows/WSL PowerShell clipboard round trip.
 	clipboardPowerShellTimeout = 5 * time.Second
+
 	// clipboardWriteTimeout bounds a native clipboard write.
 	clipboardWriteTimeout = 2 * time.Second
+
 	// clipboardPathTimeout bounds wslpath path conversions.
 	clipboardPathTimeout = time.Second
+
 	// clipboardWaitDelay closes the pipes of a daemonized clipboard owner
 	// (xclip, wl-copy) after the command itself exited.
 	clipboardWaitDelay = 100 * time.Millisecond
+
 	// clipboardOSC52Timeout bounds waiting for an OSC 52 query reply.
 	clipboardOSC52Timeout = 150 * time.Millisecond
+
 	// clipboardOSC52Poll bounds one poll while reading the OSC 52 reply.
 	clipboardOSC52Poll = 20 * time.Millisecond
+
 	// maxOSC52EncodedLength caps the base64 payload of an OSC 52 write (pi limit).
 	maxOSC52EncodedLength = 100_000
+
 	// maxClipboardBytes caps captured clipboard text (1 MiB).
 	maxClipboardBytes = 1 << 20
+
 	// maxClipboardImageBytes caps a clipboard image (same bound as @path images).
 	maxClipboardImageBytes = llm.MaxImageBytes
+
 	// maxClipboardCommandBytes caps one clipboard command's stdout: the image
 	// bound plus slack, so an oversized image is detected before it is saved.
 	maxClipboardCommandBytes = llm.MaxImageBytes + (1 << 20)
+
 	// maxClipboardAuxBytes caps short auxiliary output (type lists, paths).
 	maxClipboardAuxBytes = 64 << 10
+
 	// maxClipboardReplyBytes caps the raw OSC 52 reply bytes (base64 overhead).
 	maxClipboardReplyBytes = maxClipboardBytes*2 + 1024
+
 	// clipboardUnavailableHint is shown when no clipboard source is available.
 	clipboardUnavailableHint = "clipboard unavailable: use terminal paste (Ctrl+Shift+V)"
+
 	// clipboardControlCharsNotice is shown when a file-drop path contains
 	// control characters (pi rejects such paths).
 	clipboardControlCharsNotice = "clipboard: file path contains control characters"
+
 	// osc52ClipboardQuery asks the terminal for the system clipboard.
 	osc52ClipboardQuery = "\x1b]52;c;?\x07"
+
 	// powershellExe is the Windows PowerShell binary (native Windows and WSL interop).
 	powershellExe = "powershell.exe"
 )
@@ -382,8 +400,10 @@ type clipboardImageState int
 const (
 	// clipboardImageUnavailable marks a backend that could not run.
 	clipboardImageUnavailable clipboardImageState = iota
+
 	// clipboardImageEmpty marks a backend that works but holds no image.
 	clipboardImageEmpty
+
 	// clipboardImageFound marks a backend that read image bytes.
 	clipboardImageFound
 )
@@ -677,12 +697,16 @@ const (
 	// clipboardPasteNone means the clipboard held nothing; the caller falls
 	// back to the OSC 52 query and the terminal-paste hint.
 	clipboardPasteNone clipboardPasteKind = iota
+
 	// clipboardPasteFiles carries file-drop paths.
 	clipboardPasteFiles
+
 	// clipboardPasteImage carries a saved image temp file.
 	clipboardPasteImage
+
 	// clipboardPasteText carries plain text.
 	clipboardPasteText
+
 	// clipboardPasteRejected carries a user-visible notice instead of content.
 	clipboardPasteRejected
 )

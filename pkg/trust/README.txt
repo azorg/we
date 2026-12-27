@@ -6,6 +6,7 @@ CONSTANTS
 const (
 	// DefaultAgentDirName is the fallback agent directory name.
 	DefaultAgentDirName = ".we"
+
 	// DefaultTrustFile is the default trust store filename.
 	DefaultTrustFile = "trust.yaml"
 )
@@ -39,8 +40,10 @@ type Decision string
 const (
 	// Ask requires a decision (default).
 	Ask Decision = "ask"
+
 	// Trusted loads project resources.
 	Trusted Decision = "trusted"
+
 	// Denied blocks project resources.
 	Denied Decision = "denied"
 )

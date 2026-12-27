@@ -87,7 +87,7 @@ var ErrNotFound = errors.New("menu: not found")
 ```
 
 <a name="NormalizeToken"></a>
-## func [NormalizeToken](<tree.go#L114-L119>)
+## func [NormalizeToken](<tree.go#L119-L124>)
 
 NormalizeToken trims whitespace and one optional leading slash so the same
 command syntax can be used by TUI slash commands and CLI adapters.
@@ -208,21 +208,26 @@ type Kind string
 const (
 	// KindBranch is a top-level branch mapped to a file or domain.
 	KindBranch Kind = "branch"
+
 	// KindSection groups child nodes inside a branch or section.
 	KindSection Kind = "section"
+
 	// KindOption is a scalar editable leaf.
 	KindOption Kind = "option"
+
 	// KindCollection is a dynamic collection opened through Source choices.
 	KindCollection Kind = "collection"
+
 	// KindOperation is a branch/section action executed by Source (optional Actioner).
 	KindOperation Kind = "operation"
+
 	// KindSelection is a dynamic item selector (for example an action menu such as /model).
 	KindSelection Kind = "selection"
 )
 ```
 
 <a name="Node"></a>
-## type [Node](<tree.go#L46-L86>)
+## type [Node](<tree.go#L51-L91>)
 
 Node is one node of a menu tree.
 
@@ -519,7 +524,7 @@ type Step struct {
 ```
 
 <a name="Tree"></a>
-## type [Tree](<tree.go#L89-L93>)
+## type [Tree](<tree.go#L94-L98>)
 
 Tree is a validated hierarchy of menu nodes with optional explicit aliases.
 
@@ -532,7 +537,7 @@ type Tree struct {
 ```
 
 <a name="NewTree"></a>
-### func [NewTree](<tree.go#L96-L102>)
+### func [NewTree](<tree.go#L101-L107>)
 
 NewTree creates an empty tree with a root node.
 
@@ -541,7 +546,7 @@ func NewTree() *Tree
 ```
 
 <a name="Tree.Add"></a>
-### func (*Tree) [Add](<tree.go#L137-L185>)
+### func (*Tree) [Add](<tree.go#L142-L190>)
 
 Add inserts node under parentPath ("" for root) and derives its path.
 
@@ -550,7 +555,7 @@ func (t *Tree) Add(parentPath string, node Node) (*Node, error)
 ```
 
 <a name="Tree.AddAlias"></a>
-### func (*Tree) [AddAlias](<tree.go#L216-L235>)
+### func (*Tree) [AddAlias](<tree.go#L221-L240>)
 
 AddAlias registers an explicit alias (for example "/theme") pointing to an
 existing canonical node path (for example "config:theme"). Aliases are
@@ -562,7 +567,7 @@ func (t *Tree) AddAlias(alias, target string) error
 ```
 
 <a name="Tree.AddBranch"></a>
-### func (*Tree) [AddBranch](<tree.go#L188-L190>)
+### func (*Tree) [AddBranch](<tree.go#L193-L195>)
 
 AddBranch adds a top-level branch node.
 
@@ -571,7 +576,7 @@ func (t *Tree) AddBranch(id, title, description string) (*Node, error)
 ```
 
 <a name="Tree.AddOperation"></a>
-### func (*Tree) [AddOperation](<tree.go#L203-L205>)
+### func (*Tree) [AddOperation](<tree.go#L208-L210>)
 
 AddOperation adds an operation node under parentPath.
 
@@ -580,7 +585,7 @@ func (t *Tree) AddOperation(parentPath, id, title, description string) (*Node, e
 ```
 
 <a name="Tree.AddOption"></a>
-### func (*Tree) [AddOption](<tree.go#L198-L200>)
+### func (*Tree) [AddOption](<tree.go#L203-L205>)
 
 AddOption adds an editable scalar leaf under parentPath.
 
@@ -589,7 +594,7 @@ func (t *Tree) AddOption(parentPath, id, title, description string, kind ValueKi
 ```
 
 <a name="Tree.AddSection"></a>
-### func (*Tree) [AddSection](<tree.go#L193-L195>)
+### func (*Tree) [AddSection](<tree.go#L198-L200>)
 
 AddSection adds a section under parentPath.
 
@@ -598,7 +603,7 @@ func (t *Tree) AddSection(parentPath, id, title, description string) (*Node, err
 ```
 
 <a name="Tree.AddSelection"></a>
-### func (*Tree) [AddSelection](<tree.go#L208-L210>)
+### func (*Tree) [AddSelection](<tree.go#L213-L215>)
 
 AddSelection adds a dynamic selection node under parentPath.
 
@@ -607,7 +612,7 @@ func (t *Tree) AddSelection(parentPath, id, title, description string) (*Node, e
 ```
 
 <a name="Tree.Aliases"></a>
-### func (*Tree) [Aliases](<tree.go#L239-L248>)
+### func (*Tree) [Aliases](<tree.go#L244-L253>)
 
 Aliases returns a sorted copy of registered alias names (without leading
 slash) mapped to canonical targets.
@@ -617,7 +622,7 @@ func (t *Tree) Aliases() map[string]string
 ```
 
 <a name="Tree.Find"></a>
-### func (*Tree) [Find](<tree.go#L260-L265>)
+### func (*Tree) [Find](<tree.go#L265-L270>)
 
 Find returns the node at a canonical path (empty path is the root).
 
@@ -626,7 +631,7 @@ func (t *Tree) Find(path string) (*Node, error)
 ```
 
 <a name="Tree.Paths"></a>
-### func (*Tree) [Paths](<tree.go#L382-L394>)
+### func (*Tree) [Paths](<tree.go#L387-L399>)
 
 Paths returns all canonical node paths except root, sorted.
 
@@ -635,7 +640,7 @@ func (t *Tree) Paths() []string
 ```
 
 <a name="Tree.Resolve"></a>
-### func (*Tree) [Resolve](<tree.go#L269-L282>)
+### func (*Tree) [Resolve](<tree.go#L274-L287>)
 
 Resolve resolves a canonical path or an explicit alias (with optional
 leading slash) to a node.
@@ -645,7 +650,7 @@ func (t *Tree) Resolve(token string) (*Node, error)
 ```
 
 <a name="Tree.ResolveAlias"></a>
-### func (*Tree) [ResolveAlias](<tree.go#L251-L257>)
+### func (*Tree) [ResolveAlias](<tree.go#L256-L262>)
 
 ResolveAlias returns the canonical target for an alias token, if any.
 
@@ -654,7 +659,7 @@ func (t *Tree) ResolveAlias(token string) (string, bool)
 ```
 
 <a name="Tree.Root"></a>
-### func (*Tree) [Root](<tree.go#L105-L110>)
+### func (*Tree) [Root](<tree.go#L110-L115>)
 
 Root returns the root node (never nil).
 
@@ -663,7 +668,7 @@ func (t *Tree) Root() *Node
 ```
 
 <a name="Tree.Validate"></a>
-### func (*Tree) [Validate](<tree.go#L296-L379>)
+### func (*Tree) [Validate](<tree.go#L301-L384>)
 
 Validate checks path uniqueness, hierarchy consistency and alias targets.
 
@@ -672,7 +677,7 @@ func (t *Tree) Validate() error
 ```
 
 <a name="ValueKind"></a>
-## type [ValueKind](<tree.go#L31>)
+## type [ValueKind](<tree.go#L36>)
 
 ValueKind describes the value shape of an option leaf.
 

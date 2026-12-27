@@ -68,9 +68,25 @@ func Second() {}
 			},
 		},
 		{
+			name: "documented group members",
+			src: "package sample\nconst (\n// A is first.\nA = iota\n// B follows.\nB\n)\n" +
+				"var (\nx, y int\n// Z follows.\nZ int\n)\n" +
+				"type (\nT int\n// U follows.\nU = T\n)\n",
+			want: []string{
+				finding(path, 5, "const element"),
+				finding(path, 10, "var element"),
+				finding(path, 15, "type element"),
+			},
+		},
+		{
+			name: "imports and local groups",
+			src: "package sample\nimport (\n\"a\"\n// B follows.\n\"b\"\n)\n" +
+				"func f() { var (\nx int\n// Y follows.\ny int\n) }\n",
+		},
+		{
 			name: "whitespace and grouped declarations",
 			src: "package sample\n\t\n// Values are grouped.\nconst (\n" +
-				"// A is first.\nA = 1\n// B is second.\nB = 2\n)\n\n" +
+				"// A is first.\nA = 1\n\n// B is second.\nB = 2\n)\n\n" +
 				"type T struct {\nA int\n\t\n// B is second.\nB int\n}\n" +
 				"type Runner interface {\nStart()\n\n// Stop runs second.\nStop()\n}\n",
 		},

@@ -12,6 +12,7 @@ CONSTANTS
 const (
 	// DefaultAgentDirName is the fallback agent directory name.
 	DefaultAgentDirName = ".we"
+
 	// DefaultSessionsDirName is the session subdirectory name.
 	DefaultSessionsDirName = "sessions"
 )
@@ -20,8 +21,10 @@ const (
 const (
 	// ImportFormatAuto selects the format by extension and content sniffing.
 	ImportFormatAuto = "auto"
+
 	// ImportFormatJSONL selects the JSONL session file format.
 	ImportFormatJSONL = "jsonl"
+
 	// ImportFormatHTML selects the self-contained HTML session format.
 	ImportFormatHTML = "html"
 )

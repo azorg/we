@@ -78,22 +78,31 @@ Workspace index limits, versions and defaults.
 const (
 	// SchemaVersion is the cache JSON format version.
 	SchemaVersion = 2
+
 	// DefaultLimit is the default maximum number of result hits.
 	DefaultLimit = 200
+
 	// MaxLimit caps an explicit result limit.
 	MaxLimit = 500
+
 	// MaxSourceBytes caps one indexed source file.
 	MaxSourceBytes = 4 << 20
+
 	// MaxDocBytes caps one indexed document file.
 	MaxDocBytes = 4 << 20
+
 	// MaxCacheBytes caps the JSON cache size.
 	MaxCacheBytes = 64 << 20
+
 	// MaxOutputBytes caps formatted query output.
 	MaxOutputBytes = 64 << 10
+
 	// maxRefLineBytes caps one reference line in output.
 	maxRefLineBytes = 240
+
 	// cacheDirName is the cache subdirectory under XDG_CACHE_HOME.
 	cacheDirName = "we-idx"
+
 	// defaultMCPProtocol is the fallback MCP protocol version.
 	defaultMCPProtocol = "2024-11-05"
 )
@@ -209,7 +218,7 @@ func WriteMaps(root string, idx *Index) error
 ```
 
 <a name="Decl"></a>
-## type [Decl](<types.go#L32-L40>)
+## type [Decl](<types.go#L41-L49>)
 
 Decl is one Go declaration.
 
@@ -226,7 +235,7 @@ type Decl struct {
 ```
 
 <a name="Doc"></a>
-## type [Doc](<types.go#L52-L56>)
+## type [Doc](<types.go#L61-L65>)
 
 Doc is one indexed document with a title and line count.
 
@@ -239,7 +248,7 @@ type Doc struct {
 ```
 
 <a name="FileMeta"></a>
-## type [FileMeta](<types.go#L69-L77>)
+## type [FileMeta](<types.go#L78-L86>)
 
 FileMeta is one indexed file snapshot used for freshness checks.
 
@@ -256,7 +265,7 @@ type FileMeta struct {
 ```
 
 <a name="Hit"></a>
-## type [Hit](<types.go#L94-L109>)
+## type [Hit](<types.go#L103-L118>)
 
 Hit is one query result with compact range information.
 
@@ -334,7 +343,7 @@ func Sym(idx *Index, name string, limit int) []Hit
 ```
 
 <a name="Index"></a>
-## type [Index](<types.go#L80-L91>)
+## type [Index](<types.go#L89-L100>)
 
 Index is the persisted workspace index.
 
@@ -405,7 +414,7 @@ func RenderMaps(idx *Index) Maps
 ```
 
 <a name="Package"></a>
-## type [Package](<types.go#L59-L66>)
+## type [Package](<types.go#L68-L75>)
 
 Package is one Go package summary.
 
@@ -421,7 +430,7 @@ type Package struct {
 ```
 
 <a name="Response"></a>
-## type [Response](<types.go#L129-L135>)
+## type [Response](<types.go#L138-L144>)
 
 Response is the structured result of one index query.
 
@@ -463,7 +472,7 @@ func (r Response) Text() string
 ```
 
 <a name="Section"></a>
-## type [Section](<types.go#L43-L49>)
+## type [Section](<types.go#L52-L58>)
 
 Section is one document heading/section range.
 
@@ -478,7 +487,7 @@ type Section struct {
 ```
 
 <a name="Status"></a>
-## type [Status](<types.go#L112-L126>)
+## type [Status](<types.go#L121-L135>)
 
 Status describes the index cache state for stats and diagnostics.
 

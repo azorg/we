@@ -16,6 +16,7 @@ var (
 	// surrogatePathRE matches a path-like token containing a generated
 	// segment redacted-<index>-<hex>.
 	surrogatePathRE = regexp.MustCompile(`(?:^|[\s"'(\[=,:;])([^\s"'<>]*redacted-[0-9]+-[0-9a-fA-F]{4,}[^\s"'<>]*)`)
+
 	// surrogateInvalidRE matches an email or domain in the reserved .invalid
 	// zone (RFC 2606), used by the embedded email/domain/URL surrogates.
 	surrogateInvalidRE = regexp.MustCompile(`(?:^|[^\w.-])((?:[A-Za-z0-9._%+\-]+@)?(?:[A-Za-z0-9-]+\.)+invalid\b)`)

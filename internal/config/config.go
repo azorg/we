@@ -332,8 +332,10 @@ type LimitsConfig struct {
 const (
 	// RedactionPolicyAsk asks the user before sending suspicious candidates.
 	RedactionPolicyAsk = "ask"
+
 	// RedactionPolicyMask masks suspicious candidates silently.
 	RedactionPolicyMask = "mask"
+
 	// RedactionPolicySend sends suspicious candidates without masking.
 	RedactionPolicySend = "send"
 )

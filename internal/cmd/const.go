@@ -6,12 +6,16 @@ package cmd
 const (
 	// DefaultDirPerm is the mode for CLI-created directories.
 	DefaultDirPerm = 0o700
+
 	// DefaultConfigDirPerm is the mode for config parent directories.
 	DefaultConfigDirPerm = 0o750
+
 	// DefaultConfigFilePerm is the mode for config files.
 	DefaultConfigFilePerm = 0o640
+
 	// DefaultFilePerm is the mode for generated diagnostic/export files.
 	DefaultFilePerm = 0o600
+
 	// DefaultPublicFilePerm is the mode for public key files.
 	DefaultPublicFilePerm = 0o644
 )

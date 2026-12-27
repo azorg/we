@@ -28,14 +28,19 @@ CONSTANTS
 const (
 	// ChecksumVIN preserves the ISO 3779/3780 VIN check digit.
 	ChecksumVIN = "vin"
+
 	// ChecksumCNID preserves the GB 11643-1999 resident ID checksum.
 	ChecksumCNID = "cnid"
+
 	// ChecksumUSCC preserves the GB 32100-2015 unified social credit checksum.
 	ChecksumUSCC = "uscc"
+
 	// ChecksumUSABA preserves the US ABA routing number checksum.
 	ChecksumUSABA = "us_aba"
+
 	// ChecksumJPMyNumber preserves the Japanese My Number check digit.
 	ChecksumJPMyNumber = "jp_my_number"
+
 	// ChecksumJPCorporate preserves the Japanese Corporate Number check digit.
 	ChecksumJPCorporate = "jp_corp_number"
 )
@@ -45,20 +50,27 @@ const (
 	// MaxCharSetRunes bounds the number of runes a parsed character class
 	// may enumerate (protects against huge Unicode ranges).
 	MaxCharSetRunes = 4096
+
 	// MaxAttempts bounds retries when a generated value equals the source or
 	// a forbidden value.
 	MaxAttempts = 16
+
 	// MaxTextWindow bounds how many bytes before the value are inspected for
 	// contextual checksum inputs (for example a nearby BIK).
 	MaxTextWindow = 512
+
 	// MaxExternalContext bounds how many bytes after the value are inspected.
 	MaxExternalContext = 128
+
 	// MaxPathSegments bounds generated path segments.
 	MaxPathSegments = 256
+
 	// MaxURLSegments bounds generated URL path segments.
 	MaxURLSegments = 256
+
 	// MaxPEMBytes bounds a generated PEM body pass.
 	MaxPEMBytes = 64 << 10
+
 	// MaxInputValue bounds an input value handled by a rule.
 	MaxInputValue = 4096
 )
@@ -67,66 +79,97 @@ const (
 const (
 	// KindAuto selects the default rule for the entity kind.
 	KindAuto = "auto"
+
 	// KindChars applies a character-class mapping.
 	KindChars = "chars"
+
 	// KindDigits replaces ASCII digits with ASCII digits.
 	KindDigits = "digits"
+
 	// KindLetters replaces letters with same-script same-case letters.
 	KindLetters = "letters"
+
 	// KindPath generates a path of the same type, nesting and extension.
 	KindPath = "path"
+
 	// KindURL generates a URL of the same scheme and structure.
 	KindURL = "url"
+
 	// KindEmail generates an email address of the same shape.
 	KindEmail = "email"
+
 	// KindDomain generates a domain in a reserved zone.
 	KindDomain = "domain"
+
 	// KindUUID generates a UUID of the same version and variant.
 	KindUUID = "uuid"
+
 	// KindIP generates a documentation IP address of the same family.
 	KindIP = "ip"
+
 	// KindIPv4 generates an IPv4 address in a documentation range.
 	KindIPv4 = "ipv4"
+
 	// KindIPv6 generates an IPv6 address in the documentation range.
 	KindIPv6 = "ipv6"
+
 	// KindMAC generates a MAC address with a locally administered prefix.
 	KindMAC = "mac"
+
 	// KindSecret generates a token with the same prefix and alphabet.
 	KindSecret = "secret"
+
 	// KindPassword generates a password of the same length and classes.
 	KindPassword = "password"
+
 	// KindPEM replaces a PEM private key body.
 	KindPEM = "pem"
+
 	// KindGeo replaces coordinates with valid same-format coordinates.
 	KindGeo = "geo"
+
 	// KindAddress replaces address details preserving structure keywords.
 	KindAddress = "address"
+
 	// KindPhone replaces phone digits preserving formatting and prefix.
 	KindPhone = "phone"
+
 	// KindPerson replaces letters in a person name preserving script/case.
 	KindPerson = "person"
+
 	// KindLogin replaces a login preserving its character classes.
 	KindLogin = "login"
+
 	// KindBik generates a Russian BIK preserving the country code and branch.
 	KindBik = "bik"
+
 	// KindIban generates an IBAN with valid check digits.
 	KindIban = "iban"
+
 	// KindAccount generates a Russian bank account with a valid control key.
 	KindAccount = "account"
+
 	// KindBank selects a bank-detail generator by value shape.
 	KindBank = "bank"
+
 	// KindInn generates a value with a valid INN checksum.
 	KindInn = "inn"
+
 	// KindSnils generates a value with a valid SNILS checksum.
 	KindSnils = "snils"
+
 	// KindCard generates a card number with a valid Luhn checksum.
 	KindCard = "card"
+
 	// KindOgrn generates a value with a valid OGRN checksum.
 	KindOgrn = "ogrn"
+
 	// KindOgrnip generates a value with a valid OGRNIP checksum.
 	KindOgrnip = "ogrnip"
+
 	// KindDictionary replaces a word with another word from a dictionary.
 	KindDictionary = "dictionary"
+
 	// KindKeep keeps the value unchanged (explicit no-op rule).
 	KindKeep = "keep"
 )
@@ -135,20 +178,28 @@ const (
 const (
 	// ChecksumINN auto-selects INN-10 or INN-12 by digit count.
 	ChecksumINN = "inn"
+
 	// ChecksumINN10 is the 10-digit INN checksum.
 	ChecksumINN10 = "inn10"
+
 	// ChecksumINN12 is the 12-digit INN checksum.
 	ChecksumINN12 = "inn12"
+
 	// ChecksumSNILS is the SNILS checksum.
 	ChecksumSNILS = "snils"
+
 	// ChecksumLuhn is the Luhn checksum (payment cards).
 	ChecksumLuhn = "luhn"
+
 	// ChecksumIBAN is the IBAN mod-97 check.
 	ChecksumIBAN = "iban"
+
 	// ChecksumOGRN is the 13-digit OGRN checksum.
 	ChecksumOGRN = "ogrn"
+
 	// ChecksumOGRNIP is the 15-digit OGRNIP checksum.
 	ChecksumOGRNIP = "ogrnip"
+
 	// ChecksumAccount is the Russian bank account control key.
 	ChecksumAccount = "account"
 )

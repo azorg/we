@@ -16,18 +16,25 @@ import (
 const (
 	// BranchConfig maps to config.yaml.
 	BranchConfig = "config"
+
 	// BranchModels maps to models.yaml.
 	BranchModels = "models"
+
 	// BranchKeys maps to keybindings.yaml.
 	BranchKeys = "keys"
+
 	// BranchMCP maps to mcp.yaml.
 	BranchMCP = "mcp"
+
 	// BranchPermissions maps to permissions.yaml.
 	BranchPermissions = "permissions"
+
 	// BranchTrust maps to trust.yaml.
 	BranchTrust = "trust"
+
 	// BranchAuth maps to auth.yaml.
 	BranchAuth = "auth"
+
 	// BranchRedaction maps to redaction.yaml.
 	BranchRedaction = "redaction"
 )

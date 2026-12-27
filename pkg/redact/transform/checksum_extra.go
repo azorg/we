@@ -10,14 +10,19 @@ import (
 const (
 	// ChecksumVIN preserves the ISO 3779/3780 VIN check digit.
 	ChecksumVIN = "vin"
+
 	// ChecksumCNID preserves the GB 11643-1999 resident ID checksum.
 	ChecksumCNID = "cnid"
+
 	// ChecksumUSCC preserves the GB 32100-2015 unified social credit checksum.
 	ChecksumUSCC = "uscc"
+
 	// ChecksumUSABA preserves the US ABA routing number checksum.
 	ChecksumUSABA = "us_aba"
+
 	// ChecksumJPMyNumber preserves the Japanese My Number check digit.
 	ChecksumJPMyNumber = "jp_my_number"
+
 	// ChecksumJPCorporate preserves the Japanese Corporate Number check digit.
 	ChecksumJPCorporate = "jp_corp_number"
 )

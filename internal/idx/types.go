@@ -8,22 +8,31 @@ import "time"
 const (
 	// SchemaVersion is the cache JSON format version.
 	SchemaVersion = 2
+
 	// DefaultLimit is the default maximum number of result hits.
 	DefaultLimit = 200
+
 	// MaxLimit caps an explicit result limit.
 	MaxLimit = 500
+
 	// MaxSourceBytes caps one indexed source file.
 	MaxSourceBytes = 4 << 20
+
 	// MaxDocBytes caps one indexed document file.
 	MaxDocBytes = 4 << 20
+
 	// MaxCacheBytes caps the JSON cache size.
 	MaxCacheBytes = 64 << 20
+
 	// MaxOutputBytes caps formatted query output.
 	MaxOutputBytes = 64 << 10
+
 	// maxRefLineBytes caps one reference line in output.
 	maxRefLineBytes = 240
+
 	// cacheDirName is the cache subdirectory under XDG_CACHE_HOME.
 	cacheDirName = "we-idx"
+
 	// defaultMCPProtocol is the fallback MCP protocol version.
 	defaultMCPProtocol = "2024-11-05"
 )

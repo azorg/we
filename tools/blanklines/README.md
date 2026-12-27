@@ -8,6 +8,6 @@ import "github.com/azorg/we/tools/blanklines"
 
 Command blanklines checks the blank-line rule for Go documentation
 comments: a blank line separates a documented top-level declaration,
-struct field or interface method from the preceding declaration, while
-grouped declarations keep their elements adjacent to their comments.
+struct field, interface method or member of a top-level const, var or
+type group from the preceding declaration.
 

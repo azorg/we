@@ -46,12 +46,16 @@ provider. The gate tests seed exactly these names.
 const (
 	// ProviderName is the fixture provider name (models.yaml).
 	ProviderName = "p1"
+
 	// ModelID is the fixture model id under ProviderName (models.yaml).
 	ModelID = "m1"
+
 	// MCPServerStdio is the fixture stdio MCP server name (mcp.yaml).
 	MCPServerStdio = "srv1"
+
 	// MCPServerHTTP is the fixture HTTP MCP server name (mcp.yaml).
 	MCPServerHTTP = "srv2"
+
 	// AuthProvider is the fixture auth.yaml entry provider.
 	AuthProvider = "p1"
 )
@@ -76,7 +80,7 @@ const TemplateLeafCount = 64
 ```
 
 <a name="AppletRoutedOps"></a>
-## func [AppletRoutedOps](<spec.go#L169-L175>)
+## func [AppletRoutedOps](<spec.go#L173-L179>)
 
 AppletRoutedOps returns a copy of the operation nodes routed by the shared
 CLI/TUI applet layer rather than the menu source.
@@ -86,7 +90,7 @@ func AppletRoutedOps() map[string]bool
 ```
 
 <a name="ConcretePath"></a>
-## func [ConcretePath](<spec.go#L129-L151>)
+## func [ConcretePath](<spec.go#L133-L155>)
 
 ConcretePath expands the template placeholders of a schema leaf path to the
 fixture instances: provider "p1", model "m1", stdio server "srv1", HTTP
@@ -99,7 +103,7 @@ func ConcretePath(path, workspace string) string
 ```
 
 <a name="Probe"></a>
-## func [Probe](<spec.go#L260-L307>)
+## func [Probe](<spec.go#L264-L311>)
 
 Probe returns a value accepted by Set for the schema leaf: a menu choice
 different from the current value when one exists, then the pinned fallback
@@ -112,7 +116,7 @@ func Probe(src ProbeSource, concrete, schema string, kind menu.ValueKind) string
 ```
 
 <a name="ProbeValue"></a>
-## func [ProbeValue](<spec.go#L243-L246>)
+## func [ProbeValue](<spec.go#L247-L250>)
 
 ProbeValue returns the pinned probe value of a schema leaf path and
 reports whether the path has one.
@@ -122,7 +126,7 @@ func ProbeValue(path string) (string, bool)
 ```
 
 <a name="Whitelist"></a>
-## func [Whitelist](<spec.go#L101-L107>)
+## func [Whitelist](<spec.go#L105-L111>)
 
 Whitelist returns a copy of the W-REQ-14 exception set (path -> rule).
 
@@ -131,7 +135,7 @@ func Whitelist() map[string]Rule
 ```
 
 <a name="ProbeSource"></a>
-## type [ProbeSource](<spec.go#L250-L253>)
+## type [ProbeSource](<spec.go#L254-L257>)
 
 ProbeSource is the minimal menu source surface needed to pick a probe
 value for a leaf.
@@ -144,7 +148,7 @@ type ProbeSource interface {
 ```
 
 <a name="Rule"></a>
-## type [Rule](<spec.go#L40-L61>)
+## type [Rule](<spec.go#L44-L65>)
 
 Rule describes the accessibility exception of one leaf that is exempt from
 the full read+write+reset contract of INV-CFG-002. The only allowed
@@ -176,7 +180,7 @@ type Rule struct {
 ```
 
 <a name="RuleFor"></a>
-### func [RuleFor](<spec.go#L110-L113>)
+### func [RuleFor](<spec.go#L114-L117>)
 
 RuleFor returns the W-REQ-14 rule of a schema leaf path, if any.
 
@@ -185,7 +189,7 @@ func RuleFor(path string) (Rule, bool)
 ```
 
 <a name="Rule.SetAllowed"></a>
-### func (Rule) [SetAllowed](<spec.go#L118>)
+### func (Rule) [SetAllowed](<spec.go#L122>)
 
 SetAllowed reports whether a leaf must be writable (W-REQ-14 leaves may
 reject set; the telemetry leaf is asserted separately because it accepts
@@ -196,7 +200,7 @@ func (r Rule) SetAllowed() bool
 ```
 
 <a name="Rule.UnsetAllowed"></a>
-### func (Rule) [UnsetAllowed](<spec.go#L122>)
+### func (Rule) [UnsetAllowed](<spec.go#L126>)
 
 UnsetAllowed reports whether a leaf must be resettable (W-REQ-14 leaves may
 reject unset).

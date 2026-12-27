@@ -247,8 +247,10 @@ Redaction policy values.
 const (
 	// RedactionPolicyAsk asks the user before sending suspicious candidates.
 	RedactionPolicyAsk = "ask"
+
 	// RedactionPolicyMask masks suspicious candidates silently.
 	RedactionPolicyMask = "mask"
+
 	// RedactionPolicySend sends suspicious candidates without masking.
 	RedactionPolicySend = "send"
 )
@@ -291,62 +293,91 @@ names, file permissions and parser thresholds.
 const (
 	// MinScrollLines is the minimum transcript scroll step.
 	MinScrollLines = 1
+
 	// MaxScrollLines is the maximum transcript scroll step.
 	MaxScrollLines = 8
+
 	// MinTpsWindowSeconds is the minimum Working tokens/sec window.
 	MinTpsWindowSeconds = 1
+
 	// MaxTpsWindowSeconds is the maximum Working tokens/sec window.
 	MaxTpsWindowSeconds = 60
+
 	// MinSubagentMaxDepth is the minimum nested subagent depth.
 	MinSubagentMaxDepth = 1
+
 	// MinEditorPaddingX is the minimum horizontal editor padding.
 	MinEditorPaddingX = 0
+
 	// MaxEditorPaddingX is the maximum horizontal editor padding.
 	MaxEditorPaddingX = 3
+
 	// MinAutocompleteMaxVisible is the minimum visible autocomplete item count.
 	MinAutocompleteMaxVisible = 3
+
 	// MaxAutocompleteMaxVisible is the maximum visible autocomplete item count.
 	MaxAutocompleteMaxVisible = 20
+
 	// MaxFullscreenWheelScrollLines is the maximum fullscreen wheel scroll step.
 	MaxFullscreenWheelScrollLines = 100
+
 	// MinPositiveLimit is the minimum value for positive resource limits.
 	MinPositiveLimit = 1
+
 	// MinOutputLines is the minimum output head preview line count.
 	MinOutputLines = 1
+
 	// MaxOutputLines is the maximum output head preview line count.
 	MaxOutputLines = 100
+
 	// ConfigFileName is the default YAML configuration file name.
 	ConfigFileName = "config.yaml"
+
 	// ConfigAltYAMLName is the alternate YAML configuration file name.
 	ConfigAltYAMLName = "config.yml"
+
 	// ConfigJSONName is the JSON configuration file name.
 	ConfigJSONName = "config.json"
+
 	// ModelsFileName is the default YAML models file name.
 	ModelsFileName = "models.yaml"
+
 	// ModelsAltYAMLName is the alternate YAML models file name.
 	ModelsAltYAMLName = "models.yml"
+
 	// ModelsJSONName is the JSON models file name.
 	ModelsJSONName = "models.json"
+
 	// YAMLIndent is the generated YAML indentation width.
 	YAMLIndent = 2
+
 	// MaxCurrencyLen caps an explicit currency code.
 	MaxCurrencyLen = 16
+
 	// TokenKiloMultiplier converts a K suffix.
 	TokenKiloMultiplier = 1000.0
+
 	// TokenMillionMultiplier converts an M suffix.
 	TokenMillionMultiplier = 1000000.0
+
 	// ProbeTimeout bounds the setup-wizard connectivity probe.
 	ProbeTimeout = 800 * time.Millisecond
+
 	// ProbeServerErrorMin is the first HTTP status treated as a server error.
 	ProbeServerErrorMin = 500
+
 	// ConfigFilePerm is the default mode for rewritten config files.
 	ConfigFilePerm = 0o640
+
 	// AgentDirPerm is the mode for agent and configuration directories.
 	AgentDirPerm = 0o700
+
 	// ConfigDirPerm is the mode for config parent directories created by CLI init.
 	ConfigDirPerm = 0o750
+
 	// SecretFilePerm is the mode for files containing credentials.
 	SecretFilePerm = 0o600
+
 	// WizardMaskedSecret replaces an entered secret in wizard echo lines.
 	WizardMaskedSecret = "********"
 )
@@ -445,175 +476,259 @@ default literal is repeated in validation, env handling or user interfaces.
 const (
 	// DefaultAgentDirName is the fallback agent directory name.
 	DefaultAgentDirName = ".we"
+
 	// DefaultPermissionMode is the zero-config fail-closed permission mode.
 	DefaultPermissionMode = "chat"
+
 	// DefaultTheme is the built-in TUI color scheme.
 	DefaultTheme = "dark"
+
 	// DefaultTuiMode selects the fullscreen alt-screen TUI.
 	DefaultTuiMode = "fullscreen"
+
 	// DefaultQuietStartup keeps the startup banner/resources/help visible.
 	DefaultQuietStartup = "false"
+
 	// DefaultEnableSkillCommands exposes SKILL.md resources as TUI commands.
 	DefaultEnableSkillCommands = true
+
 	// DefaultToolsExpandHome expands a leading ~ in file tool paths to home.
 	DefaultToolsExpandHome = true
+
 	// DefaultFullscreenScrollbar keeps the fullscreen scrollbar always visible.
 	DefaultFullscreenScrollbar = "always"
+
 	// DefaultScrollLines is the transcript scroll step per wheel notch and
 	// Ctrl+Up/Down.
 	DefaultScrollLines = 2
+
 	// DefaultTpsWindowSeconds is the sliding window for the Working tok/s rate.
 	DefaultTpsWindowSeconds = 5
+
 	// DefaultDoubleEscapeAction is the action for double Escape on an empty editor.
 	DefaultDoubleEscapeAction = "tree"
+
 	// DefaultHideThinkingBlock keeps streaming thinking blocks expanded.
 	DefaultHideThinkingBlock = false
+
 	// DefaultOutputLevel is the default transcript verbosity level.
 	DefaultOutputLevel = "normal"
+
 	// DefaultOutputThinking inherits reasoning visibility from the level.
 	DefaultOutputThinking = "inherit"
+
 	// DefaultOutputTools inherits tool visibility from the level.
 	DefaultOutputTools = "inherit"
+
 	// DefaultOutputTimings shows the summary line and tool durations.
 	DefaultOutputTimings = "steps+tools"
+
 	// DefaultOutputPreviewLines is the default tool-result head line count.
 	DefaultOutputPreviewLines = 8
+
 	// DefaultOutputThinkingLines is the default reasoning head line count.
 	DefaultOutputThinkingLines = 4
+
 	// DefaultOutputExpandAll starts with collapsed blocks by default.
 	DefaultOutputExpandAll = false
+
 	// DefaultMouse enables SGR mouse reporting.
 	DefaultMouse = true
+
 	// DefaultCompactionEnabled enables automatic context compaction.
 	DefaultCompactionEnabled = true
+
 	// DefaultCompactionReserveTokens is the context window reserve kept for a response.
 	DefaultCompactionReserveTokens = 16384
+
 	// DefaultCompactionKeepRecentTokens keeps the default recent-message budget (0=default).
 	DefaultCompactionKeepRecentTokens = 0
+
 	// DefaultCompactionBranchSummary disables branch summaries by default.
 	DefaultCompactionBranchSummary = false
+
 	// DefaultBranchSummaryReserveTokens reserves prompt/response tokens for branch summaries.
 	DefaultBranchSummaryReserveTokens = 16384
+
 	// DefaultLang is the default TUI language selector.
 	DefaultLang = "en"
+
 	// DefaultProjectTrust asks before trusting an untrusted project.
 	DefaultProjectTrust = "ask"
+
 	// DefaultSubagentMaxDepth allows one subagent level (no nesting).
 	DefaultSubagentMaxDepth = 1
+
 	// DefaultMaxTokens limits one model response; aligned with the
 	// new-model wizard default so long answers fit without truncation.
 	DefaultMaxTokens = 32768
+
 	// DefaultMaxSteps is the default step checkpoint interval (ADR-0033).
 	DefaultMaxSteps = 100
+
 	// DefaultAutoContinueAtUsageLimit keeps usage-limit auto-wait opt-in.
 	DefaultAutoContinueAtUsageLimit = false
+
 	// DefaultLogLevel is the default diagnostic logger level.
 	DefaultLogLevel = "info"
+
 	// DefaultStrictConfig treats unknown keys as warnings by default.
 	DefaultStrictConfig = false
+
 	// DefaultWizardProvider is the initial provider name suggested by the wizard.
 	DefaultWizardProvider = "local"
+
 	// DefaultWizardAPI is the default API type suggested by the wizard.
 	DefaultWizardAPI = "ollama"
+
 	// DefaultWizardBaseURL is the default local endpoint suggested by the wizard.
 	DefaultWizardBaseURL = "http://localhost:11434"
+
 	// DefaultWizardPricing is the default pricing choice in the wizard.
 	DefaultWizardPricing = "3"
+
 	// DefaultWizardCurrency is the default pricing currency code.
 	DefaultWizardCurrency = "USD"
+
 	// DefaultWizardSave is the default save/default-model answer.
 	DefaultWizardSave = "Y"
+
 	// DefaultWizardContextWindow is the new-model context window suggested by
 	// the wizard.
 	DefaultWizardContextWindow = 131072
+
 	// DefaultWizardMaxTokens is the new-model output limit suggested by the wizard.
 	DefaultWizardMaxTokens = 32768
+
 	// DefaultBashTimeoutMS is the default shell command timeout in milliseconds.
 	DefaultBashTimeoutMS = 30000
+
 	// DefaultBashMaxOutputBytes caps captured shell output in bytes.
 	DefaultBashMaxOutputBytes = 65536
+
 	// DefaultReadMaxBytes caps bytes read by the read tool.
 	DefaultReadMaxBytes = 262144
+
 	// DefaultSearchMaxLines caps grep matches.
 	DefaultSearchMaxLines = 200
+
 	// DefaultLLMTimeoutSeconds is the default provider HTTP timeout in seconds.
 	DefaultLLMTimeoutSeconds = 90
+
 	// DefaultLLMHeaderMaxMs is the default cap for escalated stream header timeout in milliseconds.
 	DefaultLLMHeaderMaxMs = 300000
+
 	// DefaultExtensionTimeoutSeconds is the default extension start/invoke timeout.
 	DefaultExtensionTimeoutSeconds = 5
+
 	// DefaultSessionMaxTokens means no per-session token cap.
 	DefaultSessionMaxTokens = 0
+
 	// DefaultSessionMaxCost means no per-session cost cap.
 	DefaultSessionMaxCost = 0
+
 	// DefaultSessionMaxDurationSeconds means no per-session duration cap.
 	DefaultSessionMaxDurationSeconds = 0
+
 	// DefaultParallelSubagents limits concurrent subagent tool calls.
 	DefaultParallelSubagents = 4
+
 	// DefaultBashMemoryMB means no shell memory cap.
 	DefaultBashMemoryMB = 0
+
 	// DefaultBashProcessMax means no shell process count cap.
 	DefaultBashProcessMax = 0
+
 	// DefaultBashFileSizeMB means no shell file size cap.
 	DefaultBashFileSizeMB = 0
+
 	// DefaultRedactionPolicy is the default redaction handling policy.
 	DefaultRedactionPolicy = "ask"
+
 	// DefaultRedactionMarkersEnabled enables explicit inline masking markers.
 	DefaultRedactionMarkersEnabled = true
+
 	// DefaultRedactionMarkerPrefix opens an inline masking marker.
 	DefaultRedactionMarkerPrefix = "#hide["
+
 	// DefaultRedactionMarkerAsIsPrefix opens an inline exemption marker.
 	DefaultRedactionMarkerAsIsPrefix = "#as-is["
+
 	// DefaultRedactionMarkerClose closes an inline masking marker.
 	DefaultRedactionMarkerClose = "]"
+
 	// DefaultRedactionMarkerEscape escapes a literal marker sequence.
 	DefaultRedactionMarkerEscape = `\`
+
 	// DefaultRetryEnabled enables bounded transient provider retries.
 	DefaultRetryEnabled = true
+
 	// DefaultRetryMaxRetries is the default extra provider retry count.
 	DefaultRetryMaxRetries = 2
+
 	// DefaultRetryBaseDelayMs is the default first retry delay in milliseconds.
 	DefaultRetryBaseDelayMs = 500
+
 	// DefaultRetryMaxDelayMs bounds server-requested retry delays in milliseconds.
 	DefaultRetryMaxDelayMs = 60000
+
 	// DefaultRetryMaxAgentDelayMs bounds agent usage-limit waits in milliseconds.
 	DefaultRetryMaxAgentDelayMs = 60000
+
 	// DefaultSteeringMode delivers queued steering prompts one at a time.
 	DefaultSteeringMode = "one-at-a-time"
+
 	// DefaultFollowUpMode delivers queued follow-up prompts one at a time.
 	DefaultFollowUpMode = "one-at-a-time"
+
 	// DefaultTreeFilterMode is the default /tree filter preset.
 	DefaultTreeFilterMode = "default"
+
 	// DefaultFullscreenExitOutput prints the transcript after leaving fullscreen.
 	DefaultFullscreenExitOutput = "transcript"
+
 	// DefaultFullscreenCopyOnSelect enables copy-on-select in fullscreen mode.
 	DefaultFullscreenCopyOnSelect = true
+
 	// DefaultFullscreenWheelScrollLines uses the configured scroll-lines step.
 	DefaultFullscreenWheelScrollLines = "auto"
+
 	// DefaultEditorPaddingX is the default horizontal editor padding.
 	DefaultEditorPaddingX = 0
+
 	// DefaultOutputPad is the default horizontal transcript padding.
 	DefaultOutputPad = 1
+
 	// DefaultAutocompleteMaxVisible is the default autocomplete dropdown height.
 	DefaultAutocompleteMaxVisible = 5
+
 	// DefaultShowHardwareCursor keeps the hardware cursor hidden unless enabled.
 	DefaultShowHardwareCursor = false
+
 	// DefaultClearOnShrink keeps terminal shrink clearing disabled.
 	DefaultClearOnShrink = false
+
 	// DefaultShowTerminalProgress disables terminal progress indicators.
 	DefaultShowTerminalProgress = false
+
 	// DefaultHTTPIdleTimeoutMs is the default HTTP idle timeout in milliseconds.
 	DefaultHTTPIdleTimeoutMs = "300000"
+
 	// DefaultShowImages enables inline terminal image output.
 	DefaultShowImages = true
+
 	// DefaultImagesAutoResize resizes large images for model compatibility.
 	DefaultImagesAutoResize = true
+
 	// DefaultImagesBlockImages allows sending images to LLM providers.
 	DefaultImagesBlockImages = false
+
 	// DefaultMarkdownCodeBlockIndent is the default code block indentation.
 	DefaultMarkdownCodeBlockIndent = "  "
+
 	// DefaultMarkdownMermaid renders Mermaid diagrams in the streaming mode.
 	DefaultMarkdownMermaid = "streaming"
+
 	// DefaultTerminalImageWidthCells is the maximum inline image width
 	// (0 means the available transcript width; small images keep their natural size).
 	DefaultTerminalImageWidthCells = 0
@@ -630,8 +745,10 @@ const (
 	// DefaultModelLast selects the last user-selected model, falling back to
 	// the default model when it is absent or unavailable.
 	DefaultModelLast = "last"
+
 	// DefaultModelDefault selects the explicit default model or the built-in one.
 	DefaultModelDefault = "default"
+
 	// DefaultModelAuto selects the first available configured model in
 	// deterministic provider/model order.
 	DefaultModelAuto = "auto"
@@ -654,18 +771,25 @@ auth.yaml form the static menu tree, redaction.yaml has a dynamic tree.
 const (
 	// BranchConfig maps to config.yaml.
 	BranchConfig = "config"
+
 	// BranchModels maps to models.yaml.
 	BranchModels = "models"
+
 	// BranchKeys maps to keybindings.yaml.
 	BranchKeys = "keys"
+
 	// BranchMCP maps to mcp.yaml.
 	BranchMCP = "mcp"
+
 	// BranchPermissions maps to permissions.yaml.
 	BranchPermissions = "permissions"
+
 	// BranchTrust maps to trust.yaml.
 	BranchTrust = "trust"
+
 	// BranchAuth maps to auth.yaml.
 	BranchAuth = "auth"
+
 	// BranchRedaction maps to redaction.yaml.
 	BranchRedaction = "redaction"
 )
@@ -782,7 +906,7 @@ func AuthPath(dir string) string
 ```
 
 <a name="BranchFile"></a>
-## func [BranchFile](<tree.go#L48-L51>)
+## func [BranchFile](<tree.go#L55-L58>)
 
 BranchFile returns the configuration/state file name for a branch.
 
@@ -791,7 +915,7 @@ func BranchFile(branch string) (string, bool)
 ```
 
 <a name="BuildMenuTree"></a>
-## func [BuildMenuTree](<tree.go#L65-L399>)
+## func [BuildMenuTree](<tree.go#L72-L406>)
 
 BuildMenuTree constructs the schema-addressed configuration menu tree.
 
@@ -800,7 +924,7 @@ func BuildMenuTree() *menu.Tree
 ```
 
 <a name="BuildRedactionMenuTree"></a>
-## func [BuildRedactionMenuTree](<tree.go#L404-L440>)
+## func [BuildRedactionMenuTree](<tree.go#L411-L447>)
 
 BuildRedactionMenuTree constructs the schema-addressed menu tree of
 redaction.yaml: the command operations plus one projects.<workspace>.policy
@@ -842,7 +966,7 @@ func ConfigOptionKeys() []string
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<config.go#L544-L553>)
+## func [DefaultDir](<config.go#L546-L555>)
 
 DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
@@ -861,7 +985,7 @@ func DefaultKeybindings() map[string][]string
 ```
 
 <a name="DefaultPath"></a>
-## func [DefaultPath](<config.go#L567-L572>)
+## func [DefaultPath](<config.go#L569-L574>)
 
 DefaultPath returns the default config file path in dir.
 
@@ -870,7 +994,7 @@ func DefaultPath(dir string) string
 ```
 
 <a name="DefaultThemeChoices"></a>
-## func [DefaultThemeChoices](<tree.go#L54-L62>)
+## func [DefaultThemeChoices](<tree.go#L61-L69>)
 
 DefaultThemeChoices returns the sorted built-in theme names.
 
@@ -888,7 +1012,7 @@ func DeleteAPIKey(dir, provider string) error
 ```
 
 <a name="Docs"></a>
-## func [Docs](<config.go#L1014-L1016>)
+## func [Docs](<config.go#L1016-L1018>)
 
 Docs returns English YAML key comments generated from Go doc comments.
 
@@ -942,7 +1066,7 @@ func ExpandUserPath(raw string) string
 ```
 
 <a name="Find"></a>
-## func [Find](<config.go#L556-L564>)
+## func [Find](<config.go#L558-L566>)
 
 Find returns the first existing config file in dir or "".
 
@@ -978,7 +1102,7 @@ func HasAPIKey(dir, provider string) (bool, error)
 ```
 
 <a name="IsDefaultModelSpecial"></a>
-## func [IsDefaultModelSpecial](<models.go#L282-L285>)
+## func [IsDefaultModelSpecial](<models.go#L284-L287>)
 
 IsDefaultModelSpecial reports whether ref is last, default or auto.
 
@@ -1103,7 +1227,7 @@ func ManagedModeError(mode string) string
 ```
 
 <a name="MatchModelPattern"></a>
-## func [MatchModelPattern](<models.go#L869-L906>)
+## func [MatchModelPattern](<models.go#L871-L908>)
 
 MatchModelPattern reports whether one --models pattern matches entry.
 Patterns accept provider/model or model globs (*, ?), exact or fuzzy
@@ -1126,7 +1250,7 @@ func MergeDefaultTools(base, overrides []string) []string
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L1195-L1243>)
+## func [Migrate](<config.go#L1197-L1245>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -1146,7 +1270,7 @@ func MigrateLegacyKeys(path string) error
 ```
 
 <a name="ModelsPath"></a>
-## func [ModelsPath](<config.go#L777-L788>)
+## func [ModelsPath](<config.go#L779-L790>)
 
 ModelsPath returns the models configuration file path in dir (YAML default,
 JSON second/legacy).
@@ -1156,7 +1280,7 @@ func ModelsPath(dir string) string
 ```
 
 <a name="ModelsPathFor"></a>
-## func [ModelsPathFor](<config.go#L791-L806>)
+## func [ModelsPathFor](<config.go#L793-L808>)
 
 ModelsPathFor returns the models file sibling to configPath.
 
@@ -1165,7 +1289,7 @@ func ModelsPathFor(configPath string) string
 ```
 
 <a name="NormalizeCurrency"></a>
-## func [NormalizeCurrency](<config.go#L989-L994>)
+## func [NormalizeCurrency](<config.go#L991-L996>)
 
 NormalizeCurrency validates and upper-cases an optional ASCII currency code.
 
@@ -1174,7 +1298,7 @@ func NormalizeCurrency(raw string) (string, error)
 ```
 
 <a name="NormalizeDefaultModelSpecial"></a>
-## func [NormalizeDefaultModelSpecial](<models.go#L272-L279>)
+## func [NormalizeDefaultModelSpecial](<models.go#L274-L281>)
 
 NormalizeDefaultModelSpecial returns the canonical special selector value.
 
@@ -1284,7 +1408,7 @@ func ParseKeybindingList(action, raw string) ([]string, error)
 ```
 
 <a name="ParseModelPatterns"></a>
-## func [ParseModelPatterns](<models.go#L854-L863>)
+## func [ParseModelPatterns](<models.go#L856-L865>)
 
 ParseModelPatterns splits a comma-separated --models pattern list and
 trims empty entries.
@@ -1294,7 +1418,7 @@ func ParseModelPatterns(raw string) []string
 ```
 
 <a name="ParseModelRef"></a>
-## func [ParseModelRef](<models.go#L371-L394>)
+## func [ParseModelRef](<models.go#L373-L396>)
 
 ParseModelRef parses provider/model[:thinking].
 
@@ -1343,7 +1467,7 @@ func ProjectRedactionPolicy(dir, workspace string) (string, error)
 ```
 
 <a name="RecordLastModel"></a>
-## func [RecordLastModel](<models.go#L331-L362>)
+## func [RecordLastModel](<models.go#L333-L364>)
 
 RecordLastModel persists ref as the last user-selected model in the models
 file under dir. default-model: last resolves it on later launches.
@@ -1372,7 +1496,7 @@ func RedactionTemplatesPath(dir string) string
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L1263-L1281>)
+## func [Render](<config.go#L1265-L1283>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -1381,7 +1505,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L1246-L1260>)
+## func [Reset](<config.go#L1248-L1262>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -1399,7 +1523,7 @@ func ResetProjectRedactionPolicy(dir, workspace string) error
 ```
 
 <a name="ResolveAPIKey"></a>
-## func [ResolveAPIKey](<models.go#L716-L741>)
+## func [ResolveAPIKey](<models.go#L718-L743>)
 
 ResolveAPIKey returns the credential for a resolved model using the order:
 explicit env var (APIKeyEnv), conventional env var, auth.json entry.
@@ -1410,7 +1534,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L1020-L1031>)
+## func [Save](<config.go#L1022-L1033>)
 
 Save writes cfg atomically: settings go to path (config.yaml|json), while
 providers/models/default-model are stored in the sibling models.yaml|json.
@@ -1440,7 +1564,7 @@ func SaveAuthEntry(dir, provider, typ, secret string) error
 ```
 
 <a name="SaveModels"></a>
-## func [SaveModels](<config.go#L1035-L1043>)
+## func [SaveModels](<config.go#L1037-L1045>)
 
 SaveModels writes only the models file (providers, default-model/default-ref,
 last-model) sibling to path; the settings file is not created or touched.
@@ -1460,7 +1584,7 @@ func SaveOAuthToken(dir, name, accessToken string) error
 ```
 
 <a name="SaveSettings"></a>
-## func [SaveSettings](<config.go#L1047-L1055>)
+## func [SaveSettings](<config.go#L1049-L1057>)
 
 SaveSettings writes only the settings file at path (config.yaml/json); the
 sibling models file is not created or touched.
@@ -1927,7 +2051,7 @@ type Config struct {
 ```
 
 <a name="Default"></a>
-### func [Default](<config.go#L449-L541>)
+### func [Default](<config.go#L451-L543>)
 
 Default returns zero-config defaults.
 
@@ -1936,7 +2060,7 @@ func Default() Config
 ```
 
 <a name="Load"></a>
-### func [Load](<config.go#L576-L578>)
+### func [Load](<config.go#L578-L580>)
 
 Load reads effective configuration: defaults + config file + env overrides.
 A missing file is not an error (zero-config).
@@ -1946,7 +2070,7 @@ func Load(path string) (Config, error)
 ```
 
 <a name="LoadFile"></a>
-### func [LoadFile](<config.go#L582-L584>)
+### func [LoadFile](<config.go#L584-L586>)
 
 LoadFile reads configuration without applying environment overrides.
 It is used by the configuration service so env values are never persisted.
@@ -1956,7 +2080,7 @@ func LoadFile(path string) (Config, error)
 ```
 
 <a name="LoadWorkspace"></a>
-### func [LoadWorkspace](<config.go#L591-L593>)
+### func [LoadWorkspace](<config.go#L593-L595>)
 
 LoadWorkspace reads effective configuration for a workspace with the
 precedence flags > env > project > user > defaults (D-34). Project overlay
@@ -1987,7 +2111,7 @@ func (c *Config) AddProvider(name string, p Provider) error
 ```
 
 <a name="Config.DefaultModelRef"></a>
-### func (Config) [DefaultModelRef](<models.go#L321-L327>)
+### func (Config) [DefaultModelRef](<models.go#L323-L329>)
 
 DefaultModelRef resolves default-model (including last/default/auto) into a
 concrete provider/model[:thinking] reference.
@@ -2067,7 +2191,7 @@ func (c Config) EffectiveToolsMode() string
 ```
 
 <a name="Config.ListModels"></a>
-### func (Config) [ListModels](<models.go#L766-L833>)
+### func (Config) [ListModels](<models.go#L768-L835>)
 
 ListModels returns sorted configured models.
 
@@ -2095,7 +2219,7 @@ func (c *Config) MutateModel(ref string, fn func(*Model) error) error
 ```
 
 <a name="Config.Normalize"></a>
-### func (*Config) [Normalize](<models.go#L397-L446>)
+### func (*Config) [Normalize](<models.go#L399-L448>)
 
 Normalize fills compatibility fields and canonical API aliases in place.
 
@@ -2158,7 +2282,7 @@ func (c *Config) RemoveProvider(name string) error
 ```
 
 <a name="Config.Resolve"></a>
-### func (Config) [Resolve](<models.go#L550-L573>)
+### func (Config) [Resolve](<models.go#L552-L575>)
 
 Resolve resolves a model reference (empty uses default-model) into a full
 provider/model/API selection.
@@ -2226,7 +2350,7 @@ func (c *Config) UpdateProvider(name string, p Provider) error
 ```
 
 <a name="Config.Validate"></a>
-### func (Config) [Validate](<config.go#L838-L981>)
+### func (Config) [Validate](<config.go#L840-L983>)
 
 Validate checks configuration values.
 
@@ -2671,7 +2795,7 @@ type ModelEntry struct {
 ```
 
 <a name="FilterModels"></a>
-### func [FilterModels](<models.go#L837-L850>)
+### func [FilterModels](<models.go#L839-L852>)
 
 FilterModels returns entries whose ref/provider/model/name contains query
 (case-insensitive). An empty query returns all entries.
@@ -2681,7 +2805,7 @@ func FilterModels(entries []ModelEntry, query string) []ModelEntry
 ```
 
 <a name="FilterModelsByPatterns"></a>
-### func [FilterModelsByPatterns](<models.go#L910-L924>)
+### func [FilterModelsByPatterns](<models.go#L912-L926>)
 
 FilterModelsByPatterns keeps entries matching any --models pattern. An
 empty pattern list returns all entries.
@@ -2882,7 +3006,7 @@ type ProviderInfo struct {
 ```
 
 <a name="RedactionConfig"></a>
-## type [RedactionConfig](<config.go#L341-L372>)
+## type [RedactionConfig](<config.go#L343-L374>)
 
 ```go
 type RedactionConfig struct {
@@ -2920,7 +3044,7 @@ type RedactionConfig struct {
 ```
 
 <a name="RedactionConfig.EffectivePolicy"></a>
-### func (RedactionConfig) [EffectivePolicy](<config.go#L423-L432>)
+### func (RedactionConfig) [EffectivePolicy](<config.go#L425-L434>)
 
 EffectivePolicy returns the normalized redaction policy (empty defaults to
 ask).
@@ -2930,7 +3054,7 @@ func (r RedactionConfig) EffectivePolicy() string
 ```
 
 <a name="RedactionConfig.EffectiveRedactionMarkers"></a>
-### func (RedactionConfig) [EffectiveRedactionMarkers](<config.go#L394-L419>)
+### func (RedactionConfig) [EffectiveRedactionMarkers](<config.go#L396-L421>)
 
 EffectiveRedactionMarkers returns effective inline marker settings.
 
@@ -2939,7 +3063,7 @@ func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, asIs
 ```
 
 <a name="RedactionMarkersConfig"></a>
-## type [RedactionMarkersConfig](<config.go#L376-L391>)
+## type [RedactionMarkersConfig](<config.go#L378-L393>)
 
 RedactionMarkersConfig configures explicit inline masking markers and the
 inverse #as-is[...] exemption marker.
@@ -3356,7 +3480,7 @@ func PrepareSetupArea(area SetupAreaDef, st SetupState) []SetupStep
 ```
 
 <a name="Store"></a>
-## type [Store](<config.go#L435-L438>)
+## type [Store](<config.go#L437-L440>)
 
 Store is a file-backed configuration helper bound to an agent directory.
 
@@ -3368,7 +3492,7 @@ type Store struct {
 ```
 
 <a name="NewStore"></a>
-### func [NewStore](<config.go#L441-L446>)
+### func [NewStore](<config.go#L443-L448>)
 
 NewStore returns a Store for dir (DefaultDir when empty).
 
@@ -3377,7 +3501,7 @@ func NewStore(dir string) *Store
 ```
 
 <a name="Store.Load"></a>
-### func (*Store) [Load](<config.go#L824-L835>)
+### func (*Store) [Load](<config.go#L826-L837>)
 
 LoadStore loads configuration for the store's directory.
 
@@ -3386,7 +3510,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L1185-L1191>)
+### func (*Store) [Save](<config.go#L1187-L1193>)
 
 SaveStore saves cfg into the store directory.
 

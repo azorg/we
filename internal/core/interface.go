@@ -149,18 +149,25 @@ type FinishReason string
 const (
 	// FinishCompleted means the model produced a final answer normally.
 	FinishCompleted FinishReason = "completed"
+
 	// FinishProgressStall means identical tool batches stopped making progress.
 	FinishProgressStall FinishReason = "progress_stall"
+
 	// FinishBudgetExhausted means a step checkpoint had no productive progress.
 	FinishBudgetExhausted FinishReason = "budget_exhausted"
+
 	// FinishSessionLimit means a session resource budget was exceeded.
 	FinishSessionLimit FinishReason = "session_limit"
+
 	// FinishProviderError means a provider/transport failure ended the run.
 	FinishProviderError FinishReason = "provider_error"
+
 	// FinishProtocolError means malformed protocol/tool-call content ended the run.
 	FinishProtocolError FinishReason = "protocol_error"
+
 	// FinishUserAborted means the user cancelled the run via context.
 	FinishUserAborted FinishReason = "user_aborted"
+
 	// FinishError means another execution error ended the run.
 	FinishError FinishReason = "error"
 )

@@ -19,10 +19,13 @@ import (
 const (
 	// htmlPayloadFormat identifies the embedded machine-readable payload.
 	htmlPayloadFormat = "we-session"
+
 	// htmlPayloadVersion is the current HTML payload schema version.
 	htmlPayloadVersion = 1
+
 	// htmlPayloadID is the DOM id of the hidden payload element.
 	htmlPayloadID = "we-session-data"
+
 	// htmlImportMaxBytes bounds an imported HTML session file.
 	htmlImportMaxBytes = 64 << 20
 )
@@ -30,6 +33,7 @@ const (
 var (
 	// htmlPayloadOpenRE matches the hidden payload opening tag.
 	htmlPayloadOpenRE = regexp.MustCompile(`(?is)<pre\b[^>]*\bid\s*=\s*["']` + htmlPayloadID + `["'][^>]*>`)
+
 	// htmlPayloadCloseRE matches the closing pre tag.
 	htmlPayloadCloseRE = regexp.MustCompile(`(?is)</pre\s*>`)
 )

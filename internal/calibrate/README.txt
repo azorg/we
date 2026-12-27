@@ -9,14 +9,19 @@ CONSTANTS
 const (
 	// NeedleCode is the deterministic hidden code used by the benchmark.
 	NeedleCode = "NEEDLE-WE-7F3A9C"
+
 	// MaxRuns caps repeated benchmark calls.
 	MaxRuns = 100
+
 	// MaxContextTokens caps the approximate prompt token budget.
 	MaxContextTokens = 1_000_000
+
 	// MinContextTokens is the minimum accepted context token budget.
 	MinContextTokens = 64
+
 	// MinMaxTokens is the minimum model max-tokens for the benchmark.
 	MinMaxTokens = 32
+
 	// MinRuns is the minimum accepted number of calibration runs.
 	MinRuns = 1
 )
@@ -25,10 +30,13 @@ const (
 const (
 	// DefaultContextTokens is the default approximate prompt token budget.
 	DefaultContextTokens = 4096
+
 	// DefaultRuns is the default number of benchmark runs.
 	DefaultRuns = 3
+
 	// DefaultMaxTokens leaves room for reasoning models to emit the answer.
 	DefaultMaxTokens = 512
+
 	// DefaultTimeout bounds each provider request during calibration.
 	DefaultTimeout = time.Duration(config.DefaultLLMTimeoutSeconds) * time.Second
 )

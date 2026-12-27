@@ -102,48 +102,65 @@ Immutable provider protocol constants, limits and thresholds.
 const (
 	// AnthropicVersion is sent in the anthropic-version header.
 	AnthropicVersion = "2023-06-01"
+
 	// MaxImageBytes is the maximum raw image size accepted for image attachments.
 	MaxImageBytes = 5 << 20
+
 	// maxErrorBody bounds a truncated provider error excerpt.
 	maxErrorBody = 512
+
 	// maxErrorResponseBody bounds reading a non-2xx response body.
 	maxErrorResponseBody = 64 << 10
+
 	// maxResponseBody bounds reading a successful provider response.
 	maxResponseBody = 4 << 20
+
 	// maxRedirects bounds HTTP redirects in the safe redirect policy.
 	maxRedirects = 10
+
 	// sseInitialBuffer and sseMaxBuffer bound SSE line scanning.
 	sseInitialBuffer = 64 * 1024
 	sseMaxBuffer     = 2 * 1024 * 1024
+
 	// maxRetryDelay caps exponential retry backoff.
 	maxRetryDelay = 30 * time.Second
+
 	// httpStatusMin and httpStatusMax delimit successful HTTP responses.
 	httpStatusMin = 200
 	httpStatusMax = 300
+
 	// sessionIDBytes is the random session id size (128 bits).
 	sessionIDBytes = 16
+
 	// thinkingBudgetReserve is kept outside the Anthropic thinking budget.
 	thinkingBudgetReserve = 1024
+
 	// googleThinkingMinMaxTokens is the minimum max-tokens for Google budgets.
 	googleThinkingMinMaxTokens = 512
+
 	// googleThinkingBudgetDivisor halves max-tokens for Google thinking.
 	googleThinkingBudgetDivisor = 2
+
 	// retryStatusTooManyRequests, retryStatusBadGateway, retryStatusUnavailable
 	// and retryStatusGatewayTimeout are transient HTTP statuses.
 	retryStatusTooManyRequests = 429
 	retryStatusBadGateway      = 502
 	retryStatusUnavailable     = 503
 	retryStatusGatewayTimeout  = 504
+
 	// httpStatusBadRequest, httpStatusPayloadTooLarge and
 	// httpStatusUnprocessableEntity may carry context-overflow errors.
 	httpStatusBadRequest          = 400
 	httpStatusPayloadTooLarge     = 413
 	httpStatusUnprocessableEntity = 422
+
 	// usageLimitResetSkew is added after a provider reset timestamp so the
 	// retry happens after the limit window actually rolls over.
 	usageLimitResetSkew = time.Second
+
 	// unixMilliThreshold separates unix seconds from unix milliseconds.
 	unixMilliThreshold = int64(1_000_000_000_000)
+
 	// maxUsageLimitBodyHint bounds body parsing for reset hints.
 	maxUsageLimitBodyHint = 4096
 )
@@ -167,27 +184,38 @@ Default provider and retry values used when callers leave fields zero.
 const (
 	// DefaultMaxTokens is used when a request does not set MaxTokens.
 	DefaultMaxTokens = 512
+
 	// DefaultMaxRetries is the number of retries (total attempts = 1+this).
 	DefaultMaxRetries = 2
+
 	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
 	DefaultRetryBaseDelay = 500 * time.Millisecond
+
 	// DefaultUsageLimitWait is the fallback wait when a usage-limit error has
 	// no provider reset hint.
 	DefaultUsageLimitWait = 60 * time.Second
+
 	// DefaultHTTPTimeout bounds provider HTTP calls when no client is supplied.
 	DefaultHTTPTimeout = 90 * time.Second
+
 	// DefaultHeaderMaxTimeout caps escalated streaming response-header timeouts.
 	DefaultHeaderMaxTimeout = 5 * time.Minute
+
 	// DefaultThinkingBudgetMinimal is the minimal thinking budget in tokens.
 	DefaultThinkingBudgetMinimal = 1024
+
 	// DefaultThinkingBudgetLow is the low thinking budget in tokens.
 	DefaultThinkingBudgetLow = 2048
+
 	// DefaultThinkingBudgetMedium is the medium thinking budget in tokens.
 	DefaultThinkingBudgetMedium = 4096
+
 	// DefaultThinkingBudgetHigh is the high thinking budget in tokens.
 	DefaultThinkingBudgetHigh = 8192
+
 	// DefaultThinkingBudgetXHigh is the xhigh thinking budget in tokens.
 	DefaultThinkingBudgetXHigh = 16384
+
 	// DefaultThinkingBudgetMax is the max thinking budget in tokens.
 	DefaultThinkingBudgetMax = 32768
 )
@@ -203,10 +231,13 @@ API identifiers supported by the built-in provider adapters.
 const (
 	// APIAnthropicMessages is the Anthropic Messages API.
 	APIAnthropicMessages = "anthropic-messages"
+
 	// APIOpenAICompletions is the OpenAI chat completions API.
 	APIOpenAICompletions = "openai-completions"
+
 	// APIGoogleGenerative is the Google Generative Language API.
 	APIGoogleGenerative = "google-generative-ai"
+
 	// APIOllama is the native Ollama chat API.
 	APIOllama = "ollama"
 )
@@ -244,7 +275,7 @@ var ErrMissingModel = errors.New("llm: missing model")
 ```
 
 <a name="APIRequiresKey"></a>
-## func [APIRequiresKey](<interface.go#L253-L260>)
+## func [APIRequiresKey](<interface.go#L256-L263>)
 
 APIRequiresKey reports whether api requires a non-empty credential.
 
@@ -253,7 +284,7 @@ func APIRequiresKey(api string) bool
 ```
 
 <a name="DefaultAPIKeyEnv"></a>
-## func [DefaultAPIKeyEnv](<interface.go#L263-L274>)
+## func [DefaultAPIKeyEnv](<interface.go#L266-L277>)
 
 DefaultAPIKeyEnv returns a conventional environment variable name for api.
 
@@ -262,7 +293,7 @@ func DefaultAPIKeyEnv(api string) string
 ```
 
 <a name="DefaultBaseURL"></a>
-## func [DefaultBaseURL](<interface.go#L237-L250>)
+## func [DefaultBaseURL](<interface.go#L240-L253>)
 
 DefaultBaseURL returns the built-in API base URL for canonical api.
 
@@ -330,7 +361,7 @@ func IsUsageLimit(err error) bool
 ```
 
 <a name="NormalizeAPI"></a>
-## func [NormalizeAPI](<interface.go#L221-L234>)
+## func [NormalizeAPI](<interface.go#L224-L237>)
 
 NormalizeAPI maps an API identifier or alias to its canonical form.
 
@@ -411,7 +442,7 @@ func ServerAllowsRetryNow(err error, now time.Time) bool
 ```
 
 <a name="SupportedAPIs"></a>
-## func [SupportedAPIs](<interface.go#L216-L218>)
+## func [SupportedAPIs](<interface.go#L219-L221>)
 
 SupportedAPIs returns the canonical API identifiers in stable order.
 

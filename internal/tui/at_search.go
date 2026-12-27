@@ -16,8 +16,10 @@ import (
 const (
 	// atMaxResults bounds the live @ file completion suggestions.
 	atMaxResults = 20
+
 	// atMaxWalkEntries bounds one recursive @ completion scan.
 	atMaxWalkEntries = 20000
+
 	// atMaxCandidates bounds candidate slices kept during one scan.
 	atMaxCandidates = 4000
 )

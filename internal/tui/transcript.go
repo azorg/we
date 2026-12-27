@@ -24,14 +24,19 @@ type transcriptKind int
 const (
 	// entryService is a status/service line or block.
 	entryService transcriptKind = iota
+
 	// entryUser is a user prompt block.
 	entryUser
+
 	// entryThinking is a reasoning block.
 	entryThinking
+
 	// entryTool is one tool call and its result.
 	entryTool
+
 	// entryAssistant is assistant text (intermediate or final).
 	entryAssistant
+
 	// entryImage is an inline image attachment of a user prompt (D-148).
 	entryImage
 )

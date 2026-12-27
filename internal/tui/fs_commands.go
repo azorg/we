@@ -21,6 +21,7 @@ import (
 const (
 	// lsOutputLimitBytes bounds captured ls stdout/stderr.
 	lsOutputLimitBytes = 256 * 1024
+
 	// lsOutputMaxLines bounds lines shown in the transcript block.
 	lsOutputMaxLines = 200
 )

@@ -74,6 +74,7 @@ Default session storage locations.
 const (
 	// DefaultAgentDirName is the fallback agent directory name.
 	DefaultAgentDirName = ".we"
+
 	// DefaultSessionsDirName is the session subdirectory name.
 	DefaultSessionsDirName = "sessions"
 )
@@ -88,8 +89,10 @@ Session interchange format names accepted by FileStore.ImportFormat.
 const (
 	// ImportFormatAuto selects the format by extension and content sniffing.
 	ImportFormatAuto = "auto"
+
 	// ImportFormatJSONL selects the JSONL session file format.
 	ImportFormatJSONL = "jsonl"
+
 	// ImportFormatHTML selects the self-contained HTML session format.
 	ImportFormatHTML = "html"
 )
@@ -308,7 +311,7 @@ func (s *FileStore) Import(ctx context.Context, path string, overwrite bool) (*S
 ```
 
 <a name="FileStore.ImportFormat"></a>
-### func (*FileStore) [ImportFormat](<import_format.go#L112-L140>)
+### func (*FileStore) [ImportFormat](<import_format.go#L114-L142>)
 
 ImportFormat reads a JSONL or HTML session from path and stores it,
 preserving its ID/cwd. When the ID already exists, a new ID is assigned
@@ -346,7 +349,7 @@ func (s *FileStore) Load(_ context.Context, id string) (*Session, error)
 ```
 
 <a name="FileStore.LoadFile"></a>
-### func (*FileStore) [LoadFile](<import_format.go#L94-L107>)
+### func (*FileStore) [LoadFile](<import_format.go#L96-L109>)
 
 LoadFile loads a session from a JSONL or HTML session file path. Stored
 session IDs are loaded through Load instead.
@@ -511,7 +514,7 @@ type Session struct {
 ```
 
 <a name="ParseHTML"></a>
-### func [ParseHTML](<html_interchange.go#L139-L141>)
+### func [ParseHTML](<html_interchange.go#L143-L145>)
 
 ParseHTML extracts and strictly validates the embedded session payload from
 a self-contained HTML session export. It never interprets or executes the

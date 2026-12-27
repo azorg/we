@@ -261,8 +261,10 @@ const (
 	// DefaultModelLast selects the last user-selected model, falling back to
 	// the default model when it is absent or unavailable.
 	DefaultModelLast = "last"
+
 	// DefaultModelDefault selects the explicit default model or the built-in one.
 	DefaultModelDefault = "default"
+
 	// DefaultModelAuto selects the first available configured model in
 	// deterministic provider/model order.
 	DefaultModelAuto = "auto"
