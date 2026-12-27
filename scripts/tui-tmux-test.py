@@ -3636,7 +3636,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         os.makedirs(agent, exist_ok=True)
         os.makedirs(sessions_dir, exist_ok=True)
         with open(os.path.join(agent, "config.yaml"), "w") as f:
-            f.write("permission-mode: full-access\ntheme: dark\nquiet-startup: true\n")
+            f.write("permission-mode: full-access\ntheme: dark\nquiet-startup: true\nfullscreenCopyOnSelect: false\n")
         with open(os.path.join(agent, "models.yaml"), "w") as f:
             f.write(
                 f"default-model: mock/m1\nproviders:\n  mock:\n"
@@ -3756,6 +3756,16 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             for row in prompt_content_rows(lines, 80):
                 check(not any(ch in strip_ansi(row) for ch in ("│", "┃")),
                       f"UI-072 scrollbar shown although both prompts fit: {strip_ansi(row)!r}")
+
+            y = next(i + 1 for i in range(rules[0] + 1, rules[1]) if "> first prompt alpha" in lines[i])
+            tmux.send(session, text=f"\x1b[<0;3;{y}M\x1b[<32;7;{y}M\x1b[<0;7;{y}m")
+            tmux.wait_until(
+                session,
+                lambda _: re.search(r"\x1b\[(?:\d+;)*7(?:;\d+)*mfirst\x1b", tmux.capture(session, ansi=True)[y - 1]),
+                4,
+                "UI-072 mouse drag highlights first in prompt history",
+            )
+            save_artifact("UI-072-selection", session)
 
             # Typed input is ignored while the panel is open.
             tmux.send(session, text="ignored draft")

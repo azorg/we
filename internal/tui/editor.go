@@ -2004,9 +2004,12 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		s.cursor = idx
 		return
 	}
-	// Left click/drag in the transcript starts a text selection.
-	if button&3 == 0 && y >= 1 && y <= s.renderedVisible {
-		s.linkClick = button == 0
+	// Only transcript gestures can activate links.
+	if button&3 == 0 && y >= 1 {
+		if _, _, history := s.historyCell(x, y); !history && y > s.renderedVisible {
+			return
+		}
+		s.linkClick = button == 0 && y <= s.renderedVisible
 		s.startSelection(x, y)
 	}
 }
