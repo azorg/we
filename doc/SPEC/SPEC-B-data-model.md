@@ -274,7 +274,7 @@ credential (без эха) → выбор/проверка модели → яз
   `id`, `cwd`, `created`, `model`, `entries[]`; типы записей:
   message, tool_call, tool_result, model_change, thinking_change, usage,
   compaction, branch_summary, label, custom. Аналог pi session-format
-  (см. исследование 0001), но собственный стабильный контракт.
+  (см. RS-0001), но собственный стабильный контракт.
   Состояние встроенных веб-инструментов (`web_search`/`web_fetch`)
   хранится обратно совместимой записью `custom` с ключом
   `web-tools-state` и полем `enabled` (bool); отсутствие записи означает

@@ -11,7 +11,7 @@
 | Область | `internal/perm`, `internal/tools`, `internal/core`, `internal/cmd`, `internal/tui`, `internal/config` |
 | Заменяет | — |
 | Заменён | — |
-| Основание | указания Автора 2026-12-19; research 0003; OWASP AI Agent Security; NVIDIA AI Red Team; практики pi/opencode/codewhale/Claude Code/Cline |
+| Основание | указания Автора 2026-12-19; RS-0003; OWASP AI Agent Security; NVIDIA AI Red Team; практики pi/opencode/codewhale/Claude Code/Cline |
 | Согласовано | Автор |
 
 ## 1. Контекст

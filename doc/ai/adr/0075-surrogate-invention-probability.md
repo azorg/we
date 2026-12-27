@@ -9,7 +9,7 @@
 | Статус | ПРИНЯТО |
 | Решение | `D-237` |
 | Область | `pkg/redact` (`MarkIssuedSurrogates`, `MarkIssuedSubstitutions`, `SurrogateSimilarity`, `SurrogateInventionProbability`, `UnresolvedSurrogateFindings`, `SurrogateInventionThreshold`), `internal/core` (`surrogate_guard.go`, `agent.go`, `agent_model.go`), `internal/config` (`redaction.surrogate-guard`), SPEC-F/D, руководство RU/EN, FAQ/FEATURES/SECURITY |
-| Основание | сообщение Автора 2026-12-24 о выдуманных/искажённых surrogate-путях в `bash`; требование корреляции ответа LLM с отправленными запросами в `pkg/redact`; порог 80% должен отменять вызов инструмента; BUG 0083, BUG 0120, ADR-0049 |
+| Основание | сообщение Автора 2026-12-24 о выдуманных/искажённых surrogate-путях в `bash`; требование корреляции ответа LLM с отправленными запросами в `pkg/redact`; порог 80% должен отменять вызов инструмента; BUG-0083, BUG-0120, ADR-0049 |
 
 ## 1. Контекст
 
@@ -19,8 +19,8 @@
 `/redacted-1-1155/redacted-2-92ac.log` или изменить `.invalid`-адрес.
 Guard ADR-0049 ловил только форму и не знал, что именно было отправлено
 модели; в `warn` (прежний default) такой вызов всё равно исполнялся
-(BUG 0120). Полный запрет всех surrogate-форм давал массовые отказы
-(BUG 0083), а `.invalid` и пути `redacted-*` встречаются в документации и
+(BUG-0120). Полный запрет всех surrogate-форм давал массовые отказы
+(BUG-0083), а `.invalid` и пути `redacted-*` встречаются в документации и
 тестах.
 
 1.2. Требование Автора: метод корреляции ответов LLM с отправленными
@@ -96,14 +96,14 @@ finding; ключи JSON не сканируются. `UnresolvedSurrogateFindin
 ## 3. Альтернативы
 
 - **Только форма (до 80%)** — отклоняет `.invalid`-примеры документации и
-  тестов (BUG 0083), либо при `warn` пропускает выдуманные пути (BUG 0120).
+  тестов (BUG-0083), либо при `warn` пропускает выдуманные пути (BUG-0120).
 - **Только корреляция без structural prior** — новый путь без ранее
   выданных значений прошёл бы в `bash`/`write`, хотя имеет высокоспецифичную
   сигнатуру `redacted-<n>-<hex>`.
 - **Маркировка/HMAC в токене** — ломает формат-сохраняющую подстановку и
   меняет контракт surrogate (ADR-0043/0049).
 - **Всегда `reject`** — массовые отказы на документационных `.invalid` и
-  легитимных файлах с `redacted-*` (BUG 0083); оставлен как opt-in.
+  легитимных файлах с `redacted-*` (BUG-0083); оставлен как opt-in.
 
 ## 4. Последствия и риски
 
@@ -159,7 +159,7 @@ JSON-хвоста устранены.
 
 ## 8. Ссылки
 
-BUG 0120, BUG 0083, ADR-0049, ADR-0043, `REQ-SEC-045`, `REQ-SEC-047`,
+BUG-0120, BUG-0083, ADR-0049, ADR-0043, `REQ-SEC-045`, `REQ-SEC-047`,
 `pkg/redact/surrogate_similarity.go`, `pkg/redact/surrogate_guard.go`,
 `internal/core/surrogate_guard.go`, `internal/core/surrogate_guard_auto_test.go`,
 `pkg/redact/surrogate_similarity_test.go`.

@@ -336,7 +336,7 @@ pi/opencode/codewhale.
   сегментам пути/значению; в raw TUI список над полем фильтра/значения
   (`SPEC-T` §2.1.1); равное поведение клавиш в интерактивном CLI;
   `NO_COLOR`/plain, 80x24, line/fullscreen и не-TTY учтены. Проверка:
-  unit/PTY/tmux-чеки дерева, `REQ-CFG-019`, план 0067.
+  unit/PTY/tmux-чеки дерева, `REQ-CFG-019`, PLAN-0067.
 - `REQ-TUI-006 (MUST)` **Перенос длинных строк в TUI.** Транскрипт, справка
   (`/help`), служебные строки футера/статуса и сообщения MUST переноситься
   по строкам по ширине терминала (word-wrap, ANSI-aware), а не обрезаться
@@ -690,7 +690,7 @@ pi/opencode/codewhale.
   `Enter` отправляет введённый текст без изменения (`REQ-TUI-048`).
   Проверка: unit-тест реестра (100% команд имеют help/completion),
   golden/PTY/tmux `UI-004`/`UI-006`/`UI-022`, `AC-TUI-01/02/03`;
-  реализация — план 0058 (`WE-0061`).
+  реализация — PLAN-0058 (`WE-0061`).
 - `REQ-TUI-023 (MUST)` **Структурированное общение человек↔LLM и
   выделение сообщений в истории TUI.** История TUI MUST разделять три
   группы, отделённые пустыми строками и помеченные маркерами: (1) исходный
@@ -765,7 +765,7 @@ pi/opencode/codewhale.
   неизменяемо. В plain/`NO_COLOR` видовые маркеры (`You:`, `thinking:`,
   `[tool]`, `Assistant:`) MUST сохраняться. Проверка: unit/golden/PTY/tmux
   (`research/0017`, `ADR-0035`), `REQ-TUI-023`, `SPEC-T` §2.1.1/2.1.3/
-  5.10, `AC-TUI-01/03`; реализация — план `0086`.
+  5.10, `AC-TUI-01/03`; реализация — `PLAN-0086`.
 - `REQ-TUI-039 (MUST)` **Политика вывода и уровни шумности.** В
   `config.yaml`/`config.json` MUST поддерживаться необязательная секция
   `output`: `output.level` (`quiet|normal|verbose|debug`, умолч. `normal`),
@@ -791,7 +791,7 @@ pi/opencode/codewhale.
   (`off` — нет, `steps` — только конспект, `steps+tools` — конспект +
   tool, `full` — + per-step/usage). Проверка: unit/golden/tmux для всех
   уровней/override, round-trip config, `commands-check`, `confdocs-check`;
-  `ADR-0035`, план `0086`, `SPEC-B` §2.
+  `ADR-0035`, `PLAN-0086`, `SPEC-B` §2.
 - `REQ-TUI-040 (MUST)` **Контрастность всех встроенных цветовых тем.**
   Каждая встроенная тема (`BuiltinThemeNames`, 14 тем) MUST обеспечивать
   читаемый контраст КАЖДОГО семантического токена `Theme` (`REQ-TUI-016`)
@@ -2203,7 +2203,7 @@ pi/opencode/codewhale.
   (`internal/llm/tools_schemas_wire_test.go`),
   `TestAnthropicMessagesSendsObjectSchema`
   (`internal/llm/tools_schemas_anthropic_test.go`), живой прогон на
-  llama.cpp (BUG 0065); `SPEC-D` §LLM-провайдеры, `SPEC-H` `REQ-LLM-017`.
+  llama.cpp (BUG-0065); `SPEC-D` §LLM-провайдеры, `SPEC-H` `REQ-LLM-017`.
 
 - `REQ-LLM-018 (MUST)` **Допуск длинного повтора (D-252).** После короткой
   фазы и вне области прежних overflow/usage-limit веток повторяется только
@@ -2539,7 +2539,7 @@ pi/opencode/codewhale.
   `TestRegisterMCPNormalizesEmptyArrayProperties`
   (`internal/cmd/tool_schema_load_test.go`), `TestValidateToolSchemaInvalid`,
   `TestRegisterExtensionRejectsInvalidToolSchema`,
-  `TestRegisterMCPRejectsInvalidToolSchema`; `REQ-LLM-017`, BUG 0070.
+  `TestRegisterMCPRejectsInvalidToolSchema`; `REQ-LLM-017`, BUG-0070.
 
 - `REQ-EXT-071 (MUST)` **Нормативный Lua-скил и защита от дрейфа Lua
   API.** `.agents/skills/we-ext-lua/SKILL.md` MUST быть нормативным
@@ -2667,7 +2667,7 @@ pi/opencode/codewhale.
   `NOW`/`NEXT`/`LATER`, статусов-слов и пояснительных комментариев.
   Закрытая цель остаётся в дате закрытия; новые цели добавляются `- [ ]`.
   Ссылки — по `REQ-DOC-034` (`[ADR-0068]`, `[ADR-0069]`,
-  `[исследование 0024]`). Файл информативный (требования — только SPEC),
+  `[RS-0024]`). Файл информативный (требования — только SPEC),
   заявлен в `SPEC-N`/`SPEC-M`; проверка — `scripts/check-scaffold.sh`
   (обязательный файл), проверка ссылок, ревью (`AC-DOC-06`).
 - `REQ-DOC-034 (MUST)` Единая идентификация и ссылки на документы `doc/ai`:

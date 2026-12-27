@@ -7,7 +7,7 @@
 | Автор | AI-ассистент |
 | Статус | ПРИНЯТО (указание Автора 2026-12-21: «Оформи ADR и план по реализации. Реализуй. Эталон пока pi/opencode. Контракт (спецификацию) можно менять, раз она неверная»; «BUG тоже оформи. Закроешь, когда разработаешь план/ADR») |
 | Решение | `D-121` |
-| Основание | `doc/ai/research/0015.agent-stop-class-architecture.md`, BUG `0055`, `0054`, `0046`, `0045`, `0015`, `0010`; сравнение pi 1.8.0 / opencode v2.6.6 / codewhale 0.10.4 |
+| Основание | `doc/ai/research/0015.agent-stop-class-architecture.md`, `BUG-0055`, `0054`, `0046`, `0045`, `0015`, `0010`; сравнение pi 1.8.0 / opencode v2.6.6 / codewhale 0.10.4 |
 | Область | `internal/core`, `internal/llm`, `internal/session`, `internal/cmd`, `internal/tui`, `doc/SPEC`, документация RU/EN |
 | Заменяет | — (уточняет `D-90`/`D-114`/`D-115` в части терминального `max-steps` и политики исхода хода) |
 | Связи | ADR-0019 (stateful-ядро), `REQ-SEC-038`, `REQ-LLM-010`, `SPEC-T`, `SPEC-F` |
@@ -130,6 +130,6 @@ TUI/CLI/RPC не принимают решений о продолжении и�
 ## 6. Ссылки
 
 `doc/ai/research/0015.agent-stop-class-architecture.md`,
-`doc/ai/plans/0084.plan-agent-run-controller.md`, BUG `0055`, `0054`,
+`doc/ai/plans/0084.plan-agent-run-controller.md`, `BUG-0055`, `0054`,
 `doc/SPEC/SPEC-F-security.md`, `doc/SPEC/SPEC-T-tui-pi-parity.md`,
 `doc/SPEC/SPEC.md`, `D-121`.

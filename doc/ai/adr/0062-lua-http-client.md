@@ -1,7 +1,7 @@
 # ADR-0062 — HTTP(S)-клиент Lua: таймаут, лимит и бинарные тела
 
 2026-12-23 · **ПРИНЯТО** (реализовано; D-193, D-194) ·
-[План 0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
+[PLAN-0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
 
 ## Задача
 

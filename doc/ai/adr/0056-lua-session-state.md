@@ -1,7 +1,7 @@
 # ADR-0056 — Branch-aware состояние сессии Lua
 
 2026-12-23 · **ПРИНЯТО** (реализовано; D-173, D-175) ·
-[План 0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
+[PLAN-0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
 
 ## Задача
 

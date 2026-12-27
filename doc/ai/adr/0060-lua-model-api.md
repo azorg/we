@@ -1,7 +1,7 @@
 # ADR-0060 — API модели Lua: список, текущая и переключение
 
 2026-12-23 · **ПРИНЯТО** (реализовано; D-184, D-186) ·
-[План 0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
+[PLAN-0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
 
 ## Задача
 

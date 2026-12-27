@@ -1,7 +1,7 @@
 # ADR-0061 — HTTP(S)-сервер Lua
 
 2026-12-23 · **ПРИНЯТО** (реализовано; D-191, D-192) ·
-[План 0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
+[PLAN-0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
 
 ## Задача
 

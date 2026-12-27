@@ -1,0 +1,62 @@
+# Реестр префиксов ID документов doc/ai (REGULATION §4.2/§4.2.1).
+# Колонки: префикс | класс | каталог | смысл | формат | статус
+# класс: doc — серийный документ doc/ai (PREFIX-NNNN, 4+ цифр);
+#        registry — запись реестра (D-NN, L-NN и т.п.);
+#        gate — код находки/детектора (2–3 цифры, НЕ документ);
+#        reserved — неймспейс SPEC/внешних стандартов (не занимать).
+# статус: canon — канонический; legacy — исторический алиас (мигрирует);
+#         planned — вводится планом; local — объявляется проектом.
+ADR	doc	adr/	архитектурное решение	NNNN	canon
+AUDIT	doc	audit/	находка/отчёт аудита	NNNN	canon
+BL	doc	backlog/	карточка бэклога	NNNN	planned
+BUG	doc	bugs/	дефект	NNNN	canon
+CHG	doc	changes/	пакет изменения SPEC	NNNN	canon
+DEPT	doc	debt/	технический долг	NNNN	canon
+PLAN	doc	plans/	план	NNNN	canon
+QA	doc	qa/	протокол/отчёт QA	NNNN	canon
+RS	doc	research/	исследование	NNNN	canon
+TD	doc	debt/	техдолг (алиас DEPT)	NNN	alias
+RSCH	doc	research/	исследование (legacy RS)	NNNN	legacy
+RESEARCH	doc	research/	исследование (legacy RS)	NNNN	legacy
+AUD	doc	audit/	находка аудита (legacy AUDIT)	NNNN	legacy
+D	registry	quality/DECISIONS.md	решение владельца	NN	canon
+L	registry	quality/LESSONS.md	урок	NN	canon
+PIT	registry	quality/PITFALLS.md	ловушка	NN	canon
+CINV	registry	quality/CODE-INVARIANTS.md	инвариант кода	NN	canon
+EV	registry	quality/EVIDENCE.tsv	evidence	-	canon
+BENCH	registry	load/BENCH-LOG.md	значимый замер	NN	canon
+CR	registry	quality/CHANGE-CONTROL.md	запрос изменения	NNN	canon
+Q	registry	quality/DECISION-QUEUE.tsv	вопрос	NNN	canon
+REQ	gate	SPEC	требование (домен)	-	reserved
+AC	gate	SPEC	критерий приёмки (домен)	-	reserved
+INV	reserved	SPEC	инвариант системы	-	reserved
+SPEC	gate	SPEC	документ SPEC	-	reserved
+NFR	gate	SPEC	нефункциональное требование	-	reserved
+FEAT	gate	SPEC	заявка на возможность	-	reserved
+TASK	gate	трекер	задача	-	reserved
+PR	gate	patterns/adoption.md	практика-кандидат	-	reserved
+SHA	reserved	-	внешние обозначения (хэши)	-	reserved
+QA	gate	имя гейта	код находки QA-01	NN	canon
+BUG	gate	имя гейта	код находки BUG-03	NN	canon
+PLAN	gate	имя гейта	код находки PLAN-01	NN	canon
+CHG	gate	имя гейта	код находки CHG-01	NN	canon
+BL	gate	имя гейта	код находки BL-01	NN	canon
+DB	gate	имя гейта	код долга DB-01	NN	canon
+MD	gate	имя гейта	код MD-01	NN	canon
+CL	gate	имя гейта	код CHANGELOG CL-01	NN	canon
+TR	gate	имя гейта	код трассировки TR-01	NN	canon
+FMT	gate	имя гейта	код формата FMT-01	NN	canon
+TERM	gate	имя гейта	код терминов TERM-01	NN	canon
+ABBR	gate	имя гейта	код сокращений ABBR-01	NN	canon
+ANON	gate	имя гейта	код обезличивания ANON-01	NN	canon
+PRE	gate	имя гейта	код предкодового PRE-01	NN	canon
+GIT	gate	имя гейта	код git-потока GIT-01	NN	canon
+TODO	gate	имя гейта	код TODO-01	NN	canon
+DOC	gate	имя гейта	код документов DOC-01	NN	canon
+SELF	gate	имя гейта	код самопроверки SELF-01	NN	canon
+ID	gate	имя гейта	код строгих ID ID-01	NN	canon
+INV	gate	имя гейта	код инварианта INV-01	NN	canon
+ACC	gate	имя гейта	код приёмки ACC-01	NN	canon
+HAND	gate	имя гейта	код HANDOFF HAND-01	NN	canon
+CONS	gate	имя гейта	код консистентности CONS-01	NN	canon
+IDEA	gate	имя гейта	код IDEA IDEA-G01	NN	canon

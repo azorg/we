@@ -1,16 +1,16 @@
 # ADR-0059 — Изолированные SQLite-базы для Lua-расширений
 
 2026-12-23 · **ПРИНЯТО** (решение Автора: «ADR-0059 согласован»; D-185) ·
-[Исследование 0028](../research/0028.sqlite-extension-api.md) ·
-[План 0105](../plans/0105.plan-lua-sqlite.md) ·
-[План 0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
+[RS-0028](../research/0028.sqlite-extension-api.md) ·
+[PLAN-0105](../plans/0105.plan-lua-sqlite.md) ·
+[PLAN-0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
 
 ## Задача
 
-`ROADMAP.md` (NOW SQLite) и план `0101` §4 требуют дать Lua-расширениям
+`ROADMAP.md` (NOW SQLite) и `PLAN-0101` §4 требуют дать Lua-расширениям
 изолированные базы SQLite: параметры запросов, транзакции, миграции, квоты
 и полнотекстовый поиск (FTS5), — при `CGO_ENABLED=0` и без доступа к чужим
-файлам. Исследование `0028` показало: `mattn/go-sqlite3` требует CGO и
+файлам. `RS-0028` показало: `mattn/go-sqlite3` требует CGO и
 динамической libc; прямой `modernc.org/sqlite` v1.60.1 собирается без CGO,
 но не даёт authorizer и пропускает `ATTACH DATABASE`; обёртка
 `zombiezen.com/go/sqlite` v1.4.2 (ISC, внутри `modernc.org/sqlite` v1.37.1,

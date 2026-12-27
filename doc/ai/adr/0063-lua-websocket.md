@@ -1,7 +1,7 @@
 # ADR-0063 — WebSocket Lua, request_id и очередь журналов
 
 2026-12-23 · **ПРИНЯТО** (реализовано; D-195, D-196) ·
-[План 0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
+[PLAN-0101](../plans/0101.plan-lua-api.md) · [ROADMAP](../../../ROADMAP.md)
 
 ## Задача
 

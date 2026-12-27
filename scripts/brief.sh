@@ -123,6 +123,25 @@ case "$debt_flag" in
 	"") ;;
 	*) debt_flag_disp="$debt_flag" ;;
 esac
+backlog_line=""
+for tool in "${AI_RND:-../ai-rnd}/tools/backlog_check.py" "$ROOT/tools/backlog_check.py" \
+            "$HOME/work/ai-rnd/tools/backlog_check.py"; do
+	if [ -f "$tool" ] && command -v python3 >/dev/null 2>&1; then
+		line=$(python3 "$tool" --brief --root "$ROOT" 2>/dev/null || true)
+		if [ -n "$line" ]; then backlog_line=$line; break; fi
+	fi
+done
+if [ -z "$backlog_line" ] && [ -d doc/ai/backlog ]; then
+	bn=0; bids=""
+	for f in doc/ai/backlog/[0-9]*.md; do
+		[ -f "$f" ] || continue
+		st=$(grep -m1 -E '^- Статус:' "$f" 2>/dev/null | sed 's/^- Статус:[[:space:]]*//' || true)
+		case "$st" in В\ ПЛАНАХ*|В\ ПРОЦЕССЕ*|ОТЛОЖЕНО*) bn=$((bn+1));
+			bids="$bids BL-$(basename "$f" | grep -oE '^[0-9]+')" ;; esac
+	done
+	if [ "$bn" -gt 0 ]; then backlog_line="Бэклог: $bn [$bids ]"; backlog_line=${backlog_line% ]}]; else backlog_line="Бэклог: 0"; fi
+fi
+
 echo "[BRIEF] TODO: $todo${todo_top:+ (${todo_top% })} | debt: $debt${debt_ids:+ [$debt_ids]}${debt_flag_disp:+ | red flag: $debt_flag_disp}"
 echo "Plans: $plans${plans_ids:+ [${plans_ids% }]}${drafts:+ +${drafts} draft} | audits: $audits | bugs: $bugs${bugs_ids:+ [${bugs_ids% }]} | ADR: $adr${adr_ids:+ [${adr_ids% }]}"
 if [ "$todo" -gt 6 ]; then
@@ -131,5 +150,6 @@ fi
 if [ "$debt_flag" = "ДА" ]; then
 	echo "DEBT RED FLAG: do not take new features until the owner decides (§5.7.5)."
 fi
+if [ -n "$backlog_line" ]; then echo "Backlog: ${backlog_line#Бэклог: }"; fi
 echo "Order: class I (no decisions) -> II (§5.14b): TODO, bugs, debt, audit, plans, leftovers."
 # EOF: "brief.sh"

@@ -702,7 +702,7 @@ we
   командами своего файла (чтение/запись/сброс или эквивалентная операция)
   и не имеет тупиковых подсказок; исключения — только whitelist
   `W-REQ-14`; проектные аналоги — `W-REQ-15`; проверка — гейт перебора
-  листьев (`INV-CFG-002`, план 0090).
+  листьев (`INV-CFG-002`, PLAN-0090).
 
 ## 7. Проверка и контроль дрейфа
 
@@ -712,7 +712,7 @@ we
   (`doc/ai/qa/CONFIG-TEST-MATRIX.tsv`).
 - `make command-map-check` (`internal/cmd/command_map_test.go`,
   `internal/tui/command_map_test.go`) — гейт дрейфа по этому приложению
-  (введён по BUG 0067): сверка §3/§4 с
+  (введён по BUG-0067): сверка §3/§4 с
   `builtinApplets()`/`fileCommandSpecs` (`internal/cmd`) и
   `command_registry.go` (`internal/tui`) — любое расхождение = FAIL;
   сверка множеств операций CLI ↔ дерево ↔ TUI (`W-REQ-13`, `W-INV-03`):
