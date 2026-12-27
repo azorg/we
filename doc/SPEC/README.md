@@ -48,6 +48,7 @@
 | `U.normative-refs.*` | каталог внешних источников (редакции, ссылки) |
 | `V.tui-commands.*` | полный перечень команд TUI (`SPEC-V-tui-commands.md`) |
 | `W.command-map.*` | нормативная карта команд/опций CLI+TUI деревом — единый эталон грамматики (`SPEC-W-command-map.md`) |
+| `X.lua-api.*` | [Перечень функций, таблиц и методов Lua API](SPEC-X-lua-api.md) (`REQ-EXT-071`) |
 | `contracts.snapshot` | снимок контрактов (генерируется) |
 | `TRACE.tsv` | матрица REQ → тест → статус |
 

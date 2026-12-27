@@ -942,6 +942,7 @@ func (r *LuaRuntime) installAPI() {
 
 	// Session capability API: read-only access to current session messages.
 	setLuaFields(sessionTable, map[string]lua.LValue{
+		"submitText": L.NewFunction(func(L *lua.LState) int { return r.editorMethod(L, "submitText") }),
 		"messages": L.NewFunction(func(L *lua.LState) int {
 			if r.opts.Capabilities.SessionMessages == nil {
 				L.Push(goToLua(L, []any{}, 0))
@@ -1526,13 +1527,6 @@ func (r *LuaRuntime) installAPI() {
 	})
 	r.installExecTime(weTable)
 	uiTable := weTable.RawGetString("ui").(*lua.LTable)
-	for _, method := range []string{"getEditorText", "setEditorText", "insertEditorText", "submitText"} {
-		table := uiTable
-		if method == "submitText" {
-			table = sessionTable
-		}
-		table.RawSetString(method, L.NewFunction(func(L *lua.LState) int { return r.editorMethod(L, method) }))
-	}
 	uiCall := func(L *lua.LState, fn func(UI)) int {
 		if r.opts.UI == nil {
 			L.RaiseError("ui unavailable")
@@ -1542,6 +1536,9 @@ func (r *LuaRuntime) installAPI() {
 		return 0
 	}
 	setLuaFields(uiTable, map[string]lua.LValue{
+		"getEditorText":    L.NewFunction(func(L *lua.LState) int { return r.editorMethod(L, "getEditorText") }),
+		"insertEditorText": L.NewFunction(func(L *lua.LState) int { return r.editorMethod(L, "insertEditorText") }),
+		"setEditorText":    L.NewFunction(func(L *lua.LState) int { return r.editorMethod(L, "setEditorText") }),
 		"notify": L.NewFunction(func(L *lua.LState) int {
 			text := L.CheckString(1)
 			return uiCall(L, func(ui UI) { ui.Notify(text) })

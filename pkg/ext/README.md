@@ -409,7 +409,7 @@ func ParseFrontmatter(text string) (map[string]string, string, error)
 ```
 
 <a name="PermissionAllowsHost"></a>
-## func [PermissionAllowsHost](<lua.go#L1984-L1986>)
+## func [PermissionAllowsHost](<lua.go#L1981-L1983>)
 
 PermissionAllowsHost reports whether permissions.net allows host.
 
@@ -418,7 +418,7 @@ func PermissionAllowsHost(perms map[string]any, host string) bool
 ```
 
 <a name="PermissionAllowsName"></a>
-## func [PermissionAllowsName](<lua.go#L1979-L1981>)
+## func [PermissionAllowsName](<lua.go#L1976-L1978>)
 
 PermissionAllowsName reports whether a manifest permission list allows name.
 
@@ -513,7 +513,7 @@ func ValidateSkill(path string) (Skill, []Diagnostic, error)
 ```
 
 <a name="WithShortcutEditor"></a>
-## func [WithShortcutEditor](<lua.go#L2350-L2352>)
+## func [WithShortcutEditor](<lua.go#L2347-L2349>)
 
 WithShortcutEditor supplies the input owner's callbacks to a shortcut only.
 
@@ -994,7 +994,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L2586-L2603>)
+### func (*LuaRuntime) [Close](<lua.go#L2583-L2600>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -1003,7 +1003,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L2506-L2530>)
+### func (*LuaRuntime) [Event](<lua.go#L2503-L2527>)
 
 Event invokes registered event handlers and event(name, payload) if present.
 Handler errors are collected without preventing remaining handlers from running.
@@ -1023,7 +1023,7 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 ```
 
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L2441-L2502>)
+### func (*LuaRuntime) [Invoke](<lua.go#L2438-L2499>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -1032,7 +1032,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L2558-L2562>)
+### func (*LuaRuntime) [Logs](<lua.go#L2555-L2559>)
 
 Logs returns retained extension log lines.
 
@@ -1041,7 +1041,7 @@ func (r *LuaRuntime) Logs() []string
 ```
 
 <a name="LuaRuntime.Register"></a>
-### func (*LuaRuntime) [Register](<lua.go#L2292-L2331>)
+### func (*LuaRuntime) [Register](<lua.go#L2289-L2328>)
 
 Register calls the script's register() function if present and merges
 registrations collected via global register* helpers.
@@ -1051,7 +1051,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L2533-L2555>)
+### func (*LuaRuntime) [Reload](<lua.go#L2530-L2552>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -1070,7 +1070,7 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
 ```
 
 <a name="LuaRuntime.ShortcutHandlers"></a>
-### func (*LuaRuntime) [ShortcutHandlers](<lua.go#L2397-L2438>)
+### func (*LuaRuntime) [ShortcutHandlers](<lua.go#L2394-L2435>)
 
 ShortcutHandlers snapshots registered functions for interactive hosts only.
 The host supplies a canonical key, never editor contents or raw input.
@@ -1080,7 +1080,7 @@ func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string)
 ```
 
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L2565-L2583>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L2562-L2580>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 
@@ -1490,7 +1490,7 @@ func (s *Settings) Set(key string, value any) error
 ```
 
 <a name="ShortcutEditor"></a>
-## type [ShortcutEditor](<lua.go#L2335-L2339>)
+## type [ShortcutEditor](<lua.go#L2332-L2336>)
 
 ShortcutEditor grants access only for the duration of one interactive call.
 Prepare validates the operation and returns a synchronous commit function.

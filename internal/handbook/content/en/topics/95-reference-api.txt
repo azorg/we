@@ -13,21 +13,21 @@ One-line signatures with short descriptions; full parameters and examples are in
 
 - `registerTool{name, description, schema, handler}` — register an extension tool
 - `registerCommand{name, description, handler}` — register a /<name> command
-- `registerShortcut{key, name, handler}` — register a shortcut key
+- `registerShortcut(key, {description, handler})` — register a shortcut key
 - `registerFlag{name, description, handler}` — register a long flag
 - `registerProvider{name, ...}` — register a dynamic provider (permissions.providers)
 - `registerRenderer{kind, ...} / registerMessageRenderer / registerEntryRenderer / registerToolRenderer` — custom UI renderer
 - `on(event, handler)` — subscribe to an event/hook
 - `we.permission(name)` — check a manifest permission
 - `we.config.get(key) / set(key, value) / schema()` — read/write we configuration by schema
-- `we.net.request(url|opts) / net.request(opts)` — HTTP(S) request (permissions.net / net-ask)
+- `we.net.request(url|opts)` — HTTP(S) request (permissions.net / net-ask)
 - `we.http.serve(opts) -> url(), port(), stop()` — HTTP(S)/WebSocket server (permissions.listen)
 - `we.ws.connect(url, opts) -> send, receive, close, subprotocol` — WebSocket client
 - `we.db.open(name) / we.db.list(); handle: exec, query, transaction, user_version, set_user_version, close` — SQLite in an isolated directory (permissions.db)
-- `we.model.complete(messages, opts) / list() / current() / select(ref)` — model call (permissions.model)
+- `we.model.complete(messages, opts) / list() / current() / select(ref)` — synchronous completion, response .text (permissions.model)
 - `we.providers.register(spec) / remove(name)` — in-memory dynamic providers
 - `we.auth.set(provider, type, secret) / status(provider) / delete(provider)` — provider credentials (permissions.auth)
-- `we.oauth.device_start / token / refresh; authorize_start / poll / cancel` — OAuth device flow and browser PKCE
+- `we.oauth.device_start / token; authorize_start / authorize_poll / authorize_cancel` — OAuth device flow and browser PKCE
 - `we.agent.spawn(role, prompt, opts)` — spawn a subagent by role (permissions.agent)
 - `we.session.messages() / we.session.state.get|set|delete|list(key)` — session messages and branch session state
 - `we.session.timer.after(ms, fn) / we.session.timer.cancel(id)` — one-shot live session timers with an explicit grant
@@ -40,12 +40,16 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.log(...) / we.logger.{flood,trace,debug,info,warn,error}(message, fields)` — extension logging (permissions.log)
 - `we.events.emit(name, payload)` — emit an internal event
 - `we.ui.notify / setStatus / setWidget / clearWidget / setHeader / setFooter / setWorkingMessage / setWorkingIndicator / setHiddenThinkingLabel / select / confirm / input / editor` — TUI UI bridge: notifications, widgets, dialogs
+- `we.ui.getEditorText()` — original draft in shortcut handler (editor-read)
+- `we.ui.setEditorText(text) / we.ui.insertEditorText(text)` — replace or insert with undo (editor-write)
+- `we.session.submitText(text)` — literal prompt from an empty editor (editor-submit)
 - `we.ui.custom / removeCustom` — custom UI overlay
 - `json.encode(value) / json.decode(text)` — JSON helpers
 - `ctx.session_id / ctx.workdir / ctx.timeout_ms / ctx.request_id / ctx.route` — call context (read-only)
 
 ## Extracted Lua symbols
 
+<!-- lua-symbols:begin -->
 - `ctx` — Lua API function/field (details in `extensions`)
 - `json` — Lua API function/field (details in `extensions`)
 - `json.decode` — Lua API function/field (details in `extensions`)
@@ -125,6 +129,7 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.session.state.get` — Lua API function/field (details in `extensions`)
 - `we.session.state.list` — Lua API function/field (details in `extensions`)
 - `we.session.state.set` — Lua API function/field (details in `extensions`)
+- `we.session.submitText` — Lua API function/field (details in `extensions`)
 - `we.session.timer` — Lua API function/field (details in `extensions`)
 - `we.session.timer.after` — Lua API function/field (details in `extensions`)
 - `we.session.timer.cancel` — Lua API function/field (details in `extensions`)
@@ -147,10 +152,13 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.ui.confirm` — Lua API function/field (details in `extensions`)
 - `we.ui.custom` — Lua API function/field (details in `extensions`)
 - `we.ui.editor` — Lua API function/field (details in `extensions`)
+- `we.ui.getEditorText` — Lua API function/field (details in `extensions`)
 - `we.ui.input` — Lua API function/field (details in `extensions`)
+- `we.ui.insertEditorText` — Lua API function/field (details in `extensions`)
 - `we.ui.notify` — Lua API function/field (details in `extensions`)
 - `we.ui.removeCustom` — Lua API function/field (details in `extensions`)
 - `we.ui.select` — Lua API function/field (details in `extensions`)
+- `we.ui.setEditorText` — Lua API function/field (details in `extensions`)
 - `we.ui.setFooter` — Lua API function/field (details in `extensions`)
 - `we.ui.setHeader` — Lua API function/field (details in `extensions`)
 - `we.ui.setHiddenThinkingLabel` — Lua API function/field (details in `extensions`)
@@ -160,6 +168,7 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.ui.setWorkingMessage` — Lua API function/field (details in `extensions`)
 - `we.ws` — Lua API function/field (details in `extensions`)
 - `we.ws.connect` — Lua API function/field (details in `extensions`)
+<!-- lua-symbols:end -->
 
 ## Go/Python bridge (JSON-RPC)
 
