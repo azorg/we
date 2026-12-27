@@ -31,7 +31,7 @@ python3 scripts/wine-cli-acceptance.py
 python3 scripts/wine-tui-smoke.py --clipboard
 sha256sum -c dist/windows-tests/SHA256SUMS
 cp dist/windows-tests/SHA256SUMS "$out/"
-for screen in clipboard paste-text paste-image start model selected current cancelled typed deleted unicode resized exit reopened exit-reopened; do
+for screen in clipboard paste-text paste-image image-redaction image-scope image-reply start model selected current cancelled typed deleted unicode resized exit reopened exit-reopened; do
     test -s "dist/wine-tui/$screen.txt"
     cp "dist/wine-tui/$screen.txt" "$out/"
 done
