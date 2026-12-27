@@ -23,9 +23,9 @@ const beepExtensionDir = "../../extensions/beep"
 // tones, 0.16 s each, 0.18 s gap, 44.1 kHz mono 16-bit PCM, 44,144 bytes).
 const beepExpectedWAVSHA256 = "3ad610cd176bfca94c070b1e46e9e344ee4c293fbb1fb472947c72ec5e21c824"
 
-// beepExpectedPipSHA256 is the SHA-256 of the generated pip.wav (one 880 Hz
+// beepExpectedPipSHA256 is the SHA-256 of the generated pip.wav (one 1320 Hz
 // tone, 0.16 s, 44.1 kHz mono 16-bit PCM, 14,156 bytes).
-const beepExpectedPipSHA256 = "7eb89e767a8a05a999b83a60ba503e3f9f57c1fc789d608520ac842a59e495d9"
+const beepExpectedPipSHA256 = "b912dba9d09d940643ce4cd66a3e648001b37f21908204946c98ea16945a5416"
 
 // beepHarness runs the bundled Lua extension with stubbed paplay and storage.
 type beepHarness struct {

@@ -5,12 +5,12 @@
 ---Runtime: `lua`. The extension is a working Linux notification extension: on
 ---the `agent_settled` hook it plays two short 880 Hz tones through PulseAudio
 ---(`paplay`), signalling that the agent has finished all work, and on
----`subagent_end` it plays one short 880 Hz tone ("pip", `pip.wav`) for every
----finished subagent. `agent_end` is deliberately not used: it marks the end of
----one low-level run and may be followed by retries, continuations or queued
----follow-ups, which produced premature beeps while the agent was still busy
----(BUG 0064). The same action is exposed as the `beep_test` tool for a manual
----smoke test (`{"sound":"subagent"}` plays the single pip).
+---`subagent_end` it plays one short, higher-pitched 1320 Hz tone ("pip",
+---`pip.wav`) for every finished subagent. `agent_end` is deliberately not used:
+---it marks the end of one low-level run and may be followed by retries,
+---continuations or queued follow-ups, which produced premature beeps while the
+---agent was still busy (BUG 0064). The same action is exposed as the `beep_test`
+---tool for a manual smoke test (`{"sound":"subagent"}` plays the single pip).
 ---
 ---## Files
 ---
@@ -23,7 +23,8 @@
 ---reviewable). The extension generates them on the first launch in the user
 ---runtime directory: `beep.wav` is two 880 Hz tones, 0.16 s each with a 0.18 s
 ---gap (0.500 s total, 44.1 kHz mono 16-bit PCM, 44,144 bytes); `pip.wav` is one
----880 Hz tone, 0.16 s (14,156 bytes).
+---1320 Hz tone, 0.16 s (14,156 bytes). The old generated 880 Hz pip is
+---replaced on first use; custom WAV files are left unchanged.
 ---
 ---## Requirements
 ---

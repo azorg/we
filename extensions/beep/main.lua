@@ -58,8 +58,7 @@ local DEFAULTS = {
   pip_relpath = "pip.wav",
 }
 
----WAV generator constants: 880 Hz tones; the completion beep is two 0.16 s
----tones with a 0.18 s gap, the subagent pip is one 0.16 s tone.
+---WAV sample rate in hertz.
 ---@type integer
 local SAMPLE_RATE = 44100
 
@@ -67,9 +66,13 @@ local SAMPLE_RATE = 44100
 ---@type integer
 local TONE_AMP = 12000
 
----Tone frequency in hertz.
+---Completion tone frequency in hertz, also used by the old subagent pip.
 ---@type integer
-local TONE_HZ = 880
+local COMPLETION_HZ = 880
+
+---Subagent pip frequency in hertz.
+---@type integer
+local PIP_HZ = 1320
 
 ---Duration of each tone in seconds.
 ---@type number
@@ -153,15 +156,16 @@ local function u32(n)
   return u16(n % 65536) .. u16(math.floor(n / 65536))
 end
 
----Generate one faded 880 Hz tone as 16-bit PCM bytes.
+---Generate one faded tone as 16-bit PCM bytes.
 ---@param seconds number Tone duration in seconds.
+---@param hz integer Tone frequency in hertz.
 ---@return string Mono PCM samples with fade-in and fade-out.
-local function tone(seconds)
+local function tone(seconds, hz)
   local n, fade = math.floor(SAMPLE_RATE * seconds), math.floor(SAMPLE_RATE * FADE_SECONDS)
   local chunks = {}
   for k = 0, n - 1 do
     local env = math.min(1, k / fade, (n - k) / fade)
-    local s = math.modf(TONE_AMP * env * math.sin(2 * math.pi * TONE_HZ * k / SAMPLE_RATE))
+    local s = math.modf(TONE_AMP * env * math.sin(2 * math.pi * hz * k / SAMPLE_RATE))
     if s < 0 then
       s = s + 65536
     end
@@ -183,18 +187,18 @@ end
 ---Build the completion WAV file: two tones with a gap.
 ---@return string Complete completion WAV bytes.
 local function wav_bytes()
-  local frames = tone(TONE_SECONDS) .. string.rep("\000", math.floor(SAMPLE_RATE * GAP_SECONDS) * 2) .. tone(TONE_SECONDS)
-  return wav_file(frames)
+  local frames = tone(TONE_SECONDS, COMPLETION_HZ)
+  return wav_file(frames .. string.rep("\000", math.floor(SAMPLE_RATE * GAP_SECONDS) * 2) .. frames)
 end
 
----Build the subagent pip WAV file: one short tone.
+---Build the subagent pip WAV file: one short higher-pitched tone.
 ---@return string Complete subagent WAV bytes.
 local function pip_bytes()
-  return wav_file(tone(TONE_SECONDS))
+  return wav_file(tone(TONE_SECONDS, PIP_HZ))
 end
 
 ---Ensure a generated WAV exists in the runtime dir, creating it on first use.
----Regenerate unreadable or short files and raise an error if writing fails.
+---Regenerate unreadable or short files and upgrade the old generated pip.
 ---@param kind string Sound kind used as the cache key.
 ---@param param string Storage key for the relative WAV filename.
 ---@param generator fun():string Function producing complete WAV bytes.
@@ -205,7 +209,9 @@ local function ensure_sound(kind, param, generator)
   end
   local path = sound_path(param)
   local ok, existing = pcall(we.fs.read, path)
-  if not ok or #existing < 44 then
+  -- Match the exact old generated WAV so custom recordings are left alone.
+  if not ok or #existing < 44
+      or (kind == "subagent" and existing == wav_file(tone(TONE_SECONDS, COMPLETION_HZ))) then
     local written, err = pcall(we.fs.write, path, generator())
     if not written then
       error("beep: cannot create " .. path .. ": " .. tostring(err))

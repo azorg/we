@@ -2,6 +2,10 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-27 (AI-ассистент) — BL-0004: высокий тон `beep`
+
+На базе `c1ffe363` Lua-регрессия до правки измерила 88 переходов за 0,1 с у старого `pip.wav` и обнаружила, что он не обновляется. После правки прошли `go run ./tools/luatest extensions/beep`, `go test ./pkg/ext -run '^TestBeepExtension' -count=1`, `we ext lint/test` и проверка `luadoc`: одиночный тон 1320 Гц, 0,16 с; байты двойного сигнала 880 Гц не изменились. `make check` прерван лимитом времени на tmux; оставшиеся цели прогнаны отдельно, включая `make tui-tmux-check` (UI-091, `build/tui-tmux/report.json`). SPEC-D §5.6 не менялся. Сравнительное прослушивание, установка и независимое ревью остаются открытыми. `backlog-check`, `lessons-check` и `doc-ids-check` пропущены: в локальном `ai-rnd` нет нужных инструментов.
+
 ## 2026-12-27 (AI-ассистент) — Tab до развилки
 
 D-264, [RS-0036: исследование 0036](doc/ai/research/0036.tab-completion.md), база `df7326c2`. До исправления `TestConfigCommandLineThemeTabBranch` получал `catppuccin`, `TestAtCompletionHiddenBranch` терял 21-й вариант. После: `go test ./internal/tui ./internal/cmd ./internal/cliui`, `make tui-tmux-check` (UI-004/036/044). Субагенты помогли с CLI, line-редактором, SPEC, руководствами и tmux.

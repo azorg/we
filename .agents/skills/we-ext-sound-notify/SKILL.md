@@ -107,8 +107,8 @@ API расширений: `doc/manual/extensions.ru.md`, `doc/manual/extensions.
    `{tools = {...}, commands = {}, hooks = {"agent_settled", "subagent_end"}}`;
    `event(name, payload)` при `name == "agent_settled"` вызывает
    `we.exec.run("paplay", {"--server=unix:" .. we.secrets.get("XDG_RUNTIME_DIR") .. "/pulse/native", "--client-name=we-beep", we.secrets.get("HOME") .. "/.we/ext/beep/beep.wav"})`;
-   при `name == "subagent_end"` — короткий «пип» (один тон 880 Гц 0,16 с,
-   отдельный `pip.wav`); `invoke(other, args)` — для smoke-инструмента
+   при `name == "subagent_end"` — короткий «пип» выше основного сигнала
+   (один тон 1320 Гц 0,16 с, отдельный `pip.wav`); `invoke(other, args)` — для smoke-инструмента
    `beep_test`.
 4. WAV: два тона 880 Гц по 0,16 с, пауза 0,18 с, 44,1 кГц моно 16 бит
    (~44 КБ, 0,5 с) — генерация python3 stdlib (`wave`, `math`, `struct`);

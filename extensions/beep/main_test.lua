@@ -83,21 +83,53 @@ function Test_Event_Sounds()
   event("agent_settled", {})
   event("subagent_end", {})
   assert(#state.calls == 2, "expected one call per notification")
-  local sizes = {44144, 14156}
+  local sizes, expected_crossings = {44144, 14156}, {88, 132}
   for i, file in ipairs({"beep.wav", "pip.wav"}) do
     local args = state.calls[i]
     assert(args[1] == "--server=unix:/run/user/1000/pulse/native", "wrong socket")
     assert(args[4] == "/run/user/1000/" .. file, "wrong sound: " .. file)
     local data = state.files[args[4]]
     assert(#data == sizes[i] and string.sub(data, 1, 4) == "RIFF", "invalid WAV: " .. file)
+    -- Skip the 44-byte header and count positive-going crossings over 4410 samples (0.1 s).
+    local crossings, positive = 0, false
+    for sample = 0, 4409 do
+      local pos = 45 + sample * 2
+      local lo, hi = string.byte(data, pos, pos + 1)
+      local next_positive = hi < 128 and (hi ~= 0 or lo ~= 0)
+      if next_positive and not positive then
+        crossings = crossings + 1
+      end
+      positive = next_positive
+    end
+    assert(math.abs(crossings - expected_crossings[i]) <= 1,
+      "wrong pitch: " .. file .. " (" .. crossings .. " crossings)")
   end
+end
+
+---Test_Event_UpgradesLegacyPip replaces only the old generated audio at its configured path.
+function Test_Event_UpgradesLegacyPip()
+  local state = stub_host()
+  state.params.pip_relpath = "custom-pip.wav"
+  register()
+  event("agent_settled", {})
+  local completion_path = state.calls[1][4]
+  local completion = state.files[completion_path]
+  local pip_path = state.params.fallback_runtime_dir .. "/" .. state.params.pip_relpath
+  -- The old pip used exactly the first tone of the completion WAV.
+  local legacy = "RIFF" .. string.char(68, 55, 0, 0) .. string.sub(completion, 9, 40)
+    .. string.char(32, 55, 0, 0) .. string.sub(completion, 45, 14156)
+  state.files[pip_path] = legacy
+  event("subagent_end", {})
+  assert(state.calls[2][4] == pip_path, "ignored configured pip path")
+  assert(#state.files[pip_path] == #legacy and state.files[pip_path] ~= legacy, "stale 880 Hz pip")
+  assert(state.files[completion_path] == completion, "completion WAV changed")
 end
 
 ---Test_Invoke_Volume checks clamping, invalid input and reuse of existing audio.
 function Test_Invoke_Volume()
   local state = stub_host()
   local path = "/run/user/1000/pip.wav"
-  local existing = string.rep("x", 44)
+  local existing = string.rep("x", 14156)
   state.files[path] = existing
   local cases = {{-1, 0}, {0, 0}, {12.9, 12}, {65536, 65536}, {65537, 65536}, {"bad", 65536}}
   for i, case in ipairs(cases) do

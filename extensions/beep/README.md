@@ -5,12 +5,12 @@
 Runtime: `lua`. The extension is a working Linux notification extension: on
 the `agent_settled` hook it plays two short 880 Hz tones through PulseAudio
 (`paplay`), signalling that the agent has finished all work, and on
-`subagent_end` it plays one short 880 Hz tone ("pip", `pip.wav`) for every
-finished subagent. `agent_end` is deliberately not used: it marks the end of
-one low-level run and may be followed by retries, continuations or queued
-follow-ups, which produced premature beeps while the agent was still busy
-(BUG 0064). The same action is exposed as the `beep_test` tool for a manual
-smoke test (`{"sound":"subagent"}` plays the single pip).
+`subagent_end` it plays one short, higher-pitched 1320 Hz tone ("pip",
+`pip.wav`) for every finished subagent. `agent_end` is deliberately not used:
+it marks the end of one low-level run and may be followed by retries,
+continuations or queued follow-ups, which produced premature beeps while the
+agent was still busy (BUG 0064). The same action is exposed as the `beep_test`
+tool for a manual smoke test (`{"sound":"subagent"}` plays the single pip).
 
 ## Files
 
@@ -23,7 +23,8 @@ smoke test (`{"sound":"subagent"}` plays the single pip).
 reviewable). The extension generates them on the first launch in the user
 runtime directory: `beep.wav` is two 880 Hz tones, 0.16 s each with a 0.18 s
 gap (0.500 s total, 44.1 kHz mono 16-bit PCM, 44,144 bytes); `pip.wav` is one
-880 Hz tone, 0.16 s (14,156 bytes).
+1320 Hz tone, 0.16 s (14,156 bytes). The old generated 880 Hz pip is
+replaced on first use; custom WAV files are left unchanged.
 
 ## Requirements
 
@@ -210,8 +211,7 @@ Default parameters seeded into we.storage on the first run.
 
 ### `local SAMPLE_RATE`
 
-WAV generator constants: 880 Hz tones; the completion beep is two 0.16 s
-tones with a 0.18 s gap, the subagent pip is one 0.16 s tone.
+WAV sample rate in hertz.
 
 - `@type integer`
 
@@ -221,9 +221,15 @@ Peak amplitude in signed 16-bit PCM units.
 
 - `@type integer`
 
-### `local TONE_HZ`
+### `local COMPLETION_HZ`
 
-Tone frequency in hertz.
+Completion tone frequency in hertz, also used by the old subagent pip.
+
+- `@type integer`
+
+### `local PIP_HZ`
+
+Subagent pip frequency in hertz.
 
 - `@type integer`
 
@@ -298,11 +304,12 @@ Format an unsigned 32-bit little-endian integer as four bytes.
 - `@param n integer Unsigned 32-bit value.`
 - `@return string Encoded little-endian bytes.`
 
-### `local tone(seconds)`
+### `local tone(seconds, hz)`
 
-Generate one faded 880 Hz tone as 16-bit PCM bytes.
+Generate one faded tone as 16-bit PCM bytes.
 
 - `@param seconds number Tone duration in seconds.`
+- `@param hz integer Tone frequency in hertz.`
 - `@return string Mono PCM samples with fade-in and fade-out.`
 
 ### `local wav_file(frames)`
@@ -320,14 +327,14 @@ Build the completion WAV file: two tones with a gap.
 
 ### `local pip_bytes()`
 
-Build the subagent pip WAV file: one short tone.
+Build the subagent pip WAV file: one short higher-pitched tone.
 
 - `@return string Complete subagent WAV bytes.`
 
 ### `local ensure_sound(kind, param, generator)`
 
 Ensure a generated WAV exists in the runtime dir, creating it on first use.
-Regenerate unreadable or short files and raise an error if writing fails.
+Regenerate unreadable or short files and upgrade the old generated pip.
 
 - `@param kind string Sound kind used as the cache key.`
 - `@param param string Storage key for the relative WAV filename.`
