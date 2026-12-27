@@ -13,6 +13,23 @@ import (
 	"github.com/azorg/we/pkg/redact"
 )
 
+func TestIdleWidgetInvalidation(t *testing.T) {
+	h := NewUIHost()
+	for _, slot := range []string{"above", "below"} {
+		for _, text := range []string{"level 1", "level 2", ""} {
+			h.SetWidget(slot, text)
+			if !h.widgetPending() || !h.widgetPending() {
+				t.Fatalf("%s %q: widget change lost before render", slot, text)
+			}
+			h.snapshot()
+			h.SetWidget(slot, text)
+			if h.widgetPending() {
+				t.Fatalf("%s %q: unchanged widget requested a frame", slot, text)
+			}
+		}
+	}
+}
+
 func TestUIHostNonBlockingState(t *testing.T) {
 	h := NewUIHost()
 	h.Notify("note1")

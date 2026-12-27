@@ -79,6 +79,7 @@ type UIHost struct {
 	status        string
 	widgetAbove   string
 	widgetBelow   string
+	widgetDirty   bool
 	header        string
 	footer        string
 	workingMsg    string
@@ -126,11 +127,14 @@ func (h *UIHost) SetWidget(position, text string) {
 		return
 	}
 	h.mu.Lock()
+	slot := &h.widgetBelow
 	switch strings.ToLower(strings.TrimSpace(position)) {
 	case "above", "aboveeditor", "above-editor":
-		h.widgetAbove = text
-	default:
-		h.widgetBelow = text
+		slot = &h.widgetAbove
+	}
+	if *slot != text {
+		*slot = text
+		h.widgetDirty = true
 	}
 	h.mu.Unlock()
 }
@@ -254,12 +258,22 @@ func (h *UIHost) LookupRenderer(kind, name string) (Renderer, bool) {
 	return Renderer{}, false
 }
 
+func (h *UIHost) widgetPending() bool {
+	if h == nil {
+		return false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.widgetDirty
+}
+
 func (h *UIHost) snapshot() uiSnapshot {
 	if h == nil {
 		return uiSnapshot{}
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	h.widgetDirty = false
 	snap := uiSnapshot{
 		status:             h.status,
 		widgetAbove:        h.widgetAbove,

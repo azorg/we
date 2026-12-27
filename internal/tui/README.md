@@ -1071,7 +1071,7 @@ func LookupTheme(name string) (Theme, bool)
 ```
 
 <a name="UIHost"></a>
-## type [UIHost](<uihost.go#L73-L88>)
+## type [UIHost](<uihost.go#L73-L89>)
 
 UIHost is the thread-safe bridge used by extensions to call the TUI UI API
 (notify/status/widgets/header/footer/working indicators and dialogs).
@@ -1086,6 +1086,7 @@ type UIHost struct {
 	status        string
 	widgetAbove   string
 	widgetBelow   string
+	widgetDirty   bool
 	header        string
 	footer        string
 	workingMsg    string
@@ -1096,7 +1097,7 @@ type UIHost struct {
 ```
 
 <a name="NewUIHost"></a>
-### func [NewUIHost](<uihost.go#L91>)
+### func [NewUIHost](<uihost.go#L92>)
 
 NewUIHost returns an empty UI host.
 
@@ -1105,7 +1106,7 @@ func NewUIHost() *UIHost
 ```
 
 <a name="UIHost.Confirm"></a>
-### func (*UIHost) [Confirm](<uihost.go#L343-L349>)
+### func (*UIHost) [Confirm](<uihost.go#L357-L363>)
 
 Confirm opens a blocking yes/no dialog.
 
@@ -1114,7 +1115,7 @@ func (h *UIHost) Confirm(ctx context.Context, title string) (bool, error)
 ```
 
 <a name="UIHost.Editor"></a>
-### func (*UIHost) [Editor](<uihost.go#L365-L374>)
+### func (*UIHost) [Editor](<uihost.go#L379-L388>)
 
 Editor opens a multiline text editor dialog (Enter submits, Shift+Enter or
 Ctrl+J inserts a newline, Esc cancels).
@@ -1124,7 +1125,7 @@ func (h *UIHost) Editor(ctx context.Context, title, defaultValue string) (string
 ```
 
 <a name="UIHost.Input"></a>
-### func (*UIHost) [Input](<uihost.go#L352-L361>)
+### func (*UIHost) [Input](<uihost.go#L366-L375>)
 
 Input opens a blocking text input dialog.
 
@@ -1133,7 +1134,7 @@ func (h *UIHost) Input(ctx context.Context, title, defaultValue string) (string,
 ```
 
 <a name="UIHost.LookupRenderer"></a>
-### func (*UIHost) [LookupRenderer](<uihost.go#L241-L255>)
+### func (*UIHost) [LookupRenderer](<uihost.go#L245-L259>)
 
 LookupRenderer returns the renderer registered for kind and name.
 
@@ -1142,7 +1143,7 @@ func (h *UIHost) LookupRenderer(kind, name string) (Renderer, bool)
 ```
 
 <a name="UIHost.Notify"></a>
-### func (*UIHost) [Notify](<uihost.go#L104-L113>)
+### func (*UIHost) [Notify](<uihost.go#L105-L114>)
 
 Notify queues a notification line for the transcript.
 
@@ -1151,7 +1152,7 @@ func (h *UIHost) Notify(text string)
 ```
 
 <a name="UIHost.OverlayBlocking"></a>
-### func (*UIHost) [OverlayBlocking](<uihost.go#L451-L456>)
+### func (*UIHost) [OverlayBlocking](<uihost.go#L465-L470>)
 
 OverlayBlocking reports whether a visible blocking overlay is active.
 
@@ -1160,7 +1161,7 @@ func (h *UIHost) OverlayBlocking() bool
 ```
 
 <a name="UIHost.Overlays"></a>
-### func (*UIHost) [Overlays](<uihost.go#L443-L448>)
+### func (*UIHost) [Overlays](<uihost.go#L457-L462>)
 
 Overlays returns active overlays for compositing.
 
@@ -1169,7 +1170,7 @@ func (h *UIHost) Overlays() []OverlaySpec
 ```
 
 <a name="UIHost.RegisterEntryRenderer"></a>
-### func (*UIHost) [RegisterEntryRenderer](<uihost.go#L221-L223>)
+### func (*UIHost) [RegisterEntryRenderer](<uihost.go#L225-L227>)
 
 RegisterEntryRenderer stores an entry renderer callback.
 
@@ -1178,7 +1179,7 @@ func (h *UIHost) RegisterEntryRenderer(name, description string, fn func(ctx con
 ```
 
 <a name="UIHost.RegisterMessageRenderer"></a>
-### func (*UIHost) [RegisterMessageRenderer](<uihost.go#L216-L218>)
+### func (*UIHost) [RegisterMessageRenderer](<uihost.go#L220-L222>)
 
 RegisterMessageRenderer stores a message renderer callback.
 
@@ -1187,7 +1188,7 @@ func (h *UIHost) RegisterMessageRenderer(name, description string, fn func(ctx c
 ```
 
 <a name="UIHost.RegisterRenderer"></a>
-### func (*UIHost) [RegisterRenderer](<uihost.go#L185-L213>)
+### func (*UIHost) [RegisterRenderer](<uihost.go#L189-L217>)
 
 RegisterRenderer stores an extension renderer callback. Unknown kinds,
 empty names and duplicate kind/name pairs fail closed with an error.
@@ -1197,7 +1198,7 @@ func (h *UIHost) RegisterRenderer(kind, name, description string, fn func(ctx co
 ```
 
 <a name="UIHost.RegisterToolRenderer"></a>
-### func (*UIHost) [RegisterToolRenderer](<uihost.go#L226-L228>)
+### func (*UIHost) [RegisterToolRenderer](<uihost.go#L230-L232>)
 
 RegisterToolRenderer stores a tool renderer callback.
 
@@ -1206,7 +1207,7 @@ func (h *UIHost) RegisterToolRenderer(name, description string, fn func(ctx cont
 ```
 
 <a name="UIHost.RemoveCustomOverlay"></a>
-### func (*UIHost) [RemoveCustomOverlay](<uihost.go#L435-L440>)
+### func (*UIHost) [RemoveCustomOverlay](<uihost.go#L449-L454>)
 
 RemoveCustomOverlay deletes one custom overlay by ID.
 
@@ -1215,7 +1216,7 @@ func (h *UIHost) RemoveCustomOverlay(id string)
 ```
 
 <a name="UIHost.Renderers"></a>
-### func (*UIHost) [Renderers](<uihost.go#L231-L238>)
+### func (*UIHost) [Renderers](<uihost.go#L235-L242>)
 
 Renderers returns a copy of the registered extension renderers.
 
@@ -1224,7 +1225,7 @@ func (h *UIHost) Renderers() []Renderer
 ```
 
 <a name="UIHost.Select"></a>
-### func (*UIHost) [Select](<uihost.go#L331-L340>)
+### func (*UIHost) [Select](<uihost.go#L345-L354>)
 
 Select opens a blocking select dialog and returns the chosen option.
 
@@ -1233,7 +1234,7 @@ func (h *UIHost) Select(ctx context.Context, title string, options []string) (st
 ```
 
 <a name="UIHost.SetCustomOverlay"></a>
-### func (*UIHost) [SetCustomOverlay](<uihost.go#L378-L432>)
+### func (*UIHost) [SetCustomOverlay](<uihost.go#L392-L446>)
 
 SetCustomOverlay stores or replaces a custom extension overlay. The spec
 accepts anchor, width, height, margin, visible, blocked and content/lines.
@@ -1243,28 +1244,28 @@ func (h *UIHost) SetCustomOverlay(spec map[string]any) error
 ```
 
 <a name="UIHost.SetFooter"></a>
-### func (*UIHost) [SetFooter](<uihost.go#L147-L154>)
+### func (*UIHost) [SetFooter](<uihost.go#L151-L158>)
 
 ```go
 func (h *UIHost) SetFooter(text string)
 ```
 
 <a name="UIHost.SetHeader"></a>
-### func (*UIHost) [SetHeader](<uihost.go#L138-L145>)
+### func (*UIHost) [SetHeader](<uihost.go#L142-L149>)
 
 ```go
 func (h *UIHost) SetHeader(text string)
 ```
 
 <a name="UIHost.SetHiddenThinkingLabel"></a>
-### func (*UIHost) [SetHiddenThinkingLabel](<uihost.go#L174-L181>)
+### func (*UIHost) [SetHiddenThinkingLabel](<uihost.go#L178-L185>)
 
 ```go
 func (h *UIHost) SetHiddenThinkingLabel(text string)
 ```
 
 <a name="UIHost.SetInteractive"></a>
-### func (*UIHost) [SetInteractive](<uihost.go#L94-L101>)
+### func (*UIHost) [SetInteractive](<uihost.go#L95-L102>)
 
 SetInteractive enables blocking dialogs (raw TUI mode).
 
@@ -1273,28 +1274,28 @@ func (h *UIHost) SetInteractive(v bool)
 ```
 
 <a name="UIHost.SetStatus"></a>
-### func (*UIHost) [SetStatus](<uihost.go#L115-L122>)
+### func (*UIHost) [SetStatus](<uihost.go#L116-L123>)
 
 ```go
 func (h *UIHost) SetStatus(text string)
 ```
 
 <a name="UIHost.SetWidget"></a>
-### func (*UIHost) [SetWidget](<uihost.go#L124-L136>)
+### func (*UIHost) [SetWidget](<uihost.go#L125-L140>)
 
 ```go
 func (h *UIHost) SetWidget(position, text string)
 ```
 
 <a name="UIHost.SetWorkingIndicator"></a>
-### func (*UIHost) [SetWorkingIndicator](<uihost.go#L165-L172>)
+### func (*UIHost) [SetWorkingIndicator](<uihost.go#L169-L176>)
 
 ```go
 func (h *UIHost) SetWorkingIndicator(text string)
 ```
 
 <a name="UIHost.SetWorkingMessage"></a>
-### func (*UIHost) [SetWorkingMessage](<uihost.go#L156-L163>)
+### func (*UIHost) [SetWorkingMessage](<uihost.go#L160-L167>)
 
 ```go
 func (h *UIHost) SetWorkingMessage(text string)
