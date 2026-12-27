@@ -69,6 +69,43 @@ func promptPanelContentRows(t *testing.T, frame []string) []string {
 	return append([]string(nil), frame[promptIdx+1:bottomIdx]...)
 }
 
+func TestMainPromptPanelMouseSelection(t *testing.T) {
+	s := newSubagentTestSession(t)
+	s.colors = false
+	s.cfg.FullscreenCopyOnSelect = false
+	s.recordPrompt("first")
+	s.recordPrompt("hello world")
+	s.togglePromptPanel()
+	for _, overflow := range []bool{false, true} {
+		if overflow {
+			s.clearSelection()
+			s.recordPrompt(strings.Repeat("more\n", 40))
+			renderPromptFrame(t, s, 80, 24)
+			s.mainPrompt.scrollBy(2)
+		}
+		frame := renderPromptFrame(t, s, 80, 24)
+		y := findFrameRow(frame, "> hello world") + 1
+		if y == 0 {
+			t.Fatalf("missing prompt: %q", frame)
+		}
+		s.handleMouse(0, 3, y, true, nil)
+		s.handleMouse(32, 7, y, true, nil)
+		s.handleMouse(0, 7, y, false, nil)
+		if got := s.selectedText(); got != "hello" {
+			t.Fatalf("overflow=%v: selected %q, want hello", overflow, got)
+		}
+		frame = renderPromptFrame(t, s, 80, 24)
+		if !strings.Contains(frame[y-1], "\x1b[7mhello\x1b[27m") {
+			t.Fatalf("missing highlight: %q", frame[y-1])
+		}
+	}
+	s.handleMouse(0, 1, s.mainPrompt.ruleRow, true, nil)
+	renderPromptFrame(t, s, 80, 24)
+	if s.selection.active {
+		t.Fatal("selection survived panel collapse")
+	}
+}
+
 // TestMainPromptPanelToggleMouseAndLayout pins REQ-TUI-042: the session
 // prompt history panel on the main tab, the hidden Alt+Down easter egg in
 // normal input mode, the working-only expand/hide hint, mouse and Alt+Down
