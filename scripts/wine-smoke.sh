@@ -21,8 +21,10 @@ if [ ! -x bin/we.exe ] && [ ! -f bin/we.exe ]; then
   make --no-print-directory build-windows || { echo "wine-smoke: FAIL (build)"; exit 1; }
 fi
 export WINEDEBUG=-all
-export WINEPREFIX=${WINEPREFIX:-$(mktemp -d /tmp/we-wine-XXXXXX)}
-trap 'rm -rf "$WINEPREFIX"' EXIT
+# Never use or remove a caller-owned Wine profile.
+prefix=$(mktemp -d) || exit 1
+trap 'rm -rf -- "$prefix"' EXIT
+export WINEPREFIX="$prefix"
 out=$(timeout 90 wine bin/we.exe --version 2>/dev/null) || { echo "wine-smoke: FAIL (wine --version)"; exit 1; }
 echo "$out" | grep -q '^we ' || { echo "wine-smoke: FAIL (unexpected --version: $out)"; exit 1; }
 help=$(timeout 90 wine bin/we.exe -h 2>/dev/null) || { echo "wine-smoke: FAIL (wine -h)"; exit 1; }

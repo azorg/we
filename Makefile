@@ -66,6 +66,7 @@ check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-c
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
+	@bash scripts/test-wine-smoke.sh
 	@for f in scripts/*.sh agents/*.sh; do bash -n "$$f"; done
 	@echo "scripts-check: ok"
 
