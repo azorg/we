@@ -100,6 +100,7 @@ func TestWindowsWineSmoke(t *testing.T) {
 			"TestWindowsSessionReopen",
 			"TestWindowsIndexRoundTrip",
 			"TestWindowsAgentPaths",
+			"TestWindowsWorkspaceBoundary",
 			"TestWindowsModelsFileCase",
 			"TestWindowsProcessCapture",
 			"TestWindowsCancelTree",
