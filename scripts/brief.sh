@@ -151,5 +151,16 @@ if [ "$debt_flag" = "ДА" ]; then
 	echo "DEBT RED FLAG: do not take new features until the owner decides (§5.7.5)."
 fi
 if [ -n "$backlog_line" ]; then echo "Backlog: ${backlog_line#Бэклог: }"; fi
+lessons_line=""
+for tool in "${AI_RND:-../ai-rnd}/tools/lessons_check.py" "$ROOT/tools/lessons_check.py" \
+            "$HOME/work/ai-rnd/tools/lessons_check.py"; do
+	if [ -f "$tool" ] && command -v python3 >/dev/null 2>&1; then
+		line=$(python3 "$tool" --brief --root "$ROOT" 2>/dev/null || true)
+		if [ -n "$line" ]; then lessons_line=$line; break; fi
+	fi
+done
+if [ -n "$lessons_line" ]; then
+	echo "Lessons: ${lessons_line#Уроки: }"
+fi
 echo "Order: class I (no decisions) -> II (§5.14b): TODO, bugs, debt, audit, plans, leftovers."
 # EOF: "brief.sh"
