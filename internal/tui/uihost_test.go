@@ -18,7 +18,10 @@ func TestIdleWidgetInvalidation(t *testing.T) {
 	for _, slot := range []string{"above", "below"} {
 		for _, text := range []string{"level 1", "level 2", ""} {
 			h.SetWidget(slot, text)
-			if !h.widgetPending() || !h.widgetPending() {
+			if !h.widgetPending() {
+				t.Fatalf("%s %q: widget change not scheduled", slot, text)
+			}
+			if !h.widgetPending() {
 				t.Fatalf("%s %q: widget change lost before render", slot, text)
 			}
 			h.snapshot()

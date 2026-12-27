@@ -68,13 +68,14 @@ function invoke(name, args)
     return "probe: command done"
   end
   if name == "command:uiprobe-idle" then
-    assert(we.session.timer.after(500, function()
+    local id, err = we.session.timer.after(500, function()
       we.ui.setWidget("above", "idle widget ready")
-      assert(we.session.timer.after(1200, function()
+      local clear, failure = we.session.timer.after(1200, function()
         we.ui.clearWidget("above")
-      end))
-    end))
-    return "idle timer armed"
+      end)
+      if not clear then we.ui.setWidget("below", failure.code) end
+    end)
+    return id and "idle timer armed" or err.code
   end
   if name == "command:uiprobe-overlay" then
     we.ui.custom({id = "probe", anchor = "center", width = 40, height = 3, text = "probe overlay line"})
@@ -5764,9 +5765,11 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 f"    api-key-env: MOCK_KEY\n"
                 f"    models:\n      m1: {{}}\n"
             )
+        probe_env = dict(os.environ, HOME=home, WE_AGENT_DIR=agent80, PWD=ws)
+        subprocess.run([bin_path, "trust", "allow", ws], cwd=ws, env=probe_env, check=True, stdout=subprocess.PIPE)
         subprocess.run(
             [bin_path, "permissions", "allow", "session-timers", "--scope", "project", "--resource", ext80],
-            cwd=ws, env=dict(os.environ, HOME=home, WE_AGENT_DIR=agent80), check=True, stdout=subprocess.PIPE,
+            cwd=ws, env=probe_env, check=True, stdout=subprocess.PIPE,
         )
         if tmux.has_session(session):
             tmux.kill_session(session)
