@@ -378,12 +378,13 @@ def main(argv=None):
     if args.brief:
         print(brief_line(args.root, today))
         return 0
-    findings, active, present = check(args.root, today, update=args.update)
+    findings, entries, present = check(args.root, today, update=args.update)
     if not present:
         print("lessons-check: SKIP (no doc/ai/lessons)")
         return 0
     for f in findings:
         print(f)
+    _summary, active = summary(entries)
     print(f"lessons-check: active={len(active)}, findings={len(findings)}")
     return 1 if findings else 0
 
