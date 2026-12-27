@@ -2,6 +2,9 @@
 # File: "wine-tui-smoke.py"
 """Exercise the offline Windows TUI in a private tmux server and Wine prefix."""
 
+import base64
+from http.server import BaseHTTPRequestHandler, HTTPServer
+import json
 import os
 from pathlib import Path, PureWindowsPath
 import shutil
@@ -24,19 +27,55 @@ def png():
             + chunk(b'IDAT', zlib.compress(bytes([0, 255, 0, 0]))) + chunk(b'IEND', b''))
 
 
+class ImageProvider(BaseHTTPRequestHandler):
+    timeout = 5
+
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        size = int(self.headers.get('Content-Length', '0'))
+        if not 0 < size <= 1024 * 1024:
+            self.send_error(400, 'Invalid fixture request size')
+            return
+        request = json.loads(self.rfile.read(size))
+        last = request['messages'][-1]
+        parts = last['content']
+        expected = 'data:image/png;base64,' + base64.b64encode(png()).decode('ascii')
+        if (self.path != "/v1/chat/completions" or request['model'] != 'beta'
+                or last['role'] != 'user' or not isinstance(parts, list)
+                or [item['image_url']['url'] for item in parts if item['type'] == 'image_url'] != [expected]
+                or self.server.filename in json.dumps(last, ensure_ascii=False)
+                or not any(item['type'] == 'text' and 'check-png' in item['text'] for item in parts)):
+            self.send_error(400, 'Expected one matching image and text')
+            return
+        stream = request.get('stream', False)
+        message = {'role': 'assistant', 'content': 'PNG confirmed'}
+        choice = {'index': 0, 'delta' if stream else 'message': message, 'finish_reason': 'stop'}
+        body = json.dumps({'id': 'local', 'model': 'beta', 'choices': [choice]})
+        if stream:
+            body = f'data: {body}\n\ndata: [DONE]\n\n'
+        self.send_response(200)
+        self.send_header('Content-Type', 'text/event-stream' if stream else 'application/json')
+        self.end_headers()
+        self.wfile.write(body.encode())
+
+
 def smoke(tmp, clipboard):
     env = dict(PATH=os.environ["PATH"], HOME=str(tmp), LANG="C.UTF-8",
                TERM="xterm-256color", WINEPREFIX=str(tmp / "prefix"),
                WINEDEBUG="-all", WINEDLLOVERRIDES="mscoree,mshtml=")
+    port = 1
     if clipboard:
+        port = clipboard.server_port
         env.update(DISPLAY=os.environ['DISPLAY'], XAUTHORITY=os.environ['XAUTHORITY'])
     agent = tmp / "agent"
     agent.mkdir()
     env["WE_AGENT_DIR"] = "Z:" + str(agent)
     (agent / "models.yaml").write_text(
         "default-model: last\nlast-model: mock/alpha\nproviders:\n  mock:\n"
-        "    api: openai-completions\n    base-url: http://localhost:1/v1\n"
-        "    models: {alpha: {}, beta: {}}\n", encoding="utf-8")
+        f"    api: openai-completions\n    base-url: http://localhost:{port}/v1\n"
+        "    models: {alpha: {}, beta: {input: [text, image]}}\n", encoding="utf-8")
     conf = tmp / "tmux.conf"
     conf.write_text("set -g status off\nsetw -g remain-on-exit on\n")
 
@@ -112,6 +151,15 @@ def smoke(tmp, clipboard):
                     file = (tmp / 'prefix' / 'drive_c').joinpath(*path.parts[1:]).resolve()
                     if not file.is_relative_to(tmp) or file.read_bytes() != data:
                         raise SystemExit('Pasted PNG differs from the clipboard fixture')
+                    clipboard.filename = path.name
+                    tmux('send-keys', ' check-png', 'Enter')
+                    wait('image-redaction', marker='m=mask')
+                    tmux('send-keys', 'm')
+                    wait('image-scope', marker='1=once')
+                    tmux('send-keys', '1')
+                    clipboard.timeout = 12
+                    clipboard.handle_request()
+                    wait('image-reply', marker='PNG confirmed')
                 tmux('send-keys', 'C-u')
                 wait('deleted', text=empty)
         tmux("send-keys", "-l", "Привет")
@@ -141,7 +189,11 @@ def run(clipboard=False):
         raise SystemExit("Missing bin/we.exe; run make build-windows first")
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="we-wine-", dir="/tmp") as directory:
-        smoke(Path(directory), clipboard)
+        if clipboard:
+            with HTTPServer(('localhost', 0), ImageProvider) as server:
+                smoke(Path(directory), server)
+        else:
+            smoke(Path(directory), None)
     print(f"wine-tui: ok ({OUT})")
 
 if __name__ == "__main__":

@@ -10,6 +10,10 @@
 
 Введены реестр `doc/ai/backlog/` (`BL-NNNN`, статусы-степени внедрения, живой документ; `make backlog-check`; BL-0001..BL-0003 — В ПЛАНАХ) и строгие ссылки на документы `doc/ai` с префиксом класса и номером (`doc/ai/DOC-IDS.tsv`, `make doc-ids-check`: находок 0). Ссылки в `doc/ai`, `doc/SPEC`, `AGENT-LOG.md`, `FEATURES.md`, `IDEA.md` мигрированы; PDF IDEA/FEATURES и handbook пересобраны. `make brief` показывает бэклог. Проверено: `make backlog-check doc-ids-check ai-docs-check scaffold-check handbook-check index-check docs-i18n-check glossary-check norm-map-check regressions-check agent-review-check parity code-docrefs blanklines-check scripts-check` — PASS.
 
+## 2026-12-27 (AI-ассистент) — S4/S5: PNG от вставки до ответа модели
+
+После объединения с `develop` (`597a06de`) `python3 scripts/wine-tui-smoke.py --clipboard` проверил Ctrl+V → разовое маскирование → локальную фикстуру `mock/beta` → ответ `PNG confirmed` в TUI. В L7 добавлены снимки обоих запросов подтверждения и ответа. Исходное имя файла в последнем сообщении не передано; данные PNG совпали. Нативная приёмка остаётся отложенной.
+
 ## 2026-12-27 (AI-ассистент) — S4: буфер обмена под Wine
 
 На базе `9a148da9` проверены пять сценариев WinAPI, вставка текста и PNG через Ctrl+V в `we.exe` в изолированном Xvfb. `python3 scripts/wine-tui-smoke.py --clipboard` сверяет байты вложения и не использует рабочий стол пользователя. Добавлен обязательный L7 в [QA-0105](doc/ai/qa/0105.windows-linux-acceptance.md). Нативный стенд отложен.
