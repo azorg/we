@@ -1978,7 +1978,9 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 	// Left click on the Alt+W hint closes a finished observed subagent tab
 	// (REQ-TUI-036).
 	if button&3 == 0 && s.observing != "" && s.subCloseHintWidth > 0 && y == s.subCloseHintRow && x >= s.subCloseHintCol && x < s.subCloseHintCol+s.subCloseHintWidth {
-		s.closeActiveSubagentTab()
+		if s.closeActiveSubagentTab() && s.picker == "subagents" {
+			s.closePicker()
+		}
 		return
 	}
 	// Left click on the jump-to-latest indicator returns to the live tail
@@ -2519,11 +2521,27 @@ func (s *session) handlePickerRawKeySeq(key string) bool {
 	if s.picker == "tree" && s.handleTreePickerKey(key) {
 		return true
 	}
-	if s.picker == "subagents" && s.keyAction(key) == "app.subagent.copyPrompt" {
-		msg := s.handleCopySubagentPrompt()
-		s.pickerNotice = msg
-		s.sayService(msg)
-		return true
+	if s.picker == "subagents" {
+		switch s.keyAction(key) {
+		case "app.subagent.copyPrompt":
+			msg := s.handleCopySubagentPrompt()
+			s.pickerNotice = msg
+			s.sayService(msg)
+			return true
+		case "app.subagent.close":
+			if s.observing != "" && s.closeActiveSubagentTab() {
+				s.closePicker()
+			}
+			return true
+		case "app.subagent.prompt":
+			if s.observing != "" {
+				s.selectSubagentTab(s.observing)
+				if !s.subPrompt.expanded {
+					s.togglePromptPanel()
+				}
+			}
+			return true
+		}
 	}
 	switch key {
 	case "up":

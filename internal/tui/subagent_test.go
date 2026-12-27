@@ -1089,6 +1089,44 @@ func TestSubagentCloseFinishedTabs(t *testing.T) {
 	}
 }
 
+func TestSubagentPickerObservationDock(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Prompt: "unique task"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer"})
+	finishSubagentForTest(s, "s1", "helper", "done")
+	key := func(k string) { s.handleKeyName(context.Background(), k, 0, nil) }
+	s.selectSubagentTab("s2")
+	s.openSubagentPicker()
+	key("alt+w")
+	if s.observing != "s2" || s.picker != "subagents" || s.subagentByID("s1").closed {
+		t.Fatal("close on a running tab must leave the picker and tabs unchanged")
+	}
+	s.selectSubagentTab("s1")
+	s.subPrompt.expanded = true
+	s.openSubagentPicker()
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	frame := strings.Join(s.lastFrame, "\n")
+	if !strings.Contains(frame, "subagents>") || strings.Contains(frame, "unique task") || s.subPrompt.ruleRow != 0 {
+		t.Errorf("picker must replace the prompt and its rule:\n%s", frame)
+	}
+	key("alt+down")
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	if s.picker != "" || s.observing != "s1" || !strings.Contains(strings.Join(s.lastFrame, "\n"), "unique task") {
+		t.Error("Alt+Down did not replace the picker with the observed task")
+	}
+	s.openSubagentPicker()
+	key("down")
+	key("alt+w")
+	if s.picker != "" || s.observing != "" || !s.subagentByID("s1").closed || s.subagentByID("s2").closed {
+		t.Error("Alt+W did not close only the finished observed tab and return to main")
+	}
+}
+
 func TestSubagentObservationTabKeyHintAndMouseClose(t *testing.T) {
 	s := newSubagentTestSession(t)
 	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper"})

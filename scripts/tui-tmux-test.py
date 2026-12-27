@@ -4183,6 +4183,13 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 5,
                 "observed finished subagent s1",
             )
+            tmux.send(session, key="M-a")
+            lines = tmux.wait_until(
+                session, lambda ls: any("subagents>" in l for l in ls),
+                5, "picker on finished s1",
+            )
+            check(not any("expand Alt+Down" in l or "hide Alt+Down" in l for l in lines),
+                  "UI-058 picker retained the prompt rule")
             tmux.send(session, key="M-w")
             lines = tmux.wait_until(
                 session,
