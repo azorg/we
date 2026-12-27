@@ -46,7 +46,8 @@ func TestWindowsWineSmoke(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("windows cross build failed: %v\n%s", err, out)
 	}
-	env := append(os.Environ(), "WINEDEBUG=-all", "WINEPREFIX="+filepath.Join(tmp, "wineprefix"))
+	// Wine needs a UTF-8 host locale to map Unicode paths to the Unix filesystem.
+	env := append(os.Environ(), "LC_ALL=C.UTF-8", "WINEDEBUG=-all", "WINEPREFIX="+filepath.Join(tmp, "wineprefix"))
 	runWine := func(exe string, args ...string) string {
 		ctxCmd := exec.Command(wine, append([]string{exe}, args...)...)
 		ctxCmd.Env = env
@@ -86,17 +87,26 @@ func TestWindowsWineSmoke(t *testing.T) {
 		t.Errorf("windows -h output missing Usage/version: %q", help)
 	}
 
-	// Exercise the log package outside the CLI's startup path.
-	logTest := filepath.Join(tmp, "log.test.exe")
-	compile := exec.CommandContext(t.Context(), "go", "test", "-c", "-o", logTest, "./internal/log")
-	compile.Dir, compile.Env = root, build.Env
-	if out, err := compile.CombinedOutput(); err != nil {
-		t.Fatalf("Windows log test build: %v\n%s", err, out)
-	}
-	const testName = "TestRotatingWriterRotationAndPrune"
-	out := runWine(logTest, "-test.run=^"+testName+"$", "-test.v")
-	if !strings.Contains(out, "--- PASS"+": "+testName) {
-		t.Fatalf("Windows log rotation did not run: %s", out)
+	// Exercise the packages outside the CLI's startup path.
+	for _, suite := range []struct {
+		pkg   string
+		tests []string
+	}{
+		{"./internal/log", []string{"TestRotatingWriterRotationAndPrune"}},
+		{"./windows/cmd/we", []string{"TestWindowsSettingsLockedReplacement", "TestWindowsLogConcurrentProcesses"}},
+	} {
+		testExe := filepath.Join(tmp, filepath.Base(suite.pkg)+".test.exe")
+		compile := exec.CommandContext(t.Context(), "go", "test", "-c", "-o", testExe, suite.pkg)
+		compile.Dir, compile.Env = root, build.Env
+		if out, err := compile.CombinedOutput(); err != nil {
+			t.Fatalf("Windows test build %s: %v\n%s", suite.pkg, err, out)
+		}
+		out := runWine(testExe, "-test.run=^("+strings.Join(suite.tests, "|")+")$", "-test.v")
+		for _, name := range suite.tests {
+			if !strings.Contains(out, "--- PASS"+": "+name+" ") {
+				t.Fatalf("Windows test %s did not pass: %s", name, out)
+			}
+		}
 	}
 }
 

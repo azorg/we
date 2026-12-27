@@ -1,1 +1,1 @@
-DONE wins1 2026-12-27T00:01:42Z S1 Windows test cross-build, manifests and gates passed; S0a pending architecture decision
+DONE wins2 2026-12-27T01:07:13Z S2 file tests and Wine UTF-8 environment; make check and windows-check passed
