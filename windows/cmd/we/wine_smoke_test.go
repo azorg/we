@@ -93,7 +93,14 @@ func TestWindowsWineSmoke(t *testing.T) {
 		tests []string
 	}{
 		{"./internal/log", []string{"TestRotatingWriterRotationAndPrune"}},
-		{"./windows/cmd/we", []string{"TestWindowsSettingsLockedReplacement", "TestWindowsLogConcurrentProcesses"}},
+		{"./windows/cmd/we", []string{
+			"TestWindowsSettingsLockedReplacement",
+			"TestWindowsLogConcurrentProcesses",
+			"TestWindowsSessionReopen",
+			"TestWindowsIndexRoundTrip",
+			"TestWindowsAgentPaths",
+			"TestWindowsModelsFileCase",
+		}},
 	} {
 		testExe := filepath.Join(tmp, filepath.Base(suite.pkg)+".test.exe")
 		compile := exec.CommandContext(t.Context(), "go", "test", "-c", "-o", testExe, suite.pkg)

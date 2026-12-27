@@ -1,1 +1,1 @@
-DONE wins2 2026-12-27T01:07:13Z S2 file tests and Wine UTF-8 environment; make check and windows-check passed
+DONE winstate 2026-12-27T01:28:16Z S2 state, paths and index; BUG 0148 fixed; make check and windows-check passed
