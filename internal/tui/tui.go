@@ -1368,6 +1368,10 @@ func (s *session) startExec(ctx context.Context, line string) {
 		s.say("error: " + err.Error())
 		return
 	}
+	s.startPreparedExec(ctx, line, expanded, attachments)
+}
+
+func (s *session) startPreparedExec(ctx context.Context, line, expanded string, attachments []llm.ContentBlock) {
 	s.appendUserImages(attachments)
 	s.resetSubagents()
 	s.busy = true

@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	lua "github.com/yuin/gopher-lua"
 )
@@ -204,6 +206,7 @@ type LuaRuntime struct {
 	toolHandlers        map[string]lua.LValue
 	commandHandlers     map[string]lua.LValue
 	shortcutHandlers    map[string]lua.LValue
+	editorCall          *editorCall
 	flagHandlers        map[string]lua.LValue
 	rendererHandlers    map[string]lua.LValue
 	eventHandlers       map[string][]lua.LValue
@@ -1523,6 +1526,13 @@ func (r *LuaRuntime) installAPI() {
 	})
 	r.installExecTime(weTable)
 	uiTable := weTable.RawGetString("ui").(*lua.LTable)
+	for _, method := range []string{"getEditorText", "setEditorText", "insertEditorText", "submitText"} {
+		table := uiTable
+		if method == "submitText" {
+			table = sessionTable
+		}
+		table.RawSetString(method, L.NewFunction(func(L *lua.LState) int { return r.editorMethod(L, method) }))
+	}
 	uiCall := func(L *lua.LState, fn func(UI)) int {
 		if r.opts.UI == nil {
 			L.RaiseError("ui unavailable")
@@ -2320,6 +2330,68 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error) {
 	return mergeManifestProvides(reg, r.man), nil
 }
 
+// ShortcutEditor grants access only for the duration of one interactive call.
+// Prepare validates the operation and returns a synchronous commit function.
+type ShortcutEditor struct {
+	Grant   func(permission string) string
+	Read    func() string
+	Prepare func(method, text string) func()
+}
+
+type editorCall struct {
+	ShortcutEditor
+	permission, grant string
+	commit            func()
+}
+
+type shortcutEditorKey struct{}
+
+// WithShortcutEditor supplies the input owner's callbacks to a shortcut only.
+func WithShortcutEditor(ctx context.Context, editor ShortcutEditor) context.Context {
+	return context.WithValue(ctx, shortcutEditorKey{}, editor)
+}
+
+func (r *LuaRuntime) editorMethod(L *lua.LState, method string) int {
+	call := r.editorCall
+	permission := "editor-write"
+	switch method {
+	case "getEditorText":
+		permission = "editor-read"
+	case "submitText":
+		permission = "editor-submit"
+	}
+	if call == nil || call.Grant == nil || r.man.Permissions[permission] != true || L.Context().Err() != nil {
+		L.RaiseError("editor unavailable")
+		return 0
+	}
+	grant := call.Grant(permission)
+	if grant == "" || L.Context().Err() != nil {
+		L.RaiseError("editor permission denied")
+		return 0
+	}
+	if method == "getEditorText" && call.Read != nil {
+		text := call.Read()
+		if len(text) > 64<<10 || !utf8.ValidString(text) || strings.IndexFunc(text, func(r rune) bool { return r != '\n' && unicode.IsControl(r) }) >= 0 {
+			L.RaiseError("invalid draft")
+			return 0
+		}
+		L.Push(lua.LString(text))
+		return 1
+	}
+	if method == "getEditorText" || call.Prepare == nil || call.commit != nil || L.Get(1).Type() != lua.LTString {
+		L.RaiseError("editor operation unavailable")
+		return 0
+	}
+	commit := call.Prepare(method, L.CheckString(1))
+	if commit == nil {
+		L.RaiseError("editor operation rejected")
+		return 0
+	}
+	call.permission, call.grant, call.commit = permission, grant, commit
+	L.Push(lua.LTrue)
+	return 1
+}
+
 // ShortcutHandlers snapshots registered functions for interactive hosts only.
 // The host supplies a canonical key, never editor contents or raw input.
 func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string) error {
@@ -2348,7 +2420,17 @@ func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string)
 			defer func() { r.opts.Capabilities.EmitEvent = emit }()
 			arg := r.L.NewTable()
 			arg.RawSetString("key", lua.LString(key))
+			editor, _ := ctx.Value(shortcutEditorKey{}).(ShortcutEditor)
+			call := &editorCall{ShortcutEditor: editor}
+			r.editorCall = call
+			defer func() { r.editorCall = nil }()
 			_, err := r.callFunction(ctx, fn, []lua.LValue{arg}, 0)
+			if err == nil && call.commit != nil {
+				if call.Grant(call.permission) != call.grant || ctx.Err() != nil {
+					return errors.New("lua: editor permission expired")
+				}
+				call.commit()
+			}
 			return err
 		}
 	}

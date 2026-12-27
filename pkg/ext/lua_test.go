@@ -483,4 +483,52 @@ end})
 	}
 }
 
+func TestLuaEditorTransaction(t *testing.T) {
+	dir, m := makeLuaExt(t, `
+local saved=we.ui.getEditorText
+registerShortcut("write",{handler=function()
+ assert(saved()=="draft")
+ assert(we.ui.setEditorText("new"))
+ assert(saved()=="draft")
+ assert(not pcall(we.ui.insertEditorText,"again"))
+ assert(not pcall(we.session.submitText,"send"))
+end})
+registerShortcut("abort",{handler=function() we.ui.setEditorText("new"); error("abort") end})
+registerShortcut("send",{handler=function() we.session.submitText("send") end})
+function invoke() return saved() end
+`)
+	for _, name := range []string{"editor-read", "editor-write", "editor-submit"} {
+		m.Permissions[name] = true
+	}
+	r, err := StartLua(dir, m, LuaOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	writes := 0
+	handlers := r.ShortcutHandlers()
+	for _, tc := range []struct {
+		name, deny, draft string
+		revoke, ok        bool
+	}{
+		{"write", "", "draft", false, true}, {"abort", "", "draft", false, false}, {"write", "editor-read", "draft", false, false}, {"write", "editor-write", "draft", false, false}, {"write", "", "draft", true, false}, {"send", "editor-submit", "", false, false}, {"send", "editor-write", "", false, true}, {"write", "", "draft\r", false, false},
+	} {
+		staged := false
+		ctx := WithShortcutEditor(t.Context(), ShortcutEditor{Grant: func(p string) string {
+			if p == tc.deny || (tc.revoke && staged) {
+				return ""
+			}
+			return "grant"
+		}, Read: func() string { return tc.draft }, Prepare: func(string, string) func() { staged = true; return func() { writes++ } }})
+		before := writes
+		err := handlers[tc.name](ctx, tc.name)
+		if (err == nil) != tc.ok || (writes == before+1) != tc.ok {
+			t.Fatalf("%+v: writes=%d err=%v", tc, writes-before, err)
+		}
+		if _, err := r.Invoke(ctx, "outside", nil); err == nil {
+			t.Fatal("callback escaped shortcut")
+		}
+	}
+}
+
 // EOF: "lua_test.go"

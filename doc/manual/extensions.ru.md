@@ -868,6 +868,24 @@ registerShortcut("ctrl+q", {description = "Show a status", handler = function(ar
 end})
 ```
 
+**Редактор в обработчике сочетания.** Для каждой операции нужны отдельное логическое право в манифесте, доверенный проект с активной сессией и явное разрешение проекта для каталога установленного расширения. Права не подразумевают друг друга. Разрешайте чтение только тем расширениям, которым доверяете неотправленные черновики. Отправка передаёт текст настроенной модели, в том числе удалённой.
+
+- `editor-read`: `we.ui.getEditorText()` возвращает исходный черновик без раскрытия маркеров вставок.
+- `editor-write`: `we.ui.setEditorText(text)` заменяет черновик, `we.ui.insertEditorText(text)` вставляет в позицию курсора. Работает отмена. В результате запрещены команды с `/` или `!` в начале, маркеры вставок и ссылки на вложения.
+- `editor-submit`: `we.session.submitText(text)` отправляет непустой текст при пустом редакторе. Команды, shell, вставки и `@` не раскрываются.
+
+Строки UTF-8 до 64 КиБ, из управляющих символов допустим LF. Изменение возвращает `true` при постановке операции, а не при ответе модели. На успешный обработчик одно изменение либо отправка; ошибки вызывают исключение Lua. При сбое обработчика или отзыве разрешения отложенная операция отменяется. Таймерам, инструментам и хукам эти функции недоступны. Пример для установленного расширения `notes` с `permissions: {editor-write: true}`:
+
+```sh
+we permissions allow editor-write --scope project --resource "$HOME/.we/ext/notes"
+```
+
+```lua
+registerShortcut("ctrl+q", {description = "Insert a note", handler = function()
+  we.ui.insertEditorText("Note: ")
+end})
+```
+
 Глобальные функции регистрации: `registerTool`, `registerCommand`,
 `registerShortcut`, `registerFlag`, `registerProvider`,
 `registerMessageRenderer`, `registerEntryRenderer`, `registerToolRenderer`,

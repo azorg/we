@@ -16,6 +16,7 @@ import (
 	"github.com/azorg/we/internal/cliui"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/textwidth"
 )
 
@@ -1130,6 +1131,56 @@ func (s *session) keyAction(key string) string {
 	return ""
 }
 
+func (s *session) shortcutEditor(ctx context.Context) ext.ShortcutEditor {
+	return ext.ShortcutEditor{
+		Read: func() string { return string(s.editBuffer) },
+		Prepare: func(method, text string) func() {
+			if len(text) > 64<<10 || !utf8.ValidString(text) || strings.IndexFunc(text, func(r rune) bool { return r != '\n' && unicode.IsControl(r) }) >= 0 {
+				return nil
+			}
+			if method == "submitText" {
+				if len(s.editBuffer) != 0 || strings.TrimSpace(text) == "" || !s.rawMode || s.opts.Executor == nil || s.execDone == nil {
+					return nil
+				}
+				return func() { s.recordPrompt(text); s.beginUserGroup(text); s.startPreparedExec(ctx, text, text, nil) }
+			}
+			if len(s.editBuffer) > 64<<10 || s.cursor < 0 || s.cursor > len(s.editBuffer) {
+				return nil
+			}
+			draft := text
+			switch method {
+			case "insertEditorText":
+				draft = string(s.editBuffer[:s.cursor]) + text + string(s.editBuffer[s.cursor:])
+			case "setEditorText":
+			default:
+				return nil
+			}
+			trimmed := strings.TrimSpace(draft)
+			if len(draft) > 64<<10 || strings.HasPrefix(trimmed, "!") || strings.HasPrefix(trimmed, "/") || strings.Contains(draft, "[paste #") {
+				return nil
+			}
+			prev := ' '
+			for _, r := range draft {
+				if r == '@' && isAtBoundary(prev) {
+					return nil
+				}
+				prev = r
+			}
+			if method == "insertEditorText" {
+				return func() { s.insertText(text) }
+			}
+			return func() {
+				s.pushUndo()
+				s.stopCompletionCycle()
+				s.resetYankCycle()
+				s.resetPreferredCol()
+				s.editBuffer = []rune(text)
+				s.cursor = len(s.editBuffer)
+			}
+		},
+	}
+}
+
 func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
 	key = normalizeKeyName(key)
 	if s.compacting != nil {
@@ -1296,7 +1347,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		len(comps) == 0 && !s.inputHistoryDisabled() && !s.ui.OverlayBlocking() {
 		mod, letter, _ := strings.Cut(key, "+")
 		if (mod == "ctrl" || mod == "alt") && len(letter) == 1 && letter[0] >= 'a' && letter[0] <= 'z' {
-			if err := run(ctx); err != nil {
+			if err := run(ctx, s.shortcutEditor(ctx)); err != nil {
 				s.sayService(s.tr("shortcut.failed"))
 			}
 			return
