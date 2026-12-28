@@ -1,0 +1,225 @@
+// File: "0062.index-linux-safe-opening.go.txt"
+
+//go:build linux && amd64
+
+package observation
+
+import (
+	"bytes"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"syscall"
+	"testing"
+
+	"zombiezen.com/go/sqlite"
+	"zombiezen.com/go/sqlite/sqlitex"
+)
+
+func require(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func runSQL(t *testing.T, c *sqlite.Conn, sql string) {
+	t.Helper()
+	require(t, sqlitex.Execute(c, sql, nil))
+}
+
+func scalar(c *sqlite.Conn, sql string) (string, error) {
+	var value string
+	err := sqlitex.Execute(c, sql, &sqlitex.ExecOptions{ResultFunc: func(s *sqlite.Stmt) error {
+		value = s.ColumnText(0)
+		return nil
+	}})
+	return value, err
+}
+
+func want(t *testing.T, c *sqlite.Conn, sql, expected string) {
+	t.Helper()
+	got, err := scalar(c, sql)
+	require(t, err)
+	if got != expected {
+		t.Fatalf("%s: got %q, want %q", sql, got, expected)
+	}
+}
+
+func metadata(t *testing.T, path string, mode os.FileMode) {
+	t.Helper()
+	info, err := os.Lstat(path)
+	require(t, err)
+	st := info.Sys().(*syscall.Stat_t)
+	if info.Mode() != mode || st.Uid != uint32(os.Geteuid()) || (mode.IsRegular() && st.Nlink != 1) {
+		t.Fatalf("%s: mode=%v uid=%d links=%d, want %v, current owner and a single link for files", filepath.Base(path), info.Mode(), st.Uid, st.Nlink, mode)
+	}
+}
+
+func absent(t *testing.T, path string) {
+	t.Helper()
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("%s: expected absence, got %v", filepath.Base(path), err)
+	}
+}
+
+func contents(t *testing.T, path string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	require(t, err)
+	return b
+}
+
+// TestFixtureProcess only runs as a child of the observation, in its private
+// working directory. It never accepts a database path. Umask is process-wide.
+func TestFixtureProcess(t *testing.T) {
+	const db = "cache.sqlite"
+	switch os.Getenv("WE_IDX_OBSERVATION") {
+	case "mode-control":
+		metadata(t, ".", os.ModeDir|0700)
+		syscall.Umask(0022)
+		c, err := sqlite.OpenConn(db, sqlite.OpenReadWrite, sqlite.OpenCreate)
+		require(t, err)
+		want(t, c, "PRAGMA journal_mode=DELETE", "delete")
+		runSQL(t, c, "CREATE TABLE sample(value)")
+		metadata(t, db, 0644)
+		runSQL(t, c, "BEGIN IMMEDIATE")
+		runSQL(t, c, "INSERT INTO sample VALUES (1)")
+		metadata(t, db+"-journal", 0644)
+		runSQL(t, c, "ROLLBACK")
+		require(t, c.Close())
+	case "create", "precreate", "interrupt":
+		metadata(t, ".", os.ModeDir|0700)
+		phase := os.Getenv("WE_IDX_OBSERVATION")
+		if phase == "precreate" {
+			syscall.Umask(0022)
+			f, err := os.OpenFile(db, os.O_CREATE|os.O_EXCL|os.O_WRONLY|syscall.O_NOFOLLOW, 0600)
+			require(t, err)
+			require(t, f.Close())
+		} else {
+			syscall.Umask(0077)
+		}
+		flags := sqlite.OpenReadWrite
+		if phase == "create" {
+			flags |= sqlite.OpenCreate
+		}
+		c, err := sqlite.OpenConn(db, flags)
+		require(t, err)
+		metadata(t, db, 0600)
+		want(t, c, "PRAGMA journal_mode=DELETE", "delete")
+		runSQL(t, c, "PRAGMA synchronous=FULL")
+		if phase != "interrupt" {
+			runSQL(t, c, "CREATE TABLE sample(id INTEGER PRIMARY KEY, value BLOB)")
+			runSQL(t, c, "WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<64) INSERT INTO sample SELECT i, zeroblob(2048) FROM seq")
+			runSQL(t, c, "BEGIN IMMEDIATE")
+			runSQL(t, c, "UPDATE sample SET value=CAST(printf('%02048d', 1) AS BLOB)")
+			metadata(t, db+"-journal", 0600)
+			runSQL(t, c, "ROLLBACK")
+			absent(t, db+"-journal")
+			require(t, c.Close())
+			return
+		}
+		runSQL(t, c, "PRAGMA cache_size=4")
+		runSQL(t, c, "PRAGMA cache_spill=ON")
+		runSQL(t, c, "BEGIN IMMEDIATE")
+		runSQL(t, c, "UPDATE sample SET value=CAST(printf('%02048d', 1) AS BLOB)")
+		metadata(t, db+"-journal", 0600)
+		// Leave ordinary uncommitted work; do not modify the journal ourselves.
+		os.Exit(42)
+	default:
+		t.Skip("fixture subprocess only")
+	}
+}
+
+func fixture(t *testing.T, dir, phase string, status int) {
+	t.Helper()
+	self, err := os.Executable()
+	require(t, err)
+	cmd := exec.Command(self, "-test.run=^TestFixtureProcess$")
+	cmd.Dir = dir
+	cmd.Env = append(cmd.Environ(), "WE_IDX_OBSERVATION="+phase)
+	out, err := cmd.CombinedOutput()
+	if cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != status {
+		t.Fatalf("%s: want exit %d: %v\n%s", phase, status, err, out)
+	}
+}
+
+func privateFixture(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "we-idx-fixture-")
+	require(t, err)
+	t.Cleanup(func() { require(t, os.RemoveAll(dir)) })
+	metadata(t, dir, os.ModeDir|0700)
+	return dir
+}
+
+func TestLinuxSQLiteObservation(t *testing.T) {
+	t.Run("mode-control", func(t *testing.T) {
+		dir := privateFixture(t)
+		fixture(t, dir, "mode-control", 0)
+		metadata(t, filepath.Join(dir, "cache.sqlite"), 0644)
+		absent(t, filepath.Join(dir, "cache.sqlite-journal"))
+		t.Log("directory=0700 umask=022 database=0644 active journal=0644; rollback removed journal")
+	})
+	t.Run("private-precreation", func(t *testing.T) {
+		dir := privateFixture(t)
+		fixture(t, dir, "precreate", 0)
+		metadata(t, filepath.Join(dir, "cache.sqlite"), 0600)
+		absent(t, filepath.Join(dir, "cache.sqlite-journal"))
+		t.Log("directory=0700 umask=022 exclusive precreation=0600; SQLite opened without CREATE; database=0600 active journal=0600")
+	})
+	t.Run("reopen-recovery", func(t *testing.T) {
+		dir := privateFixture(t)
+		db := filepath.Join(dir, "cache.sqlite")
+		journal := db + "-journal"
+		fixture(t, dir, "create", 0)
+		metadata(t, db, 0600)
+		absent(t, journal)
+		t.Log("directory=0700 umask=077 database=0600 active journal=0600; rollback removed journal")
+		committed := contents(t, db)
+		c, err := sqlite.OpenConn(db, sqlite.OpenReadOnly)
+		require(t, err)
+		version, err := scalar(c, "SELECT sqlite_version()")
+		require(t, err)
+		const snapshot = "SELECT count(*) || ':' || sum(value=zeroblob(2048)) FROM sample"
+		want(t, c, snapshot, "64:64")
+		require(t, c.Close())
+		if !bytes.Equal(contents(t, db), committed) {
+			t.Fatal("clean read-only reopen changed database bytes")
+		}
+		absent(t, journal)
+		t.Logf("SQLite %s: clean read-only reopen returned 64 committed rows; database bytes unchanged", version)
+
+		fixture(t, dir, "interrupt", 42)
+		metadata(t, journal, 0600)
+		interrupted, savedJournal := contents(t, db), contents(t, journal)
+		if len(savedJournal) == 0 || bytes.Equal(interrupted, committed) {
+			t.Fatal("no journal or no spill to the database before interruption")
+		}
+		c, err = sqlite.OpenConn(db, sqlite.OpenReadOnly)
+		require(t, err)
+		_, err = scalar(c, snapshot)
+		if code := sqlite.ErrCode(err); code != sqlite.ResultReadOnlyRollback {
+			t.Fatalf("read-only read of interrupted fixture: got %v (%v), want SQLITE_READONLY_ROLLBACK", err, code)
+		}
+		require(t, c.Close())
+		if !bytes.Equal(contents(t, db), interrupted) || !bytes.Equal(contents(t, journal), savedJournal) {
+			t.Fatal("read-only refusal modified database or journal bytes")
+		}
+		t.Log("interrupted writer exit=42; page spill observed; read-only query refused (SQLITE_READONLY_ROLLBACK); database and journal bytes unchanged")
+
+		c, err = sqlite.OpenConn(db, sqlite.OpenReadWrite)
+		require(t, err)
+		want(t, c, snapshot, "64:64")
+		want(t, c, "PRAGMA integrity_check", "ok")
+		require(t, c.Close())
+		metadata(t, db, 0600)
+		absent(t, journal)
+		absent(t, db+"-wal")
+		absent(t, db+"-shm")
+		t.Log("read-write reopen recovered 64 committed rows; integrity_check=ok; journal/WAL/SHM absent")
+	})
+}
+
+// EOF: "0062.index-linux-safe-opening.go.txt"

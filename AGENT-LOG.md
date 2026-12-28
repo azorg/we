@@ -2,6 +2,14 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-29 (AI-ассистент) — PLAN-0123: перенос локальных наработок в develop
+
+Локальные ветки/worktree перенесены в `develop`: анализаторы и регрессы C/C++, JS/TS, C#, Lua и Rust (faeb9bfd/b23d9933 и `feat/0123-polyglot-analyzer-integration`), ядро транзакций снимка `internal/idx/snapshot_tx.go`, in-memory проба `snapshot_storage_test.go`, NTFS-проба `snapshot_windows_probe_test.go`, проба задержки BUG-0158 (`internal/idx/bug0158_test.go`), `RS-0054 §6`, `RS-0062`, `doc/ai/research/idxsqlite/`, `doc/ai/research/testdata/plan-0123-sqlite/` и [QA-0106](doc/ai/qa/0106.plan-0123-native-windows.md) (подготовлено, не исполнено). Рабочий индекс не переключён.
+
+## 2026-12-29 (AI-ассистент) — PLAN-0124: повторная проверка после закрытия
+
+В [PLAN-0124](doc/ai/plans/0124.plan-xlog.md) внесена повторная проверка формальной приёмки на снимке `38a722be`: целевой `-race`, `make e2e-matrix-check`, `make windows-check`, `make tui-tmux-check` (95) прошли, `tui-width-check` — SKIP без DISPLAY, `make check` не завершился за 180 с; полный `-race` не подтверждён. Закрытие плана не заменяет формальную приёмку и независимое ревью.
+
 ## 2026-12-28 (AI-ассистент) — PLAN-0123: перенос Python и Rust
 
 Из временных веток перенесены изолированные анализаторы Python и Rust и их проверки через валидатор хоста. Сохранён более полный разбор Bash из интеграционной ветки вместе с тестами очереди heredoc и отмены. Рабочий индекс не переключён; критерии свежести добавлены в BUG-0159, независимое ревью остаётся открытым.
