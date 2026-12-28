@@ -1348,7 +1348,6 @@ type transcriptRenderData struct {
 // liveTranscriptCache holds the combined committed-plus-live transcript for
 // one width, reused across redraws until the live stream text changes.
 type liveTranscriptCache struct {
-
 	// segments is the live tail the combined rows were built from.
 	segments []streamSegment
 

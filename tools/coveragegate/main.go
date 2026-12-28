@@ -25,7 +25,6 @@ const defaultThreshold = 80.0
 
 // pkgStat is the accumulated statement coverage of one Go package.
 type pkgStat struct {
-
 	// Covered is the number of covered statements.
 	Covered int64
 
@@ -35,7 +34,6 @@ type pkgStat struct {
 
 // baselineEntry is one registered package below the coverage threshold.
 type baselineEntry struct {
-
 	// Min is the minimum allowed coverage percentage.
 	Min float64
 
@@ -45,7 +43,6 @@ type baselineEntry struct {
 
 // reportRow is one evaluated package row for the TSV report.
 type reportRow struct {
-
 	// Package is the Go import path.
 	Package string
 
@@ -64,7 +61,6 @@ type reportRow struct {
 
 // result is the outcome of evaluating a coverage profile.
 type result struct {
-
 	// Rows are the per-package results sorted by package path.
 	Rows []reportRow
 

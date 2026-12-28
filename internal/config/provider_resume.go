@@ -19,7 +19,6 @@ const providerResumeKey = "provider-auto-resume"
 
 // ProviderAutoResumeConfig controls long retries of the current model request.
 type ProviderAutoResumeConfig struct {
-
 	// Disable turns off the long retry phase only.
 	Disable bool `yaml:"disable" json:"disable"`
 

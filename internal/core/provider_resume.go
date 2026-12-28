@@ -19,7 +19,6 @@ const EventRetryReady EventType = "retry_ready"
 // ProviderResumePolicy configures long retries for prepared model requests.
 // A zero policy leaves them off for callers that do not opt in.
 type ProviderResumePolicy struct {
-
 	// Delay is the initial interval before a long retry.
 	Delay time.Duration
 

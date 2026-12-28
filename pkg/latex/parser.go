@@ -11,7 +11,6 @@ import (
 )
 
 var (
-
 	// conditionPrefixRe detects conditions that already start with a keyword
 	// such as "if" or "otherwise" in a cases environment.
 	conditionPrefixRe = regexp.MustCompile(`(?i)^(?:if|when|for|otherwise)\b`)

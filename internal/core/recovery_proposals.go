@@ -12,7 +12,6 @@ import (
 // RecoveryProposalInput is the closed, minimal input passed to every
 // recovery proposal callback.
 type RecoveryProposalInput struct {
-
 	// Reason is the closed transient-error classification (network,
 	// header_timeout or provider_unavailable).
 	Reason string
@@ -24,7 +23,6 @@ type RecoveryProposalInput struct {
 // RecoveryProposalDecision is one callback's strict decision. The zero value
 // abstains; a denial or delay never grants permission to retry.
 type RecoveryProposalDecision struct {
-
 	// Kind is "", "abstain", "deny" or "delay"; other values fail closed.
 	Kind string
 
@@ -36,7 +34,6 @@ type RecoveryProposalDecision struct {
 // authorized participants. Current reports whether every captured scope,
 // grant and runtime generation remains valid.
 type RecoveryProposalSnapshot struct {
-
 	// Current rechecks the captured scope and exact participant identities.
 	Current func(context.Context) bool
 
