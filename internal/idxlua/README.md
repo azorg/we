@@ -13,6 +13,7 @@ Package idxlua runs embedded source analyzers without extension capabilities.
 - [Constants](#constants)
 - [type Script](#Script)
   - [func NewBash](#NewBash)
+  - [func NewLua](#NewLua)
   - [func (*Script) Analyze](#Script.Analyze)
 
 <a name="constants"></a>
@@ -35,7 +36,7 @@ const (
 ```
 
 <a name="Script"></a>
-## type [Script](<analyze.go#L38-L40>)
+## type [Script](<analyze.go#L41-L43>)
 
 Script is a compiled, immutable analyzer. Each call uses its own Lua state.
 
@@ -46,7 +47,7 @@ type Script struct {
 ```
 
 <a name="NewBash"></a>
-### func [NewBash](<analyze.go#L43-L53>)
+### func [NewBash](<analyze.go#L46-L48>)
 
 NewBash compiles the embedded Bash analyzer without reading the workspace.
 
@@ -54,8 +55,17 @@ NewBash compiles the embedded Bash analyzer without reading the workspace.
 func NewBash() (*Script, error)
 ```
 
+<a name="NewLua"></a>
+### func [NewLua](<analyze.go#L51-L53>)
+
+NewLua compiles the embedded Lua source analyzer without reading the workspace.
+
+```go
+func NewLua() (*Script, error)
+```
+
 <a name="Script.Analyze"></a>
-### func (*Script) [Analyze](<analyze.go#L56-L88>)
+### func (*Script) [Analyze](<analyze.go#L68-L100>)
 
 Analyze runs the analyzer on source text and returns the internal reply envelope.
 

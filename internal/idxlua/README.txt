@@ -23,6 +23,10 @@ type Script struct {
 func NewBash() (*Script, error)
     NewBash compiles the embedded Bash analyzer without reading the workspace.
 
+func NewLua() (*Script, error)
+    NewLua compiles the embedded Lua source analyzer without reading the
+    workspace.
+
 func (s *Script) Analyze(ctx context.Context, source string) ([]byte, error)
     Analyze runs the analyzer on source text and returns the internal reply
     envelope.

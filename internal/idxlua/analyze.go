@@ -32,6 +32,9 @@ const (
 //go:embed bash.lua
 var bashSource string
 
+//go:embed lua.lua
+var luaSource string
+
 var errReply = errors.New("idxlua: invalid analyzer response")
 
 // Script is a compiled, immutable analyzer. Each call uses its own Lua state.
@@ -41,11 +44,20 @@ type Script struct {
 
 // NewBash compiles the embedded Bash analyzer without reading the workspace.
 func NewBash() (*Script, error) {
-	chunk, err := parse.Parse(strings.NewReader(bashSource), "idx-bash")
+	return compile(bashSource, "idx-bash")
+}
+
+// NewLua compiles the embedded Lua source analyzer without reading the workspace.
+func NewLua() (*Script, error) {
+	return compile(luaSource, "idx-lua")
+}
+
+func compile(source, name string) (*Script, error) {
+	chunk, err := parse.Parse(strings.NewReader(source), name)
 	if err != nil {
 		return nil, err
 	}
-	proto, err := lua.Compile(chunk, "idx-bash")
+	proto, err := lua.Compile(chunk, name)
 	if err != nil {
 		return nil, err
 	}
