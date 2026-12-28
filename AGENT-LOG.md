@@ -2,6 +2,15 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-28 (AI-ассистент) — B.7: шкала отсчётов и момент остановки
+
+- RS-0045: `python3 -B scripts/voice-clock-probe.py` на базе `f50ecf48`: 1920 случаев, 15 сочетаний задержки и размера блока, сравнение NUT и сырого PCM. На замечание ревью добавлен падавший до исправления тест отмены до публикации. Без микрофона и STT. Повторены `scripts/voice-meter-tmux.py --lifecycle` и `--pipes`.
+- Для ранее недоступных гейтов восстановлена ссылка на доказательство BL-0004 из `4d7af41b`, реестр пересобран штатным генератором, исправлена подпись ссылки RS-0036. `make backlog-check doc-ids-check` без находок, `go test ./pkg/ext -run '^TestBeepExtensionSubagentEndEvent$' -count=1` прошёл. Приёмка и тесты не ослаблялись.
+
+## 2026-12-28 (AI-ассистент) — R3: смена сессии и авария помощника
+
+- RS-0044 §6: на `f50ecf48` с обновлённым `scripts/voice-meter-tmux.py` проверены `--lifecycle` дважды и `--pipes`. Смена сессии, отказ посредника и повторная штатная остановка — выход синтетического FFmpeg подтверждён через pidfd. Устранено зависание индикатора тестового стенда при ожидаемой диагностике аварии.
+
 ## 2026-12-28 (AI-ассистент) — PLAN-0122, B: D-274, каналы процессов
 
 - Автор согласовал двусторонние каналы. `TestLuaInteractive` на `ad644abb` до реализации падал на неизвестной опции. После — `go test -race ./pkg/ext ./internal/cmd -run 'Test(LuaInteractive|ProcessPipes|LuaTask|ProductionLuaTasks|LuaCapture|LuaStream)' -count=10` прошёл. Проверка `scripts/voice-meter-tmux.py --pipes` и ограничения — RS-0044 §5.
@@ -107,7 +116,7 @@
 
 ## 2026-12-27 (AI-ассистент) — Tab до развилки
 
-D-264, [RS-0036: исследование 0036](doc/ai/research/0036.tab-completion.md), база `df7326c2`. До исправления `TestConfigCommandLineThemeTabBranch` получал `catppuccin`, `TestAtCompletionHiddenBranch` терял 21-й вариант. После: `go test ./internal/tui ./internal/cmd ./internal/cliui`, `make tui-tmux-check` (UI-004/036/044). Субагенты помогли с CLI, line-редактором, SPEC, руководствами и tmux.
+D-264, [RS-0036: автодополнение до развилки](doc/ai/research/0036.tab-completion.md), база `df7326c2`. До исправления `TestConfigCommandLineThemeTabBranch` получал `catppuccin`, `TestAtCompletionHiddenBranch` терял 21-й вариант. После: `go test ./internal/tui ./internal/cmd ./internal/cliui`, `make tui-tmux-check` (UI-004/036/044). Субагенты помогли с CLI, line-редактором, SPEC, руководствами и tmux.
 
 ## 2026-12-27 (AI-ассистент) — PLAN-0121: оболочки S3
 

@@ -5,6 +5,7 @@
 from contextlib import ExitStack
 import importlib.util
 import os
+import select
 import sys
 from pathlib import Path
 import re
@@ -49,10 +50,18 @@ end})
 
 PIPE_LUA = r"""
 local job, pending, stopping = nil, "", false
+local origin, crashing
+on("session_info_changed", function(p)
+  if job and origin ~= p.session_id then
+    job = nil
+    we.ui.clearWidget("above")
+  end
+end)
 local function refresh()
   local part = assert(we.task.read(job))
   local diag = assert(we.task.readError(job))
-  assert(not part.truncated and not diag.truncated and diag.data == "")
+  assert(not part.truncated and not diag.truncated)
+  if not crashing then assert(diag.data == "") end
   pending = pending .. part.data
   while true do
     local nl = pending:find("\n", 1, true)
@@ -63,7 +72,14 @@ local function refresh()
   end
   if part.status ~= "running" then
     local result = assert(we.task.result(job))
-    assert(stopping and result.status == "completed" and result.value.exit_code == 0)
+    if crashing then
+      assert(result.status == "completed" and result.value.exit_code == 17)
+      we.ui.clearWidget("above")
+      we.ui.setStatus("meter interrupted")
+      job = nil
+      return
+    end
+    assert(result.status == "completed" and result.value.exit_code == 0)
     assert(pending == "" and part.eof and diag.eof)
     we.ui.clearWidget("above")
     we.ui.setStatus("meter reaped")
@@ -73,6 +89,8 @@ local function refresh()
   assert(we.session.timer.after(DELAY, refresh))
 end
 registerCommand("meter", {handler=function()
+  assert(not job)
+  origin, pending, stopping, crashing = ctx.session_id, "", false, false
   job = assert(we.exec.start("python3", {"-B", SCRIPT, "--producer", "RATE"},
                               {interactive=true, timeout_ms=15000}))
   refresh()
@@ -82,6 +100,11 @@ registerShortcut("ctrl+q", {handler=function()
   stopping = true
   assert(we.task.write(job, "q"))
   assert(we.task.closeInput(job))
+end})
+registerCommand("meter-crash", {handler=function()
+  crashing = true
+  assert(we.task.write(job, "x"))
+  return "crash requested"
 end})
 """
 
@@ -94,13 +117,16 @@ def producer(rate):
         while True:
             for key, _ in rec.sel.select(2):
                 if key.fileobj is sys.stdin:
-                    if os.read(sys.stdin.fileno(), 1) == b"q":
+                    op = os.read(sys.stdin.fileno(), 1)
+                    if op == b"x":
+                        os._exit(17)  # Deliberately skip cleanup in the synthetic helper.
+                    if op == b"q":
                         rec.stop()
                     return
                 rec.read()
                 if rec.windows > last:
                     last = rec.windows
-                    print(f"{rate} {last} {rec.level:.1f} dBFS", flush=True)
+                    print(f"{rate} {last} {rec.level:.1f} dBFS child={rec.proc.pid}", flush=True)
 
 
 def launch(tmux, root, rate, pipes):
@@ -122,7 +148,7 @@ permissions:
     script = LUA
     if pipes:
         import json
-        manifest = manifest.replace("  fs: {read: [level.txt]}", "  session-tasks: true\n  exec: [python3]")
+        manifest = manifest.replace("  fs: {read: [level.txt]}", "  session-tasks: true\n  exec: [python3]\nprovides: {hooks: [session_info_changed]}")
         script = PIPE_LUA.replace("RATE", str(rate)).replace("SCRIPT", json.dumps(str(Path(__file__).resolve())))
     (ext / "manifest.yaml").write_text(manifest)
     (ext / "main.lua").write_text(script.replace("DELAY", str(1000 // rate)))
@@ -215,12 +241,48 @@ def run(pipes):
             ipc.check("METER " not in "\n".join(tmux.capture(name)), "late timer repainted meter")
 
 
+def lifecycle():
+    with ExitStack() as stack:
+        root = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="we-life-")))
+        tmux = tui.Tmux()
+        stack.callback(tmux.kill_server)
+        name, _ = launch(tmux, root, 10, True)
+
+        def command(text):
+            tmux.send(name, text=text)
+            tmux.send(name, key="Enter")
+
+        for action in ("/new", "/meter-crash", "stop"):
+            command("/meter")
+            lines = tmux.wait_until(name, lambda rows: any("child=" in row for row in rows), 4, "child PID")
+            pid = int(re.search(r"child=(\d+)", "\n".join(lines)).group(1))
+            # A pidfd refers to the original child even if its PID gets reused.
+            fd = os.pidfd_open(pid)
+            try:
+                start = time.monotonic()
+                if action == "stop":
+                    tmux.send(name, key="C-q")
+                else:
+                    command(action)
+                ipc.check(select.select([fd], [], [], 3)[0], f"orphan after {action}")
+                elapsed = 1000 * (time.monotonic() - start)
+            finally:
+                os.close(fd)
+            tmux.wait_until(name, lambda lines: not any("METER " in line for line in lines),
+                            3, "old meter removed")
+            if action != "/new":
+                tmux.wait_text(name, "meter reaped" if action == "stop" else "meter interrupted", 2)
+            print(f"{action}: synthetic child exited in {elapsed:.1f} ms; meter removed")
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--producer":
         producer(int(sys.argv[2]))
+    elif sys.argv[1:] == ["--lifecycle"]:
+        lifecycle()
     elif sys.argv[1:] in ([], ["--pipes"]):
         run(bool(sys.argv[1:]))
     else:
-        raise SystemExit("usage: voice-meter-tmux.py [--pipes]")
+        raise SystemExit("usage: voice-meter-tmux.py [--pipes|--lifecycle]")
 
 # EOF: "voice-meter-tmux.py"
