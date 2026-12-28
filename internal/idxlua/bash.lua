@@ -8,6 +8,35 @@ local function source_path(line)
   if path and (rest == "" or rest:match("^[%s;]")) then return path end
 end
 
+local function heredoc_word(line, pos)
+  local flag, start = line:match("^<<(%-?)%s*()", pos)
+  local parts, quote, from, i = {}, nil, start, start
+  -- Join simple word fragments without expanding them. In double quotes,
+  -- Bash removes backslashes only before $, `, ", and \ (or a newline).
+  while i <= #line do
+    local ch = line:sub(i, i)
+    local next_ch = line:sub(i+1, i+1)
+    if ch == quote or (not quote and (ch == "'" or ch == '"')) then
+      parts[#parts+1] = line:sub(from, i-1)
+      if quote then quote = nil else quote = ch end
+      from = i+1
+    elseif ch == "\\" and quote ~= "'" and
+        (not quote or next_ch == "$" or next_ch == "`" or next_ch == '"' or next_ch == "\\") then
+      if next_ch == "" then return end
+      parts[#parts+1] = line:sub(from, i-1)
+      from, i = i+1, i+1
+    elseif not quote then
+      if ch:match("[%s;&|()<>]") then break end
+      if not ch:match("[%w_./:-]") then return end
+    end
+    i = i+1
+  end
+  if not quote and i > start then
+    parts[#parts+1] = line:sub(from, i-1)
+    return table.concat(parts), flag == "-", i
+  end
+end
+
 local function bash(src, max_rows)
   local name, first, quote
   local heredocs, head = {}, 1
@@ -35,6 +64,13 @@ local function bash(src, max_rows)
       local literal_source
       if not quote and not name then literal_source = source_path(line) end
       local visible, pieces, offset, i = {}, {}, 0, 1
+      -- Mask a simple, same-line arithmetic shift in command position. Bare
+      -- (( is not enough: adjacent subshells can contain a real heredoc.
+      local after_shift = not quote and
+        line:match("^[ \t]*%(%([ \t]*[%a_][%w_]*[ \t]*<<[ \t]*%d+[ \t]*%)%)()")
+      if after_shift then
+        pieces[1], offset, i = "x", after_shift-1, after_shift
+      end
       while i <= #line do
         local ch = line:sub(i,i)
         if ch == string.char(92) and quote ~= "'" then
@@ -50,13 +86,17 @@ local function bash(src, max_rows)
           visible[i-offset], visible[i+1-offset], visible[i+2-offset] = "<", "<", "<"
           i = i + 2
         elseif line:sub(i,i+1) == "<<" then
-          local flag, word = line:sub(i):match("^<<(%-?)%s*['\"]?([%a_][%w_]*)")
+          local word, strip_tabs, after = heredoc_word(line, i)
+          visible[i-offset], visible[i+1-offset] = "<", "<"
           if word then
             if #heredocs >= max_rows then error("heredoc limit") end
-            heredocs[#heredocs+1] = {word, flag == "-"}
+            heredocs[#heredocs+1] = {word, strip_tabs}
+            visible[i+2-offset] = " "
+            pieces[#pieces+1] = table.concat(visible)
+            visible, offset, i = {}, after-1, after-1
+          else
+            i = i+1
           end
-          visible[i-offset], visible[i+1-offset] = "<", "<"
-          i = i + 1
         else
           visible[i-offset] = ch
         end
