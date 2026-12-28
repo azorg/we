@@ -3,12 +3,16 @@
 package idx
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/azorg/we/internal/idxlua"
 )
 
 func TestClassifySource(t *testing.T) {
@@ -155,6 +159,22 @@ func TestPolyglotCorpus(t *testing.T) {
 					rows = append(rows, [5]any{"section", s.Title, strconv.Itoa(s.Level), s.Start, s.End})
 				}
 			}
+		case "bash":
+			script, err := idxlua.NewBash()
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := script.Analyze(t.Context(), tc.Src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := decodeAnalysis(raw, got, countLines([]byte(tc.Src)), idxlua.MaxReplyBytes, idxlua.MaxRows)
+			if err != nil || result.partial != (tc.Case == "partial") {
+				t.Fatalf("%s: wrong analyzer state: %+v, error %v", tc.Path, result, err)
+			}
+			for _, r := range result.rows {
+				rows = append(rows, [5]any{r.kind, r.name, r.owner, r.start, r.end})
+			}
 		default:
 			continue
 		}
@@ -188,6 +208,54 @@ func TestSymbolQueryExcludesDocumentHeadings(t *testing.T) {
 	}
 	if hits := Search(index, "Manual", 20); len(hits) != 1 || hits[0].Path != "guide.md" {
 		t.Fatalf("expected the document in search, got %+v", hits)
+	}
+}
+
+func TestBashAnalyzerLimits(t *testing.T) {
+	script, err := idxlua.NewBash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if raw, err := script.Analyze(ctx, "ok() { :; }"); !errors.Is(err, context.Canceled) || len(raw) != 0 {
+		t.Fatalf("cancelled analysis returned %q, %v", raw, err)
+	}
+	for _, source := range []string{strings.Repeat("x", MaxSourceBytes+1), "\xff", strings.Repeat("ok() { :; }\n", idxlua.MaxRows+1)} {
+		if raw, err := script.Analyze(t.Context(), source); err == nil || len(raw) != 0 {
+			t.Fatalf("invalid input returned %d bytes, error %v", len(raw), err)
+		}
+	}
+	for _, tc := range []struct {
+		source  string
+		partial bool
+		rows    int
+	}{
+		{strings.Repeat("x", 65536), false, 0},
+		{"ok() { :; }\nbroken() {", true, 1},
+		{"ok() { :; }\ncat <<END\nunterminated", true, 1},
+		{"f(){ :; }\n", false, 1},
+		{"f() {\n  echo }\n  :\n}\n", false, 1},
+		{"cat <<<word\nf() { :; }\n", false, 1},
+		{"cat <<A <<B\nB\nA\nfake() { :; }\nB\nreal() { :; }\n", false, 1},
+		{"source \"./lib.sh\"\n", false, 1},
+		{"source \"./a\".sh\n", false, 0},
+		{"ok() { :; }\n", false, 1},
+	} {
+		raw, err := script.Analyze(t.Context(), tc.source)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := decodeAnalysis(raw, "bash", countLines([]byte(tc.source)), idxlua.MaxReplyBytes, idxlua.MaxRows)
+		if err != nil || got.partial != tc.partial || len(got.rows) != tc.rows {
+			t.Fatalf("unexpected analysis for %q: %+v, %v", tc.source[:min(80, len(tc.source))], got, err)
+		}
+		if strings.Contains(tc.source, "echo }") && got.rows[0].end != 4 {
+			t.Fatalf("argument brace closed function: %+v", got.rows[0])
+		}
+		if strings.Contains(tc.source, "fake()") && got.rows[0].name != "real" {
+			t.Fatalf("heredoc produced a false symbol: %+v", got.rows[0])
+		}
 	}
 }
 
