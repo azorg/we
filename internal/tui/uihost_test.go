@@ -10,8 +10,72 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/redact"
 )
+
+func TestShortcutEditorLiteral(t *testing.T) {
+	s := &session{editBuffer: []rune("draft"), cursor: 2, rawMode: true, execDone: make(chan execOutcome, 1)}
+	editor := s.shortcutEditor(t.Context())
+	if editor.Prepare("submitText", "new") != nil {
+		t.Fatal("overwrote draft")
+	}
+	for _, bad := range []string{" /help", "\n!echo", "foo @file", "[paste #1]", "\x00", "\xff", strings.Repeat("x", 65537)} {
+		if editor.Prepare("setEditorText", bad) != nil {
+			t.Fatal("accepted unsafe draft")
+		}
+	}
+	editor.Prepare("insertEditorText", "Я")()
+	if editor.Read() != "drЯaft" || !s.undoEdit() || editor.Read() != "draft" {
+		t.Fatal("insert or undo")
+	}
+	editor.Prepare("setEditorText", "")()
+	const literal = "/help @missing\n!echo [paste #1]"
+	s.opts.Executor = func(_ context.Context, prompt string, attachments []llm.ContentBlock, _ []llm.Message, _ core.PermissionMode, _ string, _ core.Approver, _ func(core.Event)) (core.Result, error) {
+		if prompt != literal || len(attachments) != 0 {
+			t.Error("nonliteral submission")
+		}
+		return core.Result{}, nil
+	}
+	commit := editor.Prepare("submitText", literal)
+	if commit == nil {
+		t.Fatal("rejected prompt")
+	}
+	commit()
+	defer s.execCancel()
+	select {
+	case out := <-s.execDone:
+		if out.line != literal || len(s.promptHistory) != 1 {
+			t.Fatal("prompt history")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("missing execution")
+	}
+}
+
+func TestExtensionShortcutEditorScope(t *testing.T) {
+	calls := 0
+	hit := func(context.Context, ext.ShortcutEditor) error { calls++; return nil }
+	s := &session{ui: NewUIHost(), editBuffer: []rune("draft"), cursor: 3}
+	s.opts.ExtensionShortcuts = map[string]func(context.Context, ext.ShortcutEditor) error{"ctrl+q": hit, "ctrl+a": hit, "left": hit}
+	press := func(key string) { s.handleKeyName(t.Context(), key, 0, nil) }
+	press("ctrl+q")
+	if calls != 1 || string(s.editBuffer) != "draft" || s.cursor != 3 {
+		t.Fatal("shortcut changed draft or was not delivered")
+	}
+	s.busy = true
+	press("ctrl+q")
+	s.busy = false
+	s.wizard = true
+	press("ctrl+q")
+	s.wizard = false
+	press("left")
+	press("ctrl+a")
+	if calls != 1 || s.cursor != 0 {
+		t.Fatal("shortcut displaced a built-in action or ran outside editor scope")
+	}
+}
 
 func TestIdleWidgetInvalidation(t *testing.T) {
 	h := NewUIHost()

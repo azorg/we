@@ -855,6 +855,32 @@ function shutdown()
 end
 ```
 
+In the interactive TUI a uniquely named user-installed Lua extension can bind an unassigned Ctrl or Alt combination with a Latin letter. Built-in actions take precedence. Multiple handlers for the same combination disable it. The terminal must forward the key. Shortcuts are inactive in menus, during completion, while the agent is busy and outside the main editor. The handler receives the normalized key, not the draft. Keep it short: delivery is synchronous, the Lua budget is at most one second, `we.events.emit` is unavailable and a busy VM does not queue the key. Avoid blocking dialogs.
+
+```lua
+registerShortcut("ctrl+q", {description = "Show a status", handler = function(args)
+  we.ui.setStatus(args.key)
+end})
+```
+
+**Editor operations inside shortcut handlers.** Each operation needs its own boolean manifest permission, a trusted workspace with an active session and a matching explicit project allow rule for the installed extension directory. A grant does not imply any other grant. Give read access only to extensions you trust with unsent drafts. Submitted text goes to your configured model, which may be remote.
+
+- `editor-read`: `we.ui.getEditorText()` returns the original draft without expanding paste markers.
+- `editor-write`: `we.ui.setEditorText(text)` replaces the draft; `we.ui.insertEditorText(text)` inserts at the cursor. Undo works. Commands starting with `/` or `!`, paste markers and attachment references are rejected in the resulting draft.
+- `editor-submit`: `we.session.submitText(text)` submits a nonblank literal prompt from an empty editor. No slash, shell, paste or `@` expansion.
+
+Use UTF-8 up to 64 KiB, LF only for controls. Mutations return `true` when staged, not when the model replies. Only one mutation or submission per successful handler; errors raise Lua exceptions. A failed handler or revoked grant discards the pending operation. These functions are unavailable in timers, tools and hooks. Example for an installed extension named `notes` with `permissions: {editor-write: true}`:
+
+```sh
+we permissions allow editor-write --scope project --resource "$HOME/.we/ext/notes"
+```
+
+```lua
+registerShortcut("ctrl+q", {description = "Insert a note", handler = function()
+  we.ui.insertEditorText("Note: ")
+end})
+```
+
 Global registration helpers are `registerTool`, `registerCommand`,
 `registerShortcut`, `registerFlag`, `registerProvider`,
 `registerMessageRenderer`, `registerEntryRenderer`, `registerToolRenderer`,

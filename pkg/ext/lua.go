@@ -15,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	lua "github.com/yuin/gopher-lua"
 )
@@ -203,6 +205,8 @@ type LuaRuntime struct {
 	registeredRenderers []map[string]any
 	toolHandlers        map[string]lua.LValue
 	commandHandlers     map[string]lua.LValue
+	shortcutHandlers    map[string]lua.LValue
+	editorCall          *editorCall
 	flagHandlers        map[string]lua.LValue
 	rendererHandlers    map[string]lua.LValue
 	eventHandlers       map[string][]lua.LValue
@@ -483,6 +487,7 @@ func (r *LuaRuntime) init(ctx context.Context) error {
 	r.registeredTools = nil
 	r.registeredCommands = nil
 	r.registeredShortcuts = nil
+	r.shortcutHandlers = nil
 	r.registeredFlags = nil
 	r.registeredProviders = nil
 	r.registeredRenderers = nil
@@ -937,6 +942,7 @@ func (r *LuaRuntime) installAPI() {
 
 	// Session capability API: read-only access to current session messages.
 	setLuaFields(sessionTable, map[string]lua.LValue{
+		"submitText": L.NewFunction(func(L *lua.LState) int { return r.editorMethod(L, "submitText") }),
 		"messages": L.NewFunction(func(L *lua.LState) int {
 			if r.opts.Capabilities.SessionMessages == nil {
 				L.Push(goToLua(L, []any{}, 0))
@@ -1310,9 +1316,15 @@ func (r *LuaRuntime) installAPI() {
 			L.RaiseError("registerShortcut: key is required")
 			return 0
 		}
-		_, m, _ := r.luaNamedRegistration(L, 2, "")
-		if m == nil {
-			m = map[string]any{}
+		_, m, handler := r.luaNamedRegistration(L, 2, "")
+		if handler != nil {
+			if r.shortcutHandlers == nil {
+				r.shortcutHandlers = make(map[string]lua.LValue)
+			}
+			if _, duplicate := r.shortcutHandlers[key]; duplicate {
+				handler = nil
+			}
+			r.shortcutHandlers[key] = handler
 		}
 		m["key"] = key
 		r.registeredShortcuts = append(r.registeredShortcuts, m)
@@ -1524,6 +1536,9 @@ func (r *LuaRuntime) installAPI() {
 		return 0
 	}
 	setLuaFields(uiTable, map[string]lua.LValue{
+		"getEditorText":    L.NewFunction(func(L *lua.LState) int { return r.editorMethod(L, "getEditorText") }),
+		"insertEditorText": L.NewFunction(func(L *lua.LState) int { return r.editorMethod(L, "insertEditorText") }),
+		"setEditorText":    L.NewFunction(func(L *lua.LState) int { return r.editorMethod(L, "setEditorText") }),
 		"notify": L.NewFunction(func(L *lua.LState) int {
 			text := L.CheckString(1)
 			return uiCall(L, func(ui UI) { ui.Notify(text) })
@@ -2310,6 +2325,113 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error) {
 	reg.Renderers = appendUniqueMaps(reg.Renderers, extra.Renderers, "name")
 	reg.Hooks = append(reg.Hooks, extra.Hooks...)
 	return mergeManifestProvides(reg, r.man), nil
+}
+
+// ShortcutEditor grants access only for the duration of one interactive call.
+// Prepare validates the operation and returns a synchronous commit function.
+type ShortcutEditor struct {
+	Grant   func(permission string) string
+	Read    func() string
+	Prepare func(method, text string) func()
+}
+
+type editorCall struct {
+	ShortcutEditor
+	permission, grant string
+	commit            func()
+}
+
+type shortcutEditorKey struct{}
+
+// WithShortcutEditor supplies the input owner's callbacks to a shortcut only.
+func WithShortcutEditor(ctx context.Context, editor ShortcutEditor) context.Context {
+	return context.WithValue(ctx, shortcutEditorKey{}, editor)
+}
+
+func (r *LuaRuntime) editorMethod(L *lua.LState, method string) int {
+	call := r.editorCall
+	permission := "editor-write"
+	switch method {
+	case "getEditorText":
+		permission = "editor-read"
+	case "submitText":
+		permission = "editor-submit"
+	}
+	if call == nil || call.Grant == nil || r.man.Permissions[permission] != true || L.Context().Err() != nil {
+		L.RaiseError("editor unavailable")
+		return 0
+	}
+	grant := call.Grant(permission)
+	if grant == "" || L.Context().Err() != nil {
+		L.RaiseError("editor permission denied")
+		return 0
+	}
+	if method == "getEditorText" && call.Read != nil {
+		text := call.Read()
+		if len(text) > 64<<10 || !utf8.ValidString(text) || strings.IndexFunc(text, func(r rune) bool { return r != '\n' && unicode.IsControl(r) }) >= 0 {
+			L.RaiseError("invalid draft")
+			return 0
+		}
+		L.Push(lua.LString(text))
+		return 1
+	}
+	if method == "getEditorText" || call.Prepare == nil || call.commit != nil || L.Get(1).Type() != lua.LTString {
+		L.RaiseError("editor operation unavailable")
+		return 0
+	}
+	commit := call.Prepare(method, L.CheckString(1))
+	if commit == nil {
+		L.RaiseError("editor operation rejected")
+		return 0
+	}
+	call.permission, call.grant, call.commit = permission, grant, commit
+	L.Push(lua.LTrue)
+	return 1
+}
+
+// ShortcutHandlers snapshots registered functions for interactive hosts only.
+// The host supplies a canonical key, never editor contents or raw input.
+func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make(map[string]func(context.Context, string) error, len(r.shortcutHandlers))
+	for name, fn := range r.shortcutHandlers {
+		if fn == nil {
+			out[name] = nil
+			continue
+		}
+		out[name] = func(ctx context.Context, key string) error {
+			if !r.mu.TryLock() {
+				return errors.New("lua: shortcut runtime busy")
+			}
+			defer r.mu.Unlock()
+			if r.L == nil || r.shortcutHandlers[name] != fn {
+				return errors.New("lua: shortcut unavailable")
+			}
+			r.bindTimerCall()
+			defer r.clearTimerCall()
+			r.updateCallContext()
+			// Never synchronously dispatch a second VM from the input loop.
+			emit := r.opts.Capabilities.EmitEvent
+			r.opts.Capabilities.EmitEvent = func(string, any) error { return errors.New("unavailable in shortcut handler") }
+			defer func() { r.opts.Capabilities.EmitEvent = emit }()
+			arg := r.L.NewTable()
+			arg.RawSetString("key", lua.LString(key))
+			editor, _ := ctx.Value(shortcutEditorKey{}).(ShortcutEditor)
+			call := &editorCall{ShortcutEditor: editor}
+			r.editorCall = call
+			defer func() { r.editorCall = nil }()
+			_, err := r.callFunction(ctx, fn, []lua.LValue{arg}, 0)
+			if err == nil && call.commit != nil {
+				if call.Grant(call.permission) != call.grant || ctx.Err() != nil {
+					return errors.New("lua: editor permission expired")
+				}
+				call.commit()
+			}
+			return err
+		}
+	}
+	return out
 }
 
 // Invoke calls invoke(name, arguments) and returns its JSON-encoded result.

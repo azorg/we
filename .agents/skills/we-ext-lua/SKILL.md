@@ -129,6 +129,11 @@ description: 'Разработка и правка Lua-расширений we: 
   изменился. Проверить `register().commands[i].name` и строковый возврат
   команды.
 
+- **Редактор (SPEC-X).** Только в `registerShortcut(key, {handler=...})`:
+  права `editor-read`, `editor-write`, `editor-submit` независимы. Один
+  эффект после успешного возврата, при ошибке откат. Не передавать черновики
+  модели автоматически. Перед изменением API — `make lua-api-check`.
+
 ## Инвентарь Lua API и событий (гейт `make lua-skill-check`)
 
 Блоки ниже MUST совпадать с публичными Lua-символами `pkg/ext/*.go` и
@@ -150,12 +155,12 @@ Lua API обновите правила выше и этот инвентарь.
 `we.oauth` `we.oauth.authorize_cancel` `we.oauth.authorize_poll` `we.oauth.authorize_start` `we.oauth.device_start` `we.oauth.token`
 `we.permission` `we.providers` `we.providers.register` `we.providers.remove` `we.secrets` `we.secrets.get`
 `we.session` `we.session.messages` `we.session.state` `we.session.state.delete` `we.session.state.get` `we.session.state.list`
-`we.session.state.set` `we.session.timer` `we.session.timer.after` `we.session.timer.cancel` `we.settings` `we.settings.get`
+`we.session.state.set` `we.session.submitText` `we.session.timer` `we.session.timer.after` `we.session.timer.cancel` `we.settings` `we.settings.get`
 `we.settings.schema` `we.settings.set` `we.storage`
 `we.storage.delete` `we.storage.get` `we.storage.list` `we.storage.namespace` `we.storage.set` `we.time`
 `we.time.monotonic_ms` `we.time.sleep_ms` `we.time.unix_ms` `we.ui` `we.ui.clearWidget` `we.ui.confirm`
-`we.ui.custom` `we.ui.editor` `we.ui.input` `we.ui.notify` `we.ui.removeCustom` `we.ui.select`
-`we.ui.setFooter` `we.ui.setHeader` `we.ui.setHiddenThinkingLabel` `we.ui.setStatus` `we.ui.setWidget` `we.ui.setWorkingIndicator`
+`we.ui.custom` `we.ui.editor` `we.ui.getEditorText` `we.ui.input` `we.ui.insertEditorText` `we.ui.notify` `we.ui.removeCustom` `we.ui.select`
+`we.ui.setEditorText` `we.ui.setFooter` `we.ui.setHeader` `we.ui.setHiddenThinkingLabel` `we.ui.setStatus` `we.ui.setWidget` `we.ui.setWorkingIndicator`
 `we.ui.setWorkingMessage` `we.ws` `we.ws.connect`
 <!-- lua-api:end -->
 

@@ -2579,7 +2579,10 @@ pi/opencode/codewhale.
   `TestLuaSymbolsCurrent`, `TestLuaSymbolsRegistrations`, `TestEvents`
   (`internal/extapi`), `TestCheckRepository`,
   `TestCheckDetectsAPIDrift`, `TestCheckDetectsStructuralDrift`
-  (`tools/luaskill`), `make lua-skill-check`.
+  (`tools/luaskill`), `make lua-skill-check`. Публичные имена Lua MUST
+  совпадать с отдельным нормативным перечнем [SPEC-X](SPEC-X-lua-api.md).
+  Проверка: `make lua-api-check` в `make lua-check` (реальная VM, таблицы
+  объектов, инвентари RU/EN и скил).
 
 - `REQ-EXT-072 (MUST)` **Одноразовые сессионные Lua-таймеры (D-253).**
   Go MUST обеспечивать явно разрешённую неблокирующую постановку и отмену

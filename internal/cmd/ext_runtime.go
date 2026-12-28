@@ -24,7 +24,36 @@ import (
 	welog "github.com/azorg/we/internal/log"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
+	"github.com/azorg/we/pkg/trust"
 )
+
+// editorGrantCheck allows at most one outstanding filesystem check per host.
+// The worker never touches the session or the VM, even after a timeout.
+type editorGrantCheck chan struct{}
+
+func (gate editorGrantCheck) check(ctx context.Context, verify func() string) string {
+	if ctx.Err() != nil {
+		return ""
+	}
+	select {
+	case gate <- struct{}{}:
+	default:
+		return ""
+	}
+	done := make(chan string, 1)
+	go func() {
+		defer core.GuardPanic()
+		defer close(done)
+		result := func() string { defer func() { <-gate }(); return verify() }()
+		done <- result
+	}()
+	select {
+	case result := <-done:
+		return result
+	case <-ctx.Done():
+		return ""
+	}
+}
 
 type extLuaTool struct {
 	Name        string
@@ -67,6 +96,7 @@ type extLoadResult struct {
 	warnings  []string
 	dispatch  func(context.Context, string, any)
 	commands  []extCommand
+	shortcuts map[string]func(context.Context, ext.ShortcutEditor) error
 	flags     map[string]*extFlagDecl
 	host      *extHost
 }
@@ -528,6 +558,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		return nil, err
 	}
 	res := &extLoadResult{flags: map[string]*extFlagDecl{}, host: host}
+	editorCheck := make(editorGrantCheck, 1)
 	warnings := append([]string(nil), discoveryWarnings...)
 	var commands []extCommand
 	var runtimes []extToolRuntime
@@ -602,6 +633,12 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("extension %q manifest: %v", it.Name, err))
 			continue
+		}
+		editorGrants := map[string]func(string) string{}
+		for _, capability := range []string{"editor-read", "editor-write", "editor-submit"} {
+			if m.Permissions[capability] == true && host.ui != nil && userErr == nil && counts[m.Name] == 1 {
+				editorGrants[capability] = host.capabilityGrant(logAgentDir, it.Path, m, capability)
+			}
 		}
 		declaresTimers := m.Permissions[sessionTimerCapability] == true
 		declaresRecovery := m.Permissions[ext.LuaRecoveryPermission] == true
@@ -746,6 +783,41 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 			target.hooks = hooks
 		}
 		registerExtFlags(res, host, target, m, regResp.Flags)
+		if lr, ok := rt.(*ext.LuaRuntime); ok && host.ui != nil && counts[m.Name] == 1 && userErr == nil && installedSettings(logAgentDir, it.Path, m) {
+			for raw, handler := range lr.ShortcutHandlers() {
+				key := config.NormalizeKeyName(raw)
+				if res.shortcuts == nil {
+					res.shortcuts = make(map[string]func(context.Context, ext.ShortcutEditor) error)
+				}
+				if _, conflict := res.shortcuts[key]; conflict || handler == nil {
+					res.shortcuts[key] = nil
+					warnings = append(warnings, "conflicting extension shortcut disabled")
+					continue
+				}
+				res.shortcuts[key] = func(parent context.Context, editor ext.ShortcutEditor) error {
+					ctx, cancel := context.WithTimeout(parent, time.Second)
+					defer cancel()
+					id := host.sessionID()
+					editor.Grant = func(permission string) string {
+						grant := editorGrants[permission]
+						if grant == nil || id == "" || !host.trusted || host.workspace != workspace {
+							return ""
+						}
+						current := host.session()
+						if current == nil || current.Header.ID != id || current.Header.Cwd != workspace {
+							return ""
+						}
+						return editorCheck.check(ctx, func() string {
+							if decision, err := trust.Get(logAgentDir, workspace); err != nil || decision != trust.Trusted {
+								return ""
+							}
+							return grant(workspace)
+						})
+					}
+					return handler(ext.WithShortcutEditor(ctx, editor), key)
+				}
+			}
+		}
 		for _, raw := range regResp.Providers {
 			_ = host.registerProvider(m.Name, raw, nil)
 		}

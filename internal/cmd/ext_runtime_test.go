@@ -391,4 +391,18 @@ end
 	}
 }
 
+func TestEditorGrantCheckCancellation(t *testing.T) {
+	gate := make(editorGrantCheck, 1)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	block := make(chan struct{})
+	defer close(block)
+	if gate.check(ctx, func() string { cancel(); <-block; return "late" }) != "" {
+		t.Fatal("accepted expired grant")
+	}
+	if gate.check(t.Context(), func() string { return "busy" }) != "" {
+		t.Fatal("spawned a second worker")
+	}
+}
+
 // EOF: "ext_runtime_test.go"

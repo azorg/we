@@ -27,6 +27,14 @@ ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 # UI_PROBE_LUA is the Lua extension fixture of UI-080: the command renders
 # notify/status/widgets/header/footer, the tool opens a blocking select dialog.
 UI_PROBE_LUA = """-- we Lua extension fixture (UI-080/UI-081): extension UI host probe.
+local hits = 0
+registerShortcut("Control+Q", {description="shortcut probe", handler=function(args)
+  assert(we.ui.getEditorText() == "run the probe tool")
+  assert(not pcall(we.session.submitText, "ungranted"))
+  we.ui.insertEditorText("!")
+  hits = hits + 1
+  we.ui.setWidget("above", "shortcut " .. args.key .. " hit " .. hits)
+end})
 function register()
   return {
     tools = {
@@ -5812,7 +5820,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             f.write(
                 "name: uiprobe\nversion: 0.1.0\napi-version: \"1\"\nruntime: lua\n"
                 "description:\n  en: uiprobe extension\n  ru: расширение uiprobe\n"
-                "entry: main.lua\npermissions: {session-timers: true}\nprovides: {}\n"
+                "entry: main.lua\npermissions: {session-timers: true, editor-read: true, editor-write: true, editor-submit: true}\nprovides: {}\n"
             )
         with open(os.path.join(ext80, "main.lua"), "w") as f:
             f.write(UI_PROBE_LUA)
@@ -5828,10 +5836,11 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             )
         probe_env = dict(os.environ, HOME=home, WE_AGENT_DIR=agent80, PWD=ws)
         subprocess.run([bin_path, "trust", "allow", ws], cwd=ws, env=probe_env, check=True, stdout=subprocess.PIPE)
-        subprocess.run(
-            [bin_path, "permissions", "allow", "session-timers", "--scope", "project", "--resource", ext80],
-            cwd=ws, env=probe_env, check=True, stdout=subprocess.PIPE,
-        )
+        for capability in ("session-timers", "editor-read", "editor-write"):
+            subprocess.run(
+                [bin_path, "permissions", "allow", capability, "--scope", "project", "--resource", ext80],
+                cwd=ws, env=probe_env, check=True, stdout=subprocess.PIPE,
+            )
         if tmux.has_session(session):
             tmux.kill_session(session)
         try:
@@ -5870,6 +5879,14 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 6, "idle widget cleared without input",
             )
             tmux.send(session, text="run the probe tool")
+            for hit in (1, 2):
+                tmux.send(session, key="C-q")
+                tmux.wait_text(session, f"shortcut ctrl+q hit {hit}")
+                tmux.wait_text(session, "run the probe tool!")
+                save_artifact("UI-080-shortcut", session)
+                tmux.send(session, key="C-z")
+                tmux.wait_until(session, lambda ls: any("run the probe tool" in l for l in ls)
+                                and not any("run the probe tool!" in l for l in ls), 4, "shortcut undo")
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
                 session,

@@ -13,21 +13,21 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 
 - `registerTool{name, description, schema, handler}` — зарегистрировать инструмент расширения (tools)
 - `registerCommand{name, description, handler}` — зарегистрировать команду /<name>
-- `registerShortcut{key, name, handler}` — зарегистрировать горячую клавишу
+- `registerShortcut(key, {description, handler})` — зарегистрировать горячую клавишу
 - `registerFlag{name, description, handler}` — зарегистрировать длинную опцию
 - `registerProvider{name, ...}` — зарегистрировать провайдера (permissions.providers)
 - `registerRenderer{kind, ...} / registerMessageRenderer / registerEntryRenderer / registerToolRenderer` — пользовательский рендерер UI
 - `on(event, handler)` — подписаться на событие/хук (message_end, turn_end, tool_call, tool_call_before, agent_settled, subagent_start, subagent_end, session_before_compact, ...)
 - `we.permission(name)` — проверить право из манифеста
 - `we.config.get(key) / set(key, value) / schema()` — чтение/запись настроек we по схеме
-- `we.net.request(url|opts) / net.request(opts)` — HTTP(S)-запрос (permissions.net / net-ask)
+- `we.net.request(url|opts)` — HTTP(S)-запрос (permissions.net / net-ask)
 - `we.http.serve(opts) -> url(), port(), stop()` — HTTP(S)/WebSocket-сервер (permissions.listen)
 - `we.ws.connect(url, opts) -> send, receive, close, subprotocol` — WebSocket-клиент
 - `we.db.open(name) / we.db.list(); handle: exec, query, transaction, user_version, set_user_version, close` — SQLite в изолированном каталоге (permissions.db)
-- `we.model.complete(messages, opts) / list() / current() / select(ref)` — вызов модели (permissions.model)
+- `we.model.complete(messages, opts) / list() / current() / select(ref)` — синхронный вызов модели, ответ .text (permissions.model)
 - `we.providers.register(spec) / remove(name)` — динамические провайдеры в памяти
 - `we.auth.set(provider, type, secret) / status(provider) / delete(provider)` — учётные данные провайдеров (permissions.auth)
-- `we.oauth.device_start / token / refresh; authorize_start / poll / cancel` — OAuth device-flow и браузерный PKCE
+- `we.oauth.device_start / token; authorize_start / authorize_poll / authorize_cancel` — OAuth device-flow и браузерный PKCE
 - `we.agent.spawn(role, prompt, opts)` — запустить субагента по роли (permissions.agent)
 - `we.session.messages() / we.session.state.get|set|delete|list(key)` — сообщения сессии и состояние ветви сессии
 - `we.session.timer.after(ms, fn) / we.session.timer.cancel(id)` — одноразовые таймеры живой сессии с явным разрешением
@@ -40,12 +40,16 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.log(...) / we.logger.{flood,trace,debug,info,warn,error}(message, fields)` — журналирование расширения (permissions.log)
 - `we.events.emit(name, payload)` — отправить внутреннее событие
 - `we.ui.notify / setStatus / setWidget / clearWidget / setHeader / setFooter / setWorkingMessage / setWorkingIndicator / setHiddenThinkingLabel / select / confirm / input / editor` — UI-мост TUI: уведомления, виджеты, диалоги
+- `we.ui.getEditorText()` — исходный черновик в обработчике клавиши (editor-read)
+- `we.ui.setEditorText(text) / we.ui.insertEditorText(text)` — замена или вставка с undo (editor-write)
+- `we.session.submitText(text)` — буквальный запрос при пустом редакторе (editor-submit)
 - `we.ui.custom / removeCustom` — пользовательский оверлей UI
 - `json.encode(value) / json.decode(text)` — JSON-помощники
 - `ctx.session_id / ctx.workdir / ctx.timeout_ms / ctx.request_id / ctx.route` — контекст вызова (только чтение)
 
 ## Извлечённые символы Lua
 
+<!-- lua-symbols:begin -->
 - `ctx` — функция/поле Lua API (подробнее — `extensions`)
 - `json` — функция/поле Lua API (подробнее — `extensions`)
 - `json.decode` — функция/поле Lua API (подробнее — `extensions`)
@@ -125,6 +129,7 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.session.state.get` — функция/поле Lua API (подробнее — `extensions`)
 - `we.session.state.list` — функция/поле Lua API (подробнее — `extensions`)
 - `we.session.state.set` — функция/поле Lua API (подробнее — `extensions`)
+- `we.session.submitText` — функция/поле Lua API (подробнее — `extensions`)
 - `we.session.timer` — функция/поле Lua API (подробнее — `extensions`)
 - `we.session.timer.after` — функция/поле Lua API (подробнее — `extensions`)
 - `we.session.timer.cancel` — функция/поле Lua API (подробнее — `extensions`)
@@ -147,10 +152,13 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.ui.confirm` — функция/поле Lua API (подробнее — `extensions`)
 - `we.ui.custom` — функция/поле Lua API (подробнее — `extensions`)
 - `we.ui.editor` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.getEditorText` — функция/поле Lua API (подробнее — `extensions`)
 - `we.ui.input` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.insertEditorText` — функция/поле Lua API (подробнее — `extensions`)
 - `we.ui.notify` — функция/поле Lua API (подробнее — `extensions`)
 - `we.ui.removeCustom` — функция/поле Lua API (подробнее — `extensions`)
 - `we.ui.select` — функция/поле Lua API (подробнее — `extensions`)
+- `we.ui.setEditorText` — функция/поле Lua API (подробнее — `extensions`)
 - `we.ui.setFooter` — функция/поле Lua API (подробнее — `extensions`)
 - `we.ui.setHeader` — функция/поле Lua API (подробнее — `extensions`)
 - `we.ui.setHiddenThinkingLabel` — функция/поле Lua API (подробнее — `extensions`)
@@ -160,6 +168,7 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.ui.setWorkingMessage` — функция/поле Lua API (подробнее — `extensions`)
 - `we.ws` — функция/поле Lua API (подробнее — `extensions`)
 - `we.ws.connect` — функция/поле Lua API (подробнее — `extensions`)
+<!-- lua-symbols:end -->
 
 ## Мост Go/Python (JSON-RPC)
 

@@ -185,6 +185,9 @@ func ValidateSkill(path string) (Skill, []Diagnostic, error)
     frontmatter with a valid name and description plus a non-empty Markdown
     body. It returns the parsed skill even when diagnostics are present.
 
+func WithShortcutEditor(ctx context.Context, editor ShortcutEditor) context.Context
+    WithShortcutEditor supplies the input owner's callbacks to a shortcut only.
+
 
 TYPES
 
@@ -507,6 +510,10 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
     table. The host never interprets a result as a message, command or tool
     descriptor.
 
+func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string) error
+    ShortcutHandlers snapshots registered functions for interactive hosts only.
+    The host supplies a canonical key, never editor contents or raw input.
+
 func (r *LuaRuntime) Shutdown(ctx context.Context) error
     Shutdown calls shutdown() if present and closes the Lua state.
 
@@ -701,6 +708,14 @@ func (s *Settings) Get(key string) (any, string, error)
 
 func (s *Settings) Set(key string, value any) error
     Set validates the value before writing. A nil value resets the override.
+
+type ShortcutEditor struct {
+	Grant   func(permission string) string
+	Read    func() string
+	Prepare func(method, text string) func()
+}
+    ShortcutEditor grants access only for the duration of one interactive call.
+    Prepare validates the operation and returns a synchronous commit function.
 
 type Skill struct {
 	Name        string `json:"name"`

@@ -503,6 +503,12 @@ func (r *LuaRuntime) httpServe(L *lua.LState) int {
 	r.httpMu.Unlock()
 	go func() { _ = hs.srv.Serve(hs.ln) }()
 
+	L.Push(r.httpServerTable(hs))
+	return 1
+}
+
+func (r *LuaRuntime) httpServerTable(hs *luaHTTPServer) *lua.LTable {
+	L := r.L
 	out := L.NewTable()
 	out.RawSetString("url", L.NewFunction(func(L *lua.LState) int {
 		hostPart := hs.addr
@@ -529,8 +535,7 @@ func (r *LuaRuntime) httpServe(L *lua.LState) int {
 		return 1
 	}))
 	r.fenceTimerFunctions(out, false, false)
-	L.Push(out)
-	return 1
+	return out
 }
 
 func (hs *luaHTTPServer) ServeHTTP(w http.ResponseWriter, req *http.Request) {

@@ -491,21 +491,21 @@ func extractManifestFields(root string) ([][2]string, error) {
 var apiCurated = []struct{ sig, ru, en string }{
 	{"registerTool{name, description, schema, handler}", "зарегистрировать инструмент расширения (tools)", "register an extension tool"},
 	{"registerCommand{name, description, handler}", "зарегистрировать команду /<name>", "register a /<name> command"},
-	{"registerShortcut{key, name, handler}", "зарегистрировать горячую клавишу", "register a shortcut key"},
+	{"registerShortcut(key, {description, handler})", "зарегистрировать горячую клавишу", "register a shortcut key"},
 	{"registerFlag{name, description, handler}", "зарегистрировать длинную опцию", "register a long flag"},
 	{"registerProvider{name, ...}", "зарегистрировать провайдера (permissions.providers)", "register a dynamic provider (permissions.providers)"},
 	{"registerRenderer{kind, ...} / registerMessageRenderer / registerEntryRenderer / registerToolRenderer", "пользовательский рендерер UI", "custom UI renderer"},
 	{"on(event, handler)", "подписаться на событие/хук (message_end, turn_end, tool_call, tool_call_before, agent_settled, subagent_start, subagent_end, session_before_compact, ...)", "subscribe to an event/hook"},
 	{"we.permission(name)", "проверить право из манифеста", "check a manifest permission"},
 	{"we.config.get(key) / set(key, value) / schema()", "чтение/запись настроек we по схеме", "read/write we configuration by schema"},
-	{"we.net.request(url|opts) / net.request(opts)", "HTTP(S)-запрос (permissions.net / net-ask)", "HTTP(S) request (permissions.net / net-ask)"},
+	{"we.net.request(url|opts)", "HTTP(S)-запрос (permissions.net / net-ask)", "HTTP(S) request (permissions.net / net-ask)"},
 	{"we.http.serve(opts) -> url(), port(), stop()", "HTTP(S)/WebSocket-сервер (permissions.listen)", "HTTP(S)/WebSocket server (permissions.listen)"},
 	{"we.ws.connect(url, opts) -> send, receive, close, subprotocol", "WebSocket-клиент", "WebSocket client"},
 	{"we.db.open(name) / we.db.list(); handle: exec, query, transaction, user_version, set_user_version, close", "SQLite в изолированном каталоге (permissions.db)", "SQLite in an isolated directory (permissions.db)"},
-	{"we.model.complete(messages, opts) / list() / current() / select(ref)", "вызов модели (permissions.model)", "model call (permissions.model)"},
+	{"we.model.complete(messages, opts) / list() / current() / select(ref)", "синхронный вызов модели, ответ .text (permissions.model)", "synchronous completion, response .text (permissions.model)"},
 	{"we.providers.register(spec) / remove(name)", "динамические провайдеры в памяти", "in-memory dynamic providers"},
 	{"we.auth.set(provider, type, secret) / status(provider) / delete(provider)", "учётные данные провайдеров (permissions.auth)", "provider credentials (permissions.auth)"},
-	{"we.oauth.device_start / token / refresh; authorize_start / poll / cancel", "OAuth device-flow и браузерный PKCE", "OAuth device flow and browser PKCE"},
+	{"we.oauth.device_start / token; authorize_start / authorize_poll / authorize_cancel", "OAuth device-flow и браузерный PKCE", "OAuth device flow and browser PKCE"},
 	{"we.agent.spawn(role, prompt, opts)", "запустить субагента по роли (permissions.agent)", "spawn a subagent by role (permissions.agent)"},
 	{"we.session.messages() / we.session.state.get|set|delete|list(key)", "сообщения сессии и состояние ветви сессии", "session messages and branch session state"},
 	{"we.session.timer.after(ms, fn) / we.session.timer.cancel(id)", "одноразовые таймеры живой сессии с явным разрешением", "one-shot live session timers with an explicit grant"},
@@ -518,6 +518,9 @@ var apiCurated = []struct{ sig, ru, en string }{
 	{"we.log(...) / we.logger.{flood,trace,debug,info,warn,error}(message, fields)", "журналирование расширения (permissions.log)", "extension logging (permissions.log)"},
 	{"we.events.emit(name, payload)", "отправить внутреннее событие", "emit an internal event"},
 	{"we.ui.notify / setStatus / setWidget / clearWidget / setHeader / setFooter / setWorkingMessage / setWorkingIndicator / setHiddenThinkingLabel / select / confirm / input / editor", "UI-мост TUI: уведомления, виджеты, диалоги", "TUI UI bridge: notifications, widgets, dialogs"},
+	{"we.ui.getEditorText()", "исходный черновик в обработчике клавиши (editor-read)", "original draft in shortcut handler (editor-read)"},
+	{"we.ui.setEditorText(text) / we.ui.insertEditorText(text)", "замена или вставка с undo (editor-write)", "replace or insert with undo (editor-write)"},
+	{"we.session.submitText(text)", "буквальный запрос при пустом редакторе (editor-submit)", "literal prompt from an empty editor (editor-submit)"},
 	{"we.ui.custom / removeCustom", "пользовательский оверлей UI", "custom UI overlay"},
 	{"json.encode(value) / json.decode(text)", "JSON-помощники", "JSON helpers"},
 	{"ctx.session_id / ctx.workdir / ctx.timeout_ms / ctx.request_id / ctx.route", "контекст вызова (только чтение)", "call context (read-only)"},
@@ -603,11 +606,12 @@ func renderAPI(root, lang string) (genTopic, error) {
 		listed[s] = true
 	}
 	if len(extra) > 0 {
-		b.WriteString("\n## " + langText(lang, "Извлечённые символы Lua", "Extracted Lua symbols") + "\n\n")
+		b.WriteString("\n## " + langText(lang, "Извлечённые символы Lua", "Extracted Lua symbols") + "\n\n<!-- lua-symbols:begin -->\n")
 		for _, s := range extra {
 			desc := langText(lang, "функция/поле Lua API (подробнее — `extensions`)", "Lua API function/field (details in `extensions`)")
 			fmt.Fprintf(&b, "- `%s` — %s\n", s, desc)
 		}
+		b.WriteString("<!-- lua-symbols:end -->\n")
 	}
 	b.WriteString("\n## " + langText(lang, "Мост Go/Python (JSON-RPC)", "Go/Python bridge (JSON-RPC)") + "\n\n")
 	for _, line := range []string{
