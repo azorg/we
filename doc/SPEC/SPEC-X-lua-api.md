@@ -32,6 +32,7 @@
 | Конфигурация хоста | `we.config.get` `we.config.schema` `we.config.set` |
 | SQLite | `we.db.list` `we.db.open` |
 | События | `we.events.emit` `we.events.on` |
+| Фоновые процессы и задачи | `we.exec.start` `we.task.status` `we.task.cancel` `we.task.result` |
 | Синхронное исполнение | `we.exec.capture` `we.exec.run` |
 | Файлы рабочей области | `we.fs.list` `we.fs.read` `we.fs.write` |
 | HTTP(S) и WebSocket-сервер | `we.http.serve` |
@@ -55,7 +56,7 @@
 ## 3. Таблицы и контекст
 
 <!-- lua-tables:begin -->
-`ctx` `json` `we` `we.agent` `we.auth` `we.config` `we.db` `we.events` `we.exec` `we.fs` `we.http` `we.json` `we.logger` `we.model` `we.net` `we.oauth` `we.providers` `we.secrets` `we.session` `we.session.state` `we.session.timer` `we.settings` `we.storage` `we.time` `we.ui` `we.ws`
+`ctx` `json` `we` `we.agent` `we.auth` `we.config` `we.db` `we.events` `we.exec` `we.fs` `we.http` `we.json` `we.logger` `we.model` `we.net` `we.oauth` `we.providers` `we.secrets` `we.session` `we.session.state` `we.session.timer` `we.settings` `we.storage` `we.task` `we.time` `we.ui` `we.ws`
 <!-- lua-tables:end -->
 
 Данные вызова (не методы):

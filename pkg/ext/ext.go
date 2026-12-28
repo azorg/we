@@ -243,7 +243,7 @@ func Validate(m Manifest) []Diagnostic {
 			ds = append(ds, Diagnostic{Field: "permissions.session-state", Message: "expected boolean"})
 		}
 	}
-	for _, key := range []string{"editor-read", "editor-write", "editor-submit"} {
+	for _, key := range []string{"editor-read", "editor-write", "editor-submit", "session-tasks"} {
 		if value, exists := m.Permissions[key]; exists {
 			if _, ok := value.(bool); !ok {
 				ds = append(ds, Diagnostic{Field: "permissions." + key, Message: "expected boolean"})

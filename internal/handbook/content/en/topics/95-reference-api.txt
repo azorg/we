@@ -34,6 +34,8 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.storage.get|set|delete|list|namespace` — extension storage ~/.we/ext-state/<name>.json (0600)
 - `we.settings.get(key)` — extension setting value from manifest config
 - `we.fs.read(path) / write(path, content) / list(path)` — file operations in workspace (permissions.fs)
+- `we.exec.start(command, argv, opts?)` — background process → ID (exec and explicit session-tasks)
+- `we.task.status(id) / we.task.cancel(id) / we.task.result(id)` — status, cancellation request and single-use result
 - `we.exec.capture(command, argv, opts) / we.exec.run(command, args)` — shell-free command execution (permissions.exec)
 - `we.secrets.get(name)` — environment value by allowlist (permissions.secrets)
 - `we.time.unix_ms() / monotonic_ms() / sleep_ms(n)` — time and sleep
@@ -86,6 +88,7 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.exec` — Lua API function/field (details in `extensions`)
 - `we.exec.capture` — Lua API function/field (details in `extensions`)
 - `we.exec.run` — Lua API function/field (details in `extensions`)
+- `we.exec.start` — Lua API function/field (details in `extensions`)
 - `we.fs` — Lua API function/field (details in `extensions`)
 - `we.fs.list` — Lua API function/field (details in `extensions`)
 - `we.fs.read` — Lua API function/field (details in `extensions`)
@@ -143,6 +146,10 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.storage.list` — Lua API function/field (details in `extensions`)
 - `we.storage.namespace` — Lua API function/field (details in `extensions`)
 - `we.storage.set` — Lua API function/field (details in `extensions`)
+- `we.task` — Lua API function/field (details in `extensions`)
+- `we.task.cancel` — Lua API function/field (details in `extensions`)
+- `we.task.result` — Lua API function/field (details in `extensions`)
+- `we.task.status` — Lua API function/field (details in `extensions`)
 - `we.time` — Lua API function/field (details in `extensions`)
 - `we.time.monotonic_ms` — Lua API function/field (details in `extensions`)
 - `we.time.sleep_ms` — Lua API function/field (details in `extensions`)

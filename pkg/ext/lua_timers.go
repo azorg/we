@@ -162,8 +162,9 @@ type luaTimer struct {
 }
 
 type luaTimerScheduler struct {
-	mu   sync.Mutex
-	jobs map[uint64]*luaTimer
+	mu    sync.Mutex
+	jobs  map[uint64]*luaTimer
+	tasks map[string]*luaTask
 
 	// Rate history is bounded process-wide and independent of branch/VM lifetime.
 	rates   []luaTimerRate
@@ -206,6 +207,14 @@ func (s *luaTimerScheduler) signal() {
 // their quota until they actually leave Lua. No host callback runs here.
 func (s *luaTimerScheduler) invalidate(host *LuaTimerHost, name string, rt *LuaRuntime) []<-chan struct{} {
 	var running []<-chan struct{}
+	if name == "" {
+		for id, job := range s.tasks {
+			if job.owner.host == host && (rt == nil || job.rt == rt) {
+				s.discardTask(id, job)
+				running = append(running, job.done)
+			}
+		}
+	}
 	for id, j := range s.jobs {
 		if j.owner.host != host || (name != "" && j.owner.name != name) || (rt != nil && j.rt != rt) {
 			continue
@@ -640,12 +649,20 @@ func (r *LuaRuntime) suspendTimers(terminal bool) uint64 {
 		return 0
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	r.timerGeneration++
 	r.timerEnabled = false
 	r.timerClosed = r.timerClosed || terminal
+	generation := r.timerGeneration
 	s.invalidate(r.timerOwner.host, "", r)
-	return r.timerGeneration
+	var done []<-chan struct{}
+	for _, job := range s.tasks {
+		if job.rt == r {
+			done = append(done, job.done)
+		}
+	}
+	s.mu.Unlock()
+	waitLuaTimers(done)
+	return generation
 }
 
 func (r *LuaRuntime) currentTimerReload(generation uint64) bool {

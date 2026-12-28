@@ -382,6 +382,71 @@ local elapsed = we.time.monotonic_ms() - start
 VM. `we.time.sleep_ms(n)` занимает VM на время паузы и прерывается при отмене.
 Длительности — целые неотрицательные миллисекунды в пределах срока хоста.
 
+#### Фоновые процессы и задачи сессии
+
+В отличие от `capture`, `we.exec.start(command, argv, opts?)` не ждёт завершения
+процесса. Пример для Linux: установите Lua-расширение `jobdemo` в пользовательский
+каталог, в доверенном проекте разрешите задачи для точного пути установки,
+перезапустите TUI, выполните `/job-start` и затем `/job-read`. Нужны оба права:
+`exec` разрешает конкретную команду, `session-tasks` — работу после возврата из
+обработчика. Разрешение на таймеры не заменяет их и не требуется.
+
+```yaml
+permissions:
+  session-tasks: true
+  exec: [pwd]
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/jobdemo"
+```
+
+```lua
+local job
+registerCommand("job-start", {handler = function()
+  if job then return "Collect the previous job first" end
+  local err
+  job, err = we.exec.start("pwd", {}, {timeout_ms = 2000})
+  return job and "Started" or err.code
+end})
+registerCommand("job-read", {handler = function()
+  if not job then return "No job" end
+  local result, err = we.task.result(job)
+  if not result and err.code == "pending" then return "Still running" end
+  job = nil
+  if not result then return err.code end
+  if result.status ~= "completed" then return result.status end
+  return "Exit code: " .. result.value.exit_code
+end})
+```
+
+- `start` возвращает непрозрачную строку ID. `stdin`, `env` и проверка списка
+  аргументов как у `capture`. `timeout_ms` — положительное целое, максимум
+  и значение по умолчанию 300000. Оба выходных потока вместе ограничены
+  меньшим из лимита результата VM и 1 МиБ. Отсечение отражено в полях
+  `stdout_truncated` и `stderr_truncated`. Не используйте stdout для передачи
+  длинной аудиозаписи. Ошибки аргументов и отказ `exec` — исключения Lua.
+- `we.task.status(id)` не забирает результат: `running`, `completed`, `failed`,
+  `timed_out`, `cancelled`. `we.task.cancel(id)` запрашивает остановку: `true`
+  при первом запросе для работающей задачи, иначе `false`. Это не подтверждение
+  выхода. На Linux отмена направлена группе процессов, на Windows — прямому
+  потомку. Выполненные внешние изменения не откатываются.
+- `we.task.result(id)` возвращает `{status=..., value=...}` один раз. Только
+  при `completed` доступно `value` с полями `capture`; проверяйте `exit_code`,
+  ненулевой код тоже означает завершившийся процесс. Ошибка запуска — `failed`.
+  Не опрашивайте в цикле Lua: верните управление и проверьте из следующего
+  вызова или отдельно разрешённого таймера. В `request_append` и фильтре
+  задачами управлять нельзя.
+- Отказы: `nil, {code=...}`. `pending` — повторите чтение позже; `not_found` —
+  ID неизвестен, чужой, просрочен или уже прочитан; `invalid_argument` —
+  неверный ID; `permission_denied` — нет прав; `unavailable` — нет активной
+  области; `quota_exceeded` — нет свободного слота. Очереди нет: максимум 4
+  задачи владельца, 16 на хост и 32 на процесс, включая готовые результаты.
+  Невостребованный результат удаляется через 60 с. Операции проверяют право
+  заново; во время исполнения действует периодическая проверка. Отзыв,
+  перезагрузка, смена сессии/ветви/каталога и выход аннулируют старые задачи.
+  ID не сохраняйте между сессиями. CLI не превращается в фоновую службу.
+
 #### Таймеры сессии
 
 В основной сессии CLI, TUI или RPC доступен `we.session.timer.after(ms, fn)`

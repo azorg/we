@@ -380,6 +380,72 @@ output or raises an error.
 since VM startup. `we.time.sleep_ms(n)` occupies the VM and respects cancellation.
 Durations are nonnegative whole milliseconds bounded by the host deadline.
 
+#### Background processes and session tasks
+
+Unlike `capture`, `we.exec.start(command, argv, opts?)` returns without waiting
+for process exit. Linux example: install the `jobdemo` Lua extension in your
+user extension directory, explicitly allow the exact installation path in a
+trusted workspace, restart the TUI, then run `/job-start` and `/job-read`.
+Both permissions are necessary: `exec` allows the program, `session-tasks`
+allows work to outlive the callback. Timer permission is neither sufficient
+nor required.
+
+```yaml
+permissions:
+  session-tasks: true
+  exec: [pwd]
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/jobdemo"
+```
+
+```lua
+local job
+registerCommand("job-start", {handler = function()
+  if job then return "Collect the previous job first" end
+  local err
+  job, err = we.exec.start("pwd", {}, {timeout_ms = 2000})
+  return job and "Started" or err.code
+end})
+registerCommand("job-read", {handler = function()
+  if not job then return "No job" end
+  local result, err = we.task.result(job)
+  if not result and err.code == "pending" then return "Still running" end
+  job = nil
+  if not result then return err.code end
+  if result.status ~= "completed" then return result.status end
+  return "Exit code: " .. result.value.exit_code
+end})
+```
+
+- `start` returns an opaque string ID. `stdin`, `env` and argument validation
+  follow `capture`. `timeout_ms` is a positive integer capped at 300000, also
+  the default. Combined output is bounded by the smaller of the VM result
+  limit and 1 MiB; check `stdout_truncated` and `stderr_truncated`. Do not pass
+  long audio recordings through stdout. Bad arguments and denied `exec` raise
+  Lua errors.
+- `we.task.status(id)` observes without consuming: `running`, `completed`,
+  `failed`, `timed_out`, `cancelled`. `we.task.cancel(id)` returns `true` for
+  the first stop request on a running job, otherwise `false`. This does not
+  confirm exit. Cancellation targets the process group on Linux and the direct
+  child on Windows. It does not roll back external effects.
+- `we.task.result(id)` consumes `{status=..., value=...}` once. Only `completed`
+  carries `value` with the fields of `capture`; inspect `exit_code` because a
+  nonzero exit is also a completed process. Launch errors yield `failed`.
+  Never poll in a Lua loop: return and check from a later invocation or a
+  separately authorized timer. Tasks are unavailable in filters and
+  `request_append`.
+- Refusals return `nil, {code=...}`. `pending`: try again later; `not_found`:
+  unknown, foreign, expired or consumed ID; `invalid_argument`: invalid ID;
+  `permission_denied`: missing authority; `unavailable`: no live scope;
+  `quota_exceeded`: no free slot. There is no queue. Limits are 4 per owner,
+  16 per host and 32 per process, including uncollected results. Results
+  expire after 60 seconds. Each operation rechecks the grant; active jobs
+  also check it periodically. Revocation, reload, session/branch/workspace
+  changes and shutdown invalidate prior jobs. Do not persist IDs across
+  sessions. The CLI does not become a background service.
+
 #### Session timers
 
 A main session in CLI, TUI or RPC can use `we.session.timer.after(ms, fn)`

@@ -641,6 +641,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 			}
 		}
 		declaresTimers := m.Permissions[sessionTimerCapability] == true
+		declaresTasks := m.Permissions["session-tasks"] == true
 		declaresRecovery := m.Permissions[ext.LuaRecoveryPermission] == true
 		declaresRecoveryHook := parseExtHookNames(ext.ManifestProvides(m, "hooks"))[ext.LuaRecoveryHook]
 		m.Permissions = config.ApplyDefaultPermissions(m.Permissions, cfgRes.DefaultPermissions)
@@ -675,6 +676,12 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 				}
 			}
 			luaOpts := ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps, SettingsDir: settingsDir}
+			if declaresTasks && counts[m.Name] == 1 && userErr == nil && host.timers != nil {
+				luaOpts.TaskGrant = host.capabilityGrant(logAgentDir, it.Path, m, "session-tasks")
+				if luaOpts.TaskGrant != nil {
+					luaOpts.TimerHost = host.timers
+				}
+			}
 			if declaresTimers && counts[m.Name] == 1 && userErr == nil {
 				if grant := host.timerGrant(userCfg.EffectiveAgentDir(), it.Path, m); grant != nil {
 					luaOpts.TimerHost, luaOpts.TimerGrant = host.timers, grant
@@ -717,7 +724,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 				}
 				continue
 			}
-			if luaOpts.TimerHost != nil {
+			if luaOpts.TimerHost != nil && luaOpts.TimerGrant != nil {
 				host.timers.SetGrant(m.Name, true)
 			}
 			if recoveryAdmitted {

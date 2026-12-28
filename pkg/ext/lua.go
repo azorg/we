@@ -45,8 +45,12 @@ type LuaOptions struct {
 	UI UI
 
 	// TimerHost is the explicit authority for deferred session callbacks.
-	// Nil disables timers even when the manifest opts in.
+	// Nil disables timers and session tasks even when the manifest opts in.
 	TimerHost *LuaTimerHost
+
+	// TaskGrant checks the explicit session-tasks rule independently of timers.
+	// It must tolerate concurrent calls and must not access the Lua VM.
+	TaskGrant func(workspace string) string
 
 	// TimerGrant returns the current explicit grant identity for the captured
 	// workspace, or empty on denial. It must be safe for concurrent calls.
@@ -440,7 +444,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 		wsClients:   map[*luaWSSession]struct{}{},
 	}
 	r.timerDeclared, _ = m.Permissions[luaTimerPermission].(bool)
-	if opts.TimerHost != nil && r.timerDeclared {
+	if opts.TimerHost != nil && (r.timerDeclared || opts.TaskGrant != nil) {
 		r.timerOwner = luaTimerOwner{opts.TimerHost, m.Name}
 		r.mu.timers = opts.TimerHost.timers()
 	}

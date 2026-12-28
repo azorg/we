@@ -84,6 +84,11 @@ description: 'Разработка и правка Lua-расширений we: 
   валидировать записи и обновлять виджет; ошибка записи не должна портить
   прежний список. Описание инструмента прямо говорит модели передавать
   полный список, отмечать `done = true` и очищать выполненное.
+- **Фоновые процессы.** `we.exec.start` требует `exec` и отдельное
+  `session-tasks: true` с точным разрешением. Сохранять ID в памяти VM,
+  опрашивать `we.task.result(id)` из следующего вызова, не ждать в цикле.
+  После `cancel` дождаться терминального статуса, результат забрать один раз.
+  `completed` не означает нулевой `exit_code`. Смена области аннулирует ID.
 - **Таймеры сессии (REQ-EXT-072).** `we.session.timer.after(ms, fn)`
   возвращает непрозрачный ID или `nil, {code=...}`; `cancel(id)` отменяет
   только ожидающий таймер. Нужны `permissions.session-timers: true`, доверие
@@ -147,7 +152,7 @@ Lua API обновите правила выше и этот инвентарь.
 `registerRenderer` `registerShortcut` `registerTool` `registerToolRenderer` `we` `we.agent`
 `we.agent.spawn` `we.auth` `we.auth.delete` `we.auth.set` `we.auth.status` `we.config`
 `we.config.get` `we.config.schema` `we.config.set` `we.db` `we.db.list` `we.db.open`
-`we.events` `we.events.emit` `we.events.on` `we.exec` `we.exec.capture` `we.exec.run`
+`we.events` `we.events.emit` `we.events.on` `we.exec` `we.exec.capture` `we.exec.run` `we.exec.start`
 `we.fs` `we.fs.list` `we.fs.read` `we.fs.write` `we.http` `we.http.serve`
 `we.json` `we.json.decode` `we.json.encode` `we.log` `we.logger` `we.logger.debug`
 `we.logger.error` `we.logger.flood` `we.logger.info` `we.logger.trace` `we.logger.warn` `we.model`
@@ -157,7 +162,7 @@ Lua API обновите правила выше и этот инвентарь.
 `we.session` `we.session.messages` `we.session.state` `we.session.state.delete` `we.session.state.get` `we.session.state.list`
 `we.session.state.set` `we.session.submitText` `we.session.timer` `we.session.timer.after` `we.session.timer.cancel` `we.settings` `we.settings.get`
 `we.settings.schema` `we.settings.set` `we.storage`
-`we.storage.delete` `we.storage.get` `we.storage.list` `we.storage.namespace` `we.storage.set` `we.time`
+`we.storage.delete` `we.storage.get` `we.storage.list` `we.storage.namespace` `we.storage.set` `we.task` `we.task.cancel` `we.task.result` `we.task.status` `we.time`
 `we.time.monotonic_ms` `we.time.sleep_ms` `we.time.unix_ms` `we.ui` `we.ui.clearWidget` `we.ui.confirm`
 `we.ui.custom` `we.ui.editor` `we.ui.getEditorText` `we.ui.input` `we.ui.insertEditorText` `we.ui.notify` `we.ui.removeCustom` `we.ui.select`
 `we.ui.setEditorText` `we.ui.setFooter` `we.ui.setHeader` `we.ui.setHiddenThinkingLabel` `we.ui.setStatus` `we.ui.setWidget` `we.ui.setWorkingIndicator`

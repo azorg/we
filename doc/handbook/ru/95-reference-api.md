@@ -34,6 +34,8 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.storage.get|set|delete|list|namespace` — хранилище расширения ~/.we/ext-state/<name>.json (0600)
 - `we.settings.get(key)` — значение параметра расширения из манифеста config
 - `we.fs.read(path) / write(path, content) / list(path)` — файловые операции в workspace (permissions.fs)
+- `we.exec.start(command, argv, opts?)` — фоновый процесс → ID (exec и явное session-tasks)
+- `we.task.status(id) / we.task.cancel(id) / we.task.result(id)` — состояние, запрос отмены и однократное получение результата
 - `we.exec.capture(command, argv, opts) / we.exec.run(command, args)` — запуск команды без оболочки (permissions.exec)
 - `we.secrets.get(name)` — значение окружения по allowlist (permissions.secrets)
 - `we.time.unix_ms() / monotonic_ms() / sleep_ms(n)` — время и пауза
@@ -86,6 +88,7 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.exec` — функция/поле Lua API (подробнее — `extensions`)
 - `we.exec.capture` — функция/поле Lua API (подробнее — `extensions`)
 - `we.exec.run` — функция/поле Lua API (подробнее — `extensions`)
+- `we.exec.start` — функция/поле Lua API (подробнее — `extensions`)
 - `we.fs` — функция/поле Lua API (подробнее — `extensions`)
 - `we.fs.list` — функция/поле Lua API (подробнее — `extensions`)
 - `we.fs.read` — функция/поле Lua API (подробнее — `extensions`)
@@ -143,6 +146,10 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.storage.list` — функция/поле Lua API (подробнее — `extensions`)
 - `we.storage.namespace` — функция/поле Lua API (подробнее — `extensions`)
 - `we.storage.set` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.cancel` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.result` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.status` — функция/поле Lua API (подробнее — `extensions`)
 - `we.time` — функция/поле Lua API (подробнее — `extensions`)
 - `we.time.monotonic_ms` — функция/поле Lua API (подробнее — `extensions`)
 - `we.time.sleep_ms` — функция/поле Lua API (подробнее — `extensions`)
