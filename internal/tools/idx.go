@@ -9,7 +9,12 @@ import (
 	"strings"
 
 	"github.com/azorg/we/internal/idx"
+	"github.com/azorg/we/internal/idxlua"
 )
+
+func init() {
+	idx.SetSourceAnalyzer(idxlua.NewBuiltin())
+}
 
 // idxInput is the input schema of the built-in idx tool.
 type idxInput struct {

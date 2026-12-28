@@ -15,7 +15,12 @@ import (
 	"os"
 
 	"github.com/azorg/we/internal/idx"
+	"github.com/azorg/we/internal/idxlua"
 )
+
+func init() {
+	idx.SetSourceAnalyzer(idxlua.NewBuiltin())
+}
 
 func main() {
 	root := flag.String("root", ".", "repository root")

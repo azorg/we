@@ -4,11 +4,16 @@ package idx
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"strings"
 )
+
+// ErrPartial reports a structural query that depends on partial analysis.
+var ErrPartial = errors.New("idx: partial analysis results in index; structural query refused")
 
 // Stats returns the cache status for root.
 func Stats(root string) Status {
@@ -64,6 +69,9 @@ func RunContext(ctx context.Context, root, action, query string, limit int) (Res
 		return Response{}, err
 	}
 	resp := Response{Action: act, Query: strings.TrimSpace(query)}
+	if err := partialQueryError(idx, act, resp.Query); err != nil {
+		return Response{}, err
+	}
 	switch act {
 	case "search":
 		resp.Hits = Search(idx, query, limit)
@@ -148,6 +156,9 @@ func Search(idx *Index, query string, limit int) []Hit {
 		if len(out) >= limit {
 			return out
 		}
+		if !isDeclaration(d.Kind) {
+			continue
+		}
 		if strings.Contains(strings.ToLower(d.Name), q) ||
 			strings.Contains(strings.ToLower(d.Doc), q) {
 			out = append(out, Hit{
@@ -179,7 +190,7 @@ func Sym(idx *Index, name string, limit int) []Hit {
 	}
 	exact := false
 	for _, d := range idx.Decls {
-		if d.Name == name {
+		if isDeclaration(d.Kind) && d.Name == name {
 			exact = true
 			break
 		}
@@ -188,6 +199,9 @@ func Sym(idx *Index, name string, limit int) []Hit {
 	for _, d := range idx.Decls {
 		if len(out) >= limit {
 			return out
+		}
+		if !isDeclaration(d.Kind) {
+			continue
 		}
 		if d.Name != name && (exact || !strings.Contains(d.Name, name)) {
 			continue
@@ -218,7 +232,7 @@ func refs(ctx context.Context, root string, idx *Index, name string, limit int) 
 		if len(out) >= limit {
 			break
 		}
-		if f.Kind != "go" && f.Kind != "doc" {
+		if f.Kind == "binary" || f.Kind == "skipped" {
 			continue
 		}
 		limitBytes := int64(MaxSourceBytes)
@@ -346,6 +360,70 @@ func docEnd(d Doc) int {
 		return d.Lines
 	}
 	return 1
+}
+
+// isDeclaration reports whether a declaration kind is a symbol rather than
+// an import or source relation.
+func isDeclaration(kind string) bool {
+	return kind != "import" && kind != "source"
+}
+
+// partialQueryError refuses structural queries that depend on partial files.
+func partialQueryError(idx *Index, action, query string) error {
+	if idx == nil {
+		return nil
+	}
+	q := strings.ToLower(strings.TrimSpace(query))
+	for _, f := range idx.Files {
+		if !f.Partial {
+			continue
+		}
+		switch action {
+		case "refs":
+			return nil
+		case "sym", "search", "stats":
+			return ErrPartial
+		case "file":
+			if q == "" || strings.Contains(strings.ToLower(f.Path), q) {
+				return ErrPartial
+			}
+		case "docs":
+			if f.Kind != "doc" {
+				continue
+			}
+			if q == "" || strings.Contains(strings.ToLower(f.Path), q) {
+				return ErrPartial
+			}
+			for _, d := range idx.Docs {
+				if d.Path == f.Path && strings.Contains(strings.ToLower(d.Title), q) {
+					return ErrPartial
+				}
+			}
+		case "map":
+			if f.Kind != "go" {
+				continue
+			}
+			dir := pathpkg.Dir(f.Path)
+			if dir == "." {
+				dir = ""
+			}
+			pkg := dir
+			if idx.Module != "" {
+				if dir == "" {
+					pkg = idx.Module
+				} else {
+					pkg = idx.Module + "/" + dir
+				}
+			} else if pkg == "" {
+				pkg = "."
+			}
+			if q == "" || strings.Contains(strings.ToLower(shortPackage(pkg, idx.Module)), q) ||
+				strings.Contains(strings.ToLower(pkg), q) {
+				return ErrPartial
+			}
+		}
+	}
+	return nil
 }
 
 // FormatHits renders hits as compact text lines.

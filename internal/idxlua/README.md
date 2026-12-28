@@ -11,6 +11,9 @@ Package idxlua runs embedded source analyzers without extension capabilities.
 ## Index
 
 - [Constants](#constants)
+- [type Builtin](#Builtin)
+  - [func NewBuiltin](#NewBuiltin)
+  - [func (*Builtin) Analyze](#Builtin.Analyze)
 - [type Script](#Script)
   - [func NewBash](#NewBash)
   - [func NewCFamily](#NewCFamily)
@@ -39,6 +42,38 @@ const (
 	// MaxReplyBytes bounds the encoded reply sent to the index host.
 	MaxReplyBytes = 1 << 20
 )
+```
+
+<a name="Builtin"></a>
+## type [Builtin](<builtin.go#L14-L17>)
+
+Builtin dispatches host-classified languages to the embedded analyzers.
+Scripts are compiled lazily and reused, while every analysis uses its own
+Lua state.
+
+```go
+type Builtin struct {
+	mu      sync.Mutex
+	scripts map[string]*Script
+}
+```
+
+<a name="NewBuiltin"></a>
+### func [NewBuiltin](<builtin.go#L20-L22>)
+
+NewBuiltin creates a host adapter for the embedded source analyzers.
+
+```go
+func NewBuiltin() *Builtin
+```
+
+<a name="Builtin.Analyze"></a>
+### func (*Builtin) [Analyze](<builtin.go#L25-L37>)
+
+Analyze runs the embedded analyzer for language on source text.
+
+```go
+func (b *Builtin) Analyze(ctx context.Context, language, source string) ([]byte, error)
 ```
 
 <a name="Script"></a>

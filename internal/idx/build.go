@@ -179,6 +179,38 @@ func countLines(data []byte) int {
 	return n
 }
 
+// readPrefix reads up to maxBytes from a regular file without following a symlink.
+func readPrefix(path string, maxBytes int64) ([]byte, error) {
+	f, err := openNoFollow(path)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() {
+		return nil, errors.New("not a regular file")
+	}
+	return io.ReadAll(io.LimitReader(f, maxBytes))
+}
+
+// isSourceCandidate reports whether a file can belong to the workspace index.
+func isSourceCandidate(path, name string) bool {
+	if classifySource(name, "") != "" {
+		return true
+	}
+	if filepath.Ext(name) != "" {
+		return false
+	}
+	prefix, err := readPrefix(path, 257)
+	if err != nil {
+		return false
+	}
+	return classifyShebang(string(prefix)) != ""
+}
+
 // snapshotFiles stats all indexable files under root.
 func snapshotFiles(ctx context.Context, root string) (map[string]FileMeta, error) {
 	out := map[string]FileMeta{}
@@ -199,7 +231,7 @@ func snapshotFiles(ctx context.Context, root string) (map[string]FileMeta, error
 		if d.Type()&os.ModeSymlink != 0 || skipFile(name) {
 			return nil
 		}
-		if !isGoFile(name) && !isDocFile(name) {
+		if !isSourceCandidate(p, name) {
 			return nil
 		}
 		info, ierr := d.Info()
@@ -505,7 +537,9 @@ func rebuild(ctx context.Context, root string, old *Index) (*Index, error) {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			parseOne(root, rel, snap[rel], idx)
+			if err := parseOne(ctx, root, rel, snap[rel], idx); err != nil {
+				return nil, err
+			}
 		}
 	} else {
 		paths := make([]string, 0, len(snap))
@@ -517,7 +551,9 @@ func rebuild(ctx context.Context, root string, old *Index) (*Index, error) {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			parseOne(root, rel, snap[rel], idx)
+			if err := parseOne(ctx, root, rel, snap[rel], idx); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -530,7 +566,16 @@ func rebuild(ctx context.Context, root string, old *Index) (*Index, error) {
 		if idx.Decls[i].Line != idx.Decls[j].Line {
 			return idx.Decls[i].Line < idx.Decls[j].Line
 		}
-		return idx.Decls[i].Name < idx.Decls[j].Name
+		if idx.Decls[i].Name != idx.Decls[j].Name {
+			return idx.Decls[i].Name < idx.Decls[j].Name
+		}
+		if idx.Decls[i].Kind != idx.Decls[j].Kind {
+			return idx.Decls[i].Kind < idx.Decls[j].Kind
+		}
+		if idx.Decls[i].Recv != idx.Decls[j].Recv {
+			return idx.Decls[i].Recv < idx.Decls[j].Recv
+		}
+		return idx.Decls[i].End < idx.Decls[j].End
 	})
 	sort.Slice(idx.Sections, func(i, j int) bool {
 		if idx.Sections[i].Path != idx.Sections[j].Path {
@@ -547,28 +592,31 @@ func rebuild(ctx context.Context, root string, old *Index) (*Index, error) {
 }
 
 // parseOne parses one file and appends its declarations or document data.
-func parseOne(root, rel string, meta FileMeta, idx *Index) {
+func parseOne(ctx context.Context, root, rel string, meta FileMeta, idx *Index) error {
 	path := filepath.Join(root, filepath.FromSlash(rel))
 	limit := int64(MaxSourceBytes)
-	kind := "go"
 	if isDocFile(filepath.Base(rel)) {
 		limit = MaxDocBytes
-		kind = "doc"
 	}
 	data, err := readRegularFile(path, limit)
 	if err != nil {
 		meta.Kind = "skipped"
 		idx.Files = append(idx.Files, meta)
-		return
+		return nil
 	}
 	if bytes.IndexByte(data, 0) >= 0 {
 		meta.Kind = "binary"
 		idx.Files = append(idx.Files, meta)
-		return
+		return nil
 	}
 	lines := countLines(data)
 	meta.Lines = lines
-	if kind == "go" {
+	language := classifySource(rel, string(data[:min(len(data), 257)]))
+	switch language {
+	case "":
+		// The file changed between snapshot and read, or is unsupported.
+		return nil
+	case "go":
 		meta.Kind = "go"
 		decls, pkgName, imports, perr := parseGoFile(rel, data)
 		meta.Pkg = pkgName
@@ -576,13 +624,38 @@ func parseOne(root, rel string, meta FileMeta, idx *Index) {
 		if perr == nil {
 			idx.Decls = append(idx.Decls, decls...)
 		}
-	} else {
+	case "doc":
 		meta.Kind = "doc"
 		doc, sections := parseDocFile(rel, data, lines)
 		idx.Docs = append(idx.Docs, doc)
 		idx.Sections = append(idx.Sections, sections...)
+	default:
+		analyzer := currentSourceAnalyzer()
+		if analyzer == nil {
+			return errors.New("idx: source analyzer is not configured")
+		}
+		raw, aerr := analyzer.Analyze(ctx, language, string(data))
+		if aerr != nil {
+			if cerr := ctx.Err(); cerr != nil {
+				return cerr
+			}
+			return fmt.Errorf("idx: analyze %s: %w", rel, aerr)
+		}
+		reply, derr := decodeAnalysis(raw, language, lines, maxAnalysisReplyBytes, maxAnalysisRows)
+		if derr != nil {
+			return fmt.Errorf("idx: analyze %s: %w", rel, derr)
+		}
+		meta.Kind = language
+		meta.Partial = reply.partial
+		for _, row := range reply.rows {
+			idx.Decls = append(idx.Decls, Decl{
+				Name: row.name, Kind: row.kind, Recv: row.owner,
+				File: rel, Line: row.start, End: row.end,
+			})
+		}
 	}
 	idx.Files = append(idx.Files, meta)
+	return nil
 }
 
 // parseGoFile parses declarations, package name and imports of one file.

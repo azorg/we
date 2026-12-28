@@ -79,7 +79,8 @@ type FileMeta struct {
 	Path    string   `json:"path"`
 	Size    int64    `json:"size"`
 	ModTime int64    `json:"mtime-ns"`
-	Kind    string   `json:"kind,omitempty"` // go|doc|binary|skipped
+	Kind    string   `json:"kind,omitempty"` // go|doc|<language>|binary|skipped
+	Partial bool     `json:"partial,omitempty"`
 	Lines   int      `json:"lines,omitempty"`
 	Pkg     string   `json:"pkg,omitempty"`
 	Imports []string `json:"imports,omitempty"`

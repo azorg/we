@@ -11,8 +11,13 @@ import (
 	"strings"
 
 	"github.com/azorg/we/internal/idx"
+	"github.com/azorg/we/internal/idxlua"
 	"github.com/azorg/we/version"
 )
+
+func init() {
+	idx.SetSourceAnalyzer(idxlua.NewBuiltin())
+}
 
 // idxApp implements `we idx` (workspace index build and queries).
 type idxApp struct{}
@@ -190,7 +195,18 @@ func runIdxStats(streams IO, args []string) int {
 		outWritef(streams.Stderr, "we idx stats: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
-	st := idx.Stats(idxRoot(root))
+	resolved := idxRoot(root)
+	st := idx.Stats(resolved)
+	if st.State == "fresh" {
+		if ind, lerr := idx.Load(resolved); lerr == nil {
+			for _, f := range ind.Files {
+				if f.Partial {
+					outWritef(streams.Stderr, "we idx stats: %v\n", idx.ErrPartial)
+					return 1
+				}
+			}
+		}
+	}
 	if asJSON {
 		if code := writeJSON(streams, st); code != 0 {
 			return code
