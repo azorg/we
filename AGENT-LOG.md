@@ -2,6 +2,12 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-29 (AI-ассистент) — BUG-0165 / D-280: общий префикс `@`-автодополнения и fuzzy-совпадения
+
+- Основание: сообщение Автора о `@doc/CODIN` + `Tab` (не дополняло до `CODING-STANDARD`, после `Down`/`Up` + `Tab` работало). Воспроизведено в raw TUI: в меню 20 кандидатов, кроме двух совпадений по началу имени, 18 подстрочных/fuzzy-совпадений; их общий префикс не начинался с введённого токена.
+- Уточнение спецификации: `REQ-TUI-048` (и `REQ-TUI-024`, `AC-TUI-09`, `SPEC-T` §2.1.1/§5.2): для ранжированного/нечёткого поиска `Tab` считает общий префикс только по совпадениям-продолжениям (basename начинается с введённой части имени, без учёта регистра, включая точное имя в подкаталоге); substring/path/fuzzy не сужают префикс при наличии таких совпадений и остаются в меню для явного выбора; при их отсутствии учитываются все; лимит меню ≤20 не отбрасывает совпадения-продолжения при расчёте префикса.
+- Реализация: `internal/tui/at_search.go` (`prefixMatch`, общий префикс/allPrefix), `internal/tui/layout.go` (`completeToken`); регресс `TestAtCompletionTabPrefixIgnoresSubstringAndFuzzyMatches` (падал ДО, PASS ПОСЛЕ); `go test ./internal/tui ./internal/cliui ./internal/cmd -count=1` PASS; manual RU/EN и handbook обновлены; `D-280`, [BUG-0165](doc/ai/bugs/0165.at-completion-fuzzy-prefix.md); push не выполнялся (`D-07`).
+
 ## 2026-12-29 (AI-ассистент) — AUDIT-0165: ошибки сессий qwen4/bigpc и доступ на apc/epc/midipc
 
 По указанию Автора: «Найди ошибки в предыдущих сессиях в работе с моделью qwen4 на bigpc…» + «оформи аудит для истории и верни max-tokens: 131072» + «Проверь… node-apc, node-epc, node-midipc». Инвентаризация 18 сессий с `bigpc-q4/qwen4-35b-a3b`: 17 `completed`, 1 `provider_error` (сессия `20261228-185751`, idle timeout 90 с при занятом engine `--max-num-seqs 1` — штатное поведение `we`, не дефект); ошибки 500/503/400/`max-tokens(32768)` в журнале — cliproxy/opencode-go, не bigpc. Регрессия конфигурации: `max-tokens` снова 32768 после фикса 24.12 — возвращено `131072` (`we models model edit bigpc-q4 qwen4-35b-a3b --max-tokens 131072`, проверено). Доступ: `node-midipc` — ok (живой запрос → `OK.`); `node-apc` — `models.yaml` отсутствует («no models configured»); `node-epc` — узел недоступен (no route to host). Код `we` не менялся (минимальный дифф). Отчёт: [AUDIT-0165](doc/ai/audit/0165.qwen4-bigpc-sessions-audit.md); доказательства `build/audit-0165/` (вне git); остатки — §7 отчёта (решение Автора).

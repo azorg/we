@@ -1418,6 +1418,10 @@ and `@` completions, model/option lists, and widgets such as `todo` above the
 input. In fullscreen, filtering and widget updates leave the input row and
 cursor in place unless the input itself wraps. While editing, `Tab` completes
 only the common prefix of all matches (the full text for a single match).
+For `@` search, the common prefix uses only matches on the beginning of the
+file or directory name (including an exact name in a subdirectory); substring
+and fuzzy matches stay in the menu but do not narrow the prefix or cancel
+completion while name-prefix matches exist.
 The initial highlight is not a selection. Neither repeated `Tab` nor
 `Shift+Tab` cycles through matches. Select a suggestion with `Up/Down` or
 `PageUp/PageDown`, then press `Tab` to insert it. `Enter` submits the

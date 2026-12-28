@@ -215,8 +215,9 @@ func computeAtCompletions(ctx context.Context, workDir, prefix string, quoted bo
 	}
 	lowQuery := strings.ToLower(query)
 	type scored struct {
-		entry atEntry
-		score int
+		entry       atEntry
+		score       int
+		prefixMatch bool
 	}
 	cands := make([]scored, 0, len(entries))
 	for _, e := range entries {
@@ -230,7 +231,8 @@ func computeAtCompletions(ctx context.Context, workDir, prefix string, quoted bo
 				continue
 			}
 		}
-		cands = append(cands, scored{entry: e, score: score})
+		prefixMatch := lowQuery == "" || strings.HasPrefix(strings.ToLower(pathpkg.Base(e.rel)), lowQuery)
+		cands = append(cands, scored{entry: e, score: score, prefixMatch: prefixMatch})
 	}
 	if len(cands) == 0 {
 		return nil
@@ -248,9 +250,19 @@ func computeAtCompletions(ctx context.Context, workDir, prefix string, quoted bo
 		}
 		return a.entry.rel < b.entry.rel
 	})
+	anyPrefixMatch := false
+	for _, c := range cands {
+		if c.prefixMatch {
+			anyPrefixMatch = true
+			break
+		}
+	}
 	items := make([]completionItem, 0, min(len(cands), atMaxResults))
-	// Ranking limits the menu, not the set of branches used by Tab.
+	// Ranking limits the menu, not the set of branches used by Tab. Tab uses
+	// basename-prefix matches as continuations when any exist, so substring
+	// and fuzzy matches stay in the menu without blocking the common prefix.
 	var common string
+	participating := 0
 	for _, c := range cands {
 		display := displayBase + c.entry.rel
 		if c.entry.isDir {
@@ -266,18 +278,19 @@ func computeAtCompletions(ctx context.Context, workDir, prefix string, quoted bo
 			value = `@"` + display + `"`
 			label = value
 		}
-		if len(cands) > atMaxResults {
-			if len(items) == 0 {
+		if !anyPrefixMatch || c.prefixMatch {
+			participating++
+			if participating == 1 {
 				common = value
-			} else if common != "" {
+			} else {
 				common = cliui.CommonCandidates("", []string{common, value})
 			}
 		}
 		if len(items) < atMaxResults {
-			items = append(items, completionItem{Value: value, Label: label, Desc: display})
+			items = append(items, completionItem{Value: value, Label: label, Desc: display, prefixMatch: c.prefixMatch})
 		}
 	}
-	if len(cands) > atMaxResults {
+	if participating > atMaxResults {
 		items[0].allPrefix = common
 	}
 	return items

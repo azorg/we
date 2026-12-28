@@ -113,6 +113,42 @@ func TestAtCompletionRecursiveProjectSearch(t *testing.T) {
 	}
 }
 
+func TestAtCompletionTabPrefixIgnoresSubstringAndFuzzyMatches(t *testing.T) {
+	ws := t.TempDir()
+	writeAtTestFile(t, filepath.Join(ws, "doc", "CODING-STANDARD.md"), "x")
+	writeAtTestFile(t, filepath.Join(ws, "doc", "CODING-STANDARD-LUA.md"), "y")
+	writeAtTestFile(t, filepath.Join(ws, "doc", "zz-acodin-sub.txt"), "z")
+	writeAtTestFile(t, filepath.Join(ws, "doc", "x", "cxoxdxixn.txt"), "f")
+	s := &session{opts: Options{WorkDir: ws}, rawMode: true}
+	s.editBuffer = []rune("@doc/CODIN")
+	s.cursor = len(s.editBuffer)
+	s.syncCompletions()
+	deadline := time.Now().Add(3 * time.Second)
+	for !s.atNotifyPending() {
+		if time.Now().After(deadline) {
+			t.Fatal("async @ completion did not finish")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if items := s.syncCompletions(); len(items) < 3 || items[0].Value != "@doc/CODING-STANDARD.md" {
+		t.Fatalf("menu = %v, want ranked CODING-STANDARD first", atValues(items))
+	}
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if got := string(s.editBuffer); got != "@doc/CODING-STANDARD" {
+		t.Fatalf("Tab = %q, want common prefix of basename matches", got)
+	}
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if got := string(s.editBuffer); got != "@doc/CODING-STANDARD" {
+		t.Fatalf("repeated Tab crossed the branch: %q", got)
+	}
+	s.handleKeyName(context.Background(), "down", 0, nil)
+	s.handleKeyName(context.Background(), "up", 0, nil)
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if got := string(s.editBuffer); got != "@doc/CODING-STANDARD.md" {
+		t.Fatalf("explicit choice = %q", got)
+	}
+}
+
 func TestAtCompletionTabPreservesRankedAlternatives(t *testing.T) {
 	ws := t.TempDir()
 	writeAtTestFile(t, filepath.Join(ws, "sub", "alpha"), "")

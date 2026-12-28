@@ -18,10 +18,11 @@ import (
 )
 
 type completionItem struct {
-	Value     string
-	Label     string
-	Desc      string
-	allPrefix string // Shared prefix before the file menu size limit.
+	Value       string
+	Label       string
+	Desc        string
+	allPrefix   string // Shared prefix before the file menu size limit.
+	prefixMatch bool   // @ basename starts with the query, so it extends Tab.
 }
 
 func (s *session) computeCompletions() []completionItem {
@@ -186,13 +187,20 @@ func (s *session) completeToken() bool {
 		return false
 	}
 	values := make([]string, len(items))
+	terms := make([]string, 0, len(items)+1)
 	for i, it := range items {
 		values[i] = it.Value
+		if it.prefixMatch {
+			terms = append(terms, it.Value)
+		}
+	}
+	if len(terms) == 0 {
+		terms = values
 	}
 	if items[0].allPrefix != "" {
-		values = append(values, items[0].allPrefix)
+		terms = append(terms, items[0].allPrefix)
 	}
-	candidate := cliui.CommonCandidates(prefix, values)
+	candidate := cliui.CommonCandidates(prefix, terms)
 	if s.completionChoice != "" && s.completionKey == fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer)) {
 		for _, v := range values[:len(items)] {
 			if v == s.completionChoice {
