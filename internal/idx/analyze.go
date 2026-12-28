@@ -1,0 +1,215 @@
+// File: "analyze.go"
+
+package idx
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"path/filepath"
+	"strings"
+	"unicode/utf8"
+)
+
+func classifySource(path, prefix string) string {
+	if isGoFile(path) {
+		return "go"
+	}
+	if isDocFile(path) {
+		return "doc"
+	}
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".c":
+		return "c"
+	case ".h":
+		return "c-family"
+	case ".cc", ".cpp", ".cxx", ".hpp":
+		return "cpp"
+	case ".cs":
+		return "csharp"
+	case ".rs":
+		return "rust"
+	case ".lua":
+		return "lua"
+	case ".py":
+		return "python"
+	case ".js", ".cjs", ".mjs":
+		return "js"
+	case ".ts":
+		return "ts"
+	case ".bash", ".sh":
+		return "bash"
+	case "":
+		return classifyShebang(prefix)
+	default:
+		return ""
+	}
+}
+
+func classifyShebang(prefix string) string {
+	// Read only the first line, with one extra byte to detect overflow.
+	line, _, _ := strings.Cut(prefix[:min(len(prefix), 257)], "\n")
+	if len(line) > 256 || !strings.HasPrefix(line, "#!") {
+		return ""
+	}
+	args := strings.Fields(line[2:])
+	if len(args) == 0 {
+		return ""
+	}
+	if args[0] == "/bin/bash" || args[0] == "/usr/bin/bash" {
+		return "bash"
+	}
+	if args[0] != "/usr/bin/env" {
+		return ""
+	}
+	args = args[1:]
+	if len(args) > 1 && args[0] == "-S" && args[1] == "bash" {
+		return "bash"
+	}
+	if len(args) == 1 && args[0] == "bash" {
+		return "bash"
+	}
+	return ""
+}
+
+type analysisRow struct {
+	kind, name, owner string
+	start, end        int
+}
+
+type analysisReply struct {
+	partial bool
+	rows    []analysisRow
+}
+
+var errAnalysisReply = errors.New("idx: invalid analyzer reply")
+
+func decodeAnalysis(raw []byte, language string, lines, maxBytes, maxRows int) (analysisReply, error) {
+	kinds := analysisKinds(language)
+	if len(raw) > maxBytes || !utf8.Valid(raw) || kinds == "" {
+		return analysisReply{}, errAnalysisReply
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	if token, err := d.Token(); err != nil || token != json.Delim('{') {
+		return analysisReply{}, errAnalysisReply
+	}
+	var version int
+	var status string
+	var rows []analysisRow
+	seen := make(map[string]bool, 3)
+	for d.More() {
+		token, err := d.Token()
+		key, ok := token.(string)
+		if err != nil || !ok || seen[key] {
+			return analysisReply{}, errAnalysisReply
+		}
+		seen[key] = true
+		switch key {
+		case "version":
+			err = d.Decode(&version)
+		case "status":
+			err = d.Decode(&status)
+		case "rows":
+			rows, err = readAnalysisRows(d, kinds, lines, maxRows)
+		default:
+			return analysisReply{}, errAnalysisReply
+		}
+		if err != nil {
+			return analysisReply{}, errAnalysisReply
+		}
+	}
+	if token, err := d.Token(); err != nil || token != json.Delim('}') || d.Decode(new(json.RawMessage)) != io.EOF ||
+		version != 1 || (status != "complete" && status != "partial") || rows == nil || len(rows) > maxRows {
+		return analysisReply{}, errAnalysisReply
+	}
+	return analysisReply{partial: status == "partial", rows: rows}, nil
+}
+
+func readAnalysisRows(d *json.Decoder, kinds string, lines, maxRows int) ([]analysisRow, error) {
+	if token, err := d.Token(); err != nil || token != json.Delim('[') {
+		return nil, errAnalysisReply
+	}
+	d.UseNumber()
+	rows := make([]analysisRow, 0)
+	for d.More() {
+		if len(rows) >= maxRows {
+			return nil, errAnalysisReply
+		}
+		entry, ok := decodeAnalysisRow(d, kinds, lines)
+		if !ok {
+			return nil, errAnalysisReply
+		}
+		rows = append(rows, entry)
+	}
+	if token, err := d.Token(); err != nil || token != json.Delim(']') {
+		return nil, errAnalysisReply
+	}
+	return rows, nil
+}
+
+func decodeAnalysisRow(d *json.Decoder, kinds string, lines int) (analysisRow, bool) {
+	if token, err := d.Token(); err != nil || token != json.Delim('[') {
+		return analysisRow{}, false
+	}
+	var fields [5]json.Token
+	for i := range fields {
+		if !d.More() {
+			return analysisRow{}, false
+		}
+		token, err := d.Token()
+		if err != nil {
+			return analysisRow{}, false
+		}
+		// Reject nested values before parsing their contents.
+		switch token.(type) {
+		case string, json.Number:
+			fields[i] = token
+		default:
+			return analysisRow{}, false
+		}
+	}
+	if token, err := d.Token(); err != nil || token != json.Delim(']') {
+		return analysisRow{}, false
+	}
+	kind, kindOK := fields[0].(string)
+	name, nameOK := fields[1].(string)
+	owner, ownerOK := fields[2].(string)
+	first, firstOK := fields[3].(json.Number)
+	last, lastOK := fields[4].(json.Number)
+	start, startErr := first.Int64()
+	end, endErr := last.Int64()
+	if !kindOK || !nameOK || !ownerOK || !firstOK || !lastOK || startErr != nil || endErr != nil ||
+		kind == "" || strings.ContainsAny(kind, " \t\r\n") || !strings.Contains(kinds, " "+kind+" ") ||
+		strings.TrimSpace(name) == "" || start < 1 || end < start || end > int64(lines) {
+		return analysisRow{}, false
+	}
+	return analysisRow{kind: kind, name: name, owner: owner, start: int(start), end: int(end)}, true
+}
+
+func analysisKinds(language string) string {
+	switch language {
+	case "bash":
+		return " func var source "
+	case "lua":
+		return " func method import "
+	case "python":
+		return " func method class "
+	case "rust":
+		return " func method module struct enum trait "
+	case "js":
+		return " func method class arrow "
+	case "ts":
+		return " func method class arrow interface type enum "
+	case "c":
+		return " func prototype macro typedef enum struct "
+	case "cpp", "c-family":
+		return " func method class namespace prototype macro typedef enum struct "
+	case "csharp":
+		return " func method namespace class interface property "
+	default:
+		return ""
+	}
+}
+
+// EOF: "analyze.go"
