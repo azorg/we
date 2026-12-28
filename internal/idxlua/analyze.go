@@ -38,6 +38,15 @@ var luaSource string
 //go:embed rust.lua
 var rustSource string
 
+//go:embed cfamily.lua
+var cFamilySource string
+
+//go:embed csharp.lua
+var csharpSource string
+
+//go:embed js_ts.lua
+var jsTSSource string
+
 var errReply = errors.New("idxlua: invalid analyzer response")
 
 // Script is a compiled, immutable analyzer. Each call uses its own Lua state.
@@ -58,6 +67,34 @@ func NewLua() (*Script, error) {
 // NewRust compiles the embedded Rust analyzer without reading the workspace.
 func NewRust() (*Script, error) {
 	return compile(rustSource, "idx-rust")
+}
+
+// NewCFamily compiles the C-family analyzer for a host-classified language.
+// Headers use the same parser as C++, with support for C declarations.
+func NewCFamily(language string) (*Script, error) {
+	switch language {
+	case "c":
+		return compile("local cpp = false\n"+cFamilySource, "idx-c-family")
+	case "cpp", "c-family":
+		return compile("local cpp = true\n"+cFamilySource, "idx-c-family")
+	default:
+		return nil, errors.New("idxlua: invalid C-family language")
+	}
+}
+
+// NewCSharp compiles the embedded C# source analyzer without reading the workspace.
+func NewCSharp() (*Script, error) {
+	return compile(csharpSource, "idx-csharp")
+}
+
+// NewJavaScript compiles the embedded JavaScript source analyzer.
+func NewJavaScript() (*Script, error) {
+	return compile("local ts = false\n"+jsTSSource, "idx-js")
+}
+
+// NewTypeScript compiles the embedded TypeScript source analyzer.
+func NewTypeScript() (*Script, error) {
+	return compile("local ts = true\n"+jsTSSource, "idx-ts")
 }
 
 func compile(source, name string) (*Script, error) {

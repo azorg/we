@@ -159,11 +159,29 @@ func TestPolyglotCorpus(t *testing.T) {
 					rows = append(rows, [5]any{"section", s.Title, strconv.Itoa(s.Level), s.Start, s.End})
 				}
 			}
-		case "bash", "lua", "python", "rust":
-			newScript := map[string]func() (*idxlua.Script, error){
-				"bash": idxlua.NewBash, "lua": idxlua.NewLua, "python": idxlua.NewPython, "rust": idxlua.NewRust,
-			}[tc.Lang]
-			script, err := newScript()
+		default:
+			var script *idxlua.Script
+			var err error
+			switch got {
+			case "bash":
+				script, err = idxlua.NewBash()
+			case "lua":
+				script, err = idxlua.NewLua()
+			case "python":
+				script, err = idxlua.NewPython()
+			case "rust":
+				script, err = idxlua.NewRust()
+			case "c", "cpp", "c-family":
+				script, err = idxlua.NewCFamily(got)
+			case "csharp":
+				script, err = idxlua.NewCSharp()
+			case "js":
+				script, err = idxlua.NewJavaScript()
+			case "ts":
+				script, err = idxlua.NewTypeScript()
+			default:
+				t.Fatalf("%s: no corpus analyzer for %q", tc.Path, got)
+			}
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -178,8 +196,6 @@ func TestPolyglotCorpus(t *testing.T) {
 			for _, r := range result.rows {
 				rows = append(rows, [5]any{r.kind, r.name, r.owner, r.start, r.end})
 			}
-		default:
-			continue
 		}
 		actual, err := json.Marshal(rows)
 		if err != nil {

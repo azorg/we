@@ -1,0 +1,185 @@
+// File: "cfamily_analyzer_test.go"
+
+package idx
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/azorg/we/internal/idxlua"
+)
+
+func TestCFamilyAnalyzerCases(t *testing.T) {
+	for _, tc := range []struct {
+		name, path, source string
+		partial            bool
+		want               []analysisRow
+	}{
+		// Hand-labeled synthetic holdouts from RS-0060, with kinds and owners added.
+		{"RS-0060 count", "count.c", `/* Count digits before the first colon. */
+static int count_digits(
+    const char *text)
+{
+    int count = 0;
+    while (*text && *text != ':') {
+        if (*text >= '0' && *text <= '9') {
+            ++count;
+        }
+        ++text;
+    }
+    return count;
+}
+`, false, []analysisRow{{"func", "count_digits", "", 2, 13}}},
+		{"RS-0060 trim", "trim.cpp", `#include <string>
+
+std::string trim_prefix(
+    const std::string& text,
+    const std::string& prefix)
+{
+    if (text.compare(0, prefix.size(), prefix) == 0) {
+        return text.substr(prefix.size());
+    }
+    return text;
+}
+`, false, []analysisRow{{"func", "trim_prefix", "", 3, 11}}},
+		{"declarators not calls", "decls.c", `typedef struct Node {
+    int value;
+    struct Node *next;
+} Node, *NodePtr;
+typedef int (*Callback)(int);
+static int (*slot)(int);
+_Static_assert(1, "int phantom(void);");
+int real(void) { return slot(0); }
+`, false, []analysisRow{
+			{"struct", "Node", "", 1, 4}, {"typedef", "Node", "", 1, 4}, {"typedef", "NodePtr", "", 1, 4},
+			{"typedef", "Callback", "", 5, 5}, {"func", "real", "", 8, 8},
+		}},
+		{"mixed header and overloads", "shared API.H", `extern "C" {
+int ping(void);
+}
+namespace demo {
+  template <class T>
+  struct Box {
+  public:
+    [[nodiscard]]
+    T read() const & noexcept;
+    Box(int v) : value{v} {}
+    ~Box() = default;
+    int value;
+  };
+  template <class T>
+  auto Box<T>::read() const & noexcept -> T { return T{}; }
+  int pick(int);
+  int pick(double);
+}
+`, false, []analysisRow{
+			{"prototype", "ping", "", 2, 2}, {"namespace", "demo", "", 4, 18}, {"struct", "Box", "demo", 5, 13},
+			{"method", "read", "Box", 8, 9}, {"method", "Box", "Box", 10, 10}, {"method", "~Box", "Box", 11, 11},
+			{"method", "read", "Box", 14, 15}, {"prototype", "pick", "demo", 16, 16}, {"prototype", "pick", "demo", 17, 17},
+		}},
+		{"preprocessing and literals", "literals.CXX", strings.ReplaceAll("\uFEFF"+`/* leading comment */ # define DECL \
+  int phantom(); \
+  struct Ghost {};
+// int hidden1(); \
+int hidden2();
+const char *text = u8R"tag(
+namespace Ghost { int hidden3(); }
+)tag";
+const char *quote = "\"}";
+int f() { return '}' + 1'000; }
+#define AFTER 1
+`, "\n", "\r\n"), false, []analysisRow{
+			{"macro", "DECL", "", 1, 3}, {"func", "f", "", 10, 10}, {"macro", "AFTER", "", 11, 11},
+		}},
+		{"conditional branches and initializers", "branch.cpp", `#if SWITCH
+int set(int x = 7);
+#else
+int set(double);
+#endif
+Widget first(4), second(8);
+Widget text("string");
+Widget result = make(0);
+int last() { return 1; } int last(int x) { return x; }
+`, false, []analysisRow{
+			{"prototype", "set", "", 2, 2}, {"prototype", "set", "", 4, 4},
+			{"func", "last", "", 9, 9}, {"func", "last", "", 9, 9},
+		}},
+		{"partial namespace", "cut.hpp", "int ready();\nnamespace sample {\nint kept() { return 1; }\nclass Lost {", true,
+			[]analysisRow{{"prototype", "ready", "", 1, 1}, {"func", "kept", "sample", 3, 3}}},
+		{"partial raw string", "cut.cpp", "int ready();\nconst auto s = R\"x(\nint fake();", true,
+			[]analysisRow{{"prototype", "ready", "", 1, 1}}},
+		{"partial macro", "cut.h", "#define KEPT 1\n#define CUT \\\n", true,
+			[]analysisRow{{"macro", "KEPT", "", 1, 1}}},
+		{"partial comment", "cut.c", "int ready();\n/* int fake();", true,
+			[]analysisRow{{"prototype", "ready", "", 1, 1}}},
+		{"partial aggregate", "cut.c", "struct Cut { int x; }", true, nil},
+		{"missing aggregate terminator", "cut.c", "struct Cut { int x; }\nint unrelated(void);", true, nil},
+		{"empty", "empty.h", "/* no declaration */\n#include <file.h>\n", false, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lang := classifySource(tc.path, tc.source)
+			script, err := idxlua.NewCFamily(lang)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, shift := range []int{0, 2} {
+				// Keep a leading BOM at byte zero when checking shifted positions.
+				source := strings.Repeat("\n", shift) + tc.source
+				if tail, ok := strings.CutPrefix(tc.source, "\uFEFF"); ok {
+					source = "\uFEFF" + strings.Repeat("\n", shift) + tail
+				}
+				want := slices.Clone(tc.want)
+				for i := range want {
+					want[i].start += shift
+					want[i].end += shift
+				}
+				raw, err := script.Analyze(t.Context(), source)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got, err := decodeAnalysis(raw, lang, countLines([]byte(source)), idxlua.MaxReplyBytes, idxlua.MaxRows)
+				if err != nil || got.partial != tc.partial || !slices.Equal(got.rows, want) {
+					t.Fatalf("shift %d: got %+v, %v; want partial=%v, rows=%+v", shift, got, err, tc.partial, want)
+				}
+			}
+		})
+	}
+}
+
+func TestCFamilyAnalyzerLimits(t *testing.T) {
+	if _, err := idxlua.NewCFamily("unknown"); err == nil {
+		t.Fatal("unknown language accepted")
+	}
+	script, err := idxlua.NewCFamily("c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if raw, err := script.Analyze(ctx, "int kept(void);"); !errors.Is(err, context.Canceled) || len(raw) != 0 {
+		t.Fatalf("cancelled call returned %d bytes, error %v", len(raw), err)
+	}
+	for _, source := range []string{
+		strings.Repeat("x", MaxSourceBytes+1),
+		strings.Repeat("int f(void);\n", idxlua.MaxRows+1),
+		strings.Repeat("(", 300) + strings.Repeat(")", 300),
+		strings.Repeat(";", 100001),
+	} {
+		if raw, err := script.Analyze(t.Context(), source); err == nil || len(raw) != 0 {
+			t.Fatalf("limit failure returned %d bytes, error %v", len(raw), err)
+		}
+	}
+	raw, err := script.Analyze(t.Context(), strings.Repeat(" ", 65536)+"int kept(void);")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := decodeAnalysis(raw, "c", 1, idxlua.MaxReplyBytes, idxlua.MaxRows)
+	if err != nil || reply.partial || !slices.Equal(reply.rows, []analysisRow{{"prototype", "kept", "", 1, 1}}) {
+		t.Fatalf("valid call after failures returned %+v, %v", reply, err)
+	}
+}
+
+// EOF: "cfamily_analyzer_test.go"

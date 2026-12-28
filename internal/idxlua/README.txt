@@ -23,6 +23,17 @@ type Script struct {
 func NewBash() (*Script, error)
     NewBash compiles the embedded Bash analyzer without reading the workspace.
 
+func NewCFamily(language string) (*Script, error)
+    NewCFamily compiles the C-family analyzer for a host-classified language.
+    Headers use the same parser as C++, with support for C declarations.
+
+func NewCSharp() (*Script, error)
+    NewCSharp compiles the embedded C# source analyzer without reading the
+    workspace.
+
+func NewJavaScript() (*Script, error)
+    NewJavaScript compiles the embedded JavaScript source analyzer.
+
 func NewLua() (*Script, error)
     NewLua compiles the embedded Lua source analyzer without reading the
     workspace.
@@ -37,6 +48,9 @@ func NewPython() (*Script, error)
 
 func NewRust() (*Script, error)
     NewRust compiles the embedded Rust analyzer without reading the workspace.
+
+func NewTypeScript() (*Script, error)
+    NewTypeScript compiles the embedded TypeScript source analyzer.
 
 func (s *Script) Analyze(ctx context.Context, source string) ([]byte, error)
     Analyze runs the analyzer on source text and returns the internal reply

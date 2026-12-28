@@ -171,4 +171,95 @@ func TestAnalyzeBashCancelDuringWork(t *testing.T) {
 	}
 }
 
+func TestAnalyzerConstructorRejectsInvalidInput(t *testing.T) {
+	if script, err := NewCFamily(".cpp"); script != nil || err == nil {
+		t.Fatalf("expected an unsupported language error, got %v, %v", script, err)
+	}
+	for _, tc := range []struct {
+		name, source string
+	}{
+		{"syntax error", "return function("},
+		{"compiler error", "break"}, // A break outside a loop parses but cannot compile.
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if script, err := compile(tc.source, "invalid-test-analyzer"); script != nil || err == nil {
+				t.Fatalf("expected compilation to fail, got %v, %v", script, err)
+			}
+		})
+	}
+}
+
+func TestAnalyzeVMFailureBoundaries(t *testing.T) {
+	const runFailure = "idxlua: analyzer failed or exceeded a limit"
+	for _, tc := range []struct {
+		name, chunk  string
+		invalidReply bool
+	}{
+		{"initializer fails", `error("private initializer detail")`, false},
+		{"initializer returns nonfunction", `return {}`, true},
+		{"analyzer fails", `return function(src) error(src) end`, false},
+		{"reply exceeds encoded budget", `return function(src, max_rows)
+			local rows = {}
+			for i = 1, max_rows do rows[i] = {"func", src, "", 1, 1} end
+			return "complete", rows
+		end`, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			script, err := compile(tc.chunk, "test-analyzer")
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := script.Analyze(t.Context(), strings.Repeat("x", maxFieldBytes))
+			if raw != nil {
+				t.Fatalf("failure returned %d bytes", len(raw))
+			}
+			if tc.invalidReply {
+				if !errors.Is(err, errReply) {
+					t.Fatalf("expected invalid reply, got %v", err)
+				}
+			} else if err == nil || err.Error() != runFailure {
+				t.Fatalf("expected sanitized VM failure, got %v", err)
+			}
+		})
+	}
+}
+
+func TestAnalyzeEmbeddedLanguageModes(t *testing.T) {
+	const cFamily = "int lookup(void);\nnamespace api {\nint lookup(void);\n}"
+	const jsTS = "const load = x => x;\nconst enum Level { Low, High }"
+	for _, tc := range []struct {
+		name         string
+		newScript    func() (*Script, error)
+		source, want string
+	}{
+		{"C preserves only the prefix before C++ namespace", func() (*Script, error) { return NewCFamily("c") }, cFamily,
+			`{"version":1,"status":"partial","rows":[["prototype","lookup","",1,1]]}`},
+		{"header retains C and C++ declarations", func() (*Script, error) { return NewCFamily("c-family") }, cFamily,
+			`{"version":1,"status":"complete","rows":[["prototype","lookup","",1,1],["namespace","api","",2,4],["prototype","lookup","api",3,3]]}`},
+		{"JavaScript ignores const enum", NewJavaScript, jsTS,
+			`{"version":1,"status":"complete","rows":[["arrow","load","",1,1]]}`},
+		{"TypeScript retains const enum", NewTypeScript, jsTS,
+			`{"version":1,"status":"complete","rows":[["arrow","load","",1,1],["enum","Level","",2,2]]}`},
+		{"C# abstract member", NewCSharp, "abstract class Port {\n    public abstract void Send();\n}",
+			`{"version":1,"status":"complete","rows":[["class","Port","",1,3],["method","Send","Port",2,2]]}`},
+		{"Lua colon method", NewLua, "function Adapter:load()\n    return self.data\nend",
+			`{"version":1,"status":"complete","rows":[["method","load","Adapter",1,3]]}`},
+		{"Rust raw identifier", NewRust, "pub fn r#type() {}",
+			`{"version":1,"status":"complete","rows":[["func","type","",1,1]]}`},
+		{"Python async method", NewPython, "class Port:\n    async def send(self):\n        pass\n",
+			`{"version":1,"status":"complete","rows":[["class","Port","",1,3],["method","send","Port",2,3]]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			script, err := tc.newScript()
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := script.Analyze(t.Context(), tc.source)
+			if err != nil || string(raw) != tc.want {
+				t.Fatalf("got %s, %v; want %s", raw, err, tc.want)
+			}
+		})
+	}
+}
+
 // EOF: "analyze_test.go"

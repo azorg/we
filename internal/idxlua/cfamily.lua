@@ -1,0 +1,405 @@
+-- File: "cfamily.lua"
+
+-- A bounded lexical outline, not a compiler. No includes, macro expansion,
+-- type lookup, or conditional evaluation. Byte positions order same-line rows.
+local function ident(s)
+  return s and s:match('^[A-Za-z_][A-Za-z_0-9]*$') ~= nil
+end
+
+local opens = {['(']=')', ['[']=']', ['{']='}'}
+local closes = {[')']=true, [']']=true, ['}']=true}
+
+local function lex(src, emit)
+  local tokens, stack = {}, {}
+  local p, line, bol = 1, 1, true
+  local directive, partial, conditional = nil, false, 0
+  if src:sub(1, 3) == '\239\187\191' then p = 4 end
+
+  local function finish_directive()
+    if directive.word == 'define' and ident(directive.name) then
+      emit('macro', directive.name, '', directive, line)
+    elseif directive.word == 'if' or directive.word == 'ifdef' or directive.word == 'ifndef' then
+      conditional = conditional + 1
+    elseif directive.word == 'endif' then
+      if conditional == 0 then partial = true else conditional = conditional - 1 end
+    end
+    directive = nil
+  end
+
+  local function splice(at)
+    if src:sub(at, at + 1) == '\\\n' then return at + 2 end
+    if src:sub(at, at + 2) == '\\\r\n' then return at + 3 end
+  end
+
+  local function advance(stop)
+    while p < stop do
+      local newline = src:find('\n', p, true)
+      if not newline or newline >= stop then break end
+      line = line + 1
+      p = newline + 1
+    end
+    p = stop
+  end
+
+  local function token(s, start, first, quoted)
+    bol = false
+    if directive then
+      if not directive.word then directive.word = s
+      elseif not directive.name then directive.name = s end
+      return
+    end
+    if #tokens >= 100000 then error() end
+    local t = {s=s, p=start, line=first, quoted=quoted}
+    tokens[#tokens + 1] = t
+    if quoted then return end
+    if opens[s] then
+      if #stack >= 256 then error() end
+      stack[#stack + 1] = #tokens
+    elseif closes[s] then
+      local j = stack[#stack]
+      if not j or opens[tokens[j].s] ~= s then
+        partial = true
+        -- Stop at the mismatch; do not pair through it.
+        tokens[#tokens] = nil
+        return false
+      end
+      stack[#stack] = nil
+      tokens[j].mate = #tokens
+      t.mate = j
+    end
+  end
+
+  while p <= #src do
+    local c, pair = src:sub(p, p), src:sub(p, p + 1)
+    local nextline = c == '\\' and splice(p)
+    if nextline then
+      if directive and nextline > #src then directive = nil; partial = true end
+      p = nextline
+      line = line + 1
+    elseif c == '\n' then
+      if directive then finish_directive() end
+      p = p + 1
+      line = line + 1
+      bol = true
+    elseif c:match('%s') then
+      local _, stop = src:find('^[ \t\r\v\f]+', p)
+      p = stop + 1
+    elseif pair == '//' then
+      p = p + 2
+      while p <= #src do
+        local n = src:find('\n', p, true)
+        if not n then p = #src + 1; break end
+        local ending = src:sub(n - 1, n - 1) == '\r' and n - 2 or n - 1
+        if ending < p or src:sub(ending, ending) ~= '\\' then p = n; break end
+        p = n + 1
+        line = line + 1
+        if directive and p > #src then directive = nil; partial = true end
+      end
+    elseif pair == '/*' then
+      local _, stop = src:find('*/', p + 2, true)
+      if not stop then directive = nil; partial = true; break end
+      advance(stop + 1)
+    elseif bol and c == '#' then
+      directive = {p=p, line=line}
+      bol = false
+      p = p + 1
+    else
+      local start, first = p, line
+      local a, b = src:find('^[A-Za-z_][A-Za-z_0-9]*', p)
+      local word = a == p and src:sub(a, b) or ''
+      local q = p + #word
+      local quote = src:sub(q, q)
+      local raw = cpp and quote == '"' and (word == 'R' or word == 'u8R' or word == 'uR' or word == 'UR' or word == 'LR')
+      if raw then
+        local x, y = src:find('^[^%s()\\]*%(', q + 1)
+        if x ~= q + 1 or y - x > 16 then directive = nil; partial = true; break end
+        local _, close = src:find(')' .. src:sub(x, y - 1) .. '"', y + 1, true)
+        if not close then directive = nil; partial = true; break end
+        advance(close + 1)
+        token('<literal>', start, first, true)
+      elseif (quote == '"' or quote == "'") and (word == '' or word == 'u8' or word == 'u' or word == 'U' or word == 'L') then
+        p = q + 1
+        local closed = false
+        while p <= #src do
+          local d = src:sub(p, p)
+          if d == quote then p = p + 1; closed = true; break end
+          if d == '\n' or d == '\r' then break end
+          if d == '\\' then
+            local sp = splice(p)
+            if sp then p = sp; line = line + 1 else p = p + 2 end
+          else
+            p = p + 1
+          end
+        end
+        if not closed then directive = nil; partial = true; break end
+        local text = src:sub(start, p - 1)
+        local label = (text == '"C"' or text == '"C++"') and text or '<literal>'
+        token(label, start, first, true)
+      elseif word ~= '' then
+        p = q
+        token(word, start, first)
+      elseif c:match('%d') then
+        local _, stop = src:find("^[A-Za-z_0-9.']+", p)
+        p = stop + 1
+        token('<number>', start, first)
+      else
+        local s = c
+        if pair == '::' or pair == '->' or pair == '&&' then s = pair end
+        p = p + #s
+        if token(s, start, first) == false then break end
+      end
+    end
+  end
+  if directive then
+    if src:sub(-1) == '\\' then partial = true else finish_directive() end
+  end
+  return tokens, partial or #stack > 0 or conditional ~= 0
+end
+
+local aggregate = {class=true, struct=true, enum=true, union=true}
+local modifiers = {inline=true, typedef=true, ['export']=true}
+local nonname = {
+  ['if']=true, ['while']=true, ['for']=true, ['switch']=true, ['return']=true,
+  ['sizeof']=true, ['alignof']=true, ['_Alignof']=true, ['_Atomic']=true, ['_BitInt']=true,
+  ['_Static_assert']=true, ['static_assert']=true, ['decltype']=true, ['noexcept']=true,
+  ['requires']=true, ['__attribute__']=true, ['__declspec']=true, ['alignas']=true, ['_Alignas']=true,
+  ['void']=true, ['char']=true, ['int']=true, ['float']=true, ['double']=true, ['bool']=true,
+  ['long']=true, ['short']=true, ['signed']=true, ['unsigned']=true, ['auto']=true,
+  ['const']=true, ['volatile']=true, ['struct']=true, ['class']=true, ['enum']=true, ['union']=true,
+}
+local attr = {__attribute__=true, __declspec=true, alignas=true, _Alignas=true}
+
+return function(src, maxrows)
+  local records = {}
+  local function emit(kind, name, owner, start, last)
+    if #records >= maxrows then error() end
+    records[#records + 1] = {p=start.p, order=#records + 1, row={kind, name, owner, start.line, last}}
+  end
+  local ts, partial = lex(src, emit)
+  local function s(i) return ts[i] and ts[i].s end
+  local function after(i) return ((ts[i] and ts[i].mate) or i) + 1 end
+
+  local function skip_attr(i)
+    while true do
+      if s(i) == '[' and s(i + 1) == '[' and ts[i].mate then i = after(i)
+      elseif attr[s(i)] and s(i + 1) == '(' and ts[i + 1].mate then i = after(i + 1)
+      else return i end
+    end
+  end
+
+  local function angle(i, step)
+    local depth = 0
+    while ts[i] do
+      local v = s(i)
+      if v == ';' or v == '{' or v == '}' then return nil end
+      if (step == 1 and v == '<') or (step == -1 and v == '>') then depth = depth + 1
+      elseif (step == 1 and v == '>') or (step == -1 and v == '<') then
+        depth = depth - 1
+        if depth == 0 then return i + step end
+      elseif ts[i].mate then i = ts[i].mate end
+      i = i + step
+    end
+  end
+
+  local function head(first)
+    local i = skip_attr(first)
+    local alias = false
+    while modifiers[s(i)] or (cpp and s(i) == 'template' and s(i + 1) == '<') do
+      if s(i) == 'typedef' then alias = true end
+      if s(i) == 'template' then
+        i = angle(i + 1, 1)
+        if not i then return first, alias end
+      else i = i + 1 end
+      i = skip_attr(i)
+    end
+    return i, alias
+  end
+
+  local function aliases(first, stop, owner, start)
+    local i, name = first, nil
+    while i <= stop do
+      local v = s(i)
+      if v == ',' or i == stop then
+        if name then emit('typedef', name, owner, start, ts[stop].line) end
+        name = nil
+      elseif v == '(' then
+        if (s(i + 1) == '*' or s(i + 1) == '&') and ident(s(i + 2)) then name = s(i + 2) end
+        i = after(i) - 1
+      elseif v == '[' or v == '{' then i = after(i) - 1
+      elseif cpp and v == '<' then
+        local next = angle(i, 1)
+        if next and next <= stop then i = next - 1 end
+      elseif ident(v) then name = v end
+      i = i + 1
+    end
+  end
+
+  local function parameter_list(i)
+    -- Reject obvious direct-initializer arguments. Identifier-only forms
+    -- are ambiguous without type information; treat them as declarations.
+    local j, stop = i + 1, ts[i].mate
+    local first = true
+    while j < stop do
+      local v = s(j)
+      if first and (ts[j].quoted or v == '<number>' or v == '{' or v == 'true' or v == 'false' or v == 'nullptr') then
+        return false
+      end
+      first = v == ','
+      if cpp and v == '<' then j = angle(j, 1) or (j + 1) else j = after(j) end
+    end
+    return true
+  end
+
+  local function callable(i, first, owner, member)
+    local j = i - 1
+    if cpp and s(j) == '>' then
+      local left = angle(j, -1)
+      if not left then return nil end
+      j = left
+    end
+    local name = s(j)
+    if not ident(name) or nonname[name] or not parameter_list(i) then return nil end
+    local destructor = cpp and s(j - 1) == '~'
+    if destructor then name = '~' .. name; j = j - 1 end
+    local qualified
+    if cpp and s(j - 1) == '::' then
+      local k = j - 2
+      if s(k) == '>' then k = angle(k, -1) or k end
+      if ident(s(k)) then qualified = s(k) end
+      -- Walk back through any earlier components to require a type prefix
+      -- for ordinary functions and qualified methods, but not constructors.
+      while ident(s(k)) and s(k - 1) == '::' do
+        k = k - 2
+        if s(k) == '>' then k = angle(k, -1) or k end
+      end
+      j = k
+    end
+    local class = qualified or (member and owner)
+    if j <= first and (not class or (name ~= class and name ~= '~' .. class)) then return nil end
+    if j > first and (s(j - 1) == '.' or s(j - 1) == '->') then return nil end
+    return name, qualified
+  end
+
+  local function ctor_body(i)
+    -- Skip a list of member/base initializers, including braced initializers.
+    repeat
+      i = i + 1
+      while ident(s(i)) or s(i) == '::' or s(i) == '<' do
+        if s(i) == '<' then
+          i = angle(i, 1)
+          if not i then return nil end
+        else i = i + 1 end
+      end
+      if (s(i) ~= '(' and s(i) ~= '{') or not ts[i].mate then return nil end
+      i = after(i)
+    until s(i) ~= ','
+    if s(i) == '{' then return i end
+  end
+
+  local scope
+  scope = function(i, stop, owner, member, depth)
+    if depth > 32 then error() end
+    while i < stop do
+      if s(i) == ';' then i = i + 1
+      elseif member and (s(i) == 'public' or s(i) == 'private' or s(i) == 'protected') and s(i + 1) == ':' then
+        i = i + 2
+      else
+        local first, alias = head(i)
+        local kind, name, has_body, declared, qualified = s(first), nil, false, nil, nil
+        local header = first
+        if (aggregate[kind] and (cpp or kind ~= 'class')) or (cpp and kind == 'namespace') then
+          local j = skip_attr(first + 1)
+          if kind == 'enum' and cpp and (s(j) == 'class' or s(j) == 'struct') then j = skip_attr(j + 1) end
+          if ident(s(j)) then
+            name = s(j)
+            j = skip_attr(j + 1)
+            if cpp and kind == 'namespace' then
+              while s(j) == '::' and ident(s(j + 1)) do name = name .. '::' .. s(j + 1); j = j + 2 end
+            end
+            if cpp and s(j) == '<' then j = angle(j, 1) or j end
+            if s(j) == 'final' and cpp then j = j + 1 end
+          end
+          if s(j) == '{' or (name and (s(j) == ';' or (cpp and s(j) == ':'))) then
+            header = j
+            has_body = s(j) ~= ';'
+          else kind = nil end
+        elseif cpp and kind == 'extern' and (s(first + 1) == '"C"' or s(first + 1) == '"C++"') then
+          if s(first + 2) == '{' then header = first + 2; has_body = true; kind = 'linkage'
+          else kind = nil; header = skip_attr(first + 2); first = header end
+        else kind = nil end
+        local j, assignment = header, false
+        local done = false
+        while j < stop do
+          local v = s(j)
+          if v == ';' then
+            if kind and name and kind ~= 'union' and not has_body then emit(kind, name, owner, ts[i], ts[j].line)
+            elseif alias then aliases(first, j, owner, ts[i])
+            elseif declared then emit((member or qualified) and 'method' or 'prototype', declared, qualified or owner, ts[i], ts[j].line) end
+            i = j + 1
+            done = true
+            break
+          elseif v == '{' then
+            local close = ts[j].mate
+            if has_body then
+              local last = close
+              if kind ~= 'namespace' and kind ~= 'linkage' and close then
+                last = close + 1
+                while last < stop and s(last) ~= ';' do
+                  if s(last) == '}' or (nonname[s(last)] and not attr[s(last)]) or
+                     (opens[s(last)] and not ts[last].mate) then break end
+                  last = after(last)
+                end
+                if last >= stop or s(last) ~= ';' then last = nil end
+              end
+              if last and name and kind ~= 'union' then emit(kind, name, owner, ts[i], ts[last].line) end
+              if kind ~= 'enum' then
+                local inside = name or owner
+                local is_member = cpp and aggregate[kind] or (kind == 'linkage' and member)
+                if kind == 'namespace' or kind == 'linkage' or aggregate[kind] then
+                  scope(j + 1, close or stop, inside, is_member, depth + 1)
+                end
+              end
+              if alias and last then aliases(close + 1, last, owner, ts[i]) end
+              if not last then partial = true; return end
+              i = last + 1
+              done = true
+              break
+            elseif declared then
+              if not close then partial = true; return end
+              emit((member or qualified) and 'method' or 'func', declared, qualified or owner, ts[i], ts[close].line)
+              i = close + 1
+              done = true
+              break
+            end
+            if not close then partial = true; return end
+            j = close + 1
+          elseif v == '(' or v == '[' then
+            if not ts[j].mate then partial = true; return end
+            if v == '(' and not (kind or alias or assignment or declared) then
+              declared, qualified = callable(j, first, owner, member)
+              if not declared and not nonname[s(j - 1)] then assignment = true end
+            end
+            j = after(j)
+          elseif v == ':' and cpp and declared then
+            j = ctor_body(j)
+            if not j then partial = true; return end
+          elseif v == '=' then assignment = true; j = j + 1
+          elseif v == ',' and declared then declared = nil; assignment = true; j = j + 1
+          else j = j + 1 end
+        end
+        if not done then partial = true; return end
+      end
+    end
+  end
+
+  scope(1, #ts + 1, '', false, 0)
+  table.sort(records, function(a, b)
+    if a.p ~= b.p then return a.p < b.p end
+    return a.order < b.order
+  end)
+  local rows = {}
+  for i = 1, #records do rows[i] = records[i].row end
+  return partial and 'partial' or 'complete', rows
+end
+
+-- EOF: "cfamily.lua"
