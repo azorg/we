@@ -5,6 +5,7 @@
 import math
 import os
 from pathlib import Path
+import re
 import selectors
 import shutil
 import signal
@@ -101,6 +102,35 @@ def check_wav(folder):
           f"quiet={quiet:.2f} dBFS, full={loud:.2f} dBFS")
 
 
+def check_sample_clock():
+    # Two constant levels make a misplaced stop boundary visible byte-for-byte.
+    # This synthetic clock has a known origin; live input needs separate anchoring.
+    for size in (160, 1024, 1600):
+        expr = rf"aevalsrc=if(lt(n\,16000)\,0.125\,0.25):s=16000:d=1.2:n={size}"
+        proc = subprocess.run([
+            "ffmpeg", "-nostdin", "-hide_banner", "-nostats", "-loglevel", "info",
+            "-f", "lavfi", "-i", expr, "-af", "aformat=sample_fmts=s16,ashowinfo",
+            "-f", "s16le", "pipe:1",
+        ], capture_output=True, check=True, timeout=5)
+        frames = re.findall(rb"pts:(-?\d+) .*?nb_samples:(\d+)", proc.stderr)
+        blocks = []
+        cursor = 0
+        for start, count in frames:
+            first, length = int(start), int(count)
+            check(first == cursor and length > 0, "discontinuous sample clock")
+            cursor += length
+            # Deliver the boundary frame late, including its post-stop suffix.
+            blocks.append((1, 1080 if cursor >= RATE else 900, first,
+                           proc.stdout[first * 2:cursor * 2]))
+        check(cursor == 19200 and len(proc.stdout) == cursor * 2, "frame metadata mismatch")
+        status, captured = capture(blocks, RATE, 1)
+        check(status == "complete" and captured == struct.pack("<h", 4096) * RATE,
+              "lost or retained the wrong samples at stop")
+        check(proc.stdout[len(captured):] == struct.pack("<h", 8192) * 3200,
+              "fixture missing post-stop samples")
+        print(f"sample clock: block={size} frames={len(frames)} kept={RATE} discarded=3200")
+
+
 def check_stop(folder, abort, chunk=1024):
     # A synthetic real-time source, never a physical device.
     partial = folder / "pending.wav"
@@ -152,6 +182,7 @@ if __name__ == "__main__":
     check_boundaries()
     if not shutil.which("ffmpeg"):
         raise SystemExit("BLOCKED: ffmpeg not installed")
+    check_sample_clock()
     with tempfile.TemporaryDirectory(prefix="we-audio-") as tmp:
         check_wav(Path(tmp))
         check_stop(Path(tmp), False)
