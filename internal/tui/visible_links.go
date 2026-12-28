@@ -15,6 +15,39 @@ type transcriptLink struct {
 	image            bool
 }
 
+// terminalHyperlinks reports whether OSC 8 can replace the visible URL.
+func (s *session) terminalHyperlinks() bool {
+	if !s.colors || !s.rawMode {
+		return false
+	}
+	switch s.cfg.Terminal.Hyperlinks {
+	case "true":
+		return true
+	case "", "auto":
+		return supportsTerminalHyperlinks(imageEnv)
+	default:
+		return false
+	}
+}
+
+func supportsTerminalHyperlinks(env ImageEnv) bool {
+	// Outer-terminal hints can leak through a multiplexer without OSC 8 forwarding.
+	if imagesEnvBlocked(env) || env.lookup("STY") != "" || strings.EqualFold(env.lookup("TERMINAL_EMULATOR"), "JetBrains-JediTerm") {
+		return false
+	}
+	switch strings.ToLower(env.lookup("TERM_PROGRAM")) {
+	case "alacritty", "ghostty", "iterm.app", "kitty", "vscode", "warpterminal", "wezterm", "zed":
+		return true
+	}
+	switch strings.ToLower(env.lookup("TERM")) {
+	case "alacritty", "alacritty-direct", "xterm-ghostty", "xterm-kitty":
+		return true
+	}
+	return env.lookup("ALACRITTY_WINDOW_ID") != "" || env.lookup("GHOSTTY_RESOURCES_DIR") != "" ||
+		env.lookup("ITERM_SESSION_ID") != "" || env.lookup("KITTY_WINDOW_ID") != "" ||
+		env.lookup("WARP_SESSION_ID") != "" || env.lookup("WEZTERM_PANE") != "" || env.lookup("WT_SESSION") != ""
+}
+
 func transcriptHTTPLink(raw string) bool {
 	u, err := url.Parse(raw)
 	return err == nil && u.User == nil && u.Hostname() != "" && (u.Scheme == "http" || u.Scheme == "https")

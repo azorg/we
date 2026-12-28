@@ -5829,7 +5829,11 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check("graph TD" in text and "A-->B" in text, f"UI-079 Mermaid source text missing:\n{text}")
             check("inline code and bold and RICH-MARKDOWN-DONE" in text,
                   f"UI-079 inline markdown rendered wrong:\n{text}")
+            check("1 (https://example.org/reference)" in text,
+                  f"UI-079 named link has no visible URL under tmux:\n{text}")
+            check("Copy link (Alt+L)" in text, "UI-079 link copy unavailable in fallback")
             ansi = "\n".join(tmux.capture(session, ansi=True))
+            check("\x1b]8;" not in ansi, "UI-079 unexpected OSC 8 under tmux auto")
             check("\x1b[" in ansi, "UI-079 color capture has no SGR sequences")
             check("\\x1b_G" not in ansi and "]1337;" not in ansi,
                   "UI-079 terminal graphics escape emitted for an inline image")
@@ -5837,7 +5841,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             save_artifact("UI-079", session)
             return (
                 "LaTeX/Mermaid fences render as labelled text fallback with their source, "
-                "@pic.png stays a filename label, no Kitty/iTerm2 "
+                "@pic.png stays a filename label, Markdown URL visible without OSC 8, no Kitty/iTerm2 "
                 "graphics escapes, layout <=80"
             )
         finally:
@@ -8431,6 +8435,7 @@ class MockRichMarkdownLLM:
         "before math\n\n"
         "```latex\nx^2 + y^2 = r^2\n```\n\n"
         "```mermaid\ngraph TD\nA-->B\n```\n\n"
+        "[1](https://example.org/reference)\n\n"
         "inline `code` and **bold** and RICH-MARKDOWN-DONE"
     )
 

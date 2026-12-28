@@ -2138,7 +2138,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 			if s.sess != nil && s.sess.Header.ID != "" {
 				sid = s.sess.Header.ID
 			}
-			writeTerminalQuiet(out, formatFullscreenExitOutputMode(s.transcript, sid, s.cfg.FullscreenExitOutput))
+			writeTerminalQuiet(out, s.fullscreenExitOutput(sid))
 		}
 	}()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
@@ -3206,7 +3206,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	for i := range outRows {
 		outRows[i] = fitTerminalRow(s.applyBaseBackground(outRows[i], cols), cols)
 	}
-	if !s.colors || s.cfg.Terminal.Hyperlinks == "false" {
+	if !s.terminalHyperlinks() {
 		for i := range outRows {
 			outRows[i] = stripLinkMetadata(outRows[i])
 		}
@@ -3415,6 +3415,35 @@ func limitExitTranscriptLines(lines []string) []string {
 	}
 	out = append(out, tail...)
 	return out
+}
+
+func (s *session) fullscreenExitOutput(sid string) string {
+	mode := s.cfg.FullscreenExitOutput
+	if s.terminalHyperlinks() || strings.EqualFold(strings.TrimSpace(mode), "resume-hint") {
+		return formatFullscreenExitOutputMode(s.transcript, sid, mode)
+	}
+	if !s.mirrorBase() {
+		return stripLinkMetadata(formatFullscreenExitOutputMode(s.transcript, sid, mode))
+	}
+	// Links saved before a setting change may carry only a label in the flat
+	// mirror. Re-render those elements before removing the internal markers.
+	var lines []string
+	start := 0
+	for i, n := range s.flatElemRowCount {
+		el := s.elements[i]
+		end := start + n
+		if (el.Kind == entryUser || el.Kind == entryAssistant) &&
+			(hasLinkCandidate(el.Markdown) || hasLinkCandidate(el.DisplayMarkdown)) {
+			for _, row := range s.elementViewRowsAt(el, false, max(1, s.markdownWidth())) {
+				lines = append(lines, row.text)
+			}
+		} else {
+			lines = append(lines, s.transcript[start:end]...)
+		}
+		start = end
+	}
+	lines = append(lines, s.transcript[start:]...)
+	return stripLinkMetadata(formatFullscreenExitOutputMode(lines, sid, mode))
 }
 
 // formatFullscreenExitOutput renders the transcript tail and resume hint

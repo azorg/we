@@ -612,7 +612,7 @@ func (s *session) markdownStyle(group string, width int) markdown.Style {
 	style.SyntaxString = firstNonEmpty(s.theme.SyntaxString, style.SyntaxString)
 	style.SyntaxComment = firstNonEmpty(s.theme.SyntaxComment, style.SyntaxComment)
 	style.SyntaxNumber = firstNonEmpty(s.theme.SyntaxNumber, style.SyntaxNumber)
-	style.Hyperlinks = s.colors && s.rawMode && s.cfg.Terminal.Hyperlinks != "false"
+	style.Hyperlinks = s.terminalHyperlinks()
 	style.LinkMetadata = s.rawMode && !s.regularMode
 	return style
 }
@@ -1370,6 +1370,7 @@ type transcriptRenderSignature struct {
 	elementCount     int
 	regular          bool
 	colors           bool
+	hyperlinks       bool
 	theme            Theme
 	lang             i18n.Lang
 	outputLevel      string
@@ -1396,6 +1397,7 @@ func (s *session) transcriptSignature(regular bool) transcriptRenderSignature {
 		elementCount:     len(s.elements),
 		regular:          regular,
 		colors:           s.colors,
+		hyperlinks:       s.terminalHyperlinks(),
 		theme:            s.theme,
 		lang:             s.lang,
 		outputLevel:      s.outputLevel(),

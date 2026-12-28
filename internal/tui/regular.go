@@ -92,6 +92,7 @@ func (s *session) regularNewHistory(cols int) []string {
 		s.regularElementIdx = 0
 	}
 	var out []string
+	hyperlinks := s.terminalHyperlinks()
 	for idx := s.regularElementIdx; idx < len(s.elements); idx++ {
 		el := s.elements[idx]
 		if el.Printed {
@@ -129,6 +130,9 @@ func (s *session) regularNewHistory(cols int) []string {
 						line, _ = s.styleTranscriptLine(line, vr, vr.group, cols)
 					}
 					line = fitTerminalRow(line, cols)
+					if !hyperlinks {
+						line = stripLinkMetadata(line)
+					}
 					out = append(out, line)
 				}
 			}
