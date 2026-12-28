@@ -495,7 +495,7 @@ var apiCurated = []struct{ sig, ru, en string }{
 	{"registerFlag{name, description, handler}", "зарегистрировать длинную опцию", "register a long flag"},
 	{"registerProvider{name, ...}", "зарегистрировать провайдера (permissions.providers)", "register a dynamic provider (permissions.providers)"},
 	{"registerRenderer{kind, ...} / registerMessageRenderer / registerEntryRenderer / registerToolRenderer", "пользовательский рендерер UI", "custom UI renderer"},
-	{"on(event, handler)", "подписаться на событие/хук (message_end, turn_end, tool_call, tool_call_before, agent_settled, subagent_start, subagent_end, session_before_compact, ...)", "subscribe to an event/hook"},
+	{"on(event, handler)", "подписаться на событие/хук (message_end, turn_end, tool_call, tool_call_before, agent_settled, response_presented, subagent_start, subagent_end, session_before_compact, ...)", "subscribe to an event/hook such as response_presented"},
 	{"we.permission(name)", "проверить право из манифеста", "check a manifest permission"},
 	{"we.config.get(key) / set(key, value) / schema()", "чтение/запись настроек we по схеме", "read/write we configuration by schema"},
 	{"we.net.requestAsync({url=..., ...})", "фоновый HTTP → ID (net и session-tasks, без net-ask)", "background HTTP → ID (net and session-tasks, no net-ask)"},

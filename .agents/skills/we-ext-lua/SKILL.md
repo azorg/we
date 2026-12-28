@@ -32,6 +32,11 @@ description: 'Разработка и правка Lua-расширений we: 
   `"command:<name>"`; команда возвращает **строку**, не таблицу;
   инструмент — строку/таблицу по контракту. Неизвестное имя —
   `error(...)`. Хук вызывается, только если он объявлен в `hooks`.
+- **Вывод ответа.** Для действия после записи финального ответа подписаться
+  на `response_presented` в `provides.hooks`. `text` — оригинал,
+  `display_text` — версия для отображения. `message:assistant_markdown`
+  принимает `args.input.text`, возвращает Markdown, не ANSI. Для обычного
+  уведомления об окончании работы остаётся `agent_settled`.
 - **События.** Завершение работы агента — `agent_settled`, а не
   `agent_end` (последний завершает лишь низкоуровневый run). Для
   субагента — `subagent_end`. Проверять смену сессии по
@@ -185,7 +190,7 @@ Lua API обновите правила выше и этот инвентарь.
 <!-- lua-events:begin -->
 `after_provider_response` `agent_end` `agent_settled` `agent_start` `before_agent_start` `before_provider_request`
 `compact` `context` `context_with_system` `error` `finalization_fallback` `input`
-`message_end` `message_start` `message_update` `provider_recovery_proposal` `provider_stream_event` `retry` `retry_ready` `session_before_compact`
+`message_end` `message_start` `message_update` `provider_recovery_proposal` `provider_stream_event` `response_presented` `retry` `retry_ready` `session_before_compact`
 `session_compact` `session_compact_failed` `step_checkpoint` `subagent_end` `subagent_start` `text_delta`
 `thinking_delta` `tool_call` `tool_call_before` `tool_end` `tool_execution_end` `tool_execution_start`
 `tool_execution_update` `tool_result` `tool_start` `turn_end` `turn_start` `usage`

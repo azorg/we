@@ -17,7 +17,7 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `registerFlag{name, description, handler}` — register a long flag
 - `registerProvider{name, ...}` — register a dynamic provider (permissions.providers)
 - `registerRenderer{kind, ...} / registerMessageRenderer / registerEntryRenderer / registerToolRenderer` — custom UI renderer
-- `on(event, handler)` — subscribe to an event/hook
+- `on(event, handler)` — subscribe to an event/hook such as response_presented
 - `we.permission(name)` — check a manifest permission
 - `we.config.get(key) / set(key, value) / schema()` — read/write we configuration by schema
 - `we.net.requestAsync({url=..., ...})` — background HTTP → ID (net and session-tasks, no net-ask)

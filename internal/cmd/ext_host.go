@@ -162,6 +162,9 @@ func (h *extHost) enqueueEvent(name string, payload any) error {
 	if name == "" {
 		return errors.New("events.emit: event name is required")
 	}
+	if name == ext.ResponsePresentedHook {
+		return errors.New("events.emit: reserved frontend event")
+	}
 	if payload != nil {
 		data, err := json.Marshal(payload)
 		if err != nil {
@@ -1813,6 +1816,12 @@ func (h *extHost) registerRenderer(extensionName string, raw any, rt extToolRunt
 			out, err := spec.Invoke(ctx, input)
 			if err != nil {
 				return "", err
+			}
+			if kind == "message" && name == "assistant_markdown" {
+				if text, ok := out.(string); ok {
+					return text, nil
+				}
+				return "", errors.New("renderer: expected Markdown string")
 			}
 			switch v := out.(type) {
 			case string:

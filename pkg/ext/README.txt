@@ -76,6 +76,10 @@ const ManifestDBMaxMBDefault = 32
 const ManifestDBMaxMBMax = 256
     ManifestDBMaxMBMax is the maximum allowed per-extension SQLite quota.
 
+const ResponsePresentedHook = "response_presented"
+    ResponsePresentedHook is emitted by the frontend after writing a final
+    reply.
+
 const ToolFilterHook = "tool_call_before"
     ToolFilterHook is reserved for synchronous authorization, not event
     delivery.

@@ -17,7 +17,7 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `registerFlag{name, description, handler}` — зарегистрировать длинную опцию
 - `registerProvider{name, ...}` — зарегистрировать провайдера (permissions.providers)
 - `registerRenderer{kind, ...} / registerMessageRenderer / registerEntryRenderer / registerToolRenderer` — пользовательский рендерер UI
-- `on(event, handler)` — подписаться на событие/хук (message_end, turn_end, tool_call, tool_call_before, agent_settled, subagent_start, subagent_end, session_before_compact, ...)
+- `on(event, handler)` — подписаться на событие/хук (message_end, turn_end, tool_call, tool_call_before, agent_settled, response_presented, subagent_start, subagent_end, session_before_compact, ...)
 - `we.permission(name)` — проверить право из манифеста
 - `we.config.get(key) / set(key, value) / schema()` — чтение/запись настроек we по схеме
 - `we.net.requestAsync({url=..., ...})` — фоновый HTTP → ID (net и session-tasks, без net-ask)

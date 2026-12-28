@@ -1365,7 +1365,7 @@ end
   `session_before_compact`, `session_compact`, `session_compact_failed`,
   `session_before_tree`, `session_tree`, `session_shutdown`.
 - Агент, сообщения и инструменты: `input`, `before_agent_start`,
-  `agent_start`, `agent_end`, `agent_settled`, `turn_start`, `turn_end`, `message_start`,
+  `agent_start`, `agent_end`, `agent_settled`, `response_presented`, `turn_start`, `turn_end`, `message_start`,
   `message_update`, `message_end`, `tool_call`, `tool_result`,
   `tool_execution_start`, `tool_execution_update`, `tool_execution_end`,
   `subagent_start`, `subagent_end`,
@@ -1461,6 +1461,47 @@ provides:
 Колбэк вызывается как `invoke("renderer:<kind>:<name>", input)`, когда слой
 рендеринга TUI запрашивает отрисовку; недопустимые виды и дубли
 пропускаются с предупреждениями.
+
+#### Представление Markdown и момент вывода ответа
+
+Если нужно преобразовать Markdown перед штатной отрисовкой, зарегистрируйте
+`assistant_markdown`. В отличие от `assistant`, который возвращает готовые
+строки и имеет приоритет, этот рендерер возвращает Markdown. Таблицы, формулы
+и Mermaid остаются в распоряжении TUI. Результат кэшируется: изменение ширины
+не вызывает скрипт повторно. При преобразовании не загружаются изображения.
+Непустая строка UTF-8 до 1 МиБ, без управляющих символов кроме LF и TAB;
+ошибка или непригодный результат оставляет исходный Markdown. Обработчик
+получает готовый блок, а не дельты. Он не меняет историю и не подтверждает
+успех хода. Не выполняйте в нём побочные действия или долгие операции.
+
+Для реакции после записи финального ответа добавьте `response_presented` в
+`provides.hooks`. Событие не заменяет `agent_settled`: первое означает, что
+фронтенд записал вывод, второе — что агент закончил работу. Поля события:
+`session_id` (может быть пустым), `turn_id` (непрозрачный ID выдачи),
+`reason` (`completed`), `frontend` (`cli`, `line`, `regular`, `fullscreen`),
+`text` (оригинал), `display_text` (представление до раскладки или результат
+`assistant`). Не записывайте содержимое в журнал: оно может быть личным.
+Не пытайтесь создать событие через `we.events.emit`. При ошибке записи,
+отмене, прокрутке, повторном открытии, JSON/RPC события нет. Запись кадра не
+гарантирует физического показа каждого символа. В текстовом CLI представление
+совпадает с оригиналом; процесс завершается без ожидания фоновых задач.
+
+```yaml
+provides:
+  hooks: [response_presented]
+```
+
+```lua
+registerMessageRenderer("assistant_markdown", {handler = function(args)
+  return "**Answer**\n\n" .. args.input.text
+end})
+
+on("response_presented", function(p)
+  if p.frontend == "fullscreen" or p.frontend == "regular" then
+    we.ui.setStatus("Answer displayed")
+  end
+end)
+```
 
 ### Prompt- и skill-рантаймы
 

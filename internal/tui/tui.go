@@ -5,6 +5,7 @@ package tui
 import (
 	"bufio"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -34,6 +35,11 @@ import (
 )
 
 type session struct {
+	pendingPresentation   map[string]any
+	presentationDone      <-chan struct{}
+	presentedSource       string
+	lastDisplay           string
+	frameFailed           bool
 	delivery              *ext.TaskDelivery
 	opts                  Options
 	logicalWorkDir        string
@@ -1408,6 +1414,9 @@ func (s *session) startPreparedExec(ctx context.Context, line, expanded string, 
 	s.streamThinking = ""
 	s.streamSegments = nil
 	s.streamCommitted = false
+	s.frameFailed = false
+	s.lastDisplay = ""
+	s.presentedSource = ""
 	s.turnSteps = 0
 	s.turnStart = time.Now()
 	s.clearRetryStatus()
@@ -1790,6 +1799,17 @@ func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 			s.ensureBlankLine()
 		}
 	}
+	if ctx.Err() == nil && res.Outcome.Reason == core.FinishCompleted && strings.TrimSpace(res.Text) != "" && s.opts.ExtensionEvent != nil && !s.frameFailed && s.lastDisplay != "" && s.presentedSource == res.Text {
+		frontend := "line"
+		if s.rawMode {
+			frontend = "fullscreen"
+			if s.regularMode {
+				frontend = "regular"
+			}
+		}
+		s.presentationDone = ctx.Done()
+		s.pendingPresentation = map[string]any{"session_id": s.effectiveSessionID(), "turn_id": rand.Text(), "text": res.Text, "display_text": s.lastDisplay, "reason": string(res.Outcome.Reason), "frontend": frontend}
+	}
 	s.recordRunOutcome(res)
 	s.saveCurrentSession(ctx)
 }
@@ -1916,11 +1936,40 @@ func (s *session) runLine(ctx context.Context) error {
 	return s.runLineLoop(ctx, inFile)
 }
 
+// finishPresentation consumes the pending signal even on failed output.
+func (s *session) finishPresentation(ok bool) {
+	payload := s.pendingPresentation
+	s.pendingPresentation = nil
+	done := s.presentationDone
+	s.presentationDone = nil
+	select {
+	case <-done:
+		return
+	default:
+	}
+	if ok && payload != nil && !s.exited && payload["session_id"] == s.effectiveSessionID() {
+		s.emitExtension(ext.ResponsePresentedHook, payload)
+	}
+}
+
+func (s *session) writeFrame(out io.Writer, frame string) {
+	n, err := io.WriteString(out, frame)
+	if (err != nil || n != len(frame)) && s.presentedSource != "" {
+		s.frameFailed = true
+	}
+	s.finishPresentation(!s.frameFailed)
+}
+
 func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 	flush := func() {
+		ok := true
 		for _, t := range s.transcript {
-			uiOutWriteln(s.out, t)
+			line := t + "\n"
+			if n, err := io.WriteString(s.out, line); err != nil || n != len(line) {
+				ok = false
+			}
 		}
+		s.finishPresentation(ok && ctx.Err() == nil)
 		s.transcript = nil
 		s.elements = nil
 		s.flatMirror = nil
@@ -3298,7 +3347,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		cursorShow = "\x1b[?25l"
 	}
 	fmt.Fprintf(&b, "\x1b[%d;%dH%s", cursorRowAbs, cursorColAbs, cursorShow)
-	writeTerminalQuiet(out, b.String())
+	s.writeFrame(out, b.String())
 }
 
 // filterExitTranscriptLines drops startup help/resource sections from the

@@ -548,6 +548,17 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Сервис | `we exec/argv` (если разрешено), `we.storage.get/set/delete/list/namespace` (per-extension), `we.session.state.get/set/delete/list` (`permissions.session-state`), `we.db.open/list` (`permissions.db`), `events.emit` (внутренние) |
 | Контекст | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` — обновляются хостом перед вызовом tool/command/flag/renderer/event/filter/request_append |
 
+Представление ответа (`REQ-EXT-001`, `AC-TUI-01`, D-273). В TUI
+`registerMessageRenderer("assistant_markdown", {handler=...})` принимает
+`args.input.text` и возвращает Markdown до штатного рендера готового блока
+ассистента. Не применяется к дельтам, инструментам или пользовательскому вводу.
+Успешный прежний рендерер `assistant` имеет приоритет. При ошибке, недопустимом
+UTF-8, управляющих символах кроме LF и TAB, пустом или превышающем 1 МиБ
+ответе сохраняется оригинал. Преобразованный Markdown кэшируется для повторной
+раскладки без повторного вызова расширения; источник для истории, контекста
+и копирования исходного ответа не меняется. Не добавлять загрузку изображений
+через преобразование. Рендерер не является признаком успешного завершения.
+
 Доставка `registerShortcut` в Lua (`REQ-EXT-001`, `AC-TUI-01`, UI-080):
 в интерактивном TUI при свободном основном редакторе хост вызывает
 `handler({key=...})` один раз на декодированное свободное сочетание
@@ -791,14 +802,24 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 `session_before_compact`, `session_compact`, `session_compact_failed`,
 `session_before_tree`, `session_tree`, `session_shutdown`.
 Агент/сообщения/инструменты: `before_agent_start`, `agent_start`,
-`agent_end`, `agent_settled`, `turn_start`, `turn_end`, `message_start`,
+`agent_end`, `agent_settled`, `response_presented`, `turn_start`, `turn_end`, `message_start`,
 `message_update`, `message_end`, `tool_execution_start`,
 `tool_execution_update`, `tool_execution_end`, `tool_call`, `tool_result`,
 `subagent_start`, `subagent_end`,
 `user_bash`, `input`, `context`, `context_with_system`,
 `before_provider_request`, `after_provider_response`, `usage`,
 `provider_stream_event`, `model_select`, `thinking_level_select`,
-`step_checkpoint`, `finalization_fallback`. Семантика: `agent_end` — конец
+`step_checkpoint`, `finalization_fallback`. Семантика: `response_presented` — уведомление только явным подписчикам после успешной
+записи финального ответа основного хода `completed` (текстовый CLI, строчный,
+regular и fullscreen TUI). Для TUI это запись кадра активного документа,
+не подтверждение физического показа всех строк. Поля: `session_id` (может быть
+пустым), `turn_id` (уникальный ID выдачи), `text` (исходный итог), `display_text`
+(представление до штатной раскладки либо результат прежнего рендерера),
+`reason`, `frontend`. Одна попытка доставки на ход; не для JSON/RPC, истории,
+повторной отрисовки, отмены, ошибки записи, обрыва или пустого итога.
+Расширения не могут создавать это событие через `events.emit`. Проверка:
+`TestVoiceFinalEvents`, `TestResponsePresented`, `TestAssistantMarkdown`.
+`agent_end` — конец
 одного низкоуровневого запуска агента; `agent_settled` — работа полностью
 завершена (после повторов, компакции, продолжений и очередей), и только по
 нему расширения-уведомления о завершении MUST подавать сигнал (например,

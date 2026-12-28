@@ -138,6 +138,7 @@ func collect() { collect("session_before_compact") }
 `,
 		"pkg/ext/const.go": `package ext
 const ToolFilterHook = "tool_call_before"
+const ResponsePresentedHook = "response_presented"
 `,
 		"pkg/ext/lua_recovery.go": `package ext
 const LuaRecoveryHook = "provider_recovery_proposal"
@@ -152,7 +153,7 @@ const LuaRecoveryHook = "provider_recovery_proposal"
 			t.Errorf("missing event %q in %v", want, events)
 		}
 	}
-	if strings.Join(events, ",") != "agent_settled,custom_event,provider_recovery_proposal,session_before_compact,session_start,tool_call_before" {
+	if strings.Join(events, ",") != "agent_settled,custom_event,provider_recovery_proposal,response_presented,session_before_compact,session_start,tool_call_before" {
 		t.Errorf("events = %v", events)
 	}
 }

@@ -39,6 +39,7 @@ tags: [инструменты, события, хуки, манифест, пр�
 - `message_update`
 - `provider_recovery_proposal`
 - `provider_stream_event`
+- `response_presented`
 - `retry`
 - `retry_ready`
 - `session_before_compact`

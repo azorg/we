@@ -1342,7 +1342,7 @@ manifest `provides.hooks`). Supported events are:
   `session_before_compact`, `session_compact`, `session_compact_failed`,
   `session_before_tree`, `session_tree`, `session_shutdown`.
 - Agent, messages and tools: `input`, `before_agent_start`, `agent_start`,
-  `agent_end`, `agent_settled`, `turn_start`, `turn_end`, `message_start`,
+  `agent_end`, `agent_settled`, `response_presented`, `turn_start`, `turn_end`, `message_start`,
   `message_update`, `message_end`, `tool_call`, `tool_result`,
   `tool_execution_start`, `tool_execution_update`, `tool_execution_end`,
   `subagent_start`, `subagent_end`, `user_bash`, `context`,
@@ -1434,6 +1434,46 @@ with a name and callback (`registerMessageRenderer`,
 Callbacks are invoked as `invoke("renderer:<kind>:<name>", input)` when the
 TUI renderer layer requests one; invalid kinds and duplicates are skipped with
 warnings.
+
+#### Markdown presentation and final output timing
+
+Register `assistant_markdown` to transform Markdown before native layout.
+Unlike `assistant`, which supplies finished rows and takes precedence, this
+renderer returns Markdown. Tables, math and Mermaid still use native rendering.
+The result is cached across resizes. Transformed Markdown does not load images.
+Return a nonblank UTF-8 string up to 1 MiB, with no controls except LF and TAB.
+Errors and invalid output fall back to the original. The callback receives a
+complete block, not deltas. It does not change history or certify a successful
+turn. Avoid side effects or slow operations in the renderer.
+
+For a reaction after the final write, subscribe to `response_presented` in
+`provides.hooks`. This does not replace `agent_settled`: the former reports
+frontend output, the latter reports agent completion. Fields: `session_id`
+(possibly empty), `turn_id` (opaque presentation ID), `reason` (`completed`),
+`frontend` (`cli`, `line`, `regular`, `fullscreen`), `text` (original),
+`display_text` (pre-layout representation or the output of `assistant`).
+Do not log response contents: they may be private. The hook cannot be emitted
+through `we.events.emit`. No notification on failed writes, cancellation,
+scrolling, history reload or JSON/RPC output. A frame write does not guarantee
+physical visibility of every character. Plain CLI output uses the original
+text and the process exits without waiting for background tasks.
+
+```yaml
+provides:
+  hooks: [response_presented]
+```
+
+```lua
+registerMessageRenderer("assistant_markdown", {handler = function(args)
+  return "**Answer**\n\n" .. args.input.text
+end})
+
+on("response_presented", function(p)
+  if p.frontend == "fullscreen" or p.frontend == "regular" then
+    we.ui.setStatus("Answer displayed")
+  end
+end)
+```
 
 ### Prompt and skill runtimes
 

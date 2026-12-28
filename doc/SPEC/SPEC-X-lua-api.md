@@ -18,6 +18,8 @@
 `register`, `invoke`, `event`, `shutdown`, `tool_call_before` и `request_append` —
 обратные вызовы, определяемые расширением, а не функции, предоставляемые хостом.
 События и этапы вызова проверяются отдельно (`make lua-skill-check`).
+`response_presented` — событие фронтенда; `assistant_markdown` — имя для
+`registerMessageRenderer`, а не новая функция. Оба контракта в SPEC-D §5.
 
 ## 2. Функции хоста
 

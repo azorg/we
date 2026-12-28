@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -24,6 +25,7 @@ import (
 	"github.com/azorg/we/internal/resources"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/redact"
 	"github.com/azorg/we/version"
@@ -727,7 +729,11 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		jsonOut.emit("done", map[string]any{"text": res.Text, "outcome": res.Outcome})
 		return 0
 	}
-	outWriteln(streams.Stdout, res.Text)
+	line := res.Text + "\n"
+	n, writeErr := io.WriteString(streams.Stdout, line)
+	if writeErr == nil && n == len(line) && sigCtx.Err() == nil && res.Outcome.Reason == core.FinishCompleted && strings.TrimSpace(res.Text) != "" {
+		extensionEvent(ext.ResponsePresentedHook, map[string]any{"session_id": sessionID, "turn_id": rand.Text(), "text": res.Text, "display_text": res.Text, "reason": string(res.Outcome.Reason), "frontend": "cli"})
+	}
 	return 0
 }
 

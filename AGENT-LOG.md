@@ -2,6 +2,11 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-28 (AI-ассистент) — D-273: вывод ответа и Markdown
+
+- Реализованы согласованные возможности A4. До правки на `8629bb94` новая проверка `TestVoiceFinalEvents` падала. После — `go test -race ./internal/cmd ./internal/tui ./internal/extapi -run 'Test(VoiceFinalEvents|PresentationCLI|ResponsePresented|AssistantMarkdown|ExtensionRenderersUsedByTUI|Events|AgentSettledSoundExtensionInvokesPaplay)' -count=5` прошёл, как и отдельная проба UI-080.
+- Учтены замечания субагентов: отмена до записи, ошибки/короткие записи, повторная раскладка без повторного Lua-вызова. Новый сигнал не меняет код выхода CLI при ошибке writer. Ограничения в RS-0041.
+
 ## 2026-12-28 (AI-ассистент) — A4: RS-0041
 
 - На `c5d8f634` с `TestVoiceFinalEvents` проверены продолжение, вызов инструмента, ошибка после обрыва и следующий успешный ход. `go test -race -count=1 -run '^TestVoiceFinalEvents$' -v ./internal/cmd` показал, что `agent_settled` опережает вывод в строчном TUI. Проба Markdown выявила четыре видимых маркера в каждом примере. Новое событие предложено, не реализовано.

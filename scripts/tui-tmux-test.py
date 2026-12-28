@@ -110,7 +110,17 @@ function invoke(name, args)
   return {tool = name}
 end
 
-function event(name, payload) end
+registerMessageRenderer("assistant_markdown", {handler=function(args)
+  return "**Rendered** " .. args.input.text
+end})
+local presentations = 0
+function event(name, payload)
+  if name == "response_presented" and payload.text == "FINAL-AFTER-DIALOG"
+      and payload.display_text == "**Rendered** FINAL-AFTER-DIALOG" then
+    presentations = presentations + 1
+    we.ui.setWidget("above", "presented " .. presentations)
+  end
+end
 function shutdown() end
 """
 
@@ -5825,7 +5835,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             f.write(
                 "name: uiprobe\nversion: 0.1.0\napi-version: \"1\"\nruntime: lua\n"
                 "description:\n  en: uiprobe extension\n  ru: расширение uiprobe\n"
-                "entry: main.lua\npermissions: {session-timers: true, session-tasks: true, exec: [cat], editor-read: true, editor-write: true, editor-submit: true}\nprovides: {}\n"
+                "entry: main.lua\npermissions: {session-timers: true, session-tasks: true, exec: [cat], editor-read: true, editor-write: true, editor-submit: true}\nprovides: {hooks: [response_presented]}\n"
             )
         with open(os.path.join(ext80, "main.lua"), "w") as f:
             f.write(UI_PROBE_LUA)
@@ -5921,6 +5931,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check("probe dialog title" not in text, f"UI-080 dialog did not close:\n{text}")
             check("probe: selected beta" in text, f"UI-080 dialog answer missing:\n{text}")
             check("FINAL-AFTER-DIALOG" in text, f"UI-080 final answer missing:\n{text}")
+            tmux.wait_text(session, "presented 1")
+            check("Rendered" in text, f"UI-080 Markdown transform missing: {text}")
             # The editor regains focus after the dialog: typing lands there.
             tmux.send(session, text="after-dialog")
             lines = tmux.wait_until(
@@ -5930,6 +5942,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 "editor focus after the extension dialog",
             )
             check(all(visible_len(l) <= 80 for l in lines), "UI-080 final layout wider than 80")
+            check(any("presented 1" in l for l in lines), "UI-080 duplicate presentation on redraw")
             save_artifact("UI-080", session)
             return (
                 "extension command renders notify/status/widgets/footer, the extension tool opens a "

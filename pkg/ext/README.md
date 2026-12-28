@@ -272,6 +272,13 @@ const (
 )
 ```
 
+<a name="ResponsePresentedHook"></a>
+ResponsePresentedHook is emitted by the frontend after writing a final reply.
+
+```go
+const ResponsePresentedHook = "response_presented"
+```
+
 <a name="ToolFilterHook"></a>
 ToolFilterHook is reserved for synchronous authorization, not event delivery.
 
