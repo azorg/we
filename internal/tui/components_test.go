@@ -132,7 +132,7 @@ func TestChatThreeGroupsWithBlankSeparators(t *testing.T) {
 	s.ensureBlankLine()
 	text := strings.Join(s.transcript, "\n")
 	for _, want := range []string{
-		"startup\n\nYou:\n> hello\n\nIntermediate:\n[tool] bash (ok) echo hi\n\nAssistant:\nfinal answer\n",
+		"startup\n\nYou:\nhello\n\nIntermediate:\n[tool] bash (ok) echo hi\n\nAssistant:\nfinal answer\n",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("chat groups/blank lines missing %q:\n%s", want, text)

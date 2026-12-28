@@ -37,6 +37,7 @@ import (
 	"github.com/azorg/we/pkg/menu"
 	"github.com/azorg/we/pkg/proxy"
 	"github.com/azorg/we/pkg/redact"
+	"github.com/azorg/xlog/logx"
 )
 
 // extHost bridges extension runtimes to host capabilities. Callbacks are
@@ -57,7 +58,7 @@ type extHost struct {
 	roles        []agent.Role
 	mode         core.PermissionMode
 	perms        *perm.Service
-	logger       extLogger
+	logger       *logx.Logger
 	audit        *audit.Recorder
 	timers       *ext.LuaTimerHost
 	recovery     *ext.LuaRecoveryHost
@@ -86,13 +87,6 @@ type extHost struct {
 
 	dbMu       sync.Mutex
 	dbManagers map[string]*extDBManager
-}
-
-type extLogger interface {
-	Debug(msg string, args ...any)
-	Info(msg string, args ...any)
-	Warn(msg string, args ...any)
-	Error(msg string, args ...any)
 }
 
 type pendingExtEvent struct {
@@ -1281,7 +1275,7 @@ func (h *extHost) agentSpawn(ctx context.Context, role, prompt string, opts map[
 		engine := h.redactionEngine(cfg)
 		logger := h.logger
 		if logger == nil {
-			logger = newStderrLogger(cfg, io.Discard)
+			logger = logx.Default()
 		}
 		runner = makeSubagentRunner(cfg, h.workspace, h.mode, perms, engine, nil, roles, false, h.trusted, logger, h.audit, h.recoverySource())
 	}

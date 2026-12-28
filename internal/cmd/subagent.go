@@ -16,12 +16,12 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
-	welog "github.com/azorg/we/internal/log"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/policy"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/redact"
 	"github.com/azorg/we/pkg/trust"
+	"github.com/azorg/xlog/logx"
 )
 
 type subagentDepthKey struct{}
@@ -119,7 +119,7 @@ func subagentParentRef(cfg config.Config, raw string) (string, error) {
 	return "", fmt.Errorf("subagent: parent model %q is neither a configured provider/model reference nor a configured model identifier (pass a model override)", raw)
 }
 
-func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionMode, perms *perm.Service, red *redact.Engine, redApprover core.RedactionApprover, roles []agent.Role, noContext, trusted bool, logger welog.Logger, auditRec *audit.Recorder, recovery ...core.RecoveryProposalSource) core.SubagentRunner {
+func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionMode, perms *perm.Service, red *redact.Engine, redApprover core.RedactionApprover, roles []agent.Role, noContext, trusted bool, logger *logx.Logger, auditRec *audit.Recorder, recovery ...core.RecoveryProposalSource) core.SubagentRunner {
 	var recoveryProposals core.RecoveryProposalSource
 	if len(recovery) > 0 {
 		recoveryProposals = recovery[0]
@@ -245,6 +245,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 		if depth+1 < maxDepth {
 			nested = runner
 		}
+		registry := tools.NewDefaultBuiltins()
 		var step atomic.Int64
 		onEvent := func(ev core.Event) {
 			if ev.Type == core.EventTurnEnd {
@@ -258,13 +259,9 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			}
 			switch ev.Type {
 			case core.EventToolStart:
-				logger.Debug("subagent tool start", "role", role.Name, "tool", ev.Tool)
+				logToolStart(logger, "subagent tool start", registry, ev, "role", role.Name)
 			case core.EventToolEnd:
-				if ev.IsError {
-					logger.Warn("subagent tool end", "role", role.Name, "tool", ev.Tool, "error", true, "duration_ms", ev.DurationMs)
-				} else {
-					logger.Debug("subagent tool end", "role", role.Name, "tool", ev.Tool, "error", false, "duration_ms", ev.DurationMs)
-				}
+				logToolEnd(logger, "subagent tool end", ev, "role", role.Name)
 			}
 		}
 		res, err := core.Run(runCtx, core.Options{
@@ -277,7 +274,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			MaxSteps:                   maxSteps,
 			SystemPrompt:               system,
 			Mode:                       subMode,
-			Registry:                   tools.NewDefaultBuiltins(),
+			Registry:                   registry,
 			Client:                     client,
 			Permissions:                perms,
 			Redaction:                  red,

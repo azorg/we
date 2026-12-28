@@ -607,13 +607,9 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		wrappedEvent := func(ev core.Event) {
 			switch ev.Type {
 			case core.EventToolStart:
-				logger.Debug("tool start", "tool", ev.Tool)
+				logToolStart(logger, "tool start", activeRegistry, ev)
 			case core.EventToolEnd:
-				if ev.IsError {
-					logger.Warn("tool end", "tool", ev.Tool, "error", true, "duration_ms", ev.DurationMs)
-				} else {
-					logger.Debug("tool end", "tool", ev.Tool, "error", false, "duration_ms", ev.DurationMs)
-				}
+				logToolEnd(logger, "tool end", ev)
 			}
 			if onEvent != nil {
 				onEvent(ev)

@@ -2312,7 +2312,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.wait_text("weorder", "FINAL-AFTER-TOOLS", 10)
             lines = tmux.capture("weorder")
             text = "\n".join(lines)
-            markers = ["You:", "> Hi", "Intermediate:", "[tool] bash", "Assistant:", "FINAL-AFTER-TOOLS"]
+            markers = ["You:", "Hi", "Intermediate:", "[tool] bash", "Assistant:", "FINAL-AFTER-TOOLS"]
             idx = []
             for marker in markers:
                 pos = text.find(marker)
@@ -3023,7 +3023,31 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Escape")
             tmux.wait_text("we", "wizard cancelled")
             check(not os.path.exists(cfg_path), "cancelled /models branch wrote config.yaml")
-            return "/config theme arrows select, Tab accepts without space/menu close; Esc no-write; /models branch entry/add"
+
+            tmux.send("we", text="/config theme")
+            tmux.send("we", key="Tab")
+            tmux.wait_text("we", "Enter apply, Esc cancel")
+            tmux.send("we", key="Down")
+            tmux.wait_text("we", "value> dracula")
+            tmux.send("we", key="Escape")
+            tmux.wait_until(
+                "we", lambda ls: any(l.strip() == "/config theme" for l in ls)
+                and not any("Enter apply, Esc cancel" in l for l in ls),
+                3, "Esc restores theme draft",
+            )
+            check(not os.path.exists(cfg_path), "cancelled theme picker wrote config.yaml")
+            tmux.send("we", key="Tab")
+            tmux.send("we", key="Down")
+            tmux.send("we", key="Down")
+            tmux.send("we", key="Up")
+            tmux.wait_text("we", "value> dracula")
+            save_artifact("UI-044-theme-picker", "we")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "applied: config:theme=dracula")
+            with open(cfg_path, encoding="utf-8") as f:
+                check("theme: dracula" in f.read(), "selected theme was not persisted")
+            save_artifact("UI-044-theme-applied", "we")
+            return "theme picker Tab/arrows/Enter applies; Esc restores draft without writing; inline completion and /models unchanged"
         finally:
             if tmux.has_session("we"):
                 tmux.kill_session("we")
@@ -4923,7 +4947,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             with open(os.path.join(out_dir, "UI-063.scrollback.txt"), "w") as f:
                 f.write("\n".join(plain) + "\n")
             history = "\n".join(l for l in plain if l.strip())
-            for want in ("You:", "> full history", "Intermediate:", "[tool] bash (ok)", "Assistant:", "FINAL-AFTER-TOOLS"):
+            for want in ("You:", "full history", "Intermediate:", "[tool] bash (ok)", "Assistant:", "FINAL-AFTER-TOOLS"):
                 check(want in history, f"UI-063 scrollback missing {want!r}:\n{history}")
             check(all(any(l.strip() == str(i) for l in plain) for i in range(1, 31)), "UI-063 regular full tool body not in scrollback")
             check(sum(1 for l in plain if l.strip()) > 24, "UI-063 scrollback has fewer than 24 non-empty lines")
@@ -5798,7 +5822,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 "rich markdown answer",
             )
             text = "\n".join(strip_ansi(l) for l in lines)
-            check("> render @pic.png please" in text, f"UI-079 image mention label missing:\n{text}")
+            check("render @pic.png please" in text, f"UI-079 image mention label missing:\n{text}")
             check("[latex text fallback]" in text, f"UI-079 LaTeX fallback marker missing:\n{text}")
             check("x^2 + y^2 = r^2" in text, f"UI-079 LaTeX source text missing:\n{text}")
             check("[mermaid text fallback]" in text, f"UI-079 Mermaid fallback marker missing:\n{text}")
@@ -6132,7 +6156,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, key="Enter")
             tmux.wait_until(
                 session,
-                lambda ls: mock.count >= 1 and any("> UI082-CLIPBOARD" in strip_ansi(l) for l in ls),
+                lambda ls: mock.count >= 1 and any(strip_ansi(l).strip().startswith("UI082-CLIPBOARD") for l in ls),
                 10,
                 "clipboard prompt submitted",
             )
@@ -6168,7 +6192,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.wait_until(
                 session3,
                 lambda ls: any(
-                    "> @/tmp/we-clipboard-" in strip_ansi(l) and ".png" in strip_ansi(l)
+                    strip_ansi(l).strip().startswith("@/tmp/we-clipboard-") and ".png" in strip_ansi(l)
                     for l in ls
                 ),
                 10,
@@ -6270,7 +6294,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 "answer after the image prompt",
             )
             text = "\n".join(strip_ansi(l) for l in lines)
-            check("> look @pic.png" in text, f"UI-083 image mention label missing:\n{text}")
+            check("look @pic.png" in text, f"UI-083 image mention label missing:\n{text}")
             check("[image image/png]" in text, f"UI-083 inline image fallback label missing:\n{text}")
             ansi = "\n".join(tmux.capture(session, ansi=True))
             kitty = chr(27) + "_G"
@@ -6329,7 +6353,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 "math answer",
             )
             text = "\n".join(strip_ansi(l) for l in lines)
-            check("> solve E = mc²" in text, f"UI-084 user inline math missing:\n{text}")
+            check("solve E = mc²" in text, f"UI-084 user inline math missing:\n{text}")
             check("Inline E = mc² solved." in text, f"UI-084 assistant inline math missing:\n{text}")
             check("─" in text, f"UI-084 display fraction bar missing:\n{text}")
             check("$E = mc^2$" not in text, f"UI-084 raw inline math leaked:\n{text}")
@@ -6392,7 +6416,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                     "mermaid answer",
                 )
                 text = "\n".join(strip_ansi(l) for l in lines)
-                check("> draw diagram" in text, f"UI-085 user prompt missing:\n{text}")
+                check("draw diagram" in text, f"UI-085 user prompt missing:\n{text}")
                 if want_art:
                     check("Start" in text and "Finish" in text,
                           f"UI-085 mermaid node labels missing:\n{text}")

@@ -58,7 +58,7 @@ func TestManifestLoggerAndPermissionDiagnostics(t *testing.T) {
 	}{
 		{},
 		{logger: map[string]any{"level": " WARN ", "format": " JSON "}, level: "warn", format: "json"},
-		{logger: map[string]any{"level": "debug"}, level: "debug", want: []Diagnostic{{Field: "logger.level", Message: "manifest hints allow only info, warn or error; use logger.yaml for debug/trace/flood"}}},
+		{logger: map[string]any{"level": "debug"}, level: "debug", want: []Diagnostic{{Field: "logger.level", Message: "manifest hints allow only info, warn or error; use logger-policy.yaml for debug/trace/flood"}}},
 		{logger: map[string]any{"format": 42}, want: []Diagnostic{{Field: "logger.format", Message: "logger.format must be logfmt or json"}}},
 		{logger: map[string]any{"style": "json"}, want: []Diagnostic{{Field: "logger.style", Message: "unknown logger hint (allowed: level, format)"}}},
 	} {

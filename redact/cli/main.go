@@ -12,7 +12,7 @@ import (
 
 	"github.com/azorg/we/pkg/redact"
 	"github.com/azorg/we/version"
-	"github.com/azorg/xlog"
+	"github.com/azorg/xlog/logx"
 )
 
 // IO carries standard streams for testable CLI execution.
@@ -109,7 +109,7 @@ func Main(args []string, streams IO) int {
 	}
 }
 
-func fail(logger *xlog.Logger, err error) int {
+func fail(logger *logx.Logger, err error) int {
 	logError(logger, "redact failed", "error", err)
 	return 2
 }
@@ -143,7 +143,7 @@ func preparePaths(opts *options) error {
 	return nil
 }
 
-func runMask(opts options, streams IO, logger *xlog.Logger) int {
+func runMask(opts options, streams IO, logger *logx.Logger) int {
 	cfg, err := loadConfig(opts)
 	if err != nil {
 		return fail(logger, fmt.Errorf("configuration: %w", err))
@@ -177,7 +177,7 @@ func runMask(opts options, streams IO, logger *xlog.Logger) int {
 	return 0
 }
 
-func runRestore(opts options, streams IO, logger *xlog.Logger) int {
+func runRestore(opts options, streams IO, logger *logx.Logger) int {
 	entries, err := loadDictionary(opts.dictionary, opts.dictFormat, true)
 	if err != nil {
 		return fail(logger, err)
@@ -204,7 +204,7 @@ func runRestore(opts options, streams IO, logger *xlog.Logger) int {
 	return 0
 }
 
-func runRender(opts options, streams IO, logger *xlog.Logger) int {
+func runRender(opts options, streams IO, logger *logx.Logger) int {
 	input, err := readInputs(opts.files, streams.Stdin)
 	if err != nil {
 		return fail(logger, err)

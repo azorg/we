@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/azorg/xlog"
+	"github.com/azorg/xlog/logx"
 )
 
 // extractLogArgs removes -log-* / --log-* logger options before CLI parsing.
@@ -49,7 +50,7 @@ func extractLogArgs(args []string) ([]string, []string) {
 // newLogger builds the xlog logger. LOG_* environment variables and -log-*
 // flags control it; the default is INFO level on stderr. Normal successful runs
 // emit no records, so only errors are expected by default.
-func newLogger(logArgs []string, streams IO) (*xlog.Logger, error) {
+func newLogger(logArgs []string, streams IO) (*logx.Logger, error) {
 	cfg := xlog.DefaultConfig()
 	cfg.Format = "tint"
 	cfg.ColorOff = true
@@ -62,16 +63,16 @@ func newLogger(logArgs []string, streams IO) (*xlog.Logger, error) {
 	}
 	flags.UpdateConfig(&cfg)
 	if f, ok := streams.Stderr.(*os.File); ok && f == os.Stderr {
-		return xlog.New(cfg), nil
+		return logx.New(xlog.New(cfg).Slog()), nil
 	}
 	cfg.Pipe = "null"
 	cfg.File = ""
 	cfg.Rotate.Enable = false
-	return xlog.NewWithWriter(cfg, streams.Stderr), nil
+	return logx.New(xlog.NewWithWriter(cfg, streams.Stderr).Slog()), nil
 }
 
 // logError writes one error record to the configured logger.
-func logError(logger *xlog.Logger, msg string, args ...any) {
+func logError(logger *logx.Logger, msg string, args ...any) {
 	if logger == nil {
 		return
 	}

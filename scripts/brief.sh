@@ -54,23 +54,32 @@ for f in doc/ai/debt/[0-9][0-9][0-9][0-9].*.md; do
 done
 fi
 
-plans=0; plans_ids=""; drafts=0
-for f in doc/ai/plans/*.md; do
+plans=0; plans_ids=""; drafts=0; draft_ids=""
+for f in doc/ai/plans/[0-9][0-9][0-9][0-9].plan-*.md; do
 	[ -f "$f" ] || continue
-	case "$(basename "$f")" in README*|PLANS-STATUS*|INDEX*) continue ;; esac
-	# status is in the header; "in progress" and "draft" counted separately
-	frag=$(head -10 "$f" 2>/dev/null | grep -m1 -i 'статус' \
-		| sed 's/.*[Сс]татус//' | sed 's/^[[:space:]:|]*//' | cut -d'|' -f1 | cut -d';' -f1 | cut -d',' -f1)
-	[ -z "${frag// /}" ] && continue
-	if printf '%s' "$frag" | grep -qiE 'исполнен|выполнен|закрыт|заверш|отмен|принят|действует'; then
-		continue
-	fi
-	if printf '%s' "$frag" | grep -qiE 'в работе|ожида|идёт|идет'; then
-		plans=$((plans + 1))
-		plans_ids="$plans_ids$(basename "$f" | grep -oE '^[0-9]+' || true) "
-	elif printf '%s' "$frag" | grep -qiE 'черновик|предложен|согласован'; then
-		drafts=$((drafts + 1))
-	fi
+	# Read only header metadata, including the legacy date · status line.
+	st=''; rows=0
+	while IFS= read -r line || [[ -n $line ]]; do
+		((++rows <= 20)) || break
+		[[ $line == '## '* ]] && break
+		if [[ $line =~ ^[\|*\ -]*(Статус|статус|СТАТУС)[\ *]*[:\|][\ *]*([^\|]*) ]]; then
+			st=${BASH_REMATCH[2]}
+			break
+		elif [[ $line =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ ·\ +(.+) ]]; then
+			st=${BASH_REMATCH[1]}
+			break
+		fi
+	done < "$f"
+	id=${f##*/}; id=${id%%.*}
+	# Match the start of the status, not stage notes. Use explicit case
+	# variants because make exports LC_ALL=C (no Cyrillic case folding).
+	case "$st" in
+		''|В\ РАБОТЕ/ВЫПОЛНЕНО*|'в работе/выполнено'*|'В работе/выполнено'*) continue ;;
+		выполн*|Выполн*|ВЫПОЛН*|исполн*|Исполн*|ИСПОЛН*|закрыт*|Закрыт*|ЗАКРЫТ*|заверш*|Заверш*|ЗАВЕРШ*|отмен*|Отмен*|ОТМЕН*|реализован*|Реализован*|РЕАЛИЗОВАН*) continue ;;
+		черновик*|Черновик*|ЧЕРНОВИК*|предложен*|Предложен*|ПРЕДЛОЖЕН*|согласован*|Согласован*|СОГЛАСОВАН*)
+			drafts=$((drafts + 1)); draft_ids="$draft_ids$id " ;;
+		*) plans=$((plans + 1)); plans_ids="$plans_ids$id " ;;
+	esac
 done
 
 audits=0
@@ -143,7 +152,9 @@ if [ -z "$backlog_line" ] && [ -d doc/ai/backlog ]; then
 fi
 
 echo "[BRIEF] TODO: $todo${todo_top:+ (${todo_top% })} | debt: $debt${debt_ids:+ [$debt_ids]}${debt_flag_disp:+ | red flag: $debt_flag_disp}"
-echo "Plans: $plans${plans_ids:+ [${plans_ids% }]}${drafts:+ +${drafts} draft} | audits: $audits | bugs: $bugs${bugs_ids:+ [${bugs_ids% }]} | ADR: $adr${adr_ids:+ [${adr_ids% }]}"
+draft_summary=""
+if [ "$drafts" -gt 0 ]; then draft_summary=" +$drafts draft [${draft_ids% }]"; fi
+echo "Plans: $plans${plans_ids:+ [${plans_ids% }]}$draft_summary | audits: $audits | bugs: $bugs${bugs_ids:+ [${bugs_ids% }]} | ADR: $adr${adr_ids:+ [${adr_ids% }]}"
 if [ "$todo" -gt 6 ]; then
 	echo "Warning: more than 6 open items — §5.14a (the list became storage)"
 fi

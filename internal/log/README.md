@@ -15,12 +15,14 @@ provided by github.com/azorg/xlog. The package does not log secrets.
 ## Index
 
 - [Constants](#constants)
+- [func DiskBudget](#DiskBudget)
+- [func Multi](#Multi)
 - [func New](#New)
 - [func NewFile](#NewFile)
 - [func NewWriterLogger](#NewWriterLogger)
-- [func Nop](#Nop)
 - [type Config](#Config)
   - [func LoadConfig](#LoadConfig)
+  - [func LoadCoreConfig](#LoadCoreConfig)
   - [func (Config) ResolveCore](#Config.ResolveCore)
   - [func (Config) ResolveExtension](#Config.ResolveExtension)
 - [type CoreConfig](#CoreConfig)
@@ -29,15 +31,6 @@ provided by github.com/azorg/xlog. The package does not log secrets.
 - [type ExtensionSettings](#ExtensionSettings)
 - [type ExtensionsConfig](#ExtensionsConfig)
 - [type FileConfig](#FileConfig)
-- [type Logger](#Logger)
-- [type MultiLogger](#MultiLogger)
-  - [func Multi](#Multi)
-  - [func (*MultiLogger) Debug](#MultiLogger.Debug)
-  - [func (*MultiLogger) Error](#MultiLogger.Error)
-  - [func (*MultiLogger) Flood](#MultiLogger.Flood)
-  - [func (*MultiLogger) Info](#MultiLogger.Info)
-  - [func (*MultiLogger) Trace](#MultiLogger.Trace)
-  - [func (*MultiLogger) Warn](#MultiLogger.Warn)
 - [type RotatingWriter](#RotatingWriter)
   - [func NewRotatingWriter](#NewRotatingWriter)
   - [func NewRotatingWriterBudget](#NewRotatingWriterBudget)
@@ -84,49 +77,59 @@ file is created or opened for writing (SPEC-F C-01, D-001).
 const O_NOFOLLOW = syscall.O_NOFOLLOW
 ```
 
+<a name="DiskBudget"></a>
+## func [DiskBudget](<config.go#L120-L129>)
+
+DiskBudget reads the separate policy's disk limit, falling back to the legacy policy.
+
+```go
+func DiskBudget(dir string, legacy *Config) (int, error)
+```
+
+<a name="Multi"></a>
+## func [Multi](<log.go#L91-L99>)
+
+Multi builds a logger forwarding to every non-nil logger's handler.
+
+```go
+func Multi(loggers ...*logx.Logger) *logx.Logger
+```
+
 <a name="New"></a>
-## func [New](<log.go#L14-L32>)
+## func [New](<log.go#L16-L34>)
 
 New returns an xlog logger writing logfmt records to w at level.
 Empty level defaults to "info". Passing io.Discard gives a quiet logger.
 
 ```go
-func New(level string, w io.Writer) *xlog.Logger
+func New(level string, w io.Writer) *logx.Logger
 ```
 
 <a name="NewFile"></a>
-## func [NewFile](<log.go#L37-L63>)
+## func [NewFile](<log.go#L39-L65>)
 
 NewFile returns an xlog logger writing logfmt records to a 0600 file with
 rotation enabled (maxSizeMB per file, maxAgeDays/maxBackups retention).
 The file is created on demand; errors are handled by xlog.
 
 ```go
-func NewFile(level, path string, maxSizeMB, maxAgeDays, maxBackups int) *xlog.Logger
+func NewFile(level, path string, maxSizeMB, maxAgeDays, maxBackups int) *logx.Logger
 ```
 
 <a name="NewWriterLogger"></a>
-## func [NewWriterLogger](<log.go#L66-L86>)
+## func [NewWriterLogger](<log.go#L68-L88>)
 
 NewWriterLogger writes records in logfmt or json format to w at level.
 
 ```go
-func NewWriterLogger(level, format string, w io.Writer) *xlog.Logger
-```
-
-<a name="Nop"></a>
-## func [Nop](<log.go#L147-L149>)
-
-Nop returns a logger that discards all records.
-
-```go
-func Nop() *xlog.Logger
+func NewWriterLogger(level, format string, w io.Writer) *logx.Logger
 ```
 
 <a name="Config"></a>
-## type [Config](<config.go#L19-L23>)
+## type [Config](<config.go#L21-L25>)
 
-Config is the optional ~/.we/logger.yaml|json configuration.
+Config holds the extension logging policy and legacy combined settings.
+Legacy configuration was stored in the optional ~/.we/logger.yaml|json configuration.
 
 ```go
 type Config struct {
@@ -137,17 +140,26 @@ type Config struct {
 ```
 
 <a name="LoadConfig"></a>
-### func [LoadConfig](<config.go#L85-L134>)
+### func [LoadConfig](<config.go#L86-L95>)
 
-LoadConfig reads logger.yaml or logger.json from dir. It returns found=false
-when neither exists; invalid files are rejected as a whole.
+LoadConfig reads the logging policy, with the old combined file as fallback.
 
 ```go
 func LoadConfig(dir string) (Config, bool, error)
 ```
 
+<a name="LoadCoreConfig"></a>
+### func [LoadCoreConfig](<config.go#L133-L164>)
+
+LoadCoreConfig overlays a native xlog config or returns the old combined settings.
+Explicit color-off is reported independently of its value.
+
+```go
+func LoadCoreConfig(dir string, base xlog.Config) (cfg xlog.Config, colorSet bool, legacy *Config, err error)
+```
+
 <a name="Config.ResolveCore"></a>
-### func (Config) [ResolveCore](<config.go#L276-L293>)
+### func (Config) [ResolveCore](<config.go#L378-L395>)
 
 ResolveCore resolves the core logger settings.
 
@@ -156,7 +168,7 @@ func (c Config) ResolveCore() CoreSettings
 ```
 
 <a name="Config.ResolveExtension"></a>
-### func (Config) [ResolveExtension](<config.go#L296-L326>)
+### func (Config) [ResolveExtension](<config.go#L398-L428>)
 
 ResolveExtension applies built-in defaults, manifest hints, user defaults and overrides.
 
@@ -165,7 +177,7 @@ func (c Config) ResolveExtension(name, hintLevel, hintFormat string) ExtensionSe
 ```
 
 <a name="CoreConfig"></a>
-## type [CoreConfig](<config.go#L26-L29>)
+## type [CoreConfig](<config.go#L28-L31>)
 
 CoreConfig configures application diagnostics.
 
@@ -177,7 +189,7 @@ type CoreConfig struct {
 ```
 
 <a name="CoreSettings"></a>
-## type [CoreSettings](<config.go#L61-L67>)
+## type [CoreSettings](<config.go#L63-L69>)
 
 CoreSettings is the resolved core logging configuration.
 
@@ -192,7 +204,7 @@ type CoreSettings struct {
 ```
 
 <a name="ExtensionConfig"></a>
-## type [ExtensionConfig](<config.go#L53-L58>)
+## type [ExtensionConfig](<config.go#L55-L60>)
 
 ExtensionConfig configures one extension logger (or defaults).
 
@@ -206,7 +218,7 @@ type ExtensionConfig struct {
 ```
 
 <a name="ExtensionSettings"></a>
-## type [ExtensionSettings](<config.go#L70-L75>)
+## type [ExtensionSettings](<config.go#L72-L77>)
 
 ExtensionSettings is the resolved logger configuration of one extension.
 
@@ -220,7 +232,7 @@ type ExtensionSettings struct {
 ```
 
 <a name="ExtensionsConfig"></a>
-## type [ExtensionsConfig](<config.go#L47-L50>)
+## type [ExtensionsConfig](<config.go#L49-L52>)
 
 ExtensionsConfig configures extension log files.
 
@@ -232,7 +244,7 @@ type ExtensionsConfig struct {
 ```
 
 <a name="FileConfig"></a>
-## type [FileConfig](<config.go#L32-L36>)
+## type [FileConfig](<config.go#L34-L38>)
 
 FileConfig configures the core log file.
 
@@ -242,94 +254,6 @@ type FileConfig struct {
 	Level   string `yaml:"level" json:"level"`
 	Format  string `yaml:"format" json:"format"`
 }
-```
-
-<a name="Logger"></a>
-## type [Logger](<interface.go#L8-L13>)
-
-Logger is the minimal logging contract used by command/frontends.
-
-```go
-type Logger interface {
-	Debug(msg string, args ...any)
-	Info(msg string, args ...any)
-	Warn(msg string, args ...any)
-	Error(msg string, args ...any)
-}
-```
-
-<a name="MultiLogger"></a>
-## type [MultiLogger](<log.go#L89-L91>)
-
-MultiLogger forwards records to several xlog loggers with their own levels.
-
-```go
-type MultiLogger struct {
-	loggers []*xlog.Logger
-}
-```
-
-<a name="Multi"></a>
-### func [Multi](<log.go#L94-L102>)
-
-Multi builds a logger forwarding to every non-nil logger.
-
-```go
-func Multi(loggers ...*xlog.Logger) *MultiLogger
-```
-
-<a name="MultiLogger.Debug"></a>
-### func (*MultiLogger) [Debug](<log.go#L105-L109>)
-
-Debug logs at debug level on every sink.
-
-```go
-func (m *MultiLogger) Debug(msg string, args ...any)
-```
-
-<a name="MultiLogger.Error"></a>
-### func (*MultiLogger) [Error](<log.go#L126-L130>)
-
-Error logs at error level on every sink.
-
-```go
-func (m *MultiLogger) Error(msg string, args ...any)
-```
-
-<a name="MultiLogger.Flood"></a>
-### func (*MultiLogger) [Flood](<log.go#L133-L137>)
-
-Flood logs at flood level on every sink.
-
-```go
-func (m *MultiLogger) Flood(msg string, args ...any)
-```
-
-<a name="MultiLogger.Info"></a>
-### func (*MultiLogger) [Info](<log.go#L112-L116>)
-
-Info logs at info level on every sink.
-
-```go
-func (m *MultiLogger) Info(msg string, args ...any)
-```
-
-<a name="MultiLogger.Trace"></a>
-### func (*MultiLogger) [Trace](<log.go#L140-L144>)
-
-Trace logs at trace level on every sink.
-
-```go
-func (m *MultiLogger) Trace(msg string, args ...any)
-```
-
-<a name="MultiLogger.Warn"></a>
-### func (*MultiLogger) [Warn](<log.go#L119-L123>)
-
-Warn logs at warn level on every sink.
-
-```go
-func (m *MultiLogger) Warn(msg string, args ...any)
 ```
 
 <a name="RotatingWriter"></a>
@@ -381,7 +305,7 @@ func (w *RotatingWriter) Write(p []byte) (int, error)
 ```
 
 <a name="RotationConfig"></a>
-## type [RotationConfig](<config.go#L39-L44>)
+## type [RotationConfig](<config.go#L41-L46>)
 
 RotationConfig configures size/age/count based file rotation.
 

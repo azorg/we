@@ -920,9 +920,16 @@ func firstNonEmpty(vals ...string) string {
 }
 
 func sanitize(s string) string {
-	s = textwidth.StripANSI(s)
+	return sanitizeControls(textwidth.StripANSI(s), false)
+}
+
+func sanitizeControls(s string, keepEscape bool) string {
 	var b strings.Builder
 	for _, r := range s {
+		if keepEscape && r == 0x1b {
+			b.WriteRune(r)
+			continue
+		}
 		if r == '\r' {
 			continue
 		}
@@ -2493,7 +2500,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if s.ui != nil {
 		uiSnap = s.ui.snapshot()
 		for _, n := range uiSnap.notifications {
-			s.say(n)
+			s.appendNotification(n)
 		}
 	}
 	if uiSnap.dialog != nil {

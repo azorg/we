@@ -33,20 +33,24 @@ const O_NOFOLLOW = syscall.O_NOFOLLOW
 
 FUNCTIONS
 
-func New(level string, w io.Writer) *xlog.Logger
+func DiskBudget(dir string, legacy *Config) (int, error)
+    DiskBudget reads the separate policy's disk limit, falling back to the
+    legacy policy.
+
+func Multi(loggers ...*logx.Logger) *logx.Logger
+    Multi builds a logger forwarding to every non-nil logger's handler.
+
+func New(level string, w io.Writer) *logx.Logger
     New returns an xlog logger writing logfmt records to w at level. Empty level
     defaults to "info". Passing io.Discard gives a quiet logger.
 
-func NewFile(level, path string, maxSizeMB, maxAgeDays, maxBackups int) *xlog.Logger
+func NewFile(level, path string, maxSizeMB, maxAgeDays, maxBackups int) *logx.Logger
     NewFile returns an xlog logger writing logfmt records to a 0600 file with
     rotation enabled (maxSizeMB per file, maxAgeDays/maxBackups retention).
     The file is created on demand; errors are handled by xlog.
 
-func NewWriterLogger(level, format string, w io.Writer) *xlog.Logger
+func NewWriterLogger(level, format string, w io.Writer) *logx.Logger
     NewWriterLogger writes records in logfmt or json format to w at level.
-
-func Nop() *xlog.Logger
-    Nop returns a logger that discards all records.
 
 
 TYPES
@@ -56,11 +60,16 @@ type Config struct {
 	Rotation   *RotationConfig  `yaml:"rotation" json:"rotation"`
 	Extensions ExtensionsConfig `yaml:"extensions" json:"extensions"`
 }
-    Config is the optional ~/.we/logger.yaml|json configuration.
+    Config holds the extension logging policy and legacy combined settings.
+    Legacy configuration was stored in the optional ~/.we/logger.yaml|json
+    configuration.
 
 func LoadConfig(dir string) (Config, bool, error)
-    LoadConfig reads logger.yaml or logger.json from dir. It returns found=false
-    when neither exists; invalid files are rejected as a whole.
+    LoadConfig reads the logging policy, with the old combined file as fallback.
+
+func LoadCoreConfig(dir string, base xlog.Config) (cfg xlog.Config, colorSet bool, legacy *Config, err error)
+    LoadCoreConfig overlays a native xlog config or returns the old combined
+    settings. Explicit color-off is reported independently of its value.
 
 func (c Config) ResolveCore() CoreSettings
     ResolveCore resolves the core logger settings.
@@ -112,40 +121,6 @@ type FileConfig struct {
 	Format  string `yaml:"format" json:"format"`
 }
     FileConfig configures the core log file.
-
-type Logger interface {
-	Debug(msg string, args ...any)
-	Info(msg string, args ...any)
-	Warn(msg string, args ...any)
-	Error(msg string, args ...any)
-}
-    Logger is the minimal logging contract used by command/frontends.
-
-type MultiLogger struct {
-	// Has unexported fields.
-}
-    MultiLogger forwards records to several xlog loggers with their own levels.
-
-func Multi(loggers ...*xlog.Logger) *MultiLogger
-    Multi builds a logger forwarding to every non-nil logger.
-
-func (m *MultiLogger) Debug(msg string, args ...any)
-    Debug logs at debug level on every sink.
-
-func (m *MultiLogger) Error(msg string, args ...any)
-    Error logs at error level on every sink.
-
-func (m *MultiLogger) Flood(msg string, args ...any)
-    Flood logs at flood level on every sink.
-
-func (m *MultiLogger) Info(msg string, args ...any)
-    Info logs at info level on every sink.
-
-func (m *MultiLogger) Trace(msg string, args ...any)
-    Trace logs at trace level on every sink.
-
-func (m *MultiLogger) Warn(msg string, args ...any)
-    Warn logs at warn level on every sink.
 
 type RotatingWriter struct {
 	// Has unexported fields.

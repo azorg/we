@@ -110,7 +110,7 @@ func TestLineModeAtExpansionAndMissingError(t *testing.T) {
 		t.Fatalf("image prompt/attachments = %q / %+v", got[1], gotAtts[1])
 	}
 	text := out.String()
-	if !strings.Contains(text, "> @note.txt explain this") {
+	if !strings.Contains(text, "You:"+string('\n')+"@note.txt explain this") || strings.Contains(text, "> @note.txt explain this") {
 		t.Errorf("transcript should show original mention:\n%s", text)
 	}
 	if !strings.Contains(text, "@missing.txt: file not found") {

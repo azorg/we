@@ -1045,11 +1045,13 @@ regular и fullscreen TUI). Для TUI это запись кадра актив
   не прерывает расширение. Установленное расширение пишет лениво в
   `<agentDir>/logs/ext/<name>.log` (0700/0600, без симлинков); неоднозначные
   имена и внешние копии файл установленного пакета не используют; `ext test`
-  и `luatest` журнал не создают. Необязательный `~/.we/logger.yaml` (JSON
-  `logger.json`) задаёт `core.stderr`, `core.file`, общую `rotation`
+  и `luatest` журнал не создают. Необязательный `~/.we/logger-policy.yaml`
+  (JSON `logger-policy.json`) задаёт политику `rotation` для Lua и общий предел
   (`max-size-mb`/`max-age-days`/`max-backups`/`max-total-mb`, по умолчанию
   10 МБ/10 дней/5 архивов и общий предел `~/.we/logs` 100 МБ),
-  `extensions.defaults` и `extensions.overrides`. Приоритет: встроенные
+  `extensions.defaults` и `extensions.overrides`. Без отдельного файла
+  сохраняется чтение политики из старого `logger.yaml`/`logger.json`.
+  Приоритет: встроенные
   значения → подсказки манифеста `logger` (`level` только `info`/`warn`/`error`,
   `format` `logfmt`/`json`) → `defaults` → `overrides`; только пользователь
   включает `debug`/`trace`/`flood`, меняет ротацию и отключает вывод.

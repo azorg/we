@@ -610,7 +610,7 @@ func TestTranscriptInlineImageFallback(t *testing.T) {
 			if !strings.Contains(joined, "[image "+tc.mediaType+"]") {
 				t.Fatalf("fallback label missing:\n%s", joined)
 			}
-			if !strings.Contains(joined, "> look @pic.png") {
+			if !strings.Contains(joined, "look @pic.png") {
 				t.Fatalf("@path label missing:\n%s", joined)
 			}
 		})

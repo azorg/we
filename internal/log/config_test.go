@@ -7,12 +7,38 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/azorg/xlog"
 )
 
 func writeFile(t *testing.T, dir, name, content string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestNativeCoreConfigAndSeparatePolicy(t *testing.T) {
+	for _, tc := range []struct{ name, body string }{
+		{"logger.yaml", "level: trace\ncolor-off: false\nrotate: {max-size: 3, compress: false}\n"},
+		{"logger.json", `{"level":"trace","color-off":false,"rotate":{"max-size":3,"compress":false}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFile(t, dir, tc.name, tc.body)
+			writeFile(t, dir, "logger-policy.json", `{"rotation":{"max-total-mb":42},"extensions":{"overrides":{"beep":{"enabled":false}}}}`)
+			cfg, colorSet, legacy, err := LoadCoreConfig(dir, xlog.DefaultConfig())
+			if err != nil || legacy != nil || !colorSet || cfg.ColorOff || cfg.Level != "trace" || !cfg.Rotate.Enable || cfg.Rotate.MaxSize != 3 || cfg.Rotate.Compress {
+				t.Fatalf("core: %+v, explicit color=%v, legacy=%v, err=%v", cfg, colorSet, legacy != nil, err)
+			}
+			policy, found, err := LoadConfig(dir)
+			if err != nil || !found || policy.ResolveExtension("beep", "", "").Enabled {
+				t.Fatalf("policy: found=%v, err=%v", found, err)
+			}
+			if budget, err := DiskBudget(dir, nil); err != nil || budget != 42 {
+				t.Fatalf("budget: %d, err=%v", budget, err)
+			}
+		})
 	}
 }
 

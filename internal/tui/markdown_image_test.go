@@ -213,7 +213,7 @@ func TestMarkdownImageDataURIAndUserPrompt(t *testing.T) {
 	if !strings.Contains(joined, kittyImagePrefix) {
 		t.Fatalf("no Kitty escape for a user prompt data URI image:\n%q", joined)
 	}
-	if !strings.Contains(joined, "> look:") {
+	if !strings.Contains(joined, "look:") {
 		t.Errorf("user prompt text lost:\n%q", joined)
 	}
 	// Inline images inside a paragraph stay a text link.

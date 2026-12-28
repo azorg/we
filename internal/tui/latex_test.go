@@ -25,7 +25,7 @@ $$
 inline $x^2$`)
 	lines, _, _, _ := s.buildTranscriptData(80, false)
 	joined := strings.Join(lines, "\n")
-	for _, want := range []string{"> solve E = mc²", "inline x²", "─"} {
+	for _, want := range []string{"solve E = mc²", "inline x²", "─"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("transcript missing %q:\n%s", want, joined)
 		}

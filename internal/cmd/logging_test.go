@@ -5,6 +5,7 @@ package cmd
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/xlog"
+	"github.com/azorg/xlog/logx"
 )
 
 func TestPromptLogLevelFiltersSlog(t *testing.T) {
@@ -187,6 +190,132 @@ func TestTranscriptLogRouting(t *testing.T) {
 	if err != nil || !bytes.Contains(data, []byte("file only")) || stderr.Len() != 0 || len(records) != 1 {
 		t.Fatalf("file route: %v %q %q", err, data, records)
 	}
+}
+
+func TestNativeLoggerFileOverridesConfigAndPreservesFlagPriority(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_LOG_LEVEL", "info")
+	t.Setenv("WE_LOG_PIPE", "")
+	t.Setenv("WE_LOG_FILE", "")
+	t.Setenv("WE_LOG_FORMAT", "")
+	t.Setenv("WE_VERBOSE", "")
+	if err := os.WriteFile(filepath.Join(dir, "logger.yaml"), []byte("level: error\nformat: json\ntime-off: true\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.LogLevel = "warn"
+	var stderr bytes.Buffer
+	logger, closeLog, err := buildCommandLog(cfg, &stderr, nil, &xlog.Flags{Level: "warn"}, &xlog.Flags{Level: "debug"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer closeLog()
+	logger.Debug("probe")
+	if !strings.Contains(stderr.String(), `"level":"DEBUG"`) || strings.Contains(stderr.String(), `"time":`) {
+		t.Fatalf("unexpected output: %q", stderr.String())
+	}
+}
+
+func TestCommandLogTintByDestination(t *testing.T) {
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	t.Setenv("WE_LOG_FILE", "")
+	t.Setenv("WE_LOG_PIPE", "")
+	t.Setenv("WE_LOG_COLOR", "")
+	t.Setenv("WE_LOG_FORMAT", "tint")
+	for _, tc := range []struct {
+		name, env, global, local         string
+		file, managed, transcript, color bool
+	}{
+		{name: "stderr", color: true},
+		{name: "transcript", transcript: true, color: true},
+		{name: "file", file: true},
+		{name: "managed file", file: true, managed: true},
+		{name: "managed file with color flag", file: true, managed: true, global: "true", color: true},
+		{name: "file with color flag", file: true, local: "true", color: true},
+		{name: "file with color env", file: true, env: "true", color: true},
+		{name: "stderr without color", env: "false"},
+		{name: "transcript without color env", transcript: true, env: "false"},
+		{name: "transcript without color flag", transcript: true, global: "true", local: "false"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("WE_LOG_COLOR", tc.env)
+			var stderr, ui strings.Builder
+			var transcript *TranscriptWriter
+			if tc.transcript {
+				transcript = &TranscriptWriter{notify: func(line string) { ui.WriteString(line) }}
+			}
+			local := xlog.Flags{Level: "info", Color: tc.local}
+			path := ""
+			if tc.managed {
+				dir := t.TempDir()
+				t.Setenv("WE_AGENT_DIR", dir)
+				if err := os.WriteFile(filepath.Join(dir, "logger.yaml"), []byte("core:\n  file:\n    enabled: true\n"), 0600); err != nil {
+					t.Fatal(err)
+				}
+				path = filepath.Join(dir, "logs", "we.log")
+			} else if tc.file {
+				path = filepath.Join(t.TempDir(), "core.log")
+				local.File = path
+			}
+			logger, closeLog, err := buildCommandLog(config.Default(), &stderr, transcript, &xlog.Flags{Color: tc.global}, &local)
+			if err != nil {
+				t.Fatal(err)
+			}
+			logger.Info("tint probe")
+			closeLog()
+			out := stderr.String() + ui.String()
+			if tc.file {
+				if out != "" {
+					t.Fatalf("file diagnostics leaked to terminal: %q", out)
+				}
+				data, err := os.ReadFile(path)
+				if err != nil {
+					t.Fatal(err)
+				}
+				out = string(data)
+			}
+			if !strings.Contains(out, "tint probe") || strings.Contains(out, "\x1b[") != tc.color {
+				t.Fatalf("unexpected tint output: %q", out)
+			}
+		})
+	}
+}
+
+func TestCommandLogTrace(t *testing.T) {
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	t.Setenv("WE_LOG_FILE", "")
+	t.Setenv("WE_LOG_PIPE", "")
+	t.Setenv("WE_LOG_FORMAT", "logfmt")
+	for _, level := range []string{"debug", "trace"} {
+		t.Run(level, func(t *testing.T) {
+			var stderr bytes.Buffer
+			logger, restore, err := startCommandLog(t.Context(), config.Default(), IO{Stderr: &stderr}, &xlog.Flags{Level: level}, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer restore()
+			if xlog.Current().Slog() != logger.Logger || slog.Default() != logger.Logger {
+				t.Fatal("command, xlog and slog do not share the configured logger")
+			}
+			logger.Trace("successful tool", "error", false)
+			slog.Debug("debug probe")
+			out := stderr.String()
+			if strings.Contains(out, "successful tool") != (level == "trace") ||
+				strings.Contains(out, "level=TRACE") != (level == "trace") || !strings.Contains(out, "debug probe") {
+				t.Fatalf("unexpected diagnostics at %s: %q", level, out)
+			}
+		})
+	}
+}
+
+// newStderrLogger builds an isolated logger for configuration tests.
+func newStderrLogger(cfg config.Config, stderr io.Writer) *logx.Logger {
+	logger, _, err := buildCommandLog(cfg, stderr, nil, nil, nil)
+	if err != nil {
+		return logx.NewNop()
+	}
+	return logger
 }
 
 // EOF: "logging_test.go"

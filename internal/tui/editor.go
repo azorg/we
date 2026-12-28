@@ -1294,6 +1294,11 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		}
 		return
 	}
+	if key == "tab" && !panelOpen && !s.inputHistoryDisabled() && !s.ui.OverlayBlocking() &&
+		s.cursor == len(s.editBuffer) && string(s.editBuffer) == "/config theme" {
+		s.openThemePicker()
+		return
+	}
 	// Live completion menu (pi-style): Tab accepts the selected suggestion,
 	// Up/Down moves selection, Esc dismisses without clearing the editor.
 	comps := s.syncCompletions()

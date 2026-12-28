@@ -622,6 +622,9 @@ func (h *UIHost) LookupRenderer(kind, name string) (Renderer, bool)
 func (h *UIHost) Notify(text string)
     Notify queues a notification line for the transcript.
 
+func (h *UIHost) NotifyLog(text string)
+    NotifyLog queues a formatted core log record for the transcript.
+
 func (h *UIHost) OverlayBlocking() bool
     OverlayBlocking reports whether a visible blocking overlay is active.
 

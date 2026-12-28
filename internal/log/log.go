@@ -4,14 +4,16 @@ package log
 
 import (
 	"io"
+	"log/slog"
 	"strings"
 
 	"github.com/azorg/xlog"
+	"github.com/azorg/xlog/logx"
 )
 
 // New returns an xlog logger writing logfmt records to w at level.
 // Empty level defaults to "info". Passing io.Discard gives a quiet logger.
-func New(level string, w io.Writer) *xlog.Logger {
+func New(level string, w io.Writer) *logx.Logger {
 	if w == nil {
 		w = io.Discard
 	}
@@ -28,13 +30,13 @@ func New(level string, w io.Writer) *xlog.Logger {
 	cfg.SrcPkg = false
 	cfg.ColorOff = true
 	cfg.Rotate.Enable = false
-	return xlog.NewWithWriter(cfg, w)
+	return logx.New(xlog.NewWithWriter(cfg, w).Slog())
 }
 
 // NewFile returns an xlog logger writing logfmt records to a 0600 file with
 // rotation enabled (maxSizeMB per file, maxAgeDays/maxBackups retention).
 // The file is created on demand; errors are handled by xlog.
-func NewFile(level, path string, maxSizeMB, maxAgeDays, maxBackups int) *xlog.Logger {
+func NewFile(level, path string, maxSizeMB, maxAgeDays, maxBackups int) *logx.Logger {
 	cfg := xlog.DefaultConfig()
 	if strings.TrimSpace(level) != "" {
 		cfg.Level = strings.TrimSpace(level)
@@ -59,11 +61,11 @@ func NewFile(level, path string, maxSizeMB, maxAgeDays, maxBackups int) *xlog.Lo
 	cfg.Rotate.MaxSize = maxSizeMB
 	cfg.Rotate.MaxAge = maxAgeDays
 	cfg.Rotate.MaxBackups = maxBackups
-	return xlog.New(cfg)
+	return logx.New(xlog.New(cfg).Slog())
 }
 
 // NewWriterLogger writes records in logfmt or json format to w at level.
-func NewWriterLogger(level, format string, w io.Writer) *xlog.Logger {
+func NewWriterLogger(level, format string, w io.Writer) *logx.Logger {
 	if w == nil {
 		w = io.Discard
 	}
@@ -82,70 +84,18 @@ func NewWriterLogger(level, format string, w io.Writer) *xlog.Logger {
 	cfg.SrcPkg = false
 	cfg.ColorOff = true
 	cfg.Rotate.Enable = false
-	return xlog.NewWithWriter(cfg, w)
+	return logx.New(xlog.NewWithWriter(cfg, w).Slog())
 }
 
-// MultiLogger forwards records to several xlog loggers with their own levels.
-type MultiLogger struct {
-	loggers []*xlog.Logger
-}
-
-// Multi builds a logger forwarding to every non-nil logger.
-func Multi(loggers ...*xlog.Logger) *MultiLogger {
-	var out []*xlog.Logger
-	for _, l := range loggers {
-		if l != nil {
-			out = append(out, l)
+// Multi builds a logger forwarding to every non-nil logger's handler.
+func Multi(loggers ...*logx.Logger) *logx.Logger {
+	var handlers []slog.Handler
+	for _, logger := range loggers {
+		if logger != nil {
+			handlers = append(handlers, logger.Handler())
 		}
 	}
-	return &MultiLogger{loggers: out}
-}
-
-// Debug logs at debug level on every sink.
-func (m *MultiLogger) Debug(msg string, args ...any) {
-	for _, l := range m.loggers {
-		l.Debug(msg, args...)
-	}
-}
-
-// Info logs at info level on every sink.
-func (m *MultiLogger) Info(msg string, args ...any) {
-	for _, l := range m.loggers {
-		l.Info(msg, args...)
-	}
-}
-
-// Warn logs at warn level on every sink.
-func (m *MultiLogger) Warn(msg string, args ...any) {
-	for _, l := range m.loggers {
-		l.Warn(msg, args...)
-	}
-}
-
-// Error logs at error level on every sink.
-func (m *MultiLogger) Error(msg string, args ...any) {
-	for _, l := range m.loggers {
-		l.Error(msg, args...)
-	}
-}
-
-// Flood logs at flood level on every sink.
-func (m *MultiLogger) Flood(msg string, args ...any) {
-	for _, l := range m.loggers {
-		l.Flood(msg, args...)
-	}
-}
-
-// Trace logs at trace level on every sink.
-func (m *MultiLogger) Trace(msg string, args ...any) {
-	for _, l := range m.loggers {
-		l.Trace(msg, args...)
-	}
-}
-
-// Nop returns a logger that discards all records.
-func Nop() *xlog.Logger {
-	return xlog.NewNop()
+	return logx.New(slog.New(slog.NewMultiHandler(handlers...)))
 }
 
 // EOF: "log.go"

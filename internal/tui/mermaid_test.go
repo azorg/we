@@ -108,7 +108,7 @@ func TestTranscriptMermaidUserText(t *testing.T) {
 	plain.beginUserGroup("plain **prompt**")
 	lines, _, _, _ = plain.buildTranscriptData(80, false)
 	joined = strings.Join(lines, "\n")
-	if !strings.Contains(joined, "> plain **prompt**") {
+	if len(plain.transcript) < 2 || plain.transcript[len(plain.transcript)-2] != "You:" || plain.transcript[len(plain.transcript)-1] != "plain **prompt**" {
 		t.Errorf("ordinary user prompt changed:\n%s", joined)
 	}
 	off := newTranscriptTestSession(t)

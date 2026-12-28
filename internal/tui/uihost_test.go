@@ -135,6 +135,33 @@ func TestIdleWidgetInvalidation(t *testing.T) {
 	}
 }
 
+func TestLogTranscriptColors(t *testing.T) {
+	for _, colors := range []bool{true, false} {
+		h := NewUIHost()
+		h.Notify("\x1b[31mextension notification")
+		h.NotifyLog("\x1b[92mINFO\x1b[0m log\x1b[2J\x1b]0;bad\a")
+		snap := h.snapshot()
+		if len(snap.notifications) != 2 || snap.notifications[0].log || !snap.notifications[1].log {
+			t.Fatalf("incorrect notification types: %+v", snap.notifications)
+		}
+		s := &session{colors: colors}
+		for _, n := range snap.notifications {
+			s.appendNotification(n)
+		}
+		full, _, _, _ := s.buildTranscriptData(80, false)
+		for _, rows := range []string{strings.Join(full, "\n"), strings.Join(s.regularNewHistory(80), "\n")} {
+			if !strings.Contains(rows, "INFO") || !strings.Contains(rows, "log") ||
+				strings.Contains(rows, "\x1b[92m") != colors || strings.Contains(rows, "\x1b[31m") ||
+				strings.Contains(rows, "\x1b[2J") || strings.Contains(rows, "bad") {
+				t.Fatalf("colors=%v: unexpected transcript %q", colors, rows)
+			}
+		}
+		if strings.Contains(strings.Join(s.transcript, "\n"), "\x1b") {
+			t.Fatalf("flat transcript contains ANSI: %q", s.transcript)
+		}
+	}
+}
+
 func TestUIHostNonBlockingState(t *testing.T) {
 	h := NewUIHost()
 	h.Notify("note1")
@@ -147,7 +174,7 @@ func TestUIHostNonBlockingState(t *testing.T) {
 	h.SetWorkingIndicator("spin")
 	h.SetHiddenThinkingLabel("think")
 	snap := h.snapshot()
-	if len(snap.notifications) != 1 || snap.notifications[0] != "note1" || snap.status != "busy" ||
+	if len(snap.notifications) != 1 || snap.notifications[0] != (uiNotification{text: "note1"}) || snap.status != "busy" ||
 		snap.widgetAbove != "above-widget" || snap.widgetBelow != "below-widget" || snap.header != "custom header" ||
 		snap.footer != "custom footer" || snap.workingMessage != "work" || snap.workingIndicator != "spin" || snap.hiddenThinkingText != "think" {
 		t.Fatalf("snapshot = %+v", snap)

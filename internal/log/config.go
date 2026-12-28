@@ -12,10 +12,12 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/azorg/xlog"
 	yaml "github.com/goccy/go-yaml"
 )
 
-// Config is the optional ~/.we/logger.yaml|json configuration.
+// Config holds the extension logging policy and legacy combined settings.
+// Legacy configuration was stored in the optional ~/.we/logger.yaml|json configuration.
 type Config struct {
 	Core       CoreConfig       `yaml:"core" json:"core"`
 	Rotation   *RotationConfig  `yaml:"rotation" json:"rotation"`
@@ -80,57 +82,157 @@ var (
 	logFormats     = map[string]bool{"logfmt": true, "json": true}
 )
 
-// LoadConfig reads logger.yaml or logger.json from dir. It returns found=false
-// when neither exists; invalid files are rejected as a whole.
+// LoadConfig reads the logging policy, with the old combined file as fallback.
 func LoadConfig(dir string) (Config, bool, error) {
+	if cfg, found, err := loadPolicy(dir); found || err != nil {
+		return cfg, found, err
+	}
+	_, _, legacy, err := LoadCoreConfig(dir, xlog.Config{})
+	if legacy != nil {
+		return *legacy, true, err
+	}
+	return Config{}, false, err
+}
+
+func loadPolicy(dir string) (Config, bool, error) {
 	var cfg Config
+	data, isJSON, err := readLoggerConfig(dir, "logger-policy")
+	if err != nil || data == nil {
+		return cfg, false, err
+	}
+	fields, err := loggerFields(data, isJSON)
+	if err != nil {
+		return cfg, false, err
+	}
+	if _, ok := fields["core"]; ok {
+		return cfg, false, errors.New("core settings belong in logger.yaml or logger.json")
+	}
+	if err := decodeLogger(data, isJSON, &cfg); err != nil {
+		return Config{}, false, err
+	}
+	if err := cfg.validate(); err != nil {
+		return Config{}, false, err
+	}
+	return cfg, true, nil
+}
+
+// DiskBudget reads the separate policy's disk limit, falling back to the legacy policy.
+func DiskBudget(dir string, legacy *Config) (int, error) {
+	cfg, found, err := loadPolicy(dir)
+	if err != nil {
+		return 0, err
+	}
+	if !found && legacy != nil {
+		cfg = *legacy
+	}
+	return applyRotation(defaultRotation(), cfg.Rotation).MaxTotalMB, nil
+}
+
+// LoadCoreConfig overlays a native xlog config or returns the old combined settings.
+// Explicit color-off is reported independently of its value.
+func LoadCoreConfig(dir string, base xlog.Config) (cfg xlog.Config, colorSet bool, legacy *Config, err error) {
+	data, isJSON, err := readLoggerConfig(dir, "logger")
+	if err != nil || data == nil {
+		return base, false, nil, err
+	}
+	fields, err := loggerFields(data, isJSON)
+	if err != nil {
+		return base, false, nil, err
+	}
+	for _, key := range []string{"core", "rotation", "extensions"} {
+		if _, ok := fields[key]; ok {
+			var old Config
+			if err := decodeLogger(data, isJSON, &old); err != nil {
+				return base, false, nil, err
+			}
+			if err := old.validate(); err != nil {
+				return base, false, nil, err
+			}
+			return base, false, &old, nil
+		}
+	}
+	cfg = base
+	if err := decodeLogger(data, isJSON, &cfg); err != nil {
+		return base, false, nil, err
+	}
+	for name, v := range fields {
+		if v != nil && (name == "color-off" || (isJSON && strings.EqualFold(name, "color-off"))) {
+			colorSet = true
+		}
+	}
+	return cfg, colorSet, nil, nil
+}
+
+func loggerFields(data []byte, isJSON bool) (map[string]any, error) {
+	if isJSON {
+		if err := checkJSONKeys(data); err != nil {
+			return nil, fmt.Errorf("logger config: %w", err)
+		}
+	}
+	var fields map[string]any
+	if err := decodeLogger(data, isJSON, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, errors.New("logger config: expected a mapping")
+	}
+	return fields, nil
+}
+
+func decodeLogger(data []byte, isJSON bool, target any) error {
+	if isJSON {
+		dec := json.NewDecoder(bytes.NewReader(data))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(target); err != nil {
+			return fmt.Errorf("logger config: %w", err)
+		}
+		if err := dec.Decode(new(any)); !errors.Is(err, io.EOF) {
+			return errors.New("logger config: trailing JSON data")
+		}
+		return nil
+	}
+	if err := yaml.UnmarshalWithOptions(data, target, yaml.DisallowUnknownField()); err != nil {
+		return fmt.Errorf("logger config: %w", err)
+	}
+	return nil
+}
+
+func readLoggerConfig(dir, stem string) ([]byte, bool, error) {
 	var path string
-	for _, name := range []string{"logger.yaml", "logger.json"} {
+	for _, name := range []string{stem + ".yaml", stem + ".json"} {
 		candidate := filepath.Join(dir, name)
 		fi, err := os.Lstat(candidate)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
 		if err != nil {
-			return cfg, false, err
+			return nil, false, err
 		}
 		if !fi.Mode().IsRegular() {
-			return cfg, false, fmt.Errorf("%s: expected a regular file", name)
+			return nil, false, fmt.Errorf("%s: expected a regular file", name)
 		}
 		if path != "" {
-			return cfg, false, errors.New("ambiguous logger.yaml and logger.json")
+			return nil, false, fmt.Errorf("ambiguous %s.yaml and %s.json", stem, stem)
 		}
 		path = candidate
 	}
 	if path == "" {
-		return cfg, false, nil
+		return nil, false, nil
 	}
 	// #nosec G304 -- log config path under the fixed agent log directory
-	f, err := os.Open(path)
+	f, err := os.OpenFile(path, os.O_RDONLY|O_NOFOLLOW, 0)
 	if err != nil {
-		return cfg, false, err
+		return nil, false, err
 	}
 	defer func() { _ = f.Close() }()
+	if info, err := f.Stat(); err != nil || !info.Mode().IsRegular() {
+		return nil, false, errors.New("logger config: expected a regular file")
+	}
 	data, err := io.ReadAll(io.LimitReader(f, maxConfigBytes+1))
 	if err != nil || len(data) > maxConfigBytes {
-		return cfg, false, errors.New("logger config: unreadable or oversized")
+		return nil, false, errors.New("logger config: unreadable or oversized")
 	}
-	if strings.HasSuffix(strings.ToLower(path), ".json") {
-		if err := checkJSONKeys(data); err != nil {
-			return cfg, false, fmt.Errorf("logger config: %w", err)
-		}
-		dec := json.NewDecoder(bytes.NewReader(data))
-		dec.DisallowUnknownFields()
-		if err := dec.Decode(&cfg); err != nil {
-			return cfg, false, fmt.Errorf("logger config: %w", err)
-		}
-	} else if err := yaml.UnmarshalWithOptions(data, &cfg, yaml.DisallowUnknownField()); err != nil {
-		return cfg, false, fmt.Errorf("logger config: %w", err)
-	}
-	if err := cfg.validate(); err != nil {
-		return cfg, false, err
-	}
-	return cfg, true, nil
+	return data, strings.HasSuffix(path, ".json"), nil
 }
 
 func checkJSONKeys(data []byte) error {

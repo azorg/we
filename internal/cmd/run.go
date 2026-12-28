@@ -598,13 +598,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	onEvent := func(ev core.Event) {
 		switch ev.Type {
 		case core.EventToolStart:
-			logger.Debug("tool start", "tool", ev.Tool)
+			logToolStart(logger, "tool start", registry, ev)
 		case core.EventToolEnd:
-			if ev.IsError {
-				logger.Warn("tool end", "tool", ev.Tool, "error", true, "duration_ms", ev.DurationMs)
-			} else {
-				logger.Debug("tool end", "tool", ev.Tool, "error", false, "duration_ms", ev.DurationMs)
-			}
+			logToolEnd(logger, "tool end", ev)
 		}
 		if jsonOut != nil {
 			jsonOut.event(ev)

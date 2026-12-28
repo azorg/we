@@ -21,6 +21,15 @@ import (
 // removed through the end of s; other text and control characters are left
 // untouched.
 func StripANSI(s string) string {
+	return stripANSI(s, false)
+}
+
+// StripANSIExceptSGR removes terminal escapes except numeric CSI SGR styles.
+func StripANSIExceptSGR(s string) string {
+	return stripANSI(s, true)
+}
+
+func stripANSI(s string, keepSGR bool) string {
 	if strings.IndexByte(s, 0x1b) < 0 &&
 		!strings.ContainsAny(s, "\u009b\u009d\u0090\u0098\u009e\u009f") {
 		return s
@@ -29,6 +38,9 @@ func StripANSI(s string) string {
 	b.Grow(len(s))
 	for i := 0; i < len(s); {
 		if n := ansiSeqLen(s, i); n > 0 {
+			if keepSGR && isSGR(s[i:i+n]) {
+				b.WriteString(s[i : i+n])
+			}
 			i += n
 			continue
 		}
@@ -36,6 +48,18 @@ func StripANSI(s string) string {
 		i++
 	}
 	return b.String()
+}
+
+func isSGR(seq string) bool {
+	if len(seq) < 3 || len(seq) > 64 || !strings.HasPrefix(seq, "\x1b[") || seq[len(seq)-1] != 'm' {
+		return false
+	}
+	for _, c := range seq[2 : len(seq)-1] {
+		if (c < '0' || c > '9') && c != ';' && c != ':' {
+			return false
+		}
+	}
+	return true
 }
 
 // ansiSeqLen returns the byte length of one ANSI escape sequence starting at

@@ -221,7 +221,7 @@ func Validate(m Manifest) []Diagnostic {
 			case "level":
 				s = strings.ToLower(strings.TrimSpace(s))
 				if !ok || (s != "info" && s != "warn" && s != "error") {
-					ds = append(ds, Diagnostic{Field: "logger.level", Message: "manifest hints allow only info, warn or error; use logger.yaml for debug/trace/flood"})
+					ds = append(ds, Diagnostic{Field: "logger.level", Message: "manifest hints allow only info, warn or error; use logger-policy.yaml for debug/trace/flood"})
 				}
 			case "format":
 				s = strings.ToLower(strings.TrimSpace(s))

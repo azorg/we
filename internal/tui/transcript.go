@@ -17,6 +17,7 @@ import (
 	"github.com/azorg/we/pkg/diff"
 	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/markdown"
+	"github.com/azorg/we/pkg/textwidth"
 )
 
 // transcriptKind identifies the category of one transcript element
@@ -72,6 +73,9 @@ type transcriptElement struct {
 
 	// Lines holds pre-rendered lines for user/assistant/service elements.
 	Lines []string
+
+	// LogLines holds SGR-styled core log lines for terminal rendering only.
+	LogLines []string
 
 	// Markdown stores the rich message source so transcript rows can be
 	// re-rendered with the current width (math layout width fallback, D-148).
@@ -449,6 +453,25 @@ func (s *session) renderElementsFlat() []string {
 // say appends service/text lines to the typed transcript.
 func (s *session) say(text string) {
 	s.appendServiceLines(text, false)
+}
+
+func (s *session) appendNotification(n uiNotification) {
+	if !n.log {
+		s.say(n.text)
+		return
+	}
+	s.separateWelcome()
+	lines := strings.Split(textwidth.StripANSIExceptSGR(n.text), "\n")
+	plain := make([]string, len(lines))
+	for i, line := range lines {
+		line = sanitizeControls(line, true)
+		plain[i] = textwidth.StripANSI(line)
+		lines[i] = line
+		if line != plain[i] {
+			lines[i] += "\x1b[0m"
+		}
+	}
+	s.appendElement(transcriptElement{Kind: entryService, Lines: plain, LogLines: lines})
 }
 
 // sayHint appends service lines that present commands or keys (setup hints,
@@ -884,6 +907,9 @@ func (s *session) elementViewRowsPlain(el transcriptElement, regular bool) []vie
 // re-rendering persisted assistant markdown so display math can fall back to
 // raw source when the layout does not fit (D-148).
 func (s *session) elementViewRowsAt(el transcriptElement, regular bool, width int) []viewRow {
+	if s.colors && el.LogLines != nil {
+		el.Lines = el.LogLines
+	}
 	if el.Kind == entryUser && width > 0 && (hasTableCandidate(el.Markdown) || hasMermaidFence(el.Markdown) || hasMarkdownImageLine(el.Markdown) || hasLinkCandidate(el.Markdown)) {
 		el.Lines = s.userPromptLines(el.Markdown, width)
 	}

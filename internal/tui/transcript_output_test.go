@@ -55,7 +55,7 @@ func TestTranscriptOrderThinkingIntermediateFinal(t *testing.T) {
 	s.handleStreamEvent(core.Event{Type: core.EventTextDelta, Delta: "FINAL-ANSWER"})
 	s.handleStreamEvent(core.Event{Type: core.EventTurnEnd, Delta: "FINAL-ANSWER", Final: true})
 	joined := strings.Join(s.transcript, "\n")
-	order := []string{"You:", "> solve", "Intermediate:", "thinking: plan-one", "intermediate note", "[tool] read (ok)", "body line", "Assistant:", "FINAL-ANSWER"}
+	order := []string{"You:", "solve", "Intermediate:", "thinking: plan-one", "intermediate note", "[tool] read (ok)", "body line", "Assistant:", "FINAL-ANSWER"}
 	last := -1
 	for _, want := range order {
 		idx := strings.Index(joined, want)

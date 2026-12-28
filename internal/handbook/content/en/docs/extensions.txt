@@ -850,10 +850,7 @@ Ambiguous names and external copies do not use that file; `ext test` and
 `luatest` create no log.
 
 ```yaml
-# ~/.we/logger.yaml
-core:
-  stderr: warn
-  file: {enabled: true, level: debug, format: logfmt}
+# logger-policy.yaml
 rotation: {max-size-mb: 10, max-age-days: 10, max-backups: 5, max-total-mb: 100}
 extensions:
   defaults: {enabled: true, level: info, format: logfmt}
@@ -865,8 +862,7 @@ extensions:
 Field precedence: built-in values → manifest `logger` hints (`level` only
 `info`/`warn`/`error`, `format` `logfmt`/`json`) → `defaults` → `overrides`.
 Only the user enables `debug`/`trace`/`flood`, changes rotation or disables
-output; `max-total-mb` applies to all of `~/.we/logs`. Without `logger.yaml`
-the core logs to `stderr` as before, and `WE_LOG_FILE` replaces it with a file.
+output; `max-total-mb` applies to all of `~/.we/logs`. Move the legacy `rotation` and `extensions` sections to `logger-policy.yaml` (or `logger-policy.json`). Until migrated, the old combined configuration remains readable. Configure core level, file and rotation separately in `logger.yaml` using `level`, `file` and `rotate`. A single native configuration does not provide separate file and stderr levels.
 HTTP/WebSocket handlers get `ctx.request_id`, `ctx.route` and `X-Request-ID`
 (`req-<hex>`); `we.logger.*` adds trusted `request_id` and `route` (path
 template). Extension logs use a bounded queue (256), drop excess records and

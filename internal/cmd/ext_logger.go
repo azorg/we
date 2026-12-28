@@ -14,7 +14,7 @@ import (
 	welog "github.com/azorg/we/internal/log"
 	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/redact"
-	"github.com/azorg/xlog"
+	"github.com/azorg/xlog/logx"
 )
 
 const (
@@ -34,7 +34,7 @@ type extLogRecord struct {
 type extLogSink struct {
 	name      string
 	runtime   string
-	logger    *xlog.Logger
+	logger    *logx.Logger
 	redactor  *redact.Engine
 	sessionID func() string
 	mu        sync.Mutex

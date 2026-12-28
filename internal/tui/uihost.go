@@ -36,8 +36,13 @@ type uiDialogView struct {
 	input   string
 }
 
+type uiNotification struct {
+	text string
+	log  bool
+}
+
 type uiSnapshot struct {
-	notifications      []string
+	notifications      []uiNotification
 	status             string
 	widgetAbove        string
 	widgetBelow        string
@@ -75,7 +80,7 @@ type UIHost struct {
 	renderers     []Renderer
 	overlays      *OverlayRegistry
 	interactive   bool
-	notifications []string
+	notifications []uiNotification
 	status        string
 	widgetAbove   string
 	widgetBelow   string
@@ -103,12 +108,21 @@ func (h *UIHost) SetInteractive(v bool) {
 
 // Notify queues a notification line for the transcript.
 func (h *UIHost) Notify(text string) {
+	h.notify(text, false)
+}
+
+// NotifyLog queues a formatted core log record for the transcript.
+func (h *UIHost) NotifyLog(text string) {
+	h.notify(text, true)
+}
+
+func (h *UIHost) notify(text string, log bool) {
 	if h == nil || strings.TrimSpace(text) == "" {
 		return
 	}
 	h.mu.Lock()
 	if len(h.notifications) < maxNotifications {
-		h.notifications = append(h.notifications, text)
+		h.notifications = append(h.notifications, uiNotification{text: text, log: log})
 	}
 	h.mu.Unlock()
 }
@@ -288,7 +302,7 @@ func (h *UIHost) snapshot() uiSnapshot {
 		snap.overlays = h.overlays.Active()
 	}
 	if len(h.notifications) > 0 {
-		snap.notifications = append([]string(nil), h.notifications...)
+		snap.notifications = h.notifications
 		h.notifications = nil
 	}
 	if h.dialog != nil {

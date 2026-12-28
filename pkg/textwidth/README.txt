@@ -38,6 +38,9 @@ func StripANSI(s string) string
     are removed through the end of s; other text and control characters are left
     untouched.
 
+func StripANSIExceptSGR(s string) string
+    StripANSIExceptSGR removes terminal escapes except numeric CSI SGR styles.
+
 func Truncate(s string, width int) string
     Truncate keeps a prefix of whole graphemes, closing styles and links at the
     cut. A nonpositive width preserves the unbounded Markdown convention.

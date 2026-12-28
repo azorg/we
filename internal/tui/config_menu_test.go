@@ -12,6 +12,57 @@ import (
 	"github.com/azorg/we/internal/config"
 )
 
+func TestConfigThemeTabPicker(t *testing.T) {
+	const input = "/config theme"
+	ctx := context.Background()
+	for _, exit := range []string{"enter", "escape"} {
+		t.Run(exit, func(t *testing.T) {
+			s := setupTestSession(t)
+			s.rawMode = true
+			s.editBuffer = []rune(input)
+			s.cursor = len(s.editBuffer)
+			press := func(key string) { s.handleKeyName(ctx, key, 0, nil) }
+			press("tab")
+			if s.cfgMenu == nil || !s.configMenuView().Editing {
+				t.Fatal("Tab did not open the theme picker")
+			}
+			press("down")
+			press("down")
+			press("up")
+			want := s.configMenuView().Input
+			if want == "" || want == s.themeName || string(s.editBuffer) != input || len(s.cmdHist) != 0 {
+				t.Fatalf("picker selection=%q theme=%q input=%q history=%v", want, s.themeName, s.editBuffer, s.cmdHist)
+			}
+			if _, err := os.Stat(newTUIConfigBase(s).Service().FilePath()); !os.IsNotExist(err) {
+				t.Fatalf("config file before confirmation: %v", err)
+			}
+			press(exit)
+			if s.cfgMenu != nil || len(s.cmdHist) != 0 {
+				t.Fatalf("picker not closed or editor command submitted: menu=%v history=%v", s.cfgMenu != nil, s.cmdHist)
+			}
+			if exit == "escape" {
+				if s.themeName != "dark" || string(s.editBuffer) != input || s.cursor != len(s.editBuffer) {
+					t.Fatalf("cancel changed theme or draft: theme=%q input=%q cursor=%d", s.themeName, s.editBuffer, s.cursor)
+				}
+				if _, err := os.Stat(newTUIConfigBase(s).Service().FilePath()); !os.IsNotExist(err) {
+					t.Fatalf("cancel wrote config: %v", err)
+				}
+				press("enter")
+				if got := transcriptText(s); !strings.Contains(got, "config:theme=dark") || strings.Contains(got, "applied:") {
+					t.Fatalf("bare command did not read the theme: %q", got)
+				}
+				return
+			}
+			if s.themeName != want || len(s.editBuffer) != 0 {
+				t.Fatalf("apply: theme=%q, want %q; input=%q", s.themeName, want, s.editBuffer)
+			}
+			if got, err := s.configSource().Get("config:theme"); err != nil || got != want {
+				t.Fatalf("persisted theme=%q err=%v, want %q", got, err, want)
+			}
+		})
+	}
+}
+
 func TestConfigCommandLineThemeTabBranch(t *testing.T) {
 	s := setupTestSession(t)
 	s.bindings = LoadKeybindings("")

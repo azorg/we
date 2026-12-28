@@ -786,7 +786,10 @@ unreadable or invalid policy file is fail-closed.
 
 - No telemetry: `we` collects and sends no analytics.
 - `xlog` defaults to `tint`. Use `-log-format=logfmt` for the previous format or `-log-format=json` for JSON records. All `xlog` options use `-log-*` or `--log-*` (globally or on `run`/`tui`); command flags override global flags, then `WE_LOG_*`, `logger.yaml`/JSON and `config.yaml`. `--verbose` selects debug unless an explicit level wins. Example: `we -log-level=error "Hello"`.
-- Logs go to stderr or, in interactive TUI, to the transcript, not the conversation. `WE_LOG_FILE` or `-log-file` selects a private (0600) rotated file instead. Protocol stdout is reserved; stdout-only formats and unsafe file modes are rejected. Prompts, credentials and tool arguments are not logged.
+- In `tint` format, terminal output and the TUI transcript use color by default. Core log files are plain unless you explicitly enable color with `-log-color=true` or `WE_LOG_COLOR=true`; use `-log-color=false` or `WE_LOG_COLOR=false` to turn off color on terminal output and in the transcript. Lua extension log files never use color.
+- Logs go to stderr or, in interactive TUI, to the transcript, not the conversation. `WE_LOG_FILE` or `-log-file` selects a private (0600) rotated file instead. Protocol stdout is reserved; stdout-only formats and unsafe file modes are rejected. Prompts, credentials and tool argument values are not logged.
+
+`logger.yaml` or `logger.json` in the agent directory holds the native `xlog.Config` fields. Use `rotate` (`enable`, `max-size` in MB, `max-age` in days, `max-backups`) for core file rotation. Debug diagnostics for tool starts list declared argument names only, not values.
 
 ## Sensitive-data masking
 
@@ -1215,7 +1218,9 @@ closing, `Enter` opens/applies, `Esc` goes back/cancels without writing,
 typing filters. The command line completes schema paths and values
 (including `theme`, `ui.lang`, `permission-mode`, `redaction.*`,
 `limits.*`, `http-proxy`, `default-model`, `app.model.select`,
-`servers.<name>.*`). `/models` is the single
+`servers.<name>.*`). In the TUI, press `Tab` immediately after `/config theme`
+(without a trailing space) to open the theme picker. Use `Up`/`Down` to
+select, `Enter` to apply, or `Esc` to cancel without saving. `/models` is the single
 `models.yaml` entry: interactive wizard, provider/model CRUD,
 `energy`/`calibrate`, default-model and credentials (the secret is entered
 hidden); `/keys` lists/edits/resets and captures combinations
@@ -1597,7 +1602,7 @@ links are styled with the transcript theme; plain/`NO_COLOR` is safe and
 rows never exceed the terminal width.
 
 History is a structured human↔LLM dialogue (`REQ-TUI-023`, `D-66`):
-three groups separated by blank lines — your question (`You:` + `> `),
+three groups separated by blank lines — your question (under `You:`, without a `> ` prefix),
 intermediate output between question and answer (thinking, tools, approval,
 statuses, errors, queues) and the final assistant answer (`Assistant:` +
 markdown). The theme sets tone and background for question and answer
@@ -1713,10 +1718,13 @@ before every query — no manual `make index` step is required.
 **For tools that read the cache directly.** The current cache is JSON v2.
 SQLite is planned, not yet in use. Prefer `we idx` queries or the MCP
 bridge. `we idx build --json` returns a summary, not a snapshot. After
-migration the old JSON file will no longer be updated. If you need the
-whole snapshot, keep the v2 reader until you have tested the documented
-export of the new version. To roll back, run `we idx build` with the old
-executable file in the workspace to rebuild v2 from source files.
+migration the old JSON file will no longer be updated. The planned
+`we idx export [--root DIR]` command (not yet available) will write a
+JSON v2 snapshot to stdout for formats supported by v2. Use CLI or MCP
+queries for new languages. Before switching a direct reader, test it
+against the export from a build that provides the command. To roll back,
+run `we idx build` with the old executable in the workspace to rebuild
+v2 from source files.
 
 - CLI: `we idx build|check|stats|search <text>|sym <name>|refs <name>|file <path>|map [filter]|docs [filter]|mcp`; options `--root DIR`, `--json`, `--limit N` (default 200, max 500), `build --maps` regenerates `doc/ai/index/{PACKAGES,DOCS,README}.txt`.
 - Output: declarations and sections use compact `path:start-end` ranges, references `path:line`; `we idx check` exits 1 when the cache is missing or stale, usage errors exit 2.

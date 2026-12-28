@@ -608,7 +608,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 	}
 	logCfg, _, logErr := welog.LoadConfig(logAgentDir)
 	if logErr != nil {
-		warnings = append(warnings, fmt.Sprintf("logger config ignored: %v", logErr))
+		warnings = append(warnings, fmt.Sprintf("extension logger policy ignored: %v", logErr))
 		logCfg = welog.Config{}
 	}
 	counts := map[string]int{}

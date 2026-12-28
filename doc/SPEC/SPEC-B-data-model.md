@@ -63,9 +63,9 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
   удалено;
 - extensions state: `~/.we/extensions.yaml` (JSON `extensions.json`;
   enabled-флаги по имени);
-- `~/.we/logger.yaml` (JSON `logger.json`; опционально) — настройки журналов
-  ядра и расширений (`core`, `rotation`, `extensions.defaults`/`overrides`),
-  см. SPEC-D `REQ-EXT-056`; приоритет и вывод ядра — `REQ-E-040`;
+- `~/.we/logger.yaml` (JSON `logger.json`; опционально) — штатные настройки `xlog.Config` ядра, включая `rotate` (`REQ-E-040`);
+- `~/.we/logger-policy.yaml` (JSON `logger-policy.json`; опционально) —
+  политика Lua-журналов и общий дисковый предел (`REQ-EXT-056`);
 - журналы (данные, не конфигурация): `~/.we/logs/we.log` и
   `~/.we/logs/ext/<name>.log` с ротацией, каталоги 0700, файлы/архивы 0600,
   общий предел `~/.we/logs`;

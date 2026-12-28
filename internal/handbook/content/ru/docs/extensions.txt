@@ -852,10 +852,7 @@ we ext config beep --unset volume
 используют; `ext test` и `luatest` журнал не создают.
 
 ```yaml
-# ~/.we/logger.yaml
-core:
-  stderr: warn
-  file: {enabled: true, level: debug, format: logfmt}
+# logger-policy.yaml
 rotation: {max-size-mb: 10, max-age-days: 10, max-backups: 5, max-total-mb: 100}
 extensions:
   defaults: {enabled: true, level: info, format: logfmt}
@@ -868,8 +865,7 @@ extensions:
 только `info`/`warn`/`error`, `format` — `logfmt`/`json`) → `defaults` →
 `overrides`. Только пользователь включает `debug`/`trace`/`flood`, меняет
 ротацию и отключает вывод; `max-total-mb` действует на весь `~/.we/logs`.
-Без `logger.yaml` ядро пишет в `stderr` как прежде, а `WE_LOG_FILE` заменяет
-его файлом. Для HTTP/WebSocket запросов обработчики получают `ctx.request_id`,
+При миграции перенесите старые секции `rotation` и `extensions` в `logger-policy.yaml` (или `logger-policy.json`). До миграции прежний составной файл остаётся читаемым. Уровень, файл и ротацию ядра задайте отдельно в `logger.yaml` полями `level`, `file` и `rotate`. Один штатный файл конфигурации не задаёт отдельные уровни для файла и stderr. Для HTTP/WebSocket запросов обработчики получают `ctx.request_id`,
 `ctx.route` и `X-Request-ID` (`req-<hex>`); `we.logger.*` автоматически
 добавляет доверенные поля `request_id` и `route` (шаблон пути). Записи
 буферизуются в ограниченной очереди (256), лишние отбрасываются, при
