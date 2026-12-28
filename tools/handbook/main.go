@@ -516,6 +516,7 @@ var apiCurated = []struct{ sig, ru, en string }{
 	{"we.settings.get(key)", "значение параметра расширения из манифеста config", "extension setting value from manifest config"},
 	{"we.fs.read(path) / write(path, content) / list(path)", "файловые операции в workspace (permissions.fs)", "file operations in workspace (permissions.fs)"},
 	{"we.exec.start(command, argv, opts?)", "фоновый процесс → ID (exec и явное session-tasks)", "background process → ID (exec and explicit session-tasks)"},
+	{"we.task.deliver(id, mode)", "резервирование stdout в текущем сочетании (insert или submit)", "reserve stdout in the current shortcut (insert or submit)"},
 	{"we.task.status(id) / we.task.cancel(id) / we.task.result(id)", "состояние, запрос отмены и однократное получение результата", "status, cancellation request and single-use result"},
 	{"we.exec.capture(command, argv, opts) / we.exec.run(command, args)", "запуск команды без оболочки (permissions.exec)", "shell-free command execution (permissions.exec)"},
 	{"we.secrets.get(name)", "значение окружения по allowlist (permissions.secrets)", "environment value by allowlist (permissions.secrets)"},

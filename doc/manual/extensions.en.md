@@ -560,6 +560,48 @@ final reply to the fragments. Non-streaming jobs return `nil, {code="not_stream"
 Cancellation, failure or result collection stops delivery. Never speak or act
 on previews: the response may still be interrupted.
 
+#### One-shot delivery to the editor
+
+In the interactive TUI, `we.task.deliver(id, mode)` reserves output from a
+process started via `we.exec.start` **in the same shortcut invocation**. The
+editor must be empty. Mode `insert` requires `editor-write` and supports undo.
+Mode `submit` requires `editor-submit` and sends literal text to the configured
+model without interpreting commands or attachments. Do not grant submission
+for a preview. In this Linux example for the installed `draftdemo` extension,
+press Ctrl+Q in the empty editor and wait for the draft.
+
+```yaml
+permissions:
+  exec: [cat]
+  session-tasks: true
+  editor-write: true
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/draftdemo"
+we permissions allow editor-write --scope project --resource "$HOME/.we/ext/draftdemo"
+```
+
+```lua
+registerShortcut("ctrl+q", {description="Prepare a draft", handler=function()
+  local id, err = we.exec.start("cat", {}, {stdin="Draft from a process"})
+  if not id then error(err.code) end
+  if not pcall(we.task.deliver, id, "insert") then
+    we.task.cancel(id)
+    error("Delivery unavailable")
+  end
+end})
+```
+
+`true` means reserved, not sent. Invalid calls raise a Lua error. For a
+reserved ID `we.task.result` returns `nil, {code="reserved"}`. Do not collect
+the result manually. The next input (including Esc) cancels delivery and requests
+process termination without overriding the key's normal action. Session changes,
+permission loss, handler errors and a busy editor prevent delivery. Only nonblank
+UTF-8 stdout up to 64 KiB is accepted, with exit code zero and neither output
+stream truncated. Editor text restrictions apply. HTTP, LLM, timers and jobs
+from earlier calls cannot use this path.
+
 #### Session timers
 
 A main session in CLI, TUI or RPC can use `we.session.timer.after(ms, fn)`

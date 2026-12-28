@@ -107,6 +107,7 @@ import "github.com/azorg/we/pkg/ext"
 - [type Skill](#Skill)
   - [func LoadSkillPaths](#LoadSkillPaths)
   - [func LoadSkills](#LoadSkills)
+- [type TaskDelivery](#TaskDelivery)
 - [type UI](#UI)
 - [type WSConn](#WSConn)
 
@@ -548,7 +549,7 @@ func ValidateSkill(path string) (Skill, []Diagnostic, error)
 ```
 
 <a name="WithShortcutEditor"></a>
-## func [WithShortcutEditor](<lua.go#L2360-L2362>)
+## func [WithShortcutEditor](<lua.go#L2365-L2367>)
 
 WithShortcutEditor supplies the input owner's callbacks to a shortcut only.
 
@@ -1039,7 +1040,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L2596-L2613>)
+### func (*LuaRuntime) [Close](<lua.go#L2607-L2624>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -1048,7 +1049,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L2516-L2540>)
+### func (*LuaRuntime) [Event](<lua.go#L2527-L2551>)
 
 Event invokes registered event handlers and event(name, payload) if present.
 Handler errors are collected without preventing remaining handlers from running.
@@ -1068,7 +1069,7 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 ```
 
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L2451-L2512>)
+### func (*LuaRuntime) [Invoke](<lua.go#L2462-L2523>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -1077,7 +1078,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L2568-L2572>)
+### func (*LuaRuntime) [Logs](<lua.go#L2579-L2583>)
 
 Logs returns retained extension log lines.
 
@@ -1096,7 +1097,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L2543-L2565>)
+### func (*LuaRuntime) [Reload](<lua.go#L2554-L2576>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -1115,7 +1116,7 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
 ```
 
 <a name="LuaRuntime.ShortcutHandlers"></a>
-### func (*LuaRuntime) [ShortcutHandlers](<lua.go#L2407-L2448>)
+### func (*LuaRuntime) [ShortcutHandlers](<lua.go#L2412-L2459>)
 
 ShortcutHandlers snapshots registered functions for interactive hosts only.
 The host supplies a canonical key, never editor contents or raw input.
@@ -1125,7 +1126,7 @@ func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string)
 ```
 
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L2575-L2593>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L2586-L2604>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 
@@ -1535,16 +1536,19 @@ func (s *Settings) Set(key string, value any) error
 ```
 
 <a name="ShortcutEditor"></a>
-## type [ShortcutEditor](<lua.go#L2345-L2349>)
+## type [ShortcutEditor](<lua.go#L2345-L2352>)
 
 ShortcutEditor grants access only for the duration of one interactive call.
 Prepare validates the operation and returns a synchronous commit function.
 
 ```go
 type ShortcutEditor struct {
-	Grant   func(permission string) string
-	Read    func() string
-	Prepare func(method, text string) func()
+	Reserve  func() bool
+	Schedule func(TaskDelivery)
+	Recheck  func(context.Context, string) string
+	Grant    func(permission string) string
+	Read     func() string
+	Prepare  func(method, text string) func()
 }
 ```
 
@@ -1584,6 +1588,21 @@ root/<name>.md? (skills are directories with SKILL.md). Sorted by name.
 
 ```go
 func LoadSkills(roots ...string) []Skill
+```
+
+<a name="TaskDelivery"></a>
+## type [TaskDelivery](<lua_jobs.go#L463-L468>)
+
+TaskDelivery binds one process result to one invocation. Only the input
+owner may consume it. It holds no Lua values or editor mutation callbacks.
+
+```go
+type TaskDelivery struct {
+	Done   <-chan struct{}
+	Method string
+	Cancel func()
+	Take   func(context.Context) (string, bool)
+}
 ```
 
 <a name="UI"></a>

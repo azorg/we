@@ -88,6 +88,7 @@ type taskRunner func(context.Context, string) (map[string]any, error)
 
 // Only the scheduler lock protects task state. Workers never enter the VM.
 type luaTask struct {
+	reserved   bool
 	preview    *taskStream
 	ctx        context.Context
 	owner      luaTimerOwner
@@ -170,7 +171,14 @@ func (r *LuaRuntime) luaTaskStart(L *lua.LState) int {
 		}
 		return map[string]any{"stdout": out.text.String(), "stderr": stderr.text.String(), "exit_code": cmd.ProcessState.ExitCode(), "stdout_truncated": out.truncated, "stderr_truncated": stderr.truncated, "timed_out": false, "duration_ms": time.Since(start).Milliseconds()}, nil
 	}
-	return r.startTask(L, opts.timeout, nil, run)
+	n := r.startTask(L, opts.timeout, nil, run)
+	if call := r.editorCall; call != nil && n == 1 {
+		if call.processes == nil {
+			call.processes = map[string]bool{}
+		}
+		call.processes[L.Get(-1).String()] = true
+	}
+	return n
 }
 
 // Validate the shape before luaToGo expands shared subtrees. Charge every
@@ -431,6 +439,10 @@ func (r *LuaRuntime) luaTaskOp(L *lua.LState, op string) int {
 		s.mu.Unlock()
 		return luaTimerResult(L, lua.LBool(requested), "")
 	default:
+		if j.reserved {
+			s.mu.Unlock()
+			return luaTimerResult(L, lua.LNil, "reserved")
+		}
 		if status == "running" {
 			s.mu.Unlock()
 			return luaTimerResult(L, lua.LNil, "pending")
@@ -444,6 +456,83 @@ func (r *LuaRuntime) luaTaskOp(L *lua.LState, op string) int {
 		}
 		return luaTimerResult(L, goToLua(L, result, 0), "")
 	}
+}
+
+// TaskDelivery binds one process result to one invocation. Only the input
+// owner may consume it. It holds no Lua values or editor mutation callbacks.
+type TaskDelivery struct {
+	Done   <-chan struct{}
+	Method string
+	Cancel func()
+	Take   func(context.Context) (string, bool)
+}
+
+func (r *LuaRuntime) luaTaskDeliver(L *lua.LState) int {
+	call := r.editorCall
+	id, mode := L.CheckString(1), L.CheckString(2)
+	if L.GetTop() != 2 || call == nil || call.commit != nil || !call.processes[id] || call.Grant == nil || call.Recheck == nil || call.Schedule == nil || call.Reserve == nil || !call.Reserve() {
+		L.RaiseError("task.deliver: unavailable")
+		return 0
+	}
+	method, permission := "insertEditorText", "editor-write"
+	if mode == "submit" {
+		method, permission = "submitText", "editor-submit"
+	} else if mode != "insert" {
+		L.RaiseError("task.deliver: invalid mode")
+		return 0
+	}
+	if r.man.Permissions[permission] != true {
+		L.RaiseError("task.deliver: denied")
+		return 0
+	}
+	grant := call.Grant(permission)
+	if grant == "" {
+		L.RaiseError("task.deliver: denied")
+		return 0
+	}
+	s, scope, taskGrant, code := r.taskAccess()
+	if code != "" {
+		L.RaiseError("task.deliver: unavailable")
+		return 0
+	}
+	j := s.tasks[id]
+	if j == nil || j.rt != r || j.scope != scope || j.discarded || j.cancelling || j.reserved {
+		s.mu.Unlock()
+		L.RaiseError("task.deliver: unavailable")
+		return 0
+	}
+	j.reserved = true
+	s.mu.Unlock()
+	verify, recheck := r.opts.TaskGrant, call.Recheck
+	discard := func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.tasks[id] == j {
+			s.discardTask(id, j)
+		}
+	}
+	delivery := TaskDelivery{Done: j.done, Method: method, Cancel: discard, Take: func(ctx context.Context) (string, bool) {
+		if checkTaskGrant(ctx, verify, scope.workdir) != taskGrant || recheck(ctx, permission) != grant {
+			discard()
+			return "", false
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.tasks[id] != j || j.discarded || j.status != "completed" || j.owner.host.scope != scope || ctx.Err() != nil {
+			return "", false
+		}
+		j.expiry.Stop()
+		delete(s.tasks, id)
+		text, ok := j.value["stdout"].(string)
+		if !ok || j.value["exit_code"] != 0 || j.value["stdout_truncated"] != false || j.value["stderr_truncated"] != false || len(text) > 64<<10 || strings.TrimSpace(text) == "" {
+			return "", false
+		}
+		return text, true
+	}}
+	call.permission, call.grant, call.rollback = permission, grant, discard
+	call.commit = func() { call.Schedule(delivery) }
+	L.Push(lua.LTrue)
+	return 1
 }
 
 // EOF: "lua_jobs.go"

@@ -38,6 +38,7 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.settings.get(key)` — значение параметра расширения из манифеста config
 - `we.fs.read(path) / write(path, content) / list(path)` — файловые операции в workspace (permissions.fs)
 - `we.exec.start(command, argv, opts?)` — фоновый процесс → ID (exec и явное session-tasks)
+- `we.task.deliver(id, mode)` — резервирование stdout в текущем сочетании (insert или submit)
 - `we.task.status(id) / we.task.cancel(id) / we.task.result(id)` — состояние, запрос отмены и однократное получение результата
 - `we.exec.capture(command, argv, opts) / we.exec.run(command, args)` — запуск команды без оболочки (permissions.exec)
 - `we.secrets.get(name)` — значение окружения по allowlist (permissions.secrets)
@@ -154,6 +155,7 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.storage.set` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task.cancel` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.deliver` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task.read` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task.result` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task.status` — функция/поле Lua API (подробнее — `extensions`)

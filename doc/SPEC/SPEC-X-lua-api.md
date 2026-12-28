@@ -32,7 +32,7 @@
 | Конфигурация хоста | `we.config.get` `we.config.schema` `we.config.set` |
 | SQLite | `we.db.list` `we.db.open` |
 | События | `we.events.emit` `we.events.on` |
-| Фоновые процессы и задачи | `we.exec.start` `we.task.status` `we.task.cancel` `we.task.read` `we.task.result` |
+| Фоновые процессы и задачи | `we.exec.start` `we.task.status` `we.task.cancel` `we.task.deliver` `we.task.read` `we.task.result` |
 | Синхронное исполнение | `we.exec.capture` `we.exec.run` |
 | Файлы рабочей области | `we.fs.list` `we.fs.read` `we.fs.write` |
 | HTTP(S) и WebSocket-сервер | `we.http.serve` |

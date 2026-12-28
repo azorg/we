@@ -70,10 +70,11 @@ func (r *LuaRuntime) installExecTime(we *lua.LTable) {
 	taskTable := L.NewTable()
 	we.RawSetString("task", taskTable)
 	setLuaFields(taskTable, map[string]lua.LValue{
-		"read":   L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "read") }),
-		"status": L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "status") }),
-		"cancel": L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "cancel") }),
-		"result": L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "result") }),
+		"deliver": L.NewFunction(r.luaTaskDeliver),
+		"read":    L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "read") }),
+		"status":  L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "status") }),
+		"cancel":  L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "cancel") }),
+		"result":  L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "result") }),
 	})
 	setLuaFields(we.RawGetString("exec").(*lua.LTable), map[string]lua.LValue{
 		"run":     L.NewFunction(func(L *lua.LState) int { return r.luaExec(L, false) }),

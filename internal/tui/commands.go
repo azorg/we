@@ -126,6 +126,7 @@ func (s *session) handleScopedModels() string {
 }
 
 func (s *session) clearExtensionSessionScope() {
+	s.cancelDelivery()
 	if f := s.opts.ExtensionSessionScope; f != nil {
 		f("", s.opts.WorkDir, nil)
 	}

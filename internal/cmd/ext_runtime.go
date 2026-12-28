@@ -805,7 +805,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 					ctx, cancel := context.WithTimeout(parent, time.Second)
 					defer cancel()
 					id := host.sessionID()
-					editor.Grant = func(permission string) string {
+					editor.Recheck = func(ctx context.Context, permission string) string {
 						grant := editorGrants[permission]
 						if grant == nil || id == "" || !host.trusted || host.workspace != workspace {
 							return ""
@@ -821,6 +821,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 							return grant(workspace)
 						})
 					}
+					editor.Grant = func(permission string) string { return editor.Recheck(ctx, permission) }
 					return handler(ext.WithShortcutEditor(ctx, editor), key)
 				}
 			}

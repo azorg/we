@@ -1131,9 +1131,49 @@ func (s *session) keyAction(key string) string {
 	return ""
 }
 
+func (s *session) deliveryAllowed() bool {
+	return s.rawMode && !s.exited && !s.busy && s.compacting == nil && len(s.editBuffer) == 0 && s.cursor == 0 && !s.inputHistoryDisabled() && !s.mainPromptPanelActive() && s.handbookPager == nil && !s.ui.OverlayBlocking()
+}
+
+func (s *session) cancelDelivery() {
+	if s.delivery != nil {
+		s.delivery.Cancel()
+		s.delivery = nil
+	}
+}
+
+// prepareDelivery runs only on the input owner. A final nonblocking input
+// check after policy I/O gives an already queued keystroke priority.
+func (s *session) prepareDelivery(ctx context.Context) func() {
+	d := s.delivery
+	if d == nil {
+		return nil
+	}
+	if !s.deliveryAllowed() {
+		s.cancelDelivery()
+		return nil
+	}
+	select {
+	case <-d.Done:
+	default:
+		return nil
+	}
+	s.delivery = nil
+	check, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	text, ok := d.Take(check)
+	if !ok || !s.deliveryAllowed() || check.Err() != nil {
+		d.Cancel()
+		return nil
+	}
+	return s.shortcutEditor(ctx).Prepare(d.Method, text)
+}
+
 func (s *session) shortcutEditor(ctx context.Context) ext.ShortcutEditor {
 	return ext.ShortcutEditor{
-		Read: func() string { return string(s.editBuffer) },
+		Reserve:  func() bool { return s.delivery == nil && s.deliveryAllowed() },
+		Schedule: func(d ext.TaskDelivery) { s.delivery = &d },
+		Read:     func() string { return string(s.editBuffer) },
 		Prepare: func(method, text string) func() {
 			if len(text) > 64<<10 || !utf8.ValidString(text) || strings.IndexFunc(text, func(r rune) bool { return r != '\n' && unicode.IsControl(r) }) >= 0 {
 				return nil

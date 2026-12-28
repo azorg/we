@@ -720,9 +720,12 @@ func (s *Settings) Set(key string, value any) error
     Set validates the value before writing. A nil value resets the override.
 
 type ShortcutEditor struct {
-	Grant   func(permission string) string
-	Read    func() string
-	Prepare func(method, text string) func()
+	Reserve  func() bool
+	Schedule func(TaskDelivery)
+	Recheck  func(context.Context, string) string
+	Grant    func(permission string) string
+	Read     func() string
+	Prepare  func(method, text string) func()
 }
     ShortcutEditor grants access only for the duration of one interactive call.
     Prepare validates the operation and returns a synchronous commit function.
@@ -746,6 +749,15 @@ func LoadSkillPaths(paths ...string) []Skill
 func LoadSkills(roots ...string) []Skill
     LoadSkills discovers SKILL.md files under roots/<name>/SKILL.md and
     root/<name>.md? (skills are directories with SKILL.md). Sorted by name.
+
+type TaskDelivery struct {
+	Done   <-chan struct{}
+	Method string
+	Cancel func()
+	Take   func(context.Context) (string, bool)
+}
+    TaskDelivery binds one process result to one invocation. Only the input
+    owner may consume it. It holds no Lua values or editor mutation callbacks.
 
 type UI interface {
 	Notify(text string)

@@ -38,6 +38,7 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.settings.get(key)` — extension setting value from manifest config
 - `we.fs.read(path) / write(path, content) / list(path)` — file operations in workspace (permissions.fs)
 - `we.exec.start(command, argv, opts?)` — background process → ID (exec and explicit session-tasks)
+- `we.task.deliver(id, mode)` — reserve stdout in the current shortcut (insert or submit)
 - `we.task.status(id) / we.task.cancel(id) / we.task.result(id)` — status, cancellation request and single-use result
 - `we.exec.capture(command, argv, opts) / we.exec.run(command, args)` — shell-free command execution (permissions.exec)
 - `we.secrets.get(name)` — environment value by allowlist (permissions.secrets)
@@ -154,6 +155,7 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.storage.set` — Lua API function/field (details in `extensions`)
 - `we.task` — Lua API function/field (details in `extensions`)
 - `we.task.cancel` — Lua API function/field (details in `extensions`)
+- `we.task.deliver` — Lua API function/field (details in `extensions`)
 - `we.task.read` — Lua API function/field (details in `extensions`)
 - `we.task.result` — Lua API function/field (details in `extensions`)
 - `we.task.status` — Lua API function/field (details in `extensions`)

@@ -15,6 +15,44 @@ import (
 	"github.com/azorg/we/pkg/redact"
 )
 
+func TestShortcutDeliveryPriority(t *testing.T) {
+	s := &session{rawMode: true}
+	editor := s.shortcutEditor(t.Context())
+	done := make(chan struct{})
+	cancelled := 0
+	d := ext.TaskDelivery{Done: done, Method: "insertEditorText", Cancel: func() { cancelled++ }, Take: func(context.Context) (string, bool) { return "draft", true }}
+	editor.Schedule(d)
+	if editor.Reserve() || s.prepareDelivery(t.Context()) != nil {
+		t.Fatal("pending delivery not isolated")
+	}
+	close(done)
+	s.busy = true
+	if s.prepareDelivery(t.Context()) != nil || cancelled != 1 {
+		t.Fatal("busy editor accepted delivery")
+	}
+	s.busy = false
+	editor.Schedule(d)
+	s.clearExtensionSessionScope()
+	if s.delivery != nil || cancelled != 2 {
+		t.Fatal("delivery survived session transition")
+	}
+	editor.Schedule(d)
+	s.insertText("user")
+	if s.prepareDelivery(t.Context()) != nil || cancelled != 3 || editor.Read() != "user" {
+		t.Fatal("lost user draft")
+	}
+	s.undoEdit()
+	editor.Schedule(d)
+	commit := s.prepareDelivery(t.Context())
+	if commit == nil {
+		t.Fatal("missing delivery")
+	}
+	commit()
+	if editor.Read() != "draft" || !s.undoEdit() || editor.Read() != "" {
+		t.Fatal("delivery undo")
+	}
+}
+
 func TestShortcutEditorLiteral(t *testing.T) {
 	s := &session{editBuffer: []rune("draft"), cursor: 2, rawMode: true, execDone: make(chan execOutcome, 1)}
 	editor := s.shortcutEditor(t.Context())

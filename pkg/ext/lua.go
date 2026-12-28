@@ -2343,12 +2343,17 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error) {
 // ShortcutEditor grants access only for the duration of one interactive call.
 // Prepare validates the operation and returns a synchronous commit function.
 type ShortcutEditor struct {
-	Grant   func(permission string) string
-	Read    func() string
-	Prepare func(method, text string) func()
+	Reserve  func() bool
+	Schedule func(TaskDelivery)
+	Recheck  func(context.Context, string) string
+	Grant    func(permission string) string
+	Read     func() string
+	Prepare  func(method, text string) func()
 }
 
 type editorCall struct {
+	processes map[string]bool
+	rollback  func()
 	ShortcutEditor
 	permission, grant string
 	commit            func()
@@ -2433,13 +2438,19 @@ func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string)
 			editor, _ := ctx.Value(shortcutEditorKey{}).(ShortcutEditor)
 			call := &editorCall{ShortcutEditor: editor}
 			r.editorCall = call
-			defer func() { r.editorCall = nil }()
+			defer func() {
+				r.editorCall = nil
+				if call.rollback != nil {
+					call.rollback()
+				}
+			}()
 			_, err := r.callFunction(ctx, fn, []lua.LValue{arg}, 0)
 			if err == nil && call.commit != nil {
 				if call.Grant(call.permission) != call.grant || ctx.Err() != nil {
 					return errors.New("lua: editor permission expired")
 				}
 				call.commit()
+				call.rollback = nil
 			}
 			return err
 		}

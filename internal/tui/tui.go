@@ -34,6 +34,7 @@ import (
 )
 
 type session struct {
+	delivery              *ext.TaskDelivery
 	opts                  Options
 	logicalWorkDir        string
 	out                   io.Writer
@@ -2086,6 +2087,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	}()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	s.rawMode = true
+	defer s.cancelDelivery()
 	s.rawReader = rawInputReader(in)
 	s.rawIn = in
 	s.rawOut = out
@@ -2254,6 +2256,18 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		if err != nil {
 			return nil
 		}
+		if !ok && s.delivery != nil {
+			if commit := s.prepareDelivery(ctx); commit != nil {
+				b, ok, err = readInputByte(s.rawReader, in.Fd(), 0)
+				if err != nil {
+					return nil
+				}
+				if !ok && ctx.Err() == nil && s.deliveryAllowed() {
+					commit()
+					renderDue(true)
+				}
+			}
+		}
 		if !ok {
 			if compactReady != nil {
 				s.finishCompaction(*compactReady)
@@ -2262,6 +2276,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 			}
 			continue
 		}
+		s.cancelDelivery()
 		if s.pendingRedaction != nil {
 			s.handleRedactionInput(b, in.Fd(), out)
 			renderDue(true)

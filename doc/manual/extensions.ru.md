@@ -560,6 +560,49 @@ end})
 прекращает выдачу фрагментов. Не используйте предпросмотр для озвучивания
 или запуска действий: ответ может оборваться.
 
+#### Однократная доставка результата в редактор
+
+В интерактивном TUI `we.task.deliver(id, mode)` резервирует вывод процесса,
+запущенного через `we.exec.start` **в том же обработчике сочетания клавиш**.
+Редактор должен быть пуст. Режим `insert` требует `editor-write` и позволяет
+отменить вставку через Undo. `submit` требует `editor-submit`, отправляет
+текст настроенной модели без разбора команд и вложений. Не выдавайте право
+отправки, если нужен только предпросмотр. В Linux-примере для установленного
+`draftdemo` нажмите Ctrl+Q в пустом редакторе и дождитесь вставки.
+
+```yaml
+permissions:
+  exec: [cat]
+  session-tasks: true
+  editor-write: true
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/draftdemo"
+we permissions allow editor-write --scope project --resource "$HOME/.we/ext/draftdemo"
+```
+
+```lua
+registerShortcut("ctrl+q", {description="Prepare a draft", handler=function()
+  local id, err = we.exec.start("cat", {}, {stdin="Draft from a process"})
+  if not id then error(err.code) end
+  if not pcall(we.task.deliver, id, "insert") then
+    we.task.cancel(id)
+    error("Delivery unavailable")
+  end
+end})
+```
+
+`true` означает резервирование, а не подтверждение отправки. Ошибочный вызов
+вызывает исключение. Для занятого ID `we.task.result` возвращает `nil` и
+`{code="reserved"}`. Не забирайте результат вручную. Следующий ввод (включая
+Esc) отменяет доставку и запрашивает остановку процесса, сохраняя штатное
+назначение клавиши. Смена сессии, потеря разрешения, ошибка обработчика или
+занятый редактор исключают доставку. Принимается только непустой stdout в UTF-8
+до 64 КиБ при нулевом коде выхода, без усечения stdout и stderr. Действуют
+ограничения текста редактора. HTTP, LLM, таймеры и ранее запущенные задачи
+не могут использовать этот путь.
+
 #### Таймеры сессии
 
 В основной сессии CLI, TUI или RPC доступен `we.session.timer.after(ms, fn)`
