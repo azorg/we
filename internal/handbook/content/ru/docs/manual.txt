@@ -1313,7 +1313,9 @@ TAB-дополнение команд/аргументов/`@`-путей и о�
 записи, ввод фильтрует. В строке команды подсказываются пути и значения
 из каталога схемы (включая `theme`, `ui.lang`, `permission-mode`,
 `redaction.*`, `limits.*`, `http-proxy`, `default-model`,
-`app.model.select`, `servers.<name>.*`).
+`app.model.select`, `servers.<name>.*`). В TUI нажмите `Tab` сразу после
+`/config theme` (без пробела в конце), чтобы открыть меню тем. Стрелки
+выбирают тему, `Enter` применяет её, `Esc` отменяет выбор без записи.
 `/models` — единый вход файла `models.yaml`: интерактивный мастер, CRUD
 провайдеров и моделей, `energy`/`calibrate`, default-model и credentials
 (секрет вводится скрыто); `/keys` — список, правка, `--defaults` и

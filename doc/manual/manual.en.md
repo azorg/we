@@ -1215,7 +1215,9 @@ closing, `Enter` opens/applies, `Esc` goes back/cancels without writing,
 typing filters. The command line completes schema paths and values
 (including `theme`, `ui.lang`, `permission-mode`, `redaction.*`,
 `limits.*`, `http-proxy`, `default-model`, `app.model.select`,
-`servers.<name>.*`). `/models` is the single
+`servers.<name>.*`). In the TUI, press `Tab` immediately after `/config theme`
+(without a trailing space) to open the theme picker. Use `Up`/`Down` to
+select, `Enter` to apply, or `Esc` to cancel without saving. `/models` is the single
 `models.yaml` entry: interactive wizard, provider/model CRUD,
 `energy`/`calibrate`, default-model and credentials (the secret is entered
 hidden); `/keys` lists/edits/resets and captures combinations

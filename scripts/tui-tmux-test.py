@@ -3023,7 +3023,31 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Escape")
             tmux.wait_text("we", "wizard cancelled")
             check(not os.path.exists(cfg_path), "cancelled /models branch wrote config.yaml")
-            return "/config theme arrows select, Tab accepts without space/menu close; Esc no-write; /models branch entry/add"
+
+            tmux.send("we", text="/config theme")
+            tmux.send("we", key="Tab")
+            tmux.wait_text("we", "Enter apply, Esc cancel")
+            tmux.send("we", key="Down")
+            tmux.wait_text("we", "value> dracula")
+            tmux.send("we", key="Escape")
+            tmux.wait_until(
+                "we", lambda ls: any(l.strip() == "/config theme" for l in ls)
+                and not any("Enter apply, Esc cancel" in l for l in ls),
+                3, "Esc restores theme draft",
+            )
+            check(not os.path.exists(cfg_path), "cancelled theme picker wrote config.yaml")
+            tmux.send("we", key="Tab")
+            tmux.send("we", key="Down")
+            tmux.send("we", key="Down")
+            tmux.send("we", key="Up")
+            tmux.wait_text("we", "value> dracula")
+            save_artifact("UI-044-theme-picker", "we")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "applied: config:theme=dracula")
+            with open(cfg_path, encoding="utf-8") as f:
+                check("theme: dracula" in f.read(), "selected theme was not persisted")
+            save_artifact("UI-044-theme-applied", "we")
+            return "theme picker Tab/arrows/Enter applies; Esc restores draft without writing; inline completion and /models unchanged"
         finally:
             if tmux.has_session("we"):
                 tmux.kill_session("we")

@@ -33,6 +33,8 @@ type configMenuState struct {
 	pickApply      func(value string) string
 	pickCancel     string
 	pickHeader     string
+
+	clearDraftOnApply bool
 }
 
 // tuiConfigSource adapts config.MenuSource to the TUI session so mutations
@@ -549,6 +551,17 @@ func (s *session) openConfigMenu(path string, edit bool) (string, error) {
 	return s.configMenuText(view), nil
 }
 
+// openThemePicker edits the theme without submitting the command-line draft.
+func (s *session) openThemePicker() {
+	if _, err := s.openConfigMenu("config:theme", true); err != nil {
+		s.closeConfigMenu()
+		s.sayService("error: " + err.Error())
+		return
+	}
+	s.cfgMenu.directEdit = true
+	s.cfgMenu.clearDraftOnApply = true
+}
+
 // openRedactionPicker opens the interactive scope or preview selector used by
 // /redaction policy <ask|mask|send> without a scope and /redaction preview
 // without text.
@@ -965,6 +978,11 @@ func (s *session) configMenuInputValue(st *configMenuState, view menu.View) stri
 	}
 	realPath := st.source.mapPath(view.Path)
 	out := s.configAppliedOutput(realPath, st.source.base)
+	if st.clearDraftOnApply {
+		s.editBuffer = nil
+		s.cursor = 0
+		s.stopCompletionCycle()
+	}
 	s.closeConfigMenu()
 	return out
 }
