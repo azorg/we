@@ -159,11 +159,10 @@ func TestPolyglotCorpus(t *testing.T) {
 					rows = append(rows, [5]any{"section", s.Title, strconv.Itoa(s.Level), s.Start, s.End})
 				}
 			}
-		case "bash", "lua":
-			newScript := idxlua.NewBash
-			if tc.Lang == "lua" {
-				newScript = idxlua.NewLua
-			}
+		case "bash", "lua", "python", "rust":
+			newScript := map[string]func() (*idxlua.Script, error){
+				"bash": idxlua.NewBash, "lua": idxlua.NewLua, "python": idxlua.NewPython, "rust": idxlua.NewRust,
+			}[tc.Lang]
 			script, err := newScript()
 			if err != nil {
 				t.Fatal(err)

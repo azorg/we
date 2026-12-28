@@ -14,6 +14,8 @@ Package idxlua runs embedded source analyzers without extension capabilities.
 - [type Script](#Script)
   - [func NewBash](#NewBash)
   - [func NewLua](#NewLua)
+  - [func NewPython](#NewPython)
+  - [func NewRust](#NewRust)
   - [func (*Script) Analyze](#Script.Analyze)
 
 <a name="constants"></a>
@@ -36,7 +38,7 @@ const (
 ```
 
 <a name="Script"></a>
-## type [Script](<analyze.go#L41-L43>)
+## type [Script](<analyze.go#L44-L46>)
 
 Script is a compiled, immutable analyzer. Each call uses its own Lua state.
 
@@ -47,7 +49,7 @@ type Script struct {
 ```
 
 <a name="NewBash"></a>
-### func [NewBash](<analyze.go#L46-L48>)
+### func [NewBash](<analyze.go#L49-L51>)
 
 NewBash compiles the embedded Bash analyzer without reading the workspace.
 
@@ -56,7 +58,7 @@ func NewBash() (*Script, error)
 ```
 
 <a name="NewLua"></a>
-### func [NewLua](<analyze.go#L51-L53>)
+### func [NewLua](<analyze.go#L54-L56>)
 
 NewLua compiles the embedded Lua source analyzer without reading the workspace.
 
@@ -64,8 +66,30 @@ NewLua compiles the embedded Lua source analyzer without reading the workspace.
 func NewLua() (*Script, error)
 ```
 
+<a name="NewPython"></a>
+### func [NewPython](<python.go#L15-L17>)
+
+NewPython compiles the embedded Python source analyzer without reading the workspace.
+It extracts classes, functions and methods from UTF-8 text with LF or CRLF
+line endings. It is not a syntax checker: it does not validate expressions,
+recover past a detected structural break, normalize identifiers, or emit
+imports and assignments. Partial replies contain only closed ranges.
+
+```go
+func NewPython() (*Script, error)
+```
+
+<a name="NewRust"></a>
+### func [NewRust](<analyze.go#L59-L61>)
+
+NewRust compiles the embedded Rust analyzer without reading the workspace.
+
+```go
+func NewRust() (*Script, error)
+```
+
 <a name="Script.Analyze"></a>
-### func (*Script) [Analyze](<analyze.go#L68-L100>)
+### func (*Script) [Analyze](<analyze.go#L76-L108>)
 
 Analyze runs the analyzer on source text and returns the internal reply envelope.
 

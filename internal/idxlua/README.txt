@@ -27,6 +27,17 @@ func NewLua() (*Script, error)
     NewLua compiles the embedded Lua source analyzer without reading the
     workspace.
 
+func NewPython() (*Script, error)
+    NewPython compiles the embedded Python source analyzer without reading
+    the workspace. It extracts classes, functions and methods from UTF-8 text
+    with LF or CRLF line endings. It is not a syntax checker: it does not
+    validate expressions, recover past a detected structural break, normalize
+    identifiers, or emit imports and assignments. Partial replies contain only
+    closed ranges.
+
+func NewRust() (*Script, error)
+    NewRust compiles the embedded Rust analyzer without reading the workspace.
+
 func (s *Script) Analyze(ctx context.Context, source string) ([]byte, error)
     Analyze runs the analyzer on source text and returns the internal reply
     envelope.
