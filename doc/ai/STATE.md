@@ -2,7 +2,8 @@
 
 | Поле | Значение |
 |---|---|
-| Дата | 2026-12-28 |
+| Дата | 2026-12-29 |
+| Аудит, qwen4/bigpc | [AUDIT-0165](audit/0165.qwen4-bigpc-sessions-audit.md): 18 сессий с `bigpc-q4/qwen4-35b-a3b` — 17 `completed`, 1 idle-timeout при занятом engine (`--max-num-seqs 1`, штатное поведение `we`); регрессия `max-tokens: 32768` исправлена на `131072` (конфигурация, код не менялся); доступ ok на `node-midipc`, на `node-apc` нет `models.yaml`, `node-epc` недоступен — остатки §7. |
 | TUI, ссылки | [BUG-0164](bugs/0164.transcript-link-fallback.md): в `auto`, если поддержка OSC 8 не определена, URL виден в тексте; `Alt+L` сохраняется. |
 | TUI, темы | [BUG-0163](bugs/0163.theme-tab-picker.md): Tab после `/config theme` открывает меню, Enter применяет тему, Esc отменяет без записи. Регресс UI-044 проверен в tmux. |
 | Индекс, промежуточная интеграция | [PLAN-0123 §7.1](plans/0123.plan-polyglot-index.md#71-промежуточная-интеграция): изолированный Lua-анализатор, регрессы Bash и проверка `sym` через CLI/MCP. В `develop` перенесены правки и регрессы анализаторов C/C++, JS/TS, C#, Lua и Rust (16 подслучаев до, корпус 44/44 после). Добавлены проба задержки [BUG-0158](bugs/0158.idx-many-files.md), изолированное ядро транзакций снимка `internal/idx/snapshot_tx.go`, in-memory проба `snapshot_storage_test.go`, NTFS-проба `snapshot_windows_probe_test.go` и [QA-0106](qa/0106.plan-0123-native-windows.md) (подготовлено, не исполнено). Подключение к рабочему индексу, свежесть SQLite и порог p95 остаются открытыми. |

@@ -2,6 +2,10 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-29 (AI-ассистент) — AUDIT-0165: ошибки сессий qwen4/bigpc и доступ на apc/epc/midipc
+
+По указанию Автора: «Найди ошибки в предыдущих сессиях в работе с моделью qwen4 на bigpc…» + «оформи аудит для истории и верни max-tokens: 131072» + «Проверь… node-apc, node-epc, node-midipc». Инвентаризация 18 сессий с `bigpc-q4/qwen4-35b-a3b`: 17 `completed`, 1 `provider_error` (сессия `20261228-185751`, idle timeout 90 с при занятом engine `--max-num-seqs 1` — штатное поведение `we`, не дефект); ошибки 500/503/400/`max-tokens(32768)` в журнале — cliproxy/opencode-go, не bigpc. Регрессия конфигурации: `max-tokens` снова 32768 после фикса 24.12 — возвращено `131072` (`we models model edit bigpc-q4 qwen4-35b-a3b --max-tokens 131072`, проверено). Доступ: `node-midipc` — ok (живой запрос → `OK.`); `node-apc` — `models.yaml` отсутствует («no models configured»); `node-epc` — узел недоступен (no route to host). Код `we` не менялся (минимальный дифф). Отчёт: [AUDIT-0165](doc/ai/audit/0165.qwen4-bigpc-sessions-audit.md); доказательства `build/audit-0165/` (вне git); остатки — §7 отчёта (решение Автора).
+
 ## 2026-12-29 (AI-ассистент) — PLAN-0123: перенос локальных наработок в develop
 
 Локальные ветки/worktree перенесены в `develop`: анализаторы и регрессы C/C++, JS/TS, C#, Lua и Rust (faeb9bfd/b23d9933 и `feat/0123-polyglot-analyzer-integration`), ядро транзакций снимка `internal/idx/snapshot_tx.go`, in-memory проба `snapshot_storage_test.go`, NTFS-проба `snapshot_windows_probe_test.go`, проба задержки BUG-0158 (`internal/idx/bug0158_test.go`), `RS-0054 §6`, `RS-0062`, `doc/ai/research/idxsqlite/`, `doc/ai/research/testdata/plan-0123-sqlite/` и [QA-0106](doc/ai/qa/0106.plan-0123-native-windows.md) (подготовлено, не исполнено). Рабочий индекс не переключён.
