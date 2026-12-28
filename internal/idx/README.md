@@ -109,7 +109,7 @@ const (
 ```
 
 <a name="CachePath"></a>
-## func [CachePath](<build.go#L79-L98>)
+## func [CachePath](<build.go#L80-L99>)
 
 CachePath returns the index cache path for root. The cache lives outside
 the repository: $WEIDX_CACHE, $XDG_CACHE_HOME/we-idx or ~/.cache/we-idx.
@@ -119,7 +119,7 @@ func CachePath(root string) (string, error)
 ```
 
 <a name="Check"></a>
-## func [Check](<build.go#L321-L344>)
+## func [Check](<build.go#L304-L327>)
 
 Check reports whether the cache exists and is fresh without rebuilding.
 
@@ -128,7 +128,7 @@ func Check(root string) (bool, string, error)
 ```
 
 <a name="CheckMaps"></a>
-## func [CheckMaps](<build.go#L1028-L1048>)
+## func [CheckMaps](<build.go#L1070-L1090>)
 
 CheckMaps compares the static maps rendered from idx with the map files
 on disk and returns one "<map path>: <reason>" line per drifted or
@@ -140,7 +140,7 @@ func CheckMaps(root string, idx *Index) ([]string, error)
 ```
 
 <a name="FindRoot"></a>
-## func [FindRoot](<build.go#L30-L56>)
+## func [FindRoot](<build.go#L31-L57>)
 
 FindRoot returns the workspace root for start: the nearest directory
 containing go.mod or .git, or the absolute start directory itself.
@@ -150,7 +150,7 @@ func FindRoot(start string) (string, error)
 ```
 
 <a name="FormatHits"></a>
-## func [FormatHits](<query.go#L352-L399>)
+## func [FormatHits](<query.go#L441-L488>)
 
 FormatHits renders hits as compact text lines.
 
@@ -168,7 +168,7 @@ func FormatMCPError(code int, message string) string
 ```
 
 <a name="NormalizeAction"></a>
-## func [NormalizeAction](<query.go#L30-L40>)
+## func [NormalizeAction](<query.go#L33-L43>)
 
 NormalizeAction maps user/MCP action aliases to canonical actions.
 
@@ -200,7 +200,7 @@ func ServeMCP(ctx context.Context, root, serverVersion string, in io.Reader, out
 ```
 
 <a name="TruncateOutput"></a>
-## func [TruncateOutput](<query.go#L122-L130>)
+## func [TruncateOutput](<query.go#L125-L133>)
 
 TruncateOutput caps text at max bytes with an explicit marker.
 
@@ -209,7 +209,7 @@ func TruncateOutput(text string, max int) string
 ```
 
 <a name="WriteMaps"></a>
-## func [WriteMaps](<build.go#L1008-L1022>)
+## func [WriteMaps](<build.go#L1050-L1064>)
 
 WriteMaps regenerates the static package/document maps of the workspace.
 
@@ -289,7 +289,7 @@ type Hit struct {
 ```
 
 <a name="Docs"></a>
-### func [Docs](<query.go#L321-L341>)
+### func [Docs](<query.go#L410-L430>)
 
 Docs returns the document list filtered by path or title substring.
 
@@ -298,7 +298,7 @@ func Docs(idx *Index, filter string, limit int) []Hit
 ```
 
 <a name="File"></a>
-### func [File](<query.go#L251-L294>)
+### func [File](<query.go#L340-L383>)
 
 File returns declarations, sections and the document entry of matching files.
 
@@ -307,7 +307,7 @@ func File(idx *Index, filter string, limit int) []Hit
 ```
 
 <a name="Map"></a>
-### func [Map](<query.go#L297-L318>)
+### func [Map](<query.go#L386-L407>)
 
 Map returns the package map, optionally filtered by a package substring.
 
@@ -316,7 +316,7 @@ func Map(idx *Index, filter string, limit int) []Hit
 ```
 
 <a name="Refs"></a>
-### func [Refs](<query.go#L204-L206>)
+### func [Refs](<query.go#L207-L209>)
 
 Refs scans indexed files for lines mentioning name.
 
@@ -325,7 +325,7 @@ func Refs(root string, idx *Index, name string, limit int) ([]Hit, error)
 ```
 
 <a name="Search"></a>
-### func [Search](<query.go#L141-L172>)
+### func [Search](<query.go#L144-L175>)
 
 Search matches declarations and documents by case-insensitive substring.
 
@@ -334,7 +334,7 @@ func Search(idx *Index, query string, limit int) []Hit
 ```
 
 <a name="Sym"></a>
-### func [Sym](<query.go#L175-L201>)
+### func [Sym](<query.go#L178-L204>)
 
 Sym returns declarations of a symbol (exact name, else substring).
 
@@ -363,7 +363,7 @@ type Index struct {
 ```
 
 <a name="Build"></a>
-### func [Build](<build.go#L248-L265>)
+### func [Build](<build.go#L231-L248>)
 
 Build performs a full index rebuild and saves the cache.
 
@@ -372,7 +372,7 @@ func Build(root string) (*Index, error)
 ```
 
 <a name="Load"></a>
-### func [Load](<build.go#L268-L278>)
+### func [Load](<build.go#L251-L261>)
 
 Load reads the cached index without refreshing it.
 
@@ -381,7 +381,7 @@ func Load(root string) (*Index, error)
 ```
 
 <a name="LoadFresh"></a>
-### func [LoadFresh](<build.go#L282-L284>)
+### func [LoadFresh](<build.go#L265-L267>)
 
 LoadFresh returns a fresh index, rebuilding and saving it transparently
 when the cache is missing, stale or has another schema version.
@@ -391,7 +391,7 @@ func LoadFresh(root string) (*Index, error)
 ```
 
 <a name="Maps"></a>
-## type [Maps](<build.go#L943-L947>)
+## type [Maps](<build.go#L985-L989>)
 
 Maps holds the rendered static index maps of a workspace.
 
@@ -404,7 +404,7 @@ type Maps struct {
 ```
 
 <a name="RenderMaps"></a>
-### func [RenderMaps](<build.go#L967-L1005>)
+### func [RenderMaps](<build.go#L1009-L1047>)
 
 RenderMaps renders the static package/document maps of the workspace from
 an index without writing files.
@@ -445,7 +445,7 @@ type Response struct {
 ```
 
 <a name="Run"></a>
-### func [Run](<query.go#L43-L45>)
+### func [Run](<query.go#L46-L48>)
 
 Run executes one index query against a fresh index.
 
@@ -454,7 +454,7 @@ func Run(root, action, query string, limit int) (Response, error)
 ```
 
 <a name="RunContext"></a>
-### func [RunContext](<query.go#L48-L91>)
+### func [RunContext](<query.go#L51-L94>)
 
 RunContext executes a query with cancellable index refresh and reference scan.
 
@@ -463,7 +463,7 @@ func RunContext(ctx context.Context, root, action, query string, limit int) (Res
 ```
 
 <a name="Response.Text"></a>
-### func (Response) [Text](<query.go#L111-L119>)
+### func (Response) [Text](<query.go#L114-L122>)
 
 Text formats a response for CLI/tool/MCP output.
 
@@ -510,7 +510,7 @@ type Status struct {
 ```
 
 <a name="Inspect"></a>
-### func [Inspect](<build.go#L347-L386>)
+### func [Inspect](<build.go#L330-L369>)
 
 Inspect returns the cache state without building the index.
 
@@ -519,7 +519,7 @@ func Inspect(root string) Status
 ```
 
 <a name="Stats"></a>
-### func [Stats](<query.go#L14-L16>)
+### func [Stats](<query.go#L17-L19>)
 
 Stats returns the cache status for root.
 
@@ -528,7 +528,7 @@ func Stats(root string) Status
 ```
 
 <a name="Status.Text"></a>
-### func (Status) [Text](<query.go#L19-L27>)
+### func (Status) [Text](<query.go#L22-L30>)
 
 Text formats a status for CLI/tool/MCP output.
 

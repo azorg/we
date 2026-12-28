@@ -22,6 +22,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -140,33 +141,6 @@ func isDocFile(name string) bool {
 	return false
 }
 
-// readRegularFile reads a regular file without following a symlink.
-func readRegularFile(path string, maxBytes int64) ([]byte, error) {
-	f, err := openNoFollow(path)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = f.Close() }()
-	st, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	if !st.Mode().IsRegular() {
-		return nil, errors.New("not a regular file")
-	}
-	if st.Size() < 0 || st.Size() > maxBytes {
-		return nil, errors.New("file size limit")
-	}
-	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
-	if err != nil {
-		return nil, err
-	}
-	if int64(len(data)) > maxBytes {
-		return nil, errors.New("file size limit")
-	}
-	return data, nil
-}
-
 // countLines counts lines in data.
 func countLines(data []byte) int {
 	if len(data) == 0 {
@@ -182,6 +156,10 @@ func countLines(data []byte) int {
 // snapshotFiles stats all indexable files under root.
 func snapshotFiles(ctx context.Context, root string) (map[string]FileMeta, error) {
 	out := map[string]FileMeta{}
+	prefix := root
+	if !strings.HasSuffix(prefix, string(filepath.Separator)) {
+		prefix += string(filepath.Separator)
+	}
 	err := filepath.WalkDir(root, func(p string, d os.DirEntry, werr error) error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -202,16 +180,21 @@ func snapshotFiles(ctx context.Context, root string) (map[string]FileMeta, error
 		if !isGoFile(name) && !isDocFile(name) {
 			return nil
 		}
-		info, ierr := d.Info()
-		if ierr != nil || !info.Mode().IsRegular() {
+		size, mtime, regular, ok := lstatEntry(p)
+		if !ok || !regular {
 			return nil
 		}
-		rel, rerr := filepath.Rel(root, p)
-		if rerr != nil {
-			return nil
+		var rel string
+		if strings.HasPrefix(p, prefix) {
+			rel = filepath.ToSlash(p[len(prefix):])
+		} else {
+			r, rerr := filepath.Rel(root, p)
+			if rerr != nil {
+				return nil
+			}
+			rel = filepath.ToSlash(r)
 		}
-		rel = filepath.ToSlash(rel)
-		out[rel] = FileMeta{Path: rel, Size: info.Size(), ModTime: info.ModTime().UnixNano()}
+		out[rel] = FileMeta{Path: rel, Size: size, ModTime: mtime}
 		return nil
 	})
 	return out, err
@@ -427,8 +410,63 @@ func saveIndex(ctx context.Context, cache string, idx *Index) error {
 	if err := os.Rename(tmpName, cache); err != nil {
 		return err
 	}
-	return os.Chmod(cache, 0o600)
+	if err := os.Chmod(cache, 0o600); err != nil {
+		return err
+	}
+	rememberDecodedIndex(cache, data, idx)
+	return nil
 }
+
+// Decoded-cache reuse bounds: entries and one byte-sized entry limit.
+const (
+	maxDecodedCaches     = 2
+	maxDecodedCacheBytes = 8 << 20
+)
+
+// decodedCacheEntry stores one decoded index with the exact JSON byte copy
+// it was decoded from so any cache change is re-read and re-decoded.
+type decodedCacheEntry struct {
+	data []byte
+	idx  *Index
+}
+
+// decodedCaches keeps decoded indexes in memory for unchanged cache bytes.
+// Shared returned indexes must be treated as read-only.
+var decodedCaches = struct {
+	sync.Mutex
+	entries map[string]decodedCacheEntry
+}{}
+
+// fetchDecodedIndex returns a cached decoded index when data matches exactly.
+func fetchDecodedIndex(cache string, data []byte) (*Index, bool) {
+	decodedCaches.Lock()
+	defer decodedCaches.Unlock()
+	entry, ok := decodedCaches.entries[cache]
+	if !ok || !bytes.Equal(entry.data, data) {
+		return nil, false
+	}
+	return entry.idx, true
+}
+
+// storeDecodedIndex remembers a decoded index and its exact JSON bytes.
+func storeDecodedIndex(cache string, data []byte, idx *Index) {
+	if len(data) > maxDecodedCacheBytes {
+		return
+	}
+	decodedCaches.Lock()
+	defer decodedCaches.Unlock()
+	if decodedCaches.entries == nil || len(decodedCaches.entries) >= maxDecodedCaches {
+		decodedCaches.entries = make(map[string]decodedCacheEntry, maxDecodedCaches)
+	}
+	decodedCaches.entries[cache] = decodedCacheEntry{data: data, idx: idx}
+}
+
+// rememberDecodedIndex stores idx for the JSON bytes just published.
+func rememberDecodedIndex(cache string, data []byte, idx *Index) {
+	storeDecodedIndex(cache, data, idx)
+}
+
+// loadIndex reads the cache without following a final symlink.
 
 // loadIndex reads the cache without following a final symlink.
 func loadIndex(cache string) (*Index, error) {
@@ -454,10 +492,14 @@ func loadIndex(cache string) (*Index, error) {
 	if int64(len(data)) > MaxCacheBytes {
 		return nil, errors.New("cache size limit")
 	}
+	if cached, ok := fetchDecodedIndex(cache, data); ok {
+		return cached, nil
+	}
 	var idx Index
 	if err := json.Unmarshal(data, &idx); err != nil {
 		return nil, err
 	}
+	storeDecodedIndex(cache, data, &idx)
 	return &idx, nil
 }
 
