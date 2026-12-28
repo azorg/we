@@ -149,6 +149,12 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	extTimeout := extensionTimeoutFromConfig(cfg)
 	uiHost := tui.NewUIHost()
+	logger, restoreLog, err := startCommandLog(ctx, cfg, streams, resFlags.logFlags, uiHost)
+	if err != nil {
+		outWritef(streams.Stderr, "we: logging: %v\n", err)
+		return 2
+	}
+	defer restoreLog()
 	host := newExtHost(workDir, trustedProject, extTimeout, uiHost)
 	if !noTools && !sessSel.noSession {
 		host.enableSessionTimers()
@@ -221,7 +227,6 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		outWritef(streams.Stderr, "we tui: redaction configuration: %v\n", err)
 		return 1
 	}
-	logger := newStderrLogger(cfg, tuiLogWriter(streams.Stdout, streams.Stderr))
 	auditRec, auditErr := audit.Open(auditDirFor(agentDir))
 	if auditErr != nil {
 		outWritef(streams.Stderr, "we tui: audit: %v\n", auditErr)
@@ -738,8 +743,6 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	if !noMCP && !noTools {
 		mcpResources = mcpResourceSummary(workDir, trustedProject)
 	}
-	restoreSlog := configureSlogSink(tuiLogWriter(streams.Stdout, streams.Stderr) == io.Discard)
-	defer restoreSlog()
 	skillPaths := append([]string(nil), resFlags.skillPaths...)
 	promptPaths := append([]string(nil), resFlags.promptPaths...)
 	themePaths := append([]string(nil), resFlags.themePaths...)

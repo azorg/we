@@ -4,11 +4,14 @@ package cmd
 
 import (
 	"context"
+	"flag"
 	"io"
 	"os"
 	"strings"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/version"
+	"github.com/azorg/xlog"
 )
 
 // Main runs the we command dispatcher and returns a process exit code.
@@ -34,6 +37,10 @@ func Main(args []string, streams IO) int {
 	// Global flags may appear before the command or before the default
 	// action (SPEC-D section 2.5): --agent-dir and --tui-mode.
 	ctx := context.Background()
+	logFS := flag.NewFlagSet("we", flag.ContinueOnError)
+	logFS.SetOutput(io.Discard)
+	globalLog := xlog.FlagSet(logFS)
+	ctx = context.WithValue(ctx, logFlagsKey{}, globalLog)
 	var globalTUIArgs []string
 	var globalResumeID string
 	var interactive tuiApp
@@ -129,27 +136,28 @@ func Main(args []string, streams IO) int {
 			return runExportCommand(context.Background(), streams, args)
 		case name == "verbose" && !hasValue:
 			_ = os.Setenv("WE_VERBOSE", "1")
-			_ = os.Setenv("WE_LOG_LEVEL", "debug")
 			rest = rest[1:]
 			continue
-		case name == "log-level":
-			var level string
-			if hasValue {
-				level = value
-				rest = rest[1:]
-			} else {
-				if len(rest) < 2 {
-					outWriteln(streams.Stderr, "we: --log-level requires debug, info, warn or error")
-					return 2
-				}
-				level = rest[1]
-				rest = rest[2:]
+		case logFS.Lookup(name) != nil:
+			// Let flag parse only this option, leaving the command to the dispatcher.
+			n := 1
+			opt, boolean := logFS.Lookup(name).Value.(interface{ IsBoolFlag() bool })
+			if !hasValue && (!boolean || !opt.IsBoolFlag()) && len(rest) > 1 {
+				n++
 			}
-			if !validLogLevel(level) {
-				outWritef(streams.Stderr, "we: invalid --log-level %q (debug|info|warn|error)\n", level)
+			if err := logFS.Parse(rest[:n]); err != nil {
+				outWritef(streams.Stderr, "we: %v\n", err)
 				return 2
 			}
-			_ = os.Setenv("WE_LOG_LEVEL", normalizeLogLevel(level))
+			if name == "log-level" {
+				if !validLogLevel(globalLog.Level) {
+					outWriteln(streams.Stderr, "we: invalid --log-level")
+					return 2
+				}
+				// Preserve the global level inherited by child processes.
+				_ = os.Setenv("WE_LOG_LEVEL", globalLog.Level)
+			}
+			rest = rest[n:]
 			continue
 		case name == "tui-mode":
 			var mode string
@@ -241,6 +249,14 @@ func Main(args []string, streams IO) int {
 			if len(globalTUIArgs) > 0 {
 				appArgs = append(append([]string(nil), globalTUIArgs...), appArgs...)
 			}
+		}
+		if first != "run" && first != "tui" && (logFS.NFlag() > 0 || verboseMode() || os.Getenv("WE_LOG_LEVEL") != "" || os.Getenv("WE_LOG_FILE") != "" || os.Getenv("WE_LOG_FORMAT") != "") {
+			_, restore, err := startCommandLog(ctx, config.Default(), streams, nil, nil)
+			if err != nil {
+				outWritef(streams.Stderr, "we: logging: %v\n", err)
+				return 2
+			}
+			defer restore()
 		}
 		return app.Run(ctx, streams, appArgs)
 	}

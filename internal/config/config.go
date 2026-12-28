@@ -15,6 +15,7 @@ import (
 	"github.com/azorg/cterm/pkg/yconf"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/pkg/proxy"
+	"github.com/azorg/xlog"
 )
 
 // Config is the effective user configuration for we.
@@ -913,10 +914,9 @@ func (c Config) Validate() error {
 		c.Limits.BashMemoryMB < 0 || c.Limits.BashProcessMax < 0 || c.Limits.BashFileSizeMB < 0 {
 		return fmt.Errorf("config: limits session caps must be non-negative")
 	}
-	switch strings.ToLower(strings.TrimSpace(c.LogLevel)) {
-	case "", "debug", "info", "warn", "warning", "error":
-	default:
-		return fmt.Errorf("config: invalid log-level %q (debug|info|warn|error)", c.LogLevel)
+	level := strings.TrimSpace(c.LogLevel)
+	if _, err := xlog.ParseLevel(level); level != "" && !strings.EqualFold(level, "warning") && err != nil {
+		return fmt.Errorf("config: invalid log-level %q", c.LogLevel)
 	}
 	switch strings.ToLower(strings.TrimSpace(c.DoubleEscapeAction)) {
 	case "", "tree", "fork", "none":

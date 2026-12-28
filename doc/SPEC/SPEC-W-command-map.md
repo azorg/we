@@ -153,7 +153,7 @@ we
 │   ├── --tui-mode fullscreen|regular
 │   ├── --resume ID
 │   ├── --verbose
-│   ├── --log-level debug|info|warn|error
+│   ├── -log-* | --log-*                     # весь набор xlog, включая --log-level; WE_LOG_* (REQ-E-040)
 │   ├── --offline
 │   ├── --export FILE [out]
 │   ├── --genconf | --genconf-yaml FILE | --genconf-json FILE

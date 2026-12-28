@@ -785,7 +785,8 @@ unreadable or invalid policy file is fail-closed.
 ### Logs and telemetry
 
 - No telemetry: `we` collects and sends no analytics.
-- Structured logs use `xlog` on stderr only (never stdout in JSON/RPC or TUI): `--verbose` enables debug diagnostics, `--log-level debug|info|warn|error` (global or on `run`/`tui`), `WE_LOG_LEVEL` and `config.yaml: log-level` select the level; set `WE_LOG_FILE` to write rotated 0600 logfmt logs to a file instead of stderr; prompts, credentials and tool arguments are not logged.
+- `xlog` defaults to `tint`. Use `-log-format=logfmt` for the previous format or `-log-format=json` for JSON records. All `xlog` options use `-log-*` or `--log-*` (globally or on `run`/`tui`); command flags override global flags, then `WE_LOG_*`, `logger.yaml`/JSON and `config.yaml`. `--verbose` selects debug unless an explicit level wins. Example: `we -log-level=error "Hello"`.
+- Logs go to stderr or, in interactive TUI, to the transcript, not the conversation. `WE_LOG_FILE` or `-log-file` selects a private (0600) rotated file instead. Protocol stdout is reserved; stdout-only formats and unsafe file modes are rejected. Prompts, credentials and tool arguments are not logged.
 
 ## Sensitive-data masking
 

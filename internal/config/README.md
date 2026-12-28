@@ -966,7 +966,7 @@ func ConfigOptionKeys() []string
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<config.go#L546-L555>)
+## func [DefaultDir](<config.go#L547-L556>)
 
 DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
@@ -985,7 +985,7 @@ func DefaultKeybindings() map[string][]string
 ```
 
 <a name="DefaultPath"></a>
-## func [DefaultPath](<config.go#L569-L574>)
+## func [DefaultPath](<config.go#L570-L575>)
 
 DefaultPath returns the default config file path in dir.
 
@@ -1066,7 +1066,7 @@ func ExpandUserPath(raw string) string
 ```
 
 <a name="Find"></a>
-## func [Find](<config.go#L558-L566>)
+## func [Find](<config.go#L559-L567>)
 
 Find returns the first existing config file in dir or "".
 
@@ -1270,7 +1270,7 @@ func MigrateLegacyKeys(path string) error
 ```
 
 <a name="ModelsPath"></a>
-## func [ModelsPath](<config.go#L779-L790>)
+## func [ModelsPath](<config.go#L780-L791>)
 
 ModelsPath returns the models configuration file path in dir (YAML default,
 JSON second/legacy).
@@ -1280,7 +1280,7 @@ func ModelsPath(dir string) string
 ```
 
 <a name="ModelsPathFor"></a>
-## func [ModelsPathFor](<config.go#L793-L808>)
+## func [ModelsPathFor](<config.go#L794-L809>)
 
 ModelsPathFor returns the models file sibling to configPath.
 
@@ -1802,7 +1802,7 @@ type BranchSummaryConfig struct {
 ```
 
 <a name="CompactionConfig"></a>
-## type [CompactionConfig](<config.go#L273-L285>)
+## type [CompactionConfig](<config.go#L274-L286>)
 
 CompactionConfig controls context compaction thresholds.
 
@@ -1823,7 +1823,7 @@ type CompactionConfig struct {
 ```
 
 <a name="Config"></a>
-## type [Config](<config.go#L21-L240>)
+## type [Config](<config.go#L22-L241>)
 
 Config is the effective user configuration for we.
 
@@ -2051,7 +2051,7 @@ type Config struct {
 ```
 
 <a name="Default"></a>
-### func [Default](<config.go#L451-L543>)
+### func [Default](<config.go#L452-L544>)
 
 Default returns zero-config defaults.
 
@@ -2060,7 +2060,7 @@ func Default() Config
 ```
 
 <a name="Load"></a>
-### func [Load](<config.go#L578-L580>)
+### func [Load](<config.go#L579-L581>)
 
 Load reads effective configuration: defaults + config file + env overrides.
 A missing file is not an error (zero-config).
@@ -2070,7 +2070,7 @@ func Load(path string) (Config, error)
 ```
 
 <a name="LoadFile"></a>
-### func [LoadFile](<config.go#L584-L586>)
+### func [LoadFile](<config.go#L585-L587>)
 
 LoadFile reads configuration without applying environment overrides.
 It is used by the configuration service so env values are never persisted.
@@ -2080,7 +2080,7 @@ func LoadFile(path string) (Config, error)
 ```
 
 <a name="LoadWorkspace"></a>
-### func [LoadWorkspace](<config.go#L593-L595>)
+### func [LoadWorkspace](<config.go#L594-L596>)
 
 LoadWorkspace reads effective configuration for a workspace with the
 precedence flags > env > project > user > defaults (D-34). Project overlay
@@ -2350,7 +2350,7 @@ func (c *Config) UpdateProvider(name string, p Provider) error
 ```
 
 <a name="Config.Validate"></a>
-### func (Config) [Validate](<config.go#L840-L983>)
+### func (Config) [Validate](<config.go#L841-L983>)
 
 Validate checks configuration values.
 
@@ -2483,7 +2483,7 @@ func (kb *Keybindings) Set(action string, keys []string) error
 ```
 
 <a name="LimitsConfig"></a>
-## type [LimitsConfig](<config.go#L289-L328>)
+## type [LimitsConfig](<config.go#L290-L329>)
 
 LimitsConfig controls configurable resource limits for tools, providers,
 extensions and sessions (0 for session caps means unlimited).
@@ -2838,7 +2838,7 @@ type ModelsFile struct {
 ```
 
 <a name="OutputConfig"></a>
-## type [OutputConfig](<config.go#L243-L264>)
+## type [OutputConfig](<config.go#L244-L265>)
 
 OutputConfig controls transcript output verbosity and collapse policy.
 
@@ -3006,7 +3006,7 @@ type ProviderInfo struct {
 ```
 
 <a name="RedactionConfig"></a>
-## type [RedactionConfig](<config.go#L343-L374>)
+## type [RedactionConfig](<config.go#L344-L375>)
 
 ```go
 type RedactionConfig struct {
@@ -3044,7 +3044,7 @@ type RedactionConfig struct {
 ```
 
 <a name="RedactionConfig.EffectivePolicy"></a>
-### func (RedactionConfig) [EffectivePolicy](<config.go#L425-L434>)
+### func (RedactionConfig) [EffectivePolicy](<config.go#L426-L435>)
 
 EffectivePolicy returns the normalized redaction policy (empty defaults to
 ask).
@@ -3054,7 +3054,7 @@ func (r RedactionConfig) EffectivePolicy() string
 ```
 
 <a name="RedactionConfig.EffectiveRedactionMarkers"></a>
-### func (RedactionConfig) [EffectiveRedactionMarkers](<config.go#L396-L421>)
+### func (RedactionConfig) [EffectiveRedactionMarkers](<config.go#L397-L422>)
 
 EffectiveRedactionMarkers returns effective inline marker settings.
 
@@ -3063,7 +3063,7 @@ func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, asIs
 ```
 
 <a name="RedactionMarkersConfig"></a>
-## type [RedactionMarkersConfig](<config.go#L378-L393>)
+## type [RedactionMarkersConfig](<config.go#L379-L394>)
 
 RedactionMarkersConfig configures explicit inline masking markers and the
 inverse #as-is[...] exemption marker.
@@ -3480,7 +3480,7 @@ func PrepareSetupArea(area SetupAreaDef, st SetupState) []SetupStep
 ```
 
 <a name="Store"></a>
-## type [Store](<config.go#L437-L440>)
+## type [Store](<config.go#L438-L441>)
 
 Store is a file-backed configuration helper bound to an agent directory.
 
@@ -3492,7 +3492,7 @@ type Store struct {
 ```
 
 <a name="NewStore"></a>
-### func [NewStore](<config.go#L443-L448>)
+### func [NewStore](<config.go#L444-L449>)
 
 NewStore returns a Store for dir (DefaultDir when empty).
 
@@ -3501,7 +3501,7 @@ func NewStore(dir string) *Store
 ```
 
 <a name="Store.Load"></a>
-### func (*Store) [Load](<config.go#L826-L837>)
+### func (*Store) [Load](<config.go#L827-L838>)
 
 LoadStore loads configuration for the store's directory.
 
@@ -3595,7 +3595,7 @@ type ToolsConfig struct {
 ```
 
 <a name="UIConfig"></a>
-## type [UIConfig](<config.go#L267-L270>)
+## type [UIConfig](<config.go#L268-L271>)
 
 UIConfig groups interface settings.
 

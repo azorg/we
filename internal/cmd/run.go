@@ -151,6 +151,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	restoreOffline := applyConfigOffline(cfg)
 	defer restoreOffline()
+	logger, restoreLog, err := startCommandLog(ctx, cfg, streams, resFlags.logFlags, nil)
+	if err != nil {
+		outWritef(streams.Stderr, "we: logging: %v\n", err)
+		return 2
+	}
+	defer restoreLog()
 	agentDir := cfg.EffectiveAgentDir()
 	cmdRes := resources.Resolve(resources.Options{
 		Config:      cfg,
@@ -240,7 +246,6 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	roles := loadAgentRolesWithTrust(workDir, trustedProject)
 	noContext := noContextFiles || !trustedProject
-	logger := newStderrLogger(cfg, streams.Stderr)
 	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, redApprover, roles, noContext, trustedProject, logger, auditRec, host.recoverySource())
 	registry := tools.NewBuiltins()
 	mcpCleanup := func() {}
