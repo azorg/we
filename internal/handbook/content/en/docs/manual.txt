@@ -1710,6 +1710,14 @@ external dependencies. The JSON cache lives outside git in
 schema-version) and refreshes itself from file size/mtime and git HEAD
 before every query — no manual `make index` step is required.
 
+**For tools that read the cache directly.** The current cache is JSON v2.
+SQLite is planned, not yet in use. Prefer `we idx` queries or the MCP
+bridge. `we idx build --json` returns a summary, not a snapshot. After
+migration the old JSON file will no longer be updated. If you need the
+whole snapshot, keep the v2 reader until you have tested the documented
+export of the new version. To roll back, run `we idx build` with the old
+executable file in the workspace to rebuild v2 from source files.
+
 - CLI: `we idx build|check|stats|search <text>|sym <name>|refs <name>|file <path>|map [filter]|docs [filter]|mcp`; options `--root DIR`, `--json`, `--limit N` (default 200, max 500), `build --maps` regenerates `project documentation{PACKAGES,DOCS,README}.txt`.
 - Output: declarations and sections use compact `path:start-end` ranges, references `path:line`; `we idx check` exits 1 when the cache is missing or stale, usage errors exit 2.
 - Built-in agent tool `idx` (read-only): actions `search|sym|refs|file|map|docs|stats`, input `action`/`query`/`limit`; it belongs to the read-only permission class (`ask`/`accept-edits`/`full-access`, `read-all`/`all` directives, read directory grants).

@@ -40,8 +40,8 @@
 | `gopkg.in/natefinch/lumberjack.v2` | v2.2.1 | ротация логов | косвенная (xlog) | — |
 | `github.com/yuin/gopher-lua` | v1.1.2 | встроенный Lua 5.1 VM | Lua-рантайм расширений (`D-33`, `SPEC-D` §5.9) | `pkg/ext` |
 | `github.com/coder/websocket` | v1.8.17 | ISC, WebSocket-клиент/сервер (RFC 6455) | `we.ws.connect` и WS-маршруты `we.http.serve` (`ADR-0063`, `REQ-EXT-066`); pure Go, адаптация транспорта из наработок `cnet/conn/link/scheme/ws` | `pkg/ext/lua_ws.go`, `pkg/ext/lua_http.go`, `internal/cmd/ext_host.go` |
-| `zombiezen.com/go/sqlite` | v1.4.2 | ISC, обёртка SQLite с `SetAuthorizer`/`SetDefensive`/`SetInterrupt`/`Limit` | изолированные SQLite-базы Lua-расширений (`ADR-0059`, `REQ-EXT-062`); pure Go, `CGO_ENABLED=0` | `internal/cmd/ext_db.go` |
-| `modernc.org/sqlite` | v1.64.0 | BSD-3-Clause, транспилированный SQLite 3.54.1 (public domain) | транзитивно через `zombiezen.com/go/sqlite` | `internal/cmd/ext_db.go` |
+| `zombiezen.com/go/sqlite` | v1.4.2 | ISC, обёртка SQLite с `SetAuthorizer`/`SetDefensive`/`SetInterrupt`/`Limit` | изолированные SQLite-базы Lua-расширений (`ADR-0059`, `REQ-EXT-062`); многоязычный индекс (`D-279`, `REQ-IDX-010`, план); pure Go, `CGO_ENABLED=0` | `internal/cmd/ext_db.go`, `internal/idx` (план) |
+| `modernc.org/sqlite` | v1.64.0 | BSD-3-Clause, транспилированный SQLite 3.54.1 (public domain) | транзитивно через `zombiezen.com/go/sqlite` | `internal/cmd/ext_db.go`, `internal/idx` (план) |
 | `modernc.org/libc` | v1.83.5 | BSD-3-Clause | транзитивно (modernc sqlite) | — |
 | `modernc.org/mathutil` | v1.7.1 | BSD-3-Clause | транзитивно (modernc sqlite) | — |
 | `modernc.org/memory` | v1.13.2 | BSD-3-Clause | транзитивно (modernc sqlite) | — |

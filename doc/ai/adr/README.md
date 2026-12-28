@@ -127,4 +127,6 @@
 
 `doc/ARCHITECTURE.md`, `doc/SPEC/SPEC-A-architecture.md`,
 `doc/ai/quality/DECISIONS.md`, `doc/ai/research/0002.analog-architectures.md`.
+| ADR-0086 | [0086-index-analyzers.md](0086-index-analyzers.md) | Языковые анализаторы и результаты индекса | ПРИНЯТО | PLAN-0123 |
+| ADR-0087 | [0087-index-snapshot.md](0087-index-snapshot.md) | Актуальность, стоимость и миграция индекса | ПРИНЯТО | PLAN-0123 |
 | ADR-0088 | [0088-xlog.md](0088-xlog.md) | Единая настройка xlog | ПРОЕКТ | D-277, PLAN-0124 |

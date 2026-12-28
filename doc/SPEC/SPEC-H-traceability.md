@@ -46,7 +46,11 @@
 | `REQ-EXT-071` | `TestLuaSymbolsCurrent`/`TestLuaSymbolsRegistrations`/`TestEvents` (`internal/extapi`), `TestCheckRepository`/`TestCheckDetectsAPIDrift`/`TestCheckDetectsStructuralDrift` (`tools/luaskill`), `make lua-skill-check`, `make lua-check` | `.agents/skills/we-ext-lua/SKILL.md`, `doc/ai/research/0032.lua-extension-skill.md` |
 | `REQ-SEC-001/002/003/004/010`, `REQ-SEC-020..050` | негативные тесты guard/прав/песочницы/маскирования/директив/ASK-меню/SSRF-веб-инструментов/скан/ревью | `AC-SEC-01/02/03/04/05`, `AC-TOOL-001`, отчёты |
 | `REQ-TOOL-001..004`, `AC-TOOL-001` | unit/CLI/TUI/интеграционные тесты встроенных веб-инструментов (mock поиск/HTTP/DNS, выкл. по умолчанию, `/web on|off`, SSRF/лимиты/прокси/redaction) | тесты, протокол приёмки |
-| `REQ-IDX-001..006`, `REQ-SEC-052`, `AC-IDX-001` | unit/CLI/интеграционные тесты `internal/idx`/`internal/cmd`/`internal/tools`/`internal/perm`/`internal/core` (AST/секции, симлинки/секреты, права кэша, автосвежесть, 200 тыс. строк, MCP stdio + `pkg/mcp`) | тесты, `QA-0055` (`doc/ai/qa/0055.workspace-index.md`) |
+| `REQ-IDX-001..006`, `REQ-SEC-052` (v2), `AC-IDX-001` | unit/CLI/интеграционные тесты `internal/idx`/`internal/cmd`/`internal/tools`/`internal/perm`/`internal/core` (AST/секции, симлинки/секреты, права кэша, автосвежесть, 200 тыс. строк, MCP stdio + `pkg/mcp`) | тесты, `QA-0055` (`doc/ai/qa/0055.workspace-index.md`) |
+| `REQ-IDX-008`, `AC-IDX-002` | План: размеченные файлы 10 языков и Markdown, проверка диапазонов, ложных совпадений и полноты в `internal/idx` |
+| `REQ-IDX-009`, `AC-IDX-003` | План: паритет CLI/агента/MCP, свежесть и миграция v2, протокол производительности на смешанном дереве | План: PLAN-0123 |
+| `REQ-IDX-010`, `REQ-SEC-052` (SQLite), `AC-IDX-004` | План: транзакции SQLite, права БД и журналов, миграция v2, JSON-экспорт и откат | PLAN-0123, RS-0054 и RS-0056 — исследования, не приёмка |
+| `REQ-IDX-011`, `AC-IDX-005` | План: статусы неполного ввода, отмена и лимиты Lua, проверка перед COMMIT и повторное открытие БД | PLAN-0123, RS-0061 — временный стенд, не приёмка |
 | `REQ-OBS-001` | тесты `--version`/doctor/лог | `AC-OBS-01` |
 | `REQ-AGENT-001/003` | mock-LLM сценарий/лимиты, выбор модели субагента | `AC-AGENT-01`, протокол |
 | `REQ-UX-001`, `AC-UX-001` | чек-лист/протокол UX | `SPEC-Q` |
