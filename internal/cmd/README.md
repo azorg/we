@@ -23,6 +23,11 @@ of the same contract.
 - [func Main](#Main)
 - [type App](#App)
 - [type IO](#IO)
+- [type TranscriptWriter](#TranscriptWriter)
+  - [func (TranscriptWriter) Close](#TranscriptWriter.Close)
+  - [func (TranscriptWriter) IsRotatable](#TranscriptWriter.IsRotatable)
+  - [func (TranscriptWriter) Rotate](#TranscriptWriter.Rotate)
+  - [func (TranscriptWriter) Write](#TranscriptWriter.Write)
 - [type VersionInfo](#VersionInfo)
 
 <a name="constants"></a>
@@ -180,7 +185,7 @@ func HandbookCLIHelp() []handbook.CLIHelp
 ```
 
 <a name="Main"></a>
-## func [Main](<cmd.go#L19-L257>)
+## func [Main](<cmd.go#L22-L273>)
 
 Main runs the we command dispatcher and returns a process exit code.
 
@@ -228,6 +233,53 @@ type IO struct {
 	// Stderr is the diagnostic/error stream.
 	Stderr io.Writer
 }
+```
+
+<a name="TranscriptWriter"></a>
+## type [TranscriptWriter](<transcript_writer.go#L11-L13>)
+
+TranscriptWriter queues formatted records for the TUI service transcript.
+
+```go
+type TranscriptWriter struct {
+	notify func(string)
+}
+```
+
+<a name="TranscriptWriter.Close"></a>
+### func (TranscriptWriter) [Close](<transcript_writer.go#L32>)
+
+Close leaves ownership of the UI with the command.
+
+```go
+func (TranscriptWriter) Close() error
+```
+
+<a name="TranscriptWriter.IsRotatable"></a>
+### func (TranscriptWriter) [IsRotatable](<transcript_writer.go#L26>)
+
+IsRotatable reports that the transcript is not a file.
+
+```go
+func (TranscriptWriter) IsRotatable() bool
+```
+
+<a name="TranscriptWriter.Rotate"></a>
+### func (TranscriptWriter) [Rotate](<transcript_writer.go#L29>)
+
+Rotate has no effect on a transcript.
+
+```go
+func (TranscriptWriter) Rotate() error
+```
+
+<a name="TranscriptWriter.Write"></a>
+### func (TranscriptWriter) [Write](<transcript_writer.go#L18-L23>)
+
+Write leaves terminal sanitization and rendering to the UI event loop.
+
+```go
+func (w TranscriptWriter) Write(p []byte) (int, error)
 ```
 
 <a name="VersionInfo"></a>

@@ -65,7 +65,7 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
   enabled-флаги по имени);
 - `~/.we/logger.yaml` (JSON `logger.json`; опционально) — настройки журналов
   ядра и расширений (`core`, `rotation`, `extensions.defaults`/`overrides`),
-  см. SPEC-D `REQ-EXT-056`; без файла действуют прежние `stderr`/`WE_LOG_FILE`;
+  см. SPEC-D `REQ-EXT-056`; приоритет и вывод ядра — `REQ-E-040`;
 - журналы (данные, не конфигурация): `~/.we/logs/we.log` и
   `~/.we/logs/ext/<name>.log` с ротацией, каталоги 0700, файлы/архивы 0600,
   общий предел `~/.we/logs`;

@@ -153,6 +153,23 @@ type IO struct {
 }
     IO groups the standard streams used by the dispatcher and applets.
 
+type TranscriptWriter struct {
+	// Has unexported fields.
+}
+    TranscriptWriter queues formatted records for the TUI service transcript.
+
+func (TranscriptWriter) Close() error
+    Close leaves ownership of the UI with the command.
+
+func (TranscriptWriter) IsRotatable() bool
+    IsRotatable reports that the transcript is not a file.
+
+func (TranscriptWriter) Rotate() error
+    Rotate has no effect on a transcript.
+
+func (w TranscriptWriter) Write(p []byte) (int, error)
+    Write leaves terminal sanitization and rendering to the UI event loop.
+
 type VersionInfo interface {
 	// BuildInfo returns the formatted version string for --version output.
 	BuildInfo() string

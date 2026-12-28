@@ -2,6 +2,18 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-28 (AI-ассистент) — ADR-0088, PLAN-0124
+
+Интеграция xlog и TranscriptWriter, регресс BUG-0161 до/после, тесты с TLS, `-race`, tmux 80×24 (regular/fullscreen с файлом и без). Обновлены руководства и справочник. Подробности и остаток — PLAN-0124. Общий `make check` блокирует glossary-check на ранее индексированных строках.
+
+## 2026-12-28 (AI-ассистент) — D-268, журналирование
+
+IDEA и SPEC: штатные параметры xlog, `tint`, TUI без файла через `TranscriptWriter`. REQ-E-040, REQ-OBS-001 и AC-OBS-01 — PLANNED до реализации и проверок. Код в этом шаге не менялся.
+
+## 2026-12-28 (AI-ассистент) — BUG-0161, фильтр slog
+
+Воспроизведён обход `-log-level=error` через slog. Для `run` и разового промпта добавлен временный порог. Регресс до/после, `-race` регресса и тесты cmd/log/llm — см. BUG-0161. Нужна сверка сообщения Автора.
+
 ## 2026-12-28 (AI-ассистент) — BUG-0154: пикер субагентов
 
 Убрана линия задания под пикером, восстановлены Alt+Down и Alt+W на вкладке наблюдения. Регресс `TestSubagentPickerObservationDock` падал до исправления и прошёл после. Обновлены UI-058, SPEC-T и руководства RU/EN.
@@ -32,7 +44,7 @@
 
 ## 2026-12-27 (AI-ассистент) — Tab до развилки
 
-D-264, [RS-0036: исследование 0036](doc/ai/research/0036.tab-completion.md), база `df7326c2`. До исправления `TestConfigCommandLineThemeTabBranch` получал `catppuccin`, `TestAtCompletionHiddenBranch` терял 21-й вариант. После: `go test ./internal/tui ./internal/cmd ./internal/cliui`, `make tui-tmux-check` (UI-004/036/044). Субагенты помогли с CLI, line-редактором, SPEC, руководствами и tmux.
+D-264, [RS-0036: исследование автодополнения](doc/ai/research/0036.tab-completion.md), база `df7326c2`. До исправления `TestConfigCommandLineThemeTabBranch` получал `catppuccin`, `TestAtCompletionHiddenBranch` терял 21-й вариант. После: `go test ./internal/tui ./internal/cmd ./internal/cliui`, `make tui-tmux-check` (UI-004/036/044). Субагенты помогли с CLI, line-редактором, SPEC, руководствами и tmux.
 
 ## 2026-12-27 (AI-ассистент) — PLAN-0121: оболочки S3
 

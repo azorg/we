@@ -3,7 +3,10 @@
 package cmd
 
 import (
+	"context"
+	"fmt"
 	"io"
+	"log"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -12,111 +15,169 @@ import (
 	"github.com/azorg/we/internal/cliui"
 	"github.com/azorg/we/internal/config"
 	welog "github.com/azorg/we/internal/log"
+	"github.com/azorg/we/internal/tui"
 	"github.com/azorg/xlog"
 )
 
-// validLogLevel reports whether level is a supported logger level.
+type logFlagsKey struct{}
+
 func validLogLevel(level string) bool {
-	switch strings.ToLower(strings.TrimSpace(level)) {
-	case "debug", "info", "warn", "warning", "error":
-		return true
-	}
-	return false
+	_, err := xlog.ParseLevel(level)
+	return err == nil || strings.EqualFold(level, "warning")
 }
 
-// normalizeLogLevel maps aliases and defaults to a canonical level.
-func normalizeLogLevel(level string) string {
-	switch v := strings.ToLower(strings.TrimSpace(level)); v {
-	case "":
-		return welog.DefaultLevel
-	case "warning":
-		return "warn"
+// commandLogConfig applies only explicit overrides, without changing the process environment.
+func commandLogConfig(cfg config.Config, settings welog.Config, global, local *xlog.Flags, file bool) xlog.Config {
+	c := xlog.DefaultConfig()
+	// The empty pipe means automatic routing, not xlog's stdout fallback.
+	c.Pipe = ""
+	c.FileMode = "0600"
+	c.Level = cfg.LogLevel
+	if c.Level == "" {
+		c.Level = welog.DefaultLevel
+	}
+	core := settings.ResolveCore()
+	c.Rotate.MaxSize = core.Rotation.MaxSizeMB
+	c.Rotate.MaxAge = core.Rotation.MaxAgeDays
+	c.Rotate.MaxBackups = core.Rotation.MaxBackups
+	if file {
+		if settings.Core.File.Level != "" {
+			c.Level = core.FileLevel
+		}
+		if settings.Core.File.Format != "" {
+			c.Format = core.FileFormat
+		}
+	} else if core.StderrLevel != "" {
+		c.Level = core.StderrLevel
+	}
+	xlog.Env(&c, "WE_LOG")
+	if verboseMode() {
+		c.Level = "debug"
+	}
+	for _, flags := range []*xlog.Flags{global, local} {
+		if flags != nil {
+			flags.UpdateConfig(&c)
+		}
+	}
+	if strings.EqualFold(c.Level, "warning") {
+		c.Level = "warn"
+	}
+	return c
+}
+
+func validateLogConfig(c xlog.Config, interactive bool) error {
+	if c.Level != "off" && !validLogLevel(c.Level) {
+		return fmt.Errorf("invalid --log-level %q", c.Level)
+	}
+	switch strings.ToLower(c.Format) {
+	case "json", "prod", "text", "logfmt", "tint", "tinted", "human":
 	default:
-		return v
+		return fmt.Errorf("unsupported or stdout-only --log-format %q", c.Format)
 	}
+	switch c.Pipe {
+	case "", "null", "nil":
+	case "stderr":
+		if interactive {
+			return fmt.Errorf("--log-pipe=stderr conflicts with interactive TUI")
+		}
+	default:
+		return fmt.Errorf("unsupported --log-pipe %q: stdout is reserved", c.Pipe)
+	}
+	if c.FileMode != "0600" && c.FileMode != "600" {
+		return fmt.Errorf("log files require mode 0600")
+	}
+	if c.File != "" {
+		info, err := os.Lstat(c.File)
+		if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		if err == nil && (!info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0) {
+			return fmt.Errorf("log path must be a private regular file")
+		}
+	}
+	return nil
 }
 
-// effectiveLogLevel resolves WE_LOG_LEVEL over config log-level.
-func effectiveLogLevel(cfg config.Config) string {
-	level := strings.TrimSpace(os.Getenv("WE_LOG_LEVEL"))
-	if level == "" {
-		level = strings.TrimSpace(cfg.LogLevel)
-	}
-	return normalizeLogLevel(level)
-}
-
-// newStderrLogger builds the structured xlog logger for CLI diagnostics.
-// Logs go to stderr so JSON/RPC stdout stays protocol-clean. An optional
-// logger.yaml/json switches to configured stderr/file sinks; without it the
-// legacy WE_LOG_LEVEL/WE_LOG_FILE behavior is preserved.
-func newStderrLogger(cfg config.Config, stderr io.Writer) welog.Logger {
-	agentDir := cfg.EffectiveAgentDir()
-	logCfg, found, err := welog.LoadConfig(agentDir)
+// buildCommandLog keeps the existing aggregate budget for managed log files.
+func buildCommandLog(cfg config.Config, stderr io.Writer, transcript *TranscriptWriter, global, local *xlog.Flags) (*slog.Logger, func(), error) {
+	dir := cfg.EffectiveAgentDir()
+	settings, _, err := welog.LoadConfig(dir)
 	if err != nil {
-		if stderr != nil {
-			outWritef(stderr, "we: logger config ignored: %v\n", err)
+		outWritef(stderr, "we: logger config ignored: %v\n", err)
+		settings = welog.Config{}
+	}
+	core := settings.ResolveCore()
+	c := commandLogConfig(cfg, settings, global, local, false)
+	if err := validateLogConfig(c, transcript != nil); err != nil {
+		return nil, nil, err
+	}
+	var handlers []slog.Handler
+	closeLog := func() {}
+	managed := core.FileEnabled && c.File == ""
+	if managed {
+		logsDir := filepath.Join(dir, "logs")
+		rot := core.Rotation
+		if !c.Rotate.Enable || c.Rotate.MaxSize <= 0 || c.Rotate.MaxAge <= 0 || c.Rotate.MaxBackups <= 0 || c.Rotate.MaxSize > rot.MaxSizeMB || c.Rotate.MaxAge > rot.MaxAgeDays || c.Rotate.MaxBackups > rot.MaxBackups {
+			return nil, nil, fmt.Errorf("rotation conflicts with managed log limits")
 		}
-	} else if found {
-		return configuredLogger(agentDir, cfg, stderr, logCfg)
+		rot.MaxSizeMB, rot.MaxAgeDays, rot.MaxBackups = c.Rotate.MaxSize, c.Rotate.MaxAge, c.Rotate.MaxBackups
+		writer, err := welog.NewRotatingWriterBudget(logsDir, "we.log", rot, logsDir)
+		if err != nil {
+			return nil, nil, err
+		}
+		file := commandLogConfig(cfg, settings, global, local, true)
+		file.Pipe = "null"
+		handlers = append(handlers, xlog.NewWithWriter(file, writer).Handler())
 	}
-	level := effectiveLogLevel(cfg)
-	if path := strings.TrimSpace(os.Getenv("WE_LOG_FILE")); path != "" {
-		return welog.NewFile(level, path, welog.DefaultRotateMaxSize, welog.DefaultRotateMaxAge, welog.DefaultRotateMaxBackups)
+	if c.Level != "off" {
+		pipe := c.Pipe
+		c.Pipe = "null"
+		if c.File != "" {
+			file := xlog.New(c)
+			closeLog = func() { _ = file.Close() }
+			handlers = append(handlers, file.Handler())
+		}
+		if pipe == "stderr" || (pipe == "" && c.File == "" && (!managed || (transcript == nil && core.StderrLevel != ""))) {
+			if transcript != nil {
+				handlers = append(handlers, xlog.NewEx(c, *transcript).Handler())
+			} else {
+				c.File = ""
+				handlers = append(handlers, xlog.NewWithWriter(c, stderr).Handler())
+			}
+		}
 	}
-	return welog.New(level, stderr)
+	return slog.New(slog.NewMultiHandler(handlers...)), closeLog, nil
 }
 
-func configuredLogger(agentDir string, cfg config.Config, stderr io.Writer, logCfg welog.Config) welog.Logger {
-	core := logCfg.ResolveCore()
-	stderrLevel := core.StderrLevel
-	if env := strings.TrimSpace(os.Getenv("WE_LOG_LEVEL")); env != "" {
-		stderrLevel = normalizeLogLevel(env)
+func startCommandLog(ctx context.Context, cfg config.Config, streams IO, local *xlog.Flags, ui *tui.UIHost) (*slog.Logger, func(), error) {
+	global, _ := ctx.Value(logFlagsKey{}).(*xlog.Flags)
+	var transcript *TranscriptWriter
+	if f, ok := streams.Stdout.(*os.File); ui != nil && ok && cliui.IsTerminal(f) {
+		transcript = &TranscriptWriter{notify: ui.Notify}
 	}
-	if stderrLevel == "" {
-		stderrLevel = effectiveLogLevel(cfg)
+	logger, closeLog, err := buildCommandLog(cfg, streams.Stderr, transcript, global, local)
+	if err != nil {
+		return nil, nil, err
 	}
-	var sinks []*xlog.Logger
-	if stderrLevel != "off" {
-		sinks = append(sinks, welog.New(stderrLevel, stderr))
-	}
-	if core.FileEnabled {
-		logsDir := filepath.Join(agentDir, "logs")
-		writer, err := welog.NewRotatingWriterBudget(logsDir, "we.log", core.Rotation, logsDir)
-		if err != nil {
-			if stderr != nil {
-				outWritef(stderr, "we: logger file disabled: %v\n", err)
-			}
-		} else {
-			sinks = append(sinks, welog.NewWriterLogger(core.FileLevel, core.FileFormat, writer))
-		}
-	}
-	if len(sinks) == 0 {
+	prev, prevX := slog.Default(), xlog.Current()
+	writer, flags := log.Writer(), log.Flags()
+	xlog.SetDefault(xlog.FromSlog(logger))
+	slog.SetDefault(logger)
+	return logger, func() {
+		slog.SetDefault(prev)
+		xlog.SetDefault(prevX)
+		log.SetOutput(writer)
+		log.SetFlags(flags)
+		closeLog()
+	}, nil
+}
+
+func newStderrLogger(cfg config.Config, stderr io.Writer) welog.Logger {
+	logger, _, err := buildCommandLog(cfg, stderr, nil, nil, nil)
+	if err != nil {
 		return welog.Nop()
 	}
-	return welog.Multi(sinks...)
-}
-
-// tuiLogWriter avoids writing logs to the terminal while a raw/fullscreen TUI
-// owns stdout; line mode and non-TTY runs keep stderr logs.
-func tuiLogWriter(stdout, stderr io.Writer) io.Writer {
-	if f, ok := stdout.(*os.File); ok && cliui.IsTerminal(f) {
-		return io.Discard
-	}
-	return stderr
-}
-
-// configureSlogSink prevents third-party library diagnostics using the global
-// log/slog logger (for example yconf "config file updated") from writing over
-// an interactive TUI terminal. When the TUI owns the terminal (quiet=true),
-// the default logger is replaced with a discard handler for the TUI run and
-// restored afterwards; line-mode/non-TTY runs keep their stderr logs.
-func configureSlogSink(quiet bool) (restore func()) {
-	if !quiet {
-		return func() {}
-	}
-	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.DiscardHandler))
-	return func() { slog.SetDefault(prev) }
+	return logger
 }
 
 // EOF: "logging.go"

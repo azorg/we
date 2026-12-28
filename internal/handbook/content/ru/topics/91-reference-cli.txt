@@ -19,7 +19,7 @@ tags: [cli, команды, флаги, env, reference]
   - `path` — print the journal file path
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -27,7 +27,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -56,7 +56,7 @@ tags: [cli, команды, флаги, env, reference]
 - Stores and checks provider API keys in ~/.we/auth.yaml (JSON auth.json is the second format), mode 0600. Environment variables are preferred for automation; stdin avoids exposing secrets in argv. Secret values are never shown by status/check/list; explicit print-api-key/print-bearer-token are the only commands that print credentials.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -64,7 +64,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -109,7 +109,7 @@ tags: [cli, команды, флаги, env, reference]
   - `redaction ...` — separate command for redaction.yaml (projects.<workspace>.policy, status/policy/reset/preview/templates)
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -117,7 +117,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -160,7 +160,7 @@ tags: [cli, команды, флаги, env, reference]
 - With no target prints the effective configuration (yaml or json). A branch name prints that branch summary without secrets; branch:path prints one value (secrets masked); a file path is treated as the configuration file.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -168,7 +168,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -193,7 +193,7 @@ tags: [cli, команды, флаги, env, reference]
 - Resets a leaf path of config.yaml through config.Service/menu.Source; unknown paths and removed forms are rejected with a canonical suggestion.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -201,7 +201,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -223,7 +223,7 @@ tags: [cli, команды, флаги, env, reference]
 - Validates the effective configuration and reports warnings; an optional branch, branch:path or file limits validation to that target.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -231,7 +231,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -253,7 +253,7 @@ tags: [cli, команды, флаги, env, reference]
 - Explicitly creates a .tar.gz bundle with version/platform, a sanitized report (config summary, provider/MCP names, credential presence booleans, permission rule count, sandbox kind, redaction flags), and recent normalized audit entries. Prints a warning and never includes API keys, prompts, raw tool arguments, session contents or log files.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -261,7 +261,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -281,7 +281,7 @@ tags: [cli, команды, флаги, env, reference]
 - Prints a safe diagnostic report (never prints secret values). Checks configuration validity, provider/model resolution, credential presence, permissions store/rules, redaction state, session directory and sandbox availability. Optional probes (--probe-local/--probe-api) perform a short unauthenticated HTTP request to configured base URLs.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -289,7 +289,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -329,7 +329,7 @@ tags: [cli, команды, флаги, env, reference]
   - `uninstall <name> --yes` — remove installed extension directory (~/.we/ext, --dir override)
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -337,7 +337,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -464,7 +464,7 @@ tags: [cli, команды, флаги, env, reference]
 - Reviews and installs a .we-pack archive without executing extension code; requires --yes after reviewing the review hash, permissions and signature. Alias for we ext install.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -472,7 +472,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -495,7 +495,7 @@ tags: [cli, команды, флаги, env, reference]
 - Lists or edits action bindings in keybindings.yaml using internal/config keybindings. Without arguments on a TTY it opens the interactive editor (Enter keeps current, default/disable or key combinations apply, cancel aborts). --defaults resets all actions to built-in defaults; <action> <keys|default|disable> applies one binding.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -503,7 +503,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -530,7 +530,7 @@ tags: [cli, команды, флаги, env, reference]
 - Lists discovered extension directories (user, project and --dir) with name, version, runtime, state and path; alias for we ext list.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -538,7 +538,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -574,7 +574,7 @@ tags: [cli, команды, флаги, env, reference]
 - Manages external MCP servers in ~/.we/mcp.yaml (JSON mcp.json second/legacy) and project .we/mcp.yaml overlays (project entries override user entries). Supports stdio servers (command/args/env/cwd) and Streamable HTTP endpoints; runtime: mcp extensions can ship server configuration; secrets/header values are not printed by list. Addressing (W-REQ-15): --scope project [--project <ws>] makes the operations (including edit), the servers.<name>.* paths and the interactive tree read and write the project .we/mcp.yaml (default workspace: the current directory); --scope global is the default user file; --path FILE addresses an explicit file and wins over --scope.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -582,7 +582,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -629,7 +629,7 @@ tags: [cli, команды, флаги, env, reference]
   - `calibrate` — run needle benchmark and save energy-j-per-token
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -637,7 +637,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -697,7 +697,7 @@ tags: [cli, команды, флаги, env, reference]
   - `import <pack> --yes` — review and install a .we-pack archive
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -705,7 +705,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -732,7 +732,7 @@ tags: [cli, команды, флаги, env, reference]
 - Single service for permission grants and revocations used by the CLI and TUI. Rules are stored by scope: session (memory), project (central ~/.we/permissions.yaml keyed by canonical workspace path), user (global). Directives read-all and all expand to allow/deny rules for all read tools or all built-in tools on every file and subdirectory (resource **); guard hard-denies and managed policy still apply. The project file .we/permissions.yaml is a read-only narrowing policy (W-REQ-14): commands never write it and only deny/ask rules apply; every grant or revoke writes the user permissions.yaml for the workspace (list with --project <ws> shows the project-file rules).
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -740,7 +740,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -779,7 +779,7 @@ tags: [cli, команды, флаги, env, reference]
   - `preview [<text>]` — mask text for the provider without sending it
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -787,7 +787,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -814,7 +814,7 @@ tags: [cli, команды, флаги, env, reference]
 - Removes an installed extension directory and its enabled flag; requires explicit --yes. Alias for we ext uninstall.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -822,7 +822,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -842,7 +842,7 @@ tags: [cli, команды, флаги, env, reference]
 - Sends a prompt to the selected provider/model, runs built-in tools when requested by the model, saves the session and prints the final assistant text.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -850,7 +850,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -887,7 +887,7 @@ tags: [cli, команды, флаги, env, reference]
   - `--preview-request <bool>` — print the masked provider request and exit without sending
   - `--redaction-policy <string>` — redaction policy for this run: ask, mask, send (overrides config)
   - `--verbose <bool>` — force verbose startup diagnostics and debug logging
-  - `--log-level <string>` — logger level: debug, info, warn, error
+  - `--log-level <string>` — xlog level (all -log-* options supported)
   - `--offline <bool>` — disable startup network operations (same as WE_OFFLINE=1)
   - `--extension <string>` — load an extension directory or manifest (repeatable; alias -e)
   - `--no-extensions <bool>` — disable extension discovery (explicit paths still load; alias -ne)
@@ -939,7 +939,7 @@ tags: [cli, команды, флаги, env, reference]
   - `rename` — rename a session
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -947,7 +947,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -983,7 +983,7 @@ tags: [cli, команды, флаги, env, reference]
   - `restore <id>` — restore one snapshot
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -991,7 +991,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -1011,7 +1011,7 @@ tags: [cli, команды, флаги, env, reference]
 - Saves project trust decisions in ~/.we/trust.yaml keyed by canonical workspace path. Project resources (.we/ config/models/mcp/ext/skills/prompts/AGENTS.md/roles) load only after a trusted decision; --approve/-a and --no-approve/-na override it for one run without writing the trust store.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -1019,7 +1019,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -1042,7 +1042,7 @@ tags: [cli, команды, флаги, env, reference]
 - Opens the interactive TUI with transcript, editor and footer. Supports slash commands for help, sessions, model selection and per-file configuration commands (/config, /models, /keys, /mcp, /permissions, /trust, /auth, /redaction); falls back to line mode when stdin/stdout is not a TTY. Running we with no arguments on a TTY also starts the TUI.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -1050,7 +1050,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -1070,7 +1070,7 @@ tags: [cli, команды, флаги, env, reference]
   - `--no-mcp <bool>` — do not start configured MCP servers
   - `--no-context-files <bool>` — do not load AGENTS.md/CLAUDE.md context files (alias -nc)
   - `--verbose <bool>` — force verbose startup diagnostics and debug logging
-  - `--log-level <string>` — logger level: debug, info, warn, error
+  - `--log-level <string>` — xlog level (all -log-* options supported)
   - `--offline <bool>` — disable startup network operations (same as WE_OFFLINE=1)
   - `--extension <string>` — load an extension directory or manifest (repeatable; alias -e)
   - `--no-extensions <bool>` — disable extension discovery (explicit paths still load; alias -ne)
@@ -1111,7 +1111,7 @@ tags: [cli, команды, флаги, env, reference]
 - Alias for we remove / we ext uninstall: removes the installed extension directory and its enabled flag after explicit --yes.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -1119,7 +1119,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -1139,7 +1139,7 @@ tags: [cli, команды, флаги, env, reference]
 - Update entry point for we, extensions and the model catalog. In 0.0.1 no update channel is configured, so the command fails closed with an explicit error instead of pretending success.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -1147,7 +1147,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -1183,7 +1183,7 @@ tags: [cli, команды, флаги, env, reference]
 - we runs cloud and local LLM providers for terminal coding tasks. It supports one-shot prompts with tools, sessions, YAML/JSON configuration, credential storage and multiple provider APIs. Without a registered command, the first non-option argument is treated as a prompt for the default run command (same as we run); use -- to pass a prompt that starts with a dash.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
-  - `WE_LOG_FILE` — optional log file path with xlog rotation (default logs to stderr)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
   - `WE_PROVIDER` — override default provider name
   - `WE_MODEL` — override default model identifier
   - `WE_BASE_URL` — override provider API base URL
@@ -1191,7 +1191,7 @@ tags: [cli, команды, флаги, env, reference]
   - `WE_MAX_TOKENS` — maximum tokens per model response
   - `WE_MAX_STEPS` — maximum model/tool steps per run
   - `WE_SESSION_DIR` — session storage directory override
-  - `WE_LOG_LEVEL` — logger level (debug|info|warn|error)
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
   - `WE_OFFLINE` — disable startup network operations (1/true)
   - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
   - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
@@ -1221,7 +1221,7 @@ tags: [cli, команды, флаги, env, reference]
   - `--tui-mode <string>` — TUI mode before the command: fullscreen (default) or regular
   - `--resume <ID>` — resume a saved session by ID: opens the TUI by default, or runs a prompt/command on it
   - `--verbose` — force verbose startup diagnostics and debug logging
-  - `--log-level <string>` — logger level before the command: debug, info, warn or error
+  - `--log-level <string>` — xlog level; all -log-* options are available before the command
   - `--offline` — disable startup network operations (same as WE_OFFLINE=1)
   - `--export <FILE [out]>` — export a session file or ID to HTML (or JSONL by .jsonl extension) and exit
   - `--p` — print mode: run one prompt and print the assistant text

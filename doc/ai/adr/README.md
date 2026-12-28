@@ -127,3 +127,4 @@
 
 `doc/ARCHITECTURE.md`, `doc/SPEC/SPEC-A-architecture.md`,
 `doc/ai/quality/DECISIONS.md`, `doc/ai/research/0002.analog-architectures.md`.
+| ADR-0088 | [0088-xlog.md](0088-xlog.md) | Единая настройка xlog | ПРОЕКТ | D-268, PLAN-0124 |

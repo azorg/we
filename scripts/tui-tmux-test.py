@@ -2498,8 +2498,11 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 lambda ls: any("wizard saved: provider=newp api=ollama model=m1" in l for l in ls),
                 5, "wizard saved transcript line")
             text = "\n".join(lines)
-            for leaked in ("config file updated", "fileName=", "changed=", "level=INFO"):
-                check(leaked not in text, f"UI-038 library log leaked into TUI layout ({leaked}):\n{text}")
+            check("config file updated" in "\n".join(lines[:19]),
+                  f"UI-038 library diagnostic missing from transcript:\n{text}")
+            for marker in ("config file updated", "fileName=", "changed=", "level=INFO"):
+                check(marker not in "\n".join(lines[19:]),
+                      f"UI-038 library log leaked outside transcript ({marker}):\n{text}")
             check("wizard saved: provider=newp api=ollama model=m1" in text,
                   f"UI-038 wizard result missing from transcript:\n{text}")
             rules = rule_rows(lines, 80)

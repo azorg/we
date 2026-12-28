@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -16,12 +17,48 @@ import (
 	"github.com/azorg/we/internal/llm"
 )
 
+func TestPromptLogLevelFiltersSlog(t *testing.T) {
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	t.Setenv("WE_LOG_LEVEL", "")
+	t.Chdir(t.TempDir())
+	var diagnostics bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&diagnostics, nil)))
+	defer slog.SetDefault(previous)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		slog.Warn("probe warning")
+		slog.Error("probe error")
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"ok"}]}`))
+	}))
+	defer srv.Close()
+	t.Setenv("WE_LOG_FORMAT", "json")
+	t.Setenv("WE_LOG_LEVEL", "debug")
+	for _, flags := range [][]string{{"-log-level=error"}, {"--log-level", "warn", "run", "-log-level=error"}, {"-log-format=json", "run", "-log-level=warn"}} {
+		args := append(flags, "--no-mcp", "--no-session", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "Привет!")
+		code, out, stderr := runMainWithIO(t, "", args...)
+		if code != 0 || !slog.Default().Enabled(t.Context(), slog.LevelWarn) || diagnostics.Len() != 0 || strings.TrimSpace(out) != "ok" {
+			t.Fatalf("%v: code=%d stdout=%q stderr=%q", flags, code, out, stderr)
+		}
+		wantWarn := flags[len(flags)-1] == "-log-level=warn"
+		if strings.Contains(stderr, "probe warning") != wantWarn || strings.Count(stderr, "probe error") != 1 || strings.Contains(stderr, "run start") {
+			t.Fatalf("%v: unexpected diagnostics: %q", flags, stderr)
+		}
+		for line := range strings.Lines(stderr) {
+			if !json.Valid([]byte(line)) {
+				t.Fatalf("expected JSON log: %q", line)
+			}
+		}
+	}
+}
+
 func TestLogLevelFlagAndStructuredLogs(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	t.Setenv("WE_LOG_LEVEL", "")
 	t.Setenv("WE_VERBOSE", "")
+	t.Setenv("WE_LOG_FORMAT", "logfmt")
 	t.Chdir(ws)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -94,6 +131,7 @@ func TestTUIExecutorStructuredLogs(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	t.Setenv("WE_LOG_LEVEL", "")
 	t.Setenv("WE_VERBOSE", "")
+	t.Setenv("WE_LOG_FORMAT", "logfmt")
 	t.Chdir(ws)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -120,30 +158,34 @@ func TestTUIExecutorStructuredLogs(t *testing.T) {
 	}
 }
 
-func TestConfigureSlogSinkSuppressesTerminalLibraryLogs(t *testing.T) {
-	prev := slog.Default()
-	defer slog.SetDefault(prev)
-	var buf bytes.Buffer
-	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
-
-	restore := configureSlogSink(true)
-	slog.Info("config file updated", "fileName", "models.yaml", "changed", 6)
-	restore()
-	if buf.Len() != 0 {
-		t.Fatalf("slog leaked during quiet TUI: %q", buf.String())
+func TestTranscriptLogRouting(t *testing.T) {
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	t.Setenv("WE_LOG_FILE", "")
+	t.Setenv("WE_LOG_FORMAT", "")
+	t.Setenv("WE_LOG_LEVEL", "info")
+	var stderr bytes.Buffer
+	var records []string
+	w := TranscriptWriter{notify: func(s string) { records = append(records, s) }}
+	logger, closeLog, err := buildCommandLog(config.Default(), &stderr, &w, nil, nil)
+	if err != nil {
+		t.Fatal(err)
 	}
-
-	// Restoring and non-quiet mode keep stderr logging active.
-	slog.Info("after restore")
-	if !strings.Contains(buf.String(), "after restore") {
-		t.Fatalf("slog not restored: %q", buf.String())
+	logger.Info("config file updated")
+	closeLog()
+	if stderr.Len() != 0 || len(records) != 1 || !strings.Contains(records[0], "config file updated") || strings.Contains(records[0], "level=INFO") {
+		t.Fatalf("unexpected transcript %q stderr=%q", records, stderr.String())
 	}
-	buf.Reset()
-	restore = configureSlogSink(false)
-	slog.Info("line mode log")
-	restore()
-	if !strings.Contains(buf.String(), "line mode log") {
-		t.Fatalf("non-quiet slog suppressed: %q", buf.String())
+	path := filepath.Join(t.TempDir(), "we.log")
+	t.Setenv("WE_LOG_FILE", path)
+	logger, closeLog, err = buildCommandLog(config.Default(), &stderr, &w, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	logger.Info("file only")
+	closeLog()
+	data, err := os.ReadFile(path)
+	if err != nil || !bytes.Contains(data, []byte("file only")) || stderr.Len() != 0 || len(records) != 1 {
+		t.Fatalf("file route: %v %q %q", err, data, records)
 	}
 }
 
