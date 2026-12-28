@@ -96,5 +96,5 @@
 | 0120 | [0120.plan-tool-error-recovery.md](0120.plan-tool-error-recovery.md) | Доработки по RS-0035: контекстный shell guard для литералов/heredoc и шаблонов `grep`/`rg`, progress guard повторяющегося класса отказа/цикла, подсказки системного промпта и сообщений, контракт redaction, handbook/расширения; SPEC `REQ-SEC-032/038/047`, `SPEC-D` §5.11 | ВЫПОЛНЕНО | 2026-12-26 |
 | 0121 | [0121.plan-windows-native.md](0121.plan-windows-native.md) | Нативная поддержка Windows (ADR-0084), приёмка отложена | В РАБОТЕ | 2026-12-26 |
 | 0122 | [0122.plan-voice.md](0122.plan-voice.md) | BL-0005: Lua API, захват, распознавание RU/EN, синтез и воспроизведение, голосовое расширение | ЧЕРНОВИК | 2026-12-27 |
-| 0123 | [0123.plan-polyglot-index.md](0123.plan-polyglot-index.md) | BL-0007: индекс 10 языков и Markdown, исследования, ADR, миграция и приёмка | В РАБОТЕ | 2026-12-28 |
+| 0123 | [0123.plan-polyglot-index.md](0123.plan-polyglot-index.md) | BL-0007: индекс 10 языков и Markdown, исследования, ADR, миграция и приёмка | В РАБОТЕ | 2026-12-29 |
 | 0124 | [0124.plan-xlog.md](0124.plan-xlog.md) | ADR-0088: единая настройка xlog | ВЫПОЛНЕНО | 2026-12-28 |
