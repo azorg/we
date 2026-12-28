@@ -134,6 +134,10 @@ func TestPolyglotCorpus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	metas := make(map[string]FileMeta, len(index.Files))
+	for _, f := range index.Files {
+		metas[f.Path] = f
+	}
 	for _, tc := range cases {
 		got := classifySource(tc.Path, tc.Src)
 		want := tc.Lang
@@ -145,56 +149,26 @@ func TestPolyglotCorpus(t *testing.T) {
 		if got != want {
 			t.Errorf("%s: got %q, want %q", tc.Path, got, want)
 		}
+		meta, ok := metas[tc.Path]
+		if !ok {
+			t.Fatalf("%s: missing from indexed files", tc.Path)
+		}
+		wantPartial := tc.Case == "partial" && tc.Lang != "md" && tc.Lang != "go"
+		if meta.Kind != want || meta.Partial != wantPartial {
+			t.Errorf("%s: kind=%q partial=%v, want kind=%q partial=%v", tc.Path, meta.Kind, meta.Partial, want, wantPartial)
+		}
 		rows := make([][5]any, 0)
-		switch tc.Lang {
-		case "go":
-			for _, d := range index.Decls {
-				if d.File == tc.Path {
-					rows = append(rows, [5]any{d.Kind, d.Name, d.Recv, d.Line, d.End})
-				}
-			}
-		case "md":
+		if tc.Lang == "md" {
 			for _, s := range index.Sections {
 				if s.Path == tc.Path {
 					rows = append(rows, [5]any{"section", s.Title, strconv.Itoa(s.Level), s.Start, s.End})
 				}
 			}
-		default:
-			var script *idxlua.Script
-			var err error
-			switch got {
-			case "bash":
-				script, err = idxlua.NewBash()
-			case "lua":
-				script, err = idxlua.NewLua()
-			case "python":
-				script, err = idxlua.NewPython()
-			case "rust":
-				script, err = idxlua.NewRust()
-			case "c", "cpp", "c-family":
-				script, err = idxlua.NewCFamily(got)
-			case "csharp":
-				script, err = idxlua.NewCSharp()
-			case "js":
-				script, err = idxlua.NewJavaScript()
-			case "ts":
-				script, err = idxlua.NewTypeScript()
-			default:
-				t.Fatalf("%s: no corpus analyzer for %q", tc.Path, got)
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			raw, err := script.Analyze(t.Context(), tc.Src)
-			if err != nil {
-				t.Fatal(err)
-			}
-			result, err := decodeAnalysis(raw, got, countLines([]byte(tc.Src)), idxlua.MaxReplyBytes, idxlua.MaxRows)
-			if err != nil || result.partial != (tc.Case == "partial") {
-				t.Fatalf("%s: wrong analyzer state: %+v, error %v", tc.Path, result, err)
-			}
-			for _, r := range result.rows {
-				rows = append(rows, [5]any{r.kind, r.name, r.owner, r.start, r.end})
+		} else {
+			for _, d := range index.Decls {
+				if d.File == tc.Path {
+					rows = append(rows, [5]any{d.Kind, d.Name, d.Recv, d.Line, d.End})
+				}
 			}
 		}
 		actual, err := json.Marshal(rows)
@@ -207,6 +181,46 @@ func TestPolyglotCorpus(t *testing.T) {
 		}
 		if string(actual) != string(expected) {
 			t.Errorf("%s: got %s, want %s", tc.Path, actual, expected)
+		}
+		fileResp, fileErr := Run(root, "file", tc.Path, 50)
+		if wantPartial {
+			if !errors.Is(fileErr, ErrPartial) || len(fileResp.Hits) != 0 {
+				t.Errorf("%s: file query err=%v hits=%d, want partial refusal", tc.Path, fileErr, len(fileResp.Hits))
+			}
+			continue
+		}
+		if fileErr != nil {
+			t.Errorf("%s: file query: %v", tc.Path, fileErr)
+			continue
+		}
+		for _, hit := range fileResp.Hits {
+			if hit.Path != tc.Path {
+				t.Errorf("%s: file query returned foreign path %q", tc.Path, hit.Path)
+			}
+		}
+	}
+	refsResp, err := Run(root, "refs", "Probe", MaxLimit)
+	if err != nil {
+		t.Fatalf("refs query: %v", err)
+	}
+	wantRefs := make(map[string]int)
+	for _, tc := range cases {
+		for i, line := range strings.Split(tc.Src, "\n") {
+			if strings.Contains(line, "Probe") {
+				wantRefs[tc.Path+":"+strconv.Itoa(i+1)]++
+			}
+		}
+	}
+	gotRefs := make(map[string]int)
+	for _, hit := range refsResp.Hits {
+		gotRefs[hit.Path+":"+strconv.Itoa(hit.Line)]++
+	}
+	if len(refsResp.Hits) != refsResp.Count || len(gotRefs) != len(wantRefs) {
+		t.Errorf("refs lines: got %d hits in %d places, want %d places", len(refsResp.Hits), len(gotRefs), len(wantRefs))
+	}
+	for key, count := range wantRefs {
+		if gotRefs[key] != count {
+			t.Errorf("refs %s: got %d, want %d", key, gotRefs[key], count)
 		}
 	}
 }

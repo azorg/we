@@ -15,6 +15,19 @@ const (
 
 TYPES
 
+type Builtin struct {
+	// Has unexported fields.
+}
+    Builtin dispatches host-classified languages to the embedded analyzers.
+    Scripts are compiled lazily and reused, while every analysis uses its own
+    Lua state.
+
+func NewBuiltin() *Builtin
+    NewBuiltin creates a host adapter for the embedded source analyzers.
+
+func (b *Builtin) Analyze(ctx context.Context, language, source string) ([]byte, error)
+    Analyze runs the embedded analyzer for language on source text.
+
 type Script struct {
 	// Has unexported fields.
 }

@@ -2,11 +2,12 @@ package idx // import "github.com/azorg/we/internal/idx"
 
 Package idx implements the built-in workspace index of We Extend.
 
-The package parses Go declarations through go/parser and go/ast, collects
-document headings and sections for Markdown/text/man files, and stores a
-compact JSON cache outside the repository with mode 0600 and schema-version.
-Cache freshness is verified from file size, mtime and the git HEAD commit before
-queries; stale caches are refreshed incrementally without a manual build step.
+The package parses Go declarations through go/parser and go/ast, analyzes other
+supported source languages through a host-provided analyzer, collects document
+headings and sections for Markdown/text/man files, and stores a compact JSON
+cache outside the repository with mode 0600 and schema-version. Cache freshness
+is verified from file size, mtime and the git HEAD commit before queries;
+stale caches are refreshed incrementally without a manual build step.
 
 Queries (search, sym, refs, file, map, docs, stats) answer navigation questions
 with compact path:range output. Symlinks, binaries and secret-like files are
@@ -39,6 +40,12 @@ const (
 	MaxOutputBytes = 64 << 10
 )
     Workspace index limits, versions and defaults.
+
+
+VARIABLES
+
+var ErrPartial = errors.New("idx: partial analysis results in index; structural query refused")
+    ErrPartial reports a structural query that depends on partial analysis.
 
 
 FUNCTIONS
@@ -79,6 +86,9 @@ func ServeMCP(ctx context.Context, root, serverVersion string, in io.Reader, out
     returned as tool results with isError=true; protocol errors use JSON-RPC
     error codes.
 
+func SetSourceAnalyzer(analyzer SourceAnalyzer)
+    SetSourceAnalyzer installs the host analyzer used during index builds.
+
 func TruncateOutput(text string, max int) string
     TruncateOutput caps text at max bytes with an explicit marker.
 
@@ -110,7 +120,8 @@ type FileMeta struct {
 	Path    string   `json:"path"`
 	Size    int64    `json:"size"`
 	ModTime int64    `json:"mtime-ns"`
-	Kind    string   `json:"kind,omitempty"` // go|doc|binary|skipped
+	Kind    string   `json:"kind,omitempty"` // go|doc|<language>|binary|skipped
+	Partial bool     `json:"partial,omitempty"`
 	Lines   int      `json:"lines,omitempty"`
 	Pkg     string   `json:"pkg,omitempty"`
 	Imports []string `json:"imports,omitempty"`
@@ -226,6 +237,13 @@ type Section struct {
 	End   int    `json:"end"`
 }
     Section is one document heading/section range.
+
+type SourceAnalyzer interface {
+	Analyze(ctx context.Context, language, source string) ([]byte, error)
+}
+    SourceAnalyzer is the host-provided analyzer for non-Go source formats.
+    It receives only the classified language and the file text and returns the
+    version 1 reply envelope validated by decodeAnalysis.
 
 type Status struct {
 	Root          string    `json:"root"`

@@ -4,13 +4,46 @@ package idx
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"path/filepath"
 	"strings"
+	"sync"
 	"unicode/utf8"
 )
+
+const (
+	maxAnalysisRows       = 1000
+	maxAnalysisReplyBytes = 1 << 20
+)
+
+// SourceAnalyzer is the host-provided analyzer for non-Go source formats.
+// It receives only the classified language and the file text and returns the
+// version 1 reply envelope validated by decodeAnalysis.
+type SourceAnalyzer interface {
+	Analyze(ctx context.Context, language, source string) ([]byte, error)
+}
+
+var (
+	analyzerMu       sync.RWMutex
+	analyzerInstance SourceAnalyzer
+)
+
+// SetSourceAnalyzer installs the host analyzer used during index builds.
+func SetSourceAnalyzer(analyzer SourceAnalyzer) {
+	analyzerMu.Lock()
+	analyzerInstance = analyzer
+	analyzerMu.Unlock()
+}
+
+// currentSourceAnalyzer returns the installed host analyzer, if any.
+func currentSourceAnalyzer() SourceAnalyzer {
+	analyzerMu.RLock()
+	defer analyzerMu.RUnlock()
+	return analyzerInstance
+}
 
 func classifySource(path, prefix string) string {
 	if isGoFile(path) {
