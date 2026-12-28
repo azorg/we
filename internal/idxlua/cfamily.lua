@@ -177,7 +177,10 @@ return function(src, maxrows)
   end
   local ts, partial = lex(src, emit)
   local function s(i) return ts[i] and ts[i].s end
-  local function after(i) return ((ts[i] and ts[i].mate) or i) + 1 end
+  local function after(i)
+    local mate = ts[i] and ts[i].mate
+    return (mate and mate > i and mate or i) + 1
+  end
 
   local function skip_attr(i)
     while true do
@@ -187,16 +190,21 @@ return function(src, maxrows)
     end
   end
 
-  local function angle(i, step)
+  local function angle(i, step, param_end)
     local depth = 0
-    while ts[i] do
+    while ts[i] and (not param_end or i < param_end) do
       local v = s(i)
-      if v == ';' or v == '{' or v == '}' then return nil end
+      if v == ';' or v == '{' or v == '}' or (param_end and v == '=') then return nil end
       if (step == 1 and v == '<') or (step == -1 and v == '>') then depth = depth + 1
       elseif (step == 1 and v == '>') or (step == -1 and v == '<') then
         depth = depth - 1
         if depth == 0 then return i + step end
-      elseif ts[i].mate then i = ts[i].mate end
+      elseif opens[v] or closes[v] then
+        local mate = ts[i].mate
+        -- Do not jump back into the enclosing group or out of this scan.
+        if not mate or (mate - i) * step <= 0 or (param_end and mate >= param_end) then return nil end
+        i = mate
+      end
       i = i + step
     end
   end
@@ -238,14 +246,24 @@ return function(src, maxrows)
     -- Reject obvious direct-initializer arguments. Identifier-only forms
     -- are ambiguous without type information; treat them as declarations.
     local j, stop = i + 1, ts[i].mate
-    local first = true
+    local first, default = true, false
     while j < stop do
       local v = s(j)
       if first and (ts[j].quoted or v == '<number>' or v == '{' or v == 'true' or v == 'false' or v == 'nullptr') then
         return false
       end
       first = v == ','
-      if cpp and v == '<' then j = angle(j, 1) or (j + 1) else j = after(j) end
+      if first then default = false elseif v == '=' then default = true end
+      if cpp and v == '<' then
+        -- A template-id needs a name before '<' and must close inside the
+        -- parameter list without crossing into another default argument.
+        local next = ident(s(j - 1)) and angle(j, 1, stop)
+        if not default then
+          -- An obvious expression operand after '>' rules out a type here.
+          if not next or ts[next].quoted or s(next) == '<number>' then return false end
+        end
+        j = next or (j + 1)
+      else j = after(j) end
     end
     return true
   end
@@ -296,6 +314,18 @@ return function(src, maxrows)
     if s(i) == '{' then return i end
   end
 
+  local function starts_prototype(i)
+    -- A declarator for the just-closed aggregate needs no type prefix.
+    -- A second name before the parameter list suggests a new declaration.
+    i = skip_attr(i)
+    if not ident(s(i)) then return false end
+    i = i + 1
+    while s(i) == '*' or (cpp and (s(i) == '&' or s(i) == '&&')) or
+          s(i) == 'const' or s(i) == 'volatile' or s(i) == 'restrict' do i = i + 1 end
+    local name = s(i)
+    return ident(name) and not (attr[name] or name == 'asm' or name == '__asm' or name == '__asm__') and s(i + 1) == '('
+  end
+
   local scope
   scope = function(i, stop, owner, member, depth)
     if depth > 32 then error() end
@@ -344,12 +374,15 @@ return function(src, maxrows)
               local last = close
               if kind ~= 'namespace' and kind ~= 'linkage' and close then
                 last = close + 1
-                while last < stop and s(last) ~= ';' do
-                  if s(last) == '}' or (nonname[s(last)] and not attr[s(last)]) or
-                     (opens[s(last)] and not ts[last].mate) then break end
-                  last = after(last)
+                if starts_prototype(last) then last = nil
+                else
+                  while last < stop and s(last) ~= ';' do
+                    if s(last) == '}' or (nonname[s(last)] and not attr[s(last)]) or
+                       (opens[s(last)] and not ts[last].mate) then break end
+                    last = after(last)
+                  end
+                  if last >= stop or s(last) ~= ';' then last = nil end
                 end
-                if last >= stop or s(last) ~= ';' then last = nil end
               end
               if last and name and kind ~= 'union' then emit(kind, name, owner, ts[i], ts[last].line) end
               if kind ~= 'enum' then
@@ -360,8 +393,11 @@ return function(src, maxrows)
                 end
               end
               if alias and last then aliases(close + 1, last, owner, ts[i]) end
-              if not last then partial = true; return end
-              i = last + 1
+              if not last then
+                partial = true
+                if not close then return end
+              end
+              i = (last or close) + 1
               done = true
               break
             elseif declared then

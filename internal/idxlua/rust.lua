@@ -160,9 +160,11 @@ return function(src, max_rows)
   local current = next_token()
   local stack, rows = {{owner='', scope='root'}}, {}
   local t = current[1]
+  local previous
   local partial = false
 
   local function advance()
+    previous = t
     current = next_token()
     t = current[1]
   end
@@ -411,7 +413,7 @@ return function(src, max_rows)
   for i = 1, #rows do
     if rows[i][5] then confirmed[#confirmed+1] = rows[i] end
   end
-  if partial or #stack > 1 or first or t == 'broken' then return 'partial', confirmed end
+  if partial or previous == '=' or #stack > 1 or first or t == 'broken' then return 'partial', confirmed end
   return 'complete', confirmed
 end
 

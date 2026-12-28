@@ -114,6 +114,8 @@ impl Trait for fn(u8) -> u8 { fn pointer() {} }`, false, []analysisRow{
 		{"long raw string", "const S: &str = r#\"" + strings.Repeat("\"fn Hidden() {}\n", 8192) +
 			"\"#;\nfn kept() {}", false, []analysisRow{{"func", "kept", "", 8194, 8194}}},
 		{"empty", "#![no_std]\n// only a comment", false, nil},
+		{"truncated const initializer", "fn kept() {}\nconst VALUE: i32 =", true, []analysisRow{{"func", "kept", "", 1, 1}}},
+		{"repaired const initializer", "fn kept() {}\nconst VALUE: i32 = 1;", false, []analysisRow{{"func", "kept", "", 1, 1}}},
 		{"open literal", "fn kept() {}\nconst S: &str = r##\"\nfn hidden() {}\n\"#", true, []analysisRow{{"func", "kept", "", 1, 1}}},
 		{"open string", "fn kept() {}\nconst S: &str = \"\nfn hidden() {}", true, []analysisRow{{"func", "kept", "", 1, 1}}},
 		{"open comment", "fn kept() {}\n/* /* closed */ fn hidden() {}", true, []analysisRow{{"func", "kept", "", 1, 1}}},

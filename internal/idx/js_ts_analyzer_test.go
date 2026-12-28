@@ -52,6 +52,43 @@ func TestJSTSAnalyzerHoldout(t *testing.T) {
 			"const next = value => value / 3;\r\n" +
 			"function last() {}",
 			false, []analysisRow{{"func", "ratio", "", 3, 6}, {"arrow", "next", "", 8, 8}, {"func", "last", "", 9, 9}}},
+		{"regexp after class declaration", "declaration.js", `export default class Public {
+  method() {}
+}
+/;function Ghost() {}/.test('');
+function Visible() {}
+`, false, []analysisRow{{"class", "Public", "", 1, 3}, {"method", "method", "Public", 2, 2}, {"func", "Visible", "", 5, 5}}},
+		{"division after function expression", "expression.js", `const Ratio = async function* Hidden() {} / 2;
+const Other = function Inner(value = function Nested() {}) {} / 3;
+function Visible() {}
+`, false, []analysisRow{{"func", "Visible", "", 3, 3}}},
+		{"regexp after class heritage call", "declaration.js", `class Public extends mixin(class {}) {}
+/;function Ghost() {}/.test('');
+function Visible() {}
+`, false, []analysisRow{{"class", "Public", "", 1, 1}, {"func", "Visible", "", 3, 3}}},
+		{"division after class and arrow expressions", "expression.js", `const Ratio = class Hidden {} / 2;
+const Arrow = () => {};
+const Other = (() => {}) / 2;
+function Visible() {}
+`, false, []analysisRow{{"arrow", "Arrow", "", 2, 2}, {"func", "Visible", "", 4, 4}}},
+		{"regexp after function and control blocks", "declaration.js", `async function* Named() {}
+/function Ghost() {}/.test('');
+if (true) {}
+/function Fake() {}/.test('');
+function Visible() {}
+`, false, []analysisRow{{"func", "Named", "", 1, 1}, {"func", "Visible", "", 5, 5}}},
+		{"truncated initializer", "cut.js", "function Kept() {}\nconst Lost =", true,
+			[]analysisRow{{"func", "Kept", "", 1, 1}}},
+		{"typed arrow binding", "arrows.ts", `export const convert: (v: number) => { value: number } =
+  (v: number): { value: number } => ({ value: v });
+function Visible() {}
+`, false, []analysisRow{{"arrow", "convert", "", 1, 2}, {"func", "Visible", "", 3, 3}}},
+		{"multiline instanceof", "arrows.js", `const IsBox = (item) => item
+  instanceof
+  /[{}]/.constructor;
+const Member = (item) => item.instanceof
+function Visible() {}
+`, false, []analysisRow{{"arrow", "IsBox", "", 1, 3}, {"arrow", "Member", "", 4, 4}, {"func", "Visible", "", 5, 5}}},
 		{"statement boundary", "arrows.mjs", `#!/usr/bin/env node
 const wrapper = function hidden() {}
 const thing = { method() {} }

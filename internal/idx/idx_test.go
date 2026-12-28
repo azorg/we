@@ -45,6 +45,66 @@ func TestCanceledIndexOperationsPreserveCache(t *testing.T) {
 	}
 }
 
+func TestRefsLiveLiteralAndSymlink(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("WEIDX_CACHE", t.TempDir())
+	writeFile(t, root, "a.txt", "  café.X\r\nCAFÉ.X\ncaféYX\n")
+	writeFile(t, root, "b.txt", "before\nmiss\n  café.X")
+	ix, err := Build(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(query, want string, limit int) {
+		t.Helper()
+		hits, err := Refs(root, ix, query, limit)
+		if err != nil || FormatHits(hits) != want {
+			t.Fatalf("refs %q: got %q, err %v; want %q", query, FormatHits(hits), err, want)
+		}
+	}
+	check("  café.X  ", "a.txt:1: café.X\nb.txt:3: café.X", 10)
+	check("café.X", "a.txt:1: café.X", 1)
+	check("absent", "", 10)
+	check("caféYX\nCAFÉ.X", "", 10)
+	check("CAFÉ.X\ncaféYX", "", 10) // Present across lines, not within a line.
+
+	writeFile(t, root, "a.txt", "  other!\r\nCAFÉ.X\ncaféYX\n") // Same size, same Index.
+	check("café.X", "b.txt:3: café.X", 10)
+	b := filepath.Join(root, "b.txt")
+	if err := os.Remove(b); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "a.txt"), b); err != nil {
+		t.Fatal(err)
+	}
+	check("café.X", "", 10)
+	check("other!", "a.txt:1: other!", 10) // Not the symlink to a.txt.
+}
+
+func TestRefsReadPermissionRevoked(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("WEIDX_CACHE", t.TempDir())
+	writeFile(t, root, "a.txt", "live needle\n")
+	ix, err := Build(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hits, err := Refs(root, ix, "needle", 10); err != nil || len(hits) != 1 {
+		t.Fatalf("readable file: %d hits, err %v", len(hits), err)
+	}
+	path := filepath.Join(root, "a.txt")
+	if err := os.Chmod(path, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.ReadFile(path); err == nil {
+		t.Skip("process can still read a mode-000 file")
+	} else if !os.IsPermission(err) {
+		t.Fatal(err)
+	}
+	if hits, err := Refs(root, ix, "needle", 10); err != nil || len(hits) != 0 {
+		t.Fatalf("unreadable file: %d hits, err %v", len(hits), err)
+	}
+}
+
 // writeFixture creates a small Go+Markdown workspace for index tests.
 func writeFixture(t *testing.T) string {
 	t.Helper()

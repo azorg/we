@@ -12,7 +12,8 @@ local regex_after = {
   ['=='] = true, ['!='] = true, ['<='] = true, ['>='] = true,
   ['<'] = true, ['>'] = true, ['return'] = true, ['throw'] = true,
   ['yield'] = true, ['case'] = true, ['void'] = true, ['typeof'] = true,
-  ['delete'] = true, ['in'] = true, ['of'] = true, ['else'] = true, ['do'] = true,
+  ['delete'] = true, ['in'] = true, ['instanceof'] = true, ['of'] = true,
+  ['else'] = true, ['do'] = true,
 }
 local two = {['=>'] = true, ['++'] = true, ['--'] = true, ['?.'] = true,
   ['=='] = true, ['!='] = true, ['<='] = true, ['>='] = true}
@@ -87,10 +88,13 @@ local function lex(src)
     return false
   end
 
-  -- Track matching delimiters and a conservative slash context. A control
-  -- header can be followed by a regexp statement; a call/group can be divided.
+  -- Track slash context by delimiter and body role, not just the previous
+  -- token. Keep a pending class/function header on its own delimiter frame
+  -- so nested parameter defaults and heritage expressions cannot consume it.
+  -- This is not a full JS/TS grammar (in particular, TS type syntax is bounded).
   scan = function(depth, visible)
-    local stack, prev, before = {}, nil, nil
+    local stack, root, prev, before = {}, {}, nil, nil
+    local previous_role, previous_line, prefix, async_expression
     local slash = true
     while pos <= size do
       local ch, next = at(pos), at(pos+1)
@@ -123,20 +127,61 @@ local function lex(src)
           if two[double] then word = double end
           pos = pos + #word
         end
+        local frame = stack[#stack] or root
+        local member = prev == '.' or prev == '?.'
+        local statements = frame == root and visible or frame.role == 'block' or frame.role == 'body'
+        local statement = statements and (not prev or prev == ';' or prev == '{'
+          or prev == '}' and (previous_role == 'block' or previous_role == 'class-decl')
+          or prev == ')' and previous_role == 'control' or prev == 'else' or prev == 'do'
+          or start > previous_line and not slash and not member and prev ~= ':')
+        local declared = statement or prefix and (prev ~= 'async' or start == previous_line)
+        local expression = slash or async_expression and start == previous_line
+        prefix = declared and (word == 'export' or word == 'default' or word == 'async'
+          or ts and (word == 'declare' or word == 'abstract'))
+        async_expression = word == 'async' and slash and not declared and not member
+        local head = frame.head
         if word == ')' or word == ']' or word == '}' then
-          local open = stack[#stack]
-          if not open then return not visible and word == '}' end
-          if closing[open.word] ~= word then return false end
+          if frame == root then return not visible and word == '}' end
+          if closing[frame.word] ~= word then return false end
           stack[#stack] = nil
-          role = open.role
-          pair = open
-        elseif closing[word] then
-          if #stack >= 128 then error() end
-          if word == '(' then
-            if controls[prev] and before ~= '.' and before ~= '?.' then role = 'control' end
-          elseif word == '{' then
-            if prev == ')' or prev == 'else' or prev == 'try' or prev == 'finally' or prev == 'do'
-              or not prev and visible or prev == ';' then role = 'block' end
+          role, pair = frame.role, frame
+          if role == 'parameters' then
+            local parent = stack[#stack] or root
+            parent.head.stage = 'body'
+          end
+        else
+          if head then
+            if ts and word == '<' then head.angles = head.angles + 1
+            elseif head.angles > 0 then
+              if word == '>' then head.angles = head.angles - 1 end
+            elseif word == ';' or word == ',' or word == '=' or word == '=>'
+              or word == ':' and head.stage ~= 'body' then
+              frame.head, head = nil, nil
+            elseif word == ':' and head.stage == 'body' then head.typed = true end
+          end
+          if not head and not member and (declared or expression)
+            and (word == 'class' or word == 'function') then
+            head = {kind = word, declared = declared, angles = 0, stage = 'header'}
+            frame.head = head
+          end
+          if closing[word] then
+            if #stack >= 128 then error() end
+            if word == '(' then
+              if head and head.kind == 'function' and head.stage == 'header' and head.angles == 0 then
+                role = 'parameters'
+              elseif controls[prev] and before ~= '.' and before ~= '?.' then role = 'control' end
+            elseif word == '{' then
+              if head and head.kind == 'class' and head.angles == 0 then
+                role = head.declared and 'class-decl' or 'class-expr'
+                frame.head = nil
+              elseif head and head.stage == 'body' and head.angles == 0
+                and not (head.typed and (prev == ':' or prev == '|' or prev == '&')) then
+                role = head.declared and 'block' or 'body'
+                frame.head = nil
+              elseif prev == ')' and previous_role == 'control' or statement
+                or prev == 'try' or prev == 'finally' or prev == 'catch' then role = 'block'
+              elseif prev == '=>' or prev == ')' and not head then role = 'body' end
+            end
           end
         end
         local token = {word = word, first = start, last = line, role = role}
@@ -147,10 +192,9 @@ local function lex(src)
           if pair then pair.stop = token.index end
         end
         if closing[word] then stack[#stack+1] = token end
-        slash = (prev ~= '.' and prev ~= '?.' and regex_after[word])
-          or word == ')' and role == 'control' or word == '}' and role == 'block'
-        before = prev
-        prev = word
+        slash = not member and regex_after[word] or word == ')' and role == 'control'
+          or word == '}' and (role == 'block' or role == 'class-decl')
+        before, prev, previous_role, previous_line = prev, word, role, line
       end
     end
     return visible and #stack == 0
@@ -175,7 +219,7 @@ local incomplete = {['='] = true, ['=>'] = true, ['.'] = true, ['?.'] = true,
   ['^'] = true, ['!'] = true, ['~'] = true, ['<'] = true, ['>'] = true,
   ['=='] = true, ['!='] = true, ['<='] = true, ['>='] = true,
   ['as'] = true, ['satisfies'] = true, ['extends'] = true, ['in'] = true,
-  ['new'] = true, ['typeof'] = true, ['void'] = true}
+  ['instanceof'] = true, ['new'] = true, ['typeof'] = true, ['void'] = true}
 
 local function analyze(src, max_rows)
   local tokens, complete = lex(src)
@@ -210,11 +254,12 @@ local function analyze(src, max_rows)
 
   -- Find the end of a simple expression/type, including multiline chains
   -- and union types. Matched delimiter groups are skipped atomically.
-  local function tail(i, bound, typed, body, arrow_return)
+  local function tail(i, bound, typed, body, arrow_return, initializer)
     local prev, last
     while i < bound do
       local w = word(i)
-      if w == ';' or w == ',' or (arrow_return and w == '=>') or (body and w == '{' and prev and not incomplete[prev]) then
+      if w == ';' or w == ',' or (arrow_return and w == '=>') or (initializer and w == '=')
+        or (body and w == '{' and prev and not incomplete[prev]) then
         if last and not incomplete[prev] then return last, i end
         return nil, i
       end
@@ -227,6 +272,7 @@ local function analyze(src, max_rows)
       if not next or next > bound then return nil, i end
       last = next-1
       prev = word(last)
+      if prev == 'instanceof' and (word(last-1) == '.' or word(last-1) == '?.') then prev = '#member' end
       if typed and (w == '<' or w == 'void') then prev = '#type' end
       i = next
     end
@@ -338,7 +384,18 @@ local function analyze(src, max_rows)
         end
       elseif (w == 'const' or w == 'let' or w == 'var') and ident(word(head+1)) then
         kind, name = 'arrow', word(head+1)
-        if word(at) == '=' then last, recognized = arrow(at+1, bound) end
+        if ts and word(at) == ':' then
+          local annotation
+          annotation, at = tail(at+1, bound, true, false, false, true)
+          if not annotation then recognized = true end
+        end
+        if not recognized and word(at) == '=' then
+          if at+1 == bound or word(at+1) == ';' or word(at+1) == ',' then
+            recognized = true
+          else
+            last, recognized = arrow(at+1, bound)
+          end
+        end
       end
 
       if last and last < bound then

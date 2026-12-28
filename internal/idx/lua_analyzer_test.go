@@ -89,6 +89,8 @@ function require() end`, "\n", "\r\n"), false, []analysisRow{
 			[]analysisRow{{"func", "found", "", 3, 3}}},
 		{"complete empty", "-- only a comment", false, nil},
 		{"partial empty", "local function cut(value,", true, nil},
+		{"truncated local initializer", "local function kept() end\nlocal value =", true, []analysisRow{{"func", "kept", "", 1, 1}}},
+		{"repaired local initializer", "local function kept() end\nlocal value = 1", false, []analysisRow{{"func", "kept", "", 1, 1}}},
 		{"unclosed block", "function kept() end\nfunction unfinished()\n  if ok then end", true, []analysisRow{{"func", "kept", "", 1, 1}}},
 		{"unclosed comment", "function kept() end\n--[==[\nfunction hidden() end\n]=]", true, []analysisRow{{"func", "kept", "", 1, 1}}},
 		{"unclosed short string", "function kept() end\nlocal text = \"broken\nfunction hidden() end", true, []analysisRow{{"func", "kept", "", 1, 1}}},

@@ -218,8 +218,13 @@ local function declaration(h, scope, delimiter)
       local name = name_at(h, j)
       local preceding = word(h, j-1)
       local suffix = word(h, i+1)
-      if name and j > keyword and preceding ~= '.' and preceding ~= ':' and not non_type[word(h, j)] and
-          (not suffix or suffix == 'where') and (delimiter ~= ';' or scope == 'type') then
+      -- A simple interface qualifier follows the return type in a type body.
+      local before_qualifier = word(h, j-3)
+      local explicit = scope == 'type' and delimiter ~= ';' and preceding == '.' and j-2 > keyword and
+        name_at(h, j-2) and (name_at(h, j-3) or before_qualifier == '>' or before_qualifier == ']' or
+          before_qualifier == '?' or before_qualifier == '*')
+      if name and j > keyword and (explicit or (preceding ~= '.' and preceding ~= ':')) and
+          not non_type[word(h, j)] and (not suffix or suffix == 'where') and (delimiter ~= ';' or scope == 'type') then
         if scope == 'type' then return 'method', name end
         if scope == 'root' then return 'func', name end
         return
@@ -262,6 +267,7 @@ return function(src, max_rows)
   end
 
   local function expression()
+    if not token or token[1] == ';' then return end
     while token and token[1] ~= ';' do
       if close_for[token[1]] then
         if not group() then return end

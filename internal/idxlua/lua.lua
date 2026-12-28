@@ -273,8 +273,11 @@ return function(src, max_rows)
   for i = 1, #rows do
     if rows[i][5] then confirmed[#confirmed+1] = rows[i] end
   end
+  local dangling_assignment = previous and previous[1] == '='
   local dangling_condition = until_depth == #stack and previous and needs_operand[previous[1]]
-  if partial or dangling_condition or #stack > 0 or current[1] == 'broken' then return 'partial', confirmed end
+  if partial or dangling_assignment or dangling_condition or #stack > 0 or current[1] == 'broken' then
+    return 'partial', confirmed
+  end
   return 'complete', confirmed
 end
 

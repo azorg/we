@@ -91,6 +91,17 @@ class Cut {
 		}},
 		{"partial raw literal", "class Kept {}\nvar x = \"\"\"\nclass Ghost {}", true, []analysisRow{{"class", "Kept", "", 1, 1}}},
 		{"partial initializer", "class C {\nint Value { get; } =", true, nil},
+		{"empty accessor initializer", "class C { int Kept() => 1; int Lost { get; } = ; }", true,
+			[]analysisRow{{"method", "Kept", "C", 1, 1}}},
+		{"empty expression body", "class C { int Kept() => 1; int Lost => ; }", true,
+			[]analysisRow{{"method", "Kept", "C", 1, 1}}},
+		{"explicit interface implementation", `interface IPort { void Send(); }
+class C : IPort {
+    void IPort.Send() {}
+}`, false, []analysisRow{
+			{"interface", "IPort", "", 1, 1}, {"method", "Send", "IPort", 1, 1},
+			{"class", "C", "", 2, 4}, {"method", "Send", "C", 3, 3},
+		}},
 		{"partial file namespace", "namespace Demo;\nclass Kept {}\nclass Cut {", true, []analysisRow{{"class", "Kept", "Demo", 2, 2}}},
 		{"repaired body", "class Kept {}\nclass Cut {\n    void Found() {}\n    void Unfinished() {}\n}", false, []analysisRow{
 			{"class", "Kept", "", 1, 1}, {"class", "Cut", "", 2, 5},
