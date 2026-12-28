@@ -3,9 +3,12 @@
 package idxlua
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	lua "github.com/yuin/gopher-lua"
 )
@@ -73,6 +76,98 @@ func TestAnalyzeBash(t *testing.T) {
 	}
 	if raw, err := script.Analyze(t.Context(), strings.Repeat("f() { :; }\n", MaxRows+1)); err == nil || len(raw) != 0 {
 		t.Fatal("accepted over-limit input")
+	}
+}
+
+func TestAnalyzeBashQuotedHeredocQueue(t *testing.T) {
+	script, err := NewBash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	source := "cat <<-'FIRST-END' <<\"SECOND END\"\n" +
+		"FIRST\n" +
+		"fake_first() { :; }\n" +
+		"\tFIRST-END\n" +
+		"SECOND\n" +
+		"fake_second() { :; }\n" +
+		"SECOND END\n" +
+		"source './lib.sh'\n" +
+		"real() {\n  :\n}"
+	want := `{"version":1,"status":"complete","rows":[["source","./lib.sh","",8,8],["func","real","",9,11]]}`
+	raw, err := script.Analyze(t.Context(), source)
+	if err != nil || string(raw) != want {
+		t.Fatalf("got %s, %v; want %s", raw, err, want)
+	}
+}
+
+func TestAnalyzeBashArithmeticShift(t *testing.T) {
+	script, err := NewBash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, source, want string
+	}{
+		{"standalone shift", "((x << 2))\nreal() { :; }",
+			`{"version":1,"status":"complete","rows":[["func","real","",2,2]]}`},
+		{"real heredoc after shift", "((x << 2)) <<2\nfake() { :; }\n2\nreal() { :; }",
+			`{"version":1,"status":"complete","rows":[["func","real","",4,4]]}`},
+		{"nested subshell heredoc", "((cat <<2\nfake() { :; }\n2\n))\nreal() { :; }",
+			`{"version":1,"status":"complete","rows":[["func","real","",5,5]]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw, err := script.Analyze(t.Context(), tc.source)
+			if err != nil || string(raw) != tc.want {
+				t.Fatalf("got %s, %v; want %s", raw, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestAnalyzeBashHeredocQuoteRemoval(t *testing.T) {
+	script, err := NewBash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, delimiter, decoy, terminator string
+	}{
+		{"mixed quotes", `E'OF'`, "E", "EOF"},
+		{"unquoted colon", `END:TAG`, "END", "END:TAG"},
+		{"double-quoted escaped dollar", `"\$tag"`, `\$tag`, "$tag"},
+		{"double-quoted literal backslash", `"\q"`, "q", `\q`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := "cat <<" + tc.delimiter + "\n" + tc.decoy + "\n" +
+				"fake() { :; }\n" + tc.terminator + "\nreal() { :; }"
+			want := `{"version":1,"status":"complete","rows":[["func","real","",5,5]]}`
+			raw, err := script.Analyze(t.Context(), source)
+			if err != nil || string(raw) != want {
+				t.Fatalf("got %s, %v; want %s", raw, err, want)
+			}
+		})
+	}
+}
+
+func TestAnalyzeBashCancelDuringWork(t *testing.T) {
+	script, err := NewBash()
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefix := "before() { :; }\n"
+	line := ": " + strings.Repeat("x", 125) + "\n"
+	source := prefix + strings.Repeat(line, (maxSourceBytes-len(prefix))/len(line))
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	timer := time.AfterFunc(25*time.Millisecond, cancel)
+	defer timer.Stop()
+	if raw, err := script.Analyze(ctx, source); !errors.Is(err, context.Canceled) || raw != nil {
+		t.Fatalf("interrupted analysis returned %d bytes, error %v", len(raw), err)
+	}
+	raw, err := script.Analyze(t.Context(), "after() { :; }")
+	want := `{"version":1,"status":"complete","rows":[["func","after","",1,1]]}`
+	if err != nil || string(raw) != want {
+		t.Fatalf("analysis after cancellation: got %s, %v; want %s", raw, err, want)
 	}
 }
 

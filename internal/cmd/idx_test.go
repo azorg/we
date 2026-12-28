@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -144,6 +145,96 @@ func TestMain_IdxCLI(t *testing.T) {
 	code, _, errOut = runMainWithIO(t, "", "idx", "build", "--badflag")
 	if code != 2 {
 		t.Errorf("bad flag: code=%d err=%q", code, errOut)
+	}
+}
+
+// TestMain_IdxSymbolDeclarationsOnly distinguishes symbol lookup from search
+// for both a Markdown-only title and a title shared with a Go declaration.
+func TestMain_IdxSymbolDeclarationsOnly(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("WEIDX_CACHE", t.TempDir())
+	for name, content := range map[string]string{
+		"go.mod":    "module example.com/symbolfixture\n\ngo 1.27.0\n",
+		"manual.md": "# Manual\n",
+		"guide.md":  "# Lookup\n",
+		"lookup.go": "package fixture\n\nfunc Lookup() {}\n",
+	} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code, out, errOut := runMainWithIO(t, "", "idx", "build", "--root", root); code != 0 || errOut != "" {
+		t.Fatalf("build: code=%d out=%q err=%q", code, out, errOut)
+	}
+
+	for _, tc := range []struct {
+		action  string
+		tool    string
+		query   string
+		want    []idx.Hit
+		wantMCP string
+	}{
+		{"search", "search", "Manual", []idx.Hit{{Path: "manual.md", Kind: "doc", Title: "Manual"}}, "manual.md:1-1: doc Manual"},
+		{"sym", "symbol", "Manual", nil, "no matches"},
+		{"search", "search", "Lookup", []idx.Hit{
+			{Path: "lookup.go", Kind: "func", Name: "Lookup"},
+			{Path: "guide.md", Kind: "doc", Title: "Lookup"},
+		}, "lookup.go:3-3: func Lookup\nguide.md:1-1: doc Lookup"},
+		{"sym", "symbol", "Lookup", []idx.Hit{{Path: "lookup.go", Kind: "func", Name: "Lookup"}}, "lookup.go:3-3: func Lookup"},
+	} {
+		t.Run("CLI/"+tc.action+"/"+tc.query, func(t *testing.T) {
+			wantCode := 0
+			if len(tc.want) == 0 {
+				wantCode = 1
+			}
+			code, out, errOut := runMainWithIO(t, "", "idx", tc.action, tc.query, "--root", root, "--json")
+			if code != wantCode || errOut != "" {
+				t.Fatalf("code=%d want=%d out=%q err=%q", code, wantCode, out, errOut)
+			}
+			var resp idx.Response
+			if err := json.Unmarshal([]byte(out), &resp); err != nil {
+				t.Fatalf("decode response: %v; out=%q", err, out)
+			}
+			if resp.Action != tc.action || resp.Query != tc.query || resp.Count != len(tc.want) || len(resp.Hits) != len(tc.want) {
+				t.Fatalf("unexpected response: %+v; want %d hits", resp, len(tc.want))
+			}
+			for i, want := range tc.want {
+				got := resp.Hits[i]
+				if got.Path != want.Path || got.Kind != want.Kind || got.Name != want.Name || got.Title != want.Title {
+					t.Errorf("hit %d = %+v; want path, kind, name and title from %+v", i, got, want)
+				}
+			}
+		})
+		t.Run("MCP/"+tc.tool+"/"+tc.query, func(t *testing.T) {
+			arg := "query"
+			if tc.tool == "symbol" {
+				arg = "name"
+			}
+			input := fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":%q,"arguments":{%q:%q}}}`+"\n", tc.tool, arg, tc.query)
+			code, out, errOut := runMainWithIO(t, input, "idx", "mcp", "--root", root)
+			if code != 0 || errOut != "" {
+				t.Fatalf("code=%d out=%q err=%q", code, out, errOut)
+			}
+			var resp struct {
+				ID     int             `json:"id"`
+				Error  json.RawMessage `json:"error"`
+				Result struct {
+					IsError *bool `json:"isError"`
+					Content []struct {
+						Type string `json:"type"`
+						Text string `json:"text"`
+					} `json:"content"`
+				} `json:"result"`
+			}
+			if err := json.Unmarshal([]byte(out), &resp); err != nil {
+				t.Fatalf("decode response: %v; out=%q", err, out)
+			}
+			result := resp.Result
+			if resp.ID != 1 || len(resp.Error) != 0 || result.IsError == nil || *result.IsError || len(result.Content) != 1 ||
+				result.Content[0].Type != "text" || result.Content[0].Text != tc.wantMCP {
+				t.Errorf("response = %s; want successful text result %q", out, tc.wantMCP)
+			}
+		})
 	}
 }
 
