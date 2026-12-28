@@ -2,6 +2,10 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-28 (AI-ассистент) — PLAN-0122, B: синтетическая проба захвата
+
+- RS-0042: `python3 scripts/voice-capture-probe.py` на базе `2feccc23` — границы PCM, 5 минут WAV, уровень, остановка и отмена процесса FFmpeg. По ревью уточнены ограничения меток progress и офлайн-окон RMS. Микрофон не открывался; живая проверка требует согласия.
+
 ## 2026-12-28 (AI-ассистент) — D-273: вывод ответа и Markdown
 
 - Реализованы согласованные возможности A4. До правки на `8629bb94` новая проверка `TestVoiceFinalEvents` падала. После — `go test -race ./internal/cmd ./internal/tui ./internal/extapi -run 'Test(VoiceFinalEvents|PresentationCLI|ResponsePresented|AssistantMarkdown|ExtensionRenderersUsedByTUI|Events|AgentSettledSoundExtensionInvokesPaplay)' -count=5` прошёл, как и отдельная проба UI-080.
