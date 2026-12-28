@@ -447,6 +447,76 @@ end})
   перезагрузка, смена сессии/ветви/каталога и выход аннулируют старые задачи.
   ID не сохраняйте между сессиями. CLI не превращается в фоновую службу.
 
+#### Фоновые запросы HTTP и LLM
+
+`we.net.requestAsync(opts)` и `we.model.completeAsync(messages, opts)` используют
+те же ID и функции `we.task`, что и `we.exec.start`. Дайте `session-tasks` для
+установленного расширения и только нужные права. Для HTTP адрес укажите в
+`opts.url`, хост заранее разрешите в `net`: фоновых диалогов `net-ask` нет.
+Для LLM нужны `model: true` и явный `opts.model` — последующая смена модели
+в TUI не меняет запрос. Аргументы копируются при постановке. В примере для
+расширения `requests` замените демонстрационные адрес, домен и `local/m`
+на свои. В TUI выполните `/request-start http`, затем `/request-read http`;
+аналогично с `model`. Не передавайте текст собеседника внешней модели без согласия.
+
+```yaml
+permissions:
+  session-tasks: true
+  net: [api.example.org]
+  model: true
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/requests"
+```
+
+```lua
+local pending = {}
+registerCommand("request-start", {handler = function(args)
+  local kind = args.args[1]
+  if kind ~= "http" and kind ~= "model" then return "Choose http or model" end
+  if pending[kind] then return "Collect the previous result first" end
+  local id, err
+  if kind == "http" then
+    id, err = we.net.requestAsync({url="https://api.example.org/health",
+                                    max_bytes=4096, timeout_ms=3000})
+  else
+    id, err = we.model.completeAsync({{role="user", content="Hello"}},
+                                       {model="local/m", max_tokens=64})
+  end
+  if not id then return err.code end
+  pending[kind] = id
+  return "Started"
+end})
+registerCommand("request-read", {handler = function(args)
+  local kind = args.args[1]
+  if not pending[kind] then return "No request" end
+  local result, err = we.task.result(pending[kind])
+  if not result and err.code == "pending" then return "Still running" end
+  pending[kind] = nil
+  if not result then return err.code end
+  if result.status ~= "completed" then return result.status end
+  local value = result.value
+  if kind == "model" then return value.text end
+  return "HTTP " .. value.status .. ", truncated=" .. tostring(value.truncated)
+end})
+```
+
+- `completed` для HTTP означает получение ответа, включая 4xx и 5xx.
+  Поля `value`: `status`, `headers`, `body`, `truncated`. Для модели доступны
+  `text`, `model`, `stop_reason`, `usage`. Это готовый ответ, не поток.
+- `timeout_ms` от 1 до 300000 (по умолчанию 300000) ограничивает задачу, но не
+  продлевает тайм-ауты хоста и транспорта. Истечение срока задачи запрашивает
+  отмену; `timed_out` доступен после остановки. Более ранняя ошибка провайдера
+  или сети даёт `failed` без текста ошибки. Отмена не отзывает переданные данные.
+- На параметры и на ответ отдельно действует лимит JSON: 1 МиБ или меньший
+  предел VM. Учитывайте заголовки, экранирование и увеличение размера base64;
+  слишком большой ответ даёт `failed`. Ошибку аргументов или отсутствие права
+  `net`/`model` перехватывайте через `pcall`. Коды отказа задачи см. выше.
+- Не ждите в обработчике WebSocket: верните управление и читайте результат
+  по следующему запросу или отдельно разрешённому таймеру. В боте храните
+  соответствие задачи и соединения, отменяйте задачу при отключении клиента.
+
 #### Таймеры сессии
 
 В основной сессии CLI, TUI или RPC доступен `we.session.timer.after(ms, fn)`

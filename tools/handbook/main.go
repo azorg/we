@@ -498,6 +498,8 @@ var apiCurated = []struct{ sig, ru, en string }{
 	{"on(event, handler)", "подписаться на событие/хук (message_end, turn_end, tool_call, tool_call_before, agent_settled, subagent_start, subagent_end, session_before_compact, ...)", "subscribe to an event/hook"},
 	{"we.permission(name)", "проверить право из манифеста", "check a manifest permission"},
 	{"we.config.get(key) / set(key, value) / schema()", "чтение/запись настроек we по схеме", "read/write we configuration by schema"},
+	{"we.net.requestAsync({url=..., ...})", "фоновый HTTP → ID (net и session-tasks, без net-ask)", "background HTTP → ID (net and session-tasks, no net-ask)"},
+	{"we.model.completeAsync(messages, {model=..., ...})", "запрос модели → ID (model и session-tasks)", "model request → ID (model and session-tasks)"},
 	{"we.net.request(url|opts)", "HTTP(S)-запрос (permissions.net / net-ask)", "HTTP(S) request (permissions.net / net-ask)"},
 	{"we.http.serve(opts) -> url(), port(), stop()", "HTTP(S)/WebSocket-сервер (permissions.listen)", "HTTP(S)/WebSocket server (permissions.listen)"},
 	{"we.ws.connect(url, opts) -> send, receive, close, subprotocol", "WebSocket-клиент", "WebSocket client"},

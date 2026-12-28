@@ -20,6 +20,8 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `on(event, handler)` — subscribe to an event/hook
 - `we.permission(name)` — check a manifest permission
 - `we.config.get(key) / set(key, value) / schema()` — read/write we configuration by schema
+- `we.net.requestAsync({url=..., ...})` — background HTTP → ID (net and session-tasks, no net-ask)
+- `we.model.completeAsync(messages, {model=..., ...})` — model request → ID (model and session-tasks)
 - `we.net.request(url|opts)` — HTTP(S) request (permissions.net / net-ask)
 - `we.http.serve(opts) -> url(), port(), stop()` — HTTP(S)/WebSocket server (permissions.listen)
 - `we.ws.connect(url, opts) -> send, receive, close, subprotocol` — WebSocket client
@@ -108,11 +110,13 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.logger.warn` — Lua API function/field (details in `extensions`)
 - `we.model` — Lua API function/field (details in `extensions`)
 - `we.model.complete` — Lua API function/field (details in `extensions`)
+- `we.model.completeAsync` — Lua API function/field (details in `extensions`)
 - `we.model.current` — Lua API function/field (details in `extensions`)
 - `we.model.list` — Lua API function/field (details in `extensions`)
 - `we.model.select` — Lua API function/field (details in `extensions`)
 - `we.net` — Lua API function/field (details in `extensions`)
 - `we.net.request` — Lua API function/field (details in `extensions`)
+- `we.net.requestAsync` — Lua API function/field (details in `extensions`)
 - `we.oauth` — Lua API function/field (details in `extensions`)
 - `we.oauth.authorize_cancel` — Lua API function/field (details in `extensions`)
 - `we.oauth.authorize_poll` — Lua API function/field (details in `extensions`)

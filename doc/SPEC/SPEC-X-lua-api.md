@@ -38,8 +38,8 @@
 | HTTP(S) и WebSocket-сервер | `we.http.serve` |
 | JSON | `we.json.decode` `we.json.encode` |
 | Структурированные записи журнала | `we.logger.debug` `we.logger.error` `we.logger.flood` `we.logger.info` `we.logger.trace` `we.logger.warn` |
-| Модели и синхронный запрос | `we.model.complete` `we.model.current` `we.model.list` `we.model.select` |
-| HTTP(S)-клиент | `we.net.request` |
+| Модели и запросы | `we.model.complete` `we.model.completeAsync` `we.model.current` `we.model.list` `we.model.select` |
+| HTTP(S)-клиент | `we.net.request` `we.net.requestAsync` |
 | OAuth device flow и авторизация в браузере | `we.oauth.authorize_cancel` `we.oauth.authorize_poll` `we.oauth.authorize_start` `we.oauth.device_start` `we.oauth.token` |
 | Динамические провайдеры | `we.providers.register` `we.providers.remove` |
 | Разрешённые значения окружения | `we.secrets.get` |

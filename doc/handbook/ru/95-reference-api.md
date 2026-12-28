@@ -20,6 +20,8 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `on(event, handler)` — подписаться на событие/хук (message_end, turn_end, tool_call, tool_call_before, agent_settled, subagent_start, subagent_end, session_before_compact, ...)
 - `we.permission(name)` — проверить право из манифеста
 - `we.config.get(key) / set(key, value) / schema()` — чтение/запись настроек we по схеме
+- `we.net.requestAsync({url=..., ...})` — фоновый HTTP → ID (net и session-tasks, без net-ask)
+- `we.model.completeAsync(messages, {model=..., ...})` — запрос модели → ID (model и session-tasks)
 - `we.net.request(url|opts)` — HTTP(S)-запрос (permissions.net / net-ask)
 - `we.http.serve(opts) -> url(), port(), stop()` — HTTP(S)/WebSocket-сервер (permissions.listen)
 - `we.ws.connect(url, opts) -> send, receive, close, subprotocol` — WebSocket-клиент
@@ -108,11 +110,13 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.logger.warn` — функция/поле Lua API (подробнее — `extensions`)
 - `we.model` — функция/поле Lua API (подробнее — `extensions`)
 - `we.model.complete` — функция/поле Lua API (подробнее — `extensions`)
+- `we.model.completeAsync` — функция/поле Lua API (подробнее — `extensions`)
 - `we.model.current` — функция/поле Lua API (подробнее — `extensions`)
 - `we.model.list` — функция/поле Lua API (подробнее — `extensions`)
 - `we.model.select` — функция/поле Lua API (подробнее — `extensions`)
 - `we.net` — функция/поле Lua API (подробнее — `extensions`)
 - `we.net.request` — функция/поле Lua API (подробнее — `extensions`)
+- `we.net.requestAsync` — функция/поле Lua API (подробнее — `extensions`)
 - `we.oauth` — функция/поле Lua API (подробнее — `extensions`)
 - `we.oauth.authorize_cancel` — функция/поле Lua API (подробнее — `extensions`)
 - `we.oauth.authorize_poll` — функция/поле Lua API (подробнее — `extensions`)

@@ -5,7 +5,9 @@ package ext
 import (
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"errors"
+	"net/url"
 	"os/exec"
 	"strings"
 	"time"
@@ -36,6 +38,11 @@ func checkTaskGrant(parent context.Context, verify func(string) string, dir stri
 	answer := make(chan string, 1)
 	go func() {
 		defer func() { <-taskPolicySlots }()
+		defer func() {
+			if recover() != nil {
+				answer <- ""
+			}
+		}()
 		answer <- verify(dir)
 	}()
 	select {
@@ -133,6 +140,103 @@ func (r *LuaRuntime) luaTaskStart(L *lua.LState) int {
 	return r.startTask(L, opts.timeout, run)
 }
 
+// Validate the shape before luaToGo expands shared subtrees. Charge every
+// occurrence, not only distinct objects, and reject cycles and opaque values.
+func taskInput(L *lua.LState, limit int) {
+	var visit func(lua.LValue, int)
+	visit = func(v lua.LValue, depth int) {
+		limit--
+		if limit < 0 || depth > maxLuaDepth {
+			L.RaiseError("task: input exceeds limit")
+			return
+		}
+		switch x := v.(type) {
+		case lua.LString:
+			limit -= len(x)
+			if limit < 0 {
+				L.RaiseError("task: input exceeds limit")
+			}
+		case lua.LNumber, lua.LBool:
+		case *lua.LTable:
+			x.ForEach(func(k, v lua.LValue) { visit(k, depth+1); visit(v, depth+1) })
+		default:
+			L.RaiseError("task: expected JSON data")
+		}
+	}
+	for i := 1; i <= L.GetTop(); i++ {
+		visit(L.Get(i), 0)
+	}
+}
+
+func (r *LuaRuntime) luaHTTPTask(L *lua.LState) int {
+	if L.GetTop() != 1 || L.Get(1).Type() != lua.LTTable {
+		L.RaiseError("net.requestAsync: expected options")
+		return 0
+	}
+	call := r.opts.Capabilities.NetRequest
+	limit := min(r.opts.MaxResultBytes, 1<<20)
+	taskInput(L, limit)
+	method, raw, opts, err := luaNetRequest(L)
+	u, parseErr := url.Parse(raw)
+	if err != nil || parseErr != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http") || !permissionAllowsHost(r.man.Permissions, "net", u.Hostname()) || call == nil {
+		L.RaiseError("net.requestAsync: invalid or unauthorized request")
+		return 0
+	}
+	return r.startRequest(L, limit, []any{method, raw, opts}, opts, func(ctx context.Context) (any, error) { return call(ctx, method, raw, opts) })
+}
+
+func (r *LuaRuntime) luaModelTask(L *lua.LState) int {
+	call := r.opts.Capabilities.ModelComplete
+	if !permissionGranted(r.man.Permissions, "model") || call == nil {
+		L.RaiseError("model.completeAsync: unavailable or denied")
+		return 0
+	}
+	if L.GetTop() != 2 {
+		L.RaiseError("model.completeAsync: expected messages and options")
+		return 0
+	}
+	limit := min(r.opts.MaxResultBytes, 1<<20)
+	taskInput(L, limit)
+	messages, _ := luaToGo(L.Get(1), 0).([]any)
+	opts := luaTableToMap(L.Get(2))
+	ref, _ := opts["model"].(string)
+	if len(messages) == 0 || strings.TrimSpace(ref) == "" {
+		L.RaiseError("model.completeAsync: messages and explicit model required")
+		return 0
+	}
+	return r.startRequest(L, limit, []any{messages, opts}, opts, func(ctx context.Context) (any, error) { return call(ctx, messages, opts) })
+}
+
+func (r *LuaRuntime) startRequest(L *lua.LState, limit int, input []any, opts map[string]any, call func(context.Context) (any, error)) int {
+	timeout := taskLifetime
+	if ms, exists := opts["timeout_ms"]; exists {
+		n, ok := ms.(float64)
+		if !ok || n < 1 || n > float64(taskLifetime.Milliseconds()) || n != float64(int(n)) {
+			L.RaiseError("task: invalid timeout_ms")
+			return 0
+		}
+		timeout = time.Duration(n) * time.Millisecond
+	}
+	if data, err := json.Marshal(input); err != nil || len(data) > limit {
+		L.RaiseError("task: invalid or oversized input")
+		return 0
+	}
+	return r.startTask(L, timeout, func(ctx context.Context, _ string) (map[string]any, error) {
+		raw, err := call(ctx)
+		if err != nil {
+			return nil, err
+		}
+		value, ok := raw.(map[string]any)
+		if !ok || value == nil {
+			return nil, errors.New("invalid task response")
+		}
+		if data, err := json.Marshal(value); err != nil || len(data) > limit {
+			return nil, errors.New("invalid or oversized task response")
+		}
+		return value, nil
+	})
+}
+
 func (r *LuaRuntime) startTask(L *lua.LState, timeout time.Duration, run taskRunner) int {
 	id := rand.Text()
 	s, scope, grant, code := r.taskAccess()
@@ -163,6 +267,17 @@ func (r *LuaRuntime) startTask(L *lua.LState, timeout time.Duration, run taskRun
 	return luaTimerResult(L, lua.LString(id), "")
 }
 
+// Isolate host panics without retaining exception text in a Lua result.
+func guardedTaskRun(ctx context.Context, dir string, run taskRunner) (value map[string]any, err error) {
+	defer func() {
+		if recover() != nil {
+			value = nil
+			err = errors.New("task callback failed")
+		}
+	}()
+	return run(ctx, dir)
+}
+
 func (s *luaTimerScheduler) runTask(ctx context.Context, id string, j *luaTask, check func(string) string, run taskRunner) {
 	defer close(j.done)
 	defer j.cancel()
@@ -177,7 +292,7 @@ func (s *luaTimerScheduler) runTask(ctx context.Context, id string, j *luaTask, 
 		}
 		var err error
 		if ctx.Err() == nil {
-			value, err = run(ctx, j.scope.workdir)
+			value, err = guardedTaskRun(ctx, j.scope.workdir, run)
 		}
 		s.mu.Lock()
 		j.finished = true

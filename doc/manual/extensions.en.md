@@ -446,6 +446,77 @@ end})
   changes and shutdown invalidate prior jobs. Do not persist IDs across
   sessions. The CLI does not become a background service.
 
+#### Background HTTP and model requests
+
+`we.net.requestAsync(opts)` and `we.model.completeAsync(messages, opts)` use the
+same IDs and `we.task` functions as `we.exec.start`. Grant `session-tasks` for the
+installed extension and only the capabilities you need. Set `opts.url` and
+allow the HTTP host in `net` beforehand: no background `net-ask` prompts.
+Model requests require `model: true` and explicit `opts.model`; changing the
+TUI selection later does not redirect the request. Arguments are copied on
+submission. For this `requests` example replace the example URL, domain and
+`local/m` with your own. Run `/request-start http`, then `/request-read http`
+in the TUI. Repeat with `model`. Get consent before forwarding another person's
+text to an external provider.
+
+```yaml
+permissions:
+  session-tasks: true
+  net: [api.example.org]
+  model: true
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/requests"
+```
+
+```lua
+local pending = {}
+registerCommand("request-start", {handler = function(args)
+  local kind = args.args[1]
+  if kind ~= "http" and kind ~= "model" then return "Choose http or model" end
+  if pending[kind] then return "Collect the previous result first" end
+  local id, err
+  if kind == "http" then
+    id, err = we.net.requestAsync({url="https://api.example.org/health",
+                                    max_bytes=4096, timeout_ms=3000})
+  else
+    id, err = we.model.completeAsync({{role="user", content="Hello"}},
+                                       {model="local/m", max_tokens=64})
+  end
+  if not id then return err.code end
+  pending[kind] = id
+  return "Started"
+end})
+registerCommand("request-read", {handler = function(args)
+  local kind = args.args[1]
+  if not pending[kind] then return "No request" end
+  local result, err = we.task.result(pending[kind])
+  if not result and err.code == "pending" then return "Still running" end
+  pending[kind] = nil
+  if not result then return err.code end
+  if result.status ~= "completed" then return result.status end
+  local value = result.value
+  if kind == "model" then return value.text end
+  return "HTTP " .. value.status .. ", truncated=" .. tostring(value.truncated)
+end})
+```
+
+- HTTP `completed` means a response was received, including 4xx and 5xx.
+  `value` contains `status`, `headers`, `body`, `truncated`. Model results
+  contain `text`, `model`, `stop_reason`, `usage`. These are not streams.
+- `timeout_ms` (1–300000, default 300000) bounds the task without extending
+  host or transport deadlines. Expiry requests cancellation; `timed_out` is
+  available after the worker exits. Earlier provider or network errors give
+  `failed` without raw error text. Cancellation cannot recall transmitted data.
+- JSON parameters and response are each limited to 1 MiB or the lower VM
+  limit. Allow room for headers, escaping and base64 growth. Oversized responses
+  yield `failed`. Use `pcall` for invalid arguments or missing `net`/`model`
+  permissions. See the task refusal codes above.
+- Never wait inside a WebSocket handler. Return and collect from another call
+  or a separately authorized timer. For a bot, map each task to its connection
+  and cancel it when the client disconnects.
+
 #### Session timers
 
 A main session in CLI, TUI or RPC can use `we.session.timer.after(ms, fn)`

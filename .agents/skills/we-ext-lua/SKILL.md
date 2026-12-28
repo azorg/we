@@ -84,6 +84,11 @@ description: 'Разработка и правка Lua-расширений we: 
   валидировать записи и обновлять виджет; ошибка записи не должна портить
   прежний список. Описание инструмента прямо говорит модели передавать
   полный список, отмечать `done = true` и очищать выполненное.
+- **Фоновые запросы.** `we.net.requestAsync({url=...})` — статический
+  `net`, без `net-ask`; `we.model.completeAsync(messages, {model=...})` —
+  право `model` и явная модель. Оба требуют отдельного `session-tasks`.
+  Получать `we.task.result(id)` позже; для HTTP проверять `value.status`
+  и `value.truncated`. Не путать итоговый ответ со стримом.
 - **Фоновые процессы.** `we.exec.start` требует `exec` и отдельное
   `session-tasks: true` с точным разрешением. Сохранять ID в памяти VM,
   опрашивать `we.task.result(id)` из следующего вызова, не ждать в цикле.
@@ -156,7 +161,7 @@ Lua API обновите правила выше и этот инвентарь.
 `we.fs` `we.fs.list` `we.fs.read` `we.fs.write` `we.http` `we.http.serve`
 `we.json` `we.json.decode` `we.json.encode` `we.log` `we.logger` `we.logger.debug`
 `we.logger.error` `we.logger.flood` `we.logger.info` `we.logger.trace` `we.logger.warn` `we.model`
-`we.model.complete` `we.model.current` `we.model.list` `we.model.select` `we.net` `we.net.request`
+`we.model.complete` `we.model.completeAsync` `we.model.current` `we.model.list` `we.model.select` `we.net` `we.net.request` `we.net.requestAsync`
 `we.oauth` `we.oauth.authorize_cancel` `we.oauth.authorize_poll` `we.oauth.authorize_start` `we.oauth.device_start` `we.oauth.token`
 `we.permission` `we.providers` `we.providers.register` `we.providers.remove` `we.secrets` `we.secrets.get`
 `we.session` `we.session.messages` `we.session.state` `we.session.state.delete` `we.session.state.get` `we.session.state.list`

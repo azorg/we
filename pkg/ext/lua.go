@@ -80,6 +80,7 @@ type LuaCapabilities struct {
 	ConfigSchema func() (any, error)
 
 	// NetRequest performs one HTTP request to a domain allowed by permissions.net.
+	// Task-enabled hosts must support concurrent calls and stop on cancellation.
 	NetRequest func(ctx context.Context, method, url string, opts map[string]any) (any, error)
 
 	// NetRequestUnlisted asks the host to confirm a host not listed in
@@ -87,6 +88,7 @@ type LuaCapabilities struct {
 	NetRequestUnlisted func(ctx context.Context, method, url string, opts map[string]any) (any, error)
 
 	// ModelComplete runs one LLM completion when permissions.model is granted.
+	// Task-enabled hosts must support concurrent calls and stop on cancellation.
 	ModelComplete func(ctx context.Context, messages []any, opts map[string]any) (any, error)
 
 	// ModelList returns configured model metadata (non-secret fields).
@@ -664,6 +666,7 @@ func (r *LuaRuntime) installAPI() {
 
 	// Net capability API: domains must be explicitly allowed by permissions.net.
 	setLuaFields(netTable, map[string]lua.LValue{
+		"requestAsync": L.NewFunction(r.luaHTTPTask),
 		"request": L.NewFunction(func(L *lua.LState) int {
 			method, rawURL, opts, err := luaNetRequest(L)
 			if err != nil {
@@ -838,6 +841,7 @@ func (r *LuaRuntime) installAPI() {
 
 	// Model capability API: requires the model permission.
 	setLuaFields(modelTable, map[string]lua.LValue{
+		"completeAsync": L.NewFunction(r.luaModelTask),
 		"list": L.NewFunction(func(L *lua.LState) int {
 			if !permissionGranted(r.man.Permissions, "model") {
 				L.RaiseError("permission denied: model.list")
