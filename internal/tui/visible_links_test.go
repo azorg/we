@@ -9,6 +9,93 @@ import (
 	"time"
 )
 
+func TestTranscriptLinkFallback(t *testing.T) {
+	const target = "https://example.org/reference"
+	for _, tc := range []struct {
+		name, setting string
+		env           []string
+		plain, osc8   bool
+	}{
+		{name: "unknown", setting: "auto", env: []string{"TERM", "xterm-256color"}},
+		{name: "unset"},
+		{name: "kitty", setting: "auto", env: []string{"TERM_PROGRAM", "kitty"}, osc8: true},
+		{name: "tmux", setting: "auto", env: []string{"TMUX", "present", "TERM_PROGRAM", "kitty"}},
+		{name: "tmux term", setting: "auto", env: []string{"TERM", "tmux-256color", "TERM_PROGRAM", "kitty"}},
+		{name: "screen env", setting: "auto", env: []string{"STY", "present", "TERM", "xterm-256color", "TERM_PROGRAM", "kitty"}},
+		{name: "screen", setting: "auto", env: []string{"TERM", "screen-256color", "TERM_PROGRAM", "kitty"}},
+		{name: "disabled", setting: "false", env: []string{"TERM_PROGRAM", "kitty"}},
+		{name: "forced", setting: "true", osc8: true},
+		{name: "plain", setting: "true", plain: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			useImageTestEnv(t, tc.env...)
+			s := newTranscriptTestSession(t)
+			s.colors = !tc.plain
+			s.cfg.Terminal.Hyperlinks = tc.setting
+			s.sayMarkdown("[1](" + target + ")")
+			frame := renderFrameRaw(t, s, 80, 24)
+			if got := strings.Contains(frame, "\x1b]8;;"+target); got != tc.osc8 {
+				t.Errorf("OSC 8 emitted = %v, want %v", got, tc.osc8)
+			}
+			if got := strings.Contains(frame, "1 ("+target+")"); got == tc.osc8 {
+				t.Errorf("text fallback visible = %v, want %v", got, !tc.osc8)
+			}
+			if len(s.visibleLinks) != 1 || s.visibleLinks[0].url != target {
+				t.Errorf("copy candidates = %+v", s.visibleLinks)
+			}
+		})
+	}
+}
+
+func TestTranscriptLinkFallbackOutputs(t *testing.T) {
+	useImageTestEnv(t, "TMUX", "present", "TERM_PROGRAM", "kitty")
+	const target = "https://example.org/reference"
+	for _, regular := range []bool{false, true} {
+		s := newTranscriptTestSession(t)
+		s.colors = true
+		s.regularMode = regular
+		s.cfg.Terminal.Hyperlinks = "true"
+		s.beginUserGroup("[Source](" + target + ")")
+		s.sayMarkdown("[Answer](" + target + ")")
+		s.cfg.Terminal.Hyperlinks = "auto"
+		var output string
+		if regular {
+			output = strings.Join(s.regularNewHistory(80), "\n")
+		} else {
+			// A tool can start without first synchronizing the flat mirror.
+			s.elements = append(s.elements, transcriptElement{Kind: entryTool, Tool: &toolEntry{Running: true}})
+			output = s.fullscreenExitOutput("memory")
+		}
+		if strings.Contains(output, "\x1b]8;") || !strings.Contains(output, "Source ("+target+")") ||
+			!strings.Contains(output, "Answer ("+target+")") {
+			t.Errorf("regular=%v: expected visible URLs without OSC 8: %q", regular, output)
+		}
+	}
+}
+
+func TestTranscriptLinkSettingRefreshesCachedRows(t *testing.T) {
+	useImageTestEnv(t, "TERM_PROGRAM", "kitty")
+	s := newTranscriptTestSession(t)
+	s.colors = true
+	s.cfg.Terminal.Hyperlinks = "auto"
+	const target = "https://example.org/reference"
+	s.beginUserGroup("[Source](" + target + ")")
+	s.sayMarkdown("[Answer](" + target + ")")
+	for _, regular := range []bool{false, true} {
+		s.regularMode = regular
+		for _, setting := range []string{"auto", "false", "auto"} {
+			s.cfg.Terminal.Hyperlinks = setting
+			rows, _, _, _ := s.buildTranscriptData(79, regular)
+			plain := strings.Join(rows, "\n")
+			for _, label := range []string{"Source", "Answer"} {
+				if got := strings.Contains(plain, label+" ("+target+")"); got != (setting == "false") {
+					t.Errorf("%s, regular=%v: %s fallback = %v", setting, regular, label, got)
+				}
+			}
+		}
+	}
+}
+
 func TestVisibleLinkActions(t *testing.T) {
 	s := newTranscriptTestSession(t)
 	s.cfg.FullscreenCopyOnSelect = false

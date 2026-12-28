@@ -1513,7 +1513,11 @@ transcript width with preserved proportions. Nothing is fetched automatically. A
 (timeout, unsupported or too large, invalid image, or unavailable) and can
 be retried. Without graphics or in regular mode,
 the image stays a text label `[image: <alt>]`. Click an ordinary web
-link to copy its address, or use **Alt+L**. With several visible links or
+link to copy its address, or use **Alt+L** in fullscreen. With
+`terminal.hyperlinks: auto` (the default), a named Markdown link shows its
+URL in parentheses when OSC 8 support cannot be determined, including under
+tmux or screen. `false` always shows the URL; `true` forces OSC 8 in color
+mode. With several visible links or
 photos, the respective shortcut opens a picker: ↑/↓ to select, Enter to
 confirm, Esc to cancel. Off-screen links are not actionable. Keys: `terminal.show-images`
 (enable inline output, default
