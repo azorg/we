@@ -1853,28 +1853,30 @@ capability-API (`we.fs`, `we.exec`, `we.secrets`, `we.config`, `we.net`,
 
 `we` строит локальный индекс рабочего пространства (объявления Go через
 go/parser и go/ast; заголовки и секции Markdown/текст/man; карта
-пакетов) без внешних зависимостей. JSON-кэш лежит вне git в
-`${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json` (режим 0600,
-schema-version) и обновляется сам по размеру/`mtime` файлов и git HEAD
-перед каждым запросом — ручной шаг `make index` не требуется.
+пакетов) без внешних зависимостей. На Linux индекс хранится в SQLite
+вне git в `${XDG_CACHE_HOME:-~/.cache}/we-idx-db/<workspace-hash>.db`
+(каталог 0700, файл базы 0600) и обновляется сам по содержимому
+допустимых файлов, git HEAD и версиям обработчиков перед каждым
+запросом — ручной шаг `make index` не требуется. На других платформах
+SQLite-хранилище явно недоступно до нативной проверки границ доступа.
 
-**Для программ, читающих кэш напрямую.** Текущий формат — JSON v2.
-Переход на SQLite запланирован, но ещё не выполнен. Предпочитайте
-запросы `we idx` или мост MCP. `we idx build --json` возвращает сводку,
-а не снимок. После перехода прежний JSON-файл перестанет обновляться.
-Запланированная команда `we idx export [--root DIR]` (пока недоступна)
-будет выводить в stdout снимок JSON v2 для форматов, поддерживаемых v2.
-Для новых языков используйте запросы CLI или MCP. Перед переводом
-программы чтения на экспорт проверьте её на сборке с этой командой.
-Для отката выполните `we idx build` старым исполняемым файлом в рабочем
-каталоге, чтобы заново построить v2 из файлов проекта.
+**Для программ, читающих кэш напрямую.** Прежний JSON v2 в
+`${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json` новой сборкой
+не обновляется. Предпочитайте запросы `we idx` или мост MCP.
+`we idx build --json` возвращает сводку, а не снимок. Команда
+`we idx export [--root DIR]` выводит в stdout из одной транзакции
+совместимый снимок JSON v2 для форматов v2 с маскировкой секретов и
+отказывает при неполном разборе. Для новых языков используйте запросы
+CLI или MCP. Перед переводом программы чтения на экспорт проверьте её на
+этой команде. Для отката выполните `we idx build` старым исполняемым
+файлом в рабочем каталоге, чтобы заново построить v2 из файлов проекта.
 
-- CLI: `we idx build|check|stats|search <text>|sym <name>|refs <name>|file <path>|map [filter]|docs [filter]|mcp`; опции `--root DIR`, `--json`, `--limit N` (по умолчанию 200, максимум 500), `build --maps` пересобирает `doc/ai/index/{PACKAGES,DOCS,README}.txt`.
+- CLI: `we idx build|check|stats|search <text>|sym <name>|refs <name>|file <path>|map [filter]|docs [filter]|export|mcp`; опции `--root DIR`, `--json`, `--limit N` (по умолчанию 200, максимум 500), `build --maps` пересобирает `doc/ai/index/{PACKAGES,DOCS,README}.txt`; `export` печатает JSON v2 в stdout.
 - Вывод: объявления и секции — компактные диапазоны `path:start-end`, упоминания — `path:line`; `we idx check` возвращает 1 при отсутствии/устаревании кэша, ошибки использования — 2.
 - Встроенный инструмент агента `idx` (только чтение): действия `search|sym|refs|file|map|docs|stats`, вход `action`/`query`/`limit`; входит в read-only класс прав (`ask`/`accept-edits`/`full-access`, директивы `read-all`/`all`, read-гранты каталогов).
-- Другие агенты: `we idx mcp` запускает stdio JSON-RPC 2.0 MCP-сервер (`initialize` с эхом protocolVersion, `ping`, `tools/list`, `tools/call`) с инструментами `search|symbol|refs|file|map|docs|stats` и без сетевых портов; открытый JSON-кэш можно читать и напрямую.
-- Безопасность: симлинки, двоичные файлы и секретные файлы не индексируются; секретоподобные значения редактируются в выводе CLI/JSON/инструмента/MCP; кэш 0600/0700, записывается атомарно и читается с O_NOFOLLOW.
-- `we doctor` и `we idx stats` показывают состояние кэша, schema-version и счётчики.
+- Другие агенты: `we idx mcp` запускает stdio JSON-RPC 2.0 MCP-сервер (`initialize` с эхом protocolVersion, `ping`, `tools/list`, `tools/call`) с инструментами `search|symbol|refs|file|map|docs|stats` и без сетевых портов; для прямого чтения используйте `we idx export`.
+- Безопасность: симлинки, двоичные файлы и секретные файлы не индексируются; секретоподобные значения редактируются в выводе CLI/JSON/инструмента/MCP; БД и вспомогательные файлы проверяются по владельцу, типу, режиму, числу ссылок и размеру, переход по ссылкам запрещён, база публикуется одной транзакцией, при неполном разборе структурные ответы и экспорт отказывают.
+- `we doctor` и `we idx stats` показывают состояние кэша, версию схемы хранилища и счётчики.
 - Лимиты и критерии: сборка ≤2 с на ≤200 тыс. строк, кэш ≤5 МБ на 100 тыс. строк, p95 запроса in-process ≤50 мс; размеры вывода и запроса ограничены.
 
 ```bash
@@ -1883,6 +1885,7 @@ we idx search "workspace index"
 we idx sym ServeMCP
 we idx refs ParseDirective
 we idx check
+we idx export
 we idx mcp
 ```
 
@@ -2044,7 +2047,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `we session ...` | `list/show/export/import/delete/fork/rename` |
 | `we ext ...` | `new/lint/test/pack/install/export/import/list/enable/disable/uninstall/keygen` |
 | `we doctor` | диагностика конфигурации, провайдеров, прав и путей |
-| `we idx ...` | индекс рабочего пространства: `build/check/stats/search/sym/refs/file/map/docs/mcp` (автообновляемый кэш вне git) |
+| `we idx ...` | индекс рабочего пространства: `build/check/stats/search/sym/refs/file/map/docs/export/mcp` (автообновляемая SQLite-база вне git) |
 | `we handbook ...` | встроенный двуязычный справочник: `list`, `<тема>`, `search <запрос>`, `manual/extensions/faq/features/readme/roadmap/man`, `full/all`, `export`, `--lang`, `--format`, `--json` |
 | `we init [dir] [--yes] [--claude]` | создать проектные инструкции `AGENTS.md` (и `CLAUDE.md` при `--claude`); явное подтверждение, без перезаписи |
 | `we help [команда]` | полная справка |

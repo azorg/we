@@ -74,9 +74,33 @@ func canonicalRoot(root string) (string, error) {
 	return filepath.Clean(abs), nil
 }
 
-// CachePath returns the index cache path for root. The cache lives outside
-// the repository: $WEIDX_CACHE, $XDG_CACHE_HOME/we-idx or ~/.cache/we-idx.
+// CachePath returns the active SQLite index cache path for root. The store
+// lives outside the repository in a dedicated private directory (see
+// storeDirName). LegacyCachePath returns the previous JSON v2 cache path.
 func CachePath(root string) (string, error) {
+	abs, err := canonicalRoot(root)
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256([]byte(abs))
+	name := hex.EncodeToString(sum[:8]) + ".db"
+	base := strings.TrimSpace(os.Getenv("WEIDX_CACHE"))
+	if base == "" {
+		base = strings.TrimSpace(os.Getenv("XDG_CACHE_HOME"))
+		if base == "" {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return "", err
+			}
+			base = filepath.Join(home, ".cache")
+		}
+	}
+	return filepath.Join(base, storeDirName, name), nil
+}
+
+// LegacyCachePath returns the JSON v2 cache path for root used by the
+// previous index client. The SQLite store never writes this file.
+func LegacyCachePath(root string) (string, error) {
 	abs, err := canonicalRoot(root)
 	if err != nil {
 		return "", err
@@ -140,6 +164,12 @@ func isDocFile(name string) bool {
 	return false
 }
 
+// Sentinels returned by readRegularFile for skipped inputs.
+var (
+	errReadNotRegular = errors.New("not a regular file")
+	errReadSizeLimit  = errors.New("file size limit")
+)
+
 // readRegularFile reads a regular file without following a symlink.
 func readRegularFile(path string, maxBytes int64) ([]byte, error) {
 	f, err := openNoFollow(path)
@@ -152,17 +182,17 @@ func readRegularFile(path string, maxBytes int64) ([]byte, error) {
 		return nil, err
 	}
 	if !st.Mode().IsRegular() {
-		return nil, errors.New("not a regular file")
+		return nil, errReadNotRegular
 	}
 	if st.Size() < 0 || st.Size() > maxBytes {
-		return nil, errors.New("file size limit")
+		return nil, errReadSizeLimit
 	}
 	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
 	if err != nil {
 		return nil, err
 	}
 	if int64(len(data)) > maxBytes {
-		return nil, errors.New("file size limit")
+		return nil, errReadSizeLimit
 	}
 	return data, nil
 }
@@ -244,145 +274,42 @@ func idxFresh(ctx context.Context, root string, idx *Index) bool {
 	return gitCommitContext(ctx, root) == idx.Commit
 }
 
-// Build performs a full index rebuild and saves the cache.
+// Build performs a full index rebuild and publishes it to the SQLite store.
 func Build(root string) (*Index, error) {
-	abs, err := canonicalRoot(root)
-	if err != nil {
-		return nil, err
-	}
-	idx, err := rebuild(context.Background(), abs, nil)
-	if err != nil {
-		return nil, err
-	}
-	cache, err := CachePath(abs)
-	if err != nil {
-		return nil, err
-	}
-	if err := saveIndex(context.Background(), cache, idx); err != nil {
-		return nil, err
-	}
-	return idx, nil
+	return storeBuildIndex(root)
 }
 
-// Load reads the cached index without refreshing it.
+// Load reads the stored snapshot without refreshing it.
 func Load(root string) (*Index, error) {
-	abs, err := canonicalRoot(root)
-	if err != nil {
-		return nil, err
-	}
-	cache, err := CachePath(abs)
-	if err != nil {
-		return nil, err
-	}
-	return loadIndex(cache)
+	return storeLoadIndex(root)
 }
 
-// LoadFresh returns a fresh index, rebuilding and saving it transparently
-// when the cache is missing, stale or has another schema version.
+// LoadFresh returns a fresh index, rebuilding and publishing it transparently
+// when the store is missing, stale or has an incompatible schema.
 func LoadFresh(root string) (*Index, error) {
 	return loadFresh(context.Background(), root)
 }
 
+// loadFresh returns a fresh snapshot index for ctx.
 func loadFresh(ctx context.Context, root string) (*Index, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	abs, err := canonicalRoot(root)
+	snap, err := storeLoadFreshIndex(ctx, root)
 	if err != nil {
 		return nil, err
 	}
-	cache, err := CachePath(abs)
-	if err != nil {
-		return nil, err
-	}
-	idx, loadErr := loadIndex(cache)
-	if loadErr == nil && idxFresh(ctx, abs, idx) {
-		return idx, nil
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	var old *Index
-	if loadErr == nil && idx != nil && idx.SchemaVersion == SchemaVersion &&
-		filepath.Clean(idx.Root) == abs {
-		old = idx
-	}
-	fresh, err := rebuild(ctx, abs, old)
-	if err != nil {
-		return nil, err
-	}
-	if err := saveIndex(ctx, cache, fresh); err != nil {
-		return nil, err
-	}
-	return fresh, nil
+	return snap.index, nil
 }
 
-// Check reports whether the cache exists and is fresh without rebuilding.
+// Check reports whether the store exists and is fresh without rebuilding.
 func Check(root string) (bool, string, error) {
-	abs, err := canonicalRoot(root)
-	if err != nil {
-		return false, "", err
-	}
-	cache, err := CachePath(abs)
-	if err != nil {
-		return false, "", err
-	}
-	idx, err := loadIndex(cache)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return false, fmt.Sprintf("index missing: %s (run: we idx build)", cache), nil
-		}
-		return false, fmt.Sprintf("index invalid: %v (run: we idx build)", err), nil
-	}
-	if idx.SchemaVersion != SchemaVersion || filepath.Clean(idx.Root) != abs {
-		return false, "index schema/root mismatch (run: we idx build)", nil
-	}
-	if !idxFresh(context.Background(), abs, idx) {
-		return false, "index stale: files or git HEAD changed (run: we idx build)", nil
-	}
-	return true, fmt.Sprintf("index ok (%d files, %d decls, %d docs)", len(idx.Files), len(idx.Decls), len(idx.Docs)), nil
+	return storeCheck(root)
 }
 
-// Inspect returns the cache state without building the index.
+// Inspect returns the store state without building the index.
 func Inspect(root string) Status {
-	abs, err := canonicalRoot(root)
-	if err != nil {
-		return Status{State: "error"}
-	}
-	st := Status{Root: abs}
-	cache, err := CachePath(abs)
-	if err != nil {
-		st.State = "error"
-		return st
-	}
-	st.Cache = cache
-	if info, err := os.Stat(cache); err == nil {
-		st.CacheBytes = info.Size()
-	}
-	idx, err := loadIndex(cache)
-	if err != nil {
-		if os.IsNotExist(err) {
-			st.State = "missing"
-		} else {
-			st.State = "error"
-		}
-		return st
-	}
-	st.SchemaVersion = idx.SchemaVersion
-	st.Module = idx.Module
-	st.Commit = idx.Commit
-	st.Built = idx.Built
-	st.Files = len(idx.Files)
-	st.Decls = len(idx.Decls)
-	st.Sections = len(idx.Sections)
-	st.Docs = len(idx.Docs)
-	st.Packages = len(idx.Pkgs)
-	if idx.SchemaVersion != SchemaVersion || filepath.Clean(idx.Root) != abs || !idxFresh(context.Background(), abs, idx) {
-		st.State = "stale"
-	} else {
-		st.State = "fresh"
-	}
-	return st
+	return storeInspect(root)
 }
 
 // saveIndex writes the cache atomically with mode 0600.
@@ -592,6 +519,24 @@ func parseGoFile(rel string, data []byte) ([]Decl, string, []string, error) {
 	if err != nil || f == nil {
 		return nil, "", nil, err
 	}
+	out, pkg, imports := collectGoFile(fset, f, rel)
+	return out, pkg, imports, nil
+}
+
+// parseGoFileStore parses one Go file for the SQLite store. Incomplete input
+// yields its confirmed declarations with partial=true instead of an error.
+func parseGoFileStore(rel string, data []byte) (decls []Decl, pkg string, imports []string, partial bool) {
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, rel, data, parser.ParseComments)
+	if f == nil {
+		return nil, "", nil, true
+	}
+	decls, pkg, imports = collectGoFile(fset, f, rel)
+	return decls, pkg, imports, err != nil
+}
+
+// collectGoFile extracts declarations, package name and imports from a parsed Go file.
+func collectGoFile(fset *token.FileSet, f *ast.File, rel string) ([]Decl, string, []string) {
 	var out []Decl
 	docText := func(d *ast.CommentGroup) string {
 		if d == nil {
@@ -609,6 +554,9 @@ func parseGoFile(rel string, data []byte) ([]Decl, string, []string, error) {
 	for _, d := range f.Decls {
 		switch d := d.(type) {
 		case *ast.FuncDecl:
+			if d.Name == nil {
+				continue
+			}
 			kind := "func"
 			recv := ""
 			if d.Recv != nil && len(d.Recv.List) > 0 {
@@ -628,6 +576,9 @@ func parseGoFile(rel string, data []byte) ([]Decl, string, []string, error) {
 			for _, spec := range d.Specs {
 				switch sp := spec.(type) {
 				case *ast.TypeSpec:
+					if sp.Name == nil {
+						continue
+					}
 					line := fset.Position(sp.Pos()).Line
 					end := fset.Position(sp.End()).Line
 					if end < line {
@@ -649,6 +600,9 @@ func parseGoFile(rel string, data []byte) ([]Decl, string, []string, error) {
 						end = line
 					}
 					for _, n := range sp.Names {
+						if n == nil {
+							continue
+						}
 						out = append(out, Decl{
 							Name: n.Name, Kind: kind,
 							File: rel, Line: line, End: end,
@@ -658,6 +612,10 @@ func parseGoFile(rel string, data []byte) ([]Decl, string, []string, error) {
 				}
 			}
 		}
+	}
+	pkg := ""
+	if f.Name != nil {
+		pkg = f.Name.Name
 	}
 	imports := make([]string, 0, len(f.Imports))
 	seen := map[string]bool{}
@@ -673,7 +631,7 @@ func parseGoFile(rel string, data []byte) ([]Decl, string, []string, error) {
 		imports = append(imports, p)
 	}
 	sort.Strings(imports)
-	return out, f.Name.Name, imports, nil
+	return out, pkg, imports
 }
 
 // pickDoc returns the spec comment when present, otherwise the group comment.

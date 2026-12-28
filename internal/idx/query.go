@@ -5,7 +5,6 @@ package idx
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -59,10 +58,14 @@ func RunContext(ctx context.Context, root, action, query string, limit int) (Res
 	if act != "map" && act != "docs" && act != "stats" && strings.TrimSpace(query) == "" {
 		return Response{}, fmt.Errorf("idx %s requires a query", act)
 	}
-	idx, err := loadFresh(ctx, root)
+	snap, err := storeLoadFreshIndex(ctx, root)
 	if err != nil {
 		return Response{}, err
 	}
+	if perr := partialError(act, partialPathsForAction(act, query, snap)); perr != nil {
+		return Response{}, perr
+	}
+	idx := snap.index
 	resp := Response{Action: act, Query: strings.TrimSpace(query)}
 	switch act {
 	case "search":
@@ -90,6 +93,33 @@ func RunContext(ctx context.Context, root, action, query string, limit int) (Res
 	return resp, nil
 }
 
+// partialPathsForAction selects partial files whose incompleteness affects act.
+func partialPathsForAction(action, query string, snap *storeSnapshot) []string {
+	switch action {
+	case "refs", "stats":
+		return nil
+	case "file":
+		q := strings.ToLower(strings.TrimSpace(query))
+		var out []string
+		for _, p := range snap.partial {
+			if strings.Contains(strings.ToLower(p), q) {
+				out = append(out, p)
+			}
+		}
+		return out
+	case "docs":
+		var out []string
+		for _, p := range snap.partial {
+			if isDocFile(p) {
+				out = append(out, p)
+			}
+		}
+		return out
+	default:
+		return snap.partial
+	}
+}
+
 // statusForIndex builds status metadata for a loaded index.
 func statusForIndex(idx *Index) Status {
 	st := Status{
@@ -100,8 +130,9 @@ func statusForIndex(idx *Index) Status {
 	}
 	if cache, err := CachePath(idx.Root); err == nil {
 		st.Cache = cache
-		if info, serr := os.Stat(cache); serr == nil {
-			st.CacheBytes = info.Size()
+		st.StorageSchema = StorageSchemaVersion
+		if total, terr := storeTotalBytes(cache); terr == nil {
+			st.CacheBytes = total
 		}
 	}
 	return st
