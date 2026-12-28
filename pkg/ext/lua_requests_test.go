@@ -103,4 +103,95 @@ end`)
 	}
 }
 
+func TestLuaStreamBuffer(t *testing.T) {
+	p := taskStream{limit: 4}
+	p.append("Я")
+	p.append("ю")
+	if text, lost := p.read(); text != "Яю" || lost {
+		t.Fatalf("exact limit %q, lost=%t", text, lost)
+	}
+	p.append("abc")
+	p.append("Я")
+	p.append("x")
+	if text, lost := p.read(); text != "abc" || !lost {
+		t.Fatalf("overflow %q, lost=%t", text, lost)
+	}
+	p.append("more")
+	if text, lost := p.read(); text != "" || !lost {
+		t.Fatal("stream resumed across a gap")
+	}
+}
+
+func TestLuaStreamOverflowResult(t *testing.T) {
+	dir, m := makeLuaExt(t, `
+local id
+function invoke(name)
+ if name=="start" then id=we.model.stream({{role="user",content="hi"}},{model="mock/m"});return {started=id~=nil} end
+ local part=we.task.read(id)
+ if part.status=="running" then return {waiting=true} end
+ local result=we.task.result(id)
+ return {lost=part.truncated, final=result.value.text}
+end`)
+	m.Permissions = map[string]any{"session-tasks": true, "model": true}
+	h := timerTestHost()
+	defer h.Close()
+	h.SetScope("s", "s", dir, true)
+	rt := startTimerTest(t, h, dir, m, LuaOptions{TaskGrant: func(string) string { return "rule" }, Capabilities: LuaCapabilities{
+		ModelStream: func(ctx context.Context, messages []any, opts map[string]any, emit func(string)) (any, error) {
+			emit(strings.Repeat("x", 65537))
+			return map[string]any{"text": "final"}, nil
+		},
+	}})
+	defer rt.Close()
+	if timerInvoke(t, rt, "start", nil)["started"] != true {
+		t.Fatal("stream not started")
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		out := timerInvoke(t, rt, "next", nil)
+		if out["waiting"] == true && time.Now().Before(deadline) {
+			time.Sleep(time.Millisecond)
+			continue
+		}
+		if out["lost"] != true || out["final"] != "final" {
+			t.Fatal(out)
+		}
+		break
+	}
+}
+
+func TestLuaStreamExpiredBeforeReturn(t *testing.T) {
+	dir, m := makeLuaExt(t, `
+local id
+function invoke(name)
+ if name=="start" then id=we.model.stream({{role="user",content="hi"}},{model="mock/m",timeout_ms=100});return {started=id~=nil} end
+ return we.task.read(id)
+end`)
+	m.Permissions = map[string]any{"session-tasks": true, "model": true}
+	h := timerTestHost()
+	defer h.Close()
+	h.SetScope("s", "s", dir, true)
+	expired, release := make(chan struct{}), make(chan struct{})
+	rt := startTimerTest(t, h, dir, m, LuaOptions{TaskGrant: func(string) string { return "rule" }, Capabilities: LuaCapabilities{
+		ModelStream: func(ctx context.Context, messages []any, opts map[string]any, emit func(string)) (any, error) {
+			emit("expired")
+			<-ctx.Done()
+			close(expired)
+			<-release
+			return nil, ctx.Err()
+		},
+	}})
+	defer rt.Close()
+	defer close(release)
+	timerInvoke(t, rt, "start", nil)
+	select {
+	case <-expired:
+	case <-time.After(2 * time.Second):
+		t.Fatal("missing deadline")
+	}
+	if out := timerInvoke(t, rt, "next", nil); out["text"] != "" {
+		t.Fatal("returned expired preview")
+	}
+}
+
 // EOF: "lua_requests_test.go"

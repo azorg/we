@@ -517,6 +517,49 @@ end})
   по следующему запросу или отдельно разрешённому таймеру. В боте храните
   соответствие задачи и соединения, отменяйте задачу при отключении клиента.
 
+#### Потоковый ответ модели
+
+`we.model.stream(messages, opts)` принимает те же аргументы и права, что
+`completeAsync` (`model`, `session-tasks`, явный `opts.model`). Запустите
+`/preview-start`, затем вызывайте `/preview-read` по мере необходимости.
+Каждое чтение возвращает только новый текст до завершения, а в конце — весь
+ответ. В примере замените `local/m` на свою модель.
+
+```lua
+local streamID
+registerCommand("preview-start", {handler = function()
+  if streamID then return "Already running" end
+  local err
+  streamID, err = we.model.stream({{role="user", content="Hello"}},
+                                  {model="local/m", max_tokens=128})
+  return streamID and "Started" or err.code
+end})
+registerCommand("preview-read", {handler = function()
+  if not streamID then return "No stream" end
+  local part, err = we.task.read(streamID)
+  if not part then streamID = nil; return err.code end
+  if part.status == "running" then
+    if part.truncated then return "Waiting for full reply" end
+    return part.text ~= "" and part.text or "Waiting"
+  end
+  local result, failure = we.task.result(streamID)
+  streamID = nil
+  if not result then return failure.code end
+  if result.status ~= "completed" then return result.status end
+  return result.value.text
+end})
+```
+
+`we.task.read(id)` возвращает `{text, truncated, status}`. Только текстовые
+фрагменты, не рассуждения. Пустой `text` не означает конец. Провайдер может
+вернуть только готовый ответ. При переполнении непрочитанного буфера (64 КиБ
+или меньший лимит VM) `truncated` остаётся `true` и новые фрагменты не добавляются.
+Дождитесь итога, не соединяйте текст через пропуск. В интерфейсе заменяйте
+предпросмотр на `result.value.text`, не дописывайте итог к частям. Обычные
+задачи возвращают `nil, {code="not_stream"}`. Отмена, ошибка или выдача итога
+прекращает выдачу фрагментов. Не используйте предпросмотр для озвучивания
+или запуска действий: ответ может оборваться.
+
 #### Таймеры сессии
 
 В основной сессии CLI, TUI или RPC доступен `we.session.timer.after(ms, fn)`

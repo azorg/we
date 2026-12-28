@@ -295,6 +295,7 @@ func (h *extHost) capabilities(name string, man ext.Manifest, src extToolRuntime
 		AuthDelete: func(provider string) error {
 			return h.authDelete(provider)
 		},
+		ModelStream: h.modelRequest,
 		ModelComplete: func(ctx context.Context, messages []any, opts map[string]any) (any, error) {
 			return h.modelComplete(ctx, messages, opts)
 		},
@@ -1144,6 +1145,10 @@ func (h *extHost) netRequest(ctx context.Context, method, rawURL string, opts ma
 }
 
 func (h *extHost) modelComplete(ctx context.Context, messages []any, opts map[string]any) (any, error) {
+	return h.modelRequest(ctx, messages, opts, nil)
+}
+
+func (h *extHost) modelRequest(ctx context.Context, messages []any, opts map[string]any, emit func(string)) (any, error) {
 	if len(messages) == 0 {
 		return nil, errors.New("model.complete: messages are required")
 	}
@@ -1210,13 +1215,27 @@ func (h *extHost) modelComplete(ctx context.Context, messages []any, opts map[st
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, h.timeout)
 	defer cancel()
-	resp, err := client.Messages(reqCtx, llm.Request{
+	req := llm.Request{
 		Model:     resolved.Model,
 		MaxTokens: maxTokens,
 		System:    optString(opts, "system"),
 		Messages:  decoded,
 		Thinking:  thinking,
-	})
+	}
+	var resp *llm.Response
+	if stream, ok := client.(llm.StreamingClient); ok && emit != nil {
+		decoder := engine.StreamDecoder()
+		resp, err = stream.MessagesStream(reqCtx, req, func(delta llm.Delta) {
+			if delta.Type == "text" && reqCtx.Err() == nil {
+				emit(decoder.Write(delta.Text))
+			}
+		})
+		if err == nil && reqCtx.Err() == nil {
+			emit(decoder.Flush())
+		}
+	} else {
+		resp, err = client.Messages(reqCtx, req)
+	}
 	if err != nil {
 		msg := err.Error()
 		if engine != nil {

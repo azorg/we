@@ -499,6 +499,7 @@ var apiCurated = []struct{ sig, ru, en string }{
 	{"we.permission(name)", "проверить право из манифеста", "check a manifest permission"},
 	{"we.config.get(key) / set(key, value) / schema()", "чтение/запись настроек we по схеме", "read/write we configuration by schema"},
 	{"we.net.requestAsync({url=..., ...})", "фоновый HTTP → ID (net и session-tasks, без net-ask)", "background HTTP → ID (net and session-tasks, no net-ask)"},
+	{"we.model.stream(messages, opts) / we.task.read(id)", "потоковый предпросмотр, полный ответ через task.result", "stream preview, full reply via task.result"},
 	{"we.model.completeAsync(messages, {model=..., ...})", "запрос модели → ID (model и session-tasks)", "model request → ID (model and session-tasks)"},
 	{"we.net.request(url|opts)", "HTTP(S)-запрос (permissions.net / net-ask)", "HTTP(S) request (permissions.net / net-ask)"},
 	{"we.http.serve(opts) -> url(), port(), stop()", "HTTP(S)/WebSocket-сервер (permissions.listen)", "HTTP(S)/WebSocket server (permissions.listen)"},

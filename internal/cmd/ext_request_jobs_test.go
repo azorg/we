@@ -20,6 +20,7 @@ import (
 )
 
 func TestProductionRequestTasks(t *testing.T) {
+	resume := make(chan struct{})
 	started, stopped := make(chan struct{}), make(chan struct{})
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -38,10 +39,25 @@ func TestProductionRequestTasks(t *testing.T) {
 			_, _ = io.WriteString(w, "abcdef")
 		default:
 			var request struct {
-				Model string `json:"model"`
+				Model  string `json:"model"`
+				Stream bool   `json:"stream"`
 			}
 			if err := json.NewDecoder(req.Body).Decode(&request); err != nil || request.Model != "m" {
 				t.Errorf("unexpected model %q: %v", request.Model, err)
+			}
+			if request.Stream {
+				w.Header().Set("Content-Type", "text/event-stream")
+				_, _ = io.WriteString(w, `data: {"choices":[{"delta":{"reasoning_content":"hidden"}}]}`+"\n\n"+`data: {"choices":[{"delta":{"content":"первая"}}]}`+"\n\n")
+				w.(http.Flusher).Flush()
+				select {
+				case <-resume:
+				case <-ctx.Done():
+					return
+				case <-req.Context().Done():
+					return
+				}
+				_, _ = io.WriteString(w, `data: {"choices":[{"delta":{"content":" часть"},"finish_reason":"stop"}]}`+"\n\ndata: [DONE]\n\n")
+				return
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = io.WriteString(w, `{"choices":[{"message":{"role":"assistant","content":"готово"},"finish_reason":"stop"}]}`)
@@ -62,6 +78,13 @@ end
 registerCommand("slow", {handler=function() return save("slow",we.net.requestAsync({url="BASE/slow"})) end})
 registerCommand("short", {handler=function() return save("short",we.net.requestAsync({url="BASE/short",max_bytes=3})) end})
 registerCommand("fast", {handler=function() return save("fast",we.model.completeAsync({{role="user",content="hello"}},{model="mock/m"})) end})
+registerCommand("stream-test", {handler=function() return save("stream",we.model.stream({{role="user",content="hello"}},{model="mock/m"})) end})
+registerCommand("read-test", {handler=function()
+ local item, err = we.task.read(jobs.stream)
+ if not item then return err.code end
+ if item.truncated then return "truncated" end
+ return item.text
+end})
 registerCommand("stop", {handler=function() return tostring(we.task.cancel(jobs.slow)) end})
 registerCommand("collect", {handler=function(args)
  local result,err=we.task.result(jobs[args.args[1]])
@@ -147,6 +170,27 @@ end})`, "BASE", srv.URL))
 		t.Fatal("transport missed cancellation")
 	}
 	collect("slow", "cancelled")
+	if got := call("stream-test"); got != "started" {
+		t.Fatal(got)
+	}
+	for {
+		got := call("read-test")
+		if got == "первая" {
+			break
+		}
+		if got != "" || ctx.Err() != nil {
+			t.Fatalf("unexpected preview: %q", got)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if call("read-test") != "" || call("collect", "stream") != "pending" {
+		t.Fatal("preview duplicated or blocked until end")
+	}
+	close(resume)
+	collect("stream", "первая часть")
+	if call("read-test") != "not_found" {
+		t.Fatal("consumed stream still readable")
+	}
 }
 
 // EOF: "ext_request_jobs_test.go"

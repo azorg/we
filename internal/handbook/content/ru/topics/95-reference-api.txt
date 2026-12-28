@@ -21,6 +21,7 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.permission(name)` — проверить право из манифеста
 - `we.config.get(key) / set(key, value) / schema()` — чтение/запись настроек we по схеме
 - `we.net.requestAsync({url=..., ...})` — фоновый HTTP → ID (net и session-tasks, без net-ask)
+- `we.model.stream(messages, opts) / we.task.read(id)` — потоковый предпросмотр, полный ответ через task.result
 - `we.model.completeAsync(messages, {model=..., ...})` — запрос модели → ID (model и session-tasks)
 - `we.net.request(url|opts)` — HTTP(S)-запрос (permissions.net / net-ask)
 - `we.http.serve(opts) -> url(), port(), stop()` — HTTP(S)/WebSocket-сервер (permissions.listen)
@@ -114,6 +115,7 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.model.current` — функция/поле Lua API (подробнее — `extensions`)
 - `we.model.list` — функция/поле Lua API (подробнее — `extensions`)
 - `we.model.select` — функция/поле Lua API (подробнее — `extensions`)
+- `we.model.stream` — функция/поле Lua API (подробнее — `extensions`)
 - `we.net` — функция/поле Lua API (подробнее — `extensions`)
 - `we.net.request` — функция/поле Lua API (подробнее — `extensions`)
 - `we.net.requestAsync` — функция/поле Lua API (подробнее — `extensions`)
@@ -152,6 +154,7 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.storage.set` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task.cancel` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.read` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task.result` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task.status` — функция/поле Lua API (подробнее — `extensions`)
 - `we.time` — функция/поле Lua API (подробнее — `extensions`)

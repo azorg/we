@@ -84,6 +84,9 @@ description: 'Разработка и правка Lua-расширений we: 
   валидировать записи и обновлять виджет; ошибка записи не должна портить
   прежний список. Описание инструмента прямо говорит модели передавать
   полный список, отмечать `done = true` и очищать выполненное.
+- **Поток модели.** `we.model.stream` → `we.task.read(id)` для предварительного
+  текста. При `truncated` не склеивать через пропуск. `we.task.result(id)`
+  заменяет, а не дополняет предварительный текст. Не озвучивать дельты.
 - **Фоновые запросы.** `we.net.requestAsync({url=...})` — статический
   `net`, без `net-ask`; `we.model.completeAsync(messages, {model=...})` —
   право `model` и явная модель. Оба требуют отдельного `session-tasks`.
@@ -161,13 +164,13 @@ Lua API обновите правила выше и этот инвентарь.
 `we.fs` `we.fs.list` `we.fs.read` `we.fs.write` `we.http` `we.http.serve`
 `we.json` `we.json.decode` `we.json.encode` `we.log` `we.logger` `we.logger.debug`
 `we.logger.error` `we.logger.flood` `we.logger.info` `we.logger.trace` `we.logger.warn` `we.model`
-`we.model.complete` `we.model.completeAsync` `we.model.current` `we.model.list` `we.model.select` `we.net` `we.net.request` `we.net.requestAsync`
+`we.model.complete` `we.model.completeAsync` `we.model.current` `we.model.list` `we.model.select` `we.model.stream` `we.net` `we.net.request` `we.net.requestAsync`
 `we.oauth` `we.oauth.authorize_cancel` `we.oauth.authorize_poll` `we.oauth.authorize_start` `we.oauth.device_start` `we.oauth.token`
 `we.permission` `we.providers` `we.providers.register` `we.providers.remove` `we.secrets` `we.secrets.get`
 `we.session` `we.session.messages` `we.session.state` `we.session.state.delete` `we.session.state.get` `we.session.state.list`
 `we.session.state.set` `we.session.submitText` `we.session.timer` `we.session.timer.after` `we.session.timer.cancel` `we.settings` `we.settings.get`
 `we.settings.schema` `we.settings.set` `we.storage`
-`we.storage.delete` `we.storage.get` `we.storage.list` `we.storage.namespace` `we.storage.set` `we.task` `we.task.cancel` `we.task.result` `we.task.status` `we.time`
+`we.storage.delete` `we.storage.get` `we.storage.list` `we.storage.namespace` `we.storage.set` `we.task` `we.task.cancel` `we.task.read` `we.task.result` `we.task.status` `we.time`
 `we.time.monotonic_ms` `we.time.sleep_ms` `we.time.unix_ms` `we.ui` `we.ui.clearWidget` `we.ui.confirm`
 `we.ui.custom` `we.ui.editor` `we.ui.getEditorText` `we.ui.input` `we.ui.insertEditorText` `we.ui.notify` `we.ui.removeCustom` `we.ui.select`
 `we.ui.setEditorText` `we.ui.setFooter` `we.ui.setHeader` `we.ui.setHiddenThinkingLabel` `we.ui.setStatus` `we.ui.setWidget` `we.ui.setWorkingIndicator`

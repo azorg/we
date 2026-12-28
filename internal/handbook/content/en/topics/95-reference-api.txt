@@ -21,6 +21,7 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.permission(name)` — check a manifest permission
 - `we.config.get(key) / set(key, value) / schema()` — read/write we configuration by schema
 - `we.net.requestAsync({url=..., ...})` — background HTTP → ID (net and session-tasks, no net-ask)
+- `we.model.stream(messages, opts) / we.task.read(id)` — stream preview, full reply via task.result
 - `we.model.completeAsync(messages, {model=..., ...})` — model request → ID (model and session-tasks)
 - `we.net.request(url|opts)` — HTTP(S) request (permissions.net / net-ask)
 - `we.http.serve(opts) -> url(), port(), stop()` — HTTP(S)/WebSocket server (permissions.listen)
@@ -114,6 +115,7 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.model.current` — Lua API function/field (details in `extensions`)
 - `we.model.list` — Lua API function/field (details in `extensions`)
 - `we.model.select` — Lua API function/field (details in `extensions`)
+- `we.model.stream` — Lua API function/field (details in `extensions`)
 - `we.net` — Lua API function/field (details in `extensions`)
 - `we.net.request` — Lua API function/field (details in `extensions`)
 - `we.net.requestAsync` — Lua API function/field (details in `extensions`)
@@ -152,6 +154,7 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.storage.set` — Lua API function/field (details in `extensions`)
 - `we.task` — Lua API function/field (details in `extensions`)
 - `we.task.cancel` — Lua API function/field (details in `extensions`)
+- `we.task.read` — Lua API function/field (details in `extensions`)
 - `we.task.result` — Lua API function/field (details in `extensions`)
 - `we.task.status` — Lua API function/field (details in `extensions`)
 - `we.time` — Lua API function/field (details in `extensions`)

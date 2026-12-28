@@ -517,6 +517,49 @@ end})
   or a separately authorized timer. For a bot, map each task to its connection
   and cancel it when the client disconnects.
 
+#### Streaming model replies
+
+`we.model.stream(messages, opts)` takes the same arguments and permissions as
+`completeAsync` (`model`, `session-tasks`, explicit `opts.model`). Run
+`/preview-start`, then `/preview-read` as needed. Each invocation shows new
+text while running, and the entire reply at completion. Replace `local/m`
+with your model in this example.
+
+```lua
+local streamID
+registerCommand("preview-start", {handler = function()
+  if streamID then return "Already running" end
+  local err
+  streamID, err = we.model.stream({{role="user", content="Hello"}},
+                                  {model="local/m", max_tokens=128})
+  return streamID and "Started" or err.code
+end})
+registerCommand("preview-read", {handler = function()
+  if not streamID then return "No stream" end
+  local part, err = we.task.read(streamID)
+  if not part then streamID = nil; return err.code end
+  if part.status == "running" then
+    if part.truncated then return "Waiting for full reply" end
+    return part.text ~= "" and part.text or "Waiting"
+  end
+  local result, failure = we.task.result(streamID)
+  streamID = nil
+  if not result then return failure.code end
+  if result.status ~= "completed" then return result.status end
+  return result.value.text
+end})
+```
+
+`we.task.read(id)` returns `{text, truncated, status}`. Only text deltas are
+included, never reasoning. Empty `text` does not signal completion. Some
+providers only return the final response. Once unread text overflows the
+buffer (64 KiB or the lower VM limit), `truncated` stays `true` and no more
+deltas are added. Wait for the final result instead of joining fragments
+across a gap. Replace the preview with `result.value.text`, never append the
+final reply to the fragments. Non-streaming jobs return `nil, {code="not_stream"}`.
+Cancellation, failure or result collection stops delivery. Never speak or act
+on previews: the response may still be interrupted.
+
 #### Session timers
 
 A main session in CLI, TUI or RPC can use `we.session.timer.after(ms, fn)`

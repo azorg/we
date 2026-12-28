@@ -291,6 +291,10 @@ type LuaCapabilities struct {
 	// Task-enabled hosts must support concurrent calls and stop on cancellation.
 	ModelComplete func(ctx context.Context, messages []any, opts map[string]any) (any, error)
 
+	// ModelStream emits only display text, never reasoning, and returns the
+	// same final shape as ModelComplete. Do not call emit after returning.
+	ModelStream func(context.Context, []any, map[string]any, func(string)) (any, error)
+
 	// ModelList returns configured model metadata (non-secret fields).
 	ModelList func() (any, error)
 

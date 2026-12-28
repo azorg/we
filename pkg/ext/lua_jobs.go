@@ -10,7 +10,9 @@ import (
 	"net/url"
 	"os/exec"
 	"strings"
+	"sync"
 	"time"
+	"unicode/utf8"
 
 	lua "github.com/yuin/gopher-lua"
 )
@@ -53,10 +55,41 @@ func checkTaskGrant(parent context.Context, verify func(string) string, dir stri
 	}
 }
 
+// A slow reader loses preview data, never the final response.
+type taskStream struct {
+	mu        sync.Mutex
+	text      strings.Builder
+	limit     int
+	truncated bool
+}
+
+func (p *taskStream) append(text string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.truncated {
+		return
+	}
+	if !utf8.ValidString(text) || len(text) > p.limit-p.text.Len() {
+		p.truncated = true
+		return
+	}
+	p.text.WriteString(text)
+}
+
+func (p *taskStream) read() (string, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	text := p.text.String()
+	p.text.Reset()
+	return text, p.truncated
+}
+
 type taskRunner func(context.Context, string) (map[string]any, error)
 
 // Only the scheduler lock protects task state. Workers never enter the VM.
 type luaTask struct {
+	preview    *taskStream
+	ctx        context.Context
 	owner      luaTimerOwner
 	rt         *LuaRuntime
 	scope      *luaTimerScope
@@ -137,7 +170,7 @@ func (r *LuaRuntime) luaTaskStart(L *lua.LState) int {
 		}
 		return map[string]any{"stdout": out.text.String(), "stderr": stderr.text.String(), "exit_code": cmd.ProcessState.ExitCode(), "stdout_truncated": out.truncated, "stderr_truncated": stderr.truncated, "timed_out": false, "duration_ms": time.Since(start).Milliseconds()}, nil
 	}
-	return r.startTask(L, opts.timeout, run)
+	return r.startTask(L, opts.timeout, nil, run)
 }
 
 // Validate the shape before luaToGo expands shared subtrees. Charge every
@@ -182,11 +215,23 @@ func (r *LuaRuntime) luaHTTPTask(L *lua.LState) int {
 		L.RaiseError("net.requestAsync: invalid or unauthorized request")
 		return 0
 	}
-	return r.startRequest(L, limit, []any{method, raw, opts}, opts, func(ctx context.Context) (any, error) { return call(ctx, method, raw, opts) })
+	return r.startRequest(L, limit, []any{method, raw, opts}, opts, nil, func(ctx context.Context) (any, error) { return call(ctx, method, raw, opts) })
 }
 
-func (r *LuaRuntime) luaModelTask(L *lua.LState) int {
+func (r *LuaRuntime) luaModelTask(L *lua.LState, stream bool) int {
 	call := r.opts.Capabilities.ModelComplete
+	var preview *taskStream
+	if stream {
+		send := r.opts.Capabilities.ModelStream
+		if send == nil {
+			L.RaiseError("model.stream: unavailable")
+			return 0
+		}
+		preview = &taskStream{limit: min(r.opts.MaxResultBytes, 64<<10)}
+		call = func(ctx context.Context, messages []any, opts map[string]any) (any, error) {
+			return send(ctx, messages, opts, preview.append)
+		}
+	}
 	if !permissionGranted(r.man.Permissions, "model") || call == nil {
 		L.RaiseError("model.completeAsync: unavailable or denied")
 		return 0
@@ -204,10 +249,10 @@ func (r *LuaRuntime) luaModelTask(L *lua.LState) int {
 		L.RaiseError("model.completeAsync: messages and explicit model required")
 		return 0
 	}
-	return r.startRequest(L, limit, []any{messages, opts}, opts, func(ctx context.Context) (any, error) { return call(ctx, messages, opts) })
+	return r.startRequest(L, limit, []any{messages, opts}, opts, preview, func(ctx context.Context) (any, error) { return call(ctx, messages, opts) })
 }
 
-func (r *LuaRuntime) startRequest(L *lua.LState, limit int, input []any, opts map[string]any, call func(context.Context) (any, error)) int {
+func (r *LuaRuntime) startRequest(L *lua.LState, limit int, input []any, opts map[string]any, preview *taskStream, call func(context.Context) (any, error)) int {
 	timeout := taskLifetime
 	if ms, exists := opts["timeout_ms"]; exists {
 		n, ok := ms.(float64)
@@ -221,7 +266,7 @@ func (r *LuaRuntime) startRequest(L *lua.LState, limit int, input []any, opts ma
 		L.RaiseError("task: invalid or oversized input")
 		return 0
 	}
-	return r.startTask(L, timeout, func(ctx context.Context, _ string) (map[string]any, error) {
+	return r.startTask(L, timeout, preview, func(ctx context.Context, _ string) (map[string]any, error) {
 		raw, err := call(ctx)
 		if err != nil {
 			return nil, err
@@ -237,7 +282,7 @@ func (r *LuaRuntime) startRequest(L *lua.LState, limit int, input []any, opts ma
 	})
 }
 
-func (r *LuaRuntime) startTask(L *lua.LState, timeout time.Duration, run taskRunner) int {
+func (r *LuaRuntime) startTask(L *lua.LState, timeout time.Duration, preview *taskStream, run taskRunner) int {
 	id := rand.Text()
 	s, scope, grant, code := r.taskAccess()
 	if code != "" {
@@ -257,7 +302,7 @@ func (r *LuaRuntime) startTask(L *lua.LState, timeout time.Duration, run taskRun
 		return luaTimerResult(L, lua.LNil, "quota_exceeded")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	j := &luaTask{owner: r.timerOwner, rt: r, scope: scope, grant: grant, cancel: cancel, done: make(chan struct{}), status: "running"}
+	j := &luaTask{ctx: ctx, preview: preview, owner: r.timerOwner, rt: r, scope: scope, grant: grant, cancel: cancel, done: make(chan struct{}), status: "running"}
 	if s.tasks == nil {
 		s.tasks = make(map[string]*luaTask)
 	}
@@ -305,6 +350,9 @@ func (s *luaTimerScheduler) runTask(ctx context.Context, id string, j *luaTask, 
 			status = "failed"
 		default:
 			status = "completed"
+		}
+		if status != "completed" && j.preview != nil {
+			j.preview.read()
 		}
 		s.mu.Unlock()
 	}()
@@ -360,11 +408,22 @@ func (r *LuaRuntime) luaTaskOp(L *lua.LState, op string) int {
 	}
 	status := j.status
 	switch op {
+	case "read":
+		if j.preview == nil {
+			s.mu.Unlock()
+			return luaTimerResult(L, lua.LNil, "not_stream")
+		}
+		text, truncated := j.preview.read()
+		if status != "completed" && (status != "running" || j.cancelling || j.ctx.Err() != nil) {
+			text = ""
+		}
+		s.mu.Unlock()
+		return luaTimerResult(L, goToLua(L, map[string]any{"text": text, "truncated": truncated, "status": status}, 0), "")
 	case "status":
 		s.mu.Unlock()
 		return luaTimerResult(L, lua.LString(status), "")
 	case "cancel":
-		requested := status == "running" && !j.cancelling && !j.finished
+		requested := status == "running" && !j.cancelling && !j.finished && j.ctx.Err() == nil
 		if requested {
 			j.cancel()
 			j.cancelling = true

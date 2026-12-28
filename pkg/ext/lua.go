@@ -91,6 +91,10 @@ type LuaCapabilities struct {
 	// Task-enabled hosts must support concurrent calls and stop on cancellation.
 	ModelComplete func(ctx context.Context, messages []any, opts map[string]any) (any, error)
 
+	// ModelStream emits only display text, never reasoning, and returns the
+	// same final shape as ModelComplete. Do not call emit after returning.
+	ModelStream func(context.Context, []any, map[string]any, func(string)) (any, error)
+
 	// ModelList returns configured model metadata (non-secret fields).
 	ModelList func() (any, error)
 
@@ -841,7 +845,8 @@ func (r *LuaRuntime) installAPI() {
 
 	// Model capability API: requires the model permission.
 	setLuaFields(modelTable, map[string]lua.LValue{
-		"completeAsync": L.NewFunction(r.luaModelTask),
+		"completeAsync": L.NewFunction(func(L *lua.LState) int { return r.luaModelTask(L, false) }),
+		"stream":        L.NewFunction(func(L *lua.LState) int { return r.luaModelTask(L, true) }),
 		"list": L.NewFunction(func(L *lua.LState) int {
 			if !permissionGranted(r.man.Permissions, "model") {
 				L.RaiseError("permission denied: model.list")
