@@ -447,6 +447,76 @@ end})
   перезагрузка, смена сессии/ветви/каталога и выход аннулируют старые задачи.
   ID не сохраняйте между сессиями. CLI не превращается в фоновую службу.
 
+#### Двусторонние каналы процесса (Linux)
+
+`we.exec.start(command, argv, {interactive=true})` создаёт обычные каналы,
+не терминал. Используйте короткие команды и ответы, например JSON Lines.
+Дочерняя программа должна сама сбрасывать буферы. Нужны `exec` и явное
+разрешение `session-tasks`; для периодического опроса таймером — отдельно
+`session-timers`. На других ОС пока возвращается `nil, {code="unavailable"}`.
+Опция несовместима со `stdin` и `we.task.deliver`. Не выдавайте разрешение
+на универсальную оболочку ради запуска одной программы.
+
+Пример для пользовательской установки `echojob`: в доверенном проекте
+выполните `/echo-start`, затем `/echo-read` до результата.
+
+```yaml
+permissions:
+  session-tasks: true
+  exec: [cat]
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/echojob"
+```
+
+```lua
+local id
+registerCommand("echo-start", {handler=function()
+  if id then return "Collect the previous job first" end
+  local err
+  id, err = we.exec.start("cat", {}, {interactive=true, timeout_ms=30000})
+  if not id then return err.code end
+  local ok, failure = we.task.write(id, "hello\n")
+  if not ok then we.task.cancel(id); return failure.code end
+  we.task.closeInput(id)
+  return "Started"
+end})
+registerCommand("echo-read", {handler=function()
+  if not id then return "No job" end
+  local part, err = we.task.read(id)
+  if not part then id = nil; return err.code end
+  if part.truncated then we.task.cancel(id) end
+  if part.status == "running" then return "Waiting: " .. part.data end
+  local result, failure = we.task.result(id)
+  id = nil
+  if not result then return failure.code end
+  if not result.value then return result.status end
+  return "Final: " .. result.value.stdout
+end})
+```
+
+- `we.task.write(id, data)` принимает целиком непустую строку до 16 КиБ
+  (или меньший лимит VM). `true` означает постановку, а не подтверждение
+  от программы. В очереди четыре порции плюс одна в записи. При `would_block`
+  ничего не принято: повторите позже, без активного ожидания. Для подтверждения
+  обработки используйте ответ дочерней программы.
+- `we.task.closeInput(id)` прекращает приём, выдаёт EOF после очереди и
+  возвращает `true` при первом закрытии, затем `false`. После закрытия запись
+  возвращает `nil, {code="input_closed"}`. EOF не заменяет принудительную отмену.
+- `we.task.read(id)` и `we.task.readError(id)` забирают соответственно stdout и
+  stderr в виде `{data, eof, truncated, status}`. `data` — байты, не сообщения:
+  строка UTF-8 может быть разделена между чтениями. Накапливайте до LF с
+  ограничением длины, затем декодируйте. Опрашивайте оба канала. Пустой `data`
+  не означает EOF; `eof=true` возможен с последними байтами и до выхода процесса.
+- Непрочитанный буфер каждого канала — 64 КиБ или меньший лимит VM. При
+  переполнении `truncated=true` остаётся до конца, дальнейшие байты канала
+  отбрасываются. Не разбирайте неполный протокол, отмените задачу. `result`
+  забирает ID и остатки; копия итогового вывода ограничена отдельно, как у
+  `capture`. Не дописывайте её к уже прочитанному. Для модели `read` сохраняет
+  поле `text`, а не `data`. Для неинтерактивных задач `write`, `closeInput` и
+  `readError` возвращают `nil, {code="not_interactive"}`.
+
 #### Фоновые запросы HTTP и LLM
 
 `we.net.requestAsync(opts)` и `we.model.completeAsync(messages, opts)` используют

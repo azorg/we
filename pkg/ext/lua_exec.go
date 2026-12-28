@@ -70,11 +70,14 @@ func (r *LuaRuntime) installExecTime(we *lua.LTable) {
 	taskTable := L.NewTable()
 	we.RawSetString("task", taskTable)
 	setLuaFields(taskTable, map[string]lua.LValue{
-		"deliver": L.NewFunction(r.luaTaskDeliver),
-		"read":    L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "read") }),
-		"status":  L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "status") }),
-		"cancel":  L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "cancel") }),
-		"result":  L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "result") }),
+		"deliver":    L.NewFunction(r.luaTaskDeliver),
+		"write":      L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "write") }),
+		"readError":  L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "readError") }),
+		"closeInput": L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "closeInput") }),
+		"read":       L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "read") }),
+		"status":     L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "status") }),
+		"cancel":     L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "cancel") }),
+		"result":     L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "result") }),
 	})
 	setLuaFields(we.RawGetString("exec").(*lua.LTable), map[string]lua.LValue{
 		"run":     L.NewFunction(func(L *lua.LState) int { return r.luaExec(L, false) }),
@@ -109,12 +112,13 @@ func captureArgs(L *lua.LState, limit int) []string {
 }
 
 type captureOptions struct {
+	pipes   *processPipes
 	stdin   string
 	env     []string
 	timeout time.Duration
 }
 
-func parseCaptureOptions(L *lua.LState, limit int, timeout time.Duration) captureOptions {
+func parseCaptureOptions(L *lua.LState, limit int, timeout time.Duration, async bool) captureOptions {
 	opts := captureOptions{timeout: timeout}
 	if L.GetTop() > 3 {
 		L.RaiseError("capture: too many arguments")
@@ -122,8 +126,18 @@ func parseCaptureOptions(L *lua.LState, limit int, timeout time.Duration) captur
 	if L.Get(3) == lua.LNil {
 		return opts
 	}
-	L.CheckTable(3).ForEach(func(k, v lua.LValue) {
+	table := L.CheckTable(3)
+	table.ForEach(func(k, v lua.LValue) {
 		switch k {
+		case lua.LString("interactive"):
+			b, ok := v.(lua.LBool)
+			if !async || !ok || (bool(b) && table.RawGetString("stdin") != lua.LNil) {
+				L.RaiseError("exec.start: invalid interactive option")
+				return
+			}
+			if b {
+				opts.pipes = newProcessPipes(limit)
+			}
 		case lua.LString("stdin"):
 			s, ok := v.(lua.LString)
 			if !ok || len(s) > limit {
@@ -173,7 +187,7 @@ func (r *LuaRuntime) luaExec(L *lua.LState, capture bool) int {
 	var args []string
 	if capture {
 		args = captureArgs(L, r.opts.MaxResultBytes)
-		opts = parseCaptureOptions(L, r.opts.MaxResultBytes, r.opts.Timeout)
+		opts = parseCaptureOptions(L, r.opts.MaxResultBytes, r.opts.Timeout, false)
 	} else if items, ok := luaToGo(L.Get(2), 0).([]any); ok {
 		for _, item := range items {
 			args = append(args, fmt.Sprint(item))
@@ -235,9 +249,13 @@ func executeLuaCommand(ctx context.Context, dir, name string, args []string, opt
 		cmd.Stderr = stderr
 	}
 	start := time.Now()
-	err := cmd.Run()
+	var err error
+	if opts.pipes != nil {
+		err = opts.pipes.run(ctx, cmd, stdout, stderr)
+	} else {
+		err = cmd.Run()
+	}
 	return cmd, stdout, stderr, start, err
-
 }
 
 // EOF: "lua_exec.go"

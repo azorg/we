@@ -1598,7 +1598,7 @@ func LoadSkills(roots ...string) []Skill
 ```
 
 <a name="TaskDelivery"></a>
-## type [TaskDelivery](<lua_jobs.go#L463-L468>)
+## type [TaskDelivery](<lua_jobs.go#L481-L486>)
 
 TaskDelivery binds one process result to one invocation. Only the input
 owner may consume it. It holds no Lua values or editor mutation callbacks.

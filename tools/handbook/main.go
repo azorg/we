@@ -515,6 +515,8 @@ var apiCurated = []struct{ sig, ru, en string }{
 	{"we.storage.get|set|delete|list|namespace", "хранилище расширения ~/.we/ext-state/<name>.json (0600)", "extension storage ~/.we/ext-state/<name>.json (0600)"},
 	{"we.settings.get(key)", "значение параметра расширения из манифеста config", "extension setting value from manifest config"},
 	{"we.fs.read(path) / write(path, content) / list(path)", "файловые операции в workspace (permissions.fs)", "file operations in workspace (permissions.fs)"},
+	{"we.task.write(id, data) / we.task.closeInput(id)", "очередь stdin и EOF (interactive, Linux)", "queue stdin and signal EOF (interactive, Linux)"},
+	{"we.task.read(id) / we.task.readError(id)", "байты stdout и stderr (interactive, Linux)", "stdout and stderr bytes (interactive, Linux)"},
 	{"we.exec.start(command, argv, opts?)", "фоновый процесс → ID (exec и явное session-tasks)", "background process → ID (exec and explicit session-tasks)"},
 	{"we.task.deliver(id, mode)", "резервирование stdout в текущем сочетании (insert или submit)", "reserve stdout in the current shortcut (insert or submit)"},
 	{"we.task.status(id) / we.task.cancel(id) / we.task.result(id)", "состояние, запрос отмены и однократное получение результата", "status, cancellation request and single-use result"},

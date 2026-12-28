@@ -9,6 +9,7 @@ import (
 	"errors"
 	"net/url"
 	"os/exec"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -88,6 +89,7 @@ type taskRunner func(context.Context, string) (map[string]any, error)
 
 // Only the scheduler lock protects task state. Workers never enter the VM.
 type luaTask struct {
+	pipes      *processPipes
 	reserved   bool
 	preview    *taskStream
 	ctx        context.Context
@@ -152,7 +154,10 @@ func (r *LuaRuntime) luaTaskStart(L *lua.LState) int {
 	}
 	limit := min(r.opts.MaxResultBytes, 1<<20)
 	args := captureArgs(L, limit)
-	opts := parseCaptureOptions(L, limit, taskLifetime)
+	opts := parseCaptureOptions(L, limit, taskLifetime, true)
+	if opts.pipes != nil && runtime.GOOS != "linux" {
+		return luaTimerResult(L, lua.LNil, "unavailable")
+	}
 	if opts.timeout <= 0 {
 		L.RaiseError("exec.start: expected positive timeout")
 		return 0
@@ -171,8 +176,8 @@ func (r *LuaRuntime) luaTaskStart(L *lua.LState) int {
 		}
 		return map[string]any{"stdout": out.text.String(), "stderr": stderr.text.String(), "exit_code": cmd.ProcessState.ExitCode(), "stdout_truncated": out.truncated, "stderr_truncated": stderr.truncated, "timed_out": false, "duration_ms": time.Since(start).Milliseconds()}, nil
 	}
-	n := r.startTask(L, opts.timeout, nil, run)
-	if call := r.editorCall; call != nil && n == 1 {
+	n := r.startTask(L, opts.timeout, nil, opts.pipes, run)
+	if call := r.editorCall; call != nil && n == 1 && opts.pipes == nil {
 		if call.processes == nil {
 			call.processes = map[string]bool{}
 		}
@@ -274,7 +279,7 @@ func (r *LuaRuntime) startRequest(L *lua.LState, limit int, input []any, opts ma
 		L.RaiseError("task: invalid or oversized input")
 		return 0
 	}
-	return r.startTask(L, timeout, preview, func(ctx context.Context, _ string) (map[string]any, error) {
+	return r.startTask(L, timeout, preview, nil, func(ctx context.Context, _ string) (map[string]any, error) {
 		raw, err := call(ctx)
 		if err != nil {
 			return nil, err
@@ -290,7 +295,7 @@ func (r *LuaRuntime) startRequest(L *lua.LState, limit int, input []any, opts ma
 	})
 }
 
-func (r *LuaRuntime) startTask(L *lua.LState, timeout time.Duration, preview *taskStream, run taskRunner) int {
+func (r *LuaRuntime) startTask(L *lua.LState, timeout time.Duration, preview *taskStream, pipes *processPipes, run taskRunner) int {
 	id := rand.Text()
 	s, scope, grant, code := r.taskAccess()
 	if code != "" {
@@ -310,7 +315,7 @@ func (r *LuaRuntime) startTask(L *lua.LState, timeout time.Duration, preview *ta
 		return luaTimerResult(L, lua.LNil, "quota_exceeded")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	j := &luaTask{ctx: ctx, preview: preview, owner: r.timerOwner, rt: r, scope: scope, grant: grant, cancel: cancel, done: make(chan struct{}), status: "running"}
+	j := &luaTask{ctx: ctx, pipes: pipes, preview: preview, owner: r.timerOwner, rt: r, scope: scope, grant: grant, cancel: cancel, done: make(chan struct{}), status: "running"}
 	if s.tasks == nil {
 		s.tasks = make(map[string]*luaTask)
 	}
@@ -401,7 +406,15 @@ func (s *luaTimerScheduler) runTask(ctx context.Context, id string, j *luaTask, 
 
 func (r *LuaRuntime) luaTaskOp(L *lua.LState, op string) int {
 	raw, ok := L.Get(1).(lua.LString)
-	if !ok || L.GetTop() != 1 || len(raw) == 0 || len(raw) > 64 {
+	arity := 1
+	if op == "write" {
+		arity = 2
+		data, valid := L.Get(2).(lua.LString)
+		if !valid || len(data) == 0 || len(data) > min(pipeWriteLimit, r.opts.MaxResultBytes) {
+			return luaTimerResult(L, lua.LNil, "invalid_argument")
+		}
+	}
+	if !ok || L.GetTop() != arity || len(raw) == 0 || len(raw) > 64 {
 		return luaTimerResult(L, lua.LNil, "invalid_argument")
 	}
 	id := string(raw)
@@ -413,6 +426,11 @@ func (r *LuaRuntime) luaTaskOp(L *lua.LState, op string) int {
 	if j == nil || j.rt != r || j.scope != scope || j.discarded {
 		s.mu.Unlock()
 		return luaTimerResult(L, lua.LNil, "not_found")
+	}
+	if op == "write" || op == "closeInput" || op == "readError" || (op == "read" && j.pipes != nil) {
+		value, reason := pipeOperation(j, op, L.Get(2).String())
+		s.mu.Unlock()
+		return luaTimerResult(L, goToLua(L, value, 0), reason)
 	}
 	status := j.status
 	switch op {

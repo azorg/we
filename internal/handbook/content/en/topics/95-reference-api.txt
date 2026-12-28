@@ -37,6 +37,8 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.storage.get|set|delete|list|namespace` — extension storage ~/.we/ext-state/<name>.json (0600)
 - `we.settings.get(key)` — extension setting value from manifest config
 - `we.fs.read(path) / write(path, content) / list(path)` — file operations in workspace (permissions.fs)
+- `we.task.write(id, data) / we.task.closeInput(id)` — queue stdin and signal EOF (interactive, Linux)
+- `we.task.read(id) / we.task.readError(id)` — stdout and stderr bytes (interactive, Linux)
 - `we.exec.start(command, argv, opts?)` — background process → ID (exec and explicit session-tasks)
 - `we.task.deliver(id, mode)` — reserve stdout in the current shortcut (insert or submit)
 - `we.task.status(id) / we.task.cancel(id) / we.task.result(id)` — status, cancellation request and single-use result
@@ -155,10 +157,13 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.storage.set` — Lua API function/field (details in `extensions`)
 - `we.task` — Lua API function/field (details in `extensions`)
 - `we.task.cancel` — Lua API function/field (details in `extensions`)
+- `we.task.closeInput` — Lua API function/field (details in `extensions`)
 - `we.task.deliver` — Lua API function/field (details in `extensions`)
 - `we.task.read` — Lua API function/field (details in `extensions`)
+- `we.task.readError` — Lua API function/field (details in `extensions`)
 - `we.task.result` — Lua API function/field (details in `extensions`)
 - `we.task.status` — Lua API function/field (details in `extensions`)
+- `we.task.write` — Lua API function/field (details in `extensions`)
 - `we.time` — Lua API function/field (details in `extensions`)
 - `we.time.monotonic_ms` — Lua API function/field (details in `extensions`)
 - `we.time.sleep_ms` — Lua API function/field (details in `extensions`)

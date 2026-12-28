@@ -446,6 +446,74 @@ end})
   changes and shutdown invalidate prior jobs. Do not persist IDs across
   sessions. The CLI does not become a background service.
 
+#### Bidirectional process pipes (Linux)
+
+`we.exec.start(command, argv, {interactive=true})` creates ordinary pipes,
+not a terminal. Use short commands and replies such as JSON Lines. The child
+must flush its own output. Grant `exec` and explicit `session-tasks`; timer
+polling separately requires `session-timers`. Other platforms currently return
+`nil, {code="unavailable"}`. Do not combine this mode with `stdin` or
+`we.task.deliver`. Do not authorize a general shell to run a single program.
+
+For this user-installed `echojob` example, run `/echo-start` in a trusted
+workspace and then `/echo-read` until you receive the result.
+
+```yaml
+permissions:
+  session-tasks: true
+  exec: [cat]
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/echojob"
+```
+
+```lua
+local id
+registerCommand("echo-start", {handler=function()
+  if id then return "Collect the previous job first" end
+  local err
+  id, err = we.exec.start("cat", {}, {interactive=true, timeout_ms=30000})
+  if not id then return err.code end
+  local ok, failure = we.task.write(id, "hello\n")
+  if not ok then we.task.cancel(id); return failure.code end
+  we.task.closeInput(id)
+  return "Started"
+end})
+registerCommand("echo-read", {handler=function()
+  if not id then return "No job" end
+  local part, err = we.task.read(id)
+  if not part then id = nil; return err.code end
+  if part.truncated then we.task.cancel(id) end
+  if part.status == "running" then return "Waiting: " .. part.data end
+  local result, failure = we.task.result(id)
+  id = nil
+  if not result then return failure.code end
+  if not result.value then return result.status end
+  return "Final: " .. result.value.stdout
+end})
+```
+
+- `we.task.write(id, data)` accepts a nonempty string up to 16 KiB (or the
+  lower VM limit) in full. `true` confirms enqueueing, not processing. Four
+  chunks can wait behind one active write. `would_block` accepts nothing:
+  try again later, without busy waiting. Use the child's reply as an acknowledgement.
+- `we.task.closeInput(id)` seals input, sends EOF after queued writes and returns
+  `true` on the first close, then `false`. Subsequent writes return
+  `nil, {code="input_closed"}`. EOF does not force cancellation.
+- `we.task.read(id)` and `we.task.readError(id)` drain stdout and stderr
+  respectively as `{data, eof, truncated, status}`. `data` contains bytes, not
+  records: UTF-8 may span reads. Accumulate up to LF with a length limit before
+  decoding. Poll both channels. Empty `data` does not imply EOF; `eof=true`
+  may accompany the last bytes and can precede process exit.
+- Each unread buffer holds 64 KiB or the lower VM limit. Overflow sets
+  `truncated=true` permanently and drops subsequent bytes on that channel.
+  Stop parsing and cancel the task if the protocol is incomplete. `result`
+  consumes the ID and remaining buffers. Final output is retained separately
+  with the `capture` limits. Do not append it to previously read bytes.
+  For model streams `read` still uses `text`, not `data`. For noninteractive
+  jobs `write`, `closeInput` and `readError` return `nil, {code="not_interactive"}`.
+
 #### Background HTTP and model requests
 
 `we.net.requestAsync(opts)` and `we.model.completeAsync(messages, opts)` use the

@@ -37,6 +37,8 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.storage.get|set|delete|list|namespace` — хранилище расширения ~/.we/ext-state/<name>.json (0600)
 - `we.settings.get(key)` — значение параметра расширения из манифеста config
 - `we.fs.read(path) / write(path, content) / list(path)` — файловые операции в workspace (permissions.fs)
+- `we.task.write(id, data) / we.task.closeInput(id)` — очередь stdin и EOF (interactive, Linux)
+- `we.task.read(id) / we.task.readError(id)` — байты stdout и stderr (interactive, Linux)
 - `we.exec.start(command, argv, opts?)` — фоновый процесс → ID (exec и явное session-tasks)
 - `we.task.deliver(id, mode)` — резервирование stdout в текущем сочетании (insert или submit)
 - `we.task.status(id) / we.task.cancel(id) / we.task.result(id)` — состояние, запрос отмены и однократное получение результата
@@ -155,10 +157,13 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.storage.set` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task.cancel` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.closeInput` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task.deliver` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task.read` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.readError` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task.result` — функция/поле Lua API (подробнее — `extensions`)
 - `we.task.status` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.write` — функция/поле Lua API (подробнее — `extensions`)
 - `we.time` — функция/поле Lua API (подробнее — `extensions`)
 - `we.time.monotonic_ms` — функция/поле Lua API (подробнее — `extensions`)
 - `we.time.sleep_ms` — функция/поле Lua API (подробнее — `extensions`)

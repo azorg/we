@@ -102,6 +102,12 @@ description: 'Разработка и правка Lua-расширений we: 
   право `model` и явная модель. Оба требуют отдельного `session-tasks`.
   Получать `we.task.result(id)` позже; для HTTP проверять `value.status`
   и `value.truncated`. Не путать итоговый ответ со стримом.
+- **Интерактивный процесс (Linux).** `we.exec.start` с `interactive=true`
+  без `stdin`. `we.task.write(id, bytes)` ставит целую порцию; при
+  `would_block` вернуться и повторить позже. `we.task.closeInput(id)` —
+  штатный EOF. `read` и `readError` отдают `data` как байты: собрать строку
+  до LF перед JSON-декодированием, на `truncated` остановить разбор.
+  Не ждать данных в цикле Lua и не отправлять протокол через `deliver`.
 - **Фоновые процессы.** `we.exec.start` требует `exec` и отдельное
   `session-tasks: true` с точным разрешением. Сохранять ID в памяти VM,
   опрашивать `we.task.result(id)` из следующего вызова, не ждать в цикле.
@@ -180,7 +186,7 @@ Lua API обновите правила выше и этот инвентарь.
 `we.session` `we.session.messages` `we.session.state` `we.session.state.delete` `we.session.state.get` `we.session.state.list`
 `we.session.state.set` `we.session.submitText` `we.session.timer` `we.session.timer.after` `we.session.timer.cancel` `we.settings` `we.settings.get`
 `we.settings.schema` `we.settings.set` `we.storage`
-`we.storage.delete` `we.storage.get` `we.storage.list` `we.storage.namespace` `we.storage.set` `we.task` `we.task.cancel` `we.task.deliver` `we.task.read` `we.task.result` `we.task.status` `we.time`
+`we.storage.delete` `we.storage.get` `we.storage.list` `we.storage.namespace` `we.storage.set` `we.task` `we.task.cancel` `we.task.closeInput` `we.task.deliver` `we.task.read` `we.task.readError` `we.task.write` `we.task.result` `we.task.status` `we.time`
 `we.time.monotonic_ms` `we.time.sleep_ms` `we.time.unix_ms` `we.ui` `we.ui.clearWidget` `we.ui.confirm`
 `we.ui.custom` `we.ui.editor` `we.ui.getEditorText` `we.ui.input` `we.ui.insertEditorText` `we.ui.notify` `we.ui.removeCustom` `we.ui.select`
 `we.ui.setEditorText` `we.ui.setFooter` `we.ui.setHeader` `we.ui.setHiddenThinkingLabel` `we.ui.setStatus` `we.ui.setWidget` `we.ui.setWorkingIndicator`
