@@ -382,6 +382,297 @@ local elapsed = we.time.monotonic_ms() - start
 VM. `we.time.sleep_ms(n)` занимает VM на время паузы и прерывается при отмене.
 Длительности — целые неотрицательные миллисекунды в пределах срока хоста.
 
+#### Фоновые процессы и задачи сессии
+
+В отличие от `capture`, `we.exec.start(command, argv, opts?)` не ждёт завершения
+процесса. Пример для Linux: установите Lua-расширение `jobdemo` в пользовательский
+каталог, в доверенном проекте разрешите задачи для точного пути установки,
+перезапустите TUI, выполните `/job-start` и затем `/job-read`. Нужны оба права:
+`exec` разрешает конкретную команду, `session-tasks` — работу после возврата из
+обработчика. Разрешение на таймеры не заменяет их и не требуется.
+
+```yaml
+permissions:
+  session-tasks: true
+  exec: [pwd]
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/jobdemo"
+```
+
+```lua
+local job
+registerCommand("job-start", {handler = function()
+  if job then return "Collect the previous job first" end
+  local err
+  job, err = we.exec.start("pwd", {}, {timeout_ms = 2000})
+  return job and "Started" or err.code
+end})
+registerCommand("job-read", {handler = function()
+  if not job then return "No job" end
+  local result, err = we.task.result(job)
+  if not result and err.code == "pending" then return "Still running" end
+  job = nil
+  if not result then return err.code end
+  if result.status ~= "completed" then return result.status end
+  return "Exit code: " .. result.value.exit_code
+end})
+```
+
+- `start` возвращает непрозрачную строку ID. `stdin`, `env` и проверка списка
+  аргументов как у `capture`. `timeout_ms` — положительное целое, максимум
+  и значение по умолчанию 300000. Оба выходных потока вместе ограничены
+  меньшим из лимита результата VM и 1 МиБ. Отсечение отражено в полях
+  `stdout_truncated` и `stderr_truncated`. Не используйте stdout для передачи
+  длинной аудиозаписи. Ошибки аргументов и отказ `exec` — исключения Lua.
+- `we.task.status(id)` не забирает результат: `running`, `completed`, `failed`,
+  `timed_out`, `cancelled`. `we.task.cancel(id)` запрашивает остановку: `true`
+  при первом запросе для работающей задачи, иначе `false`. Это не подтверждение
+  выхода. На Linux отмена направлена группе процессов, на Windows — прямому
+  потомку. Выполненные внешние изменения не откатываются.
+- `we.task.result(id)` возвращает `{status=..., value=...}` один раз. Только
+  при `completed` доступно `value` с полями `capture`; проверяйте `exit_code`,
+  ненулевой код тоже означает завершившийся процесс. Ошибка запуска — `failed`.
+  Не опрашивайте в цикле Lua: верните управление и проверьте из следующего
+  вызова или отдельно разрешённого таймера. В `request_append` и фильтре
+  задачами управлять нельзя.
+- Отказы: `nil, {code=...}`. `pending` — повторите чтение позже; `not_found` —
+  ID неизвестен, чужой, просрочен или уже прочитан; `invalid_argument` —
+  неверный ID; `permission_denied` — нет прав; `unavailable` — нет активной
+  области; `quota_exceeded` — нет свободного слота. Очереди нет: максимум 4
+  задачи владельца, 16 на хост и 32 на процесс, включая готовые результаты.
+  Невостребованный результат удаляется через 60 с. Операции проверяют право
+  заново; во время исполнения действует периодическая проверка. Отзыв,
+  перезагрузка, смена сессии/ветви/каталога и выход аннулируют старые задачи.
+  ID не сохраняйте между сессиями. CLI не превращается в фоновую службу.
+
+#### Двусторонние каналы процесса (Linux)
+
+`we.exec.start(command, argv, {interactive=true})` создаёт обычные каналы,
+не терминал. Используйте короткие команды и ответы, например JSON Lines.
+Дочерняя программа должна сама сбрасывать буферы. Нужны `exec` и явное
+разрешение `session-tasks`; для периодического опроса таймером — отдельно
+`session-timers`. На других ОС пока возвращается `nil, {code="unavailable"}`.
+Опция несовместима со `stdin` и `we.task.deliver`. Не выдавайте разрешение
+на универсальную оболочку ради запуска одной программы.
+
+Пример для пользовательской установки `echojob`: в доверенном проекте
+выполните `/echo-start`, затем `/echo-read` до результата.
+
+```yaml
+permissions:
+  session-tasks: true
+  exec: [cat]
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/echojob"
+```
+
+```lua
+local id
+registerCommand("echo-start", {handler=function()
+  if id then return "Collect the previous job first" end
+  local err
+  id, err = we.exec.start("cat", {}, {interactive=true, timeout_ms=30000})
+  if not id then return err.code end
+  local ok, failure = we.task.write(id, "hello\n")
+  if not ok then we.task.cancel(id); return failure.code end
+  we.task.closeInput(id)
+  return "Started"
+end})
+registerCommand("echo-read", {handler=function()
+  if not id then return "No job" end
+  local part, err = we.task.read(id)
+  if not part then id = nil; return err.code end
+  if part.truncated then we.task.cancel(id) end
+  if part.status == "running" then return "Waiting: " .. part.data end
+  local result, failure = we.task.result(id)
+  id = nil
+  if not result then return failure.code end
+  if not result.value then return result.status end
+  return "Final: " .. result.value.stdout
+end})
+```
+
+- `we.task.write(id, data)` принимает целиком непустую строку до 16 КиБ
+  (или меньший лимит VM). `true` означает постановку, а не подтверждение
+  от программы. В очереди четыре порции плюс одна в записи. При `would_block`
+  ничего не принято: повторите позже, без активного ожидания. Для подтверждения
+  обработки используйте ответ дочерней программы.
+- `we.task.closeInput(id)` прекращает приём, выдаёт EOF после очереди и
+  возвращает `true` при первом закрытии, затем `false`. После закрытия запись
+  возвращает `nil, {code="input_closed"}`. EOF не заменяет принудительную отмену.
+- `we.task.read(id)` и `we.task.readError(id)` забирают соответственно stdout и
+  stderr в виде `{data, eof, truncated, status}`. `data` — байты, не сообщения:
+  строка UTF-8 может быть разделена между чтениями. Накапливайте до LF с
+  ограничением длины, затем декодируйте. Опрашивайте оба канала. Пустой `data`
+  не означает EOF; `eof=true` возможен с последними байтами и до выхода процесса.
+- Непрочитанный буфер каждого канала — 64 КиБ или меньший лимит VM. При
+  переполнении `truncated=true` остаётся до конца, дальнейшие байты канала
+  отбрасываются. Не разбирайте неполный протокол, отмените задачу. `result`
+  забирает ID и остатки; копия итогового вывода ограничена отдельно, как у
+  `capture`. Не дописывайте её к уже прочитанному. Для модели `read` сохраняет
+  поле `text`, а не `data`. Для неинтерактивных задач `write`, `closeInput` и
+  `readError` возвращают `nil, {code="not_interactive"}`.
+
+#### Фоновые запросы HTTP и LLM
+
+`we.net.requestAsync(opts)` и `we.model.completeAsync(messages, opts)` используют
+те же ID и функции `we.task`, что и `we.exec.start`. Дайте `session-tasks` для
+установленного расширения и только нужные права. Для HTTP адрес укажите в
+`opts.url`, хост заранее разрешите в `net`: фоновых диалогов `net-ask` нет.
+Для LLM нужны `model: true` и явный `opts.model` — последующая смена модели
+в TUI не меняет запрос. Аргументы копируются при постановке. В примере для
+расширения `requests` замените демонстрационные адрес, домен и `local/m`
+на свои. В TUI выполните `/request-start http`, затем `/request-read http`;
+аналогично с `model`. Не передавайте текст собеседника внешней модели без согласия.
+
+```yaml
+permissions:
+  session-tasks: true
+  net: [api.example.org]
+  model: true
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/requests"
+```
+
+```lua
+local pending = {}
+registerCommand("request-start", {handler = function(args)
+  local kind = args.args[1]
+  if kind ~= "http" and kind ~= "model" then return "Choose http or model" end
+  if pending[kind] then return "Collect the previous result first" end
+  local id, err
+  if kind == "http" then
+    id, err = we.net.requestAsync({url="https://api.example.org/health",
+                                    max_bytes=4096, timeout_ms=3000})
+  else
+    id, err = we.model.completeAsync({{role="user", content="Hello"}},
+                                       {model="local/m", max_tokens=64})
+  end
+  if not id then return err.code end
+  pending[kind] = id
+  return "Started"
+end})
+registerCommand("request-read", {handler = function(args)
+  local kind = args.args[1]
+  if not pending[kind] then return "No request" end
+  local result, err = we.task.result(pending[kind])
+  if not result and err.code == "pending" then return "Still running" end
+  pending[kind] = nil
+  if not result then return err.code end
+  if result.status ~= "completed" then return result.status end
+  local value = result.value
+  if kind == "model" then return value.text end
+  return "HTTP " .. value.status .. ", truncated=" .. tostring(value.truncated)
+end})
+```
+
+- `completed` для HTTP означает получение ответа, включая 4xx и 5xx.
+  Поля `value`: `status`, `headers`, `body`, `truncated`. Для модели доступны
+  `text`, `model`, `stop_reason`, `usage`. Это готовый ответ, не поток.
+- `timeout_ms` от 1 до 300000 (по умолчанию 300000) ограничивает задачу, но не
+  продлевает тайм-ауты хоста и транспорта. Истечение срока задачи запрашивает
+  отмену; `timed_out` доступен после остановки. Более ранняя ошибка провайдера
+  или сети даёт `failed` без текста ошибки. Отмена не отзывает переданные данные.
+- На параметры и на ответ отдельно действует лимит JSON: 1 МиБ или меньший
+  предел VM. Учитывайте заголовки, экранирование и увеличение размера base64;
+  слишком большой ответ даёт `failed`. Ошибку аргументов или отсутствие права
+  `net`/`model` перехватывайте через `pcall`. Коды отказа задачи см. выше.
+- Не ждите в обработчике WebSocket: верните управление и читайте результат
+  по следующему запросу или отдельно разрешённому таймеру. В боте храните
+  соответствие задачи и соединения, отменяйте задачу при отключении клиента.
+
+#### Потоковый ответ модели
+
+`we.model.stream(messages, opts)` принимает те же аргументы и права, что
+`completeAsync` (`model`, `session-tasks`, явный `opts.model`). Запустите
+`/preview-start`, затем вызывайте `/preview-read` по мере необходимости.
+Каждое чтение возвращает только новый текст до завершения, а в конце — весь
+ответ. В примере замените `local/m` на свою модель.
+
+```lua
+local streamID
+registerCommand("preview-start", {handler = function()
+  if streamID then return "Already running" end
+  local err
+  streamID, err = we.model.stream({{role="user", content="Hello"}},
+                                  {model="local/m", max_tokens=128})
+  return streamID and "Started" or err.code
+end})
+registerCommand("preview-read", {handler = function()
+  if not streamID then return "No stream" end
+  local part, err = we.task.read(streamID)
+  if not part then streamID = nil; return err.code end
+  if part.status == "running" then
+    if part.truncated then return "Waiting for full reply" end
+    return part.text ~= "" and part.text or "Waiting"
+  end
+  local result, failure = we.task.result(streamID)
+  streamID = nil
+  if not result then return failure.code end
+  if result.status ~= "completed" then return result.status end
+  return result.value.text
+end})
+```
+
+`we.task.read(id)` возвращает `{text, truncated, status}`. Только текстовые
+фрагменты, не рассуждения. Пустой `text` не означает конец. Провайдер может
+вернуть только готовый ответ. При переполнении непрочитанного буфера (64 КиБ
+или меньший лимит VM) `truncated` остаётся `true` и новые фрагменты не добавляются.
+Дождитесь итога, не соединяйте текст через пропуск. В интерфейсе заменяйте
+предпросмотр на `result.value.text`, не дописывайте итог к частям. Обычные
+задачи возвращают `nil, {code="not_stream"}`. Отмена, ошибка или выдача итога
+прекращает выдачу фрагментов. Не используйте предпросмотр для озвучивания
+или запуска действий: ответ может оборваться.
+
+#### Однократная доставка результата в редактор
+
+В интерактивном TUI `we.task.deliver(id, mode)` резервирует вывод процесса,
+запущенного через `we.exec.start` **в том же обработчике сочетания клавиш**.
+Редактор должен быть пуст. Режим `insert` требует `editor-write` и позволяет
+отменить вставку через Undo. `submit` требует `editor-submit`, отправляет
+текст настроенной модели без разбора команд и вложений. Не выдавайте право
+отправки, если нужен только предпросмотр. В Linux-примере для установленного
+`draftdemo` нажмите Ctrl+Q в пустом редакторе и дождитесь вставки.
+
+```yaml
+permissions:
+  exec: [cat]
+  session-tasks: true
+  editor-write: true
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/draftdemo"
+we permissions allow editor-write --scope project --resource "$HOME/.we/ext/draftdemo"
+```
+
+```lua
+registerShortcut("ctrl+q", {description="Prepare a draft", handler=function()
+  local id, err = we.exec.start("cat", {}, {stdin="Draft from a process"})
+  if not id then error(err.code) end
+  if not pcall(we.task.deliver, id, "insert") then
+    we.task.cancel(id)
+    error("Delivery unavailable")
+  end
+end})
+```
+
+`true` означает резервирование, а не подтверждение отправки. Ошибочный вызов
+вызывает исключение. Для занятого ID `we.task.result` возвращает `nil` и
+`{code="reserved"}`. Не забирайте результат вручную. Следующий ввод (включая
+Esc) отменяет доставку и запрашивает остановку процесса, сохраняя штатное
+назначение клавиши. Смена сессии, потеря разрешения, ошибка обработчика или
+занятый редактор исключают доставку. Принимается только непустой stdout в UTF-8
+до 64 КиБ при нулевом коде выхода, без усечения stdout и stderr. Действуют
+ограничения текста редактора. HTTP, LLM, таймеры и ранее запущенные задачи
+не могут использовать этот путь.
+
 #### Таймеры сессии
 
 В основной сессии CLI, TUI или RPC доступен `we.session.timer.after(ms, fn)`
@@ -1144,7 +1435,7 @@ end
   `session_before_compact`, `session_compact`, `session_compact_failed`,
   `session_before_tree`, `session_tree`, `session_shutdown`.
 - Агент, сообщения и инструменты: `input`, `before_agent_start`,
-  `agent_start`, `agent_end`, `agent_settled`, `turn_start`, `turn_end`, `message_start`,
+  `agent_start`, `agent_end`, `agent_settled`, `response_presented`, `turn_start`, `turn_end`, `message_start`,
   `message_update`, `message_end`, `tool_call`, `tool_result`,
   `tool_execution_start`, `tool_execution_update`, `tool_execution_end`,
   `subagent_start`, `subagent_end`,
@@ -1240,6 +1531,47 @@ provides:
 Колбэк вызывается как `invoke("renderer:<kind>:<name>", input)`, когда слой
 рендеринга TUI запрашивает отрисовку; недопустимые виды и дубли
 пропускаются с предупреждениями.
+
+#### Представление Markdown и момент вывода ответа
+
+Если нужно преобразовать Markdown перед штатной отрисовкой, зарегистрируйте
+`assistant_markdown`. В отличие от `assistant`, который возвращает готовые
+строки и имеет приоритет, этот рендерер возвращает Markdown. Таблицы, формулы
+и Mermaid остаются в распоряжении TUI. Результат кэшируется: изменение ширины
+не вызывает скрипт повторно. При преобразовании не загружаются изображения.
+Непустая строка UTF-8 до 1 МиБ, без управляющих символов кроме LF и TAB;
+ошибка или непригодный результат оставляет исходный Markdown. Обработчик
+получает готовый блок, а не дельты. Он не меняет историю и не подтверждает
+успех хода. Не выполняйте в нём побочные действия или долгие операции.
+
+Для реакции после записи финального ответа добавьте `response_presented` в
+`provides.hooks`. Событие не заменяет `agent_settled`: первое означает, что
+фронтенд записал вывод, второе — что агент закончил работу. Поля события:
+`session_id` (может быть пустым), `turn_id` (непрозрачный ID выдачи),
+`reason` (`completed`), `frontend` (`cli`, `line`, `regular`, `fullscreen`),
+`text` (оригинал), `display_text` (представление до раскладки или результат
+`assistant`). Не записывайте содержимое в журнал: оно может быть личным.
+Не пытайтесь создать событие через `we.events.emit`. При ошибке записи,
+отмене, прокрутке, повторном открытии, JSON/RPC события нет. Запись кадра не
+гарантирует физического показа каждого символа. В текстовом CLI представление
+совпадает с оригиналом; процесс завершается без ожидания фоновых задач.
+
+```yaml
+provides:
+  hooks: [response_presented]
+```
+
+```lua
+registerMessageRenderer("assistant_markdown", {handler = function(args)
+  return "**Answer**\n\n" .. args.input.text
+end})
+
+on("response_presented", function(p)
+  if p.frontend == "fullscreen" or p.frontend == "regular" then
+    we.ui.setStatus("Answer displayed")
+  end
+end)
+```
 
 ### Prompt- и skill-рантаймы
 

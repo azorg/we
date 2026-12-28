@@ -380,6 +380,296 @@ output or raises an error.
 since VM startup. `we.time.sleep_ms(n)` occupies the VM and respects cancellation.
 Durations are nonnegative whole milliseconds bounded by the host deadline.
 
+#### Background processes and session tasks
+
+Unlike `capture`, `we.exec.start(command, argv, opts?)` returns without waiting
+for process exit. Linux example: install the `jobdemo` Lua extension in your
+user extension directory, explicitly allow the exact installation path in a
+trusted workspace, restart the TUI, then run `/job-start` and `/job-read`.
+Both permissions are necessary: `exec` allows the program, `session-tasks`
+allows work to outlive the callback. Timer permission is neither sufficient
+nor required.
+
+```yaml
+permissions:
+  session-tasks: true
+  exec: [pwd]
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/jobdemo"
+```
+
+```lua
+local job
+registerCommand("job-start", {handler = function()
+  if job then return "Collect the previous job first" end
+  local err
+  job, err = we.exec.start("pwd", {}, {timeout_ms = 2000})
+  return job and "Started" or err.code
+end})
+registerCommand("job-read", {handler = function()
+  if not job then return "No job" end
+  local result, err = we.task.result(job)
+  if not result and err.code == "pending" then return "Still running" end
+  job = nil
+  if not result then return err.code end
+  if result.status ~= "completed" then return result.status end
+  return "Exit code: " .. result.value.exit_code
+end})
+```
+
+- `start` returns an opaque string ID. `stdin`, `env` and argument validation
+  follow `capture`. `timeout_ms` is a positive integer capped at 300000, also
+  the default. Combined output is bounded by the smaller of the VM result
+  limit and 1 MiB; check `stdout_truncated` and `stderr_truncated`. Do not pass
+  long audio recordings through stdout. Bad arguments and denied `exec` raise
+  Lua errors.
+- `we.task.status(id)` observes without consuming: `running`, `completed`,
+  `failed`, `timed_out`, `cancelled`. `we.task.cancel(id)` returns `true` for
+  the first stop request on a running job, otherwise `false`. This does not
+  confirm exit. Cancellation targets the process group on Linux and the direct
+  child on Windows. It does not roll back external effects.
+- `we.task.result(id)` consumes `{status=..., value=...}` once. Only `completed`
+  carries `value` with the fields of `capture`; inspect `exit_code` because a
+  nonzero exit is also a completed process. Launch errors yield `failed`.
+  Never poll in a Lua loop: return and check from a later invocation or a
+  separately authorized timer. Tasks are unavailable in filters and
+  `request_append`.
+- Refusals return `nil, {code=...}`. `pending`: try again later; `not_found`:
+  unknown, foreign, expired or consumed ID; `invalid_argument`: invalid ID;
+  `permission_denied`: missing authority; `unavailable`: no live scope;
+  `quota_exceeded`: no free slot. There is no queue. Limits are 4 per owner,
+  16 per host and 32 per process, including uncollected results. Results
+  expire after 60 seconds. Each operation rechecks the grant; active jobs
+  also check it periodically. Revocation, reload, session/branch/workspace
+  changes and shutdown invalidate prior jobs. Do not persist IDs across
+  sessions. The CLI does not become a background service.
+
+#### Bidirectional process pipes (Linux)
+
+`we.exec.start(command, argv, {interactive=true})` creates ordinary pipes,
+not a terminal. Use short commands and replies such as JSON Lines. The child
+must flush its own output. Grant `exec` and explicit `session-tasks`; timer
+polling separately requires `session-timers`. Other platforms currently return
+`nil, {code="unavailable"}`. Do not combine this mode with `stdin` or
+`we.task.deliver`. Do not authorize a general shell to run a single program.
+
+For this user-installed `echojob` example, run `/echo-start` in a trusted
+workspace and then `/echo-read` until you receive the result.
+
+```yaml
+permissions:
+  session-tasks: true
+  exec: [cat]
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/echojob"
+```
+
+```lua
+local id
+registerCommand("echo-start", {handler=function()
+  if id then return "Collect the previous job first" end
+  local err
+  id, err = we.exec.start("cat", {}, {interactive=true, timeout_ms=30000})
+  if not id then return err.code end
+  local ok, failure = we.task.write(id, "hello\n")
+  if not ok then we.task.cancel(id); return failure.code end
+  we.task.closeInput(id)
+  return "Started"
+end})
+registerCommand("echo-read", {handler=function()
+  if not id then return "No job" end
+  local part, err = we.task.read(id)
+  if not part then id = nil; return err.code end
+  if part.truncated then we.task.cancel(id) end
+  if part.status == "running" then return "Waiting: " .. part.data end
+  local result, failure = we.task.result(id)
+  id = nil
+  if not result then return failure.code end
+  if not result.value then return result.status end
+  return "Final: " .. result.value.stdout
+end})
+```
+
+- `we.task.write(id, data)` accepts a nonempty string up to 16 KiB (or the
+  lower VM limit) in full. `true` confirms enqueueing, not processing. Four
+  chunks can wait behind one active write. `would_block` accepts nothing:
+  try again later, without busy waiting. Use the child's reply as an acknowledgement.
+- `we.task.closeInput(id)` seals input, sends EOF after queued writes and returns
+  `true` on the first close, then `false`. Subsequent writes return
+  `nil, {code="input_closed"}`. EOF does not force cancellation.
+- `we.task.read(id)` and `we.task.readError(id)` drain stdout and stderr
+  respectively as `{data, eof, truncated, status}`. `data` contains bytes, not
+  records: UTF-8 may span reads. Accumulate up to LF with a length limit before
+  decoding. Poll both channels. Empty `data` does not imply EOF; `eof=true`
+  may accompany the last bytes and can precede process exit.
+- Each unread buffer holds 64 KiB or the lower VM limit. Overflow sets
+  `truncated=true` permanently and drops subsequent bytes on that channel.
+  Stop parsing and cancel the task if the protocol is incomplete. `result`
+  consumes the ID and remaining buffers. Final output is retained separately
+  with the `capture` limits. Do not append it to previously read bytes.
+  For model streams `read` still uses `text`, not `data`. For noninteractive
+  jobs `write`, `closeInput` and `readError` return `nil, {code="not_interactive"}`.
+
+#### Background HTTP and model requests
+
+`we.net.requestAsync(opts)` and `we.model.completeAsync(messages, opts)` use the
+same IDs and `we.task` functions as `we.exec.start`. Grant `session-tasks` for the
+installed extension and only the capabilities you need. Set `opts.url` and
+allow the HTTP host in `net` beforehand: no background `net-ask` prompts.
+Model requests require `model: true` and explicit `opts.model`; changing the
+TUI selection later does not redirect the request. Arguments are copied on
+submission. For this `requests` example replace the example URL, domain and
+`local/m` with your own. Run `/request-start http`, then `/request-read http`
+in the TUI. Repeat with `model`. Get consent before forwarding another person's
+text to an external provider.
+
+```yaml
+permissions:
+  session-tasks: true
+  net: [api.example.org]
+  model: true
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/requests"
+```
+
+```lua
+local pending = {}
+registerCommand("request-start", {handler = function(args)
+  local kind = args.args[1]
+  if kind ~= "http" and kind ~= "model" then return "Choose http or model" end
+  if pending[kind] then return "Collect the previous result first" end
+  local id, err
+  if kind == "http" then
+    id, err = we.net.requestAsync({url="https://api.example.org/health",
+                                    max_bytes=4096, timeout_ms=3000})
+  else
+    id, err = we.model.completeAsync({{role="user", content="Hello"}},
+                                       {model="local/m", max_tokens=64})
+  end
+  if not id then return err.code end
+  pending[kind] = id
+  return "Started"
+end})
+registerCommand("request-read", {handler = function(args)
+  local kind = args.args[1]
+  if not pending[kind] then return "No request" end
+  local result, err = we.task.result(pending[kind])
+  if not result and err.code == "pending" then return "Still running" end
+  pending[kind] = nil
+  if not result then return err.code end
+  if result.status ~= "completed" then return result.status end
+  local value = result.value
+  if kind == "model" then return value.text end
+  return "HTTP " .. value.status .. ", truncated=" .. tostring(value.truncated)
+end})
+```
+
+- HTTP `completed` means a response was received, including 4xx and 5xx.
+  `value` contains `status`, `headers`, `body`, `truncated`. Model results
+  contain `text`, `model`, `stop_reason`, `usage`. These are not streams.
+- `timeout_ms` (1–300000, default 300000) bounds the task without extending
+  host or transport deadlines. Expiry requests cancellation; `timed_out` is
+  available after the worker exits. Earlier provider or network errors give
+  `failed` without raw error text. Cancellation cannot recall transmitted data.
+- JSON parameters and response are each limited to 1 MiB or the lower VM
+  limit. Allow room for headers, escaping and base64 growth. Oversized responses
+  yield `failed`. Use `pcall` for invalid arguments or missing `net`/`model`
+  permissions. See the task refusal codes above.
+- Never wait inside a WebSocket handler. Return and collect from another call
+  or a separately authorized timer. For a bot, map each task to its connection
+  and cancel it when the client disconnects.
+
+#### Streaming model replies
+
+`we.model.stream(messages, opts)` takes the same arguments and permissions as
+`completeAsync` (`model`, `session-tasks`, explicit `opts.model`). Run
+`/preview-start`, then `/preview-read` as needed. Each invocation shows new
+text while running, and the entire reply at completion. Replace `local/m`
+with your model in this example.
+
+```lua
+local streamID
+registerCommand("preview-start", {handler = function()
+  if streamID then return "Already running" end
+  local err
+  streamID, err = we.model.stream({{role="user", content="Hello"}},
+                                  {model="local/m", max_tokens=128})
+  return streamID and "Started" or err.code
+end})
+registerCommand("preview-read", {handler = function()
+  if not streamID then return "No stream" end
+  local part, err = we.task.read(streamID)
+  if not part then streamID = nil; return err.code end
+  if part.status == "running" then
+    if part.truncated then return "Waiting for full reply" end
+    return part.text ~= "" and part.text or "Waiting"
+  end
+  local result, failure = we.task.result(streamID)
+  streamID = nil
+  if not result then return failure.code end
+  if result.status ~= "completed" then return result.status end
+  return result.value.text
+end})
+```
+
+`we.task.read(id)` returns `{text, truncated, status}`. Only text deltas are
+included, never reasoning. Empty `text` does not signal completion. Some
+providers only return the final response. Once unread text overflows the
+buffer (64 KiB or the lower VM limit), `truncated` stays `true` and no more
+deltas are added. Wait for the final result instead of joining fragments
+across a gap. Replace the preview with `result.value.text`, never append the
+final reply to the fragments. Non-streaming jobs return `nil, {code="not_stream"}`.
+Cancellation, failure or result collection stops delivery. Never speak or act
+on previews: the response may still be interrupted.
+
+#### One-shot delivery to the editor
+
+In the interactive TUI, `we.task.deliver(id, mode)` reserves output from a
+process started via `we.exec.start` **in the same shortcut invocation**. The
+editor must be empty. Mode `insert` requires `editor-write` and supports undo.
+Mode `submit` requires `editor-submit` and sends literal text to the configured
+model without interpreting commands or attachments. Do not grant submission
+for a preview. In this Linux example for the installed `draftdemo` extension,
+press Ctrl+Q in the empty editor and wait for the draft.
+
+```yaml
+permissions:
+  exec: [cat]
+  session-tasks: true
+  editor-write: true
+```
+
+```sh
+we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/draftdemo"
+we permissions allow editor-write --scope project --resource "$HOME/.we/ext/draftdemo"
+```
+
+```lua
+registerShortcut("ctrl+q", {description="Prepare a draft", handler=function()
+  local id, err = we.exec.start("cat", {}, {stdin="Draft from a process"})
+  if not id then error(err.code) end
+  if not pcall(we.task.deliver, id, "insert") then
+    we.task.cancel(id)
+    error("Delivery unavailable")
+  end
+end})
+```
+
+`true` means reserved, not sent. Invalid calls raise a Lua error. For a
+reserved ID `we.task.result` returns `nil, {code="reserved"}`. Do not collect
+the result manually. The next input (including Esc) cancels delivery and requests
+process termination without overriding the key's normal action. Session changes,
+permission loss, handler errors and a busy editor prevent delivery. Only nonblank
+UTF-8 stdout up to 64 KiB is accepted, with exit code zero and neither output
+stream truncated. Editor text restrictions apply. HTTP, LLM, timers and jobs
+from earlier calls cannot use this path.
+
 #### Session timers
 
 A main session in CLI, TUI or RPC can use `we.session.timer.after(ms, fn)`
@@ -1120,7 +1410,7 @@ manifest `provides.hooks`). Supported events are:
   `session_before_compact`, `session_compact`, `session_compact_failed`,
   `session_before_tree`, `session_tree`, `session_shutdown`.
 - Agent, messages and tools: `input`, `before_agent_start`, `agent_start`,
-  `agent_end`, `agent_settled`, `turn_start`, `turn_end`, `message_start`,
+  `agent_end`, `agent_settled`, `response_presented`, `turn_start`, `turn_end`, `message_start`,
   `message_update`, `message_end`, `tool_call`, `tool_result`,
   `tool_execution_start`, `tool_execution_update`, `tool_execution_end`,
   `subagent_start`, `subagent_end`, `user_bash`, `context`,
@@ -1212,6 +1502,46 @@ with a name and callback (`registerMessageRenderer`,
 Callbacks are invoked as `invoke("renderer:<kind>:<name>", input)` when the
 TUI renderer layer requests one; invalid kinds and duplicates are skipped with
 warnings.
+
+#### Markdown presentation and final output timing
+
+Register `assistant_markdown` to transform Markdown before native layout.
+Unlike `assistant`, which supplies finished rows and takes precedence, this
+renderer returns Markdown. Tables, math and Mermaid still use native rendering.
+The result is cached across resizes. Transformed Markdown does not load images.
+Return a nonblank UTF-8 string up to 1 MiB, with no controls except LF and TAB.
+Errors and invalid output fall back to the original. The callback receives a
+complete block, not deltas. It does not change history or certify a successful
+turn. Avoid side effects or slow operations in the renderer.
+
+For a reaction after the final write, subscribe to `response_presented` in
+`provides.hooks`. This does not replace `agent_settled`: the former reports
+frontend output, the latter reports agent completion. Fields: `session_id`
+(possibly empty), `turn_id` (opaque presentation ID), `reason` (`completed`),
+`frontend` (`cli`, `line`, `regular`, `fullscreen`), `text` (original),
+`display_text` (pre-layout representation or the output of `assistant`).
+Do not log response contents: they may be private. The hook cannot be emitted
+through `we.events.emit`. No notification on failed writes, cancellation,
+scrolling, history reload or JSON/RPC output. A frame write does not guarantee
+physical visibility of every character. Plain CLI output uses the original
+text and the process exits without waiting for background tasks.
+
+```yaml
+provides:
+  hooks: [response_presented]
+```
+
+```lua
+registerMessageRenderer("assistant_markdown", {handler = function(args)
+  return "**Answer**\n\n" .. args.input.text
+end})
+
+on("response_presented", function(p)
+  if p.frontend == "fullscreen" or p.frontend == "regular" then
+    we.ui.setStatus("Answer displayed")
+  end
+end)
+```
 
 ### Prompt and skill runtimes
 

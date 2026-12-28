@@ -25,7 +25,7 @@ var (
 	reCoreEvent = regexp.MustCompile(`Event\w+\s+EventType\s*=\s*"([a-z0-9_]+)"`)
 	reCoreEmit  = regexp.MustCompile(`emitExtension\("([a-z0-9_]+)"`)
 	reCompact   = regexp.MustCompile(`collect\([^\n]*"([a-z0-9_]+_compact)"`)
-	reFilter    = regexp.MustCompile(`(?:ToolFilterHook|LuaRecoveryHook)\s*=\s*"([a-z0-9_]+)"`)
+	reFilter    = regexp.MustCompile(`(?:ToolFilterHook|LuaRecoveryHook|ResponsePresentedHook)\s*=\s*"([a-z0-9_]+)"`)
 )
 
 // LuaSymbols returns the sorted public Lua API symbol names declared in

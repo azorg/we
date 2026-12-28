@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -178,6 +179,72 @@ func TestProductionTimersCLIRPC(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestProductionLuaTasks(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("Linux process fixture")
+	}
+	_, path, svc := timerGrantFixture(t, `
+local id
+registerCommand("job-start", {handler=function()
+ local err
+ id,err=we.exec.start("sleep",{"10"})
+ return id and "started" or err.code
+end})
+registerCommand("job-status", {handler=function()
+ local state,err=we.task.status(id)
+ return state or err.code
+end})`)
+	file := filepath.Join(path, "manifest.yaml")
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(file, bytes.Replace(data, []byte("session-timers: true"), []byte("session-tasks: true, exec: [sleep]"), 1), 0600); err != nil {
+		t.Fatal(err)
+	}
+	h := newExtHost(svc.Workspace, true, 0, nil)
+	h.enableSessionTimers()
+	defer h.stopSessionTimers()
+	res, err := registerExtensionToolsFullHost(tools.NewBuiltins(), svc.Workspace, true, nil, false, 0, h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.cleanup()
+	run := func(name, want string) {
+		t.Helper()
+		for _, c := range res.commands {
+			if c.Name == name {
+				got, err := c.Run(nil)
+				if got != want || err != nil {
+					t.Fatalf("%s: got %q, want %q: %v", name, got, want, err)
+				}
+				return
+			}
+		}
+		t.Fatal("missing job command")
+	}
+	h.setTimerSession("first")
+	grantTimer(t, svc, path)
+	run("job-start", "permission_denied")
+	rule, err := svc.Grant(perm.Project, "session-tasks", path, perm.Allow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run("job-start", "started")
+	run("job-status", "running")
+	if _, err := svc.Revoke(perm.Project, rule.ID, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	run("job-status", "permission_denied")
+	if _, err := svc.Grant(perm.Project, "session-tasks", path, perm.Allow); err != nil {
+		t.Fatal(err)
+	}
+	run("job-status", "not_found")
+	run("job-start", "started")
+	h.setTimerSession("first")
+	run("job-status", "not_found")
 }
 
 func TestProductionTimersGrantAndCutover(t *testing.T) {

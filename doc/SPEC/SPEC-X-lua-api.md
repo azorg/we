@@ -18,6 +18,8 @@
 `register`, `invoke`, `event`, `shutdown`, `tool_call_before` и `request_append` —
 обратные вызовы, определяемые расширением, а не функции, предоставляемые хостом.
 События и этапы вызова проверяются отдельно (`make lua-skill-check`).
+`response_presented` — событие фронтенда; `assistant_markdown` — имя для
+`registerMessageRenderer`, а не новая функция. Оба контракта в SPEC-D §5.
 
 ## 2. Функции хоста
 
@@ -32,13 +34,14 @@
 | Конфигурация хоста | `we.config.get` `we.config.schema` `we.config.set` |
 | SQLite | `we.db.list` `we.db.open` |
 | События | `we.events.emit` `we.events.on` |
+| Фоновые процессы и задачи | `we.exec.start` `we.task.status` `we.task.cancel` `we.task.deliver` `we.task.write` `we.task.closeInput` `we.task.readError` `we.task.read` `we.task.result` |
 | Синхронное исполнение | `we.exec.capture` `we.exec.run` |
 | Файлы рабочей области | `we.fs.list` `we.fs.read` `we.fs.write` |
 | HTTP(S) и WebSocket-сервер | `we.http.serve` |
 | JSON | `we.json.decode` `we.json.encode` |
 | Структурированные записи журнала | `we.logger.debug` `we.logger.error` `we.logger.flood` `we.logger.info` `we.logger.trace` `we.logger.warn` |
-| Модели и синхронный запрос | `we.model.complete` `we.model.current` `we.model.list` `we.model.select` |
-| HTTP(S)-клиент | `we.net.request` |
+| Модели и запросы | `we.model.complete` `we.model.completeAsync` `we.model.current` `we.model.list` `we.model.select` `we.model.stream` |
+| HTTP(S)-клиент | `we.net.request` `we.net.requestAsync` |
 | OAuth device flow и авторизация в браузере | `we.oauth.authorize_cancel` `we.oauth.authorize_poll` `we.oauth.authorize_start` `we.oauth.device_start` `we.oauth.token` |
 | Динамические провайдеры | `we.providers.register` `we.providers.remove` |
 | Разрешённые значения окружения | `we.secrets.get` |
@@ -55,7 +58,7 @@
 ## 3. Таблицы и контекст
 
 <!-- lua-tables:begin -->
-`ctx` `json` `we` `we.agent` `we.auth` `we.config` `we.db` `we.events` `we.exec` `we.fs` `we.http` `we.json` `we.logger` `we.model` `we.net` `we.oauth` `we.providers` `we.secrets` `we.session` `we.session.state` `we.session.timer` `we.settings` `we.storage` `we.time` `we.ui` `we.ws`
+`ctx` `json` `we` `we.agent` `we.auth` `we.config` `we.db` `we.events` `we.exec` `we.fs` `we.http` `we.json` `we.logger` `we.model` `we.net` `we.oauth` `we.providers` `we.secrets` `we.session` `we.session.state` `we.session.timer` `we.settings` `we.storage` `we.task` `we.time` `we.ui` `we.ws`
 <!-- lua-tables:end -->
 
 Данные вызова (не методы):

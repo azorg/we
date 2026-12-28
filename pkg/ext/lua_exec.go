@@ -67,8 +67,21 @@ func (r *LuaRuntime) installExecTime(we *lua.LTable) {
 		}),
 	})
 	we.RawSetString("time", clock)
+	taskTable := L.NewTable()
+	we.RawSetString("task", taskTable)
+	setLuaFields(taskTable, map[string]lua.LValue{
+		"deliver":    L.NewFunction(r.luaTaskDeliver),
+		"write":      L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "write") }),
+		"readError":  L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "readError") }),
+		"closeInput": L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "closeInput") }),
+		"read":       L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "read") }),
+		"status":     L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "status") }),
+		"cancel":     L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "cancel") }),
+		"result":     L.NewFunction(func(L *lua.LState) int { return r.luaTaskOp(L, "result") }),
+	})
 	setLuaFields(we.RawGetString("exec").(*lua.LTable), map[string]lua.LValue{
 		"run":     L.NewFunction(func(L *lua.LState) int { return r.luaExec(L, false) }),
+		"start":   L.NewFunction(r.luaTaskStart),
 		"capture": L.NewFunction(func(L *lua.LState) int { return r.luaExec(L, true) }),
 	})
 }
@@ -99,12 +112,13 @@ func captureArgs(L *lua.LState, limit int) []string {
 }
 
 type captureOptions struct {
+	pipes   *processPipes
 	stdin   string
 	env     []string
 	timeout time.Duration
 }
 
-func parseCaptureOptions(L *lua.LState, limit int, timeout time.Duration) captureOptions {
+func parseCaptureOptions(L *lua.LState, limit int, timeout time.Duration, async bool) captureOptions {
 	opts := captureOptions{timeout: timeout}
 	if L.GetTop() > 3 {
 		L.RaiseError("capture: too many arguments")
@@ -112,8 +126,18 @@ func parseCaptureOptions(L *lua.LState, limit int, timeout time.Duration) captur
 	if L.Get(3) == lua.LNil {
 		return opts
 	}
-	L.CheckTable(3).ForEach(func(k, v lua.LValue) {
+	table := L.CheckTable(3)
+	table.ForEach(func(k, v lua.LValue) {
 		switch k {
+		case lua.LString("interactive"):
+			b, ok := v.(lua.LBool)
+			if !async || !ok || (bool(b) && table.RawGetString("stdin") != lua.LNil) {
+				L.RaiseError("exec.start: invalid interactive option")
+				return
+			}
+			if b {
+				opts.pipes = newProcessPipes(limit)
+			}
 		case lua.LString("stdin"):
 			s, ok := v.(lua.LString)
 			if !ok || len(s) > limit {
@@ -163,7 +187,7 @@ func (r *LuaRuntime) luaExec(L *lua.LState, capture bool) int {
 	var args []string
 	if capture {
 		args = captureArgs(L, r.opts.MaxResultBytes)
-		opts = parseCaptureOptions(L, r.opts.MaxResultBytes, r.opts.Timeout)
+		opts = parseCaptureOptions(L, r.opts.MaxResultBytes, r.opts.Timeout, false)
 	} else if items, ok := luaToGo(L.Get(2), 0).([]any); ok {
 		for _, item := range items {
 			args = append(args, fmt.Sprint(item))
@@ -172,28 +196,7 @@ func (r *LuaRuntime) luaExec(L *lua.LState, capture bool) int {
 	parent := r.L.Context()
 	ctx, cancel := context.WithTimeout(parent, opts.timeout)
 	defer cancel()
-	// #nosec G204 -- Lua exec permission runs the configured command without a shell
-	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Dir = r.workDir()
-	path := os.Getenv("PATH")
-	if path == "" {
-		path = "/usr/local/bin:/usr/bin:/bin"
-	}
-	cmd.Env = append([]string{"PATH=" + path, "HOME=/tmp", "TMPDIR=/tmp", "LANG=C.UTF-8"}, opts.env...)
-	if opts.stdin != "" {
-		cmd.Stdin = strings.NewReader(opts.stdin)
-	}
-	configureLuaProcess(cmd)
-	cmd.WaitDelay = luaPipeGrace
-	budget := &captureBudget{left: r.opts.MaxResultBytes}
-	stdout, stderr := &captureStream{budget: budget}, &captureStream{budget: budget}
-	cmd.Stdout = stdout
-	cmd.Stderr = stdout
-	if capture {
-		cmd.Stderr = stderr
-	}
-	start := time.Now()
-	err := cmd.Run()
+	cmd, stdout, stderr, start, err := executeLuaCommand(ctx, r.workDir(), name, args, opts, r.opts.MaxResultBytes, capture)
 	if !capture {
 		if err != nil {
 			L.RaiseError("exec.run: %v: %s", err, strings.TrimSpace(stdout.text.String()))
@@ -222,6 +225,37 @@ func (r *LuaRuntime) luaExec(L *lua.LState, capture bool) int {
 		"timed_out": timedOut, "duration_ms": time.Since(start).Milliseconds(),
 	}, 0))
 	return 1
+}
+
+func executeLuaCommand(ctx context.Context, dir, name string, args []string, opts captureOptions, limit int, capture bool) (*exec.Cmd, *captureStream, *captureStream, time.Time, error) {
+	// #nosec G204 -- Lua exec permission runs the configured command without a shell
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.Dir = dir
+	path := os.Getenv("PATH")
+	if path == "" {
+		path = "/usr/local/bin:/usr/bin:/bin"
+	}
+	cmd.Env = append([]string{"PATH=" + path, "HOME=/tmp", "TMPDIR=/tmp", "LANG=C.UTF-8"}, opts.env...)
+	if opts.stdin != "" {
+		cmd.Stdin = strings.NewReader(opts.stdin)
+	}
+	configureLuaProcess(cmd)
+	cmd.WaitDelay = luaPipeGrace
+	budget := &captureBudget{left: limit}
+	stdout, stderr := &captureStream{budget: budget}, &captureStream{budget: budget}
+	cmd.Stdout = stdout
+	cmd.Stderr = stdout
+	if capture {
+		cmd.Stderr = stderr
+	}
+	start := time.Now()
+	var err error
+	if opts.pipes != nil {
+		err = opts.pipes.run(ctx, cmd, stdout, stderr)
+	} else {
+		err = cmd.Run()
+	}
+	return cmd, stdout, stderr, start, err
 }
 
 // EOF: "lua_exec.go"

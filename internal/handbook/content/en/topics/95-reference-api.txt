@@ -17,9 +17,12 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `registerFlag{name, description, handler}` — register a long flag
 - `registerProvider{name, ...}` — register a dynamic provider (permissions.providers)
 - `registerRenderer{kind, ...} / registerMessageRenderer / registerEntryRenderer / registerToolRenderer` — custom UI renderer
-- `on(event, handler)` — subscribe to an event/hook
+- `on(event, handler)` — subscribe to an event/hook such as response_presented
 - `we.permission(name)` — check a manifest permission
 - `we.config.get(key) / set(key, value) / schema()` — read/write we configuration by schema
+- `we.net.requestAsync({url=..., ...})` — background HTTP → ID (net and session-tasks, no net-ask)
+- `we.model.stream(messages, opts) / we.task.read(id)` — stream preview, full reply via task.result
+- `we.model.completeAsync(messages, {model=..., ...})` — model request → ID (model and session-tasks)
 - `we.net.request(url|opts)` — HTTP(S) request (permissions.net / net-ask)
 - `we.http.serve(opts) -> url(), port(), stop()` — HTTP(S)/WebSocket server (permissions.listen)
 - `we.ws.connect(url, opts) -> send, receive, close, subprotocol` — WebSocket client
@@ -34,6 +37,11 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.storage.get|set|delete|list|namespace` — extension storage ~/.we/ext-state/<name>.json (0600)
 - `we.settings.get(key)` — extension setting value from manifest config
 - `we.fs.read(path) / write(path, content) / list(path)` — file operations in workspace (permissions.fs)
+- `we.task.write(id, data) / we.task.closeInput(id)` — queue stdin and signal EOF (interactive, Linux)
+- `we.task.read(id) / we.task.readError(id)` — stdout and stderr bytes (interactive, Linux)
+- `we.exec.start(command, argv, opts?)` — background process → ID (exec and explicit session-tasks)
+- `we.task.deliver(id, mode)` — reserve stdout in the current shortcut (insert or submit)
+- `we.task.status(id) / we.task.cancel(id) / we.task.result(id)` — status, cancellation request and single-use result
 - `we.exec.capture(command, argv, opts) / we.exec.run(command, args)` — shell-free command execution (permissions.exec)
 - `we.secrets.get(name)` — environment value by allowlist (permissions.secrets)
 - `we.time.unix_ms() / monotonic_ms() / sleep_ms(n)` — time and sleep
@@ -86,6 +94,7 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.exec` — Lua API function/field (details in `extensions`)
 - `we.exec.capture` — Lua API function/field (details in `extensions`)
 - `we.exec.run` — Lua API function/field (details in `extensions`)
+- `we.exec.start` — Lua API function/field (details in `extensions`)
 - `we.fs` — Lua API function/field (details in `extensions`)
 - `we.fs.list` — Lua API function/field (details in `extensions`)
 - `we.fs.read` — Lua API function/field (details in `extensions`)
@@ -105,11 +114,14 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.logger.warn` — Lua API function/field (details in `extensions`)
 - `we.model` — Lua API function/field (details in `extensions`)
 - `we.model.complete` — Lua API function/field (details in `extensions`)
+- `we.model.completeAsync` — Lua API function/field (details in `extensions`)
 - `we.model.current` — Lua API function/field (details in `extensions`)
 - `we.model.list` — Lua API function/field (details in `extensions`)
 - `we.model.select` — Lua API function/field (details in `extensions`)
+- `we.model.stream` — Lua API function/field (details in `extensions`)
 - `we.net` — Lua API function/field (details in `extensions`)
 - `we.net.request` — Lua API function/field (details in `extensions`)
+- `we.net.requestAsync` — Lua API function/field (details in `extensions`)
 - `we.oauth` — Lua API function/field (details in `extensions`)
 - `we.oauth.authorize_cancel` — Lua API function/field (details in `extensions`)
 - `we.oauth.authorize_poll` — Lua API function/field (details in `extensions`)
@@ -143,6 +155,15 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.storage.list` — Lua API function/field (details in `extensions`)
 - `we.storage.namespace` — Lua API function/field (details in `extensions`)
 - `we.storage.set` — Lua API function/field (details in `extensions`)
+- `we.task` — Lua API function/field (details in `extensions`)
+- `we.task.cancel` — Lua API function/field (details in `extensions`)
+- `we.task.closeInput` — Lua API function/field (details in `extensions`)
+- `we.task.deliver` — Lua API function/field (details in `extensions`)
+- `we.task.read` — Lua API function/field (details in `extensions`)
+- `we.task.readError` — Lua API function/field (details in `extensions`)
+- `we.task.result` — Lua API function/field (details in `extensions`)
+- `we.task.status` — Lua API function/field (details in `extensions`)
+- `we.task.write` — Lua API function/field (details in `extensions`)
 - `we.time` — Lua API function/field (details in `extensions`)
 - `we.time.monotonic_ms` — Lua API function/field (details in `extensions`)
 - `we.time.sleep_ms` — Lua API function/field (details in `extensions`)

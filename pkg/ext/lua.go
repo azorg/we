@@ -45,8 +45,12 @@ type LuaOptions struct {
 	UI UI
 
 	// TimerHost is the explicit authority for deferred session callbacks.
-	// Nil disables timers even when the manifest opts in.
+	// Nil disables timers and session tasks even when the manifest opts in.
 	TimerHost *LuaTimerHost
+
+	// TaskGrant checks the explicit session-tasks rule independently of timers.
+	// It must tolerate concurrent calls and must not access the Lua VM.
+	TaskGrant func(workspace string) string
 
 	// TimerGrant returns the current explicit grant identity for the captured
 	// workspace, or empty on denial. It must be safe for concurrent calls.
@@ -76,6 +80,7 @@ type LuaCapabilities struct {
 	ConfigSchema func() (any, error)
 
 	// NetRequest performs one HTTP request to a domain allowed by permissions.net.
+	// Task-enabled hosts must support concurrent calls and stop on cancellation.
 	NetRequest func(ctx context.Context, method, url string, opts map[string]any) (any, error)
 
 	// NetRequestUnlisted asks the host to confirm a host not listed in
@@ -83,7 +88,12 @@ type LuaCapabilities struct {
 	NetRequestUnlisted func(ctx context.Context, method, url string, opts map[string]any) (any, error)
 
 	// ModelComplete runs one LLM completion when permissions.model is granted.
+	// Task-enabled hosts must support concurrent calls and stop on cancellation.
 	ModelComplete func(ctx context.Context, messages []any, opts map[string]any) (any, error)
+
+	// ModelStream emits only display text, never reasoning, and returns the
+	// same final shape as ModelComplete. Do not call emit after returning.
+	ModelStream func(context.Context, []any, map[string]any, func(string)) (any, error)
 
 	// ModelList returns configured model metadata (non-secret fields).
 	ModelList func() (any, error)
@@ -440,7 +450,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 		wsClients:   map[*luaWSSession]struct{}{},
 	}
 	r.timerDeclared, _ = m.Permissions[luaTimerPermission].(bool)
-	if opts.TimerHost != nil && r.timerDeclared {
+	if opts.TimerHost != nil && (r.timerDeclared || opts.TaskGrant != nil) {
 		r.timerOwner = luaTimerOwner{opts.TimerHost, m.Name}
 		r.mu.timers = opts.TimerHost.timers()
 	}
@@ -660,6 +670,7 @@ func (r *LuaRuntime) installAPI() {
 
 	// Net capability API: domains must be explicitly allowed by permissions.net.
 	setLuaFields(netTable, map[string]lua.LValue{
+		"requestAsync": L.NewFunction(r.luaHTTPTask),
 		"request": L.NewFunction(func(L *lua.LState) int {
 			method, rawURL, opts, err := luaNetRequest(L)
 			if err != nil {
@@ -834,6 +845,8 @@ func (r *LuaRuntime) installAPI() {
 
 	// Model capability API: requires the model permission.
 	setLuaFields(modelTable, map[string]lua.LValue{
+		"completeAsync": L.NewFunction(func(L *lua.LState) int { return r.luaModelTask(L, false) }),
+		"stream":        L.NewFunction(func(L *lua.LState) int { return r.luaModelTask(L, true) }),
 		"list": L.NewFunction(func(L *lua.LState) int {
 			if !permissionGranted(r.man.Permissions, "model") {
 				L.RaiseError("permission denied: model.list")
@@ -2330,12 +2343,17 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error) {
 // ShortcutEditor grants access only for the duration of one interactive call.
 // Prepare validates the operation and returns a synchronous commit function.
 type ShortcutEditor struct {
-	Grant   func(permission string) string
-	Read    func() string
-	Prepare func(method, text string) func()
+	Reserve  func() bool
+	Schedule func(TaskDelivery)
+	Recheck  func(context.Context, string) string
+	Grant    func(permission string) string
+	Read     func() string
+	Prepare  func(method, text string) func()
 }
 
 type editorCall struct {
+	processes map[string]bool
+	rollback  func()
 	ShortcutEditor
 	permission, grant string
 	commit            func()
@@ -2420,13 +2438,19 @@ func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string)
 			editor, _ := ctx.Value(shortcutEditorKey{}).(ShortcutEditor)
 			call := &editorCall{ShortcutEditor: editor}
 			r.editorCall = call
-			defer func() { r.editorCall = nil }()
+			defer func() {
+				r.editorCall = nil
+				if call.rollback != nil {
+					call.rollback()
+				}
+			}()
 			_, err := r.callFunction(ctx, fn, []lua.LValue{arg}, 0)
 			if err == nil && call.commit != nil {
 				if call.Grant(call.permission) != call.grant || ctx.Err() != nil {
 					return errors.New("lua: editor permission expired")
 				}
 				call.commit()
+				call.rollback = nil
 			}
 			return err
 		}

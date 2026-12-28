@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/llm"
@@ -74,6 +76,9 @@ type transcriptElement struct {
 	// Markdown stores the rich message source so transcript rows can be
 	// re-rendered with the current width (math layout width fallback, D-148).
 	Markdown string
+
+	// DisplayMarkdown is the cached pre-render transform, never model history.
+	DisplayMarkdown string
 
 	// Roles optionally holds one style role per Line.
 	Roles []string
@@ -488,24 +493,48 @@ func (s *session) sayMarkdown(text string) {
 	if group != "assistant" && group != "intermediate" {
 		group = "assistant"
 	}
-	if s.ui != nil && group == "assistant" {
+	if group == "assistant" {
+		s.presentedSource = text
+		s.frameFailed = false
 		if r, ok := s.ui.LookupRenderer("message", "assistant"); ok && r.Render != nil {
 			ctx, cancel := contextWithTimeout2s()
 			out, err := r.Render(ctx, map[string]any{"role": "assistant", "text": text})
 			cancel()
 			if err == nil && strings.TrimSpace(out) != "" {
 				lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+				s.lastDisplay = out
 				s.appendElement(transcriptElement{Kind: entryAssistant, Group: group, Lines: lines})
 				return
 			}
 		}
 	}
-	lines := s.renderMarkdownLines(text, group)
-	el := transcriptElement{Kind: entryAssistant, Group: group, Lines: lines, Markdown: text}
+	el := transcriptElement{Kind: entryAssistant, Group: group, Markdown: text}
+	if group == "assistant" {
+		s.lastDisplay = text
+		if r, ok := s.ui.LookupRenderer("message", "assistant_markdown"); ok && r.Render != nil {
+			ctx, cancel := contextWithTimeout2s()
+			out, err := r.Render(ctx, map[string]any{"role": "assistant", "text": text})
+			if err == nil && ctx.Err() == nil && out != text && validDisplayMarkdown(out) {
+				el.DisplayMarkdown = out
+				s.lastDisplay = out
+			}
+			cancel()
+		}
+	}
+	if el.DisplayMarkdown != "" {
+		s.separateWelcome()
+		el.Lines = s.renderMarkdownLinesWidth(el.DisplayMarkdown, group, s.markdownWidth())
+	} else {
+		el.Lines = s.renderMarkdownLines(text, group)
+	}
 	if group == "intermediate" {
 		el.Intermediate = true
 	}
 	s.appendElement(el)
+}
+
+func validDisplayMarkdown(text string) bool {
+	return len(text) <= 1<<20 && strings.TrimSpace(text) != "" && utf8.ValidString(text) && strings.IndexFunc(text, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\t' }) < 0
 }
 
 func (s *session) renderMarkdownLines(text, group string) []string {
@@ -861,7 +890,12 @@ func (s *session) elementViewRowsAt(el transcriptElement, regular bool, width in
 	if el.Kind == entryAssistant && strings.TrimSpace(el.Markdown) != "" && width > 0 {
 		style := s.markdownImageStyle(el.Group, width)
 		style.LinkMetadata = s.rawMode && !regular
-		lines := markdown.Render(el.Markdown, style)
+		source := el.Markdown
+		if el.DisplayMarkdown != "" {
+			source = el.DisplayMarkdown
+			style.Image = nil
+		}
+		lines := markdown.Render(source, style)
 		return s.markdownImageRows(lines, viewRow{group: el.Group, role: rolePlain, kind: el.Kind, intermediate: el.Intermediate})
 	}
 	return s.elementViewRows(el, regular)

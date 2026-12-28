@@ -76,6 +76,10 @@ const ManifestDBMaxMBDefault = 32
 const ManifestDBMaxMBMax = 256
     ManifestDBMaxMBMax is the maximum allowed per-extension SQLite quota.
 
+const ResponsePresentedHook = "response_presented"
+    ResponsePresentedHook is emitted by the frontend after writing a final
+    reply.
+
 const ToolFilterHook = "tool_call_before"
     ToolFilterHook is reserved for synchronous authorization, not event
     delivery.
@@ -280,6 +284,7 @@ type LuaCapabilities struct {
 	ConfigSchema func() (any, error)
 
 	// NetRequest performs one HTTP request to a domain allowed by permissions.net.
+	// Task-enabled hosts must support concurrent calls and stop on cancellation.
 	NetRequest func(ctx context.Context, method, url string, opts map[string]any) (any, error)
 
 	// NetRequestUnlisted asks the host to confirm a host not listed in
@@ -287,7 +292,12 @@ type LuaCapabilities struct {
 	NetRequestUnlisted func(ctx context.Context, method, url string, opts map[string]any) (any, error)
 
 	// ModelComplete runs one LLM completion when permissions.model is granted.
+	// Task-enabled hosts must support concurrent calls and stop on cancellation.
 	ModelComplete func(ctx context.Context, messages []any, opts map[string]any) (any, error)
+
+	// ModelStream emits only display text, never reasoning, and returns the
+	// same final shape as ModelComplete. Do not call emit after returning.
+	ModelStream func(context.Context, []any, map[string]any, func(string)) (any, error)
 
 	// ModelList returns configured model metadata (non-secret fields).
 	ModelList func() (any, error)
@@ -383,8 +393,12 @@ type LuaOptions struct {
 	UI UI
 
 	// TimerHost is the explicit authority for deferred session callbacks.
-	// Nil disables timers even when the manifest opts in.
+	// Nil disables timers and session tasks even when the manifest opts in.
 	TimerHost *LuaTimerHost
+
+	// TaskGrant checks the explicit session-tasks rule independently of timers.
+	// It must tolerate concurrent calls and must not access the Lua VM.
+	TaskGrant func(workspace string) string
 
 	// TimerGrant returns the current explicit grant identity for the captured
 	// workspace, or empty on denial. It must be safe for concurrent calls.
@@ -710,9 +724,12 @@ func (s *Settings) Set(key string, value any) error
     Set validates the value before writing. A nil value resets the override.
 
 type ShortcutEditor struct {
-	Grant   func(permission string) string
-	Read    func() string
-	Prepare func(method, text string) func()
+	Reserve  func() bool
+	Schedule func(TaskDelivery)
+	Recheck  func(context.Context, string) string
+	Grant    func(permission string) string
+	Read     func() string
+	Prepare  func(method, text string) func()
 }
     ShortcutEditor grants access only for the duration of one interactive call.
     Prepare validates the operation and returns a synchronous commit function.
@@ -736,6 +753,15 @@ func LoadSkillPaths(paths ...string) []Skill
 func LoadSkills(roots ...string) []Skill
     LoadSkills discovers SKILL.md files under roots/<name>/SKILL.md and
     root/<name>.md? (skills are directories with SKILL.md). Sorted by name.
+
+type TaskDelivery struct {
+	Done   <-chan struct{}
+	Method string
+	Cancel func()
+	Take   func(context.Context) (string, bool)
+}
+    TaskDelivery binds one process result to one invocation. Only the input
+    owner may consume it. It holds no Lua values or editor mutation callbacks.
 
 type UI interface {
 	Notify(text string)

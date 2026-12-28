@@ -17,9 +17,12 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `registerFlag{name, description, handler}` — зарегистрировать длинную опцию
 - `registerProvider{name, ...}` — зарегистрировать провайдера (permissions.providers)
 - `registerRenderer{kind, ...} / registerMessageRenderer / registerEntryRenderer / registerToolRenderer` — пользовательский рендерер UI
-- `on(event, handler)` — подписаться на событие/хук (message_end, turn_end, tool_call, tool_call_before, agent_settled, subagent_start, subagent_end, session_before_compact, ...)
+- `on(event, handler)` — подписаться на событие/хук (message_end, turn_end, tool_call, tool_call_before, agent_settled, response_presented, subagent_start, subagent_end, session_before_compact, ...)
 - `we.permission(name)` — проверить право из манифеста
 - `we.config.get(key) / set(key, value) / schema()` — чтение/запись настроек we по схеме
+- `we.net.requestAsync({url=..., ...})` — фоновый HTTP → ID (net и session-tasks, без net-ask)
+- `we.model.stream(messages, opts) / we.task.read(id)` — потоковый предпросмотр, полный ответ через task.result
+- `we.model.completeAsync(messages, {model=..., ...})` — запрос модели → ID (model и session-tasks)
 - `we.net.request(url|opts)` — HTTP(S)-запрос (permissions.net / net-ask)
 - `we.http.serve(opts) -> url(), port(), stop()` — HTTP(S)/WebSocket-сервер (permissions.listen)
 - `we.ws.connect(url, opts) -> send, receive, close, subprotocol` — WebSocket-клиент
@@ -34,6 +37,11 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.storage.get|set|delete|list|namespace` — хранилище расширения ~/.we/ext-state/<name>.json (0600)
 - `we.settings.get(key)` — значение параметра расширения из манифеста config
 - `we.fs.read(path) / write(path, content) / list(path)` — файловые операции в workspace (permissions.fs)
+- `we.task.write(id, data) / we.task.closeInput(id)` — очередь stdin и EOF (interactive, Linux)
+- `we.task.read(id) / we.task.readError(id)` — байты stdout и stderr (interactive, Linux)
+- `we.exec.start(command, argv, opts?)` — фоновый процесс → ID (exec и явное session-tasks)
+- `we.task.deliver(id, mode)` — резервирование stdout в текущем сочетании (insert или submit)
+- `we.task.status(id) / we.task.cancel(id) / we.task.result(id)` — состояние, запрос отмены и однократное получение результата
 - `we.exec.capture(command, argv, opts) / we.exec.run(command, args)` — запуск команды без оболочки (permissions.exec)
 - `we.secrets.get(name)` — значение окружения по allowlist (permissions.secrets)
 - `we.time.unix_ms() / monotonic_ms() / sleep_ms(n)` — время и пауза
@@ -86,6 +94,7 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.exec` — функция/поле Lua API (подробнее — `extensions`)
 - `we.exec.capture` — функция/поле Lua API (подробнее — `extensions`)
 - `we.exec.run` — функция/поле Lua API (подробнее — `extensions`)
+- `we.exec.start` — функция/поле Lua API (подробнее — `extensions`)
 - `we.fs` — функция/поле Lua API (подробнее — `extensions`)
 - `we.fs.list` — функция/поле Lua API (подробнее — `extensions`)
 - `we.fs.read` — функция/поле Lua API (подробнее — `extensions`)
@@ -105,11 +114,14 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.logger.warn` — функция/поле Lua API (подробнее — `extensions`)
 - `we.model` — функция/поле Lua API (подробнее — `extensions`)
 - `we.model.complete` — функция/поле Lua API (подробнее — `extensions`)
+- `we.model.completeAsync` — функция/поле Lua API (подробнее — `extensions`)
 - `we.model.current` — функция/поле Lua API (подробнее — `extensions`)
 - `we.model.list` — функция/поле Lua API (подробнее — `extensions`)
 - `we.model.select` — функция/поле Lua API (подробнее — `extensions`)
+- `we.model.stream` — функция/поле Lua API (подробнее — `extensions`)
 - `we.net` — функция/поле Lua API (подробнее — `extensions`)
 - `we.net.request` — функция/поле Lua API (подробнее — `extensions`)
+- `we.net.requestAsync` — функция/поле Lua API (подробнее — `extensions`)
 - `we.oauth` — функция/поле Lua API (подробнее — `extensions`)
 - `we.oauth.authorize_cancel` — функция/поле Lua API (подробнее — `extensions`)
 - `we.oauth.authorize_poll` — функция/поле Lua API (подробнее — `extensions`)
@@ -143,6 +155,15 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.storage.list` — функция/поле Lua API (подробнее — `extensions`)
 - `we.storage.namespace` — функция/поле Lua API (подробнее — `extensions`)
 - `we.storage.set` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.cancel` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.closeInput` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.deliver` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.read` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.readError` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.result` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.status` — функция/поле Lua API (подробнее — `extensions`)
+- `we.task.write` — функция/поле Lua API (подробнее — `extensions`)
 - `we.time` — функция/поле Lua API (подробнее — `extensions`)
 - `we.time.monotonic_ms` — функция/поле Lua API (подробнее — `extensions`)
 - `we.time.sleep_ms` — функция/поле Lua API (подробнее — `extensions`)

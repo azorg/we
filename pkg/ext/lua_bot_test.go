@@ -92,4 +92,116 @@ end`)
 	}
 }
 
+// TestLuaBotAsyncClients holds one model call until its socket disconnects.
+func TestLuaBotAsyncClients(t *testing.T) {
+	dir, m := makeLuaExt(t, `
+local pending={}
+function invoke()
+ return we.http.serve({token="fixture", ws={
+  ["/chat"]=function(event,conn,payload)
+   if event=="close" then
+    if pending[conn] then we.task.cancel(pending[conn]);pending[conn]=nil end
+   elseif event=="message" then
+    if payload.data=="poll" then
+     if not pending[conn] then conn:send("empty");return end
+     local out,err=we.task.result(pending[conn])
+     if not out then conn:send(err.code);return end
+     pending[conn]=nil
+     conn:send(out.value.text)
+    else
+     pending[conn]=assert(we.model.completeAsync({{role="user",content=payload.data}},{model="mock/m"}))
+     conn:send("accepted")
+    end
+   end
+  end,
+ }}):url()
+end`)
+	m.Permissions = map[string]any{"model": true, "listen": true, "session-tasks": true}
+	h := timerTestHost()
+	defer h.Close()
+	h.SetScope("chat", "chat", dir, true)
+	started, cancelled := make(chan struct{}), make(chan struct{})
+	rt := startTimerTest(t, h, dir, m, LuaOptions{TaskGrant: func(string) string { return "rule" }, Capabilities: LuaCapabilities{
+		ModelComplete: func(ctx context.Context, messages []any, _ map[string]any) (any, error) {
+			text := messages[0].(map[string]any)["content"].(string)
+			if text == "slow" {
+				close(started)
+				<-ctx.Done()
+				close(cancelled)
+				return nil, ctx.Err()
+			}
+			return map[string]any{"text": "reply:" + text}, nil
+		},
+	}})
+	defer rt.Close()
+	raw, err := rt.Invoke(t.Context(), "start", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var addr string
+	if err = json.Unmarshal(raw, &addr); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	dial := func() *websocket.Conn {
+		t.Helper()
+		conn, _, err := websocket.Dial(ctx, strings.Replace(addr, "http://", "ws://", 1)+"/chat", &websocket.DialOptions{HTTPHeader: http.Header{"Authorization": {"Bearer fixture"}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return conn
+	}
+	ask := func(conn *websocket.Conn, text string) string {
+		t.Helper()
+		if err := conn.Write(ctx, websocket.MessageText, []byte(text)); err != nil {
+			t.Fatal(err)
+		}
+		_, data, err := conn.Read(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	slow := dial()
+	defer func() { _ = slow.CloseNow() }()
+	if ask(slow, "slow") != "accepted" {
+		t.Fatal("slow request was not admitted")
+	}
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("slow model did not start")
+	}
+	fast := dial()
+	defer func() { _ = fast.CloseNow() }()
+	if ask(fast, "poll") != "empty" || ask(fast, "fast") != "accepted" {
+		t.Fatal("incorrect client binding")
+	}
+	for {
+		reply := ask(fast, "poll")
+		if reply == "reply:fast" {
+			break
+		}
+		if reply != "pending" {
+			t.Fatal(reply)
+		}
+		time.Sleep(time.Millisecond)
+	}
+	if ask(slow, "poll") != "pending" {
+		t.Fatal("slow client received another response")
+	}
+	if err := slow.Close(websocket.StatusNormalClosure, "done"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-cancelled:
+	case <-ctx.Done():
+		t.Fatal("disconnect did not cancel job")
+	}
+	if ask(fast, "poll") != "empty" {
+		t.Fatal("stale client response")
+	}
+}
+
 // EOF: "lua_bot_test.go"

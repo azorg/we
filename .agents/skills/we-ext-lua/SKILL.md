@@ -32,6 +32,11 @@ description: 'Разработка и правка Lua-расширений we: 
   `"command:<name>"`; команда возвращает **строку**, не таблицу;
   инструмент — строку/таблицу по контракту. Неизвестное имя —
   `error(...)`. Хук вызывается, только если он объявлен в `hooks`.
+- **Вывод ответа.** Для действия после записи финального ответа подписаться
+  на `response_presented` в `provides.hooks`. `text` — оригинал,
+  `display_text` — версия для отображения. `message:assistant_markdown`
+  принимает `args.input.text`, возвращает Markdown, не ANSI. Для обычного
+  уведомления об окончании работы остаётся `agent_settled`.
 - **События.** Завершение работы агента — `agent_settled`, а не
   `agent_end` (последний завершает лишь низкоуровневый run). Для
   субагента — `subagent_end`. Проверять смену сессии по
@@ -84,6 +89,30 @@ description: 'Разработка и правка Lua-расширений we: 
   валидировать записи и обновлять виджет; ошибка записи не должна портить
   прежний список. Описание инструмента прямо говорит модели передавать
   полный список, отмечать `done = true` и очищать выполненное.
+- **Доставка.** Только внутри текущего shortcut и при пустом редакторе:
+  `we.task.deliver(id, "insert")` для нового процесса из этого же вызова.
+  `submit` требует отдельно `editor-submit`, не заменяет `insert`. После
+  резервирования результат принадлежит TUI; следующий ввод отменяет доставку.
+  Не использовать для задач HTTP и модели.
+- **Поток модели.** `we.model.stream` → `we.task.read(id)` для предварительного
+  текста. При `truncated` не склеивать через пропуск. `we.task.result(id)`
+  заменяет, а не дополняет предварительный текст. Не озвучивать дельты.
+- **Фоновые запросы.** `we.net.requestAsync({url=...})` — статический
+  `net`, без `net-ask`; `we.model.completeAsync(messages, {model=...})` —
+  право `model` и явная модель. Оба требуют отдельного `session-tasks`.
+  Получать `we.task.result(id)` позже; для HTTP проверять `value.status`
+  и `value.truncated`. Не путать итоговый ответ со стримом.
+- **Интерактивный процесс (Linux).** `we.exec.start` с `interactive=true`
+  без `stdin`. `we.task.write(id, bytes)` ставит целую порцию; при
+  `would_block` вернуться и повторить позже. `we.task.closeInput(id)` —
+  штатный EOF. `read` и `readError` отдают `data` как байты: собрать строку
+  до LF перед JSON-декодированием, на `truncated` остановить разбор.
+  Не ждать данных в цикле Lua и не отправлять протокол через `deliver`.
+- **Фоновые процессы.** `we.exec.start` требует `exec` и отдельное
+  `session-tasks: true` с точным разрешением. Сохранять ID в памяти VM,
+  опрашивать `we.task.result(id)` из следующего вызова, не ждать в цикле.
+  После `cancel` дождаться терминального статуса, результат забрать один раз.
+  `completed` не означает нулевой `exit_code`. Смена области аннулирует ID.
 - **Таймеры сессии (REQ-EXT-072).** `we.session.timer.after(ms, fn)`
   возвращает непрозрачный ID или `nil, {code=...}`; `cancel(id)` отменяет
   только ожидающий таймер. Нужны `permissions.session-timers: true`, доверие
@@ -147,17 +176,17 @@ Lua API обновите правила выше и этот инвентарь.
 `registerRenderer` `registerShortcut` `registerTool` `registerToolRenderer` `we` `we.agent`
 `we.agent.spawn` `we.auth` `we.auth.delete` `we.auth.set` `we.auth.status` `we.config`
 `we.config.get` `we.config.schema` `we.config.set` `we.db` `we.db.list` `we.db.open`
-`we.events` `we.events.emit` `we.events.on` `we.exec` `we.exec.capture` `we.exec.run`
+`we.events` `we.events.emit` `we.events.on` `we.exec` `we.exec.capture` `we.exec.run` `we.exec.start`
 `we.fs` `we.fs.list` `we.fs.read` `we.fs.write` `we.http` `we.http.serve`
 `we.json` `we.json.decode` `we.json.encode` `we.log` `we.logger` `we.logger.debug`
 `we.logger.error` `we.logger.flood` `we.logger.info` `we.logger.trace` `we.logger.warn` `we.model`
-`we.model.complete` `we.model.current` `we.model.list` `we.model.select` `we.net` `we.net.request`
+`we.model.complete` `we.model.completeAsync` `we.model.current` `we.model.list` `we.model.select` `we.model.stream` `we.net` `we.net.request` `we.net.requestAsync`
 `we.oauth` `we.oauth.authorize_cancel` `we.oauth.authorize_poll` `we.oauth.authorize_start` `we.oauth.device_start` `we.oauth.token`
 `we.permission` `we.providers` `we.providers.register` `we.providers.remove` `we.secrets` `we.secrets.get`
 `we.session` `we.session.messages` `we.session.state` `we.session.state.delete` `we.session.state.get` `we.session.state.list`
 `we.session.state.set` `we.session.submitText` `we.session.timer` `we.session.timer.after` `we.session.timer.cancel` `we.settings` `we.settings.get`
 `we.settings.schema` `we.settings.set` `we.storage`
-`we.storage.delete` `we.storage.get` `we.storage.list` `we.storage.namespace` `we.storage.set` `we.time`
+`we.storage.delete` `we.storage.get` `we.storage.list` `we.storage.namespace` `we.storage.set` `we.task` `we.task.cancel` `we.task.closeInput` `we.task.deliver` `we.task.read` `we.task.readError` `we.task.write` `we.task.result` `we.task.status` `we.time`
 `we.time.monotonic_ms` `we.time.sleep_ms` `we.time.unix_ms` `we.ui` `we.ui.clearWidget` `we.ui.confirm`
 `we.ui.custom` `we.ui.editor` `we.ui.getEditorText` `we.ui.input` `we.ui.insertEditorText` `we.ui.notify` `we.ui.removeCustom` `we.ui.select`
 `we.ui.setEditorText` `we.ui.setFooter` `we.ui.setHeader` `we.ui.setHiddenThinkingLabel` `we.ui.setStatus` `we.ui.setWidget` `we.ui.setWorkingIndicator`
@@ -167,7 +196,7 @@ Lua API обновите правила выше и этот инвентарь.
 <!-- lua-events:begin -->
 `after_provider_response` `agent_end` `agent_settled` `agent_start` `before_agent_start` `before_provider_request`
 `compact` `context` `context_with_system` `error` `finalization_fallback` `input`
-`message_end` `message_start` `message_update` `provider_recovery_proposal` `provider_stream_event` `retry` `retry_ready` `session_before_compact`
+`message_end` `message_start` `message_update` `provider_recovery_proposal` `provider_stream_event` `response_presented` `retry` `retry_ready` `session_before_compact`
 `session_compact` `session_compact_failed` `step_checkpoint` `subagent_end` `subagent_start` `text_delta`
 `thinking_delta` `tool_call` `tool_call_before` `tool_end` `tool_execution_end` `tool_execution_start`
 `tool_execution_update` `tool_result` `tool_start` `turn_end` `turn_start` `usage`

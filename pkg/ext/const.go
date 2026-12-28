@@ -5,6 +5,9 @@ package ext
 // ToolFilterHook is reserved for synchronous authorization, not event delivery.
 const ToolFilterHook = "tool_call_before"
 
+// ResponsePresentedHook is emitted by the frontend after writing a final reply.
+const ResponsePresentedHook = "response_presented"
+
 // Immutable extension contract, filesystem and sandbox constants.
 const (
 	// maxSettingInteger is the largest safe integer in Lua's float64 representation.
