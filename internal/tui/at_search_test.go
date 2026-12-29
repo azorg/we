@@ -118,7 +118,7 @@ func TestAtCompletionTabPrefixIgnoresSubstringAndFuzzyMatches(t *testing.T) {
 	writeAtTestFile(t, filepath.Join(ws, "doc", "CODING-STANDARD.md"), "x")
 	writeAtTestFile(t, filepath.Join(ws, "doc", "CODING-STANDARD-LUA.md"), "y")
 	writeAtTestFile(t, filepath.Join(ws, "doc", "zz-acodin-sub.txt"), "z")
-	writeAtTestFile(t, filepath.Join(ws, "doc", "x", "cxoxdxixn.txt"), "f")
+	writeAtTestFile(t, filepath.Join(ws, "doc", "x", "zz-codin.txt"), "f")
 	s := &session{opts: Options{WorkDir: ws}, rawMode: true}
 	s.editBuffer = []rune("@doc/CODIN")
 	s.cursor = len(s.editBuffer)
@@ -146,6 +146,44 @@ func TestAtCompletionTabPrefixIgnoresSubstringAndFuzzyMatches(t *testing.T) {
 	s.handleKeyName(context.Background(), "tab", 0, nil)
 	if got := string(s.editBuffer); got != "@doc/CODING-STANDARD.md" {
 		t.Fatalf("explicit choice = %q", got)
+	}
+}
+
+func TestAtCompletionTabCompletesSharedNamePrefixAcrossDirectories(t *testing.T) {
+	ws := t.TempDir()
+	writeAtTestFile(t, filepath.Join(ws, "doc", "CODING-STANDARD.md"), "x")
+	writeAtTestFile(t, filepath.Join(ws, "doc", "CODING-STANDARD-LUA.md"), "y")
+	writeAtTestFile(t, filepath.Join(ws, "doc", "nested", "qa", "CONFIG-SURFACE.tsv"), "z")
+	writeAtTestFile(t, filepath.Join(ws, "doc", "nested", "qa", "CONFIG-TEST-MATRIX.tsv"), "w")
+	writeAtTestFile(t, filepath.Join(ws, "doc", "deep", "core_test.go"), "c")
+	writeAtTestFile(t, filepath.Join(ws, "doc", "x", "zz-codin.txt"), "f")
+	s := &session{opts: Options{WorkDir: ws}, rawMode: true}
+	press := func(input string) {
+		t.Helper()
+		s.editBuffer = []rune(input)
+		s.cursor = len(s.editBuffer)
+		s.stopCompletionCycle()
+		s.handleKeyName(context.Background(), "tab", 0, nil)
+	}
+	press("@doc/C")
+	if got := string(s.editBuffer); got != "@doc/CO" {
+		t.Fatalf("Tab @doc/C = %q, want shared name prefix @doc/CO", got)
+	}
+	press("@doc/CO")
+	if got := string(s.editBuffer); got != "@doc/CO" {
+		t.Fatalf("repeated Tab moved past name fork: %q", got)
+	}
+	press("@doc/COD")
+	if got := string(s.editBuffer); got != "@doc/CODING-STANDARD" {
+		t.Fatalf("Tab @doc/COD = %q", got)
+	}
+	press("@doc/CON")
+	if got := string(s.editBuffer); got != "@doc/CONFIG-" {
+		t.Fatalf("Tab @doc/CON = %q", got)
+	}
+	press("@doc/CONFIG-SURFACE")
+	if got := string(s.editBuffer); got != "@doc/nested/qa/CONFIG-SURFACE.tsv" {
+		t.Fatalf("single nested match Tab = %q", got)
 	}
 }
 

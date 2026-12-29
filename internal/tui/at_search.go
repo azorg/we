@@ -263,6 +263,10 @@ func computeAtCompletions(ctx context.Context, workDir, prefix string, quoted bo
 	// and fuzzy matches stay in the menu without blocking the common prefix.
 	var common string
 	participating := 0
+	prefixCount := 0
+	var firstBase string
+	var commonFold []rune
+	var singleValue string
 	for _, c := range cands {
 		display := displayBase + c.entry.rel
 		if c.entry.isDir {
@@ -270,7 +274,8 @@ func computeAtCompletions(ctx context.Context, workDir, prefix string, quoted bo
 		}
 		value := "@" + display
 		needsQuotes := quoted || strings.ContainsAny(display, " \t")
-		label := "@" + pathpkg.Base(c.entry.rel)
+		base := pathpkg.Base(c.entry.rel)
+		label := "@" + base
 		if c.entry.isDir {
 			label += "/"
 		}
@@ -278,7 +283,24 @@ func computeAtCompletions(ctx context.Context, workDir, prefix string, quoted bo
 			value = `@"` + display + `"`
 			label = value
 		}
-		if !anyPrefixMatch || c.prefixMatch {
+		if anyPrefixMatch {
+			if c.prefixMatch {
+				prefixCount++
+				singleValue = value
+				lower := []rune(strings.ToLower(base))
+				if prefixCount == 1 {
+					firstBase = base
+					commonFold = append([]rune(nil), lower...)
+				} else {
+					n := min(len(commonFold), len(lower))
+					i := 0
+					for i < n && commonFold[i] == lower[i] {
+						i++
+					}
+					commonFold = commonFold[:i]
+				}
+			}
+		} else {
 			participating++
 			if participating == 1 {
 				common = value
@@ -287,10 +309,31 @@ func computeAtCompletions(ctx context.Context, workDir, prefix string, quoted bo
 			}
 		}
 		if len(items) < atMaxResults {
-			items = append(items, completionItem{Value: value, Label: label, Desc: display, prefixMatch: c.prefixMatch})
+			items = append(items, completionItem{Value: value, Label: label, Desc: display})
 		}
 	}
-	if participating > atMaxResults {
+	if anyPrefixMatch {
+		original := "@" + prefix
+		if quoted {
+			original = `@"` + prefix
+		}
+		items[0].tabToken = original
+		if prefixCount == 1 {
+			items[0].tabToken = singleValue
+		} else {
+			firstRunes := []rune(firstBase)
+			n := min(len(commonFold), len(firstRunes))
+			commonName := string(firstRunes[:n])
+			if n > len([]rune(query)) {
+				display := displayBase + commonName
+				if quoted || strings.ContainsAny(display, " \t") {
+					items[0].tabToken = `@"` + display
+				} else {
+					items[0].tabToken = "@" + display
+				}
+			}
+		}
+	} else if participating > atMaxResults {
 		items[0].allPrefix = common
 	}
 	return items
