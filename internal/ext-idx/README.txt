@@ -1,6 +1,7 @@
-package idxlua // import "github.com/azorg/we/internal/idxlua"
+package idxlua // import "github.com/azorg/we/internal/ext-idx"
 
-Package idxlua runs embedded source analyzers without extension capabilities.
+Package idxlua runs embedded and user language analyzers without extension
+capabilities.
 
 CONSTANTS
 
@@ -18,15 +19,40 @@ TYPES
 type Builtin struct {
 	// Has unexported fields.
 }
-    Builtin dispatches host-classified languages to the embedded analyzers.
-    Scripts are compiled lazily and reused, while every analysis uses its own
-    Lua state.
+    Builtin dispatches host-classified languages to embedded and user analyzers.
+    User analyzers have priority; an embedded analyzer is used as a fallback
+    when the selected user analyzer fails. Scripts are compiled lazily and
+    reused, while every analysis uses its own Lua state.
 
 func NewBuiltin() *Builtin
-    NewBuiltin creates a host adapter for the embedded source analyzers.
+    NewBuiltin creates the system adapter with embedded and lazily loaded user
+    analyzers.
+
+func NewEmbedded() *Builtin
+    NewEmbedded creates an adapter with embedded analyzers only.
+
+func NewWithUserDir(dir string) *Builtin
+    NewWithUserDir creates an adapter loading user analyzers from dir.
+
+func (b *Builtin) AnalysisKinds(language string) string
+    AnalysisKinds returns the space-padded kinds accepted for language.
 
 func (b *Builtin) Analyze(ctx context.Context, language, source string) ([]byte, error)
-    Analyze runs the embedded analyzer for language on source text.
+    Analyze runs the selected analyzer for language on source text.
+
+func (b *Builtin) AnalyzerVersion() string
+    AnalyzerVersion returns the metadata version including active user
+    analyzers.
+
+func (b *Builtin) ClassifyExtension(ext string) string
+    ClassifyExtension returns the selected language for a lowercase file
+    extension.
+
+func (b *Builtin) Diagnostics() []string
+    Diagnostics returns load diagnostics for rejected user analyzer files.
+
+func (b *Builtin) Formats() string
+    Formats returns the stored format list including user-declared languages.
 
 type Script struct {
 	// Has unexported fields.
@@ -68,4 +94,7 @@ func NewTypeScript() (*Script, error)
 func (s *Script) Analyze(ctx context.Context, source string) ([]byte, error)
     Analyze runs the analyzer on source text and returns the internal reply
     envelope.
+
+func (s *Script) AnalyzeLanguage(ctx context.Context, language, source string) ([]byte, error)
+    AnalyzeLanguage runs the analyzer for a language declared by its descriptor.
 

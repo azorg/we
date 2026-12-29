@@ -125,6 +125,14 @@ const (
 )
 ```
 
+<a name="O_NOFOLLOW"></a>
+O_NOFOLLOW is the open(2) flag that rejects a final symlink component when a
+file is created or opened for writing (SPEC-F C-01, D-001).
+
+```go
+const O_NOFOLLOW = syscall.O_NOFOLLOW
+```
+
 <a name="variables"></a>
 ## Variables
 
@@ -256,7 +264,7 @@ func ServeMCP(ctx context.Context, root, serverVersion string, in io.Reader, out
 ```
 
 <a name="SetSourceAnalyzer"></a>
-## func [SetSourceAnalyzer](<analyze.go#L35-L39>)
+## func [SetSourceAnalyzer](<analyze.go#L51-L55>)
 
 SetSourceAnalyzer installs the host analyzer used during index builds.
 

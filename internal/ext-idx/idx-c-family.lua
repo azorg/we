@@ -1,5 +1,6 @@
--- File: "cfamily.lua"
+-- File: "idx-c-family.lua"
 
+local cpp = false
 -- A bounded lexical outline, not a compiler. No includes, macro expansion,
 -- type lookup, or conditional evaluation. Byte positions order same-line rows.
 local function ident(s)
@@ -169,7 +170,9 @@ local nonname = {
 }
 local attr = {__attribute__=true, __declspec=true, alignas=true, _Alignas=true}
 
-return function(src, maxrows)
+local function analyze(language, src, max_rows)
+  cpp = language ~= 'c'
+  local maxrows = max_rows
   local records = {}
   local function emit(kind, name, owner, start, last)
     if #records >= maxrows then error() end
@@ -438,4 +441,25 @@ return function(src, maxrows)
   return partial and 'partial' or 'complete', rows
 end
 
--- EOF: "cfamily.lua"
+return {
+  contract = 1,
+  id = "c-family",
+  version = 1,
+  languages = {
+    c = {
+      extensions = { "c" },
+      kinds = { "func", "prototype", "macro", "typedef", "enum", "struct" },
+    },
+    cpp = {
+      extensions = { "cc", "cpp", "cxx", "hpp" },
+      kinds = { "func", "method", "class", "namespace", "prototype", "macro", "typedef", "enum", "struct" },
+    },
+    ["c-family"] = {
+      extensions = { "h" },
+      kinds = { "func", "method", "class", "namespace", "prototype", "macro", "typedef", "enum", "struct" },
+    },
+  },
+  analyze = analyze,
+}
+
+-- EOF: "idx-c-family.lua"

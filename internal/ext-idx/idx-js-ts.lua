@@ -1,5 +1,6 @@
--- File: "js_ts.lua"
+-- File: "idx-js-ts.lua"
 
+local ts = false
 -- Shared bounded scanner for JS and TS. Source is data, never Lua code.
 local closing = {['('] = ')', ['['] = ']', ['{'] = '}'}
 local controls = {['if'] = true, ['while'] = true, ['for'] = true, ['with'] = true,
@@ -221,7 +222,8 @@ local incomplete = {['='] = true, ['=>'] = true, ['.'] = true, ['?.'] = true,
   ['as'] = true, ['satisfies'] = true, ['extends'] = true, ['in'] = true,
   ['instanceof'] = true, ['new'] = true, ['typeof'] = true, ['void'] = true}
 
-local function analyze(src, max_rows)
+local function analyze(language, src, max_rows)
+  ts = language == 'ts'
   local tokens, complete = lex(src)
   local rows = {}
   local limit = #tokens + 1
@@ -419,6 +421,21 @@ local function analyze(src, max_rows)
   return complete and 'complete' or 'partial', rows
 end
 
-return analyze
+return {
+  contract = 1,
+  id = "js-ts",
+  version = 1,
+  languages = {
+    js = {
+      extensions = { "js", "cjs", "mjs" },
+      kinds = { "func", "method", "class", "arrow" },
+    },
+    ts = {
+      extensions = { "ts" },
+      kinds = { "func", "method", "class", "arrow", "interface", "type", "enum" },
+    },
+  },
+  analyze = analyze,
+}
 
--- EOF: "js_ts.lua"
+-- EOF: "idx-js-ts.lua"

@@ -26,6 +26,22 @@ type SourceAnalyzer interface {
 	Analyze(ctx context.Context, language, source string) ([]byte, error)
 }
 
+// sourceExtensionCatalog provides descriptor-driven extension classification.
+type sourceExtensionCatalog interface {
+	ClassifyExtension(ext string) string
+}
+
+// sourceKindCatalog provides descriptor-driven declaration kinds.
+type sourceKindCatalog interface {
+	AnalysisKinds(language string) string
+}
+
+// sourceVersionCatalog provides snapshot metadata from the active analyzer set.
+type sourceVersionCatalog interface {
+	AnalyzerVersion() string
+	Formats() string
+}
+
 var (
 	analyzerMu       sync.RWMutex
 	analyzerInstance SourceAnalyzer
@@ -52,29 +68,38 @@ func classifySource(path, prefix string) string {
 	if isDocFile(path) {
 		return "doc"
 	}
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".c":
+	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), ".")
+	if ext != "" {
+		if catalog, ok := currentSourceAnalyzer().(sourceExtensionCatalog); ok {
+			return catalog.ClassifyExtension(ext)
+		}
+		return classifyExtension(ext)
+	}
+	return classifyShebang(prefix)
+}
+
+func classifyExtension(ext string) string {
+	switch ext {
+	case "c":
 		return "c"
-	case ".h":
+	case "h":
 		return "c-family"
-	case ".cc", ".cpp", ".cxx", ".hpp":
+	case "cc", "cpp", "cxx", "hpp":
 		return "cpp"
-	case ".cs":
+	case "cs":
 		return "csharp"
-	case ".rs":
+	case "rs":
 		return "rust"
-	case ".lua":
+	case "lua":
 		return "lua"
-	case ".py":
+	case "py":
 		return "python"
-	case ".js", ".cjs", ".mjs":
+	case "js", "cjs", "mjs":
 		return "js"
-	case ".ts":
+	case "ts":
 		return "ts"
-	case ".bash", ".sh":
+	case "bash", "sh":
 		return "bash"
-	case "":
-		return classifyShebang(prefix)
 	default:
 		return ""
 	}
@@ -221,6 +246,11 @@ func decodeAnalysisRow(d *json.Decoder, kinds string, lines int) (analysisRow, b
 }
 
 func analysisKinds(language string) string {
+	if catalog, ok := currentSourceAnalyzer().(sourceKindCatalog); ok {
+		if kinds := catalog.AnalysisKinds(language); kinds != "" {
+			return kinds
+		}
+	}
 	switch language {
 	case "bash":
 		return " func var source "
@@ -243,6 +273,24 @@ func analysisKinds(language string) string {
 	default:
 		return ""
 	}
+}
+
+func currentAnalyzerVersion() string {
+	if catalog, ok := currentSourceAnalyzer().(sourceVersionCatalog); ok {
+		if version := catalog.AnalyzerVersion(); version != "" {
+			return version
+		}
+	}
+	return storeAnalyzerVersion
+}
+
+func currentStoreFormats() string {
+	if catalog, ok := currentSourceAnalyzer().(sourceVersionCatalog); ok {
+		if formats := catalog.Formats(); formats != "" {
+			return formats
+		}
+	}
+	return storeFormats
 }
 
 // EOF: "analyze.go"

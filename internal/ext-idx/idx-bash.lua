@@ -1,4 +1,4 @@
--- File: "bash.lua"
+-- File: "idx-bash.lua"
 local function source_path(line)
   local arg = line:match("^%s*source%s+(.+)$")
   if not arg then return nil end
@@ -144,8 +144,21 @@ local function bash(src, max_rows)
   return result, 'complete'
 end
 
-return function(src, max_rows)
+local function analyze(language, src, max_rows)
   local rows, status = bash(src, max_rows)
   return status, rows
 end
--- EOF: "bash.lua"
+
+return {
+  contract = 1,
+  id = "bash",
+  version = 1,
+  languages = {
+    bash = {
+      extensions = { "bash", "sh" },
+      kinds = { "func", "var", "source" },
+    },
+  },
+  analyze = analyze,
+}
+-- EOF: "idx-bash.lua"

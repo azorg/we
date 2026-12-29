@@ -1,4 +1,4 @@
--- File: "lua.lua"
+-- File: "idx-lua.lua"
 
 local keywords = {
   ['and']=true, ['break']=true, ['do']=true, ['else']=true, ['elseif']=true,
@@ -127,7 +127,7 @@ end
 -- Recognize named function statements and literal require calls, not binding
 -- identities or arbitrary expressions. This is a structural scan, not a Lua
 -- syntax validator; partial means an observable open or mismatched structure.
-return function(src, max_rows)
+local function analyze(language, src, max_rows)
   local next_token = lexer(src)
   local current = next_token()
   local stack, rows = {}, {}
@@ -281,4 +281,17 @@ return function(src, max_rows)
   return 'complete', confirmed
 end
 
--- EOF: "lua.lua"
+return {
+  contract = 1,
+  id = "lua",
+  version = 1,
+  languages = {
+    lua = {
+      extensions = { "lua" },
+      kinds = { "func", "method", "import" },
+    },
+  },
+  analyze = analyze,
+}
+
+-- EOF: "idx-lua.lua"

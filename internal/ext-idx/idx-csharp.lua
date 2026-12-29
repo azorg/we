@@ -1,4 +1,4 @@
--- File: "csharp.lua"
+-- File: "idx-csharp.lua"
 
 local close_for = {['(']=')', ['[']=']', ['{']='}'}
 local closing = {[')']=true, [']']=true, ['}']=true}
@@ -239,7 +239,7 @@ local function declaration(h, scope, delimiter)
   end
 end
 
-return function(src, max_rows)
+local function analyze(language, src, max_rows)
   local next_token, state = lexer(src)
   local token = next_token()
   local rows, candidates, partial = {}, 0, false
@@ -369,4 +369,17 @@ return function(src, max_rows)
   return 'complete', confirmed
 end
 
--- EOF: "csharp.lua"
+return {
+  contract = 1,
+  id = "csharp",
+  version = 1,
+  languages = {
+    csharp = {
+      extensions = { "cs" },
+      kinds = { "func", "method", "namespace", "class", "interface", "property" },
+    },
+  },
+  analyze = analyze,
+}
+
+-- EOF: "idx-csharp.lua"

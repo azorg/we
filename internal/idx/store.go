@@ -563,7 +563,7 @@ func readStoreTx(conn *sqlite.Conn, root string) (*storeSnapshot, error) {
 	if meta.schemaVersion != snapshotSchemaVersion {
 		return nil, fmt.Errorf("%w: schema_version %d", errStoreIncompatible, meta.schemaVersion)
 	}
-	if meta.policy != storePolicyVersion || meta.analyzerVersion != storeAnalyzerVersion || meta.formats != storeFormats {
+	if meta.policy != storePolicyVersion || meta.analyzerVersion != currentAnalyzerVersion() || meta.formats != currentStoreFormats() {
 		return nil, fmt.Errorf("%w: policy, analyzer or format set changed", errStoreIncompatible)
 	}
 	if meta.root == "" || meta.root != root {
@@ -648,7 +648,7 @@ func storeMetaCurrent(root, head, module string, built time.Time) storeMeta {
 	return storeMeta{
 		schemaVersion: snapshotSchemaVersion, policy: storePolicyVersion,
 		root: root, head: head, module: module, built: built,
-		analyzerVersion: storeAnalyzerVersion, formats: storeFormats,
+		analyzerVersion: currentAnalyzerVersion(), formats: currentStoreFormats(),
 	}
 }
 
@@ -657,7 +657,7 @@ func verifyFreshness(ctx context.Context, root string, snap *storeSnapshot) (boo
 	if snap == nil || snap.meta.root != root || snap.meta.schemaVersion != snapshotSchemaVersion {
 		return false, "root or schema changed", nil
 	}
-	if snap.meta.policy != storePolicyVersion || snap.meta.analyzerVersion != storeAnalyzerVersion || snap.meta.formats != storeFormats {
+	if snap.meta.policy != storePolicyVersion || snap.meta.analyzerVersion != currentAnalyzerVersion() || snap.meta.formats != currentStoreFormats() {
 		return false, "policy or analyzer version changed", nil
 	}
 	if snap.meta.generation < 1 {

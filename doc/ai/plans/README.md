@@ -99,3 +99,4 @@
 | 0123 | [0123.plan-polyglot-index.md](0123.plan-polyglot-index.md) | BL-0007: индекс 10 языков и Markdown, исследования, ADR, миграция и приёмка | ВЫПОЛНЕНО | 2026-12-29 |
 | 0124 | [0124.plan-xlog.md](0124.plan-xlog.md) | ADR-0088: единая настройка xlog | ВЫПОЛНЕНО | 2026-12-28 |
 | 0125 | [0125.plan-tui-completion-preview.md](0125.plan-tui-completion-preview.md) | ADR-0089 (ПРОЕКТ), `D-285` (проект): перенос выбранного стрелками значения в область ввода (`Backspace`/`Esc`); ожидает решения Автора | ПРОЕКТ (не утверждён) | 2026-12-29 |
+| 0126 | [0126.plan-lua-index-language-analyzer.md](0126.plan-lua-index-language-analyzer.md) | ОТОЗВАНО 2026-12-29; содержание перенесено в PLAN-0123 §11 и ADR-0090 | ОТОЗВАНО | 2026-12-29 |

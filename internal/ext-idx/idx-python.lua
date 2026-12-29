@@ -1,4 +1,4 @@
--- File: "python.lua"
+-- File: "idx-python.lua"
 
 -- Structural subset, not a Python syntax checker: expressions are opaque apart
 -- from lexical boundaries and a few incomplete tails. Names retain their UTF-8
@@ -196,7 +196,7 @@ local function lexer(src)
   return start, statement
 end
 
-return function(src, max_rows)
+local function analyze(language, src, max_rows)
   local start, statement = lexer(src)
   local rows, scopes = {}, {{indent=0, alternate=0}}
   local pending, decorator, owner, last_line
@@ -284,4 +284,17 @@ return function(src, max_rows)
   return status, confirmed
 end
 
--- EOF: "python.lua"
+return {
+  contract = 1,
+  id = "python",
+  version = 1,
+  languages = {
+    python = {
+      extensions = { "py" },
+      kinds = { "func", "method", "class" },
+    },
+  },
+  analyze = analyze,
+}
+
+-- EOF: "idx-python.lua"

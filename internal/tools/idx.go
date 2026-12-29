@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/azorg/we/internal/ext-idx"
 	"github.com/azorg/we/internal/idx"
-	"github.com/azorg/we/internal/idxlua"
 )
 
 func init() {

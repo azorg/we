@@ -4,7 +4,7 @@ package idxlua
 
 import _ "embed"
 
-//go:embed python.lua
+//go:embed idx-python.lua
 var pythonSource string
 
 // NewPython compiles the embedded Python source analyzer without reading the workspace.
@@ -13,7 +13,7 @@ var pythonSource string
 // recover past a detected structural break, normalize identifiers, or emit
 // imports and assignments. Partial replies contain only closed ranges.
 func NewPython() (*Script, error) {
-	return compile(pythonSource, "idx-python")
+	return loadEmbedded(pythonSource, "idx-python.lua", "python")
 }
 
 // EOF: "python.go"

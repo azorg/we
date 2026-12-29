@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/azorg/we/internal/ext-idx"
 	"github.com/azorg/we/internal/idx"
-	"github.com/azorg/we/internal/idxlua"
 	"github.com/azorg/we/version"
 )
 

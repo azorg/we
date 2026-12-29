@@ -1,4 +1,4 @@
--- File: "rust.lua"
+-- File: "idx-rust.lua"
 
 local max_depth = 256
 local max_field = 4096
@@ -155,7 +155,7 @@ local incomplete_tail = {['->']=true, ['::']=true, [':']=true, ['=']=true, ['+']
 
 -- Scan item boundaries, not types or expressions in full. Groups in signatures,
 -- attributes, and macros are opaque; no cfg evaluation or macro expansion.
-return function(src, max_rows)
+local function analyze(language, src, max_rows)
   local next_token = lexer(src)
   local current = next_token()
   local stack, rows = {{owner='', scope='root'}}, {}
@@ -417,4 +417,17 @@ return function(src, max_rows)
   return 'complete', confirmed
 end
 
--- EOF: "rust.lua"
+return {
+  contract = 1,
+  id = "rust",
+  version = 1,
+  languages = {
+    rust = {
+      extensions = { "rs" },
+      kinds = { "func", "method", "module", "struct", "enum", "trait" },
+    },
+  },
+  analyze = analyze,
+}
+
+-- EOF: "idx-rust.lua"

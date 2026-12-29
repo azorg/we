@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/azorg/we/internal/idxlua"
+	"github.com/azorg/we/internal/ext-idx"
 )
 
 func TestClassifySource(t *testing.T) {
