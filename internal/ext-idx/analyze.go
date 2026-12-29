@@ -4,11 +4,14 @@
 package idxlua
 
 import (
+	"bytes"
 	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -18,15 +21,15 @@ import (
 )
 
 const (
-	maxSourceBytes  = 4 << 20
+	maxSourceBytes  = 32 << 20
 	maxFieldBytes   = 4096
-	analysisTimeout = 5 * time.Second
+	analysisTimeout = time.Minute
 
 	// MaxRows bounds the number of declarations in one reply.
-	MaxRows = 1000
+	MaxRows = 100_000
 
 	// MaxReplyBytes bounds the encoded reply sent to the index host.
-	MaxReplyBytes = 1 << 20
+	MaxReplyBytes = 64 << 20
 )
 
 //go:embed idx-bash.lua
@@ -155,15 +158,15 @@ func (s *Script) AnalyzeLanguage(ctx context.Context, language, source string) (
 	if !ok {
 		return nil, errors.New("idxlua: unsupported language")
 	}
-	if len(source) > maxSourceBytes || !utf8.ValidString(source) || strings.ContainsRune(source, 0) {
-		return nil, errors.New("idxlua: invalid source text or size")
+	if err := validateSource(source); err != nil {
+		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, analysisTimeout)
+	ctx, cancel := context.WithTimeoutCause(ctx, analysisTimeout, errAnalysisTimeout)
 	defer cancel()
 	vm := newAnalyzerVM(ctx)
 	defer vm.Close()
 	if err := vm.CallByParam(lua.P{Fn: vm.NewFunctionFromProto(s.proto), NRet: 1, Protect: true}); err != nil {
-		return nil, runError(ctx)
+		return nil, analysisError(ctx, err)
 	}
 	state, ok := vm.Get(-1).(*lua.LTable)
 	if !ok {
@@ -176,7 +179,7 @@ func (s *Script) AnalyzeLanguage(ctx context.Context, language, source string) (
 	}
 	if err := vm.CallByParam(lua.P{Fn: fn, NRet: 2, Protect: true},
 		lua.LString(language), lua.LString(source), lua.LNumber(MaxRows)); err != nil {
-		return nil, runError(ctx)
+		return nil, analysisError(ctx, err)
 	}
 	return marshalAnalyzerReply(ctx, vm.Get(-2), vm.Get(-1), spec.kindSet, countLines(source))
 }
@@ -185,15 +188,15 @@ func (s *Script) analyzeLegacy(ctx context.Context, source string) ([]byte, erro
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if len(source) > maxSourceBytes || !utf8.ValidString(source) || strings.ContainsRune(source, 0) {
-		return nil, errors.New("idxlua: invalid source text or size")
+	if err := validateSource(source); err != nil {
+		return nil, err
 	}
-	ctx, cancel := context.WithTimeout(ctx, analysisTimeout)
+	ctx, cancel := context.WithTimeoutCause(ctx, analysisTimeout, errAnalysisTimeout)
 	defer cancel()
 	vm := newAnalyzerVM(ctx)
 	defer vm.Close()
 	if err := vm.CallByParam(lua.P{Fn: vm.NewFunctionFromProto(s.proto), NRet: 1, Protect: true}); err != nil {
-		return nil, runError(ctx)
+		return nil, analysisError(ctx, err)
 	}
 	fn, ok := vm.Get(-1).(*lua.LFunction)
 	if !ok {
@@ -201,7 +204,7 @@ func (s *Script) analyzeLegacy(ctx context.Context, source string) ([]byte, erro
 	}
 	vm.Pop(1)
 	if err := vm.CallByParam(lua.P{Fn: fn, NRet: 2, Protect: true}, lua.LString(source), lua.LNumber(MaxRows)); err != nil {
-		return nil, runError(ctx)
+		return nil, analysisError(ctx, err)
 	}
 	return marshalReply(ctx, vm.Get(-2), vm.Get(-1))
 }
@@ -213,18 +216,85 @@ func newAnalyzerVM(ctx context.Context) *lua.LState {
 	lua.OpenTable(vm)
 	vm.SetTop(0)
 	vm.SetGlobal("error", vm.NewFunction(func(l *lua.LState) int {
-		l.RaiseError("analyzer limit reached")
+		code, _ := l.Get(1).(lua.LString)
+		// Pass only bounded, recognized reasons; never echo script or source text.
+		if limitReason(code) == "" {
+			code = "analyzer failed"
+		}
+		l.Error(code, 0)
 		return 0
 	}))
 	vm.SetContext(ctx)
 	return vm
 }
 
-func runError(ctx context.Context) error {
+var errAnalysisTimeout = errors.New("idxlua: analysis time limit")
+
+func validateSource(source string) error {
+	if len(source) > maxSourceBytes {
+		return fmt.Errorf("idxlua: source size limit exceeded (%d bytes)", maxSourceBytes)
+	}
+	if !utf8.ValidString(source) || strings.ContainsRune(source, 0) {
+		return errors.New("idxlua: invalid source text")
+	}
+	return nil
+}
+
+func limitReason(code lua.LString) string {
+	switch code {
+	case "limit:rows", "row limit":
+		return fmt.Sprintf("row count limit exceeded (%d rows)", MaxRows)
+	case "limit:tokens":
+		return "token count limit exceeded"
+	case "limit:stack":
+		return "delimiter nesting limit exceeded"
+	case "limit:scope":
+		return "scope nesting limit exceeded"
+	case "limit:field", "field limit":
+		return fmt.Sprintf("field size limit exceeded (%d bytes)", maxFieldBytes)
+	case "limit:interpolation":
+		return "interpolation nesting limit exceeded"
+	case "limit:type":
+		return "type nesting limit exceeded"
+	case "limit:header":
+		return "header token count limit exceeded"
+	case "heredoc limit", "nesting limit", "name depth limit", "comment depth limit", "raw delimiter limit":
+		return string(code) + " exceeded"
+	default:
+		return ""
+	}
+}
+
+func analysisError(ctx context.Context, vmErr error) error {
 	if err := ctx.Err(); err != nil {
+		if context.Cause(ctx) == errAnalysisTimeout {
+			return fmt.Errorf("%v exceeded (%s): %w", errAnalysisTimeout, analysisTimeout, err)
+		}
 		return err
 	}
-	return errors.New("idxlua: analyzer failed or exceeded a limit")
+	if vmErr == nil {
+		return nil
+	}
+	var apiErr *lua.ApiError
+	if errors.As(vmErr, &apiErr) {
+		if code, ok := apiErr.Object.(lua.LString); ok {
+			if reason := limitReason(code); reason != "" {
+				return fmt.Errorf("idxlua: %s", reason)
+			}
+			// VM-generated errors can prefix an internal location. Do not return it.
+			_, detail, located := strings.Cut(string(code), ": ")
+			if !located {
+				detail = string(code)
+			}
+			switch detail {
+			case "stack overflow", "lua callstack overflow":
+				return errors.New("idxlua: Lua VM call stack limit exceeded")
+			case "registry overflow":
+				return errors.New("idxlua: Lua VM registry limit exceeded")
+			}
+		}
+	}
+	return errors.New("idxlua: analyzer failed")
 }
 
 func countLines(source string) int {
@@ -239,97 +309,94 @@ func countLines(source string) int {
 }
 
 func marshalReply(ctx context.Context, state, result lua.LValue) ([]byte, error) {
-	status, ok := state.(lua.LString)
-	table, isTable := result.(*lua.LTable)
-	if !ok || !isTable || (status != "complete" && status != "partial") || table.Len() > MaxRows {
-		return nil, errReply
-	}
-	rows := make([][5]any, 0, table.Len())
-	for i := 1; i <= table.Len(); i++ {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		row, ok := marshalRow(table.RawGetInt(i))
-		if !ok {
-			return nil, errReply
-		}
-		rows = append(rows, row)
-	}
-	raw, err := json.Marshal(struct {
-		Version int      `json:"version"`
-		Status  string   `json:"status"`
-		Rows    [][5]any `json:"rows"`
-	}{Version: 1, Status: string(status), Rows: rows})
-	if err != nil || len(raw) > MaxReplyBytes {
-		return nil, errReply
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return raw, nil
+	return marshalAnalysis(ctx, state, result, "", 0, MaxReplyBytes)
 }
 
 func marshalAnalyzerReply(ctx context.Context, state, result lua.LValue, kinds string, lines int) ([]byte, error) {
-	status, ok := state.(lua.LString)
-	table, isTable := result.(*lua.LTable)
-	if !ok || !isTable || (status != "complete" && status != "partial") || table.Len() > MaxRows {
-		return nil, errReply
-	}
-	rows := make([][5]any, 0, table.Len())
-	for i := 1; i <= table.Len(); i++ {
-		if err := ctx.Err(); err != nil {
-			return nil, err
-		}
-		row, ok := marshalRow(table.RawGetInt(i))
-		if !ok {
-			return nil, errReply
-		}
-		kind := row[0].(string)
-		name := row[1].(string)
-		start := row[3].(int)
-		end := row[4].(int)
-		if strings.TrimSpace(name) == "" || !strings.Contains(kinds, " "+kind+" ") ||
-			end < start || end > lines {
-			return nil, errReply
-		}
-		rows = append(rows, row)
-	}
-	raw, err := json.Marshal(struct {
-		Version int      `json:"version"`
-		Status  string   `json:"status"`
-		Rows    [][5]any `json:"rows"`
-	}{Version: 1, Status: string(status), Rows: rows})
-	if err != nil || len(raw) > MaxReplyBytes {
-		return nil, errReply
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	return raw, nil
+	return marshalAnalysis(ctx, state, result, kinds, lines, MaxReplyBytes)
 }
 
-func marshalRow(value lua.LValue) ([5]any, bool) {
+func marshalAnalysis(ctx context.Context, state, result lua.LValue, kinds string, lines, maxBytes int) ([]byte, error) {
+	status, ok := state.(lua.LString)
+	table, isTable := result.(*lua.LTable)
+	if !ok || !isTable || (status != "complete" && status != "partial") {
+		return nil, errReply
+	}
+	n := table.Len()
+	if n > MaxRows {
+		return nil, fmt.Errorf("idxlua: %s", limitReason("limit:rows"))
+	}
+	// Encode each bounded row separately so a rejected reply cannot allocate
+	// an encoded buffer proportional to MaxRows times the field size limit.
+	const suffix = `]}`
+	var raw bytes.Buffer
+	raw.WriteString(`{"version":1,"status":` + strconv.Quote(string(status)) + `,"rows":[`)
+	for i := 1; i <= n; i++ {
+		if err := analysisError(ctx, nil); err != nil {
+			return nil, err
+		}
+		row, err := marshalRow(table.RawGetInt(i))
+		if err != nil {
+			return nil, err
+		}
+		if kinds != "" {
+			kind, name := row[0].(string), row[1].(string)
+			start, end := row[len(row)-2].(int), row[len(row)-1].(int)
+			if strings.TrimSpace(name) == "" || !strings.Contains(kinds, " "+kind+" ") || end < start || end > lines {
+				return nil, errReply
+			}
+		}
+		entry, err := json.Marshal(row)
+		if err != nil {
+			return nil, errReply
+		}
+		separator := 0
+		if i > 1 {
+			separator = 1
+		}
+		if raw.Len()+separator+len(entry)+len(suffix) > maxBytes {
+			return nil, fmt.Errorf("idxlua: analyzer reply size limit exceeded (%d bytes)", maxBytes)
+		}
+		if separator != 0 {
+			raw.WriteByte(',')
+		}
+		raw.Write(entry)
+	}
+	if raw.Len()+len(suffix) > maxBytes {
+		return nil, fmt.Errorf("idxlua: analyzer reply size limit exceeded (%d bytes)", maxBytes)
+	}
+	if err := analysisError(ctx, nil); err != nil {
+		return nil, err
+	}
+	raw.WriteString(suffix)
+	return raw.Bytes(), nil
+}
+
+func marshalRow(value lua.LValue) ([5]any, error) {
 	var row [5]any
 	table, ok := value.(*lua.LTable)
 	if !ok || table.Len() != len(row) {
-		return row, false
+		return row, errReply
 	}
 	for i := range row {
 		if i < 3 {
 			text, ok := table.RawGetInt(i + 1).(lua.LString)
-			if !ok || len(text) > maxFieldBytes || !utf8.ValidString(string(text)) {
-				return row, false
+			if !ok || !utf8.ValidString(string(text)) {
+				return row, errReply
+			}
+			if len(text) > maxFieldBytes {
+				return row, fmt.Errorf("idxlua: %s", limitReason("limit:field"))
 			}
 			row[i] = string(text)
 			continue
 		}
 		number, ok := table.RawGetInt(i + 1).(lua.LNumber)
 		if !ok || number < 1 || number > maxSourceBytes || math.Trunc(float64(number)) != float64(number) {
-			return row, false
+			return row, errReply
 		}
 		row[i] = int(number)
 	}
-	return row, true
+	return row, nil
 }
 
 // EOF: "analyze.go"

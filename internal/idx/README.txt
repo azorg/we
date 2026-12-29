@@ -28,7 +28,7 @@ const (
 	StorageSchemaVersion = 1
 
 	// MaxStoreBytes caps the combined SQLite store, journal, WAL and SHM size.
-	MaxStoreBytes int64 = 64 << 20
+	MaxStoreBytes int64 = 1024 * 1024 * 1024
 
 	// DefaultLimit is the default maximum number of result hits.
 	DefaultLimit = 200
@@ -37,10 +37,10 @@ const (
 	MaxLimit = 500
 
 	// MaxSourceBytes caps one indexed source file.
-	MaxSourceBytes = 4 << 20
+	MaxSourceBytes = 32 << 20
 
 	// MaxDocBytes caps one indexed document file.
-	MaxDocBytes = 4 << 20
+	MaxDocBytes = 32 << 20
 
 	// MaxCacheBytes caps the serialized index cache/export size.
 	MaxCacheBytes = 64 << 20

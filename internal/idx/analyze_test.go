@@ -58,6 +58,74 @@ func TestDecodeAnalysis(t *testing.T) {
 	}
 }
 
+func TestAnalysisReplyLimits(t *testing.T) {
+	if maxAnalysisRows != 100000 || idxlua.MaxRows != 100000 ||
+		maxAnalysisReplyBytes != 64<<20 || idxlua.MaxReplyBytes != 64<<20 {
+		t.Fatal("host and analyzer reply budgets must agree")
+	}
+	const prefix = `{"version":1,"status":"complete","rows":[`
+	const row = `["func","f","",1,1]`
+	const suffix = `]}`
+	for _, n := range []int{maxAnalysisRows - 1, maxAnalysisRows, maxAnalysisRows + 1} {
+		raw := []byte(prefix + strings.Repeat(row+",", n-1) + row + suffix)
+		got, err := decodeAnalysis(raw, "python", 1, maxAnalysisReplyBytes, maxAnalysisRows)
+		if n <= maxAnalysisRows {
+			if err != nil || got.partial || len(got.rows) != n {
+				t.Fatalf("%d rows: decoded %d, partial=%v, error %v", n, len(got.rows), got.partial, err)
+			}
+		} else if err == nil || !strings.Contains(err.Error(), "row count limit") || len(got.rows) != 0 {
+			t.Fatalf("%d rows: decoded %d, error %v", n, len(got.rows), err)
+		}
+	}
+	const empty = prefix + suffix
+	if _, err := decodeAnalysis([]byte(empty), "python", 1, len(empty), maxAnalysisRows); err != nil {
+		t.Fatalf("reply at byte limit: %v", err)
+	}
+	if _, err := decodeAnalysis([]byte(empty+" "), "python", 1, len(empty), maxAnalysisRows); err == nil || !strings.Contains(err.Error(), "reply size limit") {
+		t.Fatalf("reply over byte limit: %v", err)
+	}
+}
+
+func TestBuildLargeSourceAndSizeLimit(t *testing.T) {
+	if MaxStoreBytes != 1024*1024*1024 || MaxSourceBytes != 32<<20 || MaxDocBytes != 32<<20 {
+		t.Fatal("unexpected Linux index budgets")
+	}
+	root := t.TempDir()
+	t.Setenv("WEIDX_CACHE", t.TempDir())
+	const file = "large.h"
+	writeFile(t, root, file, "/*"+strings.Repeat("x", 4<<20)+"*/\n#define Probe 1\n")
+	idx, err := Build(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(idx.Files) != 1 || idx.Files[0].Partial || len(idx.Decls) != 1 || idx.Decls[0].Name != "Probe" {
+		t.Fatalf("large header was not indexed completely: files=%+v decls=%+v", idx.Files, idx.Decls)
+	}
+	// Truncate past the limit without allocating or writing another large buffer.
+	// #nosec G304 -- test fixture under t.TempDir.
+	if err := os.Truncate(filepath.Join(root, file), MaxSourceBytes+1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Build(root); err == nil || !strings.Contains(err.Error(), `"large.h" (c-family)`) ||
+		!strings.Contains(err.Error(), "file size limit") || !strings.Contains(err.Error(), strconv.Itoa(MaxSourceBytes)) {
+		t.Fatalf("Build over file size limit: %v", err)
+	}
+	if saved, err := Load(root); err != nil || len(saved.Decls) != 1 || saved.Decls[0].Name != "Probe" {
+		t.Fatalf("previous snapshot lost after size refusal: %v", err)
+	}
+}
+
+func TestBuildAnalyzerLimitDiagnostic(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("WEIDX_CACHE", t.TempDir())
+	writeFile(t, root, "deep.c", strings.Repeat("(", 4096+1))
+	idx, err := Build(root)
+	if idx != nil || err == nil || !strings.Contains(err.Error(), `"deep.c" (c)`) ||
+		!strings.Contains(err.Error(), "delimiter nesting limit") {
+		t.Fatalf("expected C lexer limit refusal and no snapshot, got %v, %v", idx, err)
+	}
+}
+
 func TestRejectAnalysis(t *testing.T) {
 	const good = `{"version":1,"status":"complete","rows":[]}`
 	const prefix = `{"version":1,"status":"complete","rows":[`

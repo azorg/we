@@ -1326,10 +1326,12 @@ file name), `version` (integer ≥ 1), `languages` (table `language ->
 returns status `"complete"` or `"partial"` and an array of rows
 `{kind, name, owner, start, end}` (1-based lines, inclusive ranges, `owner` is
 a string). The analyzer runs in a restricted Lua VM without `we.*`, files,
-network, processes or extension permissions; limits are 4 MiB UTF-8 text
-without NUL, 1000 rows, 1 MiB reply and 5 s. A user analyzer takes priority
-over the built-in one for the same language/extension; a load error, timeout
-or invalid reply falls back to the built-in analyzer. Conflicts between two
+network, processes or extension permissions. Per file it accepts up to
+32 MiB of UTF-8 text without NUL, emits up to 100,000 rows or 64 MiB of
+encoded reply, and can run for up to 60 seconds. A limit refusal identifies
+the limit, path and language; it is not a partial reply. A user analyzer
+takes priority over the built-in one for the same language/extension; a load
+error, timeout or invalid reply falls back to the built-in analyzer. Conflicts between two
 user files and attempts to claim Go/Markdown/TXT/man are rejected
 fail-closed; adding, changing or removing a file invalidates the index cache.
 Contract and protocol: `REQ-IDX-008`, `REQ-IDX-011`.

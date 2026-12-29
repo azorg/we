@@ -62,6 +62,78 @@ func TestMarshalReply(t *testing.T) {
 	}
 }
 
+func TestMarshalReplyBudgets(t *testing.T) {
+	vm := lua.NewState(lua.Options{SkipOpenLibs: true})
+	defer vm.Close()
+	row := vm.NewTable()
+	for _, value := range []lua.LValue{lua.LString("func"), lua.LString("example"), lua.LString(""), lua.LNumber(1), lua.LNumber(1)} {
+		row.Append(value)
+	}
+	rows := vm.NewTable()
+	rows.Append(row)
+	rows.Append(row)
+	const want = `{"version":1,"status":"complete","rows":[["func","example","",1,1],["func","example","",1,1]]}`
+	status := lua.LString("complete")
+	if raw, err := marshalAnalysis(t.Context(), status, rows, " func ", 1, len(want)); err != nil || string(raw) != want {
+		t.Fatalf("reply at byte limit = %s, %v", raw, err)
+	}
+	if raw, err := marshalAnalysis(t.Context(), status, rows, " func ", 1, len(want)-1); raw != nil || err == nil || !strings.Contains(err.Error(), "reply size limit") {
+		t.Fatalf("reply over byte limit = %d bytes, %v", len(raw), err)
+	}
+	rows.RawSetInt(MaxRows+1, row)
+	if raw, err := marshalReply(t.Context(), status, rows); raw != nil || err == nil || !strings.Contains(err.Error(), "row count limit") {
+		t.Fatalf("reply over row limit = %d bytes, %v", len(raw), err)
+	}
+}
+
+func TestMarshalReplyMaxBytes(t *testing.T) {
+	vm := lua.NewState(lua.Options{SkipOpenLibs: true})
+	defer vm.Close()
+	row := vm.NewTable()
+	for _, value := range []lua.LValue{lua.LString("func"), lua.LString(strings.Repeat("x", maxFieldBytes)), lua.LString(""), lua.LNumber(1), lua.LNumber(1)} {
+		row.Append(value)
+	}
+	rows := vm.NewTable()
+	// Share one row to exercise the actual byte budget without allocating
+	// large inputs or reaching the independent row count limit.
+	for range MaxReplyBytes/maxFieldBytes + 1 {
+		rows.Append(row)
+	}
+	if raw, err := marshalAnalyzerReply(t.Context(), lua.LString("complete"), rows, " func ", 1); raw != nil || err == nil ||
+		!strings.Contains(err.Error(), "reply size limit") {
+		t.Fatalf("reply over production byte limit = %d bytes, %v", len(raw), err)
+	}
+}
+
+func TestCFamilyTokenLimit(t *testing.T) {
+	// Run the same lexer with a smaller token budget to exercise the exact
+	// boundary without building a table of two million token records.
+	const budget = "local max_tokens, max_stack = 2000000, 4096"
+	if !strings.Contains(cFamilySource, budget) {
+		t.Fatal("unexpected C-family lexer budgets")
+	}
+	script, err := loadEmbedded(strings.Replace(cFamilySource, budget, "local max_tokens, max_stack = 8, 4096", 1), "idx-c-family.lua", "c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const empty = `{"version":1,"status":"complete","rows":[]}`
+	if raw, err := script.Analyze(t.Context(), strings.Repeat(";", 8)); err != nil || string(raw) != empty {
+		t.Fatalf("input at token limit = %s, %v", raw, err)
+	}
+	if raw, err := script.Analyze(t.Context(), strings.Repeat(";", 9)); raw != nil || err == nil || !strings.Contains(err.Error(), "token count limit") {
+		t.Fatalf("input over token limit = %d bytes, %v", len(raw), err)
+	}
+}
+
+func TestAnalyzerOwnedTimeout(t *testing.T) {
+	ctx, cancel := context.WithTimeoutCause(t.Context(), 0, errAnalysisTimeout)
+	defer cancel()
+	err := analysisError(ctx, nil)
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "analysis time limit") {
+		t.Fatalf("expected analyzer time limit, got %v", err)
+	}
+}
+
 func TestAnalyzeBash(t *testing.T) {
 	script, err := NewBash()
 	if err != nil {
@@ -190,7 +262,7 @@ func TestAnalyzerConstructorRejectsInvalidInput(t *testing.T) {
 }
 
 func TestAnalyzeVMFailureBoundaries(t *testing.T) {
-	const runFailure = "idxlua: analyzer failed or exceeded a limit"
+	const runFailure = "idxlua: analyzer failed"
 	for _, tc := range []struct {
 		name, chunk  string
 		invalidReply bool
@@ -198,11 +270,6 @@ func TestAnalyzeVMFailureBoundaries(t *testing.T) {
 		{"initializer fails", `error("private initializer detail")`, false},
 		{"initializer returns nonfunction", `return {}`, true},
 		{"analyzer fails", `return function(src) error(src) end`, false},
-		{"reply exceeds encoded budget", `return function(src, max_rows)
-			local rows = {}
-			for i = 1, max_rows do rows[i] = {"func", src, "", 1, 1} end
-			return "complete", rows
-		end`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			script, err := compile(tc.chunk, "test-analyzer")

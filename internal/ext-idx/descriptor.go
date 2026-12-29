@@ -10,12 +10,13 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 
 	lua "github.com/yuin/gopher-lua"
 )
 
 const (
-	descriptorTimeout = analysisTimeout
+	descriptorTimeout = 2 * time.Second
 	declaredKinds     = " func var source method import class arrow interface type enum module struct trait prototype macro typedef namespace property object typealias "
 )
 

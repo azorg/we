@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"path/filepath"
 	"strings"
@@ -15,8 +16,8 @@ import (
 )
 
 const (
-	maxAnalysisRows       = 1000
-	maxAnalysisReplyBytes = 1 << 20
+	maxAnalysisRows       = 100_000
+	maxAnalysisReplyBytes = 64 << 20
 )
 
 // SourceAnalyzer is the host-provided analyzer for non-Go source formats.
@@ -143,9 +144,20 @@ type analysisReply struct {
 
 var errAnalysisReply = errors.New("idx: invalid analyzer reply")
 
+func fileSizeLimitError(rel, language string, limit int64) error {
+	if language == "" {
+		// A selected file without an extension was recognized by its shebang.
+		language = "bash"
+	}
+	return fmt.Errorf("idx: analyze %q (%s): %w exceeded (%d bytes)", rel, language, errReadSizeLimit, limit)
+}
+
 func decodeAnalysis(raw []byte, language string, lines, maxBytes, maxRows int) (analysisReply, error) {
+	if len(raw) > maxBytes {
+		return analysisReply{}, fmt.Errorf("idx: analyzer reply size limit exceeded (%d bytes)", maxBytes)
+	}
 	kinds := analysisKinds(language)
-	if len(raw) > maxBytes || !utf8.Valid(raw) || kinds == "" {
+	if !utf8.Valid(raw) || kinds == "" {
 		return analysisReply{}, errAnalysisReply
 	}
 	d := json.NewDecoder(bytes.NewReader(raw))
@@ -170,6 +182,9 @@ func decodeAnalysis(raw []byte, language string, lines, maxBytes, maxRows int) (
 			err = d.Decode(&status)
 		case "rows":
 			rows, err = readAnalysisRows(d, kinds, lines, maxRows)
+			if err != nil {
+				return analysisReply{}, err
+			}
 		default:
 			return analysisReply{}, errAnalysisReply
 		}
@@ -178,7 +193,7 @@ func decodeAnalysis(raw []byte, language string, lines, maxBytes, maxRows int) (
 		}
 	}
 	if token, err := d.Token(); err != nil || token != json.Delim('}') || d.Decode(new(json.RawMessage)) != io.EOF ||
-		version != 1 || (status != "complete" && status != "partial") || rows == nil || len(rows) > maxRows {
+		version != 1 || (status != "complete" && status != "partial") || rows == nil {
 		return analysisReply{}, errAnalysisReply
 	}
 	return analysisReply{partial: status == "partial", rows: rows}, nil
@@ -192,7 +207,7 @@ func readAnalysisRows(d *json.Decoder, kinds string, lines, maxRows int) ([]anal
 	rows := make([]analysisRow, 0)
 	for d.More() {
 		if len(rows) >= maxRows {
-			return nil, errAnalysisReply
+			return nil, fmt.Errorf("idx: analyzer row count limit exceeded (%d rows)", maxRows)
 		}
 		entry, ok := decodeAnalysisRow(d, kinds, lines)
 		if !ok {

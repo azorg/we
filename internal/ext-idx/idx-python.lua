@@ -78,7 +78,7 @@ local function lexer(src)
     local last, previous, colon, before_colon, body_first
     local joined = false
     local function push(frame)
-      if #stack >= max_depth then error() end
+      if #stack >= max_depth then error('limit:stack') end
       stack[#stack+1] = frame
     end
     local function token(text)
@@ -172,7 +172,7 @@ local function lexer(src)
           else
             -- Only the leading header tokens can carry a declaration name.
             if #stack == 0 and n < 7 and width > max_name_bytes and
-               ((head[1] == 'def' or head[1] == 'class') and n == 1 or head[2] == 'def' and n == 2) then error() end
+               ((head[1] == 'def' or head[1] == 'class') and n == 1 or head[2] == 'def' and n == 2) then error('limit:field') end
             token(width <= max_name_bytes and sub(src, first, pos-1) or '<word>')
           end
         elseif b == 34 or b == 39 then token('<literal>'); quote(b)
@@ -222,7 +222,7 @@ local function analyze(language, src, max_rows)
       local top = scopes[#scopes]
       if pending then
         if indent <= top.indent or alternate <= top.alternate then return 'partial' end
-        if #scopes >= max_depth then error() end
+        if #scopes >= max_depth then error('limit:scope') end
         scopes[#scopes+1] = {indent=indent, alternate=alternate, row=pending.row, parent=owner}
         owner = pending.row or owner
         pending = nil
@@ -259,7 +259,7 @@ local function analyze(language, src, max_rows)
           end
         elseif head[i] == '(' then i = i+1 end
         if colon ~= i or body_first == ';' then return 'partial' end
-        if count >= max_rows then error() end
+        if count >= max_rows then error('limit:rows') end
         local kind = keyword == 'class' and 'class' or (owner and owner[1] == 'class' and 'method' or 'func')
         local row = {kind, name, owner and owner[2] or '', decorator or first}
         count = count+1

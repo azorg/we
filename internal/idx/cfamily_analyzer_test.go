@@ -181,17 +181,18 @@ func TestCFamilyAnalyzerLimits(t *testing.T) {
 	if raw, err := script.Analyze(ctx, "int kept(void);"); !errors.Is(err, context.Canceled) || len(raw) != 0 {
 		t.Fatalf("cancelled call returned %d bytes, error %v", len(raw), err)
 	}
-	for _, source := range []string{
-		strings.Repeat("x", MaxSourceBytes+1),
-		strings.Repeat("int f(void);\n", idxlua.MaxRows+1),
-		strings.Repeat("(", 300) + strings.Repeat(")", 300),
-		strings.Repeat(";", 100001),
+	for _, tc := range []struct{ source, reason string }{
+		{strings.Repeat("x", MaxSourceBytes+1), "source size limit"},
+		{strings.Repeat("#define X 0\n", idxlua.MaxRows+1), "row count limit"},
+		{strings.Repeat("(", 4097), "delimiter nesting limit"},
 	} {
-		if raw, err := script.Analyze(t.Context(), source); err == nil || len(raw) != 0 {
-			t.Fatalf("limit failure returned %d bytes, error %v", len(raw), err)
+		if raw, err := script.Analyze(t.Context(), tc.source); err == nil || len(raw) != 0 || !strings.Contains(err.Error(), tc.reason) {
+			t.Fatalf("wanted %s, got %d bytes, error %v", tc.reason, len(raw), err)
 		}
 	}
-	raw, err := script.Analyze(t.Context(), strings.Repeat(" ", 65536)+"int kept(void);")
+	// Check that both the old lexer budget and the new nesting boundary are accepted.
+	source := strings.Repeat(";", 100001) + strings.Repeat("(", 4096) + strings.Repeat(")", 4096) + ";int kept(void);"
+	raw, err := script.Analyze(t.Context(), source)
 	if err != nil {
 		t.Fatal(err)
 	}

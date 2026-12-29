@@ -72,7 +72,7 @@ local function lex(src)
 
   local scan
   local function template(depth)
-    if depth > 16 then error() end
+    if depth > 16 then error('limit:interpolation') end
     pos = pos + 1
     while pos <= size do
       local i = src:find('[`$\\]', pos)
@@ -120,7 +120,7 @@ local function lex(src)
           word = '#literal'
         elseif ch:match('[%w_$]') then
           local _, stop = src:find('^[%w_$]+', pos)
-          if stop - pos >= 4096 then error() end
+          if stop - pos >= 4096 then error('limit:field') end
           word = src:sub(pos, stop)
           pos = stop + 1
         else
@@ -166,7 +166,7 @@ local function lex(src)
             frame.head = head
           end
           if closing[word] then
-            if #stack >= 128 then error() end
+            if #stack >= 128 then error('limit:stack') end
             if word == '(' then
               if head and head.kind == 'function' and head.stage == 'header' and head.angles == 0 then
                 role = 'parameters'
@@ -187,7 +187,7 @@ local function lex(src)
         end
         local token = {word = word, first = start, last = line, role = role}
         if visible then
-          if #tokens >= 65536 then error() end
+          if #tokens >= 65536 then error('limit:tokens') end
           tokens[#tokens+1] = token
           token.index = #tokens
           if pair then pair.stop = token.index end
@@ -243,7 +243,7 @@ local function analyze(language, src, max_rows)
     while i < limit do
       local w = word(i)
       if w == '<' then
-        if depth >= 128 then error() end
+        if depth >= 128 then error('limit:type') end
         depth = depth + 1
       elseif w == '>' then
         depth = depth - 1
@@ -329,7 +329,7 @@ local function analyze(language, src, max_rows)
   end
 
   local function emit(kind, name, owner, first, last)
-    if #rows >= max_rows then error() end
+    if #rows >= max_rows then error('limit:rows') end
     rows[#rows+1] = {kind, name, owner, tokens[first].first, tokens[last].last}
   end
 

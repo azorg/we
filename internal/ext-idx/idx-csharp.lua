@@ -73,7 +73,7 @@ local function lexer(src)
         end
       elseif b == 123 then
         depth = depth+1
-        if depth > 256 then error() end
+        if depth > 256 then error('limit:stack') end
         pos = pos+1
       elseif not comment() and not literal(recursion+1) then
         advance(pos+1)
@@ -92,7 +92,7 @@ local function lexer(src)
     if not verbatim and byte(src, i) == 64 then verbatim = true; i = i+1 end
     local quote = byte(src, i)
     if quote ~= 34 and not (quote == 39 and i == pos) then return false end
-    if recursion > max_depth then error() end
+    if recursion > max_depth then error('limit:interpolation') end
     local width = 1
     if quote == 34 and not verbatim then
       local quotes = run(i, quote)
@@ -255,7 +255,7 @@ local function analyze(language, src, max_rows)
     while token do
       local text = token[1]
       if close_for[text] then
-        if #stack >= 256 then error() end
+        if #stack >= 256 then error("limit:stack") end
         stack[#stack+1] = close_for[text]
       elseif closing[text] then
         if text ~= stack[#stack] then return end
@@ -282,14 +282,14 @@ local function analyze(language, src, max_rows)
 
   local function row(kind, name, owner, first)
     candidates = candidates+1
-    if candidates > max_rows then error() end
+    if candidates > max_rows then error('limit:rows') end
     local entry = {kind, name, owner, first}
     rows[candidates] = entry
     return entry
   end
 
   local function scope(kind, owner, depth)
-    if depth > max_depth then error() end
+    if depth > max_depth then error('limit:scope') end
     local h, file_namespace = {}, nil
     while token do
       local text = token[1]
@@ -349,7 +349,7 @@ local function analyze(language, src, max_rows)
       else
         h[#h+1] = take()
       end
-      if #h > 4096 then error() end
+      if #h > 4096 then error('limit:header') end
     end
     local bad, last_line = state()
     if depth ~= 0 or #h > 0 or bad then

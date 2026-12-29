@@ -29,7 +29,7 @@ const (
 	storePolicyVersion = "default-v2"
 
 	// storeAnalyzerVersion versions the built-in analyzers and their output.
-	storeAnalyzerVersion = "builtin-polyglot-v1"
+	storeAnalyzerVersion = "builtin-polyglot-v2"
 
 	// storeFormats lists the formats indexed by this build.
 	storeFormats = "go,doc,c,cpp,c-family,csharp,rust,lua,python,js,ts,bash"
@@ -230,7 +230,7 @@ func scanWorkspace(ctx context.Context, root string) ([]workspaceFile, error) {
 		if rerr != nil {
 			switch {
 			case errors.Is(rerr, errReadSizeLimit):
-				wf.revision = "limit"
+				return fileSizeLimitError(rel, wf.format, limit)
 			case errors.Is(rerr, errReadNotRegular):
 				wf.revision = "not-regular"
 			default:
@@ -330,11 +330,11 @@ func buildStoreFiles(ctx context.Context, scan []workspaceFile, prev map[string]
 				if cerr := ctx.Err(); cerr != nil {
 					return nil, cerr
 				}
-				return nil, fmt.Errorf("idx: analyze %s: %w", wf.rel, aerr)
+				return nil, fmt.Errorf("idx: analyze %q (%s): %w", wf.rel, wf.format, aerr)
 			}
 			reply, derr := decodeAnalysis(raw, wf.format, sf.lines, maxAnalysisReplyBytes, maxAnalysisRows)
 			if derr != nil {
-				return nil, fmt.Errorf("idx: analyze %s: %w", wf.rel, derr)
+				return nil, fmt.Errorf("idx: analyze %q (%s): %w", wf.rel, wf.format, derr)
 			}
 			sf.kind = wf.format
 			sf.partial = reply.partial
@@ -1064,6 +1064,10 @@ func syncStore(ctx context.Context, root string, full bool) (*storeSnapshot, err
 		}
 		if err != nil {
 			_ = h.CleanupFailed()
+		}
+		if storePrimaryCode(err) == sqlite.ResultFull {
+			err = fmt.Errorf("idx: store %q ran out of space or reached its size limit (%d bytes including sidecars): %w",
+				filepath.Base(h.Path()), storeMaxBytes, err)
 		}
 		closeErr := h.Close()
 		if err == nil {

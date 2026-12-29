@@ -574,6 +574,9 @@ func parseOne(ctx context.Context, root, rel string, meta FileMeta, idx *Index) 
 		limit = MaxDocBytes
 	}
 	data, err := readRegularFile(path, limit)
+	if errors.Is(err, errReadSizeLimit) {
+		return fileSizeLimitError(rel, classifySource(rel, ""), limit)
+	}
 	if err != nil {
 		meta.Kind = "skipped"
 		idx.Files = append(idx.Files, meta)
@@ -614,11 +617,11 @@ func parseOne(ctx context.Context, root, rel string, meta FileMeta, idx *Index) 
 			if cerr := ctx.Err(); cerr != nil {
 				return cerr
 			}
-			return fmt.Errorf("idx: analyze %s: %w", rel, aerr)
+			return fmt.Errorf("idx: analyze %q (%s): %w", rel, language, aerr)
 		}
 		reply, derr := decodeAnalysis(raw, language, lines, maxAnalysisReplyBytes, maxAnalysisRows)
 		if derr != nil {
-			return fmt.Errorf("idx: analyze %s: %w", rel, derr)
+			return fmt.Errorf("idx: analyze %q (%s): %w", rel, language, derr)
 		}
 		meta.Kind = language
 		meta.Partial = reply.partial

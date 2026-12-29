@@ -1,6 +1,7 @@
 -- File: "idx-c-family.lua"
 
 local cpp = false
+local max_tokens, max_stack = 2000000, 4096
 -- A bounded lexical outline, not a compiler. No includes, macro expansion,
 -- type lookup, or conditional evaluation. Byte positions order same-line rows.
 local function ident(s)
@@ -49,12 +50,12 @@ local function lex(src, emit)
       elseif not directive.name then directive.name = s end
       return
     end
-    if #tokens >= 100000 then error() end
+    if #tokens >= max_tokens then error('limit:tokens') end
     local t = {s=s, p=start, line=first, quoted=quoted}
     tokens[#tokens + 1] = t
     if quoted then return end
     if opens[s] then
-      if #stack >= 256 then error() end
+      if #stack >= max_stack then error("limit:stack") end
       stack[#stack + 1] = #tokens
     elseif closes[s] then
       local j = stack[#stack]
@@ -175,7 +176,7 @@ local function analyze(language, src, max_rows)
   local maxrows = max_rows
   local records = {}
   local function emit(kind, name, owner, start, last)
-    if #records >= maxrows then error() end
+    if #records >= maxrows then error('limit:rows') end
     records[#records + 1] = {p=start.p, order=#records + 1, row={kind, name, owner, start.line, last}}
   end
   local ts, partial = lex(src, emit)
@@ -331,7 +332,7 @@ local function analyze(language, src, max_rows)
 
   local scope
   scope = function(i, stop, owner, member, depth)
-    if depth > 32 then error() end
+    if depth > 32 then error("limit:scope") end
     while i < stop do
       if s(i) == ';' then i = i + 1
       elseif member and (s(i) == 'public' or s(i) == 'private' or s(i) == 'protected') and s(i + 1) == ':' then

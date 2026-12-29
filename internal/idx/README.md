@@ -97,7 +97,7 @@ const (
 	StorageSchemaVersion = 1
 
 	// MaxStoreBytes caps the combined SQLite store, journal, WAL and SHM size.
-	MaxStoreBytes int64 = 64 << 20
+	MaxStoreBytes int64 = 1024 * 1024 * 1024
 
 	// DefaultLimit is the default maximum number of result hits.
 	DefaultLimit = 200
@@ -106,10 +106,10 @@ const (
 	MaxLimit = 500
 
 	// MaxSourceBytes caps one indexed source file.
-	MaxSourceBytes = 4 << 20
+	MaxSourceBytes = 32 << 20
 
 	// MaxDocBytes caps one indexed document file.
-	MaxDocBytes = 4 << 20
+	MaxDocBytes = 32 << 20
 
 	// MaxCacheBytes caps the serialized index cache/export size.
 	MaxCacheBytes = 64 << 20
@@ -167,7 +167,7 @@ func Check(root string) (bool, string, error)
 ```
 
 <a name="CheckMaps"></a>
-## func [CheckMaps](<build.go#L1110-L1130>)
+## func [CheckMaps](<build.go#L1113-L1133>)
 
 CheckMaps compares the static maps rendered from idx with the map files
 on disk and returns one "<map path>: <reason>" line per drifted or
@@ -267,7 +267,7 @@ func ServeMCP(ctx context.Context, root, serverVersion string, in io.Reader, out
 ```
 
 <a name="SetSourceAnalyzer"></a>
-## func [SetSourceAnalyzer](<analyze.go#L51-L55>)
+## func [SetSourceAnalyzer](<analyze.go#L52-L56>)
 
 SetSourceAnalyzer installs the host analyzer used during index builds.
 
@@ -285,7 +285,7 @@ func TruncateOutput(text string, max int) string
 ```
 
 <a name="WriteMaps"></a>
-## func [WriteMaps](<build.go#L1090-L1104>)
+## func [WriteMaps](<build.go#L1093-L1107>)
 
 WriteMaps regenerates the static package/document maps of the workspace.
 
@@ -487,7 +487,7 @@ func LoadFresh(root string) (*Index, error)
 ```
 
 <a name="Maps"></a>
-## type [Maps](<build.go#L1022-L1026>)
+## type [Maps](<build.go#L1025-L1029>)
 
 Maps holds the rendered static index maps of a workspace.
 
@@ -500,7 +500,7 @@ type Maps struct {
 ```
 
 <a name="RenderMaps"></a>
-### func [RenderMaps](<build.go#L1046-L1087>)
+### func [RenderMaps](<build.go#L1049-L1090>)
 
 RenderMaps renders the static package/document maps of the workspace from
 an index without writing files.
@@ -583,7 +583,7 @@ type Section struct {
 ```
 
 <a name="SourceAnalyzer"></a>
-## type [SourceAnalyzer](<analyze.go#L25-L27>)
+## type [SourceAnalyzer](<analyze.go#L26-L28>)
 
 SourceAnalyzer is the host-provided analyzer for non-Go source formats.
 It receives only the classified language and the file text and returns the

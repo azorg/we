@@ -40,15 +40,15 @@ Package idxlua runs embedded and user language analyzers without extension capab
 <a name="MaxReplyBytes"></a>
 ```go
 const (
-	maxSourceBytes  = 4 << 20
+	maxSourceBytes  = 32 << 20
 	maxFieldBytes   = 4096
-	analysisTimeout = 5 * time.Second
+	analysisTimeout = time.Minute
 
 	// MaxRows bounds the number of declarations in one reply.
-	MaxRows = 1000
+	MaxRows = 100_000
 
 	// MaxReplyBytes bounds the encoded reply sent to the index host.
-	MaxReplyBytes = 1 << 20
+	MaxReplyBytes = 64 << 20
 )
 ```
 
@@ -165,7 +165,7 @@ func (b *Builtin) Formats() string
 ```
 
 <a name="Script"></a>
-## type [Script](<analyze.go#L53-L57>)
+## type [Script](<analyze.go#L56-L60>)
 
 Script is a compiled, immutable analyzer. Each call uses its own Lua state.
 
@@ -178,7 +178,7 @@ type Script struct {
 ```
 
 <a name="NewBash"></a>
-### func [NewBash](<analyze.go#L60-L62>)
+### func [NewBash](<analyze.go#L63-L65>)
 
 NewBash compiles the embedded Bash analyzer without reading the workspace.
 
@@ -187,7 +187,7 @@ func NewBash() (*Script, error)
 ```
 
 <a name="NewCFamily"></a>
-### func [NewCFamily](<analyze.go#L76-L85>)
+### func [NewCFamily](<analyze.go#L79-L88>)
 
 NewCFamily compiles the C-family analyzer for a host-classified language.
 Headers use the same parser as C++, with support for C declarations.
@@ -197,7 +197,7 @@ func NewCFamily(language string) (*Script, error)
 ```
 
 <a name="NewCSharp"></a>
-### func [NewCSharp](<analyze.go#L88-L90>)
+### func [NewCSharp](<analyze.go#L91-L93>)
 
 NewCSharp compiles the embedded C# source analyzer without reading the workspace.
 
@@ -206,7 +206,7 @@ func NewCSharp() (*Script, error)
 ```
 
 <a name="NewJavaScript"></a>
-### func [NewJavaScript](<analyze.go#L93-L95>)
+### func [NewJavaScript](<analyze.go#L96-L98>)
 
 NewJavaScript compiles the embedded JavaScript source analyzer.
 
@@ -215,7 +215,7 @@ func NewJavaScript() (*Script, error)
 ```
 
 <a name="NewLua"></a>
-### func [NewLua](<analyze.go#L65-L67>)
+### func [NewLua](<analyze.go#L68-L70>)
 
 NewLua compiles the embedded Lua source analyzer without reading the workspace.
 
@@ -237,7 +237,7 @@ func NewPython() (*Script, error)
 ```
 
 <a name="NewRust"></a>
-### func [NewRust](<analyze.go#L70-L72>)
+### func [NewRust](<analyze.go#L73-L75>)
 
 NewRust compiles the embedded Rust analyzer without reading the workspace.
 
@@ -246,7 +246,7 @@ func NewRust() (*Script, error)
 ```
 
 <a name="NewTypeScript"></a>
-### func [NewTypeScript](<analyze.go#L98-L100>)
+### func [NewTypeScript](<analyze.go#L101-L103>)
 
 NewTypeScript compiles the embedded TypeScript source analyzer.
 
@@ -255,7 +255,7 @@ func NewTypeScript() (*Script, error)
 ```
 
 <a name="Script.Analyze"></a>
-### func (*Script) [Analyze](<analyze.go#L136-L144>)
+### func (*Script) [Analyze](<analyze.go#L139-L147>)
 
 Analyze runs the analyzer on source text and returns the internal reply envelope.
 
@@ -264,7 +264,7 @@ func (s *Script) Analyze(ctx context.Context, source string) ([]byte, error)
 ```
 
 <a name="Script.AnalyzeLanguage"></a>
-### func (*Script) [AnalyzeLanguage](<analyze.go#L147-L182>)
+### func (*Script) [AnalyzeLanguage](<analyze.go#L150-L185>)
 
 AnalyzeLanguage runs the analyzer for a language declared by its descriptor.
 
