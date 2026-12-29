@@ -1603,13 +1603,13 @@ func TestMouseClickInEditorSetsCursorWithoutText(t *testing.T) {
 	raw := bufio.NewReader(strings.NewReader("[<0;5;20M"))
 	_, _ = raw.Peek(1)
 	s := &session{
-		rawReader:  raw,
-		editorRow:  20,
-		editBuffer: []rune("hello"),
-		editorTopRow:       20,
-		editorRowsRendered: 1,
+		rawReader:              raw,
+		editorRow:              20,
+		editBuffer:             []rune("hello"),
+		editorTopRow:           20,
+		editorRowsRendered:     1,
 		editorWinStartRendered: 0,
-		editorLinesRendered: []string{"hello"},
+		editorLinesRendered:    []string{"hello"},
 	}
 	s.handleRawKey(context.Background(), 27, 0, nil)
 	if got := string(s.editBuffer); got != "hello" {

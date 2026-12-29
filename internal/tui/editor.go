@@ -2119,8 +2119,9 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 	// click places the cursor, a double click selects the word and a triple
 	// click the whole visual line (pi selection granularity); dragging extends
 	// the selection.
-	if button&3 == 0 && s.observing == "" && s.editorRow > 0 && y == s.editorRow && x >= 1 {
+	if button&3 == 0 && s.observing == "" && x >= 1 {
 		if row, col, ok := s.editorSelectionCell(x, y); ok {
+			s.setCursorForEditorCell(row, col)
 			word, hasWord := wordRangeAt(s.editorLinesRendered[row], col)
 			count := s.advanceClickCount(time.Now(), y, false, word, hasWord)
 			switch count {
@@ -2128,28 +2129,16 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 				if hasWord {
 					s.editorSel = editorSelection{active: true, drag: true, gran: "word",
 						aRow: row, aCol: word.start, hRow: row, hCol: word.end, wStart: word.start, wEnd: word.end}
-					s.setCursorForEditorCell(row, col)
 					return
 				}
 			case 3:
 				s.editorSel = editorSelection{active: true, drag: true, gran: "line",
 					aRow: row, aCol: 0, hRow: row, hCol: VisibleWidthLine(s.editorLinesRendered[row]), lEnd: VisibleWidthLine(s.editorLinesRendered[row])}
-				s.setCursorForEditorCell(row, col)
 				return
 			}
 			s.editorSelectionStart(row, col)
-			s.setCursorForEditorCell(row, col)
 			return
 		}
-		idx := x - 1
-		if idx < 0 {
-			idx = 0
-		}
-		if idx > len(s.editBuffer) {
-			idx = len(s.editBuffer)
-		}
-		s.cursor = idx
-		return
 	}
 	// Only transcript gestures can activate links.
 	if button&3 == 0 && y >= 1 {
@@ -2193,36 +2182,17 @@ func (s *session) selectionSourceLineFor(line int, history bool) string {
 	return lines[line]
 }
 
-// setCursorForEditorCell moves the editor cursor to the visual row/column of
-// the rendered editor row (used by the click selection gesture).
+// setCursorForEditorCell uses the same rune boundaries and column limits as
+// keyboard navigation, including when several visual rows have identical text.
 func (s *session) setCursorForEditorCell(row, col int) {
-	if row < 0 || row >= len(s.editorLinesRendered) {
+	rows := editorVisualRows(s.editBuffer, s.editorWrapWidth())
+	if row < 0 || row >= len(rows) {
 		return
 	}
-	text := s.editorLinesRendered[row]
-	idx := editorRuneIndexAtVisualCol([]rune(text), col)
-	// The rendered row is a visual segment of the wrapped buffer; find its
-	// buffer offset by matching the segment text.
-	offset := 0
-	remaining := string(s.editBuffer)
-	for offset < len(remaining) {
-		nl := strings.IndexRune(remaining[offset:], '\n')
-		end := len(remaining)
-		if nl >= 0 {
-			end = offset + nl
-		}
-		segment := remaining[offset:end]
-		if segment == text {
-			s.cursor = offset + idx
-			return
-		}
-		if offset+nl < len(remaining) {
-			offset += nl + 1
-		} else {
-			break
-		}
-	}
-	s.cursor = idx
+	target := rows[row]
+	col = min(col, editorRowMaxVisualCol(s.editBuffer, rows, row))
+	s.cursor = target.start + editorRuneIndexAtVisualCol(s.editBuffer[target.start:target.end], col)
+	s.resetPreferredCol()
 }
 
 func (s *session) scrollTop() {

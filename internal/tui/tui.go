@@ -2748,7 +2748,12 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		if editorHeight < 1 {
 			editorHeight = 1
 		}
-		if cursorRow >= editorHeight {
+		// Keep the clicked line under the pointer for dragging and repeated
+		// clicks instead of snapping it to the bottom of a scrolled editor.
+		if s.editorSel.active && cursorRow == s.editorSel.aRow &&
+			cursorRow >= s.editorWinStartRendered && cursorRow < s.editorWinStartRendered+editorHeight {
+			editorWinStart = s.editorWinStartRendered
+		} else if cursorRow >= editorHeight {
 			editorWinStart = cursorRow - editorHeight + 1
 		}
 		if editorWinStart+editorHeight > len(editorLines) {

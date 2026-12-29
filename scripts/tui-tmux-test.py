@@ -486,6 +486,28 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         save_artifact("UI-003", "we")
         return "multiline and 100-char soft-wrap cursor exact"
 
+    # UI-110: click a soft-wrapped prompt, including a different row after resize.
+    def ui110():
+        start_we()
+        tmux.send("we", text="x" * 100)
+        tmux.wait_until("we", lambda ls: ls[19:21] == ["x" * 79, "x" * 21], 2, "wrapped prompt")
+        tmux.send("we", text="\x1b[<0;3;21M\x1b[<0;3;21mZ")
+        tmux.wait_until("we", lambda ls: ls[19:21] == ["x" * 79, "xxZ" + "x" * 19]
+                        and tmux.cursor("we") == (3, 20), 1, "insertion after the 81st x")
+        save_artifact("UI-110", "we")
+        tmux.resize("we", 60, 24)
+        # The compact footer frees one more row above it.
+        tail = "x" * 22 + "Z" + "x" * 19
+        tmux.wait_until("we", lambda ls: ls[20:22] == ["x" * 59, tail]
+                        and tmux.cursor("we") == (23, 21), 2, "reflow after resize")
+        tmux.send("we", text="\x1b[<0;3;21M\x1b[<0;3;21mY")
+        tmux.wait_until("we", lambda ls: ls[20:22] == ["xxY" + "x" * 56, "x" + tail]
+                        and tmux.cursor("we") == (3, 20), 1, "click on the other visual row")
+        save_artifact("UI-110-resize", "we")
+        return "wrapped editor accepts clicks and typing before and after resize"
+
+    record("UI-110", ui110)
+
     def check_branch(text, first, second, count):
         def selected(lines, index, label):
             x, y = tmux.cursor("we")
