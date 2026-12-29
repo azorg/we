@@ -5,6 +5,7 @@ package idx
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -831,6 +832,180 @@ func TestFrontMatterTitle(t *testing.T) {
 	plain := []byte("# Guide Title\n\nBody.\n")
 	if doc, _ := parseDocFile("docs/guide.md", plain, countLines(plain)); doc.Title != "Guide Title" {
 		t.Errorf("plain title = %q, want %q", doc.Title, "Guide Title")
+	}
+}
+
+// TestLoadIndexRefreshesDecodedCache verifies that a cached decoded index is
+// reused only while the cache file identity matches the one that was read.
+func TestLoadIndexRefreshesDecodedCache(t *testing.T) {
+	root := writeFixture(t)
+	t.Setenv("WEIDX_CACHE", t.TempDir())
+	legacy, err := LegacyCachePath(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := rebuild(context.Background(), canonicalRootMust(t, root), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := saveIndex(context.Background(), legacy, first); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := loadIndex(legacy)
+	if err != nil || len(loaded.Files) != len(first.Files) {
+		t.Fatalf("initial load: %v", err)
+	}
+	writeFile(t, root, "extra.txt", "Needle inside\n")
+	second, err := rebuild(context.Background(), canonicalRootMust(t, root), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := saveIndex(context.Background(), legacy, second); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err = loadIndex(legacy)
+	if err != nil || len(loaded.Files) != len(second.Files) || len(loaded.Files) == len(first.Files) {
+		t.Fatalf("stale decoded cache after rebuild: %v", err)
+	}
+	raw, err := os.ReadFile(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	updated := strings.Replace(string(raw), `"module":"example.com/fixture"`, `"module":"example.com/fixturX"`, 1)
+	if updated == string(raw) || len(updated) != len(raw) {
+		t.Fatalf("cache fixture must change bytes without changing size")
+	}
+	if err := os.WriteFile(legacy, []byte(updated), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(legacy, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err = loadIndex(legacy)
+	if err != nil || loaded.Module != "example.com/fixturX" {
+		t.Fatalf("in-place cache rewrite not re-read: module=%q err=%v", loadedModule(loaded), err)
+	}
+	if err := os.Remove(legacy); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(root, "extra.txt"), legacy); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := loadIndex(legacy); err == nil {
+		t.Fatal("loadIndex served a memoized index through a symlink")
+	}
+}
+
+// canonicalRootMust resolves a temporary root for legacy cache tests.
+func canonicalRootMust(t *testing.T, root string) string {
+	t.Helper()
+	abs, err := canonicalRoot(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return abs
+}
+
+// loadedModule returns the module of a loaded index for failure messages.
+func loadedModule(idx *Index) string {
+	if idx == nil {
+		return ""
+	}
+	return idx.Module
+}
+
+// TestReadRegularFileLimits verifies size limits, empty files and symlink
+// refusal of readRegularFile.
+func TestReadRegularFileLimits(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, root, "ok.txt", "0123456789")
+	path := filepath.Join(root, "ok.txt")
+	data, err := readRegularFile(path, 10)
+	if err != nil || string(data) != "0123456789" {
+		t.Fatalf("exact limit read: %q err=%v", string(data), err)
+	}
+	if _, err := readRegularFile(path, 9); err == nil {
+		t.Fatal("oversized file accepted")
+	}
+	writeFile(t, root, "empty.txt", "")
+	data, err = readRegularFile(filepath.Join(root, "empty.txt"), 10)
+	if err != nil || len(data) != 0 {
+		t.Fatalf("empty file read: %q err=%v", string(data), err)
+	}
+	big := filepath.Join(root, "big.txt")
+	if werr := os.WriteFile(big, []byte(strings.Repeat("x", 600)), 0o644); werr != nil {
+		t.Fatal(werr)
+	}
+	if _, err := readRegularFile(big, 512); err == nil {
+		t.Fatal("600-byte file accepted with a 512-byte limit")
+	}
+	link := filepath.Join(root, "link.txt")
+	if serr := os.Symlink(path, link); serr != nil {
+		t.Fatal(serr)
+	}
+	if _, err := readRegularFile(link, 10); err == nil {
+		t.Fatal("symlink accepted")
+	}
+	if _, err := readRegularFile(filepath.Join(root, "missing.txt"), 10); err == nil {
+		t.Fatal("missing file accepted")
+	}
+	if _, err := readRegularFile(root, 10); err == nil {
+		t.Fatal("directory accepted")
+	}
+}
+
+// TestRefsOrderLimitAcrossChunks verifies that the parallel reference scan
+// keeps index order, exact limits and unreadable-file skipping.
+func TestRefsOrderLimitAcrossChunks(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("WEIDX_CACHE", t.TempDir())
+	const total = refsChunkFiles*2 + 7
+	var want []string
+	for i := 0; i < total; i++ {
+		content := fmt.Sprintf("line %d\n", i)
+		if i%3 == 0 {
+			content += "needle here\n"
+		}
+		if i%6 == 0 {
+			content += "needle again\n"
+		}
+		name := fmt.Sprintf("f%03d.txt", i)
+		writeFile(t, root, name, content)
+	}
+	ix, err := Build(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range ix.Files {
+		data, rerr := os.ReadFile(filepath.Join(root, f.Path))
+		if rerr != nil {
+			t.Fatal(rerr)
+		}
+		for i, line := range strings.Split(string(data), "\n") {
+			if strings.Contains(line, "needle") {
+				want = append(want, fmt.Sprintf("%s:%d: %s", f.Path, i+1, line))
+			}
+		}
+	}
+	hits, err := Refs(root, ix, "needle", 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := FormatHits(hits); got != strings.Join(want, "\n") {
+		t.Fatalf("parallel refs mismatch:\ngot  %q\nwant %q", got, strings.Join(want, "\n"))
+	}
+	for _, limit := range []int{1, 5, refsChunkFiles, refsChunkFiles + 1} {
+		limited, lerr := Refs(root, ix, "needle", limit)
+		if lerr != nil {
+			t.Fatal(lerr)
+		}
+		if len(limited) != limit || FormatHits(limited) != strings.Join(want[:limit], "\n") {
+			t.Fatalf("limit %d: got %d hits %q", limit, len(limited), FormatHits(limited))
+		}
 	}
 }
 

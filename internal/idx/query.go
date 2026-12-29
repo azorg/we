@@ -3,12 +3,15 @@
 package idx
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	pathpkg "path"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync"
 )
 
 // ErrPartial reports a structural query that depends on partial analysis.
@@ -286,41 +289,127 @@ func refs(ctx context.Context, root string, idx *Index, name string, limit int) 
 	if name == "" || idx == nil {
 		return nil, nil
 	}
-	var out []Hit
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if limit <= 0 {
+		return nil, nil
+	}
+	needle := []byte(name)
+	files := make([]FileMeta, 0, len(idx.Files))
 	for _, f := range idx.Files {
+		if f.Kind != "binary" && f.Kind != "skipped" {
+			files = append(files, f)
+		}
+	}
+	var out []Hit
+	for start := 0; start < len(files); start += refsChunkFiles {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if len(out) >= limit {
-			break
+		end := start + refsChunkFiles
+		if end > len(files) {
+			end = len(files)
 		}
-		if f.Kind == "binary" || f.Kind == "skipped" {
-			continue
+		res, err := refsScanChunk(ctx, root, files[start:end], needle, limit)
+		if err != nil {
+			return nil, err
 		}
-		limitBytes := int64(MaxSourceBytes)
-		if f.Kind == "doc" {
-			limitBytes = MaxDocBytes
-		}
-		path := filepath.Join(root, filepath.FromSlash(f.Path))
-		data, err := readRegularFile(path, limitBytes)
-		if err != nil || len(data) == 0 {
-			continue
-		}
-		for i, line := range strings.Split(string(data), "\n") {
-			if !strings.Contains(line, name) {
-				continue
+		for i := range res {
+			for _, h := range res[i] {
+				out = append(out, h)
+				if len(out) >= limit {
+					return out, nil
+				}
 			}
-			text := truncateText(strings.TrimSpace(line), maxRefLineBytes)
+		}
+	}
+	return out, nil
+}
+
+// refsChunkFiles is the ordered batch size for parallel reference scans.
+const refsChunkFiles = 64
+
+// refsScanChunk scans one ordered batch of files in parallel and returns
+// hits in batch order. Unreadable files contribute no hits, as in a serial scan.
+func refsScanChunk(ctx context.Context, root string, files []FileMeta, needle []byte, limit int) ([][]Hit, error) {
+	res := make([][]Hit, len(files))
+	workers := runtime.GOMAXPROCS(0)
+	if workers > 4 {
+		workers = 4
+	}
+	if workers > len(files) {
+		workers = len(files)
+	}
+	if workers <= 1 {
+		for i, f := range files {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			res[i] = refsScanFile(root, f, needle, limit)
+		}
+		return res, nil
+	}
+	var wg sync.WaitGroup
+	var firstErr error
+	var errOnce sync.Once
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func(w int) {
+			defer wg.Done()
+			for i := w; i < len(files); i += workers {
+				if err := ctx.Err(); err != nil {
+					errOnce.Do(func() { firstErr = err })
+					return
+				}
+				res[i] = refsScanFile(root, files[i], needle, limit)
+			}
+		}(w)
+	}
+	wg.Wait()
+	if firstErr != nil {
+		return nil, firstErr
+	}
+	return res, nil
+}
+
+// refsScanFile scans one indexed file for lines mentioning needle.
+func refsScanFile(root string, f FileMeta, needle []byte, limit int) []Hit {
+	limitBytes := int64(MaxSourceBytes)
+	if f.Kind == "doc" {
+		limitBytes = MaxDocBytes
+	}
+	path := filepath.Join(root, filepath.FromSlash(f.Path))
+	data, err := readRegularFile(path, limitBytes)
+	if err != nil || len(data) == 0 {
+		return nil
+	}
+	var out []Hit
+	for start, lineNo := 0, 1; start <= len(data); lineNo++ {
+		var line []byte
+		next := -1
+		if i := bytes.IndexByte(data[start:], '\n'); i >= 0 {
+			line = data[start : start+i]
+			next = start + i + 1
+		} else {
+			line = data[start:]
+		}
+		if bytes.Contains(line, needle) {
+			text := truncateText(strings.TrimSpace(string(line)), maxRefLineBytes)
 			out = append(out, Hit{
-				Path: f.Path, Start: i + 1, End: i + 1, Line: i + 1,
+				Path: f.Path, Start: lineNo, End: lineNo, Line: lineNo,
 				Kind: "ref", Text: RedactLine(text),
 			})
 			if len(out) >= limit {
 				break
 			}
 		}
+		if next < 0 {
+			break
+		}
+		start = next
 	}
-	return out, nil
+	return out
 }
 
 // File returns declarations, sections and the document entry of matching files.
