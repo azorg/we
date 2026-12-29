@@ -1589,7 +1589,6 @@ type Provider struct {
     Provider describes one configured LLM provider endpoint and its models.
 
 type ProviderAutoResumeConfig struct {
-
 	// Disable turns off the long retry phase only.
 	Disable bool `yaml:"disable" json:"disable"`
 

@@ -296,7 +296,7 @@ func SetPanicHook(f func())
 ```
 
 <a name="WithHeadlessProviderResume"></a>
-## func [WithHeadlessProviderResume](<provider_resume.go#L34-L36>)
+## func [WithHeadlessProviderResume](<provider_resume.go#L33-L35>)
 
 WithHeadlessProviderResume selects the finite admission window and passes
 that mode through to child turns without changing their parent deadline.
@@ -1110,14 +1110,13 @@ func (p Pricing) HasTokenPricing() bool
 ```
 
 <a name="ProviderResumePolicy"></a>
-## type [ProviderResumePolicy](<provider_resume.go#L21-L28>)
+## type [ProviderResumePolicy](<provider_resume.go#L21-L27>)
 
 ProviderResumePolicy configures long retries for prepared model requests.
 A zero policy leaves them off for callers that do not opt in.
 
 ```go
 type ProviderResumePolicy struct {
-
 	// Delay is the initial interval before a long retry.
 	Delay time.Duration
 
@@ -1127,14 +1126,13 @@ type ProviderResumePolicy struct {
 ```
 
 <a name="RecoveryProposalDecision"></a>
-## type [RecoveryProposalDecision](<recovery_proposals.go#L26-L33>)
+## type [RecoveryProposalDecision](<recovery_proposals.go#L25-L31>)
 
 RecoveryProposalDecision is one callback's strict decision. The zero value
 abstains; a denial or delay never grants permission to retry.
 
 ```go
 type RecoveryProposalDecision struct {
-
 	// Kind is "", "abstain", "deny" or "delay"; other values fail closed.
 	Kind string
 
@@ -1144,14 +1142,13 @@ type RecoveryProposalDecision struct {
 ```
 
 <a name="RecoveryProposalInput"></a>
-## type [RecoveryProposalInput](<recovery_proposals.go#L14-L22>)
+## type [RecoveryProposalInput](<recovery_proposals.go#L14-L21>)
 
 RecoveryProposalInput is the closed, minimal input passed to every
 recovery proposal callback.
 
 ```go
 type RecoveryProposalInput struct {
-
 	// Reason is the closed transient-error classification (network,
 	// header_timeout or provider_unavailable).
 	Reason string
@@ -1162,7 +1159,7 @@ type RecoveryProposalInput struct {
 ```
 
 <a name="RecoveryProposalSnapshot"></a>
-## type [RecoveryProposalSnapshot](<recovery_proposals.go#L38-L45>)
+## type [RecoveryProposalSnapshot](<recovery_proposals.go#L36-L42>)
 
 RecoveryProposalSnapshot is one ordered, immutable snapshot of active
 authorized participants. Current reports whether every captured scope,
@@ -1170,7 +1167,6 @@ grant and runtime generation remains valid.
 
 ```go
 type RecoveryProposalSnapshot struct {
-
 	// Current rechecks the captured scope and exact participant identities.
 	Current func(context.Context) bool
 
@@ -1180,7 +1176,7 @@ type RecoveryProposalSnapshot struct {
 ```
 
 <a name="RecoveryProposalSource"></a>
-## type [RecoveryProposalSource](<recovery_proposals.go#L49>)
+## type [RecoveryProposalSource](<recovery_proposals.go#L46>)
 
 RecoveryProposalSource supplies the snapshot for one admitted candidate.
 A nil source leaves the Go-only path unchanged; an error fails closed.

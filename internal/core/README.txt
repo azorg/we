@@ -683,7 +683,6 @@ func (p Pricing) HasTokenPricing() bool
     HasTokenPricing reports whether any per-token price is configured.
 
 type ProviderResumePolicy struct {
-
 	// Delay is the initial interval before a long retry.
 	Delay time.Duration
 
@@ -694,7 +693,6 @@ type ProviderResumePolicy struct {
     A zero policy leaves them off for callers that do not opt in.
 
 type RecoveryProposalDecision struct {
-
 	// Kind is "", "abstain", "deny" or "delay"; other values fail closed.
 	Kind string
 
@@ -705,7 +703,6 @@ type RecoveryProposalDecision struct {
     abstains; a denial or delay never grants permission to retry.
 
 type RecoveryProposalInput struct {
-
 	// Reason is the closed transient-error classification (network,
 	// header_timeout or provider_unavailable).
 	Reason string
@@ -717,7 +714,6 @@ type RecoveryProposalInput struct {
     proposal callback.
 
 type RecoveryProposalSnapshot struct {
-
 	// Current rechecks the captured scope and exact participant identities.
 	Current func(context.Context) bool
 

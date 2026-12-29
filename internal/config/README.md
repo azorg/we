@@ -2953,13 +2953,12 @@ type Provider struct {
 ```
 
 <a name="ProviderAutoResumeConfig"></a>
-## type [ProviderAutoResumeConfig](<provider_resume.go#L21-L31>)
+## type [ProviderAutoResumeConfig](<provider_resume.go#L21-L30>)
 
 ProviderAutoResumeConfig controls long retries of the current model request.
 
 ```go
 type ProviderAutoResumeConfig struct {
-
 	// Disable turns off the long retry phase only.
 	Disable bool `yaml:"disable" json:"disable"`
 
@@ -2972,7 +2971,7 @@ type ProviderAutoResumeConfig struct {
 ```
 
 <a name="ProviderAutoResumeConfig.Delays"></a>
-### func (ProviderAutoResumeConfig) [Delays](<provider_resume.go#L34-L43>)
+### func (ProviderAutoResumeConfig) [Delays](<provider_resume.go#L33-L42>)
 
 Delays returns the local backoff intervals after applying defaults.
 
@@ -2981,7 +2980,7 @@ func (c ProviderAutoResumeConfig) Delays() (delay, limit time.Duration)
 ```
 
 <a name="ProviderAutoResumeConfig.UnmarshalJSON"></a>
-### func (*ProviderAutoResumeConfig) [UnmarshalJSON](<provider_resume.go#L101-L148>)
+### func (*ProviderAutoResumeConfig) [UnmarshalJSON](<provider_resume.go#L100-L147>)
 
 UnmarshalJSON checks the original scalar type and lexeme before conversion.
 

@@ -29,9 +29,12 @@ agent tool `idx` and the stdio MCP bridge `we idx mcp`.
 - [func CachePath](#CachePath)
 - [func Check](#Check)
 - [func CheckMaps](#CheckMaps)
+- [func ExportJSON](#ExportJSON)
+- [func ExportJSONContext](#ExportJSONContext)
 - [func FindRoot](#FindRoot)
 - [func FormatHits](#FormatHits)
 - [func FormatMCPError](#FormatMCPError)
+- [func LegacyCachePath](#LegacyCachePath)
 - [func NormalizeAction](#NormalizeAction)
 - [func RedactLine](#RedactLine)
 - [func ServeMCP](#ServeMCP)
@@ -50,6 +53,8 @@ agent tool `idx` and the stdio MCP bridge `we idx mcp`.
   - [func Sym](#Sym)
 - [type Index](#Index)
   - [func Build](#Build)
+  - [func Export](#Export)
+  - [func ExportContext](#ExportContext)
   - [func Load](#Load)
   - [func LoadFresh](#LoadFresh)
 - [type Maps](#Maps)
@@ -70,6 +75,8 @@ agent tool `idx` and the stdio MCP bridge `we idx mcp`.
 ## Constants
 
 <a name="SchemaVersion"></a>
+<a name="StorageSchemaVersion"></a>
+<a name="MaxStoreBytes"></a>
 <a name="DefaultLimit"></a>
 <a name="MaxLimit"></a>
 <a name="MaxSourceBytes"></a>
@@ -80,8 +87,14 @@ Workspace index limits, versions and defaults.
 
 ```go
 const (
-	// SchemaVersion is the cache JSON format version.
+	// SchemaVersion is the cache JSON/export format version (v2).
 	SchemaVersion = 2
+
+	// StorageSchemaVersion is the SQLite store schema version (ADR-0087).
+	StorageSchemaVersion = 1
+
+	// MaxStoreBytes caps the combined SQLite store, journal, WAL and SHM size.
+	MaxStoreBytes int64 = 64 << 20
 
 	// DefaultLimit is the default maximum number of result hits.
 	DefaultLimit = 200
@@ -123,26 +136,27 @@ var ErrPartial = errors.New("idx: partial analysis results in index; structural 
 ```
 
 <a name="CachePath"></a>
-## func [CachePath](<build.go#L79-L98>)
+## func [CachePath](<build.go#L81-L100>)
 
-CachePath returns the index cache path for root. The cache lives outside
-the repository: $WEIDX_CACHE, $XDG_CACHE_HOME/we-idx or ~/.cache/we-idx.
+CachePath returns the active SQLite index cache path for root. The store
+lives outside the repository in a dedicated private directory (see
+storeDirName). LegacyCachePath returns the previous JSON v2 cache path.
 
 ```go
 func CachePath(root string) (string, error)
 ```
 
 <a name="Check"></a>
-## func [Check](<build.go#L353-L376>)
+## func [Check](<build.go#L321-L323>)
 
-Check reports whether the cache exists and is fresh without rebuilding.
+Check reports whether the store exists and is fresh without rebuilding.
 
 ```go
 func Check(root string) (bool, string, error)
 ```
 
 <a name="CheckMaps"></a>
-## func [CheckMaps](<build.go#L1101-L1121>)
+## func [CheckMaps](<build.go#L1107-L1127>)
 
 CheckMaps compares the static maps rendered from idx with the map files
 on disk and returns one "<map path>: <reason>" line per drifted or
@@ -153,8 +167,26 @@ nothing is written.
 func CheckMaps(root string, idx *Index) ([]string, error)
 ```
 
+<a name="ExportJSON"></a>
+## func [ExportJSON](<export.go#L47-L49>)
+
+ExportJSON marshals the v2-compatible snapshot projection as compact JSON.
+
+```go
+func ExportJSON(root string) ([]byte, error)
+```
+
+<a name="ExportJSONContext"></a>
+## func [ExportJSONContext](<export.go#L52-L58>)
+
+ExportJSONContext marshals the projection using a cancellable context.
+
+```go
+func ExportJSONContext(ctx context.Context, root string) ([]byte, error)
+```
+
 <a name="FindRoot"></a>
-## func [FindRoot](<build.go#L30-L56>)
+## func [FindRoot](<build.go#L31-L57>)
 
 FindRoot returns the workspace root for start: the nearest directory
 containing go.mod or .git, or the absolute start directory itself.
@@ -164,7 +196,7 @@ func FindRoot(start string) (string, error)
 ```
 
 <a name="FormatHits"></a>
-## func [FormatHits](<query.go#L430-L477>)
+## func [FormatHits](<query.go#L523-L570>)
 
 FormatHits renders hits as compact text lines.
 
@@ -181,8 +213,18 @@ FormatMCPError is a small helper for protocol error messages.
 func FormatMCPError(code int, message string) string
 ```
 
+<a name="LegacyCachePath"></a>
+## func [LegacyCachePath](<build.go#L104-L123>)
+
+LegacyCachePath returns the JSON v2 cache path for root used by the
+previous index client. The SQLite store never writes this file.
+
+```go
+func LegacyCachePath(root string) (string, error)
+```
+
 <a name="NormalizeAction"></a>
-## func [NormalizeAction](<query.go#L35-L45>)
+## func [NormalizeAction](<query.go#L37-L47>)
 
 NormalizeAction maps user/MCP action aliases to canonical actions.
 
@@ -223,7 +265,7 @@ func SetSourceAnalyzer(analyzer SourceAnalyzer)
 ```
 
 <a name="TruncateOutput"></a>
-## func [TruncateOutput](<query.go#L130-L138>)
+## func [TruncateOutput](<query.go#L195-L203>)
 
 TruncateOutput caps text at max bytes with an explicit marker.
 
@@ -232,7 +274,7 @@ func TruncateOutput(text string, max int) string
 ```
 
 <a name="WriteMaps"></a>
-## func [WriteMaps](<build.go#L1081-L1095>)
+## func [WriteMaps](<build.go#L1087-L1101>)
 
 WriteMaps regenerates the static package/document maps of the workspace.
 
@@ -241,7 +283,7 @@ func WriteMaps(root string, idx *Index) error
 ```
 
 <a name="Decl"></a>
-## type [Decl](<types.go#L41-L49>)
+## type [Decl](<types.go#L47-L55>)
 
 Decl is one Go declaration.
 
@@ -258,7 +300,7 @@ type Decl struct {
 ```
 
 <a name="Doc"></a>
-## type [Doc](<types.go#L61-L65>)
+## type [Doc](<types.go#L67-L71>)
 
 Doc is one indexed document with a title and line count.
 
@@ -271,7 +313,7 @@ type Doc struct {
 ```
 
 <a name="FileMeta"></a>
-## type [FileMeta](<types.go#L78-L87>)
+## type [FileMeta](<types.go#L84-L93>)
 
 FileMeta is one indexed file snapshot used for freshness checks.
 
@@ -289,7 +331,7 @@ type FileMeta struct {
 ```
 
 <a name="Hit"></a>
-## type [Hit](<types.go#L104-L119>)
+## type [Hit](<types.go#L110-L125>)
 
 Hit is one query result with compact range information.
 
@@ -313,7 +355,7 @@ type Hit struct {
 ```
 
 <a name="Docs"></a>
-### func [Docs](<query.go#L335-L355>)
+### func [Docs](<query.go#L486-L506>)
 
 Docs returns the document list filtered by path or title substring.
 
@@ -322,7 +364,7 @@ func Docs(idx *Index, filter string, limit int) []Hit
 ```
 
 <a name="File"></a>
-### func [File](<query.go#L265-L308>)
+### func [File](<query.go#L416-L459>)
 
 File returns declarations, sections and the document entry of matching files.
 
@@ -331,7 +373,7 @@ func File(idx *Index, filter string, limit int) []Hit
 ```
 
 <a name="Map"></a>
-### func [Map](<query.go#L311-L332>)
+### func [Map](<query.go#L462-L483>)
 
 Map returns the package map, optionally filtered by a package substring.
 
@@ -340,7 +382,7 @@ func Map(idx *Index, filter string, limit int) []Hit
 ```
 
 <a name="Refs"></a>
-### func [Refs](<query.go#L218-L220>)
+### func [Refs](<query.go#L283-L285>)
 
 Refs scans indexed files for lines mentioning name.
 
@@ -349,7 +391,7 @@ func Refs(root string, idx *Index, name string, limit int) ([]Hit, error)
 ```
 
 <a name="Search"></a>
-### func [Search](<query.go#L149-L183>)
+### func [Search](<query.go#L214-L248>)
 
 Search matches declarations and documents by case-insensitive substring.
 
@@ -358,7 +400,7 @@ func Search(idx *Index, query string, limit int) []Hit
 ```
 
 <a name="Sym"></a>
-### func [Sym](<query.go#L186-L215>)
+### func [Sym](<query.go#L251-L280>)
 
 Sym returns declarations of a symbol (exact name, else substring).
 
@@ -367,7 +409,7 @@ func Sym(idx *Index, name string, limit int) []Hit
 ```
 
 <a name="Index"></a>
-## type [Index](<types.go#L90-L101>)
+## type [Index](<types.go#L96-L107>)
 
 Index is the persisted workspace index.
 
@@ -387,35 +429,54 @@ type Index struct {
 ```
 
 <a name="Build"></a>
-### func [Build](<build.go#L280-L297>)
+### func [Build](<build.go#L293-L295>)
 
-Build performs a full index rebuild and saves the cache.
+Build performs a full index rebuild and publishes it to the SQLite store.
 
 ```go
 func Build(root string) (*Index, error)
 ```
 
-<a name="Load"></a>
-### func [Load](<build.go#L300-L310>)
+<a name="Export"></a>
+### func [Export](<export.go#L13-L15>)
 
-Load reads the cached index without refreshing it.
+Export returns a fresh v2-compatible snapshot projection of the SQLite index.
+It reads one confirmed generation and refuses partial or inaccessible data.
+
+```go
+func Export(root string) (*Index, error)
+```
+
+<a name="ExportContext"></a>
+### func [ExportContext](<export.go#L18-L44>)
+
+ExportContext returns a v2-compatible projection using a cancellable context.
+
+```go
+func ExportContext(ctx context.Context, root string) (*Index, error)
+```
+
+<a name="Load"></a>
+### func [Load](<build.go#L298-L300>)
+
+Load reads the stored snapshot without refreshing it.
 
 ```go
 func Load(root string) (*Index, error)
 ```
 
 <a name="LoadFresh"></a>
-### func [LoadFresh](<build.go#L314-L316>)
+### func [LoadFresh](<build.go#L304-L306>)
 
-LoadFresh returns a fresh index, rebuilding and saving it transparently
-when the cache is missing, stale or has another schema version.
+LoadFresh returns a fresh index, rebuilding and publishing it transparently
+when the store is missing, stale or has an incompatible schema.
 
 ```go
 func LoadFresh(root string) (*Index, error)
 ```
 
 <a name="Maps"></a>
-## type [Maps](<build.go#L1016-L1020>)
+## type [Maps](<build.go#L1022-L1026>)
 
 Maps holds the rendered static index maps of a workspace.
 
@@ -428,7 +489,7 @@ type Maps struct {
 ```
 
 <a name="RenderMaps"></a>
-### func [RenderMaps](<build.go#L1040-L1078>)
+### func [RenderMaps](<build.go#L1046-L1084>)
 
 RenderMaps renders the static package/document maps of the workspace from
 an index without writing files.
@@ -438,7 +499,7 @@ func RenderMaps(idx *Index) Maps
 ```
 
 <a name="Package"></a>
-## type [Package](<types.go#L68-L75>)
+## type [Package](<types.go#L74-L81>)
 
 Package is one Go package summary.
 
@@ -454,7 +515,7 @@ type Package struct {
 ```
 
 <a name="Response"></a>
-## type [Response](<types.go#L139-L145>)
+## type [Response](<types.go#L146-L152>)
 
 Response is the structured result of one index query.
 
@@ -469,7 +530,7 @@ type Response struct {
 ```
 
 <a name="Run"></a>
-### func [Run](<query.go#L48-L50>)
+### func [Run](<query.go#L50-L52>)
 
 Run executes one index query against a fresh index.
 
@@ -478,7 +539,7 @@ func Run(root, action, query string, limit int) (Response, error)
 ```
 
 <a name="RunContext"></a>
-### func [RunContext](<query.go#L53-L99>)
+### func [RunContext](<query.go#L55-L102>)
 
 RunContext executes a query with cancellable index refresh and reference scan.
 
@@ -487,7 +548,7 @@ func RunContext(ctx context.Context, root, action, query string, limit int) (Res
 ```
 
 <a name="Response.Text"></a>
-### func (Response) [Text](<query.go#L119-L127>)
+### func (Response) [Text](<query.go#L184-L192>)
 
 Text formats a response for CLI/tool/MCP output.
 
@@ -496,7 +557,7 @@ func (r Response) Text() string
 ```
 
 <a name="Section"></a>
-## type [Section](<types.go#L52-L58>)
+## type [Section](<types.go#L58-L64>)
 
 Section is one document heading/section range.
 
@@ -524,7 +585,7 @@ type SourceAnalyzer interface {
 ```
 
 <a name="Status"></a>
-## type [Status](<types.go#L122-L136>)
+## type [Status](<types.go#L128-L143>)
 
 Status describes the index cache state for stats and diagnostics.
 
@@ -535,6 +596,7 @@ type Status struct {
 	Cache         string    `json:"cache"`
 	State         string    `json:"state"` // fresh|stale|missing|error
 	SchemaVersion int       `json:"schema-version,omitempty"`
+	StorageSchema int       `json:"storage-schema,omitempty"`
 	Commit        string    `json:"commit,omitempty"`
 	Built         time.Time `json:"built,omitempty"`
 	CacheBytes    int64     `json:"cache-bytes,omitempty"`
@@ -547,16 +609,16 @@ type Status struct {
 ```
 
 <a name="Inspect"></a>
-### func [Inspect](<build.go#L379-L418>)
+### func [Inspect](<build.go#L326-L328>)
 
-Inspect returns the cache state without building the index.
+Inspect returns the store state without building the index.
 
 ```go
 func Inspect(root string) Status
 ```
 
 <a name="Stats"></a>
-### func [Stats](<query.go#L19-L21>)
+### func [Stats](<query.go#L21-L23>)
 
 Stats returns the cache status for root.
 
@@ -565,7 +627,7 @@ func Stats(root string) Status
 ```
 
 <a name="Status.Text"></a>
-### func (Status) [Text](<query.go#L24-L32>)
+### func (Status) [Text](<query.go#L26-L34>)
 
 Text formats a status for CLI/tool/MCP output.
 
