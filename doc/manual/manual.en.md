@@ -1741,6 +1741,10 @@ Windows boundary acceptance (ACL/reparse points) is a separate plan
 and the `ext-idx/idx-kotlin.lua` example). `WEIDX_CACHE` overrides the cache
 base directory instead of `XDG_CACHE_HOME`.
 
+Directories named `target` follow the usual indexing rules. This can include
+generated source files. When the selection rules change, `we idx check`
+rejects the previous snapshot and the first query rebuilds the index automatically.
+
 **SQLite schema (version 1).** One database per root; `STRICT` tables: `meta`
 (single row: `schema_version`, `generation`, `policy`, `root`, `head`,
 `module`, `built_ns`, `analyzer_version`, `formats`), `files` (path,

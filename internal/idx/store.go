@@ -26,7 +26,7 @@ const (
 	storeDirName = "we-idx-db"
 
 	// storePolicyVersion identifies the active access and indexing policy.
-	storePolicyVersion = "default-v1"
+	storePolicyVersion = "default-v2"
 
 	// storeAnalyzerVersion versions the built-in analyzers and their output.
 	storeAnalyzerVersion = "builtin-polyglot-v1"

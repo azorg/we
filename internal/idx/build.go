@@ -126,7 +126,7 @@ func LegacyCachePath(root string) (string, error) {
 func skipDir(name string) bool {
 	switch name {
 	case ".git", "bin", "vendor", "node_modules", "testdata",
-		"dist", "logs", ".cache", "build", "target", ".venv",
+		"dist", "logs", ".cache", "build", ".venv",
 		"__pycache__", "coverage", ".we":
 		return true
 	}

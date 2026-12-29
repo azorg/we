@@ -132,6 +132,44 @@ func TestPolyglotSmallProbe(t *testing.T) {
 	}
 }
 
+func TestTargetDirectorySources(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("WEIDX_CACHE", t.TempDir())
+	t.Setenv("WE_IDX_ANALYZERS_DIR", t.TempDir())
+	const src = "int indexed_probe(void) { return 0; }\n"
+	for _, path := range []string{"source/probe.c", "drivers/target/probe.c", "target/probe.c",
+		"target/build/generated.c", "target/vendor/dependency.c", "target/probe.o"} {
+		writeFile(t, root, path, src)
+	}
+	writeFile(t, root, "target/binary.c", "\x00"+src)
+	if _, err := Build(root); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"refs", "sym"} {
+		resp, err := Run(root, action, "indexed_probe", DefaultLimit)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"drivers/target/probe.c", "source/probe.c", "target/probe.c"}
+		if resp.Count != len(want) || len(resp.Hits) != len(want) {
+			t.Fatalf("%s: got %+v, want %v", action, resp.Hits, want)
+		}
+		for i, hit := range resp.Hits {
+			if hit.Path != want[i] || hit.Start != 1 || hit.End != 1 {
+				t.Errorf("%s hit %d: got %+v, want %s:1", action, i, hit, want[i])
+			}
+		}
+	}
+	writeFile(t, root, "drivers/target/probe.c", "int updated_probe(void) { return 1; }\n")
+	if fresh, _, err := Check(root); err != nil || fresh {
+		t.Fatalf("check after target edit: fresh=%v err=%v", fresh, err)
+	}
+	resp, err := Run(root, "sym", "updated_probe", DefaultLimit)
+	if err != nil || len(resp.Hits) != 1 || resp.Hits[0].Path != "drivers/target/probe.c" {
+		t.Fatalf("target refresh: hits=%+v err=%v", resp.Hits, err)
+	}
+}
+
 func TestPolyglotBashShebangIndexed(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("WEIDX_CACHE", t.TempDir())

@@ -1,0 +1,156 @@
+{
+  "rev": "c3adadb760cebc21e82aaec352db801f3f2ab82e",
+  "binary_sha256": "8604b4222687f8bba49082325e4f3636522f3eab7c89b15766435f33b4c6e1ad",
+  "driver_sha256": "72ca29d49d91f747afd959bc861d9c8125d1c5883108547b7ddd43651bce9fda",
+  "target": {
+    "synthetic": {
+      "files": 1,
+      "expected": [
+        "source/probe.c:1",
+        "target/probe.c:1"
+      ],
+      "check": 0,
+      "count": 1,
+      "missing": [
+        "target/probe.c:1"
+      ],
+      "extra": 0,
+      "matches": false,
+      "old_check": 1,
+      "check_preserved_db": true,
+      "refreshed": {
+        "count": 2,
+        "missing": [],
+        "extra": 0,
+        "matches": true
+      },
+      "new_check": 0,
+      "clean": {
+        "files": 2,
+        "expected": [
+          "source/probe.c:1",
+          "target/probe.c:1"
+        ],
+        "check": 0,
+        "count": 2,
+        "missing": [],
+        "extra": 0,
+        "matches": true
+      }
+    },
+    "binary_control": {
+      "files": 2,
+      "expected": [
+        "source/probe.c:1",
+        "target/probe.c:1"
+      ],
+      "check": 0,
+      "count": 1,
+      "missing": [
+        "target/probe.c:1"
+      ],
+      "extra": 0,
+      "matches": false,
+      "old_check": 1,
+      "check_preserved_db": true,
+      "refreshed": {
+        "count": 2,
+        "missing": [],
+        "extra": 0,
+        "matches": true
+      },
+      "new_check": 0,
+      "clean": {
+        "files": 3,
+        "expected": [
+          "source/probe.c:1",
+          "target/probe.c:1"
+        ],
+        "check": 0,
+        "count": 2,
+        "missing": [],
+        "extra": 0,
+        "matches": true
+      }
+    },
+    "nvme": {
+      "files": 24,
+      "expected": [
+        "host/apple.c:1585",
+        "host/core.c:5271",
+        "host/fc.c:3538",
+        "host/nvme.h:912",
+        "host/pci.c:3736",
+        "host/rdma.c:2347",
+        "host/tcp.c:3345",
+        "target/loop.c:566"
+      ],
+      "check": 0,
+      "count": 7,
+      "missing": [
+        "target/loop.c:566"
+      ],
+      "extra": 0,
+      "matches": false,
+      "old_check": 1,
+      "check_preserved_db": true,
+      "refreshed": {
+        "count": 8,
+        "missing": [],
+        "extra": 0,
+        "matches": true
+      },
+      "new_check": 0,
+      "clean": {
+        "files": 47,
+        "expected": [
+          "host/apple.c:1585",
+          "host/core.c:5271",
+          "host/fc.c:3538",
+          "host/nvme.h:912",
+          "host/pci.c:3736",
+          "host/rdma.c:2347",
+          "host/tcp.c:3345",
+          "target/loop.c:566"
+        ],
+        "check": 0,
+        "count": 8,
+        "missing": [],
+        "extra": 0,
+        "matches": true
+      }
+    }
+  },
+  "candidate_sha256": "74ec25234b67f563cd91302651d741da03e9b096c1f70b0498aea5ac2ba2d267",
+  "unchanged_file_set": {
+    "files": 1,
+    "expected": [
+      "probe.c:1"
+    ],
+    "check": 0,
+    "count": 1,
+    "missing": [],
+    "extra": 0,
+    "matches": true,
+    "old_check": 1,
+    "check_preserved_db": true,
+    "refreshed": {
+      "count": 1,
+      "missing": [],
+      "extra": 0,
+      "matches": true
+    },
+    "new_check": 0,
+    "clean": {
+      "files": 1,
+      "expected": [
+        "probe.c:1"
+      ],
+      "check": 0,
+      "count": 1,
+      "missing": [],
+      "extra": 0,
+      "matches": true
+    }
+  }
+}
