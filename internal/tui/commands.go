@@ -103,42 +103,30 @@ func (s *session) setThinkingLevel(level string) {
 	s.thinkingSwitch.Set(level)
 }
 
-// persistThinkingLevel saves the thinking level for the current model under
-// model-thinking-levels in config.yaml, so it survives restarts and model
-// switches without changing the global default.
+// persistThinkingLevel saves the thinking level globally under
+// default-thinking-level in config.yaml. Model names are kept in models.yaml,
+// so config.yaml stores no per-model thinking keys.
 func (s *session) persistThinkingLevel(level string) error {
-	prov, modelName, _, err := config.ParseModelRef(s.modelRef)
-	if err != nil {
-		return nil // no concrete provider/model to key the override by
-	}
-	key := prov + "/" + modelName
 	svc := config.NewService(s.agentDir())
-	_, err = svc.Update(func(c *config.Config) error {
-		if c.ModelThinkingLevels == nil {
-			c.ModelThinkingLevels = map[string]string{}
-		}
-		c.ModelThinkingLevels[key] = level
+	_, err := svc.Update(func(c *config.Config) error {
+		c.DefaultThinkingLevel = level
+		c.ModelThinkingLevels = nil
 		return nil
 	})
 	if err == nil {
-		if s.cfg.ModelThinkingLevels == nil {
-			s.cfg.ModelThinkingLevels = map[string]string{}
-		}
-		s.cfg.ModelThinkingLevels[key] = level
+		s.cfg.DefaultThinkingLevel = level
+		s.cfg.ModelThinkingLevels = nil
 	}
 	return err
 }
 
 // syncThinkingFromModelRef applies an explicit provider/model:level suffix to
-// the active session thinking level, or the saved per-model level from config;
-// refs without either leave the active level unchanged.
+// the active session thinking level; refs without a suffix leave the global
+// active level unchanged.
 func (s *session) syncThinkingFromModelRef(ref string) {
-	prov, modelName, level, err := config.ParseModelRef(ref)
+	_, _, level, err := config.ParseModelRef(ref)
 	if err != nil {
 		return
-	}
-	if level == "" {
-		level = strings.TrimSpace(s.cfg.ModelThinkingLevels[prov+"/"+modelName])
 	}
 	if level != "" {
 		s.setThinkingLevel(level)

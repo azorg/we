@@ -1407,10 +1407,10 @@ anything instead of silently ending the turn. For an explicitly configured model
 `models.yaml`, the requested level is clamped to `off` and no thinking payload
 is sent (`thinking: true` enables it). In the TUI, `/thinking <level>` (and
 `Shift+Tab`) also applies live to the remaining model steps of the current
-Run and is saved for the current model under `model-thinking-levels` in
-`config.yaml`; selecting a model with an explicit `provider/model:level`
-suffix synchronizes the level, while the global `default-thinking-level` is
-unchanged. `/model` opens the interactive
+Run and is saved globally in `default-thinking-level` in `config.yaml`
+(model names stay in `models.yaml`); selecting a model with an explicit
+`provider/model:level` suffix synchronizes the level, otherwise the global
+active level is kept. `/model` opens the interactive
 active-session model picker (shared `pkg/menu` selection: `TAB`/`Shift+Tab`
 cycle options with `(i/N)`, `Enter` selects, `Esc` cancels, typing
 filters); it switches only the active session model and runtime

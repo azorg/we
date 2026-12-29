@@ -1260,7 +1260,7 @@ func Migrate(path string, backup, noComments bool) error
 ```
 
 <a name="MigrateLegacyKeys"></a>
-## func [MigrateLegacyKeys](<keymigrate.go#L409-L414>)
+## func [MigrateLegacyKeys](<keymigrate.go#L434-L439>)
 
 MigrateLegacyKeys performs a one-shot rewrite of legacy configuration keys
 in path. It is exported for CLI migration tools and tests.

@@ -1402,9 +1402,10 @@ ADR-0077 (`doc/ai/adr/0077-render-hint-system-prompt.md`), доказатель�
   сохраняют переданный уровень. В TUI смена `/thinking`/`Shift+Tab` во
   время активного Run MUST применяться к оставшимся шагам модели текущего
   Run (уровень читается на каждом шаге и клампится по модели) и MUST
-  сохраняться для текущей модели в `model-thinking-levels` (`config.yaml`);
-  явный суффикс `provider/model:level` синхронизирует уровень при выборе
-  модели, глобальный `default-thinking-level` не меняется.
+  сохраняться глобально в `default-thinking-level` (`config.yaml`), без
+  записи имён моделей в `config.yaml`; явный суффикс `provider/model:level`
+  синхронизирует уровень при выборе модели, иначе глобальный уровень
+  сохраняется.
 - Стоимость/энергия модели (необязательно): `input-cost`, `output-cost`,
   `cache-read-cost`, `cache-write-cost` (цена/1M токенов), `currency`,
   `power-watts`, `energy-price-kwh`, `energy-j-per-token`; задаются

@@ -1062,7 +1062,7 @@ SGR/OSC 8, ширина в одну ячейку и повторная раск�
 |---|---|---|
 | `/settings` | pi | настройки: в `we` — команды по файлам состояния (`/config`, `/models`, `/keys`, `/mcp`, `/permissions`, `/trust`, `/auth`, `/redaction`; пути `<путь>` без префикса команды, полный `TAB`/`Shift+Tab`/`Enter`/`Esc` на любом уровне, без `setup`/`wizard`/алиасов; `REQ-TUI-005/015/028`, `D-27`, `D-85`, ADR-0034) |
 | `/model [provider/model]` | pi | селектор активной модели сессии на общем `pkg/menu` (поиск/scope, `Enter` — выбрать на сессию, `Esc` — отмена); не меняет `default-model` (меняется через `/models default-model`), без `Ctrl+S`; аргумент-подсказки — MVP |
-| `/thinking [level]` | pi | селектор/установка уровня `off..max`: применяется к оставшимся шагам текущего Run и сохраняется per-model в `model-thinking-levels` (глобальный `default-thinking-level` не меняется) — MVP |
+| `/thinking [level]` | pi | селектор/установка уровня `off..max`: применяется к оставшимся шагам текущего Run и сохраняется глобально в `default-thinking-level` (`config.yaml`, без имён моделей в файле конфигурации) — MVP |
 | `/scoped-models` | pi | область цикла моделей (без `Ctrl+S`-сохранения default) — MVP |
 | `/config` | we | дерево `config.yaml` (`<путь>` — чтение, `<путь> <значение>` — запись, `unset <путь>`, `show`, `validate`, `reload`, операции команды); команды файлов `models`/`keys`/`mcp`/`permissions`/`trust`/`auth`/`redaction` — аналогично по своим файлам (ADR-0034); `/models` — мастер/CRUD/credential/default/энергия/калибровка; `/keys` — привязки; `REQ-TUI-005/028`, `REQ-CFG-019` — MVP |
 | `/theme [name]` | we | **удалено** (не алиас): тема — лист `theme` дерева `/config`; движок `pkg/menu` поддерживает явные алиасы для возможного будущего включения отдельным решением |
@@ -1279,14 +1279,13 @@ runtime `last-model`, не `default-model`; при выборе — статус
 `Ctrl+P`/`Ctrl+Shift+P` — цикл моделей; `/thinking`/`Shift+Tab` —
 уровень thinking текущей сессии: MUST применяться к оставшимся шагам модели
 текущего Run (источник уровня читается на каждом шаге и клампится по
-возможностям модели) и MUST сохраняться для текущей модели в
-`model-thinking-levels` (`config.yaml`); явный суффикс
+возможностям модели) и MUST сохраняться глобально в `default-thinking-level`
+(`config.yaml`), не записывая имена моделей в `config.yaml`; явный суффикс
 `provider/model:level` при выборе модели синхронизирует уровень, иначе
-применяется сохранённый per-model уровень; `/scoped-models` — область цикла моделей
+выбранный глобальный уровень сохраняется; `/scoped-models` — область цикла моделей
 (без `Ctrl+S`-сохранения default); `default-model` меняется только
-через `/models set default-model`; per-model
-`model-thinking-levels`; thinking-блоки сворачиваются `Ctrl+T`, отображение
-— по `hide-thinking-block`.
+через `/models set default-model`; thinking-блоки сворачиваются `Ctrl+T`,
+отображение — `hide-thinking-block`.
 
 5.5. Доверие/ресурсы: при старте — проверка project trust после
 завершения настройки доступа к LLM (при неполной конфигурации вопрос

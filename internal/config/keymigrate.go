@@ -238,6 +238,20 @@ func migrateYAMLMapping(m *yamlv3.Node, root *yamlv3.Node, path string) bool {
 			i += 2
 			continue
 		}
+		if canon == full {
+			// No legacy alias applies: keep the mapping key intact and
+			// recurse into mappings only. Splitting it on dots would turn
+			// user map keys such as provider/model ids with dots into
+			// nested mappings and corrupt the config.
+			childPath := joinKeyPath(path, key)
+			if child := yamlMapping(valNode); child != nil {
+				if migrateYAMLMapping(child, root, childPath) {
+					changed = true
+				}
+			}
+			i += 2
+			continue
+		}
 		canonParent, canonLeaf := splitLastKey(canon)
 		if canonParent != path {
 			// Whole key moved to another section (for example
@@ -344,6 +358,17 @@ func migrateJSONMappingRoot(root, m map[string]any, path string) bool {
 		canon := CanonicalConfigKey(full)
 		if canon == "" {
 			canon = full
+		}
+		if canon == full {
+			// No legacy alias applies: keep the mapping key intact (a
+			// dotted user key is not a nested path) and recurse into
+			// nested objects only.
+			if child, ok := val.(map[string]any); ok {
+				if migrateJSONMappingRoot(root, child, joinKeyPath(path, key)) {
+					changed = true
+				}
+			}
+			continue
 		}
 		canonParent, canonLeaf := splitLastKey(canon)
 		if canonParent != path {

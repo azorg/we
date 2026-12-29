@@ -159,4 +159,66 @@ func TestMigrateLegacyKeysJSON(t *testing.T) {
 	}
 }
 
+// TestMigrateLegacyKeysPreservesDottedMapKeys verifies key migration does not
+// treat dots inside user map keys (for example provider/model ids) as path
+// separators and corrupt the config into nested mappings.
+func TestMigrateLegacyKeysPreservesDottedMapKeys(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	body := `theme: dark
+model-thinking-levels:
+  opencode-go/deepseek-v4.1-flash: high
+thinking-budgets:
+  medium: 12000
+`
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := MigrateLegacyKeys(path); err != nil {
+		t.Fatalf("MigrateLegacyKeys: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "opencode-go/deepseek-v4.1-flash: high") {
+		t.Fatalf("dotted map key was rewritten:\n%s", data)
+	}
+	cfg, err := LoadFile(path)
+	if err != nil {
+		t.Fatalf("LoadFile after migration: %v", err)
+	}
+	if got := cfg.ModelThinkingLevels["opencode-go/deepseek-v4.1-flash"]; got != "high" {
+		t.Fatalf("model-thinking-levels = %v, want dotted key preserved", cfg.ModelThinkingLevels)
+	}
+}
+
+// TestMigrateLegacyKeysJSONPreservesDottedMapKeys verifies the JSON migration
+// keeps dotted user map keys as single keys instead of nested objects.
+func TestMigrateLegacyKeysJSONPreservesDottedMapKeys(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.json")
+	body := `{"theme":"dark","model-thinking-levels":{"opencode-go/deepseek-v4.1-flash":"high"}}`
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := MigrateLegacyKeys(path); err != nil {
+		t.Fatalf("MigrateLegacyKeys: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"opencode-go/deepseek-v4.1-flash"`) {
+		t.Fatalf("dotted JSON map key was rewritten: %s", data)
+	}
+	cfg, err := LoadFile(path)
+	if err != nil {
+		t.Fatalf("LoadFile after JSON migration: %v", err)
+	}
+	if got := cfg.ModelThinkingLevels["opencode-go/deepseek-v4.1-flash"]; got != "high" {
+		t.Fatalf("model-thinking-levels = %v, want dotted key preserved", cfg.ModelThinkingLevels)
+	}
+}
+
 // EOF: "keymigrate_test.go"

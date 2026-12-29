@@ -40,8 +40,11 @@ func TestThinkingCommandDuringWorkingAppliesToCurrentRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load config: %v", err)
 	}
-	if got := cfg.ModelThinkingLevels["p1/m1"]; got != "xhigh" {
-		t.Fatalf("saved model-thinking-levels = %v, want p1/m1=xhigh", cfg.ModelThinkingLevels)
+	if got := cfg.DefaultThinkingLevel; got != "xhigh" {
+		t.Fatalf("saved default-thinking-level = %q, want xhigh", got)
+	}
+	if len(cfg.ModelThinkingLevels) != 0 {
+		t.Fatalf("model-thinking-levels must stay empty, got %v", cfg.ModelThinkingLevels)
 	}
 }
 
@@ -60,8 +63,11 @@ func TestCycleThinkingUpdatesLiveSwitchAndPersists(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load config: %v", err)
 	}
-	if cfg.ModelThinkingLevels["p1/m1"] != "minimal" {
-		t.Fatalf("cycle did not persist model-thinking-levels: %v", cfg.ModelThinkingLevels)
+	if cfg.DefaultThinkingLevel != "minimal" {
+		t.Fatalf("cycle did not persist default-thinking-level: %q", cfg.DefaultThinkingLevel)
+	}
+	if len(cfg.ModelThinkingLevels) != 0 {
+		t.Fatalf("model-thinking-levels must stay empty, got %v", cfg.ModelThinkingLevels)
 	}
 }
 
@@ -100,16 +106,46 @@ func TestModelSelectSuffixUpdatesThinking(t *testing.T) {
 	if got := s.thinkingSwitch.Level(); got != "low" {
 		t.Fatalf("switch level = %q, want low", got)
 	}
-	// A level saved for one model is restored when switching back to it.
+	// The level is global: switching models keeps the active level, while
+	// an explicit :level suffix still overrides it.
 	_ = s.handleCommand("/thinking low")
 	_ = s.handleCommand("/model p1/m2")
-	_ = s.handleCommand("/thinking high")
-	if s.thinking != "high" {
-		t.Fatalf("session thinking = %q, want high", s.thinking)
-	}
-	_ = s.handleCommand("/model p1/m1")
 	if s.thinking != "low" {
-		t.Fatalf("session thinking after switching back = %q, want saved low", s.thinking)
+		t.Fatalf("session thinking after model switch = %q, want global low", s.thinking)
+	}
+	_ = s.handleCommand("/thinking high")
+	_ = s.handleCommand("/model p1/m1")
+	if s.thinking != "high" {
+		t.Fatalf("session thinking after switching back = %q, want global high", s.thinking)
+	}
+	_ = s.handleCommand("/model p1/m2:minimal")
+	if s.thinking != "minimal" {
+		t.Fatalf("session thinking after explicit suffix = %q, want minimal", s.thinking)
+	}
+}
+
+// TestPersistThinkingLevelGlobalWithDottedModel verifies /thinking stores the
+// level globally without writing model names into config.yaml, so model ids
+// containing dots cannot corrupt the config on the next rewrite.
+func TestPersistThinkingLevelGlobalWithDottedModel(t *testing.T) {
+	s := registryTestSession(t)
+	s.modelRef = "p1/deepseek-v4.1-flash"
+	if out := s.handleCommand("/thinking high"); !strings.Contains(out, "saved to config") {
+		t.Fatalf("/thinking output = %q", out)
+	}
+	svc := config.NewService(s.agentDir())
+	if _, err := svc.Update(func(c *config.Config) error { c.Theme = "dark"; return nil }); err != nil {
+		t.Fatalf("second config update: %v", err)
+	}
+	cfg, err := svc.Load()
+	if err != nil {
+		t.Fatalf("reload config after second write: %v", err)
+	}
+	if cfg.DefaultThinkingLevel != "high" {
+		t.Fatalf("default-thinking-level = %q, want high", cfg.DefaultThinkingLevel)
+	}
+	if len(cfg.ModelThinkingLevels) != 0 {
+		t.Fatalf("model-thinking-levels must stay empty, got %v", cfg.ModelThinkingLevels)
 	}
 }
 

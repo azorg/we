@@ -2,6 +2,14 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-29 (AI-ассистент) — BUG-0168 / D-288: thinking-уровень глобально и защита ключей с точкой
+
+- Основание: сообщение Автора: «информацию о моделях мы храним в models.yaml, а у нас имена моделей попали в config.yaml; если в имени модели точка, то она превращается в перенос строки и получается битый конфиг. Предлагаю, если это возможно thinking уровень сохранять просто глобально».
+- Первопричина: `internal/config/keymigrate.go` делил любой ключ по точкам, даже без legacy-алиаса, поэтому `model-thinking-levels` c `opencode-go/deepseek-v4.1-flash` превращался в вложенный mapping и ломал загрузку; `persistThinkingLevel` писал имена моделей в `config.yaml`.
+- Исправлено: `internal/tui/commands.go` (`/thinking`/`Shift+Tab` сохраняют глобально `default-thinking-level`, очищают `model-thinking-levels`, при выборе модели применяется только явный суффикс `:level`); `internal/config/keymigrate.go` (YAML/JSON: ключ без известного алиаса сохраняется целиком, рекурсия только в дочерние mapping).
+- Регрессы: `TestMigrateLegacyKeysPreservesDottedMapKeys`, `TestMigrateLegacyKeysJSONPreservesDottedMapKeys`, `TestPersistThinkingLevelGlobalWithDottedModel`, обновлённые `TestThinkingCommandDuringWorkingAppliesToCurrentRun`, `TestCycleThinkingUpdatesLiveSwitchAndPersists`, `TestModelSelectSuffixUpdatesThinking` — PASS.
+- Документы: `SPEC-T`, `SPEC-D`, `manual.{ru,en}.md`, handbook, `D-288` (уточнение `D-287`), [BUG-0168](doc/ai/bugs/0168.config-dotted-model-key-corruption.md) ЗАКРЫТ; push не выполнялся (`D-07`).
+
 ## 2026-12-29 (AI-ассистент) — выделение мышью: одинарный/двойной/тройной клик
 
 - Основание: сообщение Автора: «Недостаток. По клику мыши пользователь ожидает выделения слова, при тройном клике — строки. Этого не происходит. Работает только при удерживании Shift.»
