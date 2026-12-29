@@ -190,7 +190,9 @@ func NewService(dir, workspace string) (*Service, error)
     NewService creates a Service for dir and workspace.
 
 func NewSessionService(workspace string) *Service
-    NewSessionService creates a Service with an in-memory workspace (tests).
+    NewSessionService creates an in-memory Service for tests. It keeps project
+    and user rules in memory and never reads or writes the user permission
+    store.
 
 func (s *Service) Decide(tool, resource string) (Effect, Rule, bool)
     Decide evaluates all active rules for a tool call. Deny always wins over

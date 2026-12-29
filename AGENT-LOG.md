@@ -2,6 +2,10 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-29 — BUG-0173: тесты прав и пользовательский `permissions.yaml`
+
+[BUG-0173](doc/ai/bugs/0173.test-permissions-user-store.md) ЗАКРЫТ: `NewSessionService` использовал `DefaultDir()`, поэтому тест `internal/core` с `ApprovalDirProject` писал `/tmp`-проекты в реальный пользовательский `permissions.yaml`. Помощник переведён на in-memory store (`cloneFile`, ветки `loadFile`/`saveFile`), `NewService` не менялся. Регрессы `TestNewSessionServiceKeepsRulesInMemory` и `TestDirectoryProjectGrantDoesNotTouchUserStore` падали до правки и прошли после; `go test ./internal/perm ./internal/core -count=1` и `-race` PASS; `make doc-ids-check blanklines-check readme-check code-docrefs` PASS. Независимое ревью снимка — за Автором.
+
 ## 2026-12-29 — QA-0111: Linux 7.3.11, замер сборки и поиска
 
 [QA-0111](doc/ai/qa/0111.linux-kernel-index.md): 15 сборок на пяти корнях со штатными лимитами `e95cc399`. Полный индекс не получен, 10,933 с — медиана до отказа. На отдельном заголовке проверена граница 1000/1001; в NVMe сопоставлены наборы строк с `target` и без. Открыты BUG-0171 и BUG-0172. Код продукта и лимиты не менялись. Независимое утверждение не проводилось.

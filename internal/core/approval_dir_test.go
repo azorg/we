@@ -4,6 +4,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -74,6 +75,28 @@ func TestDirectoryGrantReadAndWrite(t *testing.T) {
 	}
 	if _, _, ok := DirectoryGrantPlan(ws, "bash", "ls"); ok {
 		t.Errorf("bash must not support directory grant")
+	}
+}
+
+func TestDirectoryProjectGrantDoesNotTouchUserStore(t *testing.T) {
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	ws := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(ws, "src", "nested"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	svc := perm.NewSessionService(ws)
+	opts := Options{WorkDir: ws, Mode: PermissionChat, Permissions: svc, Approver: dirApprover{ApprovalDirProject}}
+	call := llmContentBlock("write", `{"path":"src/nested/out.txt"}`)
+	allow, _, denial, err := authorizeTool(context.Background(), opts, call, "src/nested/out.txt")
+	if err != nil || !allow {
+		t.Fatalf("write dir approval: allow=%v err=%v denial=%q", allow, err, denial)
+	}
+	if _, err := os.Stat(filepath.Join(agentDir, "permissions.yaml")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("user permission store touched: err=%v", err)
+	}
+	if eff, _, matched := svc.Decide("write", "src/nested/out.txt"); !matched || eff != perm.Allow {
+		t.Errorf("write rule: eff=%q matched=%v", eff, matched)
 	}
 }
 

@@ -156,7 +156,7 @@ type Directive struct {
 ```
 
 <a name="ParseDirective"></a>
-### func [ParseDirective](<service.go#L252-L269>)
+### func [ParseDirective](<service.go#L289-L306>)
 
 ParseDirective parses a permission directive name (read-all or all).
 
@@ -192,7 +192,7 @@ const (
 ```
 
 <a name="ParseEffect"></a>
-### func [ParseEffect](<service.go#L220-L231>)
+### func [ParseEffect](<service.go#L257-L268>)
 
 ParseEffect validates an effect string.
 
@@ -259,7 +259,7 @@ const (
 ```
 
 <a name="ParseMode"></a>
-### func [ParseMode](<service.go#L236-L249>)
+### func [ParseMode](<service.go#L273-L286>)
 
 ParseMode validates a permission mode string. The short directives
 "read-all" (alias ask) and "all" (alias full-access) normalize to the
@@ -342,7 +342,7 @@ const (
 ```
 
 <a name="ParseScope"></a>
-### func [ParseScope](<service.go#L204-L217>)
+### func [ParseScope](<service.go#L241-L254>)
 
 ParseScope validates a scope string.
 
@@ -351,7 +351,7 @@ func ParseScope(value string) (Scope, error)
 ```
 
 <a name="Service"></a>
-## type [Service](<service.go#L84-L93>)
+## type [Service](<service.go#L84-L97>)
 
 Service manages session, project, and user permission rules.
 
@@ -365,11 +365,15 @@ type Service struct {
 
 	mu           sync.Mutex
 	sessionRules []Rule
+
+	// memory holds the persisted-scope rules of a test service; nil means
+	// the store is the file in Dir.
+	memory *File
 }
 ```
 
 <a name="NewService"></a>
-### func [NewService](<service.go#L96-L105>)
+### func [NewService](<service.go#L100-L109>)
 
 NewService creates a Service for dir and workspace.
 
@@ -378,16 +382,17 @@ func NewService(dir, workspace string) (*Service, error)
 ```
 
 <a name="NewSessionService"></a>
-### func [NewSessionService](<service.go#L125-L131>)
+### func [NewSessionService](<service.go#L130-L139>)
 
-NewSessionService creates a Service with an in-memory workspace (tests).
+NewSessionService creates an in-memory Service for tests. It keeps project
+and user rules in memory and never reads or writes the user permission store.
 
 ```go
 func NewSessionService(workspace string) *Service
 ```
 
 <a name="Service.Decide"></a>
-### func (*Service) [Decide](<service.go#L637-L639>)
+### func (*Service) [Decide](<service.go#L674-L676>)
 
 Decide evaluates all active rules for a tool call. Deny always wins over
 ask, and ask wins over allow. A rule with scope Once is never persisted.
@@ -398,7 +403,7 @@ func (s *Service) Decide(tool, resource string) (Effect, Rule, bool)
 ```
 
 <a name="Service.DecideExplicit"></a>
-### func (*Service) [DecideExplicit](<service.go#L643-L645>)
+### func (*Service) [DecideExplicit](<service.go#L680-L682>)
 
 DecideExplicit applies the same deny and ask rules as Decide, but requires
 an exact allow with a stored rule identity. Wildcards cannot grant access.
@@ -408,7 +413,7 @@ func (s *Service) DecideExplicit(tool, resource string) (Effect, Rule, bool)
 ```
 
 <a name="Service.Grant"></a>
-### func (*Service) [Grant](<service.go#L280-L334>)
+### func (*Service) [Grant](<service.go#L317-L371>)
 
 Grant adds a rule for tool/resource/effect in scope.
 
@@ -417,7 +422,7 @@ func (s *Service) Grant(scope Scope, tool, resource string, effect Effect) (Rule
 ```
 
 <a name="Service.GrantDirective"></a>
-### func (*Service) [GrantDirective](<service.go#L339-L396>)
+### func (*Service) [GrantDirective](<service.go#L376-L433>)
 
 GrantDirective adds all rules of a permission directive (read-all or all)
 atomically to scope. An empty resource uses the directive's recursive
@@ -428,7 +433,7 @@ func (s *Service) GrantDirective(scope Scope, directive, resource string, effect
 ```
 
 <a name="Service.List"></a>
-### func (*Service) [List](<service.go#L598-L632>)
+### func (*Service) [List](<service.go#L635-L669>)
 
 List returns all effective rules for the current workspace.
 
@@ -437,7 +442,7 @@ func (s *Service) List() ([]ListEntry, error)
 ```
 
 <a name="Service.Reset"></a>
-### func (*Service) [Reset](<service.go#L510-L549>)
+### func (*Service) [Reset](<service.go#L547-L586>)
 
 Reset removes all rules in scope for the current workspace (scope empty or
 "all" resets session, project workspace entry, and user rules).
@@ -447,7 +452,7 @@ func (s *Service) Reset(scope Scope) (int, error)
 ```
 
 <a name="Service.Revoke"></a>
-### func (*Service) [Revoke](<service.go#L426-L506>)
+### func (*Service) [Revoke](<service.go#L463-L543>)
 
 Revoke removes rules matching id or tool/resource across the given scope
 (empty scope searches all scopes). It returns the number removed.
@@ -457,7 +462,7 @@ func (s *Service) Revoke(scope Scope, id, tool, resource string) (int, error)
 ```
 
 <a name="Service.RevokeDirective"></a>
-### func (*Service) [RevokeDirective](<service.go#L401-L422>)
+### func (*Service) [RevokeDirective](<service.go#L438-L459>)
 
 RevokeDirective removes the rules created by a permission directive in scope
 (empty scope searches all scopes). A custom resource pattern may be given;
@@ -468,7 +473,7 @@ func (s *Service) RevokeDirective(scope Scope, directive, resource string) (int,
 ```
 
 <a name="Service.SetWorkspace"></a>
-### func (*Service) [SetWorkspace](<service.go#L110-L122>)
+### func (*Service) [SetWorkspace](<service.go#L114-L126>)
 
 SetWorkspace switches the canonical workspace used for subsequent
 permission decisions without replacing the service pointer. Callers MUST

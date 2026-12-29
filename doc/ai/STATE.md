@@ -3,6 +3,7 @@
 | Поле | Значение |
 |---|---|
 | Дата | 2026-12-29 |
+| Права, тесты | [BUG-0173](bugs/0173.test-permissions-user-store.md) ЗАКРЫТ: `NewSessionService` хранит project/user-правила в памяти и не пишет пользовательский `permissions.yaml`; регрессы `TestNewSessionServiceKeepsRulesInMemory`, `TestDirectoryProjectGrantDoesNotTouchUserStore` PASS (до правки FAIL). |
 | TUI, клик в промпте | [BUG-0169](bugs/0169.editor-click-wrap-hang.md): устранён бесконечный поиск строки. Курсор ставится по границам визуальных строк, включая прокрученное окно. UI-110 автоматизирован: ввод до и после resize 80×24 → 60×24. |
 | Аудит, qwen4/bigpc | [AUDIT-0165](audit/0165.qwen4-bigpc-sessions-audit.md): 18 сессий с `bigpc-q4/qwen4-35b-a3b` — 17 `completed`, 1 idle-timeout при занятом engine (`--max-num-seqs 1`, штатное поведение `we`); регрессия `max-tokens: 32768` исправлена на `131072` (конфигурация, код не менялся); доступ ok на `node-midipc`, на `node-apc` нет `models.yaml`, `node-epc` недоступен — остатки §7. |
 | TUI, Enter и автодополнение | [BUG-0166](bugs/0166.enter-selected-completion.md) ЗАКРЫТ, `D-286`: явный выбор стрелками/`PageUp/Down` применяется по `Enter` (`/thinking ` + `high` + `Enter` → `/thinking high`); без стрелок и `Tab` `Enter` отправляет введённый текст как есть; стрелки текст не меняют; tmux `UI-004` обновлён. |

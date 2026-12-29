@@ -90,6 +90,10 @@ type Service struct {
 
 	mu           sync.Mutex
 	sessionRules []Rule
+
+	// memory holds the persisted-scope rules of a test service; nil means
+	// the store is the file in Dir.
+	memory *File
 }
 
 // NewService creates a Service for dir and workspace.
@@ -121,16 +125,44 @@ func (s *Service) SetWorkspace(workspace string) error {
 	return nil
 }
 
-// NewSessionService creates a Service with an in-memory workspace (tests).
+// NewSessionService creates an in-memory Service for tests. It keeps project
+// and user rules in memory and never reads or writes the user permission store.
 func NewSessionService(workspace string) *Service {
 	ws, err := CanonicalWorkspace(workspace)
 	if err != nil {
 		ws = filepath.Clean(workspace)
 	}
-	return &Service{Dir: DefaultDir(), Workspace: ws}
+	return &Service{
+		Workspace: ws,
+		memory:    &File{Version: permissionStoreVersion, Projects: map[string]ProjectRules{}},
+	}
+}
+
+// cloneFile returns a deep copy of a permission store file so an in-memory
+// service can hand out rules without sharing slices with the store.
+func cloneFile(f File) File {
+	out := File{
+		Version:  f.Version,
+		Projects: make(map[string]ProjectRules, len(f.Projects)),
+		User:     ProjectRules{Rules: append([]Rule(nil), f.User.Rules...)},
+	}
+	for ws, pr := range f.Projects {
+		out.Projects[ws] = ProjectRules{Rules: append([]Rule(nil), pr.Rules...)}
+	}
+	return out
 }
 
 func (s *Service) loadFile() (File, error) {
+	if s.memory != nil {
+		f := cloneFile(*s.memory)
+		if f.Version == 0 {
+			f.Version = permissionStoreVersion
+		}
+		if f.Projects == nil {
+			f.Projects = map[string]ProjectRules{}
+		}
+		return f, nil
+	}
 	path := StorePath(s.Dir)
 	// #nosec G304 -- permissions file path under the fixed user/project store
 	data, err := os.ReadFile(path)
@@ -160,13 +192,18 @@ func (s *Service) loadFile() (File, error) {
 }
 
 func (s *Service) saveFile(f File) error {
-	path := StorePath(s.Dir)
-	if err := os.MkdirAll(filepath.Dir(path), permissionDirPerm); err != nil {
-		return fmt.Errorf("perm: mkdir: %w", err)
-	}
 	f.Version = permissionStoreVersion
 	if f.Projects == nil {
 		f.Projects = map[string]ProjectRules{}
+	}
+	if s.memory != nil {
+		cp := cloneFile(f)
+		s.memory = &cp
+		return nil
+	}
+	path := StorePath(s.Dir)
+	if err := os.MkdirAll(filepath.Dir(path), permissionDirPerm); err != nil {
+		return fmt.Errorf("perm: mkdir: %w", err)
 	}
 	var data []byte
 	var err error

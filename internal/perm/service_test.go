@@ -4,11 +4,38 @@ package perm
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestNewSessionServiceKeepsRulesInMemory(t *testing.T) {
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	ws := t.TempDir()
+	svc := NewSessionService(ws)
+	if _, err := svc.Grant(Project, "read", "*.txt", Allow); err != nil {
+		t.Fatalf("project grant: %v", err)
+	}
+	if _, err := svc.Grant(User, "write", "*.log", Allow); err != nil {
+		t.Fatalf("user grant: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(agentDir, DefaultPermissionsFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("user permission store touched: err=%v", err)
+	}
+	if eff, _, matched := svc.Decide("read", "a.txt"); !matched || eff != Allow {
+		t.Errorf("project rule decide = %q matched=%v", eff, matched)
+	}
+	if eff, _, matched := svc.Decide("write", "a.log"); !matched || eff != Allow {
+		t.Errorf("user rule decide = %q matched=%v", eff, matched)
+	}
+	entries, err := svc.List()
+	if err != nil || len(entries) != 2 {
+		t.Fatalf("List = %+v err=%v", entries, err)
+	}
+}
 
 func Test_ServiceGrantListRevokeResetAndPrecedence(t *testing.T) {
 	dir := t.TempDir()
