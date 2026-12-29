@@ -20,9 +20,9 @@ CLI and TUI.
 > behavior may change without backward compatibility; this is not a stable
 > production-ready product — use with caution.
 
-Inspired by pi, `we` runs without a configuration file. You can change
-settings from the command line or the terminal interface, or edit the
-configuration file directly. The default format is YAML; JSON also works.
+Inspired by pi, `we` uses straightforward file-based configuration. Manage
+settings through the CLI or TUI, or edit the commented YAML files directly.
+YAML is the primary format; JSON is the fallback.
 
 - Features: [`FEATURES.md`](FEATURES.md) ([PDF](FEATURES.pdf))
 - Concept: [`IDEA.md`](IDEA.md) ([PDF](IDEA.pdf))
@@ -92,8 +92,9 @@ mission is to feed generalized lessons and improvements back into
 
 ## Install and quick start
 
-Install = copy the static `bin/we` executable file into a directory on `PATH`
-(zero-config). Example:
+To install, copy the static `bin/we` executable into a directory on `PATH`.
+Before running the agent for the first time, configure a provider and model,
+for example with `we models add`:
 
 ```bash
 make build
