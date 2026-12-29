@@ -127,7 +127,8 @@ func storeFileState(path string, allowMissing bool) (os.FileInfo, error) {
 
 // createExclusivePortable creates the database file without replacing an existing object.
 func (h *portableStore) createExclusivePortable() error {
-	f, err := os.OpenFile(h.dbPath, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+	// #nosec G304 -- store path is validated by storeFileState and opening it with O_NOFOLLOW
+	f, err := os.OpenFile(h.dbPath, os.O_RDWR|os.O_CREATE|os.O_EXCL|O_NOFOLLOW, 0o600)
 	if err != nil {
 		return fmt.Errorf("%w: create %s: %v", errStoreBoundary, h.dbPath, err)
 	}
