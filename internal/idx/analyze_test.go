@@ -153,7 +153,7 @@ func TestPolyglotCorpus(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: missing from indexed files", tc.Path)
 		}
-		wantPartial := tc.Case == "partial" && tc.Lang != "md" && tc.Lang != "go"
+		wantPartial := tc.Case == "partial" && tc.Lang != "md"
 		if meta.Kind != want || meta.Partial != wantPartial {
 			t.Errorf("%s: kind=%q partial=%v, want kind=%q partial=%v", tc.Path, meta.Kind, meta.Partial, want, wantPartial)
 		}

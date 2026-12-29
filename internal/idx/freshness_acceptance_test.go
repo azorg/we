@@ -1,7 +1,5 @@
 // File: "freshness_acceptance_test.go"
 
-//go:build idx_storage_acceptance
-
 package idx
 
 import (

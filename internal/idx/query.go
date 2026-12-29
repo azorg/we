@@ -6,7 +6,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	pathpkg "path"
 	"path/filepath"
 	"strings"
@@ -64,14 +63,15 @@ func RunContext(ctx context.Context, root, action, query string, limit int) (Res
 	if act != "map" && act != "docs" && act != "stats" && strings.TrimSpace(query) == "" {
 		return Response{}, fmt.Errorf("idx %s requires a query", act)
 	}
-	idx, err := loadFresh(ctx, root)
+	snap, err := storeLoadFreshIndex(ctx, root)
 	if err != nil {
 		return Response{}, err
 	}
-	resp := Response{Action: act, Query: strings.TrimSpace(query)}
-	if err := partialQueryError(idx, act, resp.Query); err != nil {
-		return Response{}, err
+	if perr := partialError(act, partialPathsForAction(act, query, snap)); perr != nil {
+		return Response{}, perr
 	}
+	idx := snap.index
+	resp := Response{Action: act, Query: strings.TrimSpace(query)}
 	switch act {
 	case "search":
 		resp.Hits = Search(idx, query, limit)
@@ -98,6 +98,67 @@ func RunContext(ctx context.Context, root, action, query string, limit int) (Res
 	return resp, nil
 }
 
+// partialPathsForAction selects partial files whose incompleteness affects act.
+func partialPathsForAction(action, query string, snap *storeSnapshot) []string {
+	if snap == nil {
+		return nil
+	}
+	q := strings.ToLower(strings.TrimSpace(query))
+	switch action {
+	case "refs":
+		return nil
+	case "file":
+		var out []string
+		for _, p := range snap.partial {
+			if q == "" || strings.Contains(strings.ToLower(p), q) {
+				out = append(out, p)
+			}
+		}
+		return out
+	case "docs":
+		var out []string
+		for _, f := range snap.files {
+			if !f.partial || f.kind != "doc" {
+				continue
+			}
+			if q == "" || strings.Contains(strings.ToLower(f.path), q) ||
+				strings.Contains(strings.ToLower(f.title), q) {
+				out = append(out, f.path)
+			}
+		}
+		return out
+	case "map":
+		var out []string
+		for _, f := range snap.files {
+			if !f.partial || f.kind != "go" {
+				continue
+			}
+			dir := pathpkg.Dir(f.path)
+			if dir == "." {
+				dir = ""
+			}
+			pkg := dir
+			if snap.meta.module != "" {
+				if dir == "" {
+					pkg = snap.meta.module
+				} else {
+					pkg = snap.meta.module + "/" + dir
+				}
+			} else if pkg == "" {
+				pkg = "."
+			}
+			if q == "" || strings.Contains(strings.ToLower(shortPackage(pkg, snap.meta.module)), q) ||
+				strings.Contains(strings.ToLower(pkg), q) {
+				out = append(out, f.path)
+			}
+		}
+		return out
+	default:
+		// stats, search, sym and export depend on the whole snapshot.
+		return snap.partial
+	}
+}
+
 // statusForIndex builds status metadata for a loaded index.
 func statusForIndex(idx *Index) Status {
 	st := Status{
@@ -108,8 +169,9 @@ func statusForIndex(idx *Index) Status {
 	}
 	if cache, err := CachePath(idx.Root); err == nil {
 		st.Cache = cache
-		if info, serr := os.Stat(cache); serr == nil {
-			st.CacheBytes = info.Size()
+		st.StorageSchema = StorageSchemaVersion
+		if total, terr := storeTotalBytes(cache); terr == nil {
+			st.CacheBytes = total
 		}
 	}
 	return st
@@ -366,64 +428,6 @@ func docEnd(d Doc) int {
 // an import or source relation.
 func isDeclaration(kind string) bool {
 	return kind != "import" && kind != "source"
-}
-
-// partialQueryError refuses structural queries that depend on partial files.
-func partialQueryError(idx *Index, action, query string) error {
-	if idx == nil {
-		return nil
-	}
-	q := strings.ToLower(strings.TrimSpace(query))
-	for _, f := range idx.Files {
-		if !f.Partial {
-			continue
-		}
-		switch action {
-		case "refs":
-			return nil
-		case "sym", "search", "stats":
-			return ErrPartial
-		case "file":
-			if q == "" || strings.Contains(strings.ToLower(f.Path), q) {
-				return ErrPartial
-			}
-		case "docs":
-			if f.Kind != "doc" {
-				continue
-			}
-			if q == "" || strings.Contains(strings.ToLower(f.Path), q) {
-				return ErrPartial
-			}
-			for _, d := range idx.Docs {
-				if d.Path == f.Path && strings.Contains(strings.ToLower(d.Title), q) {
-					return ErrPartial
-				}
-			}
-		case "map":
-			if f.Kind != "go" {
-				continue
-			}
-			dir := pathpkg.Dir(f.Path)
-			if dir == "." {
-				dir = ""
-			}
-			pkg := dir
-			if idx.Module != "" {
-				if dir == "" {
-					pkg = idx.Module
-				} else {
-					pkg = idx.Module + "/" + dir
-				}
-			} else if pkg == "" {
-				pkg = "."
-			}
-			if q == "" || strings.Contains(strings.ToLower(shortPackage(pkg, idx.Module)), q) ||
-				strings.Contains(strings.ToLower(pkg), q) {
-				return ErrPartial
-			}
-		}
-	}
-	return nil
 }
 
 // FormatHits renders hits as compact text lines.

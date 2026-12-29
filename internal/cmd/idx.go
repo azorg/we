@@ -31,7 +31,7 @@ func (idxApp) Description() string {
 }
 
 // idxUsage is the short usage line for the idx command.
-const idxUsage = "usage: we idx <build|check|stats|search|sym|refs|file|map|docs|mcp> [options]"
+const idxUsage = "usage: we idx <build|check|stats|search|sym|refs|file|map|docs|export|mcp> [options]"
 
 // idxRoot resolves the workspace root from an explicit flag or cwd.
 func idxRoot(flagValue string) string {
@@ -75,6 +75,8 @@ func (idxApp) Run(ctx context.Context, streams IO, args []string) int {
 		return runIdxQuery(streams, "map", rest)
 	case "docs":
 		return runIdxQuery(streams, "docs", rest)
+	case "export":
+		return runIdxExport(ctx, streams, rest)
 	case "mcp":
 		return runIdxMCP(ctx, streams, rest)
 	default:
@@ -258,6 +260,33 @@ func runIdxQuery(streams IO, action string, args []string) int {
 	}
 	outWriteln(streams.Stdout, resp.Text())
 	if resp.Count == 0 && resp.Stats == nil {
+		return 1
+	}
+	return 0
+}
+
+// runIdxExport writes the v2-compatible snapshot JSON to stdout atomically.
+func runIdxExport(ctx context.Context, streams IO, args []string) int {
+	fs := flag.NewFlagSet("idx export", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var root string
+	fs.StringVar(&root, "root", "", "workspace root directory")
+	if err := parseInterspersed(fs, args); err != nil {
+		outWritef(streams.Stderr, "we idx export: %v\n", err)
+		return 2
+	}
+	if fs.NArg() > 0 {
+		outWritef(streams.Stderr, "we idx export: unexpected argument %q\n", fs.Arg(0))
+		return 2
+	}
+	data, err := idx.ExportJSONContext(ctx, idxRoot(root))
+	if err != nil {
+		outWritef(streams.Stderr, "we idx export: %v\n", err)
+		return 1
+	}
+	data = append(data, '\n')
+	if _, err := streams.Stdout.Write(data); err != nil {
+		outWritef(streams.Stderr, "we idx export: %v\n", err)
 		return 1
 	}
 	return 0

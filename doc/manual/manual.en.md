@@ -1718,28 +1718,30 @@ Both methods, formats and examples are described in detail in the
 
 `we` builds a local index of the workspace (Go declarations via go/parser
 and go/ast; Markdown/text/man headings and sections; package map) without
-external dependencies. The JSON cache lives outside git in
-`${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json` (mode 0600,
-schema-version) and refreshes itself from file size/mtime and git HEAD
-before every query — no manual `make index` step is required.
+external dependencies. On Linux the index is stored in SQLite outside git
+in `${XDG_CACHE_HOME:-~/.cache}/we-idx-db/<workspace-hash>.db`
+(directory 0700, database file 0600) and refreshes itself from the content
+of allowed files, git HEAD and analyzer versions before every query — no
+manual `make index` step is required. Other platforms explicitly refuse
+the SQLite store until native boundary verification is done.
 
-**For tools that read the cache directly.** The current cache is JSON v2.
-SQLite is planned, not yet in use. Prefer `we idx` queries or the MCP
-bridge. `we idx build --json` returns a summary, not a snapshot. After
-migration the old JSON file will no longer be updated. The planned
-`we idx export [--root DIR]` command (not yet available) will write a
-JSON v2 snapshot to stdout for formats supported by v2. Use CLI or MCP
-queries for new languages. Before switching a direct reader, test it
-against the export from a build that provides the command. To roll back,
-run `we idx build` with the old executable in the workspace to rebuild
-v2 from source files.
+**For tools that read the cache directly.** The legacy JSON v2 file in
+`${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json` is not updated
+by the new build. Prefer `we idx` queries or the MCP bridge.
+`we idx build --json` returns a summary, not a snapshot. The
+`we idx export [--root DIR]` command writes a compatible JSON v2
+snapshot to stdout from one transaction with secret masking and refuses
+partial input. Use CLI or MCP queries for new languages. Before switching
+a direct reader, test it against this command. To roll back, run
+`we idx build` with the old executable in the workspace to rebuild v2
+from source files.
 
-- CLI: `we idx build|check|stats|search <text>|sym <name>|refs <name>|file <path>|map [filter]|docs [filter]|mcp`; options `--root DIR`, `--json`, `--limit N` (default 200, max 500), `build --maps` regenerates `doc/ai/index/{PACKAGES,DOCS,README}.txt`.
+- CLI: `we idx build|check|stats|search <text>|sym <name>|refs <name>|file <path>|map [filter]|docs [filter]|export|mcp`; options `--root DIR`, `--json`, `--limit N` (default 200, max 500), `build --maps` regenerates `doc/ai/index/{PACKAGES,DOCS,README}.txt`; `export` prints JSON v2 to stdout.
 - Output: declarations and sections use compact `path:start-end` ranges, references `path:line`; `we idx check` exits 1 when the cache is missing or stale, usage errors exit 2.
 - Built-in agent tool `idx` (read-only): actions `search|sym|refs|file|map|docs|stats`, input `action`/`query`/`limit`; it belongs to the read-only permission class (`ask`/`accept-edits`/`full-access`, `read-all`/`all` directives, read directory grants).
-- Other agents: `we idx mcp` runs a stdio JSON-RPC 2.0 MCP server (`initialize` echoing protocolVersion, `ping`, `tools/list`, `tools/call`) with tools `search|symbol|refs|file|map|docs|stats` and no network ports; the open cache JSON can also be read directly.
-- Security: symlinks, non-text files and secret files are not indexed; secret-like values are redacted in CLI/JSON/tool/MCP output; the cache is 0600/0700, written atomically and read with O_NOFOLLOW.
-- `we doctor` and `we idx stats` show cache state, schema version and counts.
+- Other agents: `we idx mcp` runs a stdio JSON-RPC 2.0 MCP server (`initialize` echoing protocolVersion, `ping`, `tools/list`, `tools/call`) with tools `search|symbol|refs|file|map|docs|stats` and no network ports; use `we idx export` for direct readers.
+- Security: symlinks, non-text files and secret files are not indexed; secret-like values are redacted in CLI/JSON/tool/MCP output; database and sidecar files are checked by owner, type, mode, link count and size, symlink traversal is refused, snapshots are published in one transaction, and structural answers and export refuse partial analysis.
+- `we doctor` and `we idx stats` show cache state, storage schema version and counts.
 - Limits and criteria: build ≤2 s for ≤200k lines, cache ≤5 MB per 100k lines, in-process query p95 ≤50 ms; output and request sizes are capped.
 
 ```bash
@@ -1748,6 +1750,7 @@ we idx search "workspace index"
 we idx sym ServeMCP
 we idx refs ParseDirective
 we idx check
+we idx export
 we idx mcp
 ```
 

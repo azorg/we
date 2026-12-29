@@ -18,8 +18,14 @@ backs the CLI `we idx`, the built-in agent tool `idx` and the stdio MCP bridge
 CONSTANTS
 
 const (
-	// SchemaVersion is the cache JSON format version.
+	// SchemaVersion is the cache JSON/export format version (v2).
 	SchemaVersion = 2
+
+	// StorageSchemaVersion is the SQLite store schema version (ADR-0087).
+	StorageSchemaVersion = 1
+
+	// MaxStoreBytes caps the combined SQLite store, journal, WAL and SHM size.
+	MaxStoreBytes int64 = 64 << 20
 
 	// DefaultLimit is the default maximum number of result hits.
 	DefaultLimit = 200
@@ -51,16 +57,23 @@ var ErrPartial = errors.New("idx: partial analysis results in index; structural 
 FUNCTIONS
 
 func CachePath(root string) (string, error)
-    CachePath returns the index cache path for root. The cache lives outside the
-    repository: $WEIDX_CACHE, $XDG_CACHE_HOME/we-idx or ~/.cache/we-idx.
+    CachePath returns the active SQLite index cache path for root. The store
+    lives outside the repository in a dedicated private directory (see
+    storeDirName). LegacyCachePath returns the previous JSON v2 cache path.
 
 func Check(root string) (bool, string, error)
-    Check reports whether the cache exists and is fresh without rebuilding.
+    Check reports whether the store exists and is fresh without rebuilding.
 
 func CheckMaps(root string, idx *Index) ([]string, error)
     CheckMaps compares the static maps rendered from idx with the map files on
     disk and returns one "<map path>: <reason>" line per drifted or missing map
     file. The volatile commit/build header line is ignored; nothing is written.
+
+func ExportJSON(root string) ([]byte, error)
+    ExportJSON marshals the v2-compatible snapshot projection as compact JSON.
+
+func ExportJSONContext(ctx context.Context, root string) ([]byte, error)
+    ExportJSONContext marshals the projection using a cancellable context.
 
 func FindRoot(start string) (string, error)
     FindRoot returns the workspace root for start: the nearest directory
@@ -71,6 +84,10 @@ func FormatHits(hits []Hit) string
 
 func FormatMCPError(code int, message string) string
     FormatMCPError is a small helper for protocol error messages.
+
+func LegacyCachePath(root string) (string, error)
+    LegacyCachePath returns the JSON v2 cache path for root used by the previous
+    index client. The SQLite store never writes this file.
 
 func NormalizeAction(action string) (string, error)
     NormalizeAction maps user/MCP action aliases to canonical actions.
@@ -180,14 +197,23 @@ type Index struct {
     Index is the persisted workspace index.
 
 func Build(root string) (*Index, error)
-    Build performs a full index rebuild and saves the cache.
+    Build performs a full index rebuild and publishes it to the SQLite store.
+
+func Export(root string) (*Index, error)
+    Export returns a fresh v2-compatible snapshot projection of the SQLite
+    index. It reads one confirmed generation and refuses partial or inaccessible
+    data.
+
+func ExportContext(ctx context.Context, root string) (*Index, error)
+    ExportContext returns a v2-compatible projection using a cancellable
+    context.
 
 func Load(root string) (*Index, error)
-    Load reads the cached index without refreshing it.
+    Load reads the stored snapshot without refreshing it.
 
 func LoadFresh(root string) (*Index, error)
-    LoadFresh returns a fresh index, rebuilding and saving it transparently when
-    the cache is missing, stale or has another schema version.
+    LoadFresh returns a fresh index, rebuilding and publishing it transparently
+    when the store is missing, stale or has an incompatible schema.
 
 type Maps struct {
 	Packages string
@@ -251,6 +277,7 @@ type Status struct {
 	Cache         string    `json:"cache"`
 	State         string    `json:"state"` // fresh|stale|missing|error
 	SchemaVersion int       `json:"schema-version,omitempty"`
+	StorageSchema int       `json:"storage-schema,omitempty"`
 	Commit        string    `json:"commit,omitempty"`
 	Built         time.Time `json:"built,omitempty"`
 	CacheBytes    int64     `json:"cache-bytes,omitempty"`
@@ -263,7 +290,7 @@ type Status struct {
     Status describes the index cache state for stats and diagnostics.
 
 func Inspect(root string) Status
-    Inspect returns the cache state without building the index.
+    Inspect returns the store state without building the index.
 
 func Stats(root string) Status
     Stats returns the cache status for root.

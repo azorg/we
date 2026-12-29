@@ -6,8 +6,14 @@ import "time"
 
 // Workspace index limits, versions and defaults.
 const (
-	// SchemaVersion is the cache JSON format version.
+	// SchemaVersion is the cache JSON/export format version (v2).
 	SchemaVersion = 2
+
+	// StorageSchemaVersion is the SQLite store schema version (ADR-0087).
+	StorageSchemaVersion = 1
+
+	// MaxStoreBytes caps the combined SQLite store, journal, WAL and SHM size.
+	MaxStoreBytes int64 = 64 << 20
 
 	// DefaultLimit is the default maximum number of result hits.
 	DefaultLimit = 200
@@ -125,6 +131,7 @@ type Status struct {
 	Cache         string    `json:"cache"`
 	State         string    `json:"state"` // fresh|stale|missing|error
 	SchemaVersion int       `json:"schema-version,omitempty"`
+	StorageSchema int       `json:"storage-schema,omitempty"`
 	Commit        string    `json:"commit,omitempty"`
 	Built         time.Time `json:"built,omitempty"`
 	CacheBytes    int64     `json:"cache-bytes,omitempty"`

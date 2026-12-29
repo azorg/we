@@ -52,7 +52,13 @@ var snapshotDDL = [...]string{
 		id INTEGER PRIMARY KEY CHECK (id = 1),
 		schema_version INTEGER NOT NULL CHECK (schema_version > 0),
 		generation INTEGER NOT NULL CHECK (generation >= 0),
-		policy TEXT NOT NULL CHECK (policy <> '')
+		policy TEXT NOT NULL CHECK (policy <> ''),
+		root TEXT NOT NULL DEFAULT '',
+		head TEXT NOT NULL DEFAULT '',
+		module TEXT NOT NULL DEFAULT '',
+		built_ns INTEGER NOT NULL DEFAULT 0,
+		analyzer_version TEXT NOT NULL DEFAULT '',
+		formats TEXT NOT NULL DEFAULT ''
 	) STRICT`,
 	`CREATE TABLE files (
 		path TEXT PRIMARY KEY CHECK (path <> ''),
@@ -60,7 +66,11 @@ var snapshotDDL = [...]string{
 		format TEXT NOT NULL CHECK (format <> ''),
 		package TEXT NOT NULL,
 		lines INTEGER NOT NULL CHECK (lines >= 0),
-		partial INTEGER NOT NULL CHECK (partial IN (0, 1))
+		partial INTEGER NOT NULL CHECK (partial IN (0, 1)),
+		kind TEXT NOT NULL DEFAULT '',
+		title TEXT NOT NULL DEFAULT '',
+		size INTEGER NOT NULL DEFAULT 0,
+		mtime_ns INTEGER NOT NULL DEFAULT 0
 	) STRICT`,
 	`CREATE TABLE symbols (
 		path TEXT NOT NULL REFERENCES files(path) ON DELETE CASCADE,
@@ -70,6 +80,7 @@ var snapshotDDL = [...]string{
 		owner TEXT NOT NULL,
 		start_line INTEGER NOT NULL CHECK (start_line >= 1),
 		end_line INTEGER NOT NULL CHECK (end_line >= start_line),
+		doc TEXT NOT NULL DEFAULT '',
 		PRIMARY KEY (path, ordinal)
 	) STRICT`,
 	`CREATE INDEX symbols_name ON symbols(name)`,
