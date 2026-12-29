@@ -2,6 +2,10 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-29 — RS-0063: ценность индекса и порядок исправлений
+
+[RS-0063](doc/ai/research/0063.index-value.md): проверены путь чтения тёплого снимка и пять прямых переходов в Linux `init/main.c`. Локально на 13 исходниках `refs` дал 26 открытий, `sym` и grep — по 13. SSHFS не измерялся. Две модели SQLite только с макросами Linux заняли 239,45 и 769,46 МиБ, это не размер индекса продукта. Включена последовательность Автора: работоспособность на Linux → проверка пользы → при сохранении только внешнее расширение для всех языков. Предложено начать с BUG-0172 и проверки ёмкости; миграция не утверждена. Продукт и SPEC не менялись.
+
 ## 2026-12-29 — BUG-0173: тесты прав и пользовательский `permissions.yaml`
 
 [BUG-0173](doc/ai/bugs/0173.test-permissions-user-store.md) ЗАКРЫТ: `NewSessionService` использовал `DefaultDir()`, поэтому тест `internal/core` с `ApprovalDirProject` писал `/tmp`-проекты в реальный пользовательский `permissions.yaml`. Помощник переведён на in-memory store (`cloneFile`, ветки `loadFile`/`saveFile`), `NewService` не менялся. Регрессы `TestNewSessionServiceKeepsRulesInMemory` и `TestDirectoryProjectGrantDoesNotTouchUserStore` падали до правки и прошли после; `go test ./internal/perm ./internal/core -count=1` и `-race` PASS; `make doc-ids-check blanklines-check readme-check code-docrefs` PASS. Независимое ревью снимка — за Автором.

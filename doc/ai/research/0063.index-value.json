@@ -1,0 +1,56 @@
+{
+  "files": 64556,
+  "models": [
+    {
+      "bytes": 251084800,
+      "dense_by_directory": {
+        "arch": 16,
+        "drivers": 320,
+        "fs": 1,
+        "include": 20,
+        "sound": 31
+      },
+      "omit_dense": true,
+      "pages": 61300,
+      "rows_at_first_file_over_mib": {
+        "32": 179657,
+        "64": 333329
+      },
+      "totals": {
+        "files_with_rows": 48610,
+        "max_count": 45051,
+        "name_bytes": 28696066,
+        "oversize": 40,
+        "path_bytes": 52556112,
+        "rows": 1364756
+      }
+    },
+    {
+      "bytes": 806842368,
+      "dense_by_directory": {
+        "arch": 16,
+        "drivers": 320,
+        "fs": 1,
+        "include": 20,
+        "sound": 31
+      },
+      "omit_dense": false,
+      "pages": 196983,
+      "rows_at_first_file_over_mib": {
+        "256": 1072490,
+        "32": 188219,
+        "64": 300650
+      },
+      "totals": {
+        "files_with_rows": 48998,
+        "max_count": 45051,
+        "name_bytes": 110922950,
+        "oversize": 40,
+        "path_bytes": 173137768,
+        "rows": 3508917
+      }
+    }
+  ],
+  "schema_sha256": "9784efc73d619eff0f388bfd05ba9e79425c75227ead2f3d94974271409feec0",
+  "sqlite": "3.46.1"
+}
