@@ -1,0 +1,122 @@
+// File: "scan_test.go.in"
+
+package idx
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+// TestReleaseScan inventories inputs separately from analysis and publication.
+func TestReleaseScan(t *testing.T) {
+	root := os.Getenv("LINUX_TREE")
+	if !filepath.IsAbs(root) {
+		t.Fatal("expected an absolute release root")
+	}
+	for _, sub := range []string{"init", "kernel/sched", "drivers/nvme", "kernel", "."} {
+		start := time.Now()
+		files, err := scanWorkspace(t.Context(), filepath.Join(root, sub))
+		if err != nil {
+			t.Fatal("scan failed")
+		}
+		scan := time.Since(start)
+		h := sha256.New()
+		counts := make(map[string]int)
+		for _, f := range files {
+			fmt.Fprintf(h, "%s\x00%s\x00%s\n", f.rel, f.format, f.revision)
+			switch {
+			case !f.readable:
+				counts[f.revision]++
+			case bytes.IndexByte(f.data, 0) >= 0:
+				counts["binary"]++
+			default:
+				counts["eligible"]++
+			}
+		}
+		start = time.Now()
+		outcomes := make(map[string]int)
+		for i := range files {
+			rows, err := buildStoreFiles(t.Context(), files[i:i+1], nil, false)
+			if err != nil {
+				outcomes["failure"]++
+				outcomes["not_reached"] = len(files) - i - 1
+				break
+			}
+			if len(rows) != 1 {
+				t.Fatal("invalid analysis count")
+			}
+			switch f := rows[0]; {
+			case f.kind == "skipped" || f.kind == "binary":
+				outcomes[f.kind]++
+			case f.partial:
+				outcomes["partial"]++
+			default:
+				outcomes["complete"]++
+			}
+		}
+		analysis := time.Since(start)
+		base := filepath.Join(root, sub)
+		inventory := map[string]int{"candidates": len(files)}
+		err = filepath.WalkDir(base, func(path string, entry os.DirEntry, walkErr error) error {
+			if walkErr != nil {
+				return walkErr
+			}
+			if !entry.Type().IsRegular() {
+				return nil
+			}
+			inventory["regular"]++
+			for parent := filepath.Dir(path); parent != base; parent = filepath.Dir(parent) {
+				if skipDir(filepath.Base(parent)) || skipRelDir(base, parent) {
+					inventory["excluded_dir"]++
+					return nil
+				}
+			}
+			if skipFile(entry.Name()) {
+				inventory["excluded_name"]++
+			} else if !isSourceCandidate(path, entry.Name()) {
+				inventory["other_format"]++
+			}
+			return nil
+		})
+		if err != nil || inventory["regular"] != len(files)+inventory["excluded_dir"]+inventory["excluded_name"]+inventory["other_format"] {
+			t.Fatal("unreconciled inventory")
+		}
+		result, err := json.Marshal(map[string]any{
+			"root": sub, "files": len(files), "scan": counts, "analysis": outcomes, "inventory": inventory,
+			"scan_us": scan.Microseconds(), "analysis_us": analysis.Microseconds(),
+			"manifest_sha256": fmt.Sprintf("%x", h.Sum(nil)),
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmt.Println("SCAN", string(result))
+	}
+}
+
+// TestProfileMixed separates analysis from a warm query and a one-file edit.
+func TestProfileMixed(t *testing.T) {
+	root, write := writeBUG0158Corpus(t, true, true)
+	measure := func(name string, run func() error) {
+		t.Helper()
+		start := time.Now()
+		if err := run(); err != nil {
+			t.Fatal(err)
+		}
+		fmt.Println("PHASE", name, time.Since(start).Microseconds())
+	}
+	measure("build", func() error { _, err := Build(root); return err })
+	refresh := func() error { _, err := LoadFresh(root); return err }
+	measure("fresh", refresh)
+	write(0, 1)
+	measure("edit_go", refresh)
+	write(1, 1)
+	measure("edit_c", refresh)
+}
+
+// EOF: "scan_test.go.in"

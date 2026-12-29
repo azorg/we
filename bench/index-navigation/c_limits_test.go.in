@@ -1,0 +1,81 @@
+// File: "c_limits_test.go.in"
+
+package idxlua
+
+import (
+	"context"
+	"crypto/sha256"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	lua "github.com/yuin/gopher-lua"
+)
+
+// TestReleaseLimits observes the call site of the embedded analyzer's existing error hook.
+func TestReleaseLimits(t *testing.T) {
+	root, err := os.OpenRoot(os.Getenv("LINUX_TREE"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	read := func(path, want string) string {
+		t.Helper()
+		f, err := root.Open(filepath.FromSlash(path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		st, err := f.Stat()
+		if err != nil || !st.Mode().IsRegular() || st.Size() > maxSourceBytes {
+			t.Fatal("invalid input file")
+		}
+		data, err := io.ReadAll(io.LimitReader(f, maxSourceBytes+1))
+		if err != nil || fmt.Sprintf("%x", sha256.Sum256(data)) != want {
+			t.Fatal("expected Linux 7.3.11 source")
+		}
+		return string(data)
+	}
+	for _, tc := range []struct{ label, language, source string }{
+		{"rows", "c-family", strings.Repeat("#define PROBE 1\n", MaxRows+1)},
+		{"tokens", "c", strings.Repeat(";", 100001)},
+		{"header", "c-family", read("arch/arm/boot/dts/nxp/imx/imx53-pinfunc.h", "97c922a09242a1ca306e50bc14a8bb8f8de1ade276c61afc76777fbb4affa50e")},
+		{"verifier", "c", read("kernel/bpf/verifier.c", "3db254a101be4c2f10aead8b5dccf5f8cf125f911d824452c5c541f2875c7192")},
+	} {
+		t.Run(tc.label, func(t *testing.T) {
+			script, err := NewCFamily(tc.language)
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := script.AnalyzeLanguage(t.Context(), tc.language, tc.source)
+			if err == nil || err.Error() != runError(t.Context()).Error() || len(raw) != 0 {
+				t.Fatal("expected original analyzer refusal")
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), analysisTimeout)
+			defer cancel()
+			vm := newAnalyzerVM(ctx)
+			defer vm.Close()
+			if err := vm.CallByParam(lua.P{Fn: vm.NewFunctionFromProto(script.proto), NRet: 1, Protect: true}); err != nil {
+				t.Fatal("descriptor failed")
+			}
+			fn := vm.Get(-1).(*lua.LTable).RawGetString("analyze")
+			vm.Pop(1)
+			var site string
+			vm.SetGlobal("error", vm.NewFunction(func(l *lua.LState) int {
+				site = l.Where(1)
+				l.RaiseError("analyzer limit reached")
+				return 0
+			}))
+			err = vm.CallByParam(lua.P{Fn: fn, NRet: 2, Protect: true}, lua.LString(tc.language), lua.LString(tc.source), lua.LNumber(MaxRows))
+			if err == nil || site == "" || ctx.Err() != nil {
+				t.Fatal("no explicit analyzer limit observed")
+			}
+			t.Logf("LIMIT %s %s", tc.label, site)
+		})
+	}
+}
+
+// EOF: "c_limits_test.go.in"

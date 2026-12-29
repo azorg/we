@@ -1,0 +1,457 @@
+{
+  "rev": "c3adadb760cebc21e82aaec352db801f3f2ab82e",
+  "binary_sha256": "61d22b4d7fe50a7e01ba82ea56b9db83d445210931e98c27ad92eaa98cb77f09",
+  "driver_sha256": "72ca29d49d91f747afd959bc861d9c8125d1c5883108547b7ddd43651bce9fda",
+  "target": {
+    "synthetic": {
+      "files": 1,
+      "expected": [
+        "source/probe.c:1",
+        "target/probe.c:1"
+      ],
+      "check": 0,
+      "count": 1,
+      "missing": [
+        "target/probe.c:1"
+      ],
+      "extra": 0,
+      "matches": false
+    },
+    "binary_control": {
+      "files": 2,
+      "expected": [
+        "source/probe.c:1",
+        "target/probe.c:1"
+      ],
+      "check": 0,
+      "count": 1,
+      "missing": [
+        "target/probe.c:1"
+      ],
+      "extra": 0,
+      "matches": false
+    },
+    "nvme": {
+      "files": 24,
+      "expected": [
+        "host/apple.c:1585",
+        "host/core.c:5271",
+        "host/fc.c:3538",
+        "host/nvme.h:912",
+        "host/pci.c:3736",
+        "host/rdma.c:2347",
+        "host/tcp.c:3345",
+        "target/loop.c:566"
+      ],
+      "check": 0,
+      "count": 7,
+      "missing": [
+        "target/loop.c:566"
+      ],
+      "extra": 0,
+      "matches": false
+    }
+  },
+  "sources": {
+    "c_limits_test.go.in": "957f25a5cf10f8c7a6e33641ae8501f346e6457b3f4d9ddc053f854ec3388c16",
+    "scan_test.go.in": "6b947527745bbf2879e062e3b212dda6cba4043eb0afbdd06fa6eac61b5e1b2c"
+  },
+  "lua_sites": {
+    "rows": 178,
+    "tokens": 52,
+    "header": 178,
+    "verifier": 52
+  },
+  "phase_us": {
+    "build": 4259287,
+    "fresh": 369576,
+    "edit_go": 956374,
+    "edit_c": 1077778
+  },
+  "scan": [
+    {
+      "analysis": {
+        "complete": 13
+      },
+      "analysis_us": 449768,
+      "files": 13,
+      "inventory": {
+        "candidates": 13,
+        "other_format": 4,
+        "regular": 17
+      },
+      "manifest_sha256": "f9c3b46c69c250cf071775868c4b6b309e8574e544a8cb52e29fabfefa45cbf3",
+      "root": "init",
+      "scan": {
+        "eligible": 13
+      },
+      "scan_us": 18757
+    },
+    {
+      "analysis": {
+        "complete": 49,
+        "partial": 4
+      },
+      "analysis_us": 5202886,
+      "files": 53,
+      "inventory": {
+        "candidates": 53,
+        "other_format": 1,
+        "regular": 54
+      },
+      "manifest_sha256": "0ca2c259d0bf4a29d72253ea40e452dbe5bfbe5032f00512b24adae166673506",
+      "root": "kernel/sched",
+      "scan": {
+        "eligible": 53
+      },
+      "scan_us": 17408
+    },
+    {
+      "analysis": {
+        "complete": 24
+      },
+      "analysis_us": 3145485,
+      "files": 24,
+      "inventory": {
+        "candidates": 24,
+        "excluded_dir": 25,
+        "other_format": 7,
+        "regular": 56
+      },
+      "manifest_sha256": "09cc86be5e77c40f3423f88a7c4f886726761a491637b8ad52a6f127d234269e",
+      "root": "drivers/nvme",
+      "scan": {
+        "eligible": 24
+      },
+      "scan_us": 5635
+    },
+    {
+      "analysis": {
+        "complete": 88,
+        "failure": 1,
+        "not_reached": 572,
+        "partial": 3
+      },
+      "analysis_us": 7900167,
+      "files": 664,
+      "inventory": {
+        "candidates": 664,
+        "other_format": 82,
+        "regular": 746
+      },
+      "manifest_sha256": "12bd42142f2f35034b52c7fec2109910b80c2ca6010a70ebffc44e240b9a36ca",
+      "root": "kernel",
+      "scan": {
+        "eligible": 664
+      },
+      "scan_us": 151348
+    },
+    {
+      "analysis": {
+        "complete": 1086,
+        "failure": 1,
+        "not_reached": 66294,
+        "partial": 37
+      },
+      "analysis_us": 4526262,
+      "files": 67418,
+      "inventory": {
+        "candidates": 67418,
+        "excluded_dir": 307,
+        "excluded_name": 2,
+        "other_format": 28280,
+        "regular": 96007
+      },
+      "manifest_sha256": "f88414ad54db51282c4567d6a098bc4111e6db556ea569d9a539520c63da24f4",
+      "root": ".",
+      "scan": {
+        "eligible": 67378,
+        "limit": 40
+      },
+      "scan_us": 6832474
+    }
+  ],
+  "old_policy_control": {
+    "rev": "c3adadb760cebc21e82aaec352db801f3f2ab82e",
+    "binary_sha256": "1fa5089da8c71c62af35a2b9efb211bae5b65af05bc39588f9268116527e77fc",
+    "driver_sha256": "72ca29d49d91f747afd959bc861d9c8125d1c5883108547b7ddd43651bce9fda",
+    "target": {
+      "synthetic": {
+        "files": 1,
+        "expected": [
+          "source/probe.c:1",
+          "target/probe.c:1"
+        ],
+        "check": 0,
+        "count": 1,
+        "missing": [
+          "target/probe.c:1"
+        ],
+        "extra": 0,
+        "matches": false,
+        "old_check": 0,
+        "check_preserved_db": true,
+        "refreshed": {
+          "count": 1,
+          "missing": [
+            "target/probe.c:1"
+          ],
+          "extra": 0,
+          "matches": false
+        },
+        "new_check": 0,
+        "clean": {
+          "files": 1,
+          "expected": [
+            "source/probe.c:1",
+            "target/probe.c:1"
+          ],
+          "check": 0,
+          "count": 1,
+          "missing": [
+            "target/probe.c:1"
+          ],
+          "extra": 0,
+          "matches": false
+        }
+      },
+      "binary_control": {
+        "files": 2,
+        "expected": [
+          "source/probe.c:1",
+          "target/probe.c:1"
+        ],
+        "check": 0,
+        "count": 1,
+        "missing": [
+          "target/probe.c:1"
+        ],
+        "extra": 0,
+        "matches": false,
+        "old_check": 0,
+        "check_preserved_db": true,
+        "refreshed": {
+          "count": 1,
+          "missing": [
+            "target/probe.c:1"
+          ],
+          "extra": 0,
+          "matches": false
+        },
+        "new_check": 0,
+        "clean": {
+          "files": 2,
+          "expected": [
+            "source/probe.c:1",
+            "target/probe.c:1"
+          ],
+          "check": 0,
+          "count": 1,
+          "missing": [
+            "target/probe.c:1"
+          ],
+          "extra": 0,
+          "matches": false
+        }
+      },
+      "nvme": {
+        "files": 24,
+        "expected": [
+          "host/apple.c:1585",
+          "host/core.c:5271",
+          "host/fc.c:3538",
+          "host/nvme.h:912",
+          "host/pci.c:3736",
+          "host/rdma.c:2347",
+          "host/tcp.c:3345",
+          "target/loop.c:566"
+        ],
+        "check": 0,
+        "count": 7,
+        "missing": [
+          "target/loop.c:566"
+        ],
+        "extra": 0,
+        "matches": false,
+        "old_check": 0,
+        "check_preserved_db": true,
+        "refreshed": {
+          "count": 7,
+          "missing": [
+            "target/loop.c:566"
+          ],
+          "extra": 0,
+          "matches": false
+        },
+        "new_check": 0,
+        "clean": {
+          "files": 24,
+          "expected": [
+            "host/apple.c:1585",
+            "host/core.c:5271",
+            "host/fc.c:3538",
+            "host/nvme.h:912",
+            "host/pci.c:3736",
+            "host/rdma.c:2347",
+            "host/tcp.c:3345",
+            "target/loop.c:566"
+          ],
+          "check": 0,
+          "count": 7,
+          "missing": [
+            "target/loop.c:566"
+          ],
+          "extra": 0,
+          "matches": false
+        }
+      }
+    },
+    "candidate_sha256": "b21031d29fe3f692e8d310b8bd47e5bb95049f21d49820c4ccbfd26c7e8b6605"
+  },
+  "archive_sha256": "8113b22d40f3b971283e134e5c666b3ad7f3874d9c1e9bbc0356ca3ff6cfc65e",
+  "generator_sha256": "0816983a6f5c036607672720fbe1e6366e38b4d2975f4e2234c9055b72daac13",
+  "regressions": [
+    "TestCFamilyAnalyzerLimits",
+    "TestStorageFreshnessSameSizeAndMtime",
+    "TestPartialStructuralRefusal",
+    "TestAnalyzerFailurePreservesSnapshot",
+    "TestIndexAnalyzerCancellation",
+    "TestStorePermissionRevocation",
+    "TestStoreCancelAndRollback"
+  ],
+  "profile_sha256": "6dee21724d0bb33760ec396e62c8c8989dd401ac7f5eb68dc79003143223d701",
+  "columns": [
+    "series",
+    "files",
+    "db_bytes",
+    "build_us",
+    "p95_us",
+    "refresh_us"
+  ],
+  "baseline": {
+    "small-go": {
+      "wall": 16.24035738001112,
+      "rc": 0,
+      "process_peak_kib": 230544,
+      "sha256": "34656bcf6f399c04df19d25507a3d1a673f27dbae28b1aee5e6de51d1db14d91",
+      "rows": [
+        [0, 1000, 258048, 73076, 29486, 63679],
+        [1, 1000, 258048, 66780, 30040, 45617],
+        [2, 1000, 258048, 75312, 27622, 48170],
+        [3, 1000, 258048, 49453, 34503, 58111],
+        [4, 1000, 258048, 79642, 32977, 88759],
+        [5, 1000, 258048, 82405, 41063, 81090],
+        [6, 1000, 258048, 74582, 35637, 62261],
+        [7, 1000, 258048, 83958, 41852, 76559],
+        [8, 1000, 258048, 76791, 42345, 76169],
+        [9, 1000, 258048, 77217, 35097, 83701],
+        [10, 1000, 258048, 64152, 35868, 56855],
+        [11, 1000, 258048, 52463, 38035, 76687],
+        [12, 1000, 258048, 82466, 35980, 76249],
+        [13, 1000, 258048, 88122, 39317, 84605],
+        [14, 1000, 258048, 66218, 42802, 84190],
+        [15, 1000, 258048, 84004, 36157, 52495],
+        [16, 1000, 258048, 54571, 33752, 77664],
+        [17, 1000, 258048, 66512, 41184, 75892],
+        [18, 1000, 258048, 67507, 42323, 68047],
+        [19, 1000, 258048, 75904, 34430, 68630]
+      ],
+      "over_build": 0,
+      "over_p95": 0,
+      "median_p95_us": 35924.0
+    },
+    "small-mix": {
+      "wall": 47.275087780086324,
+      "rc": 0,
+      "process_peak_kib": 230256,
+      "sha256": "8a57b33b4727266cbfd7ddf2b2275ff6e436bc892d937ed71cb31569c926a87c",
+      "rows": [
+        [0, 1000, 249856, 1030362, 58712, 130676],
+        [1, 1000, 249856, 791363, 66759, 136071],
+        [2, 1000, 249856, 1195811, 66874, 141421],
+        [3, 1000, 249856, 1245303, 65291, 154818],
+        [4, 1000, 249856, 1256611, 72512, 154140],
+        [5, 1000, 249856, 947482, 62532, 162089],
+        [6, 1000, 249856, 1246511, 66828, 154382],
+        [7, 1000, 249856, 1295517, 69032, 148071],
+        [8, 1000, 249856, 1274020, 70619, 120228],
+        [9, 1000, 249856, 1083463, 73635, 160984],
+        [10, 1000, 249856, 1211472, 64276, 159788],
+        [11, 1000, 249856, 1260080, 59818, 170302],
+        [12, 1000, 249856, 1183519, 62353, 111918],
+        [13, 1000, 249856, 1071966, 61929, 142469],
+        [14, 1000, 249856, 1241579, 62170, 155731],
+        [15, 1000, 249856, 1124921, 58871, 127946],
+        [16, 1000, 249856, 893362, 61422, 159390],
+        [17, 1000, 249856, 1114087, 64401, 132815],
+        [18, 1000, 249856, 1221066, 63915, 160722],
+        [19, 1000, 249856, 1262611, 63548, 160132]
+      ],
+      "over_build": 0,
+      "over_p95": 0,
+      "median_p95_us": 64095.5
+    },
+    "large-go": {
+      "wall": 106.79778232704848,
+      "rc": 0,
+      "process_peak_kib": 231076,
+      "sha256": "0054b67932cb620222586fe9a9dcb680f586de776c4437c40e1f79d78fd19938",
+      "rows": [
+        [0, 10000, 2125824, 555938, 260624, 481283],
+        [1, 10000, 2125824, 462617, 288963, 586467],
+        [2, 10000, 2125824, 473962, 277168, 561524],
+        [3, 10000, 2125824, 509643, 286601, 556389],
+        [4, 10000, 2125824, 519720, 261303, 588722],
+        [5, 10000, 2125824, 516664, 289564, 533674],
+        [6, 10000, 2125824, 480063, 282270, 509789],
+        [7, 10000, 2125824, 491104, 294295, 525908],
+        [8, 10000, 2125824, 452259, 270138, 554276],
+        [9, 10000, 2125824, 529439, 285126, 554550],
+        [10, 10000, 2125824, 497467, 275593, 553609],
+        [11, 10000, 2125824, 563152, 259905, 473228],
+        [12, 10000, 2125824, 479762, 236510, 456921],
+        [13, 10000, 2125824, 466556, 250187, 508151],
+        [14, 10000, 2125824, 469689, 249135, 492277],
+        [15, 10000, 2125824, 498145, 257113, 472105],
+        [16, 10000, 2125824, 465567, 272428, 486710],
+        [17, 10000, 2125824, 414596, 272432, 513403],
+        [18, 10000, 2125824, 478859, 269658, 525888],
+        [19, 10000, 2125824, 503060, 294078, 567286]
+      ],
+      "over_build": 0,
+      "over_p95": 0,
+      "median_p95_us": 272430.0
+    },
+    "large-mix": {
+      "wall": 249.77757580496836,
+      "rc": 0,
+      "process_peak_kib": 228764,
+      "sha256": "ec0fd0b3f746a280567bec4d22f898d2e1f33b318ab7c129cfc0877da4a3ba78",
+      "rows": [
+        [0, 10000, 2150400, 4441793, 433509, 1021794],
+        [1, 10000, 2150400, 4595778, 435572, 1026420],
+        [2, 10000, 2150400, 4596488, 416851, 957897],
+        [3, 10000, 2150400, 4060204, 423287, 920355],
+        [4, 10000, 2150400, 4361123, 379816, 930904],
+        [5, 10000, 2150400, 3971260, 361956, 801147],
+        [6, 10000, 2150400, 3857127, 392372, 977210],
+        [7, 10000, 2150400, 4072048, 437077, 1042674],
+        [8, 10000, 2150400, 4252575, 387006, 859383],
+        [9, 10000, 2150400, 4456037, 435095, 918530],
+        [10, 10000, 2150400, 4300352, 427602, 933361],
+        [11, 10000, 2150400, 4367755, 370856, 795648],
+        [12, 10000, 2150400, 3984090, 387146, 873364],
+        [13, 10000, 2150400, 4458003, 441448, 1013405],
+        [14, 10000, 2150400, 4175228, 455143, 1057239],
+        [15, 10000, 2150400, 4673208, 462944, 1001091],
+        [16, 10000, 2150400, 4886012, 445174, 1072048],
+        [17, 10000, 2150400, 4398475, 419982, 863533],
+        [18, 10000, 2150400, 4298001, 411604, 827221],
+        [19, 10000, 2150400, 4377555, 459620, 970756]
+      ],
+      "over_build": 20,
+      "over_p95": 0,
+      "median_p95_us": 425444.5
+    }
+  }
+}
