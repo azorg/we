@@ -4,6 +4,7 @@
 |---|---|
 | Дата | 2026-12-29 |
 | Аудит, qwen4/bigpc | [AUDIT-0165](audit/0165.qwen4-bigpc-sessions-audit.md): 18 сессий с `bigpc-q4/qwen4-35b-a3b` — 17 `completed`, 1 idle-timeout при занятом engine (`--max-num-seqs 1`, штатное поведение `we`); регрессия `max-tokens: 32768` исправлена на `131072` (конфигурация, код не менялся); доступ ok на `node-midipc`, на `node-apc` нет `models.yaml`, `node-epc` недоступен — остатки §7. |
+| TUI, проект автодополнения | [BUG-0166](bugs/0166.enter-selected-completion.md) ОТКРЫТ, `D-285` (проект), [ADR-0089](adr/0089-enter-explicit-selection.md) ПРОЕКТ, [PLAN-0125](plans/0125.plan-tui-completion-preview.md) ПРОЕКТ: предложение переносить выбор стрелками в редактор (`Backspace`/`Esc`) ожидает решения Автора; действующий `D-260`/`REQ-TUI-048` и код не менялись. |
 | TUI, автодополнение `@` | [BUG-0165](bugs/0165.at-completion-fuzzy-prefix.md), `D-280`/`D-281`: `Tab` достраивает имя по общему префиксу basename совпадений-продолжений с сохранением набранного каталога (`@doc/C` → `@doc/CO` при `CODING...`/`CONFIG...`); подстрочные/fuzzy-совпадения не сужают префикс, единственное совпадение-продолжение подставляет полный путь (`REQ-TUI-048`). |
 | TUI, ссылки | [BUG-0164](bugs/0164.transcript-link-fallback.md): в `auto`, если поддержка OSC 8 не определена, URL виден в тексте; `Alt+L` сохраняется. |
 | TUI, темы | [BUG-0163](bugs/0163.theme-tab-picker.md): Tab после `/config theme` открывает меню, Enter применяет тему, Esc отменяет без записи. Регресс UI-044 проверен в tmux. |
