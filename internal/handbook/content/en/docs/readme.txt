@@ -20,11 +20,9 @@ CLI and TUI.
 > behavior may change without backward compatibility; this is not a stable
 > production-ready product — use with caution.
 
-A lightweight local AI coding agent in Go, inspired by pi: one static executable file
-(`CGO_ENABLED=0`), YAML configuration by default (JSON is the second
-format), cloud and local LLMs, tools with permissions and guardrails,
-sensitive-data masking, CLI and TUI, extensions (prompt/MCP/skill, Go, Lua,
-Python — by stages), and RU/EN documentation.
+Inspired by pi, `we` runs without a configuration file. You can change
+settings from the command line or the terminal interface, or edit the
+configuration file directly. The default format is YAML; JSON also works.
 
 - Features: [`FEATURES.md`](FEATURES.md) ([PDF](FEATURES.pdf))
 - Concept: [`IDEA.md`](IDEA.md) ([PDF](IDEA.pdf))
@@ -63,6 +61,9 @@ mission is to feed generalized lessons and improvements back into
   `we tui`; the TUI exposes the same `/...` commands and active session
   model selection `/model`; help `-h`/`--h` and `-help`/`--help`/`help`;
   RU/EN man pages.
+- Code navigation: `we idx` finds declarations in ten programming languages
+  and sections in project documentation. Add support for other languages
+  with Lua analyzers without rebuilding `we`.
 - Sessions: JSONL (`--session`, `-c/--continue`, `--no-session`).
 - Handbook: embedded bilingual `we handbook` (offline, zero-config): topics,
   CLI/TUI/configuration/API reference, terms glossary and full RU/EN manuals;
