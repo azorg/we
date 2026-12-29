@@ -377,3 +377,16 @@ AC-CLI-05	PASS	`REQ-CLI-010`, ADR-0083: unit `internal/cmd` (`TestInitCommand*`,
 REQ-TUI-049	PASS	`/init [AGENTS.md|CLAUDE.md] [--claude]` (`internal/tui/init.go`, `command_registry.go`): подтверждение `y/n`, отказ при существующем файле/занятой сессии, перечитывание контекста и `[Context]`, запрос доверия для недоверенного проекта; тесты `TestInitCommand*`, tmux `UI-107`; ADR-0083, план 0119	-
 AC-TUI-10	PASS	`REQ-TUI-049`, ADR-0083: unit `internal/tui` (`TestInitCommand*`), `internal/core` (`TestContextFilesReloadAfterCreate`), tmux `UI-107`, `make commands-check`	-
 REQ-CFG-023	PASS	kebab-case JSON/YAML tags and config keys: `make tags-check` (`tools/tagcheck`, allowlist external protocols/tool schemas); legacy camelCase/snake_case aliases normalized on load; `config.MigrateLegacyKeys`, `we config migrate` and save-time migration preserve comments/values; aliases/migration tests in `internal/config`, tags tests `tools/tagcheck`, tmux `UI-109`	-
+REQ-VOICE-001	PARTIAL	AC-VOICE-01/QA-0113: ядро не изменено, `extensions/voice` отдельное; живой V10 — нет	PLAN-0122
+REQ-VOICE-002	PARTIAL	AC-VOICE-02/QA-0113: Lua-тесты диктовки, VAD-фильтр, лимит/подтверждение, вставка `Alt+V` без перезаписи; независимый речевой test — нет	PLAN-0122
+REQ-VOICE-003	PARTIAL	AC-VOICE-03/QA-0113: строгий `voice-v1`, рендерер, eSpeak/paplay по умолчанию; живое прослушивание — нет	PLAN-0122
+REQ-VOICE-004	PARTIAL	AC-VOICE-04/QA-0113: протокол/лимиты/права, self-test помощника; реальные процессы 100 циклов — нет	PLAN-0122
+REQ-VOICE-005	PARTIAL	AC-VOICE-05/QA-0113: команды, сочетания, мастер, doctor; tmux и живой ввод/вывод — нет	PLAN-0122
+REQ-VOICE-006	PARTIAL	AC-VOICE-06/QA-0113: `SKILL.md`, отсутствие весов в git, лицензии и установка описаны; чистая установка V10 — нет	PLAN-0122
+INV-VOICE-001	PASS	Lua-тесты `Test_Dictation_CancelledAndStaleGeneration`, `Test_Dictation_NoPreviewWithoutVerifiedCompletion`, `Test_Dictation_PreviewInsertWithoutOverwrite`; одна доставка, поздний результат игнорируется (QA-0113)	PLAN-0122
+AC-VOICE-01	PARTIAL	`we ext lint/test extensions/voice`, `make lua-check`; аудио/модели в ядро не добавлены; QA-0113. Живой чистый профиль V10 не проверялся	PLAN-0122
+AC-VOICE-02	PARTIAL	23 Lua-теста `extensions/voice/main_test.lua` (V1–V6, вставка Alt+V без перезаписи, отмена/лимит/поздний результат, тишина/VAD/галлюцинации), QA-0113. Независимый речевой test и живой tmux V10 — нет	PLAN-0122
+AC-VOICE-03	PARTIAL	Lua-тесты `Test_VoiceV1_*`, `Test_TTS_*` (только `response_presented`, строгий `voice-v1`, рендерер, отмена без наложения), QA-0113. Живое прослушивание и V10 — нет	PLAN-0122
+AC-VOICE-04	PARTIAL	Lua-тесты `Test_Protocol_*`, `Test_Session_ChangeAndShutdownClearState`, self-test помощника (WAV/RMS, протокол, отмена, уборка), QA-0113. 100 циклов/авария с реальными процессами — V10	PLAN-0122
+AC-VOICE-05	PARTIAL	Lua-тесты `Test_Settings_*`, `Test_Commands_*`, `Test_Dictation_SplitFramesAndCleanExit`, мастер/doctor, QA-0113. tmux 80×24 и живое устройство — V10	PLAN-0122
+AC-VOICE-06	PARTIAL	`SKILL.md` RU/EN, `voice_helper.py --self-test`, `we ext lint`, `make lua-check`, QA-0113. Чистая установка Debian/Arch и Windows не проверялись	PLAN-0122

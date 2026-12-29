@@ -1,0 +1,1398 @@
+#!/usr/bin/env python3
+# File: "voice_helper.py"
+"""Local Linux voice helper. Device audio and child output never enter logs."""
+
+import argparse
+import ctypes
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import selectors
+import shutil
+import signal
+import stat
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+import unicodedata
+import wave
+from collections.abc import Iterator
+from typing import BinaryIO, Callable
+
+RATE = 16000
+BYTES_PER_SECOND = RATE * 2
+WINDOW = BYTES_PER_SECOND // 10
+LINE_MAX = 64 * 1024
+TEXT_MAX = 12 * 1024
+WAV_MAX = 64 * 1024 * 1024
+MAX_SECONDS = 1800
+CAPTURE_GRACE = 3.0
+POLL_INTERVAL = 0.03
+MODELS = {
+    "base": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+    "small": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
+    "vad": "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987",
+}
+HALLUCINATIONS = (
+    "thank you", "thanks for watching", "thank you for watching", "subscribe",
+    "subtitle", "subtitles", "продолжение следует", "подписывайтесь на канал", "субтитры",
+)
+
+
+class Failure(Exception):
+    """A fixed, payload-free error code."""
+
+
+def json_line(value: dict) -> bytes:
+    return (json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n").encode("utf-8")
+
+
+def unique_object(pairs: list[tuple[str, object]]) -> dict:
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate key")
+        result[key] = value
+    return result
+
+
+def parse_command(line: bytes, mode: str) -> dict:
+    try:
+        cmd = json.loads(line.decode("utf-8"), object_pairs_hook=unique_object)
+        if not isinstance(cmd, dict) or not isinstance(cmd.get("cmd"), str):
+            raise ValueError("invalid object")
+        name = cmd["cmd"]
+        name.encode("utf-8")
+        if name not in ({"start", "stop", "cancel", "quit"} if mode == "stt" else {"speak", "stop", "quit"}):
+            raise Failure("unknown_command")
+        if cmd.keys() != ({"cmd", "text"} if name == "speak" else {"cmd"}):
+            raise ValueError("invalid fields")
+        if name == "speak" and not isinstance(cmd["text"], str):
+            raise ValueError("invalid text type")
+    except (ValueError, RecursionError):
+        raise Failure("malformed_command") from None
+    return cmd
+
+
+def has_controls(text: str) -> bool:
+    return any(c not in "\n\t" and unicodedata.category(c) in ("Cc", "Cf") for c in text)
+
+
+def speech_bytes(text: str) -> bytes:
+    try:
+        payload = text.encode("utf-8")
+    except UnicodeError:
+        raise Failure("invalid_text") from None
+    if (not text.strip() or len(payload) > TEXT_MAX or has_controls(text)
+            or any(mark in text for mark in ("<", ">", "[[", "]]"))):
+        raise Failure("invalid_text")
+    return payload + b"\n"
+
+
+def transcript(raw: bytes) -> tuple[str, str]:
+    if len(raw) > TEXT_MAX:
+        return "", "stt_error"
+    try:
+        text = raw.decode("utf-8").strip()
+    except UnicodeError:
+        return "", "silence"
+    words = " ".join(re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", text).casefold()))
+    if not words:
+        return "", "silence"
+    fillers = "|".join(map(re.escape, HALLUCINATIONS))
+    if re.fullmatch(rf"(?:{fillers})(?: (?:{fillers}))*", words):
+        return "", "silence"
+    if has_controls(text):
+        return "", "stt_error"
+    return text, "ok"
+
+
+def level(pcm: bytes) -> tuple[float | None, bool]:
+    power = 0
+    clipping = False
+    for (sample,) in struct.iter_unpack("<h", pcm):
+        power += sample * sample
+        clipping |= sample in (-32768, 32767)
+    db = 20 * math.log10(math.sqrt(power / (len(pcm) // 2)) / 32768) if power else None
+    return db, clipping
+
+
+def private_file(path: Path) -> None:
+    os.close(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+
+
+def write_wav(path: Path, pcm: bytes | bytearray) -> None:
+    private_file(path)
+    with wave.open(str(path), "wb") as writer:
+        writer.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+        writer.writeframes(pcm)
+
+
+def regular_file(path: Path) -> BinaryIO:
+    # Never wait on an accidental FIFO or device in a user-supplied file path.
+    file = os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_NOFOLLOW", 0)), "rb")
+    try:
+        if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+            raise OSError("not a regular file")
+    except OSError:
+        file.close()
+        raise
+    return file
+
+
+def readable(path: Path | None) -> bool:
+    if path is None:
+        return False
+    try:
+        with regular_file(path) as file:
+            return bool(file.read(1))
+    except (OSError, ValueError):
+        return False
+
+
+def sha256_file(path: Path) -> str:
+    with regular_file(path) as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def verified(path: Path | None, allowed: set[str]) -> bool:
+    if path is None:
+        return False
+    try:
+        return sha256_file(path) in allowed
+    except (OSError, ValueError):
+        return False
+
+
+def is_socket(path: Path) -> bool:
+    try:
+        return stat.S_ISSOCK(path.stat().st_mode)
+    except OSError:
+        return False
+
+
+def local_path(raw: str, home: str) -> Path | None:
+    if not raw:
+        return None
+    if raw == "~" or raw.startswith("~/"):
+        raw = home + raw[1:]
+    return Path(os.path.abspath(raw))
+
+
+def executable(name: str) -> str | None:
+    path = shutil.which(name)
+    return os.path.abspath(path) if path else None
+
+
+def child_env(args: argparse.Namespace) -> tuple[dict[str, str], bool]:
+    # Only inherit the variables useful to trusted local tools. In particular,
+    # do not pass PULSE_SERVER, DISPLAY, PipeWire overrides or provider secrets.
+    env = {"PATH": os.environ.get("PATH", os.defpath), "HOME": args.home, "LC_ALL": "C.UTF-8"}
+    runtime = args.runtime_dir or os.environ.get("XDG_RUNTIME_DIR", "")
+    if runtime:
+        if not os.path.isabs(runtime):
+            raise Failure("invalid_runtime_dir")
+        env["XDG_RUNTIME_DIR"] = runtime
+    default_socket = Path(runtime or f"/run/user/{os.getuid()}") / "pulse" / "native"
+    # A capture setting can name the local socket even before it exists. For
+    # paplay prefer the default local route unless the socket actually exists.
+    socket_exists = is_socket(default_socket)
+    server = args.pulse_server or (f"unix:{default_socket}" if socket_exists or (args.mode == "stt" and runtime) else "")
+    if server:
+        # libpulse accepts lists of servers; never allow separators or a remote address.
+        if not server.startswith("unix:/") or re.search(r"[\s;{},\x00-\x1f\x7f]", server):
+            raise Failure("invalid_pulse_server")
+        env["PULSE_SERVER"] = server
+    env["PULSE_CLIENTCONFIG"] = os.devnull
+    env["PULSE_NO_AUTOSPAWN"] = "1"
+    return env, bool(args.pulse_server or socket_exists)
+
+
+def enable_cleanup() -> None:
+    # Stay inside the host's process group (also for FFmpeg). Adopt any orphaned
+    # descendants of a player/engine so an in-band stop can kill and reap them
+    # without signalling the host's own group.
+    if ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0) != 0:  # PR_SET_CHILD_SUBREAPER
+        raise Failure("process_cleanup_unavailable")
+    try:
+        child_ids()
+    except OSError:
+        raise Failure("process_cleanup_unavailable") from None
+    # Do not leave a crash dump containing audio or text.
+    import resource
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+
+
+def child_ids() -> list[int]:
+    pid = os.getpid()
+    return [int(value) for value in Path(f"/proc/self/task/{pid}/children").read_text().split()]
+
+
+def reap_tree(proc: subprocess.Popen) -> None:
+    if proc.poll() is None:
+        proc.kill()
+    proc.wait(timeout=2)
+    deadline = time.monotonic() + 2
+    while True:
+        # With the root reaped, every remaining branch is either already
+        # adopted by us or below an adopted child. Kill one generation at a time.
+        for pid in child_ids():
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        try:
+            pid, _ = os.waitpid(-1, os.WNOHANG)
+        except ChildProcessError:
+            break
+        if time.monotonic() >= deadline:
+            raise Failure("cleanup_failed")
+        if pid == 0:
+            time.sleep(0.005)
+
+
+def close_pipes(proc: subprocess.Popen) -> None:
+    for pipe in (proc.stdin, proc.stdout, proc.stderr):
+        if pipe is not None:
+            pipe.close()
+
+
+class Capture:
+    """Bound PCM storage and track clean completion independently of commands."""
+
+    def __init__(self, args: argparse.Namespace, env: dict[str, str], ffmpeg: str | None, backend: str,
+                 emit: Callable[..., None]) -> None:
+        self.emit = emit
+        self.limit = args.max_seconds * BYTES_PER_SECOND
+        self.probe = args.probe
+        self.pcm = bytearray()
+        self.window = bytearray()
+        self.total = 0
+        self.samples_reported = 0
+        self.parity = 0
+        self.proc = None
+        self.file = None
+        self.reader = None
+        self.eof = False
+        self.stderr_eof = False
+        self.file_end = False
+        self.stopping = False
+        self.limited = False
+        self.complete = False
+        self.stop_deadline = 0.0
+        self.clock = time.monotonic()
+        self.last_data = self.clock
+        self.wall_deadline = self.clock + args.max_seconds
+        if args.input_file:
+            try:
+                self.file = regular_file(local_path(args.input_file, args.home))
+                self.reader = wave.open(self.file, "rb")
+                if (self.reader.getnchannels(), self.reader.getsampwidth(), self.reader.getframerate()) != (1, 2, RATE):
+                    raise Failure("capture_failed")
+            except (Failure, OSError, ValueError, wave.Error, EOFError, struct.error):
+                self.close()
+                raise Failure("capture_failed") from None
+        else:
+            try:
+                self.proc = subprocess.Popen([
+                    ffmpeg, "-hide_banner", "-loglevel", "error", "-nostats", "-xerror", "-stdin",
+                    "-f", backend, "-i", args.input_device, "-vn", "-ar", str(RATE), "-ac", "1",
+                    "-c:a", "pcm_s16le", "-flush_packets", "1", "-f", "s16le", "pipe:1",
+                ], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, bufsize=0)
+                os.set_blocking(self.proc.stdout.fileno(), False)
+                os.set_blocking(self.proc.stderr.fileno(), False)
+            except OSError:
+                self.close()
+                raise Failure("capture_failed") from None
+
+    def consume(self, data: bytes) -> None:
+        self.parity ^= len(data) & 1
+        data = data[:self.limit - self.total]
+        self.total += len(data)
+        if not self.probe:
+            self.pcm.extend(data)
+        self.window.extend(data)
+        while len(self.window) >= WINDOW:
+            db, clipping = level(self.window[:WINDOW])
+            del self.window[:WINDOW]
+            self.samples_reported += WINDOW // 2
+            self.emit("level", seconds=self.samples_reported / RATE, db=db, clipping=clipping)
+        if self.total == self.limit:
+            self.limited = True
+            if not self.stopping:
+                self.stop()
+
+    def stop(self) -> None:
+        self.stopping = True
+        self.stop_deadline = time.monotonic() + CAPTURE_GRACE
+        if self.proc is not None:
+            try:
+                if self.proc.poll() is not None or self.proc.stdin.write(b"q\n") != 2:
+                    raise Failure("capture_failed")
+            except OSError:
+                raise Failure("capture_failed") from None
+            finally:
+                self.proc.stdin.close()
+
+    def tick(self, now: float) -> bool:
+        """Return true only after a clean stop; unexpected EOF is a failure."""
+        if self.reader is not None:
+            if not self.stopping and not self.file_end:
+                self.read_fixture(now)
+            self.complete = self.stopping and self.total > 0 and not self.parity
+            return self.stopping
+        if not self.eof:
+            try:
+                data = os.read(self.proc.stdout.fileno(), 8192)
+            except BlockingIOError:
+                data = None
+            if data:
+                self.last_data = now
+                self.consume(data)
+            elif data == b"":
+                self.eof = True
+        if not self.stderr_eof:
+            try:
+                diagnostic = os.read(self.proc.stderr.fileno(), 8192)
+            except BlockingIOError:
+                diagnostic = None
+            if diagnostic is not None:
+                # FFmpeg error logging includes Pulse buffer overruns, which
+                # need not cause a nonzero exit. Never recognize across a gap.
+                if diagnostic.strip():
+                    raise Failure("capture_failed")
+                self.stderr_eof = not diagnostic
+        rc = self.proc.poll()
+        if self.stopping:
+            if rc not in (None, 0) or now >= self.stop_deadline:
+                raise Failure("capture_failed")
+            if rc == 0 and self.eof and self.stderr_eof:
+                self.complete = self.total > 0 and not self.parity
+                return True
+        elif self.eof or rc is not None or now - self.last_data >= (3 if self.total else 5):
+            raise Failure("capture_failed")
+        elif self.total and now >= self.wall_deadline:
+            self.limited = True
+            self.stop()
+        return False
+
+    def read_fixture(self, now: float) -> None:
+        frames_left = self.reader.getnframes() - self.total // 2
+        count = min(WINDOW // 2, frames_left, (self.limit - self.total) // 2)
+        if now < self.clock + (self.total + 2 * count) / BYTES_PER_SECOND:
+            return
+        data = self.reader.readframes(count)
+        if len(data) != 2 * count:
+            raise Failure("capture_failed")
+        if frames_left == count:
+            if self.reader.readframes(1):  # Includes a corrupt odd byte in the data chunk.
+                raise Failure("capture_failed")
+            self.file_end = True
+        if data:
+            self.consume(data)
+
+    def close(self) -> None:
+        if self.proc is not None:
+            try:
+                reap_tree(self.proc)
+            finally:
+                close_pipes(self.proc)
+                self.proc = None
+        if self.reader is not None:
+            self.reader.close()
+            self.reader = None
+        if self.file is not None:
+            self.file.close()
+            self.file = None
+
+
+class Job:
+    """A single recognition or synthesis/playback job, polled without blocking."""
+
+    def __init__(self, args: argparse.Namespace, env: dict[str, str]) -> None:
+        self.args = args
+        self.env = env
+        self.folder = Path(tempfile.mkdtemp(prefix="we-voice-"))
+        self.proc = None
+        self.deadline = 0.0
+        self.pending = b""
+        self.diagnostic = b""
+        self.vad_segments = None
+        self.vad_failed = False
+        self.stage = "stt" if args.mode == "stt" else "synthesis"
+        self.wav = self.folder / "audio.wav"
+        self.base = self.folder / "result"
+        self.output = self.base.with_suffix(".txt")
+
+    def spawn(self, command: list[str], seconds: float, *, payload: bytes = b"",
+              audio: BinaryIO | None = None, diagnostic: bool = False) -> None:
+        self.pending = payload
+        self.proc = subprocess.Popen(
+            command, env={**self.env, "TMPDIR": str(self.folder)}, bufsize=0, stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE if diagnostic else subprocess.DEVNULL,
+            stdin=subprocess.PIPE if payload else (audio if audio is not None else subprocess.DEVNULL),
+        )
+        self.deadline = time.monotonic() + seconds
+        for pipe in (self.proc.stdin, self.proc.stderr):
+            if pipe is not None:
+                os.set_blocking(pipe.fileno(), False)
+
+    def recognize(self, whisper: str, model: Path, vad: Path, pcm: bytearray) -> None:
+        write_wav(self.wav, pcm)
+        private_file(self.output)
+        self.spawn([
+            whisper, "--vad", "-vm", str(vad), "-vt", "0.5", "-m", str(model),
+            "-l", self.args.lang, "-t", "4", "-ng", "-nf", "-nt", "-otxt",
+            "-of", str(self.base), "-f", str(self.wav),
+        ], 120, diagnostic=True)
+
+    def synthesize(self, engine: str, model: Path | None, payload: bytes) -> None:
+        private_file(self.wav)
+        if self.args.engine == "espeak":
+            voice = self.args.voice or ("ru" if self.args.lang == "ru" else "en-us")
+            command = [engine, "-b", "1", "-v", voice, "-s", "150", "-w", str(self.wav), "--stdin"]
+        else:
+            command = [engine, "-m", str(model), "-f", str(self.wav)]
+        self.spawn(command, 60, payload=payload)
+
+    def read_diagnostic(self) -> bool:
+        """Recognize only VAD status markers from whisper.cpp; do not log bytes."""
+        try:
+            data = os.read(self.proc.stderr.fileno(), 8192)
+        except BlockingIOError:
+            return True
+        if not data:
+            return False
+        *lines, self.diagnostic = (self.diagnostic + data).split(b"\n")
+        if len(self.diagnostic) > 8192:
+            raise Failure("stt_error")
+        for line in lines:
+            match = re.fullmatch(rb"whisper_vad_segments_from_probs: Final speech segments after filtering: (\d{1,6})\r?", line)
+            if match:
+                self.vad_segments = int(match[1])
+            if re.match(rb"whisper_(?:vad\w*|full\w*): .*failed.*(?:VAD|speech|segments)|whisper_vad\w*: failed", line):
+                self.vad_failed = True
+        return True
+
+    def finish_stt(self, rc: int) -> tuple[str, dict]:
+        if self.vad_failed:
+            text, reason = "", "vad_error"
+        elif rc != 0:
+            text, reason = "", "stt_error"
+        elif self.vad_segments is None:
+            text, reason = "", "vad_error"
+        elif self.vad_segments == 0:
+            text, reason = "", "silence"
+        else:
+            with regular_file(self.output) as file:
+                text, reason = transcript(file.read(TEXT_MAX + 1))
+        return "result", dict(text=text, speech=bool(text), reason=reason)
+
+    def tick(self, player: str | None) -> tuple[str, dict] | None:
+        if self.proc.stdin is not None and not self.proc.stdin.closed:
+            try:
+                self.pending = self.pending[os.write(self.proc.stdin.fileno(), self.pending):]
+            except BlockingIOError:
+                pass
+            except BrokenPipeError:
+                raise Failure("synthesis_failed") from None
+            if not self.pending:
+                self.proc.stdin.close()
+        if self.stage == "synthesis" and self.wav.stat().st_size > WAV_MAX:
+            raise Failure("synthesis_failed")
+        more = False
+        if self.stage == "stt" and not self.proc.stderr.closed:
+            more = self.read_diagnostic()
+            if not more:
+                self.proc.stderr.close()
+        rc = self.proc.poll()
+        if time.monotonic() >= self.deadline:
+            raise Failure({"stt": "stt_error", "synthesis": "synthesis_timeout", "playback": "playback_timeout"}[self.stage])
+        if rc is None:
+            return None
+        if self.stage == "stt":
+            # The pipe may still contain final status lines. Drain it over
+            # bounded ticks, and never accept a result without EOF.
+            return None if more else self.finish_stt(rc)
+        if self.stage == "synthesis":
+            if rc or self.pending:
+                raise Failure("synthesis_failed")
+            self.close_process()
+            with regular_file(self.wav) as audio:
+                duration = wav_duration(audio)
+                self.stage = "playback"
+                device = self.args.output_device
+                if self.args.player == "paplay":
+                    command = ["--file-format=wav"]
+                    if device:
+                        command.append("--device=" + device)
+                elif self.args.player == "aplay":
+                    command = ["-N", "-q", "-D", device or "default", "-t", "wav"]
+                else:
+                    command = (["--target=" + device] if device else []) + ["-"]
+                self.spawn([player, *command], min(1800, duration + 10), audio=audio)
+            return None
+        if rc:
+            raise Failure("playback_failed")
+        return "done", {}
+
+    def close_process(self) -> None:
+        if self.proc is not None:
+            try:
+                reap_tree(self.proc)
+            finally:
+                close_pipes(self.proc)
+                self.proc = None
+
+    def close(self) -> None:
+        try:
+            self.close_process()
+        finally:
+            shutil.rmtree(self.folder)
+
+
+def wav_duration(audio: BinaryIO) -> float:
+    size = os.fstat(audio.fileno()).st_size
+    with wave.open(audio, "rb") as reader:
+        frames = reader.getnframes()
+        width = reader.getsampwidth() * reader.getnchannels()
+        rate = reader.getframerate()
+        if size > WAV_MAX or not frames or not rate or frames * width > size:
+            raise Failure("synthesis_failed")
+        reader.setpos(frames - 1)
+        if len(reader.readframes(1)) != width or reader.readframes(1):
+            raise Failure("synthesis_failed")
+    audio.seek(0)
+    return frames / rate
+
+
+class Protocol:
+    """A single JSONL writer with bounded buffers and cheap, interruptible polls."""
+
+    def __init__(self) -> None:
+        self.in_fd = sys.stdin.fileno()
+        self.out_fd = sys.stdout.fileno()
+        self.pending = bytearray()
+        self.deadline = 0.0
+        self.line = bytearray()
+        # poll supports pipes, terminals and redirected regular files on Linux.
+        self.selector = selectors.PollSelector()
+        self.selector.register(self.in_fd, selectors.EVENT_READ)
+        os.set_blocking(self.out_fd, False)
+
+    def flush(self) -> None:
+        if self.pending:
+            try:
+                del self.pending[:os.write(self.out_fd, self.pending)]
+            except BlockingIOError:
+                pass
+            if self.pending and time.monotonic() >= self.deadline:
+                raise Failure("output_blocked")
+
+    def emit(self, event: str, **fields: object) -> None:
+        data = json_line({"event": event, **fields})
+        if len(data) + len(self.pending) > LINE_MAX:
+            raise Failure("output_overflow")
+        if not self.pending:
+            self.deadline = time.monotonic() + 2
+        self.pending.extend(data)
+        self.flush()
+
+    def drain(self) -> None:
+        while self.pending:
+            self.flush()
+            if self.pending:
+                time.sleep(POLL_INTERVAL)
+
+    def commands(self, mode: str, timeout: float | None) -> Iterator[dict | None]:
+        if not self.selector.select(timeout):
+            return
+        data = os.read(self.in_fd, 4096)
+        if not data:
+            if self.line:
+                raise Failure("malformed_command")
+            yield None
+            return
+        *lines, tail = data.split(b"\n")
+        for part in lines:
+            if len(self.line) + len(part) >= LINE_MAX:
+                raise Failure("line_too_long")
+            self.line.extend(part)
+            command = parse_command(self.line, mode)
+            self.line.clear()
+            yield command
+        if len(self.line) + len(tail) >= LINE_MAX:
+            raise Failure("line_too_long")
+        self.line.extend(tail)
+
+
+class Helper:
+    def __init__(self, args: argparse.Namespace, wire: Protocol) -> None:
+        self.args = args
+        self.wire = wire
+        self.capture = None
+        self.job = None
+        self.state = "idle"
+        self.quit = False
+
+    def prepare(self) -> None:
+        if not sys.platform.startswith("linux"):
+            raise Failure("unsupported_platform")
+        enable_cleanup()
+        self.env, pulse_available = child_env(self.args)
+        if self.args.mode == "stt":
+            self.ffmpeg = executable("ffmpeg") if not self.args.input_file else None
+            if not self.args.input_file and not self.ffmpeg:
+                raise Failure("ffmpeg_missing")
+            self.backend = self.args.backend
+            if self.backend == "auto":
+                self.backend = "pulse" if pulse_available else "alsa"
+            if not self.args.probe:
+                self.whisper = executable("whisper-cli")
+                self.model = local_path(self.args.model_path, self.args.home)
+                self.vad = local_path(self.args.vad_model, self.args.home)
+                if not self.whisper:
+                    raise Failure("whisper_missing")
+                if not readable(self.model):
+                    raise Failure("model_missing")
+                if not readable(self.vad):
+                    raise Failure("vad_model_missing")
+                if not getattr(self.args, "fixture_mode", False):
+                    if not verified(self.model, {MODELS["base"], MODELS["small"]}):
+                        raise Failure("model_unverified")
+                    if not verified(self.vad, {MODELS["vad"]}):
+                        raise Failure("vad_model_unverified")
+        else:
+            self.player = executable(self.args.player)
+            self.model = None
+            if not self.player:
+                raise Failure("player_missing")
+            if self.args.engine == "piper":
+                path = local_path(self.args.piper_command, self.args.home)
+                self.engine = executable(str(path)) if path else None
+                self.model = local_path(self.args.piper_model, self.args.home)
+                if not self.engine:
+                    raise Failure("piper_missing")
+                if not readable(self.model):
+                    raise Failure("piper_model_missing")
+                digest = getattr(self.args, "piper_sha256", "")
+                if not re.fullmatch(r"[0-9a-f]{64}", digest) or sha256_file(self.model) != digest:
+                    raise Failure("piper_model_unverified")
+            else:
+                self.engine = executable("espeak-ng")
+                if not self.engine:
+                    raise Failure("espeak_missing")
+
+    def clear_capture(self) -> None:
+        if self.capture is not None:
+            self.capture.close()
+            self.capture = None
+
+    def clear_job(self) -> None:
+        if self.job is not None:
+            job, self.job = self.job, None
+            job.close()
+
+    def reset(self) -> None:
+        self.clear_capture()
+        self.clear_job()
+        self.state = "idle"
+
+    def result(self, reason: str) -> None:
+        self.wire.emit("result", text="", speech=False, reason=reason)
+
+    def recognize(self) -> None:
+        pcm = self.capture.pcm if self.capture.complete else None
+        self.reset()
+        if self.args.probe:
+            self.wire.emit("stopped")
+        elif pcm is None:
+            self.result("capture_incomplete")
+        elif not any(pcm):
+            self.result("silence")
+        elif not readable(self.vad):
+            self.result("vad_error")
+        elif not readable(self.model):
+            self.result("stt_error")
+        else:
+            self.wire.emit("recognizing")
+            try:
+                self.job = Job(self.args, self.env)
+                self.job.recognize(self.whisper, self.model, self.vad, pcm)
+            except (OSError, ValueError, wave.Error):
+                self.clear_job()
+                self.result("stt_error")
+
+    def handle(self, command: dict) -> None:
+        cmd = command["cmd"]
+        if cmd == "cancel" or (cmd == "stop" and self.args.mode == "tts"):
+            self.reset()
+            self.wire.emit("cancelled" if cmd == "cancel" else "stopped")
+            self.quit = True
+        elif cmd == "start":
+            if self.state != "idle" or self.job is not None:
+                self.wire.emit("error", code="busy")
+                return
+            try:
+                self.capture = Capture(self.args, self.env, self.ffmpeg, self.backend, self.wire.emit)
+            except Failure as error:
+                self.wire.emit("error", code=str(error))
+                return
+            self.state = "recording"
+            self.wire.emit("capture_started")
+        elif cmd == "stop":
+            if self.state == "limited":
+                self.recognize()
+            elif self.state == "recording":
+                self.state = "stopping"
+                if not self.capture.stopping:
+                    try:
+                        self.capture.stop()
+                    except Failure:
+                        self.capture_failed()
+            else:
+                self.wire.emit("error", code="invalid_state")
+        elif cmd == "speak":
+            if self.job is not None:
+                self.wire.emit("error", code="busy")
+                return
+            try:
+                payload = speech_bytes(command["text"])
+                self.job = Job(self.args, self.env)
+                self.job.synthesize(self.engine, self.model, payload)
+            except Failure as error:
+                self.clear_job()
+                self.wire.emit("error", code=str(error))
+            except (OSError, ValueError):
+                self.clear_job()
+                self.wire.emit("error", code="synthesis_failed")
+
+    def capture_failed(self) -> None:
+        confirmed = self.state == "stopping"
+        self.reset()
+        if confirmed and not self.args.probe:
+            self.result("capture_incomplete")
+        else:
+            self.wire.emit("error", code="capture_failed")
+
+    def tick(self) -> None:
+        if self.capture is not None and self.state != "limited":
+            try:
+                finished = self.capture.tick(time.monotonic())
+            except (OSError, ValueError, wave.Error, EOFError, struct.error):
+                self.capture_failed()
+                return
+            except Failure as error:
+                if str(error) != "capture_failed":
+                    raise
+                self.capture_failed()
+                return
+            if finished:
+                self.capture.close()
+                if self.capture.limited:
+                    if not self.capture.complete:
+                        self.capture_failed()
+                        return
+                    self.state = "limited"
+                    self.wire.emit("limit", seconds=self.capture.total / BYTES_PER_SECOND, bytes=self.capture.total)
+                else:
+                    self.recognize()
+        if self.job is not None:
+            try:
+                outcome = self.job.tick(getattr(self, "player", None))
+            except (OSError, ValueError, wave.Error, EOFError, struct.error, Failure) as error:
+                stage = self.job.stage
+                self.clear_job()
+                if isinstance(error, Failure) and str(error) == "cleanup_failed":
+                    raise
+                if stage == "stt":
+                    self.result("stt_error")
+                else:
+                    code = str(error) if isinstance(error, Failure) else f"{stage}_failed"
+                    self.wire.emit("error", code=code)
+            else:
+                if outcome is not None:
+                    self.clear_job()
+                    event, fields = outcome
+                    self.wire.emit(event, **fields)
+
+    def run(self, interrupted: Callable[[], bool]) -> int:
+        self.wire.emit("ready", protocol=1)
+        try:
+            self.prepare()
+            while not interrupted():
+                busy = self.job or self.state in ("recording", "stopping") or self.wire.pending
+                for command in self.wire.commands(self.args.mode, POLL_INTERVAL if busy else 0.25):
+                    if interrupted():
+                        return 1
+                    if command is None or command["cmd"] == "quit":
+                        return 0
+                    self.handle(command)
+                    if self.quit:
+                        return 0
+                if not interrupted():
+                    self.tick()
+                    self.wire.flush()
+            return 1
+        except Failure as error:
+            self.reset()
+            self.wire.emit("error", code=str(error))
+            return 1
+        finally:
+            self.reset()
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        raise Failure("invalid_args")
+
+
+def arguments(argv: list[str]) -> argparse.Namespace:
+    parser = Parser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("--self-test", action="store_true")
+    sub = parser.add_subparsers(dest="mode")
+    stt = sub.add_parser("stt", allow_abbrev=False)
+    tts = sub.add_parser("tts", allow_abbrev=False)
+    doctor_parser = sub.add_parser("doctor", allow_abbrev=False)
+    home = os.path.expanduser("~")
+    for p in (stt, tts, doctor_parser):
+        p.add_argument("--home", default=home)
+        p.add_argument("--runtime-dir", default="")
+        p.add_argument("--pulse-server", default="")
+    for p in (stt, tts):
+        p.add_argument("--lang", choices=("ru", "en"), required=True)
+    for p in (stt, doctor_parser):
+        p.add_argument("--model-path", default="")
+        p.add_argument("--vad-model", default="")
+    for p in (tts, doctor_parser):
+        p.add_argument("--player", choices=("paplay", "aplay", "pw-play"), default="paplay")
+    stt.add_argument("--max-seconds", type=int, default=300)
+    stt.add_argument("--backend", choices=("auto", "pulse", "alsa"), default="auto")
+    stt.add_argument("--input-file", default="")
+    stt.add_argument("--fixture-mode", action="store_true")
+    stt.add_argument("--probe", action="store_true")
+    stt.add_argument("--input-device", default="default")
+    tts.add_argument("--engine", choices=("espeak", "piper"), default="espeak")
+    tts.add_argument("--output-device", default="")
+    tts.add_argument("--voice", default="")
+    doctor_parser.add_argument("--input-device", default="default")
+    tts.add_argument("--piper-command", default="")
+    tts.add_argument("--piper-model", default="")
+    tts.add_argument("--piper-sha256", default="")
+    tts.add_argument("--fixture-mode", action="store_true")
+    doctor_parser.add_argument("--output-device", default="")
+    doctor_parser.add_argument("--voice", default="")
+    doctor_parser.add_argument("--piper-model", default="")
+    doctor_parser.add_argument("--piper-sha256", default="")
+    args = parser.parse_args(argv)
+    voice = getattr(args, "voice", "")
+    if voice and not re.fullmatch(r"[A-Za-z0-9_+.-]{1,32}", voice):
+        raise Failure("invalid_args")
+    for name in ("input_device", "output_device"):
+        value = getattr(args, name, "")
+        if len(value) > 128 or any(ord(c) < 32 or ord(c) == 127 for c in value) or value.startswith("-"):
+            raise Failure("invalid_args")
+    if args.self_test == bool(args.mode) or (args.mode == "stt" and not 1 <= args.max_seconds <= MAX_SECONDS):
+        raise Failure("invalid_args")
+    args.home = os.path.abspath(getattr(args, "home", "") or home)
+    return args
+
+
+def model_check(path: Path, expected: tuple[str, ...]) -> dict:
+    digest = None
+    exists = False
+    try:
+        with regular_file(path) as file:
+            exists = True
+            if os.fstat(file.fileno()).st_size <= 512 * 1024 * 1024:
+                hasher = hashlib.sha256()
+                total = 0
+                while chunk := file.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > 512 * 1024 * 1024:
+                        break
+                    hasher.update(chunk)
+                else:
+                    digest = hasher.hexdigest()
+    except (OSError, ValueError):
+        pass
+    return dict(exists=exists, sha256=digest, verified=digest in expected)
+
+
+def tool_output(command: list[str], env: dict[str, str]) -> tuple[int, bytes]:
+    """Read a bounded diagnostic without forwarding tool paths or raw output."""
+    deadline = time.monotonic() + 3
+    with subprocess.Popen(command, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, bufsize=0) as proc:
+        try:
+            data = bytearray()
+            with selectors.PollSelector() as sel:
+                sel.register(proc.stdout, selectors.EVENT_READ)
+                while remaining := max(0, deadline - time.monotonic()):
+                    if not sel.select(remaining):
+                        break
+                    chunk = os.read(proc.stdout.fileno(), 8192)
+                    if not chunk:
+                        return proc.wait(timeout=max(0, deadline - time.monotonic())), bytes(data)
+                    data.extend(chunk)
+                    if len(data) > LINE_MAX:
+                        break
+            return 1, b""
+        finally:
+            reap_tree(proc)
+
+
+VERSION_LINES = {
+    "ffmpeg": rb"^ffmpeg version ([0-9][\w.+~-]*)",
+    "whisper-cli": rb"^(?:whisper(?:\.cpp|-cli)?(?: version)?[: ]+|version[: ]+|v?)([0-9]+\.[0-9]+(?:\.[0-9]+)?[\w.+~-]*)\s*$",
+    "espeak-ng": rb"^eSpeak NG text-to-speech: ([0-9][\w.+~-]*)",
+    "paplay": rb"^(?:paplay|pacat) ([0-9][\w.+~-]*)",
+    "aplay": rb"^aplay: version ([0-9][\w.+~-]*)",
+    "pw-play": rb"^Linked with libpipewire ([0-9][\w.+~-]*)",
+}
+
+
+def doctor(args: argparse.Namespace) -> int:
+    issues = []
+    device = {"input": getattr(args, "input_device", "default") or "default",
+              "output": getattr(args, "output_device", "") or "default",
+              "voice": getattr(args, "voice", "") or "default"}
+    checks = {"linux": sys.platform.startswith("linux")}
+    if checks["linux"]:
+        try:
+            enable_cleanup()
+            env, _ = child_env(args)
+        except Failure as error:
+            issues.append(str(error))
+            env = None
+    else:
+        issues.append("unsupported_platform")
+        env = None
+    for name in ("ffmpeg", "whisper-cli", "espeak-ng", args.player):
+        path = executable(name)
+        info = dict(present=bool(path), version=None)
+        checks[name] = info
+        if not path:
+            issues.append(f"{name}_missing")
+        elif env is not None:
+            try:
+                ret, data = tool_output([path, "-version" if name == "ffmpeg" else "--version"], env)
+                if ret == 0:
+                    match = re.search(VERSION_LINES[name], data, re.MULTILINE)
+                    if match:
+                        info["version"] = match[1].decode("ascii")
+                if name == "whisper-cli":
+                    _, help_data = tool_output([path, "--help"], env)
+                    info["vad"] = b"--vad-model" in help_data and b"--vad-threshold" in help_data
+                    if not info["vad"]:
+                        issues.append("whisper_vad_unsupported")
+                elif ret != 0 or info["version"] is None:
+                    issues.append(f"{name}_version_unavailable")
+            except (OSError, subprocess.TimeoutExpired):
+                issues.append(f"{name}_check_failed")
+    cache = Path(args.home) / ".cache" / "we-voice"
+    for label, path, expected in (
+        ("model", local_path(args.model_path, args.home) or cache / "ggml-base.bin", (MODELS["base"], MODELS["small"])),
+        ("vad", local_path(args.vad_model, args.home) or cache / "ggml-silero-v6.2.0.bin", (MODELS["vad"],)),
+    ):
+        check = model_check(path, expected)
+        checks[label] = check
+        if not check["verified"]:
+            issues.append(f"{label}_unverified" if check["exists"] else f"{label}_missing")
+    device_status = dict(device)
+    pulse = executable("pactl")
+    if env is not None and pulse:
+        try:
+            ret, data = tool_output([pulse, "list", "short", "sources"], env)
+            sources = [line.split(b"\t")[1].decode("utf-8", "replace")
+                       for line in data.splitlines() if len(line.split(b"\t")) > 1]
+            ret2, data2 = tool_output([pulse, "list", "short", "sinks"], env)
+            sinks = [line.split(b"\t")[1].decode("utf-8", "replace")
+                     for line in data2.splitlines() if len(line.split(b"\t")) > 1]
+            device_status["pulse_sources"] = len(sources) if ret == 0 else 0
+            device_status["pulse_sinks"] = len(sinks) if ret2 == 0 else 0
+            if device["input"] != "default" and device["input"] not in sources:
+                issues.append("input_device_missing")
+            if device["output"] != "default" and device["output"] not in sinks:
+                issues.append("output_device_missing")
+        except (OSError, subprocess.TimeoutExpired):
+            issues.append("device_check_failed")
+    else:
+        device_status["pulse_sources"] = None
+        device_status["pulse_sinks"] = None
+    checks["devices"] = device_status
+    sys.stdout.buffer.write(json_line(dict(ok=not issues, checks=checks, issues=issues)))
+    sys.stdout.buffer.flush()
+    return 0
+
+
+class TestPeer:
+    """Drive the real helper over pipes without trusting a blocking readline."""
+
+    def __init__(self, args: list[str], env: dict[str, str]) -> None:
+        self.proc = subprocess.Popen([sys.executable, "-B", __file__, *args], env=env,
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, bufsize=0)
+        self.sel = selectors.PollSelector()
+        self.sel.register(self.proc.stdout, selectors.EVENT_READ)
+        self.buffer = bytearray()
+
+    def __enter__(self) -> "TestPeer":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        try:
+            self.proc.stdin.close()
+            try:
+                self.proc.wait(timeout=6)
+            except subprocess.TimeoutExpired:
+                reap_tree(self.proc)
+        finally:
+            close_pipes(self.proc)
+            self.sel.close()
+
+    def send(self, cmd: str, **fields: object) -> None:
+        self.proc.stdin.write(json_line(dict(cmd=cmd, **fields)))
+
+    def expect(self, event: str, **fields: object) -> dict:
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline:
+            if b"\n" in self.buffer:
+                line, _, self.buffer = self.buffer.partition(b"\n")
+                value = json.loads(line)
+                if value.get("event") == "level" and event != "level":
+                    continue
+                check(value.get("event") == event and all(value.get(k) == v for k, v in fields.items()))
+                return value
+            if self.sel.select(max(0, deadline - time.monotonic())):
+                data = os.read(self.proc.stdout.fileno(), 4096)
+                check(bool(data))
+                self.buffer.extend(data)
+        raise AssertionError("protocol timeout")
+
+    def exit(self, status: int) -> None:
+        check(self.proc.wait(timeout=4) == status and not self.proc.stderr.read(1))
+        check(not self.buffer and not self.proc.stdout.read(1))
+
+
+def check(condition: bool) -> None:
+    if not condition:
+        raise AssertionError("self-test check failed")
+
+
+def fixture_command(path: Path, source: str) -> None:
+    path.write_text(f"#!{sys.executable}\n" + source, encoding="utf-8")
+    path.chmod(0o700)
+
+
+def stt_test(folder: Path, env: dict[str, str], wav: Path) -> None:
+    model = folder / "model"
+    model.write_bytes(b"fixture")
+    args = ["stt", "--lang", "en", "--max-seconds", "1", "--model-path", str(model),
+            "--vad-model", str(model), "--input-file", str(wav), "--fixture-mode"]
+    whisper = folder / "whisper-cli"
+    fixture_command(whisper, """import os, sys, time, wave
+from pathlib import Path
+args = sys.argv
+wav = Path(args[args.index('-f') + 1])
+txt = Path(args[args.index('-of') + 1] + '.txt')
+assert wav.parent.stat().st_mode & 0o777 == 0o700
+assert wav.stat().st_mode & 0o777 == txt.stat().st_mode & 0o777 == 0o600
+with wave.open(str(wav)) as f:
+    assert f.getnframes() == 16000 and args[args.index('-vt') + 1] == '0.5' and '--vad' in args
+mode = Path(args[args.index('-m') + 1]).read_bytes()
+if mode == b'long':
+    time.sleep(90)
+if mode != b'no-vad':
+    print('whisper_vad_segments_from_probs: Final speech segments after filtering: 1', file=sys.stderr)
+txt.write_bytes(b'Offline fixture.' if mode != b'invalid' else bytes([255]))
+""")
+    with TestPeer(args, env) as peer:
+        peer.expect("ready", protocol=1)
+        peer.send("start")
+        peer.expect("capture_started")
+        peer.expect("level", seconds=0.1, clipping=True)
+        peer.send("cancel")
+        peer.expect("cancelled")
+        peer.exit(0)
+        check(not list(folder.glob("we-voice-*")))
+    for mode, reason, text in ((b"fixture", "ok", "Offline fixture."), (b"invalid", "silence", ""),
+                               (b"no-vad", "vad_error", ""), (b"long", None, "")):
+        model.write_bytes(mode)
+        with TestPeer(args, env) as peer:
+            peer.expect("ready", protocol=1)
+            peer.send("start")
+            peer.expect("capture_started")
+            peer.expect("limit", seconds=1.0, bytes=BYTES_PER_SECOND)
+            check(not peer.buffer and not peer.sel.select(0.03))
+            peer.send("stop")
+            peer.expect("recognizing")
+            if reason:
+                peer.expect("result", reason=reason, text=text, speech=bool(text))
+                peer.send("quit")
+                peer.exit(0)
+            else:
+                peer.send("cancel")
+                peer.expect("cancelled")
+                peer.exit(0)
+            check(not list(folder.glob("we-voice-*")))
+    with TestPeer(args, env) as peer:
+        peer.expect("ready", protocol=1)
+        peer.send("start")
+        peer.expect("capture_started")
+        peer.send("stop")
+        peer.expect("result", reason="capture_incomplete", text="", speech=False)
+        peer.send("quit")
+        peer.exit(0)
+    with TestPeer([*args, "--probe"], env) as peer:
+        peer.expect("ready")
+        peer.send("start")
+        peer.expect("capture_started")
+        peer.expect("level")
+        peer.send("stop")
+        peer.expect("stopped")
+        peer.send("start")
+        peer.expect("capture_started")
+        peer.proc.stdin.write(b"{\"cmd\":\"cancel\",\"cmd\":\"quit\"}\n")
+        peer.expect("error", code="malformed_command")
+        peer.exit(1)
+    with TestPeer([*args, "--probe"], env) as peer:
+        peer.expect("ready")
+        peer.proc.stdin.write(b" " * LINE_MAX)
+        peer.expect("error", code="line_too_long")
+        peer.exit(1)
+    with TestPeer([*args, "--probe"], env) as peer:
+        peer.expect("ready")
+        peer.send("unknown")
+        peer.expect("error", code="unknown_command")
+        peer.exit(1)
+
+    # Exercise stdin q, the final drain, early EOF and odd PCM through the
+    # actual device-capture code path, using no audio device.
+    fixture_command(folder / "ffmpeg", r"""import os, sys
+from pathlib import Path
+assert ['-f', 'alsa', '-i', 'default'] == sys.argv[sys.argv.index('-f'):][:4]
+assert not os.environ.get('PULSE_SERVER', '').startswith('tcp:')
+mode = Path(os.environ['HOME'], 'model').read_bytes()
+if mode == b'early':
+    sys.exit(0)
+sys.stdout.buffer.write(bytes(3200))
+sys.stdout.buffer.flush()
+assert sys.stdin.buffer.readline() == bytes((113, 10))
+if mode == b'loss':
+    print('synthetic input overrun', file=sys.stderr)
+sys.stdout.buffer.write(b'\x00' if mode == b'odd' else b'\x00\x00')
+""")
+    for mode in (b"early", b"odd", b"loss", b"clean"):
+        model.write_bytes(mode)
+        extra = ["--probe"] if mode == b"clean" else []
+        with TestPeer([*args[:-3], "--fixture-mode", "--max-seconds", "5", "--backend", "alsa", *extra],
+                      {**env, "PULSE_SERVER": "tcp:invalid.example"}) as peer:
+            peer.expect("ready")
+            peer.send("start")
+            peer.expect("capture_started")
+            if mode != b"early":
+                peer.expect("level", seconds=0.1, db=None)
+                peer.send("stop")
+            if mode == b"early":
+                peer.expect("error", code="capture_failed")
+            elif mode in (b"odd", b"loss"):
+                peer.expect("result", reason="capture_incomplete", text="", speech=False)
+            else:
+                peer.expect("stopped")
+            peer.send("quit")
+            peer.exit(0)
+
+
+def tts_test(folder: Path, env: dict[str, str], wav: Path) -> None:
+    marker = folder / "descendant"
+    fixture_command(folder / "espeak-ng", f"""import os, shutil, sys, time
+from pathlib import Path
+text = sys.stdin.buffer.read().strip()
+assert text not in b' '.join(os.fsencode(arg) for arg in sys.argv)
+assert sys.argv[1:7] == ['-b', '1', '-v', 'en-us', '-s', '150'] and sys.argv[-1] == '--stdin'
+if text == b'wait here':
+    if os.fork() == 0:
+        Path({str(marker)!r}).write_text(str(os.getpid()) + ' ' + str(os.getpgrp()))
+    time.sleep(90)
+shutil.copyfile({str(wav)!r}, sys.argv[sys.argv.index('-w') + 1])
+""")
+    fixture_command(folder / "paplay", """import os, sys, time, wave
+from pathlib import Path
+assert sys.argv[1:] == ['--file-format=wav']
+with wave.open(sys.stdin.buffer) as f:
+    assert f.getnframes() and f.readframes(1)
+mode = Path(os.environ['HOME'], 'player-mode').read_bytes()
+if mode == b'fail':
+    sys.exit(1)
+if mode == b'wait':
+    Path(os.environ['HOME'], 'playing').write_text(str(os.getpid()))
+    time.sleep(90)
+""")
+    player_mode = folder / "player-mode"
+    player_mode.write_bytes(b"ok")
+    args = ["tts", "--lang", "en", "--fixture-mode"]
+    with TestPeer(args, env) as peer:
+        peer.expect("ready")
+        peer.send("speak", text="[[unsafe]]")
+        peer.expect("error", code="invalid_text")
+        peer.send("speak", text="Offline fixture")
+        peer.expect("done")
+        peer.send("speak", text="wait here")
+        deadline = time.monotonic() + 4
+        while not marker.exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        pid, group = map(int, marker.read_text().split())
+        check(os.getpgid(peer.proc.pid) == group)
+        peer.send("speak", text="Too soon")
+        peer.expect("error", code="busy")
+        peer.send("stop")
+        peer.expect("stopped")
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            pass
+        else:
+            raise AssertionError("orphan child")
+        peer.exit(0)
+        check(not list(folder.glob("we-voice-*")))
+    with TestPeer(args, env) as peer:
+        peer.expect("ready")
+        peer.send("speak", text="Offline fixture")
+        peer.expect("done")
+        player_mode.write_bytes(b"fail")
+        peer.send("speak", text="Offline fixture")
+        peer.expect("error", code="playback_failed")
+        check(not peer.buffer and not peer.sel.select(0.03))
+        player_mode.write_bytes(b"wait")
+        peer.send("speak", text="Offline fixture")
+        playing = folder / "playing"
+        deadline = time.monotonic() + 4
+        while not playing.exists() and time.monotonic() < deadline:
+            time.sleep(0.01)
+        check(playing.exists())
+        peer.send("stop")
+        peer.expect("stopped")
+        peer.exit(0)
+        check(not list(folder.glob("we-voice-*")))
+
+
+def self_test() -> int:
+    """Run installed-script smoke tests with no model or live audio device."""
+    stage = "platform"
+    try:
+        check(sys.platform.startswith("linux"))
+        enable_cleanup()
+        real_espeak = executable("espeak-ng")
+        with tempfile.TemporaryDirectory(prefix="we-voice-self-test-") as tmp:
+            folder = Path(tmp)
+            env = {"PATH": tmp + os.pathsep + os.environ.get("PATH", os.defpath), "HOME": tmp, "TMPDIR": tmp}
+            stage = "WAV and RMS"
+            pcm = struct.pack("<h", -32768) * RATE * 2
+            wav = folder / "fixture.wav"
+            write_wav(wav, pcm)
+            with regular_file(wav) as audio:
+                check(wav_duration(audio) == 2 and wav.stat().st_mode & 0o777 == 0o600)
+                with wave.open(audio) as reader:
+                    check(reader.readframes(2 * RATE) == pcm)
+            check(level(bytes(WINDOW)) == (None, False))
+            check(level(pcm[:WINDOW]) == (0.0, True))
+            db, clip = level(struct.pack("<h", 16384) * (WINDOW // 2))
+            check(abs(db + 6.0206) < 0.001 and not clip)
+            check(level(struct.pack("<h", 32767))[1] and not level(struct.pack("<h", -32767))[1])
+            stage = "text validation"
+            for raw in (b"", b"   ", b" ...!?", b"THANK YOU! Thank you...", b"\xff", "Субтитры!".encode()):
+                check(transcript(raw) == ("", "silence"))
+            check(transcript(b"Please subscribe to updates.")[1] == "ok")
+            check(transcript(b"x" * (TEXT_MAX + 1))[1] == "stt_error")
+            check(speech_bytes("Ж" * (TEXT_MAX // 2) + "")[-1:] == b"\n")
+            for text in (" ", "nul\x00", "cr\r", "<ssml>", "[[pronounce]]", "\ud800", "Ж" * (TEXT_MAX // 2 + 1)):
+                try:
+                    speech_bytes(text)
+                except Failure as error:
+                    check(str(error) == "invalid_text")
+                else:
+                    raise AssertionError("unsafe text accepted")
+            stage = "STT protocol"
+            stt_test(folder, env, wav)
+            stage = "TTS protocol and process tree"
+            tts_test(folder, env, wav)
+            if real_espeak:
+                stage = "eSpeak synthesis"
+                output = folder / "espeak.wav"
+                private_file(output)
+                rc = subprocess.run([real_espeak, "-b", "1", "-v", "en-us", "-s", "150", "-w",
+                                     str(output), "--stdin"], input=b"Offline synthesis test.\n", env=env,
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode
+                with regular_file(output) as audio:
+                    check(rc == 0 and wav_duration(audio) > 0)
+        print("self-test: OK (WAV/RMS, text, STT/TTS protocol, cancellation, cleanup; eSpeak: "
+              + ("OK" if real_espeak else "SKIP (not installed)") + ")", flush=True)
+        return 0
+    except (AssertionError, Failure, OSError, ValueError, subprocess.TimeoutExpired, wave.Error):
+        print(f"self-test: FAIL ({stage})", flush=True)
+        return 1
+
+
+def main(argv: list[str]) -> int:
+    stopped = False
+
+    def interrupt(signum: int, frame: object) -> None:
+        # Do not interrupt Popen or temporary-file creation between ownership
+        # and registration for cleanup.
+        nonlocal stopped
+        stopped = True
+
+    args = None
+    wire = None
+    try:
+        args = arguments(argv)
+        os.umask(0o077)
+        signal.signal(signal.SIGTERM, interrupt)
+        signal.signal(signal.SIGINT, interrupt)
+        if args.self_test:
+            return self_test()
+        if args.mode == "doctor":
+            return doctor(args)
+        if not sys.platform.startswith("linux"):
+            for event in ({"event": "ready", "protocol": 1}, {"event": "error", "code": "unsupported_platform"}):
+                sys.stdout.buffer.write(json_line(event))
+                sys.stdout.buffer.flush()
+            return 1
+        wire = Protocol()
+        status = Helper(args, wire).run(lambda: stopped)
+        if not stopped:
+            wire.drain()
+        return status
+    except BrokenPipeError:
+        return 1
+    except (Failure, OSError, ValueError, subprocess.TimeoutExpired) as error:
+        code = str(error) if isinstance(error, Failure) else "helper_failed"
+        try:
+            if wire is None:
+                if args is not None and args.mode == "doctor":
+                    event = dict(ok=False, checks={}, issues=[code])
+                else:
+                    event = dict(event="error", code=code)
+                sys.stdout.buffer.write(json_line(event))
+                sys.stdout.buffer.flush()
+            elif code not in ("output_blocked", "output_overflow"):
+                wire.emit("error", code=code)
+                wire.drain()
+        except (OSError, Failure):
+            pass  # The protocol peer may already have closed its pipe.
+        return 1
+    finally:
+        if wire is not None:
+            wire.selector.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+
+# EOF: "voice_helper.py"

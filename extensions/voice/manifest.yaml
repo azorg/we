@@ -1,0 +1,40 @@
+name: voice
+version: 0.1.0
+api-version: "1"
+runtime: lua
+description:
+  en: Local dictation and opt-in playback of marked final answers
+  ru: Локальная диктовка и озвучивание размеченных итоговых ответов по запросу
+entry: main.lua
+config:
+  language: {type: string, enum: [ru, en], default: ru}
+  model: {type: string, enum: [base, small], default: base}
+  max_seconds: {type: integer, default: 240, minimum: 5, maximum: 240}
+  read_enabled: {type: boolean, default: false}
+  tts_engine: {type: string, enum: [espeak, piper], default: espeak}
+  player: {type: string, enum: [paplay, aplay, pw-play], default: paplay}
+  read_language: {type: string, enum: [auto, ru, en], default: auto}
+  model_path: {type: string, default: ""}
+  vad_model_path: {type: string, default: ""}
+  piper_command: {type: string, default: ""}
+  piper_model: {type: string, default: ""}
+  piper_sha256: {type: string, default: ""}
+  audio_backend: {type: string, enum: [auto, pulse, alsa], default: auto}
+  input_device: {type: string, default: default}
+  output_device: {type: string, default: ""}
+  voice: {type: string, default: ""}
+  dictation_shortcut: {type: string, default: alt+v}
+  cancel_shortcut: {type: string, default: alt+x}
+  read_shortcut: {type: string, default: alt+r}
+permissions:
+  exec: [we-voice-helper]
+  session-tasks: true
+  session-timers: true
+  editor-write: true
+  request-append: [context]
+  settings-write: true
+  secrets: [HOME, XDG_RUNTIME_DIR, PULSE_SERVER]
+  storage: false
+provides:
+  commands: [voice, voice-stop, voice-read, voice-settings, voice-test-level, voice-test-read]
+  hooks: [response_presented, agent_start, session_start, session_info_changed, session_shutdown]
