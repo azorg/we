@@ -110,6 +110,10 @@ permissions:
 
 - Lua extensions run in-process in the pure-Go `gopher-lua` sandbox without
   `os`, `io` or `require`; timeouts cancel long-running calls.
+- `gopher-lua` v1.1.2 limitation (known upstream defect, BUG-0162): extension
+  code must not rely on multiple assignment where the right side reads a target
+  that is overwritten in the same statement (`a, b = b, a`, `a, b = a + 1, a + b`
+  and similar); use an explicit temporary variable or separate assignments.
 - Go and Python extensions run as JSON-RPC 2.0 stdio processes inside Linux
   bubblewrap with a read-only root, private `/tmp` and `/proc`, sanitized
   environment and host credential/agent-store masking; network is disabled

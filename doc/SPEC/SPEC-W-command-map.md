@@ -289,13 +289,14 @@ we
 │         [--decision D] [--format json] [--output FILE]
 ├── diag [--output FILE]
 ├── snapshot <list|restore> [--json]        # restore <id>
-├── idx [<build|check|stats|search|sym|refs|file|map|docs|mcp>] [options]
+├── idx [<build|check|stats|search|sym|refs|file|map|docs|export|mcp>] [options]
 │   ├── build [--maps] [--root DIR] [--json]
 │   ├── check [--root DIR] [--json]
 │   ├── stats [--root DIR] [--json]
 │   ├── search <text> | sym <name> | refs <name> | file <path>
 │   │   опции: --root DIR, --json, --limit N
 │   ├── map [filter] | docs [filter] [--root DIR] [--json] [--limit N]
+│   ├── export [--root DIR]                 # JSON v2 snapshot to stdout
 │   └── mcp [--root DIR]                    # stdio JSON-RPC 2.0 MCP-мост
 ├── handbook [<topic|search|manual|extensions|faq|features|readme|roadmap|man|full|all|export>] [--lang ru|en] [--format md|txt] [--json] [--limit N]
 │   └── аргумент: тема/поиск/раздел/страница/файл экспорта; TUI /handbook — пейджер

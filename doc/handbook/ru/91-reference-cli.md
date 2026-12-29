@@ -410,7 +410,7 @@ tags: [cli, команды, флаги, env, reference]
 
 ## `we idx`
 
-- usage: `we idx <build|check|stats|search|sym|refs|file|map|docs|mcp> [options]`
+- usage: `we idx <build|check|stats|search|sym|refs|file|map|docs|export|mcp> [options]`
 - Build and query the workspace index (code and documents)
 - Indexes Go declarations and Markdown/text documents into a JSON cache outside git (schema-version, mode 0600) and refreshes it automatically from file size/mtime and git HEAD before queries. Results use compact path:start-end ranges; symlinks, non-text files and secret files are not indexed and secret-like values are redacted. Subcommands: build (full rebuild; --maps regenerates static package/document maps), check (exit 1 when missing or stale), stats, search <text>, sym <name>, refs <name>, file <path>, map [filter], docs [filter] and mcp (stdio JSON-RPC 2.0 MCP server for other agents with tools search, symbol, refs, file, map, docs, stats).
 - подкоманды:
@@ -442,6 +442,7 @@ tags: [cli, команды, флаги, env, reference]
   - `we idx file internal/idx`
   - `we idx map internal/cmd`
   - `we idx docs SPEC`
+  - `we idx export`
   - `we idx mcp`
 
 ## `we init`
