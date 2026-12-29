@@ -1725,14 +1725,30 @@ Both methods, formats and examples are described in detail in the
 
 ## Workspace index
 
-`we` builds a local index of the workspace (Go declarations via go/parser
-and go/ast; Markdown/text/man headings and sections; package map) without
-external dependencies. On Linux the index is stored in SQLite outside git
-in `${XDG_CACHE_HOME:-~/.cache}/we-idx-db/<workspace-hash>.db`
-(directory 0700, database file 0600) and refreshes itself from the content
-of allowed files, git HEAD and analyzer versions before every query — no
-manual `make index` step is required. Other platforms explicitly refuse
-the SQLite store until native boundary verification is done.
+`we` builds a local index of the workspace: Go declarations via go/parser
+and go/ast, declarations of other supported languages (C, C++, Rust, Lua,
+C#, JavaScript, TypeScript, Bash, Python) via built-in or user language
+analyzers, Markdown/text/man headings and sections, and the Go package map.
+The index is stored outside git in SQLite in
+`${XDG_CACHE_HOME:-~/.cache}/we-idx-db/<workspace-hash>.db` (directory
+0700, database file 0600) and refreshes itself from the content of allowed
+files, git HEAD and analyzer versions before every query — no manual
+`make index` step is required. On non-Linux platforms the portable profile
+enforces the same final-symlink, non-regular-file and size limits; native
+Windows boundary acceptance (ACL/reparse points) is a separate plan
+(`D-283`). User language analyzers are `idx-*.lua` files in `~/.we/ext-idx/`
+(`WE_IDX_ANALYZERS_DIR` overrides the directory; see the extensions guide
+and the `ext-idx/idx-kotlin.lua` example). `WEIDX_CACHE` overrides the cache
+base directory instead of `XDG_CACHE_HOME`.
+
+**SQLite schema (version 1).** One database per root; `STRICT` tables: `meta`
+(single row: `schema_version`, `generation`, `policy`, `root`, `head`,
+`module`, `built_ns`, `analyzer_version`, `formats`), `files` (path,
+`revision`, format, package, lines, `partial`, document kind/title, size,
+`mtime_ns`), `symbols` (path, ordinal, name, kind, owner, start/end lines,
+doc; index on name), `sections` (path, ordinal, title, level, start/end),
+`imports` (path, ordinal, name). `schema_version`, `generation` and `policy`
+are validated on every read; a snapshot is published in one transaction.
 
 **For tools that read the cache directly.** The legacy JSON v2 file in
 `${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json` is not updated
@@ -1750,8 +1766,8 @@ from source files.
 - Built-in agent tool `idx` (read-only): actions `search|sym|refs|file|map|docs|stats`, input `action`/`query`/`limit`; it belongs to the read-only permission class (`ask`/`accept-edits`/`full-access`, `read-all`/`all` directives, read directory grants).
 - Other agents: `we idx mcp` runs a stdio JSON-RPC 2.0 MCP server (`initialize` echoing protocolVersion, `ping`, `tools/list`, `tools/call`) with tools `search|symbol|refs|file|map|docs|stats` and no network ports; use `we idx export` for direct readers.
 - Security: symlinks, non-text files and secret files are not indexed; secret-like values are redacted in CLI/JSON/tool/MCP output; database and sidecar files are checked by owner, type, mode, link count and size, symlink traversal is refused, snapshots are published in one transaction, and structural answers and export refuse partial analysis.
-- `we doctor` and `we idx stats` show cache state, storage schema version and counts.
-- Limits and criteria: build ≤2 s for ≤200k lines, cache ≤5 MB per 100k lines, in-process query p95 ≤50 ms; output and request sizes are capped.
+- `we doctor` and `we idx stats` show cache state, schema version and counts (the JSON status also includes `storage-schema`).
+- Limits and criteria: build ≤2 s for ≤200k lines, cache ≤5 MB per 100k lines, in-process query p95 ≤500 ms (guard barrier, `D-282`); output and request sizes are capped.
 
 ```bash
 we idx build
@@ -1916,7 +1932,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we session ...` | `list/show/export/import/delete/fork/rename` |
 | `we ext ...` | `new/lint/test/pack/install/export/import/list/enable/disable/uninstall/keygen` |
 | `we doctor` | diagnose configuration, providers, permissions and paths |
-| `we idx ...` | workspace index: `build/check/stats/search/sym/refs/file/map/docs/mcp` (auto-refreshed cache outside git) |
+| `we idx ...` | workspace index: `build/check/stats/search/sym/refs/file/map/docs/export/mcp` (auto-refreshed SQLite store outside git) |
 | `we handbook ...` | embedded bilingual handbook: `list`, `<topic>`, `search <query>`, `manual/extensions/faq/features/readme/roadmap/man`, `full/all`, `export`, `--lang`, `--format`, `--json` |
 | `we init [dir] [--yes] [--claude]` | create project instructions `AGENTS.md` (and `CLAUDE.md` with `--claude`); explicit confirmation, no overwrite |
 | `we help [command]` | full help |

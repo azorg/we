@@ -34,7 +34,7 @@ we @file.go "объясни @file.go"     # упоминание файла (@fi
 | `config`, `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`, `redaction` | дерево файла состояния и операции |
 | `session` (`ls`) | список, показ, экспорт, импорт, удаление, форк, переименование |
 | `ext`, `pack`, `install`, `remove`, `uninstall`, `list` | расширения и пакеты |
-| `idx` | индекс рабочего пространства (`build`, `check`, `stats`, `search`, `sym`, `refs`, `file`, `map`, `docs`, `mcp`) |
+| `idx` | индекс рабочего пространства (`build`, `check`, `stats`, `search`, `sym`, `refs`, `file`, `map`, `docs`, `export`, `mcp`) |
 | `handbook` | встроенный справочник (`list`, `<topic>`, `search`, `manual|extensions|faq|features|readme|roadmap|man`, `full`/`all`, `export`) |
 | `doctor`, `diag` | диагностика и диагностический пакет |
 | `audit`, `snapshot` | журнал решений и снимки файлов до правки |

@@ -116,14 +116,19 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 Явно создать диагностический пакет (.tar.gz) без секретов: версия,
 санитизированный отчёт и последние записи аудита; печатает предупреждение.
 .TP
-.B idx \fR<build|check|stats|search|sym|refs|file|map|docs|mcp> [опции]
+.B idx \fR<build|check|stats|search|sym|refs|file|map|docs|export|mcp> [опции]
 Построение и запросы индекса рабочего пространства (объявления Go и
-документы Markdown/текст). JSON-кэш (schema-version, режим 0600) лежит вне
-git в \fI${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json\fR и сам
-обновляется по размеру/mtime файлов и git HEAD перед запросами. Вывод —
-компактные диапазоны \fBpath:start\-end\fR; симлинки, двоичные файлы и секретные
-файлы не индексируются, секретоподобные значения редактируются.
-\fBwe idx mcp\fR запускает stdio JSON-RPC 2.0 MCP-сервер для других агентов.
+объявления C, C++, Rust, Lua, C#, JavaScript, TypeScript, Bash и Python через
+встроенные или пользовательские анализаторы языков; документы
+Markdown/текст/man). SQLite-хранилище (схема хранилища v1, каталог 0700,
+файл 0600) лежит вне git в
+\fI${XDG_CACHE_HOME:-~/.cache}/we-idx-db/<workspace-hash>.db\fR и само
+обновляется по содержимому допустимых файлов, git HEAD и версиям
+анализаторов перед запросами. Вывод — компактные диапазоны
+\fBpath:start\-end\fR; симлинки, двоичные файлы и секретные файлы не
+индексируются, секретоподобные значения редактируются. \fBwe idx export\fR
+печатает совместимый снимок JSON v2; \fBwe idx mcp\fR запускает stdio
+JSON-RPC 2.0 MCP-сервер для других агентов.
 .TP
 .B handbook \fR[<тема> | search <запрос> | manual|extensions|faq|features|readme|roadmap|man [раздел] | full|all | export [dir|file]] [опции]
 Встроенный двуязычный справочник we (RU/EN): компактные темы слоя 1,

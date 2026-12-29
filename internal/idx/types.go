@@ -27,7 +27,7 @@ const (
 	// MaxDocBytes caps one indexed document file.
 	MaxDocBytes = 4 << 20
 
-	// MaxCacheBytes caps the JSON cache size.
+	// MaxCacheBytes caps the serialized index cache/export size.
 	MaxCacheBytes = 64 << 20
 
 	// MaxOutputBytes caps formatted query output.

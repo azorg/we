@@ -277,11 +277,14 @@ tool call подставляется исходное значение. `#hide[.
 Используйте встроенный индекс рабочего пространства: `we idx search <текст>`,
 `we idx sym <имя>`, `we idx refs <имя>`, `we idx file <путь>`, `we idx map`,
 `we idx docs`; агенту доступен read-only инструмент `idx`, а другие агенты
-подключаются через stdio MCP-мост `we idx mcp`. JSON-кэш лежит вне git
-(режим 0600) и сам обновляется по размеру/mtime файлов и git HEAD перед
-каждым запросом — шаг `make index` не нужен, он пересобирает только
-статические карты `doc/ai/index/`. Симлинки, двоичные файлы и секретные файлы не
-индексируются; секретоподобные значения редактируются в выводе.
+подключаются через stdio MCP-мост `we idx mcp`. Индекс лежит вне git в
+SQLite (`${XDG_CACHE_HOME:-~/.cache}/we-idx-db/<workspace-hash>.db`, режим
+0600) и обновляется сам по содержимому допустимых файлов, git HEAD и версиям
+анализаторов перед каждым запросом — шаг `make index` не нужен, он
+пересобирает только статические карты `doc/ai/index/`; прежний JSON v2 не
+обновляется, снимок JSON v2 печатает `we idx export`. Симлинки, двоичные
+файлы и секретные файлы не индексируются; секретоподобные значения
+редактируются в выводе.
 
 ### 18. Что такое пикер субагентов и как им пользоваться?
 
@@ -551,11 +554,14 @@ refused by default. In the CLI you can enable the tools explicitly with
 Use the built-in workspace index: `we idx search <text>`, `we idx sym <name>`,
 `we idx refs <name>`, `we idx file <path>`, `we idx map`, `we idx docs`; the
 agent also has the read-only `idx` tool and other agents can connect through
-the stdio MCP bridge `we idx mcp`. The JSON cache lives outside git (mode
-0600) and refreshes automatically from file size/mtime and git HEAD before
-every query — no `make index` step is needed, and `make index` only rebuilds
-the static `doc/ai/index/` maps. Symlinks, non-text files and secret files are not
-indexed; secret-like values are redacted in output.
+the stdio MCP bridge `we idx mcp`. The index lives outside git in SQLite
+(`${XDG_CACHE_HOME:-~/.cache}/we-idx-db/<workspace-hash>.db`, mode 0600) and
+refreshes automatically from allowed file content, git HEAD and analyzer
+versions before every query — no `make index` step is needed, and `make index`
+only rebuilds the static `doc/ai/index/` maps; the legacy JSON v2 cache is
+not updated, and `we idx export` prints a v2-compatible JSON snapshot.
+Symlinks, non-text files and secret files are not indexed; secret-like values
+are redacted in output.
 
 ### 18. What is the subagents picker and how do I use it?
 

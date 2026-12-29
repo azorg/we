@@ -1309,6 +1309,31 @@ we ext pack mytool
 we ext install mytool-0.1.0.we-pack --yes
 ```
 
+### Index language analyzers (`~/.we/ext-idx`)
+
+Index language analyzers are a separate mechanism from regular extensions:
+they need no manifest, `register`/`invoke`/`event` or permissions, and they
+are not loaded from `~/.we/ext/` or `.we/ext/`. Built-in analyzers
+(`internal/ext-idx/idx-*.lua`) cover C, C++, Rust, Lua, C#, JavaScript,
+TypeScript, Bash and Python; the host parses Go, Markdown, TXT and man.
+A user analyzer is an `idx-<id>.lua` file in `~/.we/ext-idx/` (under
+`WE_AGENT_DIR`; override the directory with `WE_IDX_ANALYZERS_DIR`); the file
+to copy is `ext-idx/idx-kotlin.lua`.
+
+The file returns a descriptor: `contract = 1`, `id` (matches `<id>` in the
+file name), `version` (integer ≥ 1), `languages` (table `language ->
+{extensions, kinds}`) and `analyze(language, source, max_rows)`. The call
+returns status `"complete"` or `"partial"` and an array of rows
+`{kind, name, owner, start, end}` (1-based lines, inclusive ranges, `owner` is
+a string). The analyzer runs in a restricted Lua VM without `we.*`, files,
+network, processes or extension permissions; limits are 4 MiB UTF-8 text
+without NUL, 1000 rows, 1 MiB reply and 5 s. A user analyzer takes priority
+over the built-in one for the same language/extension; a load error, timeout
+or invalid reply falls back to the built-in analyzer. Conflicts between two
+user files and attempts to claim Go/Markdown/TXT/man are rejected
+fail-closed; adding, changing or removing a file invalidates the index cache.
+Contract and protocol: `REQ-IDX-008`, `REQ-IDX-011`.
+
 ### Go/Python JSON-RPC protocol
 
 Process extensions speak line-delimited JSON-RPC 2.0 over stdin/stdout.

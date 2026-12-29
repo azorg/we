@@ -4,11 +4,14 @@
 //
 // The package parses Go declarations through go/parser and go/ast,
 // analyzes other supported source languages through a host-provided
-// analyzer, collects document headings and sections for Markdown/text/man
-// files, and stores a compact JSON cache outside the repository with mode
-// 0600 and schema-version. Cache freshness is verified from file size, mtime
-// and the git HEAD commit before queries; stale caches are refreshed
-// incrementally without a manual build step.
+// analyzer (built-in and optional user language analyzers), collects
+// document headings and sections for Markdown/text/man files, and stores
+// snapshots in a local SQLite store outside the repository (mode 0600,
+// directory 0700). Cache freshness is verified from valid file content or
+// size/mtime, the git HEAD commit and handler versions before queries;
+// stale stores are refreshed incrementally without a manual build step.
+// The previous JSON v2 cache is not updated; ExportJSON provides the
+// v2-compatible snapshot projection for direct readers.
 //
 // Queries (search, sym, refs, file, map, docs, stats) answer navigation
 // questions with compact path:range output. Symlinks, binaries and

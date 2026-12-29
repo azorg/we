@@ -112,14 +112,17 @@ List or restore pre-change file snapshots saved by write/edit tools under
 Create an explicit secret-free diagnostic bundle (.tar.gz) with version,
 sanitized report and recent audit entries; prints a warning about content.
 .TP
-.B idx \fR<build|check|stats|search|sym|refs|file|map|docs|mcp> [options]
-Build and query the workspace index (Go declarations and Markdown/text
-documents). The JSON cache (schema-version, mode 0600) lives outside git in
-\fI${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json\fR and refreshes
-itself from file size/mtime and git HEAD before queries. Results use compact
-\fBpath:start\-end\fR ranges; symlinks, non-text files and secret files are not
-indexed and secret-like values are redacted. \fBwe idx mcp\fR runs a stdio
-JSON-RPC 2.0 MCP server for other agents.
+.B idx \fR<build|check|stats|search|sym|refs|file|map|docs|export|mcp> [options]
+Build and query the workspace index (Go declarations and declarations of
+C, C++, Rust, Lua, C#, JavaScript, TypeScript, Bash and Python through
+built-in or user language analyzers; Markdown/text/man documents). The
+SQLite store (storage schema v1, directory 0700, file 0600) lives outside git
+in \fI${XDG_CACHE_HOME:-~/.cache}/we-idx-db/<workspace-hash>.db\fR and refreshes
+itself from allowed file content, git HEAD and analyzer versions before
+queries. Results use compact \fBpath:start\-end\fR ranges; symlinks, non-text
+files and secret files are not indexed and secret-like values are redacted.
+\fBwe idx export\fR prints a v2-compatible JSON snapshot; \fBwe idx mcp\fR runs
+a stdio JSON-RPC 2.0 MCP server for other agents.
 .TP
 .B handbook \fR[<topic> | search <query> | manual|extensions|faq|features|readme|roadmap|man [section] | full|all | export [dir|file]] [options]
 Read the embedded bilingual we handbook (RU/EN): compact layer-1 topics,

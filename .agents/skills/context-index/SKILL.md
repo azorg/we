@@ -28,10 +28,12 @@ large repository; before reading files; after moves or large changes.
 4. Read only the range (`read` offset/limit); read the whole file only
    when the ranges do not line up.
 5. The index is a map, not the truth: verify behavior in code/tests/SPEC.
-6. Security: the cache is outside git
-   (`${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json`, mode
-   0600, `O_NOFOLLOW`, atomic write); symlinks, binaries and secret
-   files are not indexed; secret-like tokens are redacted in output.
+6. Security: the index store is outside git (SQLite
+   `${XDG_CACHE_HOME:-~/.cache}/we-idx-db/<workspace-hash>.db`, directory
+   0700, file 0600, boundary-checked, atomic publication); the legacy JSON
+   v2 cache under `we-idx/` is not updated (`we idx export` prints a
+   v2-compatible JSON snapshot); symlinks, binaries and secret files are
+   not indexed; secret-like tokens are redacted in output.
 7. Generated maps: `doc/ai/index/{PACKAGES,DOCS,README}.txt` are built
    by `make index` (`we idx build --maps`); never edit them by hand.
 

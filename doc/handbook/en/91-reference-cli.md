@@ -412,7 +412,7 @@ tags: [cli, команды, флаги, env, reference]
 
 - usage: `we idx <build|check|stats|search|sym|refs|file|map|docs|export|mcp> [options]`
 - Build and query the workspace index (code and documents)
-- Indexes Go declarations and Markdown/text documents into a JSON cache outside git (schema-version, mode 0600) and refreshes it automatically from file size/mtime and git HEAD before queries. Results use compact path:start-end ranges; symlinks, non-text files and secret files are not indexed and secret-like values are redacted. Subcommands: build (full rebuild; --maps regenerates static package/document maps), check (exit 1 when missing or stale), stats, search <text>, sym <name>, refs <name>, file <path>, map [filter], docs [filter] and mcp (stdio JSON-RPC 2.0 MCP server for other agents with tools search, symbol, refs, file, map, docs, stats).
+- Indexes source declarations (Go, C, C++, Rust, Lua, C#, JavaScript, TypeScript, Bash, Python via built-in or user language analyzers) and Markdown/text/man documents into a local SQLite store outside git (${XDG_CACHE_HOME:-~/.cache}/we-idx-db/<workspace-hash>.db, mode 0600) and refreshes it automatically from valid file content or size/mtime, git HEAD and handler versions before queries. Results use compact path:start-end ranges; symlinks, non-text files and secret files are not indexed and secret-like values are redacted. Subcommands: build (full rebuild; --maps regenerates static package/document maps), check (exit 1 when missing or stale), stats, search <text>, sym <name>, refs <name>, file <path>, map [filter], docs [filter], export (print a v2-compatible JSON snapshot), mcp (stdio JSON-RPC 2.0 MCP server for other agents with tools search, symbol, refs, file, map, docs, stats).
 - subcommands:
   - `build` — rebuild the index cache (--maps writes static index maps)
   - `check` — exit 1 when the cache is missing or stale
@@ -423,9 +423,11 @@ tags: [cli, команды, флаги, env, reference]
   - `file <path>` — declarations, sections and document entry of a file
   - `map [filter]` — package map (files, tests, lines)
   - `docs [filter]` — document index (path, lines, title)
+  - `export` — print a v2-compatible JSON snapshot of the index
   - `mcp` — run the stdio JSON-RPC 2.0 index MCP server
 - env:
   - `WEIDX_CACHE` — override the index cache directory
+  - `WE_IDX_ANALYZERS_DIR` — user index language analyzers directory (default $WE_AGENT_DIR/ext-idx)
   - `XDG_CACHE_HOME` — cache base directory (default ~/.cache)
 - options:
   - `--root <string>` — workspace root directory (default: nearest go.mod/.git or cwd)

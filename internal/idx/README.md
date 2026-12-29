@@ -10,11 +10,14 @@ Package idx implements the built-in workspace index of We Extend.
 
 The package parses Go declarations through go/parser and go/ast,
 analyzes other supported source languages through a host-provided
-analyzer, collects document headings and sections for Markdown/text/man
-files, and stores a compact JSON cache outside the repository with mode
-0600 and schema-version. Cache freshness is verified from file size, mtime
-and the git HEAD commit before queries; stale caches are refreshed
-incrementally without a manual build step.
+analyzer (built-in and optional user language analyzers), collects
+document headings and sections for Markdown/text/man files, and stores
+snapshots in a local SQLite store outside the repository (mode 0600,
+directory 0700). Cache freshness is verified from valid file content or
+size/mtime, the git HEAD commit and handler versions before queries;
+stale stores are refreshed incrementally without a manual build step.
+The previous JSON v2 cache is not updated; ExportJSON provides the
+v2-compatible snapshot projection for direct readers.
 
 Queries (search, sym, refs, file, map, docs, stats) answer navigation
 questions with compact path:range output. Symlinks, binaries and
@@ -108,7 +111,7 @@ const (
 	// MaxDocBytes caps one indexed document file.
 	MaxDocBytes = 4 << 20
 
-	// MaxCacheBytes caps the JSON cache size.
+	// MaxCacheBytes caps the serialized index cache/export size.
 	MaxCacheBytes = 64 << 20
 
 	// MaxOutputBytes caps formatted query output.
@@ -164,7 +167,7 @@ func Check(root string) (bool, string, error)
 ```
 
 <a name="CheckMaps"></a>
-## func [CheckMaps](<build.go#L1107-L1127>)
+## func [CheckMaps](<build.go#L1110-L1130>)
 
 CheckMaps compares the static maps rendered from idx with the map files
 on disk and returns one "<map path>: <reason>" line per drifted or
@@ -282,7 +285,7 @@ func TruncateOutput(text string, max int) string
 ```
 
 <a name="WriteMaps"></a>
-## func [WriteMaps](<build.go#L1087-L1101>)
+## func [WriteMaps](<build.go#L1090-L1104>)
 
 WriteMaps regenerates the static package/document maps of the workspace.
 
@@ -497,7 +500,7 @@ type Maps struct {
 ```
 
 <a name="RenderMaps"></a>
-### func [RenderMaps](<build.go#L1046-L1084>)
+### func [RenderMaps](<build.go#L1046-L1087>)
 
 RenderMaps renders the static package/document maps of the workspace from
 an index without writing files.
