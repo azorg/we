@@ -1405,7 +1405,12 @@ runs them through the normal permission/limit checks; a malformed or
 incomplete envelope produces an explicit `error:` without executing
 anything instead of silently ending the turn. For an explicitly configured model with `thinking: false` in
 `models.yaml`, the requested level is clamped to `off` and no thinking payload
-is sent (`thinking: true` enables it). `/model` opens the interactive
+is sent (`thinking: true` enables it). In the TUI, `/thinking <level>` (and
+`Shift+Tab`) also applies live to the remaining model steps of the current
+Run and is saved for the current model under `model-thinking-levels` in
+`config.yaml`; selecting a model with an explicit `provider/model:level`
+suffix synchronizes the level, while the global `default-thinking-level` is
+unchanged. `/model` opens the interactive
 active-session model picker (shared `pkg/menu` selection: `TAB`/`Shift+Tab`
 cycle options with `(i/N)`, `Enter` selects, `Esc` cancels, typing
 filters); it switches only the active session model and runtime

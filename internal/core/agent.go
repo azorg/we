@@ -541,7 +541,7 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 			System:    reqSystem,
 			Messages:  copyMessages(a.messages),
 			Tools:     toolDefs,
-			Thinking:  a.opts.Thinking,
+			Thinking:  thinkingLevelForStep(ctx, a.opts.Thinking),
 		}
 		if a.opts.Hooks.PrepareRequest != nil {
 			if err := a.opts.Hooks.PrepareRequest(ctx, &req); err != nil {

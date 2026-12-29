@@ -8,6 +8,7 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/remoteimage"
 )
@@ -42,6 +43,9 @@ func (s *session) inlineImageHint() string {
 
 func (s *session) requestContext(ctx context.Context) context.Context {
 	ctx = context.WithValue(s.webContext(ctx), renderHintKey{}, s.renderingHint())
+	if s.thinkingSwitch != nil {
+		ctx = core.WithThinkingLevel(ctx, s.thinkingSwitch.Level)
+	}
 	return tools.WithPrivGuard(context.WithValue(ctx, inlineImageHintKey{}, s.inlineImageHint()), s.privGuard)
 }
 

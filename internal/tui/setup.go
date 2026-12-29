@@ -31,8 +31,10 @@ func (s *session) applyConfigLive(path string, updated config.Config) {
 	if updateModel {
 		if ref, err := updated.DefaultModelRef(); err == nil && strings.TrimSpace(ref) != "" {
 			s.modelRef = ref
+			s.syncThinkingFromModelRef(ref)
 		} else if strings.TrimSpace(updated.DefaultModel) != "" {
 			s.modelRef = updated.DefaultModel
+			s.syncThinkingFromModelRef(s.modelRef)
 		}
 	}
 	if m, err := perm.ParseMode(updated.PermissionMode); err == nil {

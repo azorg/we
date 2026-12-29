@@ -3,9 +3,25 @@
 package cmd
 
 import (
+	"context"
+
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 )
+
+// withLiveThinking wraps the dynamic thinking level source carried by the TUI
+// context with the resolved model capability clamp, so the agent loop reads the
+// effective level before every model step of the current Run.
+func withLiveThinking(ctx context.Context, cfg config.Config, resolved config.Resolved) context.Context {
+	src := core.ThinkingLevelFrom(ctx)
+	if src == nil {
+		return ctx
+	}
+	return core.WithThinkingLevel(ctx, func() string {
+		return clampThinking(cfg, resolved, src())
+	})
+}
 
 // clampThinking returns the thinking level that may be sent to the provider
 // for the resolved model. An explicitly configured model without the

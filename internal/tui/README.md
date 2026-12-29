@@ -168,7 +168,7 @@ func HandbookCommandRefs() []handbook.TUICommand
 ```
 
 <a name="InlineImageHintFrom"></a>
-## func [InlineImageHintFrom](<remote_image.go#L16-L19>)
+## func [InlineImageHintFrom](<remote_image.go#L17-L20>)
 
 InlineImageHintFrom returns the inline image instructions for this TUI request.
 
@@ -403,7 +403,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L318>)
+### func [New](<tui.go#L325>)
 
 New returns the default TUI App implementation.
 

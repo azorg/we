@@ -1606,6 +1606,10 @@ func TestMouseClickInEditorSetsCursorWithoutText(t *testing.T) {
 		rawReader:  raw,
 		editorRow:  20,
 		editBuffer: []rune("hello"),
+		editorTopRow:       20,
+		editorRowsRendered: 1,
+		editorWinStartRendered: 0,
+		editorLinesRendered: []string{"hello"},
 	}
 	s.handleRawKey(context.Background(), 27, 0, nil)
 	if got := string(s.editBuffer); got != "hello" {
@@ -1613,6 +1617,108 @@ func TestMouseClickInEditorSetsCursorWithoutText(t *testing.T) {
 	}
 	if s.cursor != 4 {
 		t.Errorf("mouse click cursor = %d, want 4", s.cursor)
+	}
+	if !s.editorSel.active {
+		t.Fatal("single click did not start a character selection")
+	}
+	if s.editorSel.aRow != 0 || s.editorSel.aCol != 4 {
+		t.Errorf("selection anchor = %d,%d; want 0,4", s.editorSel.aRow, s.editorSel.aCol)
+	}
+}
+
+// TestMouseDoubleClickSelectsWord pins the click selection: a double click
+// selects the word under the pointer in the transcript and in the editor.
+func TestMouseDoubleClickSelectsWord(t *testing.T) {
+	s, f := newFollowTestSession(t, 40)
+	s.cfg.FullscreenCopyOnSelect = false
+	rows := renderPlainFrame(t, s, f, 80, 24)
+	if len(rows) == 0 {
+		t.Fatal("initial frame is empty")
+	}
+	// Find a transcript row containing a space-separated word.
+	target := -1
+	for i, row := range rows {
+		plain := ansiAnyRE.ReplaceAllString(row, "")
+		if strings.Contains(plain, "line-") {
+			target = i + 1
+			break
+		}
+	}
+	if target < 0 {
+		t.Fatal("no transcript word row found")
+	}
+	// Double click on the word: two presses within the click window.
+	col := strings.Index(ansiAnyRE.ReplaceAllString(rows[target-1], ""), "line-") + 2
+	s.handleMouse(0, col, target, true, f)
+	s.handleMouse(0, col, target, true, f)
+	s.handleMouse(0, col, target, false, f)
+	if !s.selection.active || s.selection.gran != "word" {
+		t.Fatalf("double click did not select a word: %+v", s.selection)
+	}
+	text := s.selectedText()
+	if text != "line-" && !strings.HasPrefix(text, "line-") {
+		t.Fatalf("double click selected %q, want the word under the pointer", text)
+	}
+	// Triple click selects the whole rendered line (the scrollbar column is
+	// not part of the text).
+	s.clearSelection()
+	s.mouseClick = mouseClickState{}
+	s.handleMouse(0, col, target, true, f)
+	s.handleMouse(0, col, target, true, f)
+	s.handleMouse(0, col, target, true, f)
+	s.handleMouse(0, col, target, false, f)
+	if !s.selection.active || s.selection.gran != "line" {
+		t.Fatalf("triple click did not select a line: %+v", s.selection)
+	}
+	want := strings.TrimRight(ansiAnyRE.ReplaceAllString(rows[target-1], ""), " │┃")
+	if got := s.selectedText(); got != want {
+		t.Fatalf("triple click selected %q, want the whole row %q", got, want)
+	}
+}
+
+// TestMouseDoubleClickSelectsEditorWord checks the input area: a double click
+// selects the word, a triple click the whole visual line.
+func TestMouseDoubleClickSelectsEditorWord(t *testing.T) {
+	s := &session{cfg: config.Default(), editorRow: 3}
+	s.cfg.FullscreenCopyOnSelect = false
+	s.editBuffer = []rune("hello world")
+	s.editorTopRow = 3
+	s.editorRowsRendered = 1
+	s.editorWinStartRendered = 0
+	s.editorLinesRendered = []string{"hello world"}
+	row, col, ok := s.editorSelectionCell(7, 3)
+	if !ok || row != 0 || col != 6 {
+		t.Fatalf("editorSelectionCell = %d,%d,%v; want 0,6,true", row, col, ok)
+	}
+	s.handleMouse(0, 7, 3, true, nil)
+	s.handleMouse(0, 7, 3, true, nil)
+	s.handleMouse(0, 7, 3, false, nil)
+	if !s.editorSel.active || s.editorSel.gran != "word" {
+		t.Fatalf("double click did not select the editor word: %+v", s.editorSel)
+	}
+	if got := s.editorSelectedText(); got != "world" {
+		t.Fatalf("editor double click selected %q, want world", got)
+	}
+	s.editorSel = editorSelection{}
+	s.mouseClick = mouseClickState{}
+	s.handleMouse(0, 7, 3, true, nil)
+	s.handleMouse(0, 7, 3, true, nil)
+	s.handleMouse(0, 7, 3, true, nil)
+	s.handleMouse(0, 7, 3, false, nil)
+	if !s.editorSel.active || s.editorSel.gran != "line" {
+		t.Fatalf("triple click did not select the editor line: %+v", s.editorSel)
+	}
+	if got := s.editorSelectedText(); got != "hello world" {
+		t.Fatalf("editor triple click selected %q, want hello world", got)
+	}
+	// Drag extends the selection from the clicked word.
+	s.editorSel = editorSelection{}
+	s.mouseClick = mouseClickState{}
+	s.handleMouse(0, 3, 3, true, nil)
+	s.handleMouse(0, 3, 3, true, nil)
+	s.handleMouse(32, 12, 3, true, nil)
+	if got := s.editorSelectedText(); got != "hello world" {
+		t.Fatalf("drag after double click selected %q, want hello world", got)
 	}
 }
 

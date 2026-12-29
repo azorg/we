@@ -16,6 +16,7 @@ import (
 	"github.com/azorg/we/internal/cliui"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/textwidth"
 )
@@ -818,7 +819,7 @@ func (s *session) recordHistory(text string) {
 	*draft = ""
 }
 
-func (s *session) cycleThinking(dir int) string {
+func (s *session) cycleThinking(dir int) (string, error) {
 	idx := 0
 	for i, l := range thinkingLevels {
 		if l == s.thinking {
@@ -826,21 +827,25 @@ func (s *session) cycleThinking(dir int) string {
 		}
 	}
 	idx = (idx + dir + len(thinkingLevels)) % len(thinkingLevels)
-	s.thinking = thinkingLevels[idx]
+	s.setThinkingLevel(thinkingLevels[idx])
 	s.emitExtension("thinking_level_select", map[string]any{
 		"thinking": s.thinking, "model": s.effectiveModelRef(),
 	})
-	return s.thinking
+	return s.thinking, s.persistThinkingLevel(s.thinking)
 }
 
 func (s *session) effectiveModelRef() string {
-	ref := s.modelRef
-	if s.thinking != "" && s.thinking != "off" && !strings.Contains(ref, ":") {
-		// Only append if the model ref has no explicit thinking suffix and
-		// the provider/model supports the suffix syntax.
-		ref = ref + ":" + s.thinking
+	base := s.modelRef
+	if prov, modelName, _, err := config.ParseModelRef(base); err == nil {
+		base = prov + "/" + modelName
 	}
-	return ref
+	if strings.TrimSpace(base) == "" {
+		return base
+	}
+	if level := llm.NormalizeThinking(s.thinking); level != "" && level != "off" {
+		return base + ":" + level
+	}
+	return base
 }
 
 func byteKeyName(b byte) string {
@@ -1535,8 +1540,11 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.deleteForward()
 		}
 	case "app.thinking.cycle":
-		s.thinking = s.cycleThinking(1)
-		s.sayService("thinking: " + s.thinking)
+		level, err := s.cycleThinking(1)
+		s.sayService("thinking: " + level)
+		if err != nil {
+			s.sayService("warning: save thinking level: " + err.Error())
+		}
 	case "app.message.followUp":
 		line := s.expandPastes(string(s.editBuffer))
 		s.editBuffer = nil
@@ -2028,6 +2036,10 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		s.linkClick = false
 		if s.scrollbarDragging && button&3 == 0 {
 			s.jumpScrollbar(y)
+		} else if s.editorSel.active && s.editorSel.drag {
+			if row, col, ok := s.editorSelectionCell(x, y); ok {
+				s.editorSelectionExtend(row, col)
+			}
 		} else if s.selection.active && s.selection.drag {
 			s.extendSelection(x, y)
 		}
@@ -2039,6 +2051,9 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		if button == 0 && click && s.clickVisibleLink(x, y) {
 			s.clearSelection()
 			return
+		}
+		if button&3 == 0 && s.editorSel.active && s.editorSel.drag {
+			s.editorSelectionFinish()
 		}
 		if button&3 == 0 && s.selection.drag {
 			s.finishSelection()
@@ -2100,9 +2115,32 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		s.scrollBottom()
 		return
 	}
-	// Left click in the editor positions the cursor (pi-style editor has no
-	// prompt prefix, so column 1 maps to buffer index 0).
+	// Left click in the editor positions the cursor and selects: a single
+	// click places the cursor, a double click selects the word and a triple
+	// click the whole visual line (pi selection granularity); dragging extends
+	// the selection.
 	if button&3 == 0 && s.observing == "" && s.editorRow > 0 && y == s.editorRow && x >= 1 {
+		if row, col, ok := s.editorSelectionCell(x, y); ok {
+			word, hasWord := wordRangeAt(s.editorLinesRendered[row], col)
+			count := s.advanceClickCount(time.Now(), y, false, word, hasWord)
+			switch count {
+			case 2:
+				if hasWord {
+					s.editorSel = editorSelection{active: true, drag: true, gran: "word",
+						aRow: row, aCol: word.start, hRow: row, hCol: word.end, wStart: word.start, wEnd: word.end}
+					s.setCursorForEditorCell(row, col)
+					return
+				}
+			case 3:
+				s.editorSel = editorSelection{active: true, drag: true, gran: "line",
+					aRow: row, aCol: 0, hRow: row, hCol: VisibleWidthLine(s.editorLinesRendered[row]), lEnd: VisibleWidthLine(s.editorLinesRendered[row])}
+				s.setCursorForEditorCell(row, col)
+				return
+			}
+			s.editorSelectionStart(row, col)
+			s.setCursorForEditorCell(row, col)
+			return
+		}
 		idx := x - 1
 		if idx < 0 {
 			idx = 0
@@ -2115,12 +2153,76 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 	}
 	// Only transcript gestures can activate links.
 	if button&3 == 0 && y >= 1 {
-		if _, _, history := s.historyCell(x, y); !history && y > s.renderedVisible {
+		line, col, history := s.historyCell(x, y)
+		if !history {
+			line, col, _ = s.screenToTranscriptCell(x, y)
+		}
+		if !history && y > s.renderedVisible {
+			return
+		}
+		// Double click selects the word and triple click the whole rendered
+		// line under the pointer (pi selection granularity); a single click
+		// keeps the character selection.
+		word, hasWord := s.wordSelectionAt(s.selectionSourceLineFor(line, history), col)
+		count := s.advanceClickCount(time.Now(), y, history, word, hasWord)
+		switch count {
+		case 2:
+			if hasWord {
+				s.beginWordSelection(line, col, history, word)
+				return
+			}
+		case 3:
+			s.beginLineSelection(line, col, history)
 			return
 		}
 		s.linkClick = button == 0 && y <= s.renderedVisible
 		s.startSelection(x, y)
 	}
+}
+
+// selectionSourceLineFor returns the rendered source line of a selection
+// gesture on the transcript or the prompt history panel.
+func (s *session) selectionSourceLineFor(line int, history bool) string {
+	lines := s.renderedAll
+	if history {
+		lines = s.renderedHistory
+	}
+	if line < 0 || line >= len(lines) {
+		return ""
+	}
+	return lines[line]
+}
+
+// setCursorForEditorCell moves the editor cursor to the visual row/column of
+// the rendered editor row (used by the click selection gesture).
+func (s *session) setCursorForEditorCell(row, col int) {
+	if row < 0 || row >= len(s.editorLinesRendered) {
+		return
+	}
+	text := s.editorLinesRendered[row]
+	idx := editorRuneIndexAtVisualCol([]rune(text), col)
+	// The rendered row is a visual segment of the wrapped buffer; find its
+	// buffer offset by matching the segment text.
+	offset := 0
+	remaining := string(s.editBuffer)
+	for offset < len(remaining) {
+		nl := strings.IndexRune(remaining[offset:], '\n')
+		end := len(remaining)
+		if nl >= 0 {
+			end = offset + nl
+		}
+		segment := remaining[offset:end]
+		if segment == text {
+			s.cursor = offset + idx
+			return
+		}
+		if offset+nl < len(remaining) {
+			offset += nl + 1
+		} else {
+			break
+		}
+	}
+	s.cursor = idx
 }
 
 func (s *session) scrollTop() {
@@ -2220,6 +2322,7 @@ func (s *session) selectModel(ref string) string {
 				norm += ":" + thinking
 			}
 			s.modelRef = norm
+			s.syncThinkingFromModelRef(norm)
 			s.emitExtension("model_select", map[string]any{"model": s.modelRef})
 			if rerr := config.RecordLastModel(s.agentDir(), s.modelRef); rerr != nil {
 				return "model: " + s.modelRef + " (warning: " + rerr.Error() + ")"
@@ -2229,6 +2332,7 @@ func (s *session) selectModel(ref string) string {
 		return "error: " + err.Error()
 	}
 	s.modelRef = resolved.Ref
+	s.syncThinkingFromModelRef(resolved.Ref)
 	s.emitExtension("model_select", map[string]any{"model": s.modelRef})
 	if err := config.RecordLastModel(s.agentDir(), resolved.Ref); err != nil {
 		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
@@ -2250,6 +2354,7 @@ func (s *session) cycleModel(dir int) string {
 	}
 	idx := (cur + dir + len(rows)) % len(rows)
 	s.modelRef = rows[idx].Ref
+	s.syncThinkingFromModelRef(s.modelRef)
 	s.emitExtension("model_select", map[string]any{"model": s.modelRef})
 	if err := config.RecordLastModel(s.agentDir(), s.modelRef); err != nil {
 		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"

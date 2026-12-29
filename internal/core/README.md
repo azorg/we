@@ -30,7 +30,9 @@ on top of this core in later slices.
 - [func PreviewRequest](#PreviewRequest)
 - [func PreviewRequestContext](#PreviewRequestContext)
 - [func SetPanicHook](#SetPanicHook)
+- [func ThinkingLevelFrom](#ThinkingLevelFrom)
 - [func WithHeadlessProviderResume](#WithHeadlessProviderResume)
+- [func WithThinkingLevel](#WithThinkingLevel)
 - [type Agent](#Agent)
   - [func NewAgent](#NewAgent)
   - [func (*Agent) DequeueQueues](#Agent.DequeueQueues)
@@ -82,6 +84,10 @@ on top of this core in later slices.
 - [type SubagentInfo](#SubagentInfo)
 - [type SubagentRequest](#SubagentRequest)
 - [type SubagentRunner](#SubagentRunner)
+- [type ThinkingSwitch](#ThinkingSwitch)
+  - [func NewThinkingSwitch](#NewThinkingSwitch)
+  - [func (*ThinkingSwitch) Level](#ThinkingSwitch.Level)
+  - [func (*ThinkingSwitch) Set](#ThinkingSwitch.Set)
 - [type ToolFilter](#ToolFilter)
 - [type Turn](#Turn)
 - [type TurnDecision](#TurnDecision)
@@ -295,6 +301,16 @@ terminal to its original state.
 func SetPanicHook(f func())
 ```
 
+<a name="ThinkingLevelFrom"></a>
+## func [ThinkingLevelFrom](<thinking.go#L55-L61>)
+
+ThinkingLevelFrom returns the dynamic thinking level source carried by ctx,
+or nil when only the static Options.Thinking value applies.
+
+```go
+func ThinkingLevelFrom(ctx context.Context) func() string
+```
+
 <a name="WithHeadlessProviderResume"></a>
 ## func [WithHeadlessProviderResume](<provider_resume.go#L33-L35>)
 
@@ -303,6 +319,17 @@ that mode through to child turns without changing their parent deadline.
 
 ```go
 func WithHeadlessProviderResume(ctx context.Context) context.Context
+```
+
+<a name="WithThinkingLevel"></a>
+## func [WithThinkingLevel](<thinking.go#L46-L51>)
+
+WithThinkingLevel attaches a dynamic thinking level source to ctx. The agent
+loop calls it before every model request; the returned value takes precedence
+over Options.Thinking for that step.
+
+```go
+func WithThinkingLevel(ctx context.Context, fn func() string) context.Context
 ```
 
 <a name="Agent"></a>
@@ -1479,6 +1506,46 @@ SubagentRunner executes a subagent task (frontend wiring, model resolution).
 
 ```go
 type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, error)
+```
+
+<a name="ThinkingSwitch"></a>
+## type [ThinkingSwitch](<thinking.go#L13-L15>)
+
+ThinkingSwitch is a thread-safe thinking level shared between the TUI command
+loop and a run in flight: the agent reads it before every model request, so
+/thinking during Working applies to the remaining steps of the current Run.
+
+```go
+type ThinkingSwitch struct {
+	level atomic.Value
+}
+```
+
+<a name="NewThinkingSwitch"></a>
+### func [NewThinkingSwitch](<thinking.go#L18-L22>)
+
+NewThinkingSwitch returns a switch with the given initial level.
+
+```go
+func NewThinkingSwitch(level string) *ThinkingSwitch
+```
+
+<a name="ThinkingSwitch.Level"></a>
+### func (*ThinkingSwitch) [Level](<thinking.go#L25-L31>)
+
+Level returns the current requested thinking level; safe for concurrent use.
+
+```go
+func (s *ThinkingSwitch) Level() string
+```
+
+<a name="ThinkingSwitch.Set"></a>
+### func (*ThinkingSwitch) [Set](<thinking.go#L34-L39>)
+
+Set updates the requested thinking level; safe for concurrent use.
+
+```go
+func (s *ThinkingSwitch) Set(level string)
 ```
 
 <a name="ToolFilter"></a>

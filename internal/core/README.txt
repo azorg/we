@@ -122,9 +122,18 @@ func SetPanicHook(f func())
     terminal restore so a panic outside the event loop still returns the
     terminal to its original state.
 
+func ThinkingLevelFrom(ctx context.Context) func() string
+    ThinkingLevelFrom returns the dynamic thinking level source carried by ctx,
+    or nil when only the static Options.Thinking value applies.
+
 func WithHeadlessProviderResume(ctx context.Context) context.Context
     WithHeadlessProviderResume selects the finite admission window and passes
     that mode through to child turns without changing their parent deadline.
+
+func WithThinkingLevel(ctx context.Context, fn func() string) context.Context
+    WithThinkingLevel attaches a dynamic thinking level source to ctx.
+    The agent loop calls it before every model request; the returned value takes
+    precedence over Options.Thinking for that step.
 
 
 TYPES
@@ -903,6 +912,23 @@ type SubagentRequest struct {
 
 type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, error)
     SubagentRunner executes a subagent task (frontend wiring, model resolution).
+
+type ThinkingSwitch struct {
+	// Has unexported fields.
+}
+    ThinkingSwitch is a thread-safe thinking level shared between the TUI
+    command loop and a run in flight: the agent reads it before every model
+    request, so /thinking during Working applies to the remaining steps of the
+    current Run.
+
+func NewThinkingSwitch(level string) *ThinkingSwitch
+    NewThinkingSwitch returns a switch with the given initial level.
+
+func (s *ThinkingSwitch) Level() string
+    Level returns the current requested thinking level; safe for concurrent use.
+
+func (s *ThinkingSwitch) Set(level string)
+    Set updates the requested thinking level; safe for concurrent use.
 
 type ToolFilter struct {
 	Name  string

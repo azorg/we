@@ -603,6 +603,9 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			lastThinking = effectiveThinking
 			extDispatch(ctx, "thinking_level_select", map[string]any{"thinking": effectiveThinking, "model": resolved.Ref})
 		}
+		// A /thinking change during Working is read at each model step and
+		// clamped by the resolved model capabilities (like /web on|off).
+		ctx = withLiveThinking(ctx, curCfg, resolved)
 		logger.Debug("tui request", "model", resolved.Ref, "mode", string(runMode), "history", len(history), "attachments", len(attachments))
 		wrappedEvent := func(ev core.Event) {
 			switch ev.Type {

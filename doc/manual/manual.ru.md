@@ -1526,7 +1526,11 @@ TAB-дополнение команд/аргументов/`@`-путей и о�
 reasoning/thinking payload провайдера; уровни `off|minimal|low|medium|high|xhigh|max`.
 Для явно настроенной модели с `thinking: false` в `models.yaml` запрошенный
 уровень клампится к `off` и thinking-payload не отправляется (`thinking: true`
-разрешает его).
+разрешает его). В TUI `/thinking <level>` (и `Shift+Tab`) дополнительно
+применяется на лету к оставшимся шагам модели текущего Run и сохраняется для
+текущей модели в `model-thinking-levels` (`config.yaml`); при выборе модели
+с явным суффиксом `provider/model:level` уровень синхронизируется,
+глобальный `default-thinking-level` не меняется.
 `/model` открывает интерактивный выбор активной модели сессии (общее
 меню выбора `pkg/menu`: `TAB`/`Shift+Tab` циклически перебирают
 варианты с `(i/N)`, `Enter` выбирает, `Esc` отменяет, ввод фильтрует);

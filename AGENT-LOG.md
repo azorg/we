@@ -2,6 +2,20 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-29 (AI-ассистент) — выделение мышью: одинарный/двойной/тройной клик
+
+- Основание: сообщение Автора: «Недостаток. По клику мыши пользователь ожидает выделения слова, при тройном клике — строки. Этого не происходит. Работает только при удерживании Shift.»
+- Сделано: `internal/tui/selection_word.go` (состояние клика `mouseClickState` с окном ≤500 мс, `wordRangeAt` с joiner-сегментами `/~_.-+`, `editorSelection` и подсветка `highlightEditorSelectionLine`), `internal/tui/selection.go` (`gran`/`wordStart`/`lineStart` в `textSelection`, `beginWordSelection`/`beginLineSelection`, `extendSelection` с word/line-гранулярностью, `trimScrollbarCell` в `selectedText`), `internal/tui/editor.go` (жесты клика в редакторе и транскрипте: двойной — слово, тройной — строка, drag расширяет), `internal/tui/tui.go` (снимок отрисованных строк редактора `editorLinesRendered`/`editorTopRow`/`editorRowsRendered`, сброс жеста при скрытии редактора).
+- Регрессы: `TestMouseClickInEditorSetsCursorWithoutText`, `TestMouseDoubleClickSelectsWord` (транскрипт + редактор), `TestMouseDoubleClickSelectsEditorWord`, `TestMouseDragSelectionWithoutShift` — PASS; полный `go test ./internal/tui/` — ok.
+- SPEC: `SPEC-T` §5.9 уже требует «выделение (клик/двойной/тройной)» — поведение приведено к спецификации; документы не менялись. Push не выполнялся (`D-07`).
+
+## 2026-12-29 (AI-ассистент) — BUG-0167 / D-287: `/thinking` на лету и сохранение per-model
+
+- Основание: сообщения Автора: «Можем сделать применение на лету?»; «Еще мне кажется уровень thinking нужно сохранять в конфиге. Как сделано в pi/opencode/codewhale?».
+- Сделано: `internal/core/thinking.go` (`ThinkingSwitch`, `WithThinkingLevel`/`ThinkingLevelFrom`), `internal/core/agent.go` (уровень читается перед каждым запросом провайдера), `internal/tui` (`thinkingSwitch` в сессии, публикация в `requestContext`, `/thinking` и `Shift+Tab` сохраняют `model-thinking-levels` в `config.yaml` через `config.Service.Update`, синхронизация суффикса `:level` и сохранённого per-model уровня при выборе модели), `internal/cmd/thinking.go` (`withLiveThinking` — кламп по возможностям модели на каждом шаге), `effectiveModelRef` разбирает ссылку через `config.ParseModelRef` (работает для моделей с `:` в id).
+- Регрессы: `TestRun_ThinkingSwitchAppliesToNextStep`, `TestRun_ThinkingWithoutSourceKeepsOption`, `TestThinkingCommandDuringWorkingAppliesToCurrentRun`, `TestCycleThinkingUpdatesLiveSwitchAndPersists`, `TestEffectiveModelRefOverridesSuffixAndColonModel`, `TestModelSelectSuffixUpdatesThinking`, `TestWithLiveThinkingClampsPerModelCapability` — PASS; известные падения `TestMouseDoubleClick*` относятся к незавершённым правкам Автора (`selection*.go`).
+- Документы: `SPEC-D` Thinking, `SPEC-T` §5.4 и таблица `/thinking`, `doc/manual/manual.{ru,en}.md`, `D-287` (таблица внешних фактов pi 1.10.0 / opencode 2.6.6 / codewhale 0.10.4), [BUG-0167](doc/ai/bugs/0167.thinking-level-live-and-persist.md) ЗАКРЫТ; push не выполнялся (`D-07`).
+
 ## 2026-12-29 (AI-ассистент) — PLAN-0123 закрыт: многоязычный SQLite-индекс и решения Автора
 
 В `develop` сведены и проверены все срезы PLAN-0123: анализаторы 10 языков и Markdown через `SourceAnalyzer`/`idxlua.Builtin`, SQLite-хранилище с поколениями/безопасным Linux-открытием/свежестью по содержимому и `we idx export`, матрица 7 действий × CLI/агент/MCP, оптимизации `fix/0123-latency`. Добавлены интеграционные тесты `TestMain_IdxLanguagesIntegration` для каждого поддерживаемого языка, `TestPolyglotCorpus` (44/44), `TestPolyglotSmallProbe` (10/11/1), `TestStorageFreshnessSameSizeAndMtime`; покрытие `internal/idx` — 81,2%, `internal/idxlua` — 96,3%; `TestPerformanceGuards` — p95 41,6 мс.

@@ -66,6 +66,7 @@ type session struct {
 	modelRef              string
 	webToolsEnabled       bool
 	webSwitch             *tools.WebToolsSwitch
+	thinkingSwitch        *core.ThinkingSwitch
 	privGuard             *tools.PrivGuard
 	setupIncomplete       bool
 	lang                  i18n.Lang
@@ -237,55 +238,61 @@ type session struct {
 	atCache          *atCache
 	atForceSync      bool
 
-	completionKey       string
-	completionIdx       int
-	completionDismissed bool
-	completionChoice    string
-	cfgMenu             *configMenuState
-	configFilePath      string
-	modelMenu           *modelMenuState
-	editorTop           int
-	undoStack           []editSnapshot
-	redoStack           []editSnapshot
-	trustPrompt         bool
-	trustRetry          bool
-	initPrompt          *initRequest
-	contextAfterTrust   bool
-	ui                  *UIHost
-	searchOpen          bool
-	searchQuery         string
-	searchMatches       []int
-	searchIdx           int
-	handbookPager       *handbookPager
-	lastFrame           []string
-	lastFrameCols       int
-	lastFrameRows       int
-	renderedAll         []string
-	renderedHistory     []string
-	visibleLinks        []transcriptLink
-	renderedViews       []viewRow
-	renderedHasOverlay  bool
-	remoteImages        remoteImageState
-	linkClick           bool
-	renderedStart       int
-	renderedVisible     int
-	renderedPromptLines []int
-	renderedCols        int
-	transcriptRenderVer uint64
-	transcriptCacheSig  transcriptRenderSignature
-	transcriptCache     map[int]transcriptRenderData
-	liveTranscriptCache map[int]*liveTranscriptCache
-	scrollbarShown      bool
-	selection           textSelection
-	modelPatterns       []string
-	skillPaths          []string
-	noSkills            bool
-	promptPaths         []string
-	noPrompts           bool
-	themePaths          []string
-	noThemes            bool
-	extraThemes         map[string]Theme
-	skillsChanged       func([]core.SkillCatalogEntry)
+	completionKey          string
+	completionIdx          int
+	completionDismissed    bool
+	completionChoice       string
+	cfgMenu                *configMenuState
+	configFilePath         string
+	modelMenu              *modelMenuState
+	editorTop              int
+	undoStack              []editSnapshot
+	redoStack              []editSnapshot
+	trustPrompt            bool
+	trustRetry             bool
+	initPrompt             *initRequest
+	contextAfterTrust      bool
+	ui                     *UIHost
+	searchOpen             bool
+	searchQuery            string
+	searchMatches          []int
+	searchIdx              int
+	handbookPager          *handbookPager
+	lastFrame              []string
+	lastFrameCols          int
+	lastFrameRows          int
+	renderedAll            []string
+	renderedHistory        []string
+	visibleLinks           []transcriptLink
+	renderedViews          []viewRow
+	renderedHasOverlay     bool
+	remoteImages           remoteImageState
+	linkClick              bool
+	mouseClick             mouseClickState
+	editorSel              editorSelection
+	editorTopRow           int
+	editorRowsRendered     int
+	editorWinStartRendered int
+	editorLinesRendered    []string
+	renderedStart          int
+	renderedVisible        int
+	renderedPromptLines    []int
+	renderedCols           int
+	transcriptRenderVer    uint64
+	transcriptCacheSig     transcriptRenderSignature
+	transcriptCache        map[int]transcriptRenderData
+	liveTranscriptCache    map[int]*liveTranscriptCache
+	scrollbarShown         bool
+	selection              textSelection
+	modelPatterns          []string
+	skillPaths             []string
+	noSkills               bool
+	promptPaths            []string
+	noPrompts              bool
+	themePaths             []string
+	noThemes               bool
+	extraThemes            map[string]Theme
+	skillsChanged          func([]core.SkillCatalogEntry)
 }
 
 type toolEntry struct {
@@ -340,6 +347,10 @@ func (app) Run(ctx context.Context, opts Options) error {
 	if guard == nil {
 		guard = &tools.PrivGuard{}
 	}
+	thinkingLevel := strings.TrimSpace(opts.Thinking)
+	if thinkingLevel == "" {
+		thinkingLevel = "off"
+	}
 	s := &session{
 		privGuard:      guard,
 		opts:           opts,
@@ -352,12 +363,10 @@ func (app) Run(ctx context.Context, opts Options) error {
 		cfg:            opts.Config,
 		permissions:    opts.Permissions,
 		redaction:      opts.Redaction,
-		thinking: func() string {
-			if v := strings.TrimSpace(opts.Thinking); v != "" {
-				return v
-			}
-			return "off"
-		}(),
+		thinking:       thinkingLevel,
+		// The switch publishes /thinking changes to runs in flight, so the
+		// level applies to the remaining steps of the current Run.
+		thinkingSwitch:     core.NewThinkingSwitch(thinkingLevel),
 		store:              opts.SessionStore,
 		ui:                 opts.UIHost,
 		hideThinking:       opts.Config.HideThinkingBlock,
@@ -415,6 +424,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 			s.syncPromptHistory()
 			if strings.TrimSpace(s.modelRef) == "" && s.sess.Header.Model != "" {
 				s.modelRef = s.sess.Header.Model
+				s.syncThinkingFromModelRef(s.modelRef)
 			}
 		} else {
 			s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: opts.WorkDir, Model: opts.ModelRef}}
@@ -1853,8 +1863,10 @@ func (s *session) reloadConfig() string {
 	}
 	if ref, err := cfg.DefaultModelRef(); err == nil {
 		s.modelRef = ref
+		s.syncThinkingFromModelRef(s.modelRef)
 	} else if cfg.DefaultModel != "" {
 		s.modelRef = cfg.DefaultModel
+		s.syncThinkingFromModelRef(s.modelRef)
 	}
 	s.setupIncomplete = config.MissingSetup(cfg, cfg.EffectiveAgentDir()) != nil
 	if m, err := perm.ParseMode(cfg.PermissionMode); err == nil {
@@ -2651,6 +2663,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if s.selection.history && (!mainPanel || cols != s.renderedCols) {
 		s.clearSelection()
 	}
+	// The editor selection gesture ends when the editor is hidden or the
+	// buffer is replaced: the stored rows no longer match the screen.
+	if editorHidden || (len(s.editBuffer) == 0 && s.editorSel.active) {
+		s.editorSel = editorSelection{}
+	}
 	var promptBlock []string
 	var promptRules map[int]bool
 	var promptStyled map[int]bool
@@ -3104,6 +3121,12 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		outRows = append(outRows, paintRuleRow(Paint(topRule, ruleColor, s.colors)))
 		editorTop = len(outRows) + 1
+		// Snapshot the rendered editor rows for the click selection gesture:
+		// screen cells are resolved against this window until the next frame.
+		s.editorTopRow = editorTop
+		s.editorRowsRendered = editorHeight
+		s.editorWinStartRendered = editorWinStart
+		s.editorLinesRendered = append([]string(nil), editorLines...)
 		for i := 0; i < editorHeight; i++ {
 			idx := editorWinStart + i
 			text := ""
@@ -3127,6 +3150,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				default:
 					text = Paint(text, editorColor, s.colors)
 				}
+			}
+			if s.editorSel.active && !menuOverlay {
+				text = s.highlightEditorSelectionLine(text, s.editorWinStartRendered+i)
 			}
 			outRows = append(outRows, text)
 		}
@@ -3344,6 +3370,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		s.editorRow = 0
 		s.editorCol = 0
 		s.editorTop = 0
+		s.editorRowsRendered = 0
+		s.editorLinesRendered = nil
 	} else {
 		s.editorRow = cursorRowAbs
 		s.editorCol = cursorColAbs

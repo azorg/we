@@ -1399,7 +1399,12 @@ ADR-0077 (`doc/ai/adr/0077-render-hint-system-prompt.md`), доказатель�
   настроенной модели с `thinking: false` запрошенный уровень (флаг,
   суффикс, `/thinking`, RPC) клампится к `off` и payload не отправляется;
   `thinking: true` разрешает payload; модели без явных метаданных
-  сохраняют переданный уровень.
+  сохраняют переданный уровень. В TUI смена `/thinking`/`Shift+Tab` во
+  время активного Run MUST применяться к оставшимся шагам модели текущего
+  Run (уровень читается на каждом шаге и клампится по модели) и MUST
+  сохраняться для текущей модели в `model-thinking-levels` (`config.yaml`);
+  явный суффикс `provider/model:level` синхронизирует уровень при выборе
+  модели, глобальный `default-thinking-level` не меняется.
 - Стоимость/энергия модели (необязательно): `input-cost`, `output-cost`,
   `cache-read-cost`, `cache-write-cost` (цена/1M токенов), `currency`,
   `power-watts`, `energy-price-kwh`, `energy-j-per-token`; задаются

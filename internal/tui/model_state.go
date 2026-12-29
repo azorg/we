@@ -31,6 +31,7 @@ func (s *session) ModelSelect(ref string) error {
 		s.sess.Header.Model = resolved.Ref
 	}
 	s.stateMu.Unlock()
+	s.syncThinkingFromModelRef(resolved.Ref)
 	s.emitExtension("model_select", map[string]any{
 		"model": resolved.Ref, "provider": resolved.Provider, "source": "extension",
 	})

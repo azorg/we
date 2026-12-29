@@ -91,6 +91,60 @@ func (s *session) debugText() string {
 	}, "\n")
 }
 
+// setThinkingLevel records the active session thinking level and publishes it
+// to the switch shared with a run in flight, so the remaining model steps of
+// the current Run use it immediately.
+func (s *session) setThinkingLevel(level string) {
+	s.thinking = level
+	if s.thinkingSwitch == nil {
+		s.thinkingSwitch = core.NewThinkingSwitch(level)
+		return
+	}
+	s.thinkingSwitch.Set(level)
+}
+
+// persistThinkingLevel saves the thinking level for the current model under
+// model-thinking-levels in config.yaml, so it survives restarts and model
+// switches without changing the global default.
+func (s *session) persistThinkingLevel(level string) error {
+	prov, modelName, _, err := config.ParseModelRef(s.modelRef)
+	if err != nil {
+		return nil // no concrete provider/model to key the override by
+	}
+	key := prov + "/" + modelName
+	svc := config.NewService(s.agentDir())
+	_, err = svc.Update(func(c *config.Config) error {
+		if c.ModelThinkingLevels == nil {
+			c.ModelThinkingLevels = map[string]string{}
+		}
+		c.ModelThinkingLevels[key] = level
+		return nil
+	})
+	if err == nil {
+		if s.cfg.ModelThinkingLevels == nil {
+			s.cfg.ModelThinkingLevels = map[string]string{}
+		}
+		s.cfg.ModelThinkingLevels[key] = level
+	}
+	return err
+}
+
+// syncThinkingFromModelRef applies an explicit provider/model:level suffix to
+// the active session thinking level, or the saved per-model level from config;
+// refs without either leave the active level unchanged.
+func (s *session) syncThinkingFromModelRef(ref string) {
+	prov, modelName, level, err := config.ParseModelRef(ref)
+	if err != nil {
+		return
+	}
+	if level == "" {
+		level = strings.TrimSpace(s.cfg.ModelThinkingLevels[prov+"/"+modelName])
+	}
+	if level != "" {
+		s.setThinkingLevel(level)
+	}
+}
+
 func (s *session) handleThinking(args []string) string {
 	if len(args) == 0 {
 		return "thinking: " + s.thinking + " (available: " + strings.Join(thinkingLevels, "|") + ")"
@@ -98,11 +152,20 @@ func (s *session) handleThinking(args []string) string {
 	level := strings.ToLower(strings.TrimSpace(args[0]))
 	for _, l := range thinkingLevels {
 		if l == level {
-			s.thinking = l
+			s.setThinkingLevel(l)
 			s.emitExtension("thinking_level_select", map[string]any{
 				"thinking": l, "model": s.effectiveModelRef(),
 			})
-			return "thinking: " + l
+			out := "thinking: " + l
+			if s.busy {
+				out += " (applied to the next model step)"
+			}
+			if err := s.persistThinkingLevel(l); err != nil {
+				out += " (warning: save thinking level: " + err.Error() + ")"
+			} else {
+				out += " (saved to config)"
+			}
+			return out
 		}
 	}
 	return fmt.Sprintf("error: invalid thinking level %q (available: %s)", args[0], strings.Join(thinkingLevels, "|"))
@@ -531,6 +594,7 @@ func (s *session) handleImport(args []string) string {
 	s.syncPromptHistory()
 	s.resetMainPromptPanel()
 	s.modelRef = sess.Header.Model
+	s.syncThinkingFromModelRef(s.modelRef)
 	s.setWebTools(sess.WebToolsEnabled())
 	s.publishExtensionSessionScope()
 	s.emitExtension("session_info_changed", map[string]any{
@@ -703,6 +767,7 @@ func (s *session) loadSessionRef(ref string) string {
 	s.setWebTools(sess.WebToolsEnabled())
 	if sess.Header.Model != "" {
 		s.modelRef = sess.Header.Model
+		s.syncThinkingFromModelRef(s.modelRef)
 	}
 	if sess.Header.Cwd != "" && sess.Header.Cwd != s.opts.WorkDir {
 		s.opts.WorkDir = sess.Header.Cwd
@@ -975,6 +1040,7 @@ func (s *session) handleWizardInput(line string) string {
 	out := s.reloadConfig()
 	if s.CfgDefault() != "" {
 		s.modelRef = s.CfgDefault()
+		s.syncThinkingFromModelRef(s.modelRef)
 	}
 	probeLine := ""
 	if resolved, rerr := s.cfg.Resolve(s.modelRef); rerr == nil {
