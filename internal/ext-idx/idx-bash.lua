@@ -60,7 +60,8 @@ local function bash(src, max_rows)
         head = head + 1
         if head > #heredocs then heredocs, head = {}, 1 end
       end
-    else
+    elseif raw ~= "" then
+      -- A blank line changes no scanner state outside a pending heredoc.
       local literal_source
       if not quote and not name then literal_source = source_path(line) end
       local visible, pieces, offset, i = {}, {}, 0, 1

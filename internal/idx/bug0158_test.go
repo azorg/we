@@ -9,13 +9,21 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/azorg/we/internal/ext-idx"
 )
 
-// TestMeasurePlan reports 20 series of the BUG-0158 workload without changing the latency gate.
+// TestMeasurePlan checks the full-build budget across 20 measurement series.
 func TestMeasurePlan(t *testing.T) {
 	if os.Getenv("WEIDX_BUG0158") != "1" {
 		t.Skip("set WEIDX_BUG0158=1 to run the latency probe")
 	}
+	if os.Getenv("WE_IDX_ANALYZERS_DIR") == "" {
+		t.Setenv("WE_IDX_ANALYZERS_DIR", t.TempDir())
+	}
+	previous := currentSourceAnalyzer()
+	SetSourceAnalyzer(idxlua.NewBuiltin())
+	t.Cleanup(func() { SetSourceAnalyzer(previous) })
 	root, write := writeBUG0158Corpus(t, os.Getenv("LARGE") != "", os.Getenv("MIX") != "")
 	qs := strings.Fields("sym:Probe0 search:Probe refs:Absent file:f00000 map:demo docs:Probe sym:Absent search:Absent refs:Probe file:f00001 map:Absent docs:Absent sym:Probe11 search:Probe1 refs:Probe0 file:f00002 map:demo docs:Probe1 sym:Probe2 refs:Missing")
 	cache, err := CachePath(root)
@@ -32,6 +40,9 @@ func TestMeasurePlan(t *testing.T) {
 			t.Fatal(err)
 		}
 		build := time.Since(start)
+		if build > 2*time.Second {
+			t.Errorf("series %d: full build took %v, want at most %v", r, build, 2*time.Second)
+		}
 		st, err := os.Stat(cache)
 		if err != nil {
 			t.Fatal(err)

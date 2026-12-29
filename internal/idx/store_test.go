@@ -55,6 +55,7 @@ func queryStoreText(t *testing.T, conn *sqlite.Conn, sql string, args ...any) st
 // TestStoreFilesAndMetadata verifies the SQLite files, modes, schema metadata
 // and absence of source text in the store.
 func TestStoreFilesAndMetadata(t *testing.T) {
+	t.Setenv("WE_IDX_ANALYZERS_DIR", t.TempDir())
 	root := writeFixture(t)
 	cacheBase := t.TempDir()
 	t.Setenv("WEIDX_CACHE", cacheBase)

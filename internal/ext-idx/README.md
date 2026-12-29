@@ -21,6 +21,7 @@ Package idxlua runs embedded and user language analyzers without extension capab
   - [func (*Builtin) ClassifyExtension](#Builtin.ClassifyExtension)
   - [func (*Builtin) Diagnostics](#Builtin.Diagnostics)
   - [func (*Builtin) Formats](#Builtin.Formats)
+  - [func (*Builtin) SnapshotAnalyzer](#Builtin.SnapshotAnalyzer)
 - [type Script](#Script)
   - [func NewBash](#NewBash)
   - [func NewCFamily](#NewCFamily)
@@ -111,7 +112,7 @@ func NewWithUserDir(dir string) *Builtin
 ```
 
 <a name="Builtin.AnalysisKinds"></a>
-### func (*Builtin) [AnalysisKinds](<builtin.go#L153-L162>)
+### func (*Builtin) [AnalysisKinds](<builtin.go#L182-L191>)
 
 AnalysisKinds returns the space-padded kinds accepted for language.
 
@@ -120,7 +121,7 @@ func (b *Builtin) AnalysisKinds(language string) string
 ```
 
 <a name="Builtin.Analyze"></a>
-### func (*Builtin) [Analyze](<builtin.go#L105-L134>)
+### func (*Builtin) [Analyze](<builtin.go#L105-L118>)
 
 Analyze runs the selected analyzer for language on source text.
 
@@ -129,7 +130,7 @@ func (b *Builtin) Analyze(ctx context.Context, language, source string) ([]byte,
 ```
 
 <a name="Builtin.AnalyzerVersion"></a>
-### func (*Builtin) [AnalyzerVersion](<builtin.go#L165-L177>)
+### func (*Builtin) [AnalyzerVersion](<builtin.go#L194-L206>)
 
 AnalyzerVersion returns the metadata version including active user analyzers.
 
@@ -138,7 +139,7 @@ func (b *Builtin) AnalyzerVersion() string
 ```
 
 <a name="Builtin.ClassifyExtension"></a>
-### func (*Builtin) [ClassifyExtension](<builtin.go#L137-L150>)
+### func (*Builtin) [ClassifyExtension](<builtin.go#L166-L179>)
 
 ClassifyExtension returns the selected language for a lowercase file extension.
 
@@ -147,7 +148,7 @@ func (b *Builtin) ClassifyExtension(ext string) string
 ```
 
 <a name="Builtin.Diagnostics"></a>
-### func (*Builtin) [Diagnostics](<builtin.go#L195-L204>)
+### func (*Builtin) [Diagnostics](<builtin.go#L224-L233>)
 
 Diagnostics returns load diagnostics for rejected user analyzer files.
 
@@ -156,12 +157,24 @@ func (b *Builtin) Diagnostics() []string
 ```
 
 <a name="Builtin.Formats"></a>
-### func (*Builtin) [Formats](<builtin.go#L180-L192>)
+### func (*Builtin) [Formats](<builtin.go#L209-L221>)
 
 Formats returns the stored format list including user-declared languages.
 
 ```go
 func (b *Builtin) Formats() string
+```
+
+<a name="Builtin.SnapshotAnalyzer"></a>
+### func (*Builtin) [SnapshotAnalyzer](<builtin.go#L122-L139>)
+
+SnapshotAnalyzer captures one analyzer generation for an index operation.
+The captured maps are immutable and each analysis still uses a fresh VM.
+
+```go
+func (b *Builtin) SnapshotAnalyzer() (analyze func(context.Context, string, string) ([]byte, error),
+	classify, kinds func(string) string, version, formats string,
+)
 ```
 
 <a name="Script"></a>

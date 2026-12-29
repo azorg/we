@@ -218,7 +218,7 @@ func TestStoreCorruptionAndHelperCoverage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = hw2.Close() }()
-	meta := storeMetaCurrent(freshAbs, "", "", time.Now().UTC())
+	meta := storeMetaCurrent(freshAbs, "", "", time.Now().UTC(), captureSourceAnalysis())
 	meta.generation = 2
 	if err := publishStoreReset(context.Background(), hw2, meta, nil, nil); err == nil {
 		t.Fatal("reset with wrong generation accepted")
@@ -307,7 +307,7 @@ func TestStoreFreshnessBranchMatrix(t *testing.T) {
 
 // TestStoreSmallBranches covers utility error branches.
 func TestStoreSmallBranches(t *testing.T) {
-	if formatForName("a.xyz") != "" {
+	if classifySourceWith("a.xyz", "", captureSourceAnalysis().classify) != "" {
 		t.Error("unknown format not empty")
 	}
 	if normalizeStoreErr(nil) != nil {

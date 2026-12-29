@@ -54,6 +54,12 @@ func (b *Builtin) Diagnostics() []string
 func (b *Builtin) Formats() string
     Formats returns the stored format list including user-declared languages.
 
+func (b *Builtin) SnapshotAnalyzer() (analyze func(context.Context, string, string) ([]byte, error),
+	classify, kinds func(string) string, version, formats string,
+)
+    SnapshotAnalyzer captures one analyzer generation for an index operation.
+    The captured maps are immutable and each analysis still uses a fresh VM.
+
 type Script struct {
 	// Has unexported fields.
 }

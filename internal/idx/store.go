@@ -11,9 +11,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"zombiezen.com/go/sqlite"
@@ -164,17 +167,6 @@ func isStoreBusy(err error) bool {
 	return false
 }
 
-// formatForName returns the stored format name for an indexable file.
-func formatForName(rel string) string {
-	if isGoFile(rel) {
-		return "go"
-	}
-	if isDocFile(rel) {
-		return "doc"
-	}
-	return classifySource(rel, "")
-}
-
 // workspaceFile is one scanned indexable file and its content digest.
 type workspaceFile struct {
 	rel      string
@@ -188,6 +180,10 @@ type workspaceFile struct {
 
 // scanWorkspace reads every indexable file once and computes its digest.
 func scanWorkspace(ctx context.Context, root string) ([]workspaceFile, error) {
+	return scanWorkspaceWith(ctx, root, captureSourceAnalysis())
+}
+
+func scanWorkspaceWith(ctx context.Context, root string, a sourceAnalysis) ([]workspaceFile, error) {
 	var out []workspaceFile
 	err := filepath.WalkDir(root, func(p string, d os.DirEntry, werr error) error {
 		if err := ctx.Err(); err != nil {
@@ -206,8 +202,15 @@ func scanWorkspace(ctx context.Context, root string) ([]workspaceFile, error) {
 		if d.Type()&os.ModeSymlink != 0 || skipFile(name) {
 			return nil
 		}
-		if !isSourceCandidate(p, name) {
-			return nil
+		format := classifySourceWith(name, "", a.classify)
+		if format == "" {
+			if filepath.Ext(name) != "" {
+				return nil
+			}
+			prefix, err := readPrefix(p, shebangProbeBytes)
+			if err != nil || classifyShebang(string(prefix)) == "" {
+				return nil
+			}
 		}
 		info, ierr := d.Info()
 		if ierr != nil || !info.Mode().IsRegular() {
@@ -220,7 +223,7 @@ func scanWorkspace(ctx context.Context, root string) ([]workspaceFile, error) {
 		rel = filepath.ToSlash(rel)
 		wf := workspaceFile{
 			rel: rel, size: info.Size(), mtime: info.ModTime().UnixNano(),
-			format: formatForName(rel),
+			format: format,
 		}
 		limit := int64(MaxSourceBytes)
 		if isDocFile(name) {
@@ -242,7 +245,7 @@ func scanWorkspace(ctx context.Context, root string) ([]workspaceFile, error) {
 			wf.data = data
 			wf.readable = true
 			if wf.format == "" {
-				wf.format = classifySource(rel, string(data[:min(len(data), 257)]))
+				wf.format = classifyShebang(string(data[:min(len(data), 257)]))
 			}
 		}
 		if wf.format == "" {
@@ -261,93 +264,147 @@ func scanWorkspace(ctx context.Context, root string) ([]workspaceFile, error) {
 // buildStoreFiles turns a scanned workspace into store records, reusing
 // unchanged previous records when allowed.
 func buildStoreFiles(ctx context.Context, scan []workspaceFile, prev map[string]storeFile, reuse bool) ([]storeFile, error) {
-	out := make([]storeFile, 0, len(scan))
-	for _, wf := range scan {
+	return buildStoreFilesWith(ctx, scan, prev, reuse, captureSourceAnalysis())
+}
+
+func buildStoreFilesWith(ctx context.Context, scan []workspaceFile, prev map[string]storeFile, reuse bool, a sourceAnalysis) ([]storeFile, error) {
+	out := make([]storeFile, len(scan))
+	build := func(i int) error {
 		if err := ctx.Err(); err != nil {
-			return nil, err
+			return err
 		}
+		wf := scan[i]
 		if old, ok := prev[wf.rel]; ok && reuse &&
 			old.revision == wf.revision && old.size == wf.size && old.mtime == wf.mtime &&
 			old.format == wf.format {
-			out = append(out, old)
-			continue
+			out[i] = old
+			return nil
 		}
-		sf := storeFile{
-			path: wf.rel, revision: wf.revision, format: wf.format,
-			size: wf.size, mtime: wf.mtime,
+		f, err := buildStoreFile(ctx, wf, a)
+		out[i] = f
+		return err
+	}
+	// Keep custom analyzers sequential unless they provide a snapshot, and
+	// bound concurrent Lua VMs and their replies for large inputs.
+	workers := min(runtime.GOMAXPROCS(0), 2)
+	if !a.parallel || workers < 2 || len(scan) < 2 {
+		for i := range scan {
+			if err := build(i); err != nil {
+				return nil, err
+			}
 		}
-		if !wf.readable {
-			sf.kind = "skipped"
-			out = append(out, sf)
-			continue
-		}
-		if bytes.IndexByte(wf.data, 0) >= 0 {
-			sf.kind = "binary"
-			out = append(out, sf)
-			continue
-		}
-		sf.lines = countLines(wf.data)
-		switch wf.format {
-		case "go":
-			sf.kind = "go"
-			decls, pkg, imports, partial := parseGoFileStore(wf.rel, wf.data)
-			sf.pkg = pkg
-			sf.imports = imports
-			sf.partial = partial
-			sort.SliceStable(decls, func(i, j int) bool {
-				if decls[i].Line != decls[j].Line {
-					return decls[i].Line < decls[j].Line
+		return out, nil
+	}
+	// Stop dispatching on error, retaining path order for results and errors.
+	var next atomic.Int64
+	var stop atomic.Bool
+	type failure struct {
+		i   int
+		err error
+	}
+	failures := make([]failure, workers)
+	var wg sync.WaitGroup
+	for worker := range workers {
+		wg.Go(func() {
+			for !stop.Load() {
+				i := int(next.Add(1) - 1)
+				if i >= len(scan) {
+					return
 				}
-				return decls[i].Name < decls[j].Name
-			})
-			for _, d := range decls {
-				bounds := declExtent(d, sf.lines)
-				sf.symbols = append(sf.symbols, storeSymbol{
-					name: d.Name, kind: d.Kind, owner: d.Recv, doc: d.Doc,
-					start: bounds[0], end: bounds[1],
-				})
-			}
-		case "doc":
-			sf.kind = "doc"
-			doc, sections := parseDocFile(wf.rel, wf.data, sf.lines)
-			sf.title = doc.Title
-			sort.SliceStable(sections, func(i, j int) bool {
-				if sections[i].Start != sections[j].Start {
-					return sections[i].Start < sections[j].Start
+				if err := build(i); err != nil {
+					failures[worker] = failure{i, err}
+					stop.Store(true)
+					return
 				}
-				return sections[i].Title < sections[j].Title
-			})
-			for _, s := range sections {
-				sf.sections = append(sf.sections, snapshotSection{s.Title, s.Level, s.Start, s.End})
 			}
-		default:
-			analyzer := currentSourceAnalyzer()
-			if analyzer == nil {
-				return nil, errors.New("idx: source analyzer is not configured")
-			}
-			raw, aerr := analyzer.Analyze(ctx, wf.format, string(wf.data))
-			if aerr != nil {
-				if cerr := ctx.Err(); cerr != nil {
-					return nil, cerr
-				}
-				return nil, fmt.Errorf("idx: analyze %q (%s): %w", wf.rel, wf.format, aerr)
-			}
-			reply, derr := decodeAnalysis(raw, wf.format, sf.lines, maxAnalysisReplyBytes, maxAnalysisRows)
-			if derr != nil {
-				return nil, fmt.Errorf("idx: analyze %q (%s): %w", wf.rel, wf.format, derr)
-			}
-			sf.kind = wf.format
-			sf.partial = reply.partial
-			for _, row := range reply.rows {
-				sf.symbols = append(sf.symbols, storeSymbol{
-					name: row.name, kind: row.kind, owner: row.owner,
-					start: row.start, end: row.end,
-				})
-			}
+		})
+	}
+	wg.Wait()
+	first := len(scan)
+	var err error
+	for _, f := range failures {
+		if f.err != nil && f.i < first {
+			first, err = f.i, f.err
 		}
-		out = append(out, sf)
+	}
+	if err != nil {
+		return nil, err
 	}
 	return out, nil
+}
+
+func buildStoreFile(ctx context.Context, wf workspaceFile, a sourceAnalysis) (storeFile, error) {
+	sf := storeFile{
+		path: wf.rel, revision: wf.revision, format: wf.format,
+		size: wf.size, mtime: wf.mtime,
+	}
+	if !wf.readable {
+		sf.kind = "skipped"
+		return sf, nil
+	}
+	if bytes.IndexByte(wf.data, 0) >= 0 {
+		sf.kind = "binary"
+		return sf, nil
+	}
+	sf.lines = countLines(wf.data)
+	switch wf.format {
+	case "go":
+		sf.kind = "go"
+		decls, pkg, imports, partial := parseGoFileStore(wf.rel, wf.data)
+		sf.pkg = pkg
+		sf.imports = imports
+		sf.partial = partial
+		sort.SliceStable(decls, func(i, j int) bool {
+			if decls[i].Line != decls[j].Line {
+				return decls[i].Line < decls[j].Line
+			}
+			return decls[i].Name < decls[j].Name
+		})
+		for _, d := range decls {
+			bounds := declExtent(d, sf.lines)
+			sf.symbols = append(sf.symbols, storeSymbol{
+				name: d.Name, kind: d.Kind, owner: d.Recv, doc: d.Doc,
+				start: bounds[0], end: bounds[1],
+			})
+		}
+	case "doc":
+		sf.kind = "doc"
+		doc, sections := parseDocFile(wf.rel, wf.data, sf.lines)
+		sf.title = doc.Title
+		sort.SliceStable(sections, func(i, j int) bool {
+			if sections[i].Start != sections[j].Start {
+				return sections[i].Start < sections[j].Start
+			}
+			return sections[i].Title < sections[j].Title
+		})
+		for _, s := range sections {
+			sf.sections = append(sf.sections, snapshotSection{s.Title, s.Level, s.Start, s.End})
+		}
+	default:
+		if a.analyze == nil {
+			return storeFile{}, errors.New("idx: source analyzer is not configured")
+		}
+		raw, aerr := a.analyze(ctx, wf.format, string(wf.data))
+		if aerr != nil {
+			if cerr := ctx.Err(); cerr != nil {
+				return storeFile{}, cerr
+			}
+			return storeFile{}, fmt.Errorf("idx: analyze %q (%s): %w", wf.rel, wf.format, aerr)
+		}
+		reply, derr := decodeAnalysisWithKinds(raw, a.analysisKinds(wf.format), sf.lines, maxAnalysisReplyBytes, maxAnalysisRows)
+		if derr != nil {
+			return storeFile{}, fmt.Errorf("idx: analyze %q (%s): %w", wf.rel, wf.format, derr)
+		}
+		sf.kind = wf.format
+		sf.partial = reply.partial
+		for _, row := range reply.rows {
+			sf.symbols = append(sf.symbols, storeSymbol{
+				name: row.name, kind: row.kind, owner: row.owner,
+				start: row.start, end: row.end,
+			})
+		}
+	}
+	return sf, nil
 }
 
 // declExtent returns the clamped start and end line of a declaration.
@@ -563,7 +620,8 @@ func readStoreTx(conn *sqlite.Conn, root string) (*storeSnapshot, error) {
 	if meta.schemaVersion != snapshotSchemaVersion {
 		return nil, fmt.Errorf("%w: schema_version %d", errStoreIncompatible, meta.schemaVersion)
 	}
-	if meta.policy != storePolicyVersion || meta.analyzerVersion != currentAnalyzerVersion() || meta.formats != currentStoreFormats() {
+	a := captureSourceAnalysis()
+	if meta.policy != storePolicyVersion || meta.analyzerVersion != a.version || meta.formats != a.formats {
 		return nil, fmt.Errorf("%w: policy, analyzer or format set changed", errStoreIncompatible)
 	}
 	if meta.root == "" || meta.root != root {
@@ -644,11 +702,11 @@ func readStoreTx(conn *sqlite.Conn, root string) (*storeSnapshot, error) {
 }
 
 // storeMetaCurrent returns the metadata fields for a new snapshot.
-func storeMetaCurrent(root, head, module string, built time.Time) storeMeta {
+func storeMetaCurrent(root, head, module string, built time.Time, a sourceAnalysis) storeMeta {
 	return storeMeta{
 		schemaVersion: snapshotSchemaVersion, policy: storePolicyVersion,
 		root: root, head: head, module: module, built: built,
-		analyzerVersion: currentAnalyzerVersion(), formats: currentStoreFormats(),
+		analyzerVersion: a.version, formats: a.formats,
 	}
 }
 
@@ -657,7 +715,8 @@ func verifyFreshness(ctx context.Context, root string, snap *storeSnapshot) (boo
 	if snap == nil || snap.meta.root != root || snap.meta.schemaVersion != snapshotSchemaVersion {
 		return false, "root or schema changed", nil
 	}
-	if snap.meta.policy != storePolicyVersion || snap.meta.analyzerVersion != currentAnalyzerVersion() || snap.meta.formats != currentStoreFormats() {
+	a := captureSourceAnalysis()
+	if snap.meta.policy != storePolicyVersion || snap.meta.analyzerVersion != a.version || snap.meta.formats != a.formats {
 		return false, "policy or analyzer version changed", nil
 	}
 	if snap.meta.generation < 1 {
@@ -675,7 +734,7 @@ func verifyFreshness(ctx context.Context, root string, snap *storeSnapshot) (boo
 	if module := readModule(root); module != snap.meta.module {
 		return false, "module changed", nil
 	}
-	scan, err := scanWorkspace(ctx, root)
+	scan, err := scanWorkspaceWith(ctx, root, a)
 	if err != nil {
 		return false, "", err
 	}
@@ -688,6 +747,9 @@ func verifyFreshness(ctx context.Context, root string, snap *storeSnapshot) (boo
 			wf.revision != f.revision || wf.format != f.format {
 			return false, "file content changed: " + wf.rel, nil
 		}
+	}
+	if !a.current() {
+		return false, "policy or analyzer version changed", nil
 	}
 	return true, "", nil
 }
@@ -795,7 +857,7 @@ func writeStoreFile(conn *sqlite.Conn, f storeFile) error {
 }
 
 // makePublishVerify rechecks inputs, limits and cancellation before COMMIT.
-func makePublishVerify(ctx context.Context, h storeHandle, root, head, module string, files []storeFile) func() error {
+func makePublishVerify(ctx context.Context, h storeHandle, meta storeMeta, files []storeFile, a sourceAnalysis) func() error {
 	return func() error {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -803,7 +865,7 @@ func makePublishVerify(ctx context.Context, h storeHandle, root, head, module st
 		if err := h.CheckLimits(); err != nil {
 			return err
 		}
-		scan, err := scanWorkspace(ctx, root)
+		scan, err := scanWorkspaceWith(ctx, meta.root, a)
 		if err != nil {
 			return err
 		}
@@ -817,10 +879,10 @@ func makePublishVerify(ctx context.Context, h storeHandle, root, head, module st
 				return errStoreInputChanged
 			}
 		}
-		if gitCommitContext(ctx, root) != head {
+		if gitCommitContext(ctx, meta.root) != meta.head || readModule(meta.root) != meta.module {
 			return errStoreInputChanged
 		}
-		if readModule(root) != module {
+		if !a.current() {
 			return errStoreInputChanged
 		}
 		return ctx.Err()
@@ -987,7 +1049,11 @@ func syncStore(ctx context.Context, root string, full bool) (*storeSnapshot, err
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		scan, err := scanWorkspace(ctx, root)
+		a := captureSourceAnalysis()
+		if existing != nil && (existing.meta.analyzerVersion != a.version || existing.meta.formats != a.formats) {
+			existing = nil
+		}
+		scan, err := scanWorkspaceWith(ctx, root, a)
 		if err != nil {
 			return nil, err
 		}
@@ -998,7 +1064,7 @@ func syncStore(ctx context.Context, root string, full bool) (*storeSnapshot, err
 				prev[f.path] = f
 			}
 		}
-		files, err := buildStoreFiles(ctx, scan, prev, reuse)
+		files, err := buildStoreFilesWith(ctx, scan, prev, reuse, a)
 		if err != nil {
 			return nil, err
 		}
@@ -1010,7 +1076,7 @@ func syncStore(ctx context.Context, root string, full bool) (*storeSnapshot, err
 			return nil, err
 		}
 		module := readModule(root)
-		meta := storeMetaCurrent(root, head, module, time.Now().UTC())
+		meta := storeMetaCurrent(root, head, module, time.Now().UTC(), a)
 		reset := existing == nil
 		var removed []string
 		var changed []storeFile
@@ -1056,7 +1122,7 @@ func syncStore(ctx context.Context, root string, full bool) (*storeSnapshot, err
 			}
 			continue
 		}
-		verify := makePublishVerify(ctx, h, root, head, module, files)
+		verify := makePublishVerify(ctx, h, meta, files, a)
 		if reset {
 			err = publishStoreReset(ctx, h, meta, files, verify)
 		} else {

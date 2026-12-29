@@ -62,7 +62,55 @@ func currentSourceAnalyzer() SourceAnalyzer {
 	return analyzerInstance
 }
 
+type sourceAnalyzerSnapshotter interface {
+	SnapshotAnalyzer() (func(context.Context, string, string) ([]byte, error), func(string) string, func(string) string, string, string)
+}
+
+type sourceAnalysis struct {
+	analyze          func(context.Context, string, string) ([]byte, error)
+	classify, kinds  func(string) string
+	version, formats string
+	parallel         bool
+}
+
+// captureSourceAnalysis keeps dispatch and validation on one analyzer generation.
+func captureSourceAnalysis() sourceAnalysis {
+	analyzer := currentSourceAnalyzer()
+	if snapshotter, ok := analyzer.(sourceAnalyzerSnapshotter); ok {
+		analyze, classify, kinds, version, formats := snapshotter.SnapshotAnalyzer()
+		return sourceAnalysis{analyze, classify, kinds, version, formats, true}
+	}
+	a := sourceAnalysis{classify: classifyExtension, kinds: defaultAnalysisKinds,
+		version: storeAnalyzerVersion, formats: storeFormats}
+	if analyzer != nil {
+		a.analyze = analyzer.Analyze
+	}
+	if catalog, ok := analyzer.(sourceExtensionCatalog); ok {
+		a.classify = catalog.ClassifyExtension
+	}
+	if catalog, ok := analyzer.(sourceKindCatalog); ok {
+		a.kinds = catalog.AnalysisKinds
+	}
+	if catalog, ok := analyzer.(sourceVersionCatalog); ok {
+		if version := catalog.AnalyzerVersion(); version != "" {
+			a.version = version
+		}
+		if formats := catalog.Formats(); formats != "" {
+			a.formats = formats
+		}
+	}
+	return a
+}
+
 func classifySource(path, prefix string) string {
+	classify := classifyExtension
+	if catalog, ok := currentSourceAnalyzer().(sourceExtensionCatalog); ok {
+		classify = catalog.ClassifyExtension
+	}
+	return classifySourceWith(path, prefix, classify)
+}
+
+func classifySourceWith(path, prefix string, classify func(string) string) string {
 	if isGoFile(path) {
 		return "go"
 	}
@@ -71,12 +119,21 @@ func classifySource(path, prefix string) string {
 	}
 	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), ".")
 	if ext != "" {
-		if catalog, ok := currentSourceAnalyzer().(sourceExtensionCatalog); ok {
-			return catalog.ClassifyExtension(ext)
-		}
-		return classifyExtension(ext)
+		return classify(ext)
 	}
 	return classifyShebang(prefix)
+}
+
+func (a sourceAnalysis) current() bool {
+	current := captureSourceAnalysis()
+	return current.version == a.version && current.formats == a.formats
+}
+
+func (a sourceAnalysis) analysisKinds(language string) string {
+	if kinds := a.kinds(language); kinds != "" {
+		return kinds
+	}
+	return defaultAnalysisKinds(language)
 }
 
 func classifyExtension(ext string) string {
@@ -106,10 +163,12 @@ func classifyExtension(ext string) string {
 	}
 }
 
+const shebangProbeBytes = 1 + (1 << 8)
+
 func classifyShebang(prefix string) string {
 	// Read only the first line, with one extra byte to detect overflow.
-	line, _, _ := strings.Cut(prefix[:min(len(prefix), 257)], "\n")
-	if len(line) > 256 || !strings.HasPrefix(line, "#!") {
+	line, _, _ := strings.Cut(prefix[:min(len(prefix), shebangProbeBytes)], "\n")
+	if len(line) >= shebangProbeBytes || !strings.HasPrefix(line, "#!") {
 		return ""
 	}
 	args := strings.Fields(line[2:])
@@ -153,10 +212,13 @@ func fileSizeLimitError(rel, language string, limit int64) error {
 }
 
 func decodeAnalysis(raw []byte, language string, lines, maxBytes, maxRows int) (analysisReply, error) {
+	return decodeAnalysisWithKinds(raw, analysisKinds(language), lines, maxBytes, maxRows)
+}
+
+func decodeAnalysisWithKinds(raw []byte, kinds string, lines, maxBytes, maxRows int) (analysisReply, error) {
 	if len(raw) > maxBytes {
 		return analysisReply{}, fmt.Errorf("idx: analyzer reply size limit exceeded (%d bytes)", maxBytes)
 	}
-	kinds := analysisKinds(language)
 	if !utf8.Valid(raw) || kinds == "" {
 		return analysisReply{}, errAnalysisReply
 	}
@@ -266,6 +328,10 @@ func analysisKinds(language string) string {
 			return kinds
 		}
 	}
+	return defaultAnalysisKinds(language)
+}
+
+func defaultAnalysisKinds(language string) string {
 	switch language {
 	case "bash":
 		return " func var source "
@@ -288,24 +354,6 @@ func analysisKinds(language string) string {
 	default:
 		return ""
 	}
-}
-
-func currentAnalyzerVersion() string {
-	if catalog, ok := currentSourceAnalyzer().(sourceVersionCatalog); ok {
-		if version := catalog.AnalyzerVersion(); version != "" {
-			return version
-		}
-	}
-	return storeAnalyzerVersion
-}
-
-func currentStoreFormats() string {
-	if catalog, ok := currentSourceAnalyzer().(sourceVersionCatalog); ok {
-		if formats := catalog.Formats(); formats != "" {
-			return formats
-		}
-	}
-	return storeFormats
 }
 
 // EOF: "analyze.go"

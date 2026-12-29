@@ -114,6 +114,31 @@ func (b *Builtin) Analyze(ctx context.Context, language, source string) ([]byte,
 	user := b.userByLang[language]
 	embedded := b.embeddedByLang[language]
 	b.mu.Unlock()
+	return analyzeSelected(ctx, language, source, user, embedded)
+}
+
+// SnapshotAnalyzer captures one analyzer generation for an index operation.
+// The captured maps are immutable and each analysis still uses a fresh VM.
+func (b *Builtin) SnapshotAnalyzer() (analyze func(context.Context, string, string) ([]byte, error),
+	classify, kinds func(string) string, version, formats string,
+) {
+	if b == nil {
+		return nil, func(string) string { return "" }, func(string) string { return "" }, embeddedAnalyzerVersion, embeddedFormatList
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.refreshLocked(true)
+	user, embedded := b.userByLang, b.embeddedByLang
+	extensions, kindSets := b.extToLang, b.kindSets
+	analyze = func(ctx context.Context, language, source string) ([]byte, error) {
+		return analyzeSelected(ctx, language, source, user[language], embedded[language])
+	}
+	classify = func(ext string) string { return extensions[normalizeExtension(ext)] }
+	kinds = func(language string) string { return kindSets[language] }
+	return analyze, classify, kinds, b.analyzerVer, b.formats
+}
+
+func analyzeSelected(ctx context.Context, language, source string, user, embedded *Script) ([]byte, error) {
 	if user != nil {
 		raw, err := user.AnalyzeLanguage(ctx, language, source)
 		if err == nil {
@@ -133,12 +158,16 @@ func (b *Builtin) Analyze(ctx context.Context, language, source string) ([]byte,
 	return nil, errors.New("idxlua: unsupported language")
 }
 
+func normalizeExtension(ext string) string {
+	return strings.ToLower(strings.TrimPrefix(strings.TrimSpace(ext), "."))
+}
+
 // ClassifyExtension returns the selected language for a lowercase file extension.
 func (b *Builtin) ClassifyExtension(ext string) string {
 	if b == nil {
 		return ""
 	}
-	ext = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(ext), "."))
+	ext = normalizeExtension(ext)
 	if ext == "" {
 		return ""
 	}
