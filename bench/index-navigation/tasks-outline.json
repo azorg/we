@@ -1,0 +1,8 @@
+[
+  {"id":"go-small","file":"pkg/bytesize/format.go","lang":"Go","grep":"^func[[:space:]]","expected":{"FormatUint":[20,36],"Format":[40,47]}},
+  {"id":"go-medium","file":"pkg/i18n/i18n.go","lang":"Go","grep":"^func[[:space:]]","expected":{"Normalize":[19,28],"Resolve":[32,52],"T":[149,167],"Catalog":[170,183],"Keys":[186,193]}},
+  {"id":"lua-medium","file":"extensions/conformance/main.lua","lang":"Lua","grep":"^(local[[:space:]]+)?function[[:space:]]","expected":{"trim_text":[23,30],"join_list":[35,44],"record_event":[49,57],"run_probe":[62,146],"register":[150,162],"invoke":[168,173],"event":[178,180],"shutdown":[183,184]}},
+  {"id":"lua-large","file":"extensions/prompt-rules/main.lua","lang":"Lua","grep":"^(local[[:space:]]+)?function[[:space:]]","expected":{"trim_text":[77,84],"utf8_decode":[91,120],"clean_text":[126,174],"cut_utf8_bytes":[180,196],"cut_chars":[203,222],"char_count":[227,236],"read_setting":[241,251],"effective_settings":[255,281],"read_rules":[286,304],"build_append":[308,343],"rules_status":[347,362],"rules_show":[366,383],"rules_command":[388,410],"request_append":[417,430],"register":[434,448],"invoke":[454,459]}},
+  {"id":"python","file":"scripts/check-norm-map.py","lang":"Python","grep":"^(async[[:space:]]+)?def[[:space:]]","expected":{"check":[33,72],"main":[75,108]}},
+  {"id":"bash","file":"scripts/check-man.sh","lang":"Bash","grep":"^[[:alpha:]_][[:alnum:]_]*\\(\\)[[:space:]]*\\{","expected":{"err":[36,36],"check_page_pair":[38,106],"check_root":[108,129],"self_test":[131,182]}}
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "id": "01",
+    "prompt": "Find the function which detects a Mermaid fenced block in a submitted TUI prompt. Report the locating function's name, whether the language tag is case-sensitive, and whether tokens after the language tag prevent detection. Cite the implementation, not tests.",
+    "key": {"detector": ["hasMermaidFence", "internal/tui/mermaid.go", 12, 24], "case_sensitive": ["no", "internal/tui/mermaid.go", 12, 24], "extra_tokens_prevent_detection": ["no", "internal/tui/mermaid.go", 12, 24]}
+  },
+  {
+    "id": "02",
+    "prompt": "Locate all distinct production functions under internal/tui (exclude tests) that directly call bytesize.Format to display TX/RX traffic. Give one item per function, including the main footer, the subagent picker, and the full subagent observation footer. Name your JSON keys main, picker, and observation.",
+    "key": {"main": ["byteUsageSegments", "internal/tui/footer.go", 302, 306], "picker": ["subagentPickerItem", "internal/tui/subagent.go", 743, 763], "observation": ["fullObservationFooterLine2", "internal/tui/subagent.go", 1015, 1034]}
+  },
+  {
+    "id": "03",
+    "prompt": "Trace a call to exported markdown.Wrap down to the actual line-breaking routine. Report the three qualified functions in order, and the result category for a non-positive width (answer unchanged or empty). Use keys entry, delegate, splitter, and nonpositive_width.",
+    "key": {"entry": ["markdown.Wrap", "pkg/markdown/wrap.go", 7, 8], "delegate": ["textwidth.Wrap", "pkg/textwidth/wrap.go", 13, 37], "splitter": ["linewrap.Split", "internal/linewrap/split.go", 38, 38], "nonpositive_width": ["unchanged", "pkg/textwidth/wrap.go", 13, 16]}
+  },
+  {
+    "id": "04",
+    "prompt": "Which TUI function emits the literal hint 'read-only Esc:back Tab:next' in production? Identify the function, the closing key named immediately after the hint, and whether the hint is in the first or second footer line (answer 1 or 2). Use keys function, close_key, and footer_line.",
+    "key": {"function": ["fullObservationFooterLine2", "internal/tui/subagent.go", 1015, 1026], "close_key": ["Alt+W", "internal/tui/subagent.go", 1025, 1027], "footer_line": ["2", "internal/tui/subagent.go", 1015, 1027]}
+  }
+]
