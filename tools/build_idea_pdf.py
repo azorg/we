@@ -313,6 +313,13 @@ pre { background-color: #eef2f6; padding: 4mm 5mm; line-height: 1.35;
                     "--template", tpl, "--metadata", "lang=ru"])
         m = re.search(r"<body>(.*)</body>", full, re.S)
         body = m.group(1) if m else full
+        if args.profile == "features":
+            # Resolve repository links before rendering the temporary HTML.
+            # Keep the table of contents and other fragment links in the PDF.
+            from urllib.parse import urljoin
+            base_url = "https://github.com/azorg/we/blob/develop/"
+            body = re.sub(r'(<a\b[^>]*?\bhref=")([^"#][^"]*)"',
+                          lambda m: m[1] + urljoin(base_url, m[2]) + '"', body)
         body = mark_wide_tables(body)
         doc = f"""<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <title>{page_title}</title>

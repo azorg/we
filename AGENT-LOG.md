@@ -2,6 +2,10 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-29 — Ссылки FEATURES.pdf
+
+На 47060c1d `pdfinfo -url FEATURES.pdf` показал два адреса временного каталога. Новая проверка `make scaffold-check` воспроизвела отказ. После разрешения ссылок на файлы через GitHub и замены масок исследований в §6 все 10 адресов сверены с `origin/develop` через `git cat-file -e`; `make scaffold-check handbook-check doc-ids-check` прошёл.
+
 ## 2026-12-29 — Навигация по коду в документации
 
 В README RU/EN и FEATURES убраны повторы, в IDEA §1.11 и FEATURES §2.10 описаны десять языков и пользовательские анализаторы (ADR-0090). Пересобраны PDF и справочник. `make idea-check handbook-check docs-i18n-check glossary-check scaffold-check` — успешно; `make index index-check` — успешно после обновления карт. `make check` остановлен на `TestStoreFilesAndMetadata`: в метаданных есть пользовательский Kotlin, тест ожидает штатный набор. С временным пустым `WE_IDX_ANALYZERS_DIR` отдельный `make index-test` прошёл; полный гейт не закрыт.

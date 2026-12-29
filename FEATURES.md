@@ -455,10 +455,13 @@ make docs             # релизные TXT/ODT/PDF + man RU/EN
 make features-pdf     # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES-SHA256)
 ```
 
-Ссылки: `IDEA.md`, `doc/SPEC/SPEC.md`, `doc/SPEC/SPEC-F-security.md`,
-`doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/ai/STATE.md`,
-`doc/ai/quality/DECISIONS.md` (`D-23`..`D-28`),
-`doc/ai/research/0003.*`, `doc/ai/research/0004.*`.
+Ссылки: [замысел](IDEA.md), [спецификация](doc/SPEC/SPEC.md),
+[безопасность](doc/SPEC/SPEC-F-security.md),
+[паритет TUI](doc/SPEC/SPEC-T-tui-pi-parity.md),
+[состояние проекта](doc/ai/STATE.md),
+[решения D-23…D-28](doc/ai/quality/DECISIONS.md),
+[RS-0003: сравнение механизмов защиты](doc/ai/research/0003.agent-security-comparison.md),
+[RS-0004: маскирование данных](doc/ai/research/0004.sensitive-data-masking.md).
 
 ## 7. Сравнение с другими агентами (веб-обзор, 2026-12-20)
 

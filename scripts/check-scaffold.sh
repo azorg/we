@@ -92,6 +92,15 @@ if [ -s "$ROOT/FEATURES.md" ] && [ -s "$ROOT/FEATURES.pdf" ]; then
   else
     note "SKIP FEATURES.pdf fingerprint check (pdftotext not found)"
   fi
+  if command -v pdfinfo >/dev/null 2>&1; then
+    if ! urls=$(pdfinfo -url "$ROOT/FEATURES.pdf"); then
+      err "cannot inspect FEATURES.pdf links"
+    elif grep -Eiq '[[:space:]]file:' <<<"$urls"; then
+      err "FEATURES.pdf contains build-local file links"
+    fi
+  else
+    note "SKIP FEATURES.pdf link check (pdfinfo not found)"
+  fi
 fi
 
 # PDF layout: every word must stay inside the page content box
