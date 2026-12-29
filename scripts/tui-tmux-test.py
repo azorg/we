@@ -571,14 +571,6 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check(any(l.strip() == "/treeh" for l in lines), "typing after completion lost the token")
 
         clear_editor()
-        tmux.send("we", text="/tr")
-        tmux.wait_text("we", "(1/2)")
-        tmux.send("we", key="Down")
-        tmux.wait_text("we", "(2/2)")
-        tmux.send("we", key="Enter")
-        tmux.wait_text("we", 'unknown command "/tr"')
-
-        clear_editor()
         tmux.send("we", text="/he")
         tmux.wait_until(
             "we",
@@ -595,6 +587,18 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             "Enter submits /he without applying completion",
         )
         check(not any("Commands:" in l for l in lines), "Enter applied /help completion to /he")
+        clear_editor()
+        tmux.send("we", text="/he")
+        tmux.wait_until(
+            "we",
+            lambda ls: any(l.strip() == "/he" for l in ls)
+            and any(l.strip().startswith("→ help") for l in ls),
+            2,
+            "/he suggestion for explicit selection",
+        )
+        tmux.send("we", key="Down")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", "Commands:")
         clear_editor()
         tmux.send("we", text="/he")
         tmux.wait_until(
@@ -632,7 +636,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check(any(l.strip() == "/t" for l in lines), "Esc cleared editor instead of dismissing menu")
         check(all(visible_len(l) <= 80 for l in tmux.capture("we")), "UI-004 row wider than 80")
         save_artifact("UI-004", "we")
-        return "Tab common prefix or explicit choice, no cycling, typing reset, Esc dismiss, Enter submits actual input"
+        return "Tab common prefix or explicit choice, no cycling, typing reset, Esc dismiss, Enter submits actual input unless a suggestion was explicitly selected"
 
     # UI-005 @ file autocomplete
     def ui005():

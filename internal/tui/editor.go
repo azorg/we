@@ -1344,6 +1344,10 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.completionDismissed = true
 			s.completionChoice = ""
 			return
+		case "enter":
+			if s.completionChoice != "" && s.completionKey == fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer)) {
+				s.acceptCompletion(comps)
+			}
 		}
 	}
 	if key == "ctrl+z" && len(s.editBuffer) == 0 && !s.busy && s.compacting == nil && !s.wizard && !s.energyWizard && s.cfgMenu == nil && s.modelMenu == nil && s.picker == "" && s.trustMenu == nil && s.pendingApproval == nil {

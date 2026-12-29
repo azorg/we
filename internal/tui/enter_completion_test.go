@@ -78,7 +78,7 @@ func TestEnterSubmitsTypedInputWithoutApplyingCompletion(t *testing.T) {
 		}
 	})
 
-	t.Run("selected subcommand is not submitted implicitly", func(t *testing.T) {
+	t.Run("explicit subcommand selection is applied on Enter", func(t *testing.T) {
 		s := setupTestSession(t)
 		s.rawMode = true
 		var calls [][]string
@@ -99,9 +99,12 @@ func TestEnterSubmitsTypedInputWithoutApplyingCompletion(t *testing.T) {
 		if s.completionIdx != 1 {
 			t.Fatalf("Down selection = %d, want 1", s.completionIdx)
 		}
+		if got := string(s.editBuffer); got != "/probe " {
+			t.Fatalf("Down changed editor before Enter: %q", got)
+		}
 		s.handleKeyName(ctx, "enter", 0, nil)
-		if len(calls) != 1 || len(calls[0]) != 0 {
-			t.Fatalf("handler args = %v, want empty args", calls)
+		if len(calls) != 1 || !slices.Equal(calls[0], []string{"beta"}) {
+			t.Fatalf("handler args = %v, want [beta]", calls)
 		}
 	})
 
@@ -185,6 +188,60 @@ func TestEnterSubmitsTypedInputWithoutApplyingCompletion(t *testing.T) {
 			t.Fatalf("handler args after Tab+Enter = %v, want [alpha]", calls)
 		}
 	})
+}
+
+func TestEnterSubmitsThinkingWithoutSelection(t *testing.T) {
+	ctx := context.Background()
+	s := setupTestSession(t)
+	s.rawMode = true
+	s.editBuffer = []rune("/thinking ")
+	s.cursor = len(s.editBuffer)
+	before := s.thinking
+	if items := s.syncCompletions(); len(items) == 0 {
+		t.Fatal("/thinking produced no completions")
+	}
+	s.handleKeyName(ctx, "enter", 0, nil)
+	if s.thinking != before {
+		t.Fatalf("thinking changed from %q to %q after Enter without selection", before, s.thinking)
+	}
+	if len(s.cmdHist) == 0 || s.cmdHist[len(s.cmdHist)-1] != "/thinking" {
+		t.Fatalf("submitted command history = %v, want /thinking", s.cmdHist)
+	}
+}
+
+func TestEnterAppliesExplicitThinkingSelection(t *testing.T) {
+	ctx := context.Background()
+	s := setupTestSession(t)
+	s.rawMode = true
+	s.editBuffer = []rune("/thinking ")
+	s.cursor = len(s.editBuffer)
+	items := s.syncCompletions()
+	target := -1
+	for i, it := range items {
+		if it.Value == "high" {
+			target = i
+			break
+		}
+	}
+	if target < 0 {
+		t.Fatalf("/thinking completions = %+v, want high", items)
+	}
+	for s.completionIdx < target {
+		s.handleKeyName(ctx, "down", 0, nil)
+	}
+	if got := string(s.editBuffer); got != "/thinking " {
+		t.Fatalf("arrow selection changed editor before Enter: %q", got)
+	}
+	if s.completionChoice != "high" {
+		t.Fatalf("explicit selection = %q, want high", s.completionChoice)
+	}
+	s.handleKeyName(ctx, "enter", 0, nil)
+	if s.thinking != "high" {
+		t.Fatalf("thinking after Enter = %q, want high", s.thinking)
+	}
+	if len(s.cmdHist) == 0 || s.cmdHist[len(s.cmdHist)-1] != "/thinking high" {
+		t.Fatalf("submitted command history = %v, want /thinking high", s.cmdHist)
+	}
 }
 
 // EOF: "enter_completion_test.go"

@@ -130,4 +130,4 @@
 | ADR-0086 | [0086-index-analyzers.md](0086-index-analyzers.md) | Языковые анализаторы и результаты индекса | ПРИНЯТО | PLAN-0123 |
 | ADR-0087 | [0087-index-snapshot.md](0087-index-snapshot.md) | Актуальность, стоимость и миграция индекса | ПРИНЯТО | PLAN-0123 |
 | ADR-0088 | [0088-xlog.md](0088-xlog.md) | Единая настройка xlog | ПРОЕКТ | D-277, PLAN-0124 |
-| ADR-0089 | [0089-enter-explicit-selection.md](0089-enter-explicit-selection.md) | Навигация по подсказкам переносит выбор в редактор | ПРОЕКТ | `D-285` (проект), BUG-0166, PLAN-0125 |
+| ADR-0089 | [0089-enter-explicit-selection.md](0089-enter-explicit-selection.md) | Перенос выбранного стрелками значения в редактор | ПРОЕКТ | `D-285` (проект), PLAN-0125 |

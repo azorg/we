@@ -1426,9 +1426,11 @@ Substring and fuzzy matches stay in the menu but do not narrow the prefix or
 cancel completion while name-prefix matches exist.
 The initial highlight is not a selection. Neither repeated `Tab` nor
 `Shift+Tab` cycles through matches. Select a suggestion with `Up/Down` or
-`PageUp/PageDown`, then press `Tab` to insert it. `Enter` submits the
-current text without inserting even a selected suggestion. `Esc` closes
-the suggestions without changing the input.
+`PageUp/PageDown`, then press `Tab` to insert it. `Enter` without an explicit
+selection submits the current text without inserting anything (the initial
+highlight is not a selection); after an explicit selection with the arrows or
+`PageUp/PageDown`, `Enter` applies the selected suggestion and submits the
+line. `Esc` closes the suggestions without changing the input.
 Paste is normalized
 (CRLF/tab/control characters); large pastes (>10 lines or >1000 runes) are
 inserted as an atomic `[paste #N <N> lines]` marker and expanded on submit.
