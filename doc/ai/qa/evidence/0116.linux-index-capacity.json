@@ -1,0 +1,319 @@
+{
+  "artifact_sha256": {
+    "build.metrics": "5a969212c3bdc255818c4ed9e5bb613440690028fbcb7f2683caa28e19be3db8",
+    "check.json": "f73ee1caeffaae99b49f945422962d49a7f0175f2981ba07cd83a6d3450a2425",
+    "counts.json": "2c256fa19357dedf338e8725c14e2ac55d895f78604f219638d0e32ffdee6193",
+    "export.validation": "7ce9cd82433e51551d74606078f56a4fbbaa3f23bca0f52893996a75cef5908d",
+    "file-partial.stderr": "3e162f3a217bf3e1244f816480809c266dcdad2b43b98fa7fb5198cdd4dc4578",
+    "peak-components": "f7edcd3e1b9c6e38e2be9fece81198f13f825bf8b0999719e1e729525fc3eead",
+    "refs.grep": "9de0d43ed14de2b39d92a89c0b7e0e9bf8ba9216f70b9b8b5b627c7e3b284bca",
+    "refs.idx": "9de0d43ed14de2b39d92a89c0b7e0e9bf8ba9216f70b9b8b5b627c7e3b284bca",
+    "refs.verdict": "c26de83abdc9496cd1301470918ec39ecca1cf389ef0ae1c6504da1800d1c431"
+  },
+  "binary": {
+    "path": "bin/we-0127-g",
+    "sha256": "b9eeb2b3528ad96f67ee74dd51d5672f8f8978dc7038ab0ca70d7f0c992aa8eb",
+    "vcs": "(devel): built from a working tree, see patch"
+  },
+  "check": {
+    "fresh": true,
+    "message": "index ok (65804 files, 7013151 decls, 1037 docs)"
+  },
+  "cold_build": {
+    "args": [
+      "/home/user/work/we/bin/we-0127-g",
+      "idx",
+      "build",
+      "--root",
+      "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+      "--json"
+    ],
+    "cache": "/home/user/work/we/dist/plan-0127/we-0127-g/cold-2g/cache",
+    "exit": 0,
+    "final_db_sidecars_bytes": {
+      "e17d554f564fb944.db": 1767165952
+    },
+    "peak_rss_kib": 6110232,
+    "sampled_peak_db_sidecars_bytes": 1767166976,
+    "sys_s": 13.829595,
+    "user_s": 2394.288047,
+    "wall_s": 1087.793764044
+  },
+  "cold_build_peak_components": [
+    "1767166976",
+    "e17d554f564fb944.db:1767165952",
+    "e17d554f564fb944.db-journal:1024"
+  ],
+  "counts": {
+    "analyzer_version": "builtin-polyglot-linux-limits",
+    "built_ns": "1798607818918316779",
+    "files": 65804,
+    "freelist_count": 0,
+    "generation": "1",
+    "imports": 0,
+    "kind": {
+      "bash": 1055,
+      "c": 36483,
+      "c-family": 26526,
+      "cpp": 4,
+      "doc": 1037,
+      "python": 354,
+      "rust": 345
+    },
+    "page_count": 431437,
+    "page_size": 4096,
+    "partial": {
+      "0": 63854,
+      "1": 1950
+    },
+    "partial_by_format": {
+      "bash": 14,
+      "c": 1459,
+      "c-family": 475,
+      "cpp": 1,
+      "rust": 1
+    },
+    "partial_examples": [
+      "arch/alpha/include/asm/atomic.h",
+      "arch/alpha/include/asm/core_t2.h",
+      "arch/alpha/kernel/core_cia.c",
+      "arch/alpha/kernel/osf_sys.c",
+      "arch/alpha/kernel/sys_cabriolet.c",
+      "arch/alpha/kernel/sys_eiger.c",
+      "arch/alpha/kernel/sys_marvel.c",
+      "arch/alpha/kernel/sys_miata.c",
+      "arch/alpha/kernel/sys_mikasa.c",
+      "arch/alpha/kernel/sys_nautilus.c"
+    ],
+    "sections": 1480,
+    "symbols": 7013151,
+    "user_version": 0
+  },
+  "date": "2026-12-30",
+  "experimental_patch": {
+    "files": 17,
+    "path": "dist/plan-0127/we-0127-g/cold-2g/index-source.patch",
+    "sha256": "8705fd6e37e8cb0a64617a399af9cb1be50f2e99da0c680d61df59ce47565008"
+  },
+  "first_attempt_interrupted": {
+    "args": [
+      "/home/user/work/we/bin/we-0127-g",
+      "idx",
+      "build",
+      "--root",
+      "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+      "--json"
+    ],
+    "cache": "/home/user/work/we/dist/plan-0127/we-0127-g/run-2g/cache",
+    "exit": -1,
+    "final_db_sidecars_bytes": {},
+    "peak_rss_kib": 3253900,
+    "sampled_peak_db_sidecars_bytes": 0,
+    "sys_s": 2.085532,
+    "user_s": 208.961533,
+    "wall_s": 102.884079792
+  },
+  "freshness_copy": {
+    "log": "fresh.log",
+    "passed": [
+      "edit",
+      "replace",
+      "rename",
+      "delete"
+    ]
+  },
+  "input": {
+    "analyzers_dir": "dist/plan-0127/we-0127-g/analyzers",
+    "cache": "dist/plan-0127/we-0127-g/cold-2g/cache",
+    "root": "dist/index-applicability-pilot/linux-7.0.11",
+    "version": [
+      "VERSION",
+      "=",
+      "7",
+      "PATCHLEVEL",
+      "=",
+      "0",
+      "SUBLEVEL",
+      "=",
+      "11"
+    ]
+  },
+  "queries": {
+    "check": {
+      "args": [
+        "idx",
+        "check",
+        "--root",
+        "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+        "--json"
+      ],
+      "count": null,
+      "error": null,
+      "exit": 0,
+      "peak_rss_kib": 4431868,
+      "wall_seconds": 20.174
+    },
+    "docs": {
+      "args": [
+        "idx",
+        "docs",
+        "--root",
+        "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+        "--json"
+      ],
+      "count": 200,
+      "error": null,
+      "exit": 0,
+      "peak_rss_kib": 4317488,
+      "wall_seconds": 20.493
+    },
+    "export": {
+      "args": [
+        "idx",
+        "export",
+        "--root",
+        "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11"
+      ],
+      "count": null,
+      "error": "we idx export: idx: partial analysis results in index; structural query refused: idx export: incomplete analysis (partial); fix the input or rebuild with we idx build",
+      "exit": 1,
+      "peak_rss_kib": 4559324,
+      "wall_seconds": 33.654
+    },
+    "file": {
+      "args": [
+        "idx",
+        "file",
+        "--root",
+        "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+        "--json",
+        "lib/math/int_sqrt.c"
+      ],
+      "count": 2,
+      "error": null,
+      "exit": 0,
+      "peak_rss_kib": 4252688,
+      "wall_seconds": 21.244
+    },
+    "file-partial": {
+      "args": [
+        "idx",
+        "file",
+        "--root",
+        "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+        "--json",
+        "arch/alpha/include/asm/atomic.h"
+      ],
+      "count": null,
+      "error": "we idx file: idx: partial analysis results in index; structural query refused: idx file: incomplete analysis (partial); fix the input or rebuild with we idx build",
+      "exit": 1,
+      "peak_rss_kib": 4139172,
+      "wall_seconds": 20.15
+    },
+    "map": {
+      "args": [
+        "idx",
+        "map",
+        "--root",
+        "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+        "--json"
+      ],
+      "count": 0,
+      "error": null,
+      "exit": 1,
+      "peak_rss_kib": 4536424,
+      "wall_seconds": 20.195
+    },
+    "refs": {
+      "args": [
+        "idx",
+        "refs",
+        "--root",
+        "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+        "--json",
+        "int_sqrt("
+      ],
+      "count": 30,
+      "error": null,
+      "exit": 0,
+      "peak_rss_kib": 4853696,
+      "wall_seconds": 22.619
+    },
+    "search": {
+      "args": [
+        "idx",
+        "search",
+        "--root",
+        "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+        "--json",
+        "int_sqrt"
+      ],
+      "count": null,
+      "error": "we idx search: idx: partial analysis results in index; structural query refused: idx search: incomplete analysis (partial); fix the input or rebuild with we idx build",
+      "exit": 1,
+      "peak_rss_kib": 4495748,
+      "wall_seconds": 20.37
+    },
+    "stats": {
+      "args": [
+        "idx",
+        "stats",
+        "--root",
+        "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+        "--json"
+      ],
+      "count": null,
+      "error": "we idx stats: idx: partial analysis results in index; structural query refused",
+      "exit": 1,
+      "peak_rss_kib": 4709488,
+      "wall_seconds": 33.014
+    },
+    "sym-nvme_init_ctrl": {
+      "args": [
+        "idx",
+        "sym",
+        "--root",
+        "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+        "--json",
+        "nvme_init_ctrl"
+      ],
+      "count": null,
+      "error": "we idx sym: idx: partial analysis results in index; structural query refused: idx sym: incomplete analysis (partial); fix the input or rebuild with we idx build",
+      "exit": 1,
+      "peak_rss_kib": 4314476,
+      "wall_seconds": 20.664
+    },
+    "sym-start_kernel": {
+      "args": [
+        "idx",
+        "sym",
+        "--root",
+        "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+        "--json",
+        "start_kernel"
+      ],
+      "count": null,
+      "error": "we idx sym: idx: partial analysis results in index; structural query refused: idx sym: incomplete analysis (partial); fix the input or rebuild with we idx build",
+      "exit": 1,
+      "peak_rss_kib": 4261460,
+      "wall_seconds": 20.357
+    },
+    "sym-wake_up_process": {
+      "args": [
+        "idx",
+        "sym",
+        "--root",
+        "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+        "--json",
+        "wake_up_process"
+      ],
+      "count": null,
+      "error": "we idx sym: idx: partial analysis results in index; structural query refused: idx sym: incomplete analysis (partial); fix the input or rebuild with we idx build",
+      "exit": 1,
+      "peak_rss_kib": 4333996,
+      "wall_seconds": 20.723
+    }
+  },
+  "refs_verdict": "PASS",
+  "restored_from": "dist/plan-0127/we-0127-g/cold-2g"
+}
