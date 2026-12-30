@@ -355,7 +355,20 @@ static inline void progress(int nr) {}
 #else
 static inline void progress(int nr) {}
 #endif
-`, true, []analysisRow{{"func", "progress", "", 4, 4}}},
+`, true, nil},
+		{"boot header cannot hide an unclosed assembly function", "cut.h", `#ifdef __ASSEMBLER__
+FUNC_START(boot)
+    blr
+#else
+static inline void progress(int nr) {}
+#endif
+`, true, nil},
+		{"boot header still requires a complete C arm", "cut.h", `#ifdef __ASSEMBLY__
+.align 2
+#else
+static inline void progress(int nr) {
+#endif
+`, true, nil},
 		{"partial assembly equate", "cut.h", "#ifdef __ASSEMBLER__\n.equ .Lreg,\n#endif", true, nil},
 		{"template guard is unset before substitution", "trace.h", `#ifdef CONFIG_MON_%%MODEL_UP%%
 #define CONDITIONALLY_GENERATED 1

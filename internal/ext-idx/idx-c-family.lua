@@ -21,6 +21,7 @@ local asm_func = {FUNC_START='FUNC_END', SYM_CODE_START='SYM_CODE_END'}
 local asm_func_end = {FUNC_END=true, SYM_CODE_END=true}
 local ppc_insn = {addi=true, blr=true, ld=true, lfd=true, li=true, lvx=true, lxvd2x=true, stxvd2x=true}
 local asm_equate = {equ=true, set=true}
+local named_test = {ifdef=false, ifndef=true, elifdef=false, elifndef=true}
 local cpp_directive = {['if']=true, ifdef=true, ifndef=true, elif=true, elifdef=true, elifndef=true,
                        ['else']=true, endif=true,
                        define=true, undef=true, include=true, include_next=true, import=true, pragma=true,
@@ -92,8 +93,8 @@ local function guard(d, epoch, mutations, includes)
     return external .. ':defined ' .. name .. ':' .. (mutations[name] or 0)
   end
   local word = d.word
-  if (word == 'ifdef' or word == 'ifndef' or word == 'elifdef' or word == 'elifndef') and #args == 1 and ident(args[1]) then
-    return nil, defined_key(args[1]), word == 'ifndef' or word == 'elifndef'
+  if named_test[word] ~= nil and #args == 1 and ident(args[1]) then
+    return nil, defined_key(args[1]), named_test[word]
   end
   local first, last = 1, #args
   -- Drop enclosing parentheses only if they enclose the whole predicate.
@@ -194,10 +195,10 @@ local function preprocessing_context(language, choices, include_guard)
   function pp.test(d)
     local args = d.args or {}
     local word = d.word
-    if word == 'ifdef' or word == 'ifndef' or word == 'elifdef' or word == 'elifndef' then
+    if named_test[word] ~= nil then
       if #args ~= 1 or not ident(args[1]) then pp.rejected = true; return false end
       local yes = defined(args[1])
-      if word == 'ifndef' or word == 'elifndef' then return not yes end
+      if named_test[word] then return not yes end
       return yes
     end
     -- Evaluate the supported boolean subset with short-circuiting. Unsupported
@@ -270,7 +271,8 @@ local function lex(src, emit, pp)
   local p, line, bol = 1, 1, true
   local directive, partial, conditional = nil, false, 0
   local context, branch, asm_end_line, asm_only, has_conditional = 0, {}, nil, false, false
-  local assembly_context, first_directive, include_guard, guard_end = false, true, nil, nil
+  local assembly_context, mixed_assembly, unsafe_assembly = false, false, false
+  local first_directive, include_guard, guard_end = true, nil, nil
   local asm_branch, epoch, active, mismatch = {}, 0, true, nil
   local mutations, includes, member_macros = {}, 0, {}
   local gas_conditions, equates_end, equates_are_gas = {}, 0, false
@@ -282,7 +284,10 @@ local function lex(src, emit, pp)
 
   local function condition(frame)
     local value, key, negated
-    if pp then
+    if directive.template_name and #directive.args == 1 then
+      -- An unsubstituted template operand cannot name a defined macro.
+      value = frame.active and not frame.taken and named_test[directive.word]
+    elseif pp then
       value = frame.active and not frame.taken and (directive.word == 'else' or pp.test(directive))
     else value, key, negated = guard(directive, epoch, mutations, includes) end
     frame.value, frame.key, frame.negated = value, key, negated
@@ -290,6 +295,7 @@ local function lex(src, emit, pp)
     frame.pa_reject = word == 'ifdef' and #args == 1 and args[1] == '__NO_PA_HDRS'
     frame.asm_guard = #args == 1 and asm_names[args[1]] and (word == 'ifdef' or word == 'ifndef') and word or nil
     assembly_context = assembly_context or frame.asm_guard ~= nil or frame.pa_reject
+    unsafe_assembly = unsafe_assembly or frame.pa_reject
     asm_only = frame.entry_asm_only or frame.asm_guard == 'ifdef'
     active = frame.active and not frame.taken and value ~= false
   end
@@ -300,6 +306,7 @@ local function lex(src, emit, pp)
       frame.arm.key, frame.arm.negated, frame.arm.denied = frame.key, frame.negated, frame.denied
       frame.ranges[#frame.ranges + 1] = frame.arm
       if not frame.exit then frame.exit = stack end
+      if asm_only and (stack ~= frame.entry or mismatch ~= frame.entry_mismatch) then unsafe_assembly = true end
       if stack ~= frame.entry or mismatch ~= frame.entry_mismatch then frame.project = true end
     end
     if frame.value == true then frame.taken = true end
@@ -365,8 +372,8 @@ local function lex(src, emit, pp)
       first_directive = false
     end
     if word == 'error' and active and pp then pp.rejected = true end
-    if (word == 'ifdef' or word == 'ifndef' or word == 'elifdef' or word == 'elifndef') and
-       (not directive.args or #directive.args ~= 1 or not ident(directive.args[1])) or
+    if named_test[word] ~= nil and
+       (not directive.args or #directive.args ~= 1 or not (ident(directive.args[1]) or directive.template_name)) or
        ((word == 'if' or word == 'elif') and
         (not directive.args or directive.predicate_bad or (directive.predicate_depth or 0) ~= 0)) or
        ((word == 'define' or word == 'undef') and not ident(directive.name)) then
@@ -447,6 +454,7 @@ local function lex(src, emit, pp)
           stack, context = frame.exit or frame.entry, directive.p
           if not pp or not frame.taken then stack, mismatch = frame.entry, frame.entry_mismatch end
           local asm_guard = frame.asm_guard
+          if asm_guard and word == 'else' and not frame.entry_asm_only then mixed_assembly = true end
           condition(frame)
           if asm_guard == 'ifndef' then
             frame.asm_guard = asm_guard
@@ -519,7 +527,7 @@ local function lex(src, emit, pp)
           else directive.replacement = spelling or s end
           directive.replacement_depth = depth
         end
-        if word == 'if' or word == 'ifdef' or word == 'ifndef' or word == 'elif' or word == 'elifdef' or word == 'elifndef' then
+        if word == 'if' or word == 'elif' or named_test[word] ~= nil then
           local args = directive.args or {}
           directive.args = args
           if #args >= max_tokens then error('limit:tokens') end
@@ -540,6 +548,8 @@ local function lex(src, emit, pp)
       if asm_end_line == first then partial = true end
       return
     end
+    -- These blocks are validated by the outline, not the lexer.
+    if asm_only and (asm_func[s] or asm_func_end[s]) then unsafe_assembly = true end
     if #tokens >= max_tokens then error('limit:tokens') end
     local binding = member_macros[s]
     local field_macro = binding and binding.context == context and binding.includes == includes
@@ -695,6 +705,17 @@ local function lex(src, emit, pp)
       local q = p + #word
       local quote = src:sub(q, q)
       local raw = cpp and quote == '"' and (word == 'R' or word == 'u8R' or word == 'uR' or word == 'UR' or word == 'LR')
+      local _, template_end
+      if directive and named_test[directive.word] ~= nil and not directive.args and src:sub(q, q + 1) == '%%' then
+        -- Recognize contiguous identifier fragments with %%NAME%% holes,
+        -- not arbitrary punctuation or extra operands to a named test.
+        _, template_end = src:find('^%%%%[A-Za-z_][A-Za-z_0-9]*%%%%[A-Za-z_0-9]*', q)
+        while template_end and src:sub(template_end + 1, template_end + 2) == '%%' do
+          local _, last = src:find('^%%%%[A-Za-z_][A-Za-z_0-9]*%%%%[A-Za-z_0-9]*', template_end + 1)
+          if not last then break end
+          template_end = last
+        end
+      end
       local regend, equate
       if word ~= '' and bol and not directive and stack.depth == 0 and #assembly == 0 and cpp then
         local _, e = src:find('^[ \t]+%.req[ \t]+' .. asm_symbol .. '[ \t\r]*', q)
@@ -719,7 +740,11 @@ local function lex(src, emit, pp)
           end
         end
       end
-      if regend then
+      if template_end then
+        directive.template_name = true
+        p = template_end + 1
+        token(src:sub(start, template_end), start, first)
+      elseif regend then
         token('<asm>', p, line)
         if active and equate then tokens[#tokens].asm_end = '=' end
         p = regend
@@ -770,7 +795,10 @@ local function lex(src, emit, pp)
   local truncated = partial or conditional ~= 0 or #assembly > 0 or #asm_branch > 0 or #gas_if > 0
   local unbalanced = #alternatives == 0 and (stack.depth > 0 or mismatch ~= nil)
   if guard_end ~= #tokens then include_guard = nil end
-  return tokens, truncated or unbalanced, alternatives, has_conditional, truncated or assembly_context, include_guard
+  -- Keep assembler-only files on the lexical path. For a mixed header, a C
+  -- replay can omit the assembler arm only after checking its boundaries.
+  local no_replay = truncated or unsafe_assembly or (assembly_context and not mixed_assembly)
+  return tokens, truncated or unbalanced, alternatives, has_conditional, no_replay, include_guard, assembly_context
 end
 
 -- Delimiter pairs can cross directives. Rebuild them for each compatible
@@ -918,7 +946,7 @@ local function analyze(language, src, max_rows)
     if kind == 'macro' then macros[name] = true end
     records[#records + 1] = {p=start.p, order=#records + 1, last=last, row={kind, name, owner, start.line, last}}
   end
-  local ts, partial, alternatives, has_conditional, no_replay, include_guard = lex(src, emit)
+  local ts, partial, alternatives, has_conditional, no_replay, include_guard, assembly_context = lex(src, emit)
   local macro_count = #records
   local function s(i) return ts[i] and ts[i].s end
   local function after(i)
@@ -1530,7 +1558,8 @@ local function analyze(language, src, max_rows)
         if not partial then break end
       end
       partial = true
-      if not advance(pp.decisions) then break end
+      -- Mixed assembler headers may recover only in the default context.
+      if assembly_context or not advance(pp.decisions) then break end
     end
     if partial then records = saved end
   end
@@ -1546,7 +1575,7 @@ end
 return {
   contract = 1,
   id = "c-family",
-  version = 7,
+  version = 8,
   languages = {
     c = {
       extensions = { "c" },
