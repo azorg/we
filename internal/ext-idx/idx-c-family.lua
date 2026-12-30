@@ -14,17 +14,41 @@ local opens = {['(']=')', ['[']=']', ['{']='}'}
 local closes = {[')']=true, [']']=true, ['}']=true}
 local asm_open = {macro='endm', irp='endr', irpc='endr', rept='endr', rep='endr'}
 local asm_close = {endm=true, endr=true}
+local asm_symbol = '[A-Za-z_.$][A-Za-z_0-9.$]*'
+local asm_atom = '[A-Za-z_0-9.$]+'
+local asm_names = {__ASSEMBLER__=true, __ASSEMBLY__=true}
+local asm_func = {FUNC_START='FUNC_END', SYM_CODE_START='SYM_CODE_END'}
+local asm_func_end = {FUNC_END=true, SYM_CODE_END=true}
+local ppc_insn = {addi=true, blr=true, ld=true, lfd=true, li=true, lvx=true, lxvd2x=true, stxvd2x=true}
 local asm_equate = {equ=true, set=true}
+local cpp_directive = {['if']=true, ifdef=true, ifndef=true, elif=true, elifdef=true, elifndef=true,
+                       ['else']=true, endif=true,
+                       define=true, undef=true, include=true, include_next=true, import=true, pragma=true,
+                       error=true, warning=true, line=true}
+
+local function asm_expression(expr)
+  local _, last = expr:find('^[ \t]*[+-]?[ \t]*' .. asm_atom)
+  while last do
+    if expr:find('^[ \t\r]*$', last + 1) then return true end
+    _, last = expr:find('^[ \t]*[+-][ \t]*' .. asm_atom, last + 1)
+  end
+end
 
 local function asm_directive(src, word, at)
   local eol = src:find('\n', at, true) or (#src + 1)
   local args = src:sub(at, eol - 1)
   if asm_equate[word] then
-    if not args:match('^[ \t]+[A-Za-z_.$][A-Za-z_0-9.$]*[ \t]*,[ \t]*[+-]?[A-Za-z_0-9.$]+[ \t\r]*$') then return end
+    local expr = args:match('^[ \t]+' .. asm_symbol .. '[ \t]*,(.*)')
+    if not expr then return end
+    local bar = expr:find('|', 1, true)
+    if bar and expr:sub(bar + 1, bar + 1) == '|' then return end
+    if not asm_expression(bar and expr:sub(1, bar - 1) or expr) then return end
   elseif word == 'cfi_sections' then
     if not args:match('^[ \t]+%.[A-Za-z_]+[ \t\r]*$') and
        not args:match('^[ \t]+%.[A-Za-z_]+[ \t]*,[ \t]*%.[A-Za-z_]+[ \t\r]*$') then return end
-  else return end
+  elseif word == 'level' then
+    if not args:match('^[ \t]+%d+%.%d+w?[ \t\r]*$') then return end
+  elseif not args:match('^[ \t]+' .. asm_atom .. '[ \t\r]*$') then return end
   return eol
 end
 
@@ -85,18 +109,25 @@ local function guard(d, epoch, mutations, includes)
 end
 
 local function lex(src, emit)
-  local tokens, assembly, alternatives = {}, {}, {}
+  local tokens, assembly, alternatives, gas_if = {}, {}, {}, {}
   local p, line, bol = 1, 1, true
   local directive, partial, conditional = nil, false, 0
-  local context, branch, asm_end_line = 0, {}, nil
-  local asm_conditional, epoch, active, mismatch = 0, 0, true, nil
-  local mutations, includes = {}, 0
+  local context, branch, asm_end_line, asm_only, has_conditional = 0, {}, nil, false, false
+  local asm_branch, epoch, active, mismatch = {}, 0, true, nil
+  local mutations, includes, member_macros = {}, 0, {}
+  -- Old assembler equate tables begin with a pipe comment block.
+  local assembler_comment = cpp and src:match('^%s*|[ \t\r]*\n') and
+                            src:find('\n[ \t]*%.set[ \t]')
   local root = {depth=0}
   local stack = root
 
   local function condition(frame)
     local value, key, negated = guard(directive, epoch, mutations, includes)
     frame.value, frame.key, frame.negated = value, key, negated
+    local args, word = directive.args or {}, directive.word
+    frame.pa_reject = word == 'ifdef' and #args == 1 and args[1] == '__NO_PA_HDRS'
+    frame.asm_guard = #args == 1 and asm_names[args[1]] and (word == 'ifdef' or word == 'ifndef') and word or nil
+    asm_only = frame.entry_asm_only or frame.asm_guard == 'ifdef'
     active = frame.active and not frame.taken and value ~= false
   end
 
@@ -119,12 +150,16 @@ local function lex(src, emit)
     if #assembly > 0 then
       local word = directive.word
       if word == 'if' or word == 'ifdef' or word == 'ifndef' then
-        asm_conditional = asm_conditional + 1
+        if #asm_branch >= max_stack then error('limit:stack') end
+        asm_branch[#asm_branch + 1] = {assembly=#assembly}
         directive = nil
         return
-      elseif word == 'elif' or word == 'else' or word == 'endif' then
-        if asm_conditional > 0 then
-          if word == 'endif' then asm_conditional = asm_conditional - 1 end
+      elseif word == 'elif' or word == 'elifdef' or word == 'elifndef' or word == 'else' or word == 'endif' then
+        local inner = asm_branch[#asm_branch]
+        if inner then
+          if #assembly ~= inner.assembly or (inner.seen_else and word ~= 'endif') then partial = true end
+          if word == 'endif' then asm_branch[#asm_branch] = nil
+          elseif word == 'else' then inner.seen_else = true end
           directive = nil
           return
         end
@@ -136,7 +171,15 @@ local function lex(src, emit)
             directive = nil
             return
           end
-          while #assembly > (frame.entry_asm or 0) do assembly[#assembly] = nil end
+          if frame.asm_depth and frame.asm_depth ~= #assembly then partial = true end
+          frame.asm_depth = #assembly
+          local kinds = frame.asm_kinds or {}
+          for i = frame.entry_asm + 1, #assembly do
+            if kinds[i] and kinds[i] ~= assembly[i].ending then partial = true end
+            kinds[i] = assembly[i].ending
+          end
+          frame.asm_kinds = kinds
+          while #assembly > frame.entry_asm do assembly[#assembly] = nil end
         end
       else
         directive = nil
@@ -144,20 +187,33 @@ local function lex(src, emit)
       end
     end
     local word = directive.word
+    if word == 'error' and branch[conditional] and branch[conditional].asm_guard == 'ifndef' and
+       not branch[conditional].other_arm and #tokens + 1 == branch[conditional].first then
+      branch[conditional].asm_required = true
+    end
     if word == 'define' or word == 'undef' or word == 'include' or word == 'include_next' or
        word == 'import' or word == 'pragma' then
       if active then
         epoch = epoch + 1
         if (word == 'define' or word == 'undef') and ident(directive.name) then
           mutations[directive.name] = epoch
-          if word == 'define' then emit('macro', directive.name, '', directive, line) end
+          member_macros[directive.name] = nil
+          if word == 'define' then
+            emit('macro', directive.name, '', directive, line)
+            if directive.field_end == ';' and not directive.field_bad and
+               (not directive.field_stack or #directive.field_stack == 0) then
+              member_macros[directive.name] = {context=context, includes=includes}
+            end
+          end
         else includes = epoch end
       end
     elseif word == 'if' or word == 'ifdef' or word == 'ifndef' then
+      has_conditional = true
       conditional = conditional + 1
       if conditional > max_stack then error('limit:stack') end
       local frame = {parent=context, entry=stack, first=#tokens + 1, start=#tokens + 1, ranges={}, arm={},
-                     enclosing=branch[conditional - 1], entry_asm=#assembly, active=active, entry_mismatch=mismatch}
+                     enclosing=branch[conditional - 1], entry_asm=#assembly, entry_asm_only=asm_only,
+                     active=active, entry_mismatch=mismatch}
       if frame.enclosing then frame.in_arm = frame.enclosing.arm end
       branch[conditional] = frame
       condition(frame)
@@ -171,6 +227,12 @@ local function lex(src, emit)
         local boundary = #tokens + 1
         finish_arm(frame, boundary)
         if word == 'endif' then
+          if frame.asm_depth then
+            if not frame.seen_else or frame.asm_depth ~= #assembly then partial = true end
+            for i = frame.entry_asm + 1, #assembly do
+              if frame.asm_kinds[i] ~= assembly[i].ending then partial = true end
+            end
+          elseif assembly_branch and #assembly > frame.entry_asm then partial = true end
           if not frame.seen_else and not frame.taken then
             frame.ranges[#frame.ranges + 1] = {boundary, boundary, denied=frame.denied}
           end
@@ -185,14 +247,20 @@ local function lex(src, emit)
           branch[conditional] = nil
           conditional = conditional - 1
           context, active, mismatch = frame.parent, frame.active, frame.entry_mismatch
+          asm_only = frame.entry_asm_only or (frame.asm_required and not frame.other_arm and frame.first == boundary)
           if assembly_branch then
             for i = 1, #assembly do assembly[i].context = context end
           end
         else
-          frame.seen_else = word == 'else'
+          frame.seen_else, frame.other_arm = word == 'else', true
           frame.first, frame.arm = boundary, {}
           stack, context, mismatch = frame.entry, directive.p, frame.entry_mismatch
+          local asm_guard = frame.asm_guard
           condition(frame)
+          if asm_guard == 'ifndef' then
+            frame.asm_guard = asm_guard
+            if word == 'else' then asm_only = true end
+          end
         end
       end
     end
@@ -219,8 +287,32 @@ local function lex(src, emit)
     if directive then
       if not directive.word then directive.word = s
       else
-        if not directive.name then directive.name = s end
         local word = directive.word
+        if not directive.name then
+          directive.name = s
+          directive.name_end = start + #s
+        elseif word == 'define' and not directive.field_bad then
+          -- A local object-like member splice must have complete declarations.
+          if not directive.field_end and (not ident(s) or start == directive.name_end) then
+            directive.field_bad = true
+          else
+            local delims = directive.field_stack
+            if not quoted and opens[s] then
+              delims = delims or {}
+              directive.field_stack = delims
+              if #delims >= max_stack then directive.field_bad = true end
+              delims[#delims + 1] = opens[s]
+            elseif not quoted and closes[s] then
+              if delims and delims[#delims] == s then delims[#delims] = nil
+              else directive.field_bad = true end
+            end
+            if not delims or #delims == 0 then
+              if s == '=' or (s == ';' and (not directive.field_end or directive.field_end == ',' or
+                 directive.field_end == '*' or directive.field_end == ':')) then directive.field_bad = true end
+              directive.field_end = s
+            end
+          end
+        end
         if word == 'if' or word == 'ifdef' or word == 'ifndef' or word == 'elif' then
           local args = directive.args or {}
           directive.args = args
@@ -238,7 +330,9 @@ local function lex(src, emit)
       return
     end
     if #tokens >= max_tokens then error('limit:tokens') end
-    local t = {s=s, p=start, line=first, quoted=quoted}
+    local binding = member_macros[s]
+    local field_macro = binding and binding.context == context and binding.includes == includes
+    local t = {s=s, p=start, line=first, quoted=quoted, field_macro=field_macro}
     tokens[#tokens + 1] = t
     if quoted then return end
     if opens[s] then
@@ -297,30 +391,82 @@ local function lex(src, emit)
            src:find('^@[ \t]', p) then
       -- An ARM assembler comment is not a C token or a block terminator.
       p = src:find('\n', p, true) or (#src + 1)
+    elseif bol and not directive and cpp and c == 'P' and branch[conditional] and
+           branch[conditional].pa_reject and
+           src:find('^PA header file %-%- do not include this header file for non%-PA builds%.[ \t\r]*', p) then
+      local _, e = src:find('^PA header file %-%- do not include this header file for non%-PA builds%.[ \t\r]*', p)
+      if e == #src or src:sub(e + 1, e + 1) == '\n' then p = e + 1; bol = false
+      else token('PA', p, line); p = p + 2 end
+    elseif bol and not directive and cpp and stack.depth == 0 and
+           ((c == '|' and pair ~= '||' and (asm_only or #assembly > 0 or assembler_comment or
+             (tokens[#tokens] and tokens[#tokens].s == '<asm>'))) or pair == ';!') then
+      p = src:find('\n', p, true) or (#src + 1)
     elseif bol and c == ';' and #assembly > 0 then
+      p = src:find('\n', p, true) or (#src + 1)
+    elseif not directive and c == ';' and #assembly > 0 then
+      local _, stop = src:find('^;[ \t]*%.endm', p)
+      if stop and not src:sub(stop + 1, stop + 1):match('[%w_]') then
+        -- A statement separator before an inline GAS macro terminator.
+        p = stop - 4
+        bol = true
+      elseif src:find("^;[ \t]+[A-Za-z_][^\n]*%a'%a", p) then
+        -- A trailing assembler comment with a prose apostrophe.
+        p = src:find('\n', p, true) or (#src + 1)
+      else p = p + 1 end
+    elseif bol and c == '#' and #assembly > 0 and
+           not cpp_directive[src:match('^#[ \t]*([A-Za-z_][A-Za-z_0-9]*)', p)] then
+      -- A hash-prefixed assembler comment is not CPP.
       p = src:find('\n', p, true) or (#src + 1)
     elseif bol and c == '.' and (src:find('^%.[A-Za-z]', p)) then
       local _, stop, word = src:find('^%.([A-Za-z_][A-Za-z_0-9]*)', p)
       local ending = asm_open[word]
-      if not directive and stack.depth == 0 and #assembly == 0 and (asm_equate[word] or word == 'cfi_sections') then
+      local frame = assembly[#assembly]
+      if not directive and stack.depth == 0 and #assembly == 0 and (asm_equate[word] or word == 'cfi_sections' or
+         (asm_only and (word == 'globl' or word == 'align' or word == 'level'))) then
         local endline = asm_directive(src, word, stop + 1)
         if not endline then partial = true; break end
         token('<asm>', p, line)
         p = endline
-      elseif ending and (stack.depth == 0 or #assembly > 0) then
+      elseif not directive and asm_only and stack.depth == 0 and not frame and
+             (word == 'if' or word == 'else' or word == 'endif') then
+        -- A standalone GAS conditional does not make its contents opaque.
+        local eol = src:find('\n', stop + 1, true) or (#src + 1)
+        local args = src:sub(stop + 1, eol - 1)
+        if word == 'if' then
+          if #gas_if >= max_stack then error('limit:stack') end
+          local lhs, rhs = args:match('^[ \t]+(' .. asm_symbol .. ')[ \t]*<[ \t]*(' .. asm_atom .. ')[ \t\r]*$')
+          if not (lhs and rhs) and not args:match('^[ \t]+!?' .. asm_symbol .. '[ \t\r]*$') then partial = true; break end
+          gas_if[#gas_if + 1] = {context=context}
+        elseif not gas_if[#gas_if] or gas_if[#gas_if].context ~= context or not args:match('^[ \t\r]*$') then
+          partial = true; break
+        elseif word == 'else' then
+          if gas_if[#gas_if].seen_else then partial = true end
+          gas_if[#gas_if].seen_else = true
+        else gas_if[#gas_if] = nil end
+        token('<asm>', p, line)
+        p = eol
+      elseif ending and not directive and (stack.depth == 0 or #assembly > 0) then
         if #assembly >= max_stack then error('limit:stack') end
-        if word == 'macro' and not src:find('^[ \t]+[A-Za-z_.$]', stop + 1) then partial = true end
+        if word == 'macro' and not src:find('^[ \t]+[A-Za-z_.$]', stop + 1) and
+           not (#assembly > 0 and src:find('^[ \t]+\\\[A-Za-z_]', stop + 1)) then partial = true end
         assembly[#assembly + 1] = {ending=ending, context=context}
         p = stop + 1
         bol = false
-      elseif asm_close[word] and (stack.depth == 0 or #assembly > 0) then
-        local frame = assembly[#assembly]
-        if not frame or frame.ending ~= word or frame.context ~= context then
+      elseif not directive and asm_close[word] and (stack.depth == 0 or #assembly > 0) then
+        local inner = asm_branch[#asm_branch]
+        if not frame or frame.ending ~= word or frame.context ~= context or
+           (inner and inner.assembly >= #assembly) then
           partial = true
           break
         end
         assembly[#assembly] = nil
-        if #assembly == 0 then token('<asm>', p, line); asm_end_line = line end
+        if #assembly == 0 then
+          if active then
+            token('<asm>', p, line)
+            tokens[#tokens].asm_end = word
+          end
+          asm_end_line = line
+        end
         p = stop + 1
         bol = false
       else
@@ -338,14 +484,28 @@ local function lex(src, emit)
       local q = p + #word
       local quote = src:sub(q, q)
       local raw = cpp and quote == '"' and (word == 'R' or word == 'u8R' or word == 'uR' or word == 'UR' or word == 'LR')
-      local regend
-      if word ~= '' and bol and stack.depth == 0 and #assembly == 0 and quote:match('[ \t]') then
-        local _, e = src:find('^[ \t]+%.req[ \t]+[A-Za-z_][A-Za-z_0-9]*[ \t\r]*\n', q)
-        regend = e
+      local regend, equate
+      if word ~= '' and bol and not directive and stack.depth == 0 and #assembly == 0 and cpp then
+        local _, e = src:find('^[ \t]+%.req[ \t]+' .. asm_symbol .. '[ \t\r]*', q)
+        if not e then _, e = src:find('^:[ \t]+%.reg[ \t]+%%' .. asm_symbol .. '[ \t\r]*', q) end
+        if asm_only and not e and (word == 'ARM' or word == 'THUMB') then
+          _, e = src:find('^%([ \t]*' .. asm_symbol .. '[ \t]+%.req[ \t]+' .. asm_symbol .. '[ \t]*%)[ \t\r]*', q)
+        end
+        local tail = e and src:sub(e + 1, e + 2)
+        if e and (e == #src or tail:sub(1, 1) == '\n' or tail == '//') then regend = e + 1 end
+        if asm_only and not regend then
+          local eol = src:find('\n', q, true) or (#src + 1)
+          local rhs = src:sub(q, eol - 1):match('^[ \t]*=[ \t]*(.+)$')
+          if rhs and (asm_expression(rhs) or rhs:match('^' .. asm_symbol .. '%(' .. asm_symbol .. '%)[ \t\r]*$')) then
+            regend, equate = eol, true
+          end
+        end
       end
       if regend then
         token('<asm>', p, line)
+        if active and equate then tokens[#tokens].asm_end = '=' end
         p = regend
+        bol = false
       elseif raw then
         local x, y = src:find('^[^%s()\\]*%(', q + 1)
         if x ~= q + 1 or y - x > 16 then directive = nil; partial = true; break end
@@ -390,7 +550,7 @@ local function lex(src, emit)
     if src:sub(-1) == '\\' then partial = true else finish_directive() end
   end
   return tokens, partial or (#alternatives == 0 and (stack.depth > 0 or mismatch ~= nil)) or
-                 conditional ~= 0 or #assembly > 0, alternatives
+                 conditional ~= 0 or #assembly > 0 or #asm_branch > 0 or #gas_if > 0, alternatives, has_conditional
 end
 
 -- Delimiter pairs can cross directives. Rebuild them for each compatible
@@ -414,7 +574,7 @@ local function project(tokens, alternatives, choices)
     else
       local t = tokens[i]
       local at = #result + 1
-      result[at] = {s=t.s, line=t.line, p=t.p, quoted=t.quoted}
+      result[at] = {s=t.s, line=t.line, p=t.p, quoted=t.quoted, field_macro=t.field_macro, asm_end=t.asm_end}
       if not t.quoted and opens[t.s] then
         stack[#stack + 1] = at
       elseif not t.quoted and closes[t.s] then
@@ -487,7 +647,7 @@ local member_splice = {
 local function analyze(language, src, max_rows)
   cpp = language ~= 'c'
   local maxrows = max_rows
-  local records, macros, macro_fields = {}, {}, {}
+  local records, macros = {}, {}
   local seen
   local function emit(kind, name, owner, start, last)
     if seen then
@@ -496,14 +656,10 @@ local function analyze(language, src, max_rows)
       seen[key] = true
     end
     if #records >= maxrows then error('limit:rows') end
-    if kind == 'macro' then
-      macros[name] = true
-      local replacement = src:sub(start.name_end or start.p, start.finish or start.p)
-      macro_fields[name] = replacement:match('^[ \t\\\r\n]+[A-Za-z_]') and replacement:match(';[ \t\r]*$') ~= nil
-    end
+    if kind == 'macro' then macros[name] = true end
     records[#records + 1] = {p=start.p, order=#records + 1, last=last, row={kind, name, owner, start.line, last}}
   end
-  local ts, partial, alternatives = lex(src, emit)
+  local ts, partial, alternatives, has_conditional = lex(src, emit)
   local macro_count = #records
   local function s(i) return ts[i] and ts[i].s end
   local function after(i)
@@ -824,6 +980,66 @@ local function analyze(language, src, max_rows)
     return nil, restart
   end
 
+  -- A source consisting of one compound statement can be included after a
+  -- function declarator. Do not turn an arbitrary balanced prefix into a body.
+  local function statement_block(i, stop, depth)
+    if depth > max_scope then error('limit:scope') end
+    local j, first = i + 1, i + 1
+    while j < stop do
+      local v, prev = s(j), s(j - 1)
+      local mate = ts[j].mate
+      if v == '<asm>' then return false
+      elseif v == ';' then
+        if prev == '=' or prev == ',' or prev == '*' or prev == ':' then return false end
+        first = j + 1
+      elseif v == '{' then
+        if not mate or mate >= stop then return false end
+        local header = prev == ')' and ts[j - 1].mate
+        local control = header and s(header - 1)
+        if j == first or (j == first + 1 and s(first) == 'else') or
+           (header and (header == first + 1 or (s(first) == 'else' and header == first + 2)) and
+            (control == 'if' or control == 'for' or control == 'while' or control == 'switch')) then
+          if not statement_block(j, mate, depth + 1) then return false end
+          first = mate + 1
+        end
+      elseif opens[v] and not mate then return false end
+      j = after(j)
+    end
+    return first == stop
+  end
+
+  local function included_body(i, stop)
+    if s(i) == '{' and ts[i].mate == stop - 1 and statement_block(i, stop - 1, 0) then return stop end
+  end
+
+  local function assembly_function(i, stop)
+    local ending, name = asm_func[s(i)], s(i + 2)
+    if not ending or s(i + 1) ~= '(' or not ident(name) or ts[i + 1].mate ~= i + 1 + 2 then return end
+    local j = i + 4
+    while j < stop and ts[j].line > ts[j - 1].line do
+      local v = s(j)
+      if v == ending and s(j + 1) == '(' and s(j + 2) == name and ts[j + 1].mate == j + 1 + 2 and
+         (j + 4 == stop or ts[j + 4].line > ts[j + 1 + 2].line) then return j + 4 end
+      if v == '<asm>' and ending == 'SYM_CODE_END' and (ts[j].asm_end == 'endr' or
+         (j == i + 4 and ts[j].asm_end == '=' and ts[j + 1] and ts[j + 1].asm_end == 'endr')) then
+        j = j + 1
+      elseif ending == 'FUNC_END' and ppc_insn[v] then
+        local first = j
+        repeat
+          j = j + 1
+        until j == stop or ts[j].line ~= ts[first].line
+        local text = src:sub(ts[first].p, (src:find('\n', ts[first].p, true) or (#src + 1)) - 1)
+        if v == 'blr' then
+          if j ~= first + 1 then return end
+        else
+          local rhs = text:match('^[a-z0-9]+[ \t]+[a-z]+[0-9]+[ \t]*,[ \t]*(.-)[ \t\r]*$')
+          if not rhs or not (rhs:match('^[+-]?%d+$') or rhs:match('^[+-]?%d+%([a-z]+%d+%)$') or
+             rhs:match('^[a-z]+%d+,[a-z]+%d+$') or rhs:match('^[a-z]+%d+,[+-]?%d+$')) then return end
+        end
+      else return end
+    end
+  end
+
   local scope
   scope = function(i, stop, owner, member, depth, fields)
     if depth > max_scope then error("limit:scope") end
@@ -831,9 +1047,14 @@ local function analyze(language, src, max_rows)
     while i < stop do
       local initializer = depth == 0 and initializer_entry(i, stop, in_list)
       in_list = initializer ~= nil and initializer ~= false
-      local next = initializer or outline_macro(i, stop, owner, member, fields)
+      local next = initializer or (depth == 0 and i == 1 and not cpp and not has_conditional and included_body(i, stop))
+      if depth == 0 and cpp and asm_func[s(i)] then
+        next = assembly_function(i, stop)
+        if not next then partial = true; return end
+      elseif depth == 0 and cpp and asm_func_end[s(i)] then partial = true; return
+      else next = next or outline_macro(i, stop, owner, member, fields) end
       if next then i = next
-      elseif fields and (member_splice[s(i)] or (macros[s(i)] and i + 1 == stop and macro_fields[s(i)])) then
+      elseif fields and (member_splice[s(i)] or (i + 1 == stop and ts[i].field_macro)) then
         i = i + 1
       elseif not member and not fields and machine_start[s(i)] then partial = true; return
       elseif s(i) == ';' or s(i) == '<asm>' then i = i + 1
@@ -1033,7 +1254,7 @@ end
 return {
   contract = 1,
   id = "c-family",
-  version = 4,
+  version = 5,
   languages = {
     c = {
       extensions = { "c" },

@@ -344,6 +344,137 @@ int kept(void);
 		{"assembly macro cannot straddle alternatives", "cut.h", "#if SWITCH\n.macro save reg\n#else\n.endm\n#endif", true, nil},
 		{"assembly does not terminate C declaration", "cut.h", "int cut(void)\n.macro save reg\n.endm\nint kept(void);", true,
 			[]analysisRow{{"prototype", "kept", "", 4, 4}}},
+		{"included function body", "body.c", "{ int n = 0; if (ready()) { n++; } return n; }", false, nil},
+		{"included body missing brace", "body.c", "{ int n = 0; return n;", true, nil},
+		{"included body missing paren", "body.c", "{ int n = f(0; return n; }", true, nil},
+		{"included body missing semicolon", "body.c", "{ return n }", true, nil},
+		{"included body with truncated declaration", "body.c", "{ int n }", true, nil},
+		{"included body followed by truncated declaration", "body.c", "{ return 0; }\nint cut(void)", true, nil},
+		{"included body with unclosed comment", "body.c", "{ return 0; /* }", true, nil},
+		{"included body with unclosed quote", "body.c", "{ return \"open; }", true, nil},
+		{"included body with unclosed conditional", "body.c", "{\n#if FEATURE\nreturn 0;\n}", true, nil},
+		{"local member list", "layout.c", `#define fields \
+  int x; \
+  union { int y; char z; };
+struct Layout {
+  fields
+};
+`, false, []analysisRow{{"macro", "fields", "", 1, 2 + 1}, {"struct", "Layout", "", 4, 6}}},
+		{"unbalanced local member list", "cut.c", "#define fields union { int x;\nstruct Layout { fields\n};", true,
+			[]analysisRow{{"macro", "fields", "", 1, 1}, {"struct", "Layout", "", 2, 2 + 1}}},
+		{"undefined local member list", "cut.c", "#define fields int x;\n#undef fields\nstruct Layout { fields\n};", true,
+			[]analysisRow{{"macro", "fields", "", 1, 1}, {"struct", "Layout", "", 1 + 2, 4}}},
+		{"GAS same-line macro end", "assembly.h", ".macro load reg=0 ; .endm\nint kept(void);", false,
+			[]analysisRow{{"prototype", "kept", "", 2, 2}}},
+		{"GAS quoted same-line end is not a terminator", "cut.h", ".macro load reg=\"; .endm\"", true, nil},
+		{"GAS same-line end cannot hide trailing tokens", "cut.h", ".macro load ; .endm int cut(", true, nil},
+		{"GAS generated macro name", "assembly.h", ".macro outer name\n.macro \\name\\()_entry n\n.endm\n.endm", false, nil},
+		{"GAS generated macro name requires identifier", "cut.h", ".macro outer name\n.macro \\()\n.endm\n.endm", true, nil},
+		{"GAS instruction comments", "assembly.h", `.macro load reg
+  ; assembler comment
+  move reg, other ; don't use the stack
+  # that's a separate comment
+.endm
+int kept(void);
+`, false, []analysisRow{{"prototype", "kept", "", 6, 6}}},
+		{"GAS unclosed preprocessing inside macro", "cut.h", ".macro load reg\n#ifdef FEATURE\n  move reg, other\n.endm\n", true, nil},
+		{"GAS duplicate else inside macro", "cut.h", ".macro load reg\n#ifdef FEATURE\n#else\n#else\n#endif\n.endm\n", true, nil},
+		{"GAS unclosed quote", "cut.h", ".macro load reg\n.string \"open\n.endm", true, nil},
+		{"m68k equate table", "assembly.h", `|
+| assembler comment with an apostrophe: it's not a character literal
+.set offset, base + 8 | trailing assembler comment
+`, false, nil},
+		{"m68k equate table with truncated C tail", "cut.h", "|\n.set offset, base + 8\nint cut(void)", true, nil},
+		{"m68k equate without operand", "cut.h", ".set offset, base + | comment", true, nil},
+		{"PA-RISC register alias", "assembly.h", ";! Register aliases\narg0: .reg %r26", false, nil},
+		{"PA-RISC register alias with trailing C", "cut.h", "arg0: .reg %r26 int cut(", true, nil},
+		{"PA-RISC preprocessor rejection line", "flags.h", `#ifdef __NO_PA_HDRS
+PA header file -- do not include this header file for non-PA builds.
+#endif
+int kept(void);
+`, false, []analysisRow{{"prototype", "kept", "", 4, 4}}},
+		{"PA-RISC rejection line cannot hide truncated C", "cut.h", `#ifdef __NO_PA_HDRS
+PA header file -- do not include this header file for non-PA builds. int cut(void)
+#endif
+`, true, nil},
+		{"assembler alternatives keep C rows", "mixed.h", `#ifndef __ASSEMBLER__
+int kept(void);
+#else
+.globl symbol
+.level 2.0w
+.align 8
+reg .req r7 // comment
+symbol = offset(BASE)
+.if LEVEL < 8
+.set offset, 0
+.else
+.set offset, 4
+.endif
+#endif
+`, false, []analysisRow{{"prototype", "kept", "", 2, 2}}},
+		{"assembly-only header after rejecting C inclusion", "assembly.h", `#ifndef __ASSEMBLY__
+#error assembler only
+#endif
+THUMB( frame .req r7 )
+`, false, nil},
+		{"assembler conditional without close", "cut.h", "#ifdef __ASSEMBLER__\n.if FLAG\n.set flag, 1\n#endif", true, nil},
+		{"assembler conditional cannot swallow C", "cut.h", "#ifdef __ASSEMBLER__\n.if FLAG\nint cut(void)\n.endif\n#endif", true, nil},
+		{"assembler assignment with unclosed paren", "cut.h", "#ifdef __ASSEMBLER__\nsymbol = offset(BASE\n#endif", true, nil},
+		{"assembler macro branches disagree", "cut.h", "#if SWITCH\n.macro first\n#else\n.rept 2\n#endif\n.endm", true, nil},
+		{"assembler macro opener cannot leave a branch alone", "cut.h", "#if SWITCH\n.macro first\n#endif\n.endm", true, nil},
+		{"assembly register alias cannot close C", "cut.h", "int cut(void)\nreg .req r7 // comment", true, nil},
+		{"assembler and C symbol boundaries", "mixed.h", `#ifdef __ASSEMBLER__
+.align ENTRY_ALIGN
+SYM_CODE_START(entry)
+vector = FIRST_VECTOR
+.rept SIZE
+ nop
+.endr
+SYM_CODE_END(entry)
+#endif
+FUNC_START(load)
+ lxvd2x vs20,r2,r0
+ ld r14,0(r0)
+ blr
+FUNC_END(load)
+int kept(void);
+`, false, []analysisRow{{"prototype", "kept", "", 14 + 1, 14 + 1}}},
+		{"assembler symbol body must be a repeat block", "cut.h", "SYM_CODE_START(entry)\n.set not_a_body, 1\nSYM_CODE_END(entry)", true, nil},
+		{"assembler function name mismatch", "cut.h", "FUNC_START(load)\n blr\nFUNC_END(store)", true, nil},
+		{"assembler function body cannot swallow C", "cut.h", "FUNC_START(load)\n int cut(void)\nFUNC_END(load)", true, nil},
+		{"assembler function body cannot swallow an unclosed argument", "cut.h", "FUNC_START(load)\n ld r14,0(r0\nFUNC_END(load)", true, nil},
+		{"assembler function requires terminator", "cut.h", "FUNC_START(load)\n blr", true, nil},
+		{"nested included body with truncated declaration", "body.c", "{ if (ready()) { int n } return 0; }", true, nil},
+		{"includes do not repair unmatched enum guards", "cut.h", `#ifndef ITEM
+#define ITEM(arg) item_##arg,
+#define LOCAL_ITEM
+ enum {
+#endif
+ITEM(one)
+#ifdef OTHER_FLAG
+};
+#endif
+`, true, []analysisRow{{"macro", "ITEM", "", 2, 2}, {"macro", "LOCAL_ITEM", "", 2 + 1, 2 + 1}}},
+		{"linkage closed outside include guard", "cut.h", `#ifndef HEADER_H
+#define HEADER_H
+#ifdef __cplusplus
+extern "C" {
+#endif
+int inside(void);
+#endif
+#ifdef __cplusplus
+}
+#endif
+`, true, []analysisRow{{"macro", "HEADER_H", "", 2, 2}}},
+		{"conditional class tail cannot borrow terminator", "cut.h", `class Shell {
+#ifndef OMIT
+ int a;
+};
+#else
+ int b;
+#endif
+`, true, nil},
+		{"diff hunk is not a C outline", "cut.c", "@@ -4,1 +4,2 @@\n )\n+ int extra;", true, nil},
 		{"cpp arrow operator", "operator.cpp", "struct Link { Link* operator->() const { return ptr; } };", false,
 			[]analysisRow{{"struct", "Link", "", 1, 1}, {"method", "operator->", "Link", 1, 1}}},
 		{"partial macro invocation", "cut.h", "int ready();\nIMPORTED_DEFS(a", true,
