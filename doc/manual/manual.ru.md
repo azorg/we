@@ -404,6 +404,32 @@ OpenAI-совместимым серверам в локальной сети к
 адреса `[fd00::20]`/`[fd00::21]` и имена `bigpc`/`backpc` — условный
 пример. `we models list` и `we auth check` показывают итог без секретов.
 
+#### Локальная модель без настройки
+
+Если в `~/.we/models.yaml` нет ни одной модели, `we` сам подбирает
+локальный LLM на loopback и регистрирует провайдер `local`:
+
+1. Ollama — опрос `GET /api/tags` по `WE_OLLAMA_URL` (по умолчанию
+   `http://127.0.0.1:11434`);
+2. OpenAI-совместимый сервер (llama.cpp) — опрос `GET /v1/models` по
+   `WE_LLAMACPP_URL` (по умолчанию `http://127.0.0.1:8080/v1`);
+3. `we-minillm serve` — запускается как дочерний процесс, если найден
+   исполняемый файл `we-minillm` (`WE_MINILLM_BIN`, рядом с `we` или в
+   `PATH`) и веса `WE_MINILLM_MODEL` /
+   `<agentDir>/models/Qwen3-0.6B-Q4_K_M.gguf` /
+   `~/.we/models/Qwen3-0.6B-Q4_K_M.gguf`.
+
+`WE_LOCAL_LLM` задаёт режим: `auto` (по умолчанию), `off` (отключить
+fallback), `ollama`, `llamacpp`, `minillm`. Опросам доступны только
+loopback-адреса; найденная модель становится `default-model` в виде
+`local/<модель>`.
+
+```bash
+make build-minillm       # bin/we-minillm (отдельный модуль, только Linux)
+we-minillm download      # веса Qwen3-0.6B Q4_K_M (Apache-2.0) в ~/.we/models
+we-minillm serve         # OpenAI-совместимый API на 127.0.0.1
+```
+
 ### HTTP и SOCKS5 прокси
 
 Прокси можно задать глобально (`http-proxy` в `config.yaml`), для

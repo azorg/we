@@ -396,6 +396,30 @@ OpenAI-compatible servers on the LAN usually need no key; the addresses
 placeholders. `we models list` and `we auth check` show the result without
 secrets.
 
+#### Zero-config local model
+
+When `~/.we/models.yaml` has no configured models, `we` picks a local LLM on
+loopback and registers the provider `local`:
+
+1. Ollama — probes `GET /api/tags` on `WE_OLLAMA_URL` (default
+   `http://127.0.0.1:11434`);
+2. OpenAI-compatible server (llama.cpp) — probes `GET /v1/models` on
+   `WE_LLAMACPP_URL` (default `http://127.0.0.1:8080/v1`);
+3. `we-minillm serve` — spawned as a child process when the `we-minillm`
+   executable (`WE_MINILLM_BIN`, next to `we` or in `PATH`) and the weights
+   `WE_MINILLM_MODEL` / `<agentDir>/models/Qwen3-0.6B-Q4_K_M.gguf` /
+   `~/.we/models/Qwen3-0.6B-Q4_K_M.gguf` exist.
+
+`WE_LOCAL_LLM` selects the mode: `auto` (default), `off` (disable the
+fallback), `ollama`, `llamacpp`, `minillm`. Only loopback addresses are
+probed; the discovered model becomes `default-model` as `local/<model>`.
+
+```bash
+make build-minillm       # bin/we-minillm (separate module, Linux only)
+we-minillm download      # Qwen3-0.6B Q4_K_M weights (Apache-2.0) to ~/.we/models
+we-minillm serve         # OpenAI-compatible API on 127.0.0.1
+```
+
 ### HTTP and SOCKS5 proxies
 
 Proxies can be set globally (`http-proxy` in `config.yaml`), per provider

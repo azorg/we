@@ -165,6 +165,11 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			outWritef(streams.Stderr, "we tui: %s\n", w)
 		}
 	}
+	note, stopLocalLLM := applyLocalLLMFallback(&cfg, agentDir, true)
+	defer stopLocalLLM()
+	if note != "" {
+		outWritef(streams.Stderr, "we tui: %s\n", note)
+	}
 	if thinkingFlag != "" && llm.NormalizeThinking(thinkingFlag) == "" {
 		outWritef(streams.Stderr, "we tui: invalid --thinking %q (off|minimal|low|medium|high|xhigh|max)\n", thinkingFlag)
 		return 2
