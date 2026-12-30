@@ -291,11 +291,18 @@ func TestProductionTimersGrantAndCutover(t *testing.T) {
 		t.Fatalf("marker=%q err=%v", got, err)
 	}
 	cmd("timer-count", "fired=2:next")
+	if err := os.Remove("timer-fired"); err != nil {
+		t.Fatal(err)
+	}
 	if err := trust.Set(home, svc.Workspace, trust.Denied); err != nil {
 		t.Fatal(err)
 	}
 	h.setTimerSession("next")
-	cmd("timer-arm", "permission_denied")
+	cmd("timer-arm", "accepted")
+	if got, err := waitTimerFile(ctx, "timer-fired"); got != "next" || err != nil {
+		t.Fatalf("timer after workspace trust deny: marker=%q err=%v", got, err)
+	}
+	cmd("timer-count", "fired=3:next")
 }
 
 func TestProductionTimersTUISessionTransitions(t *testing.T) {

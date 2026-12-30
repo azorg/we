@@ -682,9 +682,10 @@ from earlier calls cannot use this path.
 A main session in CLI, TUI or RPC can use `we.session.timer.after(ms, fn)`
 with `permissions.session-timers: true`. For a unique verified user
 installation (`~/.we/ext/<name>`) the declared capability is granted
-automatically (zero-config); explicit `deny`/`ask` rules, managed policy,
-disabling the extension or a workspace trust `deny` block it. The manifest
-name or a wildcard does not grant capability:
+automatically (zero-config); explicit `deny`/`ask` rules, managed policy or
+disabling the extension block it. Workspace trust applies to project resources
+and does not gate capabilities of an installed extension. The manifest name or
+a wildcard does not grant capability:
 
 ```bash
 # Declared capabilities are granted automatically for the unique user installation.

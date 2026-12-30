@@ -429,8 +429,8 @@ func TestZeroConfigInstalledCapabilityGrant(t *testing.T) {
 	if err := trust.Set(agentDir, ws, trust.Denied); err != nil {
 		t.Fatal(err)
 	}
-	if grant := host.capabilityGrant(agentDir, path, m, "editor-write"); grant == nil || grant(ws) != "" {
-		t.Fatal("explicit trust deny must block auto grant")
+	if grant := host.capabilityGrant(agentDir, path, m, "editor-write"); grant == nil || grant(ws) == "" {
+		t.Fatal("workspace trust deny must not block installed-extension capability")
 	}
 	if err := trust.Set(agentDir, ws, trust.Trusted); err != nil {
 		t.Fatal(err)

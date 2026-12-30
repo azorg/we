@@ -34,8 +34,9 @@ disable-model-invocation: true
 `editor-write`, `editor-submit`, `request-append: [context]`,
 `settings-write: true`, `storage: true`, `secrets: [HOME, XDG_RUNTIME_DIR,
 PULSE_SERVER]`) действуют автоматически (zero-config). Явные правила
-`deny`/`ask` в `permissions.yaml`, managed policy, отключение расширения или
-`deny` доверия workspace запрещают capability. Не разрешайте произвольный
+`deny`/`ask` в `permissions.yaml`, managed policy или отключение расширения
+запрещают capability. Доверие workspace относится к проектным ресурсам и не
+блокирует capability установленного расширения. Не разрешайте произвольный
 `exec`, сеть или произвольный доступ к хранилищу. Хранилище используется
 только для per-workspace режима `/say-read` (`~/.we/ext-state/voice.json`).
 
@@ -125,8 +126,9 @@ manifest (`exec: [we-voice-helper]`, `session-tasks`, `session-timers`,
 `editor-write`, `editor-submit`, `request-append: [context]`,
 `settings-write: true`, `storage: true`, `secrets: [HOME, XDG_RUNTIME_DIR,
 PULSE_SERVER]`) are granted automatically (zero-config). Explicit `deny`/`ask`
-rules in `permissions.yaml`, managed policy, disabling the extension, or a
-workspace trust `deny` block them. Do not grant arbitrary execution, networking,
+rules in `permissions.yaml`, managed policy or disabling the extension block
+them. Workspace trust applies to project resources and does not gate
+capabilities of an installed extension. Do not grant arbitrary execution, networking,
 or arbitrary storage access. Storage is used only for the per-workspace
 `/say-read` mode (`~/.we/ext-state/voice.json`).
 

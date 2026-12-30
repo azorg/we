@@ -2739,3 +2739,14 @@ D-232 ПРИНЯТО 2026-12-24 (вариант C, согласован с Ав�
 | CapabilityGrant для `~/.we/ext/<name>` проверяет trust/managed policy/явные deny/ask | `internal/cmd/ext_timer_host.go` | 2026-12-30 | высокая |
 
 Пересмотр при изменении модели прав расширений или после инцидента, не позднее 2027-03-30.
+
+`D-309` ПРИНЯТО Автором 2026-12-30 (указание: доверие каталогу относится к проектным файлам, а голосовой ввод и вывод должны работать без проверки доверия; «реализуй»). Capability установленного пользовательского расширения `~/.we/ext/<name>` больше не зависит от trust workspace: из `capabilityGrant` удалена проверка `trust.Get`/`default-project-trust`, а `setTimerSession` передаёт допустимую область таймеров и recovery без trust-гейта. Trust по-прежнему требуется для проектных `.we/`-ресурсов и проектных расширений `.we/ext` (`REQ-SEC-021`); установленное расширение проверяется по точке установки, включённости, неизменности манифеста/entry, managed policy и явным `deny`/`ask` в `permissions.yaml`, а при отсутствии запрета получает стабильный auto-grant ID. `/say-read` остаётся per-workspace (`D-308`). Обновлены `internal/cmd/ext_timer_host.go`, `internal/cmd/ext_runtime_test.go`, `internal/cmd/ext_timer_host_test.go`, `doc/SPEC/{SPEC-D-interfaces.md,SPEC-F-security.md}`, `doc/manual/extensions.{ru,en}.md`, `doc/handbook/{ru,en}/12-extensions.md`, `extensions/voice/{SKILL.md,doc.lua,README.md,README.txt}`, [ADR-0094](../adr/0094-installed-capability-independent-of-trust.md), [QA-0123](../qa/0123.installed-capability-trust-boundary.md). Push не выполнялся (`D-07`).
+
+| Факт | Источник (URL или файл:строка) | Дата сверки | Уверенность |
+|---|---|---|---|
+| `D-308` связывал auto-grant с `deny доверия workspace` | `doc/ai/quality/DECISIONS.md` (`D-308`), `doc/ai/adr/0093-zeroconfig-extension-grants-workspace-read.md` | 2026-12-30 | высокая |
+| Trust должен гейтить проектные `.we/`-ресурсы, а не capability установленного расширения | `doc/SPEC/SPEC-F-security.md` (`REQ-SEC-021`), `internal/cmd/trust_resources_test.go` | 2026-12-30 | высокая |
+| Установленный `voice` использует capability `session-tasks`, `session-timers`, `editor-write`, `request-append` | `extensions/voice/manifest.yaml`, `extensions/voice/main.lua` | 2026-12-30 | высокая |
+| Grant и область таймеров/recovery проверяли trust workspace | `internal/cmd/ext_timer_host.go` (до правки `capabilityAllowed`, `setTimerSession`) | 2026-12-30 | высокая |
+
+Пересмотр при изменении модели trust, capability расширений или после инцидента, не позднее 2027-03-30.

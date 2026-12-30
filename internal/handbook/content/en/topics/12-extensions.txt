@@ -105,8 +105,9 @@ on("agent_settled", function(ev) we.log("done") end)
 **Lua session timers** use `we.session.timer.after(ms, fn)` and `cancel(id)`.
 They need `permissions.session-timers: true`; for a unique user installation
 (`~/.we/ext/<name>`) the declared capability is granted automatically
-(zero-config), while explicit `deny`/`ask` rules, managed policy, disabling the
-extension or a workspace trust `deny` block it. No timers are carried across
+(zero-config), while explicit `deny`/`ask` rules, managed policy or disabling
+the extension block it. Workspace trust applies to project resources and does
+not gate capabilities of an installed extension. No timers are carried across
 session changes or shutdown. See **Session timers** in the full `extensions`
 manual for limits and cancellation semantics.
 
