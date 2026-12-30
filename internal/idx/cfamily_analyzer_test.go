@@ -332,7 +332,39 @@ reg .req x12
 int kept(void);
 #endif
 `, false, []analysisRow{{"prototype", "kept", "", 6, 6}}},
+		{"boot header defaults to the C arm", "boot.h", `#ifdef __ASSEMBLER__
+#include <mach/boot.txt>
+    mov.l 1f, r0
+    icbi @r0
+    .align 2
+1:  .long 0x1000
+2:
+#else
+static inline void progress(int nr) {}
+#endif
+`, false, []analysisRow{{"func", "progress", "", 9, 9}}},
+		{"boot header cannot hide an unclosed assembly macro", "cut.h", `#ifdef __ASSEMBLER__
+.macro boot
+    mov.l 1f, r0
+#else
+static inline void progress(int nr) {}
+#endif
+`, true, []analysisRow{{"func", "progress", "", 5, 5}}},
+		{"boot header cannot hide an unclosed assembly operand", "cut.h", `#ifdef __ASSEMBLER__
+    mov.l @(4, r0
+#else
+static inline void progress(int nr) {}
+#endif
+`, true, []analysisRow{{"func", "progress", "", 4, 4}}},
 		{"partial assembly equate", "cut.h", "#ifdef __ASSEMBLER__\n.equ .Lreg,\n#endif", true, nil},
+		{"template guard is unset before substitution", "trace.h", `#ifdef CONFIG_MON_%%MODEL_UP%%
+#define CONDITIONALLY_GENERATED 1
+DEFINE_EVENT(event_%%MODEL%%, %%ARGUMENTS%%);
+#endif
+`, false, nil},
+		{"template guard still requires endif", "cut.h", "#ifdef CONFIG_MON_%%MODEL_UP%%\nDEFINE_EVENT(%%EVENT%%);\n", true, nil},
+		{"unfinished template guard operand", "cut.h", "#ifdef CONFIG_MON_%%MODEL_UP%\n#endif\n", true, nil},
+		{"template guard still takes exactly one operand", "cut.h", "#ifdef CONFIG_MON_%%MODEL_UP%% EXTRA\n#endif\n", true, nil},
 		{"assembly directive cannot terminate a C declaration", "cut.h", "int cut(void)\n.equ .Lreg, 12\nint kept(void);", true,
 			[]analysisRow{{"prototype", "kept", "", 1 + 2, 1 + 2}}},
 		{"assembly alternative macro heads", "assembly.h", `#ifndef BIG_ENDIAN
