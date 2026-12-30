@@ -143,13 +143,36 @@ func TestTranscriptMermaidThinkingAndWidth(t *testing.T) {
 	wide.sayMarkdown("```mermaid\ngraph LR\nA[First long node label] --> B[Second long node label] --> C[Third long node label]\n```")
 	lines, _, _, _ := wide.buildTranscriptData(80, false)
 	joined = strings.Join(lines, "\n")
-	if !strings.Contains(joined, "[mermaid text fallback]") {
-		t.Errorf("over-wide diagram did not fall back to source:\n%s", joined)
+	if strings.Contains(joined, "[mermaid text fallback]") || strings.Contains(joined, "graph LR") {
+		t.Errorf("over-wide horizontal diagram fell back instead of reorienting:\n%s", joined)
+	}
+	for _, want := range []string{"First long node label", "Second long node label", "Third long node label", "▼"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("reoriented diagram missing %q:\n%s", want, joined)
+		}
+	}
+	// Vertical stacking must keep the LR arrow out of the art.
+	if strings.Contains(joined, "▶") {
+		t.Errorf("reoriented diagram kept LR arrows:\n%s", joined)
 	}
 	for _, line := range lines {
 		if markdown.VisibleWidth(line) > 80 {
-			t.Errorf("row wider than 80 after fallback: %q", line)
+			t.Errorf("row wider than 80 after reorientation: %q", line)
 		}
+	}
+
+	// A diagram that does not fit even vertically still falls back to source.
+	tooNarrow := newTranscriptTestSession(t)
+	tooNarrow.viewCols = 24
+	tooNarrow.beginAssistantGroup()
+	tooNarrow.sayMarkdown("```mermaid\ngraph LR\nA[First long node label] --> B[Second long node label]\n```")
+	lines, _, _, _ = tooNarrow.buildTranscriptData(24, false)
+	joined = strings.Join(lines, "\n")
+	if !strings.Contains(joined, "[mermaid text") || !strings.Contains(joined, "fallback]") {
+		t.Errorf("too-narrow diagram did not fall back to source:\n%s", joined)
+	}
+	if strings.Contains(joined, "▼") {
+		t.Errorf("too-narrow diagram rendered vertical art:\n%s", joined)
 	}
 }
 

@@ -1648,9 +1648,12 @@ rendered). The `markdown.mermaid` setting in `config.yaml` selects the
 mode (`off` — always the `[mermaid text fallback]` + source text,
 `final` — only completed blocks, `streaming` — the default, including
 during streaming when an unterminated block updates as it arrives). A
-diagram wider than the available width, a render error, or a completed
-diagram with parser warnings falls back to the text fallback (warnings
-add a `Mermaid diagram not rendered: <warning>` line); in color mode
+horizontal graph-family diagram (flowchart/graph with `LR`/`RL`, state,
+class, ER with a horizontal `direction`) that does not fit the width is
+automatically re-laid out vertically (`TD`) and shown as that layout's
+art; if the vertical art also does not fit, or on a render error, or on
+a completed diagram with parser warnings, the text fallback is shown
+(warnings add a `Mermaid diagram not rendered: <warning>` line); in color mode
 roles (borders, text, lines, edge labels, title) and `classDef`/`click`
 links are styled with the transcript theme; plain/`NO_COLOR` is safe and
 rows never exceed the terminal width.

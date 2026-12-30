@@ -13,7 +13,10 @@ package.
 Render is best-effort in every grammar: an unreadable statement is dropped and
 recorded in Art.Warnings, and a diagram over a size cap renders its prefix.
 Unsupported or empty input, oversized input and over-wide output report ok=false
-so callers fall back to the raw source.
+so callers fall back to the raw source; a horizontal graph-family diagram (LR/RL
+flowchart/graph, state, class, ER) that exceeds Options.Width is first re-laid
+out vertically (TD) and only falls back when the vertical art still does not
+fit.
 
 Provenance and license attribution: lovely-mermaid 1.10.0 (0.3.3), Apache
 License 2.0, Copyright 2023-2026 SpaceXAI, Copyright 2026 Alexey Zaytsev (see
@@ -158,8 +161,9 @@ type Art struct {
 func Render(src string, opts Options) (Art, bool)
     Render converts Mermaid diagram source into Unicode art. It returns ok=false
     for empty input, an unsupported diagram type, a source in which nothing
-    parsed, input or output over the package bounds, or (with Options.Width > 0)
-    an art wider than Width.
+    parsed, input or output over the package bounds, or (with Options.Width
+    > 0) an art wider than Width after an automatic vertical re-layout of an
+    over-wide horizontal graph-family diagram.
 
 func SourceBox(src string, maxWidth int) Art
     SourceBox frames src in a titled box, hard-wrapping to maxWidth columns
@@ -338,8 +342,10 @@ type Node struct {
 
 type Options struct {
 	// Width, when positive, is the available display width in cells: a
-	// rendered diagram wider than Width reports ok=false so callers fall
-	// back to the raw source. Zero disables the width check.
+	// rendered diagram wider than Width first retries horizontal graph-family
+	// layouts (LR/RL) in a vertical (TD) layout; if the result still does not
+	// fit, it reports ok=false so callers fall back to the raw source. Zero
+	// disables the width check.
 	Width int
 }
     Options configures one Render call.

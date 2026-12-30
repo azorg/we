@@ -88,6 +88,57 @@ func TestRenderBasics(t *testing.T) {
 	}
 }
 
+// TestRenderReorientsHorizontalToVertical checks an over-wide horizontal
+// graph-family diagram retries in a vertical layout before failing, while
+// vertical diagrams and other families keep the width rejection.
+func TestRenderReorientsHorizontalToVertical(t *testing.T) {
+	lr := "graph LR\nA[First long node label] --> B[Second long node label]"
+	art, ok := Render(lr, Options{Width: 30})
+	if !ok {
+		t.Fatal("over-wide LR diagram did not reorient")
+	}
+	joined := strings.Join(art.Plain, "\n")
+	for _, want := range []string{"First long node label", "Second long node label", "▼"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("reoriented art missing %q:\n%s", want, joined)
+		}
+	}
+	if strings.Contains(joined, "▶") {
+		t.Errorf("reoriented art kept LR arrows:\n%s", joined)
+	}
+	if art.Width > 30 {
+		t.Errorf("reoriented width = %d, want <= 30", art.Width)
+	}
+	if art.Kind != "flowchart" {
+		t.Errorf("reoriented kind = %q", art.Kind)
+	}
+
+	// Still too wide after reorientation: fail closed to the source fallback.
+	if _, ok := Render(lr, Options{Width: 10}); ok {
+		t.Error("diagram over-wide even vertically was accepted")
+	}
+
+	// Already-vertical layouts never reorient.
+	td := "graph TD\nA[First long node label] --> B[Second long node label]"
+	if _, ok := Render(td, Options{Width: 10}); ok {
+		t.Error("over-wide vertical diagram was accepted")
+	}
+
+	// State and class diagrams accept a horizontal direction and reorient too.
+	for _, src := range []string{
+		"stateDiagram-v2\ndirection LR\nA[First long state label] --> B[Second long state label]",
+		"classDiagram\ndirection LR\nclass A[\"First long class label\"]\nclass B[\"Second long class label\"]\nA --> B",
+	} {
+		art, ok := Render(src, Options{Width: 30})
+		if !ok {
+			t.Fatalf("over-wide horizontal graph %q did not reorient", src)
+		}
+		if strings.Contains(strings.Join(art.Plain, "\n"), "▶") || art.Width > 30 {
+			t.Errorf("reoriented %q has width %d or horizontal arrows:\n%s", src, art.Width, strings.Join(art.Plain, "\n"))
+		}
+	}
+}
+
 // TestRenderFrontmatterTitle checks title centering above the art.
 func TestRenderFrontmatterTitle(t *testing.T) {
 	art, ok := Render("---\ntitle: Hello\n---\ngraph TD\nA --> B", Options{})

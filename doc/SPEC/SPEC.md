@@ -431,7 +431,9 @@ pi/opencode/codewhale.
   MUST рендерить Mermaid-диаграммы (` ```mermaid `, `SPEC-T` §5.14) в
   тексте пользователя, ассистента и итоговых сводок Unicode-артом по
   режиму `markdown.mermaid` (`off|final|streaming`, умолч. `streaming`),
-  с fallback `[mermaid text fallback]` + исходный текст при ошибке/
+  с автоматической перестройкой горизонтальной (LR/RL) диаграммы
+  семейства графов в вертикальную (TD) раскладку при нехватке ширины и
+  fallback `[mermaid text fallback]` + исходный текст при ошибке/
   неподдерживаемом типе/ширине; thinking не рендерится.
   Проверка: `AC-TUI-01/02/03`, PTY/tmux-снимки (`UI-079`, `UI-083`,
   `UI-084`, `UI-085`), `pkg/latex`/`pkg/mermaid`/`pkg/markdown`/

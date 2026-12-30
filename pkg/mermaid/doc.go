@@ -13,7 +13,10 @@
 // Render is best-effort in every grammar: an unreadable statement is dropped
 // and recorded in Art.Warnings, and a diagram over a size cap renders its
 // prefix. Unsupported or empty input, oversized input and over-wide output
-// report ok=false so callers fall back to the raw source.
+// report ok=false so callers fall back to the raw source; a horizontal
+// graph-family diagram (LR/RL flowchart/graph, state, class, ER) that exceeds
+// Options.Width is first re-laid out vertically (TD) and only falls back when
+// the vertical art still does not fit.
 //
 // Provenance and license attribution: lovely-mermaid 1.10.0 (0.3.3),
 // Apache License 2.0, Copyright 2023-2026 SpaceXAI, Copyright 2026 Alexey

@@ -93,6 +93,46 @@ func TestRenderMermaidFallbackAndWidth(t *testing.T) {
 	if !strings.Contains(got, "┌───┐") || strings.Contains(got, "[mermaid text fallback]") {
 		t.Errorf("fitting width fell back: %q", got)
 	}
+
+	// A horizontal diagram that does not fit reorients to vertical (TD)
+	// instead of falling back; the LR arrow disappears and the art fits.
+	lr := mermaidFence("graph LR\nA[First long node label] --> B[Second long node label]")
+	reorient := DefaultStyle(false)
+	reorient.Width = 30
+	got = strings.Join(Render(lr, reorient), "\n")
+	if strings.Contains(got, "[mermaid text fallback]") || strings.Contains(got, "graph LR") {
+		t.Errorf("over-wide horizontal diagram fell back: %q", got)
+	}
+	for _, want := range []string{"First long node label", "Second long node label", "▼"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("reoriented diagram missing %q: %q", want, got)
+		}
+	}
+	if strings.Contains(got, "▶") {
+		t.Errorf("reoriented diagram kept LR arrows: %q", got)
+	}
+	for _, line := range strings.Split(got, "\n") {
+		if VisibleWidth(line) > 30 {
+			t.Errorf("reoriented row wider than 30: %q", line)
+		}
+	}
+
+	// When even the vertical layout does not fit, the source fallback remains.
+	tooNarrow := DefaultStyle(false)
+	tooNarrow.Width = 10
+	got = strings.Join(Render(lr, tooNarrow), "\n")
+	if !strings.Contains(got, "[mermaid text fallback]") || !strings.Contains(got, "graph LR") {
+		t.Errorf("too-narrow diagram did not fall back: %q", got)
+	}
+
+	// Already-vertical diagrams never reorient and keep the old fallback.
+	td := mermaidFence("graph TD\nA[First long node label] --> B[Second long node label]")
+	tdNarrow := DefaultStyle(false)
+	tdNarrow.Width = 10
+	got = strings.Join(Render(td, tdNarrow), "\n")
+	if !strings.Contains(got, "[mermaid text fallback]") || strings.Contains(got, "▼") {
+		t.Errorf("vertical over-wide diagram changed layout: %q", got)
+	}
 }
 
 // TestRenderMermaidWarnings checks pi semantics for finished diagrams with

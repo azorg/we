@@ -163,4 +163,73 @@ func DiagramKind(src string) (string, bool) {
 	return spec.kind, true
 }
 
+// isHorizontalDir reports whether a graph flow direction lays out left-to-right.
+func isHorizontalDir(dir Dir) bool {
+	return dir == DirRight || dir == DirLeft
+}
+
+// layoutGraph lays out a parsed graph, using the grouped layout when subgraphs
+// are present.
+func layoutGraph(graph *Graph) *Canvas {
+	if len(graph.Groups) == 0 {
+		return layoutFlowchart(graph)
+	}
+	return layoutGrouped(graph)
+}
+
+// renderVertical retries a horizontal graph-family diagram in a top-down
+// layout. It returns ok=false for other families and for diagrams that are
+// already vertical.
+func renderVertical(src string) (*Canvas, []string, map[string]map[string]string, bool) {
+	statements := statementsOf(src)
+	switch headerKind(statements) {
+	case "graph", "flowchart":
+		graph := parseFlowchart(src)
+		if graph == nil || !isHorizontalDir(graph.Dir) {
+			return nil, nil, nil, false
+		}
+		graph.Dir = DirDown
+		canvas := layoutGraph(graph)
+		if canvas == nil {
+			return nil, nil, nil, false
+		}
+		return canvas, graph.Warnings, graph.ClassDefs, true
+	case "statediagram", "statediagram-v2":
+		graph := parseState(src)
+		if graph == nil || !isHorizontalDir(graph.Dir) {
+			return nil, nil, nil, false
+		}
+		graph.Dir = DirDown
+		canvas := layoutGraph(graph)
+		if canvas == nil {
+			return nil, nil, nil, false
+		}
+		return canvas, graph.Warnings, graph.ClassDefs, true
+	case "classdiagram", "classdiagram-v2":
+		graph := parseClass(src)
+		if graph == nil || !isHorizontalDir(graph.Dir) {
+			return nil, nil, nil, false
+		}
+		graph.Dir = DirDown
+		canvas := layoutClass(graph)
+		if canvas == nil {
+			return nil, nil, nil, false
+		}
+		return canvas, graph.Warnings, graph.ClassDefs, true
+	case "erdiagram":
+		graph := parseEr(src)
+		if graph == nil || !isHorizontalDir(graph.Dir) {
+			return nil, nil, nil, false
+		}
+		graph.Dir = DirDown
+		canvas := layoutClass(graph)
+		if canvas == nil {
+			return nil, nil, nil, false
+		}
+		return canvas, graph.Warnings, graph.ClassDefs, true
+	default:
+		return nil, nil, nil, false
+	}
+}
+
 // EOF: "registry.go"

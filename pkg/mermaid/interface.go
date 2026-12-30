@@ -44,28 +44,16 @@ type Art struct {
 // Options configures one Render call.
 type Options struct {
 	// Width, when positive, is the available display width in cells: a
-	// rendered diagram wider than Width reports ok=false so callers fall
-	// back to the raw source. Zero disables the width check.
+	// rendered diagram wider than Width first retries horizontal graph-family
+	// layouts (LR/RL) in a vertical (TD) layout; if the result still does not
+	// fit, it reports ok=false so callers fall back to the raw source. Zero
+	// disables the width check.
 	Width int
 }
 
-// Render converts Mermaid diagram source into Unicode art. It returns
-// ok=false for empty input, an unsupported diagram type, a source in which
-// nothing parsed, input or output over the package bounds, or (with
-// Options.Width > 0) an art wider than Width.
-func Render(src string, opts Options) (Art, bool) {
-	src = stripControls(src)
-	if strings.TrimSpace(src) == "" || len(src) > maxSourceBytes {
-		return Art{}, false
-	}
-	spec := diagramFor(src)
-	if spec == nil {
-		return Art{}, false
-	}
-	canvas, warnings, classDefs, ok := spec.render(src)
-	if !ok || canvas == nil {
-		return Art{}, false
-	}
+// assembleArt converts a rendered canvas into Art, prepending the frontmatter
+// title when present and enforcing the output bounds and width limit.
+func assembleArt(src, kind string, canvas *Canvas, warnings []string, classDefs map[string]map[string]string, opts Options) (Art, bool) {
 	lines := canvas.toLines()
 	width := lines.width
 	plain := lines.plain
@@ -102,9 +90,41 @@ func Render(src string, opts Options) (Art, bool) {
 		classDefs = map[string]map[string]string{}
 	}
 	return Art{
-		Plain: plain, Styled: styled, Width: width, Kind: spec.kind,
+		Plain: plain, Styled: styled, Width: width, Kind: kind,
 		Warnings: warnings, ClassDefs: classDefs,
 	}, true
+}
+
+// Render converts Mermaid diagram source into Unicode art. It returns
+// ok=false for empty input, an unsupported diagram type, a source in which
+// nothing parsed, input or output over the package bounds, or (with
+// Options.Width > 0) an art wider than Width after an automatic vertical
+// re-layout of an over-wide horizontal graph-family diagram.
+func Render(src string, opts Options) (Art, bool) {
+	src = stripControls(src)
+	if strings.TrimSpace(src) == "" || len(src) > maxSourceBytes {
+		return Art{}, false
+	}
+	spec := diagramFor(src)
+	if spec == nil {
+		return Art{}, false
+	}
+	canvas, warnings, classDefs, ok := spec.render(src)
+	if !ok || canvas == nil {
+		return Art{}, false
+	}
+	art, ok := assembleArt(src, spec.kind, canvas, warnings, classDefs, opts)
+	if ok {
+		return art, true
+	}
+	if opts.Width <= 0 || canvas.toLines().width <= opts.Width {
+		return Art{}, false
+	}
+	canvas, warnings, classDefs, ok = renderVertical(src)
+	if !ok || canvas == nil {
+		return Art{}, false
+	}
+	return assembleArt(src, spec.kind, canvas, warnings, classDefs, opts)
 }
 
 // EOF: "interface.go"
