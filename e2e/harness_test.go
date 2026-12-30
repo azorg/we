@@ -190,6 +190,7 @@ func newRunner(t *testing.T) *runner {
 	}
 	r.env = append(r.env,
 		"HOME="+r.home,
+		"WE_LOCAL_LLM=off",
 		"WE_AGENT_DIR="+r.agent,
 		"WE_SESSION_DIR="+r.session,
 		"TERM=dumb",

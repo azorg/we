@@ -220,6 +220,27 @@ func LoadKeybindings(path string) *Keybindings
     LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as
     the second format) merged over defaults.
 
+type MinillmController interface {
+	// Status reports availability without starting a process.
+	Status() string
+
+	// Ensure makes we/minillm available (probes a running server or starts
+	// we-minillm) and returns a short description such as
+	// "running at http://127.0.0.1:11435/v1".
+	Ensure() (string, error)
+
+	// Register adds the runtime "we" provider to cfg when we/minillm is
+	// active, so cfg.Resolve("we/minillm") succeeds.
+	Register(cfg *config.Config)
+
+	// Off returns the configured default model reference to switch back to
+	// (empty when none is configured).
+	Off() string
+}
+    MinillmController exposes the runtime we/minillm pseudo-model to the TUI.
+    The host probes or starts we-minillm and registers the runtime provider in
+    the session config; the TUI only selects the canonical we/minillm reference.
+
 type ModelState interface {
 	ModelCurrent() string
 	ModelSelect(ref string) error
@@ -360,6 +381,10 @@ type Options struct {
 	// applet implementation (mcp enable|disable|expose|probe|call|login|logout,
 	// permissions mode) so the TUI and CLI share one behavior (W-REQ-13).
 	AppletOperation func(command, op string, args []string) (string, error)
+
+	// Minillm activates and reports the runtime we/minillm pseudo-model
+	// managed by the host (nil when unavailable in this session).
+	Minillm MinillmController
 }
     Options configures one TUI session.
 

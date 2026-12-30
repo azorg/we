@@ -189,6 +189,7 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "list-models", Type: "bool", Desc: "list configured models matching optional search text and exit"},
 				{Name: "max-tokens", Type: "int", Default: "config/default", Desc: "maximum tokens per model response"},
 				{Name: "max-steps", Type: "int", Default: "config/default", Desc: "step checkpoint interval (productive windows continue automatically)"},
+				{Name: "minillm", Type: "bool", Desc: "use the runtime we/minillm pseudo-model (requires we-minillm)"},
 			},
 			Examples: []string{
 				`we run "read README.md and summarize it"`,
@@ -559,6 +560,7 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "exclude-tools", Type: "string", Desc: "exclude tools by name/glob"},
 				{Name: "no-tools", Type: "bool", Desc: "disable all tools"},
 				{Name: "no-builtin-tools", Type: "bool", Desc: "disable built-in tools (MCP tools remain)"},
+				{Name: "minillm", Type: "bool", Desc: "use the runtime we/minillm pseudo-model (requires we-minillm)"},
 			},
 			Examples: []string{
 				`we tui`,
@@ -1006,6 +1008,14 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "on|off|once|toggle|status", Type: "on|off|once|toggle|status", Desc: "reading state (once = speak the next answer, then off)"},
 			},
 		},
+		"say-lang": {
+			Usage:       "we say-lang [auto|ru|en|mixed]",
+			Summary:     "Show or set the saved output language",
+			Description: "Flat form of /say-lang: shows or sets the saved speech-output language. auto follows the shared /voice-lang language; ru/en force one voice; mixed enables the two-voice RU/EN tandem. A per-command --lang flag on we say takes priority over this setting.",
+			Flags: []helpFlag{
+				{Name: "auto|ru|en|mixed", Type: "auto|ru|en|mixed", Desc: "output language (mixed = RU/EN tandem)"},
+			},
+		},
 		"say-engine": {
 			Usage:       "we say-engine [espeak|piper]",
 			Summary:     "Show or set the speech engine",
@@ -1031,6 +1041,20 @@ func helpSpecs() map[string]helpSpec {
 			Usage:       "we say-stop",
 			Summary:     "Stop active playback",
 			Description: "Flat form of /say-stop: stops active speech playback.",
+		},
+		"minillm": {
+			Usage:       "we minillm [status]",
+			Summary:     "Show the runtime we/minillm pseudo-model status",
+			Description: "Flat form of /minillm status: probes the loopback we-minillm server and reports whether the runtime we/minillm pseudo-model is running, startable or unavailable. It never starts we-minillm and never writes models.yaml. Exit 0 when available (running or startable), 1 when unavailable, 2 on a usage error.",
+			Flags: []helpFlag{
+				{Name: "status", Type: "status", Desc: "report we/minillm availability without starting it"},
+			},
+			Examples: []string{
+				`we minillm`,
+				`we minillm status`,
+				`we run --minillm "explain go.mod"`,
+				`we tui --minillm`,
+			},
 		},
 		"init": {
 			Usage:       "we init [dir] [--yes] [--claude]",

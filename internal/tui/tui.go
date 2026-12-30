@@ -1860,6 +1860,11 @@ func (s *session) reloadConfig() string {
 		return "error: " + err.Error()
 	}
 	s.cfg = cfg
+	// Re-register the runtime provider so a reloaded config keeps resolving
+	// we/minillm while the runtime pseudo-model is active.
+	if s.opts.Minillm != nil {
+		s.opts.Minillm.Register(&s.cfg)
+	}
 	s.lang = i18n.Resolve(cfg.UI.Lang)
 	s.loadResources()
 	if strings.TrimSpace(cfg.Theme) != "" {

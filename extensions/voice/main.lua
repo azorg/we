@@ -3,8 +3,8 @@
 ---Fallback settings, matching the manifest. Only explicit booleans enable opt-in behavior.
 ---@type table<string, string|number|boolean>
 local DEFAULTS = {
-  language = "ru", model = "base", max_seconds = 240,
-  tts_engine = "espeak", player = "paplay", read_language = "auto",
+  language = "auto", model = "base", max_seconds = 240,
+  tts_engine = "espeak", player = "paplay", read_language = "auto", say_language = "auto",
   model_path = "", vad_model_path = "", piper_command = "", piper_model = "", piper_sha256 = "",
   piper_model_en = "", piper_sha256_en = "", piper_voice_dir = "", audio_backend = "auto",
   input_device = "default", output_device = "", voice = "",
@@ -16,6 +16,7 @@ local DEFAULTS = {
 local CHOICES = {
   language = {"auto", "ru", "en"}, model = {"base", "small"}, tts_engine = {"espeak", "piper"},
   player = {"paplay", "aplay", "pw-play"}, read_language = {"auto", "ru", "en"},
+  say_language = {"auto", "ru", "en", "mixed"},
   audio_backend = {"auto", "pulse", "alsa"},
 }
 
@@ -1321,6 +1322,7 @@ local function command_completions(name, args)
   if name == "voice-model" and #argv == 0 then return {"base", "small"} end
   if name == "say-select" then return say_select_candidates(argv) end
   if name == "say-read" and #argv == 0 then return {"on", "off", "once", "toggle", "status"} end
+  if name == "say-lang" and #argv == 0 then return {"auto", "ru", "en", "mixed"} end
   if name == "say-engine" and #argv == 0 then return {"espeak", "piper"} end
   if name == "say-player" and #argv == 0 then return {"paplay", "aplay", "pw-play"} end
   if name == "say-test" then
@@ -1431,7 +1433,10 @@ end
 local function say_language(explicit, text)
   if explicit == "mixed" then return "auto", true end
   if explicit then return explicit, false end
-  local configured = setting("language")
+  local configured = setting("say_language")
+  if configured == "mixed" then return "auto", true end
+  if configured == "ru" or configured == "en" then return configured, false end
+  configured = setting("language")
   if configured == "auto" or configured == "ru" or configured == "en" then return configured, false end
   return "ru", false
 end
@@ -1612,7 +1617,7 @@ end
 ---@return string Settings followed by diagnostics.
 local function say_settings()
   return settings_summary("Say settings", {
-    "tts_engine", "player", "output_device", "voice",
+    "say_language", "tts_engine", "player", "output_device", "voice",
     "read_shortcut", "piper_command", "piper_model", "piper_sha256", "piper_model_en",
     "piper_sha256_en", "piper_voice_dir",
   })
@@ -1720,6 +1725,13 @@ end
 ---@return string Short status.
 local function voice_model(argv)
   return setting_command("/voice-model", "Voice model", "model", {"base", "small"}, argv)
+end
+
+---Show or set the saved speech-output language, including the mixed RU/EN tandem.
+---@param argv string[] Command arguments.
+---@return string Short status.
+local function say_lang(argv)
+  return setting_command("/say-lang", "Say lang", "say_language", {"auto", "ru", "en", "mixed"}, argv)
 end
 
 ---Show or set the output engine.
@@ -1898,6 +1910,7 @@ function register()
     {name = "say-list", description = "List installed narrator voices"},
     {name = "say-select", description = "Select an installed narrator voice", completion = command_completion("say-select")},
     {name = "say-read", description = "Set per-workspace spoken answers on, off, once, toggle, or status", completion = command_completion("say-read")},
+    {name = "say-lang", description = "Show or set the saved output language (auto, ru, en, mixed)", completion = command_completion("say-lang")},
     {name = "say-engine", description = "Show or set the TTS engine", completion = command_completion("say-engine")},
     {name = "say-player", description = "Show or set the local player", completion = command_completion("say-player")},
     {name = "say-settings", description = "Show output settings and run diagnostics"},
@@ -1947,6 +1960,7 @@ function invoke(name, args)
     return voice_read(argv[1])
   end
   if name == "command:say-engine" then return say_engine(argv) end
+  if name == "command:say-lang" then return say_lang(argv) end
   if name == "command:say-player" then return say_player(argv) end
   if name == "command:say-settings" then
     if #argv ~= 0 then return "usage: /say-settings" end
@@ -2013,11 +2027,11 @@ function event(name, payload)
   if not enabled and not once then return end
   local speech = parse_voice(payload.text)
   if not speech then return end
-  local language = setting("language")
-  if language == "auto" then
+  local language, switch = say_language(nil, speech)
+  if not switch and language == "auto" then
     language = speech:find("[" .. string.char(208) .. string.char(209) .. "]") and "ru" or "en"
   end
-  local message = begin({kind = "tts", speech = speech, language = language, once = once})
+  local message = begin({kind = "tts", speech = speech, language = language, switch = switch, once = once})
   if state == "idle" then notify(message) end
 end
 

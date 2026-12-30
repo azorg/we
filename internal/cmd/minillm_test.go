@@ -1,0 +1,582 @@
+// File: "minillm_test.go"
+
+package cmd
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/localllm"
+)
+
+// minillmFakeServer emulates a running we-minillm server: GET /v1/models
+// advertises owned_by we-minillm and POST /v1/chat/completions returns an
+// OpenAI-style completion, recording the requested model ids.
+type minillmFake struct {
+	mu     sync.Mutex
+	models []string
+}
+
+// lastModel returns the model id of the last chat completion request.
+func (f *minillmFake) lastModel() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if len(f.models) == 0 {
+		return ""
+	}
+	return f.models[len(f.models)-1]
+}
+
+// minillmFakeServer starts the emulated we-minillm server for the test.
+func minillmFakeServer(t *testing.T) (*httptest.Server, *minillmFake) {
+	t.Helper()
+	fake := &minillmFake{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/v1/models":
+			_, _ = io.WriteString(w, `{"object":"list","data":[{"id":"qwen3-0.6b","object":"model","owned_by":"we-minillm"}]}`)
+		case r.Method == http.MethodPost && r.URL.Path == "/v1/chat/completions":
+			var body struct {
+				Model string `json:"model"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			fake.mu.Lock()
+			fake.models = append(fake.models, body.Model)
+			fake.mu.Unlock()
+			_, _ = io.WriteString(w, `{"id":"chatcmpl-1","object":"chat.completion","created":1,"model":"minillm","choices":[{"index":0,"message":{"role":"assistant","content":"hi"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv, fake
+}
+
+// minillmTestEnv isolates we-minillm discovery from the host: a fresh agent
+// directory, a fresh HOME, no model override and the given endpoint and
+// executable path.
+func minillmTestEnv(t *testing.T, serverURL, binPath string) string {
+	t.Helper()
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	t.Setenv("WE_MINILLM_URL", serverURL)
+	t.Setenv("WE_MINILLM_BIN", binPath)
+	t.Setenv("WE_MINILLM_MODEL", "")
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	t.Setenv("OPENAI_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
+	t.Setenv("GOOGLE_API_KEY", "")
+	return agentDir
+}
+
+// minillmMissingBin returns a non-existent we-minillm path for the test.
+func minillmMissingBin(t *testing.T) string {
+	t.Helper()
+	return filepath.Join(t.TempDir(), "missing-we-minillm")
+}
+
+// TestMinillmAppletStatusRunning checks `we minillm [status]` against a
+// running fake we-minillm server.
+func TestMinillmAppletStatusRunning(t *testing.T) {
+	srv, _ := minillmFakeServer(t)
+	minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+	for _, args := range [][]string{{"minillm"}, {"minillm", "status"}} {
+		code, out, errOut := runMain(t, args...)
+		if code != 0 {
+			t.Fatalf("%v: code=%d out=%q err=%q", args, code, out, errOut)
+		}
+		if !strings.Contains(out, "we/minillm: running") {
+			t.Errorf("%v: stdout missing running status: %q", args, out)
+		}
+	}
+}
+
+// TestMinillmAppletUnavailableAndUsage checks the unavailable exit code,
+// usage errors and help output of `we minillm`.
+func TestMinillmAppletUnavailableAndUsage(t *testing.T) {
+	minillmTestEnv(t, "http://127.0.0.1:1", minillmMissingBin(t))
+	for _, args := range [][]string{{"minillm"}, {"minillm", "status"}} {
+		code, out, errOut := runMain(t, args...)
+		if code != 1 {
+			t.Fatalf("%v: code=%d out=%q err=%q", args, code, out, errOut)
+		}
+		if !strings.Contains(out, "we/minillm: unavailable") {
+			t.Errorf("%v: stdout missing unavailable status: %q", args, out)
+		}
+	}
+	code, out, errOut := runMain(t, "minillm", "bogus")
+	if code != 2 || out != "" || !strings.Contains(errOut, "usage: we minillm [status]") {
+		t.Errorf("unknown arg: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMain(t, "minillm", "--help")
+	if code != 0 || errOut != "" || !strings.Contains(out, "we minillm [status]") || !strings.Contains(out, "Examples:") {
+		t.Errorf("help: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
+// TestRunMinillmExplicit checks `we run --minillm` with a running server and
+// the automatic fallback disabled: explicit selection must still work, the
+// request must use the runtime model id and no last-model is recorded.
+func TestRunMinillmExplicit(t *testing.T) {
+	srv, fake := minillmFakeServer(t)
+	agentDir := minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+	t.Setenv("WE_LOCAL_LLM", "off")
+	t.Chdir(t.TempDir())
+	code, out, errOut := runMain(t, "run", "--minillm", "--no-tools", "--no-session", "hello")
+	if code != 0 {
+		t.Fatalf("run --minillm: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if !strings.Contains(out, "hi") {
+		t.Errorf("stdout = %q, want assistant text hi", out)
+	}
+	if !strings.Contains(errOut, "using runtime model we/minillm") {
+		t.Errorf("stderr = %q, want runtime model diagnostic", errOut)
+	}
+	if got := fake.lastModel(); got != "minillm" {
+		t.Errorf("request model = %q, want minillm", got)
+	}
+	if data, err := os.ReadFile(filepath.Join(agentDir, "models.yaml")); err == nil && strings.Contains(string(data), "minillm") {
+		t.Errorf("models.yaml unexpectedly contains runtime model: %s", data)
+	}
+}
+
+// TestRunMinillmUnavailableAndConflict checks the run error paths of
+// --minillm: unavailable runtime and combining with --provider/--model.
+func TestRunMinillmUnavailableAndConflict(t *testing.T) {
+	minillmTestEnv(t, "http://127.0.0.1:1", minillmMissingBin(t))
+	t.Chdir(t.TempDir())
+	code, _, errOut := runMain(t, "run", "--minillm", "--no-tools", "--no-session", "hello")
+	if code != 2 || !strings.Contains(errOut, "we/minillm is not available") {
+		t.Errorf("unavailable: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = runMain(t, "run", "--minillm", "--model", "x", "hello")
+	if code != 2 || !strings.Contains(errOut, "cannot combine") {
+		t.Errorf("conflict with --model: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = runMain(t, "run", "--minillm", "--provider", "p", "hello")
+	if code != 2 || !strings.Contains(errOut, "cannot combine") {
+		t.Errorf("conflict with --provider: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = runMain(t, "run", "--preview-request", "--minillm", "--no-tools", "--no-session", "hello")
+	if code != 2 || !strings.Contains(errOut, "we/minillm is not available") {
+		t.Errorf("preview unavailable: code=%d err=%q", code, errOut)
+	}
+}
+
+// TestRunPreviewMinillmDoesNotSpawn checks that `we run --preview-request
+// --minillm` never launches we-minillm even when it is startable.
+func TestRunPreviewMinillmDoesNotSpawn(t *testing.T) {
+	dir := t.TempDir()
+	marker := filepath.Join(dir, "spawned.marker")
+	script := filepath.Join(dir, "we-minillm")
+	body := "#!/bin/sh\necho started > \"" + marker + "\"\nexit 1\n"
+	if err := os.WriteFile(script, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	modelFile := filepath.Join(dir, "model.gguf")
+	if err := os.WriteFile(modelFile, []byte("weights"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	minillmTestEnv(t, "http://127.0.0.1:1", script)
+	t.Setenv("WE_MINILLM_MODEL", modelFile)
+	t.Chdir(dir)
+	code, out, errOut := runMain(t, "run", "--preview-request", "--minillm", "--no-tools", "--no-session", "hello")
+	if code != 0 {
+		t.Fatalf("preview --minillm: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if strings.TrimSpace(out) == "" {
+		t.Errorf("preview produced no output (err=%q)", errOut)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Errorf("we-minillm was spawned during --preview-request (marker %s exists)", marker)
+	}
+}
+
+// TestTuiMinillmUnavailableAndConflict checks the TUI --minillm error paths.
+func TestTuiMinillmUnavailableAndConflict(t *testing.T) {
+	minillmTestEnv(t, "http://127.0.0.1:1", minillmMissingBin(t))
+	t.Chdir(t.TempDir())
+	code, _, errOut := runMain(t, "tui", "--minillm")
+	if code != 2 || !strings.Contains(errOut, "we/minillm is not available") {
+		t.Errorf("tui --minillm unavailable: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = runMain(t, "tui", "--minillm", "--model", "x")
+	if code != 2 || !strings.Contains(errOut, "cannot combine") {
+		t.Errorf("tui --minillm --model: code=%d err=%q", code, errOut)
+	}
+}
+
+// TestRunAutoFallbackMinillm checks the run-level zero-config fallback: with
+// no configured models and a running we-minillm server the default model
+// becomes we/minillm and the run succeeds.
+func TestRunAutoFallbackMinillm(t *testing.T) {
+	srv, fake := minillmFakeServer(t)
+	minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+	t.Setenv("WE_LOCAL_LLM", "auto")
+	t.Setenv("WE_OLLAMA_URL", "http://127.0.0.1:1")
+	t.Setenv("WE_LLAMACPP_URL", "http://127.0.0.1:1")
+	t.Chdir(t.TempDir())
+	code, out, errOut := runMain(t, "run", "--no-tools", "--no-session", "hello")
+	if code != 0 {
+		t.Fatalf("auto fallback run: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if !strings.Contains(out, "hi") {
+		t.Errorf("stdout = %q, want assistant text hi", out)
+	}
+	if !strings.Contains(errOut, "we-minillm") {
+		t.Errorf("stderr = %q, want zero-config fallback note", errOut)
+	}
+	if got := fake.lastModel(); got != "minillm" {
+		t.Errorf("request model = %q, want minillm", got)
+	}
+}
+
+// TestMinillmControllerAndRef covers the controller adapter used by the TUI
+// and the runtime reference predicate.
+func TestMinillmControllerAndRef(t *testing.T) {
+	t.Run("nil controller and nil runtime", func(t *testing.T) {
+		var nilCtrl *minillmController
+		if got := nilCtrl.Status(); got != "we/minillm: unavailable" {
+			t.Errorf("nil Status = %q", got)
+		}
+		if _, err := nilCtrl.Ensure(); err == nil {
+			t.Error("nil Ensure = nil error, want error")
+		}
+		nilCtrl.Register(nil)
+		if got := nilCtrl.Off(); got != "" {
+			t.Errorf("nil Off = %q, want empty", got)
+		}
+		empty := &minillmController{}
+		if got := empty.Status(); got != "we/minillm: unavailable" {
+			t.Errorf("empty Status = %q", got)
+		}
+		if _, err := empty.Ensure(); err == nil {
+			t.Error("empty Ensure = nil error, want error")
+		}
+		empty.Register(nil)
+		if got := empty.Off(); got != "" {
+			t.Errorf("empty Off = %q, want empty", got)
+		}
+	})
+
+	t.Run("running server", func(t *testing.T) {
+		srv, _ := minillmFakeServer(t)
+		agentDir := minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+		rt := localllm.NewRuntime(agentDir)
+		defer rt.Close()
+		ctrl := &minillmController{rt: rt}
+		if got := ctrl.Status(); !strings.Contains(got, "we/minillm: running") {
+			t.Errorf("Status = %q, want running", got)
+		}
+		msg, err := ctrl.Ensure()
+		if err != nil || !strings.Contains(msg, "running at "+srv.URL) {
+			t.Errorf("Ensure = %q, %v, want running at %s", msg, err, srv.URL)
+		}
+		cfg := &config.Config{}
+		ctrl.Register(cfg)
+		if _, ok := cfg.RuntimeProviders[localllm.RuntimeProviderName]; !ok {
+			t.Errorf("Register did not add runtime provider: %+v", cfg.RuntimeProviders)
+		}
+		if got := ctrl.Off(); got != "" {
+			t.Errorf("Off without configured default = %q, want empty", got)
+		}
+	})
+
+	t.Run("off returns configured default", func(t *testing.T) {
+		srv, _ := minillmFakeServer(t)
+		agentDir := minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+		code, out, errOut := runMain(t, "models", "add", "--provider", "local", "--api", "ollama",
+			"--base-url", "http://127.0.0.1:1", "--model", "m1", "--default-model", "local/m1")
+		if code != 0 {
+			t.Fatalf("models add: code=%d out=%q err=%q", code, out, errOut)
+		}
+		rt := localllm.NewRuntime(agentDir)
+		defer rt.Close()
+		ctrl := &minillmController{rt: rt, workDir: t.TempDir(), trustedProject: true}
+		if got := ctrl.Off(); got != "local/m1" {
+			t.Errorf("Off = %q, want local/m1", got)
+		}
+	})
+
+	t.Run("runtime reference predicate", func(t *testing.T) {
+		cases := []struct {
+			ref  string
+			want bool
+		}{
+			{"", false},
+			{"we/minillm", true},
+			{"we/minillm:high", true},
+			{" we/minillm ", true},
+			{"we/other", true},
+			{"local/m1", false},
+			{"bad", false},
+		}
+		for _, tc := range cases {
+			if got := isRuntimeMinillmRef(tc.ref); got != tc.want {
+				t.Errorf("isRuntimeMinillmRef(%q) = %v, want %v", tc.ref, got, tc.want)
+			}
+		}
+	})
+}
+
+// TestTuiMinillmSelectsPseudoModel drives the interactive line-mode TUI with a
+// running fake we-minillm: /minillm selects we/minillm, a prompt uses it, and
+// /minillm off returns to the configured default.
+func TestTuiMinillmSelectsPseudoModel(t *testing.T) {
+	srv, fake := minillmFakeServer(t)
+	agentDir := minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+	writeKeylessLocalModels(t, agentDir)
+	t.Chdir(t.TempDir())
+	var out, diag strings.Builder
+	input := "/minillm status\n/minillm\nhello\n/preview-request hello\n/minillm off\n/quit\n"
+	code := Main([]string{"we", "tui", "--no-session", "--no-extensions", "--no-mcp"},
+		IO{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &diag})
+	if code != 0 {
+		t.Fatalf("tui /minillm: code=%d out=%q err=%q", code, out.String(), diag.String())
+	}
+	text := out.String()
+	for _, want := range []string{"we/minillm: running", "model: we/minillm", "hi", `"model": "minillm"`, "model: local/m"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("tui output missing %q:\n%s", want, text)
+		}
+	}
+	if got := fake.lastModel(); got != "minillm" {
+		t.Errorf("request model = %q, want minillm", got)
+	}
+}
+
+// TestTuiMinillmFlagSelectsAtStart checks --minillm on we tui: the runtime
+// pseudo-model is selected before the session starts even with no models.yaml.
+func TestTuiMinillmFlagSelectsAtStart(t *testing.T) {
+	srv, fake := minillmFakeServer(t)
+	minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+	t.Chdir(t.TempDir())
+	var out, diag strings.Builder
+	code := Main([]string{"we", "tui", "--minillm", "--no-session", "--no-extensions", "--no-mcp"},
+		IO{Stdin: strings.NewReader("hello\n/quit\n"), Stdout: &out, Stderr: &diag})
+	if code != 0 {
+		t.Fatalf("tui --minillm: code=%d out=%q err=%q", code, out.String(), diag.String())
+	}
+	if !strings.Contains(out.String(), "hi") {
+		t.Errorf("tui --minillm output missing assistant text: %q", out.String())
+	}
+	if got := fake.lastModel(); got != "minillm" {
+		t.Errorf("request model = %q, want minillm", got)
+	}
+	if _, err := os.Stat(filepath.Join(config.DefaultDir(), "models.yaml")); err == nil {
+		t.Errorf("--minillm must not write models.yaml")
+	}
+}
+
+// TestTuiAutoFallbackMinillmNote checks the TUI zero-config fallback: with no
+// configured models and a running we-minillm the fallback note is printed and
+// the default model becomes we/minillm.
+func TestTuiAutoFallbackMinillmNote(t *testing.T) {
+	srv, _ := minillmFakeServer(t)
+	minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+	t.Setenv("WE_LOCAL_LLM", "auto")
+	t.Setenv("WE_OLLAMA_URL", "http://127.0.0.1:1")
+	t.Setenv("WE_LLAMACPP_URL", "http://127.0.0.1:1")
+	t.Chdir(t.TempDir())
+	var out, diag strings.Builder
+	code := Main([]string{"we", "tui", "--no-session", "--no-extensions", "--no-mcp"},
+		IO{Stdin: strings.NewReader("/quit\n"), Stdout: &out, Stderr: &diag})
+	if code != 0 {
+		t.Fatalf("tui auto fallback: code=%d out=%q err=%q", code, out.String(), diag.String())
+	}
+	if !strings.Contains(diag.String(), "using local we-minillm") {
+		t.Errorf("stderr = %q, want zero-config we-minillm note", diag.String())
+	}
+}
+
+// TestTuiExplicitModelAndInvalid checks the TUI explicit --model path with a
+// configured model and the unknown-model error path.
+func TestTuiExplicitModelAndInvalid(t *testing.T) {
+	srv, _ := minillmFakeServer(t)
+	agentDir := minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+	writeKeylessLocalModels(t, agentDir)
+	t.Chdir(t.TempDir())
+	var out, diag strings.Builder
+	code := Main([]string{"we", "tui", "--no-session", "--no-extensions", "--no-mcp", "--model", "local/m"},
+		IO{Stdin: strings.NewReader("/quit\n"), Stdout: &out, Stderr: &diag})
+	if code != 0 {
+		t.Fatalf("tui explicit model: code=%d out=%q err=%q", code, out.String(), diag.String())
+	}
+	code, _, errOut := runMain(t, "tui", "--no-session", "--no-extensions", "--no-mcp", "--model", "bogus/m")
+	if code != 2 || !strings.Contains(errOut, "unknown provider") {
+		t.Errorf("tui unknown model: code=%d err=%q", code, errOut)
+	}
+}
+
+// TestMinillmControllerOffErrors covers the Off error paths and the applet
+// metadata methods.
+func TestMinillmControllerOffErrors(t *testing.T) {
+	if got := (minillmApp{}).Name(); got != "minillm" {
+		t.Errorf("minillmApp.Name = %q, want minillm", got)
+	}
+	if got := (minillmApp{}).Description(); got == "" {
+		t.Error("minillmApp.Description is empty")
+	}
+	t.Run("broken config", func(t *testing.T) {
+		agentDir := minillmTestEnv(t, "http://127.0.0.1:1", minillmMissingBin(t))
+		if err := os.WriteFile(filepath.Join(agentDir, "models.yaml"), []byte("providers: [broken\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		ctrl := &minillmController{rt: localllm.NewRuntime(agentDir), workDir: t.TempDir(), trustedProject: true}
+		if got := ctrl.Off(); got != "" {
+			t.Errorf("Off with broken config = %q, want empty", got)
+		}
+	})
+	t.Run("invalid default model", func(t *testing.T) {
+		agentDir := minillmTestEnv(t, "http://127.0.0.1:1", minillmMissingBin(t))
+		data := "default-model: local/missing\nproviders:\n  local:\n    api: ollama\n    base-url: http://127.0.0.1:1\n    models:\n      m: {}\n"
+		if err := os.WriteFile(filepath.Join(agentDir, "models.yaml"), []byte(data), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		ctrl := &minillmController{rt: localllm.NewRuntime(agentDir), workDir: t.TempDir(), trustedProject: true}
+		if got := ctrl.Off(); got != "" {
+			t.Errorf("Off with invalid default = %q, want empty", got)
+		}
+	})
+}
+
+// TestResolveRunRefDefaults covers resolveRunRef with default-model selectors:
+// the default provider derived through Resolve (auto) and the configured
+// default-model fallback when it does not resolve.
+func TestResolveRunRefDefaults(t *testing.T) {
+	cfg := config.Config{
+		DefaultModel: "auto",
+		Providers: map[string]config.Provider{
+			"local": {API: "ollama", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{"m": {}}},
+		},
+	}
+	if ref, err := resolveRunRef(cfg, "", ""); err != nil || ref != "local/m" {
+		t.Errorf("resolveRunRef(auto) = %q, %v, want local/m", ref, err)
+	}
+	fallback := config.Config{
+		DefaultModel: "local/missing",
+		Providers: map[string]config.Provider{
+			"local": {API: "ollama", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{"m": {}}},
+		},
+	}
+	if ref, err := resolveRunRef(fallback, "", ""); err != nil || ref != "local/missing" {
+		t.Errorf("resolveRunRef(fallback) = %q, %v, want local/missing", ref, err)
+	}
+}
+
+// TestMinillmUnknownSingleDashFlag checks the extension-flag parse error path
+// for a single-dash unknown flag in run and tui.
+func TestMinillmUnknownSingleDashFlag(t *testing.T) {
+	minillmTestEnv(t, "http://127.0.0.1:1", minillmMissingBin(t))
+	t.Chdir(t.TempDir())
+	code, _, errOut := runMain(t, "run", "-zz", "hello")
+	if code != 2 || !strings.Contains(errOut, "flag provided but not defined") {
+		t.Errorf("run -zz: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = runMain(t, "tui", "-zz")
+	if code != 2 || !strings.Contains(errOut, "flag provided but not defined") {
+		t.Errorf("tui -zz: code=%d err=%q", code, errOut)
+	}
+}
+
+// TestRunMinillmSessionSelectors checks that --minillm runs with the session
+// id and session name selectors and persists the session header model.
+func TestRunMinillmSessionSelectors(t *testing.T) {
+	srv, _ := minillmFakeServer(t)
+	minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+	sessionDir := t.TempDir()
+	t.Chdir(t.TempDir())
+	code, out, errOut := runMain(t, "run", "--minillm", "--no-tools", "--session-id", "sid-minillm", "--session-dir", sessionDir, "hello")
+	if code != 0 || !strings.Contains(out, "hi") {
+		t.Fatalf("run --minillm --session-id: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMain(t, "run", "--minillm", "--no-tools", "--session", "sess-minillm", "--session-dir", sessionDir, "hello")
+	if code != 0 || !strings.Contains(out, "hi") {
+		t.Fatalf("run --minillm --session: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
+// TestTuiMinillmModelThinkingSuffix checks the TUI explicit model with a
+// thinking suffix in the reference: the suffix becomes the initial thinking.
+func TestTuiMinillmModelThinkingSuffix(t *testing.T) {
+	srv, _ := minillmFakeServer(t)
+	agentDir := minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+	writeKeylessLocalModels(t, agentDir)
+	t.Chdir(t.TempDir())
+	var out, diag strings.Builder
+	code := Main([]string{"we", "tui", "--no-session", "--no-extensions", "--no-mcp", "--model", "local/m:high"},
+		IO{Stdin: strings.NewReader("/quit\n"), Stdout: &out, Stderr: &diag})
+	if code != 0 {
+		t.Fatalf("tui --model with thinking suffix: code=%d out=%q err=%q", code, out.String(), diag.String())
+	}
+}
+
+// TestTuiMinillmPreviewerWebAndMaxTokens covers the previewer paths in the
+// TUI --minillm session: model max-tokens override and web tools enabled.
+func TestTuiMinillmPreviewerWebAndMaxTokens(t *testing.T) {
+	srv, _ := minillmFakeServer(t)
+	agentDir := minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+	models := "default-model: local/m\nproviders:\n  local:\n    api: ollama\n    base-url: http://127.0.0.1:1\n    models:\n      m:\n        max-tokens: 1024\n"
+	if err := os.WriteFile(filepath.Join(agentDir, "models.yaml"), []byte(models), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(t.TempDir())
+	var out, diag strings.Builder
+	input := "/web on\n/preview-request hello\n/quit\n"
+	code := Main([]string{"we", "tui", "--no-session", "--no-extensions", "--no-mcp"},
+		IO{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &diag})
+	if code != 0 {
+		t.Fatalf("tui preview: code=%d out=%q err=%q", code, out.String(), diag.String())
+	}
+	text := out.String()
+	for _, want := range []string{`"max_tokens": 1024`, "web_search"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("preview output missing %q:\n%s", want, text)
+		}
+	}
+}
+
+// TestTuiMinillmSessionErrors covers the TUI session selection error path and
+// the resumed session name override.
+func TestTuiMinillmSessionErrors(t *testing.T) {
+	srv, _ := minillmFakeServer(t)
+	minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+	sessionDir := t.TempDir()
+	t.Chdir(t.TempDir())
+	var out, diag strings.Builder
+	code := Main([]string{"we", "tui", "--no-extensions", "--no-mcp", "--session-dir", sessionDir, "--session", filepath.Join(sessionDir, "missing-session")},
+		IO{Stdin: strings.NewReader("/quit\n"), Stdout: &out, Stderr: &diag})
+	if code != 1 || !strings.Contains(diag.String(), "load session") {
+		t.Errorf("tui missing session: code=%d err=%q", code, diag.String())
+	}
+}
+
+// TestRunMinillmJSONSessionSaveError covers the JSON mode session save error
+// path: the session directory is a regular file.
+func TestRunMinillmJSONSessionSaveError(t *testing.T) {
+	srv, _ := minillmFakeServer(t)
+	minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+	dir := t.TempDir()
+	notADir := filepath.Join(dir, "session-file")
+	if err := os.WriteFile(notADir, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	code, out, errOut := runMain(t, "run", "--minillm", "--no-tools", "--mode", "json", "--session-dir", notADir, "hello")
+	if code != 1 || !strings.Contains(errOut, "save session") {
+		t.Errorf("run json session save error: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
+// EOF: "minillm_test.go"

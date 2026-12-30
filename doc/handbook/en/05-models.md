@@ -54,6 +54,63 @@ Supported APIs: `anthropic-messages`, `openai-completions`,
 - For a self-signed gateway — explicit opt-in `tls-insecure` on the provider
   or model (false by default); warning in the log and `we doctor`.
 
+## Zero-config local model
+
+When `~/.we/models.yaml` has no configured models, `we` picks a local LLM on
+loopback:
+
+1. Ollama — probes `GET /api/tags` on `WE_OLLAMA_URL` (default
+   `http://127.0.0.1:11434`).
+2. OpenAI-compatible server (llama.cpp) — probes `GET /v1/models` on
+   `WE_LLAMACPP_URL` (default `http://127.0.0.1:8080/v1`).
+3. A running `we-minillm` — probes `GET /v1/models` on `WE_MINILLM_URL`
+   (default `http://127.0.0.1:11435`); a server answering with
+   `owned_by: we-minillm` is reused as the runtime pseudo-model
+   `we/minillm` and no second process is started.
+4. `we-minillm serve` — spawned as a child process only when `we-minillm` is
+   not running, the `we-minillm` executable (`WE_MINILLM_BIN`, next to `we`
+   or in `PATH`) and the weights
+   `WE_MINILLM_MODEL` / `<agentDir>/models/Qwen3-0.6B-Q4_K_M.gguf` /
+   `~/.we/models/Qwen3-0.6B-Q4_K_M.gguf` exist.
+
+`WE_LOCAL_LLM` selects the mode: `auto` (default), `off` (disable the
+automatic fallback), `ollama`, `llamacpp`, `minillm`. Only loopback
+addresses are probed. The `we-minillm` source gives the runtime
+pseudo-model `we/minillm` (an empty `default-model` is filled with
+`we/minillm`); Ollama and llama.cpp give the provider `local/<model>`.
+
+### Explicit choice of `we/minillm`
+
+The runtime pseudo-model `we/minillm` (provider `we`, API
+`openai-completions`, context 8192) lives only in process memory: it is
+never written to `models.yaml` and never appears in `/model`, `/models` or
+`we models list`; the provider name `we` is reserved in `models.yaml`. The
+pseudo-model resolves only while `we-minillm` is available (already
+running or startable from the executable file and the weights).
+
+```bash
+we minillm               # availability of we/minillm (exit 0/1)
+we run --minillm "..."   # explicitly select we/minillm
+we tui --minillm         # explicitly select we/minillm in the TUI
+```
+
+- `/minillm [on|status|off]` in the TUI: `on` (or no arguments) activates
+  `we/minillm` in the current session, `status` reports availability
+  without starting a process, `off` returns to the configured model;
+  `models.yaml` and `last-model` are not modified.
+- `WE_LOCAL_LLM=off` disables only the automatic fallback: explicit
+  `/minillm`, `we minillm` and `--minillm` keep working.
+- `we-minillm` accepts `minillm` as a model alias
+  (`/v1/chat/completions`, `/v1/models/minillm`).
+- `make install` builds and installs `we-minillm` next to `we`
+  (`make uninstall` removes it, Linux only).
+
+```bash
+make build-minillm       # bin/we-minillm (separate module, Linux only)
+we-minillm download      # Qwen3-0.6B Q4_K_M weights (Apache-2.0) to ~/.we/models
+we-minillm serve         # OpenAI-compatible API on 127.0.0.1
+```
+
 ## Local models and diagnostics
 
 - Ollama: `we models provider add local --api ollama --base-url http://127.0.0.1:11434`.

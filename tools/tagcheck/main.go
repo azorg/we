@@ -34,6 +34,7 @@ var externalPrefixes = []string{
 	"internal/idx/mcp.go",        // stdio MCP protocol
 	"internal/tools/builtins.go", // LLM tool-call argument schemas
 	"internal/tools/web.go",      // LLM tool-call argument schemas
+	"minillm/server/",            // OpenAI-compatible HTTP wire format
 }
 
 // legacyTagFields lists individual legacy compatibility fields that must keep

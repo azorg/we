@@ -157,6 +157,19 @@ Speech output commands (flat names matching TUI /say-*): deterministic test
 phrase, voice listing/selection, spoken answers (\fBsay-read
 [on|off|once|toggle|status]\fR; \fBonce\fR speaks the next answer, then
 turns reading off), engine/player settings and playback stop.
+.TP
+.B minillm \fR[status]
+Print the availability of the local runtime pseudo-model \fBwe/minillm\fR
+and the \fBwe-minillm\fR executable: exit code 0 when available (a running
+server, or startable from the executable file and the weights), 1 when unavailable,
+2 on usage errors (unknown or extra arguments); \fB\-h\fR/\fB\-\-help\fR are
+supported. \fBwe/minillm\fR is a runtime-only pseudo-model (provider
+\fBwe\fR, model \fBminillm\fR, API \fBopenai-completions\fR, base URL =
+loopback \fBWE_MINILLM_URL\fR + \fB/v1\fR, context 8192, no tool calls)
+that lives only in process memory (\fBconfig.RuntimeProviders\fR): it is
+never written to \fImodels.yaml\fR and never appears in \fB/model\fR,
+\fB/models\fR or \fBwe models list\fR; the provider name \fBwe\fR is
+reserved in \fImodels.yaml\fR (validation error).
 .SH CHAINING COMMANDS
 Use the token \fB-then\fR or \fB--then\fR (one or two leading dashes, as
 the flag package accepts) to run several commands in one command
@@ -234,6 +247,13 @@ Provider name; defaults to the configured default provider.
 .BI \-\-model " REF"
 Model identifier or \fIprovider/model[:thinking]\fR.
 .TP
+.B \-\-minillm
+Explicitly select the runtime pseudo-model \fBwe/minillm\fR regardless of
+the models configured in \fImodels.yaml\fR; if \fBwe-minillm\fR is
+unavailable, print \fBwe run: we/minillm is not available: ...\fR to stderr
+and exit with code 2. Skips the automatic zero-config fallback and does not
+write the last-model file. Also accepted by \fBwe tui\fR.
+.TP
 .BI \-\-api-key " KEY"
 API key override. Prefer environment variables or \fBwe auth set\fR.
 .TP
@@ -269,6 +289,13 @@ Maximum response tokens per model call.
 .TP
 .BI \-\-max-steps " N"
 Step checkpoint interval; productive windows continue automatically (ADR-0033).
+.SS tui options
+.TP
+.B \-\-minillm
+Explicitly select \fBwe/minillm\fR in the interactive TUI regardless of
+\fImodels.yaml\fR; on unavailability print \fBwe tui: we/minillm is not
+available: ...\fR to stderr and exit with code 2. Does not write the
+last-model file.
 .SH ENVIRONMENT
 .TP
 .B WE_AGENT_DIR
@@ -297,6 +324,18 @@ Credential for Anthropic Messages providers.
 .TP
 .B GOOGLE_API_KEY, GEMINI_API_KEY
 Credential for Google Generative AI providers.
+.TP
+.B WE_LOCAL_LLM
+Zero-config local model mode: \fBauto\fR (default), \fBoff\fR, \fBollama\fR,
+\fBllamacpp\fR, \fBminillm\fR. \fBoff\fR disables only the automatic
+fallback; explicit \fB/minillm\fR, \fBwe minillm\fR and \fB\-\-minillm\fR
+remain usable.
+.TP
+.B WE_MINILLM_URL, WE_MINILLM_BIN, WE_MINILLM_MODEL
+Loopback URL of \fBwe-minillm\fR (default \fIhttp://127.0.0.1:11435\fR),
+its executable path (default: next to \fBwe\fR, then \fBPATH\fR) and the
+weights path (default \fI<agentDir>/models/Qwen3-0.6B-Q4_K_M.gguf\fR, then
+\fI~/.we/models/Qwen3-0.6B-Q4_K_M.gguf\fR).
 .SH FILES
 .TP
 .I ~/.we/config.yaml
@@ -341,6 +380,9 @@ we "explain internal/cmd"
 we --no-session -- "-leading dash prompt"
 we -p "explain internal/cmd"
 we run --model local/llama3.1 "list Go files"
+we minillm
+we minillm status
+we run --minillm "hello"
 we config
 we config theme
 we config theme gost
@@ -379,7 +421,9 @@ The interactive TUI uses one command registry; every command below supports
 live completion and built-in help through \fB/help\fR, \fB/help <command>\fR and
 \fB/<command> \-h\fR/\fB\-\-help\fR (without executing the action):
 .PP
-Models/settings: \fB/ext\fR, \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR, \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR, \fB/redaction\fR.
+Models/settings: \fB/ext\fR, \fB/model\fR, \fB/minillm\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR, \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR, \fB/redaction\fR.
+.PP
+\fB/minillm [on|status|off]\fR activates the runtime pseudo-model \fBwe/minillm\fR: \fBon\fR (or no argument) probes a running \fBwe-minillm\fR or starts \fBwe-minillm serve\fR, registers the runtime provider in the session configuration and switches the active session model to \fBwe/minillm\fR; \fBstatus\fR reports availability without starting a process; \fBoff\fR returns to the configured default model. It never writes \fImodels.yaml\fR or the last-model file and never adds \fBwe/minillm\fR to \fB/model\fR or \fB/models\fR.
 .PP
 Privacy: \fB/preview-request\fR.
 .PP
