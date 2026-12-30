@@ -115,8 +115,8 @@ func (a flatVoiceApp) Run(ctx context.Context, streams IO, args []string) int {
 			return 2
 		}
 		settings := voiceSettings()
-		outWritef(streams.Stdout, "Say settings: language=%s read_enabled=%t engine=%s player=%s voice=%s\n",
-			settings.Language, settings.ReadEnabled, settings.Engine, settings.Player, settings.Voice)
+		outWritef(streams.Stdout, "Say settings: language=%s read_enabled=%t read_once=%t engine=%s player=%s voice=%s\n",
+			settings.Language, settings.ReadEnabled, settings.ReadOnce, settings.Engine, settings.Player, settings.Voice)
 		return 0
 	case "say-stop":
 		if len(args) != 0 {
@@ -265,33 +265,47 @@ func voiceSettingCLI(streams IO, prefix, label, key string, choices []string, ar
 	return 0
 }
 
+// sayReadMode returns the effective spoken-answer mode: off, on, or once.
+func sayReadMode(settings saySettings) string {
+	if !settings.ReadEnabled && !settings.ReadOnce {
+		return "off"
+	}
+	if settings.ReadOnce {
+		return "once"
+	}
+	return "on"
+}
+
 // voiceReadCLI shows or changes spoken-answers reading for new turns.
 func voiceReadCLI(streams IO, args []string) int {
 	if len(args) > 1 {
-		outWriteln(streams.Stderr, "usage: we say-read [on|off|toggle|status]")
+		outWriteln(streams.Stderr, "usage: we say-read [on|off|once|toggle|status]")
 		return 2
 	}
 	action := "status"
 	if len(args) == 1 {
 		action = strings.ToLower(strings.TrimSpace(args[0]))
 	}
-	enabled := voiceSettings().ReadEnabled
+	settings := voiceSettings()
+	mode := sayReadMode(settings)
 	switch action {
 	case "status":
-		if enabled {
-			outWriteln(streams.Stdout, "Voice reading: on")
-		} else {
-			outWriteln(streams.Stdout, "Voice reading: off")
-		}
+		outWritef(streams.Stdout, "Voice reading: %s\n", mode)
 		return 0
 	case "on":
-		enabled = true
+		mode = "on"
 	case "off":
-		enabled = false
+		mode = "off"
+	case "once":
+		mode = "once"
 	case "toggle":
-		enabled = !enabled
+		if mode == "off" {
+			mode = "on"
+		} else {
+			mode = "off"
+		}
 	default:
-		outWriteln(streams.Stderr, "usage: we say-read [on|off|toggle|status]")
+		outWriteln(streams.Stderr, "usage: we say-read [on|off|once|toggle|status]")
 		return 2
 	}
 	handle, err := voiceStore()
@@ -299,15 +313,17 @@ func voiceReadCLI(streams IO, args []string) int {
 		outWritef(streams.Stderr, "we say-read: %v\n", err)
 		return 1
 	}
+	once := mode == "once"
+	enabled := mode != "off"
+	if err := handle.store.Set("read_once", once); err != nil {
+		outWriteln(streams.Stderr, "we say-read: settings write failed")
+		return 1
+	}
 	if err := handle.store.Set("read_enabled", enabled); err != nil {
 		outWriteln(streams.Stderr, "we say-read: settings write failed")
 		return 1
 	}
-	if enabled {
-		outWriteln(streams.Stdout, "Voice reading: on")
-	} else {
-		outWriteln(streams.Stdout, "Voice reading: off")
-	}
+	outWritef(streams.Stdout, "Voice reading: %s\n", mode)
 	return 0
 }
 

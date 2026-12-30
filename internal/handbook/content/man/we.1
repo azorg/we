@@ -154,8 +154,18 @@ the optional local \fBwe-voice-helper\fR from \fBPATH\fR.
 .TP
 .B say-test, say-list, say-select, say-read, say-engine, say-player, say-settings, say-stop
 Speech output commands (flat names matching TUI /say-*): deterministic test
-phrase, voice listing/selection, spoken answers, engine/player settings and
-playback stop.
+phrase, voice listing/selection, spoken answers (\fBsay-read
+[on|off|once|toggle|status]\fR; \fBonce\fR speaks the next answer, then
+turns reading off), engine/player settings and playback stop.
+.SH CHAINING COMMANDS
+Use the exact token \fB--then\fR to run several commands in one command
+line: \fBwe say-read once --then say-test\fR. Segments run sequentially in
+one process; execution stops at the first non-zero exit code, which becomes
+the final code; empty segments are usage errors (code 2). After \fB--\fR the
+token is an ordinary argument. Leading global flags (\fB--agent-dir\fR,
+\fB-C\fR/\fB--workdir\fR, \fB--offline\fR, \fB--verbose\fR,
+\fB--log-*\fR, \fB--priv-guard-off\fR, \fB--tui-mode\fR) apply to all
+segments.
 .TP
 .B version
 Print version, git hash and build time.

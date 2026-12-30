@@ -40,7 +40,8 @@ and exact user grants. The normal `we` installation needs none of these.
   `/say-list` and `/say-select [--lang ru|en] NAME` list or choose a Piper
   voice (checks `.onnx`/`.json` and SHA-256, saves `piper_model`/`piper_sha256`
   or the `_en` pair with `tts_engine=piper`; eSpeak saves `voice`);
-  `/say-read [on|off|toggle|status]` and `Alt+R` control spoken answers;
+  `/say-read [on|off|once|toggle|status]` and `Alt+R` control spoken answers
+  (`once` speaks only the next answer and then turns reading off);
   `/say-engine [espeak|piper]`, `/say-player [paplay|aplay|pw-play]`,
   `/say-settings` and `/say-stop` manage output. `/voice-shortcuts` and
   `/voice-shortcuts-wizard` list, validate, reset, or interactively change
@@ -67,15 +68,17 @@ text uses the matching model for each script.
 
 ## Spoken answers
 
-Only `response_presented` with reason `completed` can trigger automatic
-playback. The source Markdown must contain complete, non-nested pairs of
+Only `response_presented` with reason `completed` for the current session
+and a frontend `cli`, `line`, `regular`, or `fullscreen` can trigger automatic
+playback; one-shot CLI runs stay alive while a task started by that event is
+still running. The source Markdown must contain complete, non-nested pairs of
 `<!-- voice-v1:say -->` and `<!-- voice-v1:end -->` on exact unindented lines
 outside code, quotes, and HTML blocks. The content must be plain text: no
 code fences, links, SSML, or phoneme syntax. Unmarked or invalid replies are
 silent; there is no fallback to reading the entire reply. The renderer removes
 only the recognized marker lines, preserving all other Markdown and leaving
 the original unchanged. Reading mode adds one format instruction to the request
-context at step zero, in Russian by default or in the configured language.
+context at every model step, in Russian by default or in the configured language.
 
 ## Helper, permissions, and limits
 
@@ -125,6 +128,7 @@ One desired helper operation, constructed before reserving a task.
 - `@field switch? boolean Enable the two-voice RU/EN tandem.`
 - `@field language? string Playback language override.`
 - `@field test? boolean Show the playback test widget.`
+- `@field once? boolean This playback consumes a one-shot reading request.`
 
 ### `VoiceTask`
 
@@ -138,6 +142,7 @@ A live task and its in-memory protocol state.
 - `@field started? boolean Whether start or speak was written.`
 - `@field capture? boolean Whether capture_started was received.`
 - `@field test? boolean Whether playback is user-requested diagnostics.`
+- `@field once? boolean Whether playback consumes a one-shot reading request.`
 - `@field say? boolean Whether this playback shows chunk progress for /say.`
 - `@field file? string File path for helper speech reading.`
 - `@field out? string Output audio path for saving speech.`
@@ -219,6 +224,12 @@ Block HTML tags that suspend Markdown until a blank line.
 ### `local read_fallback`
 
 In-memory read toggle, used only when the settings write bridge is absent.
+
+- `@type boolean|nil`
+
+### `local read_once_fallback`
+
+In-memory one-shot flag, used only when the settings write bridge is absent.
 
 - `@type boolean|nil`
 
@@ -695,19 +706,30 @@ Speak the deterministic test phrase in the current language.
 - `@param args table|nil Command arguments after say-test.`
 - `@return string Short status.`
 
-### `local set_read(enabled, toggle)`
+### `local set_read(enabled, once, toggle)`
 
 Set reading preference, with an in-memory fallback only when settings writes are unavailable.
 
 - `@param enabled boolean Desired preference.`
+- `@param once boolean Read only the next completed answer, then turn off.`
 - `@param toggle boolean Whether this change came from a toggle or shortcut.`
 - `@return boolean Whether the preference changed successfully.`
+
+### `local clear_once()`
+
+Clear one-shot reading after the next eligible answer was consumed.
+
+### `local reading_active()`
+
+Report whether answer reading is currently enabled, including a one-shot request.
+
+- `@return boolean Whether the next answer may be read.`
 
 ### `local voice_read(action)`
 
 Toggle, set, or report reading preference without opening audio when off.
 
-- `@param action unknown Optional on, off, toggle, or status.`
+- `@param action unknown Optional on, off, once, toggle, or status.`
 - `@return string Short status.`
 
 ### `local doctor()`
@@ -878,7 +900,7 @@ Dispatch one flat slash command; no command can insert or submit text.
 
 ### `request_append(stage, data)`
 
-Append one instruction at context step zero when playback is enabled.
+Append the voice-v1 instruction at every context step while reading is enabled.
 
 - `@param stage string Request append stage.`
 - `@param data table|nil Host request metadata.`

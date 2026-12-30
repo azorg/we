@@ -2707,3 +2707,13 @@ D-232 ПРИНЯТО 2026-12-24 (вариант C, согласован с Ав�
 | Покрытие: Lua/TUI/Go тесты доставки и пробелов | `extensions/voice/main_test.lua`, `internal/tui/uihost_test.go`, `pkg/ext/lua_async_submit_test.go` | 2026-12-30 | высокая |
 
 Пересмотр при изменении правил доставки в редактор или после инцидента, не позднее 2027-03-30.
+
+`D-305` ПРИНЯТО Автором 2026-12-30 (две доработки голосовых команд и CLI). (1) `say-read` получает режим `once` (`/say-read once`, `we say-read once`): чтение включается только для следующего завершённого ответа текущего сеанса, а затем возвращается в `off` (`read_enabled=false`, `read_once=false`), даже если ответ неразмеченный или невалидный; `voice-v1`-инструкция в `request_append` действует и при `once`; `on`/`off`/`toggle`/`Alt+R` сбрасывают `read_once`; в настройках расширения добавлен ключ `read_once` (default `false`), а `we say-read status` печатает `off|on|once`. (2) В CLI добавлено последовательное выполнение нескольких команд точным токеном `--then`: `we <команда1> [...] --then <команда2> [...]` (`REQ-CLI-011`, `SPEC-D` §2.1). Сегменты выполняются последовательно в одном процессе; при ненулевом коде возврата предыдущей команды следующие не выполняются, итоговый код — код первого неуспешного сегмента; пустой сегмент — код 2; после `--` токен `--then` — обычный операнд; ведущие глобальные флаги повторяются для всех сегментов. Флаг `-a` как разделитель не вводится (занят алиасом `--approve`). Реализация: `extensions/voice/{main.lua,main_test.lua,manifest.yaml,SKILL.md,doc.lua}`, `internal/cmd/{cmd.go,then_test.go,say.go,voice.go,help.go,say_test.go}`, `doc/SPEC/{SPEC.md,SPEC-D-interfaces.md,SPEC-Y-text-speech.md,SPEC-Q-acceptance.md,SPEC-W-command-map.md,TRACE-MAP.tsv,TRACE.tsv}`, manual/man RU+EN, handbook/README. Push не выполнялся (`D-07`).
+
+| Факт | Источник (URL или файл:строка) | Дата сверки | Уверенность |
+|---|---|---|---|
+| `-a` у `we run`/`we tui` — алиас `--approve`, поэтому разделителем не может быть | `internal/cmd/run.go`, `internal/cmd/tui.go` | 2026-12-30 | высокая |
+| `say-read` и `we say-read` в текущем дереве имеют режимы `on/off/toggle/status` | `extensions/voice/main.lua`, `internal/cmd/voice.go` | 2026-12-30 | высокая |
+| `we` выполняет одну команду за процесс без `--then` | `internal/cmd/cmd.go` | 2026-12-30 | высокая |
+
+Пересмотр при изменении грамматики CLI или режимов чтения, не позднее 2027-03-30.

@@ -313,7 +313,7 @@ we
 ├── say-test [--lang auto|ru|en]            # тестовая фраза (/say-test)
 ├── say-list                                # голоса (/say-list)
 ├── say-select [--lang ru|en] NAME          # выбрать голос (/say-select)
-├── say-read [on|off|toggle|status]         # чтение ответов (/say-read)
+├── say-read [on|off|once|toggle|status]     # чтение ответов; once — следующий ответ, затем off (/say-read)
 ├── say-engine [espeak|piper]               # движок синтеза (/say-engine)
 ├── say-player [paplay|aplay|pw-play]       # проигрыватель (/say-player)
 ├── say-settings                            # настройки и диагностика вывода (/say-settings)

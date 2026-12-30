@@ -79,7 +79,7 @@ func helpSpecs() map[string]helpSpec {
 		"we": {
 			Usage:       "we [options] [--] [@files...] [messages...] | we [global flags] <command> [args...]",
 			Summary:     "We Extend (we) — lightweight local AI coding agent",
-			Description: "we runs cloud and local LLM providers for terminal coding tasks. It supports one-shot prompts with tools, sessions, YAML/JSON configuration, credential storage and multiple provider APIs. Without a registered command, the first non-option argument is treated as a prompt for the default run command (same as we run); use -- to pass a prompt that starts with a dash.",
+			Description: "we runs cloud and local LLM providers for terminal coding tasks. It supports one-shot prompts with tools, sessions, YAML/JSON configuration, credential storage and multiple provider APIs. Without a registered command, the first non-option argument is treated as a prompt for the default run command (same as we run); use -- to pass a prompt that starts with a dash. Several commands can run sequentially in one line through the exact --then separator; execution stops at the first non-zero exit code.",
 			Env:         globalEnv,
 			Flags: []helpFlag{
 				{Name: "h", Desc: "show the short option list"},
@@ -119,6 +119,7 @@ func helpSpecs() map[string]helpSpec {
 				`we models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1`,
 				`we models list --json`,
 				`we ls`,
+				`we say-read once --then say-test`,
 				`we --resume <session-id>`,
 				`we --export session.jsonl out.html`,
 				`we --export session.jsonl`,
@@ -710,6 +711,7 @@ func helpSpecs() map[string]helpSpec {
 			Examples: []string{
 				`we ls`,
 				`we ls --json`,
+				`we say-read once --then say-test`,
 				`we --resume <session-id>`,
 			},
 		},
@@ -997,11 +999,11 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"say-read": {
-			Usage:       "we say-read [on|off|toggle|status]",
+			Usage:       "we say-read [on|off|once|toggle|status]",
 			Summary:     "Show or set spoken answers",
-			Description: "Flat form of /say-read: enables, disables, toggles or reports spoken playback of final answers.",
+			Description: "Flat form of /say-read: enables, disables, toggles or reports spoken playback of final answers. once speaks only the next completed answer and then turns reading off.",
 			Flags: []helpFlag{
-				{Name: "on|off|toggle|status", Type: "on|off|toggle|status", Desc: "reading state"},
+				{Name: "on|off|once|toggle|status", Type: "on|off|once|toggle|status", Desc: "reading state (once = speak the next answer, then off)"},
 			},
 		},
 		"say-engine": {

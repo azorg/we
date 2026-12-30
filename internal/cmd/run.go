@@ -465,7 +465,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	defer host.watchTimerShutdown(sigCtx)()
 	// Explicit session selection can load a session from a different workspace.
 	// Do not grant its timers authority over this workspace's host capabilities.
-	if sigCtx.Err() == nil && sess != nil && sess.Header.Cwd == workDir {
+	timerSessionAllowed := sigCtx.Err() == nil && sess != nil && sess.Header.Cwd == workDir
+	if timerSessionAllowed {
 		host.setTimerSession(sessionID)
 	}
 	emit("session_start", map[string]any{
@@ -676,9 +677,10 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		ProviderResume:             providerResumePolicy(cfg),
 		RecoveryProposals:          host.recoverySource(),
 	}, prompt)
-	// Close admission before updating or saving the completed session. A timer
-	// admitted while the agent was running may still be using the old snapshot.
-	host.stopSessionTimers()
+	// Pause timer/task admission while the completed session snapshot is
+	// updated: an admitted callback may still be using the old snapshot.
+	// The host is re-armed below for the post-run presentation event.
+	host.pauseSessionTimers()
 	if err != nil {
 		logger.Debug("run error", "model", resolved.Ref)
 		if !sessSel.noSession && sess != nil && len(res.Messages) > 0 {
@@ -730,10 +732,18 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		jsonOut.emit("done", map[string]any{"text": res.Text, "outcome": res.Outcome})
 		return 0
 	}
-	line := res.Text + "\n"
+	// Re-arm the timer/task scope for the presentation event so subscribed
+	// extensions (for example local voice playback) can start work on it.
+	if timerSessionAllowed && sigCtx.Err() == nil {
+		host.setTimerSession(sessionID)
+	}
+	display := host.renderAssistantMarkdown(sigCtx, res.Text)
+	rendered := renderCLIAnswer(streams.Stdout, display, cfg.Markdown.Mermaid)
+	line := rendered + "\n"
 	n, writeErr := io.WriteString(streams.Stdout, line)
 	if writeErr == nil && n == len(line) && sigCtx.Err() == nil && res.Outcome.Reason == core.FinishCompleted && strings.TrimSpace(res.Text) != "" {
-		extensionEvent(ext.ResponsePresentedHook, map[string]any{"session_id": sessionID, "turn_id": rand.Text(), "text": res.Text, "display_text": res.Text, "reason": string(res.Outcome.Reason), "frontend": "cli"})
+		extensionEvent(ext.ResponsePresentedHook, map[string]any{"session_id": sessionID, "turn_id": rand.Text(), "text": res.Text, "display_text": display, "reason": string(res.Outcome.Reason), "frontend": "cli"})
+		waitForExtensionPresentation(sigCtx, host, cliPresentationWait)
 	}
 	return 0
 }

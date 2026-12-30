@@ -4,7 +4,7 @@
 ---@type table<string, string|number|boolean>
 local DEFAULTS = {
   language = "ru", model = "base", max_seconds = 240,
-  read_enabled = false, tts_engine = "espeak", player = "paplay", read_language = "auto",
+  read_enabled = false, read_once = false, tts_engine = "espeak", player = "paplay", read_language = "auto",
   model_path = "", vad_model_path = "", piper_command = "", piper_model = "", piper_sha256 = "",
   piper_model_en = "", piper_sha256_en = "", piper_voice_dir = "", audio_backend = "auto",
   input_device = "default", output_device = "", voice = "",
@@ -325,6 +325,10 @@ end
 ---@type boolean|nil
 local read_fallback
 
+---In-memory one-shot flag, used only when the settings write bridge is absent.
+---@type boolean|nil
+local read_once_fallback
+
 ---Validate a single setting against the manifest contract.
 ---@param key string Known setting name.
 ---@param value unknown Candidate setting.
@@ -354,6 +358,7 @@ end
 ---@return string|number|boolean Effective setting.
 local function setting(key)
   if key == "read_enabled" and read_fallback ~= nil then return read_fallback end
+  if key == "read_once" and read_once_fallback ~= nil then return read_once_fallback end
   local ok, value = call(we.settings, "get", key)
   if ok and type(value) == "string" and (key == "dictation_shortcut" or key == "cancel_shortcut" or key == "read_shortcut") then
     value = value:lower()
@@ -392,6 +397,7 @@ end
 ---@field switch? boolean Enable the two-voice RU/EN tandem.
 ---@field language? string Playback language override.
 ---@field test? boolean Show the playback test widget.
+---@field once? boolean This playback consumes a one-shot reading request.
 
 ---A live task and its in-memory protocol state.
 ---@class VoiceTask
@@ -403,6 +409,7 @@ end
 ---@field started? boolean Whether start or speak was written.
 ---@field capture? boolean Whether capture_started was received.
 ---@field test? boolean Whether playback is user-requested diagnostics.
+---@field once? boolean Whether playback consumes a one-shot reading request.
 ---@field say? boolean Whether this playback shows chunk progress for /say.
 ---@field file? string File path for helper speech reading.
 ---@field out? string Output audio path for saving speech.
@@ -585,7 +592,7 @@ local function launch(request)
   local ok, id, err = call(we.exec, "start", HELPER, args, {interactive = true, timeout_ms = timeout})
   if not ok or type(id) ~= "string" or id == "" then return "Voice: " .. code(err, "start_failed") end
   job = {id = id, kind = request.kind, max_seconds = max_seconds, buffer = "", speech = request.speech,
-    file = request.file, out = request.out, say = request.say, test = request.test}
+    file = request.file, out = request.out, say = request.say, test = request.test, once = request.once}
   state = request.kind == "tts" and "playing" or "starting"
   local message = request.kind == "tts" and (request.say and "VOICE speaking" or request.test and "VOICE test" or "VOICE reading") or "VOICE starting"
   widget(message)
@@ -880,7 +887,7 @@ local schedule
 
 ---Run one poll for a current timer only, then return immediately to the UI.
 local function poll()
-  if job and job.kind == "tts" and not job.test and not job.say and setting("read_enabled") ~= true then invalidate() end
+  if job and job.kind == "tts" and not job.test and not job.say and not job.once and setting("read_enabled") ~= true then invalidate() end
   if draining_id then
     if not draining_quit then
       local ok, wrote = call(we.task, "write", draining_id, '{"cmd":"quit"}\n')
@@ -889,7 +896,7 @@ local function poll()
     if drained() then
       local request = waiting
       state, waiting = "idle", nil
-      if request and (request.kind ~= "tts" or request.test or request.say or setting("read_enabled") == true) then
+      if request and (request.kind ~= "tts" or request.test or request.say or request.once or setting("read_enabled") == true) then
         local message = launch(request)
         if not job then notify(message) end
       end
@@ -1340,31 +1347,55 @@ end
 
 ---Set reading preference, with an in-memory fallback only when settings writes are unavailable.
 ---@param enabled boolean Desired preference.
+---@param once boolean Read only the next completed answer, then turn off.
 ---@param toggle boolean Whether this change came from a toggle or shortcut.
 ---@return boolean Whether the preference changed successfully.
-local function set_read(enabled, toggle)
+local function set_read(enabled, once, toggle)
+  once = enabled and once == true
   if type(we.settings) == "table" and type(we.settings.set) == "function" then
-    local ok, value = call(we.settings, "set", "read_enabled", enabled)
+    local ok, value = call(we.settings, "set", "read_once", once)
     if not ok or value ~= true then return false end
-    read_fallback = nil
+    ok, value = call(we.settings, "set", "read_enabled", enabled)
+    if not ok or value ~= true then return false end
+    read_fallback, read_once_fallback = nil, nil
   else
-    read_fallback = enabled
+    read_fallback, read_once_fallback = enabled, once
   end
   if (toggle or not enabled) and (state == "playing" or (waiting and waiting.kind == "tts")) then stop_all() end
   return true
 end
 
+---Clear one-shot reading after the next eligible answer was consumed.
+local function clear_once()
+  if type(we.settings) == "table" and type(we.settings.set) == "function" then
+    call(we.settings, "set", "read_enabled", false)
+    call(we.settings, "set", "read_once", false)
+    read_fallback, read_once_fallback = nil, nil
+  else
+    read_fallback, read_once_fallback = false, false
+  end
+end
+
+---Report whether answer reading is currently enabled, including a one-shot request.
+---@return boolean Whether the next answer may be read.
+local function reading_active()
+  return setting("read_enabled") == true or setting("read_once") == true
+end
+
 ---Toggle, set, or report reading preference without opening audio when off.
----@param action unknown Optional on, off, toggle, or status.
+---@param action unknown Optional on, off, once, toggle, or status.
 ---@return string Short status.
 local function voice_read(action)
   local enabled = setting("read_enabled") == true
-  local toggle = action == nil or action == "toggle"
-  if toggle then enabled = not enabled
-  elseif action == "on" or action == "off" then enabled = action == "on"
-  elseif action ~= "status" then return "usage: /say-read [on|off|toggle|status]" end
-  if action ~= "status" and not set_read(enabled, toggle) then return "Voice: settings_write_failed" end
-  return "Voice reading: " .. (enabled and "on" or "off")
+  local once = enabled and setting("read_once") == true
+  local mode = action == nil and "toggle" or action
+  if mode == "toggle" then enabled, once = not enabled, false
+  elseif mode == "on" then enabled, once = true, false
+  elseif mode == "off" then enabled, once = false, false
+  elseif mode == "once" then enabled, once = true, true
+  elseif mode ~= "status" then return "usage: /say-read [on|off|once|toggle|status]" end
+  if mode ~= "status" and not set_read(enabled, once, mode == "toggle") then return "Voice: settings_write_failed" end
+  return "Voice reading: " .. (not enabled and "off" or once and "once" or "on")
 end
 
 ---Wizard order. Unlisted parameters remain configurable through the extension settings CLI.
@@ -1450,7 +1481,7 @@ end
 ---@return string Settings followed by diagnostics.
 local function say_settings()
   return settings_summary("Say settings", {
-    "read_enabled", "tts_engine", "player", "output_device", "voice",
+    "read_enabled", "read_once", "tts_engine", "player", "output_device", "voice",
     "read_shortcut", "piper_command", "piper_model", "piper_sha256", "piper_model_en",
     "piper_sha256_en", "piper_voice_dir",
   })
@@ -1735,7 +1766,7 @@ function register()
     {name = "say-test", description = "Speak a deterministic test phrase"},
     {name = "say-list", description = "List installed narrator voices"},
     {name = "say-select", description = "Select an installed narrator voice"},
-    {name = "say-read", description = "Set spoken answers on, off, toggle, or status"},
+    {name = "say-read", description = "Set spoken answers on, off, once, toggle, or status"},
     {name = "say-engine", description = "Show or set the TTS engine"},
     {name = "say-player", description = "Show or set the local player"},
     {name = "say-settings", description = "Show output settings and run diagnostics"},
@@ -1781,7 +1812,7 @@ function invoke(name, args)
   end
   if name == "command:say-select" then return voice_select(argv) end
   if name == "command:say-read" then
-    if #argv > 1 then return "usage: /say-read [on|off|toggle|status]" end
+    if #argv > 1 then return "usage: /say-read [on|off|once|toggle|status]" end
     return voice_read(argv[1])
   end
   if name == "command:say-engine" then return say_engine(argv) end
@@ -1799,12 +1830,12 @@ function invoke(name, args)
   error("Voice: unknown command")
 end
 
----Append one instruction at context step zero when playback is enabled.
+---Append the voice-v1 instruction at every context step while reading is enabled.
 ---@param stage string Request append stage.
 ---@param data table|nil Host request metadata.
 ---@return table|nil Request-local appended instruction.
 function request_append(stage, data)
-  if stage ~= "context" or type(data) ~= "table" or data.step ~= 0 or setting("read_enabled") ~= true then return nil end
+  if stage ~= "context" or type(data) ~= "table" or type(data.step) ~= "number" or data.step < 0 or not reading_active() then return nil end
   return {append = INSTRUCTION[setting("language")] or INSTRUCTION.ru}
 end
 
@@ -1831,7 +1862,8 @@ function event(name, payload)
   if name ~= "response_presented" or type(payload) ~= "table" or payload.reason ~= "completed" then return end
   if payload.session_id and payload.session_id ~= "" and session_id and payload.session_id ~= session_id then return end
   if type(payload.frontend) == "string" and payload.frontend ~= "regular"
-      and payload.frontend ~= "fullscreen" and payload.frontend ~= "line" then return end
+      and payload.frontend ~= "fullscreen" and payload.frontend ~= "line"
+      and payload.frontend ~= "cli" then return end
   local duplicate = false
   if type(payload.turn_id) == "string" and payload.turn_id ~= "" and #payload.turn_id <= 128 then
     duplicate = payload.turn_id == last_turn
@@ -1841,15 +1873,20 @@ function event(name, payload)
       and valid_text(payload.text, false) then
     last_answer = payload.text
   end
-  if duplicate or setting("read_enabled") ~= true then return end
+  if duplicate or not reading_active() then return end
   if state ~= "idle" and state ~= "playing" and not (waiting and waiting.kind == "tts") then return end
+  local once = setting("read_once") == true
   local speech = parse_voice(payload.text)
-  if not speech then return end
+  if not speech then
+    if once then clear_once() end
+    return
+  end
   local language = setting("language")
   if language == "auto" then
     language = speech:find("[" .. string.char(208) .. string.char(209) .. "]") and "ru" or "en"
   end
-  local message = begin({kind = "tts", speech = speech, language = language})
+  local message = begin({kind = "tts", speech = speech, language = language, once = once})
+  if once then clear_once() end
   if state == "idle" then notify(message) end
 end
 

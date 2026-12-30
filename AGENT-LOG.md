@@ -2,6 +2,20 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-30 — BUG-0177: озвучивание ответа и рендер Markdown в CLI
+
+- По жалобе Автора (`we say-read on`, затем `we "..."` — нет звука, сырой Markdown с маркерами речи и неотрендеренная Mermaid) исправлены три причины: расширение `voice` теперь принимает `response_presented` с `frontend="cli"` (наравне с `regular/fullscreen/line`; `json/rpc/tui` отклоняются); однократный CLI не закрывает хост таймеров до публикации ответа (`pauseSessionTimers` при сохранении сессии, затем повторное `setTimerSession`) и после `response_presented` ждёт до 5 минут выполнения запущенной событием задачи расширения (`waitForExtensionPresentation`, `LuaTimerHost.RunningTasks`, `internal/cmd/run_display.go`); в текстовом CLI при TTY-выводе ответ отображается через `message:assistant_markdown` и `pkg/markdown` с учётом `markdown.mermaid`/`NO_COLOR`/`TERM=dumb`, в не-TTY/JSON/RPC остаётся исходный текст. Обновлены `doc/SPEC/SPEC-D-interfaces.md` §5.6, `doc/SPEC/SPEC-Y-text-speech.md` §2.1/§8, `extensions/voice/{main.lua,main_test.lua,doc.lua,README}`, `doc/manual/manual.{ru,en}.md`, embedded handbook; `make lua-readme`, `make handbook`. Регрессы: `Test_TTS_CLIFrontendAndRejectedFrontends`, `TestCLIRunWaitsForPresentationTask`, `TestRenderCLIMarkdownAppliesMermaidAndWidth`, `TestRenderCLIAnswerLeavesNonTerminalUnchanged`, `TestRenderAssistantMarkdownRendererContract`. [BUG-0177](doc/ai/bugs/0177.cli-voice-and-markdown-output.md). Push не выполнялся (`D-07`).
+
+## 2026-12-30 — BUG-0176: `voice-v1` на каждом шаге `context`
+
+- По жалобе Автора (`/say-read once`, вопрос о погоде с браузерными MCP-вызовами, ответ без аудио) найден дефект: `request_append` в `extensions/voice/main.lua` ограничивал инструкцию `voice-v1` первым шагом (`data.step ~= 0`). После промежуточного вызова инструмента инструкция исчезала, и финальный ответ приходил без валидной разметки; парсер `voice-v1` корректно молчал (fail-closed), а `once` расходовался.
+- Исправление: инструкция добавляется на каждом шаге `context` при активном чтении (`type(data.step) == "number"`, `data.step >= 0`); обновлены SPEC-Y §8.3, `extensions/voice/doc.lua`, README (luadoc), установленная копия `~/.we/ext/voice`; регресс `Test_Read_OptInAndAppend` (step 0/1/2, отказ `-1`/`"1"`/`input`/`{}`), на старом `main.lua` падал. [BUG-0176](doc/ai/bugs/0176.voice-instruction-step.md). Проверки: `go run ./tools/luatest extensions/voice` (44 PASS), `make lua-check`, `make lua-readme-check`; живой `--preview-request` с инструкцией. Push не выполнялся (`D-07`).
+
+## 2026-12-30 — `say-read once` и цепочки команд CLI (`--then`)
+
+- `say-read` получил режим `once` (`/say-read once`, `we say-read once`): чтение только следующего завершённого ответа и автоматический возврат в `off` после него (включая неразмеченный ответ); ключ настроек `read_once` (default `false`); `we say-read status` печатает `off|on|once`. Реализация: `extensions/voice/{main.lua,manifest.yaml,main_test.lua,SKILL.md,doc.lua}`, `internal/cmd/{say.go,voice.go,help.go,say_test.go}`.
+- В CLI добавлено последовательное выполнение команд токеном `--then`: `we <команда1> [...] --then <команда2> [...]` (`REQ-CLI-011`, `SPEC-D` §2.1, `AC-CLI-06`); остановка на первом ненулевом коде, код 2 на пустых сегментах, `--` защищает токен, ведущие глобальные флаги повторяются; `-a` не используется (занят `--approve`). Реализация: `internal/cmd/{cmd.go,then_test.go}`; SPEC, TRACE, manual/man RU+EN, handbook/README; D-305, QA-0119. Push не выполнялся (`D-07`).
+
 ## 2026-12-30 — PLAN-0122: доставка диктовки без лишних нажатий
 
 - По D-304 после распознавания по `Alt+V` текст доставляется в окно ввода: пустой редактор — буквальная отправка в чат, непустой — вставка в позицию курсора с undo и умными разделяющими пробелами без отправки; `Escape` до применения отменяет, при отказе сохраняется предпросмотр. Команды/события/хуки по-прежнему не меняют редактор.
@@ -14,6 +28,10 @@
 - `extensions/voice/voice_helper.py`: `say` (текст/файл до 64 КиБ, порции `chunk`, Markdown-очистка, лимит речи 12 КиБ), выбор языка `auto|ru|en|mixed`, тандем RU/EN (`--lang-switch`, модели `piper_model`/`piper_model_en`), `--out FILE` (WAV/MP3/OGG, атомарная запись 0600, отказ при существующем файле), список/проверка голосов `voices`. Самотест расширен.
 - CLI: cbreak-режим в `internal/cliui` для прерывания `Escape`/`Ctrl+C` с переводом строки; `internal/cmd/say.go`, `voice.go`, справка, тесты. TUI-команды расширения `extensions/voice/main.lua`, манифест, doc.lua/SKILL, README.
 - Горячие клавиши: единая таблица умолчаний в SPEC-Y §9.1 (`alt+v`, `alt+x`, `alt+r`, фиксированный `Escape`); настройка через `~/.we/ext-config/voice.yaml`, `we voice-shortcuts [NAME [KEY]|reset|--defaults]`, `we voice-shortcuts-wizard` и паритетные TUI-команды. Живые проверки CLI/TUI (tmux) и тесты PASS; `make handbook`, `trace-check`, `command-map-check`, `docs-i18n-check`, `commands-check`, `man-check`, `blanklines-check`, `doc-ids-check` PASS. Push не выполнялся (`D-07`).
+
+## 2026-12-30 — PLAN-0127: формы C-family и оставшиеся partial
+
+[QA-0120](doc/ai/qa/0120.linux-index-fragments.md): атрибуты, подстановки членов, вставные инициализаторы и ограниченные GAS-директивы. На 224 путях QA-0118 `partial` снизился со 169 до 41, два пробника совпали. Целевые тесты и `go vet` прошли; свежесть на копии `int_sqrt.c` подтверждена. Холодный кандидат опубликовал 65804 файлов и 7025314 объявлений, но оставил 135 `partial`. `check` свежий, `refs` совпал с GNU grep; структурные запросы и экспорт штатно отказали. BUG-0171 и этап 1 открыты; остаток и границы предложения по классификации — в протоколе. Коммита и push нет.
 
 ## 2026-12-30 — PLAN-0127: продуктовый кандидат 2 ГиБ и C-family
 

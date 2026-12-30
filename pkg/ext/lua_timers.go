@@ -111,6 +111,24 @@ func waitLuaTimers(running []<-chan struct{}) {
 	}
 }
 
+// RunningTasks reports whether any session task for the active scope is still
+// running. Pending timers alone do not count; a one-shot CLI waits only for
+// work already launched for the current presentation.
+func (h *LuaTimerHost) RunningTasks() bool {
+	s := h.timers()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if h.closed || h.scope == nil {
+		return false
+	}
+	for _, t := range s.tasks {
+		if t.owner.host == h && t.scope == h.scope && t.status == "running" && !t.discarded {
+			return true
+		}
+	}
+	return false
+}
+
 func (h *LuaTimerHost) timers() *luaTimerScheduler {
 	if h.scheduler != nil {
 		return h.scheduler

@@ -359,19 +359,57 @@ function Test_Read_OptInAndAppend()
   eq(h:cmd("say-read", "status"), "Voice reading: off")
   eq(h:cmd("say-read", "on"), "Voice reading: on")
   eq(h.settings.read_enabled, true)
-  eq(request_append("context", {step = 1}), nil)
+  contains(request_append("context", {step = 0}).append, "Включено озвучивание.")
+  contains(request_append("context", {step = 1}).append, "Включено озвучивание.")
+  eq(request_append("context", {step = -1}), nil)
+  eq(request_append("context", {step = "1"}), nil)
   eq(request_append("input", {step = 0}), nil)
   eq(request_append("context", {}), nil)
-  contains(request_append("context", {step = 0}).append, "Включено озвучивание.")
   h.settings.language = "en"
   local english = request_append("context", {step = 0}).append
   contains(english, "Spoken playback is on. Use voice-v1 for the final answer only.")
   eq(english:sub(-#"without markers or speech."), "without markers or speech.")
+  contains(request_append("context", {step = 2}).append, "Spoken playback is on. Use voice-v1 for the final answer only.")
   h:key("r")
   eq(h.status, "Voice reading: off")
   eq(request_append("context", {step = 0}), nil)
   h:present(answer("Off again."))
   eq(#h.jobs, 0)
+end
+
+function Test_Read_OnceConsumesNextAnswer()
+  local h = host()
+  h:present(answer("Ignored."))
+  eq(#h.jobs, 0)
+  eq(h:cmd("say-read", "once"), "Voice reading: once")
+  eq(h.settings.read_enabled, true)
+  eq(h.settings.read_once, true)
+  contains(request_append("context", {step = 0}).append, "Включено озвучивание.")
+  h:present(answer("First."))
+  eq(h.widget, "VOICE reading")
+  eq(h.settings.read_enabled, false)
+  eq(h.settings.read_once, false)
+  eq(h:cmd("say-read", "status"), "Voice reading: off")
+  eq(request_append("context", {step = 0}), nil)
+  h:emit(READY)
+  eq(h.speech, "First.")
+  h:emit(DONE)
+  h:exit()
+  h:present(answer("Second."))
+  eq(#h.jobs, 1)
+end
+
+function Test_Read_OnceUnmarkedAnswerStillConsumes()
+  local h = host()
+  eq(h:cmd("say-read", "once"), "Voice reading: once")
+  h:present("No markers")
+  eq(#h.jobs, 0)
+  eq(h.settings.read_enabled, false)
+  eq(h.settings.read_once, false)
+  eq(h:cmd("say-read", "status"), "Voice reading: off")
+  eq(h:cmd("say-read", "on"), "Voice reading: on")
+  eq(h.settings.read_once, false)
+  eq(h:cmd("say-read", "toggle"), "Voice reading: off")
 end
 
 function Test_Dictation_SplitFramesAndCleanExit()
@@ -691,6 +729,28 @@ function Test_TTS_IgnoresDuplicatePresentationAndExternalOff()
   h.settings.read_enabled = true
   event("response_presented", payload)
   eq(#h.jobs, 1)
+end
+
+function Test_TTS_CLIFrontendAndRejectedFrontends()
+  local h = host()
+  h.settings.read_enabled = true
+  for _, frontend in ipairs({"regular", "fullscreen", "line", "cli"}) do
+    local before = #h.jobs
+    event("response_presented", {reason = "completed", text = answer("Reply " .. frontend .. "."),
+      session_id = ctx.session_id, frontend = frontend, turn_id = "turn-" .. frontend})
+    eq(#h.jobs, before + 1)
+    h:emit(READY)
+    eq(h.speech, "Reply " .. frontend .. ".")
+    h:emit(DONE)
+    h:exit()
+  end
+  local before = #h.jobs
+  for _, frontend in ipairs({"json", "rpc", "tui", "", "CLI"}) do
+    event("response_presented", {reason = "completed", text = answer("Ignored."),
+      session_id = ctx.session_id, frontend = frontend, turn_id = "bad-" .. frontend})
+  end
+  eq(#h.jobs, before)
+  eq(h.widget, nil)
 end
 
 function Test_TTS_BoundedHandoffFailsClosed()

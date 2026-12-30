@@ -542,6 +542,18 @@ we run --mode json "emit JSONL events"  # machine-readable output (JSONL only on
 # In TUI, Anthropic/OpenAI responses stream incrementally (thinking/text preview; --mode json emits message_update)
 ```
 
+In terminal output (TTY) the `we run` answer Markdown is rendered to the
+terminal width, including Mermaid Unicode art per `markdown.mermaid`; in
+pipes, files and `--mode json`/`rpc` the original text is printed without
+rendering. When an extension subscribed to `response_presented` starts a local
+task (for example spoken answers after `we say-read on`), a one-shot CLI run
+waits up to 5 minutes for it to finish so playback is not cut off by exit.
+
+Several commands in one command line run sequentially through `--then`:
+`we say-read once --then say-test`. When a command returns a non-zero exit
+code, the next one does not run; the final exit code is the code of the first
+failing segment. After `--` the `--then` token is an ordinary argument.
+
 Long options of built-in CLI commands and TUI slash commands follow the Go
 `flag` package convention: one or two leading dashes are equivalent
 (`-html` is the same as `--html`, `-path FILE`/`-path=FILE` as

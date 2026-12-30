@@ -33,6 +33,18 @@ func (h *extHost) setTimerSession(id string) {
 	}
 }
 
+// pauseSessionTimers clears the live timer/task scope and drains admitted work
+// without closing the host. The host can be re-armed later with a fresh scope
+// (for example for the post-run presentation event).
+func (h *extHost) pauseSessionTimers() {
+	if h.timers != nil {
+		h.timers.SetScope("", "", "", false)
+	}
+	if h.recovery != nil {
+		h.recovery.SetScope("", "", "", false)
+	}
+}
+
 func (h *extHost) stopSessionTimers() {
 	if h.timers != nil {
 		h.timers.Close()

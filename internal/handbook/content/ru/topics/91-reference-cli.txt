@@ -568,6 +568,7 @@ tags: [cli, команды, флаги, env, reference]
 - примеры:
   - `we ls`
   - `we ls --json`
+  - `we say-read once --then say-test`
   - `we --resume <session-id>`
 
 ## `we mcp`
@@ -965,11 +966,11 @@ tags: [cli, команды, флаги, env, reference]
 
 ## `we say-read`
 
-- usage: `we say-read [on|off|toggle|status]`
+- usage: `we say-read [on|off|once|toggle|status]`
 - Show or set spoken answers
-- Flat form of /say-read: enables, disables, toggles or reports spoken playback of final answers.
+- Flat form of /say-read: enables, disables, toggles or reports spoken playback of final answers. once speaks only the next completed answer and then turns reading off.
 - опции:
-  - `--on|off|toggle|status <on|off|toggle|status>` — reading state
+  - `--on|off|once|toggle|status <on|off|once|toggle|status>` — reading state (once = speak the next answer, then off)
 
 ## `we say-select`
 
@@ -1321,7 +1322,7 @@ tags: [cli, команды, флаги, env, reference]
 
 - usage: `we [options] [--] [@files...] [messages...] | we [global flags] <command> [args...]`
 - We Extend (we) — lightweight local AI coding agent
-- we runs cloud and local LLM providers for terminal coding tasks. It supports one-shot prompts with tools, sessions, YAML/JSON configuration, credential storage and multiple provider APIs. Without a registered command, the first non-option argument is treated as a prompt for the default run command (same as we run); use -- to pass a prompt that starts with a dash.
+- we runs cloud and local LLM providers for terminal coding tasks. It supports one-shot prompts with tools, sessions, YAML/JSON configuration, credential storage and multiple provider APIs. Without a registered command, the first non-option argument is treated as a prompt for the default run command (same as we run); use -- to pass a prompt that starts with a dash. Several commands can run sequentially in one line through the exact --then separator; execution stops at the first non-zero exit code.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
   - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
@@ -1376,6 +1377,7 @@ tags: [cli, команды, флаги, env, reference]
   - `we models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1`
   - `we models list --json`
   - `we ls`
+  - `we say-read once --then say-test`
   - `we --resume <session-id>`
   - `we --export session.jsonl out.html`
   - `we --export session.jsonl`

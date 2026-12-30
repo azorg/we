@@ -41,7 +41,8 @@ and exact user grants. The normal `we` installation needs none of these.
   `/say-list` and `/say-select [--lang ru|en] NAME` list or choose a Piper
   voice (checks `.onnx`/`.json` and SHA-256, saves `piper_model`/`piper_sha256`
   or the `_en` pair with `tts_engine=piper`; eSpeak saves `voice`);
-  `/say-read [on|off|toggle|status]` and `Alt+R` control spoken answers;
+  `/say-read [on|off|once|toggle|status]` and `Alt+R` control spoken answers
+  (`once` speaks only the next answer and then turns reading off);
   `/say-engine [espeak|piper]`, `/say-player [paplay|aplay|pw-play]`,
   `/say-settings` and `/say-stop` manage output. `/voice-shortcuts` and
   `/voice-shortcuts-wizard` list, validate, reset, or interactively change
@@ -68,15 +69,17 @@ text uses the matching model for each script.
 
 ## Spoken answers
 
-Only `response_presented` with reason `completed` can trigger automatic
-playback. The source Markdown must contain complete, non-nested pairs of
+Only `response_presented` with reason `completed` for the current session
+and a frontend `cli`, `line`, `regular`, or `fullscreen` can trigger automatic
+playback; one-shot CLI runs stay alive while a task started by that event is
+still running. The source Markdown must contain complete, non-nested pairs of
 `<!-- voice-v1:say -->` and `<!-- voice-v1:end -->` on exact unindented lines
 outside code, quotes, and HTML blocks. The content must be plain text: no
 code fences, links, SSML, or phoneme syntax. Unmarked or invalid replies are
 silent; there is no fallback to reading the entire reply. The renderer removes
 only the recognized marker lines, preserving all other Markdown and leaving
 the original unchanged. Reading mode adds one format instruction to the request
-context at step zero, in Russian by default or in the configured language.
+context at every model step, in Russian by default or in the configured language.
 
 ## Helper, permissions, and limits
 

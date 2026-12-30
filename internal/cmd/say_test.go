@@ -365,6 +365,7 @@ config:
   language: {type: string, enum: [auto, ru, en], default: ru}
   read_language: {type: string, enum: [auto, ru, en], default: auto}
   read_enabled: {type: boolean, default: false}
+  read_once: {type: boolean, default: false}
   tts_engine: {type: string, enum: [espeak, piper], default: espeak}
   player: {type: string, enum: [paplay, aplay, pw-play], default: paplay}
   dictation_shortcut: {type: string, default: alt+v}

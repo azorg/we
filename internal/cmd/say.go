@@ -36,6 +36,7 @@ type saySettings struct {
 	Language     string
 	ReadLanguage string
 	ReadEnabled  bool
+	ReadOnce     bool
 	VoiceDir     string
 	Model        string
 	MaxSeconds   int
@@ -139,6 +140,11 @@ func voiceSettings() saySettings {
 	if value, _, err := store.Get("read_enabled"); err == nil {
 		if enabled, ok := value.(bool); ok {
 			settings.ReadEnabled = enabled
+		}
+	}
+	if value, _, err := store.Get("read_once"); err == nil {
+		if once, ok := value.(bool); ok {
+			settings.ReadOnce = once
 		}
 	}
 	return settings

@@ -68,7 +68,8 @@ disable-model-invocation: true
 - `/say-test [--lang auto|ru|en]` — тестовая фраза; `/say-list` и
   `/say-select [--lang ru|en] NAME` — голоса Piper из `piper_voice_dir`
   (проверяются `.onnx`/`.json` и SHA-256, сохраняются `piper_model`/`piper_sha256` или `_en` и `tts_engine=piper`; для eSpeak — `voice`);
-  `/say-read [on|off|toggle|status]` и `Alt+R` — озвучивание ответов;
+  `/say-read [on|off|once|toggle|status]` и `Alt+R` — озвучивание ответов
+  (`once` — проговорить следующий ответ и выключиться);
   `/say-engine`, `/say-player`, `/say-settings`, `/say-stop` — вывод.
 - `/voice-shortcuts [NAME [KEY]|reset|--defaults]` и `/voice-shortcuts-wizard`
   — просмотр, проверка, сброс и пошаговое изменение горячих клавиш (по
@@ -162,7 +163,7 @@ path (both booleans are declared by the manifest).
 - `/say-test [--lang auto|ru|en]` speaks the test phrase; `/say-list` and `/say-select [--lang ru|en] NAME` list or choose an installed Piper voice from
   `piper_voice_dir` (`.onnx`/`.json` and SHA-256 are checked; `piper_model`/
   `piper_sha256` or the `_en` pair and `tts_engine=piper` are saved; eSpeak
-  saves `voice`); `/say-read [on|off|toggle|status]` and `Alt+R` control spoken
+  saves `voice`); `/say-read [on|off|once|toggle|status]` and `Alt+R` control spoken
   answers; `/say-engine`, `/say-player`, `/say-settings`, `/say-stop` manage
   output.
 - `/voice-shortcuts [NAME [KEY]|reset|--defaults]` and

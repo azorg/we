@@ -20,6 +20,110 @@ import (
 // --version/-v, plus the applets registered in builtinApplets. Unknown
 // commands and flags return exit code 2 with a diagnostic on stderr.
 func Main(args []string, streams IO) int {
+	segments, ok := splitThenSegments(args)
+	if !ok {
+		outWriteln(streams.Stderr, "we: --then requires a command before and after it")
+		return 2
+	}
+	if len(segments) == 1 {
+		return mainOnce(segments[0], streams)
+	}
+	argv0 := "we"
+	if len(args) > 0 && args[0] != "" {
+		argv0 = args[0]
+	}
+	prefix := globalFlagPrefix(segments[0][1:])
+	code := 0
+	for i, segment := range segments {
+		if i > 0 {
+			full := make([]string, 0, 1+len(prefix)+len(segment))
+			full = append(full, argv0)
+			full = append(full, prefix...)
+			full = append(full, segment...)
+			segment = full
+		}
+		code = mainOnce(segment, streams)
+		if code != 0 {
+			return code
+		}
+	}
+	return code
+}
+
+// splitThenSegments splits argv at the exact "--then" separator. The program
+// name stays on the first segment; every other segment is a command invocation
+// without one. Empty segments are a usage error.
+func splitThenSegments(args []string) ([][]string, bool) {
+	var segments [][]string
+	current := make([]string, 0, len(args))
+	endOptions := false
+	for _, arg := range args {
+		if arg == "--then" && !endOptions {
+			if len(current) <= 1 {
+				return nil, false
+			}
+			segments = append(segments, current)
+			current = make([]string, 0, len(args))
+			endOptions = false
+			continue
+		}
+		if arg == "--" {
+			endOptions = true
+		}
+		current = append(current, arg)
+	}
+	if len(segments) == 0 {
+		return [][]string{args}, true
+	}
+	if len(current) == 0 {
+		return nil, false
+	}
+	segments = append(segments, current)
+	return segments, true
+}
+
+// globalFlagPrefix returns leading global options that are repeated for every
+// chained command: agent dir, working dir, offline/verbose/log flags, privacy
+// guard and the TUI mode. Command options such as -p stop the scan.
+func globalFlagPrefix(args []string) []string {
+	var prefix []string
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if arg == "--" || !strings.HasPrefix(arg, "-") || arg == "-" {
+			break
+		}
+		name, _, hasValue, ok := splitOption(arg)
+		if !ok {
+			break
+		}
+		takesValue := false
+		switch name {
+		case "agent-dir", "workdir", "C", "tui-mode", "resume":
+			takesValue = true
+		case "offline", "verbose", privGuardOffFlag:
+		case "log-level":
+			takesValue = true
+		default:
+			if strings.HasPrefix(name, "log-") {
+				takesValue = true
+			} else {
+				return prefix
+			}
+		}
+		prefix = append(prefix, arg)
+		if takesValue && !hasValue {
+			if i+1 >= len(args) {
+				break
+			}
+			i++
+			prefix = append(prefix, args[i])
+		}
+	}
+	return prefix
+}
+
+// mainOnce dispatches one CLI invocation without --then chaining.
+func mainOnce(args []string, streams IO) int {
 	if streams.Stdin == nil {
 		streams.Stdin = os.Stdin
 	}
