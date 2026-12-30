@@ -1,0 +1,2276 @@
+{
+   "analyzer_sha_2_226" : "0a1a10e9e079caa7cdf905d87c476eed39091cbd780456fdf51bf34ae47dba7d",
+   "base_commit" : "f8c75f01aa3576d88a2dce5146ee8603281a74af",
+   "binary_sha_2_226" : "908943cbe365124281b43712a2db87d863e682d87a0082bd0865c297f88806f7",
+   "build_budget_bytes" : 2147483648,
+   "build_command" : "CGO_ENABLED=0 go build -o bin/we-0127-i ./cmd/we",
+   "commands" : {
+      "build" : {
+         "metrics" : {
+            "args" : [
+               "/home/user/work/we/bin/we-0127-i",
+               "idx",
+               "build",
+               "--root",
+               "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+               "--json"
+            ],
+            "cache" : "/home/user/work/we/dist/plan-0127/we-0127-i/final/cache",
+            "exit" : 0,
+            "final_db_sidecars_bytes" : {
+               "e17d554f564fb944.db" : 1768493056
+            },
+            "peak_rss_kib" : 7288416,
+            "sampled_peak_db_sidecars_bytes" : 1768494080,
+            "sys_s" : 14.416958,
+            "user_s" : 2489.43842,
+            "wall_s" : 1132.31914344
+         },
+         "stdout" : {
+            "cache" : "/home/user/work/we/dist/plan-0127/we-0127-i/final/cache/we-idx-db/e17d554f564fb944.db",
+            "decls" : 7024013,
+            "docs" : 1037,
+            "files" : 65804,
+            "packages" : 0,
+            "root" : "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+            "schema-version" : 2
+         },
+         "stdout_bytes" : 273,
+         "stdout_sha_2_226" : "69fe15560439524b3a9ea9d85e3b558d3ac0374e62c0acba8c65da097dbbd34a"
+      },
+      "check" : {
+         "metrics" : {
+            "args" : [
+               "/home/user/work/we/bin/we-0127-i",
+               "idx",
+               "check",
+               "--root",
+               "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+               "--json"
+            ],
+            "cache" : "/home/user/work/we/dist/plan-0127/we-0127-i/final/cache",
+            "exit" : 0,
+            "final_db_sidecars_bytes" : {
+               "e17d554f564fb944.db" : 1768493056
+            },
+            "peak_rss_kib" : 4344432,
+            "sampled_peak_db_sidecars_bytes" : 1768493056,
+            "sys_s" : 3.25057,
+            "user_s" : 27.539975,
+            "wall_s" : 20.458971589
+         },
+         "stdout" : {
+            "fresh" : true,
+            "message" : "index ok (65804 files, 7024013 decls, 1037 docs)"
+         },
+         "stdout_bytes" : 85,
+         "stdout_sha_2_226" : "48b6fd3aae7bbf9739544665d5700ed7fbfc27f5e67a033a2077967eef055de6"
+      },
+      "docs" : {
+         "metrics" : {
+            "args" : [
+               "/home/user/work/we/bin/we-0127-i",
+               "idx",
+               "docs",
+               "--root",
+               "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+               "--json"
+            ],
+            "cache" : "/home/user/work/we/dist/plan-0127/we-0127-i/final/cache",
+            "exit" : 0,
+            "final_db_sidecars_bytes" : {
+               "e17d554f564fb944.db" : 1768493056
+            },
+            "peak_rss_kib" : 4321336,
+            "sampled_peak_db_sidecars_bytes" : 1768493056,
+            "sys_s" : 3.251673,
+            "user_s" : 27.787488,
+            "wall_s" : 20.616123316
+         },
+         "stdout" : {
+            "action" : "docs",
+            "count" : 200
+         },
+         "stdout_bytes" : 44024,
+         "stdout_sha_2_226" : "780ebaa1382ba30ad640836ccabc3c1925dd7ff10b2c30962afebd27d0fb5b49"
+      },
+      "export" : {
+         "metrics" : {
+            "args" : [
+               "/home/user/work/we/bin/we-0127-i",
+               "idx",
+               "export",
+               "--root",
+               "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11"
+            ],
+            "cache" : "/home/user/work/we/dist/plan-0127/we-0127-i/final/cache",
+            "exit" : 1,
+            "final_db_sidecars_bytes" : {
+               "e17d554f564fb944.db" : 1768493056
+            },
+            "peak_rss_kib" : 4640112,
+            "sampled_peak_db_sidecars_bytes" : 1768493056,
+            "sys_s" : 5.769168,
+            "user_s" : 46.019714,
+            "wall_s" : 33.705544101
+         },
+         "stderr" : "we idx export: idx: partial analysis results in index; structural query refused: idx export: incomplete analysis (partial); fix the input or rebuild with we idx build",
+         "stdout_bytes" : 0,
+         "v2_validation" : "INVALID_OR_REFUSED"
+      },
+      "file" : {
+         "metrics" : {
+            "args" : [
+               "/home/user/work/we/bin/we-0127-i",
+               "idx",
+               "file",
+               "--root",
+               "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+               "--json",
+               "lib/math/int_sqrt.c"
+            ],
+            "cache" : "/home/user/work/we/dist/plan-0127/we-0127-i/final/cache",
+            "exit" : 0,
+            "final_db_sidecars_bytes" : {
+               "e17d554f564fb944.db" : 1768493056
+            },
+            "peak_rss_kib" : 4253816,
+            "sampled_peak_db_sidecars_bytes" : 1768493056,
+            "sys_s" : 3.304932,
+            "user_s" : 28.718002,
+            "wall_s" : 21.346211181
+         },
+         "stdout" : {
+            "action" : "file",
+            "count" : 2,
+            "hits" : [
+               {
+                  "end" : 40,
+                  "kind" : "func",
+                  "name" : "int_sqrt",
+                  "path" : "lib/math/int_sqrt.c",
+                  "start" : 20
+               },
+               {
+                  "end" : 69,
+                  "kind" : "func",
+                  "name" : "int_sqrt64",
+                  "path" : "lib/math/int_sqrt.c",
+                  "start" : 49
+               }
+            ],
+            "query" : "lib/math/int_sqrt.c"
+         },
+         "stdout_bytes" : 355,
+         "stdout_sha_2_226" : "38ea7ac8803740a3bda5a4f266098e773b7faa9381500bf6042239f1e3697861"
+      },
+      "file-atomic" : {
+         "metrics" : {
+            "args" : [
+               "/home/user/work/we/bin/we-0127-i",
+               "idx",
+               "file",
+               "--root",
+               "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+               "--json",
+               "arch/alpha/include/asm/atomic.h"
+            ],
+            "cache" : "/home/user/work/we/dist/plan-0127/we-0127-i/final/cache",
+            "exit" : 0,
+            "final_db_sidecars_bytes" : {
+               "e17d554f564fb944.db" : 1768493056
+            },
+            "peak_rss_kib" : 4256692,
+            "sampled_peak_db_sidecars_bytes" : 1768493056,
+            "sys_s" : 3.22651,
+            "user_s" : 28.48548,
+            "wall_s" : 21.383052899
+         },
+         "stdout" : {
+            "action" : "file",
+            "count" : 40,
+            "hits" : [
+               {
+                  "end" : 3,
+                  "kind" : "macro",
+                  "name" : "_ALPHA_ATOMIC_H",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 3
+               },
+               {
+                  "end" : 24,
+                  "kind" : "macro",
+                  "name" : "__atomic_acquire_fence",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 24
+               },
+               {
+                  "end" : 25,
+                  "kind" : "macro",
+                  "name" : "__atomic_post_full_fence",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 25
+               },
+               {
+                  "end" : 27,
+                  "kind" : "macro",
+                  "name" : "ATOMIC64_INIT",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 27
+               },
+               {
+                  "end" : 29,
+                  "kind" : "macro",
+                  "name" : "arch_atomic_read",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 29
+               },
+               {
+                  "end" : 30,
+                  "kind" : "macro",
+                  "name" : "arch_atomic64_read",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 30
+               },
+               {
+                  "end" : 32,
+                  "kind" : "macro",
+                  "name" : "arch_atomic_set",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 32
+               },
+               {
+                  "end" : 33,
+                  "kind" : "macro",
+                  "name" : "arch_atomic64_set",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 33
+               },
+               {
+                  "end" : 56,
+                  "kind" : "macro",
+                  "name" : "ATOMIC_OP",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 41
+               },
+               {
+                  "end" : 74,
+                  "kind" : "macro",
+                  "name" : "ATOMIC_OP_RETURN",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 57
+               },
+               {
+                  "end" : 92,
+                  "kind" : "macro",
+                  "name" : "ATOMIC_FETCH_OP",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 76
+               },
+               {
+                  "end" : 109,
+                  "kind" : "macro",
+                  "name" : "ATOMIC64_OP",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 94
+               },
+               {
+                  "end" : 128,
+                  "kind" : "macro",
+                  "name" : "ATOMIC64_OP_RETURN",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 110
+               },
+               {
+                  "end" : 147,
+                  "kind" : "macro",
+                  "name" : "ATOMIC64_FETCH_OP",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 130
+               },
+               {
+                  "end" : 155,
+                  "kind" : "macro",
+                  "name" : "ATOMIC_OPS",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 149
+               },
+               {
+                  "end" : 160,
+                  "kind" : "macro",
+                  "name" : "arch_atomic_add_return_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 160
+               },
+               {
+                  "end" : 161,
+                  "kind" : "macro",
+                  "name" : "arch_atomic_sub_return_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 161
+               },
+               {
+                  "end" : 162,
+                  "kind" : "macro",
+                  "name" : "arch_atomic_fetch_add_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 162
+               },
+               {
+                  "end" : 163,
+                  "kind" : "macro",
+                  "name" : "arch_atomic_fetch_sub_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 163
+               },
+               {
+                  "end" : 165,
+                  "kind" : "macro",
+                  "name" : "arch_atomic64_add_return_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 165
+               },
+               {
+                  "end" : 166,
+                  "kind" : "macro",
+                  "name" : "arch_atomic64_sub_return_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 166
+               },
+               {
+                  "end" : 167,
+                  "kind" : "macro",
+                  "name" : "arch_atomic64_fetch_add_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 167
+               },
+               {
+                  "end" : 168,
+                  "kind" : "macro",
+                  "name" : "arch_atomic64_fetch_sub_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 168
+               },
+               {
+                  "end" : 170,
+                  "kind" : "macro",
+                  "name" : "arch_atomic_andnot",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 170
+               },
+               {
+                  "end" : 171,
+                  "kind" : "macro",
+                  "name" : "arch_atomic64_andnot",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 171
+               },
+               {
+                  "end" : 178,
+                  "kind" : "macro",
+                  "name" : "ATOMIC_OPS",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 174
+               },
+               {
+                  "end" : 185,
+                  "kind" : "macro",
+                  "name" : "arch_atomic_fetch_and_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 185
+               },
+               {
+                  "end" : 186,
+                  "kind" : "macro",
+                  "name" : "arch_atomic_fetch_andnot_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 186
+               },
+               {
+                  "end" : 187,
+                  "kind" : "macro",
+                  "name" : "arch_atomic_fetch_or_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 187
+               },
+               {
+                  "end" : 188,
+                  "kind" : "macro",
+                  "name" : "arch_atomic_fetch_xor_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 188
+               },
+               {
+                  "end" : 190,
+                  "kind" : "macro",
+                  "name" : "arch_atomic64_fetch_and_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 190
+               },
+               {
+                  "end" : 191,
+                  "kind" : "macro",
+                  "name" : "arch_atomic64_fetch_andnot_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 191
+               },
+               {
+                  "end" : 192,
+                  "kind" : "macro",
+                  "name" : "arch_atomic64_fetch_or_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 192
+               },
+               {
+                  "end" : 193,
+                  "kind" : "macro",
+                  "name" : "arch_atomic64_fetch_xor_relaxed",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 193
+               },
+               {
+                  "end" : 223,
+                  "kind" : "func",
+                  "name" : "arch_atomic_fetch_add_unless",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 203
+               },
+               {
+                  "end" : 224,
+                  "kind" : "macro",
+                  "name" : "arch_atomic_fetch_add_unless",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 224
+               },
+               {
+                  "end" : 246,
+                  "kind" : "func",
+                  "name" : "arch_atomic64_fetch_add_unless",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 226
+               },
+               {
+                  "end" : 247,
+                  "kind" : "macro",
+                  "name" : "arch_atomic64_fetch_add_unless",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 247
+               },
+               {
+                  "end" : 268,
+                  "kind" : "func",
+                  "name" : "arch_atomic64_dec_if_positive",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 249
+               },
+               {
+                  "end" : 269,
+                  "kind" : "macro",
+                  "name" : "arch_atomic64_dec_if_positive",
+                  "path" : "arch/alpha/include/asm/atomic.h",
+                  "start" : 269
+               }
+            ],
+            "query" : "arch/alpha/include/asm/atomic.h"
+         },
+         "stdout_bytes" : 6618,
+         "stdout_sha_2_226" : "660d8a1e5ea00c94c9dd1f9e7b7a2145867cfa88c46e135c9c07750d0917b5f7"
+      },
+      "map" : {
+         "metrics" : {
+            "args" : [
+               "/home/user/work/we/bin/we-0127-i",
+               "idx",
+               "map",
+               "--root",
+               "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+               "--json"
+            ],
+            "cache" : "/home/user/work/we/dist/plan-0127/we-0127-i/final/cache",
+            "exit" : 1,
+            "final_db_sidecars_bytes" : {
+               "e17d554f564fb944.db" : 1768493056
+            },
+            "peak_rss_kib" : 4253628,
+            "sampled_peak_db_sidecars_bytes" : 1768493056,
+            "sys_s" : 2.998559,
+            "user_s" : 27.443682,
+            "wall_s" : 20.356735326
+         },
+         "stdout" : {
+            "action" : "map",
+            "count" : 0
+         },
+         "stdout_bytes" : 36,
+         "stdout_sha_2_226" : "4c84de524920155b800ec65de0a9b2fd80a0184b93389701690bf1c98b4c64c9"
+      },
+      "refs" : {
+         "metrics" : {
+            "args" : [
+               "/home/user/work/we/bin/we-0127-i",
+               "idx",
+               "refs",
+               "--root",
+               "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+               "--json",
+               "int_sqrt("
+            ],
+            "cache" : "/home/user/work/we/dist/plan-0127/we-0127-i/final/cache",
+            "exit" : 0,
+            "final_db_sidecars_bytes" : {
+               "e17d554f564fb944.db" : 1768493056
+            },
+            "peak_rss_kib" : 4750416,
+            "sampled_peak_db_sidecars_bytes" : 1768493056,
+            "sys_s" : 4.762124,
+            "user_s" : 33.707243,
+            "wall_s" : 22.571683152
+         },
+         "stdout" : {
+            "action" : "refs",
+            "count" : 30,
+            "query" : "int_sqrt("
+         },
+         "stdout_bytes" : 6114,
+         "stdout_sha_2_226" : "827ed6061b6298da5564e8c68b5e3b9384b623e2923fbc3fec6b7f59c74b44e5"
+      },
+      "search" : {
+         "metrics" : {
+            "args" : [
+               "/home/user/work/we/bin/we-0127-i",
+               "idx",
+               "search",
+               "--root",
+               "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+               "--json",
+               "int_sqrt"
+            ],
+            "cache" : "/home/user/work/we/dist/plan-0127/we-0127-i/final/cache",
+            "exit" : 1,
+            "final_db_sidecars_bytes" : {
+               "e17d554f564fb944.db" : 1768493056
+            },
+            "peak_rss_kib" : 4321812,
+            "sampled_peak_db_sidecars_bytes" : 1768493056,
+            "sys_s" : 3.337441,
+            "user_s" : 27.396407,
+            "wall_s" : 20.479331121
+         },
+         "stderr" : "we idx search: idx: partial analysis results in index; structural query refused: idx search: incomplete analysis (partial); fix the input or rebuild with we idx build",
+         "stdout_bytes" : 0
+      },
+      "stats" : {
+         "metrics" : {
+            "args" : [
+               "/home/user/work/we/bin/we-0127-i",
+               "idx",
+               "stats",
+               "--root",
+               "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+               "--json"
+            ],
+            "cache" : "/home/user/work/we/dist/plan-0127/we-0127-i/final/cache",
+            "exit" : 1,
+            "final_db_sidecars_bytes" : {
+               "e17d554f564fb944.db" : 1768493056
+            },
+            "peak_rss_kib" : 4564692,
+            "sampled_peak_db_sidecars_bytes" : 1768493056,
+            "sys_s" : 5.219229,
+            "user_s" : 47.483078,
+            "wall_s" : 33.384192779
+         },
+         "stderr" : "we idx stats: idx: partial analysis results in index; structural query refused",
+         "stdout_bytes" : 0
+      },
+      "sym-nvme_init_ctrl" : {
+         "metrics" : {
+            "args" : [
+               "/home/user/work/we/bin/we-0127-i",
+               "idx",
+               "sym",
+               "--root",
+               "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+               "--json",
+               "nvme_init_ctrl"
+            ],
+            "cache" : "/home/user/work/we/dist/plan-0127/we-0127-i/final/cache",
+            "exit" : 1,
+            "final_db_sidecars_bytes" : {
+               "e17d554f564fb944.db" : 1768493056
+            },
+            "peak_rss_kib" : 4253220,
+            "sampled_peak_db_sidecars_bytes" : 1768493056,
+            "sys_s" : 2.972714,
+            "user_s" : 27.780715,
+            "wall_s" : 20.362537065
+         },
+         "stderr" : "we idx sym: idx: partial analysis results in index; structural query refused: idx sym: incomplete analysis (partial); fix the input or rebuild with we idx build",
+         "stdout_bytes" : 0
+      },
+      "sym-start_kernel" : {
+         "metrics" : {
+            "args" : [
+               "/home/user/work/we/bin/we-0127-i",
+               "idx",
+               "sym",
+               "--root",
+               "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+               "--json",
+               "start_kernel"
+            ],
+            "cache" : "/home/user/work/we/dist/plan-0127/we-0127-i/final/cache",
+            "exit" : 1,
+            "final_db_sidecars_bytes" : {
+               "e17d554f564fb944.db" : 1768493056
+            },
+            "peak_rss_kib" : 4166880,
+            "sampled_peak_db_sidecars_bytes" : 1768493056,
+            "sys_s" : 3.218618,
+            "user_s" : 26.644359,
+            "wall_s" : 20.065128167
+         },
+         "stderr" : "we idx sym: idx: partial analysis results in index; structural query refused: idx sym: incomplete analysis (partial); fix the input or rebuild with we idx build",
+         "stdout_bytes" : 0
+      },
+      "sym-wake_up_process" : {
+         "metrics" : {
+            "args" : [
+               "/home/user/work/we/bin/we-0127-i",
+               "idx",
+               "sym",
+               "--root",
+               "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+               "--json",
+               "wake_up_process"
+            ],
+            "cache" : "/home/user/work/we/dist/plan-0127/we-0127-i/final/cache",
+            "exit" : 1,
+            "final_db_sidecars_bytes" : {
+               "e17d554f564fb944.db" : 1768493056
+            },
+            "peak_rss_kib" : 4164240,
+            "sampled_peak_db_sidecars_bytes" : 1768493056,
+            "sys_s" : 3.244659,
+            "user_s" : 26.295064,
+            "wall_s" : 19.912481748
+         },
+         "stderr" : "we idx sym: idx: partial analysis results in index; structural query refused: idx sym: incomplete analysis (partial); fix the input or rebuild with we idx build",
+         "stdout_bytes" : 0
+      }
+   },
+   "empty_user_analyzer_directory" : true,
+   "export_small_smoke" : {
+      "stdout_bytes" : 704,
+      "version" : 2
+   },
+   "freshness" : {
+      "append" : {
+         "check_after" : {
+            "fresh" : true,
+            "message" : "index ok (1 files, 3 decls, 0 docs)"
+         },
+         "check_before" : {
+            "fresh" : false,
+            "message" : "index stale: file content changed: lib/math/int_sqrt.c (run: we idx build)"
+         },
+         "equal_to_cold_stdout" : true,
+         "first_query_exit" : 0
+      },
+      "delete" : {
+         "check_after" : {
+            "fresh" : true,
+            "message" : "index ok (0 files, 0 decls, 0 docs)"
+         },
+         "check_before" : {
+            "fresh" : false,
+            "message" : "index stale: file set changed (run: we idx build)"
+         },
+         "equal_to_cold_stdout" : true,
+         "first_query_exit" : 1
+      },
+      "edit" : {
+         "check_after" : {
+            "fresh" : true,
+            "message" : "index ok (1 files, 2 decls, 0 docs)"
+         },
+         "check_before" : {
+            "fresh" : false,
+            "message" : "index stale: file content changed: lib/math/int_sqrt.c (run: we idx build)"
+         },
+         "equal_to_cold_stdout" : true,
+         "first_query_exit" : 0,
+         "metadata" : [
+            "1179 2026-06-01 18:54:55.000000000 +0300",
+            "1179 2026-06-01 18:54:55.000000000 +0300"
+         ],
+         "same_size_and_mtime" : true
+      },
+      "rename" : {
+         "check_after" : {
+            "fresh" : true,
+            "message" : "index ok (1 files, 3 decls, 0 docs)"
+         },
+         "check_before" : {
+            "fresh" : false,
+            "message" : "index stale: file content changed: lib/math/int_probe.c (run: we idx build)"
+         },
+         "equal_to_cold_stdout" : true,
+         "first_query_exit" : 0
+      },
+      "replace" : {
+         "check_after" : {
+            "fresh" : true,
+            "message" : "index ok (1 files, 2 decls, 0 docs)"
+         },
+         "check_before" : {
+            "fresh" : false,
+            "message" : "index stale: file content changed: lib/math/int_sqrt.c (run: we idx build)"
+         },
+         "equal_to_cold_stdout" : true,
+         "first_query_exit" : 0,
+         "metadata" : [
+            "1179 2026-06-01 18:54:55.000000000 +0300",
+            "1179 2026-06-01 18:54:55.000000000 +0300"
+         ],
+         "same_size_and_mtime" : true
+      }
+   },
+   "freshness_command" : "bash dist/plan-0127/we-0127-i/fresh.sh final-fresh-replace",
+   "kernel" : "Linux 7.0.11",
+   "kernel_archive_sha_2_226" : "e56c8356dda01136a6041c6ef832bd0ec99bd2d35dff97832aa5ec10ed014304",
+   "kernel_makefile" : [
+      "VERSION = 7",
+      "PATCHLEVEL = 0",
+      "SUBLEVEL = 11",
+      "EXTRAVERSION ="
+   ],
+   "logs_dir" : "dist/plan-0127/we-0127-i/final",
+   "new_cache" : true,
+   "previous_candidate_db_counts" : {
+      "analyzer_version" : "builtin-polyglot-outline-boundaries",
+      "built_ns" : "1798611023157275367",
+      "files" : 65804,
+      "freelist_count" : 0,
+      "generation" : "1",
+      "imports" : 0,
+      "kind" : {
+         "bash" : 1055,
+         "c" : 36483,
+         "c-family" : 26526,
+         "cpp" : 4,
+         "doc" : 1037,
+         "python" : 354,
+         "rust" : 345
+      },
+      "page_count" : 431697,
+      "page_size" : 4096,
+      "partial" : {
+         "0" : 64936,
+         "1" : 868
+      },
+      "partial_by_format" : {
+         "c" : 657,
+         "c-family" : 210,
+         "cpp" : 1
+      },
+      "partial_examples" : [
+         "arch/arc/include/asm/entry-arcv2.h",
+         "arch/arc/include/asm/entry-compact.h",
+         "arch/arc/include/asm/irqflags-arcv2.h",
+         "arch/arc/include/asm/irqflags-compact.h",
+         "arch/arc/include/asm/linkage.h",
+         "arch/arc/include/asm/mmu-arcv2.h",
+         "arch/arc/kernel/unwind.c",
+         "arch/arc/plat-hsdk/platform.c",
+         "arch/arc/plat-sim/platform.c",
+         "arch/arc/plat-tb10x/tb10x.c"
+      ],
+      "sections" : 1480,
+      "symbols" : 7022096,
+      "user_version" : 0
+   },
+   "previous_snapshot" : {
+      "fresh" : false,
+      "message" : "index invalid: index store metadata incompatible: policy, analyzer or format set changed (run: we idx build)"
+   },
+   "product_diff_sha_2_226" : "ff27e7d9b6cd5e3ee1a735a8e3f8c3c02f98452567b495e63446348d58dafcdb",
+   "published_partial" : {
+      "by_language" : {
+         "c" : {
+            "partial" : 118
+         },
+         "c-family" : {
+            "partial" : 106
+         }
+      },
+      "first_diagnostic" : {
+         "aggregate" : 2,
+         "lex" : 47,
+         "mismatch" : 21,
+         "tail" : 144,
+         "unclassified" : 10
+      },
+      "input_rows" : 224,
+      "paths" : [
+         {
+            "language" : "c-family",
+            "path" : "arch/arc/include/asm/entry-arcv2.h",
+            "reason" : "lex 198 0 1 false",
+            "rows" : 1
+         },
+         {
+            "language" : "c",
+            "path" : "arch/arc/kernel/unwind.c",
+            "reason" : "mismatch 1123 } 1087 (; lex 1123 3 0 1087",
+            "rows" : 84
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/arm/include/asm/assembler.h",
+            "reason" : "",
+            "rows" : 39
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/arm/include/asm/vfpmacros.h",
+            "reason" : "",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/arm/kernel/iwmmxt.h",
+            "reason" : "",
+            "rows" : 2
+         },
+         {
+            "language" : "c",
+            "path" : "arch/arm/mm/dump.c",
+            "reason" : "lex 480 2 0 144",
+            "rows" : 4
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/arm64/include/asm/assembler.h",
+            "reason" : "lex 880 0 2 false",
+            "rows" : 14
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/arm64/include/asm/gpr-num.h",
+            "reason" : "tail 11 . equ . <number>",
+            "rows" : 2
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/arm64/include/asm/scs.h",
+            "reason" : "",
+            "rows" : 4
+         },
+         {
+            "language" : "c",
+            "path" : "arch/arm64/kernel/pi/map_kernel.c",
+            "reason" : "tail 141 static void noinline }",
+            "rows" : 4
+         },
+         {
+            "language" : "c",
+            "path" : "arch/arm64/kernel/rsi.c",
+            "reason" : "tail 176 arch_initcall ( arm64_create_dummy_rsi_dev )",
+            "rows" : 7
+         },
+         {
+            "language" : "c",
+            "path" : "arch/csky/mm/tcm.c",
+            "reason" : "lex 170 1 0 27",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/loongarch/include/asm/gpr-num.h",
+            "reason" : "",
+            "rows" : 2
+         },
+         {
+            "language" : "c",
+            "path" : "arch/loongarch/lib/xor_template.c",
+            "reason" : "tail 16 void XOR_FUNC_NAME ( }",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/m68k/fpsp040/fpsp.h",
+            "reason" : "tail 176 a register . |",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/m68k/include/asm/entry.h",
+            "reason" : "",
+            "rows" : 11
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/m68k/include/asm/math-emu.h",
+            "reason" : "",
+            "rows" : 68
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/m68k/math-emu/fp_decode.h",
+            "reason" : "",
+            "rows" : 1
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/mips/include/asm/mach-cavium-octeon/kernel-entry-init.h",
+            "reason" : "lex 118 0 2 false",
+            "rows" : 7
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/mips/include/asm/pgtable.h",
+            "reason" : "lex 761 1 0 120",
+            "rows" : 53
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/mips/include/uapi/asm/ptrace.h",
+            "reason" : "lex 110 1 0 34; aggregate 34 struct user_pt_regs nil",
+            "rows" : 31
+         },
+         {
+            "language" : "c",
+            "path" : "arch/mips/kernel/traps.c",
+            "reason" : "mismatch 2119 ) 2066 {; lex 2119 1 1 2066",
+            "rows" : 112
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/parisc/include/asm/asmregs.h",
+            "reason" : "tail 115 ! Control Registers cr31",
+            "rows" : 1
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/parisc/include/asm/assembly.h",
+            "reason" : "",
+            "rows" : 50
+         },
+         {
+            "language" : "c",
+            "path" : "arch/parisc/kernel/setup.c",
+            "reason" : "mismatch 266 } 248 (; lex 266 2 0 248",
+            "rows" : 8
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/parisc/math-emu/cnv_float.h",
+            "reason" : "tail 10 PA header file .",
+            "rows" : 61
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/parisc/math-emu/dbl_float.h",
+            "reason" : "tail 9 PA header file .",
+            "rows" : 167
+         },
+         {
+            "language" : "c",
+            "path" : "arch/parisc/math-emu/dfadd.c",
+            "reason" : "tail 35 dbl_fadd ( dbl_floating_point }",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "arch/parisc/math-emu/fmpyfadd.c",
+            "reason" : "tail 2009 { unsigned int }",
+            "rows" : 1
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/parisc/math-emu/fpbits.h",
+            "reason" : "tail 10 PA header file .",
+            "rows" : 5
+         },
+         {
+            "language" : "c",
+            "path" : "arch/parisc/math-emu/fpudispatch.c",
+            "reason" : "tail 1455 { if ( }",
+            "rows" : 64
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/parisc/math-emu/hppa.h",
+            "reason" : "tail 10 PA header file .",
+            "rows" : 3
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/parisc/math-emu/sgl_float.h",
+            "reason" : "tail 10 PA header file .",
+            "rows" : 144
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/riscv/include/asm/gpr-num.h",
+            "reason" : "tail 11 . equ . <number>",
+            "rows" : 2
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/s390/include/asm/dwarf.h",
+            "reason" : "tail 27 . cfi_sections . debug_frame",
+            "rows" : 9
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/s390/include/asm/nospec-insn.h",
+            "reason" : "lex 135 0 4 false",
+            "rows" : 1
+         },
+         {
+            "language" : "c",
+            "path" : "arch/sparc/kernel/process_32.c",
+            "reason" : "lex 405 3 0 264",
+            "rows" : 7
+         },
+         {
+            "language" : "c",
+            "path" : "arch/sparc/kernel/traps_32.c",
+            "reason" : "lex 396 1 0 201",
+            "rows" : 9
+         },
+         {
+            "language" : "c",
+            "path" : "arch/um/kernel/skas/stub.c",
+            "reason" : "tail 84 void __section ( }",
+            "rows" : 1
+         },
+         {
+            "language" : "c",
+            "path" : "arch/x86/boot/tty.c",
+            "reason" : "tail 28 static void __section }",
+            "rows" : 3
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/x86/include/asm/dwarf2.h",
+            "reason" : "tail 33 . cfi_sections . debug_frame",
+            "rows" : 16
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/x86/include/asm/idtentry.h",
+            "reason" : "",
+            "rows" : 74
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/x86/include/asm/pgtable_64.h",
+            "reason" : "tail 274 L4_PAGE_OFFSET = l4_index )",
+            "rows" : 56
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/x86/kernel/cpu/microcode/intel-ucode-defs.h",
+            "reason" : "tail 1 { . flags ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "arch/x86/kernel/umip.c",
+            "reason" : "tail 115 static __printf ( }",
+            "rows" : 13
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/xtensa/include/asm/cacheasm.h",
+            "reason" : "lex 50 0 0 false",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/xtensa/variants/test_kc705_be/include/variant/tie-asm.h",
+            "reason" : "lex 309 0 1 false",
+            "rows" : 18
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/xtensa/variants/test_kc705_hifi/include/variant/tie-asm.h",
+            "reason" : "lex 329 0 1 false",
+            "rows" : 18
+         },
+         {
+            "language" : "c-family",
+            "path" : "arch/xtensa/variants/test_mmuhifi_c3/include/variant/tie-asm.h",
+            "reason" : "lex 183 0 1 false",
+            "rows" : 14
+         },
+         {
+            "language" : "c",
+            "path" : "block/partitions/ldm.c",
+            "reason" : "tail 40 static __printf ( }",
+            "rows" : 5
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/acpi/acpica/aclocal.h",
+            "reason" : "tail 845 ACPI_PARSE_COMMON } ; ACPI_PARSE_COMMON; tail 1265 ACPI_COMMON_DEBUG_MEM_HEADER } ; ACPI_COMMON_DEBUG_MEM_HEADER",
+            "rows" : 319
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/acpi/acpica/amlresrc.h",
+            "reason" : "tail 119 AML_RESOURCE_SMALL_HEADER_COMMON } ; AML_RESOURCE_SMALL_HEADER_COMMON; tail 140 AML_RESOURCE_SMALL_HEADER_COMMON } ; AML_RESOURCE_SMALL_HEADER_COMMON; tail 143 AML_RESOURCE_SMALL_HEADER_COMMON } ; AML_RESOURCE_SMALL_HEADER_COMMON; tail 159 AML_RESOURCE_SMALL_HEADER_COMMON } ; AML_RESOURCE_SMALL_HEADER_COMMON; tail 179 AML_RESOURCE_LARGE_HEADER_COMMON } ; AML_RESOURCE_LARGE_HEADER_COMMON; tail 196 AML_RESOURCE_LARGE_HEADER_COMMON } ; AML_RESOURCE_LARGE_HEADER_COMMON; tail 218 AML_RESOURCE_LARGE_HEADER_COMMON AML_RESOURCE_ADDRESS_COMMON } AML_RESOURCE_ADDRESS_COMMON; tail 331 AML_RESOURCE_LARGE_HEADER_COMMON AML_RESOURCE_SERIAL_COMMON } AML_RESOURCE_SERIAL_COMMON; tail 334 AML_RESOURCE_LARGE_HEADER_COMMON AML_RESOURCE_SERIAL_COMMON } AML_RESOURCE_SERIAL_COMMON",
+            "rows" : 149
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/acpi/acpica/rsmisc.c",
+            "reason" : "tail 795 if ( temp8 }",
+            "rows" : 9
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/atm/iphase.c",
+            "reason" : "lex 3284 1 0 761",
+            "rows" : 33
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/crypto/allwinner/sun8i-ce/sun8i-ce-core.c",
+            "reason" : "mismatch 648 ) 639 {; lex 648 1 1 639",
+            "rows" : 4
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/crypto/allwinner/sun8i-ss/sun8i-ss-core.c",
+            "reason" : "mismatch 480 ) 471 {; lex 480 1 1 471",
+            "rows" : 3
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/crypto/amlogic/amlogic-gxl-core.c",
+            "reason" : "mismatch 118 ) 109 {; lex 118 1 1 109",
+            "rows" : 1
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/dma-buf/selftests.h",
+            "reason" : "tail 12 selftest ( sanitycheck )",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/gpu/drm/amd/display/dc/dcn201/dcn201_mpc.h",
+            "reason" : "tail 59 MPC_REG_VARIABLE_LIST_DCN201 } ; MPC_REG_VARIABLE_LIST_DCN201",
+            "rows" : 12
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/gpu/drm/amd/display/dc/dml/dcn31/display_mode_vba_31.c",
+            "reason" : "lex 7229 1 0 875",
+            "rows" : 45
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/gpu/drm/amd/display/dc/dml/dcn314/display_mode_vba_314.c",
+            "reason" : "lex 7344 1 0 893",
+            "rows" : 45
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/gpu/drm/amd/display/dc/dml2_0/dml21/src/dml2_core/dml2_core_dcn4_calcs.c",
+            "reason" : "mismatch 9456 ) 7949 {; lex 9456 1 1 7949",
+            "rows" : 98
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/gpu/drm/amd/display/dc/dpp/dcn10/dcn10_dpp.h",
+            "reason" : "tail 1356 DPP_COMMON_REG_VARIABLE_LIST } ; DPP_COMMON_REG_VARIABLE_LIST",
+            "rows" : 53
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/gpu/drm/amd/display/dc/mpc/dcn10/dcn10_mpc.h",
+            "reason" : "tail 113 MPC_COMMON_REG_VARIABLE_LIST } ; MPC_COMMON_REG_VARIABLE_LIST",
+            "rows" : 26
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/gpu/drm/amd/display/dc/mpc/dcn20/dcn20_mpc.h",
+            "reason" : "tail 249 MPC_REG_VARIABLE_LIST_DCN2_0 } ; MPC_REG_VARIABLE_LIST_DCN2_0",
+            "rows" : 25
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/gpu/drm/amd/display/dc/mpc/dcn401/dcn401_mpc.h",
+            "reason" : "tail 186 MPC_REG_VARIABLE_LIST_DCN4_01 } ; MPC_REG_VARIABLE_LIST_DCN4_01",
+            "rows" : 21
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/gpu/drm/amd/display/dmub/inc/dmub_cmd.h",
+            "reason" : "tail 2588 COMMON_STREAM_STATIC_SUB_STATE } ; COMMON_STREAM_STATIC_SUB_STATE; tail 2592 COMMON_STREAM_STATIC_SUB_STATE } ; COMMON_STREAM_STATIC_SUB_STATE",
+            "rows" : 411
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/gpu/drm/i915/display/intel_dpio_phy.c",
+            "reason" : "tail 513 static bool __printf }",
+            "rows" : 13
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/gpu.h",
+            "reason" : "aggregate 11 struct nil 18; aggregate 38 struct nil 43",
+            "rows" : 2
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/input/keyboard/hpps2atkbd.h",
+            "reason" : "tail 36 KEY_RESERVED , KEY_F9 KEY_RESERVED",
+            "rows" : 7
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/input/misc/yealink.h",
+            "reason" : "tail 139 _SEG ( <literal> ,",
+            "rows" : 19
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/isdn/mISDN/dsp_cmx.c",
+            "reason" : "lex 1950 2 0 1618",
+            "rows" : 11
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/media/dvb-core/dvb_net.c",
+            "reason" : "lex 1668 1 0 897",
+            "rows" : 35
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/media/dvb-frontends/drxk_hard.c",
+            "reason" : "mismatch 3812 ) 3803 {; lex 3812 2 1 3803",
+            "rows" : 137
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/media/pci/ivtv/ivtv-fileops.c",
+            "reason" : "lex 1072 1 0 944",
+            "rows" : 21
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/media/platform/ti/omap3isp/cfa_coef_table.h",
+            "reason" : "tail 13 { <number> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/media/platform/ti/omap3isp/gamma_table.h",
+            "reason" : "tail 14 <number> , <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/media/platform/ti/omap3isp/luma_enhance_table.h",
+            "reason" : "tail 14 <number> , <number> <number>",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/media/platform/ti/omap3isp/noise_filter_table.h",
+            "reason" : "tail 14 <number> , <number> <number>",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/media/usb/pwc/pwc-nala.h",
+            "reason" : "tail 3 { { <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/mfd/altera-a10sr.c",
+            "reason" : "tail 170 builtin_driver ( altr_a10sr_spi_driver )",
+            "rows" : 4
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/mtd/ubi/wl.c",
+            "reason" : "lex 2179 2 0 686",
+            "rows" : 26
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/net/ethernet/dec/tulip/interrupt.c",
+            "reason" : "mismatch 822 } nil nil; lex 822 0 0 false",
+            "rows" : 8
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/net/ethernet/jme.h",
+            "reason" : "tail 444 DECLARE_NAPI_STRUCT DECLARE_NET_DEVICE_STATS } DECLARE_NET_DEVICE_STATS",
+            "rows" : 157
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/net/ethernet/mellanox/mlx4/en_tx.c",
+            "reason" : "mismatch 760 } 755 (; lex 760 2 0 755",
+            "rows" : 20
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/net/ethernet/natsemi/ns83820.c",
+            "reason" : "lex 2266 1 0 819",
+            "rows" : 249
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/net/hamradio/scc.c",
+            "reason" : "mismatch 983 ) 976 {; lex 983 3 1 976",
+            "rows" : 49
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/net/slip/slip.c",
+            "reason" : "lex 1442 1 0 222",
+            "rows" : 11
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/net/wireless/ath/ath5k/debug.h",
+            "reason" : "tail 142 static inline __printf }",
+            "rows" : 12
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/net/wireless/broadcom/b43/phy_common.h",
+            "reason" : "lex 447 1 0 193; aggregate 193 struct b43_phy nil",
+            "rows" : 62
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/pcmcia/rsrc_nonstatic.c",
+            "reason" : "lex 1242 1 0 936",
+            "rows" : 29
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/power/supply/bq27xxx_battery.c",
+            "reason" : "lex 2314 1 0 1316",
+            "rows" : 110
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/remoteproc/remoteproc_elf_loader.c",
+            "reason" : "lex 396 1 0 38",
+            "rows" : 1
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/scsi/aic7xxx/aicasm/aicasm.c",
+            "reason" : "mismatch 381 ) 368 {; lex 381 2 1 368",
+            "rows" : 15
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/scsi/ncr53c8xx.c",
+            "reason" : "lex 8412 1 0 7517",
+            "rows" : 330
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/scsi/sym53c8xx_2/sym_hipd.c",
+            "reason" : "lex 5840 2 0 963",
+            "rows" : 27
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/soundwire/qcom.c",
+            "reason" : "lex 1839 1 0 1534",
+            "rows" : 153
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/staging/media/atomisp/pci/hive_isp_css_include/print_support.h",
+            "reason" : "tail 14 static inline __printf }",
+            "rows" : 5
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/staging/media/atomisp/pci/runtime/debug/src/ia_css_debug.c",
+            "reason" : "tail 1059 static void __printf }",
+            "rows" : 34
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/tty/tty_ioctl.c",
+            "reason" : "mismatch 524 } nil nil; lex 524 0 0 false",
+            "rows" : 27
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_alauda.h",
+            "reason" : "tail 9 UNUSUAL_DEV ( <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_cypress.h",
+            "reason" : "tail 11 UNUSUAL_DEV ( <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_datafab.h",
+            "reason" : "tail 9 UNUSUAL_DEV ( <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_devs.h",
+            "reason" : "tail 56 UNUSUAL_DEV ( <number> ,",
+            "rows" : 1
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_ene_ub6250.h",
+            "reason" : "tail 5 UNUSUAL_DEV ( <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_freecom.h",
+            "reason" : "tail 9 UNUSUAL_DEV ( <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_isd200.h",
+            "reason" : "tail 9 UNUSUAL_DEV ( <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_jumpshot.h",
+            "reason" : "tail 9 UNUSUAL_DEV ( <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_karma.h",
+            "reason" : "tail 9 UNUSUAL_DEV ( <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_onetouch.h",
+            "reason" : "tail 13 UNUSUAL_DEV ( <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_realtek.h",
+            "reason" : "tail 15 UNUSUAL_DEV ( <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_sddr09.h",
+            "reason" : "tail 9 UNUSUAL_DEV ( <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_sddr55.h",
+            "reason" : "tail 10 UNUSUAL_DEV ( <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_uas.h",
+            "reason" : "tail 32 UNUSUAL_DEV ( <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "drivers/usb/storage/unusual_usbat.h",
+            "reason" : "tail 9 UNUSUAL_DEV ( <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/video/fbdev/sis/init301.c",
+            "reason" : "mismatch 11162 } 11139 (; lex 11162 2 1 11139",
+            "rows" : 192
+         },
+         {
+            "language" : "c",
+            "path" : "drivers/video/fbdev/tgafb.c",
+            "reason" : "lex 1630 1 0 220",
+            "rows" : 24
+         },
+         {
+            "language" : "c-family",
+            "path" : "fs/ntfs3/debug.h",
+            "reason" : "tail 28 static inline __printf }",
+            "rows" : 13
+         },
+         {
+            "language" : "c",
+            "path" : "fs/smb/client/dir.c",
+            "reason" : "lex 968 1 0 181",
+            "rows" : 6
+         },
+         {
+            "language" : "c",
+            "path" : "fs/smb/client/inode.c",
+            "reason" : "lex 3490 1 0 2098",
+            "rows" : 67
+         },
+         {
+            "language" : "c",
+            "path" : "fs/smb/client/link.c",
+            "reason" : "lex 651 1 0 443",
+            "rows" : 17
+         },
+         {
+            "language" : "c",
+            "path" : "fs/xfs/xfs_stats.c",
+            "reason" : "mismatch 94 ) 20 {; lex 94 1 1 20",
+            "rows" : 1
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/acpi/acrestyp.h",
+            "reason" : "tail 310 ACPI_RESOURCE_ADDRESS_COMMON } ; ACPI_RESOURCE_ADDRESS_COMMON; tail 408 ACPI_RESOURCE_SERIAL_COMMON } ; ACPI_RESOURCE_SERIAL_COMMON",
+            "rows" : 191
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/acpi/actbl2.h",
+            "reason" : "tail 2003 ACPI_MPST_CHANNEL_INFO } ; ACPI_MPST_CHANNEL_INFO; tail 2009 ACPI_MPST_CHANNEL_INFO } ; ACPI_MPST_CHANNEL_INFO",
+            "rows" : 623
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/asm-generic/audit_change_attr.h",
+            "reason" : "tail 3 __NR_chmod , __NR_fchmod ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/asm-generic/audit_dir_write.h",
+            "reason" : "tail 3 __NR_rename , __NR_mkdir ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/asm-generic/audit_read.h",
+            "reason" : "tail 3 __NR_readlink , __NR_quotactl ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/asm-generic/audit_signal.h",
+            "reason" : "tail 1 __NR_kill , __NR_tgkill ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/asm-generic/audit_write.h",
+            "reason" : "tail 3 __NR_acct , __NR_swapon ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/linux/atmdev.h",
+            "reason" : "tail 34 __AAL_STAT_ITEMS } ; __AAL_STAT_ITEMS",
+            "rows" : 47
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/linux/cgroup_dmem.h",
+            "reason" : "tail 30 static inline __printf }",
+            "rows" : 9
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/linux/compat.h",
+            "reason" : "tail 276 __ARCH_COMPAT_FLOCK_PAD } ; __ARCH_COMPAT_FLOCK_PAD; tail 287 __ARCH_COMPAT_FLOCK64_PAD } __ARCH_COMPAT_FLOCK64_PACK __ARCH_COMPAT_FLOCK64_PAD",
+            "rows" : 201
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/linux/debugfs.h",
+            "reason" : "tail 359 static inline int }",
+            "rows" : 75
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/linux/drbd_genl.h",
+            "reason" : "tail 88 GENL_struct ( DRBD_NLA_CFG_REPLY )",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/linux/fortify-string.h",
+            "reason" : "tail 782 __FORTIFY_INLINE __diagnose_as ( }",
+            "rows" : 71
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/linux/sched.h",
+            "reason" : "tail 1653 randomized_struct_fields_end } __attribute__ randomized_struct_fields_end",
+            "rows" : 325
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/linux/shrinker.h",
+            "reason" : "tail 154 static inline __printf }",
+            "rows" : 19
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/linux/sonet.h",
+            "reason" : "tail 12 __SONET_ITEMS } ; __SONET_ITEMS",
+            "rows" : 5
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/linux/trace.h",
+            "reason" : "tail 75 static inline __printf }",
+            "rows" : 23
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/linux/trace_printk.h",
+            "reason" : "tail 190 static inline __printf }",
+            "rows" : 26
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/linux/trace_seq.h",
+            "reason" : "tail 129 static inline __printf }",
+            "rows" : 20
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/net/netfilter/nf_conntrack_l4proto.h",
+            "reason" : "tail 167 static inline __printf }",
+            "rows" : 31
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/soc/tegra/bpmp-abi.h",
+            "reason" : "tail 1145 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 1172 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 1189 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 1212 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 1217 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 1222 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 1227 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 1233 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 1243 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 1254 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 1272 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 1285 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 1294 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 2805 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 2854 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 3204 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 3209 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 3214 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY; tail 3219 BPMP_ABI_EMPTY } BPMP_ABI_PACKED BPMP_ABI_EMPTY",
+            "rows" : 321
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/uapi/asm-generic/fcntl.h",
+            "reason" : "tail 201 __ARCH_FLOCK_EXTRA_SYSID __ARCH_FLOCK_PAD } __ARCH_FLOCK_PAD; tail 215 __ARCH_FLOCK64_PAD } ; __ARCH_FLOCK64_PAD",
+            "rows" : 67
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/uapi/linux/atmdev.h",
+            "reason" : "tail 43 __AAL_STAT_ITEMS } ; __AAL_STAT_ITEMS",
+            "rows" : 78
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/uapi/linux/sonet.h",
+            "reason" : "tail 23 __SONET_ITEMS } __attribute__ __SONET_ITEMS",
+            "rows" : 23
+         },
+         {
+            "language" : "c-family",
+            "path" : "include/xen/hvc-console.h",
+            "reason" : "tail 15 static inline __printf }",
+            "rows" : 6
+         },
+         {
+            "language" : "c",
+            "path" : "kernel/module/main.c",
+            "reason" : "mismatch 1207 } 1198 (; lex 1207 3 0 1198",
+            "rows" : 80
+         },
+         {
+            "language" : "c",
+            "path" : "lib/bug.c",
+            "reason" : "tail 176 static __printf ( }",
+            "rows" : 10
+         },
+         {
+            "language" : "c",
+            "path" : "lib/decompress_inflate.c",
+            "reason" : "mismatch 87 ) 47 {; lex 87 1 1 47",
+            "rows" : 4
+         },
+         {
+            "language" : "c",
+            "path" : "lib/inflate.c",
+            "reason" : "mismatch 1030 } nil nil; lex 1030 0 0 false",
+            "rows" : 32
+         },
+         {
+            "language" : "c",
+            "path" : "lib/reed_solomon/decode_rs.c",
+            "reason" : "tail 12 { struct rs_codec }",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "lib/reed_solomon/encode_rs.c",
+            "reason" : "tail 12 { struct rs_codec }",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "lib/seq_buf.c",
+            "reason" : "lex 439 1 0 266",
+            "rows" : 11
+         },
+         {
+            "language" : "c",
+            "path" : "lib/tests/randstruct_kunit.c",
+            "reason" : "tail 85 mixed_members } ; mixed_members; tail 89 mixed_members } __randomize_layout mixed_members",
+            "rows" : 36
+         },
+         {
+            "language" : "c",
+            "path" : "lib/zlib_deflate/deftree.c",
+            "reason" : "lex 1060 2 0 856",
+            "rows" : 40
+         },
+         {
+            "language" : "c",
+            "path" : "lib/zstd/decompress/zstd_decompress_block.c",
+            "reason" : "lex 2211 1 0 2070",
+            "rows" : 52
+         },
+         {
+            "language" : "c",
+            "path" : "net/ax25/ax25_iface.c",
+            "reason" : "tail 158 int ( * }",
+            "rows" : 10
+         },
+         {
+            "language" : "c",
+            "path" : "net/ipv4/tcp_ipv4.c",
+            "reason" : "lex 3748 2 0 1101",
+            "rows" : 21
+         },
+         {
+            "language" : "c",
+            "path" : "net/ipv6/tcp_ipv6.c",
+            "reason" : "lex 2409 2 0 1181",
+            "rows" : 23
+         },
+         {
+            "language" : "c",
+            "path" : "net/netfilter/nft_set_pipapo.c",
+            "reason" : "lex 2445 1 0 1093",
+            "rows" : 15
+         },
+         {
+            "language" : "c",
+            "path" : "rust/helpers/slab.c",
+            "reason" : "tail 5 __rust_helper void * }",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "rust/helpers/vmalloc.c",
+            "reason" : "tail 5 __rust_helper void * }",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "samples/bpf/offwaketime.bpf.c",
+            "reason" : "lex 142 1 0 109",
+            "rows" : 8
+         },
+         {
+            "language" : "c",
+            "path" : "samples/fanotify/fs-monitor.c",
+            "reason" : "mismatch 104 ) 87 {; lex 104 4 1 87",
+            "rows" : 7
+         },
+         {
+            "language" : "c",
+            "path" : "security/lockdown/lockdown.c",
+            "reason" : "lex 173 1 0 165",
+            "rows" : 7
+         },
+         {
+            "language" : "c",
+            "path" : "sound/isa/opti9xx/opti92x-ad1848.c",
+            "reason" : "lex 1165 1 0 695",
+            "rows" : 28
+         },
+         {
+            "language" : "c-family",
+            "path" : "sound/pci/asihpi/hpipcida.h",
+            "reason" : "tail 17 { HPI_PCI_VENDOR_ID_TI , }",
+            "rows" : 0
+         },
+         {
+            "language" : "c-family",
+            "path" : "sound/usb/quirks-table.h",
+            "reason" : "tail 116 { USB_DEVICE ( ,",
+            "rows" : 19
+         },
+         {
+            "language" : "c-family",
+            "path" : "tools/arch/arm64/include/asm/gpr-num.h",
+            "reason" : "tail 11 . equ . <number>",
+            "rows" : 2
+         },
+         {
+            "language" : "c",
+            "path" : "tools/bpf/bpftool/common.c",
+            "reason" : "tail 805 int __printf ( }",
+            "rows" : 33
+         },
+         {
+            "language" : "c",
+            "path" : "tools/bpf/bpftool/pids.c",
+            "reason" : "tail 92 static int __printf }",
+            "rows" : 5
+         },
+         {
+            "language" : "c",
+            "path" : "tools/bpf/bpftool/xlated_dumper.c",
+            "reason" : "tail 89 static void __printf }",
+            "rows" : 5
+         },
+         {
+            "language" : "c",
+            "path" : "tools/perf/arch/x86/tests/insn-x86-dat-32.c",
+            "reason" : "tail 8 { { <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/perf/arch/x86/tests/insn-x86-dat-64.c",
+            "reason" : "tail 8 { { <number> ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/perf/builtin-trace.c",
+            "reason" : "mismatch 1239 } nil nil; lex 1239 0 1 false; tail 1147 static const struct ,",
+            "rows" : 91
+         },
+         {
+            "language" : "c",
+            "path" : "tools/perf/check-header_ignore_hunks/lib/list_sort.c",
+            "reason" : "mismatch 2 ) nil nil; lex 2 0 0 false; tail 1 @ @ - b",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/power/x86/intel-speed-select/isst-daemon.c",
+            "reason" : "lex 257 1 0 148",
+            "rows" : 5
+         },
+         {
+            "language" : "c-family",
+            "path" : "tools/testing/selftests/arm64/fp/assembler.h",
+            "reason" : "lex 84 0 0 false",
+            "rows" : 3
+         },
+         {
+            "language" : "c-family",
+            "path" : "tools/testing/selftests/bpf/progs/pyperf.h",
+            "reason" : "lex 359 1 0 223",
+            "rows" : 14
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/atomic_and.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/atomic_bounds.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/atomic_cmpxchg.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/atomic_fetch.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 1
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/atomic_fetch_add.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/atomic_invalid.c",
+            "reason" : "tail 14 __INVALID_ATOMIC_ACCESS_TEST ( BPF_ADD ,",
+            "rows" : 1
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/atomic_or.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/atomic_xchg.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/atomic_xor.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/basic.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/basic_call.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/basic_instr.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/basic_stx_ldx.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/bpf_loop_inline.c",
+            "reason" : "tail 33 { <literal> , ,",
+            "rows" : 5
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/bpf_st_mem.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/calls.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/ctx_sk_lookup.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/ctx_skb.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/dead_code.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/direct_value_access.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/event_output.c",
+            "reason" : "tail 39 { <literal> , ,",
+            "rows" : 1
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/jit.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/jmp32.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/jset.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/jump.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/junk_insn.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/ld_abs.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/ld_dw.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/ld_imm64.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/map_kptr.c",
+            "reason" : "tail 2 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/perf_event_sample_period.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/precise.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/scale.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/sleepable.c",
+            "reason" : "tail 1 { <literal> , ,",
+            "rows" : 0
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/bpf/verifier/wide_access.c",
+            "reason" : "tail 18 BPF_SOCK_ADDR_STORE ( user_ip6 ,",
+            "rows" : 2
+         },
+         {
+            "language" : "c-family",
+            "path" : "tools/testing/selftests/kselftest.h",
+            "reason" : "tail 176 static inline __printf }",
+            "rows" : 33
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/kvm/lib/kvm_util.c",
+            "reason" : "tail 2347 void __attribute ( }",
+            "rows" : 105
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/kvm/x86/private_mem_conversions_test.c",
+            "reason" : "aggregate 111 struct nil 114",
+            "rows" : 24
+         },
+         {
+            "language" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/copyloops/asm/ppc_asm.h",
+            "reason" : "tail 48 test_feature = <number> <number>",
+            "rows" : 32
+         },
+         {
+            "language" : "c",
+            "path" : "tools/testing/selftests/powerpc/copyloops/validate.c",
+            "reason" : "lex 114 1 0 68",
+            "rows" : 8
+         },
+         {
+            "language" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/include/fpu_asm.h",
+            "reason" : "tail 55 lfd f14 , )",
+            "rows" : 3
+         },
+         {
+            "language" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/include/gpr_asm.h",
+            "reason" : "tail 70 ld r14 , )",
+            "rows" : 7
+         },
+         {
+            "language" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/include/vmx_asm.h",
+            "reason" : "tail 67 li r5 , )",
+            "rows" : 2
+         },
+         {
+            "language" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/include/vsx_asm.h",
+            "reason" : "tail 14 li r5 , )",
+            "rows" : 0
+         }
+      ]
+   },
+   "qa_command" : "bash dist/plan-0127/we-0127-i/cold.sh final",
+   "refs_parity" : {
+      "grep_info" : "GNU grep: 65804 files, 30 hits",
+      "grep_sha_2_226" : "9de0d43ed14de2b39d92a89c0b7e0e9bf8ba9216f70b9b8b5b627c7e3b284bca",
+      "idx_sha_2_226" : "9de0d43ed14de2b39d92a89c0b7e0e9bf8ba9216f70b9b8b5b627c7e3b284bca",
+      "status" : "PASS"
+   },
+   "store_counts" : {
+      "analyzer_version" : "builtin-polyglot-cfamily-macro-blocks",
+      "built_ns" : "1798614054784529231",
+      "files" : 65804,
+      "freelist_count" : 0,
+      "generation" : "1",
+      "imports" : 0,
+      "kind" : {
+         "bash" : 1055,
+         "c" : 36483,
+         "c-family" : 26526,
+         "cpp" : 4,
+         "doc" : 1037,
+         "python" : 354,
+         "rust" : 345
+      },
+      "page_count" : 431761,
+      "page_size" : 4096,
+      "partial" : {
+         "0" : 65580,
+         "1" : 224
+      },
+      "partial_by_format" : {
+         "c" : 118,
+         "c-family" : 106
+      },
+      "partial_examples" : [
+         "arch/arc/include/asm/entry-arcv2.h",
+         "arch/arc/kernel/unwind.c",
+         "arch/arm/include/asm/assembler.h",
+         "arch/arm/include/asm/vfpmacros.h",
+         "arch/arm/kernel/iwmmxt.h",
+         "arch/arm/mm/dump.c",
+         "arch/arm64/include/asm/assembler.h",
+         "arch/arm64/include/asm/gpr-num.h",
+         "arch/arm64/include/asm/scs.h",
+         "arch/arm64/kernel/pi/map_kernel.c"
+      ],
+      "sections" : 1480,
+      "symbols" : 7024013,
+      "user_version" : 0
+   },
+   "store_counts_after" : {
+      "analyzer_version" : "builtin-polyglot-cfamily-macro-blocks",
+      "built_ns" : "1798614054784529231",
+      "files" : 65804,
+      "freelist_count" : 0,
+      "generation" : "1",
+      "imports" : 0,
+      "kind" : {
+         "bash" : 1055,
+         "c" : 36483,
+         "c-family" : 26526,
+         "cpp" : 4,
+         "doc" : 1037,
+         "python" : 354,
+         "rust" : 345
+      },
+      "page_count" : 431761,
+      "page_size" : 4096,
+      "partial" : {
+         "0" : 65580,
+         "1" : 224
+      },
+      "partial_by_format" : {
+         "c" : 118,
+         "c-family" : 106
+      },
+      "partial_examples" : [
+         "arch/arc/include/asm/entry-arcv2.h",
+         "arch/arc/kernel/unwind.c",
+         "arch/arm/include/asm/assembler.h",
+         "arch/arm/include/asm/vfpmacros.h",
+         "arch/arm/kernel/iwmmxt.h",
+         "arch/arm/mm/dump.c",
+         "arch/arm64/include/asm/assembler.h",
+         "arch/arm64/include/asm/gpr-num.h",
+         "arch/arm64/include/asm/scs.h",
+         "arch/arm64/kernel/pi/map_kernel.c"
+      ],
+      "sections" : 1480,
+      "symbols" : 7024013,
+      "user_version" : 0
+   },
+   "subset_probe" : {
+      "by_language" : {
+         "c" : {
+            "complete" : 540,
+            "partial" : 117
+         },
+         "c-family" : {
+            "complete" : 105,
+            "partial" : 105
+         },
+         "cpp" : {
+            "complete" : 1
+         }
+      },
+      "first_diagnostic" : {
+         "aggregate" : 2,
+         "lex" : 47,
+         "mismatch" : 21,
+         "tail" : 143,
+         "unclassified" : 9
+      },
+      "input_rows" : 868
+   }
+}

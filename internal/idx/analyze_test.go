@@ -88,7 +88,7 @@ func TestAnalysisReplyLimits(t *testing.T) {
 }
 
 func TestBuildLargeSourceAndSizeLimit(t *testing.T) {
-	if MaxStoreBytes != 1024*1024*1024 || MaxSourceBytes != 32<<20 || MaxDocBytes != 32<<20 {
+	if MaxStoreBytes != 2*1024*1024*1024 || MaxSourceBytes != 32<<20 || MaxDocBytes != 32<<20 {
 		t.Fatal("unexpected Linux index budgets")
 	}
 	root := t.TempDir()

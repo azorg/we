@@ -28,7 +28,7 @@ const (
 	StorageSchemaVersion = 1
 
 	// MaxStoreBytes caps the combined SQLite store, journal, WAL and SHM size.
-	MaxStoreBytes int64 = 1024 * 1024 * 1024
+	MaxStoreBytes int64 = 2 * 1024 * 1024 * 1024
 
 	// DefaultLimit is the default maximum number of result hits.
 	DefaultLimit = 200

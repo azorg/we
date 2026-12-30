@@ -12,11 +12,14 @@ end
 
 local opens = {['(']=')', ['[']=']', ['{']='}'}
 local closes = {[')']=true, [']']=true, ['}']=true}
+local asm_open = {macro='endm', irp='endr', irpc='endr', rept='endr'}
+local asm_close = {endm=true, endr=true}
 
 local function lex(src, emit)
-  local tokens, stack = {}, {}
+  local tokens, stack, assembly = {}, {}, {}
   local p, line, bol = 1, 1, true
   local directive, partial, conditional = nil, false, 0
+  local context, branch, asm_end_line = 0, {}, nil
   if src:sub(1, 3) == '\239\187\191' then p = 4 end
 
   local function finish_directive()
@@ -24,8 +27,22 @@ local function lex(src, emit)
       emit('macro', directive.name, '', directive, line)
     elseif directive.word == 'if' or directive.word == 'ifdef' or directive.word == 'ifndef' then
       conditional = conditional + 1
-    elseif directive.word == 'endif' then
-      if conditional == 0 then partial = true else conditional = conditional - 1 end
+      if conditional > max_stack then error('limit:stack') end
+      branch[conditional] = {parent=context}
+      context = directive.p
+    elseif directive.word == 'elif' or directive.word == 'else' or directive.word == 'endif' then
+      local frame = branch[conditional]
+      if not frame or (frame.seen_else and directive.word ~= 'endif') or
+         (assembly[#assembly] and assembly[#assembly].context == context) then
+        partial = true
+      elseif directive.word == 'endif' then
+        branch[conditional] = nil
+        conditional = conditional - 1
+        context = frame.parent
+      else
+        frame.seen_else = directive.word == 'else'
+        context = directive.p
+      end
     end
     directive = nil
   end
@@ -50,6 +67,12 @@ local function lex(src, emit)
     if directive then
       if not directive.word then directive.word = s
       elseif not directive.name then directive.name = s end
+      return
+    end
+    -- GAS bodies are opaque to the C outline, but their nesting, comments,
+    -- quotes and preprocessor boundaries still have to close.
+    if s ~= '<asm>' and (#assembly > 0 or asm_end_line == first) then
+      if asm_end_line == first then partial = true end
       return
     end
     if #tokens >= max_tokens then error('limit:tokens') end
@@ -103,6 +126,29 @@ local function lex(src, emit)
       local _, stop = src:find('*/', p + 2, true)
       if not stop then directive = nil; partial = true; break end
       advance(stop + 1)
+    elseif bol and c == '.' and (src:find('^%.[A-Za-z]', p)) then
+      local _, stop, word = src:find('^%.([A-Za-z_][A-Za-z_0-9]*)', p)
+      local ending = asm_open[word]
+      if ending and (#stack == 0 or #assembly > 0) then
+        if #assembly >= max_stack then error('limit:stack') end
+        if word == 'macro' and not src:find('^[ \t]+[A-Za-z_.$]', stop + 1) then partial = true end
+        assembly[#assembly + 1] = {ending=ending, context=context}
+        p = stop + 1
+        bol = false
+      elseif asm_close[word] and (#stack == 0 or #assembly > 0) then
+        local frame = assembly[#assembly]
+        if not frame or frame.ending ~= word or frame.context ~= context then
+          partial = true
+          break
+        end
+        assembly[#assembly] = nil
+        if #assembly == 0 then token('<asm>', p, line); asm_end_line = line end
+        p = stop + 1
+        bol = false
+      else
+        p = p + 1
+        if token('.', p - 1, line) == false then break end
+      end
     elseif bol and c == '#' then
       directive = {p=p, line=line}
       bol = false
@@ -157,7 +203,7 @@ local function lex(src, emit)
   if directive then
     if src:sub(-1) == '\\' then partial = true else finish_directive() end
   end
-  return tokens, partial or #stack > 0 or conditional ~= 0
+  return tokens, partial or #stack > 0 or conditional ~= 0 or #assembly > 0
 end
 
 local aggregate = {class=true, struct=true, enum=true, union=true}
@@ -171,11 +217,20 @@ local nonname = {
   ['long']=true, ['short']=true, ['signed']=true, ['unsigned']=true, ['auto']=true,
   ['const']=true, ['volatile']=true, ['struct']=true, ['class']=true, ['enum']=true, ['union']=true,
 }
-local attr = {__attribute__=true, __attribute=true, __declspec=true, __aligned=true, __printf=true, alignas=true, _Alignas=true}
+local attr = {
+  __attribute__=true, __attribute=true, __declspec=true, __aligned=true, __printf=true, alignas=true, _Alignas=true,
+  __description=true, __msg=true, __msg_unpriv=true, __retval=true, __retval_unpriv=true,
+  __flag=true, __log_level=true, __btf_path=true,
+}
+local bare_attr = {
+  __failure=true, __failure_unpriv=true, __success=true, __success_unpriv=true,
+  __auxiliary=true, __auxiliary_unpriv=true, __naked=true,
+}
+local machine_start = {DT_MACHINE_START=true, MACHINE_START=true}
 
 -- Recognize declaration-like extensions even when their definition lives in
 -- an include. Do not treat arbitrary bare identifiers as complete input.
-local outline_bare = {MACHINE_END=true, TEST_HARNESS_MAIN=true, DECLARE_VM_GET_PAGE_PROT=true}
+local outline_bare = {TEST_HARNESS_MAIN=true, DECLARE_VM_GET_PAGE_PROT=true}
 local outline_call = {
   module_init=true, module_exit=true, early_initcall=true, late_initcall=true,
   subsys_initcall=true, device_initcall=true, fs_initcall=true,
@@ -199,7 +254,45 @@ local function analyze(language, src, max_rows)
     return (mate and mate > i and mate or i) + 1
   end
 
+  local function call_attr(i)
+    if s(i) ~= 'SEC' then return attr[s(i)] end
+    -- SEC is also a valid C identifier. The section macro takes a string.
+    local open = i + 1
+    local literal = open + 1
+    return s(open) == '(' and ts[literal] and ts[literal].quoted and ts[open].mate == literal + 1
+  end
+
+  local function machine(i, stop)
+    local open = i + 1
+    local name = open + 1
+    local comma = name + 1
+    local label = comma + 1
+    local close = label + 1
+    if s(open) ~= '(' or ts[open].mate ~= close or not ident(s(name)) or
+       s(comma) ~= ',' or not (ts[label] and ts[label].quoted) then return end
+    i = close + 1
+    while i < stop and s(i) == '.' do
+      local field = i + 1
+      local equals = field + 1
+      if not ident(s(field)) or s(equals) ~= '=' then return end
+      i = equals + 1
+      local first = i
+      while i < stop and s(i) ~= ',' and s(i) ~= 'MACHINE_END' do
+        if s(i) == ';' or closes[s(i)] or (opens[s(i)] and not ts[i].mate) or
+           (s(i) == '.' and ident(s(i + 1)) and s(i + 2) == '=') or machine_start[s(i)] then return end
+        i = after(i)
+      end
+      if i == first then return end
+      if s(i) == ',' then i = i + 1 end
+    end
+    if i < stop and s(i) == 'MACHINE_END' and ts[i].line > ts[i - 1].line and
+       (i + 1 == stop or ts[i + 1].line > ts[i].line) then return i + 1 end
+  end
+
   local function outline_macro(i, stop, owner, member)
+    if not member and machine_start[s(i)] then return machine(i, stop) end
+    if not member and s(i) == 'SECTIONS' and s(i + 1) == '{' and ts[i + 1].mate and
+       ts[i + 1].mate < stop and s(i + 2) == '.' then return after(i + 1) end
     -- A standalone, balanced function-like macro can supply its own
     -- declaration terminator or introduce a body. Do not consume a following
     -- declaration as part of its signature. Never skip an unmatched group.
@@ -207,7 +300,7 @@ local function analyze(language, src, max_rows)
     local next = i + 1
     if ident(name) and not member and (outline_bare[name] or macros[name] and name:match('^_*[A-Z][A-Z_0-9]+$')) and
        (next == stop or (ts[next].line > ts[i].line and ident(s(next)))) then return next end
-    if not ident(name) or nonname[name] or attr[name] or (member and name == owner) or
+    if not ident(name) or nonname[name] or call_attr(i) or (member and name == owner) or
        not (macros[name] or outline_call[name] or name:match('^_*[A-Z][A-Z_0-9]+$')) or s(i + 1) ~= '(' then return end
     local close = ts[i + 1].mate
     if not close then return end
@@ -223,7 +316,8 @@ local function analyze(language, src, max_rows)
   local function skip_attr(i)
     while true do
       if s(i) == '[' and s(i + 1) == '[' and ts[i].mate then i = after(i)
-      elseif attr[s(i)] and s(i + 1) == '(' and ts[i + 1].mate then i = after(i + 1)
+      elseif call_attr(i) and s(i + 1) == '(' and ts[i + 1].mate then i = after(i + 1)
+      elseif bare_attr[s(i)] then i = i + 1
       else return i end
     end
   end
@@ -314,7 +408,9 @@ local function analyze(language, src, max_rows)
       j = left
     end
     local name = s(j)
-    if not ident(name) or nonname[name] or not parameter_list(i) then return nil end
+    local arrow = cpp and name == '->' and s(j - 1) == 'operator'
+    if arrow then name = 'operator->'; j = j - 1 end
+    if (not arrow and not ident(name)) or nonname[name] or call_attr(j) or not parameter_list(i) then return nil end
     local destructor = cpp and s(j - 1) == '~'
     if destructor then name = '~' .. name; j = j - 1 end
     local qualified
@@ -363,7 +459,7 @@ local function analyze(language, src, max_rows)
     while s(i) == '*' or (cpp and (s(i) == '&' or s(i) == '&&')) or
           s(i) == 'const' or s(i) == 'volatile' or s(i) == 'restrict' do i = i + 1 end
     local name = s(i)
-    return ident(name) and not (attr[name] or name == 'asm' or name == '__asm' or name == '__asm__') and s(i + 1) == '('
+    return ident(name) and not (call_attr(i) or name == 'asm' or name == '__asm' or name == '__asm__') and s(i + 1) == '('
   end
 
   local scope
@@ -372,7 +468,8 @@ local function analyze(language, src, max_rows)
     while i < stop do
       local next = outline_macro(i, stop, owner, member)
       if next then i = next
-      elseif s(i) == ';' then i = i + 1
+      elseif not member and machine_start[s(i)] then partial = true; return
+      elseif s(i) == ';' or s(i) == '<asm>' then i = i + 1
       elseif member and (s(i) == 'public' or s(i) == 'private' or s(i) == 'protected') and s(i + 1) == ':' then
         i = i + 2
       else
@@ -403,7 +500,12 @@ local function analyze(language, src, max_rows)
         local done = false
         while j < stop do
           local v = s(j)
-          if v == ';' then
+          if v == '<asm>' then
+            partial = true
+            i = j + 1
+            done = true
+            break
+          elseif v == ';' then
             if kind and name and kind ~= 'union' and not has_body then emit(kind, name, owner, ts[i], ts[j].line)
             elseif alias then aliases(first, j, owner, ts[i])
             elseif declared then emit((member or qualified) and 'method' or 'prototype', declared, qualified or owner, ts[i], ts[j].line) end
@@ -419,7 +521,7 @@ local function analyze(language, src, max_rows)
                 if starts_prototype(last) then last = nil
                 else
                   while last < stop and s(last) ~= ';' do
-                    if s(last) == '}' or (nonname[s(last)] and not attr[s(last)]) or
+                    if s(last) == '}' or s(last) == '<asm>' or (nonname[s(last)] and not attr[s(last)]) or
                        (opens[s(last)] and not ts[last].mate) then break end
                     last = after(last)
                   end
@@ -483,7 +585,7 @@ end
 return {
   contract = 1,
   id = "c-family",
-  version = 2,
+  version = 1 + 2,
   languages = {
     c = {
       extensions = { "c" },

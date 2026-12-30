@@ -121,6 +121,52 @@ IMPORTED_DEFS(d)
 struct { int x; } saved __attribute((common));
 int kept(void);
 `, false, []analysisRow{{"struct", "Named", "", 1, 1}, {kind: "prototype", name: "kept", start: 1 + 2, end: 1 + 2}}},
+		{"section and verifier annotations", "annotated.c", `struct Named { int key; } object SEC(".maps");
+SEC("socket")
+__failure __msg("expected")
+__naked int run(void) { return 0; }
+`, false, []analysisRow{{"struct", "Named", "", 1, 1}, {"func", "run", "", 2, 4}}},
+		{"SEC can be a function name", "section.c", "int SEC(int);\nstruct Cut { int x; }\nWord SEC(int);", true,
+			[]analysisRow{{"prototype", "SEC", "", 1, 1}, {"prototype", "SEC", "", 1 + 2, 1 + 2}}},
+		{"partial section suffix", "cut.c", "struct Cut { int x; } obj SEC(\".maps\");\nSEC(\"socket\")\n__failure __msg(\"expected\")", true,
+			[]analysisRow{{"struct", "Cut", "", 1, 1}}},
+		{"section attribute missing terminator", "cut.c", "struct Cut { int x; } obj SEC(\".maps\")", true, nil},
+		{"machine descriptors", "board.c", `DT_MACHINE_START(board, "board")
+    .init = START(1, 2),
+    .compatible = names,
+MACHINE_END
+MACHINE_START(other, "other")
+    .init = init_board,
+MACHINE_END
+int kept(void) { return 0; }
+`, false, []analysisRow{{"func", "kept", "", 8, 8}}},
+		{"partial machine descriptor", "cut.c", "DT_MACHINE_START(board, \"board\")\n.init = init_board,", true, nil},
+		{"machine descriptor missing end before declaration", "cut.c", "MACHINE_START(board, \"board\")\n.init = init_board,\nint not_a_field(void);", true, nil},
+		{"machine descriptor missing initializer", "cut.c", "MACHINE_START(board, \"board\")\n.init = ,\nMACHINE_END", true, nil},
+		{"linker sections", "module.lds.h", "#if CONFIG\nSECTIONS { .code : { BYTE(0) } }\n#endif", false, nil},
+		{"partial linker sections", "module.lds.h", "SECTIONS { .code : { BYTE(0) }", true, nil},
+		{"assembly macros", "assembly.h", `#ifdef __ASSEMBLER__
+.macro save reg
+  .irp n, 0, 1
+    move \reg[\n
+  .endr
+  /*
+  .endm
+  */
+.endm /* real terminator */
+#else
+int kept(void);
+#endif
+`, false, []analysisRow{{"prototype", "kept", "", 11, 11}}},
+		{"partial assembly macro", "cut.h", "int kept(void);\n.macro save reg\n/* .endm */", true,
+			[]analysisRow{{"prototype", "kept", "", 1, 1}}},
+		{"partial assembly repeat", "cut.h", ".macro save reg\n.irp n, 0, 1\n.endm", true, nil},
+		{"assembly macro without a name", "cut.h", ".macro\n.endm", true, nil},
+		{"assembly macro cannot straddle alternatives", "cut.h", "#if SWITCH\n.macro save reg\n#else\n.endm\n#endif", true, nil},
+		{"assembly does not terminate C declaration", "cut.h", "int cut(void)\n.macro save reg\n.endm\nint kept(void);", true,
+			[]analysisRow{{"prototype", "kept", "", 4, 4}}},
+		{"cpp arrow operator", "operator.cpp", "struct Link { Link* operator->() const { return ptr; } };", false,
+			[]analysisRow{{"struct", "Link", "", 1, 1}, {"method", "operator->", "Link", 1, 1}}},
 		{"partial macro invocation", "cut.h", "int ready();\nIMPORTED_DEFS(a", true,
 			[]analysisRow{{"prototype", "ready", "", 1, 1}}},
 		{"partial function declaration", "cut.c", "int ready();\nint cut(void)", true,
