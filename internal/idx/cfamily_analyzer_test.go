@@ -107,6 +107,33 @@ int last() { return 1; } int last(int x) { return x; }
 			{"prototype", "set", "", 2, 2}, {"prototype", "set", "", 4, 4},
 			{"func", "last", "", 9, 9}, {"func", "last", "", 9, 9},
 		}},
+		{"conditional alternative aggregate heads", "branch.h", `#if KERNEL
+struct kernel_regs {
+#elif DEBUG
+struct debug_regs {
+#else
+struct user_regs {
+#endif
+    int value;
+};
+int kept(void);
+`, false, []analysisRow{
+			{"struct", "kernel_regs", "", 2, 9}, {"struct", "debug_regs", "", 4, 9}, {"struct", "user_regs", "", 6, 9},
+			{"prototype", "kept", "", 10, 10},
+		}},
+		{"conditional initializer boundary", "branch.c", `int table[][2] = {{
+    1,
+#if SPLIT
+}, {
+#endif
+    2,
+}};
+int kept(void);
+`, false, []analysisRow{{"prototype", "kept", "", 8, 8}}},
+		{"conditional cannot borrow delimiters from sibling", "cut.c", "#if A\nint cut(\n#else\n);\n#endif", true, nil},
+		{"conditional implicit empty alternative", "cut.c", "#if A\nint cut(void) {\n#endif\n}", true, nil},
+		{"unclosed conditional", "cut.c", "#if A\nint kept(void);", true, []analysisRow{{"prototype", "kept", "", 2, 2}}},
+		{"conditional unterminated string", "cut.c", "#if A\nint cut(const char *arg = \"open\n#else\nint kept(void);\n#endif", true, nil},
 		{"outline macro boundaries", "macros.h", `#define make_defs(x) x
 make_defs(a)
 IMPORTED_DEFS(b)

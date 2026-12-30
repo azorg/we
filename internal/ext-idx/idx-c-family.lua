@@ -16,10 +16,21 @@ local asm_open = {macro='endm', irp='endr', irpc='endr', rept='endr'}
 local asm_close = {endm=true, endr=true}
 
 local function lex(src, emit)
-  local tokens, stack, assembly = {}, {}, {}
+  local tokens, assembly, alternatives = {}, {}, {}
   local p, line, bol = 1, 1, true
   local directive, partial, conditional = nil, false, 0
   local context, branch, asm_end_line = 0, {}, nil
+  local root = {depth=0}
+  local stack = root
+
+  local function same_shape(a, b)
+    if a.depth ~= b.depth then return false end
+    while a ~= b do
+      if a.close ~= b.close then return false end
+      a, b = a.parent, b.parent
+    end
+    return true
+  end
   if src:sub(1, 3) == '\239\187\191' then p = 4 end
 
   local function finish_directive()
@@ -28,20 +39,45 @@ local function lex(src, emit)
     elseif directive.word == 'if' or directive.word == 'ifdef' or directive.word == 'ifndef' then
       conditional = conditional + 1
       if conditional > max_stack then error('limit:stack') end
-      branch[conditional] = {parent=context}
+      branch[conditional] = {parent=context, entry=stack, first=#tokens + 1, start=#tokens + 1,
+                             position=directive.p}
       context = directive.p
     elseif directive.word == 'elif' or directive.word == 'else' or directive.word == 'endif' then
       local frame = branch[conditional]
       if not frame or (frame.seen_else and directive.word ~= 'endif') or
          (assembly[#assembly] and assembly[#assembly].context == context) then
         partial = true
-      elseif directive.word == 'endif' then
-        branch[conditional] = nil
-        conditional = conditional - 1
-        context = frame.parent
       else
-        frame.seen_else = directive.word == 'else'
-        context = directive.p
+        local boundary = #tokens + 1
+        if frame.exit and not same_shape(frame.exit, stack) or
+           directive.word == 'endif' and not frame.seen_else and not same_shape(frame.entry, stack) then
+          partial = true
+          frame.inconsistent = true
+        end
+        frame.exit = frame.exit or stack
+        if stack ~= frame.entry then frame.project = true end
+        if frame.ranges or directive.word ~= 'endif' or frame.project then
+          frame.ranges = frame.ranges or {}
+          frame.ranges[#frame.ranges + 1] = {frame.first, boundary}
+        end
+        if directive.word == 'endif' then
+          if not frame.seen_else and frame.project then
+            frame.ranges[#frame.ranges + 1] = {boundary, boundary}
+          end
+          if frame.project then
+            frame.last = boundary
+            alternatives[#alternatives + 1] = frame
+          end
+          stack = frame.inconsistent and frame.entry or frame.exit
+          branch[conditional] = nil
+          conditional = conditional - 1
+          context = frame.parent
+        else
+          frame.seen_else = directive.word == 'else'
+          frame.first = boundary
+          stack = frame.entry
+          context = directive.p
+        end
       end
     end
     directive = nil
@@ -80,17 +116,17 @@ local function lex(src, emit)
     tokens[#tokens + 1] = t
     if quoted then return end
     if opens[s] then
-      if #stack >= max_stack then error("limit:stack") end
-      stack[#stack + 1] = #tokens
+      if stack.depth >= max_stack then error('limit:stack') end
+      stack = {index=#tokens, close=opens[s], depth=stack.depth + 1, parent=stack}
     elseif closes[s] then
-      local j = stack[#stack]
-      if not j or opens[tokens[j].s] ~= s then
+      if stack.close ~= s then
         partial = true
         -- Stop at the mismatch; do not pair through it.
         tokens[#tokens] = nil
         return false
       end
-      stack[#stack] = nil
+      local j = stack.index
+      stack = stack.parent
       tokens[j].mate = #tokens
       t.mate = j
     end
@@ -129,13 +165,13 @@ local function lex(src, emit)
     elseif bol and c == '.' and (src:find('^%.[A-Za-z]', p)) then
       local _, stop, word = src:find('^%.([A-Za-z_][A-Za-z_0-9]*)', p)
       local ending = asm_open[word]
-      if ending and (#stack == 0 or #assembly > 0) then
+      if ending and (stack.depth == 0 or #assembly > 0) then
         if #assembly >= max_stack then error('limit:stack') end
         if word == 'macro' and not src:find('^[ \t]+[A-Za-z_.$]', stop + 1) then partial = true end
         assembly[#assembly + 1] = {ending=ending, context=context}
         p = stop + 1
         bol = false
-      elseif asm_close[word] and (#stack == 0 or #assembly > 0) then
+      elseif asm_close[word] and (stack.depth == 0 or #assembly > 0) then
         local frame = assembly[#assembly]
         if not frame or frame.ending ~= word or frame.context ~= context then
           partial = true
@@ -203,7 +239,41 @@ local function lex(src, emit)
   if directive then
     if src:sub(-1) == '\\' then partial = true else finish_directive() end
   end
-  return tokens, partial or #stack > 0 or conditional ~= 0 or #assembly > 0
+  return tokens, partial or stack.depth > 0 or conditional ~= 0 or #assembly > 0, alternatives
+end
+
+-- Delimiter pairs can cross directives. Rebuild them for each compatible
+-- projection rather than assigning an opener the closer of a sibling arm.
+local function project(tokens, alternatives, choices)
+  local result, stack, skips = {}, {}, {}
+  local function skip(first, last)
+    if last > first and last > (skips[first] or 0) then skips[first] = last end
+  end
+  for k = 1, #alternatives do
+    local frame = alternatives[k]
+    local range = frame.ranges[choices[k]]
+    skip(frame.start, range[1])
+    skip(range[2], frame.last)
+  end
+  local i = 1
+  while i <= #tokens do
+    if skips[i] then i = skips[i]
+    else
+      local t = tokens[i]
+      local at = #result + 1
+      result[at] = {s=t.s, line=t.line, p=t.p, quoted=t.quoted}
+      if not t.quoted and opens[t.s] then
+        stack[#stack + 1] = at
+      elseif not t.quoted and closes[t.s] then
+        local j = stack[#stack]
+        if not j or opens[result[j].s] ~= t.s then return nil end
+        stack[#stack] = nil
+        result[j].mate, result[at].mate = at, j
+      end
+      i = i + 1
+    end
+  end
+  if #stack == 0 then return result end
 end
 
 local aggregate = {class=true, struct=true, enum=true, union=true}
@@ -242,12 +312,18 @@ local function analyze(language, src, max_rows)
   cpp = language ~= 'c'
   local maxrows = max_rows
   local records, macros = {}, {}
+  local seen
   local function emit(kind, name, owner, start, last)
+    if seen then
+      local key = start.p .. '\0' .. kind .. '\0' .. name .. '\0' .. owner .. '\0' .. last
+      if seen[key] then return end
+      seen[key] = true
+    end
     if #records >= maxrows then error('limit:rows') end
     if kind == 'macro' then macros[name] = true end
     records[#records + 1] = {p=start.p, order=#records + 1, row={kind, name, owner, start.line, last}}
   end
-  local ts, partial = lex(src, emit)
+  local ts, partial, alternatives = lex(src, emit)
   local function s(i) return ts[i] and ts[i].s end
   local function after(i)
     local mate = ts[i] and ts[i].mate
@@ -572,7 +648,35 @@ local function analyze(language, src, max_rows)
     end
   end
 
-  scope(1, #ts + 1, '', false, 0)
+  if partial or #alternatives == 0 then
+    scope(1, #ts + 1, '', false, 0)
+  else
+    -- Bound the total projected outline work; never publish the union of an
+    -- arbitrarily chosen subset as complete.
+    local choices, count = {}, 1
+    for i = 1, #alternatives do
+      local frame = alternatives[i]
+      choices[i] = 1
+      count = count * #frame.ranges
+      if count > 4 * 8 or count * #ts > max_tokens then break end
+    end
+    if count > 4 * 8 or count * #ts > max_tokens then
+      partial = true
+    else
+      local tokens = ts
+      seen = {}
+      for run = 1, count do
+        ts = project(tokens, alternatives, choices)
+        if ts then scope(1, #ts + 1, '', false, 0) else partial = true end
+        for i = 1, #alternatives do
+          local frame = alternatives[i]
+          choices[i] = choices[i] + 1
+          if choices[i] <= #frame.ranges then break end
+          choices[i] = 1
+        end
+      end
+    end
+  end
   table.sort(records, function(a, b)
     if a.p ~= b.p then return a.p < b.p end
     return a.order < b.order
