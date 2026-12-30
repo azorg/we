@@ -566,6 +566,7 @@ func TestApplyLocalLLMFallbackAutoNoDiscovery(t *testing.T) {
 	t.Setenv("WE_LOCAL_LLM", "auto")
 	t.Setenv("WE_OLLAMA_URL", "http://192.0.2.1:11434")
 	t.Setenv("WE_LLAMACPP_URL", "http://192.0.2.1:8080/v1")
+	t.Setenv("WE_MINILLM_URL", "http://192.0.2.1:11435")
 	t.Setenv("WE_MINILLM_MODEL", "")
 	t.Setenv("WE_MINILLM_BIN", filepath.Join(t.TempDir(), "missing-we-minillm"))
 	t.Setenv("HOME", t.TempDir())
@@ -587,6 +588,7 @@ func TestApplyLocalLLMFallbackAutoNoDiscovery(t *testing.T) {
 func TestApplyLocalLLMFallbackMinillmMissing(t *testing.T) {
 	t.Run("no model and no binary", func(t *testing.T) {
 		t.Setenv("WE_LOCAL_LLM", "minillm")
+		t.Setenv("WE_MINILLM_URL", "http://192.0.2.1:11435")
 		t.Setenv("WE_MINILLM_MODEL", "")
 		t.Setenv("WE_MINILLM_BIN", filepath.Join(t.TempDir(), "missing-we-minillm"))
 		t.Setenv("HOME", t.TempDir())
@@ -603,6 +605,7 @@ func TestApplyLocalLLMFallbackMinillmMissing(t *testing.T) {
 
 	t.Run("spawn not allowed", func(t *testing.T) {
 		t.Setenv("WE_LOCAL_LLM", "minillm")
+		t.Setenv("WE_MINILLM_URL", "http://192.0.2.1:11435")
 		modelFile := filepath.Join(t.TempDir(), localLLMMinillmModelFile)
 		if err := os.WriteFile(modelFile, []byte("not a real model"), 0o600); err != nil {
 			t.Fatal(err)
@@ -623,6 +626,7 @@ func TestApplyLocalLLMFallbackMinillmMissing(t *testing.T) {
 
 	t.Run("model present but binary missing", func(t *testing.T) {
 		t.Setenv("WE_LOCAL_LLM", "minillm")
+		t.Setenv("WE_MINILLM_URL", "http://192.0.2.1:11435")
 		modelFile := filepath.Join(t.TempDir(), localLLMMinillmModelFile)
 		if err := os.WriteFile(modelFile, []byte("not a real model"), 0o600); err != nil {
 			t.Fatal(err)
@@ -759,6 +763,148 @@ func TestFindMinillmBinary(t *testing.T) {
 		want := adjacentMinillm()
 		if got != want {
 			t.Errorf("findMinillmBinary = %q, want %q", got, want)
+		}
+	})
+}
+
+// localMinillmTestServer emulates a running we-minillm /v1/models endpoint
+// and counts requests.
+func localMinillmTestServer(t *testing.T, body string, status int) (*httptest.Server, *atomic.Int32) {
+	t.Helper()
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		if r.URL.Path != "/v1/models" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = io.WriteString(w, body)
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &hits
+}
+
+// TestProbeMinillm checks detection of an already running we-minillm server.
+func TestProbeMinillm(t *testing.T) {
+	body := `{"object":"list","data":[{"id":"qwen3-0.6b","object":"model","created":0,"owned_by":"we-minillm"}]}`
+	t.Run("running server found", func(t *testing.T) {
+		srv, hits := localMinillmTestServer(t, body, http.StatusOK)
+		found := probeMinillm(srv.URL)
+		if hits.Load() == 0 {
+			t.Fatal("we-minillm endpoint was not probed")
+		}
+		if found == nil {
+			t.Fatal("probeMinillm = nil, want found")
+		}
+		if found.source != "we-minillm" || found.model != "qwen3-0.6b" {
+			t.Errorf("found = %+v, want source we-minillm and model qwen3-0.6b", found)
+		}
+		if found.baseURL != srv.URL+"/v1" {
+			t.Errorf("baseURL = %q, want %q", found.baseURL, srv.URL+"/v1")
+		}
+		if found.api != llm.APIOpenAICompletions || found.tools || found.contextWindow != 8192 {
+			t.Errorf("found = %+v, want openai-completions, tools=false, context 8192", found)
+		}
+	})
+
+	t.Run("v1 suffix normalised", func(t *testing.T) {
+		srv, _ := localMinillmTestServer(t, body, http.StatusOK)
+		found := probeMinillm(srv.URL + "/v1")
+		if found == nil || found.baseURL != srv.URL+"/v1" {
+			t.Fatalf("probeMinillm(v1) = %+v, want baseURL %q", found, srv.URL+"/v1")
+		}
+	})
+
+	t.Run("foreign server rejected", func(t *testing.T) {
+		srv, _ := localMinillmTestServer(t, `{"object":"list","data":[{"id":"llama3","owned_by":"other"}]}`, http.StatusOK)
+		if found := probeMinillm(srv.URL); found != nil {
+			t.Errorf("probeMinillm = %+v, want nil for foreign owned_by", found)
+		}
+	})
+
+	t.Run("non-loopback ignored without request", func(t *testing.T) {
+		srv, hits := localMinillmTestServer(t, body, http.StatusOK)
+		host := strings.TrimPrefix(srv.URL, "http://")
+		if found := probeMinillm("http://192.0.2.1:" + host[strings.LastIndex(host, ":")+1:]); found != nil {
+			t.Errorf("probeMinillm = %+v, want nil for non-loopback", found)
+		}
+		if hits.Load() != 0 {
+			t.Errorf("server was hit %d times for a non-loopback probe", hits.Load())
+		}
+	})
+}
+
+// TestMinillmListenAddr checks derivation of the listen address for spawn.
+func TestMinillmListenAddr(t *testing.T) {
+	cases := []struct {
+		name string
+		base string
+		want string
+	}{
+		{"default", "", "127.0.0.1:11435"},
+		{"custom port", "http://127.0.0.1:19999", "127.0.0.1:19999"},
+		{"with v1 path", "http://localhost:12000/v1", "localhost:12000"},
+		{"non-loopback falls back", "http://192.0.2.1:11435", "127.0.0.1:11435"},
+		{"garbage falls back", "not a url", "127.0.0.1:11435"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := minillmListenAddr(tc.base); got != tc.want {
+				t.Errorf("minillmListenAddr(%q) = %q, want %q", tc.base, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestApplyLocalLLMFallbackReusesRunningMinillm checks that an already
+// running we-minillm is reused instead of spawning another process.
+func TestApplyLocalLLMFallbackReusesRunningMinillm(t *testing.T) {
+	body := `{"object":"list","data":[{"id":"qwen3-0.6b","object":"model","created":0,"owned_by":"we-minillm"}]}`
+	t.Run("minillm mode", func(t *testing.T) {
+		t.Setenv("WE_LOCAL_LLM", "minillm")
+		srv, hits := localMinillmTestServer(t, body, http.StatusOK)
+		t.Setenv("WE_MINILLM_URL", srv.URL)
+		t.Setenv("WE_MINILLM_BIN", filepath.Join(t.TempDir(), "missing-we-minillm"))
+		cfg := &config.Config{}
+		note, cleanup := applyLocalLLMFallback(cfg, t.TempDir(), true)
+		defer cleanup()
+		if hits.Load() == 0 {
+			t.Error("running we-minillm was not probed")
+		}
+		if !strings.Contains(note, "using local we-minillm at "+srv.URL+"/v1") {
+			t.Errorf("note = %q, want running we-minillm", note)
+		}
+		provider, ok := cfg.Providers[localLLMProviderName]
+		if !ok || provider.BaseURL != srv.URL+"/v1" || provider.API != llm.APIOpenAICompletions {
+			t.Errorf("provider = %+v, want openai-completions at %s/v1", provider, srv.URL)
+		}
+		if _, ok := provider.Models["qwen3-0.6b"]; !ok {
+			t.Errorf("models = %+v, want qwen3-0.6b", provider.Models)
+		}
+		if cfg.DefaultModel != "local/qwen3-0.6b" {
+			t.Errorf("DefaultModel = %q, want local/qwen3-0.6b", cfg.DefaultModel)
+		}
+	})
+
+	t.Run("auto mode after ollama and llamacpp", func(t *testing.T) {
+		t.Setenv("WE_LOCAL_LLM", "auto")
+		t.Setenv("WE_OLLAMA_URL", "http://192.0.2.1:11434")
+		t.Setenv("WE_LLAMACPP_URL", "http://192.0.2.1:8080/v1")
+		srv, hits := localMinillmTestServer(t, body, http.StatusOK)
+		t.Setenv("WE_MINILLM_URL", srv.URL)
+		cfg := &config.Config{}
+		note, cleanup := applyLocalLLMFallback(cfg, t.TempDir(), false)
+		defer cleanup()
+		if hits.Load() == 0 {
+			t.Error("running we-minillm was not probed in auto mode")
+		}
+		if !strings.Contains(note, "using local we-minillm at "+srv.URL+"/v1") {
+			t.Errorf("note = %q, want running we-minillm", note)
+		}
+		if cfg.DefaultModel != "local/qwen3-0.6b" {
+			t.Errorf("DefaultModel = %q, want local/qwen3-0.6b", cfg.DefaultModel)
 		}
 	})
 }

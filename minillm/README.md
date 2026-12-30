@@ -9,9 +9,10 @@ in-process in pure Go (`github.com/ThiraSoft/golem`), with `CGO_ENABLED=0`
 and no Python or system LLM runtime.
 
 `we` uses it without configuration as a local fallback: when `models.yaml`
-has no models, `we` probes Ollama and an OpenAI-compatible server and then
-starts `we-minillm serve` if the binary and the weights are present (see
-"Integration with `we`" below).
+has no models, `we` probes Ollama and an OpenAI-compatible server, reuses an
+already running `we-minillm` (probed at `WE_MINILLM_URL`), and only if none is
+running starts `we-minillm serve` when the binary and the weights are present
+(see "Integration with `we`" below).
 
 ## Build
 
@@ -53,9 +54,11 @@ we-minillm serve [options]
 Options: `-model PATH` (default `<models-dir>/Qwen3-0.6B-Q4_K_M.gguf`,
 or `WE_MINILLM_MODEL`), `-models-dir DIR`, `-model-id ID` (default
 `qwen3-0.6b`), `-context N` (default 8192), `-addr HOST:PORT` (default
-`127.0.0.1:0` — an ephemeral port). Only loopback addresses (`127.0.0.1`,
-`::1`, `localhost`) are accepted; any other address is rejected at startup.
-The first stdout line is `listening on http://127.0.0.1:PORT`.
+`127.0.0.1:11435` — a fixed loopback port so `we` can detect a running
+server; `127.0.0.1:0` selects an ephemeral port). Only loopback addresses
+(`127.0.0.1`, `::1`, `localhost`) are accepted; any other address is
+rejected at startup. The first stdout line is `listening on
+http://127.0.0.1:PORT`.
 
 Other commands: `we-minillm version`, `we-minillm help`.
 
@@ -84,6 +87,10 @@ Zero-config fallback when `models.yaml` has no models (provider registered as
   `http://127.0.0.1:11434`).
 - `WE_LLAMACPP_URL` — OpenAI-compatible base URL to probe (default
   `http://127.0.0.1:8080/v1`).
+- `WE_MINILLM_URL` — loopback URL of a running `we-minillm` to probe before
+  spawning (default `http://127.0.0.1:11435`); a server answering
+  `/v1/models` with `owned_by: we-minillm` is reused without starting
+  another process.
 - `WE_MINILLM_BIN` — path to `we-minillm` (default: next to the `we`
   executable, then `PATH`).
 - `WE_MINILLM_MODEL` — weights path (default

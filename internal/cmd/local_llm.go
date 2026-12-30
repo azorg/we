@@ -29,6 +29,10 @@ const (
 	// defaultLocalOpenAIURL is the conventional llama.cpp/OpenAI-compatible base.
 	defaultLocalOpenAIURL = "http://127.0.0.1:8080/v1"
 
+	// defaultLocalMinillmURL is the conventional loopback endpoint of an
+	// already running we-minillm server (probed before spawning a new one).
+	defaultLocalMinillmURL = "http://127.0.0.1:11435"
+
 	// localLLMMinillmModelFile is the default Qwen3-0.6B Q4_K_M GGUF file name
 	// served by we-minillm.
 	localLLMMinillmModelFile = "Qwen3-0.6B-Q4_K_M.gguf"
@@ -112,6 +116,10 @@ func applyLocalLLMFallback(cfg *config.Config, agentDir string, allowSpawn bool)
 	if openaiURL == "" {
 		openaiURL = defaultLocalOpenAIURL
 	}
+	minillmURL := strings.TrimRight(strings.TrimSpace(os.Getenv("WE_MINILLM_URL")), "/")
+	if minillmURL == "" {
+		minillmURL = defaultLocalMinillmURL
+	}
 	var found *localLLMFound
 	cleanup := noop
 	switch mode {
@@ -120,15 +128,25 @@ func applyLocalLLMFallback(cfg *config.Config, agentDir string, allowSpawn bool)
 	case "llamacpp":
 		found = probeOpenAICompatible(openaiURL, "llamacpp")
 	case "minillm":
-		if allowSpawn {
-			found, cleanup = startMinillm(agentDir)
+		found = probeMinillm(minillmURL)
+		if found == nil && allowSpawn {
+			found, cleanup = startMinillm(agentDir, minillmURL)
+			if found == nil {
+				found = probeMinillm(minillmURL)
+			}
 		}
 	default:
 		if found = probeOllama(ollamaURL); found == nil {
 			found = probeOpenAICompatible(openaiURL, "llamacpp")
 		}
+		if found == nil {
+			found = probeMinillm(minillmURL)
+		}
 		if found == nil && allowSpawn {
-			found, cleanup = startMinillm(agentDir)
+			found, cleanup = startMinillm(agentDir, minillmURL)
+			if found == nil {
+				found = probeMinillm(minillmURL)
+			}
 		}
 	}
 	if found == nil {
@@ -260,6 +278,62 @@ func probeOpenAICompatible(base, source string) *localLLMFound {
 	}
 }
 
+// probeMinillm checks whether a we-minillm server is already running at base.
+// Only a loopback http URL is probed, and only a server answering its model
+// list with owned_by "we-minillm" is recognised.
+func probeMinillm(base string) *localLLMFound {
+	if !isLoopbackURL(base) {
+		return nil
+	}
+	base = strings.TrimRight(base, "/")
+	endpoint := base + "/v1/models"
+	if strings.HasSuffix(base, "/v1") {
+		endpoint = base + "/models"
+	} else {
+		base = base + "/v1"
+	}
+	body, ok := getLoopbackJSON(endpoint)
+	if !ok {
+		return nil
+	}
+	var list struct {
+		Data []struct {
+			ID      string `json:"id"`
+			OwnedBy string `json:"owned_by"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &list); err != nil || len(list.Data) == 0 {
+		return nil
+	}
+	first := list.Data[0]
+	if strings.TrimSpace(first.OwnedBy) != "we-minillm" {
+		return nil
+	}
+	id := strings.TrimSpace(first.ID)
+	if id == "" {
+		return nil
+	}
+	return &localLLMFound{
+		api:           llm.APIOpenAICompletions,
+		baseURL:       base,
+		model:         id,
+		contextWindow: 8192,
+		tools:         false,
+		source:        "we-minillm",
+	}
+}
+
+// minillmListenAddr returns the loopback host:port to pass to `we-minillm
+// serve -addr`, derived from the probe URL (default 127.0.0.1:11435).
+func minillmListenAddr(base string) string {
+	const fallback = "127.0.0.1:11435"
+	u, err := url.Parse(strings.TrimSpace(base))
+	if err != nil || u.Host == "" || !isLoopbackURL(base) {
+		return fallback
+	}
+	return u.Host
+}
+
 // getLoopbackJSON performs a bounded loopback GET and returns the body.
 func getLoopbackJSON(endpoint string) ([]byte, bool) {
 	// #nosec G107 -- endpoint is a loopback-local URL validated by isLoopbackURL
@@ -321,9 +395,10 @@ func minillmModelPath(agentDir string) string {
 	return ""
 }
 
-// startMinillm launches we-minillm serve on an ephemeral loopback port and
-// waits for its address line. The cleanup function terminates the child.
-func startMinillm(agentDir string) (*localLLMFound, func()) {
+// startMinillm launches we-minillm serve on the loopback address derived from
+// base (or the default 127.0.0.1:11435) and waits for its address line. The
+// cleanup function terminates the child.
+func startMinillm(agentDir, base string) (*localLLMFound, func()) {
 	noop := func() {}
 	modelPath := minillmModelPath(agentDir)
 	if modelPath == "" {
@@ -336,7 +411,7 @@ func startMinillm(agentDir string) (*localLLMFound, func()) {
 	ctx, cancel := context.WithCancel(context.Background())
 	// #nosec G304 G204 -- binary path comes from WE_MINILLM_BIN, the we
 	// executable directory, or PATH; arguments are fixed flags only
-	cmd := exec.CommandContext(ctx, bin, "serve", "-addr", "127.0.0.1:0", "-model", modelPath)
+	cmd := exec.CommandContext(ctx, bin, "serve", "-addr", minillmListenAddr(base), "-model", modelPath)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		cancel()

@@ -94,7 +94,7 @@ serve options:
   -models-dir DIR    models directory (default: ~/.we/models)
   -model-id ID       served model identifier (default: qwen3-0.6b)
   -context N         context length in tokens (default: 8192)
-  -addr HOST:PORT    loopback listen address (default: 127.0.0.1:0)
+  -addr HOST:PORT    loopback listen address (default: 127.0.0.1:11435)
 `)
 }
 
@@ -155,7 +155,7 @@ func runServe(args []string, streams IO) int {
 	fs.StringVar(&dir, "models-dir", "", "models directory (default: ~/.we/models)")
 	fs.StringVar(&modelID, "model-id", modelinfo.Default().ID, "served model identifier")
 	fs.IntVar(&contextSize, "context", modelinfo.Default().ContextWindow, "context length in tokens")
-	fs.StringVar(&addr, "addr", "127.0.0.1:0", "loopback listen address")
+	fs.StringVar(&addr, "addr", "127.0.0.1:11435", "loopback listen address")
 	if err := fs.Parse(args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we-minillm serve: %v\n", err)
 		return 2

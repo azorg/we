@@ -405,8 +405,12 @@ loopback and registers the provider `local`:
    `http://127.0.0.1:11434`);
 2. OpenAI-compatible server (llama.cpp) — probes `GET /v1/models` on
    `WE_LLAMACPP_URL` (default `http://127.0.0.1:8080/v1`);
-3. `we-minillm serve` — spawned as a child process when the `we-minillm`
-   executable (`WE_MINILLM_BIN`, next to `we` or in `PATH`) and the weights
+3. A running `we-minillm` — probes `GET /v1/models` on `WE_MINILLM_URL`
+   (default `http://127.0.0.1:11435`); a server answering with
+   `owned_by: we-minillm` is reused and no second process is started;
+4. `we-minillm serve` — spawned as a child process only when `we-minillm` is
+   not running, the `we-minillm` executable (`WE_MINILLM_BIN`, next to `we`
+   or in `PATH`) and the weights
    `WE_MINILLM_MODEL` / `<agentDir>/models/Qwen3-0.6B-Q4_K_M.gguf` /
    `~/.we/models/Qwen3-0.6B-Q4_K_M.gguf` exist.
 

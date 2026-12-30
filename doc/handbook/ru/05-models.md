@@ -64,9 +64,13 @@ tags: [модели, провайдеры, llm, стоимость, энерги
    `http://127.0.0.1:11434`).
 2. OpenAI-совместимый сервер (llama.cpp) — опрос `GET /v1/models` по
    `WE_LLAMACPP_URL` (по умолчанию `http://127.0.0.1:8080/v1`).
-3. `we-minillm serve` — запускается как дочерний процесс, если найден
-   исполняемый файл `we-minillm` (`WE_MINILLM_BIN`, рядом с `we` или в `PATH`)
-   и веса
+3. Уже запущенный `we-minillm` — опрос `GET /v1/models` по
+   `WE_MINILLM_URL` (по умолчанию `http://127.0.0.1:11435`); сервер с
+   `owned_by: we-minillm` используется повторно, второй процесс не
+   запускается.
+4. `we-minillm serve` — запускается как дочерний процесс, только если
+   `we-minillm` ещё не запущен, найден исполняемый файл `we-minillm`
+   (`WE_MINILLM_BIN`, рядом с `we` или в `PATH`) и веса
    `WE_MINILLM_MODEL` / `<agentDir>/models/Qwen3-0.6B-Q4_K_M.gguf` /
    `~/.we/models/Qwen3-0.6B-Q4_K_M.gguf`.
 
