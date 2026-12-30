@@ -1006,6 +1006,14 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "on|off|once|toggle|status", Type: "on|off|once|toggle|status", Desc: "reading state (once = speak the next answer, then off)"},
 			},
 		},
+		"say-lang": {
+			Usage:       "we say-lang [auto|ru|en|mixed]",
+			Summary:     "Show or set the saved output language",
+			Description: "Flat form of /say-lang: shows or sets the saved speech-output language. auto follows the shared /voice-lang language; ru/en force one voice; mixed enables the two-voice RU/EN tandem. A per-command --lang flag on we say takes priority over this setting.",
+			Flags: []helpFlag{
+				{Name: "auto|ru|en|mixed", Type: "auto|ru|en|mixed", Desc: "output language (mixed = RU/EN tandem)"},
+			},
+		},
 		"say-engine": {
 			Usage:       "we say-engine [espeak|piper]",
 			Summary:     "Show or set the speech engine",

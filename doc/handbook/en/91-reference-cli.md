@@ -950,6 +950,14 @@ tags: [cli, команды, флаги, env, reference]
 - options:
   - `--espeak|piper <espeak|piper>` — TTS engine
 
+## `we say-lang`
+
+- usage: `we say-lang [auto|ru|en|mixed]`
+- Show or set the saved output language
+- Flat form of /say-lang: shows or sets the saved speech-output language. auto follows the shared /voice-lang language; ru/en force one voice; mixed enables the two-voice RU/EN tandem. A per-command --lang flag on we say takes priority over this setting.
+- options:
+  - `--auto|ru|en|mixed <auto|ru|en|mixed>` — output language (mixed = RU/EN tandem)
+
 ## `we say-list`
 
 - usage: `we say-list`

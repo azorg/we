@@ -1525,10 +1525,10 @@ MUST работать локально, без сетевого доступа, 
 ввод — `/voice` (начать/остановить диктовку), `/voice-stop`, `/voice-level`,
 `/voice-lang [auto|ru|en]`, `/voice-model [base|small]`, `/voice-settings`;
 вывод — `/say` (проговаривание текста/файла), `/say-test`, `/say-list`,
-`/say-select`, `/say-read`, `/say-engine`, `/say-player`, `/say-settings`,
+`/say-select`, `/say-read`, `/say-lang`, `/say-engine`, `/say-player`, `/say-settings`,
 `/say-stop`. CLI-паритет: `we voice`, `we voice-stop`, `we voice-level`,
 `we voice-lang`, `we voice-model`, `we voice-settings`, `we say`, `we say-test`,
-`we say-list`, `we say-select`, `we say-read`, `we say-engine`, `we say-player`,
+`we say-list`, `we say-select`, `we say-read`, `we say-lang`, `we say-engine`, `we say-player`,
 `we say-settings`, `we say-stop` — имена совпадают с TUI без ведущего `/`.
 Голосовой ввод в CLI не реализуется.
 Сочетания по умолчанию: `Alt+V` — начать, остановить, подтвердить или
@@ -1570,10 +1570,11 @@ MUST использовать код расширения. Синтаксис: �
 и `.ogg` кодируются локальным `ffmpeg`. `say-test` `--out` не принимает.
 Значение `--lang` задаёт режим: `auto` — определить язык по письменности текста,
 `ru`/`en` — один выбранный голос, `mixed` — тандем двух голосов RU/EN
-(разделение текста по письменности). Сохранённый язык задаётся командой
-`/voice-lang [auto|ru|en]` (и `we voice-lang`); по умолчанию вывод идёт на
-том же языке, что и ввод, а `--lang` переопределяет это значение для одной
-команды. Одновременное указание файла и текста, неизвестный флаг, неверный
+(разделение текста по письменности). Сохранённый язык вывода задаётся
+командой `/say-lang [auto|ru|en|mixed]` (и `we say-lang`), а общий
+сохранённый язык ввода/вывода — `/voice-lang [auto|ru|en]` (и `we voice-lang`);
+по умолчанию оба `auto`: вывод идёт на языке `language`, а `--lang`
+переопределяет сохранённые значения для одной команды. Одновременное указание файла и текста, неизвестный флаг, неверный
 язык или `mixed` для `say-test` MUST давать диагностику использования без
 запуска помощника. Без текста и файла CLI MUST говорить тестовую фразу
 языка (`Привет! Это тестовая фраза для проверки.` для `ru`,

@@ -294,12 +294,12 @@ function Test_Registration_ManifestContract()
     names[index] = cmd.name
     assert(#cmd.description > 0, "missing command description")
   end
-  eq(table.concat(names, ","), "voice,voice-stop,voice-level,voice-lang,voice-model,voice-settings,say,say-test,say-list,say-select,say-read,say-engine,say-player,say-settings,say-stop,voice-shortcuts,voice-shortcuts-wizard")
+  eq(table.concat(names, ","), "voice,voice-stop,voice-level,voice-lang,voice-model,voice-settings,say,say-test,say-list,say-select,say-read,say-lang,say-engine,say-player,say-settings,say-stop,voice-shortcuts,voice-shortcuts-wizard")
   eq(table.concat(h.reg.hooks, ","), "response_presented,agent_start,session_start,session_info_changed,session_shutdown")
   for _, key in ipairs({"v", "x", "r"}) do eq(type(h.shortcuts["alt+" .. key]), "function") end
   eq(type(h.shortcuts["escape"]), "function")
   eq(type(h.renderers.assistant_markdown), "function")
-  eq(#register().commands, 17)
+  eq(#register().commands, 18)
   for _, item in ipairs(h.reg.commands) do
     assert(#item.description > 0, "missing subcommand description")
     eq(item.subcommands, nil)
@@ -479,7 +479,7 @@ function Test_Dictation_SplitFramesAndCleanExit()
   eq(h:cmd("voice"), "VOICE starting")
   eq(h.job.args[1], "stt")
   eq(h.job.args[2], "--lang")
-  eq(h.job.args[3], "ru")
+  eq(h.job.args[3], "auto")
   contains(h.job.args[5], "/test-home/")
   contains(h.job.args[5], "ggml-base.bin")
   contains(h.job.args[7], "ggml-silero-v6.2.0.bin")
@@ -838,7 +838,7 @@ function Test_Settings_DefaultsDenialsAndDoctor()
   h.settings = {language = "fr", model = "tiny", max_seconds = 4.1, audio_backend = "remote"}
   local summary = h:cmd("voice-settings")
   contains(summary, "Voice settings")
-  contains(summary, "language=ru")
+  contains(summary, "language=auto")
   contains(summary, "model=base")
   contains(summary, "max_seconds=240")
   contains(summary, "audio_backend=auto")
@@ -985,7 +985,7 @@ end
 function Test_Say_FileAndUsageAndLanguageDefault()
   local h = host()
   eq(h:cmd("say", "--file", "notes.md"), "VOICE speaking")
-  eq(argvalue(h.job.args, "--lang"), "ru")
+  eq(argvalue(h.job.args, "--lang"), "auto")
   h:emit(READY)
   eq(h.file, "/workspace/notes.md")
   eq(h.job.writes[1], '{"cmd":"say","file":"/workspace/notes.md"}\n')
@@ -1054,6 +1054,59 @@ function Test_Say_MixedLanguageAndLangFlag()
   h:emit(READY)
   h:key("x")
   eq(h:cmd("say", "--lang", "fr", "text"), "usage: /say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...]")
+end
+
+function Test_Say_LangSettingAndPriority()
+  local h = host()
+  eq(h:cmd("say-lang"), "Say lang: auto")
+  eq(h:cmd("say-lang", "mixed"), "Say lang: mixed")
+  eq(h.settings.say_language, "mixed")
+  eq(h:cmd("say-lang", "ru"), "Say lang: ru")
+  eq(h.settings.say_language, "ru")
+  eq(h:cmd("say-lang", "bogus"), "usage: /say-lang [auto|ru|en|mixed]")
+  eq(h:cmd("say-lang", "auto", "extra"), "usage: /say-lang [auto|ru|en|mixed]")
+  -- saved mixed enables the two-voice tandem without --lang
+  h.settings.say_language = "mixed"
+  eq(h:cmd("say", "Привет", "Denis"), "VOICE speaking")
+  eq(argvalue(h.job.args, "--lang"), "auto")
+  local switch = false
+  for _, arg in ipairs(h.job.args) do if arg == "--lang-switch" then switch = true end end
+  eq(switch, true)
+  h:emit(READY)
+  h:key("x")
+  -- an explicit --lang takes priority over the saved say_language
+  eq(h:cmd("say", "--lang", "en", "Hello"), "VOICE speaking")
+  eq(argvalue(h.job.args, "--lang"), "en")
+  switch = false
+  for _, arg in ipairs(h.job.args) do if arg == "--lang-switch" then switch = true end end
+  eq(switch, false)
+  h:emit(READY)
+  h:key("x")
+  -- saved ru overrides the shared voice-lang for output only
+  h.settings.say_language = "ru"
+  h.settings.language = "en"
+  eq(h:cmd("say", "Привет"), "VOICE speaking")
+  eq(argvalue(h.job.args, "--lang"), "ru")
+  h:emit(READY)
+  h:key("x")
+  -- saved auto follows the shared voice-lang
+  h.settings.say_language = "auto"
+  eq(h:cmd("say", "Hello"), "VOICE speaking")
+  eq(argvalue(h.job.args, "--lang"), "en")
+  h:emit(READY)
+  h:key("x")
+  -- auto reading answers honours the saved mixed tandem
+  h.settings.say_language = "mixed"
+  h.settings.language = "ru"
+  h:read_on()
+  h:present(answer("Answer."))
+  eq(argvalue(h.job.args, "--lang"), "auto")
+  switch = false
+  for _, arg in ipairs(h.job.args) do if arg == "--lang-switch" then switch = true end end
+  eq(switch, true)
+  h:emit(READY)
+  h:emit(DONE)
+  h:exit()
 end
 
 function Test_Say_EscapeStopsPlayback()
@@ -1127,7 +1180,7 @@ function Test_VoiceAndSay_SubcommandsSettingsAndUsage()
   eq(h:cmd("voice-level", "extra"), "usage: /voice-level")
   eq(h:cmd("voice-stop"), "Voice: nothing recording")
   eq(h:cmd("say-stop"), "Say: nothing playing")
-  eq(h:cmd("voice-lang"), "Voice lang: ru")
+  eq(h:cmd("voice-lang"), "Voice lang: auto")
   eq(h:cmd("voice-lang", "auto"), "Voice lang: auto")
   eq(h.settings.language, "auto")
   eq(h:cmd("voice-lang", "en"), "Voice lang: en")

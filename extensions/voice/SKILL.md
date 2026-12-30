@@ -43,7 +43,7 @@ policy или отключение расширения запрещают capab
 
 ## Использование и диагностика
 
-- Плоские команды без подкоманд: ввод — `/voice`, `/voice-stop`, `/voice-level`, `/voice-lang [auto|ru|en]`, `/voice-model [base|small]`, `/voice-settings`; вывод — `/say`, `/say-test`, `/say-list`, `/say-select`, `/say-read`, `/say-engine`, `/say-player`, `/say-settings`, `/say-stop`; горячие клавиши — `/voice-shortcuts [NAME [KEY]|reset|--defaults]`, `/voice-shortcuts-wizard`. CLI-имена совпадают без `/`: `we voice`, `we voice-stop`, `we voice-lang`, …, `we say`, `we say-test`, `we say-list`, …. `/voice-lang` задаёт общий сохранённый язык ввода и вывода; по умолчанию вывод идёт на том же языке, что и ввод. `/voice-settings` показывает параметры и диагностику ввода.
+- Плоские команды без подкоманд: ввод — `/voice`, `/voice-stop`, `/voice-level`, `/voice-lang [auto|ru|en]`, `/voice-model [base|small]`, `/voice-settings`; вывод — `/say`, `/say-test`, `/say-list`, `/say-select`, `/say-read`, `/say-lang [auto|ru|en|mixed]`, `/say-engine`, `/say-player`, `/say-settings`, `/say-stop`; горячие клавиши — `/voice-shortcuts [NAME [KEY]|reset|--defaults]`, `/voice-shortcuts-wizard`. CLI-имена совпадают без `/`: `we voice`, `we voice-stop`, `we voice-lang`, …, `we say`, `we say-test`, `we say-list`, …. `/voice-lang` задаёт общий сохранённый язык ввода и вывода (по умолчанию `auto` — по письменности); `/say-lang` задаёт отдельный сохранённый язык вывода, где `auto` следует за `/voice-lang`, `ru`/`en` фиксируют голос вывода, а `mixed` включает тандем RU/EN (в том числе при чтении ответов). Флаг `--lang` у `/say` перекрывает оба сохранённых значения только на одну команду. `/voice-settings` показывает параметры и диагностику ввода.
 - `/voice` или `Alt+V` — начать или остановить запись. После лимита
   `Alt+V` подтверждает распознавание. По завершении по `Alt+V` готовый
   текст автоматически доставляется: в пустой редактор — сразу отправляется
@@ -61,7 +61,7 @@ policy или отключение расширения запрещают capab
   `auto` определяет письменность, `ru`/`en` задают один голос, `mixed` включает
   тандем двух голосов RU/EN (английские фрагменты читаются `piper_model_en` или
   голосом eSpeak `en-us` при наличии). Без `--lang` используется сохранённый
-  `/voice-lang`. `--out FILE` (`-out`, `--wav`, `-wav`, `-o`) сохраняет звук в
+  `/say-lang`, а при его значении `auto` — `/voice-lang`. `--out FILE` (`-out`, `--wav`, `-wav`, `-o`) сохраняет звук в
   новый `.wav`/`.mp3`/`.ogg` файл вместо воспроизведения; существующий файл
   отклоняется, права 0600, для mp3/ogg нужен `ffmpeg`. Порции текста
   показываются в транскрипте по мере речи; `Escape` останавливает. В CLI
@@ -76,7 +76,7 @@ policy или отключение расширения запрещают capab
   проговорить следующий ответ в этом workspace и удалить маркер, пустой
   файл состояния удаляется; разные экземпляры `we` в разных workspace
   настраиваются независимо);
-  `/say-engine`, `/say-player`, `/say-settings`, `/say-stop` — вывод.
+  `/say-lang`, `/say-engine`, `/say-player`, `/say-settings`, `/say-stop` — вывод.
 - `/voice-shortcuts [NAME [KEY]|reset|--defaults]` и `/voice-shortcuts-wizard`
   — просмотр, проверка, сброс и пошаговое изменение горячих клавиш (по
   умолчанию: `alt+v` — диктовка, `alt+x` — отмена, `alt+r` — чтение;
@@ -138,13 +138,18 @@ or arbitrary storage access. Storage is used only for the per-workspace
 - Flat commands without subcommands: input — `/voice`, `/voice-stop`,
   `/voice-level`, `/voice-lang [auto|ru|en]`, `/voice-model [base|small]`,
   `/voice-settings`; output — `/say`, `/say-test`, `/say-list`, `/say-select`,
-  `/say-read`, `/say-engine`, `/say-player`, `/say-settings`, `/say-stop`;
+  `/say-read`, `/say-lang [auto|ru|en|mixed]`, `/say-engine`, `/say-player`,
+  `/say-settings`, `/say-stop`;
   hotkeys — `/voice-shortcuts [NAME [KEY]|reset|--defaults]`,
   `/voice-shortcuts-wizard`.
   CLI names match without `/`: `we voice`, `we voice-stop`, `we voice-lang`, …,
   `we say`, `we say-test`, `we say-list`, …. `/voice-lang` sets the saved
-  language shared by input and output; output defaults to the same language
-  as input. `/voice-settings` shows input settings and diagnostics.
+  language shared by input and output (default `auto`: detect the script);
+  `/say-lang` sets the separate saved output language, where `auto` follows
+  `/voice-lang`, `ru`/`en` force one output voice, and `mixed` enables the
+  RU/EN tandem (including reading answers). A `--lang` flag on `/say` overrides
+  both saved values for one command only. `/voice-settings` shows input
+  settings and diagnostics.
 - `/voice` or `Alt+V` starts or stops recording. At the limit, `Alt+V` confirms
   recognition. When recognition finishes after `Alt+V`, the verified text is
   delivered automatically: an empty editor submits it to the chat immediately
@@ -160,7 +165,8 @@ or arbitrary storage access. Storage is used only for the per-workspace
   phrase. `--lang` (`-l`, `-lang`, `--l`) overrides the saved language for this
   command: `auto` detects the script, `ru`/`en` force one voice, `mixed` enables
   the two-voice RU/EN tandem (English fragments use `piper_model_en` or the
-  eSpeak `en-us` voice when available). Without `--lang` the saved `/voice-lang` is used. `--out FILE` (`-out`, `--wav`, `-wav`, `-o`) saves the audio
+  eSpeak `en-us` voice when available). Without `--lang` the saved `/say-lang`
+  is used, and when it is `auto` — `/voice-lang`. `--out FILE` (`-out`, `--wav`, `-wav`, `-o`) saves the audio
   to a new `.wav`/`.mp3`/`.ogg` file instead of playing it; an existing target
   is refused, mode 0600 is used, and mp3/ogg require `ffmpeg`. Spoken chunks
   are shown in the transcript as they play; `Escape` stops playback. In the
@@ -174,7 +180,8 @@ or arbitrary storage access. Storage is used only for the per-workspace
   answers for the current workspace (`~/.we/ext-state/voice.json`, keys
   `read-enabled:<workdir>`/`read-once:<workdir>`); `once` speaks only the next
   answer in that workspace and deletes its marker; an empty state file is
-  removed; separate `we` instances in different workspaces are independent; `/say-engine`, `/say-player`, `/say-settings`, `/say-stop` manage
+  removed; separate `we` instances in different workspaces are independent;
+  `/say-lang`, `/say-engine`, `/say-player`, `/say-settings`, `/say-stop` manage
   output.
 - `/voice-shortcuts [NAME [KEY]|reset|--defaults]` and
   `/voice-shortcuts-wizard` list, validate, reset, or interactively change
