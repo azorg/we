@@ -44,8 +44,40 @@ const (
 	storeSyncAttempts = 4
 )
 
-// storeMaxBytes caps the combined database and sidecar size.
+// storeMaxBytes caps the database size; a rollback journal of an open
+// transaction is bounded separately by the database it restores.
 var storeMaxBytes int64 = MaxStoreBytes
+
+// storeSizeError reports a database beyond storeMaxBytes or a rollback journal
+// beyond storeJournalBound. The journal holds one copy of each original page
+// modified by the open transaction, so it is bounded by the database it
+// restores rather than by the headroom left under the limit; charging it to
+// the headroom made every in-place full rewrite of a store above half the
+// limit fail (BUG-0180).
+func storeSizeError(dbBytes, journalBytes int64) error {
+	if dbBytes > storeMaxBytes {
+		return fmt.Errorf("%w: store size %d exceeds limit %d", errStoreBoundary, dbBytes, storeMaxBytes)
+	}
+	if bound := storeJournalBound(dbBytes); journalBytes > bound {
+		return fmt.Errorf("%w: rollback journal %d exceeds bound %d beside database %d",
+			errStoreBoundary, journalBytes, bound, dbBytes)
+	}
+	return nil
+}
+
+// storeJournalHeadroom covers the sector-padded journal headers at both ends
+// of a rollback journal, including a journal beside a still empty database.
+const storeJournalHeadroom = 1 << 20
+
+// storeJournalBound returns the largest rollback journal accepted beside a
+// database of dbBytes: the copy of every original page (12 bytes of record
+// header per 4096-byte page, rounded up to 1/64) plus storeJournalHeadroom.
+func storeJournalBound(dbBytes int64) int64 {
+	if dbBytes <= 0 {
+		return storeJournalHeadroom
+	}
+	return dbBytes + dbBytes/64 + storeJournalHeadroom
+}
 
 // Store errors distinguish fail-closed boundaries, missing data and conflicts.
 var (

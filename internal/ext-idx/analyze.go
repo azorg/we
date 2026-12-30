@@ -13,6 +13,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -52,12 +53,28 @@ var jsTSSource string
 
 var errReply = errors.New("idxlua: invalid analyzer response")
 
-// Script is a compiled, immutable analyzer. Each call uses its own Lua state.
+// Script is a compiled analyzer. Embedded analyzers reuse an initialized Lua
+// state when the previous call completed normally; a call that fails, is
+// cancelled or exceeds a limit discards its state. User analyzers and legacy
+// chunks use a fresh Lua state for every call.
 type Script struct {
 	proto           *lua.FunctionProto
 	desc            *descriptor
 	defaultLanguage string
+	embedded        bool
+
+	mu   sync.Mutex
+	free []*analyzerRun
 }
+
+// analyzerRun is one initialized Lua state and its analyzer function.
+type analyzerRun struct {
+	vm *lua.LState
+	fn *lua.LFunction
+}
+
+// maxIdleAnalyzerRuns bounds the states kept for reuse per embedded analyzer.
+const maxIdleAnalyzerRuns = 4
 
 // NewBash compiles the embedded Bash analyzer without reading the workspace.
 func NewBash() (*Script, error) {
@@ -132,7 +149,7 @@ func loadEmbedded(source, fileName, defaultLanguage string) (*Script, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Script{proto: proto, desc: desc, defaultLanguage: defaultLanguage}, nil
+	return &Script{proto: proto, desc: desc, defaultLanguage: defaultLanguage, embedded: true}, nil
 }
 
 // Analyze runs the analyzer on source text and returns the internal reply envelope.
@@ -167,25 +184,71 @@ func (s *Script) analyzeLanguage(ctx context.Context, language, source string, m
 	}
 	ctx, cancel := context.WithTimeoutCause(ctx, analysisTimeout, errAnalysisTimeout)
 	defer cancel()
-	vm := newAnalyzerVM(ctx)
-	defer vm.Close()
-	if err := vm.CallByParam(lua.P{Fn: vm.NewFunctionFromProto(s.proto), NRet: 1, Protect: true}); err != nil {
-		return nil, analysisError(ctx, err, maxRows)
+	run := s.acquire(ctx)
+	reuse := false
+	defer func() { s.release(run, reuse) }()
+	if run.fn == nil {
+		if err := run.vm.CallByParam(lua.P{Fn: run.vm.NewFunctionFromProto(s.proto), NRet: 1, Protect: true}); err != nil {
+			return nil, analysisError(ctx, err, maxRows)
+		}
+		state, ok := run.vm.Get(-1).(*lua.LTable)
+		if !ok {
+			return nil, errReply
+		}
+		run.vm.Pop(1)
+		fn, ok := state.RawGetString("analyze").(*lua.LFunction)
+		if !ok {
+			return nil, errReply
+		}
+		run.fn = fn
 	}
-	state, ok := vm.Get(-1).(*lua.LTable)
-	if !ok {
-		return nil, errReply
-	}
-	vm.Pop(1)
-	fn, ok := state.RawGetString("analyze").(*lua.LFunction)
-	if !ok {
-		return nil, errReply
-	}
-	if err := vm.CallByParam(lua.P{Fn: fn, NRet: 2, Protect: true},
+	if err := run.vm.CallByParam(lua.P{Fn: run.fn, NRet: 2, Protect: true},
 		lua.LString(language), lua.LString(source), lua.LNumber(maxRows)); err != nil {
 		return nil, analysisError(ctx, err, maxRows)
 	}
-	return marshalAnalysis(ctx, vm.Get(-2), vm.Get(-1), spec.kindSet, countLines(source), MaxReplyBytes, maxRows)
+	status, _ := run.vm.Get(-2).(lua.LString)
+	raw, err := marshalAnalysis(ctx, run.vm.Get(-2), run.vm.Get(-1), spec.kindSet, countLines(source), MaxReplyBytes, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	run.vm.Pop(2)
+	// An interrupted call (partial reply) must not carry state into the next file.
+	reuse = status == "complete"
+	return raw, nil
+}
+
+// acquire returns an initialized state for s: an idle one, or a new one.
+func (s *Script) acquire(ctx context.Context) *analyzerRun {
+	if s.embedded {
+		s.mu.Lock()
+		if n := len(s.free); n > 0 {
+			run := s.free[n-1]
+			s.free = s.free[:n-1]
+			s.mu.Unlock()
+			run.vm.SetContext(ctx)
+			return run
+		}
+		s.mu.Unlock()
+	}
+	return &analyzerRun{vm: newAnalyzerVM(ctx)}
+}
+
+// release returns an embedded state after a clean call or discards it after
+// a failure, cancellation or limit, so no state carries into the next file.
+func (s *Script) release(run *analyzerRun, reuse bool) {
+	run.vm.RemoveContext()
+	if !reuse || !s.embedded {
+		run.vm.Close()
+		return
+	}
+	s.mu.Lock()
+	if len(s.free) < maxIdleAnalyzerRuns {
+		s.free = append(s.free, run)
+		s.mu.Unlock()
+		return
+	}
+	s.mu.Unlock()
+	run.vm.Close()
 }
 
 func (s *Script) analyzeLegacy(ctx context.Context, source string) ([]byte, error) {

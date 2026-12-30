@@ -173,12 +173,12 @@ func (h *portableStore) prepareDatabase() error {
 			return fmt.Errorf("%w: WAL mode sidecar is not allowed: %s", errStoreBoundary, h.dbName+suffix)
 		}
 	}
-	total := info.Size()
+	journalBytes := int64(0)
 	if journalInfo != nil {
-		total += journalInfo.Size()
+		journalBytes = journalInfo.Size()
 	}
-	if total > storeMaxBytes {
-		return fmt.Errorf("%w: store exceeds size limit %d", errStoreBoundary, storeMaxBytes)
+	if err := storeSizeError(info.Size(), journalBytes); err != nil {
+		return err
 	}
 	flags := sqlite.OpenReadOnly
 	if h.mode == storeWrite {
@@ -266,13 +266,13 @@ func (h *portableStore) CheckLimits() error {
 	if !os.SameFile(h.info, info) {
 		return fmt.Errorf("%w: store database identity changed", errStoreBoundary)
 	}
-	total := info.Size()
+	journalBytes := int64(0)
 	journal, err := storeFileState(h.dbPath+"-journal", true)
 	if err != nil {
 		return err
 	}
 	if journal != nil {
-		total += journal.Size()
+		journalBytes = journal.Size()
 	}
 	for _, suffix := range []string{"-wal", "-shm"} {
 		si, serr := storeFileState(h.dbPath+suffix, true)
@@ -283,10 +283,7 @@ func (h *portableStore) CheckLimits() error {
 			return fmt.Errorf("%w: unsupported sidecar present: %s", errStoreBoundary, h.dbName+suffix)
 		}
 	}
-	if total > storeMaxBytes {
-		return fmt.Errorf("%w: store size %d exceeds limit %d", errStoreBoundary, total, storeMaxBytes)
-	}
-	return nil
+	return storeSizeError(info.Size(), journalBytes)
 }
 
 // CleanupFailed removes a newly created empty database after a failed publish.

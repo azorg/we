@@ -96,7 +96,9 @@ const (
 	// StorageSchemaVersion is the SQLite store schema version (ADR-0087).
 	StorageSchemaVersion = 1
 
-	// MaxStoreBytes caps the combined SQLite store, journal, WAL and SHM size.
+	// MaxStoreBytes caps the SQLite database size. WAL and SHM sidecars are
+	// not allowed; the rollback journal of an open transaction is bounded by
+	// the database it restores and is removed before publication.
 	MaxStoreBytes int64 = 2 * 1024 * 1024 * 1024
 
 	// DefaultLimit is the default maximum number of result hits.
@@ -294,7 +296,7 @@ func WriteMaps(root string, idx *Index) error
 ```
 
 <a name="Decl"></a>
-## type [Decl](<types.go#L47-L55>)
+## type [Decl](<types.go#L49-L57>)
 
 Decl is one Go declaration.
 
@@ -311,7 +313,7 @@ type Decl struct {
 ```
 
 <a name="Doc"></a>
-## type [Doc](<types.go#L67-L71>)
+## type [Doc](<types.go#L69-L73>)
 
 Doc is one indexed document with a title and line count.
 
@@ -324,7 +326,7 @@ type Doc struct {
 ```
 
 <a name="FileMeta"></a>
-## type [FileMeta](<types.go#L84-L93>)
+## type [FileMeta](<types.go#L86-L95>)
 
 FileMeta is one indexed file snapshot used for freshness checks.
 
@@ -342,7 +344,7 @@ type FileMeta struct {
 ```
 
 <a name="Hit"></a>
-## type [Hit](<types.go#L110-L125>)
+## type [Hit](<types.go#L112-L127>)
 
 Hit is one query result with compact range information.
 
@@ -420,7 +422,7 @@ func Sym(idx *Index, name string, limit int) []Hit
 ```
 
 <a name="Index"></a>
-## type [Index](<types.go#L96-L107>)
+## type [Index](<types.go#L98-L109>)
 
 Index is the persisted workspace index.
 
@@ -510,7 +512,7 @@ func RenderMaps(idx *Index) Maps
 ```
 
 <a name="Package"></a>
-## type [Package](<types.go#L74-L81>)
+## type [Package](<types.go#L76-L83>)
 
 Package is one Go package summary.
 
@@ -526,7 +528,7 @@ type Package struct {
 ```
 
 <a name="Response"></a>
-## type [Response](<types.go#L146-L152>)
+## type [Response](<types.go#L148-L154>)
 
 Response is the structured result of one index query.
 
@@ -568,7 +570,7 @@ func (r Response) Text() string
 ```
 
 <a name="Section"></a>
-## type [Section](<types.go#L58-L64>)
+## type [Section](<types.go#L60-L66>)
 
 Section is one document heading/section range.
 
@@ -596,7 +598,7 @@ type SourceAnalyzer interface {
 ```
 
 <a name="Status"></a>
-## type [Status](<types.go#L128-L143>)
+## type [Status](<types.go#L130-L145>)
 
 Status describes the index cache state for stats and diagnostics.
 

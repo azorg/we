@@ -25,8 +25,9 @@ const (
 
 // Builtin dispatches host-classified languages to embedded and user analyzers.
 // User analyzers have priority; an embedded analyzer is used as a fallback when
-// the selected user analyzer fails. Scripts are compiled lazily and reused,
-// while every analysis uses its own Lua state.
+// the selected user analyzer fails. Scripts are compiled lazily and reused;
+// embedded analyzers pool their Lua state across clean calls, user analyzers
+// always run in a fresh state.
 type Builtin struct {
 	mu           sync.Mutex
 	embeddedOnce sync.Once
@@ -118,7 +119,8 @@ func (b *Builtin) Analyze(ctx context.Context, language, source string) ([]byte,
 }
 
 // SnapshotAnalyzer captures one analyzer generation for an index operation.
-// The captured maps are immutable and each analysis still uses a fresh VM.
+// The captured maps are immutable; embedded analyzers reuse state only after
+// a complete reply, so an interrupted call never carries into the next file.
 func (b *Builtin) SnapshotAnalyzer() (analyze func(context.Context, string, string) ([]byte, error),
 	classify, kinds func(string) string, version, formats string,
 ) {

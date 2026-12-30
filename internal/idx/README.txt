@@ -27,7 +27,9 @@ const (
 	// StorageSchemaVersion is the SQLite store schema version (ADR-0087).
 	StorageSchemaVersion = 1
 
-	// MaxStoreBytes caps the combined SQLite store, journal, WAL and SHM size.
+	// MaxStoreBytes caps the SQLite database size. WAL and SHM sidecars are
+	// not allowed; the rollback journal of an open transaction is bounded by
+	// the database it restores and is removed before publication.
 	MaxStoreBytes int64 = 2 * 1024 * 1024 * 1024
 
 	// DefaultLimit is the default maximum number of result hits.

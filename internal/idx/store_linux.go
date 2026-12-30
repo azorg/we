@@ -301,12 +301,12 @@ func (h *linuxStore) prepareDatabase() error {
 			return fmt.Errorf("%w: WAL mode sidecar is not allowed: %s", errStoreBoundary, h.dbName+suffix)
 		}
 	}
-	total := info.size
+	journalBytes := int64(0)
 	if journalExists {
-		total += journalInfo.size
+		journalBytes = journalInfo.size
 	}
-	if total > storeMaxBytes {
-		return fmt.Errorf("%w: store exceeds size limit %d", errStoreBoundary, storeMaxBytes)
+	if err := storeSizeError(info.size, journalBytes); err != nil {
+		return err
 	}
 	flags := sqlite.OpenReadOnly
 	if h.mode == storeWrite {
@@ -448,7 +448,7 @@ func (h *linuxStore) CheckLimits() error {
 	if info.dev != h.info.dev || info.ino != h.info.ino {
 		return fmt.Errorf("%w: store database identity changed", errStoreBoundary)
 	}
-	total := info.size
+	journalBytes := int64(0)
 	journal, err := inspectAt(h.dirfd, h.dbName+"-journal")
 	if err != nil {
 		return err
@@ -457,7 +457,7 @@ func (h *linuxStore) CheckLimits() error {
 		if err := validateStoreFile(journal, h.dbName+"-journal", euid); err != nil {
 			return err
 		}
-		total += journal.size
+		journalBytes = journal.size
 	}
 	for _, suffix := range []string{"-wal", "-shm"} {
 		si, serr := inspectAt(h.dirfd, h.dbName+suffix)
@@ -468,10 +468,7 @@ func (h *linuxStore) CheckLimits() error {
 			return fmt.Errorf("%w: unsupported sidecar present: %s", errStoreBoundary, h.dbName+suffix)
 		}
 	}
-	if total > storeMaxBytes {
-		return fmt.Errorf("%w: store size %d exceeds limit %d", errStoreBoundary, total, storeMaxBytes)
-	}
-	return nil
+	return storeSizeError(info.size, journalBytes)
 }
 
 // CleanupFailed removes a newly created empty database after a failed publish.

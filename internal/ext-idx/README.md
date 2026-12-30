@@ -54,12 +54,13 @@ const (
 ```
 
 <a name="Builtin"></a>
-## type [Builtin](<builtin.go#L30-L49>)
+## type [Builtin](<builtin.go#L31-L50>)
 
 Builtin dispatches host-classified languages to embedded and user analyzers.
 User analyzers have priority; an embedded analyzer is used as a fallback when
-the selected user analyzer fails. Scripts are compiled lazily and reused,
-while every analysis uses its own Lua state.
+the selected user analyzer fails. Scripts are compiled lazily and reused;
+embedded analyzers pool their Lua state across clean calls, user analyzers
+always run in a fresh state.
 
 ```go
 type Builtin struct {
@@ -85,7 +86,7 @@ type Builtin struct {
 ```
 
 <a name="NewBuiltin"></a>
-### func [NewBuiltin](<builtin.go#L57-L59>)
+### func [NewBuiltin](<builtin.go#L58-L60>)
 
 NewBuiltin creates the system adapter with embedded and lazily loaded user analyzers.
 
@@ -94,7 +95,7 @@ func NewBuiltin() *Builtin
 ```
 
 <a name="NewEmbedded"></a>
-### func [NewEmbedded](<builtin.go#L62-L64>)
+### func [NewEmbedded](<builtin.go#L63-L65>)
 
 NewEmbedded creates an adapter with embedded analyzers only.
 
@@ -103,7 +104,7 @@ func NewEmbedded() *Builtin
 ```
 
 <a name="NewWithUserDir"></a>
-### func [NewWithUserDir](<builtin.go#L67-L72>)
+### func [NewWithUserDir](<builtin.go#L68-L73>)
 
 NewWithUserDir creates an adapter loading user analyzers from dir.
 
@@ -112,7 +113,7 @@ func NewWithUserDir(dir string) *Builtin
 ```
 
 <a name="Builtin.AnalysisKinds"></a>
-### func (*Builtin) [AnalysisKinds](<builtin.go#L182-L191>)
+### func (*Builtin) [AnalysisKinds](<builtin.go#L184-L193>)
 
 AnalysisKinds returns the space-padded kinds accepted for language.
 
@@ -121,7 +122,7 @@ func (b *Builtin) AnalysisKinds(language string) string
 ```
 
 <a name="Builtin.Analyze"></a>
-### func (*Builtin) [Analyze](<builtin.go#L105-L118>)
+### func (*Builtin) [Analyze](<builtin.go#L106-L119>)
 
 Analyze runs the selected analyzer for language on source text.
 
@@ -130,7 +131,7 @@ func (b *Builtin) Analyze(ctx context.Context, language, source string) ([]byte,
 ```
 
 <a name="Builtin.AnalyzerVersion"></a>
-### func (*Builtin) [AnalyzerVersion](<builtin.go#L194-L206>)
+### func (*Builtin) [AnalyzerVersion](<builtin.go#L196-L208>)
 
 AnalyzerVersion returns the metadata version including active user analyzers.
 
@@ -139,7 +140,7 @@ func (b *Builtin) AnalyzerVersion() string
 ```
 
 <a name="Builtin.ClassifyExtension"></a>
-### func (*Builtin) [ClassifyExtension](<builtin.go#L166-L179>)
+### func (*Builtin) [ClassifyExtension](<builtin.go#L168-L181>)
 
 ClassifyExtension returns the selected language for a lowercase file extension.
 
@@ -148,7 +149,7 @@ func (b *Builtin) ClassifyExtension(ext string) string
 ```
 
 <a name="Builtin.Diagnostics"></a>
-### func (*Builtin) [Diagnostics](<builtin.go#L224-L233>)
+### func (*Builtin) [Diagnostics](<builtin.go#L226-L235>)
 
 Diagnostics returns load diagnostics for rejected user analyzer files.
 
@@ -157,7 +158,7 @@ func (b *Builtin) Diagnostics() []string
 ```
 
 <a name="Builtin.Formats"></a>
-### func (*Builtin) [Formats](<builtin.go#L209-L221>)
+### func (*Builtin) [Formats](<builtin.go#L211-L223>)
 
 Formats returns the stored format list including user-declared languages.
 
@@ -166,10 +167,11 @@ func (b *Builtin) Formats() string
 ```
 
 <a name="Builtin.SnapshotAnalyzer"></a>
-### func (*Builtin) [SnapshotAnalyzer](<builtin.go#L122-L139>)
+### func (*Builtin) [SnapshotAnalyzer](<builtin.go#L124-L141>)
 
 SnapshotAnalyzer captures one analyzer generation for an index operation.
-The captured maps are immutable and each analysis still uses a fresh VM.
+The captured maps are immutable; embedded analyzers reuse state only after
+a complete reply, so an interrupted call never carries into the next file.
 
 ```go
 func (b *Builtin) SnapshotAnalyzer() (analyze func(context.Context, string, string) ([]byte, error),
@@ -178,20 +180,27 @@ func (b *Builtin) SnapshotAnalyzer() (analyze func(context.Context, string, stri
 ```
 
 <a name="Script"></a>
-## type [Script](<analyze.go#L56-L60>)
+## type [Script](<analyze.go#L60-L68>)
 
-Script is a compiled, immutable analyzer. Each call uses its own Lua state.
+Script is a compiled analyzer. Embedded analyzers reuse an initialized Lua
+state when the previous call completed normally; a call that fails, is
+cancelled or exceeds a limit discards its state. User analyzers and legacy
+chunks use a fresh Lua state for every call.
 
 ```go
 type Script struct {
 	proto           *lua.FunctionProto
 	desc            *descriptor
 	defaultLanguage string
+	embedded        bool
+
+	mu   sync.Mutex
+	free []*analyzerRun
 }
 ```
 
 <a name="NewBash"></a>
-### func [NewBash](<analyze.go#L63-L65>)
+### func [NewBash](<analyze.go#L80-L82>)
 
 NewBash compiles the embedded Bash analyzer without reading the workspace.
 
@@ -200,7 +209,7 @@ func NewBash() (*Script, error)
 ```
 
 <a name="NewCFamily"></a>
-### func [NewCFamily](<analyze.go#L79-L88>)
+### func [NewCFamily](<analyze.go#L96-L105>)
 
 NewCFamily compiles the C-family analyzer for a host-classified language.
 Headers use the same parser as C++, with support for C declarations.
@@ -210,7 +219,7 @@ func NewCFamily(language string) (*Script, error)
 ```
 
 <a name="NewCSharp"></a>
-### func [NewCSharp](<analyze.go#L91-L93>)
+### func [NewCSharp](<analyze.go#L108-L110>)
 
 NewCSharp compiles the embedded C# source analyzer without reading the workspace.
 
@@ -219,7 +228,7 @@ func NewCSharp() (*Script, error)
 ```
 
 <a name="NewJavaScript"></a>
-### func [NewJavaScript](<analyze.go#L96-L98>)
+### func [NewJavaScript](<analyze.go#L113-L115>)
 
 NewJavaScript compiles the embedded JavaScript source analyzer.
 
@@ -228,7 +237,7 @@ func NewJavaScript() (*Script, error)
 ```
 
 <a name="NewLua"></a>
-### func [NewLua](<analyze.go#L68-L70>)
+### func [NewLua](<analyze.go#L85-L87>)
 
 NewLua compiles the embedded Lua source analyzer without reading the workspace.
 
@@ -250,7 +259,7 @@ func NewPython() (*Script, error)
 ```
 
 <a name="NewRust"></a>
-### func [NewRust](<analyze.go#L73-L75>)
+### func [NewRust](<analyze.go#L90-L92>)
 
 NewRust compiles the embedded Rust analyzer without reading the workspace.
 
@@ -259,7 +268,7 @@ func NewRust() (*Script, error)
 ```
 
 <a name="NewTypeScript"></a>
-### func [NewTypeScript](<analyze.go#L101-L103>)
+### func [NewTypeScript](<analyze.go#L118-L120>)
 
 NewTypeScript compiles the embedded TypeScript source analyzer.
 
@@ -268,7 +277,7 @@ func NewTypeScript() (*Script, error)
 ```
 
 <a name="Script.Analyze"></a>
-### func (*Script) [Analyze](<analyze.go#L139-L147>)
+### func (*Script) [Analyze](<analyze.go#L156-L164>)
 
 Analyze runs the analyzer on source text and returns the internal reply envelope.
 
@@ -277,7 +286,7 @@ func (s *Script) Analyze(ctx context.Context, source string) ([]byte, error)
 ```
 
 <a name="Script.AnalyzeLanguage"></a>
-### func (*Script) [AnalyzeLanguage](<analyze.go#L150-L152>)
+### func (*Script) [AnalyzeLanguage](<analyze.go#L167-L169>)
 
 AnalyzeLanguage runs the analyzer for a language declared by its descriptor.
 
