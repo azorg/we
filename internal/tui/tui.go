@@ -254,6 +254,9 @@ type session struct {
 	trustPrompt            bool
 	trustRetry             bool
 	initPrompt             *initRequest
+	minillmOffer           *minillmOffer
+	minillmRun             *minillmDownloadRun
+	minillmProgress        string
 	contextAfterTrust      bool
 	ui                     *UIHost
 	searchOpen             bool
@@ -463,6 +466,9 @@ func (app) Run(ctx context.Context, opts Options) error {
 	// /models saves a working provider/model).
 	if !s.setupIncomplete {
 		s.maybeTrustPrompt()
+	}
+	if s.opts.MinillmOffer && s.opts.Minillm != nil && s.opts.Minillm.NeedsDownload() {
+		s.offerMinillmDownload(0, false)
 	}
 	inFile, inOK := opts.Streams.Stdin.(*os.File)
 	outFile, outOK := opts.Streams.Stdout.(*os.File)
@@ -685,6 +691,8 @@ func (s *session) inputModeIndicator() (string, string) {
 		return "Trust project · type y or n", s.theme.Warning
 	case s.initPrompt != nil:
 		return "Init project instructions · type y or n", s.theme.Warning
+	case s.minillmOffer != nil:
+		return "Download we/minillm model · type y, a model number, or n", s.theme.Warning
 	case s.picker != "":
 		return "Picker · arrows/Enter select, Esc cancel", s.theme.Accent
 	case s.trustMenu != nil:
@@ -728,6 +736,8 @@ func (s *session) inputPromptPrefix() string {
 		}
 	case s.initPrompt != nil:
 		prompt = fmt.Sprintf("Create %s in %s? Type y to create, or n to cancel. [y/n]:", strings.Join(s.initPrompt.names, ", "), s.initPrompt.dir)
+	case s.minillmOffer != nil:
+		prompt = s.minillmDownloadPrompt()
 	case s.pendingRedaction != nil:
 		prompt = "redaction>"
 	case s.trustMenu != nil:
@@ -1048,7 +1058,7 @@ func (s *session) submit(ctx context.Context, line string) {
 		return
 	}
 	line = strings.TrimSpace(line)
-	if line == "" && !s.wizard && !s.energyWizard && s.trustMenu == nil && s.cfgMenu == nil && s.modelMenu == nil && s.initPrompt == nil {
+	if line == "" && !s.wizard && !s.energyWizard && s.trustMenu == nil && s.cfgMenu == nil && s.modelMenu == nil && s.initPrompt == nil && s.minillmOffer == nil {
 		return
 	}
 	line = s.expandPastes(line)
@@ -1079,6 +1089,12 @@ func (s *session) submit(ctx context.Context, line string) {
 	}
 	if s.initPrompt != nil {
 		if out := s.answerInit(line); out != "" {
+			s.sayService(out)
+		}
+		return
+	}
+	if s.minillmOffer != nil {
+		if out := s.answerMinillmDownload(line); out != "" {
 			s.sayService(out)
 		}
 		return
@@ -2194,6 +2210,9 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		if s.compacting != nil {
 			s.compacting.cancel()
 		}
+		if s.minillmRun != nil {
+			s.minillmRun.cancel()
+		}
 	}()
 	// Welcome window: colored ASCII-art banner, build version and brief help.
 	// The banner itself lives in the version package; the fixed footer keeps
@@ -2244,7 +2263,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		renderFrame()
 	}
 	workActive := func() bool {
-		return s.busy || s.compacting != nil || s.pendingApproval != nil || s.pendingRedaction != nil || s.scrollbarExpired()
+		return s.busy || s.compacting != nil || s.minillmRun != nil || s.pendingApproval != nil || s.pendingRedaction != nil || s.scrollbarExpired()
 	}
 	var compactReady *compactOutcome
 	for !s.exited {
@@ -2291,6 +2310,12 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 				renderDue(true)
 			case result := <-s.compactDone():
 				compactReady = &result
+			case line := <-s.minillmProgressChan():
+				s.minillmProgress = line
+				dirty = true
+			case out := <-s.minillmDone():
+				s.finishMinillmDownload(out)
+				renderDue(true)
 			case done := <-s.execDone:
 				s.finishExec(ctx, done)
 				renderDue(true)
@@ -2570,7 +2595,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		menuLines = nil
 	}
 	prefix := ""
-	if (s.trustPrompt || s.initPrompt != nil || s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && s.pendingRedaction == nil && !s.searchOpen && uiSnap.dialog == nil {
+	if (s.trustPrompt || s.initPrompt != nil || s.minillmOffer != nil || s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && s.pendingRedaction == nil && !s.searchOpen && uiSnap.dialog == nil {
 		prefix = s.inputPromptPrefix()
 	}
 	prefixRunes := []rune(prefix)
@@ -2601,7 +2626,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// the prompt panels (REQ-TUI-035, REQ-TUI-042) are hidden while it is
 	// open.
 	editorOverlay := s.picker != "" || menuOverlay || s.cfgMenu != nil || s.modelMenu != nil ||
-		s.trustPrompt || s.initPrompt != nil || s.wizard || s.energyWizard || s.searchOpen || uiSnap.dialog != nil || s.trustMenu != nil
+		s.trustPrompt || s.initPrompt != nil || s.minillmOffer != nil || s.wizard || s.energyWizard || s.searchOpen || uiSnap.dialog != nil || s.trustMenu != nil
 	// mainPanel shows the session prompt history in the editor area on the
 	// main tab (REQ-TUI-042).
 	mainPanel := !observing && !pager && s.mainPrompt.expanded && !editorOverlay
@@ -2640,7 +2665,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if s.compacting != nil {
 		footerLines[len(footerLines)-1] = s.compactionFooter(cols)
 	}
-	if uiSnap.footer != "" && !hasSubagents && !pager && s.compacting == nil {
+	if s.minillmRun != nil && len(footerLines) > 0 {
+		footerLines[len(footerLines)-1] = s.minillmDownloadFooter(cols)
+	}
+	if uiSnap.footer != "" && !hasSubagents && !pager && s.compacting == nil && s.minillmRun == nil {
 		footerLines = strings.Split(uiSnap.footer, "\n")
 	}
 	if uiSnap.status != "" {
@@ -3197,6 +3225,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				case s.trustPrompt:
 					text = s.styleTrustPromptLine(text, editorColor)
 				case s.initPrompt != nil:
+					text = s.styleTrustPromptLine(text, editorColor)
+				case s.minillmOffer != nil:
 					text = s.styleTrustPromptLine(text, editorColor)
 				default:
 					text = Paint(text, editorColor, s.colors)

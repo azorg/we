@@ -932,6 +932,8 @@ tags: [cli, команды, флаги, env, reference]
   - `--max-tokens <int> = config/default` — maximum tokens per model response
   - `--max-steps <int> = config/default` — step checkpoint interval (productive windows continue automatically)
   - `--minillm <bool>` — use the runtime we/minillm pseudo-model (requires we-minillm)
+  - `--minillm-full <bool>` — with --minillm: use the full prompt profile (AGENTS.md, skills, tools) instead of the compact one
+  - `--minillm-context <int> = 16384` — with --minillm: context window in tokens (512..32768)
 - примеры:
   - `we run "read README.md and summarize it"`
   - `we run --model local/llama3.1 --auto "fix the failing test"`
@@ -1202,6 +1204,8 @@ tags: [cli, команды, флаги, env, reference]
   - `--no-tools <bool>` — disable all tools
   - `--no-builtin-tools <bool>` — disable built-in tools (MCP tools remain)
   - `--minillm <bool>` — use the runtime we/minillm pseudo-model (requires we-minillm)
+  - `--minillm-full <bool>` — with --minillm: use the full prompt profile (AGENTS.md, skills, tools) instead of the compact one
+  - `--minillm-context <int> = 16384` — with --minillm: context window in tokens (512..32768)
 - примеры:
   - `we tui`
   - `we tui --permission-mode full-access`

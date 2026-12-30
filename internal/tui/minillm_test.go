@@ -3,10 +3,12 @@
 package tui
 
 import (
+	"context"
 	"errors"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
@@ -15,13 +17,21 @@ import (
 
 // fakeMinillm is a MinillmController test double that records calls.
 type fakeMinillm struct {
-	status        string
-	ensureMsg     string
-	ensureErr     error
-	defaultRef    string
-	ensureCalls   int
-	registerCalls int
-	registered    *config.Config
+	status            string
+	ensureMsg         string
+	ensureErr         error
+	defaultRef        string
+	ensureCalls       int
+	registerCalls     int
+	registered        *config.Config
+	contextWindow     int
+	full              bool
+	needsDownload     bool
+	models            []MinillmModel
+	downloadPath      string
+	downloadErr       error
+	downloadCalls     int
+	lastDownloadModel string
 }
 
 func (f *fakeMinillm) Status() string { return f.status }
@@ -37,6 +47,32 @@ func (f *fakeMinillm) Register(cfg *config.Config) {
 }
 
 func (f *fakeMinillm) Off() string { return f.defaultRef }
+
+func (f *fakeMinillm) SetOptions(contextWindow int, full bool) {
+	f.contextWindow = contextWindow
+	f.full = full
+}
+
+func (f *fakeMinillm) Full() bool { return f.full }
+
+func (f *fakeMinillm) NeedsDownload() bool { return f.needsDownload }
+
+func (f *fakeMinillm) Models() []MinillmModel { return f.models }
+
+func (f *fakeMinillm) Download(_ context.Context, modelID string, progress func(string)) (string, error) {
+	f.downloadCalls++
+	f.lastDownloadModel = modelID
+	if progress != nil {
+		progress("we-minillm: downloaded 1.0 / 2.0 MB")
+	}
+	if f.downloadErr != nil {
+		return "", f.downloadErr
+	}
+	if f.downloadPath != "" {
+		return f.downloadPath, nil
+	}
+	return "/tmp/model.gguf", nil
+}
 
 type recordedEvent struct {
 	name    string
@@ -148,9 +184,13 @@ func TestMinillmStatusAndOff(t *testing.T) {
 func TestMinillmUsageAndNilController(t *testing.T) {
 	ctrl := &fakeMinillm{status: "idle", ensureMsg: "running"}
 	s, events := minillmTestSession(t, ctrl)
-	for _, cmd := range []string{"/minillm bogus", "/minillm on extra", "/minillm status extra", "/minillm off extra"} {
-		if out := s.handleCommand(cmd); out != "error: usage: /minillm [on|status|off]" {
-			t.Errorf("%s = %q", cmd, out)
+	for _, cmd := range []string{"/minillm bogus", "/minillm on extra", "/minillm status extra", "/minillm off extra", "/minillm --bogus", "/minillm -c", "/minillm -c 12"} {
+		want := "error: usage: /minillm [on|status|off] [-c N|--context N] [--full]"
+		if strings.HasSuffix(cmd, " 12") {
+			want = "error: context must be an integer in 512..32768"
+		}
+		if out := s.handleCommand(cmd); out != want {
+			t.Errorf("%s = %q, want %q", cmd, out, want)
 		}
 	}
 	if s.modelRef != "p1/m1" || ctrl.ensureCalls != 0 || len(*events) != 0 {
@@ -172,7 +212,7 @@ func TestMinillmRegisteredSyntaxAndNoPickerPollution(t *testing.T) {
 	if !ok {
 		t.Fatal("/minillm not registered")
 	}
-	if spec.Category != "Models/settings" || spec.Usage != "/minillm [on|status|off]" {
+	if spec.Category != "Models/settings" || spec.Usage != "/minillm [on|status|off] [-c N|--context N] [--full]" {
 		t.Errorf("spec = %+v", spec)
 	}
 	if len(spec.Args) == 0 {
@@ -213,6 +253,142 @@ func TestMinillmReloadConfigReRegistersRuntime(t *testing.T) {
 	}
 	if ctrl.registerCalls != 1 || ctrl.registered != &s.cfg {
 		t.Errorf("reload register=%d registered=%p want %p", ctrl.registerCalls, ctrl.registered, &s.cfg)
+	}
+}
+
+func TestMinillmContextAndFullFlags(t *testing.T) {
+	ctrl := &fakeMinillm{status: "idle", ensureMsg: "running at http://127.0.0.1:11435/v1"}
+	s, _ := minillmTestSession(t, ctrl)
+	if out := s.handleCommand("/minillm -c 8192"); !strings.HasPrefix(out, "model: we/minillm") {
+		t.Fatalf("/minillm -c 8192 = %q", out)
+	}
+	if ctrl.contextWindow != 8192 || ctrl.full {
+		t.Errorf("options = context %d full %v, want 8192/false", ctrl.contextWindow, ctrl.full)
+	}
+	if out := s.handleCommand("/minillm on --context=16384 --full"); !strings.HasPrefix(out, "model: we/minillm") {
+		t.Fatalf("/minillm on --context --full = %q", out)
+	}
+	if ctrl.contextWindow != 16384 || !ctrl.full {
+		t.Errorf("options = context %d full %v, want 16384/true", ctrl.contextWindow, ctrl.full)
+	}
+	if out := s.handleCommand("/minillm --full"); ctrl.contextWindow != 0 || !ctrl.full {
+		t.Errorf("/minillm --full: out=%q context=%d full=%v", out, ctrl.contextWindow, ctrl.full)
+	}
+}
+
+func TestMinillmOfferDownloadSync(t *testing.T) {
+	ctrl := &fakeMinillm{
+		status:        "idle",
+		ensureErr:     errors.New("not started"),
+		ensureMsg:     "started at http://127.0.0.1:11435/v1",
+		needsDownload: true,
+		models: []MinillmModel{
+			{ID: "qwen3-0.6b", Filename: "Qwen3-0.6B-Q4_K_M.gguf", Size: 396705472, Default: true},
+			{ID: "qwen3-1.7b", Filename: "Qwen3-1.7B-Q4_K_M.gguf", Size: 1107409472},
+		},
+		downloadPath: "/tmp/Qwen3-0.6B-Q4_K_M.gguf",
+	}
+	s, events := minillmTestSession(t, ctrl)
+	out := s.handleCommand("/minillm")
+	if !strings.Contains(out, "confirm:") || !strings.Contains(out, "qwen3-0.6b") || s.minillmOffer == nil {
+		t.Fatalf("/minillm offer = %q", out)
+	}
+	if out := s.answerMinillmDownload("maybe"); !strings.Contains(out, "Please answer y") {
+		t.Fatalf("invalid answer = %q", out)
+	}
+	// Answer with the number of the larger model.
+	ctrl.ensureErr = nil
+	out = s.answerMinillmDownload("2")
+	if ctrl.downloadCalls != 1 || ctrl.lastDownloadModel != "qwen3-1.7b" {
+		t.Errorf("download calls=%d model=%q, want 1/qwen3-1.7b", ctrl.downloadCalls, ctrl.lastDownloadModel)
+	}
+	if !strings.Contains(out, "downloaded model:") || !strings.Contains(out, "model: we/minillm") {
+		t.Errorf("answer output = %q", out)
+	}
+	if s.modelRef != "we/minillm" || len(*events) == 0 {
+		t.Errorf("modelRef=%q events=%+v", s.modelRef, *events)
+	}
+	if s.setupIncomplete {
+		t.Error("setupIncomplete = true after /minillm selected a working runtime model")
+	}
+}
+
+func TestMinillmOfferDownloadActivateAndCancel(t *testing.T) {
+	ctrl := &fakeMinillm{
+		status:        "idle",
+		ensureMsg:     "running at http://127.0.0.1:11435/v1",
+		ensureErr:     errors.New("not started"),
+		needsDownload: true,
+		models:        []MinillmModel{{ID: "qwen3-0.6b", Size: 396705472, Default: true}},
+		downloadPath:  "/tmp/Qwen3-0.6B-Q4_K_M.gguf",
+	}
+	s, events := minillmTestSession(t, ctrl)
+	if out := s.handleCommand("/minillm -c 8192"); !strings.Contains(out, "confirm:") {
+		t.Fatalf("/minillm offer = %q", out)
+	}
+	ctrl.ensureErr = nil
+	out := s.answerMinillmDownload("y")
+	if !strings.Contains(out, "downloaded model:") || !strings.Contains(out, "model: we/minillm") {
+		t.Fatalf("answer = %q", out)
+	}
+	if s.modelRef != "we/minillm" || ctrl.contextWindow != 8192 || ctrl.lastDownloadModel == "" {
+		t.Errorf("activation: modelRef=%q context=%d model=%q", s.modelRef, ctrl.contextWindow, ctrl.lastDownloadModel)
+	}
+	if len(*events) == 0 || (*events)[0].name != "model_select" {
+		t.Errorf("events = %+v", *events)
+	}
+	// Decline the offer.
+	s2, _ := minillmTestSession(t, &fakeMinillm{status: "idle", ensureErr: errors.New("x"), needsDownload: true})
+	if out := s2.handleCommand("/minillm"); !strings.Contains(out, "confirm:") {
+		t.Fatalf("offer = %q", out)
+	}
+	if out := s2.answerMinillmDownload("n"); !strings.Contains(out, "skipped") {
+		t.Errorf("decline = %q", out)
+	}
+	// Download failure is reported without changing the model.
+	s3, _ := minillmTestSession(t, &fakeMinillm{status: "idle", ensureErr: errors.New("x"), needsDownload: true, downloadErr: errors.New("boom")})
+	s3.handleCommand("/minillm")
+	if out := s3.answerMinillmDownload("y"); !strings.Contains(out, "error: minillm download: boom") {
+		t.Errorf("failure = %q", out)
+	}
+	if s3.modelRef == "we/minillm" {
+		t.Error("model changed after failed download")
+	}
+}
+
+func TestMinillmOfferDownloadAsyncAndFinish(t *testing.T) {
+	ctrl := &fakeMinillm{
+		status:        "idle",
+		ensureMsg:     "running at http://127.0.0.1:11435/v1",
+		ensureErr:     errors.New("not started"),
+		needsDownload: true,
+		models:        []MinillmModel{{ID: "qwen3-0.6b", Size: 396705472, Default: true}},
+		downloadPath:  "/tmp/Qwen3-0.6B-Q4_K_M.gguf",
+	}
+	s, _ := minillmTestSession(t, ctrl)
+	s.execDone = make(chan execOutcome, 1)
+	s.handleCommand("/minillm")
+	ctrl.ensureErr = nil
+	out := s.answerMinillmDownload("y")
+	if !strings.Contains(out, "downloading we/minillm model") || s.minillmRun == nil {
+		t.Fatalf("async start = %q", out)
+	}
+	if footer := s.minillmDownloadFooter(80); footer == "" {
+		t.Error("download footer is empty")
+	}
+	select {
+	case <-s.minillmProgressChan():
+	case <-time.After(2 * time.Second):
+		t.Fatal("no download progress line")
+	}
+	select {
+	case res := <-s.minillmDone():
+		s.finishMinillmDownload(res)
+	case <-time.After(2 * time.Second):
+		t.Fatal("download did not finish")
+	}
+	if s.minillmRun != nil || s.modelRef != "we/minillm" {
+		t.Errorf("after finish: run=%v modelRef=%q", s.minillmRun, s.modelRef)
 	}
 }
 

@@ -132,21 +132,28 @@ prompt при старте/действии сохраняется и не яв�
   сохраняет `default-model` (значение по умолчанию меняется через
   `/models default-model <ref>` или команду `/models`);
   сохранение через `Ctrl+S`/действие `app.model.save` удалено.
-- `/minillm [on|status|off]` — runtime-псевдомодель `we/minillm`
-  (§8 `minillm/doc/SPEC/SPEC.md`, ADR-0096): без аргументов или `on` проверяет
+- `/minillm [on|status|off] [-c N|--context N] [--full]` —
+  runtime-псевдомодель `we/minillm` (§8 `minillm/doc/SPEC/SPEC.md`,
+  ADR-0096, ADR-0097): `-c N`/`--context N`/`--context=N` задают окно
+  контекста в токенах (512..32768, по умолчанию 16384), `--full` включает
+  полный профиль промпта (без флага — компактный: без `AGENTS.md`,
+  каталога навыков и инструментов). Без аргументов или `on` проверяет
   доступность `we-minillm` (проба уже запущенного сервера или запуск
-  `we-minillm serve`), регистрирует runtime-провайдер `we` в конфигурации
-  сессии и переключает активную модель сессии на `we/minillm` с событием
-  `model_select`; при недоступности — `error: minillm unavailable:
+  `we-minillm serve` с выбранным окном), регистрирует runtime-провайдер
+  `we` в конфигурации сессии и переключает активную модель сессии на
+  `we/minillm` с событием `model_select`; если весов нет, предлагает
+  загрузку y/N (y/1 — `qwen3-0.6b`, 2/3 — `qwen3-1.7b`/`qwen3-4b`, n —
+  отказ); при прочей недоступности — `error: minillm unavailable:
   <причина>` и модель не меняется; `status` сообщает доступность без
   запуска процесса; `off` возвращает настроенную по умолчанию модель
   (`error: no configured default model to switch to (use /model <ref>)`,
   если её нет); неизвестные аргументы — `error: usage: /minillm
-  [on|status|off]`; без контроллера — `error: minillm is not available in
-  this session`. Команда не пишет `models.yaml` и `last-model`;
-  `we/minillm` не добавляется в `/model`, `/models` и `we models list`
-  (`RuntimeProviders` только в памяти, имя провайдера `we`
-  зарезервировано).
+  [on|status|off] [-c N|--context N] [--full]`, неверное `-c` — `error:
+  context must be an integer in 512..32768`; без контроллера — `error:
+  minillm is not available in this session`. Команда не пишет
+  `models.yaml` и `last-model`; `we/minillm` не добавляется в `/model`,
+  `/models` и `we models list` (`RuntimeProviders` только в памяти, имя
+  провайдера `we` зарезервировано).
 - Для `/web` подсказываются аргументы `on` и `off`; `/web on` включает
   встроенные `web_search`/`web_fetch` в текущей сессии, `/web off`
   выключает их (по умолчанию при старте/новой сессии выключены;

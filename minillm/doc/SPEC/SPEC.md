@@ -4,9 +4,9 @@
 |---|---|
 | Файл | `minillm/doc/SPEC/SPEC.md` |
 | Проект | `minillm` (подпроект We Extend) |
-| Версия | 0.0.2 |
-| Дата | 2026-12-30 |
-| Статус | ACTIVE (базовое ядро и runtime-псевдомодель реализованы по PLAN-0128) |
+| Версия | 0.0.3 |
+| Дата | 2026-12-31 |
+| Статус | ACTIVE (базовое ядро, runtime-псевдомодель и рабочий компактный профиль по PLAN-0128) |
 
 ## 1. Назначение и границы
 
@@ -17,7 +17,7 @@ HTTP API на loopback-адресе, команда загрузки весов 
 как zero-config источник локальной модели.
 
 1.2. Компоненты: `minillm/cmd/we-minillm` (только `main`),
-`minillm/internal/cli` (команды `serve`, `download`, `version`, `help`),
+`minillm/internal/cli` (команды `serve`, `download`, `models`, `version`, `help`),
 `minillm/internal/modelinfo` (дескриптор модели), `minillm/backend`
 (контракт генерации и реализация на движке `golem`), `minillm/server`
 (HTTP API). Интеграция в `we` — пакет `internal/localllm` (discovery,
@@ -28,11 +28,15 @@ HTTP API на loopback-адресе, команда загрузки весов 
 
 1.3. Требования к продукту:
 - **REQ-MINILLM-001 (MUST)** `we-minillm` MUST собираться как отдельный
-  Go-модуль (`CGO_ENABLED=0`, статический бинарник) и обслуживать ровно
-  одну компактную модель, заданную дескриптором
+  Go-модуль (`CGO_ENABLED=0`, статический бинарник) и обслуживать одну
+  модель из каталога, заданного дескрипторами
   `minillm/internal/modelinfo.Model` (`ID`, `Filename`, `URL`, `SHA256`,
-  `Size`, `ContextWindow`, `License`); параметры модели MUST NOT
-  дублироваться в других местах кода.
+  `Size`, `ContextWindow`, `License`): модель по умолчанию `qwen3-0.6b` и
+  опциональные `qwen3-1.7b`, `qwen3-4b`; единый источник каталога —
+  `modelinfo.Models()`. Параметры моделей (файлы, размеры, SHA-256, URL)
+  MUST NOT дублироваться в других местах кода `we`: runtime получает
+  каталог командой `we-minillm models` (§3.7) и только сканирует обычные
+  `*.gguf` в каталоге моделей.
 - **REQ-MINILLM-002 (MUST)** Модуль `minillm/` MUST быть отдельным от
   корневого `go.mod`: движок `github.com/ThiraSoft/golem` (MIT, pure-Go
   CPU-инференс GGUF) и его транзитивные зависимости MUST NOT попадать в
@@ -45,9 +49,12 @@ HTTP API на loopback-адресе, команда загрузки весов 
   движок MIT; ключи MUST NOT читаться из окружения и MUST NOT появляться в
   stdout, stderr, логах, справке и сообщениях об ошибках.
 
-1.4. Не входит в первую версию: GPU/ускорение, несколько моделей и выбор
-модели в `serve`, квантование и конвертация GGUF, tool-calls
-(`tools: false` у зарегистрированного провайдера), авторизация и
+1.4. Входит: каталог моделей Qwen3 (0.6B по умолчанию, 1.7B и 4B
+опционально), компактный профиль промпта для `we/minillm`, окно контекста
+по умолчанию 16384, загрузка только с согласия оператора. Не входит в
+первую версию: GPU/ускорение, несколько моделей одновременно в одном
+`serve`, квантование и конвертация GGUF, tool-calls (`tools: false` у
+зарегистрированного провайдера), авторизация и
 мультипользовательский доступ, Windows/macOS-сборка, менеджер версий
 весов, собственный движок инференса.
 
@@ -78,12 +85,22 @@ HTTP API на loopback-адресе, команда загрузки весов 
 
 ## 2. Модель и загрузка весов
 
-2.1. **REQ-MINILLM-010 (MUST)** Модель по умолчанию: Qwen3-0.6B,
-  квантование Q4_K_M, GGUF; идентификатор модели `qwen3-0.6b`, имя файла
-  `Qwen3-0.6B-Q4_K_M.gguf`, размер 396 705 472 байта, SHA-256
-  `ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a`,
-  контекст 8192 токена, лицензия весов Apache-2.0, URL
-  `https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf`.
+2.1. **REQ-MINILLM-010 (MUST)** Каталог моделей (`modelinfo.Models()`,
+  в порядке презентации, первая — модель по умолчанию): Qwen3 Q4_K_M GGUF,
+  лицензия весов Apache-2.0, контекст обслуживания по умолчанию 16384
+  токена (нативный контекст Qwen3 — 32768), зеркало `unsloth/*-GGUF` на
+  Hugging Face (сверено 2026-12-31 по Hugging Face API и HTTP `HEAD`):
+  `qwen3-0.6b` — `Qwen3-0.6B-Q4_K_M.gguf`, 396 705 472 байта, SHA-256
+  `ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a`, URL
+  `https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf`;
+  `qwen3-1.7b` — `Qwen3-1.7B-Q4_K_M.gguf`, 1 107 409 472 байта, SHA-256
+  `b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897`, URL
+  `https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf`;
+  `qwen3-4b` — `Qwen3-4B-Q4_K_M.gguf`, 2 497 281 312 байт, SHA-256
+  `f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a`, URL
+  `https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf`.
+  Опциональные модели MUST предлагаться пользователю при выборе загрузки,
+  но MUST NOT скачиваться без явного выбора.
 
 2.2. **REQ-MINILLM-011 (MUST)** `download` MUST скачивать веса только по
   HTTPS: схема начального URL — `https`, каждый редирект — только на
@@ -107,16 +124,30 @@ HTTP API на loopback-адресе, команда загрузки весов 
   `~/.we/models`.
 
 2.5. **REQ-MINILLM-014 (MUST)** `download` MUST принимать только флаги
-  `-models-dir DIR` и `-force`; лишний позиционный аргумент — ошибка
-  использования (код 2). Прогресс загрузки печатается в stderr не чаще
-  раза в 2 секунды; при успехе в stdout печатается `model ready: <путь>`
-  и возвращается код 0.
+  `-models-dir DIR`, `-force` и `-model ID` (идентификатор из каталога,
+  по умолчанию `qwen3-0.6b`); неизвестный `ID` — ошибка использования
+  (код 2) со списком доступных идентификаторов; лишний позиционный
+  аргумент — ошибка использования (код 2). Перед загрузкой (и при
+  переиспользовании существующего файла) `download` MUST напечатать в
+  stderr источник и назначение: `we-minillm: model <ID>, <байт> bytes,
+  sha256 <SHA-256>`, `we-minillm: source <URL>`, `we-minillm: target
+  <путь>` (при переиспользовании — `we-minillm: model already present:
+  <путь>`); это позволяет при сбое загрузки получить тот же файл вручную
+  (`wget`/`curl`, при необходимости через прокси). При ошибке загрузки
+  `download` MUST напечатать в stderr ошибку `we-minillm download:
+  <причина>` и подсказку ручной загрузки `we-minillm: manual download:
+  ...` с URL, целевым путём, примером `curl -L -o <target>.part <URL>` /
+  `wget -O <target>.part <URL>`, проверкой `sha256sum` и повторным
+  запуском `we-minillm download`. Прогресс загрузки печатается в stderr не
+  чаще раза в 2 секунды (`we-minillm: downloaded <A> / <B> MB`); при
+  успехе в stdout печатается `model ready: <путь>` и возвращается код 0.
 
 ## 3. CLI `we-minillm`
 
-3.1. **REQ-MINILLM-020 (MUST)** Команды: `serve`, `download`, `version`,
-  `help`; эквиваленты без команды — `-h`/`--h`/`help` (справка в stdout,
-  код 0), `-v`/`--version`/`version` (строка `we-minillm <версия>`, код 0).
+3.1. **REQ-MINILLM-020 (MUST)** Команды: `serve`, `download`, `models`,
+  `version`, `help`; эквиваленты без команды — `-h`/`--h`/`help` (справка в
+  stdout, код 0), `-v`/`--version`/`version` (строка `we-minillm <версия>`,
+  код 0).
   Пустой список аргументов, неизвестная команда или неизвестная опция —
   диагностика в stderr и код 2.
 
@@ -127,14 +158,17 @@ HTTP API на loopback-адресе, команда загрузки весов 
   некорректный или не-loopback `-addr`, ошибка разрешения каталога).
 
 3.3. **REQ-MINILLM-022 (MUST)** `serve` MUST поддерживать флаги:
-  `-model PATH`, `-models-dir DIR`, `-model-id ID` (по умолчанию
-  `qwen3-0.6b`), `-context N` (по умолчанию `8192`), `-addr HOST:PORT`
-  (по умолчанию `127.0.0.1:11435` — фиксированный loopback-адрес для
-  обнаружения уже запущенного сервера; `-addr 127.0.0.1:0` разрешён как
-  эфемерный порт). Путь к весам разрешается как `-model` →
-  `WE_MINILLM_MODEL` → `<models-dir>/Qwen3-0.6B-Q4_K_M.gguf`; каталог
-  моделей — как в REQ-MINILLM-013. Отсутствующий или не-обычный файл
-  модели — код 1 с подсказкой о `we-minillm download`.
+  `-model PATH`, `-models-dir DIR`, `-model-id ID` (по умолчанию — ID
+  каталога по имени файла `-model`, иначе `qwen3-0.6b`), `-context N` (по
+  умолчанию `16384`), `-addr HOST:PORT` (по умолчанию `127.0.0.1:11435` —
+  фиксированный loopback-адрес для обнаружения уже запущенного сервера;
+  `-addr 127.0.0.1:0` разрешён как эфемерный порт). Путь к весам
+  разрешается как `-model` → `WE_MINILLM_MODEL` → файл модели по
+  умолчанию в `<models-dir>` (если существует) → самый свежий по времени
+  изменения обычный файл из каталога с именем файла из каталога моделей
+  в `<models-dir>`; каталог моделей — как в REQ-MINILLM-013.
+  Отсутствующий или не-обычный файл модели — код 1 с подсказкой о
+  `we-minillm download`.
 
 3.4. **REQ-MINILLM-023 (MUST)** `serve` MUST отклонять не-loopback `-addr`
   (`isLoopbackHost`: `localhost`, IP из `net.IP.IsLoopback()`) с кодом 2
@@ -154,13 +188,22 @@ HTTP API на loopback-адресе, команда загрузки весов 
   значение по умолчанию для неспециализированной сборки — `dev`. Версия
   MUST NOT дублироваться в исходниках как константа продукта.
 
+3.7. **REQ-MINILLM-026 (MUST)** `we-minillm models` MUST без аргументов
+  печатать каталог моделей в stdout: по одной строке на модель, поля через
+  табуляцию — `ID`, `размер в байтах`, `контекст по умолчанию в токенах`,
+  `имя файла`, признак `default` или `-` (порядок — как в каталоге,
+  первая строка — модель по умолчанию); код 0. Лишний аргумент — код 2.
+
 ## 4. HTTP API и лимиты
 
 4.1. **REQ-MINILLM-030 (MUST)** Маршруты: `GET /healthz`
   (`{"status":"ok"}`), `GET /v1/models` (список `object: list` с одной
   моделью, `owned_by: we-minillm`), `GET /v1/models/{id}` (объект модели
-  или 404 `not_found`), `POST /v1/chat/completions`. Прочие методы на этих
-  маршрутах — 405 `method_not_allowed`.
+  или 404 `not_found`), `POST /v1/chat/completions`. Объект модели MUST
+  содержать нестандартное поле `context_window` — фактическое окно
+  контекста в токенах (заданное `-context`), чтобы `we` узнавал окно уже
+  запущенного сервера. Прочие методы на этих маршрутах — 405
+  `method_not_allowed`.
 
 4.2. **REQ-MINILLM-031 (MUST)** `POST /v1/chat/completions` MUST принимать
   OpenAI-совместимое тело: `messages` (обязателен, непустой; `content` —
@@ -176,11 +219,15 @@ HTTP API на loopback-адресе, команда загрузки весов 
   4 МиБ (превышение — 413 с JSON-ошибкой); суммарный текст сообщений — не
   более 1 МиБ; число генерируемых токенов по умолчанию — 512, максимум —
   2048, и не более свободного места в контексте (`-context`); промпт не
-  короче или равный контексту — ошибка. Превышение контекста MUST NOT
-  приводить к порче состояния сервера.
+  короче или равный контексту — ошибка 400 `invalid_request_error` с
+  кодом `context_length_exceeded` и сообщением `prompt is N tokens,
+  context limit is M` (не 500; клиент MUST NOT повторять такой запрос
+  как временный сбой). Превышение контекста MUST NOT приводить к порче
+  состояния сервера.
 
 4.4. **REQ-MINILLM-033 (MUST)** Ошибки MUST возвращаться как JSON
-  `{"error":{"type":"...","message":"..."}}` с типами
+  `{"error":{"type":"...","message":"...","code":"..."}}` (поле `code`
+  присутствует для `context_length_exceeded`) с типами
   `method_not_allowed`, `invalid_request_error`, `model_not_found`,
   `shutting_down`, `server_error` и соответствующими HTTP-кодами
   (405/400/404/503/500/413). Текст ошибки MUST NOT содержать секретов и
@@ -273,8 +320,9 @@ HTTP API на loopback-адресе, команда загрузки весов 
 5.6. **REQ-MINILLM-045 (MUST)** Зарегистрированный провайдер `local`
   использует API `ollama` для Ollama и `openai-completions` для
   OpenAI-совместимого сервера и `we-minillm`, `contextWindow` из
-  обнаружения (для `we-minillm` — 8192), `tools` — только если источник
-  объявил поддержку; молчаливого включения tool-calls нет.
+  обнаружения (для `we-minillm` — поле `context_window` ответа или 16384),
+  `tools` — только если источник объявил поддержку; молчаливого включения
+  tool-calls нет.
 
 5.7. **REQ-MINILLM-046 (MUST)** Жизненный цикл дочернего процесса:
   запущенный `we-minillm` MUST завершаться при завершении `we`
@@ -298,7 +346,8 @@ HTTP API на loopback-адресе, команда загрузки весов 
   только если ответ 200 и в `data` есть модель с `owned_by: we-minillm`.
   Если такой сервер найден, `we` MUST использовать его (провайдер
   `local`, API `openai-completions`, `baseURL` = `<WE_MINILLM_URL>/v1`,
-  модель из ответа, контекст 8192) и MUST NOT запускать второй процесс
+  модель из ответа, контекст из `context_window` или 16384) и MUST NOT
+  запускать второй процесс
   `we-minillm`; если проба не нашла сервер, `we` может запустить
   `we-minillm` по REQ-MINILLM-044 (при условиях REQ-MINILLM-040).
   Если после неуспешного запуска дочернего процесса проба начинает
@@ -401,6 +450,27 @@ HTTP API на loopback-адресе, команда загрузки весов 
   (`build-minillm`, `$(BINDIR)/we-minillm`), `make uninstall` удаляет его;
   `we-minillm` не входит в Windows-цели кросс-сборки
   (`REQ-MINILLM-078`).
+- **AC-MINILLM-11** Компактный профиль `we/minillm`: предпросмотр
+  `we run --minillm --preview-request` с `AGENTS.md` в рабочем каталоге не
+  содержит инструкций проекта, `<available_skills>`, секции `# Tools` и
+  определений инструментов; `--minillm-full` их возвращает; контекст по
+  умолчанию 16384 (`REQ-MINILLM-079`, `REQ-MINILLM-080`).
+- **AC-MINILLM-12** Каталог моделей: `we-minillm models` печатает 5 полей
+  на модель (первая — `qwen3-0.6b` с `default`), `download -model <ID>`
+  выбирает модель, неизвестный ID — код 2; `serve -model` выбирает
+  модель по каталогу; `/v1/models` содержит `context_window`;
+  `download` печатает URL, размер, SHA-256 и путь назначения, а при
+  ошибке — подсказку ручной загрузки с URL, путём и проверкой SHA-256
+  (`REQ-MINILLM-010`, `REQ-MINILLM-014`, `REQ-MINILLM-026`,
+  `REQ-MINILLM-081`).
+- **AC-MINILLM-13** Загрузка с согласия: TUI при пустом `models.yaml` и
+  отсутствии весов спрашивает y/n, `y` скачивает модель, запускает
+  `we-minillm` и выбирает `we/minillm`; `we run --minillm` без весов
+  завершается кодом 2 без загрузки (`REQ-MINILLM-082`).
+- **AC-MINILLM-14** Переполнение контекста `we-minillm`: не-stream и
+  stream возвращают ошибку `invalid_request_error`/`context_length_exceeded`
+  (400 вне потока), `we` классифицирует её как переполнение контекста и не
+  повторяет запрос как временный сбой (`REQ-MINILLM-032`).
 
 ## 8. Runtime-псевдомодель `we/minillm`, команды и флаги
 
@@ -408,7 +478,9 @@ HTTP API на loopback-адресе, команда загрузки весов 
   `we` MUST предоставлять runtime-only псевдомодель `we/minillm`:
   провайдер `we`, модель `minillm`, API `openai-completions`, `baseURL` —
   loopback-адрес `WE_MINILLM_URL` (по умолчанию
-  `http://127.0.0.1:11435`) + `/v1`, контекст 8192, `tools: false`.
+  `http://127.0.0.1:11435`) + `/v1`, контекст из поля `context_window`
+  ответа сервера или 16384 (по умолчанию, настраивается `-c`/`--context`,
+  REQ-MINILLM-080), `tools: false`.
   Провайдер `we` живёт только в памяти процесса (`config.RuntimeProviders`),
   `we` MUST NOT сохранять его в `models.yaml` и MUST NOT показывать в
   `ListModels`, `/model`, `/models`, `we models list`; имя провайдера
@@ -423,26 +495,34 @@ HTTP API на loopback-адресе, команда загрузки весов 
   `we-minillm`: либо уже запущенный сервер (проба `GET
   <WE_MINILLM_URL>/v1/models`, признак `owned_by: we-minillm`), либо
   запускаемый (найден исполняемый файл `we-minillm` в `WE_MINILLM_BIN`,
-  рядом с `we` или в `PATH` и веса в `WE_MINILLM_MODEL`,
-  `<agentDir>/models/Qwen3-0.6B-Q4_K_M.gguf` или
-  `~/.we/models/Qwen3-0.6B-Q4_K_M.gguf`). При недоступности
+  рядом с `we` или в `PATH` и веса: `WE_MINILLM_MODEL`, иначе самый свежий
+  по времени изменения обычный `*.gguf` в `<agentDir>/models` или
+  `~/.we/models`, включая каталог моделей Qwen3 0.6B/1.7B/4B). При недоступности
   `we/minillm` MUST NOT резолвиться, а команды и флаги MUST сообщать
   недоступность.
 
-8.3. **REQ-MINILLM-072 (MUST)** **TUI `/minillm [on|status|off]`.**
-  Команда категории Models/settings: без аргументов или `on` MUST
-  обеспечивать доступность (проба запущенного сервера или запуск
-  `we-minillm serve`), регистрировать runtime-провайдер в конфигурации
-  сессии и переключать активную модель сессии на `we/minillm` с
-  событием `model_select`; при недоступности — строка
-  `error: minillm unavailable: <причина>` и модель сессии не меняется.
-  `status` MUST сообщать доступность без запуска процесса. `off` MUST
-  возвращать активную модель на настроенную по умолчанию
-  (`error: no configured default model to switch to (use /model <ref>)`,
-  если её нет). Неизвестные аргументы — `error: usage: /minillm
-  [on|status|off]`; отсутствие контроллера в сессии — `error: minillm is
-  not available in this session`. `/minillm` и `/minillm on` MUST NOT
-  писать `models.yaml` и `last-model` и MUST NOT добавлять `we/minillm` в
+8.3. **REQ-MINILLM-072 (MUST)** **TUI `/minillm [on|status|off]
+  [-c N|--context N] [--full]`.** Команда категории Models/settings:
+  синтаксис `/minillm [on|status|off] [-c N|--context N] [--full]`
+  (флаги `-c N`/`--context N`/`--context=N` задают окно контекста в
+  токенах, целое 512..32768; `--full` включает полный профиль промпта;
+  без флага — компактный профиль, REQ-MINILLM-079). Без аргументов или
+  `on` MUST обеспечивать доступность (проба запущенного сервера или запуск
+  `we-minillm serve` с выбранным окном контекста), регистрировать
+  runtime-провайдер в конфигурации сессии и переключать активную модель
+  сессии на `we/minillm` с событием `model_select`. Если исполняемый файл
+  `we-minillm` есть, а веса не загружены, команда MUST предложить загрузку
+  (y/n и выбор модели из каталога, REQ-MINILLM-082), а не падать; при
+  прочей недоступности — строка `error: minillm unavailable: <причина>` и
+  модель сессии не меняется. `status` MUST сообщать доступность без
+  запуска процесса. `off` MUST возвращать активную модель на настроенную
+  по умолчанию (`error: no configured default model to switch to (use
+  /model <ref>)`, если её нет). Неизвестные аргументы или неверное
+  значение `-c` — `error: usage: /minillm [on|status|off] [-c N|--context
+  N] [--full]` (для неверного `-c`: `error: context must be an integer in
+  512..32768`); отсутствие контроллера в сессии — `error: minillm is not
+  available in this session`. `/minillm` и `/minillm on` MUST NOT писать
+  `models.yaml` и `last-model` и MUST NOT добавлять `we/minillm` в
   `/model`, `/models` и `we models list`.
 
 8.4. **REQ-MINILLM-073 (MUST)** **CLI `we minillm` и флаги
@@ -456,7 +536,12 @@ HTTP API на loopback-адресе, команда загрузки весов 
   недоступности — диагностика в stderr
   `we run: we/minillm is not available: <причина>` (или `we tui: ...`) и
   код 2. Явный выбор пропускает автоматический zero-config fallback и
-  MUST NOT писать `last-model`.
+  MUST NOT писать `last-model`. Флаги профиля `we/minillm` — только вместе
+  с `--minillm` (иначе код 2, `<prog>: --minillm-full and
+  --minillm-context require --minillm`): `--minillm-full` включает полный
+  профиль промпта (REQ-MINILLM-079), `--minillm-context N` задаёт окно
+  контекста в токенах (целое 512..32768, иначе код 2)`; `we run` и `we
+  tui` MUST NOT скачивать веса автоматически (REQ-MINILLM-082).
 
 8.5. **REQ-MINILLM-074 (MUST)** **Алиас модели `minillm`.** HTTP-сервер
   `we-minillm` MUST принимать идентификатор модели `minillm` как алиас
@@ -494,3 +579,57 @@ HTTP API на loopback-адресе, команда загрузки весов 
   `bin/we-minillm` в `$(BINDIR)/we-minillm`; `make uninstall` MUST
   удалять установленный `we-minillm`. Бинарник `we-minillm` MUST NOT
   входить в Windows-цели кросс-сборки (REQ-MINILLM-005).
+
+8.10. **REQ-MINILLM-079 (MUST)** **Компактный профиль промпта по
+  умолчанию.** Когда активная модель — runtime-псевдомодель `we/minillm`,
+  запрос к провайдеру MUST собираться в компактном профиле, если не задан
+  `--full` (TUI `/minillm --full`) или `--minillm-full` (`we run`/`we
+  tui`): MUST NOT включаться контекстные файлы проекта
+  (`AGENTS.md`/`CLAUDE.md`), каталог навыков `<available_skills>`,
+  определения инструментов (в том числе субагент `agent`) и секции
+  `# Tools`; базовый системный промпт, `# Model`, `# Environment` и
+  контракт редакции сохраняются. Компактный профиль MUST применяться ко
+  всем точкам входа: `/minillm`, `--minillm`, zero-config fallback и
+  субагенты/предпросмотр запроса. Полный профиль (`--full`) возвращает
+  прежнюю сборку промпта; явные `--no-context-files`, `--no-skills`,
+  `--no-tools` продолжают действовать. Причина: 0.6B-модель с контекстом
+  16384 не вмещает русский `AGENTS.md` (~7,4 тыс. токенов) и каталог
+  навыков (~1,6 тыс. токенов) и падает с `prompt is N tokens, context
+  limit is M`.
+
+8.11. **REQ-MINILLM-080 (MUST)** **Окно контекста.** Значение по
+  умолчанию для `we/minillm` — 16384 токена (`-context` по умолчанию
+  `we-minillm serve`, `DefaultMinillmContext` в `we`, модель в
+  `modelinfo`). `we` MUST передавать `-context N` порождаемому
+  `we-minillm serve`; уже запущенный сервер переиспользуется со своим
+  окном из поля `context_window` ответа `/v1/models` (без поля — 16384).
+  Изменение окна — `/minillm -c N`/`--context N` в TUI, флаг
+  `--minillm-context N` у `we run`/`we tui` (только с `--minillm`),
+  допустимый диапазон 512..32768; значение применяется к следующему
+  запуску сервера и к контексту runtime-провайдера.
+
+8.12. **REQ-MINILLM-081 (MUST)** **Выбор модели при загрузке.** В TUI
+  предложение загрузки (`/minillm` при отсутствии весов и первый запуск
+  TUI, REQ-MINILLM-082) MUST перечислять модели каталога из `we-minillm
+  models` с размерами и моделью по умолчанию: ответ `y`/`yes`/`1`
+  выбирает модель по умолчанию `qwen3-0.6b`, номер `2..N` — соответствующую
+  опциональную модель (например `qwen3-1.7b`, `qwen3-4b`) для тех, кому
+  нужна модель побольше; ответ `n`/`no` — отказ. Явная загрузка большей
+  модели — `we-minillm download -model <ID>` (REQ-MINILLM-014).
+
+8.13. **REQ-MINILLM-082 (MUST)** **Загрузка только с согласия.**
+  Автоматическая загрузка весов без согласия запрещена. В TUI: (1)
+  первый запуск `we tui` при пустом `models.yaml`, отсутствии локального
+  источника (Ollama/llama.cpp/запущенный `we-minillm`) и наличии
+  `we-minillm` без весов MUST однократно предложить загрузку вопросом
+  y/n (с выбором модели по REQ-MINILLM-081), чтобы новичок получил
+  рабочий ответ и не решил, что `we` не работает; (2) `/minillm` при
+  отсутствии весов MUST предложить загрузку тем же вопросом. После
+  успешной загрузки TUI MUST запустить `we-minillm` и выбрать
+  `we/minillm`; после отказа загрузка не повторяется до нового явного
+  `/minillm`. Неинтерактивные `we run`, `we run --minillm`, RPC и
+  предпросмотр MUST NOT скачивать веса: при отсутствии весов — код 2 и
+  подсказка `we-minillm download` (или `we minillm`/`/minillm` в TUI).
+  Загрузка MUST выполняться без блокировки TUI с отменой (Ctrl+C) и
+  показом прогресса; `WE_LOCAL_LLM=off` отключает только автоматический
+  fallback, но не явный `/minillm`.

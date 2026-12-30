@@ -11,6 +11,7 @@ package localllm
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -23,7 +24,9 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/azorg/we/internal/config"
@@ -58,7 +61,7 @@ const (
 	// by we-minillm.
 	minillmModelFile = "Qwen3-0.6B-Q4_K_M.gguf"
 
-	// minillmModelID is the model identifier served by we-minillm.
+	// minillmModelID is the default model identifier served by we-minillm.
 	minillmModelID = "qwen3-0.6b"
 
 	// minillmSource names the we-minillm discovery source.
@@ -74,9 +77,17 @@ const (
 	// startTimeout bounds waiting for we-minillm to report its address.
 	startTimeout = 30 * time.Second
 
+	// DefaultMinillmContext is the context window used for the we/minillm
+	// pseudo-model when neither the server nor the caller specifies one.
+	DefaultMinillmContext = 16384
+
 	// defaultRuntimeContextWindow is the context window assumed for the
 	// we/minillm pseudo-model when the discovery reports none.
-	defaultRuntimeContextWindow = 8192
+	defaultRuntimeContextWindow = DefaultMinillmContext
+
+	// defaultLocalContextWindow is the context window assumed for generic
+	// Ollama / OpenAI-compatible local servers when they report none.
+	defaultLocalContextWindow = 8192
 
 	// unavailableMessage explains why the we-minillm pseudo-model cannot run.
 	unavailableMessage = "we-minillm is not available (need the we-minillm executable and the model weights; run we-minillm download)"
@@ -225,7 +236,7 @@ func ProbeOllama(base string) *Found {
 	}
 	ctxWindow := rawInt(first["context_length"])
 	if ctxWindow <= 0 {
-		ctxWindow = defaultRuntimeContextWindow
+		ctxWindow = defaultLocalContextWindow
 	}
 	return &Found{
 		API:           llm.APIOllama,
@@ -293,7 +304,7 @@ func ProbeOpenAICompatible(base, source string) *Found {
 		API:           llm.APIOpenAICompletions,
 		BaseURL:       base,
 		Model:         id,
-		ContextWindow: defaultRuntimeContextWindow,
+		ContextWindow: defaultLocalContextWindow,
 		Tools:         false,
 		Source:        source,
 	}
@@ -331,11 +342,15 @@ func ProbeMinillm(base string) *Found {
 	if id == "" {
 		return nil
 	}
+	contextWindow := defaultRuntimeContextWindow
+	if n := rawInt(first["context_window"]); n > 0 {
+		contextWindow = n
+	}
 	return &Found{
 		API:           llm.APIOpenAICompletions,
 		BaseURL:       base,
 		Model:         id,
-		ContextWindow: defaultRuntimeContextWindow,
+		ContextWindow: contextWindow,
 		Tools:         false,
 		Source:        minillmSource,
 	}
@@ -363,32 +378,217 @@ func FindMinillmBinary() string {
 	return ""
 }
 
-// MinillmModelPath resolves the compact model weights path: WE_MINILLM_MODEL,
-// then <agent dir>/models/<default file>, then ~/.we/models/<default file>.
+// MinillmModelPath resolves the model weights path: WE_MINILLM_MODEL, then the
+// most recently downloaded catalog GGUF in <agent dir>/models and
+// ~/.we/models (the default 0.6B file wins ties in modification time).
 func MinillmModelPath(agentDir string) string {
 	if v := strings.TrimSpace(os.Getenv("WE_MINILLM_MODEL")); v != "" {
 		return v
 	}
-	candidates := []string{}
+	type candidate struct {
+		path    string
+		modTime int64
+		rank    int
+	}
+	dirs := []string{}
 	if strings.TrimSpace(agentDir) != "" {
-		candidates = append(candidates, filepath.Join(agentDir, "models", minillmModelFile))
+		dirs = append(dirs, filepath.Join(agentDir, "models"))
 	}
 	if home, err := os.UserHomeDir(); err == nil {
-		candidates = append(candidates, filepath.Join(home, ".we", "models", minillmModelFile))
-	}
-	for _, c := range candidates {
-		if info, err := os.Stat(c); err == nil && info.Mode().IsRegular() {
-			return c
+		homeDir := filepath.Join(home, ".we", "models")
+		if len(dirs) == 0 || filepath.Clean(homeDir) != filepath.Clean(dirs[0]) {
+			dirs = append(dirs, homeDir)
 		}
 	}
-	return ""
+	var found []candidate
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			if !strings.HasSuffix(strings.ToLower(name), ".gguf") {
+				continue
+			}
+			info, err := entry.Info()
+			if err != nil || !info.Mode().IsRegular() {
+				continue
+			}
+			rank := 1
+			if name == minillmModelFile {
+				rank = 0
+			}
+			found = append(found, candidate{
+				path:    filepath.Join(dir, name),
+				modTime: info.ModTime().UnixNano(),
+				rank:    rank,
+			})
+		}
+	}
+	if len(found) == 0 {
+		return ""
+	}
+	best := found[0]
+	for _, c := range found[1:] {
+		if c.modTime > best.modTime || (c.modTime == best.modTime && c.rank < best.rank) {
+			best = c
+		}
+	}
+	return best.path
+}
+
+// MinillmNeedsDownload reports whether the zero-config fallback offers the
+// we/minillm executable but its model weights are not downloaded yet.
+func MinillmNeedsDownload(agentDir string) bool {
+	mode := Mode()
+	if mode != "auto" && mode != "minillm" {
+		return false
+	}
+	return FindMinillmBinary() != "" && MinillmModelPath(agentDir) == ""
+}
+
+// MinillmModel describes one downloadable we-minillm model.
+type MinillmModel struct {
+	// ID is the model identifier accepted by `we-minillm download -model`.
+	ID string
+
+	// Filename is the GGUF file name in the models directory.
+	Filename string
+
+	// Size is the download size in bytes.
+	Size int64
+
+	// ContextWindow is the default serving context in tokens.
+	ContextWindow int
+
+	// Default reports whether this is the default model.
+	Default bool
+}
+
+// MinillmModels asks the we-minillm executable for its download catalog. It
+// returns nil when the executable is missing or its output is unusable.
+func MinillmModels() []MinillmModel {
+	bin := FindMinillmBinary()
+	if bin == "" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	// #nosec G204 -- binary path comes from WE_MINILLM_BIN, the we executable
+	// directory or PATH; `models` is a fixed subcommand
+	out, err := exec.CommandContext(ctx, bin, "models").Output()
+	if err != nil {
+		return nil
+	}
+	var models []MinillmModel
+	for _, line := range strings.Split(string(out), "\n") {
+		fields := strings.Split(strings.TrimSpace(line), "\t")
+		if len(fields) < 4 || strings.TrimSpace(fields[0]) == "" {
+			continue
+		}
+		size, sizeErr := strconv.ParseInt(fields[1], 10, 64)
+		contextWindow, ctxErr := strconv.Atoi(fields[2])
+		if sizeErr != nil || ctxErr != nil || size <= 0 || contextWindow <= 0 {
+			continue
+		}
+		models = append(models, MinillmModel{
+			ID:            strings.TrimSpace(fields[0]),
+			Filename:      strings.TrimSpace(fields[3]),
+			Size:          size,
+			ContextWindow: contextWindow,
+			Default:       len(fields) > 4 && strings.TrimSpace(fields[4]) == "default",
+		})
+	}
+	return models
+}
+
+// DownloadMinillm runs `we-minillm download -model modelID` into the agent's
+// models directory and returns the ready model path. progress receives
+// diagnostic lines from the downloader when non-nil.
+func DownloadMinillm(ctx context.Context, agentDir, modelID string, progress func(string)) (string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	bin := FindMinillmBinary()
+	if bin == "" {
+		return "", errors.New("we-minillm executable not found")
+	}
+	args := []string{"download"}
+	if strings.TrimSpace(modelID) != "" {
+		args = append(args, "-model", strings.TrimSpace(modelID))
+	}
+	if strings.TrimSpace(agentDir) != "" {
+		args = append(args, "-models-dir", filepath.Join(agentDir, "models"))
+	}
+	// #nosec G204 -- binary path comes from WE_MINILLM_BIN, the we executable
+	// directory or PATH; arguments are catalog ids and a fixed models dir
+	cmd := exec.CommandContext(ctx, bin, args...)
+	var stdout bytes.Buffer
+	cmd.Stdout = &stdout
+	pr, pw := io.Pipe()
+	cmd.Stderr = pw
+	var lastLine, errLine string
+	var lastMu sync.Mutex
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		sc := bufio.NewScanner(pr)
+		for sc.Scan() {
+			line := strings.TrimSpace(sc.Text())
+			if line == "" {
+				continue
+			}
+			lastMu.Lock()
+			if strings.HasPrefix(line, "we-minillm download:") {
+				errLine = line
+			}
+			lastLine = line
+			lastMu.Unlock()
+			if progress != nil {
+				progress(line)
+			}
+		}
+		_ = pr.Close()
+	}()
+	runErr := cmd.Run()
+	_ = pw.Close()
+	<-done
+	if runErr != nil {
+		lastMu.Lock()
+		msg := errLine
+		if msg == "" {
+			msg = lastLine
+		}
+		lastMu.Unlock()
+		if msg == "" {
+			msg = runErr.Error()
+		}
+		return "", errors.New(msg)
+	}
+	for _, line := range strings.Split(stdout.String(), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "model ready: ") {
+			return strings.TrimSpace(strings.TrimPrefix(line, "model ready: ")), nil
+		}
+	}
+	return "", errors.New("we-minillm download printed no model path")
 }
 
 // StartMinillm launches we-minillm serve on the loopback address derived from
-// base (or the default 127.0.0.1:11435) and waits for its address line. The
-// cleanup function terminates the child.
+// base (or the default 127.0.0.1:11435) with the default context window and
+// waits for its address line. The cleanup function terminates the child.
 func StartMinillm(agentDir, base string) (*Found, func()) {
+	return StartMinillmWithContext(agentDir, base, DefaultMinillmContext)
+}
+
+// StartMinillmWithContext launches we-minillm serve like StartMinillm but
+// with an explicit context window in tokens (0 uses the default).
+func StartMinillmWithContext(agentDir, base string, contextWindow int) (*Found, func()) {
 	noop := func() {}
+	if contextWindow <= 0 {
+		contextWindow = DefaultMinillmContext
+	}
 	modelPath := MinillmModelPath(agentDir)
 	if modelPath == "" {
 		return nil, noop
@@ -400,7 +600,7 @@ func StartMinillm(agentDir, base string) (*Found, func()) {
 	ctx, cancel := context.WithCancel(context.Background())
 	// #nosec G304 G204 -- binary path comes from WE_MINILLM_BIN, the we
 	// executable directory, or PATH; arguments are fixed flags only
-	cmd := exec.CommandContext(ctx, bin, "serve", "-addr", MinillmListenAddr(base), "-model", modelPath)
+	cmd := exec.CommandContext(ctx, bin, "serve", "-addr", MinillmListenAddr(base), "-model", modelPath, "-context", strconv.Itoa(contextWindow))
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		cancel()
@@ -447,7 +647,7 @@ func StartMinillm(agentDir, base string) (*Found, func()) {
 			API:           llm.APIOpenAICompletions,
 			BaseURL:       ensureV1(addr),
 			Model:         minillmModelID,
-			ContextWindow: defaultRuntimeContextWindow,
+			ContextWindow: contextWindow,
 			Tools:         false,
 			Source:        minillmSource,
 		}, cleanup

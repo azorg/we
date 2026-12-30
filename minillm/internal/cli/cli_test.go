@@ -609,4 +609,150 @@ func TestDownloadModelCanceledContext(t *testing.T) {
 	assertNoPartFiles(t, dir)
 }
 
+// TestModelsCommand checks the `models` catalog listing.
+func TestModelsCommand(t *testing.T) {
+	code, stdout, stderr := runCLI(t, "models")
+	if code != 0 || stderr != "" {
+		t.Fatalf("models: code=%d stderr=%q", code, stderr)
+	}
+	lines := strings.Split(strings.TrimSpace(stdout), "\n")
+	if len(lines) != len(modelinfo.Models()) {
+		t.Fatalf("models output has %d lines, want %d: %q", len(lines), len(modelinfo.Models()), stdout)
+	}
+	first := strings.Split(lines[0], "\t")
+	if len(first) != 5 || first[0] != modelinfo.DefaultID || first[4] != "default" {
+		t.Errorf("first models line = %q, want default model with 5 fields", lines[0])
+	}
+	code, _, stderr = runCLI(t, "models", "extra")
+	if code != 2 || !strings.Contains(stderr, "unexpected argument") {
+		t.Errorf("models extra: code=%d stderr=%q", code, stderr)
+	}
+}
+
+// TestDownloadUnknownModel checks the download model selection error.
+func TestDownloadUnknownModel(t *testing.T) {
+	code, _, stderr := runCLI(t, "download", "-model", "nope", "-models-dir", t.TempDir())
+	if code != 2 || !strings.Contains(stderr, "unknown model") || !strings.Contains(stderr, modelinfo.DefaultID) {
+		t.Errorf("download unknown: code=%d stderr=%q", code, stderr)
+	}
+}
+
+// TestResolveServeModel checks the served model file selection.
+func TestResolveServeModel(t *testing.T) {
+	t.Run("explicit path wins and derives id", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "custom.gguf")
+		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		gotPath, gotID := resolveServeModel(dir, path)
+		if gotPath != path || gotID != modelinfo.DefaultID {
+			t.Errorf("resolveServeModel = %q/%q, want %q/%q", gotPath, gotID, path, modelinfo.DefaultID)
+		}
+	})
+	t.Run("default catalog file", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, modelinfo.Default().Filename)
+		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		gotPath, gotID := resolveServeModel(dir, "")
+		if gotPath != path || gotID != modelinfo.DefaultID {
+			t.Errorf("resolveServeModel = %q/%q, want %q/%q", gotPath, gotID, path, modelinfo.DefaultID)
+		}
+	})
+	t.Run("larger catalog file when default missing", func(t *testing.T) {
+		dir := t.TempDir()
+		larger := modelinfo.Models()[1]
+		path := filepath.Join(dir, larger.Filename)
+		if err := os.WriteFile(path, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		gotPath, gotID := resolveServeModel(dir, "")
+		if gotPath != path || gotID != larger.ID {
+			t.Errorf("resolveServeModel = %q/%q, want %q/%q", gotPath, gotID, path, larger.ID)
+		}
+	})
+	t.Run("missing", func(t *testing.T) {
+		dir := t.TempDir()
+		gotPath, gotID := resolveServeModel(dir, "")
+		want := filepath.Join(dir, modelinfo.Default().Filename)
+		if gotPath != want || gotID != modelinfo.DefaultID {
+			t.Errorf("resolveServeModel = %q/%q, want %q/%q", gotPath, gotID, want, modelinfo.DefaultID)
+		}
+	})
+}
+
+// TestRunDownloadModelPrintsSourceTargetAndHint checks that download prints
+// the source URL, size, digest and destination on stderr and, on failure,
+// the manual download instructions with the same URL and target.
+func TestRunDownloadModelPrintsSourceTargetAndHint(t *testing.T) {
+	payload := []byte("GGUF fake payload 0123456789")
+	srv := payloadServer(payload)
+	defer srv.Close()
+	model := testModel("test.gguf", srv.URL+"/test.gguf", payload)
+
+	t.Run("success and reuse", func(t *testing.T) {
+		dir := t.TempDir()
+		var stdout, stderr bytes.Buffer
+		code := runDownloadModel(context.Background(), model, dir, false, IO{Stdout: &stdout, Stderr: &stderr})
+		if code != 0 {
+			t.Fatalf("code = %d, stderr = %q", code, stderr.String())
+		}
+		target := filepath.Join(dir, model.Filename)
+		if !strings.Contains(stdout.String(), "model ready: "+target) {
+			t.Errorf("stdout = %q, want model ready path", stdout.String())
+		}
+		for _, want := range []string{
+			"we-minillm: model " + model.ID,
+			"we-minillm: source " + model.URL,
+			"we-minillm: target " + target,
+			model.SHA256,
+		} {
+			if !strings.Contains(stderr.String(), want) {
+				t.Errorf("stderr missing %q:\n%s", want, stderr.String())
+			}
+		}
+		// A second run reuses the valid file and still prints source/target.
+		var stdout2, stderr2 bytes.Buffer
+		code = runDownloadModel(context.Background(), model, dir, false, IO{Stdout: &stdout2, Stderr: &stderr2})
+		if code != 0 || !strings.Contains(stderr2.String(), "model already present: "+target) {
+			t.Errorf("reuse: code=%d stderr=%q", code, stderr2.String())
+		}
+		if !strings.Contains(stderr2.String(), "we-minillm: source "+model.URL) {
+			t.Errorf("reuse stderr missing source URL: %q", stderr2.String())
+		}
+	})
+
+	t.Run("failure prints manual download hint", func(t *testing.T) {
+		dir := t.TempDir()
+		broken := testModel("broken.gguf", "http://127.0.0.1:1/broken.gguf", payload)
+		broken.SHA256 = strings.Repeat("a", 64)
+		var stdout, stderr bytes.Buffer
+		code := runDownloadModel(context.Background(), broken, dir, false, IO{Stdout: &stdout, Stderr: &stderr})
+		if code != 1 {
+			t.Fatalf("code = %d, want 1", code)
+		}
+		if stdout.Len() != 0 {
+			t.Errorf("stdout = %q, want empty on failure", stdout.String())
+		}
+		target := filepath.Join(dir, broken.Filename)
+		out := stderr.String()
+		for _, want := range []string{
+			"we-minillm download: ",
+			"we-minillm: manual download:",
+			broken.URL,
+			target,
+			broken.SHA256,
+			"curl -L",
+			"wget -O",
+			"sha256sum",
+		} {
+			if !strings.Contains(out, want) {
+				t.Errorf("failure stderr missing %q:\n%s", want, out)
+			}
+		}
+	})
+}
+
 // EOF: "cli_test.go"

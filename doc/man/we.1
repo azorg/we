@@ -163,9 +163,12 @@ Print the availability of the local runtime pseudo-model \fBwe/minillm\fR
 and the \fBwe-minillm\fR executable: exit code 0 when available (a running
 server, or startable from the executable file and the weights), 1 when unavailable,
 2 on usage errors (unknown or extra arguments); \fB\-h\fR/\fB\-\-help\fR are
-supported. \fBwe/minillm\fR is a runtime-only pseudo-model (provider
+supported. \fBwe-minillm download\fR prints the source URL, size, SHA-256 and
+target path, and on failure prints manual download instructions (curl/wget,
+proxy, sha256 check). \fBwe/minillm\fR is a runtime-only pseudo-model (provider
 \fBwe\fR, model \fBminillm\fR, API \fBopenai-completions\fR, base URL =
-loopback \fBWE_MINILLM_URL\fR + \fB/v1\fR, context 8192, no tool calls)
+loopback \fBWE_MINILLM_URL\fR + \fB/v1\fR, context 16384 by default, no tool
+calls)
 that lives only in process memory (\fBconfig.RuntimeProviders\fR): it is
 never written to \fImodels.yaml\fR and never appears in \fB/model\fR,
 \fB/models\fR or \fBwe models list\fR; the provider name \fBwe\fR is
@@ -252,7 +255,11 @@ Explicitly select the runtime pseudo-model \fBwe/minillm\fR regardless of
 the models configured in \fImodels.yaml\fR; if \fBwe-minillm\fR is
 unavailable, print \fBwe run: we/minillm is not available: ...\fR to stderr
 and exit with code 2. Skips the automatic zero-config fallback and does not
-write the last-model file. Also accepted by \fBwe tui\fR.
+write the last-model file. Also accepted by \fBwe tui\fR. Without
+\fB\-\-minillm-full\fR the compact prompt profile is used (no
+\fIAGENTS.md\fR, skill catalog or tools); \fB\-\-minillm-full\fR restores
+the full profile and \fB\-\-minillm-context N\fR sets the context window
+(512..32768, default 16384). Both require \fB\-\-minillm\fR.
 .TP
 .BI \-\-api-key " KEY"
 API key override. Prefer environment variables or \fBwe auth set\fR.
@@ -295,7 +302,9 @@ Step checkpoint interval; productive windows continue automatically (ADR-0033).
 Explicitly select \fBwe/minillm\fR in the interactive TUI regardless of
 \fImodels.yaml\fR; on unavailability print \fBwe tui: we/minillm is not
 available: ...\fR to stderr and exit with code 2. Does not write the
-last-model file.
+last-model file. Like \fBwe run\fR, the compact prompt profile is used
+unless \fB\-\-minillm-full\fR is given, and \fB\-\-minillm-context N\fR sets
+the context window (default 16384).
 .SH ENVIRONMENT
 .TP
 .B WE_AGENT_DIR
@@ -334,8 +343,8 @@ remain usable.
 .B WE_MINILLM_URL, WE_MINILLM_BIN, WE_MINILLM_MODEL
 Loopback URL of \fBwe-minillm\fR (default \fIhttp://127.0.0.1:11435\fR),
 its executable path (default: next to \fBwe\fR, then \fBPATH\fR) and the
-weights path (default \fI<agentDir>/models/Qwen3-0.6B-Q4_K_M.gguf\fR, then
-\fI~/.we/models/Qwen3-0.6B-Q4_K_M.gguf\fR).
+weights path (default: the newest catalog \fI*.gguf\fR in
+\fI<agentDir>/models\fR or \fI~/.we/models\fR).
 .SH FILES
 .TP
 .I ~/.we/config.yaml
@@ -423,7 +432,7 @@ live completion and built-in help through \fB/help\fR, \fB/help <command>\fR and
 .PP
 Models/settings: \fB/ext\fR, \fB/model\fR, \fB/minillm\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR, \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR, \fB/redaction\fR.
 .PP
-\fB/minillm [on|status|off]\fR activates the runtime pseudo-model \fBwe/minillm\fR: \fBon\fR (or no argument) probes a running \fBwe-minillm\fR or starts \fBwe-minillm serve\fR, registers the runtime provider in the session configuration and switches the active session model to \fBwe/minillm\fR; \fBstatus\fR reports availability without starting a process; \fBoff\fR returns to the configured default model. It never writes \fImodels.yaml\fR or the last-model file and never adds \fBwe/minillm\fR to \fB/model\fR or \fB/models\fR.
+\fB/minillm [on|status|off] [-c N|--context N] [--full]\fR activates the runtime pseudo-model \fBwe/minillm\fR: \fBon\fR (or no argument) probes a running \fBwe-minillm\fR or starts \fBwe-minillm serve\fR (with the requested context), registers the runtime provider in the session configuration and switches the active session model to \fBwe/minillm\fR; \fBstatus\fR reports availability without starting a process; \fBoff\fR returns to the configured default model. For \fBwe/minillm\fR the compact prompt profile is used (no \fIAGENTS.md\fR, skills or tools) unless \fB--full\fR is given; when the weights are missing it offers a y/N download (y — default model, a number — a larger catalog model, n — skip). It never writes \fImodels.yaml\fR or the last-model file and never adds \fBwe/minillm\fR to \fB/model\fR or \fB/models\fR.
 .PP
 Privacy: \fB/preview-request\fR.
 .PP

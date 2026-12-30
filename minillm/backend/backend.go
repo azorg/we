@@ -4,7 +4,13 @@
 // its CPU implementation on top of a GGUF engine.
 package backend
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+// ErrContextOverflow reports that a prompt does not fit the context window.
+var ErrContextOverflow = errors.New("backend: context length exceeded")
 
 // Message is one conversation turn passed to the model.
 type Message struct {

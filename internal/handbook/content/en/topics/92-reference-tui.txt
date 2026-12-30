@@ -69,9 +69,9 @@ tags: [tui, команды, клавиши, футер, reference]
   - arg `path|operation` — option path, unset, or an operation (TAB completes)
   - arg `value` — new value (TAB cycles the allowed values)
   - Edit mcp.yaml: bare /mcp opens the interactive tree; /mcp <path> prints a value, /mcp <path> <value> sets it, /mcp unset <path> resets it; operations: list, add, remove, edit, enable, disable, expose, probe, call, login, logout; --scope project [--project <ws>] addresses the project .we/mcp.yaml (including edit and paths) and --path FILE addresses an explicit file.
-- `/minillm` — use the runtime we/minillm model (`/minillm [on|status|off]`)
-  - arg `action` — on, status, or off
-  - Activate the local runtime we/minillm pseudo-model as an explicit choice: 'on' (default) probes or starts we-minillm and selects we/minillm, 'status' reports availability without starting a process, 'off' returns to the configured default model. This does not edit models.yaml or last-model and does not add we/minillm to /model or /models.
+- `/minillm` — use the runtime we/minillm model (`/minillm [on|status|off] [-c N|--context N] [--full]`)
+  - arg `action` — on, status, or off, or a flag (-c N, --context N, --full)
+  - Activate the local runtime we/minillm pseudo-model as an explicit choice: 'on' (default) probes or starts we-minillm and selects we/minillm, 'status' reports availability without starting a process, 'off' returns to the configured default model. -c/--context N sets the serving context window (512..32768, default 16384); --full uses the full prompt profile (AGENTS.md, skills, tools) instead of the compact one. When the model weights are missing it offers a y/n download. This does not edit models.yaml or last-model and does not add we/minillm to /model or /models.
 - `/model` — select active session model (`/model [provider/model[:thinking]|list]`)
   - arg `model` — model reference, 'list', or empty for picker
   - Pick or set the active session model as provider/model[:thinking]; with no arguments or 'list' opens the shared selection menu restricted by --models. This switches only the active session model and runtime last-model, never models:default-model.

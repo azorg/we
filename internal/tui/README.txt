@@ -236,10 +236,44 @@ type MinillmController interface {
 	// Off returns the configured default model reference to switch back to
 	// (empty when none is configured).
 	Off() string
+
+	// SetOptions configures the we/minillm profile for subsequent requests:
+	// contextWindow is the serving context in tokens (0 resets the default)
+	// and full selects the full prompt profile instead of the compact one.
+	SetOptions(contextWindow int, full bool)
+
+	// Full reports whether the full prompt profile is active for we/minillm.
+	Full() bool
+
+	// NeedsDownload reports whether the we-minillm executable exists but its
+	// model weights are not downloaded yet.
+	NeedsDownload() bool
+
+	// Models returns the downloadable we-minillm models (default first).
+	Models() []MinillmModel
+
+	// Download downloads modelID into the agent models directory and returns
+	// the ready path; progress receives diagnostic lines when non-nil.
+	Download(ctx context.Context, modelID string, progress func(string)) (string, error)
 }
     MinillmController exposes the runtime we/minillm pseudo-model to the TUI.
     The host probes or starts we-minillm and registers the runtime provider in
     the session config; the TUI only selects the canonical we/minillm reference.
+
+type MinillmModel struct {
+	// ID is the model identifier passed to the download (empty: default).
+	ID string
+
+	// Filename is the GGUF file name.
+	Filename string
+
+	// Size is the download size in bytes.
+	Size int64
+
+	// Default reports whether this is the default model.
+	Default bool
+}
+    MinillmModel describes one downloadable we-minillm model for the TUI offer.
 
 type ModelState interface {
 	ModelCurrent() string
@@ -385,6 +419,10 @@ type Options struct {
 	// Minillm activates and reports the runtime we/minillm pseudo-model
 	// managed by the host (nil when unavailable in this session).
 	Minillm MinillmController
+
+	// MinillmOffer requests the first-run offer to download the we-minillm
+	// model weights when no models are configured and no local model exists.
+	MinillmOffer bool
 }
     Options configures one TUI session.
 

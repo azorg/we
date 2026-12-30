@@ -75,4 +75,62 @@ func TestDefaultReturnsCopy(t *testing.T) {
 	}
 }
 
+// TestCatalog checks that the download catalog is consistent: unique ids and
+// file names, the default first, and valid descriptors for every model.
+func TestCatalog(t *testing.T) {
+	models := Models()
+	if len(models) < 2 {
+		t.Fatalf("Models() returned %d models, want the default plus larger options", len(models))
+	}
+	if models[0] != Default() || models[0].ID != DefaultID {
+		t.Errorf("first catalog model = %+v, want Default() %q", models[0], DefaultID)
+	}
+	seenID := map[string]bool{}
+	seenFile := map[string]bool{}
+	for _, m := range models {
+		if seenID[m.ID] {
+			t.Errorf("duplicate model id %q", m.ID)
+		}
+		if seenFile[m.Filename] {
+			t.Errorf("duplicate file name %q", m.Filename)
+		}
+		seenID[m.ID] = true
+		seenFile[m.Filename] = true
+		if !strings.HasPrefix(m.URL, "https://") || !strings.HasSuffix(m.URL, m.Filename) {
+			t.Errorf("model %q URL %q is not an https link to %q", m.ID, m.URL, m.Filename)
+		}
+		if len(m.SHA256) != 64 || strings.ToLower(m.SHA256) != m.SHA256 {
+			t.Errorf("model %q SHA256 %q is not lowercase hex of length 64", m.ID, m.SHA256)
+		}
+		if m.Size <= 0 || m.ContextWindow != DefaultContextWindow || m.License == "" {
+			t.Errorf("model %q descriptor is incomplete: %+v", m.ID, m)
+		}
+	}
+	// Larger options must be strictly larger than the default.
+	for _, m := range models[1:] {
+		if m.Size <= models[0].Size {
+			t.Errorf("model %q size %d is not larger than the default %d", m.ID, m.Size, models[0].Size)
+		}
+	}
+}
+
+// TestLookupAndIDForFile checks catalog lookup helpers.
+func TestLookupAndIDForFile(t *testing.T) {
+	for _, m := range Models() {
+		got, ok := Lookup(m.ID)
+		if !ok || got != m {
+			t.Errorf("Lookup(%q) = %+v/%v, want %+v", m.ID, got, ok, m)
+		}
+		if id := IDForFile(m.Filename); id != m.ID {
+			t.Errorf("IDForFile(%q) = %q, want %q", m.Filename, id, m.ID)
+		}
+	}
+	if _, ok := Lookup("missing"); ok {
+		t.Error("Lookup(missing) = true, want false")
+	}
+	if id := IDForFile("other.gguf"); id != "" {
+		t.Errorf("IDForFile(other.gguf) = %q, want empty", id)
+	}
+}
+
 // EOF: "modelinfo_test.go"

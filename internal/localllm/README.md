@@ -19,9 +19,11 @@ validated as file providers.
 - [Constants](#constants)
 - [func ApplyFallback](#ApplyFallback)
 - [func AvailableMinillm](#AvailableMinillm)
+- [func DownloadMinillm](#DownloadMinillm)
 - [func FindMinillmBinary](#FindMinillmBinary)
 - [func MinillmListenAddr](#MinillmListenAddr)
 - [func MinillmModelPath](#MinillmModelPath)
+- [func MinillmNeedsDownload](#MinillmNeedsDownload)
 - [func MinillmURL](#MinillmURL)
 - [func Mode](#Mode)
 - [func RegisterMinillm](#RegisterMinillm)
@@ -32,13 +34,20 @@ validated as file providers.
   - [func ProbeOllama](#ProbeOllama)
   - [func ProbeOpenAICompatible](#ProbeOpenAICompatible)
   - [func StartMinillm](#StartMinillm)
+  - [func StartMinillmWithContext](#StartMinillmWithContext)
+- [type MinillmModel](#MinillmModel)
+  - [func MinillmModels](#MinillmModels)
 - [type Runtime](#Runtime)
   - [func NewRuntime](#NewRuntime)
   - [func (*Runtime) Available](#Runtime.Available)
   - [func (*Runtime) Close](#Runtime.Close)
+  - [func (*Runtime) Context](#Runtime.Context)
+  - [func (*Runtime) Download](#Runtime.Download)
   - [func (*Runtime) Ensure](#Runtime.Ensure)
+  - [func (*Runtime) NeedsDownload](#Runtime.NeedsDownload)
   - [func (*Runtime) Probe](#Runtime.Probe)
   - [func (*Runtime) Register](#Runtime.Register)
+  - [func (*Runtime) SetContext](#Runtime.SetContext)
   - [func (*Runtime) Status](#Runtime.Status)
 
 <a name="constants"></a>
@@ -61,8 +70,60 @@ const (
 )
 ```
 
+<a name="DefaultMinillmContext"></a>
+Local discovery defaults and bounds.
+
+```go
+const (
+	// defaultOllamaURL is the conventional Ollama endpoint.
+	defaultOllamaURL = "http://127.0.0.1:11434"
+
+	// defaultOpenAIURL is the conventional llama.cpp/OpenAI-compatible base.
+	defaultOpenAIURL = "http://127.0.0.1:8080/v1"
+
+	// defaultMinillmURL is the conventional loopback endpoint of an already
+	// running we-minillm server (probed before spawning a new one).
+	defaultMinillmURL = "http://127.0.0.1:11435"
+
+	// minillmModelFile is the default Qwen3-0.6B Q4_K_M GGUF file name served
+	// by we-minillm.
+	minillmModelFile = "Qwen3-0.6B-Q4_K_M.gguf"
+
+	// minillmModelID is the default model identifier served by we-minillm.
+	minillmModelID = "qwen3-0.6b"
+
+	// minillmSource names the we-minillm discovery source.
+	minillmSource = "we-minillm"
+
+	// localProviderName is the provider name registered for a discovered local
+	// model when models.yaml has no configured models.
+	localProviderName = "local"
+
+	// probeTimeout bounds one loopback probe.
+	probeTimeout = 400 * time.Millisecond
+
+	// startTimeout bounds waiting for we-minillm to report its address.
+	startTimeout = 30 * time.Second
+
+	// DefaultMinillmContext is the context window used for the we/minillm
+	// pseudo-model when neither the server nor the caller specifies one.
+	DefaultMinillmContext = 16384
+
+	// defaultRuntimeContextWindow is the context window assumed for the
+	// we/minillm pseudo-model when the discovery reports none.
+	defaultRuntimeContextWindow = DefaultMinillmContext
+
+	// defaultLocalContextWindow is the context window assumed for generic
+	// Ollama / OpenAI-compatible local servers when they report none.
+	defaultLocalContextWindow = 8192
+
+	// unavailableMessage explains why the we-minillm pseudo-model cannot run.
+	unavailableMessage = "we-minillm is not available (need the we-minillm executable and the model weights; run we-minillm download)"
+)
+```
+
 <a name="ApplyFallback"></a>
-## func [ApplyFallback](<localllm.go#L537-L607>)
+## func [ApplyFallback](<localllm.go#L737-L807>)
 
 ApplyFallback registers a loopback local LLM provider when the effective
 configuration has no models: an installed Ollama, an installed
@@ -76,7 +137,7 @@ func ApplyFallback(cfg *config.Config, agentDir string, allowSpawn bool) (string
 ```
 
 <a name="AvailableMinillm"></a>
-## func [AvailableMinillm](<localllm.go#L475-L480>)
+## func [AvailableMinillm](<localllm.go#L675-L680>)
 
 AvailableMinillm reports whether a we-minillm endpoint is running or can be
 started (the executable and the model weights are present).
@@ -85,8 +146,19 @@ started (the executable and the model weights are present).
 func AvailableMinillm(agentDir string) bool
 ```
 
+<a name="DownloadMinillm"></a>
+## func [DownloadMinillm](<localllm.go#L509-L576>)
+
+DownloadMinillm runs `we-minillm download -model modelID` into the agent's
+models directory and returns the ready model path. progress receives
+diagnostic lines from the downloader when non-nil.
+
+```go
+func DownloadMinillm(ctx context.Context, agentDir, modelID string, progress func(string)) (string, error)
+```
+
 <a name="FindMinillmBinary"></a>
-## func [FindMinillmBinary](<localllm.go#L346-L364>)
+## func [FindMinillmBinary](<localllm.go#L361-L379>)
 
 FindMinillmBinary locates the we-minillm executable: WE_MINILLM_BIN, next to
 the current we executable, or on PATH.
@@ -96,7 +168,7 @@ func FindMinillmBinary() string
 ```
 
 <a name="MinillmListenAddr"></a>
-## func [MinillmListenAddr](<localllm.go#L137-L144>)
+## func [MinillmListenAddr](<localllm.go#L148-L155>)
 
 MinillmListenAddr returns the loopback host:port to pass to `we-minillm
 serve -addr`, derived from base (default 127.0.0.1:11435).
@@ -106,17 +178,28 @@ func MinillmListenAddr(base string) string
 ```
 
 <a name="MinillmModelPath"></a>
-## func [MinillmModelPath](<localllm.go#L368-L385>)
+## func [MinillmModelPath](<localllm.go#L384-L439>)
 
-MinillmModelPath resolves the compact model weights path: WE_MINILLM_MODEL,
-then <agent dir>/models/<default file>, then ~/.we/models/<default file>.
+MinillmModelPath resolves the model weights path: WE_MINILLM_MODEL, then the
+most recently downloaded catalog GGUF in <agent dir>/models and
+~/.we/models (the default 0.6B file wins ties in modification time).
 
 ```go
 func MinillmModelPath(agentDir string) string
 ```
 
+<a name="MinillmNeedsDownload"></a>
+## func [MinillmNeedsDownload](<localllm.go#L443-L449>)
+
+MinillmNeedsDownload reports whether the zero-config fallback offers the
+we/minillm executable but its model weights are not downloaded yet.
+
+```go
+func MinillmNeedsDownload(agentDir string) bool
+```
+
 <a name="MinillmURL"></a>
-## func [MinillmURL](<localllm.go#L127-L133>)
+## func [MinillmURL](<localllm.go#L138-L144>)
 
 MinillmURL returns the configured we-minillm base URL (WE_MINILLM_URL
 without a trailing slash) or the loopback default.
@@ -126,7 +209,7 @@ func MinillmURL() string
 ```
 
 <a name="Mode"></a>
-## func [Mode](<localllm.go#L108-L123>)
+## func [Mode](<localllm.go#L119-L134>)
 
 Mode returns the normalized WE_LOCAL_LLM mode: auto (default), off,
 ollama, llamacpp or minillm.
@@ -136,7 +219,7 @@ func Mode() string
 ```
 
 <a name="RegisterMinillm"></a>
-## func [RegisterMinillm](<localllm.go#L521-L529>)
+## func [RegisterMinillm](<localllm.go#L721-L729>)
 
 RegisterMinillm registers the runtime we/minillm pseudo-model in cfg using
 the provider discovered as found.
@@ -146,7 +229,7 @@ func RegisterMinillm(cfg *config.Config, found *Found)
 ```
 
 <a name="RuntimeProvider"></a>
-## func [RuntimeProvider](<localllm.go#L496-L517>)
+## func [RuntimeProvider](<localllm.go#L696-L717>)
 
 RuntimeProvider returns the runtime-only provider definition for the
 we/minillm pseudo-model discovered as found.
@@ -156,7 +239,7 @@ func RuntimeProvider(found *Found) config.Provider
 ```
 
 <a name="Found"></a>
-## type [Found](<localllm.go#L86-L104>)
+## type [Found](<localllm.go#L97-L115>)
 
 Found describes one discovered local provider endpoint.
 
@@ -183,7 +266,7 @@ type Found struct {
 ```
 
 <a name="EnsureMinillm"></a>
-### func [EnsureMinillm](<localllm.go#L462-L471>)
+### func [EnsureMinillm](<localllm.go#L662-L671>)
 
 EnsureMinillm reuses a we-minillm server already running at MinillmURL or
 spawns a new one. It returns the discovery error when neither is possible.
@@ -193,7 +276,7 @@ func EnsureMinillm(agentDir string) (*Found, func(), error)
 ```
 
 <a name="ProbeMinillm"></a>
-### func [ProbeMinillm](<localllm.go#L305-L342>)
+### func [ProbeMinillm](<localllm.go#L316-L357>)
 
 ProbeMinillm checks whether a we-minillm server is already running at base.
 Only a loopback http URL is probed, and only a server answering its model
@@ -204,7 +287,7 @@ func ProbeMinillm(base string) *Found
 ```
 
 <a name="ProbeOllama"></a>
-### func [ProbeOllama](<localllm.go#L192-L238>)
+### func [ProbeOllama](<localllm.go#L203-L249>)
 
 ProbeOllama checks the Ollama /api/tags endpoint on a loopback address.
 
@@ -213,7 +296,7 @@ func ProbeOllama(base string) *Found
 ```
 
 <a name="ProbeOpenAICompatible"></a>
-### func [ProbeOpenAICompatible](<localllm.go#L267-L300>)
+### func [ProbeOpenAICompatible](<localllm.go#L278-L311>)
 
 ProbeOpenAICompatible checks an OpenAI-compatible /models endpoint on a
 loopback address.
@@ -223,18 +306,62 @@ func ProbeOpenAICompatible(base, source string) *Found
 ```
 
 <a name="StartMinillm"></a>
-### func [StartMinillm](<localllm.go#L390-L458>)
+### func [StartMinillm](<localllm.go#L581-L583>)
 
 StartMinillm launches we-minillm serve on the loopback address derived from
-base (or the default 127.0.0.1:11435) and waits for its address line. The
-cleanup function terminates the child.
+base (or the default 127.0.0.1:11435) with the default context window and
+waits for its address line. The cleanup function terminates the child.
 
 ```go
 func StartMinillm(agentDir, base string) (*Found, func())
 ```
 
+<a name="StartMinillmWithContext"></a>
+### func [StartMinillmWithContext](<localllm.go#L587-L658>)
+
+StartMinillmWithContext launches we-minillm serve like StartMinillm but
+with an explicit context window in tokens (0 uses the default).
+
+```go
+func StartMinillmWithContext(agentDir, base string, contextWindow int) (*Found, func())
+```
+
+<a name="MinillmModel"></a>
+## type [MinillmModel](<localllm.go#L452-L467>)
+
+MinillmModel describes one downloadable we-minillm model.
+
+```go
+type MinillmModel struct {
+	// ID is the model identifier accepted by `we-minillm download -model`.
+	ID string
+
+	// Filename is the GGUF file name in the models directory.
+	Filename string
+
+	// Size is the download size in bytes.
+	Size int64
+
+	// ContextWindow is the default serving context in tokens.
+	ContextWindow int
+
+	// Default reports whether this is the default model.
+	Default bool
+}
+```
+
+<a name="MinillmModels"></a>
+### func [MinillmModels](<localllm.go#L471-L504>)
+
+MinillmModels asks the we-minillm executable for its download catalog. It
+returns nil when the executable is missing or its output is unusable.
+
+```go
+func MinillmModels() []MinillmModel
+```
+
 <a name="Runtime"></a>
-## type [Runtime](<runtime.go#L14-L33>)
+## type [Runtime](<runtime.go#L15-L38>)
 
 Runtime tracks the runtime we/minillm pseudo-model for one we process.
 
@@ -258,11 +385,15 @@ type Runtime struct {
 
 	// cleanup stops the child process started by Ensure, when any.
 	cleanup func()
+
+	// contextWindow is the context window passed to a spawned we-minillm
+	// server (0 means the package default).
+	contextWindow int
 }
 ```
 
 <a name="NewRuntime"></a>
-### func [NewRuntime](<runtime.go#L36-L38>)
+### func [NewRuntime](<runtime.go#L41-L43>)
 
 NewRuntime returns a Runtime for agentDir that has not probed yet.
 
@@ -271,7 +402,7 @@ func NewRuntime(agentDir string) *Runtime
 ```
 
 <a name="Runtime.Available"></a>
-### func (*Runtime) [Available](<runtime.go#L71-L75>)
+### func (*Runtime) [Available](<runtime.go#L100-L104>)
 
 Available reports whether we-minillm is running or its executable and model
 weights are present. It never spawns a process.
@@ -281,7 +412,7 @@ func (r *Runtime) Available() bool
 ```
 
 <a name="Runtime.Close"></a>
-### func (*Runtime) [Close](<runtime.go#L147-L157>)
+### func (*Runtime) [Close](<runtime.go#L217-L227>)
 
 Close stops the child process started by Ensure. An already running
 we-minillm instance is never stopped.
@@ -290,8 +421,27 @@ we-minillm instance is never stopped.
 func (r *Runtime) Close()
 ```
 
+<a name="Runtime.Context"></a>
+### func (*Runtime) [Context](<runtime.go#L57-L67>)
+
+Context reports the context window used when Ensure spawns we-minillm.
+
+```go
+func (r *Runtime) Context() int
+```
+
+<a name="Runtime.Download"></a>
+### func (*Runtime) [Download](<runtime.go#L199-L213>)
+
+Download downloads the given catalog model into the agent models directory
+and returns the ready path. progress receives diagnostic lines when non-nil.
+
+```go
+func (r *Runtime) Download(ctx context.Context, modelID string, progress func(string)) (string, error)
+```
+
 <a name="Runtime.Ensure"></a>
-### func (*Runtime) [Ensure](<runtime.go#L81-L99>)
+### func (*Runtime) [Ensure](<runtime.go#L110-L128>)
 
 Ensure makes the runtime we/minillm pseudo-model usable: it reuses a running
 server or spawns we-minillm, and returns a short description of the outcome
@@ -302,8 +452,19 @@ such as "running at [http://127.0.0.1:11435/v1](<http://127.0.0.1:11435/v1>)" or
 func (r *Runtime) Ensure() (string, error)
 ```
 
+<a name="Runtime.NeedsDownload"></a>
+### func (*Runtime) [NeedsDownload](<runtime.go#L181-L195>)
+
+NeedsDownload reports whether the we-minillm executable is present but the
+model weights are not downloaded yet, so the first-run offer should ask.
+A running server never needs a download.
+
+```go
+func (r *Runtime) NeedsDownload() bool
+```
+
 <a name="Runtime.Probe"></a>
-### func (*Runtime) [Probe](<runtime.go#L63-L67>)
+### func (*Runtime) [Probe](<runtime.go#L92-L96>)
 
 Probe performs a loopback probe of the running we-minillm server and caches
 the result. It never spawns a process.
@@ -313,7 +474,7 @@ func (r *Runtime) Probe() *Found
 ```
 
 <a name="Runtime.Register"></a>
-### func (*Runtime) [Register](<runtime.go#L105-L128>)
+### func (*Runtime) [Register](<runtime.go#L134-L161>)
 
 Register registers the runtime we/minillm pseudo-model in cfg. When the
 server was not discovered yet but is available, a placeholder endpoint on
@@ -324,8 +485,18 @@ selected.
 func (r *Runtime) Register(cfg *config.Config)
 ```
 
+<a name="Runtime.SetContext"></a>
+### func (*Runtime) [SetContext](<runtime.go#L47-L54>)
+
+SetContext sets the context window in tokens used when Ensure spawns a new
+we-minillm server. An already running server keeps its own context window.
+
+```go
+func (r *Runtime) SetContext(n int)
+```
+
 <a name="Runtime.Status"></a>
-### func (*Runtime) [Status](<runtime.go#L131-L143>)
+### func (*Runtime) [Status](<runtime.go#L164-L176>)
 
 Status returns a one-line human-readable state of the runtime pseudo-model.
 

@@ -21,6 +21,14 @@ const (
 	// RuntimeRef is the canonical reference of the runtime we/minillm model.
 	RuntimeRef = RuntimeProviderName + "/" + RuntimeModelID
 )
+const (
+
+	// DefaultMinillmContext is the context window used for the we/minillm
+	// pseudo-model when neither the server nor the caller specifies one.
+	DefaultMinillmContext = 16384
+)
+    Local discovery defaults and bounds.
+
 
 FUNCTIONS
 
@@ -36,6 +44,11 @@ func AvailableMinillm(agentDir string) bool
     AvailableMinillm reports whether a we-minillm endpoint is running or can be
     started (the executable and the model weights are present).
 
+func DownloadMinillm(ctx context.Context, agentDir, modelID string, progress func(string)) (string, error)
+    DownloadMinillm runs `we-minillm download -model modelID` into the agent's
+    models directory and returns the ready model path. progress receives
+    diagnostic lines from the downloader when non-nil.
+
 func FindMinillmBinary() string
     FindMinillmBinary locates the we-minillm executable: WE_MINILLM_BIN, next to
     the current we executable, or on PATH.
@@ -45,8 +58,13 @@ func MinillmListenAddr(base string) string
     serve -addr`, derived from base (default 127.0.0.1:11435).
 
 func MinillmModelPath(agentDir string) string
-    MinillmModelPath resolves the compact model weights path: WE_MINILLM_MODEL,
-    then <agent dir>/models/<default file>, then ~/.we/models/<default file>.
+    MinillmModelPath resolves the model weights path: WE_MINILLM_MODEL, then the
+    most recently downloaded catalog GGUF in <agent dir>/models and ~/.we/models
+    (the default 0.6B file wins ties in modification time).
+
+func MinillmNeedsDownload(agentDir string) bool
+    MinillmNeedsDownload reports whether the zero-config fallback offers the
+    we/minillm executable but its model weights are not downloaded yet.
 
 func MinillmURL() string
     MinillmURL returns the configured we-minillm base URL (WE_MINILLM_URL
@@ -105,9 +123,35 @@ func ProbeOpenAICompatible(base, source string) *Found
     loopback address.
 
 func StartMinillm(agentDir, base string) (*Found, func())
-    StartMinillm launches we-minillm serve on the loopback address derived
-    from base (or the default 127.0.0.1:11435) and waits for its address line.
-    The cleanup function terminates the child.
+    StartMinillm launches we-minillm serve on the loopback address derived from
+    base (or the default 127.0.0.1:11435) with the default context window and
+    waits for its address line. The cleanup function terminates the child.
+
+func StartMinillmWithContext(agentDir, base string, contextWindow int) (*Found, func())
+    StartMinillmWithContext launches we-minillm serve like StartMinillm but with
+    an explicit context window in tokens (0 uses the default).
+
+type MinillmModel struct {
+	// ID is the model identifier accepted by `we-minillm download -model`.
+	ID string
+
+	// Filename is the GGUF file name in the models directory.
+	Filename string
+
+	// Size is the download size in bytes.
+	Size int64
+
+	// ContextWindow is the default serving context in tokens.
+	ContextWindow int
+
+	// Default reports whether this is the default model.
+	Default bool
+}
+    MinillmModel describes one downloadable we-minillm model.
+
+func MinillmModels() []MinillmModel
+    MinillmModels asks the we-minillm executable for its download catalog.
+    It returns nil when the executable is missing or its output is unusable.
 
 type Runtime struct {
 	// Has unexported fields.
@@ -125,11 +169,23 @@ func (r *Runtime) Close()
     Close stops the child process started by Ensure. An already running
     we-minillm instance is never stopped.
 
+func (r *Runtime) Context() int
+    Context reports the context window used when Ensure spawns we-minillm.
+
+func (r *Runtime) Download(ctx context.Context, modelID string, progress func(string)) (string, error)
+    Download downloads the given catalog model into the agent models directory
+    and returns the ready path. progress receives diagnostic lines when non-nil.
+
 func (r *Runtime) Ensure() (string, error)
     Ensure makes the runtime we/minillm pseudo-model usable: it reuses a
     running server or spawns we-minillm, and returns a short description of
     the outcome such as "running at http://127.0.0.1:11435/v1" or "started at
     http://127.0.0.1:11435/v1". Ensure is idempotent.
+
+func (r *Runtime) NeedsDownload() bool
+    NeedsDownload reports whether the we-minillm executable is present but the
+    model weights are not downloaded yet, so the first-run offer should ask.
+    A running server never needs a download.
 
 func (r *Runtime) Probe() *Found
     Probe performs a loopback probe of the running we-minillm server and caches
@@ -140,6 +196,10 @@ func (r *Runtime) Register(cfg *config.Config)
     server was not discovered yet but is available, a placeholder endpoint
     on the configured base URL is registered so the pseudo-model can still be
     selected.
+
+func (r *Runtime) SetContext(n int)
+    SetContext sets the context window in tokens used when Ensure spawns a new
+    we-minillm server. An already running server keeps its own context window.
 
 func (r *Runtime) Status() string
     Status returns a one-line human-readable state of the runtime pseudo-model.

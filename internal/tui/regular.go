@@ -216,6 +216,8 @@ func (s *session) renderRegularRawAt(out *os.File, inputRunes []rune, cur, cols,
 	}
 	if s.compacting != nil {
 		footerLines[len(footerLines)-1] = s.compactionFooter(cols)
+	} else if s.minillmRun != nil {
+		footerLines[len(footerLines)-1] = s.minillmDownloadFooter(cols)
 	} else if uiSnap.footer != "" {
 		footerLines = strings.Split(uiSnap.footer, "\n")
 	}

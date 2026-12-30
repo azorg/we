@@ -1,8 +1,9 @@
 # we-minillm
 
 Compact local LLM on the CPU behind an OpenAI-compatible loopback HTTP API.
-It serves the default Qwen3-0.6B Q4_K_M GGUF model (weights under the
-Apache-2.0 license) and downloads the weights on demand. It is a separate Go
+It serves a Qwen3 Q4_K_M GGUF model from a small catalog — Qwen3-0.6B by
+default, Qwen3-1.7B and Qwen3-4B opt-in (weights under the Apache-2.0
+license) — and downloads the weights on demand. It is a separate Go
 module and executable (`github.com/azorg/we-minillm`): it does not import the
 `we` core, and the `we` executable does not contain it. Inference runs
 in-process in pure Go (`github.com/ThiraSoft/golem`), with `CGO_ENABLED=0`
@@ -34,16 +35,31 @@ not part of `make build-windows`.
 ## Model download
 
 ```sh
-we-minillm download           # Qwen3-0.6B Q4_K_M (~378 MB), verified by size and SHA-256
-we-minillm download -force    # download again even when a valid model exists
+we-minillm models                        # catalog: id, bytes, context, file, default
+we-minillm download                      # Qwen3-0.6B Q4_K_M (~378 MiB), verified by size and SHA-256
+we-minillm download -model qwen3-1.7b    # larger opt-in model (~1.0 GiB); also qwen3-4b (~2.3 GiB)
+we-minillm download -force               # download again even when a valid model exists
 ```
 
-Options: `-models-dir DIR` (default `~/.we/models`), `-force`.
-Environment: `WE_MINILLM_MODELS_DIR`.
+Options: `-model ID` (default `qwen3-0.6b`), `-models-dir DIR` (default
+`~/.we/models`), `-force`. Environment: `WE_MINILLM_MODELS_DIR`.
 
-The default weights file is `~/.we/models/Qwen3-0.6B-Q4_K_M.gguf`, taken from
-`https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf`
-(Apache-2.0). Weights are never stored in the repository or inside the binary.
+| ID | File | Size | License |
+|---|---|---:|---|
+| `qwen3-0.6b` (default) | `Qwen3-0.6B-Q4_K_M.gguf` | 396 705 472 B | Apache-2.0 |
+| `qwen3-1.7b` | `Qwen3-1.7B-Q4_K_M.gguf` | 1 107 409 472 B | Apache-2.0 |
+| `qwen3-4b` | `Qwen3-4B-Q4_K_M.gguf` | 2 497 281 312 B | Apache-2.0 |
+
+Weights come from the `unsloth/Qwen3-*-GGUF` mirrors on Hugging Face and are
+never stored in the repository or inside the binary.
+
+`download` always prints the source URL, size, SHA-256 and target path on
+stderr (`we-minillm: model ...`, `we-minillm: source ...`, `we-minillm:
+target ...`). If the built-in download fails, it prints manual instructions
+(`we-minillm: manual download: ...`) with the same URL and target so the file
+can be fetched with `curl`/`wget` (optionally via a proxy), placed at the
+target path and checked with `sha256sum`; a later `we-minillm download` then
+reuses the verified file.
 
 ## Serve
 
@@ -51,9 +67,11 @@ The default weights file is `~/.we/models/Qwen3-0.6B-Q4_K_M.gguf`, taken from
 we-minillm serve [options]
 ```
 
-Options: `-model PATH` (default `<models-dir>/Qwen3-0.6B-Q4_K_M.gguf`,
-or `WE_MINILLM_MODEL`), `-models-dir DIR`, `-model-id ID` (default
-`qwen3-0.6b`), `-context N` (default 8192), `-addr HOST:PORT` (default
+Options: `-model PATH` (default `<models-dir>/Qwen3-0.6B-Q4_K_M.gguf` when
+present, else the newest catalog GGUF in `<models-dir>`; `WE_MINILLM_MODEL`
+also overrides), `-models-dir DIR`, `-model-id ID` (default derived from the
+`-model` file name, e.g. `qwen3-1.7b`), `-context N` (default 16384),
+`-addr HOST:PORT` (default
 `127.0.0.1:11435` — a fixed loopback port so `we` can detect a running
 server; `127.0.0.1:0` selects an ephemeral port). Only loopback addresses
 (`127.0.0.1`, `::1`, `localhost`) are accepted; any other address is
@@ -69,7 +87,7 @@ Loopback-only, OpenAI-compatible:
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/v1/chat/completions` | chat completion, streaming (SSE) and non-streaming |
-| `GET` | `/v1/models` | served model list |
+| `GET` | `/v1/models` | served model list (model object includes `context_window`) |
 | `GET` | `/v1/models/{id}` | one model descriptor |
 | `GET` | `/healthz` | liveness probe |
 
@@ -97,9 +115,9 @@ register the runtime pseudo-model `we/minillm`):
   another process.
 - `WE_MINILLM_BIN` — path to `we-minillm` (default: next to the `we`
   executable, then `PATH`).
-- `WE_MINILLM_MODEL` — weights path (default
-  `<agentDir>/models/Qwen3-0.6B-Q4_K_M.gguf`, then
-  `~/.we/models/Qwen3-0.6B-Q4_K_M.gguf`).
+- `WE_MINILLM_MODEL` — weights path (default: the newest catalog `*.gguf` in
+  `<agentDir>/models` or `~/.we/models`, including `Qwen3-0.6B-Q4_K_M.gguf`,
+  `Qwen3-1.7B-Q4_K_M.gguf`, `Qwen3-4B-Q4_K_M.gguf`).
 
 When the fallback source is `we-minillm` (a running server or a spawned child),
 `we` registers the runtime pseudo-model `we/minillm` and sets an empty
@@ -110,7 +128,9 @@ provider `local/<model>`.
 
 `we/minillm` is a runtime-only pseudo-model (provider `we`, model `minillm`,
 API `openai-completions`, base URL = loopback `WE_MINILLM_URL` + `/v1`,
-context 8192, no tool calls). It lives only in process memory
+context 16384 by default — the running server's `context_window` or the
+`/minillm -c`/`--minillm-context` override, no tool calls). It lives only in
+process memory
 (`config.RuntimeProviders`): it is never written to `models.yaml`, never
 listed by `ListModels`, `/model`, `/models` or `we models list`, and the
 provider name `we` is reserved in `models.yaml` (validation error). It is
@@ -123,15 +143,28 @@ weights).
 we minillm              # availability status: exit 0 available, 1 unavailable, 2 usage
 we run --minillm "..."  # explicit selection of we/minillm regardless of models.yaml
 we tui --minillm        # same for the TUI
+we run --minillm --minillm-full --minillm-context 16384 "..."
 ```
 
-- TUI `/minillm [on|status|off]`: `on` or no arguments ensures availability
-  (probe or spawn `we-minillm serve`), registers the runtime provider in the
-  session config and switches the active session model to `we/minillm`
-  (`model_select`); `status` reports availability without starting a process;
-  `off` returns to the configured default model. The command never writes
-  `models.yaml` or `last-model` and never adds `we/minillm` to `/model`,
-  `/models` or `we models list`.
+- TUI `/minillm [on|status|off] [-c N|--context N] [--full]`: `on` or no
+  arguments ensures availability (probe or spawn `we-minillm serve` with the
+  requested context), registers the runtime provider in the session config
+  and switches the active session model to `we/minillm` (`model_select`);
+  `status` reports availability without starting a process; `off` returns to
+  the configured default model. The command never writes `models.yaml` or
+  `last-model` and never adds `we/minillm` to `/model`, `/models` or
+  `we models list`.
+- **Compact prompt profile by default.** While `we/minillm` is active, `we`
+  does not send project `AGENTS.md`/`CLAUDE.md` instructions, the skill
+  catalog or tool schemas; the compact system prompt fits a 16K context. Use
+  `/minillm --full` or `--minillm-full` to restore the full prompt (AGENTS.md,
+  skills, tools), and `-c N`/`--minillm-context N` (512..32768) to change the
+  serving context window.
+- **Download only with consent.** When the `we-minillm` binary is present but
+  the weights are missing, `/minillm` asks `y/N` (y downloads the default
+  qwen3-0.6b, a number downloads a larger catalog model, n skips); the first
+  `we tui` launch with an empty `models.yaml` asks the same question once.
+  Non-interactive `we run` never downloads the weights.
 - `WE_LOCAL_LLM=off` disables only the automatic zero-config fallback;
   `/minillm`, `we minillm` and `--minillm` remain usable.
 - An unavailable selection is an error with exit code 2:
@@ -154,6 +187,6 @@ make test-minillm
 ## Licenses
 
 - `github.com/ThiraSoft/golem` v0.58.2 — MIT (pure-Go GGUF inference).
-- Qwen3-0.6B model weights — Apache-2.0.
+- Qwen3-0.6B, Qwen3-1.7B and Qwen3-4B model weights — Apache-2.0.
 - Transitive dependencies and the full registry: `pkg/EXTERNAL.md` in the
   repository root.

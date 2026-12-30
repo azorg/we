@@ -579,4 +579,180 @@ func TestRunMinillmJSONSessionSaveError(t *testing.T) {
 	}
 }
 
+// minillmPreviewRequest runs `we run --preview-request` in a temp workspace
+// with a large AGENTS.md marker and returns the parsed preview request.
+func minillmPreviewRequest(t *testing.T, args ...string) map[string]any {
+	t.Helper()
+	srv, _ := minillmFakeServer(t)
+	minillmTestEnv(t, srv.URL, minillmMissingBin(t))
+	t.Setenv("WE_LOCAL_LLM", "off")
+	dir := t.TempDir()
+	marker := "UNIQUE_AGENT_MARKER_9f3a"
+	if err := os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("# Project instructions\n"+marker+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	base := []string{"run", "--preview-request", "--no-session", "--approve", "--minillm"}
+	code, out, errOut := runMain(t, append(base, args...)...)
+	if code != 0 {
+		t.Fatalf("preview %v: code=%d out=%q err=%q", args, code, out, errOut)
+	}
+	var req map[string]any
+	if err := json.Unmarshal([]byte(out), &req); err != nil {
+		t.Fatalf("decode preview: %v (out=%q)", err, out)
+	}
+	return req
+}
+
+// TestRunMinillmCompactProfile checks that we/minillm uses the compact prompt
+// profile by default (no AGENTS.md, no skills, no tools) and that
+// --minillm-full restores the full prompt.
+func TestRunMinillmCompactProfile(t *testing.T) {
+	compact := minillmPreviewRequest(t, "hello")
+	system, _ := compact["system"].(string)
+	if strings.Contains(system, "UNIQUE_AGENT_MARKER_9f3a") {
+		t.Errorf("compact prompt contains AGENTS.md instructions")
+	}
+	for _, forbidden := range []string{"<available_skills>", "# Tools", "# Project instructions"} {
+		if strings.Contains(system, forbidden) {
+			t.Errorf("compact prompt contains %q", forbidden)
+		}
+	}
+	if tools, ok := compact["tools"]; ok && tools != nil {
+		if list, isList := tools.([]any); !isList || len(list) != 0 {
+			t.Errorf("compact prompt has tools: %v", tools)
+		}
+	}
+
+	full := minillmPreviewRequest(t, "--minillm-full", "hello")
+	fullSystem, _ := full["system"].(string)
+	if !strings.Contains(fullSystem, "UNIQUE_AGENT_MARKER_9f3a") {
+		t.Errorf("--minillm-full prompt does not contain AGENTS.md instructions")
+	}
+	if _, ok := full["tools"]; !ok {
+		t.Errorf("--minillm-full prompt has no tools")
+	}
+}
+
+// TestRunMinillmFlagValidation checks the --minillm-* flag guards.
+func TestRunMinillmFlagValidation(t *testing.T) {
+	minillmTestEnv(t, "http://127.0.0.1:1", minillmMissingBin(t))
+	t.Chdir(t.TempDir())
+	code, _, errOut := runMain(t, "run", "--minillm-full", "--no-session", "hello")
+	if code != 2 || !strings.Contains(errOut, "require --minillm") {
+		t.Errorf("--minillm-full without --minillm: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = runMain(t, "run", "--minillm", "--minillm-context", "10", "--no-session", "hello")
+	if code != 2 || !strings.Contains(errOut, "--minillm-context must be") {
+		t.Errorf("bad --minillm-context: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = runMain(t, "run", "--minillm-context", "8192", "--no-session", "hello")
+	if code != 2 || !strings.Contains(errOut, "require --minillm") {
+		t.Errorf("--minillm-context without --minillm: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = runMain(t, "tui", "--minillm-full")
+	if code != 2 || !strings.Contains(errOut, "require --minillm") {
+		t.Errorf("tui --minillm-full without --minillm: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = runMain(t, "tui", "--minillm", "--minillm-context", "10")
+	if code != 2 || !strings.Contains(errOut, "--minillm-context must be") {
+		t.Errorf("tui bad --minillm-context: code=%d err=%q", code, errOut)
+	}
+}
+
+// TestMinillmControllerOptions checks the profile/context options and the
+// download helpers of the controller.
+func TestMinillmControllerOptions(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	script := "#!/bin/sh\n" +
+		"if [ \"$1\" = \"models\" ]; then\n" +
+		"  printf 'qwen3-0.6b\\t396705472\\t16384\\tQwen3-0.6B-Q4_K_M.gguf\\tdefault\\n'\n" +
+		"  exit 0\n" +
+		"fi\n" +
+		"echo 'model ready: /tmp/m.gguf'\n"
+	bin := filepath.Join(t.TempDir(), "we-minillm")
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	srv, _ := minillmFakeServer(t)
+	agentDir := minillmTestEnv(t, srv.URL, bin)
+	ctrl := &minillmController{rt: localllm.NewRuntime(agentDir)}
+	var nilCtrl *minillmController
+	if nilCtrl.Full() || nilCtrl.NeedsDownload() || nilCtrl.Models() != nil {
+		t.Error("nil controller options returned unexpected values")
+	}
+	if _, err := nilCtrl.Download(nil, "x", nil); err == nil {
+		t.Error("nil controller Download = nil error")
+	}
+	nilCtrl.SetOptions(1, true)
+	if ctrl.Full() {
+		t.Error("Full = true by default")
+	}
+	ctrl.SetOptions(8192, true)
+	if !ctrl.Full() || ctrl.rt.Context() != 8192 {
+		t.Errorf("SetOptions: full=%v context=%d", ctrl.Full(), ctrl.rt.Context())
+	}
+	ctrl.SetOptions(0, false)
+	if ctrl.Full() || ctrl.rt.Context() != localllm.DefaultMinillmContext {
+		t.Errorf("SetOptions(0,false): full=%v context=%d", ctrl.Full(), ctrl.rt.Context())
+	}
+	models := ctrl.Models()
+	if len(models) != 1 || models[0].ID != "qwen3-0.6b" || !models[0].Default {
+		t.Errorf("Models = %+v, want qwen3-0.6b default", models)
+	}
+	if path, err := ctrl.Download(nil, "qwen3-0.6b", nil); err != nil || path != "/tmp/m.gguf" {
+		t.Errorf("Download = %q/%v", path, err)
+	}
+	_ = minillmMissingBin
+}
+
+// TestTuiFirstRunMinillmDownloadOffer checks the first-run TUI flow with no
+// models configured: the offer asks to download we-minillm, y downloads the
+// default model, starts we-minillm and selects we/minillm.
+func TestTuiFirstRunMinillmDownloadOffer(t *testing.T) {
+	script := "#!/bin/sh\n" +
+		"cmd=\"$1\"; shift\n" +
+		"case \"$cmd\" in\n" +
+		"models) printf 'qwen3-0.6b\\t396705472\\t16384\\tQwen3-0.6B-Q4_K_M.gguf\\tdefault\\n' ;;\n" +
+		"download)\n" +
+		"  dir=\"\"\n" +
+		"  while [ $# -gt 0 ]; do case \"$1\" in -models-dir) dir=\"$2\"; shift 2;; *) shift;; esac; done\n" +
+		"  [ -n \"$dir\" ] || dir=\"$HOME/.we/models\"\n" +
+		"  mkdir -p \"$dir\" && : > \"$dir/Qwen3-0.6B-Q4_K_M.gguf\"\n" +
+		"  echo \"model ready: $dir/Qwen3-0.6B-Q4_K_M.gguf\" ;;\n" +
+		"serve)\n" +
+		"  addr=\"\"\n" +
+		"  while [ $# -gt 0 ]; do case \"$1\" in -addr) addr=\"$2\"; shift 2;; *) shift;; esac; done\n" +
+		"  echo \"listening on http://$addr\"\n" +
+		"  exec sleep 30 ;;\n" +
+		"esac\n"
+	bin := filepath.Join(t.TempDir(), "we-minillm")
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	agentDir := minillmTestEnv(t, "http://127.0.0.1:18911", bin)
+	t.Setenv("WE_LOCAL_LLM", "auto")
+	t.Setenv("WE_OLLAMA_URL", "http://127.0.0.1:1")
+	t.Setenv("WE_LLAMACPP_URL", "http://127.0.0.1:1")
+	t.Chdir(t.TempDir())
+	var out, diag strings.Builder
+	code := Main([]string{"we", "tui", "--no-session", "--no-extensions", "--no-mcp"},
+		IO{Stdin: strings.NewReader("y\n/quit\n"), Stdout: &out, Stderr: &diag})
+	if code != 0 {
+		t.Fatalf("first-run tui: code=%d out=%q err=%q", code, out.String(), diag.String())
+	}
+	text := out.String()
+	for _, want := range []string{"confirm: we/minillm model weights are not downloaded", "downloaded model:", "model: we/minillm", "qwen3-0.6b"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("first-run output missing %q:\n%s", want, text)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(agentDir, "models", "Qwen3-0.6B-Q4_K_M.gguf")); err != nil {
+		t.Errorf("model weights were not downloaded to the agent dir: %v", err)
+	}
+	if data, err := os.ReadFile(filepath.Join(agentDir, "models.yaml")); err == nil && strings.Contains(string(data), "minillm") {
+		t.Errorf("models.yaml unexpectedly contains minillm: %s", data)
+	}
+}
+
 // EOF: "minillm_test.go"

@@ -81,10 +81,11 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) modelObject() map[string]any {
 	return map[string]any{
-		"id":       s.backend.ModelID(),
-		"object":   "model",
-		"created":  0,
-		"owned_by": "we-minillm",
+		"id":             s.backend.ModelID(),
+		"object":         "model",
+		"created":        0,
+		"owned_by":       "we-minillm",
+		"context_window": s.backend.ContextWindow(),
 	}
 }
 
@@ -292,6 +293,10 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	if err != nil {
+		if errors.Is(err, backend.ErrContextOverflow) {
+			writeErrorCode(w, http.StatusBadRequest, "invalid_request_error", "context_length_exceeded", err.Error())
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "server_error", err.Error())
 		return
 	}
@@ -369,10 +374,18 @@ func (s *Server) streamChat(w http.ResponseWriter, r *http.Request, req backend.
 		return nil
 	})
 	if err != nil && writeErr == nil {
-		// The client is still connected: report the failure in-band.
-		if raw, mErr := json.Marshal(map[string]any{
-			"error": map[string]any{"type": "server_error", "message": err.Error()},
-		}); mErr == nil {
+		// The client is still connected: report the failure in-band. A
+		// context overflow is a terminal client error, not a transient
+		// server failure, so the client does not retry it.
+		kind, code := "server_error", ""
+		if errors.Is(err, backend.ErrContextOverflow) {
+			kind, code = "invalid_request_error", "context_length_exceeded"
+		}
+		errObj := map[string]any{"type": kind, "message": err.Error()}
+		if code != "" {
+			errObj["code"] = code
+		}
+		if raw, mErr := json.Marshal(map[string]any{"error": errObj}); mErr == nil {
 			writeQuiet(w, "data: "+string(raw)+"\n\n")
 		}
 		flusher.Flush()
@@ -405,12 +418,18 @@ func chatID() string {
 }
 
 func writeError(w http.ResponseWriter, status int, kind, msg string) {
-	writeJSON(w, status, map[string]any{
-		"error": map[string]any{
-			"type":    kind,
-			"message": msg,
-		},
-	})
+	writeErrorCode(w, status, kind, "", msg)
+}
+
+func writeErrorCode(w http.ResponseWriter, status int, kind, code, msg string) {
+	errObj := map[string]any{
+		"type":    kind,
+		"message": msg,
+	}
+	if code != "" {
+		errObj["code"] = code
+	}
+	writeJSON(w, status, map[string]any{"error": errObj})
 }
 
 // writeQuiet writes a best-effort HTTP response body and discards the write

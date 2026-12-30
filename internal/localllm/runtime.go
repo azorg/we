@@ -3,6 +3,7 @@
 package localllm
 
 import (
+	"context"
 	"errors"
 	"sync"
 
@@ -30,11 +31,39 @@ type Runtime struct {
 
 	// cleanup stops the child process started by Ensure, when any.
 	cleanup func()
+
+	// contextWindow is the context window passed to a spawned we-minillm
+	// server (0 means the package default).
+	contextWindow int
 }
 
 // NewRuntime returns a Runtime for agentDir that has not probed yet.
 func NewRuntime(agentDir string) *Runtime {
-	return &Runtime{agentDir: agentDir, base: MinillmURL()}
+	return &Runtime{agentDir: agentDir, base: MinillmURL(), contextWindow: DefaultMinillmContext}
+}
+
+// SetContext sets the context window in tokens used when Ensure spawns a new
+// we-minillm server. An already running server keeps its own context window.
+func (r *Runtime) SetContext(n int) {
+	if r == nil || n <= 0 {
+		return
+	}
+	r.mu.Lock()
+	r.contextWindow = n
+	r.mu.Unlock()
+}
+
+// Context reports the context window used when Ensure spawns we-minillm.
+func (r *Runtime) Context() int {
+	if r == nil {
+		return DefaultMinillmContext
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.contextWindow <= 0 {
+		return DefaultMinillmContext
+	}
+	return r.contextWindow
 }
 
 // probeLocked probes the running server and caches a positive result. The
@@ -88,7 +117,7 @@ func (r *Runtime) Ensure() (string, error) {
 		r.desc = "running at " + found.BaseURL
 		return r.desc, nil
 	}
-	found, cleanup := StartMinillm(r.agentDir, r.base)
+	found, cleanup := StartMinillmWithContext(r.agentDir, r.base, r.contextWindow)
 	if found == nil {
 		return "", errors.New(unavailableMessage)
 	}
@@ -114,11 +143,15 @@ func (r *Runtime) Register(cfg *config.Config) {
 		// placeholder on the configured base URL so it can be selected. The
 		// placeholder is not cached as running, so Probe and Status keep
 		// reporting the real state and Ensure still spawns the server.
+		contextWindow := r.contextWindow
+		if contextWindow <= 0 {
+			contextWindow = defaultRuntimeContextWindow
+		}
 		found = &Found{
 			API:           llm.APIOpenAICompletions,
 			BaseURL:       ensureV1(r.base),
 			Model:         minillmModelID,
-			ContextWindow: defaultRuntimeContextWindow,
+			ContextWindow: contextWindow,
 			Source:        minillmSource,
 		}
 	}
@@ -140,6 +173,43 @@ func (r *Runtime) Status() string {
 		return "we/minillm: available (not started; binary " + bin + ", weights " + modelPath + ")"
 	}
 	return "we/minillm: unavailable (" + unavailableMessage + ")"
+}
+
+// NeedsDownload reports whether the we-minillm executable is present but the
+// model weights are not downloaded yet, so the first-run offer should ask.
+// A running server never needs a download.
+func (r *Runtime) NeedsDownload() bool {
+	if r == nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.probeLocked() != nil {
+		return false
+	}
+	mode := Mode()
+	if mode != "auto" && mode != "minillm" {
+		return false
+	}
+	return FindMinillmBinary() != "" && MinillmModelPath(r.agentDir) == ""
+}
+
+// Download downloads the given catalog model into the agent models directory
+// and returns the ready path. progress receives diagnostic lines when non-nil.
+func (r *Runtime) Download(ctx context.Context, modelID string, progress func(string)) (string, error) {
+	if r == nil {
+		return "", errors.New(unavailableMessage)
+	}
+	path, err := DownloadMinillm(ctx, r.agentDir, modelID, progress)
+	if err != nil {
+		return "", err
+	}
+	r.mu.Lock()
+	r.found = nil
+	r.desc = ""
+	r.cleanup = nil
+	r.mu.Unlock()
+	return path, nil
 }
 
 // Close stops the child process started by Ensure. An already running

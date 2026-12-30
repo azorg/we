@@ -51,6 +51,7 @@ import "github.com/azorg/we/internal/tui"
 - [type Keybindings](#Keybindings)
   - [func LoadKeybindings](#LoadKeybindings)
 - [type MinillmController](#MinillmController)
+- [type MinillmModel](#MinillmModel)
 - [type ModelState](#ModelState)
 - [type Options](#Options)
 - [type OverlayRegistry](#OverlayRegistry)
@@ -395,7 +396,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L230-L233>)
+## type [App](<interface.go#L268-L271>)
 
 App is the TUI component contract.
 
@@ -407,7 +408,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L328>)
+### func [New](<tui.go#L331>)
 
 New returns the default TUI App implementation.
 
@@ -580,7 +581,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="MinillmController"></a>
-## type [MinillmController](<interface.go#L211-L227>)
+## type [MinillmController](<interface.go#L230-L265>)
 
 MinillmController exposes the runtime we/minillm pseudo-model to the TUI.
 The host probes or starts we-minillm and registers the runtime provider in
@@ -603,6 +604,46 @@ type MinillmController interface {
 	// Off returns the configured default model reference to switch back to
 	// (empty when none is configured).
 	Off() string
+
+	// SetOptions configures the we/minillm profile for subsequent requests:
+	// contextWindow is the serving context in tokens (0 resets the default)
+	// and full selects the full prompt profile instead of the compact one.
+	SetOptions(contextWindow int, full bool)
+
+	// Full reports whether the full prompt profile is active for we/minillm.
+	Full() bool
+
+	// NeedsDownload reports whether the we-minillm executable exists but its
+	// model weights are not downloaded yet.
+	NeedsDownload() bool
+
+	// Models returns the downloadable we-minillm models (default first).
+	Models() []MinillmModel
+
+	// Download downloads modelID into the agent models directory and returns
+	// the ready path; progress receives diagnostic lines when non-nil.
+	Download(ctx context.Context, modelID string, progress func(string)) (string, error)
+}
+```
+
+<a name="MinillmModel"></a>
+## type [MinillmModel](<interface.go#L213-L225>)
+
+MinillmModel describes one downloadable we-minillm model for the TUI offer.
+
+```go
+type MinillmModel struct {
+	// ID is the model identifier passed to the download (empty: default).
+	ID string
+
+	// Filename is the GGUF file name.
+	Filename string
+
+	// Size is the download size in bytes.
+	Size int64
+
+	// Default reports whether this is the default model.
+	Default bool
 }
 ```
 
@@ -620,7 +661,7 @@ type ModelState interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L69-L206>)
+## type [Options](<interface.go#L69-L210>)
 
 Options configures one TUI session.
 
@@ -762,6 +803,10 @@ type Options struct {
 	// Minillm activates and reports the runtime we/minillm pseudo-model
 	// managed by the host (nil when unavailable in this session).
 	Minillm MinillmController
+
+	// MinillmOffer requests the first-run offer to download the we-minillm
+	// model weights when no models are configured and no local model exists.
+	MinillmOffer bool
 }
 ```
 

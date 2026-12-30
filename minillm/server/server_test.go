@@ -979,4 +979,63 @@ func TestModelAliasMinillm(t *testing.T) {
 	}
 }
 
+// TestModelsAdvertiseContextWindow checks the non-standard context_window
+// field that lets we/minillm discovery learn the serving context.
+func TestModelsAdvertiseContextWindow(t *testing.T) {
+	s, _ := newTestServer()
+	defer s.Close()
+	rec := doRequest(t, s.Handler(), http.MethodGet, "/v1/models", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /v1/models status = %d, want 200", rec.Code)
+	}
+	var body struct {
+		Data []struct {
+			ContextWindow int `json:"context_window"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode models body: %v", err)
+	}
+	if len(body.Data) != 1 || body.Data[0].ContextWindow != 4096 {
+		t.Errorf("context_window = %+v, want 4096", body.Data)
+	}
+}
+
+// TestContextOverflowIsClientError checks that a backend context overflow is
+// reported as HTTP 400 with the context_length_exceeded code (not a
+// retryable 500) in both non-stream and stream modes.
+func TestContextOverflowIsClientError(t *testing.T) {
+	s, fb := newTestServer()
+	defer s.Close()
+	fb.err = errors.Join(backend.ErrContextOverflow, errors.New("prompt is 20 tokens, context limit is 8"))
+	h := s.Handler()
+
+	rec := doRequest(t, h, http.MethodPost, "/v1/chat/completions", `{"messages":[{"role":"user","content":"hi"}]}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("non-stream overflow status = %d, want 400", rec.Code)
+	}
+	var apiErr struct {
+		Error struct {
+			Type    string `json:"type"`
+			Code    string `json:"code"`
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &apiErr); err != nil {
+		t.Fatalf("decode error body: %v", err)
+	}
+	if apiErr.Error.Type != "invalid_request_error" || apiErr.Error.Code != "context_length_exceeded" {
+		t.Errorf("error = %+v, want invalid_request_error/context_length_exceeded", apiErr.Error)
+	}
+
+	rec = doRequest(t, h, http.MethodPost, "/v1/chat/completions", `{"stream":true,"messages":[{"role":"user","content":"hi"}]}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("stream overflow status = %d, want 200 (stream started)", rec.Code)
+	}
+	body := rec.Body.String()
+	if !strings.Contains(body, "context_length_exceeded") || !strings.Contains(body, "invalid_request_error") {
+		t.Errorf("stream body = %q, want terminal context_length_exceeded error chunk", body)
+	}
+}
+
 // EOF: "server_test.go"

@@ -28,8 +28,14 @@ func downloadModel(ctx context.Context, m modelinfo.Model, dir string, force boo
 		return "", fmt.Errorf("create model directory: %w", err)
 	}
 	target := filepath.Join(dir, m.Filename)
+	if progress != nil {
+		fmt.Fprintf(progress, "%s", downloadBanner(m, target))
+	}
 	if !force {
 		if ok, err := verifyFile(target, m); err == nil && ok {
+			if progress != nil {
+				fmt.Fprintf(progress, "we-minillm: model already present: %s\n", target)
+			}
 			return target, nil
 		}
 	}
@@ -114,6 +120,21 @@ func downloadModel(ctx context.Context, m modelinfo.Model, dir string, force boo
 	}
 	success = true
 	return target, nil
+}
+
+// downloadBanner describes the source, size, digest and destination of a
+// model download so the operator can fetch the file manually (for example
+// with curl or wget, possibly via a proxy) when the built-in download fails.
+func downloadBanner(m modelinfo.Model, target string) string {
+	return fmt.Sprintf("we-minillm: model %s, %d bytes, sha256 %s\nwe-minillm: source %s\nwe-minillm: target %s\n",
+		m.ID, m.Size, m.SHA256, m.URL, target)
+}
+
+// manualDownloadHint returns the manual-download instructions printed when a
+// download fails: the URL to fetch, the target path and the expected digest.
+func manualDownloadHint(m modelinfo.Model, target string) string {
+	return fmt.Sprintf("we-minillm: manual download: fetch %s (for example `curl -L -o %q %q` or `wget -O %q %q`, via a proxy if needed), place the complete file at %s, check `sha256sum %q` equals %s, then run `we-minillm download` again",
+		m.URL, target+".part", m.URL, target+".part", m.URL, target, target, m.SHA256)
 }
 
 // verifyFile reports whether path exists with the expected size and digest.

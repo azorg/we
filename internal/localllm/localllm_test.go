@@ -3,6 +3,7 @@
 package localllm
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/llm"
@@ -408,8 +410,8 @@ func TestProbeMinillm(t *testing.T) {
 		if found.BaseURL != srv.URL+"/v1" {
 			t.Errorf("BaseURL = %q, want %q", found.BaseURL, srv.URL+"/v1")
 		}
-		if found.API != llm.APIOpenAICompletions || found.Tools || found.ContextWindow != 8192 {
-			t.Errorf("found = %+v, want openai-completions, tools=false, context 8192", found)
+		if found.API != llm.APIOpenAICompletions || found.Tools || found.ContextWindow != DefaultMinillmContext {
+			t.Errorf("found = %+v, want openai-completions, tools=false, context %d", found, DefaultMinillmContext)
 		}
 	})
 
@@ -599,8 +601,8 @@ func TestStartMinillm(t *testing.T) {
 		if found.Model != "qwen3-0.6b" || found.Source != "we-minillm" {
 			t.Errorf("found = %+v, want model qwen3-0.6b from we-minillm", found)
 		}
-		if found.API != llm.APIOpenAICompletions || found.Tools || found.ContextWindow != 8192 {
-			t.Errorf("found = %+v, want openai-completions, tools=false, context 8192", found)
+		if found.API != llm.APIOpenAICompletions || found.Tools || found.ContextWindow != DefaultMinillmContext {
+			t.Errorf("found = %+v, want openai-completions, tools=false, context %d", found, DefaultMinillmContext)
 		}
 	})
 
@@ -748,21 +750,21 @@ func TestRuntimeProvider(t *testing.T) {
 	if modelCfg.Name != "we-minillm" || modelCfg.ContextWindow != 4096 || modelCfg.Tools {
 		t.Errorf("model = %+v, want name we-minillm, context 4096, tools false", modelCfg)
 	}
-	// A bare base URL gains /v1 and an unknown context falls back to 8192.
+	// A bare base URL gains /v1 and an unknown context falls back to the default.
 	bare := RuntimeProvider(&Found{BaseURL: "http://127.0.0.1:11435"})
 	if bare.BaseURL != "http://127.0.0.1:11435/v1" {
 		t.Errorf("BaseURL = %q, want http://127.0.0.1:11435/v1", bare.BaseURL)
 	}
-	if bare.Models[RuntimeModelID].ContextWindow != 8192 {
-		t.Errorf("ContextWindow = %d, want 8192", bare.Models[RuntimeModelID].ContextWindow)
+	if bare.Models[RuntimeModelID].ContextWindow != DefaultMinillmContext {
+		t.Errorf("ContextWindow = %d, want %d", bare.Models[RuntimeModelID].ContextWindow, DefaultMinillmContext)
 	}
 	// A nil discovery still yields a usable provider with an empty base URL.
 	empty := RuntimeProvider(nil)
 	if empty.API != llm.APIOpenAICompletions || empty.BaseURL != "" {
 		t.Errorf("nil provider = %+v, want openai-completions with empty base", empty)
 	}
-	if empty.Models[RuntimeModelID].ContextWindow != 8192 {
-		t.Errorf("nil ContextWindow = %d, want 8192", empty.Models[RuntimeModelID].ContextWindow)
+	if empty.Models[RuntimeModelID].ContextWindow != DefaultMinillmContext {
+		t.Errorf("nil ContextWindow = %d, want %d", empty.Models[RuntimeModelID].ContextWindow, DefaultMinillmContext)
 	}
 }
 
@@ -1305,6 +1307,179 @@ func TestRuntimeEnsureStartsAndCloses(t *testing.T) {
 		t.Errorf("Status = %q, want running line", status)
 	}
 	rt.Close()
+	rt.Close()
+}
+
+// TestProbeMinillmContextWindow checks that the server-advertised
+// context_window is used when present and the default otherwise.
+func TestProbeMinillmContextWindow(t *testing.T) {
+	body := `{"object":"list","data":[{"id":"qwen3-1.7b","object":"model","owned_by":"we-minillm","context_window":24576}]}`
+	srv, _ := minillmTestServer(t, body, http.StatusOK)
+	found := ProbeMinillm(srv.URL)
+	if found == nil || found.ContextWindow != 24576 || found.Model != "qwen3-1.7b" {
+		t.Fatalf("ProbeMinillm = %+v, want model qwen3-1.7b context 24576", found)
+	}
+	// Missing field keeps the default.
+	body = `{"object":"list","data":[{"id":"qwen3-0.6b","object":"model","owned_by":"we-minillm"}]}`
+	srv2, _ := minillmTestServer(t, body, http.StatusOK)
+	if got := ProbeMinillm(srv2.URL); got == nil || got.ContextWindow != DefaultMinillmContext {
+		t.Fatalf("ProbeMinillm = %+v, want default context %d", got, DefaultMinillmContext)
+	}
+}
+
+// TestMinillmModelPathNewest checks that the most recently downloaded catalog
+// GGUF wins in the agent models directory.
+func TestMinillmModelPathNewest(t *testing.T) {
+	t.Setenv("WE_MINILLM_MODEL", "")
+	t.Setenv("HOME", t.TempDir())
+	agentDir := t.TempDir()
+	dir := filepath.Join(agentDir, "models")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	oldFile := filepath.Join(dir, minillmModelFile)
+	newFile := filepath.Join(dir, "Qwen3-1.7B-Q4_K_M.gguf")
+	for _, f := range []string{oldFile, newFile} {
+		if err := os.WriteFile(f, []byte("weights"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	oldTime := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(oldFile, oldTime, oldTime); err != nil {
+		t.Fatal(err)
+	}
+	if got := MinillmModelPath(agentDir); got != newFile {
+		t.Errorf("MinillmModelPath = %q, want newest %q", got, newFile)
+	}
+	// Non-GGUF files are ignored.
+	if err := os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := MinillmModelPath(agentDir); got != newFile {
+		t.Errorf("MinillmModelPath after txt = %q, want %q", got, newFile)
+	}
+}
+
+// TestMinillmNeedsDownload checks the first-run download offer predicate.
+func TestMinillmNeedsDownload(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("WE_MINILLM_MODEL", "")
+	t.Setenv("WE_LOCAL_LLM", "auto")
+	t.Setenv("WE_MINILLM_BIN", writeFakeMinillm(t, "#!/bin/sh\nexit 0\n"))
+	agentDir := t.TempDir()
+	if !MinillmNeedsDownload(agentDir) {
+		t.Error("MinillmNeedsDownload = false, want true with executable and no weights")
+	}
+	t.Setenv("WE_MINILLM_MODEL", writeModelWeights(t))
+	if MinillmNeedsDownload(agentDir) {
+		t.Error("MinillmNeedsDownload = true with weights present")
+	}
+	t.Setenv("WE_MINILLM_MODEL", "")
+	t.Setenv("WE_LOCAL_LLM", "off")
+	if MinillmNeedsDownload(agentDir) {
+		t.Error("MinillmNeedsDownload = true with WE_LOCAL_LLM=off")
+	}
+}
+
+// TestMinillmModelsAndDownload checks the catalog query and the download
+// wrapper around the we-minillm executable.
+func TestMinillmModelsAndDownload(t *testing.T) {
+	script := "#!/bin/sh\n" +
+		"if [ \"$1\" = \"models\" ]; then\n" +
+		"  printf 'qwen3-0.6b\\t396705472\\t16384\\tQwen3-0.6B-Q4_K_M.gguf\\tdefault\\n'\n" +
+		"  printf 'qwen3-1.7b\\t1107409472\\t16384\\tQwen3-1.7B-Q4_K_M.gguf\\t-\\n'\n" +
+		"  printf 'bad line\\n'\n" +
+		"  exit 0\n" +
+		"fi\n" +
+		"echo 'we-minillm: downloaded 1.0 / 2.0 MB' >&2\n" +
+		"echo 'model ready: /tmp/Qwen3-0.6B-Q4_K_M.gguf'\n"
+	t.Setenv("WE_MINILLM_BIN", writeFakeMinillm(t, script))
+	models := MinillmModels()
+	if len(models) != 2 {
+		t.Fatalf("MinillmModels = %+v, want 2 parsed lines", models)
+	}
+	if models[0].ID != "qwen3-0.6b" || !models[0].Default || models[0].Size != 396705472 || models[0].ContextWindow != 16384 {
+		t.Errorf("first model = %+v", models[0])
+	}
+	if models[1].ID != "qwen3-1.7b" || models[1].Default || models[1].Filename != "Qwen3-1.7B-Q4_K_M.gguf" {
+		t.Errorf("second model = %+v", models[1])
+	}
+	var progress []string
+	path, err := DownloadMinillm(context.Background(), t.TempDir(), "qwen3-1.7b", func(line string) { progress = append(progress, line) })
+	if err != nil || path != "/tmp/Qwen3-0.6B-Q4_K_M.gguf" {
+		t.Fatalf("DownloadMinillm = %q/%v", path, err)
+	}
+	if len(progress) == 0 || !strings.Contains(progress[0], "downloaded") {
+		t.Errorf("progress = %v, want downloader stderr lines", progress)
+	}
+	// Failure reports the downloader diagnostic line.
+	t.Setenv("WE_MINILLM_BIN", writeFakeMinillm(t, "#!/bin/sh\necho 'we-minillm download: boom' >&2\nexit 1\n"))
+	if _, err := DownloadMinillm(context.Background(), t.TempDir(), "", nil); err == nil || !strings.Contains(err.Error(), "boom") {
+		t.Errorf("DownloadMinillm failure = %v, want boom", err)
+	}
+	// Missing executable and missing output are errors.
+	t.Setenv("WE_MINILLM_BIN", filepath.Join(t.TempDir(), "missing"))
+	if _, err := DownloadMinillm(context.Background(), t.TempDir(), "", nil); err == nil {
+		t.Error("DownloadMinillm without executable = nil error")
+	}
+	t.Setenv("WE_MINILLM_BIN", writeFakeMinillm(t, "#!/bin/sh\nexit 0\n"))
+	if _, err := DownloadMinillm(context.Background(), t.TempDir(), "", nil); err == nil {
+		t.Error("DownloadMinillm without model path = nil error")
+	}
+	t.Setenv("WE_MINILLM_BIN", writeFakeMinillm(t, "#!/bin/sh\nexit 0\n"))
+	if got := MinillmModels(); got != nil {
+		t.Errorf("MinillmModels on empty output = %+v, want nil", got)
+	}
+}
+
+// TestStartMinillmWithContext checks that a custom context is passed and
+// reported.
+func TestStartMinillmWithContext(t *testing.T) {
+	t.Setenv("WE_MINILLM_MODEL", writeModelWeights(t))
+	t.Setenv("WE_MINILLM_BIN", writeFakeMinillm(t, "#!/bin/sh\necho \"listening on http://$3\"\nexec sleep 30\n"))
+	found, cleanup := StartMinillmWithContext(t.TempDir(), "http://127.0.0.1:18996", 32768)
+	defer cleanup()
+	if found == nil {
+		t.Fatal("StartMinillmWithContext = nil, want found")
+	}
+	if found.ContextWindow != 32768 {
+		t.Errorf("ContextWindow = %d, want 32768", found.ContextWindow)
+	}
+}
+
+// TestRuntimeOptionsAndDownload checks Runtime context settings and the
+// download wrapper.
+func TestRuntimeOptionsAndDownload(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("WE_MINILLM_URL", "http://127.0.0.1:1")
+	t.Setenv("WE_MINILLM_MODEL", "")
+	script := "#!/bin/sh\nif [ \"$1\" = \"models\" ]; then exit 0; fi\n" +
+		"echo 'we-minillm: downloaded 1.0 / 2.0 MB' >&2\necho 'model ready: /tmp/m.gguf'\n"
+	t.Setenv("WE_MINILLM_BIN", writeFakeMinillm(t, script))
+	var nilRuntime *Runtime
+	if nilRuntime.NeedsDownload() || nilRuntime.Context() != DefaultMinillmContext {
+		t.Error("nil Runtime option helpers returned unexpected values")
+	}
+	if _, err := nilRuntime.Download(context.Background(), "", nil); err == nil {
+		t.Error("nil Runtime Download = nil error")
+	}
+	rt := NewRuntime(t.TempDir())
+	if got := rt.Context(); got != DefaultMinillmContext {
+		t.Errorf("Context = %d, want %d", got, DefaultMinillmContext)
+	}
+	rt.SetContext(32768)
+	rt.SetContext(0)
+	if got := rt.Context(); got != 32768 {
+		t.Errorf("Context after SetContext(0) = %d, want 32768", got)
+	}
+	rt.Close()
+	if !rt.NeedsDownload() {
+		t.Error("NeedsDownload = false, want true")
+	}
+	path, err := rt.Download(context.Background(), "qwen3-0.6b", nil)
+	if err != nil || path != "/tmp/m.gguf" {
+		t.Errorf("Runtime.Download = %q/%v", path, err)
+	}
 	rt.Close()
 }
 

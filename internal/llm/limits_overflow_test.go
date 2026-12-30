@@ -15,6 +15,7 @@ func TestIsContextOverflow(t *testing.T) {
 	}{
 		{"nil", nil, false},
 		{"400 context length", &HTTPError{StatusCode: 400, Body: "context length exceeded"}, true},
+		{"400 context limit", &HTTPError{StatusCode: 400, Body: "prompt is 10 tokens, context limit is 8"}, true},
 		{"413 too many tokens", &HTTPError{StatusCode: 413, Body: "too many tokens"}, true},
 		{"422 max context", &HTTPError{StatusCode: 422, Body: "maximum context length exceeded"}, true},
 		{"500 context window not overflow candidate", &HTTPError{StatusCode: 500, Body: "context window exceeded"}, false},

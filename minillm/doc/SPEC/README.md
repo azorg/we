@@ -4,9 +4,9 @@
 |---|---|
 | Файл | `minillm/doc/SPEC/README.md` |
 | Проект | `minillm` (подпроект We Extend) |
-| Версия | 0.0.2 |
-| Дата | 2026-12-30 |
-| Статус | ACTIVE (базовое ядро и runtime-псевдомодель реализованы, PLAN-0128) |
+| Версия | 0.0.3 |
+| Дата | 2026-12-31 |
+| Статус | ACTIVE (базовое ядро, runtime-псевдомодель и компактный профиль реализованы, PLAN-0128) |
 
 ## Состав
 
@@ -24,7 +24,7 @@
 3. IDEA (`minillm/IDEA.md`) информативная; при расхождении действует этот
    SPEC.
 4. Изменения поведения начинаются с требования; архитектурные решения —
-   ADR-0095, ADR-0096 и последующие ADR.
+   ADR-0095, ADR-0096, ADR-0097 и последующие ADR.
 
 ## Ссылки
 
@@ -32,6 +32,8 @@
 - [RS-0001](../ai/research/0001.local-minillm-feasibility.md)
 - [ADR-0095](../ai/adr/0095-minillm-local-llm.md)
 - [ADR-0096](../ai/adr/0096-minillm-runtime-pseudo-model.md)
+- [ADR-0097](../ai/adr/0097-minillm-compact-profile-and-model-catalog.md)
 - [PLAN-0128](../ai/plans/0128.plan-minillm.md)
 - [QA-0127](../../../doc/ai/qa/0127.minillm-local-llm.md)
 - [QA-0129](../../../../doc/ai/qa/0129.minillm-runtime-pseudo-model.md) — протокол проверки runtime-псевдомодели `we/minillm`
+- [QA-0130](../../../../doc/ai/qa/0130.minillm-compact-profile-and-catalog.md) — протокол проверки компактного профиля, каталога моделей и загрузки с согласия

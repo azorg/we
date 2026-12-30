@@ -190,6 +190,8 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "max-tokens", Type: "int", Default: "config/default", Desc: "maximum tokens per model response"},
 				{Name: "max-steps", Type: "int", Default: "config/default", Desc: "step checkpoint interval (productive windows continue automatically)"},
 				{Name: "minillm", Type: "bool", Desc: "use the runtime we/minillm pseudo-model (requires we-minillm)"},
+				{Name: "minillm-full", Type: "bool", Desc: "with --minillm: use the full prompt profile (AGENTS.md, skills, tools) instead of the compact one"},
+				{Name: "minillm-context", Type: "int", Default: "16384", Desc: "with --minillm: context window in tokens (512..32768)"},
 			},
 			Examples: []string{
 				`we run "read README.md and summarize it"`,
@@ -561,6 +563,8 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "no-tools", Type: "bool", Desc: "disable all tools"},
 				{Name: "no-builtin-tools", Type: "bool", Desc: "disable built-in tools (MCP tools remain)"},
 				{Name: "minillm", Type: "bool", Desc: "use the runtime we/minillm pseudo-model (requires we-minillm)"},
+				{Name: "minillm-full", Type: "bool", Desc: "with --minillm: use the full prompt profile (AGENTS.md, skills, tools) instead of the compact one"},
+				{Name: "minillm-context", Type: "int", Default: "16384", Desc: "with --minillm: context window in tokens (512..32768)"},
 			},
 			Examples: []string{
 				`we tui`,

@@ -71,8 +71,9 @@ tags: [модели, провайдеры, llm, стоимость, энерги
 4. `we-minillm serve` — запускается как дочерний процесс, только если
    `we-minillm` ещё не запущен, найден исполняемый файл `we-minillm`
    (`WE_MINILLM_BIN`, рядом с `we` или в `PATH`) и веса
-   `WE_MINILLM_MODEL` / `<agentDir>/models/Qwen3-0.6B-Q4_K_M.gguf` /
-   `~/.we/models/Qwen3-0.6B-Q4_K_M.gguf`.
+   `WE_MINILLM_MODEL` или самый свежий каталоговый `*.gguf` в
+   `<agentDir>/models` / `~/.we/models` (`Qwen3-0.6B-Q4_K_M.gguf`,
+   `Qwen3-1.7B-Q4_K_M.gguf`, `Qwen3-4B-Q4_K_M.gguf`).
 
 Режим задаёт `WE_LOCAL_LLM`: `auto` (по умолчанию), `off` (отключить
 автоматический fallback), `ollama`, `llamacpp`, `minillm`. Опросам
@@ -83,34 +84,50 @@ runtime-псевдомодель `we/minillm` (пустой `default-model` за
 ### Явный выбор `we/minillm`
 
 Runtime-псевдомодель `we/minillm` (провайдер `we`, API
-`openai-completions`, контекст 8192) живёт только в памяти процесса: она
-не пишется в `models.yaml` и не попадает в `/model`, `/models` и
-`we models list`; имя провайдера `we` в `models.yaml` зарезервировано.
-Псевдомодель резолвится только при доступном `we-minillm` (запущенном
-или запускаемом из исполняемого файла и весов).
+`openai-completions`, контекст 16384 по умолчанию) живёт только в памяти
+процесса: она не пишется в `models.yaml` и не попадает в `/model`,
+`/models` и `we models list`; имя провайдера `we` в `models.yaml`
+зарезервировано. Псевдомодель резолвится только при доступном
+`we-minillm` (запущенном или запускаемом из исполняемого файла и весов).
 
 ```bash
 we minillm               # статус доступности we/minillm (код 0/1)
 we run --minillm "..."   # явно выбрать we/minillm
 we tui --minillm         # явно выбрать we/minillm в TUI
+we run --minillm --minillm-full --minillm-context 16384 "..."
 ```
 
-- `/minillm [on|status|off]` в TUI: `on` (или без аргументов) включает
-  `we/minillm` в текущей сессии, `status` показывает доступность без
-  запуска процесса, `off` возвращает настроенную модель; `models.yaml` и
-  `last-model` не изменяются.
+- `/minillm [on|status|off] [-c N|--context N] [--full]` в TUI: `on` (или
+  без аргументов) включает `we/minillm` в текущей сессии, `status`
+  показывает доступность без запуска процесса, `off` возвращает
+  настроенную модель; `models.yaml` и `last-model` не изменяются.
+- Компактный профиль по умолчанию: для `we/minillm` не отправляются
+  `AGENTS.md`/`CLAUDE.md`, каталог навыков и схемы инструментов; полный
+  профиль — `--full` или `--minillm-full`; окно контекста — `-c N` /
+  `--minillm-context N` (512..32768, по умолчанию 16384).
+- Загрузка только с согласия: `/minillm` без весов и первый запуск
+  `we tui` при пустом `models.yaml` спрашивают `y/N` (y — модель по
+  умолчанию, 2/3 — `qwen3-1.7b`/`qwen3-4b, n — отказ); `we run` веса не
+  скачивает.
 - `WE_LOCAL_LLM=off` отключает только автоматический fallback: явные
   `/minillm`, `we minillm` и `--minillm` работают.
 - `we-minillm` принимает `minillm` как алиас модели
-  (`/v1/chat/completions`, `/v1/models/minillm`).
+  (`/v1/chat/completions`, `/v1/models/minillm`); `/v1/models` содержит
+  `context_window`.
 - `make install` собирает и устанавливает `we-minillm` рядом с `we`
   (`make uninstall` удаляет, только Linux).
 
 ```bash
-make build-minillm       # bin/we-minillm (отдельный модуль, только Linux)
-we-minillm download      # веса Qwen3-0.6B Q4_K_M (Apache-2.0) в ~/.we/models
-we-minillm serve         # OpenAI-совместимый API на 127.0.0.1
+make build-minillm                  # bin/we-minillm (отдельный модуль, только Linux)
+we-minillm models                   # каталог: qwen3-0.6b, qwen3-1.7b, qwen3-4b
+we-minillm download                 # веса Qwen3-0.6B Q4_K_M (Apache-2.0) в ~/.we/models
+we-minillm download -model qwen3-1.7b
+we-minillm serve                    # OpenAI-совместимый API на 127.0.0.1, контекст 16384
 ```
+
+`we-minillm download` печатает URL источника, размер, SHA-256 и путь
+назначения; при сбое — ту же информацию и подсказку ручной загрузки
+(`curl`/`wget`, при необходимости через прокси, проверка `sha256sum`).
 
 ## Локальные модели и диагностика
 

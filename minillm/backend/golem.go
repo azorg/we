@@ -92,7 +92,7 @@ func (b *GolemBackend) Generate(ctx context.Context, req Request, emit func(piec
 		return Result{}, errors.New("backend: empty prompt")
 	}
 	if len(ids) >= b.contextSize {
-		return Result{}, fmt.Errorf("backend: prompt is %d tokens, context limit is %d", len(ids), b.contextSize)
+		return Result{}, fmt.Errorf("%w: prompt is %d tokens, context limit is %d", ErrContextOverflow, len(ids), b.contextSize)
 	}
 	maxTokens := req.MaxTokens
 	if maxTokens <= 0 {
@@ -105,7 +105,7 @@ func (b *GolemBackend) Generate(ctx context.Context, req Request, emit func(piec
 		maxTokens = room
 	}
 	if maxTokens <= 0 {
-		return Result{}, fmt.Errorf("backend: no room left in context %d", b.contextSize)
+		return Result{}, fmt.Errorf("%w: no room left in context %d", ErrContextOverflow, b.contextSize)
 	}
 	b.model.Forward.Reset()
 	var hidden []float32
