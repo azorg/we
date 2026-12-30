@@ -144,6 +144,37 @@ IMPORTED_DEFS(d)
 `, false, []analysisRow{
 			{"macro", "make_defs", "", 1, 1}, {"func", "kept", "", 4, 4}, {"prototype", "next", "", 6, 6},
 		}},
+		{"interleaved declarator attributes", "annotated.c", `static __printf(1, 2) void info(const char *fmt, ...) {}
+static void __section(".early") boot(void) {}
+void __attribute((constructor)) setup(void) {}
+`, false, []analysisRow{{"func", "info", "", 1, 1}, {"func", "boot", "", 2, 2}, {"func", "setup", "", 1 + 2, 1 + 2}}},
+		{"partial interleaved attribute", "cut.c", `static void __section(".early") boot(void)`, true, nil},
+		{"function returning a function pointer", "callback.c", `int (*select_callback(int key))(void) { return 0; }
+int (*slot)(int);
+int (*lookup(int key))(void);
+`, false, []analysisRow{{"func", "select_callback", "", 1, 1}, {"prototype", "lookup", "", 1 + 2, 1 + 2}}},
+		{"partial function returning a function pointer", "cut.c", `int (*select_callback(int key))(void)`, true, nil},
+		{"macro-computed function name", "template.c", `void XOR_FUNC_NAME(2)(unsigned long size) {}
+int kept(void);`, false, []analysisRow{{"prototype", "kept", "", 2, 2}}},
+		{"partial macro-computed function name", "cut.c", `void XOR_FUNC_NAME(2)(unsigned long size)`, true, nil},
+		{"explicit initializer entries", "table.h", `#if FEATURE
+UNUSUAL_DEV(1, "device"),
+UNUSUAL_DEV(2, "second"),
+#endif
+{ .value = 2 },
+0, 4,
+__NR_open,
+`, false, nil},
+		{"partial initializer macro group", "cut.h", `UNUSUAL_DEV(1, "device"`, true, nil},
+		{"partial initializer after entry", "cut.h", "{ .value = 2 },\nint cut(void)", true, nil},
+		{"partial initializer without separator", "cut.h", "{ .value = 2 }", true, nil},
+		{"aggregate member substitution", "members.h", `struct Named {
+    unsigned count;
+    BPMP_ABI_EMPTY
+};
+struct Box { struct { int value; } class; };`, false, []analysisRow{{"struct", "Named", "", 1, 4}, {"struct", "Box", "", 1 + 4, 1 + 4}}},
+		{"member substitution cannot end a field", "cut.h", "struct Cut {\n    int field\n    BPMP_ABI_EMPTY\n};", true,
+			[]analysisRow{{"struct", "Cut", "", 1, 4}}},
 		{"aggregate attribute suffix", "aggregate.h", `struct Named { int x; } __packed __aligned(8);
 struct { int x; } saved __attribute((common));
 int kept(void);
@@ -172,6 +203,10 @@ int kept(void) { return 0; }
 		{"machine descriptor missing initializer", "cut.c", "MACHINE_START(board, \"board\")\n.init = ,\nMACHINE_END", true, nil},
 		{"linker sections", "module.lds.h", "#if CONFIG\nSECTIONS { .code : { BYTE(0) } }\n#endif", false, nil},
 		{"partial linker sections", "module.lds.h", "SECTIONS { .code : { BYTE(0) }", true, nil},
+		{"cplusplus linkage guards", "drm.h", "#if defined(__cplusplus)\nextern \"C\" {\n#endif\nstruct drm_a { int x; };\n#if defined(__cplusplus)\n}\n#endif\nint kept(void);\n", false, []analysisRow{
+			{"struct", "drm_a", "", 4, 4}, {"prototype", "kept", "", 8, 8},
+		}},
+		{"unclosed cplusplus linkage guard", "cut.h", "#if defined(__cplusplus)\nextern \"C\" {\n#endif\nint kept(void);\n", true, []analysisRow{{"prototype", "kept", "", 4, 4}}},
 		{"assembly macros", "assembly.h", `#ifdef __ASSEMBLER__
 .macro save reg
   .irp n, 0, 1
@@ -185,6 +220,27 @@ int kept(void) { return 0; }
 int kept(void);
 #endif
 `, false, []analysisRow{{"prototype", "kept", "", 11, 11}}},
+		{"assembly directive boundaries", "assembly.h", `#ifdef __ASSEMBLER__
+.equ .Lreg, 12
+reg .req x12
+.cfi_sections .eh_frame, .debug_frame
+#else
+int kept(void);
+#endif
+`, false, []analysisRow{{"prototype", "kept", "", 6, 6}}},
+		{"partial assembly equate", "cut.h", "#ifdef __ASSEMBLER__\n.equ .Lreg,\n#endif", true, nil},
+		{"assembly directive cannot terminate a C declaration", "cut.h", "int cut(void)\n.equ .Lreg, 12\nint kept(void);", true,
+			[]analysisRow{{"prototype", "kept", "", 1 + 2, 1 + 2}}},
+		{"assembly alternative macro heads", "assembly.h", `#ifndef BIG_ENDIAN
+.macro regs_to_64, rd, a, b
+#else
+.macro regs_to_64, rd, b, a
+#endif
+orr \rd, \a, \b
+.endm
+int kept(void);
+`, false, []analysisRow{{"prototype", "kept", "", 8, 8}}},
+		{"assembly macro straddling conditional branches", "cut.h", "#if SWITCH\n.macro save reg\n#else\n.endm\n#endif", true, nil},
 		{"partial assembly macro", "cut.h", "int kept(void);\n.macro save reg\n/* .endm */", true,
 			[]analysisRow{{"prototype", "kept", "", 1, 1}}},
 		{"partial assembly repeat", "cut.h", ".macro save reg\n.irp n, 0, 1\n.endm", true, nil},
