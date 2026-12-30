@@ -190,7 +190,6 @@ func TestJSTSAnalyzerLimits(t *testing.T) {
 		t.Fatalf("interrupted analysis returned %d bytes, error %v", len(raw), err)
 	}
 	for _, source := range []string{
-		strings.Repeat("function f() {}\n", idxlua.MaxRows+1),
 		strings.Repeat("`x${", 300) + "0" + strings.Repeat("}`", 300),
 		strings.Repeat("x;", 40000),
 	} {

@@ -8,7 +8,7 @@ CONSTANTS
 const (
 
 	// MaxRows bounds the number of declarations in one reply.
-	MaxRows = 100_000
+	MaxRows = 220_000
 
 	// MaxReplyBytes bounds the encoded reply sent to the index host.
 	MaxReplyBytes = 64 << 20

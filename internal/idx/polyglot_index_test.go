@@ -337,10 +337,11 @@ func TestAnalyzerFailurePreservesSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	overLimit := strings.Repeat("def f(): pass\n", maxAnalysisRows+1)
+	// Exercise a real analyzer refusal without generating a file at the row ceiling.
+	overLimit := "def " + strings.Repeat("x", 4097) + "(): pass\n"
 	writeFile(t, root, "app.py", overLimit)
-	if _, err := Build(root); err == nil {
-		t.Fatal("Build accepted an analyzer limit failure")
+	if _, err := Build(root); err == nil || !strings.Contains(err.Error(), "field size limit") {
+		t.Fatalf("Build: got %v, want analyzer field size refusal", err)
 	}
 	after, err := os.ReadFile(cache)
 	if err != nil {

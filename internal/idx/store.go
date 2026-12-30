@@ -32,7 +32,7 @@ const (
 	storePolicyVersion = "default-v2"
 
 	// storeAnalyzerVersion versions the built-in analyzers and their output.
-	storeAnalyzerVersion = "builtin-polyglot-v2"
+	storeAnalyzerVersion = "builtin-polyglot-linux-limits"
 
 	// storeFormats lists the formats indexed by this build.
 	storeFormats = "go,doc,c,cpp,c-family,csharp,rust,lua,python,js,ts,bash"

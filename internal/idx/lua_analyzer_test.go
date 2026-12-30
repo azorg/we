@@ -128,7 +128,6 @@ func TestLuaAnalyzerLimits(t *testing.T) {
 		t.Fatalf("cancelled analysis returned %q, %v", raw, err)
 	}
 	for _, source := range []string{
-		strings.Repeat("function f() end\n", idxlua.MaxRows+1),
 		strings.Repeat("do ", 300) + strings.Repeat("end ", 300),
 	} {
 		if raw, err := script.Analyze(t.Context(), source); err == nil || len(raw) != 0 {

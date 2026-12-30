@@ -1,0 +1,2014 @@
+{
+  "archive_sha256": "e56c8356dda01136a6041c6ef832bd0ec99bd2d35dff97832aa5ec10ed014304",
+  "builds": [
+    {
+      "build_json": "",
+      "end_bytes": {},
+      "exit": 1,
+      "max_rss_kib": 3802172,
+      "peak_sample_100ms": {},
+      "run": 1,
+      "stderr": "we idx build: idx: analyze \"drivers/gpu/drm/amd/include/asic_reg/dcn/dcn_3_2_0_sh_mask.h\" (c-family): idxlua: row count limit exceeded (100000 rows)\n",
+      "sys_s": 3.474966,
+      "timeout_900s": false,
+      "user_s": 509.73513,
+      "wall_s": 249.0
+    }
+  ],
+  "freshness": {
+    "initial": {
+      "command": [
+        "we",
+        "idx",
+        "build",
+        "--root",
+        "COPY",
+        "--json"
+      ],
+      "exit": 0,
+      "json": {
+        "cache": "CACHE/621aa9c21b712568.db",
+        "decls": 2,
+        "docs": 0,
+        "files": 1,
+        "packages": 0,
+        "root": "COPY",
+        "schema-version": 2
+      },
+      "stderr": "",
+      "stdout_bytes": 291,
+      "stdout_sha256": "fe6bb47a2a9c170768d81bba113de9dc2dba2c5fec6fc1f46627bf5c6c1896fe",
+      "wall_s": 0.037
+    },
+    "operations": [
+      {
+        "assertions": true,
+        "clean_build": {
+          "command": [
+            "we",
+            "idx",
+            "build",
+            "--root",
+            "COPY",
+            "--json"
+          ],
+          "exit": 0,
+          "json": {
+            "cache": "CACHE/621aa9c21b712568.db",
+            "decls": 2,
+            "docs": 0,
+            "files": 1,
+            "packages": 0,
+            "root": "COPY",
+            "schema-version": 2
+          },
+          "stderr": "",
+          "stdout_bytes": 292,
+          "stdout_sha256": "05d956a5952a9534cb8693c0656b5b18297753677269d3f175afed51c4dd7816",
+          "wall_s": 0.039
+        },
+        "clean_query": {
+          "command": [
+            "we",
+            "idx",
+            "sym",
+            "--root",
+            "COPY",
+            "we_stage1_sqrt",
+            "--json"
+          ],
+          "exit": 0,
+          "json": {
+            "action": "sym",
+            "count": 1,
+            "hits": [
+              {
+                "end": 40,
+                "kind": "func",
+                "name": "we_stage1_sqrt",
+                "path": "lib/math/int_sqrt.c",
+                "start": 20
+              }
+            ],
+            "query": "we_stage1_sqrt"
+          },
+          "stderr": "",
+          "stdout_bytes": 220,
+          "stdout_sha256": "ea239460c385c156c20846ba319f935ed243cbd31e4a64f97f4f5952516c276c",
+          "wall_s": 0.028
+        },
+        "equal": true,
+        "expected_count": 1,
+        "expected_path": "lib/math/int_sqrt.c",
+        "first": {
+          "command": [
+            "we",
+            "idx",
+            "sym",
+            "--root",
+            "COPY",
+            "we_stage1_sqrt",
+            "--json"
+          ],
+          "exit": 0,
+          "json": {
+            "action": "sym",
+            "count": 1,
+            "hits": [
+              {
+                "end": 40,
+                "kind": "func",
+                "name": "we_stage1_sqrt",
+                "path": "lib/math/int_sqrt.c",
+                "start": 20
+              }
+            ],
+            "query": "we_stage1_sqrt"
+          },
+          "stderr": "",
+          "stdout_bytes": 220,
+          "stdout_sha256": "ea239460c385c156c20846ba319f935ed243cbd31e4a64f97f4f5952516c276c",
+          "wall_s": 0.042
+        },
+        "old": {
+          "command": [
+            "we",
+            "idx",
+            "refs",
+            "--root",
+            "COPY",
+            "int_sqrt(",
+            "--json"
+          ],
+          "exit": 1,
+          "json": {
+            "action": "refs",
+            "count": 0,
+            "query": "int_sqrt("
+          },
+          "stderr": "",
+          "stdout_bytes": 61,
+          "stdout_sha256": "3e97303f6153398cf1978bc49b0ff20115797b904c03f26947a9bbbd68d716b8",
+          "wall_s": 0.028
+        },
+        "old_sym": {
+          "command": [
+            "we",
+            "idx",
+            "sym",
+            "--root",
+            "COPY",
+            "int_sqrt",
+            "--json"
+          ],
+          "exit": 0,
+          "json": {
+            "action": "sym",
+            "count": 1,
+            "hits": [
+              {
+                "end": 69,
+                "kind": "func",
+                "name": "int_sqrt64",
+                "path": "lib/math/int_sqrt.c",
+                "start": 49
+              }
+            ],
+            "query": "int_sqrt"
+          },
+          "stderr": "",
+          "stdout_bytes": 210,
+          "stdout_sha256": "176835e15d3b45e7fa95bf8cba93c84daf7fea18884f1acb3baf15ca4b3cf85a",
+          "wall_s": 0.027
+        },
+        "operation": "replace",
+        "stale_path": null
+      },
+      {
+        "assertions": true,
+        "clean_build": {
+          "command": [
+            "we",
+            "idx",
+            "build",
+            "--root",
+            "COPY",
+            "--json"
+          ],
+          "exit": 0,
+          "json": {
+            "cache": "CACHE/621aa9c21b712568.db",
+            "decls": 3,
+            "docs": 0,
+            "files": 1,
+            "packages": 0,
+            "root": "COPY",
+            "schema-version": 2
+          },
+          "stderr": "",
+          "stdout_bytes": 292,
+          "stdout_sha256": "b319d7281a45a7886ddf7cfb92fb127834e1325468dd64a18e38cc8f1004e03e",
+          "wall_s": 0.04
+        },
+        "clean_query": {
+          "command": [
+            "we",
+            "idx",
+            "sym",
+            "--root",
+            "COPY",
+            "we_stage1_append",
+            "--json"
+          ],
+          "exit": 0,
+          "json": {
+            "action": "sym",
+            "count": 1,
+            "hits": [
+              {
+                "end": 73,
+                "kind": "func",
+                "name": "we_stage1_append",
+                "path": "lib/math/int_sqrt.c",
+                "start": 73
+              }
+            ],
+            "query": "we_stage1_append"
+          },
+          "stderr": "",
+          "stdout_bytes": 224,
+          "stdout_sha256": "9b5b55c70f805bf734ab9ad8e5427614d35d505a9f10271b6178675f59faeb08",
+          "wall_s": 0.031
+        },
+        "equal": true,
+        "expected_count": 1,
+        "expected_path": "lib/math/int_sqrt.c",
+        "first": {
+          "command": [
+            "we",
+            "idx",
+            "sym",
+            "--root",
+            "COPY",
+            "we_stage1_append",
+            "--json"
+          ],
+          "exit": 0,
+          "json": {
+            "action": "sym",
+            "count": 1,
+            "hits": [
+              {
+                "end": 73,
+                "kind": "func",
+                "name": "we_stage1_append",
+                "path": "lib/math/int_sqrt.c",
+                "start": 73
+              }
+            ],
+            "query": "we_stage1_append"
+          },
+          "stderr": "",
+          "stdout_bytes": 224,
+          "stdout_sha256": "9b5b55c70f805bf734ab9ad8e5427614d35d505a9f10271b6178675f59faeb08",
+          "wall_s": 0.04
+        },
+        "old": {
+          "command": [
+            "we",
+            "idx",
+            "refs",
+            "--root",
+            "COPY",
+            "int_sqrt(",
+            "--json"
+          ],
+          "exit": 1,
+          "json": {
+            "action": "refs",
+            "count": 0,
+            "query": "int_sqrt("
+          },
+          "stderr": "",
+          "stdout_bytes": 61,
+          "stdout_sha256": "3e97303f6153398cf1978bc49b0ff20115797b904c03f26947a9bbbd68d716b8",
+          "wall_s": 0.028
+        },
+        "old_sym": {
+          "command": [
+            "we",
+            "idx",
+            "sym",
+            "--root",
+            "COPY",
+            "int_sqrt",
+            "--json"
+          ],
+          "exit": 0,
+          "json": {
+            "action": "sym",
+            "count": 1,
+            "hits": [
+              {
+                "end": 69,
+                "kind": "func",
+                "name": "int_sqrt64",
+                "path": "lib/math/int_sqrt.c",
+                "start": 49
+              }
+            ],
+            "query": "int_sqrt"
+          },
+          "stderr": "",
+          "stdout_bytes": 210,
+          "stdout_sha256": "176835e15d3b45e7fa95bf8cba93c84daf7fea18884f1acb3baf15ca4b3cf85a",
+          "wall_s": 0.027
+        },
+        "operation": "append",
+        "stale_path": null
+      },
+      {
+        "assertions": true,
+        "clean_build": {
+          "command": [
+            "we",
+            "idx",
+            "build",
+            "--root",
+            "COPY",
+            "--json"
+          ],
+          "exit": 0,
+          "json": {
+            "cache": "CACHE/621aa9c21b712568.db",
+            "decls": 3,
+            "docs": 0,
+            "files": 1,
+            "packages": 0,
+            "root": "COPY",
+            "schema-version": 2
+          },
+          "stderr": "",
+          "stdout_bytes": 292,
+          "stdout_sha256": "a92e52ea414a9f0aab34329617f9df5c37401cb10a9906993daf01ef6a756b7c",
+          "wall_s": 0.039
+        },
+        "clean_query": {
+          "command": [
+            "we",
+            "idx",
+            "sym",
+            "--root",
+            "COPY",
+            "we_stage1_append",
+            "--json"
+          ],
+          "exit": 0,
+          "json": {
+            "action": "sym",
+            "count": 1,
+            "hits": [
+              {
+                "end": 73,
+                "kind": "func",
+                "name": "we_stage1_append",
+                "path": "lib/math/int_sqrt_renamed.c",
+                "start": 73
+              }
+            ],
+            "query": "we_stage1_append"
+          },
+          "stderr": "",
+          "stdout_bytes": 232,
+          "stdout_sha256": "568da596603a63f5434787ed3295854c396c634ba6fa83e67edb24955e100584",
+          "wall_s": 0.03
+        },
+        "equal": true,
+        "expected_count": 1,
+        "expected_path": "lib/math/int_sqrt_renamed.c",
+        "first": {
+          "command": [
+            "we",
+            "idx",
+            "sym",
+            "--root",
+            "COPY",
+            "we_stage1_append",
+            "--json"
+          ],
+          "exit": 0,
+          "json": {
+            "action": "sym",
+            "count": 1,
+            "hits": [
+              {
+                "end": 73,
+                "kind": "func",
+                "name": "we_stage1_append",
+                "path": "lib/math/int_sqrt_renamed.c",
+                "start": 73
+              }
+            ],
+            "query": "we_stage1_append"
+          },
+          "stderr": "",
+          "stdout_bytes": 232,
+          "stdout_sha256": "568da596603a63f5434787ed3295854c396c634ba6fa83e67edb24955e100584",
+          "wall_s": 0.042
+        },
+        "old": {
+          "command": [
+            "we",
+            "idx",
+            "refs",
+            "--root",
+            "COPY",
+            "int_sqrt(",
+            "--json"
+          ],
+          "exit": 1,
+          "json": {
+            "action": "refs",
+            "count": 0,
+            "query": "int_sqrt("
+          },
+          "stderr": "",
+          "stdout_bytes": 61,
+          "stdout_sha256": "3e97303f6153398cf1978bc49b0ff20115797b904c03f26947a9bbbd68d716b8",
+          "wall_s": 0.03
+        },
+        "old_sym": {
+          "command": [
+            "we",
+            "idx",
+            "sym",
+            "--root",
+            "COPY",
+            "int_sqrt",
+            "--json"
+          ],
+          "exit": 0,
+          "json": {
+            "action": "sym",
+            "count": 1,
+            "hits": [
+              {
+                "end": 69,
+                "kind": "func",
+                "name": "int_sqrt64",
+                "path": "lib/math/int_sqrt_renamed.c",
+                "start": 49
+              }
+            ],
+            "query": "int_sqrt"
+          },
+          "stderr": "",
+          "stdout_bytes": 218,
+          "stdout_sha256": "a3163da3b8b35a4fb0d04df36322b513fb17bb9e2e6ae2d35e187e3c1d5a6872",
+          "wall_s": 0.029
+        },
+        "operation": "rename",
+        "stale_path": {
+          "command": [
+            "we",
+            "idx",
+            "file",
+            "--root",
+            "COPY",
+            "lib/math/int_sqrt.c",
+            "--json"
+          ],
+          "exit": 1,
+          "json": {
+            "action": "file",
+            "count": 0,
+            "query": "lib/math/int_sqrt.c"
+          },
+          "stderr": "",
+          "stdout_bytes": 71,
+          "stdout_sha256": "f7144400e89eff75ad02eb34996d963e844366486f8728f43a0d065646a94c52",
+          "wall_s": 0.027
+        }
+      },
+      {
+        "assertions": true,
+        "clean_build": {
+          "command": [
+            "we",
+            "idx",
+            "build",
+            "--root",
+            "COPY",
+            "--json"
+          ],
+          "exit": 0,
+          "json": {
+            "cache": "CACHE/621aa9c21b712568.db",
+            "decls": 0,
+            "docs": 0,
+            "files": 0,
+            "packages": 0,
+            "root": "COPY",
+            "schema-version": 2
+          },
+          "stderr": "",
+          "stdout_bytes": 292,
+          "stdout_sha256": "fa679315e764dd5262dab3497ac9515ddd6224520c0840c79b89add62880f9e1",
+          "wall_s": 0.036
+        },
+        "clean_query": {
+          "command": [
+            "we",
+            "idx",
+            "sym",
+            "--root",
+            "COPY",
+            "we_stage1_append",
+            "--json"
+          ],
+          "exit": 1,
+          "json": {
+            "action": "sym",
+            "count": 0,
+            "query": "we_stage1_append"
+          },
+          "stderr": "",
+          "stdout_bytes": 67,
+          "stdout_sha256": "d5f0706084fcd90920ffa46d654d9b51726203532e46f6d61633af2bf97b1d5d",
+          "wall_s": 0.028
+        },
+        "equal": true,
+        "expected_count": 0,
+        "expected_path": "lib/math/int_sqrt_renamed.c",
+        "first": {
+          "command": [
+            "we",
+            "idx",
+            "sym",
+            "--root",
+            "COPY",
+            "we_stage1_append",
+            "--json"
+          ],
+          "exit": 1,
+          "json": {
+            "action": "sym",
+            "count": 0,
+            "query": "we_stage1_append"
+          },
+          "stderr": "",
+          "stdout_bytes": 67,
+          "stdout_sha256": "d5f0706084fcd90920ffa46d654d9b51726203532e46f6d61633af2bf97b1d5d",
+          "wall_s": 0.036
+        },
+        "old": {
+          "command": [
+            "we",
+            "idx",
+            "refs",
+            "--root",
+            "COPY",
+            "int_sqrt(",
+            "--json"
+          ],
+          "exit": 1,
+          "json": {
+            "action": "refs",
+            "count": 0,
+            "query": "int_sqrt("
+          },
+          "stderr": "",
+          "stdout_bytes": 61,
+          "stdout_sha256": "3e97303f6153398cf1978bc49b0ff20115797b904c03f26947a9bbbd68d716b8",
+          "wall_s": 0.029
+        },
+        "old_sym": {
+          "command": [
+            "we",
+            "idx",
+            "sym",
+            "--root",
+            "COPY",
+            "int_sqrt",
+            "--json"
+          ],
+          "exit": 1,
+          "json": {
+            "action": "sym",
+            "count": 0,
+            "query": "int_sqrt"
+          },
+          "stderr": "",
+          "stdout_bytes": 59,
+          "stdout_sha256": "7117f648c2400bed727a19b4802c0359bdd35f2650a07ce461c80796a4efdd53",
+          "wall_s": 0.027
+        },
+        "operation": "delete",
+        "stale_path": {
+          "command": [
+            "we",
+            "idx",
+            "file",
+            "--root",
+            "COPY",
+            "lib/math/int_sqrt.c",
+            "--json"
+          ],
+          "exit": 1,
+          "json": {
+            "action": "file",
+            "count": 0,
+            "query": "lib/math/int_sqrt.c"
+          },
+          "stderr": "",
+          "stdout_bytes": 71,
+          "stdout_sha256": "f7144400e89eff75ad02eb34996d963e844366486f8728f43a0d065646a94c52",
+          "wall_s": 0.027
+        }
+      }
+    ]
+  },
+  "full_queries": {
+    "blocked": [
+      "sym",
+      "search",
+      "file",
+      "refs",
+      "docs",
+      "map",
+      "export"
+    ],
+    "check": {
+      "command": [
+        "we",
+        "idx",
+        "check",
+        "--root",
+        "TREE",
+        "--json"
+      ],
+      "exit": 1,
+      "json": {
+        "fresh": false,
+        "message": "index missing: CACHE/we-idx-db/e17d554f564fb944.db (run: we idx build)"
+      },
+      "stderr": "",
+      "stdout_bytes": 172,
+      "stdout_sha256": "8cd979d26ce29f16504bedff3fe3580ccbfa98972bf58c785de86cf442551ed1",
+      "wall_s": 0.008
+    },
+    "stats": {
+      "command": [
+        "we",
+        "idx",
+        "stats",
+        "--root",
+        "TREE",
+        "--json"
+      ],
+      "exit": 1,
+      "json": {
+        "built": "0001-01-01T00:00:00Z",
+        "cache": "CACHE/e17d554f564fb944.db",
+        "decls": 0,
+        "docs": 0,
+        "files": 0,
+        "packages": 0,
+        "root": "TREE",
+        "sections": 0,
+        "state": "missing"
+      },
+      "stderr": "",
+      "stdout_bytes": 325,
+      "stdout_sha256": "5bc2e07c0e053bd7910475b30b50eab9aa37a4eff338c2b4f421a8ff3f36667f",
+      "wall_s": 0.007
+    }
+  },
+  "inventory": {
+    "counts": {
+      "candidates": 65804,
+      "ch_over_4_mib": 36,
+      "excluded_dir": 184,
+      "excluded_format_or_shebang": 26952,
+      "excluded_name": 2,
+      "readable_no_nul": 65804,
+      "regular": 92942,
+      "symlinks": 85
+    },
+    "max_ch_bytes": 23949786,
+    "max_ch_path": "drivers/gpu/drm/amd/include/asic_reg/dcn/dcn_3_2_0_sh_mask.h",
+    "scan_wall_ms": 6968
+  },
+  "local_driver_sha256": {
+    "build_series.py": "a6a159d5293b3118d9e08fea50769263e28e46da01747d4c899e052786ec3efe",
+    "inventory_test.go.in": "94b2c0fcfcefcb35fc817f9498f2a353591c7abdb170410251c41c47eb3fff97",
+    "matrix.py": "2221d754cbef8799024b0a4c6d89013cda8b80a1eba7d9f625312062ecabd263",
+    "queries.py": "436a9a00223a89210339f95ac560879e8b7ab409e6d1d178347604663d256482"
+  },
+  "matrix": [
+    {
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-v",
+        "-run",
+        "^TestMeasurePlan$",
+        "./internal/idx"
+      ],
+      "exit": 0,
+      "label": "1000x100-go",
+      "log_sha256": "3e8e68167cbb31afc1956f53a11bdbc8876b269038ee6108e2bcc934885a0eac",
+      "max": [
+        19,
+        1000,
+        258048,
+        92423,
+        47154,
+        102242
+      ],
+      "median": [
+        9.5,
+        1000.0,
+        258048.0,
+        62893.5,
+        32335.5,
+        65132.5
+      ],
+      "min": [
+        0,
+        1000,
+        258048,
+        45269,
+        25709,
+        54279
+      ],
+      "over_2s": 0,
+      "refs_checks": 80,
+      "row_columns": [
+        "series",
+        "files",
+        "db_bytes",
+        "build_us",
+        "query_p95_us",
+        "edit_refresh_us"
+      ],
+      "rows": [
+        [
+          0,
+          1000,
+          258048,
+          59477,
+          25709,
+          89259
+        ],
+        [
+          1,
+          1000,
+          258048,
+          87134,
+          31611,
+          57211
+        ],
+        [
+          2,
+          1000,
+          258048,
+          60853,
+          28940,
+          58661
+        ],
+        [
+          3,
+          1000,
+          258048,
+          59733,
+          38532,
+          56353
+        ],
+        [
+          4,
+          1000,
+          258048,
+          57026,
+          33240,
+          69693
+        ],
+        [
+          5,
+          1000,
+          258048,
+          67666,
+          31058,
+          68673
+        ],
+        [
+          6,
+          1000,
+          258048,
+          55363,
+          30908,
+          54279
+        ],
+        [
+          7,
+          1000,
+          258048,
+          51010,
+          42012,
+          74280
+        ],
+        [
+          8,
+          1000,
+          258048,
+          84748,
+          47154,
+          102242
+        ],
+        [
+          9,
+          1000,
+          258048,
+          91494,
+          39207,
+          65837
+        ],
+        [
+          10,
+          1000,
+          258048,
+          66970,
+          32951,
+          65477
+        ],
+        [
+          11,
+          1000,
+          258048,
+          63655,
+          31268,
+          57979
+        ],
+        [
+          12,
+          1000,
+          258048,
+          45269,
+          44057,
+          98447
+        ],
+        [
+          13,
+          1000,
+          258048,
+          91783,
+          42674,
+          93216
+        ],
+        [
+          14,
+          1000,
+          258048,
+          92423,
+          43116,
+          80130
+        ],
+        [
+          15,
+          1000,
+          258048,
+          70791,
+          31733,
+          64788
+        ],
+        [
+          16,
+          1000,
+          258048,
+          63107,
+          32506,
+          62652
+        ],
+        [
+          17,
+          1000,
+          258048,
+          61824,
+          31523,
+          59382
+        ],
+        [
+          18,
+          1000,
+          258048,
+          58145,
+          32165,
+          63110
+        ],
+        [
+          19,
+          1000,
+          258048,
+          62680,
+          31471,
+          63162
+        ]
+      ],
+      "timing_failures": [],
+      "wall_s": 58.0
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-v",
+        "-run",
+        "^TestMeasurePlan$",
+        "./internal/idx"
+      ],
+      "exit": 0,
+      "label": "1000x100-mix",
+      "log_sha256": "a569ad87d4ce7edbcfec19c85518177266e902f5fa91bd9dc4bb695476fab7f8",
+      "max": [
+        19,
+        1000,
+        249856,
+        374476,
+        45516,
+        92447
+      ],
+      "median": [
+        9.5,
+        1000.0,
+        249856.0,
+        321354.5,
+        32437.5,
+        65799.5
+      ],
+      "min": [
+        0,
+        1000,
+        249856,
+        259957,
+        26235,
+        53090
+      ],
+      "over_2s": 0,
+      "refs_checks": 80,
+      "row_columns": [
+        "series",
+        "files",
+        "db_bytes",
+        "build_us",
+        "query_p95_us",
+        "edit_refresh_us"
+      ],
+      "rows": [
+        [
+          0,
+          1000,
+          249856,
+          294711,
+          32467,
+          66316
+        ],
+        [
+          1,
+          1000,
+          249856,
+          303281,
+          32843,
+          65380
+        ],
+        [
+          2,
+          1000,
+          249856,
+          367110,
+          32246,
+          64534
+        ],
+        [
+          3,
+          1000,
+          249856,
+          345442,
+          28225,
+          56998
+        ],
+        [
+          4,
+          1000,
+          249856,
+          303983,
+          31440,
+          63485
+        ],
+        [
+          5,
+          1000,
+          249856,
+          368178,
+          33210,
+          58774
+        ],
+        [
+          6,
+          1000,
+          249856,
+          303114,
+          30198,
+          65069
+        ],
+        [
+          7,
+          1000,
+          249856,
+          304817,
+          28255,
+          66591
+        ],
+        [
+          8,
+          1000,
+          249856,
+          315636,
+          30537,
+          63028
+        ],
+        [
+          9,
+          1000,
+          249856,
+          259957,
+          26235,
+          65816
+        ],
+        [
+          10,
+          1000,
+          249856,
+          285716,
+          26869,
+          53090
+        ],
+        [
+          11,
+          1000,
+          249856,
+          320367,
+          31481,
+          66306
+        ],
+        [
+          12,
+          1000,
+          249856,
+          370203,
+          32408,
+          59065
+        ],
+        [
+          13,
+          1000,
+          249856,
+          298141,
+          36408,
+          74591
+        ],
+        [
+          14,
+          1000,
+          249856,
+          322342,
+          34209,
+          67976
+        ],
+        [
+          15,
+          1000,
+          249856,
+          327191,
+          44244,
+          85156
+        ],
+        [
+          16,
+          1000,
+          249856,
+          361950,
+          45516,
+          92447
+        ],
+        [
+          17,
+          1000,
+          249856,
+          345765,
+          37773,
+          88696
+        ],
+        [
+          18,
+          1000,
+          249856,
+          335779,
+          38903,
+          66710
+        ],
+        [
+          19,
+          1000,
+          249856,
+          374476,
+          32748,
+          65783
+        ]
+      ],
+      "timing_failures": [],
+      "wall_s": 20.0
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-v",
+        "-run",
+        "^TestMeasurePlan$",
+        "./internal/idx"
+      ],
+      "exit": 0,
+      "label": "10000x20-go",
+      "log_sha256": "ce960813fd0bc7818c5abbb58635d4e9e918bd4f986d6fc8141844ae49eedb8a",
+      "max": [
+        19,
+        10000,
+        2125824,
+        562237,
+        312415,
+        593176
+      ],
+      "median": [
+        9.5,
+        10000.0,
+        2125824.0,
+        551732.5,
+        284343.5,
+        569188.5
+      ],
+      "min": [
+        0,
+        10000,
+        2125824,
+        449379,
+        236437,
+        484924
+      ],
+      "over_2s": 0,
+      "refs_checks": 80,
+      "row_columns": [
+        "series",
+        "files",
+        "db_bytes",
+        "build_us",
+        "query_p95_us",
+        "edit_refresh_us"
+      ],
+      "rows": [
+        [
+          0,
+          10000,
+          2125824,
+          529148,
+          280999,
+          575849
+        ],
+        [
+          1,
+          10000,
+          2125824,
+          552717,
+          262797,
+          569182
+        ],
+        [
+          2,
+          10000,
+          2125824,
+          554152,
+          284774,
+          567776
+        ],
+        [
+          3,
+          10000,
+          2125824,
+          554003,
+          236437,
+          593176
+        ],
+        [
+          4,
+          10000,
+          2125824,
+          544477,
+          288864,
+          577444
+        ],
+        [
+          5,
+          10000,
+          2125824,
+          552517,
+          285239,
+          549226
+        ],
+        [
+          6,
+          10000,
+          2125824,
+          500412,
+          284478,
+          566096
+        ],
+        [
+          7,
+          10000,
+          2125824,
+          529933,
+          250820,
+          484924
+        ],
+        [
+          8,
+          10000,
+          2125824,
+          462593,
+          280917,
+          571620
+        ],
+        [
+          9,
+          10000,
+          2125824,
+          517806,
+          288326,
+          573207
+        ],
+        [
+          10,
+          10000,
+          2125824,
+          552545,
+          284209,
+          569195
+        ],
+        [
+          11,
+          10000,
+          2125824,
+          551374,
+          285938,
+          574748
+        ],
+        [
+          12,
+          10000,
+          2125824,
+          552091,
+          274337,
+          570378
+        ],
+        [
+          13,
+          10000,
+          2125824,
+          505492,
+          288247,
+          573986
+        ],
+        [
+          14,
+          10000,
+          2125824,
+          562237,
+          286597,
+          572844
+        ],
+        [
+          15,
+          10000,
+          2125824,
+          553060,
+          282345,
+          505906
+        ],
+        [
+          16,
+          10000,
+          2125824,
+          558648,
+          275589,
+          556475
+        ],
+        [
+          17,
+          10000,
+          2125824,
+          556223,
+          287379,
+          525253
+        ],
+        [
+          18,
+          10000,
+          2125824,
+          449379,
+          312415,
+          530486
+        ],
+        [
+          19,
+          10000,
+          2125824,
+          492731,
+          252445,
+          506103
+        ]
+      ],
+      "timing_failures": [],
+      "wall_s": 114.0
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-v",
+        "-run",
+        "^TestMeasurePlan$",
+        "./internal/idx"
+      ],
+      "exit": 1,
+      "label": "10000x20-mix",
+      "log_sha256": "01106851e8da032b6c29ab50dd871e740e22f580ffc23fd91296b4bf321ed1e4",
+      "max": [
+        19,
+        10000,
+        2150400,
+        2434935,
+        326331,
+        601389
+      ],
+      "median": [
+        9.5,
+        10000.0,
+        2150400.0,
+        1988809.0,
+        287371.0,
+        575875.5
+      ],
+      "min": [
+        0,
+        10000,
+        2150400,
+        1798043,
+        266100,
+        430071
+      ],
+      "over_2s": 10,
+      "refs_checks": 80,
+      "row_columns": [
+        "series",
+        "files",
+        "db_bytes",
+        "build_us",
+        "query_p95_us",
+        "edit_refresh_us"
+      ],
+      "rows": [
+        [
+          0,
+          10000,
+          2150400,
+          2434935,
+          282265,
+          585676
+        ],
+        [
+          1,
+          10000,
+          2150400,
+          2017229,
+          285040,
+          540285
+        ],
+        [
+          2,
+          10000,
+          2150400,
+          1960389,
+          287182,
+          430071
+        ],
+        [
+          3,
+          10000,
+          2150400,
+          2088327,
+          280648,
+          523439
+        ],
+        [
+          4,
+          10000,
+          2150400,
+          2339012,
+          288776,
+          574687
+        ],
+        [
+          5,
+          10000,
+          2150400,
+          1798043,
+          283986,
+          575747
+        ],
+        [
+          6,
+          10000,
+          2150400,
+          2289356,
+          291161,
+          573573
+        ],
+        [
+          7,
+          10000,
+          2150400,
+          2408451,
+          287490,
+          577449
+        ],
+        [
+          8,
+          10000,
+          2150400,
+          2037710,
+          289921,
+          578284
+        ],
+        [
+          9,
+          10000,
+          2150400,
+          2069525,
+          287252,
+          580177
+        ],
+        [
+          10,
+          10000,
+          2150400,
+          2266581,
+          288998,
+          576004
+        ],
+        [
+          11,
+          10000,
+          2150400,
+          2233659,
+          266100,
+          580849
+        ],
+        [
+          12,
+          10000,
+          2150400,
+          1816013,
+          277912,
+          550712
+        ],
+        [
+          13,
+          10000,
+          2150400,
+          1869916,
+          302768,
+          578563
+        ],
+        [
+          14,
+          10000,
+          2150400,
+          1798634,
+          326331,
+          577847
+        ],
+        [
+          15,
+          10000,
+          2150400,
+          1908061,
+          285606,
+          601389
+        ],
+        [
+          16,
+          10000,
+          2150400,
+          1814831,
+          300696,
+          547860
+        ],
+        [
+          17,
+          10000,
+          2150400,
+          1901263,
+          292960,
+          575103
+        ],
+        [
+          18,
+          10000,
+          2150400,
+          1901318,
+          279760,
+          577764
+        ],
+        [
+          19,
+          10000,
+          2150400,
+          1849715,
+          293399,
+          551460
+        ]
+      ],
+      "timing_failures": [
+        "    bug0158_test.go:44: series 0: full build took 2.434935948s, want at most 2s",
+        "    bug0158_test.go:44: series 1: full build took 2.017229844s, want at most 2s",
+        "    bug0158_test.go:44: series 3: full build took 2.088327614s, want at most 2s",
+        "    bug0158_test.go:44: series 4: full build took 2.339012336s, want at most 2s",
+        "    bug0158_test.go:44: series 6: full build took 2.289356609s, want at most 2s",
+        "    bug0158_test.go:44: series 7: full build took 2.408451929s, want at most 2s",
+        "    bug0158_test.go:44: series 8: full build took 2.037710052s, want at most 2s",
+        "    bug0158_test.go:44: series 9: full build took 2.069525274s, want at most 2s",
+        "    bug0158_test.go:44: series 10: full build took 2.266581089s, want at most 2s",
+        "    bug0158_test.go:44: series 11: full build took 2.23365982s, want at most 2s"
+      ],
+      "wall_s": 147.0
+    },
+    {
+      "command": [
+        "go",
+        "test",
+        "-count=1",
+        "-v",
+        "-run",
+        "Test(AnalysisReplyLimits|BuildLargeSourceAndSizeLimit|BuildAnalyzerLimitDiagnostic|CFamilyAnalyzerLimits|CFamilyTokenLimit|PartialStructuralRefusal|StorageFreshnessSameSizeAndMtime|StoreFreshnessOperations|StoreCancelAndRollback|StoreMigrationAndRollback|StoreReaderWriterConcurrency|StoreLinuxSizeLimit|UserAnalyzerChangeDuringBuild|AnalyzerOwnedTimeout|MarshalReplyMaxBytes|MarshalReplyBudgets)$",
+        "./internal/idx",
+        "./internal/ext-idx"
+      ],
+      "exit": 0,
+      "label": "regression",
+      "log_sha256": "3d3f87baf4593ff5eb1786e8158b285a7f976d85881f347e822f1361211c3447",
+      "package_results": [
+        "ok  \tgithub.com/azorg/we/internal/idx\t8.419s",
+        "ok  \tgithub.com/azorg/we/internal/ext-idx\t0.212s"
+      ],
+      "tests": [
+        "TestAnalysisReplyLimits",
+        "TestBuildLargeSourceAndSizeLimit",
+        "TestBuildAnalyzerLimitDiagnostic",
+        "TestCFamilyAnalyzerLimits",
+        "TestStorageFreshnessSameSizeAndMtime",
+        "TestPartialStructuralRefusal",
+        "TestStoreLinuxSizeLimit",
+        "TestStoreFreshnessOperations",
+        "TestStoreMigrationAndRollback",
+        "TestStoreCancelAndRollback",
+        "TestStoreReaderWriterConcurrency",
+        "TestUserAnalyzerChangeDuringBuild",
+        "TestMarshalReplyBudgets",
+        "TestMarshalReplyMaxBytes",
+        "TestCFamilyTokenLimit",
+        "TestAnalyzerOwnedTimeout"
+      ],
+      "wall_s": 9.0
+    }
+  ],
+  "method": {
+    "build": "we idx build --root TREE --json",
+    "build_measurement": "wall monotonic, Linux wait4 for CPU and maximum RSS; DB and known sidecars stat sampled at 100 ms intervals plus exit",
+    "build_toolchain": "make build in clean detached worktree; go version go1.27.5 linux/amd64",
+    "cache": "empty separate XDG_CACHE_HOME and WE_IDX_ANALYZERS_DIR per build",
+    "matrix_gomaxprocs": 2,
+    "matrix_tmp": "tmpfs",
+    "subsequent_builds": "not started after first nonzero exit"
+  },
+  "revision": "537e2a3c6ba53241c6d23243c86be635e85fcf50",
+  "single_file_controls": {
+    "dcn_3_2_0_sh_mask.h": {
+      "build": {
+        "command": [
+          "we",
+          "idx",
+          "build",
+          "--root",
+          "COPY",
+          "--json"
+        ],
+        "exit": 1,
+        "stderr": "we idx build: idx: analyze \"dcn_3_2_0_sh_mask.h\" (c-family): idxlua: row count limit exceeded (100000 rows)",
+        "wall_s": 6.423
+      },
+      "define_lines": 194444,
+      "path": "drivers/gpu/drm/amd/include/asic_reg/dcn/dcn_3_2_0_sh_mask.h",
+      "size_bytes": 23949786
+    },
+    "imx53-pinfunc.h": {
+      "build": {
+        "command": [
+          "we",
+          "idx",
+          "build",
+          "--root",
+          "COPY",
+          "--json"
+        ],
+        "exit": 0,
+        "json": {
+          "cache": "CACHE/09f2322e2baa2aac.db",
+          "decls": 1176,
+          "docs": 0,
+          "files": 1,
+          "packages": 0,
+          "root": "COPY",
+          "schema-version": 2
+        },
+        "stderr": "",
+        "stdout_bytes": 318,
+        "stdout_sha256": "29aba78a76f29682f8b1de241c017574547c42eea58ccf436e432df5ef556bde",
+        "wall_s": 0.265
+      },
+      "define_lines": 1176,
+      "path": "arch/arm/boot/dts/nxp/imx/imx53-pinfunc.h",
+      "size_bytes": 82036,
+      "snapshot_file": [
+        "c-family",
+        0
+      ]
+    },
+    "verifier.c": {
+      "build": {
+        "command": [
+          "we",
+          "idx",
+          "build",
+          "--root",
+          "COPY",
+          "--json"
+        ],
+        "exit": 0,
+        "json": {
+          "cache": "CACHE/77ad76700951f6a9.db",
+          "decls": 670,
+          "docs": 0,
+          "files": 1,
+          "packages": 0,
+          "root": "COPY",
+          "schema-version": 2
+        },
+        "stderr": "",
+        "stdout_bytes": 307,
+        "stdout_sha256": "409ba4b65a4808c0896ed8f2a9632efcceb5a334a390f897fe2c41792c9a9b1b",
+        "wall_s": 2.132
+      },
+      "path": "kernel/bpf/verifier.c",
+      "size_bytes": 797571,
+      "snapshot_file": [
+        "c",
+        0
+      ]
+    }
+  },
+  "slice": {
+    "build": {
+      "command": [
+        "we",
+        "idx",
+        "build",
+        "--root",
+        "COPY",
+        "--json"
+      ],
+      "exit": 0,
+      "json": {
+        "cache": "CACHE/0c84bc0167222d2a.db",
+        "decls": 2,
+        "docs": 0,
+        "files": 1,
+        "packages": 0,
+        "root": "COPY",
+        "schema-version": 2
+      },
+      "stderr": "",
+      "stdout_bytes": 291,
+      "stdout_sha256": "d2fd6b5d17107b831c5a7f3035b7b82ac603ddffbd01121f7162043d0bfd3b1d",
+      "wall_s": 0.045
+    },
+    "checks": {
+      "check": {
+        "command": [
+          "we",
+          "idx",
+          "check",
+          "--root",
+          "COPY",
+          "--json"
+        ],
+        "exit": 0,
+        "json": {
+          "fresh": true,
+          "message": "index ok (1 files, 2 decls, 0 docs)"
+        },
+        "stderr": "",
+        "stdout_bytes": 72,
+        "stdout_sha256": "01b99fd36669b1bd145c6403846d3ca0dedff0f3a4db2df2cb0dfd477920584e",
+        "wall_s": 0.029
+      },
+      "docs": {
+        "command": [
+          "we",
+          "idx",
+          "docs",
+          "--root",
+          "COPY",
+          "--json"
+        ],
+        "exit": 1,
+        "json": {
+          "action": "docs",
+          "count": 0
+        },
+        "stderr": "",
+        "stdout_bytes": 37,
+        "stdout_sha256": "2cd2b045419773b28b8f808d066ca2d8a56d981a4d58086b11cbe05f79fe3711",
+        "wall_s": 0.028
+      },
+      "export": {
+        "command": [
+          "we",
+          "idx",
+          "export",
+          "--root",
+          "COPY"
+        ],
+        "exit": 0,
+        "json": {
+          "built": "2026-12-30T03:55:26.720781234Z",
+          "commit": "537e2a3c",
+          "decls": null,
+          "docs": null,
+          "pkgs": [],
+          "root": "COPY",
+          "schema-version": 2
+        },
+        "stderr": "",
+        "stdout_bytes": 195,
+        "stdout_sha256": "c1527421291fb0a2f1fe25f0cfff2d1b9adb89a45492dbfdc0bbd3804c92bf29",
+        "wall_s": 0.031
+      },
+      "file": {
+        "command": [
+          "we",
+          "idx",
+          "file",
+          "--root",
+          "COPY",
+          "lib/math/int_sqrt.c",
+          "--json"
+        ],
+        "exit": 0,
+        "json": {
+          "action": "file",
+          "count": 2,
+          "hits": [
+            {
+              "end": 40,
+              "kind": "func",
+              "name": "int_sqrt",
+              "path": "lib/math/int_sqrt.c",
+              "start": 20
+            },
+            {
+              "end": 69,
+              "kind": "func",
+              "name": "int_sqrt64",
+              "path": "lib/math/int_sqrt.c",
+              "start": 49
+            }
+          ],
+          "query": "lib/math/int_sqrt.c"
+        },
+        "stderr": "",
+        "stdout_bytes": 355,
+        "stdout_sha256": "38ea7ac8803740a3bda5a4f266098e773b7faa9381500bf6042239f1e3697861",
+        "wall_s": 0.03
+      },
+      "map": {
+        "command": [
+          "we",
+          "idx",
+          "map",
+          "--root",
+          "COPY",
+          "--json"
+        ],
+        "exit": 1,
+        "json": {
+          "action": "map",
+          "count": 0
+        },
+        "stderr": "",
+        "stdout_bytes": 36,
+        "stdout_sha256": "4c84de524920155b800ec65de0a9b2fd80a0184b93389701690bf1c98b4c64c9",
+        "wall_s": 0.027
+      },
+      "refs": {
+        "command": [
+          "we",
+          "idx",
+          "refs",
+          "--root",
+          "COPY",
+          "int_sqrt(",
+          "--json",
+          "--limit",
+          "200"
+        ],
+        "exit": 0,
+        "json": {
+          "action": "refs",
+          "count": 2,
+          "hits": [
+            {
+              "end": 20,
+              "kind": "ref",
+              "line": 20,
+              "path": "lib/math/int_sqrt.c",
+              "start": 20,
+              "text": "unsigned long int_sqrt(unsigned long x)"
+            },
+            {
+              "end": 54,
+              "kind": "ref",
+              "line": 54,
+              "path": "lib/math/int_sqrt.c",
+              "start": 54,
+              "text": "return int_sqrt((unsigned long) x);"
+            }
+          ],
+          "query": "int_sqrt("
+        },
+        "stderr": "",
+        "stdout_bytes": 435,
+        "stdout_sha256": "02585054e30290a2fe0b8e21b07da280cfc1c83b5851e1746bb736058ee33057",
+        "wall_s": 0.029
+      },
+      "search": {
+        "command": [
+          "we",
+          "idx",
+          "search",
+          "--root",
+          "COPY",
+          "int_sqrt",
+          "--json"
+        ],
+        "exit": 0,
+        "json": {
+          "action": "search",
+          "count": 2,
+          "hits": [
+            {
+              "end": 40,
+              "kind": "func",
+              "name": "int_sqrt",
+              "path": "lib/math/int_sqrt.c",
+              "start": 20
+            },
+            {
+              "end": 69,
+              "kind": "func",
+              "name": "int_sqrt64",
+              "path": "lib/math/int_sqrt.c",
+              "start": 49
+            }
+          ],
+          "query": "int_sqrt"
+        },
+        "stderr": "",
+        "stdout_bytes": 346,
+        "stdout_sha256": "8620dc29c40f172f75f5e0bef0a5198b9c2611ceaab68489809e383d1bbd55df",
+        "wall_s": 0.028
+      },
+      "stats": {
+        "command": [
+          "we",
+          "idx",
+          "stats",
+          "--root",
+          "COPY",
+          "--json"
+        ],
+        "exit": 0,
+        "json": {
+          "built": "2026-12-30T03:55:26.720781234Z",
+          "cache": "CACHE/0c84bc0167222d2a.db",
+          "cache-bytes": 45056,
+          "commit": "537e2a3c",
+          "decls": 2,
+          "docs": 0,
+          "files": 1,
+          "packages": 0,
+          "root": "COPY",
+          "schema-version": 2,
+          "sections": 0,
+          "state": "fresh",
+          "storage-schema": 1
+        },
+        "stderr": "",
+        "stdout_bytes": 444,
+        "stdout_sha256": "c7cdac365b5416bdbe4da3b6778c7b3cb95ae3bd0da8fbe95c2e1eb7c5139804",
+        "wall_s": 0.029
+      },
+      "sym": {
+        "command": [
+          "we",
+          "idx",
+          "sym",
+          "--root",
+          "COPY",
+          "int_sqrt",
+          "--json"
+        ],
+        "exit": 0,
+        "json": {
+          "action": "sym",
+          "count": 1,
+          "hits": [
+            {
+              "end": 40,
+              "kind": "func",
+              "name": "int_sqrt",
+              "path": "lib/math/int_sqrt.c",
+              "start": 20
+            }
+          ],
+          "query": "int_sqrt"
+        },
+        "stderr": "",
+        "stdout_bytes": 208,
+        "stdout_sha256": "14ddf3f5808e0cfc1fc4cf82e1b1a3a16f102b279ff7213241ee6672eb711502",
+        "wall_s": 0.03
+      }
+    },
+    "grep": {
+      "actual_pairs": [
+        [
+          "lib/math/int_sqrt.c",
+          20
+        ],
+        [
+          "lib/math/int_sqrt.c",
+          54
+        ]
+      ],
+      "equal": true,
+      "exit": 0,
+      "expected_pairs": [
+        [
+          "lib/math/int_sqrt.c",
+          20
+        ],
+        [
+          "lib/math/int_sqrt.c",
+          54
+        ]
+      ],
+      "scope": [
+        "lib/math/int_sqrt.c"
+      ]
+    }
+  },
+  "snapshots": [],
+  "version": "we 0.0.2+537e2a3 (build 2026-12-30T03:36:02Z)"
+}

@@ -2,6 +2,8 @@
 
 local cpp = false
 local max_tokens, max_stack = 2000000, 4096
+-- Keep recursive outline traversal below the Lua VM's 128-frame ceiling.
+local max_scope = 80
 -- A bounded lexical outline, not a compiler. No includes, macro expansion,
 -- type lookup, or conditional evaluation. Byte positions order same-line rows.
 local function ident(s)
@@ -332,7 +334,7 @@ local function analyze(language, src, max_rows)
 
   local scope
   scope = function(i, stop, owner, member, depth)
-    if depth > 32 then error("limit:scope") end
+    if depth > max_scope then error("limit:scope") end
     while i < stop do
       if s(i) == ';' then i = i + 1
       elseif member and (s(i) == 'public' or s(i) == 'private' or s(i) == 'protected') and s(i + 1) == ':' then

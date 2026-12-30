@@ -46,7 +46,7 @@ const (
 	analysisTimeout = time.Minute
 
 	// MaxRows bounds the number of declarations in one reply.
-	MaxRows = 100_000
+	MaxRows = 220_000
 
 	// MaxReplyBytes bounds the encoded reply sent to the index host.
 	MaxReplyBytes = 64 << 20
@@ -277,7 +277,7 @@ func (s *Script) Analyze(ctx context.Context, source string) ([]byte, error)
 ```
 
 <a name="Script.AnalyzeLanguage"></a>
-### func (*Script) [AnalyzeLanguage](<analyze.go#L150-L185>)
+### func (*Script) [AnalyzeLanguage](<analyze.go#L150-L152>)
 
 AnalyzeLanguage runs the analyzer for a language declared by its descriptor.
 

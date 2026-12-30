@@ -1,0 +1,275 @@
+{
+  "base_revision": "537e2a3c6ba53241c6d23243c86be635e85fcf50",
+  "binary_digest": "47d713c10ba983fc50b4724ab4c5cc689213ce7c9b212f57923051ab48335af1",
+  "archive_digest": "e56c8356dda01136a6041c6ef832bd0ec99bd2d35dff97832aa5ec10ed014304",
+  "row_limit_previous": 100000,
+  "row_limit_candidate": 220000,
+  "reply_limit_bytes": 67108864,
+  "source_and_doc_limit_bytes": 33554432,
+  "c_family_token_limit": 2000000,
+  "c_family_scope_previous": 32,
+  "c_family_scope_candidate": 80,
+  "row_only_build": {
+    "args": [
+      "./bin/we-0127-f",
+      "idx",
+      "build",
+      "--root",
+      "dist/index-applicability-pilot/linux-7.0.11",
+      "--json"
+    ],
+    "cache": "/home/user/work/we/dist/plan-0127/we-0127-f/cache-cold",
+    "exit": 1,
+    "final_db_sidecars_bytes": {},
+    "peak_rss_kib": 6305784,
+    "sampled_peak_db_sidecars_bytes": 0,
+    "sys_s": 7.461902,
+    "user_s": 2287.283471,
+    "wall_s": 1009.798793283,
+    "stderr": "we idx build: idx: analyze \"tools/testing/selftests/bpf/progs/core_reloc_types.h\" (c-family): idxlua: scope nesting limit exceeded",
+    "partial": null
+  },
+  "row_only_check": {
+    "fresh": false,
+    "message": "index missing: /home/user/work/we/dist/plan-0127/we-0127-f/cache-cold/we-idx-db/e17d554f564fb944.db (run: we idx build)"
+  },
+  "row_only_stats": {
+    "root": "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+    "cache": "/home/user/work/we/dist/plan-0127/we-0127-f/cache-cold/we-idx-db/e17d554f564fb944.db",
+    "state": "missing",
+    "built": "0001-01-01T00:00:00Z",
+    "files": 0,
+    "decls": 0,
+    "sections": 0,
+    "docs": 0,
+    "packages": 0
+  },
+  "real_header": {
+    "source_bytes": 23949786,
+    "defines": 194444,
+    "reply_bytes": 18741594,
+    "status": "complete",
+    "build": {
+      "args": [
+        "./bin/we-0127-f",
+        "idx",
+        "build",
+        "--root",
+        "dist/plan-0127/we-0127-f/header-copy",
+        "--json"
+      ],
+      "cache": "/home/user/work/we/dist/plan-0127/we-0127-f/cache-header-final",
+      "exit": 0,
+      "final_db_sidecars_bytes": {
+        "560e779c56a079f3.db": 48918528
+      },
+      "peak_rss_kib": 782120,
+      "sampled_peak_db_sidecars_bytes": 48918528,
+      "sys_s": 0.459057,
+      "user_s": 21.153932,
+      "wall_s": 14.566133294
+    },
+    "db_counts": {
+      "files": 1,
+      "imports": 0,
+      "kind": {
+        "c-family": 1
+      },
+      "partial": {
+        "0": 1
+      },
+      "sections": 0,
+      "symbols": 194444
+    }
+  },
+  "scope_header": {
+    "build": {
+      "args": [
+        "./bin/we-0127-f",
+        "idx",
+        "build",
+        "--root",
+        "dist/plan-0127/we-0127-f/scope-copy",
+        "--json"
+      ],
+      "cache": "/home/user/work/we/dist/plan-0127/we-0127-f/cache-scope-final",
+      "exit": 0,
+      "final_db_sidecars_bytes": {
+        "ed1f7580d22266b1.db": 73728
+      },
+      "peak_rss_kib": 29228,
+      "sampled_peak_db_sidecars_bytes": 0,
+      "sys_s": 0.014698,
+      "user_s": 0.198452,
+      "wall_s": 0.164226468
+    },
+    "db_counts": {
+      "files": 1,
+      "imports": 0,
+      "kind": {
+        "c-family": 1
+      },
+      "partial": {
+        "0": 1
+      },
+      "sections": 0,
+      "symbols": 174
+    }
+  },
+  "tools_subtree": {
+    "build": {
+      "args": [
+        "./bin/we-0127-f",
+        "idx",
+        "build",
+        "--root",
+        "dist/index-applicability-pilot/linux-7.0.11/tools",
+        "--json"
+      ],
+      "cache": "/home/user/work/we/dist/plan-0127/we-0127-f/cache-tools",
+      "exit": 0,
+      "final_db_sidecars_bytes": {
+        "2fac75358473d982.db": 14970880
+      },
+      "peak_rss_kib": 548244,
+      "sampled_peak_db_sidecars_bytes": 14599168,
+      "sys_s": 2.1715619999999998,
+      "user_s": 147.26769,
+      "wall_s": 65.364783467
+    },
+    "db_counts": {
+      "files": 5936,
+      "imports": 0,
+      "kind": {
+        "bash": 920,
+        "c": 3417,
+        "c-family": 1203,
+        "cpp": 3,
+        "doc": 119,
+        "python": 273,
+        "rust": 1
+      },
+      "partial": {
+        "0": 5087,
+        "1": 849
+      },
+      "sections": 646,
+      "symbols": 88343
+    }
+  },
+  "old_metadata_check": {
+    "fresh": false,
+    "message": "index invalid: index store metadata incompatible: policy, analyzer or format set changed (run: we idx build)"
+  },
+  "edit_copy": {
+    "stale": {
+      "fresh": false,
+      "message": "index stale: file content changed: lib/math/int_sqrt.c (run: we idx build)"
+    },
+    "refreshed": {
+      "action": "sym",
+      "query": "we_fresh_sqrt",
+      "count": 1,
+      "hits": [
+        {
+          "path": "lib/math/int_sqrt.c",
+          "start": 20,
+          "end": 40,
+          "kind": "func",
+          "name": "we_fresh_sqrt"
+        }
+      ]
+    },
+    "clean_rebuild": {
+      "action": "sym",
+      "query": "we_fresh_sqrt",
+      "count": 1,
+      "hits": [
+        {
+          "path": "lib/math/int_sqrt.c",
+          "start": 20,
+          "end": 40,
+          "kind": "func",
+          "name": "we_fresh_sqrt"
+        }
+      ]
+    },
+    "no_old_exact_name": true,
+    "fresh": {
+      "fresh": true,
+      "message": "index ok (1 files, 2 decls, 0 docs)"
+    },
+    "grep_path_lines": [
+      "lib/math/int_sqrt.c:20",
+      "lib/math/int_sqrt.c:54"
+    ],
+    "idx_path_lines": [
+      "lib/math/int_sqrt.c:20",
+      "lib/math/int_sqrt.c:54"
+    ]
+  },
+  "full_builds": [
+    {
+      "args": [
+        "./bin/we-0127-f",
+        "idx",
+        "build",
+        "--root",
+        "dist/index-applicability-pilot/linux-7.0.11",
+        "--json"
+      ],
+      "cache": "/home/user/work/we/dist/plan-0127/we-0127-f/cache-full-scope",
+      "exit": 1,
+      "final_db_sidecars_bytes": {},
+      "peak_rss_kib": 6097120,
+      "sampled_peak_db_sidecars_bytes": 1071236096,
+      "sys_s": 9.363797,
+      "user_s": 2343.374443,
+      "wall_s": 1057.047854205,
+      "stderr": "we idx build: idx: store \"e17d554f564fb944.db\" ran out of space or reached its size limit (1073741824 bytes including sidecars): insert snapshot file: sqlite: step: database or disk is full",
+      "partial": null
+    },
+    {
+      "args": [
+        "./bin/we-0127-f",
+        "idx",
+        "build",
+        "--root",
+        "dist/index-applicability-pilot/linux-7.0.11",
+        "--json"
+      ],
+      "cache": "/home/user/work/we/dist/plan-0127/we-0127-f/cache-final",
+      "exit": 1,
+      "final_db_sidecars_bytes": {},
+      "peak_rss_kib": 5913256,
+      "sampled_peak_db_sidecars_bytes": 1069904896,
+      "sys_s": 10.020385,
+      "user_s": 2379.7413,
+      "wall_s": 1067.028777391,
+      "stderr": "we idx build: idx: store \"e17d554f564fb944.db\" ran out of space or reached its size limit (1073741824 bytes including sidecars): insert snapshot file: sqlite: step: database or disk is full",
+      "partial": null,
+      "sampled_peak_confirmed": false
+    }
+  ],
+  "full_final_check": {
+    "exit": 1,
+    "output": {
+      "fresh": false,
+      "message": "index missing: /home/user/work/we/dist/plan-0127/we-0127-f/cache-final/we-idx-db/e17d554f564fb944.db (run: we idx build)"
+    }
+  },
+  "full_final_stats": {
+    "exit": 1,
+    "output": {
+      "root": "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+      "cache": "/home/user/work/we/dist/plan-0127/we-0127-f/cache-final/we-idx-db/e17d554f564fb944.db",
+      "state": "missing",
+      "built": "0001-01-01T00:00:00Z",
+      "files": 0,
+      "decls": 0,
+      "sections": 0,
+      "docs": 0,
+      "packages": 0
+    }
+  }
+}

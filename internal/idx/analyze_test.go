@@ -59,17 +59,18 @@ func TestDecodeAnalysis(t *testing.T) {
 }
 
 func TestAnalysisReplyLimits(t *testing.T) {
-	if maxAnalysisRows != 100000 || idxlua.MaxRows != 100000 ||
-		maxAnalysisReplyBytes != 64<<20 || idxlua.MaxReplyBytes != 64<<20 {
+	if maxAnalysisRows != 220_000 || idxlua.MaxRows != maxAnalysisRows ||
+		maxAnalysisReplyBytes != 64<<20 || idxlua.MaxReplyBytes != maxAnalysisReplyBytes {
 		t.Fatal("host and analyzer reply budgets must agree")
 	}
 	const prefix = `{"version":1,"status":"complete","rows":[`
 	const row = `["func","f","",1,1]`
 	const suffix = `]}`
-	for _, n := range []int{maxAnalysisRows - 1, maxAnalysisRows, maxAnalysisRows + 1} {
+	const limit = 2
+	for _, n := range []int{limit - 1, limit, limit + 1} {
 		raw := []byte(prefix + strings.Repeat(row+",", n-1) + row + suffix)
-		got, err := decodeAnalysis(raw, "python", 1, maxAnalysisReplyBytes, maxAnalysisRows)
-		if n <= maxAnalysisRows {
+		got, err := decodeAnalysis(raw, "python", 1, maxAnalysisReplyBytes, limit)
+		if n <= limit {
 			if err != nil || got.partial || len(got.rows) != n {
 				t.Fatalf("%d rows: decoded %d, partial=%v, error %v", n, len(got.rows), got.partial, err)
 			}
@@ -322,7 +323,7 @@ func TestBashAnalyzerLimits(t *testing.T) {
 	if raw, err := script.Analyze(ctx, "ok() { :; }"); !errors.Is(err, context.Canceled) || len(raw) != 0 {
 		t.Fatalf("cancelled analysis returned %q, %v", raw, err)
 	}
-	for _, source := range []string{strings.Repeat("x", MaxSourceBytes+1), "\xff", strings.Repeat("ok() { :; }\n", idxlua.MaxRows+1)} {
+	for _, source := range []string{strings.Repeat("x", MaxSourceBytes+1), "\xff"} {
 		if raw, err := script.Analyze(t.Context(), source); err == nil || len(raw) != 0 {
 			t.Fatalf("invalid input returned %d bytes, error %v", len(raw), err)
 		}

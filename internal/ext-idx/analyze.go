@@ -26,7 +26,7 @@ const (
 	analysisTimeout = time.Minute
 
 	// MaxRows bounds the number of declarations in one reply.
-	MaxRows = 100_000
+	MaxRows = 220_000
 
 	// MaxReplyBytes bounds the encoded reply sent to the index host.
 	MaxReplyBytes = 64 << 20
@@ -148,6 +148,10 @@ func (s *Script) Analyze(ctx context.Context, source string) ([]byte, error) {
 
 // AnalyzeLanguage runs the analyzer for a language declared by its descriptor.
 func (s *Script) AnalyzeLanguage(ctx context.Context, language, source string) ([]byte, error) {
+	return s.analyzeLanguage(ctx, language, source, MaxRows)
+}
+
+func (s *Script) analyzeLanguage(ctx context.Context, language, source string, maxRows int) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -166,7 +170,7 @@ func (s *Script) AnalyzeLanguage(ctx context.Context, language, source string) (
 	vm := newAnalyzerVM(ctx)
 	defer vm.Close()
 	if err := vm.CallByParam(lua.P{Fn: vm.NewFunctionFromProto(s.proto), NRet: 1, Protect: true}); err != nil {
-		return nil, analysisError(ctx, err)
+		return nil, analysisError(ctx, err, maxRows)
 	}
 	state, ok := vm.Get(-1).(*lua.LTable)
 	if !ok {
@@ -178,10 +182,10 @@ func (s *Script) AnalyzeLanguage(ctx context.Context, language, source string) (
 		return nil, errReply
 	}
 	if err := vm.CallByParam(lua.P{Fn: fn, NRet: 2, Protect: true},
-		lua.LString(language), lua.LString(source), lua.LNumber(MaxRows)); err != nil {
-		return nil, analysisError(ctx, err)
+		lua.LString(language), lua.LString(source), lua.LNumber(maxRows)); err != nil {
+		return nil, analysisError(ctx, err, maxRows)
 	}
-	return marshalAnalyzerReply(ctx, vm.Get(-2), vm.Get(-1), spec.kindSet, countLines(source))
+	return marshalAnalysis(ctx, vm.Get(-2), vm.Get(-1), spec.kindSet, countLines(source), MaxReplyBytes, maxRows)
 }
 
 func (s *Script) analyzeLegacy(ctx context.Context, source string) ([]byte, error) {
@@ -196,7 +200,7 @@ func (s *Script) analyzeLegacy(ctx context.Context, source string) ([]byte, erro
 	vm := newAnalyzerVM(ctx)
 	defer vm.Close()
 	if err := vm.CallByParam(lua.P{Fn: vm.NewFunctionFromProto(s.proto), NRet: 1, Protect: true}); err != nil {
-		return nil, analysisError(ctx, err)
+		return nil, analysisError(ctx, err, MaxRows)
 	}
 	fn, ok := vm.Get(-1).(*lua.LFunction)
 	if !ok {
@@ -204,7 +208,7 @@ func (s *Script) analyzeLegacy(ctx context.Context, source string) ([]byte, erro
 	}
 	vm.Pop(1)
 	if err := vm.CallByParam(lua.P{Fn: fn, NRet: 2, Protect: true}, lua.LString(source), lua.LNumber(MaxRows)); err != nil {
-		return nil, analysisError(ctx, err)
+		return nil, analysisError(ctx, err, MaxRows)
 	}
 	return marshalReply(ctx, vm.Get(-2), vm.Get(-1))
 }
@@ -218,7 +222,7 @@ func newAnalyzerVM(ctx context.Context) *lua.LState {
 	vm.SetGlobal("error", vm.NewFunction(func(l *lua.LState) int {
 		code, _ := l.Get(1).(lua.LString)
 		// Pass only bounded, recognized reasons; never echo script or source text.
-		if limitReason(code) == "" {
+		if limitReason(code, MaxRows) == "" {
 			code = "analyzer failed"
 		}
 		l.Error(code, 0)
@@ -240,10 +244,10 @@ func validateSource(source string) error {
 	return nil
 }
 
-func limitReason(code lua.LString) string {
+func limitReason(code lua.LString, maxRows int) string {
 	switch code {
 	case "limit:rows", "row limit":
-		return fmt.Sprintf("row count limit exceeded (%d rows)", MaxRows)
+		return fmt.Sprintf("row count limit exceeded (%d rows)", maxRows)
 	case "limit:tokens":
 		return "token count limit exceeded"
 	case "limit:stack":
@@ -265,7 +269,7 @@ func limitReason(code lua.LString) string {
 	}
 }
 
-func analysisError(ctx context.Context, vmErr error) error {
+func analysisError(ctx context.Context, vmErr error, maxRows int) error {
 	if err := ctx.Err(); err != nil {
 		if context.Cause(ctx) == errAnalysisTimeout {
 			return fmt.Errorf("%v exceeded (%s): %w", errAnalysisTimeout, analysisTimeout, err)
@@ -278,7 +282,7 @@ func analysisError(ctx context.Context, vmErr error) error {
 	var apiErr *lua.ApiError
 	if errors.As(vmErr, &apiErr) {
 		if code, ok := apiErr.Object.(lua.LString); ok {
-			if reason := limitReason(code); reason != "" {
+			if reason := limitReason(code, maxRows); reason != "" {
 				return fmt.Errorf("idxlua: %s", reason)
 			}
 			// VM-generated errors can prefix an internal location. Do not return it.
@@ -309,22 +313,18 @@ func countLines(source string) int {
 }
 
 func marshalReply(ctx context.Context, state, result lua.LValue) ([]byte, error) {
-	return marshalAnalysis(ctx, state, result, "", 0, MaxReplyBytes)
+	return marshalAnalysis(ctx, state, result, "", 0, MaxReplyBytes, MaxRows)
 }
 
-func marshalAnalyzerReply(ctx context.Context, state, result lua.LValue, kinds string, lines int) ([]byte, error) {
-	return marshalAnalysis(ctx, state, result, kinds, lines, MaxReplyBytes)
-}
-
-func marshalAnalysis(ctx context.Context, state, result lua.LValue, kinds string, lines, maxBytes int) ([]byte, error) {
+func marshalAnalysis(ctx context.Context, state, result lua.LValue, kinds string, lines, maxBytes, maxRows int) ([]byte, error) {
 	status, ok := state.(lua.LString)
 	table, isTable := result.(*lua.LTable)
 	if !ok || !isTable || (status != "complete" && status != "partial") {
 		return nil, errReply
 	}
 	n := table.Len()
-	if n > MaxRows {
-		return nil, fmt.Errorf("idxlua: %s", limitReason("limit:rows"))
+	if n > maxRows {
+		return nil, fmt.Errorf("idxlua: %s", limitReason("limit:rows", maxRows))
 	}
 	// Encode each bounded row separately so a rejected reply cannot allocate
 	// an encoded buffer proportional to MaxRows times the field size limit.
@@ -332,7 +332,7 @@ func marshalAnalysis(ctx context.Context, state, result lua.LValue, kinds string
 	var raw bytes.Buffer
 	raw.WriteString(`{"version":1,"status":` + strconv.Quote(string(status)) + `,"rows":[`)
 	for i := 1; i <= n; i++ {
-		if err := analysisError(ctx, nil); err != nil {
+		if err := analysisError(ctx, nil, maxRows); err != nil {
 			return nil, err
 		}
 		row, err := marshalRow(table.RawGetInt(i))
@@ -365,7 +365,7 @@ func marshalAnalysis(ctx context.Context, state, result lua.LValue, kinds string
 	if raw.Len()+len(suffix) > maxBytes {
 		return nil, fmt.Errorf("idxlua: analyzer reply size limit exceeded (%d bytes)", maxBytes)
 	}
-	if err := analysisError(ctx, nil); err != nil {
+	if err := analysisError(ctx, nil, maxRows); err != nil {
 		return nil, err
 	}
 	raw.WriteString(suffix)
@@ -385,7 +385,7 @@ func marshalRow(value lua.LValue) ([5]any, error) {
 				return row, errReply
 			}
 			if len(text) > maxFieldBytes {
-				return row, fmt.Errorf("idxlua: %s", limitReason("limit:field"))
+				return row, fmt.Errorf("idxlua: %s", limitReason("limit:field", MaxRows))
 			}
 			row[i] = string(text)
 			continue

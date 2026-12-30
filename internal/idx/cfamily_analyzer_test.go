@@ -183,7 +183,6 @@ func TestCFamilyAnalyzerLimits(t *testing.T) {
 	}
 	for _, tc := range []struct{ source, reason string }{
 		{strings.Repeat("x", MaxSourceBytes+1), "source size limit"},
-		{strings.Repeat("#define X 0\n", idxlua.MaxRows+1), "row count limit"},
 		{strings.Repeat("(", 4097), "delimiter nesting limit"},
 	} {
 		if raw, err := script.Analyze(t.Context(), tc.source); err == nil || len(raw) != 0 || !strings.Contains(err.Error(), tc.reason) {
@@ -199,6 +198,54 @@ func TestCFamilyAnalyzerLimits(t *testing.T) {
 	reply, err := decodeAnalysis(raw, "c", 1, idxlua.MaxReplyBytes, idxlua.MaxRows)
 	if err != nil || reply.partial || !slices.Equal(reply.rows, []analysisRow{{"prototype", "kept", "", 1, 1}}) {
 		t.Fatalf("valid call after failures returned %+v, %v", reply, err)
+	}
+}
+
+func TestCFamilyAnalyzerScopeLimit(t *testing.T) {
+	script, err := idxlua.NewCFamily("c-family")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Generated and self-test C headers can have over 64 aggregate scopes.
+	const limit = 80
+	for _, n := range []int{66, limit, limit + 1} {
+		source := strings.Repeat("struct Nested {\n", n) + "int leaf;\n" + strings.Repeat("};\n", n)
+		raw, err := script.Analyze(t.Context(), source)
+		if n > limit {
+			if raw != nil || err == nil || !strings.Contains(err.Error(), "scope nesting limit") {
+				t.Fatalf("scope depth %d: got %d bytes, %v", n, len(raw), err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("scope depth %d: %v", n, err)
+		}
+		reply, err := decodeAnalysis(raw, "c-family", 2*n+1, maxAnalysisReplyBytes, maxAnalysisRows)
+		if err != nil || reply.partial || len(reply.rows) != n {
+			t.Fatalf("scope depth %d: decoded %d rows, partial=%v, error %v", n, len(reply.rows), reply.partial, err)
+		}
+	}
+}
+
+func TestCFamilyAnalyzerLargeHeader(t *testing.T) {
+	// Generated Linux headers can contain nearly 200,000 macro declarations.
+	const rows = 194444
+	source := strings.Repeat("#define MASK 0x0000ff00L\n", rows-1) + "#define LAST_MASK 1\n"
+	script, err := idxlua.NewCFamily("c-family")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := script.Analyze(t.Context(), source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := decodeAnalysis(raw, "c-family", rows, maxAnalysisReplyBytes, maxAnalysisRows)
+	if err != nil || reply.partial || len(reply.rows) != rows {
+		t.Fatalf("large header: decoded %d rows, partial=%v, error %v", len(reply.rows), reply.partial, err)
+	}
+	if reply.rows[0] != (analysisRow{"macro", "MASK", "", 1, 1}) ||
+		reply.rows[rows-1] != (analysisRow{"macro", "LAST_MASK", "", rows, rows}) {
+		t.Fatal("large header lost or reordered boundary declarations")
 	}
 }
 

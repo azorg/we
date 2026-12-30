@@ -74,14 +74,15 @@ func TestMarshalReplyBudgets(t *testing.T) {
 	rows.Append(row)
 	const want = `{"version":1,"status":"complete","rows":[["func","example","",1,1],["func","example","",1,1]]}`
 	status := lua.LString("complete")
-	if raw, err := marshalAnalysis(t.Context(), status, rows, " func ", 1, len(want)); err != nil || string(raw) != want {
-		t.Fatalf("reply at byte limit = %s, %v", raw, err)
+	const maxRows = 2
+	if raw, err := marshalAnalysis(t.Context(), status, rows, " func ", 1, len(want), maxRows); err != nil || string(raw) != want {
+		t.Fatalf("reply at byte and row limits = %s, %v", raw, err)
 	}
-	if raw, err := marshalAnalysis(t.Context(), status, rows, " func ", 1, len(want)-1); raw != nil || err == nil || !strings.Contains(err.Error(), "reply size limit") {
+	if raw, err := marshalAnalysis(t.Context(), status, rows, " func ", 1, len(want)-1, maxRows); raw != nil || err == nil || !strings.Contains(err.Error(), "reply size limit") {
 		t.Fatalf("reply over byte limit = %d bytes, %v", len(raw), err)
 	}
-	rows.RawSetInt(MaxRows+1, row)
-	if raw, err := marshalReply(t.Context(), status, rows); raw != nil || err == nil || !strings.Contains(err.Error(), "row count limit") {
+	rows.Append(row)
+	if raw, err := marshalAnalysis(t.Context(), status, rows, " func ", 1, MaxReplyBytes, maxRows); raw != nil || err == nil || !strings.Contains(err.Error(), "row count limit exceeded (2 rows)") {
 		t.Fatalf("reply over row limit = %d bytes, %v", len(raw), err)
 	}
 }
@@ -99,9 +100,47 @@ func TestMarshalReplyMaxBytes(t *testing.T) {
 	for range MaxReplyBytes/maxFieldBytes + 1 {
 		rows.Append(row)
 	}
-	if raw, err := marshalAnalyzerReply(t.Context(), lua.LString("complete"), rows, " func ", 1); raw != nil || err == nil ||
+	if raw, err := marshalAnalysis(t.Context(), lua.LString("complete"), rows, " func ", 1, MaxReplyBytes, MaxRows); raw != nil || err == nil ||
 		!strings.Contains(err.Error(), "reply size limit") {
 		t.Fatalf("reply over production byte limit = %d bytes, %v", len(raw), err)
+	}
+}
+
+func TestEmbeddedAnalyzerRowLimits(t *testing.T) {
+	const limit = 2
+	for _, tc := range []struct {
+		language, line string
+		create         func() (*Script, error)
+	}{
+		{"c-family", "#define X 0\n", func() (*Script, error) { return NewCFamily("c-family") }},
+		{"bash", "f() { :; }\n", NewBash},
+		{"csharp", "class C {}\n", NewCSharp},
+		{"js", "function f() {}\n", NewJavaScript},
+		{"ts", "function f() {}\n", NewTypeScript},
+		{"lua", "function f() end\n", NewLua},
+		{"python", "def f(): pass\n", NewPython},
+		{"rust", "fn f() {}\n", NewRust},
+	} {
+		t.Run(tc.language, func(t *testing.T) {
+			script, err := tc.create()
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, n := range []int{limit - 1, limit} {
+				raw, err := script.analyzeLanguage(t.Context(), tc.language, strings.Repeat(tc.line, n), limit)
+				var reply struct {
+					Status string            `json:"status"`
+					Rows   []json.RawMessage `json:"rows"`
+				}
+				if err != nil || json.Unmarshal(raw, &reply) != nil || reply.Status != "complete" || len(reply.Rows) != n {
+					t.Fatalf("%d rows: got %s, %v", n, raw, err)
+				}
+			}
+			raw, err := script.analyzeLanguage(t.Context(), tc.language, strings.Repeat(tc.line, limit+1), limit)
+			if raw != nil || err == nil || !strings.Contains(err.Error(), "row count limit exceeded (2 rows)") {
+				t.Fatalf("over row limit: got %d bytes, %v", len(raw), err)
+			}
+		})
 	}
 }
 
@@ -128,7 +167,7 @@ func TestCFamilyTokenLimit(t *testing.T) {
 func TestAnalyzerOwnedTimeout(t *testing.T) {
 	ctx, cancel := context.WithTimeoutCause(t.Context(), 0, errAnalysisTimeout)
 	defer cancel()
-	err := analysisError(ctx, nil)
+	err := analysisError(ctx, nil, MaxRows)
 	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), "analysis time limit") {
 		t.Fatalf("expected analyzer time limit, got %v", err)
 	}
@@ -145,9 +184,6 @@ func TestAnalyzeBash(t *testing.T) {
 	}
 	if raw, err := script.Analyze(t.Context(), "bad\x00text"); err == nil || len(raw) != 0 {
 		t.Fatal("accepted binary input")
-	}
-	if raw, err := script.Analyze(t.Context(), strings.Repeat("f() { :; }\n", MaxRows+1)); err == nil || len(raw) != 0 {
-		t.Fatal("accepted over-limit input")
 	}
 }
 

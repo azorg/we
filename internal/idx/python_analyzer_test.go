@@ -126,7 +126,6 @@ func TestPythonAnalyzerLimits(t *testing.T) {
 	}
 	for _, source := range []string{
 		deepSuite.String(),
-		strings.Repeat("def f(): pass\n", idxlua.MaxRows+1),
 		"def f(): return " + strings.Repeat("(", 300) + "0" + strings.Repeat(")", 300),
 		"def " + strings.Repeat("a", 4097) + "(): pass",
 	} {

@@ -132,7 +132,6 @@ func TestCSharpAnalyzerLimits(t *testing.T) {
 		t.Fatalf("cancelled analysis returned %q, %v", raw, err)
 	}
 	for _, source := range []string{
-		strings.Repeat("class C {}\n", idxlua.MaxRows+1),
 		"class C { void F() {" + strings.Repeat("{", 300) + strings.Repeat("}", 302),
 	} {
 		if raw, err := script.Analyze(t.Context(), source); err == nil || len(raw) != 0 {

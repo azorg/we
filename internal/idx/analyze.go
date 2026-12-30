@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	maxAnalysisRows       = 100_000
+	maxAnalysisRows       = 220_000
 	maxAnalysisReplyBytes = 64 << 20
 )
 

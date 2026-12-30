@@ -152,7 +152,6 @@ func TestRustAnalyzerLimits(t *testing.T) {
 		t.Fatalf("cancelled analysis returned %q, %v", raw, err)
 	}
 	for _, source := range []string{
-		strings.Repeat("fn f() {}\n", idxlua.MaxRows+1),
 		"fn " + strings.Repeat("x", 4097) + "() {}",
 		"const S: &str = r" + strings.Repeat("#", 256) + `""`,
 		strings.Repeat("{", 300) + strings.Repeat("}", 300),
