@@ -50,22 +50,27 @@ func Main(args []string, streams IO) int {
 	return code
 }
 
-// splitThenSegments splits argv at the exact "--then" separator. The program
-// name stays on the first segment; every other segment is a command invocation
-// without one. Empty segments are a usage error.
+// splitThenSegments splits argv at the "-then"/"--then" separator, following
+// the Go flag package contract where one and two leading dashes are
+// equivalent. A "-then=value" form is not a separator; after "--" the token
+// is an ordinary operand. The program name stays on the first segment; every
+// other segment is a command invocation without one. Empty segments are a
+// usage error.
 func splitThenSegments(args []string) ([][]string, bool) {
 	var segments [][]string
 	current := make([]string, 0, len(args))
 	endOptions := false
 	for _, arg := range args {
-		if arg == "--then" && !endOptions {
-			if len(current) <= 1 {
-				return nil, false
+		if !endOptions {
+			if name, _, hasValue, ok := splitOption(arg); ok && name == "then" && !hasValue {
+				if len(current) <= 1 {
+					return nil, false
+				}
+				segments = append(segments, current)
+				current = make([]string, 0, len(args))
+				endOptions = false
+				continue
 			}
-			segments = append(segments, current)
-			current = make([]string, 0, len(args))
-			endOptions = false
-			continue
 		}
 		if arg == "--" {
 			endOptions = true

@@ -62,6 +62,27 @@ looked up in `PATH`, then `~/.we/mcp` and `share/we/mcp`), extensions and
 SKILLs into `share/we/{extensions,skills}`, man pages into `share/man/man1`,
 documentation into `share/doc/we`; removal is `sudo make uninstall`.
 
+### Sound input and output (Linux)
+
+Sound in `we` is the optional `voice` extension (local dictation and spoken
+answers); the `we` core needs no audio packages. For sound input and output
+on Linux, including Debian/Ubuntu, install:
+
+```sh
+sudo apt install python3 ffmpeg espeak-ng pulseaudio-utils alsa-utils curl
+# optional native PipeWire player:
+sudo apt install pipewire-bin
+```
+
+Player: `paplay` for PulseAudio/PipeWire-Pulse, `aplay` for ALSA or `pw-play`
+for native PipeWire (select with `we say-player`). Put helper
+`we-voice-helper` from `extensions/voice/voice_helper.py` on `PATH`, for
+example `~/.local/bin/we-voice-helper`; `whisper-cli` with Silero VAD and the
+`ggml-base.bin` and `ggml-silero-v6.2.0.bin` weights (cache `~/.cache/we-voice`)
+are installed separately — read-aloud alone (`we say`, `we say-test`) does not
+need them. Checks: `we-voice-helper doctor`, `we say-test`, `we voice-level`;
+details in the `SKILL.md` of the `voice` extension.
+
 ## Quick start
 
 The shortest path from an installed `we` to the first task in the TUI:
@@ -549,10 +570,11 @@ rendering. When an extension subscribed to `response_presented` starts a local
 task (for example spoken answers after `we say-read on`), a one-shot CLI run
 waits up to 5 minutes for it to finish so playback is not cut off by exit.
 
-Several commands in one command line run sequentially through `--then`:
+Several commands in one command line run sequentially through `-then`/`--then`
+(one or two leading dashes, as the Go `flag` package accepts):
 `we say-read once --then say-test`. When a command returns a non-zero exit
 code, the next one does not run; the final exit code is the code of the first
-failing segment. After `--` the `--then` token is an ordinary argument.
+failing segment. After `--` the `-then`/`--then` token is an ordinary argument.
 
 Long options of built-in CLI commands and TUI slash commands follow the Go
 `flag` package convention: one or two leading dashes are equivalent
@@ -570,7 +592,7 @@ The core assembles the system prompt from sections in a fixed order:
 4. The `--append-system-prompt` addition (when set).
 5. `# Skills` — the `<available_skills>` catalog with each skill name, description and location when the `read` tool is available.
 6. `# Model` — one line with the model name, id and provider.
-7. `# Environment` — `Working directory`, `Platform`, `Date` (`YYYY-MM-DD`). Only the main TUI session with an available inline-image protocol appends one short hint here: the `![alt]` syntax with a path or URL in parentheses, the exact protocol and formats — Kitty graphics supports PNG only, iTerm2 supports PNG/JPEG/GIF — and that other formats are not displayed; in fullscreen it also mentions loading a web image by click or `Alt+I`. Without graphics support, in CLI/RPC and for subagents this line is absent — the system prompt is not extended with image instructions. The main TUI session (fullscreen and regular) also adds one short rendering hint: Mermaid diagrams in fenced `mermaid` blocks are rendered (with `markdown.mermaid: off` the hint is absent); Markdown and LaTeX math are rendered as well, but are not mentioned in the prompt because models already emit them without a hint (protocol `0091`). In CLI/RPC and for subagents the rendering hint is absent; `--system-prompt` replaces both hints.
+7. `# Environment` — `Working directory`, `Platform`, `Date` (`YYYY-MM-DD`). Only the main TUI session with an available inline-image protocol appends one short hint here: the `![alt]` syntax with a path or URL in parentheses, the exact protocol and formats — Kitty graphics supports PNG only, iTerm2 supports PNG/JPEG/GIF — and that other formats are not displayed; in fullscreen it also mentions loading a web image by click or `Alt+I`. Without graphics support, in CLI/RPC and for subagents this line is absent — the system prompt is not extended with image instructions. The main TUI session (fullscreen and regular) also adds one short rendering hint: Mermaid diagrams in fenced `mermaid` blocks are rendered (with `markdown.mermaid: off` the hint is absent). When the terminal width is known the hint also states the actual number of columns and a layout rule: at `100` columns or more horizontal (LR) diagram layouts fit, below it vertical (TD) layouts and short labels are preferred; until the first draw the width is not mentioned. Markdown and LaTeX math are rendered as well, but are not mentioned in the prompt because models already emit them without a hint (protocol `0091`). In CLI/RPC and for subagents the rendering hint is absent; `--system-prompt` replaces both hints.
 8. `# Redaction` — the substitution contract when masking is enabled: pass substitutions verbatim in tool arguments and do not try to guess or invent values.
 
 `--system-prompt` replaces the built-in block (items 1–3, 6–7) while keeping the addition, skills and `# Redaction`. The exact request without sending it is shown by `we run --preview-request` in the CLI and `/preview-request` in the TUI.

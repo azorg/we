@@ -36,4 +36,42 @@ func TestRenderHintRequestPrompt(t *testing.T) {
 	}
 }
 
+func TestRenderHintTerminalWidth(t *testing.T) {
+	s := newTranscriptTestSession(t)
+
+	s.viewCols = 118
+	got := RenderHintFrom(s.requestContext(context.Background()))
+	for _, want := range []string{"Terminal width: 118 columns", "(LR)"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("wide-terminal hint missing %q: %q", want, got)
+		}
+	}
+	if strings.Contains(got, "(TD)") {
+		t.Errorf("wide-terminal hint suggests vertical layout: %q", got)
+	}
+
+	s.viewCols = diagramLRMinCols
+	got = RenderHintFrom(s.requestContext(context.Background()))
+	if !strings.Contains(got, "(LR)") {
+		t.Errorf("boundary-width hint lacks horizontal layout: %q", got)
+	}
+
+	s.viewCols = 84
+	got = RenderHintFrom(s.requestContext(context.Background()))
+	for _, want := range []string{"Terminal width: 84 columns", "(TD)", "short labels"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("narrow-terminal hint missing %q: %q", want, got)
+		}
+	}
+	if strings.Contains(got, "(LR)") {
+		t.Errorf("narrow-terminal hint suggests horizontal layout: %q", got)
+	}
+
+	s.viewCols = 0
+	got = RenderHintFrom(s.requestContext(context.Background()))
+	if strings.Contains(got, "Terminal width") {
+		t.Errorf("hint mentions width without known size: %q", got)
+	}
+}
+
 // EOF: "render_hint_test.go"

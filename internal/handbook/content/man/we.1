@@ -158,7 +158,8 @@ phrase, voice listing/selection, spoken answers (\fBsay-read
 [on|off|once|toggle|status]\fR; \fBonce\fR speaks the next answer, then
 turns reading off), engine/player settings and playback stop.
 .SH CHAINING COMMANDS
-Use the exact token \fB--then\fR to run several commands in one command
+Use the token \fB-then\fR or \fB--then\fR (one or two leading dashes, as
+the flag package accepts) to run several commands in one command
 line: \fBwe say-read once --then say-test\fR. Segments run sequentially in
 one process; execution stops at the first non-zero exit code, which becomes
 the final code; empty segments are usage errors (code 2). After \fB--\fR the

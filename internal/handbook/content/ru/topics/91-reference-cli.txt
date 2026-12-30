@@ -1322,7 +1322,7 @@ tags: [cli, команды, флаги, env, reference]
 
 - usage: `we [options] [--] [@files...] [messages...] | we [global flags] <command> [args...]`
 - We Extend (we) — lightweight local AI coding agent
-- we runs cloud and local LLM providers for terminal coding tasks. It supports one-shot prompts with tools, sessions, YAML/JSON configuration, credential storage and multiple provider APIs. Without a registered command, the first non-option argument is treated as a prompt for the default run command (same as we run); use -- to pass a prompt that starts with a dash. Several commands can run sequentially in one line through the exact --then separator; execution stops at the first non-zero exit code.
+- we runs cloud and local LLM providers for terminal coding tasks. It supports one-shot prompts with tools, sessions, YAML/JSON configuration, credential storage and multiple provider APIs. Without a registered command, the first non-option argument is treated as a prompt for the default run command (same as we run); use -- to pass a prompt that starts with a dash. Several commands can run sequentially in one line through the -then/--then separator (one or two leading dashes, as the flag package accepts); execution stops at the first non-zero exit code.
 - env:
   - `WE_AGENT_DIR` — agent directory (default ~/.we)
   - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)

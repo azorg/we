@@ -30,7 +30,7 @@ func ExportContext(ctx context.Context, root string) (*Index, error) {
 	if err != nil {
 		return nil, err
 	}
-	if perr := partialError("export", snap.partial); perr != nil {
+	if perr := partialError("export", exportPartialPaths(snap)); perr != nil {
 		return nil, perr
 	}
 	fresh, reason, ferr := verifyFreshness(ctx, abs, snap)
@@ -55,6 +55,17 @@ func ExportJSONContext(ctx context.Context, root string) ([]byte, error) {
 		return nil, err
 	}
 	return json.Marshal(projection)
+}
+
+// exportPartialPaths returns partial files that belong to the v2 projection.
+func exportPartialPaths(snap *storeSnapshot) []string {
+	var paths []string
+	for _, f := range snap.files {
+		if f.partial && (f.format == "go" || f.format == "doc") && f.kind != "skipped" {
+			paths = append(paths, f.path)
+		}
+	}
+	return paths
 }
 
 // exportProjection copies legacy-format records with output masking applied.

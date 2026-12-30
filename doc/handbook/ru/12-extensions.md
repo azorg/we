@@ -119,6 +119,26 @@ on("agent_settled", function(ev) we.log("done") end)
 (методы `config.get`, `net.request`, `model.complete`, `ui.notify` и др.);
 протокол описан в полном руководстве `extensions`, поля — в `reference-api`.
 
+## Звуковой ввод и вывод
+
+Звук в `we` — необязательное расширение `voice`; ядру аудио-пакеты не нужны.
+Для Linux, в том числе Debian/Ubuntu, установите:
+
+```sh
+sudo apt install python3 ffmpeg espeak-ng pulseaudio-utils alsa-utils curl
+# необязательный нативный проигрыватель PipeWire:
+sudo apt install pipewire-bin
+```
+
+Проигрыватель: `paplay` (PulseAudio/PipeWire-Pulse), `aplay` (ALSA) или
+`pw-play` (чистый PipeWire); выбор — `we say-player`. Помощник
+`we-voice-helper` из `extensions/voice/voice_helper.py` поместите в `PATH`
+(например, `~/.local/bin`). `whisper-cli` с Silero VAD и веса
+`ggml-base.bin` и `ggml-silero-v6.2.0.bin` в `~/.cache/we-voice` ставятся
+отдельно; для озвучивания (`we say`, `we say-test`) они не нужны. Проверка:
+`we-voice-helper doctor`, `we say-test`, `we voice-level`. Подробности —
+руководство `extension-user-guide` и `SKILL.md` расширения `voice`.
+
 ## Безопасность и отладка
 
 - `we ext lint` проверяет манифест, права и точки входа.

@@ -2,7 +2,9 @@
 
 | Поле | Значение |
 |---|---|
-| Дата | 2026-12-29 |
+| Дата | 2026-12-30 |
+| Системный промпт | Ширина терминала в подсказке о рендеринге (`D-306`, `REQ-PRM-002`/`AC-PRM-02`): подсказка Mermaid в main-сессии TUI дополнена фактическим числом колонок и правилом раскладки диаграмм — ≥ 100 (`diagramLRMinCols`) горизонтальные (LR) допустимы, ниже вертикальные (TD) и короткие подписи; до первой отрисовки ширина не упоминается; ширина берётся из `viewCols`, обновляется при каждой перерисовке (raw/regular). Регресс `TestRenderHintTerminalWidth` PASS; SPEC-D §5.11, SPEC-Q, SPEC-H, manual/handbook RU+EN синхронизированы. |
+| CLI, цепочки команд | [BUG-0178](bugs/0178.then-single-dash.md) ЗАКРЫТ: `splitThenSegments` принимал только точный `--then`, вопреки контракту пакета `flag`; теперь `-then`/`--then` эквивалентны (`-then=x` и токен после `--` — операнды); аудит остальных парсеров опций нарушений не нашёл; регрессы `TestThenChainingAcceptsSingleDash` и др. PASS (до правки FAIL); SPEC/manual/man/handbook синхронизированы. |
 | CLI, голос и Markdown | [BUG-0177](bugs/0177.cli-voice-and-markdown-output.md): однократный CLI `we run`/`we <промпт>` озвучивает ответ через `voice` (`frontend=cli`) и ждёт до 5 минут завершения запущенной `response_presented` задачи расширения; при TTY stdout Markdown/Mermaid рендерятся (`pkg/markdown`), в не-TTY/JSON/RPC — исходный текст; регрессы `Test_TTS_CLIFrontendAndRejectedFrontends`, `TestCLIRunWaitsForPresentationTask`, `TestRenderCLIMarkdownAppliesMermaidAndWidth` PASS. |
 | Права, тесты | [BUG-0173](bugs/0173.test-permissions-user-store.md) ЗАКРЫТ: `NewSessionService` хранит project/user-правила в памяти и не пишет пользовательский `permissions.yaml`; регрессы `TestNewSessionServiceKeepsRulesInMemory`, `TestDirectoryProjectGrantDoesNotTouchUserStore` PASS (до правки FAIL). |
 | TUI, клик в промпте | [BUG-0169](bugs/0169.editor-click-wrap-hang.md): устранён бесконечный поиск строки. Курсор ставится по границам визуальных строк, включая прокрученное окно. UI-110 автоматизирован: ввод до и после resize 80×24 → 60×24. |

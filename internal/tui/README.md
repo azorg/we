@@ -326,7 +326,7 @@ func ParseKittyGraphicsReply(data string) bool
 ```
 
 <a name="RenderHintFrom"></a>
-## func [RenderHintFrom](<render_hint.go#L11-L14>)
+## func [RenderHintFrom](<render_hint.go#L12-L15>)
 
 RenderHintFrom returns the terminal rendering instructions for this TUI request.
 

@@ -55,7 +55,7 @@
 | `REQ-AGENT-001/003` | mock-LLM сценарий/лимиты, выбор модели субагента | `AC-AGENT-01`, протокол |
 | `REQ-UX-001`, `AC-UX-001` | чек-лист/протокол UX | `SPEC-Q` |
 | `REQ-DOC-001/005/010/011/012/020/030/031/032` | линк-чекер/`glossary-check`/ревью/пилот/`FEATURES` fingerprint/FAQ/сборка PDF расширений | отчёт, `AC-DOC-02/03/04/05`, `doc/ai/qa/0010.glossary.md`, `doc/ai/qa/0013.faq.md` |
-| `REQ-PRM-001`, `AC-PRM-01` | unit `internal/core` (`TestSystemPromptSectionsOrder`/`ModelSection`/`ModelSanitized`/`ToolGuidance`/`OverrideSkipsBuiltinSections`/`NoContextFiles`/`DeterministicWithFixedNow`/`RenderHintPromptDefaultOnly`), `internal/tui` (`TestInlineImageRequestHint`/`TestRenderHintRequestPrompt`), `internal/cmd` (`TestRunPreviewRequestNoSendAndMasked`), `we run --preview-request`, `QA-0070`, `0091` | ADR-0055, `D-171`, `D-244`, ADR-0077, PLAN-0104, `QA-0091` |
+| `REQ-PRM-001`, `AC-PRM-01`, `REQ-PRM-002`, `AC-PRM-02` | unit `internal/core` (`TestSystemPromptSectionsOrder`/`ModelSection`/`ModelSanitized`/`ToolGuidance`/`OverrideSkipsBuiltinSections`/`NoContextFiles`/`DeterministicWithFixedNow`/`RenderHintPromptDefaultOnly`), `internal/tui` (`TestInlineImageRequestHint`/`TestRenderHintRequestPrompt`/`TestRenderHintTerminalWidth`), `internal/cmd` (`TestRunPreviewRequestNoSendAndMasked`), `we run --preview-request`, `QA-0070`, `0091` | ADR-0055, `D-171`, `D-244`, ADR-0077, `D-306`, PLAN-0104, `QA-0091` |
 | `REQ-TERM-001/002` | ревью/PTY/тесты диспетчера | ADR-0004/тесты |
 | `REQ-ARCH-001..005` | arch-check/ревью ADR | ADR/ARCHITECTURE |
 | `REQ-CFG-022` | `AC-CFG-12` (включая `INV-CFG-002` и исключение restart-only к `AC-CFG-05`) | PLANNED: D-252 / 0116 |

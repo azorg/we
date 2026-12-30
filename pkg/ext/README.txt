@@ -563,6 +563,11 @@ func (h *LuaTimerHost) Close()
     Close permanently stops scheduling and cancels and drains admitted
     callbacks. It has the same calling restrictions as SetScope.
 
+func (h *LuaTimerHost) RunningTasks() bool
+    RunningTasks reports whether any session task for the active scope is still
+    running. Pending timers alone do not count; a one-shot CLI waits only for
+    work already launched for the current presentation.
+
 func (h *LuaTimerHost) SetGrant(name string, allowed bool)
     SetGrant changes the explicit grant for a manifest name. Revocation cancels
     pending and executing work and cannot be undone for already scheduled

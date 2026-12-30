@@ -74,6 +74,7 @@ import "github.com/azorg/we/pkg/ext"
   - [func (*LuaRuntime) Shutdown](#LuaRuntime.Shutdown)
 - [type LuaTimerHost](#LuaTimerHost)
   - [func (*LuaTimerHost) Close](#LuaTimerHost.Close)
+  - [func (*LuaTimerHost) RunningTasks](#LuaTimerHost.RunningTasks)
   - [func (*LuaTimerHost) SetGrant](#LuaTimerHost.SetGrant)
   - [func (*LuaTimerHost) SetScope](#LuaTimerHost.SetScope)
 - [type Manifest](#Manifest)
@@ -1193,6 +1194,17 @@ It has the same calling restrictions as SetScope.
 
 ```go
 func (h *LuaTimerHost) Close()
+```
+
+<a name="LuaTimerHost.RunningTasks"></a>
+### func (*LuaTimerHost) [RunningTasks](<lua_timers.go#L117-L130>)
+
+RunningTasks reports whether any session task for the active scope is still
+running. Pending timers alone do not count; a one-shot CLI waits only for
+work already launched for the current presentation.
+
+```go
+func (h *LuaTimerHost) RunningTasks() bool
 ```
 
 <a name="LuaTimerHost.SetGrant"></a>

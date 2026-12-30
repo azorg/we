@@ -119,6 +119,26 @@ forbid an already eligible Go retry; grant the exact installed path with
 (methods `config.get`, `net.request`, `model.complete`, `ui.notify`, etc.);
 protocol in the full `extensions` manual, fields in `reference-api`.
 
+## Sound input and output
+
+Sound in `we` is the optional `voice` extension; the core needs no audio
+packages. On Linux, including Debian/Ubuntu, install:
+
+```sh
+sudo apt install python3 ffmpeg espeak-ng pulseaudio-utils alsa-utils curl
+# optional native PipeWire player:
+sudo apt install pipewire-bin
+```
+
+Player: `paplay` (PulseAudio/PipeWire-Pulse), `aplay` (ALSA) or `pw-play`
+(native PipeWire); select with `we say-player`. Put helper `we-voice-helper`
+from `extensions/voice/voice_helper.py` on `PATH` (for example,
+`~/.local/bin`). `whisper-cli` with Silero VAD and the `ggml-base.bin` and
+`ggml-silero-v6.2.0.bin` weights in `~/.cache/we-voice` are installed
+separately; read-aloud (`we say`, `we say-test`) does not need them. Checks:
+`we-voice-helper doctor`, `we say-test`, `we voice-level`. Details: the
+`extension-user-guide` manual and the `SKILL.md` of the `voice` extension.
+
 ## Security and debugging
 
 - `we ext lint` checks the manifest, permissions and entry points.

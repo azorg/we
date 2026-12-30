@@ -47,7 +47,11 @@ formats and the standalone Markdown line syntax:
 Only the main TUI session gets one short line in `# Environment` (in both
 fullscreen and regular modes) stating that Mermaid diagrams in fenced
 `mermaid` blocks are rendered (`markdown.mermaid` not `off`); with
-`markdown.mermaid: off` the line is absent. Markdown and LaTeX math are
+`markdown.mermaid: off` the line is absent. When the terminal width is
+known the line also states the actual column count and a layout rule:
+at `100` columns or more horizontal (LR) diagram layouts fit, below it
+vertical (TD) layouts and short labels are preferred; until the first
+draw the width is not mentioned. Markdown and LaTeX math are
 rendered as well, but are not advertised in the prompt: models already emit
 them without the hint (experiment protocol 0091), so the prompt stays
 shorter. In CLI/RPC and for subagents the line is absent; `--system-prompt`
