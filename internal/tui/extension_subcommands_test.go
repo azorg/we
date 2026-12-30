@@ -42,4 +42,41 @@ func TestExtensionSubcommandCompletionDoesNotInvoke(t *testing.T) {
 	}
 }
 
+func TestExtensionDynamicCompletion(t *testing.T) {
+	s := goldenBaseSession()
+	var calls int
+	var priorSeen [][]string
+	s.opts.ExtensionCommands = []ExtensionCommand{{
+		Name: "probe", Description: "probe command",
+		Complete: func(prior []string, prefix string) []ext.CommandCompletion {
+			calls++
+			priorSeen = append(priorSeen, slices.Clone(prior))
+			if prefix == "x" {
+				return nil
+			}
+			return []ext.CommandCompletion{{Name: "alpha", Description: "first"}, {Name: "beta"}}
+		},
+		Run: func(args []string) (string, error) { return "probe:" + strings.Join(args, ","), nil },
+	}}
+	if got := atValues(atItems(t, s, "/probe al")); !slices.Equal(got, []string{"alpha"}) {
+		t.Fatalf("dynamic choices = %v", got)
+	}
+	if len(priorSeen) != 1 || len(priorSeen[0]) != 0 {
+		t.Fatalf("completion prior = %v, want one empty prior", priorSeen)
+	}
+	atItems(t, s, "/probe al")
+	if calls != 1 {
+		t.Fatalf("completion called %d times for cached query, want 1", calls)
+	}
+	if out := s.handleCommand("/probe x"); out != "probe:x" {
+		t.Fatalf("command output = %q", out)
+	}
+	if got := atValues(atItems(t, s, "/probe be")); !slices.Equal(got, []string{"beta"}) {
+		t.Fatalf("dynamic choices after invalidation = %v", got)
+	}
+	if calls != 2 {
+		t.Fatalf("completion calls after command = %d, want 2", calls)
+	}
+}
+
 // EOF: "extension_subcommands_test.go"

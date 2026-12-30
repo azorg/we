@@ -1258,6 +1258,92 @@ local function voice_select(args)
   return "Voice: " .. parsed.name .. " (" .. language .. ")"
 end
 
+---Whether a token is one of the accepted /say-select language flags.
+---@param token unknown Candidate argument token.
+---@return boolean True for --lang, -l, -lang and --l.
+local function is_lang_flag(token)
+  return token == "--lang" or token == "-l" or token == "-lang" or token == "--l"
+end
+
+---Return installed Piper voice completions for /say-select arguments.
+---@param argv string[] Complete arguments before the current token.
+---@return table Candidate strings or {name, description} objects.
+local function say_select_candidates(argv)
+  local language, has_name, expect_language, index = nil, false, false, 1
+  while index <= #argv do
+    local token = argv[index]
+    if type(token) ~= "string" then return {} end
+    if is_lang_flag(token) then
+      if language or index == #argv then
+        expect_language = true
+        break
+      end
+      index = index + 1
+      local value = argv[index]
+      if value ~= "ru" and value ~= "en" then return {} end
+      language = value
+    elseif token:sub(1, 1) == "-" then
+      return {}
+    elseif has_name then
+      return {}
+    else
+      has_name = true
+    end
+    index = index + 1
+  end
+  if expect_language then return {"ru", "en"} end
+  if has_name then return {} end
+  if setting("tts_engine") ~= "piper" then return {} end
+  local result = helper_voices(nil)
+  if not result then return {} end
+  local out = {}
+  if not language then out[#out + 1] = "--lang" end
+  if type(result.voices) == "table" then
+    for _, item in ipairs(result.voices) do
+      if type(item) == "table" and type(item.name) == "string"
+          and (item.lang == "ru" or item.lang == "en")
+          and (not language or item.lang == language) then
+        out[#out + 1] = {name = item.name, description = item.lang}
+      end
+    end
+  end
+  return out
+end
+
+---Return completion candidates for one flat voice/say command.
+---@param name string Command name without the leading slash.
+---@param args table|nil Host completion arguments with args and prefix.
+---@return table|nil Candidate strings or objects.
+local function command_completions(name, args)
+  local argv = type(args) == "table" and args.args or {}
+  if type(argv) ~= "table" then argv = {} end
+  if name == "voice-lang" and #argv == 0 then return {"auto", "ru", "en"} end
+  if name == "voice-model" and #argv == 0 then return {"base", "small"} end
+  if name == "say-select" then return say_select_candidates(argv) end
+  if name == "say-read" and #argv == 0 then return {"on", "off", "once", "toggle", "status"} end
+  if name == "say-engine" and #argv == 0 then return {"espeak", "piper"} end
+  if name == "say-player" and #argv == 0 then return {"paplay", "aplay", "pw-play"} end
+  if name == "say-test" then
+    if #argv == 0 then return {"--lang"} end
+    if #argv == 1 and is_lang_flag(argv[1]) then return {"auto", "ru", "en"} end
+    return {}
+  end
+  if name == "voice-shortcuts" and #argv == 0 then
+    return {"dictation", "cancel", "read", "reset", "--defaults"}
+  end
+  if name == "voice-shortcuts-wizard" and #argv == 0 and shortcut_wizard ~= nil then
+    return {"skip", "cancel"}
+  end
+  return {}
+end
+
+---Build the completion callback for one voice/say command.
+---@param name string Command name without the leading slash.
+---@return function Completion callback accepted by register().
+local function command_completion(name)
+  return function(args) return command_completions(name, args) end
+end
+
 ---Read or change one enumerated extension setting.
 ---@param usage_prefix string Command tree prefix for diagnostics.
 ---@param label string Short setting label.
@@ -1804,20 +1890,20 @@ function register()
     {name = "voice", description = "Start or stop dictation"},
     {name = "voice-stop", description = "Cancel active dictation"},
     {name = "voice-level", description = "Toggle the microphone level test"},
-    {name = "voice-lang", description = "Show or set the shared input/output language"},
-    {name = "voice-model", description = "Show or set the dictation model"},
+    {name = "voice-lang", description = "Show or set the shared input/output language", completion = command_completion("voice-lang")},
+    {name = "voice-model", description = "Show or set the dictation model", completion = command_completion("voice-model")},
     {name = "voice-settings", description = "Show input settings and run diagnostics"},
     {name = "say", description = "Speak text, a Markdown/text file, or the last answer"},
-    {name = "say-test", description = "Speak a deterministic test phrase"},
+    {name = "say-test", description = "Speak a deterministic test phrase", completion = command_completion("say-test")},
     {name = "say-list", description = "List installed narrator voices"},
-    {name = "say-select", description = "Select an installed narrator voice"},
-    {name = "say-read", description = "Set per-workspace spoken answers on, off, once, toggle, or status"},
-    {name = "say-engine", description = "Show or set the TTS engine"},
-    {name = "say-player", description = "Show or set the local player"},
+    {name = "say-select", description = "Select an installed narrator voice", completion = command_completion("say-select")},
+    {name = "say-read", description = "Set per-workspace spoken answers on, off, once, toggle, or status", completion = command_completion("say-read")},
+    {name = "say-engine", description = "Show or set the TTS engine", completion = command_completion("say-engine")},
+    {name = "say-player", description = "Show or set the local player", completion = command_completion("say-player")},
     {name = "say-settings", description = "Show output settings and run diagnostics"},
     {name = "say-stop", description = "Stop active playback"},
-    {name = "voice-shortcuts", description = "List, set or reset voice/say shortcuts"},
-    {name = "voice-shortcuts-wizard", description = "Step-by-step voice/say shortcuts wizard"},
+    {name = "voice-shortcuts", description = "List, set or reset voice/say shortcuts", completion = command_completion("voice-shortcuts")},
+    {name = "voice-shortcuts-wizard", description = "Step-by-step voice/say shortcuts wizard", completion = command_completion("voice-shortcuts-wizard")},
   }, hooks = {"response_presented", "agent_start", "session_start", "session_info_changed", "session_shutdown"}}
 end
 

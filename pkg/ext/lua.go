@@ -234,6 +234,7 @@ type LuaRuntime struct {
 	registeredRenderers []map[string]any
 	toolHandlers        map[string]lua.LValue
 	commandHandlers     map[string]lua.LValue
+	commandCompletions  map[string]lua.LValue
 	shortcutHandlers    map[string]lua.LValue
 	editorCall          *editorCall
 	flagHandlers        map[string]lua.LValue
@@ -462,7 +463,8 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 		settings: settings,
 		dir:      absDir, opts: opts, man: m,
 		toolHandlers: map[string]lua.LValue{}, commandHandlers: map[string]lua.LValue{},
-		flagHandlers: map[string]lua.LValue{}, rendererHandlers: map[string]lua.LValue{},
+		commandCompletions: map[string]lua.LValue{},
+		flagHandlers:       map[string]lua.LValue{}, rendererHandlers: map[string]lua.LValue{},
 		eventHandlers: map[string][]lua.LValue{}, storage: map[string]any{},
 		dbHandles: map[string]DBHandle{}, dbTables: map[string]*lua.LTable{},
 		httpServers: map[*luaHTTPServer]struct{}{},
@@ -522,6 +524,7 @@ func (r *LuaRuntime) init(ctx context.Context) error {
 	r.registeredRenderers = nil
 	r.toolHandlers = map[string]lua.LValue{}
 	r.commandHandlers = map[string]lua.LValue{}
+	r.commandCompletions = map[string]lua.LValue{}
 	r.flagHandlers = map[string]lua.LValue{}
 	r.rendererHandlers = map[string]lua.LValue{}
 	r.eventHandlers = map[string][]lua.LValue{}
@@ -1328,6 +1331,7 @@ func (r *LuaRuntime) installAPI() {
 		return 1
 	}))
 	L.SetGlobal("registerCommand", L.NewFunction(func(L *lua.LState) int {
+		completion := luaRegistrationCompletion(L, 1)
 		name, m, handler := r.luaNamedRegistration(L, 1, "")
 		if name == "" {
 			L.RaiseError("registerCommand: name is required")
@@ -1338,6 +1342,14 @@ func (r *LuaRuntime) installAPI() {
 			return 1
 		}
 		m["name"] = name
+		delete(m, "completion")
+		if completion != nil {
+			m["completion"] = true
+			if r.commandCompletions == nil {
+				r.commandCompletions = map[string]lua.LValue{}
+			}
+			r.commandCompletions[name] = completion
+		}
 		r.registeredCommands = append(r.registeredCommands, m)
 		if handler != nil {
 			r.commandHandlers[name] = handler
@@ -1902,6 +1914,74 @@ func (r *LuaRuntime) luaNamedRegistration(L *lua.LState, idx int, defName string
 	return strings.TrimPrefix(strings.TrimSpace(name), "/"), m, handler
 }
 
+// captureLuaCommandCompletions extracts completion functions from commands
+// returned by register() and replaces them with the boolean marker carried
+// through JSON registration data.
+func captureLuaCommandCompletions(v lua.LValue) map[string]lua.LValue {
+	out := map[string]lua.LValue{}
+	root, ok := v.(*lua.LTable)
+	if !ok {
+		return out
+	}
+	commands, ok := root.RawGetString("commands").(*lua.LTable)
+	if !ok {
+		return out
+	}
+	type update struct {
+		tbl *lua.LTable
+		fn  *lua.LFunction
+	}
+	var updates []update
+	commands.ForEach(func(_, item lua.LValue) {
+		tbl, ok := item.(*lua.LTable)
+		if !ok {
+			return
+		}
+		raw := tbl.RawGetString("completion")
+		if raw == lua.LNil {
+			return
+		}
+		fn, ok := raw.(*lua.LFunction)
+		if !ok {
+			updates = append(updates, update{tbl: tbl})
+			return
+		}
+		updates = append(updates, update{tbl: tbl, fn: fn})
+		name := strings.TrimPrefix(strings.TrimSpace(lua.LVAsString(tbl.RawGetString("name"))), "/")
+		if name != "" {
+			out[name] = fn
+		}
+	})
+	for _, u := range updates {
+		if u.fn == nil {
+			u.tbl.RawSetString("completion", lua.LNil)
+			continue
+		}
+		u.tbl.RawSetString("completion", lua.LTrue)
+	}
+	return out
+}
+
+// luaRegistrationCompletion returns the optional completion function from a
+// registration table or the second argument. Other value types are ignored so
+// malformed declarations do not fail the command registration.
+func luaRegistrationCompletion(L *lua.LState, idx int) lua.LValue {
+	var tbl *lua.LTable
+	v := L.Get(idx)
+	if v.Type() == lua.LTTable {
+		tbl = v.(*lua.LTable)
+	} else if L.GetTop() >= idx+1 && L.Get(idx+1).Type() == lua.LTTable {
+		tbl = L.Get(idx + 1).(*lua.LTable)
+	}
+	if tbl == nil {
+		return nil
+	}
+	if fn, ok := tbl.RawGetString("completion").(*lua.LFunction); ok {
+		return fn
+	}
+	return nil
+}
+
 func luaNetRequest(L *lua.LState) (string, string, map[string]any, error) {
 	if L.GetTop() < 1 {
 		return "", "", nil, errors.New("request arguments are required")
@@ -2344,6 +2424,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error) {
 	if err != nil {
 		return Registration{}, err
 	}
+	completions := captureLuaCommandCompletions(v)
 	data, err := r.marshalResult(v)
 	if err != nil {
 		return Registration{}, err
@@ -2352,8 +2433,34 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error) {
 	if err := json.Unmarshal(data, &extra); err != nil {
 		return Registration{}, fmt.Errorf("lua: register result: %w", err)
 	}
+	existingCommands := map[string]bool{}
+	for _, raw := range reg.Commands {
+		if m, ok := raw.(map[string]any); ok {
+			if name, _ := m["name"].(string); name != "" {
+				existingCommands[name] = true
+			}
+		}
+	}
 	reg.Tools = appendUniqueMaps(reg.Tools, extra.Tools, "name")
 	reg.Commands = appendUniqueMaps(reg.Commands, extra.Commands, "name")
+	for _, raw := range extra.Commands {
+		m, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		name, _ := m["name"].(string)
+		name = strings.TrimPrefix(strings.TrimSpace(name), "/")
+		if name == "" || existingCommands[name] {
+			continue
+		}
+		existingCommands[name] = true
+		if fn := completions[name]; fn != nil && r.commandCompletions[name] == nil {
+			if r.commandCompletions == nil {
+				r.commandCompletions = map[string]lua.LValue{}
+			}
+			r.commandCompletions[name] = fn
+		}
+	}
 	reg.Shortcuts = appendUniqueMaps(reg.Shortcuts, extra.Shortcuts, "key")
 	reg.Flags = appendUniqueMaps(reg.Flags, extra.Flags, "name")
 	reg.Providers = appendUniqueMaps(reg.Providers, extra.Providers, "name")
@@ -2665,7 +2772,14 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 	if args == nil {
 		args = map[string]any{}
 	}
-	r.mu.Lock()
+	completionCall := strings.HasPrefix(name, CommandCompletionInvokePrefix)
+	if completionCall {
+		if !r.waitShortcutVM(ctx) {
+			return nil, errors.New("lua: completion runtime busy")
+		}
+	} else {
+		r.mu.Lock()
+	}
 	defer r.mu.Unlock()
 	r.bindTimerCall()
 	defer r.clearTimerCall()
@@ -2673,6 +2787,22 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 		return nil, errors.New("lua: runtime closed")
 	}
 	r.updateCallContext()
+	callCtx := ctx
+	if completionCall {
+		cmdName := strings.TrimPrefix(name, CommandCompletionInvokePrefix)
+		fn, ok := r.commandCompletions[cmdName]
+		if !ok {
+			return nil, fmt.Errorf("lua: completion function %q not defined", cmdName)
+		}
+		var cancel context.CancelFunc
+		callCtx, cancel = context.WithTimeout(ctx, DefaultCommandCompletionTimeout)
+		defer cancel()
+		v, err := r.callFunction(callCtx, fn, []lua.LValue{goToLua(r.L, args, 0)}, 1)
+		if err != nil {
+			return nil, err
+		}
+		return r.marshalResult(v)
+	}
 	if fn, ok := r.toolHandlers[name]; ok {
 		v, err := r.callFunction(ctx, fn, []lua.LValue{goToLua(r.L, args, 0)}, 1)
 		if err != nil {
@@ -2714,7 +2844,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 	if r.L.GetGlobal("invoke") == lua.LNil {
 		return nil, fmt.Errorf("lua: function %q not defined", "invoke")
 	}
-	v, err := r.callGlobal(ctx, "invoke", []lua.LValue{lua.LString(name), goToLua(r.L, args, 0)}, 1)
+	v, err := r.callGlobal(callCtx, "invoke", []lua.LValue{lua.LString(name), goToLua(r.L, args, 0)}, 1)
 	if err != nil {
 		return nil, err
 	}

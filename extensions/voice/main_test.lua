@@ -303,6 +303,7 @@ function Test_Registration_ManifestContract()
   for _, item in ipairs(h.reg.commands) do
     assert(#item.description > 0, "missing subcommand description")
     eq(item.subcommands, nil)
+    if item.name == "say-select" then eq(type(item.completion), "function") end
   end
   eq(#h.jobs, 0)
   local ok = pcall(invoke, "command:unknown", {})
@@ -1109,6 +1110,41 @@ function Test_VoiceVoice_ListAndSelectPiper()
   eq(h:cmd("say-list"), "Voice: voice_dir_missing")
   h.voices_failure = nil
   eq(h:cmd("say-select", "bad/name"), "usage: /say-select [--lang ru|en] NAME")
+end
+
+function Test_SaySelect_Completion()
+  local h = host()
+  h.settings.tts_engine = "piper"
+  h.settings.piper_voice_dir = "/voices"
+  h.voices_raw = '{"ok":true,"voices":[{"name":"ru_RU-denis-medium","lang":"ru"},{"name":"en_US-ljspeech-medium","lang":"en"}]}'
+  h.voice_decode = {[h.voices_raw] = {ok = true, voices = {
+    {name = "ru_RU-denis-medium", lang = "ru"}, {name = "en_US-ljspeech-medium", lang = "en"}}}}
+  local select
+  for _, item in ipairs(h.reg.commands) do
+    if item.name == "say-select" then select = item.completion end
+  end
+  eq(type(select), "function")
+  local out = select({args = {}, prefix = ""})
+  eq(out[1], "--lang")
+  eq(out[2].name, "ru_RU-denis-medium")
+  eq(out[2].description, "ru")
+  eq(out[3].name, "en_US-ljspeech-medium")
+  out = select({args = {"--lang", "ru"}, prefix = ""})
+  eq(#out, 1)
+  eq(out[1].name, "ru_RU-denis-medium")
+  out = select({args = {"--lang"}, prefix = ""})
+  eq(table.concat(out, ","), "ru,en")
+  out = select({args = {"--lang", "ru", "x"}, prefix = ""})
+  eq(#out, 0)
+  out = select({args = {"ru_RU-denis-medium"}, prefix = ""})
+  eq(#out, 0)
+  h.settings.tts_engine = "espeak"
+  out = select({args = {}, prefix = ""})
+  eq(#out, 0)
+  h.voices_failure = "voice_dir_missing"
+  h.settings.tts_engine = "piper"
+  out = select({args = {}, prefix = ""})
+  eq(#out, 0)
 end
 
 function Test_VoiceVoice_EspeakAndErrors()

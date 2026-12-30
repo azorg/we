@@ -238,6 +238,9 @@ type session struct {
 	atCache          *atCache
 	atForceSync      bool
 
+	extCompletionMu    sync.Mutex
+	extCompletionCache map[string]extCompletionEntry
+
 	completionKey          string
 	completionIdx          int
 	completionDismissed    bool
@@ -990,9 +993,13 @@ func (s *session) handleCommandContext(ctx context.Context, line string) string 
 		return s.unknownCommandText(cmd)
 	}
 	if cmd == "/compact" {
-		return s.runCompact(ctx, args)
+		out := s.runCompact(ctx, args)
+		s.invalidateExtensionCompletions()
+		return out
 	}
-	return spec.Handler(s, args)
+	out := spec.Handler(s, args)
+	s.invalidateExtensionCompletions()
+	return out
 }
 
 func enabledWord(v bool) string {

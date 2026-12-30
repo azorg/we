@@ -712,6 +712,35 @@ Select a local narrator voice; never opens audio itself.
 - `@param args table|nil Host command arguments.`
 - `@return string Short status.`
 
+### `local is_lang_flag(token)`
+
+Whether a token is one of the accepted /say-select language flags.
+
+- `@param token unknown Candidate argument token.`
+- `@return boolean True for --lang, -l, -lang and --l.`
+
+### `local say_select_candidates(argv)`
+
+Return installed Piper voice completions for /say-select arguments.
+
+- `@param argv string[] Complete arguments before the current token.`
+- `@return table Candidate strings or {name, description} objects.`
+
+### `local command_completions(name, args)`
+
+Return completion candidates for one flat voice/say command.
+
+- `@param name string Command name without the leading slash.`
+- `@param args table|nil Host completion arguments with args and prefix.`
+- `@return table|nil Candidate strings or objects.`
+
+### `local command_completion(name)`
+
+Build the completion callback for one voice/say command.
+
+- `@param name string Command name without the leading slash.`
+- `@return function Completion callback accepted by register().`
+
 ### `local setting_command(usage_prefix, label, key, choices, argv)`
 
 Read or change one enumerated extension setting.

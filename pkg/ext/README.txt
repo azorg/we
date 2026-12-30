@@ -4,6 +4,14 @@ package ext // import "github.com/azorg/we/pkg/ext"
 CONSTANTS
 
 const (
+	// CommandCompletionInvokePrefix identifies the reserved runtime invocation
+	// name used to ask an extension for dynamic command argument completions.
+	CommandCompletionInvokePrefix = "command-completion:"
+
+	// DefaultCommandCompletionTimeout bounds one dynamic completion call.
+	DefaultCommandCompletionTimeout = 500 * time.Millisecond
+)
+const (
 
 	// ManifestFileName is the default extension manifest filename.
 	ManifestFileName = "manifest.yaml"
@@ -86,6 +94,10 @@ const ToolFilterHook = "tool_call_before"
 
 
 FUNCTIONS
+
+func CommandCompletionInvokeName(name string) string
+    CommandCompletionInvokeName returns the reserved runtime invocation name for
+    one extension command.
 
 func DescriptionText(d any) string
     DescriptionText returns a readable description (string or {ru,en}).
@@ -203,6 +215,19 @@ type AsyncEditorUI interface {
     AsyncEditorUI is implemented by UI hosts that can queue one verified text
     for the TUI editor (submit when empty, insert at cursor otherwise) and
     report its terminal state.
+
+type CommandCompletion struct {
+	Name        string
+	Description string
+}
+    CommandCompletion is one dynamic argument completion candidate returned by
+    an extension command.
+
+func ParseCommandCompletions(raw any) []CommandCompletion
+    ParseCommandCompletions normalizes a raw dynamic completion result from a
+    Lua or process runtime: an array of strings or objects with name/value and
+    an optional description. Malformed entries are skipped and the result is
+    bounded to at most 32 unique candidates.
 
 type CommandSubcommand struct {
 	Name        string

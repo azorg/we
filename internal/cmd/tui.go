@@ -788,7 +788,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		ExtensionCommands: func() []tui.ExtensionCommand {
 			out := make([]tui.ExtensionCommand, 0, len(extRes.commands))
 			for _, c := range extRes.commands {
-				out = append(out, tui.ExtensionCommand{Name: c.Name, Description: c.Description, Subcommands: c.Subcommands, Run: c.Run})
+				out = append(out, tui.ExtensionCommand{Name: c.Name, Description: c.Description, Subcommands: c.Subcommands, Complete: c.Complete, Run: c.Run})
 			}
 			return out
 		}(),

@@ -394,7 +394,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L204-L207>)
+## type [App](<interface.go#L205-L208>)
 
 App is the TUI component contract.
 
@@ -406,7 +406,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L325>)
+### func [New](<tui.go#L328>)
 
 New returns the default TUI App implementation.
 
@@ -486,7 +486,7 @@ type Executor func(ctx context.Context, prompt string, attachments []llm.Content
 ```
 
 <a name="ExtensionCommand"></a>
-## type [ExtensionCommand](<interface.go#L46-L51>)
+## type [ExtensionCommand](<interface.go#L46-L52>)
 
 ExtensionCommand is a dynamic slash command contributed by an extension.
 
@@ -495,6 +495,7 @@ type ExtensionCommand struct {
 	Name        string
 	Description string
 	Subcommands []ext.CommandSubcommand
+	Complete    func(prior []string, prefix string) []ext.CommandCompletion
 	Run         func(args []string) (string, error)
 }
 ```
@@ -578,7 +579,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="ModelState"></a>
-## type [ModelState](<interface.go#L55-L58>)
+## type [ModelState](<interface.go#L56-L59>)
 
 SessionState exposes branch-aware session state to extension host callbacks.
 ModelState exposes the active model to extension host callbacks.
@@ -591,7 +592,7 @@ type ModelState interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L68-L201>)
+## type [Options](<interface.go#L69-L202>)
 
 Options configures one TUI session.
 
@@ -891,7 +892,7 @@ type Renderer struct {
 ```
 
 <a name="SessionState"></a>
-## type [SessionState](<interface.go#L60-L65>)
+## type [SessionState](<interface.go#L61-L66>)
 
 ```go
 type SessionState interface {

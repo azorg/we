@@ -61,10 +61,12 @@ type extLuaTool struct {
 }
 
 type extCommand struct {
-	Name        string
-	Description string
-	Subcommands []ext.CommandSubcommand
-	Run         func(args []string) (string, error)
+	Name          string
+	Description   string
+	Subcommands   []ext.CommandSubcommand
+	HasCompletion bool
+	Complete      func(prior []string, prefix string) []ext.CommandCompletion
+	Run           func(args []string) (string, error)
 }
 
 type extToolRuntime interface {
@@ -113,7 +115,8 @@ func parseExtCommands(items []any) []extCommand {
 			continue
 		}
 		desc, _ := m["description"].(string)
-		out = append(out, extCommand{Name: name, Description: desc, Subcommands: parseExtSubcommands(m["subcommands"])})
+		hasCompletion, _ := m["completion"].(bool)
+		out = append(out, extCommand{Name: name, Description: desc, Subcommands: parseExtSubcommands(m["subcommands"]), HasCompletion: hasCompletion})
 	}
 	return out
 }
@@ -850,7 +853,29 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 			}
 			cmdRuntime := rt
 			cmdName := cmd.Name
-			commands = append(commands, extCommand{Name: cmdName, Description: cmd.Description, Subcommands: cmd.Subcommands, Run: func(args []string) (string, error) {
+			var complete func(prior []string, prefix string) []ext.CommandCompletion
+			if cmd.HasCompletion {
+				complete = func(prior []string, prefix string) []ext.CommandCompletion {
+					limit := ext.DefaultCommandCompletionTimeout
+					if timeout > 0 && timeout < limit {
+						limit = timeout
+					}
+					ctx, cancel := context.WithTimeout(context.Background(), limit)
+					defer cancel()
+					raw, err := cmdRuntime.Invoke(ctx, ext.CommandCompletionInvokeName(cmdName), map[string]any{
+						"args": append([]string(nil), prior...), "prefix": prefix,
+					})
+					if err != nil {
+						return nil
+					}
+					var value any
+					if json.Unmarshal(raw, &value) != nil {
+						return nil
+					}
+					return ext.ParseCommandCompletions(value)
+				}
+			}
+			commands = append(commands, extCommand{Name: cmdName, Description: cmd.Description, Subcommands: cmd.Subcommands, HasCompletion: cmd.HasCompletion, Complete: complete, Run: func(args []string) (string, error) {
 				ctx, cancel := context.WithTimeout(context.Background(), timeout)
 				defer cancel()
 				raw, err := cmdRuntime.Invoke(ctx, "command:"+cmdName, map[string]any{"args": args})

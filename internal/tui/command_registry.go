@@ -714,6 +714,12 @@ func (s *session) commandRegistry() []commandSpec {
 				return out
 			},
 		}
+		if cmd.Complete != nil {
+			name, complete := name, cmd.Complete
+			spec.Complete = func(s *session, prior []string, prefix string) []completionItem {
+				return s.extensionCommandCompletions(name, complete, prior, prefix)
+			}
+		}
 		if len(cmd.Subcommands) != 0 {
 			choices := make([]completionItem, 0, len(cmd.Subcommands))
 			names := make([]string, 0, len(cmd.Subcommands))

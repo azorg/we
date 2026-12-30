@@ -173,6 +173,7 @@ type ExtensionCommand struct {
 	Name        string
 	Description string
 	Subcommands []ext.CommandSubcommand
+	Complete    func(prior []string, prefix string) []ext.CommandCompletion
 	Run         func(args []string) (string, error)
 }
     ExtensionCommand is a dynamic slash command contributed by an extension.
