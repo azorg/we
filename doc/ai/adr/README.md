@@ -133,3 +133,4 @@
 | ADR-0089 | [0089-enter-explicit-selection.md](0089-enter-explicit-selection.md) | Перенос выбранного стрелками значения в редактор | ПРОЕКТ | `D-285` (проект), PLAN-0125 |
 | ADR-0090 | [0090-lua-index-language-analyzer-contract.md](0090-lua-index-language-analyzer-contract.md) | Единый контракт языковых Lua-анализаторов индекса (встроенные в `internal/ext-idx`, пользовательские из `~/.we/ext-idx`, приоритет пользователя и fallback на встроенный), отдельный от API обычных расширений | ПРИНЯТО | `D-289`, PLAN-0123 |
 | ADR-0091 | [0091-voice-extension-local-helper.md](0091-voice-extension-local-helper.md) | Необязательное голосовое Lua-расширение с локальным помощником для Linux TUI | ПРИНЯТО для S0 по делегированию | `D-294`, PLAN-0122 |
+| ADR-0092 | [0092-index-as-external-extension.md](0092-index-as-external-extension.md) | Полный вынос индекса в устанавливаемый пакет и граница безопасной вертикальной пробы | ПРОЕКТ | PLAN-0127 |

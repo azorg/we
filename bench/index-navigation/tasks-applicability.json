@@ -1,0 +1,116 @@
+[
+  {
+    "id": "c01", "group": "calls", "corpus": "linux",
+    "prompt": "In the kernel command-line integer-list parser, what result from the single-option parser selects the range branch, which helper does that branch call, and which line writes each generated value? Report the result at the producer (`signal`), call site (`helper`) and write site (`write`, explain whether the upper bound is written there).",
+    "key": {
+      "signal": ["get_option returns 3 for a following hyphen", "lib/cmdline.c", 75, 76, "**str == '-'", "return 3;"],
+      "helper": ["get_options calls get_range on result 3", "lib/cmdline.c", 118, 122, "if (res == 3)", "get_range((char **)&str, pint, n)"],
+      "write": ["get_range writes successive integers strictly below the upper bound", "lib/cmdline.c", 30, 31, "x < upper_range", "*pint++ = x"]
+    }
+  },
+  {
+    "id": "c02", "group": "calls", "corpus": "linux",
+    "prompt": "For the non-inline bsearch implementation, name the helper it delegates to (`delegate`, cite the call), identify where the caller-supplied comparator is invoked (`callback`), and state what the helper returns on exhaustion (`miss`).",
+    "key": {
+      "delegate": ["bsearch calls __inline_bsearch", "lib/bsearch.c", 33, 33, "return __inline_bsearch("],
+      "callback": ["__inline_bsearch calls cmp(key, pivot)", "include/linux/bsearch.h", 15, 15, "result = cmp(key, pivot)"],
+      "miss": ["NULL", "include/linux/bsearch.h", 27, 27, "return NULL;"]
+    }
+  },
+  {
+    "id": "c03", "group": "calls", "corpus": "linux",
+    "prompt": "If the hex_asc table were changed to uppercase letters, identify the macro used for the high nibble (`macro`), the direct use for byte-wise output in hex_dump_to_buffer (`dump`), and whether the binary-to-hex helper also uses it (`pack`, cite the inline wrapper). Explain the effect only on these paths, not every hex formatter.",
+    "key": {
+      "macro": ["hex_asc_hi reads the high nibble from hex_asc; letters become uppercase", "include/linux/hex.h", 9, 9, "#define hex_asc_hi(x)", "0xf0"],
+      "dump": ["the byte-wise path calls hex_asc_hi(ch); high-nibble letters become uppercase", "lib/hexdump.c", 195, 195, "hex_asc_hi(ch)"],
+      "pack": ["yes: bin2hex uses hex_byte_pack, which calls hex_asc_hi(byte)", "include/linux/hex.h", 13, 13, "hex_asc_hi(byte)"]
+    }
+  },
+  {
+    "id": "c04", "group": "calls", "corpus": "linux",
+    "prompt": "In lib/, resolve the static merge called from list_sort, not the same-named B-tree helper. Cite a direct call (`call`), the linked-list merge comparator branch and which side wins a tie (`tie`), and the distinct static B-tree definition (`other`).",
+    "key": {
+      "call": ["list_sort calls its local merge", "lib/list_sort.c", 229, 229, "a = merge(priv, cmp, b, a)"],
+      "tie": ["merge takes a (the left input) on equality", "lib/list_sort.c", 20, 21, "cmp(priv, a, b) <= 0", "*tail = a"],
+      "other": ["static merge in lib/btree.c", "lib/btree.c", 515, 515, "static void merge(struct btree_head"]
+    },
+    "alternatives": {"call": [["list_sort calls its local merge", "lib/list_sort.c", 251, 251, "list = merge(priv, cmp, pending, list)"]]}
+  },
+  {
+    "id": "n01", "group": "navigation", "corpus": "linux",
+    "prompt": "In lib/hexdump.c, locate the function that formats one row into a caller-provided character buffer, not the printk wrapper. Give its name and exact body span (`body`), and how unsupported row sizes are normalized (`fallback`).",
+    "key": {
+      "body": ["hex_dump_to_buffer", "lib/hexdump.c", 128, 227, "int hex_dump_to_buffer(", "}"],
+      "fallback": ["rowsize is reset to 16 unless it is 16 or 32", "lib/hexdump.c", 138, 139, "rowsize != 16", "rowsize = 16"]
+    },
+    "spans": ["body"],
+    "probe": {"grep": "^int hex_dump_to_buffer[(]", "idx": ["file", "lib/hexdump.c"]}
+  },
+  {
+    "id": "n02", "group": "navigation", "corpus": "linux",
+    "prompt": "Find the library wildcard matcher with `*` retry inside the implementation. Give its name and exact body span (`body`), and identify how retry advances the saved string position (`retry`).",
+    "key": {
+      "body": ["glob_match", "lib/glob.c", 40, 124, "glob_match(char const *pat", "}"],
+      "retry": ["advance the last saved string position by one (++back_str)", "lib/glob.c", 120, 120, "str = ++back_str;"]
+    },
+    "spans": ["body"]
+  },
+  {
+    "id": "n03", "group": "navigation", "corpus": "linux",
+    "prompt": "Find the helper that computes an integer square root with a bitwise loop on unsigned long, not the separate u64 implementation. Give its name and exact body span (`body`), and what it does for inputs at most one (`small`).",
+    "key": {
+      "body": ["int_sqrt", "lib/math/int_sqrt.c", 20, 40, "unsigned long int_sqrt(", "}"],
+      "small": ["returns x unchanged", "lib/math/int_sqrt.c", 24, 25, "x <= 1", "return x;"]
+    },
+    "spans": ["body"]
+  },
+  {
+    "id": "n04", "group": "navigation", "corpus": "linux",
+    "prompt": "In lib/parser.c, locate the exported substring conversion entry for base 8, not base 16. Give its name and exact body span (`body`), and the delegate and base argument (`base`).",
+    "key": {
+      "body": ["match_octal", "lib/parser.c", 249, 252, "int match_octal(", "}"],
+      "base": ["match_number(s, result, 8)", "lib/parser.c", 251, 251, "return match_number(s, result, 8);"]
+    },
+    "spans": ["body"]
+  },
+  {
+    "id": "d01", "group": "requirements", "corpus": "we",
+    "prompt": "Find the active requirement defining the built-in agent's read-only workspace index tool and its default action set (`req`, cite the requirement ID and the first line of its declaration). Name the production handler that dispatches into the index (`impl`) and a direct registry/execution test (`test`); cite their declarations or the executing line.",
+    "key": {
+      "req": ["REQ-IDX-004", "doc/SPEC/SPEC.md", 2492, 2492, "REQ-IDX-004 (MUST)"],
+      "impl": ["handleIdx", "internal/tools/idx.go", 30, 30, "func handleIdx("],
+      "test": ["TestBuiltinIdxTool", "internal/tools/idx_test.go", 75, 75, "func TestBuiltinIdxTool("]
+    },
+    "alternatives": {"impl": [["handleIdx", "internal/tools/idx.go", 76, 76, "idx.RunContext(ctx, root, action"]], "test": [["TestBuiltinIdxTool", "internal/tools/idx_test.go", 93, 93, "reg.Execute(ctx, root, \"idx\""]]},
+    "probe": {"grep": "REQ-IDX-004 [(]MUST[)]", "idx": ["refs", "REQ-IDX-004 (MUST)"]}
+  },
+  {
+    "id": "d02", "group": "requirements", "corpus": "we",
+    "prompt": "Find the active rule for the index MCP handshake (`req`, cite ID at its declaration), the production line echoing the protocol version (`impl`, name the enclosing function), and a test asserting the echo (`test`, name the test and cite the assertion).",
+    "key": {
+      "req": ["REQ-IDX-005", "doc/SPEC/SPEC.md", 2503, 2503, "REQ-IDX-005 (MUST)"],
+      "impl": ["handleMCPLine", "internal/idx/mcp.go", 125, 125, "\"protocolVersion\": proto"],
+      "test": ["TestServeMCPProtocol", "internal/idx/idx_test.go", 628, 629, "ProtocolVersion !=", "protocol echo"]
+    }
+  },
+  {
+    "id": "d03", "group": "requirements", "corpus": "we",
+    "prompt": "The static workspace maps must be verified without rewriting them. Locate the current requirement (`req`, ID and declaration), the function that compares rendered and saved maps (`impl`, declaration or comparison), and a regression that deliberately checks for drift (`test`, declaration or drift check).",
+    "key": {
+      "req": ["REQ-IDX-007", "doc/SPEC/SPEC.md", 2524, 2524, "REQ-IDX-007 (MUST)"],
+      "impl": ["CheckMaps", "internal/idx/build.go", 1113, 1113, "func CheckMaps("],
+      "test": ["TestCheckMapsDetectsDrift", "internal/idx/idx_test.go", 759, 759, "func TestCheckMapsDetectsDrift("]
+    },
+    "alternatives": {"impl": [["CheckMaps", "internal/idx/build.go", 1128, 1128, "!sameMapContent("]], "test": [["TestCheckMapsDetectsDrift", "internal/idx/idx_test.go", 766, 766, "drift, err := CheckMaps("]]}
+  },
+  {
+    "id": "d04", "group": "requirements", "corpus": "we",
+    "prompt": "Find the active rule for the global CLI working-directory option before a command (`req`, ID and declaration), the function changing the current directory (`impl`, declaration or chdir), and a regression covering the long option with tilde expansion (`test`, declaration or invocation).",
+    "key": {
+      "req": ["REQ-CLI-007", "doc/SPEC/SPEC.md", 134, 134, "REQ-CLI-007 (MUST)"],
+      "impl": ["chdirWorkDir", "internal/cmd/workdir.go", 20, 20, "func chdirWorkDir("],
+      "test": ["Test_Main_WorkdirFlagAndTilde", "internal/cmd/workdir_test.go", 38, 38, "func Test_Main_WorkdirFlagAndTilde("]
+    },
+    "alternatives": {"impl": [["chdirWorkDir", "internal/cmd/workdir.go", 43, 43, "os.Chdir(canonical)"]], "test": [["Test_Main_WorkdirFlagAndTilde", "internal/cmd/workdir_test.go", 69, 69, "\"--workdir\", \"~/"]]}
+  }
+]
