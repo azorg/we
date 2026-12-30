@@ -314,6 +314,7 @@ we
 ├── say-list                                # голоса (/say-list)
 ├── say-select [--lang ru|en] NAME          # выбрать голос (/say-select)
 ├── say-read [on|off|once|toggle|status]     # чтение ответов; once — следующий ответ, затем off (/say-read)
+├── say-lang [auto|ru|en|mixed]             # сохранённый язык вывода; mixed — тандем RU/EN (/say-lang)
 ├── say-engine [espeak|piper]               # движок синтеза (/say-engine)
 ├── say-player [paplay|aplay|pw-play]       # проигрыватель (/say-player)
 ├── say-settings                            # настройки и диагностика вывода (/say-settings)

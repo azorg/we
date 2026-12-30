@@ -45,6 +45,7 @@ var flatVoiceDescriptions = map[string]string{
 	"say-list":               "list installed narrator voices",
 	"say-select":             "select an installed narrator voice",
 	"say-read":               "show or set spoken answers",
+	"say-lang":               "show or set the saved output language",
 	"say-engine":             "show or set the TTS engine",
 	"say-player":             "show or set the local player",
 	"say-settings":           "show output settings and diagnostics",
@@ -109,6 +110,8 @@ func (a flatVoiceApp) Run(ctx context.Context, streams IO, args []string) int {
 		return voiceReadCLI(streams, args)
 	case "say-engine":
 		return voiceSettingCLI(streams, "we say-engine", "Say engine", "tts_engine", []string{"espeak", "piper"}, args)
+	case "say-lang":
+		return voiceSettingCLI(streams, "we say-lang", "Say lang", "say_language", []string{"auto", "ru", "en", "mixed"}, args)
 	case "say-player":
 		return voiceSettingCLI(streams, "we say-player", "Say player", "player", []string{"paplay", "aplay", "pw-play"}, args)
 	case "say-settings":
@@ -231,6 +234,8 @@ func voiceSettingCLI(streams IO, prefix, label, key string, choices []string, ar
 		switch key {
 		case "language":
 			current = settings.Language
+		case "say_language":
+			current = settings.SayLanguage
 		case "model":
 			current = settings.Model
 		case "tts_engine":

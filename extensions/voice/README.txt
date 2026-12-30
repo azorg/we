@@ -20,10 +20,16 @@ Commands and shortcuts
   the preview. Escape stops active voice work and otherwise keeps its
   built-in TUI meaning (clears the draft or interrupts the turn).
 - /voice-lang [auto|ru|en] shows or sets the saved language shared by
-  dictation and speech output (default: same language as input). /voice-model
+  dictation and speech output (default auto: detect the script; it also
+  backs the output language when /say-lang is auto). /voice-model
   [base|small] selects the dictation model; /voice-level toggles the
   microphone level probe; /voice-settings shows input settings and runs
   doctor; /voice-stop cancels active dictation.
+- /say-lang [auto|ru|en|mixed] shows or sets the saved speech-output
+  language (default auto: follow /voice-lang; ru/en force one output
+  voice; mixed enables the two-voice RU/EN tandem, including spoken-answer
+  reading). It is persistent and separate from /voice-lang; a per-command
+  --lang flag on /say takes priority over both.
 - /say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...] controls
   voice output: speaks explicit text, a Markdown/plain-text file (--file,
   -f, -file, --f), the last successful answer when no text is given, or
@@ -64,7 +70,8 @@ cursor with undo and separating spaces without overwriting the draft and waits
 for Enter. On failure or cancellation the preview is kept and Alt+V can
 insert it. Commands, events, and hooks never write to the editor or send a
 request. Requests reach the model through the usual we path.
-Settings include language (auto|ru|en, shared by input and output), model,
+Settings include language (auto|ru|en, shared by input and output), saved
+output language (say_language: auto|ru|en|mixed), model,
 recording limit, TTS engine, player, input/output device, voice, model/VAD
 paths, Piper voice directory, English Piper model and digest, and shortcut
 names (shortcut changes apply after /reload). Reading mode is not a global
@@ -892,6 +899,13 @@ Show or set the shared language for dictation and speech output.
 local voice_model(argv)
 
 Show or set the dictation model.
+
+- @param argv string[] Command arguments.
+- @return string Short status.
+
+local say_lang(argv)
+
+Show or set the saved speech-output language, including the mixed RU/EN tandem.
 
 - @param argv string[] Command arguments.
 - @return string Short status.
