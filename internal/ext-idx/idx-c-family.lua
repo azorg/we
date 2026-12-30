@@ -12,7 +12,7 @@ end
 
 local opens = {['(']=')', ['[']=']', ['{']='}'}
 local closes = {[')']=true, [']']=true, ['}']=true}
-local asm_open = {macro='endm', irp='endr', irpc='endr', rept='endr'}
+local asm_open = {macro='endm', irp='endr', irpc='endr', rept='endr', rep='endr'}
 local asm_close = {endm=true, endr=true}
 local asm_equate = {equ=true, set=true}
 
@@ -28,41 +28,90 @@ local function asm_directive(src, word, at)
   return eol
 end
 
+-- Match repeated predicates without expanding macros. The epoch separates
+-- predicates across directives that can change the preprocessor environment.
+local function guard(d, epoch, mutations, includes)
+  local args = d.args or {}
+  local function defined_key(name)
+    -- The language-defined __cplusplus guard is independent of ordinary
+    -- defines and includes; explicit writes still break the correlation.
+    local external = name ~= '__cplusplus' and includes or 0
+    return external .. ':defined ' .. name .. ':' .. (mutations[name] or 0)
+  end
+  if (d.word == 'ifdef' or d.word == 'ifndef') and #args == 1 and ident(args[1]) then
+    return nil, defined_key(args[1]), d.word == 'ifndef'
+  end
+  local first, last = 1, #args
+  -- Drop enclosing parentheses only if they enclose the whole predicate.
+  while args[first] == '(' and args[last] == ')' do
+    local depth, i = 1, first + 1
+    while i < last and depth > 0 do
+      if args[i] == '(' then depth = depth + 1 elseif args[i] == ')' then depth = depth - 1 end
+      i = i + 1
+    end
+    if depth ~= 1 or i ~= last then break end
+    first, last = first + 1, last - 1
+  end
+  if first == last and (args[first] == '0' or args[first] == '1') then return args[first] == '1' end
+  local function defined_atom(i)
+    local negated = args[i] == '!'
+    if negated then i = i + 1 end
+    if args[i] ~= 'defined' then return end
+    local name, next = args[i + 1], i + 2
+    if name == '(' and args[next + 1] == ')' then name, next = args[next], next + 2 end
+    if ident(name) and next <= last + 1 then return defined_key(name), next, negated end
+  end
+  local key, next, negated = defined_atom(first)
+  if key and next == last + 1 then return nil, key, negated end
+  -- A chain of defined tests depends only on the named macros, even when
+  -- unrelated macros change or the tests use different optional parentheses.
+  local op = key and args[next]
+  if op == '&&' or op == '||' then
+    local keys = {(negated and '!' or '') .. key}
+    repeat
+      key, next, negated = defined_atom(next + 1)
+      if not key then break end
+      keys[#keys + 1] = (negated and '!' or '') .. key
+      if next == last + 1 then return nil, table.concat(keys, op), false end
+    until args[next] ~= op
+  end
+  if first > last then return end
+  -- Match syntactically identical predicates only. Refuse expressions whose
+  -- tokens can expand differently with location or embed a token boundary.
+  for i = first, last do
+    if args[i]:match('^__') or args[i]:find('%s') or args[i]:match('^["\']') then return end
+  end
+  return nil, epoch .. ':expr ' .. table.concat(args, ' ', first, last), false
+end
+
 local function lex(src, emit)
   local tokens, assembly, alternatives = {}, {}, {}
   local p, line, bol = 1, 1, true
   local directive, partial, conditional = nil, false, 0
   local context, branch, asm_end_line = 0, {}, nil
-  local asm_conditional = 0
+  local asm_conditional, epoch, active, mismatch = 0, 0, true, nil
+  local mutations, includes = {}, 0
   local root = {depth=0}
   local stack = root
 
-  local function same_shape(a, b)
-    if a.depth ~= b.depth then return false end
-    while a ~= b do
-      if a.close ~= b.close then return false end
-      a, b = a.parent, b.parent
-    end
-    return true
+  local function condition(frame)
+    local value, key, negated = guard(directive, epoch, mutations, includes)
+    frame.value, frame.key, frame.negated = value, key, negated
+    active = frame.active and not frame.taken and value ~= false
   end
 
-  -- `#if defined(__cplusplus) extern "C" { #endif` and its closing guard
-  -- change only linkage braces; keep that change across the directive.
-  local function only_linkage(a, b)
-    while a.depth > b.depth do
-      if not a.linkage then return false end
-      a = a.parent
+  local function finish_arm(frame, boundary)
+    if not frame.taken and frame.value ~= false then
+      frame.arm[1], frame.arm[2] = frame.first, boundary
+      frame.arm.key, frame.arm.negated, frame.arm.denied = frame.key, frame.negated, frame.denied
+      frame.ranges[#frame.ranges + 1] = frame.arm
+      if not frame.exit then frame.exit = stack end
+      if stack ~= frame.entry or mismatch ~= frame.entry_mismatch then frame.project = true end
     end
-    while b.depth > a.depth do
-      if not b.linkage then return false end
-      b = b.parent
-    end
-    while a ~= b do
-      if not a.linkage or not b.linkage then return false end
-      a, b = a.parent, b.parent
-    end
-    return true
+    if frame.value == true then frame.taken = true end
+    if frame.key then frame.denied = {key=frame.key, negated=not frame.negated, parent=frame.denied} end
   end
+
   if src:sub(1, 3) == '\239\187\191' then p = 4 end
 
   local function finish_directive()
@@ -94,58 +143,56 @@ local function lex(src, emit)
         return
       end
     end
-    if directive.word == 'define' and ident(directive.name) then
-      emit('macro', directive.name, '', directive, line)
-    elseif directive.word == 'if' or directive.word == 'ifdef' or directive.word == 'ifndef' then
+    local word = directive.word
+    if word == 'define' or word == 'undef' or word == 'include' or word == 'include_next' or
+       word == 'import' or word == 'pragma' then
+      if active then
+        epoch = epoch + 1
+        if (word == 'define' or word == 'undef') and ident(directive.name) then
+          mutations[directive.name] = epoch
+          if word == 'define' then emit('macro', directive.name, '', directive, line) end
+        else includes = epoch end
+      end
+    elseif word == 'if' or word == 'ifdef' or word == 'ifndef' then
       conditional = conditional + 1
       if conditional > max_stack then error('limit:stack') end
-      branch[conditional] = {parent=context, entry=stack, first=#tokens + 1, start=#tokens + 1,
-                             position=directive.p, entry_asm=#assembly}
+      local frame = {parent=context, entry=stack, first=#tokens + 1, start=#tokens + 1, ranges={}, arm={},
+                     enclosing=branch[conditional - 1], entry_asm=#assembly, active=active, entry_mismatch=mismatch}
+      if frame.enclosing then frame.in_arm = frame.enclosing.arm end
+      branch[conditional] = frame
+      condition(frame)
       context = directive.p
-    elseif directive.word == 'elif' or directive.word == 'else' or directive.word == 'endif' then
+    elseif word == 'elif' or word == 'else' or word == 'endif' then
       local frame = branch[conditional]
-      if not frame or (frame.seen_else and directive.word ~= 'endif') or
+      if not frame or (frame.seen_else and word ~= 'endif') or
          (not assembly_branch and assembly[#assembly] and assembly[#assembly].context == context) then
         partial = true
       else
         local boundary = #tokens + 1
-        local linkage_wrap = directive.word == 'endif' and not frame.seen_else and not frame.exit and
-                             not same_shape(frame.entry, stack) and only_linkage(frame.entry, stack)
-        if not linkage_wrap then
-          if frame.exit and not same_shape(frame.exit, stack) or
-             directive.word == 'endif' and not frame.seen_else and not same_shape(frame.entry, stack) then
-            partial = true
-            frame.inconsistent = true
-          end
-          frame.exit = frame.exit or stack
-          if stack ~= frame.entry then frame.project = true end
-          if frame.ranges or directive.word ~= 'endif' or frame.project then
-            frame.ranges = frame.ranges or {}
-            frame.ranges[#frame.ranges + 1] = {frame.first, boundary}
-          end
-        end
-        if directive.word == 'endif' then
-          if not frame.seen_else and frame.project then
-            frame.ranges[#frame.ranges + 1] = {boundary, boundary}
+        finish_arm(frame, boundary)
+        if word == 'endif' then
+          if not frame.seen_else and not frame.taken then
+            frame.ranges[#frame.ranges + 1] = {boundary, boundary, denied=frame.denied}
           end
           if frame.project then
             frame.last = boundary
             alternatives[#alternatives + 1] = frame
+            -- Keep enclosing arms so nested predicates are evaluated only
+            -- when their arm is actually selected.
+            if frame.enclosing then frame.enclosing.project = true end
           end
-          if not linkage_wrap then
-            stack = frame.inconsistent and frame.entry or frame.exit
-          end
+          stack = frame.exit or frame.entry
           branch[conditional] = nil
           conditional = conditional - 1
-          context = frame.parent
+          context, active, mismatch = frame.parent, frame.active, frame.entry_mismatch
           if assembly_branch then
             for i = 1, #assembly do assembly[i].context = context end
           end
         else
-          frame.seen_else = directive.word == 'else'
-          frame.first = boundary
-          stack = frame.entry
-          context = directive.p
+          frame.seen_else = word == 'else'
+          frame.first, frame.arm = boundary, {}
+          stack, context, mismatch = frame.entry, directive.p, frame.entry_mismatch
+          condition(frame)
         end
       end
     end
@@ -167,13 +214,23 @@ local function lex(src, emit)
     p = stop
   end
 
-  local function token(s, start, first, quoted)
+  local function token(s, start, first, quoted, spelling)
     bol = false
     if directive then
       if not directive.word then directive.word = s
-      elseif not directive.name then directive.name = s end
+      else
+        if not directive.name then directive.name = s end
+        local word = directive.word
+        if word == 'if' or word == 'ifdef' or word == 'ifndef' or word == 'elif' then
+          local args = directive.args or {}
+          directive.args = args
+          if #args >= max_tokens then error('limit:tokens') end
+          args[#args + 1] = spelling or s
+        end
+      end
       return
     end
+    if not active then return end
     -- GAS bodies are opaque to the C outline, but their nesting, comments,
     -- quotes and preprocessor boundaries still have to close.
     if s ~= '<asm>' and (#assembly > 0 or asm_end_line == first) then
@@ -186,14 +243,16 @@ local function lex(src, emit)
     if quoted then return end
     if opens[s] then
       if stack.depth >= max_stack then error('limit:stack') end
-      local prev, prev2 = tokens[#tokens - 1], tokens[#tokens - 2]
-      local linkage = s == '{' and prev ~= nil and prev2 ~= nil and
-                      prev2.s == 'extern' and prev.s == '"C"'
-      stack = {index=#tokens, close=opens[s], depth=stack.depth + 1, parent=stack, linkage=linkage}
+      stack = {index=#tokens, close=opens[s], depth=stack.depth + 1, parent=stack}
     elseif closes[s] then
       if stack.close ~= s then
+        if conditional ~= 0 or #alternatives > 0 then
+          -- The representative stack may belong to a different arm.
+          -- Keep the token and let each compatible projection validate it.
+          mismatch = #tokens
+          return
+        end
         partial = true
-        -- Stop at the mismatch; do not pair through it.
         tokens[#tokens] = nil
         return false
       end
@@ -311,16 +370,16 @@ local function lex(src, emit)
         if not closed then directive = nil; partial = true; break end
         local text = src:sub(start, p - 1)
         local label = (text == '"C"' or text == '"C++"') and text or '<literal>'
-        token(label, start, first, true)
+        token(label, start, first, true, directive and text)
       elseif word ~= '' then
         p = q
         token(word, start, first)
       elseif c:match('%d') then
         local _, stop = src:find("^[A-Za-z_0-9.']+", p)
         p = stop + 1
-        token('<number>', start, first)
+        token('<number>', start, first, false, directive and src:sub(start, stop))
       else
-        local s = c
+        local s = (directive and pair == '||') and pair or c
         if pair == '::' or pair == '->' or pair == '&&' then s = pair end
         p = p + #s
         if token(s, start, first) == false then break end
@@ -330,7 +389,8 @@ local function lex(src, emit)
   if directive then
     if src:sub(-1) == '\\' then partial = true else finish_directive() end
   end
-  return tokens, partial or stack.depth > 0 or conditional ~= 0 or #assembly > 0, alternatives
+  return tokens, partial or (#alternatives == 0 and (stack.depth > 0 or mismatch ~= nil)) or
+                 conditional ~= 0 or #assembly > 0, alternatives
 end
 
 -- Delimiter pairs can cross directives. Rebuild them for each compatible
@@ -340,11 +400,13 @@ local function project(tokens, alternatives, choices)
   local function skip(first, last)
     if last > first and last > (skips[first] or 0) then skips[first] = last end
   end
-  for k = 1, #alternatives do
+  for k = #alternatives, 1, -1 do
     local frame = alternatives[k]
-    local range = frame.ranges[choices[k]]
-    skip(frame.start, range[1])
-    skip(range[2], frame.last)
+    local range = choices[frame]
+    if range then
+      skip(frame.start, range[1])
+      skip(range[2], frame.last)
+    end
   end
   local i = 1
   while i <= #tokens do
@@ -364,7 +426,16 @@ local function project(tokens, alternatives, choices)
       i = i + 1
     end
   end
-  if #stack == 0 then return result end
+  if #stack == 0 then return result, true end
+  -- Keep a known prefix inside an open linkage wrapper, but never mark
+  -- the projection complete without its closing brace.
+  if #stack == 1 then
+    local open = stack[1]
+    local tag, keyword = result[open - 1], result[open - 2]
+    if result[open].s == '{' and tag and tag.s == '"C"' and keyword and keyword.s == 'extern' then
+      return result, false
+    end
+  end
 end
 
 local aggregate = {class=true, struct=true, enum=true, union=true}
@@ -416,7 +487,7 @@ local member_splice = {
 local function analyze(language, src, max_rows)
   cpp = language ~= 'c'
   local maxrows = max_rows
-  local records, macros = {}, {}
+  local records, macros, macro_fields = {}, {}, {}
   local seen
   local function emit(kind, name, owner, start, last)
     if seen then
@@ -425,10 +496,15 @@ local function analyze(language, src, max_rows)
       seen[key] = true
     end
     if #records >= maxrows then error('limit:rows') end
-    if kind == 'macro' then macros[name] = true end
-    records[#records + 1] = {p=start.p, order=#records + 1, row={kind, name, owner, start.line, last}}
+    if kind == 'macro' then
+      macros[name] = true
+      local replacement = src:sub(start.name_end or start.p, start.finish or start.p)
+      macro_fields[name] = replacement:match('^[ \t\\\r\n]+[A-Za-z_]') and replacement:match(';[ \t\r]*$') ~= nil
+    end
+    records[#records + 1] = {p=start.p, order=#records + 1, last=last, row={kind, name, owner, start.line, last}}
   end
   local ts, partial, alternatives = lex(src, emit)
+  local macro_count = #records
   local function s(i) return ts[i] and ts[i].s end
   local function after(i)
     local mate = ts[i] and ts[i].mate
@@ -672,6 +748,82 @@ local function analyze(language, src, max_rows)
                                     name:match('^KEY_[%w_]+$')) then return next end
   end
 
+  -- C permits storage-class and qualifier specifiers after an aggregate.
+  -- Require an actual declarator after them, not another declaration's type.
+  local aggregate_suffix = {static=true, ['extern']=true, ['register']=true, ['auto']=true,
+                            ['const']=true, volatile=true, restrict=true}
+  local function aggregate_tail(i, stop, kind, name, fields)
+    if aggregate_suffix[s(i)] then
+      if kind ~= 'struct' and kind ~= 'union' and kind ~= 'enum' then return end
+      while aggregate_suffix[s(i)] do i = i + 1 end
+      -- Do not absorb a new declaration with its own type.
+      if not ident(s(i)) or nonname[s(i)] or not (s(i + 1) == '[' or s(i + 1) == '=' or
+         s(i + 1) == ',' or s(i + 1) == ';') then return end
+    end
+    if starts_prototype(i) then return end
+    while i < stop do
+      local v = s(i)
+      if v == ';' then return i end
+      if v == '}' or v == '<asm>' or (nonname[v] and not attr[v] and
+         not (v == 'class' and fields and not name and s(i + 1) == ';')) or
+         (opens[v] and not ts[i].mate) then return end
+      i = after(i)
+    end
+  end
+
+  -- Old-style C definitions must supply a body. For a K&R declaration list,
+  -- require every identifier in the parameter list to be declared exactly once.
+  local legacy_type = {
+    int=true, char=true, float=true, double=true, long=true, short=true, signed=true, unsigned=true,
+    const=true, volatile=true, struct=true, union=true, enum=true, _Bool=true,
+  }
+  local function legacy_function(i, first, stop)
+    if cpp or s(i) ~= '(' or not ts[i].mate or not ident(s(i - 1)) or nonname[s(i - 1)] then return end
+    local close = ts[i].mate
+    local body = close + 1
+    if s(body) == '{' then
+      -- Implicit-int definition with a typed parameter list.
+      if first == i - 1 and not macros[s(first)] and not s(first):match('^_*[A-Z][A-Z_0-9]+$') and parameter_list(i) then
+        return body
+      end
+      return
+    end
+    if not ident(s(body)) then return end
+    local names, remaining, k = {}, 0, i + 1
+    while k < close do
+      local name = s(k)
+      if not ident(name) or nonname[name] or names[name] then return end
+      names[name], remaining = true, remaining + 1
+      k = k + 1
+      if k < close then
+        if s(k) ~= ',' or k + 1 == close then return end
+        k = k + 1
+      end
+    end
+    if remaining == 0 then return end
+    local restart
+    while remaining > 0 and body < stop do
+      -- A K&R declaration starts with a type, not just a parameter name.
+      local specifier = s(body)
+      if not ident(specifier) or (nonname[specifier] and not legacy_type[specifier]) then return nil, restart end
+      repeat
+        body = body + 1
+        local name
+        while body < stop and (ident(s(body)) or s(body) == '*' or (s(body) == '[' and ts[body].mate)) do
+          if ident(s(body)) then name = s(body) end
+          body = after(body)
+        end
+        if not names[name] then return nil, restart end
+        names[name], remaining = nil, remaining - 1
+      until s(body) ~= ','
+      if s(body) ~= ';' then return nil, restart end
+      body = body + 1
+      restart = body
+    end
+    if remaining == 0 and s(body) == '{' then return body end
+    return nil, restart
+  end
+
   local scope
   scope = function(i, stop, owner, member, depth, fields)
     if depth > max_scope then error("limit:scope") end
@@ -681,10 +833,8 @@ local function analyze(language, src, max_rows)
       in_list = initializer ~= nil and initializer ~= false
       local next = initializer or outline_macro(i, stop, owner, member, fields)
       if next then i = next
-      elseif fields and member_splice[s(i)] then
-        local j = i + 1
-        while j < stop and member_splice[s(j)] do j = j + 1 end
-        i = j
+      elseif fields and (member_splice[s(i)] or (macros[s(i)] and i + 1 == stop and macro_fields[s(i)])) then
+        i = i + 1
       elseif not member and not fields and machine_start[s(i)] then partial = true; return
       elseif s(i) == ';' or s(i) == '<asm>' then i = i + 1
       elseif member and (s(i) == 'public' or s(i) == 'private' or s(i) == 'protected') and s(i + 1) == ':' then
@@ -734,18 +884,7 @@ local function analyze(language, src, max_rows)
             if has_body then
               local last = close
               if kind ~= 'namespace' and kind ~= 'linkage' and close then
-                last = close + 1
-                if starts_prototype(last) then last = nil
-                else
-                  while last < stop and s(last) ~= ';' do
-                    if s(last) == '}' or s(last) == '<asm>' or
-                     (nonname[s(last)] and not attr[s(last)] and
-                      not (s(last) == 'class' and fields and not name and s(last + 1) == ';')) or
-                       (opens[s(last)] and not ts[last].mate) then break end
-                    last = after(last)
-                  end
-                  if last >= stop or s(last) ~= ';' then last = nil end
-                end
+                last = aggregate_tail(close + 1, stop, kind, name, fields)
               end
               if last and name and kind ~= 'union' then emit(kind, name, owner, ts[i], ts[last].line) end
               if kind ~= 'enum' then
@@ -775,15 +914,25 @@ local function analyze(language, src, max_rows)
           elseif v == '(' or v == '[' then
             if not ts[j].mate then partial = true; return end
             if v == '(' and not (kind or alias or assignment or declared or call_attr(j - 1)) then
-              local inner = j + 2 + 1
-              local pointer = not cpp and j > first and s(j + 1) == '*' and ident(s(j + 2)) and s(inner) == '('
-              local close = ts[j].mate
-              if pointer and ts[inner].mate == close - 1 and s(close + 1) == '(' and ts[close + 1].mate and
-                 parameter_list(inner) and parameter_list(close + 1) then
-                declared = s(j + 2)
+              local body, incomplete
+              if not member and not fields then body, incomplete = legacy_function(j, first, stop) end
+              if body then
+                declared, j = s(j - 1), body - 1
+              elseif incomplete then
+                partial = true
+                i, done = incomplete, true
+                break
               else
-                declared, qualified = callable(j, first, owner, member)
-                if not declared and not nonname[s(j - 1)] then assignment = true end
+                local inner = j + 2 + 1
+                local pointer = not cpp and j > first and s(j + 1) == '*' and ident(s(j + 2)) and s(inner) == '('
+                local close = ts[j].mate
+                if pointer and ts[inner].mate == close - 1 and s(close + 1) == '(' and ts[close + 1].mate and
+                   parameter_list(inner) and parameter_list(close + 1) then
+                  declared = s(j + 2)
+                else
+                  declared, qualified = callable(j, first, owner, member)
+                  if not declared and not nonname[s(j - 1)] then assignment = true end
+                end
               end
             end
             j = after(j)
@@ -802,31 +951,75 @@ local function analyze(language, src, max_rows)
   if partial or #alternatives == 0 then
     scope(1, #ts + 1, '', false, 0)
   else
-    -- Bound the total projected outline work; never publish the union of an
-    -- arbitrarily chosen subset as complete.
-    local choices, count = {}, 1
-    for i = 1, #alternatives do
-      local frame = alternatives[i]
-      choices[i] = 1
-      count = count * #frame.ranges
-      if count * #ts > max_tokens then break end
+    -- Iterative DFS bounds decision work as well as projected tokens. Each
+    -- arm requires its own predicate and the negations of earlier predicates.
+    local tokens, choices, values, undo, levels = ts, {}, {}, {}, {}
+    local budget, runs, i = max_tokens, 0, #alternatives
+    local invalid = false
+    local function require_value(key, value)
+      if not key then return true end
+      if values[key] ~= nil then return values[key] == value end
+      values[key] = value
+      undo[#undo + 1] = key
+      return true
     end
-    if count * #ts > max_tokens then
-      partial = true
-    else
-      local tokens = ts
-      seen = {}
-      for run = 1, count do
-        ts = project(tokens, alternatives, choices)
-        if ts then scope(1, #ts + 1, '', false, 0) else partial = true end
-        for i = 1, #alternatives do
-          local frame = alternatives[i]
-          choices[i] = choices[i] + 1
-          if choices[i] <= #frame.ranges then break end
-          choices[i] = 1
+    seen = {}
+    while i <= #alternatives do
+      if budget <= 0 then partial = true; break end
+      if i == 0 then
+        budget = budget - #tokens
+        if budget < 0 then partial = true; break end
+        runs = runs + 1
+        local balanced
+        ts, balanced = project(tokens, alternatives, choices)
+        if not ts then invalid = true; break end
+        if not balanced then partial = true end
+        scope(1, #ts + 1, '', false, 0)
+        i = 1
+      else
+        budget = budget - 1
+        local frame = alternatives[i]
+        local level = levels[i] or {next=1, mark=#undo}
+        levels[i] = level
+        while #undo > level.mark do values[undo[#undo]] = nil; undo[#undo] = nil end
+        choices[frame] = nil
+        if frame.enclosing and choices[frame.enclosing] ~= frame.in_arm then
+          if level.next == 1 then level.next = 2; i = i - 1
+          else levels[i] = nil; i = i + 1 end
+        else
+          local range = frame.ranges[level.next]
+          if not range then levels[i] = nil; i = i + 1
+          else
+            level.next = level.next + 1
+            local ok = require_value(range.key, not range.negated)
+            local denied = range.denied
+            while denied and ok and budget > 0 do
+              budget = budget - 1
+              ok = require_value(denied.key, not denied.negated)
+              denied = denied.parent
+            end
+            if ok and not denied then choices[frame] = range; i = i - 1 end
+          end
         end
       end
     end
+    if invalid then
+      -- Keep the unconditional prefix, not rows that require choosing a
+      -- balanced configuration when another configuration is broken.
+      local first = #tokens + 1
+      for k = 1, #alternatives do
+        if alternatives[k].start < first then first = alternatives[k].start end
+      end
+      local confirmed = {}
+      for k = 1, #records do
+        if k <= macro_count or not tokens[first] or records[k].last < tokens[first].line then
+          confirmed[#confirmed + 1] = records[k]
+        end
+      end
+      records = confirmed
+      partial = true
+    end
+    if runs == 0 then partial = true end
   end
   table.sort(records, function(a, b)
     if a.p ~= b.p then return a.p < b.p end

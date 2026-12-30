@@ -130,6 +130,91 @@ int kept(void);
 }};
 int kept(void);
 `, false, []analysisRow{{"prototype", "kept", "", 8, 8}}},
+		{"correlated conditional braces", "guard.c", `int guarded(void) {
+#if defined(FEATURE)
+    if (enabled()) {
+#endif
+    work();
+#ifdef FEATURE
+    }
+#endif
+    return 0;
+}
+int kept(void);
+`, false, []analysisRow{{"func", "guarded", "", 1, 10}, {"prototype", "kept", "", 11, 11}}},
+		{"nested compound conditional braces", "guard.c", `#ifdef OUTER
+int guarded(void) {
+#if !defined(__ARCH_A__) && !defined(__ARCH_B__)
+    if (enabled()) {
+#endif
+#define LOCAL_VALUE 1
+    work();
+#if !defined __ARCH_A__ && !defined __ARCH_B__
+    }
+#endif
+    return 0;
+}
+#endif
+int kept(void);
+`, false, []analysisRow{{"func", "guarded", "", 2, 12}, {"macro", "LOCAL_VALUE", "", 6, 6}, {"prototype", "kept", "", 14, 14}}},
+		{"correlated disjunctive guard", "guard.c", `int guarded(void) {
+#if defined(ALPHA) || defined(BETA)
+    if (enabled()) {
+#endif
+    work();
+#if (defined ALPHA || defined BETA)
+    }
+#endif
+    return 0;
+}
+`, false, []analysisRow{{"func", "guarded", "", 1, 10}}},
+		{"changed nested compound guard remains partial", "cut.c", `#ifdef OUTER
+int cut(void) {
+#if !defined(__ARCH_A__) && !defined(__ARCH_B__)
+    if (enabled()) {
+#endif
+#define __ARCH_B__ 1
+#if !defined(__ARCH_A__) && !defined(__ARCH_B__)
+    }
+#endif
+}
+#endif
+`, true, []analysisRow{{"macro", "__ARCH_B__", "", 6, 6}}},
+		{"truncated nested compound guard remains partial", "cut.c", `#ifdef OUTER
+int cut(void) {
+#if !defined(__ARCH_A__) && !defined(__ARCH_B__)
+    if (enabled()) {
+#endif
+#if !defined(__ARCH_A__) && !defined(__ARCH_B__)
+    }
+#endif
+#endif
+`, true, nil},
+		{"correlated conditional linkage", "guard.h", `#ifdef __cplusplus
+extern "C" {
+#endif
+int kept(void);
+#if defined(__cplusplus)
+}
+#endif
+`, false, []analysisRow{{"prototype", "kept", "", 4, 4}}},
+		{"uncorrelated linkage remains partial", "cut.h", `#ifdef FIRST
+extern "C" {
+#endif
+int kept(void);
+#ifdef SECOND
+}
+#endif
+`, true, nil},
+		{"disabled delimiters", "disabled.c", `#if 0
+int dead(void) ) {
+#else
+int live(void) { return 1; }
+#endif
+int kept(void);
+`, false, []analysisRow{{"func", "live", "", 4, 4}, {"prototype", "kept", "", 6, 6}}},
+		{"changed guard remains partial", "cut.c", "#if FEATURE\nint cut(void) {\n#endif\n#undef FEATURE\n#if FEATURE\n}\n#endif", true, nil},
+		{"truncated correlated guard remains partial", "cut.c", "#if FEATURE\nint cut(void) {\n#endif\n#if FEATURE\nreturn 0;\n#endif", true, nil},
 		{"conditional cannot borrow delimiters from sibling", "cut.c", "#if A\nint cut(\n#else\n);\n#endif", true, nil},
 		{"conditional implicit empty alternative", "cut.c", "#if A\nint cut(void) {\n#endif\n}", true, nil},
 		{"unclosed conditional", "cut.c", "#if A\nint kept(void);", true, []analysisRow{{"prototype", "kept", "", 2, 2}}},
@@ -149,6 +234,17 @@ static void __section(".early") boot(void) {}
 void __attribute((constructor)) setup(void) {}
 `, false, []analysisRow{{"func", "info", "", 1, 1}, {"func", "boot", "", 2, 2}, {"func", "setup", "", 1 + 2, 1 + 2}}},
 		{"partial interleaved attribute", "cut.c", `static void __section(".early") boot(void)`, true, nil},
+		{"legacy C function definitions", "legacy.c", `implicitly_typed(int n) { return n; }
+static int old_style(left, right)
+int *left, right;
+{
+    return *left + right;
+}
+int kept(void);
+`, false, []analysisRow{{"func", "implicitly_typed", "", 1, 1}, {"func", "old_style", "", 2, 6}, {"prototype", "kept", "", 7, 7}}},
+		{"truncated legacy C body", "cut.c", "static int cut(left, right)\nint *left, right;\n{", true, nil},
+		{"missing legacy C body", "cut.c", "static int cut(left, right)\nint *left, right;", true, nil},
+		{"truncated legacy C parameter declarations", "cut.c", "static int cut(left, right)\nint *left;", true, nil},
 		{"function returning a function pointer", "callback.c", `int (*select_callback(int key))(void) { return 0; }
 int (*slot)(int);
 int (*lookup(int key))(void);
@@ -269,6 +365,12 @@ int kept(void);
 			[]analysisRow{{"prototype", "kept", "", 2, 2}}},
 		{"missing aggregate terminator before pointer return", "cut.c", "struct Cut { int x; }\nWord *kept(void);", true,
 			[]analysisRow{{"prototype", "kept", "", 2, 2}}},
+		{"C aggregate with trailing storage specifiers", "decls.c", `struct Entry { int value; } static const entries[] = {{1}};
+int kept(void);
+`, false, []analysisRow{{"struct", "Entry", "", 1, 1}, {"prototype", "kept", "", 2, 2}}},
+		{"missing C aggregate terminator before static declaration", "cut.c", `struct Cut { int value; }
+static int kept(void);
+`, true, []analysisRow{{"prototype", "kept", "", 2, 2}}},
 		{"aggregate with function declarator", "decls.c", "struct Full { int x; }\nmake(void);\nint kept(void);", false,
 			[]analysisRow{{"struct", "Full", "", 1, 2}, {"prototype", "kept", "", 3, 3}}},
 		{"multiline aggregate declarators", "decls.c", "struct Full { int x; }\nvalue = {1}, *ptr;\nint kept(void);", false,
