@@ -1272,7 +1272,12 @@ func (s *session) shortcutEditor(ctx context.Context) ext.ShortcutEditor {
 				if len(s.editBuffer) != 0 || strings.TrimSpace(text) == "" || !s.rawMode || s.opts.Executor == nil || s.execDone == nil {
 					return nil
 				}
-				return func() { s.recordHistory(text); s.recordPrompt(text); s.beginUserGroup(text); s.startPreparedExec(ctx, text, text, nil) }
+				return func() {
+					s.recordHistory(text)
+					s.recordPrompt(text)
+					s.beginUserGroup(text)
+					s.startPreparedExec(ctx, text, text, nil)
+				}
 			}
 			if len(s.editBuffer) > 64<<10 || s.cursor < 0 || s.cursor > len(s.editBuffer) {
 				return nil
