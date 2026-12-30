@@ -1,3 +1,7 @@
+## 2026-12-30 — PLAN-0127: этап 1, три холодных прогона Linux (D-307)
+
+- Ревизия `6431ad23` прошла три холодных прогона полного Linux 7.0.11: 0 `partial`, глобальные `sym/search/stats`, `export` v2, `refs` 30/30 GNU grep, свежесть 5/5. Закрыт [doc/ai/bugs/0171.index-linux-analysis.md](doc/ai/bugs/0171.index-linux-analysis.md); [QA-0122](doc/ai/qa/0122.linux-final-runs.md). BUG-0170 остается открытым (2.004–2.041 с на смешанном корпусе). Push не выполнялся (`D-07`).
+
 ## 2026-12-30 — D-309: голосовые capability установленного расширения не зависят от trust
 
 - По указанию Автора («доверие каталогу… голосовой ввод и вывод должны работать без проверки этого доверия») trust workspace больше не гейтит capability установленного пользовательского расширения: удалены `capabilityAllowed`/`capabilityTrusted` и проверка `trust.Get` из `capabilityGrant`; `setTimerSession` передаёт допустимую область таймеров/recovery без trust-гейта. Trust сохраняется для проектных `.we/`-ресурсов и `.we/ext` (`REQ-SEC-021`); явный `deny`/`ask`, managed policy, отключение и проверка установки/целостности остаются.
