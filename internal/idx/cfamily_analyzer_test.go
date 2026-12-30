@@ -474,7 +474,17 @@ int inside(void);
  int b;
 #endif
 `, true, nil},
-		{"diff hunk is not a C outline", "cut.c", "@@ -4,1 +4,2 @@\n )\n+ int extra;", true, nil},
+		{"generator callback guard leaves its class and namespace open", "generator.h", `namespace {
+class Pass {
+#ifndef OMIT_CALLBACK
+    int callback() { return 1; }
+};
+}
+#else
+int factory();
+#endif
+`, true, nil},
+		{"diff hunk with an extra added line remains partial", "cut.c", "@@ -4 +4 @@\n )\n+ int extra;", true, nil},
 		{"cpp arrow operator", "operator.cpp", "struct Link { Link* operator->() const { return ptr; } };", false,
 			[]analysisRow{{"struct", "Link", "", 1, 1}, {"method", "operator->", "Link", 1, 1}}},
 		{"partial macro invocation", "cut.h", "int ready();\nIMPORTED_DEFS(a", true,
@@ -516,6 +526,75 @@ static int kept(void);
 			[]analysisRow{{"prototype", "f", "", 1, 1}, {"prototype", "kept", "", 2, 2}}},
 		{"template parameter type", "default.cpp", "void f(Box<int, 2> value);\nvoid kept();", false,
 			[]analysisRow{{"prototype", "f", "", 1, 1}, {"prototype", "kept", "", 2, 2}}},
+		{"include can invalidate locally defined union guards", "cut.c", `#define FEATURE
+#include <config.h>
+struct Layout {
+#if defined(FEATURE)
+    union {
+#endif
+        int field;
+    } value;
+};
+`, true, []analysisRow{{"macro", "FEATURE", "", 1, 1}}},
+		{"guarded enum cannot hide a pre-defined sentinel", "cut.h", `#ifndef ITEM
+#define ITEM(arg) item_##arg,
+#define LOCAL_ITEM
+ enum Table {
+#endif
+ITEM(one)
+ITEM(two)
+#ifdef LOCAL_ITEM
+};
+#undef ITEM
+#undef LOCAL_ITEM
+#endif
+`, true, []analysisRow{{"macro", "ITEM", "", 2, 2}, {"macro", "LOCAL_ITEM", "", 2 + 1, 2 + 1}}},
+		{"locally guarded X macro item missing its delimiter", "cut.h", `#ifndef ITEM
+#define ITEM(arg) item_##arg,
+#define LOCAL_ITEM
+ enum {
+#endif
+ITEM(one
+#ifdef LOCAL_ITEM
+};
+#undef ITEM
+#undef LOCAL_ITEM
+#endif
+`, true, []analysisRow{{"macro", "ITEM", "", 2, 2}, {"macro", "LOCAL_ITEM", "", 2 + 1, 2 + 1}}},
+		{"bare assembler assignments before a closed macro", "asm.h", `first = 0
+second = 1
+| assembler comment
+.macro save reg
+ mov reg, r0
+.endm
+int kept(void);
+`, false, []analysisRow{{"prototype", "kept", "", 7, 7}}},
+		{"assembler equates still require a closed macro", "cut.h", "offset = 0\n.macro save reg\n", true, nil},
+		{"assembler conditional uses a bare assignment", "asm.h", `#ifndef ASM_H
+#define ASM_H
+#define BEGIN .if enabled
+enabled = 1
+#endif
+`, false, []analysisRow{{"macro", "ASM_H", "", 2, 2}, {"macro", "BEGIN", "", 2 + 1, 2 + 1}}},
+		{"bare assembler assignment requires assembler context", "cut.h", "value = 1\n", true, nil},
+		{"assembler conditional definition must still be in effect", "cut.h", `#define BEGIN .if enabled
+#undef BEGIN
+enabled = 1
+`, true, []analysisRow{{"macro", "BEGIN", "", 1, 1}}},
+		{"assembler assignment cannot close truncated C", "cut.h", `#define BEGIN .if enabled
+int cut(void)
+enabled = 1
+`, true, []analysisRow{{"macro", "BEGIN", "", 1, 1}}},
+		{"complete unified diff hunks are non-C text", "fixture.c", `@@ -2 +2,2 @@
+ {
++  added();
+@@ -10 +11 @@ function
+-}
++  } /* new */
+`, false, nil},
+		{"unified diff hunk cannot hide a C suffix", "cut.c", "@@ -2 +2 @@\n-old();\n+newer();\nint broken(\n", true, nil},
+		{"real truncated C remains partial", "cut.c", "int ready(void);\nint broken(void) {\n", true,
+			[]analysisRow{{"prototype", "ready", "", 1, 1}}},
 		{"empty", "empty.h", "/* no declaration */\n#include <file.h>\n", false, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -545,6 +624,26 @@ static int kept(void);
 				}
 			}
 		})
+	}
+}
+
+func TestCFamilyDiffRefsAndTruncatedC(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("WEIDX_CACHE", t.TempDir())
+	writeFile(t, root, "fixture.c", "@@ -20 +20 @@\n-old_call();\n+fixture_marker();\n")
+	if _, err := Build(root); err != nil {
+		t.Fatalf("build with diff fixture: %v", err)
+	}
+	if resp, err := Run(root, "sym", "fixture_marker", DefaultLimit); err != nil || resp.Count != 0 {
+		t.Fatalf("diff fixture must not yield declarations: response=%+v, err=%v", resp, err)
+	}
+	if resp, err := Run(root, "refs", "fixture_marker", DefaultLimit); err != nil || len(resp.Hits) != 1 ||
+		resp.Hits[0].Path != "fixture.c" || resp.Hits[0].Line != 2+1 {
+		t.Fatalf("diff text missing from refs: response=%+v, err=%v", resp, err)
+	}
+	writeFile(t, root, "broken.c", "int kept(void);\nint broken(void) {\n")
+	if resp, err := Run(root, "sym", "kept", DefaultLimit); !errors.Is(err, ErrPartial) || len(resp.Hits) != 0 {
+		t.Fatalf("truncated C must block structural queries: response=%+v, err=%v", resp, err)
 	}
 }
 

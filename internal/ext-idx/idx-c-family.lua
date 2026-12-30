@@ -34,6 +34,35 @@ local function asm_expression(expr)
   end
 end
 
+local function bare_asm_assignment(src, at)
+  local eol = src:find('\n', at, true) or (#src + 1)
+  local rhs = src:sub(at, eol - 1):match('^[ \t]*=[ \t]*(.+)$')
+  if rhs and (asm_expression(rhs) or rhs:match('^' .. asm_symbol .. '%(' .. asm_symbol .. '%)[ \t\r]*$')) then
+    return eol
+  end
+end
+
+-- Bare assignments without a CPP assembler guard need a GAS consumer.
+-- Check a run of equates followed by a macro; lex still checks its terminator.
+local function asm_macro_after_equates(src, eol)
+  while eol <= #src do
+    local _, line_start = src:find('^[ \t]*', eol + 1)
+    line_start = line_start + 1
+    local c = src:sub(line_start, line_start)
+    if c == '|' then
+      eol = src:find('\n', line_start, true) or (#src + 1)
+    elseif c == '\n' then eol = line_start
+    elseif c == '\r' and src:sub(line_start + 1, line_start + 1) == '\n' then eol = line_start + 1
+    else
+      local _, stop = src:find('^' .. asm_symbol, line_start)
+      local next_equate = stop and bare_asm_assignment(src, stop + 1)
+      if not next_equate then return src:find('^%.macro[ \t]', line_start) ~= nil, eol end
+      eol = next_equate
+    end
+  end
+  return false, eol
+end
+
 local function asm_directive(src, word, at)
   local eol = src:find('\n', at, true) or (#src + 1)
   local args = src:sub(at, eol - 1)
@@ -115,6 +144,7 @@ local function lex(src, emit)
   local context, branch, asm_end_line, asm_only, has_conditional = 0, {}, nil, false, false
   local asm_branch, epoch, active, mismatch = {}, 0, true, nil
   local mutations, includes, member_macros = {}, 0, {}
+  local gas_conditions, equates_end, equates_are_gas = {}, 0, false
   -- Old assembler equate tables begin with a pipe comment block.
   local assembler_comment = cpp and src:match('^%s*|[ \t\r]*\n') and
                             src:find('\n[ \t]*%.set[ \t]')
@@ -200,6 +230,9 @@ local function lex(src, emit)
           member_macros[directive.name] = nil
           if word == 'define' then
             emit('macro', directive.name, '', directive, line)
+            if directive.gas_condition then
+              gas_conditions[directive.gas_condition] = {context=context, name=directive.name, epoch=epoch, includes=includes}
+            end
             if directive.field_end == ';' and not directive.field_bad and
                (not directive.field_stack or #directive.field_stack == 0) then
               member_macros[directive.name] = {context=context, includes=includes}
@@ -291,6 +324,10 @@ local function lex(src, emit)
         if not directive.name then
           directive.name = s
           directive.name_end = start + #s
+          if word == 'define' then
+            local _, _, symbol = src:find('^[ \t]+%.if[ \t]+(' .. asm_symbol .. ')[ \t\r]*\n', start + #s)
+            directive.gas_condition = symbol
+          end
         elseif word == 'define' and not directive.field_bad then
           -- A local object-like member splice must have complete declarations.
           if not directive.field_end and (not ident(s) or start == directive.name_end) then
@@ -493,11 +530,18 @@ local function lex(src, emit)
         end
         local tail = e and src:sub(e + 1, e + 2)
         if e and (e == #src or tail:sub(1, 1) == '\n' or tail == '//') then regend = e + 1 end
-        if asm_only and not regend then
-          local eol = src:find('\n', q, true) or (#src + 1)
-          local rhs = src:sub(q, eol - 1):match('^[ \t]*=[ \t]*(.+)$')
-          if rhs and (asm_expression(rhs) or rhs:match('^' .. asm_symbol .. '%(' .. asm_symbol .. '%)[ \t\r]*$')) then
-            regend, equate = eol, true
+        if not regend and src:find('^[ \t]*=', q) then
+          local eol = bare_asm_assignment(src, q)
+          if eol then
+            local binding = gas_conditions[word]
+            local local_use = binding and binding.context == context and binding.includes == includes and
+                              mutations[binding.name] == binding.epoch
+            if not asm_only and not local_use and p >= equates_end then
+              equates_are_gas, equates_end = asm_macro_after_equates(src, eol)
+            end
+            if asm_only or local_use or (equates_are_gas and p < equates_end) then
+              regend, equate = eol, true
+            end
           end
         end
       end
@@ -644,7 +688,46 @@ local member_splice = {
   __ARCH_FLOCK_EXTRA_SYSID=true, __ARCH_FLOCK_PAD=true, __ARCH_FLOCK64_PAD=true,
 }
 
+-- Classify a headerless unified diff by its complete hunk framing, not by
+-- its filename or the contents of the changed lines. The index keeps the
+-- original text for refs; there are no C declarations in the fixture.
+local function unified_diff(src)
+  local old, new
+  local p = 1
+  while p <= #src do
+    local eol = src:find('\n', p, true) or (#src + 1)
+    local line = src:sub(p, eol - 1)
+    p = eol + 1
+    if old == nil and line:match('^[ \t\r]*$') then
+      -- Leading blank lines are harmless.
+    elseif old == nil or (old == 0 and new == 0) then
+      line = line:gsub('\r$', '')
+      local left, right = (line .. ' '):match('^@@ %-([^ ]+) %+(%S+) @@[ \t]')
+      if not left then return false end
+      local function count(range)
+        local n = range:match('^%d+,(%d+)$')
+        if not n then return range:match('^%d+$') and 1 end
+        if #n > 9 then return end
+        local value = 0
+        for i = 1, #n do value = value * 10 + n:byte(i) - 48 end
+        return value
+      end
+      old, new = count(left), count(right)
+      if not old or not new or (old == 0 and new == 0) then return false end
+    else
+      local marker = line:sub(1, 1)
+      if marker == ' ' or marker == '-' then old = old - 1 end
+      if marker == ' ' or marker == '+' then new = new - 1 end
+      if old < 0 or new < 0 or (marker ~= ' ' and marker ~= '-' and marker ~= '+') then return false end
+    end
+  end
+  return old == 0 and new == 0
+end
+
 local function analyze(language, src, max_rows)
+  if language == 'c' and src:find('^%s*@@ %-') then
+    return unified_diff(src) and 'complete' or 'partial', {}
+  end
   cpp = language ~= 'c'
   local maxrows = max_rows
   local records, macros = {}, {}
@@ -1254,7 +1337,7 @@ end
 return {
   contract = 1,
   id = "c-family",
-  version = 5,
+  version = 6,
   languages = {
     c = {
       extensions = { "c" },
