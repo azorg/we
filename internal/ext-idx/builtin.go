@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	embeddedAnalyzerVersion = "builtin-polyglot-cfamily-cpp-fragments"
+	embeddedAnalyzerVersion = "builtin-polyglot-cfamily-default-context"
 	embeddedFormatList      = "go,doc,c,cpp,c-family,csharp,rust,lua,python,js,ts,bash"
 	maxAnalyzerFileBytes    = 1 << 20
 )

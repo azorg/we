@@ -168,8 +168,8 @@ int kept(void);
     return 0;
 }
 `, false, []analysisRow{{"func", "guarded", "", 1, 10}}},
-		{"changed nested compound guard remains partial", "cut.c", `#ifdef OUTER
-int cut(void) {
+		{"local write changes a nested compound guard", "guard.c", `#ifdef OUTER
+int run(void) {
 #if !defined(__ARCH_A__) && !defined(__ARCH_B__)
     if (enabled()) {
 #endif
@@ -177,9 +177,12 @@ int cut(void) {
 #if !defined(__ARCH_A__) && !defined(__ARCH_B__)
     }
 #endif
+    return 0;
 }
+#else
+int fallback(void);
 #endif
-`, true, []analysisRow{{"macro", "__ARCH_B__", "", 6, 6}}},
+`, false, []analysisRow{{"prototype", "fallback", "", 13, 13}}},
 		{"truncated nested compound guard remains partial", "cut.c", `#ifdef OUTER
 int cut(void) {
 #if !defined(__ARCH_A__) && !defined(__ARCH_B__)
@@ -188,6 +191,8 @@ int cut(void) {
 #if !defined(__ARCH_A__) && !defined(__ARCH_B__)
     }
 #endif
+#else
+int cut(void) {
 #endif
 `, true, nil},
 		{"correlated conditional linkage", "guard.h", `#ifdef __cplusplus
@@ -198,14 +203,14 @@ int kept(void);
 }
 #endif
 `, false, []analysisRow{{"prototype", "kept", "", 4, 4}}},
-		{"uncorrelated linkage remains partial", "cut.h", `#ifdef FIRST
+		{"independent linkage guards allow a balanced default", "guard.h", `#ifdef FIRST
 extern "C" {
 #endif
 int kept(void);
 #ifdef SECOND
 }
 #endif
-`, true, nil},
+`, false, []analysisRow{{"prototype", "kept", "", 4, 4}}},
 		{"disabled delimiters", "disabled.c", `#if 0
 int dead(void) ) {
 #else
@@ -213,11 +218,14 @@ int live(void) { return 1; }
 #endif
 int kept(void);
 `, false, []analysisRow{{"func", "live", "", 4, 4}, {"prototype", "kept", "", 6, 6}}},
-		{"changed guard remains partial", "cut.c", "#if FEATURE\nint cut(void) {\n#endif\n#undef FEATURE\n#if FEATURE\n}\n#endif", true, nil},
-		{"truncated correlated guard remains partial", "cut.c", "#if FEATURE\nint cut(void) {\n#endif\n#if FEATURE\nreturn 0;\n#endif", true, nil},
+		{"local undef is not an external choice", "cut.c", "#define FEATURE 1\n#if FEATURE\nint cut(void) {\n#endif\n#undef FEATURE\n#if FEATURE\n}\n#endif", true, []analysisRow{{"macro", "FEATURE", "", 1, 1}}},
+		{"truncated correlated guard remains partial", "cut.c", "#if FEATURE\nint cut(void) {\n#else\nint also_cut(void) {\n#endif\n#if FEATURE\nreturn 0;\n#endif", true, nil},
 		{"conditional cannot borrow delimiters from sibling", "cut.c", "#if A\nint cut(\n#else\n);\n#endif", true, nil},
-		{"conditional implicit empty alternative", "cut.c", "#if A\nint cut(void) {\n#endif\n}", true, nil},
+		{"conditional implicit empty alternative can be bypassed consistently", "guard.c", "#if A\nint selected(void) {\n#endif\n}", false,
+			[]analysisRow{{"func", "selected", "", 2, 4}}},
 		{"unclosed conditional", "cut.c", "#if A\nint kept(void);", true, []analysisRow{{"prototype", "kept", "", 2, 2}}},
+		{"unclosed preprocessor expression", "cut.c", "#if (A\nint kept(void);\n#endif", true, []analysisRow{{"prototype", "kept", "", 2, 2}}},
+		{"conditional unterminated comment", "cut.c", "#if A\n/* open\n#else\nint kept(void);\n#endif", true, nil},
 		{"conditional unterminated string", "cut.c", "#if A\nint cut(const char *arg = \"open\n#else\nint kept(void);\n#endif", true, nil},
 		{"outline macro boundaries", "macros.h", `#define make_defs(x) x
 make_defs(a)
@@ -302,7 +310,7 @@ int kept(void) { return 0; }
 		{"cplusplus linkage guards", "drm.h", "#if defined(__cplusplus)\nextern \"C\" {\n#endif\nstruct drm_a { int x; };\n#if defined(__cplusplus)\n}\n#endif\nint kept(void);\n", false, []analysisRow{
 			{"struct", "drm_a", "", 4, 4}, {"prototype", "kept", "", 8, 8},
 		}},
-		{"unclosed cplusplus linkage guard", "cut.h", "#if defined(__cplusplus)\nextern \"C\" {\n#endif\nint kept(void);\n", true, []analysisRow{{"prototype", "kept", "", 4, 4}}},
+		{"unclosed linkage in explicit C++ remains partial", "cut.cpp", "#if defined(__cplusplus)\nextern \"C\" {\n#endif\nint kept(void);\n", true, []analysisRow{{"prototype", "kept", "", 4, 4}}},
 		{"assembly macros", "assembly.h", `#ifdef __ASSEMBLER__
 .macro save reg
   .irp n, 0, 1
@@ -419,7 +427,7 @@ THUMB( frame .req r7 )
 `, false, nil},
 		{"assembler conditional without close", "cut.h", "#ifdef __ASSEMBLER__\n.if FLAG\n.set flag, 1\n#endif", true, nil},
 		{"assembler conditional cannot swallow C", "cut.h", "#ifdef __ASSEMBLER__\n.if FLAG\nint cut(void)\n.endif\n#endif", true, nil},
-		{"assembler assignment with unclosed paren", "cut.h", "#ifdef __ASSEMBLER__\nsymbol = offset(BASE\n#endif", true, nil},
+		{"assembler assignment with unclosed paren", "cut.h", "#ifdef __ASSEMBLER__\nsymbol = offset(BASE\n#else\nint cut(\n#endif", true, nil},
 		{"assembler macro branches disagree", "cut.h", "#if SWITCH\n.macro first\n#else\n.rept 2\n#endif\n.endm", true, nil},
 		{"assembler macro opener cannot leave a branch alone", "cut.h", "#if SWITCH\n.macro first\n#endif\n.endm", true, nil},
 		{"assembly register alias cannot close C", "cut.h", "int cut(void)\nreg .req r7 // comment", true, nil},
@@ -445,36 +453,39 @@ int kept(void);
 		{"assembler function body cannot swallow an unclosed argument", "cut.h", "FUNC_START(load)\n ld r14,0(r0\nFUNC_END(load)", true, nil},
 		{"assembler function requires terminator", "cut.h", "FUNC_START(load)\n blr", true, nil},
 		{"nested included body with truncated declaration", "body.c", "{ if (ready()) { int n } return 0; }", true, nil},
-		{"includes do not repair unmatched enum guards", "cut.h", `#ifndef ITEM
+		{"enum sentinel cannot survive local undef", "cut.h", `#ifndef ITEM
 #define ITEM(arg) item_##arg,
 #define LOCAL_ITEM
  enum {
+#else
+ enum {
 #endif
 ITEM(one)
-#ifdef OTHER_FLAG
+#undef LOCAL_ITEM
+#ifdef LOCAL_ITEM
 };
 #endif
 `, true, []analysisRow{{"macro", "ITEM", "", 2, 2}, {"macro", "LOCAL_ITEM", "", 2 + 1, 2 + 1}}},
-		{"linkage closed outside include guard", "cut.h", `#ifndef HEADER_H
+		{"truncated function inside the single inclusion", "cut.cc", `#ifndef HEADER_H
 #define HEADER_H
 #ifdef __cplusplus
 extern "C" {
 #endif
-int inside(void);
+int inside(void)
 #endif
 #ifdef __cplusplus
 }
 #endif
 `, true, []analysisRow{{"macro", "HEADER_H", "", 2, 2}}},
-		{"conditional class tail cannot borrow terminator", "cut.h", `class Shell {
+		{"conditional class tail defaults to the complete arm", "class.h", `class Shell {
 #ifndef OMIT
  int a;
 };
 #else
  int b;
 #endif
-`, true, nil},
-		{"generator callback guard leaves its class and namespace open", "generator.h", `namespace {
+`, false, []analysisRow{{"class", "Shell", "", 1, 4}}},
+		{"generator callback guard defaults to the complete arm", "generator.h", `namespace {
 class Pass {
 #ifndef OMIT_CALLBACK
     int callback() { return 1; }
@@ -483,7 +494,7 @@ class Pass {
 #else
 int factory();
 #endif
-`, true, nil},
+`, false, []analysisRow{{"class", "Pass", "", 2, 5}, {"method", "callback", "Pass", 4, 4}}},
 		{"diff hunk with an extra added line remains partial", "cut.c", "@@ -4 +4 @@\n )\n+ int extra;", true, nil},
 		{"cpp arrow operator", "operator.cpp", "struct Link { Link* operator->() const { return ptr; } };", false,
 			[]analysisRow{{"struct", "Link", "", 1, 1}, {"method", "operator->", "Link", 1, 1}}},
@@ -526,7 +537,9 @@ static int kept(void);
 			[]analysisRow{{"prototype", "f", "", 1, 1}, {"prototype", "kept", "", 2, 2}}},
 		{"template parameter type", "default.cpp", "void f(Box<int, 2> value);\nvoid kept();", false,
 			[]analysisRow{{"prototype", "f", "", 1, 1}, {"prototype", "kept", "", 2, 2}}},
-		{"include can invalidate locally defined union guards", "cut.c", `#define FEATURE
+		// RS-0068, Author-approved variant A: a recovered outline uses one
+		// consistent context, not every possible include or command-line setup.
+		{"include preserves locally defined union guards", "layout.c", `#define FEATURE
 #include <config.h>
 struct Layout {
 #if defined(FEATURE)
@@ -535,27 +548,23 @@ struct Layout {
         int field;
     } value;
 };
+`, false, []analysisRow{{"macro", "FEATURE", "", 1, 1}, {"struct", "Layout", "", 3, 9}}},
+		{"truncated local union", "cut.c", `#define FEATURE
+#include <config.h>
+struct Layout {
+#if defined(FEATURE)
+    union {
+#endif
+        int field;
+    } value;
 `, true, []analysisRow{{"macro", "FEATURE", "", 1, 1}}},
-		{"guarded enum cannot hide a pre-defined sentinel", "cut.h", `#ifndef ITEM
-#define ITEM(arg) item_##arg,
-#define LOCAL_ITEM
- enum Table {
-#endif
-ITEM(one)
-ITEM(two)
-#ifdef LOCAL_ITEM
-};
-#undef ITEM
-#undef LOCAL_ITEM
-#endif
-`, true, []analysisRow{{"macro", "ITEM", "", 2, 2}, {"macro", "LOCAL_ITEM", "", 2 + 1, 2 + 1}}},
-		{"include guard does not make an enum sentinel private", "events.h", `#ifndef EVENTS_H
+		{"default enum defines its callback and sentinel", "events.h", `#ifndef EVENTS_H
 #define EVENTS_H
 #include <types.h>
 #ifndef ITEM
 #define ITEM(arg) item_##arg,
 #define LOCAL_ITEM
- enum {
+ enum Table {
 #endif
 ITEM(one)
 #ifdef LOCAL_ITEM
@@ -564,8 +573,8 @@ ITEM(one)
 #undef LOCAL_ITEM
 #endif
 #endif
-`, true, []analysisRow{{"macro", "EVENTS_H", "", 2, 2}, {"macro", "ITEM", "", 2 + 2 + 1, 2 + 2 + 1}, {"macro", "LOCAL_ITEM", "", 6, 6}}},
-		{"an include can undefine both union flags", "layout.c", `#define FEATURE_A
+`, false, []analysisRow{{"macro", "EVENTS_H", "", 2, 2}, {"macro", "ITEM", "", 5, 5}, {"macro", "LOCAL_ITEM", "", 6, 6}, {"enum", "Table", "", 7, 11}}},
+		{"an include preserves both union flags", "layout.c", `#define FEATURE_A
 #define FEATURE_B
 #include <config.h>
 struct Layout {
@@ -575,8 +584,8 @@ struct Layout {
 #endif
     } value;
 };
-`, true, []analysisRow{{"macro", "FEATURE_A", "", 1, 1}, {"macro", "FEATURE_B", "", 2, 2}}},
-		{"pass template execute flag can omit the class and namespace closers", "pass.h", `#ifndef PASS_NAME
+`, false, []analysisRow{{"macro", "FEATURE_A", "", 1, 1}, {"macro", "FEATURE_B", "", 2, 2}, {"struct", "Layout", "", 4, 10}}},
+		{"pass template requires a name and defaults to execute", "pass.h", `#ifndef PASS_NAME
 #error PASS_NAME required
 #else
 namespace {
@@ -590,14 +599,16 @@ class PASS_NAME {
 }
 int make_pass() { return 0; }
 #else
-int make_pass() { return 1; }
+#define UNUSED 1
+int not_selected() { return 1; }
 #endif
 #undef PASS_NAME
 #undef NO_GATE
 #undef NO_EXECUTE
 #endif
-`, true, nil},
-		{"pass template gate flag can omit the class and namespace closers", "pass.h", `#ifndef PASS_NAME
+`, false, []analysisRow{{"class", "PASS_NAME", "", 5, 11}, {"method", "gate", "PASS_NAME", 7, 7},
+			{"method", "execute", "PASS_NAME", 10, 10}, {"func", "make_pass", "", 13, 13}}},
+		{"pass template with a truncated class", "pass.h", `#ifndef PASS_NAME
 #error PASS_NAME required
 #else
 namespace {
@@ -607,19 +618,37 @@ class PASS_NAME {
 #ifndef NO_EXECUTE
     int execute() { return 0; }
 #endif
-};
-}
-int make_pass() { return 0; }
 #else
 int make_pass() { return 1; }
 #endif
-#undef PASS_NAME
-#undef NO_GATE
-#undef NO_EXECUTE
 #endif
 `, true, nil},
-		{"second inclusion emits only the C++ linkage closer", "api.cc", `#define API_H
-#ifndef API_H
+		{"only consistent non-default context closes the declaration", "fallback.c", `#if FLAG
+#define SELECTED 1
+int selected(void) {
+#elifdef FLAG
+#define WRONG 1
+int wrong(void) {
+#endif
+#if FLAG
+    return 1;
+#else
+    if (1) {
+#endif
+}
+`, false, []analysisRow{{"macro", "SELECTED", "", 2, 2}, {"func", "selected", "", 3, 13}}},
+		{"path must be lexically complete after delimiter matching", "fallback.c", `#if FLAG
+int cut(void) {
+}
+int incomplete(void)
+#else
+int kept(void) {
+#endif
+#if !FLAG
+}
+#endif
+`, false, []analysisRow{{"func", "kept", "", 6, 9}}},
+		{"single inclusion keeps both C++ linkage delimiters", "api.cc", `#ifndef API_H
 #define API_H
 #ifdef __cplusplus
 extern "C" {
@@ -629,7 +658,26 @@ int inside(void);
 #ifdef __cplusplus
 }
 #endif
-`, true, []analysisRow{{"macro", "API_H", "", 1, 1}, {"macro", "API_H", "", 2 + 1, 2 + 1}}},
+`, false, []analysisRow{{"macro", "API_H", "", 2, 2}, {"prototype", "inside", "", 6, 6}}},
+		{"header can require the C++ context", "guard.h", `#ifdef __cplusplus
+extern "C" {
+#else
+#error C++ required
+#endif
+int inside(void);
+}
+`, false, []analysisRow{{"prototype", "inside", "", 6, 6}}},
+		{"single inclusion cannot hide a truncated header", "cut.h", `#ifndef API_H
+#define API_H
+int cut(void) {
+#endif
+`, true, []analysisRow{{"macro", "API_H", "", 2, 2}}},
+		{"parenthesized local value selects a complete path", "guard.c", `#define ENABLED (1)
+#if ENABLED
+int selected(void) {
+#endif
+}
+`, false, []analysisRow{{"macro", "ENABLED", "", 1, 1}, {"func", "selected", "", 3, 5}}},
 		{"locally guarded X macro item missing its delimiter", "cut.h", `#ifndef ITEM
 #define ITEM(arg) item_##arg,
 #define LOCAL_ITEM

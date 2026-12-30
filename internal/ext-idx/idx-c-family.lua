@@ -4,8 +4,8 @@ local cpp = false
 local max_tokens, max_stack = 2000000, 4096
 -- Keep recursive outline traversal below the Lua VM's 128-frame ceiling.
 local max_scope = 80
--- A bounded lexical outline, not a compiler. No includes, macro expansion,
--- type lookup, or conditional evaluation. Byte positions order same-line rows.
+-- A bounded lexical outline, not a compiler. Includes are not followed and
+-- the C token stream is not macro-expanded. Byte positions order same-line rows.
 local function ident(s)
   return s and s:match('^[A-Za-z_][A-Za-z_0-9]*$') ~= nil
 end
@@ -91,8 +91,9 @@ local function guard(d, epoch, mutations, includes)
     local external = name ~= '__cplusplus' and includes or 0
     return external .. ':defined ' .. name .. ':' .. (mutations[name] or 0)
   end
-  if (d.word == 'ifdef' or d.word == 'ifndef') and #args == 1 and ident(args[1]) then
-    return nil, defined_key(args[1]), d.word == 'ifndef'
+  local word = d.word
+  if (word == 'ifdef' or word == 'ifndef' or word == 'elifdef' or word == 'elifndef') and #args == 1 and ident(args[1]) then
+    return nil, defined_key(args[1]), word == 'ifndef' or word == 'elifndef'
   end
   local first, last = 1, #args
   -- Drop enclosing parentheses only if they enclose the whole predicate.
@@ -137,11 +138,139 @@ local function guard(d, epoch, mutations, includes)
   return nil, epoch .. ':expr ' .. table.concat(args, ' ', first, last), false
 end
 
-local function lex(src, emit)
+-- Replay a single preprocessing context without expanding the C token stream.
+-- External names start undefined (except __cplusplus in explicit C++ files).
+-- A retry may supply an external name with value 1 or 0. Writes are local to
+-- the selected path; includes never modify the replay environment.
+local function preprocessing_context(language, choices, include_guard)
+  local definitions, decisions, visited = {}, {}, {}
+  local pp = {decisions=decisions}
+  local function external(key, count)
+    -- A conventional whole-file include guard starts unset on first inclusion.
+    if key == include_guard then return 0 end
+    if not visited[key] then
+      visited[key] = true
+      decisions[#decisions + 1] = {key=key, count=count}
+    end
+    return choices[key] or 0
+  end
+  local function cplusplus()
+    if language == 'c-family' then return external('__cplusplus', 1) ~= 0 end
+    return language == 'cpp'
+  end
+  local function defined(name)
+    local d = definitions[name]
+    if d ~= nil then return d ~= false end
+    if name == '__cplusplus' then return cplusplus() end
+    return external(name, 2) ~= 0
+  end
+  local function literal(s)
+    if not s then return end
+    local digits = s:gsub('[uUlL]+$', '')
+    if digits:match('^%d+$') or digits:match('^0[xX][%da-fA-F]+$') or digits:match('^0[bB][01]+$') then
+      return digits:match('[1-9a-fA-F]', digits:match('^0[xXbB]') and 3 or 1) ~= nil
+    end
+  end
+  local function truth(name)
+    local seen = {}
+    while not seen[name] do
+      seen[name] = true
+      local d = definitions[name]
+      if d == nil then
+        if name == '__cplusplus' then return cplusplus() end
+        return external(name, 2) == 1
+      end
+      if not d or not d.replacement or d.replacement_bad or d.replacement_depth ~= 0 then return false end
+      local n = literal(d.replacement)
+      if n ~= nil then return n end
+      if not ident(d.replacement) then return false end
+      name = d.replacement
+    end
+    return false
+  end
+  function pp.write(d)
+    definitions[d.name] = d.word == 'define' and d or false
+  end
+  function pp.test(d)
+    local args = d.args or {}
+    local word = d.word
+    if word == 'ifdef' or word == 'ifndef' or word == 'elifdef' or word == 'elifndef' then
+      if #args ~= 1 or not ident(args[1]) then pp.rejected = true; return false end
+      local yes = defined(args[1])
+      if word == 'ifndef' or word == 'elifndef' then return not yes end
+      return yes
+    end
+    -- Evaluate the supported boolean subset with short-circuiting. Unsupported
+    -- expressions are opaque predicates tied to their spelling and local bindings.
+    local i = 1
+    local expression
+    local function atom(evaluate, depth)
+      -- Parentheses add two expression frames per nesting level.
+      if depth > 48 then error('limit:stack') end
+      local v = args[i]
+      i = i + 1
+      if v == '(' then
+        local value = expression(evaluate, depth + 1, false)
+        if args[i] ~= ')' then return nil end
+        i = i + 1
+        return value
+      elseif v == '!' then
+        local value = atom(evaluate, depth + 1)
+        if value ~= nil then return not value end
+      elseif v == 'defined' then
+        local paren = args[i] == '('
+        if paren then i = i + 1 end
+        local name = args[i]
+        if not ident(name) then return nil end
+        i = i + 1
+        if paren then
+          if args[i] ~= ')' then return nil end
+          i = i + 1
+        end
+        return evaluate and defined(name)
+      elseif ident(v) then return evaluate and truth(v)
+      else
+        local n = literal(v)
+        if n ~= nil then return n end
+      end
+    end
+    expression = function(evaluate, depth, conjunction)
+      local value, op
+      if conjunction then value, op = atom(evaluate, depth), '&&'
+      else value, op = expression(evaluate, depth, true), '||' end
+      while value ~= nil and args[i] == op do
+        i = i + 1
+        local rhs
+        if conjunction then rhs = atom(evaluate and value, depth)
+        else rhs = expression(evaluate and not value, depth, true) end
+        if rhs == nil then return nil end
+        if conjunction then value = value and rhs else value = value or rhs end
+      end
+      return value
+    end
+    local value = expression(false, 0, false)
+    if value ~= nil and i == #args + 1 then
+      i = 1
+      return expression(true, 0, false)
+    end
+    if #args == 0 then pp.rejected = true; return false end
+    local key = {'expr'}
+    for j = 1, #args do
+      local v = args[j]
+      local binding = definitions[v]
+      key[j + 1] = binding and v .. ':' .. binding.p or (binding == false and v .. ':undef' or v)
+    end
+    return external(table.concat(key, ' '), 1) ~= 0
+  end
+  return pp
+end
+
+local function lex(src, emit, pp)
   local tokens, assembly, alternatives, gas_if = {}, {}, {}, {}
   local p, line, bol = 1, 1, true
   local directive, partial, conditional = nil, false, 0
   local context, branch, asm_end_line, asm_only, has_conditional = 0, {}, nil, false, false
+  local assembly_context, first_directive, include_guard, guard_end = false, true, nil, nil
   local asm_branch, epoch, active, mismatch = {}, 0, true, nil
   local mutations, includes, member_macros = {}, 0, {}
   local gas_conditions, equates_end, equates_are_gas = {}, 0, false
@@ -152,11 +281,15 @@ local function lex(src, emit)
   local stack = root
 
   local function condition(frame)
-    local value, key, negated = guard(directive, epoch, mutations, includes)
+    local value, key, negated
+    if pp then
+      value = frame.active and not frame.taken and (directive.word == 'else' or pp.test(directive))
+    else value, key, negated = guard(directive, epoch, mutations, includes) end
     frame.value, frame.key, frame.negated = value, key, negated
     local args, word = directive.args or {}, directive.word
     frame.pa_reject = word == 'ifdef' and #args == 1 and args[1] == '__NO_PA_HDRS'
     frame.asm_guard = #args == 1 and asm_names[args[1]] and (word == 'ifdef' or word == 'ifndef') and word or nil
+    assembly_context = assembly_context or frame.asm_guard ~= nil or frame.pa_reject
     asm_only = frame.entry_asm_only or frame.asm_guard == 'ifdef'
     active = frame.active and not frame.taken and value ~= false
   end
@@ -217,6 +350,28 @@ local function lex(src, emit)
       end
     end
     local word = directive.word
+    if not pp and not guard_end then
+      -- Only reserve an outer #ifndef whose first directive defines its name
+      -- and whose body has no alternative arm.
+      if first_directive and #tokens == 0 and word == 'ifndef' and directive.args and #directive.args == 1 then
+        include_guard = directive.args[1]
+      elseif include_guard and conditional == 1 then
+        if not branch[1].include_guard then
+          if word == 'define' and directive.name == include_guard and #tokens == 0 then branch[1].include_guard = true
+          else include_guard = nil end
+        elseif word == 'endif' then guard_end = #tokens
+        elseif word == 'elif' or word == 'elifdef' or word == 'elifndef' or word == 'else' then include_guard = nil end
+      end
+      first_directive = false
+    end
+    if word == 'error' and active and pp then pp.rejected = true end
+    if (word == 'ifdef' or word == 'ifndef' or word == 'elifdef' or word == 'elifndef') and
+       (not directive.args or #directive.args ~= 1 or not ident(directive.args[1])) or
+       ((word == 'if' or word == 'elif') and
+        (not directive.args or directive.predicate_bad or (directive.predicate_depth or 0) ~= 0)) or
+       ((word == 'define' or word == 'undef') and not ident(directive.name)) then
+      partial = true
+    end
     if word == 'error' and branch[conditional] and branch[conditional].asm_guard == 'ifndef' and
        not branch[conditional].other_arm and #tokens + 1 == branch[conditional].first then
       branch[conditional].asm_required = true
@@ -228,6 +383,7 @@ local function lex(src, emit)
         if (word == 'define' or word == 'undef') and ident(directive.name) then
           mutations[directive.name] = epoch
           member_macros[directive.name] = nil
+          if pp then pp.write(directive) end
           if word == 'define' then
             emit('macro', directive.name, '', directive, line)
             if directive.gas_condition then
@@ -238,7 +394,7 @@ local function lex(src, emit)
               member_macros[directive.name] = {context=context, includes=includes}
             end
           end
-        else includes = epoch end
+        elseif not pp then includes = epoch end
       end
     elseif word == 'if' or word == 'ifdef' or word == 'ifndef' then
       has_conditional = true
@@ -251,7 +407,7 @@ local function lex(src, emit)
       branch[conditional] = frame
       condition(frame)
       context = directive.p
-    elseif word == 'elif' or word == 'else' or word == 'endif' then
+    elseif word == 'elif' or word == 'elifdef' or word == 'elifndef' or word == 'else' or word == 'endif' then
       local frame = branch[conditional]
       if not frame or (frame.seen_else and word ~= 'endif') or
          (not assembly_branch and assembly[#assembly] and assembly[#assembly].context == context) then
@@ -269,7 +425,7 @@ local function lex(src, emit)
           if not frame.seen_else and not frame.taken then
             frame.ranges[#frame.ranges + 1] = {boundary, boundary, denied=frame.denied}
           end
-          if frame.project then
+          if frame.project and not pp then
             frame.last = boundary
             alternatives[#alternatives + 1] = frame
             -- Keep enclosing arms so nested predicates are evaluated only
@@ -279,7 +435,8 @@ local function lex(src, emit)
           stack = frame.exit or frame.entry
           branch[conditional] = nil
           conditional = conditional - 1
-          context, active, mismatch = frame.parent, frame.active, frame.entry_mismatch
+          context, active = frame.parent, frame.active
+          if not pp then mismatch = frame.entry_mismatch end
           asm_only = frame.entry_asm_only or (frame.asm_required and not frame.other_arm and frame.first == boundary)
           if assembly_branch then
             for i = 1, #assembly do assembly[i].context = context end
@@ -287,7 +444,8 @@ local function lex(src, emit)
         else
           frame.seen_else, frame.other_arm = word == 'else', true
           frame.first, frame.arm = boundary, {}
-          stack, context, mismatch = frame.entry, directive.p, frame.entry_mismatch
+          stack, context = frame.exit or frame.entry, directive.p
+          if not pp or not frame.taken then stack, mismatch = frame.entry, frame.entry_mismatch end
           local asm_guard = frame.asm_guard
           condition(frame)
           if asm_guard == 'ifndef' then
@@ -350,11 +508,27 @@ local function lex(src, emit)
             end
           end
         end
-        if word == 'if' or word == 'ifdef' or word == 'ifndef' or word == 'elif' then
+        if pp and word == 'define' and start >= directive.name_end then
+          -- Recognize a single literal or alias, optionally wrapped in parentheses.
+          local depth = directive.replacement_depth or 0
+          if s == '(' and not quoted and not directive.replacement and start ~= directive.name_end then
+            depth = depth + 1
+          elseif s == ')' and not quoted and directive.replacement and depth > 0 then
+            depth = depth - 1
+          elseif directive.replacement or s == '(' or s == ')' then directive.replacement_bad = true
+          else directive.replacement = spelling or s end
+          directive.replacement_depth = depth
+        end
+        if word == 'if' or word == 'ifdef' or word == 'ifndef' or word == 'elif' or word == 'elifdef' or word == 'elifndef' then
           local args = directive.args or {}
           directive.args = args
           if #args >= max_tokens then error('limit:tokens') end
           args[#args + 1] = spelling or s
+          if not quoted and (s == '(' or s == ')') then
+            local depth = (directive.predicate_depth or 0) + (s == '(' and 1 or -1)
+            directive.predicate_depth = depth
+            if depth < 0 then directive.predicate_bad = true end
+          end
         end
       end
       return
@@ -377,7 +551,7 @@ local function lex(src, emit)
       stack = {index=#tokens, close=opens[s], depth=stack.depth + 1, parent=stack}
     elseif closes[s] then
       if stack.close ~= s then
-        if conditional ~= 0 or #alternatives > 0 then
+        if pp or conditional ~= 0 or #alternatives > 0 then
           -- The representative stack may belong to a different arm.
           -- Keep the token and let each compatible projection validate it.
           mismatch = #tokens
@@ -593,8 +767,10 @@ local function lex(src, emit)
   if directive then
     if src:sub(-1) == '\\' then partial = true else finish_directive() end
   end
-  return tokens, partial or (#alternatives == 0 and (stack.depth > 0 or mismatch ~= nil)) or
-                 conditional ~= 0 or #assembly > 0 or #asm_branch > 0 or #gas_if > 0, alternatives, has_conditional
+  local truncated = partial or conditional ~= 0 or #assembly > 0 or #asm_branch > 0 or #gas_if > 0
+  local unbalanced = #alternatives == 0 and (stack.depth > 0 or mismatch ~= nil)
+  if guard_end ~= #tokens then include_guard = nil end
+  return tokens, truncated or unbalanced, alternatives, has_conditional, truncated or assembly_context, include_guard
 end
 
 -- Delimiter pairs can cross directives. Rebuild them for each compatible
@@ -742,7 +918,7 @@ local function analyze(language, src, max_rows)
     if kind == 'macro' then macros[name] = true end
     records[#records + 1] = {p=start.p, order=#records + 1, last=last, row={kind, name, owner, start.line, last}}
   end
-  local ts, partial, alternatives, has_conditional = lex(src, emit)
+  local ts, partial, alternatives, has_conditional, no_replay, include_guard = lex(src, emit)
   local macro_count = #records
   local function s(i) return ts[i] and ts[i].s end
   local function after(i)
@@ -1325,6 +1501,39 @@ local function analyze(language, src, max_rows)
     end
     if runs == 0 then partial = true end
   end
+
+  -- Preserve the existing lexical inventory when all structural projections
+  -- work. If it is ambiguous, discard its rows and retry in one local context.
+  -- Lexer failures (unterminated literals, comments, directives or GAS) are
+  -- never recovered by hiding the offending input in another arm.
+  if partial and has_conditional and not no_replay then
+    local budget, choices, saved = max_tokens, {}, records
+    local cost = #src + 1
+    local function advance(decisions)
+      for k = #decisions, 1, -1 do
+        local d = decisions[k]
+        local value = (choices[d.key] or 0) + 1
+        if value <= d.count then choices[d.key] = value; return true end
+        choices[d.key] = nil
+      end
+    end
+    partial = true
+    while budget >= cost do
+      local pp = preprocessing_context(language, choices, include_guard)
+      records, macros, seen = {}, {}, nil
+      ts, partial = lex(src, emit, pp)
+      -- Charge for rescanning even an almost empty projection.
+      budget = budget - cost - #pp.decisions
+      if budget < 0 then partial = true; break end
+      if not partial and not pp.rejected then
+        scope(1, #ts + 1, '', false, 0)
+        if not partial then break end
+      end
+      partial = true
+      if not advance(pp.decisions) then break end
+    end
+    if partial then records = saved end
+  end
   table.sort(records, function(a, b)
     if a.p ~= b.p then return a.p < b.p end
     return a.order < b.order
@@ -1337,7 +1546,7 @@ end
 return {
   contract = 1,
   id = "c-family",
-  version = 6,
+  version = 7,
   languages = {
     c = {
       extensions = { "c" },
