@@ -189,6 +189,11 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			outWritef(streams.Stderr, "we run: %s\n", w)
 		}
 	}
+	note, stopLocalLLM := applyLocalLLMFallback(&cfg, agentDir, !previewRequest)
+	defer stopLocalLLM()
+	if note != "" {
+		outWritef(streams.Stderr, "we run: %s\n", note)
+	}
 
 	if permission == "" {
 		permission = cfg.PermissionMode

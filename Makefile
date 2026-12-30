@@ -45,6 +45,7 @@ export LC_ALL = C
         clean idea-pdf idea-check features-pdf \
         build-redact \
         build-mcp-firefox test-mcp-firefox build-mcp-chromium test-mcp-chromium \
+        build-minillm test-minillm \
         docs hooks check-external code-docrefs blanklines-check readme readme-check \
         confdocs confdocs-check handbook handbook-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check command-map-check config-coverage-check docs-i18n-check glossary-check norm-map-check sbom sbom-check regressions-check agent-review-check release-check pre-release-check index index-check index-test secdev-check safe-go-scan coverage-check fuzz-smoke config-matrix-check textual-toolcall-check gosec-check govulncheck-check \
         install uninstall root-check redact-corpus-check
@@ -318,6 +319,18 @@ build-mcp-chromium: ## build external bin/we-mcp-chromium (separate Go module)
 test-mcp-chromium: ## unit tests of external we-mcp-chromium module
 	@cd mcp/we-mcp-chromium && $(GO) vet ./... && $(GO) test ./... -count=1
 
+# we-minillm is a Linux-only separate Go module: its GGUF backend (golem) uses
+# syscall.Munmap and purego.Dlopen, so it is not part of build-windows.
+build-minillm: ## build external bin/we-minillm (separate Go module, Linux only)
+	@mkdir -p bin
+	@cd minillm && CGO_ENABLED=0 $(GO) build -trimpath \
+		-ldflags "-s -w -X main.buildVersion=$(VERSION)+$(GIT_HASH)" \
+		-o ../bin/$(PROJECT)-minillm ./cmd/we-minillm
+	@ls -lh bin/$(PROJECT)-minillm | awk '{print ">>> bin/$(PROJECT)-minillm:", $$5}'
+
+test-minillm: ## unit tests of external we-minillm module (Linux only)
+	@cd minillm && $(GO) vet ./... && $(GO) test ./... -count=1
+
 idea-pdf: ## generate IDEA.pdf from IDEA.md (version from VERSION.txt, SHA-256 stamp)
 	@$(PY) tools/build_idea_pdf.py --profile idea
 
@@ -453,6 +466,9 @@ pre-release-check: ## run all pre-release repository checks (CI + release)
 	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory check-external
 	@echo "pre-release-check: itest"
 	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory itest
+	@echo "pre-release-check: minillm build and tests"
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory build-minillm
+	@PATH="$(CURDIR)/bin:$$PATH" $(MAKE) --no-print-directory test-minillm
 	@echo "pre-release-check: firefox-tag tests"
 	@$(GO) test -count=1 -tags we_firefox_mcp ./internal/firefox ./internal/cmd
 	@echo "pre-release-check: extra fuzz smoke"
