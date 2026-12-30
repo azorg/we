@@ -607,12 +607,19 @@ type UIHost struct {
 func NewUIHost() *UIHost
     NewUIHost returns an empty UI host.
 
+func (h *UIHost) CancelEditorText(id uint64) bool
+    CancelEditorText withdraws one pending request before the input owner
+    consumes it.
+
 func (h *UIHost) Confirm(ctx context.Context, title string) (bool, error)
     Confirm opens a blocking yes/no dialog.
 
 func (h *UIHost) Editor(ctx context.Context, title, defaultValue string) (string, error)
     Editor opens a multiline text editor dialog (Enter submits, Shift+Enter or
     Ctrl+J inserts a newline, Esc cancels).
+
+func (h *UIHost) EditorTextStatus(id uint64) string
+    EditorTextStatus reports the terminal or current state of one request.
 
 func (h *UIHost) Input(ctx context.Context, title, defaultValue string) (string, error)
     Input opens a blocking text input dialog.
@@ -650,6 +657,12 @@ func (h *UIHost) RemoveCustomOverlay(id string)
 
 func (h *UIHost) Renderers() []Renderer
     Renderers returns a copy of the registered extension renderers.
+
+func (h *UIHost) RequestEditorText(text string, valid func(submit bool) bool) uint64
+    RequestEditorText queues one verified text for the TUI input owner. The
+    input owner submits it when the editor is empty and inserts it at the cursor
+    when a draft already exists. It returns 0 when a request is already pending
+    or the text is unusable.
 
 func (h *UIHost) Select(ctx context.Context, title string, options []string) (string, error)
     Select opens a blocking select dialog and returns the chosen option.

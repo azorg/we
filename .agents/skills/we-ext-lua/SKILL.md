@@ -184,7 +184,7 @@ Lua API обновите правила выше и этот инвентарь.
 `we.oauth` `we.oauth.authorize_cancel` `we.oauth.authorize_poll` `we.oauth.authorize_start` `we.oauth.device_start` `we.oauth.token`
 `we.permission` `we.providers` `we.providers.register` `we.providers.remove` `we.secrets` `we.secrets.get`
 `we.session` `we.session.messages` `we.session.state` `we.session.state.delete` `we.session.state.get` `we.session.state.list`
-`we.session.state.set` `we.session.submitText` `we.session.timer` `we.session.timer.after` `we.session.timer.cancel` `we.settings` `we.settings.get`
+`we.session.cancelEditorText` `we.session.editorTextStatus` `we.session.requestEditorText` `we.session.state.set` `we.session.submitText` `we.session.timer` `we.session.timer.after` `we.session.timer.cancel` `we.settings` `we.settings.get`
 `we.settings.schema` `we.settings.set` `we.storage`
 `we.storage.delete` `we.storage.get` `we.storage.list` `we.storage.namespace` `we.storage.set` `we.task` `we.task.cancel` `we.task.closeInput` `we.task.deliver` `we.task.read` `we.task.readError` `we.task.write` `we.task.result` `we.task.status` `we.time`
 `we.time.monotonic_ms` `we.time.sleep_ms` `we.time.unix_ms` `we.ui` `we.ui.clearWidget` `we.ui.confirm`

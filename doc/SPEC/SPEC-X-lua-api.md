@@ -45,7 +45,7 @@
 | OAuth device flow и авторизация в браузере | `we.oauth.authorize_cancel` `we.oauth.authorize_poll` `we.oauth.authorize_start` `we.oauth.device_start` `we.oauth.token` |
 | Динамические провайдеры | `we.providers.register` `we.providers.remove` |
 | Разрешённые значения окружения | `we.secrets.get` |
-| История и буквальная отправка | `we.session.messages` `we.session.submitText` |
+| История и буквальная отправка | `we.session.cancelEditorText` `we.session.editorTextStatus` `we.session.messages` `we.session.requestEditorText` `we.session.submitText` |
 | Состояние ветви | `we.session.state.delete` `we.session.state.get` `we.session.state.list` `we.session.state.set` |
 | Таймеры текущей области | `we.session.timer.after` `we.session.timer.cancel` |
 | Параметры расширения | `we.settings.get` `we.settings.schema` `we.settings.set` |
@@ -71,6 +71,14 @@
 по обоим путям. Для `we.ui.getEditorText`, `we.ui.setEditorText`,
 `we.ui.insertEditorText`, `we.session.submitText` наличие функции в VM не
 означает наличия активного пользовательского сочетания или разрешения.
+`we.session.requestEditorText` (только из таймера, с правами
+`editor-submit` и `editor-write` и явными разрешениями установки) ставит
+один проверенный буквальный текст в очередь ввода: пустой редактор — сразу
+отправка, непустой — вставка в позицию курсора с разделяющими пробелами;
+`we.session.editorTextStatus` возвращает
+`pending`/`submitted`/`inserted`/`cancelled`/`failed`/`unknown`,
+`we.session.cancelEditorText` отзывает ожидающий запрос. Наличие методов
+также не означает разрешения.
 
 ## 4. Методы объектов
 

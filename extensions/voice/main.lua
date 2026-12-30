@@ -412,6 +412,7 @@ end
 ---@field outcome? string Validated STT outcome code.
 ---@field text? string STT candidate, not yet deliverable.
 ---@field speech? string Pending text to speak.
+---@field auto_submit? boolean Whether a verified result may deliver to the editor.
 ---@field pending_cmd? string Complete LF-terminated frame awaiting space.
 ---@field pending_action? string Wire command associated with pending_cmd.
 ---@field write_ticks? integer Number of write retries.
@@ -470,6 +471,10 @@ local last_answer
 ---@type string|nil
 local pending_text
 
+---Queued empty-editor submission awaiting the input owner, if any.
+---@type number|nil
+local submit_id
+
 ---Cancel the currently scheduled callback, if any.
 local function cancel_timer()
   if timer_id then
@@ -482,6 +487,12 @@ end
 local function invalidate()
   generation = generation + 1
   cancel_timer()
+  if submit_id then
+    if type(we.session) == "table" and type(we.session.cancelEditorText) == "function" then
+      call(we.session, "cancelEditorText", submit_id)
+    end
+    submit_id = nil
+  end
   state, pending_text, waiting = "idle", nil, nil
   if job then
     local command = job.kind == "tts" and '{"cmd":"stop"}\n' or '{"cmd":"cancel"}\n'
@@ -784,11 +795,22 @@ end
 local function complete(finished)
   state = "idle"
   if finished.text then
-    pending_text, state = finished.text, "preview"
+    pending_text = finished.text
     local preview = prefix((pending_text:gsub("%s+", " ")), LIMITS.preview)
+    if finished.auto_submit and type(we.session) == "table" and type(we.session.requestEditorText) == "function" then
+      local ok, id = call(we.session, "requestEditorText", pending_text)
+      if ok and type(id) == "number" and id > 0 then
+        submit_id, state = id, "sending"
+        widget("VOICE ready: " .. preview .. " (delivering; Esc cancel)")
+        call(we.ui, "setStatus", "Voice delivering")
+        return
+      end
+    end
+    state = "preview"
     widget("VOICE ready: " .. preview .. " (Alt+V to insert)")
     call(we.ui, "setStatus", "Voice result ready")
   else
+    pending_text = nil
     widget(nil)
     if finished.outcome then notify("Voice: " .. finished.outcome) end
   end
@@ -893,8 +915,27 @@ local function poll()
       invalidate()
       notify("Voice: " .. err)
     end
+  elseif submit_id then
+    local ok, status = call(we.session, "editorTextStatus", submit_id)
+    if not ok or status ~= "pending" then
+      submit_id = nil
+      if ok and (status == "submitted" or status == "inserted") then
+        pending_text = nil
+        if state == "sending" then state = "idle" end
+        widget(nil)
+        call(we.ui, "setStatus", status == "submitted" and "Voice sent" or "Voice inserted")
+      elseif state == "sending" then
+        state = "preview"
+        if pending_text then
+          local preview = prefix((pending_text:gsub("%s+", " ")), LIMITS.preview)
+          widget("VOICE ready: " .. preview .. " (Alt+V to insert)")
+        end
+        call(we.ui, "setStatus", "Voice result ready")
+        notify(ok and status == "cancelled" and "Voice: delivery cancelled" or "Voice: delivery failed")
+      end
+    end
   end
-  if job or draining_id then
+  if job or draining_id or submit_id then
     local err = schedule()
     if err then notify(err) end
   end
@@ -952,11 +993,13 @@ local function stop_all()
 end
 
 ---Handle the explicit stop or limit confirmation without reading the editor.
+---@param allow_submit boolean Whether a shortcut completion may auto-send.
 ---@return string Short status.
-local function recognize()
+local function recognize(allow_submit)
   if job.kind == "probe" then return stop_all() end
   if not job.started then return stop_all() end
   if job.limit_ticks then return "Voice waiting for capture to stop" end
+  job.auto_submit = allow_submit == true
   state = "recognizing"
   local err = write_command("stop")
   if err then
@@ -967,13 +1010,15 @@ local function recognize()
   return "Voice transcribing"
 end
 
----Advance voice control; commands cannot deliver a preview.
+---Advance voice control; commands cannot deliver or submit text.
+---@param allow_submit boolean Whether finishing may auto-send an empty editor.
 ---@return string Short status.
-local function voice()
+local function voice(allow_submit)
   if state == "preview" then return "Voice result ready; editor delivery unavailable" end
+  if state == "sending" then return stop_all() end
   if state == "starting" or state == "recognizing" then return stop_all() end
   if state == "waiting_stop" then return "Voice waiting for previous helper" end
-  if state == "recording" or state == "await_confirm" then return recognize() end
+  if state == "recording" or state == "await_confirm" then return recognize(allow_submit == true) end
   return begin({kind = "stt"})
 end
 
@@ -999,8 +1044,10 @@ local function shortcut_voice()
     end
     invalidate()
     call(we.ui, "setStatus", "Voice inserted")
+  elseif state == "sending" then
+    call(we.ui, "setStatus", stop_all())
   else
-    call(we.ui, "setStatus", voice())
+    call(we.ui, "setStatus", voice(true))
   end
 end
 
@@ -1383,7 +1430,7 @@ local function settings_summary(title, keys)
   for _, key in ipairs(keys) do
     lines[#lines + 1] = key .. "=" .. tostring(display_setting(key, setting(key)))
   end
-  lines[#lines + 1] = "auto_submit=false (unavailable; requires separate decision)"
+  lines[#lines + 1] = "auto_submit=empty-editor (insert-at-cursor otherwise)"
   lines[#lines + 1] = "shortcuts_apply_after_restart=true"
   lines[#lines + 1] = "shortcuts=/voice-shortcuts (wizard: /voice-shortcuts-wizard)"
   lines[#lines + 1] = "edit_with=/ext config voice"
@@ -1431,7 +1478,8 @@ end
 local function shortcut_escape()
   update_scope(scope())
   if state ~= "starting" and state ~= "recording" and state ~= "await_confirm"
-      and state ~= "recognizing" and state ~= "playing" and state ~= "waiting_stop" then
+      and state ~= "recognizing" and state ~= "playing" and state ~= "waiting_stop"
+      and state ~= "sending" then
     return false
   end
   call(we.ui, "setStatus", stop_all())
@@ -1472,7 +1520,8 @@ bind()
 ---Stop active dictation or probe, leaving playback untouched.
 ---@return string Short status.
 local function stop_capture()
-  if job and (job.kind == "stt" or job.kind == "probe") or waiting and (waiting.kind == "stt" or waiting.kind == "probe") then
+  if state == "sending" or job and (job.kind == "stt" or job.kind == "probe")
+      or waiting and (waiting.kind == "stt" or waiting.kind == "probe") then
     return stop_all()
   end
   return "Voice: nothing recording"

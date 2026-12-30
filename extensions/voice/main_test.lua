@@ -158,6 +158,27 @@ local function host()
         cancel = function(id) h.timers[id] = nil; return true end,
       },
       submitText = forbidden_editor,
+      requestEditorText = function(text)
+        h.submit_calls = (h.submit_calls or 0) + 1
+        h.submit_text = text
+        if not h.submit_enabled then return nil end
+        h.submit_serial = (h.submit_serial or 0) + 1
+        local id = h.submit_serial
+        h.submit_status = h.submit_status or {}
+        h.submit_status[id] = "pending"
+        h.submit_id = id
+        return id
+      end,
+      editorTextStatus = function(id)
+        return h.submit_status and h.submit_status[id] or "unknown"
+      end,
+      cancelEditorText = function(id)
+        if h.submit_status and h.submit_status[id] == "pending" then
+          h.submit_status[id] = "cancelled"
+          return true
+        end
+        return false
+      end,
     },
     ui = {
       setWidget = function(pos, text) eq(pos, "above"); h.widget = text end,
@@ -1065,6 +1086,87 @@ function Test_ShortcutsWizard()
   contains(h:cmd("voice-shortcuts-wizard"), "1/3: dictation (current alt+d)")
   eq(h:cmd("voice-shortcuts-wizard", "cancel"), "Voice shortcuts wizard cancelled")
   eq(h:cmd("voice-shortcuts-wizard", "alt+z"), "usage: /voice-shortcuts-wizard [KEY|skip|cancel]")
+end
+
+function Test_Dictation_ShortcutFinishAutoSubmitsEmptyEditor()
+  local h = host()
+  h.submit_enabled = true
+  h:record()
+  h:recognize()
+  eq(h.submit_calls, 1)
+  eq(h.submit_text, "Write the report.")
+  eq(h.submit_status[h.submit_id], "pending")
+  contains(h.widget, "VOICE ready: Write the report. (delivering; Esc cancel)")
+  eq(h.status, "Voice delivering")
+  h.submit_status[h.submit_id] = "submitted"
+  h:tick()
+  eq(h.widget, nil)
+  eq(h.status, "Voice sent")
+  eq(h.notices[#h.notices], nil)
+end
+
+function Test_Dictation_AutoSubmitCancelledReturnsPreview()
+  local h = host()
+  h.submit_enabled = true
+  h:record()
+  h:recognize()
+  h.submit_status[h.submit_id] = "cancelled"
+  h:tick()
+  contains(h.widget, "VOICE ready: Write the report. (Alt+V to insert)")
+  eq(h.status, "Voice result ready")
+  eq(h.notices[#h.notices], "Voice: delivery cancelled")
+  h:key("v")
+  eq(h.inserted, "Write the report.")
+end
+
+function Test_Dictation_AutoDeliveryInsertsIntoDraft()
+  local h = host()
+  h.submit_enabled = true
+  h:record()
+  h:recognize()
+  h.submit_status[h.submit_id] = "inserted"
+  h:tick()
+  eq(h.widget, nil)
+  eq(h.status, "Voice inserted")
+  eq(h.pending_text, nil)
+end
+
+function Test_Dictation_AutoDeliveryFailedKeepsPreview()
+  local h = host()
+  h.submit_enabled = true
+  h:record()
+  h:recognize()
+  h.submit_status[h.submit_id] = "failed"
+  h:tick()
+  contains(h.widget, "VOICE ready: Write the report. (Alt+V to insert)")
+  eq(h.status, "Voice result ready")
+  eq(h.notices[#h.notices], "Voice: delivery failed")
+end
+
+function Test_Dictation_EscapeCancelsQueuedSubmit()
+  local h = host()
+  h.submit_enabled = true
+  h:record()
+  h:recognize()
+  local id = h.submit_id
+  eq(h.shortcuts["escape"](), true)
+  eq(h.submit_status[id], "cancelled")
+  eq(h.widget, nil)
+  eq(h.status, "Voice stopped")
+  eq(h.submit_calls, 1)
+  eq(h.jobs[#h.jobs].cancelled, nil)
+end
+
+function Test_Dictation_CommandStopDoesNotSubmit()
+  local h = host()
+  h.submit_enabled = true
+  contains(h:cmd("voice"), "VOICE starting")
+  h:emit(READY, CAPTURE)
+  h:cmd("voice")
+  h:emit(RECOGNIZING, RESULT)
+  h:exit()
+  eq(h.submit_calls or 0, 0)
+  contains(h.widget, "VOICE ready: Write the report. (Alt+V to insert)")
 end
 
 -- EOF: "main_test.lua"

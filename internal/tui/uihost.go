@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 )
 
 type uiDialogResult struct {
@@ -40,6 +42,15 @@ type uiNotification struct {
 	text string
 	log  bool
 }
+
+// editorTextRequest is one verified text queued for the input owner.
+type editorTextRequest struct {
+	id    uint64
+	text  string
+	valid func(submit bool) bool
+}
+
+const maxEditorTextStatuses = 16
 
 type uiSnapshot struct {
 	notifications      []uiNotification
@@ -91,6 +102,9 @@ type UIHost struct {
 	workingInd    string
 	hiddenThink   string
 	dialog        *uiDialog
+	nextText      uint64
+	pendingText   *editorTextRequest
+	textStatus    map[uint64]string
 }
 
 // NewUIHost returns an empty UI host.
@@ -196,6 +210,125 @@ func (h *UIHost) SetHiddenThinkingLabel(text string) {
 	h.mu.Lock()
 	h.hiddenThink = text
 	h.mu.Unlock()
+}
+
+// RequestEditorText queues one verified text for the TUI input owner. The
+// input owner submits it when the editor is empty and inserts it at the
+// cursor when a draft already exists. It returns 0 when a request is already
+// pending or the text is unusable.
+func (h *UIHost) RequestEditorText(text string, valid func(submit bool) bool) uint64 {
+	if h == nil || valid == nil || len(text) == 0 || len(text) > 64<<10 || strings.TrimSpace(text) == "" || !utf8.ValidString(text) {
+		return 0
+	}
+	for _, r := range text {
+		if r != '\n' && unicode.IsControl(r) {
+			return 0
+		}
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.pendingText != nil {
+		return 0
+	}
+	h.nextText++
+	id := h.nextText
+	h.pendingText = &editorTextRequest{id: id, text: text, valid: valid}
+	h.recordTextStatus(id, "pending")
+	return id
+}
+
+// EditorTextStatus reports the terminal or current state of one request.
+func (h *UIHost) EditorTextStatus(id uint64) string {
+	if h == nil || id == 0 {
+		return "unknown"
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if status, ok := h.textStatus[id]; ok {
+		return status
+	}
+	return "unknown"
+}
+
+// CancelEditorText withdraws one pending request before the input owner
+// consumes it.
+func (h *UIHost) CancelEditorText(id uint64) bool {
+	if h == nil || id == 0 {
+		return false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.pendingText == nil || h.pendingText.id != id {
+		return false
+	}
+	h.pendingText = nil
+	h.recordTextStatus(id, "cancelled")
+	return true
+}
+
+// editorTextPending reports whether the input owner has a queued delivery.
+func (h *UIHost) editorTextPending() bool {
+	if h == nil {
+		return false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.pendingText != nil
+}
+
+// editorTextRequestSnapshot copies the current request without holding locks.
+func (h *UIHost) editorTextRequestSnapshot() (editorTextRequest, bool) {
+	if h == nil {
+		return editorTextRequest{}, false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.pendingText == nil {
+		return editorTextRequest{}, false
+	}
+	return *h.pendingText, true
+}
+
+// finishEditorText records the terminal result and clears a matching request.
+func (h *UIHost) finishEditorText(id uint64, status string) {
+	if h == nil || id == 0 {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.pendingText != nil && h.pendingText.id == id {
+		h.pendingText = nil
+	}
+	h.recordTextStatus(id, status)
+}
+
+// cancelPendingEditorText withdraws any queued delivery on user input.
+func (h *UIHost) cancelPendingEditorText() bool {
+	if h == nil {
+		return false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.pendingText == nil {
+		return false
+	}
+	h.recordTextStatus(h.pendingText.id, "cancelled")
+	h.pendingText = nil
+	return true
+}
+
+// recordTextStatus keeps a bounded history of request terminal states.
+func (h *UIHost) recordTextStatus(id uint64, status string) {
+	if h.textStatus == nil {
+		h.textStatus = make(map[uint64]string)
+	}
+	if len(h.textStatus) >= maxEditorTextStatuses {
+		for key := range h.textStatus {
+			delete(h.textStatus, key)
+			break
+		}
+	}
+	h.textStatus[id] = status
 }
 
 // RegisterRenderer stores an extension renderer callback. Unknown kinds,

@@ -13,7 +13,10 @@ and exact user grants. The normal `we` installation needs none of these.
 ## Commands and shortcuts
 
 - `/voice` or `Alt+V` starts dictation, stops recording, confirms recognition
-  after the recording limit, or cancels recognition already in progress.
+  after the recording limit, or cancels recognition already in progress (the
+  `/voice` command itself never inserts or submits text). Finishing by `Alt+V`
+  delivers the verified text: empty editor — submit to chat; non-empty editor
+  — insert at cursor with separating spaces and undo without sending.
 - `/voice-stop`, `Alt+X` or `Escape` cancels capture and playback and clears
   the preview. `Escape` stops active voice work and otherwise keeps its
   built-in TUI meaning (clears the draft or interrupts the turn).
@@ -48,13 +51,15 @@ and exact user grants. The normal `we` installation needs none of these.
 
 The widget above the editor shows elapsed capture time, the limit, and RMS
 level in dBFS, with a clipping indicator. For dictation it shows at most 60
-Unicode characters of the verified transcript. After a verified result, `Alt+V`
-inserts the preview into the current editor at the cursor with undo, without
-overwriting or clearing the draft; if the insert right is denied, the preview is
-kept. Commands, timers, and hooks never write to the editor or send a request.
-Auto-submit is unavailable in this release and needs a separate decision and an
-API-verified empty editor. Manually typed or inserted requests follow the usual
-`we` path and may go to a remote model. Settings include language (auto|ru|en, shared by input and output), model,
+Unicode characters of the verified transcript. After a verified result from
+`Alt+V`, the text is delivered to the editor: an empty editor submits it to the
+chat as a literal request (with `editor-submit` and `editor-write` grants, and
+`Escape` can cancel before it is applied); a non-empty editor inserts it at the
+cursor with undo and separating spaces without overwriting the draft and waits
+for `Enter`. On failure or cancellation the preview is kept and `Alt+V` can
+insert it. Commands, events, and hooks never write to the editor or send a
+request. Requests reach the model through the usual `we` path.
+Settings include language (auto|ru|en, shared by input and output), model,
 recording limit, TTS engine, player, input/output device, voice, reading mode,
 model/VAD paths, Piper voice directory, English Piper model and digest, and
 shortcut names (shortcut changes apply after `/reload`). For

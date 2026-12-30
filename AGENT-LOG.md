@@ -2,6 +2,12 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-30 — PLAN-0122: доставка диктовки без лишних нажатий
+
+- По D-304 после распознавания по `Alt+V` текст доставляется в окно ввода: пустой редактор — буквальная отправка в чат, непустой — вставка в позицию курсора с undo и умными разделяющими пробелами без отправки; `Escape` до применения отменяет, при отказе сохраняется предпросмотр. Команды/события/хуки по-прежнему не меняют редактор.
+- Добавлен асинхронный Lua API `we.session.requestEditorText`/`editorTextStatus`/`cancelEditorText` (`pkg/ext/lua.go`), очередь и состояния в `internal/tui/uihost.go`, подготовка в `internal/tui/{editor,tui,commands}.go`, права `editor-submit`+`editor-write` и повторная проверка области/доверия (`internal/cmd/ext_runtime.go`), манифест и логика расширения. Обновлены SPEC-D/X/Q, TRACE-MAP, ADR-0091, manual RU/EN, handbook, SKILL/doc.lua/README, QA-0119.
+- Проверки: `go test ./pkg/ext ./internal/tui ./internal/cmd`, `luatest extensions/voice` (42 теста), `make lua-check`, handbook/trace/command-map/docs-i18n/blanklines/doc-ids, живой tmux с подставным помощником (пустой редактор — `Voice sent`, черновик — `Voice inserted` с разделяющим пробелом). Push не выполнялся (`D-07`).
+
 ## 2026-12-30 — PLAN-0122: TTS-команды, голоса, паритет и горячие клавиши
 
 - Добавлены `we say`/`we say-test` и TUI `/say`/`/say-test`, `say-list`/`say-select`, `say-read`, `say-engine`, `say-player`, `say-settings`, `say-stop`; голосовой ввод — `we voice*`/`/voice*`. Команды плоские, дефисные; паритет CLI/TUI проверяется `command-map-check`. Решения D-296–D-303, SPEC-Y, QA-0119.

@@ -676,6 +676,23 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 				}
 			}
 			luaOpts := ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps, SettingsDir: settingsDir}
+			if counts[m.Name] == 1 && userErr == nil && host.trusted {
+				grants := editorGrants
+				luaOpts.EditorGrant = func(permission string) string {
+					grant := grants[permission]
+					if grant == nil || !host.trusted || host.workspace != workspace {
+						return ""
+					}
+					current := host.session()
+					if current == nil || current.Header.ID == "" || current.Header.Cwd != workspace {
+						return ""
+					}
+					if decision, err := trust.Get(logAgentDir, workspace); err != nil || decision != trust.Trusted {
+						return ""
+					}
+					return grant(workspace)
+				}
+			}
 			if declaresTasks && counts[m.Name] == 1 && userErr == nil && host.timers != nil {
 				luaOpts.TaskGrant = host.capabilityGrant(logAgentDir, it.Path, m, "session-tasks")
 				if luaOpts.TaskGrant != nil {

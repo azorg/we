@@ -178,6 +178,7 @@ func (s *session) handleScopedModels() string {
 
 func (s *session) clearExtensionSessionScope() {
 	s.cancelDelivery()
+	s.cancelPendingEditorText()
 	if f := s.opts.ExtensionSessionScope; f != nil {
 		f("", s.opts.WorkDir, nil)
 	}

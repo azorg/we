@@ -195,6 +195,15 @@ func WithShortcutEditor(ctx context.Context, editor ShortcutEditor) context.Cont
 
 TYPES
 
+type AsyncEditorUI interface {
+	RequestEditorText(text string, valid func(submit bool) bool) uint64
+	CancelEditorText(id uint64) bool
+	EditorTextStatus(id uint64) string
+}
+    AsyncEditorUI is implemented by UI hosts that can queue one verified text
+    for the TUI editor (submit when empty, insert at cursor otherwise) and
+    report its terminal state.
+
 type CommandSubcommand struct {
 	Name        string
 	Description string
@@ -407,6 +416,11 @@ type LuaOptions struct {
 	// TimerFrontendOwned blocks direct calls into unsynchronized UI-thread state
 	// from the deferred worker. It does not affect ordinary Lua invocations.
 	TimerFrontendOwned bool
+
+	// EditorGrant rechecks an explicit editor-read/write/submit grant for the
+	// captured installation and workspace. Nil disables asynchronous editor
+	// delivery; an empty result denies the permission.
+	EditorGrant func(permission string) string
 
 	// Capabilities provides host callbacks for config/net/model/agent/
 	// session/storage/events capability APIs. Missing callbacks fail closed

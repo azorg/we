@@ -19,6 +19,11 @@ type fakeUI struct {
 	input                                                                             string
 	editor                                                                            string
 	overlays                                                                          map[string]map[string]any
+	submitID                                                                          uint64
+	submitPending                                                                     bool
+	submitText                                                                        string
+	submitState                                                                       string
+	submitValid                                                                       func(bool) bool
 }
 
 func (f *fakeUI) Notify(t string)                 { f.notify = t }
@@ -35,6 +40,34 @@ func (f *fakeUI) Select(_ context.Context, _ string, _ []string) (string, error)
 func (f *fakeUI) Confirm(_ context.Context, _ string) (bool, error)     { return f.confirmed, nil }
 func (f *fakeUI) Input(_ context.Context, _, _ string) (string, error)  { return f.input, nil }
 func (f *fakeUI) Editor(_ context.Context, _, _ string) (string, error) { return f.editor, nil }
+
+func (f *fakeUI) RequestEditorText(text string, valid func(submit bool) bool) uint64 {
+	if f.submitPending {
+		return 0
+	}
+	f.submitPending = true
+	f.submitText = text
+	f.submitValid = valid
+	f.submitID++
+	f.submitState = "pending"
+	return f.submitID
+}
+
+func (f *fakeUI) CancelEditorText(id uint64) bool {
+	if id == 0 || id != f.submitID || f.submitState != "pending" {
+		return false
+	}
+	f.submitPending = false
+	f.submitState = "cancelled"
+	return true
+}
+
+func (f *fakeUI) EditorTextStatus(id uint64) string {
+	if id == 0 || id != f.submitID || f.submitState == "" {
+		return "unknown"
+	}
+	return f.submitState
+}
 func (f *fakeUI) SetCustomOverlay(spec map[string]any) error {
 	if f.overlays == nil {
 		f.overlays = map[string]map[string]any{}

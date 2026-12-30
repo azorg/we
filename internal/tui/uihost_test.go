@@ -53,6 +53,133 @@ func TestShortcutDeliveryPriority(t *testing.T) {
 	}
 }
 
+func TestAsyncEditorTextHostAndSession(t *testing.T) {
+	h := NewUIHost()
+	validSubmit, validInsert := true, true
+	id := h.RequestEditorText("send this prompt", func(submit bool) bool {
+		if submit {
+			return validSubmit
+		}
+		return validInsert
+	})
+	if id == 0 || !h.editorTextPending() || h.EditorTextStatus(id) != "pending" {
+		t.Fatal("request not queued")
+	}
+	if h.RequestEditorText("second", func(bool) bool { return true }) != 0 {
+		t.Fatal("accepted second pending request")
+	}
+	s := &session{ui: h, rawMode: true, execDone: make(chan execOutcome, 1)}
+	var got string
+	s.opts.Executor = func(_ context.Context, prompt string, _ []llm.ContentBlock, _ []llm.Message, _ core.PermissionMode, _ string, _ core.Approver, _ func(core.Event)) (core.Result, error) {
+		got = prompt
+		return core.Result{}, nil
+	}
+	s.busy = true
+	if _, _, _, ok := s.prepareAsyncEditorText(t.Context()); ok {
+		t.Fatal("accepted busy session")
+	}
+	s.busy = false
+	validSubmit = false
+	if _, _, _, ok := s.prepareAsyncEditorText(t.Context()); ok {
+		t.Fatal("accepted revoked submit grant")
+	}
+	validSubmit = true
+	commit, gotID, submit, ok := s.prepareAsyncEditorText(t.Context())
+	if !ok || commit == nil || gotID != id || !submit {
+		t.Fatal("missing prepared submit")
+	}
+	commit()
+	h.finishEditorText(id, "submitted")
+	if h.EditorTextStatus(id) != "submitted" || h.editorTextPending() {
+		t.Fatal("submission not finalized")
+	}
+	defer s.execCancel()
+	select {
+	case out := <-s.execDone:
+		if out.line != "send this prompt" || got != "send this prompt" {
+			t.Fatal("submitted prompt mismatch")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("missing execution")
+	}
+	s.busy = false
+
+	// Non-empty draft inserts at the cursor with separating spaces.
+	s.editBuffer, s.cursor = []rune("prefix"), 6
+	id = h.RequestEditorText("dictated words", func(submit bool) bool { return !submit })
+	commit, gotID, submit, ok = s.prepareAsyncEditorText(t.Context())
+	if !ok || submit || gotID != id {
+		t.Fatal("missing insert commit")
+	}
+	commit()
+	h.finishEditorText(id, "inserted")
+	if string(s.editBuffer) != "prefix dictated words" || h.EditorTextStatus(id) != "inserted" {
+		t.Fatalf("insert result = %q", string(s.editBuffer))
+	}
+	s.editBuffer, s.cursor = []rune("headtail"), 4
+	id = h.RequestEditorText("middle", func(submit bool) bool { return !submit })
+	commit, gotID, submit, ok = s.prepareAsyncEditorText(t.Context())
+	if !ok || submit {
+		t.Fatal("missing middle insert")
+	}
+	commit()
+	h.finishEditorText(gotID, "inserted")
+	if string(s.editBuffer) != "head middle tail" {
+		t.Fatalf("middle insert = %q", string(s.editBuffer))
+	}
+
+	// Full editor fails closed and never overwrites the draft.
+	s.editBuffer, s.cursor = []rune(strings.Repeat("x", 64<<10+1)), 0
+	id = h.RequestEditorText("blocked", func(bool) bool { return true })
+	if _, _, _, ok := s.prepareAsyncEditorText(t.Context()); ok {
+		t.Fatal("accepted oversized draft")
+	}
+	h.finishEditorText(id, "failed")
+	if h.EditorTextStatus(id) != "failed" {
+		t.Fatal("failure not recorded")
+	}
+
+	// Any input or session transition cancels a queued request.
+	s.editBuffer, s.cursor = nil, 0
+	id2 := h.RequestEditorText("cancelled", func(bool) bool { return true })
+	s.cancelPendingEditorText()
+	if h.EditorTextStatus(id2) != "cancelled" || h.editorTextPending() {
+		t.Fatal("input did not cancel request")
+	}
+	id3 := h.RequestEditorText("scope", func(bool) bool { return true })
+	s.clearExtensionSessionScope()
+	if h.EditorTextStatus(id3) != "cancelled" || h.editorTextPending() {
+		t.Fatal("scope change did not cancel request")
+	}
+}
+
+func TestSmartInsertTextSpacing(t *testing.T) {
+	for _, tc := range []struct {
+		draft  string
+		cursor int
+		text   string
+		want   string
+	}{
+		{"", 0, "hello", "hello"},
+		{"abc", 3, "def", "abc def"},
+		{"abc", 0, "def", "def abc"},
+		{"abc ", 4, "def", "abc def"},
+		{"headtail", 4, "middle", "head middle tail"},
+		{"hello.", 6, "world", "hello. world"},
+		{"(", 1, "word", "(word"},
+		{"abc", 3, " world", "abc world"},
+		{"(text)", 1, "new", "(new text)"},
+		{"foo", 3, ", bar", "foo, bar"},
+	} {
+		runes := []rune(tc.draft)
+		got := smartInsertText(runes, tc.cursor, tc.text)
+		inserted := string(runes[:tc.cursor]) + got + string(runes[tc.cursor:])
+		if inserted != tc.want {
+			t.Fatalf("draft=%q cursor=%d text=%q => %q, want %q", tc.draft, tc.cursor, tc.text, inserted, tc.want)
+		}
+	}
+}
+
 func TestShortcutEditorLiteral(t *testing.T) {
 	s := &session{editBuffer: []rune("draft"), cursor: 2, rawMode: true, execDone: make(chan execOutcome, 1)}
 	editor := s.shortcutEditor(t.Context())

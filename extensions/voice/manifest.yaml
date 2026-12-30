@@ -34,6 +34,7 @@ permissions:
   session-tasks: true
   session-timers: true
   editor-write: true
+  editor-submit: true
   request-append: [context]
   settings-write: true
   secrets: [HOME, XDG_RUNTIME_DIR, PULSE_SERVER]

@@ -60,6 +60,11 @@ type LuaOptions struct {
 	// from the deferred worker. It does not affect ordinary Lua invocations.
 	TimerFrontendOwned bool
 
+	// EditorGrant rechecks an explicit editor-read/write/submit grant for the
+	// captured installation and workspace. Nil disables asynchronous editor
+	// delivery; an empty result denies the permission.
+	EditorGrant func(permission string) string
+
 	// Capabilities provides host callbacks for config/net/model/agent/
 	// session/storage/events capability APIs. Missing callbacks fail closed
 	// with a structured "unavailable" error.
@@ -161,6 +166,15 @@ type LuaCapabilities struct {
 
 	// EmitEvent emits an internal extension event.
 	EmitEvent func(name string, payload any) error
+}
+
+// AsyncEditorUI is implemented by UI hosts that can queue one verified text
+// for the TUI editor (submit when empty, insert at cursor otherwise) and
+// report its terminal state.
+type AsyncEditorUI interface {
+	RequestEditorText(text string, valid func(submit bool) bool) uint64
+	CancelEditorText(id uint64) bool
+	EditorTextStatus(id uint64) string
 }
 
 // UI is the optional UI capability contract exposed to extensions.
@@ -955,7 +969,10 @@ func (r *LuaRuntime) installAPI() {
 
 	// Session capability API: read-only access to current session messages.
 	setLuaFields(sessionTable, map[string]lua.LValue{
-		"submitText": L.NewFunction(func(L *lua.LState) int { return r.editorMethod(L, "submitText") }),
+		"submitText":        L.NewFunction(func(L *lua.LState) int { return r.editorMethod(L, "submitText") }),
+		"requestEditorText": L.NewFunction(r.luaRequestEditorText),
+		"editorTextStatus":  L.NewFunction(r.luaEditorTextStatus),
+		"cancelEditorText":  L.NewFunction(r.luaCancelEditorText),
 		"messages": L.NewFunction(func(L *lua.LState) int {
 			if r.opts.Capabilities.SessionMessages == nil {
 				L.Push(goToLua(L, []any{}, 0))
@@ -2364,6 +2381,134 @@ type shortcutEditorKey struct{}
 // WithShortcutEditor supplies the input owner's callbacks to a shortcut only.
 func WithShortcutEditor(ctx context.Context, editor ShortcutEditor) context.Context {
 	return context.WithValue(ctx, shortcutEditorKey{}, editor)
+}
+
+// validLiteralPrompt applies the literal submitText text rules.
+func validLiteralPrompt(text string) bool {
+	if len(text) == 0 || len(text) > 64<<10 || strings.TrimSpace(text) == "" || !utf8.ValidString(text) {
+		return false
+	}
+	for _, r := range text {
+		if r != '\n' && unicode.IsControl(r) {
+			return false
+		}
+	}
+	return true
+}
+
+// editorDeliveryPermission checks both manifest declarations and live grants
+// needed for empty-editor submission and cursor insertion.
+func (r *LuaRuntime) editorDeliveryPermission(method string, L *lua.LState) bool {
+	if r.man.Permissions["editor-submit"] != true || r.man.Permissions["editor-write"] != true {
+		L.RaiseError("permission denied: %s", method)
+		return false
+	}
+	if r.opts.EditorGrant == nil || r.opts.EditorGrant("editor-submit") == "" || r.opts.EditorGrant("editor-write") == "" {
+		L.RaiseError("permission denied: %s", method)
+		return false
+	}
+	return true
+}
+
+// editorDeliveryUI returns the optional asynchronous editor delivery bridge.
+func (r *LuaRuntime) editorDeliveryUI(method string, L *lua.LState) (AsyncEditorUI, bool) {
+	ui, ok := r.opts.UI.(AsyncEditorUI)
+	if !ok {
+		L.RaiseError("%s: unavailable", method)
+		return nil, false
+	}
+	return ui, true
+}
+
+// luaRequestEditorText queues verified text for the TUI editor: submit when
+// the editor is empty, insert at the cursor when it already has a draft.
+func (r *LuaRuntime) luaRequestEditorText(L *lua.LState) int {
+	const method = "session.requestEditorText"
+	if L.GetTop() != 1 || L.Get(1).Type() != lua.LTString {
+		L.RaiseError("%s: invalid text", method)
+		return 0
+	}
+	if !r.isTimerCall() {
+		L.RaiseError("%s: timer callback required", method)
+		return 0
+	}
+	if !r.editorDeliveryPermission(method, L) {
+		return 0
+	}
+	text := L.CheckString(1)
+	if !validLiteralPrompt(text) {
+		L.RaiseError("%s: invalid text", method)
+		return 0
+	}
+	ui, ok := r.editorDeliveryUI(method, L)
+	if !ok {
+		return 0
+	}
+	id := ui.RequestEditorText(text, func(submit bool) bool {
+		permission := "editor-write"
+		if submit {
+			permission = "editor-submit"
+		}
+		return r.opts.EditorGrant != nil && r.opts.EditorGrant(permission) != ""
+	})
+	if id == 0 {
+		L.Push(lua.LNil)
+		return 1
+	}
+	L.Push(lua.LNumber(id))
+	return 1
+}
+
+// luaEditorTextStatus reports a delivery request's current state.
+func (r *LuaRuntime) luaEditorTextStatus(L *lua.LState) int {
+	const method = "session.editorTextStatus"
+	if L.GetTop() != 1 || L.Get(1).Type() != lua.LTNumber {
+		L.RaiseError("%s: invalid id", method)
+		return 0
+	}
+	raw := float64(L.CheckNumber(1))
+	id := uint64(raw)
+	if id == 0 || float64(id) != raw || raw > 1<<53 {
+		L.RaiseError("%s: invalid id", method)
+		return 0
+	}
+	if !r.editorDeliveryPermission(method, L) {
+		return 0
+	}
+	ui, ok := r.editorDeliveryUI(method, L)
+	if !ok {
+		return 0
+	}
+	status := ui.EditorTextStatus(id)
+	if status != "pending" && status != "submitted" && status != "inserted" && status != "cancelled" && status != "failed" {
+		status = "unknown"
+	}
+	L.Push(lua.LString(status))
+	return 1
+}
+
+// luaCancelEditorText withdraws one queued editor delivery.
+func (r *LuaRuntime) luaCancelEditorText(L *lua.LState) int {
+	const method = "session.cancelEditorText"
+	if L.GetTop() != 1 || L.Get(1).Type() != lua.LTNumber {
+		L.RaiseError("%s: invalid id", method)
+		return 0
+	}
+	raw := float64(L.CheckNumber(1))
+	id := uint64(raw)
+	if id == 0 || float64(id) != raw || raw > 1<<53 {
+		L.RaiseError("%s: invalid id", method)
+		return 0
+	}
+	if !r.editorDeliveryPermission(method, L) {
+		return 0
+	}
+	ui, ok := r.editorDeliveryUI(method, L)
+	if !ok {
+		return 0
+	}
+	L.Push(lua.LBool(ui.CancelEditorText(id)))
+	return 1
 }
 
 func (r *LuaRuntime) editorMethod(L *lua.LState, method string) int {

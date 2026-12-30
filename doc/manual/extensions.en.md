@@ -1159,7 +1159,9 @@ end})
 - `editor-write`: `we.ui.setEditorText(text)` replaces the draft; `we.ui.insertEditorText(text)` inserts at the cursor. Undo works. Commands starting with `/` or `!`, paste markers and attachment references are rejected in the resulting draft.
 - `editor-submit`: `we.session.submitText(text)` submits a nonblank literal prompt from an empty editor. No slash, shell, paste or `@` expansion.
 
-Use UTF-8 up to 64 KiB, LF only for controls. Mutations return `true` when staged, not when the model replies. Only one mutation or submission per successful handler; errors raise Lua exceptions. A failed handler or revoked grant discards the pending operation. These functions are unavailable in timers, tools and hooks. Example for an installed extension named `notes` with `permissions: {editor-write: true}`:
+Use UTF-8 up to 64 KiB, LF only for controls. Mutations return `true` when staged, not when the model replies. Only one mutation or submission per successful handler; errors raise Lua exceptions. A failed handler or revoked grant discards the pending operation. These functions are unavailable in timers, tools and hooks.
+
+**Asynchronous delivery from a timer.** Only inside a timer callback, with both `editor-submit` and `editor-write` manifest permissions and explicit installation grants, `we.session.requestEditorText(text)` queues verified text for the input owner and returns an id or `nil`; `we.session.editorTextStatus(id)` returns `pending`/`submitted`/`inserted`/`cancelled`/`failed`/`unknown`; `we.session.cancelEditorText(id)` withdraws a pending request. An empty editor receives a literal chat submission; a non-empty editor receives an insertion at the cursor with undo and separating spaces without sending. User input, scope changes, revoked grants or editor-state conflicts cancel delivery. Example for an installed extension named `notes` with `permissions: {editor-write: true}`:
 
 ```sh
 we permissions allow editor-write --scope project --resource "$HOME/.we/ext/notes"

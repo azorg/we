@@ -2289,6 +2289,10 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		if s.atNotifyPending() || s.ui.widgetPending() {
 			dirty = true
 		}
+		if s.ui.editorTextPending() {
+			// Consume a queued extension editor text promptly.
+			dirty = true
+		}
 		renderDue(false)
 		wait := notificationPollWait
 		if backlog {
@@ -2336,6 +2340,35 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 				}
 			}
 		}
+		if !ok && s.ui != nil && s.ui.editorTextPending() {
+			if commit, id, submit, valid := s.prepareAsyncEditorText(ctx); commit != nil {
+				b, ok, err = readInputByte(s.rawReader, in.Fd(), 0)
+				if err != nil {
+					return nil
+				}
+				if !ok {
+					req, current := s.ui.editorTextRequestSnapshot()
+					if ctx.Err() == nil && valid && current && req.id == id && s.editorTextAllowed() &&
+						req.valid != nil && req.valid(submit) {
+						commit()
+						status := "inserted"
+						if submit {
+							status = "submitted"
+						}
+						s.ui.finishEditorText(id, status)
+						renderDue(true)
+					} else {
+						s.ui.finishEditorText(id, "cancelled")
+					}
+				}
+			} else if s.ui.editorTextPending() {
+				// An unconsumable request (draft/state conflict, denied grant)
+				// is reported as failed so the extension can keep the preview.
+				if req, ok := s.ui.editorTextRequestSnapshot(); ok {
+					s.ui.finishEditorText(req.id, "failed")
+				}
+			}
+		}
 		if !ok {
 			if compactReady != nil {
 				s.finishCompaction(*compactReady)
@@ -2345,6 +2378,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 			continue
 		}
 		s.cancelDelivery()
+		s.cancelPendingEditorText()
 		if s.pendingRedaction != nil {
 			s.handleRedactionInput(b, in.Fd(), out)
 			renderDue(true)

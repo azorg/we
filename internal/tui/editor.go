@@ -1147,6 +1147,91 @@ func (s *session) cancelDelivery() {
 	}
 }
 
+// editorTextAllowed reports whether a queued extension text can reach the
+// editor: empty draft submits, non-empty draft inserts at the cursor.
+func (s *session) editorTextAllowed() bool {
+	return s.rawMode && !s.exited && !s.busy && s.compacting == nil && !s.inputHistoryDisabled() &&
+		!s.mainPromptPanelActive() && s.handbookPager == nil && !s.ui.OverlayBlocking() &&
+		!s.wizard && !s.energyWizard && s.cfgMenu == nil && s.modelMenu == nil &&
+		s.picker == "" && s.trustMenu == nil && s.pendingApproval == nil && s.pendingRedaction == nil
+}
+
+// smartInsertText adds only separating spaces so dictated words never glue
+// to an existing draft or to following text, while leaving punctuation and
+// opening/closing brackets natural.
+func smartInsertText(draft []rune, cursor int, text string) string {
+	if text == "" {
+		return text
+	}
+	if unicode.IsSpace([]rune(text)[0]) && unicode.IsSpace([]rune(text)[len([]rune(text))-1]) {
+		return text
+	}
+	runes := []rune(text)
+	first, last := runes[0], runes[len(runes)-1]
+	lead := false
+	if !unicode.IsSpace(first) && !isAttachPunct(first) && !isOpeningPunct(first) &&
+		cursor > 0 && !unicode.IsSpace(draft[cursor-1]) && !isOpeningPunct(draft[cursor-1]) {
+		lead = true
+	}
+	trail := false
+	if !unicode.IsSpace(last) && !isOpeningPunct(last) && !isAttachPunct(last) &&
+		cursor < len(draft) && !unicode.IsSpace(draft[cursor]) && !isAttachPunct(draft[cursor]) {
+		trail = true
+	}
+	out := text
+	if lead {
+		out = " " + out
+	}
+	if trail {
+		out += " "
+	}
+	return out
+}
+
+func isOpeningPunct(r rune) bool {
+	return strings.ContainsRune("([{\"'«„", r)
+}
+
+func isAttachPunct(r rune) bool {
+	return strings.ContainsRune(".,;:!?)]}»", r)
+}
+
+// prepareAsyncEditorText validates one queued extension text for the input
+// owner. It returns the commit, request id, and whether the commit submits.
+func (s *session) prepareAsyncEditorText(ctx context.Context) (func(), uint64, bool, bool) {
+	if s.ui == nil {
+		return nil, 0, false, false
+	}
+	req, ok := s.ui.editorTextRequestSnapshot()
+	if !ok || req.valid == nil || !s.editorTextAllowed() {
+		return nil, 0, false, false
+	}
+	submit := len(s.editBuffer) == 0 && s.cursor == 0
+	if !req.valid(submit) {
+		return nil, 0, false, false
+	}
+	text := req.text
+	if !submit {
+		text = smartInsertText(s.editBuffer, s.cursor, text)
+	}
+	method := "insertEditorText"
+	if submit {
+		method = "submitText"
+	}
+	commit := s.shortcutEditor(ctx).Prepare(method, text)
+	if commit == nil {
+		return nil, 0, false, false
+	}
+	return commit, req.id, submit, true
+}
+
+// cancelPendingEditorText withdraws a queued extension text on input.
+func (s *session) cancelPendingEditorText() {
+	if s.ui != nil {
+		s.ui.cancelPendingEditorText()
+	}
+}
+
 // prepareDelivery runs only on the input owner. A final nonblocking input
 // check after policy I/O gives an already queued keystroke priority.
 func (s *session) prepareDelivery(ctx context.Context) func() {

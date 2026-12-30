@@ -34,14 +34,21 @@ disable-model-invocation: true
 `request-append: [context]`, `secrets: [HOME, XDG_RUNTIME_DIR, PULSE_SERVER]`
 и булево `settings-write: true` уже заданы в манифесте: отдельных правил
 `we permissions allow` для них не требуется. Не разрешайте произвольный
-`exec`, сеть или доступ к хранилищу. Автоотправка не входит в этот срез; права `editor-submit` нет.
+`exec`, сеть или доступ к хранилищу. Для доставки результата в пустой
+редактор с отправкой и в непустой с вставкой нужны явные разрешения
+`editor-submit` и `editor-write` для точного пути установленного расширения
+(манифест уже объявляет оба boolean-права).
 
 ## Использование и диагностика
 
 - Плоские команды без подкоманд: ввод — `/voice`, `/voice-stop`, `/voice-level`, `/voice-lang [auto|ru|en]`, `/voice-model [base|small]`, `/voice-settings`; вывод — `/say`, `/say-test`, `/say-list`, `/say-select`, `/say-read`, `/say-engine`, `/say-player`, `/say-settings`, `/say-stop`; горячие клавиши — `/voice-shortcuts [NAME [KEY]|reset|--defaults]`, `/voice-shortcuts-wizard`. CLI-имена совпадают без `/`: `we voice`, `we voice-stop`, `we voice-lang`, …, `we say`, `we say-test`, `we say-list`, …. `/voice-lang` задаёт общий сохранённый язык ввода и вывода; по умолчанию вывод идёт на том же языке, что и ввод. `/voice-settings` показывает параметры и диагностику ввода.
 - `/voice` или `Alt+V` — начать или остановить запись. После лимита
-  `Alt+V` подтверждает распознавание; готовый текст `Alt+V` вставляет в текущий
-  редактор в позицию курсора с undo, не затирая черновик. Проверьте и исправьте черновик, затем отправьте вручную.
+  `Alt+V` подтверждает распознавание. По завершении по `Alt+V` готовый
+  текст автоматически доставляется: в пустой редактор — сразу отправляется
+  в чат (отменить можно `Escape` до отправки), в непустой — вставляется в
+  позицию курсора с undo и разделяющими пробелами, не затирая черновик и
+  без отправки (отправьте `Enter` после проверки). Команды `/voice`/`/voice-stop`
+  редактор не меняют и ничего не отправляют.
   `/voice-stop`, `Alt+X` или `Escape` — отмена записи и воспроизведения.
   `Escape` останавливает только активную голосовую операцию; вне её сохраняет
   штатное действие TUI (очищает черновик или прерывает ход).
@@ -113,7 +120,10 @@ extension directory, not `true`. The manifest already declares the lists
 `exec: [we-voice-helper]`, `request-append: [context]`, and
 `secrets: [HOME, XDG_RUNTIME_DIR, PULSE_SERVER]`, plus `settings-write: true`;
 these do not need separate `we permissions allow` rules. Do not grant arbitrary
-execution, networking, or storage. Automatic sending is not part of this slice; no `editor-submit` grant is declared.
+execution, networking, or storage. Delivering the result to an empty editor
+with submission and to a non-empty draft with insertion requires explicit
+`editor-submit` and `editor-write` grants for the exact installed extension
+path (both booleans are declared by the manifest).
 
 ## Usage and troubleshooting
 
@@ -128,11 +138,14 @@ execution, networking, or storage. Automatic sending is not part of this slice; 
   language shared by input and output; output defaults to the same language
   as input. `/voice-settings` shows input settings and diagnostics.
 - `/voice` or `Alt+V` starts or stops recording. At the limit, `Alt+V` confirms
-  recognition; when the text is ready, `Alt+V` inserts it at the cursor with undo without overwriting the draft.
-  Review and edit the draft, then send it manually. `/voice-stop`, `Alt+X` or
-  `Escape` cancels capture and playback. `Escape` stops only active voice work;
-  otherwise it keeps its built-in TUI meaning (clears the draft or interrupts
-  the turn).
+  recognition. When recognition finishes after `Alt+V`, the verified text is
+  delivered automatically: an empty editor submits it to the chat immediately
+  (`Escape` before submission cancels); a non-empty editor inserts it at the
+  cursor with undo and separating spaces without overwriting the draft or
+  sending it (review and press `Enter`). `/voice`/`/voice-stop` commands never
+  change the editor or send a request. `/voice-stop`, `Alt+X` or `Escape`
+  cancels capture and playback. `Escape` stops only active voice work; otherwise
+  it keeps its built-in TUI meaning (clears the draft or interrupts the turn).
 - `/say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...]` speaks explicit
   text, a Markdown/plain-text file (`--file`, `-f`, `-file`, `--f`), the last
   successful answer of the current session when no text is given, or a test
