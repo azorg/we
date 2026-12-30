@@ -1,3 +1,9 @@
+## 2026-12-30 — PLAN-0127: вариант A для остатка `partial` (D-307)
+
+- Автор принял вариант A из [RS-0068](doc/ai/research/0068.index-residual-partial.md): файл C/C++ получает `complete`, если хотя бы один согласованный контекст препроцессора даёт сбалансированный outline; обрыв, лимит и неустранимый дисбаланс остаются `partial`. Регрессии и версия анализатора обновлены; `sym/search/stats` при `partial` по-прежнему отказывают.
+- Проверка: `go test ./internal/idx ./internal/ext-idx ./internal/cmd ./internal/tools` (релевантные тесты) PASS; повторный разбор 135 путей снимка QA-0120: 135 `complete`, 0 `partial` (`dist/plan-0127/we-0127-r/probe-check.tsv`, не холодный прогон). `export` v2 проверяет только файлы своей проекции.
+- Документы: [RS-0068](doc/ai/research/0068.index-residual-partial.md), [QA-0121](doc/ai/qa/0121.linux-index-residual-partial.md), PLAN-0127, BUG-0171, `D-307`. Push не выполнялся (`D-07`).
+
 # AGENT-LOG — журнал ИИ-агента (we)
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
@@ -11,7 +17,8 @@
 
 - По задаче Автора (передать LLM фактическую ширину терминала для оптимального выбора раскладки диаграмм: горизонтально LR или вертикально TD; подход одобрен в чате) подсказка о терминальном рендеринге Mermaid в main-сессии TUI дополнена фактическим числом колонок и правилом раскладки: ≥ `diagramLRMinCols` (`100`) — горизонтальные (LR) раскладки допустимы, ниже — вертикальные (TD) и короткие подписи узлов; до первой отрисовки ширина не упоминается. Ширина берётся из состояния отрисовки `viewCols` (обновляется при каждой перерисовке в raw и regular режимах) и потому актуальна на каждом запросе без пересборки сессии; при `markdown.mermaid: off`, вне TUI и при `--system-prompt` дополнения нет.
 - Реализация: `internal/tui/render_hint.go` (`renderingHint`, константа `diagramLRMinCols`); регресс `TestRenderHintTerminalWidth` (wide/narrow/граница порога/неизвестная ширина). SPEC: `REQ-PRM-002` (`SPEC.md`), `SPEC-D` §5.11, `AC-PRM-02` (`SPEC-Q`), трассировка (`SPEC-H`); решение `D-306` (`DECISIONS.md`); manual и handbook RU/EN, embedded topics (`make handbook`), README пакетов (`make readme`, up-to-date).
-- Проверки: `go test ./internal/tui ./internal/core` (RenderHint/SystemPrompt) PASS; `make blanklines-check` PASS; полный `make check` — финальный прогон сессии. Порог — константа, настройка конфигурации отложена (минимальный дифф). Коммит и push выполняет Автор (`D-07`).
+- Проверки: `go test ./internal/tui ./internal/core` (RenderHint/SystemPrompt) PASS; `make blanklines-check` PASS; релевантные диффу гейты PASS — handbook-check/commands-check/config-coverage-check/docs-i18n-check/glossary-check/norm-map-check/regressions-check/doc-ids-check, trace-check (дополнен `TRACE-MAP.tsv` строками `REQ-PRM-002`/`AC-PRM-02`, `TRACE.tsv` перегенерирован `go run ./tools/spectrace -write`), arch-check/code-docrefs/tags-check/sast-gate/secdev-check/safe-go-scan, index-check/index-test (`make index`), readme-check/lint/gosec-check/govulncheck-check, tui-pty-check/cli-pty-check/tui-width-check/fuzz-smoke/config-matrix-check/textual-toolcall-check.
+- Гейты BLOCKED не от этого диффа: `ai-docs-check` — 67 находок в закоммиченных `doc/ai/bugs/0103–0177` (инструмент внешнего `../ai-rnd`; падает и на чистом HEAD, проверено worktree); `scaffold-check`/`idea-check` — `IDEA.pdf is stale` (падает и на HEAD) и 5 битых ссылок на несуществующий `doc/ai/qa/0116.linux-index-capacity.md` (записи PLAN-0127, не этот дифф); `go-check`/`coverage-check` — `gofmt -l .`/coverage захватывают git-игнорируемые артефакты `dist/` прошлых сессий; `tui-tmux-check` — UI-038 (95 PASS/1 FAIL, «library diagnostic missing») повторяет FAIL без моих правок (stash `internal/tui/render_hint.*` + пересборка). Порог — константа, настройка конфигурации отложена (минимальный дифф). Коммит и push выполняет Автор (`D-07`).
 
 ## 2026-12-30 — BUG-0178: разделитель цепочек команд принимал только `--then`
 
