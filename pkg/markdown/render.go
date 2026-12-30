@@ -375,14 +375,38 @@ func isTableSeparator(trim string) bool {
 	return true
 }
 
+// splitTableRow splits a GFM table row on unescaped pipes and unescapes
+// `\|` inside cells, so a code span can hold a literal pipe without
+// fragmenting the row (BUG-0180).
 func splitTableRow(trim string) []string {
 	trim = strings.TrimSpace(trim)
-	trim = strings.TrimPrefix(trim, "|")
-	trim = strings.TrimSuffix(trim, "|")
-	parts := strings.Split(trim, "|")
-	out := make([]string, 0, len(parts))
-	for _, p := range parts {
-		out = append(out, strings.TrimSpace(p))
+	out := make([]string, 0, strings.Count(trim, "|")+1)
+	var cell strings.Builder
+	flush := func() {
+		out = append(out, strings.TrimSpace(cell.String()))
+		cell.Reset()
+	}
+	for i := 0; i < len(trim); i++ {
+		switch trim[i] {
+		case '\\':
+			if i+1 < len(trim) && trim[i+1] == '|' {
+				cell.WriteByte('|')
+				i++
+			} else {
+				cell.WriteByte('\\')
+			}
+		case '|':
+			flush()
+		default:
+			cell.WriteByte(trim[i])
+		}
+	}
+	flush()
+	if len(out) > 0 && out[0] == "" {
+		out = out[1:]
+	}
+	if len(out) > 0 && out[len(out)-1] == "" {
+		out = out[:len(out)-1]
 	}
 	return out
 }
