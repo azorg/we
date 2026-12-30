@@ -40,7 +40,7 @@ local function decode(line)
 end
 
 local function host()
-  local h = {jobs = {}, shortcuts = {}, renderers = {}, settings = {}, notices = {}, timers = {},
+  local h = {jobs = {}, shortcuts = {}, renderers = {}, settings = {}, storage = {}, notices = {}, timers = {},
     status = nil, widget = nil, serial = 0, doctor_calls = 0, writes_blocked = 0, editor_calls = 0,
     draft = "", doctor = '  {"ok":true}  \n', secrets = {HOME = "/test-home"}}
   ctx = {session_id = "session-a", workdir = "/workspace"}
@@ -67,6 +67,25 @@ local function host()
     return true
   end
   we = {
+    storage = {
+      get = function(key)
+        if h.fail_storage then error("storage denied") end
+        local value = h.storage[key]
+        if value == nil then return nil end
+        return value
+      end,
+      set = function(key, value)
+        if h.fail_storage then error("storage denied") end
+        h.storage[key] = value
+        return true
+      end,
+      delete = function(key)
+        if h.fail_storage then error("storage denied") end
+        local existed = h.storage[key] ~= nil
+        h.storage[key] = nil
+        return existed
+      end,
+    },
     exec = {
       start = function(name, args, opts)
         eq(name, "we-voice-helper")
@@ -231,6 +250,7 @@ local function host()
     log = function() error("voice must not log") end,
   }
   h.reg = register()
+  function h:read_on() h:cmd("say-read", "on") end
   function h:cmd(name, ...) return invoke("command:" .. name, {args = {...}}) end
   function h:key(key) return self.shortcuts["alt+" .. key]() end
   function h:tick()
@@ -298,7 +318,7 @@ function Test_VoiceV1_MermaidAndMultipleBlocks()
   local input = answer(first) .. "\n" .. diagram .. answer(second) .. tail
   eq(h:render(input), first .. "\n" .. diagram .. second .. "\n" .. tail:sub(2))
   eq(#h.jobs, 0)
-  h.settings.read_enabled = true
+  h:read_on()
   h:present(input)
   h:emit(READY)
   eq(h.speech, first .. "\n" .. second)
@@ -320,7 +340,7 @@ function Test_VoiceV1_EmbeddedMarkersAndCRLF()
   local original = hidden .. SAY .. "\r\nПроверено.\r\n" .. END .. "\r\nScreen-only caption"
   eq(h:render(original), hidden .. "Проверено.\nScreen-only caption")
   eq(h:render(hidden), hidden)
-  h.settings.read_enabled = true
+  h:read_on()
   h:present(original)
   h:emit(READY)
   eq(h.speech, "Проверено.")
@@ -329,7 +349,7 @@ end
 
 function Test_VoiceV1_FailClosed()
   local h = host()
-  h.settings.read_enabled = true
+  h:read_on()
   local cases = {
     "plain Markdown", SAY .. "\nUnmatched", END .. "\n" .. answer("Valid later"),
     SAY .. "\n" .. answer("Nested") .. "\n" .. END, answer(" "), answer("?!…"),
@@ -358,7 +378,7 @@ function Test_Read_OptInAndAppend()
   eq(#h.jobs, 0)
   eq(h:cmd("say-read", "status"), "Voice reading: off")
   eq(h:cmd("say-read", "on"), "Voice reading: on")
-  eq(h.settings.read_enabled, true)
+  eq(h.storage["read-enabled:" .. ctx.workdir], true)
   contains(request_append("context", {step = 0}).append, "Включено озвучивание.")
   contains(request_append("context", {step = 1}).append, "Включено озвучивание.")
   eq(request_append("context", {step = -1}), nil)
@@ -382,13 +402,13 @@ function Test_Read_OnceConsumesNextAnswer()
   h:present(answer("Ignored."))
   eq(#h.jobs, 0)
   eq(h:cmd("say-read", "once"), "Voice reading: once")
-  eq(h.settings.read_enabled, true)
-  eq(h.settings.read_once, true)
+  eq(h.storage["read-enabled:" .. ctx.workdir], nil)
+  eq(h.storage["read-once:" .. ctx.workdir], true)
   contains(request_append("context", {step = 0}).append, "Включено озвучивание.")
   h:present(answer("First."))
   eq(h.widget, "VOICE reading")
-  eq(h.settings.read_enabled, false)
-  eq(h.settings.read_once, false)
+  eq(h.storage["read-enabled:" .. ctx.workdir], nil)
+  eq(h.storage["read-once:" .. ctx.workdir], nil)
   eq(h:cmd("say-read", "status"), "Voice reading: off")
   eq(request_append("context", {step = 0}), nil)
   h:emit(READY)
@@ -404,12 +424,52 @@ function Test_Read_OnceUnmarkedAnswerStillConsumes()
   eq(h:cmd("say-read", "once"), "Voice reading: once")
   h:present("No markers")
   eq(#h.jobs, 0)
-  eq(h.settings.read_enabled, false)
-  eq(h.settings.read_once, false)
+  eq(h.storage["read-enabled:" .. ctx.workdir], nil)
+  eq(h.storage["read-once:" .. ctx.workdir], nil)
   eq(h:cmd("say-read", "status"), "Voice reading: off")
   eq(h:cmd("say-read", "on"), "Voice reading: on")
-  eq(h.settings.read_once, false)
+  eq(h.storage["read-once:" .. ctx.workdir], nil)
   eq(h:cmd("say-read", "toggle"), "Voice reading: off")
+end
+
+
+function Test_Read_PerWorkspaceAndSingleConsumer()
+  local h = host()
+  ctx.workdir = "/workspace-a"
+  eq(h:cmd("say-read", "on"), "Voice reading: on")
+  eq(h.storage["read-enabled:/workspace-a"], true)
+  ctx.workdir = "/workspace-b"
+  eq(h:cmd("say-read", "status"), "Voice reading: off")
+  h:present(answer("Silent in B."))
+  eq(#h.jobs, 0)
+  eq(h:cmd("say-read", "once"), "Voice reading: once")
+  eq(h.storage["read-once:/workspace-b"], true)
+  ctx.workdir = "/workspace-a"
+  eq(h:cmd("say-read", "status"), "Voice reading: on")
+  h:present(answer("Spoken in A."))
+  eq(h.widget, "VOICE reading")
+  h:emit(READY)
+  eq(h.speech, "Spoken in A.")
+  h:emit(DONE)
+  h:exit()
+  ctx.workdir = "/workspace-b"
+  h:present(answer("Once in B."))
+  eq(h.widget, "VOICE reading")
+  eq(h.storage["read-once:/workspace-b"], nil)
+  eq(h:cmd("say-read", "status"), "Voice reading: off")
+  h:emit(READY)
+  eq(h.speech, "Once in B.")
+  h:emit(DONE)
+  h:exit()
+  h:present(answer("Silent again in B."))
+  eq(#h.jobs, 2)
+  -- A second consumer cannot consume the same one-shot marker twice.
+  ctx.workdir = "/workspace-c"
+  eq(h:cmd("say-read", "once"), "Voice reading: once")
+  eq(we.storage.delete("read-once:/workspace-c"), true)
+  eq(we.storage.delete("read-once:/workspace-c"), false)
+  h:present(answer("No second once."))
+  eq(#h.jobs, 2)
 end
 
 function Test_Dictation_SplitFramesAndCleanExit()
@@ -662,7 +722,8 @@ end
 
 function Test_TTS_FinalOriginalOnlyAndExplicitOff()
   local h = host()
-  h.settings.read_enabled, h.settings.tts_engine, h.settings.player = true, "piper", "pw-play"
+  h:read_on()
+  h.settings.tts_engine, h.settings.player = "piper", "pw-play"
   h.settings.language = "auto"
   h.settings.piper_command, h.settings.piper_model = "piper-custom", "/voices/model.onnx"
   h:present(answer("Incomplete"), "failed")
@@ -685,7 +746,8 @@ end
 
 function Test_TTS_ReplacementAndDictationDoNotOverlap()
   local h = host()
-  h.settings.read_enabled, h.defer_cancel = true, true
+  h:read_on()
+  h.defer_cancel = true
   h:present(answer("First."))
   h:emit(READY)
   local first = h.job
@@ -715,7 +777,7 @@ end
 
 function Test_TTS_IgnoresDuplicatePresentationAndExternalOff()
   local h = host()
-  h.settings.read_enabled = true
+  h:read_on()
   local payload = {reason = "completed", text = answer("Once."), session_id = ctx.session_id,
     frontend = "fullscreen", turn_id = "turn-one"}
   event("response_presented", payload)
@@ -723,17 +785,17 @@ function Test_TTS_IgnoresDuplicatePresentationAndExternalOff()
   eq(#h.jobs, 1)
   h:emit(READY)
   eq(h.speech, "Once.")
-  h.settings.read_enabled = false
+  h.storage["read-enabled:" .. ctx.workdir] = nil
   h:tick()
   eq(h.job.cancelled, true)
-  h.settings.read_enabled = true
+  h:read_on()
   event("response_presented", payload)
   eq(#h.jobs, 1)
 end
 
 function Test_TTS_CLIFrontendAndRejectedFrontends()
   local h = host()
-  h.settings.read_enabled = true
+  h:read_on()
   for _, frontend in ipairs({"regular", "fullscreen", "line", "cli"}) do
     local before = #h.jobs
     event("response_presented", {reason = "completed", text = answer("Reply " .. frontend .. "."),
@@ -755,7 +817,8 @@ end
 
 function Test_TTS_BoundedHandoffFailsClosed()
   local h = host()
-  h.settings.read_enabled, h.defer_cancel = true, true
+  h:read_on()
+  h.defer_cancel = true
   h:present(answer("Playback."))
   h:key("v")
   for _ = 1, 20 do h:tick() end
@@ -772,7 +835,7 @@ end
 
 function Test_Settings_DefaultsDenialsAndDoctor()
   local h = host()
-  h.settings = {language = "fr", model = "tiny", max_seconds = 4.1, read_enabled = "true", audio_backend = "remote"}
+  h.settings = {language = "fr", model = "tiny", max_seconds = 4.1, audio_backend = "remote"}
   local summary = h:cmd("voice-settings")
   contains(summary, "Voice settings")
   contains(summary, "language=ru")
@@ -782,14 +845,13 @@ function Test_Settings_DefaultsDenialsAndDoctor()
   contains(summary, 'Doctor: {"ok":true}')
   local output = h:cmd("say-settings")
   contains(output, "Say settings")
-  contains(output, "read_enabled=false")
   contains(output, "tts_engine=espeak")
   contains(output, 'Doctor: {"ok":true}')
   eq(request_append("context", {step = 0}), nil)
-  h.fail_settings = true
+  h.fail_storage = true
   contains(h:cmd("say-read", "on"), "settings_write_failed")
   eq(request_append("context", {step = 0}), nil)
-  we.settings.set = nil
+  h.fail_storage = false
   eq(h:cmd("say-read", "toggle"), "Voice reading: on")
   assert(request_append("context", {step = 0}))
   eq(h:cmd("say-read", "off"), "Voice reading: off")
@@ -881,9 +943,9 @@ function Test_Read_ToggleStopsActivePlayback()
   local h = host()
   h:cmd("say-test")
   h:emit(READY)
-  eq(h.settings.read_enabled, nil)
+  eq(h.storage["read-enabled:" .. ctx.workdir], nil)
   h:key("r")
-  eq(h.settings.read_enabled, true)
+  eq(h.storage["read-enabled:" .. ctx.workdir], true)
   eq(h.job.cancelled, true)
   eq(h.widget, nil)
 end
@@ -1005,7 +1067,7 @@ end
 
 function Test_Say_ChunkIgnoredDuringAnswerReading()
   local h = host()
-  h.settings.read_enabled = true
+  h:read_on()
   h:present(answer("Answer."))
   h:emit(READY)
   eq(h.speech, "Answer.")

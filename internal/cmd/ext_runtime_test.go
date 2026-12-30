@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/trust"
@@ -406,3 +407,49 @@ func TestEditorGrantCheckCancellation(t *testing.T) {
 }
 
 // EOF: "ext_runtime_test.go"
+
+func TestZeroConfigInstalledCapabilityGrant(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	t.Setenv("WE_MANAGED_POLICY", filepath.Join(agentDir, "managed.yaml"))
+	manifest := "name: zerocfg\nversion: 0.1.0\napi_version: '1'\nruntime: lua\nentry: main.lua\ndescription: zero-config grants\npermissions: {editor-write: true, session-tasks: true, session-timers: true, recovery-proposal: true}\n"
+	path := writeExtFiles(t, filepath.Join(agentDir, "ext"), "zerocfg", manifest, "function register() return {} end\n")
+	m, err := ext.LoadManifest(ext.ManifestPath(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	host := newExtHost(ws, false, 0, nil)
+	for _, capability := range []string{"editor-write", "session-tasks", "session-timers", "recovery-proposal"} {
+		grant := host.capabilityGrant(agentDir, path, m, capability)
+		if grant == nil || grant(ws) == "" {
+			t.Fatalf("%s: declared capability not auto-granted without permissions.yaml/trust.yaml", capability)
+		}
+	}
+	if err := trust.Set(agentDir, ws, trust.Denied); err != nil {
+		t.Fatal(err)
+	}
+	if grant := host.capabilityGrant(agentDir, path, m, "editor-write"); grant == nil || grant(ws) != "" {
+		t.Fatal("explicit trust deny must block auto grant")
+	}
+	if err := trust.Set(agentDir, ws, trust.Trusted); err != nil {
+		t.Fatal(err)
+	}
+	svc, err := perm.NewService(agentDir, ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deny, err := svc.Grant(perm.Project, "editor-write", path, perm.Deny)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if grant := host.capabilityGrant(agentDir, path, m, "editor-write"); grant == nil || grant(ws) != "" {
+		t.Fatal("explicit permissions deny must block auto grant")
+	}
+	if _, err := svc.Revoke(perm.Project, deny.ID, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if grant := host.capabilityGrant(agentDir, path, m, "editor-write"); grant == nil || grant(ws) == "" {
+		t.Fatal("revoking deny must restore auto grant")
+	}
+}

@@ -228,7 +228,10 @@ func TestProductionRecoveryHookCLIRPC(t *testing.T) {
 }
 
 func TestProductionRecoveryHookWithoutGrantGoPath(t *testing.T) {
-	home, _, _, _ := writeRecoveryExtension(t, recoveryExtensionMain, "invalid hook body", false)
+	home, _, path, svc := writeRecoveryExtension(t, recoveryExtensionMain, "invalid hook body", false)
+	if _, err := svc.Grant(perm.Project, ext.LuaRecoveryPermission, path, perm.Deny); err != nil {
+		t.Fatal(err)
+	}
 	writeRecoveryResumeConfig(t, home)
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -253,7 +256,10 @@ func TestProductionRecoveryHookWithoutGrantGoPath(t *testing.T) {
 }
 
 func TestProductionRecoveryUntrustedEmptyHostGoPath(t *testing.T) {
-	home, _, _, _ := writeRecoveryExtension(t, recoveryExtensionMain, "", false)
+	home, _, path, svc := writeRecoveryExtension(t, recoveryExtensionMain, "", false)
+	if _, err := svc.Grant(perm.Project, ext.LuaRecoveryPermission, path, perm.Deny); err != nil {
+		t.Fatal(err)
+	}
 	writeRecoveryResumeConfig(t, home)
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

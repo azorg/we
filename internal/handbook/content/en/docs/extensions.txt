@@ -388,11 +388,12 @@ Durations are nonnegative whole milliseconds bounded by the host deadline.
 
 Unlike `capture`, `we.exec.start(command, argv, opts?)` returns without waiting
 for process exit. Linux example: install the `jobdemo` Lua extension in your
-user extension directory, explicitly allow the exact installation path in a
-trusted workspace, restart the TUI, then run `/job-start` and `/job-read`.
-Both permissions are necessary: `exec` allows the program, `session-tasks`
-allows work to outlive the callback. Timer permission is neither sufficient
-nor required.
+user extension directory (`~/.we/ext/jobdemo`), restart the TUI, then run
+`/job-start` and `/job-read`. Both permissions are necessary: `exec` allows
+the program, `session-tasks` allows work to outlive the callback; for a unique
+user installation the declared capabilities are granted automatically
+(zero-config), and explicit `deny`/`ask` rules block them. Timer permission is
+neither sufficient nor required.
 
 ```yaml
 permissions:
@@ -401,7 +402,7 @@ permissions:
 ```
 
 ```sh
-we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/jobdemo"
+# Declared capabilities are granted automatically for the unique user installation.
 ```
 
 ```lua
@@ -454,8 +455,9 @@ end})
 
 `we.exec.start(command, argv, {interactive=true})` creates ordinary pipes,
 not a terminal. Use short commands and replies such as JSON Lines. The child
-must flush its own output. Grant `exec` and explicit `session-tasks`; timer
-polling separately requires `session-timers`. Other platforms currently return
+must flush its own output. Declare `exec` and `session-tasks` (granted
+automatically for a unique user installation); timer polling separately
+requires `session-timers`. Other platforms currently return
 `nil, {code="unavailable"}`. Do not combine this mode with `stdin` or
 `we.task.deliver`. Do not authorize a general shell to run a single program.
 
@@ -469,7 +471,7 @@ permissions:
 ```
 
 ```sh
-we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/echojob"
+# Declared capabilities are granted automatically for the unique user installation.
 ```
 
 ```lua
@@ -521,8 +523,9 @@ end})
 #### Background HTTP and model requests
 
 `we.net.requestAsync(opts)` and `we.model.completeAsync(messages, opts)` use the
-same IDs and `we.task` functions as `we.exec.start`. Grant `session-tasks` for the
-installed extension and only the capabilities you need. Set `opts.url` and
+same IDs and `we.task` functions as `we.exec.start`. Declare `session-tasks` and
+only the capabilities you need (auto-granted for a unique user installation).
+Set `opts.url` and
 allow the HTTP host in `net` beforehand: no background `net-ask` prompts.
 Model requests require `model: true` and explicit `opts.model`; changing the
 TUI selection later does not redirect the request. Arguments are copied on
@@ -539,7 +542,7 @@ permissions:
 ```
 
 ```sh
-we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/requests"
+# Declared capabilities are granted automatically for the unique user installation.
 ```
 
 ```lua
@@ -650,8 +653,8 @@ permissions:
 ```
 
 ```sh
-we permissions allow session-tasks --scope project --resource "$HOME/.we/ext/draftdemo"
-we permissions allow editor-write --scope project --resource "$HOME/.we/ext/draftdemo"
+# Declared capabilities are granted automatically for the unique user installation.
+# Declared capabilities are granted automatically for the unique user installation.
 ```
 
 ```lua
@@ -677,18 +680,21 @@ from earlier calls cannot use this path.
 #### Session timers
 
 A main session in CLI, TUI or RPC can use `we.session.timer.after(ms, fn)`
-with `permissions.session-timers: true`. This declaration is not a grant.
-In a trusted workspace, explicitly allow the exact path of the verified user
-installation (not the manifest name or a wildcard):
+with `permissions.session-timers: true`. For a unique verified user
+installation (`~/.we/ext/<name>`) the declared capability is granted
+automatically (zero-config); explicit `deny`/`ask` rules, managed policy,
+disabling the extension or a workspace trust `deny` block it. The manifest
+name or a wildcard does not grant capability:
 
 ```bash
-we permissions allow session-timers --scope project --resource "$HOME/.we/ext/hello"
+# Declared capabilities are granted automatically for the unique user installation.
 ```
 
-Use the actual absolute path for a custom agent directory. Revoke the rule
-with `we permissions revoke --id <rule-id>` (see `we permissions list`), or
-add an explicit deny. A project-local allow, full-access mode, or an
-ambiguous copy of the extension does not authorize timers.
+Use the actual absolute path for a custom agent directory. Add an explicit
+deny with `we permissions deny session-timers --scope project --resource
+"$HOME/.we/ext/hello"` to block it; `we permissions revoke` cannot turn a
+declared auto-grant into a denial. A project-local allow, full-access mode, or
+an ambiguous copy of the extension does not authorize timers.
 
 ```lua
 local id, err = we.session.timer.after(250, function(fired_id)
@@ -718,12 +724,12 @@ scope until the frontend binds that workspace.
 A Lua extension may propose to delay or forbid an **already eligible**
 `provider-auto-resume` Go retry. It needs `permissions.recovery-proposal: true`,
 an explicit `provides.hooks: [provider_recovery_proposal]` subscription, a
-function-body file declared as `provides.recovery-proposal: recovery.lua`, and
-an exact user grant for the installed path (the same shape as timers, using
-the `recovery-proposal` permission):
+function-body file declared as `provides.recovery-proposal: recovery.lua`;
+for a unique user installation the declared permission is granted automatically
+(zero-config), and explicit `deny`/`ask` rules block it:
 
 ```bash
-we permissions allow recovery-proposal --scope project --resource "$HOME/.we/ext/hello"
+# Declared capabilities are granted automatically for the unique user installation.
 ```
 
 ```yaml
@@ -755,8 +761,9 @@ compiling an active subscriber, a timeout or an invalid answer fails closed
 without exposing payload or provider errors. The grant and participant
 validity are checked before and after a call and again before the request is
 sent. The hook cannot resume a turn, replay tools or replace the Go path; with
-no subscriber the original Go retry remains. A broken ungranted extension does
-not affect it.
+no subscriber the original Go retry remains. An explicitly denied extension
+does not affect it; a declared auto-granted hook that fails to load fails
+closed.
 
 #### Call context and storage
 
@@ -781,7 +788,11 @@ we.session.state.set("plan", {step = 1})
 `list`; keys are stored with the `name .. ":"` prefix and `list` returns names
 without it. A name starts with a Latin letter or digit, continues with letters,
 digits, dots, hyphens or `_` and is at most 64 characters. Data lives in the
-same atomically written `~/.we/ext-state/<name>.json` (0600) file.
+same atomically written `~/.we/ext-state/<name>.json` (0600) file. Each
+operation reads the current file under the inter-process lock
+`~/.we/lock/ext-state-<name>.lock` and does not use a process-local cache, so
+separate `we` processes observe each other's writes and deletes; deleting the
+last key removes the file.
 
 Branch-aware session state is available through `we.session.state.get(key)`,
 `set(key, value)`, `delete(key)` and `list()` with
@@ -1153,7 +1164,7 @@ registerShortcut("ctrl+q", {description = "Show a status", handler = function(ar
 end})
 ```
 
-**Editor operations inside shortcut handlers.** Each operation needs its own boolean manifest permission, a trusted workspace with an active session and a matching explicit project allow rule for the installed extension directory. A grant does not imply any other grant. Give read access only to extensions you trust with unsent drafts. Submitted text goes to your configured model, which may be remote.
+**Editor operations inside shortcut handlers.** Each operation needs its own boolean manifest permission for a unique user installation (`~/.we/ext/<name>`) with an active session; declared capabilities are granted automatically (zero-config) and explicit `deny`/`ask` rules block them. A grant does not imply any other grant. Give read access only to extensions you trust with unsent drafts. Submitted text goes to your configured model, which may be remote.
 
 - `editor-read`: `we.ui.getEditorText()` returns the original draft without expanding paste markers.
 - `editor-write`: `we.ui.setEditorText(text)` replaces the draft; `we.ui.insertEditorText(text)` inserts at the cursor. Undo works. Commands starting with `/` or `!`, paste markers and attachment references are rejected in the resulting draft.
@@ -1161,10 +1172,10 @@ end})
 
 Use UTF-8 up to 64 KiB, LF only for controls. Mutations return `true` when staged, not when the model replies. Only one mutation or submission per successful handler; errors raise Lua exceptions. A failed handler or revoked grant discards the pending operation. These functions are unavailable in timers, tools and hooks.
 
-**Asynchronous delivery from a timer.** Only inside a timer callback, with both `editor-submit` and `editor-write` manifest permissions and explicit installation grants, `we.session.requestEditorText(text)` queues verified text for the input owner and returns an id or `nil`; `we.session.editorTextStatus(id)` returns `pending`/`submitted`/`inserted`/`cancelled`/`failed`/`unknown`; `we.session.cancelEditorText(id)` withdraws a pending request. An empty editor receives a literal chat submission; a non-empty editor receives an insertion at the cursor with undo and separating spaces without sending. User input, scope changes, revoked grants or editor-state conflicts cancel delivery. Example for an installed extension named `notes` with `permissions: {editor-write: true}`:
+**Asynchronous delivery from a timer.** Only inside a timer callback, with both `editor-submit` and `editor-write` declared in the manifest (auto-granted for a unique user installation; explicit `deny`/`ask` blocks them), `we.session.requestEditorText(text)` queues verified text for the input owner and returns an id or `nil`; `we.session.editorTextStatus(id)` returns `pending`/`submitted`/`inserted`/`cancelled`/`failed`/`unknown`; `we.session.cancelEditorText(id)` withdraws a pending request. An empty editor receives a literal chat submission; a non-empty editor receives an insertion at the cursor with undo and separating spaces without sending. User input, scope changes, revoked grants or editor-state conflicts cancel delivery. Example for an installed extension named `notes` with `permissions: {editor-write: true}`:
 
 ```sh
-we permissions allow editor-write --scope project --resource "$HOME/.we/ext/notes"
+# Declared capabilities are granted automatically for the unique user installation.
 ```
 
 ```lua

@@ -16,8 +16,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"os"
-	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -69,9 +67,6 @@ type extHost struct {
 	flushing bool
 	warnings []string
 
-	storageMu sync.Mutex
-	storage   map[string]map[string]any
-
 	netMu      sync.Mutex
 	netAllowed map[string]map[string]bool
 	openURL    func(string) error
@@ -108,7 +103,6 @@ func newExtHost(workspace string, trusted bool, timeout time.Duration, ui ext.UI
 	}
 	return &extHost{
 		workspace: workspace, trusted: trusted, timeout: timeout, ui: ui,
-		storage:    map[string]map[string]any{},
 		providers:  map[string]config.Provider{},
 		openURL:    openBrowserURL,
 		oauthFlows: map[string]*oauthAuthFlow{},
@@ -1512,144 +1506,44 @@ func (h *extHost) sessionMessages() (any, error) {
 	return out, nil
 }
 
-func (h *extHost) storagePath(extName string) (string, error) {
-	if err := ext.ValidateName(extName); err != nil {
-		return "", err
-	}
+func (h *extHost) extensionStorage(extName string) (*extensionStorage, error) {
 	agentDir := config.DefaultDir()
 	if cfg, err := h.loadConfig(); err == nil {
 		agentDir = cfg.EffectiveAgentDir()
 	}
-	return filepath.Join(agentDir, "ext-state", extName+".json"), nil
-}
-
-func (h *extHost) loadStorage(extName string) (map[string]any, error) {
-	path, err := h.storagePath(extName)
-	if err != nil {
-		return nil, err
-	}
-	h.storageMu.Lock()
-	defer h.storageMu.Unlock()
-	if cached, ok := h.storage[extName]; ok {
-		return cached, nil
-	}
-	values := map[string]any{}
-	// #nosec G304 -- extension host reads an explicit path provided by CLI/extension resource
-	data, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("storage: read: %w", err)
-	}
-	if len(data) > 0 {
-		if err := json.Unmarshal(data, &values); err != nil {
-			return nil, fmt.Errorf("storage: decode: %w", err)
-		}
-		if values == nil {
-			values = map[string]any{}
-		}
-	}
-	h.storage[extName] = values
-	return values, nil
-}
-
-func (h *extHost) saveStorage(extName string, values map[string]any) error {
-	path, err := h.storagePath(extName)
-	if err != nil {
-		return err
-	}
-	data, err := json.MarshalIndent(values, "", "  ")
-	if err != nil {
-		return fmt.Errorf("storage: encode: %w", err)
-	}
-	data = append(data, '\n')
-	if len(data) > DefaultExtensionMaxResponseBytes {
-		return errors.New("storage: data too large")
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return fmt.Errorf("storage: mkdir: %w", err)
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return fmt.Errorf("storage: write: %w", err)
-	}
-	if err := os.Chmod(tmp, 0o600); err != nil {
-		_ = os.Remove(tmp)
-		return fmt.Errorf("storage: chmod: %w", err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		_ = os.Remove(tmp)
-		return fmt.Errorf("storage: save: %w", err)
-	}
-	return nil
+	return newExtensionStorage(agentDir, extName)
 }
 
 func (h *extHost) storageGet(extName, key string) (any, bool, error) {
-	key = strings.TrimSpace(key)
-	if key == "" {
-		return nil, false, errors.New("storage.get: key is required")
-	}
-	values, err := h.loadStorage(extName)
+	store, err := h.extensionStorage(extName)
 	if err != nil {
 		return nil, false, err
 	}
-	h.storageMu.Lock()
-	v, ok := values[key]
-	h.storageMu.Unlock()
-	return v, ok, nil
+	return store.get(key)
 }
 
 func (h *extHost) storageSet(extName, key string, value any) error {
-	key = strings.TrimSpace(key)
-	if key == "" {
-		return errors.New("storage.set: key is required")
-	}
-	values, err := h.loadStorage(extName)
+	store, err := h.extensionStorage(extName)
 	if err != nil {
 		return err
 	}
-	h.storageMu.Lock()
-	defer h.storageMu.Unlock()
-	values[key] = value
-	return h.saveStorage(extName, values)
+	return store.set(key, value)
 }
 
 func (h *extHost) storageDelete(extName, key string) (bool, error) {
-	key = strings.TrimSpace(key)
-	if key == "" {
-		return false, errors.New("storage.delete: key is required")
-	}
-	values, err := h.loadStorage(extName)
+	store, err := h.extensionStorage(extName)
 	if err != nil {
 		return false, err
 	}
-	h.storageMu.Lock()
-	defer h.storageMu.Unlock()
-	old, ok := values[key]
-	if !ok {
-		return false, nil
-	}
-	delete(values, key)
-	if err := h.saveStorage(extName, values); err != nil {
-		values[key] = old
-		return false, err
-	}
-	return true, nil
+	return store.delete(key)
 }
 
 func (h *extHost) storageList(extName, prefix string) ([]string, error) {
-	values, err := h.loadStorage(extName)
+	store, err := h.extensionStorage(extName)
 	if err != nil {
 		return nil, err
 	}
-	h.storageMu.Lock()
-	defer h.storageMu.Unlock()
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		if prefix == "" || strings.HasPrefix(key, prefix) {
-			keys = append(keys, key)
-		}
-	}
-	sort.Strings(keys)
-	return keys, nil
+	return store.list(prefix)
 }
 
 func (h *extHost) registerProvider(extensionName string, raw any, cfg *config.Config) error {

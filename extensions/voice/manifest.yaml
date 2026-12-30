@@ -10,8 +10,6 @@ config:
   language: {type: string, enum: [auto, ru, en], default: ru}
   model: {type: string, enum: [base, small], default: base}
   max_seconds: {type: integer, default: 240, minimum: 5, maximum: 240}
-  read_enabled: {type: boolean, default: false}
-  read_once: {type: boolean, default: false}
   tts_engine: {type: string, enum: [espeak, piper], default: espeak}
   player: {type: string, enum: [paplay, aplay, pw-play], default: paplay}
   read_language: {type: string, enum: [auto, ru, en], default: auto}
@@ -39,7 +37,7 @@ permissions:
   request-append: [context]
   settings-write: true
   secrets: [HOME, XDG_RUNTIME_DIR, PULSE_SERVER]
-  storage: false
+  storage: true
 provides:
   commands: [voice, voice-stop, voice-level, voice-lang, voice-model, voice-settings, say, say-test, say-list, say-select, say-read, say-engine, say-player, say-settings, say-stop, voice-shortcuts, voice-shortcuts-wizard]
   hooks: [response_presented, agent_start, session_start, session_info_changed, session_shutdown]

@@ -41,7 +41,12 @@ and exact user grants. The normal `we` installation needs none of these.
   voice (checks `.onnx`/`.json` and SHA-256, saves `piper_model`/`piper_sha256`
   or the `_en` pair with `tts_engine=piper`; eSpeak saves `voice`);
   `/say-read [on|off|once|toggle|status]` and `Alt+R` control spoken answers
-  (`once` speaks only the next answer and then turns reading off);
+  per workspace; `on`/`off`/`once` are stored only for the current canonical
+  workspace (`~/.we/ext-state/voice.json`, keys `read-enabled:<workdir>` and
+  `read-once:<workdir>`), so several `we` instances in different workspaces
+  can independently speak or stay silent. `once` speaks only the next answer
+  in that workspace and then removes the marker; concurrent instances cannot
+  consume one marker twice; an empty state file is deleted;
   `/say-engine [espeak|piper]`, `/say-player [paplay|aplay|pw-play]`,
   `/say-settings` and `/say-stop` manage output. `/voice-shortcuts` and
   `/voice-shortcuts-wizard` list, validate, reset, or interactively change
@@ -60,9 +65,10 @@ for `Enter`. On failure or cancellation the preview is kept and `Alt+V` can
 insert it. Commands, events, and hooks never write to the editor or send a
 request. Requests reach the model through the usual `we` path.
 Settings include language (auto|ru|en, shared by input and output), model,
-recording limit, TTS engine, player, input/output device, voice, reading mode,
-model/VAD paths, Piper voice directory, English Piper model and digest, and
-shortcut names (shortcut changes apply after `/reload`). For
+recording limit, TTS engine, player, input/output device, voice, model/VAD
+paths, Piper voice directory, English Piper model and digest, and shortcut
+names (shortcut changes apply after `/reload`). Reading mode is not a global
+setting: it is stored per workspace as described above. For
 Piper, `piper_model_en` and `piper_sha256_en` provide the English voice; mixed
 text uses the matching model for each script.
 
@@ -85,9 +91,15 @@ context at every model step, in Russian by default or in the configured language
 `main.lua` owns the UI and state machine; `voice_helper.py` owns audio and is
 installed as `we-voice-helper`. The extension uses only the manifest's exact
 exec grant, task and timer capabilities, request append at `context`, settings
-write, and the three environment values `HOME`, `XDG_RUNTIME_DIR`, and
-`PULSE_SERVER`. It uses only `editor-write` inside the dictation shortcut, not `editor-read`
-and no editor submission; storage, network, and shell are not used. `main_test.lua` uses deterministic host stubs, not devices.
+write, `storage: true` for the per-workspace read state, and the three
+environment values `HOME`, `XDG_RUNTIME_DIR`, and `PULSE_SERVER`. It uses only
+`editor-write` inside the dictation shortcut, not `editor-read` and no editor
+submission; network and shell are not used. For a unique user installation
+(`~/.we/ext/<name>`) declared capabilities are granted automatically
+(zero-config): no `we permissions allow` rules are required. Explicit
+`deny`/`ask` rules in `permissions.yaml`, a managed-policy denial, disabling
+the extension, or a workspace trust `deny` block them. `main_test.lua` uses
+deterministic host stubs, not devices.
 
 The one-shot `stt` (or `stt --probe`) and `tts` jobs use private interactive
 pipes. UTF-8 JSON objects are bounded and separated by LF. The extension waits
@@ -220,18 +232,6 @@ Common Whisper boilerplate and non-speech labels, in canonical form.
 Block HTML tags that suspend Markdown until a blank line.
 
 - `@type string`
-
-### `local read_fallback`
-
-In-memory read toggle, used only when the settings write bridge is absent.
-
-- `@type boolean|nil`
-
-### `local read_once_fallback`
-
-In-memory one-shot flag, used only when the settings write bridge is absent.
-
-- `@type boolean|nil`
 
 ### `local state`
 
@@ -437,6 +437,58 @@ Get the current session and workspace from the host, when present.
 
 - `@return string|nil Session ID.`
 - `@return string|nil Working directory.`
+
+### `local read_key(prefix)`
+
+Storage key for a workspace-scoped spoken-answer value.
+
+- `@param prefix string Storage key prefix.`
+- `@return string|nil Storage key, or nil without a working directory.`
+
+### `local storage_ready()`
+
+Whether the host exposes the storage bridge for workspace read state.
+
+- `@return boolean Whether storage get/set/delete are callable.`
+
+### `local read_flag(prefix)`
+
+Read a workspace-scoped boolean flag.
+
+- `@param prefix string Storage key prefix.`
+- `@return boolean Whether the stored value is exactly true.`
+
+### `local write_flag(prefix, enabled)`
+
+Write or clear a workspace-scoped boolean flag.
+
+- `@param prefix string Storage key prefix.`
+- `@param enabled boolean Desired state.`
+- `@return boolean Whether the storage update succeeded.`
+
+### `local read_enabled_now()`
+
+Whether answer reading is enabled for the current workspace.
+
+- `@return boolean Whether reading is on.`
+
+### `local once_pending()`
+
+Whether the current workspace has a pending one-shot reading marker.
+
+- `@return boolean Whether the marker is present.`
+
+### `local consume_once()`
+
+Atomically claim and remove the workspace one-shot marker.
+
+- `@return boolean Whether this call consumed the marker.`
+
+### `local reading_active()`
+
+Report whether answer reading is currently active, including a one-shot request.
+
+- `@return boolean Whether the next answer may be read.`
 
 ### `local notify(message)`
 
@@ -708,26 +760,16 @@ Speak the deterministic test phrase in the current language.
 
 ### `local set_read(enabled, once, toggle)`
 
-Set reading preference, with an in-memory fallback only when settings writes are unavailable.
+Set workspace reading preference via the per-extension storage bridge.
 
-- `@param enabled boolean Desired preference.`
-- `@param once boolean Read only the next completed answer, then turn off.`
+- `@param enabled boolean Desired persistent reading state.`
+- `@param once boolean Arm one-shot reading for the current workspace.`
 - `@param toggle boolean Whether this change came from a toggle or shortcut.`
 - `@return boolean Whether the preference changed successfully.`
 
-### `local clear_once()`
-
-Clear one-shot reading after the next eligible answer was consumed.
-
-### `local reading_active()`
-
-Report whether answer reading is currently enabled, including a one-shot request.
-
-- `@return boolean Whether the next answer may be read.`
-
 ### `local voice_read(action)`
 
-Toggle, set, or report reading preference without opening audio when off.
+Toggle, set, or report workspace reading preference without opening audio when off.
 
 - `@param action unknown Optional on, off, once, toggle, or status.`
 - `@return string Short status.`

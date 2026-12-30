@@ -28,16 +28,16 @@ disable-model-invocation: true
 каталоге `PATH`, не в каталоге проекта. Проверьте SHA-256 загруженных моделей
 до запуска; `base` — быстрый профиль, `small` — необязательный более медленный. Piper необязателен и требует явного SHA-256 весов (`piper-sha256`).
 
-**Права.** Выполните проектные разрешения из общего блока в рабочем каталоге,
-где будете использовать голос. Для булевых разрешений ресурс — точный путь
-установленного расширения, а не `true`. Списки `exec: [we-voice-helper]`,
-`request-append: [context]`, `secrets: [HOME, XDG_RUNTIME_DIR, PULSE_SERVER]`
-и булево `settings-write: true` уже заданы в манифесте: отдельных правил
-`we permissions allow` для них не требуется. Не разрешайте произвольный
-`exec`, сеть или доступ к хранилищу. Для доставки результата в пустой
-редактор с отправкой и в непустой с вставкой нужны явные разрешения
-`editor-submit` и `editor-write` для точного пути установленного расширения
-(манифест уже объявляет оба boolean-права).
+**Права.** Ручные правила `we permissions allow` не нужны: для уникальной
+пользовательской установки `~/.we/ext/voice` объявленные в манифесте
+возможности (`exec: [we-voice-helper]`, `session-tasks`, `session-timers`,
+`editor-write`, `editor-submit`, `request-append: [context]`,
+`settings-write: true`, `storage: true`, `secrets: [HOME, XDG_RUNTIME_DIR,
+PULSE_SERVER]`) действуют автоматически (zero-config). Явные правила
+`deny`/`ask` в `permissions.yaml`, managed policy, отключение расширения или
+`deny` доверия workspace запрещают capability. Не разрешайте произвольный
+`exec`, сеть или произвольный доступ к хранилищу. Хранилище используется
+только для per-workspace режима `/say-read` (`~/.we/ext-state/voice.json`).
 
 ## Использование и диагностика
 
@@ -69,7 +69,11 @@ disable-model-invocation: true
   `/say-select [--lang ru|en] NAME` — голоса Piper из `piper_voice_dir`
   (проверяются `.onnx`/`.json` и SHA-256, сохраняются `piper_model`/`piper_sha256` или `_en` и `tts_engine=piper`; для eSpeak — `voice`);
   `/say-read [on|off|once|toggle|status]` и `Alt+R` — озвучивание ответов
-  (`once` — проговорить следующий ответ и выключиться);
+  для текущего workspace (хранится в `~/.we/ext-state/voice.json` по
+  ключам `read-enabled:<workdir>`/`read-once:<workdir>`; `once` —
+  проговорить следующий ответ в этом workspace и удалить маркер, пустой
+  файл состояния удаляется; разные экземпляры `we` в разных workspace
+  настраиваются независимо);
   `/say-engine`, `/say-player`, `/say-settings`, `/say-stop` — вывод.
 - `/voice-shortcuts [NAME [KEY]|reset|--defaults]` и `/voice-shortcuts-wizard`
   — просмотр, проверка, сброс и пошаговое изменение горячих клавиш (по
@@ -115,16 +119,16 @@ the hash, signature status, and permissions before approving. Keep
 Verify the downloaded SHA-256 hashes before use. `base` is the fast profile;
 `small` is an optional slower profile.
 
-**Permissions.** Run the project grants below from the workspace where you
-will use voice. For boolean capabilities, the resource is the exact installed
-extension directory, not `true`. The manifest already declares the lists
-`exec: [we-voice-helper]`, `request-append: [context]`, and
-`secrets: [HOME, XDG_RUNTIME_DIR, PULSE_SERVER]`, plus `settings-write: true`;
-these do not need separate `we permissions allow` rules. Do not grant arbitrary
-execution, networking, or storage. Delivering the result to an empty editor
-with submission and to a non-empty draft with insertion requires explicit
-`editor-submit` and `editor-write` grants for the exact installed extension
-path (both booleans are declared by the manifest).
+**Permissions.** No manual `we permissions allow` rules are required. For a
+unique user installation (`~/.we/ext/voice`) the capabilities declared in the
+manifest (`exec: [we-voice-helper]`, `session-tasks`, `session-timers`,
+`editor-write`, `editor-submit`, `request-append: [context]`,
+`settings-write: true`, `storage: true`, `secrets: [HOME, XDG_RUNTIME_DIR,
+PULSE_SERVER]`) are granted automatically (zero-config). Explicit `deny`/`ask`
+rules in `permissions.yaml`, managed policy, disabling the extension, or a
+workspace trust `deny` block them. Do not grant arbitrary execution, networking,
+or arbitrary storage access. Storage is used only for the per-workspace
+`/say-read` mode (`~/.we/ext-state/voice.json`).
 
 ## Usage and troubleshooting
 
@@ -164,7 +168,10 @@ path (both booleans are declared by the manifest).
   `piper_voice_dir` (`.onnx`/`.json` and SHA-256 are checked; `piper_model`/
   `piper_sha256` or the `_en` pair and `tts_engine=piper` are saved; eSpeak
   saves `voice`); `/say-read [on|off|once|toggle|status]` and `Alt+R` control spoken
-  answers; `/say-engine`, `/say-player`, `/say-settings`, `/say-stop` manage
+  answers for the current workspace (`~/.we/ext-state/voice.json`, keys
+  `read-enabled:<workdir>`/`read-once:<workdir>`); `once` speaks only the next
+  answer in that workspace and deletes its marker; an empty state file is
+  removed; separate `we` instances in different workspaces are independent; `/say-engine`, `/say-player`, `/say-settings`, `/say-stop` manage
   output.
 - `/voice-shortcuts [NAME [KEY]|reset|--defaults]` and
   `/voice-shortcuts-wizard` list, validate, reset, or interactively change
@@ -252,13 +259,15 @@ Pinned weights and SHA-256 (RS-0066) / Закреплённые веса и SHA-
 )
 ```
 
-Run from your workspace and restart the TUI / Выполните в рабочем каталоге и
-перезапустите TUI:
+Run from any workspace and restart the TUI / Выполните в любом рабочем
+каталоге и перезапустите TUI:
 
 ```sh
-voice_ext="$HOME/.we/ext/voice"
-we permissions allow session-tasks --scope project --resource "$voice_ext"
-we permissions allow session-timers --scope project --resource "$voice_ext"
-we permissions allow editor-write --scope project --resource "$voice_ext"
 we-voice-helper doctor
 ```
+
+Manual `we permissions allow` rules are not needed for the unique user
+installation: declared capabilities are granted automatically and only explicit
+`deny`/`ask` rules can block them. / Ручные правила `we permissions allow` для
+уникальной пользовательской установки не нужны: объявленные возможности
+выдаются автоматически, блокировать их могут только явные `deny`/`ask`.

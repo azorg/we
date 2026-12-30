@@ -35,8 +35,6 @@ type saySettings struct {
 	PiperSHAEn   string
 	Language     string
 	ReadLanguage string
-	ReadEnabled  bool
-	ReadOnce     bool
 	VoiceDir     string
 	Model        string
 	MaxSeconds   int
@@ -135,16 +133,6 @@ func voiceSettings() saySettings {
 	if value, _, err := store.Get("max_seconds"); err == nil {
 		if seconds, ok := value.(float64); ok && seconds >= 5 && seconds <= 240 {
 			settings.MaxSeconds = int(seconds)
-		}
-	}
-	if value, _, err := store.Get("read_enabled"); err == nil {
-		if enabled, ok := value.(bool); ok {
-			settings.ReadEnabled = enabled
-		}
-	}
-	if value, _, err := store.Get("read_once"); err == nil {
-		if once, ok := value.(bool); ok {
-			settings.ReadOnce = once
 		}
 	}
 	return settings

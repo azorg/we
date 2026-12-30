@@ -103,17 +103,20 @@ on("agent_settled", function(ev) we.log("done") end)
 ```
 
 **Таймеры Lua-сессии** используют `we.session.timer.after(ms, fn)` и `cancel(id)`.
-Нужны `permissions.session-timers: true`, доверенный проект и точное правило
-`we permissions allow session-timers --resource <абсолютный-путь-установки>`.
-Таймеры не переносятся в другую сессию и отменяются при завершении хоста.
-Лимиты и условия отмены — в разделе **Таймеры сессии** руководства `extensions`.
+Нужны `permissions.session-timers: true`; для уникальной пользовательской
+установки (`~/.we/ext/<name>`) объявленное право выдаётся автоматически
+(zero-config), а явные `deny`/`ask`, managed policy, отключение или `deny`
+доверия workspace блокируют его. Таймеры не переносятся в другую сессию и
+отменяются при завершении хоста. Лимиты и условия отмены — в разделе
+**Таймеры сессии** руководства `extensions`.
 
 **Предложение при восстановлении** (`permissions.recovery-proposal: true`,
 `provides.hooks: [provider_recovery_proposal]`, файл `recovery.lua`) может
-только отложить или запретить уже допустимый Go-повтор; точный путь установки
-разрешается через `we permissions allow recovery-proposal --resource <путь>`.
-Он не получает `ctx` и эффектов, а невалидный активный хук закрывает
-автоматическую попытку. Подробности и пример — в руководстве `extensions`.
+только отложить или запретить уже допустимый Go-повтор; объявленное право
+выдаётся автоматически для уникальной пользовательской установки (явные
+`deny`/`ask` блокируют). Он не получает `ctx` и эффектов, а невалидный
+активный хук закрывает автоматическую попытку. Подробности и пример — в
+руководстве `extensions`.
 
 **Go/Python**: внешний процесс, обменивается с хостом JSON-RPC строками
 (методы `config.get`, `net.request`, `model.complete`, `ui.notify` и др.);
@@ -136,7 +139,12 @@ sudo apt install pipewire-bin
 (например, `~/.local/bin`). `whisper-cli` с Silero VAD и веса
 `ggml-base.bin` и `ggml-silero-v6.2.0.bin` в `~/.cache/we-voice` ставятся
 отдельно; для озвучивания (`we say`, `we say-test`) они не нужны. Проверка:
-`we-voice-helper doctor`, `we say-test`, `we voice-level`. Подробности —
+`we-voice-helper doctor`, `we say-test`, `we voice-level`. Объявленные
+возможности уникальной пользовательской установки выдаются автоматически
+(zero-config); per-workspace режим `/say-read` (`on`/`off`/`once`) хранится в
+`~/.we/ext-state/voice.json` (`read-enabled:<workdir>`/`read-once:<workdir>`),
+поэтому разные экземпляры `we` в разных workspace независимы, а потреблённый
+маркер `once` удаляется (пустой файл состояния удаляется). Подробности —
 руководство `extension-user-guide` и `SKILL.md` расширения `voice`.
 
 ## Безопасность и отладка

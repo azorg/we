@@ -4,7 +4,7 @@
 ---@type table<string, string|number|boolean>
 local DEFAULTS = {
   language = "ru", model = "base", max_seconds = 240,
-  read_enabled = false, read_once = false, tts_engine = "espeak", player = "paplay", read_language = "auto",
+  tts_engine = "espeak", player = "paplay", read_language = "auto",
   model_path = "", vad_model_path = "", piper_command = "", piper_model = "", piper_sha256 = "",
   piper_model_en = "", piper_sha256_en = "", piper_voice_dir = "", audio_backend = "auto",
   input_device = "default", output_device = "", voice = "",
@@ -321,14 +321,6 @@ local function parse_voice(text)
   return table.concat(speech, "\n"), table.concat(display)
 end
 
----In-memory read toggle, used only when the settings write bridge is absent.
----@type boolean|nil
-local read_fallback
-
----In-memory one-shot flag, used only when the settings write bridge is absent.
----@type boolean|nil
-local read_once_fallback
-
 ---Validate a single setting against the manifest contract.
 ---@param key string Known setting name.
 ---@param value unknown Candidate setting.
@@ -357,8 +349,6 @@ end
 ---@param key string Known setting name.
 ---@return string|number|boolean Effective setting.
 local function setting(key)
-  if key == "read_enabled" and read_fallback ~= nil then return read_fallback end
-  if key == "read_once" and read_once_fallback ~= nil then return read_once_fallback end
   local ok, value = call(we.settings, "get", key)
   if ok and type(value) == "string" and (key == "dictation_shortcut" or key == "cancel_shortcut" or key == "read_shortcut") then
     value = value:lower()
@@ -372,6 +362,74 @@ end
 ---@return string|nil Working directory.
 local function scope()
   if type(ctx) == "table" then return ctx.session_id, ctx.workdir end
+end
+
+---Storage key for a workspace-scoped spoken-answer value.
+---@param prefix string Storage key prefix.
+---@return string|nil Storage key, or nil without a working directory.
+local function read_key(prefix)
+  local _, cwd = scope()
+  if type(cwd) ~= "string" or cwd == "" then return nil end
+  return prefix .. cwd
+end
+
+---Whether the host exposes the storage bridge for workspace read state.
+---@return boolean Whether storage get/set/delete are callable.
+local function storage_ready()
+  return type(we.storage) == "table" and type(we.storage.get) == "function"
+    and type(we.storage.set) == "function" and type(we.storage.delete) == "function"
+end
+
+---Read a workspace-scoped boolean flag.
+---@param prefix string Storage key prefix.
+---@return boolean Whether the stored value is exactly true.
+local function read_flag(prefix)
+  local key = read_key(prefix)
+  if not key or not storage_ready() then return false end
+  local ok, value = call(we.storage, "get", key)
+  return ok and value == true
+end
+
+---Write or clear a workspace-scoped boolean flag.
+---@param prefix string Storage key prefix.
+---@param enabled boolean Desired state.
+---@return boolean Whether the storage update succeeded.
+local function write_flag(prefix, enabled)
+  local key = read_key(prefix)
+  if not key or not storage_ready() then return false end
+  if enabled then
+    local ok, saved = call(we.storage, "set", key, true)
+    return ok and saved == true
+  end
+  local ok = call(we.storage, "delete", key)
+  return ok
+end
+
+---Whether answer reading is enabled for the current workspace.
+---@return boolean Whether reading is on.
+local function read_enabled_now()
+  return read_flag("read-enabled:")
+end
+
+---Whether the current workspace has a pending one-shot reading marker.
+---@return boolean Whether the marker is present.
+local function once_pending()
+  return read_flag("read-once:")
+end
+
+---Atomically claim and remove the workspace one-shot marker.
+---@return boolean Whether this call consumed the marker.
+local function consume_once()
+  local key = read_key("read-once:")
+  if not key or not storage_ready() then return false end
+  local ok, removed = call(we.storage, "delete", key)
+  return ok and removed == true
+end
+
+---Report whether answer reading is currently active, including a one-shot request.
+---@return boolean Whether the next answer may be read.
+local function reading_active()
+  return read_enabled_now() or once_pending()
 end
 
 ---Write a short notice without passing through exception or output text.
@@ -887,7 +945,7 @@ local schedule
 
 ---Run one poll for a current timer only, then return immediately to the UI.
 local function poll()
-  if job and job.kind == "tts" and not job.test and not job.say and not job.once and setting("read_enabled") ~= true then invalidate() end
+  if job and job.kind == "tts" and not job.test and not job.say and not job.once and not read_enabled_now() then invalidate() end
   if draining_id then
     if not draining_quit then
       local ok, wrote = call(we.task, "write", draining_id, '{"cmd":"quit"}\n')
@@ -896,7 +954,7 @@ local function poll()
     if drained() then
       local request = waiting
       state, waiting = "idle", nil
-      if request and (request.kind ~= "tts" or request.test or request.say or request.once or setting("read_enabled") == true) then
+      if request and (request.kind ~= "tts" or request.test or request.say or request.once or read_enabled_now()) then
         local message = launch(request)
         if not job then notify(message) end
       end
@@ -1345,62 +1403,49 @@ local function voice_say_test(args)
   return voice_say({"--lang", language, TEST_PHRASE[language]})
 end
 
----Set reading preference, with an in-memory fallback only when settings writes are unavailable.
----@param enabled boolean Desired preference.
----@param once boolean Read only the next completed answer, then turn off.
+---Set workspace reading preference via the per-extension storage bridge.
+---@param enabled boolean Desired persistent reading state.
+---@param once boolean Arm one-shot reading for the current workspace.
 ---@param toggle boolean Whether this change came from a toggle or shortcut.
 ---@return boolean Whether the preference changed successfully.
 local function set_read(enabled, once, toggle)
-  once = enabled and once == true
-  if type(we.settings) == "table" and type(we.settings.set) == "function" then
-    local ok, value = call(we.settings, "set", "read_once", once)
-    if not ok or value ~= true then return false end
-    ok, value = call(we.settings, "set", "read_enabled", enabled)
-    if not ok or value ~= true then return false end
-    read_fallback, read_once_fallback = nil, nil
+  local ok
+  if once then
+    ok = write_flag("read-enabled:", false) and write_flag("read-once:", true)
   else
-    read_fallback, read_once_fallback = enabled, once
+    ok = write_flag("read-enabled:", enabled) and write_flag("read-once:", false)
   end
+  if not ok then return false end
   if (toggle or not enabled) and (state == "playing" or (waiting and waiting.kind == "tts")) then stop_all() end
   return true
 end
 
----Clear one-shot reading after the next eligible answer was consumed.
-local function clear_once()
-  if type(we.settings) == "table" and type(we.settings.set) == "function" then
-    call(we.settings, "set", "read_enabled", false)
-    call(we.settings, "set", "read_once", false)
-    read_fallback, read_once_fallback = nil, nil
-  else
-    read_fallback, read_once_fallback = false, false
-  end
-end
-
----Report whether answer reading is currently enabled, including a one-shot request.
----@return boolean Whether the next answer may be read.
-local function reading_active()
-  return setting("read_enabled") == true or setting("read_once") == true
-end
-
----Toggle, set, or report reading preference without opening audio when off.
+---Toggle, set, or report workspace reading preference without opening audio when off.
 ---@param action unknown Optional on, off, once, toggle, or status.
 ---@return string Short status.
 local function voice_read(action)
-  local enabled = setting("read_enabled") == true
-  local once = enabled and setting("read_once") == true
+  local enabled = read_enabled_now()
+  local once = once_pending()
   local mode = action == nil and "toggle" or action
-  if mode == "toggle" then enabled, once = not enabled, false
+  if mode == "toggle" then
+    if enabled or once then enabled, once = false, false
+    else enabled, once = true, false end
   elseif mode == "on" then enabled, once = true, false
   elseif mode == "off" then enabled, once = false, false
-  elseif mode == "once" then enabled, once = true, true
+  elseif mode == "once" then enabled, once = false, true
   elseif mode ~= "status" then return "usage: /say-read [on|off|once|toggle|status]" end
   if mode ~= "status" and not set_read(enabled, once, mode == "toggle") then return "Voice: settings_write_failed" end
-  return "Voice reading: " .. (not enabled and "off" or once and "once" or "on")
+  if once then return "Voice reading: once" end
+  if mode == "status" then return "Voice reading: " .. (enabled and "on" or "off") end
+  if mode == "on" then return "Voice reading: on" end
+  if mode == "off" then return "Voice reading: off" end
+  if mode == "toggle" then return "Voice reading: " .. (enabled and "on" or "off") end
+  return "Voice reading: once"
 end
 
 ---Wizard order. Unlisted parameters remain configurable through the extension settings CLI.
 ---@type string[]
-local WIZARD = {"language", "model", "max_seconds", "read_enabled", "tts_engine", "player",
+local WIZARD = {"language", "model", "max_seconds", "tts_engine", "player",
   "audio_backend", "input_device", "output_device", "voice",
   "dictation_shortcut", "cancel_shortcut", "read_shortcut", "model_path", "vad_model_path",
   "piper_command", "piper_model", "piper_sha256", "piper_model_en", "piper_sha256_en", "piper_voice_dir"}
@@ -1481,7 +1526,7 @@ end
 ---@return string Settings followed by diagnostics.
 local function say_settings()
   return settings_summary("Say settings", {
-    "read_enabled", "read_once", "tts_engine", "player", "output_device", "voice",
+    "tts_engine", "player", "output_device", "voice",
     "read_shortcut", "piper_command", "piper_model", "piper_sha256", "piper_model_en",
     "piper_sha256_en", "piper_voice_dir",
   })
@@ -1766,7 +1811,7 @@ function register()
     {name = "say-test", description = "Speak a deterministic test phrase"},
     {name = "say-list", description = "List installed narrator voices"},
     {name = "say-select", description = "Select an installed narrator voice"},
-    {name = "say-read", description = "Set spoken answers on, off, once, toggle, or status"},
+    {name = "say-read", description = "Set per-workspace spoken answers on, off, once, toggle, or status"},
     {name = "say-engine", description = "Show or set the TTS engine"},
     {name = "say-player", description = "Show or set the local player"},
     {name = "say-settings", description = "Show output settings and run diagnostics"},
@@ -1873,20 +1918,20 @@ function event(name, payload)
       and valid_text(payload.text, false) then
     last_answer = payload.text
   end
-  if duplicate or not reading_active() then return end
+  if duplicate then return end
+  local enabled = read_enabled_now()
+  local pending_once = once_pending()
+  if not enabled and not pending_once then return end
   if state ~= "idle" and state ~= "playing" and not (waiting and waiting.kind == "tts") then return end
-  local once = setting("read_once") == true
+  local once = pending_once and consume_once() or false
+  if not enabled and not once then return end
   local speech = parse_voice(payload.text)
-  if not speech then
-    if once then clear_once() end
-    return
-  end
+  if not speech then return end
   local language = setting("language")
   if language == "auto" then
     language = speech:find("[" .. string.char(208) .. string.char(209) .. "]") and "ru" or "en"
   end
   local message = begin({kind = "tts", speech = speech, language = language, once = once})
-  if once then clear_once() end
   if state == "idle" then notify(message) end
 end
 

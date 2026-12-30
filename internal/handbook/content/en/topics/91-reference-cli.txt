@@ -968,7 +968,7 @@ tags: [cli, команды, флаги, env, reference]
 
 - usage: `we say-read [on|off|once|toggle|status]`
 - Show or set spoken answers
-- Flat form of /say-read: enables, disables, toggles or reports spoken playback of final answers. once speaks only the next completed answer and then turns reading off.
+- Flat form of /say-read: enables, disables, toggles or reports spoken playback of final answers for the current workspace (stored in ~/.we/ext-state/voice.json). once speaks only the next completed answer in that workspace and then removes the one-shot marker; separate we instances in different workspaces are independent.
 - options:
   - `--on|off|once|toggle|status <on|off|once|toggle|status>` — reading state (once = speak the next answer, then off)
 

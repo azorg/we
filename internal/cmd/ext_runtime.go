@@ -24,7 +24,6 @@ import (
 	welog "github.com/azorg/we/internal/log"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
-	"github.com/azorg/we/pkg/trust"
 )
 
 // editorGrantCheck allows at most one outstanding filesystem check per host.
@@ -637,7 +636,9 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		editorGrants := map[string]func(string) string{}
 		for _, capability := range []string{"editor-read", "editor-write", "editor-submit"} {
 			if m.Permissions[capability] == true && host.ui != nil && userErr == nil && counts[m.Name] == 1 {
-				editorGrants[capability] = host.capabilityGrant(logAgentDir, it.Path, m, capability)
+				if grant := host.capabilityGrant(logAgentDir, it.Path, m, capability); grant != nil {
+					editorGrants[capability] = grant
+				}
 			}
 		}
 		declaresTimers := m.Permissions[sessionTimerCapability] == true
@@ -676,18 +677,15 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 				}
 			}
 			luaOpts := ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps, SettingsDir: settingsDir}
-			if counts[m.Name] == 1 && userErr == nil && host.trusted {
+			if counts[m.Name] == 1 && userErr == nil && len(editorGrants) > 0 {
 				grants := editorGrants
 				luaOpts.EditorGrant = func(permission string) string {
 					grant := grants[permission]
-					if grant == nil || !host.trusted || host.workspace != workspace {
+					if grant == nil || host.workspace != workspace {
 						return ""
 					}
 					current := host.session()
 					if current == nil || current.Header.ID == "" || current.Header.Cwd != workspace {
-						return ""
-					}
-					if decision, err := trust.Get(logAgentDir, workspace); err != nil || decision != trust.Trusted {
 						return ""
 					}
 					return grant(workspace)
@@ -824,7 +822,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 					id := host.sessionID()
 					editor.Recheck = func(ctx context.Context, permission string) string {
 						grant := editorGrants[permission]
-						if grant == nil || id == "" || !host.trusted || host.workspace != workspace {
+						if grant == nil || id == "" || host.workspace != workspace {
 							return ""
 						}
 						current := host.session()
@@ -832,9 +830,6 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 							return ""
 						}
 						return editorCheck.check(ctx, func() string {
-							if decision, err := trust.Get(logAgentDir, workspace); err != nil || decision != trust.Trusted {
-								return ""
-							}
 							return grant(workspace)
 						})
 					}

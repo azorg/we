@@ -42,7 +42,12 @@ and exact user grants. The normal `we` installation needs none of these.
   voice (checks `.onnx`/`.json` and SHA-256, saves `piper_model`/`piper_sha256`
   or the `_en` pair with `tts_engine=piper`; eSpeak saves `voice`);
   `/say-read [on|off|once|toggle|status]` and `Alt+R` control spoken answers
-  (`once` speaks only the next answer and then turns reading off);
+  per workspace; `on`/`off`/`once` are stored only for the current canonical
+  workspace (`~/.we/ext-state/voice.json`, keys `read-enabled:<workdir>` and
+  `read-once:<workdir>`), so several `we` instances in different workspaces
+  can independently speak or stay silent. `once` speaks only the next answer
+  in that workspace and then removes the marker; concurrent instances cannot
+  consume one marker twice; an empty state file is deleted;
   `/say-engine [espeak|piper]`, `/say-player [paplay|aplay|pw-play]`,
   `/say-settings` and `/say-stop` manage output. `/voice-shortcuts` and
   `/voice-shortcuts-wizard` list, validate, reset, or interactively change
@@ -61,9 +66,10 @@ for `Enter`. On failure or cancellation the preview is kept and `Alt+V` can
 insert it. Commands, events, and hooks never write to the editor or send a
 request. Requests reach the model through the usual `we` path.
 Settings include language (auto|ru|en, shared by input and output), model,
-recording limit, TTS engine, player, input/output device, voice, reading mode,
-model/VAD paths, Piper voice directory, English Piper model and digest, and
-shortcut names (shortcut changes apply after `/reload`). For
+recording limit, TTS engine, player, input/output device, voice, model/VAD
+paths, Piper voice directory, English Piper model and digest, and shortcut
+names (shortcut changes apply after `/reload`). Reading mode is not a global
+setting: it is stored per workspace as described above. For
 Piper, `piper_model_en` and `piper_sha256_en` provide the English voice; mixed
 text uses the matching model for each script.
 
@@ -86,9 +92,15 @@ context at every model step, in Russian by default or in the configured language
 `main.lua` owns the UI and state machine; `voice_helper.py` owns audio and is
 installed as `we-voice-helper`. The extension uses only the manifest's exact
 exec grant, task and timer capabilities, request append at `context`, settings
-write, and the three environment values `HOME`, `XDG_RUNTIME_DIR`, and
-`PULSE_SERVER`. It uses only `editor-write` inside the dictation shortcut, not `editor-read`
-and no editor submission; storage, network, and shell are not used. `main_test.lua` uses deterministic host stubs, not devices.
+write, `storage: true` for the per-workspace read state, and the three
+environment values `HOME`, `XDG_RUNTIME_DIR`, and `PULSE_SERVER`. It uses only
+`editor-write` inside the dictation shortcut, not `editor-read` and no editor
+submission; network and shell are not used. For a unique user installation
+(`~/.we/ext/<name>`) declared capabilities are granted automatically
+(zero-config): no `we permissions allow` rules are required. Explicit
+`deny`/`ask` rules in `permissions.yaml`, a managed-policy denial, disabling
+the extension, or a workspace trust `deny` block them. `main_test.lua` uses
+deterministic host stubs, not devices.
 
 The one-shot `stt` (or `stt --probe`) and `tts` jobs use private interactive
 pipes. UTF-8 JSON objects are bounded and separated by LF. The extension waits

@@ -4,8 +4,11 @@ package cmd
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/perm"
@@ -23,14 +26,48 @@ func (h *extHost) enableSessionTimers() {
 }
 
 func (h *extHost) setTimerSession(id string) {
+	allowed := h.capabilityTrusted()
 	if h.timers != nil {
 		// Each active branch in FileStore is a separate session; reopening the
 		// same file still creates a new timer generation.
-		h.timers.SetScope(id, id, h.workspace, h.trusted)
+		h.timers.SetScope(id, id, h.workspace, allowed)
 	}
 	if h.recovery != nil {
-		h.recovery.SetScope(id, id, h.workspace, h.trusted)
+		h.recovery.SetScope(id, id, h.workspace, allowed)
 	}
+}
+
+// capabilityTrusted reports whether user-installed extension capabilities may
+// run in the current workspace. Absent trust state is the zero-config default:
+// installed extensions are trusted until an explicit deny decision or a denied
+// project-trust default says otherwise. Project extensions never receive
+// automatic grants because capabilityGrant requires a user installation.
+func (h *extHost) capabilityTrusted() bool {
+	if h == nil {
+		return false
+	}
+	agentDir := loadDefaultConfig().EffectiveAgentDir()
+	return capabilityAllowed(agentDir, h.workspace)
+}
+
+func capabilityAllowed(agentDir, workspace string) bool {
+	decision, err := trust.Get(agentDir, workspace)
+	if err != nil || decision == trust.Denied {
+		return false
+	}
+	if decision == trust.Trusted {
+		return true
+	}
+	cfg := loadDefaultConfig()
+	return !strings.EqualFold(strings.TrimSpace(cfg.DefaultProjectTrust), "denied")
+}
+
+// autoCapabilityGrantID returns a stable synthetic grant identity for a
+// declared capability of a unique user installation. It changes only with the
+// capability or installation path, not with permission file rewrites.
+func autoCapabilityGrantID(capability, path string) string {
+	sum := sha256.Sum256([]byte(capability + "\x00" + path))
+	return "auto:" + hex.EncodeToString(sum[:16])
 }
 
 // pauseSessionTimers clears the live timer/task scope and drains admitted work
@@ -76,12 +113,13 @@ func (h *extHost) recoveryGrant(agentDir, path string, m ext.Manifest) (string, 
 	return id, grant
 }
 
-// capabilityGrant builds the explicit grant callback shared by session timers
-// and recovery proposals. It binds trust, installation identity, managed
-// policy and an exact permission rule to the captured installation and
-// workspace; an empty result denies the capability.
+// capabilityGrant builds the grant callback shared by session timers, recovery
+// proposals, tasks and editor operations. For a unique user installation an
+// explicit deny or ask rule blocks the capability; an exact allow rule returns
+// its rule identity; otherwise the declared capability is auto-granted. Trust,
+// installation identity and managed policy are rechecked on every call.
 func (h *extHost) capabilityGrant(agentDir, path string, m ext.Manifest, capability string) func(string) string {
-	if !installedSettings(agentDir, path, m) {
+	if m.Permissions[capability] != true || !installedSettings(agentDir, path, m) {
 		return nil
 	}
 	identity, err := os.Stat(path)
@@ -94,11 +132,11 @@ func (h *extHost) capabilityGrant(agentDir, path string, m ext.Manifest, capabil
 		return nil
 	}
 	permDir := perm.DefaultDir()
+	autoID := autoCapabilityGrantID(capability, path)
 	return func(workspace string) string {
 		// Use only the captured user installation and workspace. Never consult
 		// mutable frontend callbacks to authorize an older invocation.
-		decision, err := trust.Get(agentDir, workspace)
-		if err != nil || decision == trust.Denied {
+		if !capabilityAllowed(agentDir, workspace) {
 			return ""
 		}
 		if !ext.IsEnabled(agentDir, m.Name) {
@@ -123,11 +161,13 @@ func (h *extHost) capabilityGrant(agentDir, path string, m ext.Manifest, capabil
 		if err != nil {
 			return ""
 		}
-		effect, rule, ok := svc.DecideExplicit(capability, path)
-		if !ok || effect != perm.Allow {
+		if effect, _, ok := svc.Decide(capability, path); ok && (effect == perm.Deny || effect == perm.Ask) {
 			return ""
 		}
-		return rule.ID
+		if effect, rule, ok := svc.DecideExplicit(capability, path); ok && effect == perm.Allow {
+			return rule.ID
+		}
+		return autoID
 	}
 }
 

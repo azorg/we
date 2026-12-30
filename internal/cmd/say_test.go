@@ -399,7 +399,7 @@ func TestVoiceCommandTreeSettings(t *testing.T) {
 		t.Fatalf("say-read on: code=%d out=%q err=%q", res.code, res.out, res.err)
 	}
 	res = runSayCommand("say-settings")
-	if res.code != 0 || !strings.Contains(res.out, "language=auto") || !strings.Contains(res.out, "read_enabled=true") {
+	if res.code != 0 || !strings.Contains(res.out, "language=auto") || !strings.Contains(res.out, "read=on") {
 		t.Fatalf("say-settings: code=%d out=%q err=%q", res.code, res.out, res.err)
 	}
 	res = runSayCommand("say-list")
@@ -526,5 +526,40 @@ func TestVoiceShortcutsWizardCLI(t *testing.T) {
 	})
 	if code != 1 || !strings.Contains(errOut.String(), "cancelled") {
 		t.Fatalf("wizard cancel: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+}
+
+func TestSayReadPerWorkspaceStorage(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", home)
+	wsA, wsB := t.TempDir(), t.TempDir()
+	t.Chdir(wsA)
+	if res := runSayCommand("say-read", "on"); res.code != 0 || !strings.Contains(res.out, "Voice reading: on") {
+		t.Fatalf("A on: %d %q %q", res.code, res.out, res.err)
+	}
+	if res := runSayCommand("say-read", "status"); res.code != 0 || res.out != "Voice reading: on\n" {
+		t.Fatalf("A status: %d %q %q", res.code, res.out, res.err)
+	}
+	t.Chdir(wsB)
+	if res := runSayCommand("say-read", "status"); res.code != 0 || res.out != "Voice reading: off\n" {
+		t.Fatalf("B status: %d %q %q", res.code, res.out, res.err)
+	}
+	if res := runSayCommand("say-read", "once"); res.code != 0 || !strings.Contains(res.out, "Voice reading: once") {
+		t.Fatalf("B once: %d %q %q", res.code, res.out, res.err)
+	}
+	t.Chdir(wsA)
+	if res := runSayCommand("say-read", "status"); res.code != 0 || res.out != "Voice reading: on\n" {
+		t.Fatalf("A status after B once: %d %q %q", res.code, res.out, res.err)
+	}
+	if res := runSayCommand("say-read", "off"); res.code != 0 || !strings.Contains(res.out, "Voice reading: off") {
+		t.Fatalf("A off: %d %q %q", res.code, res.out, res.err)
+	}
+	t.Chdir(wsB)
+	if res := runSayCommand("say-read", "toggle"); res.code != 0 || res.out != "Voice reading: off\n" {
+		t.Fatalf("B toggle once->off: %d %q %q", res.code, res.out, res.err)
+	}
+	storagePath := filepath.Join(home, "ext-state", "voice.json")
+	if _, err := os.Stat(storagePath); !os.IsNotExist(err) {
+		t.Fatalf("empty read state file must be removed, stat err=%v", err)
 	}
 }

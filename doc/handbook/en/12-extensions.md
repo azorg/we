@@ -103,17 +103,19 @@ on("agent_settled", function(ev) we.log("done") end)
 ```
 
 **Lua session timers** use `we.session.timer.after(ms, fn)` and `cancel(id)`.
-They need `permissions.session-timers: true`, a trusted workspace and an exact
-`we permissions allow session-timers --resource <absolute-install-path>` rule.
-No timers are carried across session changes or shutdown. See **Session timers**
-in the full `extensions` manual for limits and cancellation semantics.
+They need `permissions.session-timers: true`; for a unique user installation
+(`~/.we/ext/<name>`) the declared capability is granted automatically
+(zero-config), while explicit `deny`/`ask` rules, managed policy, disabling the
+extension or a workspace trust `deny` block it. No timers are carried across
+session changes or shutdown. See **Session timers** in the full `extensions`
+manual for limits and cancellation semantics.
 
 **Recovery proposals** (`permissions.recovery-proposal: true`,
 `provides.hooks: [provider_recovery_proposal]`, `recovery.lua`) can only delay or
-forbid an already eligible Go retry; grant the exact installed path with
-`we permissions allow recovery-proposal --resource <path>`. The hook has no
-`ctx` or host effects, and an invalid active hook fails closed. See the
-`extensions` manual for the example and details.
+forbid an already eligible Go retry; the declared permission is granted
+automatically for a unique user installation (explicit `deny`/`ask` blocks it).
+The hook has no `ctx` or host effects, and an invalid active hook fails closed.
+See the `extensions` manual for the example and details.
 
 **Go/Python**: an external process exchanging JSON-RPC lines with the host
 (methods `config.get`, `net.request`, `model.complete`, `ui.notify`, etc.);
@@ -136,8 +138,13 @@ from `extensions/voice/voice_helper.py` on `PATH` (for example,
 `~/.local/bin`). `whisper-cli` with Silero VAD and the `ggml-base.bin` and
 `ggml-silero-v6.2.0.bin` weights in `~/.cache/we-voice` are installed
 separately; read-aloud (`we say`, `we say-test`) does not need them. Checks:
-`we-voice-helper doctor`, `we say-test`, `we voice-level`. Details: the
-`extension-user-guide` manual and the `SKILL.md` of the `voice` extension.
+`we-voice-helper doctor`, `we say-test`, `we voice-level`. Declared capabilities
+of a unique user installation are granted automatically (zero-config); the
+workspace-scoped `/say-read` mode (`on`/`off`/`once`) lives in
+`~/.we/ext-state/voice.json` (`read-enabled:<workdir>`/`read-once:<workdir>`),
+so separate `we` instances in different workspaces are independent, and a
+consumed `once` marker is deleted (an empty state file is removed). Details:
+the `extension-user-guide` manual and the `SKILL.md` of the `voice` extension.
 
 ## Security and debugging
 

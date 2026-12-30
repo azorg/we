@@ -23,6 +23,7 @@ import (
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/trust"
 )
 
 const productionTimerLua = `
@@ -226,19 +227,14 @@ end})`)
 		t.Fatal("missing job command")
 	}
 	h.setTimerSession("first")
-	grantTimer(t, svc, path)
-	run("job-start", "permission_denied")
-	rule, err := svc.Grant(perm.Project, "session-tasks", path, perm.Allow)
+	run("job-start", "started")
+	run("job-status", "running")
+	deny, err := svc.Grant(perm.Project, "session-tasks", path, perm.Deny)
 	if err != nil {
 		t.Fatal(err)
 	}
-	run("job-start", "started")
-	run("job-status", "running")
-	if _, err := svc.Revoke(perm.Project, rule.ID, "", ""); err != nil {
-		t.Fatal(err)
-	}
 	run("job-status", "permission_denied")
-	if _, err := svc.Grant(perm.Project, "session-tasks", path, perm.Allow); err != nil {
+	if _, err := svc.Revoke(perm.Project, deny.ID, "", ""); err != nil {
 		t.Fatal(err)
 	}
 	run("job-status", "not_found")
@@ -248,7 +244,7 @@ end})`)
 }
 
 func TestProductionTimersGrantAndCutover(t *testing.T) {
-	_, path, svc := timerGrantFixture(t, productionTimerLua)
+	home, path, svc := timerGrantFixture(t, productionTimerLua)
 	h := newExtHost(svc.Workspace, true, 0, nil)
 	h.enableSessionTimers()
 	res, err := registerExtensionToolsFullHost(tools.NewBuiltins(), svc.Workspace, true, nil, false, 0, h)
@@ -270,15 +266,14 @@ func TestProductionTimersGrantAndCutover(t *testing.T) {
 		t.Fatalf("missing command %s", name)
 	}
 	h.setTimerSession("original")
-	grantTimer(t, svc, "*")
-	cmd("timer-arm", "permission_denied")
-	old := grantTimer(t, svc, path)
-	cmd("timer-arm", "accepted")
-	if removed, err := svc.Revoke(perm.Project, old.ID, "", ""); err != nil || removed != 1 {
-		t.Fatalf("revoke: %d %v", removed, err)
+	deny, err := svc.Grant(perm.Project, sessionTimerCapability, path, perm.Deny)
+	if err != nil {
+		t.Fatal(err)
 	}
 	cmd("timer-arm", "permission_denied")
-	grantTimer(t, svc, path)
+	if removed, err := svc.Revoke(perm.Project, deny.ID, "", ""); err != nil || removed != 1 {
+		t.Fatalf("revoke: %d %v", removed, err)
+	}
 	cmd("timer-arm", "accepted")
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()
@@ -296,7 +291,9 @@ func TestProductionTimersGrantAndCutover(t *testing.T) {
 		t.Fatalf("marker=%q err=%v", got, err)
 	}
 	cmd("timer-count", "fired=2:next")
-	h.trusted = false
+	if err := trust.Set(home, svc.Workspace, trust.Denied); err != nil {
+		t.Fatal(err)
+	}
 	h.setTimerSession("next")
 	cmd("timer-arm", "permission_denied")
 }

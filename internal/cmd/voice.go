@@ -13,6 +13,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/azorg/we/internal/perm"
 )
 
 // flatVoiceApp implements one flat voice command: we voice-* or we say-*.
@@ -115,8 +117,9 @@ func (a flatVoiceApp) Run(ctx context.Context, streams IO, args []string) int {
 			return 2
 		}
 		settings := voiceSettings()
-		outWritef(streams.Stdout, "Say settings: language=%s read_enabled=%t read_once=%t engine=%s player=%s voice=%s\n",
-			settings.Language, settings.ReadEnabled, settings.ReadOnce, settings.Engine, settings.Player, settings.Voice)
+		mode, _ := voiceReadMode()
+		outWritef(streams.Stdout, "Say settings: language=%s read=%s engine=%s player=%s voice=%s\n",
+			settings.Language, mode, settings.Engine, settings.Player, settings.Voice)
 		return 0
 	case "say-stop":
 		if len(args) != 0 {
@@ -265,15 +268,116 @@ func voiceSettingCLI(streams IO, prefix, label, key string, choices []string, ar
 	return 0
 }
 
-// sayReadMode returns the effective spoken-answer mode: off, on, or once.
-func sayReadMode(settings saySettings) string {
-	if !settings.ReadEnabled && !settings.ReadOnce {
-		return "off"
+const (
+	voiceReadEnabledPrefix = "read-enabled:"
+	voiceReadOncePrefix    = "read-once:"
+)
+
+// voiceReadStorage returns the per-extension storage and canonical workspace
+// used by the workspace-scoped /say-read setting.
+func voiceReadStorage() (*extensionStorage, string, error) {
+	ws, err := perm.CanonicalWorkspace("")
+	if err != nil {
+		return nil, "", err
 	}
-	if settings.ReadOnce {
-		return "once"
+	cfg := loadDefaultConfig()
+	store, err := newExtensionStorage(cfg.EffectiveAgentDir(), "voice")
+	if err != nil {
+		return nil, "", err
 	}
-	return "on"
+	return store, ws, nil
+}
+
+// voiceReadState reports the workspace-scoped read flags.
+func voiceReadState() (enabled, once bool, err error) {
+	store, ws, err := voiceReadStorage()
+	if err != nil {
+		return false, false, err
+	}
+	if value, ok, err := store.get(voiceReadEnabledPrefix + ws); err != nil {
+		return false, false, err
+	} else if ok && value == true {
+		enabled = true
+	}
+	if value, ok, err := store.get(voiceReadOncePrefix + ws); err != nil {
+		return false, false, err
+	} else if ok && value == true {
+		once = true
+	}
+	return enabled, once, nil
+}
+
+// voiceReadMode returns the effective spoken-answer mode: off, on, or once.
+func voiceReadMode() (string, error) {
+	enabled, once, err := voiceReadState()
+	if err != nil {
+		return "off", err
+	}
+	if once {
+		return "once", nil
+	}
+	if enabled {
+		return "on", nil
+	}
+	return "off", nil
+}
+
+// setVoiceReadFlag writes or clears one workspace-scoped flag.
+func setVoiceReadFlag(store *extensionStorage, key string, active bool) error {
+	if active {
+		return store.set(key, true)
+	}
+	_, err := store.delete(key)
+	return err
+}
+
+// voiceSetReadMode applies on, off, once or toggle to the current workspace.
+func voiceSetReadMode(action string) (string, error) {
+	store, ws, err := voiceReadStorage()
+	if err != nil {
+		return "", err
+	}
+	enabledKey, onceKey := voiceReadEnabledPrefix+ws, voiceReadOncePrefix+ws
+	mode := action
+	if mode == "toggle" {
+		enabled, once, err := voiceReadState()
+		if err != nil {
+			return "", err
+		}
+		if enabled || once {
+			mode = "off"
+		} else {
+			mode = "on"
+		}
+	}
+	switch mode {
+	case "on":
+		if err := setVoiceReadFlag(store, enabledKey, true); err != nil {
+			return "", err
+		}
+		if err := setVoiceReadFlag(store, onceKey, false); err != nil {
+			return "", err
+		}
+		return "on", nil
+	case "off":
+		if err := setVoiceReadFlag(store, enabledKey, false); err != nil {
+			return "", err
+		}
+		if err := setVoiceReadFlag(store, onceKey, false); err != nil {
+			return "", err
+		}
+		return "off", nil
+	case "once":
+		if err := setVoiceReadFlag(store, enabledKey, false); err != nil {
+			return "", err
+		}
+		if err := setVoiceReadFlag(store, onceKey, true); err != nil {
+			return "", err
+		}
+		return "once", nil
+	default:
+		return "", errors.New("invalid reading mode")
+	}
 }
 
 // voiceReadCLI shows or changes spoken-answers reading for new turns.
@@ -286,41 +390,23 @@ func voiceReadCLI(streams IO, args []string) int {
 	if len(args) == 1 {
 		action = strings.ToLower(strings.TrimSpace(args[0]))
 	}
-	settings := voiceSettings()
-	mode := sayReadMode(settings)
 	switch action {
 	case "status":
+		mode, err := voiceReadMode()
+		if err != nil {
+			outWritef(streams.Stderr, "we say-read: %v\n", err)
+			return 1
+		}
 		outWritef(streams.Stdout, "Voice reading: %s\n", mode)
 		return 0
-	case "on":
-		mode = "on"
-	case "off":
-		mode = "off"
-	case "once":
-		mode = "once"
-	case "toggle":
-		if mode == "off" {
-			mode = "on"
-		} else {
-			mode = "off"
-		}
+	case "on", "off", "once", "toggle":
 	default:
 		outWriteln(streams.Stderr, "usage: we say-read [on|off|once|toggle|status]")
 		return 2
 	}
-	handle, err := voiceStore()
+	mode, err := voiceSetReadMode(action)
 	if err != nil {
 		outWritef(streams.Stderr, "we say-read: %v\n", err)
-		return 1
-	}
-	once := mode == "once"
-	enabled := mode != "off"
-	if err := handle.store.Set("read_once", once); err != nil {
-		outWriteln(streams.Stderr, "we say-read: settings write failed")
-		return 1
-	}
-	if err := handle.store.Set("read_enabled", enabled); err != nil {
-		outWriteln(streams.Stderr, "we say-read: settings write failed")
 		return 1
 	}
 	outWritef(streams.Stdout, "Voice reading: %s\n", mode)

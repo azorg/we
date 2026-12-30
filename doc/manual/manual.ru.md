@@ -83,7 +83,10 @@ sudo apt install pipewire-bin
 веса `ggml-base.bin` и `ggml-silero-v6.2.0.bin` (кэш `~/.cache/we-voice`)
 устанавливаются отдельно — для одного озвучивания (`we say`, `we say-test`)
 они не нужны. Проверка: `we-voice-helper doctor`, `we say-test`,
-`we voice-level`; подробности — в `SKILL.md` расширения `voice`.
+`we voice-level`; подробности — в `SKILL.md` расширения `voice`. Объявленные
+права уникальной установки `~/.we/ext/voice` выдаются автоматически
+(zero-config); режим `/say-read` (`on`/`off`/`once`) хранится отдельно для
+каждого workspace в `~/.we/ext-state/voice.json`.
 
 ## Быстрый старт
 

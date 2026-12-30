@@ -140,6 +140,11 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		outWritef(streams.Stderr, "we run: determine working directory: %v\n", err)
 		return 1
 	}
+	workDir, err = perm.CanonicalWorkspace(workDir)
+	if err != nil {
+		outWritef(streams.Stderr, "we run: resolve working directory: %v\n", err)
+		return 1
+	}
 	trustedProject, err := resolveProjectTrust(workDir, approveProject, noApproveProject)
 	if err != nil {
 		outWritef(streams.Stderr, "we run: %v\n", err)

@@ -81,7 +81,10 @@ example `~/.local/bin/we-voice-helper`; `whisper-cli` with Silero VAD and the
 `ggml-base.bin` and `ggml-silero-v6.2.0.bin` weights (cache `~/.cache/we-voice`)
 are installed separately — read-aloud alone (`we say`, `we say-test`) does not
 need them. Checks: `we-voice-helper doctor`, `we say-test`, `we voice-level`;
-details in the `SKILL.md` of the `voice` extension.
+details in the `SKILL.md` of the `voice` extension. Declared capabilities of
+the unique `~/.we/ext/voice` installation are granted automatically
+(zero-config); the `/say-read` mode (`on`/`off`/`once`) is stored per workspace
+in `~/.we/ext-state/voice.json`.
 
 ## Quick start
 
