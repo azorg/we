@@ -1,0 +1,819 @@
+{
+  "bad_cap_cancelled": {
+    "args": [
+      "/home/user/work/we/bin/we-0127-h",
+      "idx",
+      "build",
+      "--root",
+      "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+      "--json"
+    ],
+    "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/cold-2g/cache",
+    "exit": -1,
+    "final_db_sidecars_bytes": {},
+    "peak_rss_kib": 4955308,
+    "sampled_peak_db_sidecars_bytes": 0,
+    "sys_s": 3.957798,
+    "user_s": 948.890208,
+    "wall_s": 431.151591833
+  },
+  "base_commit": "f07e8048",
+  "build_budget_bytes": 2147483648,
+  "build_kind": "isolated Go overlay; index analyzers from working tree",
+  "commands": {
+    "build": {
+      "json": {
+        "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/candidate-2g/cache/we-idx-db/e17d554f564fb944.db",
+        "decls": 7022096,
+        "docs": 1037,
+        "files": 65804,
+        "packages": 0,
+        "root": "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+        "schema-version": 2
+      },
+      "metrics": {
+        "args": [
+          "/home/user/work/we/bin/we-0127-h",
+          "idx",
+          "build",
+          "--root",
+          "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+          "--json"
+        ],
+        "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/candidate-2g/cache",
+        "exit": 0,
+        "final_db_sidecars_bytes": {
+          "e17d554f564fb944.db": 1768230912
+        },
+        "peak_rss_kib": 6701516,
+        "sampled_peak_db_sidecars_bytes": 1768231936,
+        "sys_s": 14.307669,
+        "user_s": 2431.484221,
+        "wall_s": 1103.174193006
+      }
+    },
+    "check": {
+      "json": {
+        "fresh": true,
+        "message": "index ok (65804 files, 7022096 decls, 1037 docs)"
+      },
+      "metrics": {
+        "args": [
+          "/home/user/work/we/bin/we-0127-h",
+          "idx",
+          "check",
+          "--root",
+          "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+          "--json"
+        ],
+        "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/candidate-2g/cache",
+        "exit": 0,
+        "final_db_sidecars_bytes": {
+          "e17d554f564fb944.db": 1768230912
+        },
+        "peak_rss_kib": 4489256,
+        "sampled_peak_db_sidecars_bytes": 1768230912,
+        "sys_s": 3.249193,
+        "user_s": 26.961544,
+        "wall_s": 20.222526215
+      }
+    },
+    "docs": {
+      "json": {
+        "action": "docs",
+        "count": 200
+      },
+      "metrics": {
+        "args": [
+          "/home/user/work/we/bin/we-0127-h",
+          "idx",
+          "docs",
+          "--root",
+          "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+          "--json"
+        ],
+        "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/candidate-2g/cache",
+        "exit": 0,
+        "final_db_sidecars_bytes": {
+          "e17d554f564fb944.db": 1768230912
+        },
+        "peak_rss_kib": 4444720,
+        "sampled_peak_db_sidecars_bytes": 1768230912,
+        "sys_s": 3.300069,
+        "user_s": 27.324861,
+        "wall_s": 20.272914306
+      }
+    },
+    "export": {
+      "metrics": {
+        "args": [
+          "/home/user/work/we/bin/we-0127-h",
+          "idx",
+          "export",
+          "--root",
+          "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11"
+        ],
+        "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/candidate-2g/cache",
+        "exit": 1,
+        "final_db_sidecars_bytes": {
+          "e17d554f564fb944.db": 1768230912
+        },
+        "peak_rss_kib": 4725340,
+        "sampled_peak_db_sidecars_bytes": 1768230912,
+        "sys_s": 5.5793040000000005,
+        "user_s": 45.570979,
+        "wall_s": 33.090079712
+      },
+      "stderr": "we idx export: idx: partial analysis results in index; structural query refused: idx export: incomplete analysis (partial); fix the input or rebuild with we idx build"
+    },
+    "file": {
+      "json": {
+        "action": "file",
+        "count": 2,
+        "hits": [
+          {
+            "end": 40,
+            "kind": "func",
+            "name": "int_sqrt",
+            "path": "lib/math/int_sqrt.c",
+            "start": 20
+          },
+          {
+            "end": 69,
+            "kind": "func",
+            "name": "int_sqrt64",
+            "path": "lib/math/int_sqrt.c",
+            "start": 49
+          }
+        ],
+        "query": "lib/math/int_sqrt.c"
+      },
+      "metrics": {
+        "args": [
+          "/home/user/work/we/bin/we-0127-h",
+          "idx",
+          "file",
+          "--root",
+          "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+          "--json",
+          "lib/math/int_sqrt.c"
+        ],
+        "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/candidate-2g/cache",
+        "exit": 0,
+        "final_db_sidecars_bytes": {
+          "e17d554f564fb944.db": 1768230912
+        },
+        "peak_rss_kib": 4318068,
+        "sampled_peak_db_sidecars_bytes": 1768230912,
+        "sys_s": 3.171247,
+        "user_s": 28.565369,
+        "wall_s": 21.144881383
+      }
+    },
+    "file-atomic": {
+      "json": {
+        "action": "file",
+        "count": 40,
+        "query": "arch/alpha/include/asm/atomic.h"
+      },
+      "metrics": {
+        "args": [
+          "/home/user/work/we/bin/we-0127-h",
+          "idx",
+          "file",
+          "--root",
+          "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+          "--json",
+          "arch/alpha/include/asm/atomic.h"
+        ],
+        "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/candidate-2g/cache",
+        "exit": 0,
+        "final_db_sidecars_bytes": {
+          "e17d554f564fb944.db": 1768230912
+        },
+        "peak_rss_kib": 4352740,
+        "sampled_peak_db_sidecars_bytes": 1768230912,
+        "sys_s": 3.234342,
+        "user_s": 28.313725,
+        "wall_s": 21.069593705
+      }
+    },
+    "map": {
+      "json": {
+        "action": "map",
+        "count": 0
+      },
+      "metrics": {
+        "args": [
+          "/home/user/work/we/bin/we-0127-h",
+          "idx",
+          "map",
+          "--root",
+          "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+          "--json"
+        ],
+        "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/candidate-2g/cache",
+        "exit": 1,
+        "final_db_sidecars_bytes": {
+          "e17d554f564fb944.db": 1768230912
+        },
+        "peak_rss_kib": 4250032,
+        "sampled_peak_db_sidecars_bytes": 1768230912,
+        "sys_s": 3.252557,
+        "user_s": 27.370363,
+        "wall_s": 20.420332688
+      }
+    },
+    "refs": {
+      "json": {
+        "action": "refs",
+        "count": 30,
+        "hits": [
+          {
+            "end": 413,
+            "kind": "ref",
+            "line": 413,
+            "path": "block/blk-wbt.c",
+            "start": 413,
+            "text": "int_sqrt((rqd-\u003escale_step + 1) \u003c\u003c 8));"
+          },
+          {
+            "end": 545,
+            "kind": "ref",
+            "line": 545,
+            "path": "drivers/comedi/drivers/vmk80xx.c",
+            "start": 545,
+            "text": "val = int_sqrt(debtime * 1000 / 115);"
+          },
+          {
+            "end": 118,
+            "kind": "ref",
+            "line": 118,
+            "path": "drivers/gpu/drm/i915/display/intel_snps_hdmi_pll.c",
+            "start": 118,
+            "text": "int_sqrt(DIV64_U64_ROUND_UP(interpolated_product, vco_div_refclk_float) *"
+          },
+          {
+            "end": 419,
+            "kind": "ref",
+            "line": 419,
+            "path": "drivers/gpu/drm/i915/selftests/i915_gem_gtt.c",
+            "start": 419,
+            "text": "const unsigned long max_step = max(int_sqrt(max_pages), 2UL);"
+          },
+          {
+            "end": 1189,
+            "kind": "ref",
+            "line": 1189,
+            "path": "drivers/hid/wacom_wac.c",
+            "start": 1189,
+            "text": "return int_sqrt(x*x + y*y);"
+          },
+          {
+            "end": 3136,
+            "kind": "ref",
+            "line": 3136,
+            "path": "drivers/hid/wacom_wac.c",
+            "start": 3136,
+            "text": "width = 2 * int_sqrt(a * WACOM_CONTACT_AREA_SCALE);"
+          },
+          {
+            "end": 624,
+            "kind": "ref",
+            "line": 624,
+            "path": "drivers/iio/proximity/sx9324.c",
+            "start": 624,
+            "text": "val = int_sqrt(2 * val);"
+          },
+          {
+            "end": 508,
+            "kind": "ref",
+            "line": 508,
+            "path": "drivers/iio/proximity/sx9360.c",
+            "start": 508,
+            "text": "val = int_sqrt(2 * val);"
+          },
+          {
+            "end": 1189,
+            "kind": "ref",
+            "line": 1189,
+            "path": "drivers/md/bcache/bset.c",
+            "start": 1189,
+            "text": "state-\u003ecrit_factor = int_sqrt(1 \u003c\u003c page_order);"
+          },
+          {
+            "end": 269,
+            "kind": "ref",
+            "line": 269,
+            "path": "drivers/media/dvb-frontends/tc90522.c",
+            "start": 269,
+            "text": "p = int_sqrt(cndat \u003c\u003c 16);"
+          },
+          {
+            "end": 131,
+            "kind": "ref",
+            "line": 131,
+            "path": "drivers/media/pci/cx88/cx88-dsp.c",
+            "start": 131,
+            "text": "return (u32)int_sqrt(sum);"
+          },
+          {
+            "end": 154,
+            "kind": "ref",
+            "line": 154,
+            "path": "drivers/media/pci/cx88/cx88-dsp.c",
+            "start": 154,
+            "text": "return (u32)int_sqrt(sum / samples);"
+          },
+          {
+            "end": 1743,
+            "kind": "ref",
+            "line": 1743,
+            "path": "drivers/net/wireless/broadcom/b43/phy_lp.c",
+            "start": 1743,
+            "text": "tmp4 = -int_sqrt(tmp4);"
+          },
+          {
+            "end": 4547,
+            "kind": "ref",
+            "line": 4547,
+            "path": "drivers/net/wireless/broadcom/b43/phy_n.c",
+            "start": 4547,
+            "text": "b = int_sqrt(b / tmp - a * a) - (1 \u003c\u003c 10);"
+          },
+          {
+            "end": 1237,
+            "kind": "ref",
+            "line": 1237,
+            "path": "drivers/net/wireless/broadcom/brcm80211/brcmsmac/phy/phy_lcn.c",
+            "start": 1237,
+            "text": "b = (s32) int_sqrt((unsigned long) b);"
+          },
+          {
+            "end": 26158,
+            "kind": "ref",
+            "line": 26158,
+            "path": "drivers/net/wireless/broadcom/brcm80211/brcmsmac/phy/phy_n.c",
+            "start": 26158,
+            "text": "b = (s32) int_sqrt((unsigned long) b);"
+          },
+          {
+            "end": 214,
+            "kind": "ref",
+            "line": 214,
+            "path": "drivers/thermal/tegra/tegra30-tsensor.c",
+            "start": 214,
+            "text": "c2 = -ts-\u003ecalib.r - int_sqrt(ts-\u003ecalib.r * ts-\u003ecalib.r - c1);"
+          },
+          {
+            "end": 1120,
+            "kind": "ref",
+            "line": 1120,
+            "path": "drivers/video/fbdev/core/fbmon.c",
+            "start": 1120,
+            "text": "h_period = int_sqrt(h_period);"
+          },
+          {
+            "end": 1002,
+            "kind": "ref",
+            "line": 1002,
+            "path": "fs/ceph/super.h",
+            "start": 1002,
+            "text": "congestion_kb = (16*int_sqrt(totalram_pages())) \u003c\u003c (PAGE_SHIFT-10);"
+          },
+          {
+            "end": 2173,
+            "kind": "ref",
+            "line": 2173,
+            "path": "fs/nfs/write.c",
+            "start": 2173,
+            "text": "nfs_congestion_kb = (16*int_sqrt(totalram_pages())) \u003c\u003c (PAGE_SHIFT-10);"
+          },
+          {
+            "end": 73,
+            "kind": "ref",
+            "line": 73,
+            "path": "fs/nfsd/nfscache.c",
+            "start": 73,
+            "text": "limit = (16 * int_sqrt(low_pages)) \u003c\u003c (PAGE_SHIFT-10);"
+          },
+          {
+            "end": 216,
+            "kind": "ref",
+            "line": 216,
+            "path": "include/linux/math.h",
+            "start": 216,
+            "text": "unsigned long int_sqrt(unsigned long);"
+          },
+          {
+            "end": 223,
+            "kind": "ref",
+            "line": 223,
+            "path": "include/linux/math.h",
+            "start": 223,
+            "text": "return (u32)int_sqrt(x);"
+          },
+          {
+            "end": 1433,
+            "kind": "ref",
+            "line": 1433,
+            "path": "kernel/rcu/tree_nocb.h",
+            "start": 1433,
+            "text": "ls = nr_cpu_ids / int_sqrt(nr_cpu_ids);"
+          },
+          {
+            "end": 20,
+            "kind": "ref",
+            "line": 20,
+            "path": "lib/math/int_sqrt.c",
+            "start": 20,
+            "text": "unsigned long int_sqrt(unsigned long x)"
+          },
+          {
+            "end": 54,
+            "kind": "ref",
+            "line": 54,
+            "path": "lib/math/int_sqrt.c",
+            "start": 54,
+            "text": "return int_sqrt((unsigned long) x);"
+          },
+          {
+            "end": 80,
+            "kind": "ref",
+            "line": 80,
+            "path": "lib/math/prime_numbers.c",
+            "start": 80,
+            "text": "unsigned long y = int_sqrt(x);"
+          },
+          {
+            "end": 50,
+            "kind": "ref",
+            "line": 50,
+            "path": "lib/math/tests/int_sqrt_kunit.c",
+            "start": 50,
+            "text": "KUNIT_EXPECT_EQ(test, tc-\u003eexpected_result, int_sqrt(tc-\u003ex));"
+          },
+          {
+            "end": 6559,
+            "kind": "ref",
+            "line": 6559,
+            "path": "mm/page_alloc.c",
+            "start": 6559,
+            "text": "new_min_free_kbytes = int_sqrt(lowmem_kbytes * 16);"
+          },
+          {
+            "end": 2303,
+            "kind": "ref",
+            "line": 2303,
+            "path": "mm/vmscan.c",
+            "start": 2303,
+            "text": "inactive_ratio = int_sqrt(10 * gb);"
+          }
+        ],
+        "query": "int_sqrt("
+      },
+      "metrics": {
+        "args": [
+          "/home/user/work/we/bin/we-0127-h",
+          "idx",
+          "refs",
+          "--root",
+          "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+          "--json",
+          "int_sqrt("
+        ],
+        "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/candidate-2g/cache",
+        "exit": 0,
+        "final_db_sidecars_bytes": {
+          "e17d554f564fb944.db": 1768230912
+        },
+        "peak_rss_kib": 4740764,
+        "sampled_peak_db_sidecars_bytes": 1768230912,
+        "sys_s": 4.710952,
+        "user_s": 33.452951,
+        "wall_s": 22.407974027
+      }
+    },
+    "search": {
+      "metrics": {
+        "args": [
+          "/home/user/work/we/bin/we-0127-h",
+          "idx",
+          "search",
+          "--root",
+          "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+          "--json",
+          "int_sqrt"
+        ],
+        "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/candidate-2g/cache",
+        "exit": 1,
+        "final_db_sidecars_bytes": {
+          "e17d554f564fb944.db": 1768230912
+        },
+        "peak_rss_kib": 3928984,
+        "sampled_peak_db_sidecars_bytes": 1768230912,
+        "sys_s": 3.186137,
+        "user_s": 26.924941,
+        "wall_s": 19.81021816
+      },
+      "stderr": "we idx search: idx: partial analysis results in index; structural query refused: idx search: incomplete analysis (partial); fix the input or rebuild with we idx build"
+    },
+    "stats": {
+      "metrics": {
+        "args": [
+          "/home/user/work/we/bin/we-0127-h",
+          "idx",
+          "stats",
+          "--root",
+          "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+          "--json"
+        ],
+        "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/candidate-2g/cache",
+        "exit": 1,
+        "final_db_sidecars_bytes": {
+          "e17d554f564fb944.db": 1768230912
+        },
+        "peak_rss_kib": 4670832,
+        "sampled_peak_db_sidecars_bytes": 1768230912,
+        "sys_s": 5.774092,
+        "user_s": 46.174092,
+        "wall_s": 33.464080435
+      },
+      "stderr": "we idx stats: idx: partial analysis results in index; structural query refused"
+    },
+    "sym-nvme_init_ctrl": {
+      "metrics": {
+        "args": [
+          "/home/user/work/we/bin/we-0127-h",
+          "idx",
+          "sym",
+          "--root",
+          "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+          "--json",
+          "nvme_init_ctrl"
+        ],
+        "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/candidate-2g/cache",
+        "exit": 1,
+        "final_db_sidecars_bytes": {
+          "e17d554f564fb944.db": 1768230912
+        },
+        "peak_rss_kib": 4258248,
+        "sampled_peak_db_sidecars_bytes": 1768230912,
+        "sys_s": 3.215973,
+        "user_s": 27.353872,
+        "wall_s": 20.233063219
+      },
+      "stderr": "we idx sym: idx: partial analysis results in index; structural query refused: idx sym: incomplete analysis (partial); fix the input or rebuild with we idx build"
+    },
+    "sym-start_kernel": {
+      "metrics": {
+        "args": [
+          "/home/user/work/we/bin/we-0127-h",
+          "idx",
+          "sym",
+          "--root",
+          "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+          "--json",
+          "start_kernel"
+        ],
+        "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/candidate-2g/cache",
+        "exit": 1,
+        "final_db_sidecars_bytes": {
+          "e17d554f564fb944.db": 1768230912
+        },
+        "peak_rss_kib": 4492876,
+        "sampled_peak_db_sidecars_bytes": 1768230912,
+        "sys_s": 3.222524,
+        "user_s": 27.308849,
+        "wall_s": 20.316405815
+      },
+      "stderr": "we idx sym: idx: partial analysis results in index; structural query refused: idx sym: incomplete analysis (partial); fix the input or rebuild with we idx build"
+    },
+    "sym-wake_up_process": {
+      "metrics": {
+        "args": [
+          "/home/user/work/we/bin/we-0127-h",
+          "idx",
+          "sym",
+          "--root",
+          "/home/user/work/we/dist/index-applicability-pilot/linux-7.0.11",
+          "--json",
+          "wake_up_process"
+        ],
+        "cache": "/home/user/work/we/dist/plan-0127/we-0127-h/candidate-2g/cache",
+        "exit": 1,
+        "final_db_sidecars_bytes": {
+          "e17d554f564fb944.db": 1768230912
+        },
+        "peak_rss_kib": 4260256,
+        "sampled_peak_db_sidecars_bytes": 1768230912,
+        "sys_s": 3.2639110000000002,
+        "user_s": 27.169618,
+        "wall_s": 20.075773607
+      },
+      "stderr": "we idx sym: idx: partial analysis results in index; structural query refused: idx sym: incomplete analysis (partial); fix the input or rebuild with we idx build"
+    }
+  },
+  "freshness_on_copy": {
+    "append": {
+      "check_after": {
+        "fresh": true,
+        "message": "index ok (1 files, 3 decls, 0 docs)"
+      },
+      "check_before": {
+        "fresh": false,
+        "message": "index stale: file content changed: lib/math/int_sqrt.c (run: we idx build)"
+      },
+      "equal_clean": true,
+      "first": {
+        "action": "sym",
+        "count": 1,
+        "hits": [
+          {
+            "end": 73,
+            "kind": "func",
+            "name": "added_probe",
+            "path": "lib/math/int_sqrt.c",
+            "start": 73
+          }
+        ],
+        "query": "added_probe"
+      }
+    },
+    "delete": {
+      "check_after": {
+        "fresh": true,
+        "message": "index ok (0 files, 0 decls, 0 docs)"
+      },
+      "check_before": {
+        "fresh": false,
+        "message": "index stale: file set changed (run: we idx build)"
+      },
+      "equal_clean": true,
+      "first": {
+        "action": "sym",
+        "count": 0,
+        "query": "int_edit"
+      }
+    },
+    "edit": {
+      "check_after": {
+        "fresh": true,
+        "message": "index ok (1 files, 2 decls, 0 docs)"
+      },
+      "check_before": {
+        "fresh": false,
+        "message": "index stale: file content changed: lib/math/int_sqrt.c (run: we idx build)"
+      },
+      "equal_clean": true,
+      "first": {
+        "action": "sym",
+        "count": 1,
+        "hits": [
+          {
+            "end": 40,
+            "kind": "func",
+            "name": "int_edit",
+            "path": "lib/math/int_sqrt.c",
+            "start": 20
+          }
+        ],
+        "query": "int_edit"
+      }
+    },
+    "rename": {
+      "check_after": {
+        "fresh": true,
+        "message": "index ok (1 files, 3 decls, 0 docs)"
+      },
+      "check_before": {
+        "fresh": false,
+        "message": "index stale: file content changed: lib/math/int_probe.c (run: we idx build)"
+      },
+      "equal_clean": true,
+      "first": {
+        "action": "sym",
+        "count": 1,
+        "hits": [
+          {
+            "end": 40,
+            "kind": "func",
+            "name": "int_edit",
+            "path": "lib/math/int_probe.c",
+            "start": 20
+          }
+        ],
+        "query": "int_edit"
+      }
+    }
+  },
+  "full_plan_closed": false,
+  "gnu_grep_refs": {
+    "grep_hits": 30,
+    "idx_hits": 30,
+    "same_sorted_multiset": true
+  },
+  "old_store_check": {
+    "fresh": false,
+    "message": "index invalid: index store metadata incompatible: policy, analyzer or format set changed (run: we idx build)"
+  },
+  "partial_file_probe": {
+    "baseline.tsv": {
+      "by_format": {
+        "bash": {
+          "partial": 14
+        },
+        "c": {
+          "partial": 1459
+        },
+        "c-family": {
+          "partial": 475
+        },
+        "cpp": {
+          "partial": 1
+        },
+        "rust": {
+          "partial": 1
+        }
+      },
+      "digest": "ea5a5145b9cc3626fd365d2ef222d59adc6cdb989bd040348510a1ffa51d1c87"
+    },
+    "final-sample.tsv": {
+      "by_format": {
+        "bash": {
+          "complete": 14
+        },
+        "c": {
+          "complete": 802,
+          "partial": 657
+        },
+        "c-family": {
+          "complete": 265,
+          "partial": 210
+        },
+        "cpp": {
+          "partial": 1
+        },
+        "rust": {
+          "complete": 1
+        }
+      },
+      "digest": "702c964c22058e099a04ce2cfe4cf6c487253f0deb7054437d8f61a9606115e8"
+    }
+  },
+  "product_budget_changed": false,
+  "small_export_valid_v2": true,
+  "source_digests": {
+    "bin/we-0127-h": "6800e1dc0ea40f9c069bb16ae88fd1bd699dbfc8285ead6ba1b8adf4194ddb59",
+    "dist/plan-0127/we-0127-h/types-overlay.go": "24ddf1c957912707ba702a681cd46ea5d1a500849c388c415f414999fe2d6579",
+    "internal/ext-idx/builtin.go": "e1a25cc09a8587c7a55d2bd87b6c4c01510434ff420c6dc82d8d52c118feeec5",
+    "internal/ext-idx/idx-bash.lua": "5e25cacb881fd7a76e019d30d0c1933efef0c624a1fa8aa4f4af37d0fa9f2363",
+    "internal/ext-idx/idx-c-family.lua": "cebb544c900b4e900f8f0331dafe3296845b9474c63a4be37600fd0b435978d3",
+    "internal/ext-idx/idx-rust.lua": "ef2ca56fb51182f1694dfe43f3b6e08db54471dcf05fab3bf35449fa3cd98556",
+    "internal/idx/store.go": "1575ac7ce720bb064b6d90746a14f4a48a2eec0304e132a597ee0b3e22c532cc"
+  },
+  "store_counts": {
+    "analyzer_version": "builtin-polyglot-outline-boundaries",
+    "built_ns": "1798611023157275367",
+    "files": 65804,
+    "freelist_count": 0,
+    "generation": "1",
+    "imports": 0,
+    "kind": {
+      "bash": 1055,
+      "c": 36483,
+      "c-family": 26526,
+      "cpp": 4,
+      "doc": 1037,
+      "python": 354,
+      "rust": 345
+    },
+    "page_count": 431697,
+    "page_size": 4096,
+    "partial": {
+      "0": 64936,
+      "1": 868
+    },
+    "partial_by_format": {
+      "c": 657,
+      "c-family": 210,
+      "cpp": 1
+    },
+    "partial_examples": [
+      "arch/arc/include/asm/entry-arcv2.h",
+      "arch/arc/include/asm/entry-compact.h",
+      "arch/arc/include/asm/irqflags-arcv2.h",
+      "arch/arc/include/asm/irqflags-compact.h",
+      "arch/arc/include/asm/linkage.h",
+      "arch/arc/include/asm/mmu-arcv2.h",
+      "arch/arc/kernel/unwind.c",
+      "arch/arc/plat-hsdk/platform.c",
+      "arch/arc/plat-sim/platform.c",
+      "arch/arc/plat-tb10x/tb10x.c"
+    ],
+    "sections": 1480,
+    "symbols": 7022096,
+    "user_version": 0
+  },
+  "store_unchanged_during_queries": true
+}

@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	embeddedAnalyzerVersion = "builtin-polyglot-linux-limits"
+	embeddedAnalyzerVersion = "builtin-polyglot-outline-boundaries"
 	embeddedFormatList      = "go,doc,c,cpp,c-family,csharp,rust,lua,python,js,ts,bash"
 	maxAnalyzerFileBytes    = 1 << 20
 )

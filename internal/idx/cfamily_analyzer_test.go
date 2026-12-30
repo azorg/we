@@ -107,6 +107,24 @@ int last() { return 1; } int last(int x) { return x; }
 			{"prototype", "set", "", 2, 2}, {"prototype", "set", "", 4, 4},
 			{"func", "last", "", 9, 9}, {"func", "last", "", 9, 9},
 		}},
+		{"outline macro boundaries", "macros.h", `#define make_defs(x) x
+make_defs(a)
+IMPORTED_DEFS(b)
+int kept(void) { return 1; }
+IMPORTED_DEFS(c) { return 2; }
+int next(int);
+IMPORTED_DEFS(d)
+`, false, []analysisRow{
+			{"macro", "make_defs", "", 1, 1}, {"func", "kept", "", 4, 4}, {"prototype", "next", "", 6, 6},
+		}},
+		{"aggregate attribute suffix", "aggregate.h", `struct Named { int x; } __packed __aligned(8);
+struct { int x; } saved __attribute((common));
+int kept(void);
+`, false, []analysisRow{{"struct", "Named", "", 1, 1}, {kind: "prototype", name: "kept", start: 1 + 2, end: 1 + 2}}},
+		{"partial macro invocation", "cut.h", "int ready();\nIMPORTED_DEFS(a", true,
+			[]analysisRow{{"prototype", "ready", "", 1, 1}}},
+		{"partial function declaration", "cut.c", "int ready();\nint cut(void)", true,
+			[]analysisRow{{"prototype", "ready", "", 1, 1}}},
 		{"partial namespace", "cut.hpp", "int ready();\nnamespace sample {\nint kept() { return 1; }\nclass Lost {", true,
 			[]analysisRow{{"prototype", "ready", "", 1, 1}, {"func", "kept", "sample", 3, 3}}},
 		{"partial raw string", "cut.cpp", "int ready();\nconst auto s = R\"x(\nint fake();", true,

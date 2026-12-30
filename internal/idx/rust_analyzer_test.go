@@ -51,6 +51,8 @@ unsafe extern "C" {
 			{"module", "data", "", 3, 5}, {"struct", "Pair", "", 6, 9},
 			{"struct", "Unit", "", 10, 10}, {"func", "probe", "", 11, 11}, {"func", "foreign", "", 13, 13},
 		}},
+		{"gen identifier in earlier editions", "#[allow(dead_code)]\nmod gen { fn inside() {} }\nfn after() {}", false,
+			[]analysisRow{{"module", "gen", "", 1, 2}, {"func", "inside", "gen", 2, 2}, {"func", "after", "", 1 + 2, 1 + 2}}},
 		{"owners and generics", `mod a {
     pub trait Read<'a> {
         #[allow(dead_code)]

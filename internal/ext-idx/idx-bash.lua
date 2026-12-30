@@ -40,7 +40,8 @@ end
 local function bash(src, max_rows)
   local name, first, quote
   local heredocs, head = {}, 1
-  local depth, result = 0, {}
+  local substitutions = {}
+  local depth, arithmetic, result = 0, 0, {}
   local lineNo = 0
   local function emit(kind, symbol, first_line, last_line)
     if #result >= max_rows then error("row limit") end
@@ -76,6 +77,24 @@ local function bash(src, max_rows)
         local ch = line:sub(i,i)
         if ch == string.char(92) and quote ~= "'" then
           visible[i-offset], visible[i+1-offset], i = " ", " ", i+1
+        elseif arithmetic > 0 then
+          if ch == '(' then
+            if arithmetic >= 4096 then error('nesting limit') end
+            arithmetic = arithmetic + 1
+          elseif ch == ')' then arithmetic = arithmetic - 1 end
+          visible[i-offset] = ' '
+        elseif quote ~= "'" and line:sub(i,i+2) == '$((' then
+          -- Arithmetic expansion is a delimiter group; its shifts are not
+          -- heredoc redirections, including inside command substitutions.
+          arithmetic = 2
+          visible[i-offset], visible[i+1-offset], visible[i+2-offset] = ' ', ' ', ' '
+          i = i + 2
+        elseif quote ~= "'" and quote ~= '`' and line:sub(i,i+1) == '$(' then
+          if #substitutions >= 4096 then error('nesting limit') end
+          substitutions[#substitutions+1] = {quote, 1}
+          quote = nil
+          visible[i-offset], visible[i+1-offset] = ' ', ' '
+          i = i + 1
         elseif quote then
           if ch == quote then quote = nil end
           visible[i-offset] = " "
@@ -83,6 +102,16 @@ local function bash(src, max_rows)
           quote, visible[i-offset] = ch, " "
         elseif ch == "#" and (i == 1 or line:sub(i-1,i-1):match("[%s;]")) then
           break
+        elseif #substitutions > 0 and (ch == '(' or ch == ')') then
+          local frame = substitutions[#substitutions]
+          if ch == '(' then
+            if frame[2] >= 4096 then error('nesting limit') end
+            frame[2] = frame[2] + 1
+          else
+            frame[2] = frame[2] - 1
+            if frame[2] == 0 then quote = frame[1]; substitutions[#substitutions] = nil end
+          end
+          visible[i-offset] = ' '
         elseif line:sub(i,i+2) == "<<<" then
           visible[i-offset], visible[i+1-offset], visible[i+2-offset] = "<", "<", "<"
           i = i + 2
@@ -101,6 +130,7 @@ local function bash(src, max_rows)
         else
           visible[i-offset] = ch
         end
+        if #substitutions > 0 then visible[i-offset] = ' ' end
         if i-offset>=1024 then
           pieces[#pieces+1]=table.concat(visible)
           visible={}
@@ -141,7 +171,7 @@ local function bash(src, max_rows)
       end
     end
   end
-  if name or heredocs[head] or quote then return result, 'partial' end
+  if name or heredocs[head] or quote or arithmetic > 0 or #substitutions > 0 then return result, 'partial' end
   return result, 'complete'
 end
 
@@ -153,7 +183,7 @@ end
 return {
   contract = 1,
   id = "bash",
-  version = 1,
+  version = 2,
   languages = {
     bash = {
       extensions = { "bash", "sh" },

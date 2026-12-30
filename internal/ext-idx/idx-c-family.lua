@@ -171,14 +171,25 @@ local nonname = {
   ['long']=true, ['short']=true, ['signed']=true, ['unsigned']=true, ['auto']=true,
   ['const']=true, ['volatile']=true, ['struct']=true, ['class']=true, ['enum']=true, ['union']=true,
 }
-local attr = {__attribute__=true, __declspec=true, alignas=true, _Alignas=true}
+local attr = {__attribute__=true, __attribute=true, __declspec=true, __aligned=true, __printf=true, alignas=true, _Alignas=true}
+
+-- Recognize declaration-like extensions even when their definition lives in
+-- an include. Do not treat arbitrary bare identifiers as complete input.
+local outline_bare = {MACHINE_END=true, TEST_HARNESS_MAIN=true, DECLARE_VM_GET_PAGE_PROT=true}
+local outline_call = {
+  module_init=true, module_exit=true, early_initcall=true, late_initcall=true,
+  subsys_initcall=true, device_initcall=true, fs_initcall=true,
+  builtin_platform_driver=true, module_platform_driver=true,
+  module_pci_driver=true, module_serio_driver=true,
+}
 
 local function analyze(language, src, max_rows)
   cpp = language ~= 'c'
   local maxrows = max_rows
-  local records = {}
+  local records, macros = {}, {}
   local function emit(kind, name, owner, start, last)
     if #records >= maxrows then error('limit:rows') end
+    if kind == 'macro' then macros[name] = true end
     records[#records + 1] = {p=start.p, order=#records + 1, row={kind, name, owner, start.line, last}}
   end
   local ts, partial = lex(src, emit)
@@ -186,6 +197,27 @@ local function analyze(language, src, max_rows)
   local function after(i)
     local mate = ts[i] and ts[i].mate
     return (mate and mate > i and mate or i) + 1
+  end
+
+  local function outline_macro(i, stop, owner, member)
+    -- A standalone, balanced function-like macro can supply its own
+    -- declaration terminator or introduce a body. Do not consume a following
+    -- declaration as part of its signature. Never skip an unmatched group.
+    local name = s(i)
+    local next = i + 1
+    if ident(name) and not member and (outline_bare[name] or macros[name] and name:match('^_*[A-Z][A-Z_0-9]+$')) and
+       (next == stop or (ts[next].line > ts[i].line and ident(s(next)))) then return next end
+    if not ident(name) or nonname[name] or attr[name] or (member and name == owner) or
+       not (macros[name] or outline_call[name] or name:match('^_*[A-Z][A-Z_0-9]+$')) or s(i + 1) ~= '(' then return end
+    local close = ts[i + 1].mate
+    if not close then return end
+    next = close + 1
+    if s(next) == '{' then
+      local body = ts[next].mate
+      if body and body < stop then return body + 1 end
+    elseif next == stop or (ts[next].line > ts[close].line and ident(s(next))) then
+      return next
+    end
   end
 
   local function skip_attr(i)
@@ -323,8 +355,10 @@ local function analyze(language, src, max_rows)
   local function starts_prototype(i)
     -- A declarator for the just-closed aggregate needs no type prefix.
     -- A second name before the parameter list suggests a new declaration.
+    local start = i
     i = skip_attr(i)
-    if not ident(s(i)) then return false end
+    while s(i) == '__packed' do i = skip_attr(i + 1) end
+    if start ~= i or not ident(s(i)) then return false end
     i = i + 1
     while s(i) == '*' or (cpp and (s(i) == '&' or s(i) == '&&')) or
           s(i) == 'const' or s(i) == 'volatile' or s(i) == 'restrict' do i = i + 1 end
@@ -336,7 +370,9 @@ local function analyze(language, src, max_rows)
   scope = function(i, stop, owner, member, depth)
     if depth > max_scope then error("limit:scope") end
     while i < stop do
-      if s(i) == ';' then i = i + 1
+      local next = outline_macro(i, stop, owner, member)
+      if next then i = next
+      elseif s(i) == ';' then i = i + 1
       elseif member and (s(i) == 'public' or s(i) == 'private' or s(i) == 'protected') and s(i + 1) == ':' then
         i = i + 2
       else
@@ -447,7 +483,7 @@ end
 return {
   contract = 1,
   id = "c-family",
-  version = 1,
+  version = 2,
   languages = {
     c = {
       extensions = { "c" },

@@ -7,7 +7,7 @@ local closer = {[')']=true, [']']=true, ['}']=true}
 local keywords = {}
 for word in string.gmatch([[as async await break const continue crate dyn else enum extern false fn
   for if impl in let loop match mod move mut pub ref return self Self static struct super trait true
-  type unsafe use where while abstract become box do final gen macro override priv try typeof
+  type unsafe use where while abstract become box do final macro override priv try typeof
   unsized virtual yield]], '%S+') do keywords[word] = true end
 
 -- The host guarantees UTF-8. Non-ASCII bytes are kept together with identifier
@@ -420,7 +420,7 @@ end
 return {
   contract = 1,
   id = "rust",
-  version = 1,
+  version = 2,
   languages = {
     rust = {
       extensions = { "rs" },
