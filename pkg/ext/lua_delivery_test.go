@@ -51,7 +51,7 @@ function invoke() return we.task.deliver(last,"insert") end`)
 	run := func(key string) {
 		t.Helper()
 		d = TaskDelivery{}
-		if err := handlers[key](ctx, key); err != nil {
+		if _, err := handlers[key](ctx, key); err != nil {
 			t.Fatal(err)
 		}
 		select {
@@ -60,11 +60,11 @@ function invoke() return we.task.deliver(last,"insert") end`)
 			t.Fatal("missing result")
 		}
 	}
-	if err := handlers["abort"](ctx, "abort"); err == nil || d.Done != nil {
+	if _, err := handlers["abort"](ctx, "abort"); err == nil || d.Done != nil {
 		t.Fatal("aborted handler scheduled a delivery")
 	}
 	run("insert")
-	if err := handlers["replay"](ctx, "replay"); err == nil {
+	if _, err := handlers["replay"](ctx, "replay"); err == nil {
 		t.Fatal("reused previous shortcut")
 	}
 	if _, err := r.Invoke(ctx, "attempt", nil); err == nil {

@@ -2,6 +2,13 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-30 — PLAN-0122: TTS-команды, голоса, паритет и горячие клавиши
+
+- Добавлены `we say`/`we say-test` и TUI `/say`/`/say-test`, `say-list`/`say-select`, `say-read`, `say-engine`, `say-player`, `say-settings`, `say-stop`; голосовой ввод — `we voice*`/`/voice*`. Команды плоские, дефисные; паритет CLI/TUI проверяется `command-map-check`. Решения D-296–D-303, SPEC-Y, QA-0119.
+- `extensions/voice/voice_helper.py`: `say` (текст/файл до 64 КиБ, порции `chunk`, Markdown-очистка, лимит речи 12 КиБ), выбор языка `auto|ru|en|mixed`, тандем RU/EN (`--lang-switch`, модели `piper_model`/`piper_model_en`), `--out FILE` (WAV/MP3/OGG, атомарная запись 0600, отказ при существующем файле), список/проверка голосов `voices`. Самотест расширен.
+- CLI: cbreak-режим в `internal/cliui` для прерывания `Escape`/`Ctrl+C` с переводом строки; `internal/cmd/say.go`, `voice.go`, справка, тесты. TUI-команды расширения `extensions/voice/main.lua`, манифест, doc.lua/SKILL, README.
+- Горячие клавиши: единая таблица умолчаний в SPEC-Y §9.1 (`alt+v`, `alt+x`, `alt+r`, фиксированный `Escape`); настройка через `~/.we/ext-config/voice.yaml`, `we voice-shortcuts [NAME [KEY]|reset|--defaults]`, `we voice-shortcuts-wizard` и паритетные TUI-команды. Живые проверки CLI/TUI (tmux) и тесты PASS; `make handbook`, `trace-check`, `command-map-check`, `docs-i18n-check`, `commands-check`, `man-check`, `blanklines-check`, `doc-ids-check` PASS. Push не выполнялся (`D-07`).
+
 ## 2026-12-30 — PLAN-0127: продуктовый кандидат 2 ГиБ и C-family
 
 [QA-0118](doc/ai/qa/0118.linux-index-budget.md): исправлены границы BPF/SEC, machine-описателей, ограниченных linker/GAS-блоков и `operator->`, добавлены отрицательные контроли. На прежних 868 частичных путях осталось 222; fail-closed не изменён. Кандидат `MaxStoreBytes` — 2 ГиБ с sidecar (D-291), утверждение за Автором. Старый снимок отклонён по версии; свежесть на копии `int_sqrt.c` 5/5. Холодная БД опубликована: 65804 файлов, 7024013 объявлений, 224 `partial`; `check` свежий, глобальная выдача и экспорт отказали. Два новых `partial` разобраны в протоколе. BUG-0171 и этап 1 открыты. Коммита и push нет.

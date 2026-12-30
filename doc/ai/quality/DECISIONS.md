@@ -2571,7 +2571,6 @@ D-232 ПРИНЯТО 2026-12-24 (вариант C, согласован с Ав�
 
 Кандидат этапа 1 ([QA-0117](../qa/0117.linux-index-outline.md), [QA-0118](../qa/0118.linux-index-budget.md)): в коде установлен потолок `MaxStoreBytes` **2 ГиБ** (2147483648 Б) суммарно для БД, журнала, WAL и SHM. Основание — повторная холодная публикация QA-0117: БД около 1,6 ГиБ, точные байты и наблюдавшийся пик с sidecar — в JSON QA-0117. Исходный потолок в 1 ГиБ для этой схемы на данном входе недостаточен. Подтверждение кандидата — за Автором при ревью. Защита файлов, атомарность и fail-closed не меняются. Пересмотр на ревью, после замера обновления полной БД или при изменении схемы (RS-0064).
 
-
 `D-292` ПРИНЯТО делегированным координатором Автора 2026-12-30 (G1, [PLAN-0122](../plans/0122.plan-voice.md)): этап C закрыт как исследование. C.1–C.4 опираются на RS-0046–RS-0066; быстрый профиль — CPU `whisper.cpp base`, Silero VAD `0.5`, явный `ru` или `en` на фразу, предпросмотр с ручной отправкой; `small` — отдельный медленный профиль. Автоопределение языка и смешанная речь отложены; облачного резерва нет. C.5 (Vulkan) — SKIP для предпросмотра; вернуться только при превышении порога задержки на целевой машине. Пороги [RS-0066](../research/0066.voice-c-close.md) §6 — предлагаемые цели приёмки, не утверждённые результаты. Независимый test не открыт, живая речь не принята. Автоотправка выключена по умолчанию; до согласования порогов, независимого теста и отдельного решения её включение недоступно.
 
 | Факт | Источник (URL или файл:строка) | Дата сверки | Уверенность |
@@ -2606,3 +2605,94 @@ D-232 ПРИНЯТО 2026-12-24 (вариант C, согласован с Ав�
 | Финальная запись и преобразование Markdown уже имеют общее API хоста | [RS-0041](../research/0041.voice-final-events.md) §5 | 2026-12-28 | высокая для регрессов фронтенда |
 
 Пересмотр при изменении протокола, прав, границ доверия, платформы или после инцидента, не позднее 2027-06-30.
+
+`D-295` ПРИНЯТО Автором 2026-12-30 (жалоба: во время записи `Alt+V` не работает, во время проигрывания `Alt+R` не отключает вывод; указание: остановку звукового ввода/вывода делать по `Escape`). `Escape` MUST останавливать активную голосовую операцию (запись, подтверждение лимита, распознавание, воспроизведение и ожидание остановки) и MUST NOT поглощать штатное действие TUI в простое и предпросмотре. Для этого расширение MAY зарегистрировать `escape`; хост вызывает обработчик перед `app.interrupt` и считает нажатие обработанным только при возврате `true` без ошибки; `nil`, `false` или ошибка оставляют штатный `Escape`. Остальные сочетания по-прежнему только Ctrl/Alt + латинская буква, возврат игнорируется. `Alt+R` во время воспроизведения останавливает его (включая `/voice-test-read`). Занятая Lua VM из-за опроса задач не должна блокировать сочетания: разобранный файл правил `perm` кэшируется ограниченно с проверкой размера и `mtime` при каждом обращении и явным сбросом при записи; проверка доверия, политики и установки остаётся на каждом использовании. Реализация: `pkg/ext/lua.go`, `internal/cmd/ext_runtime.go`, `internal/tui/editor.go`, `internal/tui/interface.go`, `internal/perm/service.go`, `extensions/voice/main.lua`; SPEC-D §5.2/§5.13, SPEC-Q `AC-VOICE-05`, manual extensions RU/EN, handbook; [BUG-0175](../bugs/0175.voice-active-control.md). Push не выполнялся (`D-07`).
+
+| Факт | Источник (URL или файл:строка) | Дата сверки | Уверенность |
+|---|---|---|---|
+| Обработчик сочетания принимает возврат `true` как заявление `escape`; занятая VM по-прежнему не ставит нажатие в очередь | `pkg/ext/lua.go:2414`, `internal/tui/editor.go:1408` | 2026-12-30 | высокая |
+| Разобранное хранилище правил кэшируется по размеру и `mtime`, запись сбрасывает кэш | `internal/perm/service.go:156`, `internal/perm/cache_test.go` | 2026-12-30 | высокая |
+| Голосовое расширение заявляет `escape` только в активных состояниях и останавливает чтение переключением | `extensions/voice/main.lua:1040`, `extensions/voice/main_test.lua` | 2026-12-30 | высокая |
+
+Пересмотр при изменении контракта сочетаний, прав, хранилища правил или после инцидента, не позднее 2027-03-30.
+
+`D-296` ПРИНЯТО Автором 2026-12-30 (указание: ввести команду для CLI и TUI для проговаривания заданной фразы или чтения Markdown/текстового файла, с флагами `--file|-f|-file|--f` и языка, выводом текста на stdout в CLI и в области транскрипта в TUI, прерыванием `Escape`, детерминированной фразой без текста и последним ответом LLM в TUI; уточнить спецификацию). Команда CLI — `we say [--lang ru|en] [--file FILE] [TEXT...]`; команда расширения TUI — `/say [--lang ru|en] [--file PATH] [TEXT...]`. Обе используют один локальный помощник и движок (REQ-VOICE-003/004/007); ядро не получает аудиозависимостей, а CLI-апплет только вызывает внешний `we-voice-helper` из `PATH` и при его отсутствии завершается понятной ошибкой. Без текста CLI говорит фиксированную фразу («Проверка голоса.»/«Voice check.»), TUI — последний успешный ответ текущего сеанса или ту же фразу. Язык: `--lang`, иначе `read_language`, иначе кириллица в известном тексте, иначе `language`; для Piper добавлены `piper_model_en`/`piper_sha256_en` (иначе общая пара `piper_model`/`piper_sha256`). Файл — обычный UTF-8 до 64 КиБ без следования конечной символической ссылке; Markdown очищается от разметки для речи, итог до 12 КиБ; текст передаётся помощнику только через stdin JSON и не попадает в argv/логи. CLI печатает порции на stdout по мере речи; TUI получает `chunk`-события и показывает их в транскрипте. `Escape`/`Alt+X`/`/voice-stop` останавливают проговаривание; ошибка не раскрывает содержимое. Реализация: `internal/cmd/say.go`, `internal/cmd/help.go`, `internal/cmd/cmd.go`, `extensions/voice/main.lua`, `extensions/voice/voice_helper.py`, `extensions/voice/manifest.yaml`; SPEC-D §5.13, SPEC-Q `AC-VOICE-07`, SPEC-W `W-TREE-CLI`, `TRACE-MAP.tsv`, manual/man RU+EN. Push не выполнялся (`D-07`).
+
+| Факт | Источник (URL или файл:строка) | Дата сверки | Уверенность |
+|---|---|---|---|
+| CLI-апплеты регистрируются в `builtinApplets`, команда расширения доступна как `/say` в TUI | `internal/cmd/cmd.go`, `internal/cmd/ext_runtime.go` | 2026-12-30 | высокая |
+| Помощник уже принимает JSON-команды через stdin и ограниченные события через stdout | `extensions/voice/voice_helper.py:52`, `:760` | 2026-12-30 | высокая |
+| Область транскрипта TUI получает уведомления расширения через `we.ui.notify` | `internal/tui/uihost.go:116`, `internal/tui/transcript.go:458` | 2026-12-30 | высокая |
+
+Пересмотр при изменении протокола помощника, состава голосовых команд, языковых моделей или после инцидента, не позднее 2027-03-30.
+
+`D-297` ПРИНЯТО Автором 2026-12-30 (уточнения к D-296: команда TUI должна называться `/voice-say`, `/voice-test-read` больше не нужна, вместо неё `/voice-say-test` с тестовой фразой текущего языка; русский диктор должен читать английские фрагменты по-английски; нужна возможность выбирать голос диктора). Команды TUI: `/voice-say` (замена `/say`), `/voice-say-test` (эквивалент `/voice-say` с фразой «Привет! Это тестовая фраза для проверки.» для `ru` или «Hello! This is a test phrase for checking.» для `en`) и `/voice-voice [--lang ru|en] [NAME]` (список или выбор голоса). `/voice-test-read` удалена; её прежние пробы заменены `/voice-say` и `/voice-say-test`. Тестовая фраза по умолчанию для `we say` без текста и `/voice-say` без текста (если нет последнего ответа) — та же пара. Смешанный RU/EN текст в помощнике делится на латинские и кириллические фрагменты и читается соответствующим голосом: для Piper английский фрагмент — `piper_model_en`, если задан, иначе основной моделью; для eSpeak — `en-us` (заданный `voice` применяется к основному языку). Выбор голоса Piper идёт через режим помощника `voices`: точное имя `.onnx` с соседним `.json`, SHA-256, сохранение `piper_model`/`piper_sha256` (или `piper_model_en`/`piper_sha256_en`) и `tts_engine=piper`; каталог `piper_voice_dir`, по умолчанию каталог модели или `$HOME/.local/share/we-voice/voices`; для eSpeak сохраняется проверенное `voice`. Реализация: `extensions/voice/main.lua`, `extensions/voice/voice_helper.py`, `extensions/voice/manifest.yaml`, `internal/cmd/say.go`, `internal/cmd/help.go`; SPEC-D `REQ-VOICE-007/008`, SPEC-Q `AC-VOICE-07/08`, `TRACE-MAP.tsv`, manual/man RU+EN, QA-0119. Push не выполнялся (`D-07`).
+
+| Факт | Источник (URL или файл:строка) | Дата сверки | Уверенность |
+|---|---|---|---|
+| Режим `voices` читает только обычные `.onnx` и `.json` в заданном каталоге и возвращает SHA-256 | `extensions/voice/voice_helper.py`, `voices()` | 2026-12-30 | высокая |
+| `/voice-say` и `/voice-say-test` регистрируются в `register()` и вызываются через `invoke` | `extensions/voice/main.lua`, `extensions/voice/manifest.yaml` | 2026-12-30 | высокая |
+
+Пересмотр при изменении голосовых команд, формата голосов или после инцидента, не позднее 2027-03-30.
+
+
+`D-298` ПРИНЯТО Автором 2026-12-30 (указание: если принимается команда `/say`, то `/voice-say` больше не нужна — удалить; паритет CLI). Итоговые команды: TUI — `/say [--lang ru|en] [--file PATH] [TEXT...]`, `/say-test [--lang ru|en]`, `/voice-voice [--lang ru|en] [NAME]`; CLI — `we say [--lang ru|en] [--file FILE] [TEXT...]`, `we say-test [--lang ru|en]`. `/voice-say` и `/voice-say-test`, а также CLI-псевдонимы `voice-say`/`voice-say-test` удалены; `/voice-test-read` удалена ранее D-297. CLI и TUI используют один и тот же помощник и настройки; `we say-test` эквивалентен `/say-test` (тестовая фраза текущего языка). Реализация: `extensions/voice/main.lua`, `extensions/voice/manifest.yaml`, `internal/cmd/say.go`, `internal/cmd/cmd.go`, `internal/cmd/help.go`, `internal/cmd/say_test.go`; SPEC-D `REQ-VOICE-007`, SPEC-Q `AC-VOICE-07`, SPEC-W `W-TREE-CLI`, `TRACE-MAP.tsv`, manual/man RU+EN, SKILL/doc.lua, QA-0119. Push не выполнялся (`D-07`).
+
+| Факт | Источник (URL или файл:строка) | Дата сверки | Уверенность |
+|---|---|---|---|
+| Команды `/say` и `/say-test` зарегистрированы в манифесте и `register()` | `extensions/voice/manifest.yaml`, `extensions/voice/main.lua` | 2026-12-30 | высокая |
+| CLI-апплеты `say` и `say-test` зарегистрированы в `builtinApplets` | `internal/cmd/cmd.go`, `internal/cmd/say.go` | 2026-12-30 | высокая |
+
+Пересмотр при изменении имён голосовых команд или после инцидента, не позднее 2027-03-30.
+
+
+`D-299` ПРИНЯТО Автором 2026-12-30 (обратное к прежнему эксперименту: по умолчанию весь текст проговаривает один выбранный диктор, а тандем двух голосов RU/EN включается явно). Флаг `--switch` (также `--lang-switch`, `--tandem`) у `we say` и `/say` включает деление смешанного текста по письменности и озвучивание английских фрагментов английским голосом (`piper_model_en` для Piper, `en-us` для eSpeak) при наличии; без флага весь текст озвучивается основным голосом, даже если в нём есть английские слова. Прежний флаг `--no-switch` удалён. Реализация: `extensions/voice/main.lua`, `extensions/voice/voice_helper.py`, `internal/cmd/say.go`, `internal/cmd/help.go`, тесты `main_test.lua`, `say_test.go`, self-test помощника; SPEC-D `REQ-VOICE-007`, manual/man RU+EN, SKILL/doc.lua, QA-0119. Push не выполнялся (`D-07`).
+
+| Факт | Источник (URL или файл:строка) | Дата сверки | Уверенность |
+|---|---|---|---|
+| Помощник получает `--lang-switch` только при явном `--switch`; без флага `_runs` возвращает один язык | `extensions/voice/voice_helper.py`, `Job._runs` | 2026-12-30 | высокая |
+| CLI и TUI разбирают `--switch`/`--lang-switch`/`--tandem` одинаково | `internal/cmd/say.go`, `extensions/voice/main.lua` | 2026-12-30 | высокая |
+
+Пересмотр при изменении поведения тандема или после инцидента, не позднее 2027-03-30.
+
+
+`D-300` ПРИНЯТО Автором 2026-12-30 (аудит единообразия команд: разделить голосовые группы по направлению, сохраняемый язык задавать `voice`, а у `say` переопределять его `--lang`). Команды TUI: группа ввода `/voice` (`/voice` без аргументов — диктовка, подкоманды `stop`, `level`, `lang [auto|ru|en]`, `model [base|small]`, `settings`); группа вывода `/say` (`/say [--lang auto|ru|en|mixed] [--file PATH] [TEXT...]`, подкоманды `test`, `list`, `select [--lang ru|en] NAME`, `read [on|off|toggle|status]`, `engine [espeak|piper]`, `player [paplay|aplay|pw-play]`, `settings`, `stop`). CLI-паритет: дерево `we voice <say|say-test|list|select|lang|read|engine|player|settings>`; отдельные апплеты `we say`/`we say-test` и подкоманды `read-lang`/`say lang` удалены. Единственная сохраняемая настройка языка — `language` (`auto|ru|en`, по умолчанию `ru`), задаётся `/voice lang`/`we voice lang` и действует для ввода и как язык вывода по умолчанию; legacy-ключ `read_language` остаётся только для совместимости и синхронизируется. Опция `--lang auto|ru|en|mixed` у `say` действует только на одну команду: `auto` определяет язык по доминирующей письменности (для файла — после подготовки), `ru`/`en` задают один голос, `mixed` включает тандем RU/EN без сохранения; `--switch`/`--tandem` удалены. Помощник принимает `--lang auto|ru|en` и `--lang-switch` (для `mixed`), для `auto` определяет язык по кириллице/латинице и для файла, и для текста; для диктовки `auto` передаётся whisper-cli. Унифицированы соседние команды: `/priv-guard [on|off|status]` вместо `/priv-guard`, `/priv-guard-off`, `/priv-guard-on` (CLI-флаг `--priv-guard-off` остаётся legacy-алиасом `--priv-guard off`); `/web [on|off|status]` без лишних `enable`/`disable`. Реализация: `extensions/voice/main.lua`, `extensions/voice/voice_helper.py`, `extensions/voice/manifest.yaml`, `internal/cmd/say.go`, `internal/cmd/voice.go`, `internal/cmd/cmd.go`, `internal/cmd/help.go`, `internal/tui/command_registry.go`, `internal/tui/priv_guard.go`, `internal/tui/commands.go`, `scripts/tui-tmux-test.py`, тесты; SPEC-D §5.13, SPEC-F `REQ-SEC-059`, SPEC-Q `AC-SEC-08`, SPEC-Y, SPEC-W, `TRACE-MAP.tsv`, manual/man RU+EN, QA-0119. Push не выполнялся (`D-07`).
+
+| Факт | Источник (URL или файл:строка) | Дата сверки | Уверенность |
+|---|---|---|---|
+| `voice` и `say` — две группы команд с общим сохранённым языком и разными `settings` | `extensions/voice/main.lua` (`register`), `internal/cmd/voice.go` | 2026-12-30 | высокая |
+| `--lang mixed` заменяет `--switch` и включает `--lang-switch` в помощнике | `internal/cmd/say.go`, `extensions/voice/voice_helper.py` (`Job._runs`) | 2026-12-30 | высокая |
+| `/priv-guard` и `/web` имеют единый вид `[on|off|status]` | `internal/tui/command_registry.go`, `internal/tui/priv_guard.go`, `internal/tui/commands.go` | 2026-12-30 | высокая |
+
+Пересмотр при изменении имен голосовых команд, языка по умолчанию или после инцидента, не позднее 2027-03-30.
+
+
+`D-301` ПРИНЯТО Автором 2026-12-30 (отклонено дерево подкоманд; важны краткость и лаконичность, паритет CLI/TUI по единой схеме). Голосовые команды — плоские дефисные, без подкоманд: TUI `/voice`, `/voice-stop`, `/voice-level`, `/voice-lang [auto|ru|en]`, `/voice-model [base|small]`, `/voice-settings` (ввод) и `/say`, `/say-test [--lang auto|ru|en]`, `/say-list`, `/say-select [--lang ru|en] NAME`, `/say-read [on|off|toggle|status]`, `/say-engine [espeak|piper]`, `/say-player [paplay|aplay|pw-play]`, `/say-settings`, `/say-stop` (вывод). CLI-апплеты имеют те же имена без ведущего `/`: `we voice`, `we voice-stop`, `we voice-level`, `we voice-lang`, `we voice-model`, `we voice-settings`, `we say`, `we say-test`, `we say-list`, `we say-select`, `we say-read`, `we say-engine`, `we say-player`, `we say-settings`, `we say-stop`; голосовой ввод в CLI не реализуется, а `we voice*` без TUI объясняет это. Сохранённый язык — один `language` (`auto|ru|en`), задаётся `voice-lang`/`/voice-lang`; `--lang auto|ru|en|mixed` у `say` переопределяет его на одну команду; `mixed` включает тандем RU/EN. `/priv-guard [on|off|status]` и `/web [on|off|status]` также плоские с явным аргументом. Реализация: `extensions/voice/main.lua`, `extensions/voice/manifest.yaml`, `internal/cmd/{say.go,voice.go,cmd.go,help.go}`, `internal/tui/{command_registry.go,priv_guard.go,commands.go}`, тесты и `scripts/tui-tmux-test.py`; SPEC-D §5.13, SPEC-Y, SPEC-Q `AC-VOICE-05/07/08/09`, SPEC-W, `TRACE-MAP.tsv`, manual/man RU+EN, QA-0119, AUDIT-0166. Push не выполнялся (`D-07`).
+
+| Факт | Источник (URL или файл:строка) | Дата сверки | Уверенность |
+|---|---|---|---|
+| Плоские команды совпадают в TUI и CLI без ведущего `/` | `extensions/voice/manifest.yaml`, `internal/cmd/cmd.go` | 2026-12-30 | высокая |
+| `--lang mixed` заменяет `--switch`; `voice-lang` задаёт общий язык | `extensions/voice/main.lua`, `internal/cmd/say.go` | 2026-12-30 | высокая |
+
+Пересмотр при изменении имён голосовых команд, языка по умолчанию или после инцидента, не позднее 2027-03-30.
+
+
+`D-302` ПРИНЯТО Автором 2026-12-30 (развитие `/say`: опция сохранения выходного сигнала в файл). Команды `we say` и TUI `/say` принимают `--out FILE` (алиасы `-out`, `--wav`, `-wav`, `-o`); расширение определяется по суффиксу `.wav`, `.mp3` или `.ogg`. При `--out` помощник синтезирует все порции, собирает их PCM и сохраняет звук в новый обычный файл вместо воспроизведения; воспроизведение не запускается. Существующий файл или симлинк отклоняется (`output_exists`), неверный путь/суффикс — `invalid_out`, отсутствие `ffmpeg` для mp3/ogg — `ffmpeg_missing`, сбой кодирования/записи — `encode_failed`/`output_failed`. Временный файл создаётся в каталоге назначения и публикуется атомарным `rename` с правами 0600; размер — до 64 МиБ. Путь передаётся помощнику через stdin JSON, не через argv. `we say-test`/`/say-test` `--out` не принимают. Реализация: `extensions/voice/voice_helper.py`, `extensions/voice/main.lua`, `internal/cmd/say.go`, `internal/cmd/help.go`, тесты `main_test.lua`/`say_test.go`, self-test помощника; SPEC-D §5.13 `REQ-VOICE-007`, SPEC-Y, SPEC-Q `AC-VOICE-07`, `TRACE-MAP.tsv`, manual/man RU+EN, SKILL/doc.lua, QA-0119. Push не выполнялся (`D-07`).
+
+| Факт | Источник (URL или файл:строка) | Дата сверки | Уверенность |
+|---|---|---|---|
+| `say` в tts-режиме принимает `out` и сохраняет WAV/MP3/OGG без запуска проигрывателя | `extensions/voice/voice_helper.py` (`Job.say`, `Job.write_output`) | 2026-12-30 | высокая |
+| CLI и TUI разбирают `--out` и его алиасы одинаково | `internal/cmd/say.go`, `extensions/voice/main.lua` | 2026-12-30 | высокая |
+
+Пересмотр при изменении формата вывода или после инцидента, не позднее 2027-03-30.
+
+
+`D-303` ПРИНЯТО Автором 2026-12-30 (закрепить все горячие клавиши `say`/`voice` в одном разделе спецификации и сделать их настраиваемыми всеми тремя путями по `INV-CFG-002`). Единая таблица умолчаний — SPEC-Y §9.1: `dictation_shortcut=alt+v`, `cancel_shortcut=alt+x`, `read_shortcut=alt+r`, `Escape` фиксирован для прерывания голосовой операции. Значения нормализуются к нижнему регистру, допустим вид `ctrl+[a-z]` или `alt+[a-z]`, дубликаты и неверные значения отклоняются без изменения настроек, сохранённые неверные значения откатываются к умолчанию; изменения применяются после перезапуска TUI. Настройка: прямое редактирование `~/.we/ext-config/voice.yaml`, CLI `we voice-shortcuts [NAME [KEY]|reset|--defaults]` и `we voice-shortcuts-wizard`, TUI-паритет `/voice-shortcuts ...` и `/voice-shortcuts-wizard`; просмотр — `/voice-settings`/`we voice-settings`. Реализация: `extensions/voice/main.lua`, `extensions/voice/manifest.yaml`, `extensions/voice/main_test.lua`, `internal/cmd/voice.go`, `internal/cmd/cmd.go`, `internal/cmd/help.go`, `internal/cmd/say_test.go`, `doc/SPEC/SPEC-Y-text-speech.md` §9.1, SPEC-W `W-TREE-CLI`, `TRACE-MAP.tsv`, manual/man RU+EN, SKILL/doc.lua, QA-0119. Push не выполнялся (`D-07`).
+
+| Факт | Источник (URL или файл:строка) | Дата сверки | Уверенность |
+|---|---|---|---|
+| Горячие клавиши регистрируются из настроек на старте расширения; `Escape` фиксирован | `extensions/voice/main.lua`, `bind_shortcuts` | 2026-12-30 | высокая |
+| CLI и TUI предоставляют паритетные команды просмотра/изменения/сброса/мастера | `internal/cmd/voice.go`, `extensions/voice/main.lua` | 2026-12-30 | высокая |
+| Значения также читаются из файла конфигурации расширения | `internal/cmd/say_test.go` (`TestVoiceShortcutsCLIAndConfigFile`) | 2026-12-30 | высокая |
+
+Пересмотр при изменении набора горячих клавиш или после инцидента, не позднее 2027-03-30.

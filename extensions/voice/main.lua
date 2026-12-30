@@ -5,7 +5,8 @@
 local DEFAULTS = {
   language = "ru", model = "base", max_seconds = 240,
   read_enabled = false, tts_engine = "espeak", player = "paplay", read_language = "auto",
-  model_path = "", vad_model_path = "", piper_command = "", piper_model = "", piper_sha256 = "", audio_backend = "auto",
+  model_path = "", vad_model_path = "", piper_command = "", piper_model = "", piper_sha256 = "",
+  piper_model_en = "", piper_sha256_en = "", piper_voice_dir = "", audio_backend = "auto",
   input_device = "default", output_device = "", voice = "",
   dictation_shortcut = "alt+v", cancel_shortcut = "alt+x", read_shortcut = "alt+r",
 }
@@ -13,22 +14,41 @@ local DEFAULTS = {
 ---Ordered enum choices, also used by the settings wizard.
 ---@type table<string, string[]>
 local CHOICES = {
-  language = {"ru", "en"}, model = {"base", "small"}, tts_engine = {"espeak", "piper"},
+  language = {"auto", "ru", "en"}, model = {"base", "small"}, tts_engine = {"espeak", "piper"},
   player = {"paplay", "aplay", "pw-play"}, read_language = {"auto", "ru", "en"},
   audio_backend = {"auto", "pulse", "alsa"},
 }
+
+---Configurable voice/say shortcuts in display order.
+---@type table<string, table<string, string>>
+local SHORTCUT_NAMES = {
+  dictation = {key = "dictation_shortcut", label = "Dictation", default = "alt+v"},
+  cancel = {key = "cancel_shortcut", label = "Cancel", default = "alt+x"},
+  read = {key = "read_shortcut", label = "Read answers", default = "alt+r"},
+}
+
+---Ordered shortcut names for listing and validation.
+---@type string[]
+local SHORTCUT_ORDER = {"dictation", "cancel", "read"}
 
 ---Protocol and UI limits. The host caps a whole task, not just capture.
 ---@type table<string, number>
 local LIMITS = {
   poll_ms = 100, stop_ticks = 20, write_ticks = 10, task_ms = 300000, stt_extra_ms = 120000,
   min_seconds = 5, max_seconds = 240, frame = 65536, write = 16384, text = 12288,
-  markdown = 262144, blocks = 32, preview = 60, bar = 10, min_db = -60, doctor = 2000,
+  markdown = 262144, blocks = 32, preview = 60, bar = 10, min_db = -60, doctor = 2000, voices = 8192,
 }
 
 ---Executable basename matched by the manifest's exact exec grant.
 ---@type string
 local HELPER = "we-voice-helper"
+
+---Deterministic spoken samples used when no text is supplied or for the test command.
+---@type table<string, string>
+local TEST_PHRASE = {
+  ru = "Привет! Это тестовая фраза для проверки.",
+  en = "Hello! This is a test phrase for checking.",
+}
 
 ---Output-format instructions from the voice-v1 profile, without Markdown fences.
 ---@type table<string, string>
@@ -335,6 +355,9 @@ end
 local function setting(key)
   if key == "read_enabled" and read_fallback ~= nil then return read_fallback end
   local ok, value = call(we.settings, "get", key)
+  if ok and type(value) == "string" and (key == "dictation_shortcut" or key == "cancel_shortcut" or key == "read_shortcut") then
+    value = value:lower()
+  end
   if ok and valid_setting(key, value) then return value end
   return DEFAULTS[key]
 end
@@ -362,7 +385,11 @@ end
 ---One desired helper operation, constructed before reserving a task.
 ---@class VoiceRequest
 ---@field kind string stt, probe, or tts.
----@field speech? string Validated playback text, never used as an argument.
+---@field speech? string Playback text, never used as an argument.
+---@field file? string Text or Markdown file read by the helper.
+---@field out? string Output audio path for saving speech (wav/mp3/ogg).
+---@field say? boolean Explicit user-requested speech of arbitrary text.
+---@field switch? boolean Enable the two-voice RU/EN tandem.
 ---@field language? string Playback language override.
 ---@field test? boolean Show the playback test widget.
 
@@ -376,6 +403,9 @@ end
 ---@field started? boolean Whether start or speak was written.
 ---@field capture? boolean Whether capture_started was received.
 ---@field test? boolean Whether playback is user-requested diagnostics.
+---@field say? boolean Whether this playback shows chunk progress for /say.
+---@field file? string File path for helper speech reading.
+---@field out? string Output audio path for saving speech.
 ---@field recognizing? boolean Whether recognizing was received.
 ---@field limit_ticks? integer Polls since Lua detected an unconfirmed helper limit.
 ---@field terminal? boolean Whether the only terminal event arrived.
@@ -432,6 +462,10 @@ local draining_quit = false
 ---@type string|nil
 local last_turn
 
+---Last completed presented answer of the current session, used by /say without text.
+---@type string|nil
+local last_answer
+
 ---Only verified STT text, held in memory until invalidation.
 ---@type string|nil
 local pending_text
@@ -468,7 +502,8 @@ end
 local function update_scope(id, cwd)
   if (session_id ~= nil and id ~= nil and id ~= session_id) or (workdir ~= nil and cwd ~= nil and cwd ~= workdir) then
     invalidate()
-    draining_id, last_turn = nil, nil -- The host revokes old-scope tasks and timers.
+    draining_id, last_turn, last_answer = nil, nil, nil -- The host revokes old-scope tasks and timers.
+    shortcut_wizard = nil
   end
   session_id, workdir = id or session_id, cwd or workdir
 end
@@ -489,6 +524,21 @@ local function optional(args, name, value)
   if value ~= "" then args[#args + 1], args[#args + 2] = name, value end
 end
 
+---Resolve Piper command model, digest, and optional English model for mixed speech.
+---@param language string Playback language.
+---@return string Primary model path.
+---@return string Primary SHA-256 digest.
+---@return string Optional English model path for Russian speech.
+---@return string Optional English SHA-256 digest.
+local function piper_for(language)
+  local model, sha = setting("piper_model"), setting("piper_sha256")
+  local en_model, en_sha = setting("piper_model_en"), setting("piper_sha256_en")
+  if model == "" and language == "en" and en_model ~= "" then
+    return en_model, en_sha, "", ""
+  end
+  return model, sha, en_model, en_sha
+end
+
 ---Start a process without blocking for ready or touching the editor.
 ---@param request VoiceRequest Desired operation.
 ---@return string Short status for a command or shortcut.
@@ -496,12 +546,16 @@ local function launch(request)
   local home, max_seconds = secret("HOME"), setting("max_seconds")
   local args, timeout = {}, LIMITS.task_ms
   if request.kind == "tts" then
+    local piper_model, piper_sha, en_model, en_sha = piper_for(request.language)
     args = {"tts", "--engine", setting("tts_engine"), "--lang", request.language, "--player", setting("player")}
     optional(args, "--output-device", setting("output_device"))
     optional(args, "--voice", setting("voice"))
     optional(args, "--piper-command", setting("piper_command"))
-    optional(args, "--piper-model", setting("piper_model"))
-    optional(args, "--piper-sha256", setting("piper_sha256"))
+    optional(args, "--piper-model", piper_model)
+    optional(args, "--piper-sha256", piper_sha)
+    optional(args, "--piper-model-en", en_model)
+    optional(args, "--piper-sha256-en", en_sha)
+    if request.switch then args[#args + 1] = "--lang-switch" end
   else
     local model, vad = setting("model_path"), setting("vad_model_path")
     if home == "" and (model == "" or vad == "") then return "Voice: home_unavailable" end
@@ -519,9 +573,10 @@ local function launch(request)
   optional(args, "--pulse-server", secret("PULSE_SERVER"))
   local ok, id, err = call(we.exec, "start", HELPER, args, {interactive = true, timeout_ms = timeout})
   if not ok or type(id) ~= "string" or id == "" then return "Voice: " .. code(err, "start_failed") end
-  job = {id = id, kind = request.kind, max_seconds = max_seconds, buffer = "", speech = request.speech, test = request.test}
+  job = {id = id, kind = request.kind, max_seconds = max_seconds, buffer = "", speech = request.speech,
+    file = request.file, out = request.out, say = request.say, test = request.test}
   state = request.kind == "tts" and "playing" or "starting"
-  local message = request.kind == "tts" and (request.test and "VOICE test" or "VOICE reading") or "VOICE starting"
+  local message = request.kind == "tts" and (request.say and "VOICE speaking" or request.test and "VOICE test" or "VOICE reading") or "VOICE starting"
   widget(message)
   return message
 end
@@ -545,13 +600,18 @@ end
 ---Submit a command or retry an existing frame once. Never wait inside Lua.
 ---@param action string|nil New command, or nil to retry.
 ---@param text string|nil Speak payload, already validated.
+---@param file string|nil File path for a say command.
+---@param out string|nil Output audio path for a say command.
 ---@return string|nil Failure code.
-local function write_command(action, text)
+local function write_command(action, text, file, out)
   if action then
     if job.pending_cmd then return "command_pending" end
     local frame = '{"cmd":"' .. action .. '"}'
-    if text then
-      local ok, encoded = call(we.json or json, "encode", {cmd = action, text = text})
+    if text or file or out then
+      local payload = {cmd = action}
+      if text then payload.text = text else if file then payload.file = file end end
+      if out then payload.out = out end
+      local ok, encoded = call(we.json or json, "encode", payload)
       if not ok or type(encoded) ~= "string" then return "encode_failed" end
       frame = encoded
     end
@@ -560,7 +620,7 @@ local function write_command(action, text)
   end
   local ok, value, err = call(we.task, "write", job.id, job.pending_cmd)
   if ok and value == true then
-    if job.pending_action == "start" or job.pending_action == "speak" then job.started = true end
+    if job.pending_action == "start" or job.pending_action == "speak" or job.pending_action == "say" then job.started = true end
     job.pending_cmd, job.pending_action = nil, nil
   elseif ok and code(err, "write_failed") == "would_block" and job.write_ticks < LIMITS.write_ticks then
     job.write_ticks = job.write_ticks + 1
@@ -575,7 +635,7 @@ end
 ---Show the limit and require an explicit follow-up before recognition is accepted.
 local function limit_prompt()
   state = "await_confirm"
-  widget("VOICE limit reached: Alt+V recognize / Alt+X cancel")
+  widget("VOICE limit reached: Alt+V recognize / Esc cancel")
 end
 
 ---Test a finite, nonnegative helper number.
@@ -608,7 +668,8 @@ local function accept_frame(frame, can_write)
   local fields = {
     ready = {protocol = true}, level = {seconds = true, db = true, clipping = true},
     limit = {seconds = true, bytes = true}, result = {text = true, speech = true, reason = true},
-    error = {code = true}, capture_started = {}, recognizing = {}, done = {}, stopped = {}, cancelled = {},
+    chunk = {text = true}, error = {code = true}, capture_started = {}, recognizing = {},
+    done = {}, stopped = {}, cancelled = {},
   }
   if not fields[name] then return "unexpected_event" end
   if not only(frame, fields[name]) then return "unexpected_field" end
@@ -619,8 +680,14 @@ local function accept_frame(frame, can_write)
     job.ready = true
     if not can_write then return nil end
     if job.kind == "tts" then
-      local err = write_command("speak", job.speech)
-      job.speech = nil
+      local err
+      if job.say then
+        err = write_command("say", job.speech, job.file, job.out)
+        job.speech, job.file, job.out = nil, nil, nil
+      else
+        err = write_command("speak", job.speech)
+        job.speech = nil
+      end
       return err
     end
     local err = write_command("start")
@@ -632,6 +699,13 @@ local function accept_frame(frame, can_write)
   end
   if not job.started then return "unexpected_event" end
   if job.kind == "tts" then
+    if name == "chunk" then
+      if not job.say then return "unexpected_event" end
+      if not valid_text(frame.text, false) or #frame.text > LIMITS.text then return "invalid_chunk" end
+      notify(frame.text)
+      widget("VOICE speaking: " .. prefix(frame.text, LIMITS.preview))
+      return nil
+    end
     if name == "done" or name == "stopped" then
       job.terminal = true
       return nil
@@ -784,7 +858,7 @@ local schedule
 
 ---Run one poll for a current timer only, then return immediately to the UI.
 local function poll()
-  if job and job.kind == "tts" and not job.test and setting("read_enabled") ~= true then invalidate() end
+  if job and job.kind == "tts" and not job.test and not job.say and setting("read_enabled") ~= true then invalidate() end
   if draining_id then
     if not draining_quit then
       local ok, wrote = call(we.task, "write", draining_id, '{"cmd":"quit"}\n')
@@ -793,7 +867,7 @@ local function poll()
     if drained() then
       local request = waiting
       state, waiting = "idle", nil
-      if request and (request.kind ~= "tts" or request.test or setting("read_enabled") == true) then
+      if request and (request.kind ~= "tts" or request.test or request.say or setting("read_enabled") == true) then
         local message = launch(request)
         if not job then notify(message) end
       end
@@ -930,10 +1004,298 @@ local function shortcut_voice()
   end
 end
 
+---Set one extension setting and report whether the host accepted it.
+---@param key string Known setting name.
+---@param value string|number|boolean Desired value.
+---@return boolean Whether the value was saved.
+local function set_setting(key, value)
+  if type(we.settings) ~= "table" or type(we.settings.set) ~= "function" then return false end
+  local ok, saved = call(we.settings, "set", key, value)
+  return ok and saved == true
+end
+
+---Directory containing installed Piper voices, derived from settings or HOME.
+---@return string Directory path, possibly with a leading tilde.
+local function voice_dir()
+  local configured = setting("piper_voice_dir")
+  if configured ~= "" then return configured end
+  for _, key in ipairs({"piper_model", "piper_model_en"}) do
+    local value = setting(key)
+    local prefix = value:match("^(.*)/[^/]+$")
+    if prefix and prefix ~= "" then return prefix end
+  end
+  local home = secret("HOME")
+  if home ~= "" then return home:gsub("/+$", "") .. "/.local/share/we-voice/voices" end
+  return ""
+end
+
+---Replace the user home prefix with a tilde when that keeps the setting compact.
+---@param path string Absolute local path.
+---@return string Setting value.
+local function short_home(path)
+  local home = secret("HOME")
+  if home ~= "" and path:sub(1, #home + 1) == home .. "/" then return "~" .. path:sub(#home + 1) end
+  return path
+end
+
+---List or hash installed Piper voices through the local helper.
+---@param name string|nil Selected voice name, or nil to list.
+---@return table|nil Decoded helper result.
+---@return string|nil Failure code.
+local function helper_voices(name)
+  local home = secret("HOME")
+  if home == "" then return nil, "home_unavailable" end
+  local directory = voice_dir()
+  if directory == "" then return nil, "voice_dir_missing" end
+  local args = {"voices", "--home", home, "--dir", directory}
+  if name then
+    args[#args + 1] = "--name"
+    args[#args + 1] = name
+  end
+  local ok, output, failure = call(we.exec, "run", HELPER, args)
+  if not ok or type(output) ~= "string" or #output > LIMITS.voices then
+    return nil, code(failure, "voice_list_unavailable")
+  end
+  output = trim(output)
+  if output == "" or output:sub(1, 1) ~= "{" then return nil, "voice_list_unavailable" end
+  local decoded, result = call(we.json or json, "decode", output)
+  if not decoded or type(result) ~= "table" then return nil, "voice_list_unavailable" end
+  if result.ok ~= true then
+    local issue = type(result.issues) == "table" and result.issues[1]
+    if type(issue) == "string" and issue:match("^[a-z_]+$") then return nil, issue end
+    return nil, "voice_list_unavailable"
+  end
+  return result, nil
+end
+
+---Parse /say-select arguments: optional --lang ru|en and one voice name.
+---@param argv string[] Command arguments.
+---@return table|nil Parsed request or nil on usage error.
+local function parse_voice_select_args(argv)
+  local language, name, index = nil, nil, 1
+  while index <= #argv do
+    local token = argv[index]
+    if type(token) ~= "string" then return nil end
+    if token == "--lang" or token == "-l" or token == "-lang" or token == "--l" then
+      if language then return nil end
+      index = index + 1
+      language = argv[index]
+      if language ~= "ru" and language ~= "en" then return nil end
+    elseif token:sub(1, 1) == "-" then
+      return nil
+    elseif name then
+      return nil
+    else
+      name = token
+    end
+    index = index + 1
+  end
+  if not name or #name > 128 or name:find("[%z\1-\31\127]") or not name:match("^[A-Za-z0-9_.%+%-]+$") then return nil end
+  return {language = language, name = name}
+end
+
+---List installed narrator voices; never opens audio itself.
+---@return string Short status.
+local function voice_list()
+  if setting("tts_engine") ~= "piper" then
+    local current = setting("voice")
+    return "Voice: espeak voice=" .. (current == "" and "default" or current) .. "; use /say-select NAME or /ext config voice voice NAME"
+  end
+  local result, err = helper_voices(nil)
+  if not result then return "Voice: " .. tostring(err) end
+  local names = {}
+  local voices = result.voices
+  if type(voices) == "table" then
+    for _, item in ipairs(voices) do
+      if type(item) == "table" and type(item.name) == "string" and (item.lang == "ru" or item.lang == "en") then
+        names[#names + 1] = item.name .. " (" .. item.lang .. ")"
+      end
+    end
+  end
+  if #names == 0 then return "Voice: no piper voices in " .. voice_dir() end
+  return "Voices: " .. table.concat(names, ", ")
+end
+
+---Select a local narrator voice; never opens audio itself.
+---@param args table|nil Host command arguments.
+---@return string Short status.
+local function voice_select(args)
+  local argv = type(args) == "table" and args or {}
+  local parsed = parse_voice_select_args(argv)
+  if not parsed then return "usage: /say-select [--lang ru|en] NAME" end
+  if setting("tts_engine") ~= "piper" then
+    if not parsed.name:match("^[A-Za-z0-9_+%-%.]+$") then return "Voice: invalid voice name" end
+    if not set_setting("voice", parsed.name) then return "Voice: settings_write_failed" end
+    return "Voice: espeak voice " .. parsed.name
+  end
+  local result, err = helper_voices(parsed.name)
+  if not result then return "Voice: " .. tostring(err) end
+  local path = result.path
+  local sha = result.sha256
+  if type(path) ~= "string" or path == "" or #path > 4096 or path:find("[%z\1-\31\127]") then return "Voice: voice_list_unavailable" end
+  if type(sha) ~= "string" or not sha:match("^[0-9a-f]+$") or #sha ~= 64 then return "Voice: voice_list_unavailable" end
+  local language = parsed.language or result.lang
+  if language ~= "ru" and language ~= "en" then return "usage: /say-select --lang ru|en NAME" end
+  local model_value = short_home(path)
+  if #model_value > 256 then return "Voice: path_too_long" end
+  local model_key = language == "en" and "piper_model_en" or "piper_model"
+  local sha_key = language == "en" and "piper_sha256_en" or "piper_sha256"
+  if not set_setting(model_key, model_value) or not set_setting(sha_key, sha) or not set_setting("tts_engine", "piper") then
+    return "Voice: settings_write_failed"
+  end
+  return "Voice: " .. parsed.name .. " (" .. language .. ")"
+end
+
+---Read or change one enumerated extension setting.
+---@param usage_prefix string Command tree prefix for diagnostics.
+---@param label string Short setting label.
+---@param key string Settings key.
+---@param choices string[] Allowed values.
+---@param argv string[] Arguments after the subcommand.
+---@return string Short status.
+local function setting_command(usage_prefix, label, key, choices, argv)
+  if #argv == 0 then return label .. ": " .. tostring(setting(key)) end
+  local usage = "usage: " .. usage_prefix .. " [" .. table.concat(choices, "|") .. "]"
+  if #argv ~= 1 then return usage end
+  for _, option in ipairs(choices) do
+    if argv[1] == option then
+      if not set_setting(key, option) then return "Voice: settings_write_failed" end
+      return label .. ": " .. option
+    end
+  end
+  return usage
+end
+
+---Parse /say arguments with --file|-f|-file|--f and --lang|-l|-lang|--l.
+---@param argv string[] Command arguments.
+---@return table|nil Parsed request or nil on usage error.
+local function parse_say_args(argv)
+  local file, out, language, parts, switch = nil, nil, nil, {}, false
+  local index, end_flags = 1, false
+  while index <= #argv do
+    local token = argv[index]
+    if type(token) ~= "string" then return nil end
+    if not end_flags and token == "--" then
+      end_flags = true
+    elseif not end_flags and token:sub(1, 1) == "-" and token ~= "-" then
+      local name, value = token:match("^(%-%-?[%a][%w%-]*)=(.*)$")
+      if not name then name, value = token, nil end
+      local key = name:gsub("^%-+", "")
+      if key == "file" or key == "f" then
+        if file then return nil end
+        if value == nil then index = index + 1; value = argv[index] end
+        if type(value) ~= "string" or value == "" or value:find("%z") or #value > 4096 then return nil end
+        file = value
+      elseif key == "lang" or key == "l" then
+        if language then return nil end
+        if value == nil then index = index + 1; value = argv[index] end
+        if value ~= "auto" and value ~= "ru" and value ~= "en" and value ~= "mixed" then return nil end
+        language = value
+      elseif key == "out" or key == "o" or key == "wav" then
+        if out then return nil end
+        if value == nil then index = index + 1; value = argv[index] end
+        if type(value) ~= "string" or value == "" or value:find("%z") or #value > 4096 or value:find("[%c]") then return nil end
+        out = value
+      else
+        return nil
+      end
+    else
+      parts[#parts + 1] = token
+    end
+    index = index + 1
+  end
+  local text = table.concat(parts, " ")
+  if file and text ~= "" then return nil end
+  return {file = file, out = out, language = language, switch = switch, text = text ~= "" and text or nil}
+end
+
+---Resolve a file path against the current workspace and user home.
+---@param raw string User-supplied path.
+---@return string|nil Absolute or workspace-relative path.
+local function resolve_say_file(raw)
+  if raw == "~" or raw:sub(1, 2) == "~/" then
+    local home = secret("HOME")
+    if home == "" then return nil end
+    raw = home .. raw:sub(2)
+  end
+  if raw:sub(1, 1) ~= "/" then
+    local _, cwd = scope()
+    if type(cwd) == "string" and cwd ~= "" then raw = cwd:gsub("/+$", "") .. "/" .. raw end
+  end
+  return raw
+end
+
+---Choose playback language and tandem mode for one command.
+---@param explicit string|nil Explicit --lang value (auto|ru|en|mixed).
+---@param text string|nil Known text, if any.
+---@return string Language code passed to the helper (auto|ru|en).
+---@return boolean Whether the two-voice RU/EN tandem is enabled.
+local function say_language(explicit, text)
+  if explicit == "mixed" then return "auto", true end
+  if explicit then return explicit, false end
+  local configured = setting("language")
+  if configured == "auto" or configured == "ru" or configured == "en" then return configured, false end
+  return "ru", false
+end
+
+---Speak explicit text, a Markdown/text file, the last answer, or a test phrase.
+---@param args table|nil Host command arguments.
+---@return string Short status.
+voice_say = function(args)
+  local argv = type(args) == "table" and args or {}
+  local parsed = parse_say_args(argv)
+  if not parsed then return "usage: /say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...]" end
+  if state ~= "idle" and state ~= "playing" and state ~= "waiting_stop" then return "Voice busy" end
+  local file = parsed.file and resolve_say_file(parsed.file) or nil
+  if parsed.file and not file then return "Voice: home_unavailable" end
+  local out = parsed.out and resolve_say_file(parsed.out) or nil
+  if parsed.out and not out then return "Voice: home_unavailable" end
+  local text = parsed.text
+  if not file and not text and type(last_answer) == "string" and last_answer ~= "" then
+    local speech = parse_voice(last_answer)
+    text = speech or last_answer
+  end
+  local language, switch = say_language(parsed.language, text)
+  if not file and not text then
+    if language == "en" then
+      text = TEST_PHRASE.en
+    elseif language == "ru" then
+      text = TEST_PHRASE.ru
+    elseif setting("language") == "en" then
+      text = TEST_PHRASE.en
+    else
+      text = TEST_PHRASE.ru
+    end
+  end
+  return begin({kind = "tts", say = true, switch = switch, language = language,
+    speech = text or nil, file = file, out = out})
+end
+
+---Speak the deterministic test phrase in the current language.
+---@param args table|nil Command arguments after say-test.
+---@return string Short status.
+local function voice_say_test(args)
+  if state ~= "idle" and state ~= "playing" and state ~= "waiting_stop" then return "Voice busy" end
+  local argv = type(args) == "table" and args or {}
+  local language = nil
+  if #argv == 0 then
+    language = setting("language")
+    if language ~= "en" then language = "ru" end
+  elseif #argv == 2 and (argv[1] == "--lang" or argv[1] == "-l" or argv[1] == "-lang" or argv[1] == "--l") then
+    language = argv[2]
+    if language ~= "ru" and language ~= "en" then return "usage: /say-test [--lang auto|ru|en]" end
+  else
+    return "usage: /say-test [--lang auto|ru|en]"
+  end
+  if language ~= "en" then language = "ru" end
+  return voice_say({"--lang", language, TEST_PHRASE[language]})
+end
+
 ---Set reading preference, with an in-memory fallback only when settings writes are unavailable.
 ---@param enabled boolean Desired preference.
+---@param toggle boolean Whether this change came from a toggle or shortcut.
 ---@return boolean Whether the preference changed successfully.
-local function set_read(enabled)
+local function set_read(enabled, toggle)
   if type(we.settings) == "table" and type(we.settings.set) == "function" then
     local ok, value = call(we.settings, "set", "read_enabled", enabled)
     if not ok or value ~= true then return false end
@@ -941,7 +1303,7 @@ local function set_read(enabled)
   else
     read_fallback = enabled
   end
-  if not enabled and (state == "playing" or (waiting and waiting.kind == "tts")) then stop_all() end
+  if (toggle or not enabled) and (state == "playing" or (waiting and waiting.kind == "tts")) then stop_all() end
   return true
 end
 
@@ -950,19 +1312,20 @@ end
 ---@return string Short status.
 local function voice_read(action)
   local enabled = setting("read_enabled") == true
-  if action == nil or action == "toggle" then enabled = not enabled
+  local toggle = action == nil or action == "toggle"
+  if toggle then enabled = not enabled
   elseif action == "on" or action == "off" then enabled = action == "on"
-  elseif action ~= "status" then return "Usage: /voice-read [on|off|toggle|status]" end
-  if action ~= "status" and not set_read(enabled) then return "Voice: settings_write_failed" end
+  elseif action ~= "status" then return "usage: /say-read [on|off|toggle|status]" end
+  if action ~= "status" and not set_read(enabled, toggle) then return "Voice: settings_write_failed" end
   return "Voice reading: " .. (enabled and "on" or "off")
 end
 
 ---Wizard order. Unlisted parameters remain configurable through the extension settings CLI.
 ---@type string[]
 local WIZARD = {"language", "model", "max_seconds", "read_enabled", "tts_engine", "player",
-  "read_language", "audio_backend", "input_device", "output_device", "voice",
+  "audio_backend", "input_device", "output_device", "voice",
   "dictation_shortcut", "cancel_shortcut", "read_shortcut", "model_path", "vad_model_path",
-  "piper_command", "piper_model", "piper_sha256"}
+  "piper_command", "piper_model", "piper_sha256", "piper_model_en", "piper_sha256_en", "piper_voice_dir"}
 
 ---Run diagnostics with no audio or incoming answer/transcript, and bound display output.
 ---@return string Short diagnostic summary.
@@ -999,21 +1362,51 @@ local function doctor()
   return "Doctor: " .. output
 end
 
----Configure voice via the existing settings tree and show a bounded diagnostic summary.
+---Mask configured paths in the settings summary.
+---@param key string Setting name.
+---@param value string|number|boolean Effective value.
+---@return string|number|boolean Printable value.
+local function display_setting(key, value)
+  if key == "model_path" or key == "vad_model_path" or key == "piper_model" or key == "piper_sha256"
+      or key == "piper_model_en" or key == "piper_sha256_en" or key == "piper_voice_dir" then
+    return value == "" and "default" or "configured"
+  end
+  return value
+end
+
+---Summarize one settings group and append diagnostics.
+---@param title string Block title.
+---@param keys string[] Ordered setting names.
+---@return string Settings followed by diagnostics.
+local function settings_summary(title, keys)
+  local lines = {title}
+  for _, key in ipairs(keys) do
+    lines[#lines + 1] = key .. "=" .. tostring(display_setting(key, setting(key)))
+  end
+  lines[#lines + 1] = "auto_submit=false (unavailable; requires separate decision)"
+  lines[#lines + 1] = "shortcuts_apply_after_restart=true"
+  lines[#lines + 1] = "shortcuts=/voice-shortcuts (wizard: /voice-shortcuts-wizard)"
+  lines[#lines + 1] = "edit_with=/ext config voice"
+  return table.concat(lines, "\n") .. "\n" .. doctor()
+end
+
+---Voice input (dictation) settings and diagnostics.
 ---@return string Settings or save status followed by diagnostics.
 local function voice_settings()
-  local keys = {"Voice settings"}
-  for _, key in ipairs(WIZARD) do
-    local value = setting(key)
-    if key == "model_path" or key == "vad_model_path" or key == "piper_model" or key == "piper_sha256" then
-      value = value == "" and "default" or "configured"
-    end
-    keys[#keys + 1] = key .. "=" .. tostring(value)
-  end
-  keys[#keys + 1] = "auto_submit=false (unavailable; requires separate decision)"
-  keys[#keys + 1] = "shortcuts_apply_after_restart=true"
-  keys[#keys + 1] = "edit_with=/ext config voice"
-  return table.concat(keys, "\n") .. "\n" .. doctor()
+  return settings_summary("Voice settings", {
+    "language", "model", "max_seconds", "audio_backend", "input_device", "dictation_shortcut",
+    "cancel_shortcut", "model_path", "vad_model_path",
+  })
+end
+
+---Voice output (speech synthesis) settings and diagnostics.
+---@return string Settings followed by diagnostics.
+local function say_settings()
+  return settings_summary("Say settings", {
+    "read_enabled", "tts_engine", "player", "output_device", "voice",
+    "read_shortcut", "piper_command", "piper_model", "piper_sha256", "piper_model_en",
+    "piper_sha256_en", "piper_voice_dir",
+  })
 end
 
 ---Display only the marker-free representation of a valid answer.
@@ -1031,6 +1424,18 @@ end
 local function shortcut_stop()
   update_scope(scope())
   call(we.ui, "setStatus", stop_all())
+end
+
+---Stop active capture or playback for Escape; claim the key only while voice is busy.
+---@return boolean Whether Escape was consumed.
+local function shortcut_escape()
+  update_scope(scope())
+  if state ~= "starting" and state ~= "recording" and state ~= "await_confirm"
+      and state ~= "recognizing" and state ~= "playing" and state ~= "waiting_stop" then
+    return false
+  end
+  call(we.ui, "setStatus", stop_all())
+  return true
 end
 
 ---Keyboard read toggle without synchronous diagnostics or prompts.
@@ -1052,6 +1457,7 @@ local function bind()
     if dict == cancel or dict == read or cancel == read then dict, cancel, read = "alt+v", "alt+x", "alt+r" end
     registerShortcut(dict, {description = "Control dictation or insert its preview", handler = shortcut_voice})
     registerShortcut(cancel, {description = "Cancel voice capture and playback", handler = shortcut_stop})
+    registerShortcut("escape", {description = "Stop voice capture or playback", handler = shortcut_escape})
     registerShortcut(read, {description = "Toggle spoken answers", handler = shortcut_read})
     bound.shortcuts = true
   end
@@ -1063,44 +1469,284 @@ end
 
 bind()
 
+---Stop active dictation or probe, leaving playback untouched.
+---@return string Short status.
+local function stop_capture()
+  if job and (job.kind == "stt" or job.kind == "probe") or waiting and (waiting.kind == "stt" or waiting.kind == "probe") then
+    return stop_all()
+  end
+  return "Voice: nothing recording"
+end
+
+---Stop active playback, leaving dictation untouched.
+---@return string Short status.
+local function stop_playback()
+  if job and job.kind == "tts" or waiting and waiting.kind == "tts" then
+    return stop_all()
+  end
+  return "Say: nothing playing"
+end
+
+---Toggle the microphone level probe, stopping an active one.
+---@return string Short status.
+local function voice_level()
+  if (job and job.kind == "probe") or (waiting and waiting.kind == "probe") then return stop_all() end
+  if state ~= "idle" then return "Voice busy" end
+  return begin({kind = "probe"})
+end
+
+---Show or set the shared language for dictation and speech output.
+---@param argv string[] Command arguments.
+---@return string Short status.
+local function voice_lang(argv)
+  local status = setting_command("/voice-lang", "Voice lang", "language", {"auto", "ru", "en"}, argv)
+  if status:match("^Voice lang: ") then set_setting("read_language", setting("language")) end
+  return status
+end
+
+---Show or set the dictation model.
+---@param argv string[] Command arguments.
+---@return string Short status.
+local function voice_model(argv)
+  return setting_command("/voice-model", "Voice model", "model", {"base", "small"}, argv)
+end
+
+---Show or set the output engine.
+---@param argv string[] Command arguments.
+---@return string Short status.
+local function say_engine(argv)
+  return setting_command("/say-engine", "Say engine", "tts_engine", {"espeak", "piper"}, argv)
+end
+
+---Show or set the output player.
+---@param argv string[] Command arguments.
+---@return string Short status.
+local function say_player(argv)
+  return setting_command("/say-player", "Say player", "player", {"paplay", "aplay", "pw-play"}, argv)
+end
+
+---Validate a configurable shortcut value.
+---@param value unknown Candidate key.
+---@return boolean Whether the key is ctrl+letter or alt+letter.
+local function shortcut_key_valid(value)
+  return type(value) == "string"
+    and (value:match("^ctrl%+[a-z]$") ~= nil or value:match("^alt%+[a-z]$") ~= nil)
+end
+
+---Return another shortcut name that already uses key, or nil.
+---@param name string Shortcut being assigned.
+---@param key string Candidate key.
+---@return string|nil Conflict name.
+local function shortcut_conflict(name, key)
+  for _, other in ipairs(SHORTCUT_ORDER) do
+    if other ~= name and setting(SHORTCUT_NAMES[other].key) == key then return other end
+  end
+  return nil
+end
+
+---Format the current shortcut values.
+---@return string Assignment summary.
+local function shortcut_summary()
+  local parts = {}
+  for _, name in ipairs(SHORTCUT_ORDER) do
+    parts[#parts + 1] = name .. "=" .. tostring(setting(SHORTCUT_NAMES[name].key))
+  end
+  return table.concat(parts, " ")
+end
+
+---List, show, set or reset voice/say shortcuts.
+---@param argv string[] Command arguments.
+---@return string Short status.
+local function voice_shortcuts(argv)
+  if #argv == 0 then
+    local lines = {
+      "Voice shortcuts: " .. shortcut_summary(),
+      "Defaults: dictation=" .. SHORTCUT_NAMES.dictation.default .. " cancel=" .. SHORTCUT_NAMES.cancel.default
+        .. " read=" .. SHORTCUT_NAMES.read.default,
+      "Escape is the fixed TUI interrupt key and is not configurable.",
+      "Set: /voice-shortcuts NAME KEY; reset: /voice-shortcuts --defaults; wizard: /voice-shortcuts-wizard.",
+    }
+    return table.concat(lines, "\n")
+  end
+  local usage = "usage: /voice-shortcuts [NAME [KEY]|reset|--defaults]"
+  if #argv == 1 then
+    if argv[1] == "reset" or argv[1] == "--defaults" then
+      for _, name in ipairs(SHORTCUT_ORDER) do
+        if not set_setting(SHORTCUT_NAMES[name].key, SHORTCUT_NAMES[name].default) then
+          return "Voice shortcuts: settings_write_failed"
+        end
+      end
+      return "Voice shortcuts: defaults restored (restart TUI to apply)"
+    end
+    local entry = SHORTCUT_NAMES[argv[1]]
+    if not entry then return usage end
+    return "Voice shortcut " .. argv[1] .. ": " .. tostring(setting(entry.key))
+  end
+  if #argv ~= 2 then return usage end
+  local entry = SHORTCUT_NAMES[argv[1]]
+  if not entry then return usage end
+  local key = argv[2]:lower()
+  if not shortcut_key_valid(key) then return "Voice shortcuts: invalid key (use ctrl+[a-z] or alt+[a-z])" end
+  local conflict = shortcut_conflict(argv[1], key)
+  if conflict then return "Voice shortcuts: duplicate of " .. conflict end
+  if not set_setting(entry.key, key) then return "Voice shortcuts: settings_write_failed" end
+  return "Voice shortcuts: " .. shortcut_summary() .. " (restart TUI to apply)"
+end
+
+---Pending guided shortcut changes, cleared on finish, cancel or scope change.
+---@type table|nil
+local shortcut_wizard
+
+---Print the current shortcut wizard step.
+---@return string Prompt text.
+local function shortcut_wizard_prompt()
+  local name = SHORTCUT_ORDER[shortcut_wizard.step]
+  local entry = SHORTCUT_NAMES[name]
+  local value = shortcut_wizard.values[name] or setting(entry.key)
+  return "Voice shortcuts wizard " .. shortcut_wizard.step .. "/" .. #SHORTCUT_ORDER .. ": " .. name
+    .. " (current " .. tostring(value) .. ")\n"
+    .. "Type /voice-shortcuts-wizard <key> (e.g. alt+d), /voice-shortcuts-wizard skip, or /voice-shortcuts-wizard cancel."
+end
+
+---Save all planned shortcut values at the end of the wizard.
+---@return string Short status.
+local function shortcut_wizard_finish()
+  local values = shortcut_wizard.values
+  shortcut_wizard = nil
+  for _, name in ipairs(SHORTCUT_ORDER) do
+    if not set_setting(SHORTCUT_NAMES[name].key, values[name]) then
+      return "Voice shortcuts: settings_write_failed"
+    end
+  end
+  return "Voice shortcuts saved: " .. shortcut_summary() .. " (restart TUI to apply)"
+end
+
+---Advance the guided shortcut wizard by one step.
+---@param argv string[] Command arguments.
+---@return string Short status.
+local function voice_shortcuts_wizard(argv)
+  local usage = "usage: /voice-shortcuts-wizard [KEY|skip|cancel]"
+  if #argv > 1 then return usage end
+  if shortcut_wizard == nil then
+    if #argv == 1 then
+      if argv[1] == "cancel" then return "Voice shortcuts wizard cancelled" end
+      return usage
+    end
+    shortcut_wizard = {step = 1, values = {}}
+    return shortcut_wizard_prompt()
+  end
+  if #argv == 0 then return shortcut_wizard_prompt() end
+  local value = argv[1]
+  if value == "cancel" then
+    shortcut_wizard = nil
+    return "Voice shortcuts wizard cancelled"
+  end
+  local name = SHORTCUT_ORDER[shortcut_wizard.step]
+  local entry = SHORTCUT_NAMES[name]
+  local candidate
+  if value == "skip" then
+    candidate = setting(entry.key)
+  else
+    candidate = value:lower()
+    if not shortcut_key_valid(candidate) then return "Voice shortcuts: invalid key (use ctrl+[a-z] or alt+[a-z])" end
+  end
+  local prospective = {}
+  for _, other in ipairs(SHORTCUT_ORDER) do
+    if other == name then
+      prospective[other] = candidate
+    elseif shortcut_wizard.values[other] then
+      prospective[other] = shortcut_wizard.values[other]
+    else
+      prospective[other] = setting(SHORTCUT_NAMES[other].key)
+    end
+  end
+  for _, other in ipairs(SHORTCUT_ORDER) do
+    if other ~= name and prospective[other] == candidate then
+      return "Voice shortcuts: duplicate of " .. other
+    end
+  end
+  shortcut_wizard.values[name] = candidate
+  shortcut_wizard.step = shortcut_wizard.step + 1
+  if shortcut_wizard.step > #SHORTCUT_ORDER then return shortcut_wizard_finish() end
+  return shortcut_wizard_prompt()
+end
+
 ---Declare just the manifest commands and lifecycle hooks; no model tools.
 ---@return table Voice host bindings.
 function register()
   bind()
   return {tools = {}, commands = {
     {name = "voice", description = "Start or stop dictation"},
-    {name = "voice-stop", description = "Cancel dictation and playback"},
-    {name = "voice-read", description = "Set spoken answers on, off, toggle, or status"},
-    {name = "voice-settings", description = "Configure and diagnose local voice"},
-    {name = "voice-test-level", description = "Toggle the microphone level test"},
-    {name = "voice-test-read", description = "Play a fixed local voice sample"},
+    {name = "voice-stop", description = "Cancel active dictation"},
+    {name = "voice-level", description = "Toggle the microphone level test"},
+    {name = "voice-lang", description = "Show or set the shared input/output language"},
+    {name = "voice-model", description = "Show or set the dictation model"},
+    {name = "voice-settings", description = "Show input settings and run diagnostics"},
+    {name = "say", description = "Speak text, a Markdown/text file, or the last answer"},
+    {name = "say-test", description = "Speak a deterministic test phrase"},
+    {name = "say-list", description = "List installed narrator voices"},
+    {name = "say-select", description = "Select an installed narrator voice"},
+    {name = "say-read", description = "Set spoken answers on, off, toggle, or status"},
+    {name = "say-engine", description = "Show or set the TTS engine"},
+    {name = "say-player", description = "Show or set the local player"},
+    {name = "say-settings", description = "Show output settings and run diagnostics"},
+    {name = "say-stop", description = "Stop active playback"},
+    {name = "voice-shortcuts", description = "List, set or reset voice/say shortcuts"},
+    {name = "voice-shortcuts-wizard", description = "Step-by-step voice/say shortcuts wizard"},
   }, hooks = {"response_presented", "agent_start", "session_start", "session_info_changed", "session_shutdown"}}
 end
 
----Dispatch a slash command. No command can insert or submit text.
+---Dispatch one flat slash command; no command can insert or submit text.
 ---@param name string Host invocation name, including the command prefix.
 ---@param args table|nil Host command arguments.
 ---@return string Short command result.
 function invoke(name, args)
   update_scope(scope())
+  local argv = type(args) == "table" and args.args or {}
+  if type(argv) ~= "table" then argv = {} end
   if name == "command:voice" then return voice() end
-  if name == "command:voice-stop" then return stop_all() end
-  if name == "command:voice-read" then
-    local argv = type(args) == "table" and args.args
-    return voice_read(type(argv) == "table" and argv[1] or nil)
+  if name == "command:voice-stop" then
+    if #argv ~= 0 then return "usage: /voice-stop" end
+    return stop_capture()
   end
-  if name == "command:voice-settings" then return voice_settings() end
-  if name == "command:voice-test-level" then
-    if (job and job.kind == "probe") or (waiting and waiting.kind == "probe") then return stop_all() end
-    if state ~= "idle" then return "Voice busy" end
-    return begin({kind = "probe"})
+  if name == "command:voice-level" then
+    if #argv ~= 0 then return "usage: /voice-level" end
+    return voice_level()
   end
-  if name == "command:voice-test-read" then
-    if state ~= "idle" then return "Voice busy" end
-    local language = setting("language")
-    return begin({kind = "tts", language = language, test = true,
-      speech = language == "ru" and "Проверка голоса." or "Voice check."})
+  if name == "command:voice-lang" then return voice_lang(argv) end
+  if name == "command:voice-model" then return voice_model(argv) end
+  if name == "command:voice-settings" then
+    if #argv ~= 0 then return "usage: /voice-settings" end
+    return voice_settings()
   end
+  if name == "command:say" then return voice_say(argv) end
+  if name == "command:say-test" then
+    if #argv ~= 0 and not (#argv == 2 and (argv[1] == "--lang" or argv[1] == "-l" or argv[1] == "-lang" or argv[1] == "--l")) then
+      return "usage: /say-test [--lang auto|ru|en]"
+    end
+    return voice_say_test(argv)
+  end
+  if name == "command:say-list" then
+    if #argv ~= 0 then return "usage: /say-list" end
+    return voice_list()
+  end
+  if name == "command:say-select" then return voice_select(argv) end
+  if name == "command:say-read" then
+    if #argv > 1 then return "usage: /say-read [on|off|toggle|status]" end
+    return voice_read(argv[1])
+  end
+  if name == "command:say-engine" then return say_engine(argv) end
+  if name == "command:say-player" then return say_player(argv) end
+  if name == "command:say-settings" then
+    if #argv ~= 0 then return "usage: /say-settings" end
+    return say_settings()
+  end
+  if name == "command:say-stop" then
+    if #argv ~= 0 then return "usage: /say-stop" end
+    return stop_playback()
+  end
+  if name == "command:voice-shortcuts" then return voice_shortcuts(argv) end
+  if name == "command:voice-shortcuts-wizard" then return voice_shortcuts_wizard(argv) end
   error("Voice: unknown command")
 end
 
@@ -1110,7 +1756,7 @@ end
 ---@return table|nil Request-local appended instruction.
 function request_append(stage, data)
   if stage ~= "context" or type(data) ~= "table" or data.step ~= 0 or setting("read_enabled") ~= true then return nil end
-  return {append = INSTRUCTION[setting("read_language")] or INSTRUCTION.ru}
+  return {append = INSTRUCTION[setting("language")] or INSTRUCTION.ru}
 end
 
 ---Process only final presented answers in this session, or invalidate on lifecycle changes.
@@ -1133,19 +1779,24 @@ function event(name, payload)
     return
   end
   update_scope(id, cwd)
-  if name ~= "response_presented" or type(payload) ~= "table" or payload.reason ~= "completed"
-      or setting("read_enabled") ~= true then return end
+  if name ~= "response_presented" or type(payload) ~= "table" or payload.reason ~= "completed" then return end
   if payload.session_id and payload.session_id ~= "" and session_id and payload.session_id ~= session_id then return end
   if type(payload.frontend) == "string" and payload.frontend ~= "regular"
       and payload.frontend ~= "fullscreen" and payload.frontend ~= "line" then return end
+  local duplicate = false
   if type(payload.turn_id) == "string" and payload.turn_id ~= "" and #payload.turn_id <= 128 then
-    if payload.turn_id == last_turn then return end
-    last_turn = payload.turn_id
+    duplicate = payload.turn_id == last_turn
+    if not duplicate then last_turn = payload.turn_id end
   end
+  if not duplicate and type(payload.text) == "string" and #payload.text <= LIMITS.markdown
+      and valid_text(payload.text, false) then
+    last_answer = payload.text
+  end
+  if duplicate or setting("read_enabled") ~= true then return end
   if state ~= "idle" and state ~= "playing" and not (waiting and waiting.kind == "tts") then return end
   local speech = parse_voice(payload.text)
   if not speech then return end
-  local language = setting("read_language")
+  local language = setting("language")
   if language == "auto" then
     language = speech:find("[" .. string.char(208) .. string.char(209) .. "]") and "ru" or "en"
   end
@@ -1157,7 +1808,8 @@ end
 function shutdown()
   invalidate()
   drained()
-  draining_id, last_turn = nil, nil
+  draining_id, last_turn, last_answer = nil, nil, nil
+  shortcut_wizard = nil
 end
 
 -- EOF: "main.lua"

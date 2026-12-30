@@ -758,10 +758,11 @@ we permissions revoke read-all
 
 Защита встроенного `bash` от повышения привилегий (`su`, `sudo`, `doas`,
 `pkexec` и др.) изначально включена даже в `full-access`. Запустить без
-неё: `we --priv-guard-off` в терминале, `we tui --priv-guard-off` или
-`we run --priv-guard-off <промпт>`. В TUI `/priv-guard` показывает
-состояние без изменений, `/priv-guard-off` выключает защиту с
-предупреждением, а `/priv-guard-on` восстанавливает её для следующих
+неё: `we --priv-guard-off` (legacy-алиас `--priv-guard off`) в терминале,
+`we tui --priv-guard-off` или `we run --priv-guard-off <промпт>`. В TUI
+`/priv-guard` и `/priv-guard status` показывают состояние без изменений,
+`/priv-guard off` выключает защиту с предупреждением, а `/priv-guard on`
+восстанавливает её для следующих
 вызовов. Ключа конфигурации нет, при перезапуске защита снова включена.
 Отключение не заменяет подтверждения вызовов и не обходит managed policy
 или песочницу ОС; интерактивного TTY для пароля нет. С включённой защитой
@@ -2083,6 +2084,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `we idx ...` | индекс рабочего пространства: `build/check/stats/search/sym/refs/file/map/docs/export/mcp` (автообновляемая SQLite-база вне git) |
 | `we handbook ...` | встроенный двуязычный справочник: `list`, `<тема>`, `search <запрос>`, `manual/extensions/faq/features/readme/roadmap/man`, `full/all`, `export`, `--lang`, `--format`, `--json` |
 | `we init [dir] [--yes] [--claude]` | создать проектные инструкции `AGENTS.md` (и `CLAUDE.md` при `--claude`); явное подтверждение, без перезаписи |
+| `we voice ... | we say ...` (плоские команды) | голосовые команды: `we voice`, `voice-stop`, `voice-level`, `voice-lang`, `voice-model`, `voice-settings` — ввод; `say [--lang auto\|ru\|en\|mixed] [--file FILE] [--out FILE] [TEXT...]`, `say-test`, `say-list`, `say-select`, `say-read`, `say-engine`, `say-player`, `say-settings`, `say-stop` — вывод; `voice-shortcuts [NAME [KEY]\|reset\|--defaults]` и `voice-shortcuts-wizard` — горячие клавиши `voice`/`say` (единая таблица умолчаний — SPEC-Y §9.1, настройка также правкой `~/.we/ext-config/voice.yaml`); имена совпадают с TUI `/voice-*` и `/say-*` |
 | `we help [команда]` | полная справка |
 
 ### Основные опции

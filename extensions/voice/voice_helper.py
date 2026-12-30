@@ -29,10 +29,17 @@ BYTES_PER_SECOND = RATE * 2
 WINDOW = BYTES_PER_SECOND // 10
 LINE_MAX = 64 * 1024
 TEXT_MAX = 12 * 1024
+FILE_MAX = 64 * 1024
+CHUNK_MAX = 240
+VOICE_MAX = 64
+MODEL_MAX = 512 * 1024 * 1024
 WAV_MAX = 64 * 1024 * 1024
 MAX_SECONDS = 1800
 CAPTURE_GRACE = 3.0
 POLL_INTERVAL = 0.03
+OUT_FORMATS = ("wav", "mp3", "ogg")
+OUT_MAX = 64 * 1024 * 1024
+
 MODELS = {
     "base": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
     "small": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
@@ -68,12 +75,24 @@ def parse_command(line: bytes, mode: str) -> dict:
             raise ValueError("invalid object")
         name = cmd["cmd"]
         name.encode("utf-8")
-        if name not in ({"start", "stop", "cancel", "quit"} if mode == "stt" else {"speak", "stop", "quit"}):
+        if name not in ({"start", "stop", "cancel", "quit"} if mode == "stt" else {"speak", "say", "stop", "quit"}):
             raise Failure("unknown_command")
-        if cmd.keys() != ({"cmd", "text"} if name == "speak" else {"cmd"}):
+        keys = set(cmd.keys())
+        if name == "speak" and keys != {"cmd", "text"}:
             raise ValueError("invalid fields")
-        if name == "speak" and not isinstance(cmd["text"], str):
+        if name == "say":
+            if "text" in cmd and "file" in cmd:
+                raise ValueError("invalid fields")
+            if keys - {"cmd", "out"} not in ({"text"}, {"file"}):
+                raise ValueError("invalid fields")
+        if name not in ("speak", "say") and keys != {"cmd"}:
+            raise ValueError("invalid fields")
+        if "text" in cmd and not isinstance(cmd["text"], str):
             raise ValueError("invalid text type")
+        if "file" in cmd and not isinstance(cmd["file"], str):
+            raise ValueError("invalid file type")
+        if "out" in cmd and not isinstance(cmd["out"], str):
+            raise ValueError("invalid out type")
     except (ValueError, RecursionError):
         raise Failure("malformed_command") from None
     return cmd
@@ -92,6 +111,255 @@ def speech_bytes(text: str) -> bytes:
             or any(mark in text for mark in ("<", ">", "[[", "]]"))):
         raise Failure("invalid_text")
     return payload + b"\n"
+
+
+def markdown_speech(text: str) -> str:
+    """Remove common Markdown syntax for local speech without touching files."""
+    lines = []
+    fence = None
+    in_comment = False
+    for original in text.split("\n"):
+        line = original
+        stripped = line.lstrip()
+        if fence is not None:
+            if stripped.startswith(fence):
+                fence = None
+            continue
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            fence = stripped[:3]
+            continue
+        if in_comment:
+            end = line.find("-->")
+            if end < 0:
+                continue
+            line = line[end + 3:]
+            in_comment = False
+        while True:
+            start = line.find("<!--")
+            if start < 0:
+                break
+            end = line.find("-->", start + 4)
+            if end < 0:
+                line = line[:start]
+                in_comment = True
+                break
+            line = line[:start] + " " + line[end + 3:]
+        if re.fullmatch(r"\s*\|?(?:[-: ]+\|)+[-: ]*\|?\s*", line):
+            continue
+        line = re.sub(r"^\s{0,3}#{1,6}\s+", "", line)
+        line = re.sub(r"^\s*>\s?", "", line)
+        line = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", line)
+        line = re.sub(r"!\[([^\]]*)\]\([^)]*\)", r"\1", line)
+        line = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", line)
+        line = re.sub(r"`([^`]*)`", r"\1", line)
+        line = re.sub(r"(\*\*|__)(.*?)\1", r"\2", line)
+        line = re.sub(r"~~(.*?)~~", r"\1", line)
+        line = re.sub(r"(?<!\w)([*_])(\S.*?\S)\1(?!\w)", r"\2", line)
+        line = re.sub(r"<[^>]*>", " ", line)
+        line = line.replace("|", " ")
+        line = line.replace("[[", " ").replace("]]", " ")
+        line = line.replace("<", " ").replace(">", " ")
+        lines.append(line)
+    return re.sub(r"\s+", " ", "\n".join(lines)).strip()
+
+
+def split_chunks(text: str, limit: int = CHUNK_MAX) -> list[str]:
+    """Split normalized speech into bounded sentence/word chunks for display."""
+    text = re.sub(r"\s+", " ", text).strip()
+    if not text:
+        return []
+    chunks = []
+    current = ""
+    for sentence in re.split(r"(?<=[.!?…])\s+", text):
+        remaining = sentence.strip()
+        while remaining:
+            if len(remaining) <= limit:
+                piece, remaining = remaining, ""
+            else:
+                cut = remaining.rfind(" ", 0, limit + 1)
+                if cut <= 0:
+                    cut = limit
+                piece, remaining = remaining[:cut].strip(), remaining[cut:].strip()
+            if not piece:
+                continue
+            if not current:
+                current = piece
+            elif len(current) + 1 + len(piece) <= limit:
+                current += " " + piece
+            else:
+                chunks.append(current)
+                current = piece
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+LETTER_RE = re.compile(r"[A-Za-z]+|[\u0400-\u04ff]+")
+
+
+def detect_language(text: str, fallback: str = "ru") -> str:
+    """Pick one speech language from the dominant script in text."""
+    if fallback == "auto" or fallback == "":
+        fallback = "ru"
+    cyrillic = sum(1 for ch in text if "\u0400" <= ch <= "\u04ff")
+    latin = sum(1 for ch in text if ("a" <= ch <= "z") or ("A" <= ch <= "Z"))
+    if cyrillic == 0 and latin == 0:
+        return fallback
+    return "ru" if cyrillic >= latin else "en"
+
+
+def split_languages(text: str, default_lang: str) -> list[tuple[str, str]]:
+    if default_lang == "auto" or default_lang == "":
+        default_lang = detect_language(text, "ru")
+    """Split normalized speech into Russian and English script runs."""
+    matches = list(LETTER_RE.finditer(text))
+    if not matches:
+        stripped = text.strip()
+        return [(default_lang, stripped)] if stripped else []
+    runs: list[tuple[str, str]] = []
+    current = default_lang
+    start = 0
+    for match in matches:
+        word = match.group(0)
+        latin = ("a" <= word[0].lower() <= "z")
+        lang = "en" if latin else "ru"
+        if match.start() == start:
+            current = lang
+        elif lang != current:
+            piece = text[start:match.start()].strip()
+            if piece:
+                runs.append((current, piece))
+            start = match.start()
+            current = lang
+    tail = text[start:].strip()
+    if tail:
+        runs.append((current, tail))
+    merged: list[tuple[str, str]] = []
+    for lang, piece in runs:
+        if merged and merged[-1][0] == lang:
+            merged[-1] = (lang, merged[-1][1] + " " + piece)
+        else:
+            merged.append((lang, piece))
+    return merged
+
+
+def prepare_say(text: str) -> list[str]:
+    """Normalize arbitrary plain text or Markdown into bounded spoken chunks."""
+    try:
+        raw = text.replace("\r\n", "\n").replace("\r", "\n")
+    except (AttributeError, TypeError):
+        raise Failure("invalid_text") from None
+    if raw.startswith("\ufeff"):
+        raw = raw[1:]
+    if len(raw.encode("utf-8", "surrogatepass")) > FILE_MAX or has_controls(raw):
+        raise Failure("invalid_text")
+    spoken = markdown_speech(raw)
+    if not spoken or len(spoken.encode("utf-8")) > TEXT_MAX:
+        raise Failure("invalid_text")
+    chunks = split_chunks(spoken)
+    if not chunks or any(len(chunk.encode("utf-8")) > TEXT_MAX for chunk in chunks):
+        raise Failure("invalid_text")
+    return chunks
+
+
+def read_speech_file(raw: str) -> str:
+    """Read a bounded, regular UTF-8 text/Markdown file without following links."""
+    if not raw or "\x00" in raw or len(raw) > 4096:
+        raise Failure("invalid_file")
+    try:
+        with regular_file(Path(raw)) as file:
+            size = os.fstat(file.fileno()).st_size
+            if size > FILE_MAX:
+                raise Failure("invalid_file")
+            data = file.read(FILE_MAX + 1)
+    except OSError:
+        raise Failure("invalid_file") from None
+    except ValueError:
+        raise Failure("invalid_file") from None
+    if len(data) > FILE_MAX:
+        raise Failure("invalid_file")
+    try:
+        return data.decode("utf-8")
+    except UnicodeError:
+        raise Failure("invalid_file") from None
+
+
+def output_path(raw: str) -> tuple[Path, str]:
+    """Validate a new regular output file path and its audio format."""
+    if not raw or "\x00" in raw or len(raw) > 4096 or has_controls(raw):
+        raise Failure("invalid_out")
+    path = Path(os.path.abspath(raw))
+    suffix = path.suffix.lower().lstrip(".")
+    if suffix not in OUT_FORMATS:
+        raise Failure("invalid_out")
+    try:
+        parent = path.parent.lstat()
+    except OSError:
+        raise Failure("invalid_out") from None
+    if not stat.S_ISDIR(parent.st_mode):
+        raise Failure("invalid_out")
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        pass
+    else:
+        raise Failure("output_exists")
+    return path, suffix
+
+
+def write_output_wav(path: Path, pcm: bytes | bytearray, params: tuple[int, int, int]) -> None:
+    """Write a complete private temp WAV atomically to a new target path."""
+    try:
+        fd, temp = tempfile.mkstemp(prefix=".we-voice-out-", suffix=".wav", dir=str(path.parent))
+        os.close(fd)
+    except OSError:
+        raise Failure("output_failed") from None
+    try:
+        with wave.open(temp, "wb") as writer:
+            writer.setparams((params[0], params[1], params[2], 0, "NONE", "not compressed"))
+            writer.writeframes(bytes(pcm))
+        os.chmod(temp, 0o600)
+        os.replace(temp, path)
+        temp = ""
+    except (OSError, wave.Error, ValueError):
+        raise Failure("output_failed") from None
+    finally:
+        if temp:
+            try:
+                os.unlink(temp)
+            except OSError:
+                pass
+
+
+def write_output_encoded(path: Path, fmt: str, wav_path: Path, ffmpeg: str | None) -> None:
+    """Convert a private WAV to mp3/ogg with ffmpeg and atomically publish it."""
+    if not ffmpeg:
+        raise Failure("ffmpeg_missing")
+    try:
+        fd, temp = tempfile.mkstemp(prefix=".we-voice-out-", suffix="." + fmt, dir=str(path.parent))
+        os.close(fd)
+    except OSError:
+        raise Failure("output_failed") from None
+    try:
+        codec = ["-codec:a", "libmp3lame", "-q:a", "4"] if fmt == "mp3" else ["-codec:a", "libvorbis", "-q:a", "4"]
+        command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", str(wav_path), *codec, "-f", fmt, temp]
+        result = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, timeout=120)
+        if result.returncode != 0 or os.path.getsize(temp) == 0:
+            raise Failure("encode_failed")
+        os.chmod(temp, 0o600)
+        os.replace(temp, path)
+        temp = ""
+    except Failure:
+        raise
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        raise Failure("encode_failed") from None
+    finally:
+        if temp:
+            try:
+                os.unlink(temp)
+            except OSError:
+                pass
 
 
 def transcript(raw: bytes) -> tuple[str, str]:
@@ -428,6 +696,19 @@ class Job:
         self.wav = self.folder / "audio.wav"
         self.base = self.folder / "result"
         self.output = self.base.with_suffix(".txt")
+        self.units: list[tuple[str, str, int]] = []
+        self.display: list[str] = []
+        self.unit = 0
+        self.emit_chunks = False
+        self.engine: str | None = None
+        self.model: Path | None = None
+        self.en_model: Path | None = None
+        self.ready_chunks: list[str] = []
+        self.out_path: Path | None = None
+        self.out_format = ""
+        self.out_pcm = bytearray()
+        self.out_params: tuple[int, int, int] | None = None
+        self.out_ffmpeg: str | None = None
 
     def spawn(self, command: list[str], seconds: float, *, payload: bytes = b"",
               audio: BinaryIO | None = None, diagnostic: bool = False) -> None:
@@ -452,12 +733,75 @@ class Job:
         ], 120, diagnostic=True)
 
     def synthesize(self, engine: str, model: Path | None, payload: bytes) -> None:
+        text = payload[:-1].decode("utf-8") if payload.endswith(b"\n") else payload.decode("utf-8")
+        self.display = []
+        self.units = []
+        for lang, piece in self._runs(text):
+            self.units.extend(self._units([(lang, piece)], 0))
+        self.unit = 0
+        self.emit_chunks = False
+        self.engine, self.model = engine, model
+        if not self.units:
+            raise Failure("invalid_text")
+        self._start_unit()
+
+    def say(self, engine: str, model: Path | None, chunks: list[str], out: str | None = None) -> None:
+        if out is not None:
+            self.out_path, self.out_format = output_path(out)
+            self.out_ffmpeg = executable("ffmpeg") if self.out_format != "wav" else None
+        self.display = list(chunks)
+        units: list[tuple[str, str, int]] = []
+        for index, chunk in enumerate(chunks):
+            for lang, piece in self._runs(chunk):
+                units.extend(self._units([(lang, piece)], index))
+        self.units = units
+        self.unit = 0
+        self.emit_chunks = True
+        self.engine, self.model = engine, model
+        if not self.units:
+            raise Failure("invalid_text")
+        self._start_unit()
+
+    def _runs(self, text: str) -> list[tuple[str, str]]:
+        """Return language runs; auto picks one script or splits a mixed tandem."""
+        default = self.args.lang
+        if default == "auto" and not getattr(self.args, "lang_switch", False):
+            return [(detect_language(text, "ru"), text)]
+        if not getattr(self.args, "lang_switch", False):
+            return [(default, text)]
+        return split_languages(text, default)
+
+    def _units(self, runs: list[tuple[str, str]], chunk: int = 0) -> list[tuple[str, str, int]]:
+        units: list[tuple[str, str, int]] = []
+        for lang, piece in runs:
+            speech_bytes(piece)
+            units.append((piece, lang, chunk))
+        return units
+
+    def _start_unit(self) -> None:
+        self.stage = "synthesis"
+        text, lang, chunk = self.units[self.unit]
+        if self.emit_chunks and (self.unit == 0 or chunk != self.units[self.unit - 1][2]):
+            self.ready_chunks.append(self.display[chunk])
+        self._synthesize(speech_bytes(text), lang)
+
+    def _synthesize(self, payload: bytes, lang: str) -> None:
+        try:
+            self.wav.unlink()
+        except FileNotFoundError:
+            pass
         private_file(self.wav)
         if self.args.engine == "espeak":
-            voice = self.args.voice or ("ru" if self.args.lang == "ru" else "en-us")
-            command = [engine, "-b", "1", "-v", voice, "-s", "150", "-w", str(self.wav), "--stdin"]
+            if self.args.voice and (self.args.lang == "auto" or lang == self.args.lang):
+                voice = self.args.voice
+            else:
+                voice = "ru" if lang == "ru" else "en-us"
+            command = [self.engine, "-b", "1", "-v", voice, "-s", "150", "-w", str(self.wav), "--stdin"]
         else:
-            command = [engine, "-m", str(model), "-f", str(self.wav)]
+            model = self.model
+            if lang == "en" and self.en_model is not None:
+                model = self.en_model
+            command = [self.engine, "-m", str(model), "-f", str(self.wav)]
         self.spawn(command, 60, payload=payload)
 
     def read_diagnostic(self) -> bool:
@@ -525,21 +869,76 @@ class Job:
             self.close_process()
             with regular_file(self.wav) as audio:
                 duration = wav_duration(audio)
-                self.stage = "playback"
-                device = self.args.output_device
-                if self.args.player == "paplay":
-                    command = ["--file-format=wav"]
-                    if device:
-                        command.append("--device=" + device)
-                elif self.args.player == "aplay":
-                    command = ["-N", "-q", "-D", device or "default", "-t", "wav"]
+                if self.out_path is not None:
+                    self.append_audio(audio)
                 else:
-                    command = (["--target=" + device] if device else []) + ["-"]
-                self.spawn([player, *command], min(1800, duration + 10), audio=audio)
-            return None
+                    self.stage = "playback"
+                    device = self.args.output_device
+                    if self.args.player == "paplay":
+                        command = ["--file-format=wav"]
+                        if device:
+                            command.append("--device=" + device)
+                    elif self.args.player == "aplay":
+                        command = ["-N", "-q", "-D", device or "default", "-t", "wav"]
+                    else:
+                        command = (["--target=" + device] if device else []) + ["-"]
+                    self.spawn([player, *command], min(1800, duration + 10), audio=audio)
+                    return None
+            self.close_process()
+            if self.unit + 1 < len(self.units):
+                self.unit += 1
+                self._start_unit()
+                return None
+            self.write_output()
+            return "done", {}
         if rc:
             raise Failure("playback_failed")
+        self.close_process()
+        if self.unit + 1 < len(self.units):
+            self.unit += 1
+            self._start_unit()
+            return None
         return "done", {}
+
+    def append_audio(self, audio: BinaryIO) -> None:
+        try:
+            audio.seek(0)
+            with wave.open(audio, "rb") as reader:
+                params = (reader.getnchannels(), reader.getsampwidth(), reader.getframerate())
+                if self.out_params is None:
+                    self.out_params = params
+                elif self.out_params != params:
+                    raise Failure("synthesis_failed")
+                frames = reader.readframes(reader.getnframes())
+        except (OSError, wave.Error, ValueError):
+            raise Failure("synthesis_failed") from None
+        if not frames or len(self.out_pcm) + len(frames) > OUT_MAX:
+            raise Failure("synthesis_failed")
+        self.out_pcm.extend(frames)
+
+    def write_output(self) -> None:
+        if self.out_path is None or self.out_params is None or not self.out_pcm:
+            raise Failure("output_failed")
+        if self.out_format == "wav":
+            write_output_wav(self.out_path, self.out_pcm, self.out_params)
+            return
+        temp_wav = self.folder / "encode.wav"
+        try:
+            temp_wav.unlink()
+        except FileNotFoundError:
+            pass
+        private_file(temp_wav)
+        try:
+            with wave.open(str(temp_wav), "wb") as writer:
+                writer.setparams((self.out_params[0], self.out_params[1], self.out_params[2], 0, "NONE", "not compressed"))
+                writer.writeframes(bytes(self.out_pcm))
+        except (OSError, wave.Error, ValueError):
+            raise Failure("output_failed") from None
+        write_output_encoded(self.out_path, self.out_format, temp_wav, self.out_ffmpeg)
+
+    def take_chunks(self) -> list[str]:
+        chunks, self.ready_chunks = self.ready_chunks, []
+        return chunks
 
     def close_process(self) -> None:
         if self.proc is not None:
@@ -639,6 +1038,7 @@ class Helper:
         self.job = None
         self.state = "idle"
         self.quit = False
+        self.en_model: Path | None = None
 
     def prepare(self) -> None:
         if not sys.platform.startswith("linux"):
@@ -683,6 +1083,15 @@ class Helper:
                 digest = getattr(self.args, "piper_sha256", "")
                 if not re.fullmatch(r"[0-9a-f]{64}", digest) or sha256_file(self.model) != digest:
                     raise Failure("piper_model_unverified")
+                en_raw = getattr(self.args, "piper_model_en", "")
+                if en_raw:
+                    en_model = local_path(en_raw, self.args.home)
+                    if not readable(en_model):
+                        raise Failure("piper_model_missing")
+                    en_digest = getattr(self.args, "piper_sha256_en", "")
+                    if not re.fullmatch(r"[0-9a-f]{64}", en_digest) or sha256_file(en_model) != en_digest:
+                        raise Failure("piper_model_unverified")
+                    self.en_model = en_model
             else:
                 self.engine = executable("espeak-ng")
                 if not self.engine:
@@ -757,14 +1166,22 @@ class Helper:
                         self.capture_failed()
             else:
                 self.wire.emit("error", code="invalid_state")
-        elif cmd == "speak":
+        elif cmd == "speak" or cmd == "say":
             if self.job is not None:
                 self.wire.emit("error", code="busy")
                 return
             try:
-                payload = speech_bytes(command["text"])
-                self.job = Job(self.args, self.env)
-                self.job.synthesize(self.engine, self.model, payload)
+                if cmd == "speak":
+                    payload = speech_bytes(command["text"])
+                    self.job = Job(self.args, self.env)
+                    self.job.en_model = self.en_model
+                    self.job.synthesize(self.engine, self.model, payload)
+                else:
+                    raw = command["text"] if "text" in command else read_speech_file(command["file"])
+                    chunks = prepare_say(raw)
+                    self.job = Job(self.args, self.env)
+                    self.job.en_model = self.en_model
+                    self.job.say(self.engine, self.model, chunks, command.get("out"))
             except Failure as error:
                 self.clear_job()
                 self.wire.emit("error", code=str(error))
@@ -805,6 +1222,7 @@ class Helper:
         if self.job is not None:
             try:
                 outcome = self.job.tick(getattr(self, "player", None))
+                chunks = self.job.take_chunks() if self.job is not None else []
             except (OSError, ValueError, wave.Error, EOFError, struct.error, Failure) as error:
                 stage = self.job.stage
                 self.clear_job()
@@ -816,6 +1234,8 @@ class Helper:
                     code = str(error) if isinstance(error, Failure) else f"{stage}_failed"
                     self.wire.emit("error", code=code)
             else:
+                for text in chunks:
+                    self.wire.emit("chunk", text=text)
                 if outcome is not None:
                     self.clear_job()
                     event, fields = outcome
@@ -859,13 +1279,17 @@ def arguments(argv: list[str]) -> argparse.Namespace:
     stt = sub.add_parser("stt", allow_abbrev=False)
     tts = sub.add_parser("tts", allow_abbrev=False)
     doctor_parser = sub.add_parser("doctor", allow_abbrev=False)
+    voices_parser = sub.add_parser("voices", allow_abbrev=False)
     home = os.path.expanduser("~")
+    voices_parser.add_argument("--home", default=home)
+    voices_parser.add_argument("--dir", default="")
+    voices_parser.add_argument("--name", default="")
     for p in (stt, tts, doctor_parser):
         p.add_argument("--home", default=home)
         p.add_argument("--runtime-dir", default="")
         p.add_argument("--pulse-server", default="")
     for p in (stt, tts):
-        p.add_argument("--lang", choices=("ru", "en"), required=True)
+        p.add_argument("--lang", choices=("auto", "ru", "en"), required=True)
     for p in (stt, doctor_parser):
         p.add_argument("--model-path", default="")
         p.add_argument("--vad-model", default="")
@@ -884,6 +1308,9 @@ def arguments(argv: list[str]) -> argparse.Namespace:
     tts.add_argument("--piper-command", default="")
     tts.add_argument("--piper-model", default="")
     tts.add_argument("--piper-sha256", default="")
+    tts.add_argument("--piper-model-en", default="")
+    tts.add_argument("--piper-sha256-en", default="")
+    tts.add_argument("--lang-switch", action="store_true")
     tts.add_argument("--fixture-mode", action="store_true")
     doctor_parser.add_argument("--output-device", default="")
     doctor_parser.add_argument("--voice", default="")
@@ -955,6 +1382,83 @@ VERSION_LINES = {
     "aplay": rb"^aplay: version ([0-9][\w.+~-]*)",
     "pw-play": rb"^Linked with libpipewire ([0-9][\w.+~-]*)",
 }
+
+
+def voice_entry(path: Path, lang_only: bool = True) -> dict | None:
+    """Validate one regular Piper model pair and optionally return metadata."""
+    try:
+        info = path.lstat()
+    except OSError:
+        return None
+    if not stat.S_ISREG(info.st_mode) or info.st_size <= 0 or info.st_size > MODEL_MAX:
+        return None
+    sidecar = path.with_name(path.name + ".json")
+    try:
+        side_info = sidecar.lstat()
+    except OSError:
+        return None
+    if not stat.S_ISREG(side_info.st_mode) or side_info.st_size <= 0 or side_info.st_size > FILE_MAX:
+        return None
+    lang = ""
+    try:
+        with regular_file(sidecar) as file:
+            meta = json.loads(file.read(FILE_MAX))
+        language = meta.get("language") if isinstance(meta, dict) else None
+        code = language.get("code") if isinstance(language, dict) else None
+        if isinstance(code, str) and len(code) >= 2:
+            lang = code[:2].lower()
+    except (OSError, ValueError, TypeError, UnicodeError):
+        lang = ""
+    if lang not in ("ru", "en"):
+        name = path.stem.lower()
+        if name.startswith("ru_"):
+            lang = "ru"
+        elif name.startswith("en_"):
+            lang = "en"
+    if lang_only and lang not in ("ru", "en"):
+        return None
+    return {"name": path.stem, "lang": lang, "size": info.st_size}
+
+
+def voice_directory(args: argparse.Namespace) -> Path:
+    raw = args.dir or str(Path(args.home) / ".local" / "share" / "we-voice" / "voices")
+    directory = local_path(raw, args.home)
+    if directory is None:
+        raise Failure("invalid_args")
+    try:
+        info = directory.lstat()
+    except OSError:
+        raise Failure("voice_dir_missing") from None
+    if not stat.S_ISDIR(info.st_mode) or stat.S_ISLNK(info.st_mode):
+        raise Failure("voice_dir_missing")
+    return directory
+
+
+def voices(args: argparse.Namespace) -> int:
+    try:
+        directory = voice_directory(args)
+        name = args.name
+        if name:
+            if not re.fullmatch(r"[A-Za-z0-9_.+-]{1,128}", name):
+                raise Failure("invalid_args")
+            path = directory / (name + ".onnx")
+            entry = voice_entry(path)
+            if entry is None or entry["name"] != name:
+                raise Failure("voice_missing")
+            result = {"ok": True, **entry, "path": str(path), "sha256": sha256_file(path)}
+        else:
+            entries = []
+            with os.scandir(directory) as scan:
+                paths = [Path(item.path) for item in scan if item.name.endswith(".onnx")][:VOICE_MAX]
+            for path in sorted(paths, key=lambda p: p.name):
+                entry = voice_entry(path)
+                if entry is not None:
+                    entries.append(entry)
+            result = {"ok": True, "dir": str(directory), "voices": entries}
+        print(json.dumps(result, ensure_ascii=False, separators=(",", ":")), flush=True)
+    except Failure as error:
+        print(json.dumps({"ok": False, "issues": [str(error)]}, separators=(",", ":")), flush=True)
+    return 0
 
 
 def doctor(args: argparse.Namespace) -> int:
@@ -1280,6 +1784,40 @@ if mode == b'wait':
         peer.expect("stopped")
         peer.exit(0)
         check(not list(folder.glob("we-voice-*")))
+    player_mode.write_bytes(b"ok")
+    with TestPeer(args, env) as peer:
+        peer.expect("ready")
+        text = "First " + ("word " * 25) + "end. Second " + ("word " * 25) + "end."
+        peer.send("say", text=text)
+        got = [peer.expect("chunk")["text"], peer.expect("chunk")["text"]]
+        peer.expect("done")
+        check(len(got) == 2 and len(" ".join(got).encode()) <= TEXT_MAX)
+        peer.send("say", text="   ")
+        peer.expect("error", code="invalid_text")
+        source = folder / "source.md"
+        source.write_text("# Heading\n\n**bold** and [link](https://example.invalid)\n", encoding="utf-8")
+        source.chmod(0o600)
+        peer.send("say", file=str(source))
+        peer.expect("chunk", text="Heading bold and link")
+        peer.expect("done")
+        peer.send("quit")
+        peer.exit(0)
+        check(not list(folder.glob("we-voice-*")))
+    target = folder / "out.wav"
+    with TestPeer(args, env) as peer:
+        peer.expect("ready")
+        peer.send("say", text="Saved audio.", out=str(target))
+        peer.expect("chunk", text="Saved audio.")
+        peer.expect("done")
+        with wave.open(str(target), "rb") as reader:
+            check(reader.getnframes() > 0 and reader.getnchannels() == 1)
+        peer.send("say", text="Again.", out=str(target))
+        peer.expect("error", code="output_exists")
+        peer.send("say", text="Wrong suffix.", out=str(folder / "bad.txt"))
+        peer.expect("error", code="invalid_out")
+        peer.send("quit")
+        peer.exit(0)
+        check(not list(folder.glob("we-voice-*")))
 
 
 def self_test() -> int:
@@ -1318,6 +1856,52 @@ def self_test() -> int:
                     check(str(error) == "invalid_text")
                 else:
                     raise AssertionError("unsafe text accepted")
+            stage = "say preparation"
+            check(prepare_say("# Heading\n\n**bold** [link](https://example.invalid)") == ["Heading bold link"])
+            runs = split_languages("Привет, это Denis. Hello, this is English.", "ru")
+            check(runs[0][0] == "ru" and runs[-1][0] == "en" and "Denis" in runs[-1][1])
+            single_args = arguments(["tts", "--lang", "ru", "--fixture-mode"])
+            single = Job(single_args, env)
+            try:
+                check(single._runs("Привет, это Denis. Hello, this is English.") ==
+                      [("ru", "Привет, это Denis. Hello, this is English.")])
+                check(detect_language("Hello, world") == "en")
+                check(detect_language("Привет, мир") == "ru")
+            finally:
+                single.close()
+            auto_args = arguments(["tts", "--lang", "auto", "--fixture-mode"])
+            auto = Job(auto_args, env)
+            try:
+                check(auto._runs("Hello, world") == [("en", "Hello, world")])
+            finally:
+                auto.close()
+            tandem_args = arguments(["tts", "--lang", "ru", "--lang-switch", "--fixture-mode"])
+            tandem = Job(tandem_args, env)
+            try:
+                runs = tandem._runs("Привет, это Denis. Hello, this is English.")
+                check(len(runs) >= 2 and runs[-1][0] == "en")
+            finally:
+                tandem.close()
+            voice_dir = folder / "voices"
+            voice_dir.mkdir()
+            model = voice_dir / "ru_RU-test.onnx"
+            model.write_bytes(b"model")
+            (voice_dir / "ru_RU-test.onnx.json").write_text('{"language":{"code":"ru_RU"}}', encoding="utf-8")
+            entry = voice_entry(model)
+            check(entry is not None and entry["name"] == "ru_RU-test" and entry["lang"] == "ru")
+            link = voice_dir / "en_US-link.onnx"
+            try:
+                link.symlink_to(model)
+            except OSError:
+                pass
+            else:
+                check(voice_entry(link) is None)
+            try:
+                prepare_say(" ")
+            except Failure as error:
+                check(str(error) == "invalid_text")
+            else:
+                raise AssertionError("empty say accepted")
             stage = "STT protocol"
             stt_test(folder, env, wav)
             stage = "TTS protocol and process tree"
@@ -1359,6 +1943,11 @@ def main(argv: list[str]) -> int:
             return self_test()
         if args.mode == "doctor":
             return doctor(args)
+        if args.mode == "voices":
+            if not sys.platform.startswith("linux"):
+                print(json.dumps({"ok": False, "issues": ["unsupported_platform"]}, separators=(",", ":")), flush=True)
+                return 0
+            return voices(args)
         if not sys.platform.startswith("linux"):
             for event in ({"event": "ready", "protocol": 1}, {"event": "error", "code": "unsupported_platform"}):
                 sys.stdout.buffer.write(json_line(event))

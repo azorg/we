@@ -300,6 +300,24 @@ we
 │   └── mcp [--root DIR]                    # stdio JSON-RPC 2.0 MCP-мост
 ├── handbook [<topic|search|manual|extensions|faq|features|readme|roadmap|man|full|all|export>] [--lang ru|en] [--format md|txt] [--json] [--limit N]
 │   └── аргумент: тема/поиск/раздел/страница/файл экспорта; TUI /handbook — пейджер
+├── voice                                   # голосовой ввод (паритет с TUI /voice*)
+│   ├── voice [stop|level|lang|model|settings]  # диктовка, уровень, язык/модель, настройки
+├── voice-stop                              # остановить диктовку (/voice-stop)
+├── voice-level [on|off]                    # проба уровня (/voice-level)
+├── voice-lang [auto|ru|en]                 # общий язык ввода/вывода (/voice-lang)
+├── voice-model [base|small]                # модель диктовки (/voice-model)
+├── voice-settings                          # настройки и диагностика ввода (/voice-settings)
+├── voice-shortcuts [NAME [KEY]]            # горячие клавиши voice/say; reset/--defaults — сброс (/voice-shortcuts)
+├── voice-shortcuts-wizard                  # мастер горячих клавиш (/voice-shortcuts-wizard)
+├── say [--lang auto|ru|en|mixed] [--file FILE] [--out FILE] [TEXT...] # голосовой вывод: текст/файл или сохранение WAV/MP3/OGG (/say)
+├── say-test [--lang auto|ru|en]            # тестовая фраза (/say-test)
+├── say-list                                # голоса (/say-list)
+├── say-select [--lang ru|en] NAME          # выбрать голос (/say-select)
+├── say-read [on|off|toggle|status]         # чтение ответов (/say-read)
+├── say-engine [espeak|piper]               # движок синтеза (/say-engine)
+├── say-player [paplay|aplay|pw-play]       # проигрыватель (/say-player)
+├── say-settings                            # настройки и диагностика вывода (/say-settings)
+├── say-stop                                # остановить воспроизведение (/say-stop)
 ├── init [dir] [--yes] [--claude]           # AGENTS.md (+ CLAUDE.md); без перезаписи
 └── ls [--json] [--session-dir DIR]         # shortcut: we session list
 ```
@@ -377,11 +395,9 @@ we
 │       └── templates
 ├── Privacy
 │   ├── /preview-request <prompt...>
-│   ├── /priv-guard
-│   ├── /priv-guard-off
-│   └── /priv-guard-on
+│   └── /priv-guard [on|off|status]
 ├── Web
-│   └── /web on|off
+│   └── /web [on|off|status]
 └── Custom
     ├── /skill:<name>                      # при enable-skill-commands: true
     └── /<prompt-template>                 # промпт-шаблоны

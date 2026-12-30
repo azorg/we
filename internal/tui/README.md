@@ -391,7 +391,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L203-L206>)
+## type [App](<interface.go#L204-L207>)
 
 App is the TUI component contract.
 
@@ -588,7 +588,7 @@ type ModelState interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L68-L200>)
+## type [Options](<interface.go#L68-L201>)
 
 Options configures one TUI session.
 
@@ -632,7 +632,8 @@ type Options struct {
 	ExtensionNames func() []string
 
 	// ExtensionShortcuts maps normalized editor chords to interactive handlers.
-	ExtensionShortcuts map[string]func(context.Context, ext.ShortcutEditor) error
+	// A handler reports whether it claimed a reserved key such as escape.
+	ExtensionShortcuts map[string]func(context.Context, ext.ShortcutEditor) (bool, error)
 
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand

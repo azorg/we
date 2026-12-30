@@ -46,6 +46,11 @@ func IsCommandLine(line string) bool
 func IsTerminal(f *os.File) bool
     IsTerminal reports whether f is connected to a terminal.
 
+func MakeCbreak(f *os.File) (func(), error)
+    MakeCbreak disables canonical input and echo while keeping ISIG and output
+    processing, so Ctrl+C still raises SIGINT and Escape is delivered at once.
+    The returned function restores the previous terminal state.
+
 func MakeRaw(f *os.File) (func(), error)
     MakeRaw switches f into raw mode and returns a restore function.
 

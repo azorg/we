@@ -1047,7 +1047,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L2607-L2624>)
+### func (*LuaRuntime) [Close](<lua.go#L2615-L2632>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -1056,7 +1056,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L2527-L2551>)
+### func (*LuaRuntime) [Event](<lua.go#L2535-L2559>)
 
 Event invokes registered event handlers and event(name, payload) if present.
 Handler errors are collected without preventing remaining handlers from running.
@@ -1076,7 +1076,7 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 ```
 
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L2462-L2523>)
+### func (*LuaRuntime) [Invoke](<lua.go#L2470-L2531>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -1085,7 +1085,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L2579-L2583>)
+### func (*LuaRuntime) [Logs](<lua.go#L2587-L2591>)
 
 Logs returns retained extension log lines.
 
@@ -1104,7 +1104,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L2554-L2576>)
+### func (*LuaRuntime) [Reload](<lua.go#L2562-L2584>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -1123,17 +1123,19 @@ func (r *LuaRuntime) RequestAppend(ctx context.Context, stage string, data map[s
 ```
 
 <a name="LuaRuntime.ShortcutHandlers"></a>
-### func (*LuaRuntime) [ShortcutHandlers](<lua.go#L2412-L2459>)
+### func (*LuaRuntime) [ShortcutHandlers](<lua.go#L2414-L2467>)
 
 ShortcutHandlers snapshots registered functions for interactive hosts only.
-The host supplies a canonical key, never editor contents or raw input.
+The host supplies a canonical key, never editor contents or raw input. A
+handler may return true to claim the reserved escape key; the host consumes
+any other registered shortcut key regardless of the returned value.
 
 ```go
-func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string) error
+func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string) (bool, error)
 ```
 
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L2586-L2604>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L2594-L2612>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 

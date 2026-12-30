@@ -30,7 +30,7 @@ func TestPrivGuardTUIStartupAndReset(t *testing.T) {
 	}
 	for _, flags := range [][]string{{"--priv-guard-off", "tui"}, {"tui", "--priv-guard-off"}, {"--priv-guard-off=true", "tui"}} {
 		args := append(append([]string(nil), flags...), base...)
-		code, out, errOut := runMainWithIO(t, "/priv-guard\n/priv-guard-on\n/priv-guard\n/quit\n", args...)
+		code, out, errOut := runMainWithIO(t, "/priv-guard\n/priv-guard on\n/priv-guard\n/quit\n", args...)
 		if code != 0 || !strings.Contains(errOut, "warning: priv-guard is OFF") || !strings.Contains(out, "priv-guard: OFF") || strings.Count(out, "priv-guard: ON") != 2 {
 			t.Fatalf("%v: code=%d out=%q err=%q", flags, code, out, errOut)
 		}
@@ -69,7 +69,7 @@ func TestPrivGuardTUIUserShell(t *testing.T) {
 		t.Fatal(err)
 	}
 	command := "!" + strconv.Quote(fake) + " true\n"
-	input := command + "/priv-guard-off\n" + command + "/priv-guard-on\n" + command + "/quit\n"
+	input := command + "/priv-guard off\n" + command + "/priv-guard on\n" + command + "/quit\n"
 	code, out, errOut := runMainWithIO(t, input, "tui", "--no-approve", "--no-session", "--no-mcp")
 	if code != 0 || strings.Count(out, "denied by priv-guard") != 2 || strings.Count(out, "fake-sudo-result") != 1 {
 		t.Fatalf("code=%d out=%q err=%q", code, out, errOut)

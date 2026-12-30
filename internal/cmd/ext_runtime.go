@@ -96,7 +96,7 @@ type extLoadResult struct {
 	warnings  []string
 	dispatch  func(context.Context, string, any)
 	commands  []extCommand
-	shortcuts map[string]func(context.Context, ext.ShortcutEditor) error
+	shortcuts map[string]func(context.Context, ext.ShortcutEditor) (bool, error)
 	flags     map[string]*extFlagDecl
 	host      *extHost
 }
@@ -794,14 +794,14 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 			for raw, handler := range lr.ShortcutHandlers() {
 				key := config.NormalizeKeyName(raw)
 				if res.shortcuts == nil {
-					res.shortcuts = make(map[string]func(context.Context, ext.ShortcutEditor) error)
+					res.shortcuts = make(map[string]func(context.Context, ext.ShortcutEditor) (bool, error))
 				}
 				if _, conflict := res.shortcuts[key]; conflict || handler == nil {
 					res.shortcuts[key] = nil
 					warnings = append(warnings, "conflicting extension shortcut disabled")
 					continue
 				}
-				res.shortcuts[key] = func(parent context.Context, editor ext.ShortcutEditor) error {
+				res.shortcuts[key] = func(parent context.Context, editor ext.ShortcutEditor) (bool, error) {
 					ctx, cancel := context.WithTimeout(parent, time.Second)
 					defer cancel()
 					id := host.sessionID()

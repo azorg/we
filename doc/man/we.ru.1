@@ -145,6 +145,25 @@ JSON-RPC 2.0 MCP-сервер для других агентов.
 использования нужен \fB--yes\fR. Файлы пишет хост напрямую, поэтому запрет
 записи агентом в \fIAGENTS.md\fR/\fICLAUDE.md\fR не меняется.
 .TP
+.B voice, voice-stop, voice-level, voice-lang, voice-model, voice-settings, voice-shortcuts, voice-shortcuts-wizard
+Команды голосового ввода (плоские имена, совпадающие с TUI /voice-*);
+диктовка выполняется в TUI. \fBvoice-lang [auto|ru|en]\fR задаёт общий язык
+ввода/вывода; \fBvoice-model [base|small]\fR, \fBvoice-level\fR и
+\fBvoice-settings\fR показывают или меняют настройки ввода.
+.TP
+.B say \fR[--lang auto|ru|en|mixed] [--file FILE] [--out FILE] [TEXT...]
+Проговорить текст, Markdown/текстовый файл или тестовую фразу и печатать
+порции на stdout по мере речи. \fB--out FILE\fR (также \fB-out\fR,
+\fB--wav\fR, \fB-wav\fR, \fB-o\fR) сохраняет новый файл
+\fB.wav\fR/\fB.mp3\fR/\fB.ogg\fR вместо воспроизведения; существующий
+файл отклоняется. Нужен необязательный локальный \fBwe-voice-helper\fR из
+\fBPATH\fR.
+.TP
+.B say-test, say-list, say-select, say-read, say-engine, say-player, say-settings, say-stop
+Команды голосового вывода (плоские имена, совпадающие с TUI /say-*):
+тестовая фраза, список/выбор голосов, чтение ответов, настройки движка и
+проигрывателя и остановка воспроизведения.
+.TP
 .B version
 Вывод версии, git-хеша и времени сборки.
 .TP
@@ -350,9 +369,9 @@ Models/settings: \fB/ext\fR, \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR
 .PP
 Privacy: \fB/preview-request\fR.
 .PP
-Защита: /priv-guard показывает состояние; /priv-guard-off и /priv-guard-on меняют его до конца процесса.
+Защита: /priv-guard и /priv-guard status показывают состояние; /priv-guard off и /priv-guard on меняют его до конца процесса.
 .PP
-Web: \fB/web\fR (\fBon\fR включает встроенные web_search/web_fetch в текущей сессии, \fBoff\fR выключает их; по умолчанию при старте выключено).
+Web: \fB/web [on|off|status]\fR (\fBon\fR включает встроенные web_search/web_fetch в текущей сессии, \fBoff\fR выключает их, \fBstatus\fR показывает состояние; по умолчанию при старте выключено).
 .PP
 Sessions: \fB/new\fR, \fB/session\fR, \fB/name\fR, \fB/resume\fR, \fB/fork\fR, \fB/clone\fR, \fB/export\fR, \fB/import\fR.
 .PP

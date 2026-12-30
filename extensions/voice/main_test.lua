@@ -82,10 +82,22 @@ local function host()
       end,
       run = function(name, args)
         eq(name, "we-voice-helper")
-        eq(args[1], "doctor")
-        h.doctor_calls = h.doctor_calls + 1
-        h.doctor_args = args
-        return h.doctor
+        if args[1] == "doctor" then
+          h.doctor_calls = h.doctor_calls + 1
+          h.doctor_args = args
+          return h.doctor
+        end
+        eq(args[1], "voices")
+        h.voice_calls = (h.voice_calls or 0) + 1
+        h.voice_args = args
+        if h.voices_failure then return nil, {code = h.voices_failure} end
+        for _, value in ipairs(args) do
+          if value == "--name" then
+            assert(h.voices_selected, "missing selected voice fixture")
+            return h.voices_selected
+          end
+        end
+        return h.voices_raw
       end,
     },
     task = {
@@ -164,21 +176,41 @@ local function host()
     },
     secrets = {get = function(key) return h.secrets[key] end},
     json = {
-      decode = decode,
+      decode = function(line)
+        if h.voice_decode and h.voice_decode[line] then return h.voice_decode[line] end
+        return decode(line)
+      end,
       encode = function(value)
-        eq(value.cmd, "speak")
-        h.speech = value.text
+        assert(value.cmd == "speak" or value.cmd == "say", "unexpected command")
         local slash = string.char(92)
         local escapes = {['"'] = slash .. '"', [slash] = slash .. slash,
           [string.char(10)] = slash .. "n", [string.char(9)] = slash .. "t"}
+        if value.file then
+          h.file = value.file
+          local escaped = value.file:gsub('.', function(char) return escapes[char] or char end)
+          local frame = '{"cmd":"' .. value.cmd .. '","file":"' .. escaped .. '"'
+          if value.out then
+            h.out = value.out
+            local out = value.out:gsub('.', function(char) return escapes[char] or char end)
+            frame = frame .. ',"out":"' .. out .. '"'
+          end
+          return frame .. '}'
+        end
+        h.speech = value.text
         local escaped = value.text:gsub('.', function(char) return escapes[char] or char end)
-        return '{"cmd":"speak","text":"' .. escaped .. '"}'
+        local frame = '{"cmd":"' .. value.cmd .. '","text":"' .. escaped .. '"'
+        if value.out then
+          h.out = value.out
+          local out = value.out:gsub('.', function(char) return escapes[char] or char end)
+          frame = frame .. ',"out":"' .. out .. '"'
+        end
+        return frame .. '}'
       end,
     },
     log = function() error("voice must not log") end,
   }
   h.reg = register()
-  function h:cmd(name, arg) return invoke("command:" .. name, {args = {arg}}) end
+  function h:cmd(name, ...) return invoke("command:" .. name, {args = {...}}) end
   function h:key(key) return self.shortcuts["alt+" .. key]() end
   function h:tick()
     local id, fn = next(self.timers)
@@ -221,11 +253,16 @@ function Test_Registration_ManifestContract()
     names[index] = cmd.name
     assert(#cmd.description > 0, "missing command description")
   end
-  eq(table.concat(names, ","), "voice,voice-stop,voice-read,voice-settings,voice-test-level,voice-test-read")
+  eq(table.concat(names, ","), "voice,voice-stop,voice-level,voice-lang,voice-model,voice-settings,say,say-test,say-list,say-select,say-read,say-engine,say-player,say-settings,say-stop,voice-shortcuts,voice-shortcuts-wizard")
   eq(table.concat(h.reg.hooks, ","), "response_presented,agent_start,session_start,session_info_changed,session_shutdown")
   for _, key in ipairs({"v", "x", "r"}) do eq(type(h.shortcuts["alt+" .. key]), "function") end
+  eq(type(h.shortcuts["escape"]), "function")
   eq(type(h.renderers.assistant_markdown), "function")
-  eq(#register().commands, 6)
+  eq(#register().commands, 17)
+  for _, item in ipairs(h.reg.commands) do
+    assert(#item.description > 0, "missing subcommand description")
+    eq(item.subcommands, nil)
+  end
   eq(#h.jobs, 0)
   local ok = pcall(invoke, "command:unknown", {})
   eq(ok, false)
@@ -298,14 +335,14 @@ function Test_Read_OptInAndAppend()
   eq(request_append("context", {step = 0}), nil)
   h:present(answer("Not enabled."))
   eq(#h.jobs, 0)
-  eq(h:cmd("voice-read", "status"), "Voice reading: off")
-  eq(h:cmd("voice-read", "on"), "Voice reading: on")
+  eq(h:cmd("say-read", "status"), "Voice reading: off")
+  eq(h:cmd("say-read", "on"), "Voice reading: on")
   eq(h.settings.read_enabled, true)
   eq(request_append("context", {step = 1}), nil)
   eq(request_append("input", {step = 0}), nil)
   eq(request_append("context", {}), nil)
   contains(request_append("context", {step = 0}).append, "Включено озвучивание.")
-  h.settings.read_language = "en"
+  h.settings.language = "en"
   local english = request_append("context", {step = 0}).append
   contains(english, "Spoken playback is on. Use voice-v1 for the final answer only.")
   eq(english:sub(-#"without markers or speech."), "without markers or speech.")
@@ -567,6 +604,7 @@ end
 function Test_TTS_FinalOriginalOnlyAndExplicitOff()
   local h = host()
   h.settings.read_enabled, h.settings.tts_engine, h.settings.player = true, "piper", "pw-play"
+  h.settings.language = "auto"
   h.settings.piper_command, h.settings.piper_model = "piper-custom", "/voices/model.onnx"
   h:present(answer("Incomplete"), "failed")
   h:present(answer("Old session"), "completed", "elsewhere")
@@ -580,7 +618,7 @@ function Test_TTS_FinalOriginalOnlyAndExplicitOff()
   h:emit(READY)
   eq(h.speech, "First reply.")
   contains(h.job.writes[1], '"cmd":"speak"')
-  eq(h:cmd("voice-read", "off"), "Voice reading: off")
+  eq(h:cmd("say-read", "off"), "Voice reading: off")
   eq(h.job.cancelled, true)
   eq(h.job.writes[2], wire("stop"))
   eq(h.widget, nil)
@@ -655,23 +693,28 @@ function Test_Settings_DefaultsDenialsAndDoctor()
   local h = host()
   h.settings = {language = "fr", model = "tiny", max_seconds = 4.1, read_enabled = "true", audio_backend = "remote"}
   local summary = h:cmd("voice-settings")
+  contains(summary, "Voice settings")
   contains(summary, "language=ru")
   contains(summary, "model=base")
   contains(summary, "max_seconds=240")
-  contains(summary, "read_enabled=false")
   contains(summary, "audio_backend=auto")
   contains(summary, 'Doctor: {"ok":true}')
+  local output = h:cmd("say-settings")
+  contains(output, "Say settings")
+  contains(output, "read_enabled=false")
+  contains(output, "tts_engine=espeak")
+  contains(output, 'Doctor: {"ok":true}')
   eq(request_append("context", {step = 0}), nil)
   h.fail_settings = true
-  contains(h:cmd("voice-read", "on"), "settings_write_failed")
+  contains(h:cmd("say-read", "on"), "settings_write_failed")
   eq(request_append("context", {step = 0}), nil)
   we.settings.set = nil
-  eq(h:cmd("voice-read", "toggle"), "Voice reading: on")
+  eq(h:cmd("say-read", "toggle"), "Voice reading: on")
   assert(request_append("context", {step = 0}))
-  eq(h:cmd("voice-read", "off"), "Voice reading: off")
+  eq(h:cmd("say-read", "off"), "Voice reading: off")
   h.doctor = string.rep("a", 1999) .. "é" .. string.rep("x", 10)
   eq(#h:cmd("voice-settings"):match("Doctor: (.*)$"), 1999)
-  eq(h.doctor_calls, 2)
+  eq(h.doctor_calls, 3)
   we.exec.run = function() error("private diagnostic output") end
   local text = h:cmd("voice-settings")
   contains(text, "Doctor: unavailable")
@@ -681,7 +724,7 @@ end
 function Test_Settings_ModelPathsAndDevices()
   local h = host()
   h.settings.language, h.settings.model, h.settings.max_seconds = "en", "small", 200
-  h.settings.tts_engine, h.settings.player, h.settings.read_language = "piper", "aplay", "en"
+  h.settings.tts_engine, h.settings.player, h.settings.language = "piper", "aplay", "en"
   h.settings.audio_backend, h.settings.input_device, h.settings.output_device = "alsa", "hw:1", "sink0"
   h.settings.voice, h.settings.dictation_shortcut, h.settings.cancel_shortcut = "en-us", "alt+d", "alt+c"
   h.settings.read_shortcut = "alt+r"
@@ -712,23 +755,316 @@ function Test_Commands_ProbeReadAndStartupDenials()
   h.secrets.HOME = ""
   contains(h:cmd("voice"), "home_unavailable")
   h.secrets.HOME = "/test-home"
-  contains(h:cmd("voice-test-level"), "starting")
+  contains(h:cmd("voice-level"), "starting")
   local saw_probe = false
   for _, arg in ipairs(h.job.args) do if arg == "--probe" then saw_probe = true end end
   eq(saw_probe, true)
   h:emit(READY, CAPTURE, LEVEL)
   contains(h.widget, "-24.0 dBFS")
-  eq(h:cmd("voice-test-level"), "Voice stopped")
+  eq(h:cmd("voice-level"), "Voice stopped")
   eq(h.job.writes[2], wire("cancel"))
   eq(h.widget, nil)
   h.settings.language = "en"
-  eq(h:cmd("voice-test-read"), "VOICE test")
+  eq(h:cmd("say-test"), "VOICE speaking")
   h:emit(READY)
-  eq(h.speech, "Voice check.")
-  eq(h:cmd("voice-test-read"), "Voice busy")
-  eq(h:cmd("voice-stop"), "Voice stopped")
+  eq(h.speech, "Hello! This is a test phrase for checking.")
+  eq(h:cmd("say-test", "--lang", "fr"), "usage: /say-test [--lang auto|ru|en]")
+  eq(h:cmd("say-test"), "VOICE speaking")
+  eq(h.job.args[5], "en")
+  eq(h.speech, "Hello! This is a test phrase for checking.")
+  eq(h:cmd("say-stop"), "Voice stopped")
   eq(h.job.cancelled, true)
   eq(h.editor_calls, 0)
+end
+
+function Test_Escape_StopsCaptureAndPlayback()
+  local h = host()
+  h:record()
+  eq(h.shortcuts["escape"](), true)
+  eq(h.job.cancelled, true)
+  eq(h.widget, nil)
+  eq(h.shortcuts["escape"](), false)
+  h:cmd("say-test")
+  h:emit(READY)
+  eq(h.shortcuts["escape"](), true)
+  eq(h.job.cancelled, true)
+  eq(h.shortcuts["escape"](), false)
+  h:record()
+  h:recognize()
+  eq(h.shortcuts["escape"](), false)
+  h:key("v")
+  eq(h.inserted, "Write the report.")
+end
+
+function Test_Read_ToggleStopsActivePlayback()
+  local h = host()
+  h:cmd("say-test")
+  h:emit(READY)
+  eq(h.settings.read_enabled, nil)
+  h:key("r")
+  eq(h.settings.read_enabled, true)
+  eq(h.job.cancelled, true)
+  eq(h.widget, nil)
+end
+
+local function argvalue(args, name)
+  for index, value in ipairs(args) do
+    if value == name then return args[index + 1] end
+  end
+  return nil
+end
+
+function Test_Say_TextLanguageAndChunks()
+  local h = host()
+  h.settings.tts_engine = "piper"
+  h.settings.piper_model, h.settings.piper_sha256 = "/m/ru.onnx", string.rep("a", 64)
+  h.settings.piper_model_en, h.settings.piper_sha256_en = "/m/en.onnx", string.rep("b", 64)
+  eq(h:cmd("say", "--lang", "en", "Hello", "world"), "VOICE speaking")
+  eq(table.concat(h.job.args, ","):find("--engine,piper", 1, true) ~= nil, true)
+  eq(argvalue(h.job.args, "--lang"), "en")
+  eq(argvalue(h.job.args, "--piper-model"), "/m/ru.onnx")
+  eq(argvalue(h.job.args, "--piper-sha256"), string.rep("a", 64))
+  eq(argvalue(h.job.args, "--piper-model-en"), "/m/en.onnx")
+  eq(argvalue(h.job.args, "--piper-sha256-en"), string.rep("b", 64))
+  eq(#h.job.writes, 0)
+  h:emit(READY)
+  eq(h.speech, "Hello world")
+  eq(h.job.writes[1], '{"cmd":"say","text":"Hello world"}\n')
+  h:emit('{"event":"chunk","text":"Hello world"}')
+  eq(h.notices[#h.notices], "Hello world")
+  contains(h.widget, "VOICE speaking: Hello world")
+  h:emit(DONE)
+  h:exit()
+  eq(h.widget, nil)
+  eq(next(h.timers), nil)
+end
+
+function Test_Say_FileAndUsageAndLanguageDefault()
+  local h = host()
+  eq(h:cmd("say", "--file", "notes.md"), "VOICE speaking")
+  eq(argvalue(h.job.args, "--lang"), "ru")
+  h:emit(READY)
+  eq(h.file, "/workspace/notes.md")
+  eq(h.job.writes[1], '{"cmd":"say","file":"/workspace/notes.md"}\n')
+  h:key("x")
+  eq(h.job.cancelled, true)
+  eq(h:cmd("say", "-f", "a.md", "extra"), "usage: /say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...]")
+  eq(h:cmd("say", "--lang", "fr", "text"), "usage: /say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...]")
+  eq(h:cmd("say", "--unknown"), "usage: /say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...]")
+  eq(h:cmd("say", "--file", "a.md", "--file", "b.md"), "usage: /say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...]")
+  eq(h:cmd("say", "--file", "ok.md"), "VOICE speaking")
+  h:emit(READY)
+  h:key("x")
+end
+
+function Test_Say_NoTextUsesLastAnswerOrDeterministicPhrase()
+  local h = host()
+  eq(h:cmd("say"), "VOICE speaking")
+  h:emit(READY)
+  eq(h.speech, "Привет! Это тестовая фраза для проверки.")
+  h:key("x")
+  h.settings.language = "en"
+  eq(h:cmd("say"), "VOICE speaking")
+  h:emit(READY)
+  eq(h.speech, "Hello! This is a test phrase for checking.")
+  h:key("x")
+  h.settings.language = "ru"
+  h:present(answer("Последний ответ."))
+  eq(h:cmd("say"), "VOICE speaking")
+  h:emit(READY)
+  eq(h.speech, "Последний ответ.")
+  h:emit('{"event":"chunk","text":"Последний ответ."}')
+  eq(h.notices[#h.notices], "Последний ответ.")
+  h:emit(DONE)
+  h:exit()
+end
+
+function Test_Say_MixedLanguageAndLangFlag()
+  local h = host()
+  eq(h:cmd("say", "--lang", "ru", "Привет", "Denis"), "VOICE speaking")
+  local saw = false
+  for _, arg in ipairs(h.job.args) do if arg == "--lang-switch" then saw = true end end
+  eq(saw, false)
+  h:emit(READY)
+  eq(h.speech, "Привет Denis")
+  h:key("x")
+  eq(h:cmd("say", "--lang", "mixed", "Привет", "Denis"), "VOICE speaking")
+  local enabled, lang = false, nil
+  for index, arg in ipairs(h.job.args) do
+    if arg == "--lang-switch" then enabled = true end
+    if arg == "--lang" then lang = h.job.args[index + 1] end
+  end
+  eq(enabled, true)
+  eq(lang, "auto")
+  h:emit(READY)
+  eq(h.speech, "Привет Denis")
+  h:key("x")
+  -- default language comes from the voice setting
+  h.settings.language = "auto"
+  eq(h:cmd("say", "Hello", "world"), "VOICE speaking")
+  eq(argvalue(h.job.args, "--lang"), "auto")
+  h:emit(READY)
+  h:key("x")
+  h.settings.language = "en"
+  eq(h:cmd("say", "Hello"), "VOICE speaking")
+  eq(argvalue(h.job.args, "--lang"), "en")
+  h:emit(READY)
+  h:key("x")
+  eq(h:cmd("say", "--lang", "fr", "text"), "usage: /say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...]")
+end
+
+function Test_Say_EscapeStopsPlayback()
+  local h = host()
+  eq(h:cmd("say", "Long phrase"), "VOICE speaking")
+  h:emit(READY)
+  eq(h.shortcuts["escape"](), true)
+  eq(h.job.cancelled, true)
+  eq(h.widget, nil)
+end
+
+function Test_Say_ChunkIgnoredDuringAnswerReading()
+  local h = host()
+  h.settings.read_enabled = true
+  h:present(answer("Answer."))
+  h:emit(READY)
+  eq(h.speech, "Answer.")
+  h:emit('{"event":"chunk","text":"Unexpected."}')
+  eq(#h.jobs, 1)
+  contains(h.notices[#h.notices] or "", "unexpected_event")
+end
+
+function Test_VoiceVoice_ListAndSelectPiper()
+  local h = host()
+  h.settings.tts_engine = "piper"
+  h.settings.piper_model, h.settings.piper_sha256 = "/voices/ru_RU-denis-medium.onnx", string.rep("a", 64)
+  h.settings.piper_voice_dir = "/voices"
+  h.voices_raw = '{"ok":true,"voices":[{"name":"ru_RU-denis-medium","lang":"ru"},{"name":"en_US-ljspeech-medium","lang":"en"}]}'
+  h.voices_selected = '{"ok":true,"name":"en_US-ljspeech-medium","lang":"en","path":"/voices/en_US-ljspeech-medium.onnx","sha256":"' .. string.rep("b", 64) .. '"}'
+  h.voice_decode = {
+    [h.voices_raw] = {ok = true, voices = {
+      {name = "ru_RU-denis-medium", lang = "ru"}, {name = "en_US-ljspeech-medium", lang = "en"}}},
+    [h.voices_selected] = {ok = true, name = "en_US-ljspeech-medium", lang = "en",
+      path = "/voices/en_US-ljspeech-medium.onnx", sha256 = string.rep("b", 64)},
+  }
+  local listed = h:cmd("say-list")
+  contains(listed, "ru_RU-denis-medium (ru)")
+  contains(listed, "en_US-ljspeech-medium (en)")
+  eq(h.voice_args[1], "voices")
+  eq(h.voice_args[5], "/voices")
+  eq(h:cmd("say-select", "en_US-ljspeech-medium"), "Voice: en_US-ljspeech-medium (en)")
+  eq(h.settings.piper_model_en, "/voices/en_US-ljspeech-medium.onnx")
+  eq(h.settings.piper_sha256_en, string.rep("b", 64))
+  eq(h.settings.tts_engine, "piper")
+  h.voices_selected = '{"ok":true,"name":"ru_RU-denis-medium","lang":"ru","path":"/voices/ru_RU-denis-medium.onnx","sha256":"' .. string.rep("c", 64) .. '"}'
+  h.voice_decode[h.voices_selected] = {ok = true, name = "ru_RU-denis-medium", lang = "ru",
+    path = "/voices/ru_RU-denis-medium.onnx", sha256 = string.rep("c", 64)}
+  eq(h:cmd("say-select", "--lang", "ru", "ru_RU-denis-medium"), "Voice: ru_RU-denis-medium (ru)")
+  eq(h.settings.piper_model, "/voices/ru_RU-denis-medium.onnx")
+  eq(h.settings.piper_sha256, string.rep("c", 64))
+  eq(h:cmd("say-select", "--lang", "fr", "x"), "usage: /say-select [--lang ru|en] NAME")
+  h.voices_failure = "voice_dir_missing"
+  eq(h:cmd("say-list"), "Voice: voice_dir_missing")
+  h.voices_failure = nil
+  eq(h:cmd("say-select", "bad/name"), "usage: /say-select [--lang ru|en] NAME")
+end
+
+function Test_VoiceVoice_EspeakAndErrors()
+  local h = host()
+  eq(h:cmd("say-list"), "Voice: espeak voice=default; use /say-select NAME or /ext config voice voice NAME")
+  eq(h:cmd("say-select", "en-us"), "Voice: espeak voice en-us")
+  eq(h.settings.voice, "en-us")
+  eq(h:cmd("say-select", "bad/name"), "usage: /say-select [--lang ru|en] NAME")
+  h.fail_settings = true
+  eq(h:cmd("say-select", "ru"), "Voice: settings_write_failed")
+end
+
+function Test_VoiceAndSay_SubcommandsSettingsAndUsage()
+  local h = host()
+  eq(h:cmd("voice-settings", "extra"), "usage: /voice-settings")
+  eq(h:cmd("voice-level", "extra"), "usage: /voice-level")
+  eq(h:cmd("voice-stop"), "Voice: nothing recording")
+  eq(h:cmd("say-stop"), "Say: nothing playing")
+  eq(h:cmd("voice-lang"), "Voice lang: ru")
+  eq(h:cmd("voice-lang", "auto"), "Voice lang: auto")
+  eq(h.settings.language, "auto")
+  eq(h:cmd("voice-lang", "en"), "Voice lang: en")
+  eq(h.settings.language, "en")
+  eq(h:cmd("voice-lang", "fr"), "usage: /voice-lang [auto|ru|en]")
+  eq(h:cmd("voice-model"), "Voice model: base")
+  eq(h:cmd("voice-model", "small"), "Voice model: small")
+  eq(h.settings.model, "small")
+  eq(h:cmd("voice-model", "tiny"), "usage: /voice-model [base|small]")
+  eq(h:cmd("say-engine"), "Say engine: espeak")
+  eq(h:cmd("say-engine", "piper"), "Say engine: piper")
+  eq(h.settings.tts_engine, "piper")
+  eq(h:cmd("say-engine", "bogus"), "usage: /say-engine [espeak|piper]")
+  eq(h:cmd("say-player"), "Say player: paplay")
+  eq(h:cmd("say-player", "aplay"), "Say player: aplay")
+  eq(h.settings.player, "aplay")
+  eq(h:cmd("say-player", "bogus"), "usage: /say-player [paplay|aplay|pw-play]")
+  eq(h:cmd("say-test", "extra"), "usage: /say-test [--lang auto|ru|en]")
+  eq(h:cmd("say-list", "extra"), "usage: /say-list")
+  eq(h:cmd("say-settings", "extra"), "usage: /say-settings")
+  eq(h:cmd("say-stop", "extra"), "usage: /say-stop")
+  eq(h:cmd("voice-stop", "extra"), "usage: /voice-stop")
+end
+
+function Test_Say_OutFile()
+  local h = host()
+  eq(h:cmd("say", "--out", "audio.wav", "Hello"), "VOICE speaking")
+  h:emit(READY)
+  eq(h.out, "/workspace/audio.wav")
+  contains(h.job.writes[1], '"out":"/workspace/audio.wav"')
+  contains(h.job.writes[1], '"cmd":"say"')
+  eq(h.speech, "Hello")
+  h:key("x")
+  for _, flag in ipairs({"-out", "--wav", "-wav", "-o"}) do
+    eq(h:cmd("say", flag, "clip.wav", "Hi"), "VOICE speaking")
+    h:emit(READY)
+    eq(h.out, "/workspace/clip.wav")
+    contains(h.job.writes[1], '"out":"/workspace/clip.wav"')
+    h:key("x")
+  end
+  eq(h:cmd("say", "--out"), "usage: /say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...]")
+  eq(h:cmd("say", "--out", "a.wav", "--out", "b.wav", "x"), "usage: /say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...]")
+end
+
+function Test_Shortcuts_ListSetResetAndValidation()
+  local h = host()
+  local listed = h:cmd("voice-shortcuts")
+  contains(listed, "Voice shortcuts: dictation=alt+v cancel=alt+x read=alt+r")
+  contains(listed, "Defaults: dictation=alt+v cancel=alt+x read=alt+r")
+  contains(listed, "Escape is the fixed TUI interrupt key and is not configurable.")
+  contains(listed, "/voice-shortcuts-wizard")
+  eq(h:cmd("voice-shortcuts", "dictation"), "Voice shortcut dictation: alt+v")
+  eq(h:cmd("voice-shortcuts", "dictation", "Alt+D"), "Voice shortcuts: dictation=alt+d cancel=alt+x read=alt+r (restart TUI to apply)")
+  eq(h.settings.dictation_shortcut, "alt+d")
+  eq(h:cmd("voice-shortcuts", "read", "alt+d"), "Voice shortcuts: duplicate of dictation")
+  eq(h:cmd("voice-shortcuts", "read", "shift+x"), "Voice shortcuts: invalid key (use ctrl+[a-z] or alt+[a-z])")
+  eq(h:cmd("voice-shortcuts", "bogus", "alt+z"), "usage: /voice-shortcuts [NAME [KEY]|reset|--defaults]")
+  eq(h:cmd("voice-shortcuts", "reset"), "Voice shortcuts: defaults restored (restart TUI to apply)")
+  eq(h.settings.dictation_shortcut, "alt+v")
+  eq(h:cmd("voice-shortcuts", "--defaults"), "Voice shortcuts: defaults restored (restart TUI to apply)")
+  h.settings.cancel_shortcut = "Alt+C"
+  eq(h:cmd("voice-shortcuts", "cancel"), "Voice shortcut cancel: alt+c")
+  h.fail_settings = true
+  eq(h:cmd("voice-shortcuts", "read", "alt+y"), "Voice shortcuts: settings_write_failed")
+end
+
+function Test_ShortcutsWizard()
+  local h = host()
+  contains(h:cmd("voice-shortcuts-wizard"), "Voice shortcuts wizard 1/3: dictation (current alt+v)")
+  eq(h:cmd("voice-shortcuts-wizard", "alt+x"), "Voice shortcuts: duplicate of cancel")
+  eq(h:cmd("voice-shortcuts-wizard", "bad"), "Voice shortcuts: invalid key (use ctrl+[a-z] or alt+[a-z])")
+  contains(h:cmd("voice-shortcuts-wizard", "alt+d"), "Voice shortcuts wizard 2/3: cancel (current alt+x)")
+  contains(h:cmd("voice-shortcuts-wizard", "skip"), "Voice shortcuts wizard 3/3: read (current alt+r)")
+  eq(h:cmd("voice-shortcuts-wizard", "ctrl+y"), "Voice shortcuts saved: dictation=alt+d cancel=alt+x read=ctrl+y (restart TUI to apply)")
+  eq(h.settings.dictation_shortcut, "alt+d")
+  eq(h.settings.cancel_shortcut, "alt+x")
+  eq(h.settings.read_shortcut, "ctrl+y")
+  contains(h:cmd("voice-shortcuts-wizard"), "1/3: dictation (current alt+d)")
+  eq(h:cmd("voice-shortcuts-wizard", "cancel"), "Voice shortcuts wizard cancelled")
+  eq(h:cmd("voice-shortcuts-wizard", "alt+z"), "usage: /voice-shortcuts-wizard [KEY|skip|cancel]")
 end
 
 -- EOF: "main_test.lua"

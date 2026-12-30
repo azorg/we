@@ -419,34 +419,23 @@ func builtinCommandSpecs() []commandSpec {
 			Handler:     func(s *session, args []string) string { return s.handlePreviewRequest(args) },
 		},
 		{
-			Name: "/priv-guard", Category: "Privacy", Short: "show shell privilege guard status",
-			Description: "Show whether the built-in shell privilege guard is on or off without changing it.",
-			Usage:       "/priv-guard",
-			Examples:    []string{"/priv-guard"},
-			Handler:     func(s *session, args []string) string { return s.handlePrivGuard("/priv-guard", args) },
-		},
-		{
-			Name: "/priv-guard-off", Category: "Privacy", Short: "disable the shell privilege guard for this process",
-			Description: "Disable the built-in shell privilege guard until it is restored or the process exits. Tool approvals and OS restrictions still apply.",
-			Usage:       "/priv-guard-off",
-			Examples:    []string{"/priv-guard-off"},
-			Handler:     func(s *session, args []string) string { return s.handlePrivGuard("/priv-guard-off", args) },
-		},
-		{
-			Name: "/priv-guard-on", Category: "Privacy", Short: "restore the shell privilege guard",
-			Description: "Restore the built-in shell privilege guard for subsequent commands.",
-			Usage:       "/priv-guard-on",
-			Examples:    []string{"/priv-guard-on"},
-			Handler:     func(s *session, args []string) string { return s.handlePrivGuard("/priv-guard-on", args) },
+			Name: "/priv-guard", Category: "Privacy", Short: "show or toggle the shell privilege guard",
+			Description: "Show or toggle the built-in shell privilege guard for this process. Without arguments or with status it only reports the state; on restores the guard; off disables it until restored or the process exits with a warning. Tool approvals and OS restrictions still apply.",
+			Usage:       "/priv-guard [on|off|status]",
+			Args: []commandArgHint{{Name: "on|off|status", Description: "toggle or report the shell privilege guard", Values: func(s *session, _ []string) []completionItem {
+				return []completionItem{commandItem("on", "restore the shell privilege guard"), commandItem("off", "disable the guard for this process"), commandItem("status", "show the current state")}
+			}}},
+			Examples: []string{"/priv-guard", "/priv-guard status", "/priv-guard off", "/priv-guard on"},
+			Handler:  func(s *session, args []string) string { return s.handlePrivGuard(args) },
 		},
 		{
 			Name: "/web", Category: "Web", Short: "enable/disable built-in web tools",
-			Description: "Enable or disable the built-in web_search and web_fetch tools for this session. They are off by default and are not exposed to the model until enabled; network requests still require permissions/approval.",
-			Usage:       "/web on|off",
-			Args: []commandArgHint{{Name: "on|off", Description: "enable or disable web_search and web_fetch", Values: func(s *session, _ []string) []completionItem {
-				return []completionItem{commandItem("on", "enable web_search and web_fetch"), commandItem("off", "disable web tools")}
+			Description: "Enable or disable the built-in web_search and web_fetch tools for this session. They are off by default and are not exposed to the model until enabled; network requests still require permissions/approval. Without arguments or with status it only reports the state.",
+			Usage:       "/web [on|off|status]",
+			Args: []commandArgHint{{Name: "on|off|status", Description: "toggle or report web_search and web_fetch", Values: func(s *session, _ []string) []completionItem {
+				return []completionItem{commandItem("on", "enable web_search and web_fetch"), commandItem("off", "disable web tools"), commandItem("status", "show the current state")}
 			}}},
-			Examples: []string{"/web on", "/web off", "/web status"},
+			Examples: []string{"/web status", "/web on", "/web off"},
 			Handler:  func(s *session, args []string) string { return s.handleWebCommand(args) },
 		},
 		{

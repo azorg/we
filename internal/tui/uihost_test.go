@@ -94,9 +94,9 @@ func TestShortcutEditorLiteral(t *testing.T) {
 
 func TestExtensionShortcutEditorScope(t *testing.T) {
 	calls := 0
-	hit := func(context.Context, ext.ShortcutEditor) error { calls++; return nil }
+	hit := func(context.Context, ext.ShortcutEditor) (bool, error) { calls++; return true, nil }
 	s := &session{ui: NewUIHost(), editBuffer: []rune("draft"), cursor: 3}
-	s.opts.ExtensionShortcuts = map[string]func(context.Context, ext.ShortcutEditor) error{"ctrl+q": hit, "ctrl+a": hit, "left": hit}
+	s.opts.ExtensionShortcuts = map[string]func(context.Context, ext.ShortcutEditor) (bool, error){"ctrl+q": hit, "ctrl+a": hit, "left": hit}
 	press := func(key string) { s.handleKeyName(t.Context(), key, 0, nil) }
 	press("ctrl+q")
 	if calls != 1 || string(s.editBuffer) != "draft" || s.cursor != 3 {
@@ -112,6 +112,29 @@ func TestExtensionShortcutEditorScope(t *testing.T) {
 	press("ctrl+a")
 	if calls != 1 || s.cursor != 0 {
 		t.Fatal("shortcut displaced a built-in action or ran outside editor scope")
+	}
+}
+
+func TestExtensionEscapeShortcutClaim(t *testing.T) {
+	claimed := 0
+	s := &session{ui: NewUIHost(), editBuffer: []rune("draft"), cursor: 5}
+	s.opts.ExtensionShortcuts = map[string]func(context.Context, ext.ShortcutEditor) (bool, error){
+		"escape": func(context.Context, ext.ShortcutEditor) (bool, error) { claimed++; return true, nil },
+	}
+	s.handleKeyName(t.Context(), "escape", 0, nil)
+	if claimed != 1 || string(s.editBuffer) != "draft" {
+		t.Fatal("claimed escape did not preserve the draft")
+	}
+	s.opts.ExtensionShortcuts["escape"] = func(context.Context, ext.ShortcutEditor) (bool, error) { claimed++; return false, nil }
+	s.handleKeyName(t.Context(), "escape", 0, nil)
+	if claimed != 2 || len(s.editBuffer) != 0 {
+		t.Fatal("unclaimed escape did not fall through to the built-in interrupt")
+	}
+	s.editBuffer, s.cursor = []rune("draft"), 5
+	s.opts.ExtensionShortcuts["escape"] = func(context.Context, ext.ShortcutEditor) (bool, error) { claimed++; return false, context.Canceled }
+	s.handleKeyName(t.Context(), "escape", 0, nil)
+	if claimed != 3 || len(s.editBuffer) != 0 {
+		t.Fatal("failed escape handler did not fall through to the built-in interrupt")
 	}
 }
 

@@ -108,7 +108,7 @@ const (
 ```
 
 <a name="CanonicalWorkspace"></a>
-## func [CanonicalWorkspace](<service.go#L63-L81>)
+## func [CanonicalWorkspace](<service.go#L64-L82>)
 
 CanonicalWorkspace resolves a workspace path to a canonical absolute path
 (following symlinks where the path already exists).
@@ -118,7 +118,7 @@ func CanonicalWorkspace(path string) (string, error)
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<service.go#L22-L31>)
+## func [DefaultDir](<service.go#L23-L32>)
 
 DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
@@ -127,7 +127,7 @@ func DefaultDir() string
 ```
 
 <a name="StorePath"></a>
-## func [StorePath](<service.go#L36-L47>)
+## func [StorePath](<service.go#L37-L48>)
 
 StorePath returns the permission store path in dir. Existing stores are
 reused in YAML-first order (permissions.yaml/.yml/.json); new stores
@@ -156,7 +156,7 @@ type Directive struct {
 ```
 
 <a name="ParseDirective"></a>
-### func [ParseDirective](<service.go#L289-L306>)
+### func [ParseDirective](<service.go#L352-L369>)
 
 ParseDirective parses a permission directive name (read-all or all).
 
@@ -192,7 +192,7 @@ const (
 ```
 
 <a name="ParseEffect"></a>
-### func [ParseEffect](<service.go#L257-L268>)
+### func [ParseEffect](<service.go#L320-L331>)
 
 ParseEffect validates an effect string.
 
@@ -201,7 +201,7 @@ func ParseEffect(value string) (Effect, error)
 ```
 
 <a name="File"></a>
-## type [File](<service.go#L50-L54>)
+## type [File](<service.go#L51-L55>)
 
 File is the persistent permission store format.
 
@@ -259,7 +259,7 @@ const (
 ```
 
 <a name="ParseMode"></a>
-### func [ParseMode](<service.go#L273-L286>)
+### func [ParseMode](<service.go#L336-L349>)
 
 ParseMode validates a permission mode string. The short directives
 "read-all" (alias ask) and "all" (alias full-access) normalize to the
@@ -270,7 +270,7 @@ func ParseMode(value string) (Mode, error)
 ```
 
 <a name="ProjectRules"></a>
-## type [ProjectRules](<service.go#L57-L59>)
+## type [ProjectRules](<service.go#L58-L60>)
 
 ProjectRules is the rule list for a workspace or the user scope.
 
@@ -342,7 +342,7 @@ const (
 ```
 
 <a name="ParseScope"></a>
-### func [ParseScope](<service.go#L241-L254>)
+### func [ParseScope](<service.go#L304-L317>)
 
 ParseScope validates a scope string.
 
@@ -351,7 +351,7 @@ func ParseScope(value string) (Scope, error)
 ```
 
 <a name="Service"></a>
-## type [Service](<service.go#L84-L97>)
+## type [Service](<service.go#L85-L98>)
 
 Service manages session, project, and user permission rules.
 
@@ -373,7 +373,7 @@ type Service struct {
 ```
 
 <a name="NewService"></a>
-### func [NewService](<service.go#L100-L109>)
+### func [NewService](<service.go#L101-L110>)
 
 NewService creates a Service for dir and workspace.
 
@@ -382,7 +382,7 @@ func NewService(dir, workspace string) (*Service, error)
 ```
 
 <a name="NewSessionService"></a>
-### func [NewSessionService](<service.go#L130-L139>)
+### func [NewSessionService](<service.go#L131-L140>)
 
 NewSessionService creates an in-memory Service for tests. It keeps project
 and user rules in memory and never reads or writes the user permission store.
@@ -392,7 +392,7 @@ func NewSessionService(workspace string) *Service
 ```
 
 <a name="Service.Decide"></a>
-### func (*Service) [Decide](<service.go#L674-L676>)
+### func (*Service) [Decide](<service.go#L737-L739>)
 
 Decide evaluates all active rules for a tool call. Deny always wins over
 ask, and ask wins over allow. A rule with scope Once is never persisted.
@@ -403,7 +403,7 @@ func (s *Service) Decide(tool, resource string) (Effect, Rule, bool)
 ```
 
 <a name="Service.DecideExplicit"></a>
-### func (*Service) [DecideExplicit](<service.go#L680-L682>)
+### func (*Service) [DecideExplicit](<service.go#L743-L745>)
 
 DecideExplicit applies the same deny and ask rules as Decide, but requires
 an exact allow with a stored rule identity. Wildcards cannot grant access.
@@ -413,7 +413,7 @@ func (s *Service) DecideExplicit(tool, resource string) (Effect, Rule, bool)
 ```
 
 <a name="Service.Grant"></a>
-### func (*Service) [Grant](<service.go#L317-L371>)
+### func (*Service) [Grant](<service.go#L380-L434>)
 
 Grant adds a rule for tool/resource/effect in scope.
 
@@ -422,7 +422,7 @@ func (s *Service) Grant(scope Scope, tool, resource string, effect Effect) (Rule
 ```
 
 <a name="Service.GrantDirective"></a>
-### func (*Service) [GrantDirective](<service.go#L376-L433>)
+### func (*Service) [GrantDirective](<service.go#L439-L496>)
 
 GrantDirective adds all rules of a permission directive (read-all or all)
 atomically to scope. An empty resource uses the directive's recursive
@@ -433,7 +433,7 @@ func (s *Service) GrantDirective(scope Scope, directive, resource string, effect
 ```
 
 <a name="Service.List"></a>
-### func (*Service) [List](<service.go#L635-L669>)
+### func (*Service) [List](<service.go#L698-L732>)
 
 List returns all effective rules for the current workspace.
 
@@ -442,7 +442,7 @@ func (s *Service) List() ([]ListEntry, error)
 ```
 
 <a name="Service.Reset"></a>
-### func (*Service) [Reset](<service.go#L547-L586>)
+### func (*Service) [Reset](<service.go#L610-L649>)
 
 Reset removes all rules in scope for the current workspace (scope empty or
 "all" resets session, project workspace entry, and user rules).
@@ -452,7 +452,7 @@ func (s *Service) Reset(scope Scope) (int, error)
 ```
 
 <a name="Service.Revoke"></a>
-### func (*Service) [Revoke](<service.go#L463-L543>)
+### func (*Service) [Revoke](<service.go#L526-L606>)
 
 Revoke removes rules matching id or tool/resource across the given scope
 (empty scope searches all scopes). It returns the number removed.
@@ -462,7 +462,7 @@ func (s *Service) Revoke(scope Scope, id, tool, resource string) (int, error)
 ```
 
 <a name="Service.RevokeDirective"></a>
-### func (*Service) [RevokeDirective](<service.go#L438-L459>)
+### func (*Service) [RevokeDirective](<service.go#L501-L522>)
 
 RevokeDirective removes the rules created by a permission directive in scope
 (empty scope searches all scopes). A custom resource pattern may be given;
@@ -473,7 +473,7 @@ func (s *Service) RevokeDirective(scope Scope, directive, resource string) (int,
 ```
 
 <a name="Service.SetWorkspace"></a>
-### func (*Service) [SetWorkspace](<service.go#L114-L126>)
+### func (*Service) [SetWorkspace](<service.go#L115-L127>)
 
 SetWorkspace switches the canonical workspace used for subsequent
 permission decisions without replacing the service pointer. Callers MUST

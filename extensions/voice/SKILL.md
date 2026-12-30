@@ -38,19 +38,39 @@ disable-model-invocation: true
 
 ## Использование и диагностика
 
-- `/voice-settings` показывает параметры и диагностику; изменяйте их через `/ext config voice` (язык, модель, устройство, голос, клавиши, лимит до 240 с). Смена сочетаний применяется после перезапуска TUI.
+- Плоские команды без подкоманд: ввод — `/voice`, `/voice-stop`, `/voice-level`, `/voice-lang [auto|ru|en]`, `/voice-model [base|small]`, `/voice-settings`; вывод — `/say`, `/say-test`, `/say-list`, `/say-select`, `/say-read`, `/say-engine`, `/say-player`, `/say-settings`, `/say-stop`; горячие клавиши — `/voice-shortcuts [NAME [KEY]|reset|--defaults]`, `/voice-shortcuts-wizard`. CLI-имена совпадают без `/`: `we voice`, `we voice-stop`, `we voice-lang`, …, `we say`, `we say-test`, `we say-list`, …. `/voice-lang` задаёт общий сохранённый язык ввода и вывода; по умолчанию вывод идёт на том же языке, что и ввод. `/voice-settings` показывает параметры и диагностику ввода.
 - `/voice` или `Alt+V` — начать или остановить запись. После лимита
   `Alt+V` подтверждает распознавание; готовый текст `Alt+V` вставляет в текущий
   редактор в позицию курсора с undo, не затирая черновик. Проверьте и исправьте черновик, затем отправьте вручную.
-  `/voice-stop` или `Alt+X` — отмена.
-- `/voice-read` или `Alt+R` — включить или выключить озвучивание. Читаются
-  только абзацы успешного итогового ответа между отдельными строками
-  `<!-- voice-v1:say -->` и `<!-- voice-v1:end -->` вне кода, HTML и цитат.
-  Неразмеченные, неоднозначно размеченные и несовместимые точные форматы
-  (например, JSON и патчи) не озвучиваются.
-- `/voice-test-level` и `/voice-test-read` — отдельные проверки уровня и
-  чтения без запроса к модели. `we-voice-helper --self-test` — автономная
-  проверка без микрофона, проигрывателя и весов.
+  `/voice-stop`, `Alt+X` или `Escape` — отмена записи и воспроизведения.
+  `Escape` останавливает только активную голосовую операцию; вне её сохраняет
+  штатное действие TUI (очищает черновик или прерывает ход).
+- `/say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...]` — проговорить заданную
+  фразу, текстовый/Markdown-файл (`--file`, `-f`, `-file`, `--f`), последний
+  успешный ответ текущего сеанса (без текста) или тестовую фразу. `--lang`
+  (`-l`, `-lang`, `--l`) переопределяет сохранённый язык для этой команды:
+  `auto` определяет письменность, `ru`/`en` задают один голос, `mixed` включает
+  тандем двух голосов RU/EN (английские фрагменты читаются `piper_model_en` или
+  голосом eSpeak `en-us` при наличии). Без `--lang` используется сохранённый
+  `/voice-lang`. `--out FILE` (`-out`, `--wav`, `-wav`, `-o`) сохраняет звук в
+  новый `.wav`/`.mp3`/`.ogg` файл вместо воспроизведения; существующий файл
+  отклоняется, права 0600, для mp3/ogg нужен `ffmpeg`. Порции текста
+  показываются в транскрипте по мере речи; `Escape` останавливает. В CLI
+  используйте `we say` с теми же флагами: порции печатаются на stdout по мере
+  проговаривания. Файл — обычный UTF-8 до 64 КиБ; итог речи до 12 КиБ.
+- `/say-test [--lang auto|ru|en]` — тестовая фраза; `/say-list` и
+  `/say-select [--lang ru|en] NAME` — голоса Piper из `piper_voice_dir`
+  (проверяются `.onnx`/`.json` и SHA-256, сохраняются `piper_model`/`piper_sha256` или `_en` и `tts_engine=piper`; для eSpeak — `voice`);
+  `/say-read [on|off|toggle|status]` и `Alt+R` — озвучивание ответов;
+  `/say-engine`, `/say-player`, `/say-settings`, `/say-stop` — вывод.
+- `/voice-shortcuts [NAME [KEY]|reset|--defaults]` и `/voice-shortcuts-wizard`
+  — просмотр, проверка, сброс и пошаговое изменение горячих клавиш (по
+  умолчанию: `alt+v` — диктовка, `alt+x` — отмена, `alt+r` — чтение;
+  `Escape` фиксирован; значения также правятся в `~/.we/ext-config/voice.yaml`
+  и через `we voice-shortcuts*`; применение — после перезапуска TUI).
+- `/voice-level` — проверка уровня без запроса к модели.
+  `we-voice-helper --self-test` — автономная проверка без микрофона,
+  проигрывателя и весов.
 - `we-voice-helper doctor` не открывает аудиоустройства. `ok: true` и список `issues` в JSON означают: Linux, доступны FFmpeg, `whisper-cli` с VAD, eSpeak NG
   и выбранный плеер, проверены SHA-256 выбранной модели (`base` или `small`)
   и Silero VAD; при проблемах возвращается `ok: false` и список `issues` (код выхода 0, чтобы расширение могло показать отчёт). Для других путей укажите
@@ -77,7 +97,7 @@ Install Python 3.10+, FFmpeg, a Silero VAD-capable `whisper-cli` (for example,
 verified Whisper and VAD weights, eSpeak NG, and one local player. Use `paplay`
 for PulseAudio or PipeWire-Pulse, `aplay` for ALSA, or `pw-play` for native
 PipeWire. Install `whisper-cli` separately and put it on `PATH`. Read-aloud
-alone needs neither `whisper-cli` nor its weights. Piper is optional: configure a trusted local CLI, an `.onnx` model with its adjacent `.onnx.json`, and its expected SHA-256 digest (`piper-sha256`). Check
+alone needs neither `whisper-cli` nor its weights. Piper is optional: configure a trusted local CLI, an `.onnx` model with its adjacent `.onnx.json`, and its expected SHA-256 digest (`piper-sha256`); use `piper_model_en`/`piper_sha256_en` for an English voice. Check
 the engine, model, and dataset licenses separately; no weights are bundled.
 
 See the [shared setup commands below](#setup-commands--команды-установки).
@@ -97,19 +117,49 @@ execution, networking, or storage. Automatic sending is not part of this slice; 
 
 ## Usage and troubleshooting
 
-- `/voice-settings` shows settings and diagnostics; change them with `/ext config voice` (language, model, devices, voice, shortcuts, limit up to 240 s). Shortcut changes apply after restarting the TUI.
+- Flat commands without subcommands: input — `/voice`, `/voice-stop`,
+  `/voice-level`, `/voice-lang [auto|ru|en]`, `/voice-model [base|small]`,
+  `/voice-settings`; output — `/say`, `/say-test`, `/say-list`, `/say-select`,
+  `/say-read`, `/say-engine`, `/say-player`, `/say-settings`, `/say-stop`;
+  hotkeys — `/voice-shortcuts [NAME [KEY]|reset|--defaults]`,
+  `/voice-shortcuts-wizard`.
+  CLI names match without `/`: `we voice`, `we voice-stop`, `we voice-lang`, …,
+  `we say`, `we say-test`, `we say-list`, …. `/voice-lang` sets the saved
+  language shared by input and output; output defaults to the same language
+  as input. `/voice-settings` shows input settings and diagnostics.
 - `/voice` or `Alt+V` starts or stops recording. At the limit, `Alt+V` confirms
   recognition; when the text is ready, `Alt+V` inserts it at the cursor with undo without overwriting the draft.
-  Review and edit the draft, then send it manually. `/voice-stop` or `Alt+X`
-  cancels.
-- `/voice-read` or `Alt+R` toggles playback. Only paragraphs in a successful
-  final reply between standalone `<!-- voice-v1:say -->` and
-  `<!-- voice-v1:end -->` lines, outside code, HTML and quotes, can be spoken.
-  Unmarked replies, ambiguous markup, and incompatible exact formats (such
-  as JSON or patches) are not spoken.
-- `/voice-test-level` and `/voice-test-read` check input level and playback
-  independently without a model turn. `we-voice-helper --self-test` runs
-  offline, without a microphone, player, or model weights.
+  Review and edit the draft, then send it manually. `/voice-stop`, `Alt+X` or
+  `Escape` cancels capture and playback. `Escape` stops only active voice work;
+  otherwise it keeps its built-in TUI meaning (clears the draft or interrupts
+  the turn).
+- `/say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...]` speaks explicit
+  text, a Markdown/plain-text file (`--file`, `-f`, `-file`, `--f`), the last
+  successful answer of the current session when no text is given, or a test
+  phrase. `--lang` (`-l`, `-lang`, `--l`) overrides the saved language for this
+  command: `auto` detects the script, `ru`/`en` force one voice, `mixed` enables
+  the two-voice RU/EN tandem (English fragments use `piper_model_en` or the
+  eSpeak `en-us` voice when available). Without `--lang` the saved `/voice-lang` is used. `--out FILE` (`-out`, `--wav`, `-wav`, `-o`) saves the audio
+  to a new `.wav`/`.mp3`/`.ogg` file instead of playing it; an existing target
+  is refused, mode 0600 is used, and mp3/ogg require `ffmpeg`. Spoken chunks
+  are shown in the transcript as they play; `Escape` stops playback. In the
+  CLI, `we say` takes the same flags and prints chunks to stdout progressively.
+  Files must be regular UTF-8 files of at most 64 KiB; normalized speech is
+  limited to 12 KiB.
+- `/say-test [--lang auto|ru|en]` speaks the test phrase; `/say-list` and `/say-select [--lang ru|en] NAME` list or choose an installed Piper voice from
+  `piper_voice_dir` (`.onnx`/`.json` and SHA-256 are checked; `piper_model`/
+  `piper_sha256` or the `_en` pair and `tts_engine=piper` are saved; eSpeak
+  saves `voice`); `/say-read [on|off|toggle|status]` and `Alt+R` control spoken
+  answers; `/say-engine`, `/say-player`, `/say-settings`, `/say-stop` manage
+  output.
+- `/voice-shortcuts [NAME [KEY]|reset|--defaults]` and
+  `/voice-shortcuts-wizard` list, validate, reset, or interactively change
+  hotkeys (defaults: `alt+v` dictation, `alt+x` cancel, `alt+r` read;
+  `Escape` is fixed; values are also editable in `~/.we/ext-config/voice.yaml`
+  and via `we voice-shortcuts*`; changes apply after a TUI restart).
+- `/voice-level` checks input level without a model turn.
+  `we-voice-helper --self-test` runs offline, without a microphone, player, or
+  model weights.
 - `we-voice-helper doctor` never opens audio devices. `ok: true` in the JSON report means Linux, working FFmpeg, VAD-capable `whisper-cli`, eSpeak NG, and the
   selected player were found, and the selected model (`base` or `small`) and
   Silero VAD hashes match; otherwise `ok: false` and `issues` are reported (exit code 0 so the extension can display it).

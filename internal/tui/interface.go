@@ -104,7 +104,8 @@ type Options struct {
 	ExtensionNames func() []string
 
 	// ExtensionShortcuts maps normalized editor chords to interactive handlers.
-	ExtensionShortcuts map[string]func(context.Context, ext.ShortcutEditor) error
+	// A handler reports whether it claimed a reserved key such as escape.
+	ExtensionShortcuts map[string]func(context.Context, ext.ShortcutEditor) (bool, error)
 
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand

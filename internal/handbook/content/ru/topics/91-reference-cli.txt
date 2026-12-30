@@ -926,6 +926,82 @@ tags: [cli, команды, флаги, env, reference]
   - `we run @README.md "summarize this file"`
   - `printf "explain go.mod" | we run`
 
+## `we say`
+
+- usage: `we say [--lang auto|ru|en|mixed] [--file FILE] [--out FILE] [--] [TEXT...]`
+- Speak text or a Markdown/text file with the local voice helper
+- Speaks explicit text, a Markdown or plain-text file, or the current-language test phrase when no text is given, printing readable chunks to stdout progressively. With --out FILE the synthesized audio is saved to a new .wav, .mp3 or .ogg file instead of being played; an existing target is refused. Requires the optional we-voice-helper on PATH. Flags: --file/-f/-file/--f, --lang/-l/-lang/--l (auto|ru|en|mixed; mixed = RU/EN tandem), --out/-out/--wav/-wav/-o.
+- опции:
+  - `--file <FILE>` — read Markdown or plain text from a regular UTF-8 file (aliases -f, -file, --f)
+  - `--lang <auto|ru|en|mixed>` — speech language; mixed = two-voice RU/EN tandem (aliases -l, -lang, --l)
+  - `--out <FILE>` — save synthesized speech to a new .wav/.mp3/.ogg file instead of playing (aliases -out, --wav, -wav, -o)
+- примеры:
+  - `we say "Проверка связи"`
+  - `we say --file notes.md`
+  - `we say --lang en --file README.md`
+  - `we say --out /tmp/speech.wav "Проверка связи"`
+
+## `we say-engine`
+
+- usage: `we say-engine [espeak|piper]`
+- Show or set the speech engine
+- Flat form of /say-engine: shows or sets the local TTS engine.
+- опции:
+  - `--espeak|piper <espeak|piper>` — TTS engine
+
+## `we say-list`
+
+- usage: `we say-list`
+- List installed narrator voices
+- Flat form of /say-list: lists Piper voices from piper_voice_dir, or the eSpeak voice.
+
+## `we say-player`
+
+- usage: `we say-player [paplay|aplay|pw-play]`
+- Show or set the local audio player
+- Flat form of /say-player: shows or sets the local player used to play synthesized speech.
+- опции:
+  - `--paplay|aplay|pw-play <paplay|aplay|pw-play>` — local player
+
+## `we say-read`
+
+- usage: `we say-read [on|off|toggle|status]`
+- Show or set spoken answers
+- Flat form of /say-read: enables, disables, toggles or reports spoken playback of final answers.
+- опции:
+  - `--on|off|toggle|status <on|off|toggle|status>` — reading state
+
+## `we say-select`
+
+- usage: `we say-select [--lang ru|en] NAME`
+- Select an installed narrator voice
+- Flat form of /say-select: verifies a .onnx/.json voice pair and its SHA-256, then saves piper_model/piper_sha256 (or the _en pair) and tts_engine=piper; for eSpeak saves voice.
+- опции:
+  - `--lang <ru|en>` — voice language (aliases -l, -lang, --l)
+
+## `we say-settings`
+
+- usage: `we say-settings`
+- Show output settings and diagnostics
+- Flat form of /say-settings: prints speech output settings and runs the helper doctor diagnostic.
+
+## `we say-stop`
+
+- usage: `we say-stop`
+- Stop active playback
+- Flat form of /say-stop: stops active speech playback.
+
+## `we say-test`
+
+- usage: `we say-test [--lang auto|ru|en]`
+- Speak a deterministic voice test phrase
+- Speaks the deterministic test phrase in the configured dictation language (or the explicit --lang): the Russian phrase or its English counterpart. Equivalent to /say-test in the TUI; no model request is made.
+- опции:
+  - `--lang <auto|ru|en>` — speech language (aliases -l, -lang, --l)
+- примеры:
+  - `we say-test`
+  - `we say-test --lang en`
+
 ## `we session`
 
 - usage: `we session <list|ls|show|export|import|delete|fork|rename> [options]`
@@ -1178,6 +1254,68 @@ tags: [cli, команды, флаги, env, reference]
 - примеры:
   - `we version`
   - `we --version`
+
+## `we voice`
+
+- usage: `we voice [stop|level|lang|model|settings]`
+- Start or stop local dictation in the TUI
+- Voice input group (TUI /voice): without arguments starts or stops dictation. Flat commands voice-stop, voice-level, voice-lang, voice-model and voice-settings provide the same actions for CLI/TUI parity.
+- примеры:
+  - `we voice`
+  - `we voice-stop`
+  - `we voice-lang auto`
+
+## `we voice-lang`
+
+- usage: `we voice-lang [auto|ru|en]`
+- Show or set the shared input/output language
+- Flat form of /voice-lang: shows or sets the saved language used by dictation and as the default speech output language.
+- опции:
+  - `--auto|ru|en <auto|ru|en>` — language value
+
+## `we voice-level`
+
+- usage: `we voice-level`
+- Toggle the microphone level probe
+- Flat form of /voice-level: toggles the microphone level probe without recognition or a model request.
+
+## `we voice-model`
+
+- usage: `we voice-model [base|small]`
+- Show or set the dictation model
+- Flat form of /voice-model: shows or sets the dictation recognition model.
+- опции:
+  - `--base|small <base|small>` — dictation model
+
+## `we voice-settings`
+
+- usage: `we voice-settings`
+- Show input settings and diagnostics
+- Flat form of /voice-settings: prints dictation settings and runs the helper doctor diagnostic.
+
+## `we voice-shortcuts`
+
+- usage: `we voice-shortcuts [NAME [KEY]|reset|--defaults]`
+- List, set or reset voice/say shortcuts
+- Shows default and current hotkeys for dictation, cancel and read-answers, or sets one shortcut. Keys must be ctrl+[a-z] or alt+[a-z] and distinct. Escape is the fixed TUI interrupt key and is not configurable. Changes are stored in ~/.we/ext-config/voice.yaml and apply after restarting the TUI.
+- примеры:
+  - `we voice-shortcuts`
+  - `we voice-shortcuts dictation alt+d`
+  - `we voice-shortcuts --defaults`
+
+## `we voice-shortcuts-wizard`
+
+- usage: `we voice-shortcuts-wizard`
+- Step-by-step voice/say shortcuts wizard
+- Prompts for dictation, cancel and read-answers shortcuts one by one, validates uniqueness and saves them at the end. Blank keeps the current value; cancel aborts.
+- примеры:
+  - `we voice-shortcuts-wizard`
+
+## `we voice-stop`
+
+- usage: `we voice-stop`
+- Cancel active dictation
+- Flat form of /voice-stop: cancels active dictation and clears the preview.
 
 ## `we we`
 

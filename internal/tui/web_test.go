@@ -67,7 +67,7 @@ func TestWebCommandToggleAndSessionState(t *testing.T) {
 	if s.webToolsEnabled || s.sess.WebToolsEnabled() {
 		t.Fatalf("after /web off enabled=%v custom=%+v", s.webToolsEnabled, s.sess.Custom)
 	}
-	if out := s.handleCommand("/web bogus"); !strings.Contains(out, "usage: /web on|off") {
+	if out := s.handleCommand("/web bogus"); !strings.Contains(out, "usage: /web [on|off|status]") {
 		t.Errorf("/web bogus = %q", out)
 	}
 	// /new starts with web tools disabled again.

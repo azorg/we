@@ -6,29 +6,39 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/azorg/we/internal/tools"
 )
 
-func (s *session) handlePrivGuard(command string, args []string) string {
-	if len(args) != 0 {
-		return s.tr("priv_guard.usage", command)
+func (s *session) handlePrivGuard(args []string) string {
+	action := "status"
+	if len(args) > 1 {
+		action = "usage"
+	} else if len(args) == 1 {
+		action = strings.ToLower(strings.TrimSpace(args[0]))
 	}
-	if command == "/priv-guard" {
-		if s.privGuard.Off() {
+	switch action {
+	case "", "status":
+		if s.privGuard != nil && s.privGuard.Off() {
 			return s.tr("priv_guard.off")
 		}
 		return s.tr("priv_guard.on")
-	}
-	if s.privGuard == nil {
-		s.privGuard = &tools.PrivGuard{}
-	}
-	off := command == "/priv-guard-off"
-	s.privGuard.SetOff(off)
-	if off {
+	case "on":
+		if s.privGuard == nil {
+			s.privGuard = &tools.PrivGuard{}
+		}
+		s.privGuard.SetOff(false)
+		return s.tr("priv_guard.on")
+	case "off":
+		if s.privGuard == nil {
+			s.privGuard = &tools.PrivGuard{}
+		}
+		s.privGuard.SetOff(true)
 		return s.tr("priv_guard.warning")
+	default:
+		return s.tr("priv_guard.usage", "/priv-guard [on|off|status]")
 	}
-	return s.tr("priv_guard.on")
 }
 
 func (s *session) executeUserBash(ctx context.Context, limits tools.Limits, command string, raw json.RawMessage) (tools.Result, error) {

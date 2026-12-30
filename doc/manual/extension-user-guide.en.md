@@ -118,6 +118,14 @@ we ext config beep volume 32768
 
 **Settings and switch.** No package settings; state is stored per session in `~/.we/ext-state/todo.json`. Enable with `we ext enable todo`, disable with `we ext disable todo`.
 
+### `voice`
+
+**Purpose and closest equivalent.** Optional local dictation, opt-in spoken playback of marked final answers, and speaking explicit text or a Markdown/text file on Linux. The latter uses the CLI command `we say` and the TUI command `/say` with `--lang auto|ru|en|mixed`, `--file PATH` and `--out FILE` (save WAV/MP3/OGG instead of playback); chunks appear as they are spoken and `Escape` stops playback. Similar to voice plugins for pi or opencode; the core `we` has no audio API or dependencies.
+
+**Use and tips.** Install the requirements from the package `SKILL.md`: Python 3.10+, FFmpeg, `whisper-cli` with Silero VAD, verified model and VAD weights, eSpeak NG (or Piper) and a local player, then place `we-voice-helper` on `PATH` outside the project directory. Run `we-voice-helper doctor` and check the report. `Alt+V` starts or stops recording, confirms the limit and inserts the verified preview at the cursor with undo; `Alt+X` or `Escape` cancels active capture and playback (`Escape` in idle keeps its built-in TUI action); `Alt+R` toggles spoken answers and stops current playback. `/voice`, `/voice-stop`, `/say-read`, `/voice-settings`, `/voice-level`, `/say`, `/say-test` and `/say-select` are also available. Only paragraphs between exact `<!-- voice-v1:say -->` and `<!-- voice-v1:end -->` lines can be spoken. Review the draft and send it manually; automatic sending is disabled.
+
+**Settings and switch.** Settings include `language`, `model`, `max_seconds` (up to 240), `read_enabled`, `tts_engine`, `player`, `audio_backend`, `input_device`, `output_device`, `voice`, the three shortcuts, model/VAD paths, the voice directory and Piper models (`piper_model`/`piper_sha256`, `piper_model_en`/`piper_sha256_en`, `piper_voice_dir`). Select a Piper voice with `/say-list` and `/say-select [--lang ru|en] NAME`. The default language is `/voice-lang [auto|ru|en]`. Change them with `/ext config voice` or `we ext config voice NAME KEY VALUE`; shortcut changes apply after restarting the TUI. Enable with `we ext enable voice`, disable with `we ext disable voice`.
+
 ## Browser MCP packages
 
 These packages provide configuration for separate stdio server executables. Install the browser, make the corresponding `we-mcp-*` executable available, then install the matching package with `we ext pack` / `we ext install` as above. From a source checkout, build the servers and install them in the user MCP directory (or place them in `PATH`).

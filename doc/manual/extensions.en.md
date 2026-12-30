@@ -1145,7 +1145,7 @@ function shutdown()
 end
 ```
 
-In the interactive TUI a uniquely named user-installed Lua extension can bind an unassigned Ctrl or Alt combination with a Latin letter. Built-in actions take precedence. Multiple handlers for the same combination disable it. The terminal must forward the key. Shortcuts are inactive in menus, during completion, while the agent is busy and outside the main editor. The handler receives the normalized key, not the draft. Keep it short: delivery is synchronous, the Lua budget is at most one second, `we.events.emit` is unavailable and a busy VM does not queue the key. Avoid blocking dialogs.
+In the interactive TUI a uniquely named user-installed Lua extension can bind an unassigned Ctrl or Alt combination with a Latin letter. Built-in actions take precedence. Multiple handlers for the same combination disable it. The terminal must forward the key. Shortcuts are inactive in menus, during completion, while the agent is busy and outside the main editor. An extension can also register `escape`: the host calls its handler before the built-in interrupt and claims the key only when the handler returns `true`; `nil`, `false` or an error fall through to the built-in Escape action. Other combinations ignore the return value. The handler receives the normalized key, not the draft. Keep it short: delivery is synchronous, the Lua budget is at most one second, `we.events.emit` is unavailable and a busy VM does not queue the key. Avoid blocking dialogs.
 
 ```lua
 registerShortcut("ctrl+q", {description = "Show a status", handler = function(args)

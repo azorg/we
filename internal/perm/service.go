@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -152,6 +153,53 @@ func cloneFile(f File) File {
 	return out
 }
 
+// storeFileCache holds the parsed user store. Entries are validated by file
+// size and modification time on every lookup, and saveFile invalidates the
+// entry explicitly; any change to the permissions file reloads it.
+type storeFileCacheEntry struct {
+	modTime time.Time
+	size    int64
+	file    File
+}
+
+var storeFileCache = struct {
+	sync.Mutex
+	entries map[string]storeFileCacheEntry
+}{entries: map[string]storeFileCacheEntry{}}
+
+const storeFileCacheLimit = 8
+
+func cachedStoreFile(path string, info os.FileInfo) (File, bool) {
+	storeFileCache.Lock()
+	defer storeFileCache.Unlock()
+	entry, ok := storeFileCache.entries[path]
+	if !ok || entry.size != info.Size() || !entry.modTime.Equal(info.ModTime()) {
+		return File{}, false
+	}
+	return cloneFile(entry.file), true
+}
+
+func rememberStoreFile(path string, info os.FileInfo, f File) {
+	if info == nil {
+		return
+	}
+	storeFileCache.Lock()
+	defer storeFileCache.Unlock()
+	if _, exists := storeFileCache.entries[path]; !exists && len(storeFileCache.entries) >= storeFileCacheLimit {
+		for key := range storeFileCache.entries {
+			delete(storeFileCache.entries, key)
+			break
+		}
+	}
+	storeFileCache.entries[path] = storeFileCacheEntry{modTime: info.ModTime(), size: info.Size(), file: cloneFile(f)}
+}
+
+func forgetStoreFile(path string) {
+	storeFileCache.Lock()
+	delete(storeFileCache.entries, path)
+	storeFileCache.Unlock()
+}
+
 func (s *Service) loadFile() (File, error) {
 	if s.memory != nil {
 		f := cloneFile(*s.memory)
@@ -164,12 +212,23 @@ func (s *Service) loadFile() (File, error) {
 		return f, nil
 	}
 	path := StorePath(s.Dir)
+	if info, err := os.Stat(path); err == nil {
+		if f, ok := cachedStoreFile(path, info); ok {
+			return f, nil
+		}
+	}
 	// #nosec G304 -- permissions file path under the fixed user/project store
-	data, err := os.ReadFile(path)
+	file, err := os.Open(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return File{Version: permissionStoreVersion, Projects: map[string]ProjectRules{}}, nil
 		}
+		return File{}, fmt.Errorf("perm: read %s: %w", path, err)
+	}
+	defer file.Close()
+	info, statErr := file.Stat()
+	data, err := io.ReadAll(file)
+	if err != nil {
 		return File{}, fmt.Errorf("perm: read %s: %w", path, err)
 	}
 	var f File
@@ -187,6 +246,9 @@ func (s *Service) loadFile() (File, error) {
 	}
 	if f.Projects == nil {
 		f.Projects = map[string]ProjectRules{}
+	}
+	if statErr == nil {
+		rememberStoreFile(path, info, f)
 	}
 	return f, nil
 }
@@ -234,6 +296,7 @@ func (s *Service) saveFile(f File) error {
 		_ = os.Remove(tmp)
 		return err
 	}
+	forgetStoreFile(path)
 	return nil
 }
 

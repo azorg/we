@@ -3,9 +3,10 @@
 --[=[
 # voice
 
-Voice is an optional Linux TUI extension for local dictation and opt-in
-playback of the spoken portions of completed, displayed answers. It never
-starts listening on launch. See [installation and diagnostics](SKILL.md)
+Voice is an optional Linux TUI extension for local dictation, opt-in
+playback of the spoken portions of completed, displayed answers, and speaking
+explicit text or Markdown/text files. It never starts listening on launch. See
+[installation and diagnostics](SKILL.md)
 for the separately installed `we-voice-helper`, audio programs, model weights,
 and exact user grants. The normal `we` installation needs none of these.
 
@@ -13,16 +14,37 @@ and exact user grants. The normal `we` installation needs none of these.
 
 - `/voice` or `Alt+V` starts dictation, stops recording, confirms recognition
   after the recording limit, or cancels recognition already in progress.
-- `/voice-stop` or `Alt+X` cancels capture and playback and clears the preview.
-- `/voice-read [on|off|toggle|status]` and `Alt+R` control spoken answers.
-  Reading is off by default. Turning it off stops playback.
-- `/voice-settings` shows the current settings and runs the local `doctor`
-  diagnostic. Change settings with `/ext config voice` (language, model,
-  devices, voice, shortcuts, limit up to 240 s). Shortcut changes apply after
-  restarting the TUI.
-- `/voice-test-level` toggles a microphone level probe without recognition.
-  `/voice-test-read` plays a short fixed sample in the configured dictation
-  language. Neither makes a model request.
+- `/voice-stop`, `Alt+X` or `Escape` cancels capture and playback and clears
+  the preview. `Escape` stops active voice work and otherwise keeps its
+  built-in TUI meaning (clears the draft or interrupts the turn).
+- `/voice-lang [auto|ru|en]` shows or sets the saved language shared by
+  dictation and speech output (default: same language as input). `/voice-model
+  [base|small]` selects the dictation model; `/voice-level` toggles the
+  microphone level probe; `/voice-settings` shows input settings and runs
+  `doctor`; `/voice-stop` cancels active dictation.
+- `/say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...]` controls
+  voice output: speaks explicit text, a Markdown/plain-text file (`--file`,
+  `-f`, `-file`, `--f`), the last successful answer when no text is given, or
+  the test phrase. `--lang` (also `-l`, `-lang`, `--l`) overrides the saved
+  language for this command: `auto` detects the text script, `ru`/`en` force
+  one voice, `mixed` enables the two-voice RU/EN tandem (English fragments
+  use `piper_model_en` or the eSpeak `en-us` voice when available). `--out
+  FILE` (also `-out`, `--wav`, `-wav`, `-o`) saves the synthesized audio to a
+  new `.wav`, `.mp3` or `.ogg` file instead of playing it; an existing target
+  is refused and files are written with mode 0600. Spoken chunks appear in
+  the transcript as they play; `Escape` stops playback. In the CLI, `we say`
+  accepts the same flags and prints chunks to stdout progressively.
+- `/say-test [--lang auto|ru|en]` speaks the deterministic test phrase;
+  `/say-list` and `/say-select [--lang ru|en] NAME` list or choose a Piper
+  voice (checks `.onnx`/`.json` and SHA-256, saves `piper_model`/`piper_sha256`
+  or the `_en` pair with `tts_engine=piper`; eSpeak saves `voice`);
+  `/say-read [on|off|toggle|status]` and `Alt+R` control spoken answers;
+  `/say-engine [espeak|piper]`, `/say-player [paplay|aplay|pw-play]`,
+  `/say-settings` and `/say-stop` manage output. `/voice-shortcuts` and
+  `/voice-shortcuts-wizard` list, validate, reset, or interactively change
+  the dictation, cancel, and read hotkeys (defaults `alt+v`, `alt+x`,
+  `alt+r`; `Escape` is fixed); the same values can be edited in
+  `~/.we/ext-config/voice.yaml`.
 
 The widget above the editor shows elapsed capture time, the limit, and RMS
 level in dBFS, with a clipping indicator. For dictation it shows at most 60
@@ -32,10 +54,12 @@ overwriting or clearing the draft; if the insert right is denied, the preview is
 kept. Commands, timers, and hooks never write to the editor or send a request.
 Auto-submit is unavailable in this release and needs a separate decision and an
 API-verified empty editor. Manually typed or inserted requests follow the usual
-`we` path and may go to a remote model. Settings include language, model,
-recording limit, TTS engine, player, input/output device, voice, reading mode
-and language, model/VAD paths, and shortcut names (shortcut changes apply after
-`/reload`).
+`we` path and may go to a remote model. Settings include language (auto|ru|en, shared by input and output), model,
+recording limit, TTS engine, player, input/output device, voice, reading mode,
+model/VAD paths, Piper voice directory, English Piper model and digest, and
+shortcut names (shortcut changes apply after `/reload`). For
+Piper, `piper_model_en` and `piper_sha256_en` provide the English voice; mixed
+text uses the matching model for each script.
 
 ## Spoken answers
 
@@ -60,7 +84,14 @@ and no editor submission; storage, network, and shell are not used. `main_test.l
 
 The one-shot `stt` (or `stt --probe`) and `tts` jobs use private interactive
 pipes. UTF-8 JSON objects are bounded and separated by LF. The extension waits
-for `ready`, writes `start` or a JSON-encoded `speak`, and polls every 100 ms.
+for `ready`, writes `start`, a JSON-encoded `speak`, or `say` (with `text` or
+`file`), and polls every 100 ms. A `say` request is split into bounded spoken
+chunks; the helper emits `chunk` events as each chunk starts playing and `done`
+after the last one. Text and Markdown are normalized to plain speech (code
+fences, HTML, comments, link syntax, headings, list markers, emphasis, and
+phoneme/SSML markers removed); files must be regular UTF-8 files of at most
+64 KiB, without following a final symlink, and normalized speech is limited to
+12 KiB.
 Commands that encounter pipe backpressure are retried for at most ten polls.
 On termination, `quit` is sent only if the helper has not already exited.
 Dictation requires a single result with successful voice activity detection,

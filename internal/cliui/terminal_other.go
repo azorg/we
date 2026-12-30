@@ -53,6 +53,15 @@ func disableEcho(f *os.File) (func(), error) {
 	return nil, errors.New("cliui: terminal echo control is not supported on this platform")
 }
 
+// MakeCbreak disables canonical input and echo while keeping signals enabled.
+// Without a native console it reports unsupported input control.
+func MakeCbreak(f *os.File) (func(), error) {
+	if console != nil {
+		return console.MakeRaw(f)
+	}
+	return nil, errors.New("cliui: terminal cbreak control is not supported on this platform")
+}
+
 // ReadByteTimeout reads a byte with a timeout when supported.
 func ReadByteTimeout(in *bufio.Reader, fd uintptr, timeout time.Duration) (byte, bool, error) {
 	if console != nil {

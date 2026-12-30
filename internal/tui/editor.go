@@ -1401,10 +1401,19 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		len(comps) == 0 && !s.inputHistoryDisabled() && !s.ui.OverlayBlocking() {
 		mod, letter, _ := strings.Cut(key, "+")
 		if (mod == "ctrl" || mod == "alt") && len(letter) == 1 && letter[0] >= 'a' && letter[0] <= 'z' {
-			if err := run(ctx, s.shortcutEditor(ctx)); err != nil {
+			if _, err := run(ctx, s.shortcutEditor(ctx)); err != nil {
 				s.sayService(s.tr("shortcut.failed"))
 			}
 			return
+		}
+	}
+	// Escape keeps its built-in action unless an extension explicitly claims it.
+	if key == "escape" && action == "app.interrupt" && !panelOpen && !s.busy && s.compacting == nil &&
+		len(comps) == 0 && !s.inputHistoryDisabled() && !s.ui.OverlayBlocking() {
+		if run := s.opts.ExtensionShortcuts["escape"]; run != nil {
+			if handled, err := run(ctx, s.shortcutEditor(ctx)); err == nil && handled {
+				return
+			}
 		}
 	}
 	if action != "" && action != "tui.editor.yank" {

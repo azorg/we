@@ -466,20 +466,43 @@ end})
 		t.Fatal("missing shortcut")
 	}
 	r.mu.Lock()
-	err = run(t.Context(), "ctrl+q")
+	_, err = run(t.Context(), "ctrl+q")
 	r.mu.Unlock()
 	if err == nil {
 		t.Fatal("busy VM accepted shortcut")
 	}
-	if err = run(t.Context(), "ctrl+q"); err != nil {
+	if _, err = run(t.Context(), "ctrl+q"); err != nil {
 		t.Fatal(err)
 	}
 	if r.opts.Capabilities.EmitEvent != nil {
 		t.Fatal("callback not restored")
 	}
 	r.Close()
-	if run(t.Context(), "ctrl+q") == nil {
+	if _, err := run(t.Context(), "ctrl+q"); err == nil {
 		t.Fatal("closed VM accepted shortcut")
+	}
+}
+
+func TestLuaShortcutClaimedReturn(t *testing.T) {
+	dir, m := makeLuaExt(t, `
+registerShortcut("escape", {handler=function() return true end})
+registerShortcut("ctrl+t", {handler=function() return false end})
+registerShortcut("ctrl+n", {handler=function() end})
+`)
+	r, err := StartLua(dir, m, LuaOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	handlers := r.ShortcutHandlers()
+	if handled, err := handlers["escape"](t.Context(), "escape"); err != nil || !handled {
+		t.Fatalf("escape handled=%v err=%v", handled, err)
+	}
+	if handled, err := handlers["ctrl+t"](t.Context(), "ctrl+t"); err != nil || handled {
+		t.Fatalf("ctrl+t handled=%v err=%v", handled, err)
+	}
+	if handled, err := handlers["ctrl+n"](t.Context(), "ctrl+n"); err != nil || handled {
+		t.Fatalf("ctrl+n handled=%v err=%v", handled, err)
 	}
 }
 
@@ -521,7 +544,7 @@ function invoke() return saved() end
 			return "grant"
 		}, Read: func() string { return tc.draft }, Prepare: func(string, string) func() { staged = true; return func() { writes++ } }})
 		before := writes
-		err := handlers[tc.name](ctx, tc.name)
+		_, err := handlers[tc.name](ctx, tc.name)
 		if (err == nil) != tc.ok || (writes == before+1) != tc.ok {
 			t.Fatalf("%+v: writes=%d err=%v", tc, writes-before, err)
 		}

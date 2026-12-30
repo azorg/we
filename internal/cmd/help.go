@@ -900,6 +900,136 @@ func helpSpecs() map[string]helpSpec {
 				`we handbook man we`,
 			},
 		},
+		"say": {
+			Usage:       "we say [--lang auto|ru|en|mixed] [--file FILE] [--out FILE] [--] [TEXT...]",
+			Summary:     "Speak text or a Markdown/text file with the local voice helper",
+			Description: "Speaks explicit text, a Markdown or plain-text file, or the current-language test phrase when no text is given, printing readable chunks to stdout progressively. With --out FILE the synthesized audio is saved to a new .wav, .mp3 or .ogg file instead of being played; an existing target is refused. Requires the optional we-voice-helper on PATH. Flags: --file/-f/-file/--f, --lang/-l/-lang/--l (auto|ru|en|mixed; mixed = RU/EN tandem), --out/-out/--wav/-wav/-o.",
+			Flags: []helpFlag{
+				{Name: "file", Type: "FILE", Desc: "read Markdown or plain text from a regular UTF-8 file (aliases -f, -file, --f)"},
+				{Name: "lang", Type: "auto|ru|en|mixed", Desc: "speech language; mixed = two-voice RU/EN tandem (aliases -l, -lang, --l)"},
+				{Name: "out", Type: "FILE", Desc: "save synthesized speech to a new .wav/.mp3/.ogg file instead of playing (aliases -out, --wav, -wav, -o)"},
+			},
+			Examples: []string{
+				`we say "Проверка связи"`,
+				`we say --file notes.md`,
+				`we say --lang en --file README.md`,
+				`we say --out /tmp/speech.wav "Проверка связи"`,
+			},
+		},
+		"say-test": {
+			Usage:       "we say-test [--lang auto|ru|en]",
+			Summary:     "Speak a deterministic voice test phrase",
+			Description: "Speaks the deterministic test phrase in the configured dictation language (or the explicit --lang): the Russian phrase or its English counterpart. Equivalent to /say-test in the TUI; no model request is made.",
+			Flags: []helpFlag{
+				{Name: "lang", Type: "auto|ru|en", Desc: "speech language (aliases -l, -lang, --l)"},
+			},
+			Examples: []string{
+				`we say-test`,
+				`we say-test --lang en`,
+			},
+		},
+		"voice": {
+			Usage:       "we voice [stop|level|lang|model|settings]",
+			Summary:     "Start or stop local dictation in the TUI",
+			Description: "Voice input group (TUI /voice): without arguments starts or stops dictation. Flat commands voice-stop, voice-level, voice-lang, voice-model and voice-settings provide the same actions for CLI/TUI parity.",
+			Examples:    []string{"we voice", "we voice-stop", "we voice-lang auto"},
+		},
+		"voice-stop": {
+			Usage:       "we voice-stop",
+			Summary:     "Cancel active dictation",
+			Description: "Flat form of /voice-stop: cancels active dictation and clears the preview.",
+		},
+		"voice-level": {
+			Usage:       "we voice-level",
+			Summary:     "Toggle the microphone level probe",
+			Description: "Flat form of /voice-level: toggles the microphone level probe without recognition or a model request.",
+		},
+		"voice-lang": {
+			Usage:       "we voice-lang [auto|ru|en]",
+			Summary:     "Show or set the shared input/output language",
+			Description: "Flat form of /voice-lang: shows or sets the saved language used by dictation and as the default speech output language.",
+			Flags: []helpFlag{
+				{Name: "auto|ru|en", Type: "auto|ru|en", Desc: "language value"},
+			},
+		},
+		"voice-model": {
+			Usage:       "we voice-model [base|small]",
+			Summary:     "Show or set the dictation model",
+			Description: "Flat form of /voice-model: shows or sets the dictation recognition model.",
+			Flags: []helpFlag{
+				{Name: "base|small", Type: "base|small", Desc: "dictation model"},
+			},
+		},
+		"voice-shortcuts": {
+			Usage:       "we voice-shortcuts [NAME [KEY]|reset|--defaults]",
+			Summary:     "List, set or reset voice/say shortcuts",
+			Description: "Shows default and current hotkeys for dictation, cancel and read-answers, or sets one shortcut. Keys must be ctrl+[a-z] or alt+[a-z] and distinct. Escape is the fixed TUI interrupt key and is not configurable. Changes are stored in ~/.we/ext-config/voice.yaml and apply after restarting the TUI.",
+			Examples: []string{
+				`we voice-shortcuts`,
+				`we voice-shortcuts dictation alt+d`,
+				`we voice-shortcuts --defaults`,
+			},
+		},
+		"voice-shortcuts-wizard": {
+			Usage:       "we voice-shortcuts-wizard",
+			Summary:     "Step-by-step voice/say shortcuts wizard",
+			Description: "Prompts for dictation, cancel and read-answers shortcuts one by one, validates uniqueness and saves them at the end. Blank keeps the current value; cancel aborts.",
+			Examples: []string{
+				`we voice-shortcuts-wizard`,
+			},
+		},
+		"voice-settings": {
+			Usage:       "we voice-settings",
+			Summary:     "Show input settings and diagnostics",
+			Description: "Flat form of /voice-settings: prints dictation settings and runs the helper doctor diagnostic.",
+		},
+		"say-list": {
+			Usage:       "we say-list",
+			Summary:     "List installed narrator voices",
+			Description: "Flat form of /say-list: lists Piper voices from piper_voice_dir, or the eSpeak voice.",
+		},
+		"say-select": {
+			Usage:       "we say-select [--lang ru|en] NAME",
+			Summary:     "Select an installed narrator voice",
+			Description: "Flat form of /say-select: verifies a .onnx/.json voice pair and its SHA-256, then saves piper_model/piper_sha256 (or the _en pair) and tts_engine=piper; for eSpeak saves voice.",
+			Flags: []helpFlag{
+				{Name: "lang", Type: "ru|en", Desc: "voice language (aliases -l, -lang, --l)"},
+			},
+		},
+		"say-read": {
+			Usage:       "we say-read [on|off|toggle|status]",
+			Summary:     "Show or set spoken answers",
+			Description: "Flat form of /say-read: enables, disables, toggles or reports spoken playback of final answers.",
+			Flags: []helpFlag{
+				{Name: "on|off|toggle|status", Type: "on|off|toggle|status", Desc: "reading state"},
+			},
+		},
+		"say-engine": {
+			Usage:       "we say-engine [espeak|piper]",
+			Summary:     "Show or set the speech engine",
+			Description: "Flat form of /say-engine: shows or sets the local TTS engine.",
+			Flags: []helpFlag{
+				{Name: "espeak|piper", Type: "espeak|piper", Desc: "TTS engine"},
+			},
+		},
+		"say-player": {
+			Usage:       "we say-player [paplay|aplay|pw-play]",
+			Summary:     "Show or set the local audio player",
+			Description: "Flat form of /say-player: shows or sets the local player used to play synthesized speech.",
+			Flags: []helpFlag{
+				{Name: "paplay|aplay|pw-play", Type: "paplay|aplay|pw-play", Desc: "local player"},
+			},
+		},
+		"say-settings": {
+			Usage:       "we say-settings",
+			Summary:     "Show output settings and diagnostics",
+			Description: "Flat form of /say-settings: prints speech output settings and runs the helper doctor diagnostic.",
+		},
+		"say-stop": {
+			Usage:       "we say-stop",
+			Summary:     "Stop active playback",
+			Description: "Flat form of /say-stop: stops active speech playback.",
+		},
 		"init": {
 			Usage:       "we init [dir] [--yes] [--claude]",
 			Summary:     "Create project instructions (AGENTS.md)",

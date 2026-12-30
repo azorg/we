@@ -2,9 +2,10 @@
 
 # voice
 
-Voice is an optional Linux TUI extension for local dictation and opt-in
-playback of the spoken portions of completed, displayed answers. It never
-starts listening on launch. See [installation and diagnostics](SKILL.md)
+Voice is an optional Linux TUI extension for local dictation, opt-in
+playback of the spoken portions of completed, displayed answers, and speaking
+explicit text or Markdown/text files. It never starts listening on launch. See
+[installation and diagnostics](SKILL.md)
 for the separately installed `we-voice-helper`, audio programs, model weights,
 and exact user grants. The normal `we` installation needs none of these.
 
@@ -12,16 +13,37 @@ and exact user grants. The normal `we` installation needs none of these.
 
 - `/voice` or `Alt+V` starts dictation, stops recording, confirms recognition
   after the recording limit, or cancels recognition already in progress.
-- `/voice-stop` or `Alt+X` cancels capture and playback and clears the preview.
-- `/voice-read [on|off|toggle|status]` and `Alt+R` control spoken answers.
-  Reading is off by default. Turning it off stops playback.
-- `/voice-settings` shows the current settings and runs the local `doctor`
-  diagnostic. Change settings with `/ext config voice` (language, model,
-  devices, voice, shortcuts, limit up to 240 s). Shortcut changes apply after
-  restarting the TUI.
-- `/voice-test-level` toggles a microphone level probe without recognition.
-  `/voice-test-read` plays a short fixed sample in the configured dictation
-  language. Neither makes a model request.
+- `/voice-stop`, `Alt+X` or `Escape` cancels capture and playback and clears
+  the preview. `Escape` stops active voice work and otherwise keeps its
+  built-in TUI meaning (clears the draft or interrupts the turn).
+- `/voice-lang [auto|ru|en]` shows or sets the saved language shared by
+  dictation and speech output (default: same language as input). `/voice-model
+  [base|small]` selects the dictation model; `/voice-level` toggles the
+  microphone level probe; `/voice-settings` shows input settings and runs
+  `doctor`; `/voice-stop` cancels active dictation.
+- `/say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [TEXT...]` controls
+  voice output: speaks explicit text, a Markdown/plain-text file (`--file`,
+  `-f`, `-file`, `--f`), the last successful answer when no text is given, or
+  the test phrase. `--lang` (also `-l`, `-lang`, `--l`) overrides the saved
+  language for this command: `auto` detects the text script, `ru`/`en` force
+  one voice, `mixed` enables the two-voice RU/EN tandem (English fragments
+  use `piper_model_en` or the eSpeak `en-us` voice when available). `--out
+  FILE` (also `-out`, `--wav`, `-wav`, `-o`) saves the synthesized audio to a
+  new `.wav`, `.mp3` or `.ogg` file instead of playing it; an existing target
+  is refused and files are written with mode 0600. Spoken chunks appear in
+  the transcript as they play; `Escape` stops playback. In the CLI, `we say`
+  accepts the same flags and prints chunks to stdout progressively.
+- `/say-test [--lang auto|ru|en]` speaks the deterministic test phrase;
+  `/say-list` and `/say-select [--lang ru|en] NAME` list or choose a Piper
+  voice (checks `.onnx`/`.json` and SHA-256, saves `piper_model`/`piper_sha256`
+  or the `_en` pair with `tts_engine=piper`; eSpeak saves `voice`);
+  `/say-read [on|off|toggle|status]` and `Alt+R` control spoken answers;
+  `/say-engine [espeak|piper]`, `/say-player [paplay|aplay|pw-play]`,
+  `/say-settings` and `/say-stop` manage output. `/voice-shortcuts` and
+  `/voice-shortcuts-wizard` list, validate, reset, or interactively change
+  the dictation, cancel, and read hotkeys (defaults `alt+v`, `alt+x`,
+  `alt+r`; `Escape` is fixed); the same values can be edited in
+  `~/.we/ext-config/voice.yaml`.
 
 The widget above the editor shows elapsed capture time, the limit, and RMS
 level in dBFS, with a clipping indicator. For dictation it shows at most 60
@@ -31,10 +53,12 @@ overwriting or clearing the draft; if the insert right is denied, the preview is
 kept. Commands, timers, and hooks never write to the editor or send a request.
 Auto-submit is unavailable in this release and needs a separate decision and an
 API-verified empty editor. Manually typed or inserted requests follow the usual
-`we` path and may go to a remote model. Settings include language, model,
-recording limit, TTS engine, player, input/output device, voice, reading mode
-and language, model/VAD paths, and shortcut names (shortcut changes apply after
-`/reload`).
+`we` path and may go to a remote model. Settings include language (auto|ru|en, shared by input and output), model,
+recording limit, TTS engine, player, input/output device, voice, reading mode,
+model/VAD paths, Piper voice directory, English Piper model and digest, and
+shortcut names (shortcut changes apply after `/reload`). For
+Piper, `piper_model_en` and `piper_sha256_en` provide the English voice; mixed
+text uses the matching model for each script.
 
 ## Spoken answers
 
@@ -59,7 +83,14 @@ and no editor submission; storage, network, and shell are not used. `main_test.l
 
 The one-shot `stt` (or `stt --probe`) and `tts` jobs use private interactive
 pipes. UTF-8 JSON objects are bounded and separated by LF. The extension waits
-for `ready`, writes `start` or a JSON-encoded `speak`, and polls every 100 ms.
+for `ready`, writes `start`, a JSON-encoded `speak`, or `say` (with `text` or
+`file`), and polls every 100 ms. A `say` request is split into bounded spoken
+chunks; the helper emits `chunk` events as each chunk starts playing and `done`
+after the last one. Text and Markdown are normalized to plain speech (code
+fences, HTML, comments, link syntax, headings, list markers, emphasis, and
+phoneme/SSML markers removed); files must be regular UTF-8 files of at most
+64 KiB, without following a final symlink, and normalized speech is limited to
+12 KiB.
 Commands that encounter pipe backpressure are retried for at most ten polls.
 On termination, `quit` is sent only if the helper has not already exited.
 Dictation requires a single result with successful voice activity detection,
@@ -82,7 +113,11 @@ log or persist any utterances or answer text.
 One desired helper operation, constructed before reserving a task.
 
 - `@field kind string stt, probe, or tts.`
-- `@field speech? string Validated playback text, never used as an argument.`
+- `@field speech? string Playback text, never used as an argument.`
+- `@field file? string Text or Markdown file read by the helper.`
+- `@field out? string Output audio path for saving speech (wav/mp3/ogg).`
+- `@field say? boolean Explicit user-requested speech of arbitrary text.`
+- `@field switch? boolean Enable the two-voice RU/EN tandem.`
 - `@field language? string Playback language override.`
 - `@field test? boolean Show the playback test widget.`
 
@@ -98,6 +133,9 @@ A live task and its in-memory protocol state.
 - `@field started? boolean Whether start or speak was written.`
 - `@field capture? boolean Whether capture_started was received.`
 - `@field test? boolean Whether playback is user-requested diagnostics.`
+- `@field say? boolean Whether this playback shows chunk progress for /say.`
+- `@field file? string File path for helper speech reading.`
+- `@field out? string Output audio path for saving speech.`
 - `@field recognizing? boolean Whether recognizing was received.`
 - `@field limit_ticks? integer Polls since Lua detected an unconfirmed helper limit.`
 - `@field terminal? boolean Whether the only terminal event arrived.`
@@ -124,6 +162,18 @@ Ordered enum choices, also used by the settings wizard.
 
 - `@type table<string, string[]>`
 
+### `local SHORTCUT_NAMES`
+
+Configurable voice/say shortcuts in display order.
+
+- `@type table<string, table<string, string>>`
+
+### `local SHORTCUT_ORDER`
+
+Ordered shortcut names for listing and validation.
+
+- `@type string[]`
+
 ### `local LIMITS`
 
 Protocol and UI limits. The host caps a whole task, not just capture.
@@ -135,6 +185,12 @@ Protocol and UI limits. The host caps a whole task, not just capture.
 Executable basename matched by the manifest's exact exec grant.
 
 - `@type string`
+
+### `local TEST_PHRASE`
+
+Deterministic spoken samples used when no text is supplied or for the test command.
+
+- `@type table<string, string>`
 
 ### `local INSTRUCTION`
 
@@ -226,6 +282,12 @@ Most recent eligible presentation ID; duplicate deliveries are ignored.
 
 - `@type string|nil`
 
+### `local last_answer`
+
+Last completed presented answer of the current session, used by /say without text.
+
+- `@type string|nil`
+
 ### `local pending_text`
 
 Only verified STT text, held in memory until invalidation.
@@ -249,6 +311,12 @@ Wizard order. Unlisted parameters remain configurable through the extension sett
 Optional keyboard and renderer binding flags; the host snapshots metadata before register().
 
 - `@type table<string, boolean>`
+
+### `local shortcut_wizard`
+
+Pending guided shortcut changes, cleared on finish, cancel or scope change.
+
+- `@type table|nil`
 
 ## Functions and methods
 
@@ -389,6 +457,16 @@ Append an optional argument only when set.
 - `@param name string Flag name.`
 - `@param value string Flag value.`
 
+### `local piper_for(language)`
+
+Resolve Piper command model, digest, and optional English model for mixed speech.
+
+- `@param language string Playback language.`
+- `@return string Primary model path.`
+- `@return string Primary SHA-256 digest.`
+- `@return string Optional English model path for Russian speech.`
+- `@return string Optional English SHA-256 digest.`
+
 ### `local launch(request)`
 
 Start a process without blocking for ready or touching the editor.
@@ -404,12 +482,14 @@ Format the meter from helper elapsed time and RMS only.
 - `@param db number|nil Level in dBFS, or nil for digital silence.`
 - `@param clipping boolean Whether this frame clipped.`
 
-### `local write_command(action, text)`
+### `local write_command(action, text, file, out)`
 
 Submit a command or retry an existing frame once. Never wait inside Lua.
 
 - `@param action string|nil New command, or nil to retry.`
 - `@param text string|nil Speak payload, already validated.`
+- `@param file string|nil File path for a say command.`
+- `@param out string|nil Output audio path for a say command.`
 - `@return string|nil Failure code.`
 
 ### `local limit_prompt()`
@@ -504,11 +584,109 @@ Advance voice control; commands cannot deliver a preview.
 
 Control dictation from the keyboard; a preview is inserted into the draft.
 
-### `local set_read(enabled)`
+### `local set_setting(key, value)`
+
+Set one extension setting and report whether the host accepted it.
+
+- `@param key string Known setting name.`
+- `@param value string|number|boolean Desired value.`
+- `@return boolean Whether the value was saved.`
+
+### `local voice_dir()`
+
+Directory containing installed Piper voices, derived from settings or HOME.
+
+- `@return string Directory path, possibly with a leading tilde.`
+
+### `local short_home(path)`
+
+Replace the user home prefix with a tilde when that keeps the setting compact.
+
+- `@param path string Absolute local path.`
+- `@return string Setting value.`
+
+### `local helper_voices(name)`
+
+List or hash installed Piper voices through the local helper.
+
+- `@param name string|nil Selected voice name, or nil to list.`
+- `@return table|nil Decoded helper result.`
+- `@return string|nil Failure code.`
+
+### `local parse_voice_select_args(argv)`
+
+Parse /say-select arguments: optional --lang ru|en and one voice name.
+
+- `@param argv string[] Command arguments.`
+- `@return table|nil Parsed request or nil on usage error.`
+
+### `local voice_list()`
+
+List installed narrator voices; never opens audio itself.
+
+- `@return string Short status.`
+
+### `local voice_select(args)`
+
+Select a local narrator voice; never opens audio itself.
+
+- `@param args table|nil Host command arguments.`
+- `@return string Short status.`
+
+### `local setting_command(usage_prefix, label, key, choices, argv)`
+
+Read or change one enumerated extension setting.
+
+- `@param usage_prefix string Command tree prefix for diagnostics.`
+- `@param label string Short setting label.`
+- `@param key string Settings key.`
+- `@param choices string[] Allowed values.`
+- `@param argv string[] Arguments after the subcommand.`
+- `@return string Short status.`
+
+### `local parse_say_args(argv)`
+
+Parse /say arguments with --file|-f|-file|--f and --lang|-l|-lang|--l.
+
+- `@param argv string[] Command arguments.`
+- `@return table|nil Parsed request or nil on usage error.`
+
+### `local resolve_say_file(raw)`
+
+Resolve a file path against the current workspace and user home.
+
+- `@param raw string User-supplied path.`
+- `@return string|nil Absolute or workspace-relative path.`
+
+### `local say_language(explicit, text)`
+
+Choose playback language and tandem mode for one command.
+
+- `@param explicit string|nil Explicit --lang value (auto|ru|en|mixed).`
+- `@param text string|nil Known text, if any.`
+- `@return string Language code passed to the helper (auto|ru|en).`
+- `@return boolean Whether the two-voice RU/EN tandem is enabled.`
+
+### `voice_say(args)`
+
+Speak explicit text, a Markdown/text file, the last answer, or a test phrase.
+
+- `@param args table|nil Host command arguments.`
+- `@return string Short status.`
+
+### `local voice_say_test(args)`
+
+Speak the deterministic test phrase in the current language.
+
+- `@param args table|nil Command arguments after say-test.`
+- `@return string Short status.`
+
+### `local set_read(enabled, toggle)`
 
 Set reading preference, with an in-memory fallback only when settings writes are unavailable.
 
 - `@param enabled boolean Desired preference.`
+- `@param toggle boolean Whether this change came from a toggle or shortcut.`
 - `@return boolean Whether the preference changed successfully.`
 
 ### `local voice_read(action)`
@@ -524,11 +702,33 @@ Run diagnostics with no audio or incoming answer/transcript, and bound display o
 
 - `@return string Short diagnostic summary.`
 
+### `local display_setting(key, value)`
+
+Mask configured paths in the settings summary.
+
+- `@param key string Setting name.`
+- `@param value string|number|boolean Effective value.`
+- `@return string|number|boolean Printable value.`
+
+### `local settings_summary(title, keys)`
+
+Summarize one settings group and append diagnostics.
+
+- `@param title string Block title.`
+- `@param keys string[] Ordered setting names.`
+- `@return string Settings followed by diagnostics.`
+
 ### `local voice_settings()`
 
-Configure voice via the existing settings tree and show a bounded diagnostic summary.
+Voice input (dictation) settings and diagnostics.
 
 - `@return string Settings or save status followed by diagnostics.`
+
+### `local say_settings()`
+
+Voice output (speech synthesis) settings and diagnostics.
+
+- `@return string Settings followed by diagnostics.`
 
 ### `local render(args)`
 
@@ -541,6 +741,12 @@ Display only the marker-free representation of a valid answer.
 
 Keyboard cancellation wrapper with a current host scope.
 
+### `local shortcut_escape()`
+
+Stop active capture or playback for Escape; claim the key only while voice is busy.
+
+- `@return boolean Whether Escape was consumed.`
+
 ### `local shortcut_read()`
 
 Keyboard read toggle without synchronous diagnostics or prompts.
@@ -548,6 +754,99 @@ Keyboard read toggle without synchronous diagnostics or prompts.
 ### `local bind()`
 
 Attach optional bindings wherever the host provides their registration functions.
+
+### `local stop_capture()`
+
+Stop active dictation or probe, leaving playback untouched.
+
+- `@return string Short status.`
+
+### `local stop_playback()`
+
+Stop active playback, leaving dictation untouched.
+
+- `@return string Short status.`
+
+### `local voice_level()`
+
+Toggle the microphone level probe, stopping an active one.
+
+- `@return string Short status.`
+
+### `local voice_lang(argv)`
+
+Show or set the shared language for dictation and speech output.
+
+- `@param argv string[] Command arguments.`
+- `@return string Short status.`
+
+### `local voice_model(argv)`
+
+Show or set the dictation model.
+
+- `@param argv string[] Command arguments.`
+- `@return string Short status.`
+
+### `local say_engine(argv)`
+
+Show or set the output engine.
+
+- `@param argv string[] Command arguments.`
+- `@return string Short status.`
+
+### `local say_player(argv)`
+
+Show or set the output player.
+
+- `@param argv string[] Command arguments.`
+- `@return string Short status.`
+
+### `local shortcut_key_valid(value)`
+
+Validate a configurable shortcut value.
+
+- `@param value unknown Candidate key.`
+- `@return boolean Whether the key is ctrl+letter or alt+letter.`
+
+### `local shortcut_conflict(name, key)`
+
+Return another shortcut name that already uses key, or nil.
+
+- `@param name string Shortcut being assigned.`
+- `@param key string Candidate key.`
+- `@return string|nil Conflict name.`
+
+### `local shortcut_summary()`
+
+Format the current shortcut values.
+
+- `@return string Assignment summary.`
+
+### `local voice_shortcuts(argv)`
+
+List, show, set or reset voice/say shortcuts.
+
+- `@param argv string[] Command arguments.`
+- `@return string Short status.`
+
+### `local shortcut_wizard_prompt()`
+
+Print the current shortcut wizard step.
+
+- `@return string Prompt text.`
+
+### `local shortcut_wizard_finish()`
+
+Save all planned shortcut values at the end of the wizard.
+
+- `@return string Short status.`
+
+### `local voice_shortcuts_wizard(argv)`
+
+Advance the guided shortcut wizard by one step.
+
+- `@param argv string[] Command arguments.`
+- `@return string Short status.`
 
 ### `register()`
 
@@ -557,7 +856,7 @@ Declare just the manifest commands and lifecycle hooks; no model tools.
 
 ### `invoke(name, args)`
 
-Dispatch a slash command. No command can insert or submit text.
+Dispatch one flat slash command; no command can insert or submit text.
 
 - `@param name string Host invocation name, including the command prefix.`
 - `@param args table|nil Host command arguments.`

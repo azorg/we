@@ -2408,23 +2408,25 @@ func (r *LuaRuntime) editorMethod(L *lua.LState, method string) int {
 }
 
 // ShortcutHandlers snapshots registered functions for interactive hosts only.
-// The host supplies a canonical key, never editor contents or raw input.
-func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string) error {
+// The host supplies a canonical key, never editor contents or raw input. A
+// handler may return true to claim the reserved escape key; the host consumes
+// any other registered shortcut key regardless of the returned value.
+func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string) (bool, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	out := make(map[string]func(context.Context, string) error, len(r.shortcutHandlers))
+	out := make(map[string]func(context.Context, string) (bool, error), len(r.shortcutHandlers))
 	for name, fn := range r.shortcutHandlers {
 		if fn == nil {
 			out[name] = nil
 			continue
 		}
-		out[name] = func(ctx context.Context, key string) error {
+		out[name] = func(ctx context.Context, key string) (bool, error) {
 			if !r.mu.TryLock() {
-				return errors.New("lua: shortcut runtime busy")
+				return false, errors.New("lua: shortcut runtime busy")
 			}
 			defer r.mu.Unlock()
 			if r.L == nil || r.shortcutHandlers[name] != fn {
-				return errors.New("lua: shortcut unavailable")
+				return false, errors.New("lua: shortcut unavailable")
 			}
 			r.bindTimerCall()
 			defer r.clearTimerCall()
@@ -2444,15 +2446,21 @@ func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string)
 					call.rollback()
 				}
 			}()
-			_, err := r.callFunction(ctx, fn, []lua.LValue{arg}, 0)
+			ret, err := r.callFunction(ctx, fn, []lua.LValue{arg}, 1)
+			handled := false
+			if err == nil {
+				if b, ok := ret.(lua.LBool); ok {
+					handled = bool(b)
+				}
+			}
 			if err == nil && call.commit != nil {
 				if call.Grant(call.permission) != call.grant || ctx.Err() != nil {
-					return errors.New("lua: editor permission expired")
+					return false, errors.New("lua: editor permission expired")
 				}
 				call.commit()
 				call.rollback = nil
 			}
-			return err
+			return handled, err
 		}
 	}
 	return out

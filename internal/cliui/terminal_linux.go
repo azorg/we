@@ -46,6 +46,27 @@ func MakeRaw(f *os.File) (func(), error) {
 	return func() { restoreTermios(f, &old) }, nil
 }
 
+// MakeCbreak disables canonical input and echo while keeping ISIG and output
+// processing, so Ctrl+C still raises SIGINT and Escape is delivered at once.
+// The returned function restores the previous terminal state.
+func MakeCbreak(f *os.File) (func(), error) {
+	var old syscall.Termios
+	// #nosec G103 -- termios and winsize ioctl require syscall with unsafe.Pointer
+	if _, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCGETS, uintptr(unsafe.Pointer(&old)), 0, 0, 0); errno != 0 {
+		return nil, errno
+	}
+	cbreak := old
+	cbreak.Iflag &^= syscall.ICRNL | syscall.IXON
+	cbreak.Lflag &^= syscall.ECHO | syscall.ECHONL | syscall.ICANON
+	cbreak.Cc[syscall.VMIN] = 1
+	cbreak.Cc[syscall.VTIME] = 0
+	// #nosec G103 -- termios and winsize ioctl require syscall with unsafe.Pointer
+	if _, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCSETS, uintptr(unsafe.Pointer(&cbreak)), 0, 0, 0); errno != 0 {
+		return nil, errno
+	}
+	return func() { restoreTermios(f, &old) }, nil
+}
+
 // disableEcho turns off terminal echo while keeping canonical line input.
 func disableEcho(f *os.File) (func(), error) {
 	var old syscall.Termios

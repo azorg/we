@@ -96,12 +96,9 @@ tags: [tui, команды, клавиши, футер, reference]
 - `/preview-request` — preview masked provider request (`/preview-request <prompt...>`)
   - arg `prompt` — prompt text (supports @path mentions)
   - Build and print the masked provider request for the prompt (including history, system prompt, tools and @path attachments) without sending it.
-- `/priv-guard` — show shell privilege guard status
-  - Show whether the built-in shell privilege guard is on or off without changing it.
-- `/priv-guard-off` — disable the shell privilege guard for this process
-  - Disable the built-in shell privilege guard until it is restored or the process exits. Tool approvals and OS restrictions still apply.
-- `/priv-guard-on` — restore the shell privilege guard
-  - Restore the built-in shell privilege guard for subsequent commands.
+- `/priv-guard` — show or toggle the shell privilege guard (`/priv-guard [on|off|status]`)
+  - arg `on|off|status` — toggle or report the shell privilege guard
+  - Show or toggle the built-in shell privilege guard for this process. Without arguments or with status it only reports the state; on restores the guard; off disables it until restored or the process exits with a warning. Tool approvals and OS restrictions still apply.
 - `/clone` — clone current session
   - Alias for /fork: save the current session and fork it into a new session.
 - `/export` — export session JSONL/HTML (`/export [--html] [path]`)
@@ -123,9 +120,9 @@ tags: [tui, команды, клавиши, футер, reference]
   - Open the searchable session picker (re:/"phrase", Tab scope current/all, Ctrl+P path, Ctrl+S sort, Ctrl+N named, Ctrl+R rename, Ctrl+D delete with confirmation) or resume a saved session by ID; rename/delete also via /resume rename <id> <name> and /resume delete <id> --yes.
 - `/session` — show current session
   - Show the current session ID, file path, cwd, model and message count.
-- `/web` — enable/disable built-in web tools (`/web on|off`)
-  - arg `on|off` — enable or disable web_search and web_fetch
-  - Enable or disable the built-in web_search and web_fetch tools for this session. They are off by default and are not exposed to the model until enabled; network requests still require permissions/approval.
+- `/web` — enable/disable built-in web tools (`/web [on|off|status]`)
+  - arg `on|off|status` — toggle or report web_search and web_fetch
+  - Enable or disable the built-in web_search and web_fetch tools for this session. They are off by default and are not exposed to the model until enabled; network requests still require permissions/approval. Without arguments or with status it only reports the state.
 
 ## Keys and actions
 

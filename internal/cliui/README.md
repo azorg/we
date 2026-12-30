@@ -23,6 +23,7 @@ standard library is used so the static binary stays self-contained.
 - [func CommonCompletion](#CommonCompletion)
 - [func IsCommandLine](#IsCommandLine)
 - [func IsTerminal](#IsTerminal)
+- [func MakeCbreak](#MakeCbreak)
 - [func MakeRaw](#MakeRaw)
 - [func NotifyResize](#NotifyResize)
 - [func ReadByteTimeout](#ReadByteTimeout)
@@ -122,6 +123,17 @@ IsTerminal reports whether f is connected to a terminal.
 func IsTerminal(f *os.File) bool
 ```
 
+<a name="MakeCbreak"></a>
+## func [MakeCbreak](<terminal_linux.go#L52-L68>)
+
+MakeCbreak disables canonical input and echo while keeping ISIG and output
+processing, so Ctrl+C still raises SIGINT and Escape is delivered at once.
+The returned function restores the previous terminal state.
+
+```go
+func MakeCbreak(f *os.File) (func(), error)
+```
+
 <a name="MakeRaw"></a>
 ## func [MakeRaw](<terminal_linux.go#L28-L47>)
 
@@ -132,7 +144,7 @@ func MakeRaw(f *os.File) (func(), error)
 ```
 
 <a name="NotifyResize"></a>
-## func [NotifyResize](<terminal_linux.go#L100-L104>)
+## func [NotifyResize](<terminal_linux.go#L121-L125>)
 
 NotifyResize delivers SIGWINCH notifications for terminal redraws.
 
@@ -141,7 +153,7 @@ func NotifyResize() (<-chan os.Signal, func())
 ```
 
 <a name="ReadByteTimeout"></a>
-## func [ReadByteTimeout](<terminal_linux.go#L77-L97>)
+## func [ReadByteTimeout](<terminal_linux.go#L98-L118>)
 
 ReadByteTimeout waits up to timeout for one input byte; ok=false means timeout.
 
@@ -192,7 +204,7 @@ func ReadSecret(f *os.File, out io.Writer, prompt string) (string, error)
 ```
 
 <a name="TermSize"></a>
-## func [TermSize](<terminal_linux.go#L107-L120>)
+## func [TermSize](<terminal_linux.go#L128-L141>)
 
 TermSize returns terminal width/height with safe defaults.
 

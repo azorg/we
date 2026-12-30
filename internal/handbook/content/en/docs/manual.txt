@@ -718,8 +718,8 @@ explicit `full-access`) the following are denied:
 The built-in `bash` privilege guard (`su`, `sudo`, `doas`, `pkexec`, etc.)
 starts ON even in `full-access`. Use `we --priv-guard-off` on a terminal,
 `we tui --priv-guard-off`, or `we run --priv-guard-off <prompt>` to start
-with it OFF. In the TUI, `/priv-guard` reports the state without changing
-it, `/priv-guard-off` turns it off with a warning, and `/priv-guard-on`
+with it OFF. In the TUI, `/priv-guard` and `/priv-guard status` report the
+state without changing it, `/priv-guard off` turns it off with a warning, and `/priv-guard on`
 restores it for subsequent shell calls. There is no configuration key and
 the setting does not survive restart. Disabling it neither grants tool
 approval nor bypasses managed policy or the OS sandbox; the shell tool does
@@ -1939,6 +1939,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we idx ...` | workspace index: `build/check/stats/search/sym/refs/file/map/docs/export/mcp` (auto-refreshed SQLite store outside git) |
 | `we handbook ...` | embedded bilingual handbook: `list`, `<topic>`, `search <query>`, `manual/extensions/faq/features/readme/roadmap/man`, `full/all`, `export`, `--lang`, `--format`, `--json` |
 | `we init [dir] [--yes] [--claude]` | create project instructions `AGENTS.md` (and `CLAUDE.md` with `--claude`); explicit confirmation, no overwrite |
+| `we voice ... | we say ...` (flat commands) | voice commands: `we voice`, `voice-stop`, `voice-level`, `voice-lang`, `voice-model`, `voice-settings` — input; `say [--lang auto\|ru\|en\|mixed] [--file FILE] [--out FILE] [TEXT...]`, `say-test`, `say-list`, `say-select`, `say-read`, `say-engine`, `say-player`, `say-settings`, `say-stop` — output; `voice-shortcuts [NAME [KEY]\|reset\|--defaults]` and `voice-shortcuts-wizard` — `voice`/`say` hotkeys (single defaults table — SPEC-Y §9.1, also editable in `~/.we/ext-config/voice.yaml`); names match TUI `/voice-*` and `/say-*` |
 | `we help [command]` | full help |
 
 ### Main options

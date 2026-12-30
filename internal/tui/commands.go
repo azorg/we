@@ -228,12 +228,12 @@ func (s *session) handleWebCommand(args []string) string {
 	}
 	var enabled bool
 	switch strings.ToLower(strings.TrimSpace(args[0])) {
-	case "on", "enable":
+	case "on":
 		enabled = true
-	case "off", "disable":
+	case "off":
 		enabled = false
 	default:
-		return "usage: /web on|off"
+		return "usage: /web [on|off|status]"
 	}
 	s.setWebTools(enabled)
 	cur := s.ensureSession()
