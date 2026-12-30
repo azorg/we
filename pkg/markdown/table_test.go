@@ -34,4 +34,21 @@ func TestTableFitsWidth(t *testing.T) {
 	}
 }
 
+// Pipes escaped as `\|` inside a GFM table cell (for example in a code span)
+// must stay part of the cell and render as a literal pipe (BUG-0181).
+func TestTableEscapedPipeInCodeSpan(t *testing.T) {
+	const src = "| Setting | Values |\n| --- | --- |\n| `say_language` | `auto\\|ru\\|en\\|mixed` |"
+	lines := Render(src, DefaultStyle(false))
+	joined := strings.Join(lines, "\n")
+	if !strings.Contains(joined, "auto|ru|en|mixed") {
+		t.Fatalf("escaped pipes were not unescaped in the cell: %q", joined)
+	}
+	if strings.ContainsRune(joined, '\\') {
+		t.Fatalf("backslash leaked into rendered table: %q", joined)
+	}
+	if strings.Count(lines[3], "│") != 3 {
+		t.Fatalf("row was split into extra columns: %q", lines[3])
+	}
+}
+
 // EOF: "table_test.go"
