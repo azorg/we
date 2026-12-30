@@ -57,6 +57,7 @@ func generatedDocs() yconf.DocComments {
 				"QuietStartup":               {"QuietStartup controls the TUI startup block: false shows banner, resource sections and help; header shows only the compact version header; true hides the startup block."},
 				"Redaction":                  {"Redaction controls reversible masking of sensitive data at the LLM boundary."},
 				"Retry":                      {"Retry controls transient provider retry and usage-limit wait behavior."},
+				"RuntimeProviders":           {"RuntimeProviders maps runtime-only provider names to provider", "definitions (for example \"we\" for the we/minillm pseudo-model). They", "resolve like configured providers but are never listed in ListModels,", "never persisted to models.yaml and are not validated as file providers."},
 				"ScrollLines":                {"ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..8, default 2)."},
 				"SessionDir":                 {"SessionDir overrides the session storage directory when non-empty."},
 				"Sessions":                   {"Sessions groups pi-compatible session storage and compaction aliases."},

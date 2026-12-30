@@ -184,6 +184,8 @@ func runServe(args []string, streams IO) int {
 	if modelPath == "" {
 		modelPath = filepath.Join(models, modelinfo.Default().Filename)
 	}
+	// #nosec G703 -- modelPath comes from the explicit -model flag, the
+	// WE_MINILLM_MODEL override or the fixed models directory (local operator)
 	if info, statErr := os.Stat(modelPath); statErr != nil || !info.Mode().IsRegular() {
 		fmt.Fprintf(streams.Stderr, "we-minillm serve: model not found: %s (run `we-minillm download`)\n", modelPath)
 		return 1

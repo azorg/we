@@ -119,7 +119,7 @@ func HiddenRune(r rune) bool
 ```
 
 <a name="IsImageLine"></a>
-## func [IsImageLine](<render.go#L465-L467>)
+## func [IsImageLine](<render.go#L489-L491>)
 
 IsImageLine reports whether a line is a standalone markdown image
 `![alt](src)` (optional surrounding spaces), the form Render hands to
@@ -164,7 +164,7 @@ func RuneWidth(r rune) int
 ```
 
 <a name="Truncate"></a>
-## func [Truncate](<render.go#L472>)
+## func [Truncate](<render.go#L496>)
 
 Truncate limits a styled line to complete graphemes within the cell budget.
 
@@ -173,7 +173,7 @@ func Truncate(s string, width int) string
 ```
 
 <a name="VisibleWidth"></a>
-## func [VisibleWidth](<render.go#L469>)
+## func [VisibleWidth](<render.go#L493>)
 
 ```go
 func VisibleWidth(s string) int

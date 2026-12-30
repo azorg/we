@@ -617,6 +617,19 @@ tags: [cli, команды, флаги, env, reference]
   - `we mcp call local echo '{"text":"hi"}'`
   - `we mcp remove local`
 
+## `we minillm`
+
+- usage: `we minillm [status]`
+- Show the runtime we/minillm pseudo-model status
+- Flat form of /minillm status: probes the loopback we-minillm server and reports whether the runtime we/minillm pseudo-model is running, startable or unavailable. It never starts we-minillm and never writes models.yaml. Exit 0 when available (running or startable), 1 when unavailable, 2 on a usage error.
+- опции:
+  - `--status <status>` — report we/minillm availability without starting it
+- примеры:
+  - `we minillm`
+  - `we minillm status`
+  - `we run --minillm "explain go.mod"`
+  - `we tui --minillm`
+
 ## `we models`
 
 - usage: `we models [--path FILE] [--interactive] | we models <list|add|edit|remove|provider|model|energy|calibrate> ...`
@@ -918,6 +931,7 @@ tags: [cli, команды, флаги, env, reference]
   - `--list-models <bool>` — list configured models matching optional search text and exit
   - `--max-tokens <int> = config/default` — maximum tokens per model response
   - `--max-steps <int> = config/default` — step checkpoint interval (productive windows continue automatically)
+  - `--minillm <bool>` — use the runtime we/minillm pseudo-model (requires we-minillm)
 - примеры:
   - `we run "read README.md and summarize it"`
   - `we run --model local/llama3.1 --auto "fix the failing test"`
@@ -1187,6 +1201,7 @@ tags: [cli, команды, флаги, env, reference]
   - `--exclude-tools <string>` — exclude tools by name/glob
   - `--no-tools <bool>` — disable all tools
   - `--no-builtin-tools <bool>` — disable built-in tools (MCP tools remain)
+  - `--minillm <bool>` — use the runtime we/minillm pseudo-model (requires we-minillm)
 - примеры:
   - `we tui`
   - `we tui --permission-mode full-access`

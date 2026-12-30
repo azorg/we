@@ -9,7 +9,7 @@
 | Автор | Автор + AI-ассистент |
 | Статус | ИНФОРМАТИВНЫЙ; нормативные требования — в `minillm/doc/SPEC/SPEC.md`; базовое ядро реализовано (PLAN-0128) |
 | Основание | Запрос Автора 2026-12-30: компактная локальная мини-LLM в комплекте `we`, работающая на CPU без CGO, с OpenAI-совместимым API на loopback и автоматическим подключением в `we` при отсутствии настроенных моделей |
-| Связанные документы | `minillm/doc/SPEC/README.md`, `minillm/doc/SPEC/SPEC.md`, [RS-0001](doc/ai/research/0001.local-minillm-feasibility.md), [ADR-0095](doc/ai/adr/0095-minillm-local-llm.md), [PLAN-0128](doc/ai/plans/0128.plan-minillm.md), `D-311` |
+| Связанные документы | `minillm/doc/SPEC/README.md`, `minillm/doc/SPEC/SPEC.md`, [RS-0001](doc/ai/research/0001.local-minillm-feasibility.md), [ADR-0095](doc/ai/adr/0095-minillm-local-llm.md), [ADR-0096](doc/ai/adr/0096-minillm-runtime-pseudo-model.md), [PLAN-0128](doc/ai/plans/0128.plan-minillm.md), `D-311`, `D-312`, `D-313` |
 
 ## 1. Назначение
 
@@ -119,8 +119,9 @@ SHA-256, пишет во временный файл в каталоге мод�
 - прогресс — в stderr не чаще раза в 2 с; успех — `model ready: <путь>`
   в stdout и код 0.
 
-3.5. Интеграция в `we` (`internal/cmd/local_llm.go`, точки входа
-`run.go` и `tui.go`):
+3.5. Интеграция в `we` (`internal/localllm` — discovery, проба, запуск и
+регистрация runtime-провайдера; `internal/cmd/local_llm.go` — тонкая
+обёртка; точки входа `run.go`, `tui.go` и CLI-апплет `we minillm`):
 - срабатывает только когда `cfg.ListModels()` пуст и провайдера `local`
   ещё нет; режим `WE_LOCAL_LLM=off` отключает всё;
 - порядок в `auto`: опрос Ollama (`GET /api/tags`, `WE_OLLAMA_URL`, по
@@ -144,8 +145,10 @@ SHA-256, пишет во временный файл в каталоге мод�
   ожидание строки `listening on` — до 30 с; адрес обязан быть loopback;
   найденный уже работающий `we-minillm` при завершении `we` не
   останавливается;
-- регистрируется провайдер `local` с одной моделью (`local/<модель>`);
-  пустой `default-model` заполняется этой ссылкой;
+- регистрируется runtime-псевдомодель `we/minillm` для источника
+  `we-minillm` (Ollama и llama.cpp по-прежнему получают провайдер `local`
+  с моделью `local/<модель>`); пустой `default-model` заполняется
+  `we/minillm`;
 - при завершении `we` дочерний процесс убивается (`Kill` + `Wait`);
   `we run --preview` (без реального запуска) процесс не порождает;
 - в stderr печатается одна диагностическая строка о найденном источнике и
@@ -155,6 +158,31 @@ SHA-256, пишет во временный файл в каталоге мод�
 адреса — в stdout; `we` повторяет найденный источник в stderr
 (`we run: ...` / `we tui: ...`). Журнал xlog в `we-minillm` не
 подключается (минимальный бинарник), формат сообщений простой и стабильный.
+
+3.7. Runtime-псевдомодель `we/minillm` (`D-313`, ADR-0096):
+- провайдер `we` с моделью `minillm` (`we/minillm`): API
+  `openai-completions`, `baseURL` = loopback `WE_MINILLM_URL` (по
+  умолчанию `http://127.0.0.1:11435`) + `/v1`, контекст 8192,
+  `tools: false`; хранится только в памяти (`config.RuntimeProviders`), не
+  пишется в `models.yaml` и не появляется в `ListModels`, `/model`,
+  `/models`, `we models list`; имя провайдера `we` в `models.yaml`
+  зарезервировано (ошибка валидации);
+- доступность: уже запущенный `we-minillm` (проба `GET /v1/models` по
+  `WE_MINILLM_URL`, `owned_by: we-minillm`) или запускаемый (бинарник и
+  веса); при недоступности `we/minillm` не резолвится;
+- TUI `/minillm [on|status|off]` (Models/settings): `on`/без аргументов
+  обеспечивает доступность, регистрирует runtime-провайдер и переключает
+  модель сессии на `we/minillm`; `status` — без запуска процесса; `off` —
+  возврат к настроенной модели; без записи `models.yaml` и `last-model`;
+- CLI: `we minillm [status]` (код 0/1/2, `-h/--help`);
+  `we run --minillm` и `we tui --minillm` — явный выбор `we/minillm`
+  независимо от `models.yaml`, при недоступности — stderr и код 2;
+- `WE_LOCAL_LLM=off` отключает только автоматический fallback: явные
+  `/minillm`, `we minillm` и `--minillm` работают;
+- `we-minillm` принимает `minillm` как алиас модели
+  (`/v1/chat/completions`, `/v1/models/minillm`);
+- установка: `make install` включает `build-minillm` и ставит
+  `bin/we-minillm` в `$(BINDIR)/we-minillm`, `make uninstall` удаляет.
 
 ## 4. Место в проекте
 
@@ -167,19 +195,27 @@ SHA-256, пишет во временный файл в каталоге мод�
 4.2. Структура кода: `minillm/cmd/we-minillm` (только `main`),
 `minillm/internal/cli` (команды и разбор флагов), `minillm/internal/modelinfo`
 (дескриптор модели), `minillm/backend` (контракт `Backend` и реализация на
-`golem`), `minillm/server` (HTTP API). Интеграция в `we` —
-`internal/cmd/local_llm.go`, вызовы из `run.go` и `tui.go`.
+`golem`), `minillm/server` (HTTP API). Интеграция в `we` — пакет
+`internal/localllm` (discovery, проба, запуск, регистрация
+runtime-провайдера) и тонкая обёртка `internal/cmd/local_llm.go`; точки
+входа `run.go`, `tui.go` и CLI-апплет `we minillm`; TUI-команда
+`/minillm` (`internal/tui/minillm.go`), runtime-провайдер —
+`config.RuntimeProviders`.
 
 4.3. Нормативные требования — только в `minillm/doc/SPEC/SPEC.md`;
-архитектурное решение — ADR-0095; этапы — PLAN-0128; исследование —
-RS-0001; протокол испытаний — QA-0127.
+архитектурное решение — ADR-0095, ADR-0096; этапы — PLAN-0128;
+исследование — RS-0001; протокол испытаний — QA-0127, QA-0128 (проверка
+runtime-псевдомодели — QA-0129, оформляется отдельно).
 
 4.4. Документы подпроекта размещены по структуре, аналогичной родителю и
 подпроекту `redact`: `minillm/doc/SPEC/`, `minillm/doc/ai/research/`,
 `minillm/doc/ai/adr/`, `minillm/doc/ai/plans/`.
 
 4.5. Сборка — отдельная цель `make build-minillm` (`CGO_ENABLED=0`,
-статический `bin/we-minillm`, Linux); тесты — `make test-minillm`.
+статический `bin/we-minillm`, Linux); тесты — `make test-minillm`;
+`make install` собирает и устанавливает `we-minillm` в
+`$(BINDIR)/we-minillm`, `make uninstall` удаляет (только Linux,
+`we-minillm` вне Windows-целей).
 
 ## 5. Критерии успеха (информативно)
 
@@ -192,9 +228,11 @@ RS-0001; протокол испытаний — QA-0127.
 - один слот генерации: параллельные запросы ждут, а не падают; тело
   больше 4 МиБ отклоняется с JSON-ошибкой;
 - `we` без `models.yaml` сам находит локальный LLM по порядку
-  Ollama → llama.cpp → `we-minillm`, регистрирует `local` и печатает
-  понятную диагностику; `WE_LOCAL_LLM=off` возвращает прежнее поведение
-  (подсказка мастера/ошибка «модель не настроена»);
+  Ollama → llama.cpp → `we-minillm`, печатает понятную диагностику и
+  регистрирует `we/minillm` для источника `we-minillm` (иначе `local`);
+  `WE_LOCAL_LLM=off` отключает только автоматический fallback;
+  `/minillm`, `we minillm` и `--minillm` явно выбирают `we/minillm` без
+  записи `models.yaml` и `last-model`;
 - дочерний процесс `we-minillm` завершается вместе с `we`;
 - секретов нигде не требуется; Windows-сборка `we` не затронута.
 

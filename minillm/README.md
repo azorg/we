@@ -74,12 +74,16 @@ Loopback-only, OpenAI-compatible:
 | `GET` | `/healthz` | liveness probe |
 
 One generation runs at a time; concurrent requests wait or fail with a clear
-error. No API key is required (loopback only, no authentication).
+error. No API key is required (loopback only, no authentication). The model id
+`minillm` is accepted as an alias of the served model in
+`POST /v1/chat/completions` and `GET /v1/models/minillm`; any other unknown id
+remains `404 model_not_found`.
 
 ## Integration with `we`
 
-Zero-config fallback when `models.yaml` has no models (provider registered as
-`local`, loopback only):
+Zero-config fallback when `models.yaml` has no models (loopback only;
+Ollama/llama.cpp sources register the provider `local`, `we-minillm` sources
+register the runtime pseudo-model `we/minillm`):
 
 - `WE_LOCAL_LLM` — mode: `auto` (default), `off`, `ollama`, `llamacpp`,
   `minillm`.
@@ -96,6 +100,50 @@ Zero-config fallback when `models.yaml` has no models (provider registered as
 - `WE_MINILLM_MODEL` — weights path (default
   `<agentDir>/models/Qwen3-0.6B-Q4_K_M.gguf`, then
   `~/.we/models/Qwen3-0.6B-Q4_K_M.gguf`).
+
+When the fallback source is `we-minillm` (a running server or a spawned child),
+`we` registers the runtime pseudo-model `we/minillm` and sets an empty
+`default-model` to `we/minillm`; Ollama and llama.cpp sources keep the
+provider `local/<model>`.
+
+## Runtime pseudo-model `we/minillm`
+
+`we/minillm` is a runtime-only pseudo-model (provider `we`, model `minillm`,
+API `openai-completions`, base URL = loopback `WE_MINILLM_URL` + `/v1`,
+context 8192, no tool calls). It lives only in process memory
+(`config.RuntimeProviders`): it is never written to `models.yaml`, never
+listed by `ListModels`, `/model`, `/models` or `we models list`, and the
+provider name `we` is reserved in `models.yaml` (validation error). It is
+registered only while `we-minillm` is actually available: a running server
+(probe `GET <WE_MINILLM_URL>/v1/models` with `owned_by: we-minillm`) or a
+startable one (binary `WE_MINILLM_BIN` / next to `we` / in `PATH` plus the
+weights).
+
+```sh
+we minillm              # availability status: exit 0 available, 1 unavailable, 2 usage
+we run --minillm "..."  # explicit selection of we/minillm regardless of models.yaml
+we tui --minillm        # same for the TUI
+```
+
+- TUI `/minillm [on|status|off]`: `on` or no arguments ensures availability
+  (probe or spawn `we-minillm serve`), registers the runtime provider in the
+  session config and switches the active session model to `we/minillm`
+  (`model_select`); `status` reports availability without starting a process;
+  `off` returns to the configured default model. The command never writes
+  `models.yaml` or `last-model` and never adds `we/minillm` to `/model`,
+  `/models` or `we models list`.
+- `WE_LOCAL_LLM=off` disables only the automatic zero-config fallback;
+  `/minillm`, `we minillm` and `--minillm` remain usable.
+- An unavailable selection is an error with exit code 2:
+  `we run: we/minillm is not available: ...` (or `we tui: ...`).
+- Lifecycle: a spawned child `we-minillm` is terminated with `we`; an already
+  running `we-minillm` is reused and not stopped; `we run --preview-request
+  --minillm` does not spawn a process; subagents and `/config reload` keep
+  resolving `we/minillm` while it is active.
+
+`make install` now builds `we-minillm` (`build-minillm`) and installs
+`bin/we-minillm` to `$(BINDIR)/we-minillm`; `make uninstall` removes it
+(Linux only; `we-minillm` stays out of the Windows cross-build targets).
 
 ## Test
 

@@ -20,6 +20,10 @@ import (
 	"github.com/azorg/we-minillm/backend"
 )
 
+// ModelAlias is the model identifier accepted as an alias for the served
+// model; it is the id of the runtime we/minillm pseudo-model.
+const ModelAlias = "minillm"
+
 // maxRequestBytes bounds one request body.
 const maxRequestBytes = 4 << 20
 
@@ -101,7 +105,7 @@ func (s *Server) handleModelGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := strings.TrimPrefix(r.URL.Path, "/v1/models/")
-	if id != s.backend.ModelID() {
+	if id != s.backend.ModelID() && id != ModelAlias {
 		writeError(w, http.StatusNotFound, "not_found", "unknown model")
 		return
 	}
@@ -245,7 +249,7 @@ func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid_request_error", "invalid JSON request body")
 		return
 	}
-	if req.Model != "" && req.Model != s.backend.ModelID() {
+	if req.Model != "" && req.Model != s.backend.ModelID() && req.Model != ModelAlias {
 		writeError(w, http.StatusNotFound, "model_not_found", "unknown model "+req.Model)
 		return
 	}

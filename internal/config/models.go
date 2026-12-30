@@ -447,8 +447,25 @@ func (c *Config) Normalize() {
 	}
 }
 
+// runtimeProviderName is the reserved provider name of runtime-only
+// pseudo-models such as we/minillm.
+const runtimeProviderName = "we"
+
+// IsRuntimeProvider reports whether name is a runtime-only provider
+// registered in memory (for example "we" for the we/minillm pseudo-model).
+func (c Config) IsRuntimeProvider(name string) bool {
+	if c.RuntimeProviders == nil {
+		return false
+	}
+	_, ok := c.RuntimeProviders[name]
+	return ok
+}
+
 // validateModels validates providers, models and default-model.
 func (c Config) validateModels() error {
+	if _, reserved := c.Providers[runtimeProviderName]; reserved {
+		return errors.New(`config: provider name "we" is reserved for runtime models (we/minillm)`)
+	}
 	defaultModel := strings.TrimSpace(c.DefaultModel)
 	if defaultModel == "" && len(c.Providers) == 0 {
 		// An empty configuration is valid; setup is completed by the wizard
@@ -629,6 +646,9 @@ func (c Config) resolveConcreteRef(ref string) (Resolved, error) {
 	if c.Providers != nil {
 		prov, exists = c.Providers[providerName]
 	}
+	if !exists && c.RuntimeProviders != nil {
+		prov, exists = c.RuntimeProviders[providerName]
+	}
 	if !exists {
 		api, lerr := implicitAPI(providerName)
 		if lerr == nil {
@@ -751,6 +771,9 @@ func (c Config) implicitProvider() (name, api, base, modelID string, ok bool) {
 		return "", "", "", "", false
 	}
 	if _, exists := c.Providers[name]; exists {
+		return "", "", "", "", false
+	}
+	if _, exists := c.RuntimeProviders[name]; exists {
 		return "", "", "", "", false
 	}
 	api, err = implicitAPI(name)

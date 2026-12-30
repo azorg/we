@@ -32,7 +32,11 @@ type SetupIssue struct {
 func MissingSetup(cfg Config, agentDir string) *SetupIssue {
 	models := cfg.ListModels()
 	if len(models) == 0 {
-		return &SetupIssue{Kind: "models", Reason: "no providers or models configured"}
+		// A runtime-only pseudo-model (for example we/minillm) is not listed
+		// in ListModels but still satisfies model setup.
+		if r, err := cfg.Resolve(""); err != nil || !cfg.IsRuntimeProvider(r.Provider) {
+			return &SetupIssue{Kind: "models", Reason: "no providers or models configured"}
+		}
 	}
 	resolved, err := cfg.Resolve("")
 	if err != nil {

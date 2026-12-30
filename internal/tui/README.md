@@ -50,6 +50,7 @@ import "github.com/azorg/we/internal/tui"
 - [type ImageProtocol](#ImageProtocol)
 - [type Keybindings](#Keybindings)
   - [func LoadKeybindings](#LoadKeybindings)
+- [type MinillmController](#MinillmController)
 - [type ModelState](#ModelState)
 - [type Options](#Options)
 - [type OverlayRegistry](#OverlayRegistry)
@@ -394,7 +395,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L205-L208>)
+## type [App](<interface.go#L230-L233>)
 
 App is the TUI component contract.
 
@@ -578,6 +579,33 @@ second format) merged over defaults.
 func LoadKeybindings(path string) *Keybindings
 ```
 
+<a name="MinillmController"></a>
+## type [MinillmController](<interface.go#L211-L227>)
+
+MinillmController exposes the runtime we/minillm pseudo-model to the TUI.
+The host probes or starts we-minillm and registers the runtime provider in
+the session config; the TUI only selects the canonical we/minillm reference.
+
+```go
+type MinillmController interface {
+	// Status reports availability without starting a process.
+	Status() string
+
+	// Ensure makes we/minillm available (probes a running server or starts
+	// we-minillm) and returns a short description such as
+	// "running at http://127.0.0.1:11435/v1".
+	Ensure() (string, error)
+
+	// Register adds the runtime "we" provider to cfg when we/minillm is
+	// active, so cfg.Resolve("we/minillm") succeeds.
+	Register(cfg *config.Config)
+
+	// Off returns the configured default model reference to switch back to
+	// (empty when none is configured).
+	Off() string
+}
+```
+
 <a name="ModelState"></a>
 ## type [ModelState](<interface.go#L56-L59>)
 
@@ -592,7 +620,7 @@ type ModelState interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L69-L202>)
+## type [Options](<interface.go#L69-L206>)
 
 Options configures one TUI session.
 
@@ -730,6 +758,10 @@ type Options struct {
 	// applet implementation (mcp enable|disable|expose|probe|call|login|logout,
 	// permissions mode) so the TUI and CLI share one behavior (W-REQ-13).
 	AppletOperation func(command, op string, args []string) (string, error)
+
+	// Minillm activates and reports the runtime we/minillm pseudo-model
+	// managed by the host (nil when unavailable in this session).
+	Minillm MinillmController
 }
 ```
 

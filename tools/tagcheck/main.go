@@ -34,7 +34,6 @@ var externalPrefixes = []string{
 	"internal/idx/mcp.go",        // stdio MCP protocol
 	"internal/tools/builtins.go", // LLM tool-call argument schemas
 	"internal/tools/web.go",      // LLM tool-call argument schemas
-	"internal/cmd/local_llm.go",  // Ollama /api/tags wire format
 	"minillm/server/",            // OpenAI-compatible HTTP wire format
 }
 

@@ -163,7 +163,8 @@ we
 │
 ├── run [options] <prompt...>               # неинтерактивный запуск
 │   ├── модель:   --provider, --model/-m, --models, --thinking <level>,
-│   │              --api-key, --list-models [search], --max-tokens N
+│   │              --api-key, --list-models [search], --max-tokens N,
+│   │              --minillm               # явный выбор we/minillm
 │   ├── вывод:    --mode text|json|rpc, --preview-request
 │   ├── права:    --permission-mode chat|ask|accept-edits|full-access|all,
 │   │              --full-access/--yolo/--auto, --approve/-a, --no-approve/-na
@@ -182,7 +183,7 @@ we
 │   └── процесс:  --max-steps N, --log-level, --offline, --verbose, --tui-mode
 │
 ├── tui [options]                           # интерактивный TUI
-│   └── опции: --model, --models, --permission-mode, --full-access, --yolo,
+│   └── опции: --model, --models, --minillm, --permission-mode, --full-access, --yolo,
 │              --auto, --tui-mode, --thinking, --no-mcp, --no-context-files,
 │              --verbose, --log-level, --offline, --extension/-e,
 │              --no-extensions, --skill, --no-skills, --prompt-template,
@@ -319,6 +320,7 @@ we
 ├── say-player [paplay|aplay|pw-play]       # проигрыватель (/say-player)
 ├── say-settings                            # настройки и диагностика вывода (/say-settings)
 ├── say-stop                                # остановить воспроизведение (/say-stop)
+├── minillm [status]                        # доступность локальной мини-LLM we/minillm (/minillm)
 ├── init [dir] [--yes] [--claude]           # AGENTS.md (+ CLAUDE.md); без перезаписи
 └── ls [--json] [--session-dir DIR]         # shortcut: we session list
 ```
@@ -358,6 +360,7 @@ we
 │   │   ├── config NAME [KEY [VALUE] | --unset KEY]
 │   │   └── new | lint | test | invoke | pack | export | install | import | keygen
 │   ├── /model [provider/model[:thinking]|list]
+│   ├── /minillm [on|status|off]           # runtime-псевдомодель we/minillm (без записи models.yaml/last-model)
 │   ├── /thinking [off|minimal|low|medium|high|xhigh|max]
 │   ├── /scoped-models
 │   ├── /config                            # config.yaml (или --path FILE)

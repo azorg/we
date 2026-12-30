@@ -415,14 +415,48 @@ loopback and registers the provider `local`:
    `~/.we/models/Qwen3-0.6B-Q4_K_M.gguf` exist.
 
 `WE_LOCAL_LLM` selects the mode: `auto` (default), `off` (disable the
-fallback), `ollama`, `llamacpp`, `minillm`. Only loopback addresses are
-probed; the discovered model becomes `default-model` as `local/<model>`.
+automatic fallback), `ollama`, `llamacpp`, `minillm`. Only loopback
+addresses are probed. When the selected source is `we-minillm` (already
+running or spawned), `default-model` (when empty) is filled with
+`we/minillm` and the model is available as the runtime pseudo-model
+`we/minillm`; Ollama and llama.cpp sources still register the provider
+`local/<model>`.
 
 ```bash
 make build-minillm       # bin/we-minillm (separate module, Linux only)
 we-minillm download      # Qwen3-0.6B Q4_K_M weights (Apache-2.0) to ~/.we/models
 we-minillm serve         # OpenAI-compatible API on 127.0.0.1
 ```
+
+#### Explicit choice of `we/minillm`
+
+The runtime pseudo-model `we/minillm` (provider `we`, API
+`openai-completions`, context 8192) lives only in process memory: it is
+never written to `~/.we/models.yaml` and never appears in `/model`,
+`/models` or `we models list`; the provider name `we` is reserved in
+`models.yaml`. The pseudo-model resolves only while `we-minillm` is
+available (already running or startable from the executable file and the weights).
+
+```bash
+we minillm               # availability of we/minillm and we-minillm (exit 0/1)
+we run --minillm "..."   # explicitly select we/minillm regardless of models.yaml
+we tui --minillm         # same for the TUI
+```
+
+- `/minillm` or `/minillm on` in the TUI activates `we/minillm` in the
+  current session (starting `we-minillm serve` when needed); `/minillm
+  status` reports availability without starting a process; `/minillm off`
+  returns to the configured default model; `models.yaml` and `last-model`
+  are not modified.
+- `WE_LOCAL_LLM=off` disables only the automatic fallback: explicit
+  `/minillm`, `we minillm` and `--minillm` keep working.
+- `we-minillm` accepts the model id `minillm` as an alias of the served
+  model (`/v1/chat/completions` and `/v1/models/minillm`).
+- `make install` builds and installs `we-minillm` next to `we`
+  (`$(BINDIR)/we-minillm`), `make uninstall` removes it (Linux only); a
+  spawned `we-minillm` is terminated when `we` exits, an already running
+  one is reused and not stopped; `we run --preview-request --minillm` does
+  not spawn a process.
 
 ### HTTP and SOCKS5 proxies
 

@@ -424,15 +424,48 @@ OpenAI-совместимым серверам в локальной сети к
    `~/.we/models/Qwen3-0.6B-Q4_K_M.gguf`.
 
 `WE_LOCAL_LLM` задаёт режим: `auto` (по умолчанию), `off` (отключить
-fallback), `ollama`, `llamacpp`, `minillm`. Опросам доступны только
-loopback-адреса; найденная модель становится `default-model` в виде
-`local/<модель>`.
+автоматический fallback), `ollama`, `llamacpp`, `minillm`. Опросам
+доступны только loopback-адреса. Если выбран источник `we-minillm`
+(уже запущенный или порождённый), `default-model` (когда пуст)
+заполняется ссылкой `we/minillm`, а сама модель доступна как
+runtime-псевдомодель `we/minillm`; источники Ollama и llama.cpp
+по-прежнему дают провайдер `local/<модель>`.
 
 ```bash
 make build-minillm       # bin/we-minillm (отдельный модуль, только Linux)
 we-minillm download      # веса Qwen3-0.6B Q4_K_M (Apache-2.0) в ~/.we/models
 we-minillm serve         # OpenAI-совместимый API на 127.0.0.1
 ```
+
+#### Явный выбор `we/minillm`
+
+Runtime-псевдомодель `we/minillm` (провайдер `we`, API
+`openai-completions`, контекст 8192) живёт только в памяти процесса: она
+не записывается в `~/.we/models.yaml` и не появляется в `/model`,
+`/models` и `we models list`; имя провайдера `we` в `models.yaml`
+зарезервировано. Псевдомодель резолвится только при доступном
+`we-minillm` (уже запущенном или запускаемом из исполняемого файла и весов).
+
+```bash
+we minillm               # статус доступности we/minillm и we-minillm (код 0/1)
+we run --minillm "..."   # явно выбрать we/minillm, независимо от models.yaml
+we tui --minillm         # то же для TUI
+```
+
+- `/minillm` или `/minillm on` в TUI включает `we/minillm` в текущей
+  сессии (при необходимости запускает `we-minillm serve`), `/minillm
+  status` показывает доступность без запуска процесса, `/minillm off`
+  возвращает настроенную по умолчанию модель; `models.yaml` и
+  `last-model` не изменяются.
+- `WE_LOCAL_LLM=off` отключает только автоматический fallback: явные
+  `/minillm`, `we minillm` и `--minillm` продолжают работать.
+- `we-minillm` принимает идентификатор модели `minillm` как алиас
+  обслуживаемой модели (`/v1/chat/completions` и `/v1/models/minillm`).
+- `make install` собирает и устанавливает `we-minillm` рядом с `we`
+  (`$(BINDIR)/we-minillm`), `make uninstall` удаляет его (только Linux);
+  порождённый `we-minillm` завершается при выходе `we`, уже запущенный —
+  переиспользуется и не останавливается; `we run --preview-request
+  --minillm` процесс не запускает.
 
 ### HTTP и SOCKS5 прокси
 

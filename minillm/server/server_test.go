@@ -938,4 +938,45 @@ func TestWriteErrorAndJSON(t *testing.T) {
 	}
 }
 
+// TestModelAliasMinillm checks that the model id "minillm" is accepted as an
+// alias for the served model in /v1/models/{id} and /v1/chat/completions.
+func TestModelAliasMinillm(t *testing.T) {
+	s, fb := newTestServer()
+	defer s.Close()
+	h := s.Handler()
+
+	rec := doRequest(t, h, http.MethodGet, "/v1/models/minillm", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /v1/models/minillm status = %d, want 200", rec.Code)
+	}
+	var model struct {
+		ID      string `json:"id"`
+		Object  string `json:"object"`
+		OwnedBy string `json:"owned_by"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &model); err != nil {
+		t.Fatalf("decode model body: %v", err)
+	}
+	if model.ID != "qwen3-0.6b" || model.Object != "model" || model.OwnedBy != "we-minillm" {
+		t.Errorf("model = %+v, want the served model", model)
+	}
+
+	rec = doRequest(t, h, http.MethodPost, "/v1/chat/completions", `{"model":"minillm","messages":[{"role":"user","content":"hi"}]}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("chat with alias status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	if len(fb.requests) != 1 {
+		t.Fatalf("backend requests = %d, want 1", len(fb.requests))
+	}
+	if fb.requests[0].Model != "qwen3-0.6b" {
+		t.Errorf("backend model = %q, want the served model id", fb.requests[0].Model)
+	}
+
+	// Other unknown model ids are still rejected.
+	rec = doRequest(t, h, http.MethodPost, "/v1/chat/completions", `{"model":"other","messages":[{"role":"user","content":"hi"}]}`)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("chat with unknown model status = %d, want 404", rec.Code)
+	}
+}
+
 // EOF: "server_test.go"

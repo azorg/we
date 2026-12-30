@@ -6,7 +6,7 @@
 | Проект | `minillm` (подпроект We Extend) |
 | Версия | 0.0.2 |
 | Дата | 2026-12-30 |
-| Статус | ACTIVE (базовое ядро реализовано по PLAN-0128) |
+| Статус | ACTIVE (базовое ядро и runtime-псевдомодель реализованы по PLAN-0128) |
 
 ## 1. Назначение и границы
 
@@ -20,8 +20,11 @@ HTTP API на loopback-адресе, команда загрузки весов 
 `minillm/internal/cli` (команды `serve`, `download`, `version`, `help`),
 `minillm/internal/modelinfo` (дескриптор модели), `minillm/backend`
 (контракт генерации и реализация на движке `golem`), `minillm/server`
-(HTTP API). Интеграция в `we` — `internal/cmd/local_llm.go`, вызовы из
-`run.go` и `tui.go`.
+(HTTP API). Интеграция в `we` — пакет `internal/localllm` (discovery,
+проба, запуск и регистрация runtime-провайдера) и тонкая обёртка
+`internal/cmd/local_llm.go`; вызовы из `run.go`, `tui.go` и CLI-апплета
+`we minillm`; runtime-провайдер живёт в памяти
+(`config.RuntimeProviders`), см. §8.
 
 1.3. Требования к продукту:
 - **REQ-MINILLM-001 (MUST)** `we-minillm` MUST собираться как отдельный
@@ -302,6 +305,15 @@ HTTP API на loopback-адресе, команда загрузки весов 
   отвечать (параллельный `we` или пользователь запустил `we-minillm`),
   `we` MUST использовать запущенный экземпляр.
 
+5.10. **Уточнение `REQ-MINILLM-076` (`D-313`).** Для источника
+  `we-minillm` (уже запущенного или порождённого этим `we`) регистрируется
+  runtime-псевдомодель `we/minillm` (§8), а не провайдер `local`;
+  провайдер `local` с моделью `local/<модель>` остаётся для источников
+  Ollama и OpenAI-совместимого сервера (llama.cpp). Остальные условия
+  fallback (пустой `models.yaml`, отсутствие провайдера `local`,
+  `WE_LOCAL_LLM`, loopback-only пробы, жизненный цикл дочернего процесса)
+  сохраняются.
+
 ## 6. Безопасность
 
 6.1. **REQ-MINILLM-050 (MUST)** Сетевые границы: сервер `we-minillm`
@@ -374,6 +386,111 @@ HTTP API на loopback-адресе, команда загрузки весов 
   (REQ-MINILLM-040..048).
 - **AC-MINILLM-07** Отсутствие секретов: сборка, загрузка, обслуживание и
   диагностика не требуют и не печатают ключей (REQ-MINILLM-004).
-- **AC-MINILLM-08** Документы подпроекта (IDEA, SPEC, RS-0001, ADR-0095,
-  PLAN-0128) и протокол QA-0127 существуют, ссылки строгие, гейты
+- **AC-MINILLM-08** Документы подпроекта (IDEA, SPEC, RS-0001,
+  ADR-0095, ADR-0096, PLAN-0128) и протокол QA-0127 (и последующие
+  протоколы, в том числе QA-0129) существуют, ссылки строгие, гейты
   `make doc-ids-check` и `ai-docs-check` не дают новых находок.
+- **AC-MINILLM-09** Runtime-псевдомодель `we/minillm`: резолвится только
+  при доступном `we-minillm`; провайдер `we` не сохраняется в `models.yaml`
+  и не появляется в `/model`, `/models`, `we models list`; `/minillm
+  [on|status|off]`, `we minillm [status]`, `we run --minillm`,
+  `we tui --minillm`; алиас модели `minillm` в API `we-minillm`;
+  отсутствие записей в `models.yaml` и `last-model`
+  (`REQ-MINILLM-070..075`, `REQ-MINILLM-077`).
+- **AC-MINILLM-10** `make install` собирает и устанавливает `we-minillm`
+  (`build-minillm`, `$(BINDIR)/we-minillm`), `make uninstall` удаляет его;
+  `we-minillm` не входит в Windows-цели кросс-сборки
+  (`REQ-MINILLM-078`).
+
+## 8. Runtime-псевдомодель `we/minillm`, команды и флаги
+
+8.1. **REQ-MINILLM-070 (MUST)** **Runtime-псевдомодель `we/minillm`.**
+  `we` MUST предоставлять runtime-only псевдомодель `we/minillm`:
+  провайдер `we`, модель `minillm`, API `openai-completions`, `baseURL` —
+  loopback-адрес `WE_MINILLM_URL` (по умолчанию
+  `http://127.0.0.1:11435`) + `/v1`, контекст 8192, `tools: false`.
+  Провайдер `we` живёт только в памяти процесса (`config.RuntimeProviders`),
+  `we` MUST NOT сохранять его в `models.yaml` и MUST NOT показывать в
+  `ListModels`, `/model`, `/models`, `we models list`; имя провайдера
+  `we` зарезервировано: задание `providers.we` в `models.yaml` MUST
+  отклоняться ошибкой валидации. Провайдер регистрируется только при
+  доступном `we-minillm` (REQ-MINILLM-071); сохранённые в `models.yaml`
+  провайдеры и модели проверяются как прежде (runtime-провайдер не
+  является файловым провайдером).
+
+8.2. **REQ-MINILLM-071 (MUST)** **Доступность.** Runtime-провайдер
+  `we` MUST регистрироваться только при фактически доступном
+  `we-minillm`: либо уже запущенный сервер (проба `GET
+  <WE_MINILLM_URL>/v1/models`, признак `owned_by: we-minillm`), либо
+  запускаемый (найден исполняемый файл `we-minillm` в `WE_MINILLM_BIN`,
+  рядом с `we` или в `PATH` и веса в `WE_MINILLM_MODEL`,
+  `<agentDir>/models/Qwen3-0.6B-Q4_K_M.gguf` или
+  `~/.we/models/Qwen3-0.6B-Q4_K_M.gguf`). При недоступности
+  `we/minillm` MUST NOT резолвиться, а команды и флаги MUST сообщать
+  недоступность.
+
+8.3. **REQ-MINILLM-072 (MUST)** **TUI `/minillm [on|status|off]`.**
+  Команда категории Models/settings: без аргументов или `on` MUST
+  обеспечивать доступность (проба запущенного сервера или запуск
+  `we-minillm serve`), регистрировать runtime-провайдер в конфигурации
+  сессии и переключать активную модель сессии на `we/minillm` с
+  событием `model_select`; при недоступности — строка
+  `error: minillm unavailable: <причина>` и модель сессии не меняется.
+  `status` MUST сообщать доступность без запуска процесса. `off` MUST
+  возвращать активную модель на настроенную по умолчанию
+  (`error: no configured default model to switch to (use /model <ref>)`,
+  если её нет). Неизвестные аргументы — `error: usage: /minillm
+  [on|status|off]`; отсутствие контроллера в сессии — `error: minillm is
+  not available in this session`. `/minillm` и `/minillm on` MUST NOT
+  писать `models.yaml` и `last-model` и MUST NOT добавлять `we/minillm` в
+  `/model`, `/models` и `we models list`.
+
+8.4. **REQ-MINILLM-073 (MUST)** **CLI `we minillm` и флаги
+  `--minillm`.** `we minillm [status]` — плоский CLI-апплет: печатает
+  статус доступности runtime-псевдомодели `we/minillm` и `we-minillm`;
+  код 0 — доступно (запущено или запускаемо из бинарника и весов), 1 —
+  недоступно, 2 — ошибка использования (неизвестный аргумент, лишний
+  аргумент); `-h`/`--help` MUST поддерживаться. Флаги `we run --minillm`
+  и `we tui --minillm` MUST явно выбирать `we/minillm` независимо от
+  наличия других локальных/облачных моделей в `models.yaml`; при
+  недоступности — диагностика в stderr
+  `we run: we/minillm is not available: <причина>` (или `we tui: ...`) и
+  код 2. Явный выбор пропускает автоматический zero-config fallback и
+  MUST NOT писать `last-model`.
+
+8.5. **REQ-MINILLM-074 (MUST)** **Алиас модели `minillm`.** HTTP-сервер
+  `we-minillm` MUST принимать идентификатор модели `minillm` как алиас
+  обслуживаемой модели в `POST /v1/chat/completions` и `GET
+  /v1/models/minillm`; прочие неизвестные идентификаторы остаются 404
+  `model_not_found` (REQ-MINILLM-031).
+
+8.6. **REQ-MINILLM-075 (MUST)** **`WE_LOCAL_LLM=off`.** Переменная
+  `WE_LOCAL_LLM=off` отключает только автоматический zero-config
+  fallback; явные `/minillm`, `we minillm` и `--minillm` MUST оставаться
+  доступными.
+
+8.7. **REQ-MINILLM-076 (MUST)** **Zero-config fallback и `we/minillm`.**
+  Если выбранный источником zero-config fallback — `we-minillm` (уже
+  запущенный или порождённый), `we` MUST регистрировать
+  runtime-псевдомодель `we/minillm` (§8.1) вместо провайдера
+  `local/<модель>` и при пустом `default-model` MUST заполнять его
+  значением `we/minillm`. Источники Ollama и OpenAI-совместимый сервер
+  (llama.cpp) сохраняют регистрацию провайдера `local/<модель>`.
+  Настроенный провайдер `local` по-прежнему подавляет fallback
+  (REQ-MINILLM-040).
+
+8.8. **REQ-MINILLM-077 (MUST)** **Жизненный цикл и совместимость
+  сессии.** Дочерний процесс `we-minillm`, порождённый для `/minillm`,
+  `--minillm` или fallback, MUST завершаться при выходе `we`; уже
+  работавший `we-minillm` используется повторно и MUST NOT
+  останавливаться. `we run --preview-request --minillm` MUST NOT
+  порождать дочерний процесс. `/config reload` в TUI и перечитывание
+  конфигурации между ходами MUST сохранять разрешение `we/minillm`, пока
+  модель активна; субагенты сессии MUST наследовать runtime-провайдер из
+  загруженной конфигурации сессии.
+
+8.9. **REQ-MINILLM-078 (MUST)** **Установка.** Цель `make install` MUST
+  включать сборку `we-minillm` (`build-minillm`) и установку
+  `bin/we-minillm` в `$(BINDIR)/we-minillm`; `make uninstall` MUST
+  удалять установленный `we-minillm`. Бинарник `we-minillm` MUST NOT
+  входить в Windows-цели кросс-сборки (REQ-MINILLM-005).

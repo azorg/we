@@ -494,7 +494,7 @@ root-check: ## require root (uid 0) for install/uninstall
 		exit 1; \
 	fi
 
-install: root-check build build-redact build-mcp-firefox build-mcp-chromium ## install we, redact, MCP servers, extensions, skills, man pages, docs (root)
+install: root-check build build-redact build-minillm build-mcp-firefox build-mcp-chromium ## install we, redact, we-minillm, MCP servers, extensions, skills, man pages, docs (root)
 	@if [ "$$(id -u)" -ne 0 ]; then \
 		echo "install: root privileges required (uid 0); run with sudo" >&2; \
 		exit 1; \
@@ -503,6 +503,7 @@ install: root-check build build-redact build-mcp-firefox build-mcp-chromium ## i
 		"$(MANDIR)" "$(DOCDIR)/manual"
 	@$(INSTALL_PROG) bin/$(PROJECT) "$(BINDIR)/$(PROJECT)"
 	@$(INSTALL_PROG) bin/redact "$(BINDIR)/redact"
+	@$(INSTALL_PROG) bin/$(PROJECT)-minillm "$(BINDIR)/$(PROJECT)-minillm"
 	@for b in $(MCP_BINS); do \
 		$(INSTALL_PROG) "bin/$$b" "$(MCPDIR)/$$b"; \
 	done
@@ -528,6 +529,7 @@ uninstall: root-check ## remove installed we files (root)
 	fi
 	@rm -f "$(BINDIR)/$(PROJECT)"
 	@rm -f "$(BINDIR)/redact"
+	@rm -f "$(BINDIR)/$(PROJECT)-minillm"
 	@for b in $(MCP_BINS); do rm -f "$(MCPDIR)/$$b"; done
 	@rmdir "$(MCPDIR)" 2>/dev/null || true
 	@for d in $(EXTENSIONS); do rm -rf "$(DATADIR)/extensions/$$(basename $$d)"; done
