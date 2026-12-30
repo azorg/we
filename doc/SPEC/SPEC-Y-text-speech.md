@@ -6,7 +6,7 @@
 | Версия | 0.0.2 |
 | Дата | 2026-12-30 |
 | Статус | ACTIVE |
-| Основание | `SPEC.md`, `SPEC-D` §5.13, `SPEC-Q` `AC-VOICE-03/07/08`, D-292–D-301, PLAN-0122 |
+| Основание | `SPEC.md`, `SPEC-D` §5.13, `SPEC-Q` `AC-VOICE-03/07/08/10`, D-292–D-301, D-308–D-309, PLAN-0122, BUG-0179 |
 
 ## 1. Назначение и границы
 
@@ -168,6 +168,20 @@ NOT открывать аудиоустройства, MUST NOT принимат
 языка; при явном `ru`/`en` используется он. Язык сохранённой настройки
 `language` (и совместимый legacy-ключ `read_language`) изменяется только
 `/voice-lang`/`/ext config voice`; отдельной команды смены языка у `say` нет.
+
+### 2.4. Независимость от workspace
+
+**REQ-VOICE-010. Независимость аудио от workspace.** Для установленного
+пользовательского расширения `~/.we/ext/voice` явные операции звукового ввода
+и вывода (`/voice`, `/voice-stop`, `/say`, `/say-test`, `/say-stop` и их
+сочетания) MUST работать в любом текущем каталоге без доверия workspace и без
+ручных per-workspace permission-правил. Trust относится только к проектным
+ресурсам и проектным расширениям (`REQ-SEC-021`) и MUST NOT гейтить capability
+установленного расширения. Явные `deny`/`ask`, managed policy, отключение
+расширения и fail-closed проверка установки сохраняются. Единственное
+per-workspace голосовое состояние — режим автоматического чтения `/say-read`
+(`D-308`); его значение по умолчанию `off` не мешает явным операциям из этого
+требования.
 
 ## 3. CLI: `we say` и `we say-test`
 
@@ -419,18 +433,22 @@ FFmpeg/`whisper-cli` с VAD/eSpeak/выбранный проигрыватель
   CLI `we say`/`we say-test`, флаги, прерывание `Ctrl+C`/`Escape`, argv.
 - `go run ./tools/luatest extensions/voice` — Lua-тесты `/say`, `/say-test`,
   `/say-list`/`/say-select`, `voice-v1`, протокола и отмены.
+- `go test ./pkg/ext -run
+  'TestLuaShortcut|TestLuaTimersDeferForShortcutWait'` — приоритет сочетаний
+  и deferred timer admission.
 - `python3 -B extensions/voice/voice_helper.py --self-test` — протокол
   `tts`/`say`, порции, файл/Markdown, `voices`, очистка.
 - `we ext lint extensions/voice`, `we ext test extensions/voice`.
-- Критерии приёмки: `AC-VOICE-03`, `AC-VOICE-07`, `AC-VOICE-08`, `AC-VOICE-09`;
-  протокол — [QA-0119](../../doc/ai/qa/0119.voice-say.md), остаток S5 —
+- Критерии приёмки: `AC-VOICE-03`, `AC-VOICE-07`, `AC-VOICE-08`, `AC-VOICE-09`,
+  `AC-VOICE-10`; протоколы — [QA-0119](../../doc/ai/qa/0119.voice-say.md),
+  [QA-0126](../../doc/ai/qa/0126.voice-shortcut-timer-race.md), остаток S5 —
   живое прослушивание и чистая установка. Отображение и проверка — по
   `SPEC-D` §5.13 и `SPEC-W`.
 
 ## 11. Ссылки
 
 - `SPEC-D-interfaces.md` §5.13 — диктовка, помощник, права, команды voice;
-- `SPEC-Q-acceptance.md` — `AC-VOICE-03/07/08`;
+- `SPEC-Q-acceptance.md` — `AC-VOICE-03/07/08/10`;
 - `SPEC-W-command-map.md` — деревья CLI/TUI;
 - пользовательская версия без внутренних идентификаторов — тема
   справочника `text-speech` (RU/EN: `17-text-speech.md`).

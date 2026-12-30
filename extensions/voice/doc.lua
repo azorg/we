@@ -97,10 +97,11 @@ environment values `HOME`, `XDG_RUNTIME_DIR`, and `PULSE_SERVER`. It uses only
 `editor-write` inside the dictation shortcut, not `editor-read` and no editor
 submission; network and shell are not used. For a unique user installation
 (`~/.we/ext/<name>`) declared capabilities are granted automatically
-(zero-config): no `we permissions allow` rules are required. Explicit
-`deny`/`ask` rules in `permissions.yaml`, a managed-policy denial or disabling
-the extension block them; workspace trust applies to project resources and
-does not gate capabilities of an installed extension. `main_test.lua` uses
+(zero-config) in any current agent directory: no `we permissions allow` rules
+are required. Explicit `deny`/`ask` rules in `permissions.yaml`, a
+managed-policy denial or disabling the extension block them; workspace trust
+applies only to project resources and does not gate capabilities of an
+installed extension. `main_test.lua` uses
 deterministic host stubs, not devices.
 
 The one-shot `stt` (or `stt --probe`) and `tts` jobs use private interactive

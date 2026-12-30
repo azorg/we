@@ -483,6 +483,29 @@ end})
 	}
 }
 
+func TestLuaShortcutWaitsForBusyVM(t *testing.T) {
+	dir, m := makeLuaExt(t, `registerShortcut("ctrl+q", {handler=function() return true end})`)
+	r, err := StartLua(dir, m, LuaOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	run := r.ShortcutHandlers()["ctrl+q"]
+	if run == nil {
+		t.Fatal("missing shortcut")
+	}
+	r.mu.Lock()
+	released := make(chan struct{})
+	time.AfterFunc(5*time.Millisecond, func() {
+		r.mu.Unlock()
+		close(released)
+	})
+	if _, err := run(t.Context(), "ctrl+q"); err != nil {
+		t.Fatal(err)
+	}
+	<-released
+}
+
 func TestLuaShortcutClaimedReturn(t *testing.T) {
 	dir, m := makeLuaExt(t, `
 registerShortcut("escape", {handler=function() return true end})

@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -218,6 +219,10 @@ type LuaRuntime struct {
 	timerClosed     bool
 	timerRestricted bool
 	timerWorkDir    string
+
+	// shortcutWaiting asks the timer scheduler to defer admission while an
+	// interactive shortcut is briefly waiting for the VM slot.
+	shortcutWaiting atomic.Bool
 
 	// Registrations collected through global register* helpers and storage
 	// keeps per-runtime values when no host storage callbacks are configured.
@@ -2552,6 +2557,47 @@ func (r *LuaRuntime) editorMethod(L *lua.LState, method string) int {
 	return 1
 }
 
+const (
+	// A shortcut briefly waits for a running timer callback instead of losing
+	// the key on the normal callback admission race.
+	luaShortcutLockWait = 50 * time.Millisecond
+	luaShortcutLockPoll = time.Millisecond
+)
+
+// waitShortcutVM waits briefly for a busy VM and defers newly due timers while
+// waiting. It never queues a second Lua dispatch for a lost key.
+func (r *LuaRuntime) waitShortcutVM(ctx context.Context) bool {
+	r.shortcutWaiting.Store(true)
+	defer func() {
+		r.shortcutWaiting.Store(false)
+		if h := r.timerOwner.host; h != nil {
+			h.timers().signal()
+		} else {
+			processLuaTimers.signal()
+		}
+	}()
+	deadline := time.Now().Add(luaShortcutLockWait)
+	for {
+		if r.mu.TryLock() {
+			return true
+		}
+		if ctx.Err() != nil {
+			return false
+		}
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			return false
+		}
+		timer := time.NewTimer(min(remaining, luaShortcutLockPoll))
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+			return false
+		}
+	}
+}
+
 // ShortcutHandlers snapshots registered functions for interactive hosts only.
 // The host supplies a canonical key, never editor contents or raw input. A
 // handler may return true to claim the reserved escape key; the host consumes
@@ -2566,7 +2612,7 @@ func (r *LuaRuntime) ShortcutHandlers() map[string]func(context.Context, string)
 			continue
 		}
 		out[name] = func(ctx context.Context, key string) (bool, error) {
-			if !r.mu.TryLock() {
+			if !r.waitShortcutVM(ctx) {
 				return false, errors.New("lua: shortcut runtime busy")
 			}
 			defer r.mu.Unlock()

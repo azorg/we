@@ -140,7 +140,8 @@ from `extensions/voice/voice_helper.py` on `PATH` (for example,
 `ggml-silero-v6.2.0.bin` weights in `~/.cache/we-voice` are installed
 separately; read-aloud (`we say`, `we say-test`) does not need them. Checks:
 `we-voice-helper doctor`, `we say-test`, `we voice-level`. Declared capabilities
-of a unique user installation are granted automatically (zero-config); the
+of a unique user installation are granted automatically (zero-config) in any
+current agent directory; workspace trust applies only to project resources. The
 workspace-scoped `/say-read` mode (`on`/`off`/`once`) lives in
 `~/.we/ext-state/voice.json` (`read-enabled:<workdir>`/`read-once:<workdir>`),
 so separate `we` instances in different workspaces are independent, and a

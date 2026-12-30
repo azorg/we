@@ -390,6 +390,7 @@ REQ-VOICE-006	PARTIAL	AC-VOICE-06/QA-0113: `SKILL.md`, отсутствие ве
 REQ-VOICE-007	PARTIAL	AC-VOICE-07/QA-0119: `we say` и `/say`, `--lang auto|ru|en|mixed`, `--out` WAV/MP3/OGG, порции stdout/транскрипт, последний ответ, `Ctrl+C`/`Escape`; живая проверка — нет	PLAN-0122
 REQ-VOICE-008	PARTIAL	AC-VOICE-08/QA-0119: `/say-list`/`/say-select`, каталог голосов, проверка `.onnx`/`.json`, SHA-256 и сохранение настроек; живая проверка выбора — нет	PLAN-0122
 REQ-VOICE-009	PARTIAL	AC-VOICE-09/QA-0119: `/voice-lang [auto|ru|en]` и `--lang auto|ru|en|mixed`, общий язык ввода/вывода; живая проверка — нет	PLAN-0122
+REQ-VOICE-010	PARTIAL	AC-VOICE-10/QA-0123/QA-0126: unit-граница trust/capability и live Alt+V в `trust denied`; явный say на слух и живой Alt+X после BUG-0179 — нет	BUG-0179
 INV-VOICE-001	PASS	Lua-тесты `Test_Dictation_CancelledAndStaleGeneration`, `Test_Dictation_NoPreviewWithoutVerifiedCompletion`, `Test_Dictation_PreviewInsertWithoutOverwrite`; одна доставка, поздний результат игнорируется (QA-0113)	PLAN-0122
 AC-VOICE-01	PARTIAL	`we ext lint/test extensions/voice`, `make lua-check`; аудио/модели в ядро не добавлены; QA-0113. Живой чистый профиль V10 не проверялся	PLAN-0122
 AC-VOICE-02	PARTIAL	`main_test.lua` (V1–V6, доставка `Alt+V`: отправка пустого редактора, вставка с пробелами, отмена/лимит/поздний результат, тишина/VAD/галлюцинации), `go test ./internal/tui ./pkg/ext`, QA-0119. Независимый речевой test и живой tmux V10 — нет	PLAN-0122
@@ -400,3 +401,4 @@ AC-VOICE-06	PARTIAL	`SKILL.md` RU/EN, `voice_helper.py --self-test`, `we ext lin
 AC-VOICE-07	PARTIAL	`go test ./internal/cmd -run TestSay`, `luatest extensions/voice` (`Test_Say_*`), self-test помощника (`say`, chunk, файл, смешанные фрагменты, `--out`); живой звук — нет	PLAN-0122
 AC-VOICE-08	PARTIAL	`luatest extensions/voice` (`Test_VoiceVoice_*`), self-test помощника (`voices`), `we ext lint/test`; живой выбор голоса — нет	PLAN-0122
 AC-VOICE-09	PARTIAL	`luatest extensions/voice` (`Test_Say_MixedLanguageAndLangFlag`, `Test_VoiceAndSay_SubcommandsSettingsAndUsage`), `go test ./internal/cmd -run TestSay|TestVoice`, self-test помощника; живой звук — нет	PLAN-0122
+AC-VOICE-10	PARTIAL	`TestZeroConfigInstalledCapabilityGrant`, `TestProductionTimersGrantAndCutover`, `TestTrustResources`, `TestLuaShortcut*`, `TestLuaTimersDeferForShortcutWait`; live `Alt+V` при trust denied — QA-0123; явный say/Alt+X live — QA-0126	BUG-0179

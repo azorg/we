@@ -142,7 +142,7 @@ sudo apt install pipewire-bin
 отдельно; для озвучивания (`we say`, `we say-test`) они не нужны. Проверка:
 `we-voice-helper doctor`, `we say-test`, `we voice-level`. Объявленные
 возможности уникальной пользовательской установки выдаются автоматически
-(zero-config); per-workspace режим `/say-read` (`on`/`off`/`once`) хранится в
+(zero-config) в любом текущем каталоге агента; trust workspace относится только к проектным ресурсам. Per-workspace режим `/say-read` (`on`/`off`/`once`) хранится в
 `~/.we/ext-state/voice.json` (`read-enabled:<workdir>`/`read-once:<workdir>`),
 поэтому разные экземпляры `we` в разных workspace независимы, а потреблённый
 маркер `once` удаляется (пустой файл состояния удаляется). Подробности —

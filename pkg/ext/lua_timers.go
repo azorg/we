@@ -507,7 +507,14 @@ func (s *luaTimerScheduler) tryVM(id uint64) *LuaRuntime {
 	s.mu.Lock()
 	j := s.jobs[id]
 	s.mu.Unlock()
-	if j == nil || !j.rt.mu.TryLock() {
+	// Interactive cancellation gets priority over a newly admitted callback.
+	// Recheck after locking the VM so a shortcut that starts waiting between
+	// the first load and TryLock still prevents timer admission.
+	if j == nil || j.rt.shortcutWaiting.Load() || !j.rt.mu.TryLock() {
+		return nil
+	}
+	if j.rt.shortcutWaiting.Load() {
+		j.rt.mu.Unlock()
 		return nil
 	}
 	return j.rt

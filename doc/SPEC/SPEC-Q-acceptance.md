@@ -4,7 +4,7 @@
 |---|---|
 | Файл | `doc/SPEC/SPEC-Q-acceptance.md` |
 | Версия | 0.0.2 |
-| Дата | 2026-12-19 |
+| Дата | 2026-12-30 |
 | Статус | ACTIVE |
 
 ## 1. Обязательные критерии приёмки (MVP 0.0.1)
@@ -122,6 +122,7 @@
 | `AC-VOICE-07` | `REQ-VOICE-007`: `we say`/`we say-test` и `/say`/`/say-test` проговаривают текст, Markdown/текстовый файл или тестовую фразу через тот же помощник; `--out FILE` сохраняет WAV/MP3/OGG без воспроизведения, отказывает существующему файлу и симлинку, пишет 0600 атомарно; флаги `--file|-f|-file|--f` и `--lang|-l|-lang|--l`, проверка конфликтов и языка; без текста CLI говорит тестовую фразу языка, TUI — последний успешный ответ или тестовую фразу; CLI печатает порции на stdout по мере речи, TUI показывает их в транскрипте; смешанные RU/EN фрагменты озвучиваются раздельно; `Escape`/`Ctrl+C` останавливают; файл обычный UTF-8 до 64 КиБ, итог до 12 КиБ, Markdown очищается; текст не попадает в argv/логи; ошибки без утечки содержимого | `go test ./internal/cmd -run TestSay`, `we ext test extensions/voice`, `go run ./tools/luatest extensions/voice`, self-test помощника, живая проверка Linux |
 | `AC-VOICE-08` | `REQ-VOICE-008`: `/say-list` и `/say-select` перечисляют установленные голоса Piper по `piper_voice_dir` и выбирают точное имя с проверкой `.onnx`/`.json` и SHA-256, обновляя `piper_model`/`piper_sha256` (или `_en`) и `tts_engine=piper`; для eSpeak проверяет и сохраняет `voice`; без аудио, произвольных путей и с различимыми ошибками | `go run ./tools/luatest extensions/voice`, `we ext test extensions/voice`, self-test помощника (`voices`), живая проверка установленного каталога голосов |
 | `AC-VOICE-09` | `REQ-VOICE-009`: сохранённый язык задаётся только `/voice-lang [auto|ru|en]` и `we voice-lang`; вывод по умолчанию идёт на этом же языке; `--lang auto|ru|en|mixed` у `say` переопределяет язык только на одну команду; `mixed` включает тандем RU/EN без сохранения; `auto` выбирает язык по письменности; `--switch` удалён; `say test` отклоняет `mixed`; `read_language` не является отдельной командой смены языка | `go run ./tools/luatest extensions/voice`, `go test ./internal/cmd -run TestSay|TestVoice`, self-test помощника (`detect_language`, `_runs`) |
+| `AC-VOICE-10` | `REQ-VOICE-010`: при `trust denied` установленного `voice` работают явные ввод/вывод и остановка без trust-запроса и без per-workspace allow; проектные ресурсы и проектные расширения по-прежнему требуют trust; явные deny/ask/managed/disable блокируют capability; `/say-read` остаётся `off` по умолчанию per-workspace. Занятый таймер не отменяет `Alt+X`: хост делает bounded-ожидание ≤50 мс без очереди нажатий | `go test ./internal/cmd -run 'TestZeroConfigInstalledCapabilityGrant|TestProductionTimersGrantAndCutover|TestTrustResources'`, `go test ./pkg/ext -run 'TestLuaShortcut|TestLuaTimersDeferForShortcutWait'`, tmux в каталоге с `trust denied` и протокол |
 
 ## 2. Матрица «REQ → AC → метод»
 

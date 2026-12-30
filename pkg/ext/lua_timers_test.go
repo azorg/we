@@ -511,6 +511,38 @@ func TestLuaTimersQuotaWindows(t *testing.T) {
 	post(r(0), "")
 }
 
+func TestLuaTimersDeferForShortcutWait(t *testing.T) {
+	dir, m := makeLuaExt(t, timerTestScript)
+	m.Permissions[luaTimerPermission] = true
+	synctest.Test(t, func(t *testing.T) {
+		h := timerTestHost()
+		defer h.Close()
+		h.SetGrant(m.Name, true)
+		h.SetScope("session", "branch", dir, true)
+		r := startTimerTest(t, h, dir, m, LuaOptions{})
+		defer r.Close()
+		raw := timerInvoke(t, r, "schedule", nil)["id"]
+		id, ok := raw.(string)
+		if !ok {
+			t.Fatalf("timer id: %v", raw)
+		}
+		// The shortcut wins the next admission race; the ready timer waits and
+		// the bounded shortcut still gets a plain VM lock without a queue.
+		r.shortcutWaiting.Store(true)
+		time.Sleep(luaTimerTimeout + 10*time.Millisecond)
+		synctest.Wait()
+		if got := h.scheduler.tryVM(parseLuaTimerID(id)); got != nil {
+			got.mu.Unlock()
+			t.Fatal("timer admission overtook waiting shortcut")
+		}
+		if !r.mu.TryLock() {
+			t.Fatal("shortcut did not get the deferred VM slot")
+		}
+		r.shortcutWaiting.Store(false)
+		r.mu.Unlock()
+	})
+}
+
 func TestLuaTimersSelfSchedulingIsBounded(t *testing.T) {
 	dir, m := makeLuaExt(t, `
 local timer = we.session.timer
