@@ -549,6 +549,87 @@ ITEM(two)
 #undef LOCAL_ITEM
 #endif
 `, true, []analysisRow{{"macro", "ITEM", "", 2, 2}, {"macro", "LOCAL_ITEM", "", 2 + 1, 2 + 1}}},
+		{"include guard does not make an enum sentinel private", "events.h", `#ifndef EVENTS_H
+#define EVENTS_H
+#include <types.h>
+#ifndef ITEM
+#define ITEM(arg) item_##arg,
+#define LOCAL_ITEM
+ enum {
+#endif
+ITEM(one)
+#ifdef LOCAL_ITEM
+};
+#undef ITEM
+#undef LOCAL_ITEM
+#endif
+#endif
+`, true, []analysisRow{{"macro", "EVENTS_H", "", 2, 2}, {"macro", "ITEM", "", 2 + 2 + 1, 2 + 2 + 1}, {"macro", "LOCAL_ITEM", "", 6, 6}}},
+		{"an include can undefine both union flags", "layout.c", `#define FEATURE_A
+#define FEATURE_B
+#include <config.h>
+struct Layout {
+#if defined FEATURE_A || defined FEATURE_B
+    union {
+        int field;
+#endif
+    } value;
+};
+`, true, []analysisRow{{"macro", "FEATURE_A", "", 1, 1}, {"macro", "FEATURE_B", "", 2, 2}}},
+		{"pass template execute flag can omit the class and namespace closers", "pass.h", `#ifndef PASS_NAME
+#error PASS_NAME required
+#else
+namespace {
+class PASS_NAME {
+#ifndef NO_GATE
+    int gate() { return 1; }
+#endif
+#ifndef NO_EXECUTE
+    int execute() { return 0; }
+};
+}
+int make_pass() { return 0; }
+#else
+int make_pass() { return 1; }
+#endif
+#undef PASS_NAME
+#undef NO_GATE
+#undef NO_EXECUTE
+#endif
+`, true, nil},
+		{"pass template gate flag can omit the class and namespace closers", "pass.h", `#ifndef PASS_NAME
+#error PASS_NAME required
+#else
+namespace {
+class PASS_NAME {
+#ifndef NO_GATE
+    int gate() { return 1; }
+#ifndef NO_EXECUTE
+    int execute() { return 0; }
+#endif
+};
+}
+int make_pass() { return 0; }
+#else
+int make_pass() { return 1; }
+#endif
+#undef PASS_NAME
+#undef NO_GATE
+#undef NO_EXECUTE
+#endif
+`, true, nil},
+		{"second inclusion emits only the C++ linkage closer", "api.cc", `#define API_H
+#ifndef API_H
+#define API_H
+#ifdef __cplusplus
+extern "C" {
+#endif
+int inside(void);
+#endif
+#ifdef __cplusplus
+}
+#endif
+`, true, []analysisRow{{"macro", "API_H", "", 1, 1}, {"macro", "API_H", "", 2 + 1, 2 + 1}}},
 		{"locally guarded X macro item missing its delimiter", "cut.h", `#ifndef ITEM
 #define ITEM(arg) item_##arg,
 #define LOCAL_ITEM

@@ -1,0 +1,1469 @@
+{
+   "artifact_digests" : {
+      "bin/we-0127-l" : "57ee96d4382477b038e614e6fb8b2bf6d9732e4c2380553ffa4966f3b2cfd3b1",
+      "dist/plan-0127/we-0127-l/baseline.tsv" : "c44a5f6dcc971b0709b850da0187652121b00a5c4851c3c87eae79580bcc75f8",
+      "dist/plan-0127/we-0127-l/cold.sh" : "aff81fef68116377539e5248b558702e6a26eb92d46973bc7bbf19ea47b780d4",
+      "dist/plan-0127/we-0127-l/final-exact.tsv" : "575a3cfafaa86ba890e4c88fffc19770b44ed5c0653130012e1f9a5cd0c297b4",
+      "dist/plan-0127/we-0127-l/final-probe.tsv" : "bbb4670df4f774e67e0c062b896c4a4802c5076b8a9bce106b1a88beea8bd656",
+      "dist/plan-0127/we-0127-l/fresh.sh" : "43792dbd75cd8743dff971bf4132eceabf68dc8b5712078114d13363872a23db",
+      "dist/plan-0127/we-0127-l/index.diff" : "63208e12202668d3f7a04d89badd4364e9ada86e84eb67a0b3b857c6d10f9d8b",
+      "dist/plan-0127/we-0127-l/published-diag.tsv" : "8d8831b80d45fa80d05e6d8f10e307b612e2b0da6fb60f178a6e63c89d7d8043",
+      "dist/plan-0127/we-0127-l/published-exact.tsv" : "9eccad0ab57652a4ec10b013843a598ca32124aafd2969654c619f708de6c91d",
+      "dist/plan-0127/we-0127-l/published-head.tsv" : "9cf45a1afe6dd13bf7d1e718f6c7073aa57d2a8f77ba62c4d59178f10fb43afb",
+      "dist/plan-0127/we-0127-l/tracked-build.diff" : "cf5dc087286fe5416cef6720596f5128c7b85d960cc83922276dcee1577d9850"
+   },
+   "base_revision" : "67c67494",
+   "budget_author_confirmed" : false,
+   "budget_bytes" : 2147483648,
+   "cancelled_cold_run" : {
+      "exit" : -1,
+      "final_db_sidecars_bytes" : {},
+      "peak_rss_kib" : 4915948,
+      "sampled_peak_db_sidecars_bytes" : 0,
+      "sys_s" : 3.710264,
+      "user_s" : 739.107198,
+      "wall_s" : 345.089954502
+   },
+   "cold_run" : {
+      "build" : {
+         "exit" : 0,
+         "final_db_sidecars_bytes" : {
+            "e17d554f564fb944.db" : 1769345024
+         },
+         "peak_rss_kib" : 6374928,
+         "sampled_peak_db_sidecars_bytes" : 1769346048,
+         "sys_s" : 15.295393,
+         "user_s" : 2649.913474,
+         "wall_s" : 1211.084719289
+      },
+      "counts-after.json" : {
+         "analyzer_version" : "builtin-polyglot-cfamily-cpp-fragments",
+         "built_ns" : "1798618448668717506",
+         "files" : 65804,
+         "freelist_count" : 0,
+         "generation" : "1",
+         "imports" : 0,
+         "kind" : {
+            "bash" : 1055,
+            "c" : 36483,
+            "c-family" : 26526,
+            "cpp" : 4,
+            "doc" : 1037,
+            "python" : 354,
+            "rust" : 345
+         },
+         "page_count" : 431969,
+         "page_size" : 4096,
+         "partial" : {
+            "0" : 65669,
+            "1" : 135
+         },
+         "partial_by_format" : {
+            "c" : 39,
+            "c-family" : 96
+         },
+         "partial_examples" : [
+            "arch/arc/include/asm/entry-arcv2.h",
+            "arch/arm/include/asm/assembler.h",
+            "arch/arm64/include/asm/assembler.h",
+            "arch/m68k/fpsp040/fpsp.h",
+            "arch/m68k/include/asm/entry.h",
+            "arch/m68k/include/asm/math-emu.h",
+            "arch/m68k/math-emu/fp_decode.h",
+            "arch/mips/include/asm/mach-cavium-octeon/kernel-entry-init.h",
+            "arch/parisc/include/asm/asmregs.h",
+            "arch/parisc/include/asm/assembly.h"
+         ],
+         "sections" : 1480,
+         "symbols" : 7025314,
+         "user_version" : 0
+      },
+      "counts.json" : {
+         "analyzer_version" : "builtin-polyglot-cfamily-cpp-fragments",
+         "built_ns" : "1798618448668717506",
+         "files" : 65804,
+         "freelist_count" : 0,
+         "generation" : "1",
+         "imports" : 0,
+         "kind" : {
+            "bash" : 1055,
+            "c" : 36483,
+            "c-family" : 26526,
+            "cpp" : 4,
+            "doc" : 1037,
+            "python" : 354,
+            "rust" : 345
+         },
+         "page_count" : 431969,
+         "page_size" : 4096,
+         "partial" : {
+            "0" : 65669,
+            "1" : 135
+         },
+         "partial_by_format" : {
+            "c" : 39,
+            "c-family" : 96
+         },
+         "partial_examples" : [
+            "arch/arc/include/asm/entry-arcv2.h",
+            "arch/arm/include/asm/assembler.h",
+            "arch/arm64/include/asm/assembler.h",
+            "arch/m68k/fpsp040/fpsp.h",
+            "arch/m68k/include/asm/entry.h",
+            "arch/m68k/include/asm/math-emu.h",
+            "arch/m68k/math-emu/fp_decode.h",
+            "arch/mips/include/asm/mach-cavium-octeon/kernel-entry-init.h",
+            "arch/parisc/include/asm/asmregs.h",
+            "arch/parisc/include/asm/assembly.h"
+         ],
+         "sections" : 1480,
+         "symbols" : 7025314,
+         "user_version" : 0
+      },
+      "export.bytes" : "0",
+      "export.verdict" : "INVALID_OR_REFUSED",
+      "finished" : "2026-12-30T08:19:52Z",
+      "published_partial" : [
+         {
+            "diagnostic" : "lex 222 0 1 false",
+            "format" : "c-family",
+            "path" : "arch/arc/include/asm/entry-arcv2.h",
+            "rows" : 1,
+            "status" : "partial"
+         },
+         {
+            "format" : "c-family",
+            "path" : "arch/arm/include/asm/assembler.h",
+            "rows" : 39,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 880 0 2 false",
+            "format" : "c-family",
+            "path" : "arch/arm64/include/asm/assembler.h",
+            "rows" : 14,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 79 0 0 false; tail 1 | | fpsp |",
+            "format" : "c-family",
+            "path" : "arch/m68k/fpsp040/fpsp.h",
+            "rows" : 0,
+            "status" : "partial"
+         },
+         {
+            "format" : "c-family",
+            "path" : "arch/m68k/include/asm/entry.h",
+            "rows" : 11,
+            "status" : "partial"
+         },
+         {
+            "format" : "c-family",
+            "path" : "arch/m68k/include/asm/math-emu.h",
+            "rows" : 68,
+            "status" : "partial"
+         },
+         {
+            "format" : "c-family",
+            "path" : "arch/m68k/math-emu/fp_decode.h",
+            "rows" : 1,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 118 0 2 false",
+            "format" : "c-family",
+            "path" : "arch/mips/include/asm/mach-cavium-octeon/kernel-entry-init.h",
+            "rows" : 7,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 115 ! Control Registers cr31",
+            "format" : "c-family",
+            "path" : "arch/parisc/include/asm/asmregs.h",
+            "rows" : 1,
+            "status" : "partial"
+         },
+         {
+            "format" : "c-family",
+            "path" : "arch/parisc/include/asm/assembly.h",
+            "rows" : 50,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 590 0 0 false",
+            "format" : "c",
+            "path" : "arch/parisc/kernel/signal.c",
+            "rows" : 16,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 10 PA header file .",
+            "format" : "c-family",
+            "path" : "arch/parisc/math-emu/cnv_float.h",
+            "rows" : 61,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 9 PA header file .",
+            "format" : "c-family",
+            "path" : "arch/parisc/math-emu/dbl_float.h",
+            "rows" : 167,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 35 dbl_fadd ( dbl_floating_point }",
+            "format" : "c",
+            "path" : "arch/parisc/math-emu/dfadd.c",
+            "rows" : 0,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 2009 { unsigned int }",
+            "format" : "c",
+            "path" : "arch/parisc/math-emu/fmpyfadd.c",
+            "rows" : 1,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 10 PA header file .",
+            "format" : "c-family",
+            "path" : "arch/parisc/math-emu/fpbits.h",
+            "rows" : 5,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 1455 { if ( }",
+            "format" : "c",
+            "path" : "arch/parisc/math-emu/fpudispatch.c",
+            "rows" : 64,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 10 PA header file .",
+            "format" : "c-family",
+            "path" : "arch/parisc/math-emu/hppa.h",
+            "rows" : 3,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 10 PA header file .",
+            "format" : "c-family",
+            "path" : "arch/parisc/math-emu/sgl_float.h",
+            "rows" : 144,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 447 } nil nil; lex 447 0 2 false; aggregate 25 linkage nil nil",
+            "format" : "c-family",
+            "path" : "arch/powerpc/xmon/ppc.h",
+            "rows" : 80,
+            "status" : "partial"
+         },
+         {
+            "format" : "c",
+            "path" : "arch/riscv/kernel/traps_misaligned.c",
+            "rows" : 8,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 135 0 4 false",
+            "format" : "c-family",
+            "path" : "arch/s390/include/asm/nospec-insn.h",
+            "rows" : 1,
+            "status" : "partial"
+         },
+         {
+            "format" : "c-family",
+            "path" : "arch/x86/include/asm/idtentry.h",
+            "rows" : 74,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 274 L4_PAGE_OFFSET = l4_index )",
+            "format" : "c-family",
+            "path" : "arch/x86/include/asm/pgtable_64.h",
+            "rows" : 56,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 50 0 0 false",
+            "format" : "c-family",
+            "path" : "arch/xtensa/include/asm/cacheasm.h",
+            "rows" : 0,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 309 0 1 false",
+            "format" : "c-family",
+            "path" : "arch/xtensa/variants/test_kc705_be/include/variant/tie-asm.h",
+            "rows" : 18,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 329 0 1 false",
+            "format" : "c-family",
+            "path" : "arch/xtensa/variants/test_kc705_hifi/include/variant/tie-asm.h",
+            "rows" : 18,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 183 0 1 false",
+            "format" : "c-family",
+            "path" : "arch/xtensa/variants/test_mmuhifi_c3/include/variant/tie-asm.h",
+            "rows" : 14,
+            "status" : "partial"
+         },
+         {
+            "format" : "c",
+            "path" : "crypto/testmgr.c",
+            "rows" : 15,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 795 if ( temp8 }",
+            "format" : "c",
+            "path" : "drivers/acpi/acpica/rsmisc.c",
+            "rows" : 9,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 3284 0 0 false",
+            "format" : "c",
+            "path" : "drivers/atm/iphase.c",
+            "rows" : 78,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 5716 0 0 false",
+            "format" : "c",
+            "path" : "drivers/gpu/drm/amd/display/dc/core/dc_resource.c",
+            "rows" : 165,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 711 0 0 false",
+            "format" : "c",
+            "path" : "drivers/gpu/drm/mediatek/mtk_ddp_comp.c",
+            "rows" : 63,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 49 } nil nil; lex 49 0 2 false; aggregate 14 enum nil nil",
+            "format" : "c-family",
+            "path" : "drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/nvrm/msgfn.h",
+            "rows" : 3,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 221 } nil nil; lex 221 0 2 false; aggregate 14 enum nil nil",
+            "format" : "c-family",
+            "path" : "drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r535/nvrm/rpcfn.h",
+            "rows" : 3,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 53 } nil nil; lex 53 0 2 false; aggregate 14 enum nil nil",
+            "format" : "c-family",
+            "path" : "drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r570/nvrm/msgfn.h",
+            "rows" : 3,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 245 } nil nil; lex 245 0 2 false; aggregate 14 enum nil nil",
+            "format" : "c-family",
+            "path" : "drivers/gpu/drm/nouveau/nvkm/subdev/gsp/rm/r570/nvrm/rpcfn.h",
+            "rows" : 3,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 1558 } nil nil; lex 1558 0 2 false; aggregate 41 linkage nil nil",
+            "format" : "c-family",
+            "path" : "drivers/gpu/drm/vmwgfx/device_include/svga3d_surfacedefs.h",
+            "rows" : 10,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 114 } nil nil; lex 114 0 2 false; aggregate 41 linkage nil nil",
+            "format" : "c-family",
+            "path" : "drivers/gpu/drm/vmwgfx/device_include/svga_overlay.h",
+            "rows" : 17,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 12392 0 0 false",
+            "format" : "c",
+            "path" : "drivers/media/dvb-frontends/drx39xyj/drxj.c",
+            "rows" : 320,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 3812 ) nil nil; lex 3812 0 1 false",
+            "format" : "c",
+            "path" : "drivers/media/dvb-frontends/drxk_hard.c",
+            "rows" : 137,
+            "status" : "partial"
+         },
+         {
+            "format" : "c",
+            "path" : "drivers/net/amt.c",
+            "rows" : 2,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 3031 0 0 false",
+            "format" : "c",
+            "path" : "drivers/net/ethernet/atheros/atlx/atl2.c",
+            "rows" : 118,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 5136 0 0 false",
+            "format" : "c",
+            "path" : "drivers/net/ethernet/broadcom/bnx2x/bnx2x_cmn.c",
+            "rows" : 138,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 2337 0 0 false",
+            "format" : "c",
+            "path" : "drivers/net/ethernet/sfc/mae.c",
+            "rows" : 86,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 4617 0 0 false",
+            "format" : "c",
+            "path" : "drivers/net/vmxnet3/vmxnet3_drv.c",
+            "rows" : 114,
+            "status" : "partial"
+         },
+         {
+            "format" : "c",
+            "path" : "drivers/net/vxlan/vxlan_core.c",
+            "rows" : 7,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 11970 0 0 false",
+            "format" : "c",
+            "path" : "drivers/net/wireless/intel/ipw2x00/ipw2200.c",
+            "rows" : 460,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 1551 0 0 false",
+            "format" : "c",
+            "path" : "drivers/net/wireless/marvell/mwifiex/sta_ioctl.c",
+            "rows" : 39,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 502 0 0 false",
+            "format" : "c",
+            "path" : "drivers/net/wireless/rsi/rsi_91x_core.c",
+            "rows" : 10,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 813 } nil nil; lex 813 0 1 false",
+            "format" : "c",
+            "path" : "drivers/staging/media/atomisp/pci/runtime/debug/src/ia_css_debug.c",
+            "rows" : 21,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 2610 0 0 false",
+            "format" : "c",
+            "path" : "drivers/staging/rtl8723bs/core/rtw_mlme.c",
+            "rows" : 92,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 131 } nil nil; lex 131 0 0 false",
+            "format" : "c",
+            "path" : "drivers/video/fbdev/atafb.c",
+            "rows" : 8,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 11380 0 0 false",
+            "format" : "c",
+            "path" : "drivers/video/fbdev/sis/init301.c",
+            "rows" : 200,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 6819 0 0 false",
+            "format" : "c",
+            "path" : "drivers/video/fbdev/sis/sis_main.c",
+            "rows" : 134,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 3148 0 0 false",
+            "format" : "c",
+            "path" : "fs/xfs/libxfs/xfs_attr_leaf.c",
+            "rows" : 61,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 1674 } nil nil; lex 1674 0 2 false; aggregate 38 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/amdgpu_drm.h",
+            "rows" : 423,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 703 } nil nil; lex 703 0 2 false; aggregate 13 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/amdxdna_accel.h",
+            "rows" : 67,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 53 } nil nil; lex 53 0 2 false; aggregate 16 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/armada_drm.h",
+            "rows" : 11,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 1191 } nil nil; lex 1191 0 2 false; aggregate 13 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/asahi_drm.h",
+            "rows" : 37,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 1085 } nil nil; lex 1085 0 2 false; aggregate 69 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/drm.h",
+            "rows" : 131,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 1759 } nil nil; lex 1759 0 2 false; aggregate 30 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/drm_fourcc.h",
+            "rows" : 329,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 1549 } nil nil; lex 1549 0 2 false; aggregate 33 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/drm_mode.h",
+            "rows" : 202,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 91 } nil nil; lex 91 0 2 false; aggregate 38 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/drm_sarea.h",
+            "rows" : 13,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 258 } nil nil; lex 258 0 2 false; aggregate 9 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/ethosu_accel.h",
+            "rows" : 21,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 297 } nil nil; lex 297 0 2 false; aggregate 24 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/etnaviv_drm.h",
+            "rows" : 93,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 421 } nil nil; lex 421 0 2 false; aggregate 22 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/exynos_drm.h",
+            "rows" : 56,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 3913 } nil nil; lex 3913 0 2 false; aggregate 33 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/i915_drm.h",
+            "rows" : 501,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 561 } nil nil; lex 561 0 2 false; aggregate 12 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/ivpu_accel.h",
+            "rows" : 85,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 173 } nil nil; lex 173 0 2 false; aggregate 10 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/lima_drm.h",
+            "rows" : 39,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 525 } nil nil; lex 525 0 2 false; aggregate 31 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/msm_drm.h",
+            "rows" : 131,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 517 } nil nil; lex 517 0 2 false; aggregate 33 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/nouveau_drm.h",
+            "rows" : 118,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 98 } nil nil; lex 98 0 2 false; aggregate 18 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/nova_drm.h",
+            "rows" : 8,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 123 } nil nil; lex 123 0 2 false; aggregate 27 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/omap_drm.h",
+            "rows" : 30,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 473 } nil nil; lex 473 0 2 false; aggregate 12 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/panfrost_drm.h",
+            "rows" : 66,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 1243 } nil nil; lex 1243 0 2 false; aggregate 9 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/panthor_drm.h",
+            "rows" : 60,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 1292 } nil nil; lex 1292 0 2 false; aggregate 13 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/pvr_drm.h",
+            "rows" : 81,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 396 } nil nil; lex 396 0 2 false; aggregate 13 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/qaic_accel.h",
+            "rows" : 74,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 155 } nil nil; lex 155 0 2 false; aggregate 30 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/qxl_drm.h",
+            "rows" : 31,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 1075 } nil nil; lex 1075 0 2 false; aggregate 39 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/radeon_drm.h",
+            "rows" : 475,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 189 } nil nil; lex 189 0 2 false; aggregate 11 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/rocket_accel.h",
+            "rows" : 15,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 1057 } nil nil; lex 1057 0 2 false; aggregate 10 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/tegra_drm.h",
+            "rows" : 84,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 790 } nil nil; lex 790 0 2 false; aggregate 30 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/v3d_drm.h",
+            "rows" : 68,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 439 } nil nil; lex 439 0 2 false; aggregate 30 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/vc4_drm.h",
+            "rows" : 67,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 59 } nil nil; lex 59 0 2 false; aggregate 33 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/vgem_drm.h",
+            "rows" : 8,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 273 } nil nil; lex 273 0 2 false; aggregate 30 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/virtgpu_drm.h",
+            "rows" : 69,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 1291 } nil nil; lex 1291 0 2 false; aggregate 35 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/vmwgfx_drm.h",
+            "rows" : 111,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 2361 } nil nil; lex 2361 0 2 false; aggregate 12 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/drm/xe_drm.h",
+            "rows" : 189,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 1234 } nil nil; lex 1234 0 2 false; aggregate 24 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/linux/btrfs.h",
+            "rows" : 242,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 1149 } nil nil; lex 1149 0 2 false; aggregate 24 linkage nil nil",
+            "format" : "c-family",
+            "path" : "include/uapi/linux/io_uring.h",
+            "rows" : 177,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 12 { struct rs_codec }",
+            "format" : "c",
+            "path" : "lib/reed_solomon/decode_rs.c",
+            "rows" : 0,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 12 { struct rs_codec }",
+            "format" : "c",
+            "path" : "lib/reed_solomon/encode_rs.c",
+            "rows" : 0,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 85 mixed_members } ; mixed_members; tail 89 mixed_members } __randomize_layout mixed_members",
+            "format" : "c",
+            "path" : "lib/tests/randstruct_kunit.c",
+            "rows" : 36,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 1526 0 0 false",
+            "format" : "c",
+            "path" : "net/ipv4/arp.c",
+            "rows" : 51,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 1786 0 0 false",
+            "format" : "c",
+            "path" : "net/ipv4/ip_sockglue.c",
+            "rows" : 41,
+            "status" : "partial"
+         },
+         {
+            "format" : "c",
+            "path" : "net/ipv4/ping.c",
+            "rows" : 0,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 2845 0 0 false",
+            "format" : "c",
+            "path" : "net/ipv6/ip6_fib.c",
+            "rows" : 104,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 1645 0 0 false",
+            "format" : "c-family",
+            "path" : "net/netfilter/ipset/ip_set_hash_gen.h",
+            "rows" : 107,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 779 0 0 false",
+            "format" : "c",
+            "path" : "net/rds/tcp.c",
+            "rows" : 37,
+            "status" : "partial"
+         },
+         {
+            "format" : "c",
+            "path" : "net/tipc/udp_media.c",
+            "rows" : 2,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 2537 } nil nil; lex 2537 0 2 false; aggregate 13 linkage nil nil",
+            "format" : "c-family",
+            "path" : "scripts/dtc/libfdt/libfdt.h",
+            "rows" : 152,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 146 0 0 false",
+            "format" : "c-family",
+            "path" : "scripts/gcc-plugins/gcc-generate-gimple-pass.h",
+            "rows" : 33,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 249 0 0 false",
+            "format" : "c-family",
+            "path" : "scripts/gcc-plugins/gcc-generate-ipa-pass.h",
+            "rows" : 58,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 325 } nil nil; lex 325 0 2 false; aggregate 10 linkage nil nil",
+            "format" : "c-family",
+            "path" : "scripts/kconfig/expr.h",
+            "rows" : 55,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 135 } nil nil; lex 135 0 2 false; aggregate 16 linkage nil nil",
+            "format" : "c-family",
+            "path" : "scripts/kconfig/lkc.h",
+            "rows" : 56,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 2312 0 0 false",
+            "format" : "c",
+            "path" : "sound/pci/ymfpci/ymfpci_main.c",
+            "rows" : 103,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 1085 } nil nil; lex 1085 0 2 false; aggregate 69 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/include/uapi/drm/drm.h",
+            "rows" : 131,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 3913 } nil nil; lex 3913 0 2 false; aggregate 33 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/include/uapi/drm/i915_drm.h",
+            "rows" : 501,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 754 } nil nil; lex 754 0 2 false; aggregate 24 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/include/uapi/linux/io_uring.h",
+            "rows" : 113,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 766 } nil nil; lex 766 0 2 false; aggregate 35 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/lib/bpf/bpf.h",
+            "rows" : 100,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 665 } nil nil; lex 665 0 2 false; aggregate 16 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/lib/bpf/btf.h",
+            "rows" : 151,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 2025 } nil nil; lex 2025 0 2 false; aggregate 24 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/lib/bpf/libbpf.h",
+            "rows" : 313,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 137 } nil nil; lex 137 0 2 false; aggregate 20 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/lib/bpf/libbpf_legacy.h",
+            "rows" : 15,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 181 } nil nil; lex 181 0 1 false; aggregate 22 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/lib/thermal/include/thermal.h",
+            "rows" : 45,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 2 ) nil nil; lex 2 0 0 false; tail 1 @ @ - b",
+            "format" : "c",
+            "path" : "tools/perf/check-header_ignore_hunks/lib/list_sort.c",
+            "rows" : 0,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 31 } nil nil; lex 31 0 2 false; aggregate 10 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/perf/jvmti/jvmti_agent.h",
+            "rows" : 6,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 14 } nil nil; lex 14 0 2 false; aggregate 8 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/perf/util/demangle-cxx.h",
+            "rows" : 2,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 85 } nil nil; lex 85 0 2 false; aggregate 13 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/perf/util/demangle-rust-v0.h",
+            "rows" : 10,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 57 } nil nil; lex 57 0 2 false; aggregate 13 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/perf/util/llvm-c-helpers.h",
+            "rows" : 6,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 38 } nil nil; lex 38 0 2 false; aggregate 6 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/perf/util/perf-hooks.h",
+            "rows" : 8,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 227 } nil nil; lex 227 0 2 false; aggregate 46 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/power/cpupower/lib/cpufreq.h",
+            "rows" : 36,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 36 } nil nil; lex 36 0 2 false; aggregate 28 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/power/cpupower/lib/cpupower.h",
+            "rows" : 7,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 84 0 0 false",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/arm64/fp/assembler.h",
+            "rows" : 3,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 383 } nil nil; lex 383 0 2 false; aggregate 84 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/bpf/prog_tests/task_local_data.h",
+            "rows" : 25,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 246 } nil nil; lex 246 0 2 false; aggregate 23 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/bpf/xsk.h",
+            "rows" : 42,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 90 } nil nil; lex 90 0 2 false; aggregate 24 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/kvm/include/sparsebit.h",
+            "rows" : 31,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "aggregate 111 struct nil 114",
+            "format" : "c",
+            "path" : "tools/testing/selftests/kvm/x86/private_mem_conversions_test.c",
+            "rows" : 24,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 48 test_feature = <number> <number>",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/copyloops/asm/ppc_asm.h",
+            "rows" : 32,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 55 lfd f14 , )",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/include/fpu_asm.h",
+            "rows" : 3,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 70 ld r14 , )",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/include/gpr_asm.h",
+            "rows" : 7,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 67 li r5 , )",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/include/vmx_asm.h",
+            "rows" : 2,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 14 li r5 , )",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/include/vsx_asm.h",
+            "rows" : 0,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 22 } nil nil; lex 22 0 2 false; aggregate 12 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/rseq/rseq-generic-thread-pointer.h",
+            "rows" : 2,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 27 } nil nil; lex 27 0 2 false; aggregate 12 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/rseq/rseq-ppc-thread-pointer.h",
+            "rows" : 2,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 37 } nil nil; lex 37 0 2 false; aggregate 14 linkage nil nil",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/rseq/rseq-x86-thread-pointer.h",
+            "rows" : 3,
+            "status" : "partial"
+         }
+      ],
+      "published_partial_head_probe" : {
+         "c" : {
+            "partial" : 39
+         },
+         "c-family" : {
+            "partial" : 96
+         }
+      },
+      "published_partial_outside_QA_0118" : 94,
+      "queries" : {
+         "check" : {
+            "exit" : 0,
+            "fresh" : true,
+            "message" : "index ok (65804 files, 7025314 decls, 1037 docs)",
+            "wall_s" : 20.061597294
+         },
+         "docs" : {
+            "action" : "docs",
+            "count" : 200,
+            "exit" : 0,
+            "wall_s" : 20.126250858
+         },
+         "export" : {
+            "exit" : 1,
+            "stderr" : "we idx export: idx: partial analysis results in index; structural query refused: idx export: incomplete analysis (partial); fix the input or rebuild with we idx build",
+            "wall_s" : 33.253710621
+         },
+         "file" : {
+            "action" : "file",
+            "count" : 2,
+            "exit" : 0,
+            "wall_s" : 21.390662205
+         },
+         "map" : {
+            "action" : "map",
+            "count" : 0,
+            "exit" : 1,
+            "wall_s" : 19.998100887
+         },
+         "refs" : {
+            "action" : "refs",
+            "count" : 30,
+            "exit" : 0,
+            "wall_s" : 21.655060504
+         },
+         "search" : {
+            "exit" : 1,
+            "stderr" : "we idx search: idx: partial analysis results in index; structural query refused: idx search: incomplete analysis (partial); fix the input or rebuild with we idx build",
+            "wall_s" : 20.7502454
+         },
+         "stats" : {
+            "exit" : 1,
+            "stderr" : "we idx stats: idx: partial analysis results in index; structural query refused",
+            "wall_s" : 34.098085637
+         },
+         "sym-nvme_init_ctrl" : {
+            "exit" : 1,
+            "stderr" : "we idx sym: idx: partial analysis results in index; structural query refused: idx sym: incomplete analysis (partial); fix the input or rebuild with we idx build",
+            "wall_s" : 20.673131492
+         },
+         "sym-start_kernel" : {
+            "exit" : 1,
+            "stderr" : "we idx sym: idx: partial analysis results in index; structural query refused: idx sym: incomplete analysis (partial); fix the input or rebuild with we idx build",
+            "wall_s" : 20.612783782
+         },
+         "sym-wake_up_process" : {
+            "exit" : 1,
+            "stderr" : "we idx sym: idx: partial analysis results in index; structural query refused: idx sym: incomplete analysis (partial); fix the input or rebuild with we idx build",
+            "wall_s" : 20.837131135
+         }
+      },
+      "refs.verdict" : "PASS",
+      "started_utc" : "2026-12-30T07:55:06Z",
+      "state" : "queries-recorded"
+   },
+   "copied_file_freshness" : {
+      "append" : "PASS",
+      "delete" : "PASS",
+      "edit" : "PASS",
+      "rename" : "PASS",
+      "replace" : "PASS"
+   },
+   "gates" : {
+      "blanklines_check" : "PASS",
+      "go_test" : "PASS",
+      "go_vet" : "PASS"
+   },
+   "independent_review" : "not done",
+   "linux" : "7.0.11",
+   "probe" : {
+      "candidate" : {
+         "c" : {
+            "complete" : 105,
+            "partial" : 13
+         },
+         "c-family" : {
+            "complete" : 78,
+            "partial" : 28
+         }
+      },
+      "embedded" : {
+         "c" : {
+            "complete" : 105,
+            "partial" : 13
+         },
+         "c-family" : {
+            "complete" : 78,
+            "partial" : 28
+         }
+      },
+      "head" : {
+         "c" : {
+            "complete" : 51,
+            "partial" : 67
+         },
+         "c-family" : {
+            "complete" : 4,
+            "partial" : 102
+         }
+      },
+      "paths" : 224,
+      "remaining" : [
+         {
+            "diagnostic" : "lex 222 0 1 false",
+            "format" : "c-family",
+            "path" : "arch/arc/include/asm/entry-arcv2.h",
+            "rows" : 1,
+            "status" : "partial"
+         },
+         {
+            "format" : "c-family",
+            "path" : "arch/arm/include/asm/assembler.h",
+            "rows" : 39,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 880 0 2 false",
+            "format" : "c-family",
+            "path" : "arch/arm64/include/asm/assembler.h",
+            "rows" : 14,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 79 0 0 false; tail 1 | | fpsp |",
+            "format" : "c-family",
+            "path" : "arch/m68k/fpsp040/fpsp.h",
+            "rows" : 0,
+            "status" : "partial"
+         },
+         {
+            "format" : "c-family",
+            "path" : "arch/m68k/include/asm/entry.h",
+            "rows" : 11,
+            "status" : "partial"
+         },
+         {
+            "format" : "c-family",
+            "path" : "arch/m68k/include/asm/math-emu.h",
+            "rows" : 68,
+            "status" : "partial"
+         },
+         {
+            "format" : "c-family",
+            "path" : "arch/m68k/math-emu/fp_decode.h",
+            "rows" : 1,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 118 0 2 false",
+            "format" : "c-family",
+            "path" : "arch/mips/include/asm/mach-cavium-octeon/kernel-entry-init.h",
+            "rows" : 7,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 115 ! Control Registers cr31",
+            "format" : "c-family",
+            "path" : "arch/parisc/include/asm/asmregs.h",
+            "rows" : 1,
+            "status" : "partial"
+         },
+         {
+            "format" : "c-family",
+            "path" : "arch/parisc/include/asm/assembly.h",
+            "rows" : 50,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 10 PA header file .",
+            "format" : "c-family",
+            "path" : "arch/parisc/math-emu/cnv_float.h",
+            "rows" : 61,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 9 PA header file .",
+            "format" : "c-family",
+            "path" : "arch/parisc/math-emu/dbl_float.h",
+            "rows" : 167,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 35 dbl_fadd ( dbl_floating_point }",
+            "format" : "c",
+            "path" : "arch/parisc/math-emu/dfadd.c",
+            "rows" : 0,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 2009 { unsigned int }",
+            "format" : "c",
+            "path" : "arch/parisc/math-emu/fmpyfadd.c",
+            "rows" : 1,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 10 PA header file .",
+            "format" : "c-family",
+            "path" : "arch/parisc/math-emu/fpbits.h",
+            "rows" : 5,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 1455 { if ( }",
+            "format" : "c",
+            "path" : "arch/parisc/math-emu/fpudispatch.c",
+            "rows" : 64,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 10 PA header file .",
+            "format" : "c-family",
+            "path" : "arch/parisc/math-emu/hppa.h",
+            "rows" : 3,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 10 PA header file .",
+            "format" : "c-family",
+            "path" : "arch/parisc/math-emu/sgl_float.h",
+            "rows" : 144,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 135 0 4 false",
+            "format" : "c-family",
+            "path" : "arch/s390/include/asm/nospec-insn.h",
+            "rows" : 1,
+            "status" : "partial"
+         },
+         {
+            "format" : "c-family",
+            "path" : "arch/x86/include/asm/idtentry.h",
+            "rows" : 74,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 274 L4_PAGE_OFFSET = l4_index )",
+            "format" : "c-family",
+            "path" : "arch/x86/include/asm/pgtable_64.h",
+            "rows" : 56,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 50 0 0 false",
+            "format" : "c-family",
+            "path" : "arch/xtensa/include/asm/cacheasm.h",
+            "rows" : 0,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 309 0 1 false",
+            "format" : "c-family",
+            "path" : "arch/xtensa/variants/test_kc705_be/include/variant/tie-asm.h",
+            "rows" : 18,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 329 0 1 false",
+            "format" : "c-family",
+            "path" : "arch/xtensa/variants/test_kc705_hifi/include/variant/tie-asm.h",
+            "rows" : 18,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 183 0 1 false",
+            "format" : "c-family",
+            "path" : "arch/xtensa/variants/test_mmuhifi_c3/include/variant/tie-asm.h",
+            "rows" : 14,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 795 if ( temp8 }",
+            "format" : "c",
+            "path" : "drivers/acpi/acpica/rsmisc.c",
+            "rows" : 9,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 3284 0 0 false",
+            "format" : "c",
+            "path" : "drivers/atm/iphase.c",
+            "rows" : 78,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 3812 ) nil nil; lex 3812 0 1 false",
+            "format" : "c",
+            "path" : "drivers/media/dvb-frontends/drxk_hard.c",
+            "rows" : 137,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 813 } nil nil; lex 813 0 1 false",
+            "format" : "c",
+            "path" : "drivers/staging/media/atomisp/pci/runtime/debug/src/ia_css_debug.c",
+            "rows" : 21,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 11380 0 0 false",
+            "format" : "c",
+            "path" : "drivers/video/fbdev/sis/init301.c",
+            "rows" : 200,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 12 { struct rs_codec }",
+            "format" : "c",
+            "path" : "lib/reed_solomon/decode_rs.c",
+            "rows" : 0,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 12 { struct rs_codec }",
+            "format" : "c",
+            "path" : "lib/reed_solomon/encode_rs.c",
+            "rows" : 0,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 85 mixed_members } ; mixed_members; tail 89 mixed_members } __randomize_layout mixed_members",
+            "format" : "c",
+            "path" : "lib/tests/randstruct_kunit.c",
+            "rows" : 36,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "mismatch 2 ) nil nil; lex 2 0 0 false; tail 1 @ @ - b",
+            "format" : "c",
+            "path" : "tools/perf/check-header_ignore_hunks/lib/list_sort.c",
+            "rows" : 0,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "lex 84 0 0 false",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/arm64/fp/assembler.h",
+            "rows" : 3,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "aggregate 111 struct nil 114",
+            "format" : "c",
+            "path" : "tools/testing/selftests/kvm/x86/private_mem_conversions_test.c",
+            "rows" : 24,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 48 test_feature = <number> <number>",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/copyloops/asm/ppc_asm.h",
+            "rows" : 32,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 55 lfd f14 , )",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/include/fpu_asm.h",
+            "rows" : 3,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 70 ld r14 , )",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/include/gpr_asm.h",
+            "rows" : 7,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 67 li r5 , )",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/include/vmx_asm.h",
+            "rows" : 2,
+            "status" : "partial"
+         },
+         {
+            "diagnostic" : "tail 14 li r5 , )",
+            "format" : "c-family",
+            "path" : "tools/testing/selftests/powerpc/include/vsx_asm.h",
+            "rows" : 0,
+            "status" : "partial"
+         }
+      ],
+      "scope" : "QA-0118 paths with partial=1, SQLite read-only, not a full build"
+   },
+   "protocol" : "QA-0120",
+   "sha_algorithm" : "SHA-256"
+}
