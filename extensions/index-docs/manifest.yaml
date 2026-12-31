@@ -1,0 +1,20 @@
+name: index-docs
+version: 0.1.0
+api-version: "1"
+runtime: lua
+description:
+  en: Documentation workspace index provider for Markdown, TXT and man pages
+  ru: Index-провайдер рабочего пространства для документации Markdown, TXT и man
+entry: main.lua
+permissions:
+  index: true
+provides:
+  index:
+    id: docs
+    contract: 1
+    languages:
+      markdown: [md]
+      txt: [txt]
+      man: ["1", "3", "5", "7", "8"]
+    kinds: [doc, section, ref]
+    actions: [build, query, status]
