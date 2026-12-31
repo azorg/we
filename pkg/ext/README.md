@@ -840,7 +840,7 @@ type Info struct {
 ```
 
 <a name="List"></a>
-### func [List](<ext.go#L724-L767>)
+### func [List](<ext.go#L733-L777>)
 
 List discovers extensions in roots (directories containing manifest.yaml/json).
 
