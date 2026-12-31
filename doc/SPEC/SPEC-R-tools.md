@@ -23,7 +23,7 @@
 | pandoc/weasyprint/libreoffice | PDF/документы | для релизных доков |
 | creack/pty + PTY | тесты CLI/TUI | для тестов |
 | python3 `tools/safe_go_scan.py`, `scripts/secdev-check.py` | гейты безопасной разработки | для гейтов |
-| Go `internal/idx` | встроенный индекс кода/документации (`we idx`, `make index` для карт) | для навигации/гейтов |
+| внешние расширения-провайдеры индекса (D-316) | индекс кода/документации через `we idx` (фасад в ядре; эталонные провайдеры — отдельные расширения); встроенного индекса в ядре после этапа 3 нет (`REQ-IDX-001`); `tools/indexmaps`/`make index` — статические карты | для навигации/гейтов |
 | Go `tools/coveragegate` | покрытие ≥80% на пакет + ratchet-baseline (`REQ-TEST-011`) | для гейта `make coverage-check` |
 
 ## 2. Сборка
@@ -45,7 +45,8 @@
   расширений, секрет-скан/SAST (по этапам), `plan_check.py`.
 - `make docs` (релизные документы), `make readme`/`readme-check` (после
   пакетов), `make parity`/`trace-check` (после кода), `make index`
-  (кэш `internal/idx` и карты `doc/ai/index/`; кэш вне git);
+  (статические карты `doc/ai/index/`; этап 3, D-316: встроенного кэша
+  `internal/idx` в ядре нет — хранилище провайдеров вне git, `REQ-IDX-010`);
   `make sbom`/`sbom-check` (детерминированный CycloneDX-like SBOM
   `dist/sbom.json` по `go.mod`; артефакт вне git); `make regressions-check`
   (`doc/ai/quality/KNOWN-REGRESSIONS.tsv`); `make agent-review-check`
@@ -136,7 +137,7 @@ workflow не используются; инструменты ставятся 
 | `R-AI-02` | модель | `opencode-go/deepseek-v4-pro` | opencode.ai, API `https://opencode.ai/inference/go/...` | rolling ID провайдера; ревизия не раскрывается (2026-12-24) | A/B-эксперименты, отдельные проверки | опционально | условия сервиса opencode.ai; в поставку `we` не входит | Автор / 2027-03-31 |
 | `R-AI-03` | модель | `bigpc-q4/qwen4-35b-a3b` | локальный vLLM-endpoint стенда `bigpc-q4` | `qwen4-35b-a3b`; ревизия не раскрывается (2026-12-24) | локальные A/B, субагенты, прогоны на стенде | опционально | локальный запуск; лицензия модели — по источнику загрузки; в поставку `we` не входит | Автор / 2027-03-31 |
 | `R-AI-04` | агент/рантайм | `we` | `github.com/azorg/we` (публичный репозиторий), MIT | `VERSION.txt` `0.0.2` | self-hosting, разработка и проверки `we` | для self-hosting | MIT | Автор / 2027-03-31 |
-| `R-AI-05` | инструмент агента | `we idx` / `we idx mcp` | `internal/idx`, `github.com/azorg/we` | `VERSION.txt` `0.0.2` | локальный индекс и stdio MCP-мост для навигации агентов | опционально | MIT | Автор / 2027-03-31 |
+| `R-AI-05` | инструмент агента | `we idx` / `we idx mcp` | фасад `idx` в ядре + внешние расширения-провайдеры (`provides.index`, D-316; `internal/idx` — устарело для этапа 3), `github.com/azorg/we` | `VERSION.txt` `0.0.2` | локальный индекс и stdio MCP-мост для навигации агентов; без провайдера инструмента `idx` нет | опционально | MIT | Автор / 2027-03-31 |
 | `R-AI-06` | MCP | `we-mcp-firefox`, `we-mcp-chromium` | `mcp/`, `extensions/firefox`, `extensions/chromium`; проект `we` | `VERSION.txt` `0.0.2` | внешние браузерные MCP-расширения для live-проверок | опционально | MIT; собираются отдельно, в поставку `we` не входят | Автор / 2027-03-31 |
 
 8.3. MCP-серверы общего назначения в обязательном контуре разработки `we`

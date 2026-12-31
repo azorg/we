@@ -363,7 +363,105 @@ glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до 
   `mask|send|cancel` + `scope`; маскирование
   действует для всех провайдеров/режимов.
 
-### 2.4d. Индекс рабочего пространства и MCP-мост (`we idx`, D-127/D-128)
+### 2.4d. Индекс рабочего пространства и MCP-мост (`we idx`, D-127/D-128, D-316)
+
+Индекс рабочего пространства — внешние расширения-провайдеры индекса
+(`REQ-IDX-001`, `REQ-IDX-012`); ядро содержит только фасад, реестр
+провайдеров, файловый брокер и дескриптор приватной БД. Ниже — нормативные
+интерфейсы; исторические описания встроенного индекса сохранены в конце
+раздела с пометкой «Устарело».
+
+- **CLI.** `we idx build [--maps] | check | stats | search <text> | sym
+  <name> | refs <name> | file <path> | map [filter] | docs [filter] |
+  export | mcp`; общие опции `--root DIR`, `--json`, `--limit N` (по
+  умолчанию 200, максимум 500), необязательные фильтры `--language`,
+  `--provider`, `--path`; коды возврата: `0` — успех, `1` — нет попаданий /
+  устарел или отсутствует / ошибка выполнения (в том числе ошибка или
+  неполнота провайдера), `2` — ошибка использования/аргументов. Все
+  действия MUST работать через фасад с одинаковыми правилами для инструмента
+  агента и MCP-моста (`REQ-IDX-003`, `REQ-IDX-009`, `REQ-IDX-014`).
+  `build` печатает сводку по провайдерам (`files`/записи, состояние,
+  размер хранилища) без запрещённых имён и счётчиков; `--maps` пересобирает
+  статические карты `doc/ai/index/{PACKAGES,DOCS,README}.txt` отдельным
+  генератором (`REQ-IDX-007`); `check` проверяет состояние без пересборки;
+  `stats` печатает состояние/версию контракта/размеры; `export` выводит JSON
+  снимка. Вывод объявлений/секций/документов — компактный `path:start-end`,
+  упоминаний (`refs`) — `path:line`; `map` — строка пакета (`files=`,
+  `tests=`, `lines=`); `docs` — документ. Секретоподобные значения
+  редактируются; симлинки/двоичные/секретные файлы не индексируются.
+  `we doctor` показывает состояние каждого провайдера и без включённого
+  провайдера даёт явную диагностику без модели, скана и кэша
+  (`REQ-IDX-004`). Языковые инструменты `idx_go`/`idx_rust` не вводятся.
+- **Инструмент агента `idx`.** Read-only инструмент существует ТОЛЬКО при
+  наличии хотя бы одного включённого и доверенного index-провайдера
+  (`--no-extensions`, отсутствие провайдеров или отзыв прав — инструмента
+  нет, скрытого сканирования нет). Вход: `action`
+  (`search|sym|refs|file|map|docs|stats`), `query`, `limit`; вывод —
+  компактный текст `path:start-end`/`path:line` с лимитом размера; ошибки
+  валидации/действия или зависимость структурного действия от неполного
+  провайдера — результат с `IsError=true`; нет попаданий — `no matches`;
+  права: `read-all`/`all`-директивы, read-гранты каталогов, режимы
+  `ask|accept-edits|full-access`. `grep`/`find`/`read` остаются
+  самодостаточными.
+- **MCP-мост `we idx mcp`.** stdio, JSON-RPC 2.0, по одному JSON-объекту
+  на строку, без сетевых портов. Методы: `initialize` (результат:
+  `protocolVersion` — эхо версии протокола клиента или `2024-11-05`,
+  `capabilities.tools`, `serverInfo` `{name: "we-idx", version}`),
+  `notifications/initialized` (без ответа), `ping` (`{}`), `tools/list`,
+  `tools/call`; работа идёт через фасад. Инструменты: `search {query,
+  limit?}`, `symbol {name, limit?}`, `refs {name, limit?}`, `file {path,
+  limit?}`, `map {filter?}`, `docs {filter?}`, `stats {}`; MAY добавляться
+  необязательные фильтры `language`/`provider`/`path`. Результат
+  `tools/call`: `{content:[{type:"text",text}], isError}`; неизвестный
+  инструмент / неверные аргументы / отсутствие включённого провайдера —
+  `isError=true` с явной диагностикой; ошибки протокола — JSON-RPC коды
+  (`-32700` разбор, `-32600` запрос, `-32601` метод, `-32602` параметры).
+  Ограничения: `limit` ≤500, размер текста ≤64 KiB (`...[truncated]`),
+  размер запроса ≤1 MiB.
+- **Провайдеры и фасад.** Декларация — `provides.index` манифеста (§5.1);
+  операции `build|query|status`; ответ — структурированные записи
+  (путь, начало, конец, строка, вид, имя, язык, провайдер, статус
+  `complete|partial|error`, `truncated`, предупреждения), а не готовый
+  текст. Фасад выбирает провайдеров по действию и фильтрам
+  `language`/`provider`/`path`, вызывает их с общим бюджетом и отменой,
+  объединяет, дедуплицирует, упорядочивает и применяет лимиты; ответ
+  провайдера недоверенный и валидируется хостом; форматирование и
+  маскирование — в фасаде (`REQ-IDX-013`…`REQ-IDX-015`).
+- **Хранилище.** Одна приватная SQLite-БД на провайдера и корень вне
+  репозитория; путь, права (каталог `0700`, файл `0600`, `O_NOFOLLOW`) и
+  квоту задаёт хост, схему — провайдер; публикация поколения атомарна
+  (одна транзакция); учитываются `.sqlite`, `-journal`, `-wal`, `-shm`;
+  `we.db`/`ext-db` как индекс не используются (`REQ-IDX-010`,
+  `REQ-IDX-018`, `REQ-SEC-052`). Для чтения без привязки к БД — CLI/MCP или
+  `we idx export [--root DIR]`: JSON в stdout из одной транзакции с
+  проверкой доступа и маскировкой; успешный снимок не выводится при ошибке
+  или неполном разборе провайдера (`REQ-IDX-015`). Сводка `build --json` и
+  ответы запросов не заменяют экспорт.
+- **Свежесть.** Для каждого провайдера и корня хост показывает состояние
+  `check`; запросы отражают создание, изменение, переименование и удаление
+  файлов без ручной пересборки; проверка учитывает содержимое файла даже
+  при прежних размере и `mtime`; устаревшая или несовместимая схема
+  перестраивается или инвалидируется; сбой публикации не выдаётся как
+  актуальный снимок (`REQ-IDX-002`). Ручной `make index` нужен только для
+  статических карт `doc/ai/index/`.
+- **Карты `doc/ai/index/`.** Статические карты MUST генерироваться
+  отдельным детерминированным генератором (`tools/indexmaps`, `make index`,
+  `make index-check`) и MUST NOT зависеть от пользовательских расширений и
+  индекса рабочего пространства; гейт `make index-check` рендерит карты в
+  памяти и сверяет их с файлами без записи, игнорируя изменчивую строку
+  заголовка `# commit:`/`built:`; расхождение — код 1 со списком файлов;
+  гейт входит в `make check` (`REQ-IDX-007`).
+- **Права и брокер.** Установка расширения не даёт доступа к рабочему
+  дереву и индексной БД; нужен явный грант на чтение рабочей области и
+  приватную индексную БД, перепроверяемый в точке использования и перед
+  выдачей; отзыв прав немедленно прекращает доступ. Провайдер получает
+  ограниченный брокер рабочего дерева (перечисление, чтение, отпечаток)
+  только для разрешённых обычных файлов: без симлинков, без выхода за
+  корень, без двоичных и секретных файлов, с лимитами и отменой; `we.fs`
+  для индексации не используется (`REQ-IDX-016`, `REQ-IDX-017`).
+
+Устарело (D-316, PLAN-0127 этап 3): прежние описания встроенного индекса
+сохранены для истории и не нормативны.
 
 - **Хранилище v2.** Кэш индекса — JSON `schema-version` (2; прежнее
   описание v1 устарело) вне
@@ -425,19 +523,6 @@ glob/`*`, `:thinking`. `-C/--workdir DIR` (глобальная опция до 
   ошибки валидации/действия — результат с `IsError=true`; нет
   попаданий — `no matches`; права: `read-all`/`all`-директивы,
   read-гранты каталогов, режимы `ask|accept-edits|full-access`.
-- **MCP-мост `we idx mcp`.** stdio, JSON-RPC 2.0, по одному JSON-объекту
-  на строку, без сетевых портов. Методы: `initialize` (результат:
-  `protocolVersion` — эхо версии протокола клиента или `2024-11-05`,
-  `capabilities.tools`, `serverInfo` `{name: "we-idx", version}`),
-  `notifications/initialized` (без ответа), `ping` (`{}`), `tools/list`,
-  `tools/call`. Инструменты: `search {query, limit?}`, `symbol {name,
-  limit?}`, `refs {name, limit?}`, `file {path, limit?}`, `map {filter?}`,
-  `docs {filter?}`, `stats {}`. Результат `tools/call`:
-  `{content:[{type:"text",text}], isError}`; неизвестный инструмент /
-  неверные аргументы — `isError=true`; ошибки протокола — JSON-RPC коды
-  (`-32700` разбор, `-32600` запрос, `-32601` метод, `-32602` параметры).
-  Ограничения: `limit` ≤500, размер текста ≤64 KiB (`...[truncated]`),
-  размер запроса ≤1 MiB.
 
 ### 2.5. Совместимость флагов/расширений
 
@@ -545,13 +630,29 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 
 Поля: `name`, `version` (SemVer), `api-version` (`"1"`), `runtime`
 (`prompt|lua|go|python|mcp|skill`), `description` (`{ru,en}`), `entry`,
-`permissions` (fs/net/exec/secrets/model/tools/limits/log/net-ask/session-state/db/listen/providers/auth), `provides`
-(tools/commands/hooks/providers/renderers), `flags`, `dependencies`,
+`permissions` (fs/net/exec/secrets/model/tools/limits/log/net-ask/session-state/db/listen/providers/auth/index), `provides`
+(tools/commands/hooks/providers/renderers/index), `flags`, `dependencies`,
 `config` (схема параметров), `logger` (подсказки `level`/`format`), `ui` (опционально), `hash`/`signature` в
 пакете. `provides` поддерживает ключи `tools`, `commands`, `hooks`,
-`providers`, `renderers` (записи `providers`/`renderers` — список карт с
+`providers`, `renderers`, `index` (записи `providers`/`renderers` — список карт с
 `name`; у `providers` — `api`, `base-url`, `api-key-env`, `headers`,
 `proxy`, `models`; у `renderers` — `kind` `message|entry|tool`). Схема/валидация — `we ext lint` (JSON-вывод ошибок).
+
+**Провайдер индекса (`provides.index`, D-316, ADR-0092).** Расширение
+объявляет провайдера индекса рабочего пространства картой (или списком карт)
+с полями `id`, `contract` (версия контракта), `languages`, `extensions`
+(расширения файлов), `kinds` (виды записей), `actions`
+(`build|query|status` и поддерживаемые действия `idx`). Декларация
+валидируется fail-closed: неизвестная версия контракта, пустой `id`,
+неизвестные действия или языки — отказ регистрации провайдера с диагностикой.
+Конфликт покрытия (пересечение `languages`/`extensions` двух включённых
+провайдеров) — диагностика; неоднозначное покрытие отклоняется; выбор
+провайдера задаётся только явной конфигурацией (приоритет или отключение), а
+не порядком загрузки (`REQ-IDX-012`). Права: установка расширения не даёт
+доступа к рабочему дереву и индексной БД; провайдеру нужен явный грант
+`index` на чтение рабочей области и приватную индексную БД, проверяемый в
+точке использования (сборка, запрос) и перед выдачей; отзыв прав немедленно
+прекращает доступ (`REQ-IDX-017`, `REQ-SEC-052`).
 
 ### 5.2. Capability-API (единый для всех рантаймов)
 
@@ -574,7 +675,8 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Учётные данные | `we.auth.set(provider, type, secret)`, `we.auth.status(provider)`, `we.auth.delete(provider)` (`permissions.auth`: allowlist имён; `auth.yaml` 0600; секрет не возвращается) |
 | OAuth | `we.oauth.device_start(opts)`, `we.oauth.token(opts)` | `permissions.auth` (provider) + `permissions.net`/`net-ask` (endpoint); form POST, лимит 64 КиБ, `{error=code}` без утечки секретов |
 | OAuth browser PKCE | `we.oauth.authorize_start(opts)` → `{handle,url,redirect_uri,opened,expires_in}`, `authorize_poll(handle)` → `{pending}`/`{error}`/токен, `authorize_cancel(handle)` | `permissions.auth` + `permissions.net`/`net-ask`; loopback callback, state/PKCE S256, динамическая регистрация, таймаут 100..900000 мс |
-| Базы данных | `we.db.open(name)`, `we.db.list()` (`permissions.db`): `exec`, `query`, `transaction`, `user_version`/`set_user_version`, `close` (изолированные SQLite, `REQ-EXT-062`) |
+| Базы данных | `we.db.open(name)`, `we.db.list()` (`permissions.db`): `exec`, `query`, `transaction`, `user_version`/`set_user_version`, `close` (изолированные SQLite, `REQ-EXT-062`); **не** используются как индексное хранилище (`REQ-IDX-010`, `REQ-SEC-052`) |
+| Индекс (провайдер) | Регистрация index-провайдера по декларации `provides.index`; операции контракта `build|query|status` со структурированными записями (путь, начало, конец, строка, вид, имя, язык, провайдер, статус `complete|partial|error`, `truncated`, предупреждения) без предформатированного текста; ограниченный файловый брокер рабочего дерева (перечисление, чтение, отпечаток) только для разрешённых обычных файлов; дескриптор приватной SQLite-БД на провайдера и корень (`0700`/`0600`, `O_NOFOLLOW`, квота); форматирование и маскирование — в фасаде. Права: `permissions.index` — явный грант на чтение рабочей области и приватную БД, проверка в точке вызова (`REQ-IDX-010`, `REQ-IDX-013`, `REQ-IDX-016`, `REQ-IDX-017`, `REQ-IDX-019`) |
 | UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `ui.setWidget`/`ui.clearWidget`, `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
 | Журналирование | `we.logger.flood/trace/debug/info/warn/error(message, fields?)` — Lua, `permissions.log: true`, `~/.we/logs/ext/<name>.log` |
 | Сервис | `we exec/argv` (если разрешено), `we.storage.get/set/delete/list/namespace` (per-extension), `we.session.state.get/set/delete/list` (`permissions.session-state`), `we.db.open/list` (`permissions.db`), `events.emit` (внутренние) |

@@ -35,5 +35,5 @@
 - [ADR-0097](../ai/adr/0097-minillm-compact-profile-and-model-catalog.md)
 - [PLAN-0128](../ai/plans/0128.plan-minillm.md)
 - [QA-0127](../../../doc/ai/qa/0127.minillm-local-llm.md)
-- [QA-0129](../../../../doc/ai/qa/0129.minillm-runtime-pseudo-model.md) — протокол проверки runtime-псевдомодели `we/minillm`
-- [QA-0130](../../../../doc/ai/qa/0130.minillm-compact-profile-and-catalog.md) — протокол проверки компактного профиля, каталога моделей и загрузки с согласия
+- [QA-0129](../../../doc/ai/qa/0129.minillm-runtime-pseudo-model.md) — протокол проверки runtime-псевдомодели `we/minillm`
+- [QA-0130](../../../doc/ai/qa/0130.minillm-compact-profile-and-catalog.md) — протокол проверки компактного профиля, каталога моделей и загрузки с согласия
