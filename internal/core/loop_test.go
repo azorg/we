@@ -458,6 +458,94 @@ func TestRun_MaxTokensTruncatedThinkingOnlyReportsLimit(t *testing.T) {
 	}
 }
 
+func TestRun_ThinkingOnlyResponseRecoversViaBoundedRetry(t *testing.T) {
+	dir := t.TempDir()
+	fc := &fakeClient{responses: []*llm.Response{
+		{
+			Content:    []llm.ContentBlock{{Type: "thinking", Thinking: "final answer hidden in reasoning"}},
+			StopReason: "end_turn",
+			Usage:      map[string]any{"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
+		},
+		{
+			Content:    []llm.ContentBlock{{Type: "text", Text: "visible final answer"}},
+			StopReason: "end_turn",
+			Usage:      map[string]any{"input_tokens": 10, "output_tokens": 5, "total_tokens": 15},
+		},
+	}}
+	var turns []Event
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionChat, Client: fc,
+		OnEvent: func(ev Event) {
+			if ev.Type == EventTurnEnd {
+				turns = append(turns, ev)
+			}
+		},
+	}, "question")
+	if err != nil {
+		t.Fatalf("Run error = %v, want bounded thinking-only recovery", err)
+	}
+	if res.Text != "visible final answer" {
+		t.Errorf("final text = %q, want visible final answer", res.Text)
+	}
+	if len(fc.reqs) != 2 {
+		t.Fatalf("provider requests = %d, want 2", len(fc.reqs))
+	}
+	if res.Outcome.Reason != FinishCompleted || res.Outcome.Steps != 2 {
+		t.Errorf("outcome = %+v, want completed steps=2", res.Outcome)
+	}
+	msgs := fc.reqs[1].Messages
+	if len(msgs) < 3 {
+		t.Fatalf("retry request messages = %d, want thinking-only turn + retry prompt: %+v", len(msgs), msgs)
+	}
+	last := msgs[len(msgs)-1]
+	if last.Role != "user" || last.Content != thinkingOnlyRetryPrompt {
+		t.Errorf("retry prompt = role %q content %#v, want user %q", last.Role, last.Content, thinkingOnlyRetryPrompt)
+	}
+	if len(turns) != 1 || !turns[0].Final || turns[0].Delta != "visible final answer" {
+		t.Errorf("turn_end events = %+v, want one final visible answer", turns)
+	}
+}
+
+func TestRun_ThinkingOnlyResponseExhaustsBoundedRetry(t *testing.T) {
+	dir := t.TempDir()
+	fc := &fakeClient{}
+	for i := 0; i <= maxThinkingOnlyRetries; i++ {
+		fc.responses = append(fc.responses, &llm.Response{
+			Content:    []llm.ContentBlock{{Type: "thinking", Thinking: fmt.Sprintf("reasoning attempt %d", i+1)}},
+			StopReason: "end_turn",
+		})
+	}
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionChat, Client: fc,
+	}, "question")
+	if err == nil || !strings.Contains(err.Error(), "model returned no text content") {
+		t.Fatalf("err = %v, want explicit no-text-content protocol error", err)
+	}
+	if !strings.Contains(err.Error(), fmt.Sprintf("%d thinking-only attempts", maxThinkingOnlyRetries+1)) {
+		t.Errorf("err = %v, want thinking-only attempt count", err)
+	}
+	if len(fc.reqs) != maxThinkingOnlyRetries+1 {
+		t.Errorf("provider requests = %d, want %d", len(fc.reqs), maxThinkingOnlyRetries+1)
+	}
+	if res.Outcome.Reason != FinishProtocolError {
+		t.Errorf("outcome = %+v, want protocol_error", res.Outcome)
+	}
+}
+
+func TestRun_TrulyEmptyResponseStillFailsImmediately(t *testing.T) {
+	dir := t.TempDir()
+	fc := &fakeClient{responses: []*llm.Response{{StopReason: "end_turn"}}}
+	_, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionChat, Client: fc,
+	}, "question")
+	if err == nil || !strings.Contains(err.Error(), "model returned no text content") {
+		t.Fatalf("err = %v, want no-text-content error", err)
+	}
+	if len(fc.reqs) != 1 {
+		t.Errorf("provider requests = %d, want 1 (empty response without thinking is not retried)", len(fc.reqs))
+	}
+}
+
 func TestRun_MaxTokensPartialTextContinuesInSameRun(t *testing.T) {
 	dir := t.TempDir()
 	fc := &fakeClient{responses: []*llm.Response{

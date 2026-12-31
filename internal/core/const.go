@@ -151,6 +151,15 @@ const (
 	// truncatedTextContinuePrompt asks the model to continue a response cut off
 	// by the output token limit without repeating already written text.
 	truncatedTextContinuePrompt = "Your previous response was truncated by the provider output token limit. Continue from the exact point where it stopped; do not repeat already written text and do not call tools."
+
+	// maxThinkingOnlyRetries bounds automatic retries when a provider returns
+	// only thinking/reasoning content without visible text or tool calls
+	// (BUG-0191).
+	maxThinkingOnlyRetries = 2
+
+	// thinkingOnlyRetryPrompt asks the model to put its final answer in the
+	// visible response text instead of hidden reasoning.
+	thinkingOnlyRetryPrompt = "Your previous response contained only hidden reasoning and no visible text or tool calls. Provide the final answer directly in the normal response text; do not put it in reasoning or thinking."
 )
 
 // Recovery proposal bounds and closed decision vocabulary (SPEC-D §5.6/5.9).

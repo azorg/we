@@ -490,6 +490,7 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 	continuingText := false
 	var truncatedText strings.Builder
 	truncations := 0
+	thinkingOnlyRetries := 0
 	lastProgressSig := ""
 	progressRepeats := 0
 	lastFailureClass := ""
@@ -786,10 +787,21 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 			continuingText = false
 		}
 		assistantMessage := maskedAssistant
+		thinkingOnly := len(toolUses) == 0 && strings.TrimSpace(text) == "" && hasThinkingContent(resp.Content)
 		if len(toolUses) == 0 {
 			if terr := llm.TextualToolCallMarkupError(text); terr != nil {
 				return a.result("", usage), textualToolCallError(terr)
 			}
+		}
+		if thinkingOnly && thinkingOnlyRetries < maxThinkingOnlyRetries {
+			thinkingOnlyRetries++
+			a.messages = append(a.messages, assistantMessage)
+			a.messages = append(a.messages, llm.Message{Role: "user", Content: thinkingOnlyRetryPrompt})
+			previous = a.messages
+			continue
+		}
+		if !thinkingOnly {
+			thinkingOnlyRetries = 0
 		}
 		a.messages = append(a.messages, assistantMessage)
 		emit(Event{Type: EventTurnEnd, Delta: text, HasToolCalls: len(toolUses) > 0, Final: len(toolUses) == 0})
@@ -797,6 +809,9 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 		previous = a.messages
 		if len(toolUses) == 0 {
 			if strings.TrimSpace(text) == "" {
+				if thinkingOnly {
+					return a.result("", usage), fmt.Errorf("core: model returned no text content after %d thinking-only attempts", thinkingOnlyRetries+1)
+				}
 				return a.result("", usage), fmt.Errorf("core: model returned no text content")
 			}
 			decision, err := a.finishTurn(ctx, assistantMessage, nil, usage)
@@ -863,6 +878,17 @@ func (a *Agent) runLoop(ctx context.Context, previous []llm.Message) (Result, er
 		}
 		// Steering queued during the tool batch is drained at the top of the next iteration.
 	}
+}
+
+// hasThinkingContent reports whether any content block carries non-empty
+// reasoning/thinking text (used for bounded thinking-only recovery, BUG-0191).
+func hasThinkingContent(blocks []llm.ContentBlock) bool {
+	for _, block := range blocks {
+		if block.Type == "thinking" && strings.TrimSpace(block.Thinking) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // sanitizeTruncatedToolCalls replaces incomplete tool_use inputs with valid
