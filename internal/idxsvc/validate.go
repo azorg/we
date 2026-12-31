@@ -175,7 +175,10 @@ func decodeRecords(rp *reply, action string, opts Options) error {
 // sanitizeRecord validates one untrusted record and fills facade-owned fields.
 func sanitizeRecord(r *Record, id string, decl Decl, replyStatus Status, action string, opts Options) error {
 	if err := validateRecordPath(r.Path); err != nil {
-		return err
+		// Package map records identify a directory; the workspace root is ".".
+		if action != "map" || r.Kind != "package" || r.Path != "." {
+			return err
+		}
 	}
 	for _, field := range []struct {
 		name  string
