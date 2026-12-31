@@ -1,0 +1,18 @@
+name: index-bash
+version: 0.1.0
+api-version: "1"
+runtime: lua
+description:
+  en: Reference workspace index provider for Bash
+  ru: Эталонный index-провайдер рабочего пространства для Bash
+entry: main.lua
+permissions:
+  index: true
+provides:
+  index:
+    id: bash
+    contract: 1
+    languages:
+      bash: [bash, sh]
+    kinds: [func, var, source, ref]
+    actions: [build, query, status]

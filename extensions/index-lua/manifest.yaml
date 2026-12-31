@@ -1,0 +1,18 @@
+name: index-lua
+version: 0.1.0
+api-version: "1"
+runtime: lua
+description:
+  en: Reference workspace index provider for Lua
+  ru: Эталонный index-провайдер рабочего пространства для Lua
+entry: main.lua
+permissions:
+  index: true
+provides:
+  index:
+    id: lua
+    contract: 1
+    languages:
+      lua: [lua]
+    kinds: [func, method, import, ref]
+    actions: [build, query, status]
