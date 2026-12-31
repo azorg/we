@@ -333,7 +333,10 @@ CI: `.github/workflows/ci.yml` (GitHub Actions, `ubuntu-24.04`) — `make check`
 `agents/` есть в дереве всегда: `STATUS`, `coord.sh`, `locks/`,
 `README.md`, `wait-continue.sh`. Перед правкой файла — `claim`; после —
 `release`/`done`; файл с чужой лочкой не правится; `chat.log` —
-append-only; коммит — только свои файлы. Команды:
+append-only; коммит — только свои файлы. `status WORKING` и `claim`
+обязательны для любой сессии и её субагентов (субагент — id
+`<parent>/<child>`, наследует лочки родителя); `sweep` не снимает
+локи `WORKING`-агента. Команды:
 
 ```bash
 bash agents/coord.sh status

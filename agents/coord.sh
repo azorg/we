@@ -34,7 +34,7 @@ ts() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 valid_agent() {
     case "$1" in
-        ''|*[!A-Za-z0-9_.-]*) return 1 ;;
+        ''|*[!A-Za-z0-9_./-]*) return 1 ;;
         *) return 0 ;;
     esac
 }
@@ -58,8 +58,37 @@ own_locks() {
     for f in "$LOCKS"/*.lock; do
         [ -f "$f" ] || continue
         owner=$(awk 'NR==1{print $1}' "$f" 2>/dev/null)
-        [ "$owner" = "$agent" ] && printf '%s\n' "$f"
+        if [ "$owner" = "$agent" ] || is_subagent_of "$owner" "$agent"; then
+            printf '%s\n' "$f"
+        fi
     done
+}
+
+is_subagent_of() {
+    # $1 = owner, $2 = parent; subagent ids are "<parent>/<child>".
+    case "$1" in
+        "$2"/*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+same_agent_family() {
+    # $1 and $2 are the same agent or one is a subagent of the other.
+    local a=$1 b=$2
+    [ "$a" = "$b" ] && return 0
+    is_subagent_of "$a" "$b" || is_subagent_of "$b" "$a"
+}
+
+status_working_agent() {
+    # Prints the agent id when STATUS is "WORKING <agent> ...".
+    local line state agent
+    line=$(head -n1 "$STATUS" 2>/dev/null)
+    state=${line%% *}
+    [ "$state" = "WORKING" ] || return 1
+    agent=${line#WORKING }
+    agent=${agent%% *}
+    [ -n "$agent" ] || return 1
+    printf '%s\n' "$agent"
 }
 
 cmd=${1:-help}; shift || true
@@ -89,14 +118,17 @@ case "$cmd" in
         valid_agent "$agent" || { echo "usage: coord.sh claim <agent> <path>" >&2; exit 2; }
         [ -n "$path" ] || { echo "usage: coord.sh claim <agent> <path>" >&2; exit 2; }
         f="$LOCKS/$(lock_name "$path").lock"
+        owner=""
         if [ -f "$f" ]; then
             owner=$(awk 'NR==1{print $1}' "$f" 2>/dev/null)
-            if [ "$owner" != "$agent" ]; then
+            if ! same_agent_family "$owner" "$agent"; then
                 echo "locked by $owner: $path" >&2
                 exit 1
             fi
         fi
-        printf '%s %s\n' "$agent" "$(ts)" > "$f"
+        # A subagent claim keeps the parent's owner line, so parent `done`
+        # releases the lock and other agents stay blocked.
+        printf '%s %s\n' "${owner:-$agent}" "$(ts)" > "$f"
         ;;
     release)
         agent=${1:-}; path=${2:-}
@@ -104,7 +136,7 @@ case "$cmd" in
         f="$LOCKS/$(lock_name "$path").lock"
         if [ -f "$f" ]; then
             owner=$(awk 'NR==1{print $1}' "$f" 2>/dev/null)
-            if [ "$owner" != "$agent" ]; then
+            if ! same_agent_family "$owner" "$agent"; then
                 echo "not your lock (owner: $owner): $path" >&2
                 exit 1
             fi
@@ -141,10 +173,15 @@ case "$cmd" in
         done
         mins=$((hours * 60))
         found=0
+        working=$(status_working_agent || true)
         while IFS= read -r f; do
             [ -n "$f" ] || continue
-            found=1
             owner=$(awk 'NR==1{print $1}' "$f" 2>/dev/null)
+            if [ -n "$working" ] && same_agent_family "$owner" "$working"; then
+                echo "keep: $(basename "$f" .lock) (owner=$owner is WORKING)" >&2
+                continue
+            fi
+            found=1
             printf 'stale: %s (owner=%s, age>%sh)\n' "$(basename "$f" .lock)" "$owner" "$hours"
             if [ "$apply" -eq 1 ]; then
                 rm -f "$f"
@@ -153,6 +190,7 @@ case "$cmd" in
         done < <(find "$LOCKS" -maxdepth 1 -name '*.lock' -mmin +"$mins" 2>/dev/null | sort)
         [ "$found" -eq 0 ] && echo "no stale locks (>${hours}h)"
         [ "$apply" -eq 0 ] && [ "$found" -eq 1 ] && echo "run with --apply to remove"
+        exit 0
         ;;
     help|-h|--help|*)
         sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'

@@ -68,6 +68,7 @@ check: ai-docs-check lua-check scripts-check scaffold-check man-check confdocs-c
 
 scripts-check: ## bash syntax check for scripts
 	@bash scripts/test-brief.sh
+	@bash scripts/test-coord.sh
 	@bash scripts/test-wine-smoke.sh
 	@for f in scripts/*.sh agents/*.sh; do bash -n "$$f"; done
 	@echo "scripts-check: ok"
