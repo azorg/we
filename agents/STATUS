@@ -1,1 +1,1 @@
-WORKING we-idx-close 2026-12-31T15:59:59Z close PLAN-0127 leftovers, fix index-bash shebang
+DONE we-171 2026-12-31T18:21:25Z BUG-0191 closed: thinking-only recovery + tests + SPEC/TRACE + review PASS; commits 4ee8a902, 91a2b732
