@@ -32,6 +32,7 @@ var externalPrefixes = []string{
 	"mcp/we-mcp-chromium/",       // Chrome DevTools Protocol
 	"internal/firefox/mcp.go",    // MCP tool arguments
 	"internal/idx/mcp.go",        // stdio MCP protocol
+	"internal/idxsvc/mcp.go",     // stdio MCP protocol
 	"internal/tools/builtins.go", // LLM tool-call argument schemas
 	"internal/tools/web.go",      // LLM tool-call argument schemas
 	"minillm/server/",            // OpenAI-compatible HTTP wire format

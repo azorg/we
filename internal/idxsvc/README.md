@@ -59,6 +59,7 @@ contract-version, stale, providers, warnings) and an export document
 - [Variables](#variables)
 - [func FormatRecords](#FormatRecords)
 - [func RedactText](#RedactText)
+- [func ServeMCP](#ServeMCP)
 - [type BuildSummary](#BuildSummary)
 - [type ConflictError](#ConflictError)
   - [func (*ConflictError) Error](#ConflictError.Error)
@@ -106,6 +107,14 @@ ContractVersion is the index provider contract version supported by the facade.
 
 ```go
 const ContractVersion = 1
+```
+
+<a name="NoProviderDiagnostic"></a>
+NoProviderDiagnostic is the explicit guidance shown when no index provider
+is active. The CLI, doctor and the MCP bridge share the same wording.
+
+```go
+const NoProviderDiagnostic = "no index provider available (install and enable an index provider extension, for example index-go, index-c-family, index-rust, index-docs)"
 ```
 
 <a name="variables"></a>
@@ -160,6 +169,23 @@ RedactText hides secret-like values in untrusted provider text.
 
 ```go
 func RedactText(s string) string
+```
+
+<a name="ServeMCP"></a>
+## func [ServeMCP](<mcp.go#L69-L101>)
+
+ServeMCP runs a stdio JSON-RPC 2.0 MCP server backed by reg over in/out
+until EOF.
+
+Supported methods: initialize (echoing the client protocol version),
+notifications/initialized, ping, tools/list and tools/call. Tool errors
+are returned as tool results with isError=true; protocol errors use
+JSON-RPC error codes. A registry without an active provider is still
+served: every tool call fails with the explicit no-provider diagnostic and
+no provider is called.
+
+```go
+func ServeMCP(ctx context.Context, reg *Registry, serverVersion string, in io.Reader, out io.Writer) error
 ```
 
 <a name="BuildSummary"></a>

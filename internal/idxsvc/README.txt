@@ -56,6 +56,10 @@ const ContractVersion = 1
     ContractVersion is the index provider contract version supported by the
     facade.
 
+const NoProviderDiagnostic = "no index provider available (install and enable an index provider extension, for example index-go, index-c-family, index-rust, index-docs)"
+    NoProviderDiagnostic is the explicit guidance shown when no index provider
+    is active. The CLI, doctor and the MCP bridge share the same wording.
+
 
 VARIABLES
 
@@ -91,6 +95,17 @@ func FormatRecords(action string, recs []Record, limit int) string
 
 func RedactText(s string) string
     RedactText hides secret-like values in untrusted provider text.
+
+func ServeMCP(ctx context.Context, reg *Registry, serverVersion string, in io.Reader, out io.Writer) error
+    ServeMCP runs a stdio JSON-RPC 2.0 MCP server backed by reg over in/out
+    until EOF.
+
+    Supported methods: initialize (echoing the client protocol version),
+    notifications/initialized, ping, tools/list and tools/call. Tool errors are
+    returned as tool results with isError=true; protocol errors use JSON-RPC
+    error codes. A registry without an active provider is still served: every
+    tool call fails with the explicit no-provider diagnostic and no provider is
+    called.
 
 
 TYPES

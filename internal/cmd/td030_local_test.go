@@ -4,7 +4,6 @@ package cmd
 
 import (
 	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -12,56 +11,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-
-	"github.com/azorg/we/internal/idx"
 )
-
-func TestIndexCLIMapsAndCacheState(t *testing.T) {
-	root := writeCmdIdxFixture(t)
-	t.Chdir(root)
-	t.Setenv("WEIDX_CACHE", t.TempDir())
-	check := func(wantCode int, wantFresh bool, wantMessage string) {
-		t.Helper()
-		code, out, stderr := runMainWithIO(t, "", "idx", "check", "--json")
-		var report struct {
-			Fresh   bool
-			Message string
-		}
-		if err := json.Unmarshal([]byte(out), &report); err != nil || code != wantCode || stderr != "" || report.Fresh != wantFresh || !strings.HasPrefix(report.Message, wantMessage) {
-			t.Fatalf("check = %d, %q, %q (%v)", code, out, stderr, err)
-		}
-	}
-	check(1, false, "index missing")
-	code, out, stderr := runMainWithIO(t, "", "idx", "build", "--maps")
-	cache, err := idx.CachePath(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	maps := filepath.Join(root, "doc", "ai", "index")
-	if code != 0 || stderr != "" || !strings.HasSuffix(out, ">>> cache: "+cache+"\n>>> maps: "+maps+"\n") {
-		t.Fatalf("build = %d, %q, %q", code, out, stderr)
-	}
-	for _, f := range []string{"PACKAGES.txt", "DOCS.txt", "README.txt"} {
-		raw, err := os.ReadFile(filepath.Join(maps, f))
-		if err != nil || len(raw) == 0 {
-			t.Fatalf("generated %s: %q, %v", f, raw, err)
-		}
-	}
-	check(0, true, "index ok")
-	code, out, stderr = runMainWithIO(t, "", "idx", "sym", "DoesNotExist", "--limit", "0", "--json")
-	var q idx.Response
-	if err := json.Unmarshal([]byte(out), &q); err != nil || code != 1 || stderr != "" || q.Action != "sym" || q.Query != "DoesNotExist" || q.Count != 0 || len(q.Hits) != 0 {
-		t.Fatalf("empty query result = %d, %q, %q (%v)", code, out, stderr, err)
-	}
-	writeCLIFixture(t, "fresh.go", "package cmdfixture\n\nfunc Fresh() {}\n")
-	check(1, false, "index stale")
-	for _, sub := range []string{"build", "check", "stats", "mcp"} {
-		code, out, stderr := runMainWithIO(t, "", "idx", sub, "extra")
-		assertCLIResult(t, code, out, stderr, 2, "", "we idx "+sub+": unexpected argument \"extra\"\n")
-		code, out, stderr = runMainWithIO(t, "", "idx", sub, "--bad")
-		assertCLIResult(t, code, out, stderr, 2, "", "we idx "+sub+": flag provided but not defined: -bad\n")
-	}
-}
 
 func TestAuditCLIEmptyAndExportFailuresAreAtomic(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", t.TempDir())

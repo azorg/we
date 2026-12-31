@@ -14,7 +14,7 @@ import (
 	"strings"
 
 	"github.com/azorg/we/internal/config"
-	"github.com/azorg/we/internal/idx"
+	"github.com/azorg/we/internal/idxsvc"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/mcp"
@@ -48,6 +48,13 @@ type doctorMCP struct {
 	Probe     string `json:"probe,omitempty"`
 }
 
+// doctorIdx is the index provider section of the doctor report.
+type doctorIdx struct {
+	Available bool                    `json:"available"`
+	Message   string                  `json:"message,omitempty"`
+	Providers []idxsvc.ProviderStatus `json:"providers,omitempty"`
+}
+
 type doctorReport struct {
 	OK          bool             `json:"ok"`
 	Version     string           `json:"version"`
@@ -75,7 +82,7 @@ type doctorReport struct {
 	ExtensionsEnabled  int         `json:"extensions-enabled"`
 	ExtensionsDisabled int         `json:"extensions-disabled"`
 	Sandbox            string      `json:"sandbox"`
-	Idx                idx.Status  `json:"idx"`
+	Idx                doctorIdx   `json:"idx"`
 	MCP                []doctorMCP `json:"mcp,omitempty"`
 	Warnings           []string    `json:"warnings,omitempty"`
 }
@@ -213,12 +220,31 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 			rep.MCP = append(rep.MCP, entry)
 		}
 	}
-	// Workspace index cache state (no rebuild).
-	idxRoot := wd
-	if resolved, rerr := idx.FindRoot(wd); rerr == nil {
-		idxRoot = resolved
+	// Index providers state (no build, scan or cache access by the host).
+	idxRoot := idxFindRoot(wd)
+	if reg, cleanup, warnings, ierr := idxLoadFacade(idxRoot); ierr != nil {
+		rep.Idx.Message = idxsvc.RedactText(ierr.Error())
+		rep.Warnings = append(rep.Warnings, "idx: "+rep.Idx.Message)
+	} else {
+		if cleanup != nil {
+			defer cleanup()
+		}
+		for _, w := range warnings {
+			rep.Warnings = append(rep.Warnings, "idx: "+w)
+		}
+		if reg != nil && reg.HasActive() {
+			rep.Idx.Available = true
+			res, rerr := reg.Run(ctx, idxsvc.Request{Action: "stats"})
+			if rerr != nil {
+				rep.Idx.Message = idxsvc.RedactText(rerr.Error())
+				rep.Warnings = append(rep.Warnings, "idx: "+rep.Idx.Message)
+			} else {
+				rep.Idx.Providers = res.Providers
+			}
+		} else {
+			rep.Idx.Message = idxsvc.NoProviderDiagnostic
+		}
 	}
-	rep.Idx = idx.Inspect(idxRoot)
 	// Redaction.
 	rep.Redaction.Enabled = cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend
 	rep.Redaction.Entities = len(cfg.Redaction.Entities)
@@ -256,8 +282,19 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 		rep.Redaction.Enabled, rep.Redaction.Entities, rep.Redaction.Allowlist, rep.Redaction.Tags)
 	outWritef(streams.Stdout, "permissions: path=%s rules=%d\n", rep.Permissions.Path, rep.Permissions.Rules)
 	outWritef(streams.Stdout, "sandbox: %s\n", rep.Sandbox)
-	outWritef(streams.Stdout, "idx: cache=%s state=%s files=%d decls=%d docs=%d packages=%d\n",
-		rep.Idx.Cache, rep.Idx.State, rep.Idx.Files, rep.Idx.Decls, rep.Idx.Docs, rep.Idx.Packages)
+	if rep.Idx.Available && len(rep.Idx.Providers) > 0 {
+		outWriteln(streams.Stdout, "idx:")
+		for _, p := range rep.Idx.Providers {
+			outWritef(streams.Stdout, "  %s: status=%s state=%s files=%d records=%d db-bytes=%d\n",
+				p.ID, p.Status, p.State, p.Files, p.Records, p.DBBytes)
+		}
+	} else {
+		msg := rep.Idx.Message
+		if msg == "" {
+			msg = idxsvc.NoProviderDiagnostic
+		}
+		outWritef(streams.Stdout, "idx: %s\n", msg)
+	}
 	if len(rep.MCP) > 0 {
 		outWriteln(streams.Stdout, "mcp:")
 		for _, m := range rep.MCP {

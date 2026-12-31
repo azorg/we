@@ -4,22 +4,20 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/azorg/we/internal/ext-idx"
-	"github.com/azorg/we/internal/idx"
+	"github.com/azorg/we/internal/idxmaps"
+	"github.com/azorg/we/internal/idxsvc"
+	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/version"
 )
 
-func init() {
-	idx.SetSourceAnalyzer(idxlua.NewBuiltin())
-}
-
-// idxApp implements `we idx` (workspace index build and queries).
+// idxApp implements `we idx` through the index facade and extension providers.
 type idxApp struct{}
 
 // Name implements App.
@@ -33,16 +31,113 @@ func (idxApp) Description() string {
 // idxUsage is the short usage line for the idx command.
 const idxUsage = "usage: we idx <build|check|stats|search|sym|refs|file|map|docs|export|mcp> [options]"
 
-// idxRoot resolves the workspace root from an explicit flag or cwd.
+// idxRoot resolves the workspace root from an explicit flag or the nearest
+// repository marker starting at cwd.
 func idxRoot(flagValue string) string {
-	if strings.TrimSpace(flagValue) != "" {
-		return flagValue
-	}
-	if root, err := idx.FindRoot(""); err == nil {
+	if root := strings.TrimSpace(flagValue); root != "" {
 		return root
 	}
-	wd, _ := os.Getwd()
-	return wd
+	return idxFindRoot("")
+}
+
+// idxFindRoot walks up from start (cwd when empty) for .git or go.mod and
+// falls back to cwd when no marker is found.
+func idxFindRoot(start string) string {
+	if strings.TrimSpace(start) == "" {
+		if wd, err := os.Getwd(); err == nil {
+			start = wd
+		}
+	}
+	dir, err := filepath.Abs(start)
+	if err != nil {
+		dir = start
+	}
+	for probe := dir; probe != ""; {
+		if _, err := os.Stat(filepath.Join(probe, ".git")); err == nil {
+			return probe
+		}
+		if _, err := os.Stat(filepath.Join(probe, "go.mod")); err == nil {
+			return probe
+		}
+		parent := filepath.Dir(probe)
+		if parent == probe {
+			break
+		}
+		probe = parent
+	}
+	if wd, err := os.Getwd(); err == nil {
+		return wd
+	}
+	return dir
+}
+
+// idxLoadFacade loads the enabled extensions for root and returns the index
+// provider registry backed by them. The caller must run cleanup and print
+// warnings to stderr. No provider scan, model call or cache access happens
+// here.
+func idxLoadFacade(root string) (reg *idxsvc.Registry, cleanup func(), warnings []string, err error) {
+	trusted := projectTrusted(root)
+	timeout := DefaultExtensionTimeout
+	host := newExtHost(root, trusted, timeout, nil)
+	res, lerr := registerExtensionToolsFullHost(tools.NewRegistry(), root, trusted, nil, false, timeout, host)
+	if lerr != nil {
+		return nil, func() {}, nil, lerr
+	}
+	cleanup = func() {}
+	if res != nil {
+		if res.cleanup != nil {
+			cleanup = res.cleanup
+		}
+		warnings = append(warnings, res.warnings...)
+		if res.indexRegistry != nil {
+			reg = res.indexRegistry
+		}
+	}
+	if reg == nil {
+		reg = host.IndexRegistry()
+	}
+	if reg != nil {
+		reg.SetRoot(root)
+	}
+	return reg, cleanup, warnings, nil
+}
+
+// idxCommonFlags are the options shared by every idx subcommand.
+type idxCommonFlags struct {
+	root     string
+	asJSON   bool
+	limit    int
+	language string
+	provider string
+	path     string
+	maps     bool
+}
+
+// addIdxFlags registers the common idx options on fs.
+func addIdxFlags(fs *flag.FlagSet, f *idxCommonFlags, withMaps bool) {
+	fs.StringVar(&f.root, "root", "", "workspace root directory (default: nearest go.mod/.git or cwd)")
+	fs.BoolVar(&f.asJSON, "json", false, "print JSON")
+	fs.IntVar(&f.limit, "limit", idxsvc.DefaultLimit, "maximum number of hits (max 500)")
+	fs.StringVar(&f.language, "language", "", "restrict to providers declaring this language")
+	fs.StringVar(&f.provider, "provider", "", "restrict to one provider id")
+	fs.StringVar(&f.path, "path", "", "restrict to providers owning this path extension")
+	if withMaps {
+		fs.BoolVar(&f.maps, "maps", false, "with build: regenerate static index maps")
+	}
+}
+
+// parseInterspersedIdx parses the subcommand flags and rejects a negative
+// limit as a usage error.
+func parseInterspersedIdx(streams IO, fs *flag.FlagSet, args []string, f *idxCommonFlags, action string) bool {
+	if err := parseInterspersed(fs, args); err != nil {
+		outWritef(streams.Stderr, "we idx %s: %v\n", action, err)
+		return false
+	}
+	if f.limit < 0 {
+		outWritef(streams.Stderr, "we idx %s: limit must not be negative\n", action)
+		return false
+	}
+	return true
 }
 
 // Run implements App.
@@ -56,27 +151,28 @@ func (idxApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
 	rest := args[1:]
+	action := ""
 	switch sub {
 	case "build", "index", "reindex":
-		return runIdxBuild(streams, rest)
+		action = "build"
 	case "check":
-		return runIdxCheck(streams, rest)
+		action = "check"
 	case "stats":
-		return runIdxStats(streams, rest)
+		action = "stats"
 	case "search":
-		return runIdxQuery(streams, "search", rest)
+		action = "search"
 	case "sym", "symbol":
-		return runIdxQuery(streams, "sym", rest)
+		action = "sym"
 	case "refs":
-		return runIdxQuery(streams, "refs", rest)
+		action = "refs"
 	case "file":
-		return runIdxQuery(streams, "file", rest)
+		action = "file"
 	case "map":
-		return runIdxQuery(streams, "map", rest)
+		action = "map"
 	case "docs":
-		return runIdxQuery(streams, "docs", rest)
+		action = "docs"
 	case "export":
-		return runIdxExport(ctx, streams, rest)
+		action = "export"
 	case "mcp":
 		return runIdxMCP(ctx, streams, rest)
 	default:
@@ -84,230 +180,157 @@ func (idxApp) Run(ctx context.Context, streams IO, args []string) int {
 		outWriteln(streams.Stderr, idxUsage)
 		return 2
 	}
+	return runIdxAction(ctx, streams, action, rest)
 }
 
-// runIdxBuild rebuilds the index cache and optionally the static maps.
-func runIdxBuild(streams IO, args []string) int {
-	fs := flag.NewFlagSet("idx build", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	var root string
-	var asJSON, writeMaps bool
-	fs.StringVar(&root, "root", "", "workspace root directory")
-	fs.BoolVar(&asJSON, "json", false, "print JSON")
-	fs.BoolVar(&writeMaps, "maps", false, "regenerate static index maps")
-	if err := parseInterspersed(fs, args); err != nil {
-		outWritef(streams.Stderr, "we idx build: %v\n", err)
-		return 2
-	}
-	if fs.NArg() > 0 {
-		outWritef(streams.Stderr, "we idx build: unexpected argument %q\n", fs.Arg(0))
-		return 2
-	}
-	resolved := idxRoot(root)
-	ind, err := idx.Build(resolved)
-	if err != nil {
-		outWritef(streams.Stderr, "we idx build: %v\n", err)
-		return 1
-	}
-	if writeMaps {
-		if err := idx.WriteMaps(ind.Root, ind); err != nil {
-			outWritef(streams.Stderr, "we idx build: maps: %v\n", err)
-			return 1
-		}
-	}
-	cache, _ := idx.CachePath(ind.Root)
-	if asJSON {
-		rep := struct {
-			Root          string `json:"root"`
-			Cache         string `json:"cache"`
-			SchemaVersion int    `json:"schema-version"`
-			Files         int    `json:"files"`
-			Decls         int    `json:"decls"`
-			Docs          int    `json:"docs"`
-			Packages      int    `json:"packages"`
-			Maps          bool   `json:"maps,omitempty"`
-		}{
-			Root: ind.Root, Cache: cache, SchemaVersion: ind.SchemaVersion,
-			Files: len(ind.Files), Decls: len(ind.Decls), Docs: len(ind.Docs),
-			Packages: len(ind.Pkgs), Maps: writeMaps,
-		}
-		return writeJSON(streams, rep)
-	}
-	outWritef(streams.Stdout, ">>> idx: %d files, %d decls, %d docs, %d packages\n",
-		len(ind.Files), len(ind.Decls), len(ind.Docs), len(ind.Pkgs))
-	outWritef(streams.Stdout, ">>> cache: %s\n", cache)
-	if writeMaps {
-		outWritef(streams.Stdout, ">>> maps: %s\n",
-			filepath.Join(ind.Root, "doc", "ai", "index"))
-	}
-	return 0
-}
-
-// runIdxCheck reports whether the cache is present and fresh.
-func runIdxCheck(streams IO, args []string) int {
-	fs := flag.NewFlagSet("idx check", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	var root string
-	var asJSON bool
-	fs.StringVar(&root, "root", "", "workspace root directory")
-	fs.BoolVar(&asJSON, "json", false, "print JSON")
-	if err := parseInterspersed(fs, args); err != nil {
-		outWritef(streams.Stderr, "we idx check: %v\n", err)
-		return 2
-	}
-	if fs.NArg() > 0 {
-		outWritef(streams.Stderr, "we idx check: unexpected argument %q\n", fs.Arg(0))
-		return 2
-	}
-	fresh, msg, err := idx.Check(idxRoot(root))
-	if err != nil {
-		outWritef(streams.Stderr, "we idx check: %v\n", err)
-		return 1
-	}
-	if asJSON {
-		code := writeJSON(streams, map[string]any{"fresh": fresh, "message": msg})
-		if code != 0 {
-			return code
-		}
-		if !fresh {
-			return 1
-		}
-		return 0
-	}
-	outWriteln(streams.Stdout, msg)
-	if !fresh {
-		return 1
-	}
-	return 0
-}
-
-// runIdxStats prints the cache state without rebuilding it.
-func runIdxStats(streams IO, args []string) int {
-	fs := flag.NewFlagSet("idx stats", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	var root string
-	var asJSON bool
-	fs.StringVar(&root, "root", "", "workspace root directory")
-	fs.BoolVar(&asJSON, "json", false, "print JSON")
-	if err := parseInterspersed(fs, args); err != nil {
-		outWritef(streams.Stderr, "we idx stats: %v\n", err)
-		return 2
-	}
-	if fs.NArg() > 0 {
-		outWritef(streams.Stderr, "we idx stats: unexpected argument %q\n", fs.Arg(0))
-		return 2
-	}
-	resolved := idxRoot(root)
-	st := idx.Stats(resolved)
-	if st.State == "fresh" {
-		if ind, lerr := idx.Load(resolved); lerr == nil {
-			for _, f := range ind.Files {
-				if f.Partial {
-					outWritef(streams.Stderr, "we idx stats: %v\n", idx.ErrPartial)
-					return 1
-				}
-			}
-		}
-	}
-	if asJSON {
-		if code := writeJSON(streams, st); code != 0 {
-			return code
-		}
-	} else {
-		outWriteln(streams.Stdout, st.Text())
-	}
-	if st.State == "missing" || st.State == "error" {
-		return 1
-	}
-	return 0
-}
-
-// runIdxQuery executes one query subcommand.
-func runIdxQuery(streams IO, action string, args []string) int {
+// runIdxAction parses the common flags of one subcommand and executes the
+// facade action.
+func runIdxAction(ctx context.Context, streams IO, action string, args []string) int {
 	fs := flag.NewFlagSet("idx "+action, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var root string
-	var asJSON bool
-	var limit int
-	fs.StringVar(&root, "root", "", "workspace root directory")
-	fs.BoolVar(&asJSON, "json", false, "print JSON")
-	fs.IntVar(&limit, "limit", idx.DefaultLimit, "maximum number of hits")
-	if err := parseInterspersed(fs, args); err != nil {
-		outWritef(streams.Stderr, "we idx %s: %v\n", action, err)
+	var f idxCommonFlags
+	addIdxFlags(fs, &f, action == "build")
+	if !parseInterspersedIdx(streams, fs, args, &f, action) {
 		return 2
 	}
 	query := strings.Join(fs.Args(), " ")
-	if strings.TrimSpace(query) == "" && (action == "search" || action == "sym" || action == "refs" || action == "file") {
-		outWritef(streams.Stderr, "we idx %s: query is required\n", action)
-		return 2
+	switch action {
+	case "build", "check", "stats", "export":
+		if fs.NArg() > 0 {
+			outWritef(streams.Stderr, "we idx %s: unexpected argument %q\n", action, fs.Arg(0))
+			return 2
+		}
+	case "search", "sym", "refs":
+		if strings.TrimSpace(query) == "" {
+			outWritef(streams.Stderr, "we idx %s: query is required\n", action)
+			return 2
+		}
+	case "file":
+		if strings.TrimSpace(query) == "" {
+			outWriteln(streams.Stderr, "we idx file: path is required")
+			return 2
+		}
+		f.path = strings.TrimSpace(query)
 	}
-	if limit <= 0 {
-		limit = idx.DefaultLimit
+	root := idxRoot(f.root)
+	reg, cleanup, warnings, err := idxLoadFacade(root)
+	if cleanup != nil {
+		defer cleanup()
 	}
-	resp, err := idx.Run(idxRoot(root), action, query, limit)
+	for _, w := range warnings {
+		outWritef(streams.Stderr, "warning: %s\n", w)
+	}
 	if err != nil {
 		outWritef(streams.Stderr, "we idx %s: %v\n", action, err)
 		return 1
 	}
-	if asJSON {
-		if code := writeJSON(streams, resp); code != 0 {
-			return code
-		}
-		if resp.Count == 0 && resp.Stats == nil {
+	if reg == nil || !reg.HasActive() {
+		outWritef(streams.Stderr, "we idx: %s\n", idxsvc.NoProviderDiagnostic)
+		return 1
+	}
+	req := idxsvc.Request{
+		Action:   action,
+		Query:    query,
+		Path:     strings.TrimSpace(f.path),
+		Language: strings.TrimSpace(f.language),
+		Provider: strings.TrimSpace(f.provider),
+		Limit:    f.limit,
+	}
+	res, runErr := reg.Run(ctx, req)
+	if runErr != nil {
+		outWritef(streams.Stderr, "we idx %s: %v\n", action, runErr)
+		return 1
+	}
+	if action == "build" && f.maps {
+		if merr := idxmaps.Write(root); merr != nil {
+			outWritef(streams.Stderr, "we idx build: maps: %v\n", merr)
 			return 1
 		}
-		return 0
 	}
-	outWriteln(streams.Stdout, resp.Text())
-	if resp.Count == 0 && resp.Stats == nil {
+	if err := writeIdxResult(streams, action, f.asJSON, res, f.maps, root); err != nil {
+		outWritef(streams.Stderr, "we idx %s: %v\n", action, err)
 		return 1
+	}
+	switch action {
+	case "check":
+		if idxResultStale(res) {
+			return 1
+		}
+	case "search", "sym", "refs", "file", "map", "docs":
+		if len(res.Records) == 0 {
+			return 1
+		}
 	}
 	return 0
 }
 
-// runIdxExport writes the v2-compatible snapshot JSON to stdout atomically.
-func runIdxExport(ctx context.Context, streams IO, args []string) int {
-	fs := flag.NewFlagSet("idx export", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	var root string
-	fs.StringVar(&root, "root", "", "workspace root directory")
-	if err := parseInterspersed(fs, args); err != nil {
-		outWritef(streams.Stderr, "we idx export: %v\n", err)
-		return 2
+// idxResultStale reports whether a check result is stale or incomplete.
+func idxResultStale(res idxsvc.Result) bool {
+	var summary idxsvc.BuildSummary
+	if len(res.JSON) > 0 && json.Unmarshal(res.JSON, &summary) == nil {
+		return summary.Stale
 	}
-	if fs.NArg() > 0 {
-		outWritef(streams.Stderr, "we idx export: unexpected argument %q\n", fs.Arg(0))
-		return 2
+	for _, st := range res.Providers {
+		if st.Status != idxsvc.StatusComplete || st.State != "fresh" {
+			return true
+		}
 	}
-	data, err := idx.ExportJSONContext(ctx, idxRoot(root))
-	if err != nil {
-		outWritef(streams.Stderr, "we idx export: %v\n", err)
-		return 1
-	}
-	data = append(data, '\n')
-	if _, err := streams.Stdout.Write(data); err != nil {
-		outWritef(streams.Stderr, "we idx export: %v\n", err)
-		return 1
-	}
-	return 0
+	return false
 }
 
-// runIdxMCP runs the stdio JSON-RPC 2.0 MCP bridge for other agents.
+// writeIdxResult prints a facade result as text or JSON.
+func writeIdxResult(streams IO, action string, asJSON bool, res idxsvc.Result, maps bool, root string) error {
+	if asJSON {
+		data := res.JSON
+		if len(data) == 0 {
+			var err error
+			data, err = json.Marshal(res)
+			if err != nil {
+				return err
+			}
+		}
+		_, err := streams.Stdout.Write(append(data, '\n'))
+		return err
+	}
+	if res.Text != "" {
+		if _, err := io.WriteString(streams.Stdout, res.Text+"\n"); err != nil {
+			return err
+		}
+	}
+	if action == "build" && maps {
+		outWritef(streams.Stdout, "maps: %s\n", filepath.Join(root, "doc", "ai", "index"))
+	}
+	return nil
+}
+
+// runIdxMCP runs the stdio JSON-RPC 2.0 MCP bridge for other agents. The
+// bridge starts even without an active index provider; tool calls then fail
+// with the explicit no-provider diagnostic.
 func runIdxMCP(ctx context.Context, streams IO, args []string) int {
 	fs := flag.NewFlagSet("idx mcp", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var root string
-	fs.StringVar(&root, "root", "", "workspace root directory")
-	if err := parseInterspersed(fs, args); err != nil {
-		outWritef(streams.Stderr, "we idx mcp: %v\n", err)
+	var f idxCommonFlags
+	addIdxFlags(fs, &f, false)
+	if !parseInterspersedIdx(streams, fs, args, &f, "mcp") {
 		return 2
 	}
 	if fs.NArg() > 0 {
 		outWritef(streams.Stderr, "we idx mcp: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
-	resolved := idxRoot(root)
-	if err := idx.ServeMCP(ctx, resolved, version.BuildInfo(), streams.Stdin, streams.Stdout); err != nil {
+	root := idxRoot(f.root)
+	reg, cleanup, warnings, err := idxLoadFacade(root)
+	if cleanup != nil {
+		defer cleanup()
+	}
+	for _, w := range warnings {
+		outWritef(streams.Stderr, "warning: %s\n", w)
+	}
+	if err != nil {
+		outWritef(streams.Stderr, "we idx mcp: %v\n", err)
+		return 1
+	}
+	if err := idxsvc.ServeMCP(ctx, reg, version.BuildInfo(), streams.Stdin, streams.Stdout); err != nil {
 		outWritef(streams.Stderr, "we idx mcp: %v\n", err)
 		return 1
 	}

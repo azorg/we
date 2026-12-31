@@ -412,27 +412,43 @@ tags: [cli, команды, флаги, env, reference]
 
 - usage: `we idx <build|check|stats|search|sym|refs|file|map|docs|export|mcp> [options]`
 - Build and query the workspace index (code and documents)
-- Indexes source declarations (Go, C, C++, Rust, Lua, C#, JavaScript, TypeScript, Bash, Python via built-in or user language analyzers) and Markdown/text/man documents into a local SQLite store outside git (${XDG_CACHE_HOME:-~/.cache}/we-idx-db/<workspace-hash>.db, mode 0600) and refreshes it automatically from valid file content or size/mtime, git HEAD and handler versions before queries. Results use compact path:start-end ranges; symlinks, non-text files and secret files are not indexed and secret-like values are redacted. Subcommands: build (full rebuild; --maps regenerates static package/document maps), check (exit 1 when missing or stale), stats, search <text>, sym <name>, refs <name>, file <path>, map [filter], docs [filter], export (print a v2-compatible JSON snapshot), mcp (stdio JSON-RPC 2.0 MCP server for other agents with tools search, symbol, refs, file, map, docs, stats).
+- Builds and queries the workspace index through external index provider extensions (for example index-go, index-c-family, index-rust, index-docs). Each provider owns its language analyzers and private SQLite store outside git; the host selects providers by action and filters, validates untrusted provider replies, merges and deduplicates records and redacts secret-like values. Results use compact path:start-end ranges (refs use path:line); symlinks, binary and secret files are not indexed. Subcommands: build (refresh the provider index; --maps regenerates static package/document maps), check (exit 1 when the index is missing or stale), stats, search <text>, sym <name>, refs <name>, file <path>, map [filter], docs [filter], export (print a JSON snapshot), mcp (stdio JSON-RPC 2.0 MCP server for other agents with tools search, symbol, refs, file, map, docs, stats). Without an enabled index provider the command prints an explicit diagnostic and exits 1.
 - subcommands:
-  - `build` — rebuild the index cache (--maps writes static index maps)
-  - `check` — exit 1 when the cache is missing or stale
-  - `stats` — show cache state, schema version and counts
+  - `build` — refresh the provider index (--maps writes static index maps)
+  - `check` — exit 1 when the index is missing or stale
+  - `stats` — show per-provider state, contract version and counters
   - `search <text>` — search declarations and documents
   - `sym <name>` — declarations of a symbol (func/type/const/var)
   - `refs <name>` — all mentions in indexed sources and documents
   - `file <path>` — declarations, sections and document entry of a file
   - `map [filter]` — package map (files, tests, lines)
   - `docs [filter]` — document index (path, lines, title)
-  - `export` — print a v2-compatible JSON snapshot of the index
+  - `export` — print a JSON snapshot of the index
   - `mcp` — run the stdio JSON-RPC 2.0 index MCP server
 - env:
-  - `WEIDX_CACHE` — override the index cache directory
-  - `WE_IDX_ANALYZERS_DIR` — user index language analyzers directory (default $WE_AGENT_DIR/ext-idx)
-  - `XDG_CACHE_HOME` — cache base directory (default ~/.cache)
+  - `WE_AGENT_DIR` — agent directory (default ~/.we)
+  - `WE_LOG_FILE` — optional private log file (default: stderr or interactive transcript)
+  - `WE_PROVIDER` — override default provider name
+  - `WE_MODEL` — override default model identifier
+  - `WE_BASE_URL` — override provider API base URL
+  - `WE_PERMISSION_MODE` — tool permission mode (chat|ask|read-all|accept-edits|full-access|all)
+  - `WE_MAX_TOKENS` — maximum tokens per model response
+  - `WE_MAX_STEPS` — maximum model/tool steps per run
+  - `WE_SESSION_DIR` — session storage directory override
+  - `WE_LOG_LEVEL` — xlog level; WE_LOG_* configures xlog (default format: tint)
+  - `WE_OFFLINE` — disable startup network operations (1/true)
+  - `WE_VERBOSE` — force verbose startup diagnostics (1/true)
+  - `OPENAI_API_KEY` — credential for OpenAI-compatible providers
+  - `ANTHROPIC_API_KEY` — credential for Anthropic Messages providers
+  - `GOOGLE_API_KEY` — credential for Google Generative AI providers
+  - `GEMINI_API_KEY` — fallback credential for Google Generative AI
 - options:
   - `--root <string>` — workspace root directory (default: nearest go.mod/.git or cwd)
   - `--json <bool>` — print JSON
   - `--limit <int> = 200` — maximum number of hits (max 500)
+  - `--language <string>` — restrict to providers declaring this language
+  - `--provider <string>` — restrict to one provider id
+  - `--path <string>` — restrict to providers owning this path extension
   - `--maps <bool>` — with build: regenerate static index maps
 - examples:
   - `we idx build`
@@ -440,8 +456,8 @@ tags: [cli, команды, флаги, env, reference]
   - `we idx stats`
   - `we idx search workspace index`
   - `we idx sym ServeMCP`
-  - `we idx refs ParseDirective`
-  - `we idx file internal/idx`
+  - `we idx refs ServeMCP`
+  - `we idx file internal/idxsvc`
   - `we idx map internal/cmd`
   - `we idx docs SPEC`
   - `we idx export`
