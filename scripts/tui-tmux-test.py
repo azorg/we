@@ -156,6 +156,8 @@ class Tmux:
         self.env = os.environ.copy()
         self.env["TMUX_TMPDIR"] = self.tmp
         self.env["TERM"] = "xterm-256color"
+        # Keep the TUI sessions hermetic: no zero-config local LLM fallback.
+        self.env["WE_LOCAL_LLM"] = "off"
         self.width = width
         self.height = height
 

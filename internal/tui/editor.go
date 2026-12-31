@@ -642,7 +642,7 @@ func (s *session) moveToVisualRow(rows []editorVisualRow, row, col, targetRow in
 // question whose answers must not be stored in or recalled from the shared
 // chat input history.
 func (s *session) inputHistoryDisabled() bool {
-	if s.wizard || s.energyWizard || s.trustPrompt || s.initPrompt != nil || s.trustMenu != nil ||
+	if s.wizard || s.energyWizard || s.trustPrompt || s.initPrompt != nil || s.minillmOffer != nil || s.trustMenu != nil ||
 		s.cfgMenu != nil || s.modelMenu != nil || s.picker != "" ||
 		s.pendingApproval != nil || s.pendingRedaction != nil ||
 		s.searchOpen || s.observing != "" {
@@ -1002,6 +1002,20 @@ func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.
 			return
 		}
 	}
+	if s.minillmOffer != nil && len(s.editBuffer) == 0 {
+		switch b {
+		case 'y', 'Y':
+			if out := s.answerMinillmDownload("y"); out != "" {
+				s.sayService(out)
+			}
+			return
+		case 'n', 'N':
+			if out := s.answerMinillmDownload("n"); out != "" {
+				s.sayService(out)
+			}
+			return
+		}
+	}
 	if s.trustMenu != nil {
 		if s.trustMenu.stage == "resource" {
 			if b == 27 {
@@ -1266,7 +1280,12 @@ func (s *session) shortcutEditor(ctx context.Context) ext.ShortcutEditor {
 				if len(s.editBuffer) != 0 || strings.TrimSpace(text) == "" || !s.rawMode || s.opts.Executor == nil || s.execDone == nil {
 					return nil
 				}
-				return func() { s.recordPrompt(text); s.beginUserGroup(text); s.startPreparedExec(ctx, text, text, nil) }
+				return func() {
+					s.recordHistory(text)
+					s.recordPrompt(text)
+					s.beginUserGroup(text)
+					s.startPreparedExec(ctx, text, text, nil)
+				}
 			}
 			if len(s.editBuffer) > 64<<10 || s.cursor < 0 || s.cursor > len(s.editBuffer) {
 				return nil
@@ -1307,6 +1326,10 @@ func (s *session) shortcutEditor(ctx context.Context) ext.ShortcutEditor {
 
 func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
 	key = normalizeKeyName(key)
+	if s.minillmRun != nil && s.keyAction(key) == "app.interrupt" {
+		s.minillmRun.cancel()
+		return
+	}
 	if s.compacting != nil {
 		switch s.keyAction(key) {
 		case "app.interrupt":

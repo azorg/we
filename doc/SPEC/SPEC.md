@@ -1783,6 +1783,19 @@ pi/opencode/codewhale.
   в настройках/мастере; явный `--model` и выбор модели в сессии имеют
   приоритет над `default-model`. Проверка: unit-тесты config/resolve,
   CLI↔TUI round-trip, `AC-CFG-03`.
+
+**Runtime-псевдомодель `we/minillm`.** Runtime-only провайдер `we` с
+единственной моделью `minillm` (`we/minillm`) существует только в памяти
+процесса (`config.RuntimeProviders`), MUST NOT сохраняться в `models.yaml`
+и MUST NOT появляться в `ListModels`, `/model`, `/models` и
+`we models list`; имя провайдера `we` зарезервировано. Доступ к
+псевдомодели: TUI `/minillm [on|status|off] [-c N|--context N] [--full]`,
+CLI `we minillm [status]`, флаги `we run --minillm`/`we tui --minillm`
+(`--minillm-full`, `--minillm-context N`); для `we/minillm` по умолчанию
+действует компактный профиль промпта (без `AGENTS.md`, каталога навыков и
+инструментов), окно контекста 16384. Нормативные требования и
+критерии приёмки — §8 `minillm/doc/SPEC/SPEC.md` (требования
+`REQ-MINILLM-*` и `AC-MINILLM-*`, ADR-0096, ADR-0097, `D-313`, `D-314`).
 - `REQ-CFG-013 (MUST)` **Тарифы и энергопараметры модели: схема и
   управление из CLI/TUI.** В `models.yaml` (`providers.<p>.models.<m>`)
   MUST поддерживаться необязательные `input-cost`, `output-cost`,

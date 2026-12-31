@@ -16,6 +16,7 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/localllm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
@@ -48,7 +49,8 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	var sessSel sessionSelection
 	var resFlags resourceFlags
 	var noMCP, noContextFiles, noTools, noBuiltinTools bool
-	var approveProject, noApproveProject, fullAccess, yolo, auto bool
+	var approveProject, noApproveProject, fullAccess, yolo, auto, minillm, minillmFull bool
+	var minillmContext int
 	var toolkit, excludeTools stringListFlag
 	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask|read-all, accept-edits, full-access|all")
@@ -78,6 +80,9 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.BoolVar(&approveProject, "a", false, "alias for --approve")
 	fs.BoolVar(&noApproveProject, "no-approve", false, "do not trust project resources for this TUI run only")
 	fs.BoolVar(&noApproveProject, "na", false, "alias for --no-approve")
+	fs.BoolVar(&minillm, "minillm", false, "use the runtime we/minillm pseudo-model (requires we-minillm)")
+	fs.BoolVar(&minillmFull, "minillm-full", false, "with --minillm: use the full prompt profile (AGENTS.md, skills, tools) instead of the compact one")
+	fs.IntVar(&minillmContext, "minillm-context", 0, "with --minillm: context window in tokens (default 16384)")
 	cleanArgs, extFlagVals, ferr := extractExtensionFlags(fs, args, true)
 	if ferr != nil {
 		outWritef(streams.Stderr, "we tui: %v\n", ferr)
@@ -105,6 +110,18 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	if approveProject && noApproveProject {
 		outWriteln(streams.Stderr, "we tui: --approve and --no-approve cannot be combined")
+		return 2
+	}
+	if minillm && strings.TrimSpace(modelRef) != "" {
+		outWriteln(streams.Stderr, "we tui: cannot combine --minillm with --model")
+		return 2
+	}
+	if (minillmFull || minillmContext != 0) && !minillm {
+		outWriteln(streams.Stderr, "we tui: --minillm-full and --minillm-context require --minillm")
+		return 2
+	}
+	if minillmContext != 0 && (minillmContext < 512 || minillmContext > 32768) {
+		outWriteln(streams.Stderr, "we tui: --minillm-context must be an integer in 512..32768")
 		return 2
 	}
 	if !sessSel.validate("we tui", streams) {
@@ -165,6 +182,34 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		for _, w := range applyManifestProvidersToConfig(&cfg, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions) {
 			outWritef(streams.Stderr, "we tui: %s\n", w)
 		}
+	}
+	rt := localllm.NewRuntime(agentDir)
+	defer rt.Close()
+	minillmOffer := false
+	if minillm {
+		if minillmContext > 0 {
+			rt.SetContext(minillmContext)
+		}
+		if _, err := rt.Ensure(); err != nil {
+			outWritef(streams.Stderr, "we tui: we/minillm is not available: %v\n", err)
+			return 2
+		}
+	} else {
+		note, stopLocalLLM := localllm.ApplyFallback(&cfg, agentDir, true)
+		defer stopLocalLLM()
+		if note != "" {
+			outWritef(streams.Stderr, "we tui: %s\n", note)
+		} else if len(cfg.ListModels()) == 0 && localllm.MinillmNeedsDownload(agentDir) {
+			minillmOffer = true
+		}
+	}
+	rt.Register(&cfg)
+	if minillm {
+		modelRef = localllm.RuntimeRef
+	}
+	controller := &minillmController{rt: rt, workDir: workDir, trustedProject: trustedProject}
+	if minillm {
+		controller.SetOptions(minillmContext, minillmFull)
 	}
 	if thinkingFlag != "" && llm.NormalizeThinking(thinkingFlag) == "" {
 		outWritef(streams.Stderr, "we tui: invalid --thinking %q (off|minimal|low|medium|high|xhigh|max)\n", thinkingFlag)
@@ -350,6 +395,8 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		workDir = canonical
 		trustedProject = trusted
+		controller.workDir = canonical
+		controller.trustedProject = trusted
 		cfg = newCfg
 		noContext = noContextFiles || !trusted
 		roles = loadAgentRolesWithTrust(canonical, trusted)
@@ -408,7 +455,9 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		modelRef = resolvedModel.Ref
 		if explicitModel {
-			_ = config.RecordLastModel(agentDir, modelRef)
+			if prov, _, _, perr := config.ParseModelRef(modelRef); perr != nil || !cfg.IsRuntimeProvider(prov) {
+				_ = config.RecordLastModel(agentDir, modelRef)
+			}
 		}
 	}
 	host.setModelRef(modelRef)
@@ -448,6 +497,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			return "", err
 		}
 		_ = host.applyProvidersToConfig(&curCfg)
+		rt.Register(&curCfg)
 		ctx, err = withWebTransport(ctx, curCfg)
 		if err != nil {
 			return "", err
@@ -467,6 +517,12 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		skillCatalogMu.RLock()
 		catalog := append([]core.SkillCatalogEntry(nil), skillCatalog...)
 		skillCatalogMu.RUnlock()
+		noContextPreview := noContext
+		if minillmCompactProfile(resolved.Ref, controller.Full()) {
+			activeRegistry = tools.NewRegistry()
+			catalog = nil
+			noContextPreview = true
+		}
 		req, err := core.PreviewRequestContext(ctx, core.Options{
 			RequestAppenders:           extRes.appenders,
 			ContextWindow:              resolved.ContextWindow,
@@ -489,7 +545,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			InlineImageHint:    tui.InlineImageHintFrom(ctx),
 			Skills:             catalog,
 			Subagents:          newSubagents(core.PermissionChat, nil),
-			NoContextFiles:     noContext,
+			NoContextFiles:     noContextPreview,
 			Thinking:           clampThinking(curCfg, resolved, resolved.Thinking),
 			Attachments:        attachments,
 			ModelInput:         resolved.ModelConfig.Input,
@@ -509,6 +565,13 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			return "", err
 		}
 		_ = host.applyProvidersToConfig(&curCfg)
+		rt.Register(&curCfg)
+		if isRuntimeMinillmRef(ref) {
+			if _, err := rt.Ensure(); err != nil {
+				return "", err
+			}
+			rt.Register(&curCfg)
+		}
 		resolved, err := curCfg.Resolve(ref)
 		if err != nil {
 			return "", err
@@ -549,6 +612,13 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			return core.Result{}, err
 		}
 		_ = host.applyProvidersToConfig(&curCfg)
+		rt.Register(&curCfg)
+		if isRuntimeMinillmRef(ref) {
+			if _, err := rt.Ensure(); err != nil {
+				return core.Result{}, err
+			}
+			rt.Register(&curCfg)
+		}
 		ctx, err = withWebTransport(ctx, curCfg)
 		if err != nil {
 			return core.Result{}, err
@@ -635,6 +705,13 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		skillCatalogMu.RLock()
 		catalog := append([]core.SkillCatalogEntry(nil), skillCatalog...)
 		skillCatalogMu.RUnlock()
+		noContextRun := noContext
+		if minillmCompactProfile(resolved.Ref, controller.Full()) {
+			activeRegistry = tools.NewRegistry()
+			catalog = nil
+			runSubagents = nil
+			noContextRun = true
+		}
 		agent, agentErr := core.NewAgent(core.Options{
 			WorkDir:                    workDir,
 			Model:                      resolved.Model,
@@ -658,7 +735,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Subagents:                  runSubagents,
 			RedactionApprover:          redApprover,
 			SubagentEvents:             subagentEvent,
-			NoContextFiles:             noContext,
+			NoContextFiles:             noContextRun,
 			Pricing:                    pricingFromModel(resolved.ModelConfig),
 			Thinking:                   effectiveThinking,
 			OnEvent:                    wrappedEvent,
@@ -759,6 +836,8 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Thinking:       initialThinking,
 		Mode:           mode,
 		Executor:       executor,
+		Minillm:        controller,
+		MinillmOffer:   minillmOffer,
 		ChangeWorkDir:  changeWorkDir,
 		Queue:          queueCtrl,
 		Previewer:      previewer,
@@ -768,16 +847,29 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			if webEnabled {
 				active = webRegistry
 			}
+			if isRuntimeMinillmRef(ref) {
+				if _, err := rt.Ensure(); err == nil {
+					rt.Register(&cfg)
+				}
+			}
 			resolved, _ := cfg.Resolve(ref)
 			skillCatalogMu.RLock()
 			catalog := append([]core.SkillCatalogEntry(nil), skillCatalog...)
 			skillCatalogMu.RUnlock()
+			noContextBase := noContext
+			subagentsBase := newSubagents(core.PermissionChat, nil)
+			if minillmCompactProfile(resolved.Ref, controller.Full()) {
+				active = tools.NewRegistry()
+				catalog = nil
+				subagentsBase = nil
+				noContextBase = true
+			}
 			return core.BaseContextTokens(core.Options{
 				WorkDir: workDir, Registry: active, Redaction: engine,
 				Model: resolved.Model, Provider: resolved.Provider, ModelName: resolved.ModelConfig.Name,
-				SystemPrompt: systemText, AppendSystemPrompt: appendText, NoContextFiles: noContext,
+				SystemPrompt: systemText, AppendSystemPrompt: appendText, NoContextFiles: noContextBase,
 				InlineImageHint: imageHint, RenderHint: renderHint,
-				Skills: catalog, Subagents: newSubagents(core.PermissionChat, nil),
+				Skills: catalog, Subagents: subagentsBase,
 			})
 		},
 

@@ -32,7 +32,7 @@ man-страниц RU/EN. Единственный источник истины
 
 | Группа | Команды | Назначение |
 |---|---|---|
-| Models/settings | `/ext`, `/model`, `/thinking`, `/scoped-models`, `/config`, `/models`, `/keys`, `/mcp`, `/permissions`, `/trust`, `/auth`, `/redaction` | активная модель сессии (выбор через `pkg/menu`, без сохранения `default-model`), thinking, область моделей; команды по файлам состояния (`/<команда> [<путь> [<значение>]|unset <путь>|<операции>]`): `/config` (`config.yaml`), `/models` (`models.yaml`), `/keys` (`keybindings.yaml`), `/mcp` (`mcp.yaml`), `/permissions` (`permissions.yaml`), `/trust` (`trust.yaml`), `/auth` (`auth.yaml`), `/redaction` (операции политики) |
+| Models/settings | `/ext`, `/model`, `/minillm`, `/thinking`, `/scoped-models`, `/config`, `/models`, `/keys`, `/mcp`, `/permissions`, `/trust`, `/auth`, `/redaction` | активная модель сессии (выбор через `pkg/menu`, без сохранения `default-model`), runtime-псевдомодель `we/minillm` (`/minillm [on|status|off]`, без записи `models.yaml`), thinking, область моделей; команды по файлам состояния (`/<команда> [<путь> [<значение>]|unset <путь>|<операции>]`): `/config` (`config.yaml`), `/models` (`models.yaml`), `/keys` (`keybindings.yaml`), `/mcp` (`mcp.yaml`), `/permissions` (`permissions.yaml`), `/trust` (`trust.yaml`), `/auth` (`auth.yaml`), `/redaction` (операции политики) |
 | Privacy | `/priv-guard [on\|off\|status]` | показать, отключить или включить защиту `bash` от повышения привилегий до конца процесса; без аргументов и `status` только показывает состояние, без записи в конфигурацию (`REQ-SEC-059`) |
 | Privacy | `/preview-request` | предпросмотр маскированного запроса провайдеру без отправки |
 | Web | `/web` | встроенные `web_search`/`web_fetch`: `/web on` включает, `/web off` выключает, `/web status` показывает состояние в текущей сессии (по умолчанию при старте выключено; `REQ-TOOL-004`); переключение во время `Working` применяется к текущему `Run` со следующего шага модели (`D-158`) |
@@ -132,6 +132,28 @@ prompt при старте/действии сохраняется и не яв�
   сохраняет `default-model` (значение по умолчанию меняется через
   `/models default-model <ref>` или команду `/models`);
   сохранение через `Ctrl+S`/действие `app.model.save` удалено.
+- `/minillm [on|status|off] [-c N|--context N] [--full]` —
+  runtime-псевдомодель `we/minillm` (§8 `minillm/doc/SPEC/SPEC.md`,
+  ADR-0096, ADR-0097): `-c N`/`--context N`/`--context=N` задают окно
+  контекста в токенах (512..32768, по умолчанию 16384), `--full` включает
+  полный профиль промпта (без флага — компактный: без `AGENTS.md`,
+  каталога навыков и инструментов). Без аргументов или `on` проверяет
+  доступность `we-minillm` (проба уже запущенного сервера или запуск
+  `we-minillm serve` с выбранным окном), регистрирует runtime-провайдер
+  `we` в конфигурации сессии и переключает активную модель сессии на
+  `we/minillm` с событием `model_select`; если весов нет, предлагает
+  загрузку y/N (y/1 — `qwen3-0.6b`, 2/3 — `qwen3-1.7b`/`qwen3-4b`, n —
+  отказ); при прочей недоступности — `error: minillm unavailable:
+  <причина>` и модель не меняется; `status` сообщает доступность без
+  запуска процесса; `off` возвращает настроенную по умолчанию модель
+  (`error: no configured default model to switch to (use /model <ref>)`,
+  если её нет); неизвестные аргументы — `error: usage: /minillm
+  [on|status|off] [-c N|--context N] [--full]`, неверное `-c` — `error:
+  context must be an integer in 512..32768`; без контроллера — `error:
+  minillm is not available in this session`. Команда не пишет
+  `models.yaml` и `last-model`; `we/minillm` не добавляется в `/model`,
+  `/models` и `we models list` (`RuntimeProviders` только в памяти, имя
+  провайдера `we` зарезервировано).
 - Для `/web` подсказываются аргументы `on` и `off`; `/web on` включает
   встроенные `web_search`/`web_fetch` в текущей сессии, `/web off`
   выключает их (по умолчанию при старте/новой сессии выключены;

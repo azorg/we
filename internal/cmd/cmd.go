@@ -469,10 +469,12 @@ func builtinApplets() map[string]App {
 		"say-list":               flatVoiceApp{name: "say-list"},
 		"say-select":             flatVoiceApp{name: "say-select"},
 		"say-read":               flatVoiceApp{name: "say-read"},
+		"say-lang":               flatVoiceApp{name: "say-lang"},
 		"say-engine":             flatVoiceApp{name: "say-engine"},
 		"say-player":             flatVoiceApp{name: "say-player"},
 		"say-settings":           flatVoiceApp{name: "say-settings"},
 		"say-stop":               flatVoiceApp{name: "say-stop"},
+		"minillm":                minillmApp{},
 	}
 	for name, app := range fileCommandApplets() {
 		applets[name] = app

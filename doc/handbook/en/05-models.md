@@ -54,6 +54,78 @@ Supported APIs: `anthropic-messages`, `openai-completions`,
 - For a self-signed gateway — explicit opt-in `tls-insecure` on the provider
   or model (false by default); warning in the log and `we doctor`.
 
+## Zero-config local model
+
+When `~/.we/models.yaml` has no configured models, `we` picks a local LLM on
+loopback:
+
+1. Ollama — probes `GET /api/tags` on `WE_OLLAMA_URL` (default
+   `http://127.0.0.1:11434`).
+2. OpenAI-compatible server (llama.cpp) — probes `GET /v1/models` on
+   `WE_LLAMACPP_URL` (default `http://127.0.0.1:8080/v1`).
+3. A running `we-minillm` — probes `GET /v1/models` on `WE_MINILLM_URL`
+   (default `http://127.0.0.1:11435`); a server answering with
+   `owned_by: we-minillm` is reused as the runtime pseudo-model
+   `we/minillm` and no second process is started.
+4. `we-minillm serve` — spawned as a child process only when `we-minillm` is
+   not running, the `we-minillm` executable (`WE_MINILLM_BIN`, next to `we`
+   or in `PATH`) and the weights `WE_MINILLM_MODEL`, or the newest catalog
+   `*.gguf` in `<agentDir>/models` / `~/.we/models` (`Qwen3-0.6B-Q4_K_M.gguf`,
+   `Qwen3-1.7B-Q4_K_M.gguf`, `Qwen3-4B-Q4_K_M.gguf`), exist.
+
+`WE_LOCAL_LLM` selects the mode: `auto` (default), `off` (disable the
+automatic fallback), `ollama`, `llamacpp`, `minillm`. Only loopback
+addresses are probed. The `we-minillm` source gives the runtime
+pseudo-model `we/minillm` (an empty `default-model` is filled with
+`we/minillm`); Ollama and llama.cpp give the provider `local/<model>`.
+
+### Explicit choice of `we/minillm`
+
+The runtime pseudo-model `we/minillm` (provider `we`, API
+`openai-completions`, context 16384 by default) lives only in process
+memory: it is never written to `models.yaml` and never appears in `/model`,
+`/models` or `we models list`; the provider name `we` is reserved in
+`models.yaml`. The pseudo-model resolves only while `we-minillm` is
+available (already running or startable from the executable file and the weights).
+
+```bash
+we minillm               # availability of we/minillm (exit 0/1)
+we run --minillm "..."   # explicitly select we/minillm
+we tui --minillm         # explicitly select we/minillm in the TUI
+we run --minillm --minillm-full --minillm-context 16384 "..."
+```
+
+- `/minillm [on|status|off] [-c N|--context N] [--full]` in the TUI: `on` (or
+  no arguments) activates `we/minillm` in the current session, `status`
+  reports availability without starting a process, `off` returns to the
+  configured model; `models.yaml` and `last-model` are not modified.
+- Compact prompt profile by default: for `we/minillm` no `AGENTS.md`/`CLAUDE.md`,
+  skill catalog or tool schemas are sent; `--full` or `--minillm-full`
+  restores the full prompt; the context window is `-c N` /
+  `--minillm-context N` (512..32768, default 16384).
+- Download only with consent: `/minillm` without weights and the first
+  `we tui` launch with an empty `models.yaml` ask `y/N` (y — the default
+  model, 2/3 — `qwen3-1.7b`/`qwen3-4b`, n — skip); `we run` never downloads.
+- `WE_LOCAL_LLM=off` disables only the automatic fallback: explicit
+  `/minillm`, `we minillm` and `--minillm` keep working.
+- `we-minillm` accepts `minillm` as a model alias
+  (`/v1/chat/completions`, `/v1/models/minillm`); `/v1/models` includes
+  `context_window`.
+- `make install` builds and installs `we-minillm` next to `we`
+  (`make uninstall` removes it, Linux only).
+
+```bash
+make build-minillm                  # bin/we-minillm (separate module, Linux only)
+we-minillm models                   # catalog: qwen3-0.6b, qwen3-1.7b, qwen3-4b
+we-minillm download                 # Qwen3-0.6B Q4_K_M weights (Apache-2.0) to ~/.we/models
+we-minillm download -model qwen3-1.7b
+we-minillm serve                    # OpenAI-compatible API on 127.0.0.1, context 16384
+```
+
+`we-minillm download` prints the source URL, size, SHA-256 and target path;
+on failure it prints the same information with manual download instructions
+(`curl`/`wget`, optionally via a proxy, `sha256sum` check).
+
 ## Local models and diagnostics
 
 - Ollama: `we models provider add local --api ollama --base-url http://127.0.0.1:11434`.

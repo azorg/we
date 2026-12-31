@@ -165,6 +165,22 @@ JSON-RPC 2.0 MCP-сервер для других агентов.
 [on|off|once|toggle|status]\fR; \fBonce\fR проговаривает следующий
 ответ и выключает чтение), настройки движка и проигрывателя и остановка
 воспроизведения.
+.TP
+.B minillm \fR[status]
+Показать доступность локальной runtime-псевдомодели \fBwe/minillm\fR и
+исполняемого файла \fBwe-minillm\fR: код 0 — доступно (запущенный сервер
+или запускаемое из исполняемого файла и весов), 1 — недоступно, 2 — ошибка
+использования (неизвестный или лишний аргумент); \fB\-h\fR/\fB\-\-help\fR
+поддерживаются. \fBwe/minillm\fR — runtime-only псевдомодель (провайдер
+\fBwe\fR, модель \fBminillm\fR, API \fBopenai-completions\fR, базовый URL
+= loopback \fBWE_MINILLM_URL\fR + \fB/v1\fR, контекст 16384 по умолчанию, без
+tool-calls), живущая только в памяти процесса
+(\fBconfig.RuntimeProviders\fR): она не записывается в \fImodels.yaml\fR и
+не появляется в \fB/model\fR, \fB/models\fR и \fBwe models list\fR; имя
+провайдера \fBwe\fR в \fImodels.yaml\fR зарезервировано (ошибка
+валидации). \fBwe-minillm download\fR печатает URL источника, размер,
+SHA-256 и путь назначения, а при ошибке — подсказку ручной загрузки
+(curl/wget, прокси, проверка sha256).
 .SH ЦЕПОЧКИ КОМАНД
 Токен \fB-then\fR/\fB--then\fR (один или два ведущих дефиса, как принимает
 пакет \fBflag\fR Go) разделяет несколько команд в одной строке:
@@ -239,6 +255,18 @@ TUI \fB/cd\fR; форма \fB\-\-workdir=DIR\fR также принимаетс�
 .BI \-\-model " ССЫЛКА"
 Идентификатор модели или \fIпровайдер/модель[:thinking]\fR.
 .TP
+.B \-\-minillm
+Явно выбрать runtime-псевдомодель \fBwe/minillm\fR независимо от моделей
+в \fImodels.yaml\fR; если \fBwe-minillm\fR недоступен — напечатать в
+stderr \fBwe run: we/minillm is not available: ...\fR и завершиться с
+кодом 2. Пропускает автоматический zero-config fallback и не пишет файл
+last-model. Принимается также командой \fBwe tui\fR. Без
+\fB\-\-minillm-full\fR используется компактный профиль промпта (без
+\fIAGENTS.md\fR, каталога навыков и инструментов); \fB\-\-minillm-full\fR
+возвращает полный профиль, \fB\-\-minillm-context N\fR задаёт окно
+контекста (512..32768, по умолчанию 16384). Оба флага — только с
+\fB\-\-minillm\fR.
+.TP
 .BI \-\-api-key " КЛЮЧ"
 Переопределить API-ключ. Предпочтительно использовать переменные
 окружения или \fBwe auth set\fR.
@@ -273,6 +301,15 @@ TUI \fB/cd\fR; форма \fB\-\-workdir=DIR\fR также принимаетс�
 .TP
 .BI \-\-max-tokens " N", " \-\-max-steps " N
 Лимиты токенов ответа и интервал контрольной точки шагов модели/инструментов (продуктивные окна продолжаются автоматически; ADR-0033).
+.SS Опции tui
+.TP
+.B \-\-minillm
+Явно выбрать \fBwe/minillm\fR в интерактивном TUI независимо от
+\fImodels.yaml\fR; при недоступности — \fBwe tui: we/minillm is not
+available: ...\fR в stderr и код 2. Не пишет файл last-model. Как и
+\fBwe run\fR, использует компактный профиль промпта, если не задан
+\fB\-\-minillm-full\fR; \fB\-\-minillm-context N\fR задаёт окно контекста
+(по умолчанию 16384).
 .SH ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ
 .TP
 .B WE_AGENT_DIR
@@ -295,6 +332,19 @@ TUI \fB/cd\fR; форма \fB\-\-workdir=DIR\fR также принимаетс�
 .TP
 .B OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_API_KEY, GEMINI_API_KEY
 Учётные данные соответствующих провайдеров.
+.TP
+.B WE_LOCAL_LLM
+Режим zero-config локальной модели: \fBauto\fR (по умолчанию), \fBoff\fR,
+\fBollama\fR, \fBllamacpp\fR, \fBminillm\fR. \fBoff\fR отключает только
+автоматический fallback; явные \fB/minillm\fR, \fBwe minillm\fR и
+\fB\-\-minillm\fR остаются доступными.
+.TP
+.B WE_MINILLM_URL, WE_MINILLM_BIN, WE_MINILLM_MODEL
+Loopback-адрес \fBwe-minillm\fR (по умолчанию
+\fIhttp://127.0.0.1:11435\fR), путь к его исполняемому файлу (по
+умолчанию рядом с \fBwe\fR, затем \fBPATH\fR) и путь к весам (по
+умолчанию самый свежий каталоговый \fI*.gguf\fR в \fI<agentDir>/models\fR
+или \fI~/.we/models\fR).
 .SH ФАЙЛЫ
 .TP
 .I ~/.we/config.yaml
@@ -340,6 +390,9 @@ we --list-models local
 we --no-session -- "-промпт с дефиса"
 we -p "объясни internal/cmd"
 we run --model local/llama3.1 "перечисли Go-файлы"
+we minillm
+we minillm status
+we run --minillm "привет"
 we config
 we config theme
 we config theme gost
@@ -378,7 +431,9 @@ we run --help
 поддерживаются живое автодополнение и справка через \fB/help\fR,
 \fB/help <команда>\fR и \fB/<команда> \-h\fR/\fB\-\-help\fR (без выполнения):
 .PP
-Models/settings: \fB/ext\fR, \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR, \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR, \fB/redaction\fR.
+Models/settings: \fB/ext\fR, \fB/model\fR, \fB/minillm\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR, \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR, \fB/redaction\fR.
+.PP
+\fB/minillm [on|status|off] [-c N|--context N] [--full]\fR включает runtime-псевдомодель \fBwe/minillm\fR: \fBon\fR (или без аргумента) проверяет запущенный \fBwe-minillm\fR или запускает \fBwe-minillm serve\fR (с выбранным контекстом), регистрирует runtime-провайдер в конфигурации сессии и переключает активную модель сессии на \fBwe/minillm\fR; \fBstatus\fR показывает доступность без запуска процесса; \fBoff\fR возвращает настроенную по умолчанию модель. Для \fBwe/minillm\fR используется компактный профиль промпта (без \fIAGENTS.md\fR, навыков и инструментов), если не задан \fB--full\fR; при отсутствии весов команда предлагает загрузку y/N (y — модель по умолчанию, номер — большая модель каталога, n — отказ). Команда не пишет \fImodels.yaml\fR и файл last-model и не добавляет \fBwe/minillm\fR в \fB/model\fR и \fB/models\fR.
 .PP
 Privacy: \fB/preview-request\fR.
 .PP

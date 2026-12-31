@@ -396,6 +396,88 @@ OpenAI-compatible servers on the LAN usually need no key; the addresses
 placeholders. `we models list` and `we auth check` show the result without
 secrets.
 
+#### Zero-config local model
+
+When `~/.we/models.yaml` has no configured models, `we` picks a local LLM on
+loopback and registers the provider `local`:
+
+1. Ollama — probes `GET /api/tags` on `WE_OLLAMA_URL` (default
+   `http://127.0.0.1:11434`);
+2. OpenAI-compatible server (llama.cpp) — probes `GET /v1/models` on
+   `WE_LLAMACPP_URL` (default `http://127.0.0.1:8080/v1`);
+3. A running `we-minillm` — probes `GET /v1/models` on `WE_MINILLM_URL`
+   (default `http://127.0.0.1:11435`); a server answering with
+   `owned_by: we-minillm` is reused and no second process is started;
+4. `we-minillm serve` — spawned as a child process only when `we-minillm` is
+   not running, the `we-minillm` executable (`WE_MINILLM_BIN`, next to `we`
+   or in `PATH`) and the weights `WE_MINILLM_MODEL`, or the newest catalog
+   `*.gguf` in `<agentDir>/models` / `~/.we/models` (`Qwen3-0.6B-Q4_K_M.gguf`,
+   `Qwen3-1.7B-Q4_K_M.gguf`, `Qwen3-4B-Q4_K_M.gguf`), exist.
+
+`WE_LOCAL_LLM` selects the mode: `auto` (default), `off` (disable the
+automatic fallback), `ollama`, `llamacpp`, `minillm`. Only loopback
+addresses are probed. When the selected source is `we-minillm` (already
+running or spawned), `default-model` (when empty) is filled with
+`we/minillm` and the model is available as the runtime pseudo-model
+`we/minillm`; Ollama and llama.cpp sources still register the provider
+`local/<model>`.
+
+```bash
+make build-minillm                  # bin/we-minillm (separate module, Linux only)
+we-minillm models                   # model catalog: qwen3-0.6b, qwen3-1.7b, qwen3-4b
+we-minillm download                 # Qwen3-0.6B Q4_K_M weights (Apache-2.0) to ~/.we/models
+we-minillm download -model qwen3-1.7b
+we-minillm serve                    # OpenAI-compatible API on 127.0.0.1, context 16384
+```
+
+`we-minillm download` prints the source URL, size, SHA-256 and target path;
+on failure it prints manual download instructions (the same URL, target and
+`sha256sum` check) so the file can be fetched with `curl`/`wget` (optionally
+via a proxy) and placed into the models directory.
+
+#### Explicit choice of `we/minillm`
+
+The runtime pseudo-model `we/minillm` (provider `we`, API
+`openai-completions`, context 16384 by default) lives only in process
+memory: it is never written to `~/.we/models.yaml` and never appears in
+`/model`, `/models` or `we models list`; the provider name `we` is reserved
+in `models.yaml`. The pseudo-model resolves only while `we-minillm` is
+available (already running or startable from the executable file and the weights).
+
+```bash
+we minillm               # availability of we/minillm and we-minillm (exit 0/1)
+we run --minillm "..."   # explicitly select we/minillm regardless of models.yaml
+we tui --minillm         # same for the TUI
+we run --minillm --minillm-full --minillm-context 16384 "..."
+```
+
+- `/minillm [on|status|off] [-c N|--context N] [--full]` in the TUI: `on` or
+  no arguments activates `we/minillm` in the current session (starting
+  `we-minillm serve` with the requested context when needed); `status`
+  reports availability without starting a process; `off` returns to the
+  configured default model; `models.yaml` and `last-model` are not modified.
+- **Compact prompt profile by default.** While `we/minillm` is active, `we`
+  does not send `AGENTS.md`/`CLAUDE.md`, the skill catalog or tool schemas —
+  the static prompt is ~0.7K tokens instead of ~9.7K; `--full` (TUI) or
+  `--minillm-full` (`we run`/`we tui`) restores the full prompt.
+  `-c N`/`--context N` and `--minillm-context N` (512..32768) set the context
+  window (default 16384; an already running server keeps its own).
+- **Download only with consent.** When the `we-minillm` executable exists but
+  the weights are missing, `/minillm` asks `y/N` (`y` — the default model,
+  number `2`/`3` — `qwen3-1.7b`/`qwen3-4b`, `n` — skip); the first `we tui`
+  launch with an empty `models.yaml` asks the same question once.
+  Non-interactive `we run` never downloads the weights.
+- `WE_LOCAL_LLM=off` disables only the automatic fallback: explicit
+  `/minillm`, `we minillm` and `--minillm` keep working.
+- `we-minillm` accepts the model id `minillm` as an alias of the served
+  model (`/v1/chat/completions` and `/v1/models/minillm`); `/v1/models`
+  includes the `context_window` field.
+- `make install` builds and installs `we-minillm` next to `we`
+  (`$(BINDIR)/we-minillm`), `make uninstall` removes it (Linux only); a
+  spawned `we-minillm` is terminated when `we` exits, an already running
+  one is reused and not stopped; `we run --preview-request --minillm` does
+  not spawn a process.
+
 ### HTTP and SOCKS5 proxies
 
 Proxies can be set globally (`http-proxy` in `config.yaml`), per provider

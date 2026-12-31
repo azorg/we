@@ -404,6 +404,92 @@ OpenAI-совместимым серверам в локальной сети к
 адреса `[fd00::20]`/`[fd00::21]` и имена `bigpc`/`backpc` — условный
 пример. `we models list` и `we auth check` показывают итог без секретов.
 
+#### Локальная модель без настройки
+
+Если в `~/.we/models.yaml` нет ни одной модели, `we` сам подбирает
+локальный LLM на loopback и регистрирует провайдер `local`:
+
+1. Ollama — опрос `GET /api/tags` по `WE_OLLAMA_URL` (по умолчанию
+   `http://127.0.0.1:11434`);
+2. OpenAI-совместимый сервер (llama.cpp) — опрос `GET /v1/models` по
+   `WE_LLAMACPP_URL` (по умолчанию `http://127.0.0.1:8080/v1`);
+3. Уже запущенный `we-minillm` — опрос `GET /v1/models` по
+   `WE_MINILLM_URL` (по умолчанию `http://127.0.0.1:11435`); сервер с
+   `owned_by: we-minillm` используется повторно, второй процесс не
+   запускается;
+4. `we-minillm serve` — запускается как дочерний процесс, только если
+   `we-minillm` ещё не запущен, найден исполняемый файл `we-minillm`
+   (`WE_MINILLM_BIN`, рядом с `we` или в `PATH`) и веса
+   `WE_MINILLM_MODEL` или самый свежий каталоговый `*.gguf` в
+   `<agentDir>/models` / `~/.we/models` (`Qwen3-0.6B-Q4_K_M.gguf`,
+   `Qwen3-1.7B-Q4_K_M.gguf`, `Qwen3-4B-Q4_K_M.gguf`).
+
+`WE_LOCAL_LLM` задаёт режим: `auto` (по умолчанию), `off` (отключить
+автоматический fallback), `ollama`, `llamacpp`, `minillm`. Опросам
+доступны только loopback-адреса. Если выбран источник `we-minillm`
+(уже запущенный или порождённый), `default-model` (когда пуст)
+заполняется ссылкой `we/minillm`, а сама модель доступна как
+runtime-псевдомодель `we/minillm`; источники Ollama и llama.cpp
+по-прежнему дают провайдер `local/<модель>`.
+
+```bash
+make build-minillm                  # bin/we-minillm (отдельный модуль, только Linux)
+we-minillm models                   # каталог моделей: qwen3-0.6b, qwen3-1.7b, qwen3-4b
+we-minillm download                 # веса Qwen3-0.6B Q4_K_M (Apache-2.0) в ~/.we/models
+we-minillm download -model qwen3-1.7b
+we-minillm serve                    # OpenAI-совместимый API на 127.0.0.1, контекст 16384
+```
+
+`we-minillm download` печатает источник (URL), размер, SHA-256 и путь
+назначения; при сбое — подсказку ручной загрузки: тот же URL, путь и
+проверку `sha256sum`, чтобы файл можно было скачать `curl`/`wget` (при
+необходимости через прокси) и положить в каталог моделей.
+
+#### Явный выбор `we/minillm`
+
+Runtime-псевдомодель `we/minillm` (провайдер `we`, API
+`openai-completions`, контекст 16384 по умолчанию) живёт только в памяти
+процесса: она не записывается в `~/.we/models.yaml` и не появляется в
+`/model`, `/models` и `we models list`; имя провайдера `we` в
+`models.yaml` зарезервировано. Псевдомодель резолвится только при
+доступном `we-minillm` (уже запущенном или запускаемом из исполняемого
+файла и весов).
+
+```bash
+we minillm               # статус доступности we/minillm и we-minillm (код 0/1)
+we run --minillm "..."   # явно выбрать we/minillm, независимо от models.yaml
+we tui --minillm         # то же для TUI
+we run --minillm --minillm-full --minillm-context 16384 "..."
+```
+
+- `/minillm [on|status|off] [-c N|--context N] [--full]` в TUI: `on` или
+  без аргументов включает `we/minillm` в текущей сессии (при
+  необходимости запускает `we-minillm serve` с выбранным контекстом),
+  `status` показывает доступность без запуска процесса, `off` возвращает
+  настроенную по умолчанию модель; `models.yaml` и `last-model` не
+  изменяются.
+- **Компактный профиль по умолчанию.** Пока активна `we/minillm`, `we` не
+  отправляет `AGENTS.md`/`CLAUDE.md`, каталог навыков и схемы инструментов —
+  статический промпт занимает ~0,7 тыс. токенов вместо ~9,7 тыс.; полный
+  профиль возвращает `--full` (TUI) или `--minillm-full` (`we run`/`we tui`).
+  `-c N`/`--context N` и `--minillm-context N` (512..32768) задают окно
+  контекста (по умолчанию 16384; уже запущенный сервер сохраняет своё).
+- **Загрузка только с согласия.** Если исполняемый файл `we-minillm` есть,
+  а веса не скачаны, `/minillm` спрашивает `y/N` (`y` — модель по
+  умолчанию, номер `2`/`3` — `qwen3-1.7b`/`qwen3-4b`, `n` — отказ); первый
+  запуск `we tui` при пустом `models.yaml` задаёт тот же вопрос один раз.
+  Неинтерактивный `we run` веса не скачивает.
+- `WE_LOCAL_LLM=off` отключает только автоматический fallback: явные
+  `/minillm`, `we minillm` и `--minillm` продолжают работать.
+- `we-minillm` принимает идентификатор модели `minillm` как алиас
+  обслуживаемой модели (`/v1/chat/completions` и `/v1/models/minillm`);
+  `/v1/models` содержит поле `context_window`.
+- `make install` собирает и устанавливает `we-minillm` рядом с `we`
+  (`$(BINDIR)/we-minillm`), `make uninstall` удаляет его (только Linux);
+  порождённый `we-minillm` завершается при выходе `we`, уже запущенный —
+  переиспользуется и не останавливается; `we run --preview-request
+  --minillm` процесс не запускает.
+
 ### HTTP и SOCKS5 прокси
 
 Прокси можно задать глобально (`http-proxy` в `config.yaml`), для

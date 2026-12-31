@@ -21,6 +21,7 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/localllm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/resources"
 	"github.com/azorg/we/internal/session"
@@ -60,7 +61,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	var toolkit, excludeTools stringListFlag
 	var noTools, noBuiltinTools bool
 	var maxTokens, maxSteps int
-	var listModels bool
+	var listModels, minillm, minillmFull bool
+	var minillmContext int
 	fs.StringVar(&provider, "provider", "", "provider name")
 	fs.StringVar(&model, "model", "", "model identifier")
 	fs.StringVar(&model, "m", "", "alias for --model")
@@ -99,6 +101,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.BoolVar(&noApproveProject, "na", false, "alias for --no-approve")
 	fs.IntVar(&maxTokens, "max-tokens", 0, "maximum response tokens per model call (0: config/default)")
 	fs.IntVar(&maxSteps, "max-steps", 0, "maximum tool/model steps (0: config/default)")
+	fs.BoolVar(&minillm, "minillm", false, "use the runtime we/minillm pseudo-model (requires we-minillm)")
+	fs.BoolVar(&minillmFull, "minillm-full", false, "with --minillm: use the full prompt profile (AGENTS.md, skills, tools) instead of the compact one")
+	fs.IntVar(&minillmContext, "minillm-context", 0, "with --minillm: context window in tokens (default 16384)")
 	cleanArgs, extFlagVals, ferr := extractExtensionFlags(fs, args, false)
 	if ferr != nil {
 		outWritef(streams.Stderr, "we run: %v (try --help)\n", ferr)
@@ -109,6 +114,18 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 2
 	}
 	prompt := strings.Join(fs.Args(), " ")
+	if minillm && (strings.TrimSpace(provider) != "" || strings.TrimSpace(model) != "") {
+		outWriteln(streams.Stderr, "we run: cannot combine --minillm with --provider/--model")
+		return 2
+	}
+	if (minillmFull || minillmContext != 0) && !minillm {
+		outWriteln(streams.Stderr, "we run: --minillm-full and --minillm-context require --minillm")
+		return 2
+	}
+	if minillmContext != 0 && (minillmContext < 512 || minillmContext > 32768) {
+		outWriteln(streams.Stderr, "we run: --minillm-context must be an integer in 512..32768")
+		return 2
+	}
 	if mode != "text" && mode != "json" && mode != "rpc" {
 		outWritef(streams.Stderr, "we run: unsupported --mode %q (supported: text, json, rpc)\n", mode)
 		return 2
@@ -188,6 +205,33 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if !noTools {
 		for _, w := range applyManifestProvidersToConfig(&cfg, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions) {
 			outWritef(streams.Stderr, "we run: %s\n", w)
+		}
+	}
+	rt := localllm.NewRuntime(agentDir)
+	if minillmContext > 0 {
+		rt.SetContext(minillmContext)
+	}
+	if minillm {
+		if previewRequest {
+			if !rt.Available() {
+				outWritef(streams.Stderr, "we run: we/minillm is not available: %v\n", errors.New("need the we-minillm executable and the model weights; run we-minillm download"))
+				return 2
+			}
+			rt.Register(&cfg)
+		} else {
+			if _, err := rt.Ensure(); err != nil {
+				outWritef(streams.Stderr, "we run: we/minillm is not available: %v\n", err)
+				return 2
+			}
+			defer rt.Close()
+			rt.Register(&cfg)
+			outWritef(streams.Stderr, "we run: using runtime model %s\n", localllm.RuntimeRef)
+		}
+	} else {
+		note, stopLocalLLM := localllm.ApplyFallback(&cfg, agentDir, !previewRequest)
+		defer stopLocalLLM()
+		if note != "" {
+			outWritef(streams.Stderr, "we run: %s\n", note)
 		}
 	}
 
@@ -358,10 +402,15 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		outWriteln(streams.Stderr, "we run: missing prompt (usage: we run [flags] <prompt...>)")
 		return 2
 	}
-	ref, err := resolveRunRef(cfg, provider, model)
-	if err != nil {
-		outWritef(streams.Stderr, "we run: %v\n", err)
-		return 2
+	var ref string
+	if minillm {
+		ref = localllm.RuntimeRef
+	} else {
+		ref, err = resolveRunRef(cfg, provider, model)
+		if err != nil {
+			outWritef(streams.Stderr, "we run: %v\n", err)
+			return 2
+		}
 	}
 	resolved, err := cfg.Resolve(ref)
 	if err != nil {
@@ -371,7 +420,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		return 2
 	}
-	if strings.TrimSpace(model) != "" || strings.TrimSpace(provider) != "" {
+	compactMinillm := minillmCompactProfile(resolved.Ref, minillmFull)
+	if !minillm && (strings.TrimSpace(model) != "" || strings.TrimSpace(provider) != "") {
 		_ = config.RecordLastModel(agentDir, resolved.Ref)
 	}
 	if baseURL != "" {
@@ -505,6 +555,13 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if noTools {
 		subagents = nil
 	}
+	skills := resources.SkillCatalog(cmdRes.Skills)
+	if compactMinillm {
+		registry = tools.NewRegistry()
+		subagents = nil
+		noContext = true
+		skills = nil
+	}
 	printVerboseStartup(streams, "we run", resolved.Ref, workDir, len(registry.SortedNames()))
 	logger.Debug("run start", "model", resolved.Ref, "workdir", workDir, "mode", string(permMode), "tools", len(registry.SortedNames()), "offline", offlineMode())
 	if previewRequest {
@@ -526,7 +583,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			Redaction:          redaction,
 			SystemPrompt:       systemText,
 			AppendSystemPrompt: appendText,
-			Skills:             resources.SkillCatalog(cmdRes.Skills),
+			Skills:             skills,
 			Subagents:          subagents,
 			NoContextFiles:     noContext,
 			Thinking:           thinking,
@@ -592,7 +649,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			recoveryProposals:        host.recoverySource(),
 			skills:                   cmdRes.Skills, prompts: cmdRes.Prompts,
 			enableSkillCommands: cfg.EnableSkillCommands,
-			skillCatalog:        resources.SkillCatalog(cmdRes.Skills),
+			skillCatalog:        skills,
 		}
 		return rs.run()
 	}
@@ -653,7 +710,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		RedactionPolicyUpdate:      redactionPolicyUpdate(workDir),
 		SystemPrompt:               systemText,
 		AppendSystemPrompt:         appendText,
-		Skills:                     resources.SkillCatalog(cmdRes.Skills),
+		Skills:                     skills,
 		Subagents:                  subagents,
 		SubagentEvents:             onEvent,
 		NoContextFiles:             noContext,

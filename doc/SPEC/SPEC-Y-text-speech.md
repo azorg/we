@@ -156,18 +156,20 @@ NOT открывать аудиоустройства, MUST NOT принимат
 выбранный голос.
 
 **REQ-VOICE-009. Сохранённый язык и переопределение.** Сохранённые настройки
-языка задаются командой `/voice-lang [auto|ru|en]` (CLI `we voice-lang`). Значения: `auto` — определять язык по письменности, `ru`/`en` —
-фиксированный язык. Это значение действует для ввода (диктовки) и как
-язык вывода по умолчанию: `say`/TUI `/say` без `--lang` и автоматическое
-чтение ответов используют его. Опция `--lang auto|ru|en|mixed` у `say`
-переопределяет значение по умолчанию только для этой команды; `mixed`
-включает тандем двух голосов RU/EN и не сохраняется. Для `auto` помощник
+языка задаются командами `/voice-lang [auto|ru|en]` (CLI `we voice-lang`) и
+`/say-lang [auto|ru|en|mixed]` (CLI `we say-lang`); обе персистентны.
+`language` (default `auto`) — общий язык ввода/вывода: для диктовки и как
+язык вывода по умолчанию; `say_language` (default `auto`) — отдельный
+сохранённый язык вывода, где `auto` следует за `language`, `ru`/`en`
+фиксируют голос вывода, а `mixed` включает тандем двух голосов RU/EN.
+Опция `--lang auto|ru|en|mixed` у `say` имеет приоритет и переопределяет оба
+сохранённых значения только для этой команды. Для `auto` помощник
 определяет язык по количеству кириллических и латинских букв (при равенстве
 — `ru`); при `mixed` текст делится на RU/EN фрагменты по письменности.
 Для диктовки `auto` передаётся распознавателю как автоматический выбор
-языка; при явном `ru`/`en` используется он. Язык сохранённой настройки
-`language` (и совместимый legacy-ключ `read_language`) изменяется только
-`/voice-lang`/`/ext config voice`; отдельной команды смены языка у `say` нет.
+языка; при явном `ru`/`en` используется он. Значения `language` и
+`say_language` изменяются через `/voice-lang`, `/say-lang` и
+`/ext config voice`.
 
 ### 2.4. Независимость от workspace
 
@@ -219,7 +221,8 @@ per-workspace голосовое состояние — режим автома�
   `/voice-settings`.
 - Вывод: `/say [--lang auto|ru|en|mixed] [--file PATH] [--out FILE] [--] [TEXT...]`,
   `/say-test [--lang auto|ru|en]`, `/say-list`, `/say-select [--lang ru|en]
-  NAME`, `/say-read [on|off|once|toggle|status]`, `/say-engine [espeak|piper]`,
+  NAME`, `/say-read [on|off|once|toggle|status]`, `/say-lang [auto|ru|en|mixed]`,
+  `/say-engine [espeak|piper]`,
   `/say-player [paplay|aplay|pw-play]`, `/say-settings`, `/say-stop`.
 - `/say` без текста и файла говорит последний успешный ответ текущего
   сеанса (`response_presented`, `completed`; при валидной разметке
@@ -243,9 +246,12 @@ per-workspace голосовое состояние — режим автома�
 
 ## 5. Язык, голоса и тандем
 
-1. Сохранённый язык `language` (default `ru`; значения `auto|ru|en`) задаётся
-   `/voice-lang [auto|ru|en]`. `say`/`/say` без `--lang` используют его;
-   `--lang auto|ru|en|mixed` действует только на одну команду. Для `auto`
+1. Сохранённый язык `language` (default `auto`; значения `auto|ru|en`) задаётся
+   `/voice-lang [auto|ru|en]`; сохранённый язык вывода `say_language`
+   (default `auto`; значения `auto|ru|en|mixed`) задаётся
+   `/say-lang [auto|ru|en|mixed]`. `say`/`/say` без `--lang` используют
+   `say_language`, а при `auto` — `language`; `--lang auto|ru|en|mixed`
+   действует только на одну команду и имеет приоритет. Для `auto`
    помощник выбирает язык по доминирующей письменности (`ru` при равенстве),
    для файла — по его тексту после подготовки.
 2. Тестовые фразы: `ru` — «Привет! Это тестовая фраза для проверки.»,
@@ -381,7 +387,8 @@ FFmpeg/`whisper-cli` с VAD/eSpeak/выбранный проигрыватель
 
 | Ключ | По умолчанию | Назначение |
 |---|---|---|
-| `language` | `ru` | общий язык ввода/вывода (`auto\|ru\|en`); задаётся `/voice-lang` |
+| `language` | `auto` | общий язык ввода/вывода (`auto\|ru\|en`); задаётся `/voice-lang` |
+| `say_language` | `auto` | сохранённый язык вывода (`auto\|ru\|en\|mixed`); задаётся `/say-lang` |
 | `read_language` | `auto` | legacy-ключ совместимости; используется `language` |
 | `tts_engine` | `espeak` | движок синтеза (`espeak\|piper`) |
 | `player` | `paplay` | проигрыватель (`paplay\|aplay\|pw-play`) |

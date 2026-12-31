@@ -8,6 +8,8 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	// Keep unit tests hermetic: do not discover a local LLM provider on the host.
+	_ = os.Setenv("WE_LOCAL_LLM", "off")
 	dir := os.Getenv("WE_SESSION_DIR")
 	ownSessions := false
 	if dir == "" {

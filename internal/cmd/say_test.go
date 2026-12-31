@@ -362,8 +362,9 @@ entry: main.lua
 description: Test voice
 permissions: {settings-write: true}
 config:
-  language: {type: string, enum: [auto, ru, en], default: ru}
+  language: {type: string, enum: [auto, ru, en], default: auto}
   read_language: {type: string, enum: [auto, ru, en], default: auto}
+  say_language: {type: string, enum: [auto, ru, en, mixed], default: auto}
   read_enabled: {type: boolean, default: false}
   read_once: {type: boolean, default: false}
   tts_engine: {type: string, enum: [espeak, piper], default: espeak}
@@ -379,7 +380,7 @@ func TestVoiceCommandTreeSettings(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeExtFiles(t, filepath.Join(home, "ext"), "voice", voiceSettingsFixture, `function register() return {} end`)
 	res := runSayCommand("voice-lang")
-	if res.code != 0 || !strings.Contains(res.out, "Voice lang: ru") {
+	if res.code != 0 || !strings.Contains(res.out, "Voice lang: auto") {
 		t.Fatalf("voice-lang: code=%d out=%q err=%q", res.code, res.out, res.err)
 	}
 	res = runSayCommand("voice-lang", "auto")
@@ -393,6 +394,22 @@ func TestVoiceCommandTreeSettings(t *testing.T) {
 	res = runSayCommand("voice-lang", "fr")
 	if res.code != 2 || !strings.Contains(res.err, "usage: we voice-lang") {
 		t.Fatalf("voice-lang bad: code=%d err=%q", res.code, res.err)
+	}
+	res = runSayCommand("say-lang")
+	if res.code != 0 || !strings.Contains(res.out, "Say lang: auto") {
+		t.Fatalf("say-lang: code=%d out=%q err=%q", res.code, res.out, res.err)
+	}
+	res = runSayCommand("say-lang", "mixed")
+	if res.code != 0 || !strings.Contains(res.out, "Say lang: mixed") {
+		t.Fatalf("say-lang mixed: code=%d out=%q err=%q", res.code, res.out, res.err)
+	}
+	res = runSayCommand("say-lang")
+	if res.code != 0 || !strings.Contains(res.out, "Say lang: mixed") {
+		t.Fatalf("say-lang saved: code=%d out=%q err=%q", res.code, res.out, res.err)
+	}
+	res = runSayCommand("say-lang", "bogus")
+	if res.code != 2 || !strings.Contains(res.err, "usage: we say-lang") {
+		t.Fatalf("say-lang bad: code=%d err=%q", res.code, res.err)
 	}
 	res = runSayCommand("say-read", "on")
 	if res.code != 0 || !strings.Contains(res.out, "Voice reading: on") {

@@ -871,6 +871,12 @@ type Config struct {
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
 
+	// RuntimeProviders maps runtime-only provider names to provider
+	// definitions (for example "we" for the we/minillm pseudo-model). They
+	// resolve like configured providers but are never listed in ListModels,
+	// never persisted to models.yaml and are not validated as file providers.
+	RuntimeProviders map[string]Provider `yaml:"-" json:"-"`
+
 	// Theme selects the TUI color scheme (built-in or user YAML theme).
 	Theme string `yaml:"theme" json:"theme"`
 
@@ -1124,6 +1130,10 @@ func (c Config) EffectiveThinkingMode() string
 
 func (c Config) EffectiveToolsMode() string
     EffectiveToolsMode returns the effective tool visibility override.
+
+func (c Config) IsRuntimeProvider(name string) bool
+    IsRuntimeProvider reports whether name is a runtime-only provider registered
+    in memory (for example "we" for the we/minillm pseudo-model).
 
 func (c Config) ListModels() []ModelEntry
     ListModels returns sorted configured models.

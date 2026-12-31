@@ -311,6 +311,20 @@ func (s *session) workingSpinnerFrame() string {
 	return frames[s.spinner%len(frames)]
 }
 
+// minillmDownloadFooter renders the active we/minillm model download status.
+func (s *session) minillmDownloadFooter(cols int) string {
+	status := "downloading we/minillm model"
+	if s.minillmProgress != "" {
+		status = s.minillmProgress
+	}
+	if s.minillmRun != nil && s.minillmRun.ctx.Err() != nil {
+		status = "cancelling we/minillm model download"
+	} else {
+		status += " · Ctrl+C cancels"
+	}
+	return markdown.Truncate(s.renderFooterLine([]footerSegment{{s.workingSpinnerFrame() + " " + status, s.theme.Accent}}), cols)
+}
+
 func (s *session) compactionFooter(cols int) string {
 	status := s.tr("compact.working")
 	if s.compacting.ctx.Err() != nil {

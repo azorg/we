@@ -21,6 +21,11 @@ func (s *session) applyConfigLive(path string, updated config.Config) {
 	s.cfg = updated
 	s.lang = i18n.Resolve(updated.UI.Lang)
 	s.setupIncomplete = config.MissingSetup(updated, updated.EffectiveAgentDir()) != nil
+	if s.setupIncomplete && s.modelRef == "we/minillm" && updated.IsRuntimeProvider("we") {
+		// The runtime we/minillm pseudo-model is an explicit working choice
+		// even when models.yaml has no file providers.
+		s.setupIncomplete = false
+	}
 	if strings.TrimSpace(updated.Theme) != "" {
 		if t, ok := s.lookupTheme(updated.Theme); ok {
 			s.themeName = updated.Theme

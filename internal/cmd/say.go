@@ -35,6 +35,7 @@ type saySettings struct {
 	PiperSHAEn   string
 	Language     string
 	ReadLanguage string
+	SayLanguage  string
 	VoiceDir     string
 	Model        string
 	MaxSeconds   int
@@ -81,7 +82,7 @@ func (a sayCommand) Description() string {
 // voiceSettings loads optional installed voice settings and falls back to defaults.
 func voiceSettings() saySettings {
 	settings := saySettings{
-		Engine: "espeak", Player: "paplay", Language: "ru", ReadLanguage: "auto", Model: "base", MaxSeconds: 240,
+		Engine: "espeak", Player: "paplay", Language: "auto", ReadLanguage: "auto", SayLanguage: "auto", Model: "base", MaxSeconds: 240,
 		DictationShortcut: "alt+v", CancelShortcut: "alt+x", ReadShortcut: "alt+r",
 	}
 	_, store, err := userSettings("voice")
@@ -117,6 +118,9 @@ func voiceSettings() saySettings {
 	if v := get("read_language"); v != "" {
 		settings.ReadLanguage = v
 	}
+	if v := get("say_language"); v != "" {
+		settings.SayLanguage = v
+	}
 	settings.VoiceDir = get("piper_voice_dir")
 	if v := strings.ToLower(get("dictation_shortcut")); v != "" {
 		settings.DictationShortcut = v
@@ -145,6 +149,12 @@ func sayLanguage(explicit string, settings saySettings) (string, bool) {
 		return "auto", true
 	case "auto", "ru", "en":
 		return explicit, false
+	}
+	switch settings.SayLanguage {
+	case "mixed":
+		return "auto", true
+	case "ru", "en":
+		return settings.SayLanguage, false
 	}
 	switch settings.Language {
 	case "auto", "ru", "en":

@@ -432,7 +432,7 @@ func Retryable(err error) bool
 ```
 
 <a name="ServerAllowsRetryNow"></a>
-## func [ServerAllowsRetryNow](<limits.go#L189-L192>)
+## func [ServerAllowsRetryNow](<limits.go#L190-L193>)
 
 ServerAllowsRetryNow reports whether the provider's not-before time, if
 any, has been reached. An unrepresentable time does not permit a retry.
@@ -470,7 +470,7 @@ func ThinkingBudget(level string) int
 ```
 
 <a name="UsageLimitRetryDelay"></a>
-## func [UsageLimitRetryDelay](<limits.go#L157-L185>)
+## func [UsageLimitRetryDelay](<limits.go#L158-L186>)
 
 UsageLimitRetryDelay returns how long to wait before retrying a usage-limit
 error. The bool result reports whether the provider supplied an explicit

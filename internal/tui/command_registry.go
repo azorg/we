@@ -217,6 +217,22 @@ func builtinCommandSpecs() []commandSpec {
 			},
 		},
 		{
+			Name: "/minillm", Category: "Models/settings", Short: "use the runtime we/minillm model",
+			Description: "Activate the local runtime we/minillm pseudo-model as an explicit choice: 'on' (default) probes or starts we-minillm and selects we/minillm, 'status' reports availability without starting a process, 'off' returns to the configured default model. -c/--context N sets the serving context window (512..32768, default 16384); --full uses the full prompt profile (AGENTS.md, skills, tools) instead of the compact one. When the model weights are missing it offers a y/n download. This does not edit models.yaml or last-model and does not add we/minillm to /model or /models.",
+			Usage:       "/minillm [on|status|off] [-c N|--context N] [--full]",
+			Args: []commandArgHint{{Name: "action", Description: "on, status, or off, or a flag (-c N, --context N, --full)", Values: func(s *session, _ []string) []completionItem {
+				return []completionItem{
+					commandItem("on", "activate we/minillm"),
+					commandItem("status", "report we/minillm availability"),
+					commandItem("off", "return to the configured default model"),
+					commandItem("--full", "use the full prompt profile (AGENTS.md, skills, tools)"),
+					commandItem("-c", "set the serving context window in tokens"),
+				}
+			}}},
+			Examples: []string{"/minillm", "/minillm status", "/minillm off", "/minillm -c 16384", "/minillm --full"},
+			Handler:  func(s *session, args []string) string { return s.handleMinillm(args) },
+		},
+		{
 			Name: "/thinking", Category: "Models/settings", Short: "set thinking level",
 			Description: "Show or set the reasoning/thinking level, clamped by the model when payloads are built.",
 			Usage:       "/thinking [off|minimal|low|medium|high|xhigh|max]",

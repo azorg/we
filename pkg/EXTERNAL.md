@@ -3,7 +3,7 @@
 | Поле | Значение |
 |---|---|
 | Файл | `pkg/EXTERNAL.md` |
-| Дата | 2026-12-26 |
+| Дата | 2026-12-30 |
 | Владелец | Автор |
 | Область | полный перечень зависимостей |
 | Основание | REGULATION §2.10 |
@@ -52,6 +52,14 @@
 | `github.com/mattn/go-isatty` | v0.0.24 | MIT | транзитивно (modernc sqlite) | — |
 | `github.com/ncruces/go-strftime` | v1.3.0 | MIT | транзитивно (modernc sqlite) | — |
 | `github.com/remyoudompheng/bigfft` | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause | транзитивно (modernc sqlite) | — |
+| `github.com/ThiraSoft/golem` | v0.58.2 | MIT, pure-Go CPU-инференс GGUF (токенизация, загрузка GGUF, сэмплирование, чат-шаблоны) | компактная локальная модель на CPU без CGO; только отдельный модуль `minillm/` (`github.com/azorg/we-minillm`), в корневой `go.mod` не входит | `minillm/backend` |
+| `github.com/ebitengine/purego` | v0.10.0 | Apache-2.0, вызовы dlopen/dlsym без CGO | транзитивно (golem); из-за `purego.Dlopen`/`syscall.Munmap` `we-minillm` не кросс-собирается под Windows | — |
+| `github.com/hajimehoshi/go-mp3` | v0.3.4 | Apache-2.0, декодер MP3 | транзитивно (golem, аудио) | — |
+| `github.com/icza/bitio` | v1.1.0 | Apache-2.0, побитовое чтение | транзитивно (golem) | — |
+| `github.com/mewkiz/flac` | v1.0.14 | Unlicense (public domain), декодер FLAC | транзитивно (golem, аудио) | — |
+| `github.com/mewkiz/pkg` | v0.0.0-20250417130911-3f050ff8c56d | Unlicense (public domain) | транзитивно (flac) | — |
+| `github.com/mewpkg/term` | v0.0.0-20241026122259-37a80af23985 | Unlicense (public domain) | транзитивно (flac) | — |
+| `golang.org/x/image` | v0.28.0 | BSD-3-Clause | транзитивно (golem) | — |
 
 Подключённые внешние модули (D-12; внешние модули — осознанный минимум):
 - `github.com/azorg/xlog` v1.5.0 — журналирование (штатный логгер, `D-12`);
@@ -70,6 +78,22 @@
   без CGO, статическая сборка, authorizer; подробности и сравнение —
   `doc/ai/research/0028.sqlite-extension-api.md`.
 - Известное ограничение `gopher-lua` v1.1.2: дефект множественного присваивания (upstream issue #440, PR #560); в наших Lua-скриптах применять обходной путь D-284 (явная временная переменная/раздельные присваивания), см. BUG-0162.
+
+Отдельный модуль `minillm/` (`github.com/azorg/we-minillm`, исполняемый
+файл `we-minillm`, сборка `make build-minillm`):
+- единственная прямая зависимость — `github.com/ThiraSoft/golem` v0.58.2
+  (MIT, pure-Go CPU-инференс GGUF); транзитивные — `ebitengine/purego`
+  v0.10.0 (Apache-2.0), `hajimehoshi/go-mp3` v0.3.4 (Apache-2.0),
+  `icza/bitio` v1.1.0 (Apache-2.0), `mewkiz/flac` v1.0.14,
+  `mewkiz/pkg` и `mewpkg/term` (Unlicense), `golang.org/x/image` v0.28.0
+  (BSD-3-Clause). В корневой `go.mod` они не входят; `make check-external`
+  читает только корневой `go.mod` (лишние строки реестра не мешают);
+- веса модели в репозиторий и исполняемый файл не входят: Qwen3-0.6B Q4_K_M
+  (лицензия весов Apache-2.0) скачивается командой `we-minillm download` в
+  `~/.we/models` с зеркала
+  https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/Qwen3-0.6B-Q4_K_M.gguf;
+- только Linux: `syscall.Munmap` и `purego.Dlopen` не дают кросс-сборку
+  Windows (`build-windows` минует `minillm/`).
 
 Планируемые к обоснованию в SPEC (подключать только после записи здесь):
 - `golang.org/x/term` (и `github.com/creack/pty` для PTY-тестов) — для

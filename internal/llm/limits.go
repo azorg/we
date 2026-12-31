@@ -141,6 +141,7 @@ func IsContextOverflow(err error) bool {
 func hasOverflowMarker(lower string) bool {
 	for _, marker := range []string{
 		"context length", "context_length", "context window", "context_window",
+		"context limit", "context_limit",
 		"too many tokens", "maximum context", "max context", "prompt is too long",
 		"input is too long", "token limit", "context overflow",
 	} {
