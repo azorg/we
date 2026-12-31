@@ -5693,7 +5693,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, text="/config --path .we/config.yaml ")
             lines = tmux.wait_until(
                 session,
-                lambda ls: any("(1/132)" in l for l in ls) and any(l.strip().startswith("→ show") for l in ls),
+                lambda ls: any("(1/133)" in l for l in ls) and any(l.strip().startswith("→ show") for l in ls),
                 5,
                 "/config --path completes the addressed file leaves",
             )
