@@ -4,6 +4,27 @@
 Новые записи добавляются сверху; сырые промпты, истории сессий и
 секреты не сохраняются.
 
+## PLAN-0130 — полнота руководства по Lua API (2026-12-31)
+
+| Поле | Значение |
+|---|---|
+| Задача/ID | PLAN-0130 (`doc/ai/plans/0130.plan-lua-api-manual-completeness.md`), `REQ-EXT-074`, `AC-EXT-27`, `D-327` |
+| Роль агента | AI-ассистент (исполнитель); ревьюер — независимый субагент `reviewer-0130` |
+| Модель/версия | DeepSeek V4.1 Flash (`deepseek-flash`, deepseek.com); ревизия не раскрывается |
+| Инструменты/MCP | `bash`, `edit`, `read`, `write`, `agent`; MCP — нет |
+| Скилы/правила | `.agents/skills/safe-go`, `security-audit`; `AGENTS.md`, `doc/SPEC/SPEC-D-interfaces.md`, `doc/SPEC/SPEC-X-lua-api.md` |
+| Дата/снимок | 2026-12-31: `develop` `d2a60d97` + исправления ревью (`fix(ext): align Lua API reference with VM and index maps`) |
+| Режим ревью | агент (независимый субагент `reviewer-0130`), read-only |
+| Rubric/скрипт | `templates/AGENT-REVIEW.md`, `scripts/check-agent-review.py` |
+
+1.1. Задача: закрепить и реализовать полноту руководства `extensions.{ru,en}.md` по всем публичным именам SPEC-X (функции, таблицы, `ctx`, методы объектов), гейт `TestLuaAPISpecManualCompleteness`.
+
+2.1. Проверки: `go test ./pkg/ext -run 'TestLuaAPISpec' -count=1` — PASS; `make docs-i18n-check`, `make handbook-check`, `make trace-check`, `make index-check` — PASS; `make lua-check`, `make doc-ids-check`, `make ai-docs-check`, `make blanklines-check` — PASS; в чистом worktree коммита `go run ./tools/indexmaps -root .` — PASS.
+
+3.1. Автор: `AI-ассистент`. Ревьюер: `reviewer-0130` (независимый субагент), 2026-12-31, снимок `d2a60d97`; решение — FAIL с 6 находками (грязные карты индекса; неточные сигнатуры `exec.capture`, `net.request`/`requestAsync`, `index.workspace.fingerprint`/`db.open`/`db.size`; неполный список пакетов и ветка в плане; негативный контроль только RU). 3.2. Замечания исправлены: карты индекса пересобраны по чистому дереву коммита, формулировки сверены с `pkg/ext/*.go`, план дополнен, негативный контроль выполняется для RU и EN; повторное ревью — PASS (см. `dist/review/0130-verdict-2.md`).
+
+4.1. Не проверено: полный `make check` (в его состав входят все гейты, затронутые изменением, проверены отдельно; часть гейтов зависит от другого агента в том же дереве). 4.2. Открытых дефектов нет; статус ВЫПОЛНЕНО, приёмка Автором.
+
 ## BUG-0180 — журнал отката ограничен размером базы (2026-12-31)
 
 | Поле | Значение |

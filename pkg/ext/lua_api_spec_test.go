@@ -191,10 +191,16 @@ func TestLuaAPISpecManualCompleteness(t *testing.T) {
 			t.Errorf("%s: missing Lua API symbols (%d): %s", path, len(missing), strings.Join(missing, ", "))
 		}
 	}
-	// Negative control: a guide with a removed symbol must be reported.
-	stripped := strings.ReplaceAll(read("doc/manual/extensions.ru.md"), "`we.ui.confirm", "`we.ui.other")
-	if missing := missingManualNames(required, stripped); !slices.Contains(missing, "we.ui.confirm") {
-		t.Fatalf("negative control failed: removed symbol not reported (%v)", missing)
+	// Negative control: a guide with a removed symbol must be reported in both languages.
+	for _, lang := range []string{"ru", "en"} {
+		text := read("doc/manual/extensions." + lang + ".md")
+		stripped := strings.ReplaceAll(text, "we.ui.confirm", "we.ui.other")
+		if stripped == text {
+			t.Fatalf("negative control failed: %s has no we.ui.confirm to remove", lang)
+		}
+		if missing := missingManualNames(required, stripped); !slices.Contains(missing, "we.ui.confirm") {
+			t.Fatalf("negative control failed (%s): removed symbol not reported (%v)", lang, missing)
+		}
 	}
 }
 

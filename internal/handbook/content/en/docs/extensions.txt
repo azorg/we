@@ -1119,9 +1119,10 @@ Module tables: `we.agent`, `we.auth`, `we.config`, `we.db`, `we.events`,
 #### Execution, tasks and time
 
 `we.exec` runs commands without a shell: `we.exec.capture(command, argv, opts)`
-and `we.exec.run(command, args)` run synchronously and return a string or an
-error; `we.exec.start(command, argv, opts)` starts a background process and
-returns a task identifier. `we.task` operates on a task: `we.task.status(id)`,
+returns a result table synchronously (`exit_code`, `stdout`, `stderr`,
+`timed_out`, `duration_ms`), `we.exec.run(command, args)` returns combined
+output as a string or an error, and `we.exec.start(command, argv, opts)` starts
+a background process and returns a task identifier. `we.task` operates on a task: `we.task.status(id)`,
 `we.task.cancel(id)`, `we.task.result(id)`, `we.task.read(id)`,
 `we.task.readError(id)`, `we.task.write(id, data)`,
 `we.task.closeInput(id)`, `we.task.deliver(id, mode)`. `we.time` provides
@@ -1145,8 +1146,10 @@ the extension store: `we.storage.get(key)`, `we.storage.set(key, value)`,
 
 #### Network, servers and OAuth
 
-`we.net.request(url, opts?)` and background `we.net.requestAsync(url, opts)`
-(permissions `permissions.net`/`net-ask`). `we.http.serve(opts)` starts an
+`we.net.request(method, url, opts?)` or `we.net.request(opts)` with fields
+`method`/`url`/`body`/`headers`/`timeout_ms`/`max_bytes`/`encoding`/
+`body_base64`/`follow_redirects`; background `we.net.requestAsync(opts)`
+accepts one options table (permissions `permissions.net`/`net-ask`). `we.http.serve(opts)` starts an
 HTTP(S)/WebSocket server; the server object `srv` has `srv:url()`, `srv:port()`
 and `srv:stop()`. `we.ws.connect(url, opts?)` returns a client connection
 `client` with `client:send(data, opts?)`, `client:receive(opts?)`,
@@ -1204,8 +1207,8 @@ A transaction handler receives a `tx` object with `tx:exec`, `tx:query`,
 #### Index
 
 For index providers: `we.index.register(spec)`, `we.index.workspace.scan(opts?)`,
-`we.index.workspace.read(path)`, `we.index.workspace.fingerprint(opts?)`,
-`we.index.db.open(opts)` and `we.index.db.size(opts)`; details are in the
+`we.index.workspace.read(path)`, `we.index.workspace.fingerprint(paths)`,
+`we.index.db.open()` and `we.index.db.size()`; details are in the
 "Index providers" section.
 
 #### Lua coding standard

@@ -1118,10 +1118,11 @@ flow. Flow не блокирует Lua, истекает по `timeout_ms` (100.
 
 #### Исполнение, задачи и время
 
-`we.exec` — команды без оболочки: `we.exec.capture(command, argv, opts)` и
-`we.exec.run(command, args)` (синхронно, возвращают строку или ошибку),
-`we.exec.start(command, argv, opts)` — фоновый процесс с идентификатором
-задачи. `we.task` — операции с задачей: `we.task.status(id)`,
+`we.exec` — команды без оболочки: `we.exec.capture(command, argv, opts)`
+синхронно возвращает таблицу результата (`exit_code`, `stdout`, `stderr`,
+`timed_out`, `duration_ms`), `we.exec.run(command, args)` — объединённый вывод
+строкой или ошибку, `we.exec.start(command, argv, opts)` — фоновый процесс с
+идентификатором задачи. `we.task` — операции с задачей: `we.task.status(id)`,
 `we.task.cancel(id)`, `we.task.result(id)`, `we.task.read(id)`,
 `we.task.readError(id)`, `we.task.write(id, data)`,
 `we.task.closeInput(id)`, `we.task.deliver(id, mode)`. `we.time` —
@@ -1145,8 +1146,10 @@ flow. Flow не блокирует Lua, истекает по `timeout_ms` (100.
 
 #### Сеть, серверы, OAuth
 
-`we.net.request(url, opts?)` и фоновая `we.net.requestAsync(url, opts)`
-(права `permissions.net`/`net-ask`). `we.http.serve(opts)` поднимает
+`we.net.request(method, url, opts?)` или `we.net.request(opts)` с полями
+`method`/`url`/`body`/`headers`/`timeout_ms`/`max_bytes`/`encoding`/
+`body_base64`/`follow_redirects`; фоновая `we.net.requestAsync(opts)`
+принимает одну таблицу опций (`permissions.net`/`net-ask`). `we.http.serve(opts)` поднимает
 HTTP(S)/WebSocket-сервер; объект сервера `srv` имеет методы `srv:url()`,
 `srv:port()`, `srv:stop()`. `we.ws.connect(url, opts?)` возвращает
 клиентское соединение `client` с методами `client:send(data, opts?)`,
@@ -1205,8 +1208,8 @@ OAuth device flow и браузерный PKCE.
 
 Для провайдеров индекса: `we.index.register(spec)`,
 `we.index.workspace.scan(opts?)`, `we.index.workspace.read(path)`,
-`we.index.workspace.fingerprint(opts?)`, `we.index.db.open(opts)`,
-`we.index.db.size(opts)` — подробности в разделе «Index-провайдеры».
+`we.index.workspace.fingerprint(paths)`, `we.index.db.open()`,
+`we.index.db.size()` — подробности в разделе «Index-провайдеры».
 
 #### Стандарт кодирования Lua
 
