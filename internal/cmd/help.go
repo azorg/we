@@ -935,6 +935,21 @@ func helpSpecs() map[string]helpSpec {
 				`we say-test --lang en`,
 			},
 		},
+		"transcribe": {
+			Usage:       "we transcribe [--lang auto|ru|en] [--model base|small] [--out FILE] [--] FILE",
+			Summary:     "Transcribe a WAV or FLAC audio file to a UTF-8 text file",
+			Description: "Transcribes a WAV or FLAC audio file to a UTF-8 text file without audio playback. Equivalent to /transcribe in the TUI; output defaults to the input path with the extension replaced by .txt and an existing target is refused. Requires the optional we-voice-helper on PATH; no model request is made. Flags: --lang/-l/-lang/--l (auto|ru|en), --model/-model base|small, --out/-o/-out FILE.",
+			Flags: []helpFlag{
+				{Name: "lang", Type: "auto|ru|en", Desc: "transcription language (aliases -l, -lang, --l)"},
+				{Name: "model", Type: "base|small", Desc: "recognition model (aliases -model, --m)"},
+				{Name: "out", Type: "FILE", Desc: "write UTF-8 text to FILE; an existing target is refused (aliases -o, -out)"},
+			},
+			Examples: []string{
+				`we transcribe meeting.wav`,
+				`we transcribe --lang en --model small --out notes.txt meeting.flac`,
+				`we transcribe -- ./recording.wav`,
+			},
+		},
 		"voice": {
 			Usage:       "we voice [stop|level|lang|model|settings]",
 			Summary:     "Start or stop local dictation in the TUI",

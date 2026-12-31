@@ -4,6 +4,7 @@
 
 import argparse
 import ctypes
+import errno
 import hashlib
 import json
 import math
@@ -39,6 +40,11 @@ CAPTURE_GRACE = 3.0
 POLL_INTERVAL = 0.03
 OUT_FORMATS = ("wav", "mp3", "ogg")
 OUT_MAX = 64 * 1024 * 1024
+AUDIO_MAX = 128 * 1024 * 1024
+TRANSCRIPT_MAX = 4 * 1024 * 1024
+DISK_MARGIN = 1024 * 1024
+DECODE_TIMEOUT = 180.0
+TRANSCRIBE_TIMEOUT = 290.0
 
 MODELS = {
     "base": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
@@ -75,7 +81,9 @@ def parse_command(line: bytes, mode: str) -> dict:
             raise ValueError("invalid object")
         name = cmd["cmd"]
         name.encode("utf-8")
-        if name not in ({"start", "stop", "cancel", "quit"} if mode == "stt" else {"speak", "say", "stop", "quit"}):
+        if name not in ({"start", "stop", "cancel", "quit"} if mode == "stt"
+                        else {"transcribe", "cancel", "quit"} if mode == "transcribe"
+                        else {"speak", "say", "stop", "quit"}):
             raise Failure("unknown_command")
         keys = set(cmd.keys())
         if name == "speak" and keys != {"cmd", "text"}:
@@ -85,7 +93,9 @@ def parse_command(line: bytes, mode: str) -> dict:
                 raise ValueError("invalid fields")
             if keys - {"cmd", "out"} not in ({"text"}, {"file"}):
                 raise ValueError("invalid fields")
-        if name not in ("speak", "say") and keys != {"cmd"}:
+        if name == "transcribe" and keys != {"cmd", "file", "out"}:
+            raise ValueError("invalid fields")
+        if name not in ("speak", "say", "transcribe") and keys != {"cmd"}:
             raise ValueError("invalid fields")
         if "text" in cmd and not isinstance(cmd["text"], str):
             raise ValueError("invalid text type")
@@ -362,8 +372,120 @@ def write_output_encoded(path: Path, fmt: str, wav_path: Path, ffmpeg: str | Non
                 pass
 
 
-def transcript(raw: bytes) -> tuple[str, str]:
-    if len(raw) > TEXT_MAX:
+def audio_input(raw: str) -> tuple[Path, int]:
+    """Validate a new transcription source as a regular non-link audio file."""
+    if not raw or "\x00" in raw or len(raw) > 4096 or has_controls(raw):
+        raise Failure("invalid_file")
+    path = Path(os.path.abspath(raw))
+    if path.suffix.lower() not in (".wav", ".flac"):
+        raise Failure("invalid_file")
+    try:
+        with regular_file(path) as file:
+            size = os.fstat(file.fileno()).st_size
+    except (OSError, ValueError):
+        raise Failure("invalid_file") from None
+    if size < 1 or size > AUDIO_MAX:
+        raise Failure("invalid_file")
+    return path, size
+
+
+def transcript_out(raw: str, source: Path, source_size: int) -> Path:
+    """Validate a new regular transcript target and its free-space budget."""
+    if not raw or "\x00" in raw or len(raw) > 4096 or has_controls(raw):
+        raise Failure("invalid_out")
+    path = Path(os.path.abspath(raw))
+    try:
+        parent = path.parent.lstat()
+    except OSError:
+        raise Failure("invalid_out") from None
+    if not stat.S_ISDIR(parent.st_mode):
+        raise Failure("invalid_out")
+    if path == source:
+        raise Failure("invalid_out")
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        pass
+    except OSError:
+        raise Failure("invalid_out") from None
+    else:
+        raise Failure("output_exists")
+    try:
+        info = os.statvfs(str(path.parent))
+    except OSError:
+        raise Failure("invalid_out") from None
+    if info.f_bavail * info.f_frsize < 2 * source_size + DISK_MARGIN:
+        raise Failure("disk_space")
+    return path
+
+
+def validate_decoded_wav(path: Path, max_seconds: int) -> None:
+    """Require the exact private transcription PCM format and bounded length."""
+    try:
+        with regular_file(path) as audio:
+            size = os.fstat(audio.fileno()).st_size
+            if size > WAV_MAX:
+                raise Failure("audio_too_large")
+            with wave.open(audio, "rb") as reader:
+                if (reader.getnchannels(), reader.getsampwidth(), reader.getframerate()) != (1, 2, RATE):
+                    raise Failure("decode_failed")
+                frames = reader.getnframes()
+                width = reader.getsampwidth() * reader.getnchannels()
+                if not frames or frames * width > size:
+                    raise Failure("decode_failed")
+                reader.setpos(frames - 1)
+                if len(reader.readframes(1)) != width or reader.readframes(1):
+                    raise Failure("decode_failed")
+                if frames / RATE > max_seconds:
+                    raise Failure("audio_too_long")
+    except Failure:
+        raise
+    except (OSError, ValueError, wave.Error, EOFError, struct.error):
+        raise Failure("decode_failed") from None
+
+
+def write_transcript(path: Path, payload: bytes) -> None:
+    """Publish a private transcript without overwriting an existing target."""
+    try:
+        fd, temp = tempfile.mkstemp(prefix=".we-voice-tx-", suffix=".tmp", dir=str(path.parent))
+    except OSError:
+        raise Failure("output_failed") from None
+    try:
+        with os.fdopen(fd, "wb") as file:
+            os.fchmod(file.fileno(), 0o600)
+            file.write(payload)
+        try:
+            os.link(temp, path)
+        except FileExistsError:
+            raise Failure("output_exists") from None
+        except OSError as error:
+            if error.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS, errno.EXDEV):
+                raise Failure("output_failed") from None
+            try:
+                path.lstat()
+            except FileNotFoundError:
+                pass
+            except OSError:
+                raise Failure("output_failed") from None
+            else:
+                raise Failure("output_exists") from None
+            try:
+                os.replace(temp, path)
+            except OSError:
+                raise Failure("output_failed") from None
+    except Failure:
+        raise
+    except OSError:
+        raise Failure("output_failed") from None
+    finally:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
+
+
+def transcript(raw: bytes, limit: int = TEXT_MAX) -> tuple[str, str]:
+    if len(raw) > limit:
         return "", "stt_error"
     try:
         text = raw.decode("utf-8").strip()
@@ -955,6 +1077,168 @@ class Job:
             shutil.rmtree(self.folder)
 
 
+class TranscribeJob:
+    """A single audio-file transcription job, polled without blocking."""
+
+    def __init__(self, args: argparse.Namespace, env: dict[str, str], ffmpeg: str, whisper: str,
+                 model: Path, vad: Path, emit: Callable[..., None]) -> None:
+        self.args = args
+        self.env = env
+        self.ffmpeg = ffmpeg
+        self.whisper = whisper
+        self.model = model
+        self.vad = vad
+        self.emit_event = emit
+        self.folder = Path(tempfile.mkdtemp(prefix="we-voice-"))
+        self.proc = None
+        self.deadline = 0.0
+        self.diagnostic = b""
+        self.vad_segments = None
+        self.vad_failed = False
+        self.last_progress = 0
+        self.stage = "decode"
+        self.wav = self.folder / "audio.wav"
+        self.base = self.folder / "result"
+        self.output = self.base.with_suffix(".txt")
+        self.out_path: Path | None = None
+
+    def spawn(self, command: list[str], seconds: float, *, diagnostic: bool = False) -> None:
+        try:
+            self.proc = subprocess.Popen(
+                command, env={**self.env, "TMPDIR": str(self.folder)}, bufsize=0,
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE if diagnostic else subprocess.DEVNULL,
+            )
+        except OSError:
+            self.proc = None
+            raise Failure("stt_error" if diagnostic else "decode_failed") from None
+        self.deadline = time.monotonic() + seconds
+        if diagnostic:
+            os.set_blocking(self.proc.stderr.fileno(), False)
+
+    def start(self, source: str, out: str) -> None:
+        input_path, input_size = audio_input(source)
+        self.out_path = transcript_out(out, input_path, input_size)
+        self.stage = "decode"
+        self.spawn([
+            self.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostats", "-xerror",
+            "-i", str(input_path), "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
+            "-f", "wav", str(self.wav),
+        ], DECODE_TIMEOUT)
+        self.emit_event("progress", stage="decode", percent=0)
+
+    def start_whisper(self) -> None:
+        try:
+            private_file(self.output)
+        except OSError:
+            raise Failure("stt_error") from None
+        self.stage = "transcribe"
+        self.spawn([
+            self.whisper, "--vad", "-vm", str(self.vad), "-vt", "0.5", "-m", str(self.model),
+            "-l", self.args.lang, "-t", "4", "-ng", "-nf", "-nt", "-otxt",
+            "-of", str(self.base), "-f", str(self.wav), "-pp",
+        ], TRANSCRIBE_TIMEOUT, diagnostic=True)
+
+    def read_diagnostic(self) -> bool:
+        """Recognize only VAD and progress markers from whisper.cpp stderr."""
+        try:
+            data = os.read(self.proc.stderr.fileno(), 8192)
+        except BlockingIOError:
+            return True
+        if not data:
+            return False
+        *lines, self.diagnostic = (self.diagnostic + data).split(b"\n")
+        if len(self.diagnostic) > 8192:
+            raise Failure("stt_error")
+        for line in lines:
+            match = re.fullmatch(rb"whisper_vad_segments_from_probs: Final speech segments after filtering: (\d{1,6})\r?", line)
+            if match:
+                self.vad_segments = int(match[1])
+            if re.match(rb"whisper_(?:vad\w*|full\w*): .*failed.*(?:VAD|speech|segments)|whisper_vad\w*: failed", line):
+                self.vad_failed = True
+            progress = re.search(rb"progress\s*=\s*(\d{1,3})%", line)
+            if progress:
+                percent = int(progress[1])
+                if 0 <= percent <= 100 and percent != self.last_progress:
+                    self.last_progress = percent
+                    self.emit_event("progress", stage="transcribe", percent=percent)
+        return True
+
+    def finish_transcribe(self, rc: int) -> tuple[str, dict]:
+        if self.vad_failed:
+            raise Failure("vad_error")
+        if rc != 0:
+            raise Failure("stt_error")
+        if self.vad_segments is None:
+            raise Failure("vad_error")
+        if self.vad_segments == 0:
+            raise Failure("silence")
+        try:
+            with regular_file(self.output) as file:
+                raw = file.read(TRANSCRIPT_MAX + 1)
+        except (OSError, ValueError):
+            raise Failure("stt_error") from None
+        try:
+            raw.decode("utf-8")
+        except UnicodeError:
+            raise Failure("stt_error") from None
+        text, reason = transcript(raw, TRANSCRIPT_MAX)
+        if reason != "ok":
+            raise Failure(reason)
+        if self.out_path is None:
+            raise Failure("output_failed")
+        payload = (text + "\n").encode("utf-8")
+        write_transcript(self.out_path, payload)
+        return "done", dict(path=str(self.out_path), bytes=len(payload), chars=len(text))
+
+    def tick(self, player: str | None = None) -> tuple[str, dict] | None:
+        if self.stage == "decode":
+            rc = self.proc.poll()
+            if time.monotonic() >= self.deadline:
+                raise Failure("decode_failed")
+            if rc is None:
+                return None
+            self.close_process()
+            if rc != 0:
+                raise Failure("decode_failed")
+            validate_decoded_wav(self.wav, self.args.max_seconds)
+            self.emit_event("progress", stage="decode", percent=100)
+            self.emit_event("progress", stage="transcribe", percent=0)
+            self.last_progress = 0
+            self.start_whisper()
+            return None
+        more = False
+        if self.proc.stderr is not None and not self.proc.stderr.closed:
+            more = self.read_diagnostic()
+            if not more:
+                self.proc.stderr.close()
+        rc = self.proc.poll()
+        if time.monotonic() >= self.deadline:
+            raise Failure("stt_error")
+        if rc is None:
+            return None
+        if more:
+            return None
+        return self.finish_transcribe(rc)
+
+    def take_chunks(self) -> list[str]:
+        return []
+
+    def close_process(self) -> None:
+        if self.proc is not None:
+            try:
+                reap_tree(self.proc)
+            finally:
+                close_pipes(self.proc)
+                self.proc = None
+
+    def close(self) -> None:
+        try:
+            self.close_process()
+        finally:
+            shutil.rmtree(self.folder)
+
+
 def wav_duration(audio: BinaryIO) -> float:
     size = os.fstat(audio.fileno()).st_size
     with wave.open(audio, "rb") as reader:
@@ -1045,14 +1329,20 @@ class Helper:
             raise Failure("unsupported_platform")
         enable_cleanup()
         self.env, pulse_available = child_env(self.args)
-        if self.args.mode == "stt":
-            self.ffmpeg = executable("ffmpeg") if not self.args.input_file else None
-            if not self.args.input_file and not self.ffmpeg:
-                raise Failure("ffmpeg_missing")
-            self.backend = self.args.backend
-            if self.backend == "auto":
-                self.backend = "pulse" if pulse_available else "alsa"
-            if not self.args.probe:
+        if self.args.mode in ("stt", "transcribe"):
+            self.backend = "auto"
+            if self.args.mode == "stt":
+                self.ffmpeg = executable("ffmpeg") if not self.args.input_file else None
+                if not self.args.input_file and not self.ffmpeg:
+                    raise Failure("ffmpeg_missing")
+                self.backend = self.args.backend
+                if self.backend == "auto":
+                    self.backend = "pulse" if pulse_available else "alsa"
+            else:
+                self.ffmpeg = executable("ffmpeg")
+                if not self.ffmpeg:
+                    raise Failure("ffmpeg_missing")
+            if self.args.mode == "transcribe" or not self.args.probe:
                 self.whisper = executable("whisper-cli")
                 self.model = local_path(self.args.model_path, self.args.home)
                 self.vad = local_path(self.args.vad_model, self.args.home)
@@ -1105,7 +1395,11 @@ class Helper:
     def clear_job(self) -> None:
         if self.job is not None:
             job, self.job = self.job, None
-            job.close()
+            try:
+                job.close()
+            finally:
+                if self.state == "transcribing":
+                    self.state = "idle"
 
     def reset(self) -> None:
         self.clear_capture()
@@ -1166,6 +1460,26 @@ class Helper:
                         self.capture_failed()
             else:
                 self.wire.emit("error", code="invalid_state")
+        elif cmd == "transcribe":
+            if self.job is not None or self.state != "idle":
+                self.wire.emit("error", code="busy")
+                return
+            job = None
+            try:
+                job = TranscribeJob(self.args, self.env, self.ffmpeg, self.whisper, self.model,
+                                    self.vad, self.wire.emit)
+                job.start(command["file"], command["out"])
+            except Failure as error:
+                if job is not None:
+                    job.close()
+                self.wire.emit("error", code=str(error))
+            except (OSError, ValueError):
+                if job is not None:
+                    job.close()
+                self.wire.emit("error", code="decode_failed")
+            else:
+                self.job = job
+                self.state = "transcribing"
         elif cmd == "speak" or cmd == "say":
             if self.job is not None:
                 self.wire.emit("error", code="busy")
@@ -1224,12 +1538,17 @@ class Helper:
                 outcome = self.job.tick(getattr(self, "player", None))
                 chunks = self.job.take_chunks() if self.job is not None else []
             except (OSError, ValueError, wave.Error, EOFError, struct.error, Failure) as error:
+                transcribing = isinstance(self.job, TranscribeJob)
                 stage = self.job.stage
                 self.clear_job()
                 if isinstance(error, Failure) and str(error) == "cleanup_failed":
                     raise
                 if stage == "stt":
                     self.result("stt_error")
+                elif transcribing:
+                    code = str(error) if isinstance(error, Failure) else (
+                        "decode_failed" if stage == "decode" else "stt_error")
+                    self.wire.emit("error", code=code)
                 else:
                     code = str(error) if isinstance(error, Failure) else f"{stage}_failed"
                     self.wire.emit("error", code=code)
@@ -1278,24 +1597,27 @@ def arguments(argv: list[str]) -> argparse.Namespace:
     sub = parser.add_subparsers(dest="mode")
     stt = sub.add_parser("stt", allow_abbrev=False)
     tts = sub.add_parser("tts", allow_abbrev=False)
+    transcribe = sub.add_parser("transcribe", allow_abbrev=False)
     doctor_parser = sub.add_parser("doctor", allow_abbrev=False)
     voices_parser = sub.add_parser("voices", allow_abbrev=False)
     home = os.path.expanduser("~")
     voices_parser.add_argument("--home", default=home)
     voices_parser.add_argument("--dir", default="")
     voices_parser.add_argument("--name", default="")
-    for p in (stt, tts, doctor_parser):
+    for p in (stt, tts, transcribe, doctor_parser):
         p.add_argument("--home", default=home)
         p.add_argument("--runtime-dir", default="")
         p.add_argument("--pulse-server", default="")
-    for p in (stt, tts):
+    for p in (stt, tts, transcribe):
         p.add_argument("--lang", choices=("auto", "ru", "en"), required=True)
-    for p in (stt, doctor_parser):
+    for p in (stt, transcribe, doctor_parser):
         p.add_argument("--model-path", default="")
         p.add_argument("--vad-model", default="")
     for p in (tts, doctor_parser):
         p.add_argument("--player", choices=("paplay", "aplay", "pw-play"), default="paplay")
     stt.add_argument("--max-seconds", type=int, default=300)
+    transcribe.add_argument("--max-seconds", type=int, default=MAX_SECONDS)
+    transcribe.add_argument("--fixture-mode", action="store_true")
     stt.add_argument("--backend", choices=("auto", "pulse", "alsa"), default="auto")
     stt.add_argument("--input-file", default="")
     stt.add_argument("--fixture-mode", action="store_true")
@@ -1324,7 +1646,8 @@ def arguments(argv: list[str]) -> argparse.Namespace:
         value = getattr(args, name, "")
         if len(value) > 128 or any(ord(c) < 32 or ord(c) == 127 for c in value) or value.startswith("-"):
             raise Failure("invalid_args")
-    if args.self_test == bool(args.mode) or (args.mode == "stt" and not 1 <= args.max_seconds <= MAX_SECONDS):
+    if args.self_test == bool(args.mode) or (
+            args.mode in ("stt", "transcribe") and not 1 <= args.max_seconds <= MAX_SECONDS):
         raise Failure("invalid_args")
     args.home = os.path.abspath(getattr(args, "home", "") or home)
     return args
@@ -1569,7 +1892,7 @@ class TestPeer:
             if b"\n" in self.buffer:
                 line, _, self.buffer = self.buffer.partition(b"\n")
                 value = json.loads(line)
-                if value.get("event") == "level" and event != "level":
+                if value.get("event") in ("level", "progress") and value.get("event") != event:
                     continue
                 check(value.get("event") == event and all(value.get(k) == v for k, v in fields.items()))
                 return value
@@ -1820,6 +2143,154 @@ if mode == b'wait':
         check(not list(folder.glob("we-voice-*")))
 
 
+def transcribe_test(folder: Path, env: dict[str, str], wav: Path) -> None:
+    model = folder / "model"
+    model.write_bytes(b"fixture")
+    mode_file = folder / "tx-mode"
+    mode_file.write_bytes(b"tx-ok")
+    args = ["transcribe", "--lang", "en", "--model-path", str(model),
+            "--vad-model", str(model), "--fixture-mode"]
+    fixture_command(folder / "ffmpeg", r"""import os, sys, wave
+from pathlib import Path
+args = sys.argv
+assert args[1:6] == ['-hide_banner', '-loglevel', 'error', '-nostats', '-xerror']
+source = Path(args[args.index('-i') + 1])
+assert source.is_file() and not source.is_symlink()
+assert args[args.index('-vn') + 1] == '-ar'
+assert args[args.index('-ar') + 1] == '16000'
+assert args[args.index('-ac') + 1] == '1'
+assert args[args.index('-c:a') + 1] == 'pcm_s16le'
+assert args[args.index('-f') + 1] == 'wav'
+target = Path(args[-1])
+assert target.name == 'audio.wav' and target.parent.stat().st_mode & 0o777 == 0o700
+mode = Path(os.environ['HOME'], 'tx-mode').read_bytes()
+if mode == b'decode-fail':
+    sys.exit(1)
+if mode == b'malformed':
+    target.write_bytes(b'not a wave file')
+    sys.exit(0)
+frames = 16000 * (5 if mode == b'audio-long' else 1)
+with wave.open(str(target), 'wb') as writer:
+    writer.setparams((1, 2, 16000, 0, 'NONE', 'not compressed'))
+    writer.writeframes(b'\x01\x00' * frames)
+""")
+    fixture_command(folder / "whisper-cli", r"""import os, sys, time, wave
+from pathlib import Path
+args = sys.argv
+home = Path(os.environ['HOME'])
+assert '--vad' in args and Path(args[args.index('-vm') + 1]) == home / 'model'
+assert Path(args[args.index('-m') + 1]) == home / 'model'
+assert args[args.index('-vt') + 1] == '0.5'
+assert args[args.index('-t') + 1] == '4'
+assert args[args.index('-l') + 1] == 'en'
+assert all(flag in args for flag in ('-ng', '-nf', '-nt', '-otxt', '-pp'))
+source = Path(args[args.index('-f') + 1])
+text = Path(args[args.index('-of') + 1] + '.txt')
+assert source.parent.stat().st_mode & 0o777 == 0o700
+assert source.stat().st_mode & 0o777 == text.stat().st_mode & 0o777 == 0o600
+with wave.open(str(source), 'rb') as reader:
+    assert (reader.getnchannels(), reader.getsampwidth(), reader.getframerate()) == (1, 2, 16000)
+mode = Path(os.environ['HOME'], 'tx-mode').read_bytes()
+if mode == b'whisper-long':
+    if os.fork() == 0:
+        (home / 'whisper-child').write_text(str(os.getpid()))
+        time.sleep(90)
+        os._exit(0)
+    (home / 'whisper-started').write_text(str(os.getpid()))
+    time.sleep(90)
+if mode == b'tx-silence':
+    print('whisper_vad_segments_from_probs: Final speech segments after filtering: 0', file=sys.stderr)
+    sys.exit(0)
+print('whisper_vad_segments_from_probs: Final speech segments after filtering: 1', file=sys.stderr)
+print('whisper_print_progress_callback: progress =   0%', file=sys.stderr)
+print('whisper_print_progress_callback: progress =  50%', file=sys.stderr)
+print('whisper_print_progress_callback: progress =  50%', file=sys.stderr)
+print('whisper_print_progress_callback: progress = 100%', file=sys.stderr)
+text.write_bytes('Offline transcription тест.'.encode('utf-8'))
+""")
+    expected = "Offline transcription тест."
+    payload = (expected + "\n").encode("utf-8")
+    target = folder / "transcript.txt"
+    with TestPeer(args, env) as peer:
+        peer.expect("ready", protocol=1)
+        peer.send("transcribe", file=str(wav), out=str(target))
+        peer.expect("progress", stage="decode", percent=0)
+        peer.expect("progress", stage="decode", percent=100)
+        peer.expect("progress", stage="transcribe", percent=0)
+        peer.expect("progress", stage="transcribe", percent=50)
+        peer.expect("progress", stage="transcribe", percent=100)
+        peer.expect("done", path=str(target), bytes=len(payload), chars=len(expected))
+        check(target.stat().st_mode & 0o777 == 0o600 and target.read_bytes() == payload)
+        check(not list(folder.glob("we-voice-*")))
+        peer.send("transcribe", file=str(wav), out=str(target))
+        peer.expect("error", code="output_exists")
+        check(target.read_bytes() == payload and not list(folder.glob("we-voice-*")))
+        link_out = folder / "linked.txt"
+        link_out.symlink_to(target)
+        peer.send("transcribe", file=str(wav), out=str(link_out))
+        peer.expect("error", code="output_exists")
+        link_in = folder / "linked.wav"
+        link_in.symlink_to(wav)
+        linked_target = folder / "linked-output.txt"
+        peer.send("transcribe", file=str(link_in), out=str(linked_target))
+        peer.expect("error", code="invalid_file")
+        check(not linked_target.exists() and not list(folder.glob("we-voice-*")))
+        mode_file.write_bytes(b"decode-fail")
+        decode_target = folder / "decode-fail.txt"
+        peer.send("transcribe", file=str(wav), out=str(decode_target))
+        peer.expect("error", code="decode_failed")
+        check(not decode_target.exists() and not list(folder.glob("we-voice-*")))
+        mode_file.write_bytes(b"malformed")
+        malformed_target = folder / "malformed.txt"
+        peer.send("transcribe", file=str(wav), out=str(malformed_target))
+        peer.expect("error", code="decode_failed")
+        check(not malformed_target.exists() and not list(folder.glob("we-voice-*")))
+        mode_file.write_bytes(b"tx-silence")
+        silent_target = folder / "silent.txt"
+        peer.send("transcribe", file=str(wav), out=str(silent_target))
+        peer.expect("error", code="silence")
+        check(not silent_target.exists() and not list(folder.glob("we-voice-*")))
+        mode_file.write_bytes(b"whisper-long")
+        for name in ("whisper-started", "whisper-child"):
+            try:
+                (folder / name).unlink()
+            except FileNotFoundError:
+                pass
+        long_target = folder / "long.txt"
+        peer.send("transcribe", file=str(wav), out=str(long_target))
+        peer.expect("progress", stage="decode", percent=0)
+        peer.expect("progress", stage="decode", percent=100)
+        peer.expect("progress", stage="transcribe", percent=0)
+        deadline = time.monotonic() + 4
+        while ((not (folder / "whisper-started").exists()
+                or not (folder / "whisper-child").exists()) and time.monotonic() < deadline):
+            time.sleep(0.01)
+        check((folder / "whisper-started").exists() and (folder / "whisper-child").exists())
+        peer.send("transcribe", file=str(wav), out=str(folder / "busy.txt"))
+        peer.expect("error", code="busy")
+        peer.send("cancel")
+        peer.expect("cancelled")
+        for name in ("whisper-started", "whisper-child"):
+            try:
+                os.kill(int((folder / name).read_text()), 0)
+            except ProcessLookupError:
+                pass
+            else:
+                raise AssertionError("orphan child")
+        check(not long_target.exists() and not (folder / "busy.txt").exists())
+        check(not list(folder.glob("we-voice-*")))
+        peer.exit(0)
+    mode_file.write_bytes(b"audio-long")
+    too_long = folder / "too-long.txt"
+    with TestPeer([*args, "--max-seconds", "1"], env) as peer:
+        peer.expect("ready", protocol=1)
+        peer.send("transcribe", file=str(wav), out=str(too_long))
+        peer.expect("error", code="audio_too_long")
+        check(not too_long.exists() and not list(folder.glob("we-voice-*")))
+        peer.send("quit")
+        peer.exit(0)
+
+
 def self_test() -> int:
     """Run installed-script smoke tests with no model or live audio device."""
     stage = "platform"
@@ -1906,6 +2377,8 @@ def self_test() -> int:
             stt_test(folder, env, wav)
             stage = "TTS protocol and process tree"
             tts_test(folder, env, wav)
+            stage = "transcribe protocol and cleanup"
+            transcribe_test(folder, env, wav)
             if real_espeak:
                 stage = "eSpeak synthesis"
                 output = folder / "espeak.wav"
@@ -1915,7 +2388,7 @@ def self_test() -> int:
                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10).returncode
                 with regular_file(output) as audio:
                     check(rc == 0 and wav_duration(audio) > 0)
-        print("self-test: OK (WAV/RMS, text, STT/TTS protocol, cancellation, cleanup; eSpeak: "
+        print("self-test: OK (WAV/RMS, text, STT/TTS/transcribe protocol, cancellation, cleanup; eSpeak: "
               + ("OK" if real_espeak else "SKIP (not installed)") + ")", flush=True)
         return 0
     except (AssertionError, Failure, OSError, ValueError, subprocess.TimeoutExpired, wave.Error):

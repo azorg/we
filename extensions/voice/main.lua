@@ -622,7 +622,22 @@ end
 local function launch(request)
   local home, max_seconds = secret("HOME"), setting("max_seconds")
   local args, timeout = {}, LIMITS.task_ms
-  if request.kind == "tts" then
+  if request.kind == "transcribe" then
+    local saved_model = setting("model")
+    local model = request.model or saved_model
+    local model_path = setting("model_path")
+    if model ~= saved_model or model_path == "" then
+      if home == "" then return "Voice: home_unavailable" end
+      model_path = home:gsub("/+$", "") .. "/.cache/we-voice/ggml-" .. model .. ".bin"
+    end
+    local vad = setting("vad_model_path")
+    if vad == "" then
+      if home == "" then return "Voice: home_unavailable" end
+      vad = home:gsub("/+$", "") .. "/.cache/we-voice/ggml-silero-v6.2.0.bin"
+    end
+    args = {"transcribe", "--lang", request.language or setting("language"),
+      "--model-path", model_path, "--vad-model", vad}
+  elseif request.kind == "tts" then
     local piper_model, piper_sha, en_model, en_sha = piper_for(request.language)
     args = {"tts", "--engine", setting("tts_engine"), "--lang", request.language, "--player", setting("player")}
     optional(args, "--output-device", setting("output_device"))
@@ -652,6 +667,11 @@ local function launch(request)
   if not ok or type(id) ~= "string" or id == "" then return "Voice: " .. code(err, "start_failed") end
   job = {id = id, kind = request.kind, max_seconds = max_seconds, buffer = "", speech = request.speech,
     file = request.file, out = request.out, say = request.say, test = request.test, once = request.once}
+  if request.kind == "transcribe" then
+    state = "transcribing"
+    widget("TRANSCRIBE starting")
+    return "VOICE transcribing"
+  end
   state = request.kind == "tts" and "playing" or "starting"
   local message = request.kind == "tts" and (request.say and "VOICE speaking" or request.test and "VOICE test" or "VOICE reading") or "VOICE starting"
   widget(message)
@@ -697,7 +717,8 @@ local function write_command(action, text, file, out)
   end
   local ok, value, err = call(we.task, "write", job.id, job.pending_cmd)
   if ok and value == true then
-    if job.pending_action == "start" or job.pending_action == "speak" or job.pending_action == "say" then job.started = true end
+    if job.pending_action == "start" or job.pending_action == "speak" or job.pending_action == "say"
+        or job.pending_action == "transcribe" then job.started = true end
     job.pending_cmd, job.pending_action = nil, nil
   elseif ok and code(err, "write_failed") == "would_block" and job.write_ticks < LIMITS.write_ticks then
     job.write_ticks = job.write_ticks + 1
@@ -734,6 +755,20 @@ local function only(frame, allowed)
   return true
 end
 
+---Complete a successful transcription and report the written text file.
+---@param finished VoiceTask Reaped task with the output path and byte count.
+---@param frame table Decoded done event.
+local function finish_transcribe(finished, frame)
+  finished.done = true
+  local out = finished.out or frame.path or ""
+  local bytes = math.floor(frame.bytes)
+  local message = "Transcribed: " .. out .. " (" .. string.format("%d", bytes) .. " B)"
+  state = "idle"
+  widget(nil)
+  call(we.ui, "setStatus", message)
+  notify(message)
+end
+
 ---Validate and apply one decoded event. A candidate is not exposed before reaping.
 ---@param frame table Decoded event object.
 ---@param can_write boolean Whether the helper can still accept input.
@@ -748,6 +783,10 @@ local function accept_frame(frame, can_write)
     chunk = {text = true}, error = {code = true}, capture_started = {}, recognizing = {},
     done = {}, stopped = {}, cancelled = {},
   }
+  if job.kind == "transcribe" then
+    fields.progress = {stage = true, percent = true}
+    fields.done = {path = true, bytes = true, chars = true}
+  end
   if not fields[name] then return "unexpected_event" end
   if not only(frame, fields[name]) then return "unexpected_field" end
   if name == "error" then return code(frame.code, "helper_error") end
@@ -767,6 +806,9 @@ local function accept_frame(frame, can_write)
       end
       return err
     end
+    if job.kind == "transcribe" then
+      return write_command("transcribe", nil, job.file, job.out)
+    end
     local err = write_command("start")
     if not err then
       state = "recording"
@@ -775,6 +817,33 @@ local function accept_frame(frame, can_write)
     return err
   end
   if not job.started then return "unexpected_event" end
+  if job.kind == "transcribe" then
+    if name == "progress" then
+      if state ~= "transcribing" then return "unexpected_event" end
+      if (frame.stage ~= "decode" and frame.stage ~= "transcribe")
+          or type(frame.percent) ~= "number" or frame.percent ~= frame.percent
+          or math.abs(frame.percent) == math.huge or frame.percent ~= math.floor(frame.percent)
+          or frame.percent < 0 or frame.percent > 100 then
+        return "invalid_progress"
+      end
+      widget(string.format("TRANSCRIBE %s %d%%", frame.stage, math.floor(frame.percent)))
+      return nil
+    end
+    if name == "done" then
+      if type(frame.path) ~= "string" or frame.path == "" or #frame.path > 4096
+          or frame.path:find("[%z\1-\31\127]")
+          or type(frame.bytes) ~= "number" or frame.bytes ~= frame.bytes
+          or math.abs(frame.bytes) == math.huge or frame.bytes < 0 or frame.bytes ~= math.floor(frame.bytes)
+          or type(frame.chars) ~= "number" or frame.chars ~= frame.chars
+          or math.abs(frame.chars) == math.huge or frame.chars < 0 or frame.chars ~= math.floor(frame.chars) then
+        return "invalid_done"
+      end
+      job.terminal = true
+      finish_transcribe(job, frame)
+      return nil
+    end
+    return "unexpected_event"
+  end
   if job.kind == "tts" then
     if name == "chunk" then
       if not job.say then return "unexpected_event" end
@@ -859,6 +928,13 @@ end
 ---Expose a preview solely after successful one-shot protocol and process completion.
 ---@param finished VoiceTask Reaped task with candidate text, if any.
 local function complete(finished)
+  if finished.kind == "transcribe" then
+    if not finished.done then
+      state = "idle"
+      widget(nil)
+    end
+    return
+  end
   state = "idle"
   if finished.text then
     pending_text = finished.text
@@ -1080,6 +1156,7 @@ end
 ---@param allow_submit boolean Whether finishing may auto-send an empty editor.
 ---@return string Short status.
 local function voice(allow_submit)
+  if state == "transcribing" then return "Voice busy" end
   if state == "preview" then return "Voice result ready; editor delivery unavailable" end
   if state == "sending" then return stop_all() end
   if state == "starting" or state == "recognizing" then return stop_all() end
@@ -1311,6 +1388,68 @@ local function say_select_candidates(argv)
   return out
 end
 
+---Return completion candidates for /transcribe flags and values.
+---@param argv string[] Complete arguments before the current token.
+---@return table Candidate strings.
+local function transcribe_candidates(argv)
+  local language, model, out, has_file, expect, index = nil, nil, false, false, nil, 1
+  while index <= #argv do
+    local token = argv[index]
+    if type(token) ~= "string" then return {} end
+    if token == "--" then return {} end
+    local name, value = nil, nil
+    if token:sub(1, 1) == "-" and token ~= "-" then
+      name, value = token:match("^(%-%-?[%a][%w%-]*)=(.*)$")
+      if not name then name, value = token, nil end
+      local key = name:gsub("^%-+", "")
+      if key == "lang" or key == "l" then
+        if language then return {} end
+        if value == nil then
+          if index == #argv then expect = "lang"; break end
+          index = index + 1
+          value = argv[index]
+        end
+        if value ~= "auto" and value ~= "ru" and value ~= "en" then return {} end
+        language = value
+      elseif key == "model" then
+        if model then return {} end
+        if value == nil then
+          if index == #argv then expect = "model"; break end
+          index = index + 1
+          value = argv[index]
+        end
+        if value ~= "base" and value ~= "small" then return {} end
+        model = value
+      elseif key == "out" or key == "o" then
+        if out then return {} end
+        if value == nil then
+          if index == #argv then expect = "out"; break end
+          index = index + 1
+          value = argv[index]
+        end
+        if type(value) ~= "string" or value == "" then return {} end
+        out = true
+      else
+        return {}
+      end
+    elseif has_file then
+      return {}
+    else
+      has_file = true
+    end
+    index = index + 1
+  end
+  if expect == "lang" then return {"auto", "ru", "en"} end
+  if expect == "model" then return {"base", "small"} end
+  if expect == "out" then return {} end
+  if has_file then return {} end
+  local result = {}
+  if not language then result[#result + 1] = "--lang" end
+  if not model then result[#result + 1] = "--model" end
+  if not out then result[#result + 1] = "--out" end
+  return result
+end
+
 ---Return completion candidates for one flat voice/say command.
 ---@param name string Command name without the leading slash.
 ---@param args table|nil Host completion arguments with args and prefix.
@@ -1318,6 +1457,7 @@ end
 local function command_completions(name, args)
   local argv = type(args) == "table" and args.args or {}
   if type(argv) ~= "table" then argv = {} end
+  if name == "transcribe" then return transcribe_candidates(argv) end
   if name == "voice-lang" and #argv == 0 then return {"auto", "ru", "en"} end
   if name == "voice-model" and #argv == 0 then return {"base", "small"} end
   if name == "say-select" then return say_select_candidates(argv) end
@@ -1409,6 +1549,51 @@ local function parse_say_args(argv)
   return {file = file, out = out, language = language, switch = switch, text = text ~= "" and text or nil}
 end
 
+---Parse /transcribe arguments: optional flags and exactly one WAV or FLAC file.
+---@param argv string[] Command arguments.
+---@return table|nil Parsed request or nil on usage error.
+local function parse_transcribe_args(argv)
+  local file, out, language, model, index, end_flags = nil, nil, nil, nil, 1, false
+  while index <= #argv do
+    local token = argv[index]
+    if type(token) ~= "string" then return nil end
+    if not end_flags and token == "--" then
+      end_flags = true
+    elseif not end_flags and token:sub(1, 1) == "-" and token ~= "-" then
+      local name, value = token:match("^(%-%-?[%a][%w%-]*)=(.*)$")
+      if not name then name, value = token, nil end
+      local key = name:gsub("^%-+", "")
+      if key == "lang" or key == "l" then
+        if language then return nil end
+        if value == nil then index = index + 1; value = argv[index] end
+        if value ~= "auto" and value ~= "ru" and value ~= "en" then return nil end
+        language = value
+      elseif key == "model" then
+        if model then return nil end
+        if value == nil then index = index + 1; value = argv[index] end
+        if value ~= "base" and value ~= "small" then return nil end
+        model = value
+      elseif key == "out" or key == "o" then
+        if out then return nil end
+        if value == nil then index = index + 1; value = argv[index] end
+        if type(value) ~= "string" or value == "" or #value > 4096 or value:find("[%z\1-\31\127]") then return nil end
+        out = value
+      else
+        return nil
+      end
+    elseif file then
+      return nil
+    else
+      file = token
+    end
+    index = index + 1
+  end
+  if type(file) ~= "string" or file == "" or #file > 4096 or file:find("[%z\1-\31\127]") then return nil end
+  local lower = file:lower()
+  if lower:sub(-4) ~= ".wav" and lower:sub(-5) ~= ".flac" then return nil end
+  return {file = file, out = out, language = language, model = model}
+end
+
 ---Resolve a file path against the current workspace and user home.
 ---@param raw string User-supplied path.
 ---@return string|nil Absolute or workspace-relative path.
@@ -1472,6 +1657,32 @@ voice_say = function(args)
   end
   return begin({kind = "tts", say = true, switch = switch, language = language,
     speech = text or nil, file = file, out = out})
+end
+
+---Transcribe one WAV or FLAC audio file to a UTF-8 text file.
+---@param args table|nil Host command arguments.
+---@return string Short status.
+local function voice_transcribe(args)
+  local usage = "usage: /transcribe [--lang auto|ru|en] [--model base|small] [--out FILE] [--] FILE"
+  local argv = type(args) == "table" and args or {}
+  local parsed = parse_transcribe_args(argv)
+  if not parsed then return usage end
+  if state ~= "idle" and state ~= "preview" then return "Voice busy" end
+  local file = resolve_say_file(parsed.file)
+  if not file then return "Voice: home_unavailable" end
+  local out
+  if parsed.out then
+    if parsed.out == parsed.file then return "Voice: output equals input" end
+    out = resolve_say_file(parsed.out)
+    if not out then return "Voice: home_unavailable" end
+    if out == file then return "Voice: output equals input" end
+  else
+    local suffix = file:lower():sub(-5) == ".flac" and 5 or 4
+    out = file:sub(1, #file - suffix) .. ".txt"
+  end
+  local language = parsed.language or setting("language")
+  local model = parsed.model or setting("model")
+  return begin({kind = "transcribe", language = language, model = model, file = file, out = out})
 end
 
 ---Speak the deterministic test phrase in the current language.
@@ -1646,7 +1857,7 @@ local function shortcut_escape()
   update_scope(scope())
   if state ~= "starting" and state ~= "recording" and state ~= "await_confirm"
       and state ~= "recognizing" and state ~= "playing" and state ~= "waiting_stop"
-      and state ~= "sending" then
+      and state ~= "sending" and state ~= "transcribing" then
     return false
   end
   call(we.ui, "setStatus", stop_all())
@@ -1686,8 +1897,8 @@ bind()
 ---Stop active dictation or probe, leaving playback untouched.
 ---@return string Short status.
 local function stop_capture()
-  if state == "sending" or job and (job.kind == "stt" or job.kind == "probe")
-      or waiting and (waiting.kind == "stt" or waiting.kind == "probe") then
+  if state == "sending" or job and (job.kind == "stt" or job.kind == "probe" or job.kind == "transcribe")
+      or waiting and (waiting.kind == "stt" or waiting.kind == "probe" or waiting.kind == "transcribe") then
     return stop_all()
   end
   return "Voice: nothing recording"
@@ -1916,6 +2127,7 @@ function register()
     {name = "say-stop", description = "Stop active playback"},
     {name = "voice-shortcuts", description = "List, set or reset voice/say shortcuts", completion = command_completion("voice-shortcuts")},
     {name = "voice-shortcuts-wizard", description = "Step-by-step voice/say shortcuts wizard", completion = command_completion("voice-shortcuts-wizard")},
+    {name = "transcribe", description = "Transcribe a WAV or FLAC audio file to a UTF-8 text file", completion = command_completion("transcribe")},
   }, hooks = {"response_presented", "agent_start", "session_start", "session_info_changed", "session_shutdown"}}
 end
 
@@ -1971,6 +2183,7 @@ function invoke(name, args)
   end
   if name == "command:voice-shortcuts" then return voice_shortcuts(argv) end
   if name == "command:voice-shortcuts-wizard" then return voice_shortcuts_wizard(argv) end
+  if name == "command:transcribe" then return voice_transcribe(argv) end
   error("Voice: unknown command")
 end
 

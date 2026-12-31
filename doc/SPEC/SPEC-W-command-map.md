@@ -323,6 +323,7 @@ we
 ├── say-player [paplay|aplay|pw-play]       # проигрыватель (/say-player)
 ├── say-settings                            # настройки и диагностика вывода (/say-settings)
 ├── say-stop                                # остановить воспроизведение (/say-stop)
+├── transcribe [--lang auto|ru|en] [--model base|small] [--out FILE] [--] FILE # аудио → UTF-8 текст (/transcribe)
 ├── minillm [status]                        # доступность локальной мини-LLM we/minillm (/minillm)
 ├── init [dir] [--yes] [--claude]           # AGENTS.md (+ CLAUDE.md); без перезаписи
 └── ls [--json] [--session-dir DIR]         # shortcut: we session list

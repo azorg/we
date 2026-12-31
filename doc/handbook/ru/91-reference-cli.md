@@ -1124,6 +1124,20 @@ tags: [cli, команды, флаги, env, reference]
   - `we snapshot list`
   - `we snapshot restore 20261220T041500.000000000-abcd1234`
 
+## `we transcribe`
+
+- usage: `we transcribe [--lang auto|ru|en] [--model base|small] [--out FILE] [--] FILE`
+- Transcribe a WAV or FLAC audio file to a UTF-8 text file
+- Transcribes a WAV or FLAC audio file to a UTF-8 text file without audio playback. Equivalent to /transcribe in the TUI; output defaults to the input path with the extension replaced by .txt and an existing target is refused. Requires the optional we-voice-helper on PATH; no model request is made. Flags: --lang/-l/-lang/--l (auto|ru|en), --model/-model base|small, --out/-o/-out FILE.
+- опции:
+  - `--lang <auto|ru|en>` — transcription language (aliases -l, -lang, --l)
+  - `--model <base|small>` — recognition model (aliases -model, --m)
+  - `--out <FILE>` — write UTF-8 text to FILE; an existing target is refused (aliases -o, -out)
+- примеры:
+  - `we transcribe meeting.wav`
+  - `we transcribe --lang en --model small --out notes.txt meeting.flac`
+  - `we transcribe -- ./recording.wav`
+
 ## `we trust`
 
 - usage: `we trust <status|allow|deny|reset|list> [workspace] [--json]`

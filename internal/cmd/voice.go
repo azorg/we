@@ -50,6 +50,7 @@ var flatVoiceDescriptions = map[string]string{
 	"say-player":             "show or set the local player",
 	"say-settings":           "show output settings and diagnostics",
 	"say-stop":               "stop active playback",
+	"transcribe":             "transcribe a WAV or FLAC audio file to a UTF-8 text file",
 	"voice-shortcuts":        "list, set or reset voice/say shortcuts",
 	"voice-shortcuts-wizard": "step-by-step voice/say shortcuts wizard",
 }
@@ -64,6 +65,8 @@ func (a flatVoiceApp) Run(ctx context.Context, streams IO, args []string) int {
 		return sayCommand{name: "say"}.Run(ctx, streams, args)
 	case "say-test":
 		return sayCommand{name: "say-test"}.Run(ctx, streams, args)
+	case "transcribe":
+		return transcribeCommand{}.Run(ctx, streams, args)
 	case "voice":
 		if len(args) != 0 {
 			outWritef(streams.Stderr, "usage: we voice\n")

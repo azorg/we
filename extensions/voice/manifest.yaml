@@ -40,5 +40,5 @@ permissions:
   secrets: [HOME, XDG_RUNTIME_DIR, PULSE_SERVER]
   storage: true
 provides:
-  commands: [voice, voice-stop, voice-level, voice-lang, voice-model, voice-settings, say, say-test, say-list, say-select, say-read, say-lang, say-engine, say-player, say-settings, say-stop, voice-shortcuts, voice-shortcuts-wizard]
+  commands: [voice, voice-stop, voice-level, voice-lang, voice-model, voice-settings, say, say-test, say-list, say-select, say-read, say-lang, say-engine, say-player, say-settings, say-stop, voice-shortcuts, voice-shortcuts-wizard, transcribe]
   hooks: [response_presented, agent_start, session_start, session_info_changed, session_shutdown]

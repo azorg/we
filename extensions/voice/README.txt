@@ -595,6 +595,13 @@ Check that a frame carries only the fields defined for its event.
 - @param allowed table<string, boolean> Permitted field names.
 - @return boolean Whether every field is permitted.
 
+local finish_transcribe(finished, frame)
+
+Complete a successful transcription and report the written text file.
+
+- @param finished VoiceTask Reaped task with the output path and byte count.
+- @param frame table Decoded done event.
+
 local accept_frame(frame, can_write)
 
 Validate and apply one decoded event. A candidate is not exposed before reaping.
@@ -733,6 +740,13 @@ Return installed Piper voice completions for /say-select arguments.
 - @param argv string[] Complete arguments before the current token.
 - @return table Candidate strings or {name, description} objects.
 
+local transcribe_candidates(argv)
+
+Return completion candidates for /transcribe flags and values.
+
+- @param argv string[] Complete arguments before the current token.
+- @return table Candidate strings.
+
 local command_completions(name, args)
 
 Return completion candidates for one flat voice/say command.
@@ -766,6 +780,13 @@ Parse /say arguments with --file|-f|-file|--f and --lang|-l|-lang|--l.
 - @param argv string[] Command arguments.
 - @return table|nil Parsed request or nil on usage error.
 
+local parse_transcribe_args(argv)
+
+Parse /transcribe arguments: optional flags and exactly one WAV or FLAC file.
+
+- @param argv string[] Command arguments.
+- @return table|nil Parsed request or nil on usage error.
+
 local resolve_say_file(raw)
 
 Resolve a file path against the current workspace and user home.
@@ -785,6 +806,13 @@ Choose playback language and tandem mode for one command.
 voice_say(args)
 
 Speak explicit text, a Markdown/text file, the last answer, or a test phrase.
+
+- @param args table|nil Host command arguments.
+- @return string Short status.
+
+local voice_transcribe(args)
+
+Transcribe one WAV or FLAC audio file to a UTF-8 text file.
 
 - @param args table|nil Host command arguments.
 - @return string Short status.

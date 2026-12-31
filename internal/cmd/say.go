@@ -38,6 +38,8 @@ type saySettings struct {
 	SayLanguage  string
 	VoiceDir     string
 	Model        string
+	ModelPath    string
+	VadModelPath string
 	MaxSeconds   int
 
 	DictationShortcut string
@@ -134,6 +136,8 @@ func voiceSettings() saySettings {
 	if v := get("model"); v != "" {
 		settings.Model = v
 	}
+	settings.ModelPath = get("model_path")
+	settings.VadModelPath = get("vad_model_path")
 	if value, _, err := store.Get("max_seconds"); err == nil {
 		if seconds, ok := value.(float64); ok && seconds >= 5 && seconds <= 240 {
 			settings.MaxSeconds = int(seconds)

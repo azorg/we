@@ -221,7 +221,7 @@ local function host()
         return decode(line)
       end,
       encode = function(value)
-        assert(value.cmd == "speak" or value.cmd == "say", "unexpected command")
+        assert(value.cmd == "speak" or value.cmd == "say" or value.cmd == "transcribe", "unexpected command")
         local slash = string.char(92)
         local escapes = {['"'] = slash .. '"', [slash] = slash .. slash,
           [string.char(10)] = slash .. "n", [string.char(9)] = slash .. "t"}
@@ -294,17 +294,26 @@ function Test_Registration_ManifestContract()
     names[index] = cmd.name
     assert(#cmd.description > 0, "missing command description")
   end
-  eq(table.concat(names, ","), "voice,voice-stop,voice-level,voice-lang,voice-model,voice-settings,say,say-test,say-list,say-select,say-read,say-lang,say-engine,say-player,say-settings,say-stop,voice-shortcuts,voice-shortcuts-wizard")
+  eq(table.concat(names, ","), "voice,voice-stop,voice-level,voice-lang,voice-model,voice-settings,say,say-test,say-list,say-select,say-read,say-lang,say-engine,say-player,say-settings,say-stop,voice-shortcuts,voice-shortcuts-wizard,transcribe")
   eq(table.concat(h.reg.hooks, ","), "response_presented,agent_start,session_start,session_info_changed,session_shutdown")
   for _, key in ipairs({"v", "x", "r"}) do eq(type(h.shortcuts["alt+" .. key]), "function") end
   eq(type(h.shortcuts["escape"]), "function")
   eq(type(h.renderers.assistant_markdown), "function")
-  eq(#register().commands, 18)
+  eq(#register().commands, 19)
+  local transcribe
   for _, item in ipairs(h.reg.commands) do
     assert(#item.description > 0, "missing subcommand description")
     eq(item.subcommands, nil)
-    if item.name == "say-select" then eq(type(item.completion), "function") end
+    if item.name == "say-select" or item.name == "transcribe" then eq(type(item.completion), "function") end
+    if item.name == "transcribe" then transcribe = item end
   end
+  assert(transcribe, "missing transcribe command")
+  eq(table.concat(transcribe.completion({args = {}, prefix = ""}), ","), "--lang,--model,--out")
+  eq(table.concat(transcribe.completion({args = {"--lang"}, prefix = ""}), ","), "auto,ru,en")
+  eq(table.concat(transcribe.completion({args = {"-l"}, prefix = ""}), ","), "auto,ru,en")
+  eq(table.concat(transcribe.completion({args = {"--model"}, prefix = ""}), ","), "base,small")
+  eq(#transcribe.completion({args = {"--out"}, prefix = ""}), 0)
+  eq(#transcribe.completion({args = {"a.wav"}, prefix = ""}), 0)
   eq(#h.jobs, 0)
   local ok = pcall(invoke, "command:unknown", {})
   eq(ok, false)
@@ -1379,6 +1388,193 @@ function Test_Dictation_CommandStopDoesNotSubmit()
   h:exit()
   eq(h.submit_calls or 0, 0)
   contains(h.widget, "VOICE ready: Write the report. (Alt+V to insert)")
+end
+
+local function has_arg(args, name)
+  for _, value in ipairs(args) do if value == name then return true end end
+  return false
+end
+
+local function no_notice_contains(h, part)
+  for _, text in ipairs(h.notices) do
+    assert(not tostring(text):find(part, 1, true), "unexpected notice containing " .. part .. ": " .. tostring(text))
+  end
+end
+
+function Test_Transcribe_UsageErrorsDoNotStartHelper()
+  local h = host()
+  local usage = "usage: /transcribe [--lang auto|ru|en] [--model base|small] [--out FILE] [--] FILE"
+  eq(h:cmd("transcribe"), usage)
+  eq(h:cmd("transcribe", "--unknown", "/tmp/a.wav"), usage)
+  eq(h:cmd("transcribe", "/tmp/a.wav", "/tmp/b.wav"), usage)
+  eq(h:cmd("transcribe", "/tmp/a.mp3"), usage)
+  eq(h:cmd("transcribe", "--lang", "fr", "/tmp/a.wav"), usage)
+  eq(h:cmd("transcribe", "--model", "tiny", "/tmp/a.wav"), usage)
+  eq(h:cmd("transcribe", "--out", "/tmp/a.wav", "/tmp/a.wav"), "Voice: output equals input")
+  eq(h:cmd("transcribe", "--out"), usage)
+  eq(h:cmd("transcribe", "--out", "/tmp/b.txt"), usage)
+  eq(h:cmd("transcribe", "/tmp/" .. string.rep("a", 4100) .. ".wav"), usage)
+  eq(h:cmd("transcribe", "/tmp/bad\1.wav"), usage)
+  eq(#h.jobs, 0)
+  eq(h.widget, nil)
+end
+
+function Test_Transcribe_SuccessFlowAndHelperContract()
+  local h = host()
+  eq(h:cmd("transcribe", "--out", "/tmp/out.txt", "/tmp/audio.wav"), "VOICE transcribing")
+  eq(#h.jobs, 1)
+  local args = h.job.args
+  eq(args[1], "transcribe")
+  eq(argvalue(args, "--lang"), "auto")
+  eq(argvalue(args, "--model-path"), "/test-home/.cache/we-voice/ggml-base.bin")
+  eq(argvalue(args, "--vad-model"), "/test-home/.cache/we-voice/ggml-silero-v6.2.0.bin")
+  eq(argvalue(args, "--home"), "/test-home")
+  eq(h.job.opts.timeout_ms, 300000)
+  for _, flag in ipairs({"--player", "--engine", "--backend", "--input-device", "--output-device",
+    "--max-seconds", "--probe", "--output-dir", "--voice"}) do
+    eq(has_arg(args, flag), false)
+  end
+  eq(args[1] == "tts" or args[1] == "stt", false)
+  eq(#h.job.writes, 0)
+  h:emit(READY)
+  eq(h.job.writes[1], '{"cmd":"transcribe","file":"/tmp/audio.wav","out":"/tmp/out.txt"}\n')
+  h:emit('{"event":"progress","stage":"decode","percent":0}')
+  eq(h.widget, "TRANSCRIBE decode 0%")
+  h:emit('{"event":"progress","stage":"decode","percent":100}')
+  eq(h.widget, "TRANSCRIBE decode 100%")
+  h:emit('{"event":"progress","stage":"transcribe","percent":50}')
+  eq(h.widget, "TRANSCRIBE transcribe 50%")
+  h:emit('{"event":"done","path":"/tmp/out.txt","bytes":123,"chars":100}')
+  eq(h.widget, nil)
+  eq(h.status, "Transcribed: /tmp/out.txt (123 B)")
+  eq(h.notices[#h.notices], "Transcribed: /tmp/out.txt (123 B)")
+  eq(h.editor_calls, 0)
+  eq(h.submit_calls, nil)
+  eq(h.pending_text, nil)
+  h:exit()
+  eq(h.widget, nil)
+  eq(next(h.timers), nil)
+  eq(h.editor_calls, 0)
+end
+
+function Test_Transcribe_DefaultsOverridesAndResolvedPaths()
+  local h = host()
+  eq(h:cmd("transcribe", "/workspace/a.wav"), "VOICE transcribing")
+  eq(argvalue(h.job.args, "--lang"), "auto")
+  eq(argvalue(h.job.args, "--model-path"), "/test-home/.cache/we-voice/ggml-base.bin")
+  h:emit(READY)
+  eq(h.job.writes[1], '{"cmd":"transcribe","file":"/workspace/a.wav","out":"/workspace/a.txt"}\n')
+  h:key("x")
+  eq(h.widget, nil)
+  eq(h:cmd("transcribe", "--model", "small", "--lang", "en", "sub/b.flac"), "VOICE transcribing")
+  eq(argvalue(h.job.args, "--lang"), "en")
+  eq(argvalue(h.job.args, "--model-path"), "/test-home/.cache/we-voice/ggml-small.bin")
+  h:emit(READY)
+  eq(h.job.writes[1], '{"cmd":"transcribe","file":"/workspace/sub/b.flac","out":"/workspace/sub/b.txt"}\n')
+  h:key("x")
+  h.settings.model, h.settings.model_path = "base", "/models/custom-base.bin"
+  h.settings.vad_model_path = "/models/custom-vad.bin"
+  eq(h:cmd("transcribe", "--model", "base", "~/rec/audio.WAV"), "VOICE transcribing")
+  eq(argvalue(h.job.args, "--model-path"), "/models/custom-base.bin")
+  eq(argvalue(h.job.args, "--vad-model"), "/models/custom-vad.bin")
+  h:emit(READY)
+  eq(h.job.writes[1], '{"cmd":"transcribe","file":"/test-home/rec/audio.WAV","out":"/test-home/rec/audio.txt"}\n')
+  h:key("x")
+  h.settings.model = "small"
+  eq(h:cmd("transcribe", "--model", "base", "--", "a.wav"), "VOICE transcribing")
+  eq(argvalue(h.job.args, "--model-path"), "/test-home/.cache/we-voice/ggml-base.bin")
+  h:emit(READY)
+  eq(h.job.writes[1], '{"cmd":"transcribe","file":"/workspace/a.wav","out":"/workspace/a.txt"}\n')
+  h:key("x")
+end
+
+function Test_Transcribe_CancelEscapeAndLateEventsAreIgnored()
+  local h = host()
+  h.defer_cancel = true
+  eq(h:cmd("transcribe", "--out", "/tmp/out.txt", "/tmp/a.wav"), "VOICE transcribing")
+  h:emit(READY)
+  local job = h.job
+  eq(h:cmd("voice-stop"), "Voice stopped")
+  eq(job.cancelled, true)
+  eq(job.writes[#job.writes], wire("cancel"))
+  eq(h.widget, nil)
+  job.data = '{"event":"progress","stage":"transcribe","percent":50}\n'
+    .. '{"event":"done","path":"/tmp/out.txt","bytes":5,"chars":5}\n'
+  h:tick()
+  eq(h.widget, nil)
+  eq(h.status, nil)
+  no_notice_contains(h, "Transcribed:")
+  job.status = "cancelled"
+  h:tick()
+  eq(next(h.timers), nil)
+  eq(h.status, nil)
+  h.defer_cancel = nil
+  eq(h:cmd("transcribe", "/tmp/a.wav"), "VOICE transcribing")
+  h:emit(READY)
+  eq(h.shortcuts["escape"](), true)
+  eq(h.job.cancelled, true)
+  eq(h.widget, nil)
+  eq(h:cmd("transcribe", "/tmp/a.wav"), "VOICE transcribing")
+  h:emit(READY)
+  h:key("x")
+  eq(h.job.cancelled, true)
+  eq(h.widget, nil)
+end
+
+function Test_Transcribe_InvalidFramesAndHelperErrorFailClosed()
+  local h = host()
+  eq(h:cmd("transcribe", "/tmp/a.wav"), "VOICE transcribing")
+  h:emit(READY)
+  h:emit('{"event":"progress","stage":"bogus","percent":10}')
+  eq(h.job.cancelled, true)
+  eq(h.widget, nil)
+  contains(h.notices[#h.notices], "invalid_progress")
+  local h2 = host()
+  eq(h2:cmd("transcribe", "/tmp/a.wav"), "VOICE transcribing")
+  h2:emit(READY)
+  h2:emit('{"event":"progress","stage":"decode","percent":50,"extra":true}')
+  eq(h2.job.cancelled, true)
+  eq(h2.widget, nil)
+  contains(h2.notices[#h2.notices], "unexpected_field")
+  local h3 = host()
+  eq(h3:cmd("transcribe", "/tmp/a.wav"), "VOICE transcribing")
+  h3:emit(READY)
+  h3:emit('{"event":"progress","stage":"decode","percent":101}')
+  eq(h3.job.cancelled, true)
+  contains(h3.notices[#h3.notices], "invalid_progress")
+  local h4 = host()
+  eq(h4:cmd("transcribe", "/tmp/a.wav"), "VOICE transcribing")
+  h4:emit(READY)
+  h4:emit('{"event":"error","code":"decode_failed"}')
+  eq(h4.job.cancelled, true)
+  eq(h4.widget, nil)
+  eq(h4.status, nil)
+  contains(h4.notices[#h4.notices], "decode_failed")
+  no_notice_contains(h4, "Transcribed:")
+  local h5 = host()
+  eq(h5:cmd("transcribe", "/tmp/a.wav"), "VOICE transcribing")
+  h5:emit(READY)
+  h5:emit('{"event":"done","path":"/tmp/a.txt","bytes":-1,"chars":1}')
+  eq(h5.job.cancelled, true)
+  eq(h5.widget, nil)
+  contains(h5.notices[#h5.notices], "invalid_done")
+  no_notice_contains(h5, "Transcribed:")
+end
+
+function Test_Transcribe_VoiceIsBusyWhileTranscribing()
+  local h = host()
+  eq(h:cmd("transcribe", "/tmp/a.wav"), "VOICE transcribing")
+  h:emit(READY)
+  local job = h.job
+  eq(h:cmd("voice"), "Voice busy")
+  eq(#h.jobs, 1)
+  eq(job.cancelled, nil)
+  eq(h:cmd("say", "text"), "Voice busy")
+  eq(h:cmd("voice-level"), "Voice busy")
+  eq(job.cancelled, nil)
+  eq(h:cmd("voice-stop"), "Voice stopped")
+  eq(job.cancelled, true)
+  eq(h.widget, nil)
 end
 
 -- EOF: "main_test.lua"
