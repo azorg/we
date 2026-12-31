@@ -24,7 +24,7 @@ func installedSettings(home, path string, m ext.Manifest) bool {
 		return false
 	}
 	for _, dir := range []string{home, root, path} {
-		fi, err := os.Lstat(dir)
+		fi, err := os.Stat(dir)
 		if err != nil || !fi.IsDir() {
 			return false
 		}
@@ -32,10 +32,6 @@ func installedSettings(home, path string, m ext.Manifest) bool {
 	for _, file := range []string{ext.ManifestPath(path), filepath.Join(path, m.Entry)} {
 		rel, err := filepath.Rel(path, file)
 		if err != nil || !filepath.IsLocal(rel) {
-			return false
-		}
-		resolved, err := filepath.EvalSymlinks(file)
-		if err != nil || resolved != filepath.Clean(file) {
 			return false
 		}
 	}

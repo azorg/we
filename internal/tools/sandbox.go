@@ -79,18 +79,27 @@ func sandboxedCommand(workDir, command string, pol Policy) (string, []string) {
 	}
 	// Mask sensitive host directories so shell commands cannot read credentials
 	// even though the root filesystem is read-only.
+	masked := map[string]bool{}
+	addTmpfs := func(path string) {
+		path = sandboxMaskPath(path)
+		if masked[path] {
+			return
+		}
+		masked[path] = true
+		bwrapArgs = append(bwrapArgs, "--tmpfs", path)
+	}
 	for _, p := range []string{".ssh", ".aws", ".gnupg", ".kube", ".we", ".config/gcloud"} {
 		if home, err := os.UserHomeDir(); err == nil && home != "" {
 			mask := filepath.Join(home, p)
 			if info, err := os.Stat(mask); err == nil && info.IsDir() {
-				bwrapArgs = append(bwrapArgs, "--tmpfs", mask)
+				addTmpfs(mask)
 			}
 		}
 	}
 	if agentDir := os.Getenv("WE_AGENT_DIR"); agentDir != "" {
 		// #nosec G703 -- WE_AGENT_DIR is an explicit environment configuration path
 		if info, err := os.Stat(agentDir); err == nil && info.IsDir() {
-			bwrapArgs = append(bwrapArgs, "--tmpfs", agentDir)
+			addTmpfs(agentDir)
 		}
 	}
 	if pol.AllowNetwork {
@@ -99,6 +108,16 @@ func sandboxedCommand(workDir, command string, pol Policy) (string, []string) {
 	}
 	bwrapArgs = append(bwrapArgs, "--", "bash", "-lc", command)
 	return sandboxPath, bwrapArgs
+}
+
+// sandboxMaskPath resolves symlinks so bwrap can mount a tmpfs over a path:
+// bubblewrap rejects a symlink as a mount destination.
+func sandboxMaskPath(path string) string {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return path
+	}
+	return resolved
 }
 
 // EOF: "sandbox.go"

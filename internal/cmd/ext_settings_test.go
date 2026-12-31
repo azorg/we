@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/ext"
 )
 
 const settingsFixture = `name: demo
@@ -107,6 +108,49 @@ function invoke(name,args) local old=we.settings.get("flag"); we.settings.set("f
 	writeExtFiles(t, filepath.Join(ws, ".we", "ext"), "demo", settingsFixture, script)
 	if _, err := extensionSettings([]string{"demo", "flag"}); err == nil {
 		t.Fatal("ambiguous name accepted")
+	}
+}
+
+func TestInstalledSettingsAndGrantThroughSymlinkedAgentDir(t *testing.T) {
+	base := t.TempDir()
+	realHome := filepath.Join(base, "real-we")
+	linkHome := filepath.Join(base, "link-we")
+	if err := os.MkdirAll(realHome, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(realHome, linkHome); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WE_AGENT_DIR", linkHome)
+	t.Chdir(t.TempDir())
+	writeKeylessLocalModels(t, realHome)
+	manifest := "name: demo\nversion: 1.0.0\napi_version: \"1\"\nruntime: lua\nentry: main.lua\ndescription: Test\npermissions: {settings-write: true, session-tasks: true}\nconfig:\n  flag: {type: boolean, default: false}\n"
+	writeExtFiles(t, filepath.Join(realHome, "ext"), "demo", manifest, `error("must not run")`)
+	if _, err := extensionSettings([]string{"demo", "flag", "true"}); err != nil {
+		t.Fatalf("config through symlinked agent dir: %v", err)
+	}
+	if got, err := extensionSettings([]string{"demo", "flag"}); err != nil || got != "true" {
+		t.Fatalf("read through symlinked agent dir: %q %v", got, err)
+	}
+	path := filepath.Join(linkHome, "ext", "demo")
+	m, err := ext.LoadManifest(ext.ManifestPath(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ws := t.TempDir()
+	host := newExtHost(ws, false, 0, nil)
+	if grant := host.capabilityGrant(linkHome, path, m, "session-tasks"); grant == nil || grant(ws) == "" {
+		t.Fatal("declared capability not granted through symlinked agent dir")
+	}
+	// A symlinked extension directory under the user agent directory is still
+	// the user's own installation.
+	src := filepath.Join(base, "src")
+	linked := writeExtFiles(t, src, "linked", "name: linked\nversion: 1.0.0\napi_version: \"1\"\nruntime: lua\nentry: main.lua\ndescription: Test\npermissions: {settings-write: true}\nconfig:\n  flag: {type: boolean, default: false}\n", `error("must not run")`)
+	if err := os.Symlink(linked, filepath.Join(realHome, "ext", "linked")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := extensionSettings([]string{"linked", "flag", "true"}); err != nil {
+		t.Fatalf("config through symlinked extension dir: %v", err)
 	}
 }
 
