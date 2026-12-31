@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/azorg/we-minillm/backend"
 )
@@ -1035,6 +1036,319 @@ func TestContextOverflowIsClientError(t *testing.T) {
 	body := rec.Body.String()
 	if !strings.Contains(body, "context_length_exceeded") || !strings.Contains(body, "invalid_request_error") {
 		t.Errorf("stream body = %q, want terminal context_length_exceeded error chunk", body)
+	}
+}
+
+// blockingBackend is a Backend whose Generate signals entry, blocks until the
+// test releases it or the request context ends, and tracks concurrent calls.
+type blockingBackend struct {
+	mu        sync.Mutex
+	entered   chan struct{}
+	release   chan struct{}
+	failFirst bool
+	active    int
+	maxActive int
+	starts    int
+}
+
+// newBlockingBackend returns a blockingBackend with fresh channels.
+func newBlockingBackend() *blockingBackend {
+	return &blockingBackend{
+		entered: make(chan struct{}, 8),
+		release: make(chan struct{}),
+	}
+}
+
+func (b *blockingBackend) ModelID() string { return "qwen3-0.6b" }
+
+func (b *blockingBackend) ContextWindow() int { return 4096 }
+
+func (b *blockingBackend) Close() error { return nil }
+
+func (b *blockingBackend) Generate(ctx context.Context, _ backend.Request, emit func(string) error) (backend.Result, error) {
+	b.mu.Lock()
+	b.active++
+	b.starts++
+	if b.active > b.maxActive {
+		b.maxActive = b.active
+	}
+	b.mu.Unlock()
+	defer func() {
+		b.mu.Lock()
+		b.active--
+		b.mu.Unlock()
+	}()
+	b.entered <- struct{}{}
+	select {
+	case <-b.release:
+	case <-ctx.Done():
+		return backend.Result{}, ctx.Err()
+	}
+	b.mu.Lock()
+	fail := b.failFirst
+	if fail {
+		b.failFirst = false
+	}
+	b.mu.Unlock()
+	if fail {
+		return backend.Result{}, errors.New("boom")
+	}
+	if emit != nil {
+		if err := emit("hello world"); err != nil {
+			return backend.Result{}, err
+		}
+	}
+	return backend.Result{
+		Text:             "hello world",
+		PromptTokens:     5,
+		CompletionTokens: 2,
+		FinishReason:     "stop",
+	}, nil
+}
+
+// stats returns the active, peak and total Generate call counts.
+func (b *blockingBackend) stats() (active, maxActive, starts int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.active, b.maxActive, b.starts
+}
+
+// TestSingleSlotSerializesRequests checks AC-MINILLM-04 / REQ-MINILLM-037:
+// parallel requests are serialized through the single slot and both succeed.
+func TestSingleSlotSerializesRequests(t *testing.T) {
+	b := newBlockingBackend()
+	s := New(b)
+	defer s.Close()
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+
+	const body = `{"messages":[{"role":"user","content":"hi"}]}`
+	type result struct {
+		status int
+		text   string
+		err    error
+	}
+	client := ts.Client()
+	post := func() chan result {
+		out := make(chan result, 1)
+		go func() {
+			resp, err := client.Post(ts.URL+"/v1/chat/completions", "application/json", strings.NewReader(body))
+			if err != nil {
+				out <- result{err: err}
+				return
+			}
+			defer func() { _ = resp.Body.Close() }()
+			raw, rerr := io.ReadAll(resp.Body)
+			if rerr != nil {
+				out <- result{err: rerr}
+				return
+			}
+			var parsed struct {
+				Choices []struct {
+					Message struct {
+						Content string `json:"content"`
+					} `json:"message"`
+				} `json:"choices"`
+			}
+			if jerr := json.Unmarshal(raw, &parsed); jerr != nil {
+				out <- result{err: jerr}
+				return
+			}
+			text := ""
+			if len(parsed.Choices) > 0 {
+				text = parsed.Choices[0].Message.Content
+			}
+			out <- result{status: resp.StatusCode, text: text}
+		}()
+		return out
+	}
+
+	first := post()
+	select {
+	case <-b.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first request never entered Generate")
+	}
+	second := post()
+	// The second request must not enter Generate while the first holds the
+	// slot; a missing semaphore signals entered within this bounded wait.
+	select {
+	case <-b.entered:
+		t.Fatal("second request entered Generate while the first held the slot")
+	case <-time.After(250 * time.Millisecond):
+	}
+	if _, maxActive, starts := b.stats(); maxActive != 1 || starts != 1 {
+		t.Fatalf("while first held slot: maxActive=%d starts=%d, want 1/1", maxActive, starts)
+	}
+	close(b.release)
+	for i, ch := range []chan result{first, second} {
+		select {
+		case res := <-ch:
+			if res.err != nil {
+				t.Fatalf("request %d: %v", i+1, res.err)
+			}
+			if res.status != http.StatusOK || res.text != "hello world" {
+				t.Errorf("request %d = %d/%q, want 200/hello world", i+1, res.status, res.text)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("request %d did not complete", i+1)
+		}
+	}
+	active, maxActive, starts := b.stats()
+	if active != 0 || maxActive != 1 || starts != 2 {
+		t.Errorf("stats active=%d maxActive=%d starts=%d, want 0/1/2", active, maxActive, starts)
+	}
+}
+
+// TestSlotReleasedAfterBackendError checks REQ-MINILLM-037: a backend error
+// releases the slot so the next request is served.
+func TestSlotReleasedAfterBackendError(t *testing.T) {
+	b := newBlockingBackend()
+	b.failFirst = true
+	s := New(b)
+	defer s.Close()
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+	client := ts.Client()
+	const body = `{"messages":[{"role":"user","content":"hi"}]}`
+
+	firstStatus := make(chan int, 1)
+	go func() {
+		resp, err := client.Post(ts.URL+"/v1/chat/completions", "application/json", strings.NewReader(body))
+		if err != nil {
+			firstStatus <- 0
+			return
+		}
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
+		firstStatus <- resp.StatusCode
+	}()
+	select {
+	case <-b.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first request never entered Generate")
+	}
+	close(b.release)
+	select {
+	case st := <-firstStatus:
+		if st != http.StatusInternalServerError {
+			t.Fatalf("first status = %d, want 500", st)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("first request did not finish")
+	}
+
+	resp, err := client.Post(ts.URL+"/v1/chat/completions", "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("second request: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("second status = %d, want 200", resp.StatusCode)
+	}
+	active, maxActive, starts := b.stats()
+	if active != 0 || maxActive != 1 || starts != 2 {
+		t.Errorf("stats active=%d maxActive=%d starts=%d, want 0/1/2", active, maxActive, starts)
+	}
+}
+
+// TestSlotReleasedAfterRequestCanceled checks REQ-MINILLM-037: canceling the
+// request that holds the slot releases it for the next request.
+func TestSlotReleasedAfterRequestCanceled(t *testing.T) {
+	b := newBlockingBackend()
+	s := New(b)
+	defer s.Close()
+	h := s.Handler()
+	const body = `{"messages":[{"role":"user","content":"hi"}]}`
+
+	ctx, cancel := context.WithCancel(context.Background())
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(body)).WithContext(ctx)
+	done := make(chan struct{})
+	go func() {
+		h.ServeHTTP(rec, req)
+		close(done)
+	}()
+	select {
+	case <-b.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first request never entered Generate")
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("canceled first request did not finish")
+	}
+	close(b.release)
+
+	rec2 := httptest.NewRecorder()
+	done2 := make(chan struct{})
+	go func() {
+		h.ServeHTTP(rec2, httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(body)))
+		close(done2)
+	}()
+	select {
+	case <-done2:
+	case <-time.After(5 * time.Second):
+		t.Fatal("second request did not finish after slot release")
+	}
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("second status = %d, want 200 (body %s)", rec2.Code, rec2.Body.String())
+	}
+	active, maxActive, starts := b.stats()
+	if active != 0 || maxActive != 1 || starts != 2 {
+		t.Errorf("stats active=%d maxActive=%d starts=%d, want 0/1/2", active, maxActive, starts)
+	}
+}
+
+// TestWaitingRequestCanceled checks REQ-MINILLM-037: a request waiting for the
+// slot ends on context cancellation without calling Generate.
+func TestWaitingRequestCanceled(t *testing.T) {
+	b := newBlockingBackend()
+	s := New(b)
+	defer s.Close()
+	h := s.Handler()
+	const body = `{"messages":[{"role":"user","content":"hi"}]}`
+
+	rec1 := httptest.NewRecorder()
+	done1 := make(chan struct{})
+	go func() {
+		h.ServeHTTP(rec1, httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(body)))
+		close(done1)
+	}()
+	select {
+	case <-b.entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first request never entered Generate")
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	rec2 := httptest.NewRecorder()
+	req2 := httptest.NewRequest(http.MethodPost, "/v1/chat/completions", strings.NewReader(body)).WithContext(ctx)
+	done2 := make(chan struct{})
+	go func() {
+		h.ServeHTTP(rec2, req2)
+		close(done2)
+	}()
+	cancel()
+	select {
+	case <-done2:
+	case <-time.After(5 * time.Second):
+		t.Fatal("canceled waiting request did not return")
+	}
+	if _, _, starts := b.stats(); starts != 1 {
+		t.Errorf("Generate started %d times, want 1 (canceled waiting request must not generate)", starts)
+	}
+
+	close(b.release)
+	select {
+	case <-done1:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first request did not finish")
+	}
+	if rec1.Code != http.StatusOK {
+		t.Errorf("first status = %d, want 200", rec1.Code)
 	}
 }
 

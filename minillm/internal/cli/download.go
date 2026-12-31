@@ -20,6 +20,11 @@ import (
 // maxRedirects bounds HTTPS redirects during the model download.
 const maxRedirects = 5
 
+// downloadTransport overrides the transport of the download HTTP client.
+// Tests set it to trust a local HTTPS test server; nil selects the default
+// transport.
+var downloadTransport http.RoundTripper
+
 // downloadModel downloads m into dir as m.Filename, verifying size and
 // SHA-256. An existing valid file is reused unless force is set. Progress goes
 // to progress when non-nil.
@@ -55,6 +60,7 @@ func downloadModel(ctx context.Context, m modelinfo.Model, dir string, force boo
 		}
 	}()
 	client := &http.Client{
+		Transport: downloadTransport,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) >= maxRedirects {
 				return errors.New("too many redirects")
@@ -68,6 +74,9 @@ func downloadModel(ctx context.Context, m modelinfo.Model, dir string, force boo
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.URL, nil)
 	if err != nil {
 		return "", err
+	}
+	if req.URL.Scheme != "https" {
+		return "", fmt.Errorf("download model: URL scheme %q is not https", req.URL.Scheme)
 	}
 	req.Header.Set("User-Agent", "we-minillm/"+versionString)
 	resp, err := client.Do(req)
@@ -137,19 +146,27 @@ func manualDownloadHint(m modelinfo.Model, target string) string {
 		m.URL, target+".part", m.URL, target+".part", m.URL, target, target, m.SHA256)
 }
 
-// verifyFile reports whether path exists with the expected size and digest.
+// verifyFile reports whether path exists as a regular file with the expected
+// size and digest. Symbolic links and other non-regular files are rejected.
 func verifyFile(path string, m modelinfo.Model) (bool, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return false, err
+	}
+	if !info.Mode().IsRegular() {
+		return false, nil
+	}
 	// #nosec G304 -- model file path is derived from the explicit models directory and fixed filename
 	f, err := os.Open(path)
 	if err != nil {
 		return false, err
 	}
 	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
+	opened, err := f.Stat()
 	if err != nil {
 		return false, err
 	}
-	if !info.Mode().IsRegular() || info.Size() != m.Size {
+	if !opened.Mode().IsRegular() || opened.Size() != m.Size {
 		return false, nil
 	}
 	hash := sha256.New()

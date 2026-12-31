@@ -382,9 +382,18 @@ func assertNoPartFiles(t *testing.T, dir string) {
 	}
 }
 
-// payloadServer serves the given payload on every request.
+// useTestTransport routes downloadModel through srv's TLS transport so a local
+// HTTPS test server is trusted; restored on cleanup.
+func useTestTransport(t *testing.T, srv *httptest.Server) {
+	t.Helper()
+	prev := downloadTransport
+	downloadTransport = srv.Client().Transport
+	t.Cleanup(func() { downloadTransport = prev })
+}
+
+// payloadServer serves the given payload on every request over HTTPS.
 func payloadServer(payload []byte) *httptest.Server {
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write(payload)
 	}))
 }
@@ -394,6 +403,7 @@ func TestDownloadModelSuccess(t *testing.T) {
 	payload := []byte("GGUF fake payload 0123456789")
 	srv := payloadServer(payload)
 	defer srv.Close()
+	useTestTransport(t, srv)
 	dir := t.TempDir()
 	model := testModel("test.gguf", srv.URL+"/test.gguf", payload)
 	var progress bytes.Buffer
@@ -423,6 +433,7 @@ func TestDownloadModelSizeMismatch(t *testing.T) {
 	payload := []byte("short body")
 	srv := payloadServer(payload)
 	defer srv.Close()
+	useTestTransport(t, srv)
 	dir := t.TempDir()
 	model := testModel("test.gguf", srv.URL+"/test.gguf", payload)
 	model.Size = int64(len(payload)) + 10
@@ -441,6 +452,7 @@ func TestDownloadModelDigestMismatch(t *testing.T) {
 	payload := []byte("corrupt me")
 	srv := payloadServer(payload)
 	defer srv.Close()
+	useTestTransport(t, srv)
 	dir := t.TempDir()
 	model := testModel("test.gguf", srv.URL+"/test.gguf", payload)
 	model.SHA256 = strings.Repeat("a", 64)
@@ -456,10 +468,11 @@ func TestDownloadModelDigestMismatch(t *testing.T) {
 
 // TestDownloadModelHTTPError checks non-200 responses.
 func TestDownloadModelHTTPError(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 	}))
 	defer srv.Close()
+	useTestTransport(t, srv)
 	dir := t.TempDir()
 	payload := []byte("never")
 	model := testModel("test.gguf", srv.URL+"/missing.gguf", payload)
@@ -479,7 +492,7 @@ func TestDownloadModelReusesValidFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A loopback port that is not listening: reuse must not touch the network.
-	model := testModel("test.gguf", "http://127.0.0.1:1/never.gguf", payload)
+	model := testModel("test.gguf", "https://127.0.0.1:1/never.gguf", payload)
 	got, err := downloadModel(context.Background(), model, dir, false, nil)
 	if err != nil {
 		t.Fatalf("downloadModel reuse: %v", err)
@@ -505,6 +518,7 @@ func TestDownloadModelForceRedownloads(t *testing.T) {
 	}
 	srv := payloadServer(newPayload)
 	defer srv.Close()
+	useTestTransport(t, srv)
 	model := testModel("test.gguf", srv.URL+"/test.gguf", newPayload)
 	got, err := downloadModel(context.Background(), model, dir, true, nil)
 	if err != nil {
@@ -531,6 +545,7 @@ func TestDownloadModelReplacesStaleFile(t *testing.T) {
 	}
 	srv := payloadServer(payload)
 	defer srv.Close()
+	useTestTransport(t, srv)
 	model := testModel("test.gguf", srv.URL+"/test.gguf", payload)
 	got, err := downloadModel(context.Background(), model, dir, false, nil)
 	if err != nil {
@@ -548,10 +563,11 @@ func TestDownloadModelReplacesStaleFile(t *testing.T) {
 
 // TestDownloadModelRejectsHTTPRedirect checks the HTTPS-only redirect policy.
 func TestDownloadModelRejectsHTTPRedirect(t *testing.T) {
-	redirect := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	redirect := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "http://127.0.0.1:1/other.gguf", http.StatusFound)
 	}))
 	defer redirect.Close()
+	useTestTransport(t, redirect)
 	dir := t.TempDir()
 	payload := []byte("payload")
 	model := testModel("test.gguf", redirect.URL+"/test.gguf", payload)
@@ -570,7 +586,7 @@ func TestDownloadModelCreateDirError(t *testing.T) {
 		t.Fatal(err)
 	}
 	payload := []byte("payload")
-	model := testModel("test.gguf", "http://127.0.0.1:1/test.gguf", payload)
+	model := testModel("test.gguf", "https://127.0.0.1:1/test.gguf", payload)
 	_, err := downloadModel(context.Background(), model, blocked, false, nil)
 	if err == nil || !strings.Contains(err.Error(), "create model directory") {
 		t.Fatalf("err = %v, want create model directory", err)
@@ -595,6 +611,7 @@ func TestDownloadModelCanceledContext(t *testing.T) {
 	payload := []byte("payload")
 	srv := payloadServer(payload)
 	defer srv.Close()
+	useTestTransport(t, srv)
 	dir := t.TempDir()
 	model := testModel("test.gguf", srv.URL+"/test.gguf", payload)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -690,6 +707,7 @@ func TestRunDownloadModelPrintsSourceTargetAndHint(t *testing.T) {
 	payload := []byte("GGUF fake payload 0123456789")
 	srv := payloadServer(payload)
 	defer srv.Close()
+	useTestTransport(t, srv)
 	model := testModel("test.gguf", srv.URL+"/test.gguf", payload)
 
 	t.Run("success and reuse", func(t *testing.T) {
@@ -726,7 +744,7 @@ func TestRunDownloadModelPrintsSourceTargetAndHint(t *testing.T) {
 
 	t.Run("failure prints manual download hint", func(t *testing.T) {
 		dir := t.TempDir()
-		broken := testModel("broken.gguf", "http://127.0.0.1:1/broken.gguf", payload)
+		broken := testModel("broken.gguf", "https://127.0.0.1:1/broken.gguf", payload)
 		broken.SHA256 = strings.Repeat("a", 64)
 		var stdout, stderr bytes.Buffer
 		code := runDownloadModel(context.Background(), broken, dir, false, IO{Stdout: &stdout, Stderr: &stderr})
@@ -753,6 +771,133 @@ func TestRunDownloadModelPrintsSourceTargetAndHint(t *testing.T) {
 			}
 		}
 	})
+}
+
+// TestDownloadModelRejectsHTTPURL checks REQ-MINILLM-011 / REQ-MINILLM-050:
+// the initial download URL must be https.
+func TestDownloadModelRejectsHTTPURL(t *testing.T) {
+	payload := []byte("plain http payload")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(payload)
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	model := testModel("test.gguf", srv.URL+"/test.gguf", payload)
+	_, err := downloadModel(context.Background(), model, dir, false, nil)
+	if err == nil || !strings.Contains(err.Error(), "not https") {
+		t.Fatalf("err = %v, want https scheme rejection", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dir, "test.gguf")); !errors.Is(statErr, os.ErrNotExist) {
+		t.Errorf("target file exists after http URL rejection: %v", statErr)
+	}
+	assertNoPartFiles(t, dir)
+}
+
+// TestDownloadModelDirPermissions checks REQ-MINILLM-013 / REQ-MINILLM-052:
+// the model directory is created 0700, the published file is regular and no
+// temporary part file remains.
+func TestDownloadModelDirPermissions(t *testing.T) {
+	payload := []byte("GGUF permissions payload")
+	srv := payloadServer(payload)
+	defer srv.Close()
+	useTestTransport(t, srv)
+	dir := filepath.Join(t.TempDir(), "models")
+	model := testModel("test.gguf", srv.URL+"/test.gguf", payload)
+	got, err := downloadModel(context.Background(), model, dir, false, nil)
+	if err != nil {
+		t.Fatalf("downloadModel: %v", err)
+	}
+	info, err := os.Lstat(dir)
+	if err != nil {
+		t.Fatalf("lstat models dir: %v", err)
+	}
+	if !info.IsDir() || info.Mode().Perm() != 0o700 {
+		t.Errorf("models dir mode = %v, want directory 0700", info.Mode())
+	}
+	target := filepath.Join(dir, model.Filename)
+	if got != target {
+		t.Errorf("path = %q, want %q", got, target)
+	}
+	fileInfo, err := os.Lstat(target)
+	if err != nil {
+		t.Fatalf("lstat downloaded file: %v", err)
+	}
+	if !fileInfo.Mode().IsRegular() {
+		t.Errorf("downloaded file mode = %v, want regular file", fileInfo.Mode())
+	}
+	assertNoPartFiles(t, dir)
+}
+
+// TestVerifyFileRejectsSymlink checks REQ-MINILLM-052: symbolic links are not
+// accepted as weights even when they point to a regular file with matching
+// size and digest.
+func TestVerifyFileRejectsSymlink(t *testing.T) {
+	dir := t.TempDir()
+	payload := []byte("gguf-symlink-payload")
+	realPath := filepath.Join(dir, "real.gguf")
+	if err := os.WriteFile(realPath, payload, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	model := testModel("test.gguf", "https://127.0.0.1:1/test.gguf", payload)
+
+	link := filepath.Join(dir, "link.gguf")
+	if err := os.Symlink(realPath, link); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := verifyFile(link, model); err != nil || ok {
+		t.Errorf("verifyFile(symlink to regular) = %v, %v, want false, nil", ok, err)
+	}
+
+	dangling := filepath.Join(dir, "dangling.gguf")
+	if err := os.Symlink(filepath.Join(dir, "missing.gguf"), dangling); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := verifyFile(dangling, model); err != nil || ok {
+		t.Errorf("verifyFile(dangling symlink) = %v, %v, want false, nil", ok, err)
+	}
+}
+
+// TestDownloadModelReplacesSymlink checks REQ-MINILLM-052: a symlink at the
+// target weight path is replaced by a freshly downloaded regular file instead
+// of being reused.
+func TestDownloadModelReplacesSymlink(t *testing.T) {
+	payload := []byte("gguf replacement payload")
+	srv := payloadServer(payload)
+	defer srv.Close()
+	useTestTransport(t, srv)
+	outside := t.TempDir()
+	realPath := filepath.Join(outside, "real.gguf")
+	if err := os.WriteFile(realPath, payload, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	target := filepath.Join(dir, "test.gguf")
+	if err := os.Symlink(realPath, target); err != nil {
+		t.Fatal(err)
+	}
+	model := testModel("test.gguf", srv.URL+"/test.gguf", payload)
+	got, err := downloadModel(context.Background(), model, dir, false, nil)
+	if err != nil {
+		t.Fatalf("downloadModel over symlink: %v", err)
+	}
+	if got != target {
+		t.Errorf("path = %q, want %q", got, target)
+	}
+	info, err := os.Lstat(target)
+	if err != nil {
+		t.Fatalf("lstat target: %v", err)
+	}
+	if !info.Mode().IsRegular() {
+		t.Errorf("target mode = %v, want regular file (symlink must be replaced)", info.Mode())
+	}
+	data, err := os.ReadFile(target)
+	if err != nil || !bytes.Equal(data, payload) {
+		t.Errorf("target content = %q, err %v, want %q", data, err, payload)
+	}
+	if outsideData, err := os.ReadFile(realPath); err != nil || !bytes.Equal(outsideData, payload) {
+		t.Errorf("outside symlink target changed: %q, err %v", outsideData, err)
+	}
+	assertNoPartFiles(t, dir)
 }
 
 // EOF: "cli_test.go"

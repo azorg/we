@@ -178,6 +178,20 @@ we run --minillm --minillm-full --minillm-context 16384 "..."
 `bin/we-minillm` to `$(BINDIR)/we-minillm`; `make uninstall` removes it
 (Linux only; `we-minillm` stays out of the Windows cross-build targets).
 
+## Ограничения и остатки
+
+- Только Linux (CPU, `CGO_ENABLED=0`): сборка под Windows/macOS не
+  поддерживается из-за `syscall.Mmap`/`purego.Dlopen` в `golem`.
+- Качество 0.6B-модели ограничено: tool-calls нет, полный профиль промпта
+  (`--full`) в 16K-окно может не поместиться.
+- Один слот генерации: параллельные запросы ждут очереди.
+- Веса берутся с зеркала Hugging Face (`unsloth/Qwen3-*-GGUF`) и в
+  репозиторий/бинарник не входят; при недоступности зеркала — ручная
+  загрузка с проверкой SHA-256.
+- Остатки/SKIP: реальный `make install` от root не проверялся (нужен
+  root); веса 1.7B и 4B не скачивались (проверен только 0.6B); ждут
+  независимого ревью (AGENT-REVIEW) и приёмки Автором.
+
 ## Test
 
 ```sh

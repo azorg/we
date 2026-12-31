@@ -153,11 +153,13 @@ stdout; `we` печатает источник в stderr. Тихая подме�
 2. Загрузка весов с проверкой размера и SHA-256 — отв. AI-ассистент —
    ВЫПОЛНЕНО (PLAN-0128 S2).
 3. Интеграция zero-config fallback в `we` (`run.go`, `tui.go`) — отв.
-   AI-ассистент — ВЫПОЛНЕНО (PLAN-0128 S3); тесты интеграции — в работе.
+   AI-ассистент — ВЫПОЛНЕНО (PLAN-0128 S3); тесты интеграции —
+   ВЫПОЛНЕНО (QA-0127/0128/0129).
 4. Документы подпроекта (IDEA, SPEC, RS-0001, ADR-0095, PLAN-0128), QA-0127,
    `D-311` — отв. AI-ассистент — ВЫПОЛНЕНО (2026-12-30).
 5. Живой прогон генерации на скачанных весах — отв. Автор/AI-ассистент —
-   ОТКРЫТО (остаток QA-0127, SKIP).
+   ВЫПОЛНЕНО (QA-0128, QA-0129, QA-0130 — живой прогон на локальных весах
+   0.6B; загрузка 1.7B/4B не выполнялась — SKIP).
 
 ## 3a. Возражения/особое мнение
 
@@ -244,12 +246,17 @@ HTTPS с проверкой целостности.
 ## 7. Ссылки
 
 - `minillm/IDEA.md`
-- `minillm/doc/SPEC/SPEC.md` (`REQ-MINILLM-001..062`, `INV-MINILLM-001..004`,
-  `AC-MINILLM-01..08`)
+- `minillm/doc/SPEC/SPEC.md` (`REQ-MINILLM-001..082`, `INV-MINILLM-001..004`,
+  `AC-MINILLM-01..14`)
 - [RS-0001](../research/0001.local-minillm-feasibility.md)
+- [ADR-0096](0096-minillm-runtime-pseudo-model.md),
+  [ADR-0097](0097-minillm-compact-profile-and-model-catalog.md)
 - [PLAN-0128](../plans/0128.plan-minillm.md)
-- [QA-0127](../../../../doc/ai/qa/0127.minillm-local-llm.md)
-- `D-311`, `D-02`, `D-07`, `D-10`
+- [QA-0127](../../../../doc/ai/qa/0127.minillm-local-llm.md),
+  [QA-0128](../../../../doc/ai/qa/0128.minillm-live-and-reuse.md),
+  [QA-0129](../../../../doc/ai/qa/0129.minillm-runtime-pseudo-model.md),
+  [QA-0130](../../../../doc/ai/qa/0130.minillm-compact-profile-and-catalog.md)
+- `D-311`, `D-312`, `D-313`, `D-314`, `D-02`, `D-07`, `D-10`
 - `pkg/EXTERNAL.md`
 
 ## 7a. Исполнение
