@@ -140,7 +140,7 @@ func generatedDocs() yconf.DocComments {
 			Fields: map[string][]string{
 				"Disabled": {"Disabled lists index provider ids that stay registered but are never selected (at most 64 entries, no duplicates)."},
 				"Priority": {"Priority lists index provider ids in explicit preference order (at most 64 entries, no duplicates)."},
-				"QuotaMB":  {"QuotaMB is the per-provider private index database quota in MiB (1..8192, default 64)."},
+				"QuotaMB":  {"QuotaMB is the private index store quota in MiB for all providers of one workspace root, including sidecar files (1..8192, default 64)."},
 			},
 		},
 		"github.com/azorg/we/internal/config.ToolsConfig": {

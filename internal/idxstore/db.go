@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -340,8 +342,10 @@ func rollbackLocked(conn *sqlite.Conn) {
 	_ = execInternal(conn, "ROLLBACK")
 }
 
-// checkQuotaLocked verifies that the projected database size plus current
-// sidecar sizes fits the configured quota.
+// checkQuotaLocked verifies that the projected store size fits the configured
+// quota. The quota covers the sum over all providers of one workspace root,
+// including sidecar files (-journal, -wal, -shm); the projected main database
+// size replaces the current on-disk size of this database.
 func (d *DB) checkQuotaLocked() error {
 	pages, err := queryInternalInt(d.conn, `PRAGMA page_count`)
 	if err != nil {
@@ -355,19 +359,53 @@ func (d *DB) checkQuotaLocked() error {
 		return fmt.Errorf("%w: invalid database size", ErrBoundary)
 	}
 	mainBytes := pages * pageSize
-	sidecars, err := d.sidecarBytesLocked()
+	if _, err := d.sidecarBytesLocked(); err != nil {
+		return err
+	}
+	dirBytes, err := providerDirBytes(filepath.Dir(d.path))
 	if err != nil {
 		return err
 	}
-	if mainBytes > math.MaxInt64-sidecars {
+	ownBytes, err := regularFileSize(d.path)
+	if err != nil {
+		return err
+	}
+	others := dirBytes - ownBytes
+	if others < 0 {
+		others = 0
+	}
+	if mainBytes > math.MaxInt64-others {
 		return fmt.Errorf("%w: projected size overflows", ErrQuota)
 	}
-	projected := mainBytes + sidecars
+	projected := others + mainBytes
 	if projected > d.quotaBytes {
 		return fmt.Errorf("%w: projected size %d bytes exceeds quota %d bytes",
 			ErrQuota, projected, d.quotaBytes)
 	}
 	return nil
+}
+
+// providerDirBytes returns the combined size of all provider database files
+// and sidecars in one root directory.
+func providerDirBytes(dir string) (int64, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0, fmt.Errorf("%w: read store directory: %v", ErrBoundary, err)
+	}
+	var total int64
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasSuffix(name, ".sqlite") && !strings.HasSuffix(name, ".sqlite-journal") &&
+			!strings.HasSuffix(name, ".sqlite-wal") && !strings.HasSuffix(name, ".sqlite-shm") {
+			continue
+		}
+		size, sizeErr := regularFileSize(filepath.Join(dir, name))
+		if sizeErr != nil {
+			return 0, sizeErr
+		}
+		total += size
+	}
+	return total, nil
 }
 
 // sidecarBytesLocked returns the combined on-disk size of -journal, -wal and

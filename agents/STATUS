@@ -1,1 +1,1 @@
-DONE we-idx-s3 2026-12-31T13:31:39Z PLAN-0127 stage3 S0-S7 done: external index providers, facade, broker, store, 9 reference extensions, Linux QA-0136; make check PASS 60cb73d9
+WORKING we-idx-close 2026-12-31T15:59:59Z close PLAN-0127 leftovers, fix index-bash shebang

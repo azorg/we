@@ -1,0 +1,6 @@
+=== RUN   TestExtIndexMeasurePerf
+MEASURE perf action=build duration=1.236s files=120 records=1060 db_bytes=184320 partial=false
+MEASURE perf query_median=5ms query_p95=120ms query_max=122ms
+--- PASS: TestExtIndexMeasurePerf (1.81s)
+PASS
+ok  	github.com/azorg/we/internal/cmd	1.817s

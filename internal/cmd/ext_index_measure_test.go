@@ -135,3 +135,119 @@ func TestExtIndexMeasure(t *testing.T) {
 }
 
 // EOF: "ext_index_measure_test.go"
+
+// writeIndexPerfFixture generates a workspace with about 200k lines: 100 Go
+// files (1000 lines each) and 20 Markdown documents (5000 lines each).
+func writeIndexPerfFixture(t *testing.T, root string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(root, "go.mod"), []byte("module example.com/perf\n\ngo 1.27.0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	genDir := filepath.Join(root, "pkg", "gen")
+	if err := os.MkdirAll(genDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for f := 0; f < 100; f++ {
+		var b strings.Builder
+		b.WriteString("package gen\n\n")
+		for fn := 0; fn < 10; fn++ {
+			fmt.Fprintf(&b, "// F%d_%d computes a value.\n", f, fn)
+			fmt.Fprintf(&b, "func F%d_%d() int {\n", f, fn)
+			b.WriteString("\tx := 0\n")
+			for i := 0; i < 95; i++ {
+				b.WriteString("\tx++\n")
+			}
+			b.WriteString("\treturn x\n}\n\n")
+		}
+		if err := os.WriteFile(filepath.Join(genDir, fmt.Sprintf("f%03d.go", f)), []byte(b.String()), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	docsDir := filepath.Join(root, "docs")
+	if err := os.MkdirAll(docsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for d := 0; d < 20; d++ {
+		var b strings.Builder
+		fmt.Fprintf(&b, "# Document %d\n\n## Section %d\n\n", d, d)
+		for i := 0; i < 4990; i++ {
+			fmt.Fprintf(&b, "line %d of document %d\n", i, d)
+		}
+		if err := os.WriteFile(filepath.Join(docsDir, fmt.Sprintf("doc%02d.md", d)), []byte(b.String()), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// indexPerfQueries is the 20-query mix for REQ-IDX-006 p95 measurements.
+var indexPerfQueries = []idxsvc.Request{
+	{Action: "search", Query: "F0_1"}, {Action: "sym", Query: "F50_5"},
+	{Action: "refs", Query: "x++"}, {Action: "file", Path: "f050.go"},
+	{Action: "map", Query: "pkg/gen"}, {Action: "docs", Query: "Document"},
+	{Action: "search", Query: "Document 1"}, {Action: "sym", Query: "F99_9"},
+	{Action: "refs", Query: "F0_0"}, {Action: "file", Path: "doc05.md"},
+	{Action: "map", Query: "docs"}, {Action: "search", Query: "F10"},
+	{Action: "sym", Query: "F10_1"}, {Action: "refs", Query: "F20_2"},
+	{Action: "file", Path: "f001.go"}, {Action: "map", Query: "gen"},
+	{Action: "docs", Query: "doc1"}, {Action: "search", Query: "F99"},
+	{Action: "sym", Query: "F99"}, {Action: "refs", Query: "F99_9"},
+}
+
+// TestExtIndexMeasurePerf is a manual REQ-IDX-006 measurement on a 200k-line
+// fixture (100 Go files, 20 Markdown documents). It is skipped unless
+// WE_IDX_MEASURE_PERF=1.
+func TestExtIndexMeasurePerf(t *testing.T) {
+	if strings.TrimSpace(os.Getenv("WE_IDX_MEASURE_PERF")) != "1" {
+		t.Skip("WE_IDX_MEASURE_PERF not set")
+	}
+	root := t.TempDir()
+	writeIndexPerfFixture(t, root)
+	agentDir := t.TempDir()
+	storeDir := filepath.Join(t.TempDir(), "store")
+	if err := os.MkdirAll(storeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(storeDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	t.Setenv("WE_MANAGED_POLICY", filepath.Join(agentDir, "managed.yaml"))
+	t.Setenv("WEIDX_STORE_DIR", storeDir)
+	var dirs []string
+	for _, name := range []string{"index-go", "index-docs"} {
+		dirs = append(dirs, copyIndexMeasureExtension(t, filepath.Join(agentDir, "ext"), name))
+	}
+	res, _ := loadIndexTestExtensions(t, root, dirs...)
+	reg := res.indexRegistry
+	if reg == nil || !reg.HasActive() {
+		t.Fatalf("provider not active: %v", res.warnings)
+	}
+	start := time.Now()
+	build, err := reg.Run(context.Background(), idxsvc.Request{Action: "build"})
+	buildDur := time.Since(start)
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	var files, records int
+	var dbBytes int64
+	for _, st := range build.Providers {
+		files += st.Files
+		records += st.Records
+		dbBytes += st.DBBytes
+	}
+	durations := make([]time.Duration, 0, len(indexPerfQueries))
+	for _, req := range indexPerfQueries {
+		req.Limit = 200
+		q0 := time.Now()
+		if _, qerr := reg.Run(context.Background(), req); qerr != nil {
+			t.Fatalf("%s %q: %v", req.Action, req.Query, qerr)
+		}
+		durations = append(durations, time.Since(q0))
+	}
+	sort.Slice(durations, func(i, j int) bool { return durations[i] < durations[j] })
+	p95 := durations[(len(durations)*95)/100-1]
+	fmt.Printf("MEASURE perf action=build duration=%s files=%d records=%d db_bytes=%d partial=%v\n",
+		buildDur.Round(time.Millisecond), files, records, dbBytes, build.Partial)
+	fmt.Printf("MEASURE perf query_median=%s query_p95=%s query_max=%s\n",
+		durations[len(durations)/2].Round(time.Millisecond), p95.Round(time.Millisecond), durations[len(durations)-1].Round(time.Millisecond))
+}

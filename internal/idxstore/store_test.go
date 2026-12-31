@@ -1175,4 +1175,58 @@ func TestInterruptedQueryReleasesTransaction(t *testing.T) {
 	}
 }
 
+// TestQuotaAcrossProviders checks that the quota covers the sum over all
+// provider databases and sidecars of one workspace root.
+func TestQuotaAcrossProviders(t *testing.T) {
+	const quota = 96 << 10
+	store, _ := testStore(t, quota)
+	root := testRoot(t)
+	ctx := context.Background()
+	first := mustOpen(t, store, "alpha", root)
+	defer func() { _ = first.Close() }()
+	second := mustOpen(t, store, "beta", root)
+	defer func() { _ = second.Close() }()
+	for _, db := range []*DB{first, second} {
+		mustExec(t, db, `CREATE TABLE t(v BLOB)`)
+	}
+	blob := make([]byte, 1000)
+	for i := 0; i < 55; i++ {
+		if _, _, err := first.Exec(ctx, `INSERT INTO t(v) VALUES(?)`, []any{blob}); err != nil {
+			t.Fatalf("alpha insert %d: %v", i, err)
+		}
+	}
+	if total, err := store.TotalBytes("alpha", root); err != nil || total == 0 {
+		t.Fatalf("alpha TotalBytes = %d, %v", total, err)
+	}
+	var rejected bool
+	for i := 0; i < 55; i++ {
+		if _, _, err := second.Exec(ctx, `INSERT INTO t(v) VALUES(?)`, []any{blob}); err != nil {
+			if errors.Is(err, ErrQuota) {
+				rejected = true
+				break
+			}
+			t.Fatalf("beta insert %d: %v", i, err)
+		}
+	}
+	if !rejected {
+		total, _ := store.TotalBytes("alpha", root)
+		other, _ := store.TotalBytes("beta", root)
+		t.Fatalf("quota across providers not enforced: alpha=%d beta=%d quota=%d", total, other, quota)
+	}
+	total, err := store.TotalBytes("alpha", root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := store.TotalBytes("beta", root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if total+other > quota {
+		t.Fatalf("store bytes alpha=%d beta=%d exceed quota %d", total, other, quota)
+	}
+	if rows := queryInts(t, first, `SELECT count(*) FROM t`); len(rows) != 1 || rows[0] != 55 {
+		t.Fatalf("alpha rows = %v, want 55", rows)
+	}
+}
+
 // EOF: "store_test.go"

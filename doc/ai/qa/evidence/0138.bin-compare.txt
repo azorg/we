@@ -1,0 +1,30 @@
+# PLAN-0127 stage 3 leftover closure: binary, dependency and memory comparison
+# Host: Linux x86_64, Go 1.27.5, 2026-12-31. Commits:
+#   old builtin index CLI: 14e3d18d (develop, before S5 facade CLI)
+#   before removal of internal/idx: 4a2a299c (public facade, internal/idx still linked)
+#   after removal (current): de3cd524
+#
+# Binary size (make build, CGO_ENABLED=0):
+4a2a299c  bin/we  25948320 bytes
+de3cd524  bin/we  25309344 bytes
+delta               -638976 bytes (-2.46%)
+#
+# Package dependency graph of cmd/we (go list -deps ./cmd/we | wc -l):
+4a2a299c  319
+de3cd524  311
+delta      -8
+#
+# Startup (10 runs of `we --version`, python time + RUSAGE_CHILDREN.ru_maxrss):
+4a2a299c  median_ms=4.7 max_ms=6.1 maxrss_kb=17572
+de3cd524  median_ms=5.0 max_ms=6.8 maxrss_kb=17572
+#
+# `we idx build` on the we repository tree (2.3-2.4k files), cold cache/store:
+# old builtin CLI (14e3d18d, WEIDX_CACHE fresh, JSON v2 + SQLite store):
+14e3d18d  exit=0 time_ms=1292 maxrss_kb=148784
+          >>> idx: 2441 files, 13274 decls, 1141 docs, 76 packages
+# new facade + installed index-go, index-lua, index-docs (de3cd524, WEIDX_STORE_DIR empty 0700):
+de3cd524  exit=0 time_ms=7204 maxrss_kb=91464
+          build: providers=3 files=2305 records=23740 db-bytes=5279744
+# no-provider diagnostic (WE idx without index providers, de3cd524):
+          exit=1 time_ms=6 maxrss_kb=18372
+          we idx: no index provider available (install and enable an index provider extension, ...)

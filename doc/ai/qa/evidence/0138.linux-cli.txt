@@ -1,0 +1,7 @@
+# PLAN-0127 stage 3: `we idx` CLI on Linux 7.3.11 with installed providers
+# index-c-family and index-rust (store /tmp/idx-measure-linux/store,
+# WEIDX_QUOTA_MB=3072), binary built from de3cd524; 2026-12-31.
+# Measured with python3 time.monotonic + resource.getrusage(RUSAGE_CHILDREN).ru_maxrss.
+idx build  exit=0 time_ms=5966  maxrss_kb=803464  "build: providers=2 files=64985 records=7346006 db-bytes=1972920320"
+idx check  exit=0 time_ms=5660  maxrss_kb=797388  "check: providers=2 stale=false"
+idx sym sched_init --limit 5  exit=0 time_ms=4950  maxrss_kb=803464  "include/linux/sched/init.h:9-9"

@@ -1878,9 +1878,9 @@ workspace root under `$WEIDX_STORE_DIR` or
 `${XDG_CACHE_HOME:-~/.cache}/we-idx/<root-hash>/<provider>.sqlite` (directory
 0700, file 0600, `O_NOFOLLOW`), outside git; the legacy single-store locations
 `${XDG_CACHE_HOME:-~/.cache}/we-idx-db/` and `we-idx/` are not used. The quota
-defaults to 64 MiB per database and is overridden by `WEIDX_QUOTA_MB`
-(1..8192 MiB); it counts the database and its `-journal`, `-wal` and `-shm`
-sidecars, and a write that would exceed it rolls back without damaging the
+defaults to 64 MiB for all provider databases of one root together and is
+overridden by `WEIDX_QUOTA_MB` (1..8192 MiB); it counts all databases and
+their `-journal`, `-wal` and `-shm` sidecars, and a write that would exceed it rolls back without damaging the
 published snapshot. The quota can also be set with the configuration key
 `index.quota-mb` (1..8192, default 64); `WEIDX_QUOTA_MB` wins over
 `index.quota-mb`, which wins over the default. The provider order is set by

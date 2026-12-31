@@ -285,7 +285,7 @@ type UIConfig struct {
 
 // IndexConfig configures workspace index providers and the private index store.
 type IndexConfig struct {
-	// QuotaMB is the per-provider private index database quota in MiB (1..8192, default 64).
+	// QuotaMB is the private index store quota in MiB for all providers of one workspace root, including sidecar files (1..8192, default 64).
 	QuotaMB int `yaml:"quota-mb" json:"quota-mb"`
 
 	// Priority lists index provider ids in explicit preference order (at most 64 entries, no duplicates).

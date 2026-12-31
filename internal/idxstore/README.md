@@ -112,7 +112,7 @@ var (
 ```
 
 <a name="DB"></a>
-## type [DB](<db.go#L45-L72>)
+## type [DB](<db.go#L47-L74>)
 
 DB is one opened private SQLite database implementing pkg/ext.DBHandle.
 
@@ -148,7 +148,7 @@ type DB struct {
 ```
 
 <a name="DB.Begin"></a>
-### func (*DB) [Begin](<db.go#L243-L262>)
+### func (*DB) [Begin](<db.go#L245-L264>)
 
 Begin starts an immediate explicit transaction.
 
@@ -157,7 +157,7 @@ func (d *DB) Begin(ctx context.Context) error
 ```
 
 <a name="DB.Close"></a>
-### func (*DB) [Close](<db.go#L441-L458>)
+### func (*DB) [Close](<db.go#L479-L496>)
 
 Close rolls back an active transaction and closes the connection; further
 calls return an error.
@@ -167,7 +167,7 @@ func (d *DB) Close() error
 ```
 
 <a name="DB.Commit"></a>
-### func (*DB) [Commit](<db.go#L267-L297>)
+### func (*DB) [Commit](<db.go#L269-L299>)
 
 Commit validates the quota and commits the active transaction. A quota or
 context failure rolls the transaction back so the previous committed state
@@ -178,7 +178,7 @@ func (d *DB) Commit(ctx context.Context) error
 ```
 
 <a name="DB.Exec"></a>
-### func (*DB) [Exec](<db.go#L112-L157>)
+### func (*DB) [Exec](<db.go#L114-L159>)
 
 Exec runs one non-row statement with positional parameters. Outside an
 explicit transaction the statement runs in an implicit transaction so the
@@ -189,7 +189,7 @@ func (d *DB) Exec(ctx context.Context, query string, args []any) (int64, int64, 
 ```
 
 <a name="DB.Query"></a>
-### func (*DB) [Query](<db.go#L162-L218>)
+### func (*DB) [Query](<db.go#L164-L220>)
 
 Query runs one row-returning statement and returns up to maxRows rows as
 column-name/value maps. Outside an explicit transaction the statement runs
@@ -200,7 +200,7 @@ func (d *DB) Query(ctx context.Context, query string, args []any, maxRows int) (
 ```
 
 <a name="DB.Rollback"></a>
-### func (*DB) [Rollback](<db.go#L315-L330>)
+### func (*DB) [Rollback](<db.go#L317-L332>)
 
 Rollback rolls back the active transaction regardless of context
 cancellation so a failed publication can always release its locks.
@@ -210,7 +210,7 @@ func (d *DB) Rollback(ctx context.Context) error
 ```
 
 <a name="DB.SetUserVersion"></a>
-### func (*DB) [SetUserVersion](<db.go#L405-L437>)
+### func (*DB) [SetUserVersion](<db.go#L443-L475>)
 
 SetUserVersion sets PRAGMA user_version to a non-negative 31-bit value.
 
@@ -219,7 +219,7 @@ func (d *DB) SetUserVersion(ctx context.Context, version int64) error
 ```
 
 <a name="DB.UserVersion"></a>
-### func (*DB) [UserVersion](<db.go#L388-L402>)
+### func (*DB) [UserVersion](<db.go#L426-L440>)
 
 UserVersion returns PRAGMA user_version for migrations.
 

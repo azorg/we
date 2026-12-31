@@ -1,0 +1,25 @@
+=== RUN   TestExtIndexMeasure
+MEASURE we-tree action=build duration=86ms hits=0 providers=[docs=complete/,go=complete/,lua=complete/] files=2305 records=23740 db_bytes=5275648 partial=false err=<nil>
+MEASURE we-tree text="build: providers=3 files=2305 records=23740 db-bytes=5275648\n  docs: status=complete files=1142 records=12167 db-bytes=3244032\n  go: status=complete files=1099 records=10513 db-bytes=1818624\n  lua: status=complete files=64 records=1060 db-bytes=212992"
+MEASURE we-tree action=check duration=196ms hits=0 providers=[docs=complete/fresh,go=complete/fresh,lua=complete/fresh] files=2305 records=23740 db_bytes=5275648 partial=false err=<nil>
+MEASURE we-tree text="check: providers=3 stale=false\n  docs: status=complete state=fresh files=1142 records=12167 db-bytes=3244032\n  go: status=complete state=fresh files=1099 records=10513 db-bytes=1818624\n  lua: status=complete state=fresh files=64 records=1060 db-bytes=212992"
+MEASURE we-tree action=stats duration=75ms hits=0 providers=[docs=complete/fresh,go=complete/fresh,lua=complete/fresh] files=2305 records=23740 db_bytes=5275648 partial=false err=<nil>
+MEASURE we-tree text="stats: providers=3 files=2305 records=23740 db-bytes=5275648 contract=1\n  docs: status=complete state=fresh files=1142 records=12167 db-bytes=3244032\n  go: status=complete state=fresh files=1099 records=10513 db-bytes=1818624\n  lua: status=complete state=fresh files=64 records=1060 db-bytes=212992"
+MEASURE we-tree action=sym duration=78ms hits=1 providers=[docs=complete/,go=complete/,lua=complete/] files=0 records=1 db_bytes=0 partial=false err=<nil>
+MEASURE we-tree text="internal/cmd/idx_tool.go:30-55"
+MEASURE we-tree action=search duration=77ms hits=19 providers=[docs=complete/,go=complete/,lua=complete/] files=0 records=19 db_bytes=0 partial=false err=<nil>
+MEASURE we-tree text_head="doc/manual/extensions.en.md:1330-1411\nextensions/index-bash/README.md:1-410\nextensions/index-bash/README.md:3-410\nextensions/index-c-family/README.md:1-398\nextensions/index-c-family/README.md:3-398\nextensions/index-csharp/README.md:1-398\nextensions/index-csharp/README.md:3-398\nextensions/index-docs/README.md:1-419\nextensions/index-docs/README.md:3-419\nextensions/index-go/README.md:1-433\nextensions"
+MEASURE we-tree action=file duration=62ms hits=20 providers=[go=complete/] files=0 records=20 db_bytes=0 partial=false err=<nil>
+MEASURE we-tree text_head="internal/idxsvc/registry.go:16-23\ninternal/idxsvc/registry.go:26-31\ninternal/idxsvc/registry.go:34-40\ninternal/idxsvc/registry.go:43-47\ninternal/idxsvc/registry.go:53-64\ninternal/idxsvc/registry.go:69-71\ninternal/idxsvc/registry.go:78-80\ninternal/idxsvc/registry.go:83-112\ninternal/idxsvc/registry.go:115-128\ninternal/idxsvc/registry.go:131-142\ninternal/idxsvc/registry.go:145-151\ninternal/idxsvc/reg"
+MEASURE we-tree action=refs duration=488ms hits=20 providers=[docs=complete/,go=complete/,lua=complete/] files=0 records=40 db_bytes=0 partial=false err=<nil>
+MEASURE we-tree text_head="AGENT-LOG.md:4\ndoc/ai/STATE.md:6\ndoc/ai/bugs/0188.index-bash-extensionless-shebang.md:9\ndoc/ai/bugs/0188.index-bash-extensionless-shebang.md:15\ndoc/ai/bugs/0188.index-bash-extensionless-shebang.md:155\ndoc/ai/plans/0127.plan-index-linux-external.md:138\ndoc/ai/plans/0127.plan-index-linux-external.md:142\ndoc/ai/plans/0127.plan-index-linux-external.md:166\ndoc/ai/qa/0136.index-stage3-cfamily-linux.md:1"
+MEASURE we-tree action=map duration=78ms hits=5 providers=[docs=complete/,go=complete/,lua=complete/] files=0 records=5 db_bytes=0 partial=false err=<nil>
+MEASURE we-tree text="cmd/redact\ncmd/we\ninternal/cmd\nminillm/cmd/we-minillm\nwindows/cmd/we"
+MEASURE we-tree action=docs duration=74ms hits=20 providers=[docs=complete/,go=complete/,lua=complete/] files=0 records=20 db_bytes=0 partial=false err=<nil>
+MEASURE we-tree text_head="doc/ai/bugs/0079.manual-ru-md01-list-false-positive.md:1-283\ndoc/man/redact.1:1-315\ndoc/man/we-config.1:1-331\ndoc/man/we-doctor.1:1-89\ndoc/man/we-ext.1:1-181\ndoc/man/we-pack.1:1-119\ndoc/man/we-run.1:1-271\ndoc/man/we-session.1:1-122\ndoc/man/we-tui.1:1-239\ndoc/man/we.1:1-503\ndoc/manual/README.md:1-17\ndoc/manual/extension-user-guide.en.md:1-232\ndoc/manual/extension-user-guide.ru.md:1-232\ndoc/manual/e"
+MEASURE we-tree action=export duration=75ms hits=60 providers=[docs=complete/,go=complete/,lua=complete/] files=0 records=60 db_bytes=0 partial=false err=<nil>
+MEASURE we-tree text_head="{\"schema-version\":1,\"root\":\"/mnt/data/backup/azbackup/2026/work/we\",\"partial\":false,\"truncated\":true,\"providers\":[{\"id\":\"docs\",\"status\":\"complete\",\"records\":20,\"items\":[{\"path\":\".agents/skills/context-index/SKILL.md\",\"start\":1,\"end\":60,\"kind\":\"doc\",\"name\":\"description: 'Navigate the repository through the built-in we idx workspace index (CLI `we idx`, agent tool `idx`, MCP `\",\"language\":\"markdown\""
+MEASURE we-tree p95 count=20 p95=90ms median=80ms max=91ms
+--- PASS: TestExtIndexMeasure (2.93s)
+PASS
+ok  	github.com/azorg/we/internal/cmd	2.946s

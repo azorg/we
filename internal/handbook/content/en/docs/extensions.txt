@@ -1400,9 +1400,9 @@ workspace or database calls are capped at 2 minutes):
 Storage: one private SQLite database per provider and canonical workspace root
 under `$WEIDX_STORE_DIR` or `${XDG_CACHE_HOME:-~/.cache}/we-idx/<root-hash>/<provider>.sqlite`
 (directory `0700`, file `0600`, `O_NOFOLLOW`), outside git. The quota defaults
-to 64 MiB, is set by `index.quota-mb` (1..8192 MiB) and overridden by
-`WEIDX_QUOTA_MB` (which wins over the key); it is
-counted including sidecars, and writes that would exceed it roll back with a
+to 64 MiB for all provider databases of one root together, is set by
+`index.quota-mb` (1..8192 MiB) and overridden by `WEIDX_QUOTA_MB` (which wins
+over the key); it is counted including sidecars, and writes that would exceed it roll back with a
 quota error. The provider order is set by `index.priority`, and
 `index.disabled` keeps a provider registered but never selected.
 The schema belongs to the provider; publication must leave the
