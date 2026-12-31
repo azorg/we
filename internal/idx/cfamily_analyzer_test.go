@@ -882,7 +882,13 @@ func TestCFamilyAnalyzerScopeLimit(t *testing.T) {
 
 func TestCFamilyAnalyzerLargeHeader(t *testing.T) {
 	// Generated Linux headers can contain nearly 200,000 macro declarations.
-	const rows = 194444
+	// The race detector multiplies the per-row Lua VM cost ~8 times, so the
+	// race build keeps the same boundary checks on a bounded row count
+	// instead of exceeding the analyzer time limit (BUG-0181).
+	rows := 194444
+	if testRaceEnabled {
+		rows = 50000
+	}
 	source := strings.Repeat("#define MASK 0x0000ff00L\n", rows-1) + "#define LAST_MASK 1\n"
 	script, err := idxlua.NewCFamily("c-family")
 	if err != nil {

@@ -200,6 +200,7 @@ func runVoiceHelperJSON(ctx context.Context, args ...string) (voiceListResult, e
 	}
 	full := []string{"voices", "--home", home}
 	full = append(full, args...)
+	// #nosec G204 -- helper is we-voice-helper located on PATH; args are fixed subcommands
 	cmd := exec.CommandContext(ctx, helper, full...)
 	cmd.Env = os.Environ()
 	cmd.Stderr = io.Discard

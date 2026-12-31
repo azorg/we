@@ -134,6 +134,7 @@ func TestStorePathAndEqualityHelpers(t *testing.T) {
 	if st := Stats(root); st.State != "fresh" {
 		t.Fatalf("Stats = %+v", st)
 	}
+	//nolint:staticcheck // nil context tolerance is the behavior under test
 	if _, err := ExportJSONContext(nil, root); err != nil {
 		t.Fatalf("ExportJSONContext nil ctx: %v", err)
 	}

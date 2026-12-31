@@ -113,7 +113,8 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	if !resFlags.validate("we tui", streams) {
 		return 2
 	}
-	resFlags.applyProcessFlags()
+	restoreProcessFlags := resFlags.applyProcessFlags()
+	defer restoreProcessFlags()
 	modelPatterns := config.ParseModelPatterns(modelsPatterns)
 	workDir, err := os.Getwd()
 	if err != nil {

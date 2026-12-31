@@ -13,7 +13,7 @@ func TestEditorClickVisualRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer out.Close()
+	defer func() { _ = out.Close() }()
 	long := strings.Repeat("x", 100)
 	for _, tc := range []struct {
 		name, input string
@@ -67,7 +67,7 @@ func TestEditorClickKeepsScrolledTarget(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer out.Close()
+	defer func() { _ = out.Close() }()
 	s := editorTestSession()
 	s.cfg.FullscreenCopyOnSelect = false
 	s.editBuffer = []rune(strings.Repeat("first\n", 25) + "right\nwrong\nfinal")

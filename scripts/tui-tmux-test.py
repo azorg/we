@@ -2511,9 +2511,10 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         if tmux.has_session("wewizlog"):
             tmux.kill_session("wewizlog")
         try:
+            # yconf emits the migration diagnostic at debug level.
             cmd = (
                 f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(wiz_agent)} "
-                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+                f"WE_LOG_LEVEL=debug TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
             )
             tmux.new_session("wewizlog", cmd, ws, 80, 24)
             tmux.wait_text("wewizlog", "sess:", 8)

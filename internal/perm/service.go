@@ -225,7 +225,7 @@ func (s *Service) loadFile() (File, error) {
 		}
 		return File{}, fmt.Errorf("perm: read %s: %w", path, err)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	info, statErr := file.Stat()
 	data, err := io.ReadAll(file)
 	if err != nil {

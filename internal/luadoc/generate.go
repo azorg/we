@@ -77,6 +77,7 @@ func Generate(dir string, check bool) error {
 
 func replace(root *os.Root, name, content string) error {
 	tmp := "." + name + ".tmp"
+	// #nosec G302 -- generated documentation files are world-readable by design
 	f, err := root.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0644)
 	if err != nil {
 		return err

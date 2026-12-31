@@ -1168,16 +1168,10 @@ func smartInsertText(draft []rune, cursor int, text string) string {
 	}
 	runes := []rune(text)
 	first, last := runes[0], runes[len(runes)-1]
-	lead := false
-	if !unicode.IsSpace(first) && !isAttachPunct(first) && !isOpeningPunct(first) &&
-		cursor > 0 && !unicode.IsSpace(draft[cursor-1]) && !isOpeningPunct(draft[cursor-1]) {
-		lead = true
-	}
-	trail := false
-	if !unicode.IsSpace(last) && !isOpeningPunct(last) && !isAttachPunct(last) &&
-		cursor < len(draft) && !unicode.IsSpace(draft[cursor]) && !isAttachPunct(draft[cursor]) {
-		trail = true
-	}
+	lead := !unicode.IsSpace(first) && !isAttachPunct(first) && !isOpeningPunct(first) &&
+		cursor > 0 && !unicode.IsSpace(draft[cursor-1]) && !isOpeningPunct(draft[cursor-1])
+	trail := !unicode.IsSpace(last) && !isOpeningPunct(last) && !isAttachPunct(last) &&
+		cursor < len(draft) && !unicode.IsSpace(draft[cursor]) && !isAttachPunct(draft[cursor])
 	out := text
 	if lead {
 		out = " " + out

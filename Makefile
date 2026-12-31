@@ -159,7 +159,7 @@ go-check: ## Go checks (activate when .go files appear)
 tags-check: ## JSON/YAML struct tag naming gate (CODING-STANDARD §8.6)
 	@$(GO) run ./tools/tagcheck -root .
 fmt-check: ## gofmt -s check without rewriting
-	@gofmt -l -s . | grep -v '^$$' >/dev/null && { echo "gofmt -s needed:" >&2; gofmt -l -s . >&2; exit 1; } || true
+	@gofmt -l -s . | grep -v '^\./dist/' | grep -v '^dist/' | grep -v '^$$' >/dev/null && { echo "gofmt -s needed:" >&2; gofmt -l -s . | grep -v '^\./dist/' | grep -v '^dist/' >&2; exit 1; } || true
 
 fmt: ## format with gofmt -s -w
 	@gofmt -l -s -w .
@@ -177,7 +177,7 @@ lint: ## run golangci-lint if installed
 
 gosec-check: ## run gosec with required rule/justification annotations if installed
 	@if command -v gosec >/dev/null 2>&1; then \
-		gosec -quiet -nosec-require-justification -nosec-require-rules ./... && echo "gosec-check: ok"; \
+		gosec -quiet -nosec-require-justification -nosec-require-rules -exclude-dir=dist ./... && echo "gosec-check: ok"; \
 	else echo "gosec-check: SKIP (gosec not installed; required in CI)"; fi
 
 govulncheck-check: ## run govulncheck if installed

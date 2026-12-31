@@ -117,7 +117,7 @@ func TestAsyncEditorTextHostAndSession(t *testing.T) {
 		t.Fatalf("insert result = %q", string(s.editBuffer))
 	}
 	s.editBuffer, s.cursor = []rune("headtail"), 4
-	id = h.RequestEditorText("middle", func(submit bool) bool { return !submit })
+	h.RequestEditorText("middle", func(submit bool) bool { return !submit })
 	commit, gotID, submit, ok = s.prepareAsyncEditorText(t.Context())
 	if !ok || submit {
 		t.Fatal("missing middle insert")

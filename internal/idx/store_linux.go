@@ -82,6 +82,7 @@ func openStoreDir(path string, create bool) (int, error) {
 	}
 	components := strings.Split(strings.TrimPrefix(clean, "/"), "/")
 	curPath := "/"
+	// #nosec G115 -- EUID is a non-negative 32-bit Linux UID
 	euid := uint32(os.Geteuid())
 	for i, comp := range components {
 		if comp == "" || comp == "." || comp == ".." {
@@ -242,6 +243,7 @@ func validateStoreFile(info storeFileInfo, name string, euid uint32) error {
 
 // prepareDatabase validates the database and sidecars, creates/opens it safely.
 func (h *linuxStore) prepareDatabase() error {
+	// #nosec G115 -- EUID is a non-negative 32-bit Linux UID
 	euid := uint32(os.Geteuid())
 	info, err := inspectAt(h.dirfd, h.dbName)
 	if err != nil {
@@ -434,6 +436,7 @@ func (h *linuxStore) CheckLimits() error {
 	if h.closed || h.dirfd < 0 {
 		return fmt.Errorf("%w: store handle closed", errStoreBoundary)
 	}
+	// #nosec G115 -- EUID is a non-negative 32-bit Linux UID
 	euid := uint32(os.Geteuid())
 	info, err := inspectAt(h.dirfd, h.dbName)
 	if err != nil {

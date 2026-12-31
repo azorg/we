@@ -27,8 +27,10 @@ To make this hard to miss, the extension gives the model a short reminder
 in every `todo_write` result (while items are open, and when all are done)
 and injects a short reminder into the request context copy while any item
 remains open (`permissions.request-append: [context]`). The reminder says
-to mark finished items `done=true` and to clear the list with `todos=[]`
-when the work is done; it disappears as soon as no open items remain. The
+to update the complete list only when it changes: mark finished items
+`done=true` and clear the list with `todos=[]` when the work is done. If
+nothing changed, continue working without another tool call. The context
+reminder disappears as soon as no open items remain. The
 user command accepts:
 
 - `/todo` or `/todo list` - show the numbered list of the session;
@@ -178,6 +180,12 @@ Maximum characters per widget item line.
 ### `local WIDGET_POSITION`
 
 Second widget slot, displayed above the editor without replacing plan mode.
+
+- `@type string`
+
+### `local UNCHANGED_GUIDANCE`
+
+Guidance shared by both reminders to avoid prompting redundant writes.
 
 - `@type string`
 

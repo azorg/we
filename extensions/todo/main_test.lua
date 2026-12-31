@@ -264,6 +264,11 @@ function Test_Todo_Reminder()
   assert(string.find(appended.append, "1 of 2", 1, true), "wrong open count: " .. appended.append)
   assert(string.find(appended.append, "done=true", 1, true), "missing done=true")
   assert(string.find(appended.append, "todos=[]", 1, true), "missing todos=[]")
+  local guidance = "If nothing changed, continue working without calling todo_write."
+  assert(string.find(out, guidance, 1, true), "tool reminder must not request an unchanged write")
+  assert(string.find(appended.append, guidance, 1, true), "context reminder must not request an unchanged write")
+  assert(string.find(register().tools[1].description, "only when the list changes", 1, true),
+    "tool description must explain when to write")
   invoke("todo_write", {todos = {{text = "Closed", done = true}}})
   assert(request_append("context", {step = 2}) == nil, "all done must not remind")
   out = invoke("todo_write", {todos = {{text = "Closed", done = true}}})

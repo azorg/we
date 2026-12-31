@@ -451,6 +451,7 @@ func (a sayCommand) Run(ctx context.Context, streams IO, args []string) int {
 			restoreInput()
 		}
 	}()
+	// #nosec G204 -- helper is we-voice-helper located on PATH; args are built by sayHelperArgs
 	cmd := exec.CommandContext(runCtx, helper, sayHelperArgs(language, settings, langSwitch)...)
 	cmd.Env = os.Environ()
 	cmd.Stderr = io.Discard
@@ -520,7 +521,6 @@ func (a sayCommand) Run(ctx context.Context, streams IO, args []string) int {
 				outWritef(streams.Stderr, "%s: write helper failed\n", a.label())
 				result = 1
 				done = true
-				break
 			}
 		case "chunk":
 			if event.Text == "" || strings.ContainsRune(event.Text, 0) || !utf8.ValidString(event.Text) {
@@ -571,8 +571,8 @@ func (a sayCommand) Run(ctx context.Context, streams IO, args []string) int {
 		outWriteln(streams.Stdout, "")
 	}
 	_ = stdin.Close()
-	waitDone := make(chan error, 1)
-	go func() { waitDone <- cmd.Wait() }()
+	waitDone := make(chan struct{})
+	go func() { _ = cmd.Wait(); waitDone <- struct{}{} }()
 	select {
 	case <-waitDone:
 	case <-time.After(4 * time.Second):

@@ -123,7 +123,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if !resFlags.validate("we run", streams) {
 		return 2
 	}
-	resFlags.applyProcessFlags()
+	restoreProcessFlags := resFlags.applyProcessFlags()
+	defer restoreProcessFlags()
 	if tuiMode != "" && tuiMode != "fullscreen" && tuiMode != "regular" {
 		outWritef(streams.Stderr, "we run: invalid --tui-mode %q (fullscreen|regular)\n", tuiMode)
 		return 2

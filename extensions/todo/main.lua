@@ -29,9 +29,14 @@ local WIDGET_LINE_CHARS = 80
 ---@type string
 local WIDGET_POSITION = "below"
 
+---Guidance shared by both reminders to avoid prompting redundant writes.
+---@type string
+local UNCHANGED_GUIDANCE = "If nothing changed, continue working without calling todo_write."
+
 ---Short reminder appended to a todo_write result while items remain open.
 ---@type string
-local TOOL_REMINDER_OPEN = "TODO: %d open. Call todo_write: mark finished items done=true; use todos=[] when done."
+local TOOL_REMINDER_OPEN = "TODO: %d open. Update the full list only when it changes; mark finished items done=true and use todos=[] when done. "
+  .. UNCHANGED_GUIDANCE
 
 ---Short reminder appended to a todo_write result after all items are done.
 ---@type string
@@ -39,7 +44,8 @@ local TOOL_REMINDER_DONE = "TODO: all items done. Clear the list with todos=[]."
 
 ---Short reminder injected into the request context while items remain open.
 ---@type string
-local CONTEXT_REMINDER = "[TODO] %d of %d items still open. Call todo_write with the complete list: mark finished items done=true; use todos=[] when done."
+local CONTEXT_REMINDER = "[TODO] %d of %d items still open. Update the full list only when it changes; mark finished items done=true and use todos=[] when done. "
+  .. UNCHANGED_GUIDANCE
 
 ---One stored todo item.
 ---@class TodoItem
@@ -403,7 +409,7 @@ function register()
   return {
     tools = {{
       name = "todo_write",
-      description = "Session TODO list. Always pass the complete list: mark finished "
+      description = "Session TODO list. Call only when the list changes. Always pass the complete list: mark finished "
         .. "items done=true immediately, and send todos=[] when all work is "
         .. "finished or abandoned. Never leave stale unchecked items. "
         .. "Each item is {text: string (1..200 characters), done: boolean}; use the field "

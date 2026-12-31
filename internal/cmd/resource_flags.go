@@ -69,12 +69,35 @@ func verboseMode() bool {
 
 // applyProcessFlags exports --offline/--verbose to the process environment so
 // subcomponents (MCP startup, logging, nested helpers) observe the same mode.
-func (r *resourceFlags) applyProcessFlags() {
-	if r.offline {
-		_ = os.Setenv("WE_OFFLINE", "1")
+// It returns a restore callback so the exported state does not outlive the
+// command (BUG-0147).
+func (r *resourceFlags) applyProcessFlags() func() {
+	type saved struct {
+		key string
+		val string
+		had bool
 	}
-	if r.verbose {
-		_ = os.Setenv("WE_VERBOSE", "1")
+	var restores []saved
+	export := func(key, value string) {
+		prev, had := os.LookupEnv(key)
+		restores = append(restores, saved{key: key, val: prev, had: had})
+		_ = os.Setenv(key, value)
+	}
+	if r.offline && !offlineMode() {
+		export("WE_OFFLINE", "1")
+	}
+	if r.verbose && !verboseMode() {
+		export("WE_VERBOSE", "1")
+	}
+	return func() {
+		for i := len(restores) - 1; i >= 0; i-- {
+			s := restores[i]
+			if s.had {
+				_ = os.Setenv(s.key, s.val)
+				continue
+			}
+			_ = os.Unsetenv(s.key)
+		}
 	}
 }
 
