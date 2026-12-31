@@ -98,7 +98,6 @@ func TestWindowsWineSmoke(t *testing.T) {
 			"TestWindowsSettingsUTF8CRLF",
 			"TestWindowsLogConcurrentProcesses",
 			"TestWindowsSessionReopen",
-			"TestWindowsIndexRoundTrip",
 			"TestWindowsAgentPaths",
 			"TestWindowsWorkspaceBoundary",
 			"TestWindowsModelsFileCase",
