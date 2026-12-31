@@ -3,9 +3,12 @@
 package cmd
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -335,6 +338,29 @@ func runIdxMCP(ctx context.Context, streams IO, args []string) int {
 		return 1
 	}
 	return 0
+}
+
+// runTUIIndexOperation runs one `we idx` subcommand for the TUI through the
+// same CLI applet and facade. A non-zero exit is returned as an error with
+// the captured diagnostic; help requests return their printed text.
+func runTUIIndexOperation(ctx context.Context, args []string) (string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var out, errOut bytes.Buffer
+	streams := IO{Stdin: strings.NewReader(""), Stdout: &out, Stderr: &errOut}
+	code := idxApp{}.Run(ctx, streams, args)
+	if code != 0 {
+		msg := strings.TrimSpace(errOut.String())
+		if msg == "" {
+			msg = strings.TrimSpace(out.String())
+		}
+		if msg == "" {
+			msg = fmt.Sprintf("idx failed (exit %d)", code)
+		}
+		return "", errors.New(msg)
+	}
+	return strings.TrimSpace(out.String()), nil
 }
 
 // EOF: "idx.go"

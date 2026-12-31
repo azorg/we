@@ -35,6 +35,7 @@ CLI — дополнительный интерфейс для сценарие�
 | Сессии | `/session`, `/resume`, `/export`, `/import` | `we --resume`, `we session ...` |
 | Рабочий каталог/проект | `/cd [путь]` | `we -C DIR ...`, `we --workdir DIR ...` |
 | Расширения | `/ext list`, `/ext enable`, `/ext disable`, `/ext uninstall`, `/ext config` | `we ext list`, `we ext enable\|disable`, `we ext uninstall <имя> --yes`, `we ext config ...` |
+| Индекс рабочего пространства | `/idx build\|check\|stats\|search\|sym\|refs\|file\|map\|docs\|export` | `we idx build\|check\|stats\|search\|sym\|refs\|file\|map\|docs\|export` (`/idx mcp` — только CLI: `we idx mcp`) |
 
 Различия — в представлении и интерактивности: TUI показывает диалоги,
 историю и подсказки и запрашивает подтверждение на каждое действие;
@@ -1367,7 +1368,7 @@ TUI-команд (`/help`, `SPEC-V-tui-commands.md`): Models/settings —
 следующем шаге модели, `/web off` отключает их с того же следующего шага,
 вызов отключённого инструмента отклоняется; по умолчанию при старте выключено); Sessions — `/new`, `/session`, `/name`, `/resume`, `/fork`,
 `/clone`, `/export`, `/import`; Context — `/compact`, `/tree`, `/reload`,
-`/copy`, `/clr`, `/changelog`; General — `/handbook`, `/init`, `/help`, `/search`, `/debug`, `/cd`,
+`/copy`, `/clr`, `/changelog`; General — `/handbook`, `/init`, `/help`, `/search`, `/idx`, `/debug`, `/cd`,
 `/ls`, `/pwd`, `/quit`, `/exit`; Custom — `/skill:<name>`,
 `/<prompt-template>`.
 `/clr` очищает отображение основного транскрипта, не сбрасывая сессию,
@@ -2045,6 +2046,7 @@ index-rust, index-docs)` и завершается с кодом 1; `we doctor` 
 - Другие агенты: `we idx mcp` запускает stdio JSON-RPC 2.0 MCP-сервер (`initialize` с эхом protocolVersion, `ping`, `tools/list`, `tools/call`) с инструментами `search|symbol|refs|file|map|docs|stats` и без сетевых портов; без провайдера мост всё равно запускается, а вызовы инструментов возвращают явную диагностику как ошибку; `we idx export [--root DIR]` печатает JSON-снимок из одной транзакции с маскировкой секретов и отказывает при неполном разборе: снимок содержит до `--limit` записей на провайдера, `truncated` отмечает, что записей больше, а производные представления (`refs`, `map`) в снимок не входят.
 - Безопасность: файловый брокер рабочего пространства никогда не переходит по симлинкам и отклоняет двоичные файлы, секретоподобные имена, пути за пределами корня рабочего пространства и слишком большие файлы; грант `index` перепроверяется при каждом вызове; приватные файлы базы проверяются по владельцу, типу, режиму, числу ссылок и размеру; секретоподобные значения редактируются в выводе CLI/JSON/инструмента/MCP; структурные ответы и экспорт отказывают при неполном разборе.
 - `we doctor` и `we idx stats` показывают состояние, версию контракта и счётчики каждого провайдера либо диагностику об отсутствии провайдера.
+- TUI: `/idx <build|check|stats|search|sym|refs|file|map|docs|export> [args]` выполняет те же подкоманды и флаги через фасад провайдеров индекса и печатает вывод в транскрипте без вызова модели и approval; без аргументов печатает подсказку usage, `TAB` дополняет десять подкоманд и флаги (`--maps` после `build`), а `/help /idx` (или `/idx --help`) показывает справку команды. Без установленного или включённого провайдера возвращается явная диагностика (`error: we idx: no index provider available ...`) без скана и доступа к кэшу; `/idx mcp` в TUI отклоняется, так как stdio MCP-мост — только CLI (`we idx mcp`).
 
 ```bash
 we idx build

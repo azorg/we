@@ -36,6 +36,10 @@ tags: [tui, команды, клавиши, футер, reference]
 - `/help` — show commands and keys (`/help [command]`)
   - arg `command` — command name (with or without leading /)
   - List all available TUI commands grouped by category and editor keys, or show detailed help for one command without executing it.
+- `/idx` — workspace index through index providers (`/idx <build|check|stats|search|sym|refs|file|map|docs|export> [args]`)
+  - arg `subcommand` — build, check, stats, search, sym, refs, file, map, docs, or export
+  - arg `args` — query or path and flags (--root, --json, --limit N, --language, --provider, --path; --maps after build)
+  - Run the workspace index through the extension index provider facade with the same subcommands as we idx: build, check, stats, search, sym, refs, file, map, docs and export. Output is printed in the transcript without a model call or approval. Flags: --root DIR, --json, --limit N (default 200, max 500), --language LANG, --provider ID, --path FILE; build --maps also regenerates the static index maps. Without an installed or enabled index provider the command prints the explicit no-provider diagnostic error and no scan or cache access happens. The stdio MCP bridge is CLI-only: /idx mcp is rejected, run `we idx mcp` instead. Use /help /idx for details.
 - `/init` — create project instructions (AGENTS.md) (`/init [AGENTS.md|CLAUDE.md] [--claude]`)
   - arg `file` — instruction file to create: AGENTS.md (default) or CLAUDE.md
   - Create project instructions (AGENTS.md; CLAUDE.md optionally) from a starter template in the session working directory after y/n confirmation. The TUI host writes the files directly, so agent file tools keep refusing writes to AGENTS.md/CLAUDE.md; existing files are never overwritten. After creation the context is reloaded and the [Context] section lists the new file for subsequent turns (the trust prompt may ask first in an untrusted project). Use CLAUDE.md or --claude to create CLAUDE.md as well.

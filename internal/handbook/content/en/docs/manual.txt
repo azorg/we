@@ -34,6 +34,7 @@ Most capabilities are equivalent in the TUI and CLI:
 | Sessions | `/session`, `/resume`, `/export`, `/import` | `we --resume`, `we session ...` |
 | Working directory/project | `/cd [path]` | `we -C DIR ...`, `we --workdir DIR ...` |
 | Extensions | `/ext list`, `/ext enable`, `/ext disable`, `/ext uninstall`, `/ext config` | `we ext list`, `we ext enable\|disable`, `we ext uninstall <name> --yes`, `we ext config ...` |
+| Workspace index | `/idx build\|check\|stats\|search\|sym\|refs\|file\|map\|docs\|export` | `we idx build\|check\|stats\|search\|sym\|refs\|file\|map\|docs\|export` (`/idx mcp` is CLI-only: `we idx mcp`) |
 
 The differences are presentation and interactivity: the TUI shows dialogs,
 history and hints and asks for approval on each action; the
@@ -1259,7 +1260,7 @@ join the next model step; `/web off` removes them from the next step and a
 call to a disabled tool is rejected; off by default at startup); Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
 `/compact`, `/tree`, `/reload`, `/copy`, `/clr`, `/changelog`; General — `/handbook`, `/init`, `/help`,
-`/search`, `/debug`, `/cd`, `/ls`, `/pwd`, `/quit`, `/exit`; Custom —
+`/search`, `/idx`, `/debug`, `/cd`, `/ls`, `/pwd`, `/quit`, `/exit`; Custom —
 `/skill:<name>`, `/<prompt-template>`.
 `/clr` clears the main transcript display without resetting the session,
 model context, or saved history. Run it when idle. In regular mode it clears
@@ -1899,6 +1900,7 @@ may include generated source code.
 - Other agents: `we idx mcp` runs a stdio JSON-RPC 2.0 MCP server (`initialize` echoing protocolVersion, `ping`, `tools/list`, `tools/call`) with tools `search|symbol|refs|file|map|docs|stats` and no network ports; without a provider the bridge still starts and tool calls return the explicit diagnostic as an error; `we idx export [--root DIR]` prints a JSON snapshot from one transaction with secret masking and refuses partial input: it carries up to `--limit` records per provider, `truncated` marks that more records exist, and derived `refs`/`map` views are not part of the snapshot.
 - Security: the workspace broker never follows symlinks and refuses non-text files, secret-like names, paths outside the workspace root and oversized files; the `index` grant is rechecked at every call; private database files are checked by owner, type, mode, link count and size; secret-like values are redacted in CLI/JSON/tool/MCP output; structural answers and export refuse partial analysis.
 - `we doctor` and `we idx stats` show per-provider status, contract version and counters, or the no-provider diagnostic.
+- TUI: `/idx <build|check|stats|search|sym|refs|file|map|docs|export> [args]` runs the same subcommands and flags through the index provider facade and prints the output in the transcript without a model call or approval; without arguments it prints the usage hint, `TAB` completes the ten subcommands and the flags (`--maps` after `build`), and `/help /idx` (or `/idx --help`) shows the command help. Without an installed or enabled provider it returns the explicit no-provider diagnostic (`error: we idx: no index provider available ...`) with no scan or cache access; `/idx mcp` is rejected in the TUI because the stdio MCP bridge is CLI-only (`we idx mcp`).
 
 ```bash
 we idx build

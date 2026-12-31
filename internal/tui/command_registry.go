@@ -619,6 +619,38 @@ func builtinCommandSpecs() []commandSpec {
 			Handler:     func(s *session, args []string) string { return s.handleSearch(args) },
 		},
 		{
+			Name: "/idx", Category: "General", Short: "workspace index through index providers",
+			Description: "Run the workspace index through the extension index provider facade with the same subcommands as we idx: build, check, stats, search, sym, refs, file, map, docs and export. Output is printed in the transcript without a model call or approval. Flags: --root DIR, --json, --limit N (default 200, max 500), --language LANG, --provider ID, --path FILE; build --maps also regenerates the static index maps. Without an installed or enabled index provider the command prints the explicit no-provider diagnostic error and no scan or cache access happens. The stdio MCP bridge is CLI-only: /idx mcp is rejected, run `we idx mcp` instead. Use /help /idx for details.",
+			Usage:       "/idx <build|check|stats|search|sym|refs|file|map|docs|export> [args]",
+			Args: []commandArgHint{
+				{Name: "subcommand", Description: "build, check, stats, search, sym, refs, file, map, docs, or export"},
+				{Name: "args", Description: "query or path and flags (--root, --json, --limit N, --language, --provider, --path; --maps after build)"},
+			},
+			Examples: []string{"/idx stats", "/idx check", "/idx sym ParseIndex", "/idx build --maps", `/idx search "index provider" --language go`},
+			Complete: func(s *session, prior []string, prefix string) []completionItem {
+				if len(prior) == 0 {
+					out := make([]completionItem, 0, len(indexSubcommands))
+					for _, sub := range indexSubcommands {
+						out = append(out, commandItem(sub, indexSubcommandHints[sub]))
+					}
+					return out
+				}
+				items := []completionItem{
+					commandItem("--root", "workspace root directory"),
+					commandItem("--json", "print JSON"),
+					commandItem("--limit", "maximum number of hits (max 500)"),
+					commandItem("--language", "restrict to providers declaring this language"),
+					commandItem("--provider", "restrict to one provider id"),
+					commandItem("--path", "restrict to providers owning this path extension"),
+				}
+				if prior[0] == "build" {
+					items = append(items, commandItem("--maps", "regenerate static index maps"))
+				}
+				return items
+			},
+			Handler: func(s *session, args []string) string { return s.handleIndexCommand(args) },
+		},
+		{
 			Name: "/init", Category: "General", Short: "create project instructions (AGENTS.md)",
 			Description: "Create project instructions (AGENTS.md; CLAUDE.md optionally) from a starter template in the session working directory after y/n confirmation. The TUI host writes the files directly, so agent file tools keep refusing writes to AGENTS.md/CLAUDE.md; existing files are never overwritten. After creation the context is reloaded and the [Context] section lists the new file for subsequent turns (the trust prompt may ask first in an untrusted project). Use CLAUDE.md or --claude to create CLAUDE.md as well.",
 			Usage:       "/init [AGENTS.md|CLAUDE.md] [--claude]",

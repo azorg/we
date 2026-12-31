@@ -38,7 +38,7 @@ man-страниц RU/EN. Единственный источник истины
 | Web | `/web` | встроенные `web_search`/`web_fetch`: `/web on` включает, `/web off` выключает, `/web status` показывает состояние в текущей сессии (по умолчанию при старте выключено; `REQ-TOOL-004`); переключение во время `Working` применяется к текущему `Run` со следующего шага модели (`D-158`) |
 | Sessions | `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | жизненный цикл сессии, выбор/импорт/экспорт |
 | Context | `/compact`, `/tree`, `/reload`, `/copy`, `/clr`, `/changelog` | контекст, история, перезагрузка, копирование, очистка отображения, версия |
-| General | `/handbook`, `/init`, `/help`, `/debug`, `/search`, `/cd`, `/ls`, `/pwd`, `/quit`, `/exit` | справка по `we` в read-only пейджере транскрипта с поиском/навигацией в стиле `less` (`REQ-TUI-046`, ADR-0072), создание проектных инструкций `AGENTS.md`/`CLAUDE.md` с подтверждением и перечитыванием контекста (`REQ-TUI-049`, ADR-0083), справка по командам, отладочная диагностика, поиск, смена/просмотр каталога/рабочей папки, выход |
+| General | `/handbook`, `/init`, `/help`, `/debug`, `/search`, `/idx`, `/cd`, `/ls`, `/pwd`, `/quit`, `/exit` | справка по `we` в read-only пейджере транскрипта с поиском/навигацией в стиле `less` (`REQ-TUI-046`, ADR-0072), создание проектных инструкций `AGENTS.md`/`CLAUDE.md` с подтверждением и перечитыванием контекста (`REQ-TUI-049`, ADR-0083), справка по командам, отладочная диагностика, поиск, рабочая индексация через фасад провайдеров индекса (паритет CLI `we idx`), смена/просмотр каталога/рабочей папки, выход |
 | Custom | `/skill:<name>`, `/<prompt-template>` | динамические команды скилов и шаблонов промптов |
 
 Права, режим прав, доверие, MCP, credential, ключи клавиш, redaction и
@@ -182,6 +182,21 @@ prompt при старте/действии сохраняется и не яв�
   следующего запуска TUI; `TAB` дополняет подкоманды, имена расширений
   (`enable`/`disable`/`uninstall`), `--yes` и настройки `config`;
   справка — `/help /ext`.
+- `/idx <build|check|stats|search|sym|refs|file|map|docs|export> [args]` —
+  рабочая индексация через фасад провайдеров индекса с паритетом CLI
+  `we idx` (`REQ-IDX-003`…`REQ-IDX-005`, `REQ-IDX-007`, `REQ-IDX-009`,
+  `AC-IDX-010`): те же подкоманды и флаги (`--root DIR`, `--json`,
+  `--limit N` (200 по умолчанию, максимум 500), `--language LANG`,
+  `--provider ID`, `--path FILE`, `build --maps`), общий applet-маршрут
+  через фасад, вывод — служебный блок транскрипта без обращения к LLM и
+  approval; без установленного/включённого провайдера — явная диагностика
+  `error: we idx: no index provider available ...` без скана, модели и
+  кэша; `mcp` — только CLI (`we idx mcp`, stdio-мост), в TUI
+  `error: /idx mcp is not available in the TUI; run \`we idx mcp\``;
+  без аргументов — `usage: /idx <build|check|stats|search|sym|refs|file|map|docs|export> [args]`;
+  без фасадного хука — `error: workspace index is not available in this
+  session`; `TAB` дополняет 10 подкоманд и флаги (`--maps` после
+  `build`); справка — `/help /idx`, `/idx --help`/`-h`.
 - `/cd [path]` — смена рабочего каталога (проекта) сессии
   (`REQ-TUI-044`, CLI-паритет `we -C DIR`/`--workdir DIR`, `REQ-CLI-007`):
   без аргумента или `~` — домашний каталог; путь относительный/абсолютный

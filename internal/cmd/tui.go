@@ -934,6 +934,9 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		AppletOperation: func(command, op string, args []string) (string, error) {
 			return runAppletOperation(ctx, command, op, args)
 		},
+		IndexOperation: func(args []string) (string, error) {
+			return runTUIIndexOperation(ctx, args)
+		},
 		ProjectTrusted: func() *bool {
 			if approveProject || noApproveProject {
 				v := trustedProject

@@ -70,6 +70,21 @@ we idx mcp
   non-text and secret-like files are not indexed; secret-like values are
   redacted in output.
 
+## TUI
+
+- `/idx <build|check|stats|search|sym|refs|file|map|docs|export> [args]`
+  runs the same subcommands and flags as `we idx` through the index provider
+  facade and prints the output in the transcript without a model call or
+  approval; `/idx` without arguments prints the usage hint.
+- `TAB` completes the ten subcommands and the flags (`--root`, `--json`,
+  `--limit`, `--language`, `--provider`, `--path`, `--maps` after `build`);
+  `/help /idx` or `/idx --help` shows the command help.
+- Without an installed or enabled provider the command returns the explicit
+  diagnostic `error: we idx: no index provider available ...` without scan or
+  cache access.
+- `/idx mcp` is rejected in the TUI (`error: /idx mcp is not available in the
+  TUI; run `we idx mcp``): the stdio MCP bridge is CLI-only.
+
 ## Agent access
 
 - The read-only `idx` tool (`action` = `search|sym|refs|file|map|docs|stats`)

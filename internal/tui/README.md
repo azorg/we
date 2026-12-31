@@ -396,7 +396,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L268-L271>)
+## type [App](<interface.go#L273-L276>)
 
 App is the TUI component contract.
 
@@ -581,7 +581,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="MinillmController"></a>
-## type [MinillmController](<interface.go#L230-L265>)
+## type [MinillmController](<interface.go#L235-L270>)
 
 MinillmController exposes the runtime we/minillm pseudo-model to the TUI.
 The host probes or starts we-minillm and registers the runtime provider in
@@ -627,7 +627,7 @@ type MinillmController interface {
 ```
 
 <a name="MinillmModel"></a>
-## type [MinillmModel](<interface.go#L213-L225>)
+## type [MinillmModel](<interface.go#L218-L230>)
 
 MinillmModel describes one downloadable we-minillm model for the TUI offer.
 
@@ -661,7 +661,7 @@ type ModelState interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L69-L210>)
+## type [Options](<interface.go#L69-L215>)
 
 Options configures one TUI session.
 
@@ -799,6 +799,11 @@ type Options struct {
 	// applet implementation (mcp enable|disable|expose|probe|call|login|logout,
 	// permissions mode) so the TUI and CLI share one behavior (W-REQ-13).
 	AppletOperation func(command, op string, args []string) (string, error)
+
+	// IndexOperation runs one `we idx` subcommand through the CLI applet
+	// (facade) and returns its combined printed output; arguments exclude
+	// the leading "idx". A non-zero applet exit is returned as an error.
+	IndexOperation func(args []string) (string, error)
 
 	// Minillm activates and reports the runtime we/minillm pseudo-model
 	// managed by the host (nil when unavailable in this session).

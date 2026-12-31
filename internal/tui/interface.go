@@ -200,6 +200,11 @@ type Options struct {
 	// permissions mode) so the TUI and CLI share one behavior (W-REQ-13).
 	AppletOperation func(command, op string, args []string) (string, error)
 
+	// IndexOperation runs one `we idx` subcommand through the CLI applet
+	// (facade) and returns its combined printed output; arguments exclude
+	// the leading "idx". A non-zero applet exit is returned as an error.
+	IndexOperation func(args []string) (string, error)
+
 	// Minillm activates and reports the runtime we/minillm pseudo-model
 	// managed by the host (nil when unavailable in this session).
 	Minillm MinillmController

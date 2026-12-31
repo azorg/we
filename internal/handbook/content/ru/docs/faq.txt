@@ -291,7 +291,10 @@ git в `$WEIDX_STORE_DIR` или `~/.cache/we-idx/<root-hash>/<provider>.sqlite`
 провайдера. Симлинки, двоичные файлы и секретные имена не индексируются;
 секретоподобные значения редактируются в выводе. `we idx export` печатает
 JSON-снимок: до `--limit` записей на провайдера (`truncated` — записей
-больше), производные представления `refs`/`map` в снимок не входят.
+больше), производные представления `refs`/`map` в снимок не входят. В TUI
+те же подкоманды выполняются через фасад: `/idx
+build|check|stats|search|sym|refs|file|map|docs|export [args]` (вывод — в
+транскрипте; `/idx mcp` — только CLI, мост — `we idx mcp`).
 
 ### 18. Что такое пикер субагентов и как им пользоваться?
 
@@ -576,7 +579,9 @@ build --maps` requires an active provider. Symlinks, non-text files and
 secret-like names are not indexed; secret-like values are redacted in output.
 `we idx export` prints a JSON snapshot with up to `--limit` records per
 provider (`truncated` when more exist); derived `refs`/`map` views are not
-part of it.
+part of it. In the TUI the same subcommands run through the facade with
+`/idx build|check|stats|search|sym|refs|file|map|docs|export [args]` (output
+in the transcript; `/idx mcp` is CLI-only and the bridge is `we idx mcp`).
 
 ### 18. What is the subagents picker and how do I use it?
 

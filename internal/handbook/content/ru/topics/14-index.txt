@@ -71,6 +71,21 @@ we idx mcp
   результат. Симлинки, двоичные и секретоподобные файлы не индексируются;
   секретоподобные значения маскируются в выводе.
 
+## TUI
+
+- `/idx <build|check|stats|search|sym|refs|file|map|docs|export> [args]`
+  выполняет те же подкоманды и флаги, что и `we idx`, через фасад
+  провайдеров индекса и печатает вывод в транскрипте без вызова модели и
+  approval; `/idx` без аргументов печатает подсказку usage.
+- `TAB` дополняет десять подкоманд и флаги (`--root`, `--json`, `--limit`,
+  `--language`, `--provider`, `--path`; `--maps` после `build`); `/help /idx`
+  или `/idx --help` показывает справку команды.
+- Без установленного или включённого провайдера команда возвращает явную
+  диагностику `error: we idx: no index provider available ...` без скана и
+  доступа к кэшу.
+- `/idx mcp` в TUI отклоняется (`error: /idx mcp is not available in the
+  TUI; run `we idx mcp``): stdio MCP-мост — только CLI.
+
 ## Доступ из агента
 
 - Read-only инструмент `idx` (`action` = `search|sym|refs|file|map|docs|stats`)

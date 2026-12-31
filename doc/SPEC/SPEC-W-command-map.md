@@ -338,6 +338,10 @@ we
 │   ├── /help [command]
 │   ├── /debug
 │   ├── /search <text>
+│   ├── /idx <build|check|stats|search|sym|refs|file|map|docs|export> [args]
+│   │   ├── опции: --root DIR | --json | --limit N | --language LANG | --provider ID | --path FILE
+│   │   ├── build: --maps                    # пересборка doc/ai/index через генератор
+│   │   └── mcp — только CLI (we idx mcp)    # stdio-мост в TUI не запускается
 │   ├── /cd [path]
 │   ├── /ls [ls-arguments...]
 │   ├── /pwd
@@ -423,6 +427,7 @@ we
 | `/auth …` | `we auth …` | секреты: статус/скрытый ввод |
 | `/redaction …` | `we redaction …` | `status, policy, reset, preview, templates` |
 | `/ext …` | `we ext …` | `list`, `enable`, `disable`, `uninstall --yes` (confirm без `--yes`), `config`, authoring-подкоманды; общий applet (`INV-TERM-001`) |
+| `/idx …` | `we idx …` | `build`, `check`, `stats`, `search`, `sym`, `refs`, `file`, `map`, `docs`, `export` и флаги `--root`, `--json`, `--limit`, `--language`, `--provider`, `--path`, `build --maps`; `mcp` — только CLI (`we idx mcp`); без провайдера — явная диагностика; общий фасадный applet |
 | `/session`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | `we session <op>` | TUI-формы сессий |
 | `/handbook …` | `we handbook …` | TUI: read-only пейджер транскрипта (`less`-поиск/навигация); `full`/`export` — только CLI |
 | `/init …` | `we init …` | создание `AGENTS.md`/`CLAUDE.md` после подтверждения; hard-deny агента не меняется |
