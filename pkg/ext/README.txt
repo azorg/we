@@ -303,6 +303,33 @@ func ManifestIndexDecl(m Manifest) (IndexDecl, bool, error)
     It returns (decl, true, nil) when present and declared, (zero, false,
     nil) when absent, and an error with a safe English message when invalid.
 
+type IndexFileInfo struct {
+	// Path is the slash-separated path relative to the workspace root.
+	Path string
+
+	// Size is the file size in bytes.
+	Size int64
+
+	// ModTime is the modification time in Unix nanoseconds.
+	ModTime int64
+}
+    IndexFileInfo is one allowed workspace file reported by the index broker.
+
+type IndexFingerprint struct {
+	// Path is the slash-separated path relative to the workspace root.
+	Path string
+
+	// SHA256 is the lowercase hex content digest.
+	SHA256 string
+
+	// Size is the file size in bytes.
+	Size int64
+
+	// ModTime is the modification time in Unix nanoseconds.
+	ModTime int64
+}
+    IndexFingerprint is the content digest and metadata of one workspace file.
+
 type Info struct {
 	Name      string `json:"name"`
 	Version   string `json:"version"`
@@ -364,6 +391,18 @@ type LuaCapabilities struct {
 
 	// DBList returns sorted names of the extension SQLite databases.
 	DBList func(ctx context.Context) ([]string, error)
+
+	// IndexScan lists allowed workspace files through the restricted broker.
+	IndexScan func(ctx context.Context, extensions []string, limit int) ([]IndexFileInfo, bool, error)
+
+	// IndexRead reads one allowed regular workspace file as text.
+	IndexRead func(ctx context.Context, path string) (string, error)
+
+	// IndexFingerprint returns content digests for allowed workspace files.
+	IndexFingerprint func(ctx context.Context, paths []string) ([]IndexFingerprint, error)
+
+	// IndexDBOpen opens the private per-provider index database for the root.
+	IndexDBOpen func(ctx context.Context, providerID string) (DBHandle, error)
 
 	// AgentSpawn starts a subagent when permissions.agent allows the role.
 	AgentSpawn func(ctx context.Context, role, prompt string, opts map[string]any) (any, error)
@@ -463,6 +502,11 @@ type LuaOptions struct {
 	// captured installation and workspace. Nil disables asynchronous editor
 	// delivery; an empty result denies the permission.
 	EditorGrant func(permission string) string
+
+	// IndexGrant rechecks the explicit index capability grant for the captured
+	// installation and workspace. Nil or false denies workspace and private
+	// database access.
+	IndexGrant func() bool
 
 	// Capabilities provides host callbacks for config/net/model/agent/
 	// session/storage/events capability APIs. Missing callbacks fail closed

@@ -44,7 +44,7 @@
 | HTTP(S)-клиент | `we.net.request` `we.net.requestAsync` |
 | OAuth device flow и авторизация в браузере | `we.oauth.authorize_cancel` `we.oauth.authorize_poll` `we.oauth.authorize_start` `we.oauth.device_start` `we.oauth.token` |
 | Динамические провайдеры | `we.providers.register` `we.providers.remove` |
-| Индекс (провайдер) | `we.index.register` |
+| Индекс (провайдер) | `we.index.db.open` `we.index.register` `we.index.workspace.fingerprint` `we.index.workspace.read` `we.index.workspace.scan` |
 | Разрешённые значения окружения | `we.secrets.get` |
 | История и буквальная отправка | `we.session.cancelEditorText` `we.session.editorTextStatus` `we.session.messages` `we.session.requestEditorText` `we.session.submitText` |
 | Состояние ветви | `we.session.state.delete` `we.session.state.get` `we.session.state.list` `we.session.state.set` |
@@ -59,7 +59,7 @@
 ## 3. Таблицы и контекст
 
 <!-- lua-tables:begin -->
-`ctx` `json` `we` `we.agent` `we.auth` `we.config` `we.db` `we.events` `we.exec` `we.fs` `we.http` `we.index` `we.json` `we.logger` `we.model` `we.net` `we.oauth` `we.providers` `we.secrets` `we.session` `we.session.state` `we.session.timer` `we.settings` `we.storage` `we.task` `we.time` `we.ui` `we.ws`
+`ctx` `json` `we` `we.agent` `we.auth` `we.config` `we.db` `we.events` `we.exec` `we.fs` `we.http` `we.index` `we.index.db` `we.index.workspace` `we.json` `we.logger` `we.model` `we.net` `we.oauth` `we.providers` `we.secrets` `we.session` `we.session.state` `we.session.timer` `we.settings` `we.storage` `we.task` `we.time` `we.ui` `we.ws`
 <!-- lua-tables:end -->
 
 Данные вызова (не методы):

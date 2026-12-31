@@ -313,6 +313,9 @@ func (r *LuaRuntime) luaIndexInvoke(ctx context.Context, op string, args map[str
 	if r.man.Permissions["index"] != true {
 		return nil, errors.New("index: permission index is required")
 	}
+	if r.opts.IndexGrant == nil || !r.opts.IndexGrant() {
+		return nil, errors.New("index: permission denied")
+	}
 	fn, ok := r.indexHandlers[op]
 	if !ok || fn == nil {
 		return nil, fmt.Errorf("lua: index operation %q is not registered", op)

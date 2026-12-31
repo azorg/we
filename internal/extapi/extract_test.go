@@ -112,10 +112,23 @@ func (r *LuaRuntime) loggerTable() *lua.LTable {
 	}
 	return t
 }
+
+func (r *LuaRuntime) indexWorkspaceTable() *lua.LTable {
+	table := r.L.NewTable()
+	table.RawSetString("scan", L.NewFunction(nil))
+	return table
+}
+
+func (r *LuaRuntime) indexDBLuaTable() *lua.LTable {
+	table := r.L.NewTable()
+	table.RawSetString("open", L.NewFunction(nil))
+	return table
+}
 `
 	got := ExtractLuaSymbols(source)
 	for _, want := range []string{
 		"registerTool", "we.alpha", "we.db.open", "we.exec.run",
+		"we.index.db.open", "we.index.workspace.scan",
 		"we.logger.info", "we.logger.warn", "we.module", "we.session.state",
 		"we.session.state.get", "we.settings.get", "we.time", "we.time.now",
 	} {

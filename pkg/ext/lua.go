@@ -66,6 +66,11 @@ type LuaOptions struct {
 	// delivery; an empty result denies the permission.
 	EditorGrant func(permission string) string
 
+	// IndexGrant rechecks the explicit index capability grant for the captured
+	// installation and workspace. Nil or false denies workspace and private
+	// database access.
+	IndexGrant func() bool
+
 	// Capabilities provides host callbacks for config/net/model/agent/
 	// session/storage/events capability APIs. Missing callbacks fail closed
 	// with a structured "unavailable" error.
@@ -115,6 +120,18 @@ type LuaCapabilities struct {
 
 	// DBList returns sorted names of the extension SQLite databases.
 	DBList func(ctx context.Context) ([]string, error)
+
+	// IndexScan lists allowed workspace files through the restricted broker.
+	IndexScan func(ctx context.Context, extensions []string, limit int) ([]IndexFileInfo, bool, error)
+
+	// IndexRead reads one allowed regular workspace file as text.
+	IndexRead func(ctx context.Context, path string) (string, error)
+
+	// IndexFingerprint returns content digests for allowed workspace files.
+	IndexFingerprint func(ctx context.Context, paths []string) ([]IndexFingerprint, error)
+
+	// IndexDBOpen opens the private per-provider index database for the root.
+	IndexDBOpen func(ctx context.Context, providerID string) (DBHandle, error)
 
 	// AgentSpawn starts a subagent when permissions.agent allows the role.
 	AgentSpawn func(ctx context.Context, role, prompt string, opts map[string]any) (any, error)
@@ -246,6 +263,8 @@ type LuaRuntime struct {
 	indexID             string
 	indexContract       int
 	indexHandlers       map[string]lua.LValue
+	indexDBHandle       DBHandle
+	indexDBTable        *lua.LTable
 }
 
 // HasToolFilter reports explicit manifest opt-in, independent of register().
@@ -537,6 +556,7 @@ func (r *LuaRuntime) init(ctx context.Context) error {
 	}
 	r.dbHandles = map[string]DBHandle{}
 	r.dbTables = map[string]*lua.LTable{}
+	r.closeIndexDB()
 	r.indexID = ""
 	r.indexContract = 0
 	r.indexHandlers = map[string]lua.LValue{}
@@ -656,7 +676,9 @@ func (r *LuaRuntime) installAPI() {
 	})
 
 	setLuaFields(indexTable, map[string]lua.LValue{
-		"register": L.NewFunction(r.luaIndexRegister),
+		"register":  L.NewFunction(r.luaIndexRegister),
+		"workspace": r.indexWorkspaceTable(),
+		"db":        r.indexDBLuaTable(),
 	})
 
 	// Config capability API (schema-checked operations delegated to the host).
@@ -2962,6 +2984,7 @@ func (r *LuaRuntime) Close() {
 	}
 	r.dbHandles = map[string]DBHandle{}
 	r.dbTables = map[string]*lua.LTable{}
+	r.closeIndexDB()
 	if r.L != nil {
 		r.L.Close()
 		r.L = nil

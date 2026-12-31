@@ -688,6 +688,9 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 				}
 			}
 			luaOpts := ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps, SettingsDir: settingsDir}
+			if decl, present, declErr := ext.ManifestIndexDecl(m); declErr == nil && present && m.Permissions["index"] == true {
+				wireIndexCapabilities(&caps, &luaOpts, host, logAgentDir, it.Path, m, workspace, decl, &warnings)
+			}
 			if counts[m.Name] == 1 && userErr == nil && len(editorGrants) > 0 {
 				grants := editorGrants
 				luaOpts.EditorGrant = func(permission string) string {

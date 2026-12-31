@@ -161,8 +161,19 @@ func rawReceiverPath(receiver, text string, pos int) string {
 	if strings.HasSuffix(receiver, "Table") {
 		return "we." + strings.ToLower(strings.TrimSuffix(receiver, "Table"))
 	}
-	if enclosingFunc(text, pos) == "dbTable" && receiver == "table" {
-		return "we.db"
+	switch enclosingFunc(text, pos) {
+	case "dbTable":
+		if receiver == "table" {
+			return "we.db"
+		}
+	case "indexWorkspaceTable":
+		if receiver == "table" {
+			return "we.index.workspace"
+		}
+	case "indexDBLuaTable":
+		if receiver == "table" {
+			return "we.index.db"
+		}
 	}
 	return ""
 }

@@ -139,7 +139,7 @@ func startIndexLua(t *testing.T, script string, perms map[string]any) (*LuaRunti
 	t.Helper()
 	dir, m := makeLuaExt(t, script)
 	m.Permissions = perms
-	return StartLua(dir, m, LuaOptions{Timeout: time.Second})
+	return StartLua(dir, m, LuaOptions{Timeout: time.Second, IndexGrant: func() bool { return true }})
 }
 
 func TestLuaIndexRegisterAndInvoke(t *testing.T) {
