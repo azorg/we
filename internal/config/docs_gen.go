@@ -130,7 +130,8 @@ func generatedDocs() yconf.DocComments {
 		"github.com/azorg/we/internal/config.UIConfig": {
 			Doc: []string{"UIConfig groups interface settings."},
 			Fields: map[string][]string{
-				"Lang": {"Lang selects the interface language: auto, ru or en (default en)."},
+				"Lang":                 {"Lang selects the interface language: auto, ru or en (default en)."},
+				"StatusTimeoutSeconds": {"StatusTimeoutSeconds auto-hides extension status lines in the TUI footer after this many seconds (0 disables auto-hide, default 5)."},
 			},
 		},
 		"github.com/azorg/we/internal/config.ToolsConfig": {

@@ -42,6 +42,7 @@ A path is addressed as `<command> <path>` (for example `we config ui.lang ru`, i
 - `config output.thinking-lines` — reasoning head preview lines (1..100)
 - `config output.expand-all` — start with thinking and tool blocks expanded
 - `config ui.lang` — interface language: auto, ru or en
+- `config ui.status-timeout-seconds` — auto-hide extension status lines (0 disables, default 5)
 - `config redaction.policy` — redaction policy: ask, mask or send
 - `config redaction.entities` — auto-detected entity types (comma-separated)
 - `config redaction.allowlist` — literal values never masked

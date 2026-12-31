@@ -1424,8 +1424,10 @@ plain/`NO_COLOR` маркеры категорий сохраняются.
 
 5.11. UI-API расширений: `ui.select`/`confirm`/`input`/`editor`/
 `custom` (компонент/оверлей с anchor/width/height/margin/visible/
-blocked), `notify` (info/warning/error), `setStatus`, `setWidget`
-(слоты `above`/`below`, оба над редактором, §2.1.1), замена header/footer,
+blocked), `notify` (info/warning/error), `setStatus` (временная статусная
+строка в футере: автоматически исчезает через `ui.status-timeout-seconds`,
+умолч. 5 с; `0` отключает автoскрытие; `setStatus("")` очищает сразу),
+`setWidget` (слоты `above`/`below`, оба над редактором, §2.1.1), замена header/footer,
 `setWorkingMessage`/`setWorkingIndicator`, `setHiddenThinkingLabel`,
 `registerToolRenderer`/
 `MessageRenderer`/`EntryRenderer`; оверлеи композитится поверх

@@ -37,6 +37,9 @@ const (
 	// DefaultTpsWindowSeconds is the sliding window for the Working tok/s rate.
 	DefaultTpsWindowSeconds = 5
 
+	// DefaultUIStatusTimeoutSeconds is the default auto-hide time for extension status lines.
+	DefaultUIStatusTimeoutSeconds = 5
+
 	// DefaultDoubleEscapeAction is the action for double Escape on an empty editor.
 	DefaultDoubleEscapeAction = "tree"
 

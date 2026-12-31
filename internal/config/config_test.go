@@ -267,6 +267,33 @@ func Test_TpsWindowSecondsConfigValidation(t *testing.T) {
 	}
 }
 
+func Test_UIStatusTimeoutConfigValidation(t *testing.T) {
+	t.Setenv("WE_UI_STATUS_TIMEOUT_SECONDS", "")
+	cfg := Default()
+	if cfg.UI.StatusTimeoutSeconds != DefaultUIStatusTimeoutSeconds {
+		t.Fatalf("default ui.status-timeout-seconds=%d", cfg.UI.StatusTimeoutSeconds)
+	}
+	for _, n := range []int{MinUIStatusTimeoutSeconds, DefaultUIStatusTimeoutSeconds, MaxUIStatusTimeoutSeconds} {
+		cfg.UI.StatusTimeoutSeconds = n
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("ui.status-timeout-seconds %d rejected: %v", n, err)
+		}
+	}
+	for _, n := range []int{-1, MaxUIStatusTimeoutSeconds + 1} {
+		cfg.UI.StatusTimeoutSeconds = n
+		if err := cfg.Validate(); err == nil {
+			t.Errorf("ui.status-timeout-seconds %d accepted", n)
+		}
+	}
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_UI_STATUS_TIMEOUT_SECONDS", "12")
+	loaded, err := Load("")
+	if err != nil || loaded.UI.StatusTimeoutSeconds != 12 {
+		t.Fatalf("env ui.status-timeout-seconds=%d err=%v", loaded.UI.StatusTimeoutSeconds, err)
+	}
+}
+
 func Test_DoubleEscapeActionConfigValidation(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)

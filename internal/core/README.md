@@ -774,7 +774,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L623-L626>)
+## type [Loop](<interface.go#L629-L632>)
 
 Loop is the agent-loop component contract.
 
@@ -798,7 +798,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L434-L620>)
+## type [Options](<interface.go#L434-L626>)
 
 Options configures one agent loop run.
 
@@ -851,6 +851,12 @@ type Options struct {
 
 	// NoContextFiles disables loading AGENTS.md/CLAUDE.md context files.
 	NoContextFiles bool
+
+	// CompactSelfHelp adds the short built-in we self-help reference to the
+	// default system prompt; it is set only for the compact we/minillm prompt
+	// profile (REQ-MINILLM-083) and is replaced by SystemPrompt like the
+	// other built-in sections.
+	CompactSelfHelp bool
 
 	// Mode is the permission mode.
 	Mode PermissionMode

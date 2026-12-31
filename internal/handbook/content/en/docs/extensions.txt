@@ -178,8 +178,11 @@ as JSON-RPC server requests (`config.get`, `config.set`, `config.schema`,
 (`ui.notify`, `ui.status`, `ui.widget`, `ui.header`, `ui.footer`,
 `ui.workingMessage`, `ui.workingIndicator`, `ui.hiddenThinkingLabel`,
 `ui.select`, `ui.confirm`, `ui.input`, `ui.editor`); the host `UIHost` bridge
-sends them to the active TUI. Failing UI or capability calls return structured
-JSON-RPC errors without leaking secrets.
+sends them to the active TUI. `ui.setStatus`/`we.ui.setStatus` shows a
+temporary footer line that disappears after `ui.status-timeout-seconds`
+(default 5, `0` disables auto-hide); `setStatus("")` clears it immediately.
+Failing UI or capability calls return structured JSON-RPC errors without
+leaking secrets.
 
 ### MCP server API
 

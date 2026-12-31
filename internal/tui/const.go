@@ -14,6 +14,10 @@ const (
 	// spinnerTickInterval is the Working braille spinner frame period.
 	spinnerTickInterval = 100 * time.Millisecond
 
+	// defaultExtensionStatusTimeout auto-hides extension status lines in the
+	// footer when the user has not configured a different timeout.
+	defaultExtensionStatusTimeout = time.Duration(config.DefaultUIStatusTimeoutSeconds) * time.Second
+
 	// streamFrameInterval throttles stream-driven full redraws so a burst of
 	// deltas cannot starve keyboard input; echo/resize/approval render at once.
 	streamFrameInterval = 50 * time.Millisecond

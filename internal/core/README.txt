@@ -467,6 +467,12 @@ type Options struct {
 	// NoContextFiles disables loading AGENTS.md/CLAUDE.md context files.
 	NoContextFiles bool
 
+	// CompactSelfHelp adds the short built-in we self-help reference to the
+	// default system prompt; it is set only for the compact we/minillm prompt
+	// profile (REQ-MINILLM-083) and is replaced by SystemPrompt like the
+	// other built-in sections.
+	CompactSelfHelp bool
+
 	// Mode is the permission mode.
 	Mode PermissionMode
 

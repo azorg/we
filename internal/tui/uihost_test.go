@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/pkg/ext"
@@ -309,6 +310,69 @@ func TestLogTranscriptColors(t *testing.T) {
 		if strings.Contains(strings.Join(s.transcript, "\n"), "\x1b") {
 			t.Fatalf("flat transcript contains ANSI: %q", s.transcript)
 		}
+	}
+}
+
+func TestUIHostStatusAutoHide(t *testing.T) {
+	h := NewUIHost()
+	h.SetStatus("extension notice")
+	if h.statusExpired(time.Now()) {
+		t.Fatal("fresh status reported expired")
+	}
+	if snap := h.snapshot(); snap.status != "extension notice" {
+		t.Fatalf("snapshot status = %q", snap.status)
+	}
+	h.statusAt = time.Now().Add(-defaultExtensionStatusTimeout - time.Second)
+	if !h.statusExpired(time.Now()) {
+		t.Fatal("expired status not reported")
+	}
+	if snap := h.snapshot(); snap.status != "" {
+		t.Fatalf("expired status remained in snapshot: %q", snap.status)
+	}
+	if snap := h.snapshot(); snap.status != "" {
+		t.Fatalf("expired status reappeared: %q", snap.status)
+	}
+	h.SetStatus("persistent")
+	h.setStatusTimeout(0)
+	h.statusAt = time.Now().Add(-time.Hour)
+	if h.statusExpired(time.Now()) {
+		t.Fatal("zero timeout still expired status")
+	}
+	if snap := h.snapshot(); snap.status != "persistent" {
+		t.Fatalf("zero timeout status = %q", snap.status)
+	}
+}
+
+func TestUIHostStatusExpiredRemovedFromFooter(t *testing.T) {
+	h := NewUIHost()
+	h.SetStatus("Voice reading: off")
+	h.statusAt = time.Now().Add(-defaultExtensionStatusTimeout - time.Second)
+	theme, _ := LookupTheme("dark")
+	s := &session{ui: h, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, transcript: []string{"hello"}}
+	f, err := os.CreateTemp(t.TempDir(), "expired-status-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	s.renderRawAt(f, []rune("a"), 80, 24)
+	if joined := strings.Join(s.lastFrame, "\n"); strings.Contains(joined, "Voice reading: off") {
+		t.Fatalf("expired status still rendered: %q", s.lastFrame)
+	}
+}
+
+func TestStatusTimeoutFromConfig(t *testing.T) {
+	if got := statusTimeoutFromConfig(config.Default()); got != defaultExtensionStatusTimeout {
+		t.Fatalf("default timeout = %v", got)
+	}
+	cfg := config.Default()
+	cfg.UI.StatusTimeoutSeconds = 0
+	if got := statusTimeoutFromConfig(cfg); got != 0 {
+		t.Fatalf("disabled timeout = %v", got)
+	}
+	cfg.UI.StatusTimeoutSeconds = 12
+	if got := statusTimeoutFromConfig(cfg); got != 12*time.Second {
+		t.Fatalf("configured timeout = %v", got)
 	}
 }
 

@@ -44,7 +44,7 @@ var configChildKeys = map[string]map[string]bool{
 	"redaction":         {"policy": true, "entities": true, "allowlist": true, "tags": true, "markers": true, "style": true, "libraries": true, "dictionaries": true, "surrogate-guard": true},
 	"redaction.markers": {"enabled": true, "prefix": true, "as-is-prefix": true, "close": true, "escape": true},
 	"compaction":        {"enabled": true, "reserve-tokens": true, "keep-recent-tokens": true, "branch-summary": true},
-	"ui":                {"lang": true},
+	"ui":                {"lang": true, "status-timeout-seconds": true},
 	"limits": {"bash-timeout-ms": true, "bash-max-output-bytes": true, "read-max-bytes": true,
 		"search-max-lines": true, "llm-timeout-seconds": true, "extension-timeout-seconds": true,
 		"session-max-tokens": true, "session-max-cost": true, "session-max-duration-seconds": true, "parallel-subagents": true, "bash-memory-mb": true, "bash-process-max": true, "bash-file-size-mb": true},

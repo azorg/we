@@ -190,6 +190,8 @@ defaults. Неизвестные ключи — предупреждение (и
   умолч. 2) — шаг плавной прокрутки колесом и `Ctrl+Up/Down`;
   `tps-window-seconds` (1..60, умолч. 5) — окно скользящего среднего
   для показателя `<rate>tok/s` в статусе `Working` (`REQ-TUI-027`);
+  `ui.status-timeout-seconds` (0..3600, умолч. 5; `0` — без автoскрытия) —
+  время показа статусной строки расширения в футере (`SPEC-T` §5.11);
 - `output`: `level` (`quiet|normal|verbose|debug`, умолч. `normal`),
   `thinking`/`tools` (`inherit|hidden|head|full`, умолч. `inherit`),
   `timings` (`off|steps|steps+tools|full`, умолч. `steps+tools`),

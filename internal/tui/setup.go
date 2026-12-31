@@ -52,6 +52,9 @@ func (s *session) applyConfigLive(path string, updated config.Config) {
 	s.doubleEscapeAction = normalizeDoubleEscapeAction(updated.DoubleEscapeAction)
 	s.hideThinking = updated.HideThinkingBlock
 	s.mouse = updated.Mouse
+	if s.ui != nil {
+		s.ui.setStatusTimeout(statusTimeoutFromConfig(updated))
+	}
 	if s.rawMode && s.out != nil && prevMouse != s.mouse {
 		seq := "\x1b[?1006l\x1b[?1002l"
 		if s.mouse {

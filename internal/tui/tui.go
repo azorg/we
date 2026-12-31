@@ -401,6 +401,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 	if s.ui == nil {
 		s.ui = NewUIHost()
 	}
+	s.ui.setStatusTimeout(statusTimeoutFromConfig(s.cfg))
 	s.loadResources()
 	themeName := opts.Config.Theme
 	if strings.TrimSpace(opts.InitialTheme) != "" {
@@ -1906,7 +1907,19 @@ func (s *session) reloadConfig() string {
 	s.scrollbarMode = normalizeScrollbarMode(cfg.FullscreenScrollbar)
 	s.doubleEscapeAction = normalizeDoubleEscapeAction(cfg.DoubleEscapeAction)
 	s.hideThinking = cfg.HideThinkingBlock
+	if s.ui != nil {
+		s.ui.setStatusTimeout(statusTimeoutFromConfig(cfg))
+	}
 	return fmt.Sprintf("reloaded: theme=%s mode=%s redaction=%s model=%s skills=%d prompts=%d", s.themeName, s.mode, enabledWord(s.redaction.Enabled()), s.modelRef, len(s.skills), len(s.prompts))
+}
+
+// statusTimeoutFromConfig converts the configured extension status timeout to
+// a duration; zero or negative means auto-hide is disabled.
+func statusTimeoutFromConfig(cfg config.Config) time.Duration {
+	if cfg.UI.StatusTimeoutSeconds <= 0 {
+		return 0
+	}
+	return time.Duration(cfg.UI.StatusTimeoutSeconds) * time.Second
 }
 
 func (s *session) applyRedactionOptions(cfg config.Config) {
@@ -2324,6 +2337,9 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 			}
 		}
 		if s.atNotifyPending() || s.ui.widgetPending() {
+			dirty = true
+		}
+		if s.ui != nil && s.ui.statusExpired(time.Now()) {
 			dirty = true
 		}
 		if s.ui.editorTextPending() {

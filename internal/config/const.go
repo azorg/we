@@ -19,6 +19,12 @@ const (
 	// MaxTpsWindowSeconds is the maximum Working tokens/sec window.
 	MaxTpsWindowSeconds = 60
 
+	// MinUIStatusTimeoutSeconds is the minimum extension status timeout (0 disables auto-hide).
+	MinUIStatusTimeoutSeconds = 0
+
+	// MaxUIStatusTimeoutSeconds is the maximum extension status timeout.
+	MaxUIStatusTimeoutSeconds = 3600
+
 	// MinSubagentMaxDepth is the minimum nested subagent depth.
 	MinSubagentMaxDepth = 1
 

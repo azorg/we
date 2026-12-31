@@ -146,6 +146,7 @@ func BuildMenuTree() *menu.Tree {
 
 	addSection(BranchConfig, "ui", "UI", "interface settings", true, false)
 	addOption("config:ui", "lang", "Language", "interface language: auto, ru or en", menu.ValueEnum, true, false, false)
+	addOption("config:ui", "status-timeout-seconds", "Extension status timeout", "auto-hide extension status lines (0 disables, default 5)", menu.ValueInt, true, false, false)
 
 	addSection(BranchConfig, "redaction", "Redaction", "reversible masking of sensitive data", true, false)
 	addOption("config:redaction", "policy", "Policy", "redaction policy: ask, mask or send", menu.ValueEnum, true, false, false)

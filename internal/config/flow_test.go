@@ -172,6 +172,18 @@ func TestSetupFlowApplyNormalizeAndThemes(t *testing.T) {
 	if area, ok := LookupArea("tps-window"); !ok || len(area.Params) != 1 || area.Params[0].Key != "tps-window-seconds" {
 		t.Fatalf("tps-window area = %+v ok=%v", area, ok)
 	}
+	if err := ApplySetupKey(&cfg, "ui.status-timeout-seconds", "0", state.Themes); err != nil || cfg.UI.StatusTimeoutSeconds != 0 {
+		t.Fatalf("apply ui.status-timeout-seconds: %v cfg=%d", err, cfg.UI.StatusTimeoutSeconds)
+	}
+	if err := ApplySetupKey(&cfg, "ui.status-timeout-seconds", "3601", state.Themes); err == nil {
+		t.Fatalf("ui.status-timeout-seconds out of range accepted")
+	}
+	if got := SetupConfigValue(cfg, "ui.status-timeout-seconds"); got != "0" {
+		t.Fatalf("ui.status-timeout-seconds value = %q", got)
+	}
+	if err := UnsetSetupKey(&cfg, "ui.status-timeout-seconds"); err != nil || cfg.UI.StatusTimeoutSeconds != DefaultUIStatusTimeoutSeconds {
+		t.Fatalf("unset ui.status-timeout-seconds: %v cfg=%d", err, cfg.UI.StatusTimeoutSeconds)
+	}
 	if err := ApplySetupKey(&cfg, "redaction.tags", "foo:CUSTOM", state.Themes); err != nil || cfg.Redaction.Tags["foo"] != "CUSTOM" {
 		t.Fatalf("apply redaction tags: %v %+v", err, cfg.Redaction.Tags)
 	}

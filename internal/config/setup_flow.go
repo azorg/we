@@ -473,6 +473,12 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error {
 			return err
 		}
 		c.UI.Lang = v
+	case "ui.status-timeout-seconds":
+		n, err := ParseInt(key, raw, MinUIStatusTimeoutSeconds, true)
+		if err != nil || n > MaxUIStatusTimeoutSeconds {
+			return fmt.Errorf("%s must be %d..%d", key, MinUIStatusTimeoutSeconds, MaxUIStatusTimeoutSeconds)
+		}
+		c.UI.StatusTimeoutSeconds = n
 	case "permission-mode":
 		m, err := perm.ParseMode(raw)
 		if err != nil {
@@ -782,6 +788,8 @@ func SetupConfigValue(cfg Config, key string) string {
 	switch key {
 	case "ui.lang":
 		return cfg.UI.Lang
+	case "ui.status-timeout-seconds":
+		return strconv.Itoa(cfg.UI.StatusTimeoutSeconds)
 	case "permission-mode":
 		return cfg.PermissionMode
 	case "default-model":
@@ -920,6 +928,8 @@ func UnsetSetupKey(c *Config, key string) error {
 	switch key {
 	case "ui.lang":
 		c.UI.Lang = def.UI.Lang
+	case "ui.status-timeout-seconds":
+		c.UI.StatusTimeoutSeconds = def.UI.StatusTimeoutSeconds
 	case "permission-mode":
 		c.PermissionMode = def.PermissionMode
 	case "default-model":

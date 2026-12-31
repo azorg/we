@@ -35,6 +35,12 @@ const (
 	// MaxTpsWindowSeconds is the maximum Working tokens/sec window.
 	MaxTpsWindowSeconds = 60
 
+	// MinUIStatusTimeoutSeconds is the minimum extension status timeout (0 disables auto-hide).
+	MinUIStatusTimeoutSeconds = 0
+
+	// MaxUIStatusTimeoutSeconds is the maximum extension status timeout.
+	MaxUIStatusTimeoutSeconds = 3600
+
 	// MinSubagentMaxDepth is the minimum nested subagent depth.
 	MinSubagentMaxDepth = 1
 
@@ -147,6 +153,9 @@ const (
 
 	// DefaultTpsWindowSeconds is the sliding window for the Working tok/s rate.
 	DefaultTpsWindowSeconds = 5
+
+	// DefaultUIStatusTimeoutSeconds is the default auto-hide time for extension status lines.
+	DefaultUIStatusTimeoutSeconds = 5
 
 	// DefaultDoubleEscapeAction is the action for double Escape on an empty editor.
 	DefaultDoubleEscapeAction = "tree"
@@ -2017,6 +2026,9 @@ type ToolsConfig struct {
 type UIConfig struct {
 	// Lang selects the interface language: auto, ru or en (default en).
 	Lang string `yaml:"lang" json:"lang"`
+
+	// StatusTimeoutSeconds auto-hides extension status lines in the TUI footer after this many seconds (0 disables auto-hide, default 5).
+	StatusTimeoutSeconds int `yaml:"status-timeout-seconds" json:"status-timeout-seconds"`
 }
     UIConfig groups interface settings.
 

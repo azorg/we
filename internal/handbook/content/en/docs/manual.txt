@@ -1374,7 +1374,10 @@ request/iteration and updated as usage arrives); while tokens stream, the
 current output rate is shown after `Working` as `<rate>tok/s` (one decimal,
 for example `12.3tok/s`) from a sliding window `tps-window-seconds` (1..60,
 default 5; `we config tps-window-seconds 5`, `/config tps-window-seconds 5`),
-in both full and compact footers; the same cumulative session totals
+in both full and compact footers; an extension status line set with
+`we.ui.setStatus` disappears automatically after `ui.status-timeout-seconds`
+(default 5; `0` disables auto-hide; `we config ui.status-timeout-seconds 5`);
+the same cumulative session totals
 stay in the footer using the same notation (`↑`/`↓`) and human format; typing continues (Enter queues a message)
 and Esc aborts. In the full footer (80x24+) the first line shows the path,
 the branch in parentheses (only inside a git repository; outside a repository no parentheses and no branch are shown), the model, and the context

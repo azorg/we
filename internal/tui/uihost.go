@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -93,6 +94,8 @@ type UIHost struct {
 	interactive   bool
 	notifications []uiNotification
 	status        string
+	statusAt      time.Time
+	statusTTL     time.Duration
 	widgetAbove   string
 	widgetBelow   string
 	widgetDirty   bool
@@ -108,7 +111,9 @@ type UIHost struct {
 }
 
 // NewUIHost returns an empty UI host.
-func NewUIHost() *UIHost { return &UIHost{overlays: NewOverlayRegistry()} }
+func NewUIHost() *UIHost {
+	return &UIHost{overlays: NewOverlayRegistry(), statusTTL: defaultExtensionStatusTimeout}
+}
 
 // SetInteractive enables blocking dialogs (raw TUI mode).
 func (h *UIHost) SetInteractive(v bool) {
@@ -146,8 +151,39 @@ func (h *UIHost) SetStatus(text string) {
 		return
 	}
 	h.mu.Lock()
-	h.status = text
+	if strings.TrimSpace(text) == "" {
+		h.status = ""
+		h.statusAt = time.Time{}
+	} else {
+		h.status = text
+		h.statusAt = time.Now()
+	}
 	h.mu.Unlock()
+}
+
+// setStatusTimeout sets the auto-hide delay for extension status lines. A
+// zero timeout disables auto-hide; negative values are clamped to zero.
+func (h *UIHost) setStatusTimeout(timeout time.Duration) {
+	if h == nil {
+		return
+	}
+	if timeout < 0 {
+		timeout = 0
+	}
+	h.mu.Lock()
+	h.statusTTL = timeout
+	h.mu.Unlock()
+}
+
+// statusExpired reports whether the current extension status has outlived
+// its auto-hide delay and should be cleared by the next render.
+func (h *UIHost) statusExpired(now time.Time) bool {
+	if h == nil {
+		return false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.status != "" && h.statusTTL > 0 && !h.statusAt.IsZero() && now.Sub(h.statusAt) >= h.statusTTL
 }
 
 func (h *UIHost) SetWidget(position, text string) {
@@ -421,6 +457,10 @@ func (h *UIHost) snapshot() uiSnapshot {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.widgetDirty = false
+	if h.status != "" && h.statusTTL > 0 && !h.statusAt.IsZero() && time.Since(h.statusAt) >= h.statusTTL {
+		h.status = ""
+		h.statusAt = time.Time{}
+	}
 	snap := uiSnapshot{
 		status:             h.status,
 		widgetAbove:        h.widgetAbove,

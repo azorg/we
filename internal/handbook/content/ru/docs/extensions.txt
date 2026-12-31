@@ -180,7 +180,10 @@ Lua-расширения получают эти помощники в `we` и �
 `permission`) и UI-запросы (`ui.notify`, `ui.status`, `ui.widget`,
 `ui.header`, `ui.footer`, `ui.workingMessage`, `ui.workingIndicator`,
 `ui.hiddenThinkingLabel`, `ui.select`, `ui.confirm`, `ui.input`,
-`ui.editor`); мост `UIHost` хоста передаёт их в активный TUI. Ошибочные
+`ui.editor`); мост `UIHost` хоста передаёт их в активный TUI.
+`ui.setStatus`/`we.ui.setStatus` показывает временную строку в футере,
+которая исчезает через `ui.status-timeout-seconds` (по умолчанию 5, `0`
+отключает автоскрытие); `setStatus("")` очищает её сразу. Ошибочные
 вызовы UI или возможностей возвращают структурированные ошибки JSON-RPC
 без утечки секретов.
 

@@ -274,6 +274,9 @@ type OutputConfig struct {
 type UIConfig struct {
 	// Lang selects the interface language: auto, ru or en (default en).
 	Lang string `yaml:"lang" json:"lang"`
+
+	// StatusTimeoutSeconds auto-hides extension status lines in the TUI footer after this many seconds (0 disables auto-hide, default 5).
+	StatusTimeoutSeconds int `yaml:"status-timeout-seconds" json:"status-timeout-seconds"`
 }
 
 // CompactionConfig controls context compaction thresholds.
@@ -523,7 +526,7 @@ func Default() Config {
 			ClearOnShrink:        DefaultClearOnShrink,
 			ShowTerminalProgress: DefaultShowTerminalProgress,
 		},
-		UI:                  UIConfig{Lang: DefaultLang},
+		UI:                  UIConfig{Lang: DefaultLang, StatusTimeoutSeconds: DefaultUIStatusTimeoutSeconds},
 		DefaultProjectTrust: DefaultProjectTrust,
 		Limits: LimitsConfig{
 			BashTimeoutMS:             DefaultBashTimeoutMS,
@@ -902,6 +905,9 @@ func (c Config) Validate() error {
 	case "", "auto", "ru", "en":
 	default:
 		return fmt.Errorf("config: invalid ui.lang %q (auto|ru|en)", c.UI.Lang)
+	}
+	if c.UI.StatusTimeoutSeconds < MinUIStatusTimeoutSeconds || c.UI.StatusTimeoutSeconds > MaxUIStatusTimeoutSeconds {
+		return fmt.Errorf("config: invalid ui.status-timeout-seconds %d (want %d..%d)", c.UI.StatusTimeoutSeconds, MinUIStatusTimeoutSeconds, MaxUIStatusTimeoutSeconds)
 	}
 	switch strings.ToLower(strings.TrimSpace(c.DefaultProjectTrust)) {
 	case "", "ask", "trusted", "denied":
@@ -1343,6 +1349,11 @@ func applyEnv(cfg *Config) {
 	if v := strings.TrimSpace(os.Getenv("WE_TPS_WINDOW_SECONDS")); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			cfg.TpsWindowSeconds = n
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_UI_STATUS_TIMEOUT_SECONDS")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.UI.StatusTimeoutSeconds = n
 		}
 	}
 	if v := strings.TrimSpace(os.Getenv("WE_ENABLE_SKILL_COMMANDS")); v != "" {
