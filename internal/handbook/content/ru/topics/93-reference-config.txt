@@ -43,6 +43,9 @@ tags: [конфигурация, ключи, config, models, mcp, permissions, r
 - `config output.expand-all` — start with thinking and tool blocks expanded
 - `config ui.lang` — interface language: auto, ru or en
 - `config ui.status-timeout-seconds` — auto-hide extension status lines (0 disables, default 5)
+- `config index.quota-mb` — per-provider private index database quota (1..8192, default 64)
+- `config index.priority` — explicit index provider order (comma-separated ids)
+- `config index.disabled` — index provider ids that stay disabled (comma-separated ids)
 - `config redaction.policy` — redaction policy: ask, mask or send
 - `config redaction.entities` — auto-detected entity types (comma-separated)
 - `config redaction.allowlist` — literal values never masked

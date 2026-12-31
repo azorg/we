@@ -283,8 +283,9 @@ index-go`); без включённого провайдера `we idx` печа
 `we idx map`, `we idx docs`, а другие агенты подключаются через stdio
 MCP-мост `we idx mcp`. Каждый провайдер держит приватную базу SQLite вне
 git в `$WEIDX_STORE_DIR` или `~/.cache/we-idx/<root-hash>/<provider>.sqlite`
-(каталог 0700, файл 0600; квота 64 МиБ, переопределение `WEIDX_QUOTA_MB` от 1
-до 8192 МиБ) и обновляет её по содержимому допустимых файлов перед каждым
+(каталог 0700, файл 0600; квота — ключ `index.quota-mb` (по умолчанию 64
+МиБ, 1..8192), `WEIDX_QUOTA_MB` приоритетнее ключа; порядок провайдеров —
+`index.priority`, `index.disabled` оставляет провайдера отключённым) и обновляет её по содержимому допустимых файлов перед каждым
 запросом; `make index` пересобирает только статические карты
 детерминированным генератором, а `we idx build --maps` требует активного
 провайдера. Симлинки, двоичные файлы и секретные имена не индексируются;
@@ -566,7 +567,9 @@ With an active provider use `we idx search <text>`, `we idx sym <name>`,
 other agents connect through the stdio MCP bridge `we idx mcp`. Each provider
 keeps its private SQLite database outside git under `$WEIDX_STORE_DIR` or
 `~/.cache/we-idx/<root-hash>/<provider>.sqlite` (directory 0700, file 0600;
-quota 64 MiB, override `WEIDX_QUOTA_MB` from 1 to 8192 MiB) and refreshes it
+quota via `index.quota-mb` (default 64 MiB, 1..8192) or `WEIDX_QUOTA_MB`,
+which wins over the key; provider order via `index.priority`, `index.disabled`
+keeps a provider disabled) and refreshes it
 from allowed file content before every query; `make index` rebuilds only the
 static maps with the deterministic generator, and `we idx
 build --maps` requires an active provider. Symlinks, non-text files and

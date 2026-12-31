@@ -192,6 +192,12 @@ defaults. Неизвестные ключи — предупреждение (и
   для показателя `<rate>tok/s` в статусе `Working` (`REQ-TUI-027`);
   `ui.status-timeout-seconds` (0..3600, умолч. 5; `0` — без автoскрытия) —
   время показа статусной строки расширения в футере (`SPEC-T` §5.11);
+- `index`: `quota-mb` (1..8192, умолч. 64) — квота приватной БД индекса на
+  провайдера в МиБ; `priority` — явный порядок id провайдеров индекса (до 64
+  записей, без дублей); `disabled` — id провайдеров, остающихся
+  зарегистрированными, но не выбираемыми; id в обоих списках — ошибка
+  fail-closed. `WEIDX_QUOTA_MB` (1..8192) приоритетнее `index.quota-mb`,
+  который приоритетнее умолчания (`REQ-IDX-012`, `REQ-IDX-018`);
 - `output`: `level` (`quiet|normal|verbose|debug`, умолч. `normal`),
   `thinking`/`tools` (`inherit|hidden|head|full`, умолч. `inherit`),
   `timings` (`off|steps|steps+tools|full`, умолч. `steps+tools`),

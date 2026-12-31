@@ -100,7 +100,7 @@ func TestConfigImplicitBranchTreeAndEscCancelNoWrite(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	svc := config.NewService(dir)
 
-	// Bare `we config` enters the implicit config.yaml branch (68 children);
+	// Bare `we config` enters the implicit config.yaml branch (67 children);
 	// Esc at that branch root closes the menu instead of exposing the service
 	// root with seven file branches, and writes nothing.
 	var out, errOut bytes.Buffer
@@ -110,8 +110,9 @@ func TestConfigImplicitBranchTreeAndEscCancelNoWrite(t *testing.T) {
 		t.Fatalf("implicit branch escape: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	text := out.String()
-	if !strings.Contains(text, "Configuration  [config]") || !strings.Contains(text, "(1/66) Show configuration") ||
-		!strings.Contains(text, "Provider auto-resume") || !strings.Contains(text, "(66/66) Limits") {
+	if !strings.Contains(text, "Configuration  [config]") || !strings.Contains(text, "(1/67) Show configuration") ||
+		!strings.Contains(text, "Provider auto-resume") || !strings.Contains(text, "Index - workspace index providers") ||
+		!strings.Contains(text, "(67/67) Limits") {
 		t.Fatalf("implicit config branch tree missing expected children: %q", text)
 	}
 	if !strings.Contains(text, "config cancelled") {

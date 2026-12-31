@@ -132,14 +132,22 @@ func indexProviderFromLua(extName string, m ext.Manifest, lr *ext.LuaRuntime, rt
 	}
 }
 
-// registerIndexProvider adds one provider to the facade registry. A rejected
-// provider (duplicate id, coverage conflict, invalid declaration) is reported
-// as a safe warning naming the extension; the facade error text is safe.
-func registerIndexProvider(reg *idxsvc.Registry, p idxsvc.Provider, extName string, warnings *[]string) {
+// registerIndexProvider adds one provider to the facade registry. A provider
+// disabled by configuration is registered disabled (never selected) and does
+// not conflict with enabled providers. A rejected provider (duplicate id,
+// coverage conflict, invalid declaration) is reported as a safe warning
+// naming the extension; the facade error text is safe.
+func registerIndexProvider(reg *idxsvc.Registry, p idxsvc.Provider, extName string, disabled bool, warnings *[]string) {
 	if reg == nil || p == nil {
 		return
 	}
-	if err := reg.Add(p); err != nil {
+	var err error
+	if disabled {
+		err = reg.AddDisabled(p)
+	} else {
+		err = reg.Add(p)
+	}
+	if err != nil {
 		appendIndexWarning(warnings, fmt.Sprintf("extension %q index provider %q skipped: %v", extName, p.Decl().ID, err))
 	}
 }

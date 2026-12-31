@@ -41,6 +41,15 @@ const (
 	// MaxUIStatusTimeoutSeconds is the maximum extension status timeout.
 	MaxUIStatusTimeoutSeconds = 3600
 
+	// MinIndexQuotaMB is the minimum per-provider index database quota in MiB.
+	MinIndexQuotaMB = 1
+
+	// MaxIndexQuotaMB is the maximum per-provider index database quota in MiB.
+	MaxIndexQuotaMB = 8192
+
+	// MaxIndexProviderList caps the index.priority and index.disabled entries.
+	MaxIndexProviderList = 64
+
 	// MinSubagentMaxDepth is the minimum nested subagent depth.
 	MinSubagentMaxDepth = 1
 
@@ -156,6 +165,9 @@ const (
 
 	// DefaultUIStatusTimeoutSeconds is the default auto-hide time for extension status lines.
 	DefaultUIStatusTimeoutSeconds = 5
+
+	// DefaultIndexQuotaMB is the default per-provider index database quota in MiB.
+	DefaultIndexQuotaMB = 64
 
 	// DefaultDoubleEscapeAction is the action for double Escape on an empty editor.
 	DefaultDoubleEscapeAction = "tree"
@@ -1063,6 +1075,9 @@ type Config struct {
 	// UI groups interface settings (language, etc.).
 	UI UIConfig `yaml:"ui" json:"ui"`
 
+	// Index configures workspace index providers and the private index store.
+	Index IndexConfig `yaml:"index,omitempty" json:"index,omitempty"`
+
 	// Limits configures tool, provider, extension and session resource limits (SPEC-E/F).
 	Limits LimitsConfig `yaml:"limits" json:"limits"`
 
@@ -1250,6 +1265,19 @@ type ImagesConfig struct {
 	BlockImages bool `yaml:"block-images" json:"block-images"`
 }
     ImagesConfig controls image attachment handling.
+
+type IndexConfig struct {
+	// QuotaMB is the per-provider private index database quota in MiB (1..8192, default 64).
+	QuotaMB int `yaml:"quota-mb" json:"quota-mb"`
+
+	// Priority lists index provider ids in explicit preference order (at most 64 entries, no duplicates).
+	Priority []string `yaml:"priority,omitempty" json:"priority,omitempty"`
+
+	// Disabled lists index provider ids that stay registered but are never selected (at most 64 entries, no duplicates).
+	Disabled []string `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+}
+    IndexConfig configures workspace index providers and the private index
+    store.
 
 type Keybindings struct {
 	Bindings map[string][]string

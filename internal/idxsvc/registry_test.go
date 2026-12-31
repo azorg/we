@@ -317,6 +317,101 @@ func TestRegistryPriorityUnknownID(t *testing.T) {
 	}
 }
 
+// TestRegistryAddDisabled checks disabled registration, validation and the
+// absence of coverage conflicts for disabled providers.
+func TestRegistryAddDisabled(t *testing.T) {
+	if err := NewRegistry(Options{}).AddDisabled(nil); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("AddDisabled(nil) = %v", err)
+	}
+	bad := goDecl("go-idx")
+	bad.Contract = 2
+	if err := NewRegistry(Options{}).AddDisabled(&fakeProvider{decl: bad}); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("AddDisabled invalid decl = %v", err)
+	}
+	reg := NewRegistry(Options{})
+	a := &fakeProvider{decl: goDecl("a-idx")}
+	b := &fakeProvider{decl: goDecl("b-idx")}
+	if err := reg.AddDisabled(a); err != nil {
+		t.Fatalf("AddDisabled a: %v", err)
+	}
+	if reg.HasActive() {
+		t.Fatal("disabled provider reported active")
+	}
+	if err := reg.AddDisabled(&fakeProvider{decl: goDecl("a-idx")}); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("duplicate disabled err = %v", err)
+	}
+	// A disabled conflicting provider does not block an enabled one.
+	if err := reg.Add(b); err != nil {
+		t.Fatalf("Add b over disabled conflict: %v", err)
+	}
+	if providers, _ := reg.Select("query", Filters{}); !reflect.DeepEqual(providerIDs(providers), []string{"b-idx"}) {
+		t.Fatalf("selection = %v", providerIDs(providers))
+	}
+	// A disabled provider conflicting with an enabled one is still accepted.
+	c := &fakeProvider{decl: goDecl("c-idx")}
+	if err := reg.AddDisabled(c); err != nil {
+		t.Fatalf("AddDisabled c over enabled conflict: %v", err)
+	}
+	if providers, _ := reg.Select("query", Filters{}); !reflect.DeepEqual(providerIDs(providers), []string{"b-idx"}) {
+		t.Fatalf("selection after disabled add = %v", providerIDs(providers))
+	}
+	if providers, diags := reg.Select("query", Filters{Provider: "a-idx"}); len(providers) != 0 {
+		t.Fatalf("disabled provider selected: %v", providerIDs(providers))
+	} else {
+		assertDiag(t, diags, "provider-disabled", "a-idx")
+	}
+	limited := NewRegistry(Options{MaxProviders: 1})
+	if err := limited.AddDisabled(a); err != nil {
+		t.Fatalf("AddDisabled limit first: %v", err)
+	}
+	if err := limited.AddDisabled(b); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("AddDisabled limit err = %v", err)
+	}
+}
+
+// TestRegistrySetEnabledCheckedConflict checks that enabling a disabled
+// provider that overlaps an enabled one is refused and stays disabled.
+func TestRegistrySetEnabledCheckedConflict(t *testing.T) {
+	reg := NewRegistry(Options{})
+	if err := reg.Add(&fakeProvider{decl: goDecl("b-idx")}); err != nil {
+		t.Fatalf("Add b: %v", err)
+	}
+	if err := reg.AddDisabled(&fakeProvider{decl: goDecl("a-idx")}); err != nil {
+		t.Fatalf("AddDisabled a: %v", err)
+	}
+	err := reg.SetEnabledChecked("a-idx", true)
+	var conflict *ConflictError
+	if !errors.As(err, &conflict) {
+		t.Fatalf("SetEnabledChecked conflict = %v, want *ConflictError", err)
+	}
+	if conflict.ID != "a-idx" || conflict.With != "b-idx" || conflict.Kind != "language" {
+		t.Fatalf("conflict = %+v", conflict)
+	}
+	if providers, _ := reg.Select("query", Filters{}); !reflect.DeepEqual(providerIDs(providers), []string{"b-idx"}) {
+		t.Fatalf("conflicting provider enabled: %v", providerIDs(providers))
+	}
+	if providers, diags := reg.Select("query", Filters{Provider: "a-idx"}); len(providers) != 0 {
+		t.Fatalf("refused provider selected: %v", providerIDs(providers))
+	} else {
+		assertDiag(t, diags, "provider-disabled", "a-idx")
+	}
+	if err := reg.SetEnabledChecked("missing", true); err != nil {
+		t.Fatalf("SetEnabledChecked unknown id = %v", err)
+	}
+	if err := reg.SetEnabledChecked("b-idx", false); err != nil {
+		t.Fatalf("SetEnabledChecked disable = %v", err)
+	}
+	if err := reg.SetEnabledChecked("a-idx", true); err != nil {
+		t.Fatalf("SetEnabledChecked after conflict cleared = %v", err)
+	}
+	if providers, _ := reg.Select("query", Filters{}); !reflect.DeepEqual(providerIDs(providers), []string{"a-idx"}) {
+		t.Fatalf("enabled provider selection = %v", providerIDs(providers))
+	}
+	if err := reg.SetEnabledChecked("a-idx", true); err != nil {
+		t.Fatalf("SetEnabledChecked already enabled = %v", err)
+	}
+}
+
 // providerIDs returns the ids of selected providers.
 func providerIDs(providers []Provider) []string {
 	out := make([]string, 0, len(providers))

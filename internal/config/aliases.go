@@ -206,6 +206,7 @@ var configOptionAliases = map[string]string{
 	"output.expandAll":                        "output.expand-all",
 	"output.expand-all":                       "output.expand-all",
 	"ui.statusTimeoutSeconds":                 "ui.status-timeout-seconds",
+	"index.quotaMb":                           "index.quota-mb",
 }
 
 // configLeafAliases maps legacy camelCase/snake_case leaf names inside
@@ -241,6 +242,7 @@ var configLeafAliases = map[string]string{
 	"showTerminalProgress": "show-terminal-progress",
 	"trueColor":            "true-color",
 	"statusTimeoutSeconds": "status-timeout-seconds",
+	"quotaMb":              "quota-mb",
 }
 
 // CanonicalConfigKey resolves legacy camelCase/snake_case option paths to

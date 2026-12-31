@@ -25,6 +25,15 @@ const (
 	// MaxUIStatusTimeoutSeconds is the maximum extension status timeout.
 	MaxUIStatusTimeoutSeconds = 3600
 
+	// MinIndexQuotaMB is the minimum per-provider index database quota in MiB.
+	MinIndexQuotaMB = 1
+
+	// MaxIndexQuotaMB is the maximum per-provider index database quota in MiB.
+	MaxIndexQuotaMB = 8192
+
+	// MaxIndexProviderList caps the index.priority and index.disabled entries.
+	MaxIndexProviderList = 64
+
 	// MinSubagentMaxDepth is the minimum nested subagent depth.
 	MinSubagentMaxDepth = 1
 

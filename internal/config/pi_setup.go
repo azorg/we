@@ -95,6 +95,30 @@ func applyExtendedSetupKey(c *Config, key, raw string) (bool, error) {
 		if err := setBool(&c.Output.ExpandAll); err != nil {
 			return true, err
 		}
+	case "index.quota-mb":
+		n, err := ParseInt(key, raw, MinIndexQuotaMB, false)
+		if err != nil || n > MaxIndexQuotaMB {
+			return true, fmt.Errorf("%s must be %d..%d", key, MinIndexQuotaMB, MaxIndexQuotaMB)
+		}
+		c.Index.QuotaMB = n
+	case "index.priority":
+		list, err := parseIndexProviderList(key, raw)
+		if err != nil {
+			return true, err
+		}
+		if err := validateIndexProviderOverlap(key, list, c.Index.Disabled); err != nil {
+			return true, err
+		}
+		c.Index.Priority = list
+	case "index.disabled":
+		list, err := parseIndexProviderList(key, raw)
+		if err != nil {
+			return true, err
+		}
+		if err := validateIndexProviderOverlap(key, list, c.Index.Priority); err != nil {
+			return true, err
+		}
+		c.Index.Disabled = list
 	case "models":
 		setList(&c.Models)
 	case "thinking-budgets":
@@ -434,6 +458,12 @@ func extendedSetupValue(cfg Config, key string) (string, bool) {
 		return intStr(cfg.Output.ThinkingLines), true
 	case "output.expand-all":
 		return boolStr(cfg.Output.ExpandAll), true
+	case "index.quota-mb":
+		return intStr(cfg.Index.QuotaMB), true
+	case "index.priority":
+		return listStr(cfg.Index.Priority), true
+	case "index.disabled":
+		return listStr(cfg.Index.Disabled), true
 	case "models":
 		return listStr(cfg.Models), true
 	case "thinking-budgets":
@@ -613,6 +643,12 @@ func unsetExtendedSetupKey(c *Config, key string) (bool, error) {
 		c.Output.ThinkingLines = def.Output.ThinkingLines
 	case "output.expand-all":
 		c.Output.ExpandAll = def.Output.ExpandAll
+	case "index.quota-mb":
+		c.Index.QuotaMB = def.Index.QuotaMB
+	case "index.priority":
+		c.Index.Priority = nil
+	case "index.disabled":
+		c.Index.Disabled = nil
 	case "models":
 		c.Models = nil
 	case "thinking-budgets":

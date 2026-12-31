@@ -292,6 +292,7 @@ func (s *MenuSource) choiceList(values []string, current string) []menu.Choice {
 var configScalarKeys = map[string]bool{
 	"provider-auto-resume.disable": true, "provider-auto-resume.delay": true, "provider-auto-resume.max-delay": true,
 	"ui.lang": true, "ui.status-timeout-seconds": true, "permission-mode": true, "theme": true,
+	"index.quota-mb": true, "index.priority": true, "index.disabled": true,
 	"redaction.policy": true, "redaction.entities": true, "redaction.allowlist": true,
 	"redaction.tags": true, "redaction.style": true,
 	"redaction.surrogate-guard": true,

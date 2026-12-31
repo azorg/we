@@ -62,13 +62,13 @@ const (
 ```
 
 <a name="LeafCount"></a>
-LeafCount is the number of option leaves of the live matrix: 263 leaves of
-config.BuildMenuTree() (config 128, models 33, keys 66, mcp 13,
+LeafCount is the number of option leaves of the live matrix: 266 leaves of
+config.BuildMenuTree() (config 131, models 33, keys 66, mcp 13,
 permissions 17, trust 3, auth 3) plus the redaction.yaml leaf
 projects.<workspace>.policy.
 
 ```go
-const LeafCount = 264
+const LeafCount = 267
 ```
 
 <a name="TemplateLeafCount"></a>
@@ -103,7 +103,7 @@ func ConcretePath(path, workspace string) string
 ```
 
 <a name="Probe"></a>
-## func [Probe](<spec.go#L264-L311>)
+## func [Probe](<spec.go#L267-L314>)
 
 Probe returns a value accepted by Set for the schema leaf: a menu choice
 different from the current value when one exists, then the pinned fallback
@@ -116,7 +116,7 @@ func Probe(src ProbeSource, concrete, schema string, kind menu.ValueKind) string
 ```
 
 <a name="ProbeValue"></a>
-## func [ProbeValue](<spec.go#L247-L250>)
+## func [ProbeValue](<spec.go#L250-L253>)
 
 ProbeValue returns the pinned probe value of a schema leaf path and
 reports whether the path has one.
@@ -135,7 +135,7 @@ func Whitelist() map[string]Rule
 ```
 
 <a name="ProbeSource"></a>
-## type [ProbeSource](<spec.go#L254-L257>)
+## type [ProbeSource](<spec.go#L257-L260>)
 
 ProbeSource is the minimal menu source surface needed to pick a probe
 value for a leaf.

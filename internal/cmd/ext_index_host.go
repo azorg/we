@@ -15,7 +15,7 @@ import (
 // workspace broker, the private per-provider index database and the per-call
 // permission grant. Failures leave only the affected capability nil so the
 // extension fails closed without breaking other extensions.
-func wireIndexCapabilities(caps *ext.LuaCapabilities, luaOpts *ext.LuaOptions, host *extHost, logAgentDir, extPath string, m ext.Manifest, workspace string, decl ext.IndexDecl, warnings *[]string) {
+func wireIndexCapabilities(caps *ext.LuaCapabilities, luaOpts *ext.LuaOptions, host *extHost, logAgentDir, extPath string, m ext.Manifest, workspace string, decl ext.IndexDecl, quotaBytes int64, warnings *[]string) {
 	if caps == nil || luaOpts == nil {
 		return
 	}
@@ -53,7 +53,7 @@ func wireIndexCapabilities(caps *ext.LuaCapabilities, luaOpts *ext.LuaOptions, h
 			return out, nil
 		}
 	}
-	store, err := idxstore.New(idxstore.Options{})
+	store, err := idxstore.New(idxstore.Options{QuotaBytes: quotaBytes})
 	if err != nil {
 		appendIndexWarning(warnings, fmt.Sprintf("extension %q index store: %v", m.Name, err))
 	} else {

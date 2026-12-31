@@ -67,6 +67,20 @@ func (r *Registry) budgets(action string) (provider, total time.Duration) {
 // declarations, the provider limit and ambiguous coverage conflicts with an
 // enabled provider are rejected without registering anything.
 func (r *Registry) Add(p Provider) error {
+	return r.add(p, true)
+}
+
+// AddDisabled validates and registers a provider that stays disabled until
+// explicitly enabled. It applies the same declaration, duplicate id and
+// provider limit checks as Add, but coverage overlaps never block it: a
+// provider disabled by configuration is the explicit way to resolve a
+// conflict, so disabled entries never conflict with enabled or disabled ones.
+func (r *Registry) AddDisabled(p Provider) error {
+	return r.add(p, false)
+}
+
+// add validates and registers one provider with the given initial state.
+func (r *Registry) add(p Provider, enabled bool) error {
 	if p == nil {
 		return fmt.Errorf("%w: nil provider", ErrInvalidArgument)
 	}
@@ -82,16 +96,18 @@ func (r *Registry) Add(p Provider) error {
 	if len(r.entries) >= r.opts.MaxProviders {
 		return fmt.Errorf("%w: provider limit %d reached", ErrInvalidArgument, r.opts.MaxProviders)
 	}
-	for _, id := range sortedIDs(r.entries) {
-		other := r.entries[id]
-		if !other.enabled || other.revoked {
-			continue
-		}
-		if conflict := conflictBetween(decl, other.decl); conflict != nil {
-			return conflict
+	if enabled {
+		for _, id := range sortedIDs(r.entries) {
+			other := r.entries[id]
+			if !other.enabled || other.revoked {
+				continue
+			}
+			if conflict := conflictBetween(decl, other.decl); conflict != nil {
+				return conflict
+			}
 		}
 	}
-	r.entries[decl.ID] = &entry{provider: p, decl: decl, enabled: true}
+	r.entries[decl.ID] = &entry{provider: p, decl: decl, enabled: enabled}
 	return nil
 }
 
@@ -132,6 +148,40 @@ func (r *Registry) SetEnabled(id string, enabled bool) {
 	if e, ok := r.entries[id]; ok {
 		e.enabled = enabled
 	}
+}
+
+// SetEnabledChecked enables or disables a provider and reports a coverage
+// conflict instead of enabling a provider that overlaps an enabled sibling.
+// Unknown ids are ignored. On conflict the provider stays disabled and the
+// conflict error names both providers.
+func (r *Registry) SetEnabledChecked(id string, enabled bool) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	e, ok := r.entries[id]
+	if !ok {
+		return nil
+	}
+	if !enabled {
+		e.enabled = false
+		return nil
+	}
+	if e.enabled {
+		return nil
+	}
+	for _, otherID := range sortedIDs(r.entries) {
+		if otherID == id {
+			continue
+		}
+		other := r.entries[otherID]
+		if !other.enabled || other.revoked {
+			continue
+		}
+		if conflict := conflictBetween(e.decl, other.decl); conflict != nil {
+			return conflict
+		}
+	}
+	e.enabled = true
+	return nil
 }
 
 // SetRevoked revokes or restores a provider grant; unknown ids are ignored.

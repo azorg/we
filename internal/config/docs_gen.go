@@ -36,6 +36,7 @@ func generatedDocs() yconf.DocComments {
 				"HTTPProxy":                  {"HTTPProxy is the optional global HTTP/SOCKS5 proxy for LLM requests in", "the format http://[user:password@]host[:port] (default port 3128) or", "socks5://[user:password@]host[:port] (default port 1080); anonymous", "proxies omit user:password@. Provider/model proxies take precedence;", "empty inherits environment HTTP_PROXY/HTTPS_PROXY/NO_PROXY behavior."},
 				"HideThinkingBlock":          {"HideThinkingBlock hides streaming thinking blocks in the TUI (default false)."},
 				"Images":                     {"Images controls image attachment handling."},
+				"Index":                      {"Index configures workspace index providers and the private index store."},
 				"LastModel":                  {"LastModel records the last user-selected model reference for default-model: last."},
 				"Limits":                     {"Limits configures tool, provider, extension and session resource limits (SPEC-E/F)."},
 				"LogLevel":                   {"LogLevel is the logger level for CLI diagnostics."},
@@ -132,6 +133,14 @@ func generatedDocs() yconf.DocComments {
 			Fields: map[string][]string{
 				"Lang":                 {"Lang selects the interface language: auto, ru or en (default en)."},
 				"StatusTimeoutSeconds": {"StatusTimeoutSeconds auto-hides extension status lines in the TUI footer after this many seconds (0 disables auto-hide, default 5)."},
+			},
+		},
+		"github.com/azorg/we/internal/config.IndexConfig": {
+			Doc: []string{"IndexConfig configures workspace index providers and the private index store."},
+			Fields: map[string][]string{
+				"Disabled": {"Disabled lists index provider ids that stay registered but are never selected (at most 64 entries, no duplicates)."},
+				"Priority": {"Priority lists index provider ids in explicit preference order (at most 64 entries, no duplicates)."},
+				"QuotaMB":  {"QuotaMB is the per-provider private index database quota in MiB (1..8192, default 64)."},
 			},
 		},
 		"github.com/azorg/we/internal/config.ToolsConfig": {

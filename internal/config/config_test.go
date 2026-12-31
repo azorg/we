@@ -5,6 +5,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -382,5 +383,100 @@ func TestLoadWorkspaceProjectOverlayTrustAndNarrowing(t *testing.T) {
 	}
 	if cfg.Theme != "nord" {
 		t.Errorf("env theme = %q, want nord", cfg.Theme)
+	}
+}
+
+func Test_IndexConfigDefaultsValidationAndRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	cfg := Default()
+	if cfg.Index.QuotaMB != DefaultIndexQuotaMB || len(cfg.Index.Priority) != 0 || len(cfg.Index.Disabled) != 0 {
+		t.Fatalf("default index config = %+v", cfg.Index)
+	}
+	for _, n := range []int{MinIndexQuotaMB, DefaultIndexQuotaMB, MaxIndexQuotaMB} {
+		cfg.Index.QuotaMB = n
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("index.quota-mb %d rejected: %v", n, err)
+		}
+	}
+	for _, n := range []int{0, -1, MaxIndexQuotaMB + 1} {
+		cfg.Index.QuotaMB = n
+		if err := cfg.Validate(); err == nil {
+			t.Errorf("index.quota-mb %d accepted", n)
+		}
+	}
+	cfg = Default()
+	cfg.Index.Priority = []string{"idx-a", "idx-b"}
+	cfg.Index.Disabled = []string{"idx-c"}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("valid index provider lists rejected: %v", err)
+	}
+	for _, id := range []string{"", "Idx", "1a", "a_b", "a b", strings.Repeat("a", 65)} {
+		bad := Default()
+		bad.Index.Priority = []string{id}
+		if err := bad.Validate(); err == nil || !strings.Contains(err.Error(), "index.priority") {
+			t.Errorf("invalid priority id %q err = %v", id, err)
+		}
+		bad = Default()
+		bad.Index.Disabled = []string{id}
+		if err := bad.Validate(); err == nil || !strings.Contains(err.Error(), "index.disabled") {
+			t.Errorf("invalid disabled id %q err = %v", id, err)
+		}
+	}
+	dup := Default()
+	dup.Index.Priority = []string{"idx-a", "idx-a"}
+	if err := dup.Validate(); err == nil || !strings.Contains(err.Error(), "duplicate") {
+		t.Errorf("duplicate priority err = %v", err)
+	}
+	overlap := Default()
+	overlap.Index.Priority = []string{"idx-a"}
+	overlap.Index.Disabled = []string{"idx-a"}
+	if err := overlap.Validate(); err == nil || !strings.Contains(err.Error(), "index.priority") {
+		t.Errorf("overlap priority/disabled err = %v", err)
+	}
+	many := Default()
+	for i := 0; i <= MaxIndexProviderList; i++ {
+		many.Index.Priority = append(many.Index.Priority, "idx-"+strconv.Itoa(i))
+	}
+	if err := many.Validate(); err == nil || !strings.Contains(err.Error(), "at most") {
+		t.Errorf("provider list cap err = %v", err)
+	}
+
+	cfg = Default()
+	cfg.Index = IndexConfig{QuotaMB: 32, Priority: []string{"idx-b", "idx-a"}, Disabled: []string{"idx-c"}}
+	ypath := filepath.Join(dir, "config.yaml")
+	if err := Save(ypath, cfg, false); err != nil {
+		t.Fatalf("Save YAML: %v", err)
+	}
+	loaded, err := LoadFile(ypath)
+	if err != nil || loaded.Index.QuotaMB != 32 || strings.Join(loaded.Index.Priority, ",") != "idx-b,idx-a" || strings.Join(loaded.Index.Disabled, ",") != "idx-c" {
+		t.Fatalf("YAML round-trip index = %+v err=%v", loaded.Index, err)
+	}
+	jpath := filepath.Join(dir, "config.json")
+	data, err := Render(cfg, "json", true)
+	if err != nil {
+		t.Fatalf("Render JSON: %v", err)
+	}
+	if !strings.Contains(string(data), `"quota-mb": 32`) || !strings.Contains(string(data), `"priority"`) {
+		t.Fatalf("JSON render missing index keys: %s", data)
+	}
+	if err := os.WriteFile(jpath, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	loadedJSON, err := LoadFile(jpath)
+	if err != nil || loadedJSON.Index.QuotaMB != 32 || strings.Join(loadedJSON.Index.Disabled, ",") != "idx-c" {
+		t.Fatalf("JSON round-trip index = %+v err=%v", loadedJSON.Index, err)
+	}
+
+	if got := CanonicalConfigKey("index.quotaMb"); got != "index.quota-mb" {
+		t.Errorf("CanonicalConfigKey(index.quotaMb) = %q", got)
+	}
+	if got := CanonicalConfigKey("config:index.quotaMb"); got != "config:index.quota-mb" {
+		t.Errorf("CanonicalConfigKey(config:index.quotaMb) = %q", got)
+	}
+	bogus := writeTestConfig(t, dir, "bogus.yaml", "index:\n  bogus: 1\n")
+	loaded, err = LoadFile(bogus)
+	if err != nil || len(loaded.Warnings) != 1 || !strings.Contains(loaded.Warnings[0], "index.bogus") {
+		t.Fatalf("unknown index key warnings = %v err=%v", loaded.Warnings, err)
 	}
 }

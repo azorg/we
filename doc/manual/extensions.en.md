@@ -161,7 +161,7 @@ offline/proxy/redaction rules, and errors or timeouts never crash the core.
 | Session | `session.messages()` | read-only copy of current session messages |
 | Storage | `storage.get(key)`, `storage.set(key, value)`, `storage.delete(key)`, `storage.list(prefix?)`, `storage.namespace(name)` | per-extension file `~/.we/ext-state/<name>.json`, mode `0600` |
 | Databases | `we.db.open(name)`, `we.db.list()`, handle: `exec`, `query`, `transaction`, `user_version`, `set_user_version`, `close` | `permissions.db: true`; isolated directory `~/.we/ext-db/<name>/` (0700/0600), quota `limits.db-max-mb` (1..256, default 32) |
-| Index | `we.index.register`, `we.index.workspace.scan/read/fingerprint`, `we.index.db.open/size` | `permissions.index: true`; private SQLite store per provider and root under `$WEIDX_STORE_DIR` (0700/0600, default quota 64 MiB, `WEIDX_QUOTA_MB`); grant rechecked per call |
+| Index | `we.index.register`, `we.index.workspace.scan/read/fingerprint`, `we.index.db.open/size` | `permissions.index: true`; private SQLite store per provider and root under `$WEIDX_STORE_DIR` (0700/0600, quota `index.quota-mb`, default 64 MiB; `WEIDX_QUOTA_MB` wins); grant rechecked per call |
 | Context | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` | active session and workspace for the call |
 | Events | `events.emit(name, payload)`, `on(event, handler)` | internal events delivered to hook subscribers |
 | Filesystem | `we.fs.read(path)`, `we.fs.write(path, content)`, `we.fs.list(path)` | `permissions.fs` read/write paths inside the workspace |
@@ -1400,9 +1400,12 @@ workspace or database calls are capped at 2 minutes):
 Storage: one private SQLite database per provider and canonical workspace root
 under `$WEIDX_STORE_DIR` or `${XDG_CACHE_HOME:-~/.cache}/we-idx/<root-hash>/<provider>.sqlite`
 (directory `0700`, file `0600`, `O_NOFOLLOW`), outside git. The quota defaults
-to 64 MiB and can be overridden by `WEIDX_QUOTA_MB` (1..8192 MiB); it is
+to 64 MiB, is set by `index.quota-mb` (1..8192 MiB) and overridden by
+`WEIDX_QUOTA_MB` (which wins over the key); it is
 counted including sidecars, and writes that would exceed it roll back with a
-quota error. The schema belongs to the provider; publication must leave the
+quota error. The provider order is set by `index.priority`, and
+`index.disabled` keeps a provider registered but never selected.
+The schema belongs to the provider; publication must leave the
 previous snapshot intact on failure or cancellation.
 Contract and protocol: `REQ-IDX-012`..`REQ-IDX-020`.
 

@@ -79,6 +79,7 @@ scan, package map) are not part of the snapshot.
 - [type Registry](#Registry)
   - [func NewRegistry](#NewRegistry)
   - [func (*Registry) Add](#Registry.Add)
+  - [func (*Registry) AddDisabled](#Registry.AddDisabled)
   - [func (*Registry) Decls](#Registry.Decls)
   - [func (*Registry) HasActive](#Registry.HasActive)
   - [func (*Registry) IDs](#Registry.IDs)
@@ -86,6 +87,7 @@ scan, package map) are not part of the snapshot.
   - [func (*Registry) Run](#Registry.Run)
   - [func (*Registry) Select](#Registry.Select)
   - [func (*Registry) SetEnabled](#Registry.SetEnabled)
+  - [func (*Registry) SetEnabledChecked](#Registry.SetEnabledChecked)
   - [func (*Registry) SetPriority](#Registry.SetPriority)
   - [func (*Registry) SetRevoked](#Registry.SetRevoked)
   - [func (*Registry) SetRoot](#Registry.SetRoot)
@@ -473,7 +475,7 @@ func NewRegistry(opts Options) *Registry
 ```
 
 <a name="Registry.Add"></a>
-### func (*Registry) [Add](<registry.go#L69-L96>)
+### func (*Registry) [Add](<registry.go#L69-L71>)
 
 Add validates and registers a provider. Duplicate ids, invalid
 declarations, the provider limit and ambiguous coverage conflicts with an
@@ -483,8 +485,21 @@ enabled provider are rejected without registering anything.
 func (r *Registry) Add(p Provider) error
 ```
 
+<a name="Registry.AddDisabled"></a>
+### func (*Registry) [AddDisabled](<registry.go#L78-L80>)
+
+AddDisabled validates and registers a provider that stays disabled until
+explicitly enabled. It applies the same declaration, duplicate id and
+provider limit checks as Add, but coverage overlaps never block it: a
+provider disabled by configuration is the explicit way to resolve a
+conflict, so disabled entries never conflict with enabled or disabled ones.
+
+```go
+func (r *Registry) AddDisabled(p Provider) error
+```
+
 <a name="Registry.Decls"></a>
-### func (*Registry) [Decls](<registry.go#L169-L177>)
+### func (*Registry) [Decls](<registry.go#L219-L227>)
 
 Decls returns the registered provider declarations ordered by id.
 
@@ -493,7 +508,7 @@ func (r *Registry) Decls() []Decl
 ```
 
 <a name="Registry.HasActive"></a>
-### func (*Registry) [HasActive](<registry.go#L180-L189>)
+### func (*Registry) [HasActive](<registry.go#L230-L239>)
 
 HasActive reports whether at least one enabled, non-revoked provider exists.
 
@@ -502,7 +517,7 @@ func (r *Registry) HasActive() bool
 ```
 
 <a name="Registry.IDs"></a>
-### func (*Registry) [IDs](<registry.go#L162-L166>)
+### func (*Registry) [IDs](<registry.go#L212-L216>)
 
 IDs returns the registered provider ids in ascending order.
 
@@ -511,7 +526,7 @@ func (r *Registry) IDs() []string
 ```
 
 <a name="Registry.Remove"></a>
-### func (*Registry) [Remove](<registry.go#L115-L126>)
+### func (*Registry) [Remove](<registry.go#L131-L142>)
 
 Remove unregisters a provider by id.
 
@@ -531,7 +546,7 @@ func (r *Registry) Run(ctx context.Context, req Request) (Result, error)
 ```
 
 <a name="Registry.Select"></a>
-### func (*Registry) [Select](<registry.go#L195-L291>)
+### func (*Registry) [Select](<registry.go#L245-L341>)
 
 Select returns the providers matching a contract operation and filters in
 deterministic order (explicit priority first, then id ascending), together
@@ -543,7 +558,7 @@ func (r *Registry) Select(op string, f Filters) ([]Provider, []Diagnostic)
 ```
 
 <a name="Registry.SetEnabled"></a>
-### func (*Registry) [SetEnabled](<registry.go#L129-L135>)
+### func (*Registry) [SetEnabled](<registry.go#L145-L151>)
 
 SetEnabled enables or disables a provider; unknown ids are ignored.
 
@@ -551,8 +566,20 @@ SetEnabled enables or disables a provider; unknown ids are ignored.
 func (r *Registry) SetEnabled(id string, enabled bool)
 ```
 
+<a name="Registry.SetEnabledChecked"></a>
+### func (*Registry) [SetEnabledChecked](<registry.go#L157-L185>)
+
+SetEnabledChecked enables or disables a provider and reports a coverage
+conflict instead of enabling a provider that overlaps an enabled sibling.
+Unknown ids are ignored. On conflict the provider stays disabled and the
+conflict error names both providers.
+
+```go
+func (r *Registry) SetEnabledChecked(id string, enabled bool) error
+```
+
 <a name="Registry.SetPriority"></a>
-### func (*Registry) [SetPriority](<registry.go#L148-L152>)
+### func (*Registry) [SetPriority](<registry.go#L198-L202>)
 
 SetPriority sets the explicit provider preference order. The order never
 depends on provider registration or extension load order.
@@ -562,7 +589,7 @@ func (r *Registry) SetPriority(ids []string)
 ```
 
 <a name="Registry.SetRevoked"></a>
-### func (*Registry) [SetRevoked](<registry.go#L138-L144>)
+### func (*Registry) [SetRevoked](<registry.go#L188-L194>)
 
 SetRevoked revokes or restores a provider grant; unknown ids are ignored.
 
@@ -571,7 +598,7 @@ func (r *Registry) SetRevoked(id string, revoked bool)
 ```
 
 <a name="Registry.SetRoot"></a>
-### func (*Registry) [SetRoot](<registry.go#L155-L159>)
+### func (*Registry) [SetRoot](<registry.go#L205-L209>)
 
 SetRoot sets the workspace root passed to provider calls.
 

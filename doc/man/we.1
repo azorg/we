@@ -119,8 +119,10 @@ extensions (\fIextensions/index-*\fR; for example \fBindex-go\fR,
 its analyzer and a private SQLite database per provider and workspace root
 under \fI$WEIDX_STORE_DIR\fR or
 \fI${XDG_CACHE_HOME:-~/.cache}/we-idx/<root-hash>/<provider>.sqlite\fR
-(directory 0700, file 0600; default quota 64 MiB, \fBWEIDX_QUOTA_MB\fR
-1..8192 MiB). Without an enabled provider the command prints an explicit
+(directory 0700, file 0600; quota via configuration \fBindex.quota-mb\fR,
+default 64 MiB, 1..8192 MiB, or \fBWEIDX_QUOTA_MB\fR which wins over the key;
+provider order \fBindex.priority\fR, \fBindex.disabled\fR keeps a provider
+registered but not selected). Without an enabled provider the command prints an explicit
 diagnostic and exits 1; the agent tool \fBidx\fR exists only with an active
 provider. Options: \fB\-\-root DIR\fR, \fB\-\-json\fR, \fB\-\-limit N\fR
 (default 200, max 500), \fB\-\-language LANG\fR, \fB\-\-provider ID\fR,

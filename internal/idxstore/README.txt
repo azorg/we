@@ -99,8 +99,9 @@ type Options struct {
 	// empty selects $WEIDX_STORE_DIR or the user cache directory.
 	BaseDir string
 
-	// QuotaBytes is the per-database quota in bytes; values <= 0 select
-	// DefaultQuotaBytes and values above 8 GiB are capped.
+	// QuotaBytes selects the per-database quota in bytes; values <= 0 select
+	// DefaultQuotaBytes and values above 8 GiB are capped. A valid
+	// WEIDX_QUOTA_MB environment value overrides this field.
 	QuotaBytes int64
 }
     Options configures a Store; zero values select defaults.

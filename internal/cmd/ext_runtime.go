@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -567,6 +568,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 	res := &extLoadResult{flags: map[string]*extFlagDecl{}, host: host}
 	indexRegistry := idxsvc.NewRegistry(idxsvc.Options{})
 	indexRegistry.SetRoot(workspace)
+	indexQuotaBytes := int64(cfg.Index.QuotaMB) << 20
 	res.indexRegistry = indexRegistry
 	host.setIndexRegistry(indexRegistry)
 	editorCheck := make(editorGrantCheck, 1)
@@ -690,7 +692,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 			}
 			luaOpts := ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps, SettingsDir: settingsDir}
 			if decl, present, declErr := ext.ManifestIndexDecl(m); declErr == nil && present && m.Permissions["index"] == true {
-				wireIndexCapabilities(&caps, &luaOpts, host, logAgentDir, it.Path, m, workspace, decl, &warnings)
+				wireIndexCapabilities(&caps, &luaOpts, host, logAgentDir, it.Path, m, workspace, decl, indexQuotaBytes, &warnings)
 			}
 			if counts[m.Name] == 1 && userErr == nil && len(editorGrants) > 0 {
 				grants := editorGrants
@@ -822,7 +824,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		registerExtFlags(res, host, target, m, regResp.Flags)
 		if lr, ok := rt.(*ext.LuaRuntime); ok {
 			if provider := indexProviderFromLua(m.Name, m, lr, rt, &warnings); provider != nil {
-				registerIndexProvider(indexRegistry, provider, m.Name, &warnings)
+				registerIndexProvider(indexRegistry, provider, m.Name, slices.Contains(cfg.Index.Disabled, provider.Decl().ID), &warnings)
 			}
 		}
 		if lr, ok := rt.(*ext.LuaRuntime); ok && host.ui != nil && counts[m.Name] == 1 && userErr == nil && installedSettings(logAgentDir, it.Path, m) {
@@ -954,6 +956,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 			})
 		}
 	}
+	indexRegistry.SetPriority(cfg.Index.Priority)
 	host.flushEvents(context.Background())
 	warnings = append(warnings, host.takeWarnings()...)
 	res.cleanup = cleanup

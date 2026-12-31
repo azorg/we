@@ -148,6 +148,11 @@ func BuildMenuTree() *menu.Tree {
 	addOption("config:ui", "lang", "Language", "interface language: auto, ru or en", menu.ValueEnum, true, false, false)
 	addOption("config:ui", "status-timeout-seconds", "Extension status timeout", "auto-hide extension status lines (0 disables, default 5)", menu.ValueInt, true, false, false)
 
+	addSection(BranchConfig, "index", "Index", "workspace index providers", true, false)
+	addOption("config:index", "quota-mb", "Index quota (MiB)", "per-provider private index database quota (1..8192, default 64)", menu.ValueInt, true, false, false)
+	addOption("config:index", "priority", "Provider priority", "explicit index provider order (comma-separated ids)", menu.ValueList, true, false, false)
+	addOption("config:index", "disabled", "Disabled providers", "index provider ids that stay disabled (comma-separated ids)", menu.ValueList, true, false, false)
+
 	addSection(BranchConfig, "redaction", "Redaction", "reversible masking of sensitive data", true, false)
 	addOption("config:redaction", "policy", "Policy", "redaction policy: ask, mask or send", menu.ValueEnum, true, false, false)
 	addOption("config:redaction", "entities", "Entities", "auto-detected entity types (comma-separated)", menu.ValueList, true, false, false)

@@ -322,6 +322,13 @@ func (r *Registry) Add(p Provider) error
     the provider limit and ambiguous coverage conflicts with an enabled provider
     are rejected without registering anything.
 
+func (r *Registry) AddDisabled(p Provider) error
+    AddDisabled validates and registers a provider that stays disabled until
+    explicitly enabled. It applies the same declaration, duplicate id and
+    provider limit checks as Add, but coverage overlaps never block it:
+    a provider disabled by configuration is the explicit way to resolve a
+    conflict, so disabled entries never conflict with enabled or disabled ones.
+
 func (r *Registry) Decls() []Decl
     Decls returns the registered provider declarations ordered by id.
 
@@ -347,6 +354,12 @@ func (r *Registry) Select(op string, f Filters) ([]Provider, []Diagnostic)
 
 func (r *Registry) SetEnabled(id string, enabled bool)
     SetEnabled enables or disables a provider; unknown ids are ignored.
+
+func (r *Registry) SetEnabledChecked(id string, enabled bool) error
+    SetEnabledChecked enables or disables a provider and reports a coverage
+    conflict instead of enabling a provider that overlaps an enabled sibling.
+    Unknown ids are ignored. On conflict the provider stays disabled and the
+    conflict error names both providers.
 
 func (r *Registry) SetPriority(ids []string)
     SetPriority sets the explicit provider preference order. The order never

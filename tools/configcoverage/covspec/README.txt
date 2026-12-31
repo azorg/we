@@ -32,9 +32,9 @@ const (
     one model, one stdio MCP server, one HTTP MCP server and one credential
     provider. The gate tests seed exactly these names.
 
-const LeafCount = 264
+const LeafCount = 267
     LeafCount is the number of option leaves of the live matrix:
-    263 leaves of config.BuildMenuTree() (config 128, models 33, keys 66,
+    266 leaves of config.BuildMenuTree() (config 131, models 33, keys 66,
     mcp 13, permissions 17, trust 3, auth 3) plus the redaction.yaml leaf
     projects.<workspace>.policy.
 

@@ -28,11 +28,11 @@ const (
 	AuthProvider = "p1"
 )
 
-// LeafCount is the number of option leaves of the live matrix: 263 leaves of
-// config.BuildMenuTree() (config 128, models 33, keys 66, mcp 13,
+// LeafCount is the number of option leaves of the live matrix: 266 leaves of
+// config.BuildMenuTree() (config 131, models 33, keys 66, mcp 13,
 // permissions 17, trust 3, auth 3) plus the redaction.yaml leaf
 // projects.<workspace>.policy.
-const LeafCount = 264
+const LeafCount = 267
 
 // TemplateLeafCount is the number of schema leaves with template segments
 // (<name>, <id>, <provider>, <workspace>, rules[]).
@@ -213,6 +213,9 @@ var fallbackValues = map[string]string{
 	"config:tools.deny":                                 "bash",
 	"config:redaction.entities":                         "EMAIL",
 	"config:redaction.allowlist":                        "literal",
+	"config:index.quota-mb":                             "32",
+	"config:index.priority":                             "idx-a",
+	"config:index.disabled":                             "idx-b",
 	"config:redaction.tags":                             "EMAIL:em",
 	"models:default-model":                              "p1/m1",
 	"models:providers.<name>.base-url":                  "http://127.0.0.1:2",

@@ -184,6 +184,50 @@ func TestSetupFlowApplyNormalizeAndThemes(t *testing.T) {
 	if err := UnsetSetupKey(&cfg, "ui.status-timeout-seconds"); err != nil || cfg.UI.StatusTimeoutSeconds != DefaultUIStatusTimeoutSeconds {
 		t.Fatalf("unset ui.status-timeout-seconds: %v cfg=%d", err, cfg.UI.StatusTimeoutSeconds)
 	}
+	if err := ApplySetupKey(&cfg, "index.quota-mb", "32", state.Themes); err != nil || cfg.Index.QuotaMB != 32 {
+		t.Fatalf("apply index.quota-mb: %v cfg=%d", err, cfg.Index.QuotaMB)
+	}
+	for _, bad := range []string{"0", "8193", "-1", "abc"} {
+		if err := ApplySetupKey(&cfg, "index.quota-mb", bad, state.Themes); err == nil {
+			t.Fatalf("index.quota-mb %q accepted", bad)
+		}
+	}
+	if got := SetupConfigValue(cfg, "index.quota-mb"); got != "32" {
+		t.Fatalf("index.quota-mb value = %q", got)
+	}
+	if err := UnsetSetupKey(&cfg, "index.quota-mb"); err != nil || cfg.Index.QuotaMB != DefaultIndexQuotaMB {
+		t.Fatalf("unset index.quota-mb: %v cfg=%d", err, cfg.Index.QuotaMB)
+	}
+	if err := ApplySetupKey(&cfg, "index.priority", "idx-b, idx-a", state.Themes); err != nil || strings.Join(cfg.Index.Priority, ",") != "idx-b,idx-a" {
+		t.Fatalf("apply index.priority: %v %v", err, cfg.Index.Priority)
+	}
+	if err := ApplySetupKey(&cfg, "index.priority", "BadId", state.Themes); err == nil {
+		t.Fatalf("invalid index.priority id accepted")
+	}
+	if err := ApplySetupKey(&cfg, "index.priority", "idx-a,idx-a", state.Themes); err == nil {
+		t.Fatalf("duplicate index.priority accepted")
+	}
+	if got := SetupConfigValue(cfg, "index.priority"); got != "idx-b,idx-a" {
+		t.Fatalf("index.priority value = %q", got)
+	}
+	if err := ApplySetupKey(&cfg, "index.disabled", "idx-c", state.Themes); err != nil || strings.Join(cfg.Index.Disabled, ",") != "idx-c" {
+		t.Fatalf("apply index.disabled: %v %v", err, cfg.Index.Disabled)
+	}
+	if err := ApplySetupKey(&cfg, "index.priority", "idx-c", state.Themes); err == nil {
+		t.Fatalf("index.priority overlapping index.disabled accepted")
+	}
+	if err := ApplySetupKey(&cfg, "index.disabled", "idx-b", state.Themes); err == nil {
+		t.Fatalf("index.disabled overlapping index.priority accepted")
+	}
+	if got := SetupConfigValue(cfg, "index.disabled"); got != "idx-c" {
+		t.Fatalf("index.disabled value = %q", got)
+	}
+	if err := UnsetSetupKey(&cfg, "index.priority"); err != nil || cfg.Index.Priority != nil {
+		t.Fatalf("unset index.priority: %v %v", err, cfg.Index.Priority)
+	}
+	if err := UnsetSetupKey(&cfg, "index.disabled"); err != nil || cfg.Index.Disabled != nil {
+		t.Fatalf("unset index.disabled: %v %v", err, cfg.Index.Disabled)
+	}
 	if err := ApplySetupKey(&cfg, "redaction.tags", "foo:CUSTOM", state.Themes); err != nil || cfg.Redaction.Tags["foo"] != "CUSTOM" {
 		t.Fatalf("apply redaction tags: %v %+v", err, cfg.Redaction.Tags)
 	}

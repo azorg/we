@@ -17,7 +17,10 @@ formatting. Each provider keeps its own private SQLite database per provider
 and canonical workspace root under `$WEIDX_STORE_DIR` or
 `${XDG_CACHE_HOME:-~/.cache}/we-idx/<root-hash>/<provider>.sqlite`
 (directory 0700, file 0600, `O_NOFOLLOW`), outside git; the default quota is
-64 MiB per database and `WEIDX_QUOTA_MB` overrides it from 1 to 8192 MiB.
+64 MiB per database and is set by `index.quota-mb` (1..8192 MiB);
+`WEIDX_QUOTA_MB` overrides the configuration key; `index.priority` sets the
+provider order and `index.disabled` keeps a provider registered but not
+selected (the explicit way to resolve a coverage conflict).
 Freshness is defined by the provider: the reference providers compare scanned
 files with content `sha256` fingerprints before every query and publish a
 generation in one transaction. Without an enabled provider `we idx` prints

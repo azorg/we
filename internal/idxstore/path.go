@@ -29,8 +29,8 @@ const (
 	// envStoreDir overrides the store base directory when set.
 	envStoreDir = "WEIDX_STORE_DIR"
 
-	// envQuotaMB overrides the per-database quota in MiB when QuotaBytes is
-	// not configured (1..8192).
+	// envQuotaMB overrides the per-database quota in MiB (1..8192) and takes
+	// precedence over Options.QuotaBytes and the default.
 	envQuotaMB = "WEIDX_QUOTA_MB"
 )
 
@@ -60,8 +60,9 @@ type Options struct {
 	// empty selects $WEIDX_STORE_DIR or the user cache directory.
 	BaseDir string
 
-	// QuotaBytes is the per-database quota in bytes; values <= 0 select
-	// DefaultQuotaBytes and values above 8 GiB are capped.
+	// QuotaBytes selects the per-database quota in bytes; values <= 0 select
+	// DefaultQuotaBytes and values above 8 GiB are capped. A valid
+	// WEIDX_QUOTA_MB environment value overrides this field.
 	QuotaBytes int64
 }
 
@@ -103,13 +104,13 @@ func New(opts Options) (*Store, error) {
 		return nil, fmt.Errorf("%w: stat base directory: %v", ErrBoundary, err)
 	}
 	quota := opts.QuotaBytes
+	if raw := strings.TrimSpace(os.Getenv(envQuotaMB)); raw != "" {
+		if mb, convErr := strconv.ParseInt(raw, 10, 64); convErr == nil && mb >= 1 && mb <= 8192 {
+			quota = mb << 20
+		}
+	}
 	if quota <= 0 {
 		quota = DefaultQuotaBytes
-		if raw := strings.TrimSpace(os.Getenv(envQuotaMB)); raw != "" {
-			if mb, convErr := strconv.ParseInt(raw, 10, 64); convErr == nil && mb >= 1 && mb <= 8192 {
-				quota = mb << 20
-			}
-		}
 	}
 	if quota > maxQuotaBytes {
 		quota = maxQuotaBytes

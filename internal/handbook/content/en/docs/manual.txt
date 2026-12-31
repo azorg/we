@@ -1880,7 +1880,13 @@ workspace root under `$WEIDX_STORE_DIR` or
 defaults to 64 MiB per database and is overridden by `WEIDX_QUOTA_MB`
 (1..8192 MiB); it counts the database and its `-journal`, `-wal` and `-shm`
 sidecars, and a write that would exceed it rolls back without damaging the
-published snapshot. Freshness is defined by the provider: the reference
+published snapshot. The quota can also be set with the configuration key
+`index.quota-mb` (1..8192, default 64); `WEIDX_QUOTA_MB` wins over
+`index.quota-mb`, which wins over the default. The provider order is set by
+`index.priority` (a list of provider ids), and `index.disabled` keeps a
+provider registered but never selected — the explicit way to resolve a
+coverage conflict; the same id in both lists is a configuration error.
+Freshness is defined by the provider: the reference
 providers compare the scan with content `sha256` fingerprints before every
 query, re-analyze only changed files and publish a generation in one
 transaction. Directories named `target` follow the usual indexing rules and

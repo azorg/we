@@ -163,7 +163,7 @@ permissions:
 | Сессия | `session.messages()` | копия сообщений текущей сессии только для чтения |
 | Хранилище | `storage.get(key)`, `storage.set(key, value)`, `storage.delete(key)`, `storage.list(prefix?)`, `storage.namespace(name)` | файл расширения `~/.we/ext-state/<name>.json`, режим `0600` |
 | Базы данных | `we.db.open(name)`, `we.db.list()`, handle: `exec`, `query`, `transaction`, `user_version`, `set_user_version`, `close` | `permissions.db: true`; изолированный каталог `~/.we/ext-db/<name>/` (0700/0600), квота `limits.db-max-mb` (1..256, умолч. 32) |
-| Индекс | `we.index.register`, `we.index.workspace.scan/read/fingerprint`, `we.index.db.open/size` | `permissions.index: true`; приватная база SQLite на провайдера и корень в `$WEIDX_STORE_DIR` (0700/0600, квота по умолчанию 64 МиБ, `WEIDX_QUOTA_MB`); грант перепроверяется при каждом вызове |
+| Индекс | `we.index.register`, `we.index.workspace.scan/read/fingerprint`, `we.index.db.open/size` | `permissions.index: true`; приватная база SQLite на провайдера и корень в `$WEIDX_STORE_DIR` (0700/0600, квота `index.quota-mb`, по умолчанию 64 МиБ; `WEIDX_QUOTA_MB` приоритетнее); грант перепроверяется при каждом вызове |
 | Контекст | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` | активная сессия и рабочий каталог на время вызова |
 | События | `events.emit(name, payload)`, `on(event, handler)` | внутренние события доставляются подписчикам хуков |
 | Файлы | `we.fs.read(path)`, `we.fs.write(path, content)`, `we.fs.list(path)` | пути чтения/записи `permissions.fs` внутри workspace |
@@ -1428,8 +1428,11 @@ Lua API (`permissions.index: true`; каждый вызов перепровер
 рабочего пространства в `$WEIDX_STORE_DIR` или
 `${XDG_CACHE_HOME:-~/.cache}/we-idx/<root-hash>/<provider>.sqlite` (каталог
 `0700`, файл `0600`, `O_NOFOLLOW`), вне git. Квота по умолчанию — 64 МиБ,
-переопределение — `WEIDX_QUOTA_MB` (1..8192 МиБ); она считается вместе с
+её задаёт `index.quota-mb` (1..8192 МиБ), а `WEIDX_QUOTA_MB` приоритетнее
+ключа; она считается вместе с
 вспомогательными файлами, а запись сверх квоты откатывается с ошибкой квоты.
+Порядок провайдеров — `index.priority`, `index.disabled` оставляет
+провайдера зарегистрированным, но невыбираемым.
 Схема базы принадлежит провайдеру; публикация должна сохранять предыдущий
 снимок при сбое или отмене.
 Контракт и протокол: `REQ-IDX-012`..`REQ-IDX-020`.

@@ -40,6 +40,9 @@ const (
 	// DefaultUIStatusTimeoutSeconds is the default auto-hide time for extension status lines.
 	DefaultUIStatusTimeoutSeconds = 5
 
+	// DefaultIndexQuotaMB is the default per-provider index database quota in MiB.
+	DefaultIndexQuotaMB = 64
+
 	// DefaultDoubleEscapeAction is the action for double Escape on an empty editor.
 	DefaultDoubleEscapeAction = "tree"
 

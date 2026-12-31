@@ -1112,7 +1112,8 @@ func TestContextCancellation(t *testing.T) {
 	}
 }
 
-// TestQuotaEnvOverride checks the WEIDX_QUOTA_MB override for unset quota.
+// TestQuotaEnvOverride checks the WEIDX_QUOTA_MB override for the configured
+// and default quota.
 func TestQuotaEnvOverride(t *testing.T) {
 	t.Setenv("WEIDX_QUOTA_MB", "3")
 	store, err := New(Options{BaseDir: t.TempDir()})
@@ -1122,6 +1123,11 @@ func TestQuotaEnvOverride(t *testing.T) {
 	if store.quotaBytes != 3<<20 {
 		t.Fatalf("quota = %d, want %d", store.quotaBytes, 3<<20)
 	}
+	// A valid environment value wins over an explicit quota option.
+	store, err = New(Options{BaseDir: t.TempDir(), QuotaBytes: 1 << 20})
+	if err != nil || store.quotaBytes != 3<<20 {
+		t.Fatalf("env quota must win over explicit option: %v %d", err, store.quotaBytes)
+	}
 	t.Setenv("WEIDX_QUOTA_MB", "0")
 	if _, err := New(Options{BaseDir: t.TempDir()}); err != nil {
 		t.Fatalf("invalid env quota must be ignored: %v", err)
@@ -1129,6 +1135,19 @@ func TestQuotaEnvOverride(t *testing.T) {
 	store, err = New(Options{BaseDir: t.TempDir(), QuotaBytes: 1 << 20})
 	if err != nil || store.quotaBytes != 1<<20 {
 		t.Fatalf("explicit quota ignored: %v %d", err, store.quotaBytes)
+	}
+}
+
+// TestQuotaOptionsWithoutEnv checks that Options.QuotaBytes applies when
+// WEIDX_QUOTA_MB is unset or empty.
+func TestQuotaOptionsWithoutEnv(t *testing.T) {
+	t.Setenv("WEIDX_QUOTA_MB", "")
+	store, err := New(Options{BaseDir: t.TempDir(), QuotaBytes: 2 << 20})
+	if err != nil || store.quotaBytes != 2<<20 {
+		t.Fatalf("explicit quota without env: %v %d", err, store.quotaBytes)
+	}
+	if store, err = New(Options{BaseDir: t.TempDir()}); err != nil || store.quotaBytes != DefaultQuotaBytes {
+		t.Fatalf("default quota without env: %v %d", err, store.quotaBytes)
 	}
 }
 

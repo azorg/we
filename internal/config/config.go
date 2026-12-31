@@ -9,6 +9,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -224,6 +225,9 @@ type Config struct {
 	// UI groups interface settings (language, etc.).
 	UI UIConfig `yaml:"ui" json:"ui"`
 
+	// Index configures workspace index providers and the private index store.
+	Index IndexConfig `yaml:"index,omitempty" json:"index,omitempty"`
+
 	// Limits configures tool, provider, extension and session resource limits (SPEC-E/F).
 	Limits LimitsConfig `yaml:"limits" json:"limits"`
 
@@ -277,6 +281,58 @@ type UIConfig struct {
 
 	// StatusTimeoutSeconds auto-hides extension status lines in the TUI footer after this many seconds (0 disables auto-hide, default 5).
 	StatusTimeoutSeconds int `yaml:"status-timeout-seconds" json:"status-timeout-seconds"`
+}
+
+// IndexConfig configures workspace index providers and the private index store.
+type IndexConfig struct {
+	// QuotaMB is the per-provider private index database quota in MiB (1..8192, default 64).
+	QuotaMB int `yaml:"quota-mb" json:"quota-mb"`
+
+	// Priority lists index provider ids in explicit preference order (at most 64 entries, no duplicates).
+	Priority []string `yaml:"priority,omitempty" json:"priority,omitempty"`
+
+	// Disabled lists index provider ids that stay registered but are never selected (at most 64 entries, no duplicates).
+	Disabled []string `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+}
+
+// indexProviderIDPattern matches one index provider identifier.
+var indexProviderIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
+
+// validateIndexProviderList checks one index provider identifier list.
+func validateIndexProviderList(key string, list []string) error {
+	if len(list) > MaxIndexProviderList {
+		return fmt.Errorf("config: invalid %s: at most %d entries", key, MaxIndexProviderList)
+	}
+	seen := make(map[string]bool, len(list))
+	for _, id := range list {
+		if !indexProviderIDPattern.MatchString(id) {
+			return fmt.Errorf("config: invalid %s entry %q (want ^[a-z][a-z0-9-]{0,63}$)", key, id)
+		}
+		if seen[id] {
+			return fmt.Errorf("config: invalid %s: duplicate provider %q", key, id)
+		}
+		seen[id] = true
+	}
+	return nil
+}
+
+// validateIndexProviderOverlap rejects an id listed in both priority and disabled.
+func validateIndexProviderOverlap(key string, list, other []string) error {
+	for _, id := range list {
+		if containsString(other, id) {
+			return fmt.Errorf("config: invalid %s: provider %q is also listed in the other index provider list", key, id)
+		}
+	}
+	return nil
+}
+
+// parseIndexProviderList splits and validates one setup list value.
+func parseIndexProviderList(key, raw string) ([]string, error) {
+	list := SplitList(raw)
+	if err := validateIndexProviderList(key, list); err != nil {
+		return nil, err
+	}
+	return list, nil
 }
 
 // CompactionConfig controls context compaction thresholds.
@@ -527,6 +583,7 @@ func Default() Config {
 			ShowTerminalProgress: DefaultShowTerminalProgress,
 		},
 		UI:                  UIConfig{Lang: DefaultLang, StatusTimeoutSeconds: DefaultUIStatusTimeoutSeconds},
+		Index:               IndexConfig{QuotaMB: DefaultIndexQuotaMB},
 		DefaultProjectTrust: DefaultProjectTrust,
 		Limits: LimitsConfig{
 			BashTimeoutMS:             DefaultBashTimeoutMS,
@@ -908,6 +965,18 @@ func (c Config) Validate() error {
 	}
 	if c.UI.StatusTimeoutSeconds < MinUIStatusTimeoutSeconds || c.UI.StatusTimeoutSeconds > MaxUIStatusTimeoutSeconds {
 		return fmt.Errorf("config: invalid ui.status-timeout-seconds %d (want %d..%d)", c.UI.StatusTimeoutSeconds, MinUIStatusTimeoutSeconds, MaxUIStatusTimeoutSeconds)
+	}
+	if c.Index.QuotaMB < MinIndexQuotaMB || c.Index.QuotaMB > MaxIndexQuotaMB {
+		return fmt.Errorf("config: invalid index.quota-mb %d (want %d..%d)", c.Index.QuotaMB, MinIndexQuotaMB, MaxIndexQuotaMB)
+	}
+	if err := validateIndexProviderList("index.priority", c.Index.Priority); err != nil {
+		return err
+	}
+	if err := validateIndexProviderList("index.disabled", c.Index.Disabled); err != nil {
+		return err
+	}
+	if err := validateIndexProviderOverlap("index.priority", c.Index.Priority, c.Index.Disabled); err != nil {
+		return err
 	}
 	switch strings.ToLower(strings.TrimSpace(c.DefaultProjectTrust)) {
 	case "", "ask", "trusted", "denied":
