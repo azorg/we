@@ -18,6 +18,7 @@ plan 0007.plan-legacy-open '2026-12-23 · в работе ·'
 plan 0008.plan-not-closed '| Статус | НЕ ЗАКРЫТ |'
 plan 0009.findings '| Статус | В РАБОТЕ |'
 plan 0010.plan-no-status $'## Narrative\n\nСтатус: В РАБОТЕ'
+plan 0011.plan-revoked 'Статус: ОТОЗВАНО 2026-12-29 по решению Автора.'
 
 out=$(LC_ALL=C bash scripts/brief.sh "$root")
 if [[ $out != *'Plans: 4 [0001 0004 0007 0008] +1 draft [0005] | audits:'* ]]; then
