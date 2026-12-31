@@ -56,7 +56,9 @@ we idx mcp
   regenerates static maps through the standalone deterministic generator.
 - `build` refreshes the provider index; `check` exits 1 when the index is
   missing or stale; `export` prints a JSON snapshot from one transaction and
-  refuses partial input.
+  refuses partial input. The snapshot carries up to `--limit` records per
+  provider; `truncated` marks that more records exist. Derived `refs`/`map`
+  views are not part of the snapshot.
 - Results use compact `path:start-end` ranges and `path:line` references;
   only the needed range is read afterwards.
 - `partial` and failed providers are named in the aggregate reply:

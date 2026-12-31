@@ -253,6 +253,47 @@ func TestExtIndexDocsBuildQueryAndFreshness(t *testing.T) {
 	}
 }
 
+// TestExtIndexDocsExport checks the export snapshot of the reference docs
+// provider: limit truncation and the complete ordered record list.
+func TestExtIndexDocsExport(t *testing.T) {
+	home, ws := setupDocsFixture(t)
+	dir := copyIndexDocsExtension(t, filepath.Join(home, "ext"))
+	res := loadDocsProvider(t, ws, dir)
+
+	build := docsSummary(t, runDocsIndex(t, res, idxsvc.Request{Action: "build"}))
+
+	limited := runDocsIndex(t, res, idxsvc.Request{Action: "export", Limit: 1})
+	docsAssertNoLeak(t, "export limit", limited)
+	if !limited.Truncated || limited.Partial || len(limited.Records) != 1 {
+		t.Fatalf("export limit=1: partial=%t truncated=%t records=%d",
+			limited.Partial, limited.Truncated, len(limited.Records))
+	}
+	if !strings.Contains(string(limited.JSON), `"truncated":true`) ||
+		!strings.Contains(string(limited.JSON), `"schema-version":1`) ||
+		!strings.Contains(string(limited.JSON), `"items"`) {
+		t.Fatalf("export limit=1 json = %s", limited.JSON)
+	}
+
+	full := runDocsIndex(t, res, idxsvc.Request{Action: "export", Limit: 100})
+	docsAssertNoLeak(t, "export full", full)
+	if full.Truncated || full.Partial || len(full.Records) != build.Records {
+		t.Fatalf("export limit=100: partial=%t truncated=%t records=%d build=%d",
+			full.Partial, full.Truncated, len(full.Records), build.Records)
+	}
+	for i := 1; i < len(full.Records); i++ {
+		prev, cur := full.Records[i-1], full.Records[i]
+		if prev.Path > cur.Path || (prev.Path == cur.Path && prev.Start > cur.Start) {
+			t.Fatalf("export records not ordered at %d: %+v then %+v", i, prev, cur)
+		}
+	}
+	if !docsHasRecord(full.Records, "README.md", "Project", "doc") {
+		t.Fatalf("export missing README.md Project doc: %+v", full.Records)
+	}
+	if strings.Contains(string(full.JSON), `"truncated":true`) {
+		t.Fatalf("export limit=100 unexpectedly truncated: %s", full.JSON)
+	}
+}
+
 // TestExtIndexDocsPartial checks an unclosed code fence is surfaced as
 // partial: structural queries fail closed and refs stays usable.
 func TestExtIndexDocsPartial(t *testing.T) {

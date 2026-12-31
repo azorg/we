@@ -22,7 +22,10 @@ Provider contract
   by directory into package records (kind = "package", path is the package
   directory, name is the declared package name, zero line range so the facade
   prints just the path) and supports a substring filter on the directory or
-  package name. docs and export reply with an empty record list.
+  package name. docs replies with an empty record list.
+  export returns the provider's stored records ordered by path, start and
+  id (up to the requested limit, truncated when more exist); derived refs
+  and map views are not part of the snapshot.
 - status reports freshness without writing: fresh when the stored files
   match the scan and fingerprints of the current workspace, stale when they
   differ, and missing when the database is absent, empty, not ready or built
@@ -405,6 +408,7 @@ Operation build: synchronize the index and report its counters.
 local query(req)
 
 Operation query: synchronize on demand and answer one structural action.
+Export returns up to limit records ordered by path, start, id with truncated when more exist.
 
 - @param req table Operation parameters with action, query and limit.
 - @return table Query reply with status, records and truncated.

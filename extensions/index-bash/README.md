@@ -19,8 +19,10 @@ owns its language schema and the core of `we` keeps no Bash index code.
   `file`, `refs`, `map`, `docs` and `export`. `search`, `sym` and `file` read
   the stored rows; `refs` reads the current text of each indexed file and
   matches the query literally on every line. The provider has no package or
-  document entries, so `map`, `docs` and `export` reply with an empty record
-  list.
+  document entries, so `map` and `docs` reply with an empty record list.
+  `export` returns the provider's stored records ordered by path, start and
+  id (up to the requested limit, `truncated` when more exist); derived `refs`
+  and `map` views are not part of the snapshot.
 - `status` reports freshness without writing: `fresh` when the stored files
   match the scan and fingerprints of the current workspace, `stale` when they
   differ, and `missing` when the database is absent, empty, not ready or built
@@ -371,6 +373,7 @@ Operation build: synchronize the index and report its counters.
 ### `local query(req)`
 
 Operation query: synchronize on demand and answer one structural action.
+Export returns up to limit records ordered by path, start, id with truncated when more exist.
 
 - `@param req table Operation parameters with action, query and limit.`
 - `@return table Query reply with status, records and truncated.`

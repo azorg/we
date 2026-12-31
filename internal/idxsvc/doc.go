@@ -29,6 +29,9 @@
 // fields default fail-closed:
 //
 //	query reply:   {"status","records","truncated","warnings","message"}
+//	export reply:  {"status","records","truncated","warnings","message"}
+//	               (records is an array of up to the requested limit record
+//	               entries; truncated is true when more records exist)
 //	build reply:   {"status","files","records","db-bytes","warnings","message"}
 //	status reply:  {"status","state","files","records","db-bytes","contract-version","warnings","message"}
 //
@@ -40,8 +43,11 @@
 // envelopes: a query envelope {"status","records","truncated","warnings",
 // "message"}, a build/check/stats summary (files, records, db-bytes,
 // contract-version, stale, providers, warnings) and an export document
-// {"schema-version":1,"root","partial","providers":[{"id","status","records",
-// "files","db-bytes","state","warnings","items"}]}.
+// {"schema-version":1,"root","partial","truncated","providers":[{"id","status",
+// "records","files","db-bytes","state","warnings","items","truncated"}]}.
+// Export items hold up to the requested limit records per provider and the
+// truncated flags report that more records exist; derived views (refs line
+// scan, package map) are not part of the snapshot.
 package idxsvc
 
 // EOF: "doc.go"

@@ -322,6 +322,47 @@ func TestExtIndexGoBuildQueryAndFreshness(t *testing.T) {
 	}
 }
 
+// TestExtIndexGoExport checks the export snapshot of the reference Go
+// provider: limit truncation and the complete ordered record list.
+func TestExtIndexGoExport(t *testing.T) {
+	home, ws := setupGoIndexFixture(t)
+	dir := copyIndexGoExtension(t, filepath.Join(home, "ext"))
+	res := loadGoIndexProvider(t, ws, dir)
+
+	build := goIndexSummary(t, runGoIndex(t, res, idxsvc.Request{Action: "build"}))
+
+	limited := runGoIndex(t, res, idxsvc.Request{Action: "export", Limit: 1})
+	goIndexAssertNoLeak(t, "export limit", limited)
+	if !limited.Truncated || limited.Partial || len(limited.Records) != 1 {
+		t.Fatalf("export limit=1: partial=%t truncated=%t records=%d",
+			limited.Partial, limited.Truncated, len(limited.Records))
+	}
+	if !strings.Contains(string(limited.JSON), `"truncated":true`) ||
+		!strings.Contains(string(limited.JSON), `"schema-version":1`) ||
+		!strings.Contains(string(limited.JSON), `"items"`) {
+		t.Fatalf("export limit=1 json = %s", limited.JSON)
+	}
+
+	full := runGoIndex(t, res, idxsvc.Request{Action: "export", Limit: 100})
+	goIndexAssertNoLeak(t, "export full", full)
+	if full.Truncated || full.Partial || len(full.Records) != build.Records {
+		t.Fatalf("export limit=100: partial=%t truncated=%t records=%d build=%d",
+			full.Partial, full.Truncated, len(full.Records), build.Records)
+	}
+	for i := 1; i < len(full.Records); i++ {
+		prev, cur := full.Records[i-1], full.Records[i]
+		if prev.Path > cur.Path || (prev.Path == cur.Path && prev.Start > cur.Start) {
+			t.Fatalf("export records not ordered at %d: %+v then %+v", i, prev, cur)
+		}
+	}
+	if !goIndexHasRecord(full.Records, "main.go", "helper", "func") {
+		t.Fatalf("export missing main.go helper: %+v", full.Records)
+	}
+	if strings.Contains(string(full.JSON), `"truncated":true`) {
+		t.Fatalf("export limit=100 unexpectedly truncated: %s", full.JSON)
+	}
+}
+
 // TestExtIndexGoPartial checks incomplete input is surfaced as partial: the
 // build reports it, structural queries fail closed and refs stays usable.
 func TestExtIndexGoPartial(t *testing.T) {

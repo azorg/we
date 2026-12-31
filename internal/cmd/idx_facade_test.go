@@ -258,6 +258,63 @@ func TestIdxFacadeCLIAndQueries(t *testing.T) {
 	}
 }
 
+// TestIdxFacadeExportLimit checks the export snapshot limit and truncation
+// flags through the CLI with the real reference providers.
+func TestIdxFacadeExportLimit(t *testing.T) {
+	_, ws := setupIdxFacadeFixture(t)
+	buildIdxFacade(t, ws)
+
+	code, out, errOut := runIdxFacade(t, "", "export", "--root", ws, "--json", "--limit", "1")
+	if code != 0 || errOut != "" {
+		t.Fatalf("export --json --limit 1: code=%d out=%q err=%q", code, out, errOut)
+	}
+	var doc struct {
+		SchemaVersion int    `json:"schema-version"`
+		Root          string `json:"root"`
+		Truncated     bool   `json:"truncated"`
+		Providers     []struct {
+			ID        string          `json:"id"`
+			Truncated bool            `json:"truncated"`
+			Items     []idxsvc.Record `json:"items"`
+		} `json:"providers"`
+	}
+	if err := json.Unmarshal([]byte(out), &doc); err != nil {
+		t.Fatalf("export json: %v out=%q", err, out)
+	}
+	if doc.SchemaVersion != 1 || doc.Root != ws || !doc.Truncated || len(doc.Providers) != 2 {
+		t.Fatalf("export document = %+v", doc)
+	}
+	for _, prov := range doc.Providers {
+		if len(prov.Items) != 1 || !prov.Truncated {
+			t.Fatalf("export provider %s = %+v", prov.ID, prov)
+		}
+	}
+
+	code, out, errOut = runIdxFacade(t, "", "export", "--root", ws)
+	if code != 0 || errOut != "" {
+		t.Fatalf("export default: code=%d out=%q err=%q", code, out, errOut)
+	}
+	var full struct {
+		SchemaVersion int  `json:"schema-version"`
+		Truncated     bool `json:"truncated"`
+		Providers     []struct {
+			ID    string          `json:"id"`
+			Items []idxsvc.Record `json:"items"`
+		} `json:"providers"`
+	}
+	if err := json.Unmarshal([]byte(out), &full); err != nil {
+		t.Fatalf("default export json: %v out=%q", err, out)
+	}
+	if full.SchemaVersion != 1 || full.Truncated || len(full.Providers) != 2 {
+		t.Fatalf("default export document = %+v", full)
+	}
+	for _, prov := range full.Providers {
+		if len(prov.Items) == 0 {
+			t.Fatalf("default export provider %s has no items", prov.ID)
+		}
+	}
+}
+
 // TestIdxFacadeBuildMaps verifies that build --maps regenerates the static
 // index maps through the separate idxmaps generator.
 func TestIdxFacadeBuildMaps(t *testing.T) {

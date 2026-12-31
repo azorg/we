@@ -1369,6 +1369,11 @@ the host:
   error; structural actions (`sym`, `file`, `map`, `docs`, `export`) fail
   closed on partial or failed providers while `refs` and `search` return a
   marked partial result, and the aggregate reply names the provider.
+- `export` is a `query` action returning up to the requested `limit` records
+  ordered by `path`, `start` and `id`; `truncated` reports that more records
+  exist. Export truncation is shown by the `truncated` flags of the snapshot
+  and does not make the result incomplete, while partial or failed providers
+  still fail closed; derived `refs`/`map` views are not part of the snapshot.
 
 Lua API (`permissions.index: true`; every call rechecks the host grant at the
 point of use; one provider operation has a 2-hour budget by default and

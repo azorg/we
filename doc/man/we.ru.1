@@ -134,8 +134,9 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 \fBrefs\fR и \fBsearch\fR возвращают явно помеченный частичный результат;
 симлинки, двоичные файлы и секретоподобные имена не индексируются,
 секретоподобные значения редактируются. \fBwe idx export\fR печатает
-JSON-снимок; \fBwe idx mcp\fR запускает stdio JSON-RPC 2.0 MCP-сервер для
-других агентов.
+JSON-снимок: до \fB\-\-limit\fR записей на провайдера (\fBtruncated\fR, если
+записей больше; производные \fBrefs\fR/\fBmap\fR не входят); \fBwe idx mcp\fR
+запускает stdio JSON-RPC 2.0 MCP-сервер для других агентов.
 .TP
 .B handbook \fR[<тема> | search <запрос> | manual|extensions|faq|features|readme|roadmap|man [раздел] | full|all | export [dir|file]] [опции]
 Встроенный двуязычный справочник we (RU/EN): компактные темы слоя 1,

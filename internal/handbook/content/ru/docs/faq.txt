@@ -289,8 +289,8 @@ git в `$WEIDX_STORE_DIR` или `~/.cache/we-idx/<root-hash>/<provider>.sqlite`
 детерминированным генератором, а `we idx build --maps` требует активного
 провайдера. Симлинки, двоичные файлы и секретные имена не индексируются;
 секретоподобные значения редактируются в выводе. `we idx export` печатает
-JSON-снимок; эталонные провайдеры пока возвращают в нём пустые списки
-записей.
+JSON-снимок: до `--limit` записей на провайдера (`truncated` — записей
+больше), производные представления `refs`/`map` в снимок не входят.
 
 ### 18. Что такое пикер субагентов и как им пользоваться?
 
@@ -571,8 +571,9 @@ from allowed file content before every query; `make index` rebuilds only the
 static maps with the deterministic generator, and `we idx
 build --maps` requires an active provider. Symlinks, non-text files and
 secret-like names are not indexed; secret-like values are redacted in output.
-`we idx export` prints a JSON snapshot; the reference providers currently
-return empty record lists in it.
+`we idx export` prints a JSON snapshot with up to `--limit` records per
+provider (`truncated` when more exist); derived `refs`/`map` views are not
+part of it.
 
 ### 18. What is the subagents picker and how do I use it?
 

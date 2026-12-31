@@ -77,13 +77,17 @@ type exportDoc struct {
 	SchemaVersion int              `json:"schema-version"`
 	Root          string           `json:"root"`
 	Partial       bool             `json:"partial"`
+	Truncated     bool             `json:"truncated,omitempty"`
 	Providers     []exportProvider `json:"providers"`
 }
 
 // exportProvider is one provider snapshot inside an export document.
+// Items holds up to the requested limit records; Truncated reports that the
+// provider has more records than were returned.
 type exportProvider struct {
 	ProviderStatus
-	Items []Record `json:"items,omitempty"`
+	Items     []Record `json:"items,omitempty"`
+	Truncated bool     `json:"truncated,omitempty"`
 }
 
 // queryEnvelope is the wire envelope of a record action.
@@ -269,6 +273,7 @@ func assemble(action, op, root string, providers []Provider, outcomes []callOutc
 	var reasons []string
 	var truncReasons []string
 	items := make([][]Record, len(outcomes))
+	providerTrunc := make([]bool, len(outcomes))
 	failed := false
 	incomplete := false
 	providerTruncated := false
@@ -294,7 +299,10 @@ func assemble(action, op, root string, providers []Provider, outcomes []callOutc
 		}
 		if o.reply.Truncated {
 			providerTruncated = true
-			truncReasons = appendPartial(truncReasons, fmt.Sprintf("%s: truncated", id))
+			providerTrunc[i] = true
+			if action != "export" {
+				truncReasons = appendPartial(truncReasons, fmt.Sprintf("%s: truncated", id))
+			}
 		}
 		if o.reply.Contract > 0 {
 			contract = o.reply.Contract
@@ -309,8 +317,11 @@ func assemble(action, op, root string, providers []Provider, outcomes []callOutc
 			}
 			if rec.Truncated {
 				providerTruncated = true
-				recIncomplete = true
-				truncReasons = appendPartial(truncReasons, fmt.Sprintf("%s: record truncated", id))
+				providerTrunc[i] = true
+				if action != "export" {
+					recIncomplete = true
+					truncReasons = appendPartial(truncReasons, fmt.Sprintf("%s: record truncated", id))
+				}
 			}
 		}
 		if recIncomplete {
@@ -349,15 +360,15 @@ func assemble(action, op, root string, providers []Provider, outcomes []callOutc
 		}
 		return res, nil
 	case "export":
-		return assembleExport(root, statuses, items, diagnostics, records, providerTruncated, incomplete, reasons, failed)
+		return assembleExport(root, statuses, items, providerTrunc, diagnostics, records, providerTruncated, incomplete, reasons, failed)
 	default:
 		return assembleRecords(action, statuses, diagnostics, records, warnings, limit, providerTruncated, incomplete, reasons, failed)
 	}
 }
 
 // assembleExport builds the export snapshot and fails closed on incompleteness.
-func assembleExport(root string, statuses []ProviderStatus, items [][]Record, diagnostics []Diagnostic,
-	records []Record, truncated, incomplete bool, reasons []string, failed bool) (Result, error) {
+func assembleExport(root string, statuses []ProviderStatus, items [][]Record, providerTrunc []bool,
+	diagnostics []Diagnostic, records []Record, truncated, incomplete bool, reasons []string, failed bool) (Result, error) {
 	merged := mergeRecords(records)
 	res := Result{
 		Action:      "export",
@@ -370,11 +381,20 @@ func assembleExport(root string, statuses []ProviderStatus, items [][]Record, di
 	if incomplete {
 		return res, newActionError("export", reasons, failed)
 	}
-	doc := exportDoc{Root: root, SchemaVersion: 1, Partial: false, Providers: make([]exportProvider, 0, len(statuses))}
+	doc := exportDoc{
+		Root:          root,
+		SchemaVersion: 1,
+		Partial:       false,
+		Truncated:     truncated,
+		Providers:     make([]exportProvider, 0, len(statuses)),
+	}
 	for i, st := range statuses {
 		ep := exportProvider{ProviderStatus: st}
 		if i < len(items) {
 			ep.Items = items[i]
+		}
+		if i < len(providerTrunc) {
+			ep.Truncated = providerTrunc[i]
 		}
 		doc.Providers = append(doc.Providers, ep)
 	}

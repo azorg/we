@@ -2240,6 +2240,7 @@ local function build(req)
 end
 
 ---Operation query: synchronize on demand and answer one structural action.
+---Export returns up to limit records ordered by path, start, id with truncated when more exist.
 ---@param req table Operation parameters with action, query and limit.
 ---@return table Query reply with status, records and truncated.
 local function query(req)
@@ -2290,6 +2291,17 @@ local function query(req)
         "SELECT " .. RECORD_COLUMNS .. " FROM records WHERE instr(lower(path), lower(?)) > 0 ORDER BY path, start LIMIT " .. tostring(limit),
         {q}, limit)
     end
+  end
+  if action == "export" then
+    local rows = select_records(db,
+      "SELECT " .. RECORD_COLUMNS .. " FROM records ORDER BY path, start, id LIMIT " .. tostring(limit + 1),
+      {}, limit + 1)
+    local truncated = false
+    if #rows > limit then
+      truncated = true
+      rows[#rows] = nil
+    end
+    return {status = status, records = rows, truncated = truncated}
   end
   return {status = status, records = records, truncated = false}
 end

@@ -326,6 +326,47 @@ func TestExtIndexCFamilyBuildQueryAndFreshness(t *testing.T) {
 	}
 }
 
+// TestExtIndexCFamilyExport checks the export snapshot of the reference
+// C-family provider: limit truncation and the complete ordered record list.
+func TestExtIndexCFamilyExport(t *testing.T) {
+	home, ws := setupCFamilyFixture(t)
+	dir := copyIndexCFamilyExtension(t, filepath.Join(home, "ext"))
+	res := loadCFamilyProvider(t, ws, dir)
+
+	build := cFamilySummary(t, runCFamily(t, res, idxsvc.Request{Action: "build"}))
+
+	limited := runCFamily(t, res, idxsvc.Request{Action: "export", Limit: 1})
+	cFamilyAssertNoLeak(t, "export limit", limited)
+	if !limited.Truncated || limited.Partial || len(limited.Records) != 1 {
+		t.Fatalf("export limit=1: partial=%t truncated=%t records=%d",
+			limited.Partial, limited.Truncated, len(limited.Records))
+	}
+	if !strings.Contains(string(limited.JSON), `"truncated":true`) ||
+		!strings.Contains(string(limited.JSON), `"schema-version":1`) ||
+		!strings.Contains(string(limited.JSON), `"items"`) {
+		t.Fatalf("export limit=1 json = %s", limited.JSON)
+	}
+
+	full := runCFamily(t, res, idxsvc.Request{Action: "export", Limit: 100})
+	cFamilyAssertNoLeak(t, "export full", full)
+	if full.Truncated || full.Partial || len(full.Records) != build.Records {
+		t.Fatalf("export limit=100: partial=%t truncated=%t records=%d build=%d",
+			full.Partial, full.Truncated, len(full.Records), build.Records)
+	}
+	for i := 1; i < len(full.Records); i++ {
+		prev, cur := full.Records[i-1], full.Records[i]
+		if prev.Path > cur.Path || (prev.Path == cur.Path && prev.Start > cur.Start) {
+			t.Fatalf("export records not ordered at %d: %+v then %+v", i, prev, cur)
+		}
+	}
+	if !cFamilyHasRecord(full.Records, "a.c", "helper", "func") {
+		t.Fatalf("export missing a.c helper: %+v", full.Records)
+	}
+	if strings.Contains(string(full.JSON), `"truncated":true`) {
+		t.Fatalf("export limit=100 unexpectedly truncated: %s", full.JSON)
+	}
+}
+
 // TestExtIndexCFamilyPartial checks incomplete input is surfaced as partial:
 // the build reports it, structural queries fail closed and refs stays usable.
 func TestExtIndexCFamilyPartial(t *testing.T) {

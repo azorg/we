@@ -1003,6 +1003,80 @@ func TestRunExport(t *testing.T) {
 	}
 }
 
+// TestRunExportTruncated checks that provider truncation sets the export
+// truncated flags without failing the snapshot, while partial replies still
+// fail closed.
+func TestRunExportTruncated(t *testing.T) {
+	p := &fakeProvider{
+		decl: goDecl("go-idx"),
+		reply: map[string]json.RawMessage{
+			"query": queryReply(t, StatusPartial, []Record{
+				{Path: "b.go", Start: 3, End: 4, Kind: "function", Name: "B"},
+				{Path: "a.go", Start: 1, End: 2, Kind: "function", Name: "A"},
+				{Path: "a.go", Start: 1, End: 2, Kind: "function", Name: "A"},
+			}, true),
+		},
+	}
+	// A partial reply status still fails closed for export.
+	regPartial := newTestRegistry(t, p)
+	if _, err := regPartial.Run(context.Background(), Request{Action: "export", Limit: 2}); !errors.Is(err, ErrPartial) {
+		t.Fatalf("export partial status err = %v, want ErrPartial", err)
+	}
+
+	complete := &fakeProvider{
+		decl: goDecl("go-idx"),
+		reply: map[string]json.RawMessage{
+			"query": queryReply(t, StatusComplete, []Record{
+				{Path: "b.go", Start: 3, End: 4, Kind: "function", Name: "B"},
+				{Path: "a.go", Start: 1, End: 2, Kind: "function", Name: "A"},
+				{Path: "a.go", Start: 1, End: 2, Kind: "function", Name: "A"},
+			}, true),
+		},
+	}
+	lua := &fakeProvider{
+		decl: luaDecl("lua-idx"),
+		reply: map[string]json.RawMessage{
+			"query": queryReply(t, StatusComplete, []Record{
+				{Path: "a.lua", Start: 1, End: 1, Kind: "function", Name: "C"},
+			}, false),
+		},
+	}
+	reg := newTestRegistry(t, complete, lua)
+	res, err := reg.Run(context.Background(), Request{Action: "export", Limit: 2})
+	if err != nil {
+		t.Fatalf("export truncated: %v", err)
+	}
+	if !res.Truncated || res.Partial {
+		t.Fatalf("export truncated result = partial:%t truncated:%t", res.Partial, res.Truncated)
+	}
+	if !strings.Contains(string(res.JSON), `"truncated":true`) {
+		t.Fatalf("export json lacks truncated: %s", res.JSON)
+	}
+	var doc exportDoc
+	if err := json.Unmarshal(res.JSON, &doc); err != nil {
+		t.Fatalf("unmarshal export: %v", err)
+	}
+	if !doc.Truncated || len(doc.Providers) != 2 || !doc.Providers[0].Truncated || doc.Providers[1].Truncated {
+		t.Fatalf("export doc truncation = %+v", doc)
+	}
+	if len(doc.Providers[0].Items) != 3 || doc.Providers[0].Items[0].Path != "a.go" ||
+		doc.Providers[0].Items[2].Path != "b.go" {
+		t.Fatalf("export provider items = %+v", doc.Providers[0].Items)
+	}
+	if doc.Providers[0].Records != 3 {
+		t.Fatalf("export provider records = %d, want 3 returned items", doc.Providers[0].Records)
+	}
+	wantPaths := []string{"a.go", "a.lua", "b.go"}
+	if len(res.Records) != len(wantPaths) {
+		t.Fatalf("export merged records = %+v, want %d deduplicated", res.Records, len(wantPaths))
+	}
+	for i, want := range wantPaths {
+		if res.Records[i].Path != want {
+			t.Fatalf("export record %d path = %q, want %q", i, res.Records[i].Path, want)
+		}
+	}
+}
+
 // TestRunMapDocsActionMapChecks contract operation mapping per action.
 func TestRunMapDocsActionMapChecks(t *testing.T) {
 	want := map[string]string{
