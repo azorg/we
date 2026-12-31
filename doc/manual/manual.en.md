@@ -81,11 +81,18 @@ for native PipeWire (select with `we say-player`). Put helper
 example `~/.local/bin/we-voice-helper`; `whisper-cli` with Silero VAD and the
 `ggml-base.bin` and `ggml-silero-v6.2.0.bin` weights (cache `~/.cache/we-voice`)
 are installed separately — read-aloud alone (`we say`, `we say-test`) does not
-need them. Checks: `we-voice-helper doctor`, `we say-test`, `we voice-level`;
-details in the `SKILL.md` of the `voice` extension. Declared capabilities of
+need them, while audio-file transcription (`/transcribe`, `we transcribe`)
+needs them together with `ffmpeg`. Checks: `we-voice-helper doctor`, `we say-test`, `we voice-level`,
+`we transcribe --help`; details in the `SKILL.md` of the `voice` extension. Declared capabilities of
 the unique `~/.we/ext/voice` installation are granted automatically
 (zero-config); the `/say-read` mode (`on`/`off`/`once`) is stored per workspace
-in `~/.we/ext-state/voice.json`.
+in `~/.we/ext-state/voice.json`. Audio-file transcription:
+`/transcribe [--lang auto|ru|en] [--model base|small] [--out FILE] FILE` in
+the TUI (the same form in the CLI — `we transcribe …`) locally transcribes a
+regular WAV/FLAC file into a new UTF-8 file (default next to the input with a
+`.txt` suffix) with progress and cancellation; an existing target is never
+overwritten and the source stays unchanged. Speaking a text file into WAV
+without playback — `/say --file FILE --out FILE.wav` (CLI `we say`).
 
 ## Quick start
 
@@ -2069,7 +2076,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we idx ...` | workspace index: `build/check/stats/search/sym/refs/file/map/docs/export/mcp` (per-provider SQLite store outside git, refreshed on demand) |
 | `we handbook ...` | embedded bilingual handbook: `list`, `<topic>`, `search <query>`, `manual/extensions/faq/features/readme/roadmap/man`, `full/all`, `export`, `--lang`, `--format`, `--json` |
 | `we init [dir] [--yes] [--claude]` | create project instructions `AGENTS.md` (and `CLAUDE.md` with `--claude`); explicit confirmation, no overwrite |
-| `we voice ... | we say ...` (flat commands) | voice commands: `we voice`, `voice-stop`, `voice-level`, `voice-lang`, `voice-model`, `voice-settings` — input; `say [--lang auto\|ru\|en\|mixed] [--file FILE] [--out FILE] [TEXT...]`, `say-test`, `say-list`, `say-select`, `say-read`, `say-engine`, `say-player`, `say-settings`, `say-stop` — output; `voice-shortcuts [NAME [KEY]\|reset\|--defaults]` and `voice-shortcuts-wizard` — `voice`/`say` hotkeys (single defaults table — SPEC-Y §9.1, also editable in `~/.we/ext-config/voice.yaml`); names match TUI `/voice-*` and `/say-*` |
+| `we voice ... | we say ...` (flat commands) | voice commands: `we voice`, `voice-stop`, `voice-level`, `voice-lang`, `voice-model`, `voice-settings` — input; `say [--lang auto\|ru\|en\|mixed] [--file FILE] [--out FILE] [TEXT...]`, `say-test`, `say-list`, `say-select`, `say-read`, `say-engine`, `say-player`, `say-settings`, `say-stop` — output; `transcribe [--lang auto\|ru\|en] [--model base\|small] [--out FILE] FILE` — file mode: WAV/FLAC to UTF-8 transcription (`/transcribe`); `voice-shortcuts [NAME [KEY]\|reset\|--defaults]` and `voice-shortcuts-wizard` — `voice`/`say` hotkeys (single defaults table — SPEC-Y §9.1, also editable in `~/.we/ext-config/voice.yaml`); names match TUI `/voice-*`, `/say-*` and `/transcribe` |
 | `we help [command]` | full help |
 
 ### Main options

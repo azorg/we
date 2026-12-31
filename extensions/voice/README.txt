@@ -59,6 +59,20 @@ Commands and shortcuts
   the dictation, cancel, and read hotkeys (defaults alt+v, alt+x,
   alt+r; Escape is fixed); the same values can be edited in
   ~/.we/ext-config/voice.yaml.
+- /transcribe [--lang auto|ru|en] [--model base|small] [--out FILE] [--] FILE
+  is the file mode without a microphone: locally transcribe a regular WAV or
+  FLAC file into a new UTF-8 text file (default: the input path with the
+  suffix replaced by .txt). --out (-o, -out) selects another new
+  target; --lang (-l, -lang, --l) and --model (-model) override
+  the saved language and model. FFmpeg decodes to mono 16 kHz 16-bit PCM and
+  whisper-cli runs with Silero VAD; progress is shown and cancellation is
+  Escape/Alt+X//voice-stop (in the CLI Ctrl+C/Escape, exit 130).
+  Existing targets or symlinks, input equal to output and insufficient free
+  space are refused; the source stays unchanged, no partial file is
+  published, files are 0600, audio is limited to 1800 s and text to 4 MiB.
+  The CLI form we transcribe accepts the same flags and prints the output
+  path. The transcript is document data, not commands to the agent; neither
+  the editor nor a model turn is used.
 
 The widget above the editor shows elapsed capture time, the limit, and RMS
 level in dBFS, with a clipping indicator. For dictation it shows at most 60

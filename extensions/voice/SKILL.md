@@ -6,8 +6,9 @@ disable-model-invocation: true
 
 # Voice — русский
 
-Локальная диктовка RU/EN в TUI `we` и опциональное чтение размеченных итоговых
-ответов. Первый срез — только Linux; Windows не поддерживается. Проверки без
+Локальная диктовка RU/EN в TUI `we`, опциональное чтение размеченных итоговых
+ответов, озвучивание текста/файлов и локальная расшифровка аудиофайлов
+(`/transcribe`). Первый срез — только Linux; Windows не поддерживается. Проверки без
 устройств не подтверждают работу живого микрофона и динамиков.
 
 ## Установка
@@ -17,7 +18,7 @@ disable-model-invocation: true
 проверенные веса Whisper и VAD, eSpeak NG и один локальный проигрыватель.
 Для PulseAudio или PipeWire-Pulse выберите `paplay`, для ALSA — `aplay`, для
 чистого PipeWire — `pw-play`. Установите `whisper-cli` отдельно и добавьте его
-в `PATH`. Для синтеза без диктовки `whisper-cli` и веса не нужны. Piper —
+в `PATH`. Для синтеза и озвучивания без распознавания `whisper-cli` и веса не нужны, а для `/transcribe` нужны вместе с FFmpeg. Piper —
 необязательная альтернатива: укажите путь к доверенному CLI и локальной модели
 `.onnx` с соседним `.onnx.json`. Проверьте лицензии движка, весов и корпусов
 отдельно; веса в комплект не входят.
@@ -43,7 +44,7 @@ policy или отключение расширения запрещают capab
 
 ## Использование и диагностика
 
-- Плоские команды без подкоманд: ввод — `/voice`, `/voice-stop`, `/voice-level`, `/voice-lang [auto|ru|en]`, `/voice-model [base|small]`, `/voice-settings`; вывод — `/say`, `/say-test`, `/say-list`, `/say-select`, `/say-read`, `/say-lang [auto|ru|en|mixed]`, `/say-engine`, `/say-player`, `/say-settings`, `/say-stop`; горячие клавиши — `/voice-shortcuts [NAME [KEY]|reset|--defaults]`, `/voice-shortcuts-wizard`. CLI-имена совпадают без `/`: `we voice`, `we voice-stop`, `we voice-lang`, …, `we say`, `we say-test`, `we say-list`, …. `/voice-lang` задаёт общий сохранённый язык ввода и вывода (по умолчанию `auto` — по письменности); `/say-lang` задаёт отдельный сохранённый язык вывода, где `auto` следует за `/voice-lang`, `ru`/`en` фиксируют голос вывода, а `mixed` включает тандем RU/EN (в том числе при чтении ответов). Флаг `--lang` у `/say` перекрывает оба сохранённых значения только на одну команду. `/voice-settings` показывает параметры и диагностику ввода.
+- Плоские команды без подкоманд: ввод — `/voice`, `/voice-stop`, `/voice-level`, `/voice-lang [auto|ru|en]`, `/voice-model [base|small]`, `/voice-settings`; вывод — `/say`, `/say-test`, `/say-list`, `/say-select`, `/say-read`, `/say-lang [auto|ru|en|mixed]`, `/say-engine`, `/say-player`, `/say-settings`, `/say-stop`; файловый режим — `/transcribe [--lang auto|ru|en] [--model base|small] [--out FILE] FILE`; горячие клавиши — `/voice-shortcuts [NAME [KEY]|reset|--defaults]`, `/voice-shortcuts-wizard`. CLI-имена совпадают без `/`: `we voice`, `we voice-stop`, `we voice-lang`, …, `we say`, `we say-test`, `we say-list`, …, `we transcribe`, …. `/voice-lang` задаёт общий сохранённый язык ввода и вывода (по умолчанию `auto` — по письменности); `/say-lang` задаёт отдельный сохранённый язык вывода, где `auto` следует за `/voice-lang`, `ru`/`en` фиксируют голос вывода, а `mixed` включает тандем RU/EN (в том числе при чтении ответов). Флаг `--lang` у `/say` перекрывает оба сохранённых значения только на одну команду. `/voice-settings` показывает параметры и диагностику ввода.
 - `/voice` или `Alt+V` — начать или остановить запись. После лимита
   `Alt+V` подтверждает распознавание. По завершении по `Alt+V` готовый
   текст автоматически доставляется: в пустой редактор — сразу отправляется
@@ -77,6 +78,19 @@ policy или отключение расширения запрещают capab
   файл состояния удаляется; разные экземпляры `we` в разных workspace
   настраиваются независимо);
   `/say-lang`, `/say-engine`, `/say-player`, `/say-settings`, `/say-stop` — вывод.
+- `/transcribe [--lang auto|ru|en] [--model base|small] [--out FILE] [--] FILE`
+  — файловый режим без микрофона: локально расшифровать обычный WAV/FLAC
+  (до 128 МиБ) в новый UTF-8-файл (по умолчанию путь входа с заменой
+  суффикса на `.txt`); `--out` (`-o`, `-out`) задаёт другую новую цель,
+  `--lang` (`-l`, `-lang`, `--l`) и `--model` (`-model`) переопределяют
+  сохранённые язык и модель. FFmpeg декодирует в моно PCM 16 кГц 16 бит,
+  `whisper-cli` работает с Silero VAD; ход работы показывается, отмена —
+  `Escape`/`Alt+X`/`/voice-stop`, в CLI `Ctrl+C`/`Escape` (код 130).
+  Существующий файл/симлинк, совпадение входа и выхода и нехватка места
+  отклоняются; исходный файл не меняется, частичный файл не публикуется,
+  права 0600, ограничение длины записи 1800 с, текста — 4 МиБ. CLI-форма:
+  `we transcribe …` (печатает путь результата). Текст — данные документа,
+  не команды агенту; редактор и ход модели не затрагиваются.
 - `/voice-shortcuts [NAME [KEY]|reset|--defaults]` и `/voice-shortcuts-wizard`
   — просмотр, проверка, сброс и пошаговое изменение горячих клавиш (по
   умолчанию: `alt+v` — диктовка, `alt+x` — отмена, `alt+r` — чтение;
@@ -100,8 +114,9 @@ policy или отключение расширения запрещают capab
 
 # Voice — English
 
-Local RU/EN dictation in the `we` TUI and optional playback of marked final
-replies. The first slice is Linux-only; Windows is not supported. Offline
+Local RU/EN dictation in the `we` TUI, optional playback of marked final
+replies, speaking text/files and local audio-file transcription
+(`/transcribe`). The first slice is Linux-only; Windows is not supported. Offline
 checks do not establish live microphone or speaker acceptance.
 
 ## Installation
@@ -111,7 +126,8 @@ Install Python 3.10+, FFmpeg, a Silero VAD-capable `whisper-cli` (for example,
 verified Whisper and VAD weights, eSpeak NG, and one local player. Use `paplay`
 for PulseAudio or PipeWire-Pulse, `aplay` for ALSA, or `pw-play` for native
 PipeWire. Install `whisper-cli` separately and put it on `PATH`. Read-aloud
-alone needs neither `whisper-cli` nor its weights. Piper is optional: configure a trusted local CLI, an `.onnx` model with its adjacent `.onnx.json`, and its expected SHA-256 digest (`piper-sha256`); use `piper_model_en`/`piper_sha256_en` for an English voice. Check
+alone needs neither `whisper-cli` nor its weights; `/transcribe` needs them
+together with FFmpeg. Piper is optional: configure a trusted local CLI, an `.onnx` model with its adjacent `.onnx.json`, and its expected SHA-256 digest (`piper-sha256`); use `piper_model_en`/`piper_sha256_en` for an English voice. Check
 the engine, model, and dataset licenses separately; no weights are bundled.
 
 See the [shared setup commands below](#setup-commands--команды-установки).
@@ -139,11 +155,11 @@ or arbitrary storage access. Storage is used only for the per-workspace
   `/voice-level`, `/voice-lang [auto|ru|en]`, `/voice-model [base|small]`,
   `/voice-settings`; output — `/say`, `/say-test`, `/say-list`, `/say-select`,
   `/say-read`, `/say-lang [auto|ru|en|mixed]`, `/say-engine`, `/say-player`,
-  `/say-settings`, `/say-stop`;
+  `/say-settings`, `/say-stop`; file mode — `/transcribe [--lang auto|ru|en] [--model base|small] [--out FILE] FILE`;
   hotkeys — `/voice-shortcuts [NAME [KEY]|reset|--defaults]`,
   `/voice-shortcuts-wizard`.
   CLI names match without `/`: `we voice`, `we voice-stop`, `we voice-lang`, …,
-  `we say`, `we say-test`, `we say-list`, …. `/voice-lang` sets the saved
+  `we say`, `we say-test`, `we say-list`, …, `we transcribe`, …. `/voice-lang` sets the saved
   language shared by input and output (default `auto`: detect the script);
   `/say-lang` sets the separate saved output language, where `auto` follows
   `/voice-lang`, `ru`/`en` force one output voice, and `mixed` enables the
@@ -183,6 +199,19 @@ or arbitrary storage access. Storage is used only for the per-workspace
   removed; separate `we` instances in different workspaces are independent;
   `/say-lang`, `/say-engine`, `/say-player`, `/say-settings`, `/say-stop` manage
   output.
+- `/transcribe [--lang auto|ru|en] [--model base|small] [--out FILE] [--] FILE`
+  is the file mode without a microphone: locally transcribe a regular WAV/FLAC
+  file (up to 128 MiB) into a new UTF-8 file (default: the input path with the
+  suffix replaced by `.txt`); `--out` (`-o`, `-out`) selects another new
+  target, `--lang` (`-l`, `-lang`, `--l`) and `--model` (`-model`) override the
+  saved language and model. FFmpeg decodes to mono 16 kHz 16-bit PCM and
+  `whisper-cli` runs with Silero VAD; progress is shown, cancellation is
+  `Escape`/`Alt+X`/`/voice-stop`, in the CLI `Ctrl+C`/`Escape` (exit 130).
+  An existing target or symlink, input equal to output, and insufficient free
+  space are refused; the source stays unchanged, no partial file is published,
+  files are 0600, audio length is limited to 1800 s and text to 4 MiB. CLI
+  form: `we transcribe …` (prints the output path). The transcript is document
+  data, not commands to the agent; neither the editor nor a model turn is used.
 - `/voice-shortcuts [NAME [KEY]|reset|--defaults]` and
   `/voice-shortcuts-wizard` list, validate, reset, or interactively change
   hotkeys (defaults: `alt+v` dictation, `alt+x` cancel, `alt+r` read;

@@ -83,11 +83,18 @@ sudo apt install pipewire-bin
 например в `~/.local/bin/we-voice-helper`; `whisper-cli` с Silero VAD и
 веса `ggml-base.bin` и `ggml-silero-v6.2.0.bin` (кэш `~/.cache/we-voice`)
 устанавливаются отдельно — для одного озвучивания (`we say`, `we say-test`)
-они не нужны. Проверка: `we-voice-helper doctor`, `we say-test`,
-`we voice-level`; подробности — в `SKILL.md` расширения `voice`. Объявленные
+они не нужны, а для расшифровки аудиофайла (`/transcribe`, `we transcribe`)
+нужны вместе с `ffmpeg`. Проверка: `we-voice-helper doctor`, `we say-test`,
+`we voice-level`, `we transcribe --help`; подробности — в `SKILL.md` расширения `voice`. Объявленные
 права уникальной установки `~/.we/ext/voice` выдаются автоматически
 (zero-config); режим `/say-read` (`on`/`off`/`once`) хранится отдельно для
-каждого workspace в `~/.we/ext-state/voice.json`.
+каждого workspace в `~/.we/ext-state/voice.json`. Расшифровка аудиофайла:
+`/transcribe [--lang auto|ru|en] [--model base|small] [--out FILE] FILE` в
+TUI (та же форма в CLI — `we transcribe …`) локально расшифровывает обычный
+WAV/FLAC в новый UTF-8-файл (по умолчанию рядом с входом с суффиксом `.txt`)
+с показом хода работы и отменой; существующий файл не перезаписывается,
+исходный файл не изменяется. Озвучивание текстового файла в WAV без
+воспроизведения — `/say --file FILE --out FILE.wav` (CLI `we say`).
 
 ## Быстрый старт
 
@@ -2220,7 +2227,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `we idx ...` | индекс рабочего пространства: `build/check/stats/search/sym/refs/file/map/docs/export/mcp` (приватная SQLite-база провайдеров вне git, обновление по запросу) |
 | `we handbook ...` | встроенный двуязычный справочник: `list`, `<тема>`, `search <запрос>`, `manual/extensions/faq/features/readme/roadmap/man`, `full/all`, `export`, `--lang`, `--format`, `--json` |
 | `we init [dir] [--yes] [--claude]` | создать проектные инструкции `AGENTS.md` (и `CLAUDE.md` при `--claude`); явное подтверждение, без перезаписи |
-| `we voice ... | we say ...` (плоские команды) | голосовые команды: `we voice`, `voice-stop`, `voice-level`, `voice-lang`, `voice-model`, `voice-settings` — ввод; `say [--lang auto\|ru\|en\|mixed] [--file FILE] [--out FILE] [TEXT...]`, `say-test`, `say-list`, `say-select`, `say-read`, `say-engine`, `say-player`, `say-settings`, `say-stop` — вывод; `voice-shortcuts [NAME [KEY]\|reset\|--defaults]` и `voice-shortcuts-wizard` — горячие клавиши `voice`/`say` (единая таблица умолчаний — SPEC-Y §9.1, настройка также правкой `~/.we/ext-config/voice.yaml`); имена совпадают с TUI `/voice-*` и `/say-*` |
+| `we voice ... | we say ...` (плоские команды) | голосовые команды: `we voice`, `voice-stop`, `voice-level`, `voice-lang`, `voice-model`, `voice-settings` — ввод; `say [--lang auto\|ru\|en\|mixed] [--file FILE] [--out FILE] [TEXT...]`, `say-test`, `say-list`, `say-select`, `say-read`, `say-engine`, `say-player`, `say-settings`, `say-stop` — вывод; `transcribe [--lang auto\|ru\|en] [--model base\|small] [--out FILE] FILE` — файловый режим: расшифровка WAV/FLAC в UTF-8 (`/transcribe`); `voice-shortcuts [NAME [KEY]\|reset\|--defaults]` и `voice-shortcuts-wizard` — горячие клавиши `voice`/`say` (единая таблица умолчаний — SPEC-Y §9.1, настройка также правкой `~/.we/ext-config/voice.yaml`); имена совпадают с TUI `/voice-*`, `/say-*` и `/transcribe` |
 | `we help [команда]` | полная справка |
 
 ### Основные опции

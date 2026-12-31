@@ -169,6 +169,18 @@ phrase, voice listing/selection, spoken answers (\fBsay-read
 [on|off|once|toggle|status]\fR; \fBonce\fR speaks the next answer, then
 turns reading off), engine/player settings and playback stop.
 .TP
+.B transcribe \fR[--lang auto|ru|en] [--model base|small] [--out FILE] [--] FILE
+Transcribe a regular \fB.wav\fR or \fB.flac\fR file locally into a new UTF-8
+text file (default: the input path with the \fB.txt\fR suffix;
+\fB--out\fR also accepts \fB-o\fR and \fB-out\fR) and print the output path.
+\fB--lang\fR also accepts \fB-l\fR, \fB-lang\fR and \fB--l\fR; \fB--model\fR
+also accepts \fB-model\fR. Existing targets and symlinks are refused, the
+source stays unchanged, progress is shown in the TUI, and cancellation leaves
+no partial file. Requires the optional local \fBwe-voice-helper\fR from
+\fBPATH\fR together with \fBffmpeg\fR, \fBwhisper-cli\fR with VAD and verified
+weights; no audio device, network or model request is used. Equivalent to
+\fB/transcribe\fR in the TUI.
+.TP
 .B minillm \fR[status]
 Print the availability of the local runtime pseudo-model \fBwe/minillm\fR
 and the \fBwe-minillm\fR executable: exit code 0 when available (a running
