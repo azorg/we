@@ -300,19 +300,45 @@ do
   table.sort(EXTENSIONS)
 end
 
+---Resolve the analyzer language of one extensionless Bash script by shebang.
+---Only the first line is inspected; known extensions take priority.
+---@param content string File content whose first line is probed.
+---@return string|nil Language name declared by the analyzer, or nil.
+local function classify_shebang(content)
+  if type(content) ~= "string" then
+    return nil
+  end
+  local line = string.match(content, "^([^\r\n]*)") or ""
+  if string.sub(line, 1, 2) ~= "#!" then
+    return nil
+  end
+  local rest = string.match(line, "^#!%s*(.-)%s*$") or ""
+  for _, want in ipairs({ "/bin/sh", "/bin/bash", "/usr/bin/env bash", "/usr/bin/env sh" }) do
+    if string.sub(rest, 1, #want) == want then
+      local tail = string.sub(rest, #want + 1)
+      local first = string.sub(tail, 1, 1)
+      if tail == "" or first == " " or first == "\t" then
+        return "bash"
+      end
+    end
+  end
+  return nil
+end
+
 ---Resolve the analyzer language of one workspace path by its extension.
 ---@param path string Slash-separated workspace path.
+---@param content string|nil File content used for extensionless shebang files.
 ---@return string|nil Language name declared by the analyzer, or nil.
-local function classify(path)
+local function classify(path, content)
   if type(path) ~= "string" then
     return nil
   end
   local name = string.match(path, "([^/]+)$") or path
   local ext = string.match(name, "%.([^.]+)$")
-  if ext == nil then
-    return nil
+  if ext ~= nil then
+    return EXT_LANGUAGE[string.lower(ext)]
   end
-  return EXT_LANGUAGE[string.lower(ext)]
+  return classify_shebang(content)
 end
 
 ---Report whether a host error message describes one skippable file.
@@ -465,12 +491,32 @@ local function load_db_files(db)
 end
 
 ---Scan the workspace for the extensions owned by this provider.
----@return table[] Dense list of file entries with path, size and mtime.
+---Extensionless shebang scripts are probed once for their first line; files
+---the provider cannot classify or the broker refuses are skipped instead of
+---failing the build.
+---@return table[] Dense list of file entries with path, size, mtime and content.
 local function scan_workspace()
   local reply = we.index.workspace.scan({extensions = EXTENSIONS})
   local files = {}
-  for i, row in ipairs(reply.files or {}) do
-    files[i] = {path = row.path, size = row.size, mtime = row.mtime}
+  for _, row in ipairs(reply.files or {}) do
+    local entry = {path = row.path, size = row.size, mtime = row.mtime}
+    local keep = true
+    if classify(entry.path) == nil then
+      local ok, content = pcall(we.index.workspace.read, entry.path)
+      if not ok then
+        if not skippable(tostring(content)) then
+          error(tostring(content), 0)
+        end
+        keep = false
+      elseif classify(entry.path, content) == nil then
+        keep = false
+      else
+        entry.content = content
+      end
+    end
+    if keep then
+      files[#files + 1] = entry
+    end
   end
   return files
 end
@@ -530,7 +576,7 @@ local function diff_files(scan, prints, dbfiles, full)
   for _, entry in ipairs(scan) do
     seen[entry.path] = true
     local print = prints[entry.path] or {sha = "", size = entry.size, mtime = entry.mtime}
-    local language = classify(entry.path)
+    local language = classify(entry.path, entry.content)
     if language == nil then
       error("unsupported index file extension", 0)
     end
@@ -583,7 +629,7 @@ local function files_fresh(scan, prints, dbfiles)
     if tostring(row.size) ~= tostring(print.size)
       or tostring(row.mtime) ~= tostring(print.mtime)
       or tostring(row.sha) ~= tostring(print.sha)
-      or tostring(row.language) ~= classify(entry.path) then
+      or tostring(row.language) ~= classify(entry.path, entry.content) then
       return false
     end
   end

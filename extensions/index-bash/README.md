@@ -187,11 +187,20 @@ Pure helpers exposed to the Lua unit tests.
 
 ## Functions and methods
 
-### `local classify(path)`
+### `local classify_shebang(content)`
+
+Resolve the analyzer language of one extensionless Bash script by shebang.
+Only the first line is inspected; known extensions take priority.
+
+- `@param content string File content whose first line is probed.`
+- `@return string|nil Language name declared by the analyzer, or nil.`
+
+### `local classify(path, content)`
 
 Resolve the analyzer language of one workspace path by its extension.
 
 - `@param path string Slash-separated workspace path.`
+- `@param content string|nil File content used for extensionless shebang files.`
 - `@return string|nil Language name declared by the analyzer, or nil.`
 
 ### `local skippable(message)`
@@ -266,8 +275,11 @@ Load every files table row, paging by path to respect the query cap.
 ### `local scan_workspace()`
 
 Scan the workspace for the extensions owned by this provider.
+Extensionless shebang scripts are probed once for their first line; files
+the provider cannot classify or the broker refuses are skipped instead of
+failing the build.
 
-- `@return table[] Dense list of file entries with path, size and mtime.`
+- `@return table[] Dense list of file entries with path, size, mtime and content.`
 
 ### `local fingerprint_paths(scan)`
 
