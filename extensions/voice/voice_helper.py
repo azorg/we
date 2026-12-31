@@ -389,6 +389,51 @@ def audio_input(raw: str) -> tuple[Path, int]:
     return path, size
 
 
+def repaired_wav(path: Path, folder: Path) -> Path:
+    """Decode a WAV with a stale data-chunk size from a private copy.
+
+    Recorders interrupted by SIGINT (for example arecord through PipeWire)
+    can leave the header claiming more samples than the file contains. FFmpeg
+    rejects such input with -xerror, so the private copy carries the actual
+    sizes; the source file is never touched and truly corrupt input still
+    fails.
+    """
+    try:
+        with regular_file(path) as file:
+            size = os.fstat(file.fileno()).st_size
+            if file.read(4) != b"RIFF":
+                return path
+            file.seek(8)
+            if file.read(4) != b"WAVE":
+                return path
+            offset = 12
+            while offset + 8 <= size:
+                file.seek(offset)
+                header = file.read(8)
+                if len(header) != 8:
+                    return path
+                chunk = header[:4]
+                declared = int.from_bytes(header[4:], "little")
+                if chunk == b"data":
+                    available = size - (offset + 8)
+                    if declared <= available or available <= 0 or available % 2:
+                        return path
+                    copy = folder / "source.wav"
+                    private_file(copy)
+                    with regular_file(path) as source, open(copy, "wb") as target:
+                        shutil.copyfileobj(source, target, 1024 * 1024)
+                    with open(copy, "r+b") as target:
+                        target.seek(4)
+                        target.write((size - 8).to_bytes(4, "little"))
+                        target.seek(offset + 4)
+                        target.write(available.to_bytes(4, "little"))
+                    return copy
+                offset += 8 + declared + (declared & 1)
+            return path
+    except (OSError, ValueError):
+        return path
+
+
 def transcript_out(raw: str, source: Path, source_size: int) -> Path:
     """Validate a new regular transcript target and its free-space budget."""
     if not raw or "\x00" in raw or len(raw) > 4096 or has_controls(raw):
@@ -1119,10 +1164,11 @@ class TranscribeJob:
     def start(self, source: str, out: str) -> None:
         input_path, input_size = audio_input(source)
         self.out_path = transcript_out(out, input_path, input_size)
+        decode_path = repaired_wav(input_path, self.folder) if input_path.suffix.lower() == ".wav" else input_path
         self.stage = "decode"
         self.spawn([
             self.ffmpeg, "-hide_banner", "-loglevel", "error", "-nostats", "-xerror",
-            "-i", str(input_path), "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
+            "-i", str(decode_path), "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
             "-f", "wav", str(self.wav),
         ], DECODE_TIMEOUT)
         self.emit_event("progress", stage="decode", percent=0)
@@ -2156,6 +2202,9 @@ args = sys.argv
 assert args[1:6] == ['-hide_banner', '-loglevel', 'error', '-nostats', '-xerror']
 source = Path(args[args.index('-i') + 1])
 assert source.is_file() and not source.is_symlink()
+raw = source.read_bytes()
+assert raw[:4] == b'RIFF' and raw[8:12] == b'WAVE' and raw[36:40] == b'data'
+assert int.from_bytes(raw[40:44], 'little') == len(raw) - 44
 assert args[args.index('-vn') + 1] == '-ar'
 assert args[args.index('-ar') + 1] == '16000'
 assert args[args.index('-ac') + 1] == '1'
@@ -2221,6 +2270,23 @@ text.write_bytes('Offline transcription тест.'.encode('utf-8'))
         peer.expect("progress", stage="transcribe", percent=100)
         peer.expect("done", path=str(target), bytes=len(payload), chars=len(expected))
         check(target.stat().st_mode & 0o777 == 0o600 and target.read_bytes() == payload)
+        check(not list(folder.glob("we-voice-*")))
+        stale = folder / "stale.wav"
+        raw = bytearray(wav.read_bytes())
+        raw[4:8] = (len(raw) - 8 + 32000).to_bytes(4, "little")
+        raw[40:44] = (len(raw) - 44 + 32000).to_bytes(4, "little")
+        stale_bytes = bytes(raw)
+        stale.write_bytes(stale_bytes)
+        stale.chmod(0o600)
+        stale_target = folder / "stale.txt"
+        peer.send("transcribe", file=str(stale), out=str(stale_target))
+        peer.expect("progress", stage="decode", percent=0)
+        peer.expect("progress", stage="decode", percent=100)
+        peer.expect("progress", stage="transcribe", percent=0)
+        peer.expect("progress", stage="transcribe", percent=50)
+        peer.expect("progress", stage="transcribe", percent=100)
+        peer.expect("done", path=str(stale_target), bytes=len(payload), chars=len(expected))
+        check(stale.read_bytes() == stale_bytes and stale_target.stat().st_mode & 0o777 == 0o600)
         check(not list(folder.glob("we-voice-*")))
         peer.send("transcribe", file=str(wav), out=str(target))
         peer.expect("error", code="output_exists")
