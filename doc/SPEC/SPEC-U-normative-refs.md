@@ -19,7 +19,7 @@
 | codewhale README | `https://github.com/codewhale-hq/Codewhale` (raw README) | обзор возможностей |
 | `ai-rnd` | установленный локально (REGULATION/шаблоны) | регламент/каркас/ADR/планы |
 | `xlog` | `github.com/azorg/xlog` v1.5.0 | штатный логгер (`D-12`) |
-| `cterm` | `github.com/azorg/cterm` (`pkg/yconf`, `confdoc`, `genconf`, `atomicwrite`, `duration`, `expandhome`, `flagoptional`, `pkg/vt` кандидат) | файл конфигурации/утилиты (`D-12`) |
+| `cterm` | `github.com/azorg/cterm` (`pkg/yconf`, `confdoc`, `genconf`, `atomicwrite`, `duration`, `expandhome`, `flagoptional`, `pkg/vt` кандидат)библиотека разбора VT/метрик клетки; встроенный просмотр в 0.0.2 не планируется — `D-318`) | файл конфигурации/утилиты (`D-12`) |
 | `cnet` | `pkg/xterm`, `internal/cmd` (CLI-апплеты) | CLI/REPL-слой и диспетчер (`D-13`, `D-14`) |
 | `cdialog` | `github.com/azorg/cdialog` | PTY-тесты/матрица паритета (подход) |
 
