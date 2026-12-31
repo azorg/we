@@ -28,6 +28,7 @@ import (
 	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/idxsvc"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/session"
@@ -79,6 +80,12 @@ type extHost struct {
 
 	renderersMu sync.Mutex
 	renderers   []extRendererSpec
+
+	// indexMu guards the index provider registry attached by an extension load.
+	indexMu sync.Mutex
+
+	// indexRegistry holds the index providers registered by loaded extensions.
+	indexRegistry *idxsvc.Registry
 
 	dbMu       sync.Mutex
 	dbManagers map[string]*extDBManager

@@ -1,1 +1,1 @@
-WORKING we-idx-s3 2026-12-31T11:10:56Z PLAN-0127 stage3: S0 docs, then S1-S3
+DONE we-fix-0186 2026-12-31T11:28:13Z BUG-0186/0187: symlinked agent dir supported in installedSettings and bwrap masks; regressions PASS; commit 5da6bc90

@@ -21,6 +21,7 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/idxsvc"
 	welog "github.com/azorg/we/internal/log"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
@@ -100,6 +101,10 @@ type extLoadResult struct {
 	shortcuts map[string]func(context.Context, ext.ShortcutEditor) (bool, error)
 	flags     map[string]*extFlagDecl
 	host      *extHost
+
+	// indexRegistry holds the index providers registered by loaded extensions;
+	// it is non-nil after registerExtensionToolsFullHost returns.
+	indexRegistry *idxsvc.Registry
 }
 
 func parseExtCommands(items []any) []extCommand {
@@ -560,6 +565,9 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 		return nil, err
 	}
 	res := &extLoadResult{flags: map[string]*extFlagDecl{}, host: host}
+	indexRegistry := idxsvc.NewRegistry(idxsvc.Options{})
+	res.indexRegistry = indexRegistry
+	host.setIndexRegistry(indexRegistry)
 	editorCheck := make(editorGrantCheck, 1)
 	warnings := append([]string(nil), discoveryWarnings...)
 	var commands []extCommand
@@ -808,6 +816,11 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 			target.hooks = hooks
 		}
 		registerExtFlags(res, host, target, m, regResp.Flags)
+		if lr, ok := rt.(*ext.LuaRuntime); ok {
+			if provider := indexProviderFromLua(m.Name, m, lr, rt, &warnings); provider != nil {
+				registerIndexProvider(indexRegistry, provider, m.Name, &warnings)
+			}
+		}
 		if lr, ok := rt.(*ext.LuaRuntime); ok && host.ui != nil && counts[m.Name] == 1 && userErr == nil && installedSettings(logAgentDir, it.Path, m) {
 			for raw, handler := range lr.ShortcutHandlers() {
 				key := config.NormalizeKeyName(raw)
