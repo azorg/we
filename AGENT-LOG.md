@@ -1,3 +1,10 @@
+## 2026-12-31 — PLAN-0122 закрыт: диктовка и озвучивание ответов (приёмка Автором, QA-0135)
+
+- По указанию Автора («Закрой PLAN-0122. Со своей стороны подтвержаю приёмку.»): PLAN-0122 переведён в ВЫПОЛНЕНО (S0–S4; приёмка Автором 2026-12-31), в план добавлен §7.7; создан протокол [QA-0135](doc/ai/qa/0135.plan-0122-closure.md); синхронизированы `doc/ai/plans/README.md`, `doc/ai/STATE.md` (строка «Голос»), `doc/ai/backlog/0005.voice-control.md` (РЕАЛИЗОВАНО, поле «Доказательство») и реестр `doc/ai/backlog/README.md`; карты обновлены `make index`.
+- Проверки: `go run ./tools/luatest extensions/voice` — 48/48 PASS; `python3 -B extensions/voice/voice_helper.py --self-test` — OK; `./bin/we ext lint extensions/voice` и `ext test` — ok; `go test ./internal/cmd -run 'TestSay|TestVoice'` — PASS; `make lua-check`, `make index-check`, `make ai-docs-check`, `make backlog-check`, `make doc-ids-check`, `make blanklines-check` — PASS.
+- Живые пробы 2026-12-31 (аудио не сохранялось): `we-voice-helper doctor` — `ok`, замечаний нет; `we say --lang ru` — поток `protocol-native.c` в реальном динамике (`pactl list short sink-inputs`); захват USB-микрофона (PulseAudio 17.0, `XDG_RUNTIME_DIR=/run/user/1000`): уровень −46…−25 dBFS, VAD сработал, `whisper-cli` `base` RU выдал связный русский текст. Прослушивание на слух, эхо, независимый речевой test, чистая установка Debian/Arch и нативная Windows — остатки S5, остаются `PARTIAL`.
+- Push выполнен по явному указанию Автора (`D-07`); правки другого исполнителя (`BUG-0185`) не затронуты и в коммит не входили.
+
 ## 2026-12-31 — BUG-0184: автoскрытие статуса расширения в футере (`ui.status-timeout-seconds`)
 
 - По сообщению Автора: статус расширения (`we.ui.setStatus`, например `Voice reading: off`) может «залипнуть» в футере навсегда; предложено ограничить время отображения (по умолчанию 5 с) или запретить вывод в футер.
