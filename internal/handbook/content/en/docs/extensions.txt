@@ -1084,6 +1084,130 @@ whitelisted token; `we.oauth.authorize_cancel(handle)` closes the flow. The
 flow never blocks Lua, expires after `timeout_ms` (100..900000,
 default 300000) and requires `permissions.auth` + `permissions.net`/`net-ask`.
 
+### Lua API reference
+
+This section summarizes every public Lua API name from
+SPEC-X; the names are present in this guide and
+are verified by `make lua-api-check` (`TestLuaAPISpecManualCompleteness`).
+Semantics, limits and permissions are described in the following sections. A
+call with a missing permission or invalid arguments raises a Lua error.
+
+#### Call context and tables
+
+`ctx` is the call context: `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms`
+(the call deadline), `ctx.request_id` and `ctx.route` (for HTTP/WebSocket
+requests). `we` and `we.json` are the API roots; `json` is the global alias of
+`we.json`.
+
+Module tables: `we.agent`, `we.auth`, `we.config`, `we.db`, `we.events`,
+`we.exec`, `we.fs`, `we.http`, `we.index`, `we.index.db`, `we.index.workspace`,
+`we.json`, `we.logger`, `we.model`, `we.net`, `we.oauth`, `we.providers`,
+`we.secrets`, `we.session`, `we.session.state`, `we.session.timer`,
+`we.settings`, `we.storage`, `we.task`, `we.time`, `we.ui`, `we.ws`.
+
+#### Global functions and helpers
+
+| Name | Purpose |
+|---|---|
+| `log`, `print`, `we.log` | in-memory log buffer (up to 200 lines); structured file logging is `we.logger.*` |
+| `we.permission(name)` | check whether `name` is granted in the manifest |
+| `on(event, handler)`, `we.events.on(event, handler)` | subscribe to a lifecycle event or hook |
+| `we.events.emit(name, payload)` | emit an internal extension event |
+| `json.encode(value)`, `json.decode(text)` | JSON helpers; aliases `we.json.encode`, `we.json.decode` |
+| `registerTool`, `registerCommand`, `registerShortcut`, `registerFlag`, `registerProvider`, `registerRenderer`, `registerMessageRenderer`, `registerEntryRenderer`, `registerToolRenderer` | register tools, commands, shortcuts, flags, providers and renderers; see the "Extension flags and commands", "Providers and renderers" and "Events and hooks" sections |
+
+#### Execution, tasks and time
+
+`we.exec` runs commands without a shell: `we.exec.capture(command, argv, opts)`
+and `we.exec.run(command, args)` run synchronously and return a string or an
+error; `we.exec.start(command, argv, opts)` starts a background process and
+returns a task identifier. `we.task` operates on a task: `we.task.status(id)`,
+`we.task.cancel(id)`, `we.task.result(id)`, `we.task.read(id)`,
+`we.task.readError(id)`, `we.task.write(id, data)`,
+`we.task.closeInput(id)`, `we.task.deliver(id, mode)`. `we.time` provides
+clocks and sleep: `we.time.unix_ms()`, `we.time.monotonic_ms()`,
+`we.time.sleep_ms(ms)`.
+
+#### Files, secrets and storage
+
+`we.fs.read(path)`, `we.fs.write(path, content)`, `we.fs.list(path)` operate in
+the workspace under `permissions.fs`. `we.secrets.get(name)` reads an
+environment variable from the `permissions.secrets` allowlist. `we.storage` is
+the extension store: `we.storage.get(key)`, `we.storage.set(key, value)`,
+`we.storage.delete(key)`, `we.storage.list(prefix?)`,
+`we.storage.namespace(name)`. A namespace object `ns` (returned by
+`we.storage.namespace`) has `ns.get(key)`, `ns.set(key, value)`,
+`ns.delete(key)`, `ns.list()`. `we.settings` holds manifest parameters:
+`we.settings.get(key)` (value and source), `we.settings.schema()`,
+`we.settings.set(key, value)` (requires `permissions.settings-write: true`).
+`we.config` holds host configuration: `we.config.get(key)`,
+`we.config.set(key, value)`, `we.config.schema()`.
+
+#### Network, servers and OAuth
+
+`we.net.request(url, opts?)` and background `we.net.requestAsync(url, opts)`
+(permissions `permissions.net`/`net-ask`). `we.http.serve(opts)` starts an
+HTTP(S)/WebSocket server; the server object `srv` has `srv:url()`, `srv:port()`
+and `srv:stop()`. `we.ws.connect(url, opts?)` returns a client connection
+`client` with `client:send(data, opts?)`, `client:receive(opts?)`,
+`client:close(code?, reason?)` and `client:subprotocol()`; on the server the
+WebSocket handler receives `conn` with `conn:send(data, opts?)`,
+`conn:close(code?, reason?)` and `conn:subprotocol()`, while `conn:receive` is
+an error stub (messages arrive through the `message` event).
+`we.oauth.device_start(opts)`, `we.oauth.token(opts)`,
+`we.oauth.authorize_start(opts)`, `we.oauth.authorize_poll(handle)` and
+`we.oauth.authorize_cancel(handle)` implement OAuth device flow and browser
+PKCE.
+
+#### Models, providers and agent
+
+`we.model.complete(messages, opts)`, `we.model.completeAsync(messages, opts)`,
+`we.model.stream(messages, opts)`, `we.model.list()`, `we.model.current()` and
+`we.model.select(ref)` require `permissions.model`. `we.agent.spawn(role, prompt, opts)`
+starts a subagent for a role allowed by `permissions.agent`;
+`we.session.messages()` returns a read-only copy of the current session
+messages. `we.providers.register(spec)` and `we.providers.remove(name)` manage
+dynamic providers (`permissions.providers: true`), while `we.auth.set`,
+`we.auth.status(provider)` and `we.auth.delete(provider)` manage provider
+authentication (`permissions.auth`).
+
+#### Session and UI
+
+`we.session.state.get(key)`, `we.session.state.set(key, value)`,
+`we.session.state.delete(key)` and `we.session.state.list()` hold branch
+session state (`permissions.session-state: true`). `we.session.timer.after(ms, fn)`
+and `we.session.timer.cancel(id)` provide one-shot live session timers.
+`we.ui` is the TUI UI bridge (available only in an active TUI): `we.ui.notify`,
+`we.ui.setStatus`, `we.ui.setWidget`, `we.ui.clearWidget`, `we.ui.setHeader`,
+`we.ui.setFooter`, `we.ui.setWorkingMessage`, `we.ui.setWorkingIndicator`,
+`we.ui.setHiddenThinkingLabel`; dialogs `we.ui.select`, `we.ui.confirm`,
+`we.ui.input`, `we.ui.editor`; overlay `we.ui.custom`, `we.ui.removeCustom`;
+editor in shortcut handlers — `we.ui.getEditorText`, `we.ui.setEditorText`,
+`we.ui.insertEditorText`.
+
+#### Logging
+
+`we.logger.flood(message, fields?)`, `we.logger.trace(message, fields?)`,
+`we.logger.debug(message, fields?)`, `we.logger.info(message, fields?)`,
+`we.logger.warn(message, fields?)` and `we.logger.error(message, fields?)`
+write structured records to `~/.we/logs/ext/<name>.log` with
+`permissions.log: true`.
+
+#### Databases
+
+`we.db.open(name)` returns a database handle with `db:exec(sql, params?)`,
+`db:query(sql, params?, max_rows?)`, `db:transaction(fn)`, `db:user_version()`,
+`db:set_user_version(n)` and `db:close()`; `we.db.list()` lists database names.
+A transaction handler receives a `tx` object with `tx:exec`, `tx:query`,
+`tx:user_version` and `tx:set_user_version`.
+
+#### Index
+
+For index providers: `we.index.register(spec)`, `we.index.workspace.scan(opts?)`,
+`we.index.workspace.read(path)`, `we.index.workspace.fingerprint(opts?)`,
+`we.index.db.open(opts)` and `we.index.db.size(opts)`; details are in the
+"Index providers" section.
+
 #### Lua coding standard
 
 Lua extensions follow the profile project documentation

@@ -1399,6 +1399,17 @@ regular и fullscreen TUI). Для TUI это запись кадра актив
   `tools/luaskill` (`TestCheckRepository`, `TestCheckDetectsAPIDrift`,
   `TestCheckDetectsStructuralDrift`), `make lua-skill-check`.
 
+- `REQ-EXT-074 (MUST)` **Полнота руководства автора расширений по Lua API.**
+  `doc/manual/extensions.ru.md` и `doc/manual/extensions.en.md` MUST содержать
+  справочник Lua API, покрывающий все публичные имена из [SPEC-X](SPEC-X-lua-api.md)
+  (функции, таблицы, поля `ctx` и методы объектов): каждое имя MUST встречаться
+  в руководстве токеном в обратных кавычках, а раздел MUST быть одинаков по
+  структуре в RU и EN. При добавлении, удалении или переименовании имени
+  руководство MUST обновляться в том же изменении; гейт `make lua-api-check`
+  (`TestLuaAPISpecManualCompleteness`) MUST завершаться кодом 1 при отсутствии
+  имени хотя бы в одном языке. Проверка: `TestLuaAPISpecManualCompleteness`,
+  `make lua-api-check`, `make docs-i18n-check`.
+
 **Отложенная Lua-работа (`REQ-EXT-072/073`).** Таймеры требуют отдельного
 булева разрешения (отсутствует/`false` по умолчанию) и действующего grant
 установленного расширения; доверие workspace на них не влияет. capability recovery или широкий режим его не заменяют. Одноразовая

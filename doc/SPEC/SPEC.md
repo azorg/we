@@ -2835,6 +2835,16 @@ CLI `we minillm [status]`, флаги `we run --minillm`/`we tui --minillm`
   Проверка: `make lua-api-check` в `make lua-check` (реальная VM, таблицы
   объектов, инвентари RU/EN и скил).
 
+- `REQ-EXT-074 (MUST)` **Полнота руководства автора расширений по Lua API.**
+  `doc/manual/extensions.ru.md` и `doc/manual/extensions.en.md` MUST содержать
+  справочник Lua API, покрывающий все публичные имена из [SPEC-X](SPEC-X-lua-api.md)
+  (функции, таблицы, поля `ctx` и методы объектов): каждое имя MUST встречаться
+  в руководстве токеном в обратных кавычках, структура RU и EN MUST совпадать.
+  При изменении Lua API руководство MUST обновляться в том же изменении; гейт
+  `make lua-api-check` (`TestLuaAPISpecManualCompleteness`) MUST завершаться
+  кодом 1 при отсутствии имени хотя бы в одном языке. Проверка:
+  `TestLuaAPISpecManualCompleteness`, `make lua-api-check`, `make docs-i18n-check`.
+
 - `REQ-EXT-072 (MUST)` **Одноразовые сессионные Lua-таймеры (D-253).**
   Go MUST обеспечивать явно разрешённую неблокирующую постановку и отмену
   адресного вызова в живой сессии, с конечными ресурсами и проверкой в

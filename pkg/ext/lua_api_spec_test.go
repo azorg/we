@@ -131,4 +131,71 @@ func TestLuaAPISpec(t *testing.T) {
 	t.Logf("%d functions, %d tables, %d methods", len(functions), len(tables), len(methods))
 }
 
+// manualTokens extracts backticked tokens from a manual, splitting signatures
+// into bare API names.
+func manualTokens(text string) map[string]bool {
+	set := map[string]bool{}
+	split := regexp.MustCompile(`[\s,()/;|<>\[\]{}]+`)
+	for _, span := range specNames(text) {
+		for _, token := range split.Split(span, -1) {
+			if token != "" {
+				set[token] = true
+			}
+		}
+	}
+	return set
+}
+
+// specInventory collects all public names declared in the SPEC-X inventories.
+func specInventory(t *testing.T, spec string) []string {
+	t.Helper()
+	var names []string
+	for _, block := range []string{"lua-functions", "lua-tables", "lua-context", "lua-methods"} {
+		names = append(names, specNames(specBlock(t, spec, block))...)
+	}
+	return names
+}
+
+// missingManualNames returns required names absent from the manual tokens.
+func missingManualNames(required []string, text string) []string {
+	tokens := manualTokens(text)
+	var missing []string
+	for _, name := range required {
+		if !tokens[name] {
+			missing = append(missing, name)
+		}
+	}
+	return missing
+}
+
+// TestLuaAPISpecManualCompleteness verifies REQ-EXT-074: every public name
+// from SPEC-X appears in both extension author guides. It also proves the
+// detector fails when a name is removed from a guide.
+func TestLuaAPISpecManualCompleteness(t *testing.T) {
+	read := func(path string) string {
+		// #nosec G304 -- fixed repository documentation paths from this test.
+		b, err := os.ReadFile(filepath.Join("../..", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	spec := read("doc/SPEC/SPEC-X-lua-api.md")
+	required := specInventory(t, spec)
+	if len(required) < 100 {
+		t.Fatalf("unexpected SPEC-X inventory size: %d", len(required))
+	}
+	for _, lang := range []string{"ru", "en"} {
+		path := "doc/manual/extensions." + lang + ".md"
+		if missing := missingManualNames(required, read(path)); len(missing) > 0 {
+			t.Errorf("%s: missing Lua API symbols (%d): %s", path, len(missing), strings.Join(missing, ", "))
+		}
+	}
+	// Negative control: a guide with a removed symbol must be reported.
+	stripped := strings.ReplaceAll(read("doc/manual/extensions.ru.md"), "`we.ui.confirm", "`we.ui.other")
+	if missing := missingManualNames(required, stripped); !slices.Contains(missing, "we.ui.confirm") {
+		t.Fatalf("negative control failed: removed symbol not reported (%v)", missing)
+	}
+}
+
 // EOF: "lua_api_spec_test.go"

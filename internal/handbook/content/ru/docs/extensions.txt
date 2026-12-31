@@ -1089,6 +1089,125 @@ loopback callback `127.0.0.1` и открывает authorization URL (PKCE S256
 flow. Flow не блокирует Lua, истекает по `timeout_ms` (100..900000, по
 умолчанию 300000) и требует `permissions.auth` + `permissions.net`/`net-ask`.
 
+### Справочник Lua API
+
+Этот раздел — сводка всех публичных имён Lua API по
+SPEC-X; эти имена присутствуют в руководстве и
+проверяются `make lua-api-check` (`TestLuaAPISpecManualCompleteness`). Семантика,
+лимиты и права подробно описаны в следующих разделах. Вызов функции с
+отсутствующим правом или неверными аргументами вызывает ошибку Lua.
+
+#### Контекст вызова и таблицы
+
+`ctx` — контекст вызова: `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms`
+(срок вызова), `ctx.request_id` и `ctx.route` (для HTTP/WebSocket-запросов).
+Таблицы `we` и `we.json` — корни API; `json` — глобальный алиас `we.json`.
+
+Таблицы модулей: `we.agent`, `we.auth`, `we.config`, `we.db`, `we.events`, `we.exec`, `we.fs`, `we.http`, `we.index`, `we.index.db`, `we.index.workspace`, `we.json`, `we.logger`, `we.model`, `we.net`, `we.oauth`, `we.providers`, `we.secrets`, `we.session`, `we.session.state`, `we.session.timer`, `we.settings`, `we.storage`, `we.task`, `we.time`, `we.ui`, `we.ws`.
+
+#### Глобальные функции и помощники
+
+| Имя | Назначение |
+|---|---|
+| `log`, `print`, `we.log` | буфер журнала расширения в памяти (до 200 строк); структурированный файл — `we.logger.*` |
+| `we.permission(name)` | проверить, выдано ли право `name` в манифесте |
+| `on(event, handler)`, `we.events.on(event, handler)` | подписка на событие/хук жизненного цикла |
+| `we.events.emit(name, payload)` | отправить внутреннее событие расширения |
+| `json.encode(value)`, `json.decode(text)` | JSON-помощники; алиасы `we.json.encode`, `we.json.decode` |
+| `registerTool`, `registerCommand`, `registerShortcut`, `registerFlag`, `registerProvider`, `registerRenderer`, `registerMessageRenderer`, `registerEntryRenderer`, `registerToolRenderer` | регистрация инструментов, команд, сочетаний, флагов, провайдеров и рендереров; подробности — в разделах «Флаги и команды», «Провайдеры и рендереры», «События и хуки» |
+
+#### Исполнение, задачи и время
+
+`we.exec` — команды без оболочки: `we.exec.capture(command, argv, opts)` и
+`we.exec.run(command, args)` (синхронно, возвращают строку или ошибку),
+`we.exec.start(command, argv, opts)` — фоновый процесс с идентификатором
+задачи. `we.task` — операции с задачей: `we.task.status(id)`,
+`we.task.cancel(id)`, `we.task.result(id)`, `we.task.read(id)`,
+`we.task.readError(id)`, `we.task.write(id, data)`,
+`we.task.closeInput(id)`, `we.task.deliver(id, mode)`. `we.time` —
+часы и пауза: `we.time.unix_ms()`, `we.time.monotonic_ms()`,
+`we.time.sleep_ms(ms)`.
+
+#### Файлы, секреты и хранилище
+
+`we.fs.read(path)`, `we.fs.write(path, content)`, `we.fs.list(path)` работают
+в рабочем каталоге (workspace) по `permissions.fs`. `we.secrets.get(name)`
+читает переменную окружения из allowlist `permissions.secrets`.
+`we.storage` — хранилище расширения: `we.storage.get(key)`,
+`we.storage.set(key, value)`, `we.storage.delete(key)`,
+`we.storage.list(prefix?)`, `we.storage.namespace(name)`. Объект
+пространства имён `ns` (результат `we.storage.namespace`) имеет методы
+`ns.get(key)`, `ns.set(key, value)`, `ns.delete(key)`, `ns.list()`.
+`we.settings` — параметры манифеста: `we.settings.get(key)` (значение и
+источник), `we.settings.schema()`, `we.settings.set(key, value)` (нужно
+`permissions.settings-write: true`). `we.config` — настройки хоста:
+`we.config.get(key)`, `we.config.set(key, value)`, `we.config.schema()`.
+
+#### Сеть, серверы, OAuth
+
+`we.net.request(url, opts?)` и фоновая `we.net.requestAsync(url, opts)`
+(права `permissions.net`/`net-ask`). `we.http.serve(opts)` поднимает
+HTTP(S)/WebSocket-сервер; объект сервера `srv` имеет методы `srv:url()`,
+`srv:port()`, `srv:stop()`. `we.ws.connect(url, opts?)` возвращает
+клиентское соединение `client` с методами `client:send(data, opts?)`,
+`client:receive(opts?)`, `client:close(code?, reason?)`,
+`client:subprotocol()`; на сервере обработчик WebSocket получает `conn` с
+`conn:send(data, opts?)`, `conn:close(code?, reason?)`,
+`conn:subprotocol()`, а `conn:receive` — заглушка с ошибкой (сообщения
+доставляются событием `message`). `we.oauth.device_start(opts)`,
+`we.oauth.token(opts)`, `we.oauth.authorize_start(opts)`,
+`we.oauth.authorize_poll(handle)`, `we.oauth.authorize_cancel(handle)` —
+OAuth device flow и браузерный PKCE.
+
+#### Модели, провайдеры и агент
+
+`we.model.complete(messages, opts)`, `we.model.completeAsync(messages, opts)`,
+`we.model.stream(messages, opts)`, `we.model.list()`, `we.model.current()`,
+`we.model.select(ref)` (право `permissions.model`).
+`we.agent.spawn(role, prompt, opts)` запускает субагента по роли `permissions.agent`;
+`we.session.messages()` возвращает копию сообщений текущей сессии.
+`we.providers.register(spec)`, `we.providers.remove(name)` управляют
+динамическими провайдерами (`permissions.providers: true`), `we.auth.set`,
+`we.auth.status(provider)`, `we.auth.delete(provider)` — учётными данными
+(`permissions.auth`).
+
+#### Сессия и UI
+
+`we.session.state.get(key)`, `we.session.state.set(key, value)`,
+`we.session.state.delete(key)`, `we.session.state.list()` — состояние ветви
+сессии (`permissions.session-state: true`). `we.session.timer.after(ms, fn)`,
+`we.session.timer.cancel(id)` — одноразовые таймеры живой сессии.
+`we.ui` — UI-мост TUI (доступен только при активном TUI): `we.ui.notify`,
+`we.ui.setStatus`, `we.ui.setWidget`, `we.ui.clearWidget`, `we.ui.setHeader`,
+`we.ui.setFooter`, `we.ui.setWorkingMessage`, `we.ui.setWorkingIndicator`,
+`we.ui.setHiddenThinkingLabel`; диалоги `we.ui.select`, `we.ui.confirm`,
+`we.ui.input`, `we.ui.editor`; оверлей `we.ui.custom`, `we.ui.removeCustom`;
+редактор в сочетании клавиш — `we.ui.getEditorText`,
+`we.ui.setEditorText`, `we.ui.insertEditorText`.
+
+#### Журналирование
+
+`we.logger.flood(message, fields?)`, `we.logger.trace(message, fields?)`,
+`we.logger.debug(message, fields?)`, `we.logger.info(message, fields?)`,
+`we.logger.warn(message, fields?)`, `we.logger.error(message, fields?)` —
+структурные записи в файл `~/.we/logs/ext/<name>.log` при
+`permissions.log: true`.
+
+#### Базы данных
+
+`we.db.open(name)` возвращает handle базы с методами `db:exec(sql, params?)`,
+`db:query(sql, params?, max_rows?)`, `db:transaction(fn)`, `db:user_version()`,
+`db:set_user_version(n)`, `db:close()`; `we.db.list()` — имена баз.
+Обработчик транзакции получает объект `tx` с методами `tx:exec`,
+`tx:query`, `tx:user_version`, `tx:set_user_version`.
+
+#### Индекс
+
+Для провайдеров индекса: `we.index.register(spec)`,
+`we.index.workspace.scan(opts?)`, `we.index.workspace.read(path)`,
+`we.index.workspace.fingerprint(opts?)`, `we.index.db.open(opts)`,
+`we.index.db.size(opts)` — подробности в разделе «Index-провайдеры».
+
 #### Стандарт кодирования Lua
 
 Для Lua-расширений принят профиль документация проекта
