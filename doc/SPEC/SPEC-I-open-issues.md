@@ -11,7 +11,7 @@
 
 | ID | Вопрос | Влияние | Владелец | Пересмотр |
 |---|---|---|---|---|
-| `OPEN-01` | Sandbox ОС (Landlock/seccomp/WS) для инструментов/расширений | безопасность | Автор/AI | после MVP |
+| `OPEN-01` | Sandbox ОС (Landlock/seccomp/WS) для инструментов/расширений — ЗАКРЫТ 2026-12-31 (`D-317`): Linux-песочница bubblewrap реализована (`internal/tools/sandbox.go`, `REQ-SEC-040`, ADR-0013, `require-sandbox` fail-closed); отдельные Landlock/seccomp в 0.0.2 не требуются; macOS — не цель проекта; Windows-песочница перенесена в `PLAN-0121`/`BL-0001` | безопасность | Автор | 0.0.2 |
 | `OPEN-02` | Точный JSON-RPC-контракт Go/Python-рантаймов (методы/потоки/лимиты) — ЗАКРЫТ 2026-12-21: JSON-RPC 2.0 stdio реализован (`initialize`/`register`/`invoke`/`event`/`shutdown`, лимиты/таймауты), `SPEC-D` §5.9, `pkg/ext/runtime.go`, тесты `runtime_test.go` | расширения | AI | этап 3 |
 | `OPEN-03` | SQLite для сессий/истории: нужен ли в MVP или после — ЗАКРЫТ 2026-12-21 (`D-107`): в 0.0.1 достаточно JSONL (экспорт/импорт обязателен), SQLite — после MVP при необходимости | данные | Автор | этап 2 |
 | `OPEN-04` | Перечень провайдеров MVP/OAuth (кроме OpenAI-compat + Anthropic) — ЗАКРЫТ 2026-12-19: `D-51` (API-key/env в 0.0.1, MCP OAuth по `D-35` в PLAN-0053, LLM OAuth отложен) | LLM | Автор | 0.0.1 |
@@ -43,6 +43,10 @@
   `TODO.md`, `doc/ai/debt/TECH-DEBT.md`.
 - Закрытые вопросы `OPEN-04/06/11/13/17` — решения `D-48..D-51` (см.
   `DECISIONS.md`); остальные `OPEN-*` заводятся в `TODO.md`/планах.
+- `OPEN-01` (2026-12-31): закрыт решением Автора `D-317` — Linux-песочница
+  bubblewrap реализована (`internal/tools/sandbox.go`, `REQ-SEC-040`,
+  ADR-0013), отдельные Landlock/seccomp в 0.0.2 не требуются, macOS — не
+  цель проекта, Windows-песочница входит в `PLAN-0121`/`BL-0001`.
 - `OPEN-16` (2026-12-22): fallback rich-рендера и изображений проверен
   живьём (`doc/ai/qa/0064.terminal-stand-checks.md`); решение Автора A
   (`D-148`): вопрос закрыт в 0.0.1 тремя срезами — S1
