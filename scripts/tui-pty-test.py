@@ -113,8 +113,8 @@ def main():
             print(out[-3000:])
             return 1
         os.write(master, b"\t")
-        out += read_until(master, "(2/66)", 5)
-        if "(2/66)" not in out:
+        out += read_until(master, "(2/67)", 5)
+        if "(2/67)" not in out:
             print("tui-pty-check: FAIL: /config root TAB did not cycle branches")
             print(out[-3000:])
             return 1

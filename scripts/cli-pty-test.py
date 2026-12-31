@@ -563,8 +563,8 @@ def config_tree_tmux_check(bin_path, tmp):
         for expected in (
             "Configuration  [config]",
             "(1/67) Show configuration",
-            "(4/66) Theme",
-            "(66/66) Limits",
+            "(4/67) Theme",
+            "(67/67) Limits",
         ):
             if expected not in full:
                 print(f"cli-pty-check: FAIL: implicit config branch tree missing {expected!r}: {full[-1600:]!r}")
@@ -575,10 +575,10 @@ def config_tree_tmux_check(bin_path, tmp):
                 return False
 
         tmux("send-keys", "-t", "tree", "BTab")
-        text = wait_text("tree", "selected: (66/66)")
+        text = wait_text("tree", "selected: (67/67)")
         if not text:
             return False
-        if "> (66/66) Limits" not in text:
+        if "> (67/67) Limits" not in text:
             print(f"cli-pty-check: FAIL: config branch Shift+Tab wrap missing selected item: {text[-1200:]!r}")
             return False
         tmux("send-keys", "-t", "tree", "Tab")
@@ -586,7 +586,7 @@ def config_tree_tmux_check(bin_path, tmp):
         if not text:
             return False
         tmux("send-keys", "-t", "tree", "Tab")
-        text = wait_text("tree", "selected: (2/66)")
+        text = wait_text("tree", "selected: (2/67)")
         if not text:
             return False
         tmux("send-keys", "-t", "tree", "BTab")
