@@ -81,6 +81,15 @@ function Test_Docs_Markdown()
   eq(prows[1].name, "Cut", "unclosed fence title")
   eq(prows[2]["end"], 4, "unclosed fence section end")
 
+  -- A backtick run with a backtick in its info string is inline text, not a
+  -- fence opener (CommonMark); the following fenced block stays balanced.
+  local inline, irows = hooks.parse_markdown(
+    "## Info\n\n```` ```mermaid ```` and more\n\n```bash\necho ok\n```\n\n## Next\n", "i.md")
+  eq(inline, "complete", "inline backticks are not a fence")
+  eq(irows[2].name, "Info", "inline info section")
+  eq(irows[2]["end"], 8, "inline info section end")
+  eq(irows[3].name, "Next", "section after inline info")
+
   local ok = pcall(hooks.normalize_rows,
     {{kind = "section", name = "x", start = 2, ["end"] = 1, level = 2}})
   eq(ok, false, "reversed range rejected")

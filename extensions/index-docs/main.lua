@@ -139,6 +139,11 @@ local function fence_open(line)
   if run < 3 then
     return nil
   end
+  -- CommonMark: the info string of a backtick fence must not contain backticks,
+  -- so a line with backticks in its info string is inline text, not a fence opener.
+  if ch == "`" and string.find(rest, "`", i, true) ~= nil then
+    return nil
+  end
   return ch, run
 end
 
@@ -357,7 +362,7 @@ end
 return {
   contract = 1,
   id = "docs",
-  version = 1,
+  version = 2,
   languages = {
     markdown = { extensions = { "md" }, kinds = { "doc", "section" } },
     txt = { extensions = { "txt" }, kinds = { "doc" } },

@@ -336,4 +336,26 @@ func TestExtIndexDocsPartial(t *testing.T) {
 	}
 }
 
+// TestExtIndexDocsInlineBacktickFence checks a CommonMark detail: a backtick
+// run with a backtick in its info string is inline text, not a fence opener,
+// so the following document stays complete.
+func TestExtIndexDocsInlineBacktickFence(t *testing.T) {
+	home, ws := setupDocsFixture(t)
+	writeDocsFixtureFile(t, ws, "inline.md",
+		"# Inline\n\n```` ```mermaid ```` and more\n\n```bash\necho ok\n```\n\n## Next\n")
+	dir := copyIndexDocsExtension(t, filepath.Join(home, "ext"))
+	res := loadDocsProvider(t, ws, dir)
+	buildOut, err := res.indexRegistry.Run(context.Background(), idxsvc.Request{Action: "build"})
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	if buildOut.Partial || buildOut.Providers[0].Status != idxsvc.StatusComplete {
+		t.Fatalf("build = %+v partial=%t, want complete", buildOut.Providers, buildOut.Partial)
+	}
+	sections := runDocsIndex(t, res, idxsvc.Request{Action: "file", Path: "inline.md", Limit: 50})
+	if !docsHasRecord(sections.Records, "inline.md", "Next", "section") {
+		t.Fatalf("sections = %+v, want Next heading after balanced fences", sections.Records)
+	}
+}
+
 // EOF: "ext_index_docs_test.go"
