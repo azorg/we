@@ -2671,12 +2671,16 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if uiSnap.footer != "" && !hasSubagents && !pager && s.compacting == nil && s.minillmRun == nil {
 		footerLines = strings.Split(uiSnap.footer, "\n")
 	}
+	var extraFooterLines []string
 	if uiSnap.status != "" {
-		footerLines = append(footerLines, " "+uiSnap.status)
+		extraFooterLines = append(extraFooterLines, " "+uiSnap.status)
 	}
 	if s.busy && !observing && !pager && (uiSnap.workingMessage != "" || uiSnap.workingIndicator != "") {
 		line := strings.TrimSpace(uiSnap.workingIndicator + " " + uiSnap.workingMessage)
-		footerLines = append(footerLines, " "+line)
+		extraFooterLines = append(extraFooterLines, " "+line)
+	}
+	if len(extraFooterLines) > 0 && (!hasSubagents || pager) {
+		footerLines = append(footerLines, extraFooterLines...)
 	}
 	// Bottom-docked subagent block (SPEC-T §2.1.9): the tab bar sits at the
 	// same row from the bottom on every tab, so exactly dockBelow footer
@@ -2698,8 +2702,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			dockBelow = len(footerLines)
 		}
 		split := len(footerLines) - dockBelow
-		dock := make([]string, 0, len(footerLines)+2)
+		dock := make([]string, 0, len(footerLines)+len(extraFooterLines)+2)
 		dock = append(dock, footerLines[:split]...)
+		dock = append(dock, extraFooterLines...)
+		extraCount := len(extraFooterLines)
 		inserted := 0
 		if observing && s.picker != "subagents" {
 			label := promptPanelLabelExpand
@@ -2721,10 +2727,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		footerLines = dock
 		tabLine = "" // rendered as part of the bottom-docked block
 		if observing && len(footerLines) > 0 && fullLayout {
-			obsLine2Offset = inserted + 1
+			obsLine2Offset = extraCount + inserted + 1
 		}
 		if s.subBadgeFooterLine >= split {
-			badgeShift = inserted
+			badgeShift = extraCount + inserted
 		}
 	}
 	footerHeight := len(footerLines)

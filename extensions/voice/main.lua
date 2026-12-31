@@ -1658,7 +1658,6 @@ local function shortcut_read()
   update_scope(scope())
   local status = voice_read("toggle")
   notify(status)
-  call(we.ui, "setStatus", status)
 end
 
 ---Optional keyboard and renderer binding flags; the host snapshots metadata before register().

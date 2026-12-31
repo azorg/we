@@ -1,3 +1,10 @@
+## 2026-12-31 — BUG-0183: статус расширения ломал нижний док вкладки субагента и залипал в футере
+
+- По сообщению Автора: вкладка субагента имела неверную раскладку футера (`Voice reading: off` под строкой 2, `sub:s2` над разделителем), сообщение `Voice reading: off` не должно оставаться в футере.
+- Причина: `internal/tui/tui.go` (`renderRawAt`) добавлял `uiSnap.status`/working в конец `footerLines`, а нижний док брал последние 2 строки как футер наблюдения, сдвигая `line1` в overflow и статус под полосу вкладок; `extensions/voice/main.lua` (`shortcut_read`) вызывал `setStatus` для разового сообщения `Voice reading: off/on` вдобавок к `notify`.
+- Исправление: дополнительные строки UI вынесены в `extraFooterLines` и вставляются в док выше разделителя/полосы вкладок (учтены `obsLine2Offset` и `badgeShift`); `shortcut_read` уведомляет только через `notify`, `setStatus` больше не вызывается.
+- Проверка: `go test ./internal/tui -count=1` PASS; `TestSubagentDockKeepsLayoutWithExtensionStatus` FAIL до / PASS после; `go run ./tools/luatest extensions/voice` PASS (`Test_Read_OptInAndAppend`); `make blanklines-check` ok; `go test ./internal/cmd -run 'TestSay|TestThen|TestExt' -count=1` PASS. Документы: [BUG-0183](doc/ai/bugs/0183.subagent-footer-extension-status.md). Push не выполнялся (`D-07`).
+
 ## 2026-12-31 — BUG-0182 / D-315: краткая справка о `we` в компактном профиле `we/minillm` (QA-0132)
 
 - По сообщению Автора после загрузки весов `we/minillm` (Qwen3-0.6B Q4_K_M): на вопрос «как настроить доступ к облачной модели из we?» модель отвечала выдуманными шагами (регистрация «в We», `{{model_id}}`-параметры). Причина: компактный профиль (`D-314`) убирает инструменты (включая `handbook`), навыки и `AGENTS.md`, а фактов о `we` в системном промпте не было; системный промпт 1360 байт.

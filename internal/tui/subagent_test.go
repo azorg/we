@@ -801,6 +801,74 @@ func TestSubagentTabBarDockedInCompactLayout(t *testing.T) {
 	}
 }
 
+func TestSubagentDockKeepsLayoutWithExtensionStatus(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Model: "p/m", Step: 1, MaxSteps: 3})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer", Model: "p/m", Step: 2, MaxSteps: 3})
+	s.ui = NewUIHost()
+	s.ui.SetStatus("Voice reading: off")
+	s.colors = false
+	layouts := []struct {
+		name       string
+		cols, rows int
+		full       bool
+	}{
+		{"full", 80, 24, true},
+		{"compact", 60, 20, false},
+	}
+	for _, layout := range layouts {
+		t.Run(layout.name, func(t *testing.T) {
+			for _, tab := range []string{"", "s2"} {
+				s.selectSubagentTab(tab)
+				f, err := os.CreateTemp(t.TempDir(), "status-dock-*")
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer func() { _ = f.Close() }()
+				s.renderRawAt(f, s.editBuffer, layout.cols, layout.rows)
+				frame := s.lastFrame
+				tabIdx := -1
+				for i, ln := range frame {
+					if strings.Contains(ln, "1 main") && strings.Contains(ln, "s2") {
+						tabIdx = i
+					}
+				}
+				wantTab := layout.rows - 2
+				if layout.full {
+					wantTab = layout.rows - 3
+				}
+				if tabIdx != wantTab {
+					t.Fatalf("tab %q: tab bar row = %d, want %d: %q", tab, tabIdx, wantTab, frame)
+				}
+				statusIdx := -1
+				for i, ln := range frame {
+					if strings.Contains(ln, "Voice reading: off") {
+						statusIdx = i
+					}
+				}
+				if statusIdx < 0 {
+					t.Fatalf("tab %q: status line missing: %q", tab, frame)
+				}
+				wantStatus := tabIdx - 1
+				if tab == "s2" {
+					wantStatus = tabIdx - 2
+				}
+				if statusIdx != wantStatus {
+					t.Errorf("tab %q: status line row = %d, want %d (above tab bar/separator): %q", tab, statusIdx, wantStatus, frame)
+				}
+				if tab == "s2" {
+					if !strings.HasPrefix(frame[tabIdx+1], "sub:s2 ") {
+						t.Errorf("observation footer line 1 = %q, want sub:s2 immediately below tab bar: %q", frame[tabIdx+1], frame)
+					}
+					if layout.full && !strings.Contains(frame[tabIdx+2], "read-only") {
+						t.Errorf("observation footer line 2 = %q, want read-only hint directly below line 1: %q", frame[tabIdx+2], frame)
+					}
+				}
+			}
+		})
+	}
+}
+
 func TestSubagentPromptPanelToggleMouseAndLayout(t *testing.T) {
 	s := newSubagentTestSession(t)
 	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Prompt: "inspect the repository\nand report findings"})
