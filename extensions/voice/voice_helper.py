@@ -548,12 +548,18 @@ def transcript(raw: bytes, limit: int = TEXT_MAX) -> tuple[str, str]:
 
 
 def level(pcm: bytes) -> tuple[float | None, bool]:
-    power = 0
+    """Measure the AC RMS level of one window; a constant DC offset is not signal."""
+    values = [sample for (sample,) in struct.iter_unpack("<h", pcm)]
+    if not values:
+        return None, False
+    mean = sum(values) / len(values)
+    power = 0.0
     clipping = False
-    for (sample,) in struct.iter_unpack("<h", pcm):
-        power += sample * sample
+    for sample in values:
+        delta = sample - mean
+        power += delta * delta
         clipping |= sample in (-32768, 32767)
-    db = 20 * math.log10(math.sqrt(power / (len(pcm) // 2)) / 32768) if power else None
+    db = 20 * math.log10(math.sqrt(power / len(values)) / 32768) if power > 0 else None
     return db, clipping
 
 
@@ -2089,9 +2095,13 @@ from pathlib import Path
 text = sys.stdin.buffer.read().strip()
 assert text not in b' '.join(os.fsencode(arg) for arg in sys.argv)
 assert sys.argv[1:7] == ['-b', '1', '-v', 'en-us', '-s', '150'] and sys.argv[-1] == '--stdin'
+def mark(path, value):
+    temp = path.with_name(path.name + '.tmp')
+    temp.write_text(value)
+    os.replace(temp, path)
 if text == b'wait here':
     if os.fork() == 0:
-        Path({str(marker)!r}).write_text(str(os.getpid()) + ' ' + str(os.getpgrp()))
+        mark(Path({str(marker)!r}), str(os.getpid()) + ' ' + str(os.getpgrp()))
     time.sleep(90)
 shutil.copyfile({str(wav)!r}, sys.argv[sys.argv.index('-w') + 1])
 """)
@@ -2104,7 +2114,10 @@ mode = Path(os.environ['HOME'], 'player-mode').read_bytes()
 if mode == b'fail':
     sys.exit(1)
 if mode == b'wait':
-    Path(os.environ['HOME'], 'playing').write_text(str(os.getpid()))
+    target = Path(os.environ['HOME'], 'playing')
+    temp = target.with_name(target.name + '.tmp')
+    temp.write_text(str(os.getpid()))
+    os.replace(temp, target)
     time.sleep(90)
 """)
     player_mode = folder / "player-mode"
@@ -2240,12 +2253,16 @@ assert source.stat().st_mode & 0o777 == text.stat().st_mode & 0o777 == 0o600
 with wave.open(str(source), 'rb') as reader:
     assert (reader.getnchannels(), reader.getsampwidth(), reader.getframerate()) == (1, 2, 16000)
 mode = Path(os.environ['HOME'], 'tx-mode').read_bytes()
+def mark(path, value):
+    temp = path.with_name(path.name + '.tmp')
+    temp.write_text(value)
+    os.replace(temp, path)
 if mode == b'whisper-long':
     if os.fork() == 0:
-        (home / 'whisper-child').write_text(str(os.getpid()))
+        mark(home / 'whisper-child', str(os.getpid()))
         time.sleep(90)
         os._exit(0)
-    (home / 'whisper-started').write_text(str(os.getpid()))
+    mark(home / 'whisper-started', str(os.getpid()))
     time.sleep(90)
 if mode == b'tx-silence':
     print('whisper_vad_segments_from_probs: Final speech segments after filtering: 0', file=sys.stderr)
@@ -2376,10 +2393,17 @@ def self_test() -> int:
                 with wave.open(audio) as reader:
                     check(reader.readframes(2 * RATE) == pcm)
             check(level(bytes(WINDOW)) == (None, False))
-            check(level(pcm[:WINDOW]) == (0.0, True))
-            db, clip = level(struct.pack("<h", 16384) * (WINDOW // 2))
+            check(level(pcm[:WINDOW]) == (None, True))
+            db, clip = level(struct.pack("<hh", 16384, -16384) * (WINDOW // 4))
             check(abs(db + 6.0206) < 0.001 and not clip)
             check(level(struct.pack("<h", 32767))[1] and not level(struct.pack("<h", -32767))[1])
+            # Live DC offset regression: a constant 7000 offset with quiet AC
+            # silence must read as silence instead of a false -13 dBFS signal.
+            dc = struct.pack("<h", 7000) * (WINDOW // 2)
+            check(level(dc) == (None, False))
+            mixed = struct.pack("<hh", 7032, 6968) * (WINDOW // 4)
+            quiet, quiet_clip = level(mixed)
+            check(quiet is not None and abs(quiet + 60.2) < 0.5 and not quiet_clip)
             stage = "text validation"
             for raw in (b"", b"   ", b" ...!?", b"THANK YOU! Thank you...", b"\xff", "Субтитры!".encode()):
                 check(transcript(raw) == ("", "silence"))
