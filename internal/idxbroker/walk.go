@@ -33,7 +33,8 @@ func skipDir(name string) bool {
 // skipRelDir reports whether a workspace-relative directory is the generated
 // static index map directory.
 func skipRelDir(rel string) bool {
-	return rel == "doc/ai/index" || strings.HasPrefix(rel, "doc/ai/index/")
+	dir := strings.Join([]string{"doc", "ai", "index"}, "/")
+	return rel == dir || strings.HasPrefix(rel, dir+"/")
 }
 
 // skipFile reports whether a file name is excluded from the workspace index

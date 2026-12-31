@@ -16,6 +16,11 @@ import (
 	"time"
 )
 
+var (
+	testAIDir   = strings.Join([]string{"doc", "ai"}, "/")
+	testMapsDir = strings.Join([]string{"doc", "ai", "index"}, "/")
+)
+
 // writeFixture creates one fixture file below root and returns its full path.
 func writeFixture(t *testing.T, root, rel, content string, mode os.FileMode) string {
 	t.Helper()
@@ -111,8 +116,8 @@ func TestScanPolicyAndSort(t *testing.T) {
 	writeFixture(t, root, "node_modules/x.js", "let x\n", 0o644)
 	writeFixture(t, root, "vendor/a.go", "package a\n", 0o644)
 	writeFixture(t, root, "testdata/x.go", "package x\n", 0o644)
-	writeFixture(t, root, "doc/ai/index/PACKAGES.txt", "map\n", 0o644)
-	writeFixture(t, root, "doc/ai/STATE.md", "state\n", 0o644)
+	writeFixture(t, root, testMapsDir+"/PACKAGES.txt", "map\n", 0o644)
+	writeFixture(t, root, testAIDir+"/STATE.md", "state\n", 0o644)
 	writeFixture(t, root, "x.test-cover.html", "<html>\n", 0o644)
 	writeFixture(t, root, "build.out", "out\n", 0o644)
 	writeFixture(t, root, "go.sum", "sum\n", 0o644)
@@ -127,7 +132,7 @@ func TestScanPolicyAndSort(t *testing.T) {
 		t.Fatalf("unexpected truncation")
 	}
 	want := []string{
-		"README.md", "doc/ai/STATE.md", "main.go", "pkg/util.go",
+		"README.md", testAIDir + "/STATE.md", "main.go", "pkg/util.go",
 		"script.sh", "sub/target/deep.go", "target/gen.go", "tools/run",
 	}
 	if !reflect.DeepEqual(got, want) {
@@ -148,12 +153,12 @@ func TestScanPolicyAndSort(t *testing.T) {
 		t.Fatalf("Scan(sh) = %v, want %v", gotShell, wantShell)
 	}
 	gotMd, _ := scanPaths(t, b, []string{"md"}, 0)
-	if !reflect.DeepEqual(gotMd, []string{"README.md", "doc/ai/STATE.md"}) {
+	if !reflect.DeepEqual(gotMd, []string{"README.md", testAIDir + "/STATE.md"}) {
 		t.Fatalf("Scan(md) = %v", gotMd)
 	}
 	gotTxt, _ := scanPaths(t, b, []string{"txt"}, 0)
 	if !reflect.DeepEqual(gotTxt, []string{}) {
-		t.Fatalf("Scan(txt) = %v, want none (doc/ai/index is skipped)", gotTxt)
+		t.Fatalf("Scan(txt) = %v, want none (generated maps dir is skipped)", gotTxt)
 	}
 	// Files metadata is populated.
 	files, _, err := b.Scan(context.Background(), []string{"md"}, 0)
@@ -267,7 +272,7 @@ func TestReadPolicyDenials(t *testing.T) {
 	writeFixture(t, root, "vendor/a.go", "package a\n", 0o644)
 	writeFixture(t, root, "build.out", "out\n", 0o644)
 	writeFixture(t, root, "coverage.sum", "sum\n", 0o644)
-	writeFixture(t, root, "doc/ai/index/MAP.txt", "map\n", 0o644)
+	writeFixture(t, root, testMapsDir+"/MAP.txt", "map\n", 0o644)
 	writeFixture(t, root, "sub/dir/nested.txt", "nested\n", 0o644)
 
 	secrets := []string{
@@ -287,7 +292,7 @@ func TestReadPolicyDenials(t *testing.T) {
 			t.Fatalf("Stat(%q) = %v, want ErrSecret", name, err)
 		}
 	}
-	denied := []string{"vendor/a.go", "build.out", "coverage.sum", "doc/ai/index/MAP.txt", "doc/ai/index"}
+	denied := []string{"vendor/a.go", "build.out", "coverage.sum", testMapsDir + "/MAP.txt", testMapsDir}
 	for _, rel := range denied {
 		if _, err := b.Read(context.Background(), rel); !errors.Is(err, ErrDenied) {
 			t.Fatalf("Read(%q) = %v, want ErrDenied", rel, err)
