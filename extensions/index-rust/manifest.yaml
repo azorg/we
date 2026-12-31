@@ -1,0 +1,18 @@
+name: index-rust
+version: 0.1.0
+api-version: "1"
+runtime: lua
+description:
+  en: Reference workspace index provider for Rust
+  ru: Эталонный index-провайдер рабочего пространства для Rust
+entry: main.lua
+permissions:
+  index: true
+provides:
+  index:
+    id: rust
+    contract: 1
+    languages:
+      rust: [rs]
+    kinds: [func, method, module, struct, enum, trait, ref]
+    actions: [build, query, status]
