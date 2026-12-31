@@ -101,6 +101,8 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.fs.write` — функция/поле Lua API (подробнее — `extensions`)
 - `we.http` — функция/поле Lua API (подробнее — `extensions`)
 - `we.http.serve` — функция/поле Lua API (подробнее — `extensions`)
+- `we.index` — функция/поле Lua API (подробнее — `extensions`)
+- `we.index.register` — функция/поле Lua API (подробнее — `extensions`)
 - `we.json` — функция/поле Lua API (подробнее — `extensions`)
 - `we.json.decode` — функция/поле Lua API (подробнее — `extensions`)
 - `we.json.encode` — функция/поле Lua API (подробнее — `extensions`)

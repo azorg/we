@@ -318,6 +318,19 @@ func Validate(m Manifest) []Diagnostic {
 			ds = append(ds, Diagnostic{Field: "permissions.db", Message: "expected boolean"})
 		}
 	}
+	if v, ok := m.Permissions["index"]; ok {
+		if _, ok := v.(bool); !ok {
+			ds = append(ds, Diagnostic{Field: "permissions.index", Message: "expected boolean"})
+		}
+	}
+	if _, ok := m.Provides["index"]; ok {
+		if granted, _ := m.Permissions["index"].(bool); !granted {
+			ds = append(ds, Diagnostic{Field: "permissions.index", Message: `index provider requires "permissions.index: true"`})
+		}
+		if _, _, err := ManifestIndexDecl(m); err != nil {
+			ds = append(ds, Diagnostic{Field: "provides.index", Message: err.Error()})
+		}
+	}
 	if rt == "lua" {
 		if err := m.Config.validate(); err != nil {
 			ds = append(ds, Diagnostic{Field: "config", Message: err.Error()})
@@ -348,7 +361,7 @@ func validateProvides(provides map[string]any) []Diagnostic {
 	if len(provides) == 0 {
 		return nil
 	}
-	allowed := map[string]bool{"tools": true, "commands": true, "hooks": true, "providers": true, "renderers": true, LuaRecoveryManifestKey: true}
+	allowed := map[string]bool{"tools": true, "commands": true, "hooks": true, "providers": true, "renderers": true, "index": true, LuaRecoveryManifestKey: true}
 	var ds []Diagnostic
 	keys := make([]string, 0, len(provides))
 	for k := range provides {
@@ -357,7 +370,7 @@ func validateProvides(provides map[string]any) []Diagnostic {
 	sort.Strings(keys)
 	for _, key := range keys {
 		if !allowed[key] {
-			ds = append(ds, Diagnostic{Field: "provides." + key, Message: "unknown provides key (want tools/commands/hooks/providers/renderers)"})
+			ds = append(ds, Diagnostic{Field: "provides." + key, Message: "unknown provides key (want tools/commands/hooks/providers/renderers/index)"})
 			continue
 		}
 		v := provides[key]

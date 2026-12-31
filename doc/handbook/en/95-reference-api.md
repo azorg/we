@@ -101,6 +101,8 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.fs.write` — Lua API function/field (details in `extensions`)
 - `we.http` — Lua API function/field (details in `extensions`)
 - `we.http.serve` — Lua API function/field (details in `extensions`)
+- `we.index` — Lua API function/field (details in `extensions`)
+- `we.index.register` — Lua API function/field (details in `extensions`)
 - `we.json` — Lua API function/field (details in `extensions`)
 - `we.json.decode` — Lua API function/field (details in `extensions`)
 - `we.json.encode` — Lua API function/field (details in `extensions`)

@@ -193,6 +193,9 @@ func Uninstall(root, name string) error
     validating its name and manifest. It refuses symlinks and paths outside
     root.
 
+func ValidIndexID(id string) bool
+    ValidIndexID reports whether id is a valid index provider identifier.
+
 func ValidateName(name string) error
     ValidateName checks an extension identifier against the manifest rules.
 
@@ -285,6 +288,20 @@ type ExtensionState struct {
 
 func LoadState(dir string) (ExtensionState, error)
     LoadState reads extension state (missing file => empty/default states).
+
+type IndexDecl struct {
+	ID        string
+	Contract  int
+	Languages map[string][]string
+	Kinds     []string
+	Actions   []string
+}
+    IndexDecl is the validated index provider declaration from provides.index.
+
+func ManifestIndexDecl(m Manifest) (IndexDecl, bool, error)
+    ManifestIndexDecl parses and validates the provides.index declaration.
+    It returns (decl, true, nil) when present and declared, (zero, false,
+    nil) when absent, and an error with a safe English message when invalid.
 
 type Info struct {
 	Name      string `json:"name"`
@@ -544,6 +561,10 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
 func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource string) string
     FilterToolCall runs the decision function under the VM lock. An empty action
     means failure; VM diagnostics never become tool results.
+
+func (r *LuaRuntime) IndexRegistration() (string, int, []string)
+    IndexRegistration returns the registered index provider id, contract version
+    and sorted operation names; id is empty when nothing is registered.
 
 func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]any) (json.RawMessage, error)
     Invoke calls invoke(name, arguments) and returns its JSON-encoded result.

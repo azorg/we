@@ -243,6 +243,9 @@ type LuaRuntime struct {
 	storage             map[string]any
 	dbHandles           map[string]DBHandle
 	dbTables            map[string]*lua.LTable
+	indexID             string
+	indexContract       int
+	indexHandlers       map[string]lua.LValue
 }
 
 // HasToolFilter reports explicit manifest opt-in, independent of register().
@@ -467,8 +470,9 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 		flagHandlers:       map[string]lua.LValue{}, rendererHandlers: map[string]lua.LValue{},
 		eventHandlers: map[string][]lua.LValue{}, storage: map[string]any{},
 		dbHandles: map[string]DBHandle{}, dbTables: map[string]*lua.LTable{},
-		httpServers: map[*luaHTTPServer]struct{}{},
-		wsClients:   map[*luaWSSession]struct{}{},
+		indexHandlers: map[string]lua.LValue{},
+		httpServers:   map[*luaHTTPServer]struct{}{},
+		wsClients:     map[*luaWSSession]struct{}{},
 	}
 	r.timerDeclared, _ = m.Permissions[luaTimerPermission].(bool)
 	if opts.TimerHost != nil && (r.timerDeclared || opts.TaskGrant != nil) {
@@ -533,6 +537,9 @@ func (r *LuaRuntime) init(ctx context.Context) error {
 	}
 	r.dbHandles = map[string]DBHandle{}
 	r.dbTables = map[string]*lua.LTable{}
+	r.indexID = ""
+	r.indexContract = 0
+	r.indexHandlers = map[string]lua.LValue{}
 	r.installAPI()
 	data, err := os.ReadFile(filepath.Join(r.dir, filepath.FromSlash(r.man.Entry)))
 	if err != nil {
@@ -616,6 +623,7 @@ func (r *LuaRuntime) installAPI() {
 	sessionTable := L.NewTable()
 	storageTable := L.NewTable()
 	eventsTable := L.NewTable()
+	indexTable := L.NewTable()
 	weTable := L.NewTable()
 	setLuaFields(weTable, map[string]lua.LValue{
 		"log":  L.NewFunction(logFn),
@@ -641,9 +649,14 @@ func (r *LuaRuntime) installAPI() {
 		"session":   sessionTable,
 		"storage":   storageTable,
 		"db":        r.dbTable(),
+		"index":     indexTable,
 		"settings":  r.settingsTable(),
 		"logger":    r.loggerTable(),
 		"events":    eventsTable,
+	})
+
+	setLuaFields(indexTable, map[string]lua.LValue{
+		"register": L.NewFunction(r.luaIndexRegister),
 	})
 
 	// Config capability API (schema-checked operations delegated to the host).
@@ -2809,6 +2822,9 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 			return nil, err
 		}
 		return r.marshalResult(v)
+	}
+	if strings.HasPrefix(name, "index:") {
+		return r.luaIndexInvoke(ctx, strings.TrimPrefix(name, "index:"), args)
 	}
 	if strings.HasPrefix(name, "command:") {
 		if fn, ok := r.commandHandlers[strings.TrimPrefix(name, "command:")]; ok {
