@@ -566,6 +566,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 	}
 	res := &extLoadResult{flags: map[string]*extFlagDecl{}, host: host}
 	indexRegistry := idxsvc.NewRegistry(idxsvc.Options{})
+	indexRegistry.SetRoot(workspace)
 	res.indexRegistry = indexRegistry
 	host.setIndexRegistry(indexRegistry)
 	editorCheck := make(editorGrantCheck, 1)

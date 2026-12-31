@@ -3,14 +3,14 @@
 package core
 
 import (
+	"context"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/tools"
 )
 
 // TestIdxReadOnlyPermissionClass verifies that the workspace index tool is
@@ -44,10 +44,6 @@ func TestIdxReadOnlyPermissionClass(t *testing.T) {
 
 func TestRunIdxRefsPermission(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("WEIDX_CACHE", t.TempDir())
-	if err := os.WriteFile(filepath.Join(root, "note.txt"), []byte("live needle\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	svc, err := perm.NewService(t.TempDir(), root)
 	if err != nil {
 		t.Fatal(err)
@@ -55,13 +51,24 @@ func TestRunIdxRefsPermission(t *testing.T) {
 	if _, err := svc.GrantDirective(perm.Project, "read-all", "", perm.Allow); err != nil {
 		t.Fatal(err)
 	}
+	// The built-in idx tool is gone (REQ-IDX-004); permission rules match the
+	// tool name, so a stub idx tool keeps the permission path covered.
+	reg := tools.NewRegistry()
+	reg.Register(tools.Tool{
+		Name:        "idx",
+		Description: "stub workspace index tool",
+		Schema:      map[string]any{"type": "object"},
+		Handler: func(context.Context, string, json.RawMessage, tools.Policy) (tools.Result, error) {
+			return tools.Result{Output: "note.txt:1: live needle"}, nil
+		},
+	})
 	query := func() llm.ContentBlock {
 		t.Helper()
 		fc := &fakeClient{responses: []*llm.Response{
 			{Content: []llm.ContentBlock{{Type: "tool_use", ID: "c1", Name: "idx", Input: json.RawMessage(`{"action":"refs","query":"needle"}`)}}},
 			{Content: []llm.ContentBlock{{Type: "text", Text: "done"}}},
 		}}
-		if _, err := Run(t.Context(), Options{WorkDir: root, Model: "m1", Client: fc, Permissions: svc}, "find references"); err != nil {
+		if _, err := Run(t.Context(), Options{WorkDir: root, Model: "m1", Client: fc, Permissions: svc, Registry: reg}, "find references"); err != nil {
 			t.Fatal(err)
 		}
 		return fc.reqs[1].Messages[2].Content.([]llm.ContentBlock)[0]

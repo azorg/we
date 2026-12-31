@@ -80,4 +80,22 @@ func (l Limits) maxSearchLines() int {
 	return DefaultMaxSearchLines
 }
 
+// SearchLines returns the effective default search line limit for ctx.
+func SearchLines(ctx context.Context) int {
+	return limitsFrom(ctx).maxSearchLines()
+}
+
+// OutputBytes returns the effective maximum tool output size for ctx.
+func OutputBytes(ctx context.Context) int {
+	return limitsFrom(ctx).maxOutputBytes()
+}
+
+// TruncateOutput caps text at max bytes with an explicit marker.
+func TruncateOutput(text string, max int) string {
+	if max <= 0 || len(text) <= max {
+		return text
+	}
+	return text[:max] + "\n...[truncated]"
+}
+
 // EOF: "limits.go"

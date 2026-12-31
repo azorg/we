@@ -94,12 +94,17 @@ func ensureDirPortable(path string) error {
 	return nil
 }
 
+// O_NOFOLLOW is not defined on non-Unix platforms; the portable path relies on
+// an Lstat chain check and exclusive O_EXCL creation instead.
+const O_NOFOLLOW = 0
+
 // prepareFilePortable validates or creates the database file without
 // following a final symlink.
 func prepareFilePortable(path string) error {
 	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
-		f, cerr := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, 0o600)
+		createFlags := os.O_RDWR | os.O_CREATE | os.O_EXCL | O_NOFOLLOW
+		f, cerr := os.OpenFile(path, createFlags, 0o600)
 		if cerr != nil {
 			return fmt.Errorf("%w: create store database: %v", ErrBoundary, cerr)
 		}
@@ -118,7 +123,7 @@ func prepareFilePortable(path string) error {
 	if !info.Mode().IsRegular() {
 		return fmt.Errorf("%w: store database is not a regular file", ErrBoundary)
 	}
-	f, oerr := os.OpenFile(path, os.O_RDWR, 0)
+	f, oerr := os.OpenFile(path, os.O_RDWR|O_NOFOLLOW, 0)
 	if oerr != nil {
 		return fmt.Errorf("%w: open store database: %v", ErrBoundary, oerr)
 	}

@@ -157,7 +157,7 @@ func (d *DB) Begin(ctx context.Context) error
 ```
 
 <a name="DB.Close"></a>
-### func (*DB) [Close](<db.go#L438-L455>)
+### func (*DB) [Close](<db.go#L441-L458>)
 
 Close rolls back an active transaction and closes the connection; further
 calls return an error.
@@ -210,7 +210,7 @@ func (d *DB) Rollback(ctx context.Context) error
 ```
 
 <a name="DB.SetUserVersion"></a>
-### func (*DB) [SetUserVersion](<db.go#L402-L434>)
+### func (*DB) [SetUserVersion](<db.go#L405-L437>)
 
 SetUserVersion sets PRAGMA user_version to a non-negative 31-bit value.
 
@@ -219,7 +219,7 @@ func (d *DB) SetUserVersion(ctx context.Context, version int64) error
 ```
 
 <a name="DB.UserVersion"></a>
-### func (*DB) [UserVersion](<db.go#L385-L399>)
+### func (*DB) [UserVersion](<db.go#L388-L402>)
 
 UserVersion returns PRAGMA user_version for migrations.
 

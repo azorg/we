@@ -336,6 +336,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		for _, w := range host.applyProvidersToConfig(&cfg) {
 			outWritef(streams.Stderr, "we run: %s\n", w)
 		}
+		registerIndexTool(registry, extRes.indexRegistry)
 	}
 	extDispatch := extRes.dispatch
 	if extDispatch == nil {

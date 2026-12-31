@@ -362,16 +362,16 @@ arch-check: ## architecture boundary gate (doc/ai/quality/ARCH-RULES.tsv)
 sast-gate: ## secret scan and SAST baseline gate
 	@bash scripts/sast-gate.sh
 
-# index - code and documentation index for agents (internal/idx, we idx):
-# cache outside git, maps doc/ai/index/{PACKAGES,DOCS}.txt - in git.
+# index - code and documentation index for agents (internal/idxmaps, we idx):
+# static maps doc/ai/index/{PACKAGES,DOCS}.txt - in git.
 index: ## rebuild static index maps (doc/ai/index, indexmaps)
 	@$(GO) run ./tools/indexmaps -root . -write
 
 index-check: ## verify static index maps match the tree (no writes; indexmaps)
 	@$(GO) run ./tools/indexmaps -root .
 
-index-test: ## internal/idx unit tests
-	@$(GO) test ./internal/idx
+index-test: ## workspace index facade packages unit tests
+	@$(GO) test ./internal/idxsvc ./internal/idxbroker ./internal/idxstore ./internal/idxmaps
 
 secdev-check: ## secure development artifacts, checklist and skills gate
 	@$(PY) scripts/secdev-check.py --root .

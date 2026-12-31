@@ -50,8 +50,17 @@ func OptionalBuiltinNames() []string
     OptionalBuiltinNames lists built-in tools that are registered but inactive
     by default until explicitly enabled (for example via /web on or --tools).
 
+func OutputBytes(ctx context.Context) int
+    OutputBytes returns the effective maximum tool output size for ctx.
+
 func SandboxKind() string
     SandboxKind reports the active OS sandbox backend ("linux-bwrap" or "none").
+
+func SearchLines(ctx context.Context) int
+    SearchLines returns the effective default search line limit for ctx.
+
+func TruncateOutput(text string, max int) string
+    TruncateOutput caps text at max bytes with an explicit marker.
 
 func WebToolsEnabled(ctx context.Context) bool
     WebToolsEnabled reports whether built-in web tools are enabled in ctx.
@@ -181,9 +190,10 @@ type Registry struct {
     Registry is the tool registry component used by the agent loop.
 
 func NewBuiltins() *Registry
-    NewBuiltins returns a registry with read, write, edit, bash, grep, find,
-    ls, idx, web_search and web_fetch. Web tools are optional and inactive by
-    default; use NewDefaultBuiltins when only default-active tools are wanted.
+    NewBuiltins returns a registry with read, write, edit, bash, grep, find and
+    ls. Web tools are optional and inactive by default; use NewDefaultBuiltins
+    when only default-active tools are wanted. The idx tool is registered by the
+    command layer only while an index provider is active.
 
 func NewDefaultBuiltins() *Registry
     NewDefaultBuiltins returns the default-active built-in tools without

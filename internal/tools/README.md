@@ -19,7 +19,10 @@ under the active permission mode before calling Execute.
 - [func ContainsSecretContent](#ContainsSecretContent)
 - [func InstallShellRunner](#InstallShellRunner)
 - [func OptionalBuiltinNames](#OptionalBuiltinNames)
+- [func OutputBytes](#OutputBytes)
 - [func SandboxKind](#SandboxKind)
+- [func SearchLines](#SearchLines)
+- [func TruncateOutput](#TruncateOutput)
 - [func WebToolsEnabled](#WebToolsEnabled)
 - [func WithLimits](#WithLimits)
 - [func WithPrivGuard](#WithPrivGuard)
@@ -158,6 +161,15 @@ by default until explicitly enabled (for example via /web on or --tools).
 func OptionalBuiltinNames() []string
 ```
 
+<a name="OutputBytes"></a>
+## func [OutputBytes](<limits.go#L89-L91>)
+
+OutputBytes returns the effective maximum tool output size for ctx.
+
+```go
+func OutputBytes(ctx context.Context) int
+```
+
 <a name="SandboxKind"></a>
 ## func [SandboxKind](<sandbox.go#L21-L27>)
 
@@ -165,6 +177,24 @@ SandboxKind reports the active OS sandbox backend ("linux-bwrap" or "none").
 
 ```go
 func SandboxKind() string
+```
+
+<a name="SearchLines"></a>
+## func [SearchLines](<limits.go#L84-L86>)
+
+SearchLines returns the effective default search line limit for ctx.
+
+```go
+func SearchLines(ctx context.Context) int
+```
+
+<a name="TruncateOutput"></a>
+## func [TruncateOutput](<limits.go#L94-L99>)
+
+TruncateOutput caps text at max bytes with an explicit marker.
+
+```go
+func TruncateOutput(text string, max int) string
 ```
 
 <a name="WebToolsEnabled"></a>
@@ -403,18 +433,19 @@ type Registry struct {
 ```
 
 <a name="NewBuiltins"></a>
-### func [NewBuiltins](<builtins.go#L24-L135>)
+### func [NewBuiltins](<builtins.go#L25-L122>)
 
-NewBuiltins returns a registry with read, write, edit, bash, grep, find,
-ls, idx, web_search and web_fetch. Web tools are optional and inactive by
-default; use NewDefaultBuiltins when only default-active tools are wanted.
+NewBuiltins returns a registry with read, write, edit, bash, grep, find
+and ls. Web tools are optional and inactive by default; use
+NewDefaultBuiltins when only default-active tools are wanted. The idx tool
+is registered by the command layer only while an index provider is active.
 
 ```go
 func NewBuiltins() *Registry
 ```
 
 <a name="NewDefaultBuiltins"></a>
-### func [NewDefaultBuiltins](<builtins.go#L139-L155>)
+### func [NewDefaultBuiltins](<builtins.go#L126-L142>)
 
 NewDefaultBuiltins returns the default-active built-in tools without
 optional tools such as web_search/web_fetch (off by default, REQ-TOOL-004).

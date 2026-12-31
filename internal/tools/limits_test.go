@@ -52,4 +52,31 @@ func TestToolLimitsApplyToReadBashGrep(t *testing.T) {
 	}
 }
 
+// TestToolLimitHelpers covers the exported limit and truncation helpers used
+// by facade-backed tools.
+func TestToolLimitHelpers(t *testing.T) {
+	if got := SearchLines(context.Background()); got != DefaultMaxSearchLines {
+		t.Errorf("default SearchLines = %d, want %d", got, DefaultMaxSearchLines)
+	}
+	if got := OutputBytes(context.Background()); got != DefaultMaxOutputBytes {
+		t.Errorf("default OutputBytes = %d, want %d", got, DefaultMaxOutputBytes)
+	}
+	ctx := WithLimits(context.Background(), Limits{MaxSearchLines: 7, MaxOutputBytes: 5})
+	if got := SearchLines(ctx); got != 7 {
+		t.Errorf("SearchLines = %d, want 7", got)
+	}
+	if got := OutputBytes(ctx); got != 5 {
+		t.Errorf("OutputBytes = %d, want 5", got)
+	}
+	if got := TruncateOutput("abcdefghij", 4); got != "abcd\n...[truncated]" {
+		t.Errorf("TruncateOutput = %q", got)
+	}
+	if got := TruncateOutput("short", 10); got != "short" {
+		t.Errorf("TruncateOutput short = %q", got)
+	}
+	if got := TruncateOutput("short", 0); got != "short" {
+		t.Errorf("TruncateOutput zero max = %q", got)
+	}
+}
+
 // EOF: "limits_test.go"

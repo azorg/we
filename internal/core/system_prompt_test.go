@@ -69,7 +69,6 @@ func TestSystemPromptSectionsOrder(t *testing.T) {
 		"Platform: " + runtime.GOOS,
 		"Date: 2026-12-23",
 		"`read` to inspect files",
-		"`idx` before `grep`",
 		"Batch related edits to one file in a single `edit` call.",
 		"Shell guard: command substitution `$(...)`",
 		"Never read or copy secret-like paths",
@@ -80,6 +79,30 @@ func TestSystemPromptSectionsOrder(t *testing.T) {
 		if !strings.Contains(system, want) {
 			t.Errorf("system prompt missing %q:\n%s", want, system)
 		}
+	}
+}
+
+// TestSystemPromptIdxGuidanceFollowsRegistry verifies that the idx guidance
+// appears only when the registry contains the facade-backed idx tool.
+func TestSystemPromptIdxGuidanceFollowsRegistry(t *testing.T) {
+	dir := t.TempDir()
+	base := Options{WorkDir: dir, Model: "m1", Now: fixedNow}
+	req, err := PreviewRequest(base, "hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(req.System, "`idx` before `grep`") {
+		t.Fatalf("default prompt must not advertise idx:\n%s", req.System)
+	}
+	reg := tools.NewDefaultBuiltins()
+	reg.Register(tools.Tool{Name: "idx", Description: "workspace index", Schema: map[string]any{"type": "object"}})
+	base.Registry = reg
+	req, err = PreviewRequest(base, "hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(req.System, "`idx` before `grep`") {
+		t.Errorf("prompt with idx tool missing guidance:\n%s", req.System)
 	}
 }
 
