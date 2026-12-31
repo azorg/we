@@ -60,7 +60,7 @@ func validateDecl(d Decl) error {
 	}
 	seenExt := make(map[string]string, len(d.Languages))
 	for lang, exts := range d.Languages {
-		if !declTokenRe.MatchString(lang) {
+		if !declIDRe.MatchString(lang) {
 			return fmt.Errorf("provider %q: invalid language name %q", d.ID, lang)
 		}
 		if len(exts) == 0 {

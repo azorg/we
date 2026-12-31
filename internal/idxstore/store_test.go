@@ -1109,4 +1109,24 @@ func TestContextCancellation(t *testing.T) {
 	}
 }
 
+// TestQuotaEnvOverride checks the WEIDX_QUOTA_MB override for unset quota.
+func TestQuotaEnvOverride(t *testing.T) {
+	t.Setenv("WEIDX_QUOTA_MB", "3")
+	store, err := New(Options{BaseDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if store.quotaBytes != 3<<20 {
+		t.Fatalf("quota = %d, want %d", store.quotaBytes, 3<<20)
+	}
+	t.Setenv("WEIDX_QUOTA_MB", "0")
+	if _, err := New(Options{BaseDir: t.TempDir()}); err != nil {
+		t.Fatalf("invalid env quota must be ignored: %v", err)
+	}
+	store, err = New(Options{BaseDir: t.TempDir(), QuotaBytes: 1 << 20})
+	if err != nil || store.quotaBytes != 1<<20 {
+		t.Fatalf("explicit quota ignored: %v %d", err, store.quotaBytes)
+	}
+}
+
 // EOF: "store_test.go"

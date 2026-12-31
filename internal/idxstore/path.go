@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
+	"strings"
 )
 
 const (
@@ -26,6 +28,10 @@ const (
 
 	// envStoreDir overrides the store base directory when set.
 	envStoreDir = "WEIDX_STORE_DIR"
+
+	// envQuotaMB overrides the per-database quota in MiB when QuotaBytes is
+	// not configured (1..8192).
+	envQuotaMB = "WEIDX_QUOTA_MB"
 )
 
 // Sentinels classify store failures; callers compare them with errors.Is.
@@ -99,6 +105,11 @@ func New(opts Options) (*Store, error) {
 	quota := opts.QuotaBytes
 	if quota <= 0 {
 		quota = DefaultQuotaBytes
+		if raw := strings.TrimSpace(os.Getenv(envQuotaMB)); raw != "" {
+			if mb, convErr := strconv.ParseInt(raw, 10, 64); convErr == nil && mb >= 1 && mb <= 8192 {
+				quota = mb << 20
+			}
+		}
 	}
 	if quota > maxQuotaBytes {
 		quota = maxQuotaBytes

@@ -1,0 +1,20 @@
+name: index-c-family
+version: 0.1.0
+api-version: "1"
+runtime: lua
+description:
+  en: Reference workspace index provider for C, C++ and C headers
+  ru: Эталонный index-провайдер рабочего пространства для C, C++ и заголовков
+entry: main.lua
+permissions:
+  index: true
+provides:
+  index:
+    id: c-family
+    contract: 1
+    languages:
+      c: [c]
+      cpp: [cc, cpp, cxx, hpp]
+      c-family: [h]
+    kinds: [func, method, class, namespace, prototype, macro, typedef, enum, struct, ref]
+    actions: [build, query, status]

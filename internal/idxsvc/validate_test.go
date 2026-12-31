@@ -36,6 +36,10 @@ func TestValidateDeclOK(t *testing.T) {
 	if got := languageFor(d, "Makefile"); got != "" {
 		t.Fatalf("languageFor extensionless = %q", got)
 	}
+	hyphen := testDecl("cfam-idx", map[string][]string{"c": {"c"}, "c-family": {"h"}})
+	if err := validateDecl(hyphen); err != nil {
+		t.Fatalf("hyphenated language rejected: %v", err)
+	}
 }
 
 // TestValidateDeclErrors checks the fail-closed declaration checks.
@@ -50,6 +54,8 @@ func TestValidateDeclErrors(t *testing.T) {
 		"dup ext":       {ID: "go-idx", Contract: 1, Languages: map[string][]string{"a": {"x"}, "b": {"x"}}, Kinds: []string{"function"}, Actions: []string{"query"}},
 		"no kinds":      {ID: "go-idx", Contract: 1, Languages: map[string][]string{"go": {"go"}}, Actions: []string{"query"}},
 		"bad kind":      {ID: "go-idx", Contract: 1, Languages: map[string][]string{"go": {"go"}}, Kinds: []string{"Func"}, Actions: []string{"query"}},
+		"upper lang":    {ID: "go-idx", Contract: 1, Languages: map[string][]string{"Go": {"go"}}, Kinds: []string{"function"}, Actions: []string{"query"}},
+		"digit lang":    {ID: "go-idx", Contract: 1, Languages: map[string][]string{"1go": {"go"}}, Kinds: []string{"function"}, Actions: []string{"query"}},
 		"no actions":    {ID: "go-idx", Contract: 1, Languages: map[string][]string{"go": {"go"}}, Kinds: []string{"function"}},
 		"bad action":    {ID: "go-idx", Contract: 1, Languages: map[string][]string{"go": {"go"}}, Kinds: []string{"function"}, Actions: []string{"search"}},
 		"dup action":    {ID: "go-idx", Contract: 1, Languages: map[string][]string{"go": {"go"}}, Kinds: []string{"function"}, Actions: []string{"query", "query"}},
