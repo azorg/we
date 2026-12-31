@@ -21,9 +21,9 @@ HTTP API на loopback-адресе, команда загрузки весов 
 `minillm/internal/modelinfo` (дескриптор модели), `minillm/backend`
 (контракт генерации и реализация на движке `golem`), `minillm/server`
 (HTTP API). Интеграция в `we` — пакет `internal/localllm` (discovery,
-проба, запуск и регистрация runtime-провайдера) и тонкая обёртка
-`internal/cmd/local_llm.go`; вызовы из `run.go`, `tui.go` и CLI-апплета
-`we minillm`; runtime-провайдер живёт в памяти
+проба, запуск и регистрация runtime-провайдера); вызовы из
+`internal/cmd/{run.go,tui.go,minillm.go}` и CLI-апплета `we minillm`;
+runtime-провайдер живёт в памяти
 (`config.RuntimeProviders`), см. §8.
 
 1.3. Требования к продукту:
