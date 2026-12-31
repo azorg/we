@@ -74,6 +74,7 @@ func openBaseDir(baseDir string) (int, error) {
 	}
 	components := strings.Split(strings.TrimPrefix(clean, "/"), "/")
 	cur := "/"
+	// #nosec G115 -- EUID is a non-negative 32-bit Linux UID
 	euid := uint32(os.Geteuid())
 	for i, comp := range components {
 		if comp == "" || comp == "." || comp == ".." {
@@ -197,6 +198,7 @@ func ensureRootDir(basefd int, baseDir, rootHash string) (int, error) {
 		_ = syscall.Close(nfd)
 		return -1, &os.PathError{Op: "fstat", Path: rootHash, Err: ferr}
 	}
+	// #nosec G115 -- EUID is a non-negative 32-bit Linux UID
 	if err := validateDirStat(st, true, uint32(os.Geteuid())); err != nil {
 		_ = syscall.Close(nfd)
 		return -1, err
@@ -238,6 +240,7 @@ func prepareDBFile(dirfd int, baseDir, rootHash, dbName string) (fileID, error) 
 	if st.Mode&syscall.S_IFMT != syscall.S_IFREG {
 		return fileID{}, fmt.Errorf("%w: store database is not a regular file", ErrBoundary)
 	}
+	// #nosec G115 -- Linux UID is a 32-bit unsigned value
 	if uint32(st.Uid) != uint32(os.Geteuid()) {
 		return fileID{}, fmt.Errorf("%w: store database is owned by another user", ErrBoundary)
 	}
@@ -287,6 +290,7 @@ func verifyDBFile(dirfd int, baseDir, rootHash, dbName string, want fileID) erro
 	if uint64(sys.Dev) != want.dev || uint64(sys.Ino) != want.ino {
 		return fmt.Errorf("%w: store database identity changed during open", ErrBoundary)
 	}
+	// #nosec G115 -- Linux UID is a 32-bit unsigned value
 	if uint32(sys.Uid) != uint32(os.Geteuid()) {
 		return fmt.Errorf("%w: store database is owned by another user", ErrBoundary)
 	}
@@ -296,6 +300,8 @@ func verifyDBFile(dirfd int, baseDir, rootHash, dbName string, want fileID) erro
 // validateSidecars rejects symlinked, non-regular or foreign-owned SQLite
 // sidecar files before SQLite can open them.
 func validateSidecars(dbPath string) error {
+	// #nosec G115 -- EUID is a non-negative 32-bit Linux UID
+	// #nosec G115 -- EUID is a non-negative 32-bit Linux UID
 	euid := uint32(os.Geteuid())
 	for _, suffix := range []string{"-journal", "-wal", "-shm"} {
 		info, err := os.Lstat(dbPath + suffix)

@@ -118,7 +118,7 @@ func walkSources(root string) []sourceFile {
 		if err != nil || !info.Mode().IsRegular() {
 			return nil
 		}
-		// #nosec G304 -- reads source/document files found under the workspace root
+		// #nosec G304 G122 -- reads source/document files found under the workspace root
 		data, err := os.ReadFile(p)
 		if err != nil || bytes.IndexByte(data, 0) >= 0 {
 			return nil

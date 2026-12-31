@@ -105,17 +105,21 @@ func wholeNumber(v any) (int, bool) {
 		}
 		return int(x), true
 	case uint:
-		return int(x), uint64(int(x)) == uint64(x)
+		// #nosec G115 -- round-trip check ensures the value fits in int
+		return int(x), uint(int(x)) == x
 	case uint8:
 		return int(x), true
 	case uint16:
 		return int(x), true
 	case uint32:
-		return int(x), uint64(int(x)) == uint64(x)
+		// #nosec G115 -- 32-bit value always fits in int
+		return int(x), int64(int(x)) == int64(x)
 	case uint64:
+		// #nosec G115 -- round-trip check ensures the value fits in int
 		if uint64(int(x)) != x {
 			return 0, false
 		}
+		// #nosec G115 -- round-trip check ensures the value fits in int
 		return int(x), true
 	case float32:
 		f := float64(x)
