@@ -1,1 +1,1 @@
-DONE we-0129 2026-12-31T19:45:31Z PLAN-0129 complete: /transcribe + we transcribe, SPEC/manual/man/handbook/trace, QA-0140, D-328; commit e1987c8d pushed
+DONE we-prerelease 2026-12-31T23:53:24Z pre-release-check PASS (0.0.2+490b412); all pre-release gates green
