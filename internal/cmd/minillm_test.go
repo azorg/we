@@ -3,6 +3,7 @@
 package cmd
 
 import (
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -712,7 +713,7 @@ func TestMinillmControllerOptions(t *testing.T) {
 	if nilCtrl.Full() || nilCtrl.NeedsDownload() || nilCtrl.Models() != nil {
 		t.Error("nil controller options returned unexpected values")
 	}
-	if _, err := nilCtrl.Download(nil, "x", nil); err == nil {
+	if _, err := nilCtrl.Download(context.TODO(), "x", nil); err == nil {
 		t.Error("nil controller Download = nil error")
 	}
 	nilCtrl.SetOptions(1, true)
@@ -731,7 +732,7 @@ func TestMinillmControllerOptions(t *testing.T) {
 	if len(models) != 1 || models[0].ID != "qwen3-0.6b" || !models[0].Default {
 		t.Errorf("Models = %+v, want qwen3-0.6b default", models)
 	}
-	if path, err := ctrl.Download(nil, "qwen3-0.6b", nil); err != nil || path != "/tmp/m.gguf" {
+	if path, err := ctrl.Download(context.TODO(), "qwen3-0.6b", nil); err != nil || path != "/tmp/m.gguf" {
 		t.Errorf("Download = %q/%v", path, err)
 	}
 	_ = minillmMissingBin

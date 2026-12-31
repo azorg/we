@@ -188,7 +188,7 @@ func (s *session) minillmDownloadPrompt() string {
 		if label == "" {
 			label = "default"
 		}
-		b.WriteString(fmt.Sprintf("\n  %d) %s", i+1, label))
+		fmt.Fprintf(&b, "\n  %d) %s", i+1, label)
 		if m.Size > 0 {
 			b.WriteString(" (" + humanBytes(m.Size) + ")")
 		}
@@ -226,8 +226,8 @@ func (s *session) answerMinillmDownload(line string) string {
 		return "minillm: download skipped (run `we-minillm download` later)"
 	}
 	idx := -1
-	switch {
-	case ans == "y" || ans == "yes":
+	switch ans {
+	case "y", "yes":
 		for i, m := range req.models {
 			if m.Default {
 				idx = i

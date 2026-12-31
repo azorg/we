@@ -300,7 +300,7 @@ func TestSystemPromptCompactSelfHelp(t *testing.T) {
 	}
 	first, model := strings.Index(req.System, "You are we"), strings.Index(req.System, "\n# Model\n")
 	help := strings.Index(req.System, "# we quick reference")
-	if first < 0 || help < 0 || model < 0 || !(first < help && help < model) {
+	if first < 0 || help < 0 || model < 0 || first >= help || help >= model {
 		t.Errorf("self-help section out of order (preamble=%d help=%d model=%d):\n%s", first, help, model, req.System)
 	}
 	plain, err := PreviewRequest(Options{WorkDir: dir, Model: "minillm", Now: fixedNow}, "hello")

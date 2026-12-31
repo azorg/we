@@ -336,9 +336,7 @@ func declaresExtension(d Decl, ext string) bool {
 func coverageKeys(d Decl) (langs, exts []string) {
 	for _, lang := range sortedKeys(d.Languages) {
 		langs = append(langs, lang)
-		for _, ext := range d.Languages[lang] {
-			exts = append(exts, ext)
-		}
+		exts = append(exts, d.Languages[lang]...)
 	}
 	return langs, exts
 }

@@ -621,7 +621,8 @@ func TestInternalHelpers(t *testing.T) {
 	root := testRoot(t)
 	db := mustOpen(t, s, "prov", root)
 	ctx := context.Background()
-	if err := checkCtx(nil); err != nil {
+	var noCtx context.Context
+	if err := checkCtx(noCtx); err != nil {
 		t.Fatalf("checkCtx(nil) = %v, want nil", err)
 	}
 	if err := checkCtx(ctx); err != nil {
@@ -654,11 +655,12 @@ func TestInternalHelpers(t *testing.T) {
 	if rows, err := db.Query(cctx, `SELECT 1 AS one`, nil, 20000); err != nil || len(rows) != 1 {
 		t.Fatalf("Query(maxRows cap) = %#v, %v", rows, err)
 	}
-	if err := db.Begin(nil); err != nil {
+	var noCtxStart context.Context
+	if err := db.Begin(noCtxStart); err != nil {
 		t.Fatalf("Begin(nil): %v", err)
 	}
 	mustExec(t, db, `CREATE TABLE t(v INTEGER)`)
-	if err := db.Commit(nil); err != nil {
+	if err := db.Commit(noCtxStart); err != nil {
 		t.Fatalf("Commit(nil): %v", err)
 	}
 	if err := db.Begin(cctx); err != nil {

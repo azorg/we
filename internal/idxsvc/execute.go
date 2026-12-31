@@ -391,10 +391,7 @@ func assembleExport(root string, statuses []ProviderStatus, items [][]Record, di
 func assembleRecords(action string, statuses []ProviderStatus, diagnostics []Diagnostic, records []Record,
 	warnings []string, limit int, truncated, incomplete bool, reasons []string, failed bool) (Result, error) {
 	merged := mergeRecords(records)
-	limitTruncated := false
-	if len(merged) > limit {
-		limitTruncated = true
-	}
+	limitTruncated := len(merged) > limit
 	truncated = truncated || limitTruncated
 	res := Result{
 		Action:      action,
