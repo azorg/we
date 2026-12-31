@@ -27,7 +27,7 @@
 | 0053 | `0053.plan-extensions-capabilities-mcp.md` | Расширения, capability-API, рантаймы, MCP, пилот (WE-0056) | ВЫПОЛНЕНО | 2026-12-20 |
 | 0054 | `0054.plan-cli-surface.md` | Полная CLI-поверхность, вывод, man и `internal/cliui` (WE-0057) | ВЫПОЛНЕНО | 2026-12-20 |
 | 0055 | `0055.plan-security-observability-nfr.md` | Безопасность, receipts/managed policy, наблюдаемость, NFR (WE-0058) | ВЫПОЛНЕНО (OPEN-01/14 и vault — SPEC-I/D-25) | 2026-12-21 |
-| 0056 | `0056.plan-subagents-sessions-compaction.md` | Субагенты/оркестрация, сессии, compaction и дерево (WE-0059) | ВЫПОЛНЕНО (OPEN-12 — SPEC-I, D-50) | 2026-12-21 |
+| 0056 | `0056.plan-subagents-sessions-compaction.md` | Субагенты/оркестрация, сессии, compaction и дерево (WE-0059) | ВЫПОЛНЕНО (OPEN-12 закрыт D-322, D-50) | 2026-12-21 |
 | 0057 | `0057.plan-docs-ux-parity-release.md` | Документация RU/EN, UX, паритет, релиз 0.0.1 и ai-rnd (WE-0060) | ВЫПОЛНЕНО | 2026-12-20 |
 | 0060 | `0060.plan-corridor-testing-0.0.1.md` | Автоматический коридорный прогон развёртывания 0.0.1 (WE-0063) | ВЫПОЛНЕНО (автопрогон PASS, QA-0016) | 2026-12-21 |
 | 0061 | `0061.plan-model-cost-energy.md` | Тарифы моделей, энергия локальных LLM и калибровка (WE-0064) | ВЫПОЛНЕНО (ADR-0014 подтверждено Автором) | 2026-12-20 |
