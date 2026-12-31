@@ -31,16 +31,18 @@ action parity, extensions and an embedded handbook.
   sending to a model: default `ask` policy, format-preserving substitutions,
   templates and dictionaries, request preview.
 - **Tools.** Built-in `read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`,
-  `idx`, `handbook`, web tools `web_search`/`web_fetch` (enable with `/web on`),
-  workspace index.
+  `handbook`, and `idx` only when an index provider is active; web tools
+  `web_search`/`web_fetch` (enable with `/web on`).
 - **Sessions and context.** JSONL sessions, resume, branching, fork,
   export/import, automatic and manual context compaction, limits.
 - **Subagents and orchestration.** Roles, delegation, model selection, limits,
   TUI observation and events.
 - **Extensions.** prompt, skill, MCP, Go, Lua, Python; unified capability and
   permission model, `.we-pack` packaging, installation and sharing.
-- **Workspace index.** `we idx`: search declarations and documents, automatic
-  cache refresh, `idx` tool, MCP bridge for other agents.
+- **Workspace index.** `we idx`: search declarations and documents through
+  external index provider extensions (`extensions/index-*`), per-provider
+  private store, `idx` tool only with an active provider, MCP bridge for
+  other agents.
 - **Handbook.** Embedded `we handbook` (RU/EN): compact topics, reference,
   full manuals and a terms glossary; works offline and on model request.
 - **Bilingual.** Interface and documentation in RU/EN (i18n).

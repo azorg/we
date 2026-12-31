@@ -163,6 +163,7 @@ permissions:
 | Сессия | `session.messages()` | копия сообщений текущей сессии только для чтения |
 | Хранилище | `storage.get(key)`, `storage.set(key, value)`, `storage.delete(key)`, `storage.list(prefix?)`, `storage.namespace(name)` | файл расширения `~/.we/ext-state/<name>.json`, режим `0600` |
 | Базы данных | `we.db.open(name)`, `we.db.list()`, handle: `exec`, `query`, `transaction`, `user_version`, `set_user_version`, `close` | `permissions.db: true`; изолированный каталог `~/.we/ext-db/<name>/` (0700/0600), квота `limits.db-max-mb` (1..256, умолч. 32) |
+| Индекс | `we.index.register`, `we.index.workspace.scan/read/fingerprint`, `we.index.db.open/size` | `permissions.index: true`; приватная база SQLite на провайдера и корень в `$WEIDX_STORE_DIR` (0700/0600, квота по умолчанию 64 МиБ, `WEIDX_QUOTA_MB`); грант перепроверяется при каждом вызове |
 | Контекст | `ctx.session_id`, `ctx.workdir`, `ctx.timeout_ms` | активная сессия и рабочий каталог на время вызова |
 | События | `events.emit(name, payload)`, `on(event, handler)` | внутренние события доставляются подписчикам хуков |
 | Файлы | `we.fs.read(path)`, `we.fs.write(path, content)`, `we.fs.list(path)` | пути чтения/записи `permissions.fs` внутри workspace |
@@ -1349,32 +1350,83 @@ we ext pack mytool
 we ext install mytool-0.1.0.we-pack --yes
 ```
 
-### Индексные анализаторы языков (`~/.we/ext-idx`)
+### Index-провайдеры (`we.index`)
 
-Языковые анализаторы индекса — отдельный от обычных расширений механизм:
-им не нужны манифест, `register`/`invoke`/`event` и права, они не
-загружаются из `~/.we/ext/` или `.we/ext/`. Встроенные анализаторы
-(`internal/ext-idx/idx-*.lua`) покрывают C, C++, Rust, Lua, C#, JavaScript,
-TypeScript, Bash и Python; Go, Markdown, TXT и man разбирает хост.
-Пользовательский анализатор — файл `idx-<id>.lua` в `~/.we/ext-idx/`
-(с учётом `WE_AGENT_DIR`, переопределение каталога — `WE_IDX_ANALYZERS_DIR`),
-пример для копирования — `ext-idx/idx-kotlin.lua`.
+Индексация рабочего пространства выполняется только расширениями: в ядре
+нет встроенного анализатора или базы данных индекса. Расширение объявляет
+провайдера в манифесте (`provides.index`), включает `permissions.index: true`
+и регистрирует обработчики при загрузке через `we.index.register`. Объявление
+манифеста и регистрация рантайма должны совпадать по id, контракту 1 и
+действиям; несовпадение, отсутствие права или конфликт покрытия с другим
+включённым провайдером приводят к пропуску провайдера с предупреждением
+(fail-closed). Эталонные провайдеры — обычные Lua-расширения в
+`extensions/index-*` (`bash`, `c-family`, `csharp`, `docs`, `go`, `js-ts`,
+`lua`, `python`, `rust`); установка описана в
+[руководстве пользователя расширений](extension-user-guide.ru.md);
+расширения загружаются из `~/.we/ext` или `.we/ext`, как любые другие.
+`we idx ...`, `we doctor`, MCP-мост и инструмент агента `idx` вызывают
+активных провайдеров через фасад; инструмент существует только при хотя бы
+одном включённом активном провайдере.
 
-Файл возвращает дескриптор: `contract = 1`, `id` (совпадает с `<id>` имени
-файла), `version` (целое ≥ 1), `languages` (таблица `язык -> {extensions,
-kinds}`) и `analyze(language, source, max_rows)`. Вызов возвращает статус
-`"complete"` или `"partial"` и массив строк `{kind, name, owner, start, end}`
-(нумерация строк с 1, диапазоны включительные, `owner` — строка).
-Анализатор исполняется в ограниченной Lua VM без `we.*`, файлов, сети,
-процессов и прав расширений. На файл: до 32 МиБ текста UTF-8 без NUL,
-до 100 000 записей и 64 МиБ ответа, до 60 секунд разбора. При отказе
-сообщаются предел, путь и язык; отказ не считается частичным разбором.
-Пользовательский анализатор имеет приоритет над встроенным для того же
-языка/расширения; ошибка загрузки, таймаут или
-невалидный ответ переключают на встроенный. Конфликт двух пользовательских
-файлов и попытка занять Go/Markdown/TXT/man отклоняются fail-closed;
-добавление, изменение или удаление файла инвалидирует кэш индекса. Контракт
-и протокол — `REQ-IDX-008`, `REQ-IDX-011`.
+```yaml
+provides:
+  index:
+    id: go
+    contract: 1
+    languages:
+      go: [go]
+    kinds: [func, method, type, const, var, package, ref]
+    actions: [build, query, status]
+```
+
+Операции контракта (контракт 1); каждый ответ — недоверенные данные,
+проверяемые хостом:
+
+- `build(req)` → `status`, `files`, `records`, `db-bytes`, `warnings`, `message`.
+- `query(req)` с `action` (`search|sym|refs|file|map|docs|export`), `query` и
+  `limit` → `status`, `records` (`path`, `start`, `end`, `line`, `kind`,
+  `name`, `language`, `provider`, `status`, `truncated`, `warnings`),
+  `truncated`, `warnings`, `message`.
+- `status(req)` → `status`, `state` (`fresh|stale|missing`), `files`,
+  `records`, `db-bytes`, `contract-version`, `warnings`, `message`.
+- `status` равен `complete`, `partial` или `error`, а отсутствующий статус
+  считается ошибкой; структурные действия (`sym`, `file`, `map`, `docs`,
+  `export`) отказывают по fail-closed при частичном или упавшем провайдере,
+  а `refs` и `search` возвращают явно помеченный частичный результат, и
+  сводный ответ называет провайдера.
+
+Lua API (`permissions.index: true`; каждый вызов перепроверяет грант хоста в
+точке использования; одна операция провайдера имеет бюджет 2 часа по
+умолчанию, вызовы рабочего пространства и базы данных — до 2 минут):
+
+- `we.index.register{id, contract, build, query, status}` — регистрирует это
+  расширение провайдером из манифеста; нужен хотя бы один обработчик,
+  повторная регистрация отклоняется.
+- `we.index.workspace.scan{extensions?, limit?}` — перечисляет разрешённые
+  обычные файлы рабочего пространства (`path`, `size`, `mtime`) с признаком
+  `truncated`; симлинки, двоичные файлы, секретоподобные имена и пути за
+  пределами корня рабочего пространства отклоняются.
+- `we.index.workspace.read(path)` — читает один разрешённый файл рабочего
+  пространства как текст UTF-8.
+- `we.index.workspace.fingerprint(paths)` — `sha256` содержимого с `size` и
+  `mtime` для до 4096 разрешённых путей.
+- `we.index.db.open()` — открывает приватную базу SQLite этого провайдера и
+  корня рабочего пространства (кэшируется на рантайм); дескриптор даёт
+  `exec`, `query`, `transaction`, `user_version`, `set_user_version` и
+  `close` как `we.db`, а `ATTACH`/`DETACH`, `VACUUM` и произвольные
+  `PRAGMA` отклоняются.
+- `we.index.db.size()` — суммарный размер приватной базы данных и её
+  вспомогательных файлов `-journal`, `-wal` и `-shm`.
+
+Хранилище: одна приватная база SQLite на провайдера и канонический корень
+рабочего пространства в `$WEIDX_STORE_DIR` или
+`${XDG_CACHE_HOME:-~/.cache}/we-idx/<root-hash>/<provider>.sqlite` (каталог
+`0700`, файл `0600`, `O_NOFOLLOW`), вне git. Квота по умолчанию — 64 МиБ,
+переопределение — `WEIDX_QUOTA_MB` (1..8192 МиБ); она считается вместе с
+вспомогательными файлами, а запись сверх квоты откатывается с ошибкой квоты.
+Схема базы принадлежит провайдеру; публикация должна сохранять предыдущий
+снимок при сбое или отмене.
+Контракт и протокол: `REQ-IDX-012`..`REQ-IDX-020`.
 
 ### Протокол Go/Python JSON-RPC
 
@@ -1553,7 +1605,8 @@ commands = {{
 ### Провайдеры и рендереры (`provides`)
 
 `provides` и регистрация рантайма поддерживают `tools`, `commands`,
-`hooks`, `providers` и `renderers`. Декларативные провайдеры проверяются и
+`hooks`, `providers` и `renderers`; запись `provides.index` объявляет
+index-провайдера, как описано выше в разделе Index-провайдеры. Декларативные провайдеры проверяются и
 добавляются в разрешение конфигурации для `we run`/`we tui` (провайдеры из
 файла конфигурации имеют приоритет; дубли и неизвестные ключи дают
 предупреждения и пропускаются):

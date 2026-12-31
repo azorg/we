@@ -18,13 +18,15 @@ tags: [tools, bash, web_search, web_fetch, audit, snapshots]
 | `grep` | search file contents |
 | `find` | find files by name/pattern |
 | `ls` | list a directory |
-| `idx` | query the workspace index |
+| `idx` | query the workspace index through active provider extensions |
 | `handbook` | embedded we handbook (read-only) |
 | `web_search`, `web_fetch` | web search and page fetch (off at startup) |
 
 - Tool selection: `--tools` (`-t`), `--exclude-tools` (`-xt`),
   `--no-tools`, `--no-builtin-tools`, `default-tools` in configuration.
 - Every call obeys permissions and guards (`permissions`).
+- `idx` is registered only when at least one enabled index provider extension
+  (`extensions/index-*`) is active; see topic `index`.
 
 ## Web tools
 

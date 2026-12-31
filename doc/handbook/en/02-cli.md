@@ -34,7 +34,7 @@ we @file.go "explain @file.go"     # file mention (@files)
 | `config`, `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`, `redaction` | state-file tree and operations |
 | `session` (`ls`) | list, show, export, import, delete, fork, rename |
 | `ext`, `pack`, `install`, `remove`, `uninstall`, `list` | extensions and packages |
-| `idx` | workspace index (`build`, `check`, `stats`, `search`, `sym`, `refs`, `file`, `map`, `docs`, `export`, `mcp`) |
+| `idx` | workspace index via external providers (`build`, `check`, `stats`, `search`, `sym`, `refs`, `file`, `map`, `docs`, `export`, `mcp`; extensions `extensions/index-*`) |
 | `handbook` | embedded handbook (`list`, `<topic>`, `search`, `manual|extensions|faq|features|readme|roadmap|man`, `full`/`all`, `export`) |
 | `doctor`, `diag` | diagnostics and diagnostic bundle |
 | `audit`, `snapshot` | decision journal and pre-change file snapshots |

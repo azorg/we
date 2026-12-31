@@ -272,17 +272,25 @@ tool call подставляется исходное значение. `#hide[.
 
 ### 17. Как искать по репозиторию без grep?
 
-Используйте встроенный индекс рабочего пространства: `we idx search <текст>`,
-`we idx sym <имя>`, `we idx refs <имя>`, `we idx file <путь>`, `we idx map`,
-`we idx docs`; агенту доступен read-only инструмент `idx`, а другие агенты
-подключаются через stdio MCP-мост `we idx mcp`. Индекс лежит вне git в
-SQLite (`${XDG_CACHE_HOME:-~/.cache}/we-idx-db/<workspace-hash>.db`, режим
-0600) и обновляется сам по содержимому допустимых файлов, git HEAD и версиям
-анализаторов перед каждым запросом — шаг `make index` не нужен, он
-пересобирает только статические карты; прежний JSON v2 не
-обновляется, снимок JSON v2 печатает `we idx export`. Симлинки, двоичные
-файлы и секретные файлы не индексируются; секретоподобные значения
-редактируются в выводе.
+Индекс рабочего пространства строят внешние расширения-провайдеры
+(эталонные — `extensions/index-*`: Go, C/C++, Rust, Lua, C#, JS/TS, Bash,
+Python, Markdown/TXT/man). Установите и включите нужные (`we ext pack
+extensions/index-go`, `we ext install <пакет> --yes`, `we ext enable
+index-go`); без включённого провайдера `we idx` печатает диагностику и
+завершается с кодом 1, а read-only инструмент агента `idx` не
+регистрируется. С активным провайдером работают `we idx search <текст>`,
+`we idx sym <имя>`, `we idx refs <имя>`, `we idx file <путь>`,
+`we idx map`, `we idx docs`, а другие агенты подключаются через stdio
+MCP-мост `we idx mcp`. Каждый провайдер держит приватную базу SQLite вне
+git в `$WEIDX_STORE_DIR` или `~/.cache/we-idx/<root-hash>/<provider>.sqlite`
+(каталог 0700, файл 0600; квота 64 МиБ, переопределение `WEIDX_QUOTA_MB` от 1
+до 8192 МиБ) и обновляет её по содержимому допустимых файлов перед каждым
+запросом; `make index` пересобирает только статические карты
+детерминированным генератором, а `we idx build --maps` требует активного
+провайдера. Симлинки, двоичные файлы и секретные имена не индексируются;
+секретоподобные значения редактируются в выводе. `we idx export` печатает
+JSON-снимок; эталонные провайдеры пока возвращают в нём пустые списки
+записей.
 
 ### 18. Что такое пикер субагентов и как им пользоваться?
 
@@ -547,17 +555,24 @@ refused by default. In the CLI you can enable the tools explicitly with
 
 ### 17. How do I search the repository without grep?
 
-Use the built-in workspace index: `we idx search <text>`, `we idx sym <name>`,
-`we idx refs <name>`, `we idx file <path>`, `we idx map`, `we idx docs`; the
-agent also has the read-only `idx` tool and other agents can connect through
-the stdio MCP bridge `we idx mcp`. The index lives outside git in SQLite
-(`${XDG_CACHE_HOME:-~/.cache}/we-idx-db/<workspace-hash>.db`, mode 0600) and
-refreshes automatically from allowed file content, git HEAD and analyzer
-versions before every query — no `make index` step is needed, and `make index`
-only rebuilds the static maps; the legacy JSON v2 cache is
-not updated, and `we idx export` prints a v2-compatible JSON snapshot.
-Symlinks, non-text files and secret files are not indexed; secret-like values
-are redacted in output.
+The workspace index is built by external index provider extensions (reference
+providers in `extensions/index-*`: Go, C/C++, Rust, Lua, C#, JS/TS, Bash,
+Python, Markdown/TXT/man). Install and enable the providers you need
+(`we ext pack extensions/index-go`, `we ext install <pack> --yes`,
+`we ext enable index-go`); without an enabled provider `we idx` prints a
+diagnostic and exits 1, and the read-only `idx` agent tool is not registered.
+With an active provider use `we idx search <text>`, `we idx sym <name>`,
+`we idx refs <name>`, `we idx file <path>`, `we idx map`, `we idx docs`, and
+other agents connect through the stdio MCP bridge `we idx mcp`. Each provider
+keeps its private SQLite database outside git under `$WEIDX_STORE_DIR` or
+`~/.cache/we-idx/<root-hash>/<provider>.sqlite` (directory 0700, file 0600;
+quota 64 MiB, override `WEIDX_QUOTA_MB` from 1 to 8192 MiB) and refreshes it
+from allowed file content before every query; `make index` rebuilds only the
+static maps with the deterministic generator, and `we idx
+build --maps` requires an active provider. Symlinks, non-text files and
+secret-like names are not indexed; secret-like values are redacted in output.
+`we idx export` prints a JSON snapshot; the reference providers currently
+return empty record lists in it.
 
 ### 18. What is the subagents picker and how do I use it?
 

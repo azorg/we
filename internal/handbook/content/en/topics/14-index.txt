@@ -1,41 +1,49 @@
 ---
 id: index
 title: Workspace index (we idx)
-summary: Code and document search, cache, tool access and MCP bridge
-tags: [index, idx, search, symbols, mcp, navigation]
+summary: External index providers, search, private store, tool access and MCP bridge
+tags: [index, idx, search, symbols, providers, mcp, navigation]
 ---
 
 # Workspace index (`we idx`)
 
 ## What it is
 
-A built-in local index of files, declarations and Markdown/TXT sections of
-the workspace. The index is stored outside git in SQLite
-(`${XDG_CACHE_HOME:-~/.cache}/we-idx-db/<hash>.db`, directory 0700, file
-0600) and refreshes automatically from allowed file content, git HEAD and
-analyzer versions before every query. The legacy JSON v2
-(`${XDG_CACHE_HOME:-~/.cache}/we-idx/<hash>.json`) is not updated by the
-new build; for direct readers `we idx export` prints a v2-compatible
-snapshot from one transaction.
+A local index of files, declarations and sections of the workspace built by
+external index provider extensions. The core has no built-in analyzer or
+index database: it owns only the registry, provider selection, restricted
+file broker, private store, validation, merging, limits, redaction and
+formatting. Each provider keeps its own private SQLite database per provider
+and canonical workspace root under `$WEIDX_STORE_DIR` or
+`${XDG_CACHE_HOME:-~/.cache}/we-idx/<root-hash>/<provider>.sqlite`
+(directory 0700, file 0600, `O_NOFOLLOW`), outside git; the default quota is
+64 MiB per database and `WEIDX_QUOTA_MB` overrides it from 1 to 8192 MiB.
+Freshness is defined by the provider: the reference providers compare scanned
+files with content `sha256` fingerprints before every query and publish a
+generation in one transaction. Without an enabled provider `we idx` prints
+the no-provider diagnostic and exits 1; `we doctor` shows the same
+diagnostic, and no scan, model call or cache access happens.
 
-## Languages
+## Languages and providers
 
-Go, C, C++, Rust, Lua, C#, JavaScript, TypeScript, Bash, Python; Markdown/TXT
-/man headings and sections; Go package map. User language analyzers
-`~/.we/ext-idx/idx-*.lua` (under `WE_AGENT_DIR`; override with
-`WE_IDX_ANALYZERS_DIR`; example `ext-idx/idx-kotlin.lua`) take priority over
-built-in ones, run in a capability-free restricted VM, fall back to the
-built-in analyzer on error, and invalidate the cache when they change.
+Reference providers ship as ordinary Lua extensions in `extensions/index-*`:
+`bash`, `c-family` (C, C++ and headers), `csharp`, `docs` (Markdown, TXT,
+man), `go`, `js-ts`, `lua`, `python` and `rust`. Each declares
+`provides.index` (contract 1, languages, kinds and actions `build`, `query`,
+`status`) and `permissions.index: true`; install with `we ext pack` and
+`we ext install`, enable with `we ext enable`. Other providers can be added
+as extensions without changing the core.
 
 ## Commands
 
 ```bash
+we idx build
 we idx check
 we idx stats
 we idx search "handbook"
 we idx sym ParseDirective
 we idx refs ParseDirective
-we idx file internal/idx
+we idx file internal/idxsvc
 we idx map internal/cmd
 we idx docs SPEC
 we idx export
@@ -43,29 +51,37 @@ we idx build --maps
 we idx mcp
 ```
 
-- `build` — full rebuild (`--maps` regenerates static maps); `check` — exit 1
-  when the cache is missing or stale; `export` prints a v2-compatible JSON
-  snapshot (fails on partial analysis).
-- Results use compact `path:start-end` ranges; only the needed range is read
-  afterwards.
-- Symlinks, non-text and secret files are not indexed; secret-like values are
+- Options: `--root DIR`, `--json`, `--limit N` (default 200, max 500),
+  `--language LANG`, `--provider ID`, `--path FILE`; `build --maps`
+  regenerates static maps through the standalone deterministic generator.
+- `build` refreshes the provider index; `check` exits 1 when the index is
+  missing or stale; `export` prints a JSON snapshot from one transaction and
+  refuses partial input.
+- Results use compact `path:start-end` ranges and `path:line` references;
+  only the needed range is read afterwards.
+- `partial` and failed providers are named in the aggregate reply:
+  structural actions (`sym`, `file`, `map`, `docs`, `export`) fail closed,
+  while `refs` and `search` return a marked partial result. Symlinks,
+  non-text and secret-like files are not indexed; secret-like values are
   redacted in output.
 
 ## Agent access
 
-- Built-in `idx` tool (`action` = `search|sym|refs|file|map|docs|stats`).
+- The read-only `idx` tool (`action` = `search|sym|refs|file|map|docs|stats`)
+  is registered only while at least one enabled provider is active.
 - Use `idx` before `grep` to navigate code and documentation.
 
 ## MCP bridge for other agents
 
 - `we idx mcp` — stdio JSON-RPC 2.0 (`initialize`, `ping`, `tools/list`,
   `tools/call`) with `search`, `symbol`, `refs`, `file`, `map`, `docs`,
-  `stats` tools.
+  `stats` tools; without a provider the bridge starts and tool calls fail
+  with the explicit diagnostic.
 - Used by opencode/pi/codewhale through MCP configuration without changing
   their code.
 
 ## Limits
 
 - The index is a map, not the truth: verify behavior in code, tests and SPEC.
-- The cache is not committed; static maps are updated by
-  `make index`.
+- The private store is not committed; static maps under are
+  rebuilt independently by `make index` and checked by `make index-check`.
