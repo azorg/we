@@ -1,12 +1,12 @@
 // File: "main.go"
 
-// Command indexmaps verifies that the static index maps in doc/ai/index
-// (PACKAGES.txt, DOCS.txt, README.txt) match the workspace tree.
+// Command indexmaps verifies or regenerates the static index maps
+// (PACKAGES.txt, DOCS.txt, README.txt) of the workspace tree.
 //
-// The maps are rendered in memory from a fresh index build and compared
+// In check mode (default) the maps are rendered in memory and compared
 // with the files on disk; the volatile commit/build header line is
-// ignored, so only real content drift fails. Nothing is written: refresh
-// the maps with `make index`.
+// ignored, so only real content drift fails and nothing is written.
+// With -write the maps are regenerated in place.
 package main
 
 import (
@@ -14,18 +14,22 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/azorg/we/internal/ext-idx"
-	"github.com/azorg/we/internal/idx"
+	"github.com/azorg/we/internal/idxmaps"
 )
-
-func init() {
-	idx.SetSourceAnalyzer(idxlua.NewBuiltin())
-}
 
 func main() {
 	root := flag.String("root", ".", "repository root")
+	write := flag.Bool("write", false, "regenerate the static maps")
 	flag.Parse()
-	drift, err := check(*root)
+	if *write {
+		if err := idxmaps.Write(*root); err != nil {
+			fmt.Fprintf(os.Stderr, "indexmaps: %v\n", err)
+			os.Exit(2)
+		}
+		fmt.Println("indexmaps: wrote doc/ai/index/{PACKAGES,DOCS,README}.txt")
+		return
+	}
+	drift, err := idxmaps.Check(*root)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "indexmaps-check: %v\n", err)
 		os.Exit(2)
@@ -38,15 +42,6 @@ func main() {
 		os.Exit(1)
 	}
 	fmt.Println("indexmaps-check: ok (static maps match the tree)")
-}
-
-// check builds the workspace index and returns the drifted map files.
-func check(root string) ([]string, error) {
-	ind, err := idx.Build(root)
-	if err != nil {
-		return nil, err
-	}
-	return idx.CheckMaps(ind.Root, ind)
 }
 
 // EOF: "main.go"

@@ -364,8 +364,8 @@ sast-gate: ## secret scan and SAST baseline gate
 
 # index - code and documentation index for agents (internal/idx, we idx):
 # cache outside git, maps doc/ai/index/{PACKAGES,DOCS}.txt - in git.
-index: ## rebuild code/docs index (we idx build --maps, doc/ai/index)
-	@$(GO) run ./cmd/we idx build --maps
+index: ## rebuild static index maps (doc/ai/index, indexmaps)
+	@$(GO) run ./tools/indexmaps -root . -write
 
 index-check: ## verify static index maps match the tree (no writes; indexmaps)
 	@$(GO) run ./tools/indexmaps -root .
