@@ -279,7 +279,7 @@ func (r *LuaRuntime) indexDBLuaTable() *lua.LTable {
 			L.RaiseError("index.db.open: unavailable")
 			return 0
 		}
-		wrapped := r.luaDBHandleTable(handle, "index", true)
+		wrapped := r.luaDBHandleTableWithTimeout(handle, "index", true, r.indexAPITimeout)
 		r.indexDBHandle = handle
 		r.indexDBTable = wrapped
 		L.Push(wrapped)

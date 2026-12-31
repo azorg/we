@@ -334,6 +334,9 @@ func rollbackLocked(conn *sqlite.Conn) {
 	if conn == nil {
 		return
 	}
+	// A cancelled context leaves the interrupt channel closed; clear it before
+	// rolling back so the transaction actually ends and the next call can start.
+	_ = conn.SetInterrupt(nil)
 	_ = execInternal(conn, "ROLLBACK")
 }
 

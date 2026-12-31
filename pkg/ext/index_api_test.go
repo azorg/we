@@ -564,4 +564,58 @@ end
 	}
 }
 
+// slowIndexDBHandle delays Query so the test can observe the index timeout.
+type slowIndexDBHandle struct {
+	*fakeDBHandle
+	delay time.Duration
+}
+
+// Query blocks for the configured delay or until the context ends.
+func (s *slowIndexDBHandle) Query(ctx context.Context, query string, args []any, maxRows int) ([]map[string]any, error) {
+	select {
+	case <-time.After(s.delay):
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	return s.fakeDBHandle.Query(ctx, query, args, maxRows)
+}
+
+// TestIndexDBHandleUsesIndexTimeout checks that the private index database
+// handle applies the index budget, not the short extension call timeout.
+func TestIndexDBHandleUsesIndexTimeout(t *testing.T) {
+	script := `
+we.index.register({
+  id = "demo-index",
+  contract = 1,
+  query = function(req)
+    local db = we.index.db.open()
+    local rows = db:query("SELECT 1 AS one", {}, 5)
+    db:transaction(function(tx)
+      tx:exec("INSERT INTO t(x) VALUES(?)", {1})
+    end)
+    return {status = "complete", records = {{path = "a.go", start = 1, ["end"] = 1, kind = "func", name = tostring(rows[1].one)}}}
+  end,
+})
+function invoke(name, args) return {ok = true} end
+`
+	rt := startIndexAPI(t, script, map[string]any{"index": true}, LuaOptions{
+		Timeout:      20 * time.Millisecond,
+		IndexTimeout: 5 * time.Second,
+		IndexGrant:   func() bool { return true },
+		Capabilities: LuaCapabilities{
+			IndexDBOpen: func(ctx context.Context, providerID string) (DBHandle, error) {
+				return &slowIndexDBHandle{fakeDBHandle: &fakeDBHandle{rows: []map[string]any{{"one": int64(7)}}}, delay: 60 * time.Millisecond}, nil
+			},
+		},
+	})
+	defer rt.Close()
+	raw, err := rt.Invoke(context.Background(), "index:query", map[string]any{"action": "search", "query": "x"})
+	if err != nil {
+		t.Fatalf("index query failed under the short extension timeout: %v", err)
+	}
+	if !strings.Contains(string(raw), `"one"`) && !strings.Contains(string(raw), "a.go") {
+		t.Fatalf("unexpected reply: %s", raw)
+	}
+}
+
 // EOF: "index_api_test.go"

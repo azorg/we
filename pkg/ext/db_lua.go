@@ -118,10 +118,18 @@ func luaDBParams(value lua.LValue) ([]any, error) {
 	return args, nil
 }
 
-// luaDBHandleTable builds the Lua method table for one open database handle.
+// luaDBHandleTable builds the Lua method table for one open database handle
+// using the ordinary per-call timeout.
 func (r *LuaRuntime) luaDBHandleTable(handle DBHandle, name string, allowTransaction bool) *lua.LTable {
+	return r.luaDBHandleTableWithTimeout(handle, name, allowTransaction, r.luaDBTimeout)
+}
+
+// luaDBHandleTableWithTimeout builds the Lua method table for one open
+// database handle using the supplied per-call context factory.
+func (r *LuaRuntime) luaDBHandleTableWithTimeout(handle DBHandle, name string, allowTransaction bool, timeout func(*lua.LState) (context.Context, context.CancelFunc)) *lua.LTable {
 	L := r.L
 	table := L.NewTable()
+	luaDBTimeout := timeout
 
 	table.RawSetString("exec", L.NewFunction(func(L *lua.LState) int {
 		query := strings.TrimSpace(L.CheckString(2))
@@ -130,7 +138,7 @@ func (r *LuaRuntime) luaDBHandleTable(handle DBHandle, name string, allowTransac
 			L.RaiseError("db.exec: %v", err)
 			return 0
 		}
-		ctx, cancel := r.luaDBTimeout(L)
+		ctx, cancel := luaDBTimeout(L)
 		defer cancel()
 		changes, lastID, err := handle.Exec(ctx, query, args)
 		if err != nil {
@@ -160,7 +168,7 @@ func (r *LuaRuntime) luaDBHandleTable(handle DBHandle, name string, allowTransac
 			}
 			maxRows = int(raw)
 		}
-		ctx, cancel := r.luaDBTimeout(L)
+		ctx, cancel := luaDBTimeout(L)
 		defer cancel()
 		rows, err := handle.Query(ctx, query, args, maxRows)
 		if err != nil {
@@ -183,7 +191,7 @@ func (r *LuaRuntime) luaDBHandleTable(handle DBHandle, name string, allowTransac
 	}))
 
 	table.RawSetString("user_version", L.NewFunction(func(L *lua.LState) int {
-		ctx, cancel := r.luaDBTimeout(L)
+		ctx, cancel := luaDBTimeout(L)
 		defer cancel()
 		version, err := handle.UserVersion(ctx)
 		if err != nil {
@@ -200,7 +208,7 @@ func (r *LuaRuntime) luaDBHandleTable(handle DBHandle, name string, allowTransac
 			L.RaiseError("db.set_user_version: version must be a whole number 0..2147483647")
 			return 0
 		}
-		ctx, cancel := r.luaDBTimeout(L)
+		ctx, cancel := luaDBTimeout(L)
 		defer cancel()
 		if err := handle.SetUserVersion(ctx, int64(raw)); err != nil {
 			L.RaiseError("db.set_user_version: %v", err)
@@ -228,7 +236,7 @@ func (r *LuaRuntime) luaDBHandleTable(handle DBHandle, name string, allowTransac
 	}))
 	table.RawSetString("transaction", L.NewFunction(func(L *lua.LState) int {
 		fn := L.CheckFunction(2)
-		ctx, cancel := r.luaDBTimeout(L)
+		ctx, cancel := luaDBTimeout(L)
 		err := handle.Begin(ctx)
 		cancel()
 		if err != nil {
@@ -245,7 +253,7 @@ func (r *LuaRuntime) luaDBHandleTable(handle DBHandle, name string, allowTransac
 			L.RaiseError("db.transaction: %v", callErr)
 			return 0
 		}
-		commitCtx, commitCancel := r.luaDBTimeout(L)
+		commitCtx, commitCancel := luaDBTimeout(L)
 		commitErr := handle.Commit(commitCtx)
 		commitCancel()
 		if commitErr != nil {

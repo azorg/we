@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
 
 // testStore creates a Store rooted in a fresh temporary directory and returns
@@ -1126,6 +1127,30 @@ func TestQuotaEnvOverride(t *testing.T) {
 	store, err = New(Options{BaseDir: t.TempDir(), QuotaBytes: 1 << 20})
 	if err != nil || store.quotaBytes != 1<<20 {
 		t.Fatalf("explicit quota ignored: %v %d", err, store.quotaBytes)
+	}
+}
+
+// TestInterruptedQueryReleasesTransaction checks that a cancelled query rolls
+// back its read transaction so the next call on the same handle succeeds.
+func TestInterruptedQueryReleasesTransaction(t *testing.T) {
+	store, _ := testStore(t, 1<<20)
+	root := testRoot(t)
+	db := mustOpen(t, store, "alpha", root)
+	defer func() { _ = db.Close() }()
+	mustExec(t, db, "CREATE TABLE t(x INTEGER)")
+	mustExec(t, db, "INSERT INTO t(x) VALUES(1)")
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	heavy := `WITH RECURSIVE cnt(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM cnt WHERE x < 50000000) SELECT count(*) FROM cnt`
+	if _, err := db.Query(ctx, heavy, nil, 10); err == nil {
+		t.Fatal("interrupted query succeeded")
+	}
+	rows, err := db.Query(context.Background(), "SELECT x FROM t", nil, 10)
+	if err != nil {
+		t.Fatalf("query after cancellation: %v", err)
+	}
+	if len(rows) != 1 {
+		t.Fatalf("rows after cancellation = %d, want 1", len(rows))
 	}
 }
 
