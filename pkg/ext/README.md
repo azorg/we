@@ -1281,7 +1281,7 @@ func (r *LuaRuntime) FilterToolCall(ctx context.Context, id, tool, resource stri
 ```
 
 <a name="LuaRuntime.IndexRegistration"></a>
-### func (*LuaRuntime) [IndexRegistration](<index.go#L341-L353>)
+### func (*LuaRuntime) [IndexRegistration](<index.go#L345-L357>)
 
 IndexRegistration returns the registered index provider id, contract version
 and sorted operation names; id is empty when nothing is registered.
