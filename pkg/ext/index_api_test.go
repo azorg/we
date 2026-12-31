@@ -401,4 +401,167 @@ we.index.register({
 	}
 }
 
+// TestIndexDBBytes checks we.index.db.size gating, value shapes and errors.
+func TestIndexDBBytes(t *testing.T) {
+	unregistered := `
+function invoke(name, args)
+  local ok, e = pcall(function() return we.index.db.size() end)
+  if ok then return "NOERROR" end
+  return tostring(e)
+end
+`
+	registered := `
+we.index.register({id = "demo-index", query = function() return {status = "complete"} end})
+function invoke(name, args)
+  local ok, e = pcall(function() return we.index.db.size() end)
+  if ok then return {kind = type(e), value = e} end
+  return {err = tostring(e)}
+end
+`
+	call := func(t *testing.T, script string, perms map[string]any, opts LuaOptions) string {
+		t.Helper()
+		rt := startIndexAPI(t, script, perms, opts)
+		defer rt.Close()
+		raw, err := rt.Invoke(context.Background(), "x", nil)
+		if err != nil {
+			t.Fatalf("invoke: %v", err)
+		}
+		return string(raw)
+	}
+	caps := LuaCapabilities{IndexDBBytes: func(ctx context.Context, providerID string) (int64, error) {
+		if providerID != "demo-index" {
+			return 0, errors.New("wrong id")
+		}
+		return 4096, nil
+	}}
+	if got := call(t, registered, map[string]any{"index": true}, LuaOptions{IndexGrant: func() bool { return true }, Capabilities: caps}); !strings.Contains(got, `"kind":"number"`) || !strings.Contains(got, `"value":4096`) {
+		t.Fatalf("happy = %s", got)
+	}
+	large := LuaCapabilities{IndexDBBytes: func(context.Context, string) (int64, error) { return 1 << 60, nil }}
+	if got := call(t, registered, map[string]any{"index": true}, LuaOptions{IndexGrant: func() bool { return true }, Capabilities: large}); !strings.Contains(got, `"kind":"string"`) || !strings.Contains(got, `"value":"1152921504606846976"`) {
+		t.Fatalf("large = %s", got)
+	}
+	if got := call(t, unregistered, map[string]any{"index": true}, LuaOptions{IndexGrant: func() bool { return true }, Capabilities: caps}); !strings.Contains(got, "index.db.size: index provider is not registered") {
+		t.Fatalf("unregistered = %s", got)
+	}
+	if got := call(t, unregistered, map[string]any{}, LuaOptions{IndexGrant: func() bool { return true }, Capabilities: caps}); !strings.Contains(got, "index.db.size: permission index is required") {
+		t.Fatalf("no permission = %s", got)
+	}
+	if got := call(t, unregistered, map[string]any{"index": true}, LuaOptions{Capabilities: caps}); !strings.Contains(got, "index.db.size: permission denied") {
+		t.Fatalf("nil grant = %s", got)
+	}
+	if got := call(t, unregistered, map[string]any{"index": true}, LuaOptions{IndexGrant: func() bool { return false }, Capabilities: caps}); !strings.Contains(got, "index.db.size: permission denied") {
+		t.Fatalf("false grant = %s", got)
+	}
+	if got := call(t, registered, map[string]any{"index": true}, LuaOptions{IndexGrant: func() bool { return true }}); !strings.Contains(got, "index.db.size: unavailable") {
+		t.Fatalf("unavailable = %s", got)
+	}
+	failing := LuaCapabilities{IndexDBBytes: func(context.Context, string) (int64, error) { return 0, errors.New("size failed") }}
+	if got := call(t, registered, map[string]any{"index": true}, LuaOptions{IndexGrant: func() bool { return true }, Capabilities: failing}); !strings.Contains(got, "index.db.size: size failed") {
+		t.Fatalf("error = %s", got)
+	}
+}
+
+// TestLuaIndexInvokeLongBudget checks an index handler may exceed the default
+// invocation timeout when IndexTimeout is configured.
+func TestLuaIndexInvokeLongBudget(t *testing.T) {
+	script := `
+we.index.register({
+  id = "demo-index",
+  query = function(args)
+    local scanned = we.index.workspace.scan({})
+    return {status = "complete", files = #scanned.files}
+  end,
+})
+`
+	rt := startIndexAPI(t, script, map[string]any{"index": true}, LuaOptions{
+		Timeout:      50 * time.Millisecond,
+		IndexTimeout: 5 * time.Second,
+		IndexGrant:   func() bool { return true },
+		Capabilities: LuaCapabilities{
+			IndexScan: func(ctx context.Context, extensions []string, limit int) ([]IndexFileInfo, bool, error) {
+				select {
+				case <-time.After(200 * time.Millisecond):
+				case <-ctx.Done():
+					return nil, false, ctx.Err()
+				}
+				return []IndexFileInfo{{Path: "a.go", Size: 1, ModTime: 1}}, false, nil
+			},
+		},
+	})
+	defer rt.Close()
+	raw, err := rt.Invoke(context.Background(), "index:query", map[string]any{"query": "Probe"})
+	if err != nil || !strings.Contains(string(raw), `"files":1`) {
+		t.Fatalf("long index invoke raw=%s err=%v", raw, err)
+	}
+}
+
+// TestLuaIndexInvokeParentCancel checks parent context cancellation aborts a
+// long-budget index handler.
+func TestLuaIndexInvokeParentCancel(t *testing.T) {
+	script := `
+we.index.register({
+  id = "demo-index",
+  query = function(args)
+    we.index.workspace.scan({})
+    return {status = "complete"}
+  end,
+})
+`
+	rt := startIndexAPI(t, script, map[string]any{"index": true}, LuaOptions{
+		Timeout:      50 * time.Millisecond,
+		IndexTimeout: time.Hour,
+		IndexGrant:   func() bool { return true },
+		Capabilities: LuaCapabilities{
+			IndexScan: func(ctx context.Context, extensions []string, limit int) ([]IndexFileInfo, bool, error) {
+				<-ctx.Done()
+				return nil, false, ctx.Err()
+			},
+		},
+	})
+	defer rt.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Millisecond)
+	defer cancel()
+	if _, err := rt.Invoke(ctx, "index:query", map[string]any{"query": "Probe"}); err == nil ||
+		!strings.Contains(err.Error(), "context deadline exceeded") && !strings.Contains(err.Error(), "context canceled") {
+		t.Fatalf("canceled index invoke err=%v", err)
+	}
+}
+
+// TestIndexAPITimeout checks workspace calls use the capped index API budget
+// rather than the default invocation timeout.
+func TestIndexAPITimeout(t *testing.T) {
+	script := `
+function invoke(name, args)
+  local ok, e = pcall(function() return we.index.workspace.scan({}) end)
+  if ok then return "NOERROR" end
+  return tostring(e)
+end
+`
+	rt := startIndexAPI(t, script, map[string]any{"index": true}, LuaOptions{
+		Timeout:      time.Second,
+		IndexTimeout: 30 * time.Millisecond,
+		IndexGrant:   func() bool { return true },
+		Capabilities: LuaCapabilities{
+			IndexScan: func(ctx context.Context, extensions []string, limit int) ([]IndexFileInfo, bool, error) {
+				<-ctx.Done()
+				return nil, false, ctx.Err()
+			},
+		},
+	})
+	defer rt.Close()
+	start := time.Now()
+	raw, err := rt.Invoke(context.Background(), "x", nil)
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("invoke: %v", err)
+	}
+	if !strings.Contains(string(raw), "deadline exceeded") {
+		t.Fatalf("result = %s, want deadline exceeded", raw)
+	}
+	if elapsed > 500*time.Millisecond {
+		t.Fatalf("api call bounded at %v, want index API timeout", elapsed)
+	}
+}
+
 // EOF: "index_api_test.go"

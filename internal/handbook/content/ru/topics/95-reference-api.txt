@@ -104,6 +104,7 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `we.index` — функция/поле Lua API (подробнее — `extensions`)
 - `we.index.db` — функция/поле Lua API (подробнее — `extensions`)
 - `we.index.db.open` — функция/поле Lua API (подробнее — `extensions`)
+- `we.index.db.size` — функция/поле Lua API (подробнее — `extensions`)
 - `we.index.register` — функция/поле Lua API (подробнее — `extensions`)
 - `we.index.workspace` — функция/поле Lua API (подробнее — `extensions`)
 - `we.index.workspace.fingerprint` — функция/поле Lua API (подробнее — `extensions`)

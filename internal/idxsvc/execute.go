@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 // actionOps maps facade actions to contract operations.
@@ -135,11 +136,16 @@ func (r *Registry) Run(ctx context.Context, req Request) (Result, error) {
 	}
 
 	opts := r.options()
+	providerTimeout, totalTimeout := r.budgets(action)
 	r.mu.RLock()
 	root := r.root
 	r.mu.RUnlock()
 
-	totalCtx, cancelTotal := context.WithTimeout(ctx, opts.TotalTimeout)
+	totalCtx := ctx
+	cancelTotal := func() {}
+	if totalTimeout > 0 {
+		totalCtx, cancelTotal = context.WithTimeout(ctx, totalTimeout)
+	}
 	defer cancelTotal()
 
 	outcomes := make([]callOutcome, len(providers))
@@ -151,7 +157,7 @@ func (r *Registry) Run(ctx context.Context, req Request) (Result, error) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			outcomes[i] = callProvider(totalCtx, p, root, op, action, query, filePath, limit, opts)
+			outcomes[i] = callProvider(totalCtx, p, root, op, action, query, filePath, limit, providerTimeout, opts)
 		}(i, p)
 	}
 	wg.Wait()
@@ -195,7 +201,8 @@ func callParams(root, op, action, query, filePath string, limit int) map[string]
 }
 
 // callProvider runs one provider call within its budget and validates the reply.
-func callProvider(ctx context.Context, p Provider, root, op, action, query, filePath string, limit int, opts Options) callOutcome {
+// A zero providerTimeout leaves the call bounded only by ctx.
+func callProvider(ctx context.Context, p Provider, root, op, action, query, filePath string, limit int, providerTimeout time.Duration, opts Options) callOutcome {
 	decl := p.Decl()
 	out := callOutcome{status: ProviderStatus{ID: decl.ID}}
 	if err := ctx.Err(); err != nil {
@@ -205,7 +212,11 @@ func callProvider(ctx context.Context, p Provider, root, op, action, query, file
 		out.diags = append(out.diags, Diagnostic{Provider: decl.ID, Code: "cancelled", Message: out.status.Message})
 		return out
 	}
-	pctx, cancel := context.WithTimeout(ctx, opts.ProviderTimeout)
+	pctx := ctx
+	cancel := func() {}
+	if providerTimeout > 0 {
+		pctx, cancel = context.WithTimeout(ctx, providerTimeout)
+	}
 	defer cancel()
 	raw, err := p.Call(pctx, op, callParams(root, op, action, query, filePath, limit))
 	if err != nil {

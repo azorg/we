@@ -3,6 +3,7 @@
 package ext
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -35,6 +36,14 @@ type IndexFingerprint struct {
 
 	// ModTime is the modification time in Unix nanoseconds.
 	ModTime int64
+}
+
+// indexAPITimeout returns the per-call context budget for one index workspace
+// or private database API call, capped independently of the long index
+// provider operation budget.
+func (r *LuaRuntime) indexAPITimeout(L *lua.LState) (context.Context, context.CancelFunc) {
+	timeout := min(r.indexTimeout(), DefaultIndexAPITimeout)
+	return context.WithTimeout(L.Context(), timeout)
 }
 
 // indexRequireGrant enforces permissions.index and the per-call host grant.
@@ -161,7 +170,7 @@ func (r *LuaRuntime) indexWorkspaceTable() *lua.LTable {
 			L.RaiseError("index.workspace.scan: unavailable")
 			return 0
 		}
-		ctx, cancel := r.luaDBTimeout(L)
+		ctx, cancel := r.indexAPITimeout(L)
 		defer cancel()
 		files, truncated, err := r.opts.Capabilities.IndexScan(ctx, extensions, limit)
 		if err != nil {
@@ -192,7 +201,7 @@ func (r *LuaRuntime) indexWorkspaceTable() *lua.LTable {
 			L.RaiseError("index.workspace.read: unavailable")
 			return 0
 		}
-		ctx, cancel := r.luaDBTimeout(L)
+		ctx, cancel := r.indexAPITimeout(L)
 		defer cancel()
 		text, err := r.opts.Capabilities.IndexRead(ctx, string(path))
 		if err != nil {
@@ -216,7 +225,7 @@ func (r *LuaRuntime) indexWorkspaceTable() *lua.LTable {
 			L.RaiseError("index.workspace.fingerprint: unavailable")
 			return 0
 		}
-		ctx, cancel := r.luaDBTimeout(L)
+		ctx, cancel := r.indexAPITimeout(L)
 		defer cancel()
 		prints, err := r.opts.Capabilities.IndexFingerprint(ctx, paths)
 		if err != nil {
@@ -259,7 +268,7 @@ func (r *LuaRuntime) indexDBLuaTable() *lua.LTable {
 			L.RaiseError("index.db.open: unavailable")
 			return 0
 		}
-		ctx, cancel := r.luaDBTimeout(L)
+		ctx, cancel := r.indexAPITimeout(L)
 		defer cancel()
 		handle, err := r.opts.Capabilities.IndexDBOpen(ctx, r.indexID)
 		if err != nil {
@@ -274,6 +283,29 @@ func (r *LuaRuntime) indexDBLuaTable() *lua.LTable {
 		r.indexDBHandle = handle
 		r.indexDBTable = wrapped
 		L.Push(wrapped)
+		return 1
+	}))
+
+	table.RawSetString("size", L.NewFunction(func(L *lua.LState) int {
+		if !r.indexRequireGrant(L, "index.db.size") {
+			return 0
+		}
+		if r.indexID == "" {
+			L.RaiseError("index.db.size: index provider is not registered")
+			return 0
+		}
+		if r.opts.Capabilities.IndexDBBytes == nil {
+			L.RaiseError("index.db.size: unavailable")
+			return 0
+		}
+		ctx, cancel := r.indexAPITimeout(L)
+		defer cancel()
+		total, err := r.opts.Capabilities.IndexDBBytes(ctx, r.indexID)
+		if err != nil {
+			L.RaiseError("index.db.size: %v", err)
+			return 0
+		}
+		L.Push(luaDBIntValue(total))
 		return 1
 	}))
 

@@ -12,6 +12,13 @@ const (
 	// DefaultTimeout bounds each Lua call.
 	DefaultTimeout = 5 * time.Second
 
+	// DefaultIndexTimeout bounds one index provider operation (build, query or
+	// status) when LuaOptions.IndexTimeout is unset.
+	DefaultIndexTimeout = 2 * time.Hour
+
+	// DefaultIndexAPITimeout caps one workspace or private database index API call.
+	DefaultIndexAPITimeout = 2 * time.Minute
+
 	// DefaultMaxScriptBytes limits Lua/process entry script size.
 	DefaultMaxScriptBytes = 1 << 20
 

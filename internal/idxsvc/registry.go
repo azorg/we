@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 // Registry holds the registered index providers and explicit selection
@@ -15,6 +16,7 @@ import (
 type Registry struct {
 	mu       sync.RWMutex
 	opts     Options
+	explicit Options
 	entries  map[string]*entry
 	priority []string
 	root     string
@@ -31,8 +33,9 @@ type entry struct {
 // NewRegistry creates an empty registry with defaulted options.
 func NewRegistry(opts Options) *Registry {
 	return &Registry{
-		opts:    opts.withDefaults(),
-		entries: make(map[string]*entry),
+		opts:     opts.withDefaults(),
+		explicit: opts.explicit(),
+		entries:  make(map[string]*entry),
 	}
 }
 
@@ -41,6 +44,23 @@ func (r *Registry) options() Options {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	return r.opts
+}
+
+// budgets returns the per-provider and total call budgets of one action. The
+// build action uses only explicitly configured budgets so a long build never
+// inherits the short default fan-out timeouts of interactive actions; zero
+// means no facade-imposed deadline.
+func (r *Registry) budgets(action string) (provider, total time.Duration) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if action == "build" {
+		provider = r.opts.BuildTimeout
+		if provider <= 0 {
+			provider = r.explicit.ProviderTimeout
+		}
+		return provider, r.explicit.TotalTimeout
+	}
+	return r.opts.ProviderTimeout, r.opts.TotalTimeout
 }
 
 // Add validates and registers a provider. Duplicate ids, invalid

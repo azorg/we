@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	lua "github.com/yuin/gopher-lua"
 )
@@ -308,6 +309,14 @@ func (r *LuaRuntime) luaIndexRegister(L *lua.LState) int {
 	return 1
 }
 
+// indexTimeout returns the budget of one index provider operation.
+func (r *LuaRuntime) indexTimeout() time.Duration {
+	if r.opts.IndexTimeout > 0 {
+		return r.opts.IndexTimeout
+	}
+	return DefaultIndexTimeout
+}
+
 // luaIndexInvoke calls a registered index operation with the argument table.
 func (r *LuaRuntime) luaIndexInvoke(ctx context.Context, op string, args map[string]any) (json.RawMessage, error) {
 	if r.man.Permissions["index"] != true {
@@ -320,7 +329,7 @@ func (r *LuaRuntime) luaIndexInvoke(ctx context.Context, op string, args map[str
 	if !ok || fn == nil {
 		return nil, fmt.Errorf("lua: index operation %q is not registered", op)
 	}
-	v, err := r.callFunction(ctx, fn, []lua.LValue{goToLua(r.L, args, 0)}, 1)
+	v, err := r.callFunctionWithTimeout(ctx, r.indexTimeout(), fn, []lua.LValue{goToLua(r.L, args, 0)}, 1)
 	if err != nil {
 		return nil, err
 	}

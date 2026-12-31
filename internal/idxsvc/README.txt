@@ -203,6 +203,12 @@ type Options struct {
 
 	// TotalTimeout is the total fan-out budget shared by all providers.
 	TotalTimeout time.Duration
+
+	// BuildTimeout is the per-provider call budget of the build action. Zero
+	// or negative means no facade-imposed build budget: the build action then
+	// uses an explicitly configured ProviderTimeout when present and otherwise
+	// only the caller context bounds the provider call.
+	BuildTimeout time.Duration
 }
     Options bounds one facade call. Zero values select the defaults.
 

@@ -202,7 +202,7 @@ type BuildSummary struct {
 ```
 
 <a name="ConflictError"></a>
-## type [ConflictError](<types.go#L298-L310>)
+## type [ConflictError](<types.go#L323-L335>)
 
 ConflictError reports an ambiguous coverage overlap between two providers.
 
@@ -223,7 +223,7 @@ type ConflictError struct {
 ```
 
 <a name="ConflictError.Error"></a>
-### func (*ConflictError) [Error](<types.go#L313-L316>)
+### func (*ConflictError) [Error](<types.go#L338-L341>)
 
 Error implements the error interface.
 
@@ -292,7 +292,7 @@ type Filters struct {
 ```
 
 <a name="Options"></a>
-## type [Options](<types.go#L259-L274>)
+## type [Options](<types.go#L259-L280>)
 
 Options bounds one facade call. Zero values select the defaults.
 
@@ -312,6 +312,12 @@ type Options struct {
 
 	// TotalTimeout is the total fan-out budget shared by all providers.
 	TotalTimeout time.Duration
+
+	// BuildTimeout is the per-provider call budget of the build action. Zero
+	// or negative means no facade-imposed build budget: the build action then
+	// uses an explicitly configured ProviderTimeout when present and otherwise
+	// only the caller context bounds the provider call.
+	BuildTimeout time.Duration
 }
 ```
 
@@ -409,7 +415,7 @@ type Record struct {
 ```
 
 <a name="Registry"></a>
-## type [Registry](<registry.go#L15-L21>)
+## type [Registry](<registry.go#L16-L23>)
 
 Registry holds the registered index providers and explicit selection
 configuration (priority, enable/disable, revocation, workspace root).
@@ -418,6 +424,7 @@ configuration (priority, enable/disable, revocation, workspace root).
 type Registry struct {
 	mu       sync.RWMutex
 	opts     Options
+	explicit Options
 	entries  map[string]*entry
 	priority []string
 	root     string
@@ -425,7 +432,7 @@ type Registry struct {
 ```
 
 <a name="NewRegistry"></a>
-### func [NewRegistry](<registry.go#L32-L37>)
+### func [NewRegistry](<registry.go#L34-L40>)
 
 NewRegistry creates an empty registry with defaulted options.
 
@@ -434,7 +441,7 @@ func NewRegistry(opts Options) *Registry
 ```
 
 <a name="Registry.Add"></a>
-### func (*Registry) [Add](<registry.go#L49-L76>)
+### func (*Registry) [Add](<registry.go#L69-L96>)
 
 Add validates and registers a provider. Duplicate ids, invalid
 declarations, the provider limit and ambiguous coverage conflicts with an
@@ -445,7 +452,7 @@ func (r *Registry) Add(p Provider) error
 ```
 
 <a name="Registry.Decls"></a>
-### func (*Registry) [Decls](<registry.go#L149-L157>)
+### func (*Registry) [Decls](<registry.go#L169-L177>)
 
 Decls returns the registered provider declarations ordered by id.
 
@@ -454,7 +461,7 @@ func (r *Registry) Decls() []Decl
 ```
 
 <a name="Registry.HasActive"></a>
-### func (*Registry) [HasActive](<registry.go#L160-L169>)
+### func (*Registry) [HasActive](<registry.go#L180-L189>)
 
 HasActive reports whether at least one enabled, non-revoked provider exists.
 
@@ -463,7 +470,7 @@ func (r *Registry) HasActive() bool
 ```
 
 <a name="Registry.IDs"></a>
-### func (*Registry) [IDs](<registry.go#L142-L146>)
+### func (*Registry) [IDs](<registry.go#L162-L166>)
 
 IDs returns the registered provider ids in ascending order.
 
@@ -472,7 +479,7 @@ func (r *Registry) IDs() []string
 ```
 
 <a name="Registry.Remove"></a>
-### func (*Registry) [Remove](<registry.go#L95-L106>)
+### func (*Registry) [Remove](<registry.go#L115-L126>)
 
 Remove unregisters a provider by id.
 
@@ -481,7 +488,7 @@ func (r *Registry) Remove(id string)
 ```
 
 <a name="Registry.Run"></a>
-### func (*Registry) [Run](<execute.go#L100-L163>)
+### func (*Registry) [Run](<execute.go#L101-L169>)
 
 Run executes one facade action: selection, budgeted fan-out, reply
 validation, merging/deduplication/ordering/limits, the completeness matrix,
@@ -492,7 +499,7 @@ func (r *Registry) Run(ctx context.Context, req Request) (Result, error)
 ```
 
 <a name="Registry.Select"></a>
-### func (*Registry) [Select](<registry.go#L175-L271>)
+### func (*Registry) [Select](<registry.go#L195-L291>)
 
 Select returns the providers matching a contract operation and filters in
 deterministic order (explicit priority first, then id ascending), together
@@ -504,7 +511,7 @@ func (r *Registry) Select(op string, f Filters) ([]Provider, []Diagnostic)
 ```
 
 <a name="Registry.SetEnabled"></a>
-### func (*Registry) [SetEnabled](<registry.go#L109-L115>)
+### func (*Registry) [SetEnabled](<registry.go#L129-L135>)
 
 SetEnabled enables or disables a provider; unknown ids are ignored.
 
@@ -513,7 +520,7 @@ func (r *Registry) SetEnabled(id string, enabled bool)
 ```
 
 <a name="Registry.SetPriority"></a>
-### func (*Registry) [SetPriority](<registry.go#L128-L132>)
+### func (*Registry) [SetPriority](<registry.go#L148-L152>)
 
 SetPriority sets the explicit provider preference order. The order never
 depends on provider registration or extension load order.
@@ -523,7 +530,7 @@ func (r *Registry) SetPriority(ids []string)
 ```
 
 <a name="Registry.SetRevoked"></a>
-### func (*Registry) [SetRevoked](<registry.go#L118-L124>)
+### func (*Registry) [SetRevoked](<registry.go#L138-L144>)
 
 SetRevoked revokes or restores a provider grant; unknown ids are ignored.
 
@@ -532,7 +539,7 @@ func (r *Registry) SetRevoked(id string, revoked bool)
 ```
 
 <a name="Registry.SetRoot"></a>
-### func (*Registry) [SetRoot](<registry.go#L135-L139>)
+### func (*Registry) [SetRoot](<registry.go#L155-L159>)
 
 SetRoot sets the workspace root passed to provider calls.
 

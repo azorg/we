@@ -44,7 +44,7 @@
 | HTTP(S)-клиент | `we.net.request` `we.net.requestAsync` |
 | OAuth device flow и авторизация в браузере | `we.oauth.authorize_cancel` `we.oauth.authorize_poll` `we.oauth.authorize_start` `we.oauth.device_start` `we.oauth.token` |
 | Динамические провайдеры | `we.providers.register` `we.providers.remove` |
-| Индекс (провайдер) | `we.index.db.open` `we.index.register` `we.index.workspace.fingerprint` `we.index.workspace.read` `we.index.workspace.scan` |
+| Индекс (провайдер) | `we.index.db.open` `we.index.db.size` `we.index.register` `we.index.workspace.fingerprint` `we.index.workspace.read` `we.index.workspace.scan` |
 | Разрешённые значения окружения | `we.secrets.get` |
 | История и буквальная отправка | `we.session.cancelEditorText` `we.session.editorTextStatus` `we.session.messages` `we.session.requestEditorText` `we.session.submitText` |
 | Состояние ветви | `we.session.state.delete` `we.session.state.get` `we.session.state.list` `we.session.state.set` |

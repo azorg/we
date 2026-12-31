@@ -23,6 +23,13 @@ const (
 	// DefaultTimeout bounds each Lua call.
 	DefaultTimeout = 5 * time.Second
 
+	// DefaultIndexTimeout bounds one index provider operation (build, query or
+	// status) when LuaOptions.IndexTimeout is unset.
+	DefaultIndexTimeout = 2 * time.Hour
+
+	// DefaultIndexAPITimeout caps one workspace or private database index API call.
+	DefaultIndexAPITimeout = 2 * time.Minute
+
 	// DefaultMaxScriptBytes limits Lua/process entry script size.
 	DefaultMaxScriptBytes = 1 << 20
 
@@ -404,6 +411,9 @@ type LuaCapabilities struct {
 	// IndexDBOpen opens the private per-provider index database for the root.
 	IndexDBOpen func(ctx context.Context, providerID string) (DBHandle, error)
 
+	// IndexDBBytes returns the private index storage size in bytes for the root.
+	IndexDBBytes func(ctx context.Context, providerID string) (int64, error)
+
 	// AgentSpawn starts a subagent when permissions.agent allows the role.
 	AgentSpawn func(ctx context.Context, role, prompt string, opts map[string]any) (any, error)
 
@@ -507,6 +517,10 @@ type LuaOptions struct {
 	// installation and workspace. Nil or false denies workspace and private
 	// database access.
 	IndexGrant func() bool
+
+	// IndexTimeout bounds one index provider operation (build, query or
+	// status). Zero or negative values select DefaultIndexTimeout.
+	IndexTimeout time.Duration
 
 	// Capabilities provides host callbacks for config/net/model/agent/
 	// session/storage/events capability APIs. Missing callbacks fail closed

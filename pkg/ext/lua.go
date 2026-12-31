@@ -71,6 +71,10 @@ type LuaOptions struct {
 	// database access.
 	IndexGrant func() bool
 
+	// IndexTimeout bounds one index provider operation (build, query or
+	// status). Zero or negative values select DefaultIndexTimeout.
+	IndexTimeout time.Duration
+
 	// Capabilities provides host callbacks for config/net/model/agent/
 	// session/storage/events capability APIs. Missing callbacks fail closed
 	// with a structured "unavailable" error.
@@ -132,6 +136,9 @@ type LuaCapabilities struct {
 
 	// IndexDBOpen opens the private per-provider index database for the root.
 	IndexDBOpen func(ctx context.Context, providerID string) (DBHandle, error)
+
+	// IndexDBBytes returns the private index storage size in bytes for the root.
+	IndexDBBytes func(ctx context.Context, providerID string) (int64, error)
 
 	// AgentSpawn starts a subagent when permissions.agent allows the role.
 	AgentSpawn func(ctx context.Context, role, prompt string, opts map[string]any) (any, error)
@@ -2410,10 +2417,16 @@ func (r *LuaRuntime) marshalResult(v lua.LValue) (json.RawMessage, error) {
 }
 
 func (r *LuaRuntime) callFunction(ctx context.Context, fn lua.LValue, args []lua.LValue, nret int) (lua.LValue, error) {
+	return r.callFunctionWithTimeout(ctx, r.opts.Timeout, fn, args, nret)
+}
+
+// callFunctionWithTimeout runs one Lua function under an explicit budget derived
+// from ctx; cancellation of ctx still propagates.
+func (r *LuaRuntime) callFunctionWithTimeout(ctx context.Context, timeout time.Duration, fn lua.LValue, args []lua.LValue, nret int) (lua.LValue, error) {
 	if fn == nil || fn == lua.LNil {
 		return lua.LNil, errors.New("lua: function is nil")
 	}
-	rctx, cancel := context.WithTimeout(ctx, r.opts.Timeout)
+	rctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	r.L.SetContext(rctx)
 	defer r.L.RemoveContext()

@@ -104,6 +104,7 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `we.index` — Lua API function/field (details in `extensions`)
 - `we.index.db` — Lua API function/field (details in `extensions`)
 - `we.index.db.open` — Lua API function/field (details in `extensions`)
+- `we.index.db.size` — Lua API function/field (details in `extensions`)
 - `we.index.register` — Lua API function/field (details in `extensions`)
 - `we.index.workspace` — Lua API function/field (details in `extensions`)
 - `we.index.workspace.fingerprint` — Lua API function/field (details in `extensions`)

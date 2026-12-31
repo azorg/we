@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -44,6 +45,7 @@ we.index.register({
       return "ok"
     end)
     local rows = db:query("SELECT path, name, sha, body FROM recs ORDER BY path", {}, 10)
+    local size = we.index.db.size()
     local records = {}
     for _, row in ipairs(rows) do
       table.insert(records, {
@@ -59,6 +61,7 @@ we.index.register({
       warnings = {
         "sha=" .. (rows[1] and rows[1].sha or ""),
         "tx=" .. tostring(tx),
+        "size=" .. tostring(size),
         "env=" .. envErr,
         "link=" .. linkErr,
       },
@@ -143,6 +146,19 @@ func TestExtIndexHostWorkspaceAndDB(t *testing.T) {
 	}
 	if !strings.Contains(warnings, "tx=ok") {
 		t.Fatalf("db transaction did not commit: %q", warnings)
+	}
+	size := int64(-1)
+	for _, line := range strings.Split(warnings, "\n") {
+		if raw, ok := strings.CutPrefix(line, "size="); ok {
+			parsed, parseErr := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+			if parseErr != nil {
+				t.Fatalf("index.db.size returned non-numeric %q: %v", line, parseErr)
+			}
+			size = parsed
+		}
+	}
+	if size <= 0 {
+		t.Fatalf("index.db.size = %d, want > 0: %q", size, warnings)
 	}
 	if !strings.Contains(warnings, "env=") || !strings.Contains(warnings, "secret file denied") {
 		t.Fatalf("secret read not denied safely: %q", warnings)

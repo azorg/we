@@ -178,7 +178,7 @@ Lua API обновите правила выше и этот инвентарь.
 `we.config.get` `we.config.schema` `we.config.set` `we.db` `we.db.list` `we.db.open`
 `we.events` `we.events.emit` `we.events.on` `we.exec` `we.exec.capture` `we.exec.run` `we.exec.start`
 `we.fs` `we.fs.list` `we.fs.read` `we.fs.write` `we.http` `we.http.serve`
-`we.index` `we.index.db` `we.index.db.open` `we.index.register` `we.index.workspace` `we.index.workspace.fingerprint`
+`we.index` `we.index.db` `we.index.db.open` `we.index.db.size` `we.index.register` `we.index.workspace` `we.index.workspace.fingerprint`
 `we.index.workspace.read` `we.index.workspace.scan` `we.json` `we.json.decode` `we.json.encode` `we.log` `we.logger` `we.logger.debug`
 `we.logger.error` `we.logger.flood` `we.logger.info` `we.logger.trace` `we.logger.warn` `we.model`
 `we.model.complete` `we.model.completeAsync` `we.model.current` `we.model.list` `we.model.select` `we.model.stream` `we.net` `we.net.request` `we.net.requestAsync`

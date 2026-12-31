@@ -65,11 +65,18 @@ func wireIndexCapabilities(caps *ext.LuaCapabilities, luaOpts *ext.LuaOptions, h
 			}
 			return store.Open(ctx, providerID, root)
 		}
+		caps.IndexDBBytes = func(ctx context.Context, id string) (int64, error) {
+			if id != providerID {
+				return 0, fmt.Errorf("index provider id mismatch")
+			}
+			return store.TotalBytes(providerID, root)
+		}
 	}
 	grant := host.capabilityGrant(logAgentDir, extPath, m, "index")
 	luaOpts.IndexGrant = func() bool {
 		return grant != nil && grant(workspace) != ""
 	}
+	luaOpts.IndexTimeout = ext.DefaultIndexTimeout
 	luaOpts.Capabilities = *caps
 }
 

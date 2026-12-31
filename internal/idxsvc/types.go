@@ -271,6 +271,31 @@ type Options struct {
 
 	// TotalTimeout is the total fan-out budget shared by all providers.
 	TotalTimeout time.Duration
+
+	// BuildTimeout is the per-provider call budget of the build action. Zero
+	// or negative means no facade-imposed build budget: the build action then
+	// uses an explicitly configured ProviderTimeout when present and otherwise
+	// only the caller context bounds the provider call.
+	BuildTimeout time.Duration
+}
+
+// explicit returns a copy of o with zeroed limits so callers can tell
+// configured budgets from facade defaults.
+func (o Options) explicit() Options {
+	if o.ProviderTimeout < 0 {
+		o.ProviderTimeout = 0
+	}
+	if o.TotalTimeout < 0 {
+		o.TotalTimeout = 0
+	}
+	if o.BuildTimeout < 0 {
+		o.BuildTimeout = 0
+	}
+	return Options{
+		ProviderTimeout: o.ProviderTimeout,
+		TotalTimeout:    o.TotalTimeout,
+		BuildTimeout:    o.BuildTimeout,
+	}
 }
 
 // withDefaults returns a copy of o with zero or negative values replaced by

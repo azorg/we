@@ -743,6 +743,62 @@ func TestRunTimeouts(t *testing.T) {
 	assertDiag(t, res.Diagnostics, "timeout", "go-idx")
 }
 
+// TestRunBuildBudgets checks the build action does not inherit the default
+// interactive timeouts and honours explicitly configured build budgets.
+func TestRunBuildBudgets(t *testing.T) {
+	complete := json.RawMessage(`{"status":"complete","files":1,"records":0,"contract-version":1}`)
+	hasDeadline := func(t *testing.T, opts Options, action string) bool {
+		t.Helper()
+		got := make(chan bool, 1)
+		p := &fakeProvider{decl: goDecl("go-idx"), fn: func(ctx context.Context, op string, _ map[string]any) (json.RawMessage, error) {
+			_, ok := ctx.Deadline()
+			got <- ok
+			return complete, nil
+		}}
+		reg := NewRegistry(opts)
+		if err := reg.Add(p); err != nil {
+			t.Fatalf("Add: %v", err)
+		}
+		req := Request{Action: action}
+		if action != "build" {
+			req.Query = "x"
+		}
+		if _, err := reg.Run(context.Background(), req); err != nil {
+			t.Fatalf("%s: %v", action, err)
+		}
+		return <-got
+	}
+	if hasDeadline(t, Options{}, "build") {
+		t.Fatal("build got a facade-imposed deadline without explicit budgets")
+	}
+	if !hasDeadline(t, Options{BuildTimeout: time.Second}, "build") {
+		t.Fatal("build ignored explicit BuildTimeout")
+	}
+	if !hasDeadline(t, Options{ProviderTimeout: time.Second}, "build") {
+		t.Fatal("build ignored explicit ProviderTimeout")
+	}
+	if !hasDeadline(t, Options{TotalTimeout: time.Second}, "build") {
+		t.Fatal("build ignored explicit TotalTimeout")
+	}
+	if !hasDeadline(t, Options{}, "refs") {
+		t.Fatal("non-build action lost default budget")
+	}
+
+	p := &fakeProvider{decl: goDecl("go-idx"), fn: func(ctx context.Context, _ string, _ map[string]any) (json.RawMessage, error) {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}}
+	reg := NewRegistry(Options{BuildTimeout: 10 * time.Millisecond})
+	if err := reg.Add(p); err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	res, err := reg.Run(context.Background(), Request{Action: "build"})
+	if err == nil || !res.Partial {
+		t.Fatalf("short build budget: res=%+v err=%v", res, err)
+	}
+	assertDiag(t, res.Diagnostics, "timeout", "go-idx")
+}
+
 // TestRunFilters checks language, provider and path filters.
 func TestRunFilters(t *testing.T) {
 	goP := &fakeProvider{
