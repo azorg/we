@@ -2400,8 +2400,10 @@ CLI `we minillm [status]`, флаги `we run --minillm`/`we tui --minillm`
   `--no-builtin-tools/-nbt` и `default-tools` (pi-совместимые правила).
   Проверка: тесты выбора инструментов.
 - `REQ-TOOL-002 (MUST)` Действия инструментов подчиняются permission-
-  режимам (`chat`, `ask`/`read-all`, `accept-edits`, `full-access`/`all` в MVP;
-  `plan`/`auto-review` — `OPEN`), явным правилам/подтверждениям
+  режимам (`chat`, `ask`/`read-all`, `accept-edits`, `full-access`/`all`;
+  `plan` — необязательное расширение `extensions/plan-mode`, `D-324`;
+  `auto-review` в 0.0.2 не планируется — `D-324`, `OPEN-15` закрыт), явным
+  правилам/подтверждениям
   (`once`/`session`/`project`/`deny`) и project trust; режим по
   умолчанию (`chat`) не исполняет действий без явного разрешения,
   неинтерактивно — fail-closed (`REQ-SEC-003`). Опасные операции
