@@ -162,12 +162,54 @@ type storeFileCacheEntry struct {
 	file    File
 }
 
+// projectLocalCache holds parsed project-local .we/permissions.yaml rules.
+// The project file is read-only for we (W-REQ-14), so there is no save-side
+// invalidation: every lookup revalidates size and modification time, and any
+// external change reloads the file.
+type projectLocalCacheEntry struct {
+	modTime time.Time
+	size    int64
+	rules   []Rule
+}
+
 var storeFileCache = struct {
 	sync.Mutex
 	entries map[string]storeFileCacheEntry
 }{entries: map[string]storeFileCacheEntry{}}
 
+var projectLocalCache = struct {
+	sync.Mutex
+	entries map[string]projectLocalCacheEntry
+}{entries: map[string]projectLocalCacheEntry{}}
+
 const storeFileCacheLimit = 8
+
+const projectLocalCacheLimit = 8
+
+func cachedProjectLocal(path string, info os.FileInfo) ([]Rule, bool) {
+	projectLocalCache.Lock()
+	defer projectLocalCache.Unlock()
+	entry, ok := projectLocalCache.entries[path]
+	if !ok || entry.size != info.Size() || !entry.modTime.Equal(info.ModTime()) {
+		return nil, false
+	}
+	return append([]Rule(nil), entry.rules...), true
+}
+
+func rememberProjectLocal(path string, info os.FileInfo, rules []Rule) {
+	if info == nil {
+		return
+	}
+	projectLocalCache.Lock()
+	defer projectLocalCache.Unlock()
+	if _, exists := projectLocalCache.entries[path]; !exists && len(projectLocalCache.entries) >= projectLocalCacheLimit {
+		for key := range projectLocalCache.entries {
+			delete(projectLocalCache.entries, key)
+			break
+		}
+	}
+	projectLocalCache.entries[path] = projectLocalCacheEntry{modTime: info.ModTime(), size: info.Size(), rules: append([]Rule(nil), rules...)}
+}
 
 func cachedStoreFile(path string, info os.FileInfo) (File, bool) {
 	storeFileCache.Lock()
@@ -653,15 +695,19 @@ func (s *Service) Reset(scope Scope) (int, error) {
 // never widen).
 func (s *Service) loadProjectLocal() []Rule {
 	var path string
+	var info os.FileInfo
 	for _, name := range []string{DefaultPermissionsFile, PermissionsAltYAMLFile, PermissionsJSONFile} {
 		cand := filepath.Join(s.Workspace, ".we", name)
-		if info, err := os.Stat(cand); err == nil && !info.IsDir() {
-			path = cand
+		if st, err := os.Stat(cand); err == nil && !st.IsDir() {
+			path, info = cand, st
 			break
 		}
 	}
 	if path == "" {
 		return nil
+	}
+	if rules, ok := cachedProjectLocal(path, info); ok {
+		return rules
 	}
 	// #nosec G304 -- permissions file path under the fixed user/project store
 	data, err := os.ReadFile(path)
@@ -691,6 +737,7 @@ func (s *Service) loadProjectLocal() []Rule {
 		r.Source = "project-file"
 		out = append(out, r)
 	}
+	rememberProjectLocal(path, info, out)
 	return out
 }
 
