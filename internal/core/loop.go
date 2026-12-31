@@ -669,6 +669,9 @@ func buildAgentSystemPrompt(workDir string, opts Options, re *redact.Engine, reg
 	system := opts.SystemPrompt
 	if system == "" {
 		system = buildSystemPrompt(workDir, opts.NoContextFiles, reg)
+		if opts.CompactSelfHelp {
+			system = strings.TrimRight(system, "\n") + compactSelfHelpBlock
+		}
 	}
 	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
 		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"

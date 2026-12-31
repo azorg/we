@@ -2,10 +2,10 @@
 
 | Поле | Значение |
 |---|---|
-| Статус | ПРИНЯТО Автором 2026-12-31 (`D-314`) |
+| Статус | ПРИНЯТО Автором 2026-12-31 (`D-314`, дополнение `D-315`) |
 | Дата | 2026-12-31 |
 | Проект | `minillm` (подпроект We Extend) |
-| Связанные | [ADR-0095](0095-minillm-local-llm.md), [ADR-0096](0096-minillm-runtime-pseudo-model.md), [PLAN-0128](../plans/0128.plan-minillm.md), `minillm/doc/SPEC/SPEC.md` §8.10–8.13 |
+| Связанные | [ADR-0095](0095-minillm-local-llm.md), [ADR-0096](0096-minillm-runtime-pseudo-model.md), [PLAN-0128](../plans/0128.plan-minillm.md), `minillm/doc/SPEC/SPEC.md` §8.10–8.14 |
 | Автор | AI-ассистент (по указаниям Автора), утверждает Автор |
 
 ## Контекст
@@ -106,3 +106,35 @@ configured» и мог решить, что `we` не работает. Ката
 При смене модели/движка, изменении контракта HTTP API `we-minillm`,
 изменении состава контекста `we` (AGENTS/скилы/инструменты) или после
 инцидента — не позднее 2027-03-31.
+
+## Дополнение 2026-12-31 (`D-315`): краткая справка о `we` в компактном профиле
+
+После загрузки весов на вопрос «как настроить доступ к облачной модели из
+`we`?» модель `we/minillm` (Qwen3-0.6B Q4_K_M, компактный профиль)
+отвечала выдуманными шагами: в компактном профиле нет ни инструментов
+(включая `handbook`), ни каталога навыков, ни `AGENTS.md`, поэтому модель
+не знает фактов о самом `we`.
+
+Решение: компактный профиль дополняется статической двуязычной краткой
+справкой о `we` — блоками `# we quick reference (English)` и `# we:
+краткая справка (русский)` (`REQ-MINILLM-083`, `AC-MINILLM-15`): что
+такое `we` и его точки входа; три способа настроить облачную модель (TUI
+`/models`; `we models provider add`, `we models model add`, `we auth set
+--provider <имя> --api-key-stdin`, `we models default-model`; файлы
+`~/.we/models.yaml`/`~/.we/auth.yaml` и переменные окружения); типы API и
+формат ссылки `<провайдер>/<модель>[:thinking]`; файлы состояния
+`~/.we/`; режим прав `chat`; команды TUI; встроенная справка `we
+handbook` (список тем, `<тема>`, `search`); указание отвечать на вопросы
+о `we` только по этим фактам и не выдумывать команды и флаги. Справка
+входит во встроенную часть промпта после преамбулы и до `# Model`,
+заменяется `--system-prompt`, не добавляет `# Tools`, определения
+инструментов, навыки или проектные инструкции. Полный профиль
+(`--full`/`--minillm-full`) не меняется — в нём доступен инструмент
+`handbook`. Справка включена во всех точках входа компактного профиля:
+`we run`, `--mode rpc`, TUI `/minillm`, `--minillm`, zero-config fallback,
+`--preview-request` и оценка `BaseContextTokens`.
+
+Проверка: `TestSystemPromptCompactSelfHelp` (`internal/core`),
+`TestRunMinillmCompactSelfHelp` (`internal/cmd`; FAIL до / PASS после),
+живой прогон Qwen3-0.6B и RPC — [QA-0132](../../../../doc/ai/qa/0132.minillm-compact-self-help.md),
+[BUG-0182](../../../../doc/ai/bugs/0182.minillm-compact-self-help.md).

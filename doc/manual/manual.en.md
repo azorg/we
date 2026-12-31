@@ -458,8 +458,10 @@ we run --minillm --minillm-full --minillm-context 16384 "..."
   configured default model; `models.yaml` and `last-model` are not modified.
 - **Compact prompt profile by default.** While `we/minillm` is active, `we`
   does not send `AGENTS.md`/`CLAUDE.md`, the skill catalog or tool schemas —
-  the static prompt is ~0.7K tokens instead of ~9.7K; `--full` (TUI) or
-  `--minillm-full` (`we run`/`we tui`) restores the full prompt.
+  the static prompt is ~0.7K tokens instead of ~9.7K (it includes a short
+  bilingual we self-help reference: cloud model setup, state files, TUI
+  commands and `we handbook`); `--full` (TUI) or `--minillm-full`
+  (`we run`/`we tui`) restores the full prompt.
   `-c N`/`--context N` and `--minillm-context N` (512..32768) set the context
   window (default 16384; an already running server keeps its own).
 - **Download only with consent.** When the `we-minillm` executable exists but

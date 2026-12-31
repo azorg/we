@@ -246,8 +246,8 @@ HTTPS с проверкой целостности.
 ## 7. Ссылки
 
 - `minillm/IDEA.md`
-- `minillm/doc/SPEC/SPEC.md` (`REQ-MINILLM-001..082`, `INV-MINILLM-001..004`,
-  `AC-MINILLM-01..14`)
+- `minillm/doc/SPEC/SPEC.md` (`REQ-MINILLM-001..083`, `INV-MINILLM-001..004`,
+  `AC-MINILLM-01..15`)
 - [RS-0001](../research/0001.local-minillm-feasibility.md)
 - [ADR-0096](0096-minillm-runtime-pseudo-model.md),
   [ADR-0097](0097-minillm-compact-profile-and-model-catalog.md)

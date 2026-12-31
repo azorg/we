@@ -634,6 +634,37 @@ func TestRunMinillmCompactProfile(t *testing.T) {
 	}
 }
 
+// TestRunMinillmCompactSelfHelp checks that the compact we/minillm prompt
+// includes the short built-in we self-help reference (REQ-MINILLM-083): the
+// compact profile has no tools and no handbook tool, so the model cannot look
+// up facts about we itself. The full profile keeps its previous composition.
+func TestRunMinillmCompactSelfHelp(t *testing.T) {
+	compact := minillmPreviewRequest(t, "hello")
+	system, _ := compact["system"].(string)
+	for _, want := range []string{
+		"# we quick reference",
+		"# we: краткая справка",
+		"we models provider add <name> --api <type> --base-url <URL>",
+		"/models",
+		"~/.we/models.yaml",
+		"~/.we/auth.yaml",
+		"we handbook",
+		"Tools are not available in this mode.",
+	} {
+		if !strings.Contains(system, want) {
+			t.Errorf("compact prompt missing self-help text %q", want)
+		}
+	}
+	if !strings.Contains(system, "do not invent commands or flags") {
+		t.Errorf("compact prompt does not forbid inventing commands")
+	}
+	full := minillmPreviewRequest(t, "--minillm-full", "hello")
+	fullSystem, _ := full["system"].(string)
+	if strings.Contains(fullSystem, "# we quick reference") {
+		t.Errorf("--minillm-full prompt unexpectedly contains the compact self-help block")
+	}
+}
+
 // TestRunMinillmFlagValidation checks the --minillm-* flag guards.
 func TestRunMinillmFlagValidation(t *testing.T) {
 	minillmTestEnv(t, "http://127.0.0.1:1", minillmMissingBin(t))

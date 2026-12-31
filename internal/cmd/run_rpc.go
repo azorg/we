@@ -50,6 +50,7 @@ type rpcSession struct {
 	store                      session.Store
 	noSession                  bool
 	noContext                  bool
+	compactSelfHelp            bool
 	systemPrompt               string
 	appendSystem               string
 	pricing                    core.Pricing
@@ -239,6 +240,7 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			Subagents:                  s.subagents,
 			SubagentEvents:             onEvent,
 			NoContextFiles:             s.noContext,
+			CompactSelfHelp:            s.compactSelfHelp,
 			Pricing:                    s.pricing,
 			Thinking:                   s.thinking,
 			OnEvent:                    onEvent,

@@ -100,9 +100,10 @@ we run --minillm --minillm-full --minillm-context 16384 "..."
   reports availability without starting a process, `off` returns to the
   configured model; `models.yaml` and `last-model` are not modified.
 - Compact prompt profile by default: for `we/minillm` no `AGENTS.md`/`CLAUDE.md`,
-  skill catalog or tool schemas are sent; `--full` or `--minillm-full`
-  restores the full prompt; the context window is `-c N` /
-  `--minillm-context N` (512..32768, default 16384).
+  skill catalog or tool schemas are sent; instead the prompt includes a short
+  bilingual we self-help reference with cloud model setup commands and
+  `we handbook`; `--full` or `--minillm-full` restores the full prompt; the
+  context window is `-c N` / `--minillm-context N` (512..32768, default 16384).
 - Download only with consent: `/minillm` without weights and the first
   `we tui` launch with an empty `models.yaml` ask `y/N` (y — the default
   model, 2/3 — `qwen3-1.7b`/`qwen3-4b`, n — skip); `we run` never downloads.

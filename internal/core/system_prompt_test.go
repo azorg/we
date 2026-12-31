@@ -256,4 +256,51 @@ func TestSystemPromptDeterministicWithFixedNow(t *testing.T) {
 	}
 }
 
+func TestSystemPromptCompactSelfHelp(t *testing.T) {
+	dir := t.TempDir()
+	req, err := PreviewRequest(Options{WorkDir: dir, Model: "minillm", Provider: "we", CompactSelfHelp: true, Now: fixedNow}, "hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"# we quick reference (English)",
+		"# we: краткая справка (русский)",
+		"do not invent commands or flags",
+		"we models provider add <name> --api <type> --base-url <URL>",
+		"/models",
+		"~/.we/models.yaml",
+		"we handbook",
+	} {
+		if !strings.Contains(req.System, want) {
+			t.Errorf("compact self-help prompt missing %q:\n%s", want, req.System)
+		}
+	}
+	first, model := strings.Index(req.System, "You are we"), strings.Index(req.System, "\n# Model\n")
+	help := strings.Index(req.System, "# we quick reference")
+	if first < 0 || help < 0 || model < 0 || !(first < help && help < model) {
+		t.Errorf("self-help section out of order (preamble=%d help=%d model=%d):\n%s", first, help, model, req.System)
+	}
+	plain, err := PreviewRequest(Options{WorkDir: dir, Model: "minillm", Now: fixedNow}, "hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(plain.System, "# we quick reference") {
+		t.Errorf("self-help block present without CompactSelfHelp:\n%s", plain.System)
+	}
+	override, err := PreviewRequest(Options{WorkDir: dir, Model: "minillm", SystemPrompt: "custom system", CompactSelfHelp: true, Now: fixedNow}, "hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(override.System, "# we quick reference") {
+		t.Errorf("SystemPrompt override kept the self-help block:\n%s", override.System)
+	}
+	noCtx, err := PreviewRequest(Options{WorkDir: dir, Model: "minillm", NoContextFiles: true, CompactSelfHelp: true, Now: fixedNow}, "hello")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(noCtx.System, "# we quick reference") {
+		t.Errorf("NoContextFiles dropped the self-help block:\n%s", noCtx.System)
+	}
+}
+
 // EOF: "system_prompt_test.go"

@@ -517,8 +517,9 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		skillCatalogMu.RLock()
 		catalog := append([]core.SkillCatalogEntry(nil), skillCatalog...)
 		skillCatalogMu.RUnlock()
+		compactPreview := minillmCompactProfile(resolved.Ref, controller.Full())
 		noContextPreview := noContext
-		if minillmCompactProfile(resolved.Ref, controller.Full()) {
+		if compactPreview {
 			activeRegistry = tools.NewRegistry()
 			catalog = nil
 			noContextPreview = true
@@ -546,6 +547,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Skills:             catalog,
 			Subagents:          newSubagents(core.PermissionChat, nil),
 			NoContextFiles:     noContextPreview,
+			CompactSelfHelp:    compactPreview,
 			Thinking:           clampThinking(curCfg, resolved, resolved.Thinking),
 			Attachments:        attachments,
 			ModelInput:         resolved.ModelConfig.Input,
@@ -705,8 +707,9 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		skillCatalogMu.RLock()
 		catalog := append([]core.SkillCatalogEntry(nil), skillCatalog...)
 		skillCatalogMu.RUnlock()
+		compactRun := minillmCompactProfile(resolved.Ref, controller.Full())
 		noContextRun := noContext
-		if minillmCompactProfile(resolved.Ref, controller.Full()) {
+		if compactRun {
 			activeRegistry = tools.NewRegistry()
 			catalog = nil
 			runSubagents = nil
@@ -736,6 +739,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			RedactionApprover:          redApprover,
 			SubagentEvents:             subagentEvent,
 			NoContextFiles:             noContextRun,
+			CompactSelfHelp:            compactRun,
 			Pricing:                    pricingFromModel(resolved.ModelConfig),
 			Thinking:                   effectiveThinking,
 			OnEvent:                    wrappedEvent,
@@ -857,8 +861,9 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			catalog := append([]core.SkillCatalogEntry(nil), skillCatalog...)
 			skillCatalogMu.RUnlock()
 			noContextBase := noContext
+			compactBase := minillmCompactProfile(resolved.Ref, controller.Full())
 			subagentsBase := newSubagents(core.PermissionChat, nil)
-			if minillmCompactProfile(resolved.Ref, controller.Full()) {
+			if compactBase {
 				active = tools.NewRegistry()
 				catalog = nil
 				subagentsBase = nil
@@ -868,6 +873,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 				WorkDir: workDir, Registry: active, Redaction: engine,
 				Model: resolved.Model, Provider: resolved.Provider, ModelName: resolved.ModelConfig.Name,
 				SystemPrompt: systemText, AppendSystemPrompt: appendText, NoContextFiles: noContextBase,
+				CompactSelfHelp: compactBase,
 				InlineImageHint: imageHint, RenderHint: renderHint,
 				Skills: catalog, Subagents: subagentsBase,
 			})

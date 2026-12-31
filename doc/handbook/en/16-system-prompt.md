@@ -22,6 +22,26 @@ a new section.
 7. `# Environment` — `Working directory`, `Platform` (`GOOS`), `Date` (`YYYY-MM-DD`).
 8. `# Redaction` — the substitution contract when masking is enabled: pass substitutions verbatim and do not guess or invent values.
 
+## Compact we self-help (compact profile)
+
+The compact `we/minillm` profile (no tools, no skills and no `AGENTS.md`)
+adds a static block `# we quick reference (English)` / `# we: краткая
+справка (русский)` after the built-in preamble: what `we` is and its entry
+points, three ways to configure a cloud model (the TUI `/models` wizard,
+the `we models provider add`, `we models model add`, `we auth set`,
+`we models default-model` commands, the `~/.we/models.yaml` and
+`~/.we/auth.yaml` files), API types, the model reference format, state
+files, the default `chat` permission mode, TUI commands and the built-in
+`we handbook` (topics, `<topic>`, `search`). The block tells the model to
+answer questions about `we` only from these facts and not to invent
+commands or flags; tools are not available in the compact profile.
+
+The block is part of the built-in prompt: `--system-prompt` replaces it
+together with the rest of the built-in block. The full profile (`--full` /
+`--minillm-full`) does not include it — it has the `handbook` tool instead.
+The block adds no `# Tools` section, tool definitions, skill catalog or
+project instructions.
+
 ## Terminal image hint
 
 Only the main TUI session with an available inline-image protocol gets one
