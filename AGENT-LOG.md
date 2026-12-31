@@ -1,3 +1,12 @@
+## 2026-12-31 — Голос, остатки PLAN-0122/PLAN-0129: QA-0141, BUG-0193 и BUG-0194
+
+- Основание: указание Автора «остатки закрыть; действуй сам, у тебя есть динамик и микрофон, мне нужны только отчёты»; сессия `we-voice-accept`; `BL-0005`, `BL-0006`, [PLAN-0122](doc/ai/plans/0122.plan-voice.md), [PLAN-0129](doc/ai/plans/0129.plan-voice-documents.md).
+- Протокол: [QA-0141](doc/ai/qa/0141.voice-acceptance-leftovers.md) — живые пробы на устройстве (петля «Piper RU → динамик → микрофон»), tmux 100×30 и 80×24, длинная запись 260 с, стресс 100 циклов по файлу и по устройству, `SIGKILL` без сирот, `we say-select`, EN TTS→STT, `--lang mixed`, `parec`-монитор приёмника, чистый профиль без `~/.we`; WER короткой живой записи 7,1 % (14 слов, 1 правка).
+- Дефекты закрыты: [BUG-0193](doc/ai/bugs/0193.voice-meter-dc-offset.md) — `level` считала RMS с DC-смещением (+6900 у микрофона хоста) и показывала −13 dBFS на тишине; исправлено на AC-RMS, регресс в `--self-test` (`dc-probe-before.txt` → `dc-probe-after.txt`); [BUG-0194](doc/ai/bugs/0194.voice-selftest-marker-race.md) — неатомарная запись маркеров фикстурами давала редкий ложный FAIL `--self-test`; исправлено (`.tmp` + `os.replace`), 30/30 прогонов.
+- Код: `extensions/voice/voice_helper.py` (`level`, фикстуры `tts_test`/`stt_test`/`transcribe_test`, регресс `self_test`).
+- Трассировка: `REQ-VOICE-004/005/007/008/009/010` и `AC-VOICE-04/05/07/08/09/10` → `PASS`; `REQ-VOICE-001/002/003/006` и `AC-VOICE-01/02/03/06` → `PARTIAL` (слепое прослушивание человеком, чистая установка Debian/Arch, живая речь > 240 с, Windows — `BL-0008`).
+- Проверки: `python3 -B extensions/voice/voice_helper.py --self-test` (30/30 PASS), `go run ./tools/luatest extensions/voice` (54 PASS), `go test ./internal/cmd -run 'TestTranscribe|TestSay|TestVoice' -count=1` (ok), `ai-docs-check` (0 находок), `trace-check` (425 строк).
+
 ## 2026-12-31 — PLAN-0129 / BL-0006: закрытие по приёмке Автора
 
 - Основание: ответ Автора «Закрывай»; `D-328`, [PLAN-0129](doc/ai/plans/0129.plan-voice-documents.md), [QA-0140](doc/ai/qa/0140.plan-0129-voice-documents.md).
