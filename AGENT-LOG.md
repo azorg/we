@@ -1,3 +1,10 @@
+## 2026-12-31 — PLAN-0129 / BL-0006: закрытие по приёмке Автора
+
+- Основание: ответ Автора «Закрывай»; `D-328`, [PLAN-0129](doc/ai/plans/0129.plan-voice-documents.md), [QA-0140](doc/ai/qa/0140.plan-0129-voice-documents.md).
+- Закрыто: `PLAN-0129` — ВЫПОЛНЕНО (приёмка Автором 2026-12-31), `BL-0006` — РЕАЛИЗОВАНО, `REQ-VOICE-011`/`AC-VOICE-11` — `PASS` в `TRACE-MAP.tsv`/`TRACE.tsv`, `BUG-0192` закрыт (фикс `123bd297`). Остатки `PARTIAL` вне закрытия: живая запись > 240 с, прослушивание длинного WAV слушателем, эталон WER на живой речи, нативная Windows.
+- Документы: `doc/ai/backlog/0006.voice-documents.md` (статус, доказательство, история), `doc/ai/backlog/README.md` (реестр), `doc/ai/plans/0129.plan-voice-documents.md`, `doc/ai/plans/README.md`, `doc/SPEC/TRACE-MAP.tsv`/`TRACE.tsv`, `doc/ai/quality/DECISIONS.md` (`D-328` закрытие), `doc/ai/qa/0140.plan-0129-voice-documents.md` (§4d, §7), `doc/ai/STATE.md`, `AGENT-LOG.md`; карты индекса перегенерированы.
+- Проверки: `ai-docs-check`, `backlog-check`, `doc-ids-check`, `trace-check`, `index-check` — PASS; push в `develop` — по указанию Автора в этой сессии.
+
 ## 2026-12-31 — PLAN-0129: совместная живая приёмка с Автором, BUG-0192 (WAV после Ctrl+C)
 
 - Основание: указание Автора провести приёмку совместно (Автор записывает с микрофона, агент выполняет команды); `PLAN-0129`, `REQ-VOICE-011`, `AC-VOICE-11`.
