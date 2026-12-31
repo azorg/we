@@ -1,1 +1,1 @@
-DONE we-fix-0186 2026-12-31T11:28:13Z BUG-0186/0187: symlinked agent dir supported in installedSettings and bwrap masks; regressions PASS; commit 5da6bc90
+DONE we-idx-s3 2026-12-31T13:31:39Z PLAN-0127 stage3 S0-S7 done: external index providers, facade, broker, store, 9 reference extensions, Linux QA-0136; make check PASS 60cb73d9
