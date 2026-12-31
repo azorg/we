@@ -720,6 +720,15 @@ if __name__ == "__main__":
 	return dir, nil
 }
 
+// canonicalExtensionDir resolves a directory path for alias deduplication.
+func canonicalExtensionDir(dir string) string {
+	clean := filepath.Clean(dir)
+	if resolved, err := filepath.EvalSymlinks(clean); err == nil {
+		return resolved
+	}
+	return clean
+}
+
 // List discovers extensions in roots (directories containing manifest.yaml/json).
 func List(roots ...string) []Info {
 	var out []Info
@@ -737,14 +746,15 @@ func List(roots ...string) []Info {
 				continue
 			}
 			dir := filepath.Join(root, e.Name())
-			if seen[dir] {
+			key := canonicalExtensionDir(dir)
+			if seen[key] {
 				continue
 			}
 			mp := ManifestPath(dir)
 			if _, err := os.Stat(mp); err != nil {
 				continue
 			}
-			seen[dir] = true
+			seen[key] = true
 			m, ds, err := Lint(dir)
 			info := Info{Path: dir, Entry: m.Entry}
 			if err != nil {

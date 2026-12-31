@@ -83,3 +83,18 @@ func TestValidateProvidesAndFlags(t *testing.T) {
 		t.Fatalf("invalid manifest diagnostics = %+v", ds)
 	}
 }
+
+func TestListDeduplicatesSymlinkAlias(t *testing.T) {
+	real := t.TempDir()
+	if _, err := New(real, "alias-demo", "lua"); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "alias")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	items := List(real, link)
+	if len(items) != 1 || items[0].Name != "alias-demo" {
+		t.Fatalf("List across symlink aliases = %+v, want one alias-demo", items)
+	}
+}

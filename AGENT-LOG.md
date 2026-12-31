@@ -1,3 +1,10 @@
+## 2026-12-31 — BUG-0189: симлинк-алиас расширения ломал голосовой ввод из домашнего каталога
+
+- Основание: сообщение Автора — `/voice`/`Alt+V` из `/home/user` не запускал голосовой ввод. Причина: `~/.we` — симлинк на `.we-work`, поэтому `<workspace>/.we/ext` и `<agentDir>/ext` указывали на один каталог, а дедупликация расширений шла по строке пути (`/home/user/.we/ext/voice` и `/home/user/.we-work/ext/voice`). `counts[voice] == 2` отключал capability, таймеры, задачи и `ShortcutHandlers`; в `/home/user/work/we` проектного `.we/ext` нет, поэтому там всё работало.
+- Исправление: дедупликация по реальному пути (`Clean` + `EvalSymlinks`) в `ext.List` (`pkg/ext/ext.go`), `extensionDiscoveryInfosWithConfig` (`internal/cmd/ext_runtime.go`) и `[Extensions]` TUI (`internal/tui/resources.go`). Дубль по имени для разных реальных каталогов (разные установки) сохранён.
+- Регрессы: `TestListDeduplicatesSymlinkAlias`, `TestExtensionDiscoveryDeduplicatesSymlinkAlias`, `TestExtensionResourcesDeduplicateSymlinkAlias` — FAIL до (чистый worktree на `ab6e7984`, `exit=1` во всех трёх) / PASS после. Живой прогон tmux 100×30 в `/home/user`: `Alt+V` → `REC 00:00/04:00 -12.9 dBFS` и запуск `we-voice-helper stt`. Проверки: `go test ./pkg/ext ./internal/tui -count=1`, `go test ./internal/cmd -count=1` — PASS.
+- Документы: [BUG-0189](doc/ai/bugs/0189.extension-symlink-alias-duplicate.md), `doc/ai/STATE.md`. Push не выполнялся (`D-07`).
+
 ## 2026-12-31 — PLAN-0127 этап 3: остатки закрыты (QA-0138), BUG-0188 (index-bash)
 
 - Основание: указание Автора закрыть остатки PLAN-0127; [QA-0137](doc/ai/qa/0137.index-stage3-closure.md) §5; `D-316`, [ADR-0092](doc/ai/adr/0092-index-as-external-extension.md).

@@ -154,3 +154,36 @@ func TestWelcomeSeparatorBeforeFirstMessage(t *testing.T) {
 }
 
 // EOF: "resources_test.go"
+
+func TestExtensionResourcesDeduplicateSymlinkAlias(t *testing.T) {
+	base := t.TempDir()
+	agentDir := filepath.Join(base, "real-we")
+	ws := filepath.Join(base, "home")
+	for _, dir := range []string{agentDir, ws} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(agentDir, filepath.Join(ws, ".we")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	if err := trust.Set(agentDir, ws, trust.Trusted); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ext.New(filepath.Join(agentDir, "ext"), "voicedemo", "lua"); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	s := &session{opts: Options{WorkDir: ws, Config: cfg}, cfg: cfg}
+	items := s.extensionResourceItems()
+	count := 0
+	for _, item := range items {
+		if strings.Contains(item, "voicedemo (lua)") {
+			count++
+		}
+	}
+	if count != 1 {
+		t.Fatalf("voicedemo listed %d times across symlink aliases: %v", count, items)
+	}
+}

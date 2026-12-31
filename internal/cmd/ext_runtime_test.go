@@ -453,3 +453,47 @@ func TestZeroConfigInstalledCapabilityGrant(t *testing.T) {
 		t.Fatal("revoking deny must restore auto grant")
 	}
 }
+
+func TestExtensionDiscoveryDeduplicatesSymlinkAlias(t *testing.T) {
+	base := t.TempDir()
+	realHome := filepath.Join(base, "real-we")
+	linkHome := filepath.Join(base, "link-we")
+	ws := filepath.Join(base, "home")
+	for _, dir := range []string{realHome, ws} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(realHome, linkHome); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(realHome, filepath.Join(ws, ".we")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("WE_AGENT_DIR", linkHome)
+	t.Setenv("WE_MANAGED_POLICY", filepath.Join(realHome, "managed.yaml"))
+	manifest := "name: voicedemo\nversion: 0.1.0\napi-version: \"1\"\nruntime: lua\nentry: main.lua\ndescription: alias discovery\npermissions: {}\nconfig:\n  flag: {type: boolean, default: false}\n"
+	script := "function register()\n  return {tools={{name=\"alias_echo\", description=\"alias echo\", schema={type=\"object\"}}}, commands={}, hooks={}}\nend\nfunction invoke(name, args)\n  return {tool=name}\nend\n"
+	writeExtFiles(t, filepath.Join(realHome, "ext"), "voicedemo", manifest, script)
+	infos, _, err := extensionDiscoveryInfos(ws, true, nil, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := map[string]int{}
+	for _, it := range infos {
+		counts[it.Name]++
+	}
+	if counts["voicedemo"] != 1 {
+		t.Fatalf("voicedemo discovered %d times across symlink aliases: %+v", counts["voicedemo"], infos)
+	}
+	reg := tools.NewRegistry()
+	host := newExtHost(ws, true, 2*time.Second, nil)
+	res, err := registerExtensionToolsFullHost(reg, ws, true, nil, false, 2*time.Second, host)
+	if err != nil {
+		t.Fatalf("register aliased extension: %v", err)
+	}
+	defer res.cleanup()
+	if _, ok := reg.Get("alias_echo"); !ok {
+		t.Fatalf("aliased extension tool missing: %v", reg.SortedNames())
+	}
+}

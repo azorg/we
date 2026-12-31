@@ -427,6 +427,15 @@ func extensionDiscoveryInfos(workspace string, trusted bool, explicitPaths []str
 	return infos, explicit, err
 }
 
+// canonicalExtensionDiscoveryPath resolves an extension path for alias deduplication.
+func canonicalExtensionDiscoveryPath(path string) string {
+	clean := filepath.Clean(path)
+	if resolved, err := filepath.EvalSymlinks(clean); err == nil {
+		return resolved
+	}
+	return clean
+}
+
 // extensionDiscoveryInfosWithConfig lists enabled/non-filtered extension Infos
 // using configuration-scoped discovery inputs (effective extension dir,
 // extensions.paths, sources/catalogs, packages and enabled/disabled filters).
@@ -441,7 +450,7 @@ func extensionDiscoveryInfosWithConfig(cfg config.Config, workspace string, trus
 	}
 	explicitByPath := map[string]bool{}
 	for _, it := range explicitInfos {
-		explicitByPath[it.Path] = true
+		explicitByPath[canonicalExtensionDiscoveryPath(it.Path)] = true
 	}
 	var infoList []ext.Info
 	var warnings []string
@@ -463,22 +472,24 @@ func extensionDiscoveryInfosWithConfig(cfg config.Config, workspace string, trus
 	}
 	seenPath := map[string]bool{}
 	for _, it := range infoList {
-		seenPath[it.Path] = true
+		seenPath[canonicalExtensionDiscoveryPath(it.Path)] = true
 	}
 	for _, it := range explicitInfos {
-		if !seenPath[it.Path] {
-			seenPath[it.Path] = true
+		key := canonicalExtensionDiscoveryPath(it.Path)
+		if !seenPath[key] {
+			seenPath[key] = true
 			infoList = append(infoList, it)
 		}
 	}
 	var filtered []ext.Info
 	seenFiltered := map[string]bool{}
 	for _, it := range infoList {
-		if seenFiltered[it.Path] {
+		key := canonicalExtensionDiscoveryPath(it.Path)
+		if seenFiltered[key] {
 			continue
 		}
-		seenFiltered[it.Path] = true
-		if !explicitByPath[it.Path] && !ext.ExtensionEnabled(agentDir, it.Name, cfgRes.Enabled, cfgRes.Disabled) {
+		seenFiltered[key] = true
+		if !explicitByPath[key] && !ext.ExtensionEnabled(agentDir, it.Name, cfgRes.Enabled, cfgRes.Disabled) {
 			continue
 		}
 		filtered = append(filtered, it)

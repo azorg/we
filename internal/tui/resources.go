@@ -145,6 +145,15 @@ func extensionInfosAt(p string) []ext.Info {
 	return ext.List(p)
 }
 
+// canonicalResourcePath resolves a path for alias deduplication between resource roots.
+func canonicalResourcePath(path string) string {
+	clean := filepath.Clean(path)
+	if resolved, err := filepath.EvalSymlinks(clean); err == nil {
+		return resolved
+	}
+	return clean
+}
+
 // extensionResourceItems lists discovered/explicit extensions and MCP servers.
 func (s *session) extensionResourceItems() []string {
 	if s.opts.NoTools {
@@ -158,6 +167,15 @@ func (s *session) extensionResourceItems() []string {
 	}
 	var items []string
 	seen := map[string]bool{}
+	seenPaths := map[string]bool{}
+	addPath := func(path string) bool {
+		key := canonicalResourcePath(path)
+		if seenPaths[key] {
+			return false
+		}
+		seenPaths[key] = true
+		return true
+	}
 	add := func(scope, name, runtime, kind string) {
 		name = strings.TrimSpace(name)
 		if name == "" {
@@ -195,12 +213,18 @@ func (s *session) extensionResourceItems() []string {
 				if !it.Valid || !ext.ExtensionEnabled(agentDir, it.Name, cfgRes.Enabled, cfgRes.Disabled) {
 					continue
 				}
+				if !addPath(it.Path) {
+					continue
+				}
 				add(root.scope, it.Name, it.Runtime, "ext")
 			}
 		}
 		for _, p := range cfgRes.ExtensionPaths {
 			for _, it := range extensionInfosAt(p) {
 				if !it.Valid || !ext.ExtensionEnabled(agentDir, it.Name, cfgRes.Enabled, cfgRes.Disabled) {
+					continue
+				}
+				if !addPath(it.Path) {
 					continue
 				}
 				add(s.resourceScope(it.Path), it.Name, it.Runtime, "ext")
@@ -211,6 +235,9 @@ func (s *session) extensionResourceItems() []string {
 	for _, p := range explicitPaths {
 		for _, it := range extensionInfosAt(p) {
 			if it.Valid {
+				if !addPath(it.Path) {
+					continue
+				}
 				add(s.resourceScope(it.Path), it.Name, it.Runtime, "ext")
 			}
 		}
