@@ -1,0 +1,24 @@
+=== RUN   TestExtIndexCFamilyMeasureLinux
+MEASURE linux-7.3.11 action=build duration=4.736s hits=0 providers=[c-family=complete/] files=64489 records=7335666 db_bytes=1971335168 partial=false err=<nil>
+MEASURE linux-7.3.11 text="build: providers=1 files=64489 records=7335666 db-bytes=1971335168\n  c-family: status=complete files=64489 records=7335666 db-bytes=1971335168"
+MEASURE linux-7.3.11 action=check duration=4.699s hits=0 providers=[c-family=complete/fresh] files=64489 records=7335666 db_bytes=1971335168 partial=false err=<nil>
+MEASURE linux-7.3.11 text="check: providers=1 stale=false\n  c-family: status=complete state=fresh files=64489 records=7335666 db-bytes=1971335168"
+MEASURE linux-7.3.11 action=stats duration=4.689s hits=0 providers=[c-family=complete/fresh] files=64489 records=7335666 db_bytes=1971335168 partial=false err=<nil>
+MEASURE linux-7.3.11 text="stats: providers=1 files=64489 records=7335666 db-bytes=1971335168 contract=1\n  c-family: status=complete state=fresh files=64489 records=7335666 db-bytes=1971335168"
+MEASURE linux-7.3.11 action=sym duration=4.798s hits=2 providers=[c-family=complete/] files=0 records=2 db_bytes=0 partial=false err=<nil>
+MEASURE linux-7.3.11 text="include/linux/sched/init.h:9-9\nkernel/sched/core.c:9050-9244"
+MEASURE linux-7.3.11 action=search duration=6.806s hits=20 providers=[c-family=complete/] files=0 records=20 db_bytes=0 partial=false err=<nil>
+MEASURE linux-7.3.11 text_head="arch/mips/pci/pci-xtalk-bridge.c:557-566\narch/s390/include/asm/ipl.h:37-38\narch/s390/include/asm/ipl.h:39-39\narch/s390/include/asm/sclp.h:23-23\narch/s390/include/uapi/asm/ipl.h:74-92\narch/s390/include/uapi/asm/ipl.h:94-94\narch/s390/include/uapi/asm/ipl.h:95-95\narch/s390/kernel/ipl.c:50-50\narch/s390/kernel/ipl.c:51-51\narch/s390/kernel/ipl.c:57-57\narch/s390/kernel/ipl.c:985-989\narch/s390/kernel/ipl."
+MEASURE linux-7.3.11 action=file duration=6.732s hits=20 providers=[c-family=complete/] files=0 records=20 db_bytes=0 partial=false err=<nil>
+MEASURE linux-7.3.11 text_head="kernel/sched/core.c:10-10\nkernel/sched/core.c:84-84\nkernel/sched/core.c:135-152\nkernel/sched/core.c:154-158\nkernel/sched/core.c:169-170\nkernel/sched/core.c:199-218\nkernel/sched/core.c:233-270\nkernel/sched/core.c:272-276\nkernel/sched/core.c:278-292\nkernel/sched/core.c:294-294\nkernel/sched/core.c:296-299\nkernel/sched/core.c:301-313\nkernel/sched/core.c:315-326\nkernel/sched/core.c:328-357\nkernel/sched"
+MEASURE linux-7.3.11 action=refs duration=4.847s hits=20 providers=[c-family=complete/] files=0 records=20 db_bytes=0 partial=false err=<nil>
+MEASURE linux-7.3.11 text_head="arch/alpha/kernel/core_irongate.c:405\narch/alpha/kernel/core_irongate.c:416\narch/alpha/kernel/core_marvel.c:834\narch/alpha/kernel/core_marvel.c:835\narch/alpha/kernel/core_marvel.c:836\narch/alpha/kernel/core_marvel.c:837\narch/alpha/kernel/core_marvel.c:838\narch/alpha/kernel/core_marvel.c:839\narch/alpha/kernel/core_titan.c:569\narch/alpha/kernel/core_titan.c:570\narch/alpha/kernel/core_titan.c:571\narc"
+MEASURE linux-7.3.11 action=sym duration=6.456s hits=5 providers=[c-family=complete/] files=0 records=5 db_bytes=0 partial=false err=<nil>
+MEASURE linux-7.3.11 text="arch/arc/include/asm/mmu-arcv2.h:57-57\ndrivers/media/pci/saa7164/saa7164-types.h:404-408\ndrivers/scsi/FlashPoint.c:910-1175\ndrivers/scsi/FlashPoint.c:7493-7498\ndrivers/scsi/FlashPoint.c:7537-7537"
+MEASURE linux-7.3.11 action=search duration=6.787s hits=1 providers=[c-family=complete/] files=0 records=1 db_bytes=0 partial=false err=<nil>
+MEASURE linux-7.3.11 text="arch/arm/boot/dts/nxp/imx/imx53-pinfunc.h:7-7"
+MEASURE linux-7.3.11 action=file duration=6.659s hits=5 providers=[c-family=complete/] files=0 records=5 db_bytes=0 partial=false err=<nil>
+MEASURE linux-7.3.11 text="kernel/bpf/verifier.c:41-42\nkernel/bpf/verifier.c:43-43\nkernel/bpf/verifier.c:44-44\nkernel/bpf/verifier.c:51-55\nkernel/bpf/verifier.c:186-198"
+--- PASS: TestExtIndexCFamilyMeasureLinux (57.22s)
+PASS
+ok  	github.com/azorg/we/internal/cmd	57.269s

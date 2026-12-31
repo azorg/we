@@ -1,0 +1,42 @@
+=== RUN   TestExtIndexCFamilyMeasureLinux
+MEASURE linux-7.3.11 action=build duration=28m47.151s hits=0 providers=[c-family=complete/] files=64489 records=7335666 db_bytes=1971335168 partial=false err=<nil>
+MEASURE linux-7.3.11 text="build: providers=1 files=64489 records=7335666 db-bytes=1971335168\n  c-family: status=complete files=64489 records=7335666 db-bytes=1971335168"
+MEASURE linux-7.3.11 action=check duration=6.779s hits=0 providers=[c-family=complete/fresh] files=64489 records=7335666 db_bytes=1971335168 partial=false err=<nil>
+MEASURE linux-7.3.11 text="check: providers=1 stale=false\n  c-family: status=complete state=fresh files=64489 records=7335666 db-bytes=1971335168"
+MEASURE linux-7.3.11 action=stats duration=5.943s hits=0 providers=[c-family=complete/fresh] files=64489 records=7335666 db_bytes=1971335168 partial=false err=<nil>
+MEASURE linux-7.3.11 text="stats: providers=1 files=64489 records=7335666 db-bytes=1971335168 contract=1\n  c-family: status=complete state=fresh files=64489 records=7335666 db-bytes=1971335168"
+MEASURE linux-7.3.11 action=sym duration=5.169s hits=2 providers=[c-family=complete/] files=0 records=2 db_bytes=0 partial=false err=<nil>
+MEASURE linux-7.3.11 text="include/linux/sched/init.h:9-9\nkernel/sched/core.c:9050-9244"
+MEASURE linux-7.3.11 action=search duration=7.145s hits=0 providers=[c-family=error/] files=0 records=0 db_bytes=0 partial=true err=<nil>
+MEASURE linux-7.3.11 text="no matches\npartial: c-family: <string>:2173: db.query: context deadline exceeded\nstack traceback:\n\t[G]: in function 'query'\n\t<string>:2173: in function 'select_records'\n\t<string>:2272: in main chunk\n\t[G]: ?"
+MEASURE linux-7.3.11 action=file duration=0s hits=0 providers=[c-family=error/] files=0 records=0 db_bytes=0 partial=true err=idx file: incomplete result: c-family: <string>:1797: db.query: sqlite: step: SQL logic error: cannot start a transaction within a transaction
+stack traceback:
+	[G]: in function 'query'
+	<string>:1797: in function 'schema_ready'
+	<string>:1804: in function 'ensure_schema'
+	<string>:2105: in function 'sync_index'
+	<string>:2264: in main chunk
+	[G]: ?
+MEASURE linux-7.3.11 action=refs duration=0s hits=0 providers=[c-family=error/] files=0 records=0 db_bytes=0 partial=true err=<nil>
+MEASURE linux-7.3.11 text="no matches\npartial: c-family: <string>:1797: db.query: sqlite: step: SQL logic error: cannot start a transaction within a transaction\nstack traceback:\n\t[G]: in function 'query'\n\t<string>:1797: in function 'schema_ready'\n\t<string>:1804: in function 'ensure_schema'\n\t<string>:2105: in function 'sync_index'\n\t<string>:2264: in main chunk\n\t[G]: ?"
+MEASURE linux-7.3.11 action=sym duration=0s hits=0 providers=[c-family=error/] files=0 records=0 db_bytes=0 partial=true err=idx sym: incomplete result: c-family: <string>:1797: db.query: sqlite: step: SQL logic error: cannot start a transaction within a transaction
+stack traceback:
+	[G]: in function 'query'
+	<string>:1797: in function 'schema_ready'
+	<string>:1804: in function 'ensure_schema'
+	<string>:2105: in function 'sync_index'
+	<string>:2264: in main chunk
+	[G]: ?
+MEASURE linux-7.3.11 action=search duration=0s hits=0 providers=[c-family=error/] files=0 records=0 db_bytes=0 partial=true err=<nil>
+MEASURE linux-7.3.11 text="no matches\npartial: c-family: <string>:1797: db.query: sqlite: step: SQL logic error: cannot start a transaction within a transaction\nstack traceback:\n\t[G]: in function 'query'\n\t<string>:1797: in function 'schema_ready'\n\t<string>:1804: in function 'ensure_schema'\n\t<string>:2105: in function 'sync_index'\n\t<string>:2264: in main chunk\n\t[G]: ?"
+MEASURE linux-7.3.11 action=file duration=0s hits=0 providers=[c-family=error/] files=0 records=0 db_bytes=0 partial=true err=idx file: incomplete result: c-family: <string>:1797: db.query: sqlite: step: SQL logic error: cannot start a transaction within a transaction
+stack traceback:
+	[G]: in function 'query'
+	<string>:1797: in function 'schema_ready'
+	<string>:1804: in function 'ensure_schema'
+	<string>:2105: in function 'sync_index'
+	<string>:2264: in main chunk
+	[G]: ?
+--- PASS: TestExtIndexCFamilyMeasureLinux (1752.20s)
+PASS
+ok  	github.com/azorg/we/internal/cmd	1752.266s
