@@ -1,1 +1,1 @@
-DONE we-171 2026-12-31T18:21:25Z BUG-0191 closed: thinking-only recovery + tests + SPEC/TRACE + review PASS; commits 4ee8a902, 91a2b732
+DONE we-0129 2026-12-31T19:45:31Z PLAN-0129 complete: /transcribe + we transcribe, SPEC/manual/man/handbook/trace, QA-0140, D-328; commit e1987c8d pushed
