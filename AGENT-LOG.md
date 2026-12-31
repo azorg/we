@@ -1,3 +1,11 @@
+## 2026-12-31 — BUG-0174: подсказки `todo_write` и `progress_stall` (QA-0131)
+
+- Причина `progress_stall` после трёх одинаковых `todo_write`: подсказки расширения `todo` (результат `todo_write`, контекстное напоминание, описание инструмента) повторно предлагали вызвать `todo_write` при неизменном списке. Исправление ограничено `extensions/todo`: `UNCHANGED_GUIDANCE`, `TOOL_REMINDER_OPEN`, `CONTEXT_REMINDER`, описание инструмента («Call only when the list changes»); ядро и порог `progressStallRepeatLimit = 3` (`REQ-SEC-038`) не менялись.
+- Установленная копия `~/.we/ext/todo` синхронизирована (`we ext pack`/`we ext install --overwrite --yes --review-token sha256:8eb7d876…eb58`, `dist/bugs/0174/installation.log`), `diff -rq` пусто.
+- Проверка: `go run ./tools/luatest extensions/todo` — 12/12 PASS (`Test_Todo_Reminder` FAIL до / PASS после), `go test ./internal/core -run 'ProgressStall|ProgressGuard'` PASS, `we ext test` и `luadoc -check` ok; живой повтор `we run` на локальной модели (2 прогона: по 1 вызову `todo_write`, `outcome.reason=completed`, без `progress_stall`).
+- Документы: [BUG-0174](doc/ai/bugs/0174.agent-progress-stall-todo.md) (ЗАКРЫТ, приведён к шаблону), [QA-0131](doc/ai/qa/0131.bug-0174-live-recheck.md), запись ревью `doc/ai/quality/AGENT-REVIEW.md`, `doc/ai/STATE.md`; независимое ревью `reviewer-0174` (код, тесты, живой повтор — PASS) и повторные проверки `reviewer-0174b`/`reviewer-0174c` (находки F1–F5 по документации устранены).
+- Гейты: `blanklines-check` ok, `tags-check` ok, `doc-ids-check` findings=0, `index-check` ok (после `make index`), `ai_docs_check` — только предсуществующая находка BUG-0181. Push не выполнялся (`D-07`).
+
 ## 2026-12-31 — D-314: рабочий `we/minillm` — компактный профиль промпта, контекст 16384, каталог моделей, загрузка с согласия (ADR-0097, PLAN-0128 S10)
 
 - Разбор отказа `we/minillm` на «Привет!» (сессия `~/.we-mini/sessions/20261230-214529-a84507a1b5c3.jsonl`): `backend: prompt is 9783 tokens, context limit is 8192`; системный промпт 9712 токенов — `AGENTS.md` 7436, каталог навыков 1607, остальное ~669; `tools: false` не соблюдалось, ошибка переполнения отдавалась как HTTP 500 и ретраилась 2 раза.
