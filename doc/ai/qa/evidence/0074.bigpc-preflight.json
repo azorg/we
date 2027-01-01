@@ -1,0 +1,26 @@
+{
+  "agent": "rs74-live/preflight",
+  "binary_sha256": "215cc01d853bb7d1c2ba03f572e5a58a80cf275c2f5119c4455b677f198c9184",
+  "ended_utc": "2027-01-01T23:03:44.977021+00:00",
+  "generation_requests": 0,
+  "inventory": {
+    "exact_requested_id_count": 1,
+    "http_status": 200,
+    "listed": 1
+  },
+  "model": "local-llm",
+  "phase": "tokenizer",
+  "pin": "verified",
+  "revision": "0a3875fc55b0056ac35aa5c966df16b87a10d267",
+  "started_utc": "2027-01-01T23:02:58.780743+00:00",
+  "state": "blocked",
+  "tokenizer": {
+    "route": "POST /tokenize",
+    "probes": {
+      "full_tool_chat": {
+        "http_status": 404
+      }
+    }
+  },
+  "blocker": "chat_tokenize_http_error"
+}

@@ -1,0 +1,1466 @@
+{
+  "study": "RS-0073 B synthetic index churn",
+  "identity": {
+    "revision": "77d6284e40a823a513f8f9f969394a8dfe648328",
+    "binary_sha256": "3628bf8d004a846d83ee271241e3850be58ba389029dd95daf75760af942d0dc",
+    "go": "go version go1.27.5 linux/amd64",
+    "compile_ms": 422.701,
+    "provider_sha256": {
+      "main.lua": "859a9dfbb230580e738fe0fb71aeee789c950d718ed00c28efb00bf60f8ba223",
+      "store.lua": "a732e7cd3c43c4b164b75950676b6b612ae47e42a876e4027e8cbeea295322ef",
+      "manifest.yaml": "05acabf56a8d4d4c21b7f3e379cca47dc5c3e9ebcbcd4eb5cef9384740bc6af3"
+    },
+    "replay_sha256": "5de119b722d2030e19f21e5eb9d204f8df0ef64ddf15004efaa5515a9417de2b"
+  },
+  "utc": "2027-01-01T22:55:18+00:00",
+  "platform": [
+    "Linux",
+    "x86_64"
+  ],
+  "python": "3.13.5",
+  "audit_sqlite": "3.46.1",
+  "fixture": {
+    "files": 1200,
+    "lines": 14400
+  },
+  "edits": [
+    {
+      "edits": 1,
+      "baseline": {
+        "missing": {
+          "ms": 10.139,
+          "rc": 1,
+          "files": 0,
+          "records": 0,
+          "state": "missing",
+          "reported_db_bytes": 0,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 0,
+                "allocated_bytes": 0
+              }
+            },
+            "bytes": 0,
+            "allocated_bytes": 0
+          }
+        },
+        "build": {
+          "ms": 473.009,
+          "rc": 0,
+          "files": 1200,
+          "records": 4800,
+          "state": null,
+          "reported_db_bytes": 843776,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        },
+        "audit": {
+          "integrity_check": "ok",
+          "files": 1200,
+          "rows": 4800,
+          "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+          "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "generation_sha256": "ded5d844b45c53a09c6597d69480fe807f2da6c4e0775be0e45d694ac77ea721",
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        },
+        "fresh": {
+          "ms": 52.062,
+          "rc": 0,
+          "files": 1200,
+          "records": 4800,
+          "state": "fresh",
+          "reported_db_bytes": 843776,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        }
+      },
+      "edit_ms": 0.132,
+      "same_size_same_mtime_different_content": 1,
+      "stale": {
+        "check": {
+          "ms": 45.752,
+          "rc": 1,
+          "files": 1200,
+          "records": 4800,
+          "state": "stale",
+          "reported_db_bytes": 843776,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        },
+        "audit": {
+          "integrity_check": "ok",
+          "files": 1200,
+          "rows": 4800,
+          "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+          "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "generation_sha256": "ded5d844b45c53a09c6597d69480fe807f2da6c4e0775be0e45d694ac77ea721",
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        }
+      },
+      "first_query_refresh": {
+        "ms": 68.149,
+        "rc": 0,
+        "action": "sym",
+        "query": "MarkerNext0000",
+        "rows": 1,
+        "rows_sha256": "9ec14b81c31e7fa87e3e47c7bc0b70f02c7104b6d3a2eda2e3b2104918fcab8a",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      },
+      "fresh": {
+        "ms": 55.063,
+        "rc": 0,
+        "files": 1200,
+        "records": 4800,
+        "state": "fresh",
+        "reported_db_bytes": 843776,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      },
+      "audit": {
+        "integrity_check": "ok",
+        "files": 1200,
+        "rows": 4800,
+        "fixture_sha256": "0ead96a26b0ea9d447573c0db56cf5d6ef423c6d5855636bb76347cf971d59b7",
+        "canonical_rows_sha256": "a94244af55ae29f0d6cfaf479a78179dc0869cf6644e7a1e44e66f40827aebff",
+        "actual_rows_sha256": "a94244af55ae29f0d6cfaf479a78179dc0869cf6644e7a1e44e66f40827aebff",
+        "generation_sha256": "e8b7c1b9eaa00ee9127b2b8d9cbb6f502ae151d8c203eedb4538c3bd3dc6d227",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      },
+      "old_symbol": {
+        "ms": 57.939,
+        "rc": 1,
+        "action": "sym",
+        "query": "MarkerBase0000",
+        "rows": 0,
+        "rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      }
+    },
+    {
+      "edits": 10,
+      "baseline": {
+        "missing": {
+          "ms": 10.124,
+          "rc": 1,
+          "files": 0,
+          "records": 0,
+          "state": "missing",
+          "reported_db_bytes": 0,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 0,
+                "allocated_bytes": 0
+              }
+            },
+            "bytes": 0,
+            "allocated_bytes": 0
+          }
+        },
+        "build": {
+          "ms": 510.635,
+          "rc": 0,
+          "files": 1200,
+          "records": 4800,
+          "state": null,
+          "reported_db_bytes": 843776,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        },
+        "audit": {
+          "integrity_check": "ok",
+          "files": 1200,
+          "rows": 4800,
+          "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+          "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "generation_sha256": "6358312566948914b0d818f62a2184fe34a0c4c45e99d20b9969cb258c972bf8",
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        },
+        "fresh": {
+          "ms": 63.229,
+          "rc": 0,
+          "files": 1200,
+          "records": 4800,
+          "state": "fresh",
+          "reported_db_bytes": 843776,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        }
+      },
+      "edit_ms": 0.644,
+      "same_size_same_mtime_different_content": 10,
+      "stale": {
+        "check": {
+          "ms": 45.618,
+          "rc": 1,
+          "files": 1200,
+          "records": 4800,
+          "state": "stale",
+          "reported_db_bytes": 843776,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        },
+        "audit": {
+          "integrity_check": "ok",
+          "files": 1200,
+          "rows": 4800,
+          "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+          "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "generation_sha256": "6358312566948914b0d818f62a2184fe34a0c4c45e99d20b9969cb258c972bf8",
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        }
+      },
+      "first_query_refresh": {
+        "ms": 78.477,
+        "rc": 0,
+        "action": "sym",
+        "query": "MarkerNext0009",
+        "rows": 1,
+        "rows_sha256": "69dd86677837945d8cedd4be3d7a1765a0b552583f13ed9b347af4be36523146",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 851968,
+              "allocated_bytes": 851968
+            }
+          },
+          "bytes": 851968,
+          "allocated_bytes": 851968
+        }
+      },
+      "fresh": {
+        "ms": 57.114,
+        "rc": 0,
+        "files": 1200,
+        "records": 4800,
+        "state": "fresh",
+        "reported_db_bytes": 851968,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 851968,
+              "allocated_bytes": 851968
+            }
+          },
+          "bytes": 851968,
+          "allocated_bytes": 851968
+        }
+      },
+      "audit": {
+        "integrity_check": "ok",
+        "files": 1200,
+        "rows": 4800,
+        "fixture_sha256": "f94114fec48a2c3cd167c7ce69301e49d2bea322d8b6551ddd6d5e8535da70a9",
+        "canonical_rows_sha256": "0ec835c34ba4e7b7aee6495af9e9d4408bd7fcf370b68d05243dbc6b7f092030",
+        "actual_rows_sha256": "0ec835c34ba4e7b7aee6495af9e9d4408bd7fcf370b68d05243dbc6b7f092030",
+        "generation_sha256": "7bb2386f0a62ca65cbdd96fdc31023d7a4b3ecf70f1f9e3d94929c533e14c2eb",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 851968,
+              "allocated_bytes": 851968
+            }
+          },
+          "bytes": 851968,
+          "allocated_bytes": 851968
+        }
+      },
+      "old_symbol": {
+        "ms": 60.028,
+        "rc": 1,
+        "action": "sym",
+        "query": "MarkerBase0009",
+        "rows": 0,
+        "rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 851968,
+              "allocated_bytes": 851968
+            }
+          },
+          "bytes": 851968,
+          "allocated_bytes": 851968
+        }
+      }
+    },
+    {
+      "edits": 100,
+      "baseline": {
+        "missing": {
+          "ms": 10.313,
+          "rc": 1,
+          "files": 0,
+          "records": 0,
+          "state": "missing",
+          "reported_db_bytes": 0,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 0,
+                "allocated_bytes": 0
+              }
+            },
+            "bytes": 0,
+            "allocated_bytes": 0
+          }
+        },
+        "build": {
+          "ms": 505.469,
+          "rc": 0,
+          "files": 1200,
+          "records": 4800,
+          "state": null,
+          "reported_db_bytes": 843776,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        },
+        "audit": {
+          "integrity_check": "ok",
+          "files": 1200,
+          "rows": 4800,
+          "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+          "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "generation_sha256": "1e07bcd4755cc75451a14bd34dbaa523f0f7f8e457b5d23f5e0a660fc8080a49",
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        },
+        "fresh": {
+          "ms": 56.281,
+          "rc": 0,
+          "files": 1200,
+          "records": 4800,
+          "state": "fresh",
+          "reported_db_bytes": 843776,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        }
+      },
+      "edit_ms": 4.435,
+      "same_size_same_mtime_different_content": 100,
+      "stale": {
+        "check": {
+          "ms": 46.355,
+          "rc": 1,
+          "files": 1200,
+          "records": 4800,
+          "state": "stale",
+          "reported_db_bytes": 843776,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        },
+        "audit": {
+          "integrity_check": "ok",
+          "files": 1200,
+          "rows": 4800,
+          "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+          "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "generation_sha256": "1e07bcd4755cc75451a14bd34dbaa523f0f7f8e457b5d23f5e0a660fc8080a49",
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        }
+      },
+      "first_query_refresh": {
+        "ms": 108.169,
+        "rc": 0,
+        "action": "sym",
+        "query": "MarkerNext0099",
+        "rows": 1,
+        "rows_sha256": "d3c01662e1935d5a64701513996198b2aa044237b261ffcae3cc515ecf9f2b61",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 860160,
+              "allocated_bytes": 860160
+            }
+          },
+          "bytes": 860160,
+          "allocated_bytes": 860160
+        }
+      },
+      "fresh": {
+        "ms": 57.33,
+        "rc": 0,
+        "files": 1200,
+        "records": 4800,
+        "state": "fresh",
+        "reported_db_bytes": 860160,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 860160,
+              "allocated_bytes": 860160
+            }
+          },
+          "bytes": 860160,
+          "allocated_bytes": 860160
+        }
+      },
+      "audit": {
+        "integrity_check": "ok",
+        "files": 1200,
+        "rows": 4800,
+        "fixture_sha256": "889cbcae75fd62ab1f39fed2880d1b8cc622da1fbd26a43a6fe309be994fb138",
+        "canonical_rows_sha256": "fa413a1789529a6e454be53a0c3a0d9d5d3d9d90022f44c184cd0a9a12307820",
+        "actual_rows_sha256": "fa413a1789529a6e454be53a0c3a0d9d5d3d9d90022f44c184cd0a9a12307820",
+        "generation_sha256": "3a2318fe1d50c67ab07c7e2416da258a25d59d6430d42555e9d83e764674967d",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 860160,
+              "allocated_bytes": 860160
+            }
+          },
+          "bytes": 860160,
+          "allocated_bytes": 860160
+        }
+      },
+      "old_symbol": {
+        "ms": 62.544,
+        "rc": 1,
+        "action": "sym",
+        "query": "MarkerBase0099",
+        "rows": 0,
+        "rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 860160,
+              "allocated_bytes": 860160
+            }
+          },
+          "bytes": 860160,
+          "allocated_bytes": 860160
+        }
+      }
+    },
+    {
+      "edits": 1000,
+      "baseline": {
+        "missing": {
+          "ms": 11.026,
+          "rc": 1,
+          "files": 0,
+          "records": 0,
+          "state": "missing",
+          "reported_db_bytes": 0,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 0,
+                "allocated_bytes": 0
+              }
+            },
+            "bytes": 0,
+            "allocated_bytes": 0
+          }
+        },
+        "build": {
+          "ms": 506.456,
+          "rc": 0,
+          "files": 1200,
+          "records": 4800,
+          "state": null,
+          "reported_db_bytes": 843776,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        },
+        "audit": {
+          "integrity_check": "ok",
+          "files": 1200,
+          "rows": 4800,
+          "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+          "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "generation_sha256": "182db977daf0ff2a33312fc711f7e6580eca6c82ce91fd006d5ae8e361cef6c4",
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        },
+        "fresh": {
+          "ms": 58.264,
+          "rc": 0,
+          "files": 1200,
+          "records": 4800,
+          "state": "fresh",
+          "reported_db_bytes": 843776,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        }
+      },
+      "edit_ms": 43.331,
+      "same_size_same_mtime_different_content": 1000,
+      "stale": {
+        "check": {
+          "ms": 45.96,
+          "rc": 1,
+          "files": 1200,
+          "records": 4800,
+          "state": "stale",
+          "reported_db_bytes": 843776,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        },
+        "audit": {
+          "integrity_check": "ok",
+          "files": 1200,
+          "rows": 4800,
+          "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+          "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "generation_sha256": "182db977daf0ff2a33312fc711f7e6580eca6c82ce91fd006d5ae8e361cef6c4",
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        }
+      },
+      "first_query_refresh": {
+        "ms": 449.517,
+        "rc": 0,
+        "action": "sym",
+        "query": "MarkerNext0999",
+        "rows": 1,
+        "rows_sha256": "f50a2fabae2e486a133deda05b200301361d7d2869866a1de9e6c1c2920e9255",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 860160,
+              "allocated_bytes": 860160
+            }
+          },
+          "bytes": 860160,
+          "allocated_bytes": 860160
+        }
+      },
+      "fresh": {
+        "ms": 57.823,
+        "rc": 0,
+        "files": 1200,
+        "records": 4800,
+        "state": "fresh",
+        "reported_db_bytes": 860160,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 860160,
+              "allocated_bytes": 860160
+            }
+          },
+          "bytes": 860160,
+          "allocated_bytes": 860160
+        }
+      },
+      "audit": {
+        "integrity_check": "ok",
+        "files": 1200,
+        "rows": 4800,
+        "fixture_sha256": "232ced01d84570dfe2671e0470f04e2988013d8292fd332abbee1c5e0d28cda9",
+        "canonical_rows_sha256": "8cade768f4b847bb3837e89e22ee3e404368af212ad6e837cdb4f7c26bca09fb",
+        "actual_rows_sha256": "8cade768f4b847bb3837e89e22ee3e404368af212ad6e837cdb4f7c26bca09fb",
+        "generation_sha256": "50cb98fb83ebc67b9bc283630667a6fe8cf115cb4471d13e72a353de3e674e90",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 860160,
+              "allocated_bytes": 860160
+            }
+          },
+          "bytes": 860160,
+          "allocated_bytes": 860160
+        }
+      },
+      "old_symbol": {
+        "ms": 63.751,
+        "rc": 1,
+        "action": "sym",
+        "query": "MarkerBase0999",
+        "rows": 0,
+        "rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 860160,
+              "allocated_bytes": 860160
+            }
+          },
+          "bytes": 860160,
+          "allocated_bytes": 860160
+        }
+      }
+    }
+  ],
+  "branch": {
+    "changes": {
+      "replacements": 90,
+      "deletions": 10,
+      "additions": 10,
+      "moves": 10
+    },
+    "baseline": {
+      "missing": {
+        "ms": 10.082,
+        "rc": 1,
+        "files": 0,
+        "records": 0,
+        "state": "missing",
+        "reported_db_bytes": 0,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 0,
+              "allocated_bytes": 0
+            }
+          },
+          "bytes": 0,
+          "allocated_bytes": 0
+        }
+      },
+      "build": {
+        "ms": 512.774,
+        "rc": 0,
+        "files": 1200,
+        "records": 4800,
+        "state": null,
+        "reported_db_bytes": 843776,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      },
+      "audit": {
+        "integrity_check": "ok",
+        "files": 1200,
+        "rows": 4800,
+        "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+        "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+        "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+        "generation_sha256": "085d2a3d440917e7455a7359436e80659128957c1ce66c3c82d99d4d6d3f853b",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      },
+      "fresh": {
+        "ms": 57.031,
+        "rc": 0,
+        "files": 1200,
+        "records": 4800,
+        "state": "fresh",
+        "reported_db_bytes": 843776,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      }
+    },
+    "churn": {
+      "checkout_ms": 17.067,
+      "stale": {
+        "check": {
+          "ms": 44.29,
+          "rc": 1,
+          "files": 1200,
+          "records": 4800,
+          "state": "stale",
+          "reported_db_bytes": 843776,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        },
+        "audit": {
+          "integrity_check": "ok",
+          "files": 1200,
+          "rows": 4800,
+          "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+          "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+          "generation_sha256": "085d2a3d440917e7455a7359436e80659128957c1ce66c3c82d99d4d6d3f853b",
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 843776,
+                "allocated_bytes": 843776
+              }
+            },
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          }
+        }
+      },
+      "first_query_refresh": {
+        "ms": 113.023,
+        "rc": 0,
+        "action": "sym",
+        "query": "MarkerNext0000",
+        "rows": 1,
+        "rows_sha256": "9ec14b81c31e7fa87e3e47c7bc0b70f02c7104b6d3a2eda2e3b2104918fcab8a",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 868352,
+              "allocated_bytes": 868352
+            }
+          },
+          "bytes": 868352,
+          "allocated_bytes": 868352
+        }
+      },
+      "fresh": {
+        "ms": 59.335,
+        "rc": 0,
+        "files": 1200,
+        "records": 4800,
+        "state": "fresh",
+        "reported_db_bytes": 868352,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 868352,
+              "allocated_bytes": 868352
+            }
+          },
+          "bytes": 868352,
+          "allocated_bytes": 868352
+        }
+      },
+      "audit": {
+        "integrity_check": "ok",
+        "files": 1200,
+        "rows": 4800,
+        "fixture_sha256": "02064bb133baf1e4d846888baab99f506664163edf1ef4ffe318a1f31e287dd4",
+        "canonical_rows_sha256": "b8572409fecf0bd125202ce5aef8858a006f642f4b8a09f02be42975cc069cf9",
+        "actual_rows_sha256": "b8572409fecf0bd125202ce5aef8858a006f642f4b8a09f02be42975cc069cf9",
+        "generation_sha256": "14d9bcb06cb36cdfad03a76694a379ae00f92749b0cc0151b8beb9a01d14be77",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 868352,
+              "allocated_bytes": 868352
+            }
+          },
+          "bytes": 868352,
+          "allocated_bytes": 868352
+        }
+      },
+      "absent_symbol": {
+        "ms": 61.659,
+        "rc": 1,
+        "action": "sym",
+        "query": "MarkerBase0090",
+        "rows": 0,
+        "rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 868352,
+              "allocated_bytes": 868352
+            }
+          },
+          "bytes": 868352,
+          "allocated_bytes": 868352
+        }
+      }
+    },
+    "base": {
+      "checkout_ms": 10.059,
+      "stale": {
+        "check": {
+          "ms": 46.058,
+          "rc": 1,
+          "files": 1200,
+          "records": 4800,
+          "state": "stale",
+          "reported_db_bytes": 868352,
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 868352,
+                "allocated_bytes": 868352
+              }
+            },
+            "bytes": 868352,
+            "allocated_bytes": 868352
+          }
+        },
+        "audit": {
+          "integrity_check": "ok",
+          "files": 1200,
+          "rows": 4800,
+          "fixture_sha256": "02064bb133baf1e4d846888baab99f506664163edf1ef4ffe318a1f31e287dd4",
+          "canonical_rows_sha256": "b8572409fecf0bd125202ce5aef8858a006f642f4b8a09f02be42975cc069cf9",
+          "actual_rows_sha256": "b8572409fecf0bd125202ce5aef8858a006f642f4b8a09f02be42975cc069cf9",
+          "generation_sha256": "14d9bcb06cb36cdfad03a76694a379ae00f92749b0cc0151b8beb9a01d14be77",
+          "disk": {
+            "files": {
+              "go.sqlite": {
+                "bytes": 868352,
+                "allocated_bytes": 868352
+              }
+            },
+            "bytes": 868352,
+            "allocated_bytes": 868352
+          }
+        }
+      },
+      "first_query_refresh": {
+        "ms": 109.89,
+        "rc": 0,
+        "action": "sym",
+        "query": "MarkerBase0000",
+        "rows": 1,
+        "rows_sha256": "6cf9cc459fba1357f6ea8b277c139b94fe4ff45f0da8e683609bc1ee94f0b4c0",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 876544,
+              "allocated_bytes": 876544
+            }
+          },
+          "bytes": 876544,
+          "allocated_bytes": 876544
+        }
+      },
+      "fresh": {
+        "ms": 58.429,
+        "rc": 0,
+        "files": 1200,
+        "records": 4800,
+        "state": "fresh",
+        "reported_db_bytes": 876544,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 876544,
+              "allocated_bytes": 876544
+            }
+          },
+          "bytes": 876544,
+          "allocated_bytes": 876544
+        }
+      },
+      "audit": {
+        "integrity_check": "ok",
+        "files": 1200,
+        "rows": 4800,
+        "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+        "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+        "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+        "generation_sha256": "97a8ca165ec7a9bbf4a5e2b639a8e59bc8f6de766f1900919d37ce302d3c462c",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 876544,
+              "allocated_bytes": 876544
+            }
+          },
+          "bytes": 876544,
+          "allocated_bytes": 876544
+        }
+      },
+      "absent_symbol": {
+        "ms": 57.944,
+        "rc": 1,
+        "action": "sym",
+        "query": "MarkerNext0000",
+        "rows": 0,
+        "rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 876544,
+              "allocated_bytes": 876544
+            }
+          },
+          "bytes": 876544,
+          "allocated_bytes": 876544
+        }
+      }
+    },
+    "reset_delete_ms": 0.229,
+    "reset": {
+      "missing": {
+        "ms": 10.227,
+        "rc": 1,
+        "files": 0,
+        "records": 0,
+        "state": "missing",
+        "reported_db_bytes": 0,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 0,
+              "allocated_bytes": 0
+            }
+          },
+          "bytes": 0,
+          "allocated_bytes": 0
+        }
+      },
+      "build": {
+        "ms": 512.204,
+        "rc": 0,
+        "files": 1200,
+        "records": 4800,
+        "state": null,
+        "reported_db_bytes": 843776,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      },
+      "audit": {
+        "integrity_check": "ok",
+        "files": 1200,
+        "rows": 4800,
+        "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+        "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+        "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+        "generation_sha256": "fa958fd5dec3e834dbc4b1357ff75b16d5ef033014df2df478862303fe688b28",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      },
+      "fresh": {
+        "ms": 57.856,
+        "rc": 0,
+        "files": 1200,
+        "records": 4800,
+        "state": "fresh",
+        "reported_db_bytes": 843776,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      }
+    }
+  },
+  "interrupt": {
+    "edits": 1000,
+    "baseline": {
+      "missing": {
+        "ms": 10.472,
+        "rc": 1,
+        "files": 0,
+        "records": 0,
+        "state": "missing",
+        "reported_db_bytes": 0,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 0,
+              "allocated_bytes": 0
+            }
+          },
+          "bytes": 0,
+          "allocated_bytes": 0
+        }
+      },
+      "build": {
+        "ms": 507.295,
+        "rc": 0,
+        "files": 1200,
+        "records": 4800,
+        "state": null,
+        "reported_db_bytes": 843776,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      },
+      "audit": {
+        "integrity_check": "ok",
+        "files": 1200,
+        "rows": 4800,
+        "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+        "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+        "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+        "generation_sha256": "82480de22ef65cbd01543fcdb0c56f9e47de600730113c1f2f1a9d5606fe784a",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      },
+      "fresh": {
+        "ms": 58.192,
+        "rc": 0,
+        "files": 1200,
+        "records": 4800,
+        "state": "fresh",
+        "reported_db_bytes": 843776,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      }
+    },
+    "edit_ms": 42.688,
+    "stale": {
+      "check": {
+        "ms": 49.079,
+        "rc": 1,
+        "files": 1200,
+        "records": 4800,
+        "state": "stale",
+        "reported_db_bytes": 843776,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      },
+      "audit": {
+        "integrity_check": "ok",
+        "files": 1200,
+        "rows": 4800,
+        "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+        "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+        "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+        "generation_sha256": "82480de22ef65cbd01543fcdb0c56f9e47de600730113c1f2f1a9d5606fe784a",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            }
+          },
+          "bytes": 843776,
+          "allocated_bytes": 843776
+        }
+      }
+    },
+    "interrupted_build": {
+      "observation": {
+        "journal_bytes": 37448,
+        "signal_ms": 68.848
+      },
+      "rc": -2,
+      "ms": 70.249,
+      "stdout_bytes": 0,
+      "stderr_bytes": 0,
+      "disk": {
+        "files": {
+          "go.sqlite": {
+            "bytes": 843776,
+            "allocated_bytes": 843776
+          },
+          "go.sqlite-journal": {
+            "bytes": 45652,
+            "allocated_bytes": 49152
+          }
+        },
+        "bytes": 889428,
+        "allocated_bytes": 892928
+      }
+    },
+    "reopened": {
+      "check": {
+        "ms": 47.298,
+        "rc": 1,
+        "files": 1200,
+        "records": 4800,
+        "state": "stale",
+        "reported_db_bytes": 889428,
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            },
+            "go.sqlite-journal": {
+              "bytes": 45652,
+              "allocated_bytes": 49152
+            }
+          },
+          "bytes": 889428,
+          "allocated_bytes": 892928
+        }
+      },
+      "audit": {
+        "integrity_check": "ok",
+        "files": 1200,
+        "rows": 4800,
+        "fixture_sha256": "09b202738f0caa1bf508e99814184146df118d3d5f7fd7e1951ddeb5a099101c",
+        "canonical_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+        "actual_rows_sha256": "dec0479eb8e7072a68f373cf5cc037e93e546656286d7f404ecfa61c758e99ad",
+        "generation_sha256": "82480de22ef65cbd01543fcdb0c56f9e47de600730113c1f2f1a9d5606fe784a",
+        "disk": {
+          "files": {
+            "go.sqlite": {
+              "bytes": 843776,
+              "allocated_bytes": 843776
+            },
+            "go.sqlite-journal": {
+              "bytes": 45652,
+              "allocated_bytes": 49152
+            }
+          },
+          "bytes": 889428,
+          "allocated_bytes": 892928
+        }
+      }
+    },
+    "result": "previous generation preserved after SIGINT",
+    "retry_build": {
+      "ms": 450.17,
+      "rc": 0,
+      "files": 1200,
+      "records": 4800,
+      "state": null,
+      "reported_db_bytes": 860160,
+      "disk": {
+        "files": {
+          "go.sqlite": {
+            "bytes": 860160,
+            "allocated_bytes": 860160
+          }
+        },
+        "bytes": 860160,
+        "allocated_bytes": 860160
+      }
+    },
+    "fresh": {
+      "ms": 56.726,
+      "rc": 0,
+      "files": 1200,
+      "records": 4800,
+      "state": "fresh",
+      "reported_db_bytes": 860160,
+      "disk": {
+        "files": {
+          "go.sqlite": {
+            "bytes": 860160,
+            "allocated_bytes": 860160
+          }
+        },
+        "bytes": 860160,
+        "allocated_bytes": 860160
+      }
+    },
+    "retry_audit": {
+      "integrity_check": "ok",
+      "files": 1200,
+      "rows": 4800,
+      "fixture_sha256": "232ced01d84570dfe2671e0470f04e2988013d8292fd332abbee1c5e0d28cda9",
+      "canonical_rows_sha256": "8cade768f4b847bb3837e89e22ee3e404368af212ad6e837cdb4f7c26bca09fb",
+      "actual_rows_sha256": "8cade768f4b847bb3837e89e22ee3e404368af212ad6e837cdb4f7c26bca09fb",
+      "generation_sha256": "7514010772a7c55c8c6f3db754fa800db4d6eab17cd2f8b8818909b1731777e1",
+      "disk": {
+        "files": {
+          "go.sqlite": {
+            "bytes": 860160,
+            "allocated_bytes": 860160
+          }
+        },
+        "bytes": 860160,
+        "allocated_bytes": 860160
+      }
+    },
+    "new_symbol": {
+      "ms": 59.091,
+      "rc": 0,
+      "action": "sym",
+      "query": "MarkerNext0999",
+      "rows": 1,
+      "rows_sha256": "f50a2fabae2e486a133deda05b200301361d7d2869866a1de9e6c1c2920e9255",
+      "disk": {
+        "files": {
+          "go.sqlite": {
+            "bytes": 860160,
+            "allocated_bytes": 860160
+          }
+        },
+        "bytes": 860160,
+        "allocated_bytes": 860160
+      }
+    },
+    "old_symbol": {
+      "ms": 60.985,
+      "rc": 1,
+      "action": "sym",
+      "query": "MarkerBase0999",
+      "rows": 0,
+      "rows_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "disk": {
+        "files": {
+          "go.sqlite": {
+            "bytes": 860160,
+            "allocated_bytes": 860160
+          }
+        },
+        "bytes": 860160,
+        "allocated_bytes": 860160
+      }
+    }
+  }
+}
