@@ -99,11 +99,15 @@ func TestExtIndexCFamilyHeaders(t *testing.T) {
 		"geom.hh":  "struct Point { int x; };\nint helper(int a);\n",
 		"util.hxx": "int utility(int a);\n",
 		"shared.h": "int shared(int a);\n",
+		"api.h++":  "struct Five {};\n",
+		"impl.c++": "int impl() { return 0; }\n",
 	})
 	indexMoreDeclRecord(t, records, "geom.hh", "Point", "struct", "cpp", 1)
 	indexMoreDeclRecord(t, records, "geom.hh", "helper", "prototype", "cpp", 2)
 	indexMoreDeclRecord(t, records, "util.hxx", "utility", "prototype", "cpp", 1)
 	indexMoreDeclRecord(t, records, "shared.h", "shared", "prototype", "c-family", 1)
+	indexMoreDeclRecord(t, records, "api.h++", "Five", "struct", "cpp", 1)
+	indexMoreDeclRecord(t, records, "impl.c++", "impl", "func", "cpp", 1)
 }
 
 // EOF: "ext_index_more_decl_test.go"

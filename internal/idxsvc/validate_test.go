@@ -42,6 +42,21 @@ func TestValidateDeclOK(t *testing.T) {
 	}
 }
 
+// TestValidateDeclExtensionTokens checks plus signs without accepting punctuation-only tokens.
+func TestValidateDeclExtensionTokens(t *testing.T) {
+	for _, tc := range []struct {
+		ext   string
+		valid bool
+	}{
+		{"h++", true}, {"c++", true}, {"++", false}, {".++", false}, {"", false},
+	} {
+		d := testDecl("cfam-idx", map[string][]string{"cpp": {tc.ext}})
+		if err := validateDecl(d); (err == nil) != tc.valid {
+			t.Errorf("validateDecl extension %q = %v, want valid=%t", tc.ext, err, tc.valid)
+		}
+	}
+}
+
 // TestValidateDeclErrors checks the fail-closed declaration checks.
 func TestValidateDeclErrors(t *testing.T) {
 	cases := map[string]Decl{

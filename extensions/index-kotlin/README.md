@@ -43,9 +43,10 @@ follows on the same line or on the next non-blank line. Extension functions
 (`fun <T> List<T>.second(): T`) are reported under their declared name.
 Secondary constructors and initializer blocks are reported as `func` records
 named `constructor` and `init`, with the enclosing class-like declaration as
-owner. A body extends the range through its closing brace; a bodyless
-constructor ends at its header. A primary constructor remains part of the
-class header. An unclosed initializer has no confirmed range and is omitted.
+owner. A body extends the range through its closing brace, including when the
+constructor delegation spans multiple lines; a bodyless constructor ends at
+its final header line. A primary constructor remains part of the class header.
+An unclosed initializer has no confirmed range and is omitted.
 Unbalanced braces, parentheses or brackets, an unterminated block comment or
 string literal and an incomplete declaration header mark the file `partial`.
 

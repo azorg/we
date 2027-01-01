@@ -1,0 +1,43 @@
+BUG-0197 reviewer follow-up, 2027-01-01
+Base: develop cba9b7d5; Linux/amd64, Go 1.27.5
+
+BEFORE (regressions added, analyzer unchanged; excerpts, exit 1 for both commands)
+$ go test ./internal/cmd -run 'TestExtIndexJSTS(ImmediatelyInvokedExpressions|XTags)$' -count=1
+--- FAIL: TestExtIndexJSTSImmediatelyInvokedExpressions (0.01s)
+    ext_index_js_ts_decl_test.go:139: unexpected record: {path:iife.js language:js kind:func name:count start:1 end:1}
+    ext_index_js_ts_decl_test.go:139: unexpected record: {path:iife.js language:js kind:func name:answer start:2 end:2}
+    ext_index_js_ts_decl_test.go:139: record count = 4, want 2
+
+$ go run ./tools/luatest extensions/index-js-ts
+FAIL main_test.lua: Test_JsTs_ImmediatelyInvokedExpressions: main_test.lua:6: only uncalled function expressions are declarations: expected 2, got 4
+
+AFTER (isolated archive of cba9b7d5 plus only the JS/TS provider and test changes; all exit 0)
+$ go run ./tools/luatest extensions/index-js-ts
+PASS main_test.lua: Test_JsTs_Classify
+PASS main_test.lua: Test_JsTs_LinesAndRows
+PASS main_test.lua: Test_JsTs_Namespaces
+PASS main_test.lua: Test_JsTs_FunctionExpressions
+PASS main_test.lua: Test_JsTs_ImmediatelyInvokedExpressions
+PASS main_test.lua: Test_JsTs_JSXTags
+PASS main_test.lua: Test_JsTs_JSXText
+PASS main_test.lua: Test_JsTs_RegistryGating
+PASS main_test.lua: Test_JsTs_FalsePositives
+
+$ go test ./internal/cmd -run 'TestExtIndexJSTS' -count=1
+ok  	github.com/azorg/we/internal/cmd	0.064s
+
+$ go test ./internal/cmd -run 'TestExtIndexLanguages' -count=1
+ok  	github.com/azorg/we/internal/cmd	0.086s
+
+$ go test ./internal/cmd -run 'TestExtIndexProviderPartialAndFalsePositives' -count=1
+ok  	github.com/azorg/we/internal/cmd	0.154s
+
+$ go run ./tools/luadoc extensions/index-js-ts
+(exit 0; no output)
+
+$ make blanklines-check
+blanklines-check: ok (1118 files)
+
+Shared worktree: the full provider regression failed at c-family registration
+with a concurrent manifest change (extension must match ^[a-z0-9]{1,16}$);
+the js-ts subtest passed there. No c-family files were changed for this task.

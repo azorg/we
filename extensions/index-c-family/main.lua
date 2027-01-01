@@ -1589,14 +1589,14 @@ end
 return {
   contract = 1,
   id = "c-family",
-  version = 8,
+  version = 9,
   languages = {
     c = {
       extensions = { "c" },
       kinds = { "func", "prototype", "macro", "typedef", "enum", "struct" },
     },
     cpp = {
-      extensions = { "cc", "cpp", "cxx", "hh", "hpp", "hxx" },
+      extensions = { "c++", "cc", "cpp", "cxx", "h++", "hh", "hpp", "hxx" },
       kinds = { "func", "method", "class", "namespace", "prototype", "macro", "typedef", "enum", "struct" },
     },
     ["c-family"] = {

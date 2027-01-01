@@ -408,6 +408,34 @@ local function parse_go(src, max_rows)
     end
   end
 
+  local function has_type_params(first, last)
+    local param = skip_nl(first + 1)
+    local constraint = skip_nl(param + 1)
+    local t = tokens[constraint]
+    if param >= last or tokens[param].kind ~= "id" or constraint >= last then return false end
+    if t.kind == "id" or t.text == "~" or t.text == "," or t.text == "[" then return true end
+    if t.text == "<" then return tokens[constraint + 1].text == "-" end
+    if t.text ~= "*" then return false end
+
+    -- A bare [T * N] can be an array length. A comma or an unmistakable
+    -- type term disambiguates a pointer constraint in this position.
+    local i = skip_nl(constraint + 1)
+    while i < last and tokens[i].text == "*" do i = skip_nl(i + 1) end
+    local head = tokens[i].text
+    if head == "[" or head == "map" or head == "struct" or head == "interface"
+      or head == "func" or head == "chan" or head == "<" then return true end
+    local closing = { ["("] = ")", ["["] = "]", ["{"] = "}" }
+    while i < last do
+      local text = tokens[i].text
+      if text == "," or text == "~" then return true end
+      if closing[text] then
+        i = match_pair(i, text, closing[text]) or last
+      end
+      i = i + 1
+    end
+    return false
+  end
+
   local function parse_type_spec(start_pos, limit, record_line)
     local name = tokens[start_pos].text
     local end_line = record_line
@@ -416,14 +444,8 @@ local function parse_go(src, max_rows)
     local j = start_pos + 1
     local underlying = j
     if tokens[j] and tokens[j].text == "[" then
-      local param = skip_nl(j + 1)
-      local constraint = skip_nl(param + 1)
-      if tokens[param] and tokens[param].kind == "id" and tokens[constraint]
-        and (tokens[constraint].kind == "id" or tokens[constraint].text == "~"
-          or tokens[constraint].text == "," or tokens[constraint].text == "[") then
-        local close = match_pair(j, "[", "]")
-        if close then underlying = close + 1 end
-      end
+      local close = match_pair(j, "[", "]")
+      if close and has_type_params(j, close) then underlying = close + 1 end
     end
     if tokens[underlying] and tokens[underlying].text == "=" then
       underlying = skip_nl(underlying + 1)
@@ -731,7 +753,7 @@ end
 return {
   contract = 1,
   id = "go",
-  version = 2,
+  version = 3,
   languages = {
     go = {
       extensions = { "go" },

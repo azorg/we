@@ -21,7 +21,7 @@ const indexContractVersion = 1
 
 var (
 	indexIDRe        = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
-	indexExtensionRe = regexp.MustCompile(`^[a-z0-9]{1,16}$`)
+	indexExtensionRe = regexp.MustCompile(`^[a-z0-9+]{1,16}$`)
 )
 
 // indexActions lists the index provider contract operations in stable order.
@@ -201,7 +201,7 @@ func indexExtensionList(raw any) ([]string, error) {
 	for _, item := range items {
 		ext, ok := indexStringValue(item)
 		if !ok || !indexExtensionRe.MatchString(ext) {
-			return nil, errors.New("extension must match ^[a-z0-9]{1,16}$")
+			return nil, errors.New("extension must match ^[a-z0-9+]{1,16}$")
 		}
 		out = append(out, ext)
 	}

@@ -194,6 +194,37 @@ type (
   end
 end
 
+-- Parameter constraints must not hide methods or turn array elements into owners.
+function Test_Go_InterfaceConstraintTypes()
+  local status, rows = hooks.analyze("go", [[package p
+
+type Queue[T *int,] interface { Push(T) }
+type Number[T ~int] interface { Add(T) }
+type Constrained[T interface{ Hidden() }] interface { Use(T) }
+type Slice[E any, T []E] interface { Append(T) }
+type Mapping[K comparable, V any, T map[K]V] interface { Set(T) }
+type Channel[T chan int] interface { Send(T) }
+type Receiver[T <-chan int] interface { Receive(T) }
+type Struct[T struct{ X int }] interface { Store(T) }
+type Function[T func(int) int] interface { Apply(T) }
+type PointerSlice[T *[]int] interface { Load(T) }
+const N = 2
+type Array [N * N]interface{ HiddenArray() }
+]], 100)
+  eq(status, "complete", "constraint status")
+  local want = {
+    "method:Push:Queue:3:3", "method:Add:Number:4:4", "method:Use:Constrained:5:5",
+    "method:Append:Slice:6:6", "method:Set:Mapping:7:7", "method:Send:Channel:8:8",
+    "method:Receive:Receiver:9:9", "method:Store:Struct:10:10", "method:Apply:Function:11:11",
+    "method:Load:PointerSlice:12:12",
+  }
+  local methods = {}
+  for _, row in ipairs(rows) do
+    if row[1] == "method" then methods[#methods + 1] = table.concat(row, ":") end
+  end
+  eq(table.concat(methods, "\n"), table.concat(want, "\n"), "constraint methods")
+end
+
 -- Incomplete input is marked partial.
 function Test_Go_Partial()
   local status, rows = hooks.analyze("go", "package main\n\nfunc broken() {\n", 100)

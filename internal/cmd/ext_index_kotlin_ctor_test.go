@@ -60,4 +60,25 @@ func TestExtIndexKotlinConstructors(t *testing.T) {
 	}
 }
 
+// TestExtIndexKotlinMultilineConstructor checks delegation on a new line.
+func TestExtIndexKotlinMultilineConstructor(t *testing.T) {
+	checkIndexDeclarations(t, "kotlin", "Token.kt", `class Token(val x:Int) {
+    constructor(s: String) :
+    this(s.length) {
+        println(s)
+    }
+    init { println(x) }
+}
+fun ok() {}
+class Platform(x: Int) {
+    constructor() :
+        this(0)
+}
+`, []indexDecl{
+		{"class", "Token", 1, 7}, {"func", "constructor", 2, 5},
+		{"func", "init", 6, 6}, {"func", "ok", 8, 8},
+		{"class", "Platform", 9, 12}, {"func", "constructor", 10, 11},
+	})
+}
+
 // EOF: "ext_index_kotlin_ctor_test.go"

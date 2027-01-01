@@ -1,0 +1,52 @@
+Baseline: cba9b7d5 + regression tests only
+$ go test ./internal/cmd -run ^TestExtIndexKotlinMultilineConstructor$ -count=1
+--- FAIL: TestExtIndexKotlinMultilineConstructor (0.06s)
+    ext_index_kotlin_ctor_test.go:65: missing func constructor at 2-5
+    ext_index_kotlin_ctor_test.go:65: missing func constructor at 10-11
+    ext_index_kotlin_ctor_test.go:65: unexpected func constructor at 2-2 (1 extra)
+    ext_index_kotlin_ctor_test.go:65: unexpected func constructor at 10-10 (1 extra)
+FAIL
+FAIL	github.com/azorg/we/internal/cmd	0.076s
+FAIL
+$ go run ./tools/luatest extensions/index-kotlin
+PASS main_test.lua: Test_Kotlin_Classify
+PASS main_test.lua: Test_Kotlin_LinesAndRows
+PASS main_test.lua: Test_Kotlin_Declarations
+PASS main_test.lua: Test_Kotlin_ConstructorsAndInit
+FAIL main_test.lua: Test_Kotlin_MultilineConstructor: main_test.lua:6: delegating constructors: expected class:Token::1:7
+func:constructor:Token:2:5
+func:init:Token:6:6
+func:ok::8:8
+class:Platform::9:12
+func:constructor:Platform:10:11, got class:Token::1:7
+func:constructor:Token:2:2
+func:init:Token:6:6
+func:ok::8:8
+class:Platform::9:12
+func:constructor:Platform:10:10
+stack traceback:
+	[G]: in function 'assert'
+	main_test.lua:6: in function 'eq'
+	main_test.lua:173: in main chunk
+	[G]: ?
+PASS main_test.lua: Test_Kotlin_UnclosedInit
+PASS main_test.lua: Test_Kotlin_RegistryGating
+PASS main_test.lua: Test_Kotlin_FalsePositives
+luatest: 1 of 8 tests failed
+exit status 1
+
+Candidate: cba9b7d5 + working diff
+
+$ go test ./internal/cmd -run ^TestExtIndexKotlin -count=1
+ok  	github.com/azorg/we/internal/cmd	0.058s
+$ go run ./tools/luatest extensions/index-kotlin
+PASS main_test.lua: Test_Kotlin_Classify
+PASS main_test.lua: Test_Kotlin_LinesAndRows
+PASS main_test.lua: Test_Kotlin_Declarations
+PASS main_test.lua: Test_Kotlin_ConstructorsAndInit
+PASS main_test.lua: Test_Kotlin_MultilineConstructor
+PASS main_test.lua: Test_Kotlin_UnclosedInit
+PASS main_test.lua: Test_Kotlin_RegistryGating
+PASS main_test.lua: Test_Kotlin_FalsePositives
+$ go run ./tools/luadoc extensions/index-kotlin
+PASS

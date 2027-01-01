@@ -1,0 +1,69 @@
+Baseline: cba9b7d5 + regression tests only
+$ go test ./internal/cmd -run ^TestExtIndexCFamilyHeaders$ -count=1
+--- FAIL: TestExtIndexCFamilyHeaders (0.02s)
+    ext_index_more_decl_test.go:98: c-family build = {Root:/tmp/TestExtIndexCFamilyHeaders3828393414/002 Action:build Files:3 Records:4 DBBytes:36864 Contract:1 Stale:false Partial:false Warnings:[] Providers:[{ID:c-family Status:complete Message: Files:3 Records:4 DBBytes:36864 State: Warnings:[]}]}, partial=false; want 5 complete files
+    ext_index_more_decl_test.go:109: api.h++: found 0 struct records for "Five", want one
+    ext_index_more_decl_test.go:110: impl.c++: found 0 func records for "impl", want one
+FAIL
+FAIL	github.com/azorg/we/internal/cmd	0.022s
+FAIL
+$ go test ./internal/idxsvc ./internal/idxbroker -run "TestValidateDeclExtensionTokens|TestScanPlusExtension" -count=1
+--- FAIL: TestValidateDeclExtensionTokens (0.00s)
+    validate_test.go:55: validateDecl extension "h++" = provider "cfam-idx": invalid extension "h++", want valid=true
+    validate_test.go:55: validateDecl extension "c++" = provider "cfam-idx": invalid extension "c++", want valid=true
+FAIL
+FAIL	github.com/azorg/we/internal/idxsvc	0.003s
+--- FAIL: TestScanPlusExtension (0.00s)
+    broker_test.go:194: Scan([h++]): invalid path: invalid extension filter entry
+FAIL
+FAIL	github.com/azorg/we/internal/idxbroker	0.003s
+FAIL
+$ go run ./tools/luatest extensions/index-c-family
+FAIL main_test.lua: Test_CFamily_Classify: main_test.lua:6: h++: expected cpp, got nil
+stack traceback:
+	[G]: in function 'assert'
+	main_test.lua:6: in function 'eq'
+	main_test.lua:21: in main chunk
+	[G]: ?
+PASS main_test.lua: Test_CFamily_SplitLines
+PASS main_test.lua: Test_CFamily_AnalyzeRows
+PASS main_test.lua: Test_CFamily_RegistryGating
+PASS main_test.lua: Test_CFamily_Partial
+PASS main_test.lua: Test_CFamily_FalsePositives
+luatest: 1 of 6 tests failed
+exit status 1
+
+Candidate: cba9b7d5 + working diff
+
+$ go test ./internal/idxsvc ./internal/idxbroker -count=1
+ok  	github.com/azorg/we/internal/idxsvc	0.116s
+ok  	github.com/azorg/we/internal/idxbroker	0.007s
+$ go test ./internal/cmd -run "TestExtIndex|TestIdx" -count=1
+--- FAIL: TestExtIndexCFamilyBuildQueryAndFreshness (0.00s)
+    ext_index_c_family_test.go:175: register extensions: extension "/tmp/TestExtIndexCFamilyBuildQueryAndFreshness3942806801/001/ext/index-c-family" invalid: extension must match ^[a-z0-9]{1,16}$
+--- FAIL: TestExtIndexCFamilyExport (0.00s)
+    ext_index_c_family_test.go:323: register extensions: extension "/tmp/TestExtIndexCFamilyExport4258524390/001/ext/index-c-family" invalid: extension must match ^[a-z0-9]{1,16}$
+--- FAIL: TestExtIndexCFamilyPartial (0.00s)
+    ext_index_c_family_test.go:364: register extensions: extension "/tmp/TestExtIndexCFamilyPartial4221216668/001/ext/index-c-family" invalid: extension must match ^[a-z0-9]{1,16}$
+--- FAIL: TestExtIndexCFamilyGrantDenied (0.00s)
+    ext_index_c_family_test.go:413: register extensions: extension "/tmp/TestExtIndexCFamilyGrantDenied3495121637/003/index-c-family" invalid: extension must match ^[a-z0-9]{1,16}$
+--- FAIL: TestExtIndexCFamilyHeaders (0.00s)
+    ext_index_more_decl_test.go:98: register extensions: extension "/tmp/TestExtIndexCFamilyHeaders4168888119/001/ext/index-c-family" invalid: extension must match ^[a-z0-9]{1,16}$
+--- FAIL: TestExtIndexProviderPartialAndFalsePositives (0.13s)
+    --- FAIL: TestExtIndexProviderPartialAndFalsePositives/c-family (0.00s)
+        ext_index_regressions_test.go:52: register extensions: extension "/tmp/TestExtIndexProviderPartialAndFalsePositivesc-family2565459776/001/ext/index-c-family" invalid: extension must match ^[a-z0-9]{1,16}$
+FAIL
+FAIL	github.com/azorg/we/internal/cmd	1.138s
+FAIL
+Blocker: pkg/ext/index.go:24,203-204 still rejects plus signs in manifests; that file is outside the assigned scope.
+$ go run ./tools/luatest extensions/index-c-family
+PASS main_test.lua: Test_CFamily_Classify
+PASS main_test.lua: Test_CFamily_SplitLines
+PASS main_test.lua: Test_CFamily_AnalyzeRows
+PASS main_test.lua: Test_CFamily_RegistryGating
+PASS main_test.lua: Test_CFamily_Partial
+PASS main_test.lua: Test_CFamily_FalsePositives
+$ go run ./tools/luadoc extensions/index-c-family
+PASS
+$ make blanklines-check
+blanklines-check: ok (1118 files)

@@ -176,7 +176,7 @@ func TestScanPolicyAndSort(t *testing.T) {
 
 func TestScanExtensionValidation(t *testing.T) {
 	b, _ := fixtureBroker(t, Options{})
-	bad := [][]string{{"Go"}, {".go"}, {""}, {"a-b"}, {"a b"}, {strings.Repeat("a", 17)}}
+	bad := [][]string{{"Go"}, {".go"}, {"++"}, {".++"}, {""}, {"a-b"}, {"a b"}, {strings.Repeat("a", 17)}}
 	for _, exts := range bad {
 		if _, _, err := b.Scan(context.Background(), exts, 0); !errors.Is(err, ErrInvalidPath) {
 			t.Fatalf("Scan(%v) = %v, want ErrInvalidPath", exts, err)
@@ -184,6 +184,16 @@ func TestScanExtensionValidation(t *testing.T) {
 	}
 	if _, _, err := b.Scan(context.Background(), []string{"go", "md", "c", "cpp", "h"}, 0); err != nil {
 		t.Fatalf("valid filters rejected: %v", err)
+	}
+}
+
+func TestScanPlusExtension(t *testing.T) {
+	b, root := fixtureBroker(t, Options{})
+	writeFixture(t, root, "util.h++", "struct Util {};\n", 0o644)
+	writeFixture(t, root, "util.hpp", "struct Other {};\n", 0o644)
+	got, truncated := scanPaths(t, b, []string{"h++"}, 0)
+	if truncated || !reflect.DeepEqual(got, []string{"util.h++"}) {
+		t.Fatalf("Scan(h++) = %v, truncated=%t; want util.h++ only", got, truncated)
 	}
 }
 

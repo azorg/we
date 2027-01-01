@@ -17,12 +17,15 @@ function Test_CFamily_Classify()
   eq(hooks.classify("x.hh"), "cpp", "hh")
   eq(hooks.classify("x.hpp"), "cpp", "hpp")
   eq(hooks.classify("x.hxx"), "cpp", "hxx")
+  for _, ext in ipairs({"h++", "c++"}) do
+    eq(hooks.classify("x." .. ext), "cpp", ext)
+  end
   eq(hooks.classify("A.C"), "c", "uppercase")
   eq(hooks.classify("Makefile"), nil, "no extension")
   eq(hooks.classify("main.go"), nil, "foreign extension")
   eq(hooks.classify(nil), nil, "non-string")
   local exts = hooks.extensions()
-  eq(table.concat(exts, ","), "c,cc,cpp,cxx,h,hh,hpp,hxx", "extensions")
+  eq(table.concat(exts, ","), "c,c++,cc,cpp,cxx,h,h++,hh,hpp,hxx", "extensions")
   eq(hooks.version, tostring(hooks.version), "version is a string")
   eq(hooks.max_rows, 220000, "max rows")
 end

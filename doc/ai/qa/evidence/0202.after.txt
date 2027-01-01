@@ -1,0 +1,42 @@
+Baseline: cba9b7d5 + regression tests only
+$ go test ./internal/cmd -run ^TestExtIndexCSharpContextualRecord$ -count=1
+--- FAIL: TestExtIndexCSharpContextualRecord (0.01s)
+    ext_index_go_csharp_decl_test.go:132: unexpected record Value at 4-4 (1 extra)
+FAIL
+FAIL	github.com/azorg/we/internal/cmd	0.016s
+FAIL
+$ go run ./tools/luatest extensions/index-csharp
+PASS main_test.lua: Test_CSharp_Classify
+PASS main_test.lua: Test_CSharp_LinesAndRows
+PASS main_test.lua: Test_CSharp_TypeDeclarations
+FAIL main_test.lua: Test_CSharp_ContextualRecord: main_test.lua:6: contextual declarations: expected class:Number::3:5
+record:Person::7:7
+record:Pair::8:8, got class:Number::3:5
+record:Value:Number:4:4
+record:Person::7:7
+record:Pair::8:8
+stack traceback:
+	[G]: in function 'assert'
+	main_test.lua:6: in function 'eq'
+	main_test.lua:111: in main chunk
+	[G]: ?
+PASS main_test.lua: Test_CSharp_PartialStruct
+PASS main_test.lua: Test_CSharp_RegistryGating
+PASS main_test.lua: Test_CSharp_FalsePositives
+luatest: 1 of 7 tests failed
+exit status 1
+
+Candidate: cba9b7d5 + working diff
+
+$ go test ./internal/cmd -run ^TestExtIndexCSharpContextualRecord$ -count=1
+ok  	github.com/azorg/we/internal/cmd	0.016s
+$ go run ./tools/luatest extensions/index-csharp
+PASS main_test.lua: Test_CSharp_Classify
+PASS main_test.lua: Test_CSharp_LinesAndRows
+PASS main_test.lua: Test_CSharp_TypeDeclarations
+PASS main_test.lua: Test_CSharp_ContextualRecord
+PASS main_test.lua: Test_CSharp_PartialStruct
+PASS main_test.lua: Test_CSharp_RegistryGating
+PASS main_test.lua: Test_CSharp_FalsePositives
+$ go run ./tools/luadoc extensions/index-csharp
+PASS

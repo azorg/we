@@ -39,9 +39,10 @@ index code.
   these bodies are indexed recursively.
 - Function expressions assigned to `const`, `let` or `var` use the binding name.
   Named function expressions assigned to `module.exports` or `exports.name`
-  use the function's own name. Class methods retain the `#` in private names.
-- JSX and TSX files use the same bounded analyzer; recognizing these file
-  extensions does not imply full support for JSX markup.
+  use the function's own name. Immediately invoked function expressions are not
+  indexed as functions. Class methods retain the `#` in private names.
+- In JSX and TSX files, closing tags are not interpreted as regular expressions.
+  The bounded analyzer does not fully parse JSX markup.
 
 ## Storage and atomic publication
 
@@ -89,9 +90,10 @@ JavaScript и TypeScript: объявляет провайдера `js-ts` (ко�
 Анализатор встроен в `main.lua`, а ядро `we` не содержит кода индексации JS/TS.
 Анализатор рекурсивно индексирует тела TypeScript `namespace` и `module`,
 индексирует функциональные выражения в переменных и именованные функции
-в присваиваниях `module.exports`/`exports.name`, сохраняет `#` в именах
-приватных методов. Полная поддержка JSX-разметки не заявлена. Приватная база
-провайдера публикует поколение одной транзакцией с признаком
+в присваиваниях `module.exports`/`exports.name`, кроме выражений с немедленным
+вызовом, и сохраняет `#` в именах приватных методов. Закрывающие теги JSX/TSX
+не считаются регулярными выражениями; полная поддержка JSX-разметки не заявлена.
+Приватная база провайдера публикует поколение одной транзакцией с признаком
 `building`/`ready`; симлинки, секретные и бинарные файлы не индексируются,
 права проверяются в точке использования.
 ]]

@@ -210,13 +210,19 @@ local function declaration(h, scope, delimiter)
     end
     return kind, name
   end
-  if type_scope[kind] or kind == 'enum' then
-    if delimiter == '{' or (kind == 'record' and delimiter == ';') then
+  -- A using alias is headed by `using`, not the contextual keyword `record`.
+  if kind == 'record' then
+    if delimiter == '{' or delimiter == ';' then
       local name_pos = keyword+1
       local form = word(h, name_pos)
-      if kind == 'record' and (form == 'class' or form == 'struct') then name_pos = name_pos+1 end
-      return kind, name_at(h, name_pos)
+      if form == 'class' or form == 'struct' then name_pos = name_pos+1 end
+      local suffix = word(h, name_pos+1) or delimiter
+      if suffix == '(' or suffix == '{' or suffix == '<' or suffix == ':' or suffix == ';' then
+        return kind, name_at(h, name_pos)
+      end
     end
+  elseif type_scope[kind] or kind == 'enum' then
+    if delimiter == '{' then return kind, name_at(h, keyword+1) end
     return
   end
   local delegate = kind == 'delegate' and delimiter == ';' and word(h, keyword+1) ~= '*'
@@ -401,7 +407,7 @@ end
 return {
   contract = 1,
   id = "csharp",
-  version = 2,
+  version = 3,
   languages = {
     csharp = {
       extensions = { "cs" },

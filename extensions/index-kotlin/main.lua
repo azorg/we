@@ -377,14 +377,21 @@ local function analyze(language, src, max_rows)
     -- A class-like or constructor header can end without a body once its
     -- delimiters balance. A following `{` still opens the body; init requires one.
     local special_body = pending_fun ~= nil and pending_fun.kind ~= 'fun'
-    if (pending_class ~= nil or special_body) and paren_depth == 0 and bracket_depth == 0 then
+    if (pending_class ~= nil or special_body) and paren_depth == 0 and bracket_depth == 0
+      and line:find("%S") then
       local look = line_no + 1
       while look <= #lines and lines[look]:match("^%s*$") do
         look = look + 1
       end
       local next_line = lines[look] or ""
-      local continued = special_body and pending_fun.kind == 'constructor' and next_line:match("^%s*:")
-      if not continued and not next_line:match("^%s*{") then
+      local constructor = special_body and pending_fun.kind == 'constructor'
+      local trailing = constructor and (line:match("[:=(,+*/%%<>&|^%-]%s*$")
+        or line:match("%f[%w_]where%s*$"))
+      local continued = constructor and (trailing or next_line:match("^%s*:"))
+      if trailing and next_line:match("^%s*}") then
+        partial = true
+        pending_fun = nil
+      elseif not continued and not next_line:match("^%s*{") then
         if pending_class ~= nil then
           pending_class.rec.finish = line_no
           pending_class = nil
@@ -420,7 +427,7 @@ end
 return {
   contract = 1,
   id = "kotlin",
-  version = 2,
+  version = 3,
   languages = {
     kotlin = {
       extensions = { "kt", "kts" },

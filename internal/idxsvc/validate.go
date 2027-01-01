@@ -21,7 +21,7 @@ const (
 // identifier patterns for declarations.
 var (
 	declIDRe      = regexp.MustCompile(`^[a-z][a-z0-9-]{0,63}$`)
-	declTokenRe   = regexp.MustCompile(`^[a-z0-9]{1,16}$`)
+	declTokenRe   = regexp.MustCompile(`^[a-z0-9+]{1,16}$`)
 	declKindRe    = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
 	contractOps   = map[string]bool{"build": true, "query": true, "status": true}
 	recordStatus  = map[Status]bool{StatusComplete: true, StatusPartial: true, StatusError: true}
@@ -67,7 +67,7 @@ func validateDecl(d Decl) error {
 			return fmt.Errorf("provider %q: language %q has no extensions", d.ID, lang)
 		}
 		for _, ext := range exts {
-			if !declTokenRe.MatchString(ext) {
+			if !declTokenRe.MatchString(ext) || strings.Trim(ext, "+") == "" {
 				return fmt.Errorf("provider %q: invalid extension %q", d.ID, ext)
 			}
 			if owner, ok := seenExt[ext]; ok {

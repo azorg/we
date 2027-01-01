@@ -100,6 +100,44 @@ other.x = function ignored() {};
   eq(table.concat(rows[6], ":"), "method:#priv:Probe:5:5", "private method name")
 end
 
+function Test_JsTs_ImmediatelyInvokedExpressions()
+  local status, rows = hooks.analyze("js", [[const count = function getCount() { return 42; }();
+module.exports = function answer() { return 42; }();
+const f = function g() {};
+module.exports = function h() {};
+]], 100)
+  eq(status, "complete", "immediately invoked expression status")
+  eq(#rows, 2, "only uncalled function expressions are declarations")
+  eq(table.concat(rows[1], ":"), "func:f::3:3", "assignment name")
+  eq(table.concat(rows[2], ":"), "func:h::4:4", "module export name")
+end
+
+function Test_JsTs_JSXTags()
+  local status, rows = hooks.analyze(hooks.classify("App.tsx"), [[export function App() { return <div></div>; }
+export class Page {
+  render() { return <main title="</main>"><span>OK</span><br /></main>; }
+}
+]], 100, "App.tsx")
+  eq(status, "complete", "tsx paired tag status")
+  eq(#rows, 3, "tsx rows")
+  eq(table.concat(rows[1], ":"), "func:App::1:1", "tsx function")
+  eq(table.concat(rows[2], ":"), "class:Page::2:4", "tsx class")
+  eq(table.concat(rows[3], ":"), "method:render:Page:3:3", "tsx method")
+end
+
+function Test_JsTs_JSXText()
+  local status, rows = hooks.analyze(hooks.classify("Badge.jsx"), [[export function Badge(){return <b>OK</b>;}
+export class Panel {
+  render() { return <div><a href='/docs'>Docs</a></div>; }
+}
+]], 100, "Badge.jsx")
+  eq(status, "complete", "jsx paired tag status")
+  eq(#rows, 3, "jsx rows")
+  eq(table.concat(rows[1], ":"), "func:Badge::1:1", "jsx function")
+  eq(table.concat(rows[2], ":"), "class:Panel::2:4", "jsx class")
+  eq(table.concat(rows[3], ":"), "method:render:Panel:3:3", "jsx method")
+end
+
 -- Registration is gated on the host index API and exposes the contract ops.
 function Test_JsTs_RegistryGating()
   local saved = we

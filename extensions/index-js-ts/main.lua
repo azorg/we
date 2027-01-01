@@ -36,7 +36,7 @@ local function ident(text)
   return text and text:match('^[%a_$][%w_$]*$')
 end
 
-local function lex(src)
+local function lex(src, jsx)
   local tokens, pos, line = {}, 1, 1
   local size = #src
   local first_byte = 1
@@ -136,6 +136,13 @@ local function lex(src)
         elseif ch == '`' then
           if not template(depth+1) then return false end
           word = '#template'
+        elseif jsx and ch == '<' and next == '/' then
+          -- Consume a JSX closing tag before its slash can start a regexp.
+          local _, stop = src:find('^</[%a_$][%w_$:.-]*%s*>', pos)
+          if stop or at(pos+2) == '>' then
+            advance((stop or pos+2)+1)
+            word = '#jsx-close'
+          else pos = pos+1 end
         elseif ch == '/' and slash then
           if not regexp() then return false end
           word = '#literal'
@@ -253,9 +260,10 @@ local incomplete = {['='] = true, ['=>'] = true, ['.'] = true, ['?.'] = true,
   ['as'] = true, ['satisfies'] = true, ['extends'] = true, ['in'] = true,
   ['instanceof'] = true, ['new'] = true, ['typeof'] = true, ['void'] = true}
 
-local function analyze(language, src, max_rows)
+local function analyze(language, src, max_rows, path)
   ts = language == 'ts'
-  local tokens, complete = lex(src)
+  local jsx = path and path:lower():match('%.[jt]sx$')
+  local tokens, complete = lex(src, jsx)
   local rows = {}
   local limit = #tokens + 1
   local function word(i) return tokens[i] and tokens[i].word end
@@ -368,8 +376,12 @@ local function analyze(language, src, max_rows)
     if ident(word(i)) then name = word(i); i = i+1 end
     local body = signature(i, bound)
     local last = body and word(body) == '{' and tokens[body].stop or nil
+    local kind = 'func'
+    if last and word(last+1) == '(' then
+      last, kind = tokens[last+1].stop, 'call'
+    end
     if last and word(last+1) == ';' then last = last+1 end
-    return last, name, true
+    return last, name, kind
   end
 
   local function declared(start, head)
@@ -463,18 +475,18 @@ local function analyze(language, src, max_rows)
           else
             local _
             last, _, recognized = function_expression(at+1, bound)
-            if recognized then kind = 'func'
+            if recognized then kind = recognized
             else last, recognized = arrow(at+1, bound) end
           end
         end
       elseif (w == 'module' and word(head+2) == 'exports'
         or w == 'exports' and ident(word(head+2))) and word(head+1) == '.' and word(head+3) == '=' then
-        kind = 'func'
         last, name, recognized = function_expression(head+4, bound)
+        kind = recognized
       end
 
       if last and last < bound then
-        if ident(name) or kind == 'method' or kind == 'namespace' and name ~= '' then
+        if kind ~= 'call' and (ident(name) or kind == 'method' or kind == 'namespace' and name ~= '') then
           emit(kind, name, owner, start, last)
         end
         if kind == 'class' then parse(members, last, name, true) end
@@ -500,7 +512,7 @@ end
 return {
   contract = 1,
   id = "js-ts",
-  version = 2,
+  version = 3,
   languages = {
     js = {
       extensions = { "js", "cjs", "mjs", "jsx" },
@@ -836,7 +848,7 @@ local function index_file(tx, file)
     store.skip_file(tx, path, file)
     return
   end
-  local status, rows = analyzer.analyze(file.language, content, MAX_ROWS)
+  local status, rows = analyzer.analyze(file.language, content, MAX_ROWS, path)
   if status ~= "complete" and status ~= "partial" then
     error("analyzer returned an unknown status", 0)
   end

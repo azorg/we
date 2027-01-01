@@ -14,9 +14,9 @@ import (
 // shebangProbeBytes is the number of leading bytes inspected for a shebang.
 const shebangProbeBytes = 257
 
-// extNameRe validates one extension filter entry: lowercase alphanumerics
-// without a leading dot.
-var extNameRe = regexp.MustCompile(`^[a-z0-9]{1,16}$`)
+// extNameRe validates lowercase alphanumerics and plus signs, without a
+// leading dot. The filter must contain at least one alphanumeric character.
+var extNameRe = regexp.MustCompile(`^[a-z0-9+]{1,16}$`)
 
 // skipDir reports whether a directory name is excluded from the workspace
 // index policy.
@@ -70,7 +70,7 @@ func secretFileName(name string) bool {
 // validateExtensions checks an extension filter list.
 func validateExtensions(extensions []string) error {
 	for _, ext := range extensions {
-		if !extNameRe.MatchString(ext) {
+		if !extNameRe.MatchString(ext) || strings.Trim(ext, "+") == "" {
 			return fmt.Errorf("%w: invalid extension filter entry", ErrInvalidPath)
 		}
 	}

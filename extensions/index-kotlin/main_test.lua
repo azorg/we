@@ -148,6 +148,31 @@ fun outside() {
   end
 end
 
+-- A trailing colon keeps the constructor open through delegation and its body.
+function Test_Kotlin_MultilineConstructor()
+  local status, rows = hooks.analyze("kotlin", [[class Token(val x:Int) {
+    constructor(s: String) :
+    this(s.length) {
+        println(s)
+    }
+    init { println(x) }
+}
+fun ok() {}
+class Platform(x: Int) {
+    constructor() :
+        this(0)
+}
+]], 100)
+  eq(status, "complete", "status")
+  local want = {
+    "class:Token::1:7", "func:constructor:Token:2:5", "func:init:Token:6:6", "func:ok::8:8",
+    "class:Platform::9:12", "func:constructor:Platform:10:11",
+  }
+  local got = {}
+  for i, row in ipairs(rows) do got[i] = table.concat(row, ":") end
+  eq(table.concat(got, "\n"), table.concat(want, "\n"), "delegating constructors")
+end
+
 -- An unclosed initializer leaves only confirmed ranges in a partial outline.
 function Test_Kotlin_UnclosedInit()
   local status, rows = hooks.analyze("kotlin",

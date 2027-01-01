@@ -1,1 +1,1 @@
-DONE we/review-index 2027-01-01T10:10:34Z BUG-0196..0207: 6 PASS, 6 FAIL; карточки и запись ревью готовы
+DONE we/fix-index-review 2027-01-01T10:35:34Z BUG-0201, BUG-0202, BUG-0207 fixed; BUG-0206 blocked on out-of-scope manifest validator pkg/ext/index.go; evidence and cards updated

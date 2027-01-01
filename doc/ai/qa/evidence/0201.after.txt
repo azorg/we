@@ -1,0 +1,73 @@
+Baseline: cba9b7d5 + regression tests only
+$ go test ./internal/cmd -run ^TestExtIndexGoInterfaceConstraintTypes$ -count=1
+--- FAIL: TestExtIndexGoInterfaceConstraintTypes (0.01s)
+    ext_index_go_csharp_decl_test.go:101: missing method Push at 3-3
+    ext_index_go_csharp_decl_test.go:101: missing method Receive at 9-9
+    ext_index_go_csharp_decl_test.go:101: missing method Load at 12-12
+FAIL
+FAIL	github.com/azorg/we/internal/cmd	0.020s
+FAIL
+$ go run ./tools/luatest extensions/index-go
+PASS main_test.lua: Test_Go_Classify
+PASS main_test.lua: Test_Go_SplitLines
+PASS main_test.lua: Test_Go_AnalyzeDeclarations
+PASS main_test.lua: Test_Go_InterfaceMethods
+FAIL main_test.lua: Test_Go_InterfaceConstraintTypes: main_test.lua:6: constraint methods: expected method:Push:Queue:3:3
+method:Add:Number:4:4
+method:Use:Constrained:5:5
+method:Append:Slice:6:6
+method:Set:Mapping:7:7
+method:Send:Channel:8:8
+method:Receive:Receiver:9:9
+method:Store:Struct:10:10
+method:Apply:Function:11:11
+method:Load:PointerSlice:12:12, got method:Add:Number:4:4
+method:Use:Constrained:5:5
+method:Append:Slice:6:6
+method:Set:Mapping:7:7
+method:Send:Channel:8:8
+method:Store:Struct:10:10
+method:Apply:Function:11:11
+stack traceback:
+	[G]: in function 'assert'
+	main_test.lua:6: in function 'eq'
+	main_test.lua:225: in main chunk
+	[G]: ?
+PASS main_test.lua: Test_Go_Partial
+PASS main_test.lua: Test_Go_MapPackages
+PASS main_test.lua: Test_Go_RegistryGating
+luatest: 1 of 8 tests failed
+exit status 1
+
+Candidate: cba9b7d5 + working diff
+
+$ nl -ba /tmp/we-index-review-0201/constraints.go
+     1	package p
+     2	
+     3	type Queue[T *int,] interface { Push(T) }
+     4	type Number[T ~int] interface { Add(T) }
+     5	type Constrained[T interface{ Hidden() }] interface { Use(T) }
+     6	type Slice[E any, T []E] interface { Append(T) }
+     7	type Mapping[K comparable, V any, T map[K]V] interface { Set(T) }
+     8	type Channel[T chan int] interface { Send(T) }
+     9	type Receiver[T <-chan int] interface { Receive(T) }
+    10	type Struct[T struct{ X int }] interface { Store(T) }
+    11	type Function[T func(int) int] interface { Apply(T) }
+    12	type PointerSlice[T *[]int] interface { Load(T) }
+    13	const N = 2
+    14	type Array [N * N]interface{ HiddenArray() }
+$ go tool compile -o /tmp/we-index-review-0201/constraints.o /tmp/we-index-review-0201/constraints.go
+PASS
+$ go test ./internal/cmd -run ^TestExtIndexGoInterfaceConstraintTypes$ -count=1
+ok  	github.com/azorg/we/internal/cmd	0.019s
+$ go run ./tools/luatest extensions/index-go
+PASS main_test.lua: Test_Go_Classify
+PASS main_test.lua: Test_Go_SplitLines
+PASS main_test.lua: Test_Go_AnalyzeDeclarations
+PASS main_test.lua: Test_Go_InterfaceMethods
+PASS main_test.lua: Test_Go_InterfaceConstraintTypes
+PASS main_test.lua: Test_Go_Partial
+PASS main_test.lua: Test_Go_MapPackages
+PASS main_test.lua: Test_Go_RegistryGating
+$ go run ./tools/luadoc extensions/index-go
+PASS

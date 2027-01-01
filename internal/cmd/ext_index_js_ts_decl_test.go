@@ -135,4 +135,46 @@ func TestExtIndexJSTSExtensions(t *testing.T) {
 	})
 }
 
+func TestExtIndexJSTSImmediatelyInvokedExpressions(t *testing.T) {
+	indexJSTSAssertRecords(t, map[string]string{
+		"iife.js": `const count = function getCount() { return 42; }();
+module.exports = function answer() { return 42; }();
+const f = function g() {};
+module.exports = function h() {};
+`,
+	}, []indexJSTSRecord{
+		{"iife.js", "js", "func", "f", 3, 3},
+		{"iife.js", "js", "func", "h", 4, 4},
+	})
+}
+
+func TestExtIndexJSTSXTags(t *testing.T) {
+	t.Run("tsx", func(t *testing.T) {
+		indexJSTSAssertRecords(t, map[string]string{
+			"App.tsx": `export function App() { return <div></div>; }
+export class Page {
+  render() { return <main title="</main>"><span>OK</span><br /></main>; }
+}
+`,
+		}, []indexJSTSRecord{
+			{"App.tsx", "ts", "func", "App", 1, 1},
+			{"App.tsx", "ts", "class", "Page", 2, 4},
+			{"App.tsx", "ts", "method", "render", 3, 3},
+		})
+	})
+	t.Run("jsx", func(t *testing.T) {
+		indexJSTSAssertRecords(t, map[string]string{
+			"Badge.jsx": `export function Badge(){return <b>OK</b>;}
+export class Panel {
+  render() { return <div><a href='/docs'>Docs</a></div>; }
+}
+`,
+		}, []indexJSTSRecord{
+			{"Badge.jsx", "js", "func", "Badge", 1, 1},
+			{"Badge.jsx", "js", "class", "Panel", 2, 4},
+			{"Badge.jsx", "js", "method", "render", 3, 3},
+		})
+	})
+}
+
 // EOF: "ext_index_js_ts_decl_test.go"

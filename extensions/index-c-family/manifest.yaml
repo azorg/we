@@ -14,7 +14,7 @@ provides:
     contract: 1
     languages:
       c: [c]
-      cpp: [cc, cpp, cxx, hh, hpp, hxx]
+      cpp: [c++, cc, cpp, cxx, h++, hh, hpp, hxx]
       c-family: [h]
     kinds: [func, method, class, namespace, prototype, macro, typedef, enum, struct, ref]
     actions: [build, query, status]

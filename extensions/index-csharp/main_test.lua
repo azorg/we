@@ -93,6 +93,24 @@ function Test_CSharp_TypeDeclarations()
   end
 end
 
+-- A contextual record alias does not make its field uses into declarations.
+function Test_CSharp_ContextualRecord()
+  local status, rows = hooks.analyze("csharp", [[using record = System.Int32;
+
+public class Number {
+    public record Value = 3;
+}
+
+public record Person(string Name);
+record struct Pair(int X);
+]], 100)
+  eq(status, "complete", "contextual record status")
+  local want = {"class:Number::3:5", "record:Person::7:7", "record:Pair::8:8"}
+  local got = {}
+  for i, row in ipairs(rows) do got[i] = table.concat(row, ":") end
+  eq(table.concat(got, "\n"), table.concat(want, "\n"), "contextual declarations")
+end
+
 -- An unfinished struct is partial and only completed declarations are emitted.
 function Test_CSharp_PartialStruct()
   local status, rows = hooks.analyze("csharp", "enum Mode { A }\nstruct Open {\n", 100)

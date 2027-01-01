@@ -33,9 +33,11 @@ language schema and the core of `we` keeps no C# index code.
 
 The analyzer outlines namespaces, classes, interfaces, methods and properties,
 as well as `enum`, `struct`, `record` and `delegate` declarations. Both
-`record class` and `record struct` use the `record` kind. Nested declarations
-use the immediate enclosing type as owner; top-level types use the namespace
-when present. Ranges end at the closing brace or declaration semicolon.
+`record class` and `record struct` use the `record` kind. A `using` alias named
+`record` and initialized fields such as `record Value = 3` are not outlined as
+record declarations. Nested declarations use the immediate enclosing type as
+owner; top-level types use the namespace when present. Ranges end at the
+closing brace or declaration semicolon.
 
 ## Storage and atomic publication
 

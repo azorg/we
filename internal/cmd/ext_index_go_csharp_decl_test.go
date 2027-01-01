@@ -96,4 +96,50 @@ public class Container {
 	})
 }
 
+// TestExtIndexGoInterfaceConstraintTypes distinguishes type parameters from array lengths.
+func TestExtIndexGoInterfaceConstraintTypes(t *testing.T) {
+	checkIndexDeclarations(t, "go", "constraints.go", `package p
+
+type Queue[T *int,] interface { Push(T) }
+type Number[T ~int] interface { Add(T) }
+type Constrained[T interface{ Hidden() }] interface { Use(T) }
+type Slice[E any, T []E] interface { Append(T) }
+type Mapping[K comparable, V any, T map[K]V] interface { Set(T) }
+type Channel[T chan int] interface { Send(T) }
+type Receiver[T <-chan int] interface { Receive(T) }
+type Struct[T struct{ X int }] interface { Store(T) }
+type Function[T func(int) int] interface { Apply(T) }
+type PointerSlice[T *[]int] interface { Load(T) }
+const N = 2
+type Array [N * N]interface{ HiddenArray() }
+`, []indexDecl{
+		{"type", "Queue", 3, 3}, {"method", "Push", 3, 3},
+		{"type", "Number", 4, 4}, {"method", "Add", 4, 4},
+		{"type", "Constrained", 5, 5}, {"method", "Use", 5, 5},
+		{"type", "Slice", 6, 6}, {"method", "Append", 6, 6},
+		{"type", "Mapping", 7, 7}, {"method", "Set", 7, 7},
+		{"type", "Channel", 8, 8}, {"method", "Send", 8, 8},
+		{"type", "Receiver", 9, 9}, {"method", "Receive", 9, 9},
+		{"type", "Struct", 10, 10}, {"method", "Store", 10, 10},
+		{"type", "Function", 11, 11}, {"method", "Apply", 11, 11},
+		{"type", "PointerSlice", 12, 12}, {"method", "Load", 12, 12},
+		{"const", "N", 13, 13}, {"type", "Array", 14, 14},
+	})
+}
+
+// TestExtIndexCSharpContextualRecord distinguishes declarations from alias uses.
+func TestExtIndexCSharpContextualRecord(t *testing.T) {
+	checkIndexDeclarations(t, "csharp", "contextual.cs", `using record = System.Int32;
+
+public class Number {
+    public record Value = 3;
+}
+
+public record Person(string Name);
+record struct Pair(int X);
+`, []indexDecl{
+		{"class", "Number", 3, 5}, {"record", "Person", 7, 7}, {"record", "Pair", 8, 8},
+	})
+}
+
 // EOF: "ext_index_go_csharp_decl_test.go"
