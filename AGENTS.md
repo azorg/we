@@ -113,7 +113,7 @@ index` нужен только для статических карт); гене
 | `doc/ai/index/` | генерируемые карты `PACKAGES/DOCS/README.txt` (`make index`) |
 | `doc/ai/STATE.md` | снимок состояния проекта |
 | `checklists/` | чек-листы процесса (`secure-development.md`) |
-| `templates/` | шаблоны рабочих документов (`bug.md`) |
+| `templates/` | [выбор формы и сверка статусов](templates/ARTIFACTS.md) |
 | `.agents/skills/` | проектные скилы (`safe-go`, `security-audit`, `context-index`, `we-tui-testing`) |
 | `doc/release/` | исходный код релизных документов |
 | `doc/manual/` | пользовательские руководства RU/EN |
@@ -333,6 +333,9 @@ CI: `.github/workflows/ci.yml` (GitHub Actions, `ubuntu-24.04`) — `make check`
 - [ ] `.gitignore` для новых артефактов; исполняемые файлы — в `bin/`.
 
 ## 10. Несколько агентов
+
+При передаче работы — `.agents/skills/multi-agent/SKILL.md`, шаги 13–15.
+Завершение блока передачи не означает приёмку результата.
 
 `agents/` есть в дереве всегда: `STATUS`, `coord.sh`, `locks/`,
 `README.md`, `wait-continue.sh`. Перед правкой файла — `claim`; после —
