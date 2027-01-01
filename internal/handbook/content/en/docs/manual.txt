@@ -1561,8 +1561,14 @@ For `@` search, the common prefix is computed over the names (basenames) of
 matches starting with the typed name (including an exact name in a
 subdirectory), not over full paths: the typed directory is preserved
 (`@doc/C` → `@doc/CO` when `doc/` contains `CODING...` and `CONFIG...`).
-Substring and fuzzy matches stay in the menu but do not narrow the prefix or
-cancel completion while name-prefix matches exist.
+When the typed directory has direct child directories starting with the typed
+name, `Tab` completes the directory from those alone (like `/cd`): a single
+child is inserted in full with `/`, several complete to their common name
+prefix; files and nested matches stay in the menu and never block directory
+completion (for example `@project documentation` → `@project documentation`, while `adr/` and
+`audit/` keep `@project documentation` unchanged, as `/cd` does). Substring and fuzzy
+matches stay in the menu but do not narrow the prefix or cancel completion
+while name-prefix matches exist.
 The initial highlight is not a selection. Neither repeated `Tab` nor
 `Shift+Tab` cycles through matches. Select a suggestion with `Up/Down` or
 `PageUp/PageDown`, then press `Tab` to insert it. `Enter` without an explicit

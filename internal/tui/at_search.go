@@ -261,12 +261,18 @@ func computeAtCompletions(ctx context.Context, workDir, prefix string, quoted bo
 	// Ranking limits the menu, not the set of branches used by Tab. Tab uses
 	// basename-prefix matches as continuations when any exist, so substring
 	// and fuzzy matches stay in the menu without blocking the common prefix.
+	// Direct child directories of the typed directory take priority so path
+	// completion matches /cd semantics (a nested or sibling file name must not
+	// block completing the directory segment).
 	var common string
 	participating := 0
 	prefixCount := 0
 	var firstBase string
 	var commonFold []rune
 	var singleValue string
+	directDirCount := 0
+	var directDirValue, directDirBase string
+	var directDirCommon []rune
 	for _, c := range cands {
 		display := displayBase + c.entry.rel
 		if c.entry.isDir {
@@ -299,6 +305,21 @@ func computeAtCompletions(ctx context.Context, workDir, prefix string, quoted bo
 					}
 					commonFold = commonFold[:i]
 				}
+				if query != "" && c.entry.isDir && c.entry.depth == 1 {
+					directDirCount++
+					directDirValue = value
+					if directDirCount == 1 {
+						directDirBase = base
+						directDirCommon = append([]rune(nil), lower...)
+					} else {
+						n := min(len(directDirCommon), len(lower))
+						i := 0
+						for i < n && directDirCommon[i] == lower[i] {
+							i++
+						}
+						directDirCommon = directDirCommon[:i]
+					}
+				}
 			}
 		} else {
 			participating++
@@ -318,7 +339,21 @@ func computeAtCompletions(ctx context.Context, workDir, prefix string, quoted bo
 			original = `@"` + prefix
 		}
 		items[0].tabToken = original
-		if prefixCount == 1 {
+		if directDirCount == 1 {
+			items[0].tabToken = directDirValue
+		} else if directDirCount > 1 {
+			firstRunes := []rune(directDirBase)
+			n := min(len(directDirCommon), len(firstRunes))
+			commonName := string(firstRunes[:n])
+			if n > len([]rune(query)) {
+				display := displayBase + commonName
+				if quoted || strings.ContainsAny(display, " \t") {
+					items[0].tabToken = `@"` + display
+				} else {
+					items[0].tabToken = "@" + display
+				}
+			}
+		} else if prefixCount == 1 {
 			items[0].tabToken = singleValue
 		} else {
 			firstRunes := []rune(firstBase)

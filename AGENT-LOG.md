@@ -1,3 +1,10 @@
+## 2027-01-01 — BUG-0195: `@`-дополнение каталога теперь с паритетом `/cd`
+
+- Основание: сообщение Автора «для /cd я могу выбирать каталог с использованием автодополнения с TAB. Но для @ это не работает так же. Я ожидал паритета работы автодополнения, но его нет. Что-то сломано. Пример `@doc/ai/a[TAB]` — не работает».
+- Дефект [BUG-0195](doc/ai/bugs/0195.at-directory-completion-parity.md) ЗАКРЫТ: `computeAtCompletions` (`internal/tui/at_search.go`) считал `Tab`-префикс по basename всех рекурсивных совпадений, и файлы/вложенные совпадения блокировали дополнение каталога. До правки: `@doc/ai/au` → `@doc/ai/audit` (без `/`), `@doc/ai/d`, `@doc/ai/p`, `@doc/ai/l`, `@doc/ai/qa/e` не менялись, тогда как `/cd` дополнял их до `…/` (14 расхождений из 83 проб по каталогам `doc/ai`). После: приоритет непосредственных подкаталогов введённого каталога для `tabToken` (единственный — полным значением с `/`, несколько — общим префиксом имён; `@doc/ai/a` при `adr/`+`audit/` остаётся, как `/cd`); файлы и вложенные совпадения остаются в меню и доступны стрелками + `Tab`; `@doc/C` → `@doc/CO` сохранено; сверка 83 проб — 0 расхождений с `/cd`.
+- Решение: `D-329`; уточнены `REQ-TUI-048`, `REQ-TUI-024`, `AC-TUI-09`, `SPEC-T` §5.2, `doc/manual/manual.{ru,en}.md`, handbook; регресс `TestAtCompletionTabDirectDirectoryParityWithCD` (`internal/tui/at_search_test.go`), tmux-чек `UI-111` (`scripts/tui-tmux-test.py`, `doc/ai/qa/TUI-CHECKS.tsv`).
+- Проверки: `go test ./internal/tui -run 'TestAtCompletion' -count=1` PASS; `go test ./internal/tui -count=1` PASS; tmux 80x24: `@doc/ai/au[TAB]` → `@doc/ai/audit/`, `@doc/ai/d[TAB]` → `@doc/ai/debt/`, `/cd doc/ai/a[TAB]` и `@doc/ai/a[TAB]` остаются на `a`; гейты — см. журнал сессии. Push не выполнялся (`D-07`).
+
 ## 2026-12-31 — Голос, остатки PLAN-0122/PLAN-0129: QA-0141, BUG-0193 и BUG-0194
 
 - Основание: указание Автора «остатки закрыть; действуй сам, у тебя есть динамик и микрофон, мне нужны только отчёты»; сессия `we-voice-accept`; `BL-0005`, `BL-0006`, [PLAN-0122](doc/ai/plans/0122.plan-voice.md), [PLAN-0129](doc/ai/plans/0129.plan-voice-documents.md).

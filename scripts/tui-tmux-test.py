@@ -510,6 +510,47 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-110", ui110)
 
+    # UI-111: @ path directory completion matches /cd despite sibling/nested matches.
+    def ui111():
+        tree = os.path.join(ws, "cdparity")
+        shutil.rmtree(tree, ignore_errors=True)
+        for rel in ("tree/unit/adr", "tree/unit/audit", "tree/unit/debt", "tree/unit/quality"):
+            os.makedirs(os.path.join(tree, rel))
+        for rel in ("tree/unit/DOC-IDS.tsv", "tree/unit/AGENT-REVIEW.md",
+                    "tree/unit/quality/AUDIT-WAIVERS.txt", "tree/unit/quality/DECISIONS.md"):
+            with open(os.path.join(tree, rel), "w") as f:
+                f.write("x\n")
+        try:
+            start_we()
+            tmux.send("we", text="@cdparity/tree/unit/aud")
+            tmux.wait_until("we", lambda ls: any("@audit/" in l for l in ls) and any("(1/" in l for l in ls),
+                            2, "@cdparity/tree/unit/aud menu")
+            tmux.send("we", key="Tab")
+            lines = tmux.wait_until("we", lambda ls: any(l.strip() == "@cdparity/tree/unit/audit/" for l in ls),
+                                    2, "@ directory Tab despite nested AUDIT-WAIVERS")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-111 row wider than 80")
+            clear_editor()
+            tmux.send("we", text="@cdparity/tree/unit/d")
+            tmux.wait_until("we", lambda ls: any("@debt/" in l for l in ls), 2, "@cdparity/tree/unit/d menu")
+            tmux.send("we", key="Tab")
+            lines = tmux.wait_until("we", lambda ls: any(l.strip() == "@cdparity/tree/unit/debt/" for l in ls),
+                                    2, "@ directory Tab despite sibling DOC-IDS.tsv")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-111 row wider than 80")
+            save_artifact("UI-111", "we")
+            clear_editor()
+            tmux.send("we", text="@cdparity/tree/unit/a")
+            tmux.wait_until("we", lambda ls: any("@adr/" in l for l in ls) and any("@audit/" in l for l in ls),
+                            2, "@cdparity/tree/unit/a menu")
+            tmux.send("we", key="Tab")
+            lines = tmux.wait_until("we", lambda ls: ls[20].strip() == "@cdparity/tree/unit/a",
+                                    2, "ambiguous @ directory stays at common prefix")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-111 row wider than 80")
+            return "@path completes direct directories like /cd; sibling/nested matches do not block; ambiguity stays at common prefix"
+        finally:
+            shutil.rmtree(tree, ignore_errors=True)
+
+    record("UI-111", ui111)
+
     def check_branch(text, first, second, count):
         def selected(lines, index, label):
             x, y = tmux.cursor("we")

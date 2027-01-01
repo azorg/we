@@ -187,6 +187,71 @@ func TestAtCompletionTabCompletesSharedNamePrefixAcrossDirectories(t *testing.T)
 	}
 }
 
+func TestAtCompletionTabDirectDirectoryParityWithCD(t *testing.T) {
+	ws := t.TempDir()
+	writeAtTestFile(t, filepath.Join(ws, "tree", "unit", "adr", "README.md"), "r")
+	writeAtTestFile(t, filepath.Join(ws, "tree", "unit", "audit", "0136.md"), "a")
+	writeAtTestFile(t, filepath.Join(ws, "tree", "unit", "debt", "README.md"), "d")
+	writeAtTestFile(t, filepath.Join(ws, "tree", "unit", "AGENT-REVIEW.md"), "noise")
+	writeAtTestFile(t, filepath.Join(ws, "tree", "unit", "DOC-IDS.tsv"), "x")
+	writeAtTestFile(t, filepath.Join(ws, "tree", "unit", "quality", "AUDIT-WAIVERS.txt"), "w")
+	writeAtTestFile(t, filepath.Join(ws, "tree", "unit", "quality", "DECISIONS.md"), "q")
+	s := &session{opts: Options{WorkDir: ws}}
+	pressAt := func(input string) string {
+		t.Helper()
+		s.editBuffer = []rune(input)
+		s.cursor = len(s.editBuffer)
+		s.stopCompletionCycle()
+		s.handleKeyName(context.Background(), "tab", 0, nil)
+		return string(s.editBuffer)
+	}
+	// A nested basename-prefix file must not block completing a unique direct
+	// child directory; /cd completes the same directory with a trailing slash.
+	if got := pressAt("@tree/unit/aud"); got != "@tree/unit/audit/" {
+		t.Fatalf("Tab @tree/unit/aud = %q, want @tree/unit/audit/", got)
+	}
+	// A sibling file and a nested file sharing the prefix must not block it.
+	if got := pressAt("@tree/unit/d"); got != "@tree/unit/debt/" {
+		t.Fatalf("Tab @tree/unit/d = %q, want @tree/unit/debt/", got)
+	}
+	// Two matching direct directories stay at the common prefix, as in /cd.
+	if got := pressAt("@tree/unit/a"); got != "@tree/unit/a" {
+		t.Fatalf("Tab @tree/unit/a = %q, want unchanged @tree/unit/a", got)
+	}
+	// Recursive/fuzzy matches stay selectable in the menu and by explicit Tab.
+	items := atItems(t, s, "@tree/unit/d")
+	if len(items) == 0 || items[0].Value != "@tree/unit/debt/" {
+		t.Fatalf("menu @tree/unit/d = %v", atValues(items))
+	}
+	if got := strings.Join(atValues(items), ","); !strings.Contains(got, "@tree/unit/quality/DECISIONS.md") {
+		t.Fatalf("menu lost nested match: %v", atValues(items))
+	}
+	// Direct sibling DOC-IDS.tsv ranks before the nested match; moving down to
+	// the nested entry and pressing Tab still accepts it.
+	for range 2 {
+		s.handleKeyName(context.Background(), "down", 0, nil)
+	}
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if got := string(s.editBuffer); got != "@tree/unit/quality/DECISIONS.md" {
+		t.Fatalf("explicit nested choice = %q", got)
+	}
+	// The same inputs keep /cd parity for directory completion.
+	cd := &session{opts: Options{WorkDir: ws}}
+	for _, tc := range []struct{ prefix, want string }{
+		{"aud", "tree/unit/audit/"},
+		{"d", "tree/unit/debt/"},
+		{"a", "tree/unit/a"},
+	} {
+		cd.editBuffer = []rune("/cd tree/unit/" + tc.prefix)
+		cd.cursor = len(cd.editBuffer)
+		cd.stopCompletionCycle()
+		cd.handleKeyName(context.Background(), "tab", 0, nil)
+		if got := strings.TrimPrefix(string(cd.editBuffer), "/cd "); got != tc.want {
+			t.Fatalf("/cd tree/unit/%s = %q, want %q", tc.prefix, got, tc.want)
+		}
+	}
+}
+
 func TestAtCompletionTabPreservesRankedAlternatives(t *testing.T) {
 	ws := t.TempDir()
 	writeAtTestFile(t, filepath.Join(ws, "sub", "alpha"), "")
