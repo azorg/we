@@ -1,0 +1,29 @@
+{
+  "revision": "422cb59cc7720e524adf42bb2bb4c325ed135df2",
+  "linux_release": "7.3.11",
+  "method": "Manual source-only review of numbered declarations and closing delimiters before running either arm. Inclusive declaration-to-close bounds, excluding leading comments and Rust outer attributes. Anchors are sampled, not a full semantic catalog. Probe names are frozen exact-name tasks independent of the full-outline task.",
+  "cases": [
+    {"language":"go", "provider":"go", "origin":"we delivery", "path":"internal/core/agent.go", "sha256":"f9c65f4f3df380e0d1ce30e6c24957a6dba8154c07956d25dd590e1c567fd5e8", "probe":"compactIfNeeded",
+      "anchors":[["func","NewAgent","",110,167],["method","compactIfNeeded","Agent",1224,1258],["func","toolBatchNames","",1425,1436]]},
+    {"language":"go", "provider":"go", "origin":"we delivery", "path":"internal/tui/tui.go", "sha256":"90605df03b86726c64b24180d0825b013fd29dc0e5376ac7938e966824c7bc5c", "probe":"renderRawAt",
+      "anchors":[["func","truncateLine","",1798,1804],["method","renderRawAt","session",2527,3489],["method","historyContextTokens","session",3794,3805]]},
+    {"language":"lua", "provider":"lua", "origin":"we delivery extension", "path":"extensions/index-go/main.lua", "sha256":"859a9dfbb230580e738fe0fb71aeee789c950d718ed00c28efb00bf60f8ba223", "probe":"index_file",
+      "anchors":[["func","index_file","",1074,1098],["func","register","",1422,1424]]},
+    {"language":"lua", "provider":"lua", "origin":"we delivery extension", "path":"extensions/voice/main.lua", "sha256":"7d2c087a17a5700a20d5991d59e6a30b52cb794f0ae1e266e55c5de47bcb3e79", "probe":"set_read",
+      "anchors":[["func","set_read","",1713,1723],["func","shortcut_wizard_prompt","",2035,2042],["func","shutdown","",2251,2256]]},
+    {"language":"c", "provider":"c-family", "origin":"Linux core library", "path":"lib/sort.c", "sha256":"170c3d659431e12106045d72228e0998006a7b5f7e1be6737ef2658554f870b6", "probe":"sort_r",
+      "anchors":[["macro","SWAP_WORDS_64","",123,123],["func","sort_r","",303,309],["func","sort_nonatomic","",346,356]]},
+    {"language":"c", "provider":"c-family", "origin":"Linux core library", "path":"lib/vsprintf.c", "sha256":"39d2056dda73b272f199b00b691c370e7204ebebb180a26e83c6db3c44c5ca6c", "probe":"vsnprintf",
+      "anchors":[["func","format_page_flags","",2096,2140],["func","vsnprintf","",2864,2993],["func","sscanf","",3739,3749]]},
+    {"language":"c", "provider":"c-family", "origin":"Linux core library", "path":"lib/maple_tree.c", "sha256":"c3db440012140c407a5f7891668e69dbe67631f62c62343a1e0b168edc7f7388", "probe":"mtree_erase",
+      "anchors":[["func","mtree_erase","",6101,6114],["func","mtree_destroy","",6419,6424],["func","mas_wr_dump","",7219,7226]]},
+    {"language":"c", "provider":"c-family", "origin":"Linux scheduler", "path":"kernel/sched/fair.c", "sha256":"24181e8214023cd46fdd444e11621ff5e52fe71e0793689677bede3f2d2e74a5", "probe":"init_cfs_rq",
+      "anchors":[["func","switched_from_fair","",15521,15524],["func","init_cfs_rq","",15616,15621],["func","print_cfs_stats","",15950,15958]]},
+    {"language":"rust", "provider":"rust", "origin":"Linux kernel Rust library", "path":"rust/kernel/list.rs", "sha256":"241fc3e3dc591ab74bdbad51fd1ca343ed99280d743f1630be3f1839e3e8c82b", "probe":"cursor_front",
+      "anchors":[["method","cursor_front","List",738,744],["method","iter","List",756,764],["struct","Cursor","",964,968]]},
+    {"language":"rust", "provider":"rust", "origin":"Linux vendored syn (handwritten file)", "path":"rust/syn/expr.rs", "sha256":"0099a64c099e2ae03ef07ece39bc3a5547f88c7a536d8a39ca1c5a794ed0e5db", "probe":"parse_without_eager_brace",
+      "anchors":[["method","parse_without_eager_brace","Expr",830,832],["method","peek","Expr",908,924],["method","to_tokens","ExprInfer",3712,3715]]},
+    {"language":"rust", "provider":"rust", "origin":"Linux vendored zerocopy (handwritten file)", "path":"rust/zerocopy/src/lib.rs", "sha256":"9a6b5889c3cf3e40550b723cca9f3d2f211f765d46395885af21ec56e7021cda", "probe":"PointerMetadata",
+      "anchors":[["trait","PointerMetadata","",943,970],["method","from_elem_count","()",975,975],["func","test_raw_dangling","tests",7588,7595]]}
+  ]
+}

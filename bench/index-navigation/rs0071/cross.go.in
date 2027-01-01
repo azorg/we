@@ -1,0 +1,139 @@
+// File: "cross.go.in"
+
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+
+	lua "github.com/yuin/gopher-lua"
+)
+
+type group struct {
+	Language string   `json:"language"`
+	Provider string   `json:"provider_main"`
+	Paths    []string `json:"paths"`
+}
+
+type record struct {
+	Path     string `json:"path"`
+	Language string `json:"language"`
+	Kind     string `json:"kind"`
+	Name     string `json:"name"`
+	Owner    string `json:"owner"`
+	Start    int    `json:"start"`
+	End      int    `json:"end"`
+}
+
+type catalog map[string][]record
+
+func loadGroup(g group, query string) (catalog, error) {
+	vm, fn, err := prepareAnalyzer(g.Language, g.Provider)
+	if err != nil {
+		return nil, err
+	}
+	defer vm.Close()
+	out := make(catalog)
+	for _, path := range g.Paths {
+		result, err := parseSource(vm, fn, g.Language, filepath.FromSlash(path))
+		if err != nil {
+			return nil, err
+		}
+		if result.Status != "complete" {
+			return nil, fmt.Errorf("incomplete analyzer result for %s", path)
+		}
+		for _, row := range result.Rows {
+			name := string(row[1].(lua.LString))
+			if query != "" && !strings.Contains(name, query) {
+				continue
+			}
+			r := record{Path: path, Language: g.Language, Kind: string(row[0].(lua.LString)),
+				Name: name, Owner: string(row[2].(lua.LString)), Start: row[3].(int), End: row[4].(int)}
+			out[name] = append(out[name], r)
+		}
+	}
+	return out, nil
+}
+
+func load(groups []group, query string) ([]catalog, error) {
+	out := make([]catalog, len(groups))
+	errs := make([]error, len(groups))
+	var wg sync.WaitGroup
+	for i, g := range groups {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			out[i], errs[i] = loadGroup(g, query)
+		}()
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func lookup(groups []catalog, q string) []record {
+	out := make([]record, 0)
+	for _, names := range groups {
+		if rows := names[q]; len(rows) > 0 {
+			out = append(out, rows...)
+			continue
+		}
+		for name, rows := range names {
+			if strings.Contains(name, q) {
+				out = append(out, rows...)
+			}
+		}
+	}
+	return out
+}
+
+func run() error {
+	if len(os.Args) != 4 || (os.Args[1] != "scan" && os.Args[1] != "memo") {
+		return fmt.Errorf("usage: cross scan MANIFEST QUERY | cross memo MANIFEST -")
+	}
+	var manifest []group
+	if err := json.Unmarshal([]byte(mustRead(os.Args[2])), &manifest); err != nil {
+		return err
+	}
+	encoder := json.NewEncoder(os.Stdout)
+	if os.Args[1] == "scan" {
+		groups, err := load(manifest, os.Args[3])
+		if err != nil {
+			return err
+		}
+		return encoder.Encode(lookup(groups, os.Args[3]))
+	}
+	scanner := bufio.NewScanner(os.Stdin)
+	var groups []catalog
+	for scanner.Scan() {
+		if groups == nil {
+			var err error
+			groups, err = load(manifest, "")
+			if err != nil {
+				return err
+			}
+		}
+		if err := encoder.Encode(lookup(groups, scanner.Text())); err != nil {
+			return err
+		}
+	}
+	return scanner.Err()
+}
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// EOF: "cross.go.in"

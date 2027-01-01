@@ -15,13 +15,12 @@ import run as frozen_run
 
 MODEL = 'local-llm'
 ENDPOINT_SHA = '783152de68ad39707e5111531e25fe44a99ab5689623edf190a1a2176f4ca2f6'
-ORIGINAL = Path('doc/ai/qa/evidence/0072.local-pilot.json')
 ORIGINAL_SHA = '597fe35f1d9728ebfa1f370e57721893eafad1093c5c331836d5dc28d24398f2'
 Blocker = frozen_run.Blocker
 
 
-def prepare(we):
-    raw = ORIGINAL.read_bytes()
+def prepare(we, original_evidence):
+    raw = original_evidence.read_bytes()
     if frozen_run.sha(raw) != ORIGINAL_SHA:
         raise Blocker('original_evidence_changed')
     original = json.loads(raw)
@@ -43,10 +42,10 @@ def endpoint_for(we):
     return endpoint
 
 
-def live(we, freeze_raw, out):
+def live(we, original_evidence, freeze_raw, out):
     frozen = json.loads(freeze_raw)
     frozen_time = frozen.pop('frozen_utc')
-    prepared, prompts = prepare(we)
+    prepared, prompts = prepare(we, original_evidence)
     protocol = prepared['protocol']
     actual = json.loads(json.dumps(prepared))
     if {**actual, 'protocol': frozen_run.stable(actual['protocol'])} != {
@@ -105,6 +104,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('mode', choices=('freeze', 'live'))
     ap.add_argument('--we', type=Path, default=Path('bin/we-rs0072'))
+    ap.add_argument('--original-evidence', type=Path, required=True,
+                    help='JSON from the original blocked pilot (must match its pinned SHA-256)')
     ap.add_argument('--freeze', type=Path, required=True)
     ap.add_argument('--out', type=Path)
     args = ap.parse_args()
@@ -112,8 +113,8 @@ def main():
     if args.mode == 'live':
         if not args.out:
             ap.error('live requires --out and an exclusive BigPC reservation')
-        return live(we, args.freeze.read_bytes(), args.out)
-    prepared, _ = prepare(we)
+        return live(we, args.original_evidence, args.freeze.read_bytes(), args.out)
+    prepared, _ = prepare(we, args.original_evidence)
     endpoint_for(we)
     frozen_run.save(args.freeze, dict(frozen_utc=frozen_run.utc(), **prepared), exclusive=True)
     print('Follow-up frozen without model traffic.')

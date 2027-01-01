@@ -2,13 +2,15 @@
 # File: "cost.py"
 """Emit a local, snapshot-pinned RS-0071 cost ownership inventory as JSON.
 
-From the repository root: python3 bench/index-navigation/rs0071/cost.py
+Run from the repository root with the document root as a Git tree path.
 Needs only Git and Python; no checkout, builds, package downloads, or services.
 """
 
+import argparse
 import fnmatch
 import json
 import re
+import shlex
 import subprocess
 from collections import Counter
 from functools import lru_cache
@@ -32,8 +34,7 @@ SHARED_GO = [
     "internal/tui/trust_menu.go", "internal/tui/tui_test.go", "pkg/ext/ext.go", "pkg/ext/lua.go",
     "windows/cmd/we/extensions_windows_test.go",
 ]
-RETAINED = ["internal/idxmaps", "tools/indexmaps", "doc/ai/index"]
-BUGS = ["doc/ai/bugs/????.idx-*.md", "doc/ai/bugs/????.index-*.md", "doc/ai/bugs/0115.escape-idx.md"]
+MAP_GENERATORS = ["internal/idxmaps", "tools/indexmaps"]
 
 
 def git(*args, allow_no_match=False):
@@ -67,14 +68,14 @@ def group(paths, classify):
             for kind in sorted({classify(p) for p in paths})}
 
 
-def kind(path):
+def kind(path, maps):
     if "/testdata/" in path:
         return "fixtures"
     if path.endswith(("_test.go", "_test.lua")):
         return "tests"
     if path.endswith("/doc.lua"):
         return "doc_source"
-    if path.startswith("doc/ai/index/"):
+    if path.startswith(maps + "/"):
         return "generated_maps"
     if PurePosixPath(path).name in {"README.md", "README.txt"}:
         return "generated_docs"
@@ -117,12 +118,12 @@ def spec(paths):
     }
 
 
-def modules(paths, owned):
+def modules(paths, owned, classify):
     pins = dict(re.findall(rb"(?m)^\s*([\w./-]+) (v[0-9][^\s]+)", blob("go.mod")))
     # Parse import lines only, in single declarations and grouped Go imports.
     prefixes = sorted((name.decode() for name in pins), key=len, reverse=True)
     direct = set()
-    for path in sorted(p for p in owned if p.endswith(".go") and kind(p) == "code"):
+    for path in sorted(p for p in owned if p.endswith(".go") and classify(p) == "code"):
         source = blob(path).decode()
         imports = re.findall(r"(?m)^import[ \t]+([^\n(][^\n]*)$", source)
         for block in re.findall(r"(?ms)^import \(\n(.*?)^\)", source):
@@ -165,62 +166,78 @@ def history(pathspec):
 
 
 def main():
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--research-doc-root", type=PurePosixPath, required=True,
+                    help="repository-relative document root in the pinned Git snapshot")
+    root = ap.parse_args().research_doc_root
+    if root.is_absolute() or not root.parts or ".." in root.parts:
+        ap.error("--research-doc-root must be a repository-relative Git tree path")
+    maps = str(root / "index")
+    bugs = [str(root / "bugs" / name) for name in
+            ("????.idx-*.md", "????.index-*.md", "0115.escape-idx.md")]
+    upstream = str(root / "bugs" / "0162.lua-swap.md")
+
+    def classify(path):
+        return kind(path, maps)
+
     if git("rev-parse", "--is-shallow-repository").strip() != b"false":
         raise SystemExit("Full Git history is required for path-touch counts")
     tree = git("ls-tree", "-r", "-z", REV).decode().split("\0")
     blobs = {p: meta.split()[2] for meta, p in (item.split("\t", 1) for item in tree if item)
              if meta.split()[0] in {"100644", "100755"}}
     paths = set(blobs)
+    mapped_docs = {p for p in paths if p.startswith(maps + "/")}
+    if upstream not in paths or not mapped_docs:
+        ap.error("--research-doc-root does not identify the document tree in the pinned revision")
     host = select(paths, GO_HOST)
     adapters = select(paths, ADAPTERS)
     providers = select(paths, ["extensions/index-*"])
     fixtures = select(paths, ["internal/cmd/testdata/index-*"])
-    retained = select(paths, RETAINED)
+    retained = select(paths, MAP_GENERATORS) | mapped_docs
     owned = host | adapters | providers | fixtures
     stores = {blobs[p]: p for p in sorted(providers) if p.endswith("/store.lua")}
-    bug_paths = select(paths, BUGS)
+    bug_paths = select(paths, bugs)
     statuses = {p: re.search(r"(?m)^\| Статус \| ([^|]+)\|", blob(p).decode())[1].strip().split()[0]
                 for p in sorted(bug_paths)}
-    upstream = "doc/ai/bugs/0162.lua-swap.md"
     docs = {
         "handbook_ru_en_authored": ["doc/handbook/*/14-index.md"],
         "handbook_ru_en_generated_embed": ["internal/handbook/content/*/topics/14-index.txt"],
         "skills_mixed_or_generic": [".agents/skills/context-index/SKILL.md", ".agents/skills/index-search/SKILL.md"],
         "research_bench_markdown": ["bench/index-navigation/*.md"],
-        "defect_records_selected": BUGS,
+        "defect_records_selected": bugs,
     }
     changes = {
         "host_and_adapters": GO_HOST + ADAPTERS,
         "providers": ["extensions/index-*"],
         "fixtures": ["internal/cmd/testdata/index-*"],
-        "retained_static_maps_generator": ["internal/idxmaps", "tools/indexmaps"],
-        "retained_static_maps_generated": ["doc/ai/index"],
+        "retained_static_maps_generator": MAP_GENERATORS,
+        "retained_static_maps_generated": [maps],
         "deleted_predecessors": ["internal/idx", "internal/ext-idx", "internal/tools/idx*.go",
                                  "windows/cmd/we/index_windows_test.go"],
-        "defect_records": BUGS + [upstream],
+        "defect_records": bugs + [upstream],
         "bench": ["bench/index-navigation"],
     }
     commits = {name: history(patterns) for name, patterns in changes.items()}
     result = {
         "study": "RS-0071", "revision": REV,
-        "reproduce": "python3 bench/index-navigation/rs0071/cost.py",
+        "reproduce": "python3 bench/index-navigation/rs0071/cost.py --research-doc-root " + shlex.quote(str(root)),
         "physical_line_rule": "Tracked regular blobs only; LF-delimited physical lines, including blanks, comments and an unterminated last line. One count per tracked path (not deduplicated). Docs and fixtures are separate from code/testing.",
         "dynamic": {
-            "total": group(owned, kind),
-            "go_host": {p: group(select(paths, [p]), kind) for p in GO_HOST},
-            "adapters_including_cli_static_maps_hook": group(adapters, kind),
-            "external_providers": group(providers, kind),
-            "per_provider": {p: group(select(paths, [p]), kind)
+            "total": group(owned, classify),
+            "go_host": {p: group(select(paths, [p]), classify) for p in GO_HOST},
+            "adapters_including_cli_static_maps_hook": group(adapters, classify),
+            "external_providers": group(providers, classify),
+            "per_provider": {p: group(select(paths, [p]), classify)
                              for p in sorted({str(PurePosixPath(f).parent) for f in providers})},
             "fixtures": size(fixtures),
             "store_lua_duplicate_check": {"path_weighted": size({p for p in providers if p.endswith("/store.lua")}),
                                           "distinct_blobs": size(set(stores.values()))},
         },
-        "retained_static_maps": group(retained, kind),
-        "shared_go_integration_whole_files_not_chargeable": group(select(paths, SHARED_GO), kind),
+        "retained_static_maps": group(retained, classify),
+        "shared_go_integration_whole_files_not_chargeable": group(select(paths, SHARED_GO), classify),
         "other_docs_selected": {name: size(select(paths, patterns)) for name, patterns in docs.items()},
         "spec": spec(paths),
-        "modules": modules(paths, owned),
+        "modules": modules(paths, owned, classify),
         "defects": {"selected_by_path": len(statuses), "status_at_snapshot": dict(Counter(statuses.values())),
                     "records": statuses, "related_upstream_shared_not_counted": upstream},
         "history": {"rule": "Non-merge git log path touches at revision, includes docs/tests in selected paths, not author time or all conceptual changes. Rows overlap; one commit can touch multiple groups. No rename following.",

@@ -1,0 +1,2994 @@
+{
+  "version": "rs0072-real-file-holdout-v1",
+  "endpoint_sha256": "783152de68ad39707e5111531e25fe44a99ab5689623edf190a1a2176f4ca2f6",
+  "helper_sha256": {
+    "bigpc.py": "ca8af499e1ce12498249142fe75c0833b41a056d7a40cd536cf97ff70dd90892",
+    "run.py": "06b16f77054e2e7bc8339d33b4a5ba32a18921fd4136c5f3b8e7071ade91085d"
+  },
+  "runner_sha256": "f89dfad728b84fe0e70df2197e2050f33a14030c2be98e69a07c27858b67db69",
+  "protocol": {
+    "we_source_revision": "c6daa3244edb8f840e2c702d38669ab472bc7653",
+    "index_revision": "422cb59cc7720e524adf42bb2bb4c325ed135df2",
+    "linux_release": "7.3.11",
+    "binary_sha256": "215cc01d853bb7d1c2ba03f572e5a58a80cf275c2f5119c4455b677f198c9184",
+    "provider_sha256": {
+      "index-go": {
+        "manifest.yaml": "05acabf56a8d4d4c21b7f3e379cca47dc5c3e9ebcbcd4eb5cef9384740bc6af3",
+        "main.lua": "859a9dfbb230580e738fe0fb71aeee789c950d718ed00c28efb00bf60f8ba223",
+        "store.lua": "a732e7cd3c43c4b164b75950676b6b612ae47e42a876e4027e8cbeea295322ef"
+      },
+      "index-lua": {
+        "manifest.yaml": "e480d36cc45c8d2657509957354ab5f2619f09f0104d63582c02aa46eca7f668",
+        "main.lua": "6d19f1a76df83c86e1e0d78213d69589e53684aa10ad4cb6e8710e3320cdae71",
+        "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+      },
+      "index-c-family": {
+        "manifest.yaml": "8f240ccdf8693f47cd9d28af3bbd9b47b9dfa83b10e38899584d7c38e2ebdeb8",
+        "main.lua": "089a42068db1cc7ee10ca365bd01100bcd10d10092f6274199d2d6488a0a53b9",
+        "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+      },
+      "index-rust": {
+        "manifest.yaml": "0fee2584bc8eaebf4f211abe0a57c7a0a44feedfab97f7c5514cb5933d86f2f1",
+        "main.lua": "b28659dbf7ff86a2cc5d0a6e69a28bf7dff8a11eaacf3c5cad10ff72cf229e8b",
+        "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+      }
+    },
+    "index_build_ms": 31.816,
+    "oracle_sha256": "5c02a9a973e740f1559f7deaa937900b71445381731710249a8fb0d4de4dc768",
+    "oracle_method": "Manual source-only review of complete numbered files before either lookup or any model call. The first line excludes doc comments and preceding standalone attributes. Ends are inclusive. Linux bytes were matched to the corresponding local release archive members.",
+    "cases": {
+      "go-wrap": {
+        "id": "go-wrap",
+        "provider": "go",
+        "repo": "we",
+        "path": "pkg/textwidth/wrap.go",
+        "sha256": "fcdb45029b2f11d86adf555dd22dfe5d2835bf23ecf6ef4e1b00154c8ae65b10",
+        "expected": {
+          "Wrap": [
+            13,
+            40
+          ]
+        },
+        "non_targets": [
+          "paint is a receiver method"
+        ],
+        "lines": 79,
+        "grep": "^func[[:space:]]",
+        "index_rows": 3,
+        "index_status": "complete",
+        "lookup_ms": {
+          "A": 2.072,
+          "C": 24.216
+        },
+        "shared_read_sha256": "88cc735de21b42f73f18196d47a508819b04b1fa9d6e73638f73df7d6a8f1ccb",
+        "lookup_sha256": {
+          "A": "151d9f34fdfb3b3b6c394d816e7615722c584715ed2fceb853af5f73f4cea19a",
+          "C": "c08c34f9ed2e93124e7e69999a8750c945d89009a5898f5b9d62dd4d227f7ebf"
+        },
+        "prompt_sha256": {
+          "A": "e66fb74612cc85a36e0fb1f342bb1b825e41ed3c58585fd9570245f183f7f951",
+          "C": "5ea90f410fc3a3c661de554da4225769d8af21c9addec9daf82e53408b888752"
+        }
+      },
+      "go-ansi": {
+        "id": "go-ansi",
+        "provider": "go",
+        "repo": "we",
+        "path": "pkg/mermaid/ansi.go",
+        "sha256": "568752d280fd5db7bb66f0e41012d7c49b5ca9f6c8735396ab1f224bd9e63a49",
+        "expected": {
+          "rgbSGR": [
+            22,
+            27
+          ],
+          "hexByte": [
+            30,
+            45
+          ],
+          "classSGR": [
+            48,
+            83
+          ],
+          "ToAnsi": [
+            87,
+            115
+          ]
+        },
+        "lines": 117,
+        "grep": "^func[[:space:]]",
+        "index_rows": 6,
+        "index_status": "complete",
+        "lookup_ms": {
+          "A": 2.024,
+          "C": 25.653
+        },
+        "shared_read_sha256": "dc4d920b60cc9dd4b09b5be4ddbe532ee6f19aed4013aa8628740a7e59c77e0e",
+        "lookup_sha256": {
+          "A": "336716ad4f7bb7d790600a355d8db00080c782bc6477e9a5b23674dffeedb625",
+          "C": "f02cbd5a2cf13034598a0b0b39fd6fa0ff63f23907b0681e89eb14e0bae27763"
+        },
+        "prompt_sha256": {
+          "A": "dec8814a3648e232ba69dee2f120491d4163684bce163e027421b9d4d1266449",
+          "C": "95fec79308dc4f56f2d21196e13237a3f3dd19f033c598966399d8d74f9ef05c"
+        }
+      },
+      "lua-conformance": {
+        "id": "lua-conformance",
+        "provider": "lua",
+        "repo": "we",
+        "path": "extensions/conformance/main_test.lua",
+        "sha256": "9b25068fab41510bce0a3aeecfad283f33dda836b0d97b15b76f63adc17e0c6d",
+        "expected": {
+          "Test_Register_Tool": [
+            4,
+            8
+          ],
+          "Test_Register_Hooks": [
+            11,
+            15
+          ],
+          "Test_Event_And_Unknown_Invoke": [
+            18,
+            23
+          ]
+        },
+        "lines": 25,
+        "grep": "^[[:space:]]*(local[[:space:]]+)?function[[:space:]]",
+        "index_rows": 3,
+        "index_status": "complete",
+        "lookup_ms": {
+          "A": 2.076,
+          "C": 26.037
+        },
+        "shared_read_sha256": "3b5b57bbe6cfffa6f80b4282d4ac2829195207d05225952dd7d53749425b49c5",
+        "lookup_sha256": {
+          "A": "10e9ce4a3ef7b43ed196b50609c678369ee29ba4e07a6310755cf41fcd5f3a03",
+          "C": "423deb0ac8cca6aca20bf6d0ad543fc6a85147e3e85c87661b725bc09cf175e1"
+        },
+        "prompt_sha256": {
+          "A": "c65d0b53e9d21797825d035a35ea05478912648ac29f321b3a55982e47828562",
+          "C": "b64cb445ccd6602d99893d5b28b42503feab91089da769d67c490281796ff463"
+        }
+      },
+      "lua-index-tests": {
+        "id": "lua-index-tests",
+        "provider": "lua",
+        "repo": "we",
+        "path": "extensions/index-lua/main_test.lua",
+        "sha256": "0a6f2970b569324d6320364221dee03d379e7a41495b14cf14b671a6a8fc3c0d",
+        "expected": {
+          "eq": [
+            5,
+            8
+          ],
+          "Test_Lua_Classify": [
+            11,
+            21
+          ],
+          "Test_Lua_LinesAndRows": [
+            24,
+            50
+          ],
+          "Test_Lua_AssignmentFunctions": [
+            53,
+            84
+          ],
+          "Test_Lua_RegistryGating": [
+            87,
+            100
+          ]
+        },
+        "non_targets": [
+          "Function-looking examples in long and quoted strings",
+          "Unnamed callback inside Test_Lua_RegistryGating"
+        ],
+        "lines": 102,
+        "grep": "^[[:space:]]*(local[[:space:]]+)?function[[:space:]]",
+        "index_rows": 6,
+        "index_status": "complete",
+        "lookup_ms": {
+          "A": 2.124,
+          "C": 23.954
+        },
+        "shared_read_sha256": "e65bd4e369fe8ae0474eb31d581837140c5804429ee03e931c308a8a108099d2",
+        "lookup_sha256": {
+          "A": "59ce1225b12fb3924ce3466f8613243302e56d08939fe3b5bfbfd28e25506e59",
+          "C": "3181775c12826ca7d876a4609de171bbf815ef5112a5dd38b9322a49fecc72cd"
+        },
+        "prompt_sha256": {
+          "A": "ea57f8f3aac426b8024e3d98f91e89c8303fea472d7791cab9e2864d07942272",
+          "C": "c4e8e890efc011b5e047cc216da64964923dd594d9743aa3eef342df1c6f5f3d"
+        }
+      },
+      "c-xyarray": {
+        "id": "c-xyarray",
+        "provider": "c-family",
+        "repo": "linux",
+        "path": "tools/lib/perf/xyarray.c",
+        "sha256": "25c0e0e75457521f376a0c1c830a4893d17338f45d50fd7ef887a4ec3dae4c37",
+        "expected": {
+          "xyarray__new": [
+            7,
+            21
+          ],
+          "xyarray__reset": [
+            23,
+            28
+          ],
+          "xyarray__delete": [
+            30,
+            33
+          ]
+        },
+        "lines": 33,
+        "grep": "^([[:alpha:]_][[:alnum:]_]*[[:space:]]+)+[*]*[[:alpha:]_][[:alnum:]_]*[[:space:]]*\\(",
+        "index_rows": 3,
+        "index_status": "complete",
+        "lookup_ms": {
+          "A": 2.159,
+          "C": 22.744
+        },
+        "shared_read_sha256": "fca9702b2214777f1ba353c3824203f575ee1ad6b4e42584658142f4443d5f1f",
+        "lookup_sha256": {
+          "A": "9cae9ca6ed00ab513838a877033c152d9f8cb61a1a674d3a6e064a97b3804313",
+          "C": "aa42d697422acd62fb5d7537b8cd8f751bd56c87b3e81d8ed103a5df0f8d751f"
+        },
+        "prompt_sha256": {
+          "A": "d33f7b7ef0181a1958bf09bbd78cf410cf39665bd5c7d0980490dc079927d46f",
+          "C": "663233fec39987801b15cac6b9ba569bd247df6c30413f0addb68338a7879395"
+        }
+      },
+      "c-perf-core": {
+        "id": "c-perf-core",
+        "provider": "c-family",
+        "repo": "linux",
+        "path": "tools/lib/perf/core.c",
+        "sha256": "92d58d3c6b89878e6932c618e4e5256a928ffa08e3cb418c6bcf9e8810211b00",
+        "expected": {
+          "__base_pr": [
+            13,
+            17
+          ],
+          "libperf_print": [
+            22,
+            32
+          ],
+          "libperf_init": [
+            34,
+            38
+          ]
+        },
+        "non_targets": [
+          "The standalone __printf annotation on line 21 is not the start"
+        ],
+        "lines": 38,
+        "grep": "^([[:alpha:]_][[:alnum:]_]*[[:space:]]+)+[*]*[[:alpha:]_][[:alnum:]_]*[[:space:]]*\\(",
+        "index_rows": 4,
+        "index_status": "complete",
+        "lookup_ms": {
+          "A": 2.122,
+          "C": 24.165
+        },
+        "shared_read_sha256": "1674b8b7bc87f80585d9e12729b643be54706d9cf06ea9320e2c687bd7c481db",
+        "lookup_sha256": {
+          "A": "0ff6d4880ddd6330525d46339c859bea8ce1e2491bd6974db70a09ce6826ccc4",
+          "C": "a12d9aaeb474fa7326f8b8f6c709a8063513a05425f25dbd64d189ee48907c54"
+        },
+        "prompt_sha256": {
+          "A": "582eb0fbd941e7511fcfc75e9a911222f54f738578896943b67614079ec955f1",
+          "C": "43edbeac518f68b24c37cd4253f4b44d67cbe517195df5b2095f17429666a7bd"
+        }
+      },
+      "rust-print": {
+        "id": "rust-print",
+        "provider": "rust",
+        "repo": "linux",
+        "path": "samples/rust/rust_print_main.rs",
+        "sha256": "d69aa5f7ab8751cef7dff3b39b0d965d3e1febe6a94f6541a5f6b2eae31bcc1f",
+        "expected": {
+          "arc_print": [
+            19,
+            59
+          ]
+        },
+        "non_targets": [
+          "arc_dyn_print is nested",
+          "init and drop are in impls",
+          "The trace functions are inside a module"
+        ],
+        "lines": 117,
+        "grep": "^[[:space:]]*((pub(\\([^)]*\\))?|unsafe|async|const|extern)[[:space:]]+)*fn[[:space:]]",
+        "index_rows": 7,
+        "index_status": "complete",
+        "lookup_ms": {
+          "A": 2.149,
+          "C": 27.411
+        },
+        "shared_read_sha256": "c13552528e7f772debdc6fbd6fe4523b22eee3f7e63187e3466b2fe9f1c24dab",
+        "lookup_sha256": {
+          "A": "b3f8a1a516e975ad56d96d93e44b570a598b0ca634f8231cdcc2237fc2691d41",
+          "C": "d48aaa6b763607da8a85feeca1a68244469861a036dc4bb972a1947f8946fdcc"
+        },
+        "prompt_sha256": {
+          "A": "10914400813d530bb257d3e7002c5ee88c3572dc3990182a27ab8fc001b21c77",
+          "C": "fde507c3cc8057be07d290f3c74d3441b5470fb5919bb8f8d85f6e1b7e0aab0a"
+        }
+      },
+      "rust-concat": {
+        "id": "rust-concat",
+        "provider": "rust",
+        "repo": "linux",
+        "path": "rust/macros/concat_idents.rs",
+        "sha256": "736512f15630c99db22c48477929c3f77bd7943390d08801d9e66aacbbcfa4fc",
+        "expected": {
+          "concat_idents": [
+            33,
+            36
+          ]
+        },
+        "non_targets": [
+          "parse is a trait method"
+        ],
+        "lines": 36,
+        "grep": "^[[:space:]]*((pub(\\([^)]*\\))?|unsafe|async|const|extern)[[:space:]]+)*fn[[:space:]]",
+        "index_rows": 3,
+        "index_status": "complete",
+        "lookup_ms": {
+          "A": 2.112,
+          "C": 24.868
+        },
+        "shared_read_sha256": "9bac8082b1fe9be473a2437ac6d21611e66937613192f95b82ad66c5b77e3f9e",
+        "lookup_sha256": {
+          "A": "dfcd3681ebac85f2ed9b0fadd66cd6b1fd658b9cf09f847993686ca6fb8299fa",
+          "C": "6991b157c51a722505e40b3b2253b133e3c7a25649bfd706e76967947e0db84b"
+        },
+        "prompt_sha256": {
+          "A": "c2d8efa6bf3cd782bac9e8072e32213ab9cc1da7ddd6578c1ef04d5d15eaa33a",
+          "C": "822d3d3403788653c875db3a79ddc99b334b1890ea50314a943fa63ee07037ac"
+        }
+      }
+    },
+    "pair_schedule": [
+      [
+        "go-wrap",
+        "AC"
+      ],
+      [
+        "go-ansi",
+        "CA"
+      ],
+      [
+        "lua-conformance",
+        "AC"
+      ],
+      [
+        "lua-index-tests",
+        "CA"
+      ],
+      [
+        "c-xyarray",
+        "AC"
+      ],
+      [
+        "c-perf-core",
+        "CA"
+      ],
+      [
+        "rust-print",
+        "AC"
+      ],
+      [
+        "rust-concat",
+        "CA"
+      ],
+      [
+        "rust-concat",
+        "AC"
+      ],
+      [
+        "rust-print",
+        "CA"
+      ],
+      [
+        "c-perf-core",
+        "AC"
+      ],
+      [
+        "c-xyarray",
+        "CA"
+      ],
+      [
+        "lua-index-tests",
+        "AC"
+      ],
+      [
+        "lua-conformance",
+        "CA"
+      ],
+      [
+        "go-ansi",
+        "AC"
+      ],
+      [
+        "go-wrap",
+        "CA"
+      ]
+    ],
+    "params": {
+      "model": "local-llm",
+      "temperature": 0,
+      "max_tokens": 512,
+      "stream": false,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      }
+    },
+    "model_ref": "BigPC/local-llm",
+    "backend_weights": "unknown",
+    "attempt_deadline_s": 120,
+    "task": "List every named top-level free function definition in this file. Include file-local functions; exclude methods, nested definitions, functions inside modules or impl blocks, prototypes, macro declarations, comments and strings. Report the unqualified identifier and exact inclusive lines from the signature (excluding preceding standalone attributes and comments) to the end of the body. Verify against the source: lookup output can contain non-targets and imprecise boundaries. Return only one plain line per definition: Name: START-END. No prose or Markdown.",
+    "scorer": "Semantic: full-line extraction tolerates bullets, numbering, backticks, surrounding whitespace and en/em dashes; non-row prose/fences ignored. Full truth requires every expected range exactly once, no extra or duplicate candidates. Strict format separately uses the pilot ASCII grammar and stop. Strict full requires both pilot format and pilot truth. Missing visible content and errors are separate from a nonempty unparsed answer.",
+    "signal_rule": "On the full 32-slot schedule only: C minus A semantic exact-file response rate >=10 pp and no worse exact-range count; or C no worse on semantic exact files, exact ranges and strict full, with >=20% median paired token or API+lookup reduction over >=8 pairs where both arms are strict full. Build time excluded; timing, reuse and per-file repeats reported separately."
+  },
+  "frozen_utc": "2027-01-01T21:21:11.747116+00:00",
+  "freeze_sha256": "32d393d00d2cb062e6ee4445372c46c3a8f1593f0fbe38c8a214e0847b63718c",
+  "started_utc": "2027-01-01T21:21:27.720868+00:00",
+  "attempts": [
+    {
+      "pair": 1,
+      "case": "go-wrap",
+      "order": "AC",
+      "position": 1,
+      "arm": "A",
+      "lookup_ms": 2.072,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 311.202,
+      "usage": {
+        "prompt_tokens": 1015,
+        "completion_tokens": 9,
+        "total_tokens": 1024
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "Wrap": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "Wrap": {
+              "ranges": [
+                [
+                  13,
+                  40
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 1,
+      "case": "go-wrap",
+      "order": "AC",
+      "position": 2,
+      "arm": "C",
+      "lookup_ms": 24.216,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 522.108,
+      "usage": {
+        "prompt_tokens": 1125,
+        "completion_tokens": 9,
+        "total_tokens": 1134
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "Wrap": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "Wrap": {
+              "ranges": [
+                [
+                  13,
+                  40
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 2,
+      "case": "go-ansi",
+      "order": "CA",
+      "position": 1,
+      "arm": "C",
+      "lookup_ms": 25.653,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 429.297,
+      "usage": {
+        "prompt_tokens": 1851,
+        "completion_tokens": 44,
+        "total_tokens": 1895
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "rgbSGR": {
+              "name": true,
+              "range": true
+            },
+            "hexByte": {
+              "name": true,
+              "range": true
+            },
+            "classSGR": {
+              "name": true,
+              "range": true
+            },
+            "ToAnsi": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "rgbSGR": {
+              "ranges": [
+                [
+                  22,
+                  27
+                ]
+              ],
+              "exact": true
+            },
+            "hexByte": {
+              "ranges": [
+                [
+                  30,
+                  45
+                ]
+              ],
+              "exact": true
+            },
+            "classSGR": {
+              "ranges": [
+                [
+                  48,
+                  83
+                ]
+              ],
+              "exact": true
+            },
+            "ToAnsi": {
+              "ranges": [
+                [
+                  87,
+                  115
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 2,
+      "case": "go-ansi",
+      "order": "CA",
+      "position": 2,
+      "arm": "A",
+      "lookup_ms": 2.024,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 387.998,
+      "usage": {
+        "prompt_tokens": 1645,
+        "completion_tokens": 44,
+        "total_tokens": 1689
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "rgbSGR": {
+              "name": true,
+              "range": true
+            },
+            "hexByte": {
+              "name": true,
+              "range": true
+            },
+            "classSGR": {
+              "name": true,
+              "range": true
+            },
+            "ToAnsi": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "rgbSGR": {
+              "ranges": [
+                [
+                  22,
+                  27
+                ]
+              ],
+              "exact": true
+            },
+            "hexByte": {
+              "ranges": [
+                [
+                  30,
+                  45
+                ]
+              ],
+              "exact": true
+            },
+            "classSGR": {
+              "ranges": [
+                [
+                  48,
+                  83
+                ]
+              ],
+              "exact": true
+            },
+            "ToAnsi": {
+              "ranges": [
+                [
+                  87,
+                  115
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 3,
+      "case": "lua-conformance",
+      "order": "AC",
+      "position": 1,
+      "arm": "A",
+      "lookup_ms": 2.076,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 369.684,
+      "usage": {
+        "prompt_tokens": 501,
+        "completion_tokens": 35,
+        "total_tokens": 536
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "Test_Register_Tool": {
+              "name": true,
+              "range": true
+            },
+            "Test_Register_Hooks": {
+              "name": true,
+              "range": true
+            },
+            "Test_Event_And_Unknown_Invoke": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "Test_Register_Tool": {
+              "ranges": [
+                [
+                  4,
+                  8
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Register_Hooks": {
+              "ranges": [
+                [
+                  11,
+                  15
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Event_And_Unknown_Invoke": {
+              "ranges": [
+                [
+                  18,
+                  23
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 3,
+      "case": "lua-conformance",
+      "order": "AC",
+      "position": 2,
+      "arm": "C",
+      "lookup_ms": 26.037,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 357.709,
+      "usage": {
+        "prompt_tokens": 617,
+        "completion_tokens": 35,
+        "total_tokens": 652
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "Test_Register_Tool": {
+              "name": true,
+              "range": true
+            },
+            "Test_Register_Hooks": {
+              "name": true,
+              "range": true
+            },
+            "Test_Event_And_Unknown_Invoke": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "Test_Register_Tool": {
+              "ranges": [
+                [
+                  4,
+                  8
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Register_Hooks": {
+              "ranges": [
+                [
+                  11,
+                  15
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Event_And_Unknown_Invoke": {
+              "ranges": [
+                [
+                  18,
+                  23
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 4,
+      "case": "lua-index-tests",
+      "order": "CA",
+      "position": 1,
+      "arm": "C",
+      "lookup_ms": 23.954,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 498.81,
+      "usage": {
+        "prompt_tokens": 2036,
+        "completion_tokens": 65,
+        "total_tokens": 2101
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "eq": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_Classify": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_LinesAndRows": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_AssignmentFunctions": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_RegistryGating": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "eq": {
+              "ranges": [
+                [
+                  5,
+                  8
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_Classify": {
+              "ranges": [
+                [
+                  11,
+                  21
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_LinesAndRows": {
+              "ranges": [
+                [
+                  24,
+                  50
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_AssignmentFunctions": {
+              "ranges": [
+                [
+                  53,
+                  84
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_RegistryGating": {
+              "ranges": [
+                [
+                  87,
+                  100
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 4,
+      "case": "lua-index-tests",
+      "order": "CA",
+      "position": 2,
+      "arm": "A",
+      "lookup_ms": 2.124,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 465.312,
+      "usage": {
+        "prompt_tokens": 1812,
+        "completion_tokens": 65,
+        "total_tokens": 1877
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "eq": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_Classify": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_LinesAndRows": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_AssignmentFunctions": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_RegistryGating": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "eq": {
+              "ranges": [
+                [
+                  5,
+                  8
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_Classify": {
+              "ranges": [
+                [
+                  11,
+                  21
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_LinesAndRows": {
+              "ranges": [
+                [
+                  24,
+                  50
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_AssignmentFunctions": {
+              "ranges": [
+                [
+                  53,
+                  84
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_RegistryGating": {
+              "ranges": [
+                [
+                  87,
+                  100
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 5,
+      "case": "c-xyarray",
+      "order": "AC",
+      "position": 1,
+      "arm": "A",
+      "lookup_ms": 2.159,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 312.749,
+      "usage": {
+        "prompt_tokens": 543,
+        "completion_tokens": 35,
+        "total_tokens": 578
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "xyarray__new": {
+              "name": true,
+              "range": true
+            },
+            "xyarray__reset": {
+              "name": true,
+              "range": true
+            },
+            "xyarray__delete": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "xyarray__new": {
+              "ranges": [
+                [
+                  7,
+                  21
+                ]
+              ],
+              "exact": true
+            },
+            "xyarray__reset": {
+              "ranges": [
+                [
+                  23,
+                  28
+                ]
+              ],
+              "exact": true
+            },
+            "xyarray__delete": {
+              "ranges": [
+                [
+                  30,
+                  33
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 5,
+      "case": "c-xyarray",
+      "order": "AC",
+      "position": 2,
+      "arm": "C",
+      "lookup_ms": 22.744,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 308.865,
+      "usage": {
+        "prompt_tokens": 643,
+        "completion_tokens": 35,
+        "total_tokens": 678
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "xyarray__new": {
+              "name": true,
+              "range": true
+            },
+            "xyarray__reset": {
+              "name": true,
+              "range": true
+            },
+            "xyarray__delete": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "xyarray__new": {
+              "ranges": [
+                [
+                  7,
+                  21
+                ]
+              ],
+              "exact": true
+            },
+            "xyarray__reset": {
+              "ranges": [
+                [
+                  23,
+                  28
+                ]
+              ],
+              "exact": true
+            },
+            "xyarray__delete": {
+              "ranges": [
+                [
+                  30,
+                  33
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 6,
+      "case": "c-perf-core",
+      "order": "CA",
+      "position": 1,
+      "arm": "C",
+      "lookup_ms": 24.165,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 290.688,
+      "usage": {
+        "prompt_tokens": 706,
+        "completion_tokens": 33,
+        "total_tokens": 739
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "__base_pr": {
+              "name": true,
+              "range": true
+            },
+            "libperf_print": {
+              "name": true,
+              "range": true
+            },
+            "libperf_init": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "__base_pr": {
+              "ranges": [
+                [
+                  13,
+                  17
+                ]
+              ],
+              "exact": true
+            },
+            "libperf_print": {
+              "ranges": [
+                [
+                  22,
+                  32
+                ]
+              ],
+              "exact": true
+            },
+            "libperf_init": {
+              "ranges": [
+                [
+                  34,
+                  38
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 6,
+      "case": "c-perf-core",
+      "order": "CA",
+      "position": 2,
+      "arm": "A",
+      "lookup_ms": 2.122,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 292.609,
+      "usage": {
+        "prompt_tokens": 576,
+        "completion_tokens": 33,
+        "total_tokens": 609
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "__base_pr": {
+              "name": true,
+              "range": true
+            },
+            "libperf_print": {
+              "name": true,
+              "range": true
+            },
+            "libperf_init": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "__base_pr": {
+              "ranges": [
+                [
+                  13,
+                  17
+                ]
+              ],
+              "exact": true
+            },
+            "libperf_print": {
+              "ranges": [
+                [
+                  22,
+                  32
+                ]
+              ],
+              "exact": true
+            },
+            "libperf_init": {
+              "ranges": [
+                [
+                  34,
+                  38
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 7,
+      "case": "rust-print",
+      "order": "AC",
+      "position": 1,
+      "arm": "A",
+      "lookup_ms": 2.149,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 431.063,
+      "usage": {
+        "prompt_tokens": 1631,
+        "completion_tokens": 10,
+        "total_tokens": 1641
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "arc_print": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "arc_print": {
+              "ranges": [
+                [
+                  19,
+                  59
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 7,
+      "case": "rust-print",
+      "order": "AC",
+      "position": 2,
+      "arm": "C",
+      "lookup_ms": 27.411,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 366.788,
+      "usage": {
+        "prompt_tokens": 1894,
+        "completion_tokens": 10,
+        "total_tokens": 1904
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "arc_print": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "arc_print": {
+              "ranges": [
+                [
+                  19,
+                  59
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 8,
+      "case": "rust-concat",
+      "order": "CA",
+      "position": 1,
+      "arm": "C",
+      "lookup_ms": 24.868,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 296.226,
+      "usage": {
+        "prompt_tokens": 612,
+        "completion_tokens": 11,
+        "total_tokens": 623
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "concat_idents": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "concat_idents": {
+              "ranges": [
+                [
+                  33,
+                  36
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 8,
+      "case": "rust-concat",
+      "order": "CA",
+      "position": 2,
+      "arm": "A",
+      "lookup_ms": 2.112,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 267.863,
+      "usage": {
+        "prompt_tokens": 508,
+        "completion_tokens": 11,
+        "total_tokens": 519
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "concat_idents": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "concat_idents": {
+              "ranges": [
+                [
+                  33,
+                  36
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 9,
+      "case": "rust-concat",
+      "order": "AC",
+      "position": 1,
+      "arm": "A",
+      "lookup_ms": 2.112,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 251.962,
+      "usage": {
+        "prompt_tokens": 508,
+        "completion_tokens": 11,
+        "total_tokens": 519
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "concat_idents": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "concat_idents": {
+              "ranges": [
+                [
+                  33,
+                  36
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 9,
+      "case": "rust-concat",
+      "order": "AC",
+      "position": 2,
+      "arm": "C",
+      "lookup_ms": 24.868,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 244.568,
+      "usage": {
+        "prompt_tokens": 612,
+        "completion_tokens": 11,
+        "total_tokens": 623
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "concat_idents": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "concat_idents": {
+              "ranges": [
+                [
+                  33,
+                  36
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 10,
+      "case": "rust-print",
+      "order": "CA",
+      "position": 1,
+      "arm": "C",
+      "lookup_ms": 27.411,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 271.198,
+      "usage": {
+        "prompt_tokens": 1894,
+        "completion_tokens": 10,
+        "total_tokens": 1904
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "arc_print": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "arc_print": {
+              "ranges": [
+                [
+                  19,
+                  59
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 10,
+      "case": "rust-print",
+      "order": "CA",
+      "position": 2,
+      "arm": "A",
+      "lookup_ms": 2.149,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 165.192,
+      "usage": {
+        "prompt_tokens": 1631,
+        "completion_tokens": 10,
+        "total_tokens": 1641
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "arc_print": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "arc_print": {
+              "ranges": [
+                [
+                  19,
+                  59
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 11,
+      "case": "c-perf-core",
+      "order": "AC",
+      "position": 1,
+      "arm": "A",
+      "lookup_ms": 2.122,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 278.616,
+      "usage": {
+        "prompt_tokens": 576,
+        "completion_tokens": 33,
+        "total_tokens": 609
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "__base_pr": {
+              "name": true,
+              "range": true
+            },
+            "libperf_print": {
+              "name": true,
+              "range": true
+            },
+            "libperf_init": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "__base_pr": {
+              "ranges": [
+                [
+                  13,
+                  17
+                ]
+              ],
+              "exact": true
+            },
+            "libperf_print": {
+              "ranges": [
+                [
+                  22,
+                  32
+                ]
+              ],
+              "exact": true
+            },
+            "libperf_init": {
+              "ranges": [
+                [
+                  34,
+                  38
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 11,
+      "case": "c-perf-core",
+      "order": "AC",
+      "position": 2,
+      "arm": "C",
+      "lookup_ms": 24.165,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 304.929,
+      "usage": {
+        "prompt_tokens": 706,
+        "completion_tokens": 33,
+        "total_tokens": 739
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "__base_pr": {
+              "name": true,
+              "range": true
+            },
+            "libperf_print": {
+              "name": true,
+              "range": true
+            },
+            "libperf_init": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "__base_pr": {
+              "ranges": [
+                [
+                  13,
+                  17
+                ]
+              ],
+              "exact": true
+            },
+            "libperf_print": {
+              "ranges": [
+                [
+                  22,
+                  32
+                ]
+              ],
+              "exact": true
+            },
+            "libperf_init": {
+              "ranges": [
+                [
+                  34,
+                  38
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 12,
+      "case": "c-xyarray",
+      "order": "CA",
+      "position": 1,
+      "arm": "C",
+      "lookup_ms": 22.744,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 303.96,
+      "usage": {
+        "prompt_tokens": 643,
+        "completion_tokens": 35,
+        "total_tokens": 678
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "xyarray__new": {
+              "name": true,
+              "range": true
+            },
+            "xyarray__reset": {
+              "name": true,
+              "range": true
+            },
+            "xyarray__delete": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "xyarray__new": {
+              "ranges": [
+                [
+                  7,
+                  21
+                ]
+              ],
+              "exact": true
+            },
+            "xyarray__reset": {
+              "ranges": [
+                [
+                  23,
+                  28
+                ]
+              ],
+              "exact": true
+            },
+            "xyarray__delete": {
+              "ranges": [
+                [
+                  30,
+                  33
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 12,
+      "case": "c-xyarray",
+      "order": "CA",
+      "position": 2,
+      "arm": "A",
+      "lookup_ms": 2.159,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 334.326,
+      "usage": {
+        "prompt_tokens": 543,
+        "completion_tokens": 35,
+        "total_tokens": 578
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "xyarray__new": {
+              "name": true,
+              "range": true
+            },
+            "xyarray__reset": {
+              "name": true,
+              "range": true
+            },
+            "xyarray__delete": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "xyarray__new": {
+              "ranges": [
+                [
+                  7,
+                  21
+                ]
+              ],
+              "exact": true
+            },
+            "xyarray__reset": {
+              "ranges": [
+                [
+                  23,
+                  28
+                ]
+              ],
+              "exact": true
+            },
+            "xyarray__delete": {
+              "ranges": [
+                [
+                  30,
+                  33
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 13,
+      "case": "lua-index-tests",
+      "order": "AC",
+      "position": 1,
+      "arm": "A",
+      "lookup_ms": 2.124,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 412.368,
+      "usage": {
+        "prompt_tokens": 1812,
+        "completion_tokens": 65,
+        "total_tokens": 1877
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "eq": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_Classify": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_LinesAndRows": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_AssignmentFunctions": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_RegistryGating": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "eq": {
+              "ranges": [
+                [
+                  5,
+                  8
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_Classify": {
+              "ranges": [
+                [
+                  11,
+                  21
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_LinesAndRows": {
+              "ranges": [
+                [
+                  24,
+                  50
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_AssignmentFunctions": {
+              "ranges": [
+                [
+                  53,
+                  84
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_RegistryGating": {
+              "ranges": [
+                [
+                  87,
+                  100
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 13,
+      "case": "lua-index-tests",
+      "order": "AC",
+      "position": 2,
+      "arm": "C",
+      "lookup_ms": 23.954,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 398.539,
+      "usage": {
+        "prompt_tokens": 2036,
+        "completion_tokens": 65,
+        "total_tokens": 2101
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "eq": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_Classify": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_LinesAndRows": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_AssignmentFunctions": {
+              "name": true,
+              "range": true
+            },
+            "Test_Lua_RegistryGating": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "eq": {
+              "ranges": [
+                [
+                  5,
+                  8
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_Classify": {
+              "ranges": [
+                [
+                  11,
+                  21
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_LinesAndRows": {
+              "ranges": [
+                [
+                  24,
+                  50
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_AssignmentFunctions": {
+              "ranges": [
+                [
+                  53,
+                  84
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Lua_RegistryGating": {
+              "ranges": [
+                [
+                  87,
+                  100
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 14,
+      "case": "lua-conformance",
+      "order": "CA",
+      "position": 1,
+      "arm": "C",
+      "lookup_ms": 26.037,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 348.712,
+      "usage": {
+        "prompt_tokens": 617,
+        "completion_tokens": 35,
+        "total_tokens": 652
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "Test_Register_Tool": {
+              "name": true,
+              "range": true
+            },
+            "Test_Register_Hooks": {
+              "name": true,
+              "range": true
+            },
+            "Test_Event_And_Unknown_Invoke": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "Test_Register_Tool": {
+              "ranges": [
+                [
+                  4,
+                  8
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Register_Hooks": {
+              "ranges": [
+                [
+                  11,
+                  15
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Event_And_Unknown_Invoke": {
+              "ranges": [
+                [
+                  18,
+                  23
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 14,
+      "case": "lua-conformance",
+      "order": "CA",
+      "position": 2,
+      "arm": "A",
+      "lookup_ms": 2.076,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 328.689,
+      "usage": {
+        "prompt_tokens": 501,
+        "completion_tokens": 35,
+        "total_tokens": 536
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "Test_Register_Tool": {
+              "name": true,
+              "range": true
+            },
+            "Test_Register_Hooks": {
+              "name": true,
+              "range": true
+            },
+            "Test_Event_And_Unknown_Invoke": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "Test_Register_Tool": {
+              "ranges": [
+                [
+                  4,
+                  8
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Register_Hooks": {
+              "ranges": [
+                [
+                  11,
+                  15
+                ]
+              ],
+              "exact": true
+            },
+            "Test_Event_And_Unknown_Invoke": {
+              "ranges": [
+                [
+                  18,
+                  23
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 15,
+      "case": "go-ansi",
+      "order": "AC",
+      "position": 1,
+      "arm": "A",
+      "lookup_ms": 2.024,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 225.926,
+      "usage": {
+        "prompt_tokens": 1645,
+        "completion_tokens": 44,
+        "total_tokens": 1689
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "rgbSGR": {
+              "name": true,
+              "range": true
+            },
+            "hexByte": {
+              "name": true,
+              "range": true
+            },
+            "classSGR": {
+              "name": true,
+              "range": true
+            },
+            "ToAnsi": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "rgbSGR": {
+              "ranges": [
+                [
+                  22,
+                  27
+                ]
+              ],
+              "exact": true
+            },
+            "hexByte": {
+              "ranges": [
+                [
+                  30,
+                  45
+                ]
+              ],
+              "exact": true
+            },
+            "classSGR": {
+              "ranges": [
+                [
+                  48,
+                  83
+                ]
+              ],
+              "exact": true
+            },
+            "ToAnsi": {
+              "ranges": [
+                [
+                  87,
+                  115
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 15,
+      "case": "go-ansi",
+      "order": "AC",
+      "position": 2,
+      "arm": "C",
+      "lookup_ms": 25.653,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 343.28,
+      "usage": {
+        "prompt_tokens": 1851,
+        "completion_tokens": 44,
+        "total_tokens": 1895
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "rgbSGR": {
+              "name": true,
+              "range": true
+            },
+            "hexByte": {
+              "name": true,
+              "range": true
+            },
+            "classSGR": {
+              "name": true,
+              "range": true
+            },
+            "ToAnsi": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "rgbSGR": {
+              "ranges": [
+                [
+                  22,
+                  27
+                ]
+              ],
+              "exact": true
+            },
+            "hexByte": {
+              "ranges": [
+                [
+                  30,
+                  45
+                ]
+              ],
+              "exact": true
+            },
+            "classSGR": {
+              "ranges": [
+                [
+                  48,
+                  83
+                ]
+              ],
+              "exact": true
+            },
+            "ToAnsi": {
+              "ranges": [
+                [
+                  87,
+                  115
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 16,
+      "case": "go-wrap",
+      "order": "CA",
+      "position": 1,
+      "arm": "C",
+      "lookup_ms": 24.216,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 271.949,
+      "usage": {
+        "prompt_tokens": 1125,
+        "completion_tokens": 9,
+        "total_tokens": 1134
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "Wrap": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "Wrap": {
+              "ranges": [
+                [
+                  13,
+                  40
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    },
+    {
+      "pair": 16,
+      "case": "go-wrap",
+      "order": "CA",
+      "position": 2,
+      "arm": "A",
+      "lookup_ms": 2.072,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 245.26,
+      "usage": {
+        "prompt_tokens": 1015,
+        "completion_tokens": 9,
+        "total_tokens": 1024
+      },
+      "score": {
+        "visible": true,
+        "strict": {
+          "format": true,
+          "malformed_rows": 0,
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "by_name": {
+            "Wrap": {
+              "name": true,
+              "range": true
+            }
+          },
+          "full": true
+        },
+        "semantic": {
+          "by_name": {
+            "Wrap": {
+              "ranges": [
+                [
+                  13,
+                  40
+                ]
+              ],
+              "exact": true
+            }
+          },
+          "extra_rows": 0,
+          "duplicate_rows": 0,
+          "full": true
+        }
+      }
+    }
+  ],
+  "state": "completed",
+  "preflight_inventory": {
+    "http_status": 200,
+    "listed": 1,
+    "exact_requested_id_count": 1
+  },
+  "preflight": "pinned_bigpc_endpoint_exact_served_id_no_auth",
+  "summary": {
+    "planned": 32,
+    "attempted": 32,
+    "not_attempted": 0,
+    "target_ranges_per_arm": 42,
+    "arms": {
+      "A": {
+        "attempted": 16,
+        "semantic_full": 16,
+        "strict_format": 16,
+        "strict_full": 16,
+        "names_found": 42,
+        "exact_ranges": 42,
+        "missing_visible": 0,
+        "missing_content_field": 0,
+        "unparsed_visible": 0,
+        "failure_statuses": {},
+        "finishes": {
+          "stop": 16
+        }
+      },
+      "C": {
+        "attempted": 16,
+        "semantic_full": 16,
+        "strict_format": 16,
+        "strict_full": 16,
+        "names_found": 42,
+        "exact_ranges": 42,
+        "missing_visible": 0,
+        "missing_content_field": 0,
+        "unparsed_visible": 0,
+        "failure_statuses": {},
+        "finishes": {
+          "stop": 16
+        }
+      }
+    },
+    "by_file": {
+      "go-wrap": {
+        "A": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 2,
+          "exact_ranges": 2,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        },
+        "C": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 2,
+          "exact_ranges": 2,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        }
+      },
+      "go-ansi": {
+        "A": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 8,
+          "exact_ranges": 8,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        },
+        "C": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 8,
+          "exact_ranges": 8,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        }
+      },
+      "lua-conformance": {
+        "A": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 6,
+          "exact_ranges": 6,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        },
+        "C": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 6,
+          "exact_ranges": 6,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        }
+      },
+      "lua-index-tests": {
+        "A": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 10,
+          "exact_ranges": 10,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        },
+        "C": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 10,
+          "exact_ranges": 10,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        }
+      },
+      "c-xyarray": {
+        "A": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 6,
+          "exact_ranges": 6,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        },
+        "C": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 6,
+          "exact_ranges": 6,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        }
+      },
+      "c-perf-core": {
+        "A": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 6,
+          "exact_ranges": 6,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        },
+        "C": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 6,
+          "exact_ranges": 6,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        }
+      },
+      "rust-print": {
+        "A": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 2,
+          "exact_ranges": 2,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        },
+        "C": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 2,
+          "exact_ranges": 2,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        }
+      },
+      "rust-concat": {
+        "A": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 2,
+          "exact_ranges": 2,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        },
+        "C": {
+          "attempted": 2,
+          "semantic_full": 2,
+          "strict_format": 2,
+          "strict_full": 2,
+          "names_found": 2,
+          "exact_ranges": 2,
+          "missing_visible": 0,
+          "missing_content_field": 0,
+          "unparsed_visible": 0,
+          "failure_statuses": {},
+          "finishes": {
+            "stop": 2
+          }
+        }
+      }
+    },
+    "paired_costs": {
+      "attempted_pairs_api_ms": {
+        "pairs": 16,
+        "median_reduction_pct": -6.645408684404046
+      },
+      "both_strict_full_api_ms": {
+        "pairs": 16,
+        "median_reduction_pct": -6.645408684404046
+      },
+      "attempted_pairs_api_plus_lookup_ms": {
+        "pairs": 16,
+        "median_reduction_pct": -12.567072582311802
+      },
+      "both_strict_full_api_plus_lookup_ms": {
+        "pairs": 16,
+        "median_reduction_pct": -12.567072582311802
+      },
+      "attempted_pairs_total_tokens": {
+        "pairs": 16,
+        "median_reduction_pct": -16.6639254906178
+      },
+      "both_strict_full_total_tokens": {
+        "pairs": 16,
+        "median_reduction_pct": -16.6639254906178
+      }
+    },
+    "c_minus_a_pp": {
+      "semantic_full": 0.0,
+      "strict_full": 0.0,
+      "strict_format": 0.0
+    },
+    "semantic_pair_outcomes": {
+      "A1_C1": 16
+    },
+    "files_exact_in_both_orders": {
+      "A": 8,
+      "C": 8
+    },
+    "quality_signal": false,
+    "cost_signal": false
+  },
+  "ended_utc": "2027-01-01T21:21:38.472883+00:00"
+}

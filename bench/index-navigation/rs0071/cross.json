@@ -1,0 +1,58 @@
+{
+  "revision": "422cb59cc7720e524adf42bb2bb4c325ed135df2",
+  "oracle": "Source-only inspection of numbered lines before running any route. Required anchors are sampled, not exhaustive; missing is a negative control. Tuples: path, kind, name, literal owner, inclusive start, inclusive end.",
+  "we_files": {
+    "go": ["pkg/mcp/client.go", "pkg/mcp/config.go", "pkg/mcp/hash.go", "pkg/mcp/http.go", "pkg/mcp/interface.go", "pkg/mcp/oauth.go", "pkg/mcp/resolve.go", "pkg/markdown/math.go", "pkg/markdown/wrap.go"],
+    "lua": ["extensions/beep/main.lua", "extensions/conformance/main.lua", "extensions/index-go/main.lua", "extensions/index-c-family/main.lua", "extensions/index-lua/main.lua", "extensions/index-rust/main.lua"]
+  },
+  "linux_release": "7.3.11",
+  "linux_files": {
+    "c": {
+      "tools/lib/perf/tests/test-threadmap.c": "71922a9365a5d1ccc7d6f6caa6c30dcdba534a571a7b2681e1f879e6e9e7b77e",
+      "tools/lib/perf/tests/test-cpumap.c": "59227ad136e5214fbc99ead4b6bc2308b2afea155f94671329f9f3eb041e88cc"
+    },
+    "rust": {
+      "samples/rust/rust_minimal.rs": "d3dbcabad7ba6453e3977e72642b317b4d8b4546bb2d43a9cd3c88b069daee90",
+      "samples/rust/rust_driver_faux.rs": "0f93d6ef9a4fdc837911c5d4e2c6424c8bb1c5a24ad44860e8579488f18d19f7"
+    }
+  },
+  "queries": {
+    "Close": [
+      ["pkg/mcp/client.go", "method", "Close", "StdioClient", 106, 129],
+      ["pkg/mcp/http.go", "method", "Close", "idleTimeoutReader", 144, 148],
+      ["pkg/mcp/http.go", "method", "Close", "HTTPClient", 151, 156]
+    ],
+    "emit": [
+      ["extensions/index-go/main.lua", "func", "emit", "lexer", 32, 34],
+      ["extensions/index-go/main.lua", "func", "emit", "parse_go", 231, 245],
+      ["extensions/index-c-family/main.lua", "func", "emit", "analyze", 953, 962]
+    ],
+    "advance": [
+      ["extensions/index-lua/main.lua", "func", "advance", "analyze", 152, 185],
+      ["extensions/index-rust/main.lua", "func", "advance", "analyze", 181, 186]
+    ],
+    "libperf_print": [
+      ["tools/lib/perf/tests/test-threadmap.c", "func", "libperf_print", "", 8, 12],
+      ["tools/lib/perf/tests/test-cpumap.c", "func", "libperf_print", "", 8, 12]
+    ],
+    "init": [
+      ["samples/rust/rust_minimal.rs", "method", "init", "RustMinimal", 30, 48],
+      ["samples/rust/rust_driver_faux.rs", "method", "init", "SampleModule", 24, 33]
+    ],
+    "register": [
+      ["extensions/beep/main.lua", "func", "register", "", 266, 277],
+      ["extensions/conformance/main.lua", "func", "register", "", 150, 162]
+    ],
+    "libperf_prin": [
+      ["tools/lib/perf/tests/test-threadmap.c", "func", "libperf_print", "", 8, 12],
+      ["tools/lib/perf/tests/test-cpumap.c", "func", "libperf_print", "", 8, 12]
+    ],
+    "Rs0071DoesNotExist": []
+  },
+  "semantic_probes": [
+    ["pkg/mcp/http.go", 211, "idle.Close() call site; sym does not resolve this call to idleTimeoutReader.Close"],
+    ["extensions/index-go/main.lua", 37, "nested ident_start is lexical scope, not a package-wide name; literal owner is not a resolved lexical identity"],
+    ["tools/lib/perf/tests/test-cpumap.c", 22, "libperf_print callback reference; identical static names in other translation units are not the same binding"],
+    ["samples/rust/rust_minimal.rs", 29, "Module trait impl; literal owner alone is not a trait identity or resolved dispatch"]
+  ]
+}
